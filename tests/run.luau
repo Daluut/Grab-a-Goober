@@ -229,11 +229,12 @@ local function prof()
 	return Debug:Invoke("Profile", plr)
 end
 -- invested points are tracked and refunded by respec (free under level 10)
+Debug:Invoke("GivePoints", plr, 5) -- earlier checks may have spent them all
 local p0 = prof()
 local ptsBefore = p0.StatPoints
 send(plr, "Alloc", "SPD", 1)
 E.__STEP(0.1)
-check(prof().Invested.SPD >= 1 and prof().StatPoints == ptsBefore - 1, "alloc goes into Invested")
+check(prof().Invested.SPD >= 1 and prof().StatPoints == ptsBefore - 1, "alloc goes into Invested (" .. ptsBefore .. " -> " .. prof().StatPoints .. ", SPD " .. prof().Invested.SPD .. ", lvl " .. prof().Level .. ")")
 local investedTotal = 0
 for k, v in pairs(prof().Invested) do
 	investedTotal += v * ((k == "POT") and 2 or 1)

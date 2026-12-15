@@ -1235,7 +1235,14 @@ local function collectClouds()
 		end
 	end
 end
-task.delay(2, collectClouds)
+-- worlds can stream in late, so look again now and then (cheap: a few dozen models)
+task.spawn(function()
+	task.wait(2)
+	while true do
+		collectClouds()
+		task.wait(15)
+	end
+end)
 
 local function driftClouds(dt, camX)
 	for _, c in ipairs(cloudSets) do
@@ -2030,6 +2037,10 @@ do
 	local area = new("Frame", { Position = UDim2.new(0, 20, 0, 92), Size = UDim2.new(1, -40, 0, 200), BackgroundColor3 = Color3.fromRGB(14, 10, 28), ClipsDescendants = true, ZIndex = Z + 1, Parent = f }, { stroke(T.PanelLight, 2) })
 	local feedback = text({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 298), Size = UDim2.new(1, -40, 0, 30), Text = "", ZIndex = Z + 3, Parent = f })
 	local controls = new("Frame", { Position = UDim2.new(0, 20, 0, 336), Size = UDim2.new(1, -40, 0, 48), BackgroundTransparency = 1, ZIndex = Z + 1, Parent = f })
+	-- Escape belongs to Roblox's own menu on some devices, so there is always a button too
+	button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.new(0, 70, 0, 28), Text = "QUIT", BackgroundColor3 = T.Bad, ZIndex = Z + 2, Parent = f }, function()
+		Training.Cancel()
+	end)
 
 	local session = nil -- { Stat, Token, Started, Queue, Alive }
 	local function push(action)
@@ -2998,6 +3009,7 @@ Handlers.RaceResult = function(result)
 end
 Handlers.World = function(id)
 	camPos = nil
+	task.delay(1, collectClouds)
 	if Data then
 		Data.World = id
 	end

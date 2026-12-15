@@ -17,7 +17,8 @@ parts = {
     'SRC_SERVER': os.path.join(SRC, 'server', 'GameServer.server.lua'),
     'SRC_CLIENT': os.path.join(SRC, 'client', 'GameClient.client.lua'),
 }
-out = ''.join(k + ' = ' + lit(v) + '\n' for k, v in parts.items())
+out = 'local SEED = tonumber(SEED_OVERRIDE) or os.time()\nmath.randomseed(SEED)\nprint("random seed " .. SEED)\n'
+out += ''.join(k + ' = ' + lit(v) + '\n' for k, v in parts.items())
 for test in ('run.luau', 'client.luau'):  # each test gets its own fresh mock world
     out += 'do\n' + open(os.path.join(HERE, test), encoding='utf-8').read() + '\nend\n'
 out += 'print((SERVER_FAILS == 0 and CLIENT_FAILS == 0) and "ALL CHECKS PASSED" or "SOME CHECKS FAILED")\n'

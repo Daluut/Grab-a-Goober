@@ -13,6 +13,9 @@
       "StarterPlayerScripts": {
         "GameClient": { "$path": "src/client/GameClient.client.lua" }
       }
+    },
+    "Workspace": {
+      "$properties": { "StreamingEnabled": false }
     }
   }
 }

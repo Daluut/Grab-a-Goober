@@ -194,6 +194,13 @@ end
 local title = gui:FindFirstChild("Title")
 check(title ~= nil and title.Visible, "title screen shows first")
 check(findLabel(string.upper(Config.GameName)) ~= nil, "title shows the game name")
+local fightersDrawn = 0
+for _, d in ipairs(title:GetChildren()) do
+	if d.ClassName == "Frame" and #d:GetChildren() > 10 then
+		fightersDrawn += 1
+	end
+end
+check(fightersDrawn == 2, "two sparring fighters drawn on the title (" .. fightersDrawn .. ")")
 tap("Space")
 E.__STEP(0.3)
 check(not title.Visible, "any key leaves the title")
@@ -224,6 +231,13 @@ for _, f in ipairs(Config.AppearanceFields) do
 end
 check(beforeRows == #Config.AppearanceFields, "every appearance field has a row (" .. beforeRows .. "/" .. #Config.AppearanceFields .. ")")
 local creatorPanel = findLabel("CREATE YOUR FIGHTER").Parent
+local previewDrawn = false
+for _, d in ipairs(creatorPanel:GetDescendants()) do
+	if d.ClassName == "Frame" and #d:GetChildren() > 20 then
+		previewDrawn = true
+	end
+end
+check(previewDrawn, "creator preview sprite drawn")
 for _ = 1, 3 do
 	check(click("^>$", creatorPanel) and click("^<$", creatorPanel), "creator arrows")
 end
@@ -231,7 +245,7 @@ check(click("RANDOMISE"), "randomise button works")
 E.__STEP(1)
 local m0 = #E.__shared.LOG
 check(click("SPIN RACE"), "spin race from the creator")
-E.__STEP(5)
+E.__STEP(7) -- an Epic+ reveal takes about 5 seconds
 check(sent(m0, "SpinRace"), "spin request sent")
 errors("creator")
 local m1 = #E.__shared.LOG
@@ -248,6 +262,7 @@ E.__STEP(0.1)
 click("NEXT")
 E.__STEP(0.1)
 check(findButton("LET'S GO") ~= nil, "last intro page")
+check(findLabel(Config.WorldById(Config.StartWorld).Name, true) ~= nil, "intro names the starting world")
 click("LET'S GO")
 E.__STEP(0.3)
 check(prof().SeenIntro == true, "intro marked as seen on the server")
@@ -331,6 +346,23 @@ E.__STEP(0.1)
 check(findButton("^STATS$") == nil, "Escape closes the menu")
 errors("menu")
 
+-- 6b. the big race reveal for the rarest race
+local rarest, order = nil, 0
+for id, r in pairs(Config.Races) do
+	if Config.Rarities[r.Rarity].Order > order then
+		rarest, order = id, Config.Rarities[r.Rarity].Order
+	end
+end
+RS.Remotes.Net:FireClient(plr, "RaceResult", rarest)
+E.__STEP(3)
+check(findLabel("!! " .. string.upper(Config.Races[rarest].Rarity) .. " !!", true) ~= nil, "Epic+ race gets the big reveal (" .. rarest .. ")")
+E.__STEP(3)
+tap("M")
+E.__STEP(0.1)
+check(findButton("^STATS$") ~= nil, "controls come back after the reveal")
+tap("M")
+E.__STEP(0.1)
+
 -- 7. training: every station, plus cancel (stations are in the hub)
 RS.Remotes.Net.OnServerEvent:Fire(plr, "Travel", "Nexus")
 E.__STEP(1)
@@ -363,7 +395,27 @@ for _, stat in ipairs({ "STR", "SPD", "ENG", "DEF" }) do
 	click("^DONE$")
 	E.__STEP(0.1)
 end
-check((prof().TrainTotal or 0) > 0, "training points earned (" .. tostring(prof().TrainTotal) .. ")")
+local sess = prof().TrainSessions
+check(sess.STR >= 1 and sess.SPD >= 1 and sess.ENG >= 1 and sess.DEF >= 1, "the server counted a session at every station")
+-- promotion + permanent stat message (sent by hand: earning one by mashing is random)
+station("STR")
+local tt = 0
+while tt < 60 and not findButton("^DONE$") do
+	tap("Z")
+	E.__STEP(0.3)
+	tt += 0.35
+end
+RS.Remotes.Net:FireClient(plr, "TrainResult", "STR", 10, 1, "Yellow Belt", "Tired: x0.5 gains today")
+E.__STEP(0.1)
+check(findLabel("PROMOTED: Yellow Belt", true) ~= nil and findLabel("(permanent)", true) ~= nil, "promotion and stat gain shown")
+click("^DONE$")
+E.__STEP(0.1)
+local mq = #E.__shared.LOG
+station("SPD")
+E.__STEP(0.5)
+check(click("^QUIT$"), "training has a QUIT button")
+E.__STEP(0.1)
+check(sent(mq, "TrainCancel") and findLabel("SPRINT TRACK") == nil, "QUIT cancels training")
 local mc = #E.__shared.LOG
 station("STR")
 tap("Escape")
