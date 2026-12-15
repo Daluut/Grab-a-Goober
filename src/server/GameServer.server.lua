@@ -53,6 +53,12 @@ local FighterFolder = Workspace:FindFirstChild("Fighters") or Instance.new("Fold
 FighterFolder.Name = "Fighters"
 FighterFolder.Parent = Workspace
 
+-- the game builds its own worlds: remove the template baseplate if the place still has one
+local baseplate = Workspace:FindFirstChild("Baseplate")
+if baseplate then
+	baseplate:Destroy()
+end
+
 Lighting.GlobalShadows = false
 Lighting.Brightness = 2
 Lighting.Ambient = Color3.fromRGB(170, 170, 170)

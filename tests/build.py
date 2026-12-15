@@ -12,9 +12,9 @@ def lit(path):
     return '[' + eq + '[' + s + ']' + eq + ']'
 parts = {
     'SRC_MOCK': os.path.join(HERE, 'mock.luau'),
-    'SRC_CONFIG': os.path.join(SRC, '1_Config_ModuleScript.lua'),
-    'SRC_SPRITES': os.path.join(SRC, '2_Sprites_ModuleScript.lua'),
-    'SRC_SERVER': os.path.join(SRC, '3_GameServer_Script.lua'),
+    'SRC_CONFIG': os.path.join(SRC, 'shared', 'Config.lua'),
+    'SRC_SPRITES': os.path.join(SRC, 'shared', 'Sprites.lua'),
+    'SRC_SERVER': os.path.join(SRC, 'server', 'GameServer.server.lua'),
 }
 out = ''.join(k + ' = ' + lit(v) + '\n' for k, v in parts.items())
 out += open(os.path.join(HERE, 'run.luau')).read()

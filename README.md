@@ -2,7 +2,7 @@
 
 A Roblox anime action RPG with real-time 2D pixel-art fighting. You create your own fighter, roll a race, build your stats, collect techniques, transform, explore themed worlds, and take on bosses, raids and other players.
 
-This repo has a **playable first slice** of the game: it covers the v1 scope from the concept (section 15). The full design, plus the improvements on the original idea, is in **[DESIGN.md](DESIGN.md)**.
+This repo has a **playable first slice** of the game: it covers the v1 scope from the concept (section 15). The full design, plus the improvements on the original idea, is in **[DESIGN.md](DESIGN.md)**. The section-by-section build plan is in **[SECTIONS.md](SECTIONS.md)**.
 
 ## What's playable right now
 
@@ -26,22 +26,24 @@ This repo has a **playable first slice** of the game: it covers the v1 scope fro
 
 ## Setting it up in Roblox Studio
 
-Make a new Baseplate place, **delete the Baseplate part**, then create these 4 scripts. Paste each file's contents in and use the exact names:
+**Recommended: Rojo live sync** (edits from Claude Code show up in Studio straight away)
+1. Install the Rojo plugin in Studio, and get `rojo.exe` from github.com/rojo-rbx/rojo/releases.
+2. In the project folder run `rojo serve`. In Studio, open a Baseplate place and press **Connect** in the Rojo plugin.
+
+**Or copy-paste by hand:**
 
 | File | Type | Name | Where |
 |---|---|---|---|
-| `src/1_Config_ModuleScript.lua` | ModuleScript | `Config` | ReplicatedStorage |
-| `src/2_Sprites_ModuleScript.lua` | ModuleScript | `Sprites` | ReplicatedStorage |
-| `src/3_GameServer_Script.lua` | Script | `GameServer` | ServerScriptService |
-| `src/4_GameClient_LocalScript.lua` | LocalScript | `GameClient` | StarterPlayer > StarterPlayerScripts |
+| `src/shared/Config.lua` | ModuleScript | `Config` | ReplicatedStorage |
+| `src/shared/Sprites.lua` | ModuleScript | `Sprites` | ReplicatedStorage |
+| `src/server/GameServer.server.lua` | Script | `GameServer` | ServerScriptService |
+| `src/client/GameClient.client.lua` | LocalScript | `GameClient` | StarterPlayer > StarterPlayerScripts |
 
-For saving in Studio: **Game Settings > Security > Enable Studio Access to API Services**.
-
-Press Play. The server builds every world from `Config`, so the place doesn't need any parts.
+For saving in Studio: **Game Settings > Security > Enable Studio Access to API Services**. Press Play. The server builds every world itself (and removes the template Baseplate).
 
 ## Adding content (no code needed)
 
-Everything lives in `src/1_Config_ModuleScript.lua`:
+Everything lives in `src/shared/Config.lua`:
 - **New enemy:** add it to `Config.Enemies` (stats, AI style, look, drops).
 - **New world:** add it to `Config.Worlds` (colours, spawns, boss, NPCs). The hub portal appears automatically.
 - **New technique:** add it to `Config.Abilities` and pick one of the 9 kinds.
