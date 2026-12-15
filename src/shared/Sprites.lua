@@ -8,17 +8,20 @@
 	built from layers on one shared skeleton:
 	   pose (limb positions)  +  build (body width)  +  hairstyle map  +  palette colours  +  aura
 	The result is auto-outlined like hand-made 16-bit sprites, then drawn into a BillboardGui
-	using merged horizontal runs (so a 20x24 sprite costs ~60 frames instead of 480).
+	using merged horizontal runs (so a 20x26 sprite costs ~60 frames instead of 520).
 	To add a hairstyle: add a 10x8 map to Hair below and its name to Config.HairStyles.
+	Layers drawn (back to front): cape/tails/halo, back limbs, torso (body type), front leg, head + eyes,
+	hair, horns/ears, headband/mask/scarf, front arm, shoulder pads - then the outline pass.
 	To add an animation: add a pose to Poses (and frames to Anims).
 ]]
 
 local Sprites = {}
 
-local W, H = 20, 24
+local W, H = 20, 26
 Sprites.W, Sprites.H = W, H
 
 -- Hair maps: 10 wide x 8 tall. Map column 0 = shoulder X - 4, row 0 = shoulder Y - 10. Facing right.
+-- Sprite grid is 20 x 26; at Config.PixelSize 0.25 that is 5 x 6.5 studs. Feet are on row 25.
 local Hair = {
 	Spiky = {
 		"...#..#...",
@@ -79,6 +82,56 @@ local Hair = {
 		"..##......",
 		"..........",
 		"..........",
+	},
+	Mohawk = {
+		"...##.....",
+		"..###.....",
+		"..####....",
+		"..#####...",
+		"..##......",
+		"..#.......",
+		"..........",
+		"..........",
+	},
+	Twintails = {
+		"..........",
+		"...####...",
+		"..######..",
+		".#######..",
+		"######.#..",
+		"##.##.....",
+		"##........",
+		"#.........",
+	},
+	Slick = {
+		"..........",
+		"..........",
+		"..######..",
+		".########.",
+		".####.....",
+		".###......",
+		"..#.......",
+		"..........",
+	},
+	Afro = {
+		".#######..",
+		"#########.",
+		"##########",
+		"##########",
+		"#####...#.",
+		"#####.....",
+		".####.....",
+		"..##......",
+	},
+	Bob = {
+		"..........",
+		"...####...",
+		"..######..",
+		".########.",
+		".###...##.",
+		".###....#.",
+		".###....#.",
+		".##.......",
 	},
 	Bald = {},
 }
@@ -195,41 +248,126 @@ local function limb(grid, ox, oy, def, upper, lower, tip)
 	end
 end
 
---[[ colours: table with Skin, Hair, Eye, Outfit, Outfit2, Accent, Outline (Color3s); look.Hair = style name,
-     look.Build = 1..3. Returns grid[y][x] = Color3 | false ]]
-function Sprites.Build(colors, hairStyle, build, poseName)
+--[[ Build one sprite frame.
+     colors: Skin, Hair, Eye, Outfit, Outfit2, Accent, Acc (accessory), Outline - all Color3
+     opts:   Hair (style name), Build (1 standard, 2 slim, 3 broad), Body (1 masculine, 2 feminine, 3 neutral),
+             EyeShape (1 round, 2 sharp, 3 sleepy, 4 determined), Accessory (name or "None"), Race (id)
+     Returns grid[y][x] = Color3 | false ]]
+local RACE_COLORS = {
+	Horn = Color3.fromRGB(245, 235, 210), HornTip = Color3.fromRGB(200, 40, 50), Tail = Color3.fromRGB(120, 75, 40),
+	Visor = Color3.fromRGB(80, 255, 255), Panel = Color3.fromRGB(90, 100, 120), Wisp = Color3.fromRGB(180, 245, 255),
+	Halo = Color3.fromRGB(255, 220, 90), Mark = Color3.fromRGB(230, 30, 70),
+}
+Sprites.RaceColors = RACE_COLORS
+
+function Sprites.Build(colors, opts, poseName)
+	opts = opts or {}
 	local pose = Sprites.Poses[poseName] or Sprites.Poses.idle1
 	local grid = table.create(H)
 	for y = 1, H do
 		grid[y] = table.create(W, false)
 	end
-	local sx, sy = 9 + pose.dx, 10 + pose.dy -- front shoulder
-	local hx, hy = sx, 15 + pose.dy -- hip
+	local build, body = opts.Build or 1, opts.Body or 3
+	local race, acc = opts.Race, opts.Accessory or "None"
+	local sx, sy = 9 + pose.dx, 12 + pose.dy -- front shoulder
+	local hx, hy = sx, 17 + pose.dy -- hip (feet land on row 25, outline on 26)
 	local torsoW = (build == 2) and 3 or ((build == 3) and 5 or 4)
 	local skin, skinD = colors.Skin, darker(colors.Skin, 0.75)
 	local o1, o1D = colors.Outfit, darker(colors.Outfit, 0.7)
 	local o2, o2D = colors.Outfit2, darker(colors.Outfit2, 0.7)
 	local boots = colors.Accent
-
-	-- back limbs (darker)
-	limb(grid, sx - 1, sy, pose.ba, o1D, skinD, skinD)
-	limb(grid, hx - 1, hy, pose.bl, o2D, o2D, darker(boots, 0.7))
-	-- torso
+	local accC = colors.Acc or colors.Accent
+	local dark = colors.Outline or Color3.fromRGB(20, 16, 28)
 	local tx0 = sx - math.floor((torsoW - 1) / 2) - 1
+
+	-- 1. things behind the body
+	if acc == "Cape" then
+		for y = sy, hy + 3 do
+			local back = tx0 - 1 - math.floor((y - sy) / 3)
+			for x = back, tx0 do
+				set(grid, x, y, darker(accC, 0.85))
+			end
+		end
+	end
+	if race == "Beastkin" then
+		line(grid, hx - 3, hy - 1, hx - 5, hy - 4, colors.Hair)
+	elseif race == "Vanari" then
+		line(grid, hx - 3, hy, hx - 5, hy + 2, RACE_COLORS.Tail)
+		set(grid, hx - 5, hy + 3, RACE_COLORS.Tail)
+	elseif race == "Celestial" then
+		for _, p in ipairs({ { -3, -9 }, { -4, -8 }, { -5, -7 }, { -5, -6 }, { -4, -5 }, { -3, -4 } }) do
+			set(grid, sx + p[1], sy + p[2], RACE_COLORS.Halo)
+		end
+	elseif race == "Wraith" then
+		for _, p in ipairs({ { -4, -4 }, { -5, -5 }, { -6, -4 }, { -7, -6 } }) do
+			set(grid, sx + p[1], sy + p[2], RACE_COLORS.Wisp)
+		end
+	end
+
+	-- 2. back limbs (darker)
+	limb(grid, sx - 1, sy, pose.ba, o1D, skinD, (acc == "Gloves") and darker(accC, 0.7) or skinD)
+	limb(grid, hx - 1, hy, pose.bl, o2D, o2D, darker(boots, 0.7))
+
+	-- 3. torso, shaped by body type
 	rect(grid, tx0, sy, tx0 + torsoW, hy, o1)
+	if body == 1 then -- broad shoulders
+		rect(grid, tx0 - 1, sy, tx0 + torsoW + 1, sy + 1, o1)
+	elseif body == 2 then -- narrow waist, wider hips
+		set(grid, tx0, sy + 3, false)
+		set(grid, tx0, sy + 4, false)
+		rect(grid, tx0 - 1, hy - 1, tx0 - 1, hy, o2)
+	end
 	rect(grid, tx0, hy - 1, tx0 + torsoW, hy - 1, colors.Accent) -- belt
 	rect(grid, tx0, hy, tx0 + torsoW, hy, o2)
-	-- front leg, then front arm
+
+	-- 4. front leg
 	limb(grid, hx + 1, hy, pose.fl, o2, o2, boots)
-	-- neck + head
+
+	-- 5. neck + head + face
 	set(grid, sx, sy - 1, skin)
 	set(grid, sx + 1, sy - 1, skin)
 	rect(grid, sx - 2, sy - 7, sx + 3, sy - 2, skin)
-	set(grid, sx + 2, sy - 5, colors.Eye)
-	set(grid, sx + 2, sy - 4, colors.Eye)
-	set(grid, sx + 3, sy - 5, Color3.new(1, 1, 1))
-	-- hair
-	local map = Hair[hairStyle]
+	local eyeShape = opts.EyeShape or 1
+	local eye = colors.Eye
+	if race == "Primordial" then
+		eye = RACE_COLORS.Mark
+	elseif race == "Wraith" then
+		eye = RACE_COLORS.Wisp
+	end
+	local white = Color3.new(1, 1, 1)
+	if eyeShape == 2 then -- sharp
+		set(grid, sx + 2, sy - 4, eye)
+		set(grid, sx + 3, sy - 4, white)
+		set(grid, sx + 2, sy - 5, dark)
+		set(grid, sx + 3, sy - 5, dark)
+	elseif eyeShape == 3 then -- sleepy
+		set(grid, sx + 2, sy - 4, eye)
+		set(grid, sx + 3, sy - 4, eye)
+		set(grid, sx + 2, sy - 5, skinD)
+		set(grid, sx + 3, sy - 5, skinD)
+	elseif eyeShape == 4 then -- determined
+		set(grid, sx + 2, sy - 5, eye)
+		set(grid, sx + 2, sy - 4, eye)
+		set(grid, sx + 3, sy - 4, white)
+	else -- round
+		set(grid, sx + 2, sy - 5, eye)
+		set(grid, sx + 2, sy - 4, eye)
+		set(grid, sx + 3, sy - 5, white)
+	end
+	if race == "Construct" then
+		rect(grid, sx + 1, sy - 5, sx + 3, sy - 5, RACE_COLORS.Visor)
+		set(grid, sx - 1, sy - 4, RACE_COLORS.Panel)
+		set(grid, sx - 1, sy - 3, RACE_COLORS.Panel)
+	elseif race == "Primordial" then
+		set(grid, sx + 1, sy - 3, RACE_COLORS.Mark)
+		set(grid, sx + 2, sy - 3, RACE_COLORS.Mark)
+	end
+	if body == 2 and eyeShape ~= 3 then
+		set(grid, sx + 3, sy - 6, dark) -- lashes
+	end
+
+	-- 6. hair, then things on top of the head
+	local map = Hair[opts.Hair or "Spiky"]
 	if map then
 		for r, row in ipairs(map) do
 			for c = 1, #row do
@@ -239,23 +377,57 @@ function Sprites.Build(colors, hairStyle, build, poseName)
 			end
 		end
 	end
-	limb(grid, sx + 1, sy, pose.fa, o1, skin, skin)
+	if eyeShape == 4 then -- brows sit on top of bangs
+		set(grid, sx + 2, sy - 6, dark)
+		set(grid, sx + 3, sy - 6, dark)
+	end
+	if race == "Oni" then
+		for _, hx2 in ipairs({ sx - 1, sx + 2 }) do
+			set(grid, hx2, sy - 10, RACE_COLORS.Horn)
+			set(grid, hx2, sy - 11, RACE_COLORS.HornTip)
+		end
+	elseif race == "Beastkin" then
+		for _, ex in ipairs({ sx - 2, sx + 1 }) do
+			set(grid, ex, sy - 10, colors.Hair)
+			set(grid, ex, sy - 11, colors.Hair)
+			set(grid, ex + 1, sy - 10, colors.Hair)
+		end
+	end
+	if acc == "Headband" then
+		rect(grid, sx - 2, sy - 6, sx + 3, sy - 6, accC)
+		set(grid, sx - 3, sy - 6, accC)
+		set(grid, sx - 4, sy - 5, accC)
+		set(grid, sx - 5, sy - 5, accC)
+	elseif acc == "Mask" then
+		rect(grid, sx + 1, sy - 3, sx + 3, sy - 2, accC)
+	elseif acc == "Scarf" then
+		rect(grid, sx - 1, sy - 1, sx + 2, sy - 1, accC)
+		set(grid, sx - 2, sy, accC)
+		set(grid, sx - 3, sy, accC)
+		set(grid, sx - 4, sy + 1, accC)
+		set(grid, sx - 5, sy + 1, accC)
+	end
+
+	-- 7. front arm last (it crosses the body)
+	limb(grid, sx + 1, sy, pose.fa, o1, skin, (acc == "Gloves") and accC or skin)
+	if acc == "ShoulderPads" then
+		rect(grid, sx, sy - 1, sx + 2, sy, accC)
+	end
 
 	-- outline pass: empty cells touching a filled cell become outline
-	local outline = colors.Outline or Color3.fromRGB(20, 16, 28)
 	local out = {}
 	for y = 1, H do
 		for x = 1, W do
 			if not grid[y][x] then
 				local n = (y > 1 and grid[y - 1][x]) or (y < H and grid[y + 1][x]) or (x > 1 and grid[y][x - 1]) or (x < W and grid[y][x + 1])
-				if n and n ~= outline then
+				if n and n ~= dark then
 					table.insert(out, { x, y })
 				end
 			end
 		end
 	end
 	for _, p in ipairs(out) do
-		grid[p[2]][p[1]] = outline
+		grid[p[2]][p[1]] = dark
 	end
 	return grid
 end
@@ -351,6 +523,22 @@ function Sprites.Draw(holder, grid, mirror)
 	end
 end
 
+-- Saved look (+ race) -> Build options. Hair/Accessory may be an index (players) or a name (enemies, NPCs).
+function Sprites.Options(Config, look, race)
+	local hair = look.Hair
+	if type(hair) == "number" then
+		hair = Config.HairStyles[hair]
+	end
+	local acc = look.Accessory
+	if type(acc) == "number" then
+		acc = Config.Accessories[acc]
+	end
+	return {
+		Hair = hair or "Spiky", Build = look.Build or 1, Body = look.Body or 3, EyeShape = look.EyeShape or 1,
+		Accessory = acc or "None", Race = race,
+	}
+end
+
 -- Resolve saved palette indices to colours
 function Sprites.Colors(Config, look, overrides)
 	local P = Config.Palettes
@@ -361,6 +549,7 @@ function Sprites.Colors(Config, look, overrides)
 		Outfit = P.Outfit[look.Outfit or 1] or P.Outfit[1],
 		Outfit2 = P.Outfit[look.Outfit2 or 2] or P.Outfit[2],
 		Accent = P.Outfit[look.Accent or 4] or P.Outfit[4],
+		Acc = P.Outfit[look.AccColor or 3] or P.Outfit[3],
 	}
 	if overrides then
 		for k, v in pairs(overrides) do

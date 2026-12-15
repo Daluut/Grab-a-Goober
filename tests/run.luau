@@ -140,10 +140,18 @@ E.__STEP(0.5)
 local results = logsSince(mark, "RaceResult")
 check(#results == 3, "3 race spins resolved (" .. #results .. ")")
 print("   " .. (results[#results] or ""):sub(1, 80))
-send(plr, "Create", { Name = "Kai<script>", Hair = 2, HairColor = 4, Skin = 3, Eye = 2, Outfit = 3, Outfit2 = 4, Accent = 8, Aura = 2, Build = 99 })
+local mk = #E.__shared.LOG
+send(plr, "Create", { Name = "Kai<script>", Hair = 2 })
+send(plr, "Create", { Name = "ab", Hair = 2 })
+send(plr, "Create", { Name = "1234", Hair = 2 })
 E.__STEP(0.5)
+check(#logsSince(mk, "CreateFailed") == 3, "bad names rejected with a reason (" .. #logsSince(mk, "CreateFailed") .. "/3)")
+check(plr.Character:GetAttribute("L_Hair") ~= 2, "rejected creation changed nothing")
+send(plr, "Create", { Name = "  Kai   Storm ", Hair = 2, HairColor = 4, Skin = 3, Eye = 2, EyeShape = 2, Outfit = 3, Outfit2 = 4, Accent = 8, Accessory = 3, AccColor = 5, Aura = 2, Build = 99, Body = 2 })
+E.__STEP(0.5)
+check(plr.Character:GetAttribute("Name") == "Kai Storm", "name trimmed and accepted: " .. tostring(plr.Character:GetAttribute("Name")))
+check(plr.Character:GetAttribute("L_Accessory") == 3 and plr.Character:GetAttribute("L_Body") == 2, "new appearance fields saved")
 check(plr.Character:GetAttribute("L_Hair") == 2 and plr.Character:GetAttribute("L_Build") == 1, "creation validated (bad build index clamped)")
-check(plr.Character:GetAttribute("Name") ~= nil, "name set: " .. tostring(plr.Character:GetAttribute("Name")))
 errors("create")
 
 local function nearestEnemy(name)
@@ -210,6 +218,115 @@ E.__STEP(0.2)
 check(#logsSince(m3, "Data") >= 2, "stat/equip updates sent")
 errors("stats")
 
+-- ===== Section 2 + 3 systems =====
+local Debug = E.__service("ServerStorage"):FindFirstChild("AMRPG_Debug")
+check(Debug ~= nil, "studio debug hook exists")
+local function prof()
+	return Debug:Invoke("Profile", plr)
+end
+-- invested points are tracked and refunded by respec (free under level 10)
+local p0 = prof()
+local ptsBefore = p0.StatPoints
+send(plr, "Alloc", "SPD", 1)
+E.__STEP(0.1)
+check(prof().Invested.SPD >= 1 and prof().StatPoints == ptsBefore - 1, "alloc goes into Invested")
+local investedTotal = 0
+for k, v in pairs(prof().Invested) do
+	investedTotal += v * ((k == "POT") and 2 or 1)
+end
+local before = prof().StatPoints
+send(plr, "Respec")
+E.__STEP(0.1)
+check(prof().StatPoints == before + investedTotal and prof().Invested.STR == 0, "respec refunds every invested point (" .. investedTotal .. ")")
+-- reroll keeps invested + trained
+send(plr, "Alloc", "STR", 1)
+E.__STEP(0.1)
+local inv = prof().Invested.STR
+send(plr, "RerollStats")
+E.__STEP(0.1)
+local P = prof()
+check(P.Invested.STR == inv and P.Stats.STR == P.Base.STR + P.Invested.STR + P.Trained.STR, "reroll keeps invested points, stats = base + invested + trained")
+-- respec costs gold from level 10
+Debug:Invoke("GiveXP", plr, 20000)
+E.__STEP(0.1)
+check(prof().Level >= 10, "debug XP levelled to " .. prof().Level)
+send(plr, "Alloc", "DEF", 1)
+local gold0 = prof().Gold
+send(plr, "Respec")
+E.__STEP(0.1)
+local cost = Config.RespecCost(prof().Level)
+check(prof().Gold == gold0 - cost or (gold0 < cost and prof().Invested.DEF == 1), "respec charges " .. cost .. " gold after level 10")
+-- level up popup carries news + next unlock
+check(#logsSince(0, "LevelUp") > 0, "level-up messages sent")
+-- awakening: push POT past 25
+Debug:Invoke("GivePoints", plr, 80)
+local m7 = #E.__shared.LOG
+send(plr, "Alloc", "POT", 30)
+E.__STEP(0.2)
+check(prof().Awakened["25"] == true and #logsSince(m7, "Awaken") > 0, "Hidden Potential awakening at POT 25")
+-- stylist + restyle
+send(plr, "Travel", "Nexus")
+E.__STEP(0.3)
+local stylistPrompt
+for _, m in ipairs(E.workspace.Fighters:GetChildren()) do
+	if m:GetAttribute("Name") == "Stylist Mirai" then
+		stylistPrompt = m.HumanoidRootPart:FindFirstChildOfClass("ProximityPrompt")
+	end
+end
+check(stylistPrompt ~= nil, "stylist NPC exists in the hub")
+local m8 = #E.__shared.LOG
+stylistPrompt.Triggered:Fire(plr)
+E.__STEP(0.1)
+check(#logsSince(m8, "Stylist") > 0, "stylist opens the restyle screen")
+send(plr, "Restyle", { Hair = 10, Accessory = 99, AccColor = 2 })
+E.__STEP(0.1)
+check(plr.Character:GetAttribute("L_Hair") == 10 and plr.Character:GetAttribute("L_Accessory") ~= 99, "restyle applied and validated")
+-- intro flag
+send(plr, "IntroDone")
+E.__STEP(0.1)
+check(prof().SeenIntro == true, "intro marked as seen")
+-- training: prompt -> session token -> too-fast end rejected -> real session gives points
+local hub = E.workspace.Worlds.Nexus
+local station = hub:FindFirstChild("Station_STR")
+check(station ~= nil, "STR training station built")
+local function startTraining(stat)
+	local m = #E.__shared.LOG
+	hub:FindFirstChild("Station_" .. stat):FindFirstChildOfClass("ProximityPrompt").Triggered:Fire(plr)
+	E.__STEP(0.05)
+	local l = logsSince(m, "Net Hero Train ")
+	return l[#l] and l[#l]:match("Train %u+ (%d+)")
+end
+local tok = startTraining("STR")
+check(tok ~= nil, "training session token issued")
+local m9 = #E.__shared.LOG
+send(plr, "TrainEnd", tok, 100)
+E.__STEP(0.1)
+check(#logsSince(m9, "timed out") > 0, "instant finish rejected (anti-farm)")
+send(plr, "TrainEnd", tok, 100)
+E.__STEP(0.1)
+check(prof().TrainTotal == 0, "a used token can't be replayed")
+local gainedAny = 0
+for i = 1, 5 do
+	local t2 = startTraining("STR")
+	E.__STEP(Config.Training.MinSeconds + 0.5)
+	send(plr, "TrainEnd", t2, 100)
+	E.__STEP(0.1)
+end
+P = prof()
+check(P.TrainTotal > 0 and P.TrainTotal < 5 * Config.Training.MaxPointsPerSession, "5 perfect sessions with daily falloff -> " .. P.TrainTotal .. " points")
+check(P.Trained.STR >= 1, "training raised STR permanently (+" .. P.Trained.STR .. ")")
+check(#logsSince(m9, "Tired") > 0, "falloff message after the full sessions")
+send(plr, "TrainEnd", "fake", 100)
+check(prof().TrainTotal == P.TrainTotal, "forged token ignored")
+-- leaderboard
+E.__STEP(61)
+local board = hub:FindFirstChild("PowerBoard")
+local row1 = board and board:FindFirstChildOfClass("SurfaceGui"):GetChildren()[2]
+check(row1 ~= nil and tostring(row1.Text):find("Kai") ~= nil, "power board shows the player: " .. tostring(row1 and row1.Text))
+send(plr, "Travel", "Dragonfist")
+E.__STEP(0.3)
+errors("sections 2-3")
+
 -- let enemies beat the player down: KO + respawn
 local hpBefore = plr.Character:GetAttribute("HP")
 local m4 = #E.__shared.LOG
@@ -264,6 +381,9 @@ check(boss ~= nil, "boss spawned while a player is in the world")
 if boss then
 	local m6 = #E.__shared.LOG
 	for i = 1, 200 do
+		if not boss.Parent or not boss:FindFirstChild("HumanoidRootPart") then
+			break -- boss defeated
+		end
 		local bx = boss.HumanoidRootPart.Position.X
 		plr.Character:PivotTo(E.CFrame.new(bx - 4, 3, 0))
 		send(plr, "Light", 1)
@@ -273,7 +393,7 @@ if boss then
 		E.__STEP(0.25)
 	end
 	check(#logsSince(m6, "FX Warn") + #logsSince(m6, "FX Proj") + #logsSince(m6, "FX Rush") + #logsSince(m6, "FX Nova") > 0, "boss used special moves")
-	check((boss:GetAttribute("HP") or 0) < (boss:GetAttribute("MaxHP") or 0), "boss took damage")
+	check(not boss.Parent or (boss:GetAttribute("HP") or 0) < (boss:GetAttribute("MaxHP") or 0), "boss took damage (or was defeated)")
 end
 errors("boss")
 

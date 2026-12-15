@@ -11,7 +11,9 @@
 
 local Config = {}
 
-Config.Version = "0.1.0"
+Config.GameName = "Rift Ascension" -- working title: change it here and the title screen + UI follow
+Config.Tagline = "Forge your fighter. Ascend the multiverse."
+Config.Version = "0.2.0"
 Config.DataStoreName = "AMRPG_Profiles_v1"
 Config.AutosaveSeconds = 120
 
@@ -160,9 +162,143 @@ Config.Palettes = {
 		Color3.fromRGB(190, 110, 255), Color3.fromRGB(120, 255, 160), Color3.fromRGB(255, 255, 255),
 	},
 }
-Config.HairStyles = { "Spiky", "Wild", "Long", "Ponytail", "Short", "Topknot", "Bald" }
+Config.HairStyles = { "Spiky", "Wild", "Long", "Ponytail", "Short", "Topknot", "Mohawk", "Twintails", "Slick", "Afro", "Bob", "Bald" }
 Config.Builds = { "Standard", "Slim", "Broad" }
-Config.DefaultAppearance = { Hair = 1, HairColor = 1, Skin = 2, Eye = 1, Outfit = 1, Outfit2 = 2, Accent = 4, Aura = 1, Build = 1 }
+Config.Bodies = { "Masculine", "Feminine", "Neutral" }
+Config.EyeShapes = { "Round", "Sharp", "Sleepy", "Determined" }
+Config.Accessories = { "None", "Headband", "Scarf", "Gloves", "ShoulderPads", "Cape", "Mask" }
+Config.DefaultAppearance = {
+	Hair = 1, HairColor = 1, Skin = 2, Eye = 1, EyeShape = 1, Outfit = 1, Outfit2 = 2, Accent = 4,
+	Accessory = 1, AccColor = 3, Aura = 1, Build = 1, Body = 3,
+}
+-- Every appearance field: { saved key, label, list or palette it indexes }. The creator, validation and randomiser use this.
+Config.AppearanceFields = {
+	{ "Hair", "Hair Style", "HairStyles" }, { "HairColor", "Hair Colour", "Palettes.Hair" },
+	{ "EyeShape", "Eye Shape", "EyeShapes" }, { "Eye", "Eye Colour", "Palettes.Eye" },
+	{ "Skin", "Skin", "Palettes.Skin" }, { "Body", "Body", "Bodies" }, { "Build", "Build", "Builds" },
+	{ "Outfit", "Top", "Palettes.Outfit" }, { "Outfit2", "Pants", "Palettes.Outfit" },
+	{ "Accent", "Belt + Boots", "Palettes.Outfit" }, { "Accessory", "Accessory", "Accessories" },
+	{ "AccColor", "Accessory Colour", "Palettes.Outfit" }, { "Aura", "Aura", "Palettes.Aura" },
+}
+function Config.FieldList(path)
+	local t = Config
+	for part in string.gmatch(path, "[^%.]+") do
+		t = t[part]
+	end
+	return t
+end
+
+----------------------------------------------------------------
+-- UI THEME (one palette for every screen) + SOUNDS
+-- Sound ids are 0 until real audio is picked: put any Roblox audio asset id here and it plays.
+----------------------------------------------------------------
+Config.Theme = {
+	Panel = Color3.fromRGB(22, 18, 42), PanelLight = Color3.fromRGB(35, 30, 64), Border = Color3.fromRGB(120, 255, 230),
+	Shadow = Color3.fromRGB(8, 6, 16), Button = Color3.fromRGB(60, 50, 110), ButtonHot = Color3.fromRGB(110, 80, 200),
+	Good = Color3.fromRGB(60, 170, 90), Bad = Color3.fromRGB(170, 50, 60), Info = Color3.fromRGB(60, 120, 200),
+	Gold = Color3.fromRGB(255, 220, 90), Text = Color3.fromRGB(255, 255, 255), SubText = Color3.fromRGB(195, 195, 215),
+	Accent = Color3.fromRGB(255, 230, 120),
+}
+Config.Sounds = {
+	Hit = 0, HeavyHit = 0, Block = 0, Parry = 0, Dash = 0, Jump = 0, KiBlast = 0, Beam = 0, Ultimate = 0,
+	LevelUp = 0, Click = 0, RaceRoll = 0, RaceReveal = 0, Transform = 0, TrainHit = 0, TrainMiss = 0, Quest = 0,
+	Music_Title = 0, Music_Nexus = 0, Music_Dragonfist = 0, Music_Mistwood = 0, Music_Colosseum = 0, Music_Rift = 0,
+}
+Config.SoundVolume = { SFX = 0.6, Music = 0.35 }
+
+----------------------------------------------------------------
+-- NAMES
+----------------------------------------------------------------
+Config.NameRules = { Min = 3, Max = 16, Pattern = "^[%w _%-]+$" }
+
+----------------------------------------------------------------
+-- TRAINING  (Section 3: improve weak stats directly)
+-- Each station is a short minigame in the Nexus training grounds. Score 0-100 -> training points.
+-- PointsPerStat training points = +1 permanent stat. Daily sessions after the first FullSessions give less.
+----------------------------------------------------------------
+Config.Training = {
+	PointsPerStat = 20, MaxPointsPerSession = 10, FullSessions = 3, DailyFalloff = { 0.5, 0.5, 0.25 }, MinFalloff = 0.1,
+	MinSeconds = 6, MaxSeconds = 120, XPPerScore = 0.6, -- xp = score * XPPerScore * level
+	Stations = {
+		STR = { Name = "Iron Punching Bag", Game = "Timing", Rounds = 8, X = -58, Desc = "Hit Z when the marker is in the gold zone." },
+		SPD = { Name = "Sprint Track", Game = "Reaction", Rounds = 10, X = -70, Desc = "Press the arrow shown as fast as you can." },
+		ENG = { Name = "Meditation Stone", Game = "Pulse", Rounds = 6, X = -82, Desc = "Press Q when the ring meets the circle." },
+		DEF = { Name = "Endurance Post", Game = "Guard", Rounds = 10, X = -94, Desc = "Press C the moment a strike flashes. Don't flinch at feints." },
+	},
+}
+Config.Belts = {
+	{ Name = "White Belt", Points = 0, Color = Color3.fromRGB(240, 240, 240) },
+	{ Name = "Yellow Belt", Points = 20, Color = Color3.fromRGB(255, 220, 60) },
+	{ Name = "Orange Belt", Points = 60, Color = Color3.fromRGB(255, 150, 40) },
+	{ Name = "Green Belt", Points = 120, Color = Color3.fromRGB(80, 200, 90) },
+	{ Name = "Blue Belt", Points = 220, Color = Color3.fromRGB(70, 140, 255) },
+	{ Name = "Brown Belt", Points = 360, Color = Color3.fromRGB(150, 95, 50) },
+	{ Name = "Black Belt", Points = 550, Color = Color3.fromRGB(40, 40, 50) },
+	{ Name = "Master", Points = 900, Color = Color3.fromRGB(255, 60, 90) },
+}
+function Config.BeltFor(points)
+	local best = Config.Belts[1]
+	for _, b in ipairs(Config.Belts) do
+		if points >= b.Points then
+			best = b
+		end
+	end
+	return best
+end
+
+-- Respec: free while learning, then costs gold.
+Config.RespecFreeUntil = 10
+function Config.RespecCost(level)
+	return level < Config.RespecFreeUntil and 0 or level * 60
+end
+
+----------------------------------------------------------------
+-- HIDDEN POTENTIAL AWAKENINGS  (effective POT 25 / 50 / 100)
+-- Bonus keys: Damage, HP, Speed, KiRegen, XP, Crit, Cost (ability Ki cost multiplier, negative = cheaper)
+----------------------------------------------------------------
+Config.AwakeningLevels = { 25, 50, 100 }
+Config.Awakenings = {
+	Human = {
+		{ Name = "Unyielding Will", Desc = "+8% max HP, +5% XP", Bonus = { HP = 0.08, XP = 0.05 } },
+		{ Name = "Limitless Growth", Desc = "+10% XP, +5% damage", Bonus = { XP = 0.10, Damage = 0.05 } },
+		{ Name = "Human Spirit", Desc = "+10% damage, +10% max HP", Bonus = { Damage = 0.10, HP = 0.10 } },
+	},
+	Beastkin = {
+		{ Name = "Hunter's Stride", Desc = "+6% move speed", Bonus = { Speed = 0.06 } },
+		{ Name = "Predator Instinct", Desc = "+5% crit chance", Bonus = { Crit = 0.05 } },
+		{ Name = "Apex", Desc = "+10% damage, +6% speed", Bonus = { Damage = 0.10, Speed = 0.06 } },
+	},
+	Oni = {
+		{ Name = "Demon Blood", Desc = "+8% damage", Bonus = { Damage = 0.08 } },
+		{ Name = "Horned Fury", Desc = "+5% crit chance, +5% damage", Bonus = { Crit = 0.05, Damage = 0.05 } },
+		{ Name = "Oni King", Desc = "+12% damage, +8% max HP", Bonus = { Damage = 0.12, HP = 0.08 } },
+	},
+	Vanari = {
+		{ Name = "Warrior's Pride", Desc = "+6% damage, +5% max HP", Bonus = { Damage = 0.06, HP = 0.05 } },
+		{ Name = "Ascension Path", Desc = "+20% Ki regen", Bonus = { KiRegen = 0.20 } },
+		{ Name = "Legendary Blood", Desc = "+12% damage, +10% max HP", Bonus = { Damage = 0.12, HP = 0.10 } },
+	},
+	Construct = {
+		{ Name = "Reinforced Plating", Desc = "+12% max HP", Bonus = { HP = 0.12 } },
+		{ Name = "Efficient Core", Desc = "Abilities cost 10% less Ki", Bonus = { Cost = -0.10 } },
+		{ Name = "Titan Frame", Desc = "+15% max HP, +6% damage", Bonus = { HP = 0.15, Damage = 0.06 } },
+	},
+	Wraith = {
+		{ Name = "Spectral Flow", Desc = "+20% Ki regen", Bonus = { KiRegen = 0.20 } },
+		{ Name = "Phantom Edge", Desc = "+6% crit chance", Bonus = { Crit = 0.06 } },
+		{ Name = "Soul Tide", Desc = "Abilities cost 15% less Ki, +8% damage", Bonus = { Cost = -0.15, Damage = 0.08 } },
+	},
+	Celestial = {
+		{ Name = "Starlit", Desc = "+10% XP", Bonus = { XP = 0.10 } },
+		{ Name = "Radiant Core", Desc = "+25% Ki regen", Bonus = { KiRegen = 0.25 } },
+		{ Name = "Heaven's Gift", Desc = "+12% damage, +10% XP", Bonus = { Damage = 0.12, XP = 0.10 } },
+	},
+	Primordial = {
+		{ Name = "Ancient Echo", Desc = "+6% to damage and max HP", Bonus = { Damage = 0.06, HP = 0.06 } },
+		{ Name = "Origin Pulse", Desc = "+5% crit, +15% Ki regen", Bonus = { Crit = 0.05, KiRegen = 0.15 } },
+		{ Name = "First Light", Desc = "+12% damage, +12% max HP", Bonus = { Damage = 0.12, HP = 0.12 } },
+	},
+}
 
 ----------------------------------------------------------------
 -- RACES  (original concepts - no licensed names)
@@ -308,8 +444,12 @@ Config.Worlds = {
 	{
 		Id = "Nexus", Name = "Nexus Plaza", Kind = "hub", Level = 1, Length = 260,
 		Sky = Color3.fromRGB(40, 30, 80), Ground = Color3.fromRGB(70, 70, 110), Top = Color3.fromRGB(120, 120, 180), Accent = Color3.fromRGB(120, 255, 230),
-		Spawns = { { Enemy = "TrainingDummy", X = -95, Count = 2 } },
-		NPCs = { { Id = "Guide", Name = "Professor Lumen", X = -40, Look = look("Long", 6, 2, 5, 2, 9, 2) } },
+		Spawns = { { Enemy = "TrainingDummy", X = -116, Count = 2, Spread = 6 } },
+		NPCs = {
+			{ Id = "Guide", Name = "Professor Lumen", X = -30, Look = look("Long", 6, 2, 5, 2, 9, 2) },
+			{ Id = "Stylist", Name = "Stylist Mirai", X = -42, Role = "Stylist", Look = look("Bob", 7, 1, 10, 4, 8, 6) },
+		},
+		Leaderboard = { X = -14 },
 	},
 	{
 		Id = "Dragonfist", Name = "Dragonfist Valley", Kind = "field", Level = 1, Length = 900,
@@ -353,6 +493,35 @@ Config.Worlds = {
 	{ Id = "Empyrean", Name = "Empyrean Throne", Kind = "soon", Level = 80 },
 }
 Config.WorldSpacing = 3000 -- each world is built at X = index * spacing
+
+-- Shared world geometry (server builds it, client clamps the camera with it)
+function Config.WorldIndex(id)
+	for i, w in ipairs(Config.Worlds) do
+		if w.Id == id then
+			return i
+		end
+	end
+	return 1
+end
+function Config.WorldById(id)
+	return Config.Worlds[Config.WorldIndex(id)]
+end
+function Config.WorldX0(id)
+	return (Config.WorldIndex(id) - 1) * Config.WorldSpacing
+end
+function Config.WorldBounds(id)
+	local w = Config.WorldById(id)
+	local x0 = Config.WorldX0(id)
+	if w.Kind == "hub" then
+		return x0 - w.Length / 2, x0 + w.Length / 2
+	end
+	return x0 - 12, x0 + (w.Length or 0) + 12
+end
+function Config.WorldAt(x)
+	local i = math.floor(x / Config.WorldSpacing + 0.5) + 1
+	local w = Config.Worlds[i]
+	return w and w.Id or "Nexus"
+end
 
 ----------------------------------------------------------------
 -- QUESTS

@@ -72,22 +72,7 @@ for i, w in ipairs(Config.Worlds) do
 	WorldById[w.Id] = w
 	WorldIndex[w.Id] = i
 end
-local function worldX0(id)
-	return (WorldIndex[id] - 1) * Config.WorldSpacing
-end
-local function worldBounds(id)
-	local w = WorldById[id]
-	local x0 = worldX0(id)
-	if w.Kind == "hub" then
-		return x0 - w.Length / 2, x0 + w.Length / 2
-	end
-	return x0 - 12, x0 + w.Length + 12
-end
-local function worldAt(x)
-	local i = math.floor(x / Config.WorldSpacing + 0.5) + 1
-	local w = Config.Worlds[i]
-	return w and w.Id or "Nexus"
-end
+local worldX0, worldBounds, worldAt = Config.WorldX0, Config.WorldBounds, Config.WorldAt
 
 ----------------------------------------------------------------
 -- 2. PROFILES + SAVING
@@ -98,6 +83,17 @@ pcall(function()
 end)
 local Profiles = {} -- [player] = profile
 
+local STAT_KEYS = Config.StatOrder
+
+local function zeroStats()
+	local t = {}
+	for _, k in ipairs(STAT_KEYS) do
+		t[k] = 0
+	end
+	return t
+end
+
+-- Random starting roll: StartingStatPool split over STR/SPD/DEF/ENG (each at least 2) + POT in its own range.
 local function rollStats()
 	local s = { STR = 2, SPD = 2, DEF = 2, ENG = 2, POT = 0 }
 	local keys = { "STR", "SPD", "DEF", "ENG" }
@@ -109,11 +105,19 @@ local function rollStats()
 	return s
 end
 
+-- Stats = Base (rolled) + Invested (stat points) + Trained (training grounds). Only Invested is refunded by a respec.
+local function syncStats(prof)
+	for _, k in ipairs(STAT_KEYS) do
+		prof.Stats[k] = (prof.Base[k] or 0) + (prof.Invested[k] or 0) + (prof.Trained[k] or 0)
+	end
+end
+
 local function newProfile()
 	local look = table.clone(Config.DefaultAppearance)
-	return {
-		V = 1,
+	local prof = {
+		V = 2,
 		Created = false,
+		SeenIntro = false,
 		Name = "",
 		Look = look,
 		Race = "Human",
@@ -122,7 +126,15 @@ local function newProfile()
 		Level = 1,
 		XP = 0,
 		StatPoints = 0,
-		Stats = rollStats(),
+		Base = rollStats(),
+		Invested = zeroStats(),
+		Trained = zeroStats(),
+		TrainPoints = zeroStats(),
+		TrainTotal = 0,
+		TrainDay = 0,
+		TrainSessions = zeroStats(),
+		Awakened = {},
+		Stats = zeroStats(),
 		StatRerolls = Config.StatRerolls,
 		Gold = 0,
 		Abilities = { KiBlast = 0, RushStrike = 0, GalaxyBreaker = 0 },
@@ -136,6 +148,23 @@ local function newProfile()
 		BossKills = 0,
 		BestCombo = 0,
 	}
+	syncStats(prof)
+	return prof
+end
+
+-- Clamp every appearance field to a valid index (used for saves, creation and the stylist).
+local function cleanLook(src, into)
+	into = into or {}
+	for _, f in ipairs(Config.AppearanceFields) do
+		local key, list = f[1], Config.FieldList(f[3])
+		local v = tonumber(type(src) == "table" and src[key])
+		if v and v == math.floor(v) and v >= 1 and v <= #list then
+			into[key] = v
+		elseif into[key] == nil or type(into[key]) ~= "number" or into[key] < 1 or into[key] > #list then
+			into[key] = Config.DefaultAppearance[key]
+		end
+	end
+	return into
 end
 
 local function reconcile(data)
@@ -143,22 +172,33 @@ local function reconcile(data)
 	if type(data) ~= "table" then
 		return base
 	end
+	local v1 = (data.V or 1) < 2 and type(data.Stats) == "table"
 	for k, v in pairs(base) do
 		if data[k] == nil then
 			data[k] = v
 		end
 	end
-	for k, v in pairs(base.Look) do
-		if data.Look[k] == nil then
-			data.Look[k] = v
+	if v1 then
+		-- v1 saves only had Stats: keep them all as the base so nobody loses power
+		data.Base = table.clone(data.Stats)
+		data.Invested = zeroStats()
+		data.Trained = zeroStats()
+		data.SeenIntro = data.Created == true
+		data.V = 2
+	end
+	for _, t in ipairs({ "Base", "Invested", "Trained", "TrainPoints", "TrainSessions" }) do
+		for _, k in ipairs(STAT_KEYS) do
+			data[t][k] = tonumber(data[t][k]) or 0
 		end
 	end
+	data.Look = cleanLook(data.Look, data.Look)
 	if not WorldById[data.World] or WorldById[data.World].Kind == "soon" then
 		data.World = "Dragonfist"
 	end
 	if not Config.Races[data.Race] then
 		data.Race = "Human"
 	end
+	syncStats(data)
 	return data
 end
 
@@ -207,6 +247,10 @@ local function part(props)
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Material = Enum.Material.SmoothPlastic
 	p.CastShadow = false
+	p.CanTouch = false -- nothing in this game uses Touched; skipping it saves physics work
+	if props.CanCollide == false and props.CanQuery == nil then
+		p.CanQuery = false -- pure decoration
+	end
 	for k, v in pairs(props) do
 		p[k] = v
 	end
@@ -321,10 +365,43 @@ local function buildWorld(w)
 	part({ Name = "Ground", Size = Vector3.new(len, 20, 40), Position = Vector3.new(mid, -10, -12), Color = w.Ground, Parent = folder })
 	part({ Name = "Grass", Size = Vector3.new(len, 1, 40), Position = Vector3.new(mid, -0.5, -12), Color = w.Top, Parent = folder })
 	local rng = Random.new(WorldIndex[w.Id] * 13)
-	for sx = x0, x1, 4 do
-		if rng:NextNumber() < 0.5 then
-			part({ Size = Vector3.new(2, 1, 1), Position = Vector3.new(sx, -rng:NextInteger(2, 6), 8.1), Color = shade(w.Ground, 0.8), CanCollide = false, Parent = folder })
+	-- pixel-art front face (the camera looks straight at it): bright grass lip with jagged tufts,
+	-- dirt speckles in two shades, a darker stone band - all on a thin layer in front of the ground
+	local FRONT = 8.25
+	local decor = Instance.new("Folder")
+	decor.Name = "GroundArt"
+	decor.Parent = folder
+	part({ Name = "GrassLip", Size = Vector3.new(len, 1.25, 0.5), Position = Vector3.new(mid, -0.625, FRONT), Color = shade(w.Top, 1.08), CanCollide = false, Parent = decor })
+	part({ Name = "GrassShine", Size = Vector3.new(len, 0.25, 0.55), Position = Vector3.new(mid, -0.125, FRONT), Color = shade(w.Top, 1.35), CanCollide = false, Parent = decor })
+	part({ Name = "StoneBand", Size = Vector3.new(len, 1, 0.5), Position = Vector3.new(mid, -9, FRONT), Color = shade(w.Ground, 0.6), CanCollide = false, Parent = decor })
+	for sx = x0 + 1, x1 - 1, 2 do
+		local r = rng:NextNumber()
+		if r < 0.55 then -- grass tuft hanging below the lip
+			local h = (r < 0.2) and 1 or 0.5
+			part({ Size = Vector3.new(1, h, 0.5), Position = Vector3.new(sx, -1.25 - h / 2, FRONT), Color = shade(w.Top, 0.9), CanCollide = false, Parent = decor })
 		end
+		if rng:NextNumber() < 0.35 then -- dirt speckle
+			local y = -rng:NextInteger(3, 8)
+			part({ Size = Vector3.new(1, 1, 0.5), Position = Vector3.new(sx + rng:NextInteger(0, 1), y + 0.5, FRONT), Color = shade(w.Ground, rng:NextNumber() < 0.5 and 0.78 or 1.18), CanCollide = false, Parent = decor })
+		end
+		if rng:NextNumber() < 0.12 then -- stone in the band
+			part({ Size = Vector3.new(2, 1, 0.55), Position = Vector3.new(sx, -10, FRONT), Color = shade(w.Ground, 0.45), CanCollide = false, Parent = decor })
+		end
+	end
+	-- pixel clouds far behind (the client drifts them slowly)
+	local clouds = Instance.new("Folder")
+	clouds.Name = "Clouds"
+	clouds.Parent = folder
+	local cloudColor = shade(w.Sky, 1.45)
+	for cx = x0 - 60, x1 + 60, 70 do
+		local cy = rng:NextNumber(32, 58)
+		local wd = rng:NextInteger(3, 5) * 4
+		local cloud = Instance.new("Model")
+		cloud.Name = "Cloud"
+		part({ Size = Vector3.new(wd, 4, 1), Position = Vector3.new(cx, cy, -150), Color = cloudColor, CanCollide = false, Parent = cloud })
+		part({ Size = Vector3.new(wd * 0.5, 4, 1), Position = Vector3.new(cx - wd * 0.1, cy + 4, -150), Color = cloudColor, CanCollide = false, Parent = cloud })
+		part({ Size = Vector3.new(wd, 1, 1.1), Position = Vector3.new(cx, cy - 2, -149.9), Color = shade(cloudColor, 0.85), CanCollide = false, Parent = cloud })
+		cloud.Parent = clouds
 	end
 	-- invisible walls + a plane-keeper so nobody drifts off the 2D lane
 	part({ Name = "WallL", Size = Vector3.new(2, 200, 40), Position = Vector3.new(x0 - 1, 100, 0), Transparency = 1, Parent = folder })
@@ -337,6 +414,11 @@ local function buildWorld(w)
 			local width = rng:NextNumber(12, 20)
 			part({ Name = "Platform", Size = Vector3.new(width, 1.5, 6), Position = Vector3.new(px, h, 0), Color = shade(w.Top, 1.1), Parent = folder })
 			part({ Size = Vector3.new(width, 1, 6), Position = Vector3.new(px, h - 1.25, 0), Color = w.Ground, CanCollide = false, Parent = folder })
+			for tx = px - width / 2 + 1, px + width / 2 - 1, 2 do -- crumbly pixel underside
+				if rng:NextNumber() < 0.5 then
+					part({ Size = Vector3.new(1, 1, 0.5), Position = Vector3.new(tx, h - 2.25, 3.1), Color = shade(w.Ground, 0.8), CanCollide = false, Parent = folder })
+				end
+			end
 			px += rng:NextNumber(60, 110)
 		end
 	else
@@ -384,6 +466,7 @@ local PF = {} -- [player] = fighter
 local Projectiles = {}
 local Spawners = {}
 local QuestCheck -- forward
+local nextUnlock -- forward
 local onKO -- forward
 local sendData -- forward
 
@@ -444,19 +527,54 @@ local function effectiveStats(prof, transformStage)
 	return e
 end
 
+-- Hidden Potential: unlock awakenings when effective POT (without a transformation) crosses a threshold.
+local function checkAwakenings(player, prof)
+	local pot = effectiveStats(prof).POT
+	for i, need in ipairs(Config.AwakeningLevels) do
+		local key = tostring(need)
+		if pot >= need and not prof.Awakened[key] then
+			prof.Awakened[key] = true
+			local a = Config.Awakenings[prof.Race][i]
+			Net:FireClient(player, "Awaken", a.Name, a.Desc, need)
+		end
+	end
+end
+
+-- Sum of awakening bonuses for the player's current race
+local function bonusFor(prof)
+	local b = { Damage = 0, HP = 0, Speed = 0, KiRegen = 0, XP = 0, Crit = 0, Cost = 0 }
+	for i, need in ipairs(Config.AwakeningLevels) do
+		if prof.Awakened[tostring(need)] then
+			for k, v in pairs(Config.Awakenings[prof.Race][i].Bonus) do
+				b[k] += v
+			end
+		end
+	end
+	return b
+end
+
 local function refreshPlayerStats(F)
 	local prof = Profiles[F.player]
+	checkAwakenings(F.player, prof)
+	F.bonus = bonusFor(prof)
 	F.eff = effectiveStats(prof, F.transform)
 	F.level = prof.Level
-	local oldMax = F.maxHp or 1
-	F.maxHp = Config.MaxHP(F.eff, prof.Level)
+	local oldMax = F.maxHp
+	F.maxHp = math.floor(Config.MaxHP(F.eff, prof.Level) * (1 + F.bonus.HP))
 	F.maxEnergy = Config.MaxEnergy(F.eff)
-	F.hp = math.clamp((F.hp or F.maxHp) * (F.maxHp / oldMax), 0, F.maxHp)
+	if oldMax then
+		F.hp = math.clamp((F.hp or F.maxHp) * (F.maxHp / oldMax), 1, F.maxHp)
+	else
+		F.hp = F.maxHp
+	end
 	F.energy = math.min(F.energy or F.maxEnergy, F.maxEnergy)
 	if F.humanoid then
-		F.humanoid.WalkSpeed = Config.WalkSpeed(F.eff)
+		F.humanoid.WalkSpeed = math.min(42, Config.WalkSpeed(F.eff) * (1 + F.bonus.Speed))
 	end
+	local belt = Config.BeltFor(prof.TrainTotal or 0)
 	if F.model then
+		F.model:SetAttribute("Belt", belt.Name)
+		F.model:SetAttribute("BeltColor", belt.Color)
 		F.model:SetAttribute("MaxHP", F.maxHp)
 		F.model:SetAttribute("HP", F.hp)
 		F.model:SetAttribute("Level", prof.Level)
@@ -672,8 +790,9 @@ deal = function(A, T, opts)
 		if opts.Ability then
 			dmg *= 1 + masteryLevel(prof.Abilities[opts.Ability] or 0) * Config.Mastery.PowerPerLevel
 		end
+		dmg *= 1 + (A.bonus and A.bonus.Damage or 0)
 	end
-	local crit = math.random() < Config.CritChance
+	local crit = math.random() < Config.CritChance + (A.bonus and A.bonus.Crit or 0)
 	if crit then
 		dmg *= Config.CritMult
 	end
@@ -1195,6 +1314,18 @@ local function stepEnemy(F, dt)
 		end
 	end
 	F.root.CFrame = CFrame.lookAt(Vector3.new(F.x, F.y, 0), Vector3.new(F.x + F.facing, F.y, 0))
+	-- movement flags for the client animator (only replicated when they change)
+	local moving = math.abs(F.x - (F.lastX or F.x)) > 0.6 * dt
+	F.lastX = F.x
+	if F.sentMoving ~= moving then
+		F.sentMoving = moving
+		F.model:SetAttribute("Moving", moving)
+	end
+	local air = F.y > ground + 0.3 and (F.vy > 0 and 1 or -1) or 0
+	if F.sentAir ~= air then
+		F.sentAir = air
+		F.model:SetAttribute("Air", air)
+	end
 	if F.sentFacing ~= F.facing then
 		F.sentFacing = F.facing
 		F.model:SetAttribute("Facing", F.facing)
@@ -1206,7 +1337,7 @@ local function setupSpawners()
 		if w.Kind ~= "soon" then
 			local x0 = worldX0(w.Id)
 			for _, sp in ipairs(w.Spawns or {}) do
-				table.insert(Spawners, { World = w.Id, Enemy = sp.Enemy, X = x0 + sp.X, Count = sp.Count, Alive = 0, Next = 0, Delay = 8 })
+				table.insert(Spawners, { World = w.Id, Enemy = sp.Enemy, X = x0 + sp.X, Count = sp.Count, Alive = 0, Next = 0, Delay = 8, Spread = sp.Spread or 25 })
 			end
 			if w.Boss then
 				table.insert(Spawners, { World = w.Id, Enemy = w.Boss.Enemy, X = x0 + w.Boss.X, Count = 1, Alive = 0, Next = 0, Delay = w.Boss.Respawn, Boss = true })
@@ -1223,7 +1354,7 @@ local function stepSpawners()
 			if not sp.Boss or playersInWorld(sp.World) > 0 then
 				sp.Alive += 1
 				sp.Next = t + (sp.Boss and 0 or 1.5)
-				spawnEnemy(sp.Enemy, sp.World, sp.X + math.random(-25, 25) * (sp.Boss and 0 or 1), sp)
+				spawnEnemy(sp.Enemy, sp.World, sp.X + (sp.Boss and 0 or math.random(-sp.Spread, sp.Spread)), sp)
 			end
 		end
 	end
@@ -1236,14 +1367,16 @@ local function notify(player, text, color)
 	Net:FireClient(player, "Notify", text, color)
 end
 
-local function grantAbility(player, id, why)
+local function grantAbility(player, id, why, silent)
 	local prof = Profiles[player]
 	if prof.Abilities[id] then
 		return false
 	end
 	prof.Abilities[id] = 0
 	local ab = Config.Abilities[id]
-	Net:FireClient(player, "Unlock", id, why)
+	if not silent then
+		Net:FireClient(player, "Unlock", id, why)
+	end
 	-- auto-equip into a free slot
 	if not ab.Ultimate then
 		for i = 1, 4 do
@@ -1256,6 +1389,22 @@ local function grantAbility(player, id, why)
 	return true
 end
 
+-- What the player gets next (shown on the level-up popup)
+nextUnlock = function(prof)
+	local best, text = math.huge, nil
+	for lvl, id in pairs(Config.LevelAbilities) do
+		if lvl > prof.Level and lvl < best and not prof.Abilities[id] then
+			best, text = lvl, Config.Abilities[id].Name
+		end
+	end
+	for _, t in ipairs(Config.Transformations[prof.Race]) do
+		if t.Level > prof.Level and t.Level < best then
+			best, text = t.Level, t.Name .. " form"
+		end
+	end
+	return text and ("Next: " .. text .. " at level " .. best) or ""
+end
+
 local function addXP(player, amount)
 	local prof = Profiles[player]
 	local F = PF[player]
@@ -1264,6 +1413,7 @@ local function addXP(player, amount)
 	if prof.Race == "Human" then
 		mult += 0.15
 	end
+	mult += bonusFor(prof).XP
 	prof.XP += math.floor(amount * mult)
 	local leveled = false
 	while prof.Level < Config.MaxLevel and prof.XP >= Config.XPToNext(prof.Level) do
@@ -1275,16 +1425,22 @@ local function addXP(player, amount)
 			pts += 1
 		end
 		prof.StatPoints += pts
+		local news = {}
 		local ab = Config.LevelAbilities[prof.Level]
-		if ab then
-			grantAbility(player, ab, "Reached level " .. prof.Level)
+		if ab and grantAbility(player, ab, "Reached level " .. prof.Level, true) then
+			table.insert(news, "New technique: " .. Config.Abilities[ab].Name)
 		end
 		for _, t in ipairs(Config.Transformations[prof.Race]) do
 			if t.Level == prof.Level then
-				notify(player, "New transformation: " .. t.Name .. "! Press T.", Color3.fromRGB(255, 220, 80))
+				table.insert(news, "New form: " .. t.Name .. " (press T)")
 			end
 		end
-		Net:FireClient(player, "LevelUp", prof.Level, pts)
+		for _, w in ipairs(Config.Worlds) do
+			if w.Level == prof.Level and w.Kind ~= "soon" and w.Kind ~= "hub" then
+				table.insert(news, "World open: " .. w.Name)
+			end
+		end
+		Net:FireClient(player, "LevelUp", prof.Level, pts, news, nextUnlock(prof))
 	end
 	if leveled and F then
 		refreshPlayerStats(F)
@@ -1391,6 +1547,10 @@ onKO = function(T, A)
 		T.charging = false
 		T.blocking = false
 		T.model:SetAttribute("Transform", "")
+		T.model:SetAttribute("AuraColor", nil)
+		T.model:SetAttribute("HairOverride", nil)
+		T.model:SetAttribute("Charging", false)
+		T.model:SetAttribute("Blocking", false)
 		Net:FireClient(T.player, "KO", Config.KOTime)
 		if A and A.isPlayer and WorldById[T.world].Kind == "arena" then
 			local d = pvpRating(A.player, T.player)
@@ -1505,7 +1665,11 @@ local function snapshot(player)
 		Equipped = prof.Equipped, Ultimate = prof.Ultimate, Quests = prof.Quests, Done = prof.Done, World = prof.World,
 		StatRerolls = prof.StatRerolls, Rating = prof.Rating, Power = Config.PowerLevel(eff, prof.Level),
 		Kills = prof.Kills, BossKills = prof.BossKills, BestCombo = prof.BestCombo,
-		Transform = F and F.transform or 0,
+		Transform = F and F.transform or 0, SeenIntro = prof.SeenIntro,
+		Base = prof.Base, Invested = prof.Invested, Trained = prof.Trained, TrainPoints = prof.TrainPoints,
+		TrainTotal = prof.TrainTotal, TrainSessions = (prof.TrainDay == math.floor(os.time() / 86400)) and prof.TrainSessions or {},
+		Belt = Config.BeltFor(prof.TrainTotal).Name, Awakened = prof.Awakened, Bonus = bonusFor(prof),
+		RespecCost = Config.RespecCost(prof.Level),
 	}
 end
 
@@ -1573,6 +1737,7 @@ local function onCharacter(player, char)
 end
 
 local function onPlayerAdded(player)
+	player.DevEnableMouseLock = false -- Shift is the dash key, not shift-lock
 	local ls = Instance.new("Folder")
 	ls.Name = "leaderstats"
 	local lv = Instance.new("IntValue")
@@ -1673,7 +1838,11 @@ local function buildNPCs()
 			NpcInfo[n.Id] = { World = w.Id, Name = n.Name }
 			pr.Triggered:Connect(function(player)
 				local prof = Profiles[player]
-				if not prof then
+				if not prof or not prof.Created then
+					return
+				end
+				if n.Role == "Stylist" then
+					Net:FireClient(player, "Stylist")
 					return
 				end
 				local list = {}
@@ -1699,6 +1868,223 @@ buildNPCs()
 setupSpawners()
 
 ----------------------------------------------------------------
+-- TRAINING GROUNDS + POWER LEADERBOARD (Nexus hub)
+----------------------------------------------------------------
+local Handlers = {} -- remote message handlers (filled in here and in section 9)
+local TrainSessions = {} -- [player] = { Stat, Token, Start }
+local function today()
+	return math.floor(os.time() / 86400)
+end
+
+local function buildTraining()
+	local hub = WorldFolder:FindFirstChild("Nexus")
+	if not hub then
+		return
+	end
+	local x0 = worldX0("Nexus")
+	local theme = WorldById.Nexus
+	for stat, st in pairs(Config.Training.Stations) do
+		local x = x0 + st.X
+		local base = part({ Name = "Station_" .. stat, Size = Vector3.new(5, 1, 4), Position = Vector3.new(x, 0.5, -4), Color = shade(theme.Top, 0.8), CanCollide = false, Parent = hub })
+		if stat == "STR" then -- hanging bag
+			part({ Size = Vector3.new(0.4, 5, 0.4), Position = Vector3.new(x, 8.5, -4), Color = Color3.fromRGB(90, 90, 100), CanCollide = false, Parent = hub })
+			part({ Size = Vector3.new(2.2, 4, 2.2), Position = Vector3.new(x, 4.5, -4), Color = Color3.fromRGB(170, 50, 50), CanCollide = false, Parent = hub })
+		elseif stat == "SPD" then -- hurdles
+			for i = -1, 1 do
+				part({ Size = Vector3.new(0.4, 2, 3), Position = Vector3.new(x + i * 1.8, 1.5, -4), Color = Color3.fromRGB(240, 240, 240), CanCollide = false, Parent = hub })
+			end
+		elseif stat == "ENG" then -- glowing stone
+			part({ Size = Vector3.new(3, 2.4, 2.4), Position = Vector3.new(x, 2.2, -4), Color = Color3.fromRGB(110, 120, 150), CanCollide = false, Parent = hub })
+			part({ Size = Vector3.new(1, 1, 1), Position = Vector3.new(x, 4.2, -4), Color = Color3.fromRGB(120, 220, 255), Material = Enum.Material.Neon, CanCollide = false, Parent = hub })
+		else -- wooden post with arms
+			part({ Size = Vector3.new(1.2, 6, 1.2), Position = Vector3.new(x, 4, -4), Color = Color3.fromRGB(140, 95, 55), CanCollide = false, Parent = hub })
+			part({ Size = Vector3.new(4, 0.6, 0.6), Position = Vector3.new(x, 5, -4), Color = Color3.fromRGB(120, 80, 45), CanCollide = false, Parent = hub })
+		end
+		label(base, st.Name .. " (" .. Config.StatInfo[stat].Name .. ")", Config.Theme.Accent, 12).Parent.StudsOffset = Vector3.new(0, 9, 0)
+		local pr = Instance.new("ProximityPrompt")
+		pr.ActionText = "Train " .. Config.StatInfo[stat].Name
+		pr.ObjectText = st.Name
+		pr.RequiresLineOfSight = false
+		pr.MaxActivationDistance = 9
+		pr.Parent = base
+		pr.Triggered:Connect(function(player)
+			local prof = Profiles[player]
+			local F = PF[player]
+			if not prof or not prof.Created or not F or F.dead or F.world ~= "Nexus" then
+				return
+			end
+			local token = tostring(math.random(1, 1e9))
+			TrainSessions[player] = { Stat = stat, Token = token, Start = now() }
+			Net:FireClient(player, "Train", stat, token)
+		end)
+	end
+end
+
+-- Score 0-100 from the client minigame. The server bounds it: real elapsed time, a token per session,
+-- a cap per session and daily falloff, so spamming can't farm stats.
+function Handlers.TrainEnd(player, F, token, score)
+	local sess = TrainSessions[player]
+	TrainSessions[player] = nil
+	if not sess or sess.Token ~= token then
+		return
+	end
+	local T = Config.Training
+	local elapsed = now() - sess.Start
+	score = math.clamp(math.floor(tonumber(score) or 0), 0, 100)
+	if elapsed < T.MinSeconds or elapsed > T.MaxSeconds then
+		Net:FireClient(player, "TrainResult", sess.Stat, 0, 0, false, "Session timed out")
+		return
+	end
+	local prof = Profiles[player]
+	if prof.TrainDay ~= today() then
+		prof.TrainDay = today()
+		for _, k in ipairs(STAT_KEYS) do
+			prof.TrainSessions[k] = 0
+		end
+	end
+	local done = prof.TrainSessions[sess.Stat]
+	local mult = 1
+	if done >= T.FullSessions then
+		mult = T.DailyFalloff[done - T.FullSessions + 1] or T.MinFalloff
+	end
+	prof.TrainSessions[sess.Stat] = done + 1
+	local pts = math.floor(score / 100 * T.MaxPointsPerSession * mult + 0.5)
+	local gained = 0
+	prof.TrainPoints[sess.Stat] += pts
+	prof.TrainTotal += pts
+	while prof.TrainPoints[sess.Stat] >= T.PointsPerStat do
+		prof.TrainPoints[sess.Stat] -= T.PointsPerStat
+		prof.Trained[sess.Stat] += 1
+		gained += 1
+	end
+	local beltBefore = F and F.model:GetAttribute("Belt")
+	syncStats(prof)
+	if F then
+		refreshPlayerStats(F)
+	end
+	if score > 0 then
+		addXP(player, score * T.XPPerScore * prof.Level)
+	end
+	local beltAfter = Config.BeltFor(prof.TrainTotal).Name
+	Net:FireClient(player, "TrainResult", sess.Stat, pts, gained, beltBefore ~= nil and beltBefore ~= beltAfter and beltAfter or false, mult < 1 and ("Tired: x" .. mult .. " gains today") or nil)
+	sendData(player)
+end
+
+function Handlers.TrainCancel(player)
+	TrainSessions[player] = nil
+end
+Players.PlayerRemoving:Connect(function(p)
+	TrainSessions[p] = nil
+end)
+
+-- Power leaderboard: an OrderedDataStore + a board in the hub that refreshes every minute.
+local PowerStore
+pcall(function()
+	PowerStore = DataStoreService:GetOrderedDataStore(Config.DataStoreName .. "_Power")
+end)
+local NameCache = {}
+local BoardRows = {}
+
+local function buildBoard()
+	local hub = WorldFolder:FindFirstChild("Nexus")
+	local lb = WorldById.Nexus.Leaderboard
+	if not hub or not lb then
+		return
+	end
+	local board = part({ Name = "PowerBoard", Size = Vector3.new(14, 11, 0.6), Position = Vector3.new(worldX0("Nexus") + lb.X, 7.5, -8), Color = Config.Theme.Panel, CanCollide = false, Parent = hub })
+	part({ Size = Vector3.new(14.8, 11.8, 0.4), Position = board.Position - Vector3.new(0, 0, 0.3), Color = Config.Theme.Border, Material = Enum.Material.Neon, CanCollide = false, Parent = hub })
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Front
+	sg.LightInfluence = 0
+	sg.CanvasSize = Vector2.new(560, 440)
+	sg.Parent = board
+	local title = Instance.new("TextLabel")
+	title.BackgroundTransparency = 1
+	title.Size = UDim2.new(1, 0, 0, 50)
+	title.Font = Enum.Font.Arcade
+	title.TextScaled = true
+	title.TextColor3 = Config.Theme.Border
+	title.Text = "TOP POWER LEVELS"
+	title.Parent = sg
+	for i = 1, 10 do
+		local r = Instance.new("TextLabel")
+		r.BackgroundTransparency = 1
+		r.Position = UDim2.new(0, 20, 0, 50 + (i - 1) * 38)
+		r.Size = UDim2.new(1, -40, 0, 34)
+		r.Font = Enum.Font.Arcade
+		r.TextScaled = true
+		r.TextXAlignment = Enum.TextXAlignment.Left
+		r.TextColor3 = i == 1 and Config.Theme.Gold or Config.Theme.Text
+		r.Text = i .. ".  ---"
+		r.Parent = sg
+		BoardRows[i] = r
+	end
+end
+
+local function nameOf(userId)
+	if NameCache[userId] then
+		return NameCache[userId]
+	end
+	local p = Players:GetPlayerByUserId(userId)
+	local name = p and p.DisplayName
+	if not name then
+		local ok, n = pcall(function()
+			return Players:GetNameFromUserIdAsync(userId)
+		end)
+		name = ok and n or ("#" .. userId)
+	end
+	NameCache[userId] = name
+	return name
+end
+
+local function refreshBoard()
+	if not PowerStore or #BoardRows == 0 then
+		return
+	end
+	local ok, pages = pcall(function()
+		return PowerStore:GetSortedAsync(false, 10)
+	end)
+	if not ok or not pages then
+		return
+	end
+	local ok2, entries = pcall(function()
+		return pages:GetCurrentPage()
+	end)
+	if not ok2 or type(entries) ~= "table" then
+		return
+	end
+	for i = 1, 10 do
+		local e = entries[i]
+		BoardRows[i].Text = e and string.format("%d.  %s   %d", i, nameOf(tonumber(e.key) or 0), e.value) or (i .. ".  ---")
+	end
+end
+
+local function savePower(player)
+	local prof = Profiles[player]
+	if not PowerStore or not prof or not prof.Created or player:GetAttribute("NoSave") then
+		return
+	end
+	local power = Config.PowerLevel(effectiveStats(prof), prof.Level)
+	NameCache[player.UserId] = prof.Name -- show fighter names, not account names
+	pcall(function()
+		PowerStore:SetAsync(tostring(player.UserId), power)
+	end)
+end
+
+buildTraining()
+buildBoard()
+task.spawn(function()
+	while true do
+		for _, p in ipairs(Players:GetPlayers()) do
+			savePower(p)
+		end
+		refreshBoard()
+		task.wait(60)
+	end
+end)
+Players.PlayerRemoving:Connect(savePower)
+
+----------------------------------------------------------------
 -- 9. REMOTE HANDLERS (validate everything)
 ----------------------------------------------------------------
 local function canAct(F)
@@ -1709,7 +2095,6 @@ local function cleanDir(d)
 	return (d == -1) and -1 or 1
 end
 
-local Handlers = {}
 
 function Handlers.Light(player, F, dir)
 	if not canAct(F) or F.charging then
@@ -1846,7 +2231,7 @@ local function useAbility(player, F, id, dir)
 		return
 	end
 	local mlv = masteryLevel(prof.Abilities[id])
-	local cost = ab.Cost * (1 - mlv * Config.Mastery.CostCutPerLevel) * (prof.Race == "Wraith" and 0.8 or 1)
+	local cost = ab.Cost * (1 - mlv * Config.Mastery.CostCutPerLevel) * (prof.Race == "Wraith" and 0.8 or 1) * (1 + (F.bonus and F.bonus.Cost or 0))
 	if F.energy < cost then
 		Net:FireClient(player, "NoEnergy")
 		return
@@ -1891,6 +2276,8 @@ function Handlers.Transform(player, F)
 		if F.transform then
 			F.transform = nil
 			F.model:SetAttribute("Transform", "")
+			F.model:SetAttribute("AuraColor", nil)
+			F.model:SetAttribute("HairOverride", nil)
 			refreshPlayerStats(F)
 			sendData(player)
 		else
@@ -1918,44 +2305,99 @@ function Handlers.Transform(player, F)
 	sendData(player)
 end
 
-function Handlers.Create(player, F, data)
-	local prof = Profiles[player]
-	if prof.Created or type(data) ~= "table" then
-		return
+-- Name rules, then Roblox text filtering. Returns ok, name-or-reason. Yields (filtering is a web call).
+local function validateName(player, raw)
+	if type(raw) ~= "string" then
+		return false, "Type a name"
 	end
-	local P = Config.Palettes
-	local function pick(v, max, default)
-		v = tonumber(v)
-		if v and v >= 1 and v <= max and v == math.floor(v) then
-			return v
-		end
-		return default
-	end
-	local look = prof.Look
-	look.Hair = pick(data.Hair, #Config.HairStyles, 1)
-	look.HairColor = pick(data.HairColor, #P.Hair, 1)
-	look.Skin = pick(data.Skin, #P.Skin, 2)
-	look.Eye = pick(data.Eye, #P.Eye, 1)
-	look.Outfit = pick(data.Outfit, #P.Outfit, 1)
-	look.Outfit2 = pick(data.Outfit2, #P.Outfit, 2)
-	look.Accent = pick(data.Accent, #P.Outfit, 4)
-	look.Aura = pick(data.Aura, #P.Aura, 1)
-	look.Build = pick(data.Build, #Config.Builds, 1)
-	-- hairstyle is stored by index but sprites want the name
-	local name = typeof(data.Name) == "string" and data.Name:sub(1, 20) or ""
-	name = name:gsub("[^%w _%-]", "")
-	if #name < 2 then
-		name = player.DisplayName
+	local name = raw:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
+	local R = Config.NameRules
+	if #name < R.Min then
+		return false, "Name needs at least " .. R.Min .. " characters"
+	elseif #name > R.Max then
+		return false, "Name can be at most " .. R.Max .. " characters"
+	elseif not name:match(R.Pattern) then
+		return false, "Only letters, numbers, spaces, _ and -"
+	elseif not name:match("%a") then
+		return false, "Name needs at least one letter"
 	end
 	local ok, filtered = pcall(function()
 		return TextService:FilterStringAsync(name, player.UserId):GetNonChatStringForBroadcastAsync()
 	end)
-	prof.Name = ok and filtered or player.DisplayName
+	if not ok then
+		return false, "Name check is busy - try again in a moment"
+	end
+	if filtered ~= name or filtered:find("#") then
+		return false, "That name isn't allowed - try another"
+	end
+	return true, name
+end
+
+function Handlers.Create(player, F, data)
+	local prof = Profiles[player]
+	if prof.Created or type(data) ~= "table" or not F or player:GetAttribute("Creating") then
+		return
+	end
+	player:SetAttribute("Creating", true)
+	local ok, result = validateName(player, data.Name)
+	player:SetAttribute("Creating", nil)
+	if not player.Parent or prof.Created then
+		return
+	end
+	if not ok then
+		Net:FireClient(player, "CreateFailed", result)
+		return
+	end
+	cleanLook(data, prof.Look)
+	prof.Name = result
 	prof.Created = true
+	F = PF[player] or F
 	F.model:SetAttribute("Name", prof.Name)
-	setLookAttrs(F.model, look, prof.Race)
+	setLookAttrs(F.model, prof.Look, prof.Race)
 	grantRaceAbilities(player)
 	Fighters[F] = true
+	sendData(player)
+end
+
+-- Stylist NPC: change appearance any time (race is still a spin)
+function Handlers.Restyle(player, F, data)
+	local prof = Profiles[player]
+	if not prof.Created or type(data) ~= "table" or not F then
+		return
+	end
+	cleanLook(data, prof.Look)
+	setLookAttrs(F.model, prof.Look, prof.Race)
+	notify(player, "New look saved!", Config.Theme.Good)
+	sendData(player)
+end
+
+function Handlers.IntroDone(player)
+	Profiles[player].SeenIntro = true
+end
+
+function Handlers.Respec(player, F)
+	local prof = Profiles[player]
+	local cost = Config.RespecCost(prof.Level)
+	local refund = 0
+	for _, k in ipairs(STAT_KEYS) do
+		refund += (prof.Invested[k] or 0) * ((k == "POT") and 2 or 1)
+	end
+	if refund == 0 then
+		notify(player, "Nothing to reset - you haven't spent any stat points", Config.Theme.SubText)
+		return
+	end
+	if prof.Gold < cost then
+		notify(player, "Respec costs " .. cost .. " Gold", Color3.fromRGB(255, 120, 120))
+		return
+	end
+	prof.Gold -= cost
+	prof.Invested = zeroStats()
+	prof.StatPoints += refund
+	syncStats(prof)
+	if F then
+		refreshPlayerStats(F)
+	end
+	notify(player, "Stats reset: " .. refund .. " points refunded" .. (cost > 0 and (" (-" .. cost .. " Gold)") or ""), Config.Theme.Good)
 	sendData(player)
 end
 
@@ -1985,15 +2427,8 @@ function Handlers.RerollStats(player, F)
 		return
 	end
 	prof.StatRerolls -= 1
-	local spent = 0
-	for k, v in pairs(prof.Stats) do
-		spent += v
-	end
-	local fresh = rollStats()
-	-- keep points already invested from level ups
-	local invested = math.max(0, spent - (Config.StartingStatPool + (prof.Stats.POT or 0)))
-	prof.StatPoints += invested
-	prof.Stats = fresh
+	prof.Base = rollStats() -- invested and trained points are kept
+	syncStats(prof)
 	if F then
 		refreshPlayerStats(F)
 	end
@@ -2003,7 +2438,7 @@ end
 function Handlers.Alloc(player, F, stat, n)
 	local prof = Profiles[player]
 	n = math.floor(tonumber(n) or 0)
-	if not Config.StatInfo[stat] or n < 1 or n > 100 then
+	if type(stat) ~= "string" or not Config.StatInfo[stat] or n < 1 or n > 100 then
 		return
 	end
 	local cost = (stat == "POT") and 2 or 1
@@ -2012,7 +2447,8 @@ function Handlers.Alloc(player, F, stat, n)
 		return
 	end
 	prof.StatPoints -= n * cost
-	prof.Stats[stat] += n
+	prof.Invested[stat] += n
+	syncStats(prof)
 	if F then
 		refreshPlayerStats(F)
 	end
@@ -2108,7 +2544,11 @@ Players.PlayerRemoving:Connect(function(p)
 	lastMsg[p] = nil
 end)
 
-Fn.OnServerInvoke = function(player, what)
+Fn.OnServerInvoke = function(player, what, arg)
+	if what == "CheckName" then
+		local ok, res = validateName(player, arg)
+		return { Ok = ok, Name = ok and res or nil, Reason = (not ok) and res or nil }
+	end
 	if what == "Data" then
 		local waited = 0
 		while not Profiles[player] and waited < 15 do
@@ -2117,6 +2557,42 @@ Fn.OnServerInvoke = function(player, what)
 		return Profiles[player] and snapshot(player)
 	end
 	return nil
+end
+
+----------------------------------------------------------------
+-- STUDIO DEBUG HOOK (server-only BindableFunction, never exists in live games; clients can't reach it)
+-- From the Studio command bar:  game.ServerStorage.AMRPG_Debug:Invoke("GiveXP", game.Players.YourName, 5000)
+----------------------------------------------------------------
+if RunService:IsStudio() then
+	local dbg = Instance.new("BindableFunction")
+	dbg.Name = "AMRPG_Debug"
+	dbg.Parent = game:GetService("ServerStorage")
+	dbg.OnInvoke = function(cmd, player, a, b)
+		local prof = player and Profiles[player]
+		if not prof then
+			return nil
+		end
+		if cmd == "Profile" then
+			return prof
+		elseif cmd == "GiveXP" then
+			addXP(player, tonumber(a) or 0)
+		elseif cmd == "GiveGold" then
+			prof.Gold += tonumber(a) or 0
+		elseif cmd == "GivePoints" then
+			prof.StatPoints += tonumber(a) or 0
+		elseif cmd == "SetRace" and Config.Races[a] then
+			prof.Race = a
+			grantRaceAbilities(player)
+		elseif cmd == "ResetTrainingDay" then
+			prof.TrainDay = 0
+		end
+		local F = PF[player]
+		if F then
+			refreshPlayerStats(F)
+		end
+		sendData(player)
+		return true
+	end
 end
 
 ----------------------------------------------------------------
@@ -2163,7 +2639,7 @@ task.spawn(function()
 		for player, F in pairs(PF) do
 			local prof = Profiles[player]
 			if prof and not F.dead and F.root and F.root.Parent then
-				local regen = Config.EnergyRegen * (prof.Race == "Construct" and 1.6 or 1)
+				local regen = Config.EnergyRegen * (prof.Race == "Construct" and 1.6 or 1) * (1 + (F.bonus and F.bonus.KiRegen or 0))
 				if F.charging then
 					regen = Config.ChargeRegen
 				end
@@ -2175,6 +2651,8 @@ task.spawn(function()
 						F.energy = 0
 						F.transform = nil
 						F.model:SetAttribute("Transform", "")
+						F.model:SetAttribute("AuraColor", nil)
+						F.model:SetAttribute("HairOverride", nil)
 						refreshPlayerStats(F)
 						notify(player, "Out of energy - transformation ended", Color3.fromRGB(255, 200, 120))
 						sendData(player)

@@ -839,6 +839,12 @@ function methods:Fire(...)
 	s:Fire(...)
 end
 function methods:InvokeClient() end
+function methods:Invoke(...)
+	local f = rawget(self, "OnInvoke") or self.OnInvoke
+	if type(f) == "function" then
+		return f(...)
+	end
+end
 -- player
 function methods:Kick(msg)
 	log("Kick", self.Name, msg)
