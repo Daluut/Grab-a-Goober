@@ -68,8 +68,11 @@ Config.PotentialBonusEvery = 10 -- +1 extra point per level for every 10 POT
 Config.MaxLevel = 100
 Config.StatRerolls = 2 -- free starting-stat rerolls (only before level 5)
 
+-- Tuned with tools/balance.py: level 5 ~15 min, level 12 (Mistwood) ~2 h, level 22 (raid) ~6 h of normal play.
+Config.XPCurve = { A = 265, Power = 1.8, Base = 100 }
 function Config.XPToNext(level)
-	return math.floor(60 + level * 40 + (level ^ 1.6) * 6)
+	local c = Config.XPCurve
+	return math.floor(c.A * level ^ c.Power + c.Base)
 end
 
 -- Derived numbers. Race multipliers and transformation multipliers are applied to stats before these.

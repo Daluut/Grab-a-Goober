@@ -173,9 +173,9 @@ send(plr, "Quest", "accept", "Q_FirstSteps")
 E.__STEP(0.2)
 
 -- fight: stand next to thugs and chain light attacks; use abilities between
-local kills = 0
+local claimedFirst = false
 local mark2 = #E.__shared.LOG
-for round = 1, 400 do
+for round = 1, 1200 do
 	local enemy = nearestEnemy("Valley Thug")
 	if enemy then
 		local ex = enemy.HumanoidRootPart.Position.X
@@ -192,7 +192,11 @@ for round = 1, 400 do
 		end
 	end
 	E.__STEP(0.3)
-	if #logsSince(mark2, "Reward") >= 7 then
+	if #logsSince(mark2, "Quest ready") > 0 and not claimedFirst then
+		claimedFirst = true
+		send(plr, "Quest", "claim", "Q_FirstSteps")
+	end
+	if claimedFirst and plr.leaderstats.Level.Value >= 2 then
 		break
 	end
 end
@@ -202,7 +206,6 @@ check(#logsSince(mark2, "Combo") > 0, "combo counter messages sent")
 check(#logsSince(mark2, "Cooldown") > 0, "ability cooldowns sent")
 check(#logsSince(mark2, "FX Proj") > 0, "ki blast projectile fired")
 check(#logsSince(mark2, "Quest ready") > 0, "First Steps quest completed")
-send(plr, "Quest", "claim", "Q_FirstSteps")
 E.__STEP(0.2)
 check(plr.leaderstats.Level.Value >= 2, "levelled up (level " .. plr.leaderstats.Level.Value .. ")")
 errors("combat")
@@ -247,7 +250,7 @@ E.__STEP(0.1)
 local P = prof()
 check(P.Invested.STR == inv and P.Stats.STR == P.Base.STR + P.Invested.STR + P.Trained.STR, "reroll keeps invested points, stats = base + invested + trained")
 -- respec costs gold from level 10
-Debug:Invoke("GiveXP", plr, 20000)
+Debug:Invoke("GiveXP", plr, 150000)
 E.__STEP(0.1)
 check(prof().Level >= 10, "debug XP levelled to " .. prof().Level)
 send(plr, "Alloc", "DEF", 1)
