@@ -14,11 +14,41 @@ parts = {
     'SRC_MOCK': os.path.join(HERE, 'mock.luau'),
     'SRC_CONFIG': os.path.join(SRC, 'shared', 'Config.lua'),
     'SRC_SPRITES': os.path.join(SRC, 'shared', 'Sprites.lua'),
+    'SRC_CONTENT': os.path.join(SRC, 'shared', 'Content.lua'),
     'SRC_SERVER': os.path.join(SRC, 'server', 'GameServer.server.lua'),
-    'SRC_CLIENT': os.path.join(SRC, 'client', 'GameClient.client.lua'),
+    'SRC_CLIENT': os.path.join(SRC, 'client', 'Main.client.lua'),
 }
 out = 'local SEED = tonumber(SEED_OVERRIDE) or os.time()\nmath.randomseed(SEED)\nprint("random seed " .. SEED)\n'
 out += ''.join(k + ' = ' + lit(v) + '\n' for k, v in parts.items())
+# Module trees (folders of ModuleScripts next to a script): TREE_X = { Folder = { Module = source } }
+def tree(root, skip):
+    lines = []
+    for name in sorted(os.listdir(root)):
+        full = os.path.join(root, name)
+        if os.path.isdir(full):
+            lines.append('[' + repr(name).replace("'", '"') + '] = ' + tree(full, skip))
+        elif name.endswith('.lua') and name not in skip and '.server.' not in name and '.client.' not in name:
+            lines.append('[' + repr(name[:-4]).replace("'", '"') + '] = ' + lit(full))
+    return '{\n' + ',\n'.join(lines) + '\n}'
+out += 'TREE_SERVER = ' + tree(os.path.join(SRC, 'server'), set()) + '\n'
+out += 'TREE_CLIENT = ' + tree(os.path.join(SRC, 'client'), set()) + '\n'
+# mounts a tree as Folders + ModuleScripts under `parent`, registering sources in `modules`
+out += '''function MOUNT_TREE(E, modules, parent, t)
+	for name, v in pairs(t) do
+		if type(v) == "table" then
+			local f = E.__inst("Folder")
+			f.Name = name
+			f.Parent = parent
+			MOUNT_TREE(E, modules, f, v)
+		else
+			local m = E.__inst("ModuleScript")
+			m.Name = name
+			m.Parent = parent
+			modules[m] = { src = v }
+		end
+	end
+end
+'''
 for test in ('run.luau', 'client.luau'):  # each test gets its own fresh mock world
     out += 'do\n' + open(os.path.join(HERE, test), encoding='utf-8').read() + '\nend\n'
 out += 'print((SERVER_FAILS == 0 and CLIENT_FAILS == 0) and "ALL CHECKS PASSED" or "SOME CHECKS FAILED")\n'

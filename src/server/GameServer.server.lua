@@ -25,6 +25,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local TextService = game:GetService("TextService")
 
 local Config = require(RS:WaitForChild("Config"))
+local Content = require(RS:WaitForChild("Content"))
 
 local now = os.clock
 local function serverTime()
@@ -82,6 +83,7 @@ pcall(function()
 	Store = DataStoreService:GetDataStore(Config.DataStoreName)
 end)
 local Profiles = {} -- [player] = profile
+local Systems = {} -- loaded from ServerScriptService.Systems near the end of this script
 
 local STAT_KEYS = Config.StatOrder
 
@@ -105,11 +107,55 @@ local function rollStats()
 	return s
 end
 
--- Stats = Base (rolled) + Invested (stat points) + Trained (training grounds). Only Invested is refunded by a respec.
-local function syncStats(prof)
-	for _, k in ipairs(STAT_KEYS) do
-		prof.Stats[k] = (prof.Base[k] or 0) + (prof.Invested[k] or 0) + (prof.Trained[k] or 0)
+-- Flat stat bonuses from equipped gear (Content.Items[..].Stats)
+local function gearBonus(prof)
+	local b = zeroStats()
+	for _, uid in pairs(prof.Gear or {}) do
+		local entry = prof.Inventory and prof.Inventory[uid]
+		local item = entry and Content.Items[entry.Id]
+		if item and item.Stats then
+			for k, v in pairs(item.Stats) do
+				if b[k] then
+					b[k] += v
+				end
+			end
+		end
 	end
+	return b
+end
+
+-- Stats = Base (rolled) + Invested (stat points) + Trained (training grounds) + gear. Only Invested is refunded by a respec.
+local function syncStats(prof)
+	local gear = gearBonus(prof)
+	for _, k in ipairs(STAT_KEYS) do
+		prof.Stats[k] = math.max(0, (prof.Base[k] or 0) + (prof.Invested[k] or 0) + (prof.Trained[k] or 0) + gear[k])
+	end
+end
+
+-- Add `n` of an item. Stackable items merge into one entry; gear gets one entry per copy.
+-- Inventory keys are strings ("i12") so the table saves cleanly to a DataStore.
+local function giveItem(prof, id, n)
+	local item = Content.Items[id]
+	if not item then
+		return false
+	end
+	n = n or 1
+	if item.Stack then
+		for _, e in pairs(prof.Inventory) do
+			if e.Id == id then
+				e.N = math.min(item.Stack, e.N + n)
+				return true
+			end
+		end
+		prof.Inventory["i" .. prof.NextUid] = { Id = id, N = math.min(item.Stack, n) }
+		prof.NextUid += 1
+		return true
+	end
+	for _ = 1, n do
+		prof.Inventory["i" .. prof.NextUid] = { Id = id, N = 1 }
+		prof.NextUid += 1
+	end
+	return true
 end
 
 local function newProfile()
@@ -147,6 +193,15 @@ local function newProfile()
 		Kills = 0,
 		BossKills = 0,
 		BestCombo = 0,
+		Gems = 0,
+		Inventory = {},
+		Gear = {}, -- [slot] = inventory key
+		NextUid = 1,
+		StarterGiven = false,
+		Settings = table.clone(Config.DefaultSettings),
+		Tutorial = { World = false, Rewarded = false },
+		Daily = { Day = 0, Streak = 0 },
+		PvPHistory = {},
 	}
 	syncStats(prof)
 	return prof
@@ -170,7 +225,7 @@ end
 local function reconcile(data)
 	local base = newProfile()
 	if type(data) ~= "table" then
-		return base
+		data = {} -- brand-new player: filled from `base` below, then gets the starter items
 	end
 	local v1 = (data.V or 1) < 2 and type(data.Stats) == "table"
 	for k, v in pairs(base) do
@@ -195,8 +250,33 @@ local function reconcile(data)
 	if not WorldById[data.World] or WorldById[data.World].Kind == "soon" then
 		data.World = Config.StartWorld
 	end
+	if Config.LegacyRaces[data.Race] then -- races from before the reshape map onto the closest new race
+		data.Race = Config.LegacyRaces[data.Race]
+	end
 	if not Config.Races[data.Race] then
 		data.Race = "Human"
+	end
+	-- inventory: drop unknown items, unequip anything that is gone
+	for uid, e in pairs(data.Inventory) do
+		if type(e) ~= "table" or not Content.Items[e.Id] or type(e.N) ~= "number" or e.N < 1 then
+			data.Inventory[uid] = nil
+		end
+	end
+	for slot, uid in pairs(data.Gear) do
+		if not data.Inventory[uid] then
+			data.Gear[slot] = nil
+		end
+	end
+	for k, v in pairs(Config.DefaultSettings) do
+		if type(data.Settings[k]) ~= type(v) then
+			data.Settings[k] = v
+		end
+	end
+	if not data.StarterGiven then
+		data.StarterGiven = true
+		for _, it in ipairs(Content.StarterItems) do
+			giveItem(data, it[1], it[2])
+		end
 	end
 	syncStats(data)
 	return data
@@ -758,9 +838,6 @@ deal = function(A, T, opts)
 	end
 	if A.isPlayer then
 		local prof = Profiles[A.player]
-		if prof.Race == "Vanari" then
-			dmg *= 1 + 0.3 * (1 - A.hp / A.maxHp)
-		end
 		if opts.Ability then
 			dmg *= 1 + masteryLevel(prof.Abilities[opts.Ability] or 0) * Config.Mastery.PowerPerLevel
 		end
@@ -786,7 +863,7 @@ deal = function(A, T, opts)
 		T.aggro = A
 	end
 	-- elements
-	if opts.Element == "Burn" and not (T.isPlayer and Profiles[T.player].Race == "Construct") then
+	if opts.Element == "Burn" and not (T.isPlayer and Profiles[T.player].Race == "Spiritborn") then
 		T.burnUntil = t + 3
 		T.burnDmg = math.max(1, math.floor(dmg * 0.08))
 		T.burnBy = A
@@ -799,7 +876,7 @@ deal = function(A, T, opts)
 	if opts.Melee and A.energy then
 		A.energy = math.min(A.maxEnergy, A.energy + Config.EnergyOnHit)
 	end
-	if A.isPlayer and opts.Heavy and Profiles[A.player].Race == "Oni" then
+	if A.isPlayer and opts.Heavy and Profiles[A.player].Race == "Demonborn" then
 		A.hp = math.min(A.maxHp, A.hp + dmg * 0.12)
 		A.model:SetAttribute("HP", A.hp)
 	end
@@ -829,7 +906,7 @@ deal = function(A, T, opts)
 	fx("Hit", { Pos = tpos, Dmg = dmg, Crit = crit, Big = power >= 1.6, Color = opts.Color, From = A.isPlayer and A.player.UserId or 0 })
 
 	if T.hp <= 0 then
-		if T.isPlayer and Profiles[T.player].Race == "Primordial" and not T.usedSecondLife then
+		if T.isPlayer and Profiles[T.player].Race == "AncientBloodline" and not T.usedSecondLife then
 			T.usedSecondLife = true
 			T.hp = math.floor(T.maxHp * 0.25)
 			T.model:SetAttribute("HP", T.hp)
@@ -1506,6 +1583,16 @@ local function pvpRating(winner, loser)
 	local delta = math.max(4, math.floor(Config.PvP.RatingK * (1 - expected)))
 	pw.Rating += delta
 	pl.Rating = math.max(0, pl.Rating - delta)
+	-- match history (newest first, last 10) for the PvP screen
+	local t = os.time()
+	local function log(prof, opp, win, d)
+		table.insert(prof.PvPHistory, 1, { Opp = opp.Name, Win = win, Delta = d, Rating = prof.Rating, Time = t })
+		while #prof.PvPHistory > 10 do
+			table.remove(prof.PvPHistory)
+		end
+	end
+	log(pw, pl, true, delta)
+	log(pl, pw, false, -delta)
 	return delta
 end
 
@@ -1571,10 +1658,6 @@ onKO = function(T, A)
 			QuestCheck(player, T.boss and "Boss" or "Kill", T.enemyId)
 			if T.boss then
 				QuestCheck(player, "Kill", T.enemyId)
-			end
-			if prof.Race == "Beastkin" and PFp and not PFp.dead then
-				PFp.hp = math.min(PFp.maxHp, PFp.hp + PFp.maxHp * 0.05)
-				PFp.model:SetAttribute("HP", PFp.hp)
 			end
 			for abId, chance in pairs(def.Drops or {}) do
 				if not prof.Abilities[abId] and math.random() < chance then
@@ -1644,6 +1727,9 @@ local function snapshot(player)
 		TrainTotal = prof.TrainTotal, TrainSessions = (prof.TrainDay == math.floor(os.time() / 86400)) and prof.TrainSessions or {},
 		Belt = Config.BeltFor(prof.TrainTotal).Name, Awakened = prof.Awakened, Bonus = bonusFor(prof),
 		RespecCost = Config.RespecCost(prof.Level),
+		Gems = prof.Gems, Inventory = prof.Inventory, Gear = prof.Gear, GearBonus = gearBonus(prof), Settings = prof.Settings,
+		Tutorial = prof.Tutorial, Daily = Systems.Meta and Systems.Meta.DailyState(prof) or nil, PvPHistory = prof.PvPHistory,
+		Party = Systems.Party and Systems.Party.StateFor(player) or nil,
 	}
 end
 
@@ -2075,8 +2161,7 @@ function Handlers.Light(player, F, dir)
 		return
 	end
 	local t = now()
-	local race = Profiles[player].Race
-	local cd = Config.Melee.Light.Cooldown / Config.AttackSpeed(F.eff) * (race == "Beastkin" and 0.85 or 1)
+	local cd = Config.Melee.Light.Cooldown / Config.AttackSpeed(F.eff)
 	if t - (F.lastLight or 0) < cd then
 		return
 	end
@@ -2172,10 +2257,10 @@ function Handlers.Dash(player, F, dir)
 	F.energy -= Config.DashCost
 	F.lastDash = t
 	F.facing = cleanDir(dir)
-	local wraith = Profiles[player].Race == "Wraith"
-	F.iframeUntil = t + Config.DashIFrames * (wraith and 1.5 or 1)
+	local astral = Profiles[player].Race == "Astral"
+	F.iframeUntil = t + Config.DashIFrames * (astral and 1.5 or 1)
 	setAct(F, "dash", 0.2)
-	Net:FireClient(player, "Dash", Config.DashIFrames * (wraith and 1.5 or 1))
+	Net:FireClient(player, "Dash", Config.DashIFrames * (astral and 1.5 or 1))
 end
 
 function Handlers.Charge(player, F, on)
@@ -2205,7 +2290,7 @@ local function useAbility(player, F, id, dir)
 		return
 	end
 	local mlv = masteryLevel(prof.Abilities[id])
-	local cost = ab.Cost * (1 - mlv * Config.Mastery.CostCutPerLevel) * (prof.Race == "Wraith" and 0.8 or 1) * (1 + (F.bonus and F.bonus.Cost or 0))
+	local cost = ab.Cost * (1 - mlv * Config.Mastery.CostCutPerLevel) * (prof.Race == "Astral" and 0.8 or 1) * (1 + (F.bonus and F.bonus.Cost or 0))
 	if F.energy < cost then
 		Net:FireClient(player, "NoEnergy")
 		return
@@ -2483,10 +2568,37 @@ function Handlers.Quest(player, F, action, qid)
 end
 
 function Handlers.Travel(player, F, worldId)
-	if type(worldId) == "string" and F and not F.dead then
-		-- only allowed from the hub or back to the hub (portals are the normal way)
-		if F.world == "Nexus" or worldId == "Nexus" then
-			teleportTo(player, worldId)
+	-- From the world-select menu or a portal. teleportTo checks the world exists, is open and the level gate.
+	-- Not while knocked out, and not straight out of a fight (3 s after your last attack or hit).
+	if type(worldId) == "string" and F and not F.dead and Profiles[player].Created then
+		if now() - math.max(F.lastAttackTime or 0, F.lastHurt or 0) < 3 then
+			notify(player, "You can't travel in the middle of a fight!", Color3.fromRGB(255, 120, 120))
+			return
+		end
+		teleportTo(player, worldId)
+	end
+end
+
+----------------------------------------------------------------
+-- SYSTEMS  (ServerScriptService.Systems: one ModuleScript per feature, each gets the shared context)
+----------------------------------------------------------------
+local FnHandlers = {} -- RemoteFunction requests a system can answer: FnHandlers[what](player, arg)
+do
+	local ctx = {
+		Config = Config, Content = Content, Net = Net, Profiles = Profiles, PF = PF, Handlers = Handlers, FnHandlers = FnHandlers,
+		Systems = Systems, notify = notify, sendData = sendData, syncStats = syncStats, giveItem = giveItem,
+		refreshPlayerStats = refreshPlayerStats, teleportTo = teleportTo, today = today, WorldById = WorldById,
+		effectiveStats = effectiveStats,
+	}
+	local folder = script.Parent:WaitForChild("Systems", 10)
+	for _, name in ipairs({ "Inventory", "Meta", "Party" }) do
+		local m = folder and folder:FindFirstChild(name)
+		if m then
+			local sys = require(m)
+			Systems[name] = sys
+			sys.Init(ctx)
+		else
+			warn("[AMRPG] missing server system: " .. name)
 		end
 	end
 end
@@ -2530,6 +2642,14 @@ Fn.OnServerInvoke = function(player, what, arg)
 		end
 		return Profiles[player] and snapshot(player)
 	end
+	local h = type(what) == "string" and FnHandlers[what]
+	if h and Profiles[player] then
+		local ok, res = pcall(h, player, arg)
+		if ok then
+			return res
+		end
+		warn("[AMRPG] request " .. what .. " failed: " .. tostring(res))
+	end
 	return nil
 end
 
@@ -2559,6 +2679,13 @@ if RunService:IsStudio() then
 			grantRaceAbilities(player)
 		elseif cmd == "ResetTrainingDay" then
 			prof.TrainDay = 0
+		elseif cmd == "GiveItem" then
+			giveItem(prof, a, tonumber(b) or 1)
+			syncStats(prof)
+		elseif cmd == "SetDailyDay" then
+			prof.Daily.Day = tonumber(a) or 0
+		elseif cmd == "LeaveFight" and PF[player] then
+			PF[player].lastAttackTime, PF[player].lastHurt = 0, 0
 		end
 		local F = PF[player]
 		if F then
@@ -2613,7 +2740,7 @@ task.spawn(function()
 		for player, F in pairs(PF) do
 			local prof = Profiles[player]
 			if prof and not F.dead and F.root and F.root.Parent then
-				local regen = Config.EnergyRegen * (prof.Race == "Construct" and 1.6 or 1) * (1 + (F.bonus and F.bonus.KiRegen or 0))
+				local regen = Config.EnergyRegen * (prof.Race == "Spiritborn" and 1.6 or 1) * (1 + (F.bonus and F.bonus.KiRegen or 0))
 				if F.charging then
 					regen = Config.ChargeRegen
 				end

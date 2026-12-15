@@ -1,59 +1,43 @@
-# Build Plan: one section at a time
+# Build Plan: Rift Ascension, phase by phase
 
-The concept doc has 17 sections. We perfect them in batches of three: build, test in Studio, tick off, then move on.
-Each session: pick the next unticked items, build them, run the tests, playtest in Studio, then commit.
+The game is built in phases. Each phase is built, tested (`tests/`), playtested in Studio, ticked off here, then committed.
+Anything a phase cannot finish is shown in the game as **unfinished, with the phase it arrives in**: no fake systems.
 
-| Session | Sections | Focus |
+| Phase | Focus | Status |
 |---|---|---|
-| **1 (today)** | 1 Identity · 2 Character creation · 3 Stats & progression | Look and feel, your fighter, how you grow |
-| 2 | 4 Combat · 5 Abilities · 6 Worlds | Fighting feel, technique collection, world content |
-| 3 | 7 Quests & enemies · 8 Raids · 9 PvP | PvE variety, raid mechanics, 1v1/2v2 queues |
-| 4 | 10 Equipment · 11 Social · 12 Art & animation | Gear and crafting, parties and Dojos, hand-drawn art layers |
-| 5 | 13 Gameplay loop · 14 Dev workflow · 15–17 Release | Long-term goals, performance, closed test, launch |
+| **1** | Visual foundation: premium pixel UI, nav bar, every screen, creator, races, tutorial | **Done** |
+| 2 | Character polish: more creator options, race-roll drama, stat tuning | Partly done in the old sections 1–3 |
+| 3 | Combat and controls: input buffer, dash-cancel, air dash, throws, beam clash, mobile joystick | Planned |
+| 4 | Abilities and transformations: 30 abilities across the 6 categories, mastery upgrades, ability drops | Next |
+| 5 | Multiplayer and social: cross-server friends (invite / join), party finder polish | Next |
+| 6 | Raids and PvP: Hard / Extreme raids, 4-player matchmaking, Ranked 1v1, 2v2 | Next |
+| 7 | Gear and crafting: materials, crafting, gear upgrades | Planned |
+| 8 | Worlds: the 4 "coming soon" worlds, hidden areas, events | Planned |
+| 9 | Story mode | Planned |
 
 ---
 
-## Session 1: Sections 1–3
+## Phase 1: Visual foundation (done)
+- [x] **Pixel UI kit** (`src/client/UI/Kit.lua`): gold-framed panels with rivets, block buttons with a pressing lip (hover / press / selected / disabled / click sound), tiles with badges, bars, tabs, tooltips, toasts, popups, particles, and auto UI scale.
+- [x] **Theme**: dark navy / indigo base, purple / electric blue / cyan accents, gold for premium, red for danger (`UI/Theme.lua`). 12×12 pixel icons (`UI/Icons.lua`).
+- [x] **Main menu**: animated gradient logo, drifting rift particles, an animated fighter showcase, and Play / Controls.
+- [x] **Nav bar**: HOME | CHARACTER | INVENTORY | ABILITIES | RACES | MULTIPLAYER | RAIDS | PVP | STORY | SETTINGS. The selected tab gets an accent underline, a bobbing icon and a highlight. Badges show stat points, rolls and the daily reward.
+- [x] **Home**: the fighter on a pedestal (idle, blink, stance shift, aura), name / level / race / rating / form / gold / gems / XP. Activities (Enter World, Multiplayer, Raid Bosses, PvP Arena, Training), a featured panel, 7-day daily rewards and an updates feed.
+- [x] **Character creator**: preview in the centre, 11 categories on the left, options with live mini-previews on the right. Randomise / Reset / Confirm, and a live name check.
+- [x] **Six races** (Human, Astral, Demonborn, Spiritborn, Celestial, Ancient Bloodline) with rarities, passives, rank paths and transformations. The **Bloodline Rift** roll has a decelerating light, a rarity flash and a reveal card. Rolls are earned in play, never sold.
+- [x] **Character**: form tabs, STR / SPD / DEF / ENG / POT rows with +1 / +5 and breakdown tooltips, respec, combat numbers and gear slots.
+- [x] **Inventory**: category tabs, rarity-bordered grid, detail panel with comparison, equip / unequip / use. Gear stats count on the server.
+- [x] **Abilities**: 4 slots + ultimate, category tabs, detail panel, equip / remove.
+- [x] **Multiplayer**: create (private / public), quick join, party browser, invite players on this server, member cards with lead / kick, travel together, leave.
+- [x] **Raids** (Normal playable), **PvP** (Casual 1v1 playable; divisions, leaderboard, match history), **Story** (teaser), **Settings** (music / SFX, screen shake, damage numbers, control hints, UI scale, replay tutorial, controls list).
+- [x] **Tutorial**: a menu tour ("TIP 1 / 6", spotlight, arrow, Skip tips) and a Battle Basics checklist in the world. Finishing it gives a reward popup ("You're ready!": +150 gold, +10 gems, +1 roll).
+- [x] **World HUD** restyled: fighter card, wallet, menu button with badge, quick rail, ability bar with category icons, boss bar.
+- [x] Code split into modules: `Main` + `Core/`, `UI/`, `UI/Screens/`, `World/` on the client, `Systems/` on the server.
 
-### Section 1: Overall identity (how the game looks and feels)
-- [ ] **Final name + logo**: pick the title and show it on a title screen with a "Press any key" start.
-- [ ] **Pixel-style worlds**: replace plain blocks with chunky pixel textures and stepped edges. Ground tiles, layered parallax backgrounds and distant sprites (birds, clouds).
-- [ ] **One UI theme**: a shared colour palette, pixel font, 9-slice pixel panel borders and button press feedback across the HUD, creator and menus.
-- [ ] **Camera feel**: hit-stop (a few frames' freeze on big hits), zoom-in on ultimates, smoother look-ahead, and a check that it never shows the world's edge.
-- [ ] **Sound hooks**: a central `Sounds` table (hit, block, parry, dash, level up, UI click, per-world music). Uses placeholder IDs until real audio is chosen.
-- [ ] **Performance check**: 20+ sprites on screen holds 60 FPS on PC and stays smooth on mobile in Studio's device emulator.
-
-### Section 2: Character creation
-- [ ] **Races look different**: Oni horns, Beastkin ears and tail, Construct visor and panel lines, Wraith glow and wisp, Celestial halo, Primordial markings, Vanari tail.
-- [ ] **More hairstyles** (7 → 12) and **eye shapes** (round, sharp, sleepy, determined).
-- [ ] **Body presentation** option (masculine / feminine / neutral silhouette) on top of build.
-- [ ] **Accessories**: headband, scarf, gloves, shoulder pads (cosmetic layer).
-- [ ] **Randomise button** and **colour pickers** shown as swatches, not "#3".
-- [ ] **Race reveal**: a dramatic roll animation with rarity colour, flash and sound. Epic and above get a special effect.
-- [ ] **Name rules**: show why a name was rejected and filter it before confirming.
-- [ ] **Change appearance later**: a Stylist NPC in the hub (race stays a spin).
-- [ ] **Starter story**: a 3-panel intro after creation ("the multiverse is fracturing…") that leads into the first quest.
-
-### Section 3: Stats and progression
-- [ ] **Training activities** that raise stats directly (concept: "improve weaker stats through training"):
-      punching bag (STR, timing minigame), sprint track (SPD), meditation (ENG, hold Q), endurance (DEF, survive waves).
-      Each has diminishing daily returns.
-- [ ] **Stat preview**: hover "+1 STR" to see the before → after numbers (damage, HP, speed).
-- [ ] **Respec**: a free respec until level 10, then one that costs Gold.
-- [ ] **Hidden Potential awakenings** at POT 25 / 50 / 100, each unlocking a race passive upgrade.
-- [ ] **Training ranks** (White → Black belt) shown on the nameplate, earned from total training.
-- [ ] **Level-up moment**: a better banner and sound, a "what's new" popup (new technique or form), and a stat point reminder badge.
-- [ ] **Balance pass**: an XP curve so level 12 (Mistwood) takes about 2 hours and level 22 (raid) about 6 hours, checked with a script.
-- [ ] **Power Level** explained in the menu, plus a leaderboard board in the hub.
-
----
-
-## Session 2 preview: Sections 4–6
-- Combat: hit-stop, input buffering, cancels (dash-cancel), wall bounce, air dash, grabs/throws, beam clash
-- Abilities: 15 → 30 techniques, upgrade paths at mastery 5 and 10, Technique Fusion, ability scroll drops
-- Worlds: hidden areas, secret bosses, Corsair Isles, materials, world-specific events
+Shown as unfinished in the game: Hard / Extreme raids, raid matchmaking, Ranked and 2v2 PvP (Phase 6); cross-server friends (Phase 5); crafting (Phase 7); story (Phase 9); mobile joystick (Phase 3).
 
 ## Done log
-| Date | Section | What changed |
+| Date | Phase | What changed |
 |---|---|---|
-| 2026-12-15 | All | First playable slice (see README) |
+| 2026-12-15 | Old sections 1–3 | First playable slice, identity, creator, stats and training |
+| 2026-12-15 | 1 | Reshape: pixel UI, nav, 12 screens, 6 races, inventory / gear, daily rewards, parties, settings, tutorial |

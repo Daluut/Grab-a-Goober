@@ -1,17 +1,18 @@
 {
-  "name": "AnimeMultiverseRPG",
+  "name": "RiftAscension",
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
       "Config": { "$path": "src/shared/Config.lua" },
-      "Sprites": { "$path": "src/shared/Sprites.lua" }
+      "Sprites": { "$path": "src/shared/Sprites.lua" },
+      "Content": { "$path": "src/shared/Content.lua" }
     },
     "ServerScriptService": {
-      "GameServer": { "$path": "src/server/GameServer.server.lua" }
+      "$path": "src/server"
     },
     "StarterPlayer": {
       "StarterPlayerScripts": {
-        "GameClient": { "$path": "src/client/GameClient.client.lua" }
+        "$path": "src/client"
       }
     },
     "Workspace": {

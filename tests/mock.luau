@@ -553,6 +553,9 @@ local DEFAULTS = {
 	Model = function()
 		return { WorldPivot = CFrame.new() }
 	end,
+	LayerCollector = function()
+		return { Enabled = true, AbsoluteSize = Vector2.new(1920, 1080), AbsolutePosition = Vector2.new(0, 0) }
+	end,
 	GuiObject = function()
 		return { Size = UDim2.new(), Position = UDim2.new(), AbsolutePosition = Vector2.new(0, 0), AbsoluteSize = Vector2.new(100, 100), Visible = true, Text = "", TextSize = 14, Rotation = 0, BackgroundTransparency = 0, ZIndex = 1 }
 	end,

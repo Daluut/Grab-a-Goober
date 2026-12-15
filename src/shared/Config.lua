@@ -13,7 +13,7 @@ local Config = {}
 
 Config.GameName = "Rift Ascension" -- working title: change it here and the title screen + UI follow
 Config.Tagline = "Forge your fighter. Ascend the multiverse."
-Config.Version = "0.2.0"
+Config.Version = "0.3.0"
 Config.DataStoreName = "AMRPG_Profiles_v1"
 Config.AutosaveSeconds = 120
 
@@ -32,7 +32,7 @@ Config.Keys = {
 	Left = Enum.KeyCode.A, Right = Enum.KeyCode.D, Jump = Enum.KeyCode.Space,
 	Light = Enum.KeyCode.Z, Heavy = Enum.KeyCode.X, Block = Enum.KeyCode.C, Dash = Enum.KeyCode.LeftShift,
 	Ability1 = Enum.KeyCode.One, Ability2 = Enum.KeyCode.Two, Ability3 = Enum.KeyCode.Three, Ability4 = Enum.KeyCode.Four,
-	Ultimate = Enum.KeyCode.R, Charge = Enum.KeyCode.Q, Transform = Enum.KeyCode.T, Menu = Enum.KeyCode.M,
+	Ultimate = Enum.KeyCode.R, Charge = Enum.KeyCode.V, Transform = Enum.KeyCode.F, Menu = Enum.KeyCode.M,
 }
 
 ----------------------------------------------------------------
@@ -104,7 +104,7 @@ function Config.EffectiveStats(stats, raceId, level, transformStage)
 	for _, k in ipairs(Config.StatOrder) do
 		e[k] = stats[k] or 0
 	end
-	if raceId == "Primordial" then
+	if raceId == "AncientBloodline" then
 		local b = math.floor(level / 10)
 		for _, k in ipairs(Config.StatOrder) do
 			e[k] += b
@@ -116,8 +116,8 @@ function Config.EffectiveStats(stats, raceId, level, transformStage)
 	for k, m in pairs(race.Mult) do
 		e[k] = e[k] * m
 	end
-	if transformStage then
-		local t = Config.Transformations[raceId][transformStage]
+	local t = transformStage and transformStage > 0 and (Config.Transformations[raceId] or {})[transformStage]
+	if t then
 		for _, k in ipairs({ "STR", "SPD", "DEF", "ENG" }) do
 			e[k] = e[k] * t.Mult
 		end
@@ -201,19 +201,36 @@ Config.HairStyles = { "Spiky", "Wild", "Long", "Ponytail", "Short", "Topknot", "
 Config.Builds = { "Standard", "Slim", "Broad" }
 Config.Bodies = { "Masculine", "Feminine", "Neutral" }
 Config.EyeShapes = { "Round", "Sharp", "Sleepy", "Determined" }
+Config.Faces = { "Clean", "Scar", "Freckles", "War Paint", "Blush", "Bandage" }
+Config.Clothing = { "Gi", "Jacket", "Robe", "Vest", "Bodysuit" }
 Config.Accessories = { "None", "Headband", "Scarf", "Gloves", "ShoulderPads", "Cape", "Mask" }
+Config.Weapons = { "None", "Sword", "Staff", "Spear", "Gauntlets" }
 Config.DefaultAppearance = {
-	Hair = 1, HairColor = 1, Skin = 2, Eye = 1, EyeShape = 1, Outfit = 1, Outfit2 = 2, Accent = 4,
-	Accessory = 1, AccColor = 3, Aura = 1, Build = 1, Body = 3,
+	Hair = 1, HairColor = 1, Skin = 2, Eye = 1, EyeShape = 1, Face = 1, Clothing = 1, Outfit = 1, Outfit2 = 2, Accent = 4,
+	Accessory = 1, AccColor = 3, Weapon = 1, Aura = 1, Build = 1, Body = 3,
 }
 -- Every appearance field: { saved key, label, list or palette it indexes }. The creator, validation and randomiser use this.
 Config.AppearanceFields = {
-	{ "Hair", "Hair Style", "HairStyles" }, { "HairColor", "Hair Colour", "Palettes.Hair" },
-	{ "EyeShape", "Eye Shape", "EyeShapes" }, { "Eye", "Eye Colour", "Palettes.Eye" },
-	{ "Skin", "Skin", "Palettes.Skin" }, { "Body", "Body", "Bodies" }, { "Build", "Build", "Builds" },
-	{ "Outfit", "Top", "Palettes.Outfit" }, { "Outfit2", "Pants", "Palettes.Outfit" },
-	{ "Accent", "Belt + Boots", "Palettes.Outfit" }, { "Accessory", "Accessory", "Accessories" },
-	{ "AccColor", "Accessory Colour", "Palettes.Outfit" }, { "Aura", "Aura", "Palettes.Aura" },
+	{ "Hair", "Hairstyle", "HairStyles" }, { "HairColor", "Hair Colour", "Palettes.Hair" },
+	{ "EyeShape", "Eye Design", "EyeShapes" }, { "Eye", "Eye Colour", "Palettes.Eye" },
+	{ "Skin", "Skin Tone", "Palettes.Skin" }, { "Face", "Face", "Faces" }, { "Body", "Body", "Bodies" }, { "Build", "Build", "Builds" },
+	{ "Clothing", "Clothing Style", "Clothing" }, { "Outfit", "Top Colour", "Palettes.Outfit" }, { "Outfit2", "Bottom Colour", "Palettes.Outfit" },
+	{ "Accent", "Belt & Boots", "Palettes.Outfit" }, { "Accessory", "Accessory", "Accessories" },
+	{ "AccColor", "Accessory Colour", "Palettes.Outfit" }, { "Weapon", "Weapon", "Weapons" }, { "Aura", "Aura", "Palettes.Aura" },
+}
+-- How the character creator groups those fields (left-hand categories)
+Config.CreatorCategories = {
+	{ Name = "Name", Icon = "Person" },
+	{ Name = "Hairstyle", Icon = "Hair", Fields = { "Hair" } },
+	{ Name = "Hair Colour", Icon = "Palette", Fields = { "HairColor" } },
+	{ Name = "Eye Design", Icon = "Eye", Fields = { "EyeShape" } },
+	{ Name = "Eye Colour", Icon = "Palette", Fields = { "Eye" } },
+	{ Name = "Skin Tone", Icon = "Palette", Fields = { "Skin" } },
+	{ Name = "Face", Icon = "Face", Fields = { "Face", "Body", "Build" } },
+	{ Name = "Clothing", Icon = "Shirt", Fields = { "Clothing", "Outfit", "Outfit2", "Accent" } },
+	{ Name = "Accessories", Icon = "Ring", Fields = { "Accessory", "AccColor" } },
+	{ Name = "Weapon", Icon = "Sword", Fields = { "Weapon" } },
+	{ Name = "Aura", Icon = "Flame", Fields = { "Aura" } },
 }
 function Config.FieldList(path)
 	local t = Config
@@ -236,10 +253,23 @@ Config.Theme = {
 }
 Config.Sounds = {
 	Hit = 0, HeavyHit = 0, Block = 0, Parry = 0, Dash = 0, Jump = 0, KiBlast = 0, Beam = 0, Ultimate = 0,
-	LevelUp = 0, Click = 0, RaceRoll = 0, RaceReveal = 0, Transform = 0, TrainHit = 0, TrainMiss = 0, Quest = 0,
+	LevelUp = 0, Click = 0, Hover = 0, Error = 0, Reward = 0, Whoosh = 0, RaceRoll = 0, RaceReveal = 0, Transform = 0, TrainHit = 0, TrainMiss = 0, Quest = 0,
 	Music_Title = 0, Music_Nexus = 0, Music_Dragonfist = 0, Music_Mistwood = 0, Music_Colosseum = 0, Music_Rift = 0,
 }
 Config.SoundVolume = { SFX = 0.6, Music = 0.35 }
+
+----------------------------------------------------------------
+-- CURRENCY, DAILY REWARDS, SETTINGS, TUTORIAL
+-- Gold and Rift Gems are both earned by playing. Robux purchases (later) are cosmetic / convenience only.
+----------------------------------------------------------------
+Config.Currency = { Gold = "Gold", Gems = "Rift Gems" }
+Config.DailyRewards = { -- 7-day streak, then it loops. Missing a day resets the streak.
+	{ Gold = 100 }, { Gold = 150 }, { Gold = 200, Gems = 5 }, { Gold = 250 },
+	{ Gold = 300 }, { Gold = 400, Gems = 10 }, { Gold = 500, Gems = 20, RaceSpins = 1 },
+}
+Config.DefaultSettings = { Music = 0.6, SFX = 0.8, Shake = true, DamageNumbers = true, ControlHints = true, UIScale = 0 }
+Config.UIScales = { [0] = "Auto", [1] = "Small", [2] = "Normal", [3] = "Large" }
+Config.TutorialReward = { Gold = 150, Gems = 10, RaceSpins = 1 } -- once, for finishing the in-world basics
 
 ----------------------------------------------------------------
 -- NAMES
@@ -298,39 +328,29 @@ Config.Awakenings = {
 		{ Name = "Limitless Growth", Desc = "+10% XP, +5% damage", Bonus = { XP = 0.10, Damage = 0.05 } },
 		{ Name = "Human Spirit", Desc = "+10% damage, +10% max HP", Bonus = { Damage = 0.10, HP = 0.10 } },
 	},
-	Beastkin = {
-		{ Name = "Hunter's Stride", Desc = "+6% move speed", Bonus = { Speed = 0.06 } },
-		{ Name = "Predator Instinct", Desc = "+5% crit chance", Bonus = { Crit = 0.05 } },
-		{ Name = "Apex", Desc = "+10% damage, +6% speed", Bonus = { Damage = 0.10, Speed = 0.06 } },
+	Astral = {
+		{ Name = "Starlit Stride", Desc = "+6% move speed", Bonus = { Speed = 0.06 } },
+		{ Name = "Comet Edge", Desc = "+5% crit chance, +5% damage", Bonus = { Crit = 0.05, Damage = 0.05 } },
+		{ Name = "Constellation", Desc = "Abilities cost 10% less energy, +8% damage", Bonus = { Cost = -0.10, Damage = 0.08 } },
 	},
-	Oni = {
-		{ Name = "Demon Blood", Desc = "+8% damage", Bonus = { Damage = 0.08 } },
+	Demonborn = {
+		{ Name = "Infernal Blood", Desc = "+8% damage", Bonus = { Damage = 0.08 } },
 		{ Name = "Horned Fury", Desc = "+5% crit chance, +5% damage", Bonus = { Crit = 0.05, Damage = 0.05 } },
-		{ Name = "Oni King", Desc = "+12% damage, +8% max HP", Bonus = { Damage = 0.12, HP = 0.08 } },
+		{ Name = "Hellsovereign", Desc = "+12% damage, +8% max HP", Bonus = { Damage = 0.12, HP = 0.08 } },
 	},
-	Vanari = {
-		{ Name = "Warrior's Pride", Desc = "+6% damage, +5% max HP", Bonus = { Damage = 0.06, HP = 0.05 } },
-		{ Name = "Ascension Path", Desc = "+20% Ki regen", Bonus = { KiRegen = 0.20 } },
-		{ Name = "Legendary Blood", Desc = "+12% damage, +10% max HP", Bonus = { Damage = 0.12, HP = 0.10 } },
-	},
-	Construct = {
-		{ Name = "Reinforced Plating", Desc = "+12% max HP", Bonus = { HP = 0.12 } },
-		{ Name = "Efficient Core", Desc = "Abilities cost 10% less Ki", Bonus = { Cost = -0.10 } },
-		{ Name = "Titan Frame", Desc = "+15% max HP, +6% damage", Bonus = { HP = 0.15, Damage = 0.06 } },
-	},
-	Wraith = {
-		{ Name = "Spectral Flow", Desc = "+20% Ki regen", Bonus = { KiRegen = 0.20 } },
-		{ Name = "Phantom Edge", Desc = "+6% crit chance", Bonus = { Crit = 0.06 } },
-		{ Name = "Soul Tide", Desc = "Abilities cost 15% less Ki, +8% damage", Bonus = { Cost = -0.15, Damage = 0.08 } },
+	Spiritborn = {
+		{ Name = "Quiet Flame", Desc = "+20% energy regen", Bonus = { KiRegen = 0.20 } },
+		{ Name = "Ancestor's Ward", Desc = "+12% max HP", Bonus = { HP = 0.12 } },
+		{ Name = "Soul Tide", Desc = "Abilities cost 15% less energy, +8% damage", Bonus = { Cost = -0.15, Damage = 0.08 } },
 	},
 	Celestial = {
-		{ Name = "Starlit", Desc = "+10% XP", Bonus = { XP = 0.10 } },
-		{ Name = "Radiant Core", Desc = "+25% Ki regen", Bonus = { KiRegen = 0.25 } },
-		{ Name = "Heaven's Gift", Desc = "+12% damage, +10% XP", Bonus = { Damage = 0.12, XP = 0.10 } },
+		{ Name = "Heaven's Favour", Desc = "+10% XP", Bonus = { XP = 0.10 } },
+		{ Name = "Radiant Core", Desc = "+25% energy regen", Bonus = { KiRegen = 0.25 } },
+		{ Name = "Divine Mandate", Desc = "+12% damage, +10% XP", Bonus = { Damage = 0.12, XP = 0.10 } },
 	},
-	Primordial = {
+	AncientBloodline = {
 		{ Name = "Ancient Echo", Desc = "+6% to damage and max HP", Bonus = { Damage = 0.06, HP = 0.06 } },
-		{ Name = "Origin Pulse", Desc = "+5% crit, +15% Ki regen", Bonus = { Crit = 0.05, KiRegen = 0.15 } },
+		{ Name = "Origin Pulse", Desc = "+5% crit, +15% energy regen", Bonus = { Crit = 0.05, KiRegen = 0.15 } },
 		{ Name = "First Light", Desc = "+12% damage, +12% max HP", Bonus = { Damage = 0.12, HP = 0.12 } },
 	},
 }
@@ -342,74 +362,99 @@ Config.Awakenings = {
 ----------------------------------------------------------------
 Config.Races = {
 	Human = {
-		Rarity = "Common", Weight = 26, Color = Color3.fromRGB(240, 200, 160),
-		Mult = { STR = 1, SPD = 1, DEF = 1, ENG = 1 },
+		Name = "Human", Rarity = "Common", Weight = 44, Color = Color3.fromRGB(240, 200, 160), Accent = Color3.fromRGB(120, 200, 255),
+		Symbol = "RaceHuman", Mult = { STR = 1, SPD = 1, DEF = 1, ENG = 1 },
 		Passive = "Adaptable", PassiveDesc = "+15% XP and +1 bonus stat point every 5 levels.",
-		Desc = "Balanced fighters who grow faster than anyone expects.",
+		Desc = "Ordinary people with an extraordinary gift: they grow faster than anyone expects.",
+		Visual = "No markings - the plainest start and the widest path.",
+		Ranks = { "Recruit", "Fighter", "Veteran", "Champion", "Paragon" },
 	},
-	Beastkin = {
-		Rarity = "Common", Weight = 22, Color = Color3.fromRGB(200, 150, 90),
-		Mult = { STR = 1.05, SPD = 1.15, DEF = 0.95, ENG = 0.9 },
-		Passive = "Feral", PassiveDesc = "Light attacks are 15% faster. Kills restore 5% HP.",
-		Desc = "Wild, quick hunters that live for close combat.",
+	Astral = {
+		Name = "Astral", Rarity = "Uncommon", Weight = 28, Color = Color3.fromRGB(150, 200, 255), Accent = Color3.fromRGB(110, 240, 255),
+		Symbol = "RaceAstral", Mult = { STR = 0.95, SPD = 1.15, DEF = 0.95, ENG = 1.1 },
+		Passive = "Starlit Step", PassiveDesc = "Abilities cost 20% less energy. Dash invulnerability lasts 50% longer.",
+		Desc = "Born where starlight touches the ground. Light on their feet and quick to strike.",
+		Visual = "Star specks drift around the head; eyes glow pale blue.",
+		Ranks = { "Spark", "Comet", "Meteor", "Nova", "Constellation" },
 	},
-	Oni = {
-		Rarity = "Uncommon", Weight = 22, Color = Color3.fromRGB(220, 70, 70),
-		Mult = { STR = 1.2, SPD = 0.95, DEF = 0.9, ENG = 1 },
-		Passive = "Bloodlust", PassiveDesc = "Heavy attacks steal 12% of damage dealt as HP.",
-		Desc = "Horned demons whose power grows with every blow.",
+	Demonborn = {
+		Name = "Demonborn", Rarity = "Rare", Weight = 17, Color = Color3.fromRGB(220, 70, 70), Accent = Color3.fromRGB(255, 90, 80),
+		Symbol = "RaceDemonborn", Mult = { STR = 1.2, SPD = 0.95, DEF = 0.95, ENG = 1 },
+		Passive = "Bloodlust", PassiveDesc = "Heavy attacks steal 12% of the damage dealt as HP.",
+		Desc = "Descendants of an exiled infernal clan. Every blow they land makes them stronger.",
+		Visual = "Bone-white horns with crimson tips.",
+		Ranks = { "Whelp", "Ravager", "Warlord", "Archfiend", "Hellsovereign" },
 	},
-	Vanari = {
-		Rarity = "Rare", Weight = 9, Color = Color3.fromRGB(255, 200, 60),
-		Mult = { STR = 1.15, SPD = 1.05, DEF = 1, ENG = 1.05 },
-		Passive = "Battle Born", PassiveDesc = "Up to +30% damage as your HP drops. Ascends through 3 stages.",
-		Desc = "A warrior race that gets stronger after every hard fight.",
-	},
-	Construct = {
-		Rarity = "Rare", Weight = 7, Color = Color3.fromRGB(150, 170, 190),
-		Mult = { STR = 1, SPD = 0.95, DEF = 1.3, ENG = 1.05 },
-		Passive = "Infinite Core", PassiveDesc = "Energy regenerates 60% faster. Immune to burn.",
-		Desc = "Living machines with a reactor where their heart should be.",
-	},
-	Wraith = {
-		Rarity = "Epic", Weight = 8, Color = Color3.fromRGB(150, 230, 255),
-		Mult = { STR = 0.9, SPD = 1.1, DEF = 0.95, ENG = 1.3 },
-		Passive = "Ethereal", PassiveDesc = "Abilities cost 20% less energy. Dashes last longer.",
-		Desc = "Spirits bound to a body, masters of energy.",
+	Spiritborn = {
+		Name = "Spiritborn", Rarity = "Epic", Weight = 8, Color = Color3.fromRGB(150, 255, 210), Accent = Color3.fromRGB(120, 255, 200),
+		Symbol = "RaceSpiritborn", Mult = { STR = 0.9, SPD = 1.05, DEF = 1.05, ENG = 1.3 },
+		Passive = "Spirit Well", PassiveDesc = "Energy regenerates 60% faster. Immune to burning.",
+		Desc = "Souls who returned from the far side of the Rift, carrying an endless well of energy.",
+		Visual = "Spirit wisps orbit the shoulders; eyes shine like moonlight.",
+		Ranks = { "Wisp", "Shade", "Revenant", "Ancestor", "Eternal" },
 	},
 	Celestial = {
-		Rarity = "Legendary", Weight = 5, Color = Color3.fromRGB(255, 250, 220),
-		Mult = { STR = 1.1, SPD = 1.1, DEF = 1.1, ENG = 1.2 },
-		Passive = "Divine Spark", PassiveDesc = "+10 Potential. Ultimate charges 25% faster.",
-		Desc = "Born among the stars with enormous hidden potential.",
+		Name = "Celestial", Rarity = "Legendary", Weight = 2.5, Color = Color3.fromRGB(255, 240, 190), Accent = Color3.fromRGB(255, 215, 110),
+		Symbol = "RaceCelestial", Mult = { STR = 1.1, SPD = 1.1, DEF = 1.1, ENG = 1.2 },
+		Passive = "Divine Spark", PassiveDesc = "+10 Potential. Ultimate abilities recharge 25% faster.",
+		Desc = "Heirs of a fallen sky-kingdom with enormous hidden potential.",
+		Visual = "A golden halo floats behind the head.",
+		Ranks = { "Acolyte", "Seraph", "Dominion", "Throne", "Ascendant" },
 	},
-	Primordial = {
-		Rarity = "Mythical", Weight = 1, Color = Color3.fromRGB(255, 60, 90),
-		Mult = { STR = 1.2, SPD = 1.15, DEF = 1.15, ENG = 1.2 },
-		Passive = "Origin Blood", PassiveDesc = "All stats +1 every 10 levels. Survive a lethal hit once per life.",
-		Desc = "The first bloodline of the multiverse. Almost extinct.",
+	AncientBloodline = {
+		Name = "Ancient Bloodline", Rarity = "Mythical", Weight = 0.5, Color = Color3.fromRGB(255, 60, 90), Accent = Color3.fromRGB(255, 70, 110),
+		Symbol = "RaceAncient", Mult = { STR = 1.2, SPD = 1.15, DEF = 1.15, ENG = 1.2 },
+		Passive = "Origin Blood", PassiveDesc = "All stats +1 every 10 levels. Survive one lethal hit per life.",
+		Desc = "The first bloodline of the multiverse - thought extinct until you woke up.",
+		Visual = "Crimson tribal marks under the eyes; eyes burn red.",
+		Ranks = { "Dormant", "Stirring", "Awakened", "Primeval", "Origin" },
 	},
 }
-Config.RaceOrder = { "Human", "Beastkin", "Oni", "Vanari", "Construct", "Wraith", "Celestial", "Primordial" }
+Config.RaceOrder = { "Human", "Astral", "Demonborn", "Spiritborn", "Celestial", "AncientBloodline" }
+-- old saves (pre-reshape) map onto the new races
+Config.LegacyRaces = { Beastkin = "Astral", Oni = "Demonborn", Vanari = "Astral", Construct = "Spiritborn", Wraith = "Spiritborn", Primordial = "AncientBloodline" }
+-- Race rank = progression path, reached by level. Each race names the five ranks in Races[id].Ranks.
+Config.RaceRankLevels = { 1, 10, 25, 50, 80 }
+function Config.RaceRank(level)
+	local r = 1
+	for i, l in ipairs(Config.RaceRankLevels) do
+		if level >= l then
+			r = i
+		end
+	end
+	return r
+end
 Config.StartingRaceSpins = 3
 Config.RacePity = 40 -- every 40 spins without Epic+ guarantees Epic or better
 
 ----------------------------------------------------------------
--- TRANSFORMATIONS  (T toggles; drains energy per second; reverts at 0 energy)
+-- TRANSFORMATIONS  (F toggles; drains energy per second; reverts at 0 energy)
 ----------------------------------------------------------------
 Config.Transformations = {
-	Human = { { Name = "Limit Break", Level = 15, Mult = 1.25, Drain = 4, Aura = Color3.fromRGB(255, 255, 255) } },
-	Beastkin = { { Name = "Primal Rage", Level = 15, Mult = 1.3, Drain = 5, Aura = Color3.fromRGB(255, 150, 40), Hair = Color3.fromRGB(255, 140, 40) } },
-	Oni = { { Name = "Demon Awakening", Level = 15, Mult = 1.35, Drain = 6, Aura = Color3.fromRGB(200, 20, 40), Hair = Color3.fromRGB(40, 0, 0) } },
-	Vanari = {
-		{ Name = "Ascended I", Level = 12, Mult = 1.3, Drain = 5, Aura = Color3.fromRGB(255, 230, 80), Hair = Color3.fromRGB(255, 225, 70) },
-		{ Name = "Ascended II", Level = 30, Mult = 1.6, Drain = 8, Aura = Color3.fromRGB(255, 240, 140), Hair = Color3.fromRGB(255, 240, 120) },
-		{ Name = "Ascended III", Level = 55, Mult = 2.0, Drain = 12, Aura = Color3.fromRGB(255, 255, 200), Hair = Color3.fromRGB(255, 250, 190) },
+	Human = {
+		{ Name = "Limit Break", Level = 15, Mult = 1.25, Drain = 4, Aura = Color3.fromRGB(255, 255, 255) },
+		{ Name = "Limit Break II", Level = 40, Mult = 1.55, Drain = 7, Aura = Color3.fromRGB(200, 230, 255), Hair = Color3.fromRGB(230, 240, 255) },
 	},
-	Construct = { { Name = "Overdrive", Level = 15, Mult = 1.3, Drain = 3, Aura = Color3.fromRGB(80, 255, 255) } },
-	Wraith = { { Name = "Spirit Form", Level = 15, Mult = 1.35, Drain = 5, Aura = Color3.fromRGB(150, 230, 255), Hair = Color3.fromRGB(220, 250, 255) } },
-	Celestial = { { Name = "Celestial Awakening", Level = 12, Mult = 1.45, Drain = 6, Aura = Color3.fromRGB(255, 250, 200), Hair = Color3.fromRGB(255, 255, 255) } },
-	Primordial = { { Name = "Origin Form", Level = 10, Mult = 1.5, Drain = 6, Aura = Color3.fromRGB(255, 40, 80), Hair = Color3.fromRGB(255, 70, 100) } },
+	Astral = {
+		{ Name = "Starfall", Level = 14, Mult = 1.3, Drain = 5, Aura = Color3.fromRGB(120, 220, 255), Hair = Color3.fromRGB(170, 230, 255) },
+		{ Name = "Supernova", Level = 40, Mult = 1.6, Drain = 8, Aura = Color3.fromRGB(200, 250, 255), Hair = Color3.fromRGB(235, 250, 255) },
+	},
+	Demonborn = {
+		{ Name = "Demon Awakening", Level = 14, Mult = 1.35, Drain = 6, Aura = Color3.fromRGB(200, 20, 40), Hair = Color3.fromRGB(60, 0, 0) },
+		{ Name = "Hellfire Sovereign", Level = 45, Mult = 1.7, Drain = 9, Aura = Color3.fromRGB(255, 80, 30), Hair = Color3.fromRGB(255, 70, 40) },
+	},
+	Spiritborn = {
+		{ Name = "Spirit Form", Level = 13, Mult = 1.35, Drain = 5, Aura = Color3.fromRGB(150, 255, 220), Hair = Color3.fromRGB(220, 255, 245) },
+		{ Name = "Eternal Requiem", Level = 42, Mult = 1.7, Drain = 8, Aura = Color3.fromRGB(200, 255, 240), Hair = Color3.fromRGB(240, 255, 250) },
+	},
+	Celestial = {
+		{ Name = "Celestial Awakening", Level = 12, Mult = 1.45, Drain = 6, Aura = Color3.fromRGB(255, 250, 200), Hair = Color3.fromRGB(255, 255, 255) },
+		{ Name = "Heaven's Throne", Level = 40, Mult = 1.8, Drain = 9, Aura = Color3.fromRGB(255, 230, 120), Hair = Color3.fromRGB(255, 240, 170) },
+	},
+	AncientBloodline = {
+		{ Name = "Origin Form", Level = 10, Mult = 1.5, Drain = 6, Aura = Color3.fromRGB(255, 40, 80), Hair = Color3.fromRGB(255, 70, 100) },
+		{ Name = "Primeval Wrath", Level = 35, Mult = 1.9, Drain = 10, Aura = Color3.fromRGB(255, 20, 60), Hair = Color3.fromRGB(255, 30, 70) },
+	},
 }
 
 ----------------------------------------------------------------
@@ -419,25 +464,26 @@ Config.Transformations = {
 -- Source shows the player how to get it. Mastery: every hit = +1 mastery XP; levels add power and cut cost.
 ----------------------------------------------------------------
 Config.Abilities = {
-	KiBlast = { Name = "Ki Blast", Kind = "Projectile", Scale = "ENG", Power = 1.0, Cost = 8, Cooldown = 0.55, Speed = 70, Range = 70, Size = 1.4, Knock = Vector3.new(14, 4, 0), Color = Color3.fromRGB(255, 240, 120), Source = "Starter", Desc = "Quick energy shot." },
-	RushStrike = { Name = "Rush Strike", Kind = "Rush", Scale = "STR", Power = 1.9, Cost = 18, Cooldown = 4, Distance = 18, Knock = Vector3.new(40, 16, 0), Color = Color3.fromRGB(255, 255, 255), Source = "Starter", Desc = "Blitz forward and smash the first enemy you reach." },
-	PowerWave = { Name = "Power Wave", Kind = "Beam", Scale = "ENG", Power = 0.75, Ticks = 6, Cost = 32, Cooldown = 7, Length = 45, Width = 3.5, Windup = 0.35, Knock = Vector3.new(16, 2, 0), Color = Color3.fromRGB(110, 190, 255), Source = "Level 5", Desc = "Charge and fire a piercing energy beam." },
-	Shockwave = { Name = "Shockwave", Kind = "Nova", Scale = "ENG", Power = 1.6, Cost = 24, Cooldown = 7, Radius = 11, Knock = Vector3.new(30, 40, 0), Color = Color3.fromRGB(255, 255, 255), Source = "Level 8", Desc = "Burst of force that launches everything around you." },
-	Afterimage = { Name = "Afterimage", Kind = "Teleport", Scale = "STR", Power = 0.8, Cost = 14, Cooldown = 5, Range = 30, Color = Color3.fromRGB(200, 220, 255), Source = "Quest: The Valley Master", Desc = "Vanish and reappear behind the nearest enemy." },
-	KiBarrier = { Name = "Ki Barrier", Kind = "Barrier", Scale = "ENG", Power = 0, Cost = 22, Cooldown = 12, Duration = 2.2, Color = Color3.fromRGB(120, 255, 200), Source = "Level 12", Desc = "Shield that blocks all damage and reflects projectiles." },
-	CounterStance = { Name = "Counter Stance", Kind = "Counter", Scale = "STR", Power = 2.6, Cost = 12, Cooldown = 6, Duration = 0.8, Knock = Vector3.new(45, 25, 0), Color = Color3.fromRGB(255, 220, 120), Source = "Quest: Iron Discipline", Desc = "If hit during the stance, auto-counter for huge damage." },
-	FlameFist = { Name = "Flame Fist", Kind = "Rush", Scale = "STR", Power = 2.2, Cost = 20, Cooldown = 5, Distance = 12, Element = "Burn", Knock = Vector3.new(30, 12, 0), Color = Color3.fromRGB(255, 110, 40), Source = "Drop: Bandit King", Desc = "Blazing dash punch that sets the target on fire." },
-	FrostLance = { Name = "Frost Lance", Kind = "Projectile", Scale = "ENG", Power = 1.7, Cost = 18, Cooldown = 3.5, Speed = 85, Range = 80, Size = 1.2, Element = "Freeze", Knock = Vector3.new(6, 2, 0), Color = Color3.fromRGB(150, 230, 255), Source = "Drop: Mist Shogun", Desc = "Piercing ice spear that freezes on hit." },
-	ThunderDrop = { Name = "Thunder Drop", Kind = "Nova", Scale = "ENG", Power = 2.4, Cost = 30, Cooldown = 9, Radius = 8, Element = "Shock", Knock = Vector3.new(10, 30, 0), Color = Color3.fromRGB(255, 255, 90), Source = "Quest: Storm Over the Mist", Desc = "Call lightning down around you. Shocked targets take extra hits." },
-	ShadowStep = { Name = "Shadow Step", Kind = "Rush", Scale = "STR", Power = 1.4, Cost = 14, Cooldown = 3, Distance = 22, Element = "Shadow", Pierce = true, Knock = Vector3.new(8, 20, 0), Color = Color3.fromRGB(140, 60, 200), Source = "Oni / Wraith race", Race = { Oni = true, Wraith = true }, Desc = "Phase through every enemy in a line." },
-	SpiritVolley = { Name = "Spirit Volley", Kind = "Volley", Scale = "ENG", Power = 0.55, Count = 6, Cost = 26, Cooldown = 6, Speed = 65, Range = 60, Size = 1, Knock = Vector3.new(4, 3, 0), Color = Color3.fromRGB(255, 160, 255), Source = "Level 18", Desc = "Rapid barrage of small blasts." },
-	DragonUppercut = { Name = "Rising Dragon", Kind = "Rush", Scale = "STR", Power = 2.0, Cost = 16, Cooldown = 4.5, Distance = 6, Knock = Vector3.new(6, 75, 0), Color = Color3.fromRGB(255, 200, 80), Source = "Level 3", Desc = "Spiralling uppercut that launches - perfect combo starter." },
-	WarCry = { Name = "War Cry", Kind = "Buff", Scale = "STR", Power = 0, Cost = 20, Cooldown = 20, Duration = 8, Buff = 1.25, Color = Color3.fromRGB(255, 80, 60), Source = "Drop: Rival", Desc = "+25% damage for 8 seconds for you and nearby allies." },
+	KiBlast = { Category = "Energy", Name = "Ki Blast", Kind = "Projectile", Scale = "ENG", Power = 1.0, Cost = 8, Cooldown = 0.55, Speed = 70, Range = 70, Size = 1.4, Knock = Vector3.new(14, 4, 0), Color = Color3.fromRGB(255, 240, 120), Source = "Starter", Desc = "Quick energy shot." },
+	RushStrike = { Category = "Physical", Name = "Rush Strike", Kind = "Rush", Scale = "STR", Power = 1.9, Cost = 18, Cooldown = 4, Distance = 18, Knock = Vector3.new(40, 16, 0), Color = Color3.fromRGB(255, 255, 255), Source = "Starter", Desc = "Blitz forward and smash the first enemy you reach." },
+	PowerWave = { Category = "Energy", Name = "Power Wave", Kind = "Beam", Scale = "ENG", Power = 0.75, Ticks = 6, Cost = 32, Cooldown = 7, Length = 45, Width = 3.5, Windup = 0.35, Knock = Vector3.new(16, 2, 0), Color = Color3.fromRGB(110, 190, 255), Source = "Level 5", Desc = "Charge and fire a piercing energy beam." },
+	Shockwave = { Category = "Energy", Name = "Shockwave", Kind = "Nova", Scale = "ENG", Power = 1.6, Cost = 24, Cooldown = 7, Radius = 11, Knock = Vector3.new(30, 40, 0), Color = Color3.fromRGB(255, 255, 255), Source = "Level 8", Desc = "Burst of force that launches everything around you." },
+	Afterimage = { Category = "Movement", Name = "Afterimage", Kind = "Teleport", Scale = "STR", Power = 0.8, Cost = 14, Cooldown = 5, Range = 30, Color = Color3.fromRGB(200, 220, 255), Source = "Quest: The Valley Master", Desc = "Vanish and reappear behind the nearest enemy." },
+	KiBarrier = { Category = "Defensive", Name = "Ki Barrier", Kind = "Barrier", Scale = "ENG", Power = 0, Cost = 22, Cooldown = 12, Duration = 2.2, Color = Color3.fromRGB(120, 255, 200), Source = "Level 12", Desc = "Shield that blocks all damage and reflects projectiles." },
+	CounterStance = { Category = "Defensive", Name = "Counter Stance", Kind = "Counter", Scale = "STR", Power = 2.6, Cost = 12, Cooldown = 6, Duration = 0.8, Knock = Vector3.new(45, 25, 0), Color = Color3.fromRGB(255, 220, 120), Source = "Quest: Iron Discipline", Desc = "If hit during the stance, auto-counter for huge damage." },
+	FlameFist = { Category = "Elemental", Name = "Flame Fist", Kind = "Rush", Scale = "STR", Power = 2.2, Cost = 20, Cooldown = 5, Distance = 12, Element = "Burn", Knock = Vector3.new(30, 12, 0), Color = Color3.fromRGB(255, 110, 40), Source = "Drop: Bandit King", Desc = "Blazing dash punch that sets the target on fire." },
+	FrostLance = { Category = "Elemental", Name = "Frost Lance", Kind = "Projectile", Scale = "ENG", Power = 1.7, Cost = 18, Cooldown = 3.5, Speed = 85, Range = 80, Size = 1.2, Element = "Freeze", Knock = Vector3.new(6, 2, 0), Color = Color3.fromRGB(150, 230, 255), Source = "Drop: Mist Shogun", Desc = "Piercing ice spear that freezes on hit." },
+	ThunderDrop = { Category = "Elemental", Name = "Thunder Drop", Kind = "Nova", Scale = "ENG", Power = 2.4, Cost = 30, Cooldown = 9, Radius = 8, Element = "Shock", Knock = Vector3.new(10, 30, 0), Color = Color3.fromRGB(255, 255, 90), Source = "Quest: Storm Over the Mist", Desc = "Call lightning down around you. Shocked targets take extra hits." },
+	ShadowStep = { Category = "Movement", Name = "Shadow Step", Kind = "Rush", Scale = "STR", Power = 1.4, Cost = 14, Cooldown = 3, Distance = 22, Element = "Shadow", Pierce = true, Knock = Vector3.new(8, 20, 0), Color = Color3.fromRGB(140, 60, 200), Source = "Demonborn / Spiritborn race", Race = { Demonborn = true, Spiritborn = true }, Desc = "Phase through every enemy in a line." },
+	SpiritVolley = { Category = "Energy", Name = "Spirit Volley", Kind = "Volley", Scale = "ENG", Power = 0.55, Count = 6, Cost = 26, Cooldown = 6, Speed = 65, Range = 60, Size = 1, Knock = Vector3.new(4, 3, 0), Color = Color3.fromRGB(255, 160, 255), Source = "Level 18", Desc = "Rapid barrage of small blasts." },
+	DragonUppercut = { Category = "Physical", Name = "Rising Dragon", Kind = "Rush", Scale = "STR", Power = 2.0, Cost = 16, Cooldown = 4.5, Distance = 6, Knock = Vector3.new(6, 75, 0), Color = Color3.fromRGB(255, 200, 80), Source = "Level 3", Desc = "Spiralling uppercut that launches - perfect combo starter." },
+	WarCry = { Category = "Physical", Name = "War Cry", Kind = "Buff", Scale = "STR", Power = 0, Cost = 20, Cooldown = 20, Duration = 8, Buff = 1.25, Color = Color3.fromRGB(255, 80, 60), Source = "Drop: Rival", Desc = "+25% damage for 8 seconds for you and nearby allies." },
 	-- ULTIMATES (R)
-	GalaxyBreaker = { Name = "Galaxy Breaker", Kind = "Beam", Ultimate = true, Scale = "ENG", Power = 1.6, Ticks = 10, Cost = 70, Cooldown = 28, Length = 70, Width = 7, Windup = 0.9, Knock = Vector3.new(30, 6, 0), Color = Color3.fromRGB(120, 200, 255), Source = "Starter ultimate", Desc = "Massive beam that tears across the screen." },
-	MeteorCrash = { Name = "Meteor Crash", Kind = "Nova", Ultimate = true, Scale = "STR", Power = 6.0, Cost = 65, Cooldown = 26, Radius = 18, Windup = 0.6, Knock = Vector3.new(40, 70, 0), Color = Color3.fromRGB(255, 120, 40), Source = "Level 20", Desc = "Leap and crash down like a meteor." },
-	SpiritSun = { Name = "Spirit Sun", Kind = "Projectile", Ultimate = true, Scale = "ENG", Power = 7.0, Cost = 80, Cooldown = 32, Speed = 28, Range = 90, Size = 7, Windup = 1.1, Explode = 14, Knock = Vector3.new(30, 50, 0), Color = Color3.fromRGB(255, 255, 200), Source = "Raid: Rift Tyrant", Desc = "Gather energy into a sun and hurl it." },
+	GalaxyBreaker = { Category = "Ultimate", Name = "Galaxy Breaker", Kind = "Beam", Ultimate = true, Scale = "ENG", Power = 1.6, Ticks = 10, Cost = 70, Cooldown = 28, Length = 70, Width = 7, Windup = 0.9, Knock = Vector3.new(30, 6, 0), Color = Color3.fromRGB(120, 200, 255), Source = "Starter ultimate", Desc = "Massive beam that tears across the screen." },
+	MeteorCrash = { Category = "Ultimate", Name = "Meteor Crash", Kind = "Nova", Ultimate = true, Scale = "STR", Power = 6.0, Cost = 65, Cooldown = 26, Radius = 18, Windup = 0.6, Knock = Vector3.new(40, 70, 0), Color = Color3.fromRGB(255, 120, 40), Source = "Level 20", Desc = "Leap and crash down like a meteor." },
+	SpiritSun = { Category = "Ultimate", Name = "Spirit Sun", Kind = "Projectile", Ultimate = true, Scale = "ENG", Power = 7.0, Cost = 80, Cooldown = 32, Speed = 28, Range = 90, Size = 7, Windup = 1.1, Explode = 14, Knock = Vector3.new(30, 50, 0), Color = Color3.fromRGB(255, 255, 200), Source = "Raid: Rift Tyrant", Desc = "Gather energy into a sun and hurl it." },
 }
+Config.AbilityCategories = { "Physical", "Energy", "Elemental", "Defensive", "Movement", "Ultimate" }
 Config.Mastery = { MaxLevel = 10, XPPerLevel = function(l) return 15 + l * 15 end, PowerPerLevel = 0.06, CostCutPerLevel = 0.025 }
 Config.StarterAbilities = { "KiBlast", "RushStrike" }
 Config.StarterUltimate = "GalaxyBreaker"

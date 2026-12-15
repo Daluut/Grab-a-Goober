@@ -251,12 +251,16 @@ end
 --[[ Build one sprite frame.
      colors: Skin, Hair, Eye, Outfit, Outfit2, Accent, Acc (accessory), Outline - all Color3
      opts:   Hair (style name), Build (1 standard, 2 slim, 3 broad), Body (1 masculine, 2 feminine, 3 neutral),
-             EyeShape (1 round, 2 sharp, 3 sleepy, 4 determined), Accessory (name or "None"), Race (id)
+             EyeShape (1 round, 2 sharp, 3 sleepy, 4 determined), Accessory (name or "None"), Race (id),
+             Face (name), Clothing (style name), Weapon (name or "None"), Blink (bool)
      Returns grid[y][x] = Color3 | false ]]
 local RACE_COLORS = {
 	Horn = Color3.fromRGB(245, 235, 210), HornTip = Color3.fromRGB(200, 40, 50), Tail = Color3.fromRGB(120, 75, 40),
 	Visor = Color3.fromRGB(80, 255, 255), Panel = Color3.fromRGB(90, 100, 120), Wisp = Color3.fromRGB(180, 245, 255),
 	Halo = Color3.fromRGB(255, 220, 90), Mark = Color3.fromRGB(230, 30, 70),
+	Star = Color3.fromRGB(170, 210, 255), StarCore = Color3.fromRGB(255, 255, 255),
+	Metal = Color3.fromRGB(205, 215, 230), MetalD = Color3.fromRGB(120, 130, 150), Wood = Color3.fromRGB(150, 100, 55),
+	Blush = Color3.fromRGB(240, 120, 140), Bandage = Color3.fromRGB(240, 235, 220),
 }
 Sprites.RaceColors = RACE_COLORS
 
@@ -269,6 +273,7 @@ function Sprites.Build(colors, opts, poseName)
 	end
 	local build, body = opts.Build or 1, opts.Body or 3
 	local race, acc = opts.Race, opts.Accessory or "None"
+	local style, face, weapon = opts.Clothing or "Gi", opts.Face or "Clean", opts.Weapon or "None"
 	local sx, sy = 9 + pose.dx, 12 + pose.dy -- front shoulder
 	local hx, hy = sx, 17 + pose.dy -- hip (feet land on row 25, outline on 26)
 	local torsoW = (build == 2) and 3 or ((build == 3) and 5 or 4)
@@ -289,24 +294,32 @@ function Sprites.Build(colors, opts, poseName)
 			end
 		end
 	end
-	if race == "Beastkin" then
-		line(grid, hx - 3, hy - 1, hx - 5, hy - 4, colors.Hair)
-	elseif race == "Vanari" then
-		line(grid, hx - 3, hy, hx - 5, hy + 2, RACE_COLORS.Tail)
-		set(grid, hx - 5, hy + 3, RACE_COLORS.Tail)
+	if race == "Astral" then
+		for _, p in ipairs({ { -5, -8 }, { -6, -3 }, { 5, -9 }, { -4, 2 } }) do
+			set(grid, sx + p[1], sy + p[2], RACE_COLORS.Star)
+		end
+		set(grid, sx - 6, sy - 7, RACE_COLORS.StarCore)
 	elseif race == "Celestial" then
 		for _, p in ipairs({ { -3, -9 }, { -4, -8 }, { -5, -7 }, { -5, -6 }, { -4, -5 }, { -3, -4 } }) do
 			set(grid, sx + p[1], sy + p[2], RACE_COLORS.Halo)
 		end
-	elseif race == "Wraith" then
+	elseif race == "Spiritborn" then
 		for _, p in ipairs({ { -4, -4 }, { -5, -5 }, { -6, -4 }, { -7, -6 } }) do
 			set(grid, sx + p[1], sy + p[2], RACE_COLORS.Wisp)
 		end
 	end
 
 	-- 2. back limbs (darker)
-	limb(grid, sx - 1, sy, pose.ba, o1D, skinD, (acc == "Gloves") and darker(accC, 0.7) or skinD)
-	limb(grid, hx - 1, hy, pose.bl, o2D, o2D, darker(boots, 0.7))
+	local sleeve, sleeveD = o1, o1D
+	if style == "Vest" then
+		sleeve, sleeveD = skin, skinD
+	end
+	local legC, legD = o2, o2D
+	if style == "Bodysuit" then
+		legC, legD = o1, o1D
+	end
+	limb(grid, sx - 1, sy, pose.ba, sleeveD, skinD, (acc == "Gloves") and darker(accC, 0.7) or skinD)
+	limb(grid, hx - 1, hy, pose.bl, legD, legD, darker(boots, 0.7))
 
 	-- 3. torso, shaped by body type
 	rect(grid, tx0, sy, tx0 + torsoW, hy, o1)
@@ -318,10 +331,28 @@ function Sprites.Build(colors, opts, poseName)
 		rect(grid, tx0 - 1, hy - 1, tx0 - 1, hy, o2)
 	end
 	rect(grid, tx0, hy - 1, tx0 + torsoW, hy - 1, colors.Accent) -- belt
-	rect(grid, tx0, hy, tx0 + torsoW, hy, o2)
+	rect(grid, tx0, hy, tx0 + torsoW, hy, legC)
+	if style == "Gi" then -- crossed V collar
+		set(grid, sx, sy, skin)
+		set(grid, sx + 1, sy, skin)
+		set(grid, sx + 1, sy + 1, o1D)
+	elseif style == "Jacket" then -- open front with an inner shirt stripe
+		rect(grid, tx0 + torsoW - 1, sy, tx0 + torsoW - 1, hy - 2, o2)
+		set(grid, tx0 + torsoW, sy, o1D)
+	elseif style == "Vest" then
+		rect(grid, tx0 + 1, sy, tx0 + torsoW - 1, sy + 2, darker(o1, 0.85))
+	elseif style == "Bodysuit" then
+		rect(grid, tx0, sy + 2, tx0 + torsoW, sy + 2, darker(o1, 0.8))
+	end
 
 	-- 4. front leg
-	limb(grid, hx + 1, hy, pose.fl, o2, o2, boots)
+	limb(grid, hx + 1, hy, pose.fl, legC, legC, boots)
+	if style == "Robe" then -- skirt of the robe hangs over both legs
+		for y = hy + 1, hy + 3 do
+			local spread = y - hy
+			rect(grid, tx0 - math.floor(spread / 2), y, tx0 + torsoW + math.floor(spread / 2), y, (y == hy + 3) and o1D or o1)
+		end
+	end
 
 	-- 5. neck + head + face
 	set(grid, sx, sy - 1, skin)
@@ -329,10 +360,12 @@ function Sprites.Build(colors, opts, poseName)
 	rect(grid, sx - 2, sy - 7, sx + 3, sy - 2, skin)
 	local eyeShape = opts.EyeShape or 1
 	local eye = colors.Eye
-	if race == "Primordial" then
+	if race == "AncientBloodline" then
 		eye = RACE_COLORS.Mark
-	elseif race == "Wraith" then
+	elseif race == "Spiritborn" then
 		eye = RACE_COLORS.Wisp
+	elseif race == "Astral" then
+		eye = RACE_COLORS.Star
 	end
 	local white = Color3.new(1, 1, 1)
 	if eyeShape == 2 then -- sharp
@@ -354,13 +387,32 @@ function Sprites.Build(colors, opts, poseName)
 		set(grid, sx + 2, sy - 4, eye)
 		set(grid, sx + 3, sy - 5, white)
 	end
-	if race == "Construct" then
-		rect(grid, sx + 1, sy - 5, sx + 3, sy - 5, RACE_COLORS.Visor)
-		set(grid, sx - 1, sy - 4, RACE_COLORS.Panel)
-		set(grid, sx - 1, sy - 3, RACE_COLORS.Panel)
-	elseif race == "Primordial" then
+	if opts.Blink then -- closed eyes: a single dark lash line
+		for x = sx + 2, sx + 3 do
+			set(grid, x, sy - 5, skin)
+			set(grid, x, sy - 4, dark)
+		end
+	end
+	if race == "AncientBloodline" then
 		set(grid, sx + 1, sy - 3, RACE_COLORS.Mark)
 		set(grid, sx + 2, sy - 3, RACE_COLORS.Mark)
+	end
+	if face == "Scar" then
+		set(grid, sx + 1, sy - 5, skinD)
+		set(grid, sx + 1, sy - 4, skinD)
+		set(grid, sx, sy - 3, skinD)
+	elseif face == "Freckles" then
+		set(grid, sx + 1, sy - 3, skinD)
+		set(grid, sx + 3, sy - 3, skinD)
+	elseif face == "War Paint" then
+		set(grid, sx + 2, sy - 3, RACE_COLORS.Mark)
+		set(grid, sx + 3, sy - 3, RACE_COLORS.Mark)
+		set(grid, sx - 1, sy - 4, RACE_COLORS.Mark)
+	elseif face == "Blush" then
+		set(grid, sx + 1, sy - 3, RACE_COLORS.Blush)
+		set(grid, sx + 3, sy - 3, RACE_COLORS.Blush)
+	elseif face == "Bandage" then
+		rect(grid, sx + 1, sy - 3, sx + 3, sy - 3, RACE_COLORS.Bandage)
 	end
 	if body == 2 and eyeShape ~= 3 then
 		set(grid, sx + 3, sy - 6, dark) -- lashes
@@ -381,16 +433,10 @@ function Sprites.Build(colors, opts, poseName)
 		set(grid, sx + 2, sy - 6, dark)
 		set(grid, sx + 3, sy - 6, dark)
 	end
-	if race == "Oni" then
+	if race == "Demonborn" then
 		for _, hx2 in ipairs({ sx - 1, sx + 2 }) do
 			set(grid, hx2, sy - 10, RACE_COLORS.Horn)
 			set(grid, hx2, sy - 11, RACE_COLORS.HornTip)
-		end
-	elseif race == "Beastkin" then
-		for _, ex in ipairs({ sx - 2, sx + 1 }) do
-			set(grid, ex, sy - 10, colors.Hair)
-			set(grid, ex, sy - 11, colors.Hair)
-			set(grid, ex + 1, sy - 10, colors.Hair)
 		end
 	end
 	if acc == "Headband" then
@@ -408,8 +454,41 @@ function Sprites.Build(colors, opts, poseName)
 		set(grid, sx - 5, sy + 1, accC)
 	end
 
-	-- 7. front arm last (it crosses the body)
-	limb(grid, sx + 1, sy, pose.fa, o1, skin, (acc == "Gloves") and accC or skin)
+	-- 7. front arm last (it crosses the body), then the weapon held in that hand
+	local gauntlet = (weapon == "Gauntlets") and RACE_COLORS.Metal or nil
+	limb(grid, sx + 1, sy, pose.fa, sleeve, skin, gauntlet or ((acc == "Gloves") and accC or skin))
+	if weapon ~= "None" and weapon ~= "Gauntlets" then
+		local hx2, hy2 = sx + 1 + pose.fa[2][1], sy + pose.fa[2][2] -- hand
+		local dx, dy = pose.fa[2][1] - pose.fa[1][1], pose.fa[2][2] - pose.fa[1][2] -- forearm direction
+		local len = math.max(math.abs(dx), math.abs(dy), 1)
+		local ux, uy = dx / len, dy / len
+		local function along(k)
+			return hx2 + math.floor(ux * k + 0.5), hy2 + math.floor(uy * k + 0.5)
+		end
+		if weapon == "Sword" then
+			local gx, gy = along(1)
+			set(grid, gx, gy, RACE_COLORS.Wood)
+			local ax, ay = along(2)
+			local bx, by = along(6)
+			line(grid, ax, ay, bx, by, RACE_COLORS.Metal)
+			set(grid, bx, by, Color3.new(1, 1, 1))
+		elseif weapon == "Staff" or weapon == "Spear" then
+			local ax, ay = along(-3)
+			local bx, by = along(5)
+			line(grid, ax, ay, bx, by, RACE_COLORS.Wood)
+			if weapon == "Spear" then
+				local cx, cy = along(6)
+				local dx2, dy2 = along(7)
+				set(grid, cx, cy, RACE_COLORS.Metal)
+				set(grid, dx2, dy2, RACE_COLORS.MetalD)
+			else
+				set(grid, bx, by, accC)
+				set(grid, ax, ay, accC)
+			end
+		end
+	elseif gauntlet then
+		set(grid, sx + 1 + pose.fa[2][1], sy + pose.fa[2][2] + 1, RACE_COLORS.MetalD)
+	end
 	if acc == "ShoulderPads" then
 		rect(grid, sx, sy - 1, sx + 2, sy, accC)
 	end
@@ -533,9 +612,17 @@ function Sprites.Options(Config, look, race)
 	if type(acc) == "number" then
 		acc = Config.Accessories[acc]
 	end
+	local function pick(list, v, default)
+		if type(v) == "number" then
+			return list and list[v] or default
+		end
+		return v or default
+	end
 	return {
 		Hair = hair or "Spiky", Build = look.Build or 1, Body = look.Body or 3, EyeShape = look.EyeShape or 1,
 		Accessory = acc or "None", Race = race,
+		Face = pick(Config.Faces, look.Face, "Clean"), Clothing = pick(Config.Clothing, look.Clothing, "Gi"),
+		Weapon = pick(Config.Weapons, look.Weapon, "None"),
 	}
 end
 

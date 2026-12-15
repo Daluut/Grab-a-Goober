@@ -23,15 +23,18 @@ env.require = function(m)
 	local rec = modules[m]
 	if not rec.value then
 		local f = assert(loadstring(rec.src, m.Name))
-		setfenv(f, env)
+		setfenv(f, setmetatable({ script = m }, { __index = env, __newindex = env }))
 		rec.value = f()
 	end
 	return rec.value
 end
 addModule("Config", SRC_CONFIG)
 addModule("Sprites", SRC_SPRITES)
+addModule("Content", SRC_CONTENT)
+MOUNT_TREE(E, modules, E.__service("ServerScriptService"), TREE_SERVER)
 local Config = env.require(RS.Config)
 local Sprites = env.require(RS.Sprites)
+local Content = env.require(RS.Content)
 
 local FAILS = 0
 local function check(cond, msg)
@@ -269,9 +272,21 @@ local m7 = #E.__shared.LOG
 send(plr, "Alloc", "POT", 30)
 E.__STEP(0.2)
 check(prof().Awakened["25"] == true and #logsSince(m7, "Awaken") > 0, "Hidden Potential awakening at POT 25")
+-- travel is refused straight out of a fight (3 s after the last hit), then allowed
+local mt = #E.__shared.LOG
+local worldBefore = prof().World
+send(plr, "Light", 1)
+E.__STEP(0.1)
+send(plr, "Travel", worldBefore == "Nexus" and "Dragonfist" or "Nexus")
+E.__STEP(0.3)
+check(prof().World == worldBefore and #logsSince(mt, "middle of a fight") > 0, "no travelling in the middle of a fight")
+E.__STEP(3)
+-- (enemies in the field keep hitting the test fighter, so step out of the fight by hand)
+Debug:Invoke("LeaveFight", plr)
 -- stylist + restyle
 send(plr, "Travel", "Nexus")
 E.__STEP(0.3)
+check(prof().World == "Nexus", "travel works once the fight is over")
 local stylistPrompt
 for _, m in ipairs(E.workspace.Fighters:GetChildren()) do
 	if m:GetAttribute("Name") == "Stylist Mirai" then
@@ -406,6 +421,7 @@ errors("boss")
 local p2 = join("Rival", 202)
 send(p2, "Create", { Name = "Ryn" })
 E.__STEP(0.5)
+Debug:Invoke("LeaveFight", plr)
 send(plr, "Travel", "Nexus")
 E.__STEP(0.3)
 send(plr, "Travel", "Colosseum")
@@ -415,6 +431,109 @@ send(p2, "Travel", "Colosseum") -- level 1: refused (needs 5)
 E.__STEP(0.3)
 check(#logsSince(0, "needs level") > 0, "level-gated world refused")
 errors("pvp/travel")
+
+-- ===== Phase 1 systems: inventory, gear, daily reward, settings, tutorial reward, parties =====
+do
+	local P = Debug:Invoke("Profile", plr)
+	local count = 0
+	for _ in pairs(P.Inventory) do
+		count += 1
+	end
+	check(count >= #Content.StarterItems, "starter items given (" .. count .. " entries)")
+	local function keyOf(id)
+		for k, e in pairs(P.Inventory) do
+			if e.Id == id then
+				return k
+			end
+		end
+	end
+	local boKey = keyOf("WoodenBo")
+	local str0 = P.Stats.STR
+	send(plr, "EquipItem", boKey)
+	E.__STEP(0.2)
+	check(P.Gear.Weapon == boKey, "weapon equipped")
+	check(P.Stats.STR == str0 + Content.Items.WoodenBo.Stats.STR, "gear adds its stats")
+	send(plr, "EquipItem", "nope")
+	send(plr, "EquipItem", 12)
+	send(plr, "EquipItem", keyOf("RiftShard")) -- materials can't be equipped
+	E.__STEP(0.2)
+	check(P.Gear.Weapon == boKey and P.Gear.Materials == nil, "bad equips ignored")
+	send(plr, "UnequipItem", "Weapon")
+	E.__STEP(0.2)
+	check(P.Gear.Weapon == nil and P.Stats.STR == str0, "unequip removes the stats")
+	send(plr, "UnequipItem", "Banana")
+	-- consumable (HP may already be full, then the item is kept)
+	local elixir = keyOf("SmallElixir")
+	local n0 = P.Inventory[elixir].N
+	send(plr, "UseItem", elixir)
+	E.__STEP(0.2)
+	check(P.Inventory[elixir] == nil or P.Inventory[elixir].N <= n0, "using an item never adds to the stack")
+	Debug:Invoke("GiveItem", plr, "SmallElixir", 500)
+	check(P.Inventory[elixir].N == Content.Items.SmallElixir.Stack, "stacks are capped")
+	-- daily reward
+	local gold0 = P.Gold
+	Debug:Invoke("SetDailyDay", plr, 0)
+	send(plr, "ClaimDaily")
+	E.__STEP(0.2)
+	check(P.Gold == gold0 + Config.DailyRewards[1].Gold and P.Daily.Streak == 1, "daily reward claimed")
+	send(plr, "ClaimDaily")
+	E.__STEP(0.2)
+	check(P.Gold == gold0 + Config.DailyRewards[1].Gold, "daily reward only once per day")
+	-- settings
+	send(plr, "SetSetting", "Music", 0.25)
+	send(plr, "SetSetting", "Music", "loud")
+	send(plr, "SetSetting", "SFX", 7)
+	send(plr, "SetSetting", "Hacks", true)
+	send(plr, "SetSetting", "UIScale", 2)
+	E.__STEP(0.2)
+	check(P.Settings.Music == 0.25 and P.Settings.SFX == 1 and P.Settings.Hacks == nil and P.Settings.UIScale == 2, "settings validated")
+	-- tutorial reward once
+	local gems0, spins0 = P.Gems, P.RaceSpins
+	send(plr, "TutorialDone")
+	send(plr, "TutorialDone")
+	E.__STEP(0.2)
+	check(P.Gems == gems0 + Config.TutorialReward.Gems and P.RaceSpins == spins0 + Config.TutorialReward.RaceSpins, "tutorial reward paid exactly once")
+	check(Config.LegacyRaces.Oni == "Demonborn" and Config.Races.Demonborn ~= nil, "legacy race map")
+end
+errors("systems")
+
+-- parties (needs two created players)
+do
+	local P2 = Debug:Invoke("Profile", p2)
+	send(p2, "PartyCreate", true)
+	E.__STEP(0.2)
+	local fnList = RS.Remotes.Fn.OnServerInvoke(plr, "PartyList")
+	check(type(fnList) == "table" and #fnList == 1 and fnList[1].Count == 1, "public party listed")
+	send(plr, "PartyQuickJoin")
+	E.__STEP(0.2)
+	local snap = RS.Remotes.Fn.OnServerInvoke(plr, "Data")
+	check(snap.Party and #snap.Party.Members == 2 and snap.Party.Leader == 202, "quick join puts you in the open party")
+	send(plr, "PartyKick", 202) -- not leader: ignored
+	E.__STEP(0.2)
+	check(#RS.Remotes.Fn.OnServerInvoke(plr, "Data").Party.Members == 2, "only the leader can kick")
+	send(p2, "PartyPromote", 101)
+	E.__STEP(0.2)
+	check(RS.Remotes.Fn.OnServerInvoke(plr, "Data").Party.Leader == 101, "leader promoted")
+	send(p2, "PartyLeave")
+	E.__STEP(0.2)
+	local s1 = RS.Remotes.Fn.OnServerInvoke(plr, "Data").Party
+	check(s1 and #s1.Members == 1 and RS.Remotes.Fn.OnServerInvoke(p2, "Data").Party == nil, "leaving the party")
+	send(plr, "PartyInvite", 202)
+	E.__STEP(0.2)
+	local inv = logsSince(0, "PartyInvite")
+	check(#inv > 0, "invite delivered")
+	send(p2, "PartyAccept", s1.Id)
+	E.__STEP(0.2)
+	check(#RS.Remotes.Fn.OnServerInvoke(plr, "Data").Party.Members == 2, "invite accepted")
+	send(p2, "PartyAccept", 999)
+	send(plr, "PartyInvite", "x")
+	local lb = RS.Remotes.Fn.OnServerInvoke(plr, "Leaderboard")
+	check(type(lb) == "table" and #lb >= 2, "leaderboard request")
+	E.__service("Players").PlayerRemoving:Fire(p2)
+	E.__STEP(0.2)
+	check(#RS.Remotes.Fn.OnServerInvoke(plr, "Data").Party.Members == 1, "leaving the game leaves the party")
+end
+errors("party")
 
 -- save on leave
 E.__service("Players").PlayerRemoving:Fire(plr)
