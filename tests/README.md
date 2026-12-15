@@ -1,9 +1,11 @@
 # Server smoke test
 
-Boots the real Config + Creatures + GameServer inside a small Roblox stand-in (`mock.luau`), joins players and pushes
-Robux receipts through `ProcessReceipt` (donation, price mismatch, `!donor` online/offline credit + rejoin).
+Boots the real Config + Sprites + GameServer inside a small Roblox stand-in (`mock.luau`) and plays the game headlessly:
+sprite generation for every hairstyle/pose/build, race spins, character creation (with bad input), combat against Valley Thugs,
+quests, abilities, stat allocation, enemy AI hitting back, KO + respawn, block/parry, the Bandit King boss, level-gated
+world travel and saving on leave.
 
     python3 tests/build.py && luau tests/all.luau
 
-Needs the standalone `luau` binary (github.com/luau-lang/luau releases). Any "ERR" line or a missing
-"PurchaseGranted" means something is broken.
+Needs the standalone `luau` binary (github.com/luau-lang/luau releases). It must end with `ALL CHECKS PASSED` and every
+`---- <stage>: 0 errors`.
