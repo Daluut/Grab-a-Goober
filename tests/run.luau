@@ -59,7 +59,8 @@ local n = 0
 for _, h in ipairs(Config.HairStyles) do
 	for pose in pairs(Sprites.Poses) do
 		for b = 1, 3 do
-			local g = Sprites.Build(cols, h, b, pose)
+			local g = Sprites.Build(cols, { Hair = h, Build = b, Body = (n % 3) + 1, EyeShape = (n % 4) + 1, Accessory = Config.Accessories[(n % #Config.Accessories) + 1], Race = Config.RaceOrder[(n % #Config.RaceOrder) + 1] }, pose)
+			assert(#g == Sprites.H and #g[1] == Sprites.W, "grid size")
 			Sprites.WithAura(g, E.Color3.new(1, 1, 0), 3)
 			n += 1
 		end
@@ -422,4 +423,5 @@ local saved = store and store.data["u_101"]
 check(saved ~= nil and saved.Created == true, "profile saved on leave")
 
 errors("final")
-print(FAILS == 0 and "ALL CHECKS PASSED" or (FAILS .. " CHECK(S) FAILED"))
+SERVER_FAILS = FAILS
+print(FAILS == 0 and "SERVER CHECKS PASSED" or (FAILS .. " SERVER CHECK(S) FAILED"))

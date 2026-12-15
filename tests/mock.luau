@@ -463,7 +463,17 @@ function Signal:Once(fn)
 	return c
 end
 function Signal:Fire(...)
-	for _, h in ipairs(self.handlers) do
+	-- like Roblox: handlers connected while firing wait for the next Fire; dead ones are dropped
+	local list = self.handlers
+	local live = {}
+	for _, h in ipairs(list) do
+		if h.connected then
+			table.insert(live, h)
+		end
+	end
+	self.handlers = live
+	local snapshot = table.clone(live)
+	for _, h in ipairs(snapshot) do
 		if h.connected then
 			task.spawn(h.fn, ...)
 		end
@@ -732,6 +742,10 @@ function methods:SetAttribute(k, v)
 	if s then
 		s:Fire()
 	end
+	local any = rawget(self, "__signals").AttributeChanged
+	if any then
+		any:Fire(k)
+	end
 end
 function methods:GetAttributeChangedSignal(k)
 	self.__attrSignals[k] = self.__attrSignals[k] or newSignal()
@@ -783,6 +797,7 @@ function methods:GetScale()
 	return 1
 end
 function methods:MoveTo() end
+function methods:Move() end
 function methods:BreakJoints() end
 function methods:GetMass()
 	return 1
@@ -830,6 +845,9 @@ function methods:Clear() end
 -- remotes
 function methods:FireClient(plr, ...)
 	log("FireClient", self.Name, plr and plr.Name, ...)
+	if SHARED.CLIENT_PLAYER and plr == SHARED.CLIENT_PLAYER then
+		self.OnClientEvent:Fire(...)
+	end
 end
 function methods:FireAllClients(...)
 	log("FireAllClients", self.Name, ...)
@@ -839,6 +857,17 @@ function methods:Fire(...)
 	s:Fire(...)
 end
 function methods:InvokeClient() end
+function methods:FireServer(...)
+	log("FireServer", self.Name, ...)
+	self.OnServerEvent:Fire(SHARED.CLIENT_PLAYER, ...)
+end
+function methods:InvokeServer(...)
+	local f = self.OnServerInvoke
+	if type(f) == "function" then
+		return f(SHARED.CLIENT_PLAYER, ...)
+	end
+	return nil
+end
 function methods:Invoke(...)
 	local f = rawget(self, "OnInvoke") or self.OnInvoke
 	if type(f) == "function" then
@@ -905,7 +934,7 @@ InstMT.__index = function(o, k)
 	if v ~= nil then
 		return v
 	end
-	if EVENTS[k] or (type(k) == "string" and (k:match("Added$") or k:match("Removing$") or k:match("Removed$") or k:match("Finished$") or k:match("Changed$") or k:match("Stepped$") or k == "Heartbeat" or k:match("Simulation$") or k:match("Began$") or k:match("Ended$") or k:match("Released$") or k:match("Close$") or k:match("Fired$"))) then
+	if EVENTS[k] or (type(k) == "string" and (k:match("Added$") or k:match("Removing$") or k:match("Removed$") or k:match("Finished$") or k:match("Changed$") or k:match("Stepped$") or k == "Heartbeat" or k:match("Simulation$") or k:match("Began$") or k:match("Ended$") or k:match("Released$") or k:match("Gained$") or k:match("Lost$") or k:match("Close$") or k:match("Fired$"))) then
 		local s = rawget(o, "__signals")
 		s[k] = s[k] or newSignal(k)
 		return s[k]
@@ -1079,8 +1108,13 @@ end
 function methods:IsRunning()
 	return true
 end
-function methods:BindToRenderStep() end
-function methods:UnbindFromRenderStep() end
+SHARED.RENDER = {}
+function methods:BindToRenderStep(name, prio, fn)
+	SHARED.RENDER[name] = fn
+end
+function methods:UnbindFromRenderStep(name)
+	SHARED.RENDER[name] = nil
+end
 
 -- CollectionService
 local tags = {}
@@ -1279,6 +1313,14 @@ env.__STEP = function(seconds)
 		local st = hb.Stepped
 		if st then
 			st:Fire(now, 1 / 30)
+		end
+		local rs = hb.RenderStepped
+		if rs then
+			rs:Fire(1 / 30)
+		end
+		for name, fn in pairs(SHARED.RENDER) do
+			local co = coroutine.create(fn)
+			resume(co, 1 / 30)
 		end
 		local ran = true
 		local guard = 0

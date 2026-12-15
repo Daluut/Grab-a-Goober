@@ -142,7 +142,7 @@ local function newProfile()
 		Ultimate = Config.StarterUltimate,
 		Quests = {},
 		Done = {},
-		World = "Dragonfist",
+		World = Config.StartWorld,
 		Rating = Config.PvP.RatingStart,
 		Kills = 0,
 		BossKills = 0,
@@ -193,7 +193,7 @@ local function reconcile(data)
 	end
 	data.Look = cleanLook(data.Look, data.Look)
 	if not WorldById[data.World] or WorldById[data.World].Kind == "soon" then
-		data.World = "Dragonfist"
+		data.World = Config.StartWorld
 	end
 	if not Config.Races[data.Race] then
 		data.Race = "Human"
@@ -498,33 +498,7 @@ local function setLookAttrs(model, look, race)
 end
 
 local function effectiveStats(prof, transformStage)
-	local race = Config.Races[prof.Race]
-	local e = {}
-	for _, k in ipairs(Config.StatOrder) do
-		e[k] = prof.Stats[k] or 0
-	end
-	if prof.Race == "Primordial" then
-		local b = math.floor(prof.Level / 10)
-		for _, k in ipairs(Config.StatOrder) do
-			e[k] += b
-		end
-	end
-	if prof.Race == "Celestial" then
-		e.POT += 10
-	end
-	for k, m in pairs(race.Mult) do
-		e[k] = e[k] * m
-	end
-	if transformStage then
-		local t = Config.Transformations[prof.Race][transformStage]
-		for _, k in ipairs({ "STR", "SPD", "DEF", "ENG" }) do
-			e[k] = e[k] * t.Mult
-		end
-	end
-	for k, v in pairs(e) do
-		e[k] = math.floor(v * 10 + 0.5) / 10
-	end
-	return e
+	return Config.EffectiveStats(prof.Stats, prof.Race, prof.Level, transformStage)
 end
 
 -- Hidden Potential: unlock awakenings when effective POT (without a transformation) crosses a threshold.
@@ -2503,7 +2477,7 @@ function Handlers.Quest(player, F, action, qid)
 			grantAbility(player, q.Ability, "Quest reward")
 		end
 		addXP(player, q.XP or 0)
-		Net:FireClient(player, "Reward", { XP = q.XP, Gold = q.Gold, Name = q.Name, Spins = q.RaceSpins })
+		Net:FireClient(player, "Reward", { XP = q.XP, Gold = q.Gold, Name = q.Name, Spins = q.RaceSpins, Quest = true })
 	end
 	sendData(player)
 end

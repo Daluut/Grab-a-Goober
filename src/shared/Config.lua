@@ -96,6 +96,38 @@ function Config.PowerLevel(stats, level)
 	return math.floor((s * 10 + level * 25) * (1 + (stats.POT or 0) * 0.01))
 end
 
+-- Stats after race multipliers, race passives and a transformation stage. Shared so the client's
+-- stat preview always matches the server.
+function Config.EffectiveStats(stats, raceId, level, transformStage)
+	local race = Config.Races[raceId]
+	local e = {}
+	for _, k in ipairs(Config.StatOrder) do
+		e[k] = stats[k] or 0
+	end
+	if raceId == "Primordial" then
+		local b = math.floor(level / 10)
+		for _, k in ipairs(Config.StatOrder) do
+			e[k] += b
+		end
+	end
+	if raceId == "Celestial" then
+		e.POT += 10
+	end
+	for k, m in pairs(race.Mult) do
+		e[k] = e[k] * m
+	end
+	if transformStage then
+		local t = Config.Transformations[raceId][transformStage]
+		for _, k in ipairs({ "STR", "SPD", "DEF", "ENG" }) do
+			e[k] = e[k] * t.Mult
+		end
+	end
+	for k, v in pairs(e) do
+		e[k] = math.floor(v * 10 + 0.5) / 10
+	end
+	return e
+end
+
 -- Damage: power * attack * 100 / (100 + 3 * defence)
 Config.DefenceFactor = 3
 Config.CritChance = 0.06
@@ -463,7 +495,7 @@ Config.Worlds = {
 		},
 		Boss = { Enemy = "BanditKing", X = 790, Respawn = 90 },
 		NPCs = {
-			{ Id = "MasterRyu", Name = "Master Hoshin", X = 20, Look = look("Bald", 6, 2, 1, 2, 4, 1) },
+			{ Id = "Hoshin", Name = "Master Hoshin", X = 20, Look = look("Bald", 6, 2, 1, 2, 4, 1) },
 			{ Id = "Mei", Name = "Mei the Scout", X = 480, Look = look("Ponytail", 2, 1, 10, 4, 8, 3) },
 		},
 	},
@@ -495,6 +527,9 @@ Config.Worlds = {
 	{ Id = "NeoArcadia", Name = "Neo Arcadia", Kind = "soon", Level = 60 },
 	{ Id = "Empyrean", Name = "Empyrean Throne", Kind = "soon", Level = 80 },
 }
+-- New fighters start here and are pointed at this NPC by the intro story.
+Config.StartWorld = "Dragonfist"
+Config.StartNPC = "Hoshin"
 Config.WorldSpacing = 3000 -- each world is built at X = index * spacing
 
 -- Shared world geometry (server builds it, client clamps the camera with it)
@@ -532,10 +567,10 @@ end
 -- Repeatable quests reset after being claimed.
 ----------------------------------------------------------------
 Config.Quests = {
-	Q_FirstSteps = { Npc = "MasterRyu", Name = "First Steps", Type = "Kill", Target = "Thug", Count = 5, XP = 120, Gold = 30, Desc = "Knock out 5 Valley Thugs. Try Z-Z-Z-Z for a full combo!" },
-	Q_Combo = { Npc = "MasterRyu", Name = "Flow Like Water", Type = "Combo", Count = 8, Requires = "Q_FirstSteps", XP = 180, Gold = 40, Desc = "Land an 8-hit combo. Tip: Z Z then X launches, then Z in the air." },
-	Q_Bandits = { Npc = "MasterRyu", Name = "Bandit Trouble", Type = "Kill", Target = "Bandit", Count = 8, Requires = "Q_FirstSteps", XP = 300, Gold = 60, RaceSpins = 1, Desc = "Defeat 8 Bandits raiding the valley." },
-	Q_Afterimage = { Npc = "MasterRyu", Name = "The Valley Master", Type = "Kill", Target = "KiStudent", Count = 6, Requires = "Q_Bandits", XP = 450, Gold = 80, Ability = "Afterimage", Desc = "Stop 6 Rogue Ki Students. Reward: Afterimage technique." },
+	Q_FirstSteps = { Npc = "Hoshin", Name = "First Steps", Type = "Kill", Target = "Thug", Count = 5, XP = 120, Gold = 30, Desc = "Knock out 5 Valley Thugs. Try Z-Z-Z-Z for a full combo!" },
+	Q_Combo = { Npc = "Hoshin", Name = "Flow Like Water", Type = "Combo", Count = 8, Requires = "Q_FirstSteps", XP = 180, Gold = 40, Desc = "Land an 8-hit combo. Tip: Z Z then X launches, then Z in the air." },
+	Q_Bandits = { Npc = "Hoshin", Name = "Bandit Trouble", Type = "Kill", Target = "Bandit", Count = 8, Requires = "Q_FirstSteps", XP = 300, Gold = 60, RaceSpins = 1, Desc = "Defeat 8 Bandits raiding the valley." },
+	Q_Afterimage = { Npc = "Hoshin", Name = "The Valley Master", Type = "Kill", Target = "KiStudent", Count = 6, Requires = "Q_Bandits", XP = 450, Gold = 80, Ability = "Afterimage", Desc = "Stop 6 Rogue Ki Students. Reward: Afterimage technique." },
 	Q_Iron = { Npc = "Mei", Name = "Iron Discipline", Type = "Kill", Target = "IronMonk", Count = 5, Requires = "Q_Afterimage", XP = 700, Gold = 120, Ability = "CounterStance", Desc = "Iron Monks block a lot - use heavy (X) to guard break. Defeat 5." },
 	Q_BanditKing = { Npc = "Mei", Name = "Dethrone the King", Type = "Boss", Target = "BanditKing", Count = 1, Requires = "Q_Iron", XP = 1500, Gold = 300, RaceSpins = 2, Desc = "Defeat Bandit King Rokuro at the valley's end. Unlocks Shinobi Mistwood." },
 	Q_ValleyDaily = { Npc = "Mei", Name = "Valley Patrol (repeatable)", Type = "Kill", Target = "Bandit", Count = 15, Repeatable = true, Requires = "Q_BanditKing", XP = 800, Gold = 150, Desc = "Keep the valley safe. Repeatable." },
