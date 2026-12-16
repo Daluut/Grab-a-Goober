@@ -3,7 +3,8 @@
 	Every fighter gets the same invisible body, whatever their Roblox avatar: one root part and a Humanoid,
 	so jump height, speed and foot position are identical for everyone. The client draws the pixel sprite.
 
-	Rig.Spawn(player, slot) -> model   (slot 1 stands left facing right, slot 2 right facing left)
+	Rig.Spawn(player, slot, fighter) -> model   (slot 1 stands left facing right, slot 2 right facing left;
+	fighter = DuelConfig.Roster index, which drawing the clients show)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local PhysicsService = game:GetService("PhysicsService")
@@ -20,7 +21,7 @@ function Rig.Init()
 	end)
 end
 
-function Rig.Spawn(player, slot)
+function Rig.Spawn(player, slot, fighter)
 	local M = DuelConfig.Move
 	local x = DuelConfig.Arena.Spawns[slot] or 0
 	if player.Character then
@@ -57,6 +58,7 @@ function Rig.Spawn(player, slot)
 	model.PrimaryPart = root
 	model:SetAttribute("Fighter", true)
 	model:SetAttribute("Slot", slot)
+	model:SetAttribute("FighterId", fighter or 1)
 	model:SetAttribute("Face", slot == 2 and -1 or 1)
 	model:SetAttribute("UserId", player.UserId)
 	model.Parent = workspace

@@ -120,10 +120,27 @@ end
 local p1 = addPlayer("Kai", 1)
 local p2 = addPlayer("Ren", 2)
 local p3 = addPlayer("Watcher", 3)
-check(p1:GetAttribute("Slot") == 1 and p2:GetAttribute("Slot") == 2 and p3:GetAttribute("Slot") == 0, "two fighters take slots 1 and 2, the third waits")
+check(p1:GetAttribute("Slot") == 0 and p2:GetAttribute("Slot") == 0 and p1.Character == nil, "players arrive on the home screen with no body")
+local Net = RS.Duels:FindFirstChild("Net")
+check(Net and Net:IsA("RemoteEvent"), "duel remote made by the server")
+local function send(p, ...)
+	Net.OnServerEvent:Fire(p, ...)
+	E.__STEP(0.1)
+end
+send(p1, "Pick", 99)
+send(p1, "Pick", "1")
+send(p1, "Pick", 1.5)
+send(p1, "Pick", 0)
+send(p1, "Nonsense", 1)
+check(p1.Character == nil and p1:GetAttribute("Slot") == 0, "bad picks are refused")
+send(p1, "Pick", 1)
+send(p2, "Pick", 4)
+send(p3, "Pick", 3)
+check(p1:GetAttribute("Slot") == 1 and p2:GetAttribute("Slot") == 2 and p3:GetAttribute("Slot") == 0, "two fighters take slots 1 and 2, the third queues")
 local c1, c2 = p1.Character, p2.Character
+check(c1 and c1:GetAttribute("FighterId") == 1 and c2:GetAttribute("FighterId") == 4, "bodies carry the picked fighter")
+check(p3.Character == nil and p3:GetAttribute("Fighter") == 3, "the queued player has no body yet but keeps their pick")
 check(c1 and c1:GetAttribute("Fighter") and c1.PrimaryPart and c1:FindFirstChildOfClass("Humanoid"), "fighter body has a root and a Humanoid")
-check(p3.Character == nil, "the waiting player has no body")
 local r1 = c1.HumanoidRootPart
 check(math.abs(r1.Position.X - DuelConfig.Arena.Spawns[1]) < 1e-6 and r1.Position.Z == 0, "slot 1 spawns on its mark on the 2D plane")
 check(math.abs(r1.Position.Y - DuelConfig.RootHeight()) < 1e-6, "feet start on the floor")
@@ -139,10 +156,20 @@ check(r1.Position.Z == 0 and r1.Position.X <= DuelConfig.Arena.HalfWidth, "serve
 r1.CFrame = E.CFrame.new(0, -50, 0)
 E.__STEP(0.1)
 check(math.abs(r1.Position.X - DuelConfig.Arena.Spawns[1]) < 1e-6 and r1.Position.Y > 0, "fell out: back on the spawn")
--- a fighter leaves: the waiting player steps in
+-- picking again while in swaps the fighter in place; picks are rate limited
+E.__STEP(0.5)
+send(p1, "Pick", 2)
+check(p1:GetAttribute("Slot") == 1 and p1.Character:GetAttribute("FighterId") == 2, "re-pick swaps fighter, same slot")
+send(p1, "Pick", 5)
+check(p1.Character:GetAttribute("FighterId") == 2, "picks too fast are ignored")
+E.__STEP(0.5)
+send(p1, "Pick", 1)
+c1 = p1.Character
+r1 = c1.HumanoidRootPart
+-- a fighter leaves: the queued player steps in as the fighter they picked
 Players.PlayerRemoving:Fire(p2)
 E.__STEP(0.2)
-check(p3:GetAttribute("Slot") == 2 and p3.Character ~= nil, "waiting player takes the free slot")
+check(p3:GetAttribute("Slot") == 2 and p3.Character ~= nil and p3.Character:GetAttribute("FighterId") == 3, "queued player takes the free slot")
 errors("server")
 
 -- MOTION RULES
@@ -208,12 +235,14 @@ local spr = r1:FindFirstChild("Sprite")
 check(spr and spr:IsA("BillboardGui") and spr.LightInfluence == 0, "fighter 1 drawn as a sprite billboard")
 local img = spr and spr:FindFirstChild("Frame")
 check(img and img.ResampleMode == E.Enum.ResamplerMode.Pixelated, "pixelated sprite")
-local ch = Sheet.Fighters[DuelConfig.Art.SlotFighter[1]]
-check(img.Image == "rbxassetid://" .. DuelConfig.Art.Sheets[ch.Sheet], "slot 1 uses its fighter's sheet")
-local ch2 = Sheet.Fighters[DuelConfig.Art.SlotFighter[2]]
-check(DuelConfig.Art.SlotFighter[1] ~= DuelConfig.Art.SlotFighter[2], "the two sides play different fighters")
+local ch = Sheet.Fighters[c1:GetAttribute("FighterId")]
+check(img.Image == "rbxassetid://" .. DuelConfig.Art.Sheets[ch.Sheet], "fighter 1 uses its fighter's sheet")
+local ch2 = Sheet.Fighters[p3.Character:GetAttribute("FighterId")]
+check(ch ~= ch2, "the two sides play their own picks")
+check(#DuelConfig.Roster == #Sheet.Fighters, "a roster entry for every drawn fighter")
 for n, f in ipairs(Sheet.Fighters) do
-	for _, a in ipairs({ "idle", "walk", "jump", "fall", "land" }) do
+	check(f.Head and f.Head.X >= 0 and f.Head.Y >= 0 and f.Head.X + f.Head.Size <= Sheet.FrameW, "fighter " .. n .. " has a portrait square")
+	for _, a in ipairs({ "idle", "walk", "walkback", "jump", "fall", "land" }) do
 		check(f.Anims[a] ~= nil and #f.Anims[a].Frames > 0, "fighter " .. n .. " has " .. a)
 	end
 	check(f.Start + 2 * f.Count <= Sheet.Cols * math.floor(1024 / Sheet.FrameH), "fighter " .. n .. " fits its sheet")
@@ -241,7 +270,10 @@ E.__STEP(0.2)
 local FighterView = env.require(cfolder.FighterView)
 local walkDef = ch.Anims.walk
 check(table.find(walkDef.Frames, frameIndex(img) - ch.Start + 1) ~= nil, "moving plays the walk cycle")
-check(FighterView.FrameAt(walkDef, 0, true) == walkDef.Frames[#walkDef.Frames] and FighterView.FrameAt(walkDef, 0, false) == walkDef.Frames[1], "back-step reverses the cycle")
+check(FighterView.FrameAt(walkDef, 0, true) == walkDef.Frames[#walkDef.Frames] and FighterView.FrameAt(walkDef, 0, false) == walkDef.Frames[1], "FrameAt can play a cycle in reverse")
+r1.AssemblyLinearVelocity = E.Vector3.new(-12, 0, 0)
+E.__STEP(0.2)
+check(table.find(ch.Anims.walkback.Frames, frameIndex(img) - ch.Start + 1) ~= nil, "stepping away from the opponent: guarded back-step")
 r1.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
 r1.CFrame = E.CFrame.new(r1.Position.X, DuelConfig.RootHeight() + 3, 0)
 r1.AssemblyLinearVelocity = E.Vector3.new(0, 20, 0)
@@ -277,5 +309,64 @@ r1.CFrame = E.CFrame.new(1, DuelConfig.RootHeight(), 0.7)
 E.__STEP(1 / 30)
 check(r1.Position.Z == 0, "client keeps its body on the 2D plane")
 errors("input")
+
+-- MENUS
+local Menu = env.require(cfolder.Menu)
+local gui = p1.PlayerGui:FindFirstChild("DuelMenu")
+check(gui ~= nil, "menu gui built")
+local home = gui.Home
+check(home.Visible and Menu.Current == "Home", "starts on the home screen")
+check(home.Stage.Logo and home.Stage.Logo.Title.Text == "ANIME DUELS", "logo")
+local lineup = home.Stage.Lineup
+check(#lineup:GetChildren() == #DuelConfig.Roster, "all six fighters on the home screen")
+local o1 = lineup.Fighter1.ImageRectOffset
+E.__STEP(0.4)
+check(lineup.Fighter1.ImageRectOffset ~= o1, "home fighters animate in their stance")
+local function click(b)
+	b.Activated:Fire()
+	E.__STEP(0.05)
+end
+click(home.Stage.Btn_CONTROLS)
+check(gui.Controls.Visible and not home.Visible, "CONTROLS opens the key list")
+check(gui.Controls.Stage.Box:FindFirstChild("Key1").Text == "A / D", "key list rows")
+click(gui.Controls.Stage.Box.Btn_BACK)
+check(home.Visible, "BACK returns home")
+click(home.Stage.Btn_PLAY)
+local selS = gui.Select.Stage
+check(gui.Select.Visible and Menu.Current == "Select", "PLAY opens character select")
+check(#selS.Grid:GetChildren() == 6, "3 x 2 face grid")
+check(Menu.Cursor == 1 and selS.FighterName.Text == DuelConfig.Roster[1].Name, "cursor starts on your fighter")
+local bust = selS.Bust.Portrait
+local hd = Sheet.Fighters[1].Head
+check(bust.ImageRectSize.X > hd.Size and bust.ImageRectSize.X == bust.ImageRectSize.Y, "bust portrait crops head and body")
+local face = selS.Grid.Tile2.Face
+check(face.ImageRectSize.X == Sheet.Fighters[2].Head.Size, "face tiles crop the head")
+Menu.Move(1, 0)
+check(Menu.Cursor == 2 and selS.FighterName.Text == "AMANE", "right moves the cursor")
+Menu.Move(0, 1)
+check(Menu.Cursor == 5, "down moves a row")
+Menu.Move(1, 0)
+Menu.Move(1, 0)
+check(Menu.Cursor == 4, "the row wraps")
+check(selS.Grid.Tile4.P1.Visible and not selS.Grid.Tile1.P1.Visible, "P1 marker on the cursor tile")
+local bo = selS.Body.Stance.ImageRectOffset
+E.__STEP(0.3)
+check(selS.Body.Stance.ImageRectOffset ~= bo, "full-body stance animates")
+-- leave the arena from the game, pick again
+click(gui.Game.Btn_MENU)
+E.__STEP(0.1)
+check(p1.Character == nil and p1:GetAttribute("Slot") == 0 and home.Visible, "MENU leaves the arena and goes home")
+click(home.Stage.Btn_PLAY)
+Menu.SetCursor(4)
+click(selS.Btn_FIGHT)
+check(selS.Body.Ready.Visible, "READY! on pick")
+E.__STEP(0.8)
+check(p1:GetAttribute("Slot") == 1 and p1.Character and p1.Character:GetAttribute("FighterId") == 4, "FIGHT! puts you in as the fighter you chose")
+check(Menu.Current == "Game" and gui.Game.Visible and not gui.Select.Visible, "into the arena with the MENU button")
+Net:FireClient(p1, "Queued", 2)
+check(gui.Waiting.Visible and gui.Waiting.Stage.Box.Line.Text:find("#2") ~= nil, "arena full: waiting panel with place in line")
+click(gui.Waiting.Stage.Box.Btn_CANCEL)
+check(gui.Select.Visible and p1:GetAttribute("Slot") == 0, "CANCEL leaves the line")
+errors("menus")
 
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

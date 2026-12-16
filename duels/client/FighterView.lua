@@ -3,7 +3,8 @@
 	Draws one fighter as an animated pixel sprite on a billboard at its body, from DuelSheet frames
 	(the user's own drawings, animated by tools/duel_fighters.py).
 	The sprite is snapped to the art-pixel grid so it lines up with the arena's pixels, and its feet sit
-	exactly on the floor row. Walking away from the opponent plays the walk cycle backwards (a back-step).
+	exactly on the floor row. Each fighter idles in their own stance; walking away from the opponent plays
+	the guarded back-step ("walkback") instead of the forward walk.
 
 	local v = FighterView.new(model)
 	v:Update(now, opponentX)   every frame; returns the current state name
@@ -41,8 +42,7 @@ function FighterView.new(model)
 	local self = setmetatable({}, FighterView)
 	self.Model = model
 	self.Root = model:WaitForChild("HumanoidRootPart")
-	local slot = model:GetAttribute("Slot") or 1
-	self.Char = Sheet.Fighters[DuelConfig.Art.SlotFighter[slot] or 1] or Sheet.Fighters[1]
+	self.Char = Sheet.Fighters[model:GetAttribute("FighterId") or 1] or Sheet.Fighters[1]
 	local id = tonumber(DuelConfig.Art.Sheets[self.Char.Sheet]) or 0
 	if id <= 0 then
 		warn("[Duels] DuelConfig.Art.Sheets[" .. self.Char.Sheet .. "] is 0: upload assets/duels/fighters_" .. self.Char.Sheet .. ".png and paste its id")
@@ -83,8 +83,11 @@ function FighterView:Update(now, opponentX)
 	self.Face = Motion.Facing(pos.X, vel.X, opponentX, self.Face)
 	local st = self.State
 	local def = animDef(self.Char, st.Name)
-	local backStep = st.Name == "walk" and (vel.X > 0 and 1 or -1) ~= self.Face
-	local f = FighterView.FrameAt(def, now - st.Since, backStep)
+	-- moving away from the way we face: the guarded back-step (its own cycle, weight kept back)
+	if st.Name == "walk" and (vel.X > 0 and 1 or -1) ~= self.Face then
+		def = animDef(self.Char, "walkback")
+	end
+	local f = FighterView.FrameAt(def, now - st.Since, false)
 	local i = self.Char.Start + f - 1 + (self.Face < 0 and self.Char.Count or 0) -- mirrored copies follow the originals
 	self.Image.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
 	-- place the frame so its foot row is on the feet, snapped to the art-pixel grid

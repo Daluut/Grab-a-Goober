@@ -1,7 +1,7 @@
 --[[
 	ANIME DUELS: client  (StarterPlayerScripts.Duels.Main)
-	Phase A: the fixed duel camera, the animated arena, pixel sprites for every fighter and responsive
-	movement for your own fighter:
+	The fixed duel camera, the animated arena, the menus (home, controls, character select), pixel sprites
+	for every fighter and responsive movement for your own fighter once you have picked one:
 	  A / D or arrows  move        Space  jump (hold for a full jump, tap for a short hop)
 	Your body is simulated on your machine (no input lag); the server keeps it on the 2D plane and in bounds.
 ]]
@@ -14,6 +14,7 @@ local Input = require(script.Parent:WaitForChild("Input"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local ArenaView = require(script.Parent:WaitForChild("ArenaView"))
 local FighterView = require(script.Parent:WaitForChild("FighterView"))
+local Menu = require(script.Parent:WaitForChild("Menu"))
 
 local player = Players.LocalPlayer
 local M = DuelConfig.Move
@@ -35,6 +36,7 @@ end
 
 Input.Init()
 ArenaView.Build()
+Menu.Init(RS.Duels:WaitForChild("Net"))
 local cam = workspace.CurrentCamera
 if cam then
 	cam:GetPropertyChangedSignal("ViewportSize"):Connect(function()

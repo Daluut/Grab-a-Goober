@@ -1386,11 +1386,9 @@ DuelConfig.Pixel = 0.1 -- studs per art pixel
 -- Asset ids. Upload assets/duels/arena.png and paste its id into Arena.
 -- Sheets: assets/duels/fighters_1.png and fighters_2.png (the user's six fighters, animated by
 -- tools/duel_fighters.py), indexed by DuelSheet's Sheet number.
--- SlotFighter: which of the six each side plays (DuelSheet.Fighters index): white hair vs pink hair.
 DuelConfig.Art = {
 	Arena = 137449630362939,
 	Sheets = { 112510411823555, 135143431231412 },
-	SlotFighter = { 1, 4 },
 }
 
 -- The arena: "Lantern Shrine". Rects are { x, y, w, h } in arena.png (tools/arena_art.py prints them).
@@ -1439,6 +1437,18 @@ DuelConfig.Camera = {
 	FloorAt = 0.22,
 }
 
+-- the six fighters, in DuelSheet.Fighters order (the user's drawings). Name and a one-line look for the
+-- select screen; Accent tints their name plate and portrait frame. Every fighter moves the same for now.
+DuelConfig.Roster = {
+	{ Name = "SORU", Tag = "White storm, red headband", Accent = Color3.fromRGB(214, 58, 70) },
+	{ Name = "AMANE", Tag = "Long black hair, gold sash", Accent = Color3.fromRGB(236, 186, 58) },
+	{ Name = "HOKU", Tag = "Wild flame hair, blue gi", Accent = Color3.fromRGB(236, 110, 40) },
+	{ Name = "MIRA", Tag = "Pink ponytail, teal sash", Accent = Color3.fromRGB(236, 120, 180) },
+	{ Name = "TOMA", Tag = "Black spikes, orange gi", Accent = Color3.fromRGB(240, 140, 50) },
+	{ Name = "ZURI", Tag = "Golden bun, red headband", Accent = Color3.fromRGB(70, 190, 180) },
+}
+DuelConfig.PickCooldown = 0.4 -- seconds between fighter picks a player may send
+
 DuelConfig.LandTime = 0.1 -- how long the landing squat holds (DuelSheet's "land" animation)
 
 return DuelConfig
@@ -1455,63 +1465,75 @@ return {
 	FootY = 68, -- the floor line under the soles
 	Fighters = {
 		{ -- fighter_1
-			Sheet = 1, Start = 0, Count = 22,
+			Sheet = 1, Start = 0, Count = 32,
+			Head = { X = 18, Y = 4, Size = 26 }, -- head square inside a frame (portraits)
 			Anims = {
-				idle = { Fps = 7, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
-				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
-				jump = { Fps = 14, Loop = false, Frames = { 15, 16, 17, 18 } },
-				fall = { Fps = 8, Loop = true, Frames = { 19, 20 } },
-				land = { Fps = 20, Loop = false, Frames = { 21, 22 } },
+				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
+				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
+				walkback = { Fps = 10, Loop = true, Frames = { 17, 18, 19, 20, 21, 22, 23, 24 } },
+				jump = { Fps = 14, Loop = false, Frames = { 25, 26, 27, 28 } },
+				fall = { Fps = 8, Loop = true, Frames = { 29, 30 } },
+				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
 			},
 		},
 		{ -- fighter_2
-			Sheet = 1, Start = 44, Count = 22,
+			Sheet = 1, Start = 64, Count = 32,
+			Head = { X = 20, Y = 8, Size = 22 }, -- head square inside a frame (portraits)
 			Anims = {
-				idle = { Fps = 7, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
-				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
-				jump = { Fps = 14, Loop = false, Frames = { 15, 16, 17, 18 } },
-				fall = { Fps = 8, Loop = true, Frames = { 19, 20 } },
-				land = { Fps = 20, Loop = false, Frames = { 21, 22 } },
+				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
+				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
+				walkback = { Fps = 10, Loop = true, Frames = { 17, 18, 19, 20, 21, 22, 23, 24 } },
+				jump = { Fps = 14, Loop = false, Frames = { 25, 26, 27, 28 } },
+				fall = { Fps = 8, Loop = true, Frames = { 29, 30 } },
+				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
 			},
 		},
 		{ -- fighter_3
-			Sheet = 1, Start = 88, Count = 22,
+			Sheet = 1, Start = 128, Count = 32,
+			Head = { X = 14, Y = 1, Size = 29 }, -- head square inside a frame (portraits)
 			Anims = {
-				idle = { Fps = 7, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
-				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
-				jump = { Fps = 14, Loop = false, Frames = { 15, 16, 17, 18 } },
-				fall = { Fps = 8, Loop = true, Frames = { 19, 20 } },
-				land = { Fps = 20, Loop = false, Frames = { 21, 22 } },
+				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
+				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
+				walkback = { Fps = 10, Loop = true, Frames = { 17, 18, 19, 20, 21, 22, 23, 24 } },
+				jump = { Fps = 14, Loop = false, Frames = { 25, 26, 27, 28 } },
+				fall = { Fps = 8, Loop = true, Frames = { 29, 30 } },
+				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
 			},
 		},
 		{ -- fighter_4
-			Sheet = 2, Start = 0, Count = 22,
+			Sheet = 2, Start = 0, Count = 32,
+			Head = { X = 21, Y = 8, Size = 22 }, -- head square inside a frame (portraits)
 			Anims = {
-				idle = { Fps = 7, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
-				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
-				jump = { Fps = 14, Loop = false, Frames = { 15, 16, 17, 18 } },
-				fall = { Fps = 8, Loop = true, Frames = { 19, 20 } },
-				land = { Fps = 20, Loop = false, Frames = { 21, 22 } },
+				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
+				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
+				walkback = { Fps = 10, Loop = true, Frames = { 17, 18, 19, 20, 21, 22, 23, 24 } },
+				jump = { Fps = 14, Loop = false, Frames = { 25, 26, 27, 28 } },
+				fall = { Fps = 8, Loop = true, Frames = { 29, 30 } },
+				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
 			},
 		},
 		{ -- fighter_5
-			Sheet = 2, Start = 44, Count = 22,
+			Sheet = 2, Start = 64, Count = 32,
+			Head = { X = 17, Y = 5, Size = 25 }, -- head square inside a frame (portraits)
 			Anims = {
-				idle = { Fps = 7, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
-				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
-				jump = { Fps = 14, Loop = false, Frames = { 15, 16, 17, 18 } },
-				fall = { Fps = 8, Loop = true, Frames = { 19, 20 } },
-				land = { Fps = 20, Loop = false, Frames = { 21, 22 } },
+				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
+				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
+				walkback = { Fps = 10, Loop = true, Frames = { 17, 18, 19, 20, 21, 22, 23, 24 } },
+				jump = { Fps = 14, Loop = false, Frames = { 25, 26, 27, 28 } },
+				fall = { Fps = 8, Loop = true, Frames = { 29, 30 } },
+				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
 			},
 		},
 		{ -- fighter_6
-			Sheet = 2, Start = 88, Count = 22,
+			Sheet = 2, Start = 128, Count = 32,
+			Head = { X = 18, Y = 4, Size = 26 }, -- head square inside a frame (portraits)
 			Anims = {
-				idle = { Fps = 7, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
-				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
-				jump = { Fps = 14, Loop = false, Frames = { 15, 16, 17, 18 } },
-				fall = { Fps = 8, Loop = true, Frames = { 19, 20 } },
-				land = { Fps = 20, Loop = false, Frames = { 21, 22 } },
+				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
+				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
+				walkback = { Fps = 10, Loop = true, Frames = { 17, 18, 19, 20, 21, 22, 23, 24 } },
+				jump = { Fps = 14, Loop = false, Frames = { 25, 26, 27, 28 } },
+				fall = { Fps = 8, Loop = true, Frames = { 29, 30 } },
+				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
 			},
 		},
 	},
@@ -1616,8 +1638,10 @@ return Arena
 ]==],
 ["Main.server"] = [==[--[[
 	ANIME DUELS: server  (ServerScriptService.Duels.Main)
-	Phase A: builds the stage, gives up to two players a fighter body (slot 1 left, slot 2 right) and keeps
-	every body on the 2D plane and inside the arena. Players past the first two wait and watch.
+	Builds the stage and keeps every body on the 2D plane and inside the arena.
+	Players arrive on the home screen with no body. Picking a fighter (Net "Pick", n) puts them in a free slot
+	(slot 1 left, slot 2 right) as that fighter; with both slots taken they queue and step in when one frees.
+	Net "Leave" takes them back out (home menu). Server -> client: "Queued" (waiting), "Entered" (slot).
 ]]
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -1638,7 +1662,14 @@ end
 Arena.Build()
 Rig.Init()
 
+-- one RemoteEvent for the whole duel, first argument = message name
+local Net = Instance.new("RemoteEvent")
+Net.Name = "Net"
+Net.Parent = RS.Duels
+
 local slots = {} -- [1] = player, [2] = player
+local queue = {} -- players waiting for a slot, in order: { player = p, fighter = n }
+local lastPick = {}
 
 local function freeSlot()
 	for i = 1, 2 do
@@ -1649,34 +1680,101 @@ local function freeSlot()
 	return nil
 end
 
-local function join(player)
-	local slot = freeSlot()
-	player:SetAttribute("Slot", slot or 0)
-	if slot then
-		slots[slot] = player
-		Rig.Spawn(player, slot)
-	end
-end
-
-local function leave(player)
+local function slotOf(player)
 	for i = 1, 2 do
 		if slots[i] == player then
-			slots[i] = nil
-			-- a waiting player takes the free place
-			for _, p in ipairs(Players:GetPlayers()) do
-				if p ~= player and (p:GetAttribute("Slot") or 0) == 0 then
-					join(p)
-					break
-				end
-			end
+			return i
+		end
+	end
+	return nil
+end
+
+local function unqueue(player)
+	for i = #queue, 1, -1 do
+		if queue[i].player == player then
+			table.remove(queue, i)
 		end
 	end
 end
 
-Players.PlayerAdded:Connect(join)
-Players.PlayerRemoving:Connect(leave)
+local function enter(player, slot, fighter)
+	slots[slot] = player
+	player:SetAttribute("Slot", slot)
+	player:SetAttribute("Fighter", fighter)
+	Rig.Spawn(player, slot, fighter)
+	Net:FireClient(player, "Entered", slot)
+end
+
+local function fillFromQueue()
+	while #queue > 0 and freeSlot() do
+		local q = table.remove(queue, 1)
+		if q.player.Parent then
+			enter(q.player, freeSlot(), q.fighter)
+		end
+	end
+end
+
+local function leave(player)
+	unqueue(player)
+	local slot = slotOf(player)
+	if slot then
+		slots[slot] = nil
+		if player.Character then
+			player.Character:Destroy()
+		end
+		player.Character = nil
+	end
+	player:SetAttribute("Slot", 0)
+	fillFromQueue()
+end
+
+local Handlers = {}
+
+function Handlers.Pick(player, n)
+	if type(n) ~= "number" or n ~= math.floor(n) or not DuelConfig.Roster[n] then
+		return
+	end
+	local now = os.clock()
+	if now - (lastPick[player] or -math.huge) < DuelConfig.PickCooldown then
+		return
+	end
+	lastPick[player] = now
+	local slot = slotOf(player)
+	if slot then -- already in: swap fighter in place
+		enter(player, slot, n)
+		return
+	end
+	unqueue(player)
+	slot = freeSlot()
+	if slot then
+		enter(player, slot, n)
+	else
+		table.insert(queue, { player = player, fighter = n })
+		player:SetAttribute("Fighter", n)
+		Net:FireClient(player, "Queued", #queue)
+	end
+end
+
+function Handlers.Leave(player)
+	leave(player)
+end
+
+Net.OnServerEvent:Connect(function(player, msg, ...)
+	local h = type(msg) == "string" and Handlers[msg]
+	if h then
+		h(player, ...)
+	end
+end)
+
+Players.PlayerAdded:Connect(function(player)
+	player:SetAttribute("Slot", 0)
+end)
+Players.PlayerRemoving:Connect(function(player)
+	leave(player)
+	lastPick[player] = nil
+end)
 for _, p in ipairs(Players:GetPlayers()) do
-	join(p)
+	p:SetAttribute("Slot", 0)
 end
 
 -- keep bodies honest: on the plane, inside the walls, never lost below the stage
@@ -1703,7 +1801,8 @@ end)
 	Every fighter gets the same invisible body, whatever their Roblox avatar: one root part and a Humanoid,
 	so jump height, speed and foot position are identical for everyone. The client draws the pixel sprite.
 
-	Rig.Spawn(player, slot) -> model   (slot 1 stands left facing right, slot 2 right facing left)
+	Rig.Spawn(player, slot, fighter) -> model   (slot 1 stands left facing right, slot 2 right facing left;
+	fighter = DuelConfig.Roster index, which drawing the clients show)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local PhysicsService = game:GetService("PhysicsService")
@@ -1720,7 +1819,7 @@ function Rig.Init()
 	end)
 end
 
-function Rig.Spawn(player, slot)
+function Rig.Spawn(player, slot, fighter)
 	local M = DuelConfig.Move
 	local x = DuelConfig.Arena.Spawns[slot] or 0
 	if player.Character then
@@ -1757,6 +1856,7 @@ function Rig.Spawn(player, slot)
 	model.PrimaryPart = root
 	model:SetAttribute("Fighter", true)
 	model:SetAttribute("Slot", slot)
+	model:SetAttribute("FighterId", fighter or 1)
 	model:SetAttribute("Face", slot == 2 and -1 or 1)
 	model:SetAttribute("UserId", player.UserId)
 	model.Parent = workspace
@@ -2023,7 +2123,8 @@ return CameraRig
 	Draws one fighter as an animated pixel sprite on a billboard at its body, from DuelSheet frames
 	(the user's own drawings, animated by tools/duel_fighters.py).
 	The sprite is snapped to the art-pixel grid so it lines up with the arena's pixels, and its feet sit
-	exactly on the floor row. Walking away from the opponent plays the walk cycle backwards (a back-step).
+	exactly on the floor row. Each fighter idles in their own stance; walking away from the opponent plays
+	the guarded back-step ("walkback") instead of the forward walk.
 
 	local v = FighterView.new(model)
 	v:Update(now, opponentX)   every frame; returns the current state name
@@ -2061,8 +2162,7 @@ function FighterView.new(model)
 	local self = setmetatable({}, FighterView)
 	self.Model = model
 	self.Root = model:WaitForChild("HumanoidRootPart")
-	local slot = model:GetAttribute("Slot") or 1
-	self.Char = Sheet.Fighters[DuelConfig.Art.SlotFighter[slot] or 1] or Sheet.Fighters[1]
+	self.Char = Sheet.Fighters[model:GetAttribute("FighterId") or 1] or Sheet.Fighters[1]
 	local id = tonumber(DuelConfig.Art.Sheets[self.Char.Sheet]) or 0
 	if id <= 0 then
 		warn("[Duels] DuelConfig.Art.Sheets[" .. self.Char.Sheet .. "] is 0: upload assets/duels/fighters_" .. self.Char.Sheet .. ".png and paste its id")
@@ -2103,8 +2203,11 @@ function FighterView:Update(now, opponentX)
 	self.Face = Motion.Facing(pos.X, vel.X, opponentX, self.Face)
 	local st = self.State
 	local def = animDef(self.Char, st.Name)
-	local backStep = st.Name == "walk" and (vel.X > 0 and 1 or -1) ~= self.Face
-	local f = FighterView.FrameAt(def, now - st.Since, backStep)
+	-- moving away from the way we face: the guarded back-step (its own cycle, weight kept back)
+	if st.Name == "walk" and (vel.X > 0 and 1 or -1) ~= self.Face then
+		def = animDef(self.Char, "walkback")
+	end
+	local f = FighterView.FrameAt(def, now - st.Since, false)
 	local i = self.Char.Start + f - 1 + (self.Face < 0 and self.Char.Count or 0) -- mirrored copies follow the originals
 	self.Image.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
 	-- place the frame so its foot row is on the feet, snapped to the art-pixel grid
@@ -2199,8 +2302,8 @@ return Input
 ]==],
 ["Main.client"] = [==[--[[
 	ANIME DUELS: client  (StarterPlayerScripts.Duels.Main)
-	Phase A: the fixed duel camera, the animated arena, pixel sprites for every fighter and responsive
-	movement for your own fighter:
+	The fixed duel camera, the animated arena, the menus (home, controls, character select), pixel sprites
+	for every fighter and responsive movement for your own fighter once you have picked one:
 	  A / D or arrows  move        Space  jump (hold for a full jump, tap for a short hop)
 	Your body is simulated on your machine (no input lag); the server keeps it on the 2D plane and in bounds.
 ]]
@@ -2213,6 +2316,7 @@ local Input = require(script.Parent:WaitForChild("Input"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local ArenaView = require(script.Parent:WaitForChild("ArenaView"))
 local FighterView = require(script.Parent:WaitForChild("FighterView"))
+local Menu = require(script.Parent:WaitForChild("Menu"))
 
 local player = Players.LocalPlayer
 local M = DuelConfig.Move
@@ -2234,6 +2338,7 @@ end
 
 Input.Init()
 ArenaView.Build()
+Menu.Init(RS.Duels:WaitForChild("Net"))
 local cam = workspace.CurrentCamera
 if cam then
 	cam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
@@ -2325,6 +2430,465 @@ RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, fu
 		v:Update(now, opponentOf(model))
 	end
 end)
+]==],
+["Menu"] = [==[--[[
+	MENU  (StarterPlayerScripts.Duels.Menu)
+	The screens around the duel, drawn over the live arena:
+	  Home      ANIME DUELS logo, the six fighters standing in their stances, PLAY and CONTROLS
+	  Controls  the keys (moves that are not built yet say which phase brings them)
+	  Select    arcade versus-style character select: big animated bust on the left (face and gi in detail),
+	            3 x 2 face grid in the middle, full-body stance on the right, name and look under them.
+	            A/D/W/S or arrows move, Z or Enter picks, Esc goes back. Mouse / touch: click a face, FIGHT!.
+	  Waiting   both places are taken: you queue and step in when one frees (CANCEL leaves the queue)
+	  In game   a small MENU button (or M) takes you out of the arena, back home.
+	The server decides who fights: the client only sends Net "Pick" n / "Leave" and follows "Queued" / "Entered".
+
+	Menu.Init(net)    net = the duel RemoteEvent
+	Menu.Show(name)   "Home" | "Select" | "Controls" | "Waiting" | "Game"
+]]
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
+
+local Menu = {}
+Menu.Current = nil
+Menu.Cursor = 1
+
+local player = Players.LocalPlayer
+local Roster = DuelConfig.Roster
+local INK = Color3.fromRGB(16, 12, 26)
+local PAPER = Color3.fromRGB(246, 238, 220)
+local RED = Color3.fromRGB(214, 58, 70)
+local GOLD = Color3.fromRGB(246, 196, 80)
+
+local okFace, PIXEL = pcall(function()
+	return Font.new("rbxasset://fonts/families/PressStart2P.json")
+end)
+
+local gui, screens, net
+local anim = {} -- { label, fighter, anim name, mirrored, crop fn or nil, t0 }
+
+local function make(class, props, parent)
+	local o = Instance.new(class)
+	for k, v in pairs(props) do
+		o[k] = v
+	end
+	o.Parent = parent
+	return o
+end
+
+local function text(parent, props)
+	local t = make("TextLabel", {
+		BackgroundTransparency = 1,
+		TextColor3 = PAPER,
+		TextScaled = true,
+		Font = Enum.Font.Arcade,
+	}, parent)
+	if okFace and PIXEL then
+		pcall(function()
+			t.FontFace = PIXEL
+		end)
+	end
+	for k, v in pairs(props) do
+		t[k] = v
+	end
+	return t
+end
+
+-- a pixel-art button: dark plate, light border, the label; Activated works for mouse, touch and gamepad
+local function button(parent, label, pos, size, color)
+	local b = make("TextButton", {
+		Name = "Btn_" .. label:gsub("%W", ""),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = pos,
+		Size = size,
+		BackgroundColor3 = color or INK,
+		AutoButtonColor = true,
+		Text = "",
+	}, parent)
+	make("UIStroke", { Color = PAPER, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	text(b, { Name = "Label", Text = label, Size = UDim2.fromScale(0.86, 0.5), Position = UDim2.fromScale(0.07, 0.25) })
+	return b
+end
+
+-- sheet frame -> where it sits in the sheet image (mirrored copies follow the originals)
+local function frameOffset(ch, frame, mirrored)
+	local i = ch.Start + frame - 1 + (mirrored and ch.Count or 0)
+	return Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
+end
+
+-- the crop of a fighter frame used for portraits. "face" = the head square; "bust" = head down to the belt
+local function crop(ch, kind, mirrored)
+	local h = ch.Head
+	local x, y, w = h.X, h.Y, h.Size
+	if kind == "bust" then
+		w = math.floor(h.Size * 1.9)
+		x = math.floor(h.X + h.Size / 2 - w / 2)
+		y = h.Y - 1
+	end
+	x = math.clamp(x, 0, Sheet.FrameW - w)
+	y = math.clamp(y, 0, Sheet.FrameH - w)
+	if mirrored then
+		x = Sheet.FrameW - x - w
+	end
+	return Vector2.new(x, y), Vector2.new(w, w)
+end
+
+-- an animated sprite label for fighter n. kind = nil (whole frame) | "face" | "bust"
+local function sprite(parent, n, props, kind, mirrored)
+	local ch = Sheet.Fighters[n]
+	local img = make("ImageLabel", {
+		BackgroundTransparency = 1,
+		ResampleMode = Enum.ResamplerMode.Pixelated,
+		Image = "rbxassetid://" .. tostring(DuelConfig.Art.Sheets[ch.Sheet] or 0),
+		ImageRectSize = Vector2.new(Sheet.FrameW, Sheet.FrameH),
+	}, parent)
+	for k, v in pairs(props) do
+		img[k] = v
+	end
+	local rec = { Label = img, Fighter = n, Anim = "idle", Mirrored = mirrored, Kind = kind, T0 = os.clock() + n * 0.13 }
+	table.insert(anim, rec)
+	return img, rec
+end
+
+local function setFighter(rec, n)
+	local ch = Sheet.Fighters[n]
+	rec.Fighter = n
+	rec.Label.Image = "rbxassetid://" .. tostring(DuelConfig.Art.Sheets[ch.Sheet] or 0)
+end
+
+local function tick(now)
+	for _, rec in ipairs(anim) do
+		local img = rec.Label
+		if img.Parent and img.Visible then
+			local ch = Sheet.Fighters[rec.Fighter]
+			local def = ch.Anims[rec.Anim] or ch.Anims.idle
+			local f = def.Frames[math.floor(math.max(now - rec.T0, 0) * def.Fps) % #def.Frames + 1]
+			local base = frameOffset(ch, f, rec.Mirrored)
+			if rec.Kind then
+				local off, size = crop(ch, rec.Kind, rec.Mirrored)
+				img.ImageRectOffset = base + off
+				img.ImageRectSize = size
+			else
+				img.ImageRectOffset = base
+			end
+		end
+	end
+end
+
+-- every screen is a full-screen frame; the content sits on a centred 16:9 stage so it lays out on any screen
+local function screen(name, dim)
+	local f = make("Frame", {
+		Name = name,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = INK,
+		BackgroundTransparency = dim or 1,
+		Visible = false,
+	}, gui)
+	local stage = make("Frame", {
+		Name = "Stage",
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+	}, f)
+	make("UIAspectRatioConstraint", { AspectRatio = 16 / 9 }, stage)
+	screens[name] = f
+	return stage
+end
+
+local function logo(parent, pos, height)
+	local box = make("Frame", { Name = "Logo", AnchorPoint = Vector2.new(0.5, 0.5), Position = pos, Size = UDim2.fromScale(0.86, height), BackgroundTransparency = 1 }, parent)
+	text(box, { Name = "Shadow", Text = "ANIME DUELS", TextColor3 = RED, Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0.008, 0.08) })
+	local t = text(box, { Name = "Title", Text = "ANIME DUELS", TextColor3 = PAPER, Size = UDim2.fromScale(1, 1) })
+	make("UIStroke", { Color = INK, Thickness = 3 }, t)
+	return box
+end
+
+-- HOME ----------------------------------------------------------------------------------------------------
+local function buildHome()
+	local st = screen("Home", 0.5)
+	logo(st, UDim2.fromScale(0.5, 0.17), 0.13)
+	text(st, { Name = "Sub", Text = "1 VS 1  PIXEL FIGHTING", TextColor3 = GOLD, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.29), Size = UDim2.fromScale(0.4, 0.035) })
+	-- the six fighters in a row, each in their own stance
+	local row = make("Frame", { Name = "Lineup", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.34), Size = UDim2.fromScale(0.84, 0.36), BackgroundTransparency = 1 }, st)
+	for n = 1, #Roster do
+		local w = 1 / #Roster
+		sprite(row, n, {
+			Name = "Fighter" .. n,
+			Size = UDim2.fromScale(w * 1.2, 1),
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(w * (n - 0.5), 0),
+			ScaleType = Enum.ScaleType.Fit,
+		}, nil, n > #Roster / 2)
+	end
+	local play = button(st, "PLAY", UDim2.fromScale(0.5, 0.78), UDim2.fromScale(0.22, 0.085), RED)
+	local ctl = button(st, "CONTROLS", UDim2.fromScale(0.5, 0.89), UDim2.fromScale(0.22, 0.07))
+	play.Activated:Connect(function()
+		Menu.Show("Select")
+	end)
+	ctl.Activated:Connect(function()
+		Menu.Show("Controls")
+	end)
+end
+
+-- CONTROLS ------------------------------------------------------------------------------------------------
+local KEYS = {
+	{ "A / D", "Move", true },
+	{ "SPACE", "Jump (hold = higher)", true },
+	{ "Z", "Attack  (Phase B)", false },
+	{ "X", "Block  (Phase B)", false },
+	{ "SHIFT", "Dodge  (Phase B)", false },
+	{ "M", "Menu", true },
+}
+local function buildControls()
+	local st = screen("Controls", 0.35)
+	local box = make("Frame", { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.7), BackgroundColor3 = INK, BackgroundTransparency = 0.1 }, st)
+	make("UIStroke", { Color = PAPER, Thickness = 3 }, box)
+	text(box, { Name = "Title", Text = "CONTROLS", TextColor3 = GOLD, Position = UDim2.fromScale(0.1, 0.05), Size = UDim2.fromScale(0.8, 0.09) })
+	for i, k in ipairs(KEYS) do
+		local y = 0.18 + (i - 1) * 0.105
+		local col = k[3] and PAPER or Color3.fromRGB(120, 112, 132)
+		text(box, { Name = "Key" .. i, Text = k[1], TextColor3 = col, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.05, y), Size = UDim2.fromScale(0.3, 0.06) })
+		text(box, { Name = "Does" .. i, Text = k[2], TextColor3 = col, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.42, y), Size = UDim2.fromScale(0.54, 0.06) })
+	end
+	local back = button(box, "BACK", UDim2.fromScale(0.5, 0.9), UDim2.fromScale(0.4, 0.1))
+	back.Activated:Connect(function()
+		Menu.Show(Menu.Back or "Home")
+	end)
+end
+
+-- SELECT --------------------------------------------------------------------------------------------------
+local sel = {}
+local function frameBox(parent, name, pos, size, color)
+	local f = make("Frame", { Name = name, Position = pos, Size = size, BackgroundColor3 = INK, BackgroundTransparency = 0.15 }, parent)
+	local s = make("UIStroke", { Name = "Edge", Color = color or PAPER, Thickness = 4 }, f)
+	return f, s
+end
+
+local function buildSelect()
+	local st = screen("Select", 0.3)
+	text(st, { Name = "Title", Text = "CHOOSE YOUR FIGHTER", TextColor3 = PAPER, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.035), Size = UDim2.fromScale(0.6, 0.06) })
+	-- left: the bust, big
+	local bust, bustEdge = frameBox(st, "Bust", UDim2.fromScale(0.03, 0.13), UDim2.fromScale(0.32, 0.57))
+	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(60, 40, 80), INK) }, bust)
+	sel.BustImg, sel.BustRec = sprite(bust, 1, { Name = "Portrait", Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Fit }, "bust", false)
+	sel.BustEdge = bustEdge
+	sel.Flash = make("Frame", { Name = "Flash", Size = UDim2.fromScale(1, 1), BackgroundColor3 = PAPER, BackgroundTransparency = 1, ZIndex = 5 }, bust)
+	sel.Name = text(st, { Name = "FighterName", Text = "", Position = UDim2.fromScale(0.03, 0.72), Size = UDim2.fromScale(0.32, 0.08) })
+	sel.Tag = text(st, { Name = "FighterTag", Text = "", TextColor3 = GOLD, Position = UDim2.fromScale(0.03, 0.81), Size = UDim2.fromScale(0.32, 0.035) })
+	-- middle: the face grid, 3 x 2
+	local grid = make("Frame", { Name = "Grid", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(0.27, 0.36), BackgroundTransparency = 1 }, st)
+	sel.Tiles = {}
+	for n = 1, #Roster do
+		local c, r = (n - 1) % 3, math.floor((n - 1) / 3)
+		local tile = make("ImageButton", {
+			Name = "Tile" .. n,
+			Position = UDim2.fromScale(c / 3 + 0.01, r / 2 + 0.01),
+			Size = UDim2.fromScale(1 / 3 - 0.02, 1 / 2 - 0.02),
+			BackgroundColor3 = Color3.fromRGB(44, 34, 60),
+			AutoButtonColor = false,
+			Image = "",
+		}, grid)
+		local edge = make("UIStroke", { Name = "Edge", Color = Color3.fromRGB(90, 80, 110), Thickness = 3 }, tile)
+		sprite(tile, n, { Name = "Face", Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Fit }, "face", false)
+		local tag = text(tile, { Name = "P1", Text = "P1", TextColor3 = RED, Visible = false, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.04, 0.98), Size = UDim2.fromScale(0.42, 0.22), ZIndex = 3 })
+		make("UIStroke", { Color = INK, Thickness = 2 }, tag)
+		tile.MouseEnter:Connect(function()
+			if Menu.Current == "Select" and not sel.Locked then
+				Menu.SetCursor(n)
+			end
+		end)
+		tile.Activated:Connect(function()
+			if Menu.Current == "Select" and not sel.Locked then
+				Menu.SetCursor(n)
+				Menu.Confirm()
+			end
+		end)
+		sel.Tiles[n] = { Tile = tile, Edge = edge, Tag = tag }
+	end
+	text(st, { Name = "Hint", Text = "A D W S MOVE   Z PICK   ESC BACK", TextColor3 = Color3.fromRGB(190, 180, 200), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.6), Size = UDim2.fromScale(0.27, 0.025) })
+	-- right: the whole fighter in stance, facing the middle
+	local body, bodyEdge = frameBox(st, "Body", UDim2.fromScale(0.65, 0.13), UDim2.fromScale(0.32, 0.72))
+	make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(60, 40, 80), INK) }, body)
+	sel.BodyImg, sel.BodyRec = sprite(body, 1, { Name = "Stance", Size = UDim2.fromScale(1, 0.96), ScaleType = Enum.ScaleType.Fit }, nil, true)
+	sel.BodyEdge = bodyEdge
+	sel.Ready = text(body, { Name = "Ready", Text = "READY!", TextColor3 = GOLD, Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.12), Size = UDim2.fromScale(0.8, 0.09), ZIndex = 4 })
+	make("UIStroke", { Color = INK, Thickness = 3 }, sel.Ready)
+	local back = button(st, "BACK", UDim2.fromScale(0.41, 0.92), UDim2.fromScale(0.13, 0.07))
+	local fight = button(st, "FIGHT!", UDim2.fromScale(0.59, 0.92), UDim2.fromScale(0.15, 0.08), RED)
+	back.Activated:Connect(function()
+		if not sel.Locked then
+			Menu.Show("Home")
+		end
+	end)
+	fight.Activated:Connect(function()
+		Menu.Confirm()
+	end)
+end
+
+function Menu.SetCursor(n)
+	n = math.clamp(n, 1, #Roster)
+	Menu.Cursor = n
+	local r = Roster[n]
+	for i, t in ipairs(sel.Tiles) do
+		local on = i == n
+		t.Edge.Color = on and r.Accent or Color3.fromRGB(90, 80, 110)
+		t.Edge.Thickness = on and 5 or 3
+		t.Tag.Visible = on
+		t.Tile.BackgroundColor3 = on and Color3.fromRGB(80, 58, 100) or Color3.fromRGB(44, 34, 60)
+	end
+	setFighter(sel.BustRec, n)
+	setFighter(sel.BodyRec, n)
+	sel.BustRec.T0, sel.BodyRec.T0 = os.clock(), os.clock()
+	sel.BodyRec.Anim = "idle"
+	sel.BustEdge.Color = r.Accent
+	sel.BodyEdge.Color = r.Accent
+	sel.Name.Text = r.Name
+	sel.Name.TextColor3 = r.Accent
+	sel.Tag.Text = r.Tag
+	tick(os.clock())
+end
+
+function Menu.Move(dx, dy)
+	local n = Menu.Cursor
+	local c, r = (n - 1) % 3, math.floor((n - 1) / 3)
+	c = (c + dx) % 3
+	r = (r + dy) % 2
+	Menu.SetCursor(r * 3 + c + 1)
+end
+
+-- pick: the portrait flashes, READY!, then ask the server for a place
+function Menu.Confirm()
+	if Menu.Current ~= "Select" or sel.Locked then
+		return
+	end
+	sel.Locked = true
+	sel.Ready.Visible = true
+	sel.Flash.BackgroundTransparency = 0.1
+	sel.BodyRec.Anim = "walk"
+	sel.BodyRec.T0 = os.clock()
+	sel.ConfirmAt = os.clock()
+	task.delay(0.55, function()
+		if Menu.Current == "Select" and sel.Locked then
+			net:FireServer("Pick", Menu.Cursor)
+		end
+	end)
+end
+
+-- WAITING -------------------------------------------------------------------------------------------------
+local wait = {}
+local function buildWaiting()
+	local st = screen("Waiting", 0.45)
+	local box = make("Frame", { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.44, 0.34), BackgroundColor3 = INK, BackgroundTransparency = 0.1 }, st)
+	make("UIStroke", { Color = PAPER, Thickness = 3 }, box)
+	text(box, { Name = "Title", Text = "ARENA FULL", TextColor3 = GOLD, Position = UDim2.fromScale(0.1, 0.1), Size = UDim2.fromScale(0.8, 0.16) })
+	wait.Line = text(box, { Name = "Line", Text = "", Position = UDim2.fromScale(0.08, 0.36), Size = UDim2.fromScale(0.84, 0.1) })
+	text(box, { Name = "Line2", Text = "You step in when a fighter leaves", TextColor3 = Color3.fromRGB(190, 180, 200), Position = UDim2.fromScale(0.08, 0.5), Size = UDim2.fromScale(0.84, 0.08) })
+	local cancel = button(box, "CANCEL", UDim2.fromScale(0.5, 0.8), UDim2.fromScale(0.42, 0.18))
+	cancel.Activated:Connect(function()
+		net:FireServer("Leave")
+		Menu.Show("Select")
+	end)
+end
+
+-- IN GAME -------------------------------------------------------------------------------------------------
+local function buildGame()
+	local f = make("Frame", { Name = "Game", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false }, gui)
+	screens.Game = f
+	local b = button(f, "MENU", UDim2.new(0, 70, 0, 34), UDim2.new(0, 116, 0, 40))
+	b.Activated:Connect(function()
+		Menu.ToHome()
+	end)
+end
+
+function Menu.ToHome()
+	net:FireServer("Leave")
+	Menu.Show("Home")
+end
+
+function Menu.Show(name)
+	if name == "Controls" then
+		Menu.Back = Menu.Current
+	end
+	Menu.Current = name
+	for n, f in pairs(screens) do
+		f.Visible = n == name
+	end
+	if name == "Select" then
+		sel.Locked = false
+		sel.Ready.Visible = false
+		sel.Flash.BackgroundTransparency = 1
+		Menu.SetCursor(player:GetAttribute("Fighter") or Menu.Cursor)
+	end
+end
+
+function Menu.Init(remote)
+	net = remote
+	screens, anim = {}, {}
+	local pg = player:WaitForChild("PlayerGui")
+	local old = pg:FindFirstChild("DuelMenu")
+	if old then
+		old:Destroy()
+	end
+	gui = make("ScreenGui", { Name = "DuelMenu", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 10 }, pg)
+	buildHome()
+	buildControls()
+	buildSelect()
+	buildWaiting()
+	buildGame()
+	net.OnClientEvent:Connect(function(msg, a)
+		if msg == "Queued" then
+			wait.Line.Text = "In line: #" .. tostring(a)
+			Menu.Show("Waiting")
+		elseif msg == "Entered" then
+			Menu.Show("Game")
+		end
+	end)
+	UIS.InputBegan:Connect(function(io, processed)
+		if processed then
+			return
+		end
+		local k = io.KeyCode
+		local cur = Menu.Current
+		if cur == "Select" and not sel.Locked then
+			if k == Enum.KeyCode.A or k == Enum.KeyCode.Left then
+				Menu.Move(-1, 0)
+			elseif k == Enum.KeyCode.D or k == Enum.KeyCode.Right then
+				Menu.Move(1, 0)
+			elseif k == Enum.KeyCode.W or k == Enum.KeyCode.Up or k == Enum.KeyCode.S or k == Enum.KeyCode.Down then
+				Menu.Move(0, 1)
+			elseif k == Enum.KeyCode.Z or k == Enum.KeyCode.Return then
+				Menu.Confirm()
+			elseif k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace then
+				Menu.Show("Home")
+			end
+		elseif cur == "Home" and (k == Enum.KeyCode.Return or k == Enum.KeyCode.Z) then
+			Menu.Show("Select")
+		elseif cur == "Controls" and (k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace) then
+			Menu.Show(Menu.Back or "Home")
+		elseif cur == "Game" and k == Enum.KeyCode.M then
+			Menu.ToHome()
+		end
+	end)
+	RunService.RenderStepped:Connect(function()
+		local now = os.clock()
+		tick(now)
+		if sel.ConfirmAt then -- the pick flash fades out
+			local a = math.clamp((now - sel.ConfirmAt) / 0.35, 0, 1)
+			sel.Flash.BackgroundTransparency = 0.1 + 0.9 * a
+			if a >= 1 then
+				sel.ConfirmAt = nil
+			end
+		end
+	end)
+	Menu.Show("Home")
+end
+
+return Menu
 ]==]
 }
 --!nocheck
@@ -2449,10 +3013,27 @@ end
 local p1 = addPlayer("Kai", 1)
 local p2 = addPlayer("Ren", 2)
 local p3 = addPlayer("Watcher", 3)
-check(p1:GetAttribute("Slot") == 1 and p2:GetAttribute("Slot") == 2 and p3:GetAttribute("Slot") == 0, "two fighters take slots 1 and 2, the third waits")
+check(p1:GetAttribute("Slot") == 0 and p2:GetAttribute("Slot") == 0 and p1.Character == nil, "players arrive on the home screen with no body")
+local Net = RS.Duels:FindFirstChild("Net")
+check(Net and Net:IsA("RemoteEvent"), "duel remote made by the server")
+local function send(p, ...)
+	Net.OnServerEvent:Fire(p, ...)
+	E.__STEP(0.1)
+end
+send(p1, "Pick", 99)
+send(p1, "Pick", "1")
+send(p1, "Pick", 1.5)
+send(p1, "Pick", 0)
+send(p1, "Nonsense", 1)
+check(p1.Character == nil and p1:GetAttribute("Slot") == 0, "bad picks are refused")
+send(p1, "Pick", 1)
+send(p2, "Pick", 4)
+send(p3, "Pick", 3)
+check(p1:GetAttribute("Slot") == 1 and p2:GetAttribute("Slot") == 2 and p3:GetAttribute("Slot") == 0, "two fighters take slots 1 and 2, the third queues")
 local c1, c2 = p1.Character, p2.Character
+check(c1 and c1:GetAttribute("FighterId") == 1 and c2:GetAttribute("FighterId") == 4, "bodies carry the picked fighter")
+check(p3.Character == nil and p3:GetAttribute("Fighter") == 3, "the queued player has no body yet but keeps their pick")
 check(c1 and c1:GetAttribute("Fighter") and c1.PrimaryPart and c1:FindFirstChildOfClass("Humanoid"), "fighter body has a root and a Humanoid")
-check(p3.Character == nil, "the waiting player has no body")
 local r1 = c1.HumanoidRootPart
 check(math.abs(r1.Position.X - DuelConfig.Arena.Spawns[1]) < 1e-6 and r1.Position.Z == 0, "slot 1 spawns on its mark on the 2D plane")
 check(math.abs(r1.Position.Y - DuelConfig.RootHeight()) < 1e-6, "feet start on the floor")
@@ -2468,10 +3049,20 @@ check(r1.Position.Z == 0 and r1.Position.X <= DuelConfig.Arena.HalfWidth, "serve
 r1.CFrame = E.CFrame.new(0, -50, 0)
 E.__STEP(0.1)
 check(math.abs(r1.Position.X - DuelConfig.Arena.Spawns[1]) < 1e-6 and r1.Position.Y > 0, "fell out: back on the spawn")
--- a fighter leaves: the waiting player steps in
+-- picking again while in swaps the fighter in place; picks are rate limited
+E.__STEP(0.5)
+send(p1, "Pick", 2)
+check(p1:GetAttribute("Slot") == 1 and p1.Character:GetAttribute("FighterId") == 2, "re-pick swaps fighter, same slot")
+send(p1, "Pick", 5)
+check(p1.Character:GetAttribute("FighterId") == 2, "picks too fast are ignored")
+E.__STEP(0.5)
+send(p1, "Pick", 1)
+c1 = p1.Character
+r1 = c1.HumanoidRootPart
+-- a fighter leaves: the queued player steps in as the fighter they picked
 Players.PlayerRemoving:Fire(p2)
 E.__STEP(0.2)
-check(p3:GetAttribute("Slot") == 2 and p3.Character ~= nil, "waiting player takes the free slot")
+check(p3:GetAttribute("Slot") == 2 and p3.Character ~= nil and p3.Character:GetAttribute("FighterId") == 3, "queued player takes the free slot")
 errors("server")
 
 -- MOTION RULES
@@ -2537,12 +3128,14 @@ local spr = r1:FindFirstChild("Sprite")
 check(spr and spr:IsA("BillboardGui") and spr.LightInfluence == 0, "fighter 1 drawn as a sprite billboard")
 local img = spr and spr:FindFirstChild("Frame")
 check(img and img.ResampleMode == E.Enum.ResamplerMode.Pixelated, "pixelated sprite")
-local ch = Sheet.Fighters[DuelConfig.Art.SlotFighter[1]]
-check(img.Image == "rbxassetid://" .. DuelConfig.Art.Sheets[ch.Sheet], "slot 1 uses its fighter's sheet")
-local ch2 = Sheet.Fighters[DuelConfig.Art.SlotFighter[2]]
-check(DuelConfig.Art.SlotFighter[1] ~= DuelConfig.Art.SlotFighter[2], "the two sides play different fighters")
+local ch = Sheet.Fighters[c1:GetAttribute("FighterId")]
+check(img.Image == "rbxassetid://" .. DuelConfig.Art.Sheets[ch.Sheet], "fighter 1 uses its fighter's sheet")
+local ch2 = Sheet.Fighters[p3.Character:GetAttribute("FighterId")]
+check(ch ~= ch2, "the two sides play their own picks")
+check(#DuelConfig.Roster == #Sheet.Fighters, "a roster entry for every drawn fighter")
 for n, f in ipairs(Sheet.Fighters) do
-	for _, a in ipairs({ "idle", "walk", "jump", "fall", "land" }) do
+	check(f.Head and f.Head.X >= 0 and f.Head.Y >= 0 and f.Head.X + f.Head.Size <= Sheet.FrameW, "fighter " .. n .. " has a portrait square")
+	for _, a in ipairs({ "idle", "walk", "walkback", "jump", "fall", "land" }) do
 		check(f.Anims[a] ~= nil and #f.Anims[a].Frames > 0, "fighter " .. n .. " has " .. a)
 	end
 	check(f.Start + 2 * f.Count <= Sheet.Cols * math.floor(1024 / Sheet.FrameH), "fighter " .. n .. " fits its sheet")
@@ -2570,7 +3163,10 @@ E.__STEP(0.2)
 local FighterView = env.require(cfolder.FighterView)
 local walkDef = ch.Anims.walk
 check(table.find(walkDef.Frames, frameIndex(img) - ch.Start + 1) ~= nil, "moving plays the walk cycle")
-check(FighterView.FrameAt(walkDef, 0, true) == walkDef.Frames[#walkDef.Frames] and FighterView.FrameAt(walkDef, 0, false) == walkDef.Frames[1], "back-step reverses the cycle")
+check(FighterView.FrameAt(walkDef, 0, true) == walkDef.Frames[#walkDef.Frames] and FighterView.FrameAt(walkDef, 0, false) == walkDef.Frames[1], "FrameAt can play a cycle in reverse")
+r1.AssemblyLinearVelocity = E.Vector3.new(-12, 0, 0)
+E.__STEP(0.2)
+check(table.find(ch.Anims.walkback.Frames, frameIndex(img) - ch.Start + 1) ~= nil, "stepping away from the opponent: guarded back-step")
 r1.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
 r1.CFrame = E.CFrame.new(r1.Position.X, DuelConfig.RootHeight() + 3, 0)
 r1.AssemblyLinearVelocity = E.Vector3.new(0, 20, 0)
@@ -2606,5 +3202,64 @@ r1.CFrame = E.CFrame.new(1, DuelConfig.RootHeight(), 0.7)
 E.__STEP(1 / 30)
 check(r1.Position.Z == 0, "client keeps its body on the 2D plane")
 errors("input")
+
+-- MENUS
+local Menu = env.require(cfolder.Menu)
+local gui = p1.PlayerGui:FindFirstChild("DuelMenu")
+check(gui ~= nil, "menu gui built")
+local home = gui.Home
+check(home.Visible and Menu.Current == "Home", "starts on the home screen")
+check(home.Stage.Logo and home.Stage.Logo.Title.Text == "ANIME DUELS", "logo")
+local lineup = home.Stage.Lineup
+check(#lineup:GetChildren() == #DuelConfig.Roster, "all six fighters on the home screen")
+local o1 = lineup.Fighter1.ImageRectOffset
+E.__STEP(0.4)
+check(lineup.Fighter1.ImageRectOffset ~= o1, "home fighters animate in their stance")
+local function click(b)
+	b.Activated:Fire()
+	E.__STEP(0.05)
+end
+click(home.Stage.Btn_CONTROLS)
+check(gui.Controls.Visible and not home.Visible, "CONTROLS opens the key list")
+check(gui.Controls.Stage.Box:FindFirstChild("Key1").Text == "A / D", "key list rows")
+click(gui.Controls.Stage.Box.Btn_BACK)
+check(home.Visible, "BACK returns home")
+click(home.Stage.Btn_PLAY)
+local selS = gui.Select.Stage
+check(gui.Select.Visible and Menu.Current == "Select", "PLAY opens character select")
+check(#selS.Grid:GetChildren() == 6, "3 x 2 face grid")
+check(Menu.Cursor == 1 and selS.FighterName.Text == DuelConfig.Roster[1].Name, "cursor starts on your fighter")
+local bust = selS.Bust.Portrait
+local hd = Sheet.Fighters[1].Head
+check(bust.ImageRectSize.X > hd.Size and bust.ImageRectSize.X == bust.ImageRectSize.Y, "bust portrait crops head and body")
+local face = selS.Grid.Tile2.Face
+check(face.ImageRectSize.X == Sheet.Fighters[2].Head.Size, "face tiles crop the head")
+Menu.Move(1, 0)
+check(Menu.Cursor == 2 and selS.FighterName.Text == "AMANE", "right moves the cursor")
+Menu.Move(0, 1)
+check(Menu.Cursor == 5, "down moves a row")
+Menu.Move(1, 0)
+Menu.Move(1, 0)
+check(Menu.Cursor == 4, "the row wraps")
+check(selS.Grid.Tile4.P1.Visible and not selS.Grid.Tile1.P1.Visible, "P1 marker on the cursor tile")
+local bo = selS.Body.Stance.ImageRectOffset
+E.__STEP(0.3)
+check(selS.Body.Stance.ImageRectOffset ~= bo, "full-body stance animates")
+-- leave the arena from the game, pick again
+click(gui.Game.Btn_MENU)
+E.__STEP(0.1)
+check(p1.Character == nil and p1:GetAttribute("Slot") == 0 and home.Visible, "MENU leaves the arena and goes home")
+click(home.Stage.Btn_PLAY)
+Menu.SetCursor(4)
+click(selS.Btn_FIGHT)
+check(selS.Body.Ready.Visible, "READY! on pick")
+E.__STEP(0.8)
+check(p1:GetAttribute("Slot") == 1 and p1.Character and p1.Character:GetAttribute("FighterId") == 4, "FIGHT! puts you in as the fighter you chose")
+check(Menu.Current == "Game" and gui.Game.Visible and not gui.Select.Visible, "into the arena with the MENU button")
+Net:FireClient(p1, "Queued", 2)
+check(gui.Waiting.Visible and gui.Waiting.Stage.Box.Line.Text:find("#2") ~= nil, "arena full: waiting panel with place in line")
+click(gui.Waiting.Stage.Box.Btn_CANCEL)
+check(gui.Select.Visible and p1:GetAttribute("Slot") == 0, "CANCEL leaves the line")
+errors("menus")
 
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

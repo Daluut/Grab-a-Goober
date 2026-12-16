@@ -10,11 +10,9 @@ DuelConfig.Pixel = 0.1 -- studs per art pixel
 -- Asset ids. Upload assets/duels/arena.png and paste its id into Arena.
 -- Sheets: assets/duels/fighters_1.png and fighters_2.png (the user's six fighters, animated by
 -- tools/duel_fighters.py), indexed by DuelSheet's Sheet number.
--- SlotFighter: which of the six each side plays (DuelSheet.Fighters index): white hair vs pink hair.
 DuelConfig.Art = {
 	Arena = 137449630362939,
 	Sheets = { 112510411823555, 135143431231412 },
-	SlotFighter = { 1, 4 },
 }
 
 -- The arena: "Lantern Shrine". Rects are { x, y, w, h } in arena.png (tools/arena_art.py prints them).
@@ -62,6 +60,18 @@ DuelConfig.Camera = {
 	FieldOfView = 30,
 	FloorAt = 0.22,
 }
+
+-- the six fighters, in DuelSheet.Fighters order (the user's drawings). Name and a one-line look for the
+-- select screen; Accent tints their name plate and portrait frame. Every fighter moves the same for now.
+DuelConfig.Roster = {
+	{ Name = "SORU", Tag = "White storm, red headband", Accent = Color3.fromRGB(214, 58, 70) },
+	{ Name = "AMANE", Tag = "Long black hair, gold sash", Accent = Color3.fromRGB(236, 186, 58) },
+	{ Name = "HOKU", Tag = "Wild flame hair, blue gi", Accent = Color3.fromRGB(236, 110, 40) },
+	{ Name = "MIRA", Tag = "Pink ponytail, teal sash", Accent = Color3.fromRGB(236, 120, 180) },
+	{ Name = "TOMA", Tag = "Black spikes, orange gi", Accent = Color3.fromRGB(240, 140, 50) },
+	{ Name = "ZURI", Tag = "Golden bun, red headband", Accent = Color3.fromRGB(70, 190, 180) },
+}
+DuelConfig.PickCooldown = 0.4 -- seconds between fighter picks a player may send
 
 DuelConfig.LandTime = 0.1 -- how long the landing squat holds (DuelSheet's "land" animation)
 
