@@ -73,13 +73,10 @@ local function errors(tag)
 end
 
 local RS = E.__service("ReplicatedStorage")
-local sheetMod = E.__inst("ModuleScript")
-sheetMod.Name = "FighterSheet"
-sheetMod.Parent = RS
-modules[sheetMod] = { src = SRC_FIGHTERSHEET }
 mount(RS, "Duels", DUEL_SHARED)
 local DuelConfig = env.require(RS.Duels.DuelConfig)
 local Motion = env.require(RS.Duels.Motion)
+local Sheet = env.require(RS.Duels.DuelSheet)
 
 -- template parts a fresh Baseplate place has
 local bp = E.__inst("Part")
@@ -211,18 +208,25 @@ local spr = r1:FindFirstChild("Sprite")
 check(spr and spr:IsA("BillboardGui") and spr.LightInfluence == 0, "fighter 1 drawn as a sprite billboard")
 local img = spr and spr:FindFirstChild("Frame")
 check(img and img.ResampleMode == E.Enum.ResamplerMode.Pixelated, "pixelated sprite")
-check(img.Image == "rbxassetid://" .. DuelConfig.Art.Sheets[1], "uses the fighter sheet")
+local ch = Sheet.Fighters[DuelConfig.Art.SlotFighter[1]]
+check(img.Image == "rbxassetid://" .. DuelConfig.Art.Sheets[ch.Sheet], "slot 1 uses its fighter's sheet")
+local ch2 = Sheet.Fighters[DuelConfig.Art.SlotFighter[2]]
+check(DuelConfig.Art.SlotFighter[1] ~= DuelConfig.Art.SlotFighter[2], "the two sides play different fighters")
+for n, f in ipairs(Sheet.Fighters) do
+	for _, a in ipairs({ "idle", "walk", "jump", "fall", "land" }) do
+		check(f.Anims[a] ~= nil and #f.Anims[a].Frames > 0, "fighter " .. n .. " has " .. a)
+	end
+	check(f.Start + 2 * f.Count <= Sheet.Cols * math.floor(1024 / Sheet.FrameH), "fighter " .. n .. " fits its sheet")
+end
 local r3 = p3.Character.HumanoidRootPart
 check(r3:FindFirstChild("Sprite") ~= nil, "opponent drawn too")
 -- feet: sprite centre minus the foot offset = floor
-local Sheet = env.require(RS.FighterSheet)
 local P = DuelConfig.Pixel
 local feet = r1.Position.Y + spr.StudsOffsetWorldSpace.Y - (Sheet.FrameH / 2 - (Sheet.FrameH - Sheet.FootY)) * P
 check(math.abs(feet - DuelConfig.Arena.FloorY) < 1e-6, "sprite feet on the floor (" .. feet .. ")")
 local sx = r1.Position.X + spr.StudsOffsetWorldSpace.X
 check(math.abs(sx / P - math.floor(sx / P + 0.5)) < 1e-6, "sprite snapped to the art-pixel grid")
 -- facing: slot 1 is left of the opponent -> faces right -> unmirrored frames
-local ch = Sheet.Characters[DuelConfig.Art.Fighter]
 local function frameIndex(im)
 	local o = im.ImageRectOffset
 	return o.Y / Sheet.FrameH * Sheet.Cols + o.X / Sheet.FrameW
@@ -230,7 +234,7 @@ end
 local i1 = frameIndex(img)
 check(i1 >= ch.Start and i1 < ch.Start + ch.Count, "left fighter faces right (frame " .. i1 .. ")")
 local i3 = frameIndex(r3.Sprite.Frame)
-check(i3 >= ch.Start + ch.Count and i3 < ch.Start + 2 * ch.Count, "right fighter faces left, mirrored (frame " .. i3 .. ")")
+check(i3 >= ch2.Start + ch2.Count and i3 < ch2.Start + 2 * ch2.Count, "right fighter faces left, mirrored (frame " .. i3 .. ")")
 -- walking: velocity drives the walk cycle; stepping back plays it in reverse
 r1.AssemblyLinearVelocity = E.Vector3.new(12, 0, 0)
 E.__STEP(0.2)
@@ -251,7 +255,7 @@ check(table.find(ch.Anims.fall.Frames, frameIndex(img) - ch.Start + 1) ~= nil, "
 r1.CFrame = E.CFrame.new(r1.Position.X, DuelConfig.RootHeight(), 0)
 r1.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
 E.__STEP(1 / 30)
-check(table.find(DuelConfig.Anims.land.Frames, frameIndex(img) - ch.Start + 1) ~= nil, "touch down: landing squat")
+check(table.find(ch.Anims.land.Frames, frameIndex(img) - ch.Start + 1) ~= nil, "touch down: landing squat")
 E.__STEP(0.3)
 check(table.find(ch.Anims.idle.Frames, frameIndex(img) - ch.Start + 1) ~= nil, "then back to idle")
 errors("sprites")

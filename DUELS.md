@@ -2,7 +2,8 @@
 
 One polished 2D multiplayer fighting mode: two players, one arena, best of five rounds (first to 3).
 It is its own Roblox place, synced from `duels.project.json`. The RPG in `src/` is parked and untouched; the duel
-reuses only the fighter sprite sheets (`src/shared/FighterSheet.lua`, `assets/characters/sheet_N.png`).
+shares nothing with it. The fighters are the user's own six drawings (`assets/duels/source/`), animated by
+`tools/duel_fighters.py` into `assets/duels/fighters_N.png` + `duels/shared/DuelSheet.lua`.
 
 Scope is fixed: movement, one basic attack, block, dodge, rounds, HUD, results and rematch. No abilities,
 progression, extra arenas or menus until this mode is finished.
@@ -10,9 +11,10 @@ progression, extra arenas or menus until this mode is finished.
 ## Run it
 - New place in Studio (Baseplate template is fine: the server removes the baseplate).
 - `rojo serve duels.project.json`, then Connect in the Rojo plugin.
-- Upload `assets/duels/arena.png` (Asset Manager > Import) and paste its id into `DuelConfig.Art.Arena`.
+- Upload `assets/duels/arena.png`, `fighters_1.png` and `fighters_2.png`; paste the ids into `DuelConfig.Art`
+  (`Arena`, `Sheets = { fighters_1, fighters_2 }`).
 - Tests: `python tests/build_duels.py; luau tests/duels_all.luau` → must end with `DUELS: ALL CHECKS PASSED`.
-- Arena art: `python tools/arena_art.py` (writes the atlas and `arena_preview.png`).
+- Arena art: `python tools/arena_art.py`; fighters: `python tools/duel_fighters.py`.
 
 ## Layout
 | Path | Becomes |
@@ -40,3 +42,4 @@ progression, extra arenas or menus until this mode is finished.
 | Phase | What |
 |---|---|
 | A | Arena art + animated view, fighter rig, sprite rendering, movement, 64 automated checks |
+| A | Fighters switched to the user's own drawings: lifted pixel-for-pixel, animated by moving their pixels (101 checks) |

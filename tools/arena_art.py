@@ -411,15 +411,13 @@ canvas.alpha_composite(Image.fromarray(fog.a.astype(np.uint8), "RGBA"), (60, FLO
 canvas.alpha_composite(Image.fromarray(cloud.a.astype(np.uint8), "RGBA"), (40, 60))
 canvas.alpha_composite(Image.fromarray(mid.a.astype(np.uint8), "RGBA"), (0, FLOOR_Y - 191))
 canvas.alpha_composite(Image.fromarray(fl.a.astype(np.uint8), "RGBA"), (0, FLOOR_Y))
-sheet = os.path.join(ROOT, "assets", "characters", "sheet_1.png")
-if os.path.exists(sheet):
-    sh = Image.open(sheet).convert("RGBA")
-    FW, FH, FOOT = 64, 72, 68
-    def frame(i):
-        return sh.crop(((i % 16) * FW, (i // 16) * FH, (i % 16) * FW + FW, (i // 16) * FH + FH))
+src = os.path.join(ROOT, "assets", "duels", "source")
+if os.path.exists(os.path.join(src, "fighter_1.png")):  # the user's own fighters, standing on the floor row
     feet = FLOOR_Y + 9
-    canvas.alpha_composite(frame(0), (ox + 120 - 32, feet - FOOT))
-    canvas.alpha_composite(frame(73 + 0), (ox + 312 - 32, feet - FOOT))  # mirrored copy faces left
+    p1 = Image.open(os.path.join(src, "fighter_1.png")).convert("RGBA")
+    p2 = Image.open(os.path.join(src, "fighter_4.png")).convert("RGBA").transpose(Image.FLIP_LEFT_RIGHT)
+    canvas.alpha_composite(p1, (ox + 130 - p1.width // 2, feet - p1.height))
+    canvas.alpha_composite(p2, (ox + 302 - p2.width // 2, feet - p2.height))
 canvas = canvas.crop((ox, FLOOR_Y + 9 + 52 - SH, ox + SW, FLOOR_Y + 9 + 52))
 canvas.resize((SW * 3, SH * 3), Image.NEAREST).save(os.path.join(OUT, "arena_preview.png"))
 print("lanterns (stone)", lan_l, lan_r, "paper", paper)

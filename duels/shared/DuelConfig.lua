@@ -8,11 +8,13 @@ local DuelConfig = {}
 DuelConfig.Pixel = 0.1 -- studs per art pixel
 
 -- Asset ids. Upload assets/duels/arena.png and paste its id into Arena.
--- Sheets: the fighter sprite sheets (assets/characters/sheet_N.png), indexed by FighterSheet's Sheet number.
+-- Sheets: assets/duels/fighters_1.png and fighters_2.png (the user's six fighters, animated by
+-- tools/duel_fighters.py), indexed by DuelSheet's Sheet number.
+-- SlotFighter: which of the six each side plays (DuelSheet.Fighters index): white hair vs pink hair.
 DuelConfig.Art = {
 	Arena = 0,
-	Sheets = { 127048707397454 },
-	Fighter = "Fighter01",
+	Sheets = { 0, 0 },
+	SlotFighter = { 1, 4 },
 }
 
 -- The arena: "Lantern Shrine". Rects are { x, y, w, h } in arena.png (tools/arena_art.py prints them).
@@ -61,11 +63,6 @@ DuelConfig.Camera = {
 	FloorAt = 0.22,
 }
 
--- Animations the duel uses, by state. Frames index the fighter's own frame list in FighterSheet.
--- Anything not listed here comes from the sheet's animation of the same name.
-DuelConfig.Anims = {
-	land = { Fps = 20, Loop = false, Frames = { 23, 22 } },
-}
-DuelConfig.LandTime = 0.1
+DuelConfig.LandTime = 0.1 -- how long the landing squat holds (DuelSheet's "land" animation)
 
 return DuelConfig

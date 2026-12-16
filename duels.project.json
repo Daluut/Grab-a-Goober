@@ -5,9 +5,6 @@
     "ReplicatedStorage": {
       "Duels": {
         "$path": "duels/shared"
-      },
-      "FighterSheet": {
-        "$path": "src/shared/FighterSheet.lua"
       }
     },
     "ServerScriptService": {

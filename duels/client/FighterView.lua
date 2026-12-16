@@ -1,6 +1,7 @@
 --[[
 	FIGHTER VIEW  (StarterPlayerScripts.Duels.FighterView)
-	Draws one fighter as an animated pixel sprite on a billboard at its body, from FighterSheet frames.
+	Draws one fighter as an animated pixel sprite on a billboard at its body, from DuelSheet frames
+	(the user's own drawings, animated by tools/duel_fighters.py).
 	The sprite is snapped to the art-pixel grid so it lines up with the arena's pixels, and its feet sit
 	exactly on the floor row. Walking away from the opponent plays the walk cycle backwards (a back-step).
 
@@ -11,14 +12,14 @@
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Motion = require(RS.Duels:WaitForChild("Motion"))
-local Sheet = require(RS:WaitForChild("FighterSheet"))
+local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
 
 local FighterView = {}
 FighterView.__index = FighterView
 local P = DuelConfig.Pixel
 
 local function animDef(ch, name)
-	return DuelConfig.Anims[name] or ch.Anims[name] or ch.Anims[Sheet.Alias[name] or ""] or ch.Anims.idle
+	return ch.Anims[name] or ch.Anims.idle
 end
 
 -- frame number for an animation t seconds in (loops wrap, one-shots hold their last frame)
@@ -40,7 +41,12 @@ function FighterView.new(model)
 	local self = setmetatable({}, FighterView)
 	self.Model = model
 	self.Root = model:WaitForChild("HumanoidRootPart")
-	self.Char = Sheet.Characters[DuelConfig.Art.Fighter] or Sheet.Characters.Fighter01
+	local slot = model:GetAttribute("Slot") or 1
+	self.Char = Sheet.Fighters[DuelConfig.Art.SlotFighter[slot] or 1] or Sheet.Fighters[1]
+	local id = tonumber(DuelConfig.Art.Sheets[self.Char.Sheet]) or 0
+	if id <= 0 then
+		warn("[Duels] DuelConfig.Art.Sheets[" .. self.Char.Sheet .. "] is 0: upload assets/duels/fighters_" .. self.Char.Sheet .. ".png and paste its id")
+	end
 	self.Face = model:GetAttribute("Face") or 1
 	self.State = nil
 	local bb = Instance.new("BillboardGui")
