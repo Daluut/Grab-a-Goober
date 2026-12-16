@@ -29,6 +29,7 @@ local Overlays = require(UI:WaitForChild("Overlays"))
 local App = require(UI:WaitForChild("App"))
 local Worlds = require(UI:WaitForChild("Worlds"))
 local Tutorial = require(UI:WaitForChild("Tutorial"))
+local Cutscene = require(UI:WaitForChild("Cutscene"))
 local WorldClient = require(World:WaitForChild("WorldClient"))
 
 local player = Players.LocalPlayer
@@ -46,7 +47,7 @@ overlay.Parent = player:WaitForChild("PlayerGui")
 local ctx = {
 	Config = Config, Content = Content, Sprites = Sprites, Store = Store, Audio = Audio, Theme = Theme, Icons = Icons,
 	Kit = Kit, CharacterView = CharacterView, Overlays = Overlays, App = App, Worlds = Worlds, Tutorial = Tutorial,
-	World = WorldClient, Overlay = overlay,
+	Cutscene = Cutscene, World = WorldClient, Overlay = overlay,
 }
 
 ----------------------------------------------------------------
@@ -165,6 +166,37 @@ Store.On("PartyInvite", function(partyId, fromName)
 	})
 end)
 
+-- 8-bit transitions for matches and raids (world travel plays its own from WorldClient)
+local matchUntil = 0
+Store.On("MatchStart", function(_, countdown, names)
+	matchUntil = os.clock() + 5
+	local me = player.DisplayName
+	local mine, theirs = names and names[1] or { me }, names and names[2] or { "?" }
+	if table.find(theirs, me) then
+		mine, theirs = theirs, mine
+	end
+	App.Close()
+	Cutscene.Versus(mine, theirs, tonumber(countdown) or 3)
+end)
+Store.On("MatchEnd", function(r)
+	if type(r) == "table" then
+		local line = (r.Delta and r.Delta ~= 0) and string.format("%+d rating", r.Delta) or (r.Win and ("+" .. Config.PvP.WinGold .. " gold") or nil)
+		Cutscene.Result(r.Win, r.Draw, line)
+	end
+end)
+Store.On("RaidStart", function(raidId, diff)
+	for _, r in ipairs(Content.Raids) do
+		if r.Id == raidId then
+			matchUntil = os.clock() + 5
+			App.Close()
+			Cutscene.Boss(r.BossTitle, tostring(diff) .. " raid  -  " .. r.Name, r.Accent)
+		end
+	end
+end)
+ctx.CutsceneBusy = function()
+	return os.clock() < matchUntil
+end
+
 Store.On("Notify", function(text, color)
 	Kit.Toast(tostring(text), typeof(color) == "Color3" and color or C.Text)
 end)
@@ -178,6 +210,7 @@ Kit.AutoScale(overlay, function()
 	return d and d.Settings and d.Settings.UIScale or 0
 end)
 Overlays.Init(overlay, ctx)
+Cutscene.Init(overlay)
 App.Start(ctx)
 Tutorial.Init(ctx, overlay)
 WorldClient.Start(ctx)

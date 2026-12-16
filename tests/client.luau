@@ -744,5 +744,28 @@ end
 check(stillDrawing, "new character gets a sprite after respawn")
 errors("respawn")
 
-CLIENT_FAILS = FAILS
 print(FAILS == 0 and "CLIENT CHECKS PASSED" or (FAILS .. " CLIENT CHECK(S) FAILED"))
+
+-- 23. 8-bit cutscenes: match VS card, result card and raid boss intro play and clean up
+local ov = overlay
+local function waitLabel(text)
+	for _ = 1, 40 do
+		if findLabel(text, true) then
+			return true
+		end
+		E.__STEP(0.1)
+	end
+	return false
+end
+Net:FireClient(plr, "MatchStart", "Ranked1v1", 3, { { "Hero" }, { "Ryn" } })
+check(waitLabel("VS") and ov:FindFirstChild("Cutscene") ~= nil, "match start plays the VS cutscene")
+E.__STEP(6)
+Net:FireClient(plr, "MatchEnd", { Win = true, Draw = false, Delta = 16, Mode = "Ranked1v1" })
+check(waitLabel("VICTORY!"), "match end shows VICTORY")
+E.__STEP(4)
+Net:FireClient(plr, "RaidStart", "Fracture", "Hard")
+check(waitLabel("! WARNING !"), "raid start plays the boss intro")
+E.__STEP(6)
+check(ov:FindFirstChild("Cutscene") == nil, "cutscenes clean themselves up")
+errors("cutscenes")
+CLIENT_FAILS = FAILS

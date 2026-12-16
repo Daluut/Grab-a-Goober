@@ -34,7 +34,7 @@ Anything a phase cannot finish is shown in the game as **unfinished, with the ph
 - [x] **World HUD** restyled: fighter card, wallet, menu button with badge, quick rail, ability bar with category icons, boss bar.
 - [x] Code split into modules: `Main` + `Core/`, `UI/`, `UI/Screens/`, `World/` on the client, `Systems/` on the server.
 
-Shown as unfinished in the game: Hard / Extreme raids, raid matchmaking, Ranked and 2v2 PvP (Phase 6); cross-server friends (Phase 5); crafting (Phase 7); story (Phase 9); mobile joystick (Phase 3).
+Shown as unfinished in the game: crafting (Phase 7); story (Phase 9); mobile joystick (Phase 3).
 
 ## Phase 4: Abilities (done)
 - [x] **31 abilities** (14 new): at least 3 in each category: Physical, Energy, Elemental, Defensive, Movement, Ultimate.
@@ -48,6 +48,13 @@ Shown as unfinished in the game: Hard / Extreme raids, raid matchmaking, Ranked 
 - [x] **Friends online**: lists Roblox friends playing Rift Ascension. Friends on this server get *Invite* (to your party); friends on another server get *Join*. The server checks the friendship and finds their server, then teleports you there (`Systems/Social.lua`). Rate-limited, and both players are told on arrival.
 - [x] **Party frames** in the world HUD: each member's name, level and HP, or the world they are in. They update when someone travels.
 
+## Phase 6: Raids and PvP (done)
+- [x] **Raid difficulties**: Normal, Hard (clear Normal first), Extreme (clear Hard first). The boss gets more HP and attack (`HPMult`, `AtkMult`), and each clear pays Gems plus rare drops (Rift Pendant, Ember Gauntlets, Rift Crown). Clears are saved.
+- [x] **Raid entry and matchmaking** (`Systems/Raids.lua`): *Enter* brings your whole party if you lead one. *Find a group* queues you per difficulty and starts at 4 players, or at 2+ after 30 s.
+- [x] **Ranked 1v1, Casual 2v2, Ranked 2v2** (`Systems/Arena.lua`): solo queues. A match gets a 3 s countdown, then only the two teams can hit each other. A team is out when everyone on it is K.O.'d. Ranked moves rating; casual pays gold and XP only. Leaving the game counts as a loss, and a match draws after 3 minutes.
+- [x] **Free-for-all Colosseum** is the Casual 1v1 mode: gold and XP, no rating.
+- [x] **8-bit cutscenes** (`UI/Cutscene.lua`): block-wipe title card on world travel, a VS card with a 3-2-1 count, a WARNING boss intro, and VICTORY / DEFEAT cards.
+
 ## Done log
 | Date | Phase | What changed |
 |---|---|---|
@@ -55,3 +62,4 @@ Shown as unfinished in the game: Hard / Extreme raids, raid matchmaking, Ranked 
 | 2026-12-15 | 1 | Reshape: pixel UI, nav, 12 screens, 6 races, inventory / gear, daily rewards, parties, settings, tutorial |
 | 2026-12-16 | 5 | Friend invites, follow a friend to their server, party frames in the HUD |
 | 2026-12-16 | 4 | 31 abilities, race techniques for all 6 races, mastery milestones, ability scrolls and enemy item drops |
+| 2026-12-16 | 6 | Raid difficulties and matchmaking, ranked/casual arena queues, 8-bit transition cutscenes |

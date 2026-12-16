@@ -699,6 +699,89 @@ do
 end
 errors("social")
 
+-- phase 6: ranked arena queue and raid difficulties
+do
+	local a1, a2 = join("Duelist", 301), join("Brawler", 302)
+	for _, p in ipairs({ a1, a2 }) do
+		send(p, "Create", { Name = p.Name })
+	end
+	E.__STEP(0.5)
+	local m = #E.__shared.LOG
+	send(a1, "ArenaQueue", "Ranked1v1")
+	E.__STEP(0.2)
+	check(#logsSince(m, "needs level") > 0, "arena queue is level gated")
+	for _, p in ipairs({ a1, a2 }) do
+		Debug:Invoke("GiveXP", p, 400000)
+	end
+	E.__STEP(0.3)
+	send(a1, "ArenaQueue", "Nope")
+	send(a1, "ArenaQueue", 5)
+	send(a1, "ArenaQueue", "Casual1v1") -- not a queued mode
+	E.__STEP(0.2)
+	check(#logsSince(m, "FireClient Net Duelist ArenaQueue") == 0, "bad queue requests ignored")
+	send(a1, "ArenaQueue", "Ranked1v1")
+	E.__STEP(0.2)
+	check(#logsSince(m, "FireClient Net Duelist ArenaQueue Ranked1v1") > 0, "queued for ranked 1v1")
+	send(a2, "ArenaQueue", "Ranked1v1")
+	E.__STEP(0.3)
+	check(#logsSince(m, "MatchStart") >= 2, "match starts when the queue fills")
+	local A = env.require(E.__service("ServerScriptService").Systems.Arena)
+	check(A.Hostile(a1, a2) == false, "no damage during the countdown")
+	E.__STEP(3.5)
+	check(A.Hostile(a1, a2) == true and A.Hostile(a1, plr) == false, "match opponents can fight, outsiders cannot")
+	local r1, r2 = Debug:Invoke("Profile", a1).Rating, Debug:Invoke("Profile", a2).Rating
+	check(A.OnKO(a2) == true, "a KO inside a match is handled by the arena")
+	E.__STEP(0.3)
+	check(#logsSince(m, "MatchEnd") >= 2, "match ends when a team is out")
+	check(Debug:Invoke("Profile", a1).Rating > r1 and Debug:Invoke("Profile", a2).Rating < r2, "ranked win moves rating")
+	check(not A.InMatch(a1) and A.Hostile(a1, a2) == nil, "players are released after the match")
+
+	-- raids: Hard is locked until Normal is cleared; clears pay the difficulty rewards
+	local R = env.require(E.__service("ServerScriptService").Systems.Raids)
+	for _, p in ipairs({ a1, a2 }) do
+		while Debug:Invoke("Profile", p).Level < 22 do
+			Debug:Invoke("GiveXP", p, 500000)
+		end
+	end
+	E.__STEP(0.3)
+	local m2 = #E.__shared.LOG
+	Debug:Invoke("LeaveFight", a1)
+	send(a1, "RaidEnter", "Hard")
+	send(a1, "RaidEnter", "Impossible")
+	send(a1, "RaidEnter", {})
+	E.__STEP(0.3)
+	check(#logsSince(m2, "Clear Normal first") > 0 and #logsSince(m2, "RaidStart") == 0, "Hard needs a Normal clear; bad difficulties ignored")
+	Debug:Invoke("Profile", a1).RaidClears.Normal = 1
+	Debug:Invoke("LeaveFight", a1)
+	send(a1, "RaidEnter", "Hard")
+	E.__STEP(0.5)
+	check(#logsSince(m2, "FireClient Net Duelist RaidStart Fracture Hard") > 0 and Debug:Invoke("Profile", a1).World == "Rift", "Hard raid entered after clearing Normal")
+	local hpMult, atkMult, diff = R.Mult("Rift")
+	check(diff == "Hard" and hpMult > 1 and atkMult > 1, "raid boss scales with difficulty")
+	Debug:Invoke("LeaveFight", a2)
+	send(a2, "RaidEnter", "Normal")
+	E.__STEP(0.3)
+	check(#logsSince(m2, "A Hard raid is in progress") > 0, "can't start a different difficulty while a raid runs")
+	local gems = Debug:Invoke("Profile", a1).Gems
+	R.OnClear(a1, "Rift")
+	check(Debug:Invoke("Profile", a1).RaidClears.Hard == 1 and Debug:Invoke("Profile", a1).Gems > gems, "raid clear counted and paid")
+	-- matchmaking: two players on Normal pop after the gather time
+	Debug:Invoke("LeaveFight", a1)
+	send(a1, "Travel", "Nexus")
+	E.__STEP(3)
+	local m3 = #E.__shared.LOG
+	send(a2, "RaidQueue", "Normal")
+	send(a1, "RaidQueue", "Normal")
+	E.__STEP(0.3)
+	check(#logsSince(m3, "FireClient Net Brawler RaidQueue Normal 2 4") > 0, "raid queue reports 2/4")
+	send(a1, "RaidQueueLeave")
+	E.__STEP(0.3)
+	send(a1, "RaidQueue", "Normal")
+	E.__STEP(34)
+	check(#logsSince(m3, "RaidStart Fracture Normal") >= 2, "raid group starts after waiting with 2+ players")
+end
+errors("arena/raids")
+
 -- save on leave
 E.__service("Players").PlayerRemoving:Fire(plr)
 E.__STEP(1)

@@ -49,6 +49,7 @@ Content.Items = {
 	SmallElixir = { Name = "Small Elixir", Category = "Consumables", Rarity = "Common", Icon = "Potion", Stack = 99, Use = { HealPct = 0.3 }, Desc = "Restores 30% HP. Use it while in a world." },
 	KiTonic = { Name = "Ki Tonic", Category = "Consumables", Rarity = "Uncommon", Icon = "Potion", Stack = 99, Use = { EnergyPct = 0.5 }, Desc = "Restores 50% energy. Use it while in a world." },
 	-- cosmetics
+	RiftCrown = { Name = "Rift Crown", Category = "Cosmetics", Slot = "Cosmetic", Rarity = "Mythical", Icon = "Star", Stats = {}, Desc = "A crown of frozen Rift light. Only from Extreme raids." },
 	FoundersScarf = { Name = "Founder's Scarf", Category = "Cosmetics", Slot = "Cosmetic", Rarity = "Legendary", Icon = "Star", Stats = {}, Desc = "For the first fighters of the Rift. Pure style, no stats." },
 }
 -- Every new fighter gets these (id, count)
@@ -78,10 +79,11 @@ Content.Raids = {
 			"PHASE 2 (50% HP) - ENRAGED: faster attacks and shorter cooldowns.",
 			"PHASE 3 (20% HP) - The Fracture collapses: meteors rain on the arena.",
 		},
+		-- HPMult / AtkMult scale the boss. Requires = the difficulty to clear first. Drops roll per player per clear.
 		Difficulties = {
-			{ Name = "Normal", Available = true, Rewards = { "Spirit Sun (ultimate) - 20%", "9000 XP, 1200 Gold", "1 Race Reroll" } },
-			{ Name = "Hard", Available = false, Note = "Unlocks in Phase 6 (raid matchmaking)", Rewards = { "Exclusive title: Riftbreaker", "Rift Pendant - 15%" } },
-			{ Name = "Extreme", Available = false, Note = "Unlocks in Phase 6 (raid matchmaking)", Rewards = { "Exclusive aura cosmetic", "Ember Gauntlets - 10%" } },
+			{ Name = "Normal", Available = true, HPMult = 1, AtkMult = 1, Gems = 5, Drops = {}, Rewards = { "Spirit Sun (ultimate) - 20%", "9000 XP, 1200 Gold", "5 Gems" } },
+			{ Name = "Hard", Available = true, Requires = "Normal", HPMult = 1.8, AtkMult = 1.35, Gems = 15, Drops = { { Item = "RiftPendant", Chance = 0.15 } }, Rewards = { "Rift Pendant - 15%", "15 Gems", "Clear Normal first" } },
+			{ Name = "Extreme", Available = true, Requires = "Hard", HPMult = 3, AtkMult = 1.8, Gems = 40, Drops = { { Item = "EmberGauntlets", Chance = 0.1 }, { Item = "RiftCrown", Chance = 0.05 } }, Rewards = { "Ember Gauntlets - 10%", "Rift Crown cosmetic - 5%", "40 Gems", "Clear Hard first" } },
 		},
 	},
 }
@@ -89,11 +91,12 @@ Content.Raids = {
 ----------------------------------------------------------------
 -- PVP
 ----------------------------------------------------------------
+-- Queue = matchmade by Systems/Arena (Players per match). Ranked = rating changes.
 Content.PvPModes = {
 	{ Id = "Casual1v1", Name = "1v1 Casual", Desc = "Jump into the Colosseum and duel anyone there. No rating on the line.", Available = true, World = "Colosseum", Art = "Duel" },
-	{ Id = "Ranked1v1", Name = "1v1 Ranked", Desc = "Rated duels matched by skill rating. Stats are normalised so skill decides.", Available = false, Note = "Matchmaking arrives in Phase 6", Art = "DuelRanked" },
-	{ Id = "Casual2v2", Name = "2v2 Casual", Desc = "Team up with a partner for relaxed tag-team fights.", Available = false, Note = "Arrives in Phase 6", Art = "Team" },
-	{ Id = "Ranked2v2", Name = "2v2 Ranked", Desc = "Rated team battles. Climb the divisions together.", Available = false, Note = "Arrives in Phase 6", Art = "TeamRanked" },
+	{ Id = "Ranked1v1", Name = "1v1 Ranked", Desc = "Matchmade duels for rating. Beat stronger players to climb faster.", Available = true, Queue = true, Ranked = true, Players = 2, World = "Colosseum", Art = "DuelRanked" },
+	{ Id = "Casual2v2", Name = "2v2 Casual", Desc = "Matchmade tag-team fights with a random partner. No rating.", Available = true, Queue = true, Players = 4, World = "Colosseum", Art = "Team" },
+	{ Id = "Ranked2v2", Name = "2v2 Ranked", Desc = "Matchmade team battles for rating. Climb the divisions together.", Available = true, Queue = true, Ranked = true, Players = 4, World = "Colosseum", Art = "TeamRanked" },
 }
 Content.Divisions = {
 	{ Name = "Bronze", Rating = 0, Color = Color3.fromRGB(205, 127, 50) },

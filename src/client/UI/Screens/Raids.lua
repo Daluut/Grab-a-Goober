@@ -1,7 +1,7 @@
 --[[
 	SCREEN: RAIDS
-	Boss illustration, lore, phases, difficulty (Normal open; Hard / Extreme need Phase 6 matchmaking),
-	rewards and how to enter (solo, or the whole party if you lead one).
+	Boss illustration, lore, phases, difficulty (Hard needs a Normal clear, Extreme a Hard clear),
+	rewards, Enter (solo, or the whole party if you lead one) and Find a group (raid matchmaking).
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local Config = require(RS:WaitForChild("Config"))
@@ -11,7 +11,8 @@ local Screen = {}
 local ctx, Kit, Theme, Icons, C, T
 local raid = Content.Raids[1]
 local diffIndex = 1
-local rewardsBox, diffTabs, enterBtn, noteL, bossView
+local rewardsBox, diffTabs, enterBtn, noteL, bossView, matchBtn
+local queued, qWait, qNeed -- current raid queue (difficulty name) from the server
 local data
 
 local function drawRewards()
@@ -29,18 +30,31 @@ local function refreshEnter()
 	local diff = raid.Difficulties[diffIndex]
 	local w = Config.WorldById(raid.World)
 	local need = w and w.Level or raid.Level
+	local clears = d.RaidClears or {}
+	local locked = not diff.Available or d.Level < need or (diff.Requires and (clears[diff.Requires] or 0) < 1)
+	matchBtn:SetDisabled(locked and not queued, "Locked")
+	if queued then
+		matchBtn:SetText("Searching " .. string.upper(queued) .. " " .. (qWait or 1) .. "/" .. (qNeed or raid.PartySize) .. "  -  Cancel")
+		matchBtn:SetStyle("Gold")
+	else
+		matchBtn:SetText("Find a group")
+		matchBtn:SetStyle("Dark")
+	end
 	if not diff.Available then
-		enterBtn:SetDisabled(true, "Phase 6")
+		enterBtn:SetDisabled(true, "Locked")
 		noteL.Text = string.upper(diff.Note or "")
 	elseif d.Level < need then
 		enterBtn:SetDisabled(true, "Needs LV " .. need)
 		noteL.Text = "REACH LEVEL " .. need .. " TO ENTER THE FRACTURE"
+	elseif diff.Requires and (clears[diff.Requires] or 0) < 1 then
+		enterBtn:SetDisabled(true, "Clear " .. diff.Requires)
+		noteL.Text = "CLEAR " .. string.upper(diff.Requires) .. " FIRST TO UNLOCK " .. string.upper(diff.Name)
 	else
 		local party = d.Party
 		local leader = party and party.Leader == game:GetService("Players").LocalPlayer.UserId
 		enterBtn:SetDisabled(false)
 		enterBtn:SetText(leader and ("Enter with party (" .. #party.Members .. ")") or "Enter raid")
-		noteL.Text = party and not leader and "YOUR PARTY LEADER STARTS THE RAID" or "BRING FRIENDS - THE TYRANT HITS HARD"
+		noteL.Text = party and not leader and "YOUR PARTY LEADER STARTS THE RAID" or ("CLEARS ON " .. string.upper(diff.Name) .. ": " .. (clears[diff.Name] or 0))
 	end
 end
 
@@ -84,25 +98,32 @@ function Screen.Build(c, frame)
 		drawRewards()
 		refreshEnter()
 	end })
-	for i, dd in ipairs(raid.Difficulties) do
-		if not dd.Available then
-			Icons.Draw(diffTabs.Buttons[i].Instance, "Lock", { Position = UDim2.fromOffset(6, 6), Size = UDim2.fromOffset(20, 20), ZIndex = 6 })
-		end
-	end
 	Kit.Label({ Text = "REWARDS", Position = UDim2.fromOffset(18, 118), Size = UDim2.fromOffset(300, 28), TextSize = T.Small, TextColor3 = C.Sub, ZIndex = 4, Parent = side })
 	rewardsBox = new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(18, 150), Size = UDim2.new(1, -36, 0, 260), ZIndex = 4, Parent = side })
 	Kit.List(rewardsBox, 6)
 	noteL = Kit.Label({ Text = "", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 18, 1, -186), Size = UDim2.new(1, -36, 0, 60), TextSize = T.Tiny, TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4, Parent = side })
 	enterBtn = Kit.Button({ Parent = side, Name = "Btn_EnterRaid", Text = "Enter raid", Icon = "Skull", Style = "Red", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -104), Size = UDim2.new(1, -36, 0, 76), TextSize = T.H3, ZIndex = 4, OnClick = function()
 		local party = data.Party
-		if party and party.Leader == game:GetService("Players").LocalPlayer.UserId then
-			ctx.Store.Send("PartyTravel", raid.World)
-			ctx.App.Close()
+		if party and party.Leader ~= game:GetService("Players").LocalPlayer.UserId then
+			ctx.Kit.Toast("Your party leader starts the raid", C.Gold)
+			return
+		end
+		ctx.Store.Send("RaidEnter", raid.Difficulties[diffIndex].Name)
+		ctx.App.Close()
+	end })
+	matchBtn = Kit.Button({ Parent = side, Name = "Btn_Matchmake", Text = "Find a group", Style = "Dark", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.new(1, -36, 0, 70), ZIndex = 4, OnClick = function()
+		if queued then
+			ctx.Store.Send("RaidQueueLeave")
 		else
-			ctx.Worlds.Enter(ctx, raid.World)
+			ctx.Store.Send("RaidQueue", raid.Difficulties[diffIndex].Name)
 		end
 	end })
-	Kit.Button({ Parent = side, Name = "Btn_Matchmake", Text = "Find a group", Style = "Dark", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.new(1, -36, 0, 70), ZIndex = 4, Disabled = true, DisabledText = "Matchmaking: phase 6" })
+	ctx.Store.On("RaidQueue", function(name, waiting, need)
+		queued, qWait, qNeed = name, waiting, need
+		if data then
+			refreshEnter()
+		end
+	end)
 	drawRewards()
 end
 

@@ -288,7 +288,11 @@ function WorldClient.Start(ctx)
 		end
 		local w = Config.WorldById(id)
 		if w then
-			W.Hud.Banner(string.upper(w.Name), w.Accent, 2.5)
+			if ctx.CutsceneBusy and ctx.CutsceneBusy() then
+				W.Hud.Banner(string.upper(w.Name), w.Accent, 2.5)
+			else
+				ctx.Cutscene.Travel(w.Name, "Lv " .. (w.Level or 1) .. "  -  " .. (w.Kind == "arena" and "PvP arena" or w.Kind == "hub" and "Safe zone" or "Danger zone"), w.Accent)
+			end
 			W.Audio.PlayMusic("Music_" .. id)
 		end
 	end)

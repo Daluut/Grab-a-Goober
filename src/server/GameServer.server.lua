@@ -192,6 +192,7 @@ local function newProfile()
 		Rating = Config.PvP.RatingStart,
 		Kills = 0,
 		BossKills = 0,
+		RaidClears = {}, -- [difficulty] = clears
 		BestCombo = 0,
 		Gems = 0,
 		Inventory = {},
@@ -670,6 +671,10 @@ local function hostile(a, b)
 		return false
 	end
 	if a.isPlayer and b.isPlayer then
+		local m = Systems.Arena and Systems.Arena.Hostile(a.player, b.player)
+		if m ~= nil then
+			return m
+		end
 		return WorldById[a.world].Kind == "arena"
 	end
 	if not a.isPlayer and not b.isPlayer then
@@ -1193,6 +1198,12 @@ local function spawnEnemy(enemyId, worldId, x, spawner, override)
 	if F.boss and not override then
 		F.maxHp = math.floor(def.HP * (1 + 0.6 * math.max(0, playersInWorld(worldId) - 1)))
 	end
+	if def.Raid and Systems.Raids and not override then
+		local hpMult, atkMult, diff = Systems.Raids.Mult(worldId)
+		F.maxHp = math.floor(F.maxHp * hpMult)
+		F.atk = math.floor(F.atk * atkMult)
+		F.difficulty = diff
+	end
 	F.hp = F.maxHp
 	model:SetAttribute("Enemy", true)
 	model:SetAttribute("Name", def.Name)
@@ -1615,12 +1626,13 @@ onKO = function(T, A)
 		T.model:SetAttribute("Charging", false)
 		T.model:SetAttribute("Blocking", false)
 		Net:FireClient(T.player, "KO", Config.KOTime)
-		if A and A.isPlayer and WorldById[T.world].Kind == "arena" then
-			local d = pvpRating(A.player, T.player)
+		local inMatch = Systems.Arena and Systems.Arena.OnKO(T.player)
+		if not inMatch and A and A.isPlayer and WorldById[T.world].Kind == "arena" then
+			-- casual Colosseum duel: gold and XP, no rating (rating only moves in ranked matches)
 			Profiles[A.player].Gold += Config.PvP.WinGold
 			addXP(A.player, Config.PvP.WinXP)
-			notify(A.player, "KO! +" .. d .. " rating", Color3.fromRGB(255, 220, 80))
-			notify(T.player, "Defeated by " .. A.player.DisplayName .. " (-" .. d .. " rating)", Color3.fromRGB(255, 120, 120))
+			notify(A.player, "KO! +" .. Config.PvP.WinGold .. " Gold", Color3.fromRGB(255, 220, 80))
+			notify(T.player, "Defeated by " .. A.player.DisplayName, Color3.fromRGB(255, 120, 120))
 			sendData(A.player)
 		end
 		local player = T.player
@@ -1654,6 +1666,9 @@ onKO = function(T, A)
 			prof.Kills += 1
 			if T.boss then
 				prof.BossKills += 1
+			end
+			if def.Raid and Systems.Raids then
+				Systems.Raids.OnClear(player, T.world)
 			end
 			addXP(player, xp)
 			Net:FireClient(player, "Reward", { XP = math.floor(xp), Gold = gold, Bonus = bonus, Name = def.Name })
@@ -1733,7 +1748,7 @@ local function snapshot(player)
 		Stats = prof.Stats, Eff = eff, Gold = prof.Gold, Abilities = prof.Abilities, Mastery = mastery,
 		Equipped = prof.Equipped, Ultimate = prof.Ultimate, Quests = prof.Quests, Done = prof.Done, World = prof.World,
 		StatRerolls = prof.StatRerolls, Rating = prof.Rating, Power = Config.PowerLevel(eff, prof.Level),
-		Kills = prof.Kills, BossKills = prof.BossKills, BestCombo = prof.BestCombo,
+		Kills = prof.Kills, BossKills = prof.BossKills, BestCombo = prof.BestCombo, RaidClears = prof.RaidClears,
 		Transform = F and F.transform or 0, SeenIntro = prof.SeenIntro,
 		Base = prof.Base, Invested = prof.Invested, Trained = prof.Trained, TrainPoints = prof.TrainPoints,
 		TrainTotal = prof.TrainTotal, TrainSessions = (prof.TrainDay == math.floor(os.time() / 86400)) and prof.TrainSessions or {},
@@ -2600,16 +2615,32 @@ end
 ----------------------------------------------------------------
 -- SYSTEMS  (ServerScriptService.Systems: one ModuleScript per feature, each gets the shared context)
 ----------------------------------------------------------------
+-- a raid boss left alive in an empty raid is refitted to the newly chosen difficulty
+local function rescaleRaidBoss(worldId)
+	local hpMult, atkMult, diff = Systems.Raids.Mult(worldId)
+	for F in pairs(Fighters) do
+		if not F.isPlayer and F.world == worldId and F.def.Raid and not F.dead then
+			F.maxHp = math.floor(F.def.HP * hpMult)
+			F.hp = F.maxHp
+			F.atk = math.floor(F.def.Atk * atkMult)
+			F.difficulty = diff
+			F.contrib = {}
+			F.model:SetAttribute("HP", F.hp)
+			F.model:SetAttribute("MaxHP", F.maxHp)
+		end
+	end
+end
+
 local FnHandlers = {} -- RemoteFunction requests a system can answer: FnHandlers[what](player, arg)
 do
 	local ctx = {
 		Config = Config, Content = Content, Net = Net, Profiles = Profiles, PF = PF, Handlers = Handlers, FnHandlers = FnHandlers,
 		Systems = Systems, notify = notify, sendData = sendData, syncStats = syncStats, giveItem = giveItem, grantAbility = grantAbility,
 		refreshPlayerStats = refreshPlayerStats, teleportTo = teleportTo, today = today, WorldById = WorldById,
-		effectiveStats = effectiveStats, savePlayer = saveProfile,
+		effectiveStats = effectiveStats, savePlayer = saveProfile, pvpRating = pvpRating, addXP = addXP, rescaleRaidBoss = rescaleRaidBoss,
 	}
 	local folder = script.Parent:WaitForChild("Systems", 10)
-	for _, name in ipairs({ "Inventory", "Meta", "Party", "Social" }) do
+	for _, name in ipairs({ "Inventory", "Meta", "Party", "Social", "Arena", "Raids" }) do
 		local m = folder and folder:FindFirstChild(name)
 		if m then
 			local sys = require(m)
