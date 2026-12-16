@@ -36,6 +36,15 @@ each enemy has its own design with idle, run, jump, fall, wind-up, punch, heavy,
    `src/shared/Config.lua`, in order: sheet_1 first.
 3. Press Play. A character whose sheet id is still 0 keeps the older sprites.
 
+**Town NPCs** (Master Hoshin, Mei, Professor Lumen, Stylist Mirai, Kasumi) are on `sheet_5.png`: import it and put its id
+as the 5th number in `Sheets`.
+
+**Your own fighter (character creator).** The player is Fighter 01 cut into colourable layers, so players can pick
+male / female, 6 hairstyles (or bald), hair colour, skin tone, eye colour and outfit colours. Import
+`assets/characters/layers_1.png` to `layers_8.png` and paste the 8 ids, in order, into `Config.FighterArt.Layers`.
+Until all 8 are set every player is drawn as Fighter 01 with no customisation.
+`assets/characters/custom_looks.png` shows a few looks made from the layers.
+
 `assets/characters/lineup.png` shows every character, `fighter_01.gif` the player's animations. To change a design or
 an animation, edit `tools/fighters.py` (DESIGNS and the key poses), run `python tools/fighters.py`, and re-upload the sheets.
 

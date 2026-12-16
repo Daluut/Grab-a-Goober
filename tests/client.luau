@@ -626,8 +626,8 @@ local okFt, errFt = pcall(function()
 	end
 	check(#missing == 0, "every enemy has an animated design (missing: " .. table.concat(missing, ", ") .. ")")
 	local noAnim = {}
-	for char in pairs(Sheet.Characters) do
-		for name in pairs(Sprites.Anims) do
+	for char, chd in pairs(Sheet.Characters) do
+		for name in pairs(chd.Npc and {} or Sprites.Anims) do
 			if not FighterArt.Has(char, name) then
 				table.insert(noAnim, char .. "." .. name)
 			end
@@ -664,8 +664,68 @@ local okFt, errFt = pcall(function()
 	check(img and img.ImageRectOffset.X == (i % Sheet.Cols) * Sheet.FrameW and img.ImageRectOffset.Y == math.floor(i / Sheet.Cols) * Sheet.FrameH,
 		"facing left uses the mirrored frames")
 	Config.FighterArt.Sheets = savedIds
+	-- town NPCs have their own idle sprites
+	local npcMissing = {}
+	for _, w in ipairs(Config.Worlds) do
+		for _, n in ipairs(w.NPCs or {}) do
+			if not (Sheet.Characters[n.Id] and Sheet.Characters[n.Id].Anims.idle) then
+				table.insert(npcMissing, n.Id)
+			end
+		end
+	end
+	check(#npcMissing == 0, "every NPC has an animated design (missing: " .. table.concat(npcMissing, ", ") .. ")")
 end)
 check(okFt, "fighter block ran: " .. tostring(errFt))
+
+-- 14d. the player's recolourable layers: default = Fighter 01, every body / hairstyle has frames, tints follow the look
+local okLy, errLy = pcall(function()
+	local FighterArt = env.require(RS.FighterArt)
+	local L = FighterArt.Sheet.Layers
+	local savedL = Config.FighterArt.Layers
+	check(L ~= nil and #savedL == L.Sheets, "one layer id slot per layers sheet")
+	Config.FighterArt.Layers = table.create(L.Sheets, 0)
+	check(FighterArt.LayersReady() == false, "layers wait for every uploaded id")
+	for i = 1, L.Sheets do
+		Config.FighterArt.Layers[i] = 1000 + i
+	end
+	check(FighterArt.LayersReady(), "layers turn on once every id is set")
+	local body, hair, cols = FighterArt.Parts(Config.DefaultAppearance)
+	check(body == "Male" and hair == "Spiky" and cols.Hair == Config.Palettes.Hair[Config.DefaultAppearance.HairColor], "default look is Fighter 01 (spiky silver hair)")
+	local missing = 0
+	for _, b in ipairs(Config.Bodies) do
+		if not L.Body[b] then
+			missing += 1
+		end
+	end
+	for _, h in ipairs(Config.HairStyles) do
+		if h ~= "Bald" and not L.Hair[h] then
+			missing += 1
+		end
+	end
+	check(missing == 0, "every body and hairstyle in the creator has a drawn layer")
+	local b2, h2 = FighterArt.Parts({ Body = 2, Hair = #Config.HairStyles, HairColor = 1 })
+	check(b2 == "Female" and h2 == nil, "body 2 is female, Bald draws no hair layer")
+	local cap = FighterArt.Sheet.Cols * math.floor(1024 / FighterArt.Sheet.FrameH)
+	local over = 0
+	for _, parts in pairs(L.Body) do
+		for _, p in pairs(parts) do
+			over += (p.Start + L.Count > cap) and 1 or 0
+		end
+	end
+	check(over == 0, "every layer fits on its sheet")
+	local holder = E.__inst("Frame")
+	local look = table.clone(Config.DefaultAppearance)
+	look.Skin = 5
+	FighterArt.DrawLayered(holder, look, 2, true)
+	local r = holder:FindFirstChild("LayeredRoot")
+	local skin = r and r:FindFirstChild("Skin")
+	local p = L.Body.Male.Skin
+	check(skin ~= nil and skin.Image == "rbxassetid://" .. (1000 + p.Sheet) and skin.ImageColor3 == Config.Palettes.Skin[5], "skin layer is tinted with the chosen skin tone")
+	check(skin and skin.ImageRectSize.X == -FighterArt.Sheet.FrameW, "facing left flips the frame with a negative rect")
+	check(r and r.Hair.Visible and r.HairTop.Visible, "hair and its shine are drawn")
+	Config.FighterArt.Layers = savedL
+end)
+check(okLy, "layer block ran: " .. tostring(errLy))
 
 -- 15. level up popup
 Debug:Invoke("GiveXP", plr, 3000)

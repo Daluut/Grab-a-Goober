@@ -568,9 +568,9 @@ function Sprites.Draw(holder, grid, mirror)
 	-- only pixel Frames are pooled: the holder can also hold layout objects (UIAspectRatioConstraint)
 	local pool = {}
 	for _, c in ipairs(holder:GetChildren()) do
-		if c:IsA("Frame") and c.Name ~= "ArtRoot" and c.Name ~= "FighterRoot" then
+		if c:IsA("Frame") and c.Name ~= "ArtRoot" and c.Name ~= "FighterRoot" and c.Name ~= "LayeredRoot" then
 			table.insert(pool, c)
-		elseif c.Name == "ArtRoot" or c.Name == "FighterRoot" then
+		elseif c.Name == "ArtRoot" or c.Name == "FighterRoot" or c.Name == "LayeredRoot" then
 			c.Visible = false
 		end
 	end

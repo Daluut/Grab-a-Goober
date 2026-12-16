@@ -1,13 +1,15 @@
 --[[
 	SCREEN: CHARACTER CREATOR  (full screen; also the Stylist's restyle screen)
 	Categories on the left, live preview in the centre, options on the right.
-	Every option is a modular sprite layer from ReplicatedStorage.Sprites. Randomise / Reset / Confirm.
+	Starts as Fighter 01 (silver hair); every option recolours or swaps a layer of the animated fighter (FighterArt).
+	Randomise / Reset / Confirm.
 	OnShow({ Stylist = true }) opens it as the stylist: no name, Confirm saves a new look.
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local Config = require(RS:WaitForChild("Config"))
 local Sprites = require(RS:WaitForChild("Sprites"))
 local CharArt = require(RS:WaitForChild("CharArt"))
+local FighterArt = require(RS:WaitForChild("FighterArt"))
 
 local Screen = {}
 local ctx, Kit, Theme, Icons, C, T
@@ -102,6 +104,10 @@ local function miniPreview(parent, key, value)
 	l[key] = value
 	local holder = Kit.new("Frame", { Name = "Mini", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.new(0.62, 0, 0.8, 0), ZIndex = 4, Parent = parent })
 	Kit.new("UIAspectRatioConstraint", { AspectRatio = Sprites.W / Sprites.H, Parent = holder })
+	if FighterArt.LayersReady() then
+		FighterArt.DrawLayered(holder, l, FighterArt.Frame(FighterArt.Layered, "idle", 0), false)
+		return
+	end
 	CharArt.Paint(holder, Sprites.Colors(Config, l), Sprites.Options(Config, l, race()), "idle1", false)
 end
 

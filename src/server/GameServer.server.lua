@@ -1919,6 +1919,7 @@ local function buildNPCs()
 			root.Parent = model
 			model.PrimaryPart = root
 			model:SetAttribute("NPC", true)
+			model:SetAttribute("NpcId", n.Id) -- picks its animated sprite (FighterSheet Characters[n.Id])
 			model:SetAttribute("Name", n.Name)
 			model:SetAttribute("Facing", 1)
 			setLookAttrs(model, n.Look)

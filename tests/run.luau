@@ -302,9 +302,9 @@ local m8 = #E.__shared.LOG
 stylistPrompt.Triggered:Fire(plr)
 E.__STEP(0.1)
 check(#logsSince(m8, "Stylist") > 0, "stylist opens the restyle screen")
-send(plr, "Restyle", { Hair = 10, Accessory = 99, AccColor = 2 })
+send(plr, "Restyle", { Hair = 4, Accessory = 99, AccColor = 2 })
 E.__STEP(0.1)
-check(plr.Character:GetAttribute("L_Hair") == 10 and plr.Character:GetAttribute("L_Accessory") ~= 99, "restyle applied and validated")
+check(plr.Character:GetAttribute("L_Hair") == 4 and plr.Character:GetAttribute("L_Accessory") ~= 99, "restyle applied and validated")
 -- intro flag
 send(plr, "IntroDone")
 E.__STEP(0.1)

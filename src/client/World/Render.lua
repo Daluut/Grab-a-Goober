@@ -131,6 +131,7 @@ function Render.Init(W)
 			if string.sub(k, 1, 2) == "L_" or k == "Race" or k == "Transform" or k == "HairOverride" then
 				st.cache = {}
 				st.inputs = nil
+				st.look = nil
 				st.key = ""
 			elseif k == "Name" or k == "Level" or k == "Belt" or k == "BeltColor" then
 				st.nameKey = ""
@@ -244,8 +245,16 @@ function Render.Init(W)
 					local auraOn = model:GetAttribute("Charging") or (transform and transform ~= "") or model:GetAttribute("Enraged")
 					local flash = t < st.flashUntil
 					local key = pose .. facing .. tostring(auraOn and auraTick or "") .. (flash and "f" or "") .. (anim == "windup" and "w" or "")
-					local char = st.isEnemy and model:GetAttribute("EnemyId") or (not st.isNPC and FighterArt.Player) or nil
-					if char and FighterArt.Ready(char) then
+					local char
+					if st.isEnemy then
+						char = model:GetAttribute("EnemyId")
+					elseif st.isNPC then
+						char = model:GetAttribute("NpcId")
+					else
+						char = FighterArt.LayersReady() and FighterArt.Layered or FighterArt.Player
+					end
+					local layered = char == FighterArt.Layered
+					if char and (layered or FighterArt.Ready(char)) then
 						-- animated fighter sheet: every action has its own smooth frame sequence
 						local fa = anim
 						local vx = st.isMe and st.root.AssemblyLinearVelocity.X or st.vel.X
@@ -272,7 +281,12 @@ function Render.Init(W)
 								end
 								fx = { Tint = c, TintAmount = pulse and 0.35 or 0.2 }
 							end
-							FighterArt.Draw(st.holder, char, frame, facing < 0, fx)
+							if layered then
+								st.look = st.look or lookOf(model)
+								FighterArt.DrawLayered(st.holder, st.look, frame, facing < 0, fx)
+							else
+								FighterArt.Draw(st.holder, char, frame, facing < 0, fx)
+							end
 						end
 					elseif key ~= st.key and CharArt.Ready() then
 						st.key = key

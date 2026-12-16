@@ -174,23 +174,25 @@ Config.Palettes = {
 	Skin = {
 		Color3.fromRGB(255, 224, 189), Color3.fromRGB(241, 194, 150), Color3.fromRGB(224, 172, 120),
 		Color3.fromRGB(198, 134, 86), Color3.fromRGB(141, 85, 52), Color3.fromRGB(94, 56, 36),
-		Color3.fromRGB(170, 210, 255), Color3.fromRGB(150, 220, 150),
+		Color3.fromRGB(170, 210, 255), Color3.fromRGB(150, 220, 150), Color3.fromRGB(246, 201, 164), -- 9: Fighter 01
 	},
 	Hair = {
 		Color3.fromRGB(30, 30, 38), Color3.fromRGB(110, 70, 40), Color3.fromRGB(255, 210, 70),
 		Color3.fromRGB(230, 60, 60), Color3.fromRGB(70, 140, 255), Color3.fromRGB(250, 250, 255),
 		Color3.fromRGB(255, 120, 200), Color3.fromRGB(120, 230, 120), Color3.fromRGB(170, 90, 255),
-		Color3.fromRGB(255, 140, 40),
+		Color3.fromRGB(255, 140, 40), Color3.fromRGB(196, 193, 216), -- 11: Fighter 01's silver
 	},
 	Eye = {
 		Color3.fromRGB(30, 30, 40), Color3.fromRGB(60, 120, 255), Color3.fromRGB(60, 200, 90),
 		Color3.fromRGB(220, 40, 40), Color3.fromRGB(255, 200, 40), Color3.fromRGB(170, 80, 255),
+		Color3.fromRGB(155, 106, 214), -- 7: Fighter 01's violet
 	},
 	Outfit = {
 		Color3.fromRGB(255, 130, 30), Color3.fromRGB(40, 70, 170), Color3.fromRGB(200, 30, 40),
 		Color3.fromRGB(40, 40, 48), Color3.fromRGB(240, 240, 240), Color3.fromRGB(40, 150, 80),
 		Color3.fromRGB(120, 50, 170), Color3.fromRGB(240, 200, 60), Color3.fromRGB(80, 200, 220),
 		Color3.fromRGB(230, 110, 170), Color3.fromRGB(120, 75, 45),
+		Color3.fromRGB(35, 128, 136), Color3.fromRGB(58, 60, 72), Color3.fromRGB(210, 52, 64), -- 12-14: Fighter 01's teal gi, charcoal, red
 	},
 	Aura = {
 		Color3.fromRGB(255, 240, 120), Color3.fromRGB(110, 190, 255), Color3.fromRGB(255, 90, 60),
@@ -204,18 +206,25 @@ Config.CharacterArt = { Atlases = { 0 } }
 -- Animated fighter sprite sheets (assets/characters/sheet_1.png .. sheet_4.png): import them into Roblox
 -- (Asset Manager > Bulk Import) and paste each number in order. 0 = that sheet's characters use the older sprites.
 -- sheet 1: the player + training dummy; sheets 2-4: the enemies (see src/shared/FighterSheet.lua).
-Config.FighterArt = { Sheets = { 127048707397454, 118691087182243, 121443619260366, 118975088127967 } }
-Config.HairStyles = { "Spiky", "Wild", "Long", "Ponytail", "Short", "Topknot", "Mohawk", "Twintails", "Slick", "Afro", "Bob", "Bald" }
+-- Layers: the player's recolourable layers (assets/characters/layers_1.png .. layers_8.png), same steps, in order.
+-- Until every layer id is set the player is drawn as Fighter 01 (grey hair) without customisation.
+Config.FighterArt = {
+	Sheets = { 127048707397454, 118691087182243, 121443619260366, 118975088127967, 0 }, -- 5: town NPCs
+	Layers = { 0, 0, 0, 0, 0, 0, 0, 0 },
+}
+-- the hairstyles the player can pick (each has a drawn layer in tools/fighters.py); NPC looks may name older styles
+Config.HairStyles = { "Spiky", "Short", "Wild", "Long", "Ponytail", "Topknot", "Bald" }
 Config.Builds = { "Standard", "Slim", "Broad" }
-Config.Bodies = { "Masculine", "Feminine", "Neutral" }
+Config.Bodies = { "Male", "Female" }
 Config.EyeShapes = { "Round", "Sharp", "Sleepy", "Determined" }
 Config.Faces = { "Clean", "Scar", "Freckles", "War Paint", "Blush", "Bandage" }
 Config.Clothing = { "Gi", "Jacket", "Robe", "Vest", "Bodysuit" }
 Config.Accessories = { "None", "Headband", "Scarf", "Gloves", "ShoulderPads", "Cape", "Mask" }
 Config.Weapons = { "None", "Sword", "Staff", "Spear", "Gauntlets" }
 Config.DefaultAppearance = {
-	Hair = 1, HairColor = 6, Skin = 1, Eye = 2, EyeShape = 1, Face = 1, Clothing = 3, Outfit = 7, Outfit2 = 4, Accent = 11,
-	Accessory = 3, AccColor = 3, Weapon = 2, Aura = 1, Build = 1, Body = 3,
+	-- Fighter 01: silver spiky hair, teal gi, charcoal trousers, red belt and headband, violet eyes
+	Hair = 1, HairColor = 11, Skin = 9, Eye = 7, EyeShape = 1, Face = 1, Clothing = 1, Outfit = 12, Outfit2 = 13, Accent = 14,
+	Accessory = 2, AccColor = 3, Weapon = 1, Aura = 1, Build = 1, Body = 1,
 }
 -- Every appearance field: { saved key, label, list or palette it indexes }. The creator, validation and randomiser use this.
 Config.AppearanceFields = {
@@ -229,15 +238,12 @@ Config.AppearanceFields = {
 -- How the character creator groups those fields (left-hand categories)
 Config.CreatorCategories = {
 	{ Name = "Name", Icon = "Person" },
+	{ Name = "Body", Icon = "Person", Fields = { "Body" } },
 	{ Name = "Hairstyle", Icon = "Hair", Fields = { "Hair" } },
 	{ Name = "Hair Colour", Icon = "Palette", Fields = { "HairColor" } },
-	{ Name = "Eye Design", Icon = "Eye", Fields = { "EyeShape" } },
-	{ Name = "Eye Colour", Icon = "Palette", Fields = { "Eye" } },
 	{ Name = "Skin Tone", Icon = "Palette", Fields = { "Skin" } },
-	{ Name = "Face", Icon = "Face", Fields = { "Face", "Body", "Build" } },
-	{ Name = "Clothing", Icon = "Shirt", Fields = { "Clothing", "Outfit", "Outfit2", "Accent" } },
-	{ Name = "Accessories", Icon = "Ring", Fields = { "Accessory", "AccColor" } },
-	{ Name = "Weapon", Icon = "Sword", Fields = { "Weapon" } },
+	{ Name = "Eye Colour", Icon = "Eye", Fields = { "Eye" } },
+	{ Name = "Outfit", Icon = "Shirt", Fields = { "Outfit", "Outfit2", "Accent" } },
 	{ Name = "Aura", Icon = "Flame", Fields = { "Aura" } },
 }
 function Config.FieldList(path)

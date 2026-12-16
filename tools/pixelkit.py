@@ -224,3 +224,20 @@ class Sprite:
             done |= src
         return Image.fromarray(img, "RGBA")
 
+
+def _ids(self):
+    """like render(soft=False) but returns which ramp and level every pixel is, outline included:
+    (rid, lvl, alpha); outline pixels take the ramp of the part they surround and level 0"""
+    rid, lvl = self.rid.copy(), self.lvl.copy()
+    a = self.pid > 0
+    out = a.copy()
+    for dx, dy in ((-1, 0), (0, 1), (1, 0), (0, -1)):
+        src = shift(a, dx, dy) & ~a & ~(out & ~a)
+        ys, xs = np.nonzero(src)
+        for y, x in zip(ys, xs):
+            rid[y, x], lvl[y, x] = self.rid[y - dy, x - dx], 0
+        out |= src
+    lvl[a & (lvl == 0)] = 0
+    return rid, lvl, out
+
+Sprite.ids = _ids

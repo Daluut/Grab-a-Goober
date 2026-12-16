@@ -53,6 +53,7 @@ R = {
     "hair_brn": ramp("#3a2418", "#553624", "#744c32", "#946646", "#b88a64"),
     "hair_red": ramp("#5a1410", "#8a2418", "#b8381e", "#e0582c", "#ff8c50"),
     "hair_blu": ramp("#22304e", "#34486e", "#4c6896", "#7092c0", "#a8c4e8"),
+    "hair_pnk": ramp("#5a1c40", "#8a2c62", "#c04a8a", "#e872ae", "#ffa6d0"),
     "hair_wht": ramp("#6a6a7c", "#9c9cae", "#cfd0dc", "#efeff6", "#ffffff"),
     "teal":     ramp("#0d3438", "#185a5f", "#238088", "#3aa7a8", "#6fd0c8"),
     "under":    ramp("#121319", "#1c1e27", "#2c2f3c", "#454a5c", "#5f6578"),
@@ -84,7 +85,7 @@ def design(name, **kw):
     d = dict(name=name, skin="skin", hair="hair_sil", top="teal", under="under", accent="red", pants="pants",
              wrap="wrap", shoe="shoe", eye="eye_vio", mask="navy", metal="steel", horn="bone",
              style="spiky", ponytail=True, headband="red", masked=False, horns=False, outfit="gi", build=1.0,
-             face="hero", full=False)
+             face="hero", full=False, fem=False, nohair=False, npc=False)
     d.update(kw)
     return d
 
@@ -115,7 +116,33 @@ DESIGNS = [
     design("RiftTyrant", skin="skin_vio", hair="hair_wht", style="wild", ponytail=False, headband=None, top="purple",
            under="black", pants="black", accent="gold", metal="gold", eye="eye_red", horns=True, horn="horn_dk",
            outfit="armor", build=1.3, face="angry"),
+    # town NPCs (ids match Config.Worlds NPC ids): idle only
+    design("Hoshin", skin="skin_tan", style="bald", ponytail=False, headband=None, top="cream", under="cream",
+           accent="brown", pants="brown", eye="eye_amb", outfit="robe", npc=True),
+    design("Mei", hair="hair_brn", style="ponytail", ponytail=False, headband="olive", top="olive", under="brown",
+           pants="brown", accent="brick", eye="eye_grn", fem=True, build=0.94, headbf=1.0, npc=True),
+    design("Guide", hair="hair_wht", style="long", ponytail=False, headband=None, top="navy", under="navy",
+           pants="navy", accent="gold", eye="eye_blu", outfit="robe", npc=True),
+    design("Stylist", skin="skin_dk", hair="hair_pnk", style="short", ponytail=False, headband=None, top="purple",
+           under="black", pants="black", accent="gold", eye="eye_vio", fem=True, build=0.94, headbf=1.0, npc=True),
+    design("Kasumi", hair="hair_blk", style="long", ponytail=False, headband="steel", top="navy", under="black",
+           pants="black", accent="steel", eye="eye_blu", fem=True, build=0.94, headbf=1.0, npc=True),
 ]
+
+# ---------------------------------------------------------------- the player's customisable layers
+# The player is Fighter01's rig cut into colourable layers: Base (outline, wraps, shoes, eye whites: true colour)
+# plus greyscale Skin / Top / Bottom / Accent / Eye per body, and one greyscale layer per hairstyle drawn on top.
+# The game tints each greyscale layer with ImageColor3 (multiply), so any colour works from one set of sheets.
+# Base colour = white in the grey layers, so tint = the chosen colour exactly; the lit and shine levels are
+# semi-transparent white pixels in an untinted overlay on top (Base for the body, HairTop for each hairstyle).
+BODIES = [("Male", {}), ("Female", dict(fem=True, build=0.94, headbf=1.0))]
+HAIRSTYLES = [("Spiky", "spiky", True), ("Short", "short", False), ("Wild", "wild", False), ("Long", "long", False),
+              ("Ponytail", "ponytail", False), ("Topknot", "topknot", False)]
+TINTS = ["Skin", "Top", "Bottom", "Accent", "Eye"]
+GROUP = {"skin": "Skin", "top": "Top", "under": "Bottom", "pants": "Bottom", "acc": "Accent", "band": "Accent", "eye": "Eye"}
+GREY = [0, 132, 196, 255, 255, 255]       # grey per shade level (level 3 = base = white)
+SHINE = {4: 80, 5: 160}                   # overlay alpha for the lit and shine levels
+LAYERS_PER_SHEET = 3
 
 def use_palette(d):
     pk.configure(FW, FH, {
@@ -135,7 +162,7 @@ def pose(**kw):
     p.update(kw)
     return p
 
-def build(p, d):
+def build(p, d, ids=False):
     s = pk.Sprite()
     K = lambda r, l: (r, l)
     tx, ty, lean, bf = p["tx"], p["ty"], p["lean"], d["build"]
@@ -143,7 +170,8 @@ def build(p, d):
 
     def T(pts):
         return [(25 + (x - 25) * bf + tx + lean * (42 - y) / 18 + OX, y + ty + OY) for x, y in pts]
-    hxo, hyo = tx + lean + p["hx"], ty + p["hy"] - (bf - 1) * 3
+    hxo, hyo = tx + lean + p["hx"], ty + p["hy"] - (d.get("headbf", bf) - 1) * 3
+    fem = d["fem"]
     def Hd(pts):
         return [(x + hxo + OX, y + hyo + OY) for x, y in pts]
     def A(pts):
@@ -160,8 +188,9 @@ def build(p, d):
     bare_arms = d["outfit"] in ("vest", "shirtless", "robe")
     arm_ramp = "skin" if bare_arms else "under"
 
-    nsh = T([(17, 27)])[0]; fsh = T([(32, 27)])[0]
-    nhip = (25 - 4 * bf + tx + OX, 42 + ty + OY); fhip = (25 + 3 * bf + tx + OX, 42 + ty + OY)
+    nsh = T([(18, 27) if fem else (17, 27)])[0]; fsh = T([(31, 27) if fem else (32, 27)])[0]
+    hw = 0.6 if fem else 0.0
+    nhip = (25 - (4 + hw) * bf + tx + OX, 42 + ty + OY); fhip = (25 + (3 + hw) * bf + tx + OX, 42 + ty + OY)
 
     def leg(hip, knee, ankle, ang, bias):
         knee, ankle = A([knee])[0], A([ankle])[0]
@@ -189,11 +218,12 @@ def build(p, d):
 
     # ---- back hair, tails, far arm
     st = d["style"]
-    if d["ponytail"] or st == "ponytail":
+    nohair = d["nohair"]
+    if (d["ponytail"] or st == "ponytail") and not nohair:
         P(ribbon(Hd(trail([(19, 10), (14, 11), (11, 15), (10, 20)] if st == "spiky" else
                           [(19, 9), (13, 11), (10, 17), (9, 25), (10, 31)])), [5, 4, 3, 1] if st == "spiky" else [5, 4.5, 4, 3, 1]),
           "hair", **HP)
-    if st == "long":
+    if st == "long" and not nohair:
         P(ribbon(Hd(trail([(21, 8), (16, 14), (14, 24), (14, 34)], 0.6)), [10, 10, 9, 5]), "hair", **HP)
     if d["headband"]:
         P(ribbon(Hd(trail([(18, 11), (13, 9), (9, 8)], 1.4)), [2.2, 2, 1]), "band")
@@ -205,7 +235,9 @@ def build(p, d):
     leg(nhip, p["nk"], p["na"], p["nf"], 0.0)
 
     # ---- torso
-    torso = T([(20, 24), (16, 26), (15, 30), (17, 35), (19, 40), (21, 43), (25, 44), (29, 43), (31, 40),
+    torso = T([(21, 24), (18, 26), (17, 30), (19, 34), (19, 38), (18, 42), (21, 44), (25, 45), (29, 44), (32, 42),
+               (31, 38), (31, 34), (32, 30), (31, 26), (28, 24)] if fem else
+              [(20, 24), (16, 26), (15, 30), (17, 35), (19, 40), (21, 43), (25, 44), (29, 43), (31, 40),
                (31, 35), (33, 30), (32, 26), (28, 24)])
     if d["outfit"] == "shirtless":
         P(blob(torso), "skin", radius=3, levels=SHINY)
@@ -238,11 +270,12 @@ def build(p, d):
         s.crease(Hd([(24, 21), (31, 20)]), "mask", hl=False)
 
     # ---- hair (front), headband, horns
-    hair(P, Hd, trail, st, HP)
+    if not nohair:
+        hair(P, Hd, trail, st, HP)
     if d["headband"]:
         P(ribbon(Hd([(18, 11), (25, 10), (33, 10)]), [2.2, 2.2, 2.2]), "band", line=None, levels=SHINY, shine=True)
         P(blob(Hd([(16, 10), (19, 10), (19, 13), (16, 13)])), "band")
-    if st in ("spiky", "short", "wild", "long", "ponytail", "topknot"):
+    if st in ("spiky", "short", "wild", "long", "ponytail", "topknot") and not nohair:
         P(ribbon(Hd([(27, 11), (27.5, 13.5)]), [2.5, 1]), "hair", line=None, **HP)          # one fringe lock between the eyes
     if d["horns"]:
         P(ribbon(Hd([(22, 9), (18, 3), (16, -2.5)]), [4, 2.5, 0.8]), "horn", levels=SHINY, shine=True)
@@ -251,7 +284,7 @@ def build(p, d):
     # ---- near arm (in front)
     arm(nsh, p["ne"], p["nw"], 0.0, (nsh[0] + 1, nsh[1] - 1))
     s.clusters(passes=2)
-    return s.render(soft=False)
+    return s.ids() if ids else s.render(soft=False)
 
 def face(s, d, p, fx, fy):
     """new face: taller eyes with a highlight, visible angled brows, small nose, shaped mouth"""
@@ -293,6 +326,9 @@ def face(s, d, p, fx, fy):
             st(26, 21, [".dd", "d.."])              # scowl
         else:
             st(27, 21, ["ddL"])                      # confident half smile
+    if d["fem"] and mood != "shut":
+        st(20, 13, ["K"])                            # lashes flick out at the outer corners
+        st(32, 13, ["K"])
     st(32, 17, ["s", "s"])                           # nose
     st(22, 18, ["L"])                                # cheek light
 
@@ -322,9 +358,25 @@ def hair(P, Hd, trail, st, HP):
             P(ribbon(Hd([(22, 5.5), (30, 5.5)]), [1.6, 1.6]), "acc", line=None)
         P(ribbon(Hd([(20, 11), (19.5, 17)]), [3, 1]), "hair", **HP)
 
+LYING_POSE = pose(face="shut", ne=(17, 34), nw=(18, 40), fe=(31, 34), fw=(31, 40),
+                  nk=(21, 49), na=(20, 56), fk=(28, 49), fa=(28, 56))
+
+def lying_ids(d):
+    """the knocked-out frame as (rid, lvl, alpha), rotated the same way as lying()"""
+    rid, lvl, a = build(LYING_POSE, d, ids=True)
+    ys, xs = np.nonzero(a)
+    y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    parts = [np.rot90(m[y0:y1, x0:x1]) for m in (rid, lvl, a)]
+    parts = [m[:, :FW] for m in parts]       # clipped like alpha_composite clips the image version
+    h, w = parts[2].shape
+    ox, oy = max(0, (FW - w) // 2), 61 + OY - h + 2
+    out = [np.zeros((FH, FW), m.dtype) for m in parts]
+    for o, m in zip(out, parts):
+        o[oy:oy + h, ox:ox + w] = m
+    return tuple(out)
+
 def lying(d):
-    im = build(pose(face="shut", ne=(17, 34), nw=(18, 40), fe=(31, 34), fw=(31, 40),
-                    nk=(21, 49), na=(20, 56), fk=(28, 49), fa=(28, 56)), d)
+    im = build(LYING_POSE, d)
     im = im.crop(im.getbbox()).transpose(Image.ROTATE_90)
     out = Image.new("RGBA", (FW, FH))
     out.alpha_composite(im, (max(0, (FW - im.width) // 2), 61 + OY - im.height + 2))
@@ -461,13 +513,16 @@ def enemy_set():
     A["block"] = ([BLOCK], 1, False)
     return A
 
+def npc_set():
+    return {"idle": (seq(B, (BREATHE, 2), (B, 2))[:-1], 5, True)}
+
 ALIAS = {"walk": "run", "light2": "light1", "light3": "light1", "light4": "light1", "launcher": "heavy",
          "air": "light1", "rush": "light1", "dash": "run", "charge": "cast", "stun": "hurt", "knock": "hurt"}
 
 # ---------------------------------------------------------------- output
 def render_character(d):
     use_palette(d)
-    anims = full_set() if d["full"] else enemy_set()
+    anims = full_set() if d["full"] else (npc_set() if d["npc"] else enemy_set())
     frames, table, cache = [], {}, {}
     for name, (poses, fps, loop) in anims.items():
         idx = []
@@ -479,6 +534,75 @@ def render_character(d):
             idx.append(cache[key] + 1)
         table[name] = (fps, loop, idx)
     return frames, table
+
+def frame_ids(p, d):
+    return lying_ids(d) if p == "LYING" else build(p, d, ids=True)
+
+def layer_frames():
+    """returns ({(body, layer): [RGBA images]}, {hairstyle: [RGBA images]}, anim table)"""
+    anims = full_set()
+    order, cache, table = [], {}, {}
+    for name, (poses, fps, loop) in anims.items():
+        idx = []
+        for p in poses:
+            key = "LYING" if p == "LYING" else repr(p)
+            if key not in cache:
+                cache[key] = len(order)
+                order.append(p)
+            idx.append(cache[key] + 1)
+        table[name] = (fps, loop, idx)
+    base = design("Player", full=True)
+    use_palette(base)
+    names = pk.NAMES
+    gid = {pk.RID[n]: g for n, g in GROUP.items()}
+    eye = pk.RID["eye"]
+    body_out = {}
+    bald = {}
+    for bname, extra in BODIES:
+        d = {**base, **extra, "nohair": True}
+        layers = {k: [] for k in ["Base"] + TINTS}
+        for p in order:
+            rid, lvl, a = frame_ids(p, d)
+            if bname == "Male":
+                bald[repr(p) if p != "LYING" else "LYING"] = (rid, lvl, a)
+            rgb = pk.PAL[rid, lvl]
+            for k in layers:
+                layers[k].append(np.zeros((FH, FW, 4), np.uint8))
+            for y, x in zip(*np.nonzero(a)):
+                r, l = rid[y, x], lvl[y, x]
+                g = gid.get(r)
+                if l == 0 or g is None or (r == eye and l >= 4):
+                    layers["Base"][-1][y, x] = (*rgb[y, x], 255)
+                else:
+                    layers[g][-1][y, x] = (GREY[l], GREY[l], GREY[l], 255)
+                    if l in SHINE:
+                        layers["Base"][-1][y, x] = (255, 255, 255, SHINE[l])
+        for k, ims in layers.items():
+            body_out[(bname, k)] = [Image.fromarray(m, "RGBA") for m in ims]
+    hair_out = {}
+    hid = pk.RID["hair"]
+    for hname, st, tail in HAIRSTYLES:
+        d = {**base, "style": st, "ponytail": tail}
+        ims, tops = [], []
+        for p in order:
+            rid, lvl, a = frame_ids(p, d)
+            brid, blvl, ba = bald[repr(p) if p != "LYING" else "LYING"]
+            m = np.zeros((FH, FW, 4), np.uint8)
+            top = np.zeros((FH, FW, 4), np.uint8)
+            take = a & ((rid == hid) | ~ba | ((lvl == 0) & ((brid != rid) | (blvl != 0))))
+            for y, x in zip(*np.nonzero(take)):
+                l = lvl[y, x]
+                if l == 0:
+                    m[y, x] = (*pk.hexc(INK), 255)
+                else:
+                    m[y, x] = (GREY[l], GREY[l], GREY[l], 255)
+                    if l in SHINE:
+                        top[y, x] = (255, 255, 255, SHINE[l])
+            ims.append(Image.fromarray(m, "RGBA"))
+            tops.append(Image.fromarray(top, "RGBA"))
+        hair_out[hname] = ims
+        hair_out[hname + "Top"] = tops
+    return body_out, hair_out, table, len(order)
 
 def main():
     os.makedirs(OUT, exist_ok=True)
@@ -493,13 +617,14 @@ def main():
     sheets, placed, cur, used = [], {}, [], 0
     for d, frames, table in chars:
         block = frames + [f.transpose(Image.FLIP_LEFT_RIGHT) for f in frames]
-        if used + len(block) > cap:
+        first_npc = d["npc"] and not any(c[0]["npc"] for c in chars[:chars.index((d, frames, table))])
+        if used + len(block) > cap or first_npc:   # NPCs start their own sheet so the enemy sheets keep their ids
             sheets.append(cur); cur, used = [], 0
         placed[d["name"]] = (len(sheets) + 1, used)
         cur += block; used += len(block)
     sheets.append(cur)
     for old in os.listdir(OUT):
-        if old.startswith("sheet_") and old.endswith(".png"):
+        if (old.startswith("sheet_") or old.startswith("layers_")) and old.endswith(".png"):
             os.remove(os.path.join(OUT, old))
     for n, block in enumerate(sheets, 1):
         rows = math.ceil(len(block) / COLS)
@@ -507,6 +632,56 @@ def main():
         for i, f in enumerate(block):
             im.alpha_composite(f, ((i % COLS) * FW, (i // COLS) * FH))
         im.save(os.path.join(OUT, "sheet_%d.png" % n))
+
+    # the player's layers: LAYERS_PER_SHEET layers to a sheet, not mirrored (the game flips with a negative rect)
+    body_l, hair_l, ltable, lcount = layer_frames()
+    blocks = [("Body", b, k, body_l[(b, k)]) for b, _ in BODIES for k in ["Base"] + TINTS]
+    blocks += [("Hair", h + t, None, hair_l[h + t]) for h, _, _ in HAIRSTYLES for t in ("", "Top")]
+    lsheets, lplace = [], {}
+    for i in range(0, len(blocks), LAYERS_PER_SHEET):
+        group = blocks[i:i + LAYERS_PER_SHEET]
+        n = len(lsheets) + 1
+        frames_all = []
+        for kind, a, b, ims in group:
+            lplace[(kind, a, b)] = (n, len(frames_all))
+            frames_all += ims
+        rows = math.ceil(len(frames_all) / COLS)
+        im = Image.new("RGBA", (COLS * FW, rows * FH))
+        for j, f in enumerate(frames_all):
+            im.alpha_composite(f, ((j % COLS) * FW, (j // COLS) * FH))
+        im.save(os.path.join(OUT, "layers_%d.png" % n))
+        lsheets.append(n)
+    # preview of the layers tinted with a few looks (what the game does with ImageColor3)
+    def tinted(fr, body, hairst, cols):
+        out = Image.new("RGBA", (FW, FH))
+        for k in ["Base"] + TINTS:
+            out.alpha_composite(tint(body_l[(body, k)][fr], cols.get(k)))
+        out2 = Image.new("RGBA", (FW, FH))
+        for k in TINTS:
+            out2.alpha_composite(tint(body_l[(body, k)][fr], cols.get(k)))
+        out2.alpha_composite(body_l[(body, "Base")][fr])
+        if hairst:
+            out2.alpha_composite(tint(hair_l[hairst][fr], cols.get("Hair")))
+            out2.alpha_composite(hair_l[hairst + "Top"][fr])
+        return out2
+    def tint(im, col):
+        if not col:
+            return im
+        c = np.array(pk.hexc(col), float)
+        a = np.array(im).astype(float)
+        a[..., :3] = np.clip(a[..., :3] * c / 255, 0, 255)
+        return Image.fromarray(a.astype(np.uint8), "RGBA")
+    looks = [("Male", "Spiky", dict(Skin="#f6c9a4", Hair="#c4c1d8", Top="#238088", Bottom="#3a3c48", Accent="#d23440", Eye="#9b6ad6")),
+             ("Female", "Long", dict(Skin="#cf9268", Hair="#2a2734", Top="#d23440", Bottom="#2c2f3c", Accent="#ecc048", Eye="#4cb85a")),
+             ("Male", "Wild", dict(Skin="#925a42", Hair="#e0582c", Top="#36427a", Bottom="#43424f", Accent="#ecc048", Eye="#e89a34")),
+             ("Female", "Ponytail", dict(Skin="#ffe3cc", Hair="#e872ae", Top="#683a86", Bottom="#2a2a32", Accent="#3aa7a8", Eye="#4a90e0")),
+             ("Male", "Short", dict(Skin="#f6c9a4", Hair="#433f50", Top="#d87024", Bottom="#365080", Accent="#2a2a32", Eye="#4a90e0")),
+             ("Female", "Topknot", dict(Skin="#b07658", Hair="#ecc048", Top="#3aa7a8", Bottom="#43424f", Accent="#d23440", Eye="#9b6ad6"))]
+    fr = ltable["idle"][2][0] - 1
+    prev = Image.new("RGBA", (len(looks) * (FW * 4 - 40) + 40, FH * 4), (236, 232, 222, 255))
+    for i, (b, h, cols) in enumerate(looks):
+        prev.alpha_composite(tinted(fr, b, h, cols).resize((FW * 4, FH * 4), Image.NEAREST), (i * (FW * 4 - 40), 0))
+    prev.save(os.path.join(OUT, "custom_looks.png"))
 
     # previews
     lineup = Image.new("RGBA", (len(chars) * FW * 4 // 2, 2 * FH * 4), (236, 232, 222, 255))
@@ -545,13 +720,34 @@ def main():
     for d, frames, table in chars:
         sh, start = placed[d["name"]]
         L.append("\t\t%s = {" % d["name"])
-        L.append("\t\t\tSheet = %d, Start = %d, Count = %d," % (sh, start, len(frames)))
+        L.append("\t\t\tSheet = %d, Start = %d, Count = %d,%s" % (sh, start, len(frames), " Npc = true," if d["npc"] else ""))
         L.append("\t\t\tAnims = {")
         for nm, (fps, loop, idx) in table.items():
             L.append("\t\t\t\t%s = { Fps = %d, Loop = %s, Frames = { %s } }," % (nm, fps, "true" if loop else "false", ", ".join(map(str, idx))))
         L.append("\t\t\t},")
         L.append("\t\t},")
-    L += ["\t},", "}", ""]
+    L.append("\t},")
+    # the player's colourable layers
+    L.append("\t-- the player: layered and tinted. Body[b][layer] / Hair[style] = { Sheet, Start } on layers_N.png (not mirrored)")
+    L.append("\tLayers = {")
+    L.append("\t\tSheets = %d, Count = %d," % (len(lsheets), lcount))
+    L.append("\t\tTints = { %s }," % ", ".join('"%s"' % t for t in TINTS))
+    L.append("\t\tBodies = { %s }," % ", ".join('"%s"' % b for b, _ in BODIES))
+    L.append("\t\tHairStyles = { %s }," % ", ".join('"%s"' % h for h, _, _ in HAIRSTYLES))
+    L.append("\t\tBody = {")
+    for b, _ in BODIES:
+        L.append("\t\t\t%s = { %s }," % (b, ", ".join("%s = { Sheet = %d, Start = %d }" % (k, *lplace[("Body", b, k)]) for k in ["Base"] + TINTS)))
+    L.append("\t\t},")
+    L.append("\t\tHair = {")
+    for h, _, _ in HAIRSTYLES:
+        L.append("\t\t\t%s = { Sheet = %d, Start = %d, TopSheet = %d, TopStart = %d }," % (h, *lplace[("Hair", h, None)], *lplace[("Hair", h + "Top", None)]))
+    L.append("\t\t},")
+    L.append("\t\tAnims = {")
+    for nm, (fps, loop, idx) in ltable.items():
+        L.append("\t\t\t%s = { Fps = %d, Loop = %s, Frames = { %s } }," % (nm, fps, "true" if loop else "false", ", ".join(map(str, idx))))
+    L.append("\t\t},")
+    L.append("\t},")
+    L += ["}", ""]
     open(LUA, "w").write("\n".join(L))
     print("sheets:", len(sheets), {k: v for k, v in placed.items()})
 

@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local Config = require(RS:WaitForChild("Config"))
 local Sprites = require(RS:WaitForChild("Sprites"))
 local CharArt = require(RS:WaitForChild("CharArt"))
+local FighterArt = require(RS:WaitForChild("FighterArt"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 
@@ -88,6 +89,22 @@ end
 function CharacterView:Draw()
 	local t = os.clock()
 	self.lastDraw = t
+	-- the animated fighter art (the same sprite the player has in the world)
+	local layered = FighterArt.LayersReady()
+	if layered or FighterArt.Ready(FighterArt.Player) then
+		local anim = (self.pose and t < self.poseUntil) and self.pose or "idle"
+		if anim ~= self.fAnim then
+			self.fAnim, self.fStart = anim, t
+		end
+		local char = layered and FighterArt.Layered or FighterArt.Player
+		local frame = FighterArt.Frame(char, anim, t - self.fStart)
+		if layered then
+			FighterArt.DrawLayered(self.Holder, self.look, frame, self.mirror)
+		else
+			FighterArt.Draw(self.Holder, char, frame, self.mirror)
+		end
+		return
+	end
 	-- pose: forced pose > stance shift > idle breathing
 	local pose
 	if self.pose and t < self.poseUntil then

@@ -6,7 +6,7 @@ return {
 	FrameW = 64,
 	FrameH = 72,
 	Cols = 16,
-	Sheets = 4,
+	Sheets = 5,
 	FootY = 68, -- feet rest on this row
 	Alias = { walk = "run", light2 = "light1", light3 = "light1", light4 = "light1", launcher = "heavy", air = "light1", rush = "light1", dash = "run", charge = "cast", stun = "hurt", knock = "hurt" },
 	Characters = {
@@ -226,6 +226,77 @@ return {
 				ko = { Fps = 6, Loop = false, Frames = { 20, 22, 23 } },
 				block = { Fps = 1, Loop = false, Frames = { 24 } },
 			},
+		},
+		Hoshin = {
+			Sheet = 5, Start = 0, Count = 3, Npc = true,
+			Anims = {
+				idle = { Fps = 5, Loop = true, Frames = { 1, 2, 3, 2 } },
+			},
+		},
+		Mei = {
+			Sheet = 5, Start = 6, Count = 3, Npc = true,
+			Anims = {
+				idle = { Fps = 5, Loop = true, Frames = { 1, 2, 3, 2 } },
+			},
+		},
+		Guide = {
+			Sheet = 5, Start = 12, Count = 3, Npc = true,
+			Anims = {
+				idle = { Fps = 5, Loop = true, Frames = { 1, 2, 3, 2 } },
+			},
+		},
+		Stylist = {
+			Sheet = 5, Start = 18, Count = 3, Npc = true,
+			Anims = {
+				idle = { Fps = 5, Loop = true, Frames = { 1, 2, 3, 2 } },
+			},
+		},
+		Kasumi = {
+			Sheet = 5, Start = 24, Count = 3, Npc = true,
+			Anims = {
+				idle = { Fps = 5, Loop = true, Frames = { 1, 2, 3, 2 } },
+			},
+		},
+	},
+	-- the player: layered and tinted. Body[b][layer] / Hair[style] = { Sheet, Start } on layers_N.png (not mirrored)
+	Layers = {
+		Sheets = 8, Count = 73,
+		Tints = { "Skin", "Top", "Bottom", "Accent", "Eye" },
+		Bodies = { "Male", "Female" },
+		HairStyles = { "Spiky", "Short", "Wild", "Long", "Ponytail", "Topknot" },
+		Body = {
+			Male = { Base = { Sheet = 1, Start = 0 }, Skin = { Sheet = 1, Start = 73 }, Top = { Sheet = 1, Start = 146 }, Bottom = { Sheet = 2, Start = 0 }, Accent = { Sheet = 2, Start = 73 }, Eye = { Sheet = 2, Start = 146 } },
+			Female = { Base = { Sheet = 3, Start = 0 }, Skin = { Sheet = 3, Start = 73 }, Top = { Sheet = 3, Start = 146 }, Bottom = { Sheet = 4, Start = 0 }, Accent = { Sheet = 4, Start = 73 }, Eye = { Sheet = 4, Start = 146 } },
+		},
+		Hair = {
+			Spiky = { Sheet = 5, Start = 0, TopSheet = 5, TopStart = 73 },
+			Short = { Sheet = 5, Start = 146, TopSheet = 6, TopStart = 0 },
+			Wild = { Sheet = 6, Start = 73, TopSheet = 6, TopStart = 146 },
+			Long = { Sheet = 7, Start = 0, TopSheet = 7, TopStart = 73 },
+			Ponytail = { Sheet = 7, Start = 146, TopSheet = 8, TopStart = 0 },
+			Topknot = { Sheet = 8, Start = 73, TopSheet = 8, TopStart = 146 },
+		},
+		Anims = {
+			idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 4, 3, 2 } },
+			walk = { Fps = 10, Loop = true, Frames = { 6, 7, 8, 9, 10, 11, 12, 13 } },
+			run = { Fps = 15, Loop = true, Frames = { 14, 15, 16, 17, 18, 19, 20, 21 } },
+			jump = { Fps = 16, Loop = false, Frames = { 22, 23, 24, 25 } },
+			fall = { Fps = 8, Loop = true, Frames = { 26, 27, 28, 27 } },
+			light1 = { Fps = 20, Loop = false, Frames = { 1, 29, 30, 30, 31, 32 } },
+			light2 = { Fps = 20, Loop = false, Frames = { 33, 34, 35, 35, 36, 32 } },
+			light3 = { Fps = 20, Loop = false, Frames = { 33, 37, 38, 38, 39, 32 } },
+			light4 = { Fps = 20, Loop = false, Frames = { 33, 40, 41, 41, 42, 32 } },
+			windup = { Fps = 12, Loop = false, Frames = { 1, 43, 44, 45 } },
+			heavy = { Fps = 16, Loop = false, Frames = { 46, 45, 47, 47, 47, 48, 49, 32 } },
+			launcher = { Fps = 16, Loop = false, Frames = { 1, 50, 51, 52, 52, 52 } },
+			air = { Fps = 18, Loop = false, Frames = { 53, 54, 55, 55 } },
+			block = { Fps = 18, Loop = false, Frames = { 1, 56, 57 } },
+			hurt = { Fps = 14, Loop = false, Frames = { 58, 59, 60 } },
+			ko = { Fps = 8, Loop = false, Frames = { 58, 61, 62, 63, 63 } },
+			cast = { Fps = 16, Loop = false, Frames = { 1, 64, 65, 66, 66, 66 } },
+			charge = { Fps = 10, Loop = true, Frames = { 67, 68, 69, 68 } },
+			dash = { Fps = 18, Loop = false, Frames = { 1, 70, 71, 71 } },
+			rush = { Fps = 16, Loop = false, Frames = { 72, 73, 30, 30, 30 } },
 		},
 	},
 }
