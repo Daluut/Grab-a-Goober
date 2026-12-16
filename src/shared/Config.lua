@@ -180,7 +180,7 @@ Config.Palettes = {
 		Color3.fromRGB(30, 30, 38), Color3.fromRGB(110, 70, 40), Color3.fromRGB(255, 210, 70),
 		Color3.fromRGB(230, 60, 60), Color3.fromRGB(70, 140, 255), Color3.fromRGB(250, 250, 255),
 		Color3.fromRGB(255, 120, 200), Color3.fromRGB(120, 230, 120), Color3.fromRGB(170, 90, 255),
-		Color3.fromRGB(255, 140, 40), Color3.fromRGB(196, 193, 216), -- 11: Fighter 01's silver
+		Color3.fromRGB(255, 140, 40), Color3.fromRGB(214, 212, 232), -- 11: Fighter 01's silver
 	},
 	Eye = {
 		Color3.fromRGB(30, 30, 40), Color3.fromRGB(60, 120, 255), Color3.fromRGB(60, 200, 90),

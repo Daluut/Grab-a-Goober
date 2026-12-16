@@ -33,6 +33,8 @@ LUA = os.path.join(ROOT, "src", "shared", "FighterSheet.lua")
 INK = "#0e0c14"
 FW, FH = 64, 72
 OX, OY = 8, 6
+HS = 1.18                 # head scale (bigger head and eyes, chibi-leaning proportions), about the chin
+PIV = (25.0, 23.0)
 COLS, ROWS = 1024 // FW, 1024 // FH
 FLAT = (0.0, 0.48, 0.97, 0.99)
 SHINY = (0.0, 0.45, 0.88, 0.97)
@@ -48,7 +50,7 @@ R = {
     "skin_grn": ramp("#2c4a1e", "#4a6e2c", "#6a9440", "#8cb858", "#b0d87c"),
     "skin_vio": ramp("#3a1f52", "#5a3478", "#7c4c9e", "#9c6cc0", "#c098dc"),
     "burlap":   ramp("#5e4424", "#86643a", "#ad8a56", "#cdac76", "#e6cc9a"),
-    "hair_sil": ramp("#5d5878", "#8d88a8", "#c4c1d8", "#e8e7f3", "#ffffff"),
+    "hair_sil": ramp("#6a6688", "#a4a0c0", "#d6d4e8", "#f2f2fa", "#ffffff"),
     "hair_blk": ramp("#121018", "#1c1a24", "#2a2734", "#433f50", "#6a6680"),
     "hair_brn": ramp("#3a2418", "#553624", "#744c32", "#946646", "#b88a64"),
     "hair_red": ramp("#5a1410", "#8a2418", "#b8381e", "#e0582c", "#ff8c50"),
@@ -173,7 +175,7 @@ def build(p, d, ids=False):
     hxo, hyo = tx + lean + p["hx"], ty + p["hy"] - (d.get("headbf", bf) - 1) * 3
     fem = d["fem"]
     def Hd(pts):
-        return [(x + hxo + OX, y + hyo + OY) for x, y in pts]
+        return [(PIV[0] + (x - PIV[0]) * HS + hxo + OX, PIV[1] + (y - PIV[1]) * HS + hyo + OY) for x, y in pts]
     def A(pts):
         return [(x + OX, y + OY) for x, y in pts]
     def trail(pts, k=1.0):
@@ -226,8 +228,8 @@ def build(p, d, ids=False):
     if st == "long" and not nohair:
         P(ribbon(Hd(trail([(21, 8), (16, 14), (14, 24), (14, 34)], 0.6)), [10, 10, 9, 5]), "hair", **HP)
     if d["headband"]:
-        P(ribbon(Hd(trail([(18, 11), (13, 9), (9, 8)], 1.4)), [2.2, 2, 1]), "band")
-        P(ribbon(Hd(trail([(18, 12), (14, 14), (12, 17)], 1.4)), [2.2, 2, 1]), "band", bias=-0.1)
+        P(ribbon(Hd(trail([(18, 11), (13, 9), (8, 10), (3, 8)], 1.4)), [2.6, 2.4, 2.2, 1.2]), "band")         # long flowing tails
+        P(ribbon(Hd(trail([(18, 12), (13, 14), (9, 18), (5, 19)], 1.4)), [2.6, 2.4, 2, 1]), "band", bias=-0.1)
     arm(fsh, p["fe"], p["fw"], -0.1, (fsh[0] - 1, fsh[1] - 1))
 
     # ---- legs
@@ -258,7 +260,8 @@ def build(p, d, ids=False):
             s.crease(T([(19, 33), (31, 32)]), "metal", hl=False)
     P(blob(T([(18, 37), (32, 36), (32, 39), (18, 40)])), "acc", levels=SHINY, shine=True)
     P(blob(T([(15, 37), (19, 37), (19, 40), (16, 41)])), "acc")
-    P(ribbon(T(trail([(17, 40), (16, 43), (15, 46)], 0.8)), [2, 2, 1]), "acc", bias=-0.1)
+    P(ribbon(T(trail([(17, 40), (15, 44), (13, 48), (12, 52)], 0.8)), [2.4, 2.2, 2, 1.2]), "acc", bias=-0.1)   # long belt tails
+    P(ribbon(T(trail([(18, 40), (18, 45), (17, 50)], 0.6)), [2, 2, 1]), "acc", bias=-0.15)
 
     # ---- neck, head
     P(blob(T([(23, 20), (27, 20), (27, 24), (23, 24)])), "skin", bias=-0.3)
@@ -276,7 +279,7 @@ def build(p, d, ids=False):
         P(ribbon(Hd([(18, 11), (25, 10), (33, 10)]), [2.2, 2.2, 2.2]), "band", line=None, levels=SHINY, shine=True)
         P(blob(Hd([(16, 10), (19, 10), (19, 13), (16, 13)])), "band")
     if st in ("spiky", "short", "wild", "long", "ponytail", "topknot") and not nohair:
-        P(ribbon(Hd([(27, 11), (27.5, 13.5)]), [2.5, 1]), "hair", line=None, **HP)          # one fringe lock between the eyes
+        pass                                                                                   # (no fringe lock: keeps the bigger eyes clear)
     if d["horns"]:
         P(ribbon(Hd([(22, 9), (18, 3), (16, -2.5)]), [4, 2.5, 0.8]), "horn", levels=SHINY, shine=True)
         P(ribbon(Hd([(29, 8), (32, 2), (35, -2.5)]), [4, 2.5, 0.8]), "horn", levels=SHINY, shine=True)
@@ -292,7 +295,7 @@ def face(s, d, p, fx, fy):
     E = {"K": K("eye", 0), "W": K("eye", 4), "I": K("eye", 1), "i": K("eye", 2), "j": K("eye", 3), "h": K("eye", 5),
          "s": K("skin", 2), "d": K("skin", 1), "L": K("skin", 4), "m": K("acc", 1) if False else K("skin", 1),
          "o": K("eye", 0), "b": K("hair", 0) if d["style"] != "bald" else K("skin", 1)}
-    st = lambda x, y, rows: s.stamp(int(round(x + fx)), int(round(y + fy)), rows, E)
+    st = lambda x, y, rows: s.stamp(int(round(PIV[0] + (x - PIV[0]) * HS + fx)), int(round(PIV[1] + (y - PIV[1]) * HS + fy)), rows, E)
     mood = p["face"]
     if d["face"] == "dummy":
         st(21, 14, ["K.K", ".K.", "K.K"])
@@ -302,24 +305,26 @@ def face(s, d, p, fx, fy):
     if mood == "shut":
         st(21, 15, ["KK..", "..KK"])
         st(29, 15, ["..K", "KK."])
-        st(21, 12, ["..bb", "bb.."])                # brows pushed up in pain
-        st(29, 12, ["bb", "..b"])
+        st(21, 11, ["..bb", "bb.."])                # brows pushed up in pain
+        st(29, 11, ["bb", "..b"])
         st(27, 20, [".dd", "d.d", ".dd"])          # gritted
     else:
-        st(21, 14, ["KKKK",
+        st(21, 13, ["KKKK",
                     "WIhK",
                     "WIIK",
+                    "WIIK",
                     ".ij."])                       # near eye: lash, white, iris with highlight, lighter base
-        st(29, 14, ["KKK",
+        st(29, 13, ["KKK",
                     "IhK",
+                    "IIK",
                     "IIK",
                     "ij."])                        # far eye
         if d["face"] == "angry":
-            st(21, 12, ["bb..", "..bb"])           # steep, scowling brows
-            st(29, 12, [".bb", "b.."])
+            st(21, 11, ["bb..", "..bb"])           # steep, scowling brows
+            st(29, 11, [".bb", "b.."])
         else:
-            st(21, 12, ["bbb.", "...b"])           # confident, slightly lowered at the inner end
-            st(29, 12, [".bb", "b.."])
+            st(21, 11, ["bbb.", "...b"])           # confident, slightly lowered at the inner end
+            st(29, 11, [".bb", "b.."])
         if mood == "shout":
             st(27, 20, ["dd", "oo", "dd"])          # open mouth
         elif d["face"] == "angry":
@@ -338,15 +343,18 @@ def hair(P, Hd, trail, st, HP):
     if st == "spiky":
         P(blob(Hd([(17, 19), (16, 11), (19, 6), (26, 4), (32, 6), (34, 10), (33, 11), (28, 10), (22, 11), (20, 17)])), "hair", radius=3, line=None, **HP)
         for pts in ([(20, 8), (17, 4.5), (15, 2.5)], [(24, 6), (24, 3.5), (23, 2)], [(28, 6), (30, 3.5), (31, 2)],
-                    [(32, 8), (35, 5), (38, 4)], [(33, 11), (37, 11), (40, 13)], [(18, 11), (14, 8), (11, 7)]):
-            P(ribbon(Hd(trail(pts, 0.35)), [5, 3, 1]), "hair", **HP)
+                    [(32, 8), (35, 5), (38, 4)], [(33, 11), (37, 11), (40, 13)], [(18, 11), (14, 8), (11, 7)],
+                    [(22, 6), (21, 2.5), (20, 0.5)], [(30, 6), (32.5, 2.5), (34, 1)], [(33, 13), (37, 15.5), (39, 18)],
+                    [(26, 5), (27, 1.5), (27.5, 0)]):
+            pts = [pts[0]] + [(26 + (x - 26) * 1.2, 9 + (y - 9) * 1.2) for x, y in pts[1:]]
+            P(ribbon(Hd(trail(pts, 0.35)), [7, 4, 1]), "hair", line=None, **HP)
         P(ribbon(Hd([(20, 12), (19.5, 18)]), [3, 1]), "hair", **HP)
     elif st == "wild":
         P(blob(Hd([(15, 21), (14, 11), (18, 4), (26, 2.5), (33, 4), (37, 9), (35, 11), (30, 10), (22, 11), (19, 19)])), "hair", radius=3, line=None, **HP)
         for pts in ([(17, 9), (12, 6), (8, 6)], [(16, 14), (11, 15), (7, 18)], [(17, 19), (13, 22), (10, 26)],
                     [(21, 5), (19, 1), (16, 0)], [(26, 4), (27, 0), (29, -1.5)], [(32, 5), (36, 1.5), (40, 1)],
                     [(35, 9), (40, 9), (43, 11)]):
-            P(ribbon(Hd(trail(pts, 0.35)), [6, 3.5, 1]), "hair", **HP)
+            P(ribbon(Hd(trail(pts, 0.35)), [7, 4, 1]), "hair", line=None, **HP)
         P(ribbon(Hd([(20, 12), (19, 19)]), [3.5, 1]), "hair", **HP)
     else:   # short, topknot, ponytail, long: close crop on top
         P(blob(Hd([(18, 16), (17, 10), (20, 6), (26, 5), (31, 6), (33, 9), (33, 11), (28, 10), (22, 11), (20, 15)])), "hair", radius=3, line=None, **HP)
