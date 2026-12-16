@@ -614,6 +614,9 @@ local okFt, errFt = pcall(function()
 	local FighterArt = env.require(RS.FighterArt)
 	local Sheet = FighterArt.Sheet
 	local Sprites = env.require(RS.Sprites)
+	local savedIds = Config.FighterArt.Sheets
+	check(#savedIds == Sheet.Sheets and FighterArt.Ready("Fighter01") and FighterArt.Ready("RiftTyrant"), "every fighter sheet has an uploaded id")
+	Config.FighterArt.Sheets = { 0, 0, 0, 0 }
 	check(FighterArt.Ready() == false, "fighter sheets wait for uploaded sheet ids")
 	local missing = {}
 	for id in pairs(Config.Enemies) do
@@ -646,7 +649,7 @@ local okFt, errFt = pcall(function()
 			end
 		end
 	end
-	check(bad == 0 and #Config.FighterArt.Sheets == Sheet.Sheets, "every frame sits inside its sheet, one id slot per sheet")
+	check(bad == 0 and #savedIds == Sheet.Sheets, "every frame sits inside its sheet, one id slot per sheet")
 	local hv = Sheet.Characters.Fighter01.Anims.heavy.Frames
 	check(FighterArt.Frame("Fighter01", "heavy", 99) == hv[#hv], "one-shot animations hold their last frame")
 	check(FighterArt.Frame("Thug", "light3", 0) == Sheet.Characters.Thug.Anims.light1.Frames[1], "enemies map extra actions onto their compact set")
@@ -660,7 +663,7 @@ local okFt, errFt = pcall(function()
 	check(img ~= nil and img.Image == "rbxassetid://222", "enemy frame draws from its sheet")
 	check(img and img.ImageRectOffset.X == (i % Sheet.Cols) * Sheet.FrameW and img.ImageRectOffset.Y == math.floor(i / Sheet.Cols) * Sheet.FrameH,
 		"facing left uses the mirrored frames")
-	Config.FighterArt.Sheets[2] = 0
+	Config.FighterArt.Sheets = savedIds
 end)
 check(okFt, "fighter block ran: " .. tostring(errFt))
 

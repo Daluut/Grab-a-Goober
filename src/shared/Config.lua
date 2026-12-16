@@ -204,7 +204,7 @@ Config.CharacterArt = { Atlases = { 0 } }
 -- Animated fighter sprite sheets (assets/characters/sheet_1.png .. sheet_4.png): import them into Roblox
 -- (Asset Manager > Bulk Import) and paste each number in order. 0 = that sheet's characters use the older sprites.
 -- sheet 1: the player + training dummy; sheets 2-4: the enemies (see src/shared/FighterSheet.lua).
-Config.FighterArt = { Sheets = { 0, 0, 0, 0 } }
+Config.FighterArt = { Sheets = { 127048707397454, 118691087182243, 121443619260366, 118975088127967 } }
 Config.HairStyles = { "Spiky", "Wild", "Long", "Ponytail", "Short", "Topknot", "Mohawk", "Twintails", "Slick", "Afro", "Bob", "Bald" }
 Config.Builds = { "Standard", "Slim", "Broad" }
 Config.Bodies = { "Masculine", "Feminine", "Neutral" }
