@@ -89,6 +89,35 @@ Content.Raids = {
 }
 
 ----------------------------------------------------------------
+-- SHOP  (Systems/Shop.lua). Everything is bought with Gold or Rift Gems earned in play.
+-- Offer: Id, Tab, Price, Currency ("Gold" | "Gems"), and Item (+ N) or Grant (a profile counter).
+-- One offer from DealPool is the Daily Deal: Discount off, once per player per day.
+----------------------------------------------------------------
+Content.Shop = {
+	Tabs = { "Featured", "Gear", "Items", "Special" },
+	Offers = {
+		{ Id = "Elixir5", Tab = "Items", Item = "SmallElixir", N = 5, Price = 250, Currency = "Gold", Badge = "Value" },
+		{ Id = "Elixir", Tab = "Items", Item = "SmallElixir", N = 1, Price = 60, Currency = "Gold" },
+		{ Id = "Tonic", Tab = "Items", Item = "KiTonic", N = 1, Price = 90, Currency = "Gold" },
+		{ Id = "Shards", Tab = "Items", Item = "RiftShard", N = 5, Price = 400, Currency = "Gold" },
+		{ Id = "Gi", Tab = "Gear", Item = "TrainingGi", Price = 250, Currency = "Gold" },
+		{ Id = "Bo", Tab = "Gear", Item = "WoodenBo", Price = 200, Currency = "Gold" },
+		{ Id = "Plate", Tab = "Gear", Item = "BambooPlate", Price = 300, Currency = "Gold" },
+		{ Id = "Band", Tab = "Gear", Item = "TravelersBand", Price = 400, Currency = "Gold" },
+		{ Id = "Blade", Tab = "Gear", Item = "ValleyBlade", Price = 900, Currency = "Gold", Badge = "Hot" },
+		{ Id = "Guard", Tab = "Gear", Item = "IronMonkGuard", Price = 1500, Currency = "Gold" },
+		{ Id = "Coat", Tab = "Gear", Item = "DriftwalkerCoat", Price = 1800, Currency = "Gold" },
+		{ Id = "Inferno", Tab = "Special", Item = "Scroll_InfernoWave", Price = 2500, Currency = "Gold" },
+		{ Id = "Glacier", Tab = "Special", Item = "Scroll_GlacierBloom", Price = 3000, Currency = "Gold" },
+		{ Id = "RaceSpin", Tab = "Special", Grant = "RaceSpins", Name = "Race Spin", Icon = "Crest", Rarity = "Epic", Desc = "One more roll at the Bloodline Rift.", Price = 40, Currency = "Gems", Badge = "Hot" },
+		{ Id = "StatReroll", Tab = "Special", Grant = "StatRerolls", Name = "Stat Reroll", Icon = "Dice", Rarity = "Rare", Desc = "Re-roll your base stats once.", Price = 25, Currency = "Gems" },
+	},
+	Featured = { "Blade", "Elixir5", "RaceSpin", "Inferno" },
+	DealPool = { "Blade", "Guard", "Coat", "Inferno", "Glacier", "Elixir5", "Shards" },
+	Discount = 0.5,
+}
+
+----------------------------------------------------------------
 -- PVP
 ----------------------------------------------------------------
 -- Queue = matchmade by Systems/Arena (Players per match). Ranked = rating changes.

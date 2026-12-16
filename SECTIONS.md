@@ -55,6 +55,11 @@ Shown as unfinished in the game: crafting (Phase 7); story (Phase 9); mobile joy
 - [x] **Free-for-all Colosseum** is the Casual 1v1 mode: gold and XP, no rating.
 - [x] **8-bit cutscenes** (`UI/Cutscene.lua`): block-wipe title card on world travel, a VS card with a 3-2-1 count, a WARNING boss intro, and VICTORY / DEFEAT cards.
 
+## Shop (done)
+- [x] **Shop screen** (`Screens/Shop.lua`): a gold board with a SHOP ribbon, tabs (Featured, Gear, Items, Special) and item cards framed in their rarity colour, with HOT / VALUE tags and gold or gem price buttons. Open it from the wallet in the nav bar or from *Shop* on Home.
+- [x] **Daily Deal**: one offer at half price, once per player per day. It rotates daily.
+- [x] **Server checks** (`Systems/Shop.lua`): the offer, the price, the wallet and the deal limit. Everything costs Gold or Gems earned in play.
+
 ## Done log
 | Date | Phase | What changed |
 |---|---|---|
@@ -63,3 +68,4 @@ Shown as unfinished in the game: crafting (Phase 7); story (Phase 9); mobile joy
 | 2026-12-16 | 5 | Friend invites, follow a friend to their server, party frames in the HUD |
 | 2026-12-16 | 4 | 31 abilities, race techniques for all 6 races, mastery milestones, ability scrolls and enemy item drops |
 | 2026-12-16 | 6 | Raid difficulties and matchmaking, ranked/casual arena queues, 8-bit transition cutscenes |
+| 2026-12-16 | Shop | Reference-style shop with tabs, rarity cards and a daily deal |

@@ -768,4 +768,28 @@ check(waitLabel("! WARNING !"), "raid start plays the boss intro")
 E.__STEP(6)
 check(ov:FindFirstChild("Cutscene") == nil, "cutscenes clean themselves up")
 errors("cutscenes")
+
+-- 24. shop opens from the wallet, shows the ribbon, cards and daily deal, and buying goes to the server
+local shopBtn
+for _, d in ipairs(pg:GetDescendants()) do
+	if d.Name == "Btn_Shop" then
+		shopBtn = d
+	end
+end
+check(shopBtn ~= nil, "wallet has a shop button")
+if shopBtn then
+	shopBtn.MouseButton1Click:Fire()
+	E.__STEP(1)
+	check(findLabel("SHOP", true) ~= nil, "shop ribbon shows")
+	local deal, offers = nil, 0
+	for _, d in ipairs(pg:GetDescendants()) do
+		if d.Name == "Btn_BuyDeal" then
+			deal = d
+		elseif d.Name:sub(1, 6) == "Offer_" then
+			offers += 1
+		end
+	end
+	check(deal ~= nil and offers >= 4, "featured cards and the daily deal are drawn (" .. offers .. ")")
+end
+errors("shop")
 CLIENT_FAILS = FAILS

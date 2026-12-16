@@ -2640,7 +2640,7 @@ do
 		effectiveStats = effectiveStats, savePlayer = saveProfile, pvpRating = pvpRating, addXP = addXP, rescaleRaidBoss = rescaleRaidBoss,
 	}
 	local folder = script.Parent:WaitForChild("Systems", 10)
-	for _, name in ipairs({ "Inventory", "Meta", "Party", "Social", "Arena", "Raids" }) do
+	for _, name in ipairs({ "Inventory", "Meta", "Party", "Social", "Arena", "Raids", "Shop" }) do
 		local m = folder and folder:FindFirstChild(name)
 		if m then
 			local sys = require(m)

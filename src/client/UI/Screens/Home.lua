@@ -45,10 +45,11 @@ function Screen.Build(c, frame)
 		{ "Multiplayer", "Blue", "Group", function() ctx.App.Go("Multiplayer") end, "Multiplayer" },
 		{ "Raid Bosses", "Purple", "Skull", function() ctx.App.Go("Raids") end, "Raids" },
 		{ "PvP Arena", "Red", "Swords", function() ctx.App.Go("PvP") end, "PvP" },
-		{ "Training", "Gold", "Dumbbell", function() ctx.Flow.Training() end, "Training" },
+		{ "Training", "Cyan", "Dumbbell", function() ctx.Flow.Training() end, "Training" },
+		{ "Shop", "Gold", "Gold", function() ctx.App.Go("Shop") end, "Shop" },
 	}
 	for i, it in ipairs(items) do
-		local b = Kit.Button({ Parent = list, Name = "Btn_" .. it[5], Text = it[1], Style = it[2], Icon = it[3], Size = UDim2.new(1, 0, 0, 84), TextSize = T.H3, LayoutOrder = i, ZIndex = 3, OnClick = it[4] })
+		local b = Kit.Button({ Parent = list, Name = "Btn_" .. it[5], Text = it[1], Style = it[2], Icon = it[3], Size = UDim2.new(1, 0, 0, 72), TextSize = T.H3, LayoutOrder = i, ZIndex = 3, OnClick = it[4] })
 		ctx.App.Register("Home:" .. it[5], b.Instance)
 	end
 

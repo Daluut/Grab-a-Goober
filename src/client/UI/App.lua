@@ -97,8 +97,16 @@ local function buildNav()
 	goldLabel = Kit.Label({ Name = "Gold", Text = "0", Position = UDim2.fromOffset(50, 0), Size = UDim2.fromOffset(110, 60), TextSize = T.Body, TextColor3 = C.Gold, TextWrapped = false, ZIndex = 23, Parent = money })
 	Icons.Draw(money, "Gem", { Position = UDim2.fromOffset(165, 13), Size = UDim2.fromOffset(34, 34), ZIndex = 23 })
 	gemLabel = Kit.Label({ Name = "Gems", Text = "0", Position = UDim2.fromOffset(205, 0), Size = UDim2.fromOffset(100, 60), TextSize = T.Body, TextColor3 = C.Cyan, TextWrapped = false, ZIndex = 23, Parent = money })
+	-- the wallet doubles as the way into the Shop
+	local shopHit = new("TextButton", { Name = "Btn_Shop", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 24, Parent = money })
+	shopHit.MouseButton1Click:Connect(function()
+		ctx.Audio.Play("Click", 0.5)
+		App.Go("Shop")
+	end)
+	local plus = Kit.Label({ Text = "+", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 6, 0.5, 0), Size = UDim2.fromOffset(30, 30), BackgroundTransparency = 0, BackgroundColor3 = C.Green, TextSize = T.Body, TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0, ZIndex = 25, Parent = money })
+	Kit.Stroke(plus, C.Line, 2)
 	Kit.Tooltip(money, function()
-		return "<b>GOLD</b> - earned from fights, quests and daily rewards.\n<b>RIFT GEMS</b> - earned from daily streaks, the tutorial and raids. Never needed to win."
+		return "<b>SHOP</b> - click to open.\n<b>GOLD</b> - earned from fights, quests and daily rewards.\n<b>RIFT GEMS</b> - earned from daily streaks, the tutorial and raids. Never needed to win."
 	end)
 end
 

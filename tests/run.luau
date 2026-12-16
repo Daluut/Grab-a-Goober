@@ -782,6 +782,51 @@ do
 end
 errors("arena/raids")
 
+-- shop: validated buys, wallet checks, daily deal once a day
+do
+	local Shop = env.require(E.__service("ServerScriptService").Systems.Shop)
+	local buyer = join("Buyer", 401)
+	send(buyer, "Create", { Name = "Buyer" })
+	E.__STEP(0.5)
+	local prof = Debug:Invoke("Profile", buyer)
+	prof.Gold, prof.Gems = 100, 0
+	local m = #E.__shared.LOG
+	send(buyer, "ShopBuy", "Nope")
+	send(buyer, "ShopBuy", 7)
+	E.__STEP(0.2)
+	check(#logsSince(m, "ShopResult") == 0, "bad shop requests ignored")
+	send(buyer, "ShopBuy", "RaceSpin")
+	E.__STEP(0.2)
+	check(#logsSince(m, "Not enough Rift Gems") > 0, "can't buy without the currency")
+	local spins = prof.RaceSpins
+	prof.Gems = 100
+	send(buyer, "ShopBuy", "RaceSpin")
+	E.__STEP(0.2)
+	check(prof.RaceSpins == spins + 1 and prof.Gems == 60, "gem offer grants a race spin and takes 40 gems")
+	send(buyer, "ShopBuy", "Elixir")
+	E.__STEP(0.2)
+	check(prof.Gold == 40 and #logsSince(m, "ShopResult true Elixir") > 0, "gold offer gives the item")
+	local info = RS.Remotes.Fn.OnServerInvoke(buyer, "Shop")
+	check(type(info) == "table" and info.Deal ~= nil and info.DealBought == false, "shop info names today's deal")
+	local dealOffer
+	for _, o in ipairs(Content.Shop.Offers) do
+		if o.Id == info.Deal then
+			dealOffer = o
+		end
+	end
+	check(info.DealPrice < dealOffer.Price, "deal is discounted")
+	prof.Gold, prof.Gems = 100000, 1000
+	send(buyer, "ShopBuy", info.Deal)
+	E.__STEP(0.2)
+	local left = dealOffer.Currency == "Gems" and prof.Gems or prof.Gold
+	check(left == (dealOffer.Currency == "Gems" and 1000 or 100000) - info.DealPrice, "deal charged at the discount")
+	send(buyer, "ShopBuy", info.Deal)
+	E.__STEP(0.2)
+	check(#logsSince(m, "already took today's deal") > 0, "deal only once a day")
+	check(Shop.DealId(1) ~= Shop.DealId(2), "deal rotates daily")
+end
+errors("shop")
+
 -- save on leave
 E.__service("Players").PlayerRemoving:Fire(plr)
 E.__STEP(1)
