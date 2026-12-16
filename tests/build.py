@@ -15,6 +15,8 @@ parts = {
     'SRC_CONFIG': os.path.join(SRC, 'shared', 'Config.lua'),
     'SRC_SPRITES': os.path.join(SRC, 'shared', 'Sprites.lua'),
     'SRC_CONTENT': os.path.join(SRC, 'shared', 'Content.lua'),
+    'SRC_CHARART': os.path.join(SRC, 'shared', 'CharArt.lua'),
+    'SRC_CHARARTMAP': os.path.join(SRC, 'shared', 'CharArtMap.lua'),
     'SRC_SERVER': os.path.join(SRC, 'server', 'GameServer.server.lua'),
     'SRC_CLIENT': os.path.join(SRC, 'client', 'Main.client.lua'),
 }

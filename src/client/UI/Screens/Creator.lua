@@ -7,6 +7,7 @@
 local RS = game:GetService("ReplicatedStorage")
 local Config = require(RS:WaitForChild("Config"))
 local Sprites = require(RS:WaitForChild("Sprites"))
+local CharArt = require(RS:WaitForChild("CharArt"))
 
 local Screen = {}
 local ctx, Kit, Theme, Icons, C, T
@@ -101,8 +102,7 @@ local function miniPreview(parent, key, value)
 	l[key] = value
 	local holder = Kit.new("Frame", { Name = "Mini", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.new(0.62, 0, 0.8, 0), ZIndex = 4, Parent = parent })
 	Kit.new("UIAspectRatioConstraint", { AspectRatio = Sprites.W / Sprites.H, Parent = holder })
-	local grid = Sprites.Build(Sprites.Colors(Config, l), Sprites.Options(Config, l, race()), "idle1")
-	Sprites.Draw(holder, grid, false)
+	CharArt.Paint(holder, Sprites.Colors(Config, l), Sprites.Options(Config, l, race()), "idle1", false)
 end
 
 local VISUAL_FIELDS = { Hair = true, Face = true, Body = true, Build = true, Clothing = true, Accessory = true, Weapon = true, EyeShape = true }

@@ -7,6 +7,7 @@
 local RS = game:GetService("ReplicatedStorage")
 local Config = require(RS:WaitForChild("Config"))
 local Sprites = require(RS:WaitForChild("Sprites"))
+local CharArt = require(RS:WaitForChild("CharArt"))
 
 local Screen = {}
 local ctx, Kit, Theme, Icons, C, T
@@ -18,7 +19,7 @@ local inviteFriend, openFriends -- defined below Build's helpers
 local function miniSprite(parent, look, race, z)
 	local holder = Kit.new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.new(0.7, 0, 0, 170), ZIndex = z, Parent = parent })
 	Kit.new("UIAspectRatioConstraint", { AspectRatio = Sprites.W / Sprites.H, Parent = holder })
-	Sprites.Draw(holder, Sprites.Build(Sprites.Colors(Config, look or Config.DefaultAppearance), Sprites.Options(Config, look or Config.DefaultAppearance, race), "idle1"), false)
+	CharArt.Paint(holder, Sprites.Colors(Config, look or Config.DefaultAppearance), Sprites.Options(Config, look or Config.DefaultAppearance, race), "idle1", false)
 	return holder
 end
 

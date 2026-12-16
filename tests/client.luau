@@ -37,6 +37,8 @@ end
 addModule("Config", SRC_CONFIG)
 addModule("Sprites", SRC_SPRITES)
 addModule("Content", SRC_CONTENT)
+addModule("CharArtMap", SRC_CHARARTMAP)
+addModule("CharArt", SRC_CHARART)
 MOUNT_TREE(E, modules, E.__service("ServerScriptService"), TREE_SERVER)
 local Config = env.require(RS.Config)
 local Content = env.require(RS.Content)
@@ -537,6 +539,67 @@ for _, bb in ipairs(worldGui:GetChildren()) do
 	end
 end
 check(myBB ~= nil and math.abs(myBB.Size.Y.Scale - 6.5) < 0.01, "player sprite is 5 x 6.5 studs")
+
+-- 14b. layered hi-res art: every look resolves to real layers and draws image layers once atlas ids exist
+local okArt, errArt = pcall(function()
+local Color3 = env.Color3
+do
+	local CharArt = env.require(RS.CharArt)
+	local Sprites = env.require(RS.Sprites)
+	check(CharArt.Ready() == false, "character art waits for uploaded atlas ids")
+	local missing = 0
+	for _, h in ipairs(Config.HairStyles) do
+		for ci, c in ipairs(Config.Clothing) do
+			local acc = Config.Accessories[(ci % #Config.Accessories) + 1]
+			local wpn = Config.Weapons[(ci % #Config.Weapons) + 1]
+			for race in pairs(Config.Races) do
+				local keys = CharArt.Layers({ Hair = h, Clothing = c, Accessory = acc, Weapon = wpn, Race = race, EyeShape = ci % 4 + 1, Face = Config.Faces[ci] }, Color3.new(1, 1, 1))
+				local need = { Skin = false, Legs = false, ["Top." .. c] = false, ArmFront = false }
+				for _, k in ipairs(keys) do
+					if need[k] ~= nil then
+						need[k] = true
+					end
+					if not CharArt.Map.Layers[k] then
+						missing += 1
+					end
+				end
+				for _, v in pairs(need) do
+					if not v then
+						missing += 1
+					end
+				end
+			end
+		end
+	end
+	check(missing == 0, "every look maps to art layers (" .. missing .. " missing)")
+	local saved = Config.CharacterArt.Atlases
+	Config.CharacterArt.Atlases = { 11, 12, 13, 14, 15 }
+	local holder = E.__inst("Frame")
+	local look = Config.DefaultAppearance
+	local opts = Sprites.Options(Config, look, "Demonborn")
+	CharArt.Paint(holder, Sprites.Colors(Config, look), opts, "punch1", true, { Aura = Color3.new(1, 0, 0), Tint = Color3.new(1, 1, 1), TintAmount = 0.75 })
+	local layers, flipped = 0, 0
+	for _, c in ipairs(holder:GetChildren()) do
+		if c.ClassName == "ImageLabel" and c.Visible then
+			layers += 1
+			if c.ImageRectSize.X < 0 then
+				flipped += 1
+			end
+		end
+	end
+	check(layers >= 10 and flipped == layers, "layered art draws mirrored image layers (" .. layers .. ")")
+	CharArt.Paint(holder, Sprites.Colors(Config, look), Sprites.Options(Config, look, "Human"), "idle1", false)
+	local visible = 0
+	for _, c in ipairs(holder:GetChildren()) do
+		if c.Visible then
+			visible += 1
+		end
+	end
+	check(visible < layers and #holder:GetChildren() == layers, "art layers are pooled and reused")
+	Config.CharacterArt.Atlases = saved
+end
+end)
+check(okArt, "art block ran: " .. tostring(errArt))
 
 -- 15. level up popup
 Debug:Invoke("GiveXP", plr, 3000)

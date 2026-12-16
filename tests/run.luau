@@ -31,6 +31,8 @@ end
 addModule("Config", SRC_CONFIG)
 addModule("Sprites", SRC_SPRITES)
 addModule("Content", SRC_CONTENT)
+addModule("CharArtMap", SRC_CHARARTMAP)
+addModule("CharArt", SRC_CHARART)
 MOUNT_TREE(E, modules, E.__service("ServerScriptService"), TREE_SERVER)
 local Config = env.require(RS.Config)
 local Sprites = env.require(RS.Sprites)

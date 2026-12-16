@@ -12,6 +12,7 @@ local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Config = require(RS:WaitForChild("Config"))
 local Sprites = require(RS:WaitForChild("Sprites"))
+local CharArt = require(RS:WaitForChild("CharArt"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local Kit = require(script.Parent:WaitForChild("Kit"))
 
@@ -115,12 +116,12 @@ function CharacterView:Draw()
 	end
 	local opts = Sprites.Options(Config, look, self.race)
 	opts.Blink = blink
-	local grid = Sprites.Build(Sprites.Colors(Config, look, overrides), opts, pose)
+	local fx = {}
 	if self.opts.Aura ~= false then
-		local auraColor = (tr and tr.Aura) or Config.Palettes.Aura[look.Aura or 1] or Config.Palettes.Aura[1]
-		grid = Sprites.WithAura(grid, auraColor, math.floor(t * 8))
+		fx.Aura = (tr and tr.Aura) or Config.Palettes.Aura[look.Aura or 1] or Config.Palettes.Aura[1]
+		fx.AuraTick = math.floor(t * 8)
 	end
-	Sprites.Draw(self.Holder, grid, self.mirror)
+	CharArt.Paint(self.Holder, Sprites.Colors(Config, look, overrides), opts, pose, self.mirror, fx)
 end
 
 function CharacterView:Destroy()

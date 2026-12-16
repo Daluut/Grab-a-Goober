@@ -5,6 +5,7 @@
 	so server-moved enemies look smooth even when replication is choppy.
 	Init(W) receives the shared world table built by WorldClient.
 ]]
+local CharArt = require(game:GetService("ReplicatedStorage"):WaitForChild("CharArt"))
 local Workspace = game:GetService("Workspace")
 local CollectionService = game:GetService("CollectionService")
 local Render = {}
@@ -127,6 +128,7 @@ function Render.Init(W)
 		table.insert(conns, model.AttributeChanged:Connect(function(k)
 			if string.sub(k, 1, 2) == "L_" or k == "Race" or k == "Transform" or k == "HairOverride" then
 				st.cache = {}
+				st.inputs = nil
 				st.key = ""
 			elseif k == "Name" or k == "Level" or k == "Belt" or k == "BeltColor" then
 				st.nameKey = ""
@@ -240,7 +242,26 @@ function Render.Init(W)
 					local auraOn = model:GetAttribute("Charging") or (transform and transform ~= "") or model:GetAttribute("Enraged")
 					local flash = t < st.flashUntil
 					local key = pose .. facing .. tostring(auraOn and auraTick or "") .. (flash and "f" or "") .. (anim == "windup" and "w" or "")
-					if key ~= st.key then
+					if key ~= st.key and CharArt.Ready() then
+						st.key = key
+						if not st.inputs then
+							st.inputs = { spriteInputs(model) }
+						end
+						local fx = {}
+						if auraOn then
+							local c = model:GetAttribute("AuraColor")
+							if typeof(c) ~= "Color3" then
+								c = model:GetAttribute("Enraged") and Color3.fromRGB(255, 50, 50) or Config.Palettes.Aura[model:GetAttribute("L_Aura") or 1] or Config.Palettes.Aura[1]
+							end
+							fx.Aura, fx.AuraTick = c, auraTick
+						end
+						if flash then
+							fx.Tint, fx.TintAmount = Color3.new(1, 1, 1), 0.75
+						elseif anim == "windup" then
+							fx.Tint, fx.TintAmount = Color3.fromRGB(255, 60, 60), 0.35
+						end
+						CharArt.Draw(st.holder, st.inputs[1], st.inputs[2], pose, facing < 0, fx)
+					elseif key ~= st.key then
 						st.key = key
 						local grid = st.cache[pose]
 						if not grid then

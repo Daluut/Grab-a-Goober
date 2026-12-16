@@ -27,6 +27,17 @@ The audio files are in `assets/audio` (41 OGG files: 7 music loops plus sound ef
 2. Copy each asset id into `Config.Sounds` in `src/shared/Config.lua`, matching the file name. For example, `Hit.ogg` becomes `Hit = 1234567890`.
 Any sound left at `0` stays silent, so the game works before you upload anything.
 
+## Turning on the hi-res characters
+The characters are layered pixel art (bigger and more detailed than the old code-drawn sprites). Each
+body part, outfit, hairstyle, eye style, accessory and weapon is a separate layer; skin, hair, eye and
+outfit colours are tinted in-game, so the character creator still works.
+1. In Studio open **View > Asset Manager > Bulk Import** and import the 5 images in `assets/characters/` (`atlas_1.png` to `atlas_5.png`).
+2. Right-click each one > **Copy Asset ID** and paste the numbers, in order, into `Config.CharacterArt.Atlases` in `src/shared/Config.lua`.
+3. Press Play. Until all 5 ids are filled in, the game keeps drawing the old small sprites.
+
+`assets/characters/preview.png` shows sample characters. To change the art, edit `tools/character_art.py`,
+run `python tools/character_art.py`, and re-upload the atlases.
+
 ## Design files
 
 - **Figma mockup and icon library:** "Rift Ascension - UI Mockup & Icons" in your Figma drafts. It has the Home screen with the left sidebar, plus Pixel Button and Nav Tile components and all 46 pixel icons as components.
