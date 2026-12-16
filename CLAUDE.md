@@ -1,5 +1,8 @@
 # Anime Multiverse RPG: notes for Claude Code
 
+> **Current focus: Anime Duels.** Work happens in `duels/` (its own place, `duels.project.json`) following
+> `DUELS.md`, one phase at a time. Do not touch the RPG in `src/` unless the user asks.
+
 Roblox anime action RPG with 2D pixel-art combat. Luau. Read `DESIGN.md` for the game design and `SECTIONS.md` for the build plan.
 
 ## How we work

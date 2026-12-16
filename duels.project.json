@@ -1,0 +1,36 @@
+{
+  "name": "AnimeDuels",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Duels": {
+        "$path": "duels/shared"
+      },
+      "FighterSheet": {
+        "$path": "src/shared/FighterSheet.lua"
+      }
+    },
+    "ServerScriptService": {
+      "Duels": {
+        "$path": "duels/server"
+      }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Duels": {
+          "$path": "duels/client"
+        }
+      }
+    },
+    "Players": {
+      "$properties": {
+        "CharacterAutoLoads": false
+      }
+    },
+    "Workspace": {
+      "$properties": {
+        "StreamingEnabled": false
+      }
+    }
+  }
+}
