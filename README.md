@@ -4,9 +4,9 @@ A Roblox anime action RPG with real-time 2D pixel-art fighting. You create your 
 
 This repo has a **playable first slice** of the game: it covers the v1 scope from the concept (section 15). The full design, plus the improvements on the original idea, is in **[DESIGN.md](DESIGN.md)**. The section-by-section build plan is in **[SECTIONS.md](SECTIONS.md)**.
 
-## What's in this build (Phase 1)
+## What's in this build (Phases 1-6)
 
-A full menu game in a chunky 16-bit pixel style: a main menu, a character creator, the Bloodline Rift race roll, a top nav bar with ten working sections (Home, Character, Inventory, Abilities, Races, Multiplayer, Raids, PvP, Story, Settings), a tutorial, and the 2D side-view fighting world underneath. See [SECTIONS.md](SECTIONS.md) for the full list and for what is marked unfinished.
+A full menu game in a chunky 16-bit pixel style: a main menu, a character creator, the Bloodline Rift race roll, a top nav bar with ten working sections (Home, Character, Inventory, Abilities, Races, Multiplayer, Raids, PvP, Story, Settings), a tutorial, and the 2D side-view fighting world underneath. It also has 31 abilities with mastery, raids on Normal / Hard / Extreme with group matchmaking, ranked and casual 1v1 / 2v2 PvP queues, a Shop with a daily deal, 8-bit cutscenes, and 8-bit music and sound effects. See [SECTIONS.md](SECTIONS.md) for the full list and for what is marked unfinished.
 
 **PC controls:** A/D move · Space jump (twice for a double jump) · Shift dash · Z basic · X heavy · C block (tap just before a hit to parry) · V charge energy · 1–4 abilities · R ultimate · F transform · M menu · E talk / train
 
@@ -19,6 +19,13 @@ A full menu game in a chunky 16-bit pixel style: a main menu, a character creato
 Rojo maps `src/server` into ServerScriptService, `src/client` into StarterPlayerScripts and `src/shared/*.lua` into ReplicatedStorage (see `default.project.json`). There are too many modules now to copy by hand, so use Rojo.
 
 For saving in Studio: **Game Settings > Security > Enable Studio Access to API Services**. Press Play. The server builds every world itself (and removes the template Baseplate).
+
+## Turning on the 8-bit music and sound effects
+
+The audio files are in `assets/audio` (41 OGG files: 7 music loops plus sound effects). `tools/chiptune.py` generated them. Roblox only plays audio you have uploaded, so:
+1. Open **Creator Hub > Creations > Audio** (or Studio's **Asset Manager > Bulk Import**) and upload the files in `assets/audio`.
+2. Copy each asset id into `Config.Sounds` in `src/shared/Config.lua`, matching the file name. For example, `Hit.ogg` becomes `Hit = 1234567890`.
+Any sound left at `0` stays silent, so the game works before you upload anything.
 
 ## Adding content (no code needed)
 

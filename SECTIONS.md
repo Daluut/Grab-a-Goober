@@ -60,6 +60,10 @@ Shown as unfinished in the game: crafting (Phase 7); story (Phase 9); mobile joy
 - [x] **Daily Deal**: one offer at half price, once per player per day. It rotates daily.
 - [x] **Server checks** (`Systems/Shop.lua`): the offer, the price, the wallet and the deal limit. Everything costs Gold or Gems earned in play.
 
+## Audio and feel (done)
+- [x] **8-bit audio** (`tools/chiptune.py` -> `assets/audio`): 7 music loops (title, each world, raid, shop) and 34 sound effects. Every ability has a cast sound that fits it (`Config.AbilitySound`): fire crackle, ice chimes, thunder crack, shadow drone, beam hum, rush, teleport blips. Upload the files and paste the ids into `Config.Sounds`.
+- [x] **Input buffer**: Z/X pressed up to 0.2 s early is held and fired the moment the attack is ready, so mashed combos never drop inputs. The server allows a 40 ms leeway for network jitter.
+
 ## Done log
 | Date | Phase | What changed |
 |---|---|---|
@@ -69,3 +73,4 @@ Shown as unfinished in the game: crafting (Phase 7); story (Phase 9); mobile joy
 | 2026-12-16 | 4 | 31 abilities, race techniques for all 6 races, mastery milestones, ability scrolls and enemy item drops |
 | 2026-12-16 | 6 | Raid difficulties and matchmaking, ranked/casual arena queues, 8-bit transition cutscenes |
 | 2026-12-16 | Shop | Reference-style shop with tabs, rarity cards and a daily deal |
+| 2026-12-16 | Audio / feel | 8-bit music and SFX, per-ability sounds, combo input buffer |

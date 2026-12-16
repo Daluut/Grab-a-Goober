@@ -2196,7 +2196,7 @@ function Handlers.Light(player, F, dir)
 	end
 	local t = now()
 	local cd = Config.Melee.Light.Cooldown / Config.AttackSpeed(F.eff)
-	if t - (F.lastLight or 0) < cd then
+	if t - (F.lastLight or 0) < cd - 0.04 then -- small leeway: buffered client presses arrive with network jitter
 		return
 	end
 	dir = cleanDir(dir)
@@ -2238,7 +2238,7 @@ function Handlers.Heavy(player, F, dir)
 	end
 	local t = now()
 	local def = Config.Melee.Heavy
-	if t - (F.lastHeavy or 0) < def.Cooldown / Config.AttackSpeed(F.eff) then
+	if t - (F.lastHeavy or 0) < def.Cooldown / Config.AttackSpeed(F.eff) - 0.04 then
 		return
 	end
 	dir = cleanDir(dir)

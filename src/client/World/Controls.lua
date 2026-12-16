@@ -63,8 +63,32 @@ function Controls.Init(W)
 	end
 
 	local lightChainLocal, lastLightLocal = 0, 0
+	-- input buffer: a press that comes a little before the attack is ready is held and fired the
+	-- moment it is, so mashing never eats inputs (the server still checks every cooldown)
+	local BUFFER = 0.2
+	local lastSent, buffered = {}, {}
+	local function ready(kind, fn)
+		local d = Store.Data
+		local cd = Config.Melee[kind].Cooldown / ((d and d.Eff) and Config.AttackSpeed(d.Eff) or 1)
+		local wait = (lastSent[kind] or 0) + cd - clock()
+		if wait <= 0 then
+			lastSent[kind] = clock()
+			return true
+		end
+		if wait <= BUFFER and not buffered[kind] then
+			buffered[kind] = true
+			task.delay(wait + 0.01, function()
+				buffered[kind] = false
+				fn()
+			end)
+		end
+		return false
+	end
 	local function doLight()
 		if not canControl() or blocking or charging then
+			return
+		end
+		if not ready("Light", doLight) then
 			return
 		end
 		faceNow(W.facing)
@@ -83,6 +107,9 @@ function Controls.Init(W)
 
 	local function doHeavy()
 		if not canControl() or blocking or charging then
+			return
+		end
+		if not ready("Heavy", doHeavy) then
 			return
 		end
 		Store.Send("Heavy", W.facing)
