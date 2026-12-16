@@ -478,6 +478,23 @@ Config.Abilities = {
 	SpiritVolley = { Category = "Energy", Name = "Spirit Volley", Kind = "Volley", Scale = "ENG", Power = 0.55, Count = 6, Cost = 26, Cooldown = 6, Speed = 65, Range = 60, Size = 1, Knock = Vector3.new(4, 3, 0), Color = Color3.fromRGB(255, 160, 255), Source = "Level 18", Desc = "Rapid barrage of small blasts." },
 	DragonUppercut = { Category = "Physical", Name = "Rising Dragon", Kind = "Rush", Scale = "STR", Power = 2.0, Cost = 16, Cooldown = 4.5, Distance = 6, Knock = Vector3.new(6, 75, 0), Color = Color3.fromRGB(255, 200, 80), Source = "Level 3", Desc = "Spiralling uppercut that launches - perfect combo starter." },
 	WarCry = { Category = "Physical", Name = "War Cry", Kind = "Buff", Scale = "STR", Power = 0, Cost = 20, Cooldown = 20, Duration = 8, Buff = 1.25, Color = Color3.fromRGB(255, 80, 60), Source = "Drop: Rival", Desc = "+25% damage for 8 seconds for you and nearby allies." },
+	-- PHASE 4 ABILITIES
+	CycloneKick = { Category = "Physical", Name = "Cyclone Kick", Kind = "Nova", Scale = "STR", Power = 1.5, Cost = 16, Cooldown = 5, Radius = 6, Knock = Vector3.new(26, 18, 0), Color = Color3.fromRGB(230, 240, 255), Source = "Level 6", Desc = "Spin kick that knocks back everything close around you." },
+	IronBreaker = { Category = "Physical", Name = "Iron Breaker", Kind = "Rush", Scale = "STR", Power = 3.0, Cost = 24, Cooldown = 7, Distance = 7, Knock = Vector3.new(55, 20, 0), Color = Color3.fromRGB(200, 200, 215), Source = "Level 10", Desc = "Short, crushing step-in punch. Huge knockback." },
+	ChainSpark = { Category = "Elemental", Name = "Chain Spark", Kind = "Projectile", Scale = "ENG", Power = 1.4, Cost = 16, Cooldown = 3, Speed = 95, Range = 75, Size = 1, Element = "Shock", Knock = Vector3.new(8, 4, 0), Color = Color3.fromRGB(255, 250, 120), Source = "Level 14", Desc = "Fast bolt of lightning. Shocked targets take extra hits." },
+	MirrorGuard = { Category = "Defensive", Name = "Mirror Guard", Kind = "Counter", Scale = "ENG", Power = 2.2, Cost = 14, Cooldown = 7, Duration = 1.0, Knock = Vector3.new(35, 30, 0), Color = Color3.fromRGB(170, 230, 255), Source = "Level 16", Desc = "Energy stance: the next hit you take is answered with a blast." },
+	HeavenlyJudgement = { Category = "Ultimate", Name = "Heavenly Judgement", Kind = "Nova", Ultimate = true, Scale = "ENG", Power = 5.5, Cost = 75, Cooldown = 30, Radius = 22, Windup = 0.9, Element = "Shock", Knock = Vector3.new(20, 60, 0), Color = Color3.fromRGB(255, 245, 170), Source = "Level 28", Desc = "A pillar of light falls on everything around you." },
+	-- scrolls dropped by enemies (use them from the inventory)
+	InfernoWave = { Category = "Elemental", Name = "Inferno Wave", Kind = "Beam", Scale = "ENG", Power = 0.6, Ticks = 7, Cost = 34, Cooldown = 8, Length = 38, Width = 4, Windup = 0.3, Element = "Burn", Knock = Vector3.new(12, 4, 0), Color = Color3.fromRGB(255, 110, 40), Source = "Scroll: Valley enemies", Desc = "A rolling wall of fire. Burns everything it touches." },
+	GlacierBloom = { Category = "Elemental", Name = "Glacier Bloom", Kind = "Nova", Scale = "ENG", Power = 1.8, Cost = 26, Cooldown = 8, Radius = 9, Element = "Freeze", Knock = Vector3.new(10, 14, 0), Color = Color3.fromRGB(150, 230, 255), Source = "Scroll: Mistwood enemies", Desc = "Ice bursts out of the ground and freezes nearby enemies." },
+	GaleDash = { Category = "Movement", Name = "Gale Dash", Kind = "Rush", Scale = "SPD", Power = 1.1, Cost = 10, Cooldown = 2.5, Distance = 26, Pierce = true, Knock = Vector3.new(6, 12, 0), Color = Color3.fromRGB(190, 255, 220), Source = "Scroll: Iron Monks", Desc = "Ride the wind straight through a line of enemies." },
+	-- race techniques (granted by your bloodline)
+	IndomitableSpirit = { Category = "Defensive", Name = "Indomitable Spirit", Kind = "Buff", Scale = "STR", Power = 0, Cost = 22, Cooldown = 22, Duration = 10, Buff = 1.2, Color = Color3.fromRGB(255, 255, 255), Source = "Human race", Race = { Human = true }, Desc = "Human resolve: +20% damage for you and nearby allies for 10 seconds." },
+	StarfallBarrage = { Category = "Energy", Name = "Starfall Barrage", Kind = "Volley", Scale = "ENG", Power = 0.7, Count = 8, Cost = 30, Cooldown = 7, Speed = 75, Range = 70, Size = 1.1, Knock = Vector3.new(5, 4, 0), Color = Color3.fromRGB(190, 200, 255), Source = "Astral race", Race = { Astral = true }, Desc = "Eight falling-star shots in a rapid stream." },
+	VoidOrb = { Category = "Elemental", Name = "Void Orb", Kind = "Projectile", Scale = "ENG", Power = 1.2, Cost = 22, Cooldown = 5, Speed = 40, Range = 60, Size = 2.4, Explode = 7, Element = "Shadow", Knock = Vector3.new(14, 16, 0), Color = Color3.fromRGB(120, 40, 170), Source = "Demonborn race", Race = { Demonborn = true }, Desc = "A slow orb of shadow that bursts on contact." },
+	SpiritWard = { Category = "Defensive", Name = "Spirit Ward", Kind = "Barrier", Scale = "ENG", Power = 0, Cost = 20, Cooldown = 14, Duration = 3.2, Color = Color3.fromRGB(160, 255, 230), Source = "Spiritborn race", Race = { Spiritborn = true }, Desc = "Wisps circle you and block all damage for 3 seconds." },
+	BlinkStrike = { Category = "Movement", Name = "Blink Strike", Kind = "Teleport", Scale = "SPD", Power = 1.3, Cost = 12, Cooldown = 4, Range = 36, Color = Color3.fromRGB(255, 240, 180), Source = "Celestial race", Race = { Celestial = true }, Desc = "Flash of light: reappear behind the nearest enemy and strike." },
+	AncestralWrath = { Category = "Ultimate", Name = "Ancestral Wrath", Kind = "Beam", Ultimate = true, Scale = "STR", Power = 1.9, Ticks = 9, Cost = 70, Cooldown = 28, Length = 60, Width = 8, Windup = 0.8, Element = "Burn", Knock = Vector3.new(36, 10, 0), Color = Color3.fromRGB(220, 40, 60), Source = "Ancient Bloodline race", Race = { AncientBloodline = true }, Desc = "Your ancestors' fury erupts as a crimson beam." },
 	-- ULTIMATES (R)
 	GalaxyBreaker = { Category = "Ultimate", Name = "Galaxy Breaker", Kind = "Beam", Ultimate = true, Scale = "ENG", Power = 1.6, Ticks = 10, Cost = 70, Cooldown = 28, Length = 70, Width = 7, Windup = 0.9, Knock = Vector3.new(30, 6, 0), Color = Color3.fromRGB(120, 200, 255), Source = "Starter ultimate", Desc = "Massive beam that tears across the screen." },
 	MeteorCrash = { Category = "Ultimate", Name = "Meteor Crash", Kind = "Nova", Ultimate = true, Scale = "STR", Power = 6.0, Cost = 65, Cooldown = 26, Radius = 18, Windup = 0.6, Knock = Vector3.new(40, 70, 0), Color = Color3.fromRGB(255, 120, 40), Source = "Level 20", Desc = "Leap and crash down like a meteor." },
@@ -487,7 +504,52 @@ Config.AbilityCategories = { "Physical", "Energy", "Elemental", "Defensive", "Mo
 Config.Mastery = { MaxLevel = 10, XPPerLevel = function(l) return 15 + l * 15 end, PowerPerLevel = 0.06, CostCutPerLevel = 0.025 }
 Config.StarterAbilities = { "KiBlast", "RushStrike" }
 Config.StarterUltimate = "GalaxyBreaker"
-Config.LevelAbilities = { [3] = "DragonUppercut", [5] = "PowerWave", [8] = "Shockwave", [12] = "KiBarrier", [18] = "SpiritVolley", [20] = "MeteorCrash" }
+Config.LevelAbilities = {
+	[3] = "DragonUppercut", [5] = "PowerWave", [6] = "CycloneKick", [8] = "Shockwave", [10] = "IronBreaker", [12] = "KiBarrier",
+	[14] = "ChainSpark", [16] = "MirrorGuard", [18] = "SpiritVolley", [20] = "MeteorCrash", [28] = "HeavenlyJudgement",
+}
+-- Mastery milestones: at mastery 5 every ability is Refined (shorter cooldown); at 10 it is Mastered (a perk by kind).
+Config.MasteryMilestones = { Refined = 5, Mastered = 10 }
+Config.MasteryPerks = {
+	Refined = { CooldownMult = 0.85, Desc = "Refined: cooldown -15%" },
+	Mastered = {
+		Projectile = { Desc = "Mastered: 30% bigger and faster", Apply = function(a) a.Size = (a.Size or 1.2) * 1.3; a.Speed = (a.Speed or 60) * 1.3 end },
+		Volley = { Desc = "Mastered: +3 shots", Apply = function(a) a.Count = (a.Count or 3) + 3 end },
+		Beam = { Desc = "Mastered: +3 hits and 20% longer", Apply = function(a) a.Ticks = (a.Ticks or 5) + 3; a.Length = (a.Length or 30) * 1.2 end },
+		Nova = { Desc = "Mastered: 30% bigger blast", Apply = function(a) a.Radius = (a.Radius or 8) * 1.3 end },
+		Rush = { Desc = "Mastered: 30% further and pierces", Apply = function(a) a.Distance = (a.Distance or 10) * 1.3; a.Pierce = true end },
+		Teleport = { Desc = "Mastered: +50% range and +25% damage", Apply = function(a) a.Range = (a.Range or 30) * 1.5; a.Power = (a.Power or 1) * 1.25 end },
+		Barrier = { Desc = "Mastered: lasts 40% longer", Apply = function(a) a.Duration = (a.Duration or 2) * 1.4 end },
+		Counter = { Desc = "Mastered: 50% longer stance", Apply = function(a) a.Duration = (a.Duration or 1) * 1.5 end },
+		Buff = { Desc = "Mastered: lasts 50% longer and +5% more", Apply = function(a) a.Duration = (a.Duration or 8) * 1.5; a.Buff = (a.Buff or 1.2) + 0.05 end },
+	},
+}
+-- mastery XP -> mastery level
+function Config.MasteryLevel(xp)
+	local lvl, need = 0, 0
+	while lvl < Config.Mastery.MaxLevel do
+		need += Config.Mastery.XPPerLevel(lvl + 1)
+		if (xp or 0) < need then
+			break
+		end
+		lvl += 1
+	end
+	return lvl
+end
+-- the ability as it works at a mastery level (milestone perks applied to a copy)
+function Config.AbilityAt(id, masteryLv)
+	local base = Config.Abilities[id]
+	if not base or (masteryLv or 0) < Config.MasteryMilestones.Refined then
+		return base
+	end
+	local a = table.clone(base)
+	a.Cooldown = (a.Cooldown or 1) * Config.MasteryPerks.Refined.CooldownMult
+	local perk = masteryLv >= Config.MasteryMilestones.Mastered and Config.MasteryPerks.Mastered[a.Kind]
+	if perk then
+		perk.Apply(a)
+	end
+	return a
+end
 
 ----------------------------------------------------------------
 -- ENEMIES

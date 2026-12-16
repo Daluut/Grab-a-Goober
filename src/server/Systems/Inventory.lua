@@ -1,7 +1,7 @@
 --[[
 	SYSTEM: INVENTORY  (ModuleScript in ServerScriptService.Systems)
 	Equip / unequip gear and use consumables. Items are defined in ReplicatedStorage.Content.Items.
-	Client messages: EquipItem(key), UnequipItem(slot), UseItem(key)
+	Client messages: EquipItem(key), UnequipItem(slot), UseItem(key)  (potions, tonics, ability scrolls)
 ]]
 local Inventory = {}
 
@@ -10,6 +10,13 @@ function Inventory.Init(ctx)
 	local validSlot = {}
 	for _, s in ipairs(Content.Slots) do
 		validSlot[s] = true
+	end
+
+	local function spend(prof, key, entry)
+		entry.N -= 1
+		if entry.N <= 0 then
+			prof.Inventory[key] = nil
+		end
 	end
 
 	local function afterGearChange(player)
@@ -58,11 +65,26 @@ function Inventory.Init(ctx)
 		if not item or not item.Use then
 			return
 		end
+		local u = item.Use
+		-- ability scrolls work anywhere (menus included): learn the ability, the scroll is used up
+		if u.Ability then
+			if not prof.Created then
+				return
+			end
+			if prof.Abilities[u.Ability] then
+				ctx.notify(player, "You already know " .. ctx.Config.Abilities[u.Ability].Name .. ".", Color3.fromRGB(255, 200, 120))
+				return
+			end
+			ctx.grantAbility(player, u.Ability, "Learned from a scroll")
+			spend(prof, key, entry)
+			ctx.sendData(player)
+			ctx.Net:FireClient(player, "ItemResult", "Learned", item.Name)
+			return
+		end
 		if not F or F.dead or not prof.Created then
 			ctx.notify(player, "You can only use that in a world.", Color3.fromRGB(255, 120, 120))
 			return
 		end
-		local u = item.Use
 		if u.HealPct then
 			if F.hp >= F.maxHp then
 				ctx.notify(player, "HP is already full.", Color3.fromRGB(255, 200, 120))
@@ -74,10 +96,7 @@ function Inventory.Init(ctx)
 		if u.EnergyPct then
 			F.energy = math.min(F.maxEnergy, F.energy + F.maxEnergy * u.EnergyPct)
 		end
-		entry.N -= 1
-		if entry.N <= 0 then
-			prof.Inventory[key] = nil
-		end
+		spend(prof, key, entry)
 		ctx.sendData(player)
 		ctx.Net:FireClient(player, "ItemResult", "Used", item.Name)
 	end

@@ -267,6 +267,13 @@ function WorldClient.Start(ctx)
 			W.Audio.Play("Quest")
 		end
 	end)
+	On("ItemDrop", function(itemId)
+		local item = ctx.Content.Items[itemId]
+		if item then
+			local rar = Config.Rarities[item.Rarity]
+			W.notify("Found " .. item.Name .. (item.Use and item.Use.Ability and " - read it in INVENTORY" or ""), rar and rar.Color or C.Text)
+		end
+	end)
 	On("Quests", function(active, done)
 		Store.Patch({ Quests = active, Done = done })
 	end)

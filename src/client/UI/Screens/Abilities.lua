@@ -93,6 +93,17 @@ local function showDetail()
 		{ "Cooldown", string.format("%.1fs", ab.Cooldown or 0) },
 		{ "Unlock", ab.Source or "-" },
 	}
+	-- mastery milestones: Refined at 5, Mastered at 10 (the server applies the same Config.AbilityAt)
+	local mlv = owned and (d.Mastery and d.Mastery[selectedId] or 0) or 0
+	local M = Config.MasteryMilestones
+	local perk = Config.MasteryPerks.Mastered[ab.Kind]
+	table.insert(rows, { "Mastery " .. M.Refined, (mlv >= M.Refined and "ON - " or "") .. Config.MasteryPerks.Refined.Desc:gsub("^Refined: ", "") })
+	if perk then
+		table.insert(rows, { "Mastery " .. M.Mastered, (mlv >= M.Mastered and "ON - " or "") .. perk.Desc:gsub("^Mastered: ", "") })
+	end
+	if mlv >= M.Refined then
+		rows[4][2] = string.format("%.1fs", Config.AbilityAt(selectedId, mlv).Cooldown) .. " (REFINED)"
+	end
 	if ab.Race then
 		local names = {}
 		for r in pairs(ab.Race) do
@@ -101,12 +112,13 @@ local function showDetail()
 		table.sort(names)
 		table.insert(rows, { "Race only", table.concat(names, ", ") })
 	end
-	local list = Kit.new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(20, 232), Size = UDim2.new(1, -40, 0, 300), ZIndex = 4, Parent = detail })
+	local list = Kit.new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(20, 232), Size = UDim2.new(1, -40, 0, 320), ZIndex = 4, Parent = detail })
 	Kit.List(list, 4)
 	for i, r in ipairs(rows) do
-		local w = Kit.Well({ Size = UDim2.new(1, 0, 0, 40), LayoutOrder = i, ZIndex = 4, Parent = list })
-		Kit.Label({ Text = string.upper(r[1]), Position = UDim2.fromOffset(12, 0), Size = UDim2.fromOffset(180, 40), TextSize = T.Tiny, TextColor3 = C.Sub, ZIndex = 5, Parent = w })
-		Kit.Label({ Text = string.upper(r[2]), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.new(1, -200, 0, 40), TextSize = T.Small, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 5, Parent = w })
+		local w = Kit.Well({ Size = UDim2.new(1, 0, 0, 34), LayoutOrder = i, ZIndex = 4, Parent = list })
+		Kit.Label({ Text = string.upper(r[1]), Position = UDim2.fromOffset(12, 0), Size = UDim2.fromOffset(180, 34), TextSize = T.Tiny, TextColor3 = C.Sub, ZIndex = 5, Parent = w })
+		local on = r[2]:sub(1, 5) == "ON - "
+		Kit.Label({ Text = string.upper(r[2]), AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.new(1, -200, 0, 34), TextSize = T.Tiny, TextColor3 = on and C.Gold or C.Text, TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 5, Parent = w })
 	end
 	if not owned then
 		return

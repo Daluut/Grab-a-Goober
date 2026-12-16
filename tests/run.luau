@@ -497,6 +497,116 @@ do
 end
 errors("systems")
 
+-- phase 4: abilities, mastery milestones, scrolls
+do
+	local P = prof()
+	local count, perCat = 0, {}
+	local need = {
+		Projectile = { "Speed", "Range" }, Volley = { "Count", "Speed", "Range" }, Beam = { "Ticks", "Length", "Width" },
+		Nova = { "Radius" }, Rush = { "Distance" }, Teleport = { "Range" }, Barrier = { "Duration" }, Counter = { "Duration" }, Buff = { "Duration", "Buff" },
+	}
+	local bad = {}
+	for id, ab in pairs(Config.Abilities) do
+		count += 1
+		perCat[ab.Category] = (perCat[ab.Category] or 0) + 1
+		for _, f in ipairs(need[ab.Kind] or { "Missing kind" }) do
+			if ab[f] == nil then
+				table.insert(bad, id .. "." .. f)
+			end
+		end
+		if not ab.Source or not ab.Desc or not ab.Color or not ab.Cost or not ab.Cooldown then
+			table.insert(bad, id .. " basics")
+		end
+	end
+	check(count >= 30, "30+ abilities (" .. count .. ")")
+	local cats = 0
+	for _, c in ipairs(Config.AbilityCategories) do
+		if (perCat[c] or 0) >= 3 then
+			cats += 1
+		end
+	end
+	check(cats == #Config.AbilityCategories, "every category has 3+ abilities")
+	check(#bad == 0, "every ability has the fields its kind needs " .. table.concat(bad, " "))
+	local raceTech = 0
+	for raceId in pairs(Config.Races) do
+		for _, ab in pairs(Config.Abilities) do
+			if ab.Race and ab.Race[raceId] then
+				raceTech += 1
+				break
+			end
+		end
+	end
+	check(raceTech == 6, "every race has its own technique (" .. raceTech .. "/6)")
+	local levelOk = true
+	for _, id in pairs(Config.LevelAbilities) do
+		levelOk = levelOk and Config.Abilities[id] ~= nil
+	end
+	check(levelOk, "level unlocks point at real abilities")
+	local dropsOk = true
+	for enemy, list in pairs(Content.EnemyDrops) do
+		dropsOk = dropsOk and Config.Enemies[enemy] ~= nil
+		for _, dr in ipairs(list) do
+			dropsOk = dropsOk and Content.Items[dr.Item] ~= nil and dr.Chance > 0 and dr.Chance < 1
+		end
+	end
+	check(dropsOk, "enemy drop tables point at real items and enemies")
+	-- milestone perks
+	local base = Config.Abilities.SpiritVolley
+	check(Config.AbilityAt("SpiritVolley", 4) == base, "below mastery 5 the ability is unchanged")
+	check(math.abs(Config.AbilityAt("SpiritVolley", 5).Cooldown - base.Cooldown * 0.85) < 1e-6, "mastery 5 refines the cooldown")
+	check(Config.AbilityAt("SpiritVolley", 10).Count == base.Count + 3 and base.Count == 6, "mastery 10 adds the kind perk without touching the base data")
+	check(Config.MasteryLevel(0) == 0 and Config.MasteryLevel(1e9) == Config.Mastery.MaxLevel, "mastery level from xp")
+	-- the server uses the refined cooldown
+	local slot
+	for i = 1, 4 do
+		if P.Equipped[i] == "KiBlast" then
+			slot = i
+		end
+	end
+	P.Abilities.KiBlast = 1e6
+	E.__STEP(1)
+	local mc = #E.__shared.LOG
+	send(plr, "Ability", slot, 1)
+	E.__STEP(0.2)
+	local cdLine = logsSince(mc, "Cooldown KiBlast")[1]
+	local cdVal = cdLine and tonumber(cdLine:match("Cooldown KiBlast ([%d%.]+)"))
+	check(slot ~= nil and cdVal ~= nil and math.abs(cdVal - Config.Abilities.KiBlast.Cooldown * 0.85) < 0.01, "server applies the mastered cooldown (" .. tostring(cdVal) .. ")")
+	-- milestone message when an ability crosses mastery 5
+	local need5 = 0
+	for l = 1, 5 do
+		need5 += Config.Mastery.XPPerLevel(l)
+	end
+	P.Abilities.RushStrike = need5 - 1
+	local mm = #E.__shared.LOG
+	Debug:Invoke("MasteryHit", plr, "RushStrike") -- one more hit with the ability
+	E.__STEP(0.1)
+	check(P.Abilities.RushStrike == need5 and #logsSince(mm, "REFINED") > 0, "refined message the moment mastery 5 is reached")
+	P.Abilities.RushStrike = 1e6
+	local mm2 = #E.__shared.LOG
+	Debug:Invoke("MasteryHit", plr, "RushStrike")
+	E.__STEP(0.1)
+	check(#logsSince(mm2, "REFINED") == 0 and #logsSince(mm2, "MASTERED") == 0, "no milestone spam once maxed")
+	-- scrolls: learn once, the scroll is used up, a second copy is refused
+	Debug:Invoke("GiveItem", plr, "Scroll_InfernoWave", 2)
+	local function keyOfItem(id)
+		for k, e in pairs(P.Inventory) do
+			if e.Id == id then
+				return k
+			end
+		end
+	end
+	local sk = keyOfItem("Scroll_InfernoWave")
+	check(P.Abilities.InfernoWave == nil and sk ~= nil and P.Inventory[sk].N == 2, "scrolls arrive in the inventory")
+	local ms = #E.__shared.LOG
+	send(plr, "UseItem", sk)
+	E.__STEP(0.2)
+	check(P.Abilities.InfernoWave == 0 and P.Inventory[sk].N == 1 and #logsSince(ms, "Unlock InfernoWave") > 0, "reading a scroll teaches the ability")
+	send(plr, "UseItem", sk)
+	E.__STEP(0.2)
+	check(P.Inventory[sk].N == 1 and #logsSince(ms, "already know") > 0, "a known scroll is kept, not wasted")
+end
+errors("abilities")
+
 -- parties (needs two created players)
 do
 	local P2 = Debug:Invoke("Profile", p2)

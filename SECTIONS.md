@@ -8,7 +8,7 @@ Anything a phase cannot finish is shown in the game as **unfinished, with the ph
 | **1** | Visual foundation: premium pixel UI, nav bar, every screen, creator, races, tutorial | **Done** |
 | 2 | Character polish: more creator options, race-roll drama, stat tuning | Partly done in the old sections 1–3 |
 | 3 | Combat and controls: input buffer, dash-cancel, air dash, throws, beam clash, mobile joystick | Planned |
-| 4 | Abilities and transformations: 30 abilities across the 6 categories, mastery upgrades, ability drops | Next |
+| **4** | Abilities and transformations: 30 abilities across the 6 categories, mastery upgrades, ability drops | **Done** |
 | 5 | Multiplayer and social: cross-server friends (invite / join), party finder polish | Next |
 | 6 | Raids and PvP: Hard / Extreme raids, 4-player matchmaking, Ranked 1v1, 2v2 | Next |
 | 7 | Gear and crafting: materials, crafting, gear upgrades | Planned |
@@ -36,8 +36,16 @@ Anything a phase cannot finish is shown in the game as **unfinished, with the ph
 
 Shown as unfinished in the game: Hard / Extreme raids, raid matchmaking, Ranked and 2v2 PvP (Phase 6); cross-server friends (Phase 5); crafting (Phase 7); story (Phase 9); mobile joystick (Phase 3).
 
+## Phase 4: Abilities (done)
+- [x] **31 abilities** (14 new): at least 3 in each category: Physical, Energy, Elemental, Defensive, Movement, Ultimate.
+- [x] **A race technique for every race**: Human Indomitable Spirit, Astral Starfall Barrage, Demonborn Void Orb, Spiritborn Spirit Ward, Celestial Blink Strike, Ancient Bloodline Ancestral Wrath (ultimate). Shadow Step stays with Demonborn / Spiritborn.
+- [x] **More level unlocks**: Cyclone Kick 6, Iron Breaker 10, Chain Spark 14, Mirror Guard 16, Heavenly Judgement 28.
+- [x] **Mastery milestones**: mastery 5 = *Refined* (cooldown -15%). Mastery 10 = *Mastered*, a perk by kind (bigger projectiles, +3 volley shots, longer beams, bigger novas, piercing rushes and more). The server applies them (`Config.AbilityAt`) and announces each milestone. The Abilities screen shows both, highlighted once earned.
+- [x] **Ability scrolls**: enemies drop scrolls (Inferno Wave, Glacier Bloom, Gale Dash) plus potions and materials (`Content.EnemyDrops`). "Learn ability" in the bag teaches the ability for good. A known scroll is never wasted.
+
 ## Done log
 | Date | Phase | What changed |
 |---|---|---|
 | 2026-12-15 | Old sections 1–3 | First playable slice, identity, creator, stats and training |
 | 2026-12-15 | 1 | Reshape: pixel UI, nav, 12 screens, 6 races, inventory / gear, daily rewards, parties, settings, tutorial |
+| 2026-12-16 | 4 | 31 abilities, race techniques for all 6 races, mastery milestones, ability scrolls and enemy item drops |

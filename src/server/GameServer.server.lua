@@ -692,6 +692,8 @@ end
 ----------------------------------------------------------------
 -- 5. DAMAGE + MELEE
 ----------------------------------------------------------------
+local masteryLevel = Config.MasteryLevel
+
 local function grantMastery(F, abilityId)
 	if not F.isPlayer or not abilityId then
 		return
@@ -702,18 +704,18 @@ local function grantMastery(F, abilityId)
 		return
 	end
 	prof.Abilities[abilityId] = cur + 1
-end
-
-local function masteryLevel(xp)
-	local lvl, need = 0, 0
-	while lvl < Config.Mastery.MaxLevel do
-		need += Config.Mastery.XPPerLevel(lvl + 1)
-		if xp < need then
-			break
+	-- milestone perks: tell the player the moment an ability becomes Refined (5) or Mastered (10)
+	local before, after = masteryLevel(cur), masteryLevel(cur + 1)
+	if after > before then
+		local ab = Config.Abilities[abilityId]
+		local M = Config.MasteryMilestones
+		if after == M.Refined then
+			Net:FireClient(F.player, "Notify", ab.Name .. " is now REFINED - " .. Config.MasteryPerks.Refined.Desc, Color3.fromRGB(255, 220, 90))
+		elseif after == M.Mastered then
+			local perk = Config.MasteryPerks.Mastered[ab.Kind]
+			Net:FireClient(F.player, "Notify", ab.Name .. " MASTERED! " .. (perk and perk.Desc or ""), Color3.fromRGB(255, 190, 40))
 		end
-		lvl += 1
 	end
-	return lvl
 end
 
 local function knockFighter(T, vel, stunTime)
@@ -1659,6 +1661,16 @@ onKO = function(T, A)
 			if T.boss then
 				QuestCheck(player, "Kill", T.enemyId)
 			end
+			for _, drop in ipairs(Content.EnemyDrops[T.enemyId] or {}) do
+				if math.random() < drop.Chance then
+					local item = Content.Items[drop.Item]
+					giveItem(prof, drop.Item, 1)
+					Net:FireClient(player, "ItemDrop", drop.Item)
+					if item.Rarity ~= "Common" then
+						fx("Text", { Pos = posOf(T) + Vector3.new(0, 4, 0), Text = item.Name .. "!", Color = Config.Rarities[item.Rarity].Color, Big = true })
+					end
+				end
+			end
 			for abId, chance in pairs(def.Drops or {}) do
 				if not prof.Abilities[abId] and math.random() < chance then
 					grantAbility(player, abId, "Dropped by " .. def.Name)
@@ -2281,8 +2293,7 @@ local function useAbility(player, F, id, dir)
 		return
 	end
 	local prof = Profiles[player]
-	local ab = Config.Abilities[id]
-	if not ab or not prof.Abilities[id] then
+	if type(id) ~= "string" or not Config.Abilities[id] or not prof.Abilities[id] then
 		return
 	end
 	local t = now()
@@ -2290,6 +2301,7 @@ local function useAbility(player, F, id, dir)
 		return
 	end
 	local mlv = masteryLevel(prof.Abilities[id])
+	local ab = Config.AbilityAt(id, mlv) -- milestone perks (Refined / Mastered) applied
 	local cost = ab.Cost * (1 - mlv * Config.Mastery.CostCutPerLevel) * (prof.Race == "Astral" and 0.8 or 1) * (1 + (F.bonus and F.bonus.Cost or 0))
 	if F.energy < cost then
 		Net:FireClient(player, "NoEnergy")
@@ -2586,7 +2598,7 @@ local FnHandlers = {} -- RemoteFunction requests a system can answer: FnHandlers
 do
 	local ctx = {
 		Config = Config, Content = Content, Net = Net, Profiles = Profiles, PF = PF, Handlers = Handlers, FnHandlers = FnHandlers,
-		Systems = Systems, notify = notify, sendData = sendData, syncStats = syncStats, giveItem = giveItem,
+		Systems = Systems, notify = notify, sendData = sendData, syncStats = syncStats, giveItem = giveItem, grantAbility = grantAbility,
 		refreshPlayerStats = refreshPlayerStats, teleportTo = teleportTo, today = today, WorldById = WorldById,
 		effectiveStats = effectiveStats,
 	}
@@ -2684,6 +2696,8 @@ if RunService:IsStudio() then
 			syncStats(prof)
 		elseif cmd == "SetDailyDay" then
 			prof.Daily.Day = tonumber(a) or 0
+		elseif cmd == "MasteryHit" and PF[player] then
+			grantMastery(PF[player], a)
 		elseif cmd == "LeaveFight" and PF[player] then
 			PF[player].lastAttackTime, PF[player].lastHurt = 0, 0
 		end

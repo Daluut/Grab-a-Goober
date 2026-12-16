@@ -42,12 +42,27 @@ Content.Items = {
 	RiftShard = { Name = "Rift Shard", Category = "Materials", Rarity = "Uncommon", Icon = "Crystal", Stack = 999, Desc = "Crystallised Rift energy. Used for upgrades (coming in Phase 7)." },
 	SpiritThread = { Name = "Spirit Thread", Category = "Materials", Rarity = "Rare", Icon = "Crystal", Stack = 999, Desc = "Thread spun from a wisp. Used for crafting (coming in Phase 7)." },
 	-- consumables
+	-- ability scrolls: use one to learn its ability for good (dropped by enemies, see Content.EnemyDrops)
+	Scroll_InfernoWave = { Name = "Scroll: Inferno Wave", Category = "Consumables", Rarity = "Rare", Icon = "Scroll", Stack = 99, Use = { Ability = "InfernoWave" }, Desc = "Read it to learn Inferno Wave, a burning beam." },
+	Scroll_GlacierBloom = { Name = "Scroll: Glacier Bloom", Category = "Consumables", Rarity = "Rare", Icon = "Scroll", Stack = 99, Use = { Ability = "GlacierBloom" }, Desc = "Read it to learn Glacier Bloom, a freezing burst." },
+	Scroll_GaleDash = { Name = "Scroll: Gale Dash", Category = "Consumables", Rarity = "Epic", Icon = "Scroll", Stack = 99, Use = { Ability = "GaleDash" }, Desc = "Read it to learn Gale Dash, a piercing wind rush." },
 	SmallElixir = { Name = "Small Elixir", Category = "Consumables", Rarity = "Common", Icon = "Potion", Stack = 99, Use = { HealPct = 0.3 }, Desc = "Restores 30% HP. Use it while in a world." },
 	KiTonic = { Name = "Ki Tonic", Category = "Consumables", Rarity = "Uncommon", Icon = "Potion", Stack = 99, Use = { EnergyPct = 0.5 }, Desc = "Restores 50% energy. Use it while in a world." },
 	-- cosmetics
 	FoundersScarf = { Name = "Founder's Scarf", Category = "Cosmetics", Slot = "Cosmetic", Rarity = "Legendary", Icon = "Star", Stats = {}, Desc = "For the first fighters of the Rift. Pure style, no stats." },
 }
 -- Every new fighter gets these (id, count)
+-- what regular enemies can drop (on top of gold and XP). Chance per kill, per player who gets the kill.
+Content.EnemyDrops = {
+	Thug = { { Item = "SmallElixir", Chance = 0.06 }, { Item = "RiftShard", Chance = 0.08 } },
+	Bandit = { { Item = "SmallElixir", Chance = 0.06 }, { Item = "Scroll_InfernoWave", Chance = 0.025 } },
+	KiStudent = { { Item = "KiTonic", Chance = 0.08 }, { Item = "Scroll_InfernoWave", Chance = 0.03 } },
+	IronMonk = { { Item = "RiftShard", Chance = 0.15 }, { Item = "Scroll_GaleDash", Chance = 0.025 } },
+	MistGenin = { { Item = "SpiritThread", Chance = 0.1 }, { Item = "Scroll_GlacierBloom", Chance = 0.03 } },
+	ShurikenAce = { { Item = "KiTonic", Chance = 0.1 }, { Item = "Scroll_GlacierBloom", Chance = 0.03 } },
+	SwampOgre = { { Item = "SmallElixir", Chance = 0.12 }, { Item = "RiftShard", Chance = 0.25 } },
+}
+
 Content.StarterItems = { { "TrainingGi", 1 }, { "WoodenBo", 1 }, { "TravelersBand", 1 }, { "SmallElixir", 3 }, { "KiTonic", 2 }, { "RiftShard", 5 }, { "FoundersScarf", 1 } }
 
 ----------------------------------------------------------------

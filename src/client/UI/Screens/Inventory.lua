@@ -113,7 +113,7 @@ local function showDetail()
 			end
 		end })
 	elseif item.Use then
-		Kit.Button({ Parent = detail, Name = "Btn_Use", Text = "Use", Style = "Gold", Position = UDim2.fromOffset(20, y), Size = UDim2.new(1, -40, 0, 66), ZIndex = 4, OnClick = function()
+		Kit.Button({ Parent = detail, Name = "Btn_Use", Text = (item.Use and item.Use.Ability) and "Learn ability" or "Use", Style = "Gold", Position = UDim2.fromOffset(20, y), Size = UDim2.new(1, -40, 0, 66), ZIndex = 4, OnClick = function()
 			ctx.Store.Send("UseItem", selectedKey)
 		end })
 		Kit.Label({ Text = "WORKS WHILE YOU ARE IN A WORLD", Position = UDim2.fromOffset(20, y + 74), Size = UDim2.new(1, -40, 0, 28), TextSize = T.Tiny, TextColor3 = C.Sub, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 4, Parent = detail })
