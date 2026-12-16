@@ -1388,8 +1388,8 @@ DuelConfig.Pixel = 0.1 -- studs per art pixel
 -- tools/duel_fighters.py), indexed by DuelSheet's Sheet number.
 -- SlotFighter: which of the six each side plays (DuelSheet.Fighters index): white hair vs pink hair.
 DuelConfig.Art = {
-	Arena = 0,
-	Sheets = { 0, 0 },
+	Arena = 137449630362939,
+	Sheets = { 112510411823555, 135143431231412 },
 	SlotFighter = { 1, 4 },
 }
 
