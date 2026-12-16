@@ -123,7 +123,7 @@ function WorldClient.Start(ctx)
 		return W.setting("UIScale") or 0
 	end)
 	W.panelGui = new("ScreenGui", { Name = "AMRPG_Panels", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 20, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = pg })
-	Kit.AutoScale(W.panelGui, nil, 1280, 720, 0.55, 1.4)
+	Kit.AutoScale(W.panelGui, nil, 1280, 720, 0.25, 1.4)
 	-- BillboardGuis only render outside a ScreenGui, so world sprites live in their own folder
 	W.worldGui = new("Folder", { Name = "AMRPG_World", Parent = pg })
 

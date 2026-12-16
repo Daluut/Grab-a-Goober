@@ -681,10 +681,9 @@ function Kit.Lift(guiRoot, z)
 end
 
 -- UIScale that keeps a 1920x1080 layout fitting any screen. setting: 0 auto, 1 small, 2 normal, 3 large
--- Scales a 1920x1080 design to any screen. A UIScale on a ScreenGui also shrinks full-screen
--- (scale-sized) frames toward the top-left corner, so everything lives in a "Scaled" root frame
--- sized 1/scale of the screen: after the UIScale it covers the screen exactly. Children added to
--- the ScreenGui are moved into the root automatically.
+-- Scales a 1920x1080 design to fit any screen (phone, tablet, PC, console). Roblox already sizes
+-- scale-based frames against the scaled-down layer, so a UIScale on the ScreenGui is all it takes.
+-- Everything sits in a "Scaled" root frame so it can be found in one place.
 function Kit.AutoScale(gui, getSetting, designW, designH, minS, maxS)
 	designW, designH = designW or 1920, designH or 1080
 	local scale = gui:FindFirstChildOfClass("UIScale") or new("UIScale", { Parent = gui })
@@ -706,9 +705,8 @@ function Kit.AutoScale(gui, getSetting, designW, designH, minS, maxS)
 		local s = math.min(v.X / designW, v.Y / designH)
 		local pick = getSetting and getSetting() or 0
 		local mult = ({ [0] = 1, [1] = 0.88, [2] = 1, [3] = 1.12 })[pick] or 1
-		s = math.clamp(s * mult, minS or 0.38, maxS or 1.6)
+		s = math.clamp(s * mult, minS or 0.2, maxS or 1.6) -- low floor: small phones must still fit everything
 		scale.Scale = s
-		root.Size = UDim2.fromScale(1 / s, 1 / s)
 	end
 	cam:GetPropertyChangedSignal("ViewportSize"):Connect(update)
 	update()
