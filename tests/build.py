@@ -22,6 +22,10 @@ parts = {
     'SRC_SERVER': os.path.join(SRC, 'server', 'GameServer.server.lua'),
     'SRC_CLIENT': os.path.join(SRC, 'client', 'Main.client.lua'),
 }
+# every shared module must reach Studio through Rojo (a missing one makes WaitForChild hang the client)
+import json
+_tree = json.load(open(os.path.join(HERE, '..', 'default.project.json')))['tree']['ReplicatedStorage']
+assert _tree.get('$path') == 'src/shared', 'default.project.json must sync the whole src/shared folder into ReplicatedStorage'
 out = 'local SEED = tonumber(SEED_OVERRIDE) or os.time()\nmath.randomseed(SEED)\nprint("random seed " .. SEED)\n'
 out += ''.join(k + ' = ' + lit(v) + '\n' for k, v in parts.items())
 # Module trees (folders of ModuleScripts next to a script): TREE_X = { Folder = { Module = source } }

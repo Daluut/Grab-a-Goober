@@ -3,9 +3,7 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
-      "Config": { "$path": "src/shared/Config.lua" },
-      "Sprites": { "$path": "src/shared/Sprites.lua" },
-      "Content": { "$path": "src/shared/Content.lua" }
+      "$path": "src/shared"
     },
     "ServerScriptService": {
       "$path": "src/server"
@@ -16,7 +14,9 @@
       }
     },
     "Workspace": {
-      "$properties": { "StreamingEnabled": false }
+      "$properties": {
+        "StreamingEnabled": false
+      }
     }
   }
 }
