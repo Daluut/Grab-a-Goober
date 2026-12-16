@@ -56,7 +56,7 @@ function Hud.Init(W)
 	local rail = new("Frame", { Name = "Rail", Position = UDim2.fromOffset(20, 214), Size = UDim2.fromOffset(96, 4 * 100), BackgroundTransparency = 1, Parent = hud })
 	Kit.List(rail, 8)
 	local railTiles = {}
-	for i, e in ipairs({ { "Character", "Person", "Hero" }, { "Inventory", "Bag", "Bag" }, { "Abilities", "Bolt", "Skills" }, { "Races", "Crest", "Race" } }) do
+	for i, e in ipairs({ { "Character", "Person", "Hero" }, { "Inventory", "Bag", "Bag" }, { "Abilities", "Bolt", "Skills" }, { "Shop", "Gold", "Shop" } }) do
 		railTiles[e[1]] = Kit.Tile({ Name = "Rail_" .. e[1], Text = e[3], Icon = e[2], IconSize = 34, Size = UDim2.fromOffset(92, 88), LayoutOrder = i, Parent = rail, OnClick = function()
 			W.openMenu(e[1])
 		end })
@@ -246,7 +246,7 @@ function Hud.Init(W)
 		-- badges: stat points, unspent race spins, daily reward
 		local daily = d.Daily and d.Daily.CanClaim
 		railTiles.Character:SetBadge(d.StatPoints > 0 and d.StatPoints or nil)
-		railTiles.Races:SetBadge((d.RaceSpins or 0) > 0 and d.RaceSpins or nil)
+		railTiles.Shop:SetBadge(nil)
 		railTiles.Inventory:SetBadge(nil)
 		railTiles.Abilities:SetBadge(nil)
 		menuBadge.Visible = d.StatPoints > 0 or daily == true

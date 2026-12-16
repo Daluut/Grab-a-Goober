@@ -473,7 +473,7 @@ function Kit.Init(overlayGui)
 	Kit.Stroke(tipFrame, C.Frame, 3)
 	Kit.Padding(tipFrame, 10)
 	tipLabel = Kit.Label({ Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, TextSize = T.Small, TextYAlignment = Enum.TextYAlignment.Top, RichText = true, ZIndex = 201, Parent = tipFrame })
-	toastList = new("Frame", { Name = "Toasts", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, Theme.NavHeight + 20), Size = UDim2.fromOffset(700, 400), BackgroundTransparency = 1, ZIndex = 150, Parent = layer })
+	toastList = new("Frame", { Name = "Toasts", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, Theme.SideWidth / 2, 0, 24), Size = UDim2.fromOffset(700, 400), BackgroundTransparency = 1, ZIndex = 150, Parent = layer })
 	Kit.List(toastList, 8, false, Enum.HorizontalAlignment.Center)
 	UIS.InputChanged:Connect(function(i)
 		if tipFrame.Visible and i.UserInputType == Enum.UserInputType.MouseMovement then
@@ -681,15 +681,34 @@ function Kit.Lift(guiRoot, z)
 end
 
 -- UIScale that keeps a 1920x1080 layout fitting any screen. setting: 0 auto, 1 small, 2 normal, 3 large
-function Kit.AutoScale(gui, getSetting)
+-- Scales a 1920x1080 design to any screen. A UIScale on a ScreenGui also shrinks full-screen
+-- (scale-sized) frames toward the top-left corner, so everything lives in a "Scaled" root frame
+-- sized 1/scale of the screen: after the UIScale it covers the screen exactly. Children added to
+-- the ScreenGui are moved into the root automatically.
+function Kit.AutoScale(gui, getSetting, designW, designH, minS, maxS)
+	designW, designH = designW or 1920, designH or 1080
 	local scale = gui:FindFirstChildOfClass("UIScale") or new("UIScale", { Parent = gui })
+	local root = new("Frame", { Name = "Scaled", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 1, Parent = gui })
+	local function adopt(child)
+		if child ~= root and child:IsA("GuiObject") then
+			child.Parent = root
+		end
+	end
+	for _, child in ipairs(gui:GetChildren()) do
+		adopt(child)
+	end
+	gui.ChildAdded:Connect(function(child)
+		task.defer(adopt, child)
+	end)
 	local cam = workspace.CurrentCamera
 	local function update()
 		local v = cam.ViewportSize
-		local s = math.min(v.X / 1920, v.Y / 1080)
+		local s = math.min(v.X / designW, v.Y / designH)
 		local pick = getSetting and getSetting() or 0
 		local mult = ({ [0] = 1, [1] = 0.88, [2] = 1, [3] = 1.12 })[pick] or 1
-		scale.Scale = math.clamp(s * mult, 0.38, 1.6)
+		s = math.clamp(s * mult, minS or 0.38, maxS or 1.6)
+		scale.Scale = s
+		root.Size = UDim2.fromScale(1 / s, 1 / s)
 	end
 	cam:GetPropertyChangedSignal("ViewportSize"):Connect(update)
 	update()

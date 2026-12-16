@@ -172,7 +172,7 @@ Content.MenuTour = {
 	{ Target = "NavBar", Title = "Navigation", Body = "These tabs take you to every part of the game. Press M in a world to come back here." },
 	{ Target = "Nav:CHARACTER", Title = "Character", Body = "Level up, spend stat points and see exactly what each one does." },
 	{ Target = "Nav:ABILITIES", Title = "Abilities", Body = "Equip techniques to keys 1-4 and your ultimate to R. Using them raises their mastery." },
-	{ Target = "Nav:RACES", Title = "Races", Body = "Your race shapes your stats, passive and transformations. Earn rerolls by playing." },
+	{ Target = "Nav:SHOP", Title = "Shop", Body = "Spend the gold and gems you earn on gear, potions and race spins. A new half-price deal every day." },
 	{ Target = "Home:EnterWorld", Title = "Enter the world", Body = "Ready? Enter a world to learn the basics of combat." },
 }
 Content.WorldTutorial = {

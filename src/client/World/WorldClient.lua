@@ -123,13 +123,7 @@ function WorldClient.Start(ctx)
 		return W.setting("UIScale") or 0
 	end)
 	W.panelGui = new("ScreenGui", { Name = "AMRPG_Panels", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 20, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = pg })
-	local panelScale = new("UIScale", { Parent = W.panelGui })
-	local function rescalePanels()
-		local v = W.camera.ViewportSize
-		panelScale.Scale = math.clamp(math.min(v.X / 1280, v.Y / 720), 0.55, 1.4)
-	end
-	rescalePanels()
-	W.camera:GetPropertyChangedSignal("ViewportSize"):Connect(rescalePanels)
+	Kit.AutoScale(W.panelGui, nil, 1280, 720, 0.55, 1.4)
 	-- BillboardGuis only render outside a ScreenGui, so world sprites live in their own folder
 	W.worldGui = new("Folder", { Name = "AMRPG_World", Parent = pg })
 

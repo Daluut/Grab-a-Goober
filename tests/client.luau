@@ -313,8 +313,8 @@ check(prof().SeenIntro == true, "tour marked as seen on the server")
 errors("tour")
 
 -- 5. every nav section opens a real screen
-local sections = { "HOME", "CHARACTER", "INVENTORY", "ABILITIES", "RACES", "MULTIPLAYER", "RAIDS", "PVP", "STORY", "SETTINGS" }
-local screensOf = { HOME = "Home", CHARACTER = "Character", INVENTORY = "Inventory", ABILITIES = "Abilities", RACES = "Races", MULTIPLAYER = "Multiplayer", RAIDS = "Raids", PVP = "PvP", STORY = "Story", SETTINGS = "Settings" }
+local sections = { "HOME", "CHARACTER", "INVENTORY", "ABILITIES", "MULTIPLAYER", "RAIDS", "PVP", "SHOP", "SETTINGS" }
+local screensOf = { HOME = "Home", CHARACTER = "Character", INVENTORY = "Inventory", ABILITIES = "Abilities", RACES = "Races", MULTIPLAYER = "Multiplayer", RAIDS = "Raids", PVP = "PvP", SHOP = "Shop", SETTINGS = "Settings" }
 for _, s in ipairs(sections) do
 	check(click("Nav_" .. s), "nav " .. s)
 	E.__STEP(0.5)
@@ -758,7 +758,7 @@ local function waitLabel(text)
 	return false
 end
 Net:FireClient(plr, "MatchStart", "Ranked1v1", 3, { { "Hero" }, { "Ryn" } })
-check(waitLabel("VS") and ov:FindFirstChild("Cutscene") ~= nil, "match start plays the VS cutscene")
+check(waitLabel("VS") and ov:FindFirstChild("Cutscene", true) ~= nil, "match start plays the VS cutscene")
 E.__STEP(6)
 Net:FireClient(plr, "MatchEnd", { Win = true, Draw = false, Delta = 16, Mode = "Ranked1v1" })
 check(waitLabel("VICTORY!"), "match end shows VICTORY")
@@ -766,7 +766,7 @@ E.__STEP(4)
 Net:FireClient(plr, "RaidStart", "Fracture", "Hard")
 check(waitLabel("! WARNING !"), "raid start plays the boss intro")
 E.__STEP(6)
-check(ov:FindFirstChild("Cutscene") == nil, "cutscenes clean themselves up")
+check(ov:FindFirstChild("Cutscene", true) == nil, "cutscenes clean themselves up")
 errors("cutscenes")
 
 -- 24. shop opens from the wallet, shows the ribbon, cards and daily deal, and buying goes to the server

@@ -27,17 +27,17 @@ local open = false
 local elements = {}
 local openListeners = {}
 
--- the 10 sections, in order: label, screen module, icon
+-- the sidebar sections, top to bottom: label, screen module, icon.
+-- Races (the reveal / rerolls) opens from the Character screen and Story waits for Phase 9.
 App.Sections = {
 	{ "HOME", "Home", "Home" },
 	{ "CHARACTER", "Character", "Person" },
 	{ "INVENTORY", "Inventory", "Bag" },
 	{ "ABILITIES", "Abilities", "Bolt" },
-	{ "RACES", "Races", "Crest" },
 	{ "MULTIPLAYER", "Multiplayer", "Group" },
 	{ "RAIDS", "Raids", "Skull" },
 	{ "PVP", "PvP", "Swords" },
-	{ "STORY", "Story", "Book" },
+	{ "SHOP", "Shop", "Gold" },
 	{ "SETTINGS", "Settings", "Gear" },
 }
 local NAV_SCREENS = {}
@@ -66,23 +66,26 @@ end
 local navTiles = {}
 local goldLabel, gemLabel, playBtn
 
+local SIDE = Theme.SideWidth
 local function buildNav()
-	nav = new("Frame", { Name = "NavBar", Size = UDim2.new(1, 0, 0, Theme.NavHeight + 12), BackgroundColor3 = C.Bg2, ZIndex = 20, Parent = gui })
+	nav = new("Frame", { Name = "NavBar", Size = UDim2.new(0, SIDE, 1, 0), BackgroundColor3 = C.Bg2, ZIndex = 20, Parent = gui })
 	Kit.Stroke(nav, C.Line, 3)
-	new("Frame", { Name = "GoldEdge", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 4), BackgroundColor3 = C.Frame, ZIndex = 21, Parent = nav })
+	new("Frame", { Name = "GoldEdge", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 5, 1, 0), BackgroundColor3 = C.Frame, ZIndex = 21, Parent = nav })
 	App.Register("NavBar", nav)
-	-- back-to-world button on the left
-	playBtn = Kit.Button({ Parent = nav, Name = "Btn_Play", Text = "Play", Icon = "Play", IconSize = 24, Style = "Green", Position = UDim2.fromOffset(12, 10), Size = UDim2.fromOffset(150, Theme.NavHeight - 8), TextSize = T.Body, ZIndex = 22, OnClick = function()
+	-- game title plate
+	local logo = Kit.Label({ Name = "Logo", Text = "RIFT\nASCENSION", Position = UDim2.fromOffset(10, 10), Size = UDim2.new(1, -25, 0, 64), TextSize = T.Body, TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0, ZIndex = 22, Parent = nav })
+	logo.LineHeight = 0.9
+	-- back-to-world button
+	playBtn = Kit.Button({ Parent = nav, Name = "Btn_Play", Text = "Play", Icon = "Play", IconSize = 24, Style = "Green", Position = UDim2.fromOffset(12, 82), Size = UDim2.new(1, -29, 0, 64), TextSize = T.Body, ZIndex = 22, OnClick = function()
 		App.EnterWorld()
 	end })
 	App.Register("Nav:PLAY", playBtn.Instance)
-	local row = new("Frame", { Name = "Tabs", Position = UDim2.fromOffset(176, 6), Size = UDim2.new(1, -176 - 330, 0, Theme.NavHeight), BackgroundTransparency = 1, ZIndex = 21, Parent = nav })
-	local l = Kit.List(row, 4, true, Enum.HorizontalAlignment.Center)
-	l.VerticalAlignment = Enum.VerticalAlignment.Center
+	local col = new("Frame", { Name = "Tabs", Position = UDim2.fromOffset(12, 160), Size = UDim2.new(1, -29, 1, -160 - 132), BackgroundTransparency = 1, ZIndex = 21, Parent = nav })
+	Kit.List(col, 6)
 	for i, s in ipairs(App.Sections) do
 		local tile = Kit.Tile({
-			Parent = row, Name = "Nav_" .. s[1], Text = s[1], Icon = s[3], LayoutOrder = i, Size = UDim2.fromOffset(136, Theme.NavHeight),
-			IconSize = 32, IconTop = 6, TextSize = T.Tiny, Color = C.Bg2, ZIndex = 22,
+			Parent = col, Name = "Nav_" .. s[1], Text = s[1], Icon = s[3], LayoutOrder = i, Size = UDim2.new(1, 0, 0, 82),
+			IconSize = 36, IconTop = 6, TextSize = T.Tiny, Color = C.Bg2, ZIndex = 22,
 			OnClick = function()
 				App.Go(s[2])
 			end,
@@ -90,20 +93,19 @@ local function buildNav()
 		navTiles[s[2]] = tile
 		App.Register("Nav:" .. s[1], tile.Instance)
 	end
-	-- currency on the right
-	local money = Kit.Well({ Name = "Currency", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 12), Size = UDim2.fromOffset(310, Theme.NavHeight - 12), ZIndex = 22, Parent = nav })
+	-- wallet at the bottom (click it for the Shop)
+	local money = Kit.Well({ Name = "Currency", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -14), Size = UDim2.new(1, -29, 0, 110), ZIndex = 22, Parent = nav })
 	App.Register("Currency", money)
-	Icons.Draw(money, "Gold", { Position = UDim2.fromOffset(10, 13), Size = UDim2.fromOffset(34, 34), ZIndex = 23 })
-	goldLabel = Kit.Label({ Name = "Gold", Text = "0", Position = UDim2.fromOffset(50, 0), Size = UDim2.fromOffset(110, 60), TextSize = T.Body, TextColor3 = C.Gold, TextWrapped = false, ZIndex = 23, Parent = money })
-	Icons.Draw(money, "Gem", { Position = UDim2.fromOffset(165, 13), Size = UDim2.fromOffset(34, 34), ZIndex = 23 })
-	gemLabel = Kit.Label({ Name = "Gems", Text = "0", Position = UDim2.fromOffset(205, 0), Size = UDim2.fromOffset(100, 60), TextSize = T.Body, TextColor3 = C.Cyan, TextWrapped = false, ZIndex = 23, Parent = money })
-	-- the wallet doubles as the way into the Shop
+	Icons.Draw(money, "Gold", { Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(34, 34), ZIndex = 23 })
+	goldLabel = Kit.Label({ Name = "Gold", Text = "0", Position = UDim2.fromOffset(54, 6), Size = UDim2.new(1, -60, 0, 46), TextSize = T.Body, TextColor3 = C.Gold, TextWrapped = false, ZIndex = 23, Parent = money })
+	Icons.Draw(money, "Gem", { Position = UDim2.fromOffset(12, 62), Size = UDim2.fromOffset(34, 34), ZIndex = 23 })
+	gemLabel = Kit.Label({ Name = "Gems", Text = "0", Position = UDim2.fromOffset(54, 56), Size = UDim2.new(1, -60, 0, 46), TextSize = T.Body, TextColor3 = C.Cyan, TextWrapped = false, ZIndex = 23, Parent = money })
 	local shopHit = new("TextButton", { Name = "Btn_Shop", Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 24, Parent = money })
 	shopHit.MouseButton1Click:Connect(function()
 		ctx.Audio.Play("Click", 0.5)
 		App.Go("Shop")
 	end)
-	local plus = Kit.Label({ Text = "+", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 6, 0.5, 0), Size = UDim2.fromOffset(30, 30), BackgroundTransparency = 0, BackgroundColor3 = C.Green, TextSize = T.Body, TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0, ZIndex = 25, Parent = money })
+	local plus = Kit.Label({ Text = "+", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 6, 0, -6), Size = UDim2.fromOffset(30, 30), BackgroundTransparency = 0, BackgroundColor3 = C.Green, TextSize = T.Body, TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0, ZIndex = 25, Parent = money })
 	Kit.Stroke(plus, C.Line, 2)
 	Kit.Tooltip(money, function()
 		return "<b>SHOP</b> - click to open.\n<b>GOLD</b> - earned from fights, quests and daily rewards.\n<b>RIFT GEMS</b> - earned from daily streaks, the tutorial and raids. Never needed to win."
@@ -143,8 +145,8 @@ local function screenFrame(name)
 	end
 	local frame = new("CanvasGroup", {
 		Name = "Screen_" .. name, BackgroundTransparency = 1, Visible = false,
-		Position = FULL[name] and UDim2.new() or UDim2.fromOffset(0, Theme.NavHeight + 12),
-		Size = FULL[name] and UDim2.fromScale(1, 1) or UDim2.new(1, 0, 1, -(Theme.NavHeight + 12)), ZIndex = 5, Parent = content,
+		Position = FULL[name] and UDim2.new() or UDim2.fromOffset(SIDE, 0),
+		Size = FULL[name] and UDim2.fromScale(1, 1) or UDim2.new(1, -SIDE, 1, 0), ZIndex = 5, Parent = content,
 	})
 	s = { Module = require(mod), Frame = frame, Built = false }
 	screens[name] = s
@@ -160,7 +162,6 @@ local function refreshNav(d)
 	gemLabel.Text = Kit.Fmt(d.Gems or 0)
 	navTiles.Home:SetBadge(d.Daily and d.Daily.CanClaim and 1 or nil)
 	navTiles.Character:SetBadge((d.StatPoints or 0) > 0 and d.StatPoints or nil)
-	navTiles.Races:SetBadge((d.RaceSpins or 0) > 0 and d.RaceSpins or nil)
 	playBtn:SetDisabled(not d.Created, "Locked")
 end
 
@@ -212,8 +213,8 @@ function App.Go(name, arg)
 	end
 	s.Frame.Visible = true
 	s.Frame.GroupTransparency = 1
-	s.Frame.Position = (FULL[name] and UDim2.new() or UDim2.fromOffset(0, Theme.NavHeight + 12)) + UDim2.fromOffset(0, 24)
-	Kit.Tween(s.Frame, 0.22, { GroupTransparency = 0, Position = FULL[name] and UDim2.new() or UDim2.fromOffset(0, Theme.NavHeight + 12) })
+	s.Frame.Position = (FULL[name] and UDim2.new() or UDim2.fromOffset(SIDE, 0)) + UDim2.fromOffset(0, 24)
+	Kit.Tween(s.Frame, 0.22, { GroupTransparency = 0, Position = FULL[name] and UDim2.new() or UDim2.fromOffset(SIDE, 0) })
 	if s.Module.Refresh and d then
 		s.Module.Refresh(d)
 	end

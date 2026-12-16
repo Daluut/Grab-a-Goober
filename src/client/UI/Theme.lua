@@ -84,6 +84,7 @@ Theme.T = { Hero = 72, H1 = 44, H2 = 32, H3 = 26, Body = 22, Small = 18, Tiny = 
 
 Theme.Border = 3 -- pixel outline thickness
 Theme.NavHeight = 74
+Theme.SideWidth = 200 -- the menu sidebar on the left
 Theme.TopInset = 74 -- content starts below the nav bar
 
 function Theme.RarityColor(name)
