@@ -565,7 +565,13 @@ end
 --[[ Draw a grid into `holder` (a Frame filling a BillboardGui). Frames are pooled on the holder.
      mirror = true flips horizontally (facing left). ]]
 function Sprites.Draw(holder, grid, mirror)
-	local pool = holder:GetChildren()
+	-- only pixel Frames are pooled: the holder can also hold layout objects (UIAspectRatioConstraint)
+	local pool = {}
+	for _, c in ipairs(holder:GetChildren()) do
+		if c:IsA("Frame") then
+			table.insert(pool, c)
+		end
+	end
 	local used = 0
 	local cw, ch = 1 / W, 1 / H
 	for y = 1, H do

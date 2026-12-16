@@ -72,20 +72,20 @@ local function buildNav()
 	Kit.Stroke(nav, C.Line, 3)
 	new("Frame", { Name = "GoldEdge", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 5, 1, 0), BackgroundColor3 = C.Frame, ZIndex = 21, Parent = nav })
 	App.Register("NavBar", nav)
-	-- game title plate
-	local logo = Kit.Label({ Name = "Logo", Text = "RIFT\nASCENSION", Position = UDim2.fromOffset(10, 10), Size = UDim2.new(1, -25, 0, 64), TextSize = T.Body, TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0, ZIndex = 22, Parent = nav })
+	-- game title plate (below Roblox's own top-left buttons)
+	local logo = Kit.Label({ Name = "Logo", Text = "RIFT\nASCENSION", Position = UDim2.fromOffset(10, 58), Size = UDim2.new(1, -25, 0, 50), TextSize = T.Body, TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Center, TextStrokeTransparency = 0, ZIndex = 22, Parent = nav })
 	logo.LineHeight = 0.9
 	-- back-to-world button
-	playBtn = Kit.Button({ Parent = nav, Name = "Btn_Play", Text = "Play", Icon = "Play", IconSize = 24, Style = "Green", Position = UDim2.fromOffset(12, 82), Size = UDim2.new(1, -29, 0, 64), TextSize = T.Body, ZIndex = 22, OnClick = function()
+	playBtn = Kit.Button({ Parent = nav, Name = "Btn_Play", Text = "Play", Icon = "Play", IconSize = 24, Style = "Green", Position = UDim2.fromOffset(12, 114), Size = UDim2.new(1, -29, 0, 58), TextSize = T.Body, ZIndex = 22, OnClick = function()
 		App.EnterWorld()
 	end })
 	App.Register("Nav:PLAY", playBtn.Instance)
-	local col = new("Frame", { Name = "Tabs", Position = UDim2.fromOffset(12, 160), Size = UDim2.new(1, -29, 1, -160 - 132), BackgroundTransparency = 1, ZIndex = 21, Parent = nav })
+	local col = new("Frame", { Name = "Tabs", Position = UDim2.fromOffset(12, 184), Size = UDim2.new(1, -29, 1, -184 - 132), BackgroundTransparency = 1, ZIndex = 21, Parent = nav })
 	Kit.List(col, 6)
 	for i, s in ipairs(App.Sections) do
 		local tile = Kit.Tile({
-			Parent = col, Name = "Nav_" .. s[1], Text = s[1], Icon = s[3], LayoutOrder = i, Size = UDim2.new(1, 0, 0, 82),
-			IconSize = 36, IconTop = 6, TextSize = T.Tiny, Color = C.Bg2, ZIndex = 22,
+			Parent = col, Name = "Nav_" .. s[1], Text = s[1], Icon = s[3], LayoutOrder = i, Size = UDim2.new(1, 0, 0, 76),
+			IconSize = 34, IconTop = 6, TextSize = T.Tiny, Color = C.Bg2, ZIndex = 22,
 			OnClick = function()
 				App.Go(s[2])
 			end,

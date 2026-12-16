@@ -950,7 +950,22 @@ InstMT.__index = function(o, k)
 	end
 	return nil
 end
+-- layout / style objects only have a few properties; real Roblox errors on anything else
+local UI_PROPS = {
+	UIAspectRatioConstraint = { AspectRatio = 1, DominantAxis = 1, AspectType = 1 },
+	UICorner = { CornerRadius = 1 },
+	UIGradient = { Color = 1, Offset = 1, Rotation = 1, Transparency = 1, Enabled = 1 },
+	UIGridLayout = { CellPadding = 1, CellSize = 1, SortOrder = 1, FillDirection = 1, HorizontalAlignment = 1, VerticalAlignment = 1, StartCorner = 1 },
+	UIListLayout = { FillDirection = 1, HorizontalAlignment = 1, VerticalAlignment = 1, Padding = 1, SortOrder = 1, Wraps = 1 },
+	UIPadding = { PaddingBottom = 1, PaddingLeft = 1, PaddingRight = 1, PaddingTop = 1 },
+	UIScale = { Scale = 1 },
+	UIStroke = { ApplyStrokeMode = 1, Color = 1, LineJoinMode = 1, Thickness = 1, Transparency = 1, Enabled = 1 },
+}
 InstMT.__newindex = function(o, k, v)
+	local allowed = UI_PROPS[rawget(o, "ClassName")]
+	if allowed and type(k) == "string" and k:sub(1, 2) ~= "__" and k ~= "Parent" and k ~= "Name" and not allowed[k] then
+		error(k .. " is not a valid member of " .. rawget(o, "ClassName"), 2)
+	end
 	local p = rawget(o, "__props")
 	if k == "Parent" then
 		local old = p.Parent
