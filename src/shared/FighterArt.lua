@@ -1,30 +1,39 @@
---[[ FighterArt: animated pixel fighter drawn from one sprite sheet (ReplicatedStorage.FighterArt).
-	The sheet and its layout come from tools/fighter_01.py (FighterSheet.lua is generated).
+--[[ FighterArt: animated pixel fighters (the player and every enemy) drawn from sprite sheets.
+	Sheets and layout come from tools/fighters.py (FighterSheet.lua is generated).
 	One ImageLabel shows one frame; Pixelated resampling keeps every pixel square at any size.
-	FighterArt.Frame(anim, t)                     -> frame number for an animation t seconds in
-	FighterArt.Draw(holder, frame, mirror, fx)     fx: { Tint = Color3?, TintAmount = number? } ]]
+	FighterArt.Ready(char)                            -> true once that character's sheet id is set
+	FighterArt.Frame(char, anim, t)                   -> frame number for an animation t seconds in
+	FighterArt.Draw(holder, char, frame, mirror, fx)  fx: { Tint = Color3?, TintAmount = number? } ]]
 local RS = game:GetService("ReplicatedStorage")
 local Config = require(RS:WaitForChild("Config"))
 local Sheet = require(RS:WaitForChild("FighterSheet"))
 
 local FighterArt = {}
 FighterArt.Sheet = Sheet
+FighterArt.Player = "Fighter01"
 local WHITE = Color3.new(1, 1, 1)
 
--- game animation names the sheet does not have
-local ALIAS = { stun = "hurt", knock = "hurt" }
-
-function FighterArt.Ready()
-	local id = Config.FighterArt and Config.FighterArt.Sheet
-	return type(id) == "number" and id > 0
+local function sheetId(ch)
+	local ids = Config.FighterArt and Config.FighterArt.Sheets
+	local id = ids and ch and ids[ch.Sheet]
+	return type(id) == "number" and id > 0 and id or nil
 end
 
-function FighterArt.Has(anim)
-	return Sheet.Anims[anim] ~= nil or ALIAS[anim] ~= nil
+function FighterArt.Ready(char)
+	return sheetId(Sheet.Characters[char or FighterArt.Player]) ~= nil
 end
 
-function FighterArt.Frame(anim, t)
-	local def = Sheet.Anims[anim] or Sheet.Anims[ALIAS[anim] or ""] or Sheet.Anims.idle
+local function animOf(ch, anim)
+	return ch.Anims[anim] or ch.Anims[Sheet.Alias[anim] or ""] or ch.Anims.idle
+end
+
+function FighterArt.Has(char, anim)
+	local ch = Sheet.Characters[char]
+	return ch ~= nil and (ch.Anims[anim] ~= nil or ch.Anims[Sheet.Alias[anim] or ""] ~= nil)
+end
+
+function FighterArt.Frame(char, anim, t)
+	local def = animOf(Sheet.Characters[char] or Sheet.Characters[FighterArt.Player], anim)
 	local n = #def.Frames
 	local i = math.floor(math.max(t, 0) * def.Fps)
 	if def.Loop then
@@ -64,17 +73,18 @@ local function root(holder)
 	return r
 end
 
-function FighterArt.Draw(holder, frame, mirror, fx)
+function FighterArt.Draw(holder, char, frame, mirror, fx)
 	fx = fx or {}
+	local ch = Sheet.Characters[char] or Sheet.Characters[FighterArt.Player]
 	local r = root(holder)
 	for _, c in ipairs(holder:GetChildren()) do
 		if c:IsA("Frame") and c ~= r then
 			c.Visible = false -- code-sprite pixels or layered art from before
 		end
 	end
-	local i = (frame or 1) - 1 + (mirror and Sheet.Count or 0)
+	local i = ch.Start + (frame or 1) - 1 + (mirror and ch.Count or 0)
 	local img = r.Frame
-	img.Image = "rbxassetid://" .. tostring(Config.FighterArt.Sheet)
+	img.Image = "rbxassetid://" .. tostring(sheetId(ch) or 0)
 	img.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
 	img.ImageColor3 = fx.Tint and WHITE:Lerp(fx.Tint, fx.TintAmount or 0.5) or WHITE
 	return img

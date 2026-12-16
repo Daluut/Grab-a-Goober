@@ -27,15 +27,17 @@ The audio files are in `assets/audio` (41 OGG files: 7 music loops plus sound ef
 2. Copy each asset id into `Config.Sounds` in `src/shared/Config.lua`, matching the file name. For example, `Hit.ogg` becomes `Hit = 1234567890`.
 Any sound left at `0` stays silent, so the game works before you upload anything.
 
-## Turning on the animated fighter (do this first)
-Players are drawn from one animated sprite sheet: idle, walk, run, jump, fall, 4 light attacks, heavy, launcher,
-air kick, block, hurt, knockdown, energy cast, charge, dash and rush, all with smooth in-between frames.
-1. In Studio open **View > Asset Manager > Bulk Import** and import `assets/characters/fighter_01_sheet.png`.
-2. Right-click it > **Copy Asset ID** and paste the number into `Config.FighterArt = { Sheet = ... }` in `src/shared/Config.lua`.
-3. Press Play. Until the id is filled in, players keep the older sprites. Enemies keep their current art.
+## Turning on the animated fighters (do this first)
+The player and every enemy are animated pixel fighters drawn from 4 sprite sheets. The player has idle, walk, run,
+jump, fall, 4 light attacks, heavy, launcher, air kick, block, hurt, knockdown, energy cast, charge, dash and rush;
+each enemy has its own design with idle, run, jump, fall, wind-up, punch, heavy, cast, hurt, knockdown and block.
+1. In Studio open **View > Asset Manager > Bulk Import** and import `assets/characters/sheet_1.png` to `sheet_4.png`.
+2. Copy each Asset ID (right-click > **Copy Asset ID**) into `Config.FighterArt = { Sheets = { ... } }` in
+   `src/shared/Config.lua`, in order: sheet_1 first.
+3. Press Play. A character whose sheet id is still 0 keeps the older sprites.
 
-`assets/characters/fighter_01.gif` and `fighter_01_preview.png` show every animation. To change the fighter or its
-animations, edit `tools/fighter_01.py` (pose keyframes in `animations()`), run `python tools/fighter_01.py`, and re-upload the sheet.
+`assets/characters/lineup.png` shows every character, `fighter_01.gif` the player's animations. To change a design or
+an animation, edit `tools/fighters.py` (DESIGNS and the key poses), run `python tools/fighters.py`, and re-upload the sheets.
 
 ## Turning on the hi-res characters
 The characters are layered pixel art in a chunky 64 px fighting-game style (bold outlines, big spiky hair, thick bodies, flat 2-tone shading). Each

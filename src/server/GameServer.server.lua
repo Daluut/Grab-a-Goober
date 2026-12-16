@@ -1207,6 +1207,7 @@ local function spawnEnemy(enemyId, worldId, x, spawner, override)
 	end
 	F.hp = F.maxHp
 	model:SetAttribute("Enemy", true)
+	model:SetAttribute("EnemyId", enemyId)
 	model:SetAttribute("Name", def.Name)
 	model:SetAttribute("Level", F.level)
 	model:SetAttribute("HP", F.hp)

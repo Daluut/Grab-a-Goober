@@ -526,7 +526,8 @@ local drawn = 0
 for _, bb in ipairs(worldGui:GetChildren()) do
 	if bb.Name == "Sprite" then
 		local holder = bb:FindFirstChildOfClass("Frame")
-		if holder and #holder:GetChildren() > 10 then
+		local sheetArt = holder and holder:FindFirstChild("FighterRoot")
+		if holder and (#holder:GetChildren() > 10 or (sheetArt and sheetArt.Visible)) then
 			drawn += 1
 		end
 	end
@@ -608,43 +609,58 @@ end
 end)
 check(okArt, "art block ran: " .. tostring(errArt))
 
--- 14c. animated fighter sheet: every game action has frames, frames stay on the sheet, drawing is one pixelated image
+-- 14c. animated fighter sheets: the player and every enemy have frames for every game action, frames stay on their sheet
 local okFt, errFt = pcall(function()
 	local FighterArt = env.require(RS.FighterArt)
 	local Sheet = FighterArt.Sheet
-	check(FighterArt.Ready() == false, "fighter sheet waits for an uploaded sheet id")
 	local Sprites = env.require(RS.Sprites)
-	local missingAnim = {}
-	for name in pairs(Sprites.Anims) do
-		if not FighterArt.Has(name) then
-			table.insert(missingAnim, name)
+	check(FighterArt.Ready() == false, "fighter sheets wait for uploaded sheet ids")
+	local missing = {}
+	for id in pairs(Config.Enemies) do
+		if not Sheet.Characters[id] then
+			table.insert(missing, id)
 		end
 	end
-	check(#missingAnim == 0, "every game animation has fighter frames (missing: " .. table.concat(missingAnim, ", ") .. ")")
-	check(Sheet.Anims.walk ~= nil and #Sheet.Anims.walk.Frames >= 6, "walk cycle has smooth in-betweens")
-	local rows = math.ceil(2 * Sheet.Count / Sheet.Cols)
-	check(rows * Sheet.FrameH <= 1024 and Sheet.Cols * Sheet.FrameW <= 1024, "fighter sheet fits one Roblox image")
-	local bad = 0
-	for _, a in pairs(Sheet.Anims) do
-		for _, f in ipairs(a.Frames) do
-			if f < 1 or f > Sheet.Count then
-				bad += 1
+	check(#missing == 0, "every enemy has an animated design (missing: " .. table.concat(missing, ", ") .. ")")
+	local noAnim = {}
+	for char in pairs(Sheet.Characters) do
+		for name in pairs(Sprites.Anims) do
+			if not FighterArt.Has(char, name) then
+				table.insert(noAnim, char .. "." .. name)
 			end
 		end
 	end
-	check(bad == 0, "animation frames point inside the sheet")
-	check(FighterArt.Frame("idle", 0) == Sheet.Anims.idle.Frames[1], "animations start on their first frame")
-	local hv = Sheet.Anims.heavy.Frames
-	check(FighterArt.Frame("heavy", 99) == hv[#hv], "one-shot animations hold their last frame")
-	Config.FighterArt.Sheet = 123
+	check(#noAnim == 0, "every character covers every game animation (missing: " .. table.concat(noAnim, ", ") .. ")")
+	check(#Sheet.Characters.Fighter01.Anims.walk.Frames >= 6, "player walk cycle has smooth in-betweens")
+	local cap = Sheet.Cols * math.floor(1024 / Sheet.FrameH)
+	local bad = 0
+	for _, ch in pairs(Sheet.Characters) do
+		if ch.Start + 2 * ch.Count > cap or ch.Sheet < 1 or ch.Sheet > Sheet.Sheets then
+			bad += 1
+		end
+		for _, a in pairs(ch.Anims) do
+			for _, f in ipairs(a.Frames) do
+				if f < 1 or f > ch.Count then
+					bad += 1
+				end
+			end
+		end
+	end
+	check(bad == 0 and #Config.FighterArt.Sheets == Sheet.Sheets, "every frame sits inside its sheet, one id slot per sheet")
+	local hv = Sheet.Characters.Fighter01.Anims.heavy.Frames
+	check(FighterArt.Frame("Fighter01", "heavy", 99) == hv[#hv], "one-shot animations hold their last frame")
+	check(FighterArt.Frame("Thug", "light3", 0) == Sheet.Characters.Thug.Anims.light1.Frames[1], "enemies map extra actions onto their compact set")
+	Config.FighterArt.Sheets[2] = 222
+	check(FighterArt.Ready("Thug") and not FighterArt.Ready("Fighter01"), "each sheet turns on by itself")
 	local holder = E.__inst("Frame")
-	FighterArt.Draw(holder, 3, true, { Tint = env.Color3.new(1, 0, 0), TintAmount = 0.5 })
+	local ch = Sheet.Characters.Thug
+	FighterArt.Draw(holder, "Thug", 3, true, { Tint = env.Color3.new(1, 0, 0), TintAmount = 0.5 })
 	local img = holder:FindFirstChild("FighterRoot") and holder.FighterRoot:FindFirstChild("Frame")
-	local i = 3 - 1 + Sheet.Count
-	check(img ~= nil and img.Image == "rbxassetid://123", "fighter frame draws from the sheet")
+	local i = ch.Start + 2 + ch.Count
+	check(img ~= nil and img.Image == "rbxassetid://222", "enemy frame draws from its sheet")
 	check(img and img.ImageRectOffset.X == (i % Sheet.Cols) * Sheet.FrameW and img.ImageRectOffset.Y == math.floor(i / Sheet.Cols) * Sheet.FrameH,
-		"facing left uses the mirrored half of the sheet")
-	Config.FighterArt.Sheet = 0
+		"facing left uses the mirrored frames")
+	Config.FighterArt.Sheets[2] = 0
 end)
 check(okFt, "fighter block ran: " .. tostring(errFt))
 
