@@ -27,6 +27,11 @@ The audio files are in `assets/audio` (41 OGG files: 7 music loops plus sound ef
 2. Copy each asset id into `Config.Sounds` in `src/shared/Config.lua`, matching the file name. For example, `Hit.ogg` becomes `Hit = 1234567890`.
 Any sound left at `0` stays silent, so the game works before you upload anything.
 
+## Design files
+
+- **Figma mockup and icon library:** "Rift Ascension - UI Mockup & Icons" in your Figma drafts. It has the Home screen with the left sidebar, plus Pixel Button and Nav Tile components and all 46 pixel icons as components.
+- **Icon PNGs:** `assets/icons` holds 96×96 PNGs, crisp nearest-neighbour exports of the in-game icons, made by `tools/icons_export.py`. The game draws these icons in code, so you only need the PNGs for thumbnails, the game icon or promo art.
+
 ## Adding content (no code needed)
 
 Game numbers and combat content live in `src/shared/Config.lua`; items, raids, PvP modes, news and tutorial steps live in `src/shared/Content.lua`:
