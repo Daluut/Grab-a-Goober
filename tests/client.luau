@@ -317,13 +317,32 @@ check(prof().SeenIntro == true, "tour marked as seen on the server")
 errors("tour")
 
 -- 5. every nav section opens a real screen
-local sections = { "HOME", "CHARACTER", "INVENTORY", "ABILITIES", "MULTIPLAYER", "RAIDS", "PVP", "SHOP", "SETTINGS" }
-local screensOf = { HOME = "Home", CHARACTER = "Character", INVENTORY = "Inventory", ABILITIES = "Abilities", RACES = "Races", MULTIPLAYER = "Multiplayer", RAIDS = "Raids", PVP = "PvP", SHOP = "Shop", SETTINGS = "Settings" }
+local sections = { "HOME", "CHARACTER", "INVENTORY", "ABILITIES", "RACES", "MULTIPLAYER", "RAIDS", "PVP", "STORY", "SETTINGS" }
+local screensOf = { HOME = "Home", CHARACTER = "Character", INVENTORY = "Inventory", ABILITIES = "Abilities", RACES = "Races", MULTIPLAYER = "Multiplayer", RAIDS = "Raids", PVP = "PvP", STORY = "Story", SETTINGS = "Settings" }
+do -- the top bar holds exactly these ten tabs, in this order
+	local got = {}
+	local tabs = find("NavBar") and find("Tabs", find("NavBar"))
+	for _, b in ipairs(tabs and tabs:GetChildren() or {}) do
+		if b.Name:sub(1, 4) == "Nav_" then
+			got[b.LayoutOrder] = b.Name:sub(5)
+		end
+	end
+	check(table.concat(got, "|") == table.concat(sections, "|"), "nav bar sections: " .. table.concat(got, "|"))
+end
 for _, s in ipairs(sections) do
 	check(click("Nav_" .. s), "nav " .. s)
 	E.__STEP(0.5)
 	check(screenShown(screensOf[s]), s .. " screen shows")
+	local sel = find("Selector")
+	check(sel ~= nil and sel.Visible, s .. ": nav selector shows")
 end
+click("Nav_STORY")
+E.__STEP(0.5)
+check(find("StoryStatus") ~= nil and find("StoryStatus").Text:find("NOT AVAILABLE", 1, true) ~= nil, "story says plainly it is not out yet")
+check(click("Btn_Shop"), "wallet opens the shop")
+E.__STEP(0.5)
+check(screenShown("Shop"), "shop screen shows")
+check(find("Selector") == nil, "no tab selected on the shop")
 errors("nav")
 
 -- 6. home: daily reward + activity buttons
@@ -355,6 +374,59 @@ for _, a in ipairs({ "Btn_Multiplayer", "Btn_Raids", "Btn_PvP" }) do
 end
 check(screenShown("PvP"), "PvP activity opens the PvP screen")
 errors("home")
+
+-- tools/ui_preview.py renders the real Home tree: run with UI_DUMP = true at the top of all.luau
+if UI_DUMP then
+	click("Nav_HOME")
+	E.__STEP(1)
+	local function q(v)
+		return '"' .. tostring(v):gsub("\\", "\\\\"):gsub('"', '\\"'):gsub("\n", "\\n") .. '"'
+	end
+	local function enc(v)
+		local t = type(v)
+		if t == "number" or t == "boolean" then
+			return tostring(v)
+		elseif t == "table" and v.X and type(v.X) == "table" and v.X.Scale ~= nil then
+			return string.format("[%s,%s,%s,%s]", v.X.Scale, v.X.Offset, v.Y.Scale, v.Y.Offset)
+		elseif t == "table" and v.R ~= nil then
+			return string.format("[%d,%d,%d]", math.floor(v.R * 255 + 0.5), math.floor(v.G * 255 + 0.5), math.floor(v.B * 255 + 0.5))
+		elseif t == "table" and v.Scale ~= nil and v.Offset ~= nil then
+			return string.format("[%s,%s]", v.Scale, v.Offset)
+		elseif t == "table" and type(v.X) == "number" then
+			return string.format("[%s,%s]", v.X, v.Y)
+		elseif t == "table" and v.Family then
+			return q(v.Family)
+		end
+		return q(v)
+	end
+	local KEYS = { "Position", "Size", "AnchorPoint", "BackgroundColor3", "BackgroundTransparency", "ZIndex", "LayoutOrder", "Text", "TextColor3", "TextSize", "TextXAlignment", "TextYAlignment", "TextScaled", "TextWrapped", "TextTransparency", "FontFace", "Image", "ImageRectOffset", "ImageRectSize", "ImageColor3", "ImageTransparency", "ScaleType", "GroupTransparency", "Color", "Thickness", "Transparency", "FillDirection", "Padding", "HorizontalAlignment", "VerticalAlignment", "SortOrder", "Scale", "AspectRatio", "MaxTextSize", "ClipsDescendants", "PaddingLeft", "PaddingTop", "PaddingRight", "PaddingBottom" }
+	local out = {}
+	local function walk(o)
+		local p = rawget(o, "__props") or {}
+		if p.Visible == false or (o.ClassName == "ScreenGui" and p.Enabled == false) then
+			return
+		end
+		local parts = { '"c":' .. q(o.ClassName), '"n":' .. q(o.Name) }
+		for _, k in ipairs(KEYS) do
+			local v = p[k]
+			if v ~= nil then
+				table.insert(parts, q(k) .. ":" .. enc(v))
+			end
+		end
+		local kids = {}
+		for _, ch in ipairs(o:GetChildren()) do
+			local r = walk(ch)
+			if r then
+				table.insert(kids, r)
+			end
+		end
+		table.insert(parts, '"k":[' .. table.concat(kids, ",") .. "]")
+		return "{" .. table.concat(parts, ",") .. "}"
+	end
+	print("UIDUMP_BEGIN")
+	print(walk(pg:FindFirstChild("AMRPG_App")))
+	print("UIDUMP_END")
+end
 
 -- 7. character: spend a point, respec
 Debug:Invoke("GivePoints", plr, 5)

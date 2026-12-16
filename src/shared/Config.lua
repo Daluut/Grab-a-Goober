@@ -213,6 +213,18 @@ Config.FighterArt = {
 	Layers = { 0, 0, 0, 0, 0, 0, 0, 0 },
 }
 -- the hairstyles the player can pick (each has a drawn layer in tools/fighters.py); NPC looks may name older styles
+-- Menu art (tools/menu_art.py -> assets/ui/menu_scene.png). Import it and paste the id; 0 = a plain animated
+-- backdrop until then. Positions are fractions of the scene (x, y); the game animates lanterns, mist and petals there.
+Config.UIArt = {
+	MenuScene = 0,
+	SceneRect = { 0, 0, 1024, 576 }, -- the painted scene on the image
+	MistRect = { 0, 576, 1024, 128 }, -- the drifting mist band
+	Ground = 0.8194, -- where the character stands
+	Lanterns = { { 0.918, 0.7361, 10 }, { 0.2695, 0.1458, 7 }, { 0.3281, 0.1667, 7 }, { 0.3867, 0.1771, 7 }, { 0.4453, 0.1771, 7 }, { 0.5039, 0.1632, 7 }, { 0.5625, 0.1389, 7 } },
+	TowerLights = { { 0.0879, 0.5069 }, { 0.1562, 0.4861 }, { 0.2812, 0.6007 } },
+	Petals = { 0.72, 1.0 }, -- x range the cherry petals fall from
+}
+
 -- Painted parallax backdrops (tools/backdrops.py -> assets/backdrops/<theme>.png). Import each image and paste its id.
 -- A world uses Backdrop = "<theme>"; while the id is 0 that world keeps the older block scenery.
 Config.Backdrops = { Dusk = 0, Night = 0, Wall = 0 }

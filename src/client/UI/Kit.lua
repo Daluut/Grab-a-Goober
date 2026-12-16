@@ -100,15 +100,15 @@ function Kit.Label(props)
 	return new("TextLabel", p)
 end
 
--- four little squares in the corners (the rivets on every pixel frame)
+-- pixel corner brackets (an L in each corner) - the decorative mark on every frame
 function Kit.Rivets(parent, color, size, inset)
-	size, inset = size or 6, inset or 6
+	size, inset = size or 12, inset or 4
+	local th = 2
+	local z = (parent:IsA("GuiObject") and parent.ZIndex or 1) + 1
 	for _, a in ipairs({ { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }) do
-		new("Frame", {
-			Name = "Rivet", AnchorPoint = Vector2.new(a[1], a[2]), Size = UDim2.fromOffset(size, size),
-			Position = UDim2.new(a[1], a[1] == 0 and inset or -inset, a[2], a[2] == 0 and inset or -inset),
-			BackgroundColor3 = color or C.Frame, ZIndex = 3, Parent = parent,
-		})
+		local px, py = a[1] == 0 and inset or -inset, a[2] == 0 and inset or -inset
+		new("Frame", { Name = "Rivet", AnchorPoint = Vector2.new(a[1], a[2]), Size = UDim2.fromOffset(size, th), Position = UDim2.new(a[1], px, a[2], py), BorderSizePixel = 0, BackgroundColor3 = color or C.Cyan, ZIndex = z, Parent = parent })
+		new("Frame", { Name = "Rivet", AnchorPoint = Vector2.new(a[1], a[2]), Size = UDim2.fromOffset(th, size), Position = UDim2.new(a[1], px, a[2], py), BorderSizePixel = 0, BackgroundColor3 = color or C.Cyan, ZIndex = z, Parent = parent })
 	end
 end
 
@@ -116,7 +116,7 @@ end
      opts: Parent, Size, Position, AnchorPoint, Frame (Color3, default gold), Color (body), Inset (px), Rivets (bool), Name
      returns panel, body ]]
 function Kit.Panel(opts)
-	local inset = opts.Inset or 5
+	local inset = opts.Inset or 2
 	local panel = new("Frame", {
 		Name = opts.Name or "Panel", Size = opts.Size or UDim2.fromOffset(400, 300), Position = opts.Position or UDim2.new(),
 		AnchorPoint = opts.AnchorPoint or Vector2.zero, BackgroundColor3 = opts.Frame or C.Frame, ZIndex = opts.ZIndex or 1,
@@ -131,7 +131,9 @@ function Kit.Panel(opts)
 		Kit.Stroke(body, C.Line, 2)
 	end
 	if opts.Rivets ~= false then
-		Kit.Rivets(body, opts.RivetColor or C.Gold, 8, 4)
+		Kit.Rivets(body, opts.RivetColor or Theme.Darker(C.Cyan, 0.75), 12, 5)
+		-- 2 px lighter line along the top edge: light from above, the pixel-art way
+		new("Frame", { Name = "TopLight", Size = UDim2.new(1, 0, 0, 2), BorderSizePixel = 0, BackgroundColor3 = Theme.Lighter(opts.Color or C.Panel, 0.08), ZIndex = opts.ZIndex or 1, Parent = body })
 	end
 	return panel, body
 end
@@ -231,8 +233,9 @@ function Kit.Button(opts)
 		lip.BackgroundColor3 = cols[2]
 		label.TextColor3 = disabled and C.Dim or C.Text
 		face.Position = UDim2.fromOffset(0, (pressed and not disabled) and (LIP - 2) or 0)
-		outline.Color = selected and C.Text or C.Line
-		outline.Thickness = selected and 4 or 3
+		-- dark face, accent edge: the style's colour is the 2 px border (cyan when selected / focused)
+		outline.Color = selected and C.Cyan or (disabled and C.Line or (Theme.ButtonEdge[style] or C.Frame))
+		outline.Thickness = selected and 3 or 2
 	end
 	function btn:SetText(s)
 		baseText = s
@@ -384,11 +387,9 @@ function Kit.Bar(opts)
 	local well = Kit.Well({ Name = opts.Name or "Bar", Size = opts.Size or UDim2.fromOffset(300, 28), Position = opts.Position or UDim2.new(), AnchorPoint = opts.AnchorPoint or Vector2.zero, LayoutOrder = opts.LayoutOrder or 0, ZIndex = opts.ZIndex or 2, Parent = opts.Parent })
 	local fill = new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = opts.Color or C.Purple, ZIndex = opts.ZIndex or 2, Parent = well })
 	new("Frame", { Size = UDim2.new(1, 0, 0.3, 0), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.75, ZIndex = opts.ZIndex or 2, Parent = fill })
-	-- brass caps across the bar, like a sword grip
-	for _, x in ipairs({ 0.06, 0.9 }) do
-		new("Frame", { Name = "Cap", Position = UDim2.new(x, 0, 0, -2), Size = UDim2.new(0, 6, 1, 4), BackgroundColor3 = C.Gold, ZIndex = (opts.ZIndex or 2) + 1, Parent = well }, {
-			new("UIStroke", { Color = C.Line, Thickness = 2, LineJoinMode = Enum.LineJoinMode.Miter }),
-		})
+	-- segment ticks every 10%: reads as a pixel-art gauge, not a web progress bar
+	for i = 1, 9 do
+		new("Frame", { Name = "Tick", Position = UDim2.new(i / 10, -1, 0, 0), Size = UDim2.new(0, 2, 1, 0), BorderSizePixel = 0, BackgroundColor3 = C.Line, BackgroundTransparency = 0.35, ZIndex = (opts.ZIndex or 2) + 1, Parent = well })
 	end
 	local label = Kit.Label({ Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextSize = opts.TextSize or T.Small, TextStrokeTransparency = 0, ZIndex = (opts.ZIndex or 2) + 2, Parent = well })
 	bar.Instance, bar.Fill, bar.Label = well, fill, label
