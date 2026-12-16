@@ -6,6 +6,7 @@
 	Init(W) receives the shared world table built by WorldClient.
 ]]
 local CharArt = require(game:GetService("ReplicatedStorage"):WaitForChild("CharArt"))
+local FighterArt = require(game:GetService("ReplicatedStorage"):WaitForChild("FighterArt"))
 local Workspace = game:GetService("Workspace")
 local CollectionService = game:GetService("CollectionService")
 local Render = {}
@@ -242,7 +243,34 @@ function Render.Init(W)
 					local auraOn = model:GetAttribute("Charging") or (transform and transform ~= "") or model:GetAttribute("Enraged")
 					local flash = t < st.flashUntil
 					local key = pose .. facing .. tostring(auraOn and auraTick or "") .. (flash and "f" or "") .. (anim == "windup" and "w" or "")
-					if key ~= st.key and CharArt.Ready() then
+					if not st.isEnemy and not st.isNPC and FighterArt.Ready() then
+						-- animated fighter sheet: every action has its own smooth frame sequence
+						local fa = anim
+						local vx = st.isMe and st.root.AssemblyLinearVelocity.X or st.vel.X
+						if fa == "run" and math.abs(vx) < 9 then
+							fa = "walk"
+						end
+						if fa ~= st.fAnim then
+							st.fAnim, st.fStart = fa, W.animClock
+						end
+						local frame = FighterArt.Frame(fa, W.animClock - st.fStart)
+						local pulse = auraOn and (auraTick % 4 < 2) or nil
+						local fkey = "F" .. frame .. facing .. (flash and "f" or "") .. tostring(pulse)
+						if fkey ~= st.key then
+							st.key = fkey
+							local fx
+							if flash then
+								fx = { Tint = Color3.fromRGB(255, 110, 110), TintAmount = 0.6 }
+							elseif auraOn then
+								local c = model:GetAttribute("AuraColor")
+								if typeof(c) ~= "Color3" then
+									c = Config.Palettes.Aura[model:GetAttribute("L_Aura") or 1] or Config.Palettes.Aura[1]
+								end
+								fx = { Tint = c, TintAmount = pulse and 0.35 or 0.2 }
+							end
+							FighterArt.Draw(st.holder, frame, facing < 0, fx)
+						end
+					elseif key ~= st.key and CharArt.Ready() then
 						st.key = key
 						if not st.inputs then
 							st.inputs = { spriteInputs(model) }

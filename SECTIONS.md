@@ -75,3 +75,4 @@ Shown as unfinished in the game: crafting (Phase 7); story (Phase 9); mobile joy
 | 2026-12-16 | Shop | Reference-style shop with tabs, rarity cards and a daily deal |
 | 2026-12-16 | Audio / feel | 8-bit music and SFX, per-ability sounds, combo input buffer |
 | 2026-12-16 | Art | Hi-res layered character art (5 atlases, tinted layers), screen-fit UI scaling for phone/tablet/PC |
+| 2026-12-16 | Art | Fighter 01: rigged pixel fighter, 20 animations with eased in-betweens on one sheet, player renderer |

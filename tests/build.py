@@ -17,6 +17,8 @@ parts = {
     'SRC_CONTENT': os.path.join(SRC, 'shared', 'Content.lua'),
     'SRC_CHARART': os.path.join(SRC, 'shared', 'CharArt.lua'),
     'SRC_CHARARTMAP': os.path.join(SRC, 'shared', 'CharArtMap.lua'),
+    'SRC_FIGHTERART': os.path.join(SRC, 'shared', 'FighterArt.lua'),
+    'SRC_FIGHTERSHEET': os.path.join(SRC, 'shared', 'FighterSheet.lua'),
     'SRC_SERVER': os.path.join(SRC, 'server', 'GameServer.server.lua'),
     'SRC_CLIENT': os.path.join(SRC, 'client', 'Main.client.lua'),
 }

@@ -39,6 +39,8 @@ addModule("Sprites", SRC_SPRITES)
 addModule("Content", SRC_CONTENT)
 addModule("CharArtMap", SRC_CHARARTMAP)
 addModule("CharArt", SRC_CHARART)
+addModule("FighterSheet", SRC_FIGHTERSHEET)
+addModule("FighterArt", SRC_FIGHTERART)
 MOUNT_TREE(E, modules, E.__service("ServerScriptService"), TREE_SERVER)
 local Config = env.require(RS.Config)
 local Content = env.require(RS.Content)
@@ -605,6 +607,46 @@ do
 end
 end)
 check(okArt, "art block ran: " .. tostring(errArt))
+
+-- 14c. animated fighter sheet: every game action has frames, frames stay on the sheet, drawing is one pixelated image
+local okFt, errFt = pcall(function()
+	local FighterArt = env.require(RS.FighterArt)
+	local Sheet = FighterArt.Sheet
+	check(FighterArt.Ready() == false, "fighter sheet waits for an uploaded sheet id")
+	local Sprites = env.require(RS.Sprites)
+	local missingAnim = {}
+	for name in pairs(Sprites.Anims) do
+		if not FighterArt.Has(name) then
+			table.insert(missingAnim, name)
+		end
+	end
+	check(#missingAnim == 0, "every game animation has fighter frames (missing: " .. table.concat(missingAnim, ", ") .. ")")
+	check(Sheet.Anims.walk ~= nil and #Sheet.Anims.walk.Frames >= 6, "walk cycle has smooth in-betweens")
+	local rows = math.ceil(2 * Sheet.Count / Sheet.Cols)
+	check(rows * Sheet.FrameH <= 1024 and Sheet.Cols * Sheet.FrameW <= 1024, "fighter sheet fits one Roblox image")
+	local bad = 0
+	for _, a in pairs(Sheet.Anims) do
+		for _, f in ipairs(a.Frames) do
+			if f < 1 or f > Sheet.Count then
+				bad += 1
+			end
+		end
+	end
+	check(bad == 0, "animation frames point inside the sheet")
+	check(FighterArt.Frame("idle", 0) == Sheet.Anims.idle.Frames[1], "animations start on their first frame")
+	local hv = Sheet.Anims.heavy.Frames
+	check(FighterArt.Frame("heavy", 99) == hv[#hv], "one-shot animations hold their last frame")
+	Config.FighterArt.Sheet = 123
+	local holder = E.__inst("Frame")
+	FighterArt.Draw(holder, 3, true, { Tint = env.Color3.new(1, 0, 0), TintAmount = 0.5 })
+	local img = holder:FindFirstChild("FighterRoot") and holder.FighterRoot:FindFirstChild("Frame")
+	local i = 3 - 1 + Sheet.Count
+	check(img ~= nil and img.Image == "rbxassetid://123", "fighter frame draws from the sheet")
+	check(img and img.ImageRectOffset.X == (i % Sheet.Cols) * Sheet.FrameW and img.ImageRectOffset.Y == math.floor(i / Sheet.Cols) * Sheet.FrameH,
+		"facing left uses the mirrored half of the sheet")
+	Config.FighterArt.Sheet = 0
+end)
+check(okFt, "fighter block ran: " .. tostring(errFt))
 
 -- 15. level up popup
 Debug:Invoke("GiveXP", plr, 3000)

@@ -201,6 +201,9 @@ Config.Palettes = {
 -- Upload the atlas image to Roblox and paste its id here. While any id is 0 the game
 -- draws the smaller code sprites instead.
 Config.CharacterArt = { Atlases = { 0 } }
+-- Animated fighter sprite sheet (assets/characters/fighter_01_sheet.png): import it into Roblox
+-- (Asset Manager > Import) and paste its number here. 0 = players use the older sprites.
+Config.FighterArt = { Sheet = 0 }
 Config.HairStyles = { "Spiky", "Wild", "Long", "Ponytail", "Short", "Topknot", "Mohawk", "Twintails", "Slick", "Afro", "Bob", "Bald" }
 Config.Builds = { "Standard", "Slim", "Broad" }
 Config.Bodies = { "Masculine", "Feminine", "Neutral" }
