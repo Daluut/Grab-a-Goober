@@ -1,8 +1,8 @@
 --[[
 	UI THEME  (ModuleScript: StarterPlayerScripts.UI.Theme)
 	One place for every colour, font and size the menus use.
-	Look: chunky 16-bit pixel panels - deep indigo/navy surfaces, hard square borders with corner rivets,
-	gold frames for headers and premium, purple / electric blue / cyan accents, red for danger.
+	Look: chunky pixel panels in warm wood with parchment frames and brass corner rivets,
+	gold for headers and premium, red / blue / green bars with brass end caps.
 	Buttons are solid colour blocks with a darker "lip" underneath that presses in.
 ]]
 local Theme = {}
@@ -12,43 +12,43 @@ local function rgb(r, g, b)
 end
 
 Theme.C = {
-	-- surfaces (darkest -> lightest)
-	Void = rgb(8, 7, 20),
-	Bg = rgb(14, 12, 32),
-	Bg2 = rgb(22, 19, 48),
-	Panel = rgb(44, 36, 98), -- main indigo panel
-	Panel2 = rgb(56, 46, 120),
-	Inset = rgb(30, 25, 68), -- wells inside panels (bars, slots)
-	Raised = rgb(72, 60, 146),
-	Line = rgb(16, 12, 36), -- the dark pixel outline around everything
-	Frame = rgb(255, 196, 64), -- gold frame
-	FrameD = rgb(178, 118, 30),
+	-- surfaces (darkest -> lightest): warm wood and parchment
+	Void = rgb(22, 13, 10),
+	Bg = rgb(38, 24, 19),
+	Bg2 = rgb(62, 40, 31),
+	Panel = rgb(118, 78, 54), -- main wood panel
+	Panel2 = rgb(134, 90, 62),
+	Inset = rgb(58, 36, 29), -- dark wells inside panels (bars, slots)
+	Raised = rgb(156, 108, 74),
+	Line = rgb(32, 19, 15), -- the dark pixel outline around everything
+	Frame = rgb(228, 202, 166), -- parchment frame
+	FrameD = rgb(170, 132, 98),
 	-- text
-	Text = rgb(246, 244, 255),
-	Sub = rgb(178, 170, 226),
-	Dim = rgb(116, 108, 168),
+	Text = rgb(255, 246, 228),
+	Sub = rgb(232, 208, 174),
+	Dim = rgb(168, 134, 106),
 	-- accents
-	Purple = rgb(150, 92, 255),
-	Blue = rgb(64, 132, 245),
-	Cyan = rgb(70, 225, 255),
-	Gold = rgb(255, 204, 72),
-	GoldD = rgb(196, 140, 30),
-	Red = rgb(232, 64, 76),
-	Green = rgb(76, 196, 92),
-	Orange = rgb(255, 140, 40),
-	Pink = rgb(255, 80, 170),
+	Purple = rgb(168, 104, 224),
+	Blue = rgb(58, 140, 236),
+	Cyan = rgb(96, 214, 240),
+	Gold = rgb(246, 194, 72),
+	GoldD = rgb(186, 128, 40),
+	Red = rgb(222, 58, 46),
+	Green = rgb(96, 196, 80),
+	Orange = rgb(240, 140, 48),
+	Pink = rgb(240, 96, 150),
 }
 
 -- Button colours: { face, lip (darker underside), text }
 Theme.Buttons = {
-	Green = { rgb(84, 196, 94), rgb(40, 128, 56) },
-	Gold = { rgb(236, 190, 60), rgb(168, 118, 26) },
-	Blue = { rgb(64, 132, 245), rgb(34, 78, 170) },
-	Red = { rgb(226, 64, 76), rgb(146, 30, 44) },
-	Purple = { rgb(122, 84, 230), rgb(74, 46, 160) },
-	Cyan = { rgb(52, 196, 230), rgb(24, 120, 160) },
-	Dark = { rgb(62, 54, 120), rgb(34, 28, 74) },
-	Disabled = { rgb(70, 68, 92), rgb(42, 40, 58) },
+	Green = { rgb(96, 186, 78), rgb(48, 114, 44) },
+	Gold = { rgb(236, 186, 66), rgb(160, 108, 30) },
+	Blue = { rgb(58, 132, 222), rgb(32, 76, 150) },
+	Red = { rgb(210, 62, 48), rgb(130, 30, 26) },
+	Purple = { rgb(150, 98, 66), rgb(88, 54, 36) }, -- wood (menu buttons)
+	Cyan = { rgb(70, 180, 210), rgb(32, 110, 140) },
+	Dark = { rgb(98, 64, 46), rgb(56, 35, 26) },
+	Disabled = { rgb(96, 84, 76), rgb(58, 50, 46) },
 }
 
 -- Rarity colours (borders, lighting, roll cards)

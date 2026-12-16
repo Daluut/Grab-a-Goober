@@ -62,8 +62,9 @@ function Render.Init(W)
 		local isEnemy = model:GetAttribute("Enemy") == true
 		local isNPC = model:GetAttribute("NPC") == true
 		local isMe = model == player.Character
-		-- players' roots sit 3 studs above the floor; enemy/NPC roots sit at body centre
-		local feetOffset = (isEnemy or isNPC) and 0.5 * scale or 0
+		-- where the floor is, measured down from the root: players' roots sit 3 studs up,
+		-- enemy/NPC roots are 5*scale tall parts standing on the floor (centre at 2.5*scale)
+		local feet = (isEnemy or isNPC) and 2.5 * scale or 3
 		local adornee = root
 		local proxy = nil
 		if not isMe then
@@ -72,13 +73,13 @@ function Render.Init(W)
 		end
 		local bb = new("BillboardGui", {
 			Name = "Sprite", Adornee = adornee, Size = UDim2.new(SPRITE_W * scale, 0, SPRITE_H * scale, 0),
-			StudsOffset = Vector3.new(0, SPRITE_H * scale / 2 - 3 + feetOffset, 0.5),
+			StudsOffset = Vector3.new(0, SPRITE_H * scale / 2 - feet, 0.5),
 			LightInfluence = 0, ResetOnSpawn = false, MaxDistance = 400, Parent = W.worldGui,
 		})
 		local holder = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = bb })
 		-- nameplate
 		local tag = new("BillboardGui", {
-			Name = "Tag", Adornee = adornee, Size = UDim2.new(7, 0, 1.6, 0), StudsOffset = Vector3.new(0, SPRITE_H * scale - 3 + feetOffset + 0.9, 0.5),
+			Name = "Tag", Adornee = adornee, Size = UDim2.new(7, 0, 1.6, 0), StudsOffset = Vector3.new(0, SPRITE_H * scale - feet + 0.9, 0.5),
 			LightInfluence = 0, ResetOnSpawn = false, MaxDistance = 140, Enabled = not isMe, Parent = W.worldGui,
 		})
 		local nameColor = isEnemy and Color3.fromRGB(255, 120, 120) or (isNPC and T.Accent or Color3.fromRGB(150, 230, 255))

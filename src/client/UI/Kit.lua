@@ -131,7 +131,7 @@ function Kit.Panel(opts)
 		Kit.Stroke(body, C.Line, 2)
 	end
 	if opts.Rivets ~= false then
-		Kit.Rivets(body, opts.RivetColor or opts.Frame or C.Frame, 6, 5)
+		Kit.Rivets(body, opts.RivetColor or C.Gold, 8, 4)
 	end
 	return panel, body
 end
@@ -384,7 +384,13 @@ function Kit.Bar(opts)
 	local well = Kit.Well({ Name = opts.Name or "Bar", Size = opts.Size or UDim2.fromOffset(300, 28), Position = opts.Position or UDim2.new(), AnchorPoint = opts.AnchorPoint or Vector2.zero, LayoutOrder = opts.LayoutOrder or 0, ZIndex = opts.ZIndex or 2, Parent = opts.Parent })
 	local fill = new("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = opts.Color or C.Purple, ZIndex = opts.ZIndex or 2, Parent = well })
 	new("Frame", { Size = UDim2.new(1, 0, 0.3, 0), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.75, ZIndex = opts.ZIndex or 2, Parent = fill })
-	local label = Kit.Label({ Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextSize = opts.TextSize or T.Small, TextStrokeTransparency = 0, ZIndex = (opts.ZIndex or 2) + 1, Parent = well })
+	-- brass caps across the bar, like a sword grip
+	for _, x in ipairs({ 0.06, 0.9 }) do
+		new("Frame", { Name = "Cap", Position = UDim2.new(x, 0, 0, -2), Size = UDim2.new(0, 6, 1, 4), BackgroundColor3 = C.Gold, ZIndex = (opts.ZIndex or 2) + 1, Parent = well }, {
+			new("UIStroke", { Color = C.Line, Thickness = 2, LineJoinMode = Enum.LineJoinMode.Miter }),
+		})
+	end
+	local label = Kit.Label({ Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextSize = opts.TextSize or T.Small, TextStrokeTransparency = 0, ZIndex = (opts.ZIndex or 2) + 2, Parent = well })
 	bar.Instance, bar.Fill, bar.Label = well, fill, label
 	function bar:Set(frac, text, animate)
 		frac = math.clamp(tonumber(frac) or 0, 0, 1)
@@ -705,8 +711,20 @@ function Kit.AutoScale(gui, getSetting, designW, designH, minS, maxS)
 		local s = math.min(v.X / designW, v.Y / designH)
 		local pick = getSetting and getSetting() or 0
 		local mult = ({ [0] = 1, [1] = 0.88, [2] = 1, [3] = 1.12 })[pick] or 1
-		s = math.clamp(s * mult, minS or 0.2, maxS or 1.6) -- low floor: small phones must still fit everything
+		s *= mult
+		-- phones and tablets: a third bigger so thumbs can hit buttons, while still showing 820 design px of height
+		local UIS = game:GetService("UserInputService")
+		if UIS.TouchEnabled and not UIS.KeyboardEnabled then
+			s = math.min(s * 1.35, v.Y / 820)
+		end
+		s = math.clamp(s, minS or 0.2, maxS or 1.6) -- low floor: small phones must still fit everything
 		scale.Scale = s
+		-- design px hidden under Roblox's own top-left buttons; screens read this to sit below them
+		local ok, inset = pcall(function()
+			return game:GetService("GuiService"):GetGuiInset()
+		end)
+		local top = (ok and typeof(inset) == "Vector2") and inset.Y or 0
+		gui:SetAttribute("SafeTop", math.ceil(math.max(top, 36) / s) + 12)
 	end
 	cam:GetPropertyChangedSignal("ViewportSize"):Connect(update)
 	update()

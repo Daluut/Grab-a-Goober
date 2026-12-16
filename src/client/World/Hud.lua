@@ -3,7 +3,7 @@
 	The in-world heads-up display, in the same pixel style as the menus:
 	  top-left    fighter card (portrait, level badge, HP / KI / XP bars, form or power)
 	  top-right   gold + gems and the MENU button (badge = things to do)
-	  left rail   quick buttons into the menu (character, bag, abilities, races) with badges
+	  icon row    quick buttons into the menu (character, bag, abilities, races) with badges
 	  party       a frame per party member: name, level, HP (or the world they are in)
 	  bottom      ability bar (1-4 + R) with category icons, Ki cost and cooldown sweep
 	  also        combo counter, boss bar, banners, K.O. text and a full-screen flash
@@ -26,7 +26,7 @@ function Hud.Init(W)
 	----------------------------------------------------------------
 	-- fighter card
 	----------------------------------------------------------------
-	local card, body = Kit.Panel({ Name = "FighterCard", Position = UDim2.fromOffset(20, 20), Size = UDim2.fromOffset(560, 178), Parent = hud })
+	local card, body = Kit.Panel({ Name = "FighterCard", Position = UDim2.fromOffset(20, 84), Size = UDim2.fromOffset(560, 178), Parent = hud })
 	local portraitWell = Kit.Well({ Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(120, 150), BackgroundColor3 = C.Bg2, ClipsDescendants = true, Parent = body })
 	local portrait = W.ctx.CharacterView.new(portraitWell, { Size = UDim2.fromScale(1, 1.15), Position = UDim2.fromScale(0, -0.02), Aura = false, Pedestal = false, Particles = false })
 	local lvlBadge = new("Frame", { Name = "Level", Position = UDim2.fromOffset(4, 118), Size = UDim2.fromOffset(70, 34), BackgroundColor3 = C.Gold, ZIndex = 3, Parent = body })
@@ -53,8 +53,8 @@ function Hud.Init(W)
 	Kit.Stroke(menuBadge, C.Line, 2)
 
 	-- quick rail (left): straight into a menu screen
-	local rail = new("Frame", { Name = "Rail", Position = UDim2.fromOffset(20, 214), Size = UDim2.fromOffset(96, 4 * 100), BackgroundTransparency = 1, Parent = hud })
-	Kit.List(rail, 8)
+	local rail = new("Frame", { Name = "Rail", Position = UDim2.fromOffset(20, 214), Size = UDim2.fromOffset(4 * 108, 96), BackgroundTransparency = 1, Parent = hud })
+	Kit.List(rail, 12, true) -- a row of icon buttons under the card
 	local railTiles = {}
 	for i, e in ipairs({ { "Character", "Person", "Hero" }, { "Inventory", "Bag", "Bag" }, { "Abilities", "Bolt", "Skills" }, { "Shop", "Gold", "Shop" } }) do
 		railTiles[e[1]] = Kit.Tile({ Name = "Rail_" .. e[1], Text = e[3], Icon = e[2], IconSize = 34, Size = UDim2.fromOffset(92, 88), LayoutOrder = i, Parent = rail, OnClick = function()
@@ -121,13 +121,26 @@ function Hud.Init(W)
 	local bossName = Kit.Label({ Position = UDim2.fromOffset(12, 2), Size = UDim2.new(1, -24, 0, 30), Text = "", TextSize = TS.Body, TextColor3 = C.Text, TextXAlignment = Enum.TextXAlignment.Center, Parent = bossBody })
 	local bossBar = Kit.Bar({ Position = UDim2.fromOffset(12, 36), Size = UDim2.new(1, -24, 0, 28), Color = C.Red, Parent = bossBody })
 
+	-- keep everything at the top below Roblox's own buttons (top-left logo / menu)
+	local function placeTop()
+		local top = gui:GetAttribute("SafeTop") or 84
+		card.Position = UDim2.fromOffset(20, top)
+		rail.Position = UDim2.fromOffset(20, top + 194)
+		partyHolder.Position = UDim2.fromOffset(20, top + 306)
+		wallet.Position = UDim2.new(1, -250, 0, top)
+		menuBtn.Instance.Position = UDim2.new(1, -20, 0, top - 4)
+		bossPanel.Position = UDim2.new(0.5, 0, 0, top + 80)
+	end
+	placeTop()
+	gui:GetAttributeChangedSignal("SafeTop"):Connect(placeTop)
+
 	----------------------------------------------------------------
 	-- ability bar
 	----------------------------------------------------------------
 	local Cooldowns = {} -- [abilityId] = { Start, Duration }
 	local Slots = {}
 	local keyNames = { "1", "2", "3", "4", "R" }
-	local SLOT = isTouch and 96 or 112
+	local SLOT = isTouch and 124 or 116
 	local abilityBar = new("Frame", { Name = "AbilityBar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -20), Size = UDim2.fromOffset(5 * (SLOT + 12), SLOT + 10), BackgroundTransparency = 1, Parent = hud })
 	Kit.List(abilityBar, 12, true, Enum.HorizontalAlignment.Center)
 	for i = 1, 5 do
