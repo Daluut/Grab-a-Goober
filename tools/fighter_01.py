@@ -1,15 +1,17 @@
-"""Fighter 01: original compact anime fighter, three-quarter combat idle.
+"""Fighter 01: original anime fighter in the chunky retro anime-sprite style.
 
-Standard for every character sprite:
-  native canvas 96 x 128, transparent; character about 110 px tall, ground line y = 121;
-  drawn at native resolution with tools/pixelkit.py (no illustration is shrunk); shown with
-  nearest-neighbour scaling only.
+Sprite standard (matches the style references: small, readable, bold):
+  native canvas 48 x 64, transparent; character about 60 px tall, feet on y = 62;
+  solid near-black outline all round and black lines between overlapping parts;
+  flat cel colours (base + one shadow, small highlights on hair and skin);
+  big readable hair silhouette, head about a quarter of the height, tiny high-contrast eyes;
+  drawn at native resolution with tools/pixelkit.py and shown with nearest-neighbour scaling only.
 
-Design: silver hair in a high swept style with a short ponytail, red headband with trailing tails,
-violet eyes, teal wrap-collar fighting top with short sleeves over a black under-layer, red belt,
-wrapped wrists and shins, charcoal trousers, light martial-arts shoes.
+Design: silver swept-up hair with a short ponytail, red headband with trailing tails, violet eyes,
+teal wrap-collar fighting top with short sleeves over a black under-layer, red belt,
+wrapped shins, charcoal trousers, dark shoes.
 
-Output: assets/characters/fighter_01_idle.png (96 x 128) and fighter_01_idle_x4.png (384 x 512)
+Output: assets/characters/fighter_01_idle.png (48 x 64) and fighter_01_idle_x8.png (384 x 512)
 Run:    python tools/fighter_01.py
 """
 import os
@@ -23,130 +25,99 @@ from pixelkit import blob, ribbon
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "assets", "characters")
+INK = "#0e0c14"
 
-pk.configure(96, 128, {
-    "skin":  ["#3d1f1c", "#8a4c3e", "#c47d62", "#eab08f", "#f8d2b4", "#fff0e2"],
-    "hair":  ["#241f33", "#4b4562", "#7a7493", "#aaa6c2", "#d6d4e8", "#ffffff"],
-    "gi":    ["#06191b", "#0d2f33", "#154449", "#1f5d63", "#2f8086", "#55aeae"],
-    "under": ["#07080c", "#101219", "#191c26", "#252935", "#3a3f4f", "#575d70"],
-    "red":   ["#2a060b", "#5e0f19", "#8f1a26", "#bf2a33", "#e5534f", "#ff9a8a"],
-    "pants": ["#0c0c11", "#19181f", "#25242d", "#33323d", "#4a4956", "#666573"],
-    "wrap":  ["#40352a", "#857560", "#ae9d82", "#d3c4a6", "#ece2c8", "#fffaee"],
-    "shoe":  ["#0b0a0d", "#1a181d", "#29262c", "#3a363d", "#544f57", "#78727b"],
-    "eye":   ["#170d1f", "#3d1f5c", "#6a35a0", "#a06ad8", "#f4f0f6", "#ffffff"],
+pk.configure(48, 64, {
+    "skin":  [INK, "#a8644c", "#d89a78", "#f6c9a4", "#ffe3cc", "#fff4e8"],
+    "hair":  [INK, "#5d5878", "#8d88a8", "#c4c1d8", "#e8e7f3", "#ffffff"],
+    "gi":    [INK, "#0d3438", "#185a5f", "#238088", "#3aa7a8", "#6fd0c8"],
+    "under": [INK, "#121319", "#1c1e27", "#2c2f3c", "#454a5c", "#5f6578"],
+    "red":   [INK, "#6a1220", "#a01e2c", "#d23440", "#f0605a", "#ff9a8a"],
+    "pants": [INK, "#1e1d25", "#2d2c37", "#43424f", "#5c5b6a", "#777686"],
+    "wrap":  [INK, "#857560", "#b3a283", "#e2d4b4", "#f3ead2", "#fffaee"],
+    "shoe":  [INK, "#17151b", "#24212a", "#36323d", "#4f4a57", "#6e6878"],
+    "eye":   [INK, "#3d1f5c", "#6c3aa6", "#9b6ad6", "#ffffff", "#ffffff"],
 })
+
+FLAT = (0.0, 0.48, 0.97, 0.99)      # base + one shadow; light only on the brightest edge
+SHINY = (0.0, 0.45, 0.88, 0.97)     # hair and skin get a highlight band
 
 def build():
     s = pk.Sprite()
+    P = lambda hm, ramp, **kw: s.part(hm, ramp, **{"line": 0, "levels": FLAT, "radius": 2, **kw})
     K = lambda r, l: (r, l)
 
-    # ---- behind the body: ponytail, headband tails, far arm ------------------------------------
-    s.part(ribbon([(43, 17), (36, 17), (31, 21), (28, 27), (28, 33)], [7, 7, 6, 4, 1]), "hair", radius=3, line=0, bias=-0.08, shine=True)
-    s.part(ribbon([(42, 21), (36, 22), (31, 26), (29, 30)], [3, 3, 2, 1]), "red", radius=1, line=0, bias=-0.05)
-    s.part(ribbon([(42, 20), (35, 16), (29, 15)], [3, 3, 1]), "red", radius=1, line=0)
+    # ---- behind the body: ponytail, headband tails, far arm ----------------------------------
+    P(ribbon([(19, 10), (14, 11), (11, 15), (10, 20)], [5, 4, 3, 1]), "hair", levels=SHINY, shine=True)
+    P(ribbon([(18, 12), (13, 10), (9, 9)], [2.2, 2, 1]), "red")
+    P(ribbon([(18, 13), (14, 15), (12, 18)], [2.2, 2, 1]), "red", bias=-0.1)
+    P(ribbon([(32, 27), (35, 32), (36, 37)], [4, 4, 3.5], True), "under", bias=-0.1)     # far arm
+    P(ribbon([(31, 26), (34, 30)], [5.5, 5]), "gi", bias=-0.1)                            # short sleeve
 
-    s.part(ribbon([(58, 43), (63, 49), (66, 53)], [8, 7, 7], True), "under", radius=3, bias=-0.1)          # far upper arm
-    s.part(ribbon([(66, 53), (68, 50), (70, 47)], [7, 6, 6], True), "under", radius=2, bias=-0.1)          # far forearm
-    s.part(ribbon([(57, 41), (62, 47)], [10, 8]), "gi", radius=3, line=0, bias=-0.1)                        # short sleeve
-    s.part(ribbon([(68, 49), (71, 46)], [7, 6]), "wrap", radius=2, line=0, bias=-0.1)                       # wrist wrap
+    # ---- legs ----------------------------------------------------------------------------------
+    P(ribbon([(28, 42), (30, 47), (31, 50), (32, 55)], [7, 6, 5, 5], True), "pants", bias=-0.05)
+    P(ribbon([(32, 53), (32, 57)], [5, 4.5]), "wrap", bias=-0.1)
+    P(blob([(30, 56), (34, 56), (35, 58), (38, 59), (38, 61), (29, 61)]), "shoe")
+    P(ribbon([(21, 42), (20, 47), (19, 50), (17, 55)], [7, 6, 5, 5], True), "pants")
+    P(ribbon([(17, 53), (17, 57)], [5, 4.5]), "wrap")
+    P(blob([(14, 56), (19, 56), (20, 58), (23, 59), (23, 61), (13, 61)]), "shoe")
 
-    # ---- legs: wide loose trousers, wrapped shins, light shoes ----------------------------------
-    s.part(ribbon([(54, 66), (58, 77), (62, 88), (63, 99), (64, 106)], [12, 12, 10, 9, 8], True), "pants", radius=4, line=0, bias=-0.06)
-    s.crease([(56, 74), (59, 81), (60, 86)], "pants")
-    s.part(ribbon([(64, 106), (64, 112)], [8, 7]), "wrap", radius=3, line=0, bias=-0.2)
-    s.crease([(61, 109), (67, 107)], "wrap", hl=False)
-    s.part(blob([(61, 111), (67, 111), (68, 115), (73, 116), (76, 119), (75, 121), (60, 121), (60, 116)]), "shoe", radius=3, line=0)
-    s.part(ribbon([(60, 121), (76, 121)], [1.5, 1.5]), "wrap", radius=1, line=None, cast=0, bias=-0.3)     # sole
+    # ---- torso: wrap-collar top, belt ---------------------------------------------------------
+    P(blob([(20, 24), (16, 26), (15, 30), (17, 35), (19, 40), (21, 43), (25, 44), (29, 43), (31, 40),
+            (31, 35), (33, 30), (32, 26), (28, 24)]), "gi", radius=3)
+    P(blob([(22, 23), (28, 23), (26, 29), (25, 29)]), "under")                             # under-layer at the neck
+    P(ribbon([(22, 24), (25, 30), (30, 35)], [2, 2, 2]), "under")                           # crossover collar
+    P(blob([(18, 37), (32, 36), (32, 39), (18, 40)]), "red", levels=SHINY, shine=True)    # belt
+    P(blob([(15, 37), (19, 37), (19, 40), (16, 41)]), "red")                               # knot
+    P(ribbon([(17, 40), (16, 43), (15, 46)], [2, 2, 1]), "red", bias=-0.1)
 
-    s.part(ribbon([(44, 66), (42, 77), (39, 89), (36, 100), (35, 106)], [13, 12, 10, 10, 8], True), "pants", radius=4, line=0)
-    s.crease([(43, 74), (41, 82), (40, 86)], "pants")
-    s.crease([(37, 93), (39, 97)], "pants")
-    s.part(ribbon([(35, 106), (34, 112)], [8, 7]), "wrap", radius=3, line=0, bias=-0.12)
-    s.crease([(31, 109), (38, 107)], "wrap", hl=False)
-    s.part(blob([(31, 111), (37, 111), (38, 115), (43, 116), (46, 119), (45, 121), (30, 121), (30, 116)]), "shoe", radius=3, line=0)
-    s.part(ribbon([(30, 121), (46, 121)], [1.5, 1.5]), "wrap", radius=1, line=None, cast=0, bias=-0.3)
+    # ---- neck, head ----------------------------------------------------------------------------
+    P(blob([(23, 20), (27, 20), (27, 24), (23, 24)]), "skin", bias=-0.3)
+    P(blob([(24, 7), (30, 8), (32, 11), (32, 15), (33, 17), (32, 19), (31, 21), (28, 23), (24, 23), (21, 21),
+            (19, 17), (19, 11), (21, 8)]), "skin", radius=2, bias=0.1, levels=SHINY)
 
-    # ---- torso: wrap-collar top, skirt flaps, belt ----------------------------------------------
-    s.part(blob([(42, 38), (37, 41), (35, 46), (37, 54), (39, 62), (40, 68), (47, 69), (55, 68), (57, 65),
-                 (58, 58), (61, 47), (60, 42), (55, 38)]), "gi", radius=5, line=0)
-    s.part(blob([(46, 35), (53, 35), (52, 41), (50, 47), (48, 41)]), "under", radius=2, line=0)               # under-layer at the neck
-    s.part(ribbon([(45, 37), (48, 43), (52, 50), (57, 55)], [3, 3, 3, 3]), "under", radius=1, line=0)         # wrap collar (crosses over)
-    s.part(ribbon([(54, 37), (53, 42)], [3, 3]), "under", radius=1, line=0, bias=-0.1)
-    s.crease([(39, 47), (41, 54)], "gi")
-    s.crease([(55, 58), (54, 64)], "gi")
-    s.crease([(45, 52), (50, 56)], "gi", hl=False)
-    s.crease([(47, 65), (47, 68)], "gi", hl=False)                                                           # split between the flaps
-    s.part(blob([(38, 60), (59, 59), (59, 64), (38, 65)]), "red", radius=2, line=0, shine=True)              # belt
-    s.crease([(40, 62), (57, 61)], "red", dl=+1, hl=False)
-    s.part(blob([(36, 60), (40, 60), (41, 64), (37, 65)]), "red", radius=1, line=0, bias=0.05)               # knot
-    s.part(ribbon([(38, 64), (36, 69), (35, 74)], [3, 3, 1]), "red", radius=1, line=0)
-    s.part(ribbon([(37, 64), (33, 68), (31, 72)], [3, 2, 1]), "red", radius=1, line=0, bias=-0.1)
+    E = {"K": K("eye", 0), "W": K("eye", 4), "I": K("eye", 2), "i": K("eye", 3), "s": K("skin", 2), "L": K("skin", 4),
+         "m": K("red", 1), "b": K("hair", 0)}
+    s.stamp(21, 15, ["KKKK",
+                     "WIIK",
+                     ".Wi."], E)          # near eye: lash line, white, iris with light
+    s.stamp(29, 15, ["KK",
+                     "IK",
+                     "i."], E)            # far eye
+    s.stamp(21, 13, ["bb.."], E)          # near brow end (rest hidden by the fringe)
+    s.stamp(29, 13, ["bb"], E)
+    s.stamp(32, 18, ["s"], E)             # nose
+    s.stamp(28, 21, ["mm"], E)             # mouth
+    s.stamp(22, 19, ["L"], E)             # cheek light
 
-    # ---- neck and head -----------------------------------------------------------------------------
-    s.part(blob([(47, 31), (52, 31), (52, 37), (47, 37)]), "skin", radius=2, bias=-0.2, line=0)
-    s.part(blob([(49, 15), (55, 17), (58, 21), (58, 25), (59, 27), (58, 29), (57, 31), (54, 34), (50, 34), (46, 32),
-                 (43, 28), (42, 23), (44, 18)]), "skin", radius=3, bias=0.12, line=None)
-    s.part(blob([(42, 23), (45, 23), (45, 27), (43, 27)]), "skin", radius=1, bias=-0.15, line=None, cast=0)   # ear
+    # ---- hair: big swept-up spikes, headband, fringe -------------------------------------------
+    HP = dict(levels=SHINY, shine=True)
+    P(blob([(17, 19), (16, 11), (19, 6), (26, 4), (32, 6), (34, 10), (33, 12), (28, 11), (22, 12), (20, 17)]), "hair", radius=3, line=None, **HP)
+    for pts in ([(20, 8), (17, 4.5), (15, 2.5)], [(24, 6), (24, 3.5), (23, 2)], [(28, 6), (30, 3.5), (31, 2)],
+                [(32, 8), (35, 5), (38, 4)], [(33, 11), (37, 11), (40, 13)], [(18, 11), (14, 8), (11, 7)]):
+        P(ribbon(pts, [5, 3, 1]), "hair", **HP)                                                    # spikes up and out
+    P(ribbon([(18, 12), (25, 11), (33, 11)], [2.2, 2.2, 2.2]), "red", line=None, levels=SHINY, shine=True)   # headband
+    P(blob([(16, 11), (19, 11), (19, 14), (16, 14)]), "red")                                       # knot
+    P(ribbon([(23, 12), (24, 14.5)], [3, 1]), "hair", line=None, **HP)                                         # fringe
+    P(ribbon([(27, 12), (28.5, 14.5)], [3, 1]), "hair", line=None, **HP)
+    P(ribbon([(32, 12), (33.5, 15)], [3, 1]), "hair", line=None, **HP)
+    P(ribbon([(20, 13), (19.5, 19)], [3, 1]), "hair", **HP)                                          # side lock
 
-    E = {"K": K("eye", 0), "W": K("eye", 4), "I": K("eye", 1), "i": K("eye", 2), "j": K("eye", 3), "h": K("eye", 5),
-         "s": K("skin", 2), "d": K("skin", 1), "L": K("skin", 4), "m": K("red", 1), "B": K("hair", 0), "b": K("hair", 1)}
-    s.stamp(46, 24, ["KKKKK",
-                     "WWIhK",
-                     ".WijK",
-                     "..ss."], E)          # near eye
-    s.stamp(54, 24, ["KKK",
-                     "IhK",
-                     "ij."], E)            # far eye
-    s.stamp(45, 22, ["bB...",
-                     "..BBB"], E)          # near brow, set low at the inner end
-    s.stamp(54, 22, ["BBb"], E)            # far brow
-    s.stamp(58, 28, ["s"], E)              # nose
-    s.stamp(57, 27, ["L"], E)
-    s.stamp(52, 31, ["mm"], E)             # mouth: closed line
-    s.stamp(47, 28, ["L"], E)              # cheek light
+    # ---- near arm (in front) and fists ----------------------------------------------------------
+    P(ribbon([(17, 27), (14, 33), (15, 38)], [4.5, 4, 3.5], True), "under")
+    P(ribbon([(18, 26), (15, 31)], [5.5, 5]), "gi")
+    F = {"S": K("skin", 3), "s": K("skin", 2), "L": K("skin", 4)}
+    s.stamp(13, 38, [".LS.", "SSSs", "sSss", ".ss."], F)     # near fist
+    s.stamp(35, 37, [".LS.", "SSSs", "sSss", ".ss."], F)     # far fist
 
-    # ---- hair: swept crown, upward locks, headband, fringe ------------------------------------
-    s.part(blob([(42, 28), (40, 21), (42, 14), (47, 10), (54, 10), (59, 13), (61, 18), (57, 19), (50, 18), (45, 20), (44, 27)]),
-           "hair", radius=4, line=0, shine=True)
-    s.part(ribbon([(48, 13), (46, 10), (44, 9)], [5, 3, 1]), "hair", radius=2, line=0, shine=True)
-    s.part(ribbon([(53, 12), (55, 10), (57, 9)], [5, 3, 1]), "hair", radius=2, line=0, shine=True)
-    s.part(ribbon([(57, 14), (61, 12), (64, 12)], [4, 3, 1]), "hair", radius=2, line=0, shine=True)
-    s.part(ribbon([(42, 20), (50, 18), (59, 18)], [3, 3, 3]), "red", radius=1, line=0, shine=True)        # headband
-    s.part(blob([(39, 19), (43, 18), (44, 22), (40, 23)]), "red", radius=1, line=0)                         # knot
-    s.part(ribbon([(44, 19), (44, 23), (42, 27)], [4, 3, 1]), "hair", radius=2, line=0)                     # fringe
-    s.part(ribbon([(50, 18), (52, 21), (51, 25)], [4, 3, 1]), "hair", radius=2, line=0, shine=True)
-    s.part(ribbon([(55, 18), (58, 21), (59, 24)], [4, 3, 1]), "hair", radius=2, line=0, shine=True)
-    s.part(ribbon([(43, 21), (42, 27), (43, 32)], [4, 3, 1]), "hair", radius=2, line=0)                     # side lock
-    for a in ([(44, 13), (47, 12), (50, 12)], [(52, 11), (55, 12)]):
-        s.crease(a, "hair", dl=+2, hl=False)
-
-    # ---- near arm (in front): short sleeve, black under-sleeve, wrapped wrist, guard up -------------
-    s.part(ribbon([(40, 44), (38, 51), (39, 57)], [8, 7, 7], True), "under", radius=3, line=0)
-    s.part(ribbon([(39, 57), (43, 54), (47, 51)], [7, 6, 6], True), "under", radius=2, line=0)
-    s.part(ribbon([(41, 41), (38, 49)], [10, 9]), "gi", radius=3, line=0)
-    s.crease([(36, 47), (41, 49)], "gi", hl=False)
-    s.part(ribbon([(45, 52), (48, 50)], [7, 6]), "wrap", radius=2, line=0)
-    s.crease([(46, 50), (47, 53)], "wrap", hl=False)
-
-    # fists: bare, knuckles toward the opponent, thumb across the fingers
-    F = {"S": K("skin", 3), "s": K("skin", 2), "L": K("skin", 4), "k": K("skin", 1), "d": K("skin", 1)}
-    fist = [".sSSLL.",
-            "sSSkSLS",
-            "sSSSkkk",
-            "ssSSSLS",
-            "dssSkkk",
-            ".ddsss."]
-    s.stamp(70, 42, fist, F)    # far fist, leading
-    s.stamp(47, 46, fist, F)    # near fist, guarding the chin
-
-    s.clusters(passes=3)
-    return s.render()
+    s.clusters(passes=2)
+    return s.render(soft=False)
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     img = build()
     img.save(os.path.join(OUT, "fighter_01_idle.png"))
-    img.resize((pk.W * 4, pk.H * 4), Image.NEAREST).save(os.path.join(OUT, "fighter_01_idle_x4.png"))
+    img.resize((pk.W * 8, pk.H * 8), Image.NEAREST).save(os.path.join(OUT, "fighter_01_idle_x8.png"))
     a = np.array(img)
     bb = img.getbbox()
     print("fighter_01_idle.png", img.size, "colours:", len({tuple(c) for c in a.reshape(-1, 4) if c[3]}),

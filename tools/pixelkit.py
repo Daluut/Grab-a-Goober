@@ -204,7 +204,8 @@ class Sprite:
             fix = (self.pid > 0) & ~self.fixed & agree & (L != nb[0]) & (L > 0)
             self.lvl[fix] = nb[0][fix]
 
-    def render(self):
+    def render(self, soft=True):
+        """soft: lit-side outline uses the ramp's deep colour; False = solid dark outline all round"""
         rgb = PAL[self.rid, self.lvl]
         a = self.pid > 0
         img = np.zeros((H, W, 4), np.uint8)
@@ -217,7 +218,7 @@ class Sprite:
             ys, xs = np.nonzero(src)
             for y, x in zip(ys, xs):
                 r, l = self.rid[y - dy, x - dx], self.lvl[y - dy, x - dx]
-                k = 1 if (lit_side and l >= 4) else 0
+                k = 1 if (soft and lit_side and l >= 4) else 0
                 img[y, x, :3] = PAL[r, k]
                 img[y, x, 3] = 255
             done |= src
