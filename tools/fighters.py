@@ -303,28 +303,28 @@ def face(s, d, p, fx, fy):
         st(25, 20, ["K.K.K", ".K.K."])
         return
     if mood == "shut":
-        st(21, 15, ["KK..", "..KK"])
-        st(29, 15, ["..K", "KK."])
-        st(21, 11, ["..bb", "bb.."])                # brows pushed up in pain
-        st(29, 11, ["bb", "..b"])
+        st(22, 15, ["KK..", "..KK"])
+        st(28, 15, ["..K", "KK."])
+        st(22, 11, ["..bb", "bb.."])                # brows pushed up in pain
+        st(28, 11, ["bb", "..b"])
         st(27, 20, [".dd", "d.d", ".dd"])          # gritted
     else:
-        st(21, 13, ["KKKK",
+        st(22, 13, ["KKKK",
                     "WIhK",
                     "WIIK",
                     "WIIK",
                     ".ij."])                       # near eye: lash, white, iris with highlight, lighter base
-        st(29, 13, ["KKK",
+        st(28, 13, ["KKK",
                     "IhK",
                     "IIK",
                     "IIK",
                     "ij."])                        # far eye
         if d["face"] == "angry":
-            st(21, 11, ["bb..", "..bb"])           # steep, scowling brows
-            st(29, 11, [".bb", "b.."])
+            st(22, 11, ["bb..", "..bb"])           # steep, scowling brows
+            st(28, 11, [".bb", "b.."])
         else:
-            st(21, 11, ["bbb.", "...b"])           # confident, slightly lowered at the inner end
-            st(29, 11, [".bb", "b.."])
+            st(22, 11, ["bbb.", "...b"])           # confident, slightly lowered at the inner end
+            st(28, 11, [".bb", "b.."])
         if mood == "shout":
             st(27, 20, ["dd", "oo", "dd"])          # open mouth
         elif d["face"] == "angry":
@@ -332,10 +332,10 @@ def face(s, d, p, fx, fy):
         else:
             st(27, 21, ["ddL"])                      # confident half smile
     if d["fem"] and mood != "shut":
-        st(20, 13, ["K"])                            # lashes flick out at the outer corners
-        st(32, 13, ["K"])
-    st(32, 17, ["s", "s"])                           # nose
-    st(22, 18, ["L"])                                # cheek light
+        st(21, 13, ["K"])                            # lashes flick out at the outer corners
+        st(31, 13, ["K"])
+    st(31, 17, ["s", "s"])                           # nose
+    st(23, 18, ["L"])                                # cheek light
 
 def hair(P, Hd, trail, st, HP):
     if st == "bald":
