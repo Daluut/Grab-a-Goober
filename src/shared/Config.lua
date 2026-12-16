@@ -197,10 +197,10 @@ Config.Palettes = {
 		Color3.fromRGB(190, 110, 255), Color3.fromRGB(120, 255, 160), Color3.fromRGB(255, 255, 255),
 	},
 }
--- Hi-res layered character art (tools/character_art.py -> assets/characters/atlas_1..7.png).
--- Upload the 7 atlas images to Roblox and paste their ids here, in order. While any id is 0 the game
+-- Hi-res layered character art (tools/character_art.py -> assets/characters/atlas_1..2.png).
+-- Upload the 2 atlas images to Roblox and paste their ids here, in order. While any id is 0 the game
 -- draws the smaller code sprites instead.
-Config.CharacterArt = { Atlases = { 0, 0, 0, 0, 0, 0, 0 } }
+Config.CharacterArt = { Atlases = { 0, 0 } }
 Config.HairStyles = { "Spiky", "Wild", "Long", "Ponytail", "Short", "Topknot", "Mohawk", "Twintails", "Slick", "Afro", "Bob", "Bald" }
 Config.Builds = { "Standard", "Slim", "Broad" }
 Config.Bodies = { "Masculine", "Feminine", "Neutral" }

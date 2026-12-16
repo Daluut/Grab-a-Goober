@@ -7,8 +7,9 @@ Every body part, outfit, hairstyle, accessory and weapon is drawn for all 16 pos
 angles come from src/shared/Sprites.lua, re-solved for the taller body) and packed into atlas PNGs.
 Recolourable layers are greyscale: the game tints them with ImageColor3.
 
-Atlas layout: a frame is 64 x 100. A layer is a 512 x 200 block (8 poses per row, 2 rows);
-an atlas holds 2 x 5 blocks (1024 x 1000).
+Everything is drawn at 2x (a frame is 128 x 200 px, the hero is about 190 px tall). Head layers (face,
+eyes, hair, head accessories) are the same in every pose, so they are drawn once on a head canvas and
+the game moves them with the head. Every piece is cropped to its pixels and shelf-packed into 1024 atlases.
 
 Output:
   assets/characters/atlas_1.png ... atlas_N.png   (upload these to Roblox)
@@ -25,11 +26,11 @@ from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "assets", "characters")
-FW, FH = 64, 100
-COLS = 8                       # poses per row inside a layer block
-BW, BH = FW * COLS, FH * 2     # one layer block
-ATLAS_W, ATLAS_H = 1024, 1000
-PER_ATLAS = (ATLAS_W // BW) * (ATLAS_H // BH)
+FW, FH = 64, 100               # model units (body geometry); output pixels are SC times this
+SC = 2
+HCW, HCH = 64, 80              # head canvas (model units), head centre at (32, 24)
+ATLAS = 1024
+CUR = [FW * SC, FH * SC]       # size of the canvas being drawn (pixels)
 GROUND = 95
 HS = 1.15                      # head scale (anime proportions)
 
@@ -105,13 +106,58 @@ class Skel:
     def bp(self, pts):
         return [self.b(x, y) for x, y in pts]
 
+class HeadSkel:
+    """Head canvas: the head centre sits at (32, 24); b() maps rest-pose body coords onto it."""
+    H = (32, 24)
+    def h(self, x, y):
+        return (32 + x * HS, 24 + y * HS)
+    def hp(self, pts):
+        return [self.h(x, y) for x, y in pts]
+    def b(self, x, y):
+        return (x + 1, y + 10)
+    def bp(self, pts):
+        return [self.b(x, y) for x, y in pts]
+
 # ---------------------------------------------------------------- raster helpers
+class SD:
+    """ImageDraw that takes model units and draws at SC x."""
+    def __init__(self, d):
+        self.d = d
+    def _p(self, xy):
+        out = []
+        for v in xy:
+            if isinstance(v, (tuple, list)):
+                out.append((v[0] * SC, v[1] * SC))
+            else:
+                out.append(v * SC)
+        return out
+    def line(self, xy, fill=None, width=1):
+        self.d.line(self._p(xy), fill=fill, width=max(1, round(width * SC)))
+    def polygon(self, xy, fill=None):
+        self.d.polygon(self._p(xy), fill=fill)
+    def ellipse(self, box, fill=None, outline=None, width=1):
+        self.d.ellipse(self._p(box), fill=fill, outline=outline, width=max(1, round(width * SC)))
+    def rectangle(self, box, fill=None):
+        self.d.rectangle(self._p(box), fill=fill)
+    def rounded_rectangle(self, box, radius=0, fill=None):
+        self.d.rounded_rectangle(self._p(box), radius=radius * SC, fill=fill)
+    def point(self, xy, fill=None):
+        for (x, y) in xy:
+            self.d.rectangle([x * SC, y * SC, x * SC + SC - 1, y * SC + SC - 1], fill=fill)
+    def chord(self, box, start, end, fill=None):
+        self.d.chord(self._p(box), start, end, fill=fill)
+    def arc(self, box, start, end, fill=None, width=1):
+        self.d.arc(self._p(box), start, end, fill=fill, width=max(1, round(width * SC)))
+
 def blank():
-    return Image.new("L", (FW, FH), 0)
+    return Image.new("L", tuple(CUR), 0)
+
+def canvas():
+    return Image.new("RGBA", tuple(CUR), (0, 0, 0, 0))
 
 def shape(fn):
     im = blank()
-    fn(ImageDraw.Draw(im))
+    fn(SD(ImageDraw.Draw(im)))
     return np.array(im) > 0
 
 def seg(d, a, b, w):
@@ -131,7 +177,7 @@ def taper(d, a, b, w0, w1):
         d.ellipse([x - r + 0.5, y - r + 0.5, x + r - 0.5, y + r - 0.5], fill=255)
 
 def poly(d, pts):
-    d.polygon([(round(x), round(y)) for x, y in pts], fill=255)
+    d.polygon([(x, y) for x, y in pts], fill=255)
 
 def ell(d, cx, cy, rx, ry):
     d.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=255)
@@ -153,30 +199,36 @@ GREY = (225, 225, 225)
 class Layer:
     """RGBA canvas built from shaded parts. Light comes from the front-top (facing right)."""
     def __init__(self):
-        self.rgb = np.zeros((FH, FW, 3))
-        self.a = np.zeros((FH, FW), dtype=bool)
-        self.lines = np.zeros((FH, FW), dtype=bool)
+        self.rgb = np.zeros((CUR[1], CUR[0], 3))
+        self.a = np.zeros((CUR[1], CUR[0]), dtype=bool)
+        self.lines = np.zeros((CUR[1], CUR[0]), dtype=bool)
 
     def part(self, m, color=GREY, tone=1.0, shade=True, line=True):
         m = m & True
         if not m.any():
             return
         col = np.array(color, dtype=float) * tone
-        px = np.zeros((FH, FW, 3)) + col
+        px = np.zeros((CUR[1], CUR[0], 3)) + col
         if shade:
-            inner = m & shift(m, 1, 0) & shift(m, 2, 0) & shift(m, 3, 0)
-            band = m & ~inner                                  # back side, 3 px
-            deep = m & ~(shift(m, 1, 0))                       # back edge
-            bottom = m & ~shift(m, 0, -1)
-            top = m & ~shift(m, 0, 1)
-            front = m & ~shift(m, -1, 0)
-            px[band | bottom] = col * 0.74
-            px[deep] = col * 0.56
-            px[(top | front) & ~band] = np.minimum(col * 1.14, 255)
+            def inner(n, dx, dy):
+                r = m.copy()
+                for i in range(1, n + 1):
+                    r &= shift(m, dx * i, dy * i)
+                return r
+            deep = m & ~inner(1, 1, 0)                     # back edge
+            band = m & ~inner(4, 1, 0)                     # back side shadow
+            mid = m & ~inner(7, 1, 0) & ~band              # soft transition
+            bottom = m & ~inner(2, 0, -1)
+            top = m & ~inner(2, 0, 1)
+            front = m & ~inner(2, -1, 0)
+            px[mid] = col * 0.87
+            px[band | bottom] = col * 0.72
+            px[deep] = col * 0.55
+            px[(top | front) & ~band & ~mid] = np.minimum(col * 1.14, 255)
+        edge = m & ~(shift(m, 1, 0) & shift(m, -1, 0) & shift(m, 0, 1) & shift(m, 0, -1))
         if line:
-            edge = m & ~(shift(m, 1, 0) & shift(m, -1, 0) & shift(m, 0, 1) & shift(m, 0, -1))
             self.lines |= edge & self.a
-        self.lines[m & ~(m & ~(shift(m, 1, 0) & shift(m, -1, 0) & shift(m, 0, 1) & shift(m, 0, -1)))] = False
+        self.lines[m & ~edge] = False
         self.rgb[m] = px[m]
         self.a |= m
 
@@ -188,14 +240,14 @@ class Layer:
         m = m & self.a
         self.rgb[m] = self.rgb[m] * f
 
-    def image(self, outline=True):
+    def image(self, outline=True, line_f=0.5):
         rgb, a = self.rgb.copy(), self.a.copy()
-        rgb[self.lines & a] = rgb[self.lines & a] * 0.5
+        rgb[self.lines & a] = rgb[self.lines & a] * line_f
         if outline:
             ring = dilate(a) & ~a
             rgb[ring] = OUTLINE
             a = a | ring
-        img = np.zeros((FH, FW, 4), dtype=np.uint8)
+        img = np.zeros((CUR[1], CUR[0], 4), dtype=np.uint8)
         img[..., :3] = np.clip(rgb, 0, 255).astype(np.uint8)
         img[..., 3] = np.where(a, 255, 0)
         return Image.fromarray(img, "RGBA")
@@ -262,7 +314,7 @@ def L_skin(k):
     L.part(neck_mask(k), tone=0.82)
     L.part(torso_mask(k))
     L.part(head_mask(k))
-    L.shade_line(shape(lambda d: d.rectangle([*k.h(-1.5, 6), *k.h(2.5, 7)], fill=255)), 0.72)   # under-chin shadow
+    L.shade_line(shape(lambda d: d.rectangle([*k.h(-1.8, 9.6), *k.h(2.4, 11)], fill=255)), 0.72)   # shadow under the jaw
     L.shade_line(shape(lambda d: d.rectangle([*k.h(-4, 1), *k.h(-3, 3)], fill=255)), 0.75)      # ear
     return L.image()
 
@@ -344,8 +396,8 @@ def L_top(style):
 
 def L_trim(style):
     def build(k):
-        im = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
-        d = ImageDraw.Draw(im)
+        im = canvas()
+        d = SD(ImageDraw.Draw(im))
         G, R = GOLD + (255,), RUNE + (255,)
         if style == "Robe":
             for a, b in [((34, 30), (34, 54)), ((29.5, 31), (29, 54)), ((35, 54), (40, 76)), ((28, 54), (22, 76)),
@@ -391,11 +443,11 @@ def L_sleeveF(style):
 
 def L_cuff(style):
     def build(k):
-        im = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
+        im = canvas()
         up, low, th, cuff = SLEEVE[style]
         if not low or style == "Bodysuit":
             return im
-        d = ImageDraw.Draw(im)
+        d = SD(ImageDraw.Draw(im))
         _, j, e = k.L["fa"]
         dx, dy = e[0] - j[0], e[1] - j[1]
         n = math.hypot(dx, dy) or 1
@@ -456,60 +508,76 @@ def weapon(kind):
         return L.image()
     return build
 
-# ---------------------------------------------------------------- face (near eye on the left, far eye at the face edge)
+# ---------------------------------------------------------------- face (drawn in output pixels on the head canvas)
+# Near eye on the left (7 x 9 px), far eye at the face edge. Iris is drawn first (tinted), then the face
+# layer on top: lashes, whites, catch lights, brows, nose and mouth.
 WHITE = (255, 255, 255, 255)
-LASH = (24, 16, 32, 255)
-BROW = (70, 50, 50, 255)
+LASH = (26, 16, 34, 255)
+BROW = (84, 60, 62, 255)
+TOP = {"Round": 0, "Sharp": 2, "Sleepy": 3, "Determined": 1}
 
 def eyes(k):
-    nx, ny = k.h(0, 0)
-    nx, ny = k.h(0.6, -0.2)
-    return round(nx), round(ny)    # near eye top-left = (nx, ny); far eye at nx + 5
+    x, y = k.h(0.6, -0.2)
+    return round(x * SC), round(y * SC)
 
 def L_face(shape_name, blink=False):
     def build(k):
-        im = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
+        im = canvas()
         d = ImageDraw.Draw(im)
         x, y = eyes(k)
-        fx = x + 5
+        F = x + 10
         if blink:
-            d.line([(x - 1, y + 3), (x + 3, y + 3)], fill=LASH)
-            d.line([(fx, y + 3), (fx + 1, y + 3)], fill=LASH)
+            d.arc([x - 1, y + 1, x + 7, y + 10], 20, 160, fill=LASH, width=2)
+            d.line([(F - 1, y + 6), (F + 3, y + 6)], fill=LASH, width=1)
         else:
-            top = {"Round": 0, "Sharp": 1, "Sleepy": 2, "Determined": 1}[shape_name]
-            d.rectangle([x, y + top, x + 3, y + 5], fill=WHITE)
-            d.rectangle([fx, y + top, fx + 1, y + 5], fill=WHITE)
-            # upper lash, thick with a flick at the outer corner
-            d.line([(x - 1, y + top - 1), (x + 3, y + top - 1)], fill=LASH)
-            d.point([(x - 2, y + top)], fill=LASH)
-            d.line([(fx, y + top - 1), (fx + 2, y + top - 1)], fill=LASH)
+            t = TOP[shape_name]
+            d.line([(x, y + t + 2), (x, y + 10)], fill=WHITE)                 # whites at the corners
+            d.line([(x + 6, y + t + 2), (x + 6, y + 10)], fill=WHITE)
+            d.line([(F, y + t + 2), (F, y + 10)], fill=WHITE)
+            # thick upper lash with an outer flick, thin lower lash
+            d.line([(x - 1, y + t + 2), (x + 1, y + t + 1), (x + 5, y + t + 1), (x + 7, y + t + 2)], fill=LASH, width=2)
+            d.line([(x - 3, y + t + 4), (x - 1, y + t + 2)], fill=LASH, width=1)
+            d.line([(F - 1, y + t + 2), (F + 3, y + t + 1)], fill=LASH, width=2)
             if shape_name == "Sharp":
-                d.point([(x + 3, y + top - 2)], fill=LASH)
-            d.line([(x, y + 6), (x + 2, y + 6)], fill=(150, 90, 90, 255))       # lower lid
+                d.line([(x + 4, y + t), (x + 7, y + t - 1)], fill=LASH)
+            if shape_name == "Sleepy":
+                d.line([(x, y + t + 3), (x + 6, y + t + 3)], fill=(60, 40, 50, 255))
+            d.line([(x + 1, y + 11), (x + 5, y + 11)], fill=(160, 100, 110, 255))
+            # catch lights (white, so they sit above the tinted iris)
+            d.rectangle([x + 1, y + t + 3, x + 2, y + t + 4], fill=WHITE)
+            d.point([(x + 4, y + 9)], fill=WHITE)
+            d.point([(F + 1, y + t + 3)], fill=WHITE)
             if shape_name == "Determined":
-                d.line([(x - 1, y - 3), (x + 3, y - 1)], fill=BROW)
-                d.line([(fx, y - 1), (fx + 2, y - 2)], fill=BROW)
+                d.line([(x - 1, y - 5), (x + 6, y - 2)], fill=BROW, width=2)
+                d.line([(F, y - 2), (F + 3, y - 4)], fill=BROW, width=2)
             elif shape_name == "Sleepy":
-                d.line([(x - 1, y - 1), (x + 3, y - 1)], fill=BROW)
+                d.line([(x - 1, y - 2), (x + 6, y - 2)], fill=BROW)
+                d.line([(F, y - 2), (F + 3, y - 2)], fill=BROW)
+            elif shape_name == "Sharp":
+                d.line([(x - 1, y - 2), (x + 6, y - 4)], fill=BROW)
+                d.line([(F, y - 4), (F + 3, y - 4)], fill=BROW)
             else:
-                d.line([(x - 1, y - 3), (x + 3, y - 3)], fill=BROW)
-                d.line([(fx, y - 3), (fx + 1, y - 3)], fill=BROW)
-        d.point([(x + 7, y + 5)], fill=(200, 130, 110, 255))                      # nose tip
-        d.line([(x + 4, y + 8), (x + 5, y + 8)], fill=(140, 60, 70, 255))         # mouth
+                d.line([(x - 1, y - 3), (x + 2, y - 4), (x + 6, y - 3)], fill=BROW)
+                d.line([(F, y - 3), (F + 3, y - 4)], fill=BROW)
+        d.line([(x + 15, y + 11), (x + 15, y + 12)], fill=(205, 140, 120, 255))        # nose
+        d.line([(x + 9, y + 16), (x + 11, y + 16)], fill=(150, 70, 80, 255))          # mouth
+        d.point([(x + 10, y + 17)], fill=(200, 120, 120, 255))
         return im
     return build
 
 def L_iris(shape_name):
     def build(k):
-        im = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
+        im = canvas()
         d = ImageDraw.Draw(im)
         x, y = eyes(k)
-        top = {"Round": 0, "Sharp": 1, "Sleepy": 2, "Determined": 1}[shape_name]
-        d.rectangle([x + 1, y + top, x + 3, y + 5], fill=(150, 150, 150, 255))
-        d.rectangle([x + 1, y + top + 2, x + 3, y + 5], fill=(240, 240, 240, 255))
-        d.rectangle([x + 2, y + top + 1, x + 2, y + 4], fill=(30, 30, 40, 255))   # pupil
-        d.point([(x + 1, y + top)], fill=(255, 255, 255, 255))                    # catch light
-        d.rectangle([x + 5, y + top, x + 5, y + 5], fill=(200, 200, 200, 255))    # far iris
+        t = TOP[shape_name]
+        F = x + 10
+        d.rectangle([x + 1, y + t + 2, x + 5, y + 10], fill=(240, 240, 240, 255))      # light bottom
+        d.rectangle([x + 1, y + t + 2, x + 5, y + 8], fill=(185, 185, 185, 255))
+        d.rectangle([x + 1, y + t + 2, x + 5, y + t + 3], fill=(105, 105, 105, 255))  # shadow under the lash
+        d.rectangle([x + 2, y + t + 3, x + 4, y + 7], fill=(28, 28, 36, 255))        # pupil
+        d.rectangle([F + 1, y + t + 2, F + 2, y + 10], fill=(200, 200, 200, 255))
+        d.rectangle([F + 1, y + t + 2, F + 2, y + t + 3], fill=(105, 105, 105, 255))
         return im
     return build
 
@@ -517,35 +585,38 @@ MARK = (225, 30, 70, 255)
 
 def L_mark(name):
     def build(k):
-        im = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
+        im = canvas()
         d = ImageDraw.Draw(im)
         x, y = eyes(k)
         if name == "Scar":
-            d.line([(x - 1, y - 3), (x + 2, y + 8)], fill=(170, 80, 80, 255))
+            d.line([(x - 2, y - 6), (x + 4, y + 16)], fill=(175, 85, 85, 255), width=2)
         elif name == "Freckles":
-            for p in [(x, y + 7), (x + 2, y + 7), (x + 1, y + 8), (x + 6, y + 7)]:
-                d.point([p], fill=(170, 100, 70, 255))
+            for p in [(x, y + 13), (x + 3, y + 12), (x + 2, y + 15), (x + 12, y + 13), (x + 5, y + 14)]:
+                d.point([p], fill=(175, 105, 75, 255))
         elif name == "War Paint":
-            d.line([(x - 1, y + 7), (x + 3, y + 7)], fill=MARK)
-            d.line([(x - 1, y + 8), (x + 3, y + 8)], fill=MARK)
-            d.line([(x + 5, y + 7), (x + 6, y + 7)], fill=MARK)
+            d.rectangle([x - 1, y + 12, x + 6, y + 13], fill=MARK)
+            d.rectangle([x - 1, y + 15, x + 6, y + 16], fill=MARK)
+            d.rectangle([x + 11, y + 12, x + 13, y + 13], fill=MARK)
         elif name == "Blush":
-            d.line([(x, y + 6), (x + 2, y + 6)], fill=(240, 120, 140, 255))
-            d.point([(x + 6, y + 6)], fill=(240, 120, 140, 255))
+            for dx in (0, 2, 4):
+                d.line([(x + dx, y + 13), (x + dx + 1, y + 12)], fill=(240, 120, 140, 255))
+            d.line([(F2 := x + 12, y + 13), (F2 + 1, y + 12)], fill=(240, 120, 140, 255))
         elif name == "Bandage":
-            d.rectangle([x - 2, y + 6, x + 3, y + 8], fill=(240, 235, 220, 255))
-            d.line([(x - 2, y + 7), (x + 3, y + 7)], fill=(200, 190, 170, 255))
+            d.rectangle([x - 3, y + 11, x + 7, y + 16], fill=(242, 236, 222, 255))
+            d.line([(x - 3, y + 13), (x + 7, y + 14)], fill=(205, 195, 175, 255))
+            d.rectangle([x - 4, y + 10, x + 8, y + 17], outline=(120, 100, 90, 255))
         elif name == "Bloodline":
-            d.line([(x, y + 6), (x + 3, y + 6)], fill=MARK)
-            d.point([(x + 1, y + 7)], fill=MARK)
+            d.rectangle([x, y + 12, x + 6, y + 13], fill=MARK)
+            d.rectangle([x + 2, y + 14, x + 3, y + 15], fill=MARK)
         return im
     return build
 
 # ---------------------------------------------------------------- hair: each lock is its own shaded part, so locks read as strands
 FACE_WINDOW = [(-3.2, -2.5), (9, -4), (9, 12), (-3.2, 12)]
-CAP = ("ell", -0.5, -2, 8, 7.8)
+CAP = ("ell", -0.8, -2.6, 8.6, 8.4)
 
-BANGS = [[(-3, -8), (1.5, -8), (-0.5, -0.5)], [(1, -8), (5, -8), (3.8, 0)], [(4, -8), (8.5, -6), (7, -1.5)], [(6.5, -6), (8.8, -2), (8.6, 2)]]
+BANGS = [[(-5, -9), (-1, -10), (-2.4, -1), (-4, 1)], [(-2, -9.5), (2, -10), (1, 0.2), (-0.4, 1.2)],
+         [(1, -9.5), (5, -9.5), (4.2, 1), (3.6, 2.4)], [(4, -9), (8, -7.5), (6.6, -1.4)], [(6.5, -7.5), (9.2, -3), (9, 2.5), (8.1, 1)]]
 SIDE_LOCK = [[(-5.2, -3), (-2.6, -3), (-2.2, 9), (-4.6, 8)]]
 
 HAIR_FRONT = {
@@ -561,7 +632,8 @@ HAIR_FRONT = {
     "Twintails": [CAP] + BANGS + [("ell", -7, -5, 2.2, 2.2)],
     "Slick": [CAP, [(-6, -7), (-7, -1), (-15, -3)], [(2, -9), (8, -6), (4, -6)]],
     "Afro": [("ell", -0.5, -3, 9.5, 9)],
-    "Bob": [CAP] + BANGS + SIDE_LOCK + [[(-8.5, -3), (-4, -4), (-3.5, 9), (-6, 10), (-9, 7.5)], [(-8, -6), (-4.5, -7), (-5.8, 10)]],
+    "Bob": [CAP, [(-9.4, -4), (-4, -5), (-3.6, 9), (-6, 10.6), (-10, 8.6)], [(-8.6, -7), (-4.6, -8), (-6, 10.4)],
+            [(-6, -9), (-2, -10.5), (-4.4, 4)]] + BANGS + SIDE_LOCK,
 }
 HAIR_BACK = {
     "Long": [[(-8.5, -4), (-1, -4), (1, 32), (-6, 34), (-11, 30)], [(-6, -4), (-1, -4), (-3, 30)]],
@@ -569,7 +641,7 @@ HAIR_BACK = {
     "Twintails": [[(-9, -6), (-5, -5), (-9, 26), (-14, 22)], [(0, -8), (3, -8), (-2, 24), (-5, 22)]],
     "Afro": [("ell", -2, -4, 12.5, 11.5)],
     "Wild": [[(-9, 2), (-4, 2), (-13, 16)], [(-7, 3), (-2, 5), (-6, 17)]],
-    "Bob": [[(-9, -3), (-3, -3), (-4, 11), (-9, 9)]],
+    "Bob": [[(-10, -4), (-3, -4), (-3.4, 11), (-7, 12), (-11, 9.5)]],
 }
 
 def lock_mask(k, lk):
@@ -590,9 +662,11 @@ def hair_front(style):
                 m = m & ~window
             L.part(m, tone=0.96 if i % 2 else 1.0)
         if locks and locks[0] is CAP:   # glossy highlight band across the crown
-            band = shape(lambda d: d.arc([*k.h(-7, -9), *k.h(6, 2)], 200, 290, fill=255, width=1))
+            band = shape(lambda d: d.arc([*k.h(-7.5, -9.5), *k.h(6.5, 3)], 195, 295, fill=255, width=1))
             L.detail(band, (255, 255, 255))
-        return L.image()
+            for (a, b) in [((-6, -6), (-5, -3)), ((-2, -8), (-1.5, -5)), ((3, -8), (3.5, -5))]:   # shine streaks
+                L.detail(shape(lambda d: d.line([k.h(*a), k.h(*b)], fill=255, width=0.5)), (255, 255, 255))
+        return L.image(line_f=0.7)
     return build
 
 def hair_back(style):
@@ -651,13 +725,18 @@ def race_layer(race, front):
 
 def L_aura(k):
     m = torso_mask(k) | head_mask(k) | leg_mask(k, "fl") | leg_mask(k, "bl") | arm_mask(k, "fa") | arm_mask(k, "ba")
-    outer = dilate(m, 4) & ~dilate(m, 2)
-    inner = dilate(m, 2) & ~m
+    outer = dilate(m, 8) & ~dilate(m, 4)
+    inner = dilate(m, 4) & ~m
     flames = shape(lambda d: [poly(d, k.hp(f)) for f in ([(-6, -6), (-2, -8), (-6, -18)], [(-1, -8), (3, -8), (1, -21)], [(3, -7), (7, -5), (9, -15)])]) & ~m
-    img = np.zeros((FH, FW, 4), dtype=np.uint8)
+    img = np.zeros((CUR[1], CUR[0], 4), dtype=np.uint8)
     img[outer | flames] = (190, 190, 190, 150)
     img[inner] = (255, 255, 255, 210)
     return Image.fromarray(img, "RGBA")
+
+HEAD_LAYERS = ("HairBack.", "RaceBack.", "Face.", "Iris.", "Mark.", "Hair.", "RaceFront.", "Acc.Headband", "Acc.Mask", "Acc.Scarf")
+
+def is_head(key):
+    return key.startswith(HEAD_LAYERS)
 
 # ---------------------------------------------------------------- layer table: key -> (builder, tint)
 # tint: the colour the game multiplies by (Skin, Hair, Eye, Outfit, Legs, Accent, Acc, Aura) or None (as drawn).
@@ -675,8 +754,8 @@ LAYERS += [("Skin", L_skin, "Skin"), ("Legs", L_legs, "Legs"), ("Boots", L_boots
 LAYERS += [(f"Top.{c}", L_top(c), "Outfit") for c in CLOTHES]
 LAYERS += [(f"Trim.{c}", L_trim(c), None) for c in CLOTHES]
 LAYERS += [("Belt", L_belt, "Accent")]
-LAYERS += [(f"Face.{e}", L_face(e), None) for e in EYES] + [("Face.Blink", L_face("Round", True), None)]
 LAYERS += [(f"Iris.{e}", L_iris(e), "Eye") for e in EYES]
+LAYERS += [(f"Face.{e}", L_face(e), None) for e in EYES] + [("Face.Blink", L_face("Round", True), None)]
 LAYERS += [(f"Mark.{m}", L_mark(m), None) for m in MARKS]
 LAYERS += [(f"Hair.{h}", hair_front(h), "Hair") for h in HAIR]
 LAYERS += [("RaceFront.Demonborn", race_layer("Demonborn", True), None)]
@@ -687,29 +766,73 @@ LAYERS += [("Gloves", L_gloves, "Acc"), ("Gauntlets", L_gauntlet, None)]
 LAYERS += [(f"Weapon.{w}", weapon(w), None) for w in ["Sword", "Staff", "Spear"]]
 LAYERS += [(f"Acc.{a}", acc_layer(a), "Acc") for a in ["Headband", "Scarf", "ShoulderPads", "Mask"]]
 
+def crop(img):
+    a = np.array(img)[..., 3]
+    ys, xs = np.nonzero(a)
+    if len(xs) == 0:
+        return None
+    x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+    return img.crop((x0, y0, x1, y1)), int(x0), int(y0)
+
+def head_pos(k):
+    """top-left of the head canvas in frame pixels for a pose"""
+    return int(round(k.H[0] * SC - HeadSkel.H[0] * SC)), int(round(k.H[1] * SC - HeadSkel.H[1] * SC))
+
+def render_all():
+    skels = [Skel(POSES[p]) for p in ORDER]
+    head = HeadSkel()
+    pieces = {}   # key -> list (16 entries, or 1 for head layers) of (img, ox, oy) or None
+    for key, fn, _ in LAYERS:
+        if is_head(key):
+            CUR[:] = [HCW * SC, HCH * SC]
+            pieces[key] = [crop(fn(head))]
+        else:
+            CUR[:] = [FW * SC, FH * SC]
+            pieces[key] = [crop(fn(k)) for k in skels]
+    CUR[:] = [FW * SC, FH * SC]
+    return pieces, [head_pos(k) for k in skels]
+
+def pack(pieces):
+    items = []
+    for key, lst in pieces.items():
+        for i, pc in enumerate(lst):
+            if pc:
+                items.append((key, i, pc))
+    items.sort(key=lambda it: (-it[2][0].height, -it[2][0].width))
+    atlases, place = [], {}
+    x = y = rowh = 0
+    for key, i, (img, ox, oy) in items:
+        w, h = img.width, img.height
+        if not atlases or x + w > ATLAS:
+            x, y, rowh = 0, y + rowh + 1, 0
+        if not atlases or y + h > ATLAS:
+            atlases.append(Image.new("RGBA", (ATLAS, ATLAS), (0, 0, 0, 0)))
+            x = y = rowh = 0
+        atlases[-1].alpha_composite(img, (x, y))
+        place[(key, i)] = (len(atlases), x, y, w, h, ox, oy)
+        x += w + 1
+        rowh = max(rowh, h)
+    return atlases, place
+
 def main():
     os.makedirs(OUT, exist_ok=True)
-    skels = [Skel(POSES[p]) for p in ORDER]
-    blocks = {}
-    for key, fn, _ in LAYERS:
-        blk = Image.new("RGBA", (BW, BH), (0, 0, 0, 0))
-        for i, k in enumerate(skels):
-            blk.alpha_composite(fn(k), ((i % COLS) * FW, (i // COLS) * FH))
-        blocks[key] = blk
-    n = (len(LAYERS) + PER_ATLAS - 1) // PER_ATLAS
-    atlases = [Image.new("RGBA", (ATLAS_W, ATLAS_H), (0, 0, 0, 0)) for _ in range(n)]
-    per_row = ATLAS_W // BW
+    pieces, heads = render_all()
+    atlases, place = pack(pieces)
     lua = ["-- Generated by tools/character_art.py - do not edit by hand.",
-           "-- Layer -> { atlas index, block x, block y, tint }. Pose i (0-based, Poses order) of a layer is the",
-           "-- FrameW x FrameH frame at block + ((i % PerRow) * FrameW, (i // PerRow) * FrameH).",
-           "return {", f"\tFrameW = {FW}, FrameH = {FH}, PerRow = {COLS}, Atlases = {n},",
-           "\tPoses = { " + ", ".join(f'"{p}"' for p in ORDER) + " },", "\tLayers = {"]
-    for i, (key, _, tint) in enumerate(LAYERS):
-        a, slot = i // PER_ATLAS, i % PER_ATLAS
-        x0, y0 = (slot % per_row) * BW, (slot // per_row) * BH
-        atlases[a].alpha_composite(blocks[key], (x0, y0))
-        t = f'"{tint}"' if tint else "nil"
-        lua.append(f'\t\t["{key}"] = {{ {a + 1}, {x0}, {y0}, {t} }},')
+           "-- Each frame is { atlas, x, y, w, h, offsetX, offsetY } in pixels; false = nothing drawn in that pose.",
+           "-- Body layers have one frame per pose (Poses order) placed in the FrameW x FrameH frame.",
+           "-- Head layers (Head = true) have one frame, placed relative to HeadPos[pose] (the head canvas corner).",
+           "return {", f"\tFrameW = {FW * SC}, FrameH = {FH * SC}, Atlases = {len(atlases)},",
+           "\tPoses = { " + ", ".join(f'"{p}"' for p in ORDER) + " },",
+           "\tHeadPos = { " + ", ".join(f"{{ {x}, {y} }}" for x, y in heads) + " },", "\tLayers = {"]
+    fr = lambda t: "{ " + ", ".join(str(v) for v in t) + " }" if t else "false"
+    for key, _, tint in LAYERS:
+        t = f'Tint = "{tint}", ' if tint else ""
+        if is_head(key):
+            lua.append(f'\t\t["{key}"] = {{ {t}Head = true, F = {fr(place.get((key, 0)))} }},')
+        else:
+            frames = ", ".join(fr(place.get((key, i))) for i in range(len(ORDER)))
+            lua.append(f'\t\t["{key}"] = {{ {t}F = {{ {frames} }} }},')
     lua += ["\t},", "}", ""]
     for f in os.listdir(OUT):
         if f.startswith("atlas_"):
@@ -717,57 +840,61 @@ def main():
     for i, im in enumerate(atlases):
         im.save(os.path.join(OUT, f"atlas_{i + 1}.png"))
     open(os.path.join(ROOT, "src", "shared", "CharArtMap.lua"), "w", encoding="utf-8", newline="\n").write("\n".join(lua))
-    preview(blocks)
-    print(f"{len(LAYERS)} layers -> {n} atlases in {OUT}")
+    preview(atlases, place, heads)
+    print(f"{len(LAYERS)} layers -> {len(atlases)} atlases in {OUT}")
 
 # ---------------------------------------------------------------- preview: tint + stack like the game does
 SERA = dict(Skin=(255, 224, 189), Hair=(232, 232, 245), Eye=(60, 120, 255), Outfit=(98, 60, 150), Legs=(40, 40, 48),
             Accent=(120, 75, 45), Acc=(200, 30, 40), GlovesTint="Accent",
-            layers=["HairBack.Bob", "Skin", "Legs", "Boots", "Top.Robe", "Trim.Robe", "Belt", "Face.Round", "Iris.Round",
+            layers=["HairBack.Bob", "Skin", "Legs", "Boots", "Top.Robe", "Trim.Robe", "Belt", "Iris.Round", "Face.Round",
                     "Hair.Bob", "ArmFront", "Sleeve.Robe", "Cuff.Robe", "Gloves", "Weapon.Sword", "Acc.Scarf"])
 SAMPLES = [
     SERA,
     dict(Skin=(241, 194, 150), Hair=(30, 30, 38), Eye=(220, 40, 40), Outfit=(255, 130, 30), Legs=(40, 70, 170), Accent=(40, 40, 48), Acc=(200, 30, 40),
-         layers=["HairBack.Wild", "Skin", "Legs", "Boots", "Top.Gi", "Trim.Gi", "Belt", "Face.Determined", "Iris.Determined", "Hair.Wild", "ArmFront", "Sleeve.Gi", "Acc.Headband"]),
+         layers=["HairBack.Wild", "Skin", "Legs", "Boots", "Top.Gi", "Trim.Gi", "Belt", "Iris.Determined", "Face.Determined", "Hair.Wild", "ArmFront", "Sleeve.Gi", "Acc.Headband"]),
     dict(Skin=(255, 224, 189), Hair=(255, 120, 200), Eye=(170, 80, 255), Outfit=(240, 240, 240), Legs=(40, 40, 48), Accent=(120, 75, 45), Acc=(240, 200, 60),
-         layers=["HairBack.Twintails", "RaceBack.Celestial", "Skin", "Legs", "Boots", "Top.Jacket", "Trim.Jacket", "Belt", "Face.Round", "Iris.Round", "Mark.Blush", "Hair.Twintails", "ArmFront", "Sleeve.Jacket", "Cuff.Jacket", "Weapon.Staff"]),
+         layers=["HairBack.Twintails", "RaceBack.Celestial", "Skin", "Legs", "Boots", "Top.Jacket", "Trim.Jacket", "Belt", "Iris.Round", "Face.Round", "Mark.Blush", "Hair.Twintails", "ArmFront", "Sleeve.Jacket", "Cuff.Jacket", "Weapon.Staff"]),
     dict(Skin=(141, 85, 52), Hair=(250, 250, 255), Eye=(220, 40, 40), Outfit=(40, 40, 48), Legs=(40, 40, 48), Accent=(200, 30, 40), Acc=(200, 30, 40),
-         layers=["Acc.Cape", "HairBack.Long", "Skin", "Legs", "Boots", "Top.Bodysuit", "Trim.Bodysuit", "Belt", "Face.Sharp", "Iris.Sharp", "Mark.Scar", "Hair.Long", "RaceFront.Demonborn", "ArmFront", "Sleeve.Bodysuit", "Gauntlets"]),
+         layers=["Acc.Cape", "HairBack.Long", "Skin", "Legs", "Boots", "Top.Bodysuit", "Trim.Bodysuit", "Belt", "Iris.Sharp", "Face.Sharp", "Mark.Scar", "Hair.Long", "RaceFront.Demonborn", "ArmFront", "Sleeve.Bodysuit", "Gauntlets"]),
 ]
 
-def frame(blocks, key, pi):
-    x, y = (pi % COLS) * FW, (pi // COLS) * FH
-    return blocks[key].crop((x, y, x + FW, y + FH))
-
-def preview(blocks):
+def compose(atlases, place, heads, sample, pose, scale_bg=(26, 22, 48, 255)):
     tints = {k: t for k, _, t in LAYERS}
-    show = ["idle1", "run1", "punch1", "kick", "heavy", "cast", "block", "dash"]
-    out = Image.new("RGBA", (FW * len(show), FH * len(SAMPLES)), (26, 22, 48, 255))
-    for si, s in enumerate(SAMPLES):
-        for ci, pose in enumerate(show):
-            pi = ORDER.index(pose)
-            for key in s["layers"]:
-                fr = frame(blocks, key, pi)
-                tint = tints[key]
-                if key == "Gloves" and s.get("GlovesTint"):
-                    tint = s["GlovesTint"]
-                if tint:
-                    arr = np.array(fr).astype(float)
-                    arr[..., :3] *= np.array(s[tint]) / 255
-                    fr = Image.fromarray(arr.astype(np.uint8), "RGBA")
-                out.alpha_composite(fr, (ci * FW, si * FH))
-    out.resize((out.width * 3, out.height * 3), Image.NEAREST).save(os.path.join(OUT, "preview.png"))
-    # a big single-figure render next to the key art
-    big = Image.new("RGBA", (FW, FH), (26, 22, 48, 255))
-    for key in SERA["layers"]:
-        fr = frame(blocks, key, ORDER.index("idle1"))
-        tint = "Accent" if key == "Gloves" else tints[key]
+    pi = ORDER.index(pose)
+    out = Image.new("RGBA", (FW * SC, FH * SC), scale_bg)
+    for key in sample["layers"]:
+        head = is_head(key)
+        rec = place.get((key, 0 if head else pi))
+        if not rec:
+            continue
+        a, x, y, w, h, ox, oy = rec
+        img = atlases[a - 1].crop((x, y, x + w, y + h))
+        tint = tints[key]
+        if key == "Gloves" and sample.get("GlovesTint"):
+            tint = sample["GlovesTint"]
         if tint:
-            arr = np.array(fr).astype(float)
-            arr[..., :3] *= np.array(SERA[tint]) / 255
-            fr = Image.fromarray(arr.astype(np.uint8), "RGBA")
-        big.alpha_composite(fr)
-    big.resize((FW * 6, FH * 6), Image.NEAREST).save(os.path.join(OUT, "preview_sera.png"))
+            arr = np.array(img).astype(float)
+            arr[..., :3] *= np.array(sample[tint]) / 255
+            img = Image.fromarray(arr.astype(np.uint8), "RGBA")
+        if head:
+            ox, oy = ox + heads[pi][0], oy + heads[pi][1]
+        layer = Image.new("RGBA", out.size, (0, 0, 0, 0))
+        layer.paste(img, (ox, oy))
+        out.alpha_composite(layer)
+    return out
+
+def preview(atlases, place, heads):
+    show = ["idle1", "run1", "punch1", "kick", "heavy", "cast", "block", "dash"]
+    w, h = FW * SC, FH * SC
+    out = Image.new("RGBA", (w * len(show), h * len(SAMPLES)), (26, 22, 48, 255))
+    for si, smp in enumerate(SAMPLES):
+        for ci, pose in enumerate(show):
+            out.alpha_composite(compose(atlases, place, heads, smp, pose), (ci * w, si * h))
+    out.resize((out.width * 3 // 2, out.height * 3 // 2), Image.NEAREST).save(os.path.join(OUT, "preview.png"))
+    big = compose(atlases, place, heads, SERA, "idle1")
+    big.resize((w * 3, h * 3), Image.NEAREST).save(os.path.join(OUT, "preview_sera.png"))
+    face = big.crop((30, 4, 100, 64))
+    face.resize((70 * 7, 60 * 7), Image.NEAREST).save(os.path.join(OUT, "preview_face.png"))
 
 if __name__ == "__main__":
     main()

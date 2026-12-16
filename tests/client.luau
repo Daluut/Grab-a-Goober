@@ -573,13 +573,15 @@ do
 	end
 	check(missing == 0, "every look maps to art layers (" .. missing .. " missing)")
 	local saved = Config.CharacterArt.Atlases
-	Config.CharacterArt.Atlases = { 11, 12, 13, 14, 15, 16, 17 }
+	Config.CharacterArt.Atlases = { 11, 12 }
 	local holder = E.__inst("Frame")
 	local look = Config.DefaultAppearance
 	local opts = Sprites.Options(Config, look, "Demonborn")
 	CharArt.Paint(holder, Sprites.Colors(Config, look), opts, "punch1", true, { Aura = Color3.new(1, 0, 0), Tint = Color3.new(1, 1, 1), TintAmount = 0.75 })
 	local layers, flipped = 0, 0
-	for _, c in ipairs(holder:GetChildren()) do
+	local root = holder:FindFirstChild("ArtRoot")
+	check(root ~= nil, "art layers live in an aspect-locked ArtRoot")
+	for _, c in ipairs(root:GetChildren()) do
 		if c.ClassName == "ImageLabel" and c.Visible then
 			layers += 1
 			if c.ImageRectSize.X < 0 then
@@ -589,13 +591,16 @@ do
 	end
 	check(layers >= 10 and flipped == layers, "layered art draws mirrored image layers (" .. layers .. ")")
 	CharArt.Paint(holder, Sprites.Colors(Config, look), Sprites.Options(Config, look, "Human"), "idle1", false)
-	local visible = 0
-	for _, c in ipairs(holder:GetChildren()) do
-		if c.Visible then
-			visible += 1
+	local visible, total = 0, 0
+	for _, c in ipairs(root:GetChildren()) do
+		if c.ClassName == "ImageLabel" then
+			total += 1
+			if c.Visible then
+				visible += 1
+			end
 		end
 	end
-	check(visible < layers and #holder:GetChildren() == layers, "art layers are pooled and reused")
+	check(visible < layers and total == layers, "art layers are pooled and reused")
 	Config.CharacterArt.Atlases = saved
 end
 end)
