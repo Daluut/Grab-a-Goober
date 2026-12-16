@@ -311,6 +311,15 @@ E.__STEP(0.1)
 check(prof().SeenIntro == true, "intro marked as seen")
 -- training: prompt -> session token -> too-fast end rejected -> real session gives points
 local hub = E.workspace.Worlds.Nexus
+-- painted backdrops: every world names a theme that exists; the block scenery stays until its image id is set
+local badBackdrop = 0
+for _, w in ipairs(Config.Worlds) do
+	if w.Kind ~= "soon" and (w.Backdrop == nil or Config.Backdrops[w.Backdrop] == nil) then
+		badBackdrop += 1
+	end
+end
+check(badBackdrop == 0, "every world has a painted backdrop theme")
+check(hub:FindFirstChild("Backdrop") == nil and hub:FindFirstChild("GroundArt") ~= nil, "block scenery stays while the backdrop id is 0")
 local station = hub:FindFirstChild("Station_STR")
 check(station ~= nil, "STR training station built")
 local function startTraining(stat)

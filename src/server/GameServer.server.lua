@@ -381,7 +381,50 @@ local function makePortal(folder, x, targetId)
 	end
 end
 
+-- painted parallax backdrop: each band of the theme's image on its own plane behind the lane, tiled along the world.
+-- Returns false (and builds nothing) while the theme's image id is not set.
+local function buildBackdrop(folder, w, x0, x1)
+	local id = w.Backdrop and Config.Backdrops[w.Backdrop]
+	if type(id) ~= "number" or id <= 0 then
+		return false
+	end
+	local holder = Instance.new("Folder")
+	holder.Name = "Backdrop"
+	holder.Parent = folder
+	local tanHalf = math.tan(math.rad(Config.Camera.FieldOfView / 2))
+	for _, b in ipairs(Config.BackdropBands) do
+		local rw, rh = b.Rect[3], b.Rect[4]
+		local tileW = b.H * rw / rh
+		-- the camera sees further sideways the deeper the plane is (2.2 = widest screens)
+		local margin = (Config.Camera.Distance - b.Z) * tanHalf * 2.2 + 10
+		local n = math.ceil((x1 - x0 + margin * 2) / tileW)
+		local width = n * tileW
+		local plane = part({ Name = "Backdrop_" .. b.Name, Size = Vector3.new(width, b.H, 0.2), Position = Vector3.new((x0 + x1) / 2, b.Y + b.H / 2, b.Z), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false, Parent = holder })
+		local sg = Instance.new("SurfaceGui")
+		sg.Face = Enum.NormalId.Back -- the +Z face, toward the camera
+		sg.LightInfluence = 0
+		sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		sg.PixelsPerStud = rh / b.H
+		sg.Parent = plane
+		for i = 0, n - 1 do
+			local img = Instance.new("ImageLabel")
+			img.BackgroundTransparency = 1
+			img.Size = UDim2.new(1 / n, 1, 1, 0) -- 1 px overlap hides seams
+			img.Position = UDim2.fromScale(i / n, 0)
+			img.Image = "rbxassetid://" .. id
+			img.ImageRectOffset = Vector2.new(b.Rect[1], b.Rect[2])
+			img.ImageRectSize = Vector2.new(rw, rh)
+			img.ResampleMode = Enum.ResamplerMode.Pixelated
+			img.Parent = sg
+		end
+	end
+	return true
+end
+
 local function buildScenery(folder, w, x0, x1)
+	if buildBackdrop(folder, w, x0, x1) then
+		return
+	end
 	local rng = Random.new(#w.Id * 97 + WorldIndex[w.Id])
 	-- flat sky backdrop (unlit so it reads as a 2D background)
 	local sky = part({ Name = "Sky", Size = Vector3.new(x1 - x0 + 600, 400, 1), Position = Vector3.new((x0 + x1) / 2, 80, -260), CanCollide = false, Parent = folder })
@@ -483,6 +526,11 @@ local function buildWorld(w)
 		part({ Size = Vector3.new(wd * 0.5, 4, 1), Position = Vector3.new(cx - wd * 0.1, cy + 4, -150), Color = cloudColor, CanCollide = false, Parent = cloud })
 		part({ Size = Vector3.new(wd, 1, 1.1), Position = Vector3.new(cx, cy - 2, -149.9), Color = shade(cloudColor, 0.85), CanCollide = false, Parent = cloud })
 		cloud.Parent = clouds
+	end
+	local paintedId = w.Backdrop and Config.Backdrops[w.Backdrop]
+	if type(paintedId) == "number" and paintedId > 0 then
+		decor:Destroy() -- the painted backdrop has its own ground face and clouds
+		clouds:Destroy()
 	end
 	-- invisible walls + a plane-keeper so nobody drifts off the 2D lane
 	part({ Name = "WallL", Size = Vector3.new(2, 200, 40), Position = Vector3.new(x0 - 1, 100, 0), Transparency = 1, Parent = folder })

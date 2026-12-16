@@ -213,6 +213,17 @@ Config.FighterArt = {
 	Layers = { 0, 0, 0, 0, 0, 0, 0, 0 },
 }
 -- the hairstyles the player can pick (each has a drawn layer in tools/fighters.py); NPC looks may name older styles
+-- Painted parallax backdrops (tools/backdrops.py -> assets/backdrops/<theme>.png). Import each image and paste its id.
+-- A world uses Backdrop = "<theme>"; while the id is 0 that world keeps the older block scenery.
+Config.Backdrops = { Dusk = 0, Night = 0, Wall = 0 }
+-- where each band of a backdrop image sits: Rect = { x, y, w, h } on the 1024 x 1024 image; Z = depth behind the lane,
+-- Y = bottom edge, H = height in studs (the width per tile follows the image aspect)
+Config.BackdropBands = {
+	{ Name = "Far", Rect = { 0, 0, 1024, 512 }, Z = -300, Y = -40, H = 180 },
+	{ Name = "Mid", Rect = { 0, 512, 1024, 256 }, Z = -140, Y = -14, H = 60 },
+	{ Name = "Near", Rect = { 0, 768, 1024, 128 }, Z = -55, Y = -3, H = 18 },
+	{ Name = "Ground", Rect = { 0, 896, 1024, 128 }, Z = 8.3, Y = -12, H = 12 }, -- the front face of the walkway
+}
 Config.HairStyles = { "Spiky", "Short", "Wild", "Long", "Ponytail", "Topknot", "Bald" }
 Config.Builds = { "Standard", "Slim", "Broad" }
 Config.Bodies = { "Male", "Female" }
@@ -609,7 +620,7 @@ Config.RivalChance = 0.015 -- per kill, scales to the player's own level
 ----------------------------------------------------------------
 Config.Worlds = {
 	{
-		Id = "Nexus", Name = "Nexus Plaza", Kind = "hub", Level = 1, Length = 260,
+		Id = "Nexus", Name = "Nexus Plaza", Kind = "hub", Level = 1, Length = 260, Backdrop = "Wall",
 		Sky = Color3.fromRGB(40, 30, 80), Ground = Color3.fromRGB(70, 70, 110), Top = Color3.fromRGB(120, 120, 180), Accent = Color3.fromRGB(120, 255, 230),
 		Spawns = { { Enemy = "TrainingDummy", X = -116, Count = 2, Spread = 6 } },
 		NPCs = {
@@ -619,7 +630,7 @@ Config.Worlds = {
 		Leaderboard = { X = -14 },
 	},
 	{
-		Id = "Dragonfist", Name = "Dragonfist Valley", Kind = "field", Level = 1, Length = 900,
+		Id = "Dragonfist", Name = "Dragonfist Valley", Kind = "field", Level = 1, Length = 900, Backdrop = "Dusk",
 		Sky = Color3.fromRGB(120, 190, 255), Ground = Color3.fromRGB(120, 80, 50), Top = Color3.fromRGB(90, 190, 80), Accent = Color3.fromRGB(255, 150, 60),
 		Spawns = {
 			{ Enemy = "Thug", X = 120, Count = 4 }, { Enemy = "Bandit", X = 260, Count = 4 },
@@ -632,7 +643,7 @@ Config.Worlds = {
 		},
 	},
 	{
-		Id = "Mistwood", Name = "Shinobi Mistwood", Kind = "field", Level = 12, Length = 1000,
+		Id = "Mistwood", Name = "Shinobi Mistwood", Kind = "field", Level = 12, Length = 1000, Backdrop = "Night",
 		Sky = Color3.fromRGB(70, 90, 100), Ground = Color3.fromRGB(50, 50, 45), Top = Color3.fromRGB(40, 110, 70), Accent = Color3.fromRGB(150, 230, 255),
 		RequiresQuest = "Q_BanditKing",
 		Spawns = {
@@ -643,12 +654,12 @@ Config.Worlds = {
 		NPCs = { { Id = "Kasumi", Name = "Kasumi of the Leafless Tree", X = 20, Look = look("Long", 1, 1, 4, 9, 4, 4) } },
 	},
 	{
-		Id = "Colosseum", Name = "Multiverse Colosseum", Kind = "arena", Level = 5, Length = 160,
+		Id = "Colosseum", Name = "Multiverse Colosseum", Kind = "arena", Level = 5, Length = 160, Backdrop = "Wall",
 		Sky = Color3.fromRGB(255, 160, 90), Ground = Color3.fromRGB(150, 120, 90), Top = Color3.fromRGB(220, 200, 150), Accent = Color3.fromRGB(255, 80, 80),
 		Spawns = {}, NPCs = {},
 	},
 	{
-		Id = "Rift", Name = "The Fracture (Raid)", Kind = "raid", Level = 22, Length = 200,
+		Id = "Rift", Name = "The Fracture (Raid)", Kind = "raid", Level = 22, Length = 200, Backdrop = "Night",
 		Sky = Color3.fromRGB(20, 0, 30), Ground = Color3.fromRGB(40, 20, 50), Top = Color3.fromRGB(140, 40, 200), Accent = Color3.fromRGB(255, 60, 200),
 		Spawns = {}, NPCs = {},
 		Boss = { Enemy = "RiftTyrant", X = 130, Respawn = 60 },

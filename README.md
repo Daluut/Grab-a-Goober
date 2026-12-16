@@ -48,6 +48,15 @@ Until all 8 are set every player is drawn as Fighter 01 with no customisation.
 `assets/characters/lineup.png` shows every character, `fighter_01.gif` the player's animations. To change a design or
 an animation, edit `tools/fighters.py` (DESIGNS and the key poses), run `python tools/fighters.py`, and re-upload the sheets.
 
+## Turning on the painted backgrounds
+Each world has a painted pixel-art backdrop with real parallax: a far sky and mountain layer, a middle layer (castle,
+great wall, rock spires), a near layer of trees and a ground face for the walkway. One image per theme:
+`assets/backdrops/dusk.png` (Dragonfist Valley: sunset castle), `night.png` (Shinobi Mistwood and the raid: night
+castle), `wall.png` (Nexus Plaza and the Colosseum: great wall with pagodas). `assets/backdrops/preview.png` shows all three.
+1. Import the three images (Asset Manager > Bulk Import).
+2. Paste the ids into `Config.Backdrops = { Dusk = ..., Night = ..., Wall = ... }` in `src/shared/Config.lua`.
+A world whose backdrop id is 0 keeps the older block scenery. To change the art, edit `tools/backdrops.py` and run it.
+
 ## Turning on the hi-res characters
 The characters are layered pixel art in a chunky 64 px fighting-game style (bold outlines, big spiky hair, thick bodies, flat 2-tone shading). Each
 body part, outfit, hairstyle, eye style, accessory and weapon is a separate layer; skin, hair, eye and
