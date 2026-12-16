@@ -153,7 +153,7 @@ function Screen.Build(c, frame)
 	dealBox = deal
 	tabs = buttons
 	ctx.Store.On("ShopResult", function(ok, _, msg)
-		ctx.Audio.Play(ok and "Reward" or "Error", 0.6)
+		ctx.Audio.Play(ok and "Coin" or "Error", 0.7)
 		Kit.Toast(tostring(msg), ok and C.Green or C.Red)
 		if ok then
 			task.defer(reload)
@@ -161,8 +161,17 @@ function Screen.Build(c, frame)
 	end)
 end
 
+local prevMusic
 function Screen.OnShow()
+	prevMusic = ctx.Audio.CurrentMusic()
+	ctx.Audio.PlayMusic("Music_Shop")
 	task.spawn(reload)
+end
+
+function Screen.OnHide()
+	if prevMusic then
+		ctx.Audio.PlayMusic(prevMusic)
+	end
 end
 
 function Screen.Refresh(d)

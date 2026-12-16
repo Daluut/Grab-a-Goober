@@ -133,14 +133,18 @@ function Fx.Init(W)
 		end
 	end
 
+	-- every ability's cast sound (Config.AbilitySound: fire crackle, ice chimes, thunder crack, ...)
+	function FX.Cast(d)
+		if d.Pos and near(d.Pos, 110) then
+			Audio.Play(tostring(d.Sound), d.Big and 1 or 0.75, 0.96 + math.random() * 0.08)
+		end
+	end
+
 	function FX.Proj(d)
 		local s = d.Size or 1.2
 		local p = fxPart({ Size = Vector3.new(s, s, s), Position = Vector3.new(d.X, d.Y, 0.5), Color = d.Color })
 		local core = fxPart({ Size = Vector3.new(s * 0.55, s * 0.55, s * 0.6), Position = p.Position + Vector3.new(0, 0, 0.3), Color = Color3.new(1, 1, 1) })
 		Projs[d.Id] = { Part = p, Core = core, X = d.X, Y = d.Y, Dir = d.Dir, Speed = d.Speed, Range = d.Range, T = 0, Color = d.Color }
-		if near(p.Position, 100) then
-			Audio.Play("KiBlast", 0.7)
-		end
 	end
 
 	function FX.ProjReflect(d)
@@ -166,7 +170,6 @@ function Fx.Init(W)
 		local inner = fxPart({ Size = Vector3.new(d.Length, d.Width * 0.45, 1.2), Position = mid + Vector3.new(0, 0, 0.2), Color = Color3.new(1, 1, 1) })
 		local head = fxPart({ Size = Vector3.new(d.Width * 1.4, d.Width * 1.4, 1.3), Position = d.From + Vector3.new(0, 0, 0.5), Color = d.Color })
 		if near(d.From, 120) then
-			Audio.Play("Beam")
 			if d.Ultimate then
 				W.shake = math.max(W.shake, 0.8)
 			end

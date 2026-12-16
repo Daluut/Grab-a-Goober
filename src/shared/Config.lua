@@ -251,11 +251,21 @@ Config.Theme = {
 	Gold = Color3.fromRGB(255, 220, 90), Text = Color3.fromRGB(255, 255, 255), SubText = Color3.fromRGB(195, 195, 215),
 	Accent = Color3.fromRGB(255, 230, 120),
 }
+-- 8-bit audio: the files are in assets/audio (made by tools/chiptune.py). Upload them to Roblox
+-- (Creator Hub > Audio), then paste each asset id here. 0 = silent until an id is set.
 Config.Sounds = {
-	Hit = 0, HeavyHit = 0, Block = 0, Parry = 0, Dash = 0, Jump = 0, KiBlast = 0, Beam = 0, Ultimate = 0,
-	LevelUp = 0, Click = 0, Hover = 0, Error = 0, Reward = 0, Whoosh = 0, RaceRoll = 0, RaceReveal = 0, Transform = 0, TrainHit = 0, TrainMiss = 0, Quest = 0,
-	Music_Title = 0, Music_Nexus = 0, Music_Dragonfist = 0, Music_Mistwood = 0, Music_Colosseum = 0, Music_Rift = 0,
+	Hit = 0, HeavyHit = 0, Block = 0, Parry = 0, Dash = 0, Jump = 0, Land = 0, KiBlast = 0, Beam = 0, Ultimate = 0,
+	Nova = 0, Rush = 0, Teleport = 0, Barrier = 0, Buff = 0, Fire = 0, Ice = 0, Thunder = 0, Shadow = 0,
+	LevelUp = 0, Click = 0, Hover = 0, Error = 0, Reward = 0, Coin = 0, Whoosh = 0, RaceRoll = 0, RaceReveal = 0, Transform = 0,
+	TrainHit = 0, TrainMiss = 0, Quest = 0, Travel = 0, Boss = 0,
+	Music_Title = 0, Music_Nexus = 0, Music_Dragonfist = 0, Music_Mistwood = 0, Music_Colosseum = 0, Music_Rift = 0, Music_Shop = 0,
 }
+-- the cast sound of an ability: its own Sound, else its element, else its kind
+local ELEMENT_SOUND = { Burn = "Fire", Freeze = "Ice", Shock = "Thunder", Shadow = "Shadow" }
+local KIND_SOUND = { Projectile = "KiBlast", Volley = "KiBlast", Beam = "Beam", Nova = "Nova", Rush = "Rush", Teleport = "Teleport", Barrier = "Barrier", Counter = "Barrier", Buff = "Buff" }
+function Config.AbilitySound(ab)
+	return ab.Sound or ELEMENT_SOUND[ab.Element] or KIND_SOUND[ab.Kind] or "KiBlast"
+end
 Config.SoundVolume = { SFX = 0.6, Music = 0.35 }
 
 ----------------------------------------------------------------

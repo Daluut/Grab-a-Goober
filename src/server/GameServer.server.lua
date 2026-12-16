@@ -1037,6 +1037,7 @@ local function runAbility(A, abilityId, ab, dir)
 			return
 		end
 		local p = posOf(A)
+		fx("Cast", { Pos = p, Sound = Config.AbilitySound(ab), Big = ab.Ultimate == true })
 		if kind == "Projectile" then
 			fireProjectile(A, ab, dir, 0, abilityId)
 		elseif kind == "Volley" then

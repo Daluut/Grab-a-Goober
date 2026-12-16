@@ -40,6 +40,10 @@ function Audio.Play(name, volume, pitch)
 	end
 end
 
+function Audio.CurrentMusic()
+	return musicName
+end
+
 function Audio.PlayMusic(name)
 	if musicName == name then
 		return
