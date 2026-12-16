@@ -1,12 +1,18 @@
-"""Benchmark character: original anime fighter, neutral idle, native 128 x 160 pixel art.
+"""Benchmark character (v2): original anime fighter, three-quarter combat idle, native 128 x 160 pixel art.
 
-Built at native resolution on a fixed grid: hand-placed shapes, explicit pixel maps for the face,
-a controlled indexed palette, rule-based cel shading clusters (light from the upper front) and
-selective outlines (each part is outlined in a dark shade of its own ramp). No filters, no blur,
-no downscaling.
+Method (no filters, no AI image, no downscaled illustration):
+  * Every body part is an organic shape: closed Catmull-Rom outlines and tapered ribbons, rasterised once
+    at 4x and snapped to the native grid by coverage (>= 50% = pixel on), so silhouettes are curved, not
+    polygonal, and every pixel is a full pixel.
+  * Shading is quantised per part into a 6-step ramp from a form model: each part is treated as a rounded
+    volume (height from its distance-to-edge), lit from the upper front-right. Parts cast a 1-2 px shadow
+    down-left onto whatever is behind them, and get an interior line where they overlap another part.
+  * A cluster pass removes orphan pixels so the shading reads as deliberate clusters.
+  * Eyes, brows, mouth, fists, buckles and stitching are hand-placed pixel maps.
+  * Selective outline: each silhouette edge takes the dark of its own ramp, softened on the lit side.
 
-Output: assets/characters/hero_idle.png (128 x 160, transparent)
-        assets/characters/hero_idle_qc.png (quality preview: 1x, 2x, 4x on dark and light)
+Output: assets/characters/hero_idle.png      (128 x 160, transparent, native)
+        assets/characters/hero_idle_x4.png   (512 x 640, transparent, nearest-neighbour)
 Run:    python tools/hero_sprite.py
 """
 import os
@@ -15,301 +21,381 @@ from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "assets", "characters")
-W, H = 128, 160
+W, H, SS = 128, 160, 4
 
 def hexc(h):
     h = h.lstrip("#")
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
-# ---------------------------------------------------------------- palette: ramps (outline, deep, shade, base, light, shine)
+# ramps: 0 outline, 1 deep, 2 shade, 3 base, 4 light, 5 shine
 RAMPS = {
-    "skin":   ["#4a2522", "#9c5d4b", "#d18f6e", "#f2bf98", "#ffe2c6", "#fff2e4"],
-    "hair":   ["#07080f", "#12142a", "#1e2342", "#2c3460", "#4a5a96", "#86a6e8"],
-    "jacket": ["#090b16", "#121626", "#1b2138", "#26304f", "#3a4870", "#56689a"],
-    "shirt":  ["#2e3140", "#6c7286", "#8d93a6", "#b9bfcf", "#e1e5ef", "#ffffff"],
-    "pants":  ["#0b0b10", "#1a1a20", "#26272f", "#353743", "#4c4f5e", "#62667a"],
-    "glove":  ["#0c0c12", "#22242e", "#363946", "#4a4e5e", "#6a7084", "#8e95ab"],
-    "boot":   ["#08090e", "#15161d", "#1e2029", "#2a2d3a", "#40445a", "#596079"],
-    "metal":  ["#2e3140", "#5a6074", "#8d93a6", "#c3c9d8", "#e8ecf5", "#ffffff"],
-    "blue":   ["#071f4d", "#0f4fa8", "#1667d6", "#1e8cff", "#6fd0ff", "#d6f4ff"],
+    "skin":    ["#3d1f1c", "#8a4c3e", "#c47d62", "#eab08f", "#f8d2b4", "#fff0e2"],
+    "hair":    ["#060508", "#110f15", "#1c1a22", "#2a2732", "#45414f", "#7c7688"],
+    "jacket":  ["#0a0d1a", "#141a31", "#1e2746", "#2a365d", "#3f507e", "#5d75a6"],
+    "lining":  ["#43331f", "#8f7856", "#bba37c", "#dcc9a0", "#f1e5c6", "#fffaee"],
+    "shirt":   ["#090e11", "#121c22", "#1b2a32", "#283c47", "#3d5665", "#5a7686"],
+    "sash":    ["#28060c", "#57101b", "#861a29", "#b02838", "#d64f57", "#f08a86"],
+    "brass":   ["#3a2408", "#7a5212", "#a87420", "#d4a23a", "#f0cf6e", "#fff2b8"],
+    "pants":   ["#0d0c11", "#1a1921", "#272631", "#363643", "#4d4d5b", "#6a6a79"],
+    "leather": ["#100907", "#22130e", "#351f17", "#4a2d22", "#674232", "#8e604c"],
+    "eye":     ["#1a0d12", "#5e240c", "#a85616", "#e89a34", "#f6f2e8", "#ffffff"],
 }
-RAMPS["sleeve"] = RAMPS["jacket"]   # same colours, separate part so arms get a separation line over the coat
-RAMPS = {k: [hexc(c) for c in v] for k, v in RAMPS.items()}
-O, DEEP, SHADE, BASE, LIGHT, SHINE = range(6)
+NAMES = list(RAMPS)
+RID = {n: i for i, n in enumerate(NAMES)}
+PAL = np.array([[hexc(c) for c in RAMPS[n]] for n in NAMES], dtype=np.uint8)   # [ramp, level, rgb]
 
-class Canvas:
-    def __init__(self):
-        self.rgb = np.zeros((H, W, 3), dtype=np.uint8)
-        self.alpha = np.zeros((H, W), dtype=bool)
-        self.part = np.full((H, W), "", dtype=object)    # which ramp owns each pixel (for outlines)
+LIGHT = np.array([0.55, -0.62, 0.56]); LIGHT /= np.linalg.norm(LIGHT)
 
-    def put(self, m, color, ramp):
-        self.rgb[m] = color
-        self.alpha |= m
-        self.part[m] = ramp
+# ---------------------------------------------------------------- geometry
+def catmull(pts, closed=False, n=10):
+    p = [np.array(q, float) for q in pts]
+    if closed:
+        p = [p[-1]] + p + [p[0], p[1]]
+    else:
+        p = [2 * p[0] - p[1]] + p + [2 * p[-1] - p[-2]]
+    out = []
+    for i in range(1, len(p) - 2):
+        p0, p1, p2, p3 = p[i - 1], p[i], p[i + 1], p[i + 2]
+        for t in np.linspace(0, 1, n, endpoint=False):
+            t2, t3 = t * t, t * t * t
+            out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3))
+    if not closed:
+        out.append(p[-2])
+    return np.array(out)
 
-def mask(fn):
-    im = Image.new("L", (W, H), 0)
+def hires(fn):
+    im = Image.new("L", (W * SS, H * SS), 0)
     fn(ImageDraw.Draw(im))
     return np.array(im) > 0
 
-def poly(pts):
-    return mask(lambda d: d.polygon(pts, fill=255))
+def blob(pts):
+    """closed smooth outline through pts"""
+    c = (catmull(pts, closed=True) + 0.5) * SS
+    return hires(lambda d: d.polygon([tuple(q) for q in c], fill=255))
+
+def ribbon(pts, widths, round_joints=False):
+    """tapered smooth stroke through pts, width interpolated per control point"""
+    c = catmull(pts, n=12)
+    seg = np.r_[0, np.cumsum(np.hypot(*np.diff(c, axis=0).T))]
+    ctrl = np.r_[0, np.cumsum([np.hypot(*(np.array(pts[i + 1]) - pts[i])) for i in range(len(pts) - 1)])]
+    wv = np.interp(seg / seg[-1] * ctrl[-1], ctrl, widths)
+    tang = np.gradient(c, axis=0)
+    tang /= np.linalg.norm(tang, axis=1, keepdims=True) + 1e-9
+    nrm = np.stack([-tang[:, 1], tang[:, 0]], 1)
+    left = c + nrm * wv[:, None] / 2
+    right = c - nrm * wv[:, None] / 2
+    poly = np.r_[left, right[::-1]]
+    def f(d):
+        d.polygon([tuple((q + 0.5) * SS) for q in poly], fill=255)
+        if round_joints:
+            for q, w in zip(pts, widths):
+                r = w / 2 * SS
+                x, y = (q[0] + 0.5) * SS, (q[1] + 0.5) * SS
+                d.ellipse([x - r, y - r, x + r, y + r], fill=255)
+    return hires(f)
+
+def native(hm):
+    return hm.reshape(H, SS, W, SS).mean(axis=(1, 3)) >= 0.5
 
 def shift(m, dx, dy):
     o = np.zeros_like(m)
-    ys = slice(max(dy, 0), H + min(dy, 0)); yd = slice(max(-dy, 0), H + min(-dy, 0))
-    xs = slice(max(dx, 0), W + min(dx, 0)); xd = slice(max(-dx, 0), W + min(-dx, 0))
-    o[ys, xs] = m[yd, xd]
+    h, w = m.shape
+    o[max(dy, 0):h + min(dy, 0), max(dx, 0):w + min(dx, 0)] = m[max(-dy, 0):h + min(-dy, 0), max(-dx, 0):w + min(-dx, 0)]
     return o
 
-def near_edge(m, dx, dy, n):
-    """pixels of m within n steps of leaving m in direction (dx, dy)"""
-    r = np.zeros_like(m)
-    for i in range(1, n + 1):
-        r |= m & ~shift(m, -dx * i, -dy * i)
-    return r
+def erode(m, square):
+    e = m & shift(m, 1, 0) & shift(m, -1, 0) & shift(m, 0, 1) & shift(m, 0, -1)
+    if square:
+        e &= shift(m, 1, 1) & shift(m, -1, -1) & shift(m, 1, -1) & shift(m, -1, 1)
+    return e
 
-def paint(cv, m, ramp, shadow=3, rim=1, sep=True, deep_edge=True, tone=0):
-    """Cel-shade one part. Light comes from the upper right (the direction the fighter faces).
-    tone shifts the whole ramp darker (parts that are further from the viewer)."""
-    if not m.any():
-        return
-    R = RAMPS[ramp]
-    t = lambda i: R[max(1, min(5, i - tone))]
-    below = cv.alpha & (cv.part != ramp)
-    cv.put(m, t(BASE), ramp)
-    sh = near_edge(m, -1, 0, shadow) | near_edge(m, 0, 1, max(1, shadow - 1))   # back + underside
-    cv.rgb[sh] = t(SHADE)
-    if deep_edge:
-        cv.rgb[near_edge(m, -1, 0, 1) & near_edge(m, 0, 1, 2)] = t(DEEP)
-    if rim:
-        lit = (near_edge(m, 1, 0, rim) | near_edge(m, 0, -1, rim)) & ~sh
-        cv.rgb[lit] = t(LIGHT)
-    if sep:   # dark separation line where this part overlaps another part
+def distance(m, cap):
+    d = np.zeros(m.shape, float)
+    cur = m.copy()
+    for i in range(cap):
+        cur = erode(cur, i % 2 == 1)
+        if not cur.any():
+            break
+        d += cur
+    return d + m
+
+def box(a):
+    p = np.pad(a, 1, mode="edge")
+    return sum(p[1 + dy:p.shape[0] - 1 + dy, 1 + dx:p.shape[1] - 1 + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1)) / 9
+
+# ---------------------------------------------------------------- canvas
+class Sprite:
+    def __init__(self):
+        self.pid = np.zeros((H, W), int)        # 0 = empty
+        self.rid = np.zeros((H, W), int)
+        self.lvl = np.zeros((H, W), int)
+        self.fixed = np.zeros((H, W), bool)     # hand-placed pixels (skip cluster pass)
+        self.n = 0
+
+    def part(self, hm, ramp, radius=4, bias=0.0, cast=1, line=1, shine=False, levels=(0.18, 0.45, 0.76, 0.92)):
+        """shade one rounded part (hi-res mask hm) and lay it over what is already there"""
+        m = native(hm)
+        if not m.any():
+            return m
+        self.n += 1
+        p = self.n
+        # form model at 4x: rounded volume from distance to the edge
+        R = radius * SS
+        d = np.minimum(distance(hm, R), R) / R
+        hgt = np.sqrt(np.clip(1 - (1 - d) ** 2, 0, 1)) * R
+        hgt = box(box(hgt.astype(float)))
+        gy, gx = np.gradient(hgt)
+        nz = np.ones_like(gx)
+        nrm = np.sqrt(gx * gx + gy * gy + nz)
+        inten = (-gx * LIGHT[0] - gy * LIGHT[1] + LIGHT[2]) / nrm
+        inten = np.where(hm, inten, 0)
+        cnt = hm.reshape(H, SS, W, SS).sum(axis=(1, 3))
+        nat = inten.reshape(H, SS, W, SS).sum(axis=(1, 3)) / np.maximum(cnt, 1) + bias
+        lv = np.full((H, W), 3)
+        lv[nat < levels[2]] = 3
+        lv[nat < levels[1]] = 2
+        lv[nat < levels[0]] = 1
+        lv[nat >= levels[2]] = 4
+        if shine:
+            lv[nat >= levels[3]] = 5
+        # cast shadow onto what is behind (light comes from the upper right, shadow falls down-left)
+        behind = (self.pid > 0) & ~m
+        sh = np.zeros_like(m)
+        for k in range(1, cast + 1):
+            sh |= shift(m, -k, k) | shift(m, 0, k)
+        sh &= behind & ~self.fixed
+        self.lvl[sh] = np.maximum(self.lvl[sh] - 1, 1)
+        # interior line where this part overlaps another
         edge = m & ~(shift(m, 1, 0) & shift(m, -1, 0) & shift(m, 0, 1) & shift(m, 0, -1))
-        line = edge & (shift(below, 1, 0) | shift(below, -1, 0) | shift(below, 0, 1) | shift(below, 0, -1))
-        cv.rgb[line] = R[DEEP]
+        over = edge & (shift(behind, 1, 0) | shift(behind, -1, 0) | shift(behind, 0, 1) | shift(behind, 0, -1))
+        self.pid[m] = p
+        self.rid[m] = RID[ramp]
+        self.lvl[m] = lv[m]
+        self.fixed[m] = False
+        if line is not None:
+            self.lvl[over] = line
+        return m
 
-def dot(cv, pts, color, ramp=None):
-    for x, y in pts:
-        cv.rgb[y, x] = color
-        cv.alpha[y, x] = True
-        if ramp:
-            cv.part[y, x] = ramp
+    def stamp(self, x0, y0, rows, key):
+        """hand-placed pixel map; key: char -> (ramp, level)"""
+        self.n += 1
+        for j, row in enumerate(rows):
+            for i, ch in enumerate(row):
+                if ch in " .":
+                    continue
+                r, l = key[ch]
+                y, x = y0 + j, x0 + i
+                self.pid[y, x] = self.pid[y, x] or self.n
+                self.rid[y, x], self.lvl[y, x], self.fixed[y, x] = RID[r], l, True
 
-def pixmap(cv, x0, y0, rows, key, ramp_for=None):
-    """hand-placed pixel map: each character maps to a colour (space/. = skip)"""
-    for j, row in enumerate(rows):
-        for i, ch in enumerate(row):
-            if ch in " .":
+    def crease(self, pts, ramp, dl=-1, hl=True, within=None):
+        """fold line inside a part: darker line, lit pixel above-right of it"""
+        c = catmull(pts, n=16)
+        done = set()
+        for x, y in c:
+            x, y = int(round(x)), int(round(y))
+            if (x, y) in done or not (0 <= x < W and 0 <= y < H):
                 continue
-            c = key[ch]
-            cv.rgb[y0 + j, x0 + i] = c
-            cv.alpha[y0 + j, x0 + i] = True
-            if ramp_for and ch in ramp_for:
-                cv.part[y0 + j, x0 + i] = ramp_for[ch]
+            done.add((x, y))
+            if self.rid[y, x] != RID[ramp] or self.pid[y, x] == 0 or self.fixed[y, x]:
+                continue
+            if within is not None and not within[y, x]:
+                continue
+            self.lvl[y, x] = min(5, max(1, self.lvl[y, x] + dl))
+            self.fixed[y, x] = True
+            if hl and 0 < y and x + 1 < W and self.rid[y - 1, x + 1] == RID[ramp] and not self.fixed[y - 1, x + 1]:
+                self.lvl[y - 1, x + 1] = min(4, self.lvl[y - 1, x + 1] + 1)
 
-def limb(a, b, c, w0, w1, w2):
-    def f(d):
-        for (p, q, wa, wb) in ((a, b, w0, w1), (b, c, w1, w2)):
-            v = np.array(q, float) - np.array(p, float)
-            n = np.hypot(*v) or 1
-            nx, ny = -v[1] / n, v[0] / n
-            d.polygon([(p[0] + nx * wa / 2, p[1] + ny * wa / 2), (q[0] + nx * wb / 2, q[1] + ny * wb / 2),
-                       (q[0] - nx * wb / 2, q[1] - ny * wb / 2), (p[0] - nx * wa / 2, p[1] - ny * wa / 2)], fill=255)
-        r = w1 / 2
-        d.ellipse([b[0] - r, b[1] - r, b[0] + r, b[1] + r], fill=255)
-    return mask(f)
+    def px(self, pts, ramp, level):
+        for x, y in pts:
+            self.pid[y, x] = self.pid[y, x] or 999
+            self.rid[y, x], self.lvl[y, x], self.fixed[y, x] = RID[ramp], level, True
 
-# ---------------------------------------------------------------- the fighter
+    def clusters(self, passes=2):
+        """orphan pass: a lone pixel whose 4 neighbours of the same part all agree takes their level"""
+        for _ in range(passes):
+            L = self.lvl
+            nb = [shift(L, 1, 0), shift(L, -1, 0), shift(L, 0, 1), shift(L, 0, -1)]
+            pb = [shift(self.pid, 1, 0), shift(self.pid, -1, 0), shift(self.pid, 0, 1), shift(self.pid, 0, -1)]
+            same = [(p == self.pid) for p in pb]
+            agree = np.ones_like(self.fixed)
+            for a, b, sa in zip(nb, nb[1:] + nb[:1], same):
+                agree &= sa & (a == nb[0])
+            fix = (self.pid > 0) & ~self.fixed & agree & (L != nb[0]) & (L > 0)
+            self.lvl[fix] = nb[0][fix]
+
+    def render(self):
+        rgb = PAL[self.rid, self.lvl]
+        a = self.pid > 0
+        img = np.zeros((H, W, 4), np.uint8)
+        img[..., :3] = rgb
+        img[..., 3] = np.where(a, 255, 0)
+        # selective outline around the silhouette
+        done = np.zeros((H, W), bool)
+        for dx, dy, lit_side in ((-1, 0, False), (0, 1, False), (1, 0, True), (0, -1, True)):
+            src = shift(a, dx, dy) & ~a & ~done        # outline pixel whose neighbour (x-dx, y-dy) is filled
+            ys, xs = np.nonzero(src)
+            for y, x in zip(ys, xs):
+                r, l = self.rid[y - dy, x - dx], self.lvl[y - dy, x - dx]
+                k = 1 if (lit_side and l >= 4) else 0
+                img[y, x, :3] = PAL[r, k]
+                img[y, x, 3] = 255
+            done |= src
+        return Image.fromarray(img, "RGBA")
+
+# ---------------------------------------------------------------- the fighter (faces right, three-quarter view)
 def build():
-    cv = Canvas()
-    R = RAMPS
+    s = Sprite()
+    K = lambda r, l: (r, l)
 
-    # 1. lead arm (far side, screen right): raised guard, behind the torso
-    far_arm = limb((80, 56), (92, 73), (97, 62), 12, 10, 9)
-    paint(cv, far_arm, "sleeve", tone=1)
-    paint(cv, poly([(92, 64), (99, 63), (100, 66), (93, 67)]), "blue", rim=0, shadow=0, sep=False, deep_edge=False)  # cuff piping
-    far_fist = mask(lambda d: d.rounded_rectangle([91, 48, 104, 61], radius=3, fill=255))
-    paint(cv, far_fist, "glove", tone=1)
-    fingers = {"s": R["skin"][SHADE], "l": R["skin"][BASE], "d": R["skin"][DEEP]}
-    pixmap(cv, 100, 49, ["ll", "dd", "ll", "dd", "ll", "dd", "sl"], fingers, {c: "skin" for c in "sld"})   # bare fingertips, knuckle gaps
-    dot(cv, [(93, 50), (94, 50), (95, 50), (96, 50), (97, 50)], R["metal"][LIGHT])                         # knuckle plate
-    dot(cv, [(93, 51), (97, 51)], R["metal"][SHADE])
+    # ---- far side (behind the body) --------------------------------------------------------------
+    # back jacket tail and sash tails flowing back
+    s.part(blob([(56, 78), (62, 82), (58, 96), (50, 110), (44, 114), (46, 104), (50, 90)]), "jacket", radius=4, bias=-0.12)
+    s.part(ribbon([(57, 79), (50, 88), (44, 99), (40, 108)], [6, 5, 4, 1]), "sash", radius=2, bias=-0.05)
+    s.part(ribbon([(58, 80), (54, 92), (51, 103), (51, 113)], [5, 5, 4, 1]), "sash", radius=2, bias=-0.12)
 
-    # 2. legs: rear leg (screen left) then lead leg, trousers tucked into boots
-    rear_leg = limb((58, 90), (50, 117), (45, 140), 17, 13, 11)
-    lead_leg = limb((75, 90), (84, 117), (88, 140), 17, 13, 11)
-    paint(cv, rear_leg, "pants", shadow=4, tone=1)
-    paint(cv, lead_leg, "pants", shadow=4)
-    for (kx, ky) in ((50, 117), (84, 117)):   # knee folds
-        dot(cv, [(kx - 3, ky + 2), (kx - 2, ky + 3), (kx - 1, ky + 3)], R["pants"][DEEP])
-        dot(cv, [(kx + 2, ky - 2), (kx + 3, ky - 1)], R["pants"][LIGHT])
-    hips = poly([(53, 84), (80, 84), (82, 96), (73, 98), (66, 92), (60, 98), (52, 96)])
-    paint(cv, hips, "pants", shadow=3)
+    # far arm: sleeve, forearm reaching forward, cuff
+    s.part(ribbon([(80, 45), (88, 54), (93, 60)], [11, 10, 9], True), "jacket", radius=4, bias=-0.15)
+    s.part(ribbon([(93, 60), (96, 56), (98, 51)], [9, 8, 7], True), "jacket", radius=3, bias=-0.15)
+    s.part(ribbon([(96, 55), (99, 51)], [9, 8]), "lining", radius=2, bias=-0.1)
 
-    rear_boot = poly([(38, 131), (51, 131), (51, 146), (58, 149), (59, 155), (35, 155), (36, 146)])
-    lead_boot = poly([(82, 131), (95, 131), (95, 145), (104, 148), (106, 155), (80, 155), (81, 146)])
-    paint(cv, rear_boot, "boot", shadow=3, tone=1)
-    paint(cv, lead_boot, "boot", shadow=3)
-    for (x0, x1, tone) in ((35, 59, 1), (80, 106, 0)):
-        dot(cv, [(x, 154) for x in range(x0 + 1, x1)], R["blue"][SHADE + 1 - tone])                       # sole stripe
-    for (x0, x1, y) in ((38, 51, 136), (82, 95, 136)):                                                     # strap + buckle
-        dot(cv, [(x, y) for x in range(x0, x1)], R["boot"][DEEP])
-        dot(cv, [(x, y + 1) for x in range(x0, x1)], R["boot"][LIGHT])
-    pixmap(cv, 88, 135, ["mmm", "mLm", "mmm"], {"m": R["metal"][SHADE], "L": R["metal"][SHINE]})
-    pixmap(cv, 44, 135, ["mmm", "mLm", "mmm"], {"m": R["metal"][DEEP], "L": R["metal"][LIGHT]})
-    dot(cv, [(98, 149), (99, 149), (100, 150)], R["boot"][SHINE])                                          # toe cap shine
+    # far (lead) leg: bent knee, calf, blousing above the boot
+    s.part(ribbon([(73, 86), (79, 98), (84, 111), (86, 123), (86, 134)], [17, 15, 12, 12, 10], True), "pants", radius=5, bias=-0.06)
+    s.crease([(76, 96), (80, 104), (82, 109)], "pants")
+    s.crease([(84, 116), (82, 122)], "pants")
+    # lead boot
+    s.part(blob([(81, 132), (91, 132), (91, 141), (93, 147), (101, 149), (104, 153), (103, 156), (80, 156), (80, 146)]), "leather", radius=4, shine=True)
+    s.part(ribbon([(80, 133), (92, 132)], [3, 3]), "leather", radius=1, bias=0.1)          # cuff fold
+    s.part(ribbon([(79, 155), (104, 155)], [2, 2]), "leather", radius=1, bias=-0.3, cast=0) # sole
+    s.stamp(81, 141, ["lllllllllll", "bBBb........"],
+            {"l": K("leather", 1), "b": K("brass", 2), "B": K("brass", 4)})                # strap + buckle
+    s.px([(96, 149), (97, 149), (99, 150)], "leather", 5)
 
-    # 3. jacket: fitted, open front, short split tails, electric-blue piping
-    jacket = poly([(51, 53), (61, 50), (73, 50), (81, 53), (85, 59), (84, 71), (80, 83), (84, 97), (74, 98), (69, 89),
-                   (63, 98), (50, 97), (53, 83), (49, 71), (48, 59)])
-    paint(cv, jacket, "jacket", shadow=5)
-    shirt = poly([(64, 51), (74, 50), (76, 60), (73, 83), (66, 83), (64, 66)])
-    paint(cv, shirt, "shirt", shadow=2)
-    for x, y in [(70, 56), (69, 61), (70, 66), (69, 71), (70, 76)]:          # ribbed shirt folds
-        dot(cv, [(x, y), (x + 1, y)], R["shirt"][SHADE])
-    for a, b in (((63, 51), (65, 84)), ((75, 50), (74, 84))):                # lapel piping
-        m = mask(lambda d: d.line([a, b], fill=255))
-        cv.rgb[m] = R["blue"][BASE]
-    for a, b in (((62, 52), (64, 84)),):
-        m = mask(lambda d: d.line([a, b], fill=255))
-        cv.rgb[m] = R["blue"][LIGHT]
-    for a, b in (((51, 96), (62, 97)), ((75, 97), (83, 96))):                 # hem piping
-        m = mask(lambda d: d.line([a, b], fill=255))
-        cv.rgb[m] = R["blue"][SHADE]
-    for pts in ([(56, 62), (57, 66), (57, 70)], [(80, 62), (80, 67)], [(55, 88), (56, 93)], [(78, 89), (79, 94)]):   # cloth folds
-        dot(cv, pts, R["jacket"][DEEP])
-    dot(cv, [(82, 58), (83, 59), (83, 60)], R["jacket"][SHINE])               # chest rim light
+    # ---- near leg ---------------------------------------------------------------------------------
+    s.part(ribbon([(60, 86), (57, 99), (53, 112), (49, 123), (47, 134)], [18, 15, 12, 12, 10], True), "pants", radius=5)
+    s.crease([(58, 96), (55, 104), (54, 108)], "pants")
+    s.crease([(52, 116), (49, 121)], "pants")
+    s.crease([(46, 126), (50, 128)], "pants")
+    s.part(blob([(42, 132), (52, 132), (52, 141), (55, 147), (63, 149), (65, 153), (64, 156), (40, 156), (41, 146)]), "leather", radius=4, shine=True)
+    s.part(ribbon([(41, 133), (53, 133)], [3, 3]), "leather", radius=1, bias=0.1)
+    s.part(ribbon([(40, 155), (65, 155)], [2, 2]), "leather", radius=1, bias=-0.3, cast=0)
+    s.stamp(42, 141, ["lllllllllll", "....bBBb..."],
+            {"l": K("leather", 1), "b": K("brass", 2), "B": K("brass", 4)})
+    s.px([(58, 149), (59, 149), (61, 150)], "leather", 5)
 
-    # 4. belt with a silver buckle and blue stitching
-    belt = poly([(53, 82), (80, 82), (81, 86), (52, 86)])
-    paint(cv, belt, "glove", shadow=2, rim=1)
-    dot(cv, [(x, 84) for x in range(54, 80, 2)], R["blue"][SHADE])
-    pixmap(cv, 69, 82, ["mmmm", "mLDm", "mDDm", "mmmm", "...."], {"m": R["metal"][BASE], "L": R["metal"][SHINE], "D": R["metal"][DEEP]})
+    # ---- torso ------------------------------------------------------------------------------------
+    s.part(blob([(54, 80), (66, 78), (78, 80), (79, 88), (66, 90), (54, 89)]), "pants", radius=4)              # hips
+    s.part(blob([(63, 33), (71, 32), (78, 46), (77, 62), (74, 76), (64, 76), (60, 58), (60, 44)]), "shirt", radius=6)
+    s.crease([(65, 52), (69, 54), (74, 52)], "shirt")       # pectoral line
+    s.crease([(69, 56), (69, 72)], "shirt", hl=False)        # sternum / abs
+    s.crease([(66, 63), (72, 63)], "shirt", hl=False)
+    s.crease([(66, 69), (72, 69)], "shirt", hl=False)
+    # jacket body: open front, near panel larger (three-quarter view)
+    near_panel = blob([(62, 37), (55, 40), (51, 46), (52, 56), (55, 68), (56, 79), (64, 81), (66, 66), (64, 50)])
+    s.part(near_panel, "jacket", radius=5)
+    far_panel = blob([(74, 37), (80, 40), (83, 47), (81, 60), (78, 72), (78, 80), (73, 80), (75, 64), (76, 48)])
+    s.part(far_panel, "jacket", radius=4, bias=-0.05)
+    # lining along the open edges, and the turned-back lapel
+    s.part(ribbon([(63, 38), (65, 50), (66, 64), (64, 80)], [3, 3, 2, 2]), "lining", radius=1, line=None)
+    s.part(ribbon([(74, 38), (76, 50), (75, 64), (73, 80)], [2, 2, 2, 2]), "lining", radius=1, bias=-0.1, line=None)
+    s.part(blob([(62, 38), (58, 41), (60, 50), (64, 47)]), "lining", radius=2)                                   # lapel
+    s.crease([(56, 58), (58, 66), (57, 74)], "jacket")
+    s.crease([(80, 52), (79, 60)], "jacket")
+    s.crease([(53, 48), (56, 51)], "jacket")
+    # brass chain clasp across the chest
+    s.stamp(65, 56, ["bB.bB.bB", ".b.b..b."], {"b": K("brass", 2), "B": K("brass", 4)})
+    # high collar
+    s.part(blob([(58, 31), (63, 33), (64, 40), (59, 42), (56, 37)]), "jacket", radius=2)
+    s.part(blob([(59, 32), (62, 33), (62, 38), (60, 38)]), "lining", radius=1, line=None)
+    # sash + belt + pouch
+    s.part(blob([(54, 73), (66, 74), (79, 72), (80, 79), (66, 81), (54, 80)]), "sash", radius=3, shine=True)
+    s.crease([(57, 76), (64, 77), (72, 76)], "sash")
+    s.part(blob([(55, 79), (79, 78), (79, 81), (55, 82)]), "leather", radius=1)
+    s.stamp(68, 78, ["BBbb", "B..b", "bbbb"], {"b": K("brass", 2), "B": K("brass", 4)})
+    s.part(blob([(54, 75), (58, 74), (60, 78), (57, 81), (53, 79)]), "sash", radius=2, bias=0.05)   # knot
+    s.part(blob([(76, 80), (82, 80), (83, 88), (77, 89)]), "leather", radius=2, bias=0.05)          # pouch
+    s.stamp(78, 82, ["bB"], {"b": K("brass", 2), "B": K("brass", 4)})
+    s.part(ribbon([(80, 89), (80, 94), (81, 98)], [2, 2, 1]), "sash", radius=1, cast=0)               # tassel
 
-    # 5. neck, head, standing collar
-    collar_back = poly([(57, 41), (64, 39), (65, 52), (56, 54)])
-    paint(cv, collar_back, "jacket", shadow=2, tone=1)
-    neck = poly([(62, 42), (71, 44), (71, 52), (62, 52)])
-    paint(cv, neck, "skin", shadow=4, rim=0)
-    head = poly([(57, 30), (58, 25), (62, 21), (70, 20), (76, 23), (78, 29), (78, 35), (79, 38), (77, 40), (76, 43),
-                 (72, 47), (68, 47), (63, 44), (59, 41), (57, 37)])
-    paint(cv, head, "skin", shadow=3)
-    cv.rgb[near_edge(head, 0, 1, 1) & (np.arange(W)[None, :] < 68)] = R["skin"][SHADE]   # jaw shadow
-    pixmap(cv, 58, 33, ["ss", "sd", "sd", "ss"], {"s": R["skin"][SHADE], "d": R["skin"][DEEP]})   # ear
-    collar_front = poly([(70, 46), (78, 44), (79, 52), (70, 53)])
-    paint(cv, collar_front, "jacket", shadow=2)
-    dot(cv, [(71, 46), (72, 46), (73, 45), (74, 45), (75, 45), (76, 44), (77, 44)], R["blue"][LIGHT])   # collar trim
+    # ---- neck, head --------------------------------------------------------------------------------
+    s.part(blob([(64, 28), (72, 28), (72, 37), (64, 38)]), "skin", radius=3, bias=-0.15)
+    s.part(blob([(69, 9), (76, 12), (79, 17), (79, 22), (80, 25), (79, 27), (78, 29), (74, 32), (70, 32), (65, 30),
+                 (61, 27), (59, 21), (60, 14)]), "skin", radius=5)
+    s.part(blob([(59, 21), (62, 20), (63, 25), (61, 27)]), "skin", radius=1, bias=-0.15)                   # ear
+    # back collar flap (far side)
+    s.part(blob([(72, 31), (78, 33), (80, 40), (74, 40)]), "jacket", radius=2, bias=-0.05)
 
-    # 6. face: sharp eyes, angled brows, small nose, firm mouth (hand placed)
-    K, w, h = R["hair"][O], (244, 246, 255), R["blue"][SHINE]
-    key = {"K": K, "w": w, "d": R["blue"][DEEP], "b": R["blue"][BASE], "l": R["blue"][LIGHT], "h": h, "s": R["skin"][SHADE]}
-    pixmap(cv, 63, 33, [".KKKKKK",
-                        "KwwdhdK",
-                        ".wwddb.",
-                        "..sblb.",
-                        "....ss."], key)          # near eye
-    pixmap(cv, 73, 33, ["KKKK",
-                        "wdhK",
-                        "wdb.",
-                        "sbl."], key)             # far eye
-    brow = R["hair"][DEEP]
-    dot(cv, [(62, 30), (63, 30), (64, 30), (65, 30), (66, 31), (67, 31), (68, 31), (69, 32)], brow)   # near brow
-    dot(cv, [(73, 31), (74, 30), (75, 30), (76, 30)], brow)                                               # far brow
-    dot(cv, [(78, 38), (77, 39)], R["skin"][DEEP])                                                        # nose
-    dot(cv, [(78, 37)], R["skin"][LIGHT])
-    dot(cv, [(72, 43), (73, 43), (74, 43)], (122, 58, 58))                                                # mouth
-    dot(cv, [(73, 44)], R["skin"][SHADE])
+    # face (hand placed): near eye, far eye, brows, nose, mouth
+    E = {"K": K("eye", 0), "k": K("hair", 1), "W": K("eye", 4), "w": K("lining", 4), "I": K("eye", 1), "i": K("eye", 2),
+         "j": K("eye", 3), "h": K("eye", 5), "s": K("skin", 2), "d": K("skin", 1), "L": K("skin", 4), "m": K("sash", 1),
+         "B": K("hair", 1), "b": K("hair", 2)}
+    s.stamp(63, 21, ["kKKKKKK",
+                     ".WWIhIK",
+                     ".wWiIiK",
+                     "..sjjs."], E)        # near eye
+    s.stamp(74, 21, ["KKKK",
+                     "IhIK",
+                     "iij.",
+                     "ss.."], E)          # far eye (foreshortened)
+    s.stamp(62, 18, ["bb.....",
+                     ".BBBBBB",
+                     "......B"], E)       # near brow, low and determined at the inner end
+    s.stamp(74, 18, ["BBBb"], E)          # far brow
+    s.stamp(78, 25, ["s"], E)             # nose shadow
+    s.stamp(77, 24, ["L"], E)
+    s.stamp(72, 29, ["dmm"], E)           # mouth: closed, firm, near corner lifted
+    s.stamp(72, 28, ["s"], E)
+    s.stamp(65, 26, ["L"], E)             # cheek light
 
-    # 7. pendant: original accessory (a small rift crystal on a cord)
-    dot(cv, [(65, 53), (66, 55), (67, 57), (73, 53), (72, 55), (71, 57)], R["metal"][SHADE])
-    pixmap(cv, 68, 57, [".b.", "bhb", "bLb", ".d."], {"b": R["blue"][BASE], "h": R["blue"][SHINE], "L": R["blue"][LIGHT], "d": R["blue"][DEEP]})
+    # ---- near arm (in front): sleeve rolled to the elbow, wrapped forearm, guard up ------------------
+    s.part(ribbon([(55, 45), (53, 55), (53, 64)], [12, 11, 10], True), "jacket", radius=5)
+    s.crease([(51, 50), (52, 57)], "jacket")
+    s.part(ribbon([(53, 65), (58, 62), (62, 58)], [10, 9, 8], True), "jacket", radius=4)                   # forearm sleeve
+    s.crease([(54, 63), (57, 65)], "jacket")                                                                 # elbow fold
+    s.part(ribbon([(60, 60), (63, 57)], [9, 8]), "lining", radius=2)                                         # cuff
+    s.part(ribbon([(62, 58), (65, 55)], [7, 6]), "skin", radius=2, bias=-0.05)                               # wrist
+    s.crease([(63, 59), (64, 56)], "skin", hl=False)                                                         # wrap edge
 
-    # 8. rear arm (near the viewer): bent guard in front of the chest
-    near_arm = limb((53, 57), (55, 80), (71, 69), 13, 11, 10)
-    paint(cv, near_arm, "sleeve", shadow=4)
-    paint(cv, poly([(66, 67), (70, 64), (72, 69), (68, 72)]), "blue", rim=0, shadow=1, sep=False, deep_edge=False)
-    near_fist = mask(lambda d: d.rounded_rectangle([67, 57, 81, 71], radius=3, fill=255))
-    paint(cv, near_fist, "glove", shadow=3)
-    pixmap(cv, 77, 58, ["ll", "dd", "ll", "dd", "ll", "dd", "ll", "ss"], fingers, {c: "skin" for c in "sld"})
-    dot(cv, [(69, 59), (70, 59), (71, 59), (72, 59), (73, 59), (74, 59)], R["metal"][SHINE])
-    dot(cv, [(69, 60), (74, 60)], R["metal"][SHADE])
-    dot(cv, [(70, 64), (71, 65), (72, 65)], R["glove"][DEEP])          # thumb crease
+    # fists: fingerless leather gloves, brass knuckle plate, bare fingers (knuckles toward the opponent)
+    F = {"D": K("leather", 1), "g": K("leather", 2), "G": K("leather", 3), "H": K("leather", 4),
+         "m": K("brass", 2), "M": K("brass", 4), "S": K("skin", 3), "s": K("skin", 2), "L": K("skin", 4), "k": K("skin", 1)}
+    fist = [".gGGHHmLL.",
+            "ggGGGHMSLS",
+            "DgGGGHmkkk",
+            "DggGGGMSLS",
+            "DggGGGmkkk",
+            "DDggGGmSLS",
+            ".DDggGmsss",
+            "..DDDDDkk."]
+    s.stamp(95, 45, fist, F)     # far fist, reaching forward
+    s.stamp(63, 50, fist, F)     # near fist, guarding the chin
 
-    # 9. hair: individual locks, darker underside, broken highlight band, spikes up and back
-    locks = [
-        [(55, 36), (51, 27), (54, 19), (60, 14), (70, 13), (78, 16), (81, 22), (81, 28), (76, 25), (70, 22), (62, 23), (59, 28), (59, 38)],  # crown
-        [(52, 24), (62, 15), (46, 10), (38, 7), (47, 15)],   # spikes sweeping up/back (wide bases)
-        [(57, 18), (68, 13), (60, 4), (54, 0), (56, 9)],
-        [(64, 14), (77, 16), (77, 5), (75, 0), (70, 8)],
-        [(73, 15), (82, 24), (89, 15), (94, 8), (84, 12)],
-        [(51, 29), (58, 18), (44, 18), (32, 18), (43, 23)],
-        [(51, 35), (56, 24), (43, 29), (34, 34), (44, 34)],
-        [(54, 39), (59, 30), (50, 38), (45, 47), (52, 43)],   # nape
-        [(57, 29), (61, 29), (61, 43), (58, 40)], # side lock over the ear
-        [(60, 22), (66, 22), (61, 33)],           # bangs (one falls between the eyes)
-        [(64, 22), (70, 22), (66, 31)],
-        [(68, 22), (74, 23), (71, 37)],
-        [(72, 23), (78, 25), (77, 32)],
-        [(76, 24), (81, 27), (83, 35)],
-    ]
-    shine_band = np.zeros((H, W), dtype=bool)
-    shine_band[15:21, :] = True
-    for i, pts in enumerate(locks):
-        m = poly(pts)
-        paint(cv, m, "hair", shadow=2 if i else 3, rim=1)
-        hl = near_edge(m, 1, 0, 2) & near_edge(m, 0, -1, 3) & shine_band
-        cv.rgb[hl] = R["hair"][LIGHT]
-    dot(cv, [(63, 16), (64, 16), (65, 17), (71, 16), (72, 16), (73, 17), (57, 19), (58, 19)], R["hair"][SHINE])   # sheen clusters
+    # ---- hair: layered crest swept up and back, back locks falling to the nape, fringe ------------
+    s.part(ribbon([(60, 22), (55, 27), (53, 33), (54, 37)], [10, 7, 4, 1]), "hair", radius=3, line=0, bias=-0.1)   # nape
+    s.part(ribbon([(59, 15), (51, 18), (47, 23), (46, 28)], [11, 8, 5, 1.5]), "hair", radius=3, line=0, bias=-0.05)
+    s.part(ribbon([(61, 9), (52, 8), (46, 11), (43, 15)], [10, 8, 5, 1.5]), "hair", radius=3, line=0)
+    s.part(blob([(58, 22), (56, 14), (60, 7), (67, 4), (76, 4), (82, 8), (84, 13), (80, 15), (73, 12), (65, 13), (62, 18), (61, 25)]),
+           "hair", radius=5, line=0, shine=True)
+    s.part(ribbon([(67, 9), (61, 5), (54, 5)], [8, 6, 1]), "hair", radius=3, line=0, shine=True)        # crown locks, up and back
+    s.part(ribbon([(73, 8), (69, 4), (63, 3)], [8, 5, 1]), "hair", radius=3, line=0, shine=True)
+    s.part(ribbon([(79, 9), (77, 4), (73, 3)], [6, 4, 1]), "hair", radius=2, line=0, shine=True)
+    s.part(ribbon([(76, 9), (82, 9), (87, 12), (89, 16)], [6, 5, 3, 1]), "hair", radius=2, line=0, shine=True)            # forward lock
+    s.part(ribbon([(61, 13), (59, 21), (60, 29)], [7, 5, 1]), "hair", radius=2, line=0)                                     # side lock
+    s.part(ribbon([(65, 11), (65, 16), (63, 20)], [6, 5, 1]), "hair", radius=2, line=0, shine=True)                         # fringe
+    s.part(ribbon([(70, 10), (72, 15), (71, 20)], [7, 5, 1]), "hair", radius=2, line=0, shine=True)
+    s.part(ribbon([(75, 10), (78, 14), (80, 19)], [6, 4, 1]), "hair", radius=2, line=0, shine=True)
+    # highlight band: a broken ring of light across the locks (anime "halo" sheen)
+    for a in ([(58, 10), (61, 8), (64, 8)], [(67, 7), (70, 6), (73, 7)], [(76, 7), (79, 8), (81, 10)], [(48, 13), (51, 12)], [(49, 19), (52, 18)]):
+        s.crease(a, "hair", dl=+2, hl=False)
 
-    # 10. selective outline: transparent pixels next to a part take that part's outline colour
-    out = np.zeros((H, W), dtype=bool)
-    col = np.zeros((H, W, 3), dtype=np.uint8)
-    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-        nb = shift(cv.alpha, dx, dy) & ~cv.alpha & ~out
-        src_y, src_x = np.nonzero(nb)
-        for y, x in zip(src_y, src_x):
-            ramp = cv.part[y - dy, x - dx] or "hair"
-            col[y, x] = RAMPS[ramp][O]
-        out |= nb
-    cv.rgb[out] = col[out]
-    cv.alpha |= out
-
-    img = np.zeros((H, W, 4), dtype=np.uint8)
-    img[..., :3] = cv.rgb
-    img[..., 3] = np.where(cv.alpha, 255, 0)
-    return Image.fromarray(img, "RGBA")
-
-def qc(sprite):
-    """1x and 2x (gameplay size) on dark and light, plus a 4x nearest-neighbour close look"""
-    pad = 16
-    dark, light = (24, 26, 46, 255), (214, 220, 232, 255)
-    big = sprite.resize((W * 4, H * 4), Image.NEAREST)
-    mid = sprite.resize((W * 2, H * 2), Image.NEAREST)
-    width = pad * 5 + W * 2 + W * 2 * 2 + big.width
-    sheet = Image.new("RGBA", (width, H * 4 + pad * 2), (40, 40, 48, 255))
-    x = pad
-    for bg in (dark, light):
-        tile = Image.new("RGBA", (W, H), bg)
-        tile.alpha_composite(sprite)
-        sheet.alpha_composite(tile, (x, pad))
-        x += W + pad
-    for bg in (dark, light):
-        tile = Image.new("RGBA", mid.size, bg)
-        tile.alpha_composite(mid)
-        sheet.alpha_composite(tile, (x, pad))
-        x += mid.width + pad
-    tile = Image.new("RGBA", big.size, dark)
-    tile.alpha_composite(big)
-    sheet.alpha_composite(tile, (x, pad))
-    return sheet
+    s.clusters()
+    return s.render()
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    s = build()
-    s.save(os.path.join(OUT, "hero_idle.png"))
-    qc(s).save(os.path.join(OUT, "hero_idle_qc.png"))
-    colours = len({tuple(c) for c in np.array(s).reshape(-1, 4) if c[3]})
-    print("hero_idle.png", s.size, "colours used:", colours)
+    img = build()
+    img.save(os.path.join(OUT, "hero_idle.png"))
+    img.resize((W * 4, H * 4), Image.NEAREST).save(os.path.join(OUT, "hero_idle_x4.png"))
+    a = np.array(img)
+    print("hero_idle.png", img.size, "colours:", len({tuple(c) for c in a.reshape(-1, 4) if c[3]}),
+          "bbox:", img.getbbox())
