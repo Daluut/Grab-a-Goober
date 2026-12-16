@@ -210,7 +210,7 @@ Config.Clothing = { "Gi", "Jacket", "Robe", "Vest", "Bodysuit" }
 Config.Accessories = { "None", "Headband", "Scarf", "Gloves", "ShoulderPads", "Cape", "Mask" }
 Config.Weapons = { "None", "Sword", "Staff", "Spear", "Gauntlets" }
 Config.DefaultAppearance = {
-	Hair = 11, HairColor = 6, Skin = 1, Eye = 2, EyeShape = 1, Face = 1, Clothing = 3, Outfit = 7, Outfit2 = 4, Accent = 11,
+	Hair = 1, HairColor = 6, Skin = 1, Eye = 2, EyeShape = 1, Face = 1, Clothing = 3, Outfit = 7, Outfit2 = 4, Accent = 11,
 	Accessory = 3, AccColor = 3, Weapon = 2, Aura = 1, Build = 1, Body = 3,
 }
 -- Every appearance field: { saved key, label, list or palette it indexes }. The creator, validation and randomiser use this.

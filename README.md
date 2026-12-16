@@ -28,7 +28,7 @@ The audio files are in `assets/audio` (41 OGG files: 7 music loops plus sound ef
 Any sound left at `0` stays silent, so the game works before you upload anything.
 
 ## Turning on the hi-res characters
-The characters are layered pixel art in a chunky fighting-game style (bold black outlines, big heads and hair, flat 2-tone shading). Each
+The characters are layered pixel art in a chunky 64 px fighting-game style (bold outlines, big spiky hair, thick bodies, flat 2-tone shading). Each
 body part, outfit, hairstyle, eye style, accessory and weapon is a separate layer; skin, hair, eye and
 outfit colours are tinted in-game, so the character creator still works.
 1. In Studio open **View > Asset Manager > Bulk Import** and import `assets/characters/atlas_1.png`.
