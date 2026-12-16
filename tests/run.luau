@@ -639,11 +639,65 @@ do
 	send(plr, "PartyInvite", "x")
 	local lb = RS.Remotes.Fn.OnServerInvoke(plr, "Leaderboard")
 	check(type(lb) == "table" and #lb >= 2, "leaderboard request")
+	-- a member travelling updates everyone's party frames
+	local mtr = #E.__shared.LOG
+	Debug:Invoke("LeaveFight", p2)
+	send(p2, "Travel", "Nexus")
+	E.__STEP(0.3)
+	check(#logsSince(mtr, "FireClient Net Hero Party") > 0, "party state re-sent when a member changes world")
 	E.__service("Players").PlayerRemoving:Fire(p2)
 	E.__STEP(0.2)
 	check(#RS.Remotes.Fn.OnServerInvoke(plr, "Data").Party.Members == 1, "leaving the game leaves the party")
 end
 errors("party")
+
+-- phase 5: following Roblox friends to their server (web calls stubbed)
+do
+	local Social = env.require(E.__service("ServerScriptService").Systems.Social)
+	local friends, where, teleported = {}, nil, nil
+	Social.IsFriends = function(_, uid)
+		return friends[uid] == true
+	end
+	Social.FindServer = function()
+		return where
+	end
+	Social.Teleport = function(player, placeId, jobId, data)
+		teleported = { player, placeId, jobId, data }
+		return true
+	end
+	local m = #E.__shared.LOG
+	send(plr, "FollowFriend", "abc")
+	send(plr, "FollowFriend", 0 / 0)
+	send(plr, "FollowFriend", 1.5)
+	send(plr, "FollowFriend", plr.UserId)
+	E.__STEP(0.2)
+	check(#logsSince(m, "FollowResult") == 0, "bad follow requests ignored")
+	send(plr, "FollowFriend", 5555)
+	E.__STEP(0.2)
+	check(#logsSince(m, "only follow your Roblox friends") > 0, "only friends can be followed")
+	send(plr, "FollowFriend", 5555)
+	E.__STEP(0.2)
+	check(#logsSince(m, "Wait a few seconds") > 0, "follow requests are rate limited")
+	friends[5555] = true
+	where = { Here = false, PlaceId = 999, JobId = "other-game" }
+	E.__STEP(9)
+	send(plr, "FollowFriend", 5555)
+	E.__STEP(0.2)
+	check(#logsSince(m, "isn't in a Rift Ascension server") > 0, "friend playing another game is refused")
+	where = { Here = false, PlaceId = E.game.PlaceId, JobId = "job-42" }
+	E.__STEP(9)
+	send(plr, "FollowFriend", 5555)
+	E.__STEP(0.2)
+	check(#logsSince(m, "don't work in Studio") > 0 and teleported == nil, "Studio explains that teleports need a published game")
+	Social.IsStudio = function()
+		return false
+	end
+	E.__STEP(9)
+	send(plr, "FollowFriend", 5555)
+	E.__STEP(0.2)
+	check(teleported and teleported[1] == plr and teleported[3] == "job-42" and teleported[4].Follow == 5555, "follow teleports to the friend's server with follow data")
+end
+errors("social")
 
 -- save on leave
 E.__service("Players").PlayerRemoving:Fire(plr)

@@ -1,8 +1,8 @@
 --[[
 	SCREEN: MULTIPLAYER
 	Your party (up to 4 character cards, leader controls), the public party browser and the players
-	on this server you can invite. Parties work on this server today; joining friends in other servers
-	needs cross-server matchmaking (Phase 5) and is shown as locked.
+	on this server you can invite. Friends: "Invite friend" opens the Roblox invite prompt, "Friends online"
+	lists Roblox friends playing this game (join their server, or invite them if they are here).
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local Config = require(RS:WaitForChild("Config"))
@@ -13,6 +13,7 @@ local ctx, Kit, Theme, Icons, C, T
 local partyBody, browser, invites, partyTitle
 local data
 local Players = game:GetService("Players")
+local inviteFriend, openFriends -- defined below Build's helpers
 
 local function miniSprite(parent, look, race, z)
 	local holder = Kit.new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.new(0.7, 0, 0, 170), ZIndex = z, Parent = parent })
@@ -133,6 +134,65 @@ local function refreshLists()
 	end
 end
 
+-- Roblox game invite prompt (friends get a notification that opens this game)
+inviteFriend = function()
+	local SocialService = game:GetService("SocialService")
+	local me = Players.LocalPlayer
+	local ok, can = pcall(function()
+		return SocialService:CanSendGameInviteAsync(me)
+	end)
+	if not ok or not can then
+		Kit.Toast("Invites aren't available here (they need a published game).", C.Red)
+		return
+	end
+	pcall(function()
+		SocialService:PromptGameInvite(me)
+	end)
+end
+
+-- friends online: Join (another server of this game) or Invite (on this server)
+openFriends = function()
+	local me = Players.LocalPlayer
+	local ok, list = pcall(function()
+		return me:GetFriendsOnline(50)
+	end)
+	local here, elsewhere = {}, {}
+	for _, f in ipairs(ok and type(list) == "table" and list or {}) do
+		if f.PlaceId == game.PlaceId and f.VisitorId then
+			local onServer = Players:GetPlayerByUserId(f.VisitorId) ~= nil
+			table.insert(onServer and here or elsewhere, f)
+		end
+	end
+	Kit.Modal({
+		Title = "Friends online", Width = 900, Height = 760,
+		Content = function(holder)
+			local scroll = Kit.Scroll({ Parent = holder, Name = "FriendList", Padding = 8, ZIndex = 102 })
+			local function row(f, i, isHere)
+				local w = Kit.Well({ Name = "Friend_" .. f.VisitorId, Size = UDim2.new(1, -16, 0, 70), LayoutOrder = i, ZIndex = 102, Parent = scroll })
+				Kit.Label({ Text = string.upper(f.DisplayName or f.UserName or "?"), Position = UDim2.fromOffset(16, 4), Size = UDim2.new(1, -260, 0, 34), TextSize = T.Body, ZIndex = 103, Parent = w })
+				Kit.Label({ Text = isHere and "ON THIS SERVER" or "PLAYING ON ANOTHER SERVER", Position = UDim2.fromOffset(16, 36), Size = UDim2.new(1, -260, 0, 26), TextSize = T.Tiny, TextColor3 = isHere and C.Green or C.Cyan, ZIndex = 103, Parent = w })
+				Kit.Button({ Parent = w, Name = (isHere and "Btn_FriendInvite_" or "Btn_FriendJoin_") .. f.VisitorId, Text = isHere and "Invite" or "Join", Style = isHere and "Blue" or "Green", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0), Size = UDim2.fromOffset(200, 54), TextSize = T.Small, ZIndex = 104, OnClick = function()
+					if isHere then
+						ctx.Store.Send("PartyInvite", f.VisitorId)
+					else
+						ctx.Store.Send("FollowFriend", f.VisitorId)
+					end
+				end })
+			end
+			for i, f in ipairs(here) do
+				row(f, i, true)
+			end
+			for i, f in ipairs(elsewhere) do
+				row(f, 100 + i, false)
+			end
+			if #here + #elsewhere == 0 then
+				Kit.Label({ Text = "NONE OF YOUR ROBLOX FRIENDS ARE PLAYING RIFT ASCENSION RIGHT NOW.\nUSE INVITE FRIEND TO SEND THEM AN INVITE!", Size = UDim2.new(1, -16, 0, 120), TextSize = T.Small, TextColor3 = C.Sub, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 103, Parent = scroll })
+			end
+		end,
+		Buttons = { { Text = "Invite friend", Style = "Purple", OnClick = inviteFriend }, { Text = "Close", Style = "Dark" } },
+	})
+end
+
 function Screen.Build(c, frame)
 	ctx, Kit, Theme, Icons = c, c.Kit, c.Theme, c.Icons
 	C, T = Theme.C, Theme.T
@@ -147,8 +207,8 @@ function Screen.Build(c, frame)
 	invites = Kit.Scroll({ Parent = ib, Name = "PlayerList", Padding = 8, ZIndex = 3, Size = UDim2.new(1, 0, 1, -76) })
 	local row = Kit.new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -28, 0, 58), ZIndex = 3, Parent = ib })
 	Kit.List(row, 10, true)
-	Kit.Button({ Parent = row, Name = "Btn_InviteFriend", Text = "Invite friend", Style = "Dark", Size = UDim2.new(0.5, -5, 1, 0), TextSize = T.Tiny, LayoutOrder = 1, ZIndex = 3, Disabled = true, DisabledText = "Friends: phase 5" })
-	Kit.Button({ Parent = row, Name = "Btn_JoinFriend", Text = "Join friend", Style = "Dark", Size = UDim2.new(0.5, -5, 1, 0), TextSize = T.Tiny, LayoutOrder = 2, ZIndex = 3, Disabled = true, DisabledText = "Cross-server: phase 5" })
+	Kit.Button({ Parent = row, Name = "Btn_InviteFriend", Text = "Invite friend", Icon = "Plus", IconSize = 20, Style = "Purple", Size = UDim2.new(0.5, -5, 1, 0), TextSize = T.Tiny, LayoutOrder = 1, ZIndex = 3, OnClick = inviteFriend })
+	Kit.Button({ Parent = row, Name = "Btn_JoinFriend", Text = "Friends online", Icon = "Group", IconSize = 20, Style = "Cyan", Size = UDim2.new(0.5, -5, 1, 0), TextSize = T.Tiny, LayoutOrder = 2, ZIndex = 3, OnClick = openFriends })
 end
 
 function Screen.OnShow()

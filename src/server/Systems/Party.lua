@@ -1,6 +1,6 @@
 --[[
 	SYSTEM: PARTY  (ModuleScript in ServerScriptService.Systems)
-	Parties of up to 4 players on this server. Cross-server friend joining is Phase 5.
+	Parties of up to 4 players on this server. Following a friend from another server is in Systems.Social.
 	Client messages: PartyCreate(public), PartyInvite(userId), PartyAccept(partyId), PartyDecline(partyId),
 	                 PartyJoin(partyId), PartyQuickJoin(), PartyLeave(), PartyKick(userId), PartyPromote(userId),
 	                 PartySetPublic(bool), PartyTravel(worldId)
@@ -44,6 +44,14 @@ end
 local function broadcast(party)
 	for _, m in ipairs(party.Members) do
 		ctx.Net:FireClient(m, "Party", Party.StateFor(m))
+	end
+end
+
+-- a member changed world or level: everyone's party frames update
+function Party.MemberChanged(player)
+	local party = PartyOf[player]
+	if party then
+		broadcast(party)
 	end
 end
 

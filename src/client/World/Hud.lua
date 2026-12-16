@@ -4,6 +4,7 @@
 	  top-left    fighter card (portrait, level badge, HP / KI / XP bars, form or power)
 	  top-right   gold + gems and the MENU button (badge = things to do)
 	  left rail   quick buttons into the menu (character, bag, abilities, races) with badges
+	  party       a frame per party member: name, level, HP (or the world they are in)
 	  bottom      ability bar (1-4 + R) with category icons, Ki cost and cooldown sweep
 	  also        combo counter, boss bar, banners, K.O. text and a full-screen flash
 	Init(W) receives the shared world table built by WorldClient.
@@ -59,6 +60,53 @@ function Hud.Init(W)
 		railTiles[e[1]] = Kit.Tile({ Name = "Rail_" .. e[1], Text = e[3], Icon = e[2], IconSize = 34, Size = UDim2.fromOffset(92, 88), LayoutOrder = i, Parent = rail, OnClick = function()
 			W.openMenu(e[1])
 		end })
+	end
+
+	----------------------------------------------------------------
+	-- party frames (left, under the rail)
+	----------------------------------------------------------------
+	local Players = game:GetService("Players")
+	local partyHolder = new("Frame", { Name = "PartyFrames", Position = UDim2.fromOffset(20, 626), Size = UDim2.fromOffset(330, 3 * 74), BackgroundTransparency = 1, Parent = hud })
+	Kit.List(partyHolder, 6)
+	local partyKey = ""
+	local partyRows = {}
+	local function drawParty(d)
+		local party = d.Party
+		local key = ""
+		if party then
+			for _, m in ipairs(party.Members) do
+				key ..= m.UserId .. ":" .. tostring(m.World) .. ":" .. m.Level .. ";"
+			end
+		end
+		if key ~= partyKey then
+			partyKey = key
+			Kit.Clear(partyHolder)
+			partyRows = {}
+			for i, m in ipairs(party and party.Members or {}) do
+				if m.UserId ~= player.UserId then
+					local f = Kit.Well({ Name = "PartyMember_" .. m.UserId, Size = UDim2.fromOffset(330, 68), LayoutOrder = i, BackgroundColor3 = C.Bg2, Parent = partyHolder })
+					if m.Leader then
+						Icons.Draw(f, "Crown", { Position = UDim2.fromOffset(8, 6), Size = UDim2.fromOffset(22, 22) }, C.Gold)
+					end
+					Kit.Label({ Text = string.upper(m.Name) .. "  LV " .. m.Level, Position = UDim2.fromOffset(m.Leader and 36 or 10, 2), Size = UDim2.new(1, -46, 0, 30), TextSize = TS.Tiny, TextWrapped = false, Parent = f })
+					local bar = Kit.Bar({ Position = UDim2.fromOffset(10, 34), Size = UDim2.new(1, -20, 0, 24), Color = C.Green, TextSize = TS.Tiny, Parent = f })
+					partyRows[m.UserId] = { Bar = bar, World = m.World }
+				end
+			end
+		end
+		local myWorld = d.World
+		for uid, r in pairs(partyRows) do
+			local p = Players:GetPlayerByUserId(uid)
+			local c = p and p.Character
+			if r.World ~= myWorld then
+				local w = Config.WorldById(r.World or "")
+				r.Bar:Set(0, "IN " .. string.upper(w and w.Name or "ANOTHER WORLD"))
+			elseif c then
+				local hp, mhp = c:GetAttribute("HP") or 0, c:GetAttribute("MaxHP") or 1
+				r.Bar:Set(hp / mhp, hp <= 0 and "K.O." or (math.floor(hp) .. " / " .. math.floor(mhp)))
+				r.Bar:SetColor(hp / mhp < 0.3 and C.Red or C.Green)
+			end
+		end
 	end
 
 	----------------------------------------------------------------
@@ -226,6 +274,7 @@ function Hud.Init(W)
 			end
 		end
 		comboFrame.Visible = clock() < comboUntil
+		drawParty(d)
 		-- boss bar: nearest living boss in view
 		local r = W.myRoot()
 		local best, bd = nil, 90

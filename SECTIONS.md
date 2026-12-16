@@ -9,7 +9,7 @@ Anything a phase cannot finish is shown in the game as **unfinished, with the ph
 | 2 | Character polish: more creator options, race-roll drama, stat tuning | Partly done in the old sections 1–3 |
 | 3 | Combat and controls: input buffer, dash-cancel, air dash, throws, beam clash, mobile joystick | Planned |
 | **4** | Abilities and transformations: 30 abilities across the 6 categories, mastery upgrades, ability drops | **Done** |
-| 5 | Multiplayer and social: cross-server friends (invite / join), party finder polish | Next |
+| **5** | Multiplayer and social: cross-server friends (invite / join), party finder polish | **Done** |
 | 6 | Raids and PvP: Hard / Extreme raids, 4-player matchmaking, Ranked 1v1, 2v2 | Next |
 | 7 | Gear and crafting: materials, crafting, gear upgrades | Planned |
 | 8 | Worlds: the 4 "coming soon" worlds, hidden areas, events | Planned |
@@ -43,9 +43,15 @@ Shown as unfinished in the game: Hard / Extreme raids, raid matchmaking, Ranked 
 - [x] **Mastery milestones**: mastery 5 = *Refined* (cooldown -15%). Mastery 10 = *Mastered*, a perk by kind (bigger projectiles, +3 volley shots, longer beams, bigger novas, piercing rushes and more). The server applies them (`Config.AbilityAt`) and announces each milestone. The Abilities screen shows both, highlighted once earned.
 - [x] **Ability scrolls**: enemies drop scrolls (Inferno Wave, Glacier Bloom, Gale Dash) plus potions and materials (`Content.EnemyDrops`). "Learn ability" in the bag teaches the ability for good. A known scroll is never wasted.
 
+## Phase 5: Multiplayer and social (done)
+- [x] **Invite friend** opens the Roblox game-invite prompt (needs a published game; Studio says so).
+- [x] **Friends online**: lists Roblox friends playing Rift Ascension. Friends on this server get *Invite* (to your party); friends on another server get *Join*. The server checks the friendship and finds their server, then teleports you there (`Systems/Social.lua`). Rate-limited, and both players are told on arrival.
+- [x] **Party frames** in the world HUD: each member's name, level and HP, or the world they are in. They update when someone travels.
+
 ## Done log
 | Date | Phase | What changed |
 |---|---|---|
 | 2026-12-15 | Old sections 1–3 | First playable slice, identity, creator, stats and training |
 | 2026-12-15 | 1 | Reshape: pixel UI, nav, 12 screens, 6 races, inventory / gear, daily rewards, parties, settings, tutorial |
+| 2026-12-16 | 5 | Friend invites, follow a friend to their server, party frames in the HUD |
 | 2026-12-16 | 4 | 31 abilities, race techniques for all 6 races, mastery milestones, ability scrolls and enemy item drops |

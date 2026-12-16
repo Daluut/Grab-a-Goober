@@ -1828,6 +1828,9 @@ local function onPlayerAdded(player)
 		onCharacter(player, char)
 	end)
 	player:LoadCharacter()
+	if Systems.Social then
+		task.delay(3, Systems.Social.Arrived, player) -- followed a friend here?
+	end
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
@@ -1871,6 +1874,9 @@ local function teleportTo(player, worldId)
 		return
 	end
 	prof.World = worldId
+	if Systems.Party then
+		Systems.Party.MemberChanged(player)
+	end
 	F.world = worldId
 	local sp = spawnPoint(worldId)
 	F.root.CFrame = CFrame.lookAt(sp, sp + Vector3.new(1, 0, 0))
@@ -2600,10 +2606,10 @@ do
 		Config = Config, Content = Content, Net = Net, Profiles = Profiles, PF = PF, Handlers = Handlers, FnHandlers = FnHandlers,
 		Systems = Systems, notify = notify, sendData = sendData, syncStats = syncStats, giveItem = giveItem, grantAbility = grantAbility,
 		refreshPlayerStats = refreshPlayerStats, teleportTo = teleportTo, today = today, WorldById = WorldById,
-		effectiveStats = effectiveStats,
+		effectiveStats = effectiveStats, savePlayer = saveProfile,
 	}
 	local folder = script.Parent:WaitForChild("Systems", 10)
-	for _, name in ipairs({ "Inventory", "Meta", "Party" }) do
+	for _, name in ipairs({ "Inventory", "Meta", "Party", "Social" }) do
 		local m = folder and folder:FindFirstChild(name)
 		if m then
 			local sys = require(m)

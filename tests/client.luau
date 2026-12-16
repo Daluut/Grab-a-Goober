@@ -430,6 +430,9 @@ check(find("Btn_LeaveParty") ~= nil, "party shows leave button")
 check(click("Btn_LeaveParty"), "leave party")
 E.__STEP(0.4)
 check(find("Btn_CreateParty") ~= nil, "back to no party")
+check(click("Btn_JoinFriend") and findLabel("NONE OF YOUR ROBLOX FRIENDS", true) ~= nil, "friends online popup (empty in tests)")
+clickModal("Btn_Close")
+E.__STEP(0.3)
 errors("multiplayer")
 
 -- 11. settings: toggles reach the server, replay tutorial
