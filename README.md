@@ -28,12 +28,12 @@ The audio files are in `assets/audio` (41 OGG files: 7 music loops plus sound ef
 Any sound left at `0` stays silent, so the game works before you upload anything.
 
 ## Turning on the hi-res characters
-The characters are layered pixel art (bigger and more detailed than the old code-drawn sprites). Each
+The characters are layered pixel art in the style of the Sera key art (tall anime proportions, long coats with gold trim, strapped boots). Each
 body part, outfit, hairstyle, eye style, accessory and weapon is a separate layer; skin, hair, eye and
 outfit colours are tinted in-game, so the character creator still works.
-1. In Studio open **View > Asset Manager > Bulk Import** and import the 5 images in `assets/characters/` (`atlas_1.png` to `atlas_5.png`).
+1. In Studio open **View > Asset Manager > Bulk Import** and import the 7 images in `assets/characters/` (`atlas_1.png` to `atlas_7.png`).
 2. Right-click each one > **Copy Asset ID** and paste the numbers, in order, into `Config.CharacterArt.Atlases` in `src/shared/Config.lua`.
-3. Press Play. Until all 5 ids are filled in, the game keeps drawing the old small sprites.
+3. Press Play. Until all 7 ids are filled in, the game keeps drawing the old small sprites.
 
 `assets/characters/preview.png` shows sample characters. To change the art, edit `tools/character_art.py`,
 run `python tools/character_art.py`, and re-upload the atlases.

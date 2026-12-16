@@ -58,6 +58,7 @@ function CharArt.Layers(opts, aura)
 	add("Legs")
 	add("Boots")
 	add("Top." .. cloth)
+	add("Trim." .. cloth)
 	add("Belt")
 	if opts.Blink then
 		add("Face.Blink")
@@ -77,9 +78,10 @@ function CharArt.Layers(opts, aura)
 	end
 	add("ArmFront")
 	add("Sleeve." .. cloth)
+	add("Cuff." .. cloth)
 	if weapon == "Gauntlets" then
 		add("Gauntlets")
-	elseif acc == "Gloves" then
+	elseif acc == "Gloves" or cloth == "Robe" then -- the long coat comes with fingerless gloves (key art)
 		add("Gloves")
 	end
 	if weapon ~= "None" then
@@ -144,9 +146,15 @@ function CharArt.Draw(holder, colors, opts, pose, mirror, fx)
 		end
 		img.Image = "rbxassetid://" .. tostring(ids[rec[1]])
 		-- a negative rect width mirrors the frame (facing left)
-		img.ImageRectOffset = Vector2.new(col * fw + (mirror and fw or 0), rec[2] * fh)
+		local x = rec[2] + (col % Map.PerRow) * fw
+		local y = rec[3] + math.floor(col / Map.PerRow) * fh
+		img.ImageRectOffset = Vector2.new(x + (mirror and fw or 0), y)
 		img.ImageRectSize = Vector2.new(mirror and -fw or fw, fh)
-		local c = tintFor(rec[3], colors, opts, fx.Aura)
+		local tint = rec[4]
+		if key == "Gloves" and opts.Accessory ~= "Gloves" then
+			tint = "Accent"
+		end
+		local c = tintFor(tint, colors, opts, fx.Aura)
 		if fx.Tint and key ~= "Aura" then
 			c = c:Lerp(fx.Tint, fx.TintAmount or 0.5)
 		end

@@ -573,7 +573,7 @@ do
 	end
 	check(missing == 0, "every look maps to art layers (" .. missing .. " missing)")
 	local saved = Config.CharacterArt.Atlases
-	Config.CharacterArt.Atlases = { 11, 12, 13, 14, 15 }
+	Config.CharacterArt.Atlases = { 11, 12, 13, 14, 15, 16, 17 }
 	local holder = E.__inst("Frame")
 	local look = Config.DefaultAppearance
 	local opts = Sprites.Options(Config, look, "Demonborn")

@@ -190,17 +190,17 @@ Config.Palettes = {
 		Color3.fromRGB(255, 130, 30), Color3.fromRGB(40, 70, 170), Color3.fromRGB(200, 30, 40),
 		Color3.fromRGB(40, 40, 48), Color3.fromRGB(240, 240, 240), Color3.fromRGB(40, 150, 80),
 		Color3.fromRGB(120, 50, 170), Color3.fromRGB(240, 200, 60), Color3.fromRGB(80, 200, 220),
-		Color3.fromRGB(230, 110, 170),
+		Color3.fromRGB(230, 110, 170), Color3.fromRGB(120, 75, 45),
 	},
 	Aura = {
 		Color3.fromRGB(255, 240, 120), Color3.fromRGB(110, 190, 255), Color3.fromRGB(255, 90, 60),
 		Color3.fromRGB(190, 110, 255), Color3.fromRGB(120, 255, 160), Color3.fromRGB(255, 255, 255),
 	},
 }
--- Hi-res layered character art (tools/character_art.py -> assets/characters/atlas_1..5.png).
--- Upload the 5 atlas images to Roblox and paste their ids here, in order. While any id is 0 the game
+-- Hi-res layered character art (tools/character_art.py -> assets/characters/atlas_1..7.png).
+-- Upload the 7 atlas images to Roblox and paste their ids here, in order. While any id is 0 the game
 -- draws the smaller code sprites instead.
-Config.CharacterArt = { Atlases = { 0, 0, 0, 0, 0 } }
+Config.CharacterArt = { Atlases = { 0, 0, 0, 0, 0, 0, 0 } }
 Config.HairStyles = { "Spiky", "Wild", "Long", "Ponytail", "Short", "Topknot", "Mohawk", "Twintails", "Slick", "Afro", "Bob", "Bald" }
 Config.Builds = { "Standard", "Slim", "Broad" }
 Config.Bodies = { "Masculine", "Feminine", "Neutral" }
@@ -210,8 +210,8 @@ Config.Clothing = { "Gi", "Jacket", "Robe", "Vest", "Bodysuit" }
 Config.Accessories = { "None", "Headband", "Scarf", "Gloves", "ShoulderPads", "Cape", "Mask" }
 Config.Weapons = { "None", "Sword", "Staff", "Spear", "Gauntlets" }
 Config.DefaultAppearance = {
-	Hair = 1, HairColor = 1, Skin = 2, Eye = 1, EyeShape = 1, Face = 1, Clothing = 1, Outfit = 1, Outfit2 = 2, Accent = 4,
-	Accessory = 1, AccColor = 3, Weapon = 1, Aura = 1, Build = 1, Body = 3,
+	Hair = 11, HairColor = 6, Skin = 1, Eye = 2, EyeShape = 1, Face = 1, Clothing = 3, Outfit = 7, Outfit2 = 4, Accent = 11,
+	Accessory = 3, AccColor = 3, Weapon = 2, Aura = 1, Build = 1, Body = 3,
 }
 -- Every appearance field: { saved key, label, list or palette it indexes }. The creator, validation and randomiser use this.
 Config.AppearanceFields = {
