@@ -2226,6 +2226,89 @@ do
 	errors("training tools")
 end
 
+-- FEEL (master plan 3.5): hit-stop by kind of hit; COUNTER, PUNISH and FIRST HIT callouts
+do
+	local CombatS = env.require(sfolder.Combat)
+	local HS = CB.HitStops
+	local MV = DuelConfig.Moves
+	check(CombatS.HitStopOf(MV.J1) == HS.Light and CombatS.HitStopOf(MV.Launch) == HS.Heavy and CombatS.HitStopOf(MV.Dash) == HS.Special, "hit-stop: light < special < heavy")
+	check(CombatS.HitStopOf(MV.Wave) == HS.Shot and CombatS.HitStopOf(MV.J3) == HS.Final and CombatS.HitStopOf({ Throw = true }) == HS.Throw and CombatS.HitStopOf({ Ultimate = true }) == HS.UltFinal, "shots, finishers, throws and the ultimate's last blow each have their own")
+	check(HS.Light < HS.Heavy and HS.Heavy < HS.UltFinal and HS.UltFinal < HS.Ko, "the bigger the blow, the longer the stop")
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	send(p1, "Train", 1, 2, "Easy", "PracticeHall")
+	send(p1, "PartnerMode", "stand")
+	E.__STEP(0.6)
+	local me, dummy = p1.Character, MM.Cpu(MM.Of(p1))
+	local ox = p1:GetAttribute("MatchX")
+	local rme, rdu = me.HumanoidRootPart, dummy.HumanoidRootPart
+	local function fresh()
+		E.__STEP(1.5)
+		CombatS.Setup(me, true)
+		CombatS.Setup(dummy, true)
+		for _, pair in ipairs({ { rme, -2 }, { rdu, 0.5 } }) do
+			pair[1].CFrame = E.CFrame.new(ox + pair[2], DuelConfig.RootHeight(), 0)
+			pair[1].AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
+		end
+		E.__STEP(0.05)
+	end
+	local hudF = p1.PlayerGui:FindFirstChild("DuelHud")
+	local CombatHudC = env.require(cfolder.CombatHud)
+	local function call()
+		CombatHudC.Step(os.clock(), 1 / 60)
+		return hudF.Top["Call" .. (me:GetAttribute("Slot") or 1)].Text
+	end
+	-- FIRST HIT, then never again that round
+	fresh()
+	send(p1, "Attack", 1)
+	E.__STEP(0.2)
+	local first = me:GetAttribute("FirstHitAt")
+	check(first ~= nil and me:GetAttribute("HitStop") == HS.Light and dummy:GetAttribute("HitStop") == HS.Light, "the round's first clean hit is marked; a light hit stops " .. HS.Light .. " s")
+	check(call() == "FIRST HIT!", "FIRST HIT! on the HUD (" .. call() .. ")")
+	E.__STEP(0.6)
+	send(p1, "Attack", 1)
+	E.__STEP(0.2)
+	check(me:GetAttribute("FirstHitAt") == first, "only the first hit of the round")
+	-- COUNTER: hit them while they wind up a heavy (and that beats FIRST HIT when both happen at once)
+	fresh()
+	local stunWas
+	local heavyOk = CombatS.Heavy(dummy, -1)
+	local dAct, dMove = dummy:GetAttribute("Action"), dummy:GetAttribute("Move")
+	E.__STEP(0.02)
+	send(p1, "Attack", 1)
+	E.__STEP(0.11)
+	check(me:GetAttribute("CounterAt") ~= nil and me:GetAttribute("PunishAt") == nil, "a hit during their wind-up is a COUNTER (" .. tostring(heavyOk) .. " " .. tostring(dAct) .. " " .. tostring(dMove) .. " hit " .. tostring(dummy:GetAttribute("HitAt")) .. ")")
+	check(math.abs((me:GetAttribute("HitStop") or 0) - (HS.Light + CB.Counter.Stop)) < 1e-6, "a counter stops a little longer")
+	check(call() == "COUNTER!", "COUNTER! wins over FIRST HIT! (" .. call() .. ")")
+	-- the counter's stagger is longer: still reeling after a normal J1 hitstun would have ended
+	-- step until a plain J1's stagger would be over: a counter's is still going
+	while DuelConfig.Now() - (dummy:GetAttribute("HitAt") or 0) < MV.J1.HitStun + 0.04 do
+		E.__STEP(1 / 60)
+	end
+	check(dummy:GetAttribute("Action") == "hurt", "and staggers them longer (" .. tostring(dummy:GetAttribute("Action")) .. ")")
+	-- PUNISH: hit them in their follow-through (here, a swing the wrong way)
+	fresh()
+	CombatS.Attack(dummy, 1)
+	E.__STEP(MV.J1.Startup + MV.J1.Active + 0.01)
+	send(p1, "Attack", 1)
+	E.__STEP(0.12)
+	check(me:GetAttribute("PunishAt") ~= nil, "a hit in their follow-through is a PUNISH")
+	-- a blocked hit is none of these
+	fresh()
+	CombatS.Block(dummy, true)
+	E.__STEP(0.05)
+	first = me:GetAttribute("FirstHitAt")
+	send(p1, "Attack", 1)
+	E.__STEP(0.2)
+	check(dummy:GetAttribute("BlockedAt") ~= nil and me:GetAttribute("FirstHitAt") == first, "a blocked hit is not the first hit")
+	CombatS.Block(dummy, false)
+	Net.OnServerEvent:Fire(p1, "Leave")
+	E.__STEP(0.6)
+	errors("feel")
+end
+
 -- PURCHASES (master plan 10.7): one ProcessReceipt, never twice, never lost; passes with retries
 do
 	local Purch = env.require(sfolder.Purchases)

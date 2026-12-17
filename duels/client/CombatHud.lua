@@ -354,7 +354,11 @@ local function setFighter(s, n)
 	end
 end
 
-CombatHud.Calls = { ParryAt = "PARRY!", GuardBreakAt = "GUARD BREAK!", ThrowAt = "THROW!", TechAt = "ESCAPED!", BurstAt = "BURST!" }
+-- callouts by the attribute that marks the moment; when two land together the earlier one in the list wins
+CombatHud.Calls = {
+	{ "BurstAt", "BURST!" }, { "GuardBreakAt", "GUARD BREAK!" }, { "ParryAt", "PARRY!" }, { "CounterAt", "COUNTER!" },
+	{ "PunishAt", "PUNISH!" }, { "ThrowAt", "THROW!" }, { "TechAt", "ESCAPED!" }, { "FirstHitAt", "FIRST HIT!" },
+}
 local CALLS = CombatHud.Calls
 
 local function stepSide(s, m, now, dt, tnow)
@@ -458,15 +462,20 @@ local function stepSide(s, m, now, dt, tnow)
 	s.GuardFill.Size = UDim2.fromScale(gk, 1)
 	s.GuardFill.BackgroundColor3 = gk < 0.3 and C.Red or C.Cyan
 	-- defence callouts: the newest event wins
-	for attr, text in pairs(CALLS) do
+	local best, bestAt
+	for _, c in ipairs(CALLS) do
+		local attr = c[1]
 		local at = m:GetAttribute(attr) or 0
 		if at > (s.CallSeen[attr] or 0) then
 			s.CallSeen[attr] = at
-			if tnow - at < 1 then
-				s.Call.Text = text
-				s.CallAt = now
+			if tnow - at < 1 and (not bestAt or at > bestAt + 0.001) then
+				best, bestAt = c[2], at
 			end
 		end
+	end
+	if best then
+		s.Call.Text = best
+		s.CallAt = now
 	end
 	s.Call.TextTransparency = math.clamp((now - s.CallAt - 0.7) / 0.3, 0, 1)
 	s.Call.TextStrokeTransparency = s.Call.TextTransparency

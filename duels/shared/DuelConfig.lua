@@ -89,7 +89,13 @@ DuelConfig.Combat = {
 	-- TRAINING: the partner heals and your meter refills a moment after the action stops
 	TrainingRefill = 2,
 	AirJuggle = 6, -- after this many hits in the air in one combo the victim drops out (no infinite juggles)
-	HitStop = 0.06, -- both fighters freeze this long on a clean hit (heavies and finishers: double)
+	HitStop = 0.06, -- both fighters freeze this long on a clean hit (the default; HitStops by kind)
+	-- HIT-STOP by kind of hit (seconds both fighters hold their frame): the bigger the blow, the longer
+	HitStops = { Light = 0.05, Air = 0.05, Heavy = 0.09, Special = 0.08, Shot = 0.06, UltFinal = 0.14, Final = 0.1, Throw = 0.1, Ko = 0.2 },
+	-- COUNTER: hit them while they are still winding up an attack: a longer stagger and a longer stop.
+	-- PUNISH: hit them in an attack's follow-through. FIRST HIT: the round's first clean hit. All three are
+	-- called out on the HUD (attributes CounterAt, PunishAt, FirstHitAt on the one who hit)
+	Counter = { HitStun = 0.12, Stop = 0.04 },
 	RunSpeed = 19, -- double-tap a direction to run
 	RunTap = 0.25,
 	-- DEFENCE DEPTH (master plan 3.4). New mechanics only: no old move value changed.

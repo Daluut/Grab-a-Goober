@@ -294,7 +294,8 @@ function FighterView:Update(now, opponentX)
 	-- HIT-STOP: on a clean hit both fighters hold their frame for a beat (heavier hits hold longer) and the
 	-- one who was hit shudders; it sells the impact without slowing the game
 	local stopAge = math.min(hitAge, tnow - (self.Model:GetAttribute("HitConfirmAt") or -math.huge))
-	local stopping = stopAge >= 0 and stopAge < CB.HitStop and self.LastI ~= nil
+	local stopLen = self.Model:GetAttribute("HitStop") or CB.HitStop
+	local stopping = stopAge >= 0 and stopAge < stopLen and self.LastI ~= nil
 	if self.Set.V == 2 then
 		local key = v2i * 1000 + (self.Face < 0 and 1 or 0)
 		if stopping and self.LastV2 then
@@ -325,7 +326,7 @@ function FighterView:Update(now, opponentX)
 		local phase = math.floor((now - st.Since) * 12 * math.clamp(math.abs(vel.X) / DuelConfig.Move.WalkSpeed, 0.6, 1.8))
 		cy += (phase % 4 == 1 or phase % 4 == 3) and P or 0 -- one ARENA pixel (two v2 pixels)
 	end
-	local shudder = (hitAge >= 0 and hitAge < CB.HitStop * 1.5) and ((math.floor(hitAge * 60) % 2 == 0) and P or -P) or 0
+	local shudder = (hitAge >= 0 and hitAge < stopLen * 1.5) and ((math.floor(hitAge * 60) % 2 == 0) and P or -P) or 0
 	-- the billboard sits DEPTH in front of the stage, which would draw it a little bigger than the stage's
 	-- pixels: shrink it and pull it toward the camera's axis by the same factor (k) so its art pixels are
 	-- exactly the camera's whole-number size and land on the same screen grid as the arena

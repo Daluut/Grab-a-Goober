@@ -188,6 +188,27 @@ function Combat.Push(model)
 end
 
 -- one blow lands (or is blocked). info: Damage, Knock, KnockUp, HitStun, Unblockable, Meter
+-- how long both fighters hold their frame for this hit (DuelConfig.Combat.HitStops)
+function Combat.HitStopOf(info)
+	local H = C.HitStops
+	if info.Ultimate then -- (set on the flurry's last blow; the ones before it stop like light hits)
+		return H.UltFinal
+	elseif info.Throw then
+		return H.Throw
+	elseif info.Shot then
+		return H.Shot
+	elseif info.Final then
+		return H.Final
+	elseif info.Special then
+		return H.Special
+	elseif info.Heavy then
+		return H.Heavy
+	elseif info.Air then
+		return H.Air
+	end
+	return H.Light
+end
+
 local function breakGuard(model)
 	local s = st(model)
 	local now = os.clock()
@@ -244,6 +265,29 @@ local function land(attacker, victim, face, info)
 	else
 		-- combo: still reeling from our last hit?
 		local reeling = victim:GetAttribute("Action") == "hurt" and now < vs.Busy + 0.05
+		-- caught mid-attack: still winding up (COUNTER) or in the follow-through (PUNISH)
+		local caught
+		if victim:GetAttribute("Action") == "attack" then
+			local vm = DuelConfig.Moves[victim:GetAttribute("Move") or ""]
+			if vm then
+				local age = DuelConfig.Now() - (victim:GetAttribute("ActionAt") or 0)
+				caught = age < vm.Startup + vm.Active and "Counter" or "Punish"
+			end
+		end
+		if caught == "Counter" then
+			info = table.clone(info)
+			info.HitStun += C.Counter.HitStun
+		end
+		if caught then
+			attacker:SetAttribute(caught .. "At", DuelConfig.Now())
+		end
+		if not as.Touched and not vs.Touched then
+			attacker:SetAttribute("FirstHitAt", DuelConfig.Now())
+		end
+		as.Touched, vs.Touched = true, true
+		local stop = Combat.HitStopOf(info) + (caught == "Counter" and C.Counter.Stop or 0)
+		attacker:SetAttribute("HitStop", stop)
+		victim:SetAttribute("HitStop", stop)
 		-- stance armour: the first light hit of a combo does not stagger them
 		local f = DuelConfig.StanceOf(victim:GetAttribute("FighterId"))
 		armored = not reeling and info.Light and not info.Air and victim:GetAttribute("Stance") == "B" and f ~= nil and f.Mods.Armor == true
@@ -287,6 +331,10 @@ local function land(attacker, victim, face, info)
 		if hooks.OnDamage then
 			hooks.OnDamage(attacker, victim, info, as.Combo)
 		end
+	end
+	if hp <= 0 then
+		victim:SetAttribute("HitStop", C.HitStops.Ko)
+		attacker:SetAttribute("HitStop", C.HitStops.Ko)
 	end
 	victim:SetAttribute("HitAt", DuelConfig.Now())
 	if hp <= 0 then

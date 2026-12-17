@@ -1545,7 +1545,13 @@ DuelConfig.Combat = {
 	-- TRAINING: the partner heals and your meter refills a moment after the action stops
 	TrainingRefill = 2,
 	AirJuggle = 6, -- after this many hits in the air in one combo the victim drops out (no infinite juggles)
-	HitStop = 0.06, -- both fighters freeze this long on a clean hit (heavies and finishers: double)
+	HitStop = 0.06, -- both fighters freeze this long on a clean hit (the default; HitStops by kind)
+	-- HIT-STOP by kind of hit (seconds both fighters hold their frame): the bigger the blow, the longer
+	HitStops = { Light = 0.05, Air = 0.05, Heavy = 0.09, Special = 0.08, Shot = 0.06, UltFinal = 0.14, Final = 0.1, Throw = 0.1, Ko = 0.2 },
+	-- COUNTER: hit them while they are still winding up an attack: a longer stagger and a longer stop.
+	-- PUNISH: hit them in an attack's follow-through. FIRST HIT: the round's first clean hit. All three are
+	-- called out on the HUD (attributes CounterAt, PunishAt, FirstHitAt on the one who hit)
+	Counter = { HitStun = 0.12, Stop = 0.04 },
 	RunSpeed = 19, -- double-tap a direction to run
 	RunTap = 0.25,
 	-- DEFENCE DEPTH (master plan 3.4). New mechanics only: no old move value changed.
@@ -3700,6 +3706,27 @@ function Combat.Push(model)
 end
 
 -- one blow lands (or is blocked). info: Damage, Knock, KnockUp, HitStun, Unblockable, Meter
+-- how long both fighters hold their frame for this hit (DuelConfig.Combat.HitStops)
+function Combat.HitStopOf(info)
+	local H = C.HitStops
+	if info.Ultimate then -- (set on the flurry's last blow; the ones before it stop like light hits)
+		return H.UltFinal
+	elseif info.Throw then
+		return H.Throw
+	elseif info.Shot then
+		return H.Shot
+	elseif info.Final then
+		return H.Final
+	elseif info.Special then
+		return H.Special
+	elseif info.Heavy then
+		return H.Heavy
+	elseif info.Air then
+		return H.Air
+	end
+	return H.Light
+end
+
 local function breakGuard(model)
 	local s = st(model)
 	local now = os.clock()
@@ -3756,6 +3783,29 @@ local function land(attacker, victim, face, info)
 	else
 		-- combo: still reeling from our last hit?
 		local reeling = victim:GetAttribute("Action") == "hurt" and now < vs.Busy + 0.05
+		-- caught mid-attack: still winding up (COUNTER) or in the follow-through (PUNISH)
+		local caught
+		if victim:GetAttribute("Action") == "attack" then
+			local vm = DuelConfig.Moves[victim:GetAttribute("Move") or ""]
+			if vm then
+				local age = DuelConfig.Now() - (victim:GetAttribute("ActionAt") or 0)
+				caught = age < vm.Startup + vm.Active and "Counter" or "Punish"
+			end
+		end
+		if caught == "Counter" then
+			info = table.clone(info)
+			info.HitStun += C.Counter.HitStun
+		end
+		if caught then
+			attacker:SetAttribute(caught .. "At", DuelConfig.Now())
+		end
+		if not as.Touched and not vs.Touched then
+			attacker:SetAttribute("FirstHitAt", DuelConfig.Now())
+		end
+		as.Touched, vs.Touched = true, true
+		local stop = Combat.HitStopOf(info) + (caught == "Counter" and C.Counter.Stop or 0)
+		attacker:SetAttribute("HitStop", stop)
+		victim:SetAttribute("HitStop", stop)
 		-- stance armour: the first light hit of a combo does not stagger them
 		local f = DuelConfig.StanceOf(victim:GetAttribute("FighterId"))
 		armored = not reeling and info.Light and not info.Air and victim:GetAttribute("Stance") == "B" and f ~= nil and f.Mods.Armor == true
@@ -3799,6 +3849,10 @@ local function land(attacker, victim, face, info)
 		if hooks.OnDamage then
 			hooks.OnDamage(attacker, victim, info, as.Combo)
 		end
+	end
+	if hp <= 0 then
+		victim:SetAttribute("HitStop", C.HitStops.Ko)
+		attacker:SetAttribute("HitStop", C.HitStops.Ko)
 	end
 	victim:SetAttribute("HitAt", DuelConfig.Now())
 	if hp <= 0 then
@@ -8503,7 +8557,11 @@ local function setFighter(s, n)
 	end
 end
 
-CombatHud.Calls = { ParryAt = "PARRY!", GuardBreakAt = "GUARD BREAK!", ThrowAt = "THROW!", TechAt = "ESCAPED!", BurstAt = "BURST!" }
+-- callouts by the attribute that marks the moment; when two land together the earlier one in the list wins
+CombatHud.Calls = {
+	{ "BurstAt", "BURST!" }, { "GuardBreakAt", "GUARD BREAK!" }, { "ParryAt", "PARRY!" }, { "CounterAt", "COUNTER!" },
+	{ "PunishAt", "PUNISH!" }, { "ThrowAt", "THROW!" }, { "TechAt", "ESCAPED!" }, { "FirstHitAt", "FIRST HIT!" },
+}
 local CALLS = CombatHud.Calls
 
 local function stepSide(s, m, now, dt, tnow)
@@ -8607,15 +8665,20 @@ local function stepSide(s, m, now, dt, tnow)
 	s.GuardFill.Size = UDim2.fromScale(gk, 1)
 	s.GuardFill.BackgroundColor3 = gk < 0.3 and C.Red or C.Cyan
 	-- defence callouts: the newest event wins
-	for attr, text in pairs(CALLS) do
+	local best, bestAt
+	for _, c in ipairs(CALLS) do
+		local attr = c[1]
 		local at = m:GetAttribute(attr) or 0
 		if at > (s.CallSeen[attr] or 0) then
 			s.CallSeen[attr] = at
-			if tnow - at < 1 then
-				s.Call.Text = text
-				s.CallAt = now
+			if tnow - at < 1 and (not bestAt or at > bestAt + 0.001) then
+				best, bestAt = c[2], at
 			end
 		end
+	end
+	if best then
+		s.Call.Text = best
+		s.CallAt = now
 	end
 	s.Call.TextTransparency = math.clamp((now - s.CallAt - 0.7) / 0.3, 0, 1)
 	s.Call.TextStrokeTransparency = s.Call.TextTransparency
@@ -9314,7 +9377,8 @@ function FighterView:Update(now, opponentX)
 	-- HIT-STOP: on a clean hit both fighters hold their frame for a beat (heavier hits hold longer) and the
 	-- one who was hit shudders; it sells the impact without slowing the game
 	local stopAge = math.min(hitAge, tnow - (self.Model:GetAttribute("HitConfirmAt") or -math.huge))
-	local stopping = stopAge >= 0 and stopAge < CB.HitStop and self.LastI ~= nil
+	local stopLen = self.Model:GetAttribute("HitStop") or CB.HitStop
+	local stopping = stopAge >= 0 and stopAge < stopLen and self.LastI ~= nil
 	if self.Set.V == 2 then
 		local key = v2i * 1000 + (self.Face < 0 and 1 or 0)
 		if stopping and self.LastV2 then
@@ -9345,7 +9409,7 @@ function FighterView:Update(now, opponentX)
 		local phase = math.floor((now - st.Since) * 12 * math.clamp(math.abs(vel.X) / DuelConfig.Move.WalkSpeed, 0.6, 1.8))
 		cy += (phase % 4 == 1 or phase % 4 == 3) and P or 0 -- one ARENA pixel (two v2 pixels)
 	end
-	local shudder = (hitAge >= 0 and hitAge < CB.HitStop * 1.5) and ((math.floor(hitAge * 60) % 2 == 0) and P or -P) or 0
+	local shudder = (hitAge >= 0 and hitAge < stopLen * 1.5) and ((math.floor(hitAge * 60) % 2 == 0) and P or -P) or 0
 	-- the billboard sits DEPTH in front of the stage, which would draw it a little bigger than the stage's
 	-- pixels: shrink it and pull it toward the camera's axis by the same factor (k) so its art pixels are
 	-- exactly the camera's whole-number size and land on the same screen grid as the arena
@@ -16669,6 +16733,89 @@ do
 	Net.OnServerEvent:Fire(p1, "Leave")
 	E.__STEP(0.6)
 	errors("training tools")
+end
+
+-- FEEL (master plan 3.5): hit-stop by kind of hit; COUNTER, PUNISH and FIRST HIT callouts
+do
+	local CombatS = env.require(sfolder.Combat)
+	local HS = CB.HitStops
+	local MV = DuelConfig.Moves
+	check(CombatS.HitStopOf(MV.J1) == HS.Light and CombatS.HitStopOf(MV.Launch) == HS.Heavy and CombatS.HitStopOf(MV.Dash) == HS.Special, "hit-stop: light < special < heavy")
+	check(CombatS.HitStopOf(MV.Wave) == HS.Shot and CombatS.HitStopOf(MV.J3) == HS.Final and CombatS.HitStopOf({ Throw = true }) == HS.Throw and CombatS.HitStopOf({ Ultimate = true }) == HS.UltFinal, "shots, finishers, throws and the ultimate's last blow each have their own")
+	check(HS.Light < HS.Heavy and HS.Heavy < HS.UltFinal and HS.UltFinal < HS.Ko, "the bigger the blow, the longer the stop")
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	send(p1, "Train", 1, 2, "Easy", "PracticeHall")
+	send(p1, "PartnerMode", "stand")
+	E.__STEP(0.6)
+	local me, dummy = p1.Character, MM.Cpu(MM.Of(p1))
+	local ox = p1:GetAttribute("MatchX")
+	local rme, rdu = me.HumanoidRootPart, dummy.HumanoidRootPart
+	local function fresh()
+		E.__STEP(1.5)
+		CombatS.Setup(me, true)
+		CombatS.Setup(dummy, true)
+		for _, pair in ipairs({ { rme, -2 }, { rdu, 0.5 } }) do
+			pair[1].CFrame = E.CFrame.new(ox + pair[2], DuelConfig.RootHeight(), 0)
+			pair[1].AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
+		end
+		E.__STEP(0.05)
+	end
+	local hudF = p1.PlayerGui:FindFirstChild("DuelHud")
+	local CombatHudC = env.require(cfolder.CombatHud)
+	local function call()
+		CombatHudC.Step(os.clock(), 1 / 60)
+		return hudF.Top["Call" .. (me:GetAttribute("Slot") or 1)].Text
+	end
+	-- FIRST HIT, then never again that round
+	fresh()
+	send(p1, "Attack", 1)
+	E.__STEP(0.2)
+	local first = me:GetAttribute("FirstHitAt")
+	check(first ~= nil and me:GetAttribute("HitStop") == HS.Light and dummy:GetAttribute("HitStop") == HS.Light, "the round's first clean hit is marked; a light hit stops " .. HS.Light .. " s")
+	check(call() == "FIRST HIT!", "FIRST HIT! on the HUD (" .. call() .. ")")
+	E.__STEP(0.6)
+	send(p1, "Attack", 1)
+	E.__STEP(0.2)
+	check(me:GetAttribute("FirstHitAt") == first, "only the first hit of the round")
+	-- COUNTER: hit them while they wind up a heavy (and that beats FIRST HIT when both happen at once)
+	fresh()
+	local stunWas
+	local heavyOk = CombatS.Heavy(dummy, -1)
+	local dAct, dMove = dummy:GetAttribute("Action"), dummy:GetAttribute("Move")
+	E.__STEP(0.02)
+	send(p1, "Attack", 1)
+	E.__STEP(0.11)
+	check(me:GetAttribute("CounterAt") ~= nil and me:GetAttribute("PunishAt") == nil, "a hit during their wind-up is a COUNTER (" .. tostring(heavyOk) .. " " .. tostring(dAct) .. " " .. tostring(dMove) .. " hit " .. tostring(dummy:GetAttribute("HitAt")) .. ")")
+	check(math.abs((me:GetAttribute("HitStop") or 0) - (HS.Light + CB.Counter.Stop)) < 1e-6, "a counter stops a little longer")
+	check(call() == "COUNTER!", "COUNTER! wins over FIRST HIT! (" .. call() .. ")")
+	-- the counter's stagger is longer: still reeling after a normal J1 hitstun would have ended
+	-- step until a plain J1's stagger would be over: a counter's is still going
+	while DuelConfig.Now() - (dummy:GetAttribute("HitAt") or 0) < MV.J1.HitStun + 0.04 do
+		E.__STEP(1 / 60)
+	end
+	check(dummy:GetAttribute("Action") == "hurt", "and staggers them longer (" .. tostring(dummy:GetAttribute("Action")) .. ")")
+	-- PUNISH: hit them in their follow-through (here, a swing the wrong way)
+	fresh()
+	CombatS.Attack(dummy, 1)
+	E.__STEP(MV.J1.Startup + MV.J1.Active + 0.01)
+	send(p1, "Attack", 1)
+	E.__STEP(0.12)
+	check(me:GetAttribute("PunishAt") ~= nil, "a hit in their follow-through is a PUNISH")
+	-- a blocked hit is none of these
+	fresh()
+	CombatS.Block(dummy, true)
+	E.__STEP(0.05)
+	first = me:GetAttribute("FirstHitAt")
+	send(p1, "Attack", 1)
+	E.__STEP(0.2)
+	check(dummy:GetAttribute("BlockedAt") ~= nil and me:GetAttribute("FirstHitAt") == first, "a blocked hit is not the first hit")
+	CombatS.Block(dummy, false)
+	Net.OnServerEvent:Fire(p1, "Leave")
+	E.__STEP(0.6)
+	errors("feel")
 end
 
 -- PURCHASES (master plan 10.7): one ProcessReceipt, never twice, never lost; passes with retries
