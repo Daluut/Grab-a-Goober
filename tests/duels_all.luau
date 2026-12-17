@@ -6530,8 +6530,9 @@ end)
 	  upper left   the ANIME DUELS logo: layered pixel type, a shine that sweeps across, a red slash accent
 	  left         FIGHT / CHARACTER SELECT / TRAINING / SETTINGS / CREDITS with pixel icons; the highlighted
 	               option slides right, its arrow slides in and its icon hops; a blip plays
-	  right        an exhibition bout (MenuFight): two fighters fight on the arena floor behind the menu, a new
-	               random pair each time; after you pick, the next bout stars your fighter
+	  right        a live exhibition bout (MenuFight): two fighters really fight (chains, launchers, air
+	               combos, abilities, ultimates, guards, dodges) with random odds that decide who usually
+	               wins; K.O., victory pose, then a new pair. Your pick stars in the next bout
 	TRAINING: pick a fighter, then spar with a CPU partner in the arena.
 ]]
 local RS = game:GetService("ReplicatedStorage")
@@ -6622,7 +6623,7 @@ function MainMenu.Build(router, stage)
 		local ra, rb = DuelConfig.Roster[a], DuelConfig.Roster[b]
 		self.PlateName.Text = ra.Name .. "   VS   " .. rb.Name
 	end
-	self.Bout.OnStart(self.Bout.A, self.Bout.B)
+	self.Bout.OnStart(self.Bout.A, self.Bout.B, self.Bout.Odds)
 
 	function self:SetFighter(n)
 		if self.Shown ~= n then
@@ -7429,46 +7430,417 @@ return Menu
 ]==],
 ["MenuFight"] = [==[--[[
 	MENU FIGHT  (StarterPlayerScripts.Duels.MenuFight)
-	The home screen's background bout: two fighters from the roster trade blows on the arena floor behind the
-	menu, using their real animation frames (walk in, attack, block, dodge, hurt, a knockback finish, victory
-	and defeat), with hit sparks and hit flashes. Every bout is a new random pair and a random winner; after
-	you pick a fighter, the next bout stars them.
+	The home screen's live exhibition bout. Two random fighters really fight behind the menu with the game's
+	own moves (DuelConfig.Moves through Moves): J1 > J2 > J3 chains, the heavy LAUNCHER and a jump after it
+	into the Air > Air2 string and the SPIKE, each fighter's two abilities (Dash / Wave / Rise) with cooldowns,
+	the ULTIMATE when the meter is full, walking, jumping, guarding, dodging, knockback and recovery, with hit
+	sparks, flashes, combo counts, health bars and meters.
+	Every bout draws ODDS (whole percentages that add up to 100). The odds are real: they set how often each
+	fighter reads and guards the other's attacks, keeps a combo going and how hard it hits, so the favourite
+	usually wins but upsets happen. A K.O. (or the clock: most health left) ends it: K.O., the winner's
+	victory pose and the loser's defeat, "X WINS", then a new pair with new odds.
+	It only runs while the main menu is on screen (MainMenu calls Step), so it stops behind other menus.
 
-	local f = MenuFight.new(parent)    builds the scene (fighter labels "Fighter" (left) and "Rival" (right))
-	f:Start(a, b)                       new bout (nil = random)
-	f:Step(now)                         every frame
-	f.A, f.B                            the fighters in the current bout (roster numbers)
+	local f = MenuFight.new(parent)   builds the scene ("Fighter" left, "Rival" right, "Hp1"/"Hp2", "Odds")
+	f:Start(a, b)                      new bout (nil = random)     f:Step(now)   every frame
+	f.A, f.B, f.Odds (= { a%, b% })    the current bout
+	MenuFight.Sim.new(a, b, oddsA, seed)  the bout itself, no drawing: sim:Update(dt), sim.Winner (1 | 2),
+	                                      sim.F[1..2] (fighter state), sim.Used (move / action -> count)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
+local Moves = require(RS.Duels:WaitForChild("Moves"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 
 local MenuFight = {}
 MenuFight.__index = MenuFight
 
-local H = 0.86 -- fighter height, share of the scene's height
-local rng = Random.new()
+-- the bout happens in studs on a floor 17 studs wide; the scene shows it scaled to fit
+local WIDE, TALL = 17.2, 8.4
+local WALL = WIDE / 2 - 1
+local G, JUMP, WALK = 70, 25, 7
+local MAXHP, TIMEOUT = 100, 40
+local H = 7.2 / TALL -- fighter height as a share of the scene
+local CB = DuelConfig.Combat
 
--- the bout, written for the left fighter ("W") winning; mirrored when the right one wins.
--- each beat: seconds, then for W and L: animation, how far they move (share of the scene width, + = toward
--- the other fighter), and optionally Hit = seconds into the beat when a blow lands on them (they stand idle,
--- or keep their guard up, until then), Guard (it is blocked) and Arc (knocked into the air)
-local IMPACT = 0.17 -- the attacker's impact frame, seconds into its attack
-local BOUT = {
-	{ 0.7, { "idle", 0 }, { "idle", 0 } },
-	{ 0.9, { "walk", 0.16 }, { "walk", 0.16 } },
-	{ 0.45, { "attack", 0 }, { "block", -0.02, Hit = IMPACT, Guard = true } },
-	{ 0.45, { "dodge", -0.09 }, { "attack", 0.03 } },
-	{ 0.5, { "walk", 0.08 }, { "idle", 0 } },
-	{ 0.45, { "attack", 0.01 }, { "hurt", -0.04, Hit = IMPACT } },
-	{ 0.45, { "block", -0.02, Hit = IMPACT, Guard = true }, { "attack", 0.02 } },
-	{ 0.45, { "attack", 0.02 }, { "hurt", -0.04, Hit = IMPACT } },
-	{ 0.75, { "idle", 0 }, { "knockback", -0.2, Hit = 0, Arc = 0.16 } },
-	{ 1.8, { "victory", 0 }, { "defeat", 0 } },
-}
-local START = { 0.2, 0.8 } -- left / right starting x
-local FADE = 0.35
+----------------------------------------------------------------------------------------------------------
+-- SIM: the bout
+----------------------------------------------------------------------------------------------------------
+local Sim = {}
+Sim.__index = Sim
+MenuFight.Sim = Sim
+
+function Sim.new(a, b, oddsA, seed)
+	local self = setmetatable({}, Sim)
+	self.Rng = Random.new(seed or math.floor(os.clock() * 1000))
+	self.T = 0
+	self.F = {}
+	self.Shots = {}
+	self.Events = {}
+	self.Used = {}
+	for i, n in ipairs({ a, b }) do
+		self.F[i] = {
+			Side = i, N = n, X = i == 1 and -5 or 5, Y = 0, Vx = 0, Vy = 0, Hp = MAXHP, Meter = 0,
+			Face = i == 1 and 1 or -1, Act = "idle", At = 0, Move = nil, Hits = 0, Stun = 0, Cd = { 0, 0 },
+			Skill = i == 1 and oddsA or (1 - oddsA), Combo = 0, Juggle = 0, Think = 0.6 + i * 0.1, Read = -1,
+			FlashAt = -1, Guarded = false, LastHit = -1,
+		}
+	end
+	return self
+end
+
+function Sim:use(tag)
+	self.Used[tag] = (self.Used[tag] or 0) + 1
+end
+
+function Sim:event(e)
+	e.T = self.T
+	table.insert(self.Events, e)
+end
+
+local function grounded(f)
+	return f.Y <= 0.01 and f.Vy <= 0
+end
+
+function Sim:act(f, act, move)
+	f.Act, f.At, f.Move, f.Hits = act, self.T, move, 0
+	self:use(move or act)
+end
+
+function Sim:attack(f, move)
+	local m = Moves.Get(move)
+	if not m then
+		return false
+	end
+	if m.Special then
+		local slot = Moves.Special(f.N, 1) == move and 1 or 2
+		if f.Cd[slot] > self.T then
+			return false
+		end
+		f.Cd[slot] = self.T + m.Cooldown
+	end
+	if m.Ultimate then
+		if f.Meter < CB.MeterMax then
+			return false
+		end
+		f.Meter = 0
+		self:event({ Kind = "ult", Side = f.Side })
+	end
+	self:act(f, "attack", move)
+	f.Jumped, f.Final, f.Chain = false, nil, nil
+	return true
+end
+
+-- a blow lands (or is guarded / dodged)
+function Sim:land(att, def, m, dmg, final)
+	if def.Act == "ko" or def.Act == "dodge" then
+		return
+	end
+	if def.Act == "hurt" and not grounded(def) and def.Juggle >= CB.AirJuggle and not m.Ultimate then
+		return -- the anti-infinite rule: too many air hits and they drop out of it
+	end
+	local dir = att.X <= def.X and 1 or -1
+	if def.Act == "block" and not m.Ultimate and dir == -def.Face then
+		def.Hp = math.max(1, def.Hp - dmg * 0.12)
+		def.Vx = dir * 6
+		def.FlashAt, def.Guarded = self.T, true
+		att.Meter = math.min(CB.MeterMax, att.Meter + 2)
+		self:use("guarded")
+		self:event({ Kind = "block", Side = def.Side, X = (att.X + def.X) / 2, Y = def.Y + 3.4 })
+		return
+	end
+	-- odds: the favourite hits a little harder; combos scale down
+	local k = (0.8 + 0.4 * att.Skill) * math.max(CB.MinScale or 0.4, (CB.ComboScale or 0.9) ^ att.Combo)
+	def.Hp = math.max(0, def.Hp - dmg * k * 0.95)
+	att.Combo += 1
+	att.LastHit = self.T
+	att.Meter = math.min(CB.MeterMax, att.Meter + (m.Meter or 4) * 1.6)
+	def.Meter = math.min(CB.MeterMax, def.Meter + 3)
+	def.FlashAt, def.Guarded = self.T, false
+	local knock, up = m.Knock or 3, m.KnockUp or 0
+	if final then
+		knock, up = m.FinalKnock or knock, m.FinalKnockUp or up
+	end
+	local airborne = not grounded(def)
+	def.Vx = dir * knock * 0.9
+	if up ~= 0 or airborne then
+		def.Vy = up ~= 0 and up or math.max(def.Vy, 6)
+		def.Juggle += airborne and 1 or 0
+	end
+	def.Act, def.At, def.Stun, def.Move = "hurt", self.T, self.T + (m.HitStun or 0.4), nil
+	def.Combo = 0
+	self:event({ Kind = "hit", Side = def.Side, X = (att.X + def.X) / 2, Y = def.Y + 3.4, Combo = att.Combo, Heavy = (m.Heavy or m.Special or final) and true or false })
+	if def.Hp <= 0 then
+		def.Act, def.At = "ko", self.T
+		def.Vx, def.Vy = dir * 16, math.max(def.Vy, 18)
+		self.Winner = att.Side
+		self.EndAt = self.T
+		self:event({ Kind = "ko", Side = def.Side })
+	end
+end
+
+function Sim:inReach(att, def, m)
+	local dx = (def.X - att.X) * att.Face
+	return dx > -0.5 and dx <= (m.Reach or 3) + 0.9 and math.abs(def.Y - att.Y) <= (m.Height or 4)
+end
+
+-- the attacker's move runs: lunges, jumps, the hit tests, shots
+function Sim:runMove(f, o)
+	local m = Moves.Get(f.Move)
+	local age = self.T - f.At
+	local speed, kick = Moves.Drive(f.Move, age)
+	if speed ~= 0 then
+		f.Vx = speed * f.Face
+	elseif grounded(f) then
+		f.Vx *= 0.8
+	end
+	if kick > 0 and not f.Jumped and age >= m.Startup then
+		f.Jumped = true
+		f.Vy = kick
+	end
+	if age >= m.Startup and age <= m.Startup + m.Active then
+		if m.Shot then
+			if f.Hits == 0 then
+				f.Hits = 1
+				table.insert(self.Shots, { X = f.X + f.Face * 1.2, Y = f.Y + 3.4, Vx = f.Face * m.Shot.Speed, From = f.X, Owner = f.Side, Move = f.Move })
+			end
+		elseif m.Ultimate then
+			local due = math.min(math.floor((age - m.Startup) / (m.Active / m.Hits)) + 1, m.Hits)
+			if f.Hits < due then
+				f.Hits += 1
+				if self:inReach(f, o, m) then
+					self:land(f, o, m, m.Damage)
+				end
+			end
+			if age >= m.Startup + m.Active - 0.03 and not f.Final then
+				f.Final = true
+				if self:inReach(f, o, m) then
+					self:land(f, o, m, m.FinalDamage, true)
+				end
+			end
+		elseif f.Hits == 0 and self:inReach(f, o, m) then
+			f.Hits = 1
+			self:land(f, o, m, m.Damage)
+		end
+	end
+	if age > m.Startup + m.Active + m.Recovery then
+		f.Act, f.At, f.Move = grounded(f) and "idle" or "fall", self.T, nil
+	end
+end
+
+local function chance(self, p)
+	return self.Rng:NextNumber() < p
+end
+
+-- what a fighter decides to do next
+function Sim:think(f, o)
+	local s = f.Skill
+	local dx = o.X - f.X
+	local dist = math.abs(dx)
+	local toward = dx >= 0 and 1 or -1
+	local free = f.Act == "idle" or f.Act == "walk" or f.Act == "fall" or f.Act == "land"
+	-- see it coming: guard or dodge the other's attack (the favourite reads more of them)
+	if free and grounded(f) and o.Act == "attack" and f.Read ~= o.At then
+		local m = Moves.Get(o.Move)
+		local age = self.T - o.At
+		if m and age < m.Startup and (dist < (m.Reach or 3) + 2.5 or m.Shot or (m.Lunge and m.Lunge > 5) or m.Ultimate) then
+			f.Read = o.At
+			if not m.Ultimate and chance(self, 0.15 + 0.6 * s) then
+				f.Face = toward
+				self:act(f, "block")
+				f.BlockUntil = self.T + m.Startup + m.Active + 0.12
+				return
+			elseif chance(self, 0.25 + 0.35 * s) then
+				self:act(f, "dodge")
+				f.Vx = -toward * 15
+				return
+			end
+		end
+	end
+	-- keep a combo going (the favourite drops fewer)
+	if f.Act == "attack" and f.Move and f.Hits > 0 and self.T - f.LastHit < 0.3 and o.Act == "hurt" then
+		local m = Moves.Get(f.Move)
+		if self.T - f.At >= m.Startup + m.Active and f.Chain ~= f.At then
+			f.Chain = f.At
+			if chance(self, 0.45 + 0.5 * s) then
+				local nxt
+				if f.Move == "J1" then
+					nxt = "J2"
+				elseif f.Move == "J2" then
+					nxt = chance(self, 0.5) and "J3" or (chance(self, 0.5) and "Launch" or Moves.Special(f.N, 1))
+				elseif f.Move == "Air" then
+					nxt = "Air2"
+				elseif f.Move == "Air2" then
+					nxt = "Spike"
+				elseif f.Move == "Launch" then
+					-- jump after them for an air combo
+					f.Act, f.At, f.Move = "jump", self.T, nil
+					f.Vy, f.Vx, f.Face = JUMP * 1.05, toward * 6, toward
+					self:use("jump")
+					return
+				end
+				if nxt then
+					f.Face = toward
+					self:attack(f, nxt)
+				end
+			end
+		end
+		return
+	end
+	if not free or self.T < f.Think then
+		return
+	end
+	f.Think = self.T + self.Rng:NextNumber(0.12, 0.4) * (1.35 - 0.6 * s)
+	f.Face = toward
+	-- in the air: hit them if they are close
+	if not grounded(f) then
+		if dist < 3.6 and math.abs(o.Y - f.Y) < 3.5 then
+			self:attack(f, chance(self, 0.8) and "Air" or "Spike")
+		end
+		return
+	end
+	if f.Meter >= CB.MeterMax and dist < 8 and chance(self, 0.6) then
+		self:attack(f, "Ult")
+		return
+	end
+	local s1, s2 = Moves.Special(f.N, 1), Moves.Special(f.N, 2)
+	if dist > 4.2 then
+		local r = self.Rng:NextNumber()
+		for _, sp in ipairs({ s1, s2 }) do
+			if (sp == "Wave" or (sp == "Dash" and dist < 9)) and r < 0.35 and self:attack(f, sp) then
+				return
+			end
+		end
+		if r < 0.12 and o.Act ~= "attack" then
+			self:act(f, "jump")
+			f.Vy, f.Vx = JUMP, toward * WALK
+			return
+		end
+		if f.Act ~= "walk" then
+			self:act(f, "walk")
+		end
+		f.Vx = toward * WALK
+		return
+	end
+	-- close: pick an opening
+	local r = self.Rng:NextNumber()
+	if o.Act == "hurt" or r < 0.5 then
+		self:attack(f, "J1")
+	elseif r < 0.62 then
+		self:attack(f, "Launch")
+	elseif r < 0.74 then
+		if not self:attack(f, s1) then
+			self:attack(f, "J1")
+		end
+	elseif r < 0.82 then
+		if not self:attack(f, s2) then
+			self:attack(f, "J1")
+		end
+	elseif r < 0.9 then
+		self:act(f, "jump")
+		f.Vy, f.Vx = JUMP, toward * 4
+	else
+		-- step back to reset
+		self:act(f, "walk")
+		f.Vx = -toward * WALK
+		f.Think = self.T + 0.3
+	end
+end
+
+function Sim:Update(dt)
+	self.T += dt
+	local T = self.T
+	for i, f in ipairs(self.F) do
+		local o = self.F[3 - i]
+		if not self.Winner then
+			self:think(f, o)
+		end
+		-- the action in progress
+		if f.Act == "attack" then
+			self:runMove(f, o)
+		elseif f.Act == "block" then
+			f.Vx *= 0.8
+			if T > (f.BlockUntil or 0) then
+				f.Act, f.At = "idle", T
+			end
+		elseif f.Act == "dodge" then
+			if T - f.At > 0.3 then
+				f.Act, f.At, f.Vx = "idle", T, 0
+			end
+		elseif f.Act == "hurt" then
+			if T >= f.Stun and grounded(f) then
+				f.Act, f.At, f.Juggle = "idle", T, 0
+				o.Combo = 0
+			end
+		elseif f.Act == "walk" then
+			if T > f.Think + 0.2 then
+				f.Act, f.At, f.Vx = "idle", T, 0
+			end
+		elseif f.Act == "jump" and f.Vy < 0 then
+			f.Act, f.At = "fall", T
+		end
+		-- motion
+		if not grounded(f) or f.Vy > 0 then
+			f.Vy -= G * dt
+			f.Y += f.Vy * dt
+			if f.Y <= 0 then
+				f.Y, f.Vy = 0, 0
+				local m = f.Act == "attack" and Moves.Get(f.Move)
+				if f.Act == "fall" or f.Act == "jump" or (m and m.Air) then
+					f.Act, f.At, f.Move = "land", T, nil
+					self:use("land")
+				end
+			end
+		elseif f.Act ~= "walk" and f.Act ~= "attack" and f.Act ~= "dodge" then
+			f.Vx *= math.max(0, 1 - 10 * dt)
+		end
+		if f.Act == "land" and T - f.At > 0.12 then
+			f.Act, f.At = "idle", T
+		end
+		f.X = math.clamp(f.X + f.Vx * dt, -WALL, WALL)
+	end
+	-- they never stand inside each other
+	local a, b = self.F[1], self.F[2]
+	local gap = b.X - a.X
+	if math.abs(gap) < 1.4 and math.abs(a.Y - b.Y) < 3 then
+		local push = (1.4 - math.abs(gap)) / 2 * (gap >= 0 and 1 or -1)
+		a.X = math.clamp(a.X - push, -WALL, WALL)
+		b.X = math.clamp(b.X + push, -WALL, WALL)
+	end
+	-- shots fly
+	for i = #self.Shots, 1, -1 do
+		local s = self.Shots[i]
+		s.X += s.Vx * dt
+		local tgt = self.F[3 - s.Owner]
+		local m = Moves.Get(s.Move)
+		if not self.Winner and math.abs(tgt.X - s.X) < m.Shot.Radius + 0.6 and math.abs(tgt.Y + 3.4 - s.Y) < 3 then
+			self:land(self.F[s.Owner], tgt, m, m.Damage)
+			table.remove(self.Shots, i)
+		elseif math.abs(s.X - s.From) > m.Shot.Range or math.abs(s.X) > WIDE / 2 + 1 then
+			table.remove(self.Shots, i)
+		end
+	end
+	-- the clock: the most health left wins
+	if not self.Winner and T > TIMEOUT then
+		self.Winner = a.Hp >= b.Hp and 1 or 2
+		self.EndAt = T
+		local loser = self.F[3 - self.Winner]
+		loser.Act, loser.At, loser.Move = "ko", T, nil
+		self:event({ Kind = "ko", Side = loser.Side, Time = true })
+	end
+	if self.Winner then
+		local w = self.F[self.Winner]
+		if w.Act ~= "victory" and T - self.EndAt > 0.9 and grounded(w) then
+			w.Act, w.At, w.Vx, w.Move = "victory", T, 0, nil
+		end
+	end
+end
+
+----------------------------------------------------------------------------------------------------------
+-- SCENE: drawing the bout
+----------------------------------------------------------------------------------------------------------
+local rng = Random.new()
 
 local function frameOf(ch, anim, t)
 	local def = ch.Anims[anim] or ch.Anims.idle
@@ -7478,12 +7850,21 @@ local function frameOf(ch, anim, t)
 	return def.Frames[i]
 end
 
+local function sx(x)
+	return (x + WIDE / 2) / WIDE
+end
+
+local function sy(y)
+	return 1 - y / TALL
+end
+
 function MenuFight.new(parent)
 	local self = setmetatable({}, MenuFight)
+	local C = Kit.C
 	self.Frame = Kit.make("Frame", { Name = "Bout", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, parent)
 	self.Labels = {}
 	for i, name in ipairs({ "Fighter", "Rival" }) do
-		-- a soft shadow under each fighter
+		local left = i == 1
 		local sh = Kit.make("Frame", { Name = name .. "Shadow", BackgroundColor3 = DuelConfig.Ui.Ink, BackgroundTransparency = 0.45, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.13, 0.022), ZIndex = 2 }, self.Frame)
 		local img = Kit.make("ImageLabel", {
 			Name = name,
@@ -7495,10 +7876,28 @@ function MenuFight.new(parent)
 			ZIndex = 3 + i,
 		}, self.Frame)
 		Kit.make("UIAspectRatioConstraint", { AspectRatio = Sheet.FrameW / Sheet.FrameH }, img)
-		self.Labels[i] = { Img = img, Shadow = sh }
+		-- health bar over the scene (filling toward the centre), the meter under it
+		local ax = Vector2.new(left and 0 or 1, 0)
+		local px = left and 0 or 1
+		local bar = Kit.make("Frame", { Name = "Hp" .. i, BackgroundColor3 = C.Ink, BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(left and 0.04 or 0.96, -0.1), Size = UDim2.fromScale(0.38, 0.035), ZIndex = 6 }, self.Frame)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, bar)
+		local drain = Kit.make("Frame", { Name = "Drain", BackgroundColor3 = Color3.fromRGB(255, 240, 200), BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(px, 0), Size = UDim2.fromScale(1, 1), ZIndex = 6 }, bar)
+		local fill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(px, 0), Size = UDim2.fromScale(1, 1), ZIndex = 7 }, bar)
+		local meter = Kit.make("Frame", { Name = "Meter", BackgroundColor3 = C.Cyan, BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(px, 1.35), Size = UDim2.fromScale(0, 0.35), ZIndex = 7 }, bar)
+		local combo = Kit.text(self.Frame, { Name = "Combo" .. i, Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 9, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.2, 0.06), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+		self.Labels[i] = { Img = img, Shadow = sh, Bar = bar, Fill = fill, Drain = drain, Meter = meter, Combo = combo, Shown = 1, ComboAt = -9 }
 	end
-	self.Spark = Kit.make("Frame", { Name = "Spark", BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 45, Visible = false, ZIndex = 8 }, self.Frame)
-	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, self.Spark)
+	self.Odds = { 50, 50 }
+	self.OddsText = Kit.text(self.Frame, { Name = "Odds", Text = "", TextColor3 = C.Paper, ZIndex = 7, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, -0.115), Size = UDim2.fromScale(0.16, 0.045), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	self.Sparks = {}
+	for i = 1, 4 do
+		local sp = Kit.make("Frame", { Name = "Spark" .. i, BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 45, Visible = false, ZIndex = 8 }, self.Frame)
+		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, sp)
+		self.Sparks[i] = { F = sp, At = -9 }
+	end
+	self.ShotImgs = {}
+	self.Flash = Kit.make("Frame", { Name = "Flash", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1.2), Position = UDim2.fromScale(0, -0.2), ZIndex = 9 }, self.Frame)
+	self.Call = Kit.text(self.Frame, { Name = "Call", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 10, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromScale(0.8, 0.1), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	self:Start()
 	return self
 end
@@ -7513,91 +7912,154 @@ function MenuFight:Start(a, b)
 		end
 	end
 	self.A, self.B = a, b
-	self.WinnerLeft = rng:NextNumber() < 0.5
-	self.T0 = os.clock()
-	self.Total = 0
-	for _, beat in ipairs(BOUT) do
-		self.Total += beat[1]
-	end
+	local pa = rng:NextInteger(15, 85)
+	self.Odds = { pa, 100 - pa }
+	self.Sim = Sim.new(a, b, pa / 100, rng:NextInteger(1, 2 ^ 30))
+	self.Seen, self.Last = 0, nil
+	self.FlashAt, self.CallAt, self.Named = -9, -9, false
 	for i, n2 in ipairs({ a, b }) do
 		local ch = Sheet.Fighters[n2]
-		self.Labels[i].Ch = ch
-		self.Labels[i].Img.Image = "rbxassetid://" .. tostring(DuelConfig.Art.Sheets[ch.Sheet] or 0)
+		local L = self.Labels[i]
+		L.Ch, L.Shown, L.ComboAt = ch, 1, -9
+		L.Img.Image = "rbxassetid://" .. tostring(DuelConfig.Art.Sheets[ch.Sheet] or 0)
+		L.Img.ImageTransparency = 0
 	end
+	self.OddsText.Text = pa .. "%  ODDS  " .. (100 - pa) .. "%"
+	self.Call.Visible = false
 	if self.OnStart then
-		self.OnStart(a, b)
+		self.OnStart(a, b, self.Odds)
 	end
 end
 
--- where each fighter is and what they show at t seconds into the bout
-function MenuFight:Pose(t)
-	local x = { START[1], START[2] }
-	local out = {}
-	local start = 0
-	for _, beat in ipairs(BOUT) do
-		local dur = beat[1]
-		for side = 1, 2 do
-			-- side 1 = left fighter; the winner's lines go to the winner
-			local winner = (side == 1) == self.WinnerLeft
-			local line = winner and beat[2] or beat[3]
-			local dir = side == 1 and 1 or -1 -- toward the other fighter
-			local hit = line.Hit or 0
-			local age = t - start
-			local k = math.clamp((age - hit) / math.max(dur - hit, 1e-3), 0, 1)
-			if t >= start then
-				local current = t < start + dur
-				if current then
-					local anim, animAge = line[1], age - hit
-					if age < hit then -- waiting for the blow: guard up, or standing
-						anim, animAge = line.Guard and "block" or "idle", age
-					end
-					out[side] = { Anim = anim, Age = animAge, X = x[side] + line[2] * dir * k, K = k, Line = line, Face = dir, SinceHit = line.Hit and age - hit or nil }
-				end
-				x[side] += line[2] * dir * k
-			end
+function MenuFight:spark(x, y, size, color)
+	local best = self.Sparks[1]
+	for _, s in ipairs(self.Sparks) do
+		if s.At < best.At then
+			best = s
 		end
-		start += dur
 	end
-	return out
+	best.At, best.X, best.Y, best.S, best.C = self.Sim.T, x, y, size, color
+end
+
+-- whatever happened in the bout since the last frame: sparks, flashes, combo counts, call-outs
+function MenuFight:react()
+	local sim = self.Sim
+	for i = self.Seen + 1, #sim.Events do
+		local e = sim.Events[i]
+		if e.Kind == "hit" then
+			self:spark(e.X, e.Y, e.Heavy and 0.12 or 0.08, Color3.fromRGB(255, 236, 150))
+			if e.Combo >= 2 then
+				local L = self.Labels[3 - e.Side]
+				L.Combo.Text = e.Combo .. " HITS"
+				L.ComboAt = sim.T
+			end
+		elseif e.Kind == "block" then
+			self:spark(e.X, e.Y, 0.07, Color3.fromRGB(150, 210, 255))
+		elseif e.Kind == "ult" then
+			local rr = DuelConfig.Roster[sim.F[e.Side].N]
+			self.Call.Text = rr.Kit and rr.Kit.Ult or "ULTIMATE"
+			self.Call.TextColor3 = rr.Kit and rr.Kit.UltColor or Kit.C.Gold
+			self.CallAt, self.FlashAt = sim.T, sim.T
+		elseif e.Kind == "ko" then
+			self.Call.Text = e.Time and "TIME" or "K.O."
+			self.Call.TextColor3 = Kit.C.Red
+			self.CallAt, self.FlashAt = sim.T, sim.T
+		end
+	end
+	self.Seen = #sim.Events
 end
 
 function MenuFight:Step(now)
-	local t = now - self.T0
-	if t > self.Total + FADE then
-		self:Start()
-		t = 0
+	local dt = math.clamp(now - (self.Last or now), 0, 1 / 20) -- back from another menu: it carries on, no jump
+	self.Last = now
+	local sim = self.Sim
+	sim:Update(dt)
+	self:react()
+	local T = sim.T
+	-- after the K.O.: the winner is named, then a new pair
+	if sim.Winner and T - sim.EndAt > 1.6 and not self.Named then
+		self.Named = true
+		local rr = DuelConfig.Roster[sim.F[sim.Winner].N]
+		self.Call.Text = rr.Name .. " WINS"
+		self.Call.TextColor3 = rr.Accent
 	end
-	local pose = self:Pose(math.min(t, self.Total - 1e-3))
-	local fade = math.clamp((t - self.Total) / FADE, 0, 1)
-	local spark
+	local fade = sim.Winner and math.clamp((T - sim.EndAt - 3.6) / 0.4, 0, 1) or 0
+	if fade >= 1 then
+		self:Start()
+		return
+	end
+	self.Call.Visible = T - self.CallAt < 1.2 or self.Named
+	self.Flash.BackgroundTransparency = 1 - 0.6 * math.max(0, 1 - (T - self.FlashAt) / 0.25)
 	for side = 1, 2 do
-		local L, p = self.Labels[side], pose[side]
-		if p then
-			local ch = L.Ch
-			local f = frameOf(ch, p.Anim, p.Age)
-			local i = ch.Start + f - 1 + (p.Face < 0 and ch.Count or 0)
-			L.Img.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
-			local lift = p.Line.Arc and math.sin(math.min(p.K * 1.6, 1) * math.pi) * p.Line.Arc or 0
-			L.Img.Position = UDim2.fromScale(p.X, 1 - lift)
-			L.Img.ImageTransparency = fade
-			L.Shadow.Position = UDim2.fromScale(p.X, 0.995)
-			L.Shadow.BackgroundTransparency = 0.45 + 0.55 * math.max(fade, lift * 4)
-			-- a hit: red flash (blue on a guard) and a spark where it lands, for the first instant
-			local since = p.SinceHit
-			if since and since >= 0 and since < 0.12 then
-				L.Img.ImageColor3 = p.Line.Guard and Color3.fromRGB(170, 210, 255) or Color3.fromRGB(255, 110, 110)
-				spark = { X = p.X + p.Face * 0.05, S = 0.07 * (1 - since / 0.12) + 0.02, Guard = p.Line.Guard }
-			else
-				L.Img.ImageColor3 = Color3.new(1, 1, 1)
+		local L, f = self.Labels[side], sim.F[side]
+		local ch = L.Ch
+		local age = T - f.At
+		local fr
+		if f.Act == "attack" and f.Move then
+			fr = Moves.Frame(ch.Anims, f.Move, age)
+		else
+			local anim = f.Act
+			if anim == "walk" and f.Vx * f.Face < 0 then
+				anim = "walkback"
+			elseif anim == "hurt" and f.Y > 0.3 then
+				anim = "knockback"
+			elseif anim == "ko" then
+				if f.Y > 0.3 or age < 0.5 then
+					anim = "knockback"
+				else
+					anim, age = "defeat", age - 0.5
+				end
+			elseif anim == "fall" and f.Vy > 0 then
+				anim = "jump"
 			end
+			fr = frameOf(ch, anim, age)
+		end
+		local i = ch.Start + fr - 1 + (f.Face < 0 and ch.Count or 0)
+		L.Img.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
+		L.Img.Position = UDim2.fromScale(sx(f.X), sy(f.Y))
+		L.Img.ImageTransparency = fade
+		L.Shadow.Position = UDim2.fromScale(sx(f.X), 0.995)
+		L.Shadow.BackgroundTransparency = 0.45 + 0.55 * math.max(fade, math.clamp(f.Y / 6, 0, 1))
+		if T - f.FlashAt < 0.1 then
+			L.Img.ImageColor3 = f.Guarded and Color3.fromRGB(170, 210, 255) or Color3.fromRGB(255, 110, 110)
+		else
+			L.Img.ImageColor3 = Color3.new(1, 1, 1)
+		end
+		-- health with a trailing chunk; the meter under it
+		local hp = f.Hp / MAXHP
+		L.Fill.Size = UDim2.fromScale(hp, 1)
+		L.Shown = math.max(hp, L.Shown - dt * 0.5)
+		L.Drain.Size = UDim2.fromScale(L.Shown, 1)
+		L.Fill.BackgroundColor3 = hp < 0.25 and Kit.C.Red or Kit.C.Gold
+		L.Meter.Size = UDim2.fromScale(f.Meter / CB.MeterMax, 0.35)
+		L.Combo.Visible = T - L.ComboAt < 0.9
+		L.Combo.Position = UDim2.fromScale(sx(f.X), sy(f.Y) - H - 0.05)
+	end
+	for _, s in ipairs(self.Sparks) do
+		local k = (T - s.At) / 0.14
+		s.F.Visible = k < 1
+		if k < 1 then
+			s.F.Position = UDim2.fromScale(sx(s.X), sy(s.Y))
+			s.F.Size = UDim2.fromScale(s.S * (1 - k) + 0.02, s.S * (1 - k) + 0.02)
+			s.F.BackgroundColor3 = s.C
+			s.F.Rotation = 45 + k * 90
 		end
 	end
-	self.Spark.Visible = spark ~= nil
-	if spark then
-		self.Spark.Position = UDim2.fromScale(spark.X, 1 - H * 0.55)
-		self.Spark.Size = UDim2.fromScale(spark.S, spark.S)
-		self.Spark.BackgroundColor3 = spark.Guard and Color3.fromRGB(150, 210, 255) or Color3.fromRGB(255, 236, 150)
-		self.Spark.Rotation = 45 + now * 400 % 90
+	-- projectiles
+	for i, s in ipairs(sim.Shots) do
+		local img = self.ShotImgs[i]
+		if not img then
+			img = Kit.make("Frame", { Name = "Shot" .. i, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.05, 0.05), Rotation = 45, ZIndex = 8 }, self.Frame)
+			Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, img)
+			self.ShotImgs[i] = img
+		end
+		img.Visible = true
+		img.BackgroundColor3 = DuelConfig.Roster[sim.F[s.Owner].N].Accent
+		img.Position = UDim2.fromScale(sx(s.X), sy(s.Y))
+		img.Rotation = 45 + now * 600 % 90
+	end
+	for i = #sim.Shots + 1, #self.ShotImgs do
+		self.ShotImgs[i].Visible = false
 	end
 end
 
@@ -8876,30 +9338,59 @@ check(ms.Showcase.Bout.Fighter.ImageRectOffset ~= fo, "menu fighter animates")
 check(ms.Showcase.Bout.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "nearest-neighbour scaling")
 local bout = Menu.Screens.Main.Bout
 check(ms.Showcase.Bout:FindFirstChild("Rival") ~= nil and bout.A ~= bout.B, "home screen bout: two different fighters")
-check(ms.Showcase.Plate.PlateName.Text == DuelConfig.Roster[bout.A].Name .. "   VS   " .. DuelConfig.Roster[bout.B].Name, "plate names the bout")
-local sawAttack, sawHurt, sawKo = false, false, false
-for k = 0, 80 do
-	local pose = bout:Pose(k * 0.1)
-	for side = 1, 2 do
-		local p = pose[side]
-		if p then
-			sawAttack = sawAttack or p.Anim == "attack"
-			sawHurt = sawHurt or p.Anim == "hurt"
-			sawKo = sawKo or p.Anim == "defeat"
+check(ms.Showcase.Plate.PlateName.Text:find(DuelConfig.Roster[bout.A].Name, 1, true) and ms.Showcase.Plate.PlateName.Text:find(DuelConfig.Roster[bout.B].Name, 1, true), "plate names the bout")
+check(bout.Odds[1] + bout.Odds[2] == 100 and bout.Odds[1] >= 15 and bout.Odds[1] <= 85 and ms.Showcase.Bout.Odds.Text:find(bout.Odds[1] .. "%", 1, true), "random odds that add up to 100%, shown")
+-- the bout is a real fight: run many bouts with no drawing
+local MenuFight = env.require(cfolder.MenuFight)
+local function runBout(a, b, odds, seed)
+	local sim = MenuFight.Sim.new(a, b, odds, seed)
+	for _ = 1, 50 * 60 do
+		sim:Update(1 / 60)
+		if sim.Winner and sim.T - sim.EndAt > 1.5 then
+			break
 		end
 	end
+	return sim
 end
-check(sawAttack and sawHurt and sawKo, "the bout has attacks, hits and a knockout")
-local p0 = bout:Pose(0)
-local pMid = bout:Pose(1.5)
-check(p0[1].X < pMid[1].X and p0[2].X > pMid[2].X, "they walk in toward each other")
+local used, favWins, longest, kos = {}, 0, 0, 0
+local N = 60
+for seed = 1, N do
+	local a = (seed - 1) % #DuelConfig.Roster + 1
+	local b = a % #DuelConfig.Roster + 1
+	local fav = seed % 2 == 0 and 1 or 2 -- the favourite (80%) is on either side
+	local sim = runBout(a, b, fav == 1 and 0.8 or 0.2, seed)
+	for k, v in pairs(sim.Used) do
+		used[k] = (used[k] or 0) + v
+	end
+	if sim.Winner == fav then
+		favWins += 1
+	end
+	if sim.F[3 - (sim.Winner or 1)].Hp <= 0 then
+		kos += 1
+	end
+	longest = math.max(longest, sim.EndAt or 99)
+	if seed == 1 then
+		check(sim.F[sim.Winner].Act == "victory" and sim.F[3 - sim.Winner].Act == "ko", "the bout ends: victory pose and a fallen loser")
+	end
+end
+print("menu bouts: favourite won " .. favWins .. "/" .. N .. ", K.O.s " .. kos .. ", longest " .. math.floor(longest) .. " s")
+check(favWins >= N * 0.6 and favWins < N, "the odds decide most bouts (favourite " .. favWins .. "/" .. N .. "), upsets still happen")
+check(kos >= N * 0.8 and longest <= 41, "bouts end in a K.O. (or on the clock)")
+local missing = {}
+for _, k in ipairs({ "J1", "J2", "J3", "Launch", "Air", "jump", "land", "walk", "block", "guarded", "dodge", "Dash", "Wave", "Rise", "Ult" }) do
+	if not used[k] then
+		table.insert(missing, k)
+	end
+end
+check(#missing == 0, "the bouts use every kind of move: " .. table.concat(missing, ", "))
+-- after the K.O.: the winner is named, then a new pair with new odds
 local a0, b0 = bout.A, bout.B
-local tries = 0
-repeat
-	E.__STEP(bout.Total + 0.5)
-	tries += 1
-until bout.A ~= a0 or bout.B ~= b0 or tries > 5
-check(bout.A ~= a0 or bout.B ~= b0, "a new pair steps in after the bout")
+bout.Sim.Winner, bout.Sim.EndAt = 1, bout.Sim.T - 2
+E.__STEP(0.1)
+check(ms.Showcase.Bout.Call.Visible and ms.Showcase.Bout.Call.Text:find("WINS", 1, true), "X WINS")
+bout.Sim.EndAt = bout.Sim.T - 5
+E.__STEP(0.1)
+check(bout.Sim.T < 1 and not bout.Sim.Winner, "a new pair steps in after the bout")
 -- training: pick a fighter first
 click(ms.Nav.Opt_Train)
 settle()
@@ -9376,6 +9867,8 @@ c1, r1 = p1.Character, p1.Character.HumanoidRootPart
 local rc = cpu.HumanoidRootPart
 check(toFight(), "VS CPU: FIGHT")
 local cpuActed = false
+placeAt(r1, 0)
+placeAt(rc, 2.5)
 for _ = 1, 30 do
 	E.__STEP(0.1)
 	cpuActed = cpuActed or (cpu:GetAttribute("Action") or "") ~= ""

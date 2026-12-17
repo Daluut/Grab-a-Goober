@@ -383,30 +383,59 @@ check(ms.Showcase.Bout.Fighter.ImageRectOffset ~= fo, "menu fighter animates")
 check(ms.Showcase.Bout.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "nearest-neighbour scaling")
 local bout = Menu.Screens.Main.Bout
 check(ms.Showcase.Bout:FindFirstChild("Rival") ~= nil and bout.A ~= bout.B, "home screen bout: two different fighters")
-check(ms.Showcase.Plate.PlateName.Text == DuelConfig.Roster[bout.A].Name .. "   VS   " .. DuelConfig.Roster[bout.B].Name, "plate names the bout")
-local sawAttack, sawHurt, sawKo = false, false, false
-for k = 0, 80 do
-	local pose = bout:Pose(k * 0.1)
-	for side = 1, 2 do
-		local p = pose[side]
-		if p then
-			sawAttack = sawAttack or p.Anim == "attack"
-			sawHurt = sawHurt or p.Anim == "hurt"
-			sawKo = sawKo or p.Anim == "defeat"
+check(ms.Showcase.Plate.PlateName.Text:find(DuelConfig.Roster[bout.A].Name, 1, true) and ms.Showcase.Plate.PlateName.Text:find(DuelConfig.Roster[bout.B].Name, 1, true), "plate names the bout")
+check(bout.Odds[1] + bout.Odds[2] == 100 and bout.Odds[1] >= 15 and bout.Odds[1] <= 85 and ms.Showcase.Bout.Odds.Text:find(bout.Odds[1] .. "%", 1, true), "random odds that add up to 100%, shown")
+-- the bout is a real fight: run many bouts with no drawing
+local MenuFight = env.require(cfolder.MenuFight)
+local function runBout(a, b, odds, seed)
+	local sim = MenuFight.Sim.new(a, b, odds, seed)
+	for _ = 1, 50 * 60 do
+		sim:Update(1 / 60)
+		if sim.Winner and sim.T - sim.EndAt > 1.5 then
+			break
 		end
 	end
+	return sim
 end
-check(sawAttack and sawHurt and sawKo, "the bout has attacks, hits and a knockout")
-local p0 = bout:Pose(0)
-local pMid = bout:Pose(1.5)
-check(p0[1].X < pMid[1].X and p0[2].X > pMid[2].X, "they walk in toward each other")
+local used, favWins, longest, kos = {}, 0, 0, 0
+local N = 60
+for seed = 1, N do
+	local a = (seed - 1) % #DuelConfig.Roster + 1
+	local b = a % #DuelConfig.Roster + 1
+	local fav = seed % 2 == 0 and 1 or 2 -- the favourite (80%) is on either side
+	local sim = runBout(a, b, fav == 1 and 0.8 or 0.2, seed)
+	for k, v in pairs(sim.Used) do
+		used[k] = (used[k] or 0) + v
+	end
+	if sim.Winner == fav then
+		favWins += 1
+	end
+	if sim.F[3 - (sim.Winner or 1)].Hp <= 0 then
+		kos += 1
+	end
+	longest = math.max(longest, sim.EndAt or 99)
+	if seed == 1 then
+		check(sim.F[sim.Winner].Act == "victory" and sim.F[3 - sim.Winner].Act == "ko", "the bout ends: victory pose and a fallen loser")
+	end
+end
+print("menu bouts: favourite won " .. favWins .. "/" .. N .. ", K.O.s " .. kos .. ", longest " .. math.floor(longest) .. " s")
+check(favWins >= N * 0.6 and favWins < N, "the odds decide most bouts (favourite " .. favWins .. "/" .. N .. "), upsets still happen")
+check(kos >= N * 0.8 and longest <= 41, "bouts end in a K.O. (or on the clock)")
+local missing = {}
+for _, k in ipairs({ "J1", "J2", "J3", "Launch", "Air", "jump", "land", "walk", "block", "guarded", "dodge", "Dash", "Wave", "Rise", "Ult" }) do
+	if not used[k] then
+		table.insert(missing, k)
+	end
+end
+check(#missing == 0, "the bouts use every kind of move: " .. table.concat(missing, ", "))
+-- after the K.O.: the winner is named, then a new pair with new odds
 local a0, b0 = bout.A, bout.B
-local tries = 0
-repeat
-	E.__STEP(bout.Total + 0.5)
-	tries += 1
-until bout.A ~= a0 or bout.B ~= b0 or tries > 5
-check(bout.A ~= a0 or bout.B ~= b0, "a new pair steps in after the bout")
+bout.Sim.Winner, bout.Sim.EndAt = 1, bout.Sim.T - 2
+E.__STEP(0.1)
+check(ms.Showcase.Bout.Call.Visible and ms.Showcase.Bout.Call.Text:find("WINS", 1, true), "X WINS")
+bout.Sim.EndAt = bout.Sim.T - 5
+E.__STEP(0.1)
+check(bout.Sim.T < 1 and not bout.Sim.Winner, "a new pair steps in after the bout")
 -- training: pick a fighter first
 click(ms.Nav.Opt_Train)
 settle()
@@ -883,6 +912,8 @@ c1, r1 = p1.Character, p1.Character.HumanoidRootPart
 local rc = cpu.HumanoidRootPart
 check(toFight(), "VS CPU: FIGHT")
 local cpuActed = false
+placeAt(r1, 0)
+placeAt(rc, 2.5)
 for _ = 1, 30 do
 	E.__STEP(0.1)
 	cpuActed = cpuActed or (cpu:GetAttribute("Action") or "") ~= ""

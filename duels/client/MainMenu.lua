@@ -6,8 +6,9 @@
 	  upper left   the ANIME DUELS logo: layered pixel type, a shine that sweeps across, a red slash accent
 	  left         FIGHT / CHARACTER SELECT / TRAINING / SETTINGS / CREDITS with pixel icons; the highlighted
 	               option slides right, its arrow slides in and its icon hops; a blip plays
-	  right        an exhibition bout (MenuFight): two fighters fight on the arena floor behind the menu, a new
-	               random pair each time; after you pick, the next bout stars your fighter
+	  right        a live exhibition bout (MenuFight): two fighters really fight (chains, launchers, air
+	               combos, abilities, ultimates, guards, dodges) with random odds that decide who usually
+	               wins; K.O., victory pose, then a new pair. Your pick stars in the next bout
 	TRAINING: pick a fighter, then spar with a CPU partner in the arena.
 ]]
 local RS = game:GetService("ReplicatedStorage")
@@ -98,7 +99,7 @@ function MainMenu.Build(router, stage)
 		local ra, rb = DuelConfig.Roster[a], DuelConfig.Roster[b]
 		self.PlateName.Text = ra.Name .. "   VS   " .. rb.Name
 	end
-	self.Bout.OnStart(self.Bout.A, self.Bout.B)
+	self.Bout.OnStart(self.Bout.A, self.Bout.B, self.Bout.Odds)
 
 	function self:SetFighter(n)
 		if self.Shown ~= n then
