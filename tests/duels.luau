@@ -1448,6 +1448,80 @@ do
 	errors("security")
 end
 
+-- NEW SPRITE FORMAT (master plan phase 2.3): 128 px frames, several sheets, flipped by a negative rect, per-frame
+-- timing and events, side by side with the old art. A made-up v2 entry (test only) stands in for real art.
+do
+	local SpriteSet = env.require(RS.Duels.SpriteSet)
+	local fake = { Sheets = 2, Head = { X = 50, Y = 8, Size = 28 }, Anims = {} }
+	local cell = 0
+	for _, name in ipairs(SpriteSet.MustHave) do
+		local frames, durs = {}, {}
+		for i = 1, 4 do
+			table.insert(frames, { cell // 64 + 1, cell % 64 })
+			table.insert(durs, 0.1)
+			cell += 1
+		end
+		fake.Anims[name] = { Loop = name == "idleA" or name == "walkA", Frames = frames, Durations = durs, Impact = (name:match("^J") or name == "Launch") and 3 or nil,
+			Events = name == "walkA" and { [1] = { "step" }, [3] = { "step" } } or nil }
+	end
+	SpriteSet.Sheet2.Fighters[3] = fake
+	SpriteSet.Reset()
+	check(SpriteSet.For(3).V == 1, "new art without uploaded sheets keeps the old art")
+	DuelConfig.Art.V2[3] = { Sheets = { 111, 0 } }
+	SpriteSet.Reset()
+	check(SpriteSet.For(3).V == 1, "...even with only some sheets uploaded")
+	DuelConfig.Art.V2[3] = { Sheets = { 111, 222 } }
+	SpriteSet.Reset()
+	local v2, v1 = SpriteSet.For(3), SpriteSet.For(2)
+	check(v2.V == 2 and v1.V == 1 and v2.FrameW == 128 and math.abs(v2.Pixel - DuelConfig.Pixel / 2) < 1e-9, "uploaded: that fighter is on the new art, the others stay on the old (side by side)")
+	check(math.abs(v2.FrameH * 0.875 * v2.Pixel - 62 * DuelConfig.Pixel) < 0.6, "a 112 px v2 body is about as tall in studs as the old one")
+	local d, n = SpriteSet.Def(v1, "hurt_air")
+	check(n == "knockback" and d == v1.Anims.knockback, "fallbacks: an old fighter asked for hurt_air shows knockback")
+	d, n = SpriteSet.Def(v2, "idle_lowhp")
+	check(n == "idleA", "fallbacks: a missing second-wave animation shows the must-have one")
+	local walk = v2.Anims.walkA
+	check(SpriteSet.Index(walk, 0.05) == 1 and SpriteSet.Index(walk, 0.25) == 3 and SpriteSet.Index(walk, 0.45) == 1, "per-frame durations; loops wrap")
+	check(SpriteSet.Index(v2.Anims.land, 9) == 4, "one-shots hold their last frame")
+	local ev = SpriteSet.Events(walk, 0.15, 0.65)
+	check(#ev == 3 and ev[1] == "step", "frame events fire once per frame passed (" .. #ev .. ")")
+	local mv = DuelConfig.Moves.J1
+	local _, a = SpriteSet.MoveFrame(v2, "J1", mv.Startup * 0.5)
+	local _, b = SpriteSet.MoveFrame(v2, "J1", mv.Startup + mv.Active * 0.5)
+	local _, c = SpriteSet.MoveFrame(v2, "J1", mv.Startup + mv.Active + mv.Recovery * 0.99)
+	check(a < 3 and b == 3 and c == 4, "a move's own animation puts its impact frame on the move's Active time (" .. a .. b .. c .. ")")
+	local sp = env.require(RS.Duels.Moves).Special(3, 2)
+	local d2 = SpriteSet.MoveFrame(v2, sp, 0.01)
+	check(d2 == v2.Anims.special2, "a special plays special1 / special2 by its slot")
+	local img, off, size = SpriteSet.Rect(v2, v2.Anims.J1, 1, false)
+	local _, offL, sizeL = SpriteSet.Rect(v2, v2.Anims.J1, 1, true)
+	check(size.X == 128 and sizeL.X == -128 and offL.X == off.X + 128 and img == "rbxassetid://111", "facing left flips with a negative ImageRectSize.X (no mirrored copies)")
+	local lastFrame = v2.Anims[SpriteSet.MustHave[#SpriteSet.MustHave]].Frames[4]
+	local img2 = SpriteSet.Rect(v2, { Frames = { lastFrame } }, 1, false)
+	check(img2 == "rbxassetid://222", "frames past 64 come from the second sheet")
+	check(#SpriteSet.Missing(3) == 0 and #SpriteSet.Missing(5) == #SpriteSet.MustHave, "the must-have checklist")
+	-- in a match: drawn at half-arena-pixel size on an even camera scale, whole screen pixels
+	send(p1, "Train", 3)
+	E.__STEP(0.6)
+	local r = p1.Character.HumanoidRootPart
+	for _, vp in ipairs({ { 1920, 1080 }, { 1366, 768 }, { 1599, 764 }, { 844, 390 } }) do
+		E.__VIEWPORT(vp[1], vp[2])
+		E.__STEP(0.15)
+		local sc = CameraRig.Scale()
+		local x, y, sw = spriteRect(r)
+		check(sc % 2 == 0 and math.abs(sw - 128 * sc / 2) < 1e-3 and whole(x) and whole(y), vp[1] .. "x" .. vp[2] .. ": new-art pixels are exactly " .. (sc / 2) .. " screen pixel(s), on whole pixels")
+	end
+	local label = r.Sprite.Frame
+	check(label.Image == "rbxassetid://111" and math.abs(label.ImageRectSize.X) == 128, "the sprite shows the new sheet")
+	send(p1, "Leave")
+	E.__STEP(0.3)
+	DuelConfig.Art.V2[3] = nil
+	SpriteSet.Sheet2.Fighters[3] = nil
+	SpriteSet.Reset()
+	E.__VIEWPORT(1920, 1080)
+	E.__STEP(0.2)
+	errors("sprite format v2")
+end
+
 -- DATA SAFETY (master plan phase 1.2): session-locked saves, a failed load never overwrites, old profiles migrate
 do
 	local ProfileM = env.require(sfolder.Profile)

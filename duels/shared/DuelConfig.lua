@@ -19,6 +19,11 @@ DuelConfig.Art = {
 	-- HUD faces per damage state (assets/duels/portraits.png from tools/duel_portraits.py): Id 0 = not
 	-- uploaded yet, the HUD then shows the showcase bust with drawn-on marks instead
 	Portraits = { Id = 107317126991191, Cell = 64, PerRow = 2 },
+	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
+	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded
+	-- (not 0); until then the old sheets above are used. UseV2 = false turns the new art off everywhere.
+	V2 = {},
+	UseV2 = true,
 }
 
 -- The arena: "Lantern Shrine". Rects are { x, y, w, h } in arena.png (tools/arena_art.py prints them).
@@ -283,7 +288,7 @@ DuelConfig.RosterCols = 6
 -- interface sounds (assets/duels/sfx/*.wav, made by tools/ui_sfx.py). 0 = not uploaded yet: silent
 DuelConfig.Sfx = { Hover = 0, Move = 0, Select = 0, Confirm = 0, Locked = 0, Wipe = 0, Back = 0,
 	-- fight sounds: assets/duels/audio/sfx/*.ogg from tools/duel_audio.py (hit_light -> HitLight, ...)
-	HitLight = 0, HitHeavy = 0, Block = 0, Swing = 0, Dash = 0, Jump = 0, Land = 0, Shot = 0, Ult = 0, Ko = 0, Round = 0, Fight = 0 }
+	HitLight = 0, HitHeavy = 0, Block = 0, Swing = 0, Step = 0, Dash = 0, Jump = 0, Land = 0, Shot = 0, Ult = 0, Ko = 0, Round = 0, Fight = 0 }
 -- SHOP: coins are earned in matches (saved per player, ServerScriptService.Duels.Profile) and spent on
 -- cosmetics everyone sees: a BANNER (your colour on the versus and results screens) or a TITLE (a line under
 -- your name there). VIP is a game pass: VipPassId 0 = not set up yet, so it is shown as unavailable.

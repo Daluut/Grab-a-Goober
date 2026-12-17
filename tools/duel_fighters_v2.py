@@ -1,0 +1,329 @@
+"""Anime Duels fighters, v2 art (ART_SPEC.md section 1): checks the strips, packs them into sheets and writes
+duels/shared/DuelSheet2.lua. The old sheets (tools/duel_fighters.py, DuelSheet.lua) are not touched: both
+formats run side by side and each fighter switches to v2 once its sheets are uploaded.
+
+Source: assets/duels/source/v2/NN_name/<anim>.png   one horizontal strip per animation, 128 x 128 frames,
+        facing right, soles on row FOOT (120) for frames on the ground, body centre near column 64.
+        Optional assets/duels/source/v2/NN_name/anims.json to set timing and events per animation:
+          { "J1": { "durations": [0.05, 0.05, 0.08, 0.1, 0.1], "impact": 3, "loop": false,
+                    "events": { "3": ["hit"], "2": ["swing"] } } }
+Output: assets/duels/v2/fighter_NN_K.png   1024 x 1024 sheets, 8 x 8 frames (no mirrored copies)
+        duels/shared/DuelSheet2.lua         (generated; only fighters with the full must-have list)
+Checks (a clear message and exit code 1 on any error): frame size, empty frames, half-transparent pixels,
+colour count, the sole baseline on ground frames, the body roughly centred, unknown file names.
+
+Run:  python tools/duel_fighters_v2.py            check + pack + write the Lua
+      python tools/duel_fighters_v2.py --check    only check, write nothing
+      --src DIR --out DIR --lua FILE              other folders (the tests use these)
+"""
+import argparse
+import difflib
+import json
+import os
+import sys
+
+from PIL import Image
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FW = FH = 128
+FOOT = 120            # the soles' lowest pixel row on the ground
+CENTER = 64           # the body's centre column
+CENTER_SLACK = 14     # how far the idle body's centre may drift from CENTER (warning only)
+COLS = 8              # 8 x 8 frames of 128 = one 1024 x 1024 sheet
+PER_SHEET = COLS * COLS
+MAX_COLOURS = 24
+RATIO = 2             # fighter pixels per arena pixel (the body keeps its size in studs)
+
+FOLDERS = ["01_kaze", "02_volt", "03_ganto", "04_odo", "05_brakka", "06_seiryu", "07_marlo", "08_nyx",
+           "09_hayate", "10_lin", "11_tink", "12_aurel", "13_pip", "14_grimhold", "15_tesshin", "16_kage",
+           "17_vesper"]
+
+# name -> (frames per second, loop, impact frame or None, on the ground)
+MUST = {
+    "idleA": (8, True, None, True), "walkA": (12, True, None, True), "walkbackA": (10, True, None, True),
+    "jump_start": (16, False, None, True), "rise": (10, False, None, False), "fall": (8, True, None, False),
+    "land": (16, False, None, True), "crouch_idle": (6, True, None, True),
+    "dodge_forward": (14, False, None, True), "dodge_back": (14, False, None, True),
+    "J1": (14, False, 3, True), "J2": (14, False, 3, True), "J3": (14, False, 4, True),
+    "Air": (14, False, 3, False), "Air2": (14, False, 3, False), "Launch": (14, False, 4, True),
+    "Spike": (14, False, 3, False), "special1": (14, False, 4, None), "special2": (14, False, 4, None),
+    "ult_start": (10, False, None, None), "ult_loop": (16, True, None, None), "ult_end": (12, False, 2, None),
+    "block_hold": (8, True, None, True), "block_hit": (14, False, None, True),
+    "hurt_light": (12, False, None, True), "hurt_heavy": (12, False, None, None), "hurt_air": (10, False, None, False),
+    "knockdown": (10, False, None, None), "getup": (10, False, None, True), "victory": (8, False, None, True),
+    "defeat": (8, False, None, None),
+}
+SECOND = {
+    "idleB": (8, True, None, True), "walkB": (12, True, None, True), "walkbackB": (10, True, None, True),
+    "switch": (12, False, None, True), "idle_bored": (8, False, None, True), "idle_lowhp": (6, True, None, True),
+    "idle_charged": (8, True, None, True), "run": (14, True, None, True), "run_stop": (14, False, None, True),
+    "turn": (14, False, None, True), "crouch_down": (16, False, None, True), "apex": (10, False, None, False),
+    "doublejump": (14, False, None, False), "fastfall": (10, True, None, False), "air_dodge": (14, False, None, False),
+    "crouch_light": (14, False, 2, True), "forward_light": (14, False, 3, True), "up_light": (14, False, 3, True),
+    "forward_heavy": (14, False, 4, True), "sweep": (14, False, 4, True), "air_up": (14, False, 3, False),
+    "throw": (12, False, 2, True), "throw_whiff": (12, False, None, True), "thrown": (10, False, None, None),
+    "block_start": (16, False, None, True), "parry": (14, False, None, True), "guard_break": (10, False, None, True),
+    "hurt_low": (12, False, None, True), "getup_roll": (12, False, None, True), "intro": (8, False, None, True),
+    "taunt": (8, False, None, True), "timeover": (8, False, None, True),
+    "J3_B": (14, False, 4, True), "special1_B": (14, False, 4, None), "special2_B": (14, False, 4, None),
+}
+ANIMS = dict(MUST, **SECOND)
+EXTRAS = {"projectile", "portrait", "select", "ending"}  # other files in the folder, packed by other tools
+STEP = {"walkA", "walkB", "walkbackA", "walkbackB", "run"}
+EVENTS = {"hit", "step", "swing", "trail_on", "trail_off"}
+
+
+class Report:
+    def __init__(self):
+        self.errors, self.warnings = [], []
+
+    def err(self, where, msg):
+        self.errors.append(f"ERROR  {where}: {msg}")
+
+    def warn(self, where, msg):
+        self.warnings.append(f"warn   {where}: {msg}")
+
+
+def frames_of(path, rep, where):
+    img = Image.open(path)
+    if img.mode != "RGBA":
+        img = img.convert("RGBA")
+    w, h = img.size
+    if h != FH or w % FW != 0 or w == 0:
+        rep.err(where, f"is {w} x {h}; a strip must be {FH} px tall and a multiple of {FW} px wide "
+                       f"(N frames of {FW} x {FH} side by side)")
+        return []
+    out = []
+    for i in range(w // FW):
+        out.append(img.crop((i * FW, 0, (i + 1) * FW, FH)))
+    return out
+
+
+def check_frame(fr, rep, where, ground, centre):
+    px = fr.load()
+    soft, first, opaque_rows, cols = 0, None, [], []
+    for y in range(FH):
+        for x in range(FW):
+            a = px[x, y][3]
+            if 0 < a < 255:
+                soft += 1
+                if first is None:
+                    first = (x, y)
+            elif a == 255:
+                opaque_rows.append(y)
+                cols.append(x)
+    if soft:
+        rep.err(where, f"{soft} half-transparent pixel(s), first at x={first[0]} y={first[1]}: every pixel must be "
+                       f"fully opaque or fully transparent (turn off anti-aliasing / soft brushes)")
+    if not opaque_rows:
+        rep.err(where, "is empty (no opaque pixels)")
+        return None
+    bottom = max(opaque_rows)
+    if ground and bottom != FOOT:
+        rep.err(where, f"lowest opaque pixel is on row {bottom}; frames on the ground need the soles on row {FOOT}")
+    if centre:
+        mid = (min(cols) + max(cols)) / 2
+        if abs(mid - CENTER) > CENTER_SLACK:
+            rep.warn(where, f"the body's centre is near column {mid:.0f}; keep it near column {CENTER}")
+    return min(opaque_rows), min(cols), max(cols)
+
+
+def colours(frames):
+    seen = set()
+    for fr in frames:
+        for r, g, b, a in fr.getdata():
+            if a == 255:
+                seen.add((r, g, b))
+    return seen
+
+
+def timing(name, n, override):
+    fps, loop, impact, _ = ANIMS[name]
+    durations = [round(1 / fps, 4)] * n
+    events = {}
+    if impact:
+        impact = min(impact, n)
+        events.setdefault(impact, []).append("hit")
+        if impact > 1:
+            events.setdefault(impact - 1, []).extend(["swing", "trail_on"])
+        if impact < n:
+            events.setdefault(impact + 1, []).append("trail_off")
+    if name in STEP and n >= 2:
+        events.setdefault(1, []).append("step")
+        events.setdefault(n // 2 + 1, []).append("step")
+    if override:
+        if "durations" in override:
+            d = override["durations"]
+            if len(d) != n or not all(isinstance(x, (int, float)) and x > 0 for x in d):
+                raise ValueError(f"durations must be {n} positive numbers")
+            durations = [round(float(x), 4) for x in d]
+        if "loop" in override:
+            loop = bool(override["loop"])
+        if "impact" in override:
+            impact = int(override["impact"])
+            if not 1 <= impact <= n:
+                raise ValueError(f"impact must be a frame from 1 to {n}")
+        if "events" in override:
+            events = {}
+            for k, names in override["events"].items():
+                i = int(k)
+                if not 1 <= i <= n:
+                    raise ValueError(f"event frame {i} is outside 1..{n}")
+                for e in names:
+                    if e not in EVENTS:
+                        raise ValueError(f"unknown event '{e}' (use {', '.join(sorted(EVENTS))})")
+                events[i] = list(names)
+    return durations, loop, impact, events
+
+
+def lua_list(xs):
+    return "{ " + ", ".join(xs) + " }"
+
+
+def build(src, out, lua, check_only):
+    rep = Report()
+    fighters = {}
+    if not os.path.isdir(src):
+        print(f"no v2 art yet ({src} does not exist): writing an empty DuelSheet2")
+    for idx, folder in enumerate(FOLDERS, start=1):
+        d = os.path.join(src, folder)
+        if not os.path.isdir(d):
+            continue
+        override = {}
+        jpath = os.path.join(d, "anims.json")
+        if os.path.exists(jpath):
+            try:
+                override = json.load(open(jpath, encoding="utf-8"))
+            except ValueError as e:
+                rep.err(f"{folder}/anims.json", f"is not valid JSON ({e})")
+        anims = {}
+        for fname in sorted(os.listdir(d)):
+            base, ext = os.path.splitext(fname)
+            if ext.lower() != ".png":
+                continue
+            if base in EXTRAS:
+                continue
+            if base not in ANIMS:
+                close = [a for a in ANIMS if a.lower() == base.lower()] or sorted(a for a in ANIMS if a.lower().startswith(base.lower())) or difflib.get_close_matches(base, list(ANIMS), 1, 0.6)
+                hint = f" (did you mean '{close[0]}'? names are case-sensitive)" if close else ""
+                rep.err(f"{folder}/{fname}", f"is not an animation name from ART_SPEC.md 1.3{hint}")
+                continue
+            frs = frames_of(os.path.join(d, fname), rep, f"{folder}/{fname}")
+            if not frs:
+                continue
+            ground = ANIMS[base][3]
+            for i, fr in enumerate(frs, start=1):
+                check_frame(fr, rep, f"{folder}/{fname} frame {i}", ground is True, base == "idleA")
+            anims[base] = frs
+        if not anims:
+            continue
+        cs = colours([f for frs in anims.values() for f in frs])
+        if len(cs) > MAX_COLOURS:
+            rep.err(folder, f"uses {len(cs)} colours; the limit is {MAX_COLOURS} per fighter (3 shades per material)")
+        missing = [a for a in MUST if a not in anims]
+        fighters[idx] = {"folder": folder, "anims": anims, "missing": missing, "override": override}
+
+    for msg in rep.warnings:
+        print(msg)
+    if rep.errors:
+        for msg in rep.errors:
+            print(msg)
+        print(f"\n{len(rep.errors)} problem(s): fix them and run again. Nothing was written.")
+        return 1
+    if check_only:
+        for idx, f in sorted(fighters.items()):
+            state = "complete" if not f["missing"] else "missing " + ", ".join(f["missing"])
+            print(f"{f['folder']}: OK ({state})")
+        return 0
+
+    os.makedirs(out, exist_ok=True)
+    entries, uploads = [], []
+    for idx, f in sorted(fighters.items()):
+        if f["missing"]:
+            print(f"{f['folder']}: not packed yet, the must-have list still needs: {', '.join(f['missing'])}")
+            continue
+        order = [a for a in ANIMS if a in f["anims"]]
+        cells, sheets = [], []
+        for a in order:
+            for fr in f["anims"][a]:
+                k = len(cells)
+                s, c = k // PER_SHEET, k % PER_SHEET
+                if s == len(sheets):
+                    sheets.append(Image.new("RGBA", (COLS * FW, COLS * FH), (0, 0, 0, 0)))
+                sheets[s].paste(fr, ((c % COLS) * FW, (c // COLS) * FH))
+                cells.append((s + 1, c))
+        for s, img in enumerate(sheets, start=1):
+            name = f"fighter_{f['folder'][:2]}_{s}.png"
+            img.save(os.path.join(out, name))
+            uploads.append(f"DuelConfig.Art.V2[{idx}].Sheets[{s}] = <image id of assets/duels/v2/{name}>")
+        # the head square for portraits and crops: the top of idleA frame 1
+        top, _, _ = check_frame(f["anims"]["idleA"][0], Report(), "", False, False)
+        head_rows = f["anims"]["idleA"][0].crop((0, top, FW, min(FH, top + 30)))
+        bbox = head_rows.getbbox() or (CENTER - 15, 0, CENTER + 15, 30)
+        size = max(16, bbox[2] - bbox[0])
+        lines = [f"\t\t[{idx}] = {{ -- {f['folder']}",
+                 f"\t\t\tSheets = {len(sheets)},",
+                 f"\t\t\tHead = {{ X = {bbox[0]}, Y = {top}, Size = {size} }},",
+                 "\t\t\tAnims = {"]
+        k = 0
+        for a in order:
+            n = len(f["anims"][a])
+            try:
+                durations, loop, impact, events = timing(a, n, f["override"].get(a))
+            except ValueError as e:
+                print(f"ERROR  {f['folder']}/anims.json {a}: {e}")
+                return 1
+            frames = lua_list(["{ %d, %d }" % cells[k + i] for i in range(n)])
+            k += n
+            parts = [f"Loop = {'true' if loop else 'false'}", f"Frames = {frames}",
+                     f"Durations = {lua_list([repr(x) for x in durations])}"]
+            if impact:
+                parts.insert(1, f"Impact = {impact}")
+            if events:
+                ev = ", ".join(f"[{i}] = {lua_list(['\"%s\"' % e for e in names])}" for i, names in sorted(events.items()))
+                parts.append(f"Events = {{ {ev} }}")
+            lines.append(f"\t\t\t\t{a} = {{ {', '.join(parts)} }},")
+        lines += ["\t\t\t},", "\t\t},"]
+        entries.append("\n".join(lines))
+
+    body = "\n".join(entries)
+    text = f"""--[[ GENERATED by tools/duel_fighters_v2.py from assets/duels/source/v2 (ART_SPEC.md): do not edit by hand.
+	v2 fighter art: FrameW x FrameH frames, Cols x Cols per 1024 sheet (assets/duels/v2/fighter_NN_K.png), soles on
+	row FootY, body on column CenterX, Ratio fighter pixels per arena pixel. No mirrored copies (SpriteSet flips).
+	Fighters[n] = {{ Sheets = count, Head, Anims = {{ name -> {{ Loop, Impact?, Frames = {{ {{ sheet, cell }} }},
+	Durations = {{ seconds per frame }}, Events? = {{ [frame] = {{ "hit" | "step" | "swing" | "trail_on" | "trail_off" }} }} }} }} }}
+	Only fighters with the whole must-have list are here; the rest keep the old art. ]]
+return {{
+	FrameW = {FW},
+	FrameH = {FH},
+	Cols = {COLS},
+	FootY = {FOOT},
+	CenterX = {CENTER},
+	Ratio = {RATIO},
+	Fighters = {{
+{body}
+	}},
+}}
+"""
+    with open(lua, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(text)
+    print(f"wrote {os.path.relpath(lua, ROOT)} ({len(entries)} fighter(s) on v2)")
+    if uploads:
+        print("\nUpload these images and paste their ids into duels/shared/DuelConfig.lua:")
+        for u in uploads:
+            print("  " + u)
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--src", default=os.path.join(ROOT, "assets", "duels", "source", "v2"))
+    ap.add_argument("--out", default=os.path.join(ROOT, "assets", "duels", "v2"))
+    ap.add_argument("--lua", default=os.path.join(ROOT, "duels", "shared", "DuelSheet2.lua"))
+    ap.add_argument("--check", action="store_true")
+    a = ap.parse_args()
+    sys.exit(build(a.src, a.out, a.lua, a.check))
+
+
+if __name__ == "__main__":
+    main()

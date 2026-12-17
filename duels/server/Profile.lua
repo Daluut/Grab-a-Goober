@@ -105,6 +105,10 @@ local function write(player, release)
 	end
 	lastWrite[player] = os.clock()
 	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, Log = d.Log }
+	if release then
+		-- the last save of this session: nothing after it may write (a queued save would take the lock back)
+		loaded[player] = nil
+	end
 	return store:Save(player.UserId, saved, release)
 end
 Profile.Write = write

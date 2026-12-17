@@ -50,6 +50,23 @@ packs them into sheets. It tells you clearly what is wrong with a file.
 You can deliver a different frame count than listed (within reason); the game reads the count from the
 strip width. The impact frame of each attack is listed below: put the big hit pose on that frame.
 
+**Timing (optional).** Every animation gets a default speed. To time frames yourself, add
+`assets/duels/source/v2/01_kaze/anims.json`, for example:
+```json
+{ "J1": { "durations": [0.04, 0.04, 0.08, 0.1, 0.12], "impact": 3, "events": { "3": ["hit"], "2": ["swing", "trail_on"] } } }
+```
+Events you can use: `hit`, `step`, `swing`, `trail_on`, `trail_off`. Attack wind-up and recovery are stretched
+to the move's real timing, so durations change the feel of idles, walks and reactions more than attacks.
+
+**Checking your files:** `python tools/duel_fighters_v2.py --check` lists every problem without writing
+anything. A fighter switches to the new art only when its whole must-have list is there and its sheets are
+uploaded; until then the game keeps using the current art for that fighter.
+
+**Screen sizes:** new-art fighters are drawn at 2 screen pixels per art pixel on 1920x1080 and on 1366x768
+(the camera picks even zoom levels while one is on screen, so every pixel stays whole). On a 1366x768 screen
+this zooms out compared to today, so the map's sky can show its edges: if you can, paint the sky layer a
+little past its frame edges in a plain colour (the game fills the rest with that colour).
+
 ### 1.3 Animation list per fighter
 **Must-have first (the fighter is fully upgraded with just these):**
 

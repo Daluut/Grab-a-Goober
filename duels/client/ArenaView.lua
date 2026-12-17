@@ -229,6 +229,9 @@ function ArenaView.Follow(view)
 	if not view then
 		return
 	end
+	if view.Scale and view.Scale ~= S then
+		ArenaView.Build() -- the camera changed scale (screen size, or new-format fighters came in)
+	end
 	for _, L in ipairs(layers) do
 		if L.Part.Parent then
 			place(L, view)

@@ -8,6 +8,11 @@
 	dodge, hurt, knockback + defeat (KO) and victory animations; the attack's impact frame lands exactly when
 	the server tests the hit. A hit flashes the sprite red, a blocked hit flashes it blue.
 
+	Old (v1) and new (v2, 128 px, ART_SPEC.md) art side by side: SpriteSet picks per fighter. A v2 fighter plays
+	its own animation per move and per state (jump_start -> rise, dodge_forward / dodge_back, hurt_air ...),
+	flips with a negative ImageRectSize.X, is drawn at Ratio pixels per arena pixel, and its per-frame events
+	(hit step swing trail_on trail_off) go to FighterView.OnEvent(model, name) if set.
+
 	local v = FighterView.new(model)
 	v:Update(now, opponentX)   every frame; returns the current state name
 	v:Destroy()
@@ -18,6 +23,7 @@ local Motion = require(RS.Duels:WaitForChild("Motion"))
 local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
+local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 local DEPTH = 0.6 -- studs in front of the stage (so the sprite draws over the floor)
 
 local FighterView = {}
@@ -101,15 +107,17 @@ function FighterView.new(model)
 	self.Model = model
 	self.Root = model:WaitForChild("HumanoidRootPart")
 	self.Char = Sheet.Fighters[model:GetAttribute("FighterId") or 1] or Sheet.Fighters[1]
+	self.Set = SpriteSet.For(model:GetAttribute("FighterId") or 1)
 	local id = tonumber(DuelConfig.Art.Sheets[self.Char.Sheet]) or 0
-	if id <= 0 then
+	if id <= 0 and self.Set.V == 1 then
 		warn("[Duels] DuelConfig.Art.Sheets[" .. self.Char.Sheet .. "] is 0: upload assets/duels/fighters_" .. self.Char.Sheet .. ".png and paste its id")
 	end
 	self.Face = model:GetAttribute("Face") or 1
 	self.State = nil
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "Sprite"
-	bb.Size = UDim2.new(Sheet.FrameW * P, 0, Sheet.FrameH * P, 0) -- studs: 1 sprite pixel = 1 art pixel
+	local set = self.Set
+	bb.Size = UDim2.new(set.FrameW * set.Pixel, 0, set.FrameH * set.Pixel, 0) -- studs: 1 sprite pixel = 1 art pixel
 	bb.LightInfluence = 0
 	bb.AlwaysOnTop = false
 	bb.ClipsDescendants = false
@@ -120,12 +128,94 @@ function FighterView.new(model)
 	img.BackgroundTransparency = 1
 	img.Size = UDim2.fromScale(1, 1)
 	img.ResampleMode = Enum.ResamplerMode.Pixelated
-	img.ImageRectSize = Vector2.new(Sheet.FrameW, Sheet.FrameH)
-	img.Image = "rbxassetid://" .. tostring(DuelConfig.Art.Sheets[self.Char.Sheet] or 0)
+	img.ImageRectSize = Vector2.new(set.FrameW, set.FrameH)
+	img.Image = set.Sheets[1]
 	img.Parent = bb
 	bb.Parent = self.Root
 	self.Gui, self.Image = bb, img
 	return self
+end
+
+-- v2 art: which of the fighter's own animations, and which frame, for what the body is doing now.
+-- Fires the frame events it passes (FighterView.OnEvent).
+function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
+	local set, m = self.Set, self.Model
+	local def, i, key, t
+	if act then
+		if act ~= "dodge" then
+			self.Face = m:GetAttribute("Face") or self.Face
+		end
+	end
+	local tnow = DuelConfig.Now()
+	if act == "attack" and Moves.Get(m:GetAttribute("Move") or "") then
+		local move = m:GetAttribute("Move")
+		def, i = SpriteSet.MoveFrame(set, move, age)
+		key, t = "move:" .. move, age
+	else
+		local name
+		if act == "block" then
+			local since = tnow - (m:GetAttribute("BlockedAt") or -math.huge)
+			if since >= 0 and since < 0.25 and set.Anims.block_hit then
+				name, t = "block_hit", since
+			else
+				name, t = "block_hold", age
+			end
+		elseif act == "dodge" then
+			local dir = m:GetAttribute("ActionDir") or self.Face
+			name, t = (dir == self.Face) and "dodge_forward" or "dodge_back", age
+		elseif act == "hurt" then
+			name, t = grounded and "hurt_light" or "hurt_air", age
+		elseif act == "knockback" then
+			name, t = "hurt_heavy", age
+		elseif act == "defeat" then
+			name, t = "knockdown", age -- ends lying down and holds
+		elseif act then
+			name, t = act, age
+		elseif grounded and m:GetAttribute("Crouch") then
+			name, t = "crouch_idle", now - st.Since
+		else
+			self.Face = Motion.Facing(pos.X, self.Root.AssemblyLinearVelocity.X, opponentX, self.Face)
+			local s = st.Name
+			t = now - st.Since
+			if s == "idle" then
+				local hp, mx = m:GetAttribute("Health") or 1, m:GetAttribute("MaxHealth") or 1
+				if hp / mx < 0.25 and set.Anims.idle_lowhp then
+					name = "idle_lowhp"
+				elseif (m:GetAttribute("Meter") or 0) >= CB.MeterMax and set.Anims.idle_charged then
+					name = "idle_charged"
+				else
+					name = "idleA"
+				end
+			elseif s == "walk" then
+				name = "walkA"
+			elseif s == "walkback" then
+				name = "walkbackA"
+			elseif s == "jump" then
+				local js = SpriteSet.Def(set, "jump_start")
+				local len = SpriteSet.Length(js)
+				if t < len then
+					name = "jump_start"
+				else
+					name, t = "rise", t - len
+				end
+			else
+				name = s -- fall, land, run ...
+			end
+		end
+		def = SpriteSet.Def(set, name)
+		key = "anim:" .. name
+		i = SpriteSet.Index(def, t)
+	end
+	-- frame events: those on frames started since last frame, in the same animation
+	if FighterView.OnEvent and t then
+		if self.EvKey == key and self.EvT and t > self.EvT then
+			for _, e in ipairs(SpriteSet.Events(def, self.EvT, t)) do
+				FighterView.OnEvent(m, e)
+			end
+		end
+		self.EvKey, self.EvT = key, t
+	end
+	return def, i
 end
 
 function FighterView:Update(now, opponentX)
@@ -140,27 +230,31 @@ function FighterView:Update(now, opponentX)
 	self.State = Motion.State(self.State, grounded, vel.X, vel.Y, now)
 	local st = self.State
 	local act, age = self:Action()
-	local def, f
-	if act then
-		-- in an action: it points where the server says (a dodge keeps the way you faced)
-		if act ~= "dodge" then
-			self.Face = self.Model:GetAttribute("Face") or self.Face
-		end
-		local move = act == "attack" and Moves.Get(self.Model:GetAttribute("Move") or "")
-		if move then
-			def = animDef(self.Char, "attack")
-			f = Moves.Frame(self.Char.Anims, self.Model:GetAttribute("Move"), age)
-		else
-			def = animDef(self.Char, act)
-			f = act == "attack" and FighterView.AttackFrame(def, age) or FighterView.FrameAt(def, age, false)
-		end
-	elseif grounded and self.Model:GetAttribute("Crouch") then
-		def = animDef(self.Char, "land")
-		f = def.Frames[1] -- the landing squat doubles as the crouch
+	local def, f, v2def, v2i
+	if self.Set.V == 2 then
+		v2def, v2i = self:FrameV2(act, age, st, grounded, now, pos, opponentX)
 	else
-		self.Face = Motion.Facing(pos.X, vel.X, opponentX, self.Face)
-		def = animDef(self.Char, st.Name)
-		f = FighterView.FrameAt(def, now - st.Since, false)
+		if act then
+			-- in an action: it points where the server says (a dodge keeps the way you faced)
+			if act ~= "dodge" then
+				self.Face = self.Model:GetAttribute("Face") or self.Face
+			end
+			local move = act == "attack" and Moves.Get(self.Model:GetAttribute("Move") or "")
+			if move then
+				def = animDef(self.Char, "attack")
+				f = Moves.Frame(self.Char.Anims, self.Model:GetAttribute("Move"), age)
+			else
+				def = animDef(self.Char, act)
+				f = act == "attack" and FighterView.AttackFrame(def, age) or FighterView.FrameAt(def, age, false)
+			end
+		elseif grounded and self.Model:GetAttribute("Crouch") then
+			def = animDef(self.Char, "land")
+			f = def.Frames[1] -- the landing squat doubles as the crouch
+		else
+			self.Face = Motion.Facing(pos.X, vel.X, opponentX, self.Face)
+			def = animDef(self.Char, st.Name)
+			f = FighterView.FrameAt(def, now - st.Since, false)
+		end
 	end
 	self.Action_ = act
 	-- hit flashes
@@ -178,20 +272,35 @@ function FighterView:Update(now, opponentX)
 	-- one who was hit shudders; it sells the impact without slowing the game
 	local stopAge = math.min(hitAge, tnow - (self.Model:GetAttribute("HitConfirmAt") or -math.huge))
 	local stopping = stopAge >= 0 and stopAge < CB.HitStop and self.LastI ~= nil
-	local i = self.Char.Start + f - 1 + (self.Face < 0 and self.Char.Count or 0) -- mirrored copies follow the originals
-	if stopping then
-		i = self.LastI
+	if self.Set.V == 2 then
+		local key = v2i * 1000 + (self.Face < 0 and 1 or 0)
+		if stopping and self.LastV2 then
+			v2def, v2i = self.LastV2[1], self.LastV2[2]
+		end
+		self.LastV2 = { v2def, v2i }
+		self.LastI = key
+		local image, off, size = SpriteSet.Rect(self.Set, v2def, v2i, self.Face < 0)
+		self.Image.Image = image
+		self.Image.ImageRectOffset = off
+		self.Image.ImageRectSize = size
+	else
+		local i = self.Char.Start + f - 1 + (self.Face < 0 and self.Char.Count or 0) -- mirrored copies follow the originals
+		if stopping then
+			i = self.LastI
+		end
+		self.LastI = i
+		self.Image.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
 	end
-	self.LastI = i
-	self.Image.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
 	-- place the frame so its foot row is on the feet, snapped to the art-pixel grid
+	local set = self.Set
+	local SP = set.Pixel -- the fighter's own pixel (v2: half an arena pixel)
 	local feetOnFloor = grounded and DuelConfig.Arena.FloorY or feetY
-	local cx = math.floor(pos.X / P + 0.5) * P
-	local cy = math.floor(feetOnFloor / P + 0.5) * P + (Sheet.FrameH / 2 - (Sheet.FrameH - Sheet.FootY)) * P
+	local cx = math.floor(pos.X / SP + 0.5) * SP
+	local cy = math.floor(feetOnFloor / SP + 0.5) * SP + (set.FrameH / 2 - (set.FrameH - set.FootY)) * SP
 	-- a one-pixel step bob while walking or running (every fighter, so a stiff walk cycle still reads as steps)
 	if not act and st.Name == "walk" and grounded then
 		local phase = math.floor((now - st.Since) * 12 * math.clamp(math.abs(vel.X) / DuelConfig.Move.WalkSpeed, 0.6, 1.8))
-		cy += (phase % 4 == 1 or phase % 4 == 3) and P or 0
+		cy += (phase % 4 == 1 or phase % 4 == 3) and P or 0 -- one ARENA pixel (two v2 pixels)
 	end
 	local shudder = (hitAge >= 0 and hitAge < CB.HitStop * 1.5) and ((math.floor(hitAge * 60) % 2 == 0) and P or -P) or 0
 	-- the billboard sits DEPTH in front of the stage, which would draw it a little bigger than the stage's
@@ -207,7 +316,7 @@ function FighterView:Update(now, opponentX)
 	end
 	if self.K ~= k then
 		self.K = k
-		self.Gui.Size = UDim2.new(Sheet.FrameW * P * k, 0, Sheet.FrameH * P * k, 0)
+		self.Gui.Size = UDim2.new(set.FrameW * SP * k, 0, set.FrameH * SP * k, 0)
 	end
 	self.Gui.StudsOffsetWorldSpace = Vector3.new(cx - pos.X + shudder, cy - pos.Y, DEPTH)
 	return act or st.Name

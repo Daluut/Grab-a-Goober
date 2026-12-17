@@ -37,11 +37,20 @@ function CameraRig.SpanCols()
 	return math.ceil(A.HalfWidth * 2 / P) + Sheet.FrameW
 end
 
+-- Grid: arena-pixel scales must be a multiple of this (2 while a fighter drawn in the new 128 px art is on
+-- screen: its pixels are half an arena pixel, so an even scale keeps them whole screen pixels too)
+CameraRig.Grid = 1
+
 function CameraRig.Scale(vp)
 	vp = vp or viewport()
 	local byHeight = math.floor(vp.Y / Cam.MinRows)
 	local byWidth = math.floor(vp.X / CameraRig.SpanCols())
-	return math.max(1, math.min(byHeight, byWidth))
+	local s = math.max(1, math.min(byHeight, byWidth))
+	local g = CameraRig.Grid or 1
+	if g > 1 then
+		s = math.max(g, math.floor(s / g) * g)
+	end
+	return s
 end
 
 local function snap(v, step, half)

@@ -78,6 +78,30 @@ workspace.ChildRemoved:Connect(untrack)
 for _, c in ipairs(workspace:GetChildren()) do
 	track(c)
 end
+-- frame events of new-format fighters (ART_SPEC per-frame events)
+FighterView.OnEvent = function(_, name)
+	if name == "step" then
+		UISound.Play("Step")
+	end
+end
+-- load the art of the fighters in our match before it is needed (only theirs, plus portraits)
+local preloaded = {}
+local function preload(list)
+	local todo = {}
+	for _, id in ipairs(list) do
+		if not preloaded[id] and not id:find("://0$") then
+			preloaded[id] = true
+			table.insert(todo, id)
+		end
+	end
+	if #todo > 0 then
+		task.spawn(function()
+			pcall(function()
+				game:GetService("ContentProvider"):PreloadAsync(todo)
+			end)
+		end)
+	end
+end
 -- our match changed (or a body arrived before we knew our match): look again
 local seenMatch, nextScan = nil, 0
 local function syncViews(now)
@@ -94,6 +118,13 @@ local function syncViews(now)
 	for _, c in ipairs(workspace:GetChildren()) do
 		track(c)
 	end
+	local list = { "rbxassetid://" .. tostring(DuelConfig.Art.Portraits.Id or 0) }
+	for _, v in pairs(views) do
+		for _, img in ipairs(v.Set.Sheets) do
+			table.insert(list, img)
+		end
+	end
+	preload(list)
 end
 
 local function opponentOf(model)
@@ -381,12 +412,15 @@ RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, fu
 	-- menus pan the camera slowly (the arena layers slide in parallax); in a fight, hits shake it
 	-- follow the fighters (the camera pans only when the stage is wider than the screen)
 	local xs = {}
-	for model in pairs(views) do
+	local grid = 1
+	for model, v in pairs(views) do
 		local r = model:FindFirstChild("HumanoidRootPart")
 		if r and r.Parent then
 			table.insert(xs, r.Position.X)
 		end
+		grid = math.max(grid, v.Set and v.Set.Ratio or 1)
 	end
+	CameraRig.Grid = grid -- new-format fighters need an even scale (their pixels are half an arena pixel)
 	CameraRig.Follow(xs[1], xs[2], dt)
 	local view = CameraRig.Apply(Menu.CameraOffset(now) + Fx.Step(now, dt, views))
 	ArenaView.Follow(view)
