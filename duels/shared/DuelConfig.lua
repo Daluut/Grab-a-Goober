@@ -391,6 +391,57 @@ function DuelConfig.PassOnSale(pass, now)
 	end
 	return true
 end
+-- PROGRESSION (master plan Phase 9). Every number you may want to tune is here.
+-- Pace: a 30-minute session (about 8 VS CPU matches, half won) earns about 160 coins from matches, about 100
+-- from the three daily missions and 20-150 from the login gift: a 120-coin banner every session or so, the
+-- dearest items over a week. Account level 2 needs one session; level 10 about two weeks of play.
+DuelConfig.Progression = {
+	-- account XP per finished match (no XP for a match under Profile.MinRewardSeconds, like coins)
+	Xp = { Win = 120, Loss = 60, Cpu = { Easy = 60, Normal = 90, Hard = 120 }, CpuLoss = 30, ArcadeClear = 250, Tutorial = 150 },
+	-- XP from level L to L+1 = LevelBase + (L - 1) * LevelStep
+	LevelBase = 300,
+	LevelStep = 60,
+	MaxLevel = 100,
+	LevelCoins = 25, -- every level up
+	BigLevelEvery = 5, -- every 5th level: BigLevelCoins more
+	BigLevelCoins = 75,
+	LevelTitles = { [10] = "TitleLevel10", [25] = "TitleLevel25", [50] = "TitleLevel50" },
+	-- fighter mastery: XP per match with that fighter; level L to L+1 costs MasteryBase + (L - 1) * MasteryStep
+	Mastery = { Max = 20, Win = 100, Loss = 50, Base = 200, Step = 40, Coins = { [5] = 50, [10] = 75, [15] = 100 } },
+	-- missions count in real matches (online, VS CPU, arcade); never "lose" or "buy"
+	Missions = {
+		Daily = 3,
+		Weekly = 3,
+		Rerolls = 1, -- free rerolls per day (daily missions only)
+		Pool = {
+			{ Id = "D_Play3", Every = "Daily", Text = "PLAY 3 MATCHES", Stat = "Matches", Goal = 3, Coins = 30, Xp = 100 },
+			{ Id = "D_Win2", Every = "Daily", Text = "WIN 2 MATCHES", Stat = "Wins", Goal = 2, Coins = 40, Xp = 120 },
+			{ Id = "D_Hits40", Every = "Daily", Text = "LAND 40 HITS", Stat = "Hits", Goal = 40, Coins = 30, Xp = 100 },
+			{ Id = "D_Combo5", Every = "Daily", Text = "LAND A 5-HIT COMBO", Stat = "Combo5", Goal = 1, Coins = 35, Xp = 100 },
+			{ Id = "D_Ult2", Every = "Daily", Text = "LAND 2 ULTIMATES", Stat = "Ults", Goal = 2, Coins = 40, Xp = 120 },
+			{ Id = "D_Special10", Every = "Daily", Text = "HIT WITH ABILITIES 10 TIMES", Stat = "Specials", Goal = 10, Coins = 35, Xp = 100 },
+			{ Id = "D_Stance15", Every = "Daily", Text = "LAND 15 HITS IN STANCE B", Stat = "StanceHits", Goal = 15, Coins = 35, Xp = 100 },
+			{ Id = "D_Fighters2", Every = "Daily", Text = "PLAY 2 DIFFERENT FIGHTERS", Stat = "Fighters", Goal = 2, Coins = 30, Xp = 100 },
+			{ Id = "W_Play15", Every = "Weekly", Text = "PLAY 15 MATCHES", Stat = "Matches", Goal = 15, Coins = 150, Xp = 500 },
+			{ Id = "W_Win8", Every = "Weekly", Text = "WIN 8 MATCHES", Stat = "Wins", Goal = 8, Coins = 175, Xp = 600 },
+			{ Id = "W_Hits300", Every = "Weekly", Text = "LAND 300 HITS", Stat = "Hits", Goal = 300, Coins = 150, Xp = 500 },
+			{ Id = "W_Ult10", Every = "Weekly", Text = "LAND 10 ULTIMATES", Stat = "Ults", Goal = 10, Coins = 150, Xp = 500 },
+			{ Id = "W_Fighters5", Every = "Weekly", Text = "PLAY 5 DIFFERENT FIGHTERS", Stat = "Fighters", Goal = 5, Coins = 150, Xp = 500 },
+			{ Id = "W_Arcade", Every = "Weekly", Text = "CLEAR ARCADE MODE", Stat = "ArcadeClears", Goal = 1, Coins = 200, Xp = 600 },
+			{ Id = "W_Combo5x5", Every = "Weekly", Text = "LAND 5 COMBOS OF 5+ HITS", Stat = "Combo5", Goal = 5, Coins = 150, Xp = 500 },
+		},
+	},
+	-- login gifts: one step per day you play; the cycle never resets after a missed day
+	Login = { 20, 25, 30, 40, 50, 60, 150 },
+}
+-- titles from progression (not for coins)
+table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel10", Kind = "Title", Name = "SHRINE REGULAR", Source = "Account level 10" })
+table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel25", Kind = "Title", Name = "LANTERN VETERAN", Source = "Account level 25" })
+table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel50", Kind = "Title", Name = "KEEPER OF THE FLAME", Source = "Account level 50" })
+for _, r in ipairs(DuelConfig.Roster) do
+	table.insert(DuelConfig.Shop.Items, { Id = "TitleMastery_" .. r.Name, Kind = "Title", Name = r.Name .. " MASTER", Source = r.Name .. " mastery 20" })
+end
+
 DuelConfig.ShopById = {}
 for _, it in ipairs(DuelConfig.Shop.Items) do
 	DuelConfig.ShopById[it.Id] = it

@@ -1847,6 +1847,57 @@ function DuelConfig.PassOnSale(pass, now)
 	end
 	return true
 end
+-- PROGRESSION (master plan Phase 9). Every number you may want to tune is here.
+-- Pace: a 30-minute session (about 8 VS CPU matches, half won) earns about 160 coins from matches, about 100
+-- from the three daily missions and 20-150 from the login gift: a 120-coin banner every session or so, the
+-- dearest items over a week. Account level 2 needs one session; level 10 about two weeks of play.
+DuelConfig.Progression = {
+	-- account XP per finished match (no XP for a match under Profile.MinRewardSeconds, like coins)
+	Xp = { Win = 120, Loss = 60, Cpu = { Easy = 60, Normal = 90, Hard = 120 }, CpuLoss = 30, ArcadeClear = 250, Tutorial = 150 },
+	-- XP from level L to L+1 = LevelBase + (L - 1) * LevelStep
+	LevelBase = 300,
+	LevelStep = 60,
+	MaxLevel = 100,
+	LevelCoins = 25, -- every level up
+	BigLevelEvery = 5, -- every 5th level: BigLevelCoins more
+	BigLevelCoins = 75,
+	LevelTitles = { [10] = "TitleLevel10", [25] = "TitleLevel25", [50] = "TitleLevel50" },
+	-- fighter mastery: XP per match with that fighter; level L to L+1 costs MasteryBase + (L - 1) * MasteryStep
+	Mastery = { Max = 20, Win = 100, Loss = 50, Base = 200, Step = 40, Coins = { [5] = 50, [10] = 75, [15] = 100 } },
+	-- missions count in real matches (online, VS CPU, arcade); never "lose" or "buy"
+	Missions = {
+		Daily = 3,
+		Weekly = 3,
+		Rerolls = 1, -- free rerolls per day (daily missions only)
+		Pool = {
+			{ Id = "D_Play3", Every = "Daily", Text = "PLAY 3 MATCHES", Stat = "Matches", Goal = 3, Coins = 30, Xp = 100 },
+			{ Id = "D_Win2", Every = "Daily", Text = "WIN 2 MATCHES", Stat = "Wins", Goal = 2, Coins = 40, Xp = 120 },
+			{ Id = "D_Hits40", Every = "Daily", Text = "LAND 40 HITS", Stat = "Hits", Goal = 40, Coins = 30, Xp = 100 },
+			{ Id = "D_Combo5", Every = "Daily", Text = "LAND A 5-HIT COMBO", Stat = "Combo5", Goal = 1, Coins = 35, Xp = 100 },
+			{ Id = "D_Ult2", Every = "Daily", Text = "LAND 2 ULTIMATES", Stat = "Ults", Goal = 2, Coins = 40, Xp = 120 },
+			{ Id = "D_Special10", Every = "Daily", Text = "HIT WITH ABILITIES 10 TIMES", Stat = "Specials", Goal = 10, Coins = 35, Xp = 100 },
+			{ Id = "D_Stance15", Every = "Daily", Text = "LAND 15 HITS IN STANCE B", Stat = "StanceHits", Goal = 15, Coins = 35, Xp = 100 },
+			{ Id = "D_Fighters2", Every = "Daily", Text = "PLAY 2 DIFFERENT FIGHTERS", Stat = "Fighters", Goal = 2, Coins = 30, Xp = 100 },
+			{ Id = "W_Play15", Every = "Weekly", Text = "PLAY 15 MATCHES", Stat = "Matches", Goal = 15, Coins = 150, Xp = 500 },
+			{ Id = "W_Win8", Every = "Weekly", Text = "WIN 8 MATCHES", Stat = "Wins", Goal = 8, Coins = 175, Xp = 600 },
+			{ Id = "W_Hits300", Every = "Weekly", Text = "LAND 300 HITS", Stat = "Hits", Goal = 300, Coins = 150, Xp = 500 },
+			{ Id = "W_Ult10", Every = "Weekly", Text = "LAND 10 ULTIMATES", Stat = "Ults", Goal = 10, Coins = 150, Xp = 500 },
+			{ Id = "W_Fighters5", Every = "Weekly", Text = "PLAY 5 DIFFERENT FIGHTERS", Stat = "Fighters", Goal = 5, Coins = 150, Xp = 500 },
+			{ Id = "W_Arcade", Every = "Weekly", Text = "CLEAR ARCADE MODE", Stat = "ArcadeClears", Goal = 1, Coins = 200, Xp = 600 },
+			{ Id = "W_Combo5x5", Every = "Weekly", Text = "LAND 5 COMBOS OF 5+ HITS", Stat = "Combo5", Goal = 5, Coins = 150, Xp = 500 },
+		},
+	},
+	-- login gifts: one step per day you play; the cycle never resets after a missed day
+	Login = { 20, 25, 30, 40, 50, 60, 150 },
+}
+-- titles from progression (not for coins)
+table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel10", Kind = "Title", Name = "SHRINE REGULAR", Source = "Account level 10" })
+table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel25", Kind = "Title", Name = "LANTERN VETERAN", Source = "Account level 25" })
+table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel50", Kind = "Title", Name = "KEEPER OF THE FLAME", Source = "Account level 50" })
+for _, r in ipairs(DuelConfig.Roster) do
+	table.insert(DuelConfig.Shop.Items, { Id = "TitleMastery_" .. r.Name, Kind = "Title", Name = r.Name .. " MASTER", Source = r.Name .. " mastery 20" })
+end
+
 DuelConfig.ShopById = {}
 for _, it in ipairs(DuelConfig.Shop.Items) do
 	DuelConfig.ShopById[it.Id] = it
@@ -2864,6 +2915,154 @@ end
 
 return Moves
 ]==],
+["Progression"] = [==[--[[
+	PROGRESSION  (ReplicatedStorage.Duels.Progression)   the rules of levels, mastery, missions and login gifts
+	Pure functions: the server (Duels.Progress) changes the numbers, the client only shows them. Tuning is in
+	DuelConfig.Progression.
+
+	Saved in the profile as Prog (SchemaVersion 4; older profiles start from Progression.Blank()):
+	  Xp            total account XP (the level is worked out from it, never saved twice)
+	  Mastery       { FIGHTERNAME = total XP with that fighter }
+	  Day, Daily    the UTC day the daily missions are for, and { { Id, N, F = { NAME = true } } }
+	  Week, Weekly  the week (Monday to Sunday, UTC) the weekly missions are for, and the same list
+	  Rerolls       free daily rerolls left today
+	  LoginDay      the last UTC day a login gift was given;  LoginStep  1..#Login, the last gift given
+
+	Progression.LevelOf(xp)   -> level, xp into this level, xp needed for the next (0 at max)
+	Progression.MasteryOf(xp) -> the same for fighter mastery
+	Progression.Day(t), Progression.Week(day)
+	Progression.Mission(id)   -> pool entry
+	Progression.Pick(every, n, avoid) -> n mission ids from the pool (none in avoid)
+	Progression.Clean(t)      -> a safe Prog table from anything saved
+]]
+local DuelConfig = require(script.Parent:WaitForChild("DuelConfig"))
+
+local Progression = {}
+local P = DuelConfig.Progression
+
+local byId = {}
+for _, m in ipairs(P.Missions.Pool) do
+	byId[m.Id] = m
+end
+local names = {}
+for _, r in ipairs(DuelConfig.Roster) do
+	names[r.Name] = true
+end
+
+function Progression.Mission(id)
+	return byId[id]
+end
+
+local function curve(xp, base, step, max)
+	xp = math.max(0, math.floor(tonumber(xp) or 0))
+	local level = 1
+	while level < max do
+		local need = base + (level - 1) * step
+		if xp < need then
+			return level, xp, need
+		end
+		xp -= need
+		level += 1
+	end
+	return max, 0, 0
+end
+
+function Progression.LevelOf(xp)
+	return curve(xp, P.LevelBase, P.LevelStep, P.MaxLevel)
+end
+
+function Progression.MasteryOf(xp)
+	local M = P.Mastery
+	return curve(xp, M.Base, M.Step, M.Max)
+end
+
+function Progression.Day(t)
+	return math.floor((t or os.time()) / 86400)
+end
+
+-- day 0 (1 Jan 1970) was a Thursday: +3 makes weeks start on Monday
+function Progression.Week(day)
+	return math.floor((day + 3) / 7)
+end
+
+function Progression.Pick(every, n, avoid, rng)
+	local bag = {}
+	for _, m in ipairs(P.Missions.Pool) do
+		if m.Every == every and not (avoid and avoid[m.Id]) then
+			table.insert(bag, m.Id)
+		end
+	end
+	local out = {}
+	for _ = 1, math.min(n, #bag) do
+		local i = rng and rng:NextInteger(1, #bag) or math.random(1, #bag)
+		table.insert(out, table.remove(bag, i))
+	end
+	return out
+end
+
+function Progression.Blank()
+	return { Xp = 0, Mastery = {}, Day = -1, Daily = {}, Week = -1, Weekly = {}, Rerolls = 0, LoginDay = -1, LoginStep = 0 }
+end
+
+local function int(v, lo, hi, default)
+	if type(v) ~= "number" or v ~= v then
+		return default
+	end
+	return math.clamp(math.floor(v), lo, hi)
+end
+
+local function cleanList(list, every, max)
+	local out, seen = {}, {}
+	if type(list) ~= "table" then
+		return out
+	end
+	for _, e in ipairs(list) do
+		local m = type(e) == "table" and byId[e.Id]
+		if m and m.Every == every and not seen[m.Id] and #out < max then
+			seen[m.Id] = true
+			local c = { Id = m.Id, N = int(e.N, 0, m.Goal, 0) }
+			if m.Stat == "Fighters" then
+				c.F = {}
+				if type(e.F) == "table" then
+					for k, v in pairs(e.F) do
+						if v == true and names[k] then
+							c.F[k] = true
+						end
+					end
+				end
+			end
+			table.insert(out, c)
+		end
+	end
+	return out
+end
+
+function Progression.Clean(t)
+	local out = Progression.Blank()
+	if type(t) ~= "table" then
+		return out
+	end
+	local BIG = 2 ^ 40
+	out.Xp = int(t.Xp, 0, BIG, 0)
+	if type(t.Mastery) == "table" then
+		for k, v in pairs(t.Mastery) do
+			if names[k] then
+				out.Mastery[k] = int(v, 0, BIG, 0)
+			end
+		end
+	end
+	out.Day = int(t.Day, -1, BIG, -1)
+	out.Week = int(t.Week, -1, BIG, -1)
+	out.Daily = cleanList(t.Daily, "Daily", P.Missions.Daily)
+	out.Weekly = cleanList(t.Weekly, "Weekly", P.Missions.Weekly)
+	out.Rerolls = int(t.Rerolls, 0, P.Missions.Rerolls, 0)
+	out.LoginDay = int(t.LoginDay, -1, BIG, -1)
+	out.LoginStep = int(t.LoginStep, 0, #P.Login, 0)
+	return out
+end
+
+return Progression
+]==],
 ["SpriteSet"] = [==[--[[
 	SPRITE SET  (ReplicatedStorage.Duels.SpriteSet)   one way to get a fighter's frames, old or new art
 	Two formats live side by side, so fighters can be upgraded one at a time:
@@ -3452,6 +3651,9 @@ local function land(attacker, victim, face, info)
 		if info.Launcher then
 			as.Busy = math.min(as.Busy, now + 0.12) -- free to jump after them
 		end
+		if hooks.OnDamage then
+			hooks.OnDamage(attacker, victim, info, as.Combo)
+		end
 	end
 	victim:SetAttribute("HitAt", DuelConfig.Now())
 	if hp <= 0 then
@@ -3585,6 +3787,7 @@ local function ultimate(attacker, face, token, m)
 				HitStun = final and 0.8 or gap + 0.25,
 				Unblockable = true,
 				Meter = 0,
+				Ultimate = final or nil, -- counted once, on the last hit (missions)
 			})
 		end)
 	end
@@ -3803,6 +4006,7 @@ local Settings = require(script.Parent:WaitForChild("Settings"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
 local Security = require(script.Parent:WaitForChild("Security"))
 local MatchManager = require(script.Parent:WaitForChild("MatchManager"))
+local Progress = require(script.Parent:WaitForChild("Progress"))
 local Purchases = require(script.Parent:WaitForChild("Purchases"))
 local V = Security.Validate
 
@@ -3825,9 +4029,11 @@ Net.Parent = RS.Duels
 Settings.Init(Net)
 Profile.Init(Net)
 Purchases.Init()
+Progress.Init(Net)
 -- load the profile, then ask Roblox which passes they own (a failed check keeps what the profile says)
 local function join(player)
 	if Profile.Load(player) and player.Parent then
+		Progress.Join(player)
 		Purchases.CheckPasses(player)
 	end
 end
@@ -3993,7 +4199,9 @@ function Handlers.TutorialDone(player)
 	local t = tutorial[player]
 	local S = DuelConfig.Security
 	if t and os.clock() - t.Start >= S.TutorialMinSeconds and t.Hits >= S.TutorialMinHits then
-		Profile.Reward(player, "Tutorial")
+		if Profile.Reward(player, "Tutorial") > 0 then
+			Progress.Tutorial(player)
+		end
 	end
 end
 
@@ -4009,6 +4217,13 @@ function Handlers.Equip(player, id)
 	id = V.Str(id)
 	if id then
 		Profile.Equip(player, id)
+	end
+end
+
+-- swap one unfinished daily mission (free, Rerolls a day)
+function Handlers.Reroll(player, i)
+	if type(i) == "number" and i == i and i >= 1 and i <= DuelConfig.Progression.Missions.Daily then
+		Progress.Reroll(player, math.floor(i))
 	end
 end
 
@@ -4130,13 +4345,18 @@ MatchManager.Init(Net, {
 				local other = inst.Slots[3 - slot]
 				local cpu = other and other.Partner and other.Cpu and other.Character:GetAttribute("CpuLevel") or nil
 				local opp = other and not other.Partner and other.UserId or nil -- the same real opponent pays less
-				Profile.Reward(o, slot == champ and "Win" or "Loss", cpu, { Seconds = seconds, Opponent = opp })
+				local _, rate = Profile.Reward(o, slot == champ and "Win" or "Loss", cpu, { Seconds = seconds, Opponent = opp })
+				if Progress.Real[inst.Kind] then
+					local f = DuelConfig.Roster[o:GetAttribute("Fighter") or 0]
+					Progress.Match(o, { Won = slot == champ, Cpu = cpu, Fighter = f and f.Name, Rate = rate })
+				end
 				local a = arcade[o]
 				if a then
 					local won = slot == champ
 					if won and a.Stage >= #a.Ladder then
 						setArcade(o, a.Stage, #a.Ladder, "clear")
 						Profile.Reward(o, "Arcade")
+						Progress.Arcade(o)
 					else
 						setArcade(o, a.Stage, #a.Ladder, won and "won" or "lost")
 					end
@@ -4153,6 +4373,14 @@ combatHooks.OnHit = function(attacker, victim)
 	local t = p and tutorial[p]
 	if t and victim:GetAttribute("Partner") then
 		t.Hits += 1
+	end
+end
+-- missions count damaging hits in real matches (not training, not the tutorial)
+combatHooks.OnDamage = function(attacker, _, info, combo)
+	local p = MatchManager.Combat.PlayerOf(attacker)
+	local inst = p and MatchManager.Of(p)
+	if inst and Progress.Real[inst.Kind] then
+		Progress.Hit(p, info, combo, attacker)
 	end
 end
 Combat.Init(Net, combatHooks)
@@ -4959,13 +5187,17 @@ return MM
 	known ownership (a failed check never takes a perk away); Receipts = { purchaseId = time } so a repeated
 	receipt never grants twice. SchemaVersion 3 adds both (older records load with them empty).
 	  Profile.SetPass(player, key, owns)   Profile.Receipt(player, purchaseId, apply) -> "granted" | "retry"
+	PROGRESSION (Duels.Progress changes it, Duels.Progression says what is valid): Prog = levels, mastery,
+	missions and login gifts. SchemaVersion 4 adds it (older records start from Progression.Blank(); nothing
+	they had changes meaning).
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
 local SafeStore = require(script.Parent:WaitForChild("SafeStore"))
+local Progression = require(RS.Duels:WaitForChild("Progression"))
 
-local Profile = { SaveGap = 8, AutoSave = 60, Version = 3, MaxReceipts = 200, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
+local Profile = { SaveGap = 8, AutoSave = 60, Version = 4, MaxReceipts = 200, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
 local SHOP = DuelConfig.Shop
 local net
 local data, dirty, lastWrite, loaded, farm = {}, {}, {}, {}, {}
@@ -4977,6 +5209,10 @@ local function migrate(t)
 		t.Passes = type(t.Passes) == "table" and t.Passes or {}
 		t.Receipts = type(t.Receipts) == "table" and t.Receipts or {}
 		t.SchemaVersion = 3
+	end
+	if (tonumber(t.SchemaVersion) or 1) < 4 then
+		t.Prog = type(t.Prog) == "table" and t.Prog or Progression.Blank()
+		t.SchemaVersion = 4
 	end
 	return t
 end
@@ -4999,6 +5235,7 @@ function Profile.Clean(t)
 		Log = {},
 		Passes = {},
 		Receipts = {},
+		Prog = Progression.Clean(t.Prog),
 	}
 	if type(t.Passes) == "table" then
 		for _, pass in ipairs(DuelConfig.Products.Passes) do
@@ -5059,7 +5296,7 @@ local function publish(player)
 	d.Vip = d.Passes.Vip == true
 	player:SetAttribute("Vip", d.Vip)
 	player:SetAttribute("DataLoaded", loaded[player] == true)
-	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, Passes = d.Passes, TutorialDone = d.TutorialDone, DataLoaded = loaded[player] == true })
+	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, Passes = d.Passes, Prog = d.Prog, TutorialDone = d.TutorialDone, DataLoaded = loaded[player] == true })
 	if Profile.OnChanged then
 		Profile.OnChanged(player)
 	end
@@ -5072,7 +5309,7 @@ local function write(player, release)
 		return false -- never write a profile that did not load: the real one stays safe
 	end
 	lastWrite[player] = os.clock()
-	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, Log = d.Log, Passes = d.Passes, Receipts = d.Receipts }
+	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, Log = d.Log, Passes = d.Passes, Receipts = d.Receipts, Prog = d.Prog }
 	if release then
 		-- the last save of this session: nothing after it may write (a queued save would take the lock back)
 		loaded[player] = nil
@@ -5081,8 +5318,10 @@ local function write(player, release)
 end
 Profile.Write = write
 
-local function changed(player)
-	publish(player)
+local function changed(player, quiet)
+	if not quiet then
+		publish(player)
+	end
 	if not dirty[player] then
 		dirty[player] = true
 		local wait = math.max(0, Profile.SaveGap - (os.clock() - (lastWrite[player] or -math.huge)))
@@ -5091,6 +5330,13 @@ local function changed(player)
 				write(player)
 			end
 		end)
+	end
+end
+Profile.Changed = changed
+-- saved soon, not sent now (for small counters that change many times a match)
+function Profile.Dirty(player)
+	if data[player] then
+		changed(player, true)
 	end
 end
 
@@ -5263,7 +5509,7 @@ function Profile.Reward(player, kind, cpuLevel, opts)
 		changed(player)
 	end
 	net:FireClient(player, "Coins", coins, kind)
-	return coins
+	return coins, rate
 end
 
 function Profile.Buy(player, id)
@@ -5336,6 +5582,263 @@ function Profile.Leave(player)
 end
 
 return Profile
+]==],
+["Progress"] = [==[--[[
+	PROGRESS  (ServerScriptService.Duels.Progress)   account level, fighter mastery, missions, login gifts
+	Rules in Duels.Progression, numbers in DuelConfig.Progression; the data lives in the profile (Prog) so it
+	saves, locks and migrates with everything else. Only real matches count (online, VS CPU, arcade), and a
+	match that paid no coins (too short, see Profile.MinRewardSeconds) pays no XP either.
+	Nothing here can be bought, and nothing counts losing: missions are about playing.
+
+	  Progress.Join(player)                         new day / week: fresh missions, a login gift
+	  Progress.Match(player, { Won, Cpu, Fighter, Rate })   after each finished match
+	  Progress.Hit(player, info, combo, model)      a hit that did damage (not blocked)
+	  Progress.Arcade(player)   Progress.Tutorial(player)
+	  Progress.Reroll(player, i)                    swap daily mission i (not finished) for another, free once a day
+	To the client: the profile's Prog (Net "Profile"), and Net "Progress" { Kind = "Match" | "Level" |
+	"Mission" | "Gift" | "Mastery", ... } for the toasts and the results screen.
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Progression = require(RS.Duels:WaitForChild("Progression"))
+local Profile = require(script.Parent:WaitForChild("Profile"))
+
+local Progress = { Now = os.time }
+local P = DuelConfig.Progression
+local net
+
+local function send(player, t)
+	if net and player.Parent then
+		net:FireClient(player, "Progress", t)
+	end
+end
+
+local function prog(player)
+	local d = Profile.Get(player)
+	return d and d.Prog
+end
+
+-- account XP: pays level rewards for every level crossed
+local function addXp(player, g, xp)
+	if xp <= 0 then
+		return
+	end
+	local before = Progression.LevelOf(g.Xp)
+	g.Xp += math.floor(xp)
+	local after = Progression.LevelOf(g.Xp)
+	for level = before + 1, after do
+		local coins = P.LevelCoins + (level % P.BigLevelEvery == 0 and P.BigLevelCoins or 0)
+		Profile.Grant(player, coins, "level:" .. level)
+		local title = P.LevelTitles[level]
+		local d = Profile.Get(player)
+		if title and d and DuelConfig.ShopById[title] then
+			d.Owned[title] = true
+		end
+		send(player, { Kind = "Level", Level = level, Coins = coins, Title = title })
+	end
+end
+
+local function mission(player, g, list, stat, amount, fighter)
+	for _, e in ipairs(list) do
+		local m = Progression.Mission(e.Id)
+		if m and m.Stat == stat and e.N < m.Goal then
+			if stat == "Fighters" then
+				e.F = e.F or {}
+				if fighter and not e.F[fighter] then
+					e.F[fighter] = true
+					e.N += 1
+				end
+			else
+				e.N = math.min(m.Goal, e.N + amount)
+			end
+			if e.N >= m.Goal then
+				Profile.Grant(player, m.Coins, "mission:" .. m.Id)
+				send(player, { Kind = "Mission", Id = m.Id, Text = m.Text, Coins = m.Coins, Xp = m.Xp })
+				addXp(player, g, m.Xp)
+			end
+		end
+	end
+end
+
+local function count(player, g, stat, amount, fighter)
+	mission(player, g, g.Daily, stat, amount, fighter)
+	mission(player, g, g.Weekly, stat, amount, fighter)
+end
+
+-- a new UTC day or week: new missions; a new day: the next login gift (the cycle never resets)
+local function refresh(player, g)
+	local day = Progression.Day(Progress.Now())
+	local week = Progression.Week(day)
+	local fresh = false
+	if g.Day ~= day then
+		g.Day = day
+		local ids = Progression.Pick("Daily", P.Missions.Daily)
+		g.Daily = {}
+		for _, id in ipairs(ids) do
+			table.insert(g.Daily, { Id = id, N = 0 })
+		end
+		g.Rerolls = P.Missions.Rerolls
+		fresh = true
+	end
+	if g.Week ~= week then
+		g.Week = week
+		g.Weekly = {}
+		for _, id in ipairs(Progression.Pick("Weekly", P.Missions.Weekly)) do
+			table.insert(g.Weekly, { Id = id, N = 0 })
+		end
+		fresh = true
+	end
+	if g.LoginDay ~= day then
+		g.LoginDay = day
+		g.LoginStep = g.LoginStep % #P.Login + 1
+		local coins = P.Login[g.LoginStep]
+		Profile.Grant(player, coins, "gift:" .. g.LoginStep)
+		send(player, { Kind = "Gift", Step = g.LoginStep, Coins = coins })
+		fresh = true
+	end
+	return fresh
+end
+
+function Progress.Join(player)
+	local g = prog(player)
+	if g and refresh(player, g) then
+		Profile.Changed(player)
+	end
+end
+
+local REAL = { online = true, cpu = true, arcade = true }
+Progress.Real = REAL
+
+function Progress.Match(player, r)
+	local g = prog(player)
+	if not g then
+		return nil
+	end
+	refresh(player, g)
+	local rate = math.clamp(tonumber(r.Rate) or 1, 0, 1)
+	if rate <= 0 then
+		Profile.Changed(player)
+		return nil -- too short to count (the coins said the same)
+	end
+	local X = P.Xp
+	local xp
+	if r.Cpu then
+		xp = r.Won and (X.Cpu[r.Cpu] or X.Cpu.Normal) or X.CpuLoss
+	else
+		xp = r.Won and X.Win or X.Loss
+	end
+	xp = math.floor(xp * rate + 0.5)
+	local before = g.Xp
+	addXp(player, g, xp)
+	local out = { Kind = "Match", Xp = xp, Total = g.Xp, Before = before }
+	-- fighter mastery
+	local f = type(r.Fighter) == "string" and r.Fighter
+	if f then
+		for _, row in ipairs(DuelConfig.Roster) do
+			if row.Name == f then
+				local M = P.Mastery
+				local mb = Progression.MasteryOf(g.Mastery[f] or 0)
+				g.Mastery[f] = (g.Mastery[f] or 0) + math.floor((r.Won and M.Win or M.Loss) * rate + 0.5)
+				local ma = Progression.MasteryOf(g.Mastery[f])
+				out.Fighter, out.MasteryXp, out.MasteryBefore = f, g.Mastery[f], mb
+				for level = mb + 1, ma do
+					local coins = M.Coins[level]
+					if coins then
+						Profile.Grant(player, coins, "mastery:" .. f .. ":" .. level)
+					end
+					local title = level == M.Max and DuelConfig.ShopById["TitleMastery_" .. f] and "TitleMastery_" .. f or nil
+					local d = Profile.Get(player)
+					if title and d then
+						d.Owned[title] = true
+					end
+					send(player, { Kind = "Mastery", Fighter = f, Level = level, Coins = coins, Title = title })
+				end
+				break
+			end
+		end
+	end
+	count(player, g, "Matches", 1)
+	if r.Won then
+		count(player, g, "Wins", 1)
+	end
+	if f then
+		count(player, g, "Fighters", 1, f)
+	end
+	send(player, out)
+	Profile.Changed(player)
+	return out
+end
+
+-- a hit that did damage: counted quietly (saved with the next change; the profile is sent after the match)
+function Progress.Hit(player, info, combo, model)
+	local g = prog(player)
+	if not g or type(info) ~= "table" then
+		return
+	end
+	count(player, g, "Hits", 1)
+	if combo == 5 then
+		count(player, g, "Combo5", 1)
+	end
+	if info.Ultimate then
+		count(player, g, "Ults", 1)
+	end
+	if info.Special or info.Shot then
+		count(player, g, "Specials", 1)
+	end
+	if model and model:GetAttribute("Stance") == "B" then
+		count(player, g, "StanceHits", 1)
+	end
+	Profile.Dirty(player) -- a finished mission already sent itself through Profile.Grant
+end
+
+function Progress.Arcade(player)
+	local g = prog(player)
+	if not g then
+		return
+	end
+	addXp(player, g, P.Xp.ArcadeClear)
+	count(player, g, "ArcadeClears", 1)
+	Profile.Changed(player)
+end
+
+function Progress.Tutorial(player)
+	local g = prog(player)
+	if g then
+		addXp(player, g, P.Xp.Tutorial)
+		Profile.Changed(player)
+	end
+end
+
+function Progress.Reroll(player, i)
+	local g = prog(player)
+	if not g or type(i) ~= "number" or i ~= math.floor(i) then
+		return false
+	end
+	refresh(player, g)
+	local e = g.Daily[i]
+	local m = e and Progression.Mission(e.Id)
+	if not m or e.N >= m.Goal or g.Rerolls <= 0 then
+		return false
+	end
+	local avoid = {}
+	for _, o in ipairs(g.Daily) do
+		avoid[o.Id] = true
+	end
+	local pick = Progression.Pick("Daily", 1, avoid)[1]
+	if not pick then
+		return false
+	end
+	g.Daily[i] = { Id = pick, N = 0 }
+	g.Rerolls -= 1
+	Profile.Changed(player)
+	return true
+end
+
+function Progress.Init(remote)
+	net = remote
+end
+
+return Progress
 ]==],
 ["Purchases"] = [==[--[[
 	PURCHASES  (ServerScriptService.Duels.Purchases)   every Robux grant, on the server only
@@ -5720,7 +6223,7 @@ local GROUPS = {
 	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Block = "Combat", Dodge = "Combat", Stance = "Combat",
 	Pick = "Menu", Train = "Menu", VsCpu = "Menu", Arcade = "Menu", ArcadeNext = "Menu", Tutorial = "Menu",
 	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu",
-	TutorialDone = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu",
+	TutorialDone = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", Reroll = "Menu",
 }
 
 function Security.Group(msg)
@@ -9679,6 +10182,7 @@ MainMenu.Options = {
 	{ Id = "Select", Label = "CHARACTER SELECT", Icon = "Select" },
 	{ Id = "Train", Label = "TRAINING", Icon = "Train" },
 	{ Id = "Tutorial", Label = "TUTORIAL", Icon = "Star" },
+	{ Id = "Progress", Label = "PROGRESS", Icon = "Medal" },
 	{ Id = "Shop", Label = "SHOP", Icon = "Coin" },
 	{ Id = "Settings", Label = "SETTINGS", Icon = "Gear" },
 	{ Id = "Credits", Label = "CREDITS", Icon = "Credits" },
@@ -9716,7 +10220,7 @@ function MainMenu.Build(router, stage)
 	-- NAVIGATION
 	local nav = Kit.make("Frame", { Name = "Nav", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.37), Size = UDim2.fromScale(0.4, 0.52) }, stage)
 	for i, o in ipairs(MainMenu.Options) do
-		local row = Kit.make("TextButton", { Name = "Opt_" .. o.Id, Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromScale(0, (i - 1) * 0.143), Size = UDim2.fromScale(1, 0.128) }, nav)
+		local row = Kit.make("TextButton", { Name = "Opt_" .. o.Id, Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromScale(0, (i - 1) / #MainMenu.Options), Size = UDim2.fromScale(1, 0.9 / #MainMenu.Options) }, nav)
 		local bar = Kit.make("Frame", { Name = "Bar", BackgroundColor3 = C.Blue, BackgroundTransparency = 1, Position = UDim2.fromScale(0.02, 0.88), Size = UDim2.fromScale(0, 0.08) }, row)
 		local arrow = Kit.icon(row, "Arrow", C.Gold, { Name = "Arrow", Position = UDim2.fromScale(0, 0.22), Size = UDim2.fromScale(0.06, 0.56), Visible = false })
 		local body = Kit.make("Frame", { Name = "Body", BackgroundTransparency = 1, Position = UDim2.fromScale(0.08, 0), Size = UDim2.fromScale(0.92, 1) }, row)
@@ -10459,6 +10963,7 @@ return MatchScreens
 	  Select     CharacterSelect (4 x 3 roster, big animated fighter, info panel)
 	  Settings   SettingsScreen: AUDIO volumes and CONTROLS (rebind every key; saved per player)
 	  Credits    who made it
+	  Progress   ProgressScreen: level, daily / weekly missions (REROLL), login gifts, mastery
 	  Waiting    both places taken: you are in line (CANCEL leaves it)
 	  Game       in the arena: the fight HUD; the pause button (or the Pause key) opens the PAUSE menu over it
 	             (RESUME, RESET POSITIONS / CPU MODE / CPU LEVEL in training, CONTROLS, QUIT TO MENU)
@@ -10489,6 +10994,7 @@ local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
 local DuelMusic = require(script.Parent:WaitForChild("DuelMusic"))
 local ShopScreen = require(script.Parent:WaitForChild("ShopScreen"))
 local MapSelect = require(script.Parent:WaitForChild("MapSelect"))
+local ProgressScreen = require(script.Parent:WaitForChild("ProgressScreen"))
 
 local Input = require(script.Parent:WaitForChild("Input"))
 
@@ -10515,6 +11021,11 @@ end
 local function buildShop()
 	local f, st = screen("Shop", 0.4)
 	return f, ShopScreen.Build(Menu, st, net)
+end
+
+local function buildProgress()
+	local f, st = screen("Progress", 0.4)
+	return f, ProgressScreen.Build(Menu, st, net)
 end
 
 local function buildMaps()
@@ -10860,7 +11371,7 @@ function Menu.Init(remote)
 	local s = CharacterSelect.Build(Menu, st)
 	s.Frame = f
 	Menu.Screens.Select = s
-	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay, Shop = buildShop, MapSelect = buildMaps }) do
+	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay, Shop = buildShop, MapSelect = buildMaps, Progress = buildProgress }) do
 		local fr, obj = build()
 		obj.Frame = fr
 		Menu.Screens[name] = obj
@@ -10884,6 +11395,11 @@ function Menu.Init(remote)
 			SettingsScreen.Apply(a)
 		elseif msg == "Profile" then
 			ShopScreen.Apply(a)
+			if type(a) == "table" then
+				ProgressScreen.Apply(a.Prog)
+			end
+		elseif msg == "Progress" then
+			ProgressScreen.Event(a)
 		elseif msg == "Coins" and type(a) == "number" and a > 0 then
 			Menu.Toast("+" .. a .. " COINS")
 		elseif msg == "Busy" then -- every match instance on this server is in use
@@ -11618,6 +12134,227 @@ function MenuFight:Step(now)
 end
 
 return MenuFight
+]==],
+["ProgressScreen"] = [==[--[[
+	PROGRESS SCREEN  (StarterPlayerScripts.Duels.ProgressScreen)
+	Your account level and XP bar, today's three DAILY missions (with REROLL, free once a day), this week's
+	WEEKLY missions, the login gift track, and mastery for the fighter you have picked. Everything here comes
+	from the server (the profile's Prog, Net "Profile"); the only request is Net "Reroll" i.
+	Net "Progress" events (level up, mission done, login gift, mastery) are queued as toasts so none is lost.
+	ProgressScreen.Build(router, stage, net) -> screen object    ProgressScreen.Apply(prog)
+	ProgressScreen.Event(t)    ProgressScreen.Data
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Progression = require(RS.Duels:WaitForChild("Progression"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+
+local ProgressScreen = { Data = nil }
+local C = Kit.C
+local P = DuelConfig.Progression
+local ui = {}
+local router, net
+local queue, showing = {}, false
+
+local function button(parent, name, label, props, color)
+	local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = true, BackgroundColor3 = color or C.Coal }, parent)
+	for k, v in pairs(props) do
+		b[k] = v
+	end
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
+	Kit.text(b, { Name = "Label", Text = label, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
+	return b
+end
+
+local function bar(parent, name, props)
+	local back = Kit.make("Frame", { Name = name, BackgroundColor3 = C.Ink }, parent)
+	for k, v in pairs(props) do
+		back[k] = v
+	end
+	Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, Size = UDim2.fromScale(0, 1) }, back)
+	return back
+end
+
+local function setBar(b, into, need)
+	b.Fill.Size = UDim2.fromScale(need > 0 and math.clamp(into / need, 0, 1) or 1, 1)
+end
+
+local function missionRow(parent, name, y)
+	local row = Kit.make("Frame", { Name = name, BackgroundColor3 = C.Coal, BackgroundTransparency = 0.2, Position = UDim2.fromScale(0, y), Size = UDim2.fromScale(1, 0.25) }, parent)
+	Kit.text(row, { Name = "Desc", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.1), Size = UDim2.fromScale(0.6, 0.42) })
+	Kit.text(row, { Name = "Reward", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.58), Size = UDim2.fromScale(0.6, 0.3) })
+	Kit.text(row, { Name = "Count", Text = "", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.62, 0.15), Size = UDim2.fromScale(0.15, 0.4) })
+	bar(row, "Bar", { Position = UDim2.fromScale(0.62, 0.64), Size = UDim2.fromScale(0.15, 0.16) })
+	return row
+end
+
+local function fillMissions(rows, list, reroll)
+	local g = ProgressScreen.Data
+	for i, row in ipairs(rows) do
+		local e = list and list[i]
+		local m = e and Progression.Mission(e.Id)
+		row.Visible = m ~= nil
+		if m then
+			local done = e.N >= m.Goal
+			row.Desc.Text = m.Text
+			row.Desc.TextColor3 = done and C.Dim or C.Paper
+			row.Reward.Text = "+" .. m.Coins .. " COINS   +" .. m.Xp .. " XP"
+			row.Count.Text = done and "DONE" or (e.N .. " / " .. m.Goal)
+			row.Count.TextColor3 = done and C.Gold or C.Paper
+			setBar(row.Bar, e.N, m.Goal)
+			if reroll then
+				reroll[i].Visible = not done and g.Rerolls > 0
+			end
+		elseif reroll then
+			reroll[i].Visible = false
+		end
+	end
+end
+
+local function refresh()
+	local g = ProgressScreen.Data
+	if not (g and ui.Level) then
+		return
+	end
+	local level, into, need = Progression.LevelOf(g.Xp)
+	ui.Level.Text = "LEVEL " .. level
+	ui.Xp.Text = need > 0 and (into .. " / " .. need .. " XP") or "MAX LEVEL"
+	setBar(ui.XpBar, into, need)
+	-- the next reward on the level track
+	local nextTitle
+	for l = level + 1, P.MaxLevel do
+		if P.LevelTitles[l] then
+			nextTitle = l
+			break
+		end
+	end
+	local it = nextTitle and DuelConfig.ShopById[P.LevelTitles[nextTitle]]
+	ui.Next.Text = it and ("LEVEL " .. nextTitle .. ": TITLE " .. it.Name) or ""
+	ui.DailyHead.Text = "DAILY MISSIONS     FREE REROLLS: " .. g.Rerolls
+	fillMissions(ui.Daily, g.Daily, ui.Reroll)
+	fillMissions(ui.Weekly, g.Weekly)
+	-- login gifts: the steps, the one you got today lit
+	for i, cell in ipairs(ui.Gifts) do
+		local got = i <= g.LoginStep
+		cell.BackgroundColor3 = i == g.LoginStep and C.Gold or (got and C.Navy or C.Coal)
+		cell.Amount.TextColor3 = i == g.LoginStep and C.Ink or C.Paper
+	end
+	local nextStep = g.LoginStep % #P.Login + 1
+	ui.GiftNext.Text = "TOMORROW: +" .. P.Login[nextStep] .. " COINS (MISSED DAYS NEVER RESET IT)"
+	-- mastery of the fighter you picked
+	local r = DuelConfig.Roster[router and router.Chosen or 1] or DuelConfig.Roster[1]
+	local ml, mi, mn = Progression.MasteryOf(g.Mastery[r.Name] or 0)
+	ui.Mastery.Text = r.Name .. " MASTERY  LV " .. ml .. (mn > 0 and ("   " .. mi .. " / " .. mn) or "   MAX")
+	setBar(ui.MasteryBar, mi, mn)
+end
+
+function ProgressScreen.Apply(g)
+	if type(g) == "table" then
+		ProgressScreen.Data = g
+		refresh()
+	end
+end
+
+-- toasts one after another (several can arrive at once after a match)
+local function pump()
+	if showing or #queue == 0 or not router then
+		return
+	end
+	showing = true
+	local msg = table.remove(queue, 1)
+	router.Toast(msg, 2.2)
+	task.delay(2.3, function()
+		showing = false
+		pump()
+	end)
+end
+
+function ProgressScreen.Event(t)
+	if type(t) ~= "table" then
+		return
+	end
+	local msg
+	if t.Kind == "Match" and type(t.Xp) == "number" and t.Xp > 0 then
+		msg = "+" .. t.Xp .. " XP"
+	elseif t.Kind == "Level" then
+		local it = t.Title and DuelConfig.ShopById[t.Title]
+		msg = "LEVEL " .. tostring(t.Level) .. "!  +" .. tostring(t.Coins) .. " COINS" .. (it and ("  TITLE: " .. it.Name) or "")
+	elseif t.Kind == "Mission" then
+		msg = "MISSION DONE: " .. tostring(t.Text) .. "  +" .. tostring(t.Coins) .. " COINS"
+	elseif t.Kind == "Gift" then
+		msg = "LOGIN GIFT (DAY " .. tostring(t.Step) .. "): +" .. tostring(t.Coins) .. " COINS"
+	elseif t.Kind == "Mastery" then
+		msg = tostring(t.Fighter) .. " MASTERY " .. tostring(t.Level) .. (t.Coins and ("  +" .. t.Coins .. " COINS") or "")
+	end
+	if msg then
+		table.insert(queue, msg)
+		ProgressScreen.Queue = queue
+		pump()
+	end
+end
+
+function ProgressScreen.Build(r, stage, remote)
+	router, net = r, remote
+	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.86) })
+	Kit.text(box, { Name = "Title", Text = "PROGRESS", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.03), Size = UDim2.fromScale(0.3, 0.07) })
+	-- level
+	ui.Level = Kit.text(box, { Name = "Level", Text = "LEVEL 1", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.11), Size = UDim2.fromScale(0.2, 0.05) })
+	ui.XpBar = bar(box, "XpBar", { Position = UDim2.fromScale(0.24, 0.12), Size = UDim2.fromScale(0.4, 0.03) })
+	ui.Xp = Kit.text(box, { Name = "Xp", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.66, 0.115), Size = UDim2.fromScale(0.3, 0.04) })
+	ui.Next = Kit.text(box, { Name = "Next", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.24, 0.16), Size = UDim2.fromScale(0.6, 0.03) })
+	-- daily missions
+	ui.DailyHead = Kit.text(box, { Name = "DailyHead", Text = "DAILY MISSIONS", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.21), Size = UDim2.fromScale(0.6, 0.04) })
+	local daily = Kit.make("Frame", { Name = "Daily", BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, 0.26), Size = UDim2.fromScale(0.92, 0.25) }, box)
+	ui.Daily, ui.Reroll = {}, {}
+	for i = 1, P.Missions.Daily do
+		local row = missionRow(daily, "Mission" .. i, (i - 1) * 0.34)
+		ui.Daily[i] = row
+		local rb = button(row, "Btn_REROLL", "REROLL", { Position = UDim2.fromScale(0.8, 0.15), Size = UDim2.fromScale(0.18, 0.7), Visible = false }, C.Navy)
+		rb.Activated:Connect(function()
+			UISound.Play("Select")
+			net:FireServer("Reroll", i)
+		end)
+		ui.Reroll[i] = rb
+	end
+	-- weekly missions
+	Kit.text(box, { Name = "WeeklyHead", Text = "WEEKLY MISSIONS     NEW EVERY MONDAY", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.53), Size = UDim2.fromScale(0.6, 0.04) })
+	local weekly = Kit.make("Frame", { Name = "Weekly", BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, 0.58), Size = UDim2.fromScale(0.92, 0.2) }, box)
+	ui.Weekly = {}
+	for i = 1, P.Missions.Weekly do
+		ui.Weekly[i] = missionRow(weekly, "Mission" .. i, (i - 1) * 0.34)
+	end
+	-- login gifts
+	Kit.text(box, { Name = "GiftHead", Text = "LOGIN GIFTS", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.8), Size = UDim2.fromScale(0.2, 0.035) })
+	ui.Gifts = {}
+	for i, coins in ipairs(P.Login) do
+		local cell = Kit.make("Frame", { Name = "Gift" .. i, BackgroundColor3 = C.Coal, Position = UDim2.fromScale(0.04 + (i - 1) * 0.062, 0.845), Size = UDim2.fromScale(0.056, 0.05) }, box)
+		Kit.text(cell, { Name = "Amount", Text = tostring(coins), Position = UDim2.fromScale(0.08, 0.2), Size = UDim2.fromScale(0.84, 0.6) })
+		ui.Gifts[i] = cell
+	end
+	ui.GiftNext = Kit.text(box, { Name = "GiftNext", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.905), Size = UDim2.fromScale(0.44, 0.03) })
+	-- mastery
+	ui.Mastery = Kit.text(box, { Name = "Mastery", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.5, 0.81), Size = UDim2.fromScale(0.46, 0.035) })
+	ui.MasteryBar = bar(box, "MasteryBar", { Position = UDim2.fromScale(0.5, 0.855), Size = UDim2.fromScale(0.3, 0.02) })
+	local back = button(box, "Btn_BACK", "BACK", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.96, 0.97), Size = UDim2.fromScale(0.14, 0.06) })
+	back.Activated:Connect(function()
+		UISound.Play("Back")
+		router.Go("Main")
+	end)
+	refresh()
+	local self = {}
+	function self:OnShow()
+		refresh()
+	end
+	function self:OnKey(k)
+		if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+			router.Go("Main")
+		end
+	end
+	return self
+end
+
+return ProgressScreen
 ]==],
 ["SettingsScreen"] = [==[--[[
 	SETTINGS SCREEN  (StarterPlayerScripts.Duels.SettingsScreen)   SettingsController + KeybindController UI
@@ -12715,6 +13452,7 @@ Kit.Icons = {
 	Rise = { "...#...", "..###..", ".#####.", "#######", "..###..", "..###..", "..###.." },
 	Star = { "...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", "##...##" },
 	Pause = { ".......", ".##.##.", ".##.##.", ".##.##.", ".##.##.", ".##.##.", "......." },
+	Medal = { ".#####.", ".##.##.", "..#.#..", "..###..", ".#####.", ".##.##.", "..###.." },
 	Coin = { "..###..", ".#####.", "##.#.##", "##.#.##", "##.#.##", ".#####.", "..###.." },
 }
 
@@ -13466,26 +14204,28 @@ click(sbox.Audio.Btn_Sfx)
 -- SHOP: coins from the server, buy (with a confirm press) / equip; Robux products with id 0 are not shown
 local Profile = env.require(sfolder.Profile)
 local ShopScreen = env.require(cfolder.ShopScreen)
-check(Profile.Get(p1) and Profile.Get(p1).Coins == DuelConfig.Shop.StartCoins and p1:GetAttribute("Coins") == DuelConfig.Shop.StartCoins, "a new profile starts with coins")
+-- a new profile starts with StartCoins, plus the first login gift (and any mission finished in the fights above)
+local START = Profile.Get(p1) and Profile.Get(p1).Coins or -1
+check(START >= DuelConfig.Shop.StartCoins + DuelConfig.Progression.Login[1] and p1:GetAttribute("Coins") == START and Profile.Get(p1).Prog.LoginStep == 1, "a new profile starts with coins (and the first login gift)")
 Menu.Go("Main")
 settle()
 click(ms.Nav.Opt_Shop)
 settle()
 local shop = gui.Shop.Stage.Box
-check(gui.Shop.Visible and shop.Purse.Coins.Text == tostring(DuelConfig.Shop.StartCoins), "SHOP opens with your coins")
+check(gui.Shop.Visible and shop.Purse.Coins.Text == tostring(START), "SHOP opens with your coins")
 check(shop:FindFirstChild("VipCard") == nil and not shop.Tab_COINS.Visible and not shop.Tab_PASSES.Visible and #ShopScreen.Tabs() == 2, "no Robux product set up: none shown (no COMING SOON)")
 local first = DuelConfig.Shop.Items[1]
 check(shop.Card1.ItemName.Text == first.Name and shop.Card1.Btn_ITEM.Label.Text == "BUY " .. first.Price, "cards show name and price")
 click(shop.Card1.Btn_ITEM)
 E.__STEP(0.1)
-check(not Profile.Get(p1).Owned[first.Id] and Profile.Get(p1).Coins == DuelConfig.Shop.StartCoins, "not enough coins: nothing bought")
+check(not Profile.Get(p1).Owned[first.Id] and Profile.Get(p1).Coins == START, "not enough coins: nothing bought")
 send(p1, "Buy", "NoSuchItem")
 send(p1, "Equip", first.Id)
 check(Profile.Get(p1).Equipped.Banner == nil, "bad requests change nothing")
 Profile.Reward(p1, "Win", "Hard")
 Profile.Reward(p1, "Loss")
 E.__STEP(0.1)
-check(Profile.Get(p1).Coins == DuelConfig.Shop.StartCoins + DuelConfig.Shop.Rewards.Cpu.Hard + DuelConfig.Shop.Rewards.Loss and Profile.Get(p1).Wins == 1 and Profile.Get(p1).Losses == 1, "wins and losses pay coins")
+check(Profile.Get(p1).Coins == START + DuelConfig.Shop.Rewards.Cpu.Hard + DuelConfig.Shop.Rewards.Loss and Profile.Get(p1).Wins == 1 and Profile.Get(p1).Losses == 1, "wins and losses pay coins")
 check(shop.Record.Text == "WINS 1   LOSSES 1", "the record")
 Profile.Reward(p1, "Win")
 click(shop.Card1.Btn_ITEM)
@@ -14452,6 +15192,7 @@ do
 	SafeStoreM.Config.LockWait = 0.5
 	local store = E.__shared.STORES["DuelProfile_v1"]
 	local item = DuelConfig.Shop.Items[1]
+	local G = DuelConfig.Progression.Login[1] -- every join on a new day gives the next login gift
 	local function v1(coins)
 		return { Coins = coins, Wins = 4, Losses = 2, Owned = { [item.Id] = true }, Equipped = { [item.Kind] = item.Id }, TutorialDone = true }
 	end
@@ -14460,11 +15201,11 @@ do
 	local pa = addPlayer("Old", 701)
 	E.__STEP(0.5)
 	local d = ProfileM.Get(pa)
-	check(ProfileM.Loaded(pa) and d.Coins == 321 and d.Wins == 4 and d.Losses == 2 and d.Owned[item.Id] and d.Equipped[item.Kind] == item.Id and d.TutorialDone, "an old profile loads with every field")
+	check(ProfileM.Loaded(pa) and d.Coins == 321 + G and d.Wins == 4 and d.Losses == 2 and d.Owned[item.Id] and d.Equipped[item.Kind] == item.Id and d.TutorialDone, "an old profile loads with every field")
 	check(type(store.data["u701"]._Lock) == "table", "a loaded profile is session-locked")
 	Players.PlayerRemoving:Fire(pa)
 	E.__STEP(0.3)
-	check(store.data["u701"].SchemaVersion == ProfileM.Version and store.data["u701"].Coins == 321 and type(store.data["u701"].Receipts) == "table" and store.data["u701"]._Lock == nil, "on leave: saved as the current schema (" .. ProfileM.Version .. "), lock released")
+	check(store.data["u701"].SchemaVersion == ProfileM.Version and store.data["u701"].Coins == 321 + G and type(store.data["u701"].Receipts) == "table" and type(store.data["u701"].Prog) == "table" and store.data["u701"].Prog.Xp == 0 and store.data["u701"]._Lock == nil, "on leave: saved as the current schema (" .. ProfileM.Version .. "), lock released")
 	-- a failed load: the player plays on a blank profile that is never saved; purchases are off
 	store.data["u702"] = v1(999)
 	store.Fail = 1000
@@ -14489,7 +15230,7 @@ do
 	store.data["u704"]._Lock = { Job = "dead-server", At = 1700000000 - 10000 }
 	local pd = addPlayer("Rescued", 704)
 	E.__STEP(0.5)
-	check(ProfileM.Loaded(pd) and ProfileM.Get(pd).Coins == 60, "a stale lock (crashed server) is taken over")
+	check(ProfileM.Loaded(pd) and ProfileM.Get(pd).Coins == 60 + G, "a stale lock (crashed server) is taken over")
 	-- grants are logged; shutdown saves everyone
 	ProfileM.Grant(pd, 40, "test:grant")
 	local log = ProfileM.Get(pd).Log
@@ -14498,7 +15239,7 @@ do
 		E.task.spawn(fn)
 	end
 	E.__STEP(1)
-	check(store.data["u704"].Coins == 100 and store.data["u704"]._Lock == nil, "server shutdown saves and releases every profile")
+	check(store.data["u704"].Coins == 100 + G and store.data["u704"]._Lock == nil, "server shutdown saves and releases every profile")
 	-- reward farming: an instant match pays nothing; the same real opponent pays less after a few matches
 	local before = ProfileM.Get(pd).Coins
 	ProfileM.Reward(pd, "Win", nil, { Seconds = 3 })
@@ -14831,6 +15572,141 @@ do
 	Players.PlayerRemoving:Fire(fresh)
 	E.__STEP(0.5)
 	errors("purchases")
+end
+
+-- PROGRESSION (master plan phase 9): levels, mastery, missions, login gifts; all in the profile, schema 4
+do
+	local ProfileM = env.require(sfolder.Profile)
+	local Prog = env.require(sfolder.Progress)
+	local PG = env.require(RS.Duels.Progression)
+	local PC = DuelConfig.Progression
+	-- the curve
+	local l1, into1, need1 = PG.LevelOf(0)
+	local l2, into2 = PG.LevelOf(PC.LevelBase + 5)
+	check(l1 == 1 and into1 == 0 and need1 == PC.LevelBase and l2 == 2 and into2 == 5, "levels: LevelBase XP to level 2")
+	check(PG.LevelOf(10 ^ 9) == PC.MaxLevel and PG.MasteryOf(10 ^ 9) == PC.Mastery.Max, "levels and mastery stop at their max")
+	check(PG.Week(PG.Day(1700438400)) == PG.Week(PG.Day(1700438400 + 6 * 86400)) and PG.Week(PG.Day(1700438400)) ~= PG.Week(PG.Day(1700438400 + 7 * 86400)), "a week is Monday to Sunday (UTC)")
+	-- saved data is checked
+	local junk = PG.Clean({ Xp = -4, Mastery = { KAZE = 50, NOBODY = 9 }, Daily = { { Id = "D_Play3", N = 99 }, { Id = "W_Win8", N = 1 }, { Id = "nope" } }, Rerolls = 50, LoginStep = 99 })
+	check(junk.Xp == 0 and junk.Mastery.KAZE == 50 and junk.Mastery.NOBODY == nil and #junk.Daily == 1 and junk.Daily[1].N == 3 and junk.Rerolls == PC.Missions.Rerolls and junk.LoginStep == #PC.Login, "saved progression is checked before it is kept")
+	-- a new player: three dailies, three weeklies, the first login gift
+	local pp = addPlayer("Climber", 801)
+	E.__STEP(0.5)
+	local d = ProfileM.Get(pp)
+	local g = d.Prog
+	check(#g.Daily == PC.Missions.Daily and #g.Weekly == PC.Missions.Weekly and g.Rerolls == PC.Missions.Rerolls, "missions are dealt on join")
+	check(g.LoginStep == 1 and d.Coins == DuelConfig.Shop.StartCoins + PC.Login[1], "the first login gift")
+	ProfileM.Leave(pp)
+	E.__STEP(0.3)
+	pp = addPlayer("Climber", 801)
+	E.__STEP(0.5)
+	check(ProfileM.Get(pp).Prog.LoginStep == 1, "joining again the same day: no second gift")
+	d, g = ProfileM.Get(pp), ProfileM.Get(pp).Prog
+	-- a match: XP, mastery, missions that count matches
+	for i = 1, #g.Daily do
+		g.Daily[i] = { Id = ({ "D_Play3", "D_Combo5", "D_Fighters2" })[i], N = 0 }
+	end
+	local c0 = d.Coins
+	local out = Prog.Match(pp, { Won = true, Cpu = "Hard", Fighter = "KAZE", Rate = 1 })
+	check(out and out.Xp == PC.Xp.Cpu.Hard and g.Xp >= PC.Xp.Cpu.Hard and g.Mastery.KAZE == PC.Mastery.Win, "a CPU win pays XP and fighter mastery")
+	check(g.Daily[1].N == 1 and g.Daily[3].N == 1, "missions count the match and the fighter")
+	Prog.Match(pp, { Won = false, Fighter = "KAZE", Rate = 1 })
+	check(g.Daily[3].N == 1, "the same fighter twice is still one fighter")
+	check(Prog.Match(pp, { Won = true, Fighter = "VOLT", Rate = 0 }) == nil and g.Daily[1].N == 2, "a match too short to pay coins pays no XP and counts for nothing")
+	Prog.Match(pp, { Won = false, Fighter = "VOLT", Rate = 1 })
+	check(g.Daily[1].N == 3 and g.Daily[3].N == 2, "missions finish")
+	check(d.Coins >= c0 + PG.Mission("D_Play3").Coins + PG.Mission("D_Fighters2").Coins, "finished missions pay their coins")
+	-- hits: counted in the profile, a 5-hit combo finishes its mission
+	Prog.Hit(pp, { Damage = 5 }, 4)
+	check(g.Daily[2].N == 0, "a 4-hit combo is not a 5-hit combo")
+	Prog.Hit(pp, { Damage = 5 }, 5)
+	check(g.Daily[2].N == 1, "a 5-hit combo")
+	-- levels pay coins and the milestone titles
+	local lv = PG.LevelOf(g.Xp)
+	local c1 = d.Coins
+	Prog.Tutorial(pp)
+	check(g.Xp > 0 and (PG.LevelOf(g.Xp) == lv or d.Coins > c1), "a level up pays coins")
+	g.Xp = 0
+	local need = 0
+	for l = 1, 9 do
+		need += PC.LevelBase + (l - 1) * PC.LevelStep
+	end
+	Prog.Arcade(pp)
+	g.Xp = need - 1
+	Prog.Tutorial(pp)
+	check(PG.LevelOf(g.Xp) >= 10 and d.Owned.TitleLevel10 == true, "level 10 gives its title (not sold for coins)")
+	check(not ProfileM.Buy(pp, "TitleLevel10") and DuelConfig.ShopById.TitleLevel10.Price == nil, "progression titles have no price")
+	-- reroll: once a day, only an unfinished daily
+	local done = g.Daily[1].Id
+	send(pp, "Reroll", 1)
+	check(g.Daily[1].Id == done and g.Rerolls == 1, "a finished mission cannot be rerolled")
+	local old = g.Daily[2].Id
+	g.Daily[2].N = 0
+	send(pp, "Reroll", 2)
+	check(g.Daily[2].Id ~= old and g.Rerolls == 0 and g.Daily[2].N == 0, "REROLL swaps an unfinished daily")
+	local now2 = g.Daily[2].Id
+	send(pp, "Reroll", 2)
+	send(pp, "Reroll", "x")
+	send(pp, "Reroll", 99)
+	check(g.Daily[2].Id == now2, "no free reroll left: nothing changes")
+	-- the next day: new dailies, the next gift; the weekly list stays until Monday
+	local weekly = g.Weekly[1].Id
+	local real = Prog.Now
+	local today = PG.Day(Prog.Now())
+	local tomorrow = (today + 1) * 86400 + 60
+	Prog.Now = function()
+		return tomorrow
+	end
+	local c2 = d.Coins
+	Prog.Join(pp)
+	check(g.LoginStep == 2 and d.Coins == c2 + PC.Login[2] and g.Rerolls == PC.Missions.Rerolls and g.Day == PG.Day(tomorrow), "a new day: the next login gift and fresh dailies")
+	check(PG.Week(today + 1) ~= PG.Week(today) or g.Weekly[1].Id == weekly, "weekly missions last the week")
+	-- the gift cycle never resets: after the last step it starts again, without a penalty for missed days
+	g.LoginStep = #PC.Login
+	Prog.Now = function()
+		return tomorrow + 9 * 86400
+	end
+	Prog.Join(pp)
+	check(g.LoginStep == 1, "after the last gift the cycle starts again")
+	Prog.Now = real
+	-- saved with the profile
+	local store = E.__shared.STORES["DuelProfile_v1"]
+	ProfileM.Leave(pp)
+	E.__STEP(0.3)
+	check(store.data["u801"].Prog and store.data["u801"].Prog.Xp == g.Xp and store.data["u801"].SchemaVersion == 4, "progression is saved in the profile (schema 4)")
+	-- the PROGRESS screen (the local player's own profile)
+	local MenuC = env.require(cfolder.Menu)
+	local g1 = ProfileM.Get(p1).Prog
+	g1.Daily[1] = { Id = "D_Play3", N = 1 }
+	g1.Rerolls = 1
+	ProfileM.Changed(p1)
+	E.__STEP(0.2)
+	MenuC.Go("Main")
+	E.__STEP(1)
+	local mmNav = p1.PlayerGui.DuelMenu.Main.Stage.Nav
+	click(mmNav.Opt_Progress)
+	E.__STEP(1)
+	local pbox = p1.PlayerGui.DuelMenu.Progress.Stage.Box
+	local lvl = PG.LevelOf(g1.Xp)
+	check(p1.PlayerGui.DuelMenu.Progress.Visible and pbox.Level.Text == "LEVEL " .. lvl, "PROGRESS shows your level")
+	local row = pbox.Daily.Mission1
+	check(row.Desc.Text == "PLAY 3 MATCHES" and row.Count.Text == "1 / 3" and row.Btn_REROLL.Visible, "a daily mission row: text, count, REROLL")
+	check(pbox.Gift1.BackgroundColor3 == DuelConfig.Ui.Gold, "today's login gift is lit")
+	click(row.Btn_REROLL)
+	E.__STEP(0.3)
+	check(g1.Daily[1].Id ~= "D_Play3" and g1.Rerolls == 0 and not row.Btn_REROLL.Visible, "REROLL from the screen")
+	local PS = env.require(cfolder.ProgressScreen)
+	PS.Event({ Kind = "Level", Level = 3, Coins = 25 })
+	PS.Event({ Kind = "Mission", Text = "WIN 2 MATCHES", Coins = 40 })
+	E.__STEP(0.1)
+	local toastL = p1.PlayerGui.DuelMenu.Toast
+	check(toastL.Visible and toastL.Text:find("LEVEL 3", 1, true), "level up toast")
+	E.__STEP(2.5)
+	check(toastL.Text:find("MISSION DONE", 1, true), "toasts queue: the next one follows")
+	pbox.Btn_BACK.Activated:Fire()
+	E.__STEP(1)
+	check(MenuC.Current == "Main", "BACK leaves PROGRESS")
+	errors("progression")
 end
 
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

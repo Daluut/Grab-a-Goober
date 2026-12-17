@@ -585,26 +585,28 @@ click(sbox.Audio.Btn_Sfx)
 -- SHOP: coins from the server, buy (with a confirm press) / equip; Robux products with id 0 are not shown
 local Profile = env.require(sfolder.Profile)
 local ShopScreen = env.require(cfolder.ShopScreen)
-check(Profile.Get(p1) and Profile.Get(p1).Coins == DuelConfig.Shop.StartCoins and p1:GetAttribute("Coins") == DuelConfig.Shop.StartCoins, "a new profile starts with coins")
+-- a new profile starts with StartCoins, plus the first login gift (and any mission finished in the fights above)
+local START = Profile.Get(p1) and Profile.Get(p1).Coins or -1
+check(START >= DuelConfig.Shop.StartCoins + DuelConfig.Progression.Login[1] and p1:GetAttribute("Coins") == START and Profile.Get(p1).Prog.LoginStep == 1, "a new profile starts with coins (and the first login gift)")
 Menu.Go("Main")
 settle()
 click(ms.Nav.Opt_Shop)
 settle()
 local shop = gui.Shop.Stage.Box
-check(gui.Shop.Visible and shop.Purse.Coins.Text == tostring(DuelConfig.Shop.StartCoins), "SHOP opens with your coins")
+check(gui.Shop.Visible and shop.Purse.Coins.Text == tostring(START), "SHOP opens with your coins")
 check(shop:FindFirstChild("VipCard") == nil and not shop.Tab_COINS.Visible and not shop.Tab_PASSES.Visible and #ShopScreen.Tabs() == 2, "no Robux product set up: none shown (no COMING SOON)")
 local first = DuelConfig.Shop.Items[1]
 check(shop.Card1.ItemName.Text == first.Name and shop.Card1.Btn_ITEM.Label.Text == "BUY " .. first.Price, "cards show name and price")
 click(shop.Card1.Btn_ITEM)
 E.__STEP(0.1)
-check(not Profile.Get(p1).Owned[first.Id] and Profile.Get(p1).Coins == DuelConfig.Shop.StartCoins, "not enough coins: nothing bought")
+check(not Profile.Get(p1).Owned[first.Id] and Profile.Get(p1).Coins == START, "not enough coins: nothing bought")
 send(p1, "Buy", "NoSuchItem")
 send(p1, "Equip", first.Id)
 check(Profile.Get(p1).Equipped.Banner == nil, "bad requests change nothing")
 Profile.Reward(p1, "Win", "Hard")
 Profile.Reward(p1, "Loss")
 E.__STEP(0.1)
-check(Profile.Get(p1).Coins == DuelConfig.Shop.StartCoins + DuelConfig.Shop.Rewards.Cpu.Hard + DuelConfig.Shop.Rewards.Loss and Profile.Get(p1).Wins == 1 and Profile.Get(p1).Losses == 1, "wins and losses pay coins")
+check(Profile.Get(p1).Coins == START + DuelConfig.Shop.Rewards.Cpu.Hard + DuelConfig.Shop.Rewards.Loss and Profile.Get(p1).Wins == 1 and Profile.Get(p1).Losses == 1, "wins and losses pay coins")
 check(shop.Record.Text == "WINS 1   LOSSES 1", "the record")
 Profile.Reward(p1, "Win")
 click(shop.Card1.Btn_ITEM)
@@ -1571,6 +1573,7 @@ do
 	SafeStoreM.Config.LockWait = 0.5
 	local store = E.__shared.STORES["DuelProfile_v1"]
 	local item = DuelConfig.Shop.Items[1]
+	local G = DuelConfig.Progression.Login[1] -- every join on a new day gives the next login gift
 	local function v1(coins)
 		return { Coins = coins, Wins = 4, Losses = 2, Owned = { [item.Id] = true }, Equipped = { [item.Kind] = item.Id }, TutorialDone = true }
 	end
@@ -1579,11 +1582,11 @@ do
 	local pa = addPlayer("Old", 701)
 	E.__STEP(0.5)
 	local d = ProfileM.Get(pa)
-	check(ProfileM.Loaded(pa) and d.Coins == 321 and d.Wins == 4 and d.Losses == 2 and d.Owned[item.Id] and d.Equipped[item.Kind] == item.Id and d.TutorialDone, "an old profile loads with every field")
+	check(ProfileM.Loaded(pa) and d.Coins == 321 + G and d.Wins == 4 and d.Losses == 2 and d.Owned[item.Id] and d.Equipped[item.Kind] == item.Id and d.TutorialDone, "an old profile loads with every field")
 	check(type(store.data["u701"]._Lock) == "table", "a loaded profile is session-locked")
 	Players.PlayerRemoving:Fire(pa)
 	E.__STEP(0.3)
-	check(store.data["u701"].SchemaVersion == ProfileM.Version and store.data["u701"].Coins == 321 and type(store.data["u701"].Receipts) == "table" and store.data["u701"]._Lock == nil, "on leave: saved as the current schema (" .. ProfileM.Version .. "), lock released")
+	check(store.data["u701"].SchemaVersion == ProfileM.Version and store.data["u701"].Coins == 321 + G and type(store.data["u701"].Receipts) == "table" and type(store.data["u701"].Prog) == "table" and store.data["u701"].Prog.Xp == 0 and store.data["u701"]._Lock == nil, "on leave: saved as the current schema (" .. ProfileM.Version .. "), lock released")
 	-- a failed load: the player plays on a blank profile that is never saved; purchases are off
 	store.data["u702"] = v1(999)
 	store.Fail = 1000
@@ -1608,7 +1611,7 @@ do
 	store.data["u704"]._Lock = { Job = "dead-server", At = 1700000000 - 10000 }
 	local pd = addPlayer("Rescued", 704)
 	E.__STEP(0.5)
-	check(ProfileM.Loaded(pd) and ProfileM.Get(pd).Coins == 60, "a stale lock (crashed server) is taken over")
+	check(ProfileM.Loaded(pd) and ProfileM.Get(pd).Coins == 60 + G, "a stale lock (crashed server) is taken over")
 	-- grants are logged; shutdown saves everyone
 	ProfileM.Grant(pd, 40, "test:grant")
 	local log = ProfileM.Get(pd).Log
@@ -1617,7 +1620,7 @@ do
 		E.task.spawn(fn)
 	end
 	E.__STEP(1)
-	check(store.data["u704"].Coins == 100 and store.data["u704"]._Lock == nil, "server shutdown saves and releases every profile")
+	check(store.data["u704"].Coins == 100 + G and store.data["u704"]._Lock == nil, "server shutdown saves and releases every profile")
 	-- reward farming: an instant match pays nothing; the same real opponent pays less after a few matches
 	local before = ProfileM.Get(pd).Coins
 	ProfileM.Reward(pd, "Win", nil, { Seconds = 3 })
@@ -1950,6 +1953,141 @@ do
 	Players.PlayerRemoving:Fire(fresh)
 	E.__STEP(0.5)
 	errors("purchases")
+end
+
+-- PROGRESSION (master plan phase 9): levels, mastery, missions, login gifts; all in the profile, schema 4
+do
+	local ProfileM = env.require(sfolder.Profile)
+	local Prog = env.require(sfolder.Progress)
+	local PG = env.require(RS.Duels.Progression)
+	local PC = DuelConfig.Progression
+	-- the curve
+	local l1, into1, need1 = PG.LevelOf(0)
+	local l2, into2 = PG.LevelOf(PC.LevelBase + 5)
+	check(l1 == 1 and into1 == 0 and need1 == PC.LevelBase and l2 == 2 and into2 == 5, "levels: LevelBase XP to level 2")
+	check(PG.LevelOf(10 ^ 9) == PC.MaxLevel and PG.MasteryOf(10 ^ 9) == PC.Mastery.Max, "levels and mastery stop at their max")
+	check(PG.Week(PG.Day(1700438400)) == PG.Week(PG.Day(1700438400 + 6 * 86400)) and PG.Week(PG.Day(1700438400)) ~= PG.Week(PG.Day(1700438400 + 7 * 86400)), "a week is Monday to Sunday (UTC)")
+	-- saved data is checked
+	local junk = PG.Clean({ Xp = -4, Mastery = { KAZE = 50, NOBODY = 9 }, Daily = { { Id = "D_Play3", N = 99 }, { Id = "W_Win8", N = 1 }, { Id = "nope" } }, Rerolls = 50, LoginStep = 99 })
+	check(junk.Xp == 0 and junk.Mastery.KAZE == 50 and junk.Mastery.NOBODY == nil and #junk.Daily == 1 and junk.Daily[1].N == 3 and junk.Rerolls == PC.Missions.Rerolls and junk.LoginStep == #PC.Login, "saved progression is checked before it is kept")
+	-- a new player: three dailies, three weeklies, the first login gift
+	local pp = addPlayer("Climber", 801)
+	E.__STEP(0.5)
+	local d = ProfileM.Get(pp)
+	local g = d.Prog
+	check(#g.Daily == PC.Missions.Daily and #g.Weekly == PC.Missions.Weekly and g.Rerolls == PC.Missions.Rerolls, "missions are dealt on join")
+	check(g.LoginStep == 1 and d.Coins == DuelConfig.Shop.StartCoins + PC.Login[1], "the first login gift")
+	ProfileM.Leave(pp)
+	E.__STEP(0.3)
+	pp = addPlayer("Climber", 801)
+	E.__STEP(0.5)
+	check(ProfileM.Get(pp).Prog.LoginStep == 1, "joining again the same day: no second gift")
+	d, g = ProfileM.Get(pp), ProfileM.Get(pp).Prog
+	-- a match: XP, mastery, missions that count matches
+	for i = 1, #g.Daily do
+		g.Daily[i] = { Id = ({ "D_Play3", "D_Combo5", "D_Fighters2" })[i], N = 0 }
+	end
+	local c0 = d.Coins
+	local out = Prog.Match(pp, { Won = true, Cpu = "Hard", Fighter = "KAZE", Rate = 1 })
+	check(out and out.Xp == PC.Xp.Cpu.Hard and g.Xp >= PC.Xp.Cpu.Hard and g.Mastery.KAZE == PC.Mastery.Win, "a CPU win pays XP and fighter mastery")
+	check(g.Daily[1].N == 1 and g.Daily[3].N == 1, "missions count the match and the fighter")
+	Prog.Match(pp, { Won = false, Fighter = "KAZE", Rate = 1 })
+	check(g.Daily[3].N == 1, "the same fighter twice is still one fighter")
+	check(Prog.Match(pp, { Won = true, Fighter = "VOLT", Rate = 0 }) == nil and g.Daily[1].N == 2, "a match too short to pay coins pays no XP and counts for nothing")
+	Prog.Match(pp, { Won = false, Fighter = "VOLT", Rate = 1 })
+	check(g.Daily[1].N == 3 and g.Daily[3].N == 2, "missions finish")
+	check(d.Coins >= c0 + PG.Mission("D_Play3").Coins + PG.Mission("D_Fighters2").Coins, "finished missions pay their coins")
+	-- hits: counted in the profile, a 5-hit combo finishes its mission
+	Prog.Hit(pp, { Damage = 5 }, 4)
+	check(g.Daily[2].N == 0, "a 4-hit combo is not a 5-hit combo")
+	Prog.Hit(pp, { Damage = 5 }, 5)
+	check(g.Daily[2].N == 1, "a 5-hit combo")
+	-- levels pay coins and the milestone titles
+	local lv = PG.LevelOf(g.Xp)
+	local c1 = d.Coins
+	Prog.Tutorial(pp)
+	check(g.Xp > 0 and (PG.LevelOf(g.Xp) == lv or d.Coins > c1), "a level up pays coins")
+	g.Xp = 0
+	local need = 0
+	for l = 1, 9 do
+		need += PC.LevelBase + (l - 1) * PC.LevelStep
+	end
+	Prog.Arcade(pp)
+	g.Xp = need - 1
+	Prog.Tutorial(pp)
+	check(PG.LevelOf(g.Xp) >= 10 and d.Owned.TitleLevel10 == true, "level 10 gives its title (not sold for coins)")
+	check(not ProfileM.Buy(pp, "TitleLevel10") and DuelConfig.ShopById.TitleLevel10.Price == nil, "progression titles have no price")
+	-- reroll: once a day, only an unfinished daily
+	local done = g.Daily[1].Id
+	send(pp, "Reroll", 1)
+	check(g.Daily[1].Id == done and g.Rerolls == 1, "a finished mission cannot be rerolled")
+	local old = g.Daily[2].Id
+	g.Daily[2].N = 0
+	send(pp, "Reroll", 2)
+	check(g.Daily[2].Id ~= old and g.Rerolls == 0 and g.Daily[2].N == 0, "REROLL swaps an unfinished daily")
+	local now2 = g.Daily[2].Id
+	send(pp, "Reroll", 2)
+	send(pp, "Reroll", "x")
+	send(pp, "Reroll", 99)
+	check(g.Daily[2].Id == now2, "no free reroll left: nothing changes")
+	-- the next day: new dailies, the next gift; the weekly list stays until Monday
+	local weekly = g.Weekly[1].Id
+	local real = Prog.Now
+	local today = PG.Day(Prog.Now())
+	local tomorrow = (today + 1) * 86400 + 60
+	Prog.Now = function()
+		return tomorrow
+	end
+	local c2 = d.Coins
+	Prog.Join(pp)
+	check(g.LoginStep == 2 and d.Coins == c2 + PC.Login[2] and g.Rerolls == PC.Missions.Rerolls and g.Day == PG.Day(tomorrow), "a new day: the next login gift and fresh dailies")
+	check(PG.Week(today + 1) ~= PG.Week(today) or g.Weekly[1].Id == weekly, "weekly missions last the week")
+	-- the gift cycle never resets: after the last step it starts again, without a penalty for missed days
+	g.LoginStep = #PC.Login
+	Prog.Now = function()
+		return tomorrow + 9 * 86400
+	end
+	Prog.Join(pp)
+	check(g.LoginStep == 1, "after the last gift the cycle starts again")
+	Prog.Now = real
+	-- saved with the profile
+	local store = E.__shared.STORES["DuelProfile_v1"]
+	ProfileM.Leave(pp)
+	E.__STEP(0.3)
+	check(store.data["u801"].Prog and store.data["u801"].Prog.Xp == g.Xp and store.data["u801"].SchemaVersion == 4, "progression is saved in the profile (schema 4)")
+	-- the PROGRESS screen (the local player's own profile)
+	local MenuC = env.require(cfolder.Menu)
+	local g1 = ProfileM.Get(p1).Prog
+	g1.Daily[1] = { Id = "D_Play3", N = 1 }
+	g1.Rerolls = 1
+	ProfileM.Changed(p1)
+	E.__STEP(0.2)
+	MenuC.Go("Main")
+	E.__STEP(1)
+	local mmNav = p1.PlayerGui.DuelMenu.Main.Stage.Nav
+	click(mmNav.Opt_Progress)
+	E.__STEP(1)
+	local pbox = p1.PlayerGui.DuelMenu.Progress.Stage.Box
+	local lvl = PG.LevelOf(g1.Xp)
+	check(p1.PlayerGui.DuelMenu.Progress.Visible and pbox.Level.Text == "LEVEL " .. lvl, "PROGRESS shows your level")
+	local row = pbox.Daily.Mission1
+	check(row.Desc.Text == "PLAY 3 MATCHES" and row.Count.Text == "1 / 3" and row.Btn_REROLL.Visible, "a daily mission row: text, count, REROLL")
+	check(pbox.Gift1.BackgroundColor3 == DuelConfig.Ui.Gold, "today's login gift is lit")
+	click(row.Btn_REROLL)
+	E.__STEP(0.3)
+	check(g1.Daily[1].Id ~= "D_Play3" and g1.Rerolls == 0 and not row.Btn_REROLL.Visible, "REROLL from the screen")
+	local PS = env.require(cfolder.ProgressScreen)
+	PS.Event({ Kind = "Level", Level = 3, Coins = 25 })
+	PS.Event({ Kind = "Mission", Text = "WIN 2 MATCHES", Coins = 40 })
+	E.__STEP(0.1)
+	local toastL = p1.PlayerGui.DuelMenu.Toast
+	check(toastL.Visible and toastL.Text:find("LEVEL 3", 1, true), "level up toast")
+	E.__STEP(2.5)
+	check(toastL.Text:find("MISSION DONE", 1, true), "toasts queue: the next one follows")
+	pbox.Btn_BACK.Activated:Fire()
+	E.__STEP(1)
+	check(MenuC.Current == "Main", "BACK leaves PROGRESS")
+	errors("progression")
 end
 
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

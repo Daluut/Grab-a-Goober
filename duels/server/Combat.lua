@@ -224,6 +224,9 @@ local function land(attacker, victim, face, info)
 		if info.Launcher then
 			as.Busy = math.min(as.Busy, now + 0.12) -- free to jump after them
 		end
+		if hooks.OnDamage then
+			hooks.OnDamage(attacker, victim, info, as.Combo)
+		end
 	end
 	victim:SetAttribute("HitAt", DuelConfig.Now())
 	if hp <= 0 then
@@ -357,6 +360,7 @@ local function ultimate(attacker, face, token, m)
 				HitStun = final and 0.8 or gap + 0.25,
 				Unblockable = true,
 				Meter = 0,
+				Ultimate = final or nil, -- counted once, on the last hit (missions)
 			})
 		end)
 	end

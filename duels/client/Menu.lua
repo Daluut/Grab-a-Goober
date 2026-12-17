@@ -4,6 +4,7 @@
 	  Select     CharacterSelect (4 x 3 roster, big animated fighter, info panel)
 	  Settings   SettingsScreen: AUDIO volumes and CONTROLS (rebind every key; saved per player)
 	  Credits    who made it
+	  Progress   ProgressScreen: level, daily / weekly missions (REROLL), login gifts, mastery
 	  Waiting    both places taken: you are in line (CANCEL leaves it)
 	  Game       in the arena: the fight HUD; the pause button (or the Pause key) opens the PAUSE menu over it
 	             (RESUME, RESET POSITIONS / CPU MODE / CPU LEVEL in training, CONTROLS, QUIT TO MENU)
@@ -34,6 +35,7 @@ local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
 local DuelMusic = require(script.Parent:WaitForChild("DuelMusic"))
 local ShopScreen = require(script.Parent:WaitForChild("ShopScreen"))
 local MapSelect = require(script.Parent:WaitForChild("MapSelect"))
+local ProgressScreen = require(script.Parent:WaitForChild("ProgressScreen"))
 
 local Input = require(script.Parent:WaitForChild("Input"))
 
@@ -60,6 +62,11 @@ end
 local function buildShop()
 	local f, st = screen("Shop", 0.4)
 	return f, ShopScreen.Build(Menu, st, net)
+end
+
+local function buildProgress()
+	local f, st = screen("Progress", 0.4)
+	return f, ProgressScreen.Build(Menu, st, net)
 end
 
 local function buildMaps()
@@ -405,7 +412,7 @@ function Menu.Init(remote)
 	local s = CharacterSelect.Build(Menu, st)
 	s.Frame = f
 	Menu.Screens.Select = s
-	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay, Shop = buildShop, MapSelect = buildMaps }) do
+	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay, Shop = buildShop, MapSelect = buildMaps, Progress = buildProgress }) do
 		local fr, obj = build()
 		obj.Frame = fr
 		Menu.Screens[name] = obj
@@ -429,6 +436,11 @@ function Menu.Init(remote)
 			SettingsScreen.Apply(a)
 		elseif msg == "Profile" then
 			ShopScreen.Apply(a)
+			if type(a) == "table" then
+				ProgressScreen.Apply(a.Prog)
+			end
+		elseif msg == "Progress" then
+			ProgressScreen.Event(a)
 		elseif msg == "Coins" and type(a) == "number" and a > 0 then
 			Menu.Toast("+" .. a .. " COINS")
 		elseif msg == "Busy" then -- every match instance on this server is in use

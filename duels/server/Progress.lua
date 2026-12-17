@@ -1,0 +1,256 @@
+--[[
+	PROGRESS  (ServerScriptService.Duels.Progress)   account level, fighter mastery, missions, login gifts
+	Rules in Duels.Progression, numbers in DuelConfig.Progression; the data lives in the profile (Prog) so it
+	saves, locks and migrates with everything else. Only real matches count (online, VS CPU, arcade), and a
+	match that paid no coins (too short, see Profile.MinRewardSeconds) pays no XP either.
+	Nothing here can be bought, and nothing counts losing: missions are about playing.
+
+	  Progress.Join(player)                         new day / week: fresh missions, a login gift
+	  Progress.Match(player, { Won, Cpu, Fighter, Rate })   after each finished match
+	  Progress.Hit(player, info, combo, model)      a hit that did damage (not blocked)
+	  Progress.Arcade(player)   Progress.Tutorial(player)
+	  Progress.Reroll(player, i)                    swap daily mission i (not finished) for another, free once a day
+	To the client: the profile's Prog (Net "Profile"), and Net "Progress" { Kind = "Match" | "Level" |
+	"Mission" | "Gift" | "Mastery", ... } for the toasts and the results screen.
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Progression = require(RS.Duels:WaitForChild("Progression"))
+local Profile = require(script.Parent:WaitForChild("Profile"))
+
+local Progress = { Now = os.time }
+local P = DuelConfig.Progression
+local net
+
+local function send(player, t)
+	if net and player.Parent then
+		net:FireClient(player, "Progress", t)
+	end
+end
+
+local function prog(player)
+	local d = Profile.Get(player)
+	return d and d.Prog
+end
+
+-- account XP: pays level rewards for every level crossed
+local function addXp(player, g, xp)
+	if xp <= 0 then
+		return
+	end
+	local before = Progression.LevelOf(g.Xp)
+	g.Xp += math.floor(xp)
+	local after = Progression.LevelOf(g.Xp)
+	for level = before + 1, after do
+		local coins = P.LevelCoins + (level % P.BigLevelEvery == 0 and P.BigLevelCoins or 0)
+		Profile.Grant(player, coins, "level:" .. level)
+		local title = P.LevelTitles[level]
+		local d = Profile.Get(player)
+		if title and d and DuelConfig.ShopById[title] then
+			d.Owned[title] = true
+		end
+		send(player, { Kind = "Level", Level = level, Coins = coins, Title = title })
+	end
+end
+
+local function mission(player, g, list, stat, amount, fighter)
+	for _, e in ipairs(list) do
+		local m = Progression.Mission(e.Id)
+		if m and m.Stat == stat and e.N < m.Goal then
+			if stat == "Fighters" then
+				e.F = e.F or {}
+				if fighter and not e.F[fighter] then
+					e.F[fighter] = true
+					e.N += 1
+				end
+			else
+				e.N = math.min(m.Goal, e.N + amount)
+			end
+			if e.N >= m.Goal then
+				Profile.Grant(player, m.Coins, "mission:" .. m.Id)
+				send(player, { Kind = "Mission", Id = m.Id, Text = m.Text, Coins = m.Coins, Xp = m.Xp })
+				addXp(player, g, m.Xp)
+			end
+		end
+	end
+end
+
+local function count(player, g, stat, amount, fighter)
+	mission(player, g, g.Daily, stat, amount, fighter)
+	mission(player, g, g.Weekly, stat, amount, fighter)
+end
+
+-- a new UTC day or week: new missions; a new day: the next login gift (the cycle never resets)
+local function refresh(player, g)
+	local day = Progression.Day(Progress.Now())
+	local week = Progression.Week(day)
+	local fresh = false
+	if g.Day ~= day then
+		g.Day = day
+		local ids = Progression.Pick("Daily", P.Missions.Daily)
+		g.Daily = {}
+		for _, id in ipairs(ids) do
+			table.insert(g.Daily, { Id = id, N = 0 })
+		end
+		g.Rerolls = P.Missions.Rerolls
+		fresh = true
+	end
+	if g.Week ~= week then
+		g.Week = week
+		g.Weekly = {}
+		for _, id in ipairs(Progression.Pick("Weekly", P.Missions.Weekly)) do
+			table.insert(g.Weekly, { Id = id, N = 0 })
+		end
+		fresh = true
+	end
+	if g.LoginDay ~= day then
+		g.LoginDay = day
+		g.LoginStep = g.LoginStep % #P.Login + 1
+		local coins = P.Login[g.LoginStep]
+		Profile.Grant(player, coins, "gift:" .. g.LoginStep)
+		send(player, { Kind = "Gift", Step = g.LoginStep, Coins = coins })
+		fresh = true
+	end
+	return fresh
+end
+
+function Progress.Join(player)
+	local g = prog(player)
+	if g and refresh(player, g) then
+		Profile.Changed(player)
+	end
+end
+
+local REAL = { online = true, cpu = true, arcade = true }
+Progress.Real = REAL
+
+function Progress.Match(player, r)
+	local g = prog(player)
+	if not g then
+		return nil
+	end
+	refresh(player, g)
+	local rate = math.clamp(tonumber(r.Rate) or 1, 0, 1)
+	if rate <= 0 then
+		Profile.Changed(player)
+		return nil -- too short to count (the coins said the same)
+	end
+	local X = P.Xp
+	local xp
+	if r.Cpu then
+		xp = r.Won and (X.Cpu[r.Cpu] or X.Cpu.Normal) or X.CpuLoss
+	else
+		xp = r.Won and X.Win or X.Loss
+	end
+	xp = math.floor(xp * rate + 0.5)
+	local before = g.Xp
+	addXp(player, g, xp)
+	local out = { Kind = "Match", Xp = xp, Total = g.Xp, Before = before }
+	-- fighter mastery
+	local f = type(r.Fighter) == "string" and r.Fighter
+	if f then
+		for _, row in ipairs(DuelConfig.Roster) do
+			if row.Name == f then
+				local M = P.Mastery
+				local mb = Progression.MasteryOf(g.Mastery[f] or 0)
+				g.Mastery[f] = (g.Mastery[f] or 0) + math.floor((r.Won and M.Win or M.Loss) * rate + 0.5)
+				local ma = Progression.MasteryOf(g.Mastery[f])
+				out.Fighter, out.MasteryXp, out.MasteryBefore = f, g.Mastery[f], mb
+				for level = mb + 1, ma do
+					local coins = M.Coins[level]
+					if coins then
+						Profile.Grant(player, coins, "mastery:" .. f .. ":" .. level)
+					end
+					local title = level == M.Max and DuelConfig.ShopById["TitleMastery_" .. f] and "TitleMastery_" .. f or nil
+					local d = Profile.Get(player)
+					if title and d then
+						d.Owned[title] = true
+					end
+					send(player, { Kind = "Mastery", Fighter = f, Level = level, Coins = coins, Title = title })
+				end
+				break
+			end
+		end
+	end
+	count(player, g, "Matches", 1)
+	if r.Won then
+		count(player, g, "Wins", 1)
+	end
+	if f then
+		count(player, g, "Fighters", 1, f)
+	end
+	send(player, out)
+	Profile.Changed(player)
+	return out
+end
+
+-- a hit that did damage: counted quietly (saved with the next change; the profile is sent after the match)
+function Progress.Hit(player, info, combo, model)
+	local g = prog(player)
+	if not g or type(info) ~= "table" then
+		return
+	end
+	count(player, g, "Hits", 1)
+	if combo == 5 then
+		count(player, g, "Combo5", 1)
+	end
+	if info.Ultimate then
+		count(player, g, "Ults", 1)
+	end
+	if info.Special or info.Shot then
+		count(player, g, "Specials", 1)
+	end
+	if model and model:GetAttribute("Stance") == "B" then
+		count(player, g, "StanceHits", 1)
+	end
+	Profile.Dirty(player) -- a finished mission already sent itself through Profile.Grant
+end
+
+function Progress.Arcade(player)
+	local g = prog(player)
+	if not g then
+		return
+	end
+	addXp(player, g, P.Xp.ArcadeClear)
+	count(player, g, "ArcadeClears", 1)
+	Profile.Changed(player)
+end
+
+function Progress.Tutorial(player)
+	local g = prog(player)
+	if g then
+		addXp(player, g, P.Xp.Tutorial)
+		Profile.Changed(player)
+	end
+end
+
+function Progress.Reroll(player, i)
+	local g = prog(player)
+	if not g or type(i) ~= "number" or i ~= math.floor(i) then
+		return false
+	end
+	refresh(player, g)
+	local e = g.Daily[i]
+	local m = e and Progression.Mission(e.Id)
+	if not m or e.N >= m.Goal or g.Rerolls <= 0 then
+		return false
+	end
+	local avoid = {}
+	for _, o in ipairs(g.Daily) do
+		avoid[o.Id] = true
+	end
+	local pick = Progression.Pick("Daily", 1, avoid)[1]
+	if not pick then
+		return false
+	end
+	g.Daily[i] = { Id = pick, N = 0 }
+	g.Rerolls -= 1
+	Profile.Changed(player)
+	return true
+end
+
+function Progress.Init(remote)
+	net = remote
+end
+
+return Progress

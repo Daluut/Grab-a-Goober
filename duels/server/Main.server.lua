@@ -28,6 +28,7 @@ local Settings = require(script.Parent:WaitForChild("Settings"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
 local Security = require(script.Parent:WaitForChild("Security"))
 local MatchManager = require(script.Parent:WaitForChild("MatchManager"))
+local Progress = require(script.Parent:WaitForChild("Progress"))
 local Purchases = require(script.Parent:WaitForChild("Purchases"))
 local V = Security.Validate
 
@@ -50,9 +51,11 @@ Net.Parent = RS.Duels
 Settings.Init(Net)
 Profile.Init(Net)
 Purchases.Init()
+Progress.Init(Net)
 -- load the profile, then ask Roblox which passes they own (a failed check keeps what the profile says)
 local function join(player)
 	if Profile.Load(player) and player.Parent then
+		Progress.Join(player)
 		Purchases.CheckPasses(player)
 	end
 end
@@ -218,7 +221,9 @@ function Handlers.TutorialDone(player)
 	local t = tutorial[player]
 	local S = DuelConfig.Security
 	if t and os.clock() - t.Start >= S.TutorialMinSeconds and t.Hits >= S.TutorialMinHits then
-		Profile.Reward(player, "Tutorial")
+		if Profile.Reward(player, "Tutorial") > 0 then
+			Progress.Tutorial(player)
+		end
 	end
 end
 
@@ -234,6 +239,13 @@ function Handlers.Equip(player, id)
 	id = V.Str(id)
 	if id then
 		Profile.Equip(player, id)
+	end
+end
+
+-- swap one unfinished daily mission (free, Rerolls a day)
+function Handlers.Reroll(player, i)
+	if type(i) == "number" and i == i and i >= 1 and i <= DuelConfig.Progression.Missions.Daily then
+		Progress.Reroll(player, math.floor(i))
 	end
 end
 
@@ -355,13 +367,18 @@ MatchManager.Init(Net, {
 				local other = inst.Slots[3 - slot]
 				local cpu = other and other.Partner and other.Cpu and other.Character:GetAttribute("CpuLevel") or nil
 				local opp = other and not other.Partner and other.UserId or nil -- the same real opponent pays less
-				Profile.Reward(o, slot == champ and "Win" or "Loss", cpu, { Seconds = seconds, Opponent = opp })
+				local _, rate = Profile.Reward(o, slot == champ and "Win" or "Loss", cpu, { Seconds = seconds, Opponent = opp })
+				if Progress.Real[inst.Kind] then
+					local f = DuelConfig.Roster[o:GetAttribute("Fighter") or 0]
+					Progress.Match(o, { Won = slot == champ, Cpu = cpu, Fighter = f and f.Name, Rate = rate })
+				end
 				local a = arcade[o]
 				if a then
 					local won = slot == champ
 					if won and a.Stage >= #a.Ladder then
 						setArcade(o, a.Stage, #a.Ladder, "clear")
 						Profile.Reward(o, "Arcade")
+						Progress.Arcade(o)
 					else
 						setArcade(o, a.Stage, #a.Ladder, won and "won" or "lost")
 					end
@@ -378,6 +395,14 @@ combatHooks.OnHit = function(attacker, victim)
 	local t = p and tutorial[p]
 	if t and victim:GetAttribute("Partner") then
 		t.Hits += 1
+	end
+end
+-- missions count damaging hits in real matches (not training, not the tutorial)
+combatHooks.OnDamage = function(attacker, _, info, combo)
+	local p = MatchManager.Combat.PlayerOf(attacker)
+	local inst = p and MatchManager.Of(p)
+	if inst and Progress.Real[inst.Kind] then
+		Progress.Hit(p, info, combo, attacker)
 	end
 end
 Combat.Init(Net, combatHooks)

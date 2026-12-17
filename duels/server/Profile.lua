@@ -19,13 +19,17 @@
 	known ownership (a failed check never takes a perk away); Receipts = { purchaseId = time } so a repeated
 	receipt never grants twice. SchemaVersion 3 adds both (older records load with them empty).
 	  Profile.SetPass(player, key, owns)   Profile.Receipt(player, purchaseId, apply) -> "granted" | "retry"
+	PROGRESSION (Duels.Progress changes it, Duels.Progression says what is valid): Prog = levels, mastery,
+	missions and login gifts. SchemaVersion 4 adds it (older records start from Progression.Blank(); nothing
+	they had changes meaning).
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
 local SafeStore = require(script.Parent:WaitForChild("SafeStore"))
+local Progression = require(RS.Duels:WaitForChild("Progression"))
 
-local Profile = { SaveGap = 8, AutoSave = 60, Version = 3, MaxReceipts = 200, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
+local Profile = { SaveGap = 8, AutoSave = 60, Version = 4, MaxReceipts = 200, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
 local SHOP = DuelConfig.Shop
 local net
 local data, dirty, lastWrite, loaded, farm = {}, {}, {}, {}, {}
@@ -37,6 +41,10 @@ local function migrate(t)
 		t.Passes = type(t.Passes) == "table" and t.Passes or {}
 		t.Receipts = type(t.Receipts) == "table" and t.Receipts or {}
 		t.SchemaVersion = 3
+	end
+	if (tonumber(t.SchemaVersion) or 1) < 4 then
+		t.Prog = type(t.Prog) == "table" and t.Prog or Progression.Blank()
+		t.SchemaVersion = 4
 	end
 	return t
 end
@@ -59,6 +67,7 @@ function Profile.Clean(t)
 		Log = {},
 		Passes = {},
 		Receipts = {},
+		Prog = Progression.Clean(t.Prog),
 	}
 	if type(t.Passes) == "table" then
 		for _, pass in ipairs(DuelConfig.Products.Passes) do
@@ -119,7 +128,7 @@ local function publish(player)
 	d.Vip = d.Passes.Vip == true
 	player:SetAttribute("Vip", d.Vip)
 	player:SetAttribute("DataLoaded", loaded[player] == true)
-	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, Passes = d.Passes, TutorialDone = d.TutorialDone, DataLoaded = loaded[player] == true })
+	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, Passes = d.Passes, Prog = d.Prog, TutorialDone = d.TutorialDone, DataLoaded = loaded[player] == true })
 	if Profile.OnChanged then
 		Profile.OnChanged(player)
 	end
@@ -132,7 +141,7 @@ local function write(player, release)
 		return false -- never write a profile that did not load: the real one stays safe
 	end
 	lastWrite[player] = os.clock()
-	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, Log = d.Log, Passes = d.Passes, Receipts = d.Receipts }
+	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, Log = d.Log, Passes = d.Passes, Receipts = d.Receipts, Prog = d.Prog }
 	if release then
 		-- the last save of this session: nothing after it may write (a queued save would take the lock back)
 		loaded[player] = nil
@@ -141,8 +150,10 @@ local function write(player, release)
 end
 Profile.Write = write
 
-local function changed(player)
-	publish(player)
+local function changed(player, quiet)
+	if not quiet then
+		publish(player)
+	end
 	if not dirty[player] then
 		dirty[player] = true
 		local wait = math.max(0, Profile.SaveGap - (os.clock() - (lastWrite[player] or -math.huge)))
@@ -151,6 +162,13 @@ local function changed(player)
 				write(player)
 			end
 		end)
+	end
+end
+Profile.Changed = changed
+-- saved soon, not sent now (for small counters that change many times a match)
+function Profile.Dirty(player)
+	if data[player] then
+		changed(player, true)
 	end
 end
 
@@ -323,7 +341,7 @@ function Profile.Reward(player, kind, cpuLevel, opts)
 		changed(player)
 	end
 	net:FireClient(player, "Coins", coins, kind)
-	return coins
+	return coins, rate
 end
 
 function Profile.Buy(player, id)
