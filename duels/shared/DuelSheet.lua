@@ -95,8 +95,8 @@ return {
 		},
 		{ -- 05_brakka
 			Sheet = 3, Start = 0, Count = 52,
-			Head = { X = 26, Y = 7, Size = 26 },
-			Show = { Start = 12, Head = { X = 47, Y = 9, Size = 50 } },
+			Head = { X = 16, Y = 7, Size = 26 },
+			Show = { Start = 12, Head = { X = 31, Y = 9, Size = 50 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
 				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },

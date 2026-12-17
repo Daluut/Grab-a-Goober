@@ -7,8 +7,17 @@ from scipy import ndimage
 CELL = 128
 ROW_COUNTS = [6, 8, 8, 6, 7, 7, 6, 4]  # idle, walk, jump, strike, block+dodge, hurt+knockback, victory, defeat
 
+# Every frame must face RIGHT (the game mirrors it for facing left). Frames that were drawn facing LEFT are
+# listed here (file stem -> {row: columns, or "all"}) and mirrored as they are cut. Checked for all 17 fighters:
+# only BRAKKA has them (his standing pose turns his head and chest to the left).
+DRAWN_LEFT = {
+    "05_brakka": {0: "all", 1: "all", 2: (7,), 3: (5,)},  # idle, walk, the last landing frame, the last recovery frame
+}
+
 
 def cells(path):
+    import os
+    flip = DRAWN_LEFT.get(os.path.splitext(os.path.basename(path))[0], {})
     a = np.asarray(Image.open(path).convert("RGB")).astype(int)
     border = np.concatenate([a[:4].reshape(-1, 3), a[-4:].reshape(-1, 3), a[:, :4].reshape(-1, 3), a[:, -4:].reshape(-1, 3)])
     bg = np.median(border, 0)
@@ -37,6 +46,9 @@ def cells(path):
             out = np.zeros((CELL, CELL, 4), np.uint8)
             out[..., :3] = cell
             out[..., 3] = keep * 255
+            cols = flip.get(r)
+            if cols == "all" or (cols and c in cols):
+                out = np.ascontiguousarray(out[:, ::-1])
             row.append(out)
         rows.append(row)
     return rows
