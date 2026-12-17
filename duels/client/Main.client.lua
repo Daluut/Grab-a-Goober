@@ -122,8 +122,8 @@ RunService:BindToRenderStep("DuelControl", Enum.RenderPriority.Input.Value + 1, 
 	control(os.clock())
 end)
 RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, function()
-	CameraRig.Apply()
 	local now = os.clock()
+	CameraRig.Apply(Menu.CameraOffset(now)) -- menus pan the camera slowly: the arena layers slide in parallax
 	for model, v in pairs(views) do
 		v:Update(now, opponentOf(model))
 	end

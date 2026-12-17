@@ -61,15 +61,35 @@ DuelConfig.Camera = {
 	FloorAt = 0.22,
 }
 
--- the six fighters, in DuelSheet.Fighters order (the user's drawings). Name and a one-line look for the
--- select screen; Accent tints their name plate and portrait frame. Every fighter moves the same for now.
+-- The roster, in DuelSheet.Fighters order (the user's own drawings). Title, Style and Bio fill the select
+-- screen's info panel; Accent tints their portrait frame, aura and name. Every fighter moves the same until
+-- combat (Phase B) gives them their own numbers, so the panel shows no stat bars yet.
+-- Slots past the drawn fighters are shown locked until their art is drawn.
 DuelConfig.Roster = {
-	{ Name = "SORU", Tag = "White storm, red headband", Accent = Color3.fromRGB(214, 58, 70) },
-	{ Name = "AMANE", Tag = "Long black hair, gold sash", Accent = Color3.fromRGB(236, 186, 58) },
-	{ Name = "HOKU", Tag = "Wild flame hair, blue gi", Accent = Color3.fromRGB(236, 110, 40) },
-	{ Name = "MIRA", Tag = "Pink ponytail, teal sash", Accent = Color3.fromRGB(236, 120, 180) },
-	{ Name = "TOMA", Tag = "Black spikes, orange gi", Accent = Color3.fromRGB(240, 140, 50) },
-	{ Name = "ZURI", Tag = "Golden bun, red headband", Accent = Color3.fromRGB(70, 190, 180) },
+	{ Name = "SORU", Title = "The White Storm", Style = "Open-hand karate", Bio = "Fights grinning. The red headband never comes off.", Accent = Color3.fromRGB(214, 58, 70) },
+	{ Name = "AMANE", Title = "Silent Crane", Style = "Crane-form kung fu", Bio = "Calm until the first hit lands. Then calmer.", Accent = Color3.fromRGB(236, 186, 58) },
+	{ Name = "HOKU", Title = "Wildfire", Style = "Street brawling", Bio = "Charges first, thinks somewhere in mid-air.", Accent = Color3.fromRGB(236, 110, 40) },
+	{ Name = "MIRA", Title = "Pink Gale", Style = "Kickboxing", Bio = "Fastest feet in the shrine, and she knows it.", Accent = Color3.fromRGB(236, 120, 180) },
+	{ Name = "TOMA", Title = "Ember Counter", Style = "Counter-striking", Bio = "Waits for you to miss. You will.", Accent = Color3.fromRGB(240, 140, 50) },
+	{ Name = "ZURI", Title = "Golden Knot", Style = "Balanced karate", Bio = "Trains at dawn, wins by dusk.", Accent = Color3.fromRGB(70, 190, 180) },
+}
+DuelConfig.RosterSlots = 12 -- the select grid is 4 x 3; slots without a fighter show as locked
+
+-- interface sounds (assets/duels/sfx/*.wav, made by tools/ui_sfx.py). 0 = not uploaded yet: silent
+DuelConfig.Sfx = { Hover = 0, Move = 0, Select = 0, Confirm = 0, Locked = 0, Wipe = 0, Back = 0 }
+
+-- interface colours (pixel UI)
+DuelConfig.Ui = {
+	Ink = Color3.fromRGB(14, 13, 20), -- black
+	Coal = Color3.fromRGB(30, 29, 38), -- deep charcoal
+	Navy = Color3.fromRGB(18, 24, 52),
+	Plum = Color3.fromRGB(58, 42, 82), -- muted purple
+	Blue = Color3.fromRGB(46, 110, 236), -- electric blue
+	Cyan = Color3.fromRGB(92, 232, 246),
+	Red = Color3.fromRGB(214, 52, 64),
+	Gold = Color3.fromRGB(246, 196, 72),
+	Paper = Color3.fromRGB(240, 236, 226),
+	Dim = Color3.fromRGB(126, 122, 150),
 }
 DuelConfig.PickCooldown = 0.4 -- seconds between fighter picks a player may send
 

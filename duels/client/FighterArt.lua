@@ -1,0 +1,121 @@
+--[[
+	FIGHTER ART  (StarterPlayerScripts.Duels.FighterArt)   - CharacterPortraits + CharacterAnimationController
+	Animated fighter pictures for the menus, from the same DuelSheet frames the arena uses:
+	  whole body ("stance"), head square ("face", roster tiles) or head-to-belt ("bust").
+	Every picture is a record updated each frame by FighterArt.Step; an animation can be queued to play once
+	and then fall back to idle (used for the pick intro).
+
+	FighterArt.Sprite(parent, n, props, kind, mirrored) -> rec
+	FighterArt.Set(rec, n)            FighterArt.Play(rec, "jump", "land")  (one-shots in order, then idle)    FighterArt.Step(now)
+	FighterArt.Preload()              loads both sheets up front so switching fighters never flashes empty
+]]
+local RS = game:GetService("ReplicatedStorage")
+local ContentProvider = game:GetService("ContentProvider")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
+
+local FighterArt = {}
+local recs = {}
+
+function FighterArt.ImageOf(n)
+	local ch = Sheet.Fighters[n]
+	return "rbxassetid://" .. tostring(DuelConfig.Art.Sheets[ch.Sheet] or 0)
+end
+
+function FighterArt.Offset(ch, frame, mirrored)
+	local i = ch.Start + frame - 1 + (mirrored and ch.Count or 0)
+	return Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
+end
+
+function FighterArt.Crop(ch, kind, mirrored)
+	local h = ch.Head
+	local x, y, w = h.X, h.Y, h.Size
+	if kind == "bust" then
+		w = math.floor(h.Size * 1.9)
+		x = math.floor(h.X + h.Size / 2 - w / 2)
+		y = h.Y - 1
+	end
+	x = math.clamp(x, 0, Sheet.FrameW - w)
+	y = math.clamp(y, 0, Sheet.FrameH - w)
+	if mirrored then
+		x = Sheet.FrameW - x - w
+	end
+	return Vector2.new(x, y), Vector2.new(w, w)
+end
+
+local function apply(rec, now)
+	local ch = Sheet.Fighters[rec.Fighter]
+	local def = ch.Anims[rec.Anim] or ch.Anims.idle
+	local k = math.floor(math.max(now - rec.T0, 0) * def.Fps)
+	if not def.Loop and k >= #def.Frames and rec.Queue and #rec.Queue > 0 then
+		rec.Anim, rec.T0 = table.remove(rec.Queue, 1), now
+		return apply(rec, now)
+	end
+	local f = def.Frames[def.Loop and (k % #def.Frames + 1) or math.min(k + 1, #def.Frames)]
+	local base = FighterArt.Offset(ch, f, rec.Mirrored)
+	if rec.Kind then
+		local off, size = FighterArt.Crop(ch, rec.Kind, rec.Mirrored)
+		rec.Label.ImageRectOffset = base + off
+		rec.Label.ImageRectSize = size
+	else
+		rec.Label.ImageRectOffset = base
+		rec.Label.ImageRectSize = Vector2.new(Sheet.FrameW, Sheet.FrameH)
+	end
+end
+
+function FighterArt.Sprite(parent, n, props, kind, mirrored)
+	local img = Instance.new("ImageLabel")
+	img.BackgroundTransparency = 1
+	img.ResampleMode = Enum.ResamplerMode.Pixelated -- nearest neighbour: crisp pixels at any size
+	img.ScaleType = Enum.ScaleType.Fit
+	img.Image = FighterArt.ImageOf(n)
+	for k, v in pairs(props) do
+		img[k] = v
+	end
+	img.Parent = parent
+	local rec = { Label = img, Fighter = n, Anim = "idle", Kind = kind, Mirrored = mirrored, T0 = os.clock() + n * 0.13 }
+	table.insert(recs, rec)
+	apply(rec, os.clock())
+	return rec
+end
+
+function FighterArt.Set(rec, n)
+	rec.Fighter = n
+	rec.Anim, rec.Queue = "idle", nil
+	rec.T0 = os.clock()
+	rec.Label.Image = FighterArt.ImageOf(n)
+	apply(rec, os.clock())
+end
+
+-- play one-shot animations in order, then idle: FighterArt.Play(rec, "jump", "land")
+function FighterArt.Play(rec, first, ...)
+	rec.Anim, rec.T0 = first, os.clock()
+	rec.Queue = { ... }
+	table.insert(rec.Queue, "idle")
+	apply(rec, os.clock())
+end
+
+function FighterArt.Step(now)
+	for i = #recs, 1, -1 do
+		local rec = recs[i]
+		if not rec.Label.Parent then
+			table.remove(recs, i)
+		elseif rec.Label.Visible then
+			apply(rec, now)
+		end
+	end
+end
+
+function FighterArt.Preload()
+	task.spawn(function()
+		local list = {}
+		for i = 1, #DuelConfig.Art.Sheets do
+			table.insert(list, "rbxassetid://" .. tostring(DuelConfig.Art.Sheets[i]))
+		end
+		pcall(function()
+			ContentProvider:PreloadAsync(list)
+		end)
+	end)
+end
+
+return FighterArt

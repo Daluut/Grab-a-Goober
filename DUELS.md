@@ -22,7 +22,7 @@ progression, extra arenas or menus until this mode is finished.
 | `duels/shared/DuelConfig.lua` | ReplicatedStorage.Duels.DuelConfig: every number and asset id |
 | `duels/shared/Motion.lua` | animation state + facing rules every client agrees on |
 | `duels/server/` | ServerScriptService.Duels: `Main` (Net remote, Pick/Leave, slots + queue, bounds), `Arena` (colliders), `Rig` (fighter body) |
-| `duels/client/` | StarterPlayerScripts.Duels: `Main`, `Input`, `CameraRig`, `ArenaView`, `FighterView`, `Menu` (home, controls, character select, waiting, in-game MENU) |
+| `duels/client/` | StarterPlayerScripts.Duels: `Main`, `Input`, `CameraRig`, `ArenaView`, `FighterView`, `Menu` (screen router + wipes), `MainMenu`, `CharacterSelect`, `FighterArt` (portraits + menu animation), `UIKit` (pixel panels, icons, animation runner), `UISound` |
 
 ## Phases
 ### A — arena, character rendering, movement
@@ -44,3 +44,4 @@ progression, extra arenas or menus until this mode is finished.
 | A | Arena art + animated view, fighter rig, sprite rendering, movement, 64 automated checks |
 | A | Fighters switched to the user's own drawings: lifted pixel-for-pixel, animated by moving their pixels (101 checks) |
 | A+ | Home screen, controls list, arcade-style character select (animated bust, face grid, full-body stance), pick/queue/leave on the server; every fighter has their own stance, flowing tails, forward walk and guarded back-step (145 checks) |
+| A+ | Main menu (logo, 5 options with pixel icons, big animated fighter, parallax camera pan), 4x3 arcade character select (showcase transitions, info panel, locked slots), settings, credits, original UI sounds (tools/ui_sfx.py), MENU button moved under the top bar (186 checks) |

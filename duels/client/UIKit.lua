@@ -1,0 +1,160 @@
+--[[
+	UI KIT  (StarterPlayerScripts.Duels.UIKit)   - the shared look of every duel screen (UIEffects)
+	Hard-edged pixel panels (no rounded corners), the Press Start 2P pixel font, pixel icons drawn from small
+	bitmaps (one Frame per pixel, so they stay razor sharp at any size), and a tiny animation runner.
+
+	Kit.make(class, props, parent)          Kit.text(parent, props)      Kit.panel(parent, props)
+	Kit.icon(parent, name, color, props)    names: Fight Select Train Gear Credits Arrow Lock Back
+	Kit.anim(duration, fn(t), done)         t eases 0 -> 1 (out-cubic); returns a handle with :Cancel()
+	Kit.step(now)                           the menu router calls this every frame
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+
+local Kit = {}
+Kit.C = DuelConfig.Ui
+local C = Kit.C
+
+local okFace, PIXEL = pcall(function()
+	return Font.new("rbxasset://fonts/families/PressStart2P.json")
+end)
+
+function Kit.make(class, props, parent)
+	local o = Instance.new(class)
+	if o:IsA("GuiObject") then
+		o.BorderSizePixel = 0
+	end
+	for k, v in pairs(props) do
+		o[k] = v
+	end
+	o.Parent = parent
+	return o
+end
+
+function Kit.text(parent, props)
+	local t = Kit.make("TextLabel", { BackgroundTransparency = 1, TextColor3 = C.Paper, TextScaled = true, Font = Enum.Font.Arcade }, parent)
+	if okFace and PIXEL then
+		pcall(function()
+			t.FontFace = PIXEL
+		end)
+	end
+	for k, v in pairs(props) do
+		t[k] = v
+	end
+	return t
+end
+
+-- a panel: flat dark fill, a 2-px hard border and a 1-px light line inside the top edge (pixel bevel)
+function Kit.panel(parent, props)
+	local f = Kit.make("Frame", { BackgroundColor3 = C.Coal, BackgroundTransparency = 0.08 }, parent)
+	for k, v in pairs(props) do
+		f[k] = v
+	end
+	Kit.make("UIStroke", { Name = "Edge", Color = C.Ink, Thickness = 2 }, f)
+	Kit.make("Frame", { Name = "Bevel", BackgroundColor3 = C.Plum, Size = UDim2.new(1, -4, 0, 2), Position = UDim2.fromOffset(2, 2) }, f)
+	return f
+end
+
+-- 7 x 7 pixel icons ("#" = filled)
+Kit.Icons = {
+	Fight = { ".###...", "#####..", "######.", "######.", ".#####.", "..###..", "..###.." },
+	Select = { "##.##.#", "##.##.#", ".......", "##.##.#", "##.##.#", ".......", "##.##.#" },
+	Train = { ".#####.", "#.....#", "#.###.#", "#.#.#.#", "#.###.#", "#.....#", ".#####." },
+	Gear = { "..#.#..", ".#####.", "##...##", ".#...#.", "##...##", ".#####.", "..#.#.." },
+	Credits = { "...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", "##...##" },
+	Arrow = { "#......", "###....", "#####..", "#######", "#####..", "###....", "#......" },
+	Lock = { "..###..", ".#...#.", ".#...#.", "#######", "###.###", "###.###", "#######" },
+	Back = { "...#...", "..##...", ".######", "#######", ".######", "..##...", "...#..." },
+}
+
+function Kit.icon(parent, name, color, props)
+	local bmp = Kit.Icons[name]
+	local box = Kit.make("Frame", { Name = "Icon", BackgroundTransparency = 1 }, parent)
+	for k, v in pairs(props or {}) do
+		box[k] = v
+	end
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, box)
+	for y, row in ipairs(bmp) do
+		for x = 1, #row do
+			if row:sub(x, x) == "#" then
+				Kit.make("Frame", {
+					Name = "Px",
+					BackgroundColor3 = color,
+					Position = UDim2.fromScale((x - 1) / 7, (y - 1) / 7),
+					Size = UDim2.fromScale(1 / 7 + 0.002, 1 / 7 + 0.002),
+				}, box)
+			end
+		end
+	end
+	return box
+end
+
+function Kit.tint(iconBox, color)
+	for _, px in ipairs(iconBox:GetChildren()) do
+		if px:IsA("Frame") then
+			px.BackgroundColor3 = color
+		end
+	end
+end
+
+-- ANIMATION RUNNER --------------------------------------------------------------------------------------
+local running = {}
+local function outCubic(t)
+	return 1 - (1 - t) ^ 3
+end
+
+function Kit.anim(duration, fn, done)
+	local h = { T0 = os.clock(), D = math.max(duration, 1e-3), Fn = fn, Done = done }
+	function h:Cancel()
+		self.Dead = true
+	end
+	table.insert(running, h)
+	fn(0)
+	return h
+end
+
+function Kit.step(now)
+	for i = #running, 1, -1 do
+		local h = running[i]
+		if h.Dead then
+			table.remove(running, i)
+		else
+			local t = math.clamp((now - h.T0) / h.D, 0, 1)
+			h.Fn(outCubic(t))
+			if t >= 1 then
+				table.remove(running, i)
+				if h.Done then
+					h.Done()
+				end
+			end
+		end
+	end
+end
+
+-- a cluster of square pixel particles rising around a fighter (aura). Returns an object with :Step and :SetColor
+function Kit.aura(parent, color, count)
+	local a = { Bits = {}, Color = color }
+	local rng = Random.new(7)
+	for i = 1, count or 18 do
+		local b = Kit.make("Frame", { Name = "AuraPx", BackgroundColor3 = color, Size = UDim2.fromScale(0.018, 0.012), ZIndex = 2 }, parent)
+		table.insert(a.Bits, { F = b, X = rng:NextNumber(0.15, 0.85), Speed = rng:NextNumber(0.08, 0.2), Phase = rng:NextNumber(0, 1), Wob = rng:NextNumber(0, 6) })
+	end
+	function a:SetColor(c)
+		self.Color = c
+		for _, b in ipairs(self.Bits) do
+			b.F.BackgroundColor3 = c
+		end
+	end
+	function a:Step(now)
+		for _, b in ipairs(self.Bits) do
+			local p = (b.Phase + now * b.Speed) % 1 -- 0 at the feet, 1 above the head
+			local x = b.X + math.sin(now * 1.3 + b.Wob) * 0.02
+			-- snap to a coarse grid so they move in pixel steps
+			b.F.Position = UDim2.fromScale(math.floor(x * 120) / 120, math.floor((0.95 - p * 0.9) * 120) / 120)
+			b.F.BackgroundTransparency = 0.25 + 0.75 * p
+		end
+	end
+	return a
+end
+
+return Kit
