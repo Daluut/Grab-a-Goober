@@ -115,7 +115,7 @@ function Sparring.Step(model, opponent, dt)
 	else
 		b.Rose = false
 	end
-	hum.WalkSpeed = DuelConfig.Move.WalkSpeed
+	hum.WalkSpeed = DuelConfig.Move.WalkSpeed * DuelConfig.StatMul(model:GetAttribute("FighterId"), "Speed")
 	local oroot = opponent and opponent:FindFirstChild("HumanoidRootPart")
 	if not oroot or (opponent:GetAttribute("Health") or 0) <= 0 then
 		hum:Move(Vector3.zero, false)

@@ -1623,6 +1623,32 @@ end
 for _, r in ipairs(DuelConfig.Roster) do
 	r.Bio = r.Lore
 end
+
+-- STATS (1-5, every fighter's add up to 12) and how hard they are to play. They are real: each point away
+-- from 3 is StatStep more or less: Power = damage dealt, Defence = damage taken (less), Speed = walk speed,
+-- Technique = ultimate meter gained from hits.
+DuelConfig.StatNames = { "Power", "Speed", "Defence", "Technique" }
+DuelConfig.StatStep = 0.06
+local STATS = { -- Power, Speed, Defence, Technique, Difficulty
+	KAZE = { 3, 4, 2, 3, "Medium" }, VOLT = { 3, 3, 3, 3, "Easy" }, GANTO = { 4, 2, 4, 2, "Easy" },
+	ODO = { 2, 3, 3, 4, "Hard" }, BRAKKA = { 5, 2, 3, 2, "Medium" }, SEIRYU = { 3, 3, 3, 3, "Hard" },
+	MARLO = { 3, 4, 2, 3, "Easy" }, NYX = { 2, 4, 2, 4, "Hard" }, HAYATE = { 4, 3, 3, 2, "Medium" },
+	LIN = { 2, 3, 3, 4, "Medium" }, TINK = { 4, 2, 3, 3, "Medium" }, AUREL = { 4, 3, 3, 2, "Easy" },
+	PIP = { 2, 5, 2, 3, "Hard" }, GRIMHOLD = { 5, 1, 4, 2, "Medium" }, TESSHIN = { 4, 3, 2, 3, "Hard" },
+	KAGE = { 3, 5, 1, 3, "Hard" }, VESPER = { 3, 3, 2, 4, "Medium" },
+}
+for _, r in ipairs(DuelConfig.Roster) do
+	local t = STATS[r.Name] or { 3, 3, 3, 3, "Medium" }
+	r.Stats = { Power = t[1], Speed = t[2], Defence = t[3], Technique = t[4] }
+	r.Difficulty = t[5]
+end
+
+-- the multiplier a fighter's stat gives (1 at 3 points)
+function DuelConfig.StatMul(fighterId, stat)
+	local r = DuelConfig.Roster[fighterId or 0]
+	local v = r and r.Stats and r.Stats[stat] or 3
+	return 1 + (v - 3) * DuelConfig.StatStep
+end
 DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as locked
 DuelConfig.RosterCols = 6
 
@@ -2424,7 +2450,8 @@ local function land(attacker, victim, face, info)
 			end
 		end
 		local scale = math.max(C.MinScale, C.ComboScale ^ (as.Combo - 1))
-		local dmg = math.max(1, math.floor(info.Damage * scale + 0.5))
+		local stat = DuelConfig.StatMul(attacker:GetAttribute("FighterId"), "Power") / DuelConfig.StatMul(victim:GetAttribute("FighterId"), "Defence")
+		local dmg = math.max(1, math.floor(info.Damage * scale * stat + 0.5))
 		hp = math.max(hp - dmg, 0)
 		victim:SetAttribute("Health", hp)
 		victim:SetAttribute("LastDamage", dmg)
@@ -2433,7 +2460,7 @@ local function land(attacker, victim, face, info)
 		attacker:SetAttribute("ComboDamage", as.ComboDamage)
 		attacker:SetAttribute("ComboAt", DuelConfig.Now())
 		attacker:SetAttribute("HitConfirmAt", DuelConfig.Now())
-		addMeter(attacker, info.Meter or 6)
+		addMeter(attacker, (info.Meter or 6) * DuelConfig.StatMul(attacker:GetAttribute("FighterId"), "Technique"))
 		addMeter(victim, C.MeterOnHurt)
 		if info.Launcher then
 			as.Busy = math.min(as.Busy, now + 0.12) -- free to jump after them
@@ -3708,7 +3735,7 @@ function Sparring.Step(model, opponent, dt)
 	else
 		b.Rose = false
 	end
-	hum.WalkSpeed = DuelConfig.Move.WalkSpeed
+	hum.WalkSpeed = DuelConfig.Move.WalkSpeed * DuelConfig.StatMul(model:GetAttribute("FighterId"), "Speed")
 	local oroot = opponent and opponent:FindFirstChild("HumanoidRootPart")
 	if not oroot or (opponent:GetAttribute("Health") or 0) <= 0 then
 		hum:Move(Vector3.zero, false)
@@ -4140,6 +4167,7 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local Input = require(script.Parent:WaitForChild("Input"))
 
 local CharacterSelect = {}
 local C = Kit.C
@@ -4272,27 +4300,46 @@ function CharacterSelect.Build(router, stage)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, self.Name)
 	self.TitleText = Kit.text(info, { Name = "FighterTitle", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.24), Size = UDim2.fromScale(0.88, 0.06) })
 	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.06, 0.34), Size = UDim2.fromScale(0.88, 0.012) }, info)
-	Kit.text(info, { Name = "StyleKey", Text = "STYLE", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.39), Size = UDim2.fromScale(0.4, 0.045) })
-	self.Style = Kit.text(info, { Name = "FighterStyle", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.45), Size = UDim2.fromScale(0.88, 0.05) })
-	self.Bio = Kit.text(info, { Name = "FighterBio", Text = "", TextColor3 = C.Paper, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromScale(0.06, 0.53), Size = UDim2.fromScale(0.88, 0.17) })
-	Kit.make("UITextSizeConstraint", { MaxTextSize = 16 }, self.Bio)
+	-- STYLE and DIFFICULTY
+	Kit.text(info, { Name = "StyleKey", Text = "STYLE", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.285), Size = UDim2.fromScale(0.4, 0.035) })
+	self.Style = Kit.text(info, { Name = "FighterStyle", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.325), Size = UDim2.fromScale(0.5, 0.038) })
+	Kit.text(info, { Name = "DifficultyKey", Text = "DIFFICULTY", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.54, 0.285), Size = UDim2.fromScale(0.4, 0.035) })
+	self.Difficulty = Kit.text(info, { Name = "FighterDifficulty", Text = "", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.54, 0.325), Size = UDim2.fromScale(0.4, 0.038) })
+	-- STATS: five pips each (they are real: see DuelConfig.StatMul)
+	self.StatPips = {}
+	for i, stat in ipairs(DuelConfig.StatNames) do
+		local y = 0.385 + (i - 1) * 0.042
+		Kit.text(info, { Name = "Stat" .. stat, Text = stat:upper(), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, y), Size = UDim2.fromScale(0.36, 0.03) })
+		local pips = {}
+		for k = 1, 5 do
+			pips[k] = Kit.make("Frame", { Name = "Pip" .. stat .. k, BackgroundColor3 = C.Coal, BorderSizePixel = 0, Position = UDim2.fromScale(0.46 + (k - 1) * 0.097, y + 0.004), Size = UDim2.fromScale(0.085, 0.024) }, info)
+		end
+		self.StatPips[stat] = pips
+	end
+	-- CHARACTER LORE
+	Kit.make("Frame", { Name = "Rule2", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.06, 0.56), Size = UDim2.fromScale(0.88, 0.006) }, info)
+	Kit.text(info, { Name = "LoreKey", Text = "CHARACTER LORE", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.575), Size = UDim2.fromScale(0.6, 0.035) })
+	self.Bio = Kit.text(info, { Name = "FighterBio", Text = "", TextColor3 = C.Paper, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromScale(0.06, 0.615), Size = UDim2.fromScale(0.88, 0.17) })
+	Kit.make("UITextSizeConstraint", { MaxTextSize = 13 }, self.Bio)
 	self.InfoEdge = Kit.make("Frame", { Name = "AccentEdge", BackgroundColor3 = C.Red, BorderSizePixel = 0, Size = UDim2.fromScale(0.018, 1) }, info)
-	-- MOVES: the real numbers every fighter fights with (fighters get their own in a later update)
-	local CB = DuelConfig.Combat
-	Kit.make("Frame", { Name = "Rule2", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.06, 0.73), Size = UDim2.fromScale(0.88, 0.008) }, info)
-	Kit.text(info, { Name = "MovesKey", Text = "MOVES", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.76), Size = UDim2.fromScale(0.4, 0.04) })
-	local moves = {
-		{ "J", "ATTACK", CB.Attack.Damage .. " DMG" },
-		{ "K", "BLOCK", "TAKE " .. math.floor(CB.Block.Chip * 100 + 0.5) .. "%" },
-		{ "L", "DODGE", "DASH + I-FRAMES" },
-	}
-	for i, m in ipairs(moves) do
-		local y = 0.815 + (i - 1) * 0.055
-		local key = Kit.make("Frame", { Name = "Key" .. m[2], BackgroundColor3 = C.Coal, Position = UDim2.fromScale(0.06, y), Size = UDim2.fromScale(0.08, 0.045) }, info)
-		Kit.make("UIStroke", { Color = C.Paper, Thickness = 1 }, key)
-		Kit.text(key, { Text = m[1], Position = UDim2.fromScale(0.15, 0.15), Size = UDim2.fromScale(0.7, 0.7) })
-		Kit.text(info, { Name = "Move" .. m[2], Text = m[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.18, y + 0.008), Size = UDim2.fromScale(0.36, 0.03) })
-		Kit.text(info, { Name = "Value" .. m[2], Text = m[3], TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.5, y + 0.008), Size = UDim2.fromScale(0.44, 0.03) })
+	-- ABILITIES: two abilities and the ultimate, with the player's keys; the showcase previews each in turn
+	Kit.make("Frame", { Name = "Rule3", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.06, 0.795), Size = UDim2.fromScale(0.88, 0.006) }, info)
+	self.AbilityRows = {}
+	for i, act in ipairs({ "Ability1", "Ability2", "Ultimate" }) do
+		local y = 0.81 + (i - 1) * 0.06
+		local row = Kit.make("TextButton", { Name = "Ability" .. i, Text = "", AutoButtonColor = false, BackgroundColor3 = C.Plum, BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromScale(0.04, y), Size = UDim2.fromScale(0.92, 0.054) }, info)
+		local key = Kit.make("Frame", { Name = "Key", BackgroundColor3 = C.Coal, Position = UDim2.fromScale(0.02, 0.1), Size = UDim2.fromScale(0.1, 0.8) }, row)
+		Kit.make("UIStroke", { Color = i == 3 and C.Gold or C.Paper, Thickness = 1 }, key)
+		local kl = Kit.text(key, { Name = "Label", Text = "", Position = UDim2.fromScale(0.1, 0.15), Size = UDim2.fromScale(0.8, 0.7) })
+		local icon = Kit.icon(row, "Star", i == 3 and C.Gold or C.Cyan, { Name = "Icon", Position = UDim2.fromScale(0.15, 0.15), Size = UDim2.fromScale(0.07, 0.7) })
+		local name = Kit.text(row, { Name = "AbilityName", Text = "", TextColor3 = i == 3 and C.Gold or C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.25, 0.2), Size = UDim2.fromScale(0.73, 0.6) })
+		self.AbilityRows[i] = { Row = row, Key = kl, Icon = icon, Name = name, Action = act }
+		row.MouseEnter:Connect(function()
+			self:Preview(i)
+		end)
+		row.Activated:Connect(function()
+			self:Preview(i)
+		end)
 	end
 	self.Info = info
 
@@ -4351,7 +4398,25 @@ function CharacterSelect.Build(router, stage)
 		self.Name.TextColor3 = accent
 		self.TitleText.Text = r and r.Title:upper() or "LOCKED"
 		self.Style.Text = r and r.Style or "-"
-		self.Bio.Text = r and r.Bio or "This fighter is still being drawn. They join in a roster update."
+		self.Bio.Text = r and r.Lore or "This fighter is still being drawn. They join in a roster update."
+		self.Difficulty.Text = r and r.Difficulty:upper() or "-"
+		self.Difficulty.TextColor3 = r and (r.Difficulty == "Hard" and C.Red or (r.Difficulty == "Easy" and C.Cyan or C.Gold)) or C.Dim
+		for stat, pips in pairs(self.StatPips) do
+			local v = r and r.Stats[stat] or 0
+			for k, pip in ipairs(pips) do
+				pip.BackgroundColor3 = k <= v and accent or C.Coal
+			end
+		end
+		local ICONS = { Dash = "Dash", Wave = "Wave", Rise = "Rise" }
+		for i, row in ipairs(self.AbilityRows) do
+			row.Key.Text = Input.Label(row.Action)
+			row.Kind = r and (i == 1 and r.Kit.S1 or (i == 2 and r.Kit.S2 or "Ult")) or nil
+			row.Name.Text = r and (i == 1 and r.Kit.S1Name or (i == 2 and r.Kit.S2Name or r.Kit.Ult)) or "-"
+			local pos, size = row.Icon.Position, row.Icon.Size
+			row.Icon:Destroy()
+			row.Icon = Kit.icon(row.Row, ICONS[row.Kind] or "Star", i == 3 and C.Gold or C.Cyan, { Name = "Icon", Position = pos, Size = size })
+		end
+		self.PreviewAt, self.PreviewSlot = os.clock(), 0
 		-- the old fighter slides out as a ghost, the new one slides in
 		local had = self.Fighter.Label.Visible
 		if had and not instant then
@@ -4440,6 +4505,20 @@ function CharacterSelect.Build(router, stage)
 		self:SetCursor(r * COLS + c + 1)
 	end
 
+	-- the showcase fighter shows an ability: the row lights up and the fighter plays the move's animation
+	local PREVIEW = { Dash = { "dodge", "attack" }, Wave = { "attack" }, Rise = { "jump", "attack", "land" }, Ult = { "victory", "attack" } }
+	function self:Preview(i)
+		local row = self.AbilityRows[i]
+		if not row or not row.Kind or self.Locked then
+			return
+		end
+		self.PreviewSlot, self.PreviewAt = i, os.clock()
+		for k, rw in ipairs(self.AbilityRows) do
+			rw.Row.BackgroundTransparency = k == i and 0.35 or 1
+		end
+		FighterArt.Play(self.Fighter, table.unpack(PREVIEW[row.Kind]))
+	end
+
 	function self:Confirm()
 		if router.Current ~= "Select" or self.Locked then
 			return
@@ -4459,7 +4538,7 @@ function CharacterSelect.Build(router, stage)
 		Kit.anim(0.4, function(k)
 			t.Flash.BackgroundTransparency = 0.1 + 0.9 * k
 		end)
-		FighterArt.Play(self.Fighter, "jump", "land")
+		FighterArt.Play(self.Fighter, "victory") -- the winning pose
 		Kit.anim(0.45, function(k) -- the intro hop
 			self.Fighter.Label.Position = UDim2.fromScale(0.5, 0.92 - 0.08 * math.sin(k * math.pi))
 		end)
@@ -4514,6 +4593,11 @@ function CharacterSelect.Build(router, stage)
 
 	function self:Step(now)
 		self.Aura:Step(now)
+		-- every few seconds the next ability is previewed
+		if not self.Locked and os.clock() - (self.PreviewAt or 0) > 2.6 then
+			self:Preview((self.PreviewSlot or 0) % 3 + 1)
+			self.PreviewAt = os.clock()
+		end
 		-- the cursor border pulses in two hard steps
 		local t = self.Tiles[self.Cursor]
 		if t and not self.Locked then
@@ -6333,7 +6417,7 @@ local function fight(char, root, hum, now, grounded)
 		drive(hum, root, knock.Vx * (knock.Until - now) / knock.Stun)
 		return true
 	end
-	hum.WalkSpeed = M.WalkSpeed
+	hum.WalkSpeed = M.WalkSpeed * DuelConfig.StatMul(char:GetAttribute("FighterId"), "Speed")
 	-- the match holds everyone still for the versus screen, "ROUND n" and the results
 	if act == "ko" or act == "victory" or MatchScreens.Locked() then
 		hum:Move(Vector3.zero, false)
@@ -6445,7 +6529,7 @@ local function fight(char, root, hum, now, grounded)
 		return true
 	end
 	if Input.Running() then
-		hum.WalkSpeed = CB.RunSpeed
+		hum.WalkSpeed = CB.RunSpeed * DuelConfig.StatMul(char:GetAttribute("FighterId"), "Speed")
 	end
 	return false
 end
@@ -7551,7 +7635,7 @@ function Sim:land(att, def, m, dmg, final)
 		return
 	end
 	-- odds: the favourite hits a little harder; combos scale down
-	local k = (0.8 + 0.4 * att.Skill) * math.max(CB.MinScale or 0.4, (CB.ComboScale or 0.9) ^ att.Combo)
+	local k = DuelConfig.StatMul(att.N, "Power") / DuelConfig.StatMul(def.N, "Defence") * (0.8 + 0.4 * att.Skill) * math.max(CB.MinScale or 0.4, (CB.ComboScale or 0.9) ^ att.Combo)
 	def.Hp = math.max(0, def.Hp - dmg * k * 0.95)
 	att.Combo += 1
 	att.LastHit = self.T
@@ -9456,7 +9540,18 @@ check(not ss.Showcase.Ghost.Visible and ss.Showcase.Fighter.ImageTransparency ==
 check(ss.Info.NameClip.FighterName.Text == DuelConfig.Roster[2].Name and ss.Info.FighterStyle.Text == DuelConfig.Roster[2].Style, "info panel follows the cursor")
 check(ss.Info.NameClip.Size.X.Scale > 0.8, "name wipes into view")
 check(ss.Showcase.BigName.Text == DuelConfig.Roster[2].Name and ss.Band.BackgroundColor3 == DuelConfig.Roster[2].Accent, "stage takes the fighter's name and colour")
-check(ss.Info.ValueATTACK.Text == DuelConfig.Combat.Attack.Damage .. " DMG" and ss.Info:FindFirstChild("StatsNote") == nil, "info panel shows the real move numbers")
+local r2 = DuelConfig.Roster[2]
+check(ss.Info.FighterDifficulty.Text == r2.Difficulty:upper() and ss.Info.LoreKey.Text == "CHARACTER LORE" and ss.Info.FighterBio.Text == r2.Lore, "difficulty and CHARACTER LORE")
+check(ss.Info["PipPower" .. r2.Stats.Power].BackgroundColor3 == r2.Accent and (r2.Stats.Power == 5 or ss.Info["PipPower" .. (r2.Stats.Power + 1)].BackgroundColor3 ~= r2.Accent), "stat pips")
+check(ss.Info.Ability1.AbilityName.Text == r2.Kit.S1Name and ss.Info.Ability3.AbilityName.Text == r2.Kit.Ult and ss.Info.Ability1.Key.Label.Text == "U", "ability and ultimate previews with the player's keys")
+ss.Info.Ability2.Activated:Fire()
+E.__STEP(0.05)
+check(ss.Info.Ability2.BackgroundTransparency < 1 and sel.PreviewSlot == 2, "choosing an ability previews it")
+local tot = 0
+for _, st in ipairs(DuelConfig.StatNames) do
+	tot += DuelConfig.Roster[5].Stats[st]
+end
+check(tot == 12 and DuelConfig.StatMul(5, "Power") > 1 and DuelConfig.StatMul(2, "Power") == 1, "stats are balanced (12 points) and real")
 check(ss.Grid.Tile2.UIScale.Scale > 1.05 and ss.Grid.Tile1.UIScale.Scale < 1.01, "the highlighted tile pops forward")
 check(ss.Header.Mode.Text == "CHOOSE YOUR MAIN", "header says what you are picking for")
 sel:OnKey(E.Enum.KeyCode.Down)

@@ -151,7 +151,7 @@ DuelConfig.Camera = {
 
 -- The roster, in DuelSheet.Fighters order (the user's own character drawings, cut by tools/cut_roster.py).
 -- Title, Style and Bio fill the select screen's info panel; Accent tints their portrait frame, aura and name.
--- Every fighter moves the same until combat (Phase B) gives them their own numbers, so no stat bars yet.
+-- Stats and Difficulty (further down) fill the stat pips; the stats change real combat numbers.
 -- Slots past the drawn fighters are shown locked until their art exists.
 local function rgb(r, g, b)
 	return Color3.fromRGB(r, g, b)
@@ -246,6 +246,32 @@ end
 -- the line under each fighter's name on the select screen
 for _, r in ipairs(DuelConfig.Roster) do
 	r.Bio = r.Lore
+end
+
+-- STATS (1-5, every fighter's add up to 12) and how hard they are to play. They are real: each point away
+-- from 3 is StatStep more or less: Power = damage dealt, Defence = damage taken (less), Speed = walk speed,
+-- Technique = ultimate meter gained from hits.
+DuelConfig.StatNames = { "Power", "Speed", "Defence", "Technique" }
+DuelConfig.StatStep = 0.06
+local STATS = { -- Power, Speed, Defence, Technique, Difficulty
+	KAZE = { 3, 4, 2, 3, "Medium" }, VOLT = { 3, 3, 3, 3, "Easy" }, GANTO = { 4, 2, 4, 2, "Easy" },
+	ODO = { 2, 3, 3, 4, "Hard" }, BRAKKA = { 5, 2, 3, 2, "Medium" }, SEIRYU = { 3, 3, 3, 3, "Hard" },
+	MARLO = { 3, 4, 2, 3, "Easy" }, NYX = { 2, 4, 2, 4, "Hard" }, HAYATE = { 4, 3, 3, 2, "Medium" },
+	LIN = { 2, 3, 3, 4, "Medium" }, TINK = { 4, 2, 3, 3, "Medium" }, AUREL = { 4, 3, 3, 2, "Easy" },
+	PIP = { 2, 5, 2, 3, "Hard" }, GRIMHOLD = { 5, 1, 4, 2, "Medium" }, TESSHIN = { 4, 3, 2, 3, "Hard" },
+	KAGE = { 3, 5, 1, 3, "Hard" }, VESPER = { 3, 3, 2, 4, "Medium" },
+}
+for _, r in ipairs(DuelConfig.Roster) do
+	local t = STATS[r.Name] or { 3, 3, 3, 3, "Medium" }
+	r.Stats = { Power = t[1], Speed = t[2], Defence = t[3], Technique = t[4] }
+	r.Difficulty = t[5]
+end
+
+-- the multiplier a fighter's stat gives (1 at 3 points)
+function DuelConfig.StatMul(fighterId, stat)
+	local r = DuelConfig.Roster[fighterId or 0]
+	local v = r and r.Stats and r.Stats[stat] or 3
+	return 1 + (v - 3) * DuelConfig.StatStep
 end
 DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as locked
 DuelConfig.RosterCols = 6

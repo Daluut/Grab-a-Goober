@@ -121,7 +121,7 @@ function Sim:land(att, def, m, dmg, final)
 		return
 	end
 	-- odds: the favourite hits a little harder; combos scale down
-	local k = (0.8 + 0.4 * att.Skill) * math.max(CB.MinScale or 0.4, (CB.ComboScale or 0.9) ^ att.Combo)
+	local k = DuelConfig.StatMul(att.N, "Power") / DuelConfig.StatMul(def.N, "Defence") * (0.8 + 0.4 * att.Skill) * math.max(CB.MinScale or 0.4, (CB.ComboScale or 0.9) ^ att.Combo)
 	def.Hp = math.max(0, def.Hp - dmg * k * 0.95)
 	att.Combo += 1
 	att.LastHit = self.T

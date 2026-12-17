@@ -23,6 +23,7 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local Input = require(script.Parent:WaitForChild("Input"))
 
 local CharacterSelect = {}
 local C = Kit.C
@@ -155,27 +156,46 @@ function CharacterSelect.Build(router, stage)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, self.Name)
 	self.TitleText = Kit.text(info, { Name = "FighterTitle", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.24), Size = UDim2.fromScale(0.88, 0.06) })
 	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.06, 0.34), Size = UDim2.fromScale(0.88, 0.012) }, info)
-	Kit.text(info, { Name = "StyleKey", Text = "STYLE", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.39), Size = UDim2.fromScale(0.4, 0.045) })
-	self.Style = Kit.text(info, { Name = "FighterStyle", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.45), Size = UDim2.fromScale(0.88, 0.05) })
-	self.Bio = Kit.text(info, { Name = "FighterBio", Text = "", TextColor3 = C.Paper, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromScale(0.06, 0.53), Size = UDim2.fromScale(0.88, 0.17) })
-	Kit.make("UITextSizeConstraint", { MaxTextSize = 16 }, self.Bio)
+	-- STYLE and DIFFICULTY
+	Kit.text(info, { Name = "StyleKey", Text = "STYLE", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.285), Size = UDim2.fromScale(0.4, 0.035) })
+	self.Style = Kit.text(info, { Name = "FighterStyle", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.325), Size = UDim2.fromScale(0.5, 0.038) })
+	Kit.text(info, { Name = "DifficultyKey", Text = "DIFFICULTY", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.54, 0.285), Size = UDim2.fromScale(0.4, 0.035) })
+	self.Difficulty = Kit.text(info, { Name = "FighterDifficulty", Text = "", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.54, 0.325), Size = UDim2.fromScale(0.4, 0.038) })
+	-- STATS: five pips each (they are real: see DuelConfig.StatMul)
+	self.StatPips = {}
+	for i, stat in ipairs(DuelConfig.StatNames) do
+		local y = 0.385 + (i - 1) * 0.042
+		Kit.text(info, { Name = "Stat" .. stat, Text = stat:upper(), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, y), Size = UDim2.fromScale(0.36, 0.03) })
+		local pips = {}
+		for k = 1, 5 do
+			pips[k] = Kit.make("Frame", { Name = "Pip" .. stat .. k, BackgroundColor3 = C.Coal, BorderSizePixel = 0, Position = UDim2.fromScale(0.46 + (k - 1) * 0.097, y + 0.004), Size = UDim2.fromScale(0.085, 0.024) }, info)
+		end
+		self.StatPips[stat] = pips
+	end
+	-- CHARACTER LORE
+	Kit.make("Frame", { Name = "Rule2", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.06, 0.56), Size = UDim2.fromScale(0.88, 0.006) }, info)
+	Kit.text(info, { Name = "LoreKey", Text = "CHARACTER LORE", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.575), Size = UDim2.fromScale(0.6, 0.035) })
+	self.Bio = Kit.text(info, { Name = "FighterBio", Text = "", TextColor3 = C.Paper, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromScale(0.06, 0.615), Size = UDim2.fromScale(0.88, 0.17) })
+	Kit.make("UITextSizeConstraint", { MaxTextSize = 13 }, self.Bio)
 	self.InfoEdge = Kit.make("Frame", { Name = "AccentEdge", BackgroundColor3 = C.Red, BorderSizePixel = 0, Size = UDim2.fromScale(0.018, 1) }, info)
-	-- MOVES: the real numbers every fighter fights with (fighters get their own in a later update)
-	local CB = DuelConfig.Combat
-	Kit.make("Frame", { Name = "Rule2", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.06, 0.73), Size = UDim2.fromScale(0.88, 0.008) }, info)
-	Kit.text(info, { Name = "MovesKey", Text = "MOVES", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.76), Size = UDim2.fromScale(0.4, 0.04) })
-	local moves = {
-		{ "J", "ATTACK", CB.Attack.Damage .. " DMG" },
-		{ "K", "BLOCK", "TAKE " .. math.floor(CB.Block.Chip * 100 + 0.5) .. "%" },
-		{ "L", "DODGE", "DASH + I-FRAMES" },
-	}
-	for i, m in ipairs(moves) do
-		local y = 0.815 + (i - 1) * 0.055
-		local key = Kit.make("Frame", { Name = "Key" .. m[2], BackgroundColor3 = C.Coal, Position = UDim2.fromScale(0.06, y), Size = UDim2.fromScale(0.08, 0.045) }, info)
-		Kit.make("UIStroke", { Color = C.Paper, Thickness = 1 }, key)
-		Kit.text(key, { Text = m[1], Position = UDim2.fromScale(0.15, 0.15), Size = UDim2.fromScale(0.7, 0.7) })
-		Kit.text(info, { Name = "Move" .. m[2], Text = m[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.18, y + 0.008), Size = UDim2.fromScale(0.36, 0.03) })
-		Kit.text(info, { Name = "Value" .. m[2], Text = m[3], TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.5, y + 0.008), Size = UDim2.fromScale(0.44, 0.03) })
+	-- ABILITIES: two abilities and the ultimate, with the player's keys; the showcase previews each in turn
+	Kit.make("Frame", { Name = "Rule3", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.06, 0.795), Size = UDim2.fromScale(0.88, 0.006) }, info)
+	self.AbilityRows = {}
+	for i, act in ipairs({ "Ability1", "Ability2", "Ultimate" }) do
+		local y = 0.81 + (i - 1) * 0.06
+		local row = Kit.make("TextButton", { Name = "Ability" .. i, Text = "", AutoButtonColor = false, BackgroundColor3 = C.Plum, BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromScale(0.04, y), Size = UDim2.fromScale(0.92, 0.054) }, info)
+		local key = Kit.make("Frame", { Name = "Key", BackgroundColor3 = C.Coal, Position = UDim2.fromScale(0.02, 0.1), Size = UDim2.fromScale(0.1, 0.8) }, row)
+		Kit.make("UIStroke", { Color = i == 3 and C.Gold or C.Paper, Thickness = 1 }, key)
+		local kl = Kit.text(key, { Name = "Label", Text = "", Position = UDim2.fromScale(0.1, 0.15), Size = UDim2.fromScale(0.8, 0.7) })
+		local icon = Kit.icon(row, "Star", i == 3 and C.Gold or C.Cyan, { Name = "Icon", Position = UDim2.fromScale(0.15, 0.15), Size = UDim2.fromScale(0.07, 0.7) })
+		local name = Kit.text(row, { Name = "AbilityName", Text = "", TextColor3 = i == 3 and C.Gold or C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.25, 0.2), Size = UDim2.fromScale(0.73, 0.6) })
+		self.AbilityRows[i] = { Row = row, Key = kl, Icon = icon, Name = name, Action = act }
+		row.MouseEnter:Connect(function()
+			self:Preview(i)
+		end)
+		row.Activated:Connect(function()
+			self:Preview(i)
+		end)
 	end
 	self.Info = info
 
@@ -234,7 +254,25 @@ function CharacterSelect.Build(router, stage)
 		self.Name.TextColor3 = accent
 		self.TitleText.Text = r and r.Title:upper() or "LOCKED"
 		self.Style.Text = r and r.Style or "-"
-		self.Bio.Text = r and r.Bio or "This fighter is still being drawn. They join in a roster update."
+		self.Bio.Text = r and r.Lore or "This fighter is still being drawn. They join in a roster update."
+		self.Difficulty.Text = r and r.Difficulty:upper() or "-"
+		self.Difficulty.TextColor3 = r and (r.Difficulty == "Hard" and C.Red or (r.Difficulty == "Easy" and C.Cyan or C.Gold)) or C.Dim
+		for stat, pips in pairs(self.StatPips) do
+			local v = r and r.Stats[stat] or 0
+			for k, pip in ipairs(pips) do
+				pip.BackgroundColor3 = k <= v and accent or C.Coal
+			end
+		end
+		local ICONS = { Dash = "Dash", Wave = "Wave", Rise = "Rise" }
+		for i, row in ipairs(self.AbilityRows) do
+			row.Key.Text = Input.Label(row.Action)
+			row.Kind = r and (i == 1 and r.Kit.S1 or (i == 2 and r.Kit.S2 or "Ult")) or nil
+			row.Name.Text = r and (i == 1 and r.Kit.S1Name or (i == 2 and r.Kit.S2Name or r.Kit.Ult)) or "-"
+			local pos, size = row.Icon.Position, row.Icon.Size
+			row.Icon:Destroy()
+			row.Icon = Kit.icon(row.Row, ICONS[row.Kind] or "Star", i == 3 and C.Gold or C.Cyan, { Name = "Icon", Position = pos, Size = size })
+		end
+		self.PreviewAt, self.PreviewSlot = os.clock(), 0
 		-- the old fighter slides out as a ghost, the new one slides in
 		local had = self.Fighter.Label.Visible
 		if had and not instant then
@@ -323,6 +361,20 @@ function CharacterSelect.Build(router, stage)
 		self:SetCursor(r * COLS + c + 1)
 	end
 
+	-- the showcase fighter shows an ability: the row lights up and the fighter plays the move's animation
+	local PREVIEW = { Dash = { "dodge", "attack" }, Wave = { "attack" }, Rise = { "jump", "attack", "land" }, Ult = { "victory", "attack" } }
+	function self:Preview(i)
+		local row = self.AbilityRows[i]
+		if not row or not row.Kind or self.Locked then
+			return
+		end
+		self.PreviewSlot, self.PreviewAt = i, os.clock()
+		for k, rw in ipairs(self.AbilityRows) do
+			rw.Row.BackgroundTransparency = k == i and 0.35 or 1
+		end
+		FighterArt.Play(self.Fighter, table.unpack(PREVIEW[row.Kind]))
+	end
+
 	function self:Confirm()
 		if router.Current ~= "Select" or self.Locked then
 			return
@@ -342,7 +394,7 @@ function CharacterSelect.Build(router, stage)
 		Kit.anim(0.4, function(k)
 			t.Flash.BackgroundTransparency = 0.1 + 0.9 * k
 		end)
-		FighterArt.Play(self.Fighter, "jump", "land")
+		FighterArt.Play(self.Fighter, "victory") -- the winning pose
 		Kit.anim(0.45, function(k) -- the intro hop
 			self.Fighter.Label.Position = UDim2.fromScale(0.5, 0.92 - 0.08 * math.sin(k * math.pi))
 		end)
@@ -397,6 +449,11 @@ function CharacterSelect.Build(router, stage)
 
 	function self:Step(now)
 		self.Aura:Step(now)
+		-- every few seconds the next ability is previewed
+		if not self.Locked and os.clock() - (self.PreviewAt or 0) > 2.6 then
+			self:Preview((self.PreviewSlot or 0) % 3 + 1)
+			self.PreviewAt = os.clock()
+		end
 		-- the cursor border pulses in two hard steps
 		local t = self.Tiles[self.Cursor]
 		if t and not self.Locked then

@@ -172,7 +172,7 @@ local function fight(char, root, hum, now, grounded)
 		drive(hum, root, knock.Vx * (knock.Until - now) / knock.Stun)
 		return true
 	end
-	hum.WalkSpeed = M.WalkSpeed
+	hum.WalkSpeed = M.WalkSpeed * DuelConfig.StatMul(char:GetAttribute("FighterId"), "Speed")
 	-- the match holds everyone still for the versus screen, "ROUND n" and the results
 	if act == "ko" or act == "victory" or MatchScreens.Locked() then
 		hum:Move(Vector3.zero, false)
@@ -284,7 +284,7 @@ local function fight(char, root, hum, now, grounded)
 		return true
 	end
 	if Input.Running() then
-		hum.WalkSpeed = CB.RunSpeed
+		hum.WalkSpeed = CB.RunSpeed * DuelConfig.StatMul(char:GetAttribute("FighterId"), "Speed")
 	end
 	return false
 end

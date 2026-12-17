@@ -501,7 +501,18 @@ check(not ss.Showcase.Ghost.Visible and ss.Showcase.Fighter.ImageTransparency ==
 check(ss.Info.NameClip.FighterName.Text == DuelConfig.Roster[2].Name and ss.Info.FighterStyle.Text == DuelConfig.Roster[2].Style, "info panel follows the cursor")
 check(ss.Info.NameClip.Size.X.Scale > 0.8, "name wipes into view")
 check(ss.Showcase.BigName.Text == DuelConfig.Roster[2].Name and ss.Band.BackgroundColor3 == DuelConfig.Roster[2].Accent, "stage takes the fighter's name and colour")
-check(ss.Info.ValueATTACK.Text == DuelConfig.Combat.Attack.Damage .. " DMG" and ss.Info:FindFirstChild("StatsNote") == nil, "info panel shows the real move numbers")
+local r2 = DuelConfig.Roster[2]
+check(ss.Info.FighterDifficulty.Text == r2.Difficulty:upper() and ss.Info.LoreKey.Text == "CHARACTER LORE" and ss.Info.FighterBio.Text == r2.Lore, "difficulty and CHARACTER LORE")
+check(ss.Info["PipPower" .. r2.Stats.Power].BackgroundColor3 == r2.Accent and (r2.Stats.Power == 5 or ss.Info["PipPower" .. (r2.Stats.Power + 1)].BackgroundColor3 ~= r2.Accent), "stat pips")
+check(ss.Info.Ability1.AbilityName.Text == r2.Kit.S1Name and ss.Info.Ability3.AbilityName.Text == r2.Kit.Ult and ss.Info.Ability1.Key.Label.Text == "U", "ability and ultimate previews with the player's keys")
+ss.Info.Ability2.Activated:Fire()
+E.__STEP(0.05)
+check(ss.Info.Ability2.BackgroundTransparency < 1 and sel.PreviewSlot == 2, "choosing an ability previews it")
+local tot = 0
+for _, st in ipairs(DuelConfig.StatNames) do
+	tot += DuelConfig.Roster[5].Stats[st]
+end
+check(tot == 12 and DuelConfig.StatMul(5, "Power") > 1 and DuelConfig.StatMul(2, "Power") == 1, "stats are balanced (12 points) and real")
 check(ss.Grid.Tile2.UIScale.Scale > 1.05 and ss.Grid.Tile1.UIScale.Scale < 1.01, "the highlighted tile pops forward")
 check(ss.Header.Mode.Text == "CHOOSE YOUR MAIN", "header says what you are picking for")
 sel:OnKey(E.Enum.KeyCode.Down)

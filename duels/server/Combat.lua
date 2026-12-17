@@ -174,7 +174,8 @@ local function land(attacker, victim, face, info)
 			end
 		end
 		local scale = math.max(C.MinScale, C.ComboScale ^ (as.Combo - 1))
-		local dmg = math.max(1, math.floor(info.Damage * scale + 0.5))
+		local stat = DuelConfig.StatMul(attacker:GetAttribute("FighterId"), "Power") / DuelConfig.StatMul(victim:GetAttribute("FighterId"), "Defence")
+		local dmg = math.max(1, math.floor(info.Damage * scale * stat + 0.5))
 		hp = math.max(hp - dmg, 0)
 		victim:SetAttribute("Health", hp)
 		victim:SetAttribute("LastDamage", dmg)
@@ -183,7 +184,7 @@ local function land(attacker, victim, face, info)
 		attacker:SetAttribute("ComboDamage", as.ComboDamage)
 		attacker:SetAttribute("ComboAt", DuelConfig.Now())
 		attacker:SetAttribute("HitConfirmAt", DuelConfig.Now())
-		addMeter(attacker, info.Meter or 6)
+		addMeter(attacker, (info.Meter or 6) * DuelConfig.StatMul(attacker:GetAttribute("FighterId"), "Technique"))
 		addMeter(victim, C.MeterOnHurt)
 		if info.Launcher then
 			as.Busy = math.min(as.Busy, now + 0.12) -- free to jump after them
