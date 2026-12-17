@@ -348,7 +348,9 @@ DuelConfig.RosterCols = 6
 -- interface sounds (assets/duels/sfx/*.wav, made by tools/ui_sfx.py). 0 = not uploaded yet: silent
 DuelConfig.Sfx = { Hover = 0, Move = 0, Select = 0, Confirm = 0, Locked = 0, Wipe = 0, Back = 0,
 	-- fight sounds: assets/duels/audio/sfx/*.ogg from tools/duel_audio.py (hit_light -> HitLight, ...)
-	HitLight = 0, HitHeavy = 0, Block = 0, Swing = 0, Step = 0, Dash = 0, Jump = 0, Land = 0, Shot = 0, Ult = 0, Ko = 0, Round = 0, Fight = 0 }
+	HitLight = 0, HitHeavy = 0, Block = 0, Swing = 0, Step = 0, Dash = 0, Jump = 0, Land = 0, Shot = 0, Ult = 0, Ko = 0, Round = 0, Fight = 0,
+	-- defence: parry.ogg, guard_break.ogg, throw.ogg, tech.ogg, burst.ogg
+	Parry = 0, GuardBreak = 0, Throw = 0, Tech = 0, Burst = 0 }
 -- SHOP: coins are earned in matches (saved per player, ServerScriptService.Duels.Profile) and spent on
 -- cosmetics everyone sees: a BANNER (your colour on the versus and results screens) or a TITLE (a line under
 -- your name there). Robux products are in DuelConfig.Products below.
@@ -465,7 +467,9 @@ end
 DuelConfig.Arcade = { Stages = 6, Levels = { "Easy", "Easy", "Normal", "Normal", "Hard", "Hard" } }
 
 -- 8-bit music: assets/duels/audio/music/*.ogg from tools/duel_audio.py; 0 = not uploaded yet (silent)
-DuelConfig.Music = { Menu = 0, Battle = 0, Victory = 0 }
+-- music/*.ogg: menu, battle, victory, danger (the low-health heartbeat layer). A stage's own track goes in
+-- its Maps/<Id>.lua Music (0 = it plays Battle).
+DuelConfig.Music = { Menu = 0, Battle = 0, Victory = 0, Danger = 0 }
 
 -- interface colours (pixel UI)
 DuelConfig.Ui = {

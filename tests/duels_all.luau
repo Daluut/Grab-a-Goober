@@ -1804,7 +1804,9 @@ DuelConfig.RosterCols = 6
 -- interface sounds (assets/duels/sfx/*.wav, made by tools/ui_sfx.py). 0 = not uploaded yet: silent
 DuelConfig.Sfx = { Hover = 0, Move = 0, Select = 0, Confirm = 0, Locked = 0, Wipe = 0, Back = 0,
 	-- fight sounds: assets/duels/audio/sfx/*.ogg from tools/duel_audio.py (hit_light -> HitLight, ...)
-	HitLight = 0, HitHeavy = 0, Block = 0, Swing = 0, Step = 0, Dash = 0, Jump = 0, Land = 0, Shot = 0, Ult = 0, Ko = 0, Round = 0, Fight = 0 }
+	HitLight = 0, HitHeavy = 0, Block = 0, Swing = 0, Step = 0, Dash = 0, Jump = 0, Land = 0, Shot = 0, Ult = 0, Ko = 0, Round = 0, Fight = 0,
+	-- defence: parry.ogg, guard_break.ogg, throw.ogg, tech.ogg, burst.ogg
+	Parry = 0, GuardBreak = 0, Throw = 0, Tech = 0, Burst = 0 }
 -- SHOP: coins are earned in matches (saved per player, ServerScriptService.Duels.Profile) and spent on
 -- cosmetics everyone sees: a BANNER (your colour on the versus and results screens) or a TITLE (a line under
 -- your name there). Robux products are in DuelConfig.Products below.
@@ -1921,7 +1923,9 @@ end
 DuelConfig.Arcade = { Stages = 6, Levels = { "Easy", "Easy", "Normal", "Normal", "Hard", "Hard" } }
 
 -- 8-bit music: assets/duels/audio/music/*.ogg from tools/duel_audio.py; 0 = not uploaded yet (silent)
-DuelConfig.Music = { Menu = 0, Battle = 0, Victory = 0 }
+-- music/*.ogg: menu, battle, victory, danger (the low-health heartbeat layer). A stage's own track goes in
+-- its Maps/<Id>.lua Music (0 = it plays Battle).
+DuelConfig.Music = { Menu = 0, Battle = 0, Victory = 0, Danger = 0 }
 
 -- interface colours (pixel UI)
 DuelConfig.Ui = {
@@ -6626,7 +6630,8 @@ local store = SafeStore.new("DuelSettings_v1", { Version = 1 })
 local net
 local pending, lastWrite, cache, loaded = {}, {}, {}, {}
 
--- only what we understand survives: { Keys = {action = keyName}, Pad = {...}, Sfx = n, Music = n, ReduceMotion = bool }
+-- only what we understand survives: { Keys = {action = keyName}, Pad = {...}, Sfx = n, Music = n, Ui = n, Voice = n,
+-- ReduceMotion = bool }  (Ui and Voice are newer: a record without them keeps using its Sfx level for them)
 function Settings.Clean(t)
 	if type(t) ~= "table" then
 		return nil
@@ -6642,7 +6647,7 @@ function Settings.Clean(t)
 			end
 		end
 	end
-	for _, v in ipairs({ "Sfx", "Music" }) do
+	for _, v in ipairs({ "Sfx", "Music", "Ui", "Voice" }) do
 		if type(t[v]) == "number" and t[v] == t[v] then
 			out[v] = math.clamp(t[v], 0, 1)
 		end
@@ -8595,30 +8600,44 @@ return CombatHud
 	DUEL MUSIC  (StarterPlayerScripts.Duels.DuelMusic)   - MusicController
 	Picks the track for what is on screen and crossfades to it:
 	  Menu     every menu (main, select, settings, play, credits, waiting)
-	  Battle   in the arena (training, the tutorial, a match's rounds)
+	  Battle   in the arena (training, the tutorial, a match's rounds), unless the stage has its own track
+	           (Maps/<Id>.lua Music): then that one ("Map:<Id>")
 	  Victory  the results screen of a match (plays once, then silence until the rematch)
+	Under the battle track: the DANGER layer (a heartbeat, DuelConfig.Music.Danger) fades in while your own
+	fighter is under DangerAt health. While anyone's ultimate plays, the music dips to Duck of its volume.
 	The tracks are DuelConfig.Music ids (assets/duels/audio/music/*.ogg from tools/duel_audio.py). An id of 0
 	is not uploaded yet: that track stays silent, and DuelMusic.Missing() lists it for the settings screen.
 	DuelMusic.Step(screen, dt)   DuelMusic.Track (the wanted track's name)   DuelMusic.Volume (0..1)
+	DuelMusic.Ducked, DuelMusic.Danger (bools, what the last Step decided)
 ]]
 local RS = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Maps = require(RS.Duels:WaitForChild("Maps"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 
-local DuelMusic = { Track = nil, Volume = 0.5 }
+local DuelMusic = { Track = nil, Volume = 0.5, Duck = 0.35, DangerAt = 0.25, Ducked = false, Danger = false }
 local sounds = {}
 local FADE = 1.2
 
+local function idOf(name)
+	local map = name:match("^Map:(.+)$")
+	if map then
+		return tonumber(Maps.Get(map).Music) or 0
+	end
+	return tonumber(DuelConfig.Music[name]) or 0
+end
+
 local function sound(name)
-	local id = tonumber(DuelConfig.Music[name]) or 0
+	local id = idOf(name)
 	if id <= 0 then
 		return nil
 	end
 	local s = sounds[name]
 	if not s then
 		s = Instance.new("Sound")
-		s.Name = "Music" .. name
+		s.Name = "Music" .. name:gsub(":", "_")
 		s.SoundId = "rbxassetid://" .. id
 		s.Looped = name ~= "Victory"
 		s.Volume = 0
@@ -8630,7 +8649,7 @@ end
 
 function DuelMusic.Missing()
 	local out = {}
-	for _, k in ipairs({ "Menu", "Battle", "Victory" }) do
+	for _, k in ipairs({ "Menu", "Battle", "Victory", "Danger" }) do
 		if (tonumber(DuelConfig.Music[k]) or 0) <= 0 then
 			table.insert(out, k)
 		end
@@ -8646,7 +8665,30 @@ function DuelMusic.Want(screen)
 	if MatchLink.Get("DuelPhase") == "over" then
 		return "Victory"
 	end
+	local map = MatchLink.Get("MapId")
+	if map and (tonumber(Maps.Get(map).Music) or 0) > 0 then
+		return "Map:" .. Maps.Get(map).Id
+	end
 	return "Battle"
+end
+
+-- an ultimate on screen? my own fighter in danger?
+local function scene(screen)
+	local duck, danger = false, false
+	if screen ~= "Game" then
+		return duck, danger
+	end
+	local me = Players.LocalPlayer and Players.LocalPlayer.Character
+	for _, m in ipairs(MatchLink.Fighters()) do
+		if m:GetAttribute("Action") == "attack" and m:GetAttribute("Move") == "Ult" then
+			duck = true
+		end
+		if m == me then
+			local hp, max = m:GetAttribute("Health") or 1, m:GetAttribute("MaxHealth") or 1
+			danger = hp > 0 and hp / max < DuelMusic.DangerAt
+		end
+	end
+	return duck, danger and MatchLink.Get("DuelPhase") ~= "over"
 end
 
 function DuelMusic.Step(screen, dt)
@@ -8659,9 +8701,20 @@ function DuelMusic.Step(screen, dt)
 			s:Play()
 		end
 	end
+	local duck, danger = scene(screen)
+	DuelMusic.Ducked, DuelMusic.Danger = duck, danger
+	local d = danger and sound("Danger")
+	if d and not d.IsPlaying then
+		d:Play()
+	end
 	local k = math.clamp((dt or 0) / FADE, 0, 1)
 	for name, s in pairs(sounds) do
-		local target = name == DuelMusic.Track and DuelMusic.Volume * 0.6 or 0
+		local target = 0
+		if name == DuelMusic.Track then
+			target = DuelMusic.Volume * 0.6 * (duck and DuelMusic.Duck or 1)
+		elseif name == "Danger" and danger then
+			target = DuelMusic.Volume * 0.5
+		end
 		s.Volume += (target - s.Volume) * math.min(1, k * 4)
 		if target == 0 and s.Volume < 0.01 and s.IsPlaying then
 			s:Stop()
@@ -9581,13 +9634,30 @@ local function rootPos(model)
 	return r and r.Position
 end
 
+-- defence moments (attribute on the fighter it happened to / by): sound, spark colour, spark size
+Fx.Events = {
+	{ "ParryAt", "Parry", Color3.fromRGB(255, 255, 255), 10 },
+	{ "GuardBreakAt", "GuardBreak", Color3.fromRGB(214, 52, 64), 14 },
+	{ "ThrowAt", "Throw", Color3.fromRGB(246, 196, 72), 8 },
+	{ "TechAt", "Tech", Color3.fromRGB(92, 232, 246), 8 },
+	{ "BurstAt", "Burst", Color3.fromRGB(246, 196, 72), 18 },
+}
+-- repeated hits never sound the same twice: a small random pitch, a touch higher as a combo grows
+local pitchRng = Random.new()
+function Fx.HitPitch(combo)
+	return pitchRng:NextNumber(0.94, 1.06) * (1 + math.min(combo or 0, 10) * 0.012)
+end
+
 function Fx.Step(now, dt, views)
 	dt = math.min(dt or 1 / 60, 0.1)
 	-- watch the fighters
 	for model in pairs(views or {}) do
 		local s = seen[model]
 		if not s then
-			s = { Hit = model:GetAttribute("HitAt") or 0, Block = model:GetAttribute("BlockedAt") or 0, Ult = 0, Ground = true }
+			s = { Hit = model:GetAttribute("HitAt") or 0, Block = model:GetAttribute("BlockedAt") or 0, Ult = 0, Ground = true, Ev = {} }
+			for _, e in ipairs(Fx.Events) do
+				s.Ev[e[1]] = model:GetAttribute(e[1]) or 0
+			end
 			seen[model] = s
 		end
 		local pos = rootPos(model)
@@ -9615,7 +9685,24 @@ function Fx.Step(now, dt, views)
 					Fx.Spark(pos + Vector3.new(0, 0.6, 0), color, math.clamp(math.floor(dmg * 1.2), 5, 16), 10 + dmg)
 					Fx.Number(pos + Vector3.new(0, 2.6, 0), tostring(dmg), dmg >= 10 and C.Red or C.Paper)
 					Fx.Shake(math.clamp(dmg / 40, 0.05, 0.35), 0.12 + dmg / 80)
-					UISound.Play(dmg >= 9 and "HitHeavy" or "HitLight")
+					local combo = 0
+					for m in pairs(views) do
+						if m ~= model then
+							combo = m:GetAttribute("Combo") or 0
+						end
+					end
+					UISound.Play(dmg >= 9 and "HitHeavy" or "HitLight", Fx.HitPitch(combo))
+				end
+			end
+			for _, e in ipairs(Fx.Events) do
+				local at = model:GetAttribute(e[1]) or 0
+				if at > s.Ev[e[1]] then
+					s.Ev[e[1]] = at
+					Fx.Spark(pos + Vector3.new(0, 0.6, 0), e[3], e[4], 12)
+					if e[1] == "GuardBreakAt" or e[1] == "BurstAt" then
+						Fx.Shake(0.15, 0.2)
+					end
+					UISound.Play(e[2])
 				end
 			end
 			-- the ultimate starts
@@ -12718,9 +12805,29 @@ local function nearest(v)
 	return bi
 end
 
+-- the audio sliders: saved key, label
+local VOLUMES = { { "Music", "MUSIC" }, { "Sfx", "FIGHT SOUNDS" }, { "Voice", "ANNOUNCER" }, { "Ui", "MENU SOUNDS" } }
+local function volumeOf(key)
+	if key == "Music" then
+		return SettingsScreen.Music
+	elseif key == "Sfx" then
+		return UISound.Volume
+	end
+	return UISound.Volumes[key]
+end
+local function setVolume(key, v)
+	if key == "Music" then
+		SettingsScreen.Music = v
+	elseif key == "Sfx" then
+		UISound.Volume = v
+	else
+		UISound.Volumes[key] = v
+	end
+end
+
 function SettingsScreen.Snapshot()
 	local b = Input.Binds()
-	return { Keys = b.Keys, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music, ReduceMotion = Kit.ReduceMotion }
+	return { Keys = b.Keys, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music, Ui = UISound.Volumes.Ui, Voice = UISound.Volumes.Voice, ReduceMotion = Kit.ReduceMotion }
 end
 
 local function save()
@@ -12736,6 +12843,13 @@ function SettingsScreen.Apply(t)
 	Input.LoadBinds(t)
 	if type(t.Sfx) == "number" then
 		UISound.Volume = math.clamp(t.Sfx, 0, 1)
+	end
+	-- interface and announcer volumes are newer: a saved record without them keeps its old single level
+	for _, g in ipairs({ "Ui", "Voice" }) do
+		local v = type(t[g]) == "number" and t[g] or (type(t.Sfx) == "number" and t.Sfx or nil)
+		if v then
+			UISound.Volumes[g] = math.clamp(v, 0, 1)
+		end
 	end
 	if type(t.Music) == "number" then
 		SettingsScreen.Music = math.clamp(t.Music, 0, 1)
@@ -12784,17 +12898,12 @@ function SettingsScreen.Build(router, stage, remote)
 	-- AUDIO
 	local audio = Kit.make("Frame", { Name = "Audio", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.14), Size = UDim2.fromScale(0.9, 0.7) }, box)
 	local volButtons = {}
-	for i, v in ipairs({ { "Sfx", "MENU + HIT SOUNDS" }, { "Music", "MUSIC" } }) do
-		Kit.text(audio, { Name = v[1] .. "Key", Text = v[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.06 + (i - 1) * 0.16), Size = UDim2.fromScale(0.5, 0.07) })
-		local b = button(audio, "Btn_" .. v[1], "", { Position = UDim2.fromScale(0.62, 0.03 + (i - 1) * 0.16), Size = UDim2.fromScale(0.3, 0.12) })
+	for i, v in ipairs(VOLUMES) do
+		Kit.text(audio, { Name = v[1] .. "Key", Text = v[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.04 + (i - 1) * 0.11), Size = UDim2.fromScale(0.5, 0.06) })
+		local b = button(audio, "Btn_" .. v[1], "", { Position = UDim2.fromScale(0.62, 0.02 + (i - 1) * 0.11), Size = UDim2.fromScale(0.3, 0.095) })
 		b.Activated:Connect(function()
-			local cur = v[1] == "Sfx" and UISound.Volume or SettingsScreen.Music
-			local nxt = LEVELS[nearest(cur) % #LEVELS + 1][2]
-			if v[1] == "Sfx" then
-				UISound.Volume = nxt
-			else
-				SettingsScreen.Music = nxt
-			end
+			local nxt = LEVELS[nearest(volumeOf(v[1])) % #LEVELS + 1][2]
+			setVolume(v[1], nxt)
 			UISound.Play("Select")
 			refresh()
 			save()
@@ -12802,8 +12911,8 @@ function SettingsScreen.Build(router, stage, remote)
 		volButtons[v[1]] = b
 	end
 	-- SCREEN SHAKE: on, or off for players who find it uncomfortable
-	Kit.text(audio, { Name = "ShakeKey", Text = "SCREEN SHAKE", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.38), Size = UDim2.fromScale(0.5, 0.07) })
-	local shakeB = button(audio, "Btn_Shake", "", { Position = UDim2.fromScale(0.62, 0.35), Size = UDim2.fromScale(0.3, 0.12) })
+	Kit.text(audio, { Name = "ShakeKey", Text = "SCREEN SHAKE", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.04 + #VOLUMES * 0.11), Size = UDim2.fromScale(0.5, 0.06) })
+	local shakeB = button(audio, "Btn_Shake", "", { Position = UDim2.fromScale(0.62, 0.02 + #VOLUMES * 0.11), Size = UDim2.fromScale(0.3, 0.095) })
 	shakeB.Activated:Connect(function()
 		Kit.ReduceMotion = not Kit.ReduceMotion
 		UISound.Play("Select")
@@ -12825,7 +12934,7 @@ function SettingsScreen.Build(router, stage, remote)
 		end
 	end
 	if #missing > 0 or sfxMissing > 0 then
-		Kit.text(audio, { Name = "AudioNote", Text = "NOT UPLOADED YET: " .. (#missing > 0 and (#missing .. " MUSIC TRACKS") or "") .. (#missing > 0 and sfxMissing > 0 and ", " or "") .. (sfxMissing > 0 and (sfxMissing .. " SOUNDS") or "") .. ". THEY STAY SILENT UNTIL THEIR IDS ARE IN DUELCONFIG.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.54), Size = UDim2.fromScale(0.95, 0.12) })
+		Kit.text(audio, { Name = "AudioNote", Text = "NOT UPLOADED YET: " .. (#missing > 0 and (#missing .. " MUSIC TRACKS") or "") .. (#missing > 0 and sfxMissing > 0 and ", " or "") .. (sfxMissing > 0 and (sfxMissing .. " SOUNDS") or "") .. ". THEY STAY SILENT UNTIL THEIR IDS ARE IN DUELCONFIG.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.7), Size = UDim2.fromScale(0.95, 0.12) })
 	end
 	-- CONTROLS
 	local controls = Kit.make("Frame", { Name = "Controls", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.13), Size = UDim2.fromScale(0.9, 0.72) }, box)
@@ -12864,9 +12973,8 @@ function SettingsScreen.Build(router, stage, remote)
 	self.Hint = Kit.text(box, { Name = "Hint", Text = "", TextColor3 = C.Dim, Position = UDim2.fromScale(0.4, 0.92), Size = UDim2.fromScale(0.3, 0.035) })
 
 	refresh = function()
-		for _, v in ipairs({ "Sfx", "Music" }) do
-			local val = v == "Sfx" and UISound.Volume or SettingsScreen.Music
-			volButtons[v].Label.Text = LEVELS[nearest(val)][1]
+		for _, v in ipairs(VOLUMES) do
+			volButtons[v[1]].Label.Text = LEVELS[nearest(volumeOf(v[1]))][1]
 		end
 		volButtons.Shake.Label.Text = Kit.ReduceMotion and "OFF" or "ON"
 		for a, r in pairs(rows) do
@@ -13934,22 +14042,40 @@ end
 return Kit
 ]==],
 ["UISound"] = [==[--[[
-	UI SOUND  (StarterPlayerScripts.Duels.UISound)   - UISoundController
-	Plays the interface blips (DuelConfig.Sfx: Hover, Move, Select, Confirm, Locked, Wipe, Back).
-	Ids of 0 stay silent, so nothing breaks before the wavs from tools/ui_sfx.py are uploaded.
-	UISound.Play(name)    UISound.Volume (0..1, the Settings screen changes it)
+	UI SOUND  (StarterPlayerScripts.Duels.UISound)   - every sound effect (interface, fight, announcer)
+	Plays DuelConfig.Sfx by name. Ids of 0 stay silent, so nothing breaks before the files are uploaded.
+	Three volume groups, each its own slider in SETTINGS > AUDIO:
+	  Ui      Hover, Move, Select, Confirm, Locked, Wipe, Back
+	  Voice   Round, Fight (the announcer)
+	  Sfx     everything else (hits, blocks, parries, throws, steps, the ultimate, the K.O.)
+	UISound.Play(name, pitch)   pitch (optional) plays it faster / higher, e.g. 1.05 (repeated hits vary)
+	UISound.Volume = the Sfx group (0..1); UISound.Volumes = { Ui, Voice, Sfx }; UISound.Group(name)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
-local UISound = { Volume = 0.6, Last = nil }
+local UISound = { Volume = 0.6, Volumes = { Ui = 0.6, Voice = 0.6 }, Last = nil, LastPitch = 1 }
 local cache = {}
+local GROUP = { Hover = "Ui", Move = "Ui", Select = "Ui", Confirm = "Ui", Locked = "Ui", Wipe = "Ui", Back = "Ui", Round = "Voice", Fight = "Voice" }
 
-function UISound.Play(name)
-	UISound.Last = name
+function UISound.Group(name)
+	return GROUP[name] or "Sfx"
+end
+
+local function volumeOf(name)
+	local g = UISound.Group(name)
+	if g == "Sfx" then
+		return UISound.Volume
+	end
+	return UISound.Volumes[g] or UISound.Volume
+end
+
+function UISound.Play(name, pitch)
+	UISound.Last, UISound.LastPitch = name, pitch or 1
 	local id = tonumber(DuelConfig.Sfx[name]) or 0
-	if id <= 0 or UISound.Volume <= 0 then
+	local vol = volumeOf(name)
+	if id <= 0 or vol <= 0 then
 		return
 	end
 	local s = cache[name]
@@ -13960,7 +14086,8 @@ function UISound.Play(name)
 		s.Parent = SoundService
 		cache[name] = s
 	end
-	s.Volume = UISound.Volume
+	s.Volume = vol
+	s.PlaybackSpeed = pitch or 1
 	s:Play()
 end
 
@@ -15999,6 +16126,64 @@ do
 	Net.OnServerEvent:Fire(p1, "Leave")
 	E.__STEP(0.6)
 	errors("defence")
+end
+
+-- AUDIO (master plan 11): volume groups, old settings keep their level, stage tracks, ducking, danger layer,
+-- defence sounds
+do
+	local UISoundC = env.require(cfolder.UISound)
+	local SettingsC = env.require(cfolder.SettingsScreen)
+	local SettingsS = env.require(sfolder.Settings)
+	local DuelMusicC = env.require(cfolder.DuelMusic)
+	local FxC = env.require(cfolder.Fx)
+	check(UISoundC.Group("Hover") == "Ui" and UISoundC.Group("Fight") == "Voice" and UISoundC.Group("Parry") == "Sfx", "sounds sort into MENU, ANNOUNCER and FIGHT volumes")
+	local keepS, keepU, keepV = UISoundC.Volume, UISoundC.Volumes.Ui, UISoundC.Volumes.Voice
+	SettingsC.Apply({ Sfx = 0.3 })
+	check(UISoundC.Volume == 0.3 and UISoundC.Volumes.Ui == 0.3 and UISoundC.Volumes.Voice == 0.3, "an old settings record (one sound level) keeps that level for every group")
+	SettingsC.Apply({ Sfx = 0.3, Ui = 0, Voice = 1 })
+	check(UISoundC.Volumes.Ui == 0 and UISoundC.Volumes.Voice == 1, "each group has its own level")
+	local clean = SettingsS.Clean({ Sfx = 0.5, Ui = 2, Voice = "x" })
+	check(clean.Ui == 1 and clean.Voice == nil, "the server checks the new levels")
+	SettingsC.Apply({ Sfx = keepS, Ui = keepU, Voice = keepV })
+	local box = p1.PlayerGui.DuelMenu.Settings.Stage.Box.Audio
+	check(box:FindFirstChild("Btn_Voice") and box:FindFirstChild("Btn_Ui") and box:FindFirstChild("Btn_Music") and box:FindFirstChild("Btn_Sfx"), "SETTINGS > AUDIO: music, fight, announcer and menu sliders")
+	-- pitch varies on hits
+	local a, b = FxC.HitPitch(0), FxC.HitPitch(8)
+	check(a >= 0.94 and a <= 1.06 and b > 1, "hit sounds vary in pitch and rise with the combo")
+	check(DuelConfig.Sfx.Parry == 0 and DuelConfig.Sfx.GuardBreak == 0 and DuelConfig.Music.Danger == 0, "new sound keys wait for their uploads (silent at 0)")
+	-- music: a stage with its own track plays it; ultimates duck; low health brings the heartbeat
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	send(p1, "Train", 1, 2, "Easy", "MountainPass")
+	send(p1, "PartnerMode", "stand")
+	E.__STEP(1)
+	local MapsM = env.require(RS.Duels.Maps)
+	check(DuelMusicC.Want("Game") == "Battle", "a stage without its own track plays BATTLE")
+	MapsM.Get("MountainPass").Music = 12345
+	check(DuelMusicC.Want("Game") == "Map:MountainPass", "a stage with its own track plays it")
+	MapsM.Get("MountainPass").Music = 0
+	local me, dummy = p1.Character, MM.Cpu(MM.Of(p1))
+	dummy:SetAttribute("Action", "attack")
+	dummy:SetAttribute("Move", "Ult")
+	DuelMusicC.Step("Game", 0.1)
+	check(DuelMusicC.Ducked, "the music dips while an ultimate plays")
+	dummy:SetAttribute("Action", "")
+	dummy:SetAttribute("Move", "")
+	me:SetAttribute("Health", 10)
+	DuelMusicC.Step("Game", 0.1)
+	check(DuelMusicC.Danger and not DuelMusicC.Ducked, "low health: the heartbeat layer")
+	me:SetAttribute("Health", 100)
+	DuelMusicC.Step("Game", 0.1)
+	check(not DuelMusicC.Danger, "healthy again: no heartbeat")
+	-- defence moments play their sound
+	dummy:SetAttribute("ParryAt", DuelConfig.Now())
+	E.__STEP(0.1)
+	check(UISoundC.Last == "Parry", "a parry plays its sound (" .. tostring(UISoundC.Last) .. ")")
+	Net.OnServerEvent:Fire(p1, "Leave")
+	E.__STEP(0.6)
+	errors("audio")
 end
 
 -- PURCHASES (master plan 10.7): one ProcessReceipt, never twice, never lost; passes with retries

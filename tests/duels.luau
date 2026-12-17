@@ -2032,6 +2032,64 @@ do
 	errors("defence")
 end
 
+-- AUDIO (master plan 11): volume groups, old settings keep their level, stage tracks, ducking, danger layer,
+-- defence sounds
+do
+	local UISoundC = env.require(cfolder.UISound)
+	local SettingsC = env.require(cfolder.SettingsScreen)
+	local SettingsS = env.require(sfolder.Settings)
+	local DuelMusicC = env.require(cfolder.DuelMusic)
+	local FxC = env.require(cfolder.Fx)
+	check(UISoundC.Group("Hover") == "Ui" and UISoundC.Group("Fight") == "Voice" and UISoundC.Group("Parry") == "Sfx", "sounds sort into MENU, ANNOUNCER and FIGHT volumes")
+	local keepS, keepU, keepV = UISoundC.Volume, UISoundC.Volumes.Ui, UISoundC.Volumes.Voice
+	SettingsC.Apply({ Sfx = 0.3 })
+	check(UISoundC.Volume == 0.3 and UISoundC.Volumes.Ui == 0.3 and UISoundC.Volumes.Voice == 0.3, "an old settings record (one sound level) keeps that level for every group")
+	SettingsC.Apply({ Sfx = 0.3, Ui = 0, Voice = 1 })
+	check(UISoundC.Volumes.Ui == 0 and UISoundC.Volumes.Voice == 1, "each group has its own level")
+	local clean = SettingsS.Clean({ Sfx = 0.5, Ui = 2, Voice = "x" })
+	check(clean.Ui == 1 and clean.Voice == nil, "the server checks the new levels")
+	SettingsC.Apply({ Sfx = keepS, Ui = keepU, Voice = keepV })
+	local box = p1.PlayerGui.DuelMenu.Settings.Stage.Box.Audio
+	check(box:FindFirstChild("Btn_Voice") and box:FindFirstChild("Btn_Ui") and box:FindFirstChild("Btn_Music") and box:FindFirstChild("Btn_Sfx"), "SETTINGS > AUDIO: music, fight, announcer and menu sliders")
+	-- pitch varies on hits
+	local a, b = FxC.HitPitch(0), FxC.HitPitch(8)
+	check(a >= 0.94 and a <= 1.06 and b > 1, "hit sounds vary in pitch and rise with the combo")
+	check(DuelConfig.Sfx.Parry == 0 and DuelConfig.Sfx.GuardBreak == 0 and DuelConfig.Music.Danger == 0, "new sound keys wait for their uploads (silent at 0)")
+	-- music: a stage with its own track plays it; ultimates duck; low health brings the heartbeat
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	send(p1, "Train", 1, 2, "Easy", "MountainPass")
+	send(p1, "PartnerMode", "stand")
+	E.__STEP(1)
+	local MapsM = env.require(RS.Duels.Maps)
+	check(DuelMusicC.Want("Game") == "Battle", "a stage without its own track plays BATTLE")
+	MapsM.Get("MountainPass").Music = 12345
+	check(DuelMusicC.Want("Game") == "Map:MountainPass", "a stage with its own track plays it")
+	MapsM.Get("MountainPass").Music = 0
+	local me, dummy = p1.Character, MM.Cpu(MM.Of(p1))
+	dummy:SetAttribute("Action", "attack")
+	dummy:SetAttribute("Move", "Ult")
+	DuelMusicC.Step("Game", 0.1)
+	check(DuelMusicC.Ducked, "the music dips while an ultimate plays")
+	dummy:SetAttribute("Action", "")
+	dummy:SetAttribute("Move", "")
+	me:SetAttribute("Health", 10)
+	DuelMusicC.Step("Game", 0.1)
+	check(DuelMusicC.Danger and not DuelMusicC.Ducked, "low health: the heartbeat layer")
+	me:SetAttribute("Health", 100)
+	DuelMusicC.Step("Game", 0.1)
+	check(not DuelMusicC.Danger, "healthy again: no heartbeat")
+	-- defence moments play their sound
+	dummy:SetAttribute("ParryAt", DuelConfig.Now())
+	E.__STEP(0.1)
+	check(UISoundC.Last == "Parry", "a parry plays its sound (" .. tostring(UISoundC.Last) .. ")")
+	Net.OnServerEvent:Fire(p1, "Leave")
+	E.__STEP(0.6)
+	errors("audio")
+end
+
 -- PURCHASES (master plan 10.7): one ProcessReceipt, never twice, never lost; passes with retries
 do
 	local Purch = env.require(sfolder.Purchases)

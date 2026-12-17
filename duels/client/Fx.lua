@@ -370,13 +370,30 @@ local function rootPos(model)
 	return r and r.Position
 end
 
+-- defence moments (attribute on the fighter it happened to / by): sound, spark colour, spark size
+Fx.Events = {
+	{ "ParryAt", "Parry", Color3.fromRGB(255, 255, 255), 10 },
+	{ "GuardBreakAt", "GuardBreak", Color3.fromRGB(214, 52, 64), 14 },
+	{ "ThrowAt", "Throw", Color3.fromRGB(246, 196, 72), 8 },
+	{ "TechAt", "Tech", Color3.fromRGB(92, 232, 246), 8 },
+	{ "BurstAt", "Burst", Color3.fromRGB(246, 196, 72), 18 },
+}
+-- repeated hits never sound the same twice: a small random pitch, a touch higher as a combo grows
+local pitchRng = Random.new()
+function Fx.HitPitch(combo)
+	return pitchRng:NextNumber(0.94, 1.06) * (1 + math.min(combo or 0, 10) * 0.012)
+end
+
 function Fx.Step(now, dt, views)
 	dt = math.min(dt or 1 / 60, 0.1)
 	-- watch the fighters
 	for model in pairs(views or {}) do
 		local s = seen[model]
 		if not s then
-			s = { Hit = model:GetAttribute("HitAt") or 0, Block = model:GetAttribute("BlockedAt") or 0, Ult = 0, Ground = true }
+			s = { Hit = model:GetAttribute("HitAt") or 0, Block = model:GetAttribute("BlockedAt") or 0, Ult = 0, Ground = true, Ev = {} }
+			for _, e in ipairs(Fx.Events) do
+				s.Ev[e[1]] = model:GetAttribute(e[1]) or 0
+			end
 			seen[model] = s
 		end
 		local pos = rootPos(model)
@@ -404,7 +421,24 @@ function Fx.Step(now, dt, views)
 					Fx.Spark(pos + Vector3.new(0, 0.6, 0), color, math.clamp(math.floor(dmg * 1.2), 5, 16), 10 + dmg)
 					Fx.Number(pos + Vector3.new(0, 2.6, 0), tostring(dmg), dmg >= 10 and C.Red or C.Paper)
 					Fx.Shake(math.clamp(dmg / 40, 0.05, 0.35), 0.12 + dmg / 80)
-					UISound.Play(dmg >= 9 and "HitHeavy" or "HitLight")
+					local combo = 0
+					for m in pairs(views) do
+						if m ~= model then
+							combo = m:GetAttribute("Combo") or 0
+						end
+					end
+					UISound.Play(dmg >= 9 and "HitHeavy" or "HitLight", Fx.HitPitch(combo))
+				end
+			end
+			for _, e in ipairs(Fx.Events) do
+				local at = model:GetAttribute(e[1]) or 0
+				if at > s.Ev[e[1]] then
+					s.Ev[e[1]] = at
+					Fx.Spark(pos + Vector3.new(0, 0.6, 0), e[3], e[4], 12)
+					if e[1] == "GuardBreakAt" or e[1] == "BurstAt" then
+						Fx.Shake(0.15, 0.2)
+					end
+					UISound.Play(e[2])
 				end
 			end
 			-- the ultimate starts

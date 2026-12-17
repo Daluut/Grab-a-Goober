@@ -34,9 +34,29 @@ local function nearest(v)
 	return bi
 end
 
+-- the audio sliders: saved key, label
+local VOLUMES = { { "Music", "MUSIC" }, { "Sfx", "FIGHT SOUNDS" }, { "Voice", "ANNOUNCER" }, { "Ui", "MENU SOUNDS" } }
+local function volumeOf(key)
+	if key == "Music" then
+		return SettingsScreen.Music
+	elseif key == "Sfx" then
+		return UISound.Volume
+	end
+	return UISound.Volumes[key]
+end
+local function setVolume(key, v)
+	if key == "Music" then
+		SettingsScreen.Music = v
+	elseif key == "Sfx" then
+		UISound.Volume = v
+	else
+		UISound.Volumes[key] = v
+	end
+end
+
 function SettingsScreen.Snapshot()
 	local b = Input.Binds()
-	return { Keys = b.Keys, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music, ReduceMotion = Kit.ReduceMotion }
+	return { Keys = b.Keys, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music, Ui = UISound.Volumes.Ui, Voice = UISound.Volumes.Voice, ReduceMotion = Kit.ReduceMotion }
 end
 
 local function save()
@@ -52,6 +72,13 @@ function SettingsScreen.Apply(t)
 	Input.LoadBinds(t)
 	if type(t.Sfx) == "number" then
 		UISound.Volume = math.clamp(t.Sfx, 0, 1)
+	end
+	-- interface and announcer volumes are newer: a saved record without them keeps its old single level
+	for _, g in ipairs({ "Ui", "Voice" }) do
+		local v = type(t[g]) == "number" and t[g] or (type(t.Sfx) == "number" and t.Sfx or nil)
+		if v then
+			UISound.Volumes[g] = math.clamp(v, 0, 1)
+		end
 	end
 	if type(t.Music) == "number" then
 		SettingsScreen.Music = math.clamp(t.Music, 0, 1)
@@ -100,17 +127,12 @@ function SettingsScreen.Build(router, stage, remote)
 	-- AUDIO
 	local audio = Kit.make("Frame", { Name = "Audio", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.14), Size = UDim2.fromScale(0.9, 0.7) }, box)
 	local volButtons = {}
-	for i, v in ipairs({ { "Sfx", "MENU + HIT SOUNDS" }, { "Music", "MUSIC" } }) do
-		Kit.text(audio, { Name = v[1] .. "Key", Text = v[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.06 + (i - 1) * 0.16), Size = UDim2.fromScale(0.5, 0.07) })
-		local b = button(audio, "Btn_" .. v[1], "", { Position = UDim2.fromScale(0.62, 0.03 + (i - 1) * 0.16), Size = UDim2.fromScale(0.3, 0.12) })
+	for i, v in ipairs(VOLUMES) do
+		Kit.text(audio, { Name = v[1] .. "Key", Text = v[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.04 + (i - 1) * 0.11), Size = UDim2.fromScale(0.5, 0.06) })
+		local b = button(audio, "Btn_" .. v[1], "", { Position = UDim2.fromScale(0.62, 0.02 + (i - 1) * 0.11), Size = UDim2.fromScale(0.3, 0.095) })
 		b.Activated:Connect(function()
-			local cur = v[1] == "Sfx" and UISound.Volume or SettingsScreen.Music
-			local nxt = LEVELS[nearest(cur) % #LEVELS + 1][2]
-			if v[1] == "Sfx" then
-				UISound.Volume = nxt
-			else
-				SettingsScreen.Music = nxt
-			end
+			local nxt = LEVELS[nearest(volumeOf(v[1])) % #LEVELS + 1][2]
+			setVolume(v[1], nxt)
 			UISound.Play("Select")
 			refresh()
 			save()
@@ -118,8 +140,8 @@ function SettingsScreen.Build(router, stage, remote)
 		volButtons[v[1]] = b
 	end
 	-- SCREEN SHAKE: on, or off for players who find it uncomfortable
-	Kit.text(audio, { Name = "ShakeKey", Text = "SCREEN SHAKE", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.38), Size = UDim2.fromScale(0.5, 0.07) })
-	local shakeB = button(audio, "Btn_Shake", "", { Position = UDim2.fromScale(0.62, 0.35), Size = UDim2.fromScale(0.3, 0.12) })
+	Kit.text(audio, { Name = "ShakeKey", Text = "SCREEN SHAKE", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.04 + #VOLUMES * 0.11), Size = UDim2.fromScale(0.5, 0.06) })
+	local shakeB = button(audio, "Btn_Shake", "", { Position = UDim2.fromScale(0.62, 0.02 + #VOLUMES * 0.11), Size = UDim2.fromScale(0.3, 0.095) })
 	shakeB.Activated:Connect(function()
 		Kit.ReduceMotion = not Kit.ReduceMotion
 		UISound.Play("Select")
@@ -141,7 +163,7 @@ function SettingsScreen.Build(router, stage, remote)
 		end
 	end
 	if #missing > 0 or sfxMissing > 0 then
-		Kit.text(audio, { Name = "AudioNote", Text = "NOT UPLOADED YET: " .. (#missing > 0 and (#missing .. " MUSIC TRACKS") or "") .. (#missing > 0 and sfxMissing > 0 and ", " or "") .. (sfxMissing > 0 and (sfxMissing .. " SOUNDS") or "") .. ". THEY STAY SILENT UNTIL THEIR IDS ARE IN DUELCONFIG.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.54), Size = UDim2.fromScale(0.95, 0.12) })
+		Kit.text(audio, { Name = "AudioNote", Text = "NOT UPLOADED YET: " .. (#missing > 0 and (#missing .. " MUSIC TRACKS") or "") .. (#missing > 0 and sfxMissing > 0 and ", " or "") .. (sfxMissing > 0 and (sfxMissing .. " SOUNDS") or "") .. ". THEY STAY SILENT UNTIL THEIR IDS ARE IN DUELCONFIG.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.7), Size = UDim2.fromScale(0.95, 0.12) })
 	end
 	-- CONTROLS
 	local controls = Kit.make("Frame", { Name = "Controls", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.13), Size = UDim2.fromScale(0.9, 0.72) }, box)
@@ -180,9 +202,8 @@ function SettingsScreen.Build(router, stage, remote)
 	self.Hint = Kit.text(box, { Name = "Hint", Text = "", TextColor3 = C.Dim, Position = UDim2.fromScale(0.4, 0.92), Size = UDim2.fromScale(0.3, 0.035) })
 
 	refresh = function()
-		for _, v in ipairs({ "Sfx", "Music" }) do
-			local val = v == "Sfx" and UISound.Volume or SettingsScreen.Music
-			volButtons[v].Label.Text = LEVELS[nearest(val)][1]
+		for _, v in ipairs(VOLUMES) do
+			volButtons[v[1]].Label.Text = LEVELS[nearest(volumeOf(v[1]))][1]
 		end
 		volButtons.Shake.Label.Text = Kit.ReduceMotion and "OFF" or "ON"
 		for a, r in pairs(rows) do

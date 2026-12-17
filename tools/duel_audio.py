@@ -4,7 +4,9 @@ console sound chip. Nothing is sampled or copied.
   music/menu.ogg     MENU THEME   "Lanterns at Dusk"   (A minor, 112 bpm, loops seamlessly)
   music/battle.ogg   BATTLE THEME "Steel on the Shrine" (E minor, 152 bpm, loops seamlessly)
   music/victory.ogg  RESULTS JINGLE (plays once)
-  sfx/hit_light, hit_heavy, block, swing, dash, jump, land, shot, ult, ko, round, fight
+  sfx/hit_light, hit_heavy, block, swing, dash, jump, land, shot, ult, ko, round, fight,
+      parry, guard_break, throw, tech, burst, step
+  music/danger.ogg   LOW-HEALTH LAYER (a heartbeat that loops under the battle theme)
 Run: python tools/duel_audio.py      (needs numpy; ffmpeg makes the .ogg files)
 Upload each .ogg to Roblox (Creator Hub > Audio) and paste the ids into DuelConfig.Music / DuelConfig.Sfx."""
 import os, subprocess, wave
@@ -227,7 +229,7 @@ def noise_burst(d, step=1, vol=0.4, decay=8):
     return w * np.exp(-np.linspace(0, decay, n)) * vol
 
 
-def sfx():
+def sfx(only=None):
     out = {
         "hit_light": mix(noise_burst(0.07, 2, 0.5, 9), sweep(900, 300, 0.06, duty=0.25, vol=0.3)),
         "hit_heavy": mix(noise_burst(0.18, 3, 0.6, 6), sweep(400, 60, 0.18, vol=0.45, decay=4)),
@@ -241,17 +243,42 @@ def sfx():
         "ko": mix(noise_burst(0.7, 4, 0.55, 3), sweep(600, 40, 0.7, vol=0.4, decay=2.5), np.concatenate([np.zeros(int(SR * 0.25)), sweep(80, 40, 0.45, kind="tri", vol=0.5, decay=2)])),
         "round": np.concatenate([sweep(523, 523, 0.12, duty=0.25, vol=0.3, decay=1), sweep(784, 784, 0.25, duty=0.25, vol=0.3, decay=2)]),
         "fight": mix(np.concatenate([sweep(392, 392, 0.08, vol=0.3, decay=1), sweep(523, 523, 0.08, vol=0.3, decay=1), sweep(784, 784, 0.4, vol=0.35, decay=2)]), noise_burst(0.3, 3, 0.2, 5)),
+        # defence (added later: generated after the first twelve so those stay byte-for-byte the same)
+        "parry": mix(sweep(2093, 2093, 0.22, duty=0.125, vol=0.3, decay=5), sweep(3136, 3136, 0.22, duty=0.25, vol=0.2, decay=6), noise_burst(0.03, 1, 0.25, 12)),
+        "guard_break": mix(noise_burst(0.35, 5, 0.55, 4), sweep(900, 90, 0.35, duty=0.5, vol=0.4, decay=3), sweep(1400, 200, 0.2, duty=0.125, vol=0.2, decay=4)),
+        "throw": np.concatenate([noise_burst(0.1, 1, 0.25, 3) * np.linspace(0.2, 1, int(SR * 0.1)), mix(noise_burst(0.16, 4, 0.55, 6), sweep(220, 50, 0.16, kind="tri", vol=0.5, decay=3))]),
+        "tech": mix(sweep(700, 1400, 0.1, duty=0.25, vol=0.3, decay=4), noise_burst(0.06, 1, 0.2, 9)),
+        "burst": mix(sweep(150, 2400, 0.4, duty=0.5, vol=0.3, decay=1.5), noise_burst(0.4, 2, 0.45, 3)),
+        "step": noise_burst(0.035, 3, 0.25, 12),
     }
     for k, v in out.items():
-        save("sfx/" + k, v, vol=0.7)
+        if only is None or k in only:
+            save("sfx/" + k, v, vol=0.7)
 
 
-def main():
+def danger():
+    """a heartbeat: two soft thumps a beat, 8 bars at 76 bpm (loops)"""
+    beat = 60 / 76
+    bar = np.zeros(int(SR * beat * 2))
+    thump = sweep(70, 40, 0.14, kind="tri", vol=0.6, decay=4)
+    for t in (0.0, 0.32):
+        i = int(SR * t)
+        bar[i:i + len(thump)] += thump
+    return np.tile(bar, 8)
+
+
+def main(new_only=False):
+    if new_only:  # just the sounds added for the defence update
+        sfx(only={"parry", "guard_break", "throw", "tech", "burst", "step"})
+        save("music/danger", danger(), vol=0.6)
+        return
     save("music/menu", menu_theme(), vol=0.7)
     save("music/battle", battle_theme(), vol=0.7)
     save("music/victory", victory(), vol=0.7)
     sfx()
+    save("music/danger", danger(), vol=0.6)
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    main(new_only="--new" in sys.argv)

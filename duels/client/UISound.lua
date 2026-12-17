@@ -1,20 +1,38 @@
 --[[
-	UI SOUND  (StarterPlayerScripts.Duels.UISound)   - UISoundController
-	Plays the interface blips (DuelConfig.Sfx: Hover, Move, Select, Confirm, Locked, Wipe, Back).
-	Ids of 0 stay silent, so nothing breaks before the wavs from tools/ui_sfx.py are uploaded.
-	UISound.Play(name)    UISound.Volume (0..1, the Settings screen changes it)
+	UI SOUND  (StarterPlayerScripts.Duels.UISound)   - every sound effect (interface, fight, announcer)
+	Plays DuelConfig.Sfx by name. Ids of 0 stay silent, so nothing breaks before the files are uploaded.
+	Three volume groups, each its own slider in SETTINGS > AUDIO:
+	  Ui      Hover, Move, Select, Confirm, Locked, Wipe, Back
+	  Voice   Round, Fight (the announcer)
+	  Sfx     everything else (hits, blocks, parries, throws, steps, the ultimate, the K.O.)
+	UISound.Play(name, pitch)   pitch (optional) plays it faster / higher, e.g. 1.05 (repeated hits vary)
+	UISound.Volume = the Sfx group (0..1); UISound.Volumes = { Ui, Voice, Sfx }; UISound.Group(name)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
-local UISound = { Volume = 0.6, Last = nil }
+local UISound = { Volume = 0.6, Volumes = { Ui = 0.6, Voice = 0.6 }, Last = nil, LastPitch = 1 }
 local cache = {}
+local GROUP = { Hover = "Ui", Move = "Ui", Select = "Ui", Confirm = "Ui", Locked = "Ui", Wipe = "Ui", Back = "Ui", Round = "Voice", Fight = "Voice" }
 
-function UISound.Play(name)
-	UISound.Last = name
+function UISound.Group(name)
+	return GROUP[name] or "Sfx"
+end
+
+local function volumeOf(name)
+	local g = UISound.Group(name)
+	if g == "Sfx" then
+		return UISound.Volume
+	end
+	return UISound.Volumes[g] or UISound.Volume
+end
+
+function UISound.Play(name, pitch)
+	UISound.Last, UISound.LastPitch = name, pitch or 1
 	local id = tonumber(DuelConfig.Sfx[name]) or 0
-	if id <= 0 or UISound.Volume <= 0 then
+	local vol = volumeOf(name)
+	if id <= 0 or vol <= 0 then
 		return
 	end
 	local s = cache[name]
@@ -25,7 +43,8 @@ function UISound.Play(name)
 		s.Parent = SoundService
 		cache[name] = s
 	end
-	s.Volume = UISound.Volume
+	s.Volume = vol
+	s.PlaybackSpeed = pitch or 1
 	s:Play()
 end
 

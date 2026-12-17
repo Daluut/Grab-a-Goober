@@ -18,7 +18,8 @@ local store = SafeStore.new("DuelSettings_v1", { Version = 1 })
 local net
 local pending, lastWrite, cache, loaded = {}, {}, {}, {}
 
--- only what we understand survives: { Keys = {action = keyName}, Pad = {...}, Sfx = n, Music = n, ReduceMotion = bool }
+-- only what we understand survives: { Keys = {action = keyName}, Pad = {...}, Sfx = n, Music = n, Ui = n, Voice = n,
+-- ReduceMotion = bool }  (Ui and Voice are newer: a record without them keeps using its Sfx level for them)
 function Settings.Clean(t)
 	if type(t) ~= "table" then
 		return nil
@@ -34,7 +35,7 @@ function Settings.Clean(t)
 			end
 		end
 	end
-	for _, v in ipairs({ "Sfx", "Music" }) do
+	for _, v in ipairs({ "Sfx", "Music", "Ui", "Voice" }) do
 		if type(t[v]) == "number" and t[v] == t[v] then
 			out[v] = math.clamp(t[v], 0, 1)
 		end
