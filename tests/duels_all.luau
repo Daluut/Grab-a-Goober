@@ -1390,8 +1390,8 @@ DuelConfig.Pixel = 0.1 -- studs per art pixel
 --   Showcase  assets/duels/showcase.png                         (detailed select / menu art)
 DuelConfig.Art = {
 	Arena = 137449630362939,
-	Sheets = { 128010211908558, 121570175019299, 94079567186944, 107980446618578, 92478791161581, 78509861843427, 128425996319020, 135649579860165, 140030332946322 },
-	Showcase = 127662209254224,
+	Sheets = { 71388623147513, 99874923029970, 110733894807326, 77253482565973, 129154766847453, 99398881039121, 115289900958454, 71502925289904, 72808438310659 },
+	Showcase = 74786327962889,
 }
 
 -- The arena: "Lantern Shrine". Rects are { x, y, w, h } in arena.png (tools/arena_art.py prints them).
