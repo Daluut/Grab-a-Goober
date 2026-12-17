@@ -209,7 +209,8 @@ for _, n in ipairs({ "Sky", "Shrine", "Platform" }) do
 	local part = view[n]
 	local gui = part:FindFirstChild("Canvas")
 	local wpx = part.Size.X * gui.PixelsPerStud
-	check(math.abs(wpx - DuelConfig.Arena.Sky[3]) < 1e-3, n .. ": one GUI pixel per art pixel (" .. wpx .. ")")
+	local ArenaViewM = env.require(cfolder.ArenaView)
+	check(math.abs(wpx - DuelConfig.Arena.Sky[3] * ArenaViewM.Scale()) < 1e-3, n .. ": the canvas draws each art pixel at the screen scale (" .. wpx .. ")")
 	check(part.Position.Z < 0, n .. " sits behind the fighters")
 end
 check(view.Sky.Position.Z < view.Shrine.Position.Z and view.Shrine.Position.Z < view.Platform.Position.Z, "layers ordered sky, shrine, platform")
@@ -222,12 +223,11 @@ local rowY = plat.Position.Y + plat.Size.Y / 2 - DuelConfig.Arena.FeetRow * Duel
 local onScreen = v.CenterY + (rowY - v.CenterY) / k
 check(math.abs(onScreen - DuelConfig.Arena.FloorY) < 1e-6, "platform's feet row appears exactly at the floor height")
 check(cam.CameraType == E.Enum.CameraType.Scriptable and cam.FieldOfView == DuelConfig.Camera.FieldOfView, "fixed side camera")
-local halfW = v.Height / 2 * (1920 / 1080)
-check(halfW >= DuelConfig.Arena.HalfWidth + 1, "whole stage visible at 16:9")
-cam.ViewportSize = E.Vector2.new(1024, 768)
-local v43 = CameraRig.View()
-check(v43.Height / 2 * (1024 / 768) >= DuelConfig.Arena.HalfWidth + 1, "whole stage visible at 4:3")
-cam.ViewportSize = E.Vector2.new(1920, 1080)
+check(v.Scale == 4 and math.abs(DuelConfig.Pixel * 1080 / v.Height - 4) < 1e-9, "1920x1080: one art pixel = 4 screen pixels")
+for _, vp in ipairs({ { 1920, 1080 }, { 1366, 768 }, { 1600, 764 }, { 844, 390 }, { 1024, 768 } }) do
+	local sc = CameraRig.Scale(E.Vector2.new(vp[1], vp[2]))
+	check(sc >= 1 and sc == math.floor(sc) and vp[1] / sc >= CameraRig.SpanCols(), vp[1] .. "x" .. vp[2] .. ": whole-number scale " .. sc .. " with both walls' fighters on screen")
+end
 E.__STEP(0.1)
 errors("arena view")
 
@@ -253,12 +253,73 @@ for n, f in ipairs(Sheet.Fighters) do
 end
 local r3 = p3.Character.HumanoidRootPart
 check(r3:FindFirstChild("Sprite") ~= nil, "opponent drawn too")
--- feet: sprite centre minus the foot offset = floor
+-- SHARP PIXELS: project the sprites and the arena through the camera at several screen sizes; every art
+-- pixel must be the same whole number of screen pixels and start on a whole screen pixel
 local P = DuelConfig.Pixel
-local feet = r1.Position.Y + spr.StudsOffsetWorldSpace.Y - (Sheet.FrameH / 2 - (Sheet.FrameH - Sheet.FootY)) * P
-check(math.abs(feet - DuelConfig.Arena.FloorY) < 1e-6, "sprite feet on the floor (" .. feet .. ")")
-local sx = r1.Position.X + spr.StudsOffsetWorldSpace.X
-check(math.abs(sx / P - math.floor(sx / P + 0.5)) < 1e-6, "sprite snapped to the art-pixel grid")
+local function project(x, y, z)
+	local c = cam.CFrame.Position
+	local vpS = cam.ViewportSize
+	local D = c.Z - z
+	local pxPerStud = vpS.Y / (2 * D * math.tan(math.rad(cam.FieldOfView) / 2))
+	return vpS.X / 2 + (x - c.X) * pxPerStud, vpS.Y / 2 - (y - c.Y) * pxPerStud, pxPerStud
+end
+local function whole(v)
+	return math.abs(v - math.floor(v + 0.5)) < 1e-4
+end
+local function spriteRect(root)
+	local bb = root:FindFirstChild("Sprite")
+	local o = bb.StudsOffsetWorldSpace
+	local x, y, k = project(root.Position.X + o.X, root.Position.Y + o.Y, root.Position.Z + o.Z)
+	local w, h = bb.Size.X.Scale * k, bb.Size.Y.Scale * k
+	return x - w / 2, y - h / 2, w, h
+end
+local function sharpAt(w, h, tag)
+	E.__VIEWPORT(w, h)
+	E.__STEP(0.1)
+	local sc = CameraRig.Scale()
+	local x, y, sw, sh = spriteRect(r1)
+	check(math.abs(sw - Sheet.FrameW * sc) < 1e-3 and math.abs(sh - Sheet.FrameH * sc) < 1e-3, tag .. ": fighter art pixels are exactly " .. sc .. " screen pixels (" .. sw .. " x " .. sh .. ")")
+	check(whole(x) and whole(y), tag .. ": fighter on whole screen pixels (" .. x .. ", " .. y .. ")")
+	local feetRow = y + Sheet.FootY * sc
+	local _, floorRow = project(0, DuelConfig.Arena.FloorY, 0)
+	check(math.abs(feetRow - floorRow) < 1e-3 + sc, tag .. ": feet on the floor row")
+	local av = E.workspace:FindFirstChild("ArenaView")
+	local plat = av.Platform
+	local lx, ly, k = project(plat.Position.X - plat.Size.X / 2, plat.Position.Y + plat.Size.Y / 2, plat.Position.Z)
+	local lw = plat.Size.X * k
+	check(math.abs(lw - DuelConfig.Arena.Floor[3] * sc) < 1e-3 and whole(lx) and whole(ly), tag .. ": arena art pixels match the fighters' (" .. lw .. ")")
+	check(whole((x - lx) / sc), tag .. ": fighter and arena share one pixel grid")
+end
+sharpAt(1920, 1080, "1920x1080")
+sharpAt(1366, 768, "1366x768")
+sharpAt(1600, 764, "1600x764")
+sharpAt(844, 390, "phone 844x390")
+-- both at the walls: the camera keeps both fully on screen (it pans when the stage is wider than the view)
+local function bothVisible(tag)
+	local ok = true
+	for _, rr in ipairs({ r1, p3.Character.HumanoidRootPart }) do
+		local x, _, w = spriteRect(rr)
+		ok = ok and x >= -1e-3 and x + w <= cam.ViewportSize.X + 1e-3
+	end
+	check(ok, tag .. ": both fighters on screen at opposite walls")
+end
+E.__VIEWPORT(1366, 768)
+local r3w = p3.Character.HumanoidRootPart
+for _ = 1, 40 do
+	r1.CFrame = E.CFrame.new(-DuelConfig.Arena.HalfWidth, r1.Position.Y, 0)
+	r3w.CFrame = E.CFrame.new(DuelConfig.Arena.HalfWidth, r3w.Position.Y, 0)
+	E.__STEP(0.05)
+end
+bothVisible("1366x768")
+for _ = 1, 40 do
+	r1.CFrame = E.CFrame.new(-DuelConfig.Arena.HalfWidth, r1.Position.Y, 0)
+	r3w.CFrame = E.CFrame.new(-DuelConfig.Arena.HalfWidth + 6, r3w.Position.Y, 0)
+	E.__STEP(0.05)
+end
+check(cam.CFrame.Position.X < -1, "the camera pans toward the fighters when the stage is wider than the screen")
+check(cam.CFrame.Position.X >= -(DuelConfig.Arena.Sky[3] - 1366 / CameraRig.Scale()) / 2 * P - 1e-6, "the pan stops at the stage's edge")
+E.__VIEWPORT(1920, 1080)
+E.__STEP(0.1)
 -- facing: slot 1 is left of the opponent -> faces right -> unmirrored frames
 local function frameIndex(im)
 	local o = im.ImageRectOffset
@@ -446,6 +507,16 @@ check(not sp1.Visible, "no old hit spark carries over into the new bout")
 bout.Sparks[1].At = 30 -- a spark from late in an old bout (the bug: it grew and spun over the whole screen)
 E.__STEP(0.1)
 check(not sp1.Visible, "a spark from the future never shows")
+for _, vp in ipairs({ { 1920, 1080 }, { 1366, 768 }, { 1600, 764 }, { 844, 390 } }) do
+	E.__VIEWPORT(vp[1], vp[2])
+	E.__STEP(0.05)
+	local im = ms.Showcase.Bout.Fighter
+	local sz, ap = im.AbsoluteSize, im.AbsolutePosition
+	local sc = sz.Y / Sheet.FrameH
+	check(sc >= 1 and sc == math.floor(sc) and sz.X == Sheet.FrameW * sc and ap.X == math.floor(ap.X) and ap.Y == math.floor(ap.Y), vp[1] .. "x" .. vp[2] .. ": exhibition fighters at a whole-number scale (" .. sc .. ")")
+end
+E.__VIEWPORT(1920, 1080)
+E.__STEP(0.05)
 check(not ms.Showcase.Bout.Hp1.Meter.Visible and not ms.Showcase.Bout.Hp2.Meter.Visible, "the menu bout hides the meter bar")
 -- training: pick a fighter first
 click(ms.Nav.Opt_Train)
@@ -550,6 +621,30 @@ settle()
 local sel = Menu.Screens.Select
 local ss = gui.Select.Stage
 check(gui.Select.Visible and Menu.Current == "Select", "CHARACTER SELECT opens")
+-- SHARP PIXELS in the menus: the showcase art, roster faces and the exhibition bout draw at a whole-number
+-- scale with their corners on whole screen pixels, at every screen size
+do
+	local FighterArtM = env.require(cfolder.FighterArt)
+	local function sharpLabel(img, w, h)
+		local sz, ap = img.AbsoluteSize, img.AbsolutePosition
+		local sc = sz.Y / h
+		return sc >= 1 and math.abs(sc - math.floor(sc + 0.5)) < 1e-6 and math.abs(sz.X / w - sc) < 1e-6
+			and math.abs(ap.X - math.floor(ap.X + 0.5)) < 1e-6 and math.abs(ap.Y - math.floor(ap.Y + 0.5)) < 1e-6, sc
+	end
+	for _, vp in ipairs({ { 1920, 1080 }, { 1366, 768 }, { 1600, 764 }, { 844, 390 } }) do
+		E.__VIEWPORT(vp[1], vp[2])
+		E.__STEP(0.05)
+		local fl = sel.Fighter.Label
+		local rs = fl.ImageRectSize
+		local okF, scF = sharpLabel(fl, math.abs(rs.X), rs.Y)
+		check(okF, vp[1] .. "x" .. vp[2] .. ": select showcase art at a whole-number scale (" .. tostring(scF) .. ")")
+		local face = ss.Grid.Tile1.Face
+		local okT = sharpLabel(face, math.abs(face.ImageRectSize.X), face.ImageRectSize.Y)
+		check(okT, vp[1] .. "x" .. vp[2] .. ": roster face at a whole-number scale")
+	end
+	E.__VIEWPORT(1920, 1080)
+	E.__STEP(0.05)
+end
 check(#ss.Grid:GetChildren() == DuelConfig.RosterSlots and DuelConfig.RosterSlots == 18 and DuelConfig.RosterCols == 6, "6 x 3 roster grid")
 check(#DuelConfig.Roster == 17, "17 drawn fighters")
 check(ss.Grid.Tile18:FindFirstChild("Lock") ~= nil and ss.Grid.Tile17:FindFirstChild("Face") ~= nil, "drawn fighters have faces, the empty slot a lock")

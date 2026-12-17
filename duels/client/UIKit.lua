@@ -104,6 +104,38 @@ function Kit.tint(iconBox, color)
 	end
 end
 
+-- PIXEL PLACEMENT: draw w x h art pixels at a WHOLE-NUMBER scale (every art pixel the same number of screen
+-- pixels) with the top-left corner on a whole screen pixel. spec = { Box = UDim2 (the space it may fill,
+-- relative to the parent), Pos = UDim2, Anchor = Vector2, Scale = n (fixed) | Max = n | Min = n }.
+-- Reads the parent's real on-screen rect, so call it again when the screen or the parent changes (the art
+-- loops do it every frame). Returns the scale used.
+function Kit.pixelPlace(img, w, h, spec)
+	local par = img.Parent
+	if not (par and par:IsA("GuiBase2d")) or w <= 0 or h <= 0 then
+		return 1
+	end
+	local pa, ps = par.AbsolutePosition, par.AbsoluteSize
+	local s = spec.Scale
+	if not s then
+		local box = spec.Box or UDim2.fromScale(1, 1)
+		local bw = box.X.Scale * ps.X + box.X.Offset
+		local bh = box.Y.Scale * ps.Y + box.Y.Offset
+		s = math.floor(math.min(bw / w, bh / h) + 1e-6)
+		s = math.max(s, spec.Min or 1)
+		if spec.Max then
+			s = math.min(s, spec.Max)
+		end
+	end
+	local W, H = w * s, h * s
+	local pos, an = spec.Pos or UDim2.new(), spec.Anchor or Vector2.new(0, 0)
+	local x = pa.X + pos.X.Scale * ps.X + pos.X.Offset - an.X * W
+	local y = pa.Y + pos.Y.Scale * ps.Y + pos.Y.Offset - an.Y * H
+	img.AnchorPoint = Vector2.new(0, 0)
+	img.Size = UDim2.fromOffset(W, H)
+	img.Position = UDim2.fromOffset(math.floor(x + 0.5) - pa.X, math.floor(y + 0.5) - pa.Y)
+	return s
+end
+
 -- ANIMATION RUNNER --------------------------------------------------------------------------------------
 local running = {}
 local function outCubic(t)

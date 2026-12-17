@@ -269,6 +269,8 @@ local function showFace(s, state)
 		s.Face.ImageRectOffset = off
 		s.Face.ImageRectSize = Vector2.new(P.Cell, P.Cell)
 	end
+	-- whole-number scale in the portrait box (art pixels all the same width)
+	Kit.pixelPlace(s.Face, P.Cell, P.Cell, { Box = UDim2.fromScale(1, 1), Pos = UDim2.fromScale(0.5, 0.5), Anchor = Vector2.new(0.5, 0.5) })
 	s.FaceState = state
 end
 
@@ -361,13 +363,11 @@ local function stepSide(s, m, now, dt, tnow)
 		s.State = state
 		s.StateTag.Text = state > 1 and STATES[state] or ""
 		s.StateTag.TextColor3 = state >= 3 and C.Red or C.Gold
-		Kit.anim(0.35, function(t)
-			s.PortScale.Scale = 1 + 0.1 * (1 - t)
-		end)
+		-- (no size pop: a scaled portrait would draw its art pixels at uneven widths)
 	end
 	local drawn = portraitArt() ~= nil -- the faces have their damage drawn in: no overlay marks
-	if drawn and s.FaceState ~= state then
-		showFace(s, state)
+	if drawn then
+		showFace(s, state) -- every frame: also re-placed on whole pixels when the screen changes
 	end
 	for i, mk in ipairs(s.Marks) do
 		mk.Visible = not drawn and state >= 2 and i <= (state == 2 and 1 or state == 3 and 3 or 4)

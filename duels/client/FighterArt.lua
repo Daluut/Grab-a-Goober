@@ -10,8 +10,12 @@
 	FighterArt.Sprite(parent, n, props, kind, mirrored) -> rec
 	FighterArt.Set(rec, n)            FighterArt.Play(rec, "jump", "land")  (one-shots in order, then idle)    FighterArt.Step(now)
 	FighterArt.Preload()              loads both sheets up front so switching fighters never flashes empty
+	FighterArt.MoveTo(rec, udim2)     moves a picture (it is re-placed on whole pixels every frame)
+	Every picture is drawn at a whole-number scale (the biggest that fits the Size it was given) with its
+	corner on a whole screen pixel, so each art pixel is the same width: see Kit.pixelPlace.
 ]]
 local RS = game:GetService("ReplicatedStorage")
+local Kit = require(script.Parent:WaitForChild("UIKit"))
 local ContentProvider = game:GetService("ContentProvider")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
@@ -76,9 +80,11 @@ local function apply(rec, now)
 				rec.Label.ImageRectOffset = base + off
 				rec.Label.ImageRectSize = size
 			end
+			Kit.pixelPlace(rec.Label, size.X, size.Y, rec.Spec)
 		else
 			rec.Label.ImageRectOffset = base
 			rec.Label.ImageRectSize = Vector2.new(S.W, S.H)
+			Kit.pixelPlace(rec.Label, S.W, S.H, rec.Spec)
 		end
 		return
 	end
@@ -94,9 +100,11 @@ local function apply(rec, now)
 		local off, size = FighterArt.Crop(ch, rec.Kind, rec.Mirrored)
 		rec.Label.ImageRectOffset = base + off
 		rec.Label.ImageRectSize = size
+		Kit.pixelPlace(rec.Label, size.X, size.Y, rec.Spec)
 	else
 		rec.Label.ImageRectOffset = base
 		rec.Label.ImageRectSize = Vector2.new(Sheet.FrameW, Sheet.FrameH)
+		Kit.pixelPlace(rec.Label, Sheet.FrameW, Sheet.FrameH, rec.Spec)
 	end
 end
 
@@ -104,23 +112,23 @@ function FighterArt.Sprite(parent, n, props, kind, mirrored)
 	local img = Instance.new("ImageLabel")
 	img.BackgroundTransparency = 1
 	img.ResampleMode = Enum.ResamplerMode.Pixelated -- nearest neighbour: crisp pixels at any size
-	img.ScaleType = Enum.ScaleType.Fit
+	img.ScaleType = Enum.ScaleType.Stretch -- sized exactly (whole-number scale), never stretched
 	img.Image = FighterArt.ImageOf(n)
 	for k, v in pairs(props) do
 		img[k] = v
 	end
+	-- where it goes: the Size given is the space it may fill; full-body art stands on its bottom centre,
+	-- crops (faces, busts) sit in the middle of their space unless placed
+	local spec = { Box = props.Size or UDim2.fromScale(1, 1), Pos = props.Position, Anchor = props.AnchorPoint }
 	if not kind then
-		-- full body: keep the frame's shape and stand on the bottom edge (Fit alone centres it: floating feet).
-		-- Callers position full-body sprites by their bottom centre.
-		img.ScaleType = Enum.ScaleType.Stretch
-		img.AnchorPoint = Vector2.new(0.5, 1)
-		local S = useShow() and Sheet.Showcase or nil
-		local ar = Instance.new("UIAspectRatioConstraint")
-		ar.AspectRatio = S and S.W / S.H or Sheet.FrameW / Sheet.FrameH
-		ar.Parent = img
+		spec.Anchor = Vector2.new(0.5, 1)
+		spec.Pos = spec.Pos or UDim2.fromScale(0.5, 1)
+	elseif not props.Position then
+		spec.Pos, spec.Anchor = UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)
+		spec.Box = UDim2.fromScale(props.Size and props.Size.X.Scale or 1, props.Size and props.Size.Y.Scale or 1)
 	end
 	img.Parent = parent
-	local rec = { Label = img, Fighter = n, Anim = "idle", Kind = kind, Mirrored = mirrored, T0 = os.clock() + n * 0.13 }
+	local rec = { Label = img, Fighter = n, Anim = "idle", Kind = kind, Mirrored = mirrored, T0 = os.clock() + n * 0.13, Spec = spec }
 	table.insert(recs, rec)
 	apply(rec, os.clock())
 	return rec
@@ -131,6 +139,11 @@ function FighterArt.Set(rec, n)
 	rec.Anim, rec.Queue = "idle", nil
 	rec.T0 = os.clock()
 	rec.Label.Image = FighterArt.ImageOf(n)
+	apply(rec, os.clock())
+end
+
+function FighterArt.MoveTo(rec, pos)
+	rec.Spec.Pos = pos
 	apply(rec, os.clock())
 end
 

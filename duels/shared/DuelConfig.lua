@@ -147,7 +147,8 @@ DuelConfig.Moves = {
 
 -- Camera: fixed side view showing the whole stage, the floor 22 % up from the bottom of the screen.
 DuelConfig.Camera = {
-	ViewHeight = 24.3, -- studs visible top to bottom (243 art pixels: classic 16-bit height)
+	ViewHeight = 24.3, -- (old fixed height; the view is now sized by MinRows and a whole-number pixel scale)
+	MinRows = 200, -- at least this many art pixels of height on screen; the scale is the biggest whole number that keeps them
 	FieldOfView = 30,
 	FloorAt = 0.22,
 }

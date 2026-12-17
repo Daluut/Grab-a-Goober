@@ -464,7 +464,6 @@ function MenuFight.new(parent)
 			ImageRectSize = Vector2.new(Sheet.FrameW, Sheet.FrameH),
 			ZIndex = 3 + i,
 		}, self.Frame)
-		Kit.make("UIAspectRatioConstraint", { AspectRatio = Sheet.FrameW / Sheet.FrameH }, img)
 		-- health bar over the scene (filling toward the centre), the meter under it
 		local ax = Vector2.new(left and 0 or 1, 0)
 		local px = left and 0 or 1
@@ -594,6 +593,9 @@ function MenuFight:Step(now)
 	end
 	self.Call.Visible = T - self.CallAt < 1.2 or self.Named
 	self.Flash.BackgroundTransparency = 1 - 0.6 * math.max(0, 1 - (T - self.FlashAt) / 0.25)
+	-- the biggest whole-number scale that keeps a fighter within its share of the scene's height
+	local pxScale = math.max(1, math.floor(self.Frame.AbsoluteSize.Y * H / Sheet.FrameH + 1e-6))
+	self.PxScale = pxScale
 	for side = 1, 2 do
 		local L, f = self.Labels[side], sim.F[side]
 		local ch = L.Ch
@@ -620,7 +622,8 @@ function MenuFight:Step(now)
 		end
 		local i = ch.Start + fr - 1 + (f.Face < 0 and ch.Count or 0)
 		L.Img.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
-		L.Img.Position = UDim2.fromScale(sx(f.X), sy(f.Y))
+		-- whole-number scale, whole-pixel position: every art pixel the same width
+		Kit.pixelPlace(L.Img, Sheet.FrameW, Sheet.FrameH, { Scale = pxScale, Pos = UDim2.fromScale(sx(f.X), sy(f.Y)), Anchor = Vector2.new(0.5, 1) })
 		L.Img.ImageTransparency = fade
 		L.Shadow.Position = UDim2.fromScale(sx(f.X), 0.995)
 		L.Shadow.BackgroundTransparency = 0.45 + 0.55 * math.max(fade, math.clamp(f.Y / 6, 0, 1))

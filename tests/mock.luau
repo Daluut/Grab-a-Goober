@@ -555,10 +555,10 @@ local DEFAULTS = {
 		return { WorldPivot = CFrame.new() }
 	end,
 	LayerCollector = function()
-		return { Enabled = true, AbsoluteSize = Vector2.new(1920, 1080), AbsolutePosition = Vector2.new(0, 0) }
+		return { Enabled = true }
 	end,
 	GuiObject = function()
-		return { Size = UDim2.new(), Position = UDim2.new(), AbsolutePosition = Vector2.new(0, 0), AbsoluteSize = Vector2.new(100, 100), Visible = true, Text = "", TextSize = 14, Rotation = 0, BackgroundTransparency = 0, ZIndex = 1 }
+		return { Size = UDim2.new(), Position = UDim2.new(), AnchorPoint = Vector2.new(0, 0), Visible = true, Text = "", TextSize = 14, Rotation = 0, BackgroundTransparency = 0, ZIndex = 1 }
 	end,
 	Attachment = function()
 		return { Position = Vector3.new(), CFrame = CFrame.new(), WorldPosition = Vector3.new() }
@@ -913,10 +913,61 @@ function methods:TweenSizeAndPosition() end
 function methods:CaptureFocus() end
 function methods:ReleaseFocus() end
 
+-- real GUI layout: AbsoluteSize / AbsolutePosition from Size, Position, AnchorPoint and an aspect-ratio
+-- constraint, down from the screen (VIEWPORT) or a billboard's own size (studs x 50 px)
+local VIEWPORT = { X = 1920, Y = 1080 }
+local layoutOf
+local function guiRect(o)
+	local p = rawget(o, "__props")
+	local c = o.ClassName
+	if c == "ScreenGui" then
+		return 0, 0, VIEWPORT.X, VIEWPORT.Y
+	end
+	if c == "BillboardGui" or c == "SurfaceGui" then
+		local sz = p.Size
+		return 0, 0, sz and (sz.X.Offset + sz.X.Scale * 50) or 100, sz and (sz.Y.Offset + sz.Y.Scale * 50) or 100
+	end
+	if not GUIOBJ[c] then
+		return 0, 0, VIEWPORT.X, VIEWPORT.Y
+	end
+	local par = p.Parent
+	local px, py, pw, ph = 0, 0, VIEWPORT.X, VIEWPORT.Y
+	if par then
+		px, py, pw, ph = layoutOf(par)
+	end
+	local sz, pos, an = p.Size or UDim2.new(), p.Position or UDim2.new(), p.AnchorPoint or Vector2.new(0, 0)
+	local w = sz.X.Scale * pw + sz.X.Offset
+	local h = sz.Y.Scale * ph + sz.Y.Offset
+	for _, ch in ipairs(rawget(o, "__children")) do
+		if ch.ClassName == "UIAspectRatioConstraint" then
+			local ar = rawget(ch, "__props").AspectRatio or 1
+			if w / math.max(h, 1e-6) > ar then
+				w = h * ar
+			else
+				h = w / ar
+			end
+		end
+	end
+	local x = px + pos.X.Scale * pw + pos.X.Offset - an.X * w
+	local y = py + pos.Y.Scale * ph + pos.Y.Offset - an.Y * h
+	return x, y, w, h
+end
+layoutOf = guiRect
+
 InstMT.__index = function(o, k)
 	local m = methods[k]
 	if m then
 		return m
+	end
+	if k == "AbsoluteSize" or k == "AbsolutePosition" then
+		local x, y, w, h = guiRect(o)
+		if k == "AbsoluteSize" then
+			return Vector2.new(w, h)
+		end
+		return Vector2.new(x, y)
+	end
+	if k == "ViewportSize" and o.ClassName == "Camera" then
+		return Vector2.new(VIEWPORT.X, VIEWPORT.Y)
 	end
 	local p = rawget(o, "__props")
 	if k == "Parent" then
@@ -1320,6 +1371,14 @@ local env = {
 	end,
 	DateTime = { now = function() return { UnixTimestamp = 1700000000 + math.floor(now), ToUniversalTime = function() return { Year = 2026, Month = 1, Day = 1, Hour = 0 } end } end },
 }
+env.__VIEWPORT = function(w, h)
+	VIEWPORT.X, VIEWPORT.Y = w, h
+	local cam = Workspace.CurrentCamera
+	local sig = rawget(cam, "__propSignals")
+	if sig and sig.ViewportSize then
+		sig.ViewportSize:Fire()
+	end
+end
 env.__STEP = function(seconds)
 	local target = now + seconds
 	local hb = rawget(RunService, "__signals")

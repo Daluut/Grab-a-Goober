@@ -1,29 +1,100 @@
 --[[
 	CAMERA RIG  (StarterPlayerScripts.Duels.CameraRig)
-	A fixed side-on camera that always shows the whole stage, with the floor 22 % up the screen.
-	On narrow screens (4:3 tablets) it pulls back just enough to keep both walls in view.
+	A side-on camera that draws the pixel art SHARP: one art pixel (DuelConfig.Pixel studs) is always a
+	whole number of screen pixels (the Scale), and the camera centre is snapped so art pixels start on whole
+	screen pixels. The floor sits Camera.FloorAt up the screen.
 
-	CameraRig.View()   -> { Height, Distance, CenterY }   (ArenaView uses this to keep pixels square)
-	CameraRig.Apply()  call every frame
+	The scale is the biggest one that (a) still shows Camera.MinRows art pixels of height and (b) keeps the
+	two fighters on screen even when they stand at opposite walls. When the stage is wider than the view,
+	the camera pans to follow the middle of the two fighters, stopping at the stage's edges.
+
+	CameraRig.Scale(viewport)  -> whole-number screen pixels per art pixel
+	CameraRig.View()           -> { Height, Distance, CenterX, CenterY, Scale, Rows, Cols } (ArenaView, FighterView)
+	CameraRig.Follow(x1, x2)   the fighters' x (either may be nil); call every frame before Apply
+	CameraRig.Apply(offset)    call every frame (offset: menu drift + shake, snapped to whole screen pixels)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
 
 local CameraRig = {}
-local Cam = DuelConfig.Camera
+local Cam, A, P = DuelConfig.Camera, DuelConfig.Arena, DuelConfig.Pixel
+local focus, aim = 0, 0
+local lo, hi = -math.huge, math.huge -- where the centre may go and still show both fighters whole
 
-function CameraRig.View()
+local function viewport()
 	local cam = workspace.CurrentCamera
 	local vp = cam and cam.ViewportSize
-	local aspect = (vp and vp.Y > 0) and vp.X / vp.Y or 16 / 9
-	local needW = DuelConfig.Arena.HalfWidth * 2 + 4 -- both walls plus a little air
-	local height = math.max(Cam.ViewHeight, needW / aspect)
-	local dist = height / 2 / math.tan(math.rad(Cam.FieldOfView) / 2)
-	local centerY = DuelConfig.Arena.FloorY + (0.5 - Cam.FloorAt) * height
-	return { Height = height, Distance = dist, CenterY = centerY }
+	if not vp or vp.X < 1 or vp.Y < 1 then
+		return Vector2.new(1920, 1080)
+	end
+	return vp
 end
 
-function CameraRig.Apply(shake)
+-- art pixels the screen must fit across: fighters at both walls, each fully drawn
+function CameraRig.SpanCols()
+	return math.ceil(A.HalfWidth * 2 / P) + Sheet.FrameW
+end
+
+function CameraRig.Scale(vp)
+	vp = vp or viewport()
+	local byHeight = math.floor(vp.Y / Cam.MinRows)
+	local byWidth = math.floor(vp.X / CameraRig.SpanCols())
+	return math.max(1, math.min(byHeight, byWidth))
+end
+
+local function snap(v, step, half)
+	return math.floor(v / step + 0.5) * step + half
+end
+
+function CameraRig.View()
+	local vp = viewport()
+	local s = CameraRig.Scale(vp)
+	local step = P / s -- studs per screen pixel
+	local height = vp.Y * step
+	local dist = height / 2 / math.tan(math.rad(Cam.FieldOfView) / 2)
+	-- the floor on a whole screen row; an odd screen size puts the centre between two pixels
+	local floorRow = math.floor(vp.Y * (1 - Cam.FloorAt) + 0.5)
+	local centerY = A.FloorY + (floorRow - vp.Y / 2) * step
+	-- pan: follow the fighters, never past the stage's edges
+	local cols = vp.X / s
+	local maxPan = math.max(0, (A.Sky[3] - cols) / 2 * P)
+	local x = math.clamp(focus, -maxPan, maxPan)
+	local centerX = snap(x, P, 0) + ((vp.X % 2 == 1) and step / 2 or 0) -- art pixels land on whole screen pixels
+	return { Height = height, Distance = dist, CenterX = centerX, CenterY = centerY, Scale = s, Rows = vp.Y / s, Cols = cols, Step = step }
+end
+
+-- aim at the middle of the fighters; the pan eases there (it moves in whole art pixels)
+function CameraRig.Follow(x1, x2, dt)
+	if x1 and x2 then
+		aim = (x1 + x2) / 2
+	elseif x1 or x2 then
+		aim = x1 or x2
+	else
+		aim = 0
+	end
+	focus += (aim - focus) * math.clamp((dt or 1 / 60) * 6, 0, 1)
+	-- both fighters must stay fully on screen: pull the focus so neither is outside the view
+	local v = CameraRig.View()
+	local half = v.Cols / 2 * P - Sheet.FrameW / 2 * P
+	lo, hi = -math.huge, math.huge
+	for _, x in ipairs({ x1, x2 }) do
+		if x then
+			lo, hi = math.max(lo, x - half), math.min(hi, x + half)
+		end
+	end
+	if lo > hi then
+		lo, hi = (lo + hi) / 2, (lo + hi) / 2
+	end
+	focus = math.clamp(focus, lo, hi)
+end
+
+function CameraRig.Reset()
+	focus, aim = 0, 0
+	lo, hi = -math.huge, math.huge
+end
+
+function CameraRig.Apply(offset)
 	local cam = workspace.CurrentCamera
 	if not cam then
 		return
@@ -31,8 +102,17 @@ function CameraRig.Apply(shake)
 	local v = CameraRig.View()
 	cam.CameraType = Enum.CameraType.Scriptable
 	cam.FieldOfView = Cam.FieldOfView
-	local off = shake or Vector3.zero
-	cam.CFrame = CFrame.new(Vector3.new(off.X, v.CenterY + off.Y, v.Distance), Vector3.new(off.X, v.CenterY + off.Y, 0))
+	local off = offset or Vector3.zero
+	-- shake and menu drift move in whole screen pixels, so the art never smears between pixels
+	local ox, oy = snap(off.X, v.Step, 0), snap(off.Y, v.Step, 0)
+	local x, y = v.CenterX + ox, v.CenterY + oy
+	if x < lo or x > hi then -- drift and shake never push a fighter off screen
+		x = v.CenterX + snap(math.clamp(x, lo, hi) - v.CenterX, v.Step, 0)
+		x = math.clamp(x, lo, hi) == x and x or v.CenterX
+	end
+	cam.CFrame = CFrame.new(Vector3.new(x, y, v.Distance), Vector3.new(x, y, 0))
+	CameraRig.Last = { Height = v.Height, Distance = v.Distance, CenterX = x, CenterY = y, Scale = v.Scale, Step = v.Step }
+	return CameraRig.Last
 end
 
 return CameraRig

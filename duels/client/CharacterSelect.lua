@@ -279,7 +279,7 @@ function CharacterSelect.Build(router, stage)
 			FighterArt.Set(self.Ghost, self.Fighter.Fighter)
 			self.Ghost.Label.Visible = true
 			Kit.anim(0.14, function(t)
-				self.Ghost.Label.Position = UDim2.fromScale(0.5 - 0.25 * t, 0.92)
+				FighterArt.MoveTo(self.Ghost, UDim2.fromScale(0.5 - 0.25 * t, 0.92))
 				self.Ghost.Label.ImageTransparency = t
 			end, function()
 				self.Ghost.Label.Visible = false
@@ -291,11 +291,11 @@ function CharacterSelect.Build(router, stage)
 			FighterArt.Set(self.Fighter, n)
 			if not instant then
 				Kit.anim(0.16, function(t)
-					self.Fighter.Label.Position = UDim2.fromScale(0.5 + 0.25 * (1 - t), 0.92)
+					FighterArt.MoveTo(self.Fighter, UDim2.fromScale(0.5 + 0.25 * (1 - t), 0.92))
 					self.Fighter.Label.ImageTransparency = 1 - t
 				end)
 			else
-				self.Fighter.Label.Position = UDim2.fromScale(0.5, 0.92)
+				FighterArt.MoveTo(self.Fighter, UDim2.fromScale(0.5, 0.92))
 				self.Fighter.Label.ImageTransparency = 0
 			end
 		end
@@ -396,7 +396,7 @@ function CharacterSelect.Build(router, stage)
 		end)
 		FighterArt.Play(self.Fighter, "victory") -- the winning pose
 		Kit.anim(0.45, function(k) -- the intro hop
-			self.Fighter.Label.Position = UDim2.fromScale(0.5, 0.92 - 0.08 * math.sin(k * math.pi))
+			FighterArt.MoveTo(self.Fighter, UDim2.fromScale(0.5, 0.92 - 0.08 * math.sin(k * math.pi)))
 		end)
 		self.Ready.Text = self.Opponent and "CHALLENGER SET!" or "READY!"
 		self.Ready.Visible = true

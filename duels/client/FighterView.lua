@@ -17,6 +17,8 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Motion = require(RS.Duels:WaitForChild("Motion"))
 local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
+local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
+local DEPTH = 0.6 -- studs in front of the stage (so the sprite draws over the floor)
 
 local FighterView = {}
 FighterView.__index = FighterView
@@ -192,7 +194,22 @@ function FighterView:Update(now, opponentX)
 		cy += (phase % 4 == 1 or phase % 4 == 3) and P or 0
 	end
 	local shudder = (hitAge >= 0 and hitAge < CB.HitStop * 1.5) and ((math.floor(hitAge * 60) % 2 == 0) and P or -P) or 0
-	self.Gui.StudsOffsetWorldSpace = Vector3.new(cx - pos.X + shudder, cy - pos.Y, 0.6)
+	-- the billboard sits DEPTH in front of the stage, which would draw it a little bigger than the stage's
+	-- pixels: shrink it and pull it toward the camera's axis by the same factor (k) so its art pixels are
+	-- exactly the camera's whole-number size and land on the same screen grid as the arena
+	local v = CameraRig.Last
+	local k = 1
+	if v then
+		k = (v.Distance - (pos.Z + DEPTH)) / v.Distance
+		cx = v.CenterX + (cx + shudder - v.CenterX) * k
+		cy = v.CenterY + (cy - v.CenterY) * k
+		shudder = 0
+	end
+	if self.K ~= k then
+		self.K = k
+		self.Gui.Size = UDim2.new(Sheet.FrameW * P * k, 0, Sheet.FrameH * P * k, 0)
+	end
+	self.Gui.StudsOffsetWorldSpace = Vector3.new(cx - pos.X + shudder, cy - pos.Y, DEPTH)
 	return act or st.Name
 end
 

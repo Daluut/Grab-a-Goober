@@ -358,7 +358,17 @@ RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, fu
 	TouchControls.Step(player.Character, now)
 	lastView = now
 	-- menus pan the camera slowly (the arena layers slide in parallax); in a fight, hits shake it
-	CameraRig.Apply(Menu.CameraOffset(now) + Fx.Step(now, dt, views))
+	-- follow the fighters (the camera pans only when the stage is wider than the screen)
+	local xs = {}
+	for model in pairs(views) do
+		local r = model:FindFirstChild("HumanoidRootPart")
+		if r and r.Parent then
+			table.insert(xs, r.Position.X)
+		end
+	end
+	CameraRig.Follow(xs[1], xs[2], dt)
+	local view = CameraRig.Apply(Menu.CameraOffset(now) + Fx.Step(now, dt, views))
+	ArenaView.Follow(view)
 	for model, v in pairs(views) do
 		v:Update(now, opponentOf(model))
 	end

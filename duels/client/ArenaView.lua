@@ -17,6 +17,13 @@ local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local ArenaView = {}
 local A, P = DuelConfig.Arena, DuelConfig.Pixel
 local folder, conn
+local S = 1 -- screen pixels per art pixel (CameraRig's whole-number scale): the canvases draw at screen size
+local layers = {}
+
+-- a position or size in art pixels, drawn S screen pixels each
+local function px(x, y)
+	return UDim2.fromOffset(x * S, y * S)
+end
 
 local function rgb(r, g, b)
 	return Color3.fromRGB(r, g, b)
@@ -25,8 +32,8 @@ end
 local function frame(parent, x, y, w, h, color, transparency, z)
 	local f = Instance.new("Frame")
 	f.BorderSizePixel = 0
-	f.Position = UDim2.fromOffset(x, y)
-	f.Size = UDim2.fromOffset(w, h)
+	f.Position = px(x, y)
+	f.Size = px(w, h)
 	f.BackgroundColor3 = color
 	f.BackgroundTransparency = transparency or 0
 	f.ZIndex = z or 2
@@ -41,20 +48,30 @@ local function image(parent, rect, x, y, z, transparency)
 	img.Image = "rbxassetid://" .. id
 	img.ImageRectOffset = Vector2.new(rect[1], rect[2])
 	img.ImageRectSize = Vector2.new(rect[3], rect[4])
+	img.ScaleType = Enum.ScaleType.Stretch
 	img.ResampleMode = Enum.ResamplerMode.Pixelated
-	img.Position = UDim2.fromOffset(x or 0, y or 0)
-	img.Size = UDim2.fromOffset(rect[3], rect[4])
+	img.Position = px(x or 0, y or 0)
+	img.Size = px(rect[3], rect[4])
 	img.ImageTransparency = transparency or 0
 	img.ZIndex = z or 1
 	img.Parent = parent
 	return img
 end
 
--- One flat layer: a w x h art-pixel canvas whose top-left sits at (left, top) in stage studs, pushed back
--- to depth z and scaled up so it still covers the same screen area at the same pixel size.
+-- where a layer's part goes for the camera's centre: pushed back to depth z and scaled up (k) so it covers
+-- exactly the screen area a flat picture at z = 0 would: its pixels line up with the fighters' at any pan
+local function place(L, view)
+	local k = (view.Distance - L.Z) / view.Distance -- z < 0 is further away
+	local cx = view.CenterX + (L.Left + L.W * P / 2 - view.CenterX) * k
+	local cy = view.CenterY + ((L.Top - L.H * P / 2) - view.CenterY) * k
+	L.Part.Size = Vector3.new(L.W * P * k, L.H * P * k, 0.05)
+	L.Part.CFrame = CFrame.new(cx, cy, L.Z)
+end
+
+-- One flat layer: a w x h art-pixel canvas whose top-left sits at (left, top) in stage studs. Its canvas has
+-- S GUI pixels per art pixel, so it renders at screen resolution (no blurry upscale of a small canvas).
 local function layer(name, w, h, left, top, z, view)
-	local k = (view.Distance - z) / view.Distance -- z < 0 is further away
-	local cx, cy = (left + w * P / 2) * k, view.CenterY + ((top - h * P / 2) - view.CenterY) * k
+	local k = (view.Distance - z) / view.Distance
 	local part = Instance.new("Part")
 	part.Name = name
 	part.Anchored = true
@@ -63,14 +80,15 @@ local function layer(name, w, h, left, top, z, view)
 	part.CanTouch = false
 	part.CastShadow = false
 	part.Transparency = 1
-	part.Size = Vector3.new(w * P * k, h * P * k, 0.05)
-	part.CFrame = CFrame.new(cx, cy, z)
 	part.Parent = folder
+	local L = { Part = part, W = w, H = h, Left = left, Top = top, Z = z }
+	table.insert(layers, L)
+	place(L, view)
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Canvas"
 	gui.Face = Enum.NormalId.Back -- the +Z face, toward the camera
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 1 / (P * k) -- one GUI pixel = one art pixel
+	gui.PixelsPerStud = S / (P * k) -- S GUI pixels = one art pixel = S screen pixels
 	gui.LightInfluence = 0
 	gui.ClipsDescendants = true
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -88,6 +106,8 @@ function ArenaView.Build()
 	folder = Instance.new("Folder")
 	folder.Name = "ArenaView"
 	local view = CameraRig.View()
+	S = view.Scale
+	layers = {}
 	local hasArt = (tonumber(DuelConfig.Art.Arena) or 0) > 0
 	local W = A.Sky[3]
 	local left = -W / 2 * P
@@ -167,10 +187,10 @@ function ArenaView.Build()
 		local cOff = math.floor(t * 3) % cw -- clouds 3 px/s, fog 6 px/s: whole pixels only
 		local fOff = math.floor(t * 6) % fw
 		for i, c in ipairs(clouds) do
-			c.Position = UDim2.fromOffset((i - 1) * cw - cOff, 52)
+			c.Position = px((i - 1) * cw - cOff, 52)
 		end
 		for i, f in ipairs(fogs) do
-			f.Position = UDim2.fromOffset((i - 1) * fw - fOff, A.SkyTop - 30)
+			f.Position = px((i - 1) * fw - fOff, A.SkyTop - 30)
 		end
 		for _, s in ipairs(stars) do
 			s.f.BackgroundTransparency = math.sin(t * s.r + s.p) > 0.6 and 0.7 or 0
@@ -180,8 +200,8 @@ function ArenaView.Build()
 			g.outer.BackgroundTransparency = math.clamp(0.9 - n * 0.04 * g.k, 0.82, 0.96)
 			g.inner.BackgroundTransparency = math.clamp(0.8 - n * 0.08 * g.k, 0.66, 0.92)
 			local grow = n > 0.45 and 1 or 0 -- the flame swells by one pixel now and then
-			g.outer.Position = UDim2.fromOffset(g.x - g.s - grow, g.y - g.s - grow)
-			g.outer.Size = UDim2.fromOffset((g.s + grow) * 2, (g.s + grow) * 2)
+			g.outer.Position = px(g.x - g.s - grow, g.y - g.s - grow)
+			g.outer.Size = px((g.s + grow) * 2, (g.s + grow) * 2)
 		end
 		for _, p in ipairs(petals) do
 			p.x += (p.vx + math.sin(t * 2 + p.ph) * 6) * dt
@@ -189,7 +209,7 @@ function ArenaView.Build()
 			if p.y > A.Mid[4] - 2 or p.x < -2 then
 				resetPetal(p, false)
 			end
-			p.f.Position = UDim2.fromOffset(math.floor(p.x), math.floor(p.y))
+			p.f.Position = px(math.floor(p.x), math.floor(p.y))
 		end
 		for _, e in ipairs(embers) do
 			e.age += dt
@@ -198,10 +218,26 @@ function ArenaView.Build()
 				resetEmber(e)
 			end
 			e.f.BackgroundTransparency = math.clamp(e.age / e.life, 0, 1)
-			e.f.Position = UDim2.fromOffset(math.floor(e.x + math.sin(e.age * 3) * 1.5), math.floor(e.y))
+			e.f.Position = px(math.floor(e.x + math.sin(e.age * 3) * 1.5), math.floor(e.y))
 		end
 	end)
 	return folder
+end
+
+-- keep the layers lined up with the camera as it pans (call every frame with CameraRig.Apply's result)
+function ArenaView.Follow(view)
+	if not view then
+		return
+	end
+	for _, L in ipairs(layers) do
+		if L.Part.Parent then
+			place(L, view)
+		end
+	end
+end
+
+ArenaView.Scale = function()
+	return S
 end
 
 return ArenaView
