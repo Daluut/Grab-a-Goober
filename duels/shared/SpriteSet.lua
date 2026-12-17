@@ -16,9 +16,11 @@
 	SpriteSet.Index(def, t) -> i   frame i (1-based) t seconds in: loops wrap, one-shots hold their last frame
 	SpriteSet.Events(def, t0, t1) -> { event names }   events on frames that started in (t0, t1]
 	SpriteSet.Length(def) -> seconds
-	SpriteSet.MoveFrame(set, name, age) -> def, i   an attack's frame: v2 plays the move's own animation with
-	  its impact frame on the move's Active window (Startup / Active / Recovery never change); v1 = Moves.Frame
-	SpriteSet.MoveAnim(set, name) -> animation name for a move (J1 ... Spike, special1 / special2, ult_*)
+	SpriteSet.MoveFrame(set, name, age, stance) -> def, i   an attack's frame: v2 plays the move's own animation
+	  with its impact frame on the move's Active window (the move's Startup / Active / Recovery, with the
+	  stance's small Startup / Recovery change in stance "B"); v1 = Moves.Frame
+	SpriteSet.MoveAnim(set, name, stance) -> animation name for a move (J1 ... Spike, special1 / special2,
+	  ult_*; in stance B the J3 finisher is J3_B and the stance's special specialN_B, each falling back to A)
 	SpriteSet.Rect(set, def, i, mirrored) -> image, offset, size   (size.X < 0 = flipped)
 	SpriteSet.Missing(n) -> { anim names } the v2 must-have list still lacks (empty = complete)
 ]]
@@ -211,21 +213,25 @@ function SpriteSet.Events(def, t0, t1)
 	return out
 end
 
-function SpriteSet.MoveAnim(set, name)
+function SpriteSet.MoveAnim(set, name, stance)
 	local m = Moves.Get(name)
 	if not m then
 		return nil
 	end
+	local sd = stance == "B" and DuelConfig.StanceOf(set.Id) or nil
 	if m.Special then
 		for slot = 1, 2 do
 			if Moves.Special(set.Id, slot) == name then
-				return "special" .. slot
+				return (sd and sd.Special == slot) and ("special" .. slot .. "_B") or ("special" .. slot)
 			end
 		end
 		return "special1"
 	end
 	if m.Ultimate then
 		return "ult_start" -- with ult_loop and ult_end (MoveFrame picks by phase)
+	end
+	if sd and name == "J3" then
+		return "J3_B"
 	end
 	return name -- J1 J2 J3 Air Air2 Launch Spike
 end
@@ -238,11 +244,16 @@ local function spanFrame(a, b, p)
 	return math.clamp(a + math.floor(math.clamp(p, 0, 0.9999) * (b - a + 1)), a, b)
 end
 
-function SpriteSet.MoveFrame(set, name, age)
+function SpriteSet.MoveFrame(set, name, age, stance)
 	local m = Moves.Get(name)
 	if set.V == 1 or not m then
 		local def = set.Anims.attack
 		return def, m and Moves.Frame(set.Anims, name, age) or 1, true
+	end
+	local su, rc = DuelConfig.StanceMod(set.Id, stance, "Startup"), DuelConfig.StanceMod(set.Id, stance, "Recovery")
+	if (su ~= 1 or rc ~= 1) and not m.Ultimate then -- the server times this move the same way (Combat.use)
+		m = table.clone(m)
+		m.Startup, m.Recovery = m.Startup * su, m.Recovery * rc
 	end
 	if m.Ultimate then
 		local phase, t, p
@@ -261,7 +272,7 @@ function SpriteSet.MoveFrame(set, name, age)
 		end
 		return def, spanFrame(1, #def.Frames, p)
 	end
-	local def = SpriteSet.Def(set, SpriteSet.MoveAnim(set, name))
+	local def = SpriteSet.Def(set, SpriteSet.MoveAnim(set, name, stance))
 	local n = #def.Frames
 	local impact = math.clamp(def.Impact or math.ceil(n / 2), 1, n)
 	-- wind-up frames over Startup, the impact frame on Active, the rest over Recovery

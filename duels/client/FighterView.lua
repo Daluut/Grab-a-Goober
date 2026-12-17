@@ -40,6 +40,7 @@ local TIMED = {
 	attack = 2, -- moves end by their own timing (Moves); this is only a safety net
 	dodge = CB.Dodge.Time,
 	hurt = 1.5, -- hit stun differs per move: the server clears it
+	stance = DuelConfig.Stances.SwitchTime,
 }
 
 -- the attack's frames follow the real timings: wind-up frames over Startup, the impact frame for Active,
@@ -147,9 +148,10 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 		end
 	end
 	local tnow = DuelConfig.Now()
+	local stanceB = m:GetAttribute("Stance") == "B"
 	if act == "attack" and Moves.Get(m:GetAttribute("Move") or "") then
 		local move = m:GetAttribute("Move")
-		def, i = SpriteSet.MoveFrame(set, move, age)
+		def, i = SpriteSet.MoveFrame(set, move, age, m:GetAttribute("Stance"))
 		key, t = "move:" .. move, age
 	else
 		local name
@@ -169,6 +171,8 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 			name, t = "hurt_heavy", age
 		elseif act == "defeat" then
 			name, t = "knockdown", age -- ends lying down and holds
+		elseif act == "stance" then
+			name, t = "switch", age -- (ART_SPEC: one animation, A -> B; B -> A could play it reversed later)
 		elseif act then
 			name, t = act, age
 		elseif grounded and m:GetAttribute("Crouch") then
@@ -184,12 +188,12 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 				elseif (m:GetAttribute("Meter") or 0) >= CB.MeterMax and set.Anims.idle_charged then
 					name = "idle_charged"
 				else
-					name = "idleA"
+					name = stanceB and "idleB" or "idleA"
 				end
 			elseif s == "walk" then
-				name = "walkA"
+				name = stanceB and "walkB" or "walkA"
 			elseif s == "walkback" then
-				name = "walkbackA"
+				name = stanceB and "walkbackB" or "walkbackA"
 			elseif s == "jump" then
 				local js = SpriteSet.Def(set, "jump_start")
 				local len = SpriteSet.Length(js)
@@ -243,6 +247,9 @@ function FighterView:Update(now, opponentX)
 			if move then
 				def = animDef(self.Char, "attack")
 				f = Moves.Frame(self.Char.Anims, self.Model:GetAttribute("Move"), age)
+			elseif act == "stance" then
+				def = animDef(self.Char, "land") -- old art has no stance switch: a quick dip and rise
+				f = FighterView.FrameAt(def, age, false)
 			else
 				def = animDef(self.Char, act)
 				f = act == "attack" and FighterView.AttackFrame(def, age) or FighterView.FrameAt(def, age, false)

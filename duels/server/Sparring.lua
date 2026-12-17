@@ -5,7 +5,8 @@
 	walks in or backs off, jumps, strings light attacks into a heavy or a special (a launcher is followed by
 	a jump and an air string), throws its projectile from range, uses its ultimate when the meter is full,
 	and blocks or dodges your swings. Difficulty (DuelConfig.Ai) sets how fast it reacts, how often it
-	guards and how far its combos go.
+	guards and how far its combos go. On Normal and Hard it also switches stance now and then, from a
+	distance and never mid-combo (DuelConfig.Stances.CpuEvery).
 	Modes (TRAINING, set by the player with Net "PartnerMode"):
 	  fight  plays normally        stand  a dummy that just stands there
 	  block  stands and blocks everything        jump  keeps jumping (practise anti-airs and air combos)
@@ -27,7 +28,7 @@ local MODES = { fight = true, stand = true, block = true, jump = true, swing = t
 local function getBrain(model)
 	local b = brain[model]
 	if not b then
-		b = { Mode = "fight", Level = DuelConfig.Ai.Levels[DuelConfig.Ai.Default], Next = os.clock() + 0.8, BlockUntil = 0, Plan = nil, Step = 0, JumpAt = 0 }
+		b = { Mode = "fight", Level = DuelConfig.Ai.Levels[DuelConfig.Ai.Default], LevelName = DuelConfig.Ai.Default, Next = os.clock() + 0.8, BlockUntil = 0, Plan = nil, Step = 0, JumpAt = 0 }
 		brain[model] = b
 	end
 	return b
@@ -47,7 +48,8 @@ end
 function Sparring.SetLevel(model, level)
 	local L = DuelConfig.Ai.Levels[level]
 	if L then
-		getBrain(model).Level = L
+		local b = getBrain(model)
+		b.Level, b.LevelName = L, level
 		model:SetAttribute("CpuLevel", level)
 	end
 end
@@ -92,7 +94,7 @@ function Sparring.Step(model, opponent, dt)
 	end
 	local act = model:GetAttribute("Action")
 	if act == "dodge" then
-		drive((model:GetAttribute("ActionDir") or 1) * DuelConfig.Combat.Dodge.Speed)
+		drive((model:GetAttribute("ActionDir") or 1) * DuelConfig.Combat.Dodge.Speed * DuelConfig.StanceMod(model:GetAttribute("FighterId"), model:GetAttribute("Stance"), "Dodge"))
 		return
 	end
 	-- an attack carries the body (dash strikes, rising uppercut)
@@ -115,7 +117,8 @@ function Sparring.Step(model, opponent, dt)
 	else
 		b.Rose = false
 	end
-	hum.WalkSpeed = DuelConfig.Move.WalkSpeed * DuelConfig.StatMul(model:GetAttribute("FighterId"), "Speed")
+	local fid = model:GetAttribute("FighterId")
+	hum.WalkSpeed = DuelConfig.Move.WalkSpeed * DuelConfig.StatMul(fid, "Speed") * DuelConfig.StanceMod(fid, model:GetAttribute("Stance"), "Speed")
 	local oroot = opponent and opponent:FindFirstChild("HumanoidRootPart")
 	if not oroot or (opponent:GetAttribute("Health") or 0) <= 0 then
 		hum:Move(Vector3.zero, false)
@@ -162,6 +165,18 @@ function Sparring.Step(model, opponent, dt)
 			Combat.Block(model, false)
 		end
 		return
+	end
+	-- stances (Normal and Hard): a switch now and then, from a safe distance, never mid-plan
+	local every = DuelConfig.Stances.CpuEvery[b.LevelName or ""]
+	if every and not b.Plan then
+		b.StanceAt = b.StanceAt or (now + every * rng:NextNumber(0.5, 1.5))
+		if now >= b.StanceAt and dist > 6 and not Combat.Busy(model) then
+			b.StanceAt = now + every * rng:NextNumber(0.6, 1.4)
+			if Combat.Stance(model) then
+				hum:Move(Vector3.zero, false)
+				return
+			end
+		end
 	end
 	-- mid-plan: keep pressing as each step allows (Combat refuses until the chain window opens)
 	if b.Plan then

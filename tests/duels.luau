@@ -1293,7 +1293,11 @@ check(Tutorial.Lesson == 4 and hud.Tutorial.Head.Text:find("GROUND COMBOS", 1, t
 Tutorial.Skip()
 E.__STEP(0.3)
 check(dummyM:GetAttribute("CpuMode") == "swing", "BLOCK AND DODGE: the dummy swings")
-for _ = 1, 6 do
+for _ = 1, 5 do
+	Tutorial.Skip()
+end
+check(hud.Tutorial.Head.Text:find("STANCES", 1, true) ~= nil and hud.Tutorial.Objective.Text:find("switch", 1, true) ~= nil, "STANCES: a lesson of its own (" .. hud.Tutorial.Head.Text .. ")")
+for _ = 1, 2 do
 	Tutorial.Skip()
 end
 check(Tutorial.Lesson > #Tutorial.Lessons and hud.Tutorial.Head.Text == "TUTORIAL COMPLETE", "the end of the tutorial")
@@ -1714,6 +1718,138 @@ do
 	MenuC.Go("Main")
 	E.__STEP(1)
 	errors("stages")
+end
+
+-- STANCES (master plan 3.3): two stances per fighter, switched on the server, small equal trades
+do
+	local S = DuelConfig.Stances
+	local CombatS = env.require(sfolder.Combat)
+	-- data: every fighter has both stances; every B change is within 8 % and its upsides equal its costs
+	for i, r in ipairs(DuelConfig.Roster) do
+		local f = S.Fighters[r.Name]
+		local ok, up, down = f ~= nil and type(f.A) == "string" and type(f.B) == "string" and (f.Special == 1 or f.Special == 2), 0, 0
+		for k, v in pairs(f and f.Mods or {}) do
+			if k == "Armor" then
+				up += S.Armor
+			else
+				local dir = DuelConfig.StanceGood[k]
+				ok = ok and dir ~= nil and math.abs(v - 1) <= S.MaxShift + 1e-9
+				local d = (v - 1) * (dir or 0)
+				if d > 0 then
+					up += d
+				else
+					down -= d
+				end
+			end
+		end
+		check(ok and up > 0 and math.abs(up - down) < 1e-6, r.Name .. ": stances " .. tostring(f and f.A) .. " / " .. tostring(f and f.B) .. ", trade +" .. up .. " / -" .. down)
+		check(DuelConfig.StanceMod(i, "A", "Power") == 1 and DuelConfig.StanceMod(i, "A", "Speed") == 1, r.Name .. ": stance A changes nothing")
+	end
+	check(DuelConfig.Controls.Keys.Stance == "Q" and DuelConfig.Controls.Pad.Stance == "ButtonL3", "Stance is a rebindable action (Q / L3)")
+
+	-- the server owns the switch
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	DuelConfig.Security.MaxSpeed = 1e9
+	local KAGE, VOLT = 16, 2
+	send(p1, "Train", KAGE, VOLT, "Easy", "PracticeHall")
+	send(p1, "PartnerMode", "stand")
+	E.__STEP(0.6)
+	local me, dummy = p1.Character, MM.Cpu(MM.Of(p1))
+	local ox = p1:GetAttribute("MatchX")
+	local function at(r, x)
+		r.CFrame = E.CFrame.new(ox + x, DuelConfig.RootHeight(), 0)
+		r.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
+	end
+	local rme, rdu = me.HumanoidRootPart, dummy.HumanoidRootPart
+	at(rme, -2)
+	at(rdu, 0.5)
+	E.__STEP(0.2)
+	check(me:GetAttribute("Stance") == "A" and dummy:GetAttribute("Stance") == "A", "everyone starts in stance A")
+	send(p1, "Stance")
+	check(me:GetAttribute("Stance") == "B" and me:GetAttribute("Action") == "stance" and me:GetAttribute("StanceAt") ~= nil, "Stance switches to B (the switch is an action of its own)")
+	check(CombatS.Mod(me, "Power") == 0.92 and CombatS.Mod(me, "Speed") == 1.08, "KAGE's SHADOW: faster, hits a little softer")
+	E.__STEP(0.3)
+	check((me:GetAttribute("Action") or "") == "", "the switch takes " .. S.SwitchTime .. " s")
+	send(p1, "Stance")
+	check(me:GetAttribute("Stance") == "B", "a second switch inside the cooldown is refused")
+	E.__STEP(S.Cooldown)
+	rme.CFrame = E.CFrame.new(ox - 2, DuelConfig.RootHeight() + 5, 0)
+	send(p1, "Stance")
+	check(me:GetAttribute("Stance") == "B", "no switching in the air")
+	at(rme, -2)
+	E.__STEP(0.1)
+	send(p1, "Stance")
+	check(me:GetAttribute("Stance") == "A", "back to A")
+	-- a J1 that hit can be cut short by a switch; one that missed cannot
+	E.__STEP(S.Cooldown + 0.1)
+	at(rme, -2)
+	at(rdu, 0.5)
+	send(p1, "Attack", 1)
+	E.__STEP(0.1)
+	check(dummy:GetAttribute("HitAt") ~= nil and me:GetAttribute("Move") == "J1", "J1 lands")
+	send(p1, "Stance")
+	check(me:GetAttribute("Stance") == "B" and me:GetAttribute("Action") == "stance", "a J1 that hit is cut short by the switch")
+	E.__STEP(S.Cooldown + 1)
+	at(rdu, 12)
+	at(rme, -2)
+	send(p1, "Attack", 1)
+	send(p1, "Stance")
+	check(me:GetAttribute("Stance") == "B" and me:GetAttribute("Move") == "J1", "a J1 that missed cannot be cancelled into a switch")
+	E.__STEP(1)
+	-- damage: VOLT's OVERLOAD takes 8 % more (a 9-damage launcher does 10)
+	send(p1, "Stance") -- back to A for an even attacker
+	E.__STEP(S.Cooldown + 2.5)
+	local function launchDamage()
+		at(rme, -2)
+		at(rdu, 0.5)
+		E.__STEP(0.05)
+		send(p1, "Heavy", 1)
+		E.__STEP(0.3)
+		local d = dummy:GetAttribute("LastDamage")
+		E.__STEP(2.5)
+		return d
+	end
+	check(me:GetAttribute("Stance") == "A", "attacker in stance A")
+	local plain = launchDamage()
+	dummy:SetAttribute("Stance", "B")
+	local over = launchDamage()
+	check(plain == DuelConfig.Moves.Launch.Damage and over == plain + 1, "a stance that takes more damage takes it (" .. tostring(plain) .. " -> " .. tostring(over) .. ")")
+	dummy:SetAttribute("Stance", "A")
+	-- the HUD shows the stance by the name, and the switch key works from the client
+	local hud = p1.PlayerGui:FindFirstChild("DuelHud")
+	local badge = hud and hud:FindFirstChild("Stance1", true)
+	E.__STEP(0.1)
+	check(badge and badge.Text == "[A] TWIN GUARD", "the HUD names the stance (" .. tostring(badge and badge.Text) .. ")")
+	local InputC = env.require(cfolder.Input)
+	local hum = me:FindFirstChildOfClass("Humanoid")
+	local floorWas = hum.FloorMaterial
+	hum.FloorMaterial = E.Enum.Material.Plastic -- the mock never lands bodies on their own
+	InputC.Press("Stance")
+	E.__STEP(0.1)
+	InputC.Release("Stance")
+	E.__STEP(0.1)
+	hum.FloorMaterial = floorWas
+	check(me:GetAttribute("Stance") == "B" and badge.Text == "[B] SHADOW", "pressing Stance switches, and the HUD follows")
+	-- the CPU switches now and then on Hard, from a distance
+	send(p1, "PartnerMode", "fight")
+	send(p1, "PartnerLevel", "Hard")
+	local switched = false
+	for _ = 1, 600 do
+		at(rme, -15)
+		at(rdu, 15)
+		E.__STEP(1 / 30)
+		if dummy:GetAttribute("StanceAt") then
+			switched = true
+			break
+		end
+	end
+	check(switched, "the CPU uses stances on Hard")
+	Net.OnServerEvent:Fire(p1, "Leave")
+	E.__STEP(0.6)
+	errors("stances")
 end
 
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

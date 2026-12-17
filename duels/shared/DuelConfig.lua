@@ -269,6 +269,65 @@ function DuelConfig.StatMul(fighterId, stat)
 	local v = r and r.Stats and r.Stats[stat] or 3
 	return 1 + (v - 3) * DuelConfig.StatStep
 end
+-- STANCES (master plan 3.3). Every fighter has two: A is how they always fought (nothing changes), B trades
+-- a little of one thing for a little of another, never more than MaxShift (8 %) each way and always with an
+-- equal cost. Switch with the Stance action (Q / L3 / the touch button): on the ground, takes SwitchTime,
+-- Cooldown between switches; it can cut short a J1 or J2 that has hit. The server owns the stance (fighter
+-- attribute "Stance" = "A" | "B", "StanceAt" = when it last changed).
+-- Mods (multipliers; 1 = unchanged). Upside when above 1: Power (damage dealt), Speed (walk and run), Meter
+-- (meter from hits), Reach (melee reach), Shot (projectile damage), Dodge (dodge speed), Air (air attack
+-- damage), Finisher (J3 damage). Upside when BELOW 1: Guard (damage taken), Recovery and Startup (move
+-- times), Chip (chip damage taken through block). Armor = true: the first light hit of a combo does not
+-- stagger them (worth Armor points of upside in the balance check).
+-- Special = the special slot whose animation changes in B (special1_B / special2_B, falling back to the A one).
+-- Animation names in B: idleB, walkB, walkbackB, J3_B, plus "switch" while changing (ART_SPEC.md; each
+-- falls back to the A animation until it is drawn).
+DuelConfig.Stances = {
+	SwitchTime = 0.2,
+	Cooldown = 1,
+	MaxShift = 0.08,
+	Armor = 0.08,
+	-- the CPU (Normal and Hard only) thinks about switching this often, seconds
+	CpuEvery = { Normal = 9, Hard = 5 },
+	Fighters = {
+		KAZE = { A = "FLOWING STAFF", B = "BROKEN WIND", Special = 1, Mods = { Startup = 0.94, Speed = 1.06, Reach = 0.92, Power = 0.96 } },
+		VOLT = { A = "GUARD PROTOCOL", B = "OVERLOAD", Special = 1, Mods = { Meter = 1.08, Guard = 1.08 } },
+		GANTO = { A = "OPEN PALM", B = "IRON PRAYER", Special = 2, Mods = { Armor = true, Speed = 0.92 } },
+		ODO = { A = "ROOTED", B = "VINE STEP", Special = 1, Mods = { Dodge = 1.08, Shot = 0.92 } },
+		BRAKKA = { A = "CLEAVER LOW", B = "CLEAVER HIGH", Special = 2, Mods = { Power = 1.06, Recovery = 1.06 } },
+		SEIRYU = { A = "CLOSED SCROLL", B = "OPEN SCROLL", Special = 1, Mods = { Shot = 1.08, Chip = 1.08 } },
+		MARLO = { A = "STREET GUARD", B = "LANTERN SWING", Special = 2, Mods = { Reach = 1.08, Startup = 1.08 } },
+		NYX = { A = "SIGNAL", B = "STATIC", Special = 2, Mods = { Power = 1.06, Meter = 1.02, Reach = 0.92 } },
+		HAYATE = { A = "PASS GUARD", B = "HALF-GRIP", Special = 1, Mods = { Startup = 0.94, Power = 1.02, Reach = 0.92 } },
+		LIN = { A = "STILL BELL", B = "RINGING BELL", Special = 2, Mods = { Power = 1.04, Meter = 1.04, Chip = 1.08 } },
+		TINK = { A = "WORKSHOP", B = "PISTONS HOT", Special = 1, Mods = { Power = 1.08, Recovery = 1.08 } },
+		AUREL = { A = "KNIGHT'S GUARD", B = "SUNWING", Special = 2, Mods = { Air = 1.08, Guard = 1.08 } },
+		PIP = { A = "NOTE-TAKING", B = "FINAL DRAFT", Special = 2, Mods = { Finisher = 1.08, Dodge = 0.92 } },
+		GRIMHOLD = { A = "ANVIL", B = "FORGE", Special = 1, Mods = { Power = 1.08, Speed = 0.92 } },
+		TESSHIN = { A = "SHEATHED", B = "DRAWN", Special = 1, Mods = { Recovery = 0.94, Meter = 1.02, Startup = 1.08 } },
+		KAGE = { A = "TWIN GUARD", B = "SHADOW", Special = 1, Mods = { Speed = 1.08, Power = 0.92 } },
+		VESPER = { A = "DEALER", B = "ALL IN", Special = 2, Mods = { Power = 1.06, Reach = 1.02, Shot = 0.92 } },
+	},
+}
+-- which way is better for each mod: 1 = higher is better, -1 = lower is better
+DuelConfig.StanceGood = { Power = 1, Speed = 1, Meter = 1, Reach = 1, Shot = 1, Dodge = 1, Air = 1, Finisher = 1, Guard = -1, Recovery = -1, Startup = -1, Chip = -1 }
+
+-- a stance's multiplier for one mod (1 in stance A, for an unknown fighter or a mod it does not change)
+function DuelConfig.StanceMod(fighterId, stance, key)
+	if stance ~= "B" then
+		return 1
+	end
+	local r = DuelConfig.Roster[fighterId or 0]
+	local f = r and DuelConfig.Stances.Fighters[r.Name]
+	local v = f and f.Mods[key]
+	return type(v) == "number" and v or 1
+end
+-- the stance data of a fighter (names, special slot, mods)
+function DuelConfig.StanceOf(fighterId)
+	local r = DuelConfig.Roster[fighterId or 0]
+	return r and DuelConfig.Stances.Fighters[r.Name]
+end
+
 DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as locked
 DuelConfig.RosterCols = 6
 
@@ -338,13 +397,13 @@ DuelConfig.Ai = {
 -- Controls: default bindings for every action (players rebind them in SETTINGS > CONTROLS; saved per player).
 -- Each action has a keyboard key and a gamepad button. Order = the list shown in the controls screen.
 DuelConfig.Controls = {
-	Order = { "Left", "Right", "Jump", "Down", "Light", "Heavy", "Block", "Dodge", "Ability1", "Ability2", "Ultimate", "Interact", "Pause" },
+	Order = { "Left", "Right", "Jump", "Down", "Light", "Heavy", "Block", "Dodge", "Ability1", "Ability2", "Ultimate", "Stance", "Interact", "Pause" },
 	Names = { Left = "MOVE LEFT", Right = "MOVE RIGHT", Jump = "JUMP", Down = "CROUCH", Light = "LIGHT ATTACK", Heavy = "HEAVY ATTACK",
-		Block = "BLOCK", Dodge = "DASH / DODGE", Ability1 = "ABILITY 1", Ability2 = "ABILITY 2", Ultimate = "ULTIMATE", Interact = "INTERACT", Pause = "PAUSE" },
+		Block = "BLOCK", Dodge = "DASH / DODGE", Ability1 = "ABILITY 1", Ability2 = "ABILITY 2", Ultimate = "ULTIMATE", Stance = "SWITCH STANCE", Interact = "INTERACT", Pause = "PAUSE" },
 	Keys = { Left = "A", Right = "D", Jump = "Space", Down = "S", Light = "J", Heavy = "K", Block = "L", Dodge = "LeftShift",
-		Ability1 = "U", Ability2 = "I", Ultimate = "O", Interact = "E", Pause = "P" },
+		Ability1 = "U", Ability2 = "I", Ultimate = "O", Stance = "Q", Interact = "E", Pause = "P" },
 	Pad = { Left = "DPadLeft", Right = "DPadRight", Jump = "ButtonA", Down = "DPadDown", Light = "ButtonX", Heavy = "ButtonY",
-		Block = "ButtonL2", Dodge = "ButtonB", Ability1 = "ButtonR1", Ability2 = "ButtonL1", Ultimate = "ButtonR2", Interact = "ButtonSelect", Pause = "ButtonStart" },
+		Block = "ButtonL2", Dodge = "ButtonB", Ability1 = "ButtonR1", Ability2 = "ButtonL1", Ultimate = "ButtonR2", Stance = "ButtonL3", Interact = "ButtonSelect", Pause = "ButtonStart" },
 	-- keys nobody may bind (Roblox uses them)
 	Reserved = { Escape = true, F9 = true, F10 = true, F11 = true, F12 = true, Slash = true, Backquote = true, Tab = true },
 }
@@ -368,7 +427,7 @@ DuelConfig.Matches = { Max = 20, Spacing = 500 }
 DuelConfig.Security = {
 	-- messages per second (refill) and burst, per player; extra messages are dropped
 	Rates = {
-		Combat = { 30, 60 }, -- Attack, Heavy, Special, Ultimate, Block, Dodge
+		Combat = { 30, 60 }, -- Attack, Heavy, Special, Ultimate, Block, Dodge, Stance
 		Menu = { 4, 10 }, -- picks, modes, shop, settings, rematch
 		Default = { 10, 20 },
 	},

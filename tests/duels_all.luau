@@ -1720,6 +1720,65 @@ function DuelConfig.StatMul(fighterId, stat)
 	local v = r and r.Stats and r.Stats[stat] or 3
 	return 1 + (v - 3) * DuelConfig.StatStep
 end
+-- STANCES (master plan 3.3). Every fighter has two: A is how they always fought (nothing changes), B trades
+-- a little of one thing for a little of another, never more than MaxShift (8 %) each way and always with an
+-- equal cost. Switch with the Stance action (Q / L3 / the touch button): on the ground, takes SwitchTime,
+-- Cooldown between switches; it can cut short a J1 or J2 that has hit. The server owns the stance (fighter
+-- attribute "Stance" = "A" | "B", "StanceAt" = when it last changed).
+-- Mods (multipliers; 1 = unchanged). Upside when above 1: Power (damage dealt), Speed (walk and run), Meter
+-- (meter from hits), Reach (melee reach), Shot (projectile damage), Dodge (dodge speed), Air (air attack
+-- damage), Finisher (J3 damage). Upside when BELOW 1: Guard (damage taken), Recovery and Startup (move
+-- times), Chip (chip damage taken through block). Armor = true: the first light hit of a combo does not
+-- stagger them (worth Armor points of upside in the balance check).
+-- Special = the special slot whose animation changes in B (special1_B / special2_B, falling back to the A one).
+-- Animation names in B: idleB, walkB, walkbackB, J3_B, plus "switch" while changing (ART_SPEC.md; each
+-- falls back to the A animation until it is drawn).
+DuelConfig.Stances = {
+	SwitchTime = 0.2,
+	Cooldown = 1,
+	MaxShift = 0.08,
+	Armor = 0.08,
+	-- the CPU (Normal and Hard only) thinks about switching this often, seconds
+	CpuEvery = { Normal = 9, Hard = 5 },
+	Fighters = {
+		KAZE = { A = "FLOWING STAFF", B = "BROKEN WIND", Special = 1, Mods = { Startup = 0.94, Speed = 1.06, Reach = 0.92, Power = 0.96 } },
+		VOLT = { A = "GUARD PROTOCOL", B = "OVERLOAD", Special = 1, Mods = { Meter = 1.08, Guard = 1.08 } },
+		GANTO = { A = "OPEN PALM", B = "IRON PRAYER", Special = 2, Mods = { Armor = true, Speed = 0.92 } },
+		ODO = { A = "ROOTED", B = "VINE STEP", Special = 1, Mods = { Dodge = 1.08, Shot = 0.92 } },
+		BRAKKA = { A = "CLEAVER LOW", B = "CLEAVER HIGH", Special = 2, Mods = { Power = 1.06, Recovery = 1.06 } },
+		SEIRYU = { A = "CLOSED SCROLL", B = "OPEN SCROLL", Special = 1, Mods = { Shot = 1.08, Chip = 1.08 } },
+		MARLO = { A = "STREET GUARD", B = "LANTERN SWING", Special = 2, Mods = { Reach = 1.08, Startup = 1.08 } },
+		NYX = { A = "SIGNAL", B = "STATIC", Special = 2, Mods = { Power = 1.06, Meter = 1.02, Reach = 0.92 } },
+		HAYATE = { A = "PASS GUARD", B = "HALF-GRIP", Special = 1, Mods = { Startup = 0.94, Power = 1.02, Reach = 0.92 } },
+		LIN = { A = "STILL BELL", B = "RINGING BELL", Special = 2, Mods = { Power = 1.04, Meter = 1.04, Chip = 1.08 } },
+		TINK = { A = "WORKSHOP", B = "PISTONS HOT", Special = 1, Mods = { Power = 1.08, Recovery = 1.08 } },
+		AUREL = { A = "KNIGHT'S GUARD", B = "SUNWING", Special = 2, Mods = { Air = 1.08, Guard = 1.08 } },
+		PIP = { A = "NOTE-TAKING", B = "FINAL DRAFT", Special = 2, Mods = { Finisher = 1.08, Dodge = 0.92 } },
+		GRIMHOLD = { A = "ANVIL", B = "FORGE", Special = 1, Mods = { Power = 1.08, Speed = 0.92 } },
+		TESSHIN = { A = "SHEATHED", B = "DRAWN", Special = 1, Mods = { Recovery = 0.94, Meter = 1.02, Startup = 1.08 } },
+		KAGE = { A = "TWIN GUARD", B = "SHADOW", Special = 1, Mods = { Speed = 1.08, Power = 0.92 } },
+		VESPER = { A = "DEALER", B = "ALL IN", Special = 2, Mods = { Power = 1.06, Reach = 1.02, Shot = 0.92 } },
+	},
+}
+-- which way is better for each mod: 1 = higher is better, -1 = lower is better
+DuelConfig.StanceGood = { Power = 1, Speed = 1, Meter = 1, Reach = 1, Shot = 1, Dodge = 1, Air = 1, Finisher = 1, Guard = -1, Recovery = -1, Startup = -1, Chip = -1 }
+
+-- a stance's multiplier for one mod (1 in stance A, for an unknown fighter or a mod it does not change)
+function DuelConfig.StanceMod(fighterId, stance, key)
+	if stance ~= "B" then
+		return 1
+	end
+	local r = DuelConfig.Roster[fighterId or 0]
+	local f = r and DuelConfig.Stances.Fighters[r.Name]
+	local v = f and f.Mods[key]
+	return type(v) == "number" and v or 1
+end
+-- the stance data of a fighter (names, special slot, mods)
+function DuelConfig.StanceOf(fighterId)
+	local r = DuelConfig.Roster[fighterId or 0]
+	return r and DuelConfig.Stances.Fighters[r.Name]
+end
+
 DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as locked
 DuelConfig.RosterCols = 6
 
@@ -1789,13 +1848,13 @@ DuelConfig.Ai = {
 -- Controls: default bindings for every action (players rebind them in SETTINGS > CONTROLS; saved per player).
 -- Each action has a keyboard key and a gamepad button. Order = the list shown in the controls screen.
 DuelConfig.Controls = {
-	Order = { "Left", "Right", "Jump", "Down", "Light", "Heavy", "Block", "Dodge", "Ability1", "Ability2", "Ultimate", "Interact", "Pause" },
+	Order = { "Left", "Right", "Jump", "Down", "Light", "Heavy", "Block", "Dodge", "Ability1", "Ability2", "Ultimate", "Stance", "Interact", "Pause" },
 	Names = { Left = "MOVE LEFT", Right = "MOVE RIGHT", Jump = "JUMP", Down = "CROUCH", Light = "LIGHT ATTACK", Heavy = "HEAVY ATTACK",
-		Block = "BLOCK", Dodge = "DASH / DODGE", Ability1 = "ABILITY 1", Ability2 = "ABILITY 2", Ultimate = "ULTIMATE", Interact = "INTERACT", Pause = "PAUSE" },
+		Block = "BLOCK", Dodge = "DASH / DODGE", Ability1 = "ABILITY 1", Ability2 = "ABILITY 2", Ultimate = "ULTIMATE", Stance = "SWITCH STANCE", Interact = "INTERACT", Pause = "PAUSE" },
 	Keys = { Left = "A", Right = "D", Jump = "Space", Down = "S", Light = "J", Heavy = "K", Block = "L", Dodge = "LeftShift",
-		Ability1 = "U", Ability2 = "I", Ultimate = "O", Interact = "E", Pause = "P" },
+		Ability1 = "U", Ability2 = "I", Ultimate = "O", Stance = "Q", Interact = "E", Pause = "P" },
 	Pad = { Left = "DPadLeft", Right = "DPadRight", Jump = "ButtonA", Down = "DPadDown", Light = "ButtonX", Heavy = "ButtonY",
-		Block = "ButtonL2", Dodge = "ButtonB", Ability1 = "ButtonR1", Ability2 = "ButtonL1", Ultimate = "ButtonR2", Interact = "ButtonSelect", Pause = "ButtonStart" },
+		Block = "ButtonL2", Dodge = "ButtonB", Ability1 = "ButtonR1", Ability2 = "ButtonL1", Ultimate = "ButtonR2", Stance = "ButtonL3", Interact = "ButtonSelect", Pause = "ButtonStart" },
 	-- keys nobody may bind (Roblox uses them)
 	Reserved = { Escape = true, F9 = true, F10 = true, F11 = true, F12 = true, Slash = true, Backquote = true, Tab = true },
 }
@@ -1819,7 +1878,7 @@ DuelConfig.Matches = { Max = 20, Spacing = 500 }
 DuelConfig.Security = {
 	-- messages per second (refill) and burst, per player; extra messages are dropped
 	Rates = {
-		Combat = { 30, 60 }, -- Attack, Heavy, Special, Ultimate, Block, Dodge
+		Combat = { 30, 60 }, -- Attack, Heavy, Special, Ultimate, Block, Dodge, Stance
 		Menu = { 4, 10 }, -- picks, modes, shop, settings, rematch
 		Default = { 10, 20 },
 	},
@@ -2784,9 +2843,11 @@ return Moves
 	SpriteSet.Index(def, t) -> i   frame i (1-based) t seconds in: loops wrap, one-shots hold their last frame
 	SpriteSet.Events(def, t0, t1) -> { event names }   events on frames that started in (t0, t1]
 	SpriteSet.Length(def) -> seconds
-	SpriteSet.MoveFrame(set, name, age) -> def, i   an attack's frame: v2 plays the move's own animation with
-	  its impact frame on the move's Active window (Startup / Active / Recovery never change); v1 = Moves.Frame
-	SpriteSet.MoveAnim(set, name) -> animation name for a move (J1 ... Spike, special1 / special2, ult_*)
+	SpriteSet.MoveFrame(set, name, age, stance) -> def, i   an attack's frame: v2 plays the move's own animation
+	  with its impact frame on the move's Active window (the move's Startup / Active / Recovery, with the
+	  stance's small Startup / Recovery change in stance "B"); v1 = Moves.Frame
+	SpriteSet.MoveAnim(set, name, stance) -> animation name for a move (J1 ... Spike, special1 / special2,
+	  ult_*; in stance B the J3 finisher is J3_B and the stance's special specialN_B, each falling back to A)
 	SpriteSet.Rect(set, def, i, mirrored) -> image, offset, size   (size.X < 0 = flipped)
 	SpriteSet.Missing(n) -> { anim names } the v2 must-have list still lacks (empty = complete)
 ]]
@@ -2979,21 +3040,25 @@ function SpriteSet.Events(def, t0, t1)
 	return out
 end
 
-function SpriteSet.MoveAnim(set, name)
+function SpriteSet.MoveAnim(set, name, stance)
 	local m = Moves.Get(name)
 	if not m then
 		return nil
 	end
+	local sd = stance == "B" and DuelConfig.StanceOf(set.Id) or nil
 	if m.Special then
 		for slot = 1, 2 do
 			if Moves.Special(set.Id, slot) == name then
-				return "special" .. slot
+				return (sd and sd.Special == slot) and ("special" .. slot .. "_B") or ("special" .. slot)
 			end
 		end
 		return "special1"
 	end
 	if m.Ultimate then
 		return "ult_start" -- with ult_loop and ult_end (MoveFrame picks by phase)
+	end
+	if sd and name == "J3" then
+		return "J3_B"
 	end
 	return name -- J1 J2 J3 Air Air2 Launch Spike
 end
@@ -3006,11 +3071,16 @@ local function spanFrame(a, b, p)
 	return math.clamp(a + math.floor(math.clamp(p, 0, 0.9999) * (b - a + 1)), a, b)
 end
 
-function SpriteSet.MoveFrame(set, name, age)
+function SpriteSet.MoveFrame(set, name, age, stance)
 	local m = Moves.Get(name)
 	if set.V == 1 or not m then
 		local def = set.Anims.attack
 		return def, m and Moves.Frame(set.Anims, name, age) or 1, true
+	end
+	local su, rc = DuelConfig.StanceMod(set.Id, stance, "Startup"), DuelConfig.StanceMod(set.Id, stance, "Recovery")
+	if (su ~= 1 or rc ~= 1) and not m.Ultimate then -- the server times this move the same way (Combat.use)
+		m = table.clone(m)
+		m.Startup, m.Recovery = m.Startup * su, m.Recovery * rc
 	end
 	if m.Ultimate then
 		local phase, t, p
@@ -3029,7 +3099,7 @@ function SpriteSet.MoveFrame(set, name, age)
 		end
 		return def, spanFrame(1, #def.Frames, p)
 	end
-	local def = SpriteSet.Def(set, SpriteSet.MoveAnim(set, name))
+	local def = SpriteSet.Def(set, SpriteSet.MoveAnim(set, name, stance))
 	local n = #def.Frames
 	local impact = math.clamp(def.Impact or math.ceil(n / 2), 1, n)
 	-- wind-up frames over Startup, the impact frame on Active, the rest over Recovery
@@ -3126,6 +3196,8 @@ return Arena
 	  "Ultimate" face      needs a full meter: a lock-on flurry that ends in a big launch
 	  "Block" on           hold the guard (chip damage only; the ultimate goes through)
 	  "Dodge" dir          dash with invulnerable frames
+	  "Stance"             switch between the fighter's two stances (DuelConfig.Stances): on the ground,
+	                       SwitchTime long, Cooldown apart; may cut short a J1 / J2 that has hit
 	Each request is checked (alive, not stunned, cancel rules, cooldowns, meter, argument types). Hits are tested
 	here, at the move's active frames, against where the bodies are on the server. Projectiles fly here.
 	Combos: a hit on someone still reeling from the last one adds to the attacker's Combo count; each extra hit
@@ -3139,6 +3211,7 @@ return Arena
 	  LastDamage                          damage of the last hit taken (damage numbers)
 	  Combo, ComboAt, ComboDamage         the attacker's current combo: hits, when the last landed, total damage
 	  Cd1, Cd2                            when the specials are ready again (DuelConfig.Now() time)
+	  Stance "A" | "B", StanceAt          the current stance and when it changed (Action "stance" while switching)
 	Knockback goes to the victim's own machine (Net "Knock", vx, vy, stun); player-less bodies are pushed here.
 	Projectiles are parts in workspace.DuelShots with attributes Color, Face, Radius, MatchId.
 
@@ -3147,7 +3220,8 @@ return Arena
 	  so one Combat serves every match instance on the server.
 	Combat.Setup(model, keepMeter)  Combat.Free(model)  Combat.Busy(model)  Combat.Push(model)  Combat.Step(dt)
 	Combat.Attack(model, face)  Combat.Heavy(model, face)  Combat.Special(model, slot, face)  Combat.Ultimate(model, face)
-	Combat.Block(model, on)  Combat.Dodge(model, dir)
+	Combat.Block(model, on)  Combat.Dodge(model, dir)  Combat.Stance(model) -> bool
+	Combat.Mod(model, key) -> the multiplier its current stance gives (DuelConfig.StanceMod)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
@@ -3182,6 +3256,17 @@ end
 
 local function alive(model)
 	return model.Parent ~= nil and (model:GetAttribute("Health") or 0) > 0 and model:GetAttribute("Action") ~= "ko"
+end
+
+function Combat.Mod(model, key)
+	return DuelConfig.StanceMod(model:GetAttribute("FighterId"), model:GetAttribute("Stance"), key)
+end
+local mod = Combat.Mod
+
+-- the stance's special: is this move the special in the slot its stance B changes?
+local function isStanceSpecial(model, move)
+	local f = DuelConfig.StanceOf(model:GetAttribute("FighterId"))
+	return f ~= nil and model:GetAttribute("Stance") == "B" and Moves.Special(model:GetAttribute("FighterId") or 1, f.Special) == move
 end
 
 local function rootOf(model)
@@ -3219,6 +3304,9 @@ function Combat.Setup(model, keepMeter)
 	model:SetAttribute("Cd2", 0)
 	model:SetAttribute("Combo", 0)
 	model:SetAttribute("Move", "")
+	if model:GetAttribute("Stance") ~= "B" then -- the stance carries over between rounds
+		model:SetAttribute("Stance", "A")
+	end
 	setAction(model, "")
 end
 
@@ -3267,9 +3355,10 @@ local function land(attacker, victim, face, info)
 	end
 	local vs, as = st(victim), st(attacker)
 	vs.Quiet, as.Quiet = now, now
+	local armored = false
 	local hp = victim:GetAttribute("Health") or C.MaxHealth
 	if not info.Unblockable and victim:GetAttribute("Action") == "block" and (victim:GetAttribute("Face") or 1) ~= face then
-		local chip = math.max(1, math.floor(info.Damage * C.Block.Chip + 0.5))
+		local chip = math.max(1, math.floor(info.Damage * C.Block.Chip * mod(victim, "Chip") + 0.5))
 		hp = math.max(hp - chip, 0)
 		victim:SetAttribute("Health", hp)
 		victim:SetAttribute("BlockedAt", DuelConfig.Now())
@@ -3284,6 +3373,9 @@ local function land(attacker, victim, face, info)
 	else
 		-- combo: still reeling from our last hit?
 		local reeling = victim:GetAttribute("Action") == "hurt" and now < vs.Busy + 0.05
+		-- stance armour: the first light hit of a combo does not stagger them
+		local f = DuelConfig.StanceOf(victim:GetAttribute("FighterId"))
+		armored = not reeling and info.Light and not info.Air and victim:GetAttribute("Stance") == "B" and f ~= nil and f.Mods.Armor == true
 		as.Combo = reeling and as.Combo + 1 or 1
 		if as.Combo == 1 then
 			as.ComboDamage, vs.AirHits = 0, 0
@@ -3298,6 +3390,15 @@ local function land(attacker, victim, face, info)
 		end
 		local scale = math.max(C.MinScale, C.ComboScale ^ (as.Combo - 1))
 		local stat = DuelConfig.StatMul(attacker:GetAttribute("FighterId"), "Power") / DuelConfig.StatMul(victim:GetAttribute("FighterId"), "Defence")
+		stat *= mod(attacker, "Power") * mod(victim, "Guard") -- stances
+		if info.Shot then
+			stat *= mod(attacker, "Shot")
+		elseif info.Air then
+			stat *= mod(attacker, "Air")
+		end
+		if info.Final then
+			stat *= mod(attacker, "Finisher")
+		end
 		local dmg = math.max(1, math.floor(info.Damage * scale * stat + 0.5))
 		hp = math.max(hp - dmg, 0)
 		victim:SetAttribute("Health", hp)
@@ -3307,7 +3408,7 @@ local function land(attacker, victim, face, info)
 		attacker:SetAttribute("ComboDamage", as.ComboDamage)
 		attacker:SetAttribute("ComboAt", DuelConfig.Now())
 		attacker:SetAttribute("HitConfirmAt", DuelConfig.Now())
-		addMeter(attacker, (info.Meter or 6) * DuelConfig.StatMul(attacker:GetAttribute("FighterId"), "Technique"))
+		addMeter(attacker, (info.Meter or 6) * DuelConfig.StatMul(attacker:GetAttribute("FighterId"), "Technique") * mod(attacker, "Meter"))
 		addMeter(victim, C.MeterOnHurt)
 		if info.Launcher then
 			as.Busy = math.min(as.Busy, now + 0.12) -- free to jump after them
@@ -3326,6 +3427,8 @@ local function land(attacker, victim, face, info)
 			end
 		end)
 		hooks.Ko(victim, winner)
+	elseif armored then
+		victim:SetAttribute("ArmorAt", DuelConfig.Now()) -- took the damage, kept their footing
 	else
 		setAction(victim, "hurt", -face)
 		vs.Busy = now + info.HitStun
@@ -3340,7 +3443,7 @@ local function inBox(attacker, victim, face, m)
 	end
 	local dx = (rv.Position.X - ra.Position.X) * face
 	local dy = rv.Position.Y - ra.Position.Y
-	if dx < -0.6 or dx > m.Reach then
+	if dx < -0.6 or dx > (m.Reach or 0) * mod(attacker, "Reach") then
 		return false
 	end
 	if m.Air then
@@ -3464,6 +3567,12 @@ local function use(model, name, face)
 			return false
 		end
 	end
+	-- stances may make a move a little quicker or slower to start / recover (never the ultimate)
+	local su, rc = mod(model, "Startup"), mod(model, "Recovery")
+	if (su ~= 1 or rc ~= 1) and not m.Ultimate then
+		m = table.clone(m)
+		m.Startup, m.Recovery = m.Startup * su, m.Recovery * rc
+	end
 	s.Token += 1
 	s.Move, s.MoveAt, s.Done = name, now, false
 	s.Busy = now + DuelConfig.MoveTime(m)
@@ -3561,6 +3670,34 @@ function Combat.Dodge(model, dir)
 	return true
 end
 
+-- switch stance: A <-> B. On the ground and free, or cutting short a light J1 / J2 that has already hit.
+function Combat.Stance(model)
+	local S = DuelConfig.Stances
+	if not DuelConfig.StanceOf(model:GetAttribute("FighterId")) or not alive(model) or not hooks.CanAct(model) or airborne(model) then
+		return false
+	end
+	local s = st(model)
+	local now = os.clock()
+	if now < (s.NextStance or 0) then
+		return false
+	end
+	if now < s.Busy then
+		local cancel = model:GetAttribute("Action") == "attack" and (s.Move == "J1" or s.Move == "J2") and s.Done
+		if not cancel then
+			return false
+		end
+	end
+	s.NextStance = now + S.Cooldown
+	s.Token += 1 -- a cut-short swing tests no more hits
+	s.Busy = now + S.SwitchTime
+	s.Quiet = now
+	model:SetAttribute("Move", "")
+	model:SetAttribute("Stance", model:GetAttribute("Stance") == "B" and "A" or "B")
+	model:SetAttribute("StanceAt", DuelConfig.Now())
+	setAction(model, "stance")
+	return true
+end
+
 -- every Heartbeat: projectiles, clearing finished actions, combo reset, training refills
 function Combat.Step(dt)
 	stepShots(dt or 1 / 60)
@@ -3571,7 +3708,7 @@ function Combat.Step(dt)
 		else
 			local training = hooks.Training(model)
 			local a = model:GetAttribute("Action")
-			if (a == "attack" or a == "dodge" or a == "hurt") and now >= s.Busy then
+			if (a == "attack" or a == "dodge" or a == "hurt" or a == "stance") and now >= s.Busy then
 				setAction(model, "")
 				if a == "attack" then
 					model:SetAttribute("Move", "")
@@ -3865,6 +4002,13 @@ function Handlers.Special(player, slot, face)
 	local m = myBody(player)
 	if m and V.Int(slot, 1, 2) and V.Dir(face) then
 		Combat.Special(m, slot, face)
+	end
+end
+
+function Handlers.Stance(player)
+	local m = myBody(player)
+	if m then
+		Combat.Stance(m)
 	end
 end
 
@@ -5351,7 +5495,7 @@ local Security = {}
 local S = DuelConfig.Security
 
 local GROUPS = {
-	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Block = "Combat", Dodge = "Combat",
+	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Block = "Combat", Dodge = "Combat", Stance = "Combat",
 	Pick = "Menu", Train = "Menu", VsCpu = "Menu", Arcade = "Menu", ArcadeNext = "Menu", Tutorial = "Menu",
 	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu",
 	TutorialDone = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu",
@@ -5621,7 +5765,8 @@ return Settings
 	walks in or backs off, jumps, strings light attacks into a heavy or a special (a launcher is followed by
 	a jump and an air string), throws its projectile from range, uses its ultimate when the meter is full,
 	and blocks or dodges your swings. Difficulty (DuelConfig.Ai) sets how fast it reacts, how often it
-	guards and how far its combos go.
+	guards and how far its combos go. On Normal and Hard it also switches stance now and then, from a
+	distance and never mid-combo (DuelConfig.Stances.CpuEvery).
 	Modes (TRAINING, set by the player with Net "PartnerMode"):
 	  fight  plays normally        stand  a dummy that just stands there
 	  block  stands and blocks everything        jump  keeps jumping (practise anti-airs and air combos)
@@ -5643,7 +5788,7 @@ local MODES = { fight = true, stand = true, block = true, jump = true, swing = t
 local function getBrain(model)
 	local b = brain[model]
 	if not b then
-		b = { Mode = "fight", Level = DuelConfig.Ai.Levels[DuelConfig.Ai.Default], Next = os.clock() + 0.8, BlockUntil = 0, Plan = nil, Step = 0, JumpAt = 0 }
+		b = { Mode = "fight", Level = DuelConfig.Ai.Levels[DuelConfig.Ai.Default], LevelName = DuelConfig.Ai.Default, Next = os.clock() + 0.8, BlockUntil = 0, Plan = nil, Step = 0, JumpAt = 0 }
 		brain[model] = b
 	end
 	return b
@@ -5663,7 +5808,8 @@ end
 function Sparring.SetLevel(model, level)
 	local L = DuelConfig.Ai.Levels[level]
 	if L then
-		getBrain(model).Level = L
+		local b = getBrain(model)
+		b.Level, b.LevelName = L, level
 		model:SetAttribute("CpuLevel", level)
 	end
 end
@@ -5708,7 +5854,7 @@ function Sparring.Step(model, opponent, dt)
 	end
 	local act = model:GetAttribute("Action")
 	if act == "dodge" then
-		drive((model:GetAttribute("ActionDir") or 1) * DuelConfig.Combat.Dodge.Speed)
+		drive((model:GetAttribute("ActionDir") or 1) * DuelConfig.Combat.Dodge.Speed * DuelConfig.StanceMod(model:GetAttribute("FighterId"), model:GetAttribute("Stance"), "Dodge"))
 		return
 	end
 	-- an attack carries the body (dash strikes, rising uppercut)
@@ -5731,7 +5877,8 @@ function Sparring.Step(model, opponent, dt)
 	else
 		b.Rose = false
 	end
-	hum.WalkSpeed = DuelConfig.Move.WalkSpeed * DuelConfig.StatMul(model:GetAttribute("FighterId"), "Speed")
+	local fid = model:GetAttribute("FighterId")
+	hum.WalkSpeed = DuelConfig.Move.WalkSpeed * DuelConfig.StatMul(fid, "Speed") * DuelConfig.StanceMod(fid, model:GetAttribute("Stance"), "Speed")
 	local oroot = opponent and opponent:FindFirstChild("HumanoidRootPart")
 	if not oroot or (opponent:GetAttribute("Health") or 0) <= 0 then
 		hum:Move(Vector3.zero, false)
@@ -5778,6 +5925,18 @@ function Sparring.Step(model, opponent, dt)
 			Combat.Block(model, false)
 		end
 		return
+	end
+	-- stances (Normal and Hard): a switch now and then, from a safe distance, never mid-plan
+	local every = DuelConfig.Stances.CpuEvery[b.LevelName or ""]
+	if every and not b.Plan then
+		b.StanceAt = b.StanceAt or (now + every * rng:NextNumber(0.5, 1.5))
+		if now >= b.StanceAt and dist > 6 and not Combat.Busy(model) then
+			b.StanceAt = now + every * rng:NextNumber(0.6, 1.4)
+			if Combat.Stance(model) then
+				hum:Move(Vector3.zero, false)
+				return
+			end
+		end
 	end
 	-- mid-plan: keep pressing as each step allows (Combat refuses until the chain window opens)
 	if b.Plan then
@@ -6993,6 +7152,21 @@ local function buildSide(top, slot)
 		TextStrokeTransparency = 0,
 		TextStrokeColor3 = C.Ink,
 	})
+	-- stance badge beside the name: [A] / [B] and the stance's name; flashes the fighter's accent on a switch
+	s.Stance = Kit.text(top, {
+		Name = "Stance" .. slot,
+		Text = "",
+		TextColor3 = C.Paper,
+		TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left,
+		BackgroundColor3 = C.Ink,
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(ax, 0),
+		Position = UDim2.fromScale(right and 1 - barX - 0.21 or barX + 0.21, 0.66),
+		Size = UDim2.fromScale(0.14, 0.13),
+		TextStrokeTransparency = 0,
+		TextStrokeColor3 = C.Ink,
+	})
+	s.StanceSeen = 0
 	-- health bar: runs from the portrait to the centre
 	local bar, barLine = pixelBox(top, {
 		Name = "Bar" .. slot,
@@ -7117,8 +7291,8 @@ function CombatHud.Build(hud)
 	})
 	local function keys()
 		local L = Input.Label
-		CombatHud.Keys.Text = string.format("%s %s MOVE   %s JUMP   %s LIGHT   %s HEAVY   %s BLOCK   %s DASH   %s %s ABILITIES   %s ULT",
-			L("Left"), L("Right"), L("Jump"), L("Light"), L("Heavy"), L("Block"), L("Dodge"), L("Ability1"), L("Ability2"), L("Ultimate"))
+		CombatHud.Keys.Text = string.format("%s %s MOVE   %s JUMP   %s LIGHT   %s HEAVY   %s BLOCK   %s DASH   %s %s ABILITIES   %s ULT   %s STANCE",
+			L("Left"), L("Right"), L("Jump"), L("Light"), L("Heavy"), L("Block"), L("Dodge"), L("Ability1"), L("Ability2"), L("Ultimate"), L("Stance"))
 		for _, s in ipairs(sides) do
 			s.Slots[1].Key.Text = L("Ability1")
 			s.Slots[2].Key.Text = L("Ability2")
@@ -7293,6 +7467,19 @@ local function stepSide(s, m, now, dt, tnow)
 	s.MeterText.Text = ready and "ULTIMATE READY" or ""
 	s.MeterText.TextColor3 = C.Gold:Lerp(C.Paper, (math.sin(now * 8) + 1) / 2)
 	s.MeterLine.Color = ready and C.Gold or C.Plum
+	-- stance
+	local sd = DuelConfig.StanceOf(n)
+	local stance = m:GetAttribute("Stance") or "A"
+	s.Stance.Text = sd and string.format("[%s] %s", stance, sd[stance]) or ""
+	local sAt = m:GetAttribute("StanceAt") or 0
+	if sAt > s.StanceSeen then
+		s.StanceSeen = sAt
+		local r = DuelConfig.Roster[n]
+		s.Stance.BackgroundColor3 = r and r.Accent or C.Cyan
+		s.Stance.BackgroundTransparency = 0.1
+	end
+	s.Stance.BackgroundTransparency = math.min(1, s.Stance.BackgroundTransparency + dt * 4)
+	s.Stance.TextColor3 = stance == "B" and C.Gold or C.Paper
 	-- abilities: the dark cover shrinks as the cooldown runs out
 	for i = 1, 2 do
 		local name = Moves.Special(n, i)
@@ -7337,7 +7524,7 @@ function CombatHud.Step(now, dt)
 	local anyKo, partner = false, false
 	for slot, s in ipairs(sides) do
 		local m = bodyIn(slot)
-		for _, o in ipairs({ s.Port, s.Bar, s.MeterBox, s.Name, s.Slots[1].Box, s.Slots[2].Box, s.Slots[3].Box }) do
+		for _, o in ipairs({ s.Port, s.Bar, s.MeterBox, s.Name, s.Stance, s.Slots[1].Box, s.Slots[2].Box, s.Slots[3].Box }) do
 			o.Visible = m ~= nil
 		end
 		if m then
@@ -7686,6 +7873,7 @@ local TIMED = {
 	attack = 2, -- moves end by their own timing (Moves); this is only a safety net
 	dodge = CB.Dodge.Time,
 	hurt = 1.5, -- hit stun differs per move: the server clears it
+	stance = DuelConfig.Stances.SwitchTime,
 }
 
 -- the attack's frames follow the real timings: wind-up frames over Startup, the impact frame for Active,
@@ -7793,9 +7981,10 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 		end
 	end
 	local tnow = DuelConfig.Now()
+	local stanceB = m:GetAttribute("Stance") == "B"
 	if act == "attack" and Moves.Get(m:GetAttribute("Move") or "") then
 		local move = m:GetAttribute("Move")
-		def, i = SpriteSet.MoveFrame(set, move, age)
+		def, i = SpriteSet.MoveFrame(set, move, age, m:GetAttribute("Stance"))
 		key, t = "move:" .. move, age
 	else
 		local name
@@ -7815,6 +8004,8 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 			name, t = "hurt_heavy", age
 		elseif act == "defeat" then
 			name, t = "knockdown", age -- ends lying down and holds
+		elseif act == "stance" then
+			name, t = "switch", age -- (ART_SPEC: one animation, A -> B; B -> A could play it reversed later)
 		elseif act then
 			name, t = act, age
 		elseif grounded and m:GetAttribute("Crouch") then
@@ -7830,12 +8021,12 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 				elseif (m:GetAttribute("Meter") or 0) >= CB.MeterMax and set.Anims.idle_charged then
 					name = "idle_charged"
 				else
-					name = "idleA"
+					name = stanceB and "idleB" or "idleA"
 				end
 			elseif s == "walk" then
-				name = "walkA"
+				name = stanceB and "walkB" or "walkA"
 			elseif s == "walkback" then
-				name = "walkbackA"
+				name = stanceB and "walkbackB" or "walkbackA"
 			elseif s == "jump" then
 				local js = SpriteSet.Def(set, "jump_start")
 				local len = SpriteSet.Length(js)
@@ -7889,6 +8080,9 @@ function FighterView:Update(now, opponentX)
 			if move then
 				def = animDef(self.Char, "attack")
 				f = Moves.Frame(self.Char.Anims, self.Model:GetAttribute("Move"), age)
+			elseif act == "stance" then
+				def = animDef(self.Char, "land") -- old art has no stance switch: a quick dip and rise
+				f = FighterView.FrameAt(def, age, false)
 			else
 				def = animDef(self.Char, act)
 				f = act == "attack" and FighterView.AttackFrame(def, age) or FighterView.FrameAt(def, age, false)
@@ -9018,14 +9212,23 @@ local function fight(char, root, hum, now, grounded)
 		drive(hum, root, knock.Vx * (knock.Until - now) / knock.Stun)
 		return true
 	end
-	hum.WalkSpeed = M.WalkSpeed * DuelConfig.StatMul(char:GetAttribute("FighterId"), "Speed")
+	local fid, stance = char:GetAttribute("FighterId"), char:GetAttribute("Stance")
+	hum.WalkSpeed = M.WalkSpeed * DuelConfig.StatMul(fid, "Speed") * DuelConfig.StanceMod(fid, stance, "Speed")
 	-- the match holds everyone still for the versus screen, "ROUND n" and the results
 	if act == "ko" or act == "victory" or MatchScreens.Locked() then
 		hum:Move(Vector3.zero, false)
 		return true
 	end
 	if act == "dodge" and age < CB.Dodge.Time then
-		drive(hum, root, (char:GetAttribute("ActionDir") or 1) * CB.Dodge.Speed)
+		drive(hum, root, (char:GetAttribute("ActionDir") or 1) * CB.Dodge.Speed * DuelConfig.StanceMod(fid, stance, "Dodge"))
+		return true
+	end
+	-- STANCE: ask the server (it checks the ground, the cooldown and the cancel rule); the switch holds us still
+	if Input.Take("Stance", 0.12) and grounded then
+		Net:FireServer("Stance")
+	end
+	if act == "stance" and age < DuelConfig.Stances.SwitchTime then
+		hum:Move(Vector3.zero, false)
 		return true
 	end
 	if act == "hurt" and age < 1.5 then
@@ -9130,7 +9333,7 @@ local function fight(char, root, hum, now, grounded)
 		return true
 	end
 	if Input.Running() then
-		hum.WalkSpeed = CB.RunSpeed * DuelConfig.StatMul(char:GetAttribute("FighterId"), "Speed")
+		hum.WalkSpeed = CB.RunSpeed * DuelConfig.StatMul(fid, "Speed") * DuelConfig.StanceMod(fid, stance, "Speed")
 	end
 	return false
 end
@@ -11754,6 +11957,7 @@ function TouchControls.Build(hud, force)
 	pad(right, "Ability1", "AB 1", UDim2.fromScale(0.62, 0.3), UDim2.fromScale(0.22, 0.26), C.Navy)
 	pad(right, "Ability2", "AB 2", UDim2.fromScale(0.88, 0.3), UDim2.fromScale(0.22, 0.26), C.Navy)
 	pad(right, "Ultimate", "ULT", UDim2.fromScale(0.76, 0.06), UDim2.fromScale(0.22, 0.26), C.Coal)
+	pad(right, "Stance", "STANCE", UDim2.fromScale(0.16, 0.52), UDim2.fromScale(0.2, 0.24), C.Plum)
 	return root
 end
 
@@ -11860,6 +12064,12 @@ Tutorial.Lessons = {
 	{ Title = "ULTIMATE", Mode = "stand", Text = function()
 		return "Hits fill the meter under your health. When it reads ULTIMATE READY, get close and press " .. key("Ultimate") .. ". (Training fills it for you after a moment.)"
 	end, Goals = { { "LAND YOUR ULTIMATE", 1, "Ults" } } },
+	{ Title = "STANCES", Mode = "stand", Text = function()
+		local me = myBody()
+		local sd = me and DuelConfig.StanceOf(me:GetAttribute("FighterId"))
+		local names = sd and (sd.A .. " and " .. sd.B) or "two stances"
+		return "Every fighter has two stances: " .. names .. ". Press " .. key("Stance") .. " on the ground to switch. Stance B trades a little of one thing for another: watch the badge by your name."
+	end, Goals = { { "SWITCH STANCE", 2, "Stances" }, { "HIT IN STANCE B", 2, "BHits" } } },
 	{ Title = "PRACTICE FIGHT", Mode = "fight", Text = function()
 		return "Put it all together: the dummy fights back now. Knock it out!"
 	end, Goals = { { "WIN THE FIGHT", 1, "Kos" } } },
@@ -12042,9 +12252,17 @@ local function observe(dt)
 		if move == Moves.Special(fid, 2) then
 			add("S2Hits")
 		end
+		if me:GetAttribute("Stance") == "B" then
+			add("BHits")
+		end
 		pop("GOOD!", C.Cyan)
 	end
 	w.Hit = hit
+	local sAt = me:GetAttribute("StanceAt") or 0
+	if watch and sAt > (w.StanceAt or 0) then
+		add("Stances")
+	end
+	w.StanceAt = sAt
 	if (me:GetAttribute("Combo") or 0) >= 3 then
 		ev.Combo3 = 1
 	end
@@ -13634,7 +13852,11 @@ check(Tutorial.Lesson == 4 and hud.Tutorial.Head.Text:find("GROUND COMBOS", 1, t
 Tutorial.Skip()
 E.__STEP(0.3)
 check(dummyM:GetAttribute("CpuMode") == "swing", "BLOCK AND DODGE: the dummy swings")
-for _ = 1, 6 do
+for _ = 1, 5 do
+	Tutorial.Skip()
+end
+check(hud.Tutorial.Head.Text:find("STANCES", 1, true) ~= nil and hud.Tutorial.Objective.Text:find("switch", 1, true) ~= nil, "STANCES: a lesson of its own (" .. hud.Tutorial.Head.Text .. ")")
+for _ = 1, 2 do
 	Tutorial.Skip()
 end
 check(Tutorial.Lesson > #Tutorial.Lessons and hud.Tutorial.Head.Text == "TUTORIAL COMPLETE", "the end of the tutorial")
@@ -14055,6 +14277,138 @@ do
 	MenuC.Go("Main")
 	E.__STEP(1)
 	errors("stages")
+end
+
+-- STANCES (master plan 3.3): two stances per fighter, switched on the server, small equal trades
+do
+	local S = DuelConfig.Stances
+	local CombatS = env.require(sfolder.Combat)
+	-- data: every fighter has both stances; every B change is within 8 % and its upsides equal its costs
+	for i, r in ipairs(DuelConfig.Roster) do
+		local f = S.Fighters[r.Name]
+		local ok, up, down = f ~= nil and type(f.A) == "string" and type(f.B) == "string" and (f.Special == 1 or f.Special == 2), 0, 0
+		for k, v in pairs(f and f.Mods or {}) do
+			if k == "Armor" then
+				up += S.Armor
+			else
+				local dir = DuelConfig.StanceGood[k]
+				ok = ok and dir ~= nil and math.abs(v - 1) <= S.MaxShift + 1e-9
+				local d = (v - 1) * (dir or 0)
+				if d > 0 then
+					up += d
+				else
+					down -= d
+				end
+			end
+		end
+		check(ok and up > 0 and math.abs(up - down) < 1e-6, r.Name .. ": stances " .. tostring(f and f.A) .. " / " .. tostring(f and f.B) .. ", trade +" .. up .. " / -" .. down)
+		check(DuelConfig.StanceMod(i, "A", "Power") == 1 and DuelConfig.StanceMod(i, "A", "Speed") == 1, r.Name .. ": stance A changes nothing")
+	end
+	check(DuelConfig.Controls.Keys.Stance == "Q" and DuelConfig.Controls.Pad.Stance == "ButtonL3", "Stance is a rebindable action (Q / L3)")
+
+	-- the server owns the switch
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	DuelConfig.Security.MaxSpeed = 1e9
+	local KAGE, VOLT = 16, 2
+	send(p1, "Train", KAGE, VOLT, "Easy", "PracticeHall")
+	send(p1, "PartnerMode", "stand")
+	E.__STEP(0.6)
+	local me, dummy = p1.Character, MM.Cpu(MM.Of(p1))
+	local ox = p1:GetAttribute("MatchX")
+	local function at(r, x)
+		r.CFrame = E.CFrame.new(ox + x, DuelConfig.RootHeight(), 0)
+		r.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
+	end
+	local rme, rdu = me.HumanoidRootPart, dummy.HumanoidRootPart
+	at(rme, -2)
+	at(rdu, 0.5)
+	E.__STEP(0.2)
+	check(me:GetAttribute("Stance") == "A" and dummy:GetAttribute("Stance") == "A", "everyone starts in stance A")
+	send(p1, "Stance")
+	check(me:GetAttribute("Stance") == "B" and me:GetAttribute("Action") == "stance" and me:GetAttribute("StanceAt") ~= nil, "Stance switches to B (the switch is an action of its own)")
+	check(CombatS.Mod(me, "Power") == 0.92 and CombatS.Mod(me, "Speed") == 1.08, "KAGE's SHADOW: faster, hits a little softer")
+	E.__STEP(0.3)
+	check((me:GetAttribute("Action") or "") == "", "the switch takes " .. S.SwitchTime .. " s")
+	send(p1, "Stance")
+	check(me:GetAttribute("Stance") == "B", "a second switch inside the cooldown is refused")
+	E.__STEP(S.Cooldown)
+	rme.CFrame = E.CFrame.new(ox - 2, DuelConfig.RootHeight() + 5, 0)
+	send(p1, "Stance")
+	check(me:GetAttribute("Stance") == "B", "no switching in the air")
+	at(rme, -2)
+	E.__STEP(0.1)
+	send(p1, "Stance")
+	check(me:GetAttribute("Stance") == "A", "back to A")
+	-- a J1 that hit can be cut short by a switch; one that missed cannot
+	E.__STEP(S.Cooldown + 0.1)
+	at(rme, -2)
+	at(rdu, 0.5)
+	send(p1, "Attack", 1)
+	E.__STEP(0.1)
+	check(dummy:GetAttribute("HitAt") ~= nil and me:GetAttribute("Move") == "J1", "J1 lands")
+	send(p1, "Stance")
+	check(me:GetAttribute("Stance") == "B" and me:GetAttribute("Action") == "stance", "a J1 that hit is cut short by the switch")
+	E.__STEP(S.Cooldown + 1)
+	at(rdu, 12)
+	at(rme, -2)
+	send(p1, "Attack", 1)
+	send(p1, "Stance")
+	check(me:GetAttribute("Stance") == "B" and me:GetAttribute("Move") == "J1", "a J1 that missed cannot be cancelled into a switch")
+	E.__STEP(1)
+	-- damage: VOLT's OVERLOAD takes 8 % more (a 9-damage launcher does 10)
+	send(p1, "Stance") -- back to A for an even attacker
+	E.__STEP(S.Cooldown + 2.5)
+	local function launchDamage()
+		at(rme, -2)
+		at(rdu, 0.5)
+		E.__STEP(0.05)
+		send(p1, "Heavy", 1)
+		E.__STEP(0.3)
+		local d = dummy:GetAttribute("LastDamage")
+		E.__STEP(2.5)
+		return d
+	end
+	check(me:GetAttribute("Stance") == "A", "attacker in stance A")
+	local plain = launchDamage()
+	dummy:SetAttribute("Stance", "B")
+	local over = launchDamage()
+	check(plain == DuelConfig.Moves.Launch.Damage and over == plain + 1, "a stance that takes more damage takes it (" .. tostring(plain) .. " -> " .. tostring(over) .. ")")
+	dummy:SetAttribute("Stance", "A")
+	-- the HUD shows the stance by the name, and the switch key works from the client
+	local hud = p1.PlayerGui:FindFirstChild("DuelHud")
+	local badge = hud and hud:FindFirstChild("Stance1", true)
+	E.__STEP(0.1)
+	check(badge and badge.Text == "[A] TWIN GUARD", "the HUD names the stance (" .. tostring(badge and badge.Text) .. ")")
+	local InputC = env.require(cfolder.Input)
+	local hum = me:FindFirstChildOfClass("Humanoid")
+	local floorWas = hum.FloorMaterial
+	hum.FloorMaterial = E.Enum.Material.Plastic -- the mock never lands bodies on their own
+	InputC.Press("Stance")
+	E.__STEP(0.1)
+	InputC.Release("Stance")
+	E.__STEP(0.1)
+	hum.FloorMaterial = floorWas
+	check(me:GetAttribute("Stance") == "B" and badge.Text == "[B] SHADOW", "pressing Stance switches, and the HUD follows")
+	-- the CPU switches now and then on Hard, from a distance
+	send(p1, "PartnerMode", "fight")
+	send(p1, "PartnerLevel", "Hard")
+	local switched = false
+	for _ = 1, 600 do
+		at(rme, -15)
+		at(rdu, 15)
+		E.__STEP(1 / 30)
+		if dummy:GetAttribute("StanceAt") then
+			switched = true
+			break
+		end
+	end
+	check(switched, "the CPU uses stances on Hard")
+	Net.OnServerEvent:Fire(p1, "Leave")
+	E.__STEP(0.6)
+	errors("stances")
 end
 
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

@@ -102,6 +102,21 @@ local function buildSide(top, slot)
 		TextStrokeTransparency = 0,
 		TextStrokeColor3 = C.Ink,
 	})
+	-- stance badge beside the name: [A] / [B] and the stance's name; flashes the fighter's accent on a switch
+	s.Stance = Kit.text(top, {
+		Name = "Stance" .. slot,
+		Text = "",
+		TextColor3 = C.Paper,
+		TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left,
+		BackgroundColor3 = C.Ink,
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(ax, 0),
+		Position = UDim2.fromScale(right and 1 - barX - 0.21 or barX + 0.21, 0.66),
+		Size = UDim2.fromScale(0.14, 0.13),
+		TextStrokeTransparency = 0,
+		TextStrokeColor3 = C.Ink,
+	})
+	s.StanceSeen = 0
 	-- health bar: runs from the portrait to the centre
 	local bar, barLine = pixelBox(top, {
 		Name = "Bar" .. slot,
@@ -226,8 +241,8 @@ function CombatHud.Build(hud)
 	})
 	local function keys()
 		local L = Input.Label
-		CombatHud.Keys.Text = string.format("%s %s MOVE   %s JUMP   %s LIGHT   %s HEAVY   %s BLOCK   %s DASH   %s %s ABILITIES   %s ULT",
-			L("Left"), L("Right"), L("Jump"), L("Light"), L("Heavy"), L("Block"), L("Dodge"), L("Ability1"), L("Ability2"), L("Ultimate"))
+		CombatHud.Keys.Text = string.format("%s %s MOVE   %s JUMP   %s LIGHT   %s HEAVY   %s BLOCK   %s DASH   %s %s ABILITIES   %s ULT   %s STANCE",
+			L("Left"), L("Right"), L("Jump"), L("Light"), L("Heavy"), L("Block"), L("Dodge"), L("Ability1"), L("Ability2"), L("Ultimate"), L("Stance"))
 		for _, s in ipairs(sides) do
 			s.Slots[1].Key.Text = L("Ability1")
 			s.Slots[2].Key.Text = L("Ability2")
@@ -402,6 +417,19 @@ local function stepSide(s, m, now, dt, tnow)
 	s.MeterText.Text = ready and "ULTIMATE READY" or ""
 	s.MeterText.TextColor3 = C.Gold:Lerp(C.Paper, (math.sin(now * 8) + 1) / 2)
 	s.MeterLine.Color = ready and C.Gold or C.Plum
+	-- stance
+	local sd = DuelConfig.StanceOf(n)
+	local stance = m:GetAttribute("Stance") or "A"
+	s.Stance.Text = sd and string.format("[%s] %s", stance, sd[stance]) or ""
+	local sAt = m:GetAttribute("StanceAt") or 0
+	if sAt > s.StanceSeen then
+		s.StanceSeen = sAt
+		local r = DuelConfig.Roster[n]
+		s.Stance.BackgroundColor3 = r and r.Accent or C.Cyan
+		s.Stance.BackgroundTransparency = 0.1
+	end
+	s.Stance.BackgroundTransparency = math.min(1, s.Stance.BackgroundTransparency + dt * 4)
+	s.Stance.TextColor3 = stance == "B" and C.Gold or C.Paper
 	-- abilities: the dark cover shrinks as the cooldown runs out
 	for i = 1, 2 do
 		local name = Moves.Special(n, i)
@@ -446,7 +474,7 @@ function CombatHud.Step(now, dt)
 	local anyKo, partner = false, false
 	for slot, s in ipairs(sides) do
 		local m = bodyIn(slot)
-		for _, o in ipairs({ s.Port, s.Bar, s.MeterBox, s.Name, s.Slots[1].Box, s.Slots[2].Box, s.Slots[3].Box }) do
+		for _, o in ipairs({ s.Port, s.Bar, s.MeterBox, s.Name, s.Stance, s.Slots[1].Box, s.Slots[2].Box, s.Slots[3].Box }) do
 			o.Visible = m ~= nil
 		end
 		if m then

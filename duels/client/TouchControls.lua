@@ -67,6 +67,7 @@ function TouchControls.Build(hud, force)
 	pad(right, "Ability1", "AB 1", UDim2.fromScale(0.62, 0.3), UDim2.fromScale(0.22, 0.26), C.Navy)
 	pad(right, "Ability2", "AB 2", UDim2.fromScale(0.88, 0.3), UDim2.fromScale(0.22, 0.26), C.Navy)
 	pad(right, "Ultimate", "ULT", UDim2.fromScale(0.76, 0.06), UDim2.fromScale(0.22, 0.26), C.Coal)
+	pad(right, "Stance", "STANCE", UDim2.fromScale(0.16, 0.52), UDim2.fromScale(0.2, 0.24), C.Plum)
 	return root
 end
 

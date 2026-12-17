@@ -83,6 +83,12 @@ Tutorial.Lessons = {
 	{ Title = "ULTIMATE", Mode = "stand", Text = function()
 		return "Hits fill the meter under your health. When it reads ULTIMATE READY, get close and press " .. key("Ultimate") .. ". (Training fills it for you after a moment.)"
 	end, Goals = { { "LAND YOUR ULTIMATE", 1, "Ults" } } },
+	{ Title = "STANCES", Mode = "stand", Text = function()
+		local me = myBody()
+		local sd = me and DuelConfig.StanceOf(me:GetAttribute("FighterId"))
+		local names = sd and (sd.A .. " and " .. sd.B) or "two stances"
+		return "Every fighter has two stances: " .. names .. ". Press " .. key("Stance") .. " on the ground to switch. Stance B trades a little of one thing for another: watch the badge by your name."
+	end, Goals = { { "SWITCH STANCE", 2, "Stances" }, { "HIT IN STANCE B", 2, "BHits" } } },
 	{ Title = "PRACTICE FIGHT", Mode = "fight", Text = function()
 		return "Put it all together: the dummy fights back now. Knock it out!"
 	end, Goals = { { "WIN THE FIGHT", 1, "Kos" } } },
@@ -265,9 +271,17 @@ local function observe(dt)
 		if move == Moves.Special(fid, 2) then
 			add("S2Hits")
 		end
+		if me:GetAttribute("Stance") == "B" then
+			add("BHits")
+		end
 		pop("GOOD!", C.Cyan)
 	end
 	w.Hit = hit
+	local sAt = me:GetAttribute("StanceAt") or 0
+	if watch and sAt > (w.StanceAt or 0) then
+		add("Stances")
+	end
+	w.StanceAt = sAt
 	if (me:GetAttribute("Combo") or 0) >= 3 then
 		ev.Combo3 = 1
 	end

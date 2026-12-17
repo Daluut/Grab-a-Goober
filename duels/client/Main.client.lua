@@ -225,14 +225,23 @@ local function fight(char, root, hum, now, grounded)
 		drive(hum, root, knock.Vx * (knock.Until - now) / knock.Stun)
 		return true
 	end
-	hum.WalkSpeed = M.WalkSpeed * DuelConfig.StatMul(char:GetAttribute("FighterId"), "Speed")
+	local fid, stance = char:GetAttribute("FighterId"), char:GetAttribute("Stance")
+	hum.WalkSpeed = M.WalkSpeed * DuelConfig.StatMul(fid, "Speed") * DuelConfig.StanceMod(fid, stance, "Speed")
 	-- the match holds everyone still for the versus screen, "ROUND n" and the results
 	if act == "ko" or act == "victory" or MatchScreens.Locked() then
 		hum:Move(Vector3.zero, false)
 		return true
 	end
 	if act == "dodge" and age < CB.Dodge.Time then
-		drive(hum, root, (char:GetAttribute("ActionDir") or 1) * CB.Dodge.Speed)
+		drive(hum, root, (char:GetAttribute("ActionDir") or 1) * CB.Dodge.Speed * DuelConfig.StanceMod(fid, stance, "Dodge"))
+		return true
+	end
+	-- STANCE: ask the server (it checks the ground, the cooldown and the cancel rule); the switch holds us still
+	if Input.Take("Stance", 0.12) and grounded then
+		Net:FireServer("Stance")
+	end
+	if act == "stance" and age < DuelConfig.Stances.SwitchTime then
+		hum:Move(Vector3.zero, false)
 		return true
 	end
 	if act == "hurt" and age < 1.5 then
@@ -337,7 +346,7 @@ local function fight(char, root, hum, now, grounded)
 		return true
 	end
 	if Input.Running() then
-		hum.WalkSpeed = CB.RunSpeed * DuelConfig.StatMul(char:GetAttribute("FighterId"), "Speed")
+		hum.WalkSpeed = CB.RunSpeed * DuelConfig.StatMul(fid, "Speed") * DuelConfig.StanceMod(fid, stance, "Speed")
 	end
 	return false
 end
