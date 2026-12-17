@@ -11,11 +11,18 @@ def lit(path):
     eq = '=' * (n + 1)
     return '[' + eq + '[' + s + ']' + eq + ']'
 def folder(rel):
+    # A .lua file becomes a ModuleScript; a subfolder with init.lua becomes a ModuleScript (key __init)
+    # whose children are the folder's other files (Rojo's init.lua rule).
     d = os.path.join(ROOT, rel)
     items = []
     for name in sorted(os.listdir(d)):
-        if name.endswith('.lua'):
-            items.append('[' + repr(name[:-4]).replace("'", '"') + '] = ' + lit(os.path.join(d, name)))
+        full = os.path.join(d, name)
+        if name.endswith('.lua') and name != 'init.lua':
+            items.append('[' + repr(name[:-4]).replace("'", '"') + '] = ' + lit(full))
+        elif name == 'init.lua':
+            items.append('["__init"] = ' + lit(full))
+        elif os.path.isdir(full) and os.path.exists(os.path.join(full, 'init.lua')):
+            items.append('[' + repr(name).replace("'", '"') + '] = ' + folder(os.path.join(rel, name)))
     return '{\n' + ',\n'.join(items) + '\n}'
 out = 'SRC_MOCK = ' + lit(os.path.join(HERE, 'mock.luau')) + '\n'
 for key, rel in (('DUEL_SHARED', 'duels/shared'), ('DUEL_SERVER', 'duels/server'), ('DUEL_CLIENT', 'duels/client')):

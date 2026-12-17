@@ -13,7 +13,10 @@
 
 	MatchManager.Init(net, hooks)   hooks: MatchOver(inst, champ, seconds), Spawned(player, inst, slot)
 	MatchManager.Online(player, fighter)          join (or change fighter in) an online match
-	MatchManager.Private(player, fighter, kind)   -> inst | nil   a fresh private instance, the player in slot 1
+	MatchManager.Private(player, fighter, kind, mapId)   -> inst | nil   a fresh private instance, the player in slot 1
+	MatchManager.SetMap(inst, mapId)   the stage the clients draw (folder attribute MapId). Every stage shares
+	  DuelConfig.Arena's walls, floor and spawns, so a map change never moves anyone. Online matches get a
+	  random fight stage; private ones the stage the player picked (training and tutorial: the practice hall)
 	MatchManager.AddCpu(inst, owner, mine, level, opponent)   MatchManager.RemoveCpu(inst)
 	MatchManager.Leave(player)   MatchManager.Of(player) -> inst   MatchManager.OfModel(model) -> inst
 	MatchManager.SlotOf(player) -> slot   MatchManager.Cpu(inst) -> model   MatchManager.Count() -> n
@@ -28,6 +31,7 @@ local Combat = require(script.Parent:WaitForChild("Combat"))
 local Sparring = require(script.Parent:WaitForChild("Sparring"))
 local Match = require(script.Parent:WaitForChild("Match"))
 local Security = require(script.Parent:WaitForChild("Security"))
+local Maps = require(RS:WaitForChild("Duels"):WaitForChild("Maps"))
 
 local MM = {}
 local M = DuelConfig.Matches
@@ -109,7 +113,18 @@ local function resetBody(inst, m, slot, keepMeter)
 	place(inst, slot)
 end
 
-local function create(kind, owner)
+-- a fight stage at random (no practice hall)
+local function randomMap()
+	local list = Maps.List()
+	return list[math.random(1, #list)].Id
+end
+
+function MM.SetMap(inst, mapId)
+	inst.MapId = Maps.Valid(mapId) and mapId or Maps.Default
+	inst.Folder:SetAttribute("MapId", inst.MapId)
+end
+
+local function create(kind, owner, mapId)
 	if MM.Count() >= M.Max then
 		return nil
 	end
@@ -140,6 +155,10 @@ local function create(kind, owner)
 	folder:SetAttribute("OriginX", inst.OriginX)
 	inst.Folder = folder
 	Arena.Build(folder, inst.OriginX)
+	if not Maps.Valid(mapId) then
+		mapId = (kind == "training" or kind == "tutorial") and "PracticeHall" or randomMap()
+	end
+	MM.SetMap(inst, mapId)
 	inst.Match = Match.new(folder, {
 		Body = function(slot)
 			return bodyIn(inst, slot)
@@ -280,9 +299,9 @@ function MM.Online(player, fighter)
 	return inst
 end
 
-function MM.Private(player, fighter, kind)
+function MM.Private(player, fighter, kind, mapId)
 	MM.Leave(player)
-	local inst = create(kind, player)
+	local inst = create(kind, player, mapId)
 	if not inst then
 		net:FireClient(player, "Busy")
 		return nil

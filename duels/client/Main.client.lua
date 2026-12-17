@@ -422,6 +422,10 @@ RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, fu
 	end
 	CameraRig.Grid = grid -- new-format fighters need an even scale (their pixels are half an arena pixel)
 	CameraRig.Follow(xs[1], xs[2], dt)
+	local mapId = MatchLink.Get("MapId") -- our match's stage (none: keep the last one, e.g. on the menu)
+	if mapId and mapId ~= ArenaView.MapId() then
+		ArenaView.Build(mapId)
+	end
 	local view = CameraRig.Apply(Menu.CameraOffset(now) + Fx.Step(now, dt, views))
 	ArenaView.Follow(view)
 	for model, v in pairs(views) do

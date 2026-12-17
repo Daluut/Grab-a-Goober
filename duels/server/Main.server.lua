@@ -20,6 +20,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Maps = require(RS:WaitForChild("Duels"):WaitForChild("Maps"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 local Combat = require(script.Parent:WaitForChild("Combat"))
 local Sparring = require(script.Parent:WaitForChild("Sparring"))
@@ -108,19 +109,20 @@ function Handlers.Leave(player)
 	leave(player)
 end
 
-local function private(player, n, kind)
+local function private(player, n, kind, mapId)
 	n = V.Fighter(n)
 	if not n or not pickReady(player) then
 		return nil
 	end
 	picked(player)
 	leave(player)
-	return MatchManager.Private(player, n, kind), n
+	return MatchManager.Private(player, n, kind, mapId), n
 end
 
 -- TRAINING (practice): you against the opponent you chose, who fights back at the chosen level; no rounds
-function Handlers.Train(player, n, opponent, level)
-	local inst, mine = private(player, n, "training")
+-- mapId (optional): a stage from Maps ("Random" too); none or a bad one = the practice hall
+function Handlers.Train(player, n, opponent, level, mapId)
+	local inst, mine = private(player, n, "training", V.Map(mapId, true))
 	if inst then
 		local m = MatchManager.AddCpu(inst, player, mine, nil, V.Fighter(opponent))
 		level = V.OneOf(level, DuelConfig.Ai.Levels)
@@ -131,8 +133,9 @@ function Handlers.Train(player, n, opponent, level)
 end
 
 -- VS CPU: you against a CPU fighter (yours to choose) of the chosen level, with the full match rules
-function Handlers.VsCpu(player, n, level, opponent)
-	local inst, mine = private(player, n, "cpu")
+-- mapId (optional): a fight stage from Maps ("Random" too); none or a bad one = a random stage
+function Handlers.VsCpu(player, n, level, opponent, mapId)
+	local inst, mine = private(player, n, "cpu", V.Map(mapId, false))
 	if inst then
 		MatchManager.AddCpu(inst, player, mine, V.OneOf(level, DuelConfig.Ai.Levels) or DuelConfig.Ai.Default, V.Fighter(opponent))
 	end
@@ -147,7 +150,9 @@ local function arcadeStage(player)
 	end
 	MatchManager.RemoveCpu(inst)
 	local levels = DuelConfig.Arcade.Levels
-	MatchManager.AddCpu(inst, player, a.Fighter, levels[math.min(a.Stage, #levels)], a.Ladder[a.Stage])
+	local opp = a.Ladder[a.Stage]
+	MatchManager.SetMap(inst, Maps.HomeOf(DuelConfig.Roster[opp].Name)) -- each rival fights on their home stage
+	MatchManager.AddCpu(inst, player, a.Fighter, levels[math.min(a.Stage, #levels)], opp)
 	setArcade(player, a.Stage, #a.Ladder, "")
 end
 

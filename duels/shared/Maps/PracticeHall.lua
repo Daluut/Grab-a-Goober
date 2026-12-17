@@ -1,0 +1,36 @@
+-- PRACTICE HALL (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+return {
+	Id = "PracticeHall",
+	Name = "PRACTICE HALL",
+	Tagline = "Distance markers every two studs",
+	Order = 99,
+	Training = true, -- TRAINING only
+	Home = {  }, -- arcade: these fighters' home stage
+	Rulesets = { Training = true },
+	Art = {
+		Atlas = 0,
+		Sky = { 0, 0, 576, 256 },
+		Mid = { 0, 256, 576, 192 },
+		Floor = { 0, 448, 576, 64 },
+		Cloud = { 576, 0, 448, 40 },
+		Fog = { 576, 40, 448, 24 },
+		FeetRow = 9, -- the floor image row feet stand on
+		SkyTop = 195, -- sky image rows above the floor image's top edge
+	},
+	Palette = {
+		Sky = { { 26, 28, 40 }, { 30, 32, 46 }, { 34, 36, 52 }, { 38, 40, 58 }, { 42, 44, 64 }, { 22, 24, 34 } },
+		Mid = { 46, 48, 68 },
+		Floor = { { 60, 62, 84 }, { 120, 124, 160 }, { 36, 38, 52 } },
+		Accent = { 92, 232, 246 },
+		Backdrop = { 26, 28, 40 },
+		Underfloor = { 20, 20, 30 },
+	},
+	Preview = { Thumb = 0 },
+	Music = 0,
+	Ambience = 0,
+	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Effects = {
+		{ Kind = "Grid", Every = 20 }, -- distance markers every 20 arena pixels (2 studs)
+	},
+	Hazards = {},
+}

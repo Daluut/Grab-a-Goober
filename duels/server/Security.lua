@@ -116,6 +116,23 @@ function Validate.Fighter(v)
 	return Validate.Int(v, 1, #DuelConfig.Roster)
 end
 
+-- a stage id from the Maps registry. training = true also allows the practice hall. "Random" -> a random
+-- fight stage. Anything else -> nil (the caller then uses its default)
+function Validate.Map(v, training)
+	local Maps = require(game:GetService("ReplicatedStorage"):WaitForChild("Duels"):WaitForChild("Maps"))
+	if v == "Random" then
+		local list = Maps.List()
+		return list[math.random(1, #list)].Id
+	end
+	if type(v) ~= "string" or #v > S.MaxStringLength or not Maps.Valid(v) then
+		return nil
+	end
+	if Maps.Get(v).Training and not training then
+		return nil
+	end
+	return v
+end
+
 -- MOVER: bodies a player's machine moves. Each step the server compares the root's X with where it was;
 -- a jump faster than MaxSpeed (plus Slack) puts it back. Trust(model) after the server itself moves a body.
 local Mover = {}

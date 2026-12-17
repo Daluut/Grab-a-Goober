@@ -8,12 +8,11 @@ local DuelConfig = {}
 DuelConfig.Pixel = 0.1 -- studs per art pixel
 
 -- Uploaded images (Creator Hub > Development Items > Decals: upload the png, copy the asset id). 0 = not yet.
---   Arena     assets/duels/arena.png
+--   Stage atlases are set per map: duels/shared/Maps/<Id>.lua, Art.Atlas (the Lantern Shrine's is uploaded)
 --   Sheets    assets/duels/fighters_1.png .. fighters_9.png   (in-game frames from the user's 17 animation sheets,
 --             2 fighters per sheet, built by tools/duel_fighters.py; index = DuelSheet's Sheet number)
 --   Showcase  assets/duels/showcase.png                         (detailed select / menu art)
 DuelConfig.Art = {
-	Arena = 137449630362939,
 	Sheets = { 71388623147513, 99874923029970, 110733894807326, 77253482565973, 129154766847453, 99398881039121, 115289900958454, 71502925289904, 72808438310659 },
 	Showcase = 74786327962889,
 	-- HUD faces per damage state (assets/duels/portraits.png from tools/duel_portraits.py): Id 0 = not
@@ -26,29 +25,13 @@ DuelConfig.Art = {
 	UseV2 = true,
 }
 
--- The arena: "Lantern Shrine". Rects are { x, y, w, h } in arena.png (tools/arena_art.py prints them).
+-- The fight geometry every stage shares (the server's walls, floor and spawns). What each stage LOOKS like -
+-- its atlas, palette, effects, music - lives in its own module in duels/shared/Maps/ (ReplicatedStorage.Duels.Maps).
 DuelConfig.Arena = {
-	Name = "Lantern Shrine",
 	HalfWidth = 19, -- invisible walls at x = +-HalfWidth (fighters' centres stop this far from them)
 	FloorY = 0, -- feet stand on y = 0
 	Spawns = { -7, 7 }, -- x for slot 1 (left) and slot 2 (right)
 	KillY = -20, -- fell out somehow: put back on a spawn
-	Sky = { 0, 0, 576, 256 },
-	Mid = { 0, 256, 576, 192 },
-	Floor = { 0, 448, 576, 64 },
-	Cloud = { 576, 0, 448, 40 },
-	Fog = { 576, 40, 448, 24 },
-	FeetRow = 9, -- the row of the floor image feet stand on
-	SkyTop = 195, -- sky image rows above the floor image's top edge
-	-- plain colours past the art's edges (a zoomed-out camera can see beyond the 576 x 256 sky): above the
-	-- floor line, and below it
-	Backdrop = { 11, 10, 30 },
-	Underfloor = { 23, 14, 44 },
-	-- light sources in MID image pixels: stone lantern windows, paper lanterns
-	StoneLights = { { 150, 151 }, { 426, 151 } },
-	PaperLights = { { 124, 93 }, { 152, 96 }, { 180, 89 }, { 397, 88 }, { 427, 94 }, { 456, 90 } },
-	PetalTree = { 526, 54, 34 }, -- cherry crown centre + radius (MID pixels): petals fall from here
-	Moon = { 404, 64 },
 }
 
 -- Movement. Gravity and jump are tuned for a short, snappy hop (about 4.4 studs, 0.37 s up).

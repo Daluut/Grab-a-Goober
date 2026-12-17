@@ -229,6 +229,12 @@ around each piece and the tool finds them):
 
 Path: `assets/duels/source/maps/<folder>/atlas.png` and `.../thumb.png`.
 
+**Where the ids go:** every map is a data module in `duels/shared/Maps/` (e.g. `NeonRooftops.lua`). Upload the
+atlas and the thumbnail as Decals, then set `Art.Atlas` and `Preview.Thumb` there. Until an id is set the
+game draws that map from its `Palette` (flat colour bands) and map select says "ART IN PROGRESS", so every
+map is already playable. If you light things in the art (windows, lanterns), put their centres (Mid-layer
+pixels) in that map's `Glow` effect `At` list; the falling-petal tree goes in `Petals.Tree`.
+
 ---
 
 ## 3. UI ART

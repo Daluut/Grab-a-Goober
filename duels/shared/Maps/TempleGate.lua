@@ -1,0 +1,35 @@
+-- BROKEN TEMPLE GATE (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+return {
+	Id = "TempleGate",
+	Name = "BROKEN TEMPLE GATE",
+	Tagline = "The bells still ring at sunset",
+	Order = 5,
+	Home = { "GANTO", "GRIMHOLD" }, -- arcade: these fighters' home stage
+	Rulesets = { Duel = true, Knockout = true },
+	Art = {
+		Atlas = 0,
+		Sky = { 0, 0, 576, 256 },
+		Mid = { 0, 256, 576, 192 },
+		Floor = { 0, 448, 576, 64 },
+		Cloud = { 576, 0, 448, 40 },
+		Fog = { 576, 40, 448, 24 },
+		FeetRow = 9, -- the floor image row feet stand on
+		SkyTop = 195, -- sky image rows above the floor image's top edge
+	},
+	Palette = {
+		Sky = { { 60, 30, 50 }, { 140, 60, 60 }, { 214, 110, 60 }, { 246, 170, 80 }, { 250, 210, 120 }, { 70, 40, 40 } },
+		Mid = { 90, 44, 44 },
+		Floor = { { 150, 110, 80 }, { 230, 190, 120 }, { 80, 56, 44 } },
+		Accent = { 246, 196, 72 },
+		Backdrop = { 60, 30, 50 },
+		Underfloor = { 40, 24, 24 },
+	},
+	Preview = { Thumb = 0 },
+	Music = 0,
+	Ambience = 0,
+	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Effects = {
+		{ Kind = "Embers", Count = 10 },
+	},
+	Hazards = {},
+}

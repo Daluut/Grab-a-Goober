@@ -1459,12 +1459,11 @@ local DuelConfig = {}
 DuelConfig.Pixel = 0.1 -- studs per art pixel
 
 -- Uploaded images (Creator Hub > Development Items > Decals: upload the png, copy the asset id). 0 = not yet.
---   Arena     assets/duels/arena.png
+--   Stage atlases are set per map: duels/shared/Maps/<Id>.lua, Art.Atlas (the Lantern Shrine's is uploaded)
 --   Sheets    assets/duels/fighters_1.png .. fighters_9.png   (in-game frames from the user's 17 animation sheets,
 --             2 fighters per sheet, built by tools/duel_fighters.py; index = DuelSheet's Sheet number)
 --   Showcase  assets/duels/showcase.png                         (detailed select / menu art)
 DuelConfig.Art = {
-	Arena = 137449630362939,
 	Sheets = { 71388623147513, 99874923029970, 110733894807326, 77253482565973, 129154766847453, 99398881039121, 115289900958454, 71502925289904, 72808438310659 },
 	Showcase = 74786327962889,
 	-- HUD faces per damage state (assets/duels/portraits.png from tools/duel_portraits.py): Id 0 = not
@@ -1477,29 +1476,13 @@ DuelConfig.Art = {
 	UseV2 = true,
 }
 
--- The arena: "Lantern Shrine". Rects are { x, y, w, h } in arena.png (tools/arena_art.py prints them).
+-- The fight geometry every stage shares (the server's walls, floor and spawns). What each stage LOOKS like -
+-- its atlas, palette, effects, music - lives in its own module in duels/shared/Maps/ (ReplicatedStorage.Duels.Maps).
 DuelConfig.Arena = {
-	Name = "Lantern Shrine",
 	HalfWidth = 19, -- invisible walls at x = +-HalfWidth (fighters' centres stop this far from them)
 	FloorY = 0, -- feet stand on y = 0
 	Spawns = { -7, 7 }, -- x for slot 1 (left) and slot 2 (right)
 	KillY = -20, -- fell out somehow: put back on a spawn
-	Sky = { 0, 0, 576, 256 },
-	Mid = { 0, 256, 576, 192 },
-	Floor = { 0, 448, 576, 64 },
-	Cloud = { 576, 0, 448, 40 },
-	Fog = { 576, 40, 448, 24 },
-	FeetRow = 9, -- the row of the floor image feet stand on
-	SkyTop = 195, -- sky image rows above the floor image's top edge
-	-- plain colours past the art's edges (a zoomed-out camera can see beyond the 576 x 256 sky): above the
-	-- floor line, and below it
-	Backdrop = { 11, 10, 30 },
-	Underfloor = { 23, 14, 44 },
-	-- light sources in MID image pixels: stone lantern windows, paper lanterns
-	StoneLights = { { 150, 151 }, { 426, 151 } },
-	PaperLights = { { 124, 93 }, { 152, 96 }, { 180, 89 }, { 397, 88 }, { 427, 94 }, { 456, 90 } },
-	PetalTree = { 526, 54, 34 }, -- cherry crown centre + radius (MID pixels): petals fall from here
-	Moon = { 404, 64 },
 }
 
 -- Movement. Gravity and jump are tuned for a short, snappy hop (about 4.4 studs, 0.37 s up).
@@ -2229,6 +2212,398 @@ return {
 	},
 }
 ]==],
+["Maps"] = {
+["GreatForge"] = [=[-- THE GREAT FORGE (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+return {
+	Id = "GreatForge",
+	Name = "THE GREAT FORGE",
+	Tagline = "Where the hammers never rest",
+	Order = 6,
+	Home = { "BRAKKA" }, -- arcade: these fighters' home stage
+	Rulesets = { Duel = true, Knockout = true },
+	Art = {
+		Atlas = 0,
+		Sky = { 0, 0, 576, 256 },
+		Mid = { 0, 256, 576, 192 },
+		Floor = { 0, 448, 576, 64 },
+		Cloud = { 576, 0, 448, 40 },
+		Fog = { 576, 40, 448, 24 },
+		FeetRow = 9, -- the floor image row feet stand on
+		SkyTop = 195, -- sky image rows above the floor image's top edge
+	},
+	Palette = {
+		Sky = { { 20, 12, 12 }, { 48, 20, 16 }, { 96, 30, 20 }, { 170, 60, 24 }, { 240, 120, 40 }, { 30, 16, 14 } },
+		Mid = { 40, 20, 18 },
+		Floor = { { 70, 60, 60 }, { 250, 150, 50 }, { 36, 30, 30 } },
+		Accent = { 250, 120, 40 },
+		Backdrop = { 20, 12, 12 },
+		Underfloor = { 24, 14, 12 },
+	},
+	Preview = { Thumb = 0 },
+	Music = 0,
+	Ambience = 0,
+	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Effects = {
+		{ Kind = "Sparks", Count = 20 },
+	},
+	Hazards = {},
+}
+]=],
+["LanternShrine"] = [=[-- LANTERN SHRINE (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+return {
+	Id = "LanternShrine",
+	Name = "LANTERN SHRINE",
+	Tagline = "Where the Last Lantern waits",
+	Order = 1,
+	Home = { "KAZE", "TESSHIN" }, -- arcade: these fighters' home stage
+	Rulesets = { Duel = true, Knockout = true },
+	Art = {
+		Atlas = 137449630362939,
+		Sky = { 0, 0, 576, 256 },
+		Mid = { 0, 256, 576, 192 },
+		Floor = { 0, 448, 576, 64 },
+		Cloud = { 576, 0, 448, 40 },
+		Fog = { 576, 40, 448, 24 },
+		FeetRow = 9, -- the floor image row feet stand on
+		SkyTop = 195, -- sky image rows above the floor image's top edge
+	},
+	Palette = {
+		Sky = { { 11, 10, 30 }, { 26, 22, 66 }, { 56, 33, 94 }, { 122, 44, 98 }, { 194, 69, 90 }, { 23, 14, 44 } },
+		Mid = { 30, 18, 52 },
+		Floor = { { 67, 61, 96 }, { 138, 132, 178 }, { 38, 34, 58 } },
+		Accent = { 214, 52, 64 },
+		Backdrop = { 11, 10, 30 },
+		Underfloor = { 23, 14, 44 },
+	},
+	Preview = { Thumb = 0 },
+	Music = 0,
+	Ambience = 0,
+	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Effects = {
+		{ Kind = "Stars", Count = 14 },
+		{ Kind = "Glow", Size = 9, Strength = 1, At = { { 150, 151 }, { 426, 151 } } }, -- stone lantern windows (MID pixels)
+		{ Kind = "Glow", Size = 6, Strength = 0.7, At = { { 124, 93 }, { 152, 96 }, { 180, 89 }, { 397, 88 }, { 427, 94 }, { 456, 90 } } }, -- paper lanterns
+		{ Kind = "Petals", Tree = { 526, 54, 34 }, Count = 12 }, -- cherry crown centre + radius (MID pixels)
+		{ Kind = "Embers", From = { { 150, 151 }, { 426, 151 } }, Count = 6 },
+	},
+	Hazards = {},
+}
+]=],
+["MountainPass"] = [=[-- MOUNTAIN PASS (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+return {
+	Id = "MountainPass",
+	Name = "MOUNTAIN PASS",
+	Tagline = "Cold dawn over the rope bridge",
+	Order = 2,
+	Home = { "HAYATE", "KAGE" }, -- arcade: these fighters' home stage
+	Rulesets = { Duel = true, Knockout = true },
+	Art = {
+		Atlas = 0,
+		Sky = { 0, 0, 576, 256 },
+		Mid = { 0, 256, 576, 192 },
+		Floor = { 0, 448, 576, 64 },
+		Cloud = { 576, 0, 448, 40 },
+		Fog = { 576, 40, 448, 24 },
+		FeetRow = 9, -- the floor image row feet stand on
+		SkyTop = 195, -- sky image rows above the floor image's top edge
+	},
+	Palette = {
+		Sky = { { 40, 52, 92 }, { 78, 96, 148 }, { 150, 160, 196 }, { 226, 196, 186 }, { 244, 222, 200 }, { 60, 66, 96 } },
+		Mid = { 52, 60, 90 },
+		Floor = { { 120, 96, 72 }, { 176, 150, 112 }, { 64, 52, 44 } },
+		Accent = { 220, 70, 60 },
+		Backdrop = { 40, 52, 92 },
+		Underfloor = { 30, 32, 48 },
+	},
+	Preview = { Thumb = 0 },
+	Music = 0,
+	Ambience = 0,
+	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Effects = {
+		{ Kind = "Snow", Count = 40 },
+	},
+	Hazards = {},
+}
+]=],
+["NeonRooftops"] = [=[-- NEON ROOFTOPS (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+return {
+	Id = "NeonRooftops",
+	Name = "NEON ROOFTOPS",
+	Tagline = "Rain on the signs, trains below",
+	Order = 3,
+	Home = { "VOLT", "NYX", "TINK" }, -- arcade: these fighters' home stage
+	Rulesets = { Duel = true, Knockout = true },
+	Art = {
+		Atlas = 0,
+		Sky = { 0, 0, 576, 256 },
+		Mid = { 0, 256, 576, 192 },
+		Floor = { 0, 448, 576, 64 },
+		Cloud = { 576, 0, 448, 40 },
+		Fog = { 576, 40, 448, 24 },
+		FeetRow = 9, -- the floor image row feet stand on
+		SkyTop = 195, -- sky image rows above the floor image's top edge
+	},
+	Palette = {
+		Sky = { { 10, 12, 28 }, { 18, 22, 48 }, { 30, 30, 72 }, { 56, 30, 90 }, { 26, 60, 96 }, { 14, 16, 34 } },
+		Mid = { 22, 24, 52 },
+		Floor = { { 52, 56, 80 }, { 92, 240, 246 }, { 28, 30, 44 } },
+		Accent = { 92, 232, 246 },
+		Backdrop = { 10, 12, 28 },
+		Underfloor = { 14, 14, 24 },
+	},
+	Preview = { Thumb = 0 },
+	Music = 0,
+	Ambience = 0,
+	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Effects = {
+		{ Kind = "Rain", Count = 60 },
+	},
+	Hazards = {},
+}
+]=],
+["OldWood"] = [=[-- THE OLD WOOD (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+return {
+	Id = "OldWood",
+	Name = "THE OLD WOOD",
+	Tagline = "Roots older than the shrines",
+	Order = 4,
+	Home = { "ODO", "LIN" }, -- arcade: these fighters' home stage
+	Rulesets = { Duel = true, Knockout = true },
+	Art = {
+		Atlas = 0,
+		Sky = { 0, 0, 576, 256 },
+		Mid = { 0, 256, 576, 192 },
+		Floor = { 0, 448, 576, 64 },
+		Cloud = { 576, 0, 448, 40 },
+		Fog = { 576, 40, 448, 24 },
+		FeetRow = 9, -- the floor image row feet stand on
+		SkyTop = 195, -- sky image rows above the floor image's top edge
+	},
+	Palette = {
+		Sky = { { 10, 24, 20 }, { 18, 44, 32 }, { 30, 70, 46 }, { 58, 104, 60 }, { 110, 150, 80 }, { 14, 26, 20 } },
+		Mid = { 20, 40, 28 },
+		Floor = { { 70, 52, 36 }, { 112, 150, 70 }, { 40, 30, 22 } },
+		Accent = { 170, 230, 110 },
+		Backdrop = { 10, 24, 20 },
+		Underfloor = { 20, 16, 12 },
+	},
+	Preview = { Thumb = 0 },
+	Music = 0,
+	Ambience = 0,
+	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Effects = {
+		{ Kind = "Fireflies", Count = 16 },
+	},
+	Hazards = {},
+}
+]=],
+["PracticeHall"] = [=[-- PRACTICE HALL (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+return {
+	Id = "PracticeHall",
+	Name = "PRACTICE HALL",
+	Tagline = "Distance markers every two studs",
+	Order = 99,
+	Training = true, -- TRAINING only
+	Home = {  }, -- arcade: these fighters' home stage
+	Rulesets = { Training = true },
+	Art = {
+		Atlas = 0,
+		Sky = { 0, 0, 576, 256 },
+		Mid = { 0, 256, 576, 192 },
+		Floor = { 0, 448, 576, 64 },
+		Cloud = { 576, 0, 448, 40 },
+		Fog = { 576, 40, 448, 24 },
+		FeetRow = 9, -- the floor image row feet stand on
+		SkyTop = 195, -- sky image rows above the floor image's top edge
+	},
+	Palette = {
+		Sky = { { 26, 28, 40 }, { 30, 32, 46 }, { 34, 36, 52 }, { 38, 40, 58 }, { 42, 44, 64 }, { 22, 24, 34 } },
+		Mid = { 46, 48, 68 },
+		Floor = { { 60, 62, 84 }, { 120, 124, 160 }, { 36, 38, 52 } },
+		Accent = { 92, 232, 246 },
+		Backdrop = { 26, 28, 40 },
+		Underfloor = { 20, 20, 30 },
+	},
+	Preview = { Thumb = 0 },
+	Music = 0,
+	Ambience = 0,
+	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Effects = {
+		{ Kind = "Grid", Every = 20 }, -- distance markers every 20 arena pixels (2 studs)
+	},
+	Hazards = {},
+}
+]=],
+["SunwingKeep"] = [=[-- SUNWING KEEP (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+return {
+	Id = "SunwingKeep",
+	Name = "SUNWING KEEP",
+	Tagline = "Banners above the clouds",
+	Order = 8,
+	Home = { "AUREL", "SEIRYU", "PIP" }, -- arcade: these fighters' home stage
+	Rulesets = { Duel = true, Knockout = true },
+	Art = {
+		Atlas = 0,
+		Sky = { 0, 0, 576, 256 },
+		Mid = { 0, 256, 576, 192 },
+		Floor = { 0, 448, 576, 64 },
+		Cloud = { 576, 0, 448, 40 },
+		Fog = { 576, 40, 448, 24 },
+		FeetRow = 9, -- the floor image row feet stand on
+		SkyTop = 195, -- sky image rows above the floor image's top edge
+	},
+	Palette = {
+		Sky = { { 120, 170, 230 }, { 160, 200, 240 }, { 200, 224, 246 }, { 236, 240, 250 }, { 250, 246, 236 }, { 140, 160, 190 } },
+		Mid = { 210, 214, 226 },
+		Floor = { { 200, 196, 186 }, { 246, 240, 228 }, { 150, 146, 140 } },
+		Accent = { 246, 196, 72 },
+		Backdrop = { 120, 170, 230 },
+		Underfloor = { 110, 120, 140 },
+	},
+	Preview = { Thumb = 0 },
+	Music = 0,
+	Ambience = 0,
+	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Effects = {
+		{ Kind = "Petals", Tree = { 288, 10, 280 }, Count = 10, Colours = { { 255, 255, 255 }, { 246, 220, 140 } } },
+	},
+	Hazards = {},
+}
+]=],
+["TempleGate"] = [=[-- BROKEN TEMPLE GATE (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+return {
+	Id = "TempleGate",
+	Name = "BROKEN TEMPLE GATE",
+	Tagline = "The bells still ring at sunset",
+	Order = 5,
+	Home = { "GANTO", "GRIMHOLD" }, -- arcade: these fighters' home stage
+	Rulesets = { Duel = true, Knockout = true },
+	Art = {
+		Atlas = 0,
+		Sky = { 0, 0, 576, 256 },
+		Mid = { 0, 256, 576, 192 },
+		Floor = { 0, 448, 576, 64 },
+		Cloud = { 576, 0, 448, 40 },
+		Fog = { 576, 40, 448, 24 },
+		FeetRow = 9, -- the floor image row feet stand on
+		SkyTop = 195, -- sky image rows above the floor image's top edge
+	},
+	Palette = {
+		Sky = { { 60, 30, 50 }, { 140, 60, 60 }, { 214, 110, 60 }, { 246, 170, 80 }, { 250, 210, 120 }, { 70, 40, 40 } },
+		Mid = { 90, 44, 44 },
+		Floor = { { 150, 110, 80 }, { 230, 190, 120 }, { 80, 56, 44 } },
+		Accent = { 246, 196, 72 },
+		Backdrop = { 60, 30, 50 },
+		Underfloor = { 40, 24, 24 },
+	},
+	Preview = { Thumb = 0 },
+	Music = 0,
+	Ambience = 0,
+	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Effects = {
+		{ Kind = "Embers", Count = 10 },
+	},
+	Hazards = {},
+}
+]=],
+["Undershrine"] = [=[-- THE UNDERSHRINE (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+return {
+	Id = "Undershrine",
+	Name = "THE UNDERSHRINE",
+	Tagline = "Every lantern hides a wager",
+	Order = 7,
+	Home = { "VESPER", "MARLO" }, -- arcade: these fighters' home stage
+	Rulesets = { Duel = true, Knockout = true },
+	Art = {
+		Atlas = 0,
+		Sky = { 0, 0, 576, 256 },
+		Mid = { 0, 256, 576, 192 },
+		Floor = { 0, 448, 576, 64 },
+		Cloud = { 576, 0, 448, 40 },
+		Fog = { 576, 40, 448, 24 },
+		FeetRow = 9, -- the floor image row feet stand on
+		SkyTop = 195, -- sky image rows above the floor image's top edge
+	},
+	Palette = {
+		Sky = { { 16, 10, 18 }, { 36, 20, 34 }, { 60, 30, 48 }, { 96, 44, 56 }, { 140, 70, 56 }, { 24, 14, 22 } },
+		Mid = { 40, 24, 36 },
+		Floor = { { 80, 46, 40 }, { 200, 150, 80 }, { 40, 24, 24 } },
+		Accent = { 240, 180, 80 },
+		Backdrop = { 16, 10, 18 },
+		Underfloor = { 18, 10, 14 },
+	},
+	Preview = { Thumb = 0 },
+	Music = 0,
+	Ambience = 0,
+	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Effects = {
+		{ Kind = "Glow", Size = 6, Strength = 0.8, At = { { 100, 60 }, { 200, 50 }, { 288, 44 }, { 376, 50 }, { 476, 60 } } },
+	},
+	Hazards = {},
+}
+]=],
+["__init"] = [==[--[[
+	MAPS  (ReplicatedStorage.Duels.Maps)   every stage, one module per map (children of this module)
+	Each map module returns:
+	  Id, Name, Tagline, Order, Training (only for TRAINING), Home = { fighter names whose arcade stage it is }
+	  Rulesets = { Duel = true, Knockout = true }
+	  Art = { Atlas = image id (0 = not uploaded: flat-colour stand-ins in Palette), plus the atlas rects
+	          Sky Mid Floor Cloud Fog (the shared ART_SPEC layout unless a map says otherwise) }
+	  Palette = { Sky = { 6 colours, top to bottom }, Mid, Floor = { top, edge, under }, Accent, Backdrop, Underfloor }
+	  Preview = { Thumb = image id (0 = drawn from the palette) }   Music, Ambience = sound ids (0 = silent)
+	  Duel = { HalfWidth, FloorY, Spawns, Platforms = {} }   (Ranked duels are flat with walls)
+	  Effects = { { Kind = "Petals" | "Embers" | "Glow" | "Rain" | "Snow" | "Fireflies" | "Sparks" | "Stars", ... } }
+	  Hazards = {}   (off by default; Phase 7)
+	The server builds collision from Duel; the client draws from Art / Palette / Effects.
+
+	Maps.Get(id) -> map (the default for an unknown id)   Maps.Valid(id) -> bool   Maps.List(opts) -> { maps }
+	  opts: { Training = true } includes the practice hall; otherwise only fight stages, by Order
+	Maps.HomeOf(fighterName) -> map id   Maps.Default
+]]
+local Maps = { Default = "LanternShrine", ById = {} }
+
+for _, m in ipairs(script:GetChildren()) do
+	if m:IsA("ModuleScript") then
+		local d = require(m)
+		Maps.ById[d.Id] = d
+	end
+end
+
+function Maps.Valid(id)
+	return type(id) == "string" and Maps.ById[id] ~= nil
+end
+
+function Maps.Get(id)
+	return Maps.ById[id] or Maps.ById[Maps.Default]
+end
+
+function Maps.List(opts)
+	local out = {}
+	for _, m in pairs(Maps.ById) do
+		if not m.Training or (opts and opts.Training) then
+			table.insert(out, m)
+		end
+	end
+	table.sort(out, function(a, b)
+		return a.Order < b.Order
+	end)
+	return out
+end
+
+function Maps.HomeOf(name)
+	for _, m in pairs(Maps.ById) do
+		for _, h in ipairs(m.Home or {}) do
+			if h == name then
+				return m.Id
+			end
+		end
+	end
+	return Maps.Default
+end
+
+return Maps
+]==]
+},
 ["Motion"] = [==[--[[
 	MOTION  (ReplicatedStorage.Duels.Motion)
 	Pure rules shared by every client so all players see a fighter the same way, derived only from what
@@ -3244,6 +3619,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Maps = require(RS:WaitForChild("Duels"):WaitForChild("Maps"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 local Combat = require(script.Parent:WaitForChild("Combat"))
 local Sparring = require(script.Parent:WaitForChild("Sparring"))
@@ -3332,19 +3708,20 @@ function Handlers.Leave(player)
 	leave(player)
 end
 
-local function private(player, n, kind)
+local function private(player, n, kind, mapId)
 	n = V.Fighter(n)
 	if not n or not pickReady(player) then
 		return nil
 	end
 	picked(player)
 	leave(player)
-	return MatchManager.Private(player, n, kind), n
+	return MatchManager.Private(player, n, kind, mapId), n
 end
 
 -- TRAINING (practice): you against the opponent you chose, who fights back at the chosen level; no rounds
-function Handlers.Train(player, n, opponent, level)
-	local inst, mine = private(player, n, "training")
+-- mapId (optional): a stage from Maps ("Random" too); none or a bad one = the practice hall
+function Handlers.Train(player, n, opponent, level, mapId)
+	local inst, mine = private(player, n, "training", V.Map(mapId, true))
 	if inst then
 		local m = MatchManager.AddCpu(inst, player, mine, nil, V.Fighter(opponent))
 		level = V.OneOf(level, DuelConfig.Ai.Levels)
@@ -3355,8 +3732,9 @@ function Handlers.Train(player, n, opponent, level)
 end
 
 -- VS CPU: you against a CPU fighter (yours to choose) of the chosen level, with the full match rules
-function Handlers.VsCpu(player, n, level, opponent)
-	local inst, mine = private(player, n, "cpu")
+-- mapId (optional): a fight stage from Maps ("Random" too); none or a bad one = a random stage
+function Handlers.VsCpu(player, n, level, opponent, mapId)
+	local inst, mine = private(player, n, "cpu", V.Map(mapId, false))
 	if inst then
 		MatchManager.AddCpu(inst, player, mine, V.OneOf(level, DuelConfig.Ai.Levels) or DuelConfig.Ai.Default, V.Fighter(opponent))
 	end
@@ -3371,7 +3749,9 @@ local function arcadeStage(player)
 	end
 	MatchManager.RemoveCpu(inst)
 	local levels = DuelConfig.Arcade.Levels
-	MatchManager.AddCpu(inst, player, a.Fighter, levels[math.min(a.Stage, #levels)], a.Ladder[a.Stage])
+	local opp = a.Ladder[a.Stage]
+	MatchManager.SetMap(inst, Maps.HomeOf(DuelConfig.Roster[opp].Name)) -- each rival fights on their home stage
+	MatchManager.AddCpu(inst, player, a.Fighter, levels[math.min(a.Stage, #levels)], opp)
 	setArcade(player, a.Stage, #a.Ladder, "")
 end
 
@@ -3860,7 +4240,10 @@ return Match
 
 	MatchManager.Init(net, hooks)   hooks: MatchOver(inst, champ, seconds), Spawned(player, inst, slot)
 	MatchManager.Online(player, fighter)          join (or change fighter in) an online match
-	MatchManager.Private(player, fighter, kind)   -> inst | nil   a fresh private instance, the player in slot 1
+	MatchManager.Private(player, fighter, kind, mapId)   -> inst | nil   a fresh private instance, the player in slot 1
+	MatchManager.SetMap(inst, mapId)   the stage the clients draw (folder attribute MapId). Every stage shares
+	  DuelConfig.Arena's walls, floor and spawns, so a map change never moves anyone. Online matches get a
+	  random fight stage; private ones the stage the player picked (training and tutorial: the practice hall)
 	MatchManager.AddCpu(inst, owner, mine, level, opponent)   MatchManager.RemoveCpu(inst)
 	MatchManager.Leave(player)   MatchManager.Of(player) -> inst   MatchManager.OfModel(model) -> inst
 	MatchManager.SlotOf(player) -> slot   MatchManager.Cpu(inst) -> model   MatchManager.Count() -> n
@@ -3875,6 +4258,7 @@ local Combat = require(script.Parent:WaitForChild("Combat"))
 local Sparring = require(script.Parent:WaitForChild("Sparring"))
 local Match = require(script.Parent:WaitForChild("Match"))
 local Security = require(script.Parent:WaitForChild("Security"))
+local Maps = require(RS:WaitForChild("Duels"):WaitForChild("Maps"))
 
 local MM = {}
 local M = DuelConfig.Matches
@@ -3956,7 +4340,18 @@ local function resetBody(inst, m, slot, keepMeter)
 	place(inst, slot)
 end
 
-local function create(kind, owner)
+-- a fight stage at random (no practice hall)
+local function randomMap()
+	local list = Maps.List()
+	return list[math.random(1, #list)].Id
+end
+
+function MM.SetMap(inst, mapId)
+	inst.MapId = Maps.Valid(mapId) and mapId or Maps.Default
+	inst.Folder:SetAttribute("MapId", inst.MapId)
+end
+
+local function create(kind, owner, mapId)
 	if MM.Count() >= M.Max then
 		return nil
 	end
@@ -3987,6 +4382,10 @@ local function create(kind, owner)
 	folder:SetAttribute("OriginX", inst.OriginX)
 	inst.Folder = folder
 	Arena.Build(folder, inst.OriginX)
+	if not Maps.Valid(mapId) then
+		mapId = (kind == "training" or kind == "tutorial") and "PracticeHall" or randomMap()
+	end
+	MM.SetMap(inst, mapId)
 	inst.Match = Match.new(folder, {
 		Body = function(slot)
 			return bodyIn(inst, slot)
@@ -4127,9 +4526,9 @@ function MM.Online(player, fighter)
 	return inst
 end
 
-function MM.Private(player, fighter, kind)
+function MM.Private(player, fighter, kind, mapId)
 	MM.Leave(player)
-	local inst = create(kind, player)
+	local inst = create(kind, player, mapId)
 	if not inst then
 		net:FireClient(player, "Busy")
 		return nil
@@ -5045,6 +5444,23 @@ function Validate.Fighter(v)
 	return Validate.Int(v, 1, #DuelConfig.Roster)
 end
 
+-- a stage id from the Maps registry. training = true also allows the practice hall. "Random" -> a random
+-- fight stage. Anything else -> nil (the caller then uses its default)
+function Validate.Map(v, training)
+	local Maps = require(game:GetService("ReplicatedStorage"):WaitForChild("Duels"):WaitForChild("Maps"))
+	if v == "Random" then
+		local list = Maps.List()
+		return list[math.random(1, #list)].Id
+	end
+	if type(v) ~= "string" or #v > S.MaxStringLength or not Maps.Valid(v) then
+		return nil
+	end
+	if Maps.Get(v).Training and not training then
+		return nil
+	end
+	return v
+end
+
 -- MOVER: bodies a player's machine moves. Each step the server compares the root's X with where it was;
 -- a jump faster than MaxSpeed (plus Slack) puts it back. Trust(model) after the server itself moves a body.
 local Mover = {}
@@ -5477,14 +5893,15 @@ return Sparring
 DUEL_CLIENT = {
 ["ArenaView"] = [==[--[[
 	ARENA VIEW  (StarterPlayerScripts.Duels.ArenaView)
-	Draws the Lantern Shrine from one image (assets/duels/arena.png -> DuelConfig.Art.Arena) on three flat
-	layers behind the fighters - sky, shrine, platform - each sized so one art pixel is exactly as big on
-	screen as one fighter pixel. Then animates it, always in whole art pixels so nothing smears:
-	  drifting clouds and valley fog, twinkling stars, flickering stone and paper lanterns,
-	  cherry petals falling from the tree, embers rising from the lanterns.
-	Until the image id is set, flat colour bands stand in so the stage is still playable.
+	Draws a stage from its map module (ReplicatedStorage.Duels.Maps.<Id>): one atlas image on three flat
+	layers behind the fighters - sky, middle, platform - each sized so one art pixel is exactly as big on
+	screen as one fighter pixel. Then animates it, always in whole art pixels so nothing smears: drifting
+	clouds and fog strips, plus the map's Effects (Stars, Glow, Petals, Embers, Rain, Snow, Fireflies,
+	Sparks, Grid). Until a map's Atlas id is uploaded, flat bands from its Palette stand in so it stays playable.
 
-	ArenaView.Build()   (re)builds for the current screen shape; called again if the window changes shape
+	ArenaView.Build(mapId)   (re)builds; with no id it keeps the current map. Destroys the old map and its
+	                         connection first. Called again when the window changes shape or the match's map changes.
+	ArenaView.MapId()        the map on screen
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -5518,8 +5935,9 @@ local function frame(parent, x, y, w, h, color, transparency, z)
 	return f
 end
 
+local atlas = 0 -- the current map's atlas id
 local function image(parent, rect, x, y, z, transparency)
-	local id = tonumber(DuelConfig.Art.Arena) or 0
+	local id = atlas
 	local img = Instance.new("ImageLabel")
 	img.BackgroundTransparency = 1
 	img.Image = "rbxassetid://" .. id
@@ -5573,97 +5991,241 @@ local function layer(name, w, h, left, top, z, view)
 	return gui
 end
 
-function ArenaView.Build()
+local Maps = require(RS:WaitForChild("Duels"):WaitForChild("Maps"))
+local currentId = Maps.Default
+local warned = {}
+
+local function col(c)
+	return rgb(c[1], c[2], c[3])
+end
+
+function ArenaView.MapId()
+	return currentId
+end
+
+function ArenaView.Build(mapId)
 	if folder then
 		folder:Destroy()
+		folder = nil
 	end
 	if conn then
 		conn:Disconnect()
+		conn = nil
 	end
+	if mapId then
+		currentId = Maps.Valid(mapId) and mapId or Maps.Default
+	end
+	local map = Maps.Get(currentId)
+	local art, pal = map.Art, map.Palette
 	folder = Instance.new("Folder")
 	folder.Name = "ArenaView"
+	folder:SetAttribute("MapId", map.Id)
 	local view = CameraRig.View()
 	S = view.Scale
 	layers = {}
-	local hasArt = (tonumber(DuelConfig.Art.Arena) or 0) > 0
-	local W = A.Sky[3]
+	atlas = tonumber(art.Atlas) or 0
+	local hasArt = atlas > 0
+	local W = art.Sky[3]
+	CameraRig.StageWidth = W
 	local left = -W / 2 * P
-	local floorTop = A.FloorY + A.FeetRow * P -- the floor image's top edge (feet stand FeetRow rows below it)
+	local floorTop = A.FloorY + art.FeetRow * P -- the floor image's top edge (feet stand FeetRow rows below it)
 
-	-- past the art's edges: plain colours (a wide or zoomed-out screen can see beyond the 576 px sky)
-	local BW, BH = W * 3, A.Sky[4] * 3
+	-- past the art's edges: plain colours (a wide or zoomed-out screen can see beyond the sky)
+	local BW, BH = W * 3, art.Sky[4] * 3
 	local back = layer("Backdrop", BW, BH, left - W * P, floorTop + BH / 2 * P, -6.5, view)
-	local bd, uf = A.Backdrop or { 0, 0, 0 }, A.Underfloor or { 0, 0, 0 }
-	frame(back, 0, 0, BW, BH / 2, rgb(bd[1], bd[2], bd[3]), 0, 1)
-	frame(back, 0, BH / 2, BW, BH / 2, rgb(uf[1], uf[2], uf[3]), 0, 1)
-	local sky = layer("Sky", W, A.Sky[4], left, floorTop + A.SkyTop * P, -6, view)
-	local mid = layer("Shrine", W, A.Mid[4], left, floorTop + A.Mid[4] * P, -3, view)
-	local floor = layer("Platform", W, A.Floor[4], left, floorTop, -0.3, view)
+	frame(back, 0, 0, BW, BH / 2, col(pal.Backdrop), 0, 1)
+	frame(back, 0, BH / 2, BW, BH / 2, col(pal.Underfloor), 0, 1)
+	local sky = layer("Sky", W, art.Sky[4], left, floorTop + art.SkyTop * P, -6, view)
+	local mid = layer("Middle", W, art.Mid[4], left, floorTop + art.Mid[4] * P, -3, view)
+	local floor = layer("Platform", W, art.Floor[4], left, floorTop, -0.3, view)
+	local MH = art.Mid[4]
 
-	local clouds, fogs, stars, glows, petals, embers = {}, {}, {}, {}, {}, {}
+	local clouds, fogs, tickers = {}, {}, {}
 	local rng = Random.new(7)
 	if hasArt then
-		image(sky, A.Sky, 0, 0, 1)
-		image(mid, A.Mid, 0, 0, 2)
-		image(floor, A.Floor, 0, 0, 1)
+		image(sky, art.Sky, 0, 0, 1)
+		image(mid, art.Mid, 0, 0, 2)
+		image(floor, art.Floor, 0, 0, 1)
 		for i = 0, 2 do -- three copies of each strip wrap seamlessly as they drift
-			clouds[i + 1] = image(sky, A.Cloud, i * A.Cloud[3], 52, 3, 0.25)
-			fogs[i + 1] = image(sky, A.Fog, i * A.Fog[3], A.SkyTop - 30, 4, 0.2)
+			clouds[i + 1] = image(sky, art.Cloud, i * art.Cloud[3], 52, 3, 0.25)
+			fogs[i + 1] = image(sky, art.Fog, i * art.Fog[3], art.SkyTop - 30, 4, 0.2)
 		end
 	else
-		warn("[Duels] DuelConfig.Art.Arena is 0: upload assets/duels/arena.png and paste its id. Drawing stand-in colours.")
-		local bands = { rgb(11, 10, 30), rgb(26, 22, 66), rgb(56, 33, 94), rgb(122, 44, 98), rgb(194, 69, 90), rgb(23, 14, 44) }
-		for i, c in ipairs(bands) do
-			frame(sky, 0, (i - 1) * 43, W, 43, c, 0, 1)
+		if not warned[map.Id] then
+			warned[map.Id] = true
+			warn(("[Duels] %s has no atlas yet (Maps/%s.lua Art.Atlas = 0): drawing its palette instead."):format(map.Name, map.Id))
 		end
-		frame(floor, 0, 0, W, 16, rgb(67, 61, 96), 0, 1)
-		frame(floor, 0, 16, W, 4, rgb(138, 132, 178), 0, 1)
-		frame(floor, 0, 20, W, 44, rgb(38, 34, 58), 0, 1)
+		local bands = pal.Sky
+		local bh = math.ceil(art.Sky[4] / #bands)
+		for i, c in ipairs(bands) do
+			frame(sky, 0, (i - 1) * bh, W, bh, col(c), 0, 1)
+		end
+		-- a silhouette strip for the middle layer so the stage has some depth
+		frame(mid, 0, MH - 40, W, 40, col(pal.Mid), 0, 1)
+		for x = 0, W - 1, 48 do
+			local h = 20 + ((x * 37) % 41)
+			frame(mid, x, MH - 40 - h, 24 + (x % 3) * 6, h, col(pal.Mid), 0, 1)
+		end
+		local fl = pal.Floor
+		frame(floor, 0, 0, W, 16, col(fl[1]), 0, 1)
+		frame(floor, 0, 16, W, 4, col(fl[2]), 0, 1)
+		frame(floor, 0, 20, W, art.Floor[4] - 20, col(fl[3]), 0, 1)
 	end
-	-- twinkling stars: a few single pixels that blink on their own rhythm
-	for i = 1, 14 do
-		stars[i] = { f = frame(sky, rng:NextInteger(0, W - 1), rng:NextInteger(2, 110), 1, 1, Color3.new(1, 1, 1), 0, 2), r = rng:NextNumber(1.5, 4), p = rng:NextNumber(0, 6) }
+
+	-- effects: each kind makes its pixels and returns a step function
+	local accent = col(pal.Accent)
+	local K = {}
+	function K.Stars(e)
+		local list = {}
+		for i = 1, e.Count or 14 do
+			list[i] = { f = frame(sky, rng:NextInteger(0, W - 1), rng:NextInteger(2, 110), 1, 1, Color3.new(1, 1, 1), 0, 2), r = rng:NextNumber(1.5, 4), p = rng:NextNumber(0, 6) }
+		end
+		return function(t)
+			for _, s in ipairs(list) do
+				s.f.BackgroundTransparency = math.sin(t * s.r + s.p) > 0.6 and 0.7 or 0
+			end
+		end
 	end
-	-- lantern glows: warm squares in two rings that breathe and flicker
-	local function glow(x, y, size, strength)
-		local outer = frame(mid, x - size, y - size, size * 2, size * 2, rgb(255, 150, 60), 0.9, 3)
-		local inner = frame(mid, x - size // 2, y - size // 2, size, size, rgb(255, 214, 130), 0.82, 3)
-		table.insert(glows, { outer = outer, inner = inner, x = x, y = y, s = size, k = strength, seed = rng:NextNumber(0, 100) })
+	function K.Glow(e) -- lanterns, windows: warm squares in two rings that breathe and flicker
+		local list = {}
+		local size, k = e.Size or 6, e.Strength or 1
+		for _, at in ipairs(e.At or {}) do
+			local outer = frame(mid, at[1] - size, at[2] - size, size * 2, size * 2, rgb(255, 150, 60), 0.9, 3)
+			local inner = frame(mid, at[1] - size // 2, at[2] - size // 2, size, size, rgb(255, 214, 130), 0.82, 3)
+			table.insert(list, { outer = outer, inner = inner, x = at[1], y = at[2], seed = rng:NextNumber(0, 100) })
+		end
+		return function(t)
+			for _, g in ipairs(list) do
+				local n = math.sin(t * 2.1 + g.seed) * 0.5 + math.sin(t * 11.3 + g.seed * 3) * 0.25 + (math.sin(t * 23 + g.seed) > 0.93 and 0.4 or 0)
+				g.outer.BackgroundTransparency = math.clamp(0.9 - n * 0.04 * k, 0.82, 0.96)
+				g.inner.BackgroundTransparency = math.clamp(0.8 - n * 0.08 * k, 0.66, 0.92)
+				local grow = n > 0.45 and 1 or 0 -- the flame swells by one pixel now and then
+				g.outer.Position = px(g.x - size - grow, g.y - size - grow)
+				g.outer.Size = px((size + grow) * 2, (size + grow) * 2)
+			end
+		end
 	end
-	for _, l in ipairs(A.StoneLights) do
-		glow(l[1], l[2], 9, 1)
+	function K.Petals(e) -- falling from a tree crown, drifting left on the wind
+		local tree = e.Tree or { W / 2, 10, W / 2 }
+		local cs = e.Colours or { { 226, 122, 172 }, { 255, 196, 220 } }
+		local list = {}
+		local function reset(p, anywhere)
+			p.x = tree[1] + rng:NextNumber(-tree[3], tree[3])
+			p.y = anywhere and rng:NextNumber(tree[2], MH) or tree[2] + rng:NextNumber(-tree[3] / 2, tree[3] / 2)
+			p.vx, p.vy = rng:NextNumber(-9, -4), rng:NextNumber(6, 11)
+			p.ph = rng:NextNumber(0, 6.28)
+		end
+		for i = 1, e.Count or 12 do
+			local p = { f = frame(mid, 0, 0, 1, 1, col(cs[(i % #cs) + 1]), 0, 4) }
+			reset(p, true)
+			list[i] = p
+		end
+		return function(t, dt)
+			for _, p in ipairs(list) do
+				p.x += (p.vx + math.sin(t * 2 + p.ph) * 6) * dt
+				p.y += p.vy * dt
+				if p.y > MH - 2 or p.x < -2 then
+					reset(p, false)
+				end
+				p.f.Position = px(math.floor(p.x), math.floor(p.y))
+			end
+		end
 	end
-	for _, l in ipairs(A.PaperLights) do
-		glow(l[1], l[2], 6, 0.7)
+	-- rising motes: Embers from given points (or anywhere along the bottom); Sparks are faster and brighter
+	local function risers(e, colour, speed)
+		local from = e.From
+		local list = {}
+		local function reset(p)
+			if from and #from > 0 then
+				local l = from[rng:NextInteger(1, #from)]
+				p.x, p.y = l[1] + rng:NextNumber(-3, 3), l[2] - 6
+			else
+				p.x, p.y = rng:NextNumber(0, W), MH - rng:NextNumber(0, 20)
+			end
+			p.vy, p.vx, p.life, p.age = -rng:NextNumber(speed[1], speed[2]), rng:NextNumber(-2, 2), rng:NextNumber(1.5, 3), 0
+		end
+		for i = 1, e.Count or 6 do
+			local p = { f = frame(mid, 0, 0, 1, 1, colour, 0, 4) }
+			reset(p)
+			p.age = rng:NextNumber(0, p.life)
+			list[i] = p
+		end
+		return function(_, dt)
+			for _, p in ipairs(list) do
+				p.age += dt
+				p.y += p.vy * dt
+				p.x += p.vx * dt
+				if p.age > p.life then
+					reset(p)
+				end
+				p.f.BackgroundTransparency = math.clamp(p.age / p.life, 0, 1)
+				p.f.Position = px(math.floor(p.x + math.sin(p.age * 3) * 1.5), math.floor(p.y))
+			end
+		end
 	end
-	-- cherry petals (falling from the tree, drifting left on the wind) and embers (rising from the lanterns)
-	local tree = A.PetalTree
-	local function resetPetal(p, anywhere)
-		p.x = tree[1] + rng:NextNumber(-tree[3], tree[3])
-		p.y = anywhere and rng:NextNumber(tree[2], A.Mid[4]) or tree[2] + rng:NextNumber(-tree[3] / 2, tree[3] / 2)
-		p.vx, p.vy = rng:NextNumber(-9, -4), rng:NextNumber(6, 11)
-		p.ph = rng:NextNumber(0, 6.28)
+	function K.Embers(e)
+		return risers(e, rgb(255, 190, 90), { 3, 6 })
 	end
-	for i = 1, 12 do
-		local p = { f = frame(mid, 0, 0, 1, 1, i % 3 == 0 and rgb(255, 196, 220) or rgb(226, 122, 172), 0, 4) }
-		resetPetal(p, true)
-		petals[i] = p
+	function K.Sparks(e)
+		return risers(e, rgb(255, 236, 160), { 10, 22 })
 	end
-	local function resetEmber(e)
-		local l = A.StoneLights[rng:NextInteger(1, #A.StoneLights)]
-		e.x, e.y = l[1] + rng:NextNumber(-3, 3), l[2] - 6
-		e.vy, e.life, e.age = rng:NextNumber(-6, -3), rng:NextNumber(1.5, 3), 0
+	-- falling weather over the whole sky: Rain streaks (1 x 3) and Snow (1 x 1, slow, swaying)
+	local function fall(e, w, h, colour, transp, speed, sway)
+		local list = {}
+		local SH = art.Sky[4]
+		for i = 1, e.Count or 40 do
+			list[i] = { f = frame(sky, 0, 0, w, h, colour, transp, 5), x = rng:NextNumber(0, W), y = rng:NextNumber(0, SH), v = rng:NextNumber(speed[1], speed[2]), ph = rng:NextNumber(0, 6.28) }
+		end
+		return function(t, dt)
+			for _, d in ipairs(list) do
+				d.y += d.v * dt
+				d.x += (sway > 0 and math.sin(t * 1.3 + d.ph) * sway or -d.v * 0.15) * dt
+				if d.y > SH then
+					d.y, d.x = -h, rng:NextNumber(0, W)
+				end
+				d.f.Position = px(math.floor(d.x) % W, math.floor(d.y))
+			end
+		end
 	end
-	for i = 1, 6 do
-		local e = { f = frame(mid, 0, 0, 1, 1, rgb(255, 190, 90), 0, 4) }
-		resetEmber(e)
-		e.age = rng:NextNumber(0, e.life)
-		embers[i] = e
+	function K.Rain(e)
+		return fall(e, 1, 3, rgb(150, 190, 240), 0.45, { 140, 190 }, 0)
+	end
+	function K.Snow(e)
+		return fall(e, 1, 1, rgb(245, 248, 255), 0.1, { 8, 16 }, 6)
+	end
+	function K.Fireflies(e)
+		local list = {}
+		for i = 1, e.Count or 16 do
+			list[i] = { f = frame(mid, 0, 0, 1, 1, accent, 0, 4), x = rng:NextNumber(0, W), y = rng:NextNumber(MH * 0.3, MH - 8), ph = rng:NextNumber(0, 6.28), r = rng:NextNumber(0.6, 1.4) }
+		end
+		return function(t)
+			for _, f in ipairs(list) do
+				f.f.Position = px(math.floor(f.x + math.sin(t * 0.7 * f.r + f.ph) * 10), math.floor(f.y + math.sin(t * 1.1 * f.r + f.ph * 2) * 5))
+				f.f.BackgroundTransparency = math.sin(t * 2 * f.r + f.ph) > 0.2 and 0 or 0.85
+			end
+		end
+	end
+	function K.Grid(e) -- practice hall: distance markers on the platform, every e.Every art pixels from the centre
+		local every = e.Every or 20
+		for x = W / 2 % every, W - 1, every do
+			local centre = math.abs(x - W / 2) < 1
+			frame(floor, x, 0, 1, centre and 12 or 6, centre and accent or col(pal.Floor[2]), centre and 0 or 0.4, 2)
+		end
+		return nil
+	end
+	for _, e in ipairs(map.Effects or {}) do
+		local make = K[e.Kind]
+		if make then
+			local step = make(e)
+			if step then
+				table.insert(tickers, step)
+			end
+		end
 	end
 	folder.Parent = workspace
 
 	local t = 0
-	local cw, fw = A.Cloud[3], A.Fog[3]
+	local cw, fw = art.Cloud[3], art.Fog[3]
 	conn = RunService.RenderStepped:Connect(function(dt)
 		dt = math.min(dt, 0.1)
 		t += dt
@@ -5673,35 +6235,10 @@ function ArenaView.Build()
 			c.Position = px((i - 1) * cw - cOff, 52)
 		end
 		for i, f in ipairs(fogs) do
-			f.Position = px((i - 1) * fw - fOff, A.SkyTop - 30)
+			f.Position = px((i - 1) * fw - fOff, art.SkyTop - 30)
 		end
-		for _, s in ipairs(stars) do
-			s.f.BackgroundTransparency = math.sin(t * s.r + s.p) > 0.6 and 0.7 or 0
-		end
-		for _, g in ipairs(glows) do
-			local n = math.sin(t * 2.1 + g.seed) * 0.5 + math.sin(t * 11.3 + g.seed * 3) * 0.25 + (math.sin(t * 23 + g.seed) > 0.93 and 0.4 or 0)
-			g.outer.BackgroundTransparency = math.clamp(0.9 - n * 0.04 * g.k, 0.82, 0.96)
-			g.inner.BackgroundTransparency = math.clamp(0.8 - n * 0.08 * g.k, 0.66, 0.92)
-			local grow = n > 0.45 and 1 or 0 -- the flame swells by one pixel now and then
-			g.outer.Position = px(g.x - g.s - grow, g.y - g.s - grow)
-			g.outer.Size = px((g.s + grow) * 2, (g.s + grow) * 2)
-		end
-		for _, p in ipairs(petals) do
-			p.x += (p.vx + math.sin(t * 2 + p.ph) * 6) * dt
-			p.y += p.vy * dt
-			if p.y > A.Mid[4] - 2 or p.x < -2 then
-				resetPetal(p, false)
-			end
-			p.f.Position = px(math.floor(p.x), math.floor(p.y))
-		end
-		for _, e in ipairs(embers) do
-			e.age += dt
-			e.y += e.vy * dt
-			if e.age > e.life then
-				resetEmber(e)
-			end
-			e.f.BackgroundTransparency = math.clamp(e.age / e.life, 0, 1)
-			e.f.Position = px(math.floor(e.x + math.sin(e.age * 3) * 1.5), math.floor(e.y))
+		for _, step in ipairs(tickers) do
+			step(t, dt)
 		end
 	end)
 	return folder
@@ -5798,7 +6335,7 @@ function CameraRig.View()
 	local centerY = A.FloorY + (floorRow - vp.Y / 2) * step
 	-- pan: follow the fighters, never past the stage's edges
 	local cols = vp.X / s
-	local maxPan = math.max(0, (A.Sky[3] - cols) / 2 * P)
+	local maxPan = math.max(0, ((CameraRig.StageWidth or 576) - cols) / 2 * P) -- ArenaView sets the map's width
 	local x = math.clamp(focus, -maxPan, maxPan)
 	local centerX = snap(x, P, 0) + ((vp.X % 2 == 1) and step / 2 or 0) -- art pixels land on whole screen pixels
 	return { Height = height, Distance = dist, CenterX = centerX, CenterY = centerY, Scale = s, Rows = vp.Y / s, Cols = cols, Step = step }
@@ -8678,6 +9215,10 @@ RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, fu
 	end
 	CameraRig.Grid = grid -- new-format fighters need an even scale (their pixels are half an arena pixel)
 	CameraRig.Follow(xs[1], xs[2], dt)
+	local mapId = MatchLink.Get("MapId") -- our match's stage (none: keep the last one, e.g. on the menu)
+	if mapId and mapId ~= ArenaView.MapId() then
+		ArenaView.Build(mapId)
+	end
 	local view = CameraRig.Apply(Menu.CameraOffset(now) + Fx.Step(now, dt, views))
 	ArenaView.Follow(view)
 	for model, v in pairs(views) do
@@ -8880,6 +9421,242 @@ function MainMenu.Build(router, stage)
 end
 
 return MainMenu
+]==],
+["MapSelect"] = [==[--[[
+	MAP SELECT  (StarterPlayerScripts.Duels.MapSelect)   choose the stage for VS CPU or TRAINING
+	Comes after both fighter picks. A grid of every fight stage plus RANDOM (TRAINING also offers the
+	PRACTICE HALL, first). The big preview on the right shows the highlighted stage: its thumbnail once one is
+	uploaded (Maps/<Id>.lua Preview.Thumb), until then its palette drawn as bands, with a note that its art is
+	not finished. CONFIRM sends the choice to the server, which checks it against the Maps registry.
+	Keys: arrows / WASD / D-pad move, Enter / Z / A confirm, Esc / Backspace / B back to the fighter pick.
+
+	MapSelect.Build(router, stage, net) -> screen object (OnShow(intent), OnKey(key), Step(now))
+	  intent "cpuvs" fires Net "VsCpu" (fighter, level, opponent, mapId)
+	  intent "trainvs" fires Net "Train" (fighter, opponent, level, mapId)
+	router.LastMap remembers the last stage picked (the cursor starts there).
+]]
+local RS = game:GetService("ReplicatedStorage")
+local Maps = require(RS:WaitForChild("Duels"):WaitForChild("Maps"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+
+local MapSelect = {}
+local C = Kit.C
+local COLS = 3
+
+local function rgb(c)
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
+
+-- the stage drawn small: its thumbnail if uploaded, otherwise sky bands, a silhouette strip and the floor
+local function preview(parent, map, name)
+	local box = Kit.make("Frame", { Name = name, BackgroundColor3 = rgb(map.Palette.Backdrop), ClipsDescendants = true, Size = UDim2.fromScale(1, 1) }, parent)
+	local thumb = tonumber(map.Preview and map.Preview.Thumb) or 0
+	if thumb > 0 then
+		local img = Kit.make("ImageLabel", { Name = "Thumb", BackgroundTransparency = 1, Image = "rbxassetid://" .. thumb, ScaleType = Enum.ScaleType.Crop, Size = UDim2.fromScale(1, 1) }, box)
+		pcall(function()
+			img.ResampleMode = Enum.ResamplerMode.Pixelated
+		end)
+		return box
+	end
+	local sky = map.Palette.Sky
+	local skyH = 0.7
+	for i, c in ipairs(sky) do
+		Kit.make("Frame", { Name = "Band" .. i, BorderSizePixel = 0, BackgroundColor3 = rgb(c), Position = UDim2.fromScale(0, (i - 1) * skyH / #sky), Size = UDim2.fromScale(1, skyH / #sky + 0.002) }, box)
+	end
+	for i = 0, 5 do -- a row of blocky shapes: the middle layer's silhouette
+		local h = 0.08 + ((i * 37) % 11) / 60
+		Kit.make("Frame", { Name = "Hill" .. i, BorderSizePixel = 0, BackgroundColor3 = rgb(map.Palette.Mid), Position = UDim2.fromScale(i / 6, skyH - h), Size = UDim2.fromScale(1 / 9, h) }, box)
+	end
+	local fl = map.Palette.Floor
+	Kit.make("Frame", { Name = "Floor", BorderSizePixel = 0, BackgroundColor3 = rgb(fl[1]), Position = UDim2.fromScale(0, skyH), Size = UDim2.fromScale(1, 0.08) }, box)
+	Kit.make("Frame", { Name = "Edge", BorderSizePixel = 0, BackgroundColor3 = rgb(fl[2]), Position = UDim2.fromScale(0, skyH + 0.08), Size = UDim2.fromScale(1, 0.03) }, box)
+	Kit.make("Frame", { Name = "Under", BorderSizePixel = 0, BackgroundColor3 = rgb(fl[3]), Position = UDim2.fromScale(0, skyH + 0.11), Size = UDim2.fromScale(1, 1 - skyH - 0.11) }, box)
+	return box
+end
+
+function MapSelect.Build(router, stage, net)
+	local self = { Cursor = 1, Intent = "cpuvs", Tiles = {}, Entries = {}, Locked = false }
+	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.86) })
+	Kit.text(box, { Name = "Title", Text = "CHOOSE A STAGE", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.03), Size = UDim2.fromScale(0.5, 0.065) })
+	Kit.make("Frame", { Name = "Rule", BorderSizePixel = 0, BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.03, 0.11), Size = UDim2.fromScale(0.94, 0.006) }, box)
+	local grid = Kit.make("Frame", { Name = "Grid", BackgroundTransparency = 1, Position = UDim2.fromScale(0.03, 0.14), Size = UDim2.fromScale(0.5, 0.72) }, box)
+	local side = Kit.make("Frame", { Name = "Preview", BackgroundTransparency = 1, Position = UDim2.fromScale(0.56, 0.14), Size = UDim2.fromScale(0.41, 0.72) }, box)
+	local bigHolder = Kit.make("Frame", { Name = "Big", BackgroundColor3 = C.Ink, Size = UDim2.fromScale(1, 0.56) }, side)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, bigHolder)
+	local nameL = Kit.text(side, { Name = "MapName", Text = "", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.6), Size = UDim2.fromScale(1, 0.09) })
+	local tagL = Kit.text(side, { Name = "Tagline", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.71), Size = UDim2.fromScale(1, 0.06) })
+	local noteL = Kit.text(side, { Name = "ArtNote", Text = "", TextColor3 = C.Gold, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.8), Size = UDim2.fromScale(1, 0.12) })
+	local hint = Kit.text(box, { Name = "Hint", Text = "ENTER  CONFIRM     ESC  BACK", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.9), Size = UDim2.fromScale(0.4, 0.045) })
+	local confirm = Kit.make("TextButton", { Name = "Btn_CONFIRM", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.74, 0.885), Size = UDim2.fromScale(0.23, 0.08) }, box)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, confirm)
+	Kit.text(confirm, { Name = "Label", Text = "FIGHT!", Position = UDim2.fromScale(0.08, 0.22), Size = UDim2.fromScale(0.84, 0.56) })
+	local back = Kit.make("TextButton", { Name = "Btn_BACK", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Navy, Position = UDim2.fromScale(0.52, 0.885), Size = UDim2.fromScale(0.2, 0.08) }, box)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, back)
+	Kit.text(back, { Name = "Label", Text = "BACK", Position = UDim2.fromScale(0.08, 0.22), Size = UDim2.fromScale(0.84, 0.56) })
+	self.Hint = hint
+	local big
+
+	local function entries(intent)
+		local list = {}
+		for _, m in ipairs(Maps.List({ Training = intent == "trainvs" })) do
+			if m.Training then
+				table.insert(list, 1, { Id = m.Id, Map = m })
+			else
+				table.insert(list, { Id = m.Id, Map = m })
+			end
+		end
+		table.insert(list, { Id = "Random" })
+		return list
+	end
+
+	local function rebuild()
+		for _, t in ipairs(self.Tiles) do
+			t.Button:Destroy()
+		end
+		self.Tiles = {}
+		local rows = math.ceil(#self.Entries / COLS)
+		local cw, ch = 1 / COLS, 1 / math.max(rows, 3)
+		for i, e in ipairs(self.Entries) do
+			local col, row = (i - 1) % COLS, (i - 1) // COLS
+			local b = Kit.make("TextButton", { Name = "Map_" .. e.Id, Text = "", AutoButtonColor = false, BackgroundColor3 = C.Ink, Position = UDim2.fromScale(col * cw + 0.01, row * ch + 0.01), Size = UDim2.fromScale(cw - 0.02, ch - 0.02) }, grid)
+			local edge = Kit.make("UIStroke", { Name = "Edge", Color = C.Ink, Thickness = 3 }, b)
+			local pic = Kit.make("Frame", { Name = "Pic", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 0.72) }, b)
+			if e.Map then
+				preview(pic, e.Map, "Mini")
+			else
+				Kit.make("Frame", { Name = "Mini", BackgroundColor3 = C.Plum, Size = UDim2.fromScale(1, 1) }, pic)
+				Kit.text(pic, { Name = "Mark", Text = "?", TextColor3 = C.Gold, Position = UDim2.fromScale(0.35, 0.15), Size = UDim2.fromScale(0.3, 0.7) })
+			end
+			Kit.text(b, { Name = "Label", Text = e.Map and e.Map.Name or "RANDOM", Position = UDim2.fromScale(0.04, 0.76), Size = UDim2.fromScale(0.92, 0.2) })
+			b.MouseEnter:Connect(function()
+				if not self.Locked and self.Cursor ~= i then
+					self:SetCursor(i)
+				end
+			end)
+			b.Activated:Connect(function()
+				if self.Locked then
+					return
+				end
+				if self.Cursor ~= i then
+					self:SetCursor(i)
+				end
+				self:Confirm()
+			end)
+			self.Tiles[i] = { Button = b, Edge = edge }
+		end
+	end
+
+	function self:SetCursor(i, quiet)
+		self.Cursor = math.clamp(i, 1, #self.Entries)
+		for j, t in ipairs(self.Tiles) do
+			t.Edge.Color = j == self.Cursor and C.Gold or C.Ink
+			t.Edge.Thickness = 3
+		end
+		if big then
+			big:Destroy()
+		end
+		local e = self.Entries[self.Cursor]
+		if e.Map then
+			big = preview(bigHolder, e.Map, "Stage")
+			nameL.Text = e.Map.Name
+			tagL.Text = e.Map.Tagline or ""
+			local art = (tonumber(e.Map.Art.Atlas) or 0) > 0
+			noteL.Text = art and "" or "ART IN PROGRESS: THIS STAGE IS DRAWN IN ITS COLOURS UNTIL ITS PICTURE IS UPLOADED."
+		else
+			big = Kit.make("Frame", { Name = "Stage", BackgroundColor3 = C.Plum, Size = UDim2.fromScale(1, 1) }, bigHolder)
+			Kit.text(big, { Name = "Mark", Text = "?", TextColor3 = C.Gold, Position = UDim2.fromScale(0.4, 0.2), Size = UDim2.fromScale(0.2, 0.6) })
+			nameL.Text = "RANDOM"
+			tagL.Text = "Any of the fight stages"
+			noteL.Text = ""
+		end
+		if not quiet then
+			UISound.Play("Hover")
+		end
+	end
+
+	function self:Move(dx, dy)
+		local n = #self.Entries
+		local i = self.Cursor + dx + dy * COLS
+		if i < 1 or i > n then
+			i = dy ~= 0 and self.Cursor or ((i - 1) % n + 1)
+		end
+		self:SetCursor(i)
+	end
+
+	function self:Confirm()
+		local e = self.Entries[self.Cursor]
+		if not e or self.Locked then
+			return
+		end
+		self.Locked = true
+		UISound.Play("Select")
+		router.LastMap = e.Id
+		if self.Intent == "trainvs" then
+			net:FireServer("Train", router.Chosen, router.Opponent, router.CpuLevel, e.Id)
+		else
+			net:FireServer("VsCpu", router.Chosen, router.CpuLevel, router.Opponent, e.Id)
+		end
+	end
+
+	function self:Back()
+		UISound.Play("Back")
+		router.Go("Select", self.Intent)
+	end
+
+	function self:OnShow(intent)
+		self.Intent = intent == "trainvs" and "trainvs" or "cpuvs"
+		self.Locked = false
+		self.Entries = entries(self.Intent)
+		rebuild()
+		local start = 1
+		for i, e in ipairs(self.Entries) do
+			if e.Id == router.LastMap then
+				start = i
+			end
+		end
+		self:SetCursor(start, true)
+	end
+
+	function self:OnKey(k)
+		if self.Locked then
+			return
+		end
+		local K = Enum.KeyCode
+		if k == K.A or k == K.Left or k == K.DPadLeft then
+			self:Move(-1, 0)
+		elseif k == K.D or k == K.Right or k == K.DPadRight then
+			self:Move(1, 0)
+		elseif k == K.W or k == K.Up or k == K.DPadUp then
+			self:Move(0, -1)
+		elseif k == K.S or k == K.Down or k == K.DPadDown then
+			self:Move(0, 1)
+		elseif k == K.Return or k == K.Z or k == K.ButtonA or k == K.KeypadEnter then
+			self:Confirm()
+		elseif k == K.Escape or k == K.Backspace or k == K.ButtonB then
+			self:Back()
+		end
+	end
+
+	function self:Step(now)
+		local t = self.Tiles[self.Cursor]
+		if t and not self.Locked then
+			t.Edge.Thickness = (math.floor(now * 4) % 2 == 0) and 4 or 6 -- the cursor pulses in two hard steps
+		end
+	end
+
+	confirm.Activated:Connect(function()
+		self:Confirm()
+	end)
+	back.Activated:Connect(function()
+		if not self.Locked then
+			self:Back()
+		end
+	end)
+	return self
+end
+
+return MapSelect
 ]==],
 ["MatchLink"] = [==[--[[
 	MATCH LINK  (StarterPlayerScripts.Duels.MatchLink)   which match instance this machine is in
@@ -9286,6 +10063,7 @@ local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
 local DuelMusic = require(script.Parent:WaitForChild("DuelMusic"))
 local ShopScreen = require(script.Parent:WaitForChild("ShopScreen"))
+local MapSelect = require(script.Parent:WaitForChild("MapSelect"))
 
 local Input = require(script.Parent:WaitForChild("Input"))
 
@@ -9312,6 +10090,11 @@ end
 local function buildShop()
 	local f, st = screen("Shop", 0.4)
 	return f, ShopScreen.Build(Menu, st, net)
+end
+
+local function buildMaps()
+	local f, st = screen("MapSelect", 0.35)
+	return f, MapSelect.Build(Menu, st, net)
 end
 
 local function buildSettings()
@@ -9569,14 +10352,10 @@ end
 
 -- a fighter was confirmed on the select screen
 function Menu.Picked(n, intent)
-	-- the second pick (TRAINING / VS CPU): who the CPU plays
-	if intent == "cpuvs" then
+	-- the second pick (TRAINING / VS CPU): who the CPU plays; then the stage (MapSelect starts the match)
+	if intent == "cpuvs" or intent == "trainvs" then
 		Menu.Opponent = n
-		net:FireServer("VsCpu", Menu.Chosen, Menu.CpuLevel, n)
-		return
-	elseif intent == "trainvs" then
-		Menu.Opponent = n
-		net:FireServer("Train", Menu.Chosen, n, Menu.CpuLevel)
+		Menu.Go("MapSelect", intent)
 		return
 	end
 	Menu.Chosen = n
@@ -9656,7 +10435,7 @@ function Menu.Init(remote)
 	local s = CharacterSelect.Build(Menu, st)
 	s.Frame = f
 	Menu.Screens.Select = s
-	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay, Shop = buildShop }) do
+	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay, Shop = buildShop, MapSelect = buildMaps }) do
 		local fr, obj = build()
 		obj.Frame = fr
 		Menu.Screens[name] = obj
@@ -11595,6 +12374,19 @@ local function mount(parent, name, tbl)
 	for n, src in pairs(tbl) do
 		if n:find("%.") then
 			scripts[n] = src
+		elseif type(src) == "table" then
+			local m = E.__inst("ModuleScript")
+			m.Name = n
+			modules[m] = { src = src.__init }
+			for cn, csrc in pairs(src) do
+				if cn ~= "__init" then
+					local c = E.__inst("ModuleScript")
+					c.Name = cn
+					c.Parent = m
+					modules[c] = { src = csrc }
+				end
+			end
+			m.Parent = f
 		else
 			local m = E.__inst("ModuleScript")
 			m.Name = n
@@ -11637,6 +12429,7 @@ end
 local RS = E.__service("ReplicatedStorage")
 mount(RS, "Duels", DUEL_SHARED)
 local DuelConfig = env.require(RS.Duels.DuelConfig)
+local Maps = env.require(RS.Duels.Maps)
 local Motion = env.require(RS.Duels.Motion)
 local Sheet = env.require(RS.Duels.DuelSheet)
 
@@ -11790,22 +12583,22 @@ check(ok, "client script loads" .. (ok and "" or ": " .. tostring(err)))
 E.__STEP(0.5)
 errors("client boot")
 local view = E.workspace:FindFirstChild("ArenaView")
-check(view and view:FindFirstChild("Sky") and view:FindFirstChild("Shrine") and view:FindFirstChild("Platform"), "arena drawn as three layers")
-for _, n in ipairs({ "Sky", "Shrine", "Platform" }) do
+check(view and view:FindFirstChild("Sky") and view:FindFirstChild("Middle") and view:FindFirstChild("Platform"), "arena drawn as three layers")
+for _, n in ipairs({ "Sky", "Middle", "Platform" }) do
 	local part = view[n]
 	local gui = part:FindFirstChild("Canvas")
 	local wpx = part.Size.X * gui.PixelsPerStud
 	local ArenaViewM = env.require(cfolder.ArenaView)
-	check(math.abs(wpx - DuelConfig.Arena.Sky[3] * ArenaViewM.Scale()) < 1e-3, n .. ": the canvas draws each art pixel at the screen scale (" .. wpx .. ")")
+	check(math.abs(wpx - 576 * ArenaViewM.Scale()) < 1e-3, n .. ": the canvas draws each art pixel at the screen scale (" .. wpx .. ")")
 	check(part.Position.Z < 0, n .. " sits behind the fighters")
 end
-check(view.Sky.Position.Z < view.Shrine.Position.Z and view.Shrine.Position.Z < view.Platform.Position.Z, "layers ordered sky, shrine, platform")
+check(view.Sky.Position.Z < view.Middle.Position.Z and view.Middle.Position.Z < view.Platform.Position.Z, "layers ordered sky, middle, platform")
 -- the platform's feet row lands on y = 0 on screen: project it through the camera
 local CameraRig = env.require(cfolder.CameraRig)
 local v = CameraRig.View()
 local plat = view.Platform
 local k = (v.Distance - plat.Position.Z) / v.Distance
-local rowY = plat.Position.Y + plat.Size.Y / 2 - DuelConfig.Arena.FeetRow * DuelConfig.Pixel * k
+local rowY = plat.Position.Y + plat.Size.Y / 2 - 9 * DuelConfig.Pixel * k
 local onScreen = v.CenterY + (rowY - v.CenterY) / k
 check(math.abs(onScreen - DuelConfig.Arena.FloorY) < 1e-6, "platform's feet row appears exactly at the floor height")
 check(cam.CameraType == E.Enum.CameraType.Scriptable and cam.FieldOfView == DuelConfig.Camera.FieldOfView, "fixed side camera")
@@ -11873,7 +12666,7 @@ local function sharpAt(w, h, tag)
 	local plat = av.Platform
 	local lx, ly, k = project(plat.Position.X - plat.Size.X / 2, plat.Position.Y + plat.Size.Y / 2, plat.Position.Z)
 	local lw = plat.Size.X * k
-	check(math.abs(lw - DuelConfig.Arena.Floor[3] * sc) < 1e-3 and whole(lx) and whole(ly), tag .. ": arena art pixels match the fighters' (" .. lw .. ")")
+	check(math.abs(lw - Maps.Get("LanternShrine").Art.Floor[3] * sc) < 1e-3 and whole(lx) and whole(ly), tag .. ": arena art pixels match the fighters' (" .. lw .. ")")
 	check(whole((x - lx) / sc), tag .. ": fighter and arena share one pixel grid")
 end
 sharpAt(1920, 1080, "1920x1080")
@@ -11903,7 +12696,7 @@ for _ = 1, 40 do
 	E.__STEP(0.05)
 end
 check(cam.CFrame.Position.X < -1, "the camera pans toward the fighters when the stage is wider than the screen")
-check(cam.CFrame.Position.X >= -(DuelConfig.Arena.Sky[3] - 1366 / CameraRig.Scale()) / 2 * P - 1e-6, "the pan stops at the stage's edge")
+check(cam.CFrame.Position.X >= -(576 - 1366 / CameraRig.Scale()) / 2 * P - 1e-6, "the pan stops at the stage's edge")
 E.__VIEWPORT(1920, 1080)
 E.__STEP(0.1)
 -- facing: slot 1 is left of the opponent -> faces right -> unmirrored frames
@@ -13167,6 +13960,101 @@ do
 	Players.PlayerRemoving:Fire(pd)
 	E.__STEP(0.3)
 	errors("data safety")
+end
+
+-- STAGES (master plan phases 4 and 5): maps are data, each match carries its map, the client draws it,
+-- and VS CPU / TRAINING go through a stage pick
+do
+	local MapsS = env.require(RS.Duels.Maps)
+	local list = MapsS.List()
+	check(#list == 8 and list[1].Id == "LanternShrine", "eight fight stages, Lantern Shrine first (" .. #list .. ")")
+	check(#MapsS.List({ Training = true }) == 9 and MapsS.Get("PracticeHall").Training, "the practice hall is listed only for training")
+	local ids, everyHome = {}, true
+	for _, m in ipairs(MapsS.List({ Training = true })) do
+		local ok = type(m.Name) == "string" and m.Art and #m.Art.Sky == 4 and #m.Palette.Sky >= 2 and #m.Palette.Floor == 3
+			and m.Duel.HalfWidth == DuelConfig.Arena.HalfWidth and m.Duel.FloorY == DuelConfig.Arena.FloorY
+			and m.Duel.Spawns[1] == DuelConfig.Arena.Spawns[1] and m.Duel.Spawns[2] == DuelConfig.Arena.Spawns[2]
+		check(ok, m.Id .. ": complete data, and the fight geometry every stage shares")
+		check(m.Art.Atlas == 0 or m.Id == "LanternShrine", m.Id .. ": no made-up atlas id (0 until uploaded)")
+		check(not ids[m.Name], m.Id .. ": its own name")
+		ids[m.Name] = true
+		for _, e in ipairs(m.Effects) do
+			check(({ Stars = 1, Glow = 1, Petals = 1, Embers = 1, Sparks = 1, Rain = 1, Snow = 1, Fireflies = 1, Grid = 1 })[e.Kind] ~= nil, m.Id .. ": effect " .. tostring(e.Kind) .. " is one the view knows")
+		end
+	end
+	for _, f in ipairs(DuelConfig.Roster) do
+		everyHome = everyHome and MapsS.Valid(MapsS.HomeOf(f.Name))
+	end
+	check(everyHome and MapsS.HomeOf("BRAKKA") == "GreatForge", "every fighter has a home stage")
+	check(MapsS.Get("Nope").Id == MapsS.Default and not MapsS.Valid(5), "an unknown id falls back to the default")
+
+	-- the server: VS CPU on the stage you picked; a bad id or the practice hall gets a fight stage instead
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	send(p1, "VsCpu", 2, "Easy", 5, "NeonRooftops")
+	check(mfolder(p1):GetAttribute("MapId") == "NeonRooftops", "VS CPU starts on the picked stage")
+	E.__STEP(0.6)
+	E.__STEP(0.3)
+	local cview = E.workspace:FindFirstChild("ArenaView")
+	check(cview and cview:GetAttribute("MapId") == "NeonRooftops", "the client redraws the arena for its match's stage")
+	check(cview and cview.Middle.Canvas:FindFirstChild("Frame") ~= nil, "a stage with no atlas yet is drawn from its palette")
+	E.__STEP(0.6)
+	send(p1, "VsCpu", 2, "Easy", 5, "PracticeHall")
+	local got = mfolder(p1):GetAttribute("MapId")
+	check(MapsS.Valid(got) and not MapsS.Get(got).Training, "VS CPU cannot be sent to the practice hall (got " .. tostring(got) .. ")")
+	E.__STEP(0.6)
+	send(p1, "VsCpu", 2, "Easy", 5, { "bad" })
+	check(MapsS.Valid(mfolder(p1):GetAttribute("MapId")), "a bad map argument: a valid stage anyway")
+	E.__STEP(0.6)
+	send(p1, "VsCpu", 2, "Easy", 5, "Random")
+	check(MapsS.Valid(mfolder(p1):GetAttribute("MapId")) and not MapsS.Get(mfolder(p1):GetAttribute("MapId")).Training, "RANDOM: a fight stage")
+	E.__STEP(0.6)
+	send(p1, "Train", 2, 5, "Hard")
+	check(mfolder(p1):GetAttribute("MapId") == "PracticeHall", "training with no stage: the practice hall")
+	E.__STEP(0.6)
+	send(p1, "Train", 2, 5, "Hard", "OldWood")
+	check(mfolder(p1):GetAttribute("MapId") == "OldWood", "training on a picked stage")
+	E.__STEP(0.6)
+	send(p1, "Arcade", 1)
+	local inst = MM.Of(p1)
+	local opp = MM.Cpu(inst):GetAttribute("FighterId")
+	check(mfolder(p1):GetAttribute("MapId") == MapsS.HomeOf(DuelConfig.Roster[opp].Name), "arcade: each rival on their home stage")
+	Net.OnServerEvent:Fire(p1, "Leave")
+	E.__STEP(0.6)
+
+	-- the client: after the opponent pick, the stage pick; confirming starts the match there
+	local MenuC = env.require(cfolder.Menu)
+	MenuC.Go("Main")
+	E.__STEP(1)
+	MenuC.Chosen = 2
+	MenuC.Picked(6, "cpuvs")
+	E.__STEP(1)
+	local ms = MenuC.Screens.MapSelect
+	check(MenuC.Current == "MapSelect" and ms.Intent == "cpuvs" and #ms.Entries == 9, "after the opponent: CHOOSE A STAGE (8 stages + RANDOM)")
+	check(ms.Entries[#ms.Entries].Id == "Random", "RANDOM is offered")
+	local mgui = p1.PlayerGui.DuelMenu.MapSelect.Stage.Box
+	check(mgui.Preview.ArtNote.Text:find("ART IN PROGRESS", 1, true) ~= nil or ms.Entries[ms.Cursor].Id == "LanternShrine", "a stage without art says so")
+	ms:OnKey(E.Enum.KeyCode.Right)
+	local pickId = ms.Entries[ms.Cursor].Id
+	check(mgui.Preview.MapName.Text == MapsS.Get(pickId).Name, "the preview follows the cursor")
+	ms:OnKey(E.Enum.KeyCode.Return)
+	E.__STEP(1)
+	check(mfolder(p1):GetAttribute("MapId") == pickId and MM.Cpu(MM.Of(p1)):GetAttribute("FighterId") == 6 and MenuC.LastMap == pickId, "confirming starts VS CPU on that stage against the picked opponent")
+	Net.OnServerEvent:Fire(p1, "Leave")
+	E.__STEP(0.6)
+	MenuC.Go("Main")
+	E.__STEP(1)
+	MenuC.Picked(6, "trainvs")
+	E.__STEP(1)
+	check(MenuC.Current == "MapSelect" and ms.Entries[1].Id == "PracticeHall" and #ms.Entries == 10, "TRAINING offers the practice hall first")
+	ms:OnKey(E.Enum.KeyCode.Escape)
+	E.__STEP(1)
+	check(MenuC.Current == "Select" and MenuC.Screens.Select.Intent == "trainvs", "BACK returns to the opponent pick")
+	MenuC.Go("Main")
+	E.__STEP(1)
+	errors("stages")
 end
 
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

@@ -33,6 +33,7 @@ local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
 local DuelMusic = require(script.Parent:WaitForChild("DuelMusic"))
 local ShopScreen = require(script.Parent:WaitForChild("ShopScreen"))
+local MapSelect = require(script.Parent:WaitForChild("MapSelect"))
 
 local Input = require(script.Parent:WaitForChild("Input"))
 
@@ -59,6 +60,11 @@ end
 local function buildShop()
 	local f, st = screen("Shop", 0.4)
 	return f, ShopScreen.Build(Menu, st, net)
+end
+
+local function buildMaps()
+	local f, st = screen("MapSelect", 0.35)
+	return f, MapSelect.Build(Menu, st, net)
 end
 
 local function buildSettings()
@@ -316,14 +322,10 @@ end
 
 -- a fighter was confirmed on the select screen
 function Menu.Picked(n, intent)
-	-- the second pick (TRAINING / VS CPU): who the CPU plays
-	if intent == "cpuvs" then
+	-- the second pick (TRAINING / VS CPU): who the CPU plays; then the stage (MapSelect starts the match)
+	if intent == "cpuvs" or intent == "trainvs" then
 		Menu.Opponent = n
-		net:FireServer("VsCpu", Menu.Chosen, Menu.CpuLevel, n)
-		return
-	elseif intent == "trainvs" then
-		Menu.Opponent = n
-		net:FireServer("Train", Menu.Chosen, n, Menu.CpuLevel)
+		Menu.Go("MapSelect", intent)
 		return
 	end
 	Menu.Chosen = n
@@ -403,7 +405,7 @@ function Menu.Init(remote)
 	local s = CharacterSelect.Build(Menu, st)
 	s.Frame = f
 	Menu.Screens.Select = s
-	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay, Shop = buildShop }) do
+	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay, Shop = buildShop, MapSelect = buildMaps }) do
 		local fr, obj = build()
 		obj.Frame = fr
 		Menu.Screens[name] = obj

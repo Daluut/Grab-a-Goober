@@ -68,7 +68,7 @@ function CameraRig.View()
 	local centerY = A.FloorY + (floorRow - vp.Y / 2) * step
 	-- pan: follow the fighters, never past the stage's edges
 	local cols = vp.X / s
-	local maxPan = math.max(0, (A.Sky[3] - cols) / 2 * P)
+	local maxPan = math.max(0, ((CameraRig.StageWidth or 576) - cols) / 2 * P) -- ArenaView sets the map's width
 	local x = math.clamp(focus, -maxPan, maxPan)
 	local centerX = snap(x, P, 0) + ((vp.X % 2 == 1) and step / 2 or 0) -- art pixels land on whole screen pixels
 	return { Height = height, Distance = dist, CenterX = centerX, CenterY = centerY, Scale = s, Rows = vp.Y / s, Cols = cols, Step = step }

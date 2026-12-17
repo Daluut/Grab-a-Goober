@@ -1,13 +1,14 @@
 --[[
 	ARENA VIEW  (StarterPlayerScripts.Duels.ArenaView)
-	Draws the Lantern Shrine from one image (assets/duels/arena.png -> DuelConfig.Art.Arena) on three flat
-	layers behind the fighters - sky, shrine, platform - each sized so one art pixel is exactly as big on
-	screen as one fighter pixel. Then animates it, always in whole art pixels so nothing smears:
-	  drifting clouds and valley fog, twinkling stars, flickering stone and paper lanterns,
-	  cherry petals falling from the tree, embers rising from the lanterns.
-	Until the image id is set, flat colour bands stand in so the stage is still playable.
+	Draws a stage from its map module (ReplicatedStorage.Duels.Maps.<Id>): one atlas image on three flat
+	layers behind the fighters - sky, middle, platform - each sized so one art pixel is exactly as big on
+	screen as one fighter pixel. Then animates it, always in whole art pixels so nothing smears: drifting
+	clouds and fog strips, plus the map's Effects (Stars, Glow, Petals, Embers, Rain, Snow, Fireflies,
+	Sparks, Grid). Until a map's Atlas id is uploaded, flat bands from its Palette stand in so it stays playable.
 
-	ArenaView.Build()   (re)builds for the current screen shape; called again if the window changes shape
+	ArenaView.Build(mapId)   (re)builds; with no id it keeps the current map. Destroys the old map and its
+	                         connection first. Called again when the window changes shape or the match's map changes.
+	ArenaView.MapId()        the map on screen
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -41,8 +42,9 @@ local function frame(parent, x, y, w, h, color, transparency, z)
 	return f
 end
 
+local atlas = 0 -- the current map's atlas id
 local function image(parent, rect, x, y, z, transparency)
-	local id = tonumber(DuelConfig.Art.Arena) or 0
+	local id = atlas
 	local img = Instance.new("ImageLabel")
 	img.BackgroundTransparency = 1
 	img.Image = "rbxassetid://" .. id
@@ -96,97 +98,241 @@ local function layer(name, w, h, left, top, z, view)
 	return gui
 end
 
-function ArenaView.Build()
+local Maps = require(RS:WaitForChild("Duels"):WaitForChild("Maps"))
+local currentId = Maps.Default
+local warned = {}
+
+local function col(c)
+	return rgb(c[1], c[2], c[3])
+end
+
+function ArenaView.MapId()
+	return currentId
+end
+
+function ArenaView.Build(mapId)
 	if folder then
 		folder:Destroy()
+		folder = nil
 	end
 	if conn then
 		conn:Disconnect()
+		conn = nil
 	end
+	if mapId then
+		currentId = Maps.Valid(mapId) and mapId or Maps.Default
+	end
+	local map = Maps.Get(currentId)
+	local art, pal = map.Art, map.Palette
 	folder = Instance.new("Folder")
 	folder.Name = "ArenaView"
+	folder:SetAttribute("MapId", map.Id)
 	local view = CameraRig.View()
 	S = view.Scale
 	layers = {}
-	local hasArt = (tonumber(DuelConfig.Art.Arena) or 0) > 0
-	local W = A.Sky[3]
+	atlas = tonumber(art.Atlas) or 0
+	local hasArt = atlas > 0
+	local W = art.Sky[3]
+	CameraRig.StageWidth = W
 	local left = -W / 2 * P
-	local floorTop = A.FloorY + A.FeetRow * P -- the floor image's top edge (feet stand FeetRow rows below it)
+	local floorTop = A.FloorY + art.FeetRow * P -- the floor image's top edge (feet stand FeetRow rows below it)
 
-	-- past the art's edges: plain colours (a wide or zoomed-out screen can see beyond the 576 px sky)
-	local BW, BH = W * 3, A.Sky[4] * 3
+	-- past the art's edges: plain colours (a wide or zoomed-out screen can see beyond the sky)
+	local BW, BH = W * 3, art.Sky[4] * 3
 	local back = layer("Backdrop", BW, BH, left - W * P, floorTop + BH / 2 * P, -6.5, view)
-	local bd, uf = A.Backdrop or { 0, 0, 0 }, A.Underfloor or { 0, 0, 0 }
-	frame(back, 0, 0, BW, BH / 2, rgb(bd[1], bd[2], bd[3]), 0, 1)
-	frame(back, 0, BH / 2, BW, BH / 2, rgb(uf[1], uf[2], uf[3]), 0, 1)
-	local sky = layer("Sky", W, A.Sky[4], left, floorTop + A.SkyTop * P, -6, view)
-	local mid = layer("Shrine", W, A.Mid[4], left, floorTop + A.Mid[4] * P, -3, view)
-	local floor = layer("Platform", W, A.Floor[4], left, floorTop, -0.3, view)
+	frame(back, 0, 0, BW, BH / 2, col(pal.Backdrop), 0, 1)
+	frame(back, 0, BH / 2, BW, BH / 2, col(pal.Underfloor), 0, 1)
+	local sky = layer("Sky", W, art.Sky[4], left, floorTop + art.SkyTop * P, -6, view)
+	local mid = layer("Middle", W, art.Mid[4], left, floorTop + art.Mid[4] * P, -3, view)
+	local floor = layer("Platform", W, art.Floor[4], left, floorTop, -0.3, view)
+	local MH = art.Mid[4]
 
-	local clouds, fogs, stars, glows, petals, embers = {}, {}, {}, {}, {}, {}
+	local clouds, fogs, tickers = {}, {}, {}
 	local rng = Random.new(7)
 	if hasArt then
-		image(sky, A.Sky, 0, 0, 1)
-		image(mid, A.Mid, 0, 0, 2)
-		image(floor, A.Floor, 0, 0, 1)
+		image(sky, art.Sky, 0, 0, 1)
+		image(mid, art.Mid, 0, 0, 2)
+		image(floor, art.Floor, 0, 0, 1)
 		for i = 0, 2 do -- three copies of each strip wrap seamlessly as they drift
-			clouds[i + 1] = image(sky, A.Cloud, i * A.Cloud[3], 52, 3, 0.25)
-			fogs[i + 1] = image(sky, A.Fog, i * A.Fog[3], A.SkyTop - 30, 4, 0.2)
+			clouds[i + 1] = image(sky, art.Cloud, i * art.Cloud[3], 52, 3, 0.25)
+			fogs[i + 1] = image(sky, art.Fog, i * art.Fog[3], art.SkyTop - 30, 4, 0.2)
 		end
 	else
-		warn("[Duels] DuelConfig.Art.Arena is 0: upload assets/duels/arena.png and paste its id. Drawing stand-in colours.")
-		local bands = { rgb(11, 10, 30), rgb(26, 22, 66), rgb(56, 33, 94), rgb(122, 44, 98), rgb(194, 69, 90), rgb(23, 14, 44) }
-		for i, c in ipairs(bands) do
-			frame(sky, 0, (i - 1) * 43, W, 43, c, 0, 1)
+		if not warned[map.Id] then
+			warned[map.Id] = true
+			warn(("[Duels] %s has no atlas yet (Maps/%s.lua Art.Atlas = 0): drawing its palette instead."):format(map.Name, map.Id))
 		end
-		frame(floor, 0, 0, W, 16, rgb(67, 61, 96), 0, 1)
-		frame(floor, 0, 16, W, 4, rgb(138, 132, 178), 0, 1)
-		frame(floor, 0, 20, W, 44, rgb(38, 34, 58), 0, 1)
+		local bands = pal.Sky
+		local bh = math.ceil(art.Sky[4] / #bands)
+		for i, c in ipairs(bands) do
+			frame(sky, 0, (i - 1) * bh, W, bh, col(c), 0, 1)
+		end
+		-- a silhouette strip for the middle layer so the stage has some depth
+		frame(mid, 0, MH - 40, W, 40, col(pal.Mid), 0, 1)
+		for x = 0, W - 1, 48 do
+			local h = 20 + ((x * 37) % 41)
+			frame(mid, x, MH - 40 - h, 24 + (x % 3) * 6, h, col(pal.Mid), 0, 1)
+		end
+		local fl = pal.Floor
+		frame(floor, 0, 0, W, 16, col(fl[1]), 0, 1)
+		frame(floor, 0, 16, W, 4, col(fl[2]), 0, 1)
+		frame(floor, 0, 20, W, art.Floor[4] - 20, col(fl[3]), 0, 1)
 	end
-	-- twinkling stars: a few single pixels that blink on their own rhythm
-	for i = 1, 14 do
-		stars[i] = { f = frame(sky, rng:NextInteger(0, W - 1), rng:NextInteger(2, 110), 1, 1, Color3.new(1, 1, 1), 0, 2), r = rng:NextNumber(1.5, 4), p = rng:NextNumber(0, 6) }
+
+	-- effects: each kind makes its pixels and returns a step function
+	local accent = col(pal.Accent)
+	local K = {}
+	function K.Stars(e)
+		local list = {}
+		for i = 1, e.Count or 14 do
+			list[i] = { f = frame(sky, rng:NextInteger(0, W - 1), rng:NextInteger(2, 110), 1, 1, Color3.new(1, 1, 1), 0, 2), r = rng:NextNumber(1.5, 4), p = rng:NextNumber(0, 6) }
+		end
+		return function(t)
+			for _, s in ipairs(list) do
+				s.f.BackgroundTransparency = math.sin(t * s.r + s.p) > 0.6 and 0.7 or 0
+			end
+		end
 	end
-	-- lantern glows: warm squares in two rings that breathe and flicker
-	local function glow(x, y, size, strength)
-		local outer = frame(mid, x - size, y - size, size * 2, size * 2, rgb(255, 150, 60), 0.9, 3)
-		local inner = frame(mid, x - size // 2, y - size // 2, size, size, rgb(255, 214, 130), 0.82, 3)
-		table.insert(glows, { outer = outer, inner = inner, x = x, y = y, s = size, k = strength, seed = rng:NextNumber(0, 100) })
+	function K.Glow(e) -- lanterns, windows: warm squares in two rings that breathe and flicker
+		local list = {}
+		local size, k = e.Size or 6, e.Strength or 1
+		for _, at in ipairs(e.At or {}) do
+			local outer = frame(mid, at[1] - size, at[2] - size, size * 2, size * 2, rgb(255, 150, 60), 0.9, 3)
+			local inner = frame(mid, at[1] - size // 2, at[2] - size // 2, size, size, rgb(255, 214, 130), 0.82, 3)
+			table.insert(list, { outer = outer, inner = inner, x = at[1], y = at[2], seed = rng:NextNumber(0, 100) })
+		end
+		return function(t)
+			for _, g in ipairs(list) do
+				local n = math.sin(t * 2.1 + g.seed) * 0.5 + math.sin(t * 11.3 + g.seed * 3) * 0.25 + (math.sin(t * 23 + g.seed) > 0.93 and 0.4 or 0)
+				g.outer.BackgroundTransparency = math.clamp(0.9 - n * 0.04 * k, 0.82, 0.96)
+				g.inner.BackgroundTransparency = math.clamp(0.8 - n * 0.08 * k, 0.66, 0.92)
+				local grow = n > 0.45 and 1 or 0 -- the flame swells by one pixel now and then
+				g.outer.Position = px(g.x - size - grow, g.y - size - grow)
+				g.outer.Size = px((size + grow) * 2, (size + grow) * 2)
+			end
+		end
 	end
-	for _, l in ipairs(A.StoneLights) do
-		glow(l[1], l[2], 9, 1)
+	function K.Petals(e) -- falling from a tree crown, drifting left on the wind
+		local tree = e.Tree or { W / 2, 10, W / 2 }
+		local cs = e.Colours or { { 226, 122, 172 }, { 255, 196, 220 } }
+		local list = {}
+		local function reset(p, anywhere)
+			p.x = tree[1] + rng:NextNumber(-tree[3], tree[3])
+			p.y = anywhere and rng:NextNumber(tree[2], MH) or tree[2] + rng:NextNumber(-tree[3] / 2, tree[3] / 2)
+			p.vx, p.vy = rng:NextNumber(-9, -4), rng:NextNumber(6, 11)
+			p.ph = rng:NextNumber(0, 6.28)
+		end
+		for i = 1, e.Count or 12 do
+			local p = { f = frame(mid, 0, 0, 1, 1, col(cs[(i % #cs) + 1]), 0, 4) }
+			reset(p, true)
+			list[i] = p
+		end
+		return function(t, dt)
+			for _, p in ipairs(list) do
+				p.x += (p.vx + math.sin(t * 2 + p.ph) * 6) * dt
+				p.y += p.vy * dt
+				if p.y > MH - 2 or p.x < -2 then
+					reset(p, false)
+				end
+				p.f.Position = px(math.floor(p.x), math.floor(p.y))
+			end
+		end
 	end
-	for _, l in ipairs(A.PaperLights) do
-		glow(l[1], l[2], 6, 0.7)
+	-- rising motes: Embers from given points (or anywhere along the bottom); Sparks are faster and brighter
+	local function risers(e, colour, speed)
+		local from = e.From
+		local list = {}
+		local function reset(p)
+			if from and #from > 0 then
+				local l = from[rng:NextInteger(1, #from)]
+				p.x, p.y = l[1] + rng:NextNumber(-3, 3), l[2] - 6
+			else
+				p.x, p.y = rng:NextNumber(0, W), MH - rng:NextNumber(0, 20)
+			end
+			p.vy, p.vx, p.life, p.age = -rng:NextNumber(speed[1], speed[2]), rng:NextNumber(-2, 2), rng:NextNumber(1.5, 3), 0
+		end
+		for i = 1, e.Count or 6 do
+			local p = { f = frame(mid, 0, 0, 1, 1, colour, 0, 4) }
+			reset(p)
+			p.age = rng:NextNumber(0, p.life)
+			list[i] = p
+		end
+		return function(_, dt)
+			for _, p in ipairs(list) do
+				p.age += dt
+				p.y += p.vy * dt
+				p.x += p.vx * dt
+				if p.age > p.life then
+					reset(p)
+				end
+				p.f.BackgroundTransparency = math.clamp(p.age / p.life, 0, 1)
+				p.f.Position = px(math.floor(p.x + math.sin(p.age * 3) * 1.5), math.floor(p.y))
+			end
+		end
 	end
-	-- cherry petals (falling from the tree, drifting left on the wind) and embers (rising from the lanterns)
-	local tree = A.PetalTree
-	local function resetPetal(p, anywhere)
-		p.x = tree[1] + rng:NextNumber(-tree[3], tree[3])
-		p.y = anywhere and rng:NextNumber(tree[2], A.Mid[4]) or tree[2] + rng:NextNumber(-tree[3] / 2, tree[3] / 2)
-		p.vx, p.vy = rng:NextNumber(-9, -4), rng:NextNumber(6, 11)
-		p.ph = rng:NextNumber(0, 6.28)
+	function K.Embers(e)
+		return risers(e, rgb(255, 190, 90), { 3, 6 })
 	end
-	for i = 1, 12 do
-		local p = { f = frame(mid, 0, 0, 1, 1, i % 3 == 0 and rgb(255, 196, 220) or rgb(226, 122, 172), 0, 4) }
-		resetPetal(p, true)
-		petals[i] = p
+	function K.Sparks(e)
+		return risers(e, rgb(255, 236, 160), { 10, 22 })
 	end
-	local function resetEmber(e)
-		local l = A.StoneLights[rng:NextInteger(1, #A.StoneLights)]
-		e.x, e.y = l[1] + rng:NextNumber(-3, 3), l[2] - 6
-		e.vy, e.life, e.age = rng:NextNumber(-6, -3), rng:NextNumber(1.5, 3), 0
+	-- falling weather over the whole sky: Rain streaks (1 x 3) and Snow (1 x 1, slow, swaying)
+	local function fall(e, w, h, colour, transp, speed, sway)
+		local list = {}
+		local SH = art.Sky[4]
+		for i = 1, e.Count or 40 do
+			list[i] = { f = frame(sky, 0, 0, w, h, colour, transp, 5), x = rng:NextNumber(0, W), y = rng:NextNumber(0, SH), v = rng:NextNumber(speed[1], speed[2]), ph = rng:NextNumber(0, 6.28) }
+		end
+		return function(t, dt)
+			for _, d in ipairs(list) do
+				d.y += d.v * dt
+				d.x += (sway > 0 and math.sin(t * 1.3 + d.ph) * sway or -d.v * 0.15) * dt
+				if d.y > SH then
+					d.y, d.x = -h, rng:NextNumber(0, W)
+				end
+				d.f.Position = px(math.floor(d.x) % W, math.floor(d.y))
+			end
+		end
 	end
-	for i = 1, 6 do
-		local e = { f = frame(mid, 0, 0, 1, 1, rgb(255, 190, 90), 0, 4) }
-		resetEmber(e)
-		e.age = rng:NextNumber(0, e.life)
-		embers[i] = e
+	function K.Rain(e)
+		return fall(e, 1, 3, rgb(150, 190, 240), 0.45, { 140, 190 }, 0)
+	end
+	function K.Snow(e)
+		return fall(e, 1, 1, rgb(245, 248, 255), 0.1, { 8, 16 }, 6)
+	end
+	function K.Fireflies(e)
+		local list = {}
+		for i = 1, e.Count or 16 do
+			list[i] = { f = frame(mid, 0, 0, 1, 1, accent, 0, 4), x = rng:NextNumber(0, W), y = rng:NextNumber(MH * 0.3, MH - 8), ph = rng:NextNumber(0, 6.28), r = rng:NextNumber(0.6, 1.4) }
+		end
+		return function(t)
+			for _, f in ipairs(list) do
+				f.f.Position = px(math.floor(f.x + math.sin(t * 0.7 * f.r + f.ph) * 10), math.floor(f.y + math.sin(t * 1.1 * f.r + f.ph * 2) * 5))
+				f.f.BackgroundTransparency = math.sin(t * 2 * f.r + f.ph) > 0.2 and 0 or 0.85
+			end
+		end
+	end
+	function K.Grid(e) -- practice hall: distance markers on the platform, every e.Every art pixels from the centre
+		local every = e.Every or 20
+		for x = W / 2 % every, W - 1, every do
+			local centre = math.abs(x - W / 2) < 1
+			frame(floor, x, 0, 1, centre and 12 or 6, centre and accent or col(pal.Floor[2]), centre and 0 or 0.4, 2)
+		end
+		return nil
+	end
+	for _, e in ipairs(map.Effects or {}) do
+		local make = K[e.Kind]
+		if make then
+			local step = make(e)
+			if step then
+				table.insert(tickers, step)
+			end
+		end
 	end
 	folder.Parent = workspace
 
 	local t = 0
-	local cw, fw = A.Cloud[3], A.Fog[3]
+	local cw, fw = art.Cloud[3], art.Fog[3]
 	conn = RunService.RenderStepped:Connect(function(dt)
 		dt = math.min(dt, 0.1)
 		t += dt
@@ -196,35 +342,10 @@ function ArenaView.Build()
 			c.Position = px((i - 1) * cw - cOff, 52)
 		end
 		for i, f in ipairs(fogs) do
-			f.Position = px((i - 1) * fw - fOff, A.SkyTop - 30)
+			f.Position = px((i - 1) * fw - fOff, art.SkyTop - 30)
 		end
-		for _, s in ipairs(stars) do
-			s.f.BackgroundTransparency = math.sin(t * s.r + s.p) > 0.6 and 0.7 or 0
-		end
-		for _, g in ipairs(glows) do
-			local n = math.sin(t * 2.1 + g.seed) * 0.5 + math.sin(t * 11.3 + g.seed * 3) * 0.25 + (math.sin(t * 23 + g.seed) > 0.93 and 0.4 or 0)
-			g.outer.BackgroundTransparency = math.clamp(0.9 - n * 0.04 * g.k, 0.82, 0.96)
-			g.inner.BackgroundTransparency = math.clamp(0.8 - n * 0.08 * g.k, 0.66, 0.92)
-			local grow = n > 0.45 and 1 or 0 -- the flame swells by one pixel now and then
-			g.outer.Position = px(g.x - g.s - grow, g.y - g.s - grow)
-			g.outer.Size = px((g.s + grow) * 2, (g.s + grow) * 2)
-		end
-		for _, p in ipairs(petals) do
-			p.x += (p.vx + math.sin(t * 2 + p.ph) * 6) * dt
-			p.y += p.vy * dt
-			if p.y > A.Mid[4] - 2 or p.x < -2 then
-				resetPetal(p, false)
-			end
-			p.f.Position = px(math.floor(p.x), math.floor(p.y))
-		end
-		for _, e in ipairs(embers) do
-			e.age += dt
-			e.y += e.vy * dt
-			if e.age > e.life then
-				resetEmber(e)
-			end
-			e.f.BackgroundTransparency = math.clamp(e.age / e.life, 0, 1)
-			e.f.Position = px(math.floor(e.x + math.sin(e.age * 3) * 1.5), math.floor(e.y))
+		for _, step in ipairs(tickers) do
+			step(t, dt)
 		end
 	end)
 	return folder

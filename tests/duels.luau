@@ -33,6 +33,19 @@ local function mount(parent, name, tbl)
 	for n, src in pairs(tbl) do
 		if n:find("%.") then
 			scripts[n] = src
+		elseif type(src) == "table" then
+			local m = E.__inst("ModuleScript")
+			m.Name = n
+			modules[m] = { src = src.__init }
+			for cn, csrc in pairs(src) do
+				if cn ~= "__init" then
+					local c = E.__inst("ModuleScript")
+					c.Name = cn
+					c.Parent = m
+					modules[c] = { src = csrc }
+				end
+			end
+			m.Parent = f
 		else
 			local m = E.__inst("ModuleScript")
 			m.Name = n
@@ -75,6 +88,7 @@ end
 local RS = E.__service("ReplicatedStorage")
 mount(RS, "Duels", DUEL_SHARED)
 local DuelConfig = env.require(RS.Duels.DuelConfig)
+local Maps = env.require(RS.Duels.Maps)
 local Motion = env.require(RS.Duels.Motion)
 local Sheet = env.require(RS.Duels.DuelSheet)
 
@@ -228,22 +242,22 @@ check(ok, "client script loads" .. (ok and "" or ": " .. tostring(err)))
 E.__STEP(0.5)
 errors("client boot")
 local view = E.workspace:FindFirstChild("ArenaView")
-check(view and view:FindFirstChild("Sky") and view:FindFirstChild("Shrine") and view:FindFirstChild("Platform"), "arena drawn as three layers")
-for _, n in ipairs({ "Sky", "Shrine", "Platform" }) do
+check(view and view:FindFirstChild("Sky") and view:FindFirstChild("Middle") and view:FindFirstChild("Platform"), "arena drawn as three layers")
+for _, n in ipairs({ "Sky", "Middle", "Platform" }) do
 	local part = view[n]
 	local gui = part:FindFirstChild("Canvas")
 	local wpx = part.Size.X * gui.PixelsPerStud
 	local ArenaViewM = env.require(cfolder.ArenaView)
-	check(math.abs(wpx - DuelConfig.Arena.Sky[3] * ArenaViewM.Scale()) < 1e-3, n .. ": the canvas draws each art pixel at the screen scale (" .. wpx .. ")")
+	check(math.abs(wpx - 576 * ArenaViewM.Scale()) < 1e-3, n .. ": the canvas draws each art pixel at the screen scale (" .. wpx .. ")")
 	check(part.Position.Z < 0, n .. " sits behind the fighters")
 end
-check(view.Sky.Position.Z < view.Shrine.Position.Z and view.Shrine.Position.Z < view.Platform.Position.Z, "layers ordered sky, shrine, platform")
+check(view.Sky.Position.Z < view.Middle.Position.Z and view.Middle.Position.Z < view.Platform.Position.Z, "layers ordered sky, middle, platform")
 -- the platform's feet row lands on y = 0 on screen: project it through the camera
 local CameraRig = env.require(cfolder.CameraRig)
 local v = CameraRig.View()
 local plat = view.Platform
 local k = (v.Distance - plat.Position.Z) / v.Distance
-local rowY = plat.Position.Y + plat.Size.Y / 2 - DuelConfig.Arena.FeetRow * DuelConfig.Pixel * k
+local rowY = plat.Position.Y + plat.Size.Y / 2 - 9 * DuelConfig.Pixel * k
 local onScreen = v.CenterY + (rowY - v.CenterY) / k
 check(math.abs(onScreen - DuelConfig.Arena.FloorY) < 1e-6, "platform's feet row appears exactly at the floor height")
 check(cam.CameraType == E.Enum.CameraType.Scriptable and cam.FieldOfView == DuelConfig.Camera.FieldOfView, "fixed side camera")
@@ -311,7 +325,7 @@ local function sharpAt(w, h, tag)
 	local plat = av.Platform
 	local lx, ly, k = project(plat.Position.X - plat.Size.X / 2, plat.Position.Y + plat.Size.Y / 2, plat.Position.Z)
 	local lw = plat.Size.X * k
-	check(math.abs(lw - DuelConfig.Arena.Floor[3] * sc) < 1e-3 and whole(lx) and whole(ly), tag .. ": arena art pixels match the fighters' (" .. lw .. ")")
+	check(math.abs(lw - Maps.Get("LanternShrine").Art.Floor[3] * sc) < 1e-3 and whole(lx) and whole(ly), tag .. ": arena art pixels match the fighters' (" .. lw .. ")")
 	check(whole((x - lx) / sc), tag .. ": fighter and arena share one pixel grid")
 end
 sharpAt(1920, 1080, "1920x1080")
@@ -341,7 +355,7 @@ for _ = 1, 40 do
 	E.__STEP(0.05)
 end
 check(cam.CFrame.Position.X < -1, "the camera pans toward the fighters when the stage is wider than the screen")
-check(cam.CFrame.Position.X >= -(DuelConfig.Arena.Sky[3] - 1366 / CameraRig.Scale()) / 2 * P - 1e-6, "the pan stops at the stage's edge")
+check(cam.CFrame.Position.X >= -(576 - 1366 / CameraRig.Scale()) / 2 * P - 1e-6, "the pan stops at the stage's edge")
 E.__VIEWPORT(1920, 1080)
 E.__STEP(0.1)
 -- facing: slot 1 is left of the opponent -> faces right -> unmirrored frames
@@ -1605,6 +1619,101 @@ do
 	Players.PlayerRemoving:Fire(pd)
 	E.__STEP(0.3)
 	errors("data safety")
+end
+
+-- STAGES (master plan phases 4 and 5): maps are data, each match carries its map, the client draws it,
+-- and VS CPU / TRAINING go through a stage pick
+do
+	local MapsS = env.require(RS.Duels.Maps)
+	local list = MapsS.List()
+	check(#list == 8 and list[1].Id == "LanternShrine", "eight fight stages, Lantern Shrine first (" .. #list .. ")")
+	check(#MapsS.List({ Training = true }) == 9 and MapsS.Get("PracticeHall").Training, "the practice hall is listed only for training")
+	local ids, everyHome = {}, true
+	for _, m in ipairs(MapsS.List({ Training = true })) do
+		local ok = type(m.Name) == "string" and m.Art and #m.Art.Sky == 4 and #m.Palette.Sky >= 2 and #m.Palette.Floor == 3
+			and m.Duel.HalfWidth == DuelConfig.Arena.HalfWidth and m.Duel.FloorY == DuelConfig.Arena.FloorY
+			and m.Duel.Spawns[1] == DuelConfig.Arena.Spawns[1] and m.Duel.Spawns[2] == DuelConfig.Arena.Spawns[2]
+		check(ok, m.Id .. ": complete data, and the fight geometry every stage shares")
+		check(m.Art.Atlas == 0 or m.Id == "LanternShrine", m.Id .. ": no made-up atlas id (0 until uploaded)")
+		check(not ids[m.Name], m.Id .. ": its own name")
+		ids[m.Name] = true
+		for _, e in ipairs(m.Effects) do
+			check(({ Stars = 1, Glow = 1, Petals = 1, Embers = 1, Sparks = 1, Rain = 1, Snow = 1, Fireflies = 1, Grid = 1 })[e.Kind] ~= nil, m.Id .. ": effect " .. tostring(e.Kind) .. " is one the view knows")
+		end
+	end
+	for _, f in ipairs(DuelConfig.Roster) do
+		everyHome = everyHome and MapsS.Valid(MapsS.HomeOf(f.Name))
+	end
+	check(everyHome and MapsS.HomeOf("BRAKKA") == "GreatForge", "every fighter has a home stage")
+	check(MapsS.Get("Nope").Id == MapsS.Default and not MapsS.Valid(5), "an unknown id falls back to the default")
+
+	-- the server: VS CPU on the stage you picked; a bad id or the practice hall gets a fight stage instead
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	send(p1, "VsCpu", 2, "Easy", 5, "NeonRooftops")
+	check(mfolder(p1):GetAttribute("MapId") == "NeonRooftops", "VS CPU starts on the picked stage")
+	E.__STEP(0.6)
+	E.__STEP(0.3)
+	local cview = E.workspace:FindFirstChild("ArenaView")
+	check(cview and cview:GetAttribute("MapId") == "NeonRooftops", "the client redraws the arena for its match's stage")
+	check(cview and cview.Middle.Canvas:FindFirstChild("Frame") ~= nil, "a stage with no atlas yet is drawn from its palette")
+	E.__STEP(0.6)
+	send(p1, "VsCpu", 2, "Easy", 5, "PracticeHall")
+	local got = mfolder(p1):GetAttribute("MapId")
+	check(MapsS.Valid(got) and not MapsS.Get(got).Training, "VS CPU cannot be sent to the practice hall (got " .. tostring(got) .. ")")
+	E.__STEP(0.6)
+	send(p1, "VsCpu", 2, "Easy", 5, { "bad" })
+	check(MapsS.Valid(mfolder(p1):GetAttribute("MapId")), "a bad map argument: a valid stage anyway")
+	E.__STEP(0.6)
+	send(p1, "VsCpu", 2, "Easy", 5, "Random")
+	check(MapsS.Valid(mfolder(p1):GetAttribute("MapId")) and not MapsS.Get(mfolder(p1):GetAttribute("MapId")).Training, "RANDOM: a fight stage")
+	E.__STEP(0.6)
+	send(p1, "Train", 2, 5, "Hard")
+	check(mfolder(p1):GetAttribute("MapId") == "PracticeHall", "training with no stage: the practice hall")
+	E.__STEP(0.6)
+	send(p1, "Train", 2, 5, "Hard", "OldWood")
+	check(mfolder(p1):GetAttribute("MapId") == "OldWood", "training on a picked stage")
+	E.__STEP(0.6)
+	send(p1, "Arcade", 1)
+	local inst = MM.Of(p1)
+	local opp = MM.Cpu(inst):GetAttribute("FighterId")
+	check(mfolder(p1):GetAttribute("MapId") == MapsS.HomeOf(DuelConfig.Roster[opp].Name), "arcade: each rival on their home stage")
+	Net.OnServerEvent:Fire(p1, "Leave")
+	E.__STEP(0.6)
+
+	-- the client: after the opponent pick, the stage pick; confirming starts the match there
+	local MenuC = env.require(cfolder.Menu)
+	MenuC.Go("Main")
+	E.__STEP(1)
+	MenuC.Chosen = 2
+	MenuC.Picked(6, "cpuvs")
+	E.__STEP(1)
+	local ms = MenuC.Screens.MapSelect
+	check(MenuC.Current == "MapSelect" and ms.Intent == "cpuvs" and #ms.Entries == 9, "after the opponent: CHOOSE A STAGE (8 stages + RANDOM)")
+	check(ms.Entries[#ms.Entries].Id == "Random", "RANDOM is offered")
+	local mgui = p1.PlayerGui.DuelMenu.MapSelect.Stage.Box
+	check(mgui.Preview.ArtNote.Text:find("ART IN PROGRESS", 1, true) ~= nil or ms.Entries[ms.Cursor].Id == "LanternShrine", "a stage without art says so")
+	ms:OnKey(E.Enum.KeyCode.Right)
+	local pickId = ms.Entries[ms.Cursor].Id
+	check(mgui.Preview.MapName.Text == MapsS.Get(pickId).Name, "the preview follows the cursor")
+	ms:OnKey(E.Enum.KeyCode.Return)
+	E.__STEP(1)
+	check(mfolder(p1):GetAttribute("MapId") == pickId and MM.Cpu(MM.Of(p1)):GetAttribute("FighterId") == 6 and MenuC.LastMap == pickId, "confirming starts VS CPU on that stage against the picked opponent")
+	Net.OnServerEvent:Fire(p1, "Leave")
+	E.__STEP(0.6)
+	MenuC.Go("Main")
+	E.__STEP(1)
+	MenuC.Picked(6, "trainvs")
+	E.__STEP(1)
+	check(MenuC.Current == "MapSelect" and ms.Entries[1].Id == "PracticeHall" and #ms.Entries == 10, "TRAINING offers the practice hall first")
+	ms:OnKey(E.Enum.KeyCode.Escape)
+	E.__STEP(1)
+	check(MenuC.Current == "Select" and MenuC.Screens.Select.Intent == "trainvs", "BACK returns to the opponent pick")
+	MenuC.Go("Main")
+	E.__STEP(1)
+	errors("stages")
 end
 
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

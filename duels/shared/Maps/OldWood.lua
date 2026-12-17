@@ -1,0 +1,35 @@
+-- THE OLD WOOD (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+return {
+	Id = "OldWood",
+	Name = "THE OLD WOOD",
+	Tagline = "Roots older than the shrines",
+	Order = 4,
+	Home = { "ODO", "LIN" }, -- arcade: these fighters' home stage
+	Rulesets = { Duel = true, Knockout = true },
+	Art = {
+		Atlas = 0,
+		Sky = { 0, 0, 576, 256 },
+		Mid = { 0, 256, 576, 192 },
+		Floor = { 0, 448, 576, 64 },
+		Cloud = { 576, 0, 448, 40 },
+		Fog = { 576, 40, 448, 24 },
+		FeetRow = 9, -- the floor image row feet stand on
+		SkyTop = 195, -- sky image rows above the floor image's top edge
+	},
+	Palette = {
+		Sky = { { 10, 24, 20 }, { 18, 44, 32 }, { 30, 70, 46 }, { 58, 104, 60 }, { 110, 150, 80 }, { 14, 26, 20 } },
+		Mid = { 20, 40, 28 },
+		Floor = { { 70, 52, 36 }, { 112, 150, 70 }, { 40, 30, 22 } },
+		Accent = { 170, 230, 110 },
+		Backdrop = { 10, 24, 20 },
+		Underfloor = { 20, 16, 12 },
+	},
+	Preview = { Thumb = 0 },
+	Music = 0,
+	Ambience = 0,
+	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Effects = {
+		{ Kind = "Fireflies", Count = 16 },
+	},
+	Hazards = {},
+}
