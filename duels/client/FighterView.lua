@@ -4,6 +4,9 @@
 	(the user's own drawings, animated by tools/duel_fighters.py).
 	The sprite is snapped to the art-pixel grid so it lines up with the arena's pixels, and its feet sit
 	exactly on the floor row. Fighters face the way they move, and turn to the opponent when they stop.
+	Combat (phase B): the model's Action / ActionAt attributes (set by the server) pick the attack, block,
+	dodge, hurt, knockback + defeat (KO) and victory animations; the attack's impact frame lands exactly when
+	the server tests the hit. A hit flashes the sprite red, a blocked hit flashes it blue.
 
 	local v = FighterView.new(model)
 	v:Update(now, opponentX)   every frame; returns the current state name
@@ -20,6 +23,53 @@ local P = DuelConfig.Pixel
 
 local function animDef(ch, name)
 	return ch.Anims[name] or ch.Anims.idle
+end
+
+local CB = DuelConfig.Combat
+-- how long each timed action shows (held ones: block, ko, victory, last until the attribute changes)
+local TIMED = {
+	attack = DuelConfig.AttackTime(),
+	dodge = CB.Dodge.Time,
+	hurt = CB.Attack.HitStun,
+}
+
+-- the attack's frames follow the real timings: wind-up frames over Startup, the impact frame for Active,
+-- the follow-through frames over Recovery
+function FighterView.AttackFrame(def, t)
+	local A = CB.Attack
+	local n, imp = #def.Frames, def.Impact or math.ceil(#def.Frames / 2)
+	local i
+	if t < A.Startup then
+		i = 1 + math.floor(t / A.Startup * (imp - 1))
+	elseif t < A.Startup + A.Active then
+		i = imp
+	else
+		local rest = n - imp
+		i = imp + 1 + math.floor((t - A.Startup - A.Active) / A.Recovery * rest)
+	end
+	return def.Frames[math.clamp(i, 1, n)]
+end
+
+-- the action the model is in right now: anim name and seconds into it, or nil
+function FighterView:Action()
+	local m = self.Model
+	local a = m:GetAttribute("Action")
+	if not a or a == "" then
+		return nil
+	end
+	local age = DuelConfig.Now() - (m:GetAttribute("ActionAt") or 0)
+	if TIMED[a] and age > TIMED[a] then
+		return nil
+	end
+	if a == "ko" then
+		local kb = animDef(self.Char, "knockback")
+		local kbT = #kb.Frames / kb.Fps
+		if age < kbT then
+			return "knockback", age
+		end
+		return "defeat", age - kbT
+	end
+	return a, math.max(age, 0)
 end
 
 -- frame number for an animation t seconds in (loops wrap, one-shots hold their last frame)
@@ -79,10 +129,33 @@ function FighterView:Update(now, opponentX)
 	local feetY = pos.Y - DuelConfig.RootHeight()
 	local grounded = Motion.Grounded(feetY, vel.Y)
 	self.State = Motion.State(self.State, grounded, vel.X, vel.Y, now)
-	self.Face = Motion.Facing(pos.X, vel.X, opponentX, self.Face)
 	local st = self.State
-	local def = animDef(self.Char, st.Name)
-	local f = FighterView.FrameAt(def, now - st.Since, false)
+	local act, age = self:Action()
+	local def, f
+	if act then
+		-- in an action: it points where the server says (a dodge keeps the way you faced)
+		if act ~= "dodge" then
+			self.Face = self.Model:GetAttribute("Face") or self.Face
+		end
+		def = animDef(self.Char, act)
+		f = act == "attack" and FighterView.AttackFrame(def, age) or FighterView.FrameAt(def, age, false)
+	else
+		self.Face = Motion.Facing(pos.X, vel.X, opponentX, self.Face)
+		def = animDef(self.Char, st.Name)
+		f = FighterView.FrameAt(def, now - st.Since, false)
+	end
+	self.Action_ = act
+	-- hit flashes
+	local tnow = DuelConfig.Now()
+	local hitAge = tnow - (self.Model:GetAttribute("HitAt") or -math.huge)
+	local blockAge = tnow - (self.Model:GetAttribute("BlockedAt") or -math.huge)
+	if hitAge >= 0 and hitAge < 0.12 then
+		self.Image.ImageColor3 = Color3.fromRGB(255, 110, 110)
+	elseif blockAge >= 0 and blockAge < 0.1 then
+		self.Image.ImageColor3 = Color3.fromRGB(150, 200, 255)
+	else
+		self.Image.ImageColor3 = Color3.new(1, 1, 1)
+	end
 	local i = self.Char.Start + f - 1 + (self.Face < 0 and self.Char.Count or 0) -- mirrored copies follow the originals
 	self.Image.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
 	-- place the frame so its foot row is on the feet, snapped to the art-pixel grid
@@ -90,7 +163,7 @@ function FighterView:Update(now, opponentX)
 	local cx = math.floor(pos.X / P + 0.5) * P
 	local cy = math.floor(feetOnFloor / P + 0.5) * P + (Sheet.FrameH / 2 - (Sheet.FrameH - Sheet.FootY)) * P
 	self.Gui.StudsOffsetWorldSpace = Vector3.new(cx - pos.X, cy - pos.Y, 0.6)
-	return st.Name
+	return act or st.Name
 end
 
 function FighterView:Destroy()

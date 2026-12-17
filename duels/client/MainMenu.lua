@@ -7,7 +7,7 @@
 	  left         FIGHT / CHARACTER SELECT / TRAINING / SETTINGS / CREDITS with pixel icons; the highlighted
 	               option slides right, its arrow slides in and its icon hops; a blip plays
 	  right        the chosen fighter, large, in their idle stance, with a rising pixel aura in their colour
-	TRAINING is locked until combat exists (Phase B) and says so.
+	TRAINING: pick a fighter, then spar with a CPU partner in the arena.
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
@@ -21,7 +21,7 @@ local C = Kit.C
 MainMenu.Options = {
 	{ Id = "Fight", Label = "FIGHT", Icon = "Fight" },
 	{ Id = "Select", Label = "CHARACTER SELECT", Icon = "Select" },
-	{ Id = "Train", Label = "TRAINING", Icon = "Train", Locked = "COMBAT ARRIVES IN PHASE B" },
+	{ Id = "Train", Label = "TRAINING", Icon = "Train" },
 	{ Id = "Settings", Label = "SETTINGS", Icon = "Gear" },
 	{ Id = "Credits", Label = "CREDITS", Icon = "Credits" },
 }
@@ -150,6 +150,8 @@ function MainMenu.Build(router, stage)
 			router.Go("Select", "fight")
 		elseif o.Id == "Select" then
 			router.Go("Select", "choose")
+		elseif o.Id == "Train" then
+			router.Go("Select", "train")
 		else
 			router.Go(o.Id)
 		end

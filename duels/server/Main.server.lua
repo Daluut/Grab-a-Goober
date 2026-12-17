@@ -4,6 +4,10 @@
 	Players arrive on the home screen with no body. Picking a fighter (Net "Pick", n) puts them in a free slot
 	(slot 1 left, slot 2 right) as that fighter; with both slots taken they queue and step in when one frees.
 	Net "Leave" takes them back out (home menu). Server -> client: "Queued" (waiting), "Entered" (slot).
+	Net "Train", n: like Pick, and a CPU sparring partner takes the other slot if it is free (a real player
+	who picks later takes the partner's place).
+	Combat (phase B): Net "Attack" face, "Block" on, "Dodge" dir -> Combat checks and resolves them.
+	A KO keeps the loser down for KoTime, then both are healed and put back on their marks (rounds: phase D).
 ]]
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -11,6 +15,8 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Arena = require(script.Parent:WaitForChild("Arena"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
+local Combat = require(script.Parent:WaitForChild("Combat"))
+local Sparring = require(script.Parent:WaitForChild("Sparring"))
 
 Players.CharacterAutoLoads = false
 workspace.Gravity = DuelConfig.Move.Gravity
@@ -29,7 +35,7 @@ local Net = Instance.new("RemoteEvent")
 Net.Name = "Net"
 Net.Parent = RS.Duels
 
-local slots = {} -- [1] = player, [2] = player
+local slots = {} -- [1] = player, [2] = player, or a partner record { Partner = true, Character = model, Owner = player }
 local queue = {} -- players waiting for a slot, in order: { player = p, fighter = n }
 local lastPick = {}
 
@@ -63,8 +69,43 @@ local function enter(player, slot, fighter)
 	slots[slot] = player
 	player:SetAttribute("Slot", slot)
 	player:SetAttribute("Fighter", fighter)
-	Rig.Spawn(player, slot, fighter)
+	Combat.Setup(Rig.Spawn(player, slot, fighter))
 	Net:FireClient(player, "Entered", slot)
+end
+
+local function partnerSlot()
+	for i = 1, 2 do
+		if slots[i] and slots[i].Partner then
+			return i
+		end
+	end
+	return nil
+end
+
+local function removePartner()
+	local i = partnerSlot()
+	if i then
+		local m = slots[i].Character
+		Sparring.Free(m)
+		Combat.Free(m)
+		m:Destroy()
+		slots[i] = nil
+	end
+end
+
+local function addPartner(owner, mine)
+	local slot = freeSlot()
+	if not slot then
+		return
+	end
+	-- a different fighter from yours, picked at random
+	local n = math.random(1, #DuelConfig.Roster - 1)
+	if n >= mine then
+		n += 1
+	end
+	local m = Rig.SpawnPartner(slot, n)
+	Combat.Setup(m)
+	slots[slot] = { Partner = true, Character = m, Owner = owner }
 end
 
 local function fillFromQueue()
@@ -79,6 +120,10 @@ end
 local function leave(player)
 	unqueue(player)
 	local slot = slotOf(player)
+	local pi = partnerSlot()
+	if pi and slots[pi].Owner == player then
+		removePartner() -- training is over when its player leaves
+	end
 	if slot then
 		slots[slot] = nil
 		if player.Character then
@@ -108,6 +153,10 @@ function Handlers.Pick(player, n)
 	end
 	unqueue(player)
 	slot = freeSlot()
+	if not slot and partnerSlot() then
+		removePartner() -- a real opponent beats a sparring partner
+		slot = freeSlot()
+	end
 	if slot then
 		enter(player, slot, n)
 	else
@@ -121,12 +170,88 @@ function Handlers.Leave(player)
 	leave(player)
 end
 
+function Handlers.Train(player, n)
+	if type(n) ~= "number" or n ~= math.floor(n) or not DuelConfig.Roster[n] then
+		return
+	end
+	Handlers.Pick(player, n)
+	if slotOf(player) and not partnerSlot() then
+		addPartner(player, n)
+	end
+end
+
+local function myBody(player)
+	if not slotOf(player) then
+		return nil
+	end
+	return player.Character
+end
+
+function Handlers.Attack(player, face)
+	local m = myBody(player)
+	if m then
+		Combat.Attack(m, face)
+	end
+end
+
+function Handlers.Block(player, on)
+	local m = myBody(player)
+	if m then
+		Combat.Block(m, on)
+	end
+end
+
+function Handlers.Dodge(player, dir)
+	local m = myBody(player)
+	if m then
+		Combat.Dodge(m, dir)
+	end
+end
+
 Net.OnServerEvent:Connect(function(player, msg, ...)
 	local h = type(msg) == "string" and Handlers[msg]
 	if h then
 		h(player, ...)
 	end
 end)
+
+local function bodyIn(slot)
+	local o = slots[slot]
+	local m = o and o.Character
+	return m and m.Parent and m or nil
+end
+
+Combat.Init(Net, {
+	Opponent = function(model)
+		for i = 1, 2 do
+			local m = bodyIn(i)
+			if m and m ~= model then
+				return m
+			end
+		end
+		return nil
+	end,
+	PlayerOf = function(model)
+		for i = 1, 2 do
+			local o = slots[i]
+			if o and not o.Partner and o.Character == model then
+				return o
+			end
+		end
+		return nil
+	end,
+	Ko = function(loser, winner)
+		task.delay(DuelConfig.Combat.KoTime, function()
+			for i = 1, 2 do
+				local m = bodyIn(i)
+				if m and (m == loser or m == winner) then
+					Combat.Setup(m)
+					Rig.Reset(m, i)
+				end
+			end
+		end)
+	end,
+})
 
 Players.PlayerAdded:Connect(function(player)
 	player:SetAttribute("Slot", 0)
@@ -141,7 +266,12 @@ end
 
 -- keep bodies honest: on the plane, inside the walls, never lost below the stage
 local A = DuelConfig.Arena
-RunService.Heartbeat:Connect(function()
+RunService.Heartbeat:Connect(function(dt)
+	Combat.Step()
+	local pi = partnerSlot()
+	if pi then
+		Sparring.Step(slots[pi].Character, bodyIn(3 - pi), dt)
+	end
 	for slot = 1, 2 do
 		local p = slots[slot]
 		local char = p and p.Character

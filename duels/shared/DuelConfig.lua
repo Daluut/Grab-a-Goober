@@ -57,6 +57,45 @@ function DuelConfig.RootHeight()
 	return DuelConfig.Move.HipHeight + DuelConfig.Move.RootSize.Y / 2
 end
 
+-- Combat (phase B). The server decides every hit; clients only ask ("Attack", "Block", "Dodge") and draw.
+-- Attack timings line up with the sheets' strike row: 2 wind-up frames, the impact frame, 3 recovery frames.
+DuelConfig.Combat = {
+	MaxHealth = 100,
+	Attack = {
+		Damage = 8,
+		Startup = 0.125, -- wind-up before the hit can land (attack frames 1-2)
+		Active = 0.07, -- the impact frame: the hit lands in this window
+		Recovery = 0.2, -- follow-through: can't act again until it ends
+		Reach = 3.6, -- studs in front of the attacker's centre
+		Height = 3.6, -- how far above or below the attacker the opponent can be and still be hit
+		HitStun = 0.34, -- the victim can't act for this long
+		Knock = 9, -- knockback speed, studs/s
+		KoKnock = 16, -- the finishing hit sends them flying
+	},
+	Block = {
+		Chip = 0.2, -- blocked hits still do this share of the damage
+		Stun = 0.16,
+		Push = 5,
+	},
+	Dodge = {
+		Time = 0.28, -- the whole dash
+		Invuln = 0.24, -- attacks pass through for this long
+		Speed = 26,
+		Cooldown = 0.75, -- from the start of one dodge to the next
+	},
+	KoTime = 3.2, -- the loser stays down this long, then both are set back up (round flow arrives in phase D)
+	VictoryDelay = 0.6, -- the winner celebrates this long after the KO
+	Lag = 0.25, -- how old a client's timestamp may be (network delay) before the server uses its own time
+}
+function DuelConfig.AttackTime()
+	local A = DuelConfig.Combat.Attack
+	return A.Startup + A.Active + A.Recovery
+end
+-- one clock every machine agrees on, for when actions started
+function DuelConfig.Now()
+	return workspace:GetServerTimeNow()
+end
+
 -- Camera: fixed side view showing the whole stage, the floor 22 % up from the bottom of the screen.
 DuelConfig.Camera = {
 	ViewHeight = 24.3, -- studs visible top to bottom (243 art pixels: classic 16-bit height)

@@ -5,6 +5,8 @@
 
 	Rig.Spawn(player, slot, fighter) -> model   (slot 1 stands left facing right, slot 2 right facing left;
 	fighter = DuelConfig.Roster index, which drawing the clients show)
+	Rig.SpawnPartner(slot, fighter) -> model    the server-run TRAINING partner
+	Rig.Reset(model, slot)                      back on its mark
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local PhysicsService = game:GetService("PhysicsService")
@@ -21,14 +23,11 @@ function Rig.Init()
 	end)
 end
 
-function Rig.Spawn(player, slot, fighter)
+local function build(name, slot, fighter)
 	local M = DuelConfig.Move
 	local x = DuelConfig.Arena.Spawns[slot] or 0
-	if player.Character then
-		player.Character:Destroy()
-	end
 	local model = Instance.new("Model")
-	model.Name = player.Name
+	model.Name = name
 	local root = Instance.new("Part")
 	root.Name = "HumanoidRootPart"
 	root.Size = M.RootSize
@@ -60,6 +59,14 @@ function Rig.Spawn(player, slot, fighter)
 	model:SetAttribute("Slot", slot)
 	model:SetAttribute("FighterId", fighter or 1)
 	model:SetAttribute("Face", slot == 2 and -1 or 1)
+	return model, root
+end
+
+function Rig.Spawn(player, slot, fighter)
+	if player.Character then
+		player.Character:Destroy()
+	end
+	local model, root = build(player.Name, slot, fighter)
 	model:SetAttribute("UserId", player.UserId)
 	model.Parent = workspace
 	player.Character = model
@@ -67,6 +74,28 @@ function Rig.Spawn(player, slot, fighter)
 		root:SetNetworkOwner(player) -- the owner simulates its own movement: no input lag
 	end)
 	return model
+end
+
+-- the TRAINING partner: the same body, run by the server
+function Rig.SpawnPartner(slot, fighter)
+	local model, root = build("Sparring Partner", slot, fighter)
+	model:SetAttribute("UserId", 0)
+	model:SetAttribute("Partner", true)
+	model.Parent = workspace
+	pcall(function()
+		root:SetNetworkOwner(nil)
+	end)
+	return model
+end
+
+-- back on the starting mark, standing still
+function Rig.Reset(model, slot)
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if root then
+		root.CFrame = CFrame.new(DuelConfig.Arena.Spawns[slot] or 0, DuelConfig.Arena.FloorY + DuelConfig.RootHeight(), 0)
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
+	model:SetAttribute("Face", slot == 2 and -1 or 1)
 end
 
 return Rig

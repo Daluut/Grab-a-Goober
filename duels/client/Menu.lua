@@ -19,6 +19,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local CombatHud = require(script.Parent:WaitForChild("CombatHud"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local MainMenu = require(script.Parent:WaitForChild("MainMenu"))
 local CharacterSelect = require(script.Parent:WaitForChild("CharacterSelect"))
@@ -122,6 +123,7 @@ local function buildGame()
 	b.Activated:Connect(function()
 		Menu.ToHome()
 	end)
+	CombatHud.Build(hud)
 	return hud
 end
 
@@ -187,6 +189,8 @@ function Menu.Picked(n, intent)
 	Menu.Chosen = n
 	if intent == "fight" then
 		net:FireServer("Pick", n)
+	elseif intent == "train" then
+		net:FireServer("Train", n)
 	else
 		Menu.Go("Main")
 	end

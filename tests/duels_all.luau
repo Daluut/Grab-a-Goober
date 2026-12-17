@@ -1433,6 +1433,45 @@ function DuelConfig.RootHeight()
 	return DuelConfig.Move.HipHeight + DuelConfig.Move.RootSize.Y / 2
 end
 
+-- Combat (phase B). The server decides every hit; clients only ask ("Attack", "Block", "Dodge") and draw.
+-- Attack timings line up with the sheets' strike row: 2 wind-up frames, the impact frame, 3 recovery frames.
+DuelConfig.Combat = {
+	MaxHealth = 100,
+	Attack = {
+		Damage = 8,
+		Startup = 0.125, -- wind-up before the hit can land (attack frames 1-2)
+		Active = 0.07, -- the impact frame: the hit lands in this window
+		Recovery = 0.2, -- follow-through: can't act again until it ends
+		Reach = 3.6, -- studs in front of the attacker's centre
+		Height = 3.6, -- how far above or below the attacker the opponent can be and still be hit
+		HitStun = 0.34, -- the victim can't act for this long
+		Knock = 9, -- knockback speed, studs/s
+		KoKnock = 16, -- the finishing hit sends them flying
+	},
+	Block = {
+		Chip = 0.2, -- blocked hits still do this share of the damage
+		Stun = 0.16,
+		Push = 5,
+	},
+	Dodge = {
+		Time = 0.28, -- the whole dash
+		Invuln = 0.24, -- attacks pass through for this long
+		Speed = 26,
+		Cooldown = 0.75, -- from the start of one dodge to the next
+	},
+	KoTime = 3.2, -- the loser stays down this long, then both are set back up (round flow arrives in phase D)
+	VictoryDelay = 0.6, -- the winner celebrates this long after the KO
+	Lag = 0.25, -- how old a client's timestamp may be (network delay) before the server uses its own time
+}
+function DuelConfig.AttackTime()
+	local A = DuelConfig.Combat.Attack
+	return A.Startup + A.Active + A.Recovery
+end
+-- one clock every machine agrees on, for when actions started
+function DuelConfig.Now()
+	return workspace:GetServerTimeNow()
+end
+
 -- Camera: fixed side view showing the whole stage, the floor 22 % up from the bottom of the screen.
 DuelConfig.Camera = {
 	ViewHeight = 24.3, -- studs visible top to bottom (243 art pixels: classic 16-bit height)
@@ -1948,12 +1987,239 @@ end
 
 return Arena
 ]==],
+["Combat"] = [==[--[[
+	COMBAT  (ServerScriptService.Duels.Combat)   phase B: attack, block, dodge, damage
+	The server decides everything: a client only asks, with Net "Attack" (face), "Block" (on) and "Dodge" (dir).
+	Each request is checked (alive, not stunned, not mid-action, cooldowns, argument types) before it happens,
+	and the hit itself is tested here at the impact frame against where the bodies are on the server.
+
+	What every client sees is written on the fighter's model:
+	  Health     0 .. MaxHealth
+	  Action     "" | "attack" | "block" | "dodge" | "hurt" | "ko" | "victory"
+	  ActionAt   DuelConfig.Now() when it started (animations play from this, so every screen agrees)
+	  Face       1 right / -1 left (the way the action points)
+	  ActionDir  dodge direction
+	Knockback is sent to the victim's own machine (Net "Knock", vx, vy, stun), which owns its body's physics.
+	A fighter with no player (the training partner) is pushed here instead.
+
+	Combat.Init(net, hooks)   hooks.Opponent(model) -> model?, hooks.PlayerOf(model) -> player?,
+	                          hooks.Ko(loser, winner) (the server resets the pair after KoTime)
+	Combat.Setup(model)       full health, no action
+	Combat.Attack(model, face) / Combat.Block(model, on) / Combat.Dodge(model, dir)   -> true if it happened
+	Combat.Busy(model) -> bool   Combat.Free(model) -> forget a model
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+
+local Combat = {}
+local C = DuelConfig.Combat
+local net, hooks
+local state = {} -- [model] = { Busy = t, NextDodge = t, Invuln = t, Push = { vx, until } }
+
+local function st(model)
+	local s = state[model]
+	if not s then
+		s = { Busy = 0, NextDodge = 0, Invuln = 0 }
+		state[model] = s
+	end
+	return s
+end
+
+local function setAction(model, action, face, dir)
+	model:SetAttribute("Action", action)
+	model:SetAttribute("ActionAt", DuelConfig.Now())
+	if face then
+		model:SetAttribute("Face", face)
+	end
+	if dir then
+		model:SetAttribute("ActionDir", dir)
+	end
+end
+
+local function alive(model)
+	return model.Parent ~= nil and (model:GetAttribute("Health") or 0) > 0 and model:GetAttribute("Action") ~= "ko"
+end
+
+local function rootOf(model)
+	return model:FindFirstChild("HumanoidRootPart")
+end
+
+function Combat.Init(remote, h)
+	net, hooks = remote, h
+end
+
+function Combat.Setup(model)
+	state[model] = nil
+	model:SetAttribute("Health", C.MaxHealth)
+	model:SetAttribute("MaxHealth", C.MaxHealth)
+	setAction(model, "")
+end
+
+function Combat.Free(model)
+	state[model] = nil
+end
+
+function Combat.Busy(model)
+	return os.clock() < st(model).Busy or not alive(model)
+end
+
+-- push a body: its owner's machine moves it (no lag for them); the server moves player-less bodies itself
+local function knock(model, vx, vy, stun)
+	local p = hooks.PlayerOf(model)
+	if p then
+		net:FireClient(p, "Knock", vx, vy, stun)
+	else
+		st(model).Push = { vx, os.clock() + stun }
+		local root = rootOf(model)
+		if root then
+			root.AssemblyLinearVelocity = Vector3.new(vx, vy, 0)
+		end
+	end
+end
+
+-- a training partner's current push, if any (its brain moves it with this instead of walking)
+function Combat.Push(model)
+	local p = st(model).Push
+	if p and os.clock() < p[2] then
+		return p[1]
+	end
+	return nil
+end
+
+local function hit(attacker, face, startedAt)
+	if attacker:GetAttribute("Action") ~= "attack" or attacker:GetAttribute("ActionAt") ~= startedAt or not alive(attacker) then
+		return -- interrupted (hit out of it, KO'd, left)
+	end
+	local victim = hooks.Opponent(attacker)
+	local ra, rv = rootOf(attacker), victim and rootOf(victim)
+	if not (ra and rv) or not alive(victim) then
+		return
+	end
+	local A = C.Attack
+	local dx = (rv.Position.X - ra.Position.X) * face
+	if dx < -0.6 or dx > A.Reach or math.abs(rv.Position.Y - ra.Position.Y) > A.Height then
+		return -- whiffed
+	end
+	local vs = st(victim)
+	if os.clock() < vs.Invuln then
+		return -- dodged through it
+	end
+	local now = os.clock()
+	local hp = victim:GetAttribute("Health") or C.MaxHealth
+	-- blocking works facing the attacker (a block held with your back turned does nothing)
+	if victim:GetAttribute("Action") == "block" and (victim:GetAttribute("Face") or 1) ~= face then
+		hp = math.max(hp - math.max(1, math.floor(A.Damage * C.Block.Chip + 0.5)), 0)
+		victim:SetAttribute("Health", hp)
+		victim:SetAttribute("BlockedAt", DuelConfig.Now()) -- clients flash the guard
+		vs.Busy = now + C.Block.Stun
+		if hp > 0 then
+			knock(victim, face * C.Block.Push, 0, C.Block.Stun)
+			return
+		end
+	else
+		hp = math.max(hp - A.Damage, 0)
+		victim:SetAttribute("Health", hp)
+	end
+	victim:SetAttribute("HitAt", DuelConfig.Now())
+	if hp <= 0 then
+		setAction(victim, "ko", -face)
+		vs.Busy = math.huge
+		knock(victim, face * A.KoKnock, 22, 0.5)
+		local winner = attacker
+		task.delay(C.VictoryDelay, function()
+			if winner.Parent and alive(winner) then
+				setAction(winner, "victory")
+				st(winner).Busy = math.huge
+			end
+		end)
+		hooks.Ko(victim, winner)
+	else
+		setAction(victim, "hurt", -face)
+		vs.Busy = now + A.HitStun
+		knock(victim, face * A.Knock, 0, A.HitStun)
+	end
+end
+
+function Combat.Attack(model, face)
+	if face ~= 1 and face ~= -1 then
+		return false
+	end
+	if Combat.Busy(model) then
+		return false
+	end
+	local s = st(model)
+	s.Busy = os.clock() + DuelConfig.AttackTime()
+	setAction(model, "attack", face)
+	local startedAt = model:GetAttribute("ActionAt")
+	task.delay(C.Attack.Startup, hit, model, face, startedAt)
+	return true
+end
+
+function Combat.Block(model, on)
+	if type(on) ~= "boolean" then
+		return false
+	end
+	if not on then
+		if model:GetAttribute("Action") == "block" then
+			setAction(model, "")
+		end
+		return true
+	end
+	if Combat.Busy(model) or model:GetAttribute("Action") == "block" then
+		return false
+	end
+	-- block toward the opponent
+	local opp = hooks.Opponent(model)
+	local ra, ro = rootOf(model), opp and rootOf(opp)
+	local face = (ra and ro) and (ro.Position.X >= ra.Position.X and 1 or -1) or model:GetAttribute("Face") or 1
+	setAction(model, "block", face)
+	return true
+end
+
+function Combat.Dodge(model, dir)
+	if dir ~= 1 and dir ~= -1 then
+		return false
+	end
+	local s = st(model)
+	local now = os.clock()
+	if Combat.Busy(model) or now < s.NextDodge then
+		return false
+	end
+	local D = C.Dodge
+	s.NextDodge = now + D.Cooldown
+	s.Invuln = now + D.Invuln
+	s.Busy = now + D.Time
+	setAction(model, "dodge", nil, dir)
+	return true
+end
+
+-- the Action attribute of a finished timed action is cleared, so late joiners and the HUD see the truth
+function Combat.Step()
+	local now = os.clock()
+	for model, s in pairs(state) do
+		if not model.Parent then
+			state[model] = nil
+		else
+			local a = model:GetAttribute("Action")
+			if (a == "attack" or a == "dodge" or a == "hurt") and now >= s.Busy then
+				setAction(model, "")
+			end
+		end
+	end
+end
+
+return Combat
+]==],
 ["Main.server"] = [==[--[[
 	ANIME DUELS: server  (ServerScriptService.Duels.Main)
 	Builds the stage and keeps every body on the 2D plane and inside the arena.
 	Players arrive on the home screen with no body. Picking a fighter (Net "Pick", n) puts them in a free slot
 	(slot 1 left, slot 2 right) as that fighter; with both slots taken they queue and step in when one frees.
 	Net "Leave" takes them back out (home menu). Server -> client: "Queued" (waiting), "Entered" (slot).
+	Net "Train", n: like Pick, and a CPU sparring partner takes the other slot if it is free (a real player
+	who picks later takes the partner's place).
+	Combat (phase B): Net "Attack" face, "Block" on, "Dodge" dir -> Combat checks and resolves them.
+	A KO keeps the loser down for KoTime, then both are healed and put back on their marks (rounds: phase D).
 ]]
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -1961,6 +2227,8 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Arena = require(script.Parent:WaitForChild("Arena"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
+local Combat = require(script.Parent:WaitForChild("Combat"))
+local Sparring = require(script.Parent:WaitForChild("Sparring"))
 
 Players.CharacterAutoLoads = false
 workspace.Gravity = DuelConfig.Move.Gravity
@@ -1979,7 +2247,7 @@ local Net = Instance.new("RemoteEvent")
 Net.Name = "Net"
 Net.Parent = RS.Duels
 
-local slots = {} -- [1] = player, [2] = player
+local slots = {} -- [1] = player, [2] = player, or a partner record { Partner = true, Character = model, Owner = player }
 local queue = {} -- players waiting for a slot, in order: { player = p, fighter = n }
 local lastPick = {}
 
@@ -2013,8 +2281,43 @@ local function enter(player, slot, fighter)
 	slots[slot] = player
 	player:SetAttribute("Slot", slot)
 	player:SetAttribute("Fighter", fighter)
-	Rig.Spawn(player, slot, fighter)
+	Combat.Setup(Rig.Spawn(player, slot, fighter))
 	Net:FireClient(player, "Entered", slot)
+end
+
+local function partnerSlot()
+	for i = 1, 2 do
+		if slots[i] and slots[i].Partner then
+			return i
+		end
+	end
+	return nil
+end
+
+local function removePartner()
+	local i = partnerSlot()
+	if i then
+		local m = slots[i].Character
+		Sparring.Free(m)
+		Combat.Free(m)
+		m:Destroy()
+		slots[i] = nil
+	end
+end
+
+local function addPartner(owner, mine)
+	local slot = freeSlot()
+	if not slot then
+		return
+	end
+	-- a different fighter from yours, picked at random
+	local n = math.random(1, #DuelConfig.Roster - 1)
+	if n >= mine then
+		n += 1
+	end
+	local m = Rig.SpawnPartner(slot, n)
+	Combat.Setup(m)
+	slots[slot] = { Partner = true, Character = m, Owner = owner }
 end
 
 local function fillFromQueue()
@@ -2029,6 +2332,10 @@ end
 local function leave(player)
 	unqueue(player)
 	local slot = slotOf(player)
+	local pi = partnerSlot()
+	if pi and slots[pi].Owner == player then
+		removePartner() -- training is over when its player leaves
+	end
 	if slot then
 		slots[slot] = nil
 		if player.Character then
@@ -2058,6 +2365,10 @@ function Handlers.Pick(player, n)
 	end
 	unqueue(player)
 	slot = freeSlot()
+	if not slot and partnerSlot() then
+		removePartner() -- a real opponent beats a sparring partner
+		slot = freeSlot()
+	end
 	if slot then
 		enter(player, slot, n)
 	else
@@ -2071,12 +2382,88 @@ function Handlers.Leave(player)
 	leave(player)
 end
 
+function Handlers.Train(player, n)
+	if type(n) ~= "number" or n ~= math.floor(n) or not DuelConfig.Roster[n] then
+		return
+	end
+	Handlers.Pick(player, n)
+	if slotOf(player) and not partnerSlot() then
+		addPartner(player, n)
+	end
+end
+
+local function myBody(player)
+	if not slotOf(player) then
+		return nil
+	end
+	return player.Character
+end
+
+function Handlers.Attack(player, face)
+	local m = myBody(player)
+	if m then
+		Combat.Attack(m, face)
+	end
+end
+
+function Handlers.Block(player, on)
+	local m = myBody(player)
+	if m then
+		Combat.Block(m, on)
+	end
+end
+
+function Handlers.Dodge(player, dir)
+	local m = myBody(player)
+	if m then
+		Combat.Dodge(m, dir)
+	end
+end
+
 Net.OnServerEvent:Connect(function(player, msg, ...)
 	local h = type(msg) == "string" and Handlers[msg]
 	if h then
 		h(player, ...)
 	end
 end)
+
+local function bodyIn(slot)
+	local o = slots[slot]
+	local m = o and o.Character
+	return m and m.Parent and m or nil
+end
+
+Combat.Init(Net, {
+	Opponent = function(model)
+		for i = 1, 2 do
+			local m = bodyIn(i)
+			if m and m ~= model then
+				return m
+			end
+		end
+		return nil
+	end,
+	PlayerOf = function(model)
+		for i = 1, 2 do
+			local o = slots[i]
+			if o and not o.Partner and o.Character == model then
+				return o
+			end
+		end
+		return nil
+	end,
+	Ko = function(loser, winner)
+		task.delay(DuelConfig.Combat.KoTime, function()
+			for i = 1, 2 do
+				local m = bodyIn(i)
+				if m and (m == loser or m == winner) then
+					Combat.Setup(m)
+					Rig.Reset(m, i)
+				end
+			end
+		end)
+	end,
+})
 
 Players.PlayerAdded:Connect(function(player)
 	player:SetAttribute("Slot", 0)
@@ -2091,7 +2478,12 @@ end
 
 -- keep bodies honest: on the plane, inside the walls, never lost below the stage
 local A = DuelConfig.Arena
-RunService.Heartbeat:Connect(function()
+RunService.Heartbeat:Connect(function(dt)
+	Combat.Step()
+	local pi = partnerSlot()
+	if pi then
+		Sparring.Step(slots[pi].Character, bodyIn(3 - pi), dt)
+	end
 	for slot = 1, 2 do
 		local p = slots[slot]
 		local char = p and p.Character
@@ -2115,6 +2507,8 @@ end)
 
 	Rig.Spawn(player, slot, fighter) -> model   (slot 1 stands left facing right, slot 2 right facing left;
 	fighter = DuelConfig.Roster index, which drawing the clients show)
+	Rig.SpawnPartner(slot, fighter) -> model    the server-run TRAINING partner
+	Rig.Reset(model, slot)                      back on its mark
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local PhysicsService = game:GetService("PhysicsService")
@@ -2131,14 +2525,11 @@ function Rig.Init()
 	end)
 end
 
-function Rig.Spawn(player, slot, fighter)
+local function build(name, slot, fighter)
 	local M = DuelConfig.Move
 	local x = DuelConfig.Arena.Spawns[slot] or 0
-	if player.Character then
-		player.Character:Destroy()
-	end
 	local model = Instance.new("Model")
-	model.Name = player.Name
+	model.Name = name
 	local root = Instance.new("Part")
 	root.Name = "HumanoidRootPart"
 	root.Size = M.RootSize
@@ -2170,6 +2561,14 @@ function Rig.Spawn(player, slot, fighter)
 	model:SetAttribute("Slot", slot)
 	model:SetAttribute("FighterId", fighter or 1)
 	model:SetAttribute("Face", slot == 2 and -1 or 1)
+	return model, root
+end
+
+function Rig.Spawn(player, slot, fighter)
+	if player.Character then
+		player.Character:Destroy()
+	end
+	local model, root = build(player.Name, slot, fighter)
 	model:SetAttribute("UserId", player.UserId)
 	model.Parent = workspace
 	player.Character = model
@@ -2179,7 +2578,129 @@ function Rig.Spawn(player, slot, fighter)
 	return model
 end
 
+-- the TRAINING partner: the same body, run by the server
+function Rig.SpawnPartner(slot, fighter)
+	local model, root = build("Sparring Partner", slot, fighter)
+	model:SetAttribute("UserId", 0)
+	model:SetAttribute("Partner", true)
+	model.Parent = workspace
+	pcall(function()
+		root:SetNetworkOwner(nil)
+	end)
+	return model
+end
+
+-- back on the starting mark, standing still
+function Rig.Reset(model, slot)
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if root then
+		root.CFrame = CFrame.new(DuelConfig.Arena.Spawns[slot] or 0, DuelConfig.Arena.FloorY + DuelConfig.RootHeight(), 0)
+		root.AssemblyLinearVelocity = Vector3.zero
+	end
+	model:SetAttribute("Face", slot == 2 and -1 or 1)
+end
+
 return Rig
+]==],
+["Sparring"] = [==[--[[
+	SPARRING  (ServerScriptService.Duels.Sparring)   the TRAINING partner
+	A CPU fighter for practising alone. It goes through the same Combat rules as a player (same requests,
+	same checks), so whatever works on it works on a person. It walks in, swings when you are in reach,
+	sometimes blocks when you swing, sometimes dodges back, and gets back up after a KO like anyone else.
+	A real player who picks a fighter while it holds a slot takes its place.
+
+	Sparring.Step(model, opponent, dt)   every Heartbeat while it is in the arena
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Combat = require(script.Parent:WaitForChild("Combat"))
+
+local Sparring = {}
+local brain = {} -- [model] = { NextSwing, BlockUntil, Think }
+local rng = Random.new()
+
+function Sparring.Step(model, opponent, dt)
+	local root = model:FindFirstChild("HumanoidRootPart")
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	if not (root and hum) then
+		return
+	end
+	local b = brain[model]
+	if not b then
+		b = { NextSwing = os.clock() + 1, BlockUntil = 0, Think = 0 }
+		brain[model] = b
+	end
+	local now = os.clock()
+	local push = Combat.Push(model)
+	local function drive(vx)
+		local v = root.AssemblyLinearVelocity
+		hum.WalkSpeed = math.max(math.abs(vx), 0.01)
+		hum:Move(Vector3.new(vx > 0 and 1 or -1, 0, 0), false)
+		root.AssemblyLinearVelocity = Vector3.new(vx, v.Y, 0)
+	end
+	if push then
+		drive(push)
+		return
+	end
+	if model:GetAttribute("Action") == "dodge" then
+		drive((model:GetAttribute("ActionDir") or 1) * DuelConfig.Combat.Dodge.Speed)
+		return
+	end
+	hum.WalkSpeed = DuelConfig.Move.WalkSpeed
+	local oroot = opponent and opponent:FindFirstChild("HumanoidRootPart")
+	if not oroot or (opponent:GetAttribute("Health") or 0) <= 0 then
+		hum:Move(Vector3.zero, false)
+		if model:GetAttribute("Action") == "block" then
+			Combat.Block(model, false)
+		end
+		return
+	end
+	local dx = oroot.Position.X - root.Position.X
+	local face = dx >= 0 and 1 or -1
+	local dist = math.abs(dx)
+	local A = DuelConfig.Combat.Attack
+	-- holding a block: keep it a moment, then let go
+	if model:GetAttribute("Action") == "block" then
+		hum:Move(Vector3.zero, false)
+		if now >= b.BlockUntil then
+			Combat.Block(model, false)
+		end
+		return
+	end
+	if Combat.Busy(model) then
+		hum:Move(Vector3.zero, false)
+		return
+	end
+	-- react to a swing in reach: block or slip back, not every time
+	if opponent:GetAttribute("Action") == "attack" and dist < A.Reach + 1 and now >= b.Think then
+		b.Think = now + 0.5
+		local roll = rng:NextNumber()
+		if roll < 0.4 then
+			b.BlockUntil = now + 0.45
+			Combat.Block(model, true)
+			return
+		elseif roll < 0.55 then
+			Combat.Dodge(model, -face)
+			return
+		end
+	end
+	if dist > A.Reach * 0.8 then
+		hum:Move(Vector3.new(face, 0, 0), false)
+	else
+		hum:Move(Vector3.zero, false)
+		if now >= b.NextSwing then
+			b.NextSwing = now + rng:NextNumber(0.7, 1.5)
+			Combat.Attack(model, face)
+		end
+	end
+	model:SetAttribute("Face", face)
+end
+
+function Sparring.Free(model)
+	brain[model] = nil
+end
+
+return Sparring
 ]==]
 }
 DUEL_CLIENT = {
@@ -2768,6 +3289,129 @@ end
 
 return CharacterSelect
 ]==],
+["CombatHud"] = [==[--[[
+	COMBAT HUD  (StarterPlayerScripts.Duels.CombatHud)   phase B
+	Health bars for both slots (name, fighter, a bar that drains with a trailing white chunk), the K.O. banner,
+	a TRAINING tag when the opponent is the sparring partner, and the combat keys along the bottom.
+	The full fight HUD (round pips, timer, countdown, results) is phase E.
+
+	CombatHud.Build(hud)   once, into the in-game ScreenGui
+	CombatHud.Step(now)    every frame
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+
+local CombatHud = {}
+local C = DuelConfig.Ui
+local bars = {}
+local ko, tag
+
+local function bodyIn(slot)
+	for _, m in ipairs(workspace:GetChildren()) do
+		if m:IsA("Model") and m:GetAttribute("Fighter") and m:GetAttribute("Slot") == slot then
+			return m
+		end
+	end
+	return nil
+end
+
+function CombatHud.Build(hud)
+	bars = {}
+	for slot = 1, 2 do
+		local right = slot == 2
+		local box = Kit.make("Frame", {
+			Name = "Health" .. slot,
+			BackgroundTransparency = 1,
+			AnchorPoint = Vector2.new(right and 1 or 0, 0),
+			Position = right and UDim2.new(1, -136, 0, 10) or UDim2.new(0, 12, 0, 10),
+			Size = UDim2.new(0.3, 0, 0, 44),
+		}, hud)
+		local name = Kit.text(box, {
+			Name = "FighterName",
+			Text = "",
+			TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left,
+			Size = UDim2.new(1, 0, 0, 14),
+		})
+		local frame = Kit.make("Frame", { Name = "Bar", BackgroundColor3 = C.Ink, Position = UDim2.new(0, 0, 0, 20), Size = UDim2.new(1, 0, 0, 20) }, box)
+		Kit.make("UIStroke", { Color = C.Paper, Thickness = 2 }, frame)
+		local anchor = Vector2.new(right and 1 or 0, 0)
+		local pos = UDim2.fromScale(right and 1 or 0, 0)
+		local drain = Kit.make("Frame", { Name = "Drain", BorderSizePixel = 0, BackgroundColor3 = C.Paper, AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(1, 1) }, frame)
+		local fill = Kit.make("Frame", { Name = "Fill", BorderSizePixel = 0, BackgroundColor3 = C.Gold, AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(1, 1) }, frame)
+		Kit.make("Frame", { Name = "Shine", BorderSizePixel = 0, BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.7, Size = UDim2.new(1, 0, 0, 4) }, fill)
+		bars[slot] = { Box = box, Name = name, Fill = fill, Drain = drain, Shown = 1, Trail = 1 }
+	end
+	ko = Kit.text(hud, {
+		Name = "KO",
+		Text = "K.O.",
+		Visible = false,
+		TextColor3 = C.Red,
+		TextStrokeColor3 = C.Ink,
+		TextStrokeTransparency = 0,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.38),
+		Size = UDim2.fromScale(0.5, 0.14),
+	})
+	tag = Kit.text(hud, {
+		Name = "TrainingTag",
+		Text = "TRAINING  /  CPU PARTNER",
+		Visible = false,
+		TextColor3 = C.Cyan,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 16),
+		Size = UDim2.new(0.3, 0, 0, 14),
+	})
+	Kit.text(hud, {
+		Name = "Keys",
+		Text = "A D MOVE   SPACE JUMP   J ATTACK   K BLOCK   L DODGE   M MENU",
+		TextColor3 = C.Paper,
+		TextTransparency = 0.25,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -10),
+		Size = UDim2.new(0.6, 0, 0, 12),
+	})
+end
+
+function CombatHud.Step(now, dt)
+	local anyKo = false
+	local partner = false
+	for slot, b in pairs(bars) do
+		local m = bodyIn(slot)
+		b.Box.Visible = m ~= nil
+		if m then
+			local max = m:GetAttribute("MaxHealth") or DuelConfig.Combat.MaxHealth
+			local k = math.clamp((m:GetAttribute("Health") or max) / max, 0, 1)
+			local r = DuelConfig.Roster[m:GetAttribute("FighterId") or 1]
+			b.Name.Text = (r and r.Name or "?") .. (m:GetAttribute("Partner") and "  CPU" or "")
+			b.Name.TextColor3 = r and r.Accent or C.Paper
+			-- the bar snaps down; the white chunk behind it follows after a beat
+			b.Shown = k
+			if k >= b.Trail then
+				b.Trail = k
+			else
+				b.Trail = math.max(k, b.Trail - (dt or 1 / 60) * 0.6)
+			end
+			b.Fill.Size = UDim2.fromScale(b.Shown, 1)
+			b.Drain.Size = UDim2.fromScale(b.Trail, 1)
+			b.Fill.BackgroundColor3 = k > 0.5 and C.Gold or (k > 0.25 and Color3.fromRGB(240, 140, 50) or C.Red)
+			if m:GetAttribute("Action") == "ko" then
+				anyKo = true
+			end
+			if m:GetAttribute("Partner") then
+				partner = true
+			end
+		end
+	end
+	if ko then
+		ko.Visible = anyKo
+		ko.Rotation = anyKo and math.sin(now * 20) * 2 or 0
+		tag.Visible = partner
+	end
+end
+
+return CombatHud
+]==],
 ["FighterArt"] = [==[--[[
 	FIGHTER ART  (StarterPlayerScripts.Duels.FighterArt)   - CharacterPortraits + CharacterAnimationController
 	Animated fighter pictures for the menus. They come from the detailed showcase art (assets/duels/showcase.png,
@@ -2933,6 +3577,9 @@ return FighterArt
 	(the user's own drawings, animated by tools/duel_fighters.py).
 	The sprite is snapped to the art-pixel grid so it lines up with the arena's pixels, and its feet sit
 	exactly on the floor row. Fighters face the way they move, and turn to the opponent when they stop.
+	Combat (phase B): the model's Action / ActionAt attributes (set by the server) pick the attack, block,
+	dodge, hurt, knockback + defeat (KO) and victory animations; the attack's impact frame lands exactly when
+	the server tests the hit. A hit flashes the sprite red, a blocked hit flashes it blue.
 
 	local v = FighterView.new(model)
 	v:Update(now, opponentX)   every frame; returns the current state name
@@ -2949,6 +3596,53 @@ local P = DuelConfig.Pixel
 
 local function animDef(ch, name)
 	return ch.Anims[name] or ch.Anims.idle
+end
+
+local CB = DuelConfig.Combat
+-- how long each timed action shows (held ones: block, ko, victory, last until the attribute changes)
+local TIMED = {
+	attack = DuelConfig.AttackTime(),
+	dodge = CB.Dodge.Time,
+	hurt = CB.Attack.HitStun,
+}
+
+-- the attack's frames follow the real timings: wind-up frames over Startup, the impact frame for Active,
+-- the follow-through frames over Recovery
+function FighterView.AttackFrame(def, t)
+	local A = CB.Attack
+	local n, imp = #def.Frames, def.Impact or math.ceil(#def.Frames / 2)
+	local i
+	if t < A.Startup then
+		i = 1 + math.floor(t / A.Startup * (imp - 1))
+	elseif t < A.Startup + A.Active then
+		i = imp
+	else
+		local rest = n - imp
+		i = imp + 1 + math.floor((t - A.Startup - A.Active) / A.Recovery * rest)
+	end
+	return def.Frames[math.clamp(i, 1, n)]
+end
+
+-- the action the model is in right now: anim name and seconds into it, or nil
+function FighterView:Action()
+	local m = self.Model
+	local a = m:GetAttribute("Action")
+	if not a or a == "" then
+		return nil
+	end
+	local age = DuelConfig.Now() - (m:GetAttribute("ActionAt") or 0)
+	if TIMED[a] and age > TIMED[a] then
+		return nil
+	end
+	if a == "ko" then
+		local kb = animDef(self.Char, "knockback")
+		local kbT = #kb.Frames / kb.Fps
+		if age < kbT then
+			return "knockback", age
+		end
+		return "defeat", age - kbT
+	end
+	return a, math.max(age, 0)
 end
 
 -- frame number for an animation t seconds in (loops wrap, one-shots hold their last frame)
@@ -3008,10 +3702,33 @@ function FighterView:Update(now, opponentX)
 	local feetY = pos.Y - DuelConfig.RootHeight()
 	local grounded = Motion.Grounded(feetY, vel.Y)
 	self.State = Motion.State(self.State, grounded, vel.X, vel.Y, now)
-	self.Face = Motion.Facing(pos.X, vel.X, opponentX, self.Face)
 	local st = self.State
-	local def = animDef(self.Char, st.Name)
-	local f = FighterView.FrameAt(def, now - st.Since, false)
+	local act, age = self:Action()
+	local def, f
+	if act then
+		-- in an action: it points where the server says (a dodge keeps the way you faced)
+		if act ~= "dodge" then
+			self.Face = self.Model:GetAttribute("Face") or self.Face
+		end
+		def = animDef(self.Char, act)
+		f = act == "attack" and FighterView.AttackFrame(def, age) or FighterView.FrameAt(def, age, false)
+	else
+		self.Face = Motion.Facing(pos.X, vel.X, opponentX, self.Face)
+		def = animDef(self.Char, st.Name)
+		f = FighterView.FrameAt(def, now - st.Since, false)
+	end
+	self.Action_ = act
+	-- hit flashes
+	local tnow = DuelConfig.Now()
+	local hitAge = tnow - (self.Model:GetAttribute("HitAt") or -math.huge)
+	local blockAge = tnow - (self.Model:GetAttribute("BlockedAt") or -math.huge)
+	if hitAge >= 0 and hitAge < 0.12 then
+		self.Image.ImageColor3 = Color3.fromRGB(255, 110, 110)
+	elseif blockAge >= 0 and blockAge < 0.1 then
+		self.Image.ImageColor3 = Color3.fromRGB(150, 200, 255)
+	else
+		self.Image.ImageColor3 = Color3.new(1, 1, 1)
+	end
 	local i = self.Char.Start + f - 1 + (self.Face < 0 and self.Char.Count or 0) -- mirrored copies follow the originals
 	self.Image.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
 	-- place the frame so its foot row is on the feet, snapped to the art-pixel grid
@@ -3019,7 +3736,7 @@ function FighterView:Update(now, opponentX)
 	local cx = math.floor(pos.X / P + 0.5) * P
 	local cy = math.floor(feetOnFloor / P + 0.5) * P + (Sheet.FrameH / 2 - (Sheet.FrameH - Sheet.FootY)) * P
 	self.Gui.StudsOffsetWorldSpace = Vector3.new(cx - pos.X, cy - pos.Y, 0.6)
-	return st.Name
+	return act or st.Name
 end
 
 function FighterView:Destroy()
@@ -3038,13 +3755,17 @@ return FighterView
 	Input.Move()               -> -1, 0 or 1 (left / none / right; both held = none)
 	Input.JumpHeld()           -> bool
 	Input.TakeJump(window)     -> true once if Jump was pressed within `window` seconds (input buffer)
-	Input.Press(action) / Input.Release(action)   actions: "Left", "Right", "Jump"
+	Input.TakeAttack(window) / Input.TakeDodge(window)   same buffering for the attack and dodge buttons
+	Input.BlockHeld()          -> bool
+	Input.Press(action) / Input.Release(action)   actions: "Left", "Right", "Jump", "Attack", "Block", "Dodge"
+	Keys: A/D or arrows move, Space jump, J / Z / left click attack, K / C block (hold), L / Shift dodge.
+	Gamepad: d-pad move, A jump, X attack, L2 / R1 block, B dodge.
 ]]
 local UIS = game:GetService("UserInputService")
 
 local Input = {}
-local held = { Left = false, Right = false, Jump = false }
-local jumpPressedAt = -math.huge
+local held = { Left = false, Right = false, Jump = false, Attack = false, Block = false, Dodge = false }
+local pressedAt = { Jump = -math.huge, Attack = -math.huge, Dodge = -math.huge }
 
 local KEYS = {
 	[Enum.KeyCode.A] = "Left",
@@ -3052,11 +3773,24 @@ local KEYS = {
 	[Enum.KeyCode.D] = "Right",
 	[Enum.KeyCode.Right] = "Right",
 	[Enum.KeyCode.Space] = "Jump",
+	[Enum.KeyCode.J] = "Attack",
+	[Enum.KeyCode.Z] = "Attack",
+	[Enum.KeyCode.K] = "Block",
+	[Enum.KeyCode.C] = "Block",
+	[Enum.KeyCode.L] = "Dodge",
+	[Enum.KeyCode.LeftShift] = "Dodge",
+	[Enum.KeyCode.DPadLeft] = "Left",
+	[Enum.KeyCode.DPadRight] = "Right",
+	[Enum.KeyCode.ButtonA] = "Jump",
+	[Enum.KeyCode.ButtonX] = "Attack",
+	[Enum.KeyCode.ButtonL2] = "Block",
+	[Enum.KeyCode.ButtonR1] = "Block",
+	[Enum.KeyCode.ButtonB] = "Dodge",
 }
 
 function Input.Press(action)
-	if action == "Jump" and not held.Jump then
-		jumpPressedAt = os.clock()
+	if pressedAt[action] and not held[action] then
+		pressedAt[action] = os.clock()
 	end
 	held[action] = true
 end
@@ -3073,23 +3807,39 @@ function Input.JumpHeld()
 	return held.Jump
 end
 
-function Input.TakeJump(window)
-	if os.clock() - jumpPressedAt <= window then
-		jumpPressedAt = -math.huge
+local function take(action, window)
+	if os.clock() - pressedAt[action] <= window then
+		pressedAt[action] = -math.huge
 		return true
 	end
 	return false
 end
 
+function Input.TakeJump(window)
+	return take("Jump", window)
+end
+
+function Input.TakeAttack(window)
+	return take("Attack", window)
+end
+
+function Input.TakeDodge(window)
+	return take("Dodge", window)
+end
+
+function Input.BlockHeld()
+	return held.Block
+end
+
 function Input.Init()
 	UIS.InputBegan:Connect(function(io, processed)
-		local action = KEYS[io.KeyCode]
+		local action = KEYS[io.KeyCode] or (io.UserInputType == Enum.UserInputType.MouseButton1 and "Attack")
 		if action and not processed then
 			Input.Press(action)
 		end
 	end)
 	UIS.InputEnded:Connect(function(io)
-		local action = KEYS[io.KeyCode]
+		local action = KEYS[io.KeyCode] or (io.UserInputType == Enum.UserInputType.MouseButton1 and "Attack")
 		if action then
 			Input.Release(action) -- always release, even if the key went down while chat had focus
 		end
@@ -3109,7 +3859,10 @@ return Input
 	The fixed duel camera, the animated arena, the menus (home, controls, character select), pixel sprites
 	for every fighter and responsive movement for your own fighter once you have picked one:
 	  A / D or arrows  move        Space  jump (hold for a full jump, tap for a short hop)
+	  J / Z / click  attack    K / C (hold)  block    L / Shift  dodge
 	Your body is simulated on your machine (no input lag); the server keeps it on the 2D plane and in bounds.
+	Combat requests go to the server, which decides them; the action shows here at once (the same attribute
+	the server then confirms), and knockback the server sends ("Knock") is applied to our own body.
 ]]
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -3121,9 +3874,12 @@ local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local ArenaView = require(script.Parent:WaitForChild("ArenaView"))
 local FighterView = require(script.Parent:WaitForChild("FighterView"))
 local Menu = require(script.Parent:WaitForChild("Menu"))
+local CombatHud = require(script.Parent:WaitForChild("CombatHud"))
 
 local player = Players.LocalPlayer
 local M = DuelConfig.Move
+local CB = DuelConfig.Combat
+local Net = RS.Duels:WaitForChild("Net")
 
 -- Roblox's own walk controls would also move the body (and in 3D); the duel reads its own keys instead
 task.spawn(function()
@@ -3179,6 +3935,108 @@ local function opponentOf(model)
 	return nil
 end
 
+-- knockback from the server: our machine owns our body, so it moves it
+local knock = { Vx = 0, Until = 0, Stun = 1 }
+Net.OnClientEvent:Connect(function(msg, vx, vy, stun)
+	if msg ~= "Knock" or type(vx) ~= "number" or type(vy) ~= "number" or type(stun) ~= "number" then
+		return
+	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	knock.Vx, knock.Stun, knock.Until = vx, math.max(stun, 0.05), os.clock() + math.max(stun, 0.05)
+	if vy > 0 then
+		local hum = player.Character:FindFirstChildOfClass("Humanoid")
+		root.AssemblyLinearVelocity = Vector3.new(vx, vy, 0)
+		if hum then
+			hum:ChangeState(Enum.HumanoidStateType.Freefall)
+		end
+	end
+end)
+
+-- show an action right away on our own model (the server sets the same attribute when it agrees)
+local function predict(char, action, face, dir)
+	char:SetAttribute("Action", action)
+	char:SetAttribute("ActionAt", DuelConfig.Now())
+	if face then
+		char:SetAttribute("Face", face)
+	end
+	if dir then
+		char:SetAttribute("ActionDir", dir)
+	end
+end
+
+local nextDodge = 0
+-- push the body sideways at vx: the Humanoid is told to walk that way at that speed (so it doesn't brake
+-- against us) and the velocity is set too, for this frame
+local function drive(hum, root, vx)
+	local v = root.AssemblyLinearVelocity
+	hum.WalkSpeed = math.max(math.abs(vx), 0.01)
+	hum:Move(Vector3.new(vx > 0 and 1 or (vx < 0 and -1 or 0), 0, 0), false)
+	root.AssemblyLinearVelocity = Vector3.new(vx, v.Y, 0)
+end
+-- combat: returns true when an action owns the body this frame (no walking or jumping)
+local function fight(char, root, hum, now, grounded)
+	local act = char:GetAttribute("Action") or ""
+	local age = DuelConfig.Now() - (char:GetAttribute("ActionAt") or 0)
+	if now < knock.Until then -- pushed back: the push fades out over the stun
+		drive(hum, root, knock.Vx * (knock.Until - now) / knock.Stun)
+		return true
+	end
+	hum.WalkSpeed = M.WalkSpeed
+	if act == "ko" or act == "victory" then
+		hum:Move(Vector3.zero, false)
+		return true
+	end
+	if act == "dodge" and age < CB.Dodge.Time then
+		drive(hum, root, (char:GetAttribute("ActionDir") or 1) * CB.Dodge.Speed)
+		return true
+	end
+	if act == "hurt" and age < CB.Attack.HitStun then
+		hum:Move(Vector3.zero, false)
+		return true
+	end
+	if act == "attack" and age < DuelConfig.AttackTime() then
+		if grounded then
+			hum:Move(Vector3.zero, false) -- planted swing; in the air you keep your momentum
+		end
+		return true
+	end
+	local view = views[char]
+	local face = view and view.Face or char:GetAttribute("Face") or 1
+	-- block: hold to keep the guard up
+	local blocking = act == "block"
+	if Input.BlockHeld() and grounded then
+		if not blocking then
+			predict(char, "block", face)
+			Net:FireServer("Block", true)
+		end
+		hum:Move(Vector3.zero, false)
+		Input.TakeAttack(0) -- no swings out of a held guard
+		return true
+	elseif blocking then
+		predict(char, "")
+		Net:FireServer("Block", false)
+	end
+	if Input.TakeDodge(0.12) and now >= nextDodge then
+		local mv = Input.Move()
+		local dir = mv ~= 0 and mv or -face -- no direction held: slip back
+		nextDodge = now + CB.Dodge.Cooldown
+		predict(char, "dodge", nil, dir)
+		Net:FireServer("Dodge", dir)
+		return true
+	end
+	if Input.TakeAttack(0.15) then
+		local mv = Input.Move()
+		face = mv ~= 0 and mv or face -- swing the way you are pushing
+		predict(char, "attack", face)
+		Net:FireServer("Attack", face)
+		return true
+	end
+	return false
+end
+
 -- our own movement
 local lastGrounded = -math.huge
 local rising = false -- true from take-off until we let go of Space or start falling
@@ -3189,12 +4047,25 @@ local function control(now)
 	if not (root and hum) then
 		return
 	end
-	hum:Move(Vector3.new(Input.Move(), 0, 0), false)
-	local vel = root.AssemblyLinearVelocity
+	-- stay on the fighting plane, upright
+	local p = root.Position
+	if math.abs(p.Z) > 0.001 or root.CFrame.LookVector.Z > -0.999 then
+		root.CFrame = CFrame.new(p.X, p.Y, 0)
+		local v = root.AssemblyLinearVelocity
+		root.AssemblyLinearVelocity = Vector3.new(v.X, v.Y, 0)
+		root.AssemblyAngularVelocity = Vector3.zero
+	end
 	local grounded = hum.FloorMaterial ~= Enum.Material.Air
 	if grounded then
 		lastGrounded = now
 	end
+	if fight(char, root, hum, now, grounded) then
+		Input.TakeJump(0) -- a jump pressed mid-action is dropped, not saved for later
+		rising = false
+		return
+	end
+	hum:Move(Vector3.new(Input.Move(), 0, 0), false)
+	local vel = root.AssemblyLinearVelocity
 	-- a press up to JumpBuffer before landing still counts; so does one just after walking off an edge
 	local coyote = not grounded and now - lastGrounded <= M.CoyoteTime and vel.Y <= 0
 	if (grounded or coyote) and Input.TakeJump(M.JumpBuffer) then
@@ -3214,21 +4085,16 @@ local function control(now)
 	elseif vel.Y <= 0 and not grounded then
 		rising = false
 	end
-	-- stay on the fighting plane, upright
-	local p = root.Position
-	if math.abs(p.Z) > 0.001 or root.CFrame.LookVector.Z > -0.999 then
-		root.CFrame = CFrame.new(p.X, p.Y, 0)
-		local v = root.AssemblyLinearVelocity
-		root.AssemblyLinearVelocity = Vector3.new(v.X, v.Y, 0)
-		root.AssemblyAngularVelocity = Vector3.zero
-	end
 end
 
 RunService:BindToRenderStep("DuelControl", Enum.RenderPriority.Input.Value + 1, function()
 	control(os.clock())
 end)
+local lastView = os.clock()
 RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, function()
 	local now = os.clock()
+	CombatHud.Step(now, now - lastView)
+	lastView = now
 	CameraRig.Apply(Menu.CameraOffset(now)) -- menus pan the camera slowly: the arena layers slide in parallax
 	for model, v in pairs(views) do
 		v:Update(now, opponentOf(model))
@@ -3244,7 +4110,7 @@ end)
 	  left         FIGHT / CHARACTER SELECT / TRAINING / SETTINGS / CREDITS with pixel icons; the highlighted
 	               option slides right, its arrow slides in and its icon hops; a blip plays
 	  right        the chosen fighter, large, in their idle stance, with a rising pixel aura in their colour
-	TRAINING is locked until combat exists (Phase B) and says so.
+	TRAINING: pick a fighter, then spar with a CPU partner in the arena.
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
@@ -3258,7 +4124,7 @@ local C = Kit.C
 MainMenu.Options = {
 	{ Id = "Fight", Label = "FIGHT", Icon = "Fight" },
 	{ Id = "Select", Label = "CHARACTER SELECT", Icon = "Select" },
-	{ Id = "Train", Label = "TRAINING", Icon = "Train", Locked = "COMBAT ARRIVES IN PHASE B" },
+	{ Id = "Train", Label = "TRAINING", Icon = "Train" },
 	{ Id = "Settings", Label = "SETTINGS", Icon = "Gear" },
 	{ Id = "Credits", Label = "CREDITS", Icon = "Credits" },
 }
@@ -3387,6 +4253,8 @@ function MainMenu.Build(router, stage)
 			router.Go("Select", "fight")
 		elseif o.Id == "Select" then
 			router.Go("Select", "choose")
+		elseif o.Id == "Train" then
+			router.Go("Select", "train")
 		else
 			router.Go(o.Id)
 		end
@@ -3442,6 +4310,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local CombatHud = require(script.Parent:WaitForChild("CombatHud"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local MainMenu = require(script.Parent:WaitForChild("MainMenu"))
 local CharacterSelect = require(script.Parent:WaitForChild("CharacterSelect"))
@@ -3545,6 +4414,7 @@ local function buildGame()
 	b.Activated:Connect(function()
 		Menu.ToHome()
 	end)
+	CombatHud.Build(hud)
 	return hud
 end
 
@@ -3610,6 +4480,8 @@ function Menu.Picked(n, intent)
 	Menu.Chosen = n
 	if intent == "fight" then
 		net:FireServer("Pick", n)
+	elseif intent == "train" then
+		net:FireServer("Train", n)
 	else
 		Menu.Go("Main")
 	end
@@ -4254,9 +5126,12 @@ local fo = ms.Showcase.Fighter.ImageRectOffset
 E.__STEP(0.3)
 check(ms.Showcase.Fighter.ImageRectOffset ~= fo, "menu fighter animates")
 check(ms.Showcase.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "nearest-neighbour scaling")
--- locked option
+-- training: pick a fighter first
 click(ms.Nav.Opt_Train)
-check(Menu.Current == "Main" and UISound.Last == "Locked" and gui.Toast.Visible, "TRAINING is locked and says why")
+settle()
+check(Menu.Current == "Select" and Menu.Screens.Select.Intent == "train", "TRAINING opens character select to pick a fighter")
+Menu.Go("Main")
+settle()
 -- settings and credits, through the wipe
 click(ms.Nav.Opt_Settings)
 settle()
@@ -4342,5 +5217,157 @@ click(gui.Waiting.Stage.Box.Btn_CANCEL)
 settle()
 check(gui.Select.Visible, "CANCEL goes back to select")
 errors("menus")
+
+-- COMBAT (phase B)
+Players.PlayerRemoving:Fire(p3) -- free slot 2
+E.__STEP(0.6)
+send(p1, "Train", 2)
+c1 = p1.Character
+local partnerModel
+for _, m in ipairs(E.workspace:GetChildren()) do
+	if m:GetAttribute("Partner") then
+		partnerModel = m
+	end
+end
+check(p1:GetAttribute("Slot") == 1 and partnerModel ~= nil and partnerModel:GetAttribute("Slot") == 2, "TRAINING: you in slot 1, a CPU partner in slot 2")
+check(partnerModel and partnerModel:GetAttribute("FighterId") ~= 2 and partnerModel:GetAttribute("Health") == DuelConfig.Combat.MaxHealth, "partner is another fighter at full health")
+E.__STEP(1.5)
+check(math.abs(partnerModel.HumanoidRootPart.Position.X - DuelConfig.Arena.Spawns[2]) > 0 or partnerModel:GetAttribute("Action") ~= nil, "partner is alive (moves / acts)")
+local p4 = addPlayer("Mika", 4)
+send(p4, "Pick", 6)
+check(p4:GetAttribute("Slot") == 2 and partnerModel.Parent == nil, "a real player takes the partner's place")
+local c4 = p4.Character
+r1, c1 = p1.Character.HumanoidRootPart, p1.Character
+local r4 = c4.HumanoidRootPart
+local function placeAt(r, x)
+	r.CFrame = E.CFrame.new(x, DuelConfig.RootHeight(), 0)
+	r.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
+end
+local CB = DuelConfig.Combat
+local function settleCombat()
+	E.__STEP(DuelConfig.AttackTime() + 0.1)
+end
+placeAt(r1, 0)
+placeAt(r4, 2)
+check(c1:GetAttribute("Health") == CB.MaxHealth and c4:GetAttribute("Health") == CB.MaxHealth, "both start at full health")
+-- bad requests do nothing
+send(p1, "Attack", "1")
+send(p1, "Attack", 2)
+send(p1, "Dodge", 0)
+send(p1, "Block", "yes")
+check((c1:GetAttribute("Action") or "") == "", "bad combat requests are refused")
+send(p3, "Attack", 1)
+check(c4:GetAttribute("Health") == CB.MaxHealth, "a player without a body cannot attack")
+-- a hit
+send(p1, "Attack", 1)
+local at1 = c1:GetAttribute("ActionAt")
+check(c1:GetAttribute("Action") == "attack" and c1:GetAttribute("Face") == 1, "attack starts, pointing right")
+send(p1, "Attack", 1)
+check(c1:GetAttribute("ActionAt") == at1, "no second attack mid-swing")
+E.__STEP(0.1)
+check(c4:GetAttribute("Health") == CB.MaxHealth - CB.Attack.Damage, "the hit lands at the impact frame: " .. tostring(c4:GetAttribute("Health")))
+check(c4:GetAttribute("Action") == "hurt" and c4:GetAttribute("Face") == -1 and c4:GetAttribute("HitAt") ~= nil, "victim is hurt, turned toward the hit")
+send(p4, "Attack", -1)
+check(c4:GetAttribute("Action") == "hurt", "a hurt fighter cannot attack (hit stun)")
+settleCombat()
+check((c1:GetAttribute("Action") or "") == "" and (c4:GetAttribute("Action") or "") == "", "actions clear when they end")
+-- out of reach / wrong way
+placeAt(r4, 2 + CB.Attack.Reach + 1)
+send(p1, "Attack", 1)
+settleCombat()
+check(c4:GetAttribute("Health") == CB.MaxHealth - CB.Attack.Damage, "out of reach: a whiff")
+placeAt(r4, -2)
+send(p1, "Attack", 1)
+settleCombat()
+check(c4:GetAttribute("Health") == CB.MaxHealth - CB.Attack.Damage, "swinging the other way misses")
+-- block
+placeAt(r4, 2)
+send(p4, "Block", true)
+check(c4:GetAttribute("Action") == "block" and c4:GetAttribute("Face") == -1, "block raises the guard toward the opponent")
+local hp = c4:GetAttribute("Health")
+send(p1, "Attack", 1)
+E.__STEP(0.1)
+local chip = math.max(1, math.floor(CB.Attack.Damage * CB.Block.Chip + 0.5))
+check(c4:GetAttribute("Health") == hp - chip and c4:GetAttribute("Action") == "block" and c4:GetAttribute("BlockedAt") ~= nil, "blocked: only chip damage, guard holds")
+settleCombat()
+send(p4, "Block", false)
+check((c4:GetAttribute("Action") or "") == "", "letting go drops the guard")
+-- dodge through an attack
+send(p1, "Attack", 1)
+send(p4, "Dodge", 1)
+local dodgeAt = c4:GetAttribute("ActionAt")
+check(c4:GetAttribute("Action") == "dodge" and c4:GetAttribute("ActionDir") == 1, "dodge starts")
+hp = c4:GetAttribute("Health")
+E.__STEP(0.05)
+check(c4:GetAttribute("Health") == hp, "attacks pass through a dodge")
+send(p4, "Dodge", 1)
+check(c4:GetAttribute("ActionAt") == dodgeAt, "dodge has a cooldown")
+settleCombat()
+E.__STEP(CB.Dodge.Cooldown)
+-- KO and reset
+placeAt(r4, 2)
+c4:SetAttribute("Health", 5)
+send(p1, "Attack", 1)
+E.__STEP(0.1)
+check(c4:GetAttribute("Health") == 0 and c4:GetAttribute("Action") == "ko", "the last hit is a K.O.")
+check(hud.KO.Visible, "K.O. banner")
+send(p4, "Attack", -1)
+check(c4:GetAttribute("Action") == "ko", "a KO'd fighter cannot act")
+E.__STEP(CB.VictoryDelay + 0.1)
+check(c1:GetAttribute("Action") == "victory", "the winner celebrates")
+E.__STEP(CB.KoTime)
+check(c4:GetAttribute("Health") == CB.MaxHealth and c1:GetAttribute("Health") == CB.MaxHealth and (c4:GetAttribute("Action") or "") == "", "both are set back up after the KO")
+check(math.abs(r4.Position.X - DuelConfig.Arena.Spawns[2]) < 1e-6 and math.abs(r1.Position.X - DuelConfig.Arena.Spawns[1]) < 1e-6, "back on their marks")
+errors("combat server")
+
+-- combat on the client: our keys, our sprite, the HUD
+Menu.Go("Game")
+E.__STEP(0.1)
+placeAt(r1, 0)
+placeAt(r4, 2)
+E.__STEP(0.2)
+Input.Press("Attack")
+E.__STEP(1 / 60)
+Input.Release("Attack")
+check(c1:GetAttribute("Action") == "attack", "J attacks (shown at once)")
+E.__STEP(1 / 60)
+local FighterView = env.require(cfolder.FighterView)
+img = r1.Sprite.Frame
+local function myFrame()
+	local i = frameIndex(img)
+	local ch1 = Sheet.Fighters[c1:GetAttribute("FighterId")]
+	if i >= ch1.Start + ch1.Count then
+		i -= ch1.Count
+	end
+	return i - ch1.Start + 1, ch1
+end
+local fr, ch1 = myFrame()
+check(table.find(ch1.Anims.attack.Frames, fr) ~= nil, "attack animation plays (frame " .. fr .. ")")
+check(FighterView.AttackFrame(ch1.Anims.attack, CB.Attack.Startup + 0.01) == ch1.Anims.attack.Frames[ch1.Anims.attack.Impact], "the impact frame shows exactly when the hit is tested")
+E.__STEP(0.15)
+check(c4:GetAttribute("Health") == CB.MaxHealth - CB.Attack.Damage, "the client's attack reaches the server and hits")
+E.__STEP(1 / 60)
+check(hud.Health2.Bar.Fill.Size.X.Scale < 1, "opponent's health bar drops")
+check(hud.Health1.FighterName.Text == DuelConfig.Roster[c1:GetAttribute("FighterId")].Name, "health bars carry the fighters' names")
+settleCombat()
+c1.Humanoid.FloorMaterial = E.Enum.Material.Plastic -- standing on the floor (the guard is a ground move)
+Input.Press("Block")
+E.__STEP(1 / 60)
+check(c1:GetAttribute("Action") == "block", "K holds the guard")
+Input.Release("Block")
+E.__STEP(1 / 60)
+check((c1:GetAttribute("Action") or "") == "", "releasing K drops it")
+E.__STEP(0.2)
+Input.Press("Dodge")
+E.__STEP(1 / 60)
+Input.Release("Dodge")
+check(c1:GetAttribute("Action") == "dodge" and c1:GetAttribute("ActionDir") == -1, "L dodges back (away from the way you face)")
+E.__STEP(1 / 60)
+check(r1.AssemblyLinearVelocity.X < -1, "the dodge dashes the body")
+settleCombat()
+Net:FireClient(p1, "Knock", 9, 0, 0.3)
+E.__STEP(1 / 60)
+check(r1.AssemblyLinearVelocity.X > 1, "server knockback moves our own body")
+errors("combat client")
 
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

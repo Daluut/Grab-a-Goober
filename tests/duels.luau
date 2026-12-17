@@ -356,9 +356,12 @@ local fo = ms.Showcase.Fighter.ImageRectOffset
 E.__STEP(0.3)
 check(ms.Showcase.Fighter.ImageRectOffset ~= fo, "menu fighter animates")
 check(ms.Showcase.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "nearest-neighbour scaling")
--- locked option
+-- training: pick a fighter first
 click(ms.Nav.Opt_Train)
-check(Menu.Current == "Main" and UISound.Last == "Locked" and gui.Toast.Visible, "TRAINING is locked and says why")
+settle()
+check(Menu.Current == "Select" and Menu.Screens.Select.Intent == "train", "TRAINING opens character select to pick a fighter")
+Menu.Go("Main")
+settle()
 -- settings and credits, through the wipe
 click(ms.Nav.Opt_Settings)
 settle()
@@ -444,5 +447,157 @@ click(gui.Waiting.Stage.Box.Btn_CANCEL)
 settle()
 check(gui.Select.Visible, "CANCEL goes back to select")
 errors("menus")
+
+-- COMBAT (phase B)
+Players.PlayerRemoving:Fire(p3) -- free slot 2
+E.__STEP(0.6)
+send(p1, "Train", 2)
+c1 = p1.Character
+local partnerModel
+for _, m in ipairs(E.workspace:GetChildren()) do
+	if m:GetAttribute("Partner") then
+		partnerModel = m
+	end
+end
+check(p1:GetAttribute("Slot") == 1 and partnerModel ~= nil and partnerModel:GetAttribute("Slot") == 2, "TRAINING: you in slot 1, a CPU partner in slot 2")
+check(partnerModel and partnerModel:GetAttribute("FighterId") ~= 2 and partnerModel:GetAttribute("Health") == DuelConfig.Combat.MaxHealth, "partner is another fighter at full health")
+E.__STEP(1.5)
+check(math.abs(partnerModel.HumanoidRootPart.Position.X - DuelConfig.Arena.Spawns[2]) > 0 or partnerModel:GetAttribute("Action") ~= nil, "partner is alive (moves / acts)")
+local p4 = addPlayer("Mika", 4)
+send(p4, "Pick", 6)
+check(p4:GetAttribute("Slot") == 2 and partnerModel.Parent == nil, "a real player takes the partner's place")
+local c4 = p4.Character
+r1, c1 = p1.Character.HumanoidRootPart, p1.Character
+local r4 = c4.HumanoidRootPart
+local function placeAt(r, x)
+	r.CFrame = E.CFrame.new(x, DuelConfig.RootHeight(), 0)
+	r.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
+end
+local CB = DuelConfig.Combat
+local function settleCombat()
+	E.__STEP(DuelConfig.AttackTime() + 0.1)
+end
+placeAt(r1, 0)
+placeAt(r4, 2)
+check(c1:GetAttribute("Health") == CB.MaxHealth and c4:GetAttribute("Health") == CB.MaxHealth, "both start at full health")
+-- bad requests do nothing
+send(p1, "Attack", "1")
+send(p1, "Attack", 2)
+send(p1, "Dodge", 0)
+send(p1, "Block", "yes")
+check((c1:GetAttribute("Action") or "") == "", "bad combat requests are refused")
+send(p3, "Attack", 1)
+check(c4:GetAttribute("Health") == CB.MaxHealth, "a player without a body cannot attack")
+-- a hit
+send(p1, "Attack", 1)
+local at1 = c1:GetAttribute("ActionAt")
+check(c1:GetAttribute("Action") == "attack" and c1:GetAttribute("Face") == 1, "attack starts, pointing right")
+send(p1, "Attack", 1)
+check(c1:GetAttribute("ActionAt") == at1, "no second attack mid-swing")
+E.__STEP(0.1)
+check(c4:GetAttribute("Health") == CB.MaxHealth - CB.Attack.Damage, "the hit lands at the impact frame: " .. tostring(c4:GetAttribute("Health")))
+check(c4:GetAttribute("Action") == "hurt" and c4:GetAttribute("Face") == -1 and c4:GetAttribute("HitAt") ~= nil, "victim is hurt, turned toward the hit")
+send(p4, "Attack", -1)
+check(c4:GetAttribute("Action") == "hurt", "a hurt fighter cannot attack (hit stun)")
+settleCombat()
+check((c1:GetAttribute("Action") or "") == "" and (c4:GetAttribute("Action") or "") == "", "actions clear when they end")
+-- out of reach / wrong way
+placeAt(r4, 2 + CB.Attack.Reach + 1)
+send(p1, "Attack", 1)
+settleCombat()
+check(c4:GetAttribute("Health") == CB.MaxHealth - CB.Attack.Damage, "out of reach: a whiff")
+placeAt(r4, -2)
+send(p1, "Attack", 1)
+settleCombat()
+check(c4:GetAttribute("Health") == CB.MaxHealth - CB.Attack.Damage, "swinging the other way misses")
+-- block
+placeAt(r4, 2)
+send(p4, "Block", true)
+check(c4:GetAttribute("Action") == "block" and c4:GetAttribute("Face") == -1, "block raises the guard toward the opponent")
+local hp = c4:GetAttribute("Health")
+send(p1, "Attack", 1)
+E.__STEP(0.1)
+local chip = math.max(1, math.floor(CB.Attack.Damage * CB.Block.Chip + 0.5))
+check(c4:GetAttribute("Health") == hp - chip and c4:GetAttribute("Action") == "block" and c4:GetAttribute("BlockedAt") ~= nil, "blocked: only chip damage, guard holds")
+settleCombat()
+send(p4, "Block", false)
+check((c4:GetAttribute("Action") or "") == "", "letting go drops the guard")
+-- dodge through an attack
+send(p1, "Attack", 1)
+send(p4, "Dodge", 1)
+local dodgeAt = c4:GetAttribute("ActionAt")
+check(c4:GetAttribute("Action") == "dodge" and c4:GetAttribute("ActionDir") == 1, "dodge starts")
+hp = c4:GetAttribute("Health")
+E.__STEP(0.05)
+check(c4:GetAttribute("Health") == hp, "attacks pass through a dodge")
+send(p4, "Dodge", 1)
+check(c4:GetAttribute("ActionAt") == dodgeAt, "dodge has a cooldown")
+settleCombat()
+E.__STEP(CB.Dodge.Cooldown)
+-- KO and reset
+placeAt(r4, 2)
+c4:SetAttribute("Health", 5)
+send(p1, "Attack", 1)
+E.__STEP(0.1)
+check(c4:GetAttribute("Health") == 0 and c4:GetAttribute("Action") == "ko", "the last hit is a K.O.")
+check(hud.KO.Visible, "K.O. banner")
+send(p4, "Attack", -1)
+check(c4:GetAttribute("Action") == "ko", "a KO'd fighter cannot act")
+E.__STEP(CB.VictoryDelay + 0.1)
+check(c1:GetAttribute("Action") == "victory", "the winner celebrates")
+E.__STEP(CB.KoTime)
+check(c4:GetAttribute("Health") == CB.MaxHealth and c1:GetAttribute("Health") == CB.MaxHealth and (c4:GetAttribute("Action") or "") == "", "both are set back up after the KO")
+check(math.abs(r4.Position.X - DuelConfig.Arena.Spawns[2]) < 1e-6 and math.abs(r1.Position.X - DuelConfig.Arena.Spawns[1]) < 1e-6, "back on their marks")
+errors("combat server")
+
+-- combat on the client: our keys, our sprite, the HUD
+Menu.Go("Game")
+E.__STEP(0.1)
+placeAt(r1, 0)
+placeAt(r4, 2)
+E.__STEP(0.2)
+Input.Press("Attack")
+E.__STEP(1 / 60)
+Input.Release("Attack")
+check(c1:GetAttribute("Action") == "attack", "J attacks (shown at once)")
+E.__STEP(1 / 60)
+local FighterView = env.require(cfolder.FighterView)
+img = r1.Sprite.Frame
+local function myFrame()
+	local i = frameIndex(img)
+	local ch1 = Sheet.Fighters[c1:GetAttribute("FighterId")]
+	if i >= ch1.Start + ch1.Count then
+		i -= ch1.Count
+	end
+	return i - ch1.Start + 1, ch1
+end
+local fr, ch1 = myFrame()
+check(table.find(ch1.Anims.attack.Frames, fr) ~= nil, "attack animation plays (frame " .. fr .. ")")
+check(FighterView.AttackFrame(ch1.Anims.attack, CB.Attack.Startup + 0.01) == ch1.Anims.attack.Frames[ch1.Anims.attack.Impact], "the impact frame shows exactly when the hit is tested")
+E.__STEP(0.15)
+check(c4:GetAttribute("Health") == CB.MaxHealth - CB.Attack.Damage, "the client's attack reaches the server and hits")
+E.__STEP(1 / 60)
+check(hud.Health2.Bar.Fill.Size.X.Scale < 1, "opponent's health bar drops")
+check(hud.Health1.FighterName.Text == DuelConfig.Roster[c1:GetAttribute("FighterId")].Name, "health bars carry the fighters' names")
+settleCombat()
+c1.Humanoid.FloorMaterial = E.Enum.Material.Plastic -- standing on the floor (the guard is a ground move)
+Input.Press("Block")
+E.__STEP(1 / 60)
+check(c1:GetAttribute("Action") == "block", "K holds the guard")
+Input.Release("Block")
+E.__STEP(1 / 60)
+check((c1:GetAttribute("Action") or "") == "", "releasing K drops it")
+E.__STEP(0.2)
+Input.Press("Dodge")
+E.__STEP(1 / 60)
+Input.Release("Dodge")
+check(c1:GetAttribute("Action") == "dodge" and c1:GetAttribute("ActionDir") == -1, "L dodges back (away from the way you face)")
+E.__STEP(1 / 60)
+check(r1.AssemblyLinearVelocity.X < -1, "the dodge dashes the body")
+settleCombat()
+Net:FireClient(p1, "Knock", 9, 0, 0.3)
+E.__STEP(1 / 60)
+check(r1.AssemblyLinearVelocity.X > 1, "server knockback moves our own body")
+errors("combat client")
 
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))
