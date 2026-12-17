@@ -280,6 +280,7 @@ local function setFighter(s, n)
 			s.Face = Kit.make("ImageLabel", { Name = "DrawnFace", BackgroundTransparency = 1, ResampleMode = Enum.ResamplerMode.Pixelated, Image = "rbxassetid://" .. tostring(P.Id), Size = UDim2.fromScale(1, 1), ZIndex = 2 }, s.Port)
 		end
 		s.Face.Visible = true
+		s.Face.Image = "rbxassetid://" .. tostring(P.Id)
 		showFace(s, s.State or 1)
 		if s.Art then
 			s.Art.Label.Visible = false

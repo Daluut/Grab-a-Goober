@@ -844,6 +844,7 @@ E.__STEP(0.1)
 check(hud.Top.Portrait2.State.Text == "CRITICAL", "portrait shows the fighter's condition")
 -- the drawn damage-state faces (once the portrait sheet is uploaded)
 local PA = DuelConfig.Art.Portraits
+local realId = PA.Id
 PA.Id = 4242
 local fid4 = c4:GetAttribute("FighterId")
 c4:SetAttribute("FighterId", fid4 % #DuelConfig.Roster + 1)
@@ -866,6 +867,12 @@ E.__STEP(0.05)
 c4:SetAttribute("FighterId", fid4)
 E.__STEP(0.05)
 check(not face.Visible and hud.Top.Portrait2.Face.Visible, "not uploaded: the bust with marks again")
+PA.Id = realId
+c4:SetAttribute("FighterId", fid4 % #DuelConfig.Roster + 1)
+E.__STEP(0.05)
+c4:SetAttribute("FighterId", fid4)
+E.__STEP(0.05)
+check(face.Visible and face.Image == "rbxassetid://" .. realId, "the uploaded portrait sheet is in use")
 c4:SetAttribute("Health", CB.MaxHealth)
 -- combos on the client: presses during the swing chain
 settleCombat()

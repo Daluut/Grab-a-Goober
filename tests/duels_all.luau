@@ -1395,7 +1395,7 @@ DuelConfig.Art = {
 	Showcase = 74786327962889,
 	-- HUD faces per damage state (assets/duels/portraits.png from tools/duel_portraits.py): Id 0 = not
 	-- uploaded yet, the HUD then shows the showcase bust with drawn-on marks instead
-	Portraits = { Id = 0, Cell = 64, PerRow = 2 },
+	Portraits = { Id = 107317126991191, Cell = 64, PerRow = 2 },
 }
 
 -- The arena: "Lantern Shrine". Rects are { x, y, w, h } in arena.png (tools/arena_art.py prints them).
@@ -5219,6 +5219,7 @@ local function setFighter(s, n)
 			s.Face = Kit.make("ImageLabel", { Name = "DrawnFace", BackgroundTransparency = 1, ResampleMode = Enum.ResamplerMode.Pixelated, Image = "rbxassetid://" .. tostring(P.Id), Size = UDim2.fromScale(1, 1), ZIndex = 2 }, s.Port)
 		end
 		s.Face.Visible = true
+		s.Face.Image = "rbxassetid://" .. tostring(P.Id)
 		showFace(s, s.State or 1)
 		if s.Art then
 			s.Art.Label.Visible = false
@@ -10568,6 +10569,7 @@ E.__STEP(0.1)
 check(hud.Top.Portrait2.State.Text == "CRITICAL", "portrait shows the fighter's condition")
 -- the drawn damage-state faces (once the portrait sheet is uploaded)
 local PA = DuelConfig.Art.Portraits
+local realId = PA.Id
 PA.Id = 4242
 local fid4 = c4:GetAttribute("FighterId")
 c4:SetAttribute("FighterId", fid4 % #DuelConfig.Roster + 1)
@@ -10590,6 +10592,12 @@ E.__STEP(0.05)
 c4:SetAttribute("FighterId", fid4)
 E.__STEP(0.05)
 check(not face.Visible and hud.Top.Portrait2.Face.Visible, "not uploaded: the bust with marks again")
+PA.Id = realId
+c4:SetAttribute("FighterId", fid4 % #DuelConfig.Roster + 1)
+E.__STEP(0.05)
+c4:SetAttribute("FighterId", fid4)
+E.__STEP(0.05)
+check(face.Visible and face.Image == "rbxassetid://" .. realId, "the uploaded portrait sheet is in use")
 c4:SetAttribute("Health", CB.MaxHealth)
 -- combos on the client: presses during the swing chain
 settleCombat()
