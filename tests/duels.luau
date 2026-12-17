@@ -397,7 +397,7 @@ local function runBout(a, b, odds, seed)
 	end
 	return sim
 end
-local used, favWins, longest, kos = {}, 0, 0, 0
+local used, favWins, longest, kos, counters, rages = {}, 0, 0, 0, 0, 0
 local N = 60
 for seed = 1, N do
 	local a = (seed - 1) % #DuelConfig.Roster + 1
@@ -410,6 +410,10 @@ for seed = 1, N do
 	if sim.Winner == fav then
 		favWins += 1
 	end
+	for _, e in ipairs(sim.Events) do
+		counters += e.Kind == "counter" and 1 or 0
+		rages += e.Kind == "rage" and 1 or 0
+	end
 	if sim.F[3 - (sim.Winner or 1)].Hp <= 0 then
 		kos += 1
 	end
@@ -418,8 +422,9 @@ for seed = 1, N do
 		check(sim.F[sim.Winner].Act == "victory" and sim.F[3 - sim.Winner].Act == "ko", "the bout ends: victory pose and a fallen loser")
 	end
 end
-print("menu bouts: favourite won " .. favWins .. "/" .. N .. ", K.O.s " .. kos .. ", longest " .. math.floor(longest) .. " s")
-check(favWins >= N * 0.6 and favWins < N, "the odds decide most bouts (favourite " .. favWins .. "/" .. N .. "), upsets still happen")
+print("menu bouts: favourite won " .. favWins .. "/" .. N .. ", K.O.s " .. kos .. ", longest " .. math.floor(longest) .. " s, counters " .. counters .. ", fired up " .. rages)
+check(favWins >= N * 0.45 and favWins <= N * 0.8, "the odds tilt bouts but do not decide them (favourite " .. favWins .. "/" .. N .. ")")
+check(counters > 0 and rages > 0, "wild swings: COUNTER hits and FIRED UP comebacks happen")
 check(kos >= N * 0.8 and longest <= 41, "bouts end in a K.O. (or on the clock)")
 local missing = {}
 for _, k in ipairs({ "J1", "J2", "J3", "Launch", "Air", "jump", "land", "walk", "block", "guarded", "dodge", "Dash", "Wave", "Rise", "Ult" }) do
@@ -436,6 +441,12 @@ check(ms.Showcase.Bout.Call.Visible and ms.Showcase.Bout.Call.Text:find("WINS", 
 bout.Sim.EndAt = bout.Sim.T - 5
 E.__STEP(0.1)
 check(bout.Sim.T < 1 and not bout.Sim.Winner, "a new pair steps in after the bout")
+local sp1 = ms.Showcase.Bout.Spark1
+check(not sp1.Visible, "no old hit spark carries over into the new bout")
+bout.Sparks[1].At = 30 -- a spark from late in an old bout (the bug: it grew and spun over the whole screen)
+E.__STEP(0.1)
+check(not sp1.Visible, "a spark from the future never shows")
+check(not ms.Showcase.Bout.Hp1.Meter.Visible and not ms.Showcase.Bout.Hp2.Meter.Visible, "the menu bout hides the meter bar")
 -- training: pick a fighter first
 click(ms.Nav.Opt_Train)
 settle()

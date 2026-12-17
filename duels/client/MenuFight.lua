@@ -53,7 +53,9 @@ function Sim.new(a, b, oddsA, seed)
 		self.F[i] = {
 			Side = i, N = n, X = i == 1 and -5 or 5, Y = 0, Vx = 0, Vy = 0, Hp = MAXHP, Meter = 0,
 			Face = i == 1 and 1 or -1, Act = "idle", At = 0, Move = nil, Hits = 0, Stun = 0, Cd = { 0, 0 },
-			Skill = i == 1 and oddsA or (1 - oddsA), Combo = 0, Juggle = 0, Think = 0.6 + i * 0.1, Read = -1,
+			-- the odds tilt a bout, they do not decide it: skill is squeezed toward even, and each fighter
+			-- brings a hidden form on the day
+			Skill = 0.5 + ((i == 1 and oddsA or (1 - oddsA)) - 0.5) * 0.6, Form = self.Rng:NextNumber(0.85, 1.2), Rage = false, Combo = 0, Juggle = 0, Think = 0.6 + i * 0.1, Read = -1,
 			FlashAt = -1, Guarded = false, LastHit = -1,
 		}
 	end
@@ -102,6 +104,10 @@ function Sim:attack(f, move)
 	return true
 end
 
+local function chance(self, p)
+	return self.Rng:NextNumber() < p
+end
+
 -- a blow lands (or is guarded / dodged)
 function Sim:land(att, def, m, dmg, final)
 	if def.Act == "ko" or def.Act == "dodge" then
@@ -120,13 +126,30 @@ function Sim:land(att, def, m, dmg, final)
 		self:event({ Kind = "block", Side = def.Side, X = (att.X + def.X) / 2, Y = def.Y + 3.4 })
 		return
 	end
-	-- odds: the favourite hits a little harder; combos scale down
-	local k = DuelConfig.StatMul(att.N, "Power") / DuelConfig.StatMul(def.N, "Defence") * (0.8 + 0.4 * att.Skill) * math.max(CB.MinScale or 0.4, (CB.ComboScale or 0.9) ^ att.Combo)
+	-- odds: the favourite hits a little harder; form on the day, FIRED UP and counters swing it; combos scale down
+	local k = DuelConfig.StatMul(att.N, "Power") / DuelConfig.StatMul(def.N, "Defence") * (0.8 + 0.4 * att.Skill) * att.Form * math.max(CB.MinScale or 0.4, (CB.ComboScale or 0.9) ^ att.Combo)
+	if att.Rage then
+		k *= 1.3
+	end
+	-- caught in the start of their own move: a COUNTER
+	local counter = def.Act == "attack" and def.Move and self.T - def.At < (Moves.Get(def.Move).Startup or 0)
+	if counter then
+		k *= 1.45
+		self:event({ Kind = "counter", Side = att.Side, X = def.X, Y = def.Y + 4.6 })
+	end
 	def.Hp = math.max(0, def.Hp - dmg * k * 0.95)
 	att.Combo += 1
 	att.LastHit = self.T
-	att.Meter = math.min(CB.MeterMax, att.Meter + (m.Meter or 4) * 1.6)
-	def.Meter = math.min(CB.MeterMax, def.Meter + 3)
+	att.Meter = math.min(CB.MeterMax, att.Meter + (m.Meter or 4) * 2.2)
+	def.Meter = math.min(CB.MeterMax, def.Meter + 4.5)
+	-- on the ropes: a chance to get FIRED UP (more likely for the underdog): a full meter and heavier blows
+	if not def.Rage and not def.RageTried and def.Hp > 0 and def.Hp < 32 then
+		def.RageTried = true
+		if chance(self, 0.3 + 0.45 * (1 - def.Skill)) then
+			def.Rage, def.Meter = true, CB.MeterMax
+			self:event({ Kind = "rage", Side = def.Side })
+		end
+	end
 	def.FlashAt, def.Guarded = self.T, false
 	local knock, up = m.Knock or 3, m.KnockUp or 0
 	if final then
@@ -199,10 +222,6 @@ function Sim:runMove(f, o)
 	end
 end
 
-local function chance(self, p)
-	return self.Rng:NextNumber() < p
-end
-
 -- what a fighter decides to do next
 function Sim:think(f, o)
 	local s = f.Skill
@@ -261,7 +280,7 @@ function Sim:think(f, o)
 	if not free or self.T < f.Think then
 		return
 	end
-	f.Think = self.T + self.Rng:NextNumber(0.12, 0.4) * (1.35 - 0.6 * s)
+	f.Think = self.T + self.Rng:NextNumber(0.12, 0.4) * (1.35 - 0.6 * s) * (f.Rage and 0.6 or 1)
 	f.Face = toward
 	-- in the air: hit them if they are close
 	if not grounded(f) then
@@ -270,7 +289,7 @@ function Sim:think(f, o)
 		end
 		return
 	end
-	if f.Meter >= CB.MeterMax and dist < 8 and chance(self, 0.6) then
+	if f.Meter >= CB.MeterMax and dist < 8 and chance(self, 0.75) then
 		self:attack(f, "Ult")
 		return
 	end
@@ -453,7 +472,7 @@ function MenuFight.new(parent)
 		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, bar)
 		local drain = Kit.make("Frame", { Name = "Drain", BackgroundColor3 = Color3.fromRGB(255, 240, 200), BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(px, 0), Size = UDim2.fromScale(1, 1), ZIndex = 6 }, bar)
 		local fill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(px, 0), Size = UDim2.fromScale(1, 1), ZIndex = 7 }, bar)
-		local meter = Kit.make("Frame", { Name = "Meter", BackgroundColor3 = C.Cyan, BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(px, 1.35), Size = UDim2.fromScale(0, 0.35), ZIndex = 7 }, bar)
+		local meter = Kit.make("Frame", { Name = "Meter", BackgroundColor3 = C.Cyan, BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(px, 1.35), Size = UDim2.fromScale(0, 0.35), Visible = false, ZIndex = 7 }, bar) -- hidden: the menu bout shows health only
 		local combo = Kit.text(self.Frame, { Name = "Combo" .. i, Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 9, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.2, 0.06), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 		self.Labels[i] = { Img = img, Shadow = sh, Bar = bar, Fill = fill, Drain = drain, Meter = meter, Combo = combo, Shown = 1, ComboAt = -9 }
 	end
@@ -487,6 +506,11 @@ function MenuFight:Start(a, b)
 	self.Sim = Sim.new(a, b, pa / 100, rng:NextInteger(1, 2 ^ 30))
 	self.Seen, self.Last = 0, nil
 	self.FlashAt, self.CallAt, self.Named = -9, -9, false
+	-- the bout clock starts again at 0: old sparks must not come back (a negative age grew them to fill the screen)
+	for _, sp in ipairs(self.Sparks) do
+		sp.At = -9
+		sp.F.Visible = false
+	end
 	for i, n2 in ipairs({ a, b }) do
 		local ch = Sheet.Fighters[n2]
 		local L = self.Labels[i]
@@ -529,6 +553,16 @@ function MenuFight:react()
 			local rr = DuelConfig.Roster[sim.F[e.Side].N]
 			self.Call.Text = rr.Kit and rr.Kit.Ult or "ULTIMATE"
 			self.Call.TextColor3 = rr.Kit and rr.Kit.UltColor or Kit.C.Gold
+			self.CallAt, self.FlashAt = sim.T, sim.T
+		elseif e.Kind == "counter" then
+			self:spark(e.X, e.Y, 0.1, Color3.fromRGB(255, 120, 90))
+			local L = self.Labels[e.Side]
+			L.Combo.Text = "COUNTER!"
+			L.ComboAt = sim.T
+		elseif e.Kind == "rage" then
+			local rr = DuelConfig.Roster[sim.F[e.Side].N]
+			self.Call.Text = rr.Name .. " FIRED UP!"
+			self.Call.TextColor3 = Kit.C.Red
 			self.CallAt, self.FlashAt = sim.T, sim.T
 		elseif e.Kind == "ko" then
 			self.Call.Text = e.Time and "TIME" or "K.O."
@@ -607,8 +641,8 @@ function MenuFight:Step(now)
 	end
 	for _, s in ipairs(self.Sparks) do
 		local k = (T - s.At) / 0.14
-		s.F.Visible = k < 1
-		if k < 1 then
+		s.F.Visible = k >= 0 and k < 1
+		if k >= 0 and k < 1 then
 			s.F.Position = UDim2.fromScale(sx(s.X), sy(s.Y))
 			s.F.Size = UDim2.fromScale(s.S * (1 - k) + 0.02, s.S * (1 - k) + 0.02)
 			s.F.BackgroundColor3 = s.C
