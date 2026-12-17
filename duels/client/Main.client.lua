@@ -23,6 +23,7 @@ local CombatHud = require(script.Parent:WaitForChild("CombatHud"))
 local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local player = Players.LocalPlayer
 local M = DuelConfig.Move
@@ -141,6 +142,7 @@ end
 local function startMove(char, name, face, msg, ...)
 	mine.Move, mine.At, mine.Rose = name, os.clock(), false
 	char:SetAttribute("Move", name)
+	UISound.Play(name == "Dash" and "Dash" or "Swing")
 	predict(char, "attack", face)
 	Net:FireServer(msg, ...)
 end
@@ -328,6 +330,7 @@ local function control(now)
 	if (grounded or coyote) and Input.TakeJump(M.JumpBuffer) then
 		if grounded then
 			hum.Jump = true
+			UISound.Play("Jump")
 		else
 			root.AssemblyLinearVelocity = Vector3.new(vel.X, DuelConfig.JumpPower(), 0)
 			hum:ChangeState(Enum.HumanoidStateType.Freefall)

@@ -277,7 +277,11 @@ DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as 
 DuelConfig.RosterCols = 6
 
 -- interface sounds (assets/duels/sfx/*.wav, made by tools/ui_sfx.py). 0 = not uploaded yet: silent
-DuelConfig.Sfx = { Hover = 0, Move = 0, Select = 0, Confirm = 0, Locked = 0, Wipe = 0, Back = 0 }
+DuelConfig.Sfx = { Hover = 0, Move = 0, Select = 0, Confirm = 0, Locked = 0, Wipe = 0, Back = 0,
+	-- fight sounds: assets/duels/audio/sfx/*.ogg from tools/duel_audio.py (hit_light -> HitLight, ...)
+	HitLight = 0, HitHeavy = 0, Block = 0, Swing = 0, Dash = 0, Jump = 0, Land = 0, Shot = 0, Ult = 0, Ko = 0, Round = 0, Fight = 0 }
+-- 8-bit music: assets/duels/audio/music/*.ogg from tools/duel_audio.py; 0 = not uploaded yet (silent)
+DuelConfig.Music = { Menu = 0, Battle = 0, Victory = 0 }
 
 -- interface colours (pixel UI)
 DuelConfig.Ui = {

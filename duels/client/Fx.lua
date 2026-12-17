@@ -21,6 +21,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local Fx = {}
 local C = DuelConfig.Ui
@@ -386,6 +387,7 @@ function Fx.Step(now, dt, views)
 				s.Block = blocked
 				Fx.Spark(pos + Vector3.new(0, 0.4, 0), C.Cyan, 6, 9)
 				Fx.Shake(0.04, 0.08)
+				UISound.Play("Block")
 			end
 			if hit > s.Hit then
 				s.Hit = hit
@@ -401,6 +403,7 @@ function Fx.Step(now, dt, views)
 					Fx.Spark(pos + Vector3.new(0, 0.6, 0), color, math.clamp(math.floor(dmg * 1.2), 5, 16), 10 + dmg)
 					Fx.Number(pos + Vector3.new(0, 2.6, 0), tostring(dmg), dmg >= 10 and C.Red or C.Paper)
 					Fx.Shake(math.clamp(dmg / 40, 0.05, 0.35), 0.12 + dmg / 80)
+					UISound.Play(dmg >= 9 and "HitHeavy" or "HitLight")
 				end
 			end
 			-- the ultimate starts
@@ -409,6 +412,7 @@ function Fx.Step(now, dt, views)
 				if at > s.Ult + 0.5 then
 					s.Ult = at
 					Fx.Ultimate(model)
+					UISound.Play("Ult")
 				end
 			end
 			-- dust on landing
@@ -417,6 +421,7 @@ function Fx.Step(now, dt, views)
 			local grounded = feet <= DuelConfig.Arena.FloorY + 0.15
 			if grounded and not s.Ground and v.Y < -8 then
 				Fx.Dust(Vector3.new(pos.X, DuelConfig.Arena.FloorY + 0.15, 0))
+				UISound.Play("Land")
 			end
 			s.Ground = grounded
 		end
@@ -451,6 +456,7 @@ function Fx.Step(now, dt, views)
 	if folder then
 		for _, shot in ipairs(folder:GetChildren()) do
 			if not shotGuis[shot] then
+				UISound.Play("Shot")
 				local bb = Instance.new("BillboardGui")
 				bb.Size = UDim2.new(1.6, 0, 1.6, 0)
 				bb.LightInfluence = 0

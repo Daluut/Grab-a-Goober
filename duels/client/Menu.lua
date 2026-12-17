@@ -29,6 +29,7 @@ local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
+local DuelMusic = require(script.Parent:WaitForChild("DuelMusic"))
 
 local Input = require(script.Parent:WaitForChild("Input"))
 
@@ -428,6 +429,8 @@ function Menu.Init(remote)
 			MatchScreens.Step(now)
 			Tutorial.Step(now, now - (Menu.LastStep or now))
 		end
+		DuelMusic.Volume = SettingsScreen.Music
+		DuelMusic.Step(Menu.Current, now - (Menu.LastStep or now))
 		Menu.LastStep = now
 		local sc = Menu.Screens[Menu.Current]
 		if sc and sc.Step then

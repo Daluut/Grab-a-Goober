@@ -114,6 +114,22 @@ function SettingsScreen.Build(router, stage, remote)
 		end)
 		volButtons[v[1]] = b
 	end
+	-- sound files that are not uploaded yet stay silent: say so instead of pretending
+	local missing = {}
+	for k, v in pairs(DuelConfig.Music) do
+		if (tonumber(v) or 0) <= 0 then
+			table.insert(missing, k)
+		end
+	end
+	local sfxMissing = 0
+	for _, v in pairs(DuelConfig.Sfx) do
+		if (tonumber(v) or 0) <= 0 then
+			sfxMissing += 1
+		end
+	end
+	if #missing > 0 or sfxMissing > 0 then
+		Kit.text(audio, { Name = "AudioNote", Text = "NOT UPLOADED YET: " .. (#missing > 0 and (#missing .. " MUSIC TRACKS") or "") .. (#missing > 0 and sfxMissing > 0 and ", " or "") .. (sfxMissing > 0 and (sfxMissing .. " SOUNDS") or "") .. ". THEY STAY SILENT UNTIL THEIR IDS ARE IN DUELCONFIG.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.4), Size = UDim2.fromScale(0.95, 0.12) })
+	end
 	-- CONTROLS
 	local controls = Kit.make("Frame", { Name = "Controls", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.13), Size = UDim2.fromScale(0.9, 0.72) }, box)
 	Kit.text(controls, { Name = "HeadAction", Text = "ACTION", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.3, 0.035) })

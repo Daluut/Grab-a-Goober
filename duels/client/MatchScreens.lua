@@ -206,7 +206,7 @@ function MatchScreens.Step(now)
 			local who = wm and DuelConfig.Roster[wm:GetAttribute("FighterId") or 1].Name or nil
 			local label = ({ KO = "K.O.", PERFECT = "PERFECT", TIME = "TIME", DRAW = "DRAW" })[res] or res
 			banner(label, res == "PERFECT" and C.Gold or C.Red, who and (who .. " TAKES THE ROUND") or "NO ONE TAKES IT")
-			UISound.Play("Confirm")
+			UISound.Play((res == "KO" or res == "PERFECT") and "Ko" or "Confirm")
 		end
 	end
 	if phase == "intro" then
@@ -219,11 +219,11 @@ function MatchScreens.Step(now)
 			if into < R.IntroTime - 0.5 then
 				if ui.Banner.Text ~= text or not ui.Banner.Visible then
 					banner(text, C.Paper)
-					UISound.Play("Move")
+					UISound.Play("Round")
 				end
 			elseif ui.Banner.Text ~= "FIGHT!" then
 				banner("FIGHT!", C.Gold)
-				UISound.Play("Confirm")
+				UISound.Play("Fight")
 			end
 		end
 	elseif phase == "fight" then

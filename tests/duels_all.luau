@@ -1527,7 +1527,7 @@ DuelConfig.Camera = {
 
 -- The roster, in DuelSheet.Fighters order (the user's own character drawings, cut by tools/cut_roster.py).
 -- Title, Style and Bio fill the select screen's info panel; Accent tints their portrait frame, aura and name.
--- Every fighter moves the same until combat (Phase B) gives them their own numbers, so no stat bars yet.
+-- Stats and Difficulty (further down) fill the stat pips; the stats change real combat numbers.
 -- Slots past the drawn fighters are shown locked until their art exists.
 local function rgb(r, g, b)
 	return Color3.fromRGB(r, g, b)
@@ -1653,7 +1653,11 @@ DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as 
 DuelConfig.RosterCols = 6
 
 -- interface sounds (assets/duels/sfx/*.wav, made by tools/ui_sfx.py). 0 = not uploaded yet: silent
-DuelConfig.Sfx = { Hover = 0, Move = 0, Select = 0, Confirm = 0, Locked = 0, Wipe = 0, Back = 0 }
+DuelConfig.Sfx = { Hover = 0, Move = 0, Select = 0, Confirm = 0, Locked = 0, Wipe = 0, Back = 0,
+	-- fight sounds: assets/duels/audio/sfx/*.ogg from tools/duel_audio.py (hit_light -> HitLight, ...)
+	HitLight = 0, HitHeavy = 0, Block = 0, Swing = 0, Dash = 0, Jump = 0, Land = 0, Shot = 0, Ult = 0, Ko = 0, Round = 0, Fight = 0 }
+-- 8-bit music: assets/duels/audio/music/*.ogg from tools/duel_audio.py; 0 = not uploaded yet (silent)
+DuelConfig.Music = { Menu = 0, Battle = 0, Victory = 0 }
 
 -- interface colours (pixel UI)
 DuelConfig.Ui = {
@@ -5062,6 +5066,85 @@ end
 
 return CombatHud
 ]==],
+["DuelMusic"] = [==[--[[
+	DUEL MUSIC  (StarterPlayerScripts.Duels.DuelMusic)   - MusicController
+	Picks the track for what is on screen and crossfades to it:
+	  Menu     every menu (main, select, settings, play, credits, waiting)
+	  Battle   in the arena (training, the tutorial, a match's rounds)
+	  Victory  the results screen of a match (plays once, then silence until the rematch)
+	The tracks are DuelConfig.Music ids (assets/duels/audio/music/*.ogg from tools/duel_audio.py). An id of 0
+	is not uploaded yet: that track stays silent, and DuelMusic.Missing() lists it for the settings screen.
+	DuelMusic.Step(screen, dt)   DuelMusic.Track (the wanted track's name)   DuelMusic.Volume (0..1)
+]]
+local RS = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+
+local DuelMusic = { Track = nil, Volume = 0.5 }
+local sounds = {}
+local FADE = 1.2
+
+local function sound(name)
+	local id = tonumber(DuelConfig.Music[name]) or 0
+	if id <= 0 then
+		return nil
+	end
+	local s = sounds[name]
+	if not s then
+		s = Instance.new("Sound")
+		s.Name = "Music" .. name
+		s.SoundId = "rbxassetid://" .. id
+		s.Looped = name ~= "Victory"
+		s.Volume = 0
+		s.Parent = SoundService
+		sounds[name] = s
+	end
+	return s
+end
+
+function DuelMusic.Missing()
+	local out = {}
+	for _, k in ipairs({ "Menu", "Battle", "Victory" }) do
+		if (tonumber(DuelConfig.Music[k]) or 0) <= 0 then
+			table.insert(out, k)
+		end
+	end
+	return out
+end
+
+-- which track belongs on screen now
+function DuelMusic.Want(screen)
+	if screen ~= "Game" then
+		return "Menu"
+	end
+	if workspace:GetAttribute("DuelPhase") == "over" then
+		return "Victory"
+	end
+	return "Battle"
+end
+
+function DuelMusic.Step(screen, dt)
+	local want = DuelMusic.Want(screen)
+	if want ~= DuelMusic.Track then
+		DuelMusic.Track = want
+		local s = sound(want)
+		if s then
+			s.TimePosition = 0
+			s:Play()
+		end
+	end
+	local k = math.clamp((dt or 0) / FADE, 0, 1)
+	for name, s in pairs(sounds) do
+		local target = name == DuelMusic.Track and DuelMusic.Volume * 0.6 or 0
+		s.Volume += (target - s.Volume) * math.min(1, k * 4)
+		if target == 0 and s.Volume < 0.01 and s.IsPlaying then
+			s:Stop()
+		end
+	end
+end
+
+return DuelMusic
+]==],
 ["FighterArt"] = [==[--[[
 	FIGHTER ART  (StarterPlayerScripts.Duels.FighterArt)   - CharacterPortraits + CharacterAnimationController
 	Animated fighter pictures for the menus. They come from the detailed showcase art (assets/duels/showcase.png,
@@ -5461,6 +5544,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local Fx = {}
 local C = DuelConfig.Ui
@@ -5826,6 +5910,7 @@ function Fx.Step(now, dt, views)
 				s.Block = blocked
 				Fx.Spark(pos + Vector3.new(0, 0.4, 0), C.Cyan, 6, 9)
 				Fx.Shake(0.04, 0.08)
+				UISound.Play("Block")
 			end
 			if hit > s.Hit then
 				s.Hit = hit
@@ -5841,6 +5926,7 @@ function Fx.Step(now, dt, views)
 					Fx.Spark(pos + Vector3.new(0, 0.6, 0), color, math.clamp(math.floor(dmg * 1.2), 5, 16), 10 + dmg)
 					Fx.Number(pos + Vector3.new(0, 2.6, 0), tostring(dmg), dmg >= 10 and C.Red or C.Paper)
 					Fx.Shake(math.clamp(dmg / 40, 0.05, 0.35), 0.12 + dmg / 80)
+					UISound.Play(dmg >= 9 and "HitHeavy" or "HitLight")
 				end
 			end
 			-- the ultimate starts
@@ -5849,6 +5935,7 @@ function Fx.Step(now, dt, views)
 				if at > s.Ult + 0.5 then
 					s.Ult = at
 					Fx.Ultimate(model)
+					UISound.Play("Ult")
 				end
 			end
 			-- dust on landing
@@ -5857,6 +5944,7 @@ function Fx.Step(now, dt, views)
 			local grounded = feet <= DuelConfig.Arena.FloorY + 0.15
 			if grounded and not s.Ground and v.Y < -8 then
 				Fx.Dust(Vector3.new(pos.X, DuelConfig.Arena.FloorY + 0.15, 0))
+				UISound.Play("Land")
 			end
 			s.Ground = grounded
 		end
@@ -5891,6 +5979,7 @@ function Fx.Step(now, dt, views)
 	if folder then
 		for _, shot in ipairs(folder:GetChildren()) do
 			if not shotGuis[shot] then
+				UISound.Play("Shot")
 				local bb = Instance.new("BillboardGui")
 				bb.Size = UDim2.new(1.6, 0, 1.6, 0)
 				bb.LightInfluence = 0
@@ -6268,6 +6357,7 @@ local CombatHud = require(script.Parent:WaitForChild("CombatHud"))
 local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local player = Players.LocalPlayer
 local M = DuelConfig.Move
@@ -6386,6 +6476,7 @@ end
 local function startMove(char, name, face, msg, ...)
 	mine.Move, mine.At, mine.Rose = name, os.clock(), false
 	char:SetAttribute("Move", name)
+	UISound.Play(name == "Dash" and "Dash" or "Swing")
 	predict(char, "attack", face)
 	Net:FireServer(msg, ...)
 end
@@ -6573,6 +6664,7 @@ local function control(now)
 	if (grounded or coyote) and Input.TakeJump(M.JumpBuffer) then
 		if grounded then
 			hum.Jump = true
+			UISound.Play("Jump")
 		else
 			root.AssemblyLinearVelocity = Vector3.new(vel.X, DuelConfig.JumpPower(), 0)
 			hum:ChangeState(Enum.HumanoidStateType.Freefall)
@@ -7009,7 +7101,7 @@ function MatchScreens.Step(now)
 			local who = wm and DuelConfig.Roster[wm:GetAttribute("FighterId") or 1].Name or nil
 			local label = ({ KO = "K.O.", PERFECT = "PERFECT", TIME = "TIME", DRAW = "DRAW" })[res] or res
 			banner(label, res == "PERFECT" and C.Gold or C.Red, who and (who .. " TAKES THE ROUND") or "NO ONE TAKES IT")
-			UISound.Play("Confirm")
+			UISound.Play((res == "KO" or res == "PERFECT") and "Ko" or "Confirm")
 		end
 	end
 	if phase == "intro" then
@@ -7022,11 +7114,11 @@ function MatchScreens.Step(now)
 			if into < R.IntroTime - 0.5 then
 				if ui.Banner.Text ~= text or not ui.Banner.Visible then
 					banner(text, C.Paper)
-					UISound.Play("Move")
+					UISound.Play("Round")
 				end
 			elseif ui.Banner.Text ~= "FIGHT!" then
 				banner("FIGHT!", C.Gold)
-				UISound.Play("Confirm")
+				UISound.Play("Fight")
 			end
 		end
 	elseif phase == "fight" then
@@ -7102,6 +7194,7 @@ local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
+local DuelMusic = require(script.Parent:WaitForChild("DuelMusic"))
 
 local Input = require(script.Parent:WaitForChild("Input"))
 
@@ -7501,6 +7594,8 @@ function Menu.Init(remote)
 			MatchScreens.Step(now)
 			Tutorial.Step(now, now - (Menu.LastStep or now))
 		end
+		DuelMusic.Volume = SettingsScreen.Music
+		DuelMusic.Step(Menu.Current, now - (Menu.LastStep or now))
 		Menu.LastStep = now
 		local sc = Menu.Screens[Menu.Current]
 		if sc and sc.Step then
@@ -8264,6 +8359,22 @@ function SettingsScreen.Build(router, stage, remote)
 			save()
 		end)
 		volButtons[v[1]] = b
+	end
+	-- sound files that are not uploaded yet stay silent: say so instead of pretending
+	local missing = {}
+	for k, v in pairs(DuelConfig.Music) do
+		if (tonumber(v) or 0) <= 0 then
+			table.insert(missing, k)
+		end
+	end
+	local sfxMissing = 0
+	for _, v in pairs(DuelConfig.Sfx) do
+		if (tonumber(v) or 0) <= 0 then
+			sfxMissing += 1
+		end
+	end
+	if #missing > 0 or sfxMissing > 0 then
+		Kit.text(audio, { Name = "AudioNote", Text = "NOT UPLOADED YET: " .. (#missing > 0 and (#missing .. " MUSIC TRACKS") or "") .. (#missing > 0 and sfxMissing > 0 and ", " or "") .. (sfxMissing > 0 and (sfxMissing .. " SOUNDS") or "") .. ". THEY STAY SILENT UNTIL THEIR IDS ARE IN DUELCONFIG.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.4), Size = UDim2.fromScale(0.95, 0.12) })
 	end
 	-- CONTROLS
 	local controls = Kit.make("Frame", { Name = "Controls", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.13), Size = UDim2.fromScale(0.9, 0.72) }, box)
@@ -9486,6 +9597,7 @@ click(ms.Nav.Opt_Settings)
 settle()
 check(gui.Settings.Visible and not main.Visible, "SETTINGS opens")
 local sbox = gui.Settings.Stage.Box
+check(sbox.Audio:FindFirstChild("AudioNote") and sbox.Audio.AudioNote.Text:find("NOT UPLOADED YET", 1, true), "audio not uploaded yet: said so, not faked")
 click(sbox.Audio.Btn_Sfx)
 click(sbox.Audio.Btn_Sfx)
 check(UISound.Volume == 0, "sound level cycles (MID -> HIGH -> OFF)")
@@ -9928,6 +10040,8 @@ check(wsa("DuelPhase") == "over" and wsa("DuelWinner") == 1 and wsa("DuelWins1")
 E.__STEP(0.1)
 local winName = DuelConfig.Roster[c1:GetAttribute("FighterId")].Name
 check(ms.Results.Visible and ms.Results.Winner.Text:find(winName, 1, true) ~= nil, "results: the winner's name")
+local DuelMusic = env.require(cfolder.DuelMusic)
+check(DuelMusic.Track == "Victory", "results: the victory jingle")
 check(ms.Results.Stats.S21.Text == winName and tonumber(ms.Results.Stats.S23.Text) > 0, "results: damage dealt per fighter")
 check(not Input.Enabled() or MatchScreens.Locked(), "no fighting on the results screen")
 ms.Results.Btn_REMATCH.Activated:Fire()
@@ -9943,6 +10057,7 @@ E.__STEP(0.05)
 check(not ms.Versus.Visible, "any key skips the versus screen")
 E.__STEP(RD.VersusTime)
 check(ms.Banner.Visible and (ms.Banner.Text == "ROUND 1" or ms.Banner.Text == "FIGHT!"), "ROUND 1 / FIGHT! banner")
+check(DuelMusic.Track == "Battle", "rounds: the battle theme")
 -- VS CPU: rounds against the AI; your rematch is enough
 send(p4, "Leave")
 E.__STEP(0.3)
@@ -10026,6 +10141,7 @@ check(Tutorial.Lesson > #Tutorial.Lessons and hud.Tutorial.Head.Text == "TUTORIA
 Menu.ToHome()
 E.__STEP(0.6)
 check(not Tutorial.Active and not hud.Tutorial.Visible, "leaving stops the tutorial")
+check(DuelMusic.Track == "Menu", "menus: the menu theme")
 errors("combat client")
 
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))
