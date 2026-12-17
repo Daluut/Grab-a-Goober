@@ -363,15 +363,15 @@ check(ms.Logo.Title.Text == "DUELS" and ms.Logo:FindFirstChild("Slash0") ~= nil,
 local shine0 = ms.Logo.Title.Shine.Offset
 E.__STEP(0.3)
 check(ms.Logo.Title.Shine.Offset ~= shine0, "logo shine sweeps")
-for _, id in ipairs({ "Fight", "Select", "Train", "Settings", "Credits" }) do
+for _, id in ipairs({ "Play", "Select", "Train", "Tutorial", "Settings", "Credits" }) do
 	check(ms.Nav:FindFirstChild("Opt_" .. id) ~= nil, "main menu option " .. id)
 end
-check(#ms.Nav.Opt_Fight.Body.Icon:GetChildren() > 10, "options have pixel icons")
+check(#ms.Nav.Opt_Play.Body.Icon:GetChildren() > 10, "options have pixel icons")
 local mm = Menu.Screens.Main
-check(mm.Cursor == 1 and ms.Nav.Opt_Fight.Arrow.Visible, "FIGHT highlighted first")
+check(mm.Cursor == 1 and ms.Nav.Opt_Play.Arrow.Visible, "PLAY highlighted first")
 mm:OnKey(E.Enum.KeyCode.S)
 E.__STEP(0.2)
-check(mm.Cursor == 2 and ms.Nav.Opt_Select.Arrow.Visible and not ms.Nav.Opt_Fight.Arrow.Visible, "down moves the highlight")
+check(mm.Cursor == 2 and ms.Nav.Opt_Select.Arrow.Visible and not ms.Nav.Opt_Play.Arrow.Visible, "down moves the highlight")
 check(UISound.Last == "Hover", "hover blip")
 check(ms.Nav.Opt_Select.Body.Position.X.Scale > 0.1, "highlighted option slides right")
 local cam0 = E.workspace.CurrentCamera.CFrame.Position.X
@@ -506,9 +506,15 @@ check(ms.Showcase.Plate.PlateName.Text:find(DuelConfig.Roster[4].Name) ~= nil, "
 Menu.ToHome()
 settle()
 check(p1.Character == nil and p1:GetAttribute("Slot") == 0, "leaving the arena despawns")
-click(ms.Nav.Opt_Fight)
+click(ms.Nav.Opt_Play)
 settle()
-check(Menu.Current == "Select" and sel.Intent == "fight", "FIGHT goes through character select")
+check(Menu.Current == "Play" and gui:FindFirstChild("Play").Stage.Box:FindFirstChild("Btn_VSCPU") and gui:FindFirstChild("Play").Stage.Box:FindFirstChild("Btn_ONLINEDUEL"), "PLAY offers VS CPU and ONLINE DUEL")
+click(gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL)
+check(Menu.CpuLevel == "Hard" and gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL.Label.Text == "LEVEL: HARD", "CPU level cycles")
+click(gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL)
+click(gui:FindFirstChild("Play").Stage.Box.Btn_ONLINEDUEL)
+settle()
+check(Menu.Current == "Select" and sel.Intent == "fight", "ONLINE DUEL goes through character select")
 sel:OnKey(E.Enum.KeyCode.Return)
 E.__STEP(1.6)
 check(p1:GetAttribute("Slot") == 1 and p1.Character and p1.Character:GetAttribute("FighterId") == 4, "FIGHT puts you in as the chosen fighter")
@@ -554,6 +560,13 @@ local function placeAt(r, x)
 end
 local CB = DuelConfig.Combat
 local MV = DuelConfig.Moves
+local RD = DuelConfig.Rounds
+-- two real players: a MATCH starts (versus screen, ROUND 1, FIGHT!) and nobody acts until it says so
+check(E.workspace:GetAttribute("DuelPhase") == "intro" and E.workspace:GetAttribute("DuelRound") == 1, "a new pairing starts a match: intro, round 1")
+send(p1, "Attack", 1)
+check((c1:GetAttribute("Action") or "") == "", "no attacks during the intro")
+E.__STEP(RD.VersusTime + RD.IntroTime)
+check(E.workspace:GetAttribute("DuelPhase") == "fight" and (E.workspace:GetAttribute("DuelRoundEnd") or 0) > DuelConfig.Now(), "FIGHT: the round clock runs")
 local function settleCombat()
 	E.__STEP(0.9)
 end
@@ -698,6 +711,9 @@ check(c1:GetAttribute("Action") == "victory", "the winner celebrates")
 E.__STEP(CB.KoTime)
 check(c4:GetAttribute("Health") == CB.MaxHealth and c1:GetAttribute("Health") == CB.MaxHealth and (c4:GetAttribute("Action") or "") == "", "both are set back up after the KO")
 check(math.abs(r4.Position.X - DuelConfig.Arena.Spawns[2]) < 1e-6 and math.abs(r1.Position.X - DuelConfig.Arena.Spawns[1]) < 1e-6, "back on their marks")
+check(E.workspace:GetAttribute("DuelWins1") == 1 and E.workspace:GetAttribute("DuelRound") == 2 and E.workspace:GetAttribute("DuelPhase") == "intro", "the K.O. wins round 1 for P1; round 2 starts")
+E.__STEP(RD.IntroTime + 0.1)
+check(E.workspace:GetAttribute("DuelPhase") == "fight", "round 2: FIGHT")
 -- settings are saved (only what is valid)
 local Settings = env.require(sfolder.Settings)
 local clean = Settings.Clean({ Keys = { Light = "H", Jump = "bad key!", Nope = "X" }, Sfx = 7, Music = 0.2 })
@@ -803,6 +819,132 @@ settleCombat()
 Net:FireClient(p1, "Knock", 9, 0, 0.3)
 E.__STEP(1 / 60)
 check(r1.AssemblyLinearVelocity.X > 1, "server knockback moves our own body")
+-- MATCH: the second K.O. takes the match; the results; a rematch needs both players
+local MatchScreens = env.require(cfolder.MatchScreens)
+local ms = hud.Match
+local function wsa(k)
+	return E.workspace:GetAttribute(k)
+end
+local function toFight()
+	for _ = 1, 300 do
+		if wsa("DuelPhase") == "fight" then
+			return true
+		end
+		E.__STEP(0.1)
+	end
+	return false
+end
+settleCombat()
+check(toFight(), "round 2 is being fought")
+placeAt(r1, 0)
+placeAt(r4, 2)
+c4:SetAttribute("Health", 3)
+send(p1, "Attack", 1)
+E.__STEP(0.3)
+check(wsa("DuelPhase") == "ko" and wsa("DuelRoundWinner") == 1, "round 2 K.O.")
+E.__STEP(0.05)
+check(ms.Banner.Visible and (ms.Banner.Text == "K.O." or ms.Banner.Text == "PERFECT"), "K.O. banner on the client")
+E.__STEP(RD.KoTime + 0.1)
+check(wsa("DuelPhase") == "over" and wsa("DuelWinner") == 1 and wsa("DuelWins1") == 2, "two rounds: P1 takes the match")
+E.__STEP(0.1)
+local winName = DuelConfig.Roster[c1:GetAttribute("FighterId")].Name
+check(ms.Results.Visible and ms.Results.Winner.Text:find(winName, 1, true) ~= nil, "results: the winner's name")
+check(ms.Results.Stats.S21.Text == winName and tonumber(ms.Results.Stats.S23.Text) > 0, "results: damage dealt per fighter")
+check(not Input.Enabled() or MatchScreens.Locked(), "no fighting on the results screen")
+ms.Results.Btn_REMATCH.Activated:Fire()
+E.__STEP(0.1)
+check(wsa("DuelPhase") == "over" and wsa("DuelRematch1") == true and ms.Results.Btn_REMATCH.Label.Text == "WAITING...", "REMATCH waits for the other player")
+send(p4, "Rematch")
+check(wsa("DuelPhase") == "intro" and wsa("DuelRound") == 1 and wsa("DuelWins1") == 0, "both agreed: a new match")
+check(c4:GetAttribute("Health") == CB.MaxHealth, "healed for the rematch")
+E.__STEP(0.05)
+check(ms.Versus.Visible and ms.Versus.Name1.Text == winName and not ms.Results.Visible, "the versus screen plays")
+MatchScreens.Skip()
+E.__STEP(0.05)
+check(not ms.Versus.Visible, "any key skips the versus screen")
+E.__STEP(RD.VersusTime)
+check(ms.Banner.Visible and (ms.Banner.Text == "ROUND 1" or ms.Banner.Text == "FIGHT!"), "ROUND 1 / FIGHT! banner")
+-- VS CPU: rounds against the AI; your rematch is enough
+send(p4, "Leave")
+E.__STEP(0.3)
+send(p1, "VsCpu", 3, "Hard")
+local cpu
+for _, m in ipairs(E.workspace:GetChildren()) do
+	if m:GetAttribute("Partner") then
+		cpu = m
+	end
+end
+check(cpu and cpu:GetAttribute("Cpu") == true and cpu:GetAttribute("CpuLevel") == "Hard", "VS CPU: a Hard CPU opponent")
+check(p1:GetAttribute("Slot") == 1 and p1.Character:GetAttribute("FighterId") == 3, "you fight as your pick")
+E.__STEP(0.2)
+check(wsa("DuelPhase") == "intro", "VS CPU is a real match (not training)")
+local Sparring = env.require(sfolder.Sparring)
+c1, r1 = p1.Character, p1.Character.HumanoidRootPart
+local rc = cpu.HumanoidRootPart
+check(toFight(), "VS CPU: FIGHT")
+local cpuActed = false
+for _ = 1, 30 do
+	E.__STEP(0.1)
+	cpuActed = cpuActed or (cpu:GetAttribute("Action") or "") ~= ""
+end
+check(cpuActed or c1:GetAttribute("Health") < CB.MaxHealth or math.abs(rc.Position.X - DuelConfig.Arena.Spawns[2]) > 0.5, "the CPU fights")
+Sparring.SetMode(cpu, "stand")
+for round = 1, 2 do
+	toFight()
+	settleCombat()
+	placeAt(r1, 0)
+	placeAt(rc, 2)
+	cpu:SetAttribute("Health", 3)
+	cpu:SetAttribute("Action", "")
+	send(p1, "Attack", 1)
+	E.__STEP(RD.KoTime + 0.4)
+end
+check(wsa("DuelPhase") == "over" and wsa("DuelWinner") == 1, "you beat the CPU")
+send(p1, "Rematch")
+check(wsa("DuelPhase") == "intro" and wsa("DuelRound") == 1, "VS CPU rematch starts at once")
+-- TUTORIAL: training with a still dummy; lessons detect what you do
+Menu.Go("Main")
+E.__STEP(0.6)
+local Tutorial = env.require(cfolder.Tutorial)
+Menu.Chosen = 2
+Menu.StartTutorial()
+E.__STEP(0.8)
+check(Tutorial.Active and hud.Tutorial.Visible and Tutorial.Lesson == 1, "TUTORIAL starts at lesson 1")
+check(wsa("DuelPhase") == "training", "the tutorial is training (no rounds)")
+local dummyM
+for _, m in ipairs(E.workspace:GetChildren()) do
+	if m:GetAttribute("Partner") then
+		dummyM = m
+	end
+end
+check(dummyM and dummyM:GetAttribute("CpuMode") == "stand", "the dummy stands still for the first lessons")
+check(hud.Tutorial.Head.Text:find("MOVEMENT", 1, true) ~= nil and hud.Tutorial.Objective.Text:find("A", 1, true) ~= nil, "lesson text names your keys")
+check(hud.Tutorial.Goal1.Text:sub(1, 3) == "[ ]", "goals start open")
+Menu.Go("Game")
+E.__STEP(0.1)
+c1, r1 = p1.Character, p1.Character.HumanoidRootPart
+c1.Humanoid.FloorMaterial = E.Enum.Material.Plastic
+placeAt(r1, 0)
+Input.Press("Down")
+E.__STEP(0.5)
+Input.Release("Down")
+E.__STEP(0.05)
+check(hud.Tutorial.Goal4.Text:sub(1, 3) == "[X]", "crouching ticks CROUCH")
+for _ = 1, 3 do
+	Tutorial.Skip()
+end
+E.__STEP(0.1)
+check(Tutorial.Lesson == 4 and hud.Tutorial.Head.Text:find("GROUND COMBOS", 1, true) ~= nil, "SKIP LESSON moves on")
+Tutorial.Skip()
+E.__STEP(0.3)
+check(dummyM:GetAttribute("CpuMode") == "swing", "BLOCK AND DODGE: the dummy swings")
+for _ = 1, 6 do
+	Tutorial.Skip()
+end
+check(Tutorial.Lesson > #Tutorial.Lessons and hud.Tutorial.Head.Text == "TUTORIAL COMPLETE", "the end of the tutorial")
+Menu.ToHome()
+E.__STEP(0.6)
+check(not Tutorial.Active and not hud.Tutorial.Visible, "leaving stops the tutorial")
 errors("combat client")
 
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

@@ -367,7 +367,8 @@ function CharacterSelect.Build(router, stage)
 
 	function self:OnShow(intent)
 		self.Intent = intent or "choose"
-		self.Mode.Text = ({ fight = "MODE: FIGHT", train = "MODE: TRAINING VS CPU", choose = "CHOOSE YOUR MAIN" })[self.Intent] or ""
+		self.Mode.Text = ({ fight = "MODE: ONLINE DUEL", train = "MODE: TRAINING", choose = "CHOOSE YOUR MAIN",
+			cpu = "MODE: VS CPU  " .. string.upper(router.CpuLevel or "Normal") })[self.Intent] or ""
 		self.Locked = false
 		self.Ready.Visible = false
 		self.Shown = false

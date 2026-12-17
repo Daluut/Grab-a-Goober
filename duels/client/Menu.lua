@@ -27,10 +27,12 @@ local CharacterSelect = require(script.Parent:WaitForChild("CharacterSelect"))
 local SettingsScreen = require(script.Parent:WaitForChild("SettingsScreen"))
 local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
+local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
+local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
 
 local Input = require(script.Parent:WaitForChild("Input"))
 
-local Menu = { Current = nil, Chosen = 1, Screens = {}, Busy = false, Paused = false }
+local Menu = { Current = nil, Chosen = 1, Screens = {}, Busy = false, Paused = false, CpuLevel = DuelConfig.Ai.Default, LastIntent = "fight" }
 local C = Kit.C
 local player = Players.LocalPlayer
 local net, gui, hud, wipeBars, toast, toastHide
@@ -53,6 +55,47 @@ end
 local function buildSettings()
 	local f, st = screen("Settings", 0.4)
 	return f, SettingsScreen.Build(Menu, st, net)
+end
+
+-- PLAY: VS CPU (with its level) or an online duel; both go through character select
+local function buildPlay()
+	local f, st = screen("Play", 0.4)
+	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.46, 0.6) })
+	Kit.text(box, { Name = "Title", Text = "PLAY", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0.06), Size = UDim2.fromScale(0.8, 0.1) })
+	local cpu = plainButton(box, "VS CPU", UDim2.fromScale(0.5, 0.3), UDim2.fromScale(0.74, 0.14), C.Red)
+	Kit.text(box, { Name = "CpuHint", Text = "BEST OF THREE AGAINST THE COMPUTER", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.39), Size = UDim2.fromScale(0.8, 0.035) })
+	local lvl = plainButton(box, "LEVEL: NORMAL", UDim2.fromScale(0.5, 0.49), UDim2.fromScale(0.5, 0.09), C.Navy)
+	lvl.Name = "Btn_LEVEL"
+	local online = plainButton(box, "ONLINE DUEL", UDim2.fromScale(0.5, 0.66), UDim2.fromScale(0.74, 0.14), C.Plum)
+	Kit.text(box, { Name = "OnlineHint", Text = "FIGHT ANOTHER PLAYER IN THIS SERVER", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.75), Size = UDim2.fromScale(0.8, 0.035) })
+	local back = plainButton(box, "BACK", UDim2.fromScale(0.5, 0.88), UDim2.fromScale(0.3, 0.09))
+	local function show()
+		lvl.Label.Text = "LEVEL: " .. string.upper(Menu.CpuLevel)
+	end
+	show()
+	lvl.Activated:Connect(function()
+		local order = DuelConfig.Ai.Order
+		Menu.CpuLevel = order[(table.find(order, Menu.CpuLevel) or 1) % #order + 1]
+		UISound.Play("Select")
+		show()
+	end)
+	cpu.Activated:Connect(function()
+		UISound.Play("Confirm")
+		Menu.Go("Select", "cpu")
+	end)
+	online.Activated:Connect(function()
+		UISound.Play("Confirm")
+		Menu.Go("Select", "fight")
+	end)
+	back.Activated:Connect(function()
+		UISound.Play("Back")
+		Menu.Go("Main")
+	end)
+	return f, { OnKey = function(_, k)
+		if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+			Menu.Go("Main")
+		end
+	end }
 end
 
 local function buildCredits()
@@ -100,6 +143,8 @@ local function buildGame()
 	CombatHud.Build(hud)
 	TouchControls.Build(hud)
 	Fx.Init(hud)
+	MatchScreens.Build(hud, Menu, net)
+	Tutorial.Build(hud, Menu, net)
 	CombatHud.OnPause(function()
 		Menu.Pause(not Menu.Paused)
 	end)
@@ -110,7 +155,7 @@ local function buildGame()
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 0.8 }, box)
 	Kit.text(box, { Name = "Title", Text = "PAUSED", TextColor3 = C.Gold, ZIndex = 22, Position = UDim2.fromScale(0.1, 0.05), Size = UDim2.fromScale(0.8, 0.09) })
 	local rows = {}
-	local function row(label, fn, trainingOnly)
+	local function row(label, fn, only)
 		local b = plainButton(box, label, UDim2.fromScale(0.5, 0), UDim2.fromScale(0.84, 0.095), C.Navy)
 		b.ZIndex = 22
 		for _, d in ipairs(b:GetDescendants()) do
@@ -129,7 +174,7 @@ local function buildGame()
 			UISound.Play("Select")
 			fn(b)
 		end)
-		table.insert(rows, { B = b, Training = trainingOnly })
+		table.insert(rows, { B = b, Only = only })
 		return b
 	end
 	local modes, modeI = { "fight", "stand", "block", "jump" }, 1
@@ -137,37 +182,55 @@ local function buildGame()
 	row("RESUME", function()
 		Menu.Pause(false)
 	end)
+	row("RESTART LESSON", function()
+		Tutorial.Restart()
+		Menu.Pause(false)
+	end, "tutorial")
+	row("SKIP LESSON", function()
+		Tutorial.Skip()
+		Menu.Pause(false)
+	end, "tutorial")
 	row("RESET POSITIONS", function()
 		net:FireServer("Reset")
 		Menu.Pause(false)
-	end, true)
+	end, "training")
 	row("CPU: FIGHT", function(b)
 		modeI = modeI % #modes + 1
 		b.Label.Text = "CPU: " .. string.upper(modes[modeI])
 		net:FireServer("PartnerMode", modes[modeI])
-	end, true)
+	end, "partner")
 	row("CPU LEVEL: " .. string.upper(levels[levelI]), function(b)
 		levelI = levelI % #levels + 1
 		b.Label.Text = "CPU LEVEL: " .. string.upper(levels[levelI])
 		net:FireServer("PartnerLevel", levels[levelI])
-	end, true)
+	end, "partner")
 	row("CONTROLS", function()
 		Menu.ReturnTo = "Game"
 		Menu.Pause(false, true)
 		Menu.Go("Settings", "controls")
 	end)
+	row("LEAVE TUTORIAL", function()
+		Menu.Pause(false)
+		Menu.ToHome()
+	end, "tutorial")
 	row("QUIT TO MENU", function()
 		Menu.Pause(false)
 		Menu.ToHome()
 	end)
 	Menu.PauseVeil = veil
 	function Menu.LayoutPause(training)
-		local y = 0.2
+		local tut = Tutorial.Active
+		local y = 0.19
 		for _, r in ipairs(rows) do
-			r.B.Visible = training or not r.Training
+			local show = r.Only == nil or (r.Only == "tutorial" and tut) or (r.Only == "training" and training)
+				or (r.Only == "partner" and training and not tut)
+			if r.B.Name == "Btn_QUITTOMENU" and tut then
+				show = false
+			end
+			r.B.Visible = show
 			if r.B.Visible then
 				r.B.Position = UDim2.fromScale(0.5, y)
-				y += 0.125
+				y += 0.105
 			end
 		end
 	end
@@ -238,7 +301,12 @@ end
 -- a fighter was confirmed on the select screen
 function Menu.Picked(n, intent)
 	Menu.Chosen = n
-	if intent == "fight" then
+	if intent ~= "choose" then
+		Menu.LastIntent = intent
+	end
+	if intent == "cpu" then
+		net:FireServer("VsCpu", n, Menu.CpuLevel)
+	elseif intent == "fight" then
 		net:FireServer("Pick", n)
 	elseif intent == "train" then
 		net:FireServer("Train", n)
@@ -256,7 +324,7 @@ function Menu.Pause(on, quiet)
 	if Menu.PauseVeil then
 		local training = false
 		for _, m in ipairs(workspace:GetChildren()) do
-			if m:IsA("Model") and m:GetAttribute("Partner") then
+			if m:IsA("Model") and m:GetAttribute("Partner") and not m:GetAttribute("Cpu") then
 				training = true
 			end
 		end
@@ -268,7 +336,13 @@ function Menu.Pause(on, quiet)
 	end
 end
 
+-- TUTORIAL: into the arena with your fighter and a dummy, lesson 1
+function Menu.StartTutorial()
+	Tutorial.Start(Menu.Chosen)
+end
+
 function Menu.ToHome()
+	Tutorial.Stop()
 	net:FireServer("Leave")
 	UISound.Play("Back")
 	Menu.Go("Main")
@@ -303,7 +377,7 @@ function Menu.Init(remote)
 	local s = CharacterSelect.Build(Menu, st)
 	s.Frame = f
 	Menu.Screens.Select = s
-	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting }) do
+	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay }) do
 		local fr, obj = build()
 		obj.Frame = fr
 		Menu.Screens[name] = obj
@@ -333,6 +407,7 @@ function Menu.Init(remote)
 		end
 		if Menu.Current == "Game" then
 			local k = io.KeyCode
+			MatchScreens.Skip() -- any key skips the versus screen
 			if k.Name == Input.Key("Pause") or k == Enum.KeyCode.ButtonStart or k == Enum.KeyCode.M then
 				Menu.Pause(not Menu.Paused)
 			elseif Menu.Paused and (k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB) then
@@ -349,6 +424,11 @@ function Menu.Init(remote)
 		local now = os.clock()
 		Kit.step(now)
 		FighterArt.Step(now)
+		if Menu.Current == "Game" then
+			MatchScreens.Step(now)
+			Tutorial.Step(now, now - (Menu.LastStep or now))
+		end
+		Menu.LastStep = now
 		local sc = Menu.Screens[Menu.Current]
 		if sc and sc.Step then
 			sc:Step(now)

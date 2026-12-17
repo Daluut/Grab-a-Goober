@@ -1669,6 +1669,15 @@ DuelConfig.Controls = {
 	Reserved = { Escape = true, F9 = true, F10 = true, F11 = true, F12 = true, Slash = true, Backquote = true, Tab = true },
 }
 
+-- Match flow (online duels and VS CPU; TRAINING has no rounds). Seconds.
+DuelConfig.Rounds = {
+	ToWin = 2, -- best of three
+	RoundTime = 60,
+	VersusTime = 2.4, -- the versus screen before round 1
+	IntroTime = 1.8, -- "ROUND n" ... "FIGHT!"
+	KoTime = 3.2, -- the round's end: K.O. / TIME, the winner's pose
+}
+
 DuelConfig.PickCooldown = 0.4 -- seconds between fighter picks a player may send
 
 DuelConfig.LandTime = 0.1 -- how long the landing squat holds (DuelSheet's "land" animation)
@@ -2264,8 +2273,9 @@ return Arena
 	Knockback goes to the victim's own machine (Net "Knock", vx, vy, stun); player-less bodies are pushed here.
 	Projectiles are parts in workspace.DuelShots with attributes Color, Face, Radius.
 
-	Combat.Init(net, hooks)  hooks: Opponent(model), PlayerOf(model), Ko(loser, winner), Training() -> bool
-	Combat.Setup(model)  Combat.Free(model)  Combat.Busy(model)  Combat.Push(model)  Combat.Step(dt)
+	Combat.Init(net, hooks)  hooks: Opponent(model), PlayerOf(model), Ko(loser, winner), Training() -> bool,
+	  CanAct() -> bool (the match allows fighting now)
+	Combat.Setup(model, keepMeter)  Combat.Free(model)  Combat.Busy(model)  Combat.Push(model)  Combat.Step(dt)
 	Combat.Attack(model, face)  Combat.Heavy(model, face)  Combat.Special(model, slot, face)  Combat.Ultimate(model, face)
 	Combat.Block(model, on)  Combat.Dodge(model, dir)
 ]]
@@ -2320,16 +2330,23 @@ function Combat.Init(remote, h)
 	hooks.Training = hooks.Training or function()
 		return false
 	end
+	hooks.CanAct = hooks.CanAct or function()
+		return true
+	end
 	shotFolder = workspace:FindFirstChild("DuelShots") or Instance.new("Folder")
 	shotFolder.Name = "DuelShots"
 	shotFolder.Parent = workspace
 end
 
-function Combat.Setup(model)
+function Combat.Setup(model, keepMeter)
 	state[model] = nil
 	model:SetAttribute("Health", C.MaxHealth)
 	model:SetAttribute("MaxHealth", C.MaxHealth)
-	model:SetAttribute("Meter", 0)
+	if not keepMeter then
+		model:SetAttribute("Meter", 0)
+	end
+	model:SetAttribute("Cd1", 0)
+	model:SetAttribute("Cd2", 0)
 	model:SetAttribute("Combo", 0)
 	model:SetAttribute("Move", "")
 	setAction(model, "")
@@ -2561,7 +2578,7 @@ local function use(model, name, face)
 		return false
 	end
 	local m = Moves.Get(name)
-	if not m or not alive(model) then
+	if not m or not alive(model) or not hooks.CanAct() then
 		return false
 	end
 	local s = st(model)
@@ -2641,7 +2658,7 @@ function Combat.Block(model, on)
 		end
 		return true
 	end
-	if Combat.Busy(model) or model:GetAttribute("Action") == "block" then
+	if Combat.Busy(model) or model:GetAttribute("Action") == "block" or not hooks.CanAct() then
 		return false
 	end
 	local opp = hooks.Opponent(model)
@@ -2657,7 +2674,7 @@ function Combat.Dodge(model, dir)
 	end
 	local s = st(model)
 	local now = os.clock()
-	if Combat.Busy(model) or now < s.NextDodge then
+	if Combat.Busy(model) or now < s.NextDodge or not hooks.CanAct() then
 		return false
 	end
 	local D = C.Dodge
@@ -2715,6 +2732,7 @@ return Combat
 	who picks later takes the partner's place).
 	Combat: Net "Attack" face, "Heavy" face, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir ->
 	Combat checks and resolves them. Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset".
+	Matches (Match): "VsCpu" n level (you vs a CPU of that level, full rounds), "Rematch" (results screen).
 	Settings: "SaveSettings" t (keybinds, volumes; Settings module saves them, sends "Settings" on join).
 	A KO keeps the loser down for KoTime, then both are healed and put back on their marks (rounds: phase D).
 ]]
@@ -2727,6 +2745,7 @@ local Rig = require(script.Parent:WaitForChild("Rig"))
 local Combat = require(script.Parent:WaitForChild("Combat"))
 local Sparring = require(script.Parent:WaitForChild("Sparring"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
+local Match = require(script.Parent:WaitForChild("Match"))
 
 Players.CharacterAutoLoads = false
 workspace.Gravity = DuelConfig.Move.Gravity
@@ -2805,7 +2824,7 @@ local function removePartner()
 	end
 end
 
-local function addPartner(owner, mine)
+local function addPartner(owner, mine, cpuLevel)
 	local slot = freeSlot()
 	if not slot then
 		return
@@ -2817,7 +2836,12 @@ local function addPartner(owner, mine)
 	end
 	local m = Rig.SpawnPartner(slot, n)
 	Combat.Setup(m)
-	slots[slot] = { Partner = true, Character = m, Owner = owner }
+	-- VS CPU: a real opponent with a difficulty and the match rules; otherwise a TRAINING partner
+	slots[slot] = { Partner = true, Character = m, Owner = owner, Cpu = cpuLevel ~= nil }
+	if cpuLevel then
+		Sparring.SetLevel(m, cpuLevel)
+		m:SetAttribute("Cpu", true)
+	end
 end
 
 local function fillFromQueue()
@@ -2864,6 +2888,10 @@ function Handlers.Pick(player, n)
 		return
 	end
 	lastPick[player] = now
+	local own = partnerSlot()
+	if own and slots[own].Owner == player then
+		removePartner() -- training / VS CPU ends when you go online
+	end
 	local slot = slotOf(player)
 	if slot then -- already in: swap fighter in place
 		enter(player, slot, n)
@@ -2895,6 +2923,42 @@ function Handlers.Train(player, n)
 	Handlers.Pick(player, n)
 	if slotOf(player) and not partnerSlot() then
 		addPartner(player, n)
+	end
+end
+
+-- VS CPU: you against a CPU fighter of the chosen level, with the full match (rounds, clock, results)
+function Handlers.VsCpu(player, n, level)
+	if type(n) ~= "number" or n ~= math.floor(n) or not DuelConfig.Roster[n] then
+		return
+	end
+	if type(level) ~= "string" or not DuelConfig.Ai.Levels[level] then
+		level = DuelConfig.Ai.Default
+	end
+	leave(player)
+	Handlers.Pick(player, n)
+	if slotOf(player) and not partnerSlot() then
+		addPartner(player, n, level)
+	end
+end
+
+-- TUTORIAL: training with a dummy that starts out standing still (the tutorial changes its mode per lesson)
+function Handlers.Tutorial(player, n)
+	if type(n) ~= "number" or n ~= math.floor(n) or not DuelConfig.Roster[n] then
+		return
+	end
+	leave(player)
+	Handlers.Train(player, n)
+	local pi = partnerSlot()
+	if pi and slots[pi].Owner == player then
+		Sparring.SetMode(slots[pi].Character, "stand")
+		Sparring.SetLevel(slots[pi].Character, "Easy")
+	end
+end
+
+function Handlers.Rematch(player)
+	local slot = slotOf(player)
+	if slot then
+		Match.Rematch(slot)
 	end
 end
 
@@ -2965,6 +3029,7 @@ function Handlers.Reset(player)
 			Rig.Reset(m, i)
 		end
 	end
+	Net:FireClient(player, "Place", DuelConfig.Arena.Spawns[mine])
 end
 
 function Handlers.Block(player, on)
@@ -2988,6 +3053,26 @@ Net.OnServerEvent:Connect(function(player, msg, ...)
 	end
 end)
 
+Match.Init({
+	Body = bodyIn,
+	Training = function()
+		local pi = partnerSlot()
+		return pi ~= nil and not slots[pi].Cpu
+	end,
+	IsCpu = function(slot)
+		local o = slots[slot]
+		return o ~= nil and o.Partner == true and o.Cpu == true
+	end,
+	Reset = function(m, slot, keepMeter)
+		Combat.Setup(m, keepMeter)
+		Rig.Reset(m, slot)
+		local o = slots[slot]
+		if o and not o.Partner then
+			Net:FireClient(o, "Place", DuelConfig.Arena.Spawns[slot]) -- the player's machine owns its body
+		end
+	end,
+})
+
 Combat.Init(Net, {
 	Opponent = function(model)
 		for i = 1, 2 do
@@ -3008,15 +3093,24 @@ Combat.Init(Net, {
 		return nil
 	end,
 	Training = function()
-		return partnerSlot() ~= nil
+		local pi = partnerSlot()
+		return pi ~= nil and not slots[pi].Cpu
 	end,
+	CanAct = Match.CanAct,
 	Ko = function(loser, winner)
+		if Match.OnKo(loser, winner) then
+			return -- a match round: the match controller takes it from here
+		end
 		task.delay(DuelConfig.Combat.KoTime, function()
 			for i = 1, 2 do
 				local m = bodyIn(i)
 				if m and (m == loser or m == winner) then
 					Combat.Setup(m)
 					Rig.Reset(m, i)
+					local o = slots[i]
+					if o and not o.Partner then
+						Net:FireClient(o, "Place", DuelConfig.Arena.Spawns[i])
+					end
 				end
 			end
 		end)
@@ -3041,9 +3135,18 @@ end
 local A = DuelConfig.Arena
 RunService.Heartbeat:Connect(function(dt)
 	Combat.Step(dt)
+	Match.Step()
 	local pi = partnerSlot()
 	if pi then
-		Sparring.Step(slots[pi].Character, bodyIn(3 - pi), dt)
+		local m = slots[pi].Character
+		if Match.CanAct() then
+			Sparring.Step(m, bodyIn(3 - pi), dt)
+		else
+			local hum = m:FindFirstChildOfClass("Humanoid")
+			if hum then
+				hum:Move(Vector3.zero, false)
+			end
+		end
 	end
 	for slot = 1, 2 do
 		local p = slots[slot]
@@ -3060,6 +3163,217 @@ RunService.Heartbeat:Connect(function(dt)
 		end
 	end
 end)
+]==],
+["Match"] = [==[--[[
+	MATCH  (ServerScriptService.Duels.Match)   the MatchController: rounds, clock, results, rematch
+	Runs whenever two fighters stand in the arena and it is not TRAINING (online duels and VS CPU).
+	  intro  both are put on their marks, healed (the meter carries between rounds); the clients play the
+	         versus screen (first round) and "ROUND n" / "FIGHT!"; nobody may act yet
+	  fight  the clock runs (RoundTime). A K.O. or the clock running out ends the round: on time the fighter
+	         with more health left wins it (equal = a draw: the round is played again)
+	  ko     the loser is down, the winner celebrates; then the next round, or
+	  over   someone has RoundsToWin: the results (winner, max combo, damage dealt) until a REMATCH (VS CPU:
+	         yours is enough; online: both players) or someone leaves
+	Everything the clients show comes from workspace attributes:
+	  DuelPhase ("none" | "training" | "intro" | "fight" | "ko" | "over"), DuelPhaseAt (server time),
+	  DuelMatchId (new pairing), DuelRound, DuelWins1, DuelWins2, DuelRoundsToWin, DuelRoundEnd,
+	  DuelRoundWinner (slot, 0 = draw), DuelResult ("KO" | "PERFECT" | "TIME" | "DRAW"), DuelWinner (match),
+	  DuelMaxCombo1/2, DuelDamage1/2, DuelRematch1/2
+	Combat asks Match.CanAct() before it takes any request.
+
+	Match.Init(hooks)   hooks: Body(slot) -> model, Training() -> bool, Reset(model, slot), IsCpu(slot) -> bool
+	Match.Step()   Match.OnKo(loser, winner) -> true if the match handled it   Match.CanAct() -> bool
+	Match.Rematch(slot)   Match.Phase() -> name
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+
+local Match = {}
+local R = DuelConfig.Rounds
+local hooks
+local st = { Phase = "none", At = 0, Pair = nil, Id = 0 }
+
+local function now()
+	return DuelConfig.Now()
+end
+
+local function set(k, v)
+	workspace:SetAttribute(k, v)
+end
+
+local function phase(name)
+	st.Phase, st.At = name, now()
+	set("DuelPhase", name)
+	set("DuelPhaseAt", st.At)
+end
+
+function Match.Phase()
+	return st.Phase
+end
+
+function Match.CanAct()
+	return st.Phase == "fight" or st.Phase == "training" or st.Phase == "none"
+end
+
+local function bodies()
+	return hooks.Body(1), hooks.Body(2)
+end
+
+local function startRound()
+	set("DuelRound", st.Round)
+	set("DuelRoundEnd", 0)
+	set("DuelRoundWinner", -1)
+	set("DuelResult", "")
+	local a, b = bodies()
+	for slot, m in ipairs({ a, b }) do
+		if m then
+			hooks.Reset(m, slot, st.Round > 1)
+		end
+	end
+	phase("intro")
+	st.IntroLen = st.Round == 1 and (R.VersusTime + R.IntroTime) or R.IntroTime
+end
+
+local function newMatch(pair)
+	st.Pair = pair
+	st.Id += 1
+	st.Round, st.Wins = 1, { 0, 0 }
+	st.MaxCombo, st.Damage = { 0, 0 }, { 0, 0 }
+	st.Votes = { false, false }
+	set("DuelMatchId", st.Id)
+	set("DuelRoundsToWin", R.ToWin)
+	set("DuelWins1", 0)
+	set("DuelWins2", 0)
+	set("DuelWinner", 0)
+	set("DuelRematch1", false)
+	set("DuelRematch2", false)
+	for i = 1, 2 do
+		set("DuelMaxCombo" .. i, 0)
+		set("DuelDamage" .. i, 0)
+	end
+	startRound()
+end
+
+local function endRound(winnerSlot, result)
+	set("DuelRoundEnd", 0)
+	set("DuelRoundWinner", winnerSlot)
+	set("DuelResult", result)
+	if winnerSlot > 0 then
+		st.Wins[winnerSlot] += 1
+		set("DuelWins" .. winnerSlot, st.Wins[winnerSlot])
+	end
+	phase("ko")
+end
+
+-- a K.O. during a match round
+function Match.OnKo(loser, winner)
+	if st.Phase ~= "fight" then
+		return st.Phase ~= "none" and st.Phase ~= "training"
+	end
+	local a, b = bodies()
+	local ws = winner == a and 1 or (winner == b and 2 or 0)
+	local hp = winner and (winner:GetAttribute("Health") or 0) or 0
+	endRound(ws, hp >= (winner and winner:GetAttribute("MaxHealth") or DuelConfig.Combat.MaxHealth) and "PERFECT" or "KO")
+	return true
+end
+
+function Match.Rematch(slot)
+	if st.Phase ~= "over" or (slot ~= 1 and slot ~= 2) then
+		return false
+	end
+	st.Votes[slot] = true
+	set("DuelRematch" .. slot, true)
+	local other = 3 - slot
+	if st.Votes[other] or hooks.IsCpu(other) then
+		newMatch(st.Pair)
+	end
+	return true
+end
+
+local function track(a, b)
+	for slot, m in ipairs({ a, b }) do
+		local c = m:GetAttribute("Combo") or 0
+		if c > st.MaxCombo[slot] then
+			st.MaxCombo[slot] = c
+			set("DuelMaxCombo" .. slot, c)
+		end
+	end
+end
+
+function Match.Step()
+	local a, b = bodies()
+	if hooks.Training() then
+		if st.Phase ~= "training" then
+			st.Pair = nil
+			set("DuelRoundEnd", 0)
+			phase("training")
+		end
+		return
+	end
+	if not (a and b) then
+		if st.Phase ~= "none" then
+			st.Pair = nil
+			set("DuelRoundEnd", 0)
+			phase("none")
+		end
+		return
+	end
+	-- a new pairing starts a new match
+	if not st.Pair or st.Pair[1] ~= a or st.Pair[2] ~= b then
+		newMatch({ a, b })
+		return
+	end
+	local t = now() - st.At
+	if st.Phase == "intro" then
+		if t >= st.IntroLen then
+			phase("fight")
+			st.RoundEnd = now() + R.RoundTime
+			st.StartHp = { a:GetAttribute("Health") or 0, b:GetAttribute("Health") or 0 }
+			set("DuelRoundEnd", st.RoundEnd)
+		end
+	elseif st.Phase == "fight" then
+		track(a, b)
+		if now() >= st.RoundEnd then
+			-- TIME: more health left wins (as a share of the maximum)
+			local ka = (a:GetAttribute("Health") or 0) / (a:GetAttribute("MaxHealth") or 1)
+			local kb = (b:GetAttribute("Health") or 0) / (b:GetAttribute("MaxHealth") or 1)
+			local w = ka > kb + 1e-6 and 1 or (kb > ka + 1e-6 and 2 or 0)
+			endRound(w, w == 0 and "DRAW" or "TIME")
+			-- the loser on time drops; the winner celebrates
+			if w > 0 then
+				local loser, winner = w == 1 and b or a, w == 1 and a or b
+				loser:SetAttribute("Action", "ko")
+				loser:SetAttribute("ActionAt", now())
+				winner:SetAttribute("Action", "victory")
+				winner:SetAttribute("ActionAt", now())
+			end
+		end
+	elseif st.Phase == "ko" then
+		if t >= R.KoTime then
+			-- damage dealt this round counts toward the results
+			local maxA, maxB = a:GetAttribute("MaxHealth") or 100, b:GetAttribute("MaxHealth") or 100
+			st.Damage[1] += math.max(0, (st.StartHp and st.StartHp[2] or maxB) - (b:GetAttribute("Health") or 0))
+			st.Damage[2] += math.max(0, (st.StartHp and st.StartHp[1] or maxA) - (a:GetAttribute("Health") or 0))
+			set("DuelDamage1", st.Damage[1])
+			set("DuelDamage2", st.Damage[2])
+			local champ = st.Wins[1] >= R.ToWin and 1 or (st.Wins[2] >= R.ToWin and 2 or 0)
+			if champ > 0 then
+				set("DuelWinner", champ)
+				phase("over")
+			else
+				st.Round += 1
+				startRound()
+			end
+		end
+	end
+end
+
+function Match.Init(h)
+	hooks = h
+	phase("none")
+end
+
+return Match
 ]==],
 ["Rig"] = [==[--[[
 	RIG  (ServerScriptService.Duels.Rig)
@@ -3288,6 +3602,7 @@ return Settings
 	Modes (TRAINING, set by the player with Net "PartnerMode"):
 	  fight  plays normally        stand  a dummy that just stands there
 	  block  stands and blocks everything        jump  keeps jumping (practise anti-airs and air combos)
+	  swing  stands its ground and throws a slow light attack every so often (practise blocking and dodging)
 
 	Sparring.Step(model, opponent, dt)   every Heartbeat while it is in the arena
 	Sparring.SetMode(model, mode)   Sparring.SetLevel(model, "Easy" | "Normal" | "Hard")   Sparring.Free(model)
@@ -3300,7 +3615,7 @@ local Combat = require(script.Parent:WaitForChild("Combat"))
 local Sparring = {}
 local brain = {}
 local rng = Random.new()
-local MODES = { fight = true, stand = true, block = true, jump = true }
+local MODES = { fight = true, stand = true, block = true, jump = true, swing = true }
 
 local function getBrain(model)
 	local b = brain[model]
@@ -3414,6 +3729,17 @@ function Sparring.Step(model, opponent, dt)
 		hum:Move(Vector3.zero, false)
 		if act ~= "block" and not Combat.Busy(model) then
 			Combat.Block(model, true)
+		end
+		return
+	elseif b.Mode == "swing" then
+		hum:Move(Vector3.zero, false)
+		model:SetAttribute("Face", face)
+		if dist < 6 and now >= b.Next and not Combat.Busy(model) then
+			b.Next = now + 1.4
+			if dist > 3 then
+				hum:Move(Vector3.new(face, 0, 0), false)
+			end
+			Combat.Attack(model, face)
 		end
 		return
 	elseif b.Mode == "jump" then
@@ -4158,7 +4484,8 @@ function CharacterSelect.Build(router, stage)
 
 	function self:OnShow(intent)
 		self.Intent = intent or "choose"
-		self.Mode.Text = ({ fight = "MODE: FIGHT", train = "MODE: TRAINING VS CPU", choose = "CHOOSE YOUR MAIN" })[self.Intent] or ""
+		self.Mode.Text = ({ fight = "MODE: ONLINE DUEL", train = "MODE: TRAINING", choose = "CHOOSE YOUR MAIN",
+			cpu = "MODE: VS CPU  " .. string.upper(router.CpuLevel or "Normal") })[self.Intent] or ""
 		self.Locked = false
 		self.Ready.Visible = false
 		self.Shown = false
@@ -4615,7 +4942,7 @@ function CombatHud.Step(now, dt)
 			if m:GetAttribute("Action") == "ko" then
 				anyKo = true
 			end
-			if m:GetAttribute("Partner") then
+			if m:GetAttribute("Partner") and not m:GetAttribute("Cpu") then
 				partner = true
 			end
 		else
@@ -5856,6 +6183,7 @@ local Menu = require(script.Parent:WaitForChild("Menu"))
 local CombatHud = require(script.Parent:WaitForChild("CombatHud"))
 local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
+local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 
 local player = Players.LocalPlayer
 local M = DuelConfig.Move
@@ -5920,6 +6248,15 @@ end
 -- knockback from the server: our machine owns our body, so it moves it
 local knock = { Vx = 0, Until = 0, Stun = 1 }
 Net.OnClientEvent:Connect(function(msg, vx, vy, stun)
+	if msg == "Place" and type(vx) == "number" then -- set back on our mark (new round, reset)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root then
+			root.CFrame = CFrame.new(vx, DuelConfig.Arena.FloorY + DuelConfig.RootHeight(), 0)
+			root.AssemblyLinearVelocity = Vector3.zero
+			knock.Until = 0
+		end
+		return
+	end
 	if msg ~= "Knock" or type(vx) ~= "number" or type(vy) ~= "number" or type(stun) ~= "number" then
 		return
 	end
@@ -5997,7 +6334,8 @@ local function fight(char, root, hum, now, grounded)
 		return true
 	end
 	hum.WalkSpeed = M.WalkSpeed
-	if act == "ko" or act == "victory" then
+	-- the match holds everyone still for the versus screen, "ROUND n" and the results
+	if act == "ko" or act == "victory" or MatchScreens.Locked() then
 		hum:Move(Vector3.zero, false)
 		return true
 	end
@@ -6207,9 +6545,10 @@ local MainMenu = {}
 local C = Kit.C
 
 MainMenu.Options = {
-	{ Id = "Fight", Label = "FIGHT", Icon = "Fight" },
+	{ Id = "Play", Label = "PLAY", Icon = "Fight" },
 	{ Id = "Select", Label = "CHARACTER SELECT", Icon = "Select" },
 	{ Id = "Train", Label = "TRAINING", Icon = "Train" },
+	{ Id = "Tutorial", Label = "TUTORIAL", Icon = "Star" },
 	{ Id = "Settings", Label = "SETTINGS", Icon = "Gear" },
 	{ Id = "Credits", Label = "CREDITS", Icon = "Credits" },
 }
@@ -6244,9 +6583,9 @@ function MainMenu.Build(router, stage)
 	self.Logo = logo
 
 	-- NAVIGATION
-	local nav = Kit.make("Frame", { Name = "Nav", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.4), Size = UDim2.fromScale(0.4, 0.46) }, stage)
+	local nav = Kit.make("Frame", { Name = "Nav", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.37), Size = UDim2.fromScale(0.4, 0.52) }, stage)
 	for i, o in ipairs(MainMenu.Options) do
-		local row = Kit.make("TextButton", { Name = "Opt_" .. o.Id, Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromScale(0, (i - 1) * 0.2), Size = UDim2.fromScale(1, 0.17) }, nav)
+		local row = Kit.make("TextButton", { Name = "Opt_" .. o.Id, Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromScale(0, (i - 1) * 0.165), Size = UDim2.fromScale(1, 0.145) }, nav)
 		local bar = Kit.make("Frame", { Name = "Bar", BackgroundColor3 = C.Blue, BackgroundTransparency = 1, Position = UDim2.fromScale(0.02, 0.88), Size = UDim2.fromScale(0, 0.08) }, row)
 		local arrow = Kit.icon(row, "Arrow", C.Gold, { Name = "Arrow", Position = UDim2.fromScale(0, 0.22), Size = UDim2.fromScale(0.06, 0.56), Visible = false })
 		local body = Kit.make("Frame", { Name = "Body", BackgroundTransparency = 1, Position = UDim2.fromScale(0.08, 0), Size = UDim2.fromScale(0.92, 1) }, row)
@@ -6335,8 +6674,10 @@ function MainMenu.Build(router, stage)
 			return
 		end
 		UISound.Play("Select")
-		if o.Id == "Fight" then
-			router.Go("Select", "fight")
+		if o.Id == "Play" then
+			router.Go("Play")
+		elseif o.Id == "Tutorial" then
+			router.StartTutorial()
 		elseif o.Id == "Select" then
 			router.Go("Select", "choose")
 		elseif o.Id == "Train" then
@@ -6375,6 +6716,276 @@ end
 
 return MainMenu
 ]==],
+["MatchScreens"] = [==[--[[
+	MATCH SCREENS  (StarterPlayerScripts.Duels.MatchScreens)   the match's cinematic moments, over the fight
+	All driven by the server's match attributes (see server Match), so both players see the same beats:
+	  VERSUS   before round 1 of a new match: the screen splits on a diagonal, both fighters' full showcase art
+	           slides in from their sides with name and title, "VS" slams down in the middle (any key skips it)
+	  ROUND    "ROUND 2" / "FINAL ROUND" drops in, then "FIGHT!" flashes as control is handed over
+	  ROUND END "K.O." / "PERFECT" / "TIME" / "DRAW", and who took the round
+	  RESULTS  the winner's art in their victory pose, "<NAME> WINS", both players' max combo and damage,
+	           and REMATCH / CHARACTER SELECT / MAIN MENU (online, the rematch waits for both players)
+
+	MatchScreens.Build(hud, router, net)   MatchScreens.Step(now)
+	MatchScreens.Locked() -> true while the fighters may not move (intro, round end, results)
+]]
+local RS = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+
+local MatchScreens = {}
+local C = DuelConfig.Ui
+local R = DuelConfig.Rounds
+local ui = {}
+local router, net
+local shownMatch, skipVs = -1, false
+
+local function wsa(k, d)
+	local v = workspace:GetAttribute(k)
+	if v == nil then
+		return d
+	end
+	return v
+end
+
+local function bodyIn(slot)
+	for _, m in ipairs(workspace:GetChildren()) do
+		if m:IsA("Model") and m:GetAttribute("Fighter") and m:GetAttribute("Slot") == slot then
+			return m
+		end
+	end
+	return nil
+end
+
+function MatchScreens.Locked()
+	local p = wsa("DuelPhase", "none")
+	return p == "intro" or p == "over"
+end
+
+local function bigText(parent, props)
+	local t = Kit.text(parent, props)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 5 }, t)
+	return t
+end
+
+function MatchScreens.Build(hud, r, remote)
+	router, net = r, remote
+	local root = Kit.make("Frame", { Name = "Match", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 25 }, hud)
+	ui.Root = root
+	-- VERSUS
+	local vs = Kit.make("Frame", { Name = "Versus", BackgroundColor3 = C.Ink, Visible = false, Size = UDim2.fromScale(1, 1), ZIndex = 25, ClipsDescendants = true }, root)
+	ui.Vs = vs
+	ui.VsHalf = {}
+	for slot = 1, 2 do
+		local right = slot == 2
+		local half = Kit.make("Frame", { Name = "Half" .. slot, BackgroundColor3 = right and C.Navy or C.Plum, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(right and 0.75 or 0.25, 0.5), Size = UDim2.fromScale(0.62, 1.6), Rotation = 12, ZIndex = 25, ClipsDescendants = true }, vs)
+		Kit.make("UIGradient", { Rotation = right and 180 or 0, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(120, 110, 140)) }, half)
+		local edge = Kit.make("Frame", { Name = "Edge", BackgroundColor3 = right and C.Cyan or C.Red, AnchorPoint = Vector2.new(right and 0 or 1, 0), Position = UDim2.fromScale(right and 0 or 1, 0), Size = UDim2.fromScale(0.025, 1), ZIndex = 26 }, half)
+		local art = Kit.make("Frame", { Name = "ArtBox", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(right and 0.78 or 0.22, 0.95), Size = UDim2.fromScale(0.42, 0.85), ZIndex = 26 }, vs)
+		local name = bigText(vs, { Name = "Name" .. slot, Text = "", TextColor3 = C.Paper, ZIndex = 28, AnchorPoint = Vector2.new(right and 1 or 0, 0), Position = UDim2.fromScale(right and 0.96 or 0.04, 0.08), Size = UDim2.fromScale(0.4, 0.1), TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left })
+		local title = Kit.text(vs, { Name = "Title" .. slot, Text = "", TextColor3 = C.Gold, ZIndex = 28, AnchorPoint = Vector2.new(right and 1 or 0, 0), Position = UDim2.fromScale(right and 0.96 or 0.04, 0.19), Size = UDim2.fromScale(0.36, 0.04), TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+		ui.VsHalf[slot] = { Half = half, Edge = edge, ArtBox = art, Name = name, Title = title }
+	end
+	ui.VsMark = bigText(vs, { Name = "VS", Text = "VS", TextColor3 = C.Gold, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.2, 0.2) })
+	ui.VsSkip = Kit.text(vs, { Name = "Skip", Text = "ANY KEY: SKIP", TextColor3 = C.Dim, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.2, 0.025) })
+	-- banners
+	ui.Banner = bigText(root, { Name = "Banner", Text = "", Visible = false, TextColor3 = C.Paper, ZIndex = 30, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.6, 0.13) })
+	ui.BannerScale = Kit.make("UIScale", { Scale = 1 }, ui.Banner)
+	ui.Sub = Kit.text(root, { Name = "Sub", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 30, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.53), Size = UDim2.fromScale(0.4, 0.04), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	-- RESULTS
+	local res = Kit.make("Frame", { Name = "Results", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, Visible = false, Size = UDim2.fromScale(1, 1), ZIndex = 31 }, root)
+	ui.Res = res
+	local band = Kit.make("Frame", { Name = "Band", BackgroundColor3 = C.Red, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(1.2, 0.16), Rotation = -4, ZIndex = 31 }, res)
+	ui.ResBand = band
+	ui.ResWinner = bigText(res, { Name = "Winner", Text = "", TextColor3 = C.Paper, ZIndex = 33, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(0.7, 0.1), Rotation = -4 })
+	ui.ResArt = Kit.make("Frame", { Name = "ArtBox", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.27, 0.95), Size = UDim2.fromScale(0.36, 0.68), ZIndex = 32 }, res)
+	local stats = Kit.panel(res, { Name = "Stats", AnchorPoint = Vector2.new(0, 0), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromScale(0.42, 0.28), ZIndex = 32 })
+	ui.Stats = {}
+	local heads = { "", "", "MAX COMBO", "DAMAGE" }
+	for row = 1, 3 do
+		for col = 1, 3 do
+			local t = Kit.text(stats, { Name = "S" .. row .. col, Text = "", ZIndex = 33, TextColor3 = (row == 1 or col == 1) and C.Dim or C.Paper, Position = UDim2.fromScale(0.04 + (col - 1) * 0.32, 0.12 + (row - 1) * 0.3), Size = UDim2.fromScale(0.3, 0.18), TextXAlignment = col == 1 and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center })
+			ui.Stats[row * 10 + col] = t
+		end
+	end
+	ui.Stats[12].Text = "MAX COMBO"
+	ui.Stats[13].Text = "DAMAGE"
+	local function button(label, y, fn)
+		local b = Kit.make("TextButton", { Name = "Btn_" .. label:gsub("%W", ""), Text = "", AutoButtonColor = false, BackgroundColor3 = C.Navy, Position = UDim2.fromScale(0.5, y), Size = UDim2.fromScale(0.3, 0.075), ZIndex = 32 }, res)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
+		local l = Kit.text(b, { Name = "Label", Text = label, ZIndex = 33, Position = UDim2.fromScale(0.06, 0.25), Size = UDim2.fromScale(0.88, 0.5) })
+		b.MouseEnter:Connect(function()
+			b.BackgroundColor3 = C.Plum
+			UISound.Play("Hover")
+		end)
+		b.MouseLeave:Connect(function()
+			b.BackgroundColor3 = C.Navy
+		end)
+		b.Activated:Connect(function()
+			UISound.Play("Select")
+			fn(b, l)
+		end)
+		return b
+	end
+	ui.Rematch = button("REMATCH", 0.68, function(_, l)
+		net:FireServer("Rematch")
+		l.Text = "WAITING..."
+	end)
+	button("CHARACTER SELECT", 0.77, function()
+		net:FireServer("Leave")
+		router.Go("Select", router.LastIntent or "fight")
+	end)
+	button("MAIN MENU", 0.86, function()
+		router.ToHome()
+	end)
+	return root
+end
+
+local function setArt(box, key, n, mirrored)
+	if ui[key] then
+		FighterArt.Set(ui[key], n)
+	else
+		ui[key] = FighterArt.Sprite(box, n, { Name = "Art", ZIndex = 27, Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromScale(1, 1) }, nil, mirrored)
+	end
+end
+
+function MatchScreens.Skip()
+	skipVs = true
+end
+
+local lastPhase, lastAt = nil, nil
+local function banner(text, color, sub)
+	ui.Banner.Text = text
+	ui.Banner.TextColor3 = color
+	ui.Banner.Visible = true
+	ui.Sub.Text = sub or ""
+	ui.Sub.Visible = sub ~= nil
+	Kit.anim(0.22, function(t)
+		ui.BannerScale.Scale = 2.2 - 1.2 * t
+		ui.Banner.TextTransparency = 1 - t
+	end)
+end
+
+function MatchScreens.Step(now)
+	if not ui.Root then
+		return
+	end
+	local phase = wsa("DuelPhase", "none")
+	local at = wsa("DuelPhaseAt", 0)
+	local t = DuelConfig.Now() - at
+	local matchId = wsa("DuelMatchId", 0)
+	local active = phase == "intro" or phase == "fight" or phase == "ko" or phase == "over"
+	-- VERSUS (round 1 of a new match)
+	local round = wsa("DuelRound", 1)
+	local showVs = active and phase == "intro" and round == 1 and t < R.VersusTime and not skipVs
+	if phase == "intro" and round == 1 and matchId ~= shownMatch then
+		shownMatch = matchId
+		skipVs = false
+		showVs = t < R.VersusTime
+		for slot = 1, 2 do
+			local m = bodyIn(slot)
+			local n = m and m:GetAttribute("FighterId") or slot
+			local rr = DuelConfig.Roster[n]
+			local h = ui.VsHalf[slot]
+			h.Name.Text = rr.Name
+			h.Name.TextColor3 = rr.Accent
+			h.Title.Text = rr.Title
+			h.Edge.BackgroundColor3 = rr.Accent
+			setArt(h.ArtBox, "VsArt" .. slot, n, slot == 2)
+		end
+		UISound.Play("Confirm")
+	end
+	ui.Vs.Visible = showVs
+	if showVs then
+		local k = math.clamp(t / 0.35, 0, 1)
+		local e = 1 - (1 - k) ^ 3
+		for slot = 1, 2 do
+			local h = ui.VsHalf[slot]
+			local dir = slot == 1 and -1 or 1
+			h.Half.Position = UDim2.fromScale((slot == 1 and 0.25 or 0.75) + dir * (1 - e) * 0.8, 0.5)
+			h.ArtBox.Position = UDim2.fromScale((slot == 1 and 0.22 or 0.78) + dir * (1 - e) * 0.6 + dir * t * 0.01, 0.95)
+		end
+		local slam = math.clamp((t - 0.35) / 0.15, 0, 1)
+		ui.VsMark.Visible = t > 0.35
+		ui.VsMark.Size = UDim2.fromScale(0.2 * (2.5 - 1.5 * slam), 0.2 * (2.5 - 1.5 * slam))
+		ui.VsMark.Rotation = math.sin(now * 30) * 3 * (1 - slam)
+	end
+	-- banners
+	if phase ~= lastPhase or at ~= lastAt then
+		lastPhase, lastAt = phase, at
+		ui.Banner.Visible, ui.Sub.Visible = false, false
+		if phase == "ko" then
+			local res = wsa("DuelResult", "KO")
+			local w = wsa("DuelRoundWinner", 0)
+			local wm = w > 0 and bodyIn(w)
+			local who = wm and DuelConfig.Roster[wm:GetAttribute("FighterId") or 1].Name or nil
+			local label = ({ KO = "K.O.", PERFECT = "PERFECT", TIME = "TIME", DRAW = "DRAW" })[res] or res
+			banner(label, res == "PERFECT" and C.Gold or C.Red, who and (who .. " TAKES THE ROUND") or "NO ONE TAKES IT")
+			UISound.Play("Confirm")
+		end
+	end
+	if phase == "intro" then
+		local roundStart = round == 1 and R.VersusTime or 0
+		local into = t - roundStart
+		if into >= 0 then
+			local need = wsa("DuelRoundsToWin", 2)
+			local final = wsa("DuelWins1", 0) == need - 1 and wsa("DuelWins2", 0) == need - 1
+			local text = final and "FINAL ROUND" or ("ROUND " .. round)
+			if into < R.IntroTime - 0.5 then
+				if ui.Banner.Text ~= text or not ui.Banner.Visible then
+					banner(text, C.Paper)
+					UISound.Play("Move")
+				end
+			elseif ui.Banner.Text ~= "FIGHT!" then
+				banner("FIGHT!", C.Gold)
+				UISound.Play("Confirm")
+			end
+		end
+	elseif phase == "fight" then
+		if ui.Banner.Text == "FIGHT!" and t > 0.6 then
+			ui.Banner.Visible = false
+		end
+	end
+	-- RESULTS
+	local over = phase == "over"
+	if over and not ui.Res.Visible then
+		local w = wsa("DuelWinner", 1)
+		local wm = bodyIn(w)
+		local n = wm and wm:GetAttribute("FighterId") or 1
+		local rr = DuelConfig.Roster[n]
+		local me = Players.LocalPlayer:GetAttribute("Slot")
+		ui.ResWinner.Text = rr.Name .. " WINS" .. ((me == w) and "!" or "")
+		ui.ResBand.BackgroundColor3 = rr.Accent
+		setArt(ui.ResArt, "ResArtRec", n, false)
+		FighterArt.Play(ui.ResArtRec, "victory")
+		for slot = 1, 2 do
+			local m = bodyIn(slot)
+			local nm = m and DuelConfig.Roster[m:GetAttribute("FighterId") or 1].Name or "-"
+			ui.Stats[(slot + 1) * 10 + 1].Text = nm
+			ui.Stats[(slot + 1) * 10 + 2].Text = tostring(wsa("DuelMaxCombo" .. slot, 0))
+			ui.Stats[(slot + 1) * 10 + 3].Text = tostring(math.floor(wsa("DuelDamage" .. slot, 0)))
+		end
+		ui.Rematch.Label.Text = "REMATCH"
+		Kit.anim(0.4, function(k)
+			ui.ResBand.Size = UDim2.fromScale(1.2 * k, 0.16)
+		end)
+		UISound.Play("Confirm")
+	end
+	ui.Res.Visible = over
+	if over then
+		local me = Players.LocalPlayer:GetAttribute("Slot") or 0
+		local other = 3 - me
+		if wsa("DuelRematch" .. me, false) then
+			ui.Rematch.Label.Text = wsa("DuelRematch" .. other, false) and "STARTING..." or "WAITING..."
+		end
+	end
+end
+
+return MatchScreens
+]==],
 ["Menu"] = [==[--[[
 	MENU  (StarterPlayerScripts.Duels.Menu)   - the router between every screen around the duel
 	  Main       MainMenu (logo, FIGHT / CHARACTER SELECT / TRAINING / SETTINGS / CREDITS, big fighter)
@@ -6404,10 +7015,12 @@ local CharacterSelect = require(script.Parent:WaitForChild("CharacterSelect"))
 local SettingsScreen = require(script.Parent:WaitForChild("SettingsScreen"))
 local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
+local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
+local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
 
 local Input = require(script.Parent:WaitForChild("Input"))
 
-local Menu = { Current = nil, Chosen = 1, Screens = {}, Busy = false, Paused = false }
+local Menu = { Current = nil, Chosen = 1, Screens = {}, Busy = false, Paused = false, CpuLevel = DuelConfig.Ai.Default, LastIntent = "fight" }
 local C = Kit.C
 local player = Players.LocalPlayer
 local net, gui, hud, wipeBars, toast, toastHide
@@ -6430,6 +7043,47 @@ end
 local function buildSettings()
 	local f, st = screen("Settings", 0.4)
 	return f, SettingsScreen.Build(Menu, st, net)
+end
+
+-- PLAY: VS CPU (with its level) or an online duel; both go through character select
+local function buildPlay()
+	local f, st = screen("Play", 0.4)
+	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.46, 0.6) })
+	Kit.text(box, { Name = "Title", Text = "PLAY", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0.06), Size = UDim2.fromScale(0.8, 0.1) })
+	local cpu = plainButton(box, "VS CPU", UDim2.fromScale(0.5, 0.3), UDim2.fromScale(0.74, 0.14), C.Red)
+	Kit.text(box, { Name = "CpuHint", Text = "BEST OF THREE AGAINST THE COMPUTER", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.39), Size = UDim2.fromScale(0.8, 0.035) })
+	local lvl = plainButton(box, "LEVEL: NORMAL", UDim2.fromScale(0.5, 0.49), UDim2.fromScale(0.5, 0.09), C.Navy)
+	lvl.Name = "Btn_LEVEL"
+	local online = plainButton(box, "ONLINE DUEL", UDim2.fromScale(0.5, 0.66), UDim2.fromScale(0.74, 0.14), C.Plum)
+	Kit.text(box, { Name = "OnlineHint", Text = "FIGHT ANOTHER PLAYER IN THIS SERVER", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.75), Size = UDim2.fromScale(0.8, 0.035) })
+	local back = plainButton(box, "BACK", UDim2.fromScale(0.5, 0.88), UDim2.fromScale(0.3, 0.09))
+	local function show()
+		lvl.Label.Text = "LEVEL: " .. string.upper(Menu.CpuLevel)
+	end
+	show()
+	lvl.Activated:Connect(function()
+		local order = DuelConfig.Ai.Order
+		Menu.CpuLevel = order[(table.find(order, Menu.CpuLevel) or 1) % #order + 1]
+		UISound.Play("Select")
+		show()
+	end)
+	cpu.Activated:Connect(function()
+		UISound.Play("Confirm")
+		Menu.Go("Select", "cpu")
+	end)
+	online.Activated:Connect(function()
+		UISound.Play("Confirm")
+		Menu.Go("Select", "fight")
+	end)
+	back.Activated:Connect(function()
+		UISound.Play("Back")
+		Menu.Go("Main")
+	end)
+	return f, { OnKey = function(_, k)
+		if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+			Menu.Go("Main")
+		end
+	end }
 end
 
 local function buildCredits()
@@ -6477,6 +7131,8 @@ local function buildGame()
 	CombatHud.Build(hud)
 	TouchControls.Build(hud)
 	Fx.Init(hud)
+	MatchScreens.Build(hud, Menu, net)
+	Tutorial.Build(hud, Menu, net)
 	CombatHud.OnPause(function()
 		Menu.Pause(not Menu.Paused)
 	end)
@@ -6487,7 +7143,7 @@ local function buildGame()
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 0.8 }, box)
 	Kit.text(box, { Name = "Title", Text = "PAUSED", TextColor3 = C.Gold, ZIndex = 22, Position = UDim2.fromScale(0.1, 0.05), Size = UDim2.fromScale(0.8, 0.09) })
 	local rows = {}
-	local function row(label, fn, trainingOnly)
+	local function row(label, fn, only)
 		local b = plainButton(box, label, UDim2.fromScale(0.5, 0), UDim2.fromScale(0.84, 0.095), C.Navy)
 		b.ZIndex = 22
 		for _, d in ipairs(b:GetDescendants()) do
@@ -6506,7 +7162,7 @@ local function buildGame()
 			UISound.Play("Select")
 			fn(b)
 		end)
-		table.insert(rows, { B = b, Training = trainingOnly })
+		table.insert(rows, { B = b, Only = only })
 		return b
 	end
 	local modes, modeI = { "fight", "stand", "block", "jump" }, 1
@@ -6514,37 +7170,55 @@ local function buildGame()
 	row("RESUME", function()
 		Menu.Pause(false)
 	end)
+	row("RESTART LESSON", function()
+		Tutorial.Restart()
+		Menu.Pause(false)
+	end, "tutorial")
+	row("SKIP LESSON", function()
+		Tutorial.Skip()
+		Menu.Pause(false)
+	end, "tutorial")
 	row("RESET POSITIONS", function()
 		net:FireServer("Reset")
 		Menu.Pause(false)
-	end, true)
+	end, "training")
 	row("CPU: FIGHT", function(b)
 		modeI = modeI % #modes + 1
 		b.Label.Text = "CPU: " .. string.upper(modes[modeI])
 		net:FireServer("PartnerMode", modes[modeI])
-	end, true)
+	end, "partner")
 	row("CPU LEVEL: " .. string.upper(levels[levelI]), function(b)
 		levelI = levelI % #levels + 1
 		b.Label.Text = "CPU LEVEL: " .. string.upper(levels[levelI])
 		net:FireServer("PartnerLevel", levels[levelI])
-	end, true)
+	end, "partner")
 	row("CONTROLS", function()
 		Menu.ReturnTo = "Game"
 		Menu.Pause(false, true)
 		Menu.Go("Settings", "controls")
 	end)
+	row("LEAVE TUTORIAL", function()
+		Menu.Pause(false)
+		Menu.ToHome()
+	end, "tutorial")
 	row("QUIT TO MENU", function()
 		Menu.Pause(false)
 		Menu.ToHome()
 	end)
 	Menu.PauseVeil = veil
 	function Menu.LayoutPause(training)
-		local y = 0.2
+		local tut = Tutorial.Active
+		local y = 0.19
 		for _, r in ipairs(rows) do
-			r.B.Visible = training or not r.Training
+			local show = r.Only == nil or (r.Only == "tutorial" and tut) or (r.Only == "training" and training)
+				or (r.Only == "partner" and training and not tut)
+			if r.B.Name == "Btn_QUITTOMENU" and tut then
+				show = false
+			end
+			r.B.Visible = show
 			if r.B.Visible then
 				r.B.Position = UDim2.fromScale(0.5, y)
-				y += 0.125
+				y += 0.105
 			end
 		end
 	end
@@ -6615,7 +7289,12 @@ end
 -- a fighter was confirmed on the select screen
 function Menu.Picked(n, intent)
 	Menu.Chosen = n
-	if intent == "fight" then
+	if intent ~= "choose" then
+		Menu.LastIntent = intent
+	end
+	if intent == "cpu" then
+		net:FireServer("VsCpu", n, Menu.CpuLevel)
+	elseif intent == "fight" then
 		net:FireServer("Pick", n)
 	elseif intent == "train" then
 		net:FireServer("Train", n)
@@ -6633,7 +7312,7 @@ function Menu.Pause(on, quiet)
 	if Menu.PauseVeil then
 		local training = false
 		for _, m in ipairs(workspace:GetChildren()) do
-			if m:IsA("Model") and m:GetAttribute("Partner") then
+			if m:IsA("Model") and m:GetAttribute("Partner") and not m:GetAttribute("Cpu") then
 				training = true
 			end
 		end
@@ -6645,7 +7324,13 @@ function Menu.Pause(on, quiet)
 	end
 end
 
+-- TUTORIAL: into the arena with your fighter and a dummy, lesson 1
+function Menu.StartTutorial()
+	Tutorial.Start(Menu.Chosen)
+end
+
 function Menu.ToHome()
+	Tutorial.Stop()
 	net:FireServer("Leave")
 	UISound.Play("Back")
 	Menu.Go("Main")
@@ -6680,7 +7365,7 @@ function Menu.Init(remote)
 	local s = CharacterSelect.Build(Menu, st)
 	s.Frame = f
 	Menu.Screens.Select = s
-	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting }) do
+	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay }) do
 		local fr, obj = build()
 		obj.Frame = fr
 		Menu.Screens[name] = obj
@@ -6710,6 +7395,7 @@ function Menu.Init(remote)
 		end
 		if Menu.Current == "Game" then
 			local k = io.KeyCode
+			MatchScreens.Skip() -- any key skips the versus screen
 			if k.Name == Input.Key("Pause") or k == Enum.KeyCode.ButtonStart or k == Enum.KeyCode.M then
 				Menu.Pause(not Menu.Paused)
 			elseif Menu.Paused and (k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB) then
@@ -6726,6 +7412,11 @@ function Menu.Init(remote)
 		local now = os.clock()
 		Kit.step(now)
 		FighterArt.Step(now)
+		if Menu.Current == "Game" then
+			MatchScreens.Step(now)
+			Tutorial.Step(now, now - (Menu.LastStep or now))
+		end
+		Menu.LastStep = now
 		local sc = Menu.Screens[Menu.Current]
 		if sc and sc.Step then
 			sc:Step(now)
@@ -7273,6 +7964,331 @@ function TouchControls.Step(model, now)
 end
 
 return TouchControls
+]==],
+["Tutorial"] = [==[--[[
+	TUTORIAL  (StarterPlayerScripts.Duels.Tutorial)   the TutorialController
+	Ten lessons played in the arena against a training dummy, each one: a short objective, the keys to press
+	(always the player's own bindings, read from Input), a checklist that ticks as the game sees you do it,
+	"GOOD!" feedback on each tick, and "LESSON COMPLETE" before the next one. What it watches is what the
+	server decided (hits, combos, blocks, the ultimate landing), so a lesson is passed by really doing it.
+	  1 MOVEMENT   2 JUMPING   3 LIGHT AND HEAVY   4 GROUND COMBOS   5 BLOCK AND DODGE   6 LAUNCHERS AND AIR
+	  7 ABILITY 1   8 ABILITY 2   9 ULTIMATE   10 PRACTICE FIGHT
+	The dummy changes per lesson (stands still, swings at you, fights back) through Net "PartnerMode".
+	PAUSE offers RESTART LESSON, SKIP LESSON and LEAVE TUTORIAL.
+
+	Tutorial.Build(hud, router, net)   Tutorial.Start(fighter)   Tutorial.Stop()   Tutorial.Step(now)
+	Tutorial.Restart()   Tutorial.Skip()   Tutorial.Active -> bool   Tutorial.Lesson -> number
+]]
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Moves = require(RS.Duels:WaitForChild("Moves"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local Input = require(script.Parent:WaitForChild("Input"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+
+local Tutorial = { Active = false, Lesson = 1 }
+local C = DuelConfig.Ui
+local net, router, ui
+local ev -- what the player has done this lesson
+local watch -- last seen attribute values
+local doneAt -- when the lesson's goals were all met
+
+local function key(a)
+	return "[" .. Input.Label(a) .. "]"
+end
+
+local function myBody()
+	return Players.LocalPlayer.Character
+end
+
+local function dummy()
+	for _, m in ipairs(workspace:GetChildren()) do
+		if m:IsA("Model") and m:GetAttribute("Partner") then
+			return m
+		end
+	end
+	return nil
+end
+
+local function specialName(slot)
+	local me = myBody()
+	local fid = me and me:GetAttribute("FighterId") or 1
+	local _, name = Moves.Special(fid, slot)
+	return name, Moves.Special(fid, slot)
+end
+
+-- each goal: label, how many, and which counter in ev
+Tutorial.Lessons = {
+	{ Title = "MOVEMENT", Mode = "stand", Text = function()
+		return "Walk with " .. key("Left") .. " and " .. key("Right") .. ". Tap a direction twice to RUN. Hold " .. key("Down") .. " to crouch."
+	end, Goals = { { "WALK LEFT", 1, "WalkL" }, { "WALK RIGHT", 1, "WalkR" }, { "RUN", 1, "Run" }, { "CROUCH", 1, "Crouch" } } },
+	{ Title = "JUMPING", Mode = "stand", Text = function()
+		return "Press " .. key("Jump") .. " to jump: hold it for a full jump, tap it for a short hop. Steer in the air with " .. key("Left") .. " " .. key("Right") .. "."
+	end, Goals = { { "JUMP", 3, "Jumps" }, { "MOVE IN THE AIR", 1, "AirMove" } } },
+	{ Title = "LIGHT AND HEAVY", Mode = "stand", Text = function()
+		return key("Light") .. " is a fast light attack. " .. key("Heavy") .. " is a slower heavy hit that launches. Hit the dummy with both."
+	end, Goals = { { "LAND A LIGHT ATTACK", 2, "LightHits" }, { "LAND A HEAVY ATTACK", 1, "HeavyHits" } } },
+	{ Title = "GROUND COMBOS", Mode = "stand", Text = function()
+		return "Press " .. key("Light") .. " again as each hit lands: three lights chain into a finisher. Then end a string with " .. key("Heavy") .. "."
+	end, Goals = { { "3-HIT COMBO", 1, "Combo3" }, { "LIGHTS INTO HEAVY", 1, "LightHeavy" } } },
+	{ Title = "BLOCK AND DODGE", Mode = "swing", Text = function()
+		return "The dummy swings now. Hold " .. key("Block") .. " to guard (you only take a scratch). Press " .. key("Dodge") .. " to dash through an attack."
+	end, Goals = { { "BLOCK A HIT", 2, "Blocks" }, { "DODGE", 2, "Dodges" } } },
+	{ Title = "LAUNCHERS AND AIR COMBOS", Mode = "stand", Text = function()
+		return "Hit with " .. key("Heavy") .. " to launch, jump straight after them with " .. key("Jump") .. ", then hit in the air with " .. key("Light") .. ". " .. key("Heavy") .. " in the air slams them down."
+	end, Goals = { { "LAUNCH THEM", 1, "Launches" }, { "HIT THEM IN THE AIR", 2, "AirHits" } } },
+	{ Title = "ABILITY 1", Mode = "stand", Text = function()
+		local name = specialName(1)
+		return "Press " .. key("Ability1") .. " for " .. name .. ". Abilities hit hard but have a cooldown (the dark cover on its HUD slot)."
+	end, Goals = { { "LAND ABILITY 1", 2, "S1Hits" } } },
+	{ Title = "ABILITY 2", Mode = "stand", Text = function()
+		local name = specialName(2)
+		return "Press " .. key("Ability2") .. " for " .. name .. ". Cancel a light string into an ability for a combo."
+	end, Goals = { { "LAND ABILITY 2", 2, "S2Hits" } } },
+	{ Title = "ULTIMATE", Mode = "stand", Text = function()
+		return "Hits fill the meter under your health. When it reads ULTIMATE READY, get close and press " .. key("Ultimate") .. ". (Training fills it for you after a moment.)"
+	end, Goals = { { "LAND YOUR ULTIMATE", 1, "Ults" } } },
+	{ Title = "PRACTICE FIGHT", Mode = "fight", Text = function()
+		return "Put it all together: the dummy fights back now. Knock it out!"
+	end, Goals = { { "WIN THE FIGHT", 1, "Kos" } } },
+}
+
+function Tutorial.Build(hud, r, remote)
+	router, net = r, remote
+	ui = {}
+	local box = Kit.panel(hud, { Name = "Tutorial", Visible = false, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.24), Size = UDim2.fromScale(0.5, 0.2), ZIndex = 12 })
+	ui.Box = box
+	ui.Head = Kit.text(box, { Name = "Head", Text = "", TextColor3 = C.Gold, ZIndex = 13, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.08), Size = UDim2.fromScale(0.94, 0.14) })
+	ui.Text = Kit.text(box, { Name = "Objective", Text = "", TextScaled = true, TextWrapped = true, ZIndex = 13, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromScale(0.03, 0.28), Size = UDim2.fromScale(0.94, 0.32) })
+	ui.Goals = {}
+	for i = 1, 4 do
+		local g = Kit.text(box, { Name = "Goal" .. i, Text = "", ZIndex = 13, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03 + ((i - 1) % 2) * 0.48, 0.64 + math.floor((i - 1) / 2) * 0.16), Size = UDim2.fromScale(0.46, 0.12) })
+		ui.Goals[i] = g
+	end
+	ui.Pop = Kit.text(hud, { Name = "TutorialPop", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 14, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.09), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	ui.PopScale = Kit.make("UIScale", { Scale = 1 }, ui.Pop)
+	Input.OnChanged(function()
+		if Tutorial.Active then
+			ui.Text.Text = Tutorial.Lessons[Tutorial.Lesson].Text()
+		end
+	end)
+end
+
+local function pop(text, color)
+	ui.Pop.Text = text
+	ui.Pop.TextColor3 = color or C.Gold
+	ui.Pop.Visible = true
+	Kit.anim(0.25, function(t)
+		ui.PopScale.Scale = 1.6 - 0.6 * t
+	end)
+	task.delay(0.9, function()
+		if ui.Pop.Text == text then
+			ui.Pop.Visible = false
+		end
+	end)
+end
+
+local function begin(n)
+	Tutorial.Lesson = n
+	ev = {}
+	watch = nil
+	doneAt = nil
+	local L = Tutorial.Lessons[n]
+	ui.Head.Text = string.format("LESSON %d/%d  %s", n, #Tutorial.Lessons, L.Title)
+	ui.Text.Text = L.Text()
+	net:FireServer("PartnerMode", L.Mode)
+	net:FireServer("Reset")
+	pop("LESSON " .. n .. ": " .. L.Title, C.Paper)
+end
+
+function Tutorial.Start(fighter)
+	Tutorial.Active = true
+	ui.Box.Visible = true
+	net:FireServer("Tutorial", fighter or 1)
+	task.delay(0.5, function()
+		if Tutorial.Active then
+			begin(1)
+		end
+	end)
+	ev = {}
+end
+
+function Tutorial.Stop()
+	Tutorial.Active = false
+	if ui then
+		ui.Box.Visible = false
+		ui.Pop.Visible = false
+	end
+end
+
+function Tutorial.Restart()
+	if Tutorial.Active then
+		begin(Tutorial.Lesson)
+	end
+end
+
+function Tutorial.Skip()
+	if Tutorial.Active then
+		if Tutorial.Lesson < #Tutorial.Lessons then
+			begin(Tutorial.Lesson + 1)
+		else
+			Tutorial.Finish()
+		end
+	end
+end
+
+function Tutorial.Finish()
+	pop("TUTORIAL COMPLETE!", C.Gold)
+	UISound.Play("Confirm")
+	ui.Head.Text = "TUTORIAL COMPLETE"
+	ui.Text.Text = "You know everything. Try VS CPU from PLAY, or keep practising here. PAUSE > LEAVE TUTORIAL to go back."
+	for _, g in ipairs(ui.Goals) do
+		g.Text = ""
+	end
+	Tutorial.Lesson = #Tutorial.Lessons + 1
+end
+
+local function add(k, n)
+	ev[k] = (ev[k] or 0) + (n or 1)
+end
+
+-- read what happened since the last frame
+local function observe(dt)
+	local me, dm = myBody(), dummy()
+	if not (me and dm) then
+		return
+	end
+	local root = me:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
+	local w = watch or {}
+	local v = root.AssemblyLinearVelocity
+	local grounded = root.Position.Y - DuelConfig.RootHeight() <= DuelConfig.Arena.FloorY + 0.2
+	local mv = Input.Move()
+	if grounded and mv < 0 and math.abs(v.X) > 2 then
+		add("WalkLT", dt)
+	end
+	if grounded and mv > 0 and math.abs(v.X) > 2 then
+		add("WalkRT", dt)
+	end
+	if (ev.WalkLT or 0) > 0.4 then
+		ev.WalkL = 1
+	end
+	if (ev.WalkRT or 0) > 0.4 then
+		ev.WalkR = 1
+	end
+	if math.abs(v.X) > DuelConfig.Move.WalkSpeed + 2 and grounded and (me:GetAttribute("Action") or "") == "" then
+		add("RunT", dt)
+		if ev.RunT > 0.3 then
+			ev.Run = 1
+		end
+	end
+	if me:GetAttribute("Crouch") then
+		add("CrouchT", dt)
+		if ev.CrouchT > 0.3 then
+			ev.Crouch = 1
+		end
+	end
+	if v.Y > 10 and not w.Rising then
+		add("Jumps")
+	end
+	w.Rising = v.Y > 10
+	if not grounded and math.abs(v.X) > 3 then
+		add("AirT", dt)
+		if ev.AirT > 0.25 then
+			ev.AirMove = 1
+		end
+	end
+	-- hits on the dummy, by the move we were doing
+	local hit = dm:GetAttribute("HitAt") or 0
+	if watch and hit > (w.Hit or 0) and (dm:GetAttribute("BlockedAt") or 0) < hit - 0.01 then
+		local move = me:GetAttribute("Move") or ""
+		local m = Moves.Get(move)
+		if m and m.Light then
+			add("LightHits")
+			if m.Air then
+				add("AirHits")
+			end
+		end
+		if m and m.Heavy then
+			add("HeavyHits")
+			if move == "Launch" then
+				add("Launches")
+			else
+				add("AirHits")
+			end
+			if (me:GetAttribute("Combo") or 0) >= 2 then
+				ev.LightHeavy = 1
+			end
+		end
+		local fid = me:GetAttribute("FighterId") or 1
+		if move == Moves.Special(fid, 1) then
+			add("S1Hits")
+		end
+		if move == Moves.Special(fid, 2) then
+			add("S2Hits")
+		end
+		pop("GOOD!", C.Cyan)
+	end
+	w.Hit = hit
+	if (me:GetAttribute("Combo") or 0) >= 3 then
+		ev.Combo3 = 1
+	end
+	local blocked = me:GetAttribute("BlockedAt") or 0
+	if watch and blocked > (w.Blocked or 0) then
+		add("Blocks")
+		pop("BLOCKED!", C.Cyan)
+	end
+	w.Blocked = blocked
+	local act = me:GetAttribute("Action")
+	if act == "dodge" and w.Act ~= "dodge" then
+		add("Dodges")
+	end
+	w.Act = act
+	local ult = me:GetAttribute("UltHitAt") or 0
+	if watch and ult > (w.Ult or 0) then
+		add("Ults")
+	end
+	w.Ult = ult
+	local dact = dm:GetAttribute("Action")
+	if dact == "ko" and w.DAct ~= "ko" and watch then
+		add("Kos")
+	end
+	w.DAct = dact
+	watch = w
+end
+
+function Tutorial.Step(now, dt)
+	if not Tutorial.Active or not ui or Tutorial.Lesson > #Tutorial.Lessons or not ev then
+		return
+	end
+	observe(math.min(dt or 1 / 60, 0.1))
+	local L = Tutorial.Lessons[Tutorial.Lesson]
+	local all = true
+	for i, g in ipairs(ui.Goals) do
+		local goal = L.Goals[i]
+		if goal then
+			local have = math.min(math.floor(ev[goal[3]] or 0), goal[2])
+			local done = have >= goal[2]
+			g.Text = (done and "[X] " or "[ ] ") .. goal[1] .. (goal[2] > 1 and (" " .. have .. "/" .. goal[2]) or "")
+			g.TextColor3 = done and C.Gold or C.Paper
+			all = all and done
+		else
+			g.Text = ""
+		end
+	end
+	if all and not doneAt then
+		doneAt = now
+		pop("LESSON COMPLETE!", C.Gold)
+		UISound.Play("Confirm")
+	elseif doneAt and now - doneAt > 1.6 then
+		Tutorial.Skip()
+	end
+end
+
+return Tutorial
 ]==],
 ["UIKit"] = [==[--[[
 	UI KIT  (StarterPlayerScripts.Duels.UIKit)   - the shared look of every duel screen (UIEffects)
@@ -7840,15 +8856,15 @@ check(ms.Logo.Title.Text == "DUELS" and ms.Logo:FindFirstChild("Slash0") ~= nil,
 local shine0 = ms.Logo.Title.Shine.Offset
 E.__STEP(0.3)
 check(ms.Logo.Title.Shine.Offset ~= shine0, "logo shine sweeps")
-for _, id in ipairs({ "Fight", "Select", "Train", "Settings", "Credits" }) do
+for _, id in ipairs({ "Play", "Select", "Train", "Tutorial", "Settings", "Credits" }) do
 	check(ms.Nav:FindFirstChild("Opt_" .. id) ~= nil, "main menu option " .. id)
 end
-check(#ms.Nav.Opt_Fight.Body.Icon:GetChildren() > 10, "options have pixel icons")
+check(#ms.Nav.Opt_Play.Body.Icon:GetChildren() > 10, "options have pixel icons")
 local mm = Menu.Screens.Main
-check(mm.Cursor == 1 and ms.Nav.Opt_Fight.Arrow.Visible, "FIGHT highlighted first")
+check(mm.Cursor == 1 and ms.Nav.Opt_Play.Arrow.Visible, "PLAY highlighted first")
 mm:OnKey(E.Enum.KeyCode.S)
 E.__STEP(0.2)
-check(mm.Cursor == 2 and ms.Nav.Opt_Select.Arrow.Visible and not ms.Nav.Opt_Fight.Arrow.Visible, "down moves the highlight")
+check(mm.Cursor == 2 and ms.Nav.Opt_Select.Arrow.Visible and not ms.Nav.Opt_Play.Arrow.Visible, "down moves the highlight")
 check(UISound.Last == "Hover", "hover blip")
 check(ms.Nav.Opt_Select.Body.Position.X.Scale > 0.1, "highlighted option slides right")
 local cam0 = E.workspace.CurrentCamera.CFrame.Position.X
@@ -7983,9 +8999,15 @@ check(ms.Showcase.Plate.PlateName.Text:find(DuelConfig.Roster[4].Name) ~= nil, "
 Menu.ToHome()
 settle()
 check(p1.Character == nil and p1:GetAttribute("Slot") == 0, "leaving the arena despawns")
-click(ms.Nav.Opt_Fight)
+click(ms.Nav.Opt_Play)
 settle()
-check(Menu.Current == "Select" and sel.Intent == "fight", "FIGHT goes through character select")
+check(Menu.Current == "Play" and gui:FindFirstChild("Play").Stage.Box:FindFirstChild("Btn_VSCPU") and gui:FindFirstChild("Play").Stage.Box:FindFirstChild("Btn_ONLINEDUEL"), "PLAY offers VS CPU and ONLINE DUEL")
+click(gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL)
+check(Menu.CpuLevel == "Hard" and gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL.Label.Text == "LEVEL: HARD", "CPU level cycles")
+click(gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL)
+click(gui:FindFirstChild("Play").Stage.Box.Btn_ONLINEDUEL)
+settle()
+check(Menu.Current == "Select" and sel.Intent == "fight", "ONLINE DUEL goes through character select")
 sel:OnKey(E.Enum.KeyCode.Return)
 E.__STEP(1.6)
 check(p1:GetAttribute("Slot") == 1 and p1.Character and p1.Character:GetAttribute("FighterId") == 4, "FIGHT puts you in as the chosen fighter")
@@ -8031,6 +9053,13 @@ local function placeAt(r, x)
 end
 local CB = DuelConfig.Combat
 local MV = DuelConfig.Moves
+local RD = DuelConfig.Rounds
+-- two real players: a MATCH starts (versus screen, ROUND 1, FIGHT!) and nobody acts until it says so
+check(E.workspace:GetAttribute("DuelPhase") == "intro" and E.workspace:GetAttribute("DuelRound") == 1, "a new pairing starts a match: intro, round 1")
+send(p1, "Attack", 1)
+check((c1:GetAttribute("Action") or "") == "", "no attacks during the intro")
+E.__STEP(RD.VersusTime + RD.IntroTime)
+check(E.workspace:GetAttribute("DuelPhase") == "fight" and (E.workspace:GetAttribute("DuelRoundEnd") or 0) > DuelConfig.Now(), "FIGHT: the round clock runs")
 local function settleCombat()
 	E.__STEP(0.9)
 end
@@ -8175,6 +9204,9 @@ check(c1:GetAttribute("Action") == "victory", "the winner celebrates")
 E.__STEP(CB.KoTime)
 check(c4:GetAttribute("Health") == CB.MaxHealth and c1:GetAttribute("Health") == CB.MaxHealth and (c4:GetAttribute("Action") or "") == "", "both are set back up after the KO")
 check(math.abs(r4.Position.X - DuelConfig.Arena.Spawns[2]) < 1e-6 and math.abs(r1.Position.X - DuelConfig.Arena.Spawns[1]) < 1e-6, "back on their marks")
+check(E.workspace:GetAttribute("DuelWins1") == 1 and E.workspace:GetAttribute("DuelRound") == 2 and E.workspace:GetAttribute("DuelPhase") == "intro", "the K.O. wins round 1 for P1; round 2 starts")
+E.__STEP(RD.IntroTime + 0.1)
+check(E.workspace:GetAttribute("DuelPhase") == "fight", "round 2: FIGHT")
 -- settings are saved (only what is valid)
 local Settings = env.require(sfolder.Settings)
 local clean = Settings.Clean({ Keys = { Light = "H", Jump = "bad key!", Nope = "X" }, Sfx = 7, Music = 0.2 })
@@ -8280,6 +9312,132 @@ settleCombat()
 Net:FireClient(p1, "Knock", 9, 0, 0.3)
 E.__STEP(1 / 60)
 check(r1.AssemblyLinearVelocity.X > 1, "server knockback moves our own body")
+-- MATCH: the second K.O. takes the match; the results; a rematch needs both players
+local MatchScreens = env.require(cfolder.MatchScreens)
+local ms = hud.Match
+local function wsa(k)
+	return E.workspace:GetAttribute(k)
+end
+local function toFight()
+	for _ = 1, 300 do
+		if wsa("DuelPhase") == "fight" then
+			return true
+		end
+		E.__STEP(0.1)
+	end
+	return false
+end
+settleCombat()
+check(toFight(), "round 2 is being fought")
+placeAt(r1, 0)
+placeAt(r4, 2)
+c4:SetAttribute("Health", 3)
+send(p1, "Attack", 1)
+E.__STEP(0.3)
+check(wsa("DuelPhase") == "ko" and wsa("DuelRoundWinner") == 1, "round 2 K.O.")
+E.__STEP(0.05)
+check(ms.Banner.Visible and (ms.Banner.Text == "K.O." or ms.Banner.Text == "PERFECT"), "K.O. banner on the client")
+E.__STEP(RD.KoTime + 0.1)
+check(wsa("DuelPhase") == "over" and wsa("DuelWinner") == 1 and wsa("DuelWins1") == 2, "two rounds: P1 takes the match")
+E.__STEP(0.1)
+local winName = DuelConfig.Roster[c1:GetAttribute("FighterId")].Name
+check(ms.Results.Visible and ms.Results.Winner.Text:find(winName, 1, true) ~= nil, "results: the winner's name")
+check(ms.Results.Stats.S21.Text == winName and tonumber(ms.Results.Stats.S23.Text) > 0, "results: damage dealt per fighter")
+check(not Input.Enabled() or MatchScreens.Locked(), "no fighting on the results screen")
+ms.Results.Btn_REMATCH.Activated:Fire()
+E.__STEP(0.1)
+check(wsa("DuelPhase") == "over" and wsa("DuelRematch1") == true and ms.Results.Btn_REMATCH.Label.Text == "WAITING...", "REMATCH waits for the other player")
+send(p4, "Rematch")
+check(wsa("DuelPhase") == "intro" and wsa("DuelRound") == 1 and wsa("DuelWins1") == 0, "both agreed: a new match")
+check(c4:GetAttribute("Health") == CB.MaxHealth, "healed for the rematch")
+E.__STEP(0.05)
+check(ms.Versus.Visible and ms.Versus.Name1.Text == winName and not ms.Results.Visible, "the versus screen plays")
+MatchScreens.Skip()
+E.__STEP(0.05)
+check(not ms.Versus.Visible, "any key skips the versus screen")
+E.__STEP(RD.VersusTime)
+check(ms.Banner.Visible and (ms.Banner.Text == "ROUND 1" or ms.Banner.Text == "FIGHT!"), "ROUND 1 / FIGHT! banner")
+-- VS CPU: rounds against the AI; your rematch is enough
+send(p4, "Leave")
+E.__STEP(0.3)
+send(p1, "VsCpu", 3, "Hard")
+local cpu
+for _, m in ipairs(E.workspace:GetChildren()) do
+	if m:GetAttribute("Partner") then
+		cpu = m
+	end
+end
+check(cpu and cpu:GetAttribute("Cpu") == true and cpu:GetAttribute("CpuLevel") == "Hard", "VS CPU: a Hard CPU opponent")
+check(p1:GetAttribute("Slot") == 1 and p1.Character:GetAttribute("FighterId") == 3, "you fight as your pick")
+E.__STEP(0.2)
+check(wsa("DuelPhase") == "intro", "VS CPU is a real match (not training)")
+local Sparring = env.require(sfolder.Sparring)
+c1, r1 = p1.Character, p1.Character.HumanoidRootPart
+local rc = cpu.HumanoidRootPart
+check(toFight(), "VS CPU: FIGHT")
+local cpuActed = false
+for _ = 1, 30 do
+	E.__STEP(0.1)
+	cpuActed = cpuActed or (cpu:GetAttribute("Action") or "") ~= ""
+end
+check(cpuActed or c1:GetAttribute("Health") < CB.MaxHealth or math.abs(rc.Position.X - DuelConfig.Arena.Spawns[2]) > 0.5, "the CPU fights")
+Sparring.SetMode(cpu, "stand")
+for round = 1, 2 do
+	toFight()
+	settleCombat()
+	placeAt(r1, 0)
+	placeAt(rc, 2)
+	cpu:SetAttribute("Health", 3)
+	cpu:SetAttribute("Action", "")
+	send(p1, "Attack", 1)
+	E.__STEP(RD.KoTime + 0.4)
+end
+check(wsa("DuelPhase") == "over" and wsa("DuelWinner") == 1, "you beat the CPU")
+send(p1, "Rematch")
+check(wsa("DuelPhase") == "intro" and wsa("DuelRound") == 1, "VS CPU rematch starts at once")
+-- TUTORIAL: training with a still dummy; lessons detect what you do
+Menu.Go("Main")
+E.__STEP(0.6)
+local Tutorial = env.require(cfolder.Tutorial)
+Menu.Chosen = 2
+Menu.StartTutorial()
+E.__STEP(0.8)
+check(Tutorial.Active and hud.Tutorial.Visible and Tutorial.Lesson == 1, "TUTORIAL starts at lesson 1")
+check(wsa("DuelPhase") == "training", "the tutorial is training (no rounds)")
+local dummyM
+for _, m in ipairs(E.workspace:GetChildren()) do
+	if m:GetAttribute("Partner") then
+		dummyM = m
+	end
+end
+check(dummyM and dummyM:GetAttribute("CpuMode") == "stand", "the dummy stands still for the first lessons")
+check(hud.Tutorial.Head.Text:find("MOVEMENT", 1, true) ~= nil and hud.Tutorial.Objective.Text:find("A", 1, true) ~= nil, "lesson text names your keys")
+check(hud.Tutorial.Goal1.Text:sub(1, 3) == "[ ]", "goals start open")
+Menu.Go("Game")
+E.__STEP(0.1)
+c1, r1 = p1.Character, p1.Character.HumanoidRootPart
+c1.Humanoid.FloorMaterial = E.Enum.Material.Plastic
+placeAt(r1, 0)
+Input.Press("Down")
+E.__STEP(0.5)
+Input.Release("Down")
+E.__STEP(0.05)
+check(hud.Tutorial.Goal4.Text:sub(1, 3) == "[X]", "crouching ticks CROUCH")
+for _ = 1, 3 do
+	Tutorial.Skip()
+end
+E.__STEP(0.1)
+check(Tutorial.Lesson == 4 and hud.Tutorial.Head.Text:find("GROUND COMBOS", 1, true) ~= nil, "SKIP LESSON moves on")
+Tutorial.Skip()
+E.__STEP(0.3)
+check(dummyM:GetAttribute("CpuMode") == "swing", "BLOCK AND DODGE: the dummy swings")
+for _ = 1, 6 do
+	Tutorial.Skip()
+end
+check(Tutorial.Lesson > #Tutorial.Lessons and hud.Tutorial.Head.Text == "TUTORIAL COMPLETE", "the end of the tutorial")
+Menu.ToHome()
+E.__STEP(0.6)
+check(not Tutorial.Active and not hud.Tutorial.Visible, "leaving stops the tutorial")
 errors("combat client")
 
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

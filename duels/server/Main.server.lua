@@ -8,6 +8,7 @@
 	who picks later takes the partner's place).
 	Combat: Net "Attack" face, "Heavy" face, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir ->
 	Combat checks and resolves them. Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset".
+	Matches (Match): "VsCpu" n level (you vs a CPU of that level, full rounds), "Rematch" (results screen).
 	Settings: "SaveSettings" t (keybinds, volumes; Settings module saves them, sends "Settings" on join).
 	A KO keeps the loser down for KoTime, then both are healed and put back on their marks (rounds: phase D).
 ]]
@@ -20,6 +21,7 @@ local Rig = require(script.Parent:WaitForChild("Rig"))
 local Combat = require(script.Parent:WaitForChild("Combat"))
 local Sparring = require(script.Parent:WaitForChild("Sparring"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
+local Match = require(script.Parent:WaitForChild("Match"))
 
 Players.CharacterAutoLoads = false
 workspace.Gravity = DuelConfig.Move.Gravity
@@ -98,7 +100,7 @@ local function removePartner()
 	end
 end
 
-local function addPartner(owner, mine)
+local function addPartner(owner, mine, cpuLevel)
 	local slot = freeSlot()
 	if not slot then
 		return
@@ -110,7 +112,12 @@ local function addPartner(owner, mine)
 	end
 	local m = Rig.SpawnPartner(slot, n)
 	Combat.Setup(m)
-	slots[slot] = { Partner = true, Character = m, Owner = owner }
+	-- VS CPU: a real opponent with a difficulty and the match rules; otherwise a TRAINING partner
+	slots[slot] = { Partner = true, Character = m, Owner = owner, Cpu = cpuLevel ~= nil }
+	if cpuLevel then
+		Sparring.SetLevel(m, cpuLevel)
+		m:SetAttribute("Cpu", true)
+	end
 end
 
 local function fillFromQueue()
@@ -157,6 +164,10 @@ function Handlers.Pick(player, n)
 		return
 	end
 	lastPick[player] = now
+	local own = partnerSlot()
+	if own and slots[own].Owner == player then
+		removePartner() -- training / VS CPU ends when you go online
+	end
 	local slot = slotOf(player)
 	if slot then -- already in: swap fighter in place
 		enter(player, slot, n)
@@ -188,6 +199,42 @@ function Handlers.Train(player, n)
 	Handlers.Pick(player, n)
 	if slotOf(player) and not partnerSlot() then
 		addPartner(player, n)
+	end
+end
+
+-- VS CPU: you against a CPU fighter of the chosen level, with the full match (rounds, clock, results)
+function Handlers.VsCpu(player, n, level)
+	if type(n) ~= "number" or n ~= math.floor(n) or not DuelConfig.Roster[n] then
+		return
+	end
+	if type(level) ~= "string" or not DuelConfig.Ai.Levels[level] then
+		level = DuelConfig.Ai.Default
+	end
+	leave(player)
+	Handlers.Pick(player, n)
+	if slotOf(player) and not partnerSlot() then
+		addPartner(player, n, level)
+	end
+end
+
+-- TUTORIAL: training with a dummy that starts out standing still (the tutorial changes its mode per lesson)
+function Handlers.Tutorial(player, n)
+	if type(n) ~= "number" or n ~= math.floor(n) or not DuelConfig.Roster[n] then
+		return
+	end
+	leave(player)
+	Handlers.Train(player, n)
+	local pi = partnerSlot()
+	if pi and slots[pi].Owner == player then
+		Sparring.SetMode(slots[pi].Character, "stand")
+		Sparring.SetLevel(slots[pi].Character, "Easy")
+	end
+end
+
+function Handlers.Rematch(player)
+	local slot = slotOf(player)
+	if slot then
+		Match.Rematch(slot)
 	end
 end
 
@@ -258,6 +305,7 @@ function Handlers.Reset(player)
 			Rig.Reset(m, i)
 		end
 	end
+	Net:FireClient(player, "Place", DuelConfig.Arena.Spawns[mine])
 end
 
 function Handlers.Block(player, on)
@@ -281,6 +329,26 @@ Net.OnServerEvent:Connect(function(player, msg, ...)
 	end
 end)
 
+Match.Init({
+	Body = bodyIn,
+	Training = function()
+		local pi = partnerSlot()
+		return pi ~= nil and not slots[pi].Cpu
+	end,
+	IsCpu = function(slot)
+		local o = slots[slot]
+		return o ~= nil and o.Partner == true and o.Cpu == true
+	end,
+	Reset = function(m, slot, keepMeter)
+		Combat.Setup(m, keepMeter)
+		Rig.Reset(m, slot)
+		local o = slots[slot]
+		if o and not o.Partner then
+			Net:FireClient(o, "Place", DuelConfig.Arena.Spawns[slot]) -- the player's machine owns its body
+		end
+	end,
+})
+
 Combat.Init(Net, {
 	Opponent = function(model)
 		for i = 1, 2 do
@@ -301,15 +369,24 @@ Combat.Init(Net, {
 		return nil
 	end,
 	Training = function()
-		return partnerSlot() ~= nil
+		local pi = partnerSlot()
+		return pi ~= nil and not slots[pi].Cpu
 	end,
+	CanAct = Match.CanAct,
 	Ko = function(loser, winner)
+		if Match.OnKo(loser, winner) then
+			return -- a match round: the match controller takes it from here
+		end
 		task.delay(DuelConfig.Combat.KoTime, function()
 			for i = 1, 2 do
 				local m = bodyIn(i)
 				if m and (m == loser or m == winner) then
 					Combat.Setup(m)
 					Rig.Reset(m, i)
+					local o = slots[i]
+					if o and not o.Partner then
+						Net:FireClient(o, "Place", DuelConfig.Arena.Spawns[i])
+					end
 				end
 			end
 		end)
@@ -334,9 +411,18 @@ end
 local A = DuelConfig.Arena
 RunService.Heartbeat:Connect(function(dt)
 	Combat.Step(dt)
+	Match.Step()
 	local pi = partnerSlot()
 	if pi then
-		Sparring.Step(slots[pi].Character, bodyIn(3 - pi), dt)
+		local m = slots[pi].Character
+		if Match.CanAct() then
+			Sparring.Step(m, bodyIn(3 - pi), dt)
+		else
+			local hum = m:FindFirstChildOfClass("Humanoid")
+			if hum then
+				hum:Move(Vector3.zero, false)
+			end
+		end
 	end
 	for slot = 1, 2 do
 		local p = slots[slot]

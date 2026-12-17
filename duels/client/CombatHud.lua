@@ -405,7 +405,7 @@ function CombatHud.Step(now, dt)
 			if m:GetAttribute("Action") == "ko" then
 				anyKo = true
 			end
-			if m:GetAttribute("Partner") then
+			if m:GetAttribute("Partner") and not m:GetAttribute("Cpu") then
 				partner = true
 			end
 		else

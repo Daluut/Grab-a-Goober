@@ -293,6 +293,15 @@ DuelConfig.Controls = {
 	Reserved = { Escape = true, F9 = true, F10 = true, F11 = true, F12 = true, Slash = true, Backquote = true, Tab = true },
 }
 
+-- Match flow (online duels and VS CPU; TRAINING has no rounds). Seconds.
+DuelConfig.Rounds = {
+	ToWin = 2, -- best of three
+	RoundTime = 60,
+	VersusTime = 2.4, -- the versus screen before round 1
+	IntroTime = 1.8, -- "ROUND n" ... "FIGHT!"
+	KoTime = 3.2, -- the round's end: K.O. / TIME, the winner's pose
+}
+
 DuelConfig.PickCooldown = 0.4 -- seconds between fighter picks a player may send
 
 DuelConfig.LandTime = 0.1 -- how long the landing squat holds (DuelSheet's "land" animation)

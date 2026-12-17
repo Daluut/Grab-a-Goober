@@ -9,6 +9,7 @@
 	Modes (TRAINING, set by the player with Net "PartnerMode"):
 	  fight  plays normally        stand  a dummy that just stands there
 	  block  stands and blocks everything        jump  keeps jumping (practise anti-airs and air combos)
+	  swing  stands its ground and throws a slow light attack every so often (practise blocking and dodging)
 
 	Sparring.Step(model, opponent, dt)   every Heartbeat while it is in the arena
 	Sparring.SetMode(model, mode)   Sparring.SetLevel(model, "Easy" | "Normal" | "Hard")   Sparring.Free(model)
@@ -21,7 +22,7 @@ local Combat = require(script.Parent:WaitForChild("Combat"))
 local Sparring = {}
 local brain = {}
 local rng = Random.new()
-local MODES = { fight = true, stand = true, block = true, jump = true }
+local MODES = { fight = true, stand = true, block = true, jump = true, swing = true }
 
 local function getBrain(model)
 	local b = brain[model]
@@ -135,6 +136,17 @@ function Sparring.Step(model, opponent, dt)
 		hum:Move(Vector3.zero, false)
 		if act ~= "block" and not Combat.Busy(model) then
 			Combat.Block(model, true)
+		end
+		return
+	elseif b.Mode == "swing" then
+		hum:Move(Vector3.zero, false)
+		model:SetAttribute("Face", face)
+		if dist < 6 and now >= b.Next and not Combat.Busy(model) then
+			b.Next = now + 1.4
+			if dist > 3 then
+				hum:Move(Vector3.new(face, 0, 0), false)
+			end
+			Combat.Attack(model, face)
 		end
 		return
 	elseif b.Mode == "jump" then

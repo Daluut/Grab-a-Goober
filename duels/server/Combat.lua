@@ -23,8 +23,9 @@
 	Knockback goes to the victim's own machine (Net "Knock", vx, vy, stun); player-less bodies are pushed here.
 	Projectiles are parts in workspace.DuelShots with attributes Color, Face, Radius.
 
-	Combat.Init(net, hooks)  hooks: Opponent(model), PlayerOf(model), Ko(loser, winner), Training() -> bool
-	Combat.Setup(model)  Combat.Free(model)  Combat.Busy(model)  Combat.Push(model)  Combat.Step(dt)
+	Combat.Init(net, hooks)  hooks: Opponent(model), PlayerOf(model), Ko(loser, winner), Training() -> bool,
+	  CanAct() -> bool (the match allows fighting now)
+	Combat.Setup(model, keepMeter)  Combat.Free(model)  Combat.Busy(model)  Combat.Push(model)  Combat.Step(dt)
 	Combat.Attack(model, face)  Combat.Heavy(model, face)  Combat.Special(model, slot, face)  Combat.Ultimate(model, face)
 	Combat.Block(model, on)  Combat.Dodge(model, dir)
 ]]
@@ -79,16 +80,23 @@ function Combat.Init(remote, h)
 	hooks.Training = hooks.Training or function()
 		return false
 	end
+	hooks.CanAct = hooks.CanAct or function()
+		return true
+	end
 	shotFolder = workspace:FindFirstChild("DuelShots") or Instance.new("Folder")
 	shotFolder.Name = "DuelShots"
 	shotFolder.Parent = workspace
 end
 
-function Combat.Setup(model)
+function Combat.Setup(model, keepMeter)
 	state[model] = nil
 	model:SetAttribute("Health", C.MaxHealth)
 	model:SetAttribute("MaxHealth", C.MaxHealth)
-	model:SetAttribute("Meter", 0)
+	if not keepMeter then
+		model:SetAttribute("Meter", 0)
+	end
+	model:SetAttribute("Cd1", 0)
+	model:SetAttribute("Cd2", 0)
 	model:SetAttribute("Combo", 0)
 	model:SetAttribute("Move", "")
 	setAction(model, "")
@@ -320,7 +328,7 @@ local function use(model, name, face)
 		return false
 	end
 	local m = Moves.Get(name)
-	if not m or not alive(model) then
+	if not m or not alive(model) or not hooks.CanAct() then
 		return false
 	end
 	local s = st(model)
@@ -400,7 +408,7 @@ function Combat.Block(model, on)
 		end
 		return true
 	end
-	if Combat.Busy(model) or model:GetAttribute("Action") == "block" then
+	if Combat.Busy(model) or model:GetAttribute("Action") == "block" or not hooks.CanAct() then
 		return false
 	end
 	local opp = hooks.Opponent(model)
@@ -416,7 +424,7 @@ function Combat.Dodge(model, dir)
 	end
 	local s = st(model)
 	local now = os.clock()
-	if Combat.Busy(model) or now < s.NextDodge then
+	if Combat.Busy(model) or now < s.NextDodge or not hooks.CanAct() then
 		return false
 	end
 	local D = C.Dodge

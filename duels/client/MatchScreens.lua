@@ -1,0 +1,269 @@
+--[[
+	MATCH SCREENS  (StarterPlayerScripts.Duels.MatchScreens)   the match's cinematic moments, over the fight
+	All driven by the server's match attributes (see server Match), so both players see the same beats:
+	  VERSUS   before round 1 of a new match: the screen splits on a diagonal, both fighters' full showcase art
+	           slides in from their sides with name and title, "VS" slams down in the middle (any key skips it)
+	  ROUND    "ROUND 2" / "FINAL ROUND" drops in, then "FIGHT!" flashes as control is handed over
+	  ROUND END "K.O." / "PERFECT" / "TIME" / "DRAW", and who took the round
+	  RESULTS  the winner's art in their victory pose, "<NAME> WINS", both players' max combo and damage,
+	           and REMATCH / CHARACTER SELECT / MAIN MENU (online, the rematch waits for both players)
+
+	MatchScreens.Build(hud, router, net)   MatchScreens.Step(now)
+	MatchScreens.Locked() -> true while the fighters may not move (intro, round end, results)
+]]
+local RS = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+
+local MatchScreens = {}
+local C = DuelConfig.Ui
+local R = DuelConfig.Rounds
+local ui = {}
+local router, net
+local shownMatch, skipVs = -1, false
+
+local function wsa(k, d)
+	local v = workspace:GetAttribute(k)
+	if v == nil then
+		return d
+	end
+	return v
+end
+
+local function bodyIn(slot)
+	for _, m in ipairs(workspace:GetChildren()) do
+		if m:IsA("Model") and m:GetAttribute("Fighter") and m:GetAttribute("Slot") == slot then
+			return m
+		end
+	end
+	return nil
+end
+
+function MatchScreens.Locked()
+	local p = wsa("DuelPhase", "none")
+	return p == "intro" or p == "over"
+end
+
+local function bigText(parent, props)
+	local t = Kit.text(parent, props)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 5 }, t)
+	return t
+end
+
+function MatchScreens.Build(hud, r, remote)
+	router, net = r, remote
+	local root = Kit.make("Frame", { Name = "Match", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 25 }, hud)
+	ui.Root = root
+	-- VERSUS
+	local vs = Kit.make("Frame", { Name = "Versus", BackgroundColor3 = C.Ink, Visible = false, Size = UDim2.fromScale(1, 1), ZIndex = 25, ClipsDescendants = true }, root)
+	ui.Vs = vs
+	ui.VsHalf = {}
+	for slot = 1, 2 do
+		local right = slot == 2
+		local half = Kit.make("Frame", { Name = "Half" .. slot, BackgroundColor3 = right and C.Navy or C.Plum, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(right and 0.75 or 0.25, 0.5), Size = UDim2.fromScale(0.62, 1.6), Rotation = 12, ZIndex = 25, ClipsDescendants = true }, vs)
+		Kit.make("UIGradient", { Rotation = right and 180 or 0, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(120, 110, 140)) }, half)
+		local edge = Kit.make("Frame", { Name = "Edge", BackgroundColor3 = right and C.Cyan or C.Red, AnchorPoint = Vector2.new(right and 0 or 1, 0), Position = UDim2.fromScale(right and 0 or 1, 0), Size = UDim2.fromScale(0.025, 1), ZIndex = 26 }, half)
+		local art = Kit.make("Frame", { Name = "ArtBox", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(right and 0.78 or 0.22, 0.95), Size = UDim2.fromScale(0.42, 0.85), ZIndex = 26 }, vs)
+		local name = bigText(vs, { Name = "Name" .. slot, Text = "", TextColor3 = C.Paper, ZIndex = 28, AnchorPoint = Vector2.new(right and 1 or 0, 0), Position = UDim2.fromScale(right and 0.96 or 0.04, 0.08), Size = UDim2.fromScale(0.4, 0.1), TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left })
+		local title = Kit.text(vs, { Name = "Title" .. slot, Text = "", TextColor3 = C.Gold, ZIndex = 28, AnchorPoint = Vector2.new(right and 1 or 0, 0), Position = UDim2.fromScale(right and 0.96 or 0.04, 0.19), Size = UDim2.fromScale(0.36, 0.04), TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+		ui.VsHalf[slot] = { Half = half, Edge = edge, ArtBox = art, Name = name, Title = title }
+	end
+	ui.VsMark = bigText(vs, { Name = "VS", Text = "VS", TextColor3 = C.Gold, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.2, 0.2) })
+	ui.VsSkip = Kit.text(vs, { Name = "Skip", Text = "ANY KEY: SKIP", TextColor3 = C.Dim, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.2, 0.025) })
+	-- banners
+	ui.Banner = bigText(root, { Name = "Banner", Text = "", Visible = false, TextColor3 = C.Paper, ZIndex = 30, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.6, 0.13) })
+	ui.BannerScale = Kit.make("UIScale", { Scale = 1 }, ui.Banner)
+	ui.Sub = Kit.text(root, { Name = "Sub", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 30, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.53), Size = UDim2.fromScale(0.4, 0.04), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	-- RESULTS
+	local res = Kit.make("Frame", { Name = "Results", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, Visible = false, Size = UDim2.fromScale(1, 1), ZIndex = 31 }, root)
+	ui.Res = res
+	local band = Kit.make("Frame", { Name = "Band", BackgroundColor3 = C.Red, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(1.2, 0.16), Rotation = -4, ZIndex = 31 }, res)
+	ui.ResBand = band
+	ui.ResWinner = bigText(res, { Name = "Winner", Text = "", TextColor3 = C.Paper, ZIndex = 33, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(0.7, 0.1), Rotation = -4 })
+	ui.ResArt = Kit.make("Frame", { Name = "ArtBox", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.27, 0.95), Size = UDim2.fromScale(0.36, 0.68), ZIndex = 32 }, res)
+	local stats = Kit.panel(res, { Name = "Stats", AnchorPoint = Vector2.new(0, 0), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromScale(0.42, 0.28), ZIndex = 32 })
+	ui.Stats = {}
+	local heads = { "", "", "MAX COMBO", "DAMAGE" }
+	for row = 1, 3 do
+		for col = 1, 3 do
+			local t = Kit.text(stats, { Name = "S" .. row .. col, Text = "", ZIndex = 33, TextColor3 = (row == 1 or col == 1) and C.Dim or C.Paper, Position = UDim2.fromScale(0.04 + (col - 1) * 0.32, 0.12 + (row - 1) * 0.3), Size = UDim2.fromScale(0.3, 0.18), TextXAlignment = col == 1 and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center })
+			ui.Stats[row * 10 + col] = t
+		end
+	end
+	ui.Stats[12].Text = "MAX COMBO"
+	ui.Stats[13].Text = "DAMAGE"
+	local function button(label, y, fn)
+		local b = Kit.make("TextButton", { Name = "Btn_" .. label:gsub("%W", ""), Text = "", AutoButtonColor = false, BackgroundColor3 = C.Navy, Position = UDim2.fromScale(0.5, y), Size = UDim2.fromScale(0.3, 0.075), ZIndex = 32 }, res)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
+		local l = Kit.text(b, { Name = "Label", Text = label, ZIndex = 33, Position = UDim2.fromScale(0.06, 0.25), Size = UDim2.fromScale(0.88, 0.5) })
+		b.MouseEnter:Connect(function()
+			b.BackgroundColor3 = C.Plum
+			UISound.Play("Hover")
+		end)
+		b.MouseLeave:Connect(function()
+			b.BackgroundColor3 = C.Navy
+		end)
+		b.Activated:Connect(function()
+			UISound.Play("Select")
+			fn(b, l)
+		end)
+		return b
+	end
+	ui.Rematch = button("REMATCH", 0.68, function(_, l)
+		net:FireServer("Rematch")
+		l.Text = "WAITING..."
+	end)
+	button("CHARACTER SELECT", 0.77, function()
+		net:FireServer("Leave")
+		router.Go("Select", router.LastIntent or "fight")
+	end)
+	button("MAIN MENU", 0.86, function()
+		router.ToHome()
+	end)
+	return root
+end
+
+local function setArt(box, key, n, mirrored)
+	if ui[key] then
+		FighterArt.Set(ui[key], n)
+	else
+		ui[key] = FighterArt.Sprite(box, n, { Name = "Art", ZIndex = 27, Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromScale(1, 1) }, nil, mirrored)
+	end
+end
+
+function MatchScreens.Skip()
+	skipVs = true
+end
+
+local lastPhase, lastAt = nil, nil
+local function banner(text, color, sub)
+	ui.Banner.Text = text
+	ui.Banner.TextColor3 = color
+	ui.Banner.Visible = true
+	ui.Sub.Text = sub or ""
+	ui.Sub.Visible = sub ~= nil
+	Kit.anim(0.22, function(t)
+		ui.BannerScale.Scale = 2.2 - 1.2 * t
+		ui.Banner.TextTransparency = 1 - t
+	end)
+end
+
+function MatchScreens.Step(now)
+	if not ui.Root then
+		return
+	end
+	local phase = wsa("DuelPhase", "none")
+	local at = wsa("DuelPhaseAt", 0)
+	local t = DuelConfig.Now() - at
+	local matchId = wsa("DuelMatchId", 0)
+	local active = phase == "intro" or phase == "fight" or phase == "ko" or phase == "over"
+	-- VERSUS (round 1 of a new match)
+	local round = wsa("DuelRound", 1)
+	local showVs = active and phase == "intro" and round == 1 and t < R.VersusTime and not skipVs
+	if phase == "intro" and round == 1 and matchId ~= shownMatch then
+		shownMatch = matchId
+		skipVs = false
+		showVs = t < R.VersusTime
+		for slot = 1, 2 do
+			local m = bodyIn(slot)
+			local n = m and m:GetAttribute("FighterId") or slot
+			local rr = DuelConfig.Roster[n]
+			local h = ui.VsHalf[slot]
+			h.Name.Text = rr.Name
+			h.Name.TextColor3 = rr.Accent
+			h.Title.Text = rr.Title
+			h.Edge.BackgroundColor3 = rr.Accent
+			setArt(h.ArtBox, "VsArt" .. slot, n, slot == 2)
+		end
+		UISound.Play("Confirm")
+	end
+	ui.Vs.Visible = showVs
+	if showVs then
+		local k = math.clamp(t / 0.35, 0, 1)
+		local e = 1 - (1 - k) ^ 3
+		for slot = 1, 2 do
+			local h = ui.VsHalf[slot]
+			local dir = slot == 1 and -1 or 1
+			h.Half.Position = UDim2.fromScale((slot == 1 and 0.25 or 0.75) + dir * (1 - e) * 0.8, 0.5)
+			h.ArtBox.Position = UDim2.fromScale((slot == 1 and 0.22 or 0.78) + dir * (1 - e) * 0.6 + dir * t * 0.01, 0.95)
+		end
+		local slam = math.clamp((t - 0.35) / 0.15, 0, 1)
+		ui.VsMark.Visible = t > 0.35
+		ui.VsMark.Size = UDim2.fromScale(0.2 * (2.5 - 1.5 * slam), 0.2 * (2.5 - 1.5 * slam))
+		ui.VsMark.Rotation = math.sin(now * 30) * 3 * (1 - slam)
+	end
+	-- banners
+	if phase ~= lastPhase or at ~= lastAt then
+		lastPhase, lastAt = phase, at
+		ui.Banner.Visible, ui.Sub.Visible = false, false
+		if phase == "ko" then
+			local res = wsa("DuelResult", "KO")
+			local w = wsa("DuelRoundWinner", 0)
+			local wm = w > 0 and bodyIn(w)
+			local who = wm and DuelConfig.Roster[wm:GetAttribute("FighterId") or 1].Name or nil
+			local label = ({ KO = "K.O.", PERFECT = "PERFECT", TIME = "TIME", DRAW = "DRAW" })[res] or res
+			banner(label, res == "PERFECT" and C.Gold or C.Red, who and (who .. " TAKES THE ROUND") or "NO ONE TAKES IT")
+			UISound.Play("Confirm")
+		end
+	end
+	if phase == "intro" then
+		local roundStart = round == 1 and R.VersusTime or 0
+		local into = t - roundStart
+		if into >= 0 then
+			local need = wsa("DuelRoundsToWin", 2)
+			local final = wsa("DuelWins1", 0) == need - 1 and wsa("DuelWins2", 0) == need - 1
+			local text = final and "FINAL ROUND" or ("ROUND " .. round)
+			if into < R.IntroTime - 0.5 then
+				if ui.Banner.Text ~= text or not ui.Banner.Visible then
+					banner(text, C.Paper)
+					UISound.Play("Move")
+				end
+			elseif ui.Banner.Text ~= "FIGHT!" then
+				banner("FIGHT!", C.Gold)
+				UISound.Play("Confirm")
+			end
+		end
+	elseif phase == "fight" then
+		if ui.Banner.Text == "FIGHT!" and t > 0.6 then
+			ui.Banner.Visible = false
+		end
+	end
+	-- RESULTS
+	local over = phase == "over"
+	if over and not ui.Res.Visible then
+		local w = wsa("DuelWinner", 1)
+		local wm = bodyIn(w)
+		local n = wm and wm:GetAttribute("FighterId") or 1
+		local rr = DuelConfig.Roster[n]
+		local me = Players.LocalPlayer:GetAttribute("Slot")
+		ui.ResWinner.Text = rr.Name .. " WINS" .. ((me == w) and "!" or "")
+		ui.ResBand.BackgroundColor3 = rr.Accent
+		setArt(ui.ResArt, "ResArtRec", n, false)
+		FighterArt.Play(ui.ResArtRec, "victory")
+		for slot = 1, 2 do
+			local m = bodyIn(slot)
+			local nm = m and DuelConfig.Roster[m:GetAttribute("FighterId") or 1].Name or "-"
+			ui.Stats[(slot + 1) * 10 + 1].Text = nm
+			ui.Stats[(slot + 1) * 10 + 2].Text = tostring(wsa("DuelMaxCombo" .. slot, 0))
+			ui.Stats[(slot + 1) * 10 + 3].Text = tostring(math.floor(wsa("DuelDamage" .. slot, 0)))
+		end
+		ui.Rematch.Label.Text = "REMATCH"
+		Kit.anim(0.4, function(k)
+			ui.ResBand.Size = UDim2.fromScale(1.2 * k, 0.16)
+		end)
+		UISound.Play("Confirm")
+	end
+	ui.Res.Visible = over
+	if over then
+		local me = Players.LocalPlayer:GetAttribute("Slot") or 0
+		local other = 3 - me
+		if wsa("DuelRematch" .. me, false) then
+			ui.Rematch.Label.Text = wsa("DuelRematch" .. other, false) and "STARTING..." or "WAITING..."
+		end
+	end
+end
+
+return MatchScreens
