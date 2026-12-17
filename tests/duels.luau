@@ -243,10 +243,12 @@ check(#DuelConfig.Roster == #Sheet.Fighters, "a roster entry for every drawn fig
 for n, f in ipairs(Sheet.Fighters) do
 	check(f.Show and f.Show.Head.X >= 0 and f.Show.Head.X + f.Show.Head.Size <= Sheet.Showcase.W and f.Show.Start + Sheet.Showcase.Frames <= Sheet.Showcase.Cols * math.floor(1024 / Sheet.Showcase.H), "fighter " .. n .. " has detailed showcase art")
 	check(f.Head and f.Head.X >= 0 and f.Head.Y >= 0 and f.Head.X + f.Head.Size <= Sheet.FrameW, "fighter " .. n .. " has a portrait square")
-	for _, a in ipairs({ "idle", "walk", "walkback", "jump", "fall", "land" }) do
+	for _, a in ipairs({ "idle", "walk", "walkback", "jump", "fall", "land", "attack", "block", "dodge", "hurt", "knockback", "victory", "defeat" }) do
 		check(f.Anims[a] ~= nil and #f.Anims[a].Frames > 0, "fighter " .. n .. " has " .. a)
 	end
 	check(f.Start + 2 * f.Count <= Sheet.Cols * math.floor(1024 / Sheet.FrameH), "fighter " .. n .. " fits its sheet")
+	check(f.Sheet <= #DuelConfig.Art.Sheets, "fighter " .. n .. " has an asset id slot for its sheet")
+	check(f.Anims.attack.Impact ~= nil and f.Anims.attack.Impact <= #f.Anims.attack.Frames, "fighter " .. n .. " marks the attack's impact frame")
 end
 local r3 = p3.Character.HumanoidRootPart
 check(r3:FindFirstChild("Sprite") ~= nil, "opponent drawn too")

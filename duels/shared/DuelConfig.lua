@@ -7,16 +7,14 @@ local DuelConfig = {}
 
 DuelConfig.Pixel = 0.1 -- studs per art pixel
 
--- Asset ids. Upload assets/duels/arena.png and paste its id into Arena.
--- Sheets: assets/duels/fighters_1.png and fighters_2.png (the user's six fighters, animated by
--- tools/duel_fighters.py), indexed by DuelSheet's Sheet number.
 -- Uploaded images (Creator Hub > Development Items > Decals: upload the png, copy the asset id). 0 = not yet.
 --   Arena     assets/duels/arena.png
---   Sheets    assets/duels/fighters_1.png .. fighters_6.png   (in-game frames, 3 fighters per sheet)
+--   Sheets    assets/duels/fighters_1.png .. fighters_9.png   (in-game frames from the user's 17 animation sheets,
+--             2 fighters per sheet, built by tools/duel_fighters.py; index = DuelSheet's Sheet number)
 --   Showcase  assets/duels/showcase.png                         (detailed select / menu art)
 DuelConfig.Art = {
 	Arena = 137449630362939,
-	Sheets = { 0, 0, 0, 0, 0, 0 },
+	Sheets = { 0, 0, 0, 0, 0, 0, 0, 0, 0 },
 	Showcase = 0,
 }
 
