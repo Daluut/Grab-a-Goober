@@ -1386,9 +1386,14 @@ DuelConfig.Pixel = 0.1 -- studs per art pixel
 -- Asset ids. Upload assets/duels/arena.png and paste its id into Arena.
 -- Sheets: assets/duels/fighters_1.png and fighters_2.png (the user's six fighters, animated by
 -- tools/duel_fighters.py), indexed by DuelSheet's Sheet number.
+-- Uploaded images (Creator Hub > Development Items > Decals: upload the png, copy the asset id). 0 = not yet.
+--   Arena     assets/duels/arena.png
+--   Sheets    assets/duels/fighters_1.png .. fighters_6.png   (in-game frames, 3 fighters per sheet)
+--   Showcase  assets/duels/showcase.png                         (detailed select / menu art)
 DuelConfig.Art = {
 	Arena = 137449630362939,
-	Sheets = { 112510411823555, 135143431231412 },
+	Sheets = { 0, 0, 0, 0, 0, 0 },
+	Showcase = 0,
 }
 
 -- The arena: "Lantern Shrine". Rects are { x, y, w, h } in arena.png (tools/arena_art.py prints them).
@@ -1437,19 +1442,34 @@ DuelConfig.Camera = {
 	FloorAt = 0.22,
 }
 
--- The roster, in DuelSheet.Fighters order (the user's own drawings). Title, Style and Bio fill the select
--- screen's info panel; Accent tints their portrait frame, aura and name. Every fighter moves the same until
--- combat (Phase B) gives them their own numbers, so the panel shows no stat bars yet.
--- Slots past the drawn fighters are shown locked until their art is drawn.
+-- The roster, in DuelSheet.Fighters order (the user's own character drawings, cut by tools/cut_roster.py).
+-- Title, Style and Bio fill the select screen's info panel; Accent tints their portrait frame, aura and name.
+-- Every fighter moves the same until combat (Phase B) gives them their own numbers, so no stat bars yet.
+-- Slots past the drawn fighters are shown locked until their art exists.
+local function rgb(r, g, b)
+	return Color3.fromRGB(r, g, b)
+end
 DuelConfig.Roster = {
-	{ Name = "SORU", Title = "The White Storm", Style = "Open-hand karate", Bio = "Fights grinning. The red headband never comes off.", Accent = Color3.fromRGB(214, 58, 70) },
-	{ Name = "AMANE", Title = "Silent Crane", Style = "Crane-form kung fu", Bio = "Calm until the first hit lands. Then calmer.", Accent = Color3.fromRGB(236, 186, 58) },
-	{ Name = "HOKU", Title = "Wildfire", Style = "Street brawling", Bio = "Charges first, thinks somewhere in mid-air.", Accent = Color3.fromRGB(236, 110, 40) },
-	{ Name = "MIRA", Title = "Pink Gale", Style = "Kickboxing", Bio = "Fastest feet in the shrine, and she knows it.", Accent = Color3.fromRGB(236, 120, 180) },
-	{ Name = "TOMA", Title = "Ember Counter", Style = "Counter-striking", Bio = "Waits for you to miss. You will.", Accent = Color3.fromRGB(240, 140, 50) },
-	{ Name = "ZURI", Title = "Golden Knot", Style = "Balanced karate", Bio = "Trains at dawn, wins by dusk.", Accent = Color3.fromRGB(70, 190, 180) },
+	{ Name = "KAZE", Title = "Wandering Staff", Style = "Staff fighting", Bio = "Walked every road in the valley. Never put the staff down.", Accent = rgb(214, 58, 64) },
+	{ Name = "VOLT", Title = "Steel Visor", Style = "Armoured striking", Bio = "Reads your next move on the visor before you make it.", Accent = rgb(80, 200, 240) },
+	{ Name = "GANTO", Title = "Iron Prayer", Style = "Temple boxing", Bio = "Counts his beads between rounds. Counts your teeth during them.", Accent = rgb(232, 176, 60) },
+	{ Name = "ODO", Title = "Forest Warden", Style = "Hooked-staff tricks", Bio = "Talks to trees. They talk back about you.", Accent = rgb(120, 170, 70) },
+	{ Name = "BRAKKA", Title = "Fur and Iron", Style = "Great cleaver", Bio = "Carries the cleaver his grandmother forged. Swings it like her too.", Accent = rgb(236, 112, 40) },
+	{ Name = "SEIRYU", Title = "Silver Sage", Style = "Scroll arts", Bio = "Old scrolls, older patience.", Accent = rgb(170, 160, 230) },
+	{ Name = "MARLO", Title = "Lantern Runner", Style = "Street scrapping", Bio = "Lost his map. Found a fight instead.", Accent = rgb(60, 130, 220) },
+	{ Name = "NYX", Title = "Night Signal", Style = "Gadget glove", Bio = "Headphones on, world off.", Accent = rgb(150, 90, 230) },
+	{ Name = "HAYATE", Title = "Glaive of the Pass", Style = "Polearm", Bio = "Guards the mountain pass. Lets nobody through twice.", Accent = rgb(200, 200, 210) },
+	{ Name = "LIN", Title = "Charm Keeper", Style = "Talisman palm", Bio = "Her charms ring before trouble arrives.", Accent = rgb(80, 180, 120) },
+	{ Name = "TINK", Title = "Spark Wrench", Style = "Gauntlet brawling", Bio = "Built his own gauntlets. Rebuilt them twice since.", Accent = rgb(200, 130, 60) },
+	{ Name = "AUREL", Title = "Sunwing Knight", Style = "Longsword", Bio = "Polishes the armour every morning. Dents it every night.", Accent = rgb(240, 200, 80) },
+	{ Name = "PIP", Title = "Inkbound", Style = "Book and lantern", Bio = "Wrote down every fight he has seen. Now he is in one.", Accent = rgb(210, 160, 70) },
+	{ Name = "GRIMHOLD", Title = "The Anvil", Style = "War hammer", Bio = "Slow to start. Impossible to stop.", Accent = rgb(150, 160, 170) },
+	{ Name = "TESSHIN", Title = "Red Thread", Style = "Iaido", Bio = "Draws, strikes and sheathes in one breath.", Accent = rgb(190, 50, 60) },
+	{ Name = "KAGE", Title = "Twin Shadow", Style = "Dual blades", Bio = "You hear the cloak. Then nothing.", Accent = rgb(70, 110, 190) },
+	{ Name = "VESPER", Title = "Dusk Dealer", Style = "Thrown knives", Bio = "Smiles at the wrong moments, on purpose.", Accent = rgb(190, 80, 200) },
 }
-DuelConfig.RosterSlots = 12 -- the select grid is 4 x 3; slots without a fighter show as locked
+DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as locked
+DuelConfig.RosterCols = 6
 
 -- interface sounds (assets/duels/sfx/*.wav, made by tools/ui_sfx.py). 0 = not uploaded yet: silent
 DuelConfig.Sfx = { Hover = 0, Move = 0, Select = 0, Confirm = 0, Locked = 0, Wipe = 0, Back = 0 }
@@ -1476,17 +1496,21 @@ return DuelConfig
 ["DuelSheet"] = [==[--[[ GENERATED by tools/duel_fighters.py from the user's own fighter drawings: do not edit by hand.
 	Sheets: assets/duels/fighters_N.png, FrameW x FrameH frames, Cols per row.
 	Fighters[n] = { Sheet, Start (0-based slot), Count; slot Start + Count + i is frame i mirrored (facing left),
-	Anims = { name -> { Fps, Loop, Frames } } }. Drawings face right. ]]
+	Head = head square inside a game frame, Anims = { name -> { Fps, Loop, Frames } },
+	Show = { Start (0-based cell in showcase.png), Head = head square inside a showcase cell } }.
+	Showcase: assets/duels/showcase.png, the detailed select / menu art. ]]
 return {
-	FrameW = 64,
+	FrameW = 72,
 	FrameH = 72,
-	Cols = 16,
-	Sheets = 2,
-	FootY = 68, -- the floor line under the soles
+	Cols = 14,
+	Sheets = 6,
+	FootY = 70, -- the floor line under the soles
+	Showcase = { W = 112, H = 128, Cols = 9, Frames = 4, Fps = 5 },
 	Fighters = {
-		{ -- fighter_1
+		{ -- fighter_01
 			Sheet = 1, Start = 0, Count = 32,
-			Head = { X = 18, Y = 4, Size = 26 }, -- head square inside a frame (portraits)
+			Head = { X = 24, Y = 9, Size = 25 },
+			Show = { Start = 0, Head = { X = 37, Y = 14, Size = 46 } },
 			Anims = {
 				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
 				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
@@ -1496,9 +1520,10 @@ return {
 				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
 			},
 		},
-		{ -- fighter_2
+		{ -- fighter_02
 			Sheet = 1, Start = 64, Count = 32,
-			Head = { X = 20, Y = 8, Size = 22 }, -- head square inside a frame (portraits)
+			Head = { X = 22, Y = 10, Size = 25 },
+			Show = { Start = 4, Head = { X = 32, Y = 16, Size = 45 } },
 			Anims = {
 				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
 				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
@@ -1508,9 +1533,10 @@ return {
 				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
 			},
 		},
-		{ -- fighter_3
+		{ -- fighter_03
 			Sheet = 1, Start = 128, Count = 32,
-			Head = { X = 14, Y = 1, Size = 29 }, -- head square inside a frame (portraits)
+			Head = { X = 23, Y = 12, Size = 24 },
+			Show = { Start = 8, Head = { X = 36, Y = 19, Size = 44 } },
 			Anims = {
 				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
 				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
@@ -1520,9 +1546,10 @@ return {
 				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
 			},
 		},
-		{ -- fighter_4
+		{ -- fighter_04
 			Sheet = 2, Start = 0, Count = 32,
-			Head = { X = 21, Y = 8, Size = 22 }, -- head square inside a frame (portraits)
+			Head = { X = 21, Y = 8, Size = 26 },
+			Show = { Start = 12, Head = { X = 20, Y = 12, Size = 47 } },
 			Anims = {
 				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
 				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
@@ -1532,9 +1559,10 @@ return {
 				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
 			},
 		},
-		{ -- fighter_5
+		{ -- fighter_05
 			Sheet = 2, Start = 64, Count = 32,
-			Head = { X = 17, Y = 5, Size = 25 }, -- head square inside a frame (portraits)
+			Head = { X = 10, Y = 7, Size = 26 },
+			Show = { Start = 16, Head = { X = 38, Y = 11, Size = 47 } },
 			Anims = {
 				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
 				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
@@ -1544,9 +1572,153 @@ return {
 				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
 			},
 		},
-		{ -- fighter_6
+		{ -- fighter_06
 			Sheet = 2, Start = 128, Count = 32,
-			Head = { X = 18, Y = 4, Size = 26 }, -- head square inside a frame (portraits)
+			Head = { X = 10, Y = 6, Size = 26 },
+			Show = { Start = 20, Head = { X = 32, Y = 10, Size = 47 } },
+			Anims = {
+				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
+				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
+				walkback = { Fps = 10, Loop = true, Frames = { 17, 18, 19, 20, 21, 22, 23, 24 } },
+				jump = { Fps = 14, Loop = false, Frames = { 25, 26, 27, 28 } },
+				fall = { Fps = 8, Loop = true, Frames = { 29, 30 } },
+				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
+			},
+		},
+		{ -- fighter_07
+			Sheet = 3, Start = 0, Count = 32,
+			Head = { X = 25, Y = 11, Size = 24 },
+			Show = { Start = 24, Head = { X = 34, Y = 17, Size = 45 } },
+			Anims = {
+				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
+				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
+				walkback = { Fps = 10, Loop = true, Frames = { 17, 18, 19, 20, 21, 22, 23, 24 } },
+				jump = { Fps = 14, Loop = false, Frames = { 25, 26, 27, 28 } },
+				fall = { Fps = 8, Loop = true, Frames = { 29, 30 } },
+				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
+			},
+		},
+		{ -- fighter_08
+			Sheet = 3, Start = 64, Count = 32,
+			Head = { X = 23, Y = 8, Size = 26 },
+			Show = { Start = 28, Head = { X = 28, Y = 12, Size = 47 } },
+			Anims = {
+				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
+				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
+				walkback = { Fps = 10, Loop = true, Frames = { 17, 18, 19, 20, 21, 22, 23, 24 } },
+				jump = { Fps = 14, Loop = false, Frames = { 25, 26, 27, 28 } },
+				fall = { Fps = 8, Loop = true, Frames = { 29, 30 } },
+				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
+			},
+		},
+		{ -- fighter_09
+			Sheet = 3, Start = 128, Count = 32,
+			Head = { X = 26, Y = 5, Size = 27 },
+			Show = { Start = 32, Head = { X = 39, Y = 8, Size = 48 } },
+			Anims = {
+				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
+				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
+				walkback = { Fps = 10, Loop = true, Frames = { 17, 18, 19, 20, 21, 22, 23, 24 } },
+				jump = { Fps = 14, Loop = false, Frames = { 25, 26, 27, 28 } },
+				fall = { Fps = 8, Loop = true, Frames = { 29, 30 } },
+				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
+			},
+		},
+		{ -- fighter_10
+			Sheet = 4, Start = 0, Count = 32,
+			Head = { X = 24, Y = 12, Size = 24 },
+			Show = { Start = 36, Head = { X = 32, Y = 20, Size = 43 } },
+			Anims = {
+				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
+				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
+				walkback = { Fps = 10, Loop = true, Frames = { 17, 18, 19, 20, 21, 22, 23, 24 } },
+				jump = { Fps = 14, Loop = false, Frames = { 25, 26, 27, 28 } },
+				fall = { Fps = 8, Loop = true, Frames = { 29, 30 } },
+				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
+			},
+		},
+		{ -- fighter_11
+			Sheet = 4, Start = 64, Count = 32,
+			Head = { X = 23, Y = 7, Size = 26 },
+			Show = { Start = 40, Head = { X = 32, Y = 11, Size = 47 } },
+			Anims = {
+				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
+				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
+				walkback = { Fps = 10, Loop = true, Frames = { 17, 18, 19, 20, 21, 22, 23, 24 } },
+				jump = { Fps = 14, Loop = false, Frames = { 25, 26, 27, 28 } },
+				fall = { Fps = 8, Loop = true, Frames = { 29, 30 } },
+				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
+			},
+		},
+		{ -- fighter_12
+			Sheet = 4, Start = 128, Count = 32,
+			Head = { X = 36, Y = 5, Size = 27 },
+			Show = { Start = 44, Head = { X = 33, Y = 8, Size = 48 } },
+			Anims = {
+				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
+				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
+				walkback = { Fps = 10, Loop = true, Frames = { 17, 18, 19, 20, 21, 22, 23, 24 } },
+				jump = { Fps = 14, Loop = false, Frames = { 25, 26, 27, 28 } },
+				fall = { Fps = 8, Loop = true, Frames = { 29, 30 } },
+				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
+			},
+		},
+		{ -- fighter_13
+			Sheet = 5, Start = 0, Count = 32,
+			Head = { X = 22, Y = 8, Size = 26 },
+			Show = { Start = 48, Head = { X = 32, Y = 13, Size = 46 } },
+			Anims = {
+				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
+				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
+				walkback = { Fps = 10, Loop = true, Frames = { 17, 18, 19, 20, 21, 22, 23, 24 } },
+				jump = { Fps = 14, Loop = false, Frames = { 25, 26, 27, 28 } },
+				fall = { Fps = 8, Loop = true, Frames = { 29, 30 } },
+				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
+			},
+		},
+		{ -- fighter_14
+			Sheet = 5, Start = 64, Count = 32,
+			Head = { X = 28, Y = 8, Size = 26 },
+			Show = { Start = 52, Head = { X = 38, Y = 12, Size = 47 } },
+			Anims = {
+				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
+				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
+				walkback = { Fps = 10, Loop = true, Frames = { 17, 18, 19, 20, 21, 22, 23, 24 } },
+				jump = { Fps = 14, Loop = false, Frames = { 25, 26, 27, 28 } },
+				fall = { Fps = 8, Loop = true, Frames = { 29, 30 } },
+				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
+			},
+		},
+		{ -- fighter_15
+			Sheet = 5, Start = 128, Count = 32,
+			Head = { X = 21, Y = 6, Size = 26 },
+			Show = { Start = 56, Head = { X = 32, Y = 9, Size = 48 } },
+			Anims = {
+				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
+				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
+				walkback = { Fps = 10, Loop = true, Frames = { 17, 18, 19, 20, 21, 22, 23, 24 } },
+				jump = { Fps = 14, Loop = false, Frames = { 25, 26, 27, 28 } },
+				fall = { Fps = 8, Loop = true, Frames = { 29, 30 } },
+				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
+			},
+		},
+		{ -- fighter_16
+			Sheet = 6, Start = 0, Count = 32,
+			Head = { X = 24, Y = 9, Size = 25 },
+			Show = { Start = 60, Head = { X = 30, Y = 15, Size = 45 } },
+			Anims = {
+				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
+				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
+				walkback = { Fps = 10, Loop = true, Frames = { 17, 18, 19, 20, 21, 22, 23, 24 } },
+				jump = { Fps = 14, Loop = false, Frames = { 25, 26, 27, 28 } },
+				fall = { Fps = 8, Loop = true, Frames = { 29, 30 } },
+				land = { Fps = 20, Loop = false, Frames = { 31, 32 } },
+			},
+		},
+		{ -- fighter_17
+			Sheet = 6, Start = 64, Count = 32,
+			Head = { X = 32, Y = 6, Size = 26 },
+			Show = { Start = 64, Head = { X = 36, Y = 10, Size = 47 } },
 			Anims = {
 				idle = { Fps = 9, Loop = true, Frames = { 1, 2, 3, 4, 5, 6, 7, 8 } },
 				walk = { Fps = 12, Loop = true, Frames = { 9, 10, 11, 12, 13, 14, 15, 16 } },
@@ -2142,7 +2314,7 @@ return CameraRig
 	CHARACTER SELECT  (StarterPlayerScripts.Duels.CharacterSelect)
 	CharacterSelectController + CharacterRoster + CharacterShowcase + CharacterInformationPanel.
 	Arcade versus-screen layout on a 16:9 stage:
-	  left     4 x 3 roster grid of face portraits (DuelConfig.RosterSlots). Drawn fighters are bright;
+	  left     roster grid of face portraits (DuelConfig.RosterSlots, RosterCols across). Drawn fighters are bright;
 	           empty slots show a lock until their fighter is drawn. The cursor tile brightens, its border
 	           pulses and a P1 marker sits on it.
 	  centre   the highlighted fighter, full body and large, in their idle stance with a rising aura in their
@@ -2163,11 +2335,12 @@ local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local CharacterSelect = {}
 local C = Kit.C
-local COLS, ROWS = 4, 3
 
 function CharacterSelect.Build(router, stage)
 	local Roster = DuelConfig.Roster
 	local slots = DuelConfig.RosterSlots
+	local COLS = DuelConfig.RosterCols
+	local ROWS = math.ceil(slots / COLS)
 	local self = { Cursor = 1, Tiles = {}, Locked = false, Intent = "choose" }
 
 	-- HEADER
@@ -2407,6 +2580,9 @@ function CharacterSelect.Build(router, stage)
 			t.Flash.BackgroundTransparency = 0.1 + 0.9 * k
 		end)
 		FighterArt.Play(self.Fighter, "jump", "land")
+		Kit.anim(0.45, function(k) -- the intro hop
+			self.Fighter.Label.Position = UDim2.fromScale(0, 0.02 - 0.08 * math.sin(k * math.pi))
+		end)
 		self.Ready.Visible = true
 		Kit.anim(0.2, function(k)
 			self.Ready.Size = UDim2.fromScale(0.9 * (0.4 + 0.6 * k), 0.1)
@@ -2474,8 +2650,10 @@ return CharacterSelect
 ]==],
 ["FighterArt"] = [==[--[[
 	FIGHTER ART  (StarterPlayerScripts.Duels.FighterArt)   - CharacterPortraits + CharacterAnimationController
-	Animated fighter pictures for the menus, from the same DuelSheet frames the arena uses:
-	  whole body ("stance"), head square ("face", roster tiles) or head-to-belt ("bust").
+	Animated fighter pictures for the menus. They come from the detailed showcase art (assets/duels/showcase.png,
+	twice the in-game resolution, its own breathing idle with flowing cloth), not from the small arena sprite:
+	  whole body (kind nil), head square ("face", roster tiles) or head-to-belt ("bust").
+	Until the showcase image is uploaded (DuelConfig.Art.Showcase = 0) they fall back to the in-game frames.
 	Every picture is a record updated each frame by FighterArt.Step; an animation can be queued to play once
 	and then fall back to idle (used for the pick intro).
 
@@ -2491,7 +2669,15 @@ local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
 local FighterArt = {}
 local recs = {}
 
+local function useShow()
+	return (tonumber(DuelConfig.Art.Showcase) or 0) > 0
+end
+FighterArt.UsesShowcase = useShow
+
 function FighterArt.ImageOf(n)
+	if useShow() then
+		return "rbxassetid://" .. tostring(DuelConfig.Art.Showcase)
+	end
 	local ch = Sheet.Fighters[n]
 	return "rbxassetid://" .. tostring(DuelConfig.Art.Sheets[ch.Sheet] or 0)
 end
@@ -2501,24 +2687,40 @@ function FighterArt.Offset(ch, frame, mirrored)
 	return Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
 end
 
-function FighterArt.Crop(ch, kind, mirrored)
-	local h = ch.Head
+function FighterArt.Crop(ch, kind, mirrored, fw, fh, head)
+	fw, fh = fw or Sheet.FrameW, fh or Sheet.FrameH
+	local h = head or ch.Head
 	local x, y, w = h.X, h.Y, h.Size
 	if kind == "bust" then
 		w = math.floor(h.Size * 1.9)
 		x = math.floor(h.X + h.Size / 2 - w / 2)
 		y = h.Y - 1
 	end
-	x = math.clamp(x, 0, Sheet.FrameW - w)
-	y = math.clamp(y, 0, Sheet.FrameH - w)
+	x = math.clamp(x, 0, fw - w)
+	y = math.clamp(y, 0, fh - w)
 	if mirrored then
-		x = Sheet.FrameW - x - w
+		x = fw - x - w
 	end
 	return Vector2.new(x, y), Vector2.new(w, w)
 end
 
 local function apply(rec, now)
 	local ch = Sheet.Fighters[rec.Fighter]
+	if useShow() then
+		-- detailed art: its own idle loop; one-shot intros are played by the screens as motion
+		local S = Sheet.Showcase
+		local i = ch.Show.Start + math.floor(math.max(now - rec.T0, 0) * S.Fps) % S.Frames
+		local base = Vector2.new((i % S.Cols) * S.W, math.floor(i / S.Cols) * S.H)
+		if rec.Kind then
+			local off, size = FighterArt.Crop(ch, rec.Kind, false, S.W, S.H, ch.Show.Head)
+			rec.Label.ImageRectOffset = base + off
+			rec.Label.ImageRectSize = size
+		else
+			rec.Label.ImageRectOffset = base
+			rec.Label.ImageRectSize = Vector2.new(S.W, S.H)
+		end
+		return
+	end
 	local def = ch.Anims[rec.Anim] or ch.Anims.idle
 	local k = math.floor(math.max(now - rec.T0, 0) * def.Fps)
 	if not def.Loop and k >= #def.Frames and rec.Queue and #rec.Queue > 0 then
@@ -2586,6 +2788,7 @@ function FighterArt.Preload()
 		for i = 1, #DuelConfig.Art.Sheets do
 			table.insert(list, "rbxassetid://" .. tostring(DuelConfig.Art.Sheets[i]))
 		end
+		table.insert(list, "rbxassetid://" .. tostring(DuelConfig.Art.Showcase))
 		pcall(function()
 			ContentProvider:PreloadAsync(list)
 		end)
@@ -3811,6 +4014,7 @@ local ch2 = Sheet.Fighters[p3.Character:GetAttribute("FighterId")]
 check(ch ~= ch2, "the two sides play their own picks")
 check(#DuelConfig.Roster == #Sheet.Fighters, "a roster entry for every drawn fighter")
 for n, f in ipairs(Sheet.Fighters) do
+	check(f.Show and f.Show.Head.X >= 0 and f.Show.Head.X + f.Show.Head.Size <= Sheet.Showcase.W and f.Show.Start + Sheet.Showcase.Frames <= Sheet.Showcase.Cols * math.floor(1024 / Sheet.Showcase.H), "fighter " .. n .. " has detailed showcase art")
 	check(f.Head and f.Head.X >= 0 and f.Head.Y >= 0 and f.Head.X + f.Head.Size <= Sheet.FrameW, "fighter " .. n .. " has a portrait square")
 	for _, a in ipairs({ "idle", "walk", "walkback", "jump", "fall", "land" }) do
 		check(f.Anims[a] ~= nil and #f.Anims[a].Frames > 0, "fighter " .. n .. " has " .. a)
@@ -3946,8 +4150,9 @@ settle()
 local sel = Menu.Screens.Select
 local ss = gui.Select.Stage
 check(gui.Select.Visible and Menu.Current == "Select", "CHARACTER SELECT opens")
-check(#ss.Grid:GetChildren() == DuelConfig.RosterSlots and DuelConfig.RosterSlots == 12, "4 x 3 roster grid")
-check(ss.Grid.Tile7:FindFirstChild("Lock") ~= nil and ss.Grid.Tile1:FindFirstChild("Face") ~= nil, "drawn fighters have faces, empty slots a lock")
+check(#ss.Grid:GetChildren() == DuelConfig.RosterSlots and DuelConfig.RosterSlots == 18 and DuelConfig.RosterCols == 6, "6 x 3 roster grid")
+check(#DuelConfig.Roster == 17, "17 drawn fighters")
+check(ss.Grid.Tile18:FindFirstChild("Lock") ~= nil and ss.Grid.Tile17:FindFirstChild("Face") ~= nil, "drawn fighters have faces, the empty slot a lock")
 check(ss.Grid.Tile1.Face.ImageRectSize.X == Sheet.Fighters[1].Head.Size, "roster portraits crop the head")
 check(sel.Cursor == Menu.Chosen and ss.Info.NameClip.FighterName.Text == DuelConfig.Roster[Menu.Chosen].Name, "cursor starts on the chosen fighter")
 sel:OnKey(E.Enum.KeyCode.Right)
@@ -3956,22 +4161,24 @@ check(sel.Cursor == 2 and ss.Grid.Tile2.P1.Visible and not ss.Grid.Tile1.P1.Visi
 check(ss.Showcase.Ghost.Visible, "old fighter slides out as the new one enters")
 E.__STEP(0.4)
 check(not ss.Showcase.Ghost.Visible and ss.Showcase.Fighter.ImageTransparency == 0, "transition finishes quickly")
-check(ss.Info.NameClip.FighterName.Text == "AMANE" and ss.Info.FighterStyle.Text == DuelConfig.Roster[2].Style, "info panel follows the cursor")
+check(ss.Info.NameClip.FighterName.Text == DuelConfig.Roster[2].Name and ss.Info.FighterStyle.Text == DuelConfig.Roster[2].Style, "info panel follows the cursor")
 check(ss.Info.NameClip.Size.X.Scale > 0.8, "name wipes into view")
 sel:OnKey(E.Enum.KeyCode.Down)
 E.__STEP(0.05)
-check(sel.Cursor == 6, "down moves a row (4 columns)")
-sel:OnKey(E.Enum.KeyCode.Right)
-sel:OnKey(E.Enum.KeyCode.Right)
+check(sel.Cursor == 8, "down moves a row (6 columns)")
+sel:OnKey(E.Enum.KeyCode.Down)
+for _ = 1, 4 do
+	sel:OnKey(E.Enum.KeyCode.Right)
+end
 E.__STEP(0.3)
-check(sel.Cursor == 8 and ss.Showcase.LockBig.Visible and not ss.Showcase.Fighter.Visible, "locked slot shows a lock, not a fake fighter")
+check(sel.Cursor == 18 and ss.Showcase.LockBig.Visible and not ss.Showcase.Fighter.Visible, "locked slot shows a lock, not a fake fighter")
 sel:Confirm()
 check(UISound.Last == "Locked" and not sel.Locked, "locked slot cannot be picked")
-sel:OnKey(E.Enum.KeyCode.Up)
-sel:OnKey(E.Enum.KeyCode.Left)
-sel:OnKey(E.Enum.KeyCode.Left)
+sel:OnKey(E.Enum.KeyCode.Down) -- wraps to the top row
+sel:OnKey(E.Enum.KeyCode.Right) -- wraps to the first column
+sel:OnKey(E.Enum.KeyCode.Right)
 E.__STEP(0.3)
-check(sel.Cursor == 2, "back on a fighter")
+check(sel.Cursor == 2, "rows and columns wrap; back on a fighter")
 local bo = ss.Showcase.Fighter.ImageRectOffset
 E.__STEP(0.3)
 check(ss.Showcase.Fighter.ImageRectOffset ~= bo, "big fighter idles")
@@ -3982,7 +4189,7 @@ click(ss.Grid.Tile4)
 check(sel.Locked and ss.Showcase.Ready.Visible and UISound.Last == "Confirm", "second tap confirms: READY!")
 E.__STEP(1.6)
 check(Menu.Current == "Main" and Menu.Chosen == 4, "CHARACTER SELECT returns to the menu with the fighter chosen")
-check(ms.Showcase.Plate.PlateName.Text:find("MIRA") ~= nil, "menu shows the chosen fighter")
+check(ms.Showcase.Plate.PlateName.Text:find(DuelConfig.Roster[4].Name) ~= nil, "menu shows the chosen fighter")
 -- FIGHT: leave the arena first, then pick through FIGHT
 Menu.ToHome()
 settle()

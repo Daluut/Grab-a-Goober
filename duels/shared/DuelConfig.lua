@@ -10,9 +10,14 @@ DuelConfig.Pixel = 0.1 -- studs per art pixel
 -- Asset ids. Upload assets/duels/arena.png and paste its id into Arena.
 -- Sheets: assets/duels/fighters_1.png and fighters_2.png (the user's six fighters, animated by
 -- tools/duel_fighters.py), indexed by DuelSheet's Sheet number.
+-- Uploaded images (Creator Hub > Development Items > Decals: upload the png, copy the asset id). 0 = not yet.
+--   Arena     assets/duels/arena.png
+--   Sheets    assets/duels/fighters_1.png .. fighters_6.png   (in-game frames, 3 fighters per sheet)
+--   Showcase  assets/duels/showcase.png                         (detailed select / menu art)
 DuelConfig.Art = {
 	Arena = 137449630362939,
-	Sheets = { 112510411823555, 135143431231412 },
+	Sheets = { 0, 0, 0, 0, 0, 0 },
+	Showcase = 0,
 }
 
 -- The arena: "Lantern Shrine". Rects are { x, y, w, h } in arena.png (tools/arena_art.py prints them).
@@ -61,19 +66,34 @@ DuelConfig.Camera = {
 	FloorAt = 0.22,
 }
 
--- The roster, in DuelSheet.Fighters order (the user's own drawings). Title, Style and Bio fill the select
--- screen's info panel; Accent tints their portrait frame, aura and name. Every fighter moves the same until
--- combat (Phase B) gives them their own numbers, so the panel shows no stat bars yet.
--- Slots past the drawn fighters are shown locked until their art is drawn.
+-- The roster, in DuelSheet.Fighters order (the user's own character drawings, cut by tools/cut_roster.py).
+-- Title, Style and Bio fill the select screen's info panel; Accent tints their portrait frame, aura and name.
+-- Every fighter moves the same until combat (Phase B) gives them their own numbers, so no stat bars yet.
+-- Slots past the drawn fighters are shown locked until their art exists.
+local function rgb(r, g, b)
+	return Color3.fromRGB(r, g, b)
+end
 DuelConfig.Roster = {
-	{ Name = "SORU", Title = "The White Storm", Style = "Open-hand karate", Bio = "Fights grinning. The red headband never comes off.", Accent = Color3.fromRGB(214, 58, 70) },
-	{ Name = "AMANE", Title = "Silent Crane", Style = "Crane-form kung fu", Bio = "Calm until the first hit lands. Then calmer.", Accent = Color3.fromRGB(236, 186, 58) },
-	{ Name = "HOKU", Title = "Wildfire", Style = "Street brawling", Bio = "Charges first, thinks somewhere in mid-air.", Accent = Color3.fromRGB(236, 110, 40) },
-	{ Name = "MIRA", Title = "Pink Gale", Style = "Kickboxing", Bio = "Fastest feet in the shrine, and she knows it.", Accent = Color3.fromRGB(236, 120, 180) },
-	{ Name = "TOMA", Title = "Ember Counter", Style = "Counter-striking", Bio = "Waits for you to miss. You will.", Accent = Color3.fromRGB(240, 140, 50) },
-	{ Name = "ZURI", Title = "Golden Knot", Style = "Balanced karate", Bio = "Trains at dawn, wins by dusk.", Accent = Color3.fromRGB(70, 190, 180) },
+	{ Name = "KAZE", Title = "Wandering Staff", Style = "Staff fighting", Bio = "Walked every road in the valley. Never put the staff down.", Accent = rgb(214, 58, 64) },
+	{ Name = "VOLT", Title = "Steel Visor", Style = "Armoured striking", Bio = "Reads your next move on the visor before you make it.", Accent = rgb(80, 200, 240) },
+	{ Name = "GANTO", Title = "Iron Prayer", Style = "Temple boxing", Bio = "Counts his beads between rounds. Counts your teeth during them.", Accent = rgb(232, 176, 60) },
+	{ Name = "ODO", Title = "Forest Warden", Style = "Hooked-staff tricks", Bio = "Talks to trees. They talk back about you.", Accent = rgb(120, 170, 70) },
+	{ Name = "BRAKKA", Title = "Fur and Iron", Style = "Great cleaver", Bio = "Carries the cleaver his grandmother forged. Swings it like her too.", Accent = rgb(236, 112, 40) },
+	{ Name = "SEIRYU", Title = "Silver Sage", Style = "Scroll arts", Bio = "Old scrolls, older patience.", Accent = rgb(170, 160, 230) },
+	{ Name = "MARLO", Title = "Lantern Runner", Style = "Street scrapping", Bio = "Lost his map. Found a fight instead.", Accent = rgb(60, 130, 220) },
+	{ Name = "NYX", Title = "Night Signal", Style = "Gadget glove", Bio = "Headphones on, world off.", Accent = rgb(150, 90, 230) },
+	{ Name = "HAYATE", Title = "Glaive of the Pass", Style = "Polearm", Bio = "Guards the mountain pass. Lets nobody through twice.", Accent = rgb(200, 200, 210) },
+	{ Name = "LIN", Title = "Charm Keeper", Style = "Talisman palm", Bio = "Her charms ring before trouble arrives.", Accent = rgb(80, 180, 120) },
+	{ Name = "TINK", Title = "Spark Wrench", Style = "Gauntlet brawling", Bio = "Built his own gauntlets. Rebuilt them twice since.", Accent = rgb(200, 130, 60) },
+	{ Name = "AUREL", Title = "Sunwing Knight", Style = "Longsword", Bio = "Polishes the armour every morning. Dents it every night.", Accent = rgb(240, 200, 80) },
+	{ Name = "PIP", Title = "Inkbound", Style = "Book and lantern", Bio = "Wrote down every fight he has seen. Now he is in one.", Accent = rgb(210, 160, 70) },
+	{ Name = "GRIMHOLD", Title = "The Anvil", Style = "War hammer", Bio = "Slow to start. Impossible to stop.", Accent = rgb(150, 160, 170) },
+	{ Name = "TESSHIN", Title = "Red Thread", Style = "Iaido", Bio = "Draws, strikes and sheathes in one breath.", Accent = rgb(190, 50, 60) },
+	{ Name = "KAGE", Title = "Twin Shadow", Style = "Dual blades", Bio = "You hear the cloak. Then nothing.", Accent = rgb(70, 110, 190) },
+	{ Name = "VESPER", Title = "Dusk Dealer", Style = "Thrown knives", Bio = "Smiles at the wrong moments, on purpose.", Accent = rgb(190, 80, 200) },
 }
-DuelConfig.RosterSlots = 12 -- the select grid is 4 x 3; slots without a fighter show as locked
+DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as locked
+DuelConfig.RosterCols = 6
 
 -- interface sounds (assets/duels/sfx/*.wav, made by tools/ui_sfx.py). 0 = not uploaded yet: silent
 DuelConfig.Sfx = { Hover = 0, Move = 0, Select = 0, Confirm = 0, Locked = 0, Wipe = 0, Back = 0 }

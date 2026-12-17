@@ -1,17 +1,22 @@
 """Anime Duels fighters, animated from the user's own drawings.
 
-Source: assets/duels/source/fighter_N.png - the six characters lifted pixel-for-pixel from the user's lineup
-(assets/duels/source/lineup_reference.webp: a clean 6x pixel grid, sampled at cell centres, compression noise
-merged into the drawn palette). Nothing is redrawn: every frame is made by moving the drawing's own pixels.
+Source: assets/duels/source/roster/NN_game.png and NN_show.png, cut from the user's character sheets by
+tools/cut_roster.py. Nothing is redrawn: every frame is made by moving the drawing's own pixels.
 
-The six share one body plan measured from the soles up (shoulders 40 rows up, legs part 14 rows up), so one
-cut-out rig animates all of them:
-  upper body (head + torso + arms) | back leg | front leg      + secondary sway on hair / headband / sash tails
-Animations: idle, walk, jump, fall, land.  (Attack, block, dodge, hurt, knockback, victory and defeat poses
-need new arm and body positions drawn in the same style; they arrive with phases B and C.)
+One cut-out rig animates every fighter, with the body plan measured as fractions of their height
+(shoulders, hips, knees from the soles up):
+  upper body (head + torso + arms + weapon) | back leg | front leg   + secondary motion on everything
+  trailing behind the body (capes, coat tails, headband tails, braids, hair)
+Each fighter has their own stance (feet apart, knee bend, lean, how much their cloth flows).
+Animations: idle, walk, walkback, jump, fall, land.
 
-Output: assets/duels/fighters_N.png (64 x 72 frames, 16 per row, each fighter's frames then their mirrored
-copies) and duels/shared/DuelSheet.lua (generated). Run: python tools/duel_fighters.py
+Output:
+  assets/duels/fighters_N.png   in-game frames, 72 x 72, 14 per row, 3 fighters per sheet, each fighter's
+                                frames then their mirrored copies
+  assets/duels/showcase.png     the detailed select / menu art: 4 breathing idle frames per fighter,
+                                112 x 128 cells, 9 per row
+  duels/shared/DuelSheet.lua    (generated)
+Run: python tools/duel_fighters.py
 """
 import math
 import os
@@ -22,21 +27,35 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "assets", "duels", "source")
 OUT = os.path.join(ROOT, "assets", "duels")
 LUA = os.path.join(ROOT, "duels", "shared", "DuelSheet.lua")
-FW, FH, COLS = 64, 72, 16
-FOOT = 68            # the floor line: the soles' last pixel row is FOOT - 1
+ROSTER_DIR = os.path.join(SRC, "roster")
+FW, FH, COLS = 72, 72, 14
+FOOT = 70            # the floor line: the soles' last pixel row is FOOT - 1
 PER_SHEET = 3        # fighters per sheet (keeps every sheet within Roblox's 1024 x 1024)
-NECK_UP, HIP_UP, KNEE_UP = 40, 14, 7
+NECK_UP, HIP_UP, KNEE_UP = 0.6, 0.3, 0.14   # body plan, fractions of the figure's height from the soles
+SW, SH, SCOLS, SFOOT = 112, 128, 9, 124     # showcase cells
+SHOW_FRAMES, SHOW_FPS = 4, 5
 
 
 # per fighter: their own stance. wide = feet apart (px each way), bend = knee bend (rows), lean = head
-# forward (px), guard = (front fist, back fist) raised (rows), flow = how much their tails stream (px)
+# forward (px), flow = how far their cape / coat / tails / hair move (px)
 STANCES = {
-    1: dict(wide=2, bend=2, lean=1, guard=(6, 3), flow=2),   # white hair: low, fists high, headband streaming
-    2: dict(wide=1, bend=1, lean=0, guard=(4, 4), flow=2),   # long black hair: upright, even guard
-    3: dict(wide=3, bend=3, lean=2, guard=(7, 2), flow=1),   # orange hair: wide brawler crouch
-    4: dict(wide=1, bend=1, lean=1, guard=(5, 2), flow=3),   # pink ponytail: light, ponytail swinging
-    5: dict(wide=2, bend=2, lean=0, guard=(3, 5), flow=1),   # black hair: back hand up, counter stance
-    6: dict(wide=2, bend=2, lean=1, guard=(6, 4), flow=2),   # blonde bun: balanced
+    1: dict(wide=2, bend=2, lean=1, flow=2),   # staff fighter: low, headband tails and torn cape
+    2: dict(wide=1, bend=1, lean=0, flow=0),   # armoured visor fighter: upright, nothing loose
+    3: dict(wide=2, bend=2, lean=0, flow=1),   # monk: rooted, beads swing
+    4: dict(wide=1, bend=1, lean=1, flow=1),   # ranger: easy, light on the feet
+    5: dict(wide=3, bend=2, lean=1, flow=2),   # cleaver warrior: wide and heavy, fur cape
+    6: dict(wide=1, bend=0, lean=0, flow=2),   # sage: still, long coat and robes
+    7: dict(wide=2, bend=1, lean=1, flow=1),   # explorer: bouncy
+    8: dict(wide=1, bend=1, lean=1, flow=1),   # hoodie: slouched
+    9: dict(wide=2, bend=2, lean=1, flow=2),   # glaive: ready, coat tails
+    10: dict(wide=1, bend=1, lean=0, flow=2),  # braids: neat, braids swing
+    11: dict(wide=2, bend=2, lean=1, flow=1),  # goggles brawler: fists up, bouncing
+    12: dict(wide=2, bend=1, lean=0, flow=2),  # knight: square, cape
+    13: dict(wide=1, bend=0, lean=0, flow=2),  # scholar: relaxed, long coat
+    14: dict(wide=3, bend=2, lean=1, flow=0),  # hammer: planted, plate armour
+    15: dict(wide=2, bend=2, lean=1, flow=2),  # samurai: low, headband tails
+    16: dict(wide=2, bend=2, lean=1, flow=2),  # cloaked blades: crouched, cloak
+    17: dict(wide=2, bend=1, lean=1, flow=2),  # rogue: loose, cloak
 }
 
 
@@ -47,11 +66,11 @@ class Rig:
         s.src = a
         s.st = stance
         op = a[..., 3] > 0
-        s.neck = s.h - NECK_UP
-        s.hip = s.h - HIP_UP
-        s.knee = s.h - KNEE_UP
+        s.neck = s.h - round(NECK_UP * s.h)
+        s.hip = s.h - round(HIP_UP * s.h)
+        s.knee = s.h - round(KNEE_UP * s.h)
         # where the legs part: the widest empty run between the two legs, a few rows above the shoes
-        row = op[s.h - 9]
+        row = op[s.h - max(3, round(0.14 * s.h))]
         xs = np.where(row)[0]
         best, split = 0, s.w // 2
         x = xs.min()
@@ -68,10 +87,6 @@ class Rig:
         # the body line: everything left of it (hair, headband, ponytail, sash tails) trails and flows
         belt = np.where(op[s.hip - 3])[0]
         s.core_left = int(belt.min()) if len(belt) else s.w // 3
-        # fists: the outermost columns at fist height (front = right, the drawings face right)
-        fr = [np.where(op[y])[0] for y in range(s.neck + 8, s.neck + 17)]
-        s.front_x = max(int(r.max()) for r in fr if len(r)) - 6
-        s.back_x = min(int(r.min()) for r in fr if len(r)) + 5
 
     def flowed(s, ph, amp):
         """secondary motion: trailing pieces wave. Hair / headband streaming sideways ripple up and down;
@@ -84,7 +99,7 @@ class Rig:
         trail = np.zeros(a.shape[:2], bool)
         trail[:, :edge] = a[:, :edge, 3] > 0
         trail[s.hip + 4:] = False  # never the shoes / lower legs
-        trail[s.neck:s.neck + 17] = False  # never the back arm
+        trail[s.neck:(s.neck + s.hip) // 2] = False  # never the back arm / shoulder
         out[trail] = 0
         # streaming bits above the neck: each column moves up/down as one piece (stays solid)
         for x in range(edge):
@@ -110,41 +125,30 @@ class Rig:
         return out
 
     def frame(s, ph=0.0, flow=None, body_dy=0, back=(0, 0), front=(0, 0), squash=0, tuck=0, lean=0,
-              guard=(0, 0), stance=True):
-        """one frame. stance=True applies the fighter's own stance (wide feet, bent knees, lean, fists up)."""
+              stance=True, size=None):
+        """one frame. stance=True applies the fighter's own stance (wide feet, bent knees, lean).
+        size = (width, height, foot row) of the canvas, default the in-game frame."""
+        cw, chh, foot = size or (FW, FH, FOOT)
         st = s.st
         if stance:
             back = (back[0] - st["wide"], back[1])
             front = (front[0] + st["wide"], front[1])
             squash += st["bend"]
             lean += st["lean"]
-            guard = (guard[0] + st["guard"][0], guard[1] + st["guard"][1])
         amp = st["flow"] if flow is None else flow
         a = s.flowed(ph, amp)
         H = s.h
-        # fists up into a guard: lift the fist blocks; the upper sleeve stays, so the arm reads as bent
-        for gx0, gx1, g, dx in ((s.front_x, s.w, guard[0], 1), (0, s.back_x, guard[1], 0)):
-            if g <= 0:
-                continue
-            y0, y1 = s.neck + 9, s.neck + 17
-            blk = a[y0:y1, gx0:gx1].copy()
-            a[y0:y1, gx0:gx1][blk[..., 3] > 0] = 0
-            # put back anything of the torso that sat behind the fist (sleeve colour fills the gap)
-            for yy in range(y1 - g, y1):
-                pass
-            ty0 = y0 - g
-            for yy in range(blk.shape[0]):
-                for xx in range(blk.shape[1]):
-                    if blk[yy, xx, 3] and 0 <= ty0 + yy < H and 0 <= gx0 + xx + dx < s.w:
-                        a[ty0 + yy, gx0 + xx + dx] = blk[yy, xx]
         up = np.zeros_like(a)
         up[:s.hip] = a[:s.hip]
-        if lean:  # head and shoulders tip forward: rows above the chest shift right, more at the top
+        if lean:  # head and shoulders tip forward (or back): rows above the chest shift, more at the top
             for y in range(0, s.neck + 6):
-                k = lean if y < s.neck - 4 else (lean + 1) // 2 if y < s.neck + 2 else lean // 2
+                k = lean if y < s.neck - 4 else int(lean / 2) if y < s.neck + 2 else 0
                 if k:
                     up[y] = np.roll(up[y], k, axis=0)
-                    up[y, :k] = 0
+                    if k > 0:
+                        up[y, :k] = 0
+                    else:
+                        up[y, k:] = 0
         legs_top = s.hip - 2
         back_leg = np.zeros_like(a)
         front_leg = np.zeros_like(a)
@@ -156,14 +160,14 @@ class Rig:
                 q = min(squash, k - legs_top - 1)
                 leg[legs_top + q:k + 1] = leg[legs_top:k + 1 - q].copy()
                 leg[legs_top:legs_top + q] = 0
-        canvas = np.zeros((FH, FW, 4), np.uint8)
-        ox = FW // 2 - s.cx
-        oy = FOOT - H
+        canvas = np.zeros((chh, cw, 4), np.uint8)
+        ox = cw // 2 - s.cx
+        oy = foot - H
 
         def blit(p, dx, dy):
             ys, xs = np.where(p[..., 3] > 0)
             ty, tx = ys + oy + dy, xs + ox + dx
-            ok = (ty >= 0) & (ty < FH) & (tx >= 0) & (tx < FW)
+            ok = (ty >= 0) & (ty < chh) & (tx >= 0) & (tx < cw)
             canvas[ty[ok], tx[ok]] = p[ys[ok], xs[ok]]
 
         blit(back_leg, back[0], back[1] - tuck)
@@ -199,34 +203,57 @@ def animate(rig):
         t = i / 8 * TAU
         f = round(1.5 * math.cos(t))
         back.append(dict(ph=i / 8 * TAU, front=(f, -1 if math.sin(t) < -0.3 else 0), back=(-f, -1 if math.sin(t) > 0.3 else 0),
-                         body_dy=1 if i in (2, 6) else 0, lean=-rig.st["lean"], squash=1, guard=(1, 1)))
+                         body_dy=1 if i in (2, 6) else 0, lean=-rig.st["lean"], squash=1))
     add("walkback", 10, True, back)
     # jump: crouch, push off, tuck rising; fall: legs open, tails lift; land: squat
-    add("jump", 14, False, [dict(ph=0, squash=2), dict(ph=1, stance=False, guard=(3, 2)),
-                            dict(ph=2, tuck=2, front=(1, -1), back=(-1, 0), stance=False, guard=(4, 2)),
-                            dict(ph=3, tuck=3, front=(1, -1), back=(-1, -1), stance=False, guard=(4, 3))])
-    add("fall", 8, True, [dict(ph=4, front=(2, -1), back=(-1, 1), stance=False, guard=(2, 1), flow=rig.st["flow"] + 1),
-                          dict(ph=5, front=(2, -1), back=(-1, 1), stance=False, guard=(2, 1), flow=rig.st["flow"] + 1)])
+    add("jump", 14, False, [dict(ph=0, squash=2), dict(ph=1, stance=False),
+                            dict(ph=2, tuck=2, front=(1, -1), back=(-1, 0), stance=False),
+                            dict(ph=3, tuck=3, front=(1, -1), back=(-1, -1), stance=False)])
+    add("fall", 8, True, [dict(ph=4, front=(2, -1), back=(-1, 1), stance=False, flow=rig.st["flow"] + 1),
+                          dict(ph=5, front=(2, -1), back=(-1, 1), stance=False, flow=rig.st["flow"] + 1)])
     add("land", 20, False, [dict(ph=0, squash=3), dict(ph=1, squash=1)])
     return frames, anims
 
 
+def head_box(img_a, cw_off, top_off):
+    """the head square of a figure (for portraits): from the top of the hair down ~42 % of the height,
+    centred on the middle of the face rows; offsets place it in the cell"""
+    op = img_a[..., 3] > 0
+    rows = np.where(op.any(axis=1))[0]
+    top, h = int(rows[0]), int(rows[-1] - rows[0] + 1)
+    size = max(8, round(h * 0.42))
+    band = op[top + round(h * 0.12):top + round(h * 0.36)]
+    ys, xs = np.where(band)
+    mid = float(np.median(xs)) if len(xs) else img_a.shape[1] / 2
+    return (int(round(cw_off + mid - size / 2)), top_off + top - 1, size)
+
+
+def showcase(n, rig_stance):
+    """4 breathing idle frames of the detailed art, flowing cloth, in a SW x SH cell"""
+    img = Image.open(os.path.join(ROSTER_DIR, "%02d_show.png" % n))
+    st = dict(rig_stance)
+    st.update(wide=0, bend=0, lean=0, flow=min(3, rig_stance["flow"] * 2))
+    rig = Rig(img, st)
+    rig.cx = rig.w // 2  # the showcase centres the whole figure (weapons included), not the legs
+    frames = []
+    for i in range(SHOW_FRAMES):
+        ph = i / SHOW_FRAMES * 2 * math.pi
+        frames.append(rig.frame(ph=ph, body_dy=1 if i in (1, 2) else 0, stance=False, size=(SW, SH, SFOOT)))
+    ox, oy = SW // 2 - rig.cx, SFOOT - rig.h
+    return frames, head_box(rig.src, ox, oy)
+
+
 def main():
-    names = sorted(f for f in os.listdir(SRC) if f.startswith("fighter_") and f.endswith(".png"))
+    names = sorted(f for f in os.listdir(ROSTER_DIR) if f.endswith("_game.png"))
     fighters = []
     for f in names:
-        n = int(f[8:-4])
-        rig = Rig(Image.open(os.path.join(SRC, f)), STANCES.get(n, STANCES[1]))
+        n = int(f[:2])
+        stance = STANCES.get(n, STANCES[1])
+        rig = Rig(Image.open(os.path.join(ROSTER_DIR, f)), stance)
         frames, anims = animate(rig)
-        # the head's square in frame pixels (for portraits): top of the hair down to the chin, centred on the face
-        op = rig.src[..., 3] > 0
-        top = int(np.where(op.any(axis=1))[0][0])
-        face = np.where(op[rig.neck - 8, rig.core_left:])[0] + rig.core_left
-        mid = (int(face.min()) + int(face.max())) / 2
-        size = rig.neck - top + 3
-        ox, oy = FW // 2 - rig.cx, FOOT - rig.h
-        head = (int(round(ox + mid - size / 2)), oy + top - 1, size)
-        fighters.append((f[:-4], frames, anims, head))
+        head = head_box(rig.src, FW // 2 - rig.cx, FOOT - rig.h)
+        sframes, shead = showcase(n, stance)
+        fighters.append(("fighter_%02d" % n, frames, anims, head, sframes, shead))
         print(f, rig.w, "x", rig.h, "split", rig.split, len(frames), "frames")
     for old in os.listdir(OUT):
         if old.startswith("fighters_") and old.endswith(".png"):
@@ -235,29 +262,41 @@ def main():
     for i in range(0, len(fighters), PER_SHEET):
         group = fighters[i:i + PER_SHEET]
         block = []
-        for name, frames, _, _ in group:
+        for name, frames, *_ in group:
             place[name] = (len(sheets) + 1, len(block), len(frames))
             block += frames + [fr.transpose(Image.FLIP_LEFT_RIGHT) for fr in frames]
         rows = math.ceil(len(block) / COLS)
-        assert rows * FH <= 1024
+        assert rows * FH <= 1024 and COLS * FW <= 1024
         im = Image.new("RGBA", (COLS * FW, rows * FH))
         for j, fr in enumerate(block):
             im.alpha_composite(fr, ((j % COLS) * FW, (j // COLS) * FH))
         im.save(os.path.join(OUT, "fighters_%d.png" % (len(sheets) + 1)))
         sheets.append(len(block))
+    # showcase sheet: every fighter's detailed idle frames
+    cells = [fr for f in fighters for fr in f[4]]
+    srows = math.ceil(len(cells) / SCOLS)
+    assert srows * SH <= 1024 and SCOLS * SW <= 1024
+    sim = Image.new("RGBA", (SCOLS * SW, srows * SH))
+    for j, fr in enumerate(cells):
+        sim.alpha_composite(fr, ((j % SCOLS) * SW, (j // SCOLS) * SH))
+    sim.save(os.path.join(OUT, "showcase.png"))
     L = ["--[[ GENERATED by tools/duel_fighters.py from the user's own fighter drawings: do not edit by hand.",
          "\tSheets: assets/duels/fighters_N.png, FrameW x FrameH frames, Cols per row.",
          "\tFighters[n] = { Sheet, Start (0-based slot), Count; slot Start + Count + i is frame i mirrored (facing left),",
-         "\tAnims = { name -> { Fps, Loop, Frames } } }. Drawings face right. ]]",
+         "\tHead = head square inside a game frame, Anims = { name -> { Fps, Loop, Frames } },",
+         "\tShow = { Start (0-based cell in showcase.png), Head = head square inside a showcase cell } }.",
+         "\tShowcase: assets/duels/showcase.png, the detailed select / menu art. ]]",
          "return {",
          "\tFrameW = %d," % FW, "\tFrameH = %d," % FH, "\tCols = %d," % COLS, "\tSheets = %d," % len(sheets),
          "\tFootY = %d, -- the floor line under the soles" % FOOT,
+         "\tShowcase = { W = %d, H = %d, Cols = %d, Frames = %d, Fps = %d }," % (SW, SH, SCOLS, SHOW_FRAMES, SHOW_FPS),
          "\tFighters = {"]
-    for name, frames, anims, head in fighters:
+    for k, (name, frames, anims, head, sframes, shead) in enumerate(fighters):
         sh, start, count = place[name]
         L.append("\t\t{ -- %s" % name)
         L.append("\t\t\tSheet = %d, Start = %d, Count = %d," % (sh, start, count))
-        L.append("\t\t\tHead = { X = %d, Y = %d, Size = %d }, -- head square inside a frame (portraits)" % head)
+        L.append("\t\t\tHead = { X = %d, Y = %d, Size = %d }," % head)
+        L.append("\t\t\tShow = { Start = %d, Head = { X = %d, Y = %d, Size = %d } }," % ((k * SHOW_FRAMES,) + shead))
         L.append("\t\t\tAnims = {")
         for nm, (fps, loop, idx) in anims.items():
             L.append("\t\t\t\t%s = { Fps = %d, Loop = %s, Frames = { %s } }," % (nm, fps, "true" if loop else "false", ", ".join(map(str, idx))))
@@ -265,17 +304,12 @@ def main():
         L.append("\t\t},")
     L += ["\t},", "}", ""]
     open(LUA, "w").write("\n".join(L))
-    # preview: each fighter's idle frame, then fighter 1's animations in a strip, 4x
-    strip = Image.new("RGBA", (FW * 6, FH), (236, 233, 223, 255))
-    for i, (_, frames, anims, _) in enumerate(fighters):
-        strip.alpha_composite(frames[0], (i * FW, 0))
-    strip.resize((FW * 6 * 4, FH * 4), Image.NEAREST).save(os.path.join(OUT, "fighters_lineup.png"))
-    _, frames, anims, _ = fighters[0]
-    order = [i for nm in ("idle", "walk", "walkback", "jump", "fall", "land") for i in anims[nm][2]]
-    reel = Image.new("RGBA", (FW * len(order), FH), (236, 233, 223, 255))
-    for k, i in enumerate(order):
-        reel.alpha_composite(frames[i - 1], (k * FW, 0))
-    reel.resize((reel.width * 3, FH * 3), Image.NEAREST).save(os.path.join(OUT, "fighter_1_frames.png"))
+    # previews: every fighter's idle frame 3x; fighter 1's animations; the showcase sheet
+    strip = Image.new("RGBA", (FW * len(fighters), FH), (236, 233, 223, 255))
+    for i, f in enumerate(fighters):
+        strip.alpha_composite(f[1][0], (i * FW, 0))
+    strip.resize((strip.width * 3, FH * 3), Image.NEAREST).save(os.path.join(OUT, "fighters_lineup.png"))
+    _, frames, anims, *_ = fighters[0]
     gif = []
     for nm, reps in (("idle", 3), ("walk", 3), ("walkback", 3), ("jump", 1), ("fall", 3), ("land", 1)):
         fps, _, idx = anims[nm]
@@ -285,7 +319,10 @@ def main():
                 bg.alpha_composite(frames[i - 1])
                 gif.append((bg.resize((FW * 5, FH * 5), Image.NEAREST).convert("P", palette=Image.ADAPTIVE), int(1000 / fps)))
     gif[0][0].save(os.path.join(OUT, "fighter_1.gif"), save_all=True, append_images=[g for g, _ in gif[1:]], duration=[d for _, d in gif], loop=0, disposal=2)
-    print("sheets", sheets)
+    for old in ("fighter_1_frames.png",):
+        if os.path.exists(os.path.join(OUT, old)):
+            os.remove(os.path.join(OUT, old))
+    print("sheets", sheets, "showcase", sim.size)
 
 
 if __name__ == "__main__":

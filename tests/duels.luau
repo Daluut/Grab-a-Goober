@@ -241,6 +241,7 @@ local ch2 = Sheet.Fighters[p3.Character:GetAttribute("FighterId")]
 check(ch ~= ch2, "the two sides play their own picks")
 check(#DuelConfig.Roster == #Sheet.Fighters, "a roster entry for every drawn fighter")
 for n, f in ipairs(Sheet.Fighters) do
+	check(f.Show and f.Show.Head.X >= 0 and f.Show.Head.X + f.Show.Head.Size <= Sheet.Showcase.W and f.Show.Start + Sheet.Showcase.Frames <= Sheet.Showcase.Cols * math.floor(1024 / Sheet.Showcase.H), "fighter " .. n .. " has detailed showcase art")
 	check(f.Head and f.Head.X >= 0 and f.Head.Y >= 0 and f.Head.X + f.Head.Size <= Sheet.FrameW, "fighter " .. n .. " has a portrait square")
 	for _, a in ipairs({ "idle", "walk", "walkback", "jump", "fall", "land" }) do
 		check(f.Anims[a] ~= nil and #f.Anims[a].Frames > 0, "fighter " .. n .. " has " .. a)
@@ -376,8 +377,9 @@ settle()
 local sel = Menu.Screens.Select
 local ss = gui.Select.Stage
 check(gui.Select.Visible and Menu.Current == "Select", "CHARACTER SELECT opens")
-check(#ss.Grid:GetChildren() == DuelConfig.RosterSlots and DuelConfig.RosterSlots == 12, "4 x 3 roster grid")
-check(ss.Grid.Tile7:FindFirstChild("Lock") ~= nil and ss.Grid.Tile1:FindFirstChild("Face") ~= nil, "drawn fighters have faces, empty slots a lock")
+check(#ss.Grid:GetChildren() == DuelConfig.RosterSlots and DuelConfig.RosterSlots == 18 and DuelConfig.RosterCols == 6, "6 x 3 roster grid")
+check(#DuelConfig.Roster == 17, "17 drawn fighters")
+check(ss.Grid.Tile18:FindFirstChild("Lock") ~= nil and ss.Grid.Tile17:FindFirstChild("Face") ~= nil, "drawn fighters have faces, the empty slot a lock")
 check(ss.Grid.Tile1.Face.ImageRectSize.X == Sheet.Fighters[1].Head.Size, "roster portraits crop the head")
 check(sel.Cursor == Menu.Chosen and ss.Info.NameClip.FighterName.Text == DuelConfig.Roster[Menu.Chosen].Name, "cursor starts on the chosen fighter")
 sel:OnKey(E.Enum.KeyCode.Right)
@@ -386,22 +388,24 @@ check(sel.Cursor == 2 and ss.Grid.Tile2.P1.Visible and not ss.Grid.Tile1.P1.Visi
 check(ss.Showcase.Ghost.Visible, "old fighter slides out as the new one enters")
 E.__STEP(0.4)
 check(not ss.Showcase.Ghost.Visible and ss.Showcase.Fighter.ImageTransparency == 0, "transition finishes quickly")
-check(ss.Info.NameClip.FighterName.Text == "AMANE" and ss.Info.FighterStyle.Text == DuelConfig.Roster[2].Style, "info panel follows the cursor")
+check(ss.Info.NameClip.FighterName.Text == DuelConfig.Roster[2].Name and ss.Info.FighterStyle.Text == DuelConfig.Roster[2].Style, "info panel follows the cursor")
 check(ss.Info.NameClip.Size.X.Scale > 0.8, "name wipes into view")
 sel:OnKey(E.Enum.KeyCode.Down)
 E.__STEP(0.05)
-check(sel.Cursor == 6, "down moves a row (4 columns)")
-sel:OnKey(E.Enum.KeyCode.Right)
-sel:OnKey(E.Enum.KeyCode.Right)
+check(sel.Cursor == 8, "down moves a row (6 columns)")
+sel:OnKey(E.Enum.KeyCode.Down)
+for _ = 1, 4 do
+	sel:OnKey(E.Enum.KeyCode.Right)
+end
 E.__STEP(0.3)
-check(sel.Cursor == 8 and ss.Showcase.LockBig.Visible and not ss.Showcase.Fighter.Visible, "locked slot shows a lock, not a fake fighter")
+check(sel.Cursor == 18 and ss.Showcase.LockBig.Visible and not ss.Showcase.Fighter.Visible, "locked slot shows a lock, not a fake fighter")
 sel:Confirm()
 check(UISound.Last == "Locked" and not sel.Locked, "locked slot cannot be picked")
-sel:OnKey(E.Enum.KeyCode.Up)
-sel:OnKey(E.Enum.KeyCode.Left)
-sel:OnKey(E.Enum.KeyCode.Left)
+sel:OnKey(E.Enum.KeyCode.Down) -- wraps to the top row
+sel:OnKey(E.Enum.KeyCode.Right) -- wraps to the first column
+sel:OnKey(E.Enum.KeyCode.Right)
 E.__STEP(0.3)
-check(sel.Cursor == 2, "back on a fighter")
+check(sel.Cursor == 2, "rows and columns wrap; back on a fighter")
 local bo = ss.Showcase.Fighter.ImageRectOffset
 E.__STEP(0.3)
 check(ss.Showcase.Fighter.ImageRectOffset ~= bo, "big fighter idles")
@@ -412,7 +416,7 @@ click(ss.Grid.Tile4)
 check(sel.Locked and ss.Showcase.Ready.Visible and UISound.Last == "Confirm", "second tap confirms: READY!")
 E.__STEP(1.6)
 check(Menu.Current == "Main" and Menu.Chosen == 4, "CHARACTER SELECT returns to the menu with the fighter chosen")
-check(ms.Showcase.Plate.PlateName.Text:find("MIRA") ~= nil, "menu shows the chosen fighter")
+check(ms.Showcase.Plate.PlateName.Text:find(DuelConfig.Roster[4].Name) ~= nil, "menu shows the chosen fighter")
 -- FIGHT: leave the arena first, then pick through FIGHT
 Menu.ToHome()
 settle()

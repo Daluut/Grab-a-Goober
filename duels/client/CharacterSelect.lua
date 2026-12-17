@@ -2,7 +2,7 @@
 	CHARACTER SELECT  (StarterPlayerScripts.Duels.CharacterSelect)
 	CharacterSelectController + CharacterRoster + CharacterShowcase + CharacterInformationPanel.
 	Arcade versus-screen layout on a 16:9 stage:
-	  left     4 x 3 roster grid of face portraits (DuelConfig.RosterSlots). Drawn fighters are bright;
+	  left     roster grid of face portraits (DuelConfig.RosterSlots, RosterCols across). Drawn fighters are bright;
 	           empty slots show a lock until their fighter is drawn. The cursor tile brightens, its border
 	           pulses and a P1 marker sits on it.
 	  centre   the highlighted fighter, full body and large, in their idle stance with a rising aura in their
@@ -23,11 +23,12 @@ local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local CharacterSelect = {}
 local C = Kit.C
-local COLS, ROWS = 4, 3
 
 function CharacterSelect.Build(router, stage)
 	local Roster = DuelConfig.Roster
 	local slots = DuelConfig.RosterSlots
+	local COLS = DuelConfig.RosterCols
+	local ROWS = math.ceil(slots / COLS)
 	local self = { Cursor = 1, Tiles = {}, Locked = false, Intent = "choose" }
 
 	-- HEADER
@@ -267,6 +268,9 @@ function CharacterSelect.Build(router, stage)
 			t.Flash.BackgroundTransparency = 0.1 + 0.9 * k
 		end)
 		FighterArt.Play(self.Fighter, "jump", "land")
+		Kit.anim(0.45, function(k) -- the intro hop
+			self.Fighter.Label.Position = UDim2.fromScale(0, 0.02 - 0.08 * math.sin(k * math.pi))
+		end)
 		self.Ready.Visible = true
 		Kit.anim(0.2, function(k)
 			self.Ready.Size = UDim2.fromScale(0.9 * (0.4 + 0.6 * k), 0.1)

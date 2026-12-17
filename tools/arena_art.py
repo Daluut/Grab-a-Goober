@@ -412,10 +412,10 @@ canvas.alpha_composite(Image.fromarray(cloud.a.astype(np.uint8), "RGBA"), (40, 6
 canvas.alpha_composite(Image.fromarray(mid.a.astype(np.uint8), "RGBA"), (0, FLOOR_Y - 191))
 canvas.alpha_composite(Image.fromarray(fl.a.astype(np.uint8), "RGBA"), (0, FLOOR_Y))
 src = os.path.join(ROOT, "assets", "duels", "source")
-if os.path.exists(os.path.join(src, "fighter_1.png")):  # the user's own fighters, standing on the floor row
+if os.path.exists(os.path.join(src, "roster", "01_game.png")):  # the user's own fighters, standing on the floor row
     feet = FLOOR_Y + 9
-    p1 = Image.open(os.path.join(src, "fighter_1.png")).convert("RGBA")
-    p2 = Image.open(os.path.join(src, "fighter_4.png")).convert("RGBA").transpose(Image.FLIP_LEFT_RIGHT)
+    p1 = Image.open(os.path.join(src, "roster", "01_game.png")).convert("RGBA")
+    p2 = Image.open(os.path.join(src, "roster", "05_game.png")).convert("RGBA").transpose(Image.FLIP_LEFT_RIGHT)
     canvas.alpha_composite(p1, (ox + 130 - p1.width // 2, feet - p1.height))
     canvas.alpha_composite(p2, (ox + 302 - p2.width // 2, feet - p2.height))
 canvas = canvas.crop((ox, FLOOR_Y + 9 + 52 - SH, ox + SW, FLOOR_Y + 9 + 52))

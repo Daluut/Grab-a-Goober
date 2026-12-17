@@ -1,7 +1,9 @@
 --[[
 	FIGHTER ART  (StarterPlayerScripts.Duels.FighterArt)   - CharacterPortraits + CharacterAnimationController
-	Animated fighter pictures for the menus, from the same DuelSheet frames the arena uses:
-	  whole body ("stance"), head square ("face", roster tiles) or head-to-belt ("bust").
+	Animated fighter pictures for the menus. They come from the detailed showcase art (assets/duels/showcase.png,
+	twice the in-game resolution, its own breathing idle with flowing cloth), not from the small arena sprite:
+	  whole body (kind nil), head square ("face", roster tiles) or head-to-belt ("bust").
+	Until the showcase image is uploaded (DuelConfig.Art.Showcase = 0) they fall back to the in-game frames.
 	Every picture is a record updated each frame by FighterArt.Step; an animation can be queued to play once
 	and then fall back to idle (used for the pick intro).
 
@@ -17,7 +19,15 @@ local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
 local FighterArt = {}
 local recs = {}
 
+local function useShow()
+	return (tonumber(DuelConfig.Art.Showcase) or 0) > 0
+end
+FighterArt.UsesShowcase = useShow
+
 function FighterArt.ImageOf(n)
+	if useShow() then
+		return "rbxassetid://" .. tostring(DuelConfig.Art.Showcase)
+	end
 	local ch = Sheet.Fighters[n]
 	return "rbxassetid://" .. tostring(DuelConfig.Art.Sheets[ch.Sheet] or 0)
 end
@@ -27,24 +37,40 @@ function FighterArt.Offset(ch, frame, mirrored)
 	return Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
 end
 
-function FighterArt.Crop(ch, kind, mirrored)
-	local h = ch.Head
+function FighterArt.Crop(ch, kind, mirrored, fw, fh, head)
+	fw, fh = fw or Sheet.FrameW, fh or Sheet.FrameH
+	local h = head or ch.Head
 	local x, y, w = h.X, h.Y, h.Size
 	if kind == "bust" then
 		w = math.floor(h.Size * 1.9)
 		x = math.floor(h.X + h.Size / 2 - w / 2)
 		y = h.Y - 1
 	end
-	x = math.clamp(x, 0, Sheet.FrameW - w)
-	y = math.clamp(y, 0, Sheet.FrameH - w)
+	x = math.clamp(x, 0, fw - w)
+	y = math.clamp(y, 0, fh - w)
 	if mirrored then
-		x = Sheet.FrameW - x - w
+		x = fw - x - w
 	end
 	return Vector2.new(x, y), Vector2.new(w, w)
 end
 
 local function apply(rec, now)
 	local ch = Sheet.Fighters[rec.Fighter]
+	if useShow() then
+		-- detailed art: its own idle loop; one-shot intros are played by the screens as motion
+		local S = Sheet.Showcase
+		local i = ch.Show.Start + math.floor(math.max(now - rec.T0, 0) * S.Fps) % S.Frames
+		local base = Vector2.new((i % S.Cols) * S.W, math.floor(i / S.Cols) * S.H)
+		if rec.Kind then
+			local off, size = FighterArt.Crop(ch, rec.Kind, false, S.W, S.H, ch.Show.Head)
+			rec.Label.ImageRectOffset = base + off
+			rec.Label.ImageRectSize = size
+		else
+			rec.Label.ImageRectOffset = base
+			rec.Label.ImageRectSize = Vector2.new(S.W, S.H)
+		end
+		return
+	end
 	local def = ch.Anims[rec.Anim] or ch.Anims.idle
 	local k = math.floor(math.max(now - rec.T0, 0) * def.Fps)
 	if not def.Loop and k >= #def.Frames and rec.Queue and #rec.Queue > 0 then
@@ -112,6 +138,7 @@ function FighterArt.Preload()
 		for i = 1, #DuelConfig.Art.Sheets do
 			table.insert(list, "rbxassetid://" .. tostring(DuelConfig.Art.Sheets[i]))
 		end
+		table.insert(list, "rbxassetid://" .. tostring(DuelConfig.Art.Showcase))
 		pcall(function()
 			ContentProvider:PreloadAsync(list)
 		end)
