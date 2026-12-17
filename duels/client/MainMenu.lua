@@ -6,13 +6,15 @@
 	  upper left   the ANIME DUELS logo: layered pixel type, a shine that sweeps across, a red slash accent
 	  left         FIGHT / CHARACTER SELECT / TRAINING / SETTINGS / CREDITS with pixel icons; the highlighted
 	               option slides right, its arrow slides in and its icon hops; a blip plays
-	  right        the chosen fighter, large, in their idle stance, with a rising pixel aura in their colour
+	  right        an exhibition bout (MenuFight): two fighters fight on the arena floor behind the menu, a new
+	               random pair each time; after you pick, the next bout stars your fighter
 	TRAINING: pick a fighter, then spar with a CPU partner in the arena.
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local MenuFight = require(script.Parent:WaitForChild("MenuFight"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local MainMenu = {}
@@ -84,23 +86,24 @@ function MainMenu.Build(router, stage)
 	end
 	Kit.text(stage, { Name = "Hint", Text = "W S / ARROWS  CHOOSE     ENTER  OK", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.92), Size = UDim2.fromScale(0.36, 0.025) })
 
-	-- SHOWCASE: the chosen fighter, big, on the right
-	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.74, 0.93), Size = UDim2.fromScale(0.36, 0.78) }, stage)
-	self.Aura = Kit.aura(show, DuelConfig.Roster[router.Chosen].Accent, 22)
-	for r = 0, 2 do -- pixel ellipse shadow under the feet
-		local w = 0.5 - r * 0.12
-		Kit.make("Frame", { Name = "Shadow" .. r, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.35, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.962 + r * 0.012 - 0.012), Size = UDim2.fromScale(w, 0.014) }, show)
+	-- SHOWCASE: an exhibition bout on the arena floor behind the menu: two fighters really fighting with their
+	-- own animations (MenuFight). A new random pair every bout; after you pick, the next bout stars your fighter.
+	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.69, 0.8), Size = UDim2.fromScale(0.58, 0.5) }, stage)
+	self.Bout = MenuFight.new(show)
+	local plate = Kit.panel(show, { Name = "Plate", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1.06), Size = UDim2.fromScale(0.62, 0.1), ZIndex = 6 })
+	self.PlateName = Kit.text(plate, { Name = "PlateName", Text = "", ZIndex = 7, Position = UDim2.fromScale(0.05, 0.18), Size = UDim2.fromScale(0.9, 0.64) })
+	Kit.text(show, { Name = "BoutTag", Text = "EXHIBITION BOUT", TextColor3 = C.Gold, ZIndex = 7, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1.0), Size = UDim2.fromScale(0.5, 0.045) })
+	self.Bout.OnStart = function(a, b)
+		local ra, rb = DuelConfig.Roster[a], DuelConfig.Roster[b]
+		self.PlateName.Text = ra.Name .. "   VS   " .. rb.Name
 	end
-	self.Fighter = FighterArt.Sprite(show, router.Chosen, { Name = "Fighter", Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(1, 0.98), ZIndex = 3 }, nil, true)
-	local plate = Kit.panel(show, { Name = "Plate", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1.005), Size = UDim2.fromScale(0.8, 0.07), ZIndex = 4 })
-	self.PlateName = Kit.text(plate, { Name = "PlateName", Text = "", ZIndex = 5, Position = UDim2.fromScale(0.05, 0.18), Size = UDim2.fromScale(0.9, 0.64) })
+	self.Bout.OnStart(self.Bout.A, self.Bout.B)
 
 	function self:SetFighter(n)
-		FighterArt.Set(self.Fighter, n)
-		local r = DuelConfig.Roster[n]
-		self.Aura:SetColor(r.Accent)
-		self.PlateName.Text = r.Name .. "  " .. r.Title:upper()
-		self.PlateName.TextColor3 = r.Accent
+		if self.Shown ~= n then
+			self.Shown = n
+			self.Bout:Start(n) -- your fighter steps into the next bout
+		end
 	end
 
 	function self:SetCursor(i, silent)
@@ -175,7 +178,7 @@ function MainMenu.Build(router, stage)
 
 	function self:Step(now)
 		self.Shine.Offset = Vector2.new(((now * 0.35) % 1.6) - 0.8, 0) -- the shine sweeps, then rests off the word
-		self.Aura:Step(now)
+		self.Bout:Step(now)
 		-- the logo breathes by one step every couple of seconds
 		local bob = (math.floor(now * 1.2) % 2) * 0.006
 		self.Logo.Position = UDim2.fromScale(0.045, 0.06 + bob)

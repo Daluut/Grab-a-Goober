@@ -1391,7 +1391,7 @@ DuelConfig.Pixel = 0.1 -- studs per art pixel
 DuelConfig.Art = {
 	Arena = 137449630362939,
 	Sheets = { 70961089873248, 110190173240939, 88052932754086, 137968052778805, 123834079427262, 102690068234332, 131191970838294, 116685408798442, 83953128625170 },
-	Showcase = 135521692761084,
+	Showcase = 0, -- re-upload assets/duels/showcase.png (new layout) and paste its id
 }
 
 -- The arena: "Lantern Shrine". Rects are { x, y, w, h } in arena.png (tools/arena_art.py prints them).
@@ -4109,13 +4109,15 @@ end)
 	  upper left   the ANIME DUELS logo: layered pixel type, a shine that sweeps across, a red slash accent
 	  left         FIGHT / CHARACTER SELECT / TRAINING / SETTINGS / CREDITS with pixel icons; the highlighted
 	               option slides right, its arrow slides in and its icon hops; a blip plays
-	  right        the chosen fighter, large, in their idle stance, with a rising pixel aura in their colour
+	  right        an exhibition bout (MenuFight): two fighters fight on the arena floor behind the menu, a new
+	               random pair each time; after you pick, the next bout stars your fighter
 	TRAINING: pick a fighter, then spar with a CPU partner in the arena.
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local MenuFight = require(script.Parent:WaitForChild("MenuFight"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local MainMenu = {}
@@ -4187,23 +4189,24 @@ function MainMenu.Build(router, stage)
 	end
 	Kit.text(stage, { Name = "Hint", Text = "W S / ARROWS  CHOOSE     ENTER  OK", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.92), Size = UDim2.fromScale(0.36, 0.025) })
 
-	-- SHOWCASE: the chosen fighter, big, on the right
-	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.74, 0.93), Size = UDim2.fromScale(0.36, 0.78) }, stage)
-	self.Aura = Kit.aura(show, DuelConfig.Roster[router.Chosen].Accent, 22)
-	for r = 0, 2 do -- pixel ellipse shadow under the feet
-		local w = 0.5 - r * 0.12
-		Kit.make("Frame", { Name = "Shadow" .. r, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.35, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.962 + r * 0.012 - 0.012), Size = UDim2.fromScale(w, 0.014) }, show)
+	-- SHOWCASE: an exhibition bout on the arena floor behind the menu: two fighters really fighting with their
+	-- own animations (MenuFight). A new random pair every bout; after you pick, the next bout stars your fighter.
+	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.69, 0.8), Size = UDim2.fromScale(0.58, 0.5) }, stage)
+	self.Bout = MenuFight.new(show)
+	local plate = Kit.panel(show, { Name = "Plate", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1.06), Size = UDim2.fromScale(0.62, 0.1), ZIndex = 6 })
+	self.PlateName = Kit.text(plate, { Name = "PlateName", Text = "", ZIndex = 7, Position = UDim2.fromScale(0.05, 0.18), Size = UDim2.fromScale(0.9, 0.64) })
+	Kit.text(show, { Name = "BoutTag", Text = "EXHIBITION BOUT", TextColor3 = C.Gold, ZIndex = 7, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1.0), Size = UDim2.fromScale(0.5, 0.045) })
+	self.Bout.OnStart = function(a, b)
+		local ra, rb = DuelConfig.Roster[a], DuelConfig.Roster[b]
+		self.PlateName.Text = ra.Name .. "   VS   " .. rb.Name
 	end
-	self.Fighter = FighterArt.Sprite(show, router.Chosen, { Name = "Fighter", Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(1, 0.98), ZIndex = 3 }, nil, true)
-	local plate = Kit.panel(show, { Name = "Plate", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1.005), Size = UDim2.fromScale(0.8, 0.07), ZIndex = 4 })
-	self.PlateName = Kit.text(plate, { Name = "PlateName", Text = "", ZIndex = 5, Position = UDim2.fromScale(0.05, 0.18), Size = UDim2.fromScale(0.9, 0.64) })
+	self.Bout.OnStart(self.Bout.A, self.Bout.B)
 
 	function self:SetFighter(n)
-		FighterArt.Set(self.Fighter, n)
-		local r = DuelConfig.Roster[n]
-		self.Aura:SetColor(r.Accent)
-		self.PlateName.Text = r.Name .. "  " .. r.Title:upper()
-		self.PlateName.TextColor3 = r.Accent
+		if self.Shown ~= n then
+			self.Shown = n
+			self.Bout:Start(n) -- your fighter steps into the next bout
+		end
 	end
 
 	function self:SetCursor(i, silent)
@@ -4278,7 +4281,7 @@ function MainMenu.Build(router, stage)
 
 	function self:Step(now)
 		self.Shine.Offset = Vector2.new(((now * 0.35) % 1.6) - 0.8, 0) -- the shine sweeps, then rests off the word
-		self.Aura:Step(now)
+		self.Bout:Step(now)
 		-- the logo breathes by one step every couple of seconds
 		local bob = (math.floor(now * 1.2) % 2) * 0.006
 		self.Logo.Position = UDim2.fromScale(0.045, 0.06 + bob)
@@ -4572,6 +4575,182 @@ function Menu.Init(remote)
 end
 
 return Menu
+]==],
+["MenuFight"] = [==[--[[
+	MENU FIGHT  (StarterPlayerScripts.Duels.MenuFight)
+	The home screen's background bout: two fighters from the roster trade blows on the arena floor behind the
+	menu, using their real animation frames (walk in, attack, block, dodge, hurt, a knockback finish, victory
+	and defeat), with hit sparks and hit flashes. Every bout is a new random pair and a random winner; after
+	you pick a fighter, the next bout stars them.
+
+	local f = MenuFight.new(parent)    builds the scene (fighter labels "Fighter" (left) and "Rival" (right))
+	f:Start(a, b)                       new bout (nil = random)
+	f:Step(now)                         every frame
+	f.A, f.B                            the fighters in the current bout (roster numbers)
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+
+local MenuFight = {}
+MenuFight.__index = MenuFight
+
+local H = 0.86 -- fighter height, share of the scene's height
+local rng = Random.new()
+
+-- the bout, written for the left fighter ("W") winning; mirrored when the right one wins.
+-- each beat: seconds, then for W and L: animation, how far they move (share of the scene width, + = toward
+-- the other fighter), and optionally Hit = seconds into the beat when a blow lands on them (they stand idle,
+-- or keep their guard up, until then), Guard (it is blocked) and Arc (knocked into the air)
+local IMPACT = 0.17 -- the attacker's impact frame, seconds into its attack
+local BOUT = {
+	{ 0.7, { "idle", 0 }, { "idle", 0 } },
+	{ 0.9, { "walk", 0.16 }, { "walk", 0.16 } },
+	{ 0.45, { "attack", 0 }, { "block", -0.02, Hit = IMPACT, Guard = true } },
+	{ 0.45, { "dodge", -0.09 }, { "attack", 0.03 } },
+	{ 0.5, { "walk", 0.08 }, { "idle", 0 } },
+	{ 0.45, { "attack", 0.01 }, { "hurt", -0.04, Hit = IMPACT } },
+	{ 0.45, { "block", -0.02, Hit = IMPACT, Guard = true }, { "attack", 0.02 } },
+	{ 0.45, { "attack", 0.02 }, { "hurt", -0.04, Hit = IMPACT } },
+	{ 0.75, { "idle", 0 }, { "knockback", -0.2, Hit = 0, Arc = 0.16 } },
+	{ 1.8, { "victory", 0 }, { "defeat", 0 } },
+}
+local START = { 0.2, 0.8 } -- left / right starting x
+local FADE = 0.35
+
+local function frameOf(ch, anim, t)
+	local def = ch.Anims[anim] or ch.Anims.idle
+	local n = #def.Frames
+	local i = math.floor(math.max(t, 0) * def.Fps)
+	i = def.Loop and (i % n + 1) or math.min(i + 1, n)
+	return def.Frames[i]
+end
+
+function MenuFight.new(parent)
+	local self = setmetatable({}, MenuFight)
+	self.Frame = Kit.make("Frame", { Name = "Bout", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, parent)
+	self.Labels = {}
+	for i, name in ipairs({ "Fighter", "Rival" }) do
+		-- a soft shadow under each fighter
+		local sh = Kit.make("Frame", { Name = name .. "Shadow", BackgroundColor3 = DuelConfig.Ui.Ink, BackgroundTransparency = 0.45, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.13, 0.022), ZIndex = 2 }, self.Frame)
+		local img = Kit.make("ImageLabel", {
+			Name = name,
+			BackgroundTransparency = 1,
+			ResampleMode = Enum.ResamplerMode.Pixelated,
+			AnchorPoint = Vector2.new(0.5, 1),
+			Size = UDim2.fromScale(1, H),
+			ImageRectSize = Vector2.new(Sheet.FrameW, Sheet.FrameH),
+			ZIndex = 3 + i,
+		}, self.Frame)
+		Kit.make("UIAspectRatioConstraint", { AspectRatio = Sheet.FrameW / Sheet.FrameH }, img)
+		self.Labels[i] = { Img = img, Shadow = sh }
+	end
+	self.Spark = Kit.make("Frame", { Name = "Spark", BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 45, Visible = false, ZIndex = 8 }, self.Frame)
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, self.Spark)
+	self:Start()
+	return self
+end
+
+function MenuFight:Start(a, b)
+	local n = #DuelConfig.Roster
+	a = a or rng:NextInteger(1, n)
+	if not b then
+		b = rng:NextInteger(1, n - 1)
+		if b >= a then
+			b += 1
+		end
+	end
+	self.A, self.B = a, b
+	self.WinnerLeft = rng:NextNumber() < 0.5
+	self.T0 = os.clock()
+	self.Total = 0
+	for _, beat in ipairs(BOUT) do
+		self.Total += beat[1]
+	end
+	for i, n2 in ipairs({ a, b }) do
+		local ch = Sheet.Fighters[n2]
+		self.Labels[i].Ch = ch
+		self.Labels[i].Img.Image = "rbxassetid://" .. tostring(DuelConfig.Art.Sheets[ch.Sheet] or 0)
+	end
+	if self.OnStart then
+		self.OnStart(a, b)
+	end
+end
+
+-- where each fighter is and what they show at t seconds into the bout
+function MenuFight:Pose(t)
+	local x = { START[1], START[2] }
+	local out = {}
+	local start = 0
+	for _, beat in ipairs(BOUT) do
+		local dur = beat[1]
+		for side = 1, 2 do
+			-- side 1 = left fighter; the winner's lines go to the winner
+			local winner = (side == 1) == self.WinnerLeft
+			local line = winner and beat[2] or beat[3]
+			local dir = side == 1 and 1 or -1 -- toward the other fighter
+			local hit = line.Hit or 0
+			local age = t - start
+			local k = math.clamp((age - hit) / math.max(dur - hit, 1e-3), 0, 1)
+			if t >= start then
+				local current = t < start + dur
+				if current then
+					local anim, animAge = line[1], age - hit
+					if age < hit then -- waiting for the blow: guard up, or standing
+						anim, animAge = line.Guard and "block" or "idle", age
+					end
+					out[side] = { Anim = anim, Age = animAge, X = x[side] + line[2] * dir * k, K = k, Line = line, Face = dir, SinceHit = line.Hit and age - hit or nil }
+				end
+				x[side] += line[2] * dir * k
+			end
+		end
+		start += dur
+	end
+	return out
+end
+
+function MenuFight:Step(now)
+	local t = now - self.T0
+	if t > self.Total + FADE then
+		self:Start()
+		t = 0
+	end
+	local pose = self:Pose(math.min(t, self.Total - 1e-3))
+	local fade = math.clamp((t - self.Total) / FADE, 0, 1)
+	local spark
+	for side = 1, 2 do
+		local L, p = self.Labels[side], pose[side]
+		if p then
+			local ch = L.Ch
+			local f = frameOf(ch, p.Anim, p.Age)
+			local i = ch.Start + f - 1 + (p.Face < 0 and ch.Count or 0)
+			L.Img.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
+			local lift = p.Line.Arc and math.sin(math.min(p.K * 1.6, 1) * math.pi) * p.Line.Arc or 0
+			L.Img.Position = UDim2.fromScale(p.X, 1 - lift)
+			L.Img.ImageTransparency = fade
+			L.Shadow.Position = UDim2.fromScale(p.X, 0.995)
+			L.Shadow.BackgroundTransparency = 0.45 + 0.55 * math.max(fade, lift * 4)
+			-- a hit: red flash (blue on a guard) and a spark where it lands, for the first instant
+			local since = p.SinceHit
+			if since and since >= 0 and since < 0.12 then
+				L.Img.ImageColor3 = p.Line.Guard and Color3.fromRGB(170, 210, 255) or Color3.fromRGB(255, 110, 110)
+				spark = { X = p.X + p.Face * 0.05, S = 0.07 * (1 - since / 0.12) + 0.02, Guard = p.Line.Guard }
+			else
+				L.Img.ImageColor3 = Color3.new(1, 1, 1)
+			end
+		end
+	end
+	self.Spark.Visible = spark ~= nil
+	if spark then
+		self.Spark.Position = UDim2.fromScale(spark.X, 1 - H * 0.55)
+		self.Spark.Size = UDim2.fromScale(spark.S, spark.S)
+		self.Spark.BackgroundColor3 = spark.Guard and Color3.fromRGB(150, 210, 255) or Color3.fromRGB(255, 236, 150)
+		self.Spark.Rotation = 45 + now * 400 % 90
+	end
+end
+
+return MenuFight
 ]==],
 ["UIKit"] = [==[--[[
 	UI KIT  (StarterPlayerScripts.Duels.UIKit)   - the shared look of every duel screen (UIEffects)
@@ -5122,10 +5301,36 @@ check(ms.Nav.Opt_Select.Body.Position.X.Scale > 0.1, "highlighted option slides 
 local cam0 = E.workspace.CurrentCamera.CFrame.Position.X
 E.__STEP(1)
 check(E.workspace.CurrentCamera.CFrame.Position.X ~= cam0, "menu camera pans for parallax")
-local fo = ms.Showcase.Fighter.ImageRectOffset
+local fo = ms.Showcase.Bout.Fighter.ImageRectOffset
 E.__STEP(0.3)
-check(ms.Showcase.Fighter.ImageRectOffset ~= fo, "menu fighter animates")
-check(ms.Showcase.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "nearest-neighbour scaling")
+check(ms.Showcase.Bout.Fighter.ImageRectOffset ~= fo, "menu fighter animates")
+check(ms.Showcase.Bout.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "nearest-neighbour scaling")
+local bout = Menu.Screens.Main.Bout
+check(ms.Showcase.Bout:FindFirstChild("Rival") ~= nil and bout.A ~= bout.B, "home screen bout: two different fighters")
+check(ms.Showcase.Plate.PlateName.Text == DuelConfig.Roster[bout.A].Name .. "   VS   " .. DuelConfig.Roster[bout.B].Name, "plate names the bout")
+local sawAttack, sawHurt, sawKo = false, false, false
+for k = 0, 80 do
+	local pose = bout:Pose(k * 0.1)
+	for side = 1, 2 do
+		local p = pose[side]
+		if p then
+			sawAttack = sawAttack or p.Anim == "attack"
+			sawHurt = sawHurt or p.Anim == "hurt"
+			sawKo = sawKo or p.Anim == "defeat"
+		end
+	end
+end
+check(sawAttack and sawHurt and sawKo, "the bout has attacks, hits and a knockout")
+local p0 = bout:Pose(0)
+local pMid = bout:Pose(1.5)
+check(p0[1].X < pMid[1].X and p0[2].X > pMid[2].X, "they walk in toward each other")
+local a0, b0 = bout.A, bout.B
+local tries = 0
+repeat
+	E.__STEP(bout.Total + 0.5)
+	tries += 1
+until bout.A ~= a0 or bout.B ~= b0 or tries > 5
+check(bout.A ~= a0 or bout.B ~= b0, "a new pair steps in after the bout")
 -- training: pick a fighter first
 click(ms.Nav.Opt_Train)
 settle()
@@ -5293,14 +5498,14 @@ settleCombat()
 send(p4, "Block", false)
 check((c4:GetAttribute("Action") or "") == "", "letting go drops the guard")
 -- dodge through an attack
-send(p1, "Attack", 1)
-send(p4, "Dodge", 1)
+hp = c4:GetAttribute("Health")
+Net.OnServerEvent:Fire(p4, "Dodge", 1)
+Net.OnServerEvent:Fire(p1, "Attack", 1)
 local dodgeAt = c4:GetAttribute("ActionAt")
 check(c4:GetAttribute("Action") == "dodge" and c4:GetAttribute("ActionDir") == 1, "dodge starts")
-hp = c4:GetAttribute("Health")
-E.__STEP(0.05)
+E.__STEP(CB.Attack.Startup + 0.05)
 check(c4:GetAttribute("Health") == hp, "attacks pass through a dodge")
-send(p4, "Dodge", 1)
+Net.OnServerEvent:Fire(p4, "Dodge", 1)
 check(c4:GetAttribute("ActionAt") == dodgeAt, "dodge has a cooldown")
 settleCombat()
 E.__STEP(CB.Dodge.Cooldown)

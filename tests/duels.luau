@@ -352,10 +352,36 @@ check(ms.Nav.Opt_Select.Body.Position.X.Scale > 0.1, "highlighted option slides 
 local cam0 = E.workspace.CurrentCamera.CFrame.Position.X
 E.__STEP(1)
 check(E.workspace.CurrentCamera.CFrame.Position.X ~= cam0, "menu camera pans for parallax")
-local fo = ms.Showcase.Fighter.ImageRectOffset
+local fo = ms.Showcase.Bout.Fighter.ImageRectOffset
 E.__STEP(0.3)
-check(ms.Showcase.Fighter.ImageRectOffset ~= fo, "menu fighter animates")
-check(ms.Showcase.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "nearest-neighbour scaling")
+check(ms.Showcase.Bout.Fighter.ImageRectOffset ~= fo, "menu fighter animates")
+check(ms.Showcase.Bout.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "nearest-neighbour scaling")
+local bout = Menu.Screens.Main.Bout
+check(ms.Showcase.Bout:FindFirstChild("Rival") ~= nil and bout.A ~= bout.B, "home screen bout: two different fighters")
+check(ms.Showcase.Plate.PlateName.Text == DuelConfig.Roster[bout.A].Name .. "   VS   " .. DuelConfig.Roster[bout.B].Name, "plate names the bout")
+local sawAttack, sawHurt, sawKo = false, false, false
+for k = 0, 80 do
+	local pose = bout:Pose(k * 0.1)
+	for side = 1, 2 do
+		local p = pose[side]
+		if p then
+			sawAttack = sawAttack or p.Anim == "attack"
+			sawHurt = sawHurt or p.Anim == "hurt"
+			sawKo = sawKo or p.Anim == "defeat"
+		end
+	end
+end
+check(sawAttack and sawHurt and sawKo, "the bout has attacks, hits and a knockout")
+local p0 = bout:Pose(0)
+local pMid = bout:Pose(1.5)
+check(p0[1].X < pMid[1].X and p0[2].X > pMid[2].X, "they walk in toward each other")
+local a0, b0 = bout.A, bout.B
+local tries = 0
+repeat
+	E.__STEP(bout.Total + 0.5)
+	tries += 1
+until bout.A ~= a0 or bout.B ~= b0 or tries > 5
+check(bout.A ~= a0 or bout.B ~= b0, "a new pair steps in after the bout")
 -- training: pick a fighter first
 click(ms.Nav.Opt_Train)
 settle()
@@ -523,14 +549,14 @@ settleCombat()
 send(p4, "Block", false)
 check((c4:GetAttribute("Action") or "") == "", "letting go drops the guard")
 -- dodge through an attack
-send(p1, "Attack", 1)
-send(p4, "Dodge", 1)
+hp = c4:GetAttribute("Health")
+Net.OnServerEvent:Fire(p4, "Dodge", 1)
+Net.OnServerEvent:Fire(p1, "Attack", 1)
 local dodgeAt = c4:GetAttribute("ActionAt")
 check(c4:GetAttribute("Action") == "dodge" and c4:GetAttribute("ActionDir") == 1, "dodge starts")
-hp = c4:GetAttribute("Health")
-E.__STEP(0.05)
+E.__STEP(CB.Attack.Startup + 0.05)
 check(c4:GetAttribute("Health") == hp, "attacks pass through a dodge")
-send(p4, "Dodge", 1)
+Net.OnServerEvent:Fire(p4, "Dodge", 1)
 check(c4:GetAttribute("ActionAt") == dodgeAt, "dodge has a cooldown")
 settleCombat()
 E.__STEP(CB.Dodge.Cooldown)

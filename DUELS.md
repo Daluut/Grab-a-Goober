@@ -56,3 +56,4 @@ progression, extra arenas or menus until this mode is finished.
 | A+ | Fighters now use the user's own 17 hand-made 8 x 8 animation sheets (tools/sheet_cut.py + tools/duel_fighters.py): 52 frames each (idle, walk, jump, fall, land, attack with impact frame, block, dodge, hurt, knockback, victory, defeat), 9 game sheets + showcase; combat animations wait for phase B (431 checks) |
 | A+ | Fixes: fighters face the way they move (turn to the opponent when still), feet planted, sharper native-size showcase art, more contrast, clean cut-outs |
 | B | Combat: attack / block / dodge / damage / knockback / K.O., all decided by the server; health HUD; TRAINING with a CPU partner (470 checks) |
+| B+ | Home screen: an exhibition bout behind the menu (MenuFight): two random fighters walk in, trade attacks, block, dodge, hit sparks, knockback finish, victory / defeat; the next bout stars your picked fighter |
