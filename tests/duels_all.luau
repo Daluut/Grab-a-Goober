@@ -1101,7 +1101,10 @@ game.GameId = 1
 game.JobId = "test"
 game.CreatorId = 1
 game.CreatorType = Enum.CreatorType.User
-function methods:BindToClose() end
+SHARED.CLOSE = {}
+function methods:BindToClose(fn)
+	table.insert(SHARED.CLOSE, fn)
+end
 
 local Workspace = service("Workspace")
 Workspace.Gravity = 196.2
@@ -1226,8 +1229,15 @@ end
 local stores = {}
 SHARED.STORES = stores
 local function newStore(name, ordered)
-	local st = { name = name, data = {} }
+	local st = { name = name, data = {}, Fail = 0 }
+	local function maybeFail(self)
+		if self.Fail > 0 then
+			self.Fail -= 1
+			error("DataStore request failed (simulated)")
+		end
+	end
 	function st:GetAsync(k)
+		maybeFail(self)
 		if self.data[k] == nil then
 			return -- like Roblox: NO values at all (not even nil) for a missing key
 		end
@@ -1238,7 +1248,12 @@ local function newStore(name, ordered)
 		log("SetAsync", name, k, type(v) == "table" and "{table}" or v)
 	end
 	function st:UpdateAsync(k, fn)
-		local v = fn(self.data[k])
+		maybeFail(self)
+		local cur = self.data[k]
+		if type(cur) == "table" then
+			cur = table.clone(cur) -- the callback gets a copy, like the real service
+		end
+		local v = fn(cur)
 		if v ~= nil then
 			self.data[k] = v
 		end
@@ -3656,30 +3671,39 @@ return Match
 	  Profile.Reward(player, kind, cpuLevel)   kind "Win" | "Loss" | "Tutorial" (once); VIP earns x VipBonus
 	  Profile.Buy(player, itemId)               enough coins, not owned yet -> owned (and equipped)
 	  Profile.Equip(player, itemId | kind)      an owned item, or a kind ("Banner" / "Title") to take it off
+	  Profile.Grant(player, coins, reason)      THE one way coins change (rewards, buys, later Robux): logged
 	Every change is mirrored to the player: attributes Coins, Banner (item id), Title (item id), Vip, and the
-	whole profile in Net "Profile" t (the shop reads it). Saves at most once every SaveGap seconds, and on leave.
+	whole profile in Net "Profile" t (the shop reads it).
+	SAVING (SafeStore): session-locked UpdateAsync with retries; saves SaveGap seconds after a change, every
+	AutoSave seconds, on leave (releasing the lock) and when the server shuts down (BindToClose).
+	IF THE LOAD FAILS the player plays on a blank profile that is NEVER saved (so their real data is safe),
+	purchases are off, and the client is told (attribute DataLoaded = false, Net "DataWarning").
+	SchemaVersion 2 (v1 = the old record without it; every field carries over unchanged).
+	REWARD FARMING: a match shorter than MinRewardSeconds pays nothing; the same real opponent again and again
+	on one server pays less each time (FarmFree matches a day at full rate, then -FarmStep each, down to FarmMin).
 	VIP: DuelConfig.Shop.VipPassId; 0 = not set up, so nobody is VIP and the shop shows it as unavailable.
 ]]
-local DataStoreService = game:GetService("DataStoreService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
-local Profile = { SaveGap = 8 }
-local SHOP = DuelConfig.Shop
-local store
-local net
-local data, dirty, lastWrite = {}, {}, {}
+local SafeStore = require(script.Parent:WaitForChild("SafeStore"))
 
-local function getStore()
-	if store == nil then
-		local ok, s = pcall(function()
-			return DataStoreService:GetDataStore("DuelProfile_v1")
-		end)
-		store = ok and s or false -- no DataStore (Studio without API access): this session only
+local Profile = { SaveGap = 8, AutoSave = 60, Version = 2, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
+local SHOP = DuelConfig.Shop
+local net
+local data, dirty, lastWrite, loaded, farm = {}, {}, {}, {}, {}
+
+-- v1 records had no SchemaVersion; every field is kept as it was
+local function migrate(t)
+	local v = tonumber(t.SchemaVersion) or 1
+	if v < 2 then
+		t.SchemaVersion = 2
 	end
-	return store or nil
+	return t
 end
+local store = SafeStore.new("DuelProfile_v1", { Version = Profile.Version, Migrate = migrate })
+Profile.Store = store
 
 local function int(v, default)
 	return (type(v) == "number" and v == v and v >= 0) and math.floor(v) or default
@@ -3694,7 +3718,16 @@ function Profile.Clean(t)
 		Owned = {},
 		Equipped = {},
 		TutorialDone = t.TutorialDone == true,
+		Log = {},
 	}
+	if type(t.Log) == "table" then
+		for i = math.max(1, #t.Log - 24), #t.Log do
+			local e = t.Log[i]
+			if type(e) == "table" and type(e.R) == "string" and type(e.N) == "number" then
+				table.insert(out.Log, { R = e.R, N = e.N, T = tonumber(e.T) or 0 })
+			end
+		end
+	end
 	if type(t.Owned) == "table" then
 		for id, v in pairs(t.Owned) do
 			if v == true and DuelConfig.ShopById[id] then
@@ -3723,25 +3756,24 @@ local function publish(player)
 	player:SetAttribute("Banner", d.Equipped.Banner or "")
 	player:SetAttribute("Title", d.Equipped.Title or "")
 	player:SetAttribute("Vip", d.Vip == true)
-	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, TutorialDone = d.TutorialDone })
+	player:SetAttribute("DataLoaded", loaded[player] == true)
+	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, TutorialDone = d.TutorialDone, DataLoaded = loaded[player] == true })
 	if Profile.OnChanged then
 		Profile.OnChanged(player)
 	end
 end
 
-local function write(player)
+local function write(player, release)
 	dirty[player] = nil
 	local d = data[player]
-	local s = getStore()
-	if not (s and d) then
-		return
+	if not d or not loaded[player] then
+		return false -- never write a profile that did not load: the real one stays safe
 	end
 	lastWrite[player] = os.clock()
-	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone }
-	pcall(function()
-		s:SetAsync("u" .. player.UserId, saved)
-	end)
+	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, Log = d.Log }
+	return store:Save(player.UserId, saved, release)
 end
+Profile.Write = write
 
 local function changed(player)
 	publish(player)
@@ -3775,22 +3807,63 @@ function Profile.CheckVip(player)
 end
 
 function Profile.Load(player)
-	local saved
-	local s = getStore()
-	if s then
-		local ok, v = pcall(function()
-			return s:GetAsync("u" .. player.UserId)
-		end)
-		if ok then
-			saved = v
-		end
-	end
+	local ok, saved = store:Load(player.UserId)
 	if not player.Parent then
+		if ok then
+			store:Save(player.UserId, Profile.Clean(saved), true) -- left while loading: give the lock back
+		end
 		return nil
 	end
-	data[player] = Profile.Clean(saved)
+	loaded[player] = ok
+	data[player] = Profile.Clean(ok and saved or nil)
+	if not ok then
+		warn("[Duels] profile for " .. player.UserId .. " did not load: playing on a blank profile that will NOT be saved")
+		net:FireClient(player, "DataWarning", "DATA NOT LOADED: PROGRESS WILL NOT SAVE THIS SESSION")
+	end
 	Profile.CheckVip(player)
 	return data[player]
+end
+
+function Profile.Loaded(player)
+	return loaded[player] == true
+end
+
+-- THE one way coins change: every grant and spend is logged with its reason (the last 25 are saved)
+function Profile.Grant(player, coins, reason)
+	local d = data[player]
+	if not d or type(coins) ~= "number" or coins ~= coins or type(reason) ~= "string" then
+		return false
+	end
+	coins = math.floor(coins)
+	if d.Coins + coins < 0 then
+		return false
+	end
+	d.Coins += coins
+	table.insert(d.Log, { R = reason, N = coins, T = os.time() })
+	while #d.Log > 25 do
+		table.remove(d.Log, 1)
+	end
+	changed(player)
+	return true
+end
+
+-- the farming rate against one real opponent: full for FarmFree matches a day, then less each time
+function Profile.FarmRate(player, opponentId)
+	if not opponentId then
+		return 1
+	end
+	local day = math.floor(os.time() / 86400)
+	farm[player] = farm[player] or {}
+	local f = farm[player][opponentId]
+	if not f or f.Day ~= day then
+		f = { Day = day, N = 0 }
+		farm[player][opponentId] = f
+	end
+	f.N += 1
+	if f.N <= Profile.FarmFree then
+		return 1
+	end
+	return math.max(Profile.FarmMin, 1 - Profile.FarmStep * (f.N - Profile.FarmFree))
 end
 
 -- the client asks once its screens are ready (the copy sent at join may arrive before anyone listens)
@@ -3802,10 +3875,20 @@ function Profile.Get(player)
 	return data[player]
 end
 
-function Profile.Reward(player, kind, cpuLevel)
+-- opts (match results): { Seconds = match length, Opponent = userId of a real opponent }
+function Profile.Reward(player, kind, cpuLevel, opts)
 	local d = data[player]
 	if not d then
 		return 0
+	end
+	opts = opts or {}
+	local rate = 1
+	if (kind == "Win" or kind == "Loss") then
+		if opts.Seconds and opts.Seconds < Profile.MinRewardSeconds then
+			rate = 0 -- an instant forfeit or a walkover pays nothing (the record still counts)
+		elseif opts.Opponent then
+			rate = Profile.FarmRate(player, opts.Opponent)
+		end
 	end
 	local R = SHOP.Rewards
 	local coins = 0
@@ -3827,8 +3910,12 @@ function Profile.Reward(player, kind, cpuLevel)
 	if d.Vip and kind ~= "Tutorial" then
 		coins = math.floor(coins * SHOP.VipBonus + 0.5)
 	end
-	d.Coins += coins
-	changed(player)
+	coins = math.floor(coins * rate + 0.5)
+	if coins > 0 then
+		Profile.Grant(player, coins, "reward:" .. kind)
+	else
+		changed(player)
+	end
 	net:FireClient(player, "Coins", coins, kind)
 	return coins
 end
@@ -3836,10 +3923,12 @@ end
 function Profile.Buy(player, id)
 	local d = data[player]
 	local it = DuelConfig.ShopById[id]
-	if not (d and it) or d.Owned[id] or d.Coins < it.Price then
+	if not (d and it) or not loaded[player] or d.Owned[id] or d.Coins < it.Price then
+		return false -- purchases are off while the profile is not loaded
+	end
+	if not Profile.Grant(player, -it.Price, "buy:" .. id) then
 		return false
 	end
-	d.Coins -= it.Price
 	d.Owned[id] = true
 	d.Equipped[it.Kind] = id
 	changed(player)
@@ -3866,6 +3955,31 @@ end
 
 function Profile.Init(remote)
 	net = remote
+	-- autosave, and save everyone (releasing their locks) when the server shuts down
+	task.spawn(function()
+		while true do
+			task.wait(Profile.AutoSave)
+			for player in pairs(data) do
+				if loaded[player] and player.Parent then
+					task.spawn(write, player, false)
+				end
+			end
+		end
+	end)
+	game:BindToClose(function()
+		local left = 0
+		for player in pairs(data) do
+			left += 1
+			task.spawn(function()
+				write(player, true)
+				left -= 1
+			end)
+		end
+		local t0 = os.clock()
+		while left > 0 and os.clock() - t0 < 25 do
+			task.wait(0.1)
+		end
+	end)
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, bought)
 		if bought and passId == SHOP.VipPassId then
 			Profile.CheckVip(player)
@@ -3874,10 +3988,10 @@ function Profile.Init(remote)
 end
 
 function Profile.Leave(player)
-	if dirty[player] then
-		write(player)
+	if data[player] then
+		write(player, true) -- always on leave: also gives the session lock back
 	end
-	data[player], dirty[player], lastWrite[player] = nil, nil, nil
+	data[player], dirty[player], lastWrite[player], loaded[player], farm[player] = nil, nil, nil, nil, nil
 end
 
 return Profile
@@ -3984,6 +4098,143 @@ end
 
 return Rig
 ]==],
+["SafeStore"] = [==[--[[
+	SAFE STORE  (ServerScriptService.Duels.SafeStore)   - DataStore reads and writes that never lose a save
+	Used by Profile and Settings. Every read and write goes through UpdateAsync (so two servers never
+	overwrite each other blindly), retried with backoff on errors, and guarded by a SESSION LOCK: while a
+	server holds a player's record (field _Lock = { Job, At }), no other server writes it. A lock older than
+	StaleSeconds is treated as abandoned (that server crashed), so a player is never shut out for long.
+
+	local st = SafeStore.new(name, { Migrate = fn(t) -> t, Version = n })
+	st:Load(userId)              -> ok, record (nil = new player). ok = false: could not load (do NOT save later)
+	st:Save(userId, record, release) -> ok   writes only while we still hold the lock; release frees it
+	Records gain SchemaVersion (Migrate brings old ones up to Version) and _Lock; callers ignore both.
+	SafeStore.Config: Retries, Backoff (seconds, doubled each try), LockRetries, LockWait, StaleSeconds
+]]
+local DataStoreService = game:GetService("DataStoreService")
+
+local SafeStore = {}
+SafeStore.__index = SafeStore
+SafeStore.Config = { Retries = 4, Backoff = 1, LockRetries = 5, LockWait = 4, StaleSeconds = 300 }
+
+local function jobId()
+	local j = game.JobId
+	return (type(j) == "string" and j ~= "") and j or "studio"
+end
+
+function SafeStore.new(name, opts)
+	local self = setmetatable({ Name = name, Opts = opts or {} }, SafeStore)
+	return self
+end
+
+function SafeStore:store()
+	if self.Store == nil then
+		local ok, s = pcall(function()
+			return DataStoreService:GetDataStore(self.Name)
+		end)
+		self.Store = ok and s or false -- no DataStore access (Studio without API access): nothing saves
+	end
+	return self.Store or nil
+end
+
+-- run fn with retries; returns ok, results...
+local function retry(fn)
+	local C = SafeStore.Config
+	local wait = C.Backoff
+	local last
+	for attempt = 1, C.Retries do
+		local res = table.pack(pcall(fn))
+		if res[1] then
+			return true, table.unpack(res, 2, res.n)
+		end
+		last = res[2]
+		if attempt < C.Retries then
+			task.wait(wait)
+			wait *= 2
+		end
+	end
+	warn("[Duels] DataStore failed after retries: " .. tostring(last))
+	return false
+end
+
+local function key(userId)
+	return "u" .. tostring(userId)
+end
+
+function SafeStore:Load(userId)
+	local s = self:store()
+	if not s then
+		return true, nil, "nostore" -- this session only (Studio): treated as a new player, and nothing is written
+	end
+	local C = SafeStore.Config
+	local me = jobId()
+	for _ = 1, C.LockRetries do
+		local lockedBy
+		local ok, value = retry(function()
+			lockedBy = nil
+			return s:UpdateAsync(key(userId), function(old)
+				if type(old) == "table" and type(old._Lock) == "table" then
+					local L = old._Lock
+					if L.Job ~= me and type(L.At) == "number" and os.time() - L.At < C.StaleSeconds then
+						lockedBy = L.Job
+						return nil -- another live server has this player: change nothing
+					end
+				end
+				local t = type(old) == "table" and old or {}
+				t._Lock = { Job = me, At = os.time() }
+				return t
+			end)
+		end)
+		if not ok then
+			return false
+		end
+		if not lockedBy then
+			if type(value) ~= "table" then
+				return true, nil
+			end
+			local rec = value
+			if next(rec) == nil or (next(rec) == "_Lock" and next(rec, "_Lock") == nil) then
+				return true, nil -- only our lock: a new player
+			end
+			if self.Opts.Migrate then
+				rec = self.Opts.Migrate(rec)
+			end
+			return true, rec
+		end
+		task.wait(C.LockWait) -- the other server is still saving them out: wait and try again
+	end
+	return false
+end
+
+function SafeStore:Save(userId, record, release)
+	local s = self:store()
+	if not s then
+		return true
+	end
+	local me = jobId()
+	local lost = false
+	local ok = retry(function()
+		lost = false
+		return s:UpdateAsync(key(userId), function(old)
+			if type(old) == "table" and type(old._Lock) == "table" and old._Lock.Job ~= me then
+				lost = true -- another server took over (we were presumed dead): never overwrite its data
+				return nil
+			end
+			local t = table.clone(record)
+			t.SchemaVersion = self.Opts.Version or 1
+			t._Lock = (not release) and { Job = me, At = os.time() } or nil
+			return t
+		end)
+	end)
+	if lost then
+		warn("[Duels] save skipped for " .. key(userId) .. ": another server holds the record")
+		return false
+	end
+	return ok
+end
+
+return SafeStore
+]==],
 ["Settings"] = [==[--[[
 	SETTINGS  (ServerScriptService.Duels.Settings)   per-player settings that persist between sessions
 	Keybinds (keyboard + gamepad) and volume levels, kept in a DataStore. On join the saved copy is sent to the
@@ -3991,25 +4242,18 @@ return Rig
 	(known actions, short key names, volumes 0..1) and written at most once every SaveGap seconds.
 
 	Settings.Init(net)   Settings.Load(player)   Settings.Save(player, t)   Settings.Clean(t) -> t | nil
+	Saved through SafeStore (session lock, retries). If the load fails, nothing is ever written this session,
+	so a failed read can never replace the saved keybinds with defaults.
 ]]
-local DataStoreService = game:GetService("DataStoreService")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
-local Settings = { SaveGap = 6 }
-local store
-local net
-local pending, lastWrite, cache = {}, {}, {}
+local SafeStore = require(script.Parent:WaitForChild("SafeStore"))
 
-local function getStore()
-	if store == nil then
-		local ok, s = pcall(function()
-			return DataStoreService:GetDataStore("DuelSettings_v1")
-		end)
-		store = ok and s or false -- false: no DataStore (Studio without API access) - settings live this session only
-	end
-	return store or nil
-end
+local Settings = { SaveGap = 6 }
+local store = SafeStore.new("DuelSettings_v1", { Version = 1 })
+local net
+local pending, lastWrite, cache, loaded = {}, {}, {}, {}
 
 -- only what we understand survives: { Keys = {action = keyName}, Pad = {...}, Sfx = n, Music = n }
 function Settings.Clean(t)
@@ -4036,16 +4280,15 @@ function Settings.Clean(t)
 end
 
 function Settings.Load(player)
-	local s = getStore()
-	local data
-	if s then
-		local ok, v = pcall(function()
-			return s:GetAsync("u" .. player.UserId)
-		end)
+	local ok, v = store:Load(player.UserId)
+	local data = ok and v and Settings.Clean(v) or nil
+	if not player.Parent then
 		if ok then
-			data = Settings.Clean(v)
+			store:Save(player.UserId, data or {}, true)
 		end
+		return nil
 	end
+	loaded[player] = ok
 	cache[player] = data
 	if data and player.Parent then
 		net:FireClient(player, "Settings", data)
@@ -4053,17 +4296,14 @@ function Settings.Load(player)
 	return data
 end
 
-local function write(player)
-	local data = pending[player]
+local function write(player, release)
+	local data = pending[player] or cache[player]
 	pending[player] = nil
-	local s = getStore()
-	if not (s and data) then
+	if not loaded[player] then
 		return
 	end
 	lastWrite[player] = os.clock()
-	pcall(function()
-		s:SetAsync("u" .. player.UserId, data)
-	end)
+	store:Save(player.UserId, data or {}, release)
 end
 
 function Settings.Save(player, t)
@@ -4087,13 +4327,18 @@ end
 
 function Settings.Init(remote)
 	net = remote
+	game:BindToClose(Settings.Shutdown)
 end
 
 function Settings.Leave(player)
-	if pending[player] then
-		write(player)
+	write(player, true) -- also gives the session lock back
+	cache[player], lastWrite[player], loaded[player], pending[player] = nil, nil, nil, nil
+end
+
+function Settings.Shutdown()
+	for player in pairs(loaded) do
+		task.spawn(write, player, true)
 	end
-	cache[player], lastWrite[player] = nil, nil
 end
 
 return Settings
@@ -11430,5 +11675,74 @@ E.__STEP(0.6)
 check(not Tutorial.Active and not hud.Tutorial.Visible, "leaving stops the tutorial")
 check(DuelMusic.Track == "Menu", "menus: the menu theme")
 errors("combat client")
+
+-- DATA SAFETY (master plan phase 1.2): session-locked saves, a failed load never overwrites, old profiles migrate
+do
+	local ProfileM = env.require(sfolder.Profile)
+	local SafeStoreM = env.require(sfolder.SafeStore)
+	SafeStoreM.Config.Backoff = 0.2
+	SafeStoreM.Config.LockWait = 0.5
+	local store = E.__shared.STORES["DuelProfile_v1"]
+	local item = DuelConfig.Shop.Items[1]
+	local function v1(coins)
+		return { Coins = coins, Wins = 4, Losses = 2, Owned = { [item.Id] = true }, Equipped = { [item.Kind] = item.Id }, TutorialDone = true }
+	end
+	-- an old (v1) profile loads with nothing lost, saves as v2 and gives its lock back on leave
+	store.data["u701"] = v1(321)
+	local pa = addPlayer("Old", 701)
+	E.__STEP(0.5)
+	local d = ProfileM.Get(pa)
+	check(ProfileM.Loaded(pa) and d.Coins == 321 and d.Wins == 4 and d.Losses == 2 and d.Owned[item.Id] and d.Equipped[item.Kind] == item.Id and d.TutorialDone, "an old profile loads with every field")
+	check(type(store.data["u701"]._Lock) == "table", "a loaded profile is session-locked")
+	Players.PlayerRemoving:Fire(pa)
+	E.__STEP(0.3)
+	check(store.data["u701"].SchemaVersion == 2 and store.data["u701"].Coins == 321 and store.data["u701"]._Lock == nil, "on leave: saved as schema 2, lock released")
+	-- a failed load: the player plays on a blank profile that is never saved; purchases are off
+	store.data["u702"] = v1(999)
+	store.Fail = 1000
+	local pb = addPlayer("Unlucky", 702)
+	E.__STEP(5)
+	store.Fail = 0
+	check(not ProfileM.Loaded(pb) and pb:GetAttribute("DataLoaded") == false, "a failed load is flagged (DATA NOT LOADED)")
+	ProfileM.Grant(pb, 5000, "test")
+	check(not ProfileM.Buy(pb, DuelConfig.Shop.Items[2].Id), "purchases are off while the data is not loaded")
+	Players.PlayerRemoving:Fire(pb)
+	E.__STEP(0.3)
+	check(store.data["u702"].Coins == 999 and store.data["u702"].SchemaVersion == nil, "the real save is untouched after a failed load")
+	-- another live server holds the record: we wait, then give up without writing; a stale lock is taken over
+	store.data["u703"] = v1(50)
+	store.data["u703"]._Lock = { Job = "other-server", At = 1700000000 + 999999 }
+	local pc = addPlayer("Busy", 703)
+	E.__STEP(6)
+	check(not ProfileM.Loaded(pc) and store.data["u703"]._Lock.Job == "other-server", "a record locked by a live server is left alone")
+	Players.PlayerRemoving:Fire(pc)
+	E.__STEP(0.3)
+	store.data["u704"] = v1(60)
+	store.data["u704"]._Lock = { Job = "dead-server", At = 1700000000 - 10000 }
+	local pd = addPlayer("Rescued", 704)
+	E.__STEP(0.5)
+	check(ProfileM.Loaded(pd) and ProfileM.Get(pd).Coins == 60, "a stale lock (crashed server) is taken over")
+	-- grants are logged; shutdown saves everyone
+	ProfileM.Grant(pd, 40, "test:grant")
+	local log = ProfileM.Get(pd).Log
+	check(log[#log].R == "test:grant" and log[#log].N == 40, "every grant is logged with its reason")
+	for _, fn in ipairs(E.__shared.CLOSE) do
+		E.task.spawn(fn)
+	end
+	E.__STEP(1)
+	check(store.data["u704"].Coins == 100 and store.data["u704"]._Lock == nil, "server shutdown saves and releases every profile")
+	-- reward farming: an instant match pays nothing; the same real opponent pays less after a few matches
+	local before = ProfileM.Get(pd).Coins
+	ProfileM.Reward(pd, "Win", nil, { Seconds = 3 })
+	check(ProfileM.Get(pd).Coins == before and ProfileM.Get(pd).Wins == 5, "an instant win pays no coins (still counted)")
+	local paid = {}
+	for i = 1, 6 do
+		paid[i] = ProfileM.Reward(pd, "Win", nil, { Seconds = 90, Opponent = 9999 })
+	end
+	check(paid[1] == paid[3] and paid[4] < paid[3] and paid[6] < paid[4] and paid[6] > 0, "the same opponent again and again pays less (" .. table.concat(paid, ",") .. ")")
+	Players.PlayerRemoving:Fire(pd)
+	E.__STEP(0.3)
+	errors("data safety")
+end
 
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

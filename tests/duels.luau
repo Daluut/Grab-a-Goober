@@ -1257,4 +1257,73 @@ check(not Tutorial.Active and not hud.Tutorial.Visible, "leaving stops the tutor
 check(DuelMusic.Track == "Menu", "menus: the menu theme")
 errors("combat client")
 
+-- DATA SAFETY (master plan phase 1.2): session-locked saves, a failed load never overwrites, old profiles migrate
+do
+	local ProfileM = env.require(sfolder.Profile)
+	local SafeStoreM = env.require(sfolder.SafeStore)
+	SafeStoreM.Config.Backoff = 0.2
+	SafeStoreM.Config.LockWait = 0.5
+	local store = E.__shared.STORES["DuelProfile_v1"]
+	local item = DuelConfig.Shop.Items[1]
+	local function v1(coins)
+		return { Coins = coins, Wins = 4, Losses = 2, Owned = { [item.Id] = true }, Equipped = { [item.Kind] = item.Id }, TutorialDone = true }
+	end
+	-- an old (v1) profile loads with nothing lost, saves as v2 and gives its lock back on leave
+	store.data["u701"] = v1(321)
+	local pa = addPlayer("Old", 701)
+	E.__STEP(0.5)
+	local d = ProfileM.Get(pa)
+	check(ProfileM.Loaded(pa) and d.Coins == 321 and d.Wins == 4 and d.Losses == 2 and d.Owned[item.Id] and d.Equipped[item.Kind] == item.Id and d.TutorialDone, "an old profile loads with every field")
+	check(type(store.data["u701"]._Lock) == "table", "a loaded profile is session-locked")
+	Players.PlayerRemoving:Fire(pa)
+	E.__STEP(0.3)
+	check(store.data["u701"].SchemaVersion == 2 and store.data["u701"].Coins == 321 and store.data["u701"]._Lock == nil, "on leave: saved as schema 2, lock released")
+	-- a failed load: the player plays on a blank profile that is never saved; purchases are off
+	store.data["u702"] = v1(999)
+	store.Fail = 1000
+	local pb = addPlayer("Unlucky", 702)
+	E.__STEP(5)
+	store.Fail = 0
+	check(not ProfileM.Loaded(pb) and pb:GetAttribute("DataLoaded") == false, "a failed load is flagged (DATA NOT LOADED)")
+	ProfileM.Grant(pb, 5000, "test")
+	check(not ProfileM.Buy(pb, DuelConfig.Shop.Items[2].Id), "purchases are off while the data is not loaded")
+	Players.PlayerRemoving:Fire(pb)
+	E.__STEP(0.3)
+	check(store.data["u702"].Coins == 999 and store.data["u702"].SchemaVersion == nil, "the real save is untouched after a failed load")
+	-- another live server holds the record: we wait, then give up without writing; a stale lock is taken over
+	store.data["u703"] = v1(50)
+	store.data["u703"]._Lock = { Job = "other-server", At = 1700000000 + 999999 }
+	local pc = addPlayer("Busy", 703)
+	E.__STEP(6)
+	check(not ProfileM.Loaded(pc) and store.data["u703"]._Lock.Job == "other-server", "a record locked by a live server is left alone")
+	Players.PlayerRemoving:Fire(pc)
+	E.__STEP(0.3)
+	store.data["u704"] = v1(60)
+	store.data["u704"]._Lock = { Job = "dead-server", At = 1700000000 - 10000 }
+	local pd = addPlayer("Rescued", 704)
+	E.__STEP(0.5)
+	check(ProfileM.Loaded(pd) and ProfileM.Get(pd).Coins == 60, "a stale lock (crashed server) is taken over")
+	-- grants are logged; shutdown saves everyone
+	ProfileM.Grant(pd, 40, "test:grant")
+	local log = ProfileM.Get(pd).Log
+	check(log[#log].R == "test:grant" and log[#log].N == 40, "every grant is logged with its reason")
+	for _, fn in ipairs(E.__shared.CLOSE) do
+		E.task.spawn(fn)
+	end
+	E.__STEP(1)
+	check(store.data["u704"].Coins == 100 and store.data["u704"]._Lock == nil, "server shutdown saves and releases every profile")
+	-- reward farming: an instant match pays nothing; the same real opponent pays less after a few matches
+	local before = ProfileM.Get(pd).Coins
+	ProfileM.Reward(pd, "Win", nil, { Seconds = 3 })
+	check(ProfileM.Get(pd).Coins == before and ProfileM.Get(pd).Wins == 5, "an instant win pays no coins (still counted)")
+	local paid = {}
+	for i = 1, 6 do
+		paid[i] = ProfileM.Reward(pd, "Win", nil, { Seconds = 90, Opponent = 9999 })
+	end
+	check(paid[1] == paid[3] and paid[4] < paid[3] and paid[6] < paid[4] and paid[6] > 0, "the same opponent again and again pays less (" .. table.concat(paid, ",") .. ")")
+	Players.PlayerRemoving:Fire(pd)
+	E.__STEP(0.3)
+	errors("data safety")
+end
+
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

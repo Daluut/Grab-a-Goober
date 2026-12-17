@@ -1101,7 +1101,10 @@ game.GameId = 1
 game.JobId = "test"
 game.CreatorId = 1
 game.CreatorType = Enum.CreatorType.User
-function methods:BindToClose() end
+SHARED.CLOSE = {}
+function methods:BindToClose(fn)
+	table.insert(SHARED.CLOSE, fn)
+end
 
 local Workspace = service("Workspace")
 Workspace.Gravity = 196.2
@@ -1226,8 +1229,15 @@ end
 local stores = {}
 SHARED.STORES = stores
 local function newStore(name, ordered)
-	local st = { name = name, data = {} }
+	local st = { name = name, data = {}, Fail = 0 }
+	local function maybeFail(self)
+		if self.Fail > 0 then
+			self.Fail -= 1
+			error("DataStore request failed (simulated)")
+		end
+	end
 	function st:GetAsync(k)
+		maybeFail(self)
 		if self.data[k] == nil then
 			return -- like Roblox: NO values at all (not even nil) for a missing key
 		end
@@ -1238,7 +1248,12 @@ local function newStore(name, ordered)
 		log("SetAsync", name, k, type(v) == "table" and "{table}" or v)
 	end
 	function st:UpdateAsync(k, fn)
-		local v = fn(self.data[k])
+		maybeFail(self)
+		local cur = self.data[k]
+		if type(cur) == "table" then
+			cur = table.clone(cur) -- the callback gets a copy, like the real service
+		end
+		local v = fn(cur)
 		if v ~= nil then
 			self.data[k] = v
 		end

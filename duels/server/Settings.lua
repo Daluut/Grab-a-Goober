@@ -5,25 +5,18 @@
 	(known actions, short key names, volumes 0..1) and written at most once every SaveGap seconds.
 
 	Settings.Init(net)   Settings.Load(player)   Settings.Save(player, t)   Settings.Clean(t) -> t | nil
+	Saved through SafeStore (session lock, retries). If the load fails, nothing is ever written this session,
+	so a failed read can never replace the saved keybinds with defaults.
 ]]
-local DataStoreService = game:GetService("DataStoreService")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
-local Settings = { SaveGap = 6 }
-local store
-local net
-local pending, lastWrite, cache = {}, {}, {}
+local SafeStore = require(script.Parent:WaitForChild("SafeStore"))
 
-local function getStore()
-	if store == nil then
-		local ok, s = pcall(function()
-			return DataStoreService:GetDataStore("DuelSettings_v1")
-		end)
-		store = ok and s or false -- false: no DataStore (Studio without API access) - settings live this session only
-	end
-	return store or nil
-end
+local Settings = { SaveGap = 6 }
+local store = SafeStore.new("DuelSettings_v1", { Version = 1 })
+local net
+local pending, lastWrite, cache, loaded = {}, {}, {}, {}
 
 -- only what we understand survives: { Keys = {action = keyName}, Pad = {...}, Sfx = n, Music = n }
 function Settings.Clean(t)
@@ -50,16 +43,15 @@ function Settings.Clean(t)
 end
 
 function Settings.Load(player)
-	local s = getStore()
-	local data
-	if s then
-		local ok, v = pcall(function()
-			return s:GetAsync("u" .. player.UserId)
-		end)
+	local ok, v = store:Load(player.UserId)
+	local data = ok and v and Settings.Clean(v) or nil
+	if not player.Parent then
 		if ok then
-			data = Settings.Clean(v)
+			store:Save(player.UserId, data or {}, true)
 		end
+		return nil
 	end
+	loaded[player] = ok
 	cache[player] = data
 	if data and player.Parent then
 		net:FireClient(player, "Settings", data)
@@ -67,17 +59,14 @@ function Settings.Load(player)
 	return data
 end
 
-local function write(player)
-	local data = pending[player]
+local function write(player, release)
+	local data = pending[player] or cache[player]
 	pending[player] = nil
-	local s = getStore()
-	if not (s and data) then
+	if not loaded[player] then
 		return
 	end
 	lastWrite[player] = os.clock()
-	pcall(function()
-		s:SetAsync("u" .. player.UserId, data)
-	end)
+	store:Save(player.UserId, data or {}, release)
 end
 
 function Settings.Save(player, t)
@@ -101,13 +90,18 @@ end
 
 function Settings.Init(remote)
 	net = remote
+	game:BindToClose(Settings.Shutdown)
 end
 
 function Settings.Leave(player)
-	if pending[player] then
-		write(player)
+	write(player, true) -- also gives the session lock back
+	cache[player], lastWrite[player], loaded[player], pending[player] = nil, nil, nil, nil
+end
+
+function Settings.Shutdown()
+	for player in pairs(loaded) do
+		task.spawn(write, player, true)
 	end
-	cache[player], lastWrite[player] = nil, nil
 end
 
 return Settings
