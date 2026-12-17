@@ -16,6 +16,9 @@ DuelConfig.Art = {
 	Arena = 137449630362939,
 	Sheets = { 71388623147513, 99874923029970, 110733894807326, 77253482565973, 129154766847453, 99398881039121, 115289900958454, 71502925289904, 72808438310659 },
 	Showcase = 74786327962889,
+	-- HUD faces per damage state (assets/duels/portraits.png from tools/duel_portraits.py): Id 0 = not
+	-- uploaded yet, the HUD then shows the showcase bust with drawn-on marks instead
+	Portraits = { Id = 0, Cell = 64, PerRow = 2 },
 }
 
 -- The arena: "Lantern Shrine". Rects are { x, y, w, h } in arena.png (tools/arena_art.py prints them).

@@ -1393,6 +1393,9 @@ DuelConfig.Art = {
 	Arena = 137449630362939,
 	Sheets = { 71388623147513, 99874923029970, 110733894807326, 77253482565973, 129154766847453, 99398881039121, 115289900958454, 71502925289904, 72808438310659 },
 	Showcase = 74786327962889,
+	-- HUD faces per damage state (assets/duels/portraits.png from tools/duel_portraits.py): Id 0 = not
+	-- uploaded yet, the HUD then shows the showcase bust with drawn-on marks instead
+	Portraits = { Id = 0, Cell = 64, PerRow = 2 },
 }
 
 -- The arena: "Lantern Shrine". Rects are { x, y, w, h } in arena.png (tools/arena_art.py prints them).
@@ -4946,8 +4949,9 @@ return CharacterSelect
 	Every key shown comes from the player's own bindings (Input.Label).
 	Match data (timer, rounds) comes from workspace attributes the server's match controller sets:
 	  DuelRoundEnd (server time the round ends, 0 = no clock), DuelRound, DuelWins1, DuelWins2, DuelRoundsToWin.
-	Portrait art: DuelConfig.Art.Portraits (one 96 x 96 cell per damage state, 4 states per fighter row) when
-	uploaded; until then the detailed showcase bust, with the damage shown by tint, marks and motion.
+	Portrait art: DuelConfig.Art.Portraits (tools/duel_portraits.py: four faces per fighter, from the fighter's
+	own idle and hurt drawings, with sweat, scratches, bruises and a bleeding cut painted on as it gets worse)
+	when uploaded; until then the detailed showcase bust, with the damage shown by tint, marks and motion.
 
 	CombatHud.Build(hud)   once, into the in-game ScreenGui
 	CombatHud.Step(now, dt)   every frame
@@ -5182,15 +5186,58 @@ function CombatHud.OnPause(fn)
 	pauseFn = fn
 end
 
+-- the damage-state faces (DuelConfig.Art.Portraits), once uploaded
+local function portraitArt()
+	local P = DuelConfig.Art.Portraits
+	return P and (tonumber(P.Id) or 0) > 0 and P or nil
+end
+CombatHud.PortraitArt = portraitArt
+
+local function showFace(s, state)
+	local P = portraitArt()
+	if not (P and s.Face) then
+		return
+	end
+	local i = (s.Fighter or 1) - 1
+	local col = (i % P.PerRow) * 4 + state - 1
+	local off = Vector2.new(col * P.Cell, math.floor(i / P.PerRow) * P.Cell)
+	if s.Right then -- facing the centre: drawn mirrored (a negative rect width)
+		s.Face.ImageRectOffset = off + Vector2.new(P.Cell, 0)
+		s.Face.ImageRectSize = Vector2.new(-P.Cell, P.Cell)
+	else
+		s.Face.ImageRectOffset = off
+		s.Face.ImageRectSize = Vector2.new(P.Cell, P.Cell)
+	end
+	s.FaceState = state
+end
+
 local function setFighter(s, n)
 	s.Fighter = n
-	if s.Art then
+	local P = portraitArt()
+	if P then
+		if not s.Face then
+			s.Face = Kit.make("ImageLabel", { Name = "DrawnFace", BackgroundTransparency = 1, ResampleMode = Enum.ResamplerMode.Pixelated, Image = "rbxassetid://" .. tostring(P.Id), Size = UDim2.fromScale(1, 1), ZIndex = 2 }, s.Port)
+		end
+		s.Face.Visible = true
+		showFace(s, s.State or 1)
+		if s.Art then
+			s.Art.Label.Visible = false
+		end
+	elseif s.Face then
+		s.Face.Visible = false
+	end
+	if P then
+		-- the drawn faces replace the bust
+	elseif s.Art then
 		FighterArt.Set(s.Art, n)
 	else
 		s.Art = FighterArt.Sprite(s.Port, n, { Name = "Face", ZIndex = 2, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1) }, "bust", false)
 	end
-	s.Art.Flip = s.Right -- facing the centre
-	s.Art.Still = false
+	if s.Art and not P then
+		s.Art.Label.Visible = true
+		s.Art.Flip = s.Right -- facing the centre
+		s.Art.Still = false
+	end
 	local r = DuelConfig.Roster[n]
 	local accent = r and r.Accent or C.Paper
 	s.PortLine.Color = accent
@@ -5256,14 +5303,22 @@ local function stepSide(s, m, now, dt, tnow)
 			s.PortScale.Scale = 1 + 0.1 * (1 - t)
 		end)
 	end
+	local drawn = portraitArt() ~= nil -- the faces have their damage drawn in: no overlay marks
+	if drawn and s.FaceState ~= state then
+		showFace(s, state)
+	end
 	for i, mk in ipairs(s.Marks) do
-		mk.Visible = state >= 2 and i <= (state == 2 and 1 or state == 3 and 3 or 4)
+		mk.Visible = not drawn and state >= 2 and i <= (state == 2 and 1 or state == 3 and 3 or 4)
 	end
 	local tint = ({ Color3.new(1, 1, 1), Color3.fromRGB(245, 232, 226), Color3.fromRGB(235, 200, 196), Color3.fromRGB(225, 170, 170) })[state]
 	if s.Art then
 		s.Art.Label.ImageColor3 = tint
 	end
-	s.Wash.BackgroundTransparency = state == 4 and (0.65 + 0.2 * math.sin(now * 6)) or (state == 3 and 0.85 or 1)
+	if drawn then -- the face shows it; only a light red pulse at the very end
+		s.Wash.BackgroundTransparency = state == 4 and (0.82 + 0.12 * math.sin(now * 6)) or 1
+	else
+		s.Wash.BackgroundTransparency = state == 4 and (0.65 + 0.2 * math.sin(now * 6)) or (state == 3 and 0.85 or 1)
+	end
 	-- heavy hits: the portrait flashes and shudders
 	local hitAt = m:GetAttribute("HitAt") or 0
 	if hitAt > s.HitSeen then
@@ -10511,6 +10566,30 @@ check(hud.Top.Ability1_1.Key.Text == "U" and hud.Top.Ability3_1.Key.Text == "O",
 c4:SetAttribute("Health", 12)
 E.__STEP(0.1)
 check(hud.Top.Portrait2.State.Text == "CRITICAL", "portrait shows the fighter's condition")
+-- the drawn damage-state faces (once the portrait sheet is uploaded)
+local PA = DuelConfig.Art.Portraits
+PA.Id = 4242
+local fid4 = c4:GetAttribute("FighterId")
+c4:SetAttribute("FighterId", fid4 % #DuelConfig.Roster + 1)
+E.__STEP(0.05)
+c4:SetAttribute("FighterId", fid4)
+E.__STEP(0.05)
+local i4 = fid4 - 1
+local cellX = ((i4 % PA.PerRow) * 4 + 3) * PA.Cell
+local face = hud.Top.Portrait2:FindFirstChild("DrawnFace")
+
+
+check(face and face.Image == "rbxassetid://4242" and face.ImageRectOffset.X == cellX + PA.Cell and face.ImageRectOffset.Y == math.floor(i4 / PA.PerRow) * PA.Cell and face.ImageRectSize.X == -PA.Cell, "critical: the CRITICAL face, mirrored to face the centre")
+check(not hud.Top.Portrait2.Mark1.Visible, "drawn faces carry their own damage (no overlay marks)")
+c4:SetAttribute("Health", CB.MaxHealth * 0.5)
+E.__STEP(0.05)
+check(face.ImageRectOffset.X == ((i4 % PA.PerRow) * 4 + 1) * PA.Cell + PA.Cell, "half health: the STRAINED face")
+PA.Id = 0
+c4:SetAttribute("FighterId", fid4 % #DuelConfig.Roster + 1)
+E.__STEP(0.05)
+c4:SetAttribute("FighterId", fid4)
+E.__STEP(0.05)
+check(not face.Visible and hud.Top.Portrait2.Face.Visible, "not uploaded: the bust with marks again")
 c4:SetAttribute("Health", CB.MaxHealth)
 -- combos on the client: presses during the swing chain
 settleCombat()
