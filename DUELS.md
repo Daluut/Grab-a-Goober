@@ -44,4 +44,4 @@ progression, extra arenas or menus until this mode is finished.
 | A | Arena art + animated view, fighter rig, sprite rendering, movement, 64 automated checks |
 | A | Fighters switched to the user's own drawings: lifted pixel-for-pixel, animated by moving their pixels (101 checks) |
 | A+ | Home screen, controls list, arcade-style character select (animated bust, face grid, full-body stance), pick/queue/leave on the server; every fighter has their own stance, flowing tails, forward walk and guarded back-step (145 checks) |
-| A+ | Main menu (logo, 5 options with pixel icons, big animated fighter, parallax camera pan), 4x3 arcade character select (showcase transitions, info panel, locked slots), settings, credits, original UI sounds (tools/ui_sfx.py), MENU button moved under the top bar (186 checks) |
+| A+ | Main menu (logo, 5 options with pixel icons, big animated fighter, parallax camera pan), 4x3 arcade character select (showcase transitions, info panel, locked slots), settings, credits, original UI sounds (tools/ui_sfx.py), MENU button moved under the top bar (172 checks) |
