@@ -113,6 +113,12 @@ function ArenaView.Build()
 	local left = -W / 2 * P
 	local floorTop = A.FloorY + A.FeetRow * P -- the floor image's top edge (feet stand FeetRow rows below it)
 
+	-- past the art's edges: plain colours (a wide or zoomed-out screen can see beyond the 576 px sky)
+	local BW, BH = W * 3, A.Sky[4] * 3
+	local back = layer("Backdrop", BW, BH, left - W * P, floorTop + BH / 2 * P, -6.5, view)
+	local bd, uf = A.Backdrop or { 0, 0, 0 }, A.Underfloor or { 0, 0, 0 }
+	frame(back, 0, 0, BW, BH / 2, rgb(bd[1], bd[2], bd[3]), 0, 1)
+	frame(back, 0, BH / 2, BW, BH / 2, rgb(uf[1], uf[2], uf[3]), 0, 1)
 	local sky = layer("Sky", W, A.Sky[4], left, floorTop + A.SkyTop * P, -6, view)
 	local mid = layer("Shrine", W, A.Mid[4], left, floorTop + A.Mid[4] * P, -3, view)
 	local floor = layer("Platform", W, A.Floor[4], left, floorTop, -0.3, view)

@@ -40,6 +40,10 @@ DuelConfig.Arena = {
 	Fog = { 576, 40, 448, 24 },
 	FeetRow = 9, -- the row of the floor image feet stand on
 	SkyTop = 195, -- sky image rows above the floor image's top edge
+	-- plain colours past the art's edges (a zoomed-out camera can see beyond the 576 x 256 sky): above the
+	-- floor line, and below it
+	Backdrop = { 11, 10, 30 },
+	Underfloor = { 23, 14, 44 },
 	-- light sources in MID image pixels: stone lantern windows, paper lanterns
 	StoneLights = { { 150, 151 }, { 426, 151 } },
 	PaperLights = { { 124, 93 }, { 152, 96 }, { 180, 89 }, { 397, 88 }, { 427, 94 }, { 456, 90 } },
