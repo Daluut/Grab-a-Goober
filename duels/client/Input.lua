@@ -10,6 +10,7 @@
 	Input.TakeJump / TakeAttack / TakeDodge (window), Input.JumpHeld(), Input.BlockHeld()   short forms
 	Input.Press(action) / Input.Release(action)   push presses in (touch buttons, tests)
 	Input.SetEnabled(on)   off while a menu covers the fight: every key lets go, presses are ignored
+	Input.SetBlockToggle(on) (Settings > ACCESS > BLOCK: TOGGLE): one press raises the guard, the next lowers it
 	Input.History() -> { { Action, At }, ... } the last presses, oldest first (TRAINING's input display)
 	Binding: Input.Key(action) / Input.Pad(action) -> key name   Input.Label(action) -> "J", "SPACE", "LSHIFT"
 	  Input.SetKey(action, keyName, force) -> ok, conflictAction   (refuses a key another action uses, unless force:
@@ -36,6 +37,8 @@ local lastTap = { Left = -math.huge, Right = -math.huge }
 local running = false
 local ALIAS = { Attack = "Light" } -- older names
 local history = {}
+local blockLatch = false
+Input.BlockToggle = false
 local HISTORY = 12
 
 local function rebuild()
@@ -67,6 +70,9 @@ function Input.Press(action)
 	if not held[action] then
 		local now = os.clock()
 		pressedAt[action] = now
+		if action == "Block" then
+			blockLatch = not blockLatch
+		end
 		table.insert(history, { Action = action, At = now })
 		if #history > HISTORY then
 			table.remove(history, 1)
@@ -91,6 +97,7 @@ end
 
 function Input.SetEnabled(on)
 	enabled = on and true or false
+	blockLatch = false
 	if not enabled then
 		for a in pairs(held) do
 			held[a] = false
@@ -141,7 +148,14 @@ end
 function Input.JumpHeld()
 	return held.Jump
 end
+function Input.SetBlockToggle(on)
+	Input.BlockToggle = on and true or false
+	blockLatch = false
+end
 function Input.BlockHeld()
+	if Input.BlockToggle then
+		return blockLatch
+	end
 	return held.Block
 end
 

@@ -41,6 +41,9 @@ function Kit.text(parent, props)
 	for k, v in pairs(props) do
 		t[k] = v
 	end
+	if Kit.LargeText then
+		Kit.sizeText(t)
+	end
 	return t
 end
 
@@ -112,6 +115,48 @@ end
 -- loops do it every frame). Returns the scale used.
 -- Settings > SCREEN SHAKE: when true the camera never shakes (Fx reads it)
 Kit.ReduceMotion = false
+-- Settings > ACCESS: softer full-screen flashes, larger text, colour-safe player colours
+Kit.ReduceFlash = false
+Kit.LargeText = false
+Kit.SafeColors = false
+Kit.MinText = 15 -- LARGE TEXT: no label smaller than this (pixels)
+
+-- a flash's strongest opacity: softer with REDUCE FLASHES (transparency, 0 = solid)
+function Kit.flash(t)
+	return Kit.ReduceFlash and math.max(t, 0.75) or t
+end
+
+-- P1 / P2 colour (Settings > ACCESS > PLAYER COLOURS)
+function Kit.playerColor(slot)
+	local set = DuelConfig.PlayerColors[Kit.SafeColors and "Safe" or "Standard"]
+	return set[slot] or set[1]
+end
+
+local function sizeText(t)
+	local c = t:FindFirstChild("A11yText")
+	if Kit.LargeText and t.TextScaled then
+		if not c then
+			c = Instance.new("UITextSizeConstraint")
+			c.Name = "A11yText"
+			c.Parent = t
+		end
+		c.MinTextSize = Kit.MinText
+		c.MaxTextSize = 100
+	elseif c then
+		c:Destroy()
+	end
+end
+
+Kit.sizeText = sizeText
+
+-- LARGE TEXT on or off for everything already on screen (new labels follow Kit.LargeText as they are made)
+function Kit.applyText(root)
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("TextLabel") or d:IsA("TextButton") then
+			sizeText(d)
+		end
+	end
+end
 
 function Kit.pixelPlace(img, w, h, spec)
 	local par = img.Parent

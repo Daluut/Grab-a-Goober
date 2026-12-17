@@ -1,7 +1,9 @@
 --[[
 	SETTINGS SCREEN  (StarterPlayerScripts.Duels.SettingsScreen)   SettingsController + KeybindController UI
-	Two tabs:
+	Three tabs:
 	  AUDIO     menu-sound and music volume (OFF / LOW / MID / HIGH)
+	  ACCESS    reduce flashes, block hold / toggle, large text, colour-safe player colours (P1 / P2 tags),
+	            and ONE-HANDED KEYS (every action under the left hand; RESET DEFAULTS in CONTROLS undoes it)
 	  CONTROLS  every action with its keyboard key and gamepad button. Click a key: the row says PRESS A KEY;
 	            the next key becomes that action's key. A key another action already uses is NOT taken
 	            silently: the row names the clash and offers SWAP (the two actions trade keys) or CANCEL.
@@ -13,6 +15,7 @@
 	SettingsScreen.Apply(t)   SettingsScreen.Snapshot() -> the table that is saved
 ]]
 local RS = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Input = require(script.Parent:WaitForChild("Input"))
@@ -56,8 +59,25 @@ end
 
 function SettingsScreen.Snapshot()
 	local b = Input.Binds()
-	return { Keys = b.Keys, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music, Ui = UISound.Volumes.Ui, Voice = UISound.Volumes.Voice, ReduceMotion = Kit.ReduceMotion }
+	return { Keys = b.Keys, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music, Ui = UISound.Volumes.Ui, Voice = UISound.Volumes.Voice, ReduceMotion = Kit.ReduceMotion,
+		ReduceFlash = Kit.ReduceFlash, BlockToggle = Input.BlockToggle, LargeText = Kit.LargeText, SafeColors = Kit.SafeColors }
 end
+
+-- the ACCESS switches: saved key, label, off text, on text, read, write
+local function setLargeText(on)
+	Kit.LargeText = on
+	local pg = Players.LocalPlayer and Players.LocalPlayer:FindFirstChild("PlayerGui")
+	if pg then
+		Kit.applyText(pg)
+	end
+end
+local ACCESS = {
+	{ "ReduceFlash", "REDUCE FLASHES", "OFF", "ON", function() return Kit.ReduceFlash end, function(v) Kit.ReduceFlash = v end },
+	{ "BlockToggle", "BLOCK", "HOLD", "TOGGLE", function() return Input.BlockToggle end, function(v) Input.SetBlockToggle(v) end },
+	{ "LargeText", "LARGE TEXT", "OFF", "ON", function() return Kit.LargeText end, setLargeText },
+	{ "SafeColors", "PLAYER COLOURS", "STANDARD", "COLOUR-SAFE", function() return Kit.SafeColors end, function(v) Kit.SafeColors = v end },
+}
+SettingsScreen.Access = ACCESS
 
 local function save()
 	if net then
@@ -85,6 +105,11 @@ function SettingsScreen.Apply(t)
 	end
 	if type(t.ReduceMotion) == "boolean" then
 		Kit.ReduceMotion = t.ReduceMotion
+	end
+	for _, a in ipairs(ACCESS) do
+		if type(t[a[1]]) == "boolean" and t[a[1]] ~= a[5]() then
+			a[6](t[a[1]])
+		end
 	end
 	if refresh then
 		refresh()
@@ -116,8 +141,8 @@ function SettingsScreen.Build(router, stage, remote)
 	Kit.text(box, { Name = "Title", Text = "SETTINGS", TextColor3 = C.Gold, Position = UDim2.fromScale(0.05, 0.035), Size = UDim2.fromScale(0.5, 0.06), TextXAlignment = Enum.TextXAlignment.Left })
 	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.05, 0.11), Size = UDim2.fromScale(0.9, 0.006) }, box)
 	local tabs = {}
-	for i, t in ipairs({ { "audio", "AUDIO" }, { "controls", "CONTROLS" } }) do
-		local b = button(box, "Tab_" .. t[2], t[2], { Position = UDim2.fromScale(0.56 + (i - 1) * 0.2, 0.03), Size = UDim2.fromScale(0.18, 0.065) })
+	for i, t in ipairs({ { "audio", "AUDIO" }, { "access", "ACCESS" }, { "controls", "CONTROLS" } }) do
+		local b = button(box, "Tab_" .. t[2], t[2], { Position = UDim2.fromScale(0.4 + (i - 1) * 0.19, 0.03), Size = UDim2.fromScale(0.17, 0.065) })
 		b.Activated:Connect(function()
 			UISound.Play("Select")
 			self:SetTab(t[1])
@@ -165,6 +190,28 @@ function SettingsScreen.Build(router, stage, remote)
 	if #missing > 0 or sfxMissing > 0 then
 		Kit.text(audio, { Name = "AudioNote", Text = "NOT UPLOADED YET: " .. (#missing > 0 and (#missing .. " MUSIC TRACKS") or "") .. (#missing > 0 and sfxMissing > 0 and ", " or "") .. (sfxMissing > 0 and (sfxMissing .. " SOUNDS") or "") .. ". THEY STAY SILENT UNTIL THEIR IDS ARE IN DUELCONFIG.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.7), Size = UDim2.fromScale(0.95, 0.12) })
 	end
+	-- ACCESS
+	local access = Kit.make("Frame", { Name = "Access", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.14), Size = UDim2.fromScale(0.9, 0.7) }, box)
+	local accessButtons = {}
+	for i, a in ipairs(ACCESS) do
+		Kit.text(access, { Name = a[1] .. "Key", Text = a[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.04 + (i - 1) * 0.11), Size = UDim2.fromScale(0.5, 0.06) })
+		local b = button(access, "Btn_" .. a[1], "", { Position = UDim2.fromScale(0.55, 0.02 + (i - 1) * 0.11), Size = UDim2.fromScale(0.4, 0.095) })
+		b.Activated:Connect(function()
+			a[6](not a[5]())
+			UISound.Play("Select")
+			refresh()
+			save()
+		end)
+		accessButtons[a[1]] = b
+	end
+	Kit.text(access, { Name = "OneHandedKey", Text = "ONE-HANDED KEYS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.04 + #ACCESS * 0.11), Size = UDim2.fromScale(0.5, 0.06) })
+	button(access, "Btn_OneHanded", "USE", { Position = UDim2.fromScale(0.55, 0.02 + #ACCESS * 0.11), Size = UDim2.fromScale(0.4, 0.095) }).Activated:Connect(function()
+		Input.LoadBinds({ Keys = CTRL.OneHanded, Pad = Input.Binds().Pad })
+		UISound.Play("Confirm")
+		refresh()
+		save()
+	end)
+	Kit.text(access, { Name = "OneHandedNote", Text = "MOVE A D   JUMP W   LIGHT F   HEAVY R   BLOCK LSHIFT   DASH SPACE   SKILLS 1 2   ULT 3. RESET DEFAULTS IN CONTROLS PUTS THE OLD KEYS BACK.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.15 + #ACCESS * 0.11), Size = UDim2.fromScale(0.95, 0.12) })
 	-- CONTROLS
 	local controls = Kit.make("Frame", { Name = "Controls", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.13), Size = UDim2.fromScale(0.9, 0.72) }, box)
 	Kit.text(controls, { Name = "HeadAction", Text = "ACTION", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.3, 0.035) })
@@ -206,6 +253,9 @@ function SettingsScreen.Build(router, stage, remote)
 			volButtons[v[1]].Label.Text = LEVELS[nearest(volumeOf(v[1]))][1]
 		end
 		volButtons.Shake.Label.Text = Kit.ReduceMotion and "OFF" or "ON"
+		for _, a in ipairs(ACCESS) do
+			accessButtons[a[1]].Label.Text = a[5]() and a[4] or a[3]
+		end
 		for a, r in pairs(rows) do
 			r.Key.Label.Text = self.Waiting == a and "PRESS A KEY" or Input.Label(a)
 			r.Key.Label.TextColor3 = self.Waiting == a and C.Gold or C.Paper
@@ -225,6 +275,7 @@ function SettingsScreen.Build(router, stage, remote)
 		self.Waiting, self.Clash = nil, nil
 		Input.Capture(nil)
 		audio.Visible = t == "audio"
+		access.Visible = t == "access"
 		controls.Visible = t == "controls"
 		reset.Visible = t == "controls"
 		self.Hint.Text = t == "controls" and "CLICK A KEY TO CHANGE IT" or ""

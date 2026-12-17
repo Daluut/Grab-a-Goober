@@ -392,7 +392,7 @@ function CharacterSelect.Build(router, stage)
 		self.Locked = true
 		UISound.Play("Confirm")
 		Kit.anim(0.4, function(k)
-			t.Flash.BackgroundTransparency = 0.1 + 0.9 * k
+			t.Flash.BackgroundTransparency = Kit.flash(0.1) + (1 - Kit.flash(0.1)) * k
 		end)
 		FighterArt.Play(self.Fighter, "victory") -- the winning pose
 		Kit.anim(0.45, function(k) -- the intro hop

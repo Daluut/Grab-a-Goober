@@ -182,6 +182,12 @@ The special names are in `DuelConfig.Roster[n].Kit` (e.g. KAZE: GALE RUSH = Dash
 
 If you skip `portrait.png` and `select.png`, the game builds them from `idleA` as it does now.
 
+**Optional, for the accessibility setting FIGHTER OUTLINES (not built yet):** a high-contrast outline needs a
+silhouette of every frame. Roblox can only tint an image by multiplying, so code cannot make a flat
+one-colour shape from your coloured frames. If you want this option, export each sheet a second time with
+every non-transparent pixel pure white (same size, same layout, file name `<sheet>_mask.png`). Code then
+draws the mask one pixel out in the player's colour behind the fighter.
+
 ### 1.7 Skins and palettes
 - **Palettes**: no art needed. Send a list of colour swaps per fighter (old hex -> new hex), two per fighter.
 - **Full skins** (later, KAZE, VOLT, NYX, TESSHIN, BRAKKA first): the same file set in

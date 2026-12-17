@@ -478,6 +478,13 @@ DuelConfig.Arcade = { Stages = 6, Levels = { "Easy", "Easy", "Normal", "Normal",
 DuelConfig.Music = { Menu = 0, Battle = 0, Victory = 0, Danger = 0 }
 
 -- interface colours (pixel UI)
+-- who is who: P1 / P2 tags over the fighters and their outlines. COLOUR-SAFE swaps to a pair told apart
+-- with any colour vision (orange / sky blue); the tags always carry the text too, never colour alone
+DuelConfig.PlayerColors = {
+	Standard = { Color3.fromRGB(232, 64, 72), Color3.fromRGB(72, 132, 240) },
+	Safe = { Color3.fromRGB(230, 159, 0), Color3.fromRGB(86, 180, 233) },
+}
+
 DuelConfig.Ui = {
 	Ink = Color3.fromRGB(14, 13, 20), -- black
 	Coal = Color3.fromRGB(30, 29, 38), -- deep charcoal
@@ -518,6 +525,9 @@ DuelConfig.Controls = {
 		Ability1 = "U", Ability2 = "I", Ultimate = "O", Stance = "Q", Burst = "G", Interact = "E", Pause = "P" },
 	Pad = { Left = "DPadLeft", Right = "DPadRight", Jump = "ButtonA", Down = "DPadDown", Light = "ButtonX", Heavy = "ButtonY",
 		Block = "ButtonL2", Dodge = "ButtonB", Ability1 = "ButtonR1", Ability2 = "ButtonL1", Ultimate = "ButtonR2", Stance = "ButtonL3", Burst = "ButtonR3", Interact = "ButtonSelect", Pause = "ButtonStart" },
+	-- SETTINGS > ACCESS > ONE-HANDED KEYS: everything under the left hand (the gamepad is unchanged)
+	OneHanded = { Left = "A", Right = "D", Jump = "W", Down = "S", Light = "F", Heavy = "R", Block = "LeftShift", Dodge = "Space",
+		Ability1 = "One", Ability2 = "Two", Ultimate = "Three", Stance = "Q", Burst = "G", Interact = "E", Pause = "T" },
 	-- keys nobody may bind (Roblox uses them)
 	Reserved = { Escape = true, F9 = true, F10 = true, F11 = true, F12 = true, Slash = true, Backquote = true, Tab = true },
 }

@@ -2309,6 +2309,85 @@ do
 	errors("feel")
 end
 
+-- ACCESSIBILITY (master plan 11): reduce flashes, block toggle, large text, colour-safe P1 / P2 tags,
+-- one-handed keys; all saved with the settings
+do
+	local SettingsC = env.require(cfolder.SettingsScreen)
+	local SettingsS = env.require(sfolder.Settings)
+	local KitC = env.require(cfolder.UIKit)
+	local InputC = env.require(cfolder.Input)
+	local clean = SettingsS.Clean({ ReduceFlash = true, BlockToggle = "yes", LargeText = false, SafeColors = 1 })
+	check(clean.ReduceFlash == true and clean.LargeText == false and clean.BlockToggle == nil and clean.SafeColors == nil, "the server keeps the access switches only as true / false")
+	SettingsC.Apply({ Sfx = 0.5 })
+	check(not KitC.ReduceFlash and not InputC.BlockToggle and not KitC.LargeText and not KitC.SafeColors, "an older settings record leaves every access switch off")
+	SettingsC.Apply({ ReduceFlash = true, BlockToggle = true, LargeText = true, SafeColors = true })
+	local snap = SettingsC.Snapshot()
+	check(snap.ReduceFlash and snap.BlockToggle and snap.LargeText and snap.SafeColors, "the switches load and are saved again")
+	-- flashes
+	check(KitC.flash(0) == 0.75 and KitC.flash(0.9) == 0.9, "REDUCE FLASHES: a full-screen flash is never more than a quarter strong")
+	-- large text
+	local probe = KitC.text(p1.PlayerGui, { Name = "A11yProbe", Text = "x" })
+	check(probe:FindFirstChild("A11yText") and probe.A11yText.MinTextSize == KitC.MinText, "LARGE TEXT: labels never shrink below " .. KitC.MinText .. " px")
+	SettingsC.Apply({ LargeText = false })
+	check(probe:FindFirstChild("A11yText") == nil, "and back off again for labels already on screen")
+	probe:Destroy()
+	-- block toggle
+	InputC.Press("Block")
+	InputC.Release("Block")
+	check(InputC.BlockHeld(), "BLOCK: TOGGLE keeps the guard up after the key is let go")
+	InputC.Press("Block")
+	InputC.Release("Block")
+	check(not InputC.BlockHeld(), "a second press lowers it")
+	InputC.Press("Block")
+	InputC.Release("Block")
+	InputC.SetEnabled(false)
+	InputC.SetEnabled(true)
+	check(not InputC.BlockHeld(), "a menu over the fight drops a toggled guard")
+	SettingsC.Apply({ BlockToggle = false })
+	InputC.Press("Block")
+	InputC.Release("Block")
+	check(not InputC.BlockHeld(), "BLOCK: HOLD again")
+	-- the ACCESS tab
+	local box = p1.PlayerGui.DuelMenu.Settings.Stage.Box
+	check(box:FindFirstChild("Tab_ACCESS") and box.Access:FindFirstChild("Btn_ReduceFlash") and box.Access:FindFirstChild("Btn_BlockToggle") and box.Access:FindFirstChild("Btn_LargeText") and box.Access:FindFirstChild("Btn_SafeColors"), "SETTINGS > ACCESS lists the switches")
+	click(box.Tab_ACCESS)
+	check(box.Access.Visible and not box.Audio.Visible, "the ACCESS tab opens")
+	local was = KitC.ReduceFlash
+	click(box.Access.Btn_ReduceFlash)
+	check(KitC.ReduceFlash ~= was and box.Access.Btn_ReduceFlash.Label.Text == (KitC.ReduceFlash and "ON" or "OFF"), "a switch flips and says so")
+	click(box.Access.Btn_OneHanded)
+	check(InputC.Key("Jump") == "W" and InputC.Key("Light") == "F" and InputC.Key("Block") == "LeftShift" and InputC.Key("Ultimate") == "Three", "ONE-HANDED KEYS: everything under the left hand")
+	local seen, dup = {}, false
+	for _, a in ipairs(DuelConfig.Controls.Order) do
+		dup = dup or seen[InputC.Key(a)] ~= nil
+		seen[InputC.Key(a)] = true
+	end
+	check(not dup, "the one-handed keys never share a key")
+	InputC.ResetBinds()
+	click(box.Tab_AUDIO)
+	-- P1 / P2 tags under the fighters
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	send(p1, "Train", 1, 2, "Easy", "PracticeHall")
+	E.__STEP(0.6)
+	local me, dummy = p1.Character, MM.Cpu(MM.Of(p1))
+	local sprite = me.HumanoidRootPart:FindFirstChild("Sprite")
+	local tag = sprite and sprite:FindFirstChild("Tag")
+	local slot = me:GetAttribute("Slot")
+	check(tag and tag.Text == "P" .. slot, "your fighter wears a P" .. tostring(slot) .. " tag (" .. tostring(tag and tag.Text) .. ")")
+	local dtag = dummy.HumanoidRootPart:FindFirstChild("Sprite") and dummy.HumanoidRootPart.Sprite:FindFirstChild("Tag")
+	check(dtag and dtag.Text == "CPU", "the partner's says CPU")
+	check(tag and tag.TextColor3 == DuelConfig.PlayerColors.Safe[slot], "COLOUR-SAFE: the tag takes the colour-safe pair")
+	SettingsC.Apply({ SafeColors = false, ReduceFlash = false })
+	E.__STEP(0.1)
+	check(tag and tag.TextColor3 == DuelConfig.PlayerColors.Standard[slot], "STANDARD colours otherwise")
+	Net.OnServerEvent:Fire(p1, "Leave")
+	E.__STEP(0.6)
+	errors("accessibility")
+end
+
 -- PURCHASES (master plan 10.7): one ProcessReceipt, never twice, never lost; passes with retries
 do
 	local Purch = env.require(sfolder.Purchases)

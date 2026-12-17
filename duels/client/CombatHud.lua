@@ -422,7 +422,7 @@ local function stepSide(s, m, now, dt, tnow)
 	if hitAt > s.HitSeen then
 		s.HitSeen = hitAt
 		local heavy = (m:GetAttribute("LastDamage") or 0) >= 9
-		s.Flash.BackgroundTransparency = heavy and 0.2 or 0.6
+		s.Flash.BackgroundTransparency = Kit.flash(heavy and 0.2 or 0.6)
 		s.ShakeUntil = now + (heavy and 0.3 or 0.12)
 	end
 	s.Flash.BackgroundTransparency = math.min(1, s.Flash.BackgroundTransparency + dt * 5)

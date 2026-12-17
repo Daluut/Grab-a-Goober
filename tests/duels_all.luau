@@ -1934,6 +1934,13 @@ DuelConfig.Arcade = { Stages = 6, Levels = { "Easy", "Easy", "Normal", "Normal",
 DuelConfig.Music = { Menu = 0, Battle = 0, Victory = 0, Danger = 0 }
 
 -- interface colours (pixel UI)
+-- who is who: P1 / P2 tags over the fighters and their outlines. COLOUR-SAFE swaps to a pair told apart
+-- with any colour vision (orange / sky blue); the tags always carry the text too, never colour alone
+DuelConfig.PlayerColors = {
+	Standard = { Color3.fromRGB(232, 64, 72), Color3.fromRGB(72, 132, 240) },
+	Safe = { Color3.fromRGB(230, 159, 0), Color3.fromRGB(86, 180, 233) },
+}
+
 DuelConfig.Ui = {
 	Ink = Color3.fromRGB(14, 13, 20), -- black
 	Coal = Color3.fromRGB(30, 29, 38), -- deep charcoal
@@ -1974,6 +1981,9 @@ DuelConfig.Controls = {
 		Ability1 = "U", Ability2 = "I", Ultimate = "O", Stance = "Q", Burst = "G", Interact = "E", Pause = "P" },
 	Pad = { Left = "DPadLeft", Right = "DPadRight", Jump = "ButtonA", Down = "DPadDown", Light = "ButtonX", Heavy = "ButtonY",
 		Block = "ButtonL2", Dodge = "ButtonB", Ability1 = "ButtonR1", Ability2 = "ButtonL1", Ultimate = "ButtonR2", Stance = "ButtonL3", Burst = "ButtonR3", Interact = "ButtonSelect", Pause = "ButtonStart" },
+	-- SETTINGS > ACCESS > ONE-HANDED KEYS: everything under the left hand (the gamepad is unchanged)
+	OneHanded = { Left = "A", Right = "D", Jump = "W", Down = "S", Light = "F", Heavy = "R", Block = "LeftShift", Dodge = "Space",
+		Ability1 = "One", Ability2 = "Two", Ultimate = "Three", Stance = "Q", Burst = "G", Interact = "E", Pause = "T" },
 	-- keys nobody may bind (Roblox uses them)
 	Reserved = { Escape = true, F9 = true, F10 = true, F11 = true, F12 = true, Slash = true, Backquote = true, Tab = true },
 }
@@ -6765,7 +6775,7 @@ local net
 local pending, lastWrite, cache, loaded = {}, {}, {}, {}
 
 -- only what we understand survives: { Keys = {action = keyName}, Pad = {...}, Sfx = n, Music = n, Ui = n, Voice = n,
--- ReduceMotion = bool }  (Ui and Voice are newer: a record without them keeps using its Sfx level for them)
+-- ReduceMotion, ReduceFlash, BlockToggle, LargeText, SafeColors = bool }  (Ui and Voice are newer: a record without them keeps using its Sfx level for them)
 function Settings.Clean(t)
 	if type(t) ~= "table" then
 		return nil
@@ -6786,8 +6796,10 @@ function Settings.Clean(t)
 			out[v] = math.clamp(t[v], 0, 1)
 		end
 	end
-	if type(t.ReduceMotion) == "boolean" then
-		out.ReduceMotion = t.ReduceMotion
+	for _, k in ipairs({ "ReduceMotion", "ReduceFlash", "BlockToggle", "LargeText", "SafeColors" }) do
+		if type(t[k]) == "boolean" then
+			out[k] = t[k]
+		end
 	end
 	return out
 end
@@ -8105,7 +8117,7 @@ function CharacterSelect.Build(router, stage)
 		self.Locked = true
 		UISound.Play("Confirm")
 		Kit.anim(0.4, function(k)
-			t.Flash.BackgroundTransparency = 0.1 + 0.9 * k
+			t.Flash.BackgroundTransparency = Kit.flash(0.1) + (1 - Kit.flash(0.1)) * k
 		end)
 		FighterArt.Play(self.Fighter, "victory") -- the winning pose
 		Kit.anim(0.45, function(k) -- the intro hop
@@ -8625,7 +8637,7 @@ local function stepSide(s, m, now, dt, tnow)
 	if hitAt > s.HitSeen then
 		s.HitSeen = hitAt
 		local heavy = (m:GetAttribute("LastDamage") or 0) >= 9
-		s.Flash.BackgroundTransparency = heavy and 0.2 or 0.6
+		s.Flash.BackgroundTransparency = Kit.flash(heavy and 0.2 or 0.6)
 		s.ShakeUntil = now + (heavy and 0.3 or 0.12)
 	end
 	s.Flash.BackgroundTransparency = math.min(1, s.Flash.BackgroundTransparency + dt * 5)
@@ -9107,6 +9119,7 @@ local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
 local DEPTH = 0.6 -- studs in front of the stage (so the sprite draws over the floor)
 
 local FighterView = {}
@@ -9426,7 +9439,33 @@ function FighterView:Update(now, opponentX)
 		self.Gui.Size = UDim2.new(set.FrameW * SP * k, 0, set.FrameH * SP * k, 0)
 	end
 	self.Gui.StudsOffsetWorldSpace = Vector3.new(cx - pos.X + shudder, cy - pos.Y, DEPTH)
+	self:Tag()
 	return act or st.Name
+end
+
+-- who is who: "P1" / "P2" (or "CPU") under the feet in the player's colour. The words say it, so colour is
+-- never the only cue; Settings > ACCESS > PLAYER COLOURS swaps to a colour-safe pair
+function FighterView:Tag()
+	local m = self.Model
+	local slot = m:GetAttribute("Slot")
+	if not slot then
+		return
+	end
+	local tag = self.TagLabel
+	if not tag then
+		local set = self.Set
+		tag = Kit.text(self.Gui, {
+			Name = "Tag",
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(0.5, math.min(set.FootY / set.FrameH + 0.01, 0.97)),
+			Size = UDim2.fromScale(0.4, 0.07),
+			TextStrokeTransparency = 0,
+			TextStrokeColor3 = Color3.fromRGB(14, 13, 20),
+		})
+		self.TagLabel = tag
+	end
+	tag.Text = (m:GetAttribute("Partner") and "CPU") or ("P" .. slot)
+	tag.TextColor3 = Kit.playerColor(slot)
 end
 
 function FighterView:Destroy()
@@ -9765,7 +9804,7 @@ local function stepCut(now)
 	local hitAt = a.Model.Parent and a.Model:GetAttribute("UltHitAt")
 	if hitAt and not a.Impact and hitAt >= (a.Model:GetAttribute("ActionAt") or 0) - 0.05 then
 		a.Impact = now
-		cut.Flash.BackgroundTransparency = 0
+		cut.Flash.BackgroundTransparency = Kit.flash(0) -- (REDUCE FLASHES: a soft one)
 		Fx.Shake(0.5, 0.5)
 	end
 	local total = a.Impact and (a.Impact - a.T0 + 1.4) or (CUT_IN + 1.1)
@@ -9989,6 +10028,7 @@ return Fx
 	Input.TakeJump / TakeAttack / TakeDodge (window), Input.JumpHeld(), Input.BlockHeld()   short forms
 	Input.Press(action) / Input.Release(action)   push presses in (touch buttons, tests)
 	Input.SetEnabled(on)   off while a menu covers the fight: every key lets go, presses are ignored
+	Input.SetBlockToggle(on) (Settings > ACCESS > BLOCK: TOGGLE): one press raises the guard, the next lowers it
 	Input.History() -> { { Action, At }, ... } the last presses, oldest first (TRAINING's input display)
 	Binding: Input.Key(action) / Input.Pad(action) -> key name   Input.Label(action) -> "J", "SPACE", "LSHIFT"
 	  Input.SetKey(action, keyName, force) -> ok, conflictAction   (refuses a key another action uses, unless force:
@@ -10015,6 +10055,8 @@ local lastTap = { Left = -math.huge, Right = -math.huge }
 local running = false
 local ALIAS = { Attack = "Light" } -- older names
 local history = {}
+local blockLatch = false
+Input.BlockToggle = false
 local HISTORY = 12
 
 local function rebuild()
@@ -10046,6 +10088,9 @@ function Input.Press(action)
 	if not held[action] then
 		local now = os.clock()
 		pressedAt[action] = now
+		if action == "Block" then
+			blockLatch = not blockLatch
+		end
 		table.insert(history, { Action = action, At = now })
 		if #history > HISTORY then
 			table.remove(history, 1)
@@ -10070,6 +10115,7 @@ end
 
 function Input.SetEnabled(on)
 	enabled = on and true or false
+	blockLatch = false
 	if not enabled then
 		for a in pairs(held) do
 			held[a] = false
@@ -10120,7 +10166,14 @@ end
 function Input.JumpHeld()
 	return held.Jump
 end
+function Input.SetBlockToggle(on)
+	Input.BlockToggle = on and true or false
+	blockLatch = false
+end
 function Input.BlockHeld()
+	if Input.BlockToggle then
+		return blockLatch
+	end
 	return held.Block
 end
 
@@ -12985,8 +13038,10 @@ return ProgressScreen
 ]==],
 ["SettingsScreen"] = [==[--[[
 	SETTINGS SCREEN  (StarterPlayerScripts.Duels.SettingsScreen)   SettingsController + KeybindController UI
-	Two tabs:
+	Three tabs:
 	  AUDIO     menu-sound and music volume (OFF / LOW / MID / HIGH)
+	  ACCESS    reduce flashes, block hold / toggle, large text, colour-safe player colours (P1 / P2 tags),
+	            and ONE-HANDED KEYS (every action under the left hand; RESET DEFAULTS in CONTROLS undoes it)
 	  CONTROLS  every action with its keyboard key and gamepad button. Click a key: the row says PRESS A KEY;
 	            the next key becomes that action's key. A key another action already uses is NOT taken
 	            silently: the row names the clash and offers SWAP (the two actions trade keys) or CANCEL.
@@ -12998,6 +13053,7 @@ return ProgressScreen
 	SettingsScreen.Apply(t)   SettingsScreen.Snapshot() -> the table that is saved
 ]]
 local RS = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Input = require(script.Parent:WaitForChild("Input"))
@@ -13041,8 +13097,25 @@ end
 
 function SettingsScreen.Snapshot()
 	local b = Input.Binds()
-	return { Keys = b.Keys, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music, Ui = UISound.Volumes.Ui, Voice = UISound.Volumes.Voice, ReduceMotion = Kit.ReduceMotion }
+	return { Keys = b.Keys, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music, Ui = UISound.Volumes.Ui, Voice = UISound.Volumes.Voice, ReduceMotion = Kit.ReduceMotion,
+		ReduceFlash = Kit.ReduceFlash, BlockToggle = Input.BlockToggle, LargeText = Kit.LargeText, SafeColors = Kit.SafeColors }
 end
+
+-- the ACCESS switches: saved key, label, off text, on text, read, write
+local function setLargeText(on)
+	Kit.LargeText = on
+	local pg = Players.LocalPlayer and Players.LocalPlayer:FindFirstChild("PlayerGui")
+	if pg then
+		Kit.applyText(pg)
+	end
+end
+local ACCESS = {
+	{ "ReduceFlash", "REDUCE FLASHES", "OFF", "ON", function() return Kit.ReduceFlash end, function(v) Kit.ReduceFlash = v end },
+	{ "BlockToggle", "BLOCK", "HOLD", "TOGGLE", function() return Input.BlockToggle end, function(v) Input.SetBlockToggle(v) end },
+	{ "LargeText", "LARGE TEXT", "OFF", "ON", function() return Kit.LargeText end, setLargeText },
+	{ "SafeColors", "PLAYER COLOURS", "STANDARD", "COLOUR-SAFE", function() return Kit.SafeColors end, function(v) Kit.SafeColors = v end },
+}
+SettingsScreen.Access = ACCESS
 
 local function save()
 	if net then
@@ -13070,6 +13143,11 @@ function SettingsScreen.Apply(t)
 	end
 	if type(t.ReduceMotion) == "boolean" then
 		Kit.ReduceMotion = t.ReduceMotion
+	end
+	for _, a in ipairs(ACCESS) do
+		if type(t[a[1]]) == "boolean" and t[a[1]] ~= a[5]() then
+			a[6](t[a[1]])
+		end
 	end
 	if refresh then
 		refresh()
@@ -13101,8 +13179,8 @@ function SettingsScreen.Build(router, stage, remote)
 	Kit.text(box, { Name = "Title", Text = "SETTINGS", TextColor3 = C.Gold, Position = UDim2.fromScale(0.05, 0.035), Size = UDim2.fromScale(0.5, 0.06), TextXAlignment = Enum.TextXAlignment.Left })
 	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.05, 0.11), Size = UDim2.fromScale(0.9, 0.006) }, box)
 	local tabs = {}
-	for i, t in ipairs({ { "audio", "AUDIO" }, { "controls", "CONTROLS" } }) do
-		local b = button(box, "Tab_" .. t[2], t[2], { Position = UDim2.fromScale(0.56 + (i - 1) * 0.2, 0.03), Size = UDim2.fromScale(0.18, 0.065) })
+	for i, t in ipairs({ { "audio", "AUDIO" }, { "access", "ACCESS" }, { "controls", "CONTROLS" } }) do
+		local b = button(box, "Tab_" .. t[2], t[2], { Position = UDim2.fromScale(0.4 + (i - 1) * 0.19, 0.03), Size = UDim2.fromScale(0.17, 0.065) })
 		b.Activated:Connect(function()
 			UISound.Play("Select")
 			self:SetTab(t[1])
@@ -13150,6 +13228,28 @@ function SettingsScreen.Build(router, stage, remote)
 	if #missing > 0 or sfxMissing > 0 then
 		Kit.text(audio, { Name = "AudioNote", Text = "NOT UPLOADED YET: " .. (#missing > 0 and (#missing .. " MUSIC TRACKS") or "") .. (#missing > 0 and sfxMissing > 0 and ", " or "") .. (sfxMissing > 0 and (sfxMissing .. " SOUNDS") or "") .. ". THEY STAY SILENT UNTIL THEIR IDS ARE IN DUELCONFIG.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.7), Size = UDim2.fromScale(0.95, 0.12) })
 	end
+	-- ACCESS
+	local access = Kit.make("Frame", { Name = "Access", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.14), Size = UDim2.fromScale(0.9, 0.7) }, box)
+	local accessButtons = {}
+	for i, a in ipairs(ACCESS) do
+		Kit.text(access, { Name = a[1] .. "Key", Text = a[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.04 + (i - 1) * 0.11), Size = UDim2.fromScale(0.5, 0.06) })
+		local b = button(access, "Btn_" .. a[1], "", { Position = UDim2.fromScale(0.55, 0.02 + (i - 1) * 0.11), Size = UDim2.fromScale(0.4, 0.095) })
+		b.Activated:Connect(function()
+			a[6](not a[5]())
+			UISound.Play("Select")
+			refresh()
+			save()
+		end)
+		accessButtons[a[1]] = b
+	end
+	Kit.text(access, { Name = "OneHandedKey", Text = "ONE-HANDED KEYS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.04 + #ACCESS * 0.11), Size = UDim2.fromScale(0.5, 0.06) })
+	button(access, "Btn_OneHanded", "USE", { Position = UDim2.fromScale(0.55, 0.02 + #ACCESS * 0.11), Size = UDim2.fromScale(0.4, 0.095) }).Activated:Connect(function()
+		Input.LoadBinds({ Keys = CTRL.OneHanded, Pad = Input.Binds().Pad })
+		UISound.Play("Confirm")
+		refresh()
+		save()
+	end)
+	Kit.text(access, { Name = "OneHandedNote", Text = "MOVE A D   JUMP W   LIGHT F   HEAVY R   BLOCK LSHIFT   DASH SPACE   SKILLS 1 2   ULT 3. RESET DEFAULTS IN CONTROLS PUTS THE OLD KEYS BACK.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.15 + #ACCESS * 0.11), Size = UDim2.fromScale(0.95, 0.12) })
 	-- CONTROLS
 	local controls = Kit.make("Frame", { Name = "Controls", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.13), Size = UDim2.fromScale(0.9, 0.72) }, box)
 	Kit.text(controls, { Name = "HeadAction", Text = "ACTION", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.3, 0.035) })
@@ -13191,6 +13291,9 @@ function SettingsScreen.Build(router, stage, remote)
 			volButtons[v[1]].Label.Text = LEVELS[nearest(volumeOf(v[1]))][1]
 		end
 		volButtons.Shake.Label.Text = Kit.ReduceMotion and "OFF" or "ON"
+		for _, a in ipairs(ACCESS) do
+			accessButtons[a[1]].Label.Text = a[5]() and a[4] or a[3]
+		end
 		for a, r in pairs(rows) do
 			r.Key.Label.Text = self.Waiting == a and "PRESS A KEY" or Input.Label(a)
 			r.Key.Label.TextColor3 = self.Waiting == a and C.Gold or C.Paper
@@ -13210,6 +13313,7 @@ function SettingsScreen.Build(router, stage, remote)
 		self.Waiting, self.Clash = nil, nil
 		Input.Capture(nil)
 		audio.Visible = t == "audio"
+		access.Visible = t == "access"
 		controls.Visible = t == "controls"
 		reset.Visible = t == "controls"
 		self.Hint.Text = t == "controls" and "CLICK A KEY TO CHANGE IT" or ""
@@ -14293,6 +14397,9 @@ function Kit.text(parent, props)
 	for k, v in pairs(props) do
 		t[k] = v
 	end
+	if Kit.LargeText then
+		Kit.sizeText(t)
+	end
 	return t
 end
 
@@ -14364,6 +14471,48 @@ end
 -- loops do it every frame). Returns the scale used.
 -- Settings > SCREEN SHAKE: when true the camera never shakes (Fx reads it)
 Kit.ReduceMotion = false
+-- Settings > ACCESS: softer full-screen flashes, larger text, colour-safe player colours
+Kit.ReduceFlash = false
+Kit.LargeText = false
+Kit.SafeColors = false
+Kit.MinText = 15 -- LARGE TEXT: no label smaller than this (pixels)
+
+-- a flash's strongest opacity: softer with REDUCE FLASHES (transparency, 0 = solid)
+function Kit.flash(t)
+	return Kit.ReduceFlash and math.max(t, 0.75) or t
+end
+
+-- P1 / P2 colour (Settings > ACCESS > PLAYER COLOURS)
+function Kit.playerColor(slot)
+	local set = DuelConfig.PlayerColors[Kit.SafeColors and "Safe" or "Standard"]
+	return set[slot] or set[1]
+end
+
+local function sizeText(t)
+	local c = t:FindFirstChild("A11yText")
+	if Kit.LargeText and t.TextScaled then
+		if not c then
+			c = Instance.new("UITextSizeConstraint")
+			c.Name = "A11yText"
+			c.Parent = t
+		end
+		c.MinTextSize = Kit.MinText
+		c.MaxTextSize = 100
+	elseif c then
+		c:Destroy()
+	end
+end
+
+Kit.sizeText = sizeText
+
+-- LARGE TEXT on or off for everything already on screen (new labels follow Kit.LargeText as they are made)
+function Kit.applyText(root)
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("TextLabel") or d:IsA("TextButton") then
+			sizeText(d)
+		end
+	end
+end
 
 function Kit.pixelPlace(img, w, h, spec)
 	local par = img.Parent
@@ -16816,6 +16965,85 @@ do
 	Net.OnServerEvent:Fire(p1, "Leave")
 	E.__STEP(0.6)
 	errors("feel")
+end
+
+-- ACCESSIBILITY (master plan 11): reduce flashes, block toggle, large text, colour-safe P1 / P2 tags,
+-- one-handed keys; all saved with the settings
+do
+	local SettingsC = env.require(cfolder.SettingsScreen)
+	local SettingsS = env.require(sfolder.Settings)
+	local KitC = env.require(cfolder.UIKit)
+	local InputC = env.require(cfolder.Input)
+	local clean = SettingsS.Clean({ ReduceFlash = true, BlockToggle = "yes", LargeText = false, SafeColors = 1 })
+	check(clean.ReduceFlash == true and clean.LargeText == false and clean.BlockToggle == nil and clean.SafeColors == nil, "the server keeps the access switches only as true / false")
+	SettingsC.Apply({ Sfx = 0.5 })
+	check(not KitC.ReduceFlash and not InputC.BlockToggle and not KitC.LargeText and not KitC.SafeColors, "an older settings record leaves every access switch off")
+	SettingsC.Apply({ ReduceFlash = true, BlockToggle = true, LargeText = true, SafeColors = true })
+	local snap = SettingsC.Snapshot()
+	check(snap.ReduceFlash and snap.BlockToggle and snap.LargeText and snap.SafeColors, "the switches load and are saved again")
+	-- flashes
+	check(KitC.flash(0) == 0.75 and KitC.flash(0.9) == 0.9, "REDUCE FLASHES: a full-screen flash is never more than a quarter strong")
+	-- large text
+	local probe = KitC.text(p1.PlayerGui, { Name = "A11yProbe", Text = "x" })
+	check(probe:FindFirstChild("A11yText") and probe.A11yText.MinTextSize == KitC.MinText, "LARGE TEXT: labels never shrink below " .. KitC.MinText .. " px")
+	SettingsC.Apply({ LargeText = false })
+	check(probe:FindFirstChild("A11yText") == nil, "and back off again for labels already on screen")
+	probe:Destroy()
+	-- block toggle
+	InputC.Press("Block")
+	InputC.Release("Block")
+	check(InputC.BlockHeld(), "BLOCK: TOGGLE keeps the guard up after the key is let go")
+	InputC.Press("Block")
+	InputC.Release("Block")
+	check(not InputC.BlockHeld(), "a second press lowers it")
+	InputC.Press("Block")
+	InputC.Release("Block")
+	InputC.SetEnabled(false)
+	InputC.SetEnabled(true)
+	check(not InputC.BlockHeld(), "a menu over the fight drops a toggled guard")
+	SettingsC.Apply({ BlockToggle = false })
+	InputC.Press("Block")
+	InputC.Release("Block")
+	check(not InputC.BlockHeld(), "BLOCK: HOLD again")
+	-- the ACCESS tab
+	local box = p1.PlayerGui.DuelMenu.Settings.Stage.Box
+	check(box:FindFirstChild("Tab_ACCESS") and box.Access:FindFirstChild("Btn_ReduceFlash") and box.Access:FindFirstChild("Btn_BlockToggle") and box.Access:FindFirstChild("Btn_LargeText") and box.Access:FindFirstChild("Btn_SafeColors"), "SETTINGS > ACCESS lists the switches")
+	click(box.Tab_ACCESS)
+	check(box.Access.Visible and not box.Audio.Visible, "the ACCESS tab opens")
+	local was = KitC.ReduceFlash
+	click(box.Access.Btn_ReduceFlash)
+	check(KitC.ReduceFlash ~= was and box.Access.Btn_ReduceFlash.Label.Text == (KitC.ReduceFlash and "ON" or "OFF"), "a switch flips and says so")
+	click(box.Access.Btn_OneHanded)
+	check(InputC.Key("Jump") == "W" and InputC.Key("Light") == "F" and InputC.Key("Block") == "LeftShift" and InputC.Key("Ultimate") == "Three", "ONE-HANDED KEYS: everything under the left hand")
+	local seen, dup = {}, false
+	for _, a in ipairs(DuelConfig.Controls.Order) do
+		dup = dup or seen[InputC.Key(a)] ~= nil
+		seen[InputC.Key(a)] = true
+	end
+	check(not dup, "the one-handed keys never share a key")
+	InputC.ResetBinds()
+	click(box.Tab_AUDIO)
+	-- P1 / P2 tags under the fighters
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	send(p1, "Train", 1, 2, "Easy", "PracticeHall")
+	E.__STEP(0.6)
+	local me, dummy = p1.Character, MM.Cpu(MM.Of(p1))
+	local sprite = me.HumanoidRootPart:FindFirstChild("Sprite")
+	local tag = sprite and sprite:FindFirstChild("Tag")
+	local slot = me:GetAttribute("Slot")
+	check(tag and tag.Text == "P" .. slot, "your fighter wears a P" .. tostring(slot) .. " tag (" .. tostring(tag and tag.Text) .. ")")
+	local dtag = dummy.HumanoidRootPart:FindFirstChild("Sprite") and dummy.HumanoidRootPart.Sprite:FindFirstChild("Tag")
+	check(dtag and dtag.Text == "CPU", "the partner's says CPU")
+	check(tag and tag.TextColor3 == DuelConfig.PlayerColors.Safe[slot], "COLOUR-SAFE: the tag takes the colour-safe pair")
+	SettingsC.Apply({ SafeColors = false, ReduceFlash = false })
+	E.__STEP(0.1)
+	check(tag and tag.TextColor3 == DuelConfig.PlayerColors.Standard[slot], "STANDARD colours otherwise")
+	Net.OnServerEvent:Fire(p1, "Leave")
+	E.__STEP(0.6)
+	errors("accessibility")
 end
 
 -- PURCHASES (master plan 10.7): one ProcessReceipt, never twice, never lost; passes with retries

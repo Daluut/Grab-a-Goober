@@ -24,6 +24,7 @@ local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
 local DEPTH = 0.6 -- studs in front of the stage (so the sprite draws over the floor)
 
 local FighterView = {}
@@ -343,7 +344,33 @@ function FighterView:Update(now, opponentX)
 		self.Gui.Size = UDim2.new(set.FrameW * SP * k, 0, set.FrameH * SP * k, 0)
 	end
 	self.Gui.StudsOffsetWorldSpace = Vector3.new(cx - pos.X + shudder, cy - pos.Y, DEPTH)
+	self:Tag()
 	return act or st.Name
+end
+
+-- who is who: "P1" / "P2" (or "CPU") under the feet in the player's colour. The words say it, so colour is
+-- never the only cue; Settings > ACCESS > PLAYER COLOURS swaps to a colour-safe pair
+function FighterView:Tag()
+	local m = self.Model
+	local slot = m:GetAttribute("Slot")
+	if not slot then
+		return
+	end
+	local tag = self.TagLabel
+	if not tag then
+		local set = self.Set
+		tag = Kit.text(self.Gui, {
+			Name = "Tag",
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(0.5, math.min(set.FootY / set.FrameH + 0.01, 0.97)),
+			Size = UDim2.fromScale(0.4, 0.07),
+			TextStrokeTransparency = 0,
+			TextStrokeColor3 = Color3.fromRGB(14, 13, 20),
+		})
+		self.TagLabel = tag
+	end
+	tag.Text = (m:GetAttribute("Partner") and "CPU") or ("P" .. slot)
+	tag.TextColor3 = Kit.playerColor(slot)
 end
 
 function FighterView:Destroy()
