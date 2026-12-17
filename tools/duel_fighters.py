@@ -38,7 +38,7 @@ PER_SHEET = 2
 SW, SH, SCOLS, SFOOT = 128, 128, 8, 127   # showcase: the drawings at their own size (no resampling = sharpest)
 SHOW_PICK = (0, 2, 4)        # which idle frames the showcase loops
 SHOW_FPS = 4
-CONTRAST, SATURATION = 1.2, 1.25
+CONTRAST, SATURATION = 1.15, 1.05  # softer: the earlier 1.2 / 1.25 read too loud
 
 # animation name -> (sheet row, first column, count, fps, loop, frames on the ground)
 ANIMS = {
