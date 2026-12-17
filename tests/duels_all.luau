@@ -1547,7 +1547,7 @@ return {
 	Fighters = {
 		{ -- 01_kaze
 			Sheet = 1, Start = 0, Count = 52,
-			Head = { X = 23, Y = 9, Size = 26 },
+			Head = { X = 24, Y = 9, Size = 26 },
 			Show = { Start = 0, Head = { X = 44, Y = 13, Size = 48 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -1567,7 +1567,7 @@ return {
 		},
 		{ -- 02_volt
 			Sheet = 1, Start = 104, Count = 52,
-			Head = { X = 22, Y = 9, Size = 26 },
+			Head = { X = 22, Y = 7, Size = 26 },
 			Show = { Start = 3, Head = { X = 40, Y = 10, Size = 49 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -1587,7 +1587,7 @@ return {
 		},
 		{ -- 03_ganto
 			Sheet = 2, Start = 0, Count = 52,
-			Head = { X = 21, Y = 8, Size = 26 },
+			Head = { X = 21, Y = 7, Size = 26 },
 			Show = { Start = 6, Head = { X = 41, Y = 17, Size = 46 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -1607,7 +1607,7 @@ return {
 		},
 		{ -- 04_odo
 			Sheet = 2, Start = 104, Count = 52,
-			Head = { X = 23, Y = 9, Size = 26 },
+			Head = { X = 24, Y = 7, Size = 26 },
 			Show = { Start = 9, Head = { X = 44, Y = 9, Size = 50 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -1647,7 +1647,7 @@ return {
 		},
 		{ -- 06_seiryu
 			Sheet = 3, Start = 104, Count = 52,
-			Head = { X = 19, Y = 8, Size = 26 },
+			Head = { X = 19, Y = 7, Size = 26 },
 			Show = { Start = 15, Head = { X = 36, Y = 10, Size = 49 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -1707,7 +1707,7 @@ return {
 		},
 		{ -- 09_hayate
 			Sheet = 5, Start = 0, Count = 52,
-			Head = { X = 27, Y = 8, Size = 26 },
+			Head = { X = 26, Y = 7, Size = 26 },
 			Show = { Start = 24, Head = { X = 52, Y = 18, Size = 46 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -1727,7 +1727,7 @@ return {
 		},
 		{ -- 10_lin
 			Sheet = 5, Start = 104, Count = 52,
-			Head = { X = 20, Y = 8, Size = 26 },
+			Head = { X = 20, Y = 7, Size = 26 },
 			Show = { Start = 27, Head = { X = 41, Y = 18, Size = 46 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -1747,7 +1747,7 @@ return {
 		},
 		{ -- 11_tink
 			Sheet = 6, Start = 0, Count = 52,
-			Head = { X = 21, Y = 9, Size = 26 },
+			Head = { X = 21, Y = 8, Size = 26 },
 			Show = { Start = 30, Head = { X = 38, Y = 11, Size = 49 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -1767,7 +1767,7 @@ return {
 		},
 		{ -- 12_aurel
 			Sheet = 6, Start = 104, Count = 52,
-			Head = { X = 22, Y = 9, Size = 26 },
+			Head = { X = 22, Y = 8, Size = 26 },
 			Show = { Start = 33, Head = { X = 42, Y = 16, Size = 47 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -1787,7 +1787,7 @@ return {
 		},
 		{ -- 13_pip
 			Sheet = 7, Start = 0, Count = 52,
-			Head = { X = 21, Y = 9, Size = 26 },
+			Head = { X = 21, Y = 8, Size = 26 },
 			Show = { Start = 36, Head = { X = 40, Y = 12, Size = 48 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -1847,7 +1847,7 @@ return {
 		},
 		{ -- 16_kage
 			Sheet = 8, Start = 104, Count = 52,
-			Head = { X = 21, Y = 8, Size = 26 },
+			Head = { X = 21, Y = 7, Size = 26 },
 			Show = { Start = 45, Head = { X = 40, Y = 15, Size = 47 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -1867,7 +1867,7 @@ return {
 		},
 		{ -- 17_vesper
 			Sheet = 9, Start = 0, Count = 52,
-			Head = { X = 20, Y = 8, Size = 26 },
+			Head = { X = 18, Y = 8, Size = 26 },
 			Show = { Start = 48, Head = { X = 36, Y = 11, Size = 49 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -2958,10 +2958,13 @@ return CameraRig
 	  left     roster grid of face portraits (DuelConfig.RosterSlots, RosterCols across). Drawn fighters are bright;
 	           empty slots show a lock until their fighter is drawn. The cursor tile brightens, its border
 	           pulses and a P1 marker sits on it.
-	  centre   the highlighted fighter, full body and large, in their idle stance with a rising aura in their
-	           colour over a stripe backdrop that changes to their colour. Switching fighters: the old one
-	           slides out and fades, the new one slides in, wipe bars cross and pixel sparks burst.
-	  right    name (revealed by a wipe), title, fighting style, a line about them.
+	  behind   the arena, dimmed, with a slanted slash band in the highlighted fighter's colour
+	  centre   the highlighted fighter, full body and large, on a spotlit stage: their name huge behind them,
+	           drifting speed lines, a glowing floor and corner brackets, all in their colour, plus a rising
+	           aura. Switching fighters: the old one slides out and fades, the new one slides in, wipe bars
+	           cross and pixel sparks burst.
+	  right    name (revealed by a wipe), title, fighting style, a line about them, and their real moves
+	           (damage, block, dodge numbers from DuelConfig.Combat).
 	Keys: arrows / WASD / d-pad move, Enter / Z / A confirm, Esc / Backspace / B back. Mouse: hover previews,
 	click confirms. Touch: tap previews, tap again confirms.
 	Confirm: tile flash, the fighter's jump-and-land intro, READY!, then the router enters the arena
@@ -2984,26 +2987,54 @@ function CharacterSelect.Build(router, stage)
 	local ROWS = math.ceil(slots / COLS)
 	local self = { Cursor = 1, Tiles = {}, Locked = false, Intent = "choose" }
 
-	-- HEADER
-	local head = Kit.make("Frame", { Name = "Header", BackgroundColor3 = C.Navy, Size = UDim2.fromScale(1, 0.1) }, stage)
-	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Blue, Position = UDim2.fromScale(0, 0.94), Size = UDim2.fromScale(1, 0.06) }, head)
-	Kit.text(head, { Name = "Title", Text = "SELECT YOUR FIGHTER", Position = UDim2.fromScale(0.3, 0.26), Size = UDim2.fromScale(0.4, 0.46) })
-	local badge = Kit.make("Frame", { Name = "P1Badge", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.03, 0.22), Size = UDim2.fromScale(0.06, 0.56) }, head)
+	-- BACKDROP: the arena dimmed, darker at the edges, and a slanted band in the fighter's colour
+	local dim = Kit.make("Frame", { Name = "Dim", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.35, Size = UDim2.fromScale(1, 1) }, stage)
+	Kit.make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(0.5, 0.75), NumberSequenceKeypoint.new(1, 0.1) }) }, dim)
+	self.Band = Kit.make("Frame", { Name = "Band", BackgroundColor3 = C.Red, BackgroundTransparency = 0.78, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.52, 0.5), Size = UDim2.fromScale(0.2, 1.6), Rotation = 14 }, stage)
+	self.BandEdge = Kit.make("Frame", { Name = "BandEdge", BackgroundColor3 = C.Red, BackgroundTransparency = 0.4, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.645, 0.5), Size = UDim2.fromScale(0.006, 1.6), Rotation = 14 }, stage)
+
+	-- HEADER: P1 badge, the title, a slanted accent underline and the mode you are picking for
+	local head = Kit.make("Frame", { Name = "Header", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.1, Size = UDim2.fromScale(1, 0.1) }, stage)
+	self.HeadRule = Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Red, BorderSizePixel = 0, Position = UDim2.fromScale(0, 0.92), Size = UDim2.fromScale(1, 0.08) }, head)
+	Kit.make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.7, 0.2), NumberSequenceKeypoint.new(1, 1) }) }, self.HeadRule)
+	local badge = Kit.make("Frame", { Name = "P1Badge", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.025, 0.2), Size = UDim2.fromScale(0.05, 0.58) }, head)
+	Kit.make("UIStroke", { Color = C.Paper, Thickness = 2 }, badge)
 	Kit.text(badge, { Text = "P1", Position = UDim2.fromScale(0.15, 0.15), Size = UDim2.fromScale(0.7, 0.7) })
+	Kit.text(head, { Name = "Title", Text = "SELECT YOUR FIGHTER", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.095, 0.27), Size = UDim2.fromScale(0.4, 0.44) })
+	self.Mode = Kit.text(head, { Name = "Mode", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.6, 0.32), Size = UDim2.fromScale(0.375, 0.34) })
 
 	-- CENTRE: showcase
 	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.375, 0.12), Size = UDim2.fromScale(0.3, 0.76) }, stage)
-	local back = Kit.make("Frame", { Name = "Backdrop", BackgroundColor3 = C.Plum, BackgroundTransparency = 0.3, Size = UDim2.fromScale(1, 1) }, show)
-	self.Stripes = {}
-	for i = 0, 5 do -- stepped diagonal stripes, hard edges
-		local s = Kit.make("Frame", { Name = "Stripe" .. i, BackgroundColor3 = C.Red, BackgroundTransparency = 0.6, Position = UDim2.fromScale(-0.2 + i * 0.25, 0), Size = UDim2.fromScale(0.08, 1) }, back)
-		table.insert(self.Stripes, s)
+	-- the stage: a spotlight in the fighter's colour fading to ink, their name huge behind them, speed lines
+	local back = Kit.make("Frame", { Name = "Backdrop", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.15, Size = UDim2.fromScale(1, 1) }, show)
+	self.Spot = Kit.make("Frame", { Name = "Spot", BackgroundColor3 = C.Red, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1) }, back)
+	self.SpotGrad = Kit.make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.95), NumberSequenceKeypoint.new(0.55, 0.7), NumberSequenceKeypoint.new(1, 0.35) }) }, self.Spot)
+	self.BigName = Kit.text(show, { Name = "BigName", Text = "", TextColor3 = C.Red, TextTransparency = 0.82, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromScale(1.5, 0.24), Rotation = -8, ZIndex = 1 })
+	self.Lines = {}
+	for i = 1, 7 do -- speed lines that drift upward, in pixel steps
+		local ln = Kit.make("Frame", { Name = "Line" .. i, BackgroundColor3 = C.Paper, BackgroundTransparency = 0.82, BorderSizePixel = 0, Size = UDim2.fromScale(0.012, 0.18 + (i % 3) * 0.06), ZIndex = 1 }, show)
+		table.insert(self.Lines, ln)
 	end
-	Kit.make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(0.2, 0.9) }, back)
 	self.Aura = Kit.aura(show, Roster[1].Accent, 26)
+	-- glowing floor disc under the feet, then the shadow
+	self.Floor = {}
+	for r = 0, 3 do
+		local w = 0.9 - r * 0.17
+		local f = Kit.make("Frame", { Name = "Floor" .. r, BackgroundColor3 = C.Red, BackgroundTransparency = 0.82 - r * 0.12, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.92), Size = UDim2.fromScale(w, 0.05 - r * 0.009), ZIndex = 2 }, show)
+		table.insert(self.Floor, f)
+	end
 	for r = 0, 2 do
-		local w = 0.62 - r * 0.15
-		Kit.make("Frame", { Name = "Shadow" .. r, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.3, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.905 + r * 0.012), Size = UDim2.fromScale(w, 0.014), ZIndex = 2 }, show)
+		local w = 0.5 - r * 0.12
+		Kit.make("Frame", { Name = "Shadow" .. r, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.905 + r * 0.01), Size = UDim2.fromScale(w, 0.012), ZIndex = 2 }, show)
+	end
+	-- corner brackets
+	self.Corners = {}
+	for i, c in ipairs({ { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }) do
+		local ax = Vector2.new(c[1], c[2])
+		local h = Kit.make("Frame", { Name = "CornerH" .. i, BackgroundColor3 = C.Red, BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(c[1], c[2]), Size = UDim2.fromScale(0.16, 0.012), ZIndex = 8 }, show)
+		local v = Kit.make("Frame", { Name = "CornerV" .. i, BackgroundColor3 = C.Red, BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(c[1], c[2]), Size = UDim2.fromScale(0.02, 0.09), ZIndex = 8 }, show)
+		table.insert(self.Corners, h)
+		table.insert(self.Corners, v)
 	end
 	self.Fighter = FighterArt.Sprite(show, 1, { Name = "Fighter", Position = UDim2.fromScale(0.5, 0.92), Size = UDim2.fromScale(1, 0.9), ZIndex = 3 }, nil, false)
 	self.Ghost = FighterArt.Sprite(show, 1, { Name = "Ghost", Position = UDim2.fromScale(0.5, 0.92), Size = UDim2.fromScale(1, 0.9), ZIndex = 3, Visible = false }, nil, false)
@@ -3033,10 +3064,11 @@ function CharacterSelect.Build(router, stage)
 			Size = UDim2.fromScale(1 / COLS - 0.024, 1 / ROWS - 0.024),
 		}, grid)
 		local edge = Kit.make("UIStroke", { Name = "Edge", Color = C.Ink, Thickness = 3 }, tile)
-		local t = { Tile = tile, Edge = edge, Open = Roster[n] ~= nil }
+		Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(120, 115, 140)) }, tile)
+		local t = { Tile = tile, Edge = edge, Open = Roster[n] ~= nil, Scale = Kit.make("UIScale", { Scale = 1 }, tile) }
 		if t.Open then
-			t.Face = FighterArt.Sprite(tile, n, { Name = "Face", Size = UDim2.fromScale(1, 1), ImageColor3 = Color3.fromRGB(185, 180, 200) }, "face", false)
-			Kit.make("Frame", { Name = "Accent", BackgroundColor3 = Roster[n].Accent, Position = UDim2.fromScale(0, 0.9), Size = UDim2.fromScale(1, 0.1), ZIndex = 2 }, tile)
+			t.Face = FighterArt.Sprite(tile, n, { Name = "Face", Size = UDim2.fromScale(1, 1), ImageColor3 = Color3.fromRGB(150, 145, 170) }, "face", false)
+			Kit.make("Frame", { Name = "Accent", BackgroundColor3 = Roster[n].Accent, BorderSizePixel = 0, Position = UDim2.fromScale(0, 0.93), Size = UDim2.fromScale(1, 0.07), ZIndex = 2 }, tile)
 		else
 			tile.BackgroundColor3 = C.Navy
 			Kit.icon(tile, "Lock", C.Plum, { Name = "Lock", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.42, 0.42) })
@@ -3068,7 +3100,7 @@ function CharacterSelect.Build(router, stage)
 	Kit.text(stage, { Name = "Hint", Text = "ARROWS MOVE   ENTER PICK   ESC BACK", TextColor3 = C.Dim, Position = UDim2.fromScale(0.025, 0.84), Size = UDim2.fromScale(0.33, 0.025) })
 
 	-- RIGHT: information panel
-	local info = Kit.panel(stage, { Name = "Info", Position = UDim2.fromScale(0.695, 0.16), Size = UDim2.fromScale(0.28, 0.62), ClipsDescendants = true })
+	local info = Kit.panel(stage, { Name = "Info", Position = UDim2.fromScale(0.695, 0.15), Size = UDim2.fromScale(0.28, 0.7), ClipsDescendants = true })
 	local nameClip = Kit.make("Frame", { Name = "NameClip", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.06, 0.07), Size = UDim2.fromScale(0.88, 0.14) }, info)
 	self.NameClip = nameClip
 	self.Name = Kit.text(nameClip, { Name = "FighterName", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1 / 0.88 * 0.88, 0, 1, 0) })
@@ -3077,9 +3109,26 @@ function CharacterSelect.Build(router, stage)
 	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.06, 0.34), Size = UDim2.fromScale(0.88, 0.012) }, info)
 	Kit.text(info, { Name = "StyleKey", Text = "STYLE", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.39), Size = UDim2.fromScale(0.4, 0.045) })
 	self.Style = Kit.text(info, { Name = "FighterStyle", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.45), Size = UDim2.fromScale(0.88, 0.05) })
-	self.Bio = Kit.text(info, { Name = "FighterBio", Text = "", TextColor3 = C.Paper, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromScale(0.06, 0.56), Size = UDim2.fromScale(0.88, 0.2) })
+	self.Bio = Kit.text(info, { Name = "FighterBio", Text = "", TextColor3 = C.Paper, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromScale(0.06, 0.53), Size = UDim2.fromScale(0.88, 0.17) })
 	Kit.make("UITextSizeConstraint", { MaxTextSize = 16 }, self.Bio)
-	Kit.text(info, { Name = "StatsNote", Text = "STATS ARRIVE WITH COMBAT (PHASE B)", TextColor3 = C.Dim, TextWrapped = true, Position = UDim2.fromScale(0.06, 0.85), Size = UDim2.fromScale(0.88, 0.08) })
+	self.InfoEdge = Kit.make("Frame", { Name = "AccentEdge", BackgroundColor3 = C.Red, BorderSizePixel = 0, Size = UDim2.fromScale(0.018, 1) }, info)
+	-- MOVES: the real numbers every fighter fights with (fighters get their own in a later update)
+	local CB = DuelConfig.Combat
+	Kit.make("Frame", { Name = "Rule2", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.06, 0.73), Size = UDim2.fromScale(0.88, 0.008) }, info)
+	Kit.text(info, { Name = "MovesKey", Text = "MOVES", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.76), Size = UDim2.fromScale(0.4, 0.04) })
+	local moves = {
+		{ "J", "ATTACK", CB.Attack.Damage .. " DMG" },
+		{ "K", "BLOCK", "TAKE " .. math.floor(CB.Block.Chip * 100 + 0.5) .. "%" },
+		{ "L", "DODGE", "DASH + I-FRAMES" },
+	}
+	for i, m in ipairs(moves) do
+		local y = 0.815 + (i - 1) * 0.055
+		local key = Kit.make("Frame", { Name = "Key" .. m[2], BackgroundColor3 = C.Coal, Position = UDim2.fromScale(0.06, y), Size = UDim2.fromScale(0.08, 0.045) }, info)
+		Kit.make("UIStroke", { Color = C.Paper, Thickness = 1 }, key)
+		Kit.text(key, { Text = m[1], Position = UDim2.fromScale(0.15, 0.15), Size = UDim2.fromScale(0.7, 0.7) })
+		Kit.text(info, { Name = "Move" .. m[2], Text = m[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.18, y + 0.008), Size = UDim2.fromScale(0.36, 0.03) })
+		Kit.text(info, { Name = "Value" .. m[2], Text = m[3], TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.5, y + 0.008), Size = UDim2.fromScale(0.44, 0.03) })
+	end
 	self.Info = info
 
 	-- BOTTOM: buttons
@@ -3118,9 +3167,20 @@ function CharacterSelect.Build(router, stage)
 		local r = Roster[n]
 		local accent = r and r.Accent or C.Dim
 		self.Aura:SetColor(accent)
-		for _, s in ipairs(self.Stripes) do
-			s.BackgroundColor3 = accent
+		for _, o in ipairs({ self.Spot, self.Band, self.BandEdge, self.HeadRule, self.InfoEdge, self.BigName }) do
+			if o:IsA("TextLabel") then
+				o.TextColor3 = accent
+			else
+				o.BackgroundColor3 = accent
+			end
 		end
+		for _, o in ipairs(self.Floor) do
+			o.BackgroundColor3 = accent
+		end
+		for _, o in ipairs(self.Corners) do
+			o.BackgroundColor3 = accent
+		end
+		self.BigName.Text = r and r.Name or "???"
 		-- info panel
 		self.Name.Text = r and r.Name or "???"
 		self.Name.TextColor3 = accent
@@ -3181,8 +3241,16 @@ function CharacterSelect.Build(router, stage)
 			local on = i == n
 			t.Marker.Visible = on
 			t.Edge.Color = on and (Roster[i] and Roster[i].Accent or C.Dim) or C.Ink
+			t.Tile.ZIndex = on and 3 or 1
 			if t.Face then
-				t.Face.Label.ImageColor3 = on and Color3.new(1, 1, 1) or Color3.fromRGB(185, 180, 200)
+				t.Face.Label.ImageColor3 = on and Color3.new(1, 1, 1) or Color3.fromRGB(150, 145, 170)
+			end
+			local target = on and 1.1 or 1
+			if t.Scale.Scale ~= target then
+				local from = t.Scale.Scale
+				Kit.anim(0.12, function(k)
+					t.Scale.Scale = from + (target - from) * k
+				end)
 			end
 		end
 		if changed then
@@ -3245,6 +3313,7 @@ function CharacterSelect.Build(router, stage)
 
 	function self:OnShow(intent)
 		self.Intent = intent or "choose"
+		self.Mode.Text = ({ fight = "MODE: FIGHT", train = "MODE: TRAINING VS CPU", choose = "CHOOSE YOUR MAIN" })[self.Intent] or ""
 		self.Locked = false
 		self.Ready.Visible = false
 		self.Shown = false
@@ -3278,9 +3347,14 @@ function CharacterSelect.Build(router, stage)
 		if t and not self.Locked then
 			t.Edge.Thickness = (math.floor(now * 4) % 2 == 0) and 4 or 6
 		end
-		for i, s in ipairs(self.Stripes) do -- stripes drift slowly, in pixel steps
-			local x = ((-0.2 + i * 0.25 + now * 0.03) % 1.5) - 0.25
-			s.Position = UDim2.fromScale(math.floor(x * 60) / 60, 0)
+		for i, ln in ipairs(self.Lines) do -- speed lines rise, in pixel steps
+			local y = 1.1 - ((now * (0.35 + (i % 3) * 0.12) + i * 0.37) % 1.4)
+			ln.Position = UDim2.fromScale((i * 0.137) % 0.95 + 0.02, math.floor(y * 60) / 60)
+		end
+		-- the floor glow breathes in two steps
+		local glow = (math.floor(now * 2) % 2) * 0.06
+		for r, f in ipairs(self.Floor) do
+			f.BackgroundTransparency = 0.82 - (r - 1) * 0.12 - glow
 		end
 	end
 
@@ -5372,6 +5446,10 @@ E.__STEP(0.4)
 check(not ss.Showcase.Ghost.Visible and ss.Showcase.Fighter.ImageTransparency == 0, "transition finishes quickly")
 check(ss.Info.NameClip.FighterName.Text == DuelConfig.Roster[2].Name and ss.Info.FighterStyle.Text == DuelConfig.Roster[2].Style, "info panel follows the cursor")
 check(ss.Info.NameClip.Size.X.Scale > 0.8, "name wipes into view")
+check(ss.Showcase.BigName.Text == DuelConfig.Roster[2].Name and ss.Band.BackgroundColor3 == DuelConfig.Roster[2].Accent, "stage takes the fighter's name and colour")
+check(ss.Info.ValueATTACK.Text == DuelConfig.Combat.Attack.Damage .. " DMG" and ss.Info:FindFirstChild("StatsNote") == nil, "info panel shows the real move numbers")
+check(ss.Grid.Tile2.UIScale.Scale > 1.05 and ss.Grid.Tile1.UIScale.Scale < 1.01, "the highlighted tile pops forward")
+check(ss.Header.Mode.Text == "CHOOSE YOUR MAIN", "header says what you are picking for")
 sel:OnKey(E.Enum.KeyCode.Down)
 E.__STEP(0.05)
 check(sel.Cursor == 8, "down moves a row (6 columns)")

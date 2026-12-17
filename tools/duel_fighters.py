@@ -21,7 +21,8 @@ import math
 import os
 import sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
+from scipy import ndimage
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sheet_cut import cells, bbox  # noqa: E402
@@ -37,7 +38,7 @@ PER_SHEET = 2
 SW, SH, SCOLS, SFOOT = 128, 128, 8, 127   # showcase: the drawings at their own size (no resampling = sharpest)
 SHOW_PICK = (0, 2, 4)        # which idle frames the showcase loops
 SHOW_FPS = 4
-CONTRAST, SATURATION = 1.18, 1.15
+CONTRAST, SATURATION = 1.2, 1.25
 
 # animation name -> (sheet row, first column, count, fps, loop, frames on the ground)
 ANIMS = {
@@ -57,27 +58,36 @@ ANIMS = {
 IMPACT = {"attack": 3}  # the frame (1-based) where the hit lands
 
 
-def scale_rgba(cell, s):
-	"""premultiplied box-filter scale of a 128 x 128 cut-out, hard alpha edge"""
-	a = cell.astype(float)
-	al = a[..., 3:4] / 255
-	pre = np.concatenate([a[..., :3] * al, al * 255], 2).astype(np.uint8)
+def scale_rgba(cell, s, sharpen=130):
+	"""8-bit look: bleed the colours past the edge (so filtering adds no fringe), sharpen, box-shrink,
+	then push contrast and colour. Alpha is shrunk on its own and made hard."""
+	m0 = cell[..., 3] > 0
+	idx = ndimage.distance_transform_edt(~m0, return_distances=False, return_indices=True)
+	rgb = cell[..., :3][idx[0], idx[1]]
 	n = max(1, round(cell.shape[0] * s))
-	small = np.clip(np.asarray(Image.fromarray(pre, "RGBA").resize((n, n), Image.LANCZOS)).astype(float), 0, 255)
-	alpha = small[..., 3] / 255
-	rgb = np.where(alpha[..., None] > 0, small[..., :3] / np.maximum(alpha[..., None], 1e-3), 0)
-	out = np.zeros((n, n, 4), np.uint8)
-	# punchier: more contrast and colour, so the small sprites read clearly against the night arena
+	im = Image.fromarray(np.ascontiguousarray(rgb))
+	if sharpen:
+		im = im.filter(ImageFilter.UnsharpMask(2, sharpen, 0))
+	if n != cell.shape[0]:
+		im = im.resize((n, n), Image.BOX)
+	rgb = np.asarray(im).astype(float)
+	alpha = np.asarray(Image.fromarray((m0 * 255).astype(np.uint8)).resize((n, n), Image.BOX)).astype(float) / 255
 	grey = rgb.mean(2, keepdims=True)
 	rgb = grey + (rgb - grey) * SATURATION
 	rgb = (rgb - 118) * CONTRAST + 118
+	out = np.zeros((n, n, 4), np.uint8)
 	out[..., :3] = np.clip(rgb, 0, 255)
-	out[..., 3] = (alpha > 0.5) * 255
+	out[..., 3] = (alpha > 0.45) * 255
+	out[out[..., 3] == 0, :3] = 0
 	return out
 
 
+OUTLINE = (20, 13, 28)
+
+
 def palettize(frames, colors):
-	"""one palette for all of a fighter's frames, then a dark outline on light edge pixels"""
+	"""one small palette for all of a fighter's frames (no shading flicker, flat 8-bit colour), then a solid
+	1-pixel dark outline around the silhouette"""
 	strip = np.concatenate([f[..., :3][f[..., 3] > 0] for f in frames if f[..., 3].any()])[None]
 	pal = Image.fromarray(strip.astype(np.uint8), "RGB").quantize(colors, method=Image.MEDIANCUT, dither=Image.NONE)
 	out = []
@@ -86,9 +96,8 @@ def palettize(frames, colors):
 		g = f.copy()
 		g[..., :3] = q
 		m = g[..., 3] > 0
-		inner = np.roll(m, 1, 0) & np.roll(m, -1, 0) & np.roll(m, 1, 1) & np.roll(m, -1, 1)
-		edge = m & ~inner & (g[..., :3].astype(float).mean(2) > 70)
-		g[edge, :3] = (g[edge, :3] * 0.35).astype(np.uint8)
+		edge = m & ~ndimage.binary_erosion(m)
+		g[edge, :3] = OUTLINE
 		g[~m] = 0
 		out.append(g)
 	return out
@@ -142,16 +151,16 @@ def build(path):
 			snap = ground == "all" or k in ground
 			a = head_x(sc) if name == "idle" else ax * s  # idle: lock the head so the stance never drifts
 			raw.append(place(sc, a, base * s, FW, FH, FOOT, snap))
-	frames = palettize(raw, 40)
+	frames = palettize(raw, 20)
 	anims, i = {}, 0
 	for name, (r, c0, n, fps, loop, ground) in ANIMS.items():
 		anims[name] = (fps, loop, list(range(i + 1, i + n + 1)))
 		i += n
 	show = []
 	for k in SHOW_PICK:
-		sc = scale_rgba(idle[k], 1)
+		sc = scale_rgba(idle[k], 1, sharpen=70)
 		show.append(place(sc, head_x(sc), base, SW, SH, SFOOT, True))
-	show = palettize(show, 96)
+	show = palettize(show, 40)
 	return [Image.fromarray(f, "RGBA") for f in frames], anims, [Image.fromarray(f, "RGBA") for f in show]
 
 

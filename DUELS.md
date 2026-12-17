@@ -57,3 +57,4 @@ progression, extra arenas or menus until this mode is finished.
 | A+ | Fixes: fighters face the way they move (turn to the opponent when still), feet planted, sharper native-size showcase art, more contrast, clean cut-outs |
 | B | Combat: attack / block / dodge / damage / knockback / K.O., all decided by the server; health HUD; TRAINING with a CPU partner (470 checks) |
 | B+ | Home screen: an exhibition bout behind the menu (MenuFight): two random fighters walk in, trade attacks, block, dodge, hit sparks, knockback finish, victory / defeat; the next bout stars your picked fighter |
+| B+ | 8-bit sprite pass (sharpened, 20-colour palette per fighter, solid outline, more contrast); character select redesigned as a versus screen (colour slash, spotlit stage with giant name, speed lines, floor glow, corner brackets, popping tiles, real move numbers) |

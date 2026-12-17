@@ -15,7 +15,7 @@ return {
 	Fighters = {
 		{ -- 01_kaze
 			Sheet = 1, Start = 0, Count = 52,
-			Head = { X = 23, Y = 9, Size = 26 },
+			Head = { X = 24, Y = 9, Size = 26 },
 			Show = { Start = 0, Head = { X = 44, Y = 13, Size = 48 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -35,7 +35,7 @@ return {
 		},
 		{ -- 02_volt
 			Sheet = 1, Start = 104, Count = 52,
-			Head = { X = 22, Y = 9, Size = 26 },
+			Head = { X = 22, Y = 7, Size = 26 },
 			Show = { Start = 3, Head = { X = 40, Y = 10, Size = 49 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -55,7 +55,7 @@ return {
 		},
 		{ -- 03_ganto
 			Sheet = 2, Start = 0, Count = 52,
-			Head = { X = 21, Y = 8, Size = 26 },
+			Head = { X = 21, Y = 7, Size = 26 },
 			Show = { Start = 6, Head = { X = 41, Y = 17, Size = 46 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -75,7 +75,7 @@ return {
 		},
 		{ -- 04_odo
 			Sheet = 2, Start = 104, Count = 52,
-			Head = { X = 23, Y = 9, Size = 26 },
+			Head = { X = 24, Y = 7, Size = 26 },
 			Show = { Start = 9, Head = { X = 44, Y = 9, Size = 50 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -115,7 +115,7 @@ return {
 		},
 		{ -- 06_seiryu
 			Sheet = 3, Start = 104, Count = 52,
-			Head = { X = 19, Y = 8, Size = 26 },
+			Head = { X = 19, Y = 7, Size = 26 },
 			Show = { Start = 15, Head = { X = 36, Y = 10, Size = 49 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -175,7 +175,7 @@ return {
 		},
 		{ -- 09_hayate
 			Sheet = 5, Start = 0, Count = 52,
-			Head = { X = 27, Y = 8, Size = 26 },
+			Head = { X = 26, Y = 7, Size = 26 },
 			Show = { Start = 24, Head = { X = 52, Y = 18, Size = 46 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -195,7 +195,7 @@ return {
 		},
 		{ -- 10_lin
 			Sheet = 5, Start = 104, Count = 52,
-			Head = { X = 20, Y = 8, Size = 26 },
+			Head = { X = 20, Y = 7, Size = 26 },
 			Show = { Start = 27, Head = { X = 41, Y = 18, Size = 46 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -215,7 +215,7 @@ return {
 		},
 		{ -- 11_tink
 			Sheet = 6, Start = 0, Count = 52,
-			Head = { X = 21, Y = 9, Size = 26 },
+			Head = { X = 21, Y = 8, Size = 26 },
 			Show = { Start = 30, Head = { X = 38, Y = 11, Size = 49 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -235,7 +235,7 @@ return {
 		},
 		{ -- 12_aurel
 			Sheet = 6, Start = 104, Count = 52,
-			Head = { X = 22, Y = 9, Size = 26 },
+			Head = { X = 22, Y = 8, Size = 26 },
 			Show = { Start = 33, Head = { X = 42, Y = 16, Size = 47 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -255,7 +255,7 @@ return {
 		},
 		{ -- 13_pip
 			Sheet = 7, Start = 0, Count = 52,
-			Head = { X = 21, Y = 9, Size = 26 },
+			Head = { X = 21, Y = 8, Size = 26 },
 			Show = { Start = 36, Head = { X = 40, Y = 12, Size = 48 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -315,7 +315,7 @@ return {
 		},
 		{ -- 16_kage
 			Sheet = 8, Start = 104, Count = 52,
-			Head = { X = 21, Y = 8, Size = 26 },
+			Head = { X = 21, Y = 7, Size = 26 },
 			Show = { Start = 45, Head = { X = 40, Y = 15, Size = 47 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
@@ -335,7 +335,7 @@ return {
 		},
 		{ -- 17_vesper
 			Sheet = 9, Start = 0, Count = 52,
-			Head = { X = 20, Y = 8, Size = 26 },
+			Head = { X = 18, Y = 8, Size = 26 },
 			Show = { Start = 48, Head = { X = 36, Y = 11, Size = 49 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
