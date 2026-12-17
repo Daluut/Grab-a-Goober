@@ -11,7 +11,7 @@
 	  "Tutorial" n, "TutorialDone"   the tutorial (its reward needs real time and real hits, checked here)
 	  "Leave"             back to the home menu (the instance closes when its last player leaves)
 	  Combat: "Attack" face, "Heavy" face, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir
-	  Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset"
+	  Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset", "TrainingOption" name, on
 	  "Rematch" (results screen), shop "Buy" id / "Equip" id, "GetProfile", "SaveSettings" t
 	Server -> client "Busy": every instance is in use (a private mode could not start).
 	Results pay coins through Profile.Reward with the match length and the opponent (anti-farming).
@@ -306,7 +306,7 @@ end
 -- TRAINING only: what the CPU partner does ("fight" | "stand" | "block" | "jump" | "swing"), its level, a reset
 function Handlers.PartnerMode(player, mode)
 	local m, inst = myCpu(player)
-	mode = V.Str(mode, 10)
+	mode = V.Str(mode, 12)
 	if m and mode and inst.Kind ~= "cpu" and inst.Kind ~= "arcade" then
 		Sparring.SetMode(m, mode)
 	end
@@ -323,6 +323,17 @@ end
 function Handlers.SaveSettings(player, t)
 	if type(t) == "table" then
 		Settings.Save(player, t)
+	end
+end
+
+-- TRAINING options on your own body: "InfiniteMeter" true/false (the meter stays full)
+local TRAINING_OPTIONS = { InfiniteMeter = "InfMeter" }
+function Handlers.TrainingOption(player, name, on)
+	local inst = MatchManager.Of(player)
+	local attr = type(name) == "string" and TRAINING_OPTIONS[name]
+	local m = myBody(player)
+	if attr and type(on) == "boolean" and m and inst and inst.Kind == "training" then
+		m:SetAttribute(attr, on or nil)
 	end
 end
 

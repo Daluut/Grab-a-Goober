@@ -13,6 +13,8 @@
 	  fight  plays normally        stand  a dummy that just stands there
 	  block  stands and blocks everything        jump  keeps jumping (practise anti-airs and air combos)
 	  swing  stands its ground and throws a slow light attack every so often (practise blocking and dodging)
+	  guardafter   stands; once a hit lands it blocks the rest of your string (practise resets and throws)
+	  guardrandom  stands; blocks about half of your attacks, decided per attack (practise hit-confirms)
 
 	Sparring.Step(model, opponent, dt)   every Heartbeat while it is in the arena
 	Sparring.SetMode(model, mode)   Sparring.SetLevel(model, "Easy" | "Normal" | "Hard")   Sparring.Free(model)
@@ -25,7 +27,8 @@ local Combat = require(script.Parent:WaitForChild("Combat"))
 local Sparring = {}
 local brain = {}
 local rng = Random.new()
-local MODES = { fight = true, stand = true, block = true, jump = true, swing = true }
+local MODES = { fight = true, stand = true, block = true, jump = true, swing = true, guardafter = true, guardrandom = true }
+Sparring.RandomGuard = 0.5
 
 local function getBrain(model)
 	local b = brain[model]
@@ -106,6 +109,9 @@ function Sparring.Step(model, opponent, dt)
 			end
 		end
 	end
+	if act == "hurt" then
+		b.HurtAt = now -- (seen even while knocked back: BLOCK AFTER HIT keys off it)
+	end
 	if push then
 		drive(push)
 		return
@@ -156,6 +162,31 @@ function Sparring.Step(model, opponent, dt)
 		hum:Move(Vector3.zero, false)
 		if act ~= "block" and not Combat.Busy(model) then
 			Combat.Block(model, true)
+		end
+		return
+	elseif b.Mode == "guardafter" or b.Mode == "guardrandom" then
+		hum:Move(Vector3.zero, false)
+		local oAt = opponent:GetAttribute("ActionAt") or 0
+		if b.Mode == "guardafter" then
+			if b.HurtAt and now - b.HurtAt < 0.9 then
+				b.GuardUntil = math.max(b.GuardUntil or 0, b.HurtAt + 0.9) -- block from the moment the hitstun ends
+			end
+			if act == "block" and oAct == "attack" then
+				b.GuardUntil = math.max(b.GuardUntil or 0, now + 0.5) -- hold it through the string
+			end
+		elseif oAct == "attack" and b.GuardFor ~= oAt then
+			b.GuardFor = oAt -- one roll per attack
+			if rng:NextNumber() < Sparring.RandomGuard then
+				local m = Moves.Get(opponent:GetAttribute("Move") or "")
+				b.GuardUntil = now + (m and DuelConfig.MoveTime(m) or 0.4) + 0.2
+			end
+		end
+		local want = now < (b.GuardUntil or 0)
+		if want and act ~= "block" and not Combat.Busy(model) then
+			model:SetAttribute("Face", face)
+			Combat.Block(model, true)
+		elseif not want and act == "block" then
+			Combat.Block(model, false)
 		end
 		return
 	elseif b.Mode == "swing" then

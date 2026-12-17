@@ -20,6 +20,7 @@ local ArenaView = require(script.Parent:WaitForChild("ArenaView"))
 local FighterView = require(script.Parent:WaitForChild("FighterView"))
 local Menu = require(script.Parent:WaitForChild("Menu"))
 local CombatHud = require(script.Parent:WaitForChild("CombatHud"))
+local TrainingPanel = require(script.Parent:WaitForChild("TrainingPanel"))
 local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
@@ -427,6 +428,7 @@ RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, fu
 	local now = os.clock()
 	local dt = now - lastView
 	CombatHud.Step(now, dt)
+	TrainingPanel.Step(now)
 	TouchControls.Step(player.Character, now)
 	lastView = now
 	syncViews(now)

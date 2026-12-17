@@ -7,7 +7,8 @@
 	  Progress   ProgressScreen: level, daily / weekly missions (REROLL), login gifts, mastery
 	  Waiting    both places taken: you are in line (CANCEL leaves it)
 	  Game       in the arena: the fight HUD; the pause button (or the Pause key) opens the PAUSE menu over it
-	             (RESUME, RESET POSITIONS / CPU MODE / CPU LEVEL in training, CONTROLS, QUIT TO MENU)
+	             (RESUME, RESET POSITIONS / CPU MODE / CPU LEVEL / INFINITE METER / TRAINING DATA / HITBOXES in training,
+	             CONTROLS, QUIT TO MENU)
 	Screens change behind a pixel wipe (bars sweep across, the screen swaps under them, they sweep off).
 	While a menu is up the camera pans slowly so the arena layers slide past each other (parallax).
 	The server decides who fights: the client only sends Net "Pick" n / "Leave" and follows "Queued" / "Entered"
@@ -32,6 +33,7 @@ local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
+local TrainingPanel = require(script.Parent:WaitForChild("TrainingPanel"))
 local DuelMusic = require(script.Parent:WaitForChild("DuelMusic"))
 local ShopScreen = require(script.Parent:WaitForChild("ShopScreen"))
 local MapSelect = require(script.Parent:WaitForChild("MapSelect"))
@@ -170,6 +172,7 @@ end
 local function buildGame()
 	hud = Kit.make("ScreenGui", { Name = "DuelHud", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 5, Enabled = false }, player:WaitForChild("PlayerGui"))
 	CombatHud.Build(hud)
+	TrainingPanel.Build(hud)
 	TouchControls.Build(hud)
 	Fx.Init(hud)
 	MatchScreens.Build(hud, Menu, net)
@@ -206,7 +209,10 @@ local function buildGame()
 		table.insert(rows, { B = b, Only = only })
 		return b
 	end
-	local modes, modeI = { "fight", "stand", "block", "jump" }, 1
+	local modes, modeI = DuelConfig.Ai.Modes, 1
+	local function modeName(m)
+		return "CPU: " .. (DuelConfig.Ai.ModeNames[m] or string.upper(m))
+	end
 	local levels, levelI = DuelConfig.Ai.Order, table.find(DuelConfig.Ai.Order, DuelConfig.Ai.Default) or 2
 	row("RESUME", function()
 		Menu.Pause(false)
@@ -223,16 +229,31 @@ local function buildGame()
 		net:FireServer("Reset")
 		Menu.Pause(false)
 	end, "training")
-	row("CPU: FIGHT", function(b)
+	row(modeName(modes[1]), function(b)
 		modeI = modeI % #modes + 1
-		b.Label.Text = "CPU: " .. string.upper(modes[modeI])
+		b.Label.Text = modeName(modes[modeI])
 		net:FireServer("PartnerMode", modes[modeI])
-	end, "partner")
+	end, "partner").Name = "Btn_CPUMODE"
 	row("CPU LEVEL: " .. string.upper(levels[levelI]), function(b)
 		levelI = levelI % #levels + 1
 		b.Label.Text = "CPU LEVEL: " .. string.upper(levels[levelI])
 		net:FireServer("PartnerLevel", levels[levelI])
 	end, "partner")
+	-- training tools: the meter (the server's), the read-outs and the hitboxes (this machine's view)
+	local infinite = false
+	row("INFINITE METER: OFF", function(b)
+		infinite = not infinite
+		b.Label.Text = "INFINITE METER: " .. (infinite and "ON" or "OFF")
+		net:FireServer("TrainingOption", "InfiniteMeter", infinite)
+	end, "partner").Name = "Btn_INFINITEMETER"
+	row("TRAINING DATA: ON", function(b)
+		TrainingPanel.Data = not TrainingPanel.Data
+		b.Label.Text = "TRAINING DATA: " .. (TrainingPanel.Data and "ON" or "OFF")
+	end, "partner").Name = "Btn_TRAININGDATA"
+	row("HITBOXES: OFF", function(b)
+		TrainingPanel.Hitboxes = not TrainingPanel.Hitboxes
+		b.Label.Text = "HITBOXES: " .. (TrainingPanel.Hitboxes and "ON" or "OFF")
+	end, "partner").Name = "Btn_HITBOXES"
 	row("CONTROLS", function()
 		Menu.ReturnTo = "Game"
 		Menu.Pause(false, true)
@@ -249,7 +270,7 @@ local function buildGame()
 	Menu.PauseVeil = veil
 	function Menu.LayoutPause(training)
 		local tut = Tutorial.Active
-		local y = 0.19
+		local shown = {}
 		for _, r in ipairs(rows) do
 			local show = r.Only == nil or (r.Only == "tutorial" and tut) or (r.Only == "training" and training)
 				or (r.Only == "partner" and training and not tut)
@@ -257,10 +278,15 @@ local function buildGame()
 				show = false
 			end
 			r.B.Visible = show
-			if r.B.Visible then
-				r.B.Position = UDim2.fromScale(0.5, y)
-				y += 0.105
+			if show then
+				table.insert(shown, r.B)
 			end
+		end
+		-- the column fits the box however many rows show (TRAINING has the most)
+		local step = math.min(0.105, 0.78 / math.max(#shown, 1))
+		for i, b in ipairs(shown) do
+			b.Position = UDim2.fromScale(0.5, 0.19 + (i - 1) * step)
+			b.Size = UDim2.fromScale(0.84, math.min(0.095, step * 0.9))
 		end
 	end
 	return hud

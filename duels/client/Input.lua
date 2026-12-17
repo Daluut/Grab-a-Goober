@@ -10,6 +10,7 @@
 	Input.TakeJump / TakeAttack / TakeDodge (window), Input.JumpHeld(), Input.BlockHeld()   short forms
 	Input.Press(action) / Input.Release(action)   push presses in (touch buttons, tests)
 	Input.SetEnabled(on)   off while a menu covers the fight: every key lets go, presses are ignored
+	Input.History() -> { { Action, At }, ... } the last presses, oldest first (TRAINING's input display)
 	Binding: Input.Key(action) / Input.Pad(action) -> key name   Input.Label(action) -> "J", "SPACE", "LSHIFT"
 	  Input.SetKey(action, keyName, force) -> ok, conflictAction   (refuses a key another action uses, unless force:
 	  then the two swap)   Input.ResetBinds()   Input.Binds() -> { Keys, Pad }   Input.LoadBinds(t)
@@ -34,6 +35,8 @@ local changed = {}
 local lastTap = { Left = -math.huge, Right = -math.huge }
 local running = false
 local ALIAS = { Attack = "Light" } -- older names
+local history = {}
+local HISTORY = 12
 
 local function rebuild()
 	byKey = {}
@@ -64,6 +67,10 @@ function Input.Press(action)
 	if not held[action] then
 		local now = os.clock()
 		pressedAt[action] = now
+		table.insert(history, { Action = action, At = now })
+		if #history > HISTORY then
+			table.remove(history, 1)
+		end
 		if action == "Left" or action == "Right" then
 			running = now - lastTap[action] <= DuelConfig.Combat.RunTap
 			lastTap[action] = now
@@ -91,6 +98,10 @@ function Input.SetEnabled(on)
 		end
 		running = false
 	end
+end
+
+function Input.History()
+	return history
 end
 
 function Input.Enabled()

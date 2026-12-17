@@ -735,6 +735,10 @@ function Combat.Step(dt)
 				model:SetAttribute("Combo", 0)
 				model:SetAttribute("ComboDamage", 0)
 			end
+			-- TRAINING option: the meter never runs out
+			if training and model:GetAttribute("InfMeter") and (model:GetAttribute("Meter") or 0) < C.MeterMax then
+				model:SetAttribute("Meter", C.MeterMax)
+			end
 			-- TRAINING: after a quiet moment, full health and a full meter, so you can keep practising
 			if training and alive(model) and now - s.Quiet > C.TrainingRefill then
 				if (model:GetAttribute("Health") or 0) < C.MaxHealth then

@@ -1946,6 +1946,9 @@ DuelConfig.Ui = {
 DuelConfig.Ai = {
 	Default = "Normal",
 	Order = { "Easy", "Normal", "Hard" },
+	-- TRAINING: what the partner does (the pause menu cycles through these in this order)
+	Modes = { "fight", "stand", "block", "guardafter", "guardrandom", "jump" },
+	ModeNames = { fight = "FIGHT", stand = "STAND", block = "BLOCK ALL", guardafter = "BLOCK AFTER HIT", guardrandom = "BLOCK RANDOM", jump = "JUMP", swing = "SWING" },
 	Levels = {
 		-- Throw: chance to grab you when you sit in your guard at close range; Parry: share of its blocks that may
 		-- parry (if the timing is right); Tech: chance to escape a throw; Burst: chance to burst out of a long combo
@@ -2380,6 +2383,68 @@ return {
 
 	},
 }
+]==],
+["FrameData"] = [==[--[[
+	FRAME DATA  (ReplicatedStorage.Duels.FrameData)   the numbers TRAINING shows for each move
+	Worked out from DuelConfig.Moves (never typed in by hand), in frames at 60 per second:
+	  Startup   frames before the hit can land        Active   frames the hit can land in
+	  Recovery  frames after, before you can act       Total
+	  OnHit     your advantage if it hits at its first active frame (victim's hitstun minus what you still
+	            have left of the move); + means you act first
+	  OnBlock   the same when it is blocked (DuelConfig.Combat.Block.Stun)
+	FrameData.Of(name) -> table | nil     FrameData.Text(name) -> "STARTUP 5  ACTIVE 4  ..." | ""
+	FrameData.Sign(n) -> "+3" | "-7" | "0"
+]]
+local DuelConfig = require(script.Parent:WaitForChild("DuelConfig"))
+
+local FrameData = {}
+local FPS = 60
+
+local function f(t)
+	return math.floor((t or 0) * FPS + 0.5)
+end
+
+function FrameData.Of(name)
+	local m = type(name) == "string" and DuelConfig.Moves[name]
+	if not m then
+		return nil
+	end
+	local left = m.Active + m.Recovery -- still to play once the first active frame connects
+	local damage = m.Damage
+	if m.Hits then
+		damage = m.Damage * (m.Hits - 1) + (m.FinalDamage or m.Damage)
+	end
+	return {
+		Name = name,
+		Startup = f(m.Startup),
+		Active = f(m.Active),
+		Recovery = f(m.Recovery),
+		Total = f(m.Startup) + f(m.Active) + f(m.Recovery),
+		OnHit = f(m.HitStun) - f(left),
+		OnBlock = f(DuelConfig.Combat.Block.Stun) - f(left),
+		Damage = damage,
+		Reach = m.Reach,
+		Projectile = m.Shot ~= nil,
+	}
+end
+
+function FrameData.Sign(n)
+	if n > 0 then
+		return "+" .. n
+	end
+	return tostring(n)
+end
+
+function FrameData.Text(name)
+	local d = FrameData.Of(name)
+	if not d then
+		return ""
+	end
+	return string.format("STARTUP %d   ACTIVE %d   RECOVERY %d\nON HIT %s   ON BLOCK %s   DAMAGE %d",
+		d.Startup, d.Active, d.Recovery, FrameData.Sign(d.OnHit), FrameData.Sign(d.OnBlock), d.Damage)
+end
+
+return FrameData
 ]==],
 ["Maps"] = {
 ["GreatForge"] = [=[-- THE GREAT FORGE (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
@@ -4182,6 +4247,10 @@ function Combat.Step(dt)
 				model:SetAttribute("Combo", 0)
 				model:SetAttribute("ComboDamage", 0)
 			end
+			-- TRAINING option: the meter never runs out
+			if training and model:GetAttribute("InfMeter") and (model:GetAttribute("Meter") or 0) < C.MeterMax then
+				model:SetAttribute("Meter", C.MeterMax)
+			end
 			-- TRAINING: after a quiet moment, full health and a full meter, so you can keep practising
 			if training and alive(model) and now - s.Quiet > C.TrainingRefill then
 				if (model:GetAttribute("Health") or 0) < C.MaxHealth then
@@ -4213,7 +4282,7 @@ return Combat
 	  "Tutorial" n, "TutorialDone"   the tutorial (its reward needs real time and real hits, checked here)
 	  "Leave"             back to the home menu (the instance closes when its last player leaves)
 	  Combat: "Attack" face, "Heavy" face, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir
-	  Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset"
+	  Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset", "TrainingOption" name, on
 	  "Rematch" (results screen), shop "Buy" id / "Equip" id, "GetProfile", "SaveSettings" t
 	Server -> client "Busy": every instance is in use (a private mode could not start).
 	Results pay coins through Profile.Reward with the match length and the opponent (anti-farming).
@@ -4508,7 +4577,7 @@ end
 -- TRAINING only: what the CPU partner does ("fight" | "stand" | "block" | "jump" | "swing"), its level, a reset
 function Handlers.PartnerMode(player, mode)
 	local m, inst = myCpu(player)
-	mode = V.Str(mode, 10)
+	mode = V.Str(mode, 12)
 	if m and mode and inst.Kind ~= "cpu" and inst.Kind ~= "arcade" then
 		Sparring.SetMode(m, mode)
 	end
@@ -4525,6 +4594,17 @@ end
 function Handlers.SaveSettings(player, t)
 	if type(t) == "table" then
 		Settings.Save(player, t)
+	end
+end
+
+-- TRAINING options on your own body: "InfiniteMeter" true/false (the meter stays full)
+local TRAINING_OPTIONS = { InfiniteMeter = "InfMeter" }
+function Handlers.TrainingOption(player, name, on)
+	local inst = MatchManager.Of(player)
+	local attr = type(name) == "string" and TRAINING_OPTIONS[name]
+	local m = myBody(player)
+	if attr and type(on) == "boolean" and m and inst and inst.Kind == "training" then
+		m:SetAttribute(attr, on or nil)
 	end
 end
 
@@ -6461,7 +6541,7 @@ local GROUPS = {
 	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Block = "Combat", Dodge = "Combat", Stance = "Combat", Throw = "Combat", Burst = "Combat",
 	Pick = "Menu", Train = "Menu", VsCpu = "Menu", Arcade = "Menu", ArcadeNext = "Menu", Tutorial = "Menu",
 	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu",
-	TutorialDone = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", Reroll = "Menu",
+	TutorialDone = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", Reroll = "Menu",
 }
 
 function Security.Group(msg)
@@ -6737,6 +6817,8 @@ return Settings
 	  fight  plays normally        stand  a dummy that just stands there
 	  block  stands and blocks everything        jump  keeps jumping (practise anti-airs and air combos)
 	  swing  stands its ground and throws a slow light attack every so often (practise blocking and dodging)
+	  guardafter   stands; once a hit lands it blocks the rest of your string (practise resets and throws)
+	  guardrandom  stands; blocks about half of your attacks, decided per attack (practise hit-confirms)
 
 	Sparring.Step(model, opponent, dt)   every Heartbeat while it is in the arena
 	Sparring.SetMode(model, mode)   Sparring.SetLevel(model, "Easy" | "Normal" | "Hard")   Sparring.Free(model)
@@ -6749,7 +6831,8 @@ local Combat = require(script.Parent:WaitForChild("Combat"))
 local Sparring = {}
 local brain = {}
 local rng = Random.new()
-local MODES = { fight = true, stand = true, block = true, jump = true, swing = true }
+local MODES = { fight = true, stand = true, block = true, jump = true, swing = true, guardafter = true, guardrandom = true }
+Sparring.RandomGuard = 0.5
 
 local function getBrain(model)
 	local b = brain[model]
@@ -6830,6 +6913,9 @@ function Sparring.Step(model, opponent, dt)
 			end
 		end
 	end
+	if act == "hurt" then
+		b.HurtAt = now -- (seen even while knocked back: BLOCK AFTER HIT keys off it)
+	end
 	if push then
 		drive(push)
 		return
@@ -6880,6 +6966,31 @@ function Sparring.Step(model, opponent, dt)
 		hum:Move(Vector3.zero, false)
 		if act ~= "block" and not Combat.Busy(model) then
 			Combat.Block(model, true)
+		end
+		return
+	elseif b.Mode == "guardafter" or b.Mode == "guardrandom" then
+		hum:Move(Vector3.zero, false)
+		local oAt = opponent:GetAttribute("ActionAt") or 0
+		if b.Mode == "guardafter" then
+			if b.HurtAt and now - b.HurtAt < 0.9 then
+				b.GuardUntil = math.max(b.GuardUntil or 0, b.HurtAt + 0.9) -- block from the moment the hitstun ends
+			end
+			if act == "block" and oAct == "attack" then
+				b.GuardUntil = math.max(b.GuardUntil or 0, now + 0.5) -- hold it through the string
+			end
+		elseif oAct == "attack" and b.GuardFor ~= oAt then
+			b.GuardFor = oAt -- one roll per attack
+			if rng:NextNumber() < Sparring.RandomGuard then
+				local m = Moves.Get(opponent:GetAttribute("Move") or "")
+				b.GuardUntil = now + (m and DuelConfig.MoveTime(m) or 0.4) + 0.2
+			end
+		end
+		local want = now < (b.GuardUntil or 0)
+		if want and act ~= "block" and not Combat.Busy(model) then
+			model:SetAttribute("Face", face)
+			Combat.Block(model, true)
+		elseif not want and act == "block" then
+			Combat.Block(model, false)
 		end
 		return
 	elseif b.Mode == "swing" then
@@ -9814,6 +9925,7 @@ return Fx
 	Input.TakeJump / TakeAttack / TakeDodge (window), Input.JumpHeld(), Input.BlockHeld()   short forms
 	Input.Press(action) / Input.Release(action)   push presses in (touch buttons, tests)
 	Input.SetEnabled(on)   off while a menu covers the fight: every key lets go, presses are ignored
+	Input.History() -> { { Action, At }, ... } the last presses, oldest first (TRAINING's input display)
 	Binding: Input.Key(action) / Input.Pad(action) -> key name   Input.Label(action) -> "J", "SPACE", "LSHIFT"
 	  Input.SetKey(action, keyName, force) -> ok, conflictAction   (refuses a key another action uses, unless force:
 	  then the two swap)   Input.ResetBinds()   Input.Binds() -> { Keys, Pad }   Input.LoadBinds(t)
@@ -9838,6 +9950,8 @@ local changed = {}
 local lastTap = { Left = -math.huge, Right = -math.huge }
 local running = false
 local ALIAS = { Attack = "Light" } -- older names
+local history = {}
+local HISTORY = 12
 
 local function rebuild()
 	byKey = {}
@@ -9868,6 +9982,10 @@ function Input.Press(action)
 	if not held[action] then
 		local now = os.clock()
 		pressedAt[action] = now
+		table.insert(history, { Action = action, At = now })
+		if #history > HISTORY then
+			table.remove(history, 1)
+		end
 		if action == "Left" or action == "Right" then
 			running = now - lastTap[action] <= DuelConfig.Combat.RunTap
 			lastTap[action] = now
@@ -9895,6 +10013,10 @@ function Input.SetEnabled(on)
 		end
 		running = false
 	end
+end
+
+function Input.History()
+	return history
 end
 
 function Input.Enabled()
@@ -10133,6 +10255,7 @@ local ArenaView = require(script.Parent:WaitForChild("ArenaView"))
 local FighterView = require(script.Parent:WaitForChild("FighterView"))
 local Menu = require(script.Parent:WaitForChild("Menu"))
 local CombatHud = require(script.Parent:WaitForChild("CombatHud"))
+local TrainingPanel = require(script.Parent:WaitForChild("TrainingPanel"))
 local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
@@ -10540,6 +10663,7 @@ RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, fu
 	local now = os.clock()
 	local dt = now - lastView
 	CombatHud.Step(now, dt)
+	TrainingPanel.Step(now)
 	TouchControls.Step(player.Character, now)
 	lastView = now
 	syncViews(now)
@@ -11379,7 +11503,8 @@ return MatchScreens
 	  Progress   ProgressScreen: level, daily / weekly missions (REROLL), login gifts, mastery
 	  Waiting    both places taken: you are in line (CANCEL leaves it)
 	  Game       in the arena: the fight HUD; the pause button (or the Pause key) opens the PAUSE menu over it
-	             (RESUME, RESET POSITIONS / CPU MODE / CPU LEVEL in training, CONTROLS, QUIT TO MENU)
+	             (RESUME, RESET POSITIONS / CPU MODE / CPU LEVEL / INFINITE METER / TRAINING DATA / HITBOXES in training,
+	             CONTROLS, QUIT TO MENU)
 	Screens change behind a pixel wipe (bars sweep across, the screen swaps under them, they sweep off).
 	While a menu is up the camera pans slowly so the arena layers slide past each other (parallax).
 	The server decides who fights: the client only sends Net "Pick" n / "Leave" and follows "Queued" / "Entered"
@@ -11404,6 +11529,7 @@ local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
+local TrainingPanel = require(script.Parent:WaitForChild("TrainingPanel"))
 local DuelMusic = require(script.Parent:WaitForChild("DuelMusic"))
 local ShopScreen = require(script.Parent:WaitForChild("ShopScreen"))
 local MapSelect = require(script.Parent:WaitForChild("MapSelect"))
@@ -11542,6 +11668,7 @@ end
 local function buildGame()
 	hud = Kit.make("ScreenGui", { Name = "DuelHud", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 5, Enabled = false }, player:WaitForChild("PlayerGui"))
 	CombatHud.Build(hud)
+	TrainingPanel.Build(hud)
 	TouchControls.Build(hud)
 	Fx.Init(hud)
 	MatchScreens.Build(hud, Menu, net)
@@ -11578,7 +11705,10 @@ local function buildGame()
 		table.insert(rows, { B = b, Only = only })
 		return b
 	end
-	local modes, modeI = { "fight", "stand", "block", "jump" }, 1
+	local modes, modeI = DuelConfig.Ai.Modes, 1
+	local function modeName(m)
+		return "CPU: " .. (DuelConfig.Ai.ModeNames[m] or string.upper(m))
+	end
 	local levels, levelI = DuelConfig.Ai.Order, table.find(DuelConfig.Ai.Order, DuelConfig.Ai.Default) or 2
 	row("RESUME", function()
 		Menu.Pause(false)
@@ -11595,16 +11725,31 @@ local function buildGame()
 		net:FireServer("Reset")
 		Menu.Pause(false)
 	end, "training")
-	row("CPU: FIGHT", function(b)
+	row(modeName(modes[1]), function(b)
 		modeI = modeI % #modes + 1
-		b.Label.Text = "CPU: " .. string.upper(modes[modeI])
+		b.Label.Text = modeName(modes[modeI])
 		net:FireServer("PartnerMode", modes[modeI])
-	end, "partner")
+	end, "partner").Name = "Btn_CPUMODE"
 	row("CPU LEVEL: " .. string.upper(levels[levelI]), function(b)
 		levelI = levelI % #levels + 1
 		b.Label.Text = "CPU LEVEL: " .. string.upper(levels[levelI])
 		net:FireServer("PartnerLevel", levels[levelI])
 	end, "partner")
+	-- training tools: the meter (the server's), the read-outs and the hitboxes (this machine's view)
+	local infinite = false
+	row("INFINITE METER: OFF", function(b)
+		infinite = not infinite
+		b.Label.Text = "INFINITE METER: " .. (infinite and "ON" or "OFF")
+		net:FireServer("TrainingOption", "InfiniteMeter", infinite)
+	end, "partner").Name = "Btn_INFINITEMETER"
+	row("TRAINING DATA: ON", function(b)
+		TrainingPanel.Data = not TrainingPanel.Data
+		b.Label.Text = "TRAINING DATA: " .. (TrainingPanel.Data and "ON" or "OFF")
+	end, "partner").Name = "Btn_TRAININGDATA"
+	row("HITBOXES: OFF", function(b)
+		TrainingPanel.Hitboxes = not TrainingPanel.Hitboxes
+		b.Label.Text = "HITBOXES: " .. (TrainingPanel.Hitboxes and "ON" or "OFF")
+	end, "partner").Name = "Btn_HITBOXES"
 	row("CONTROLS", function()
 		Menu.ReturnTo = "Game"
 		Menu.Pause(false, true)
@@ -11621,7 +11766,7 @@ local function buildGame()
 	Menu.PauseVeil = veil
 	function Menu.LayoutPause(training)
 		local tut = Tutorial.Active
-		local y = 0.19
+		local shown = {}
 		for _, r in ipairs(rows) do
 			local show = r.Only == nil or (r.Only == "tutorial" and tut) or (r.Only == "training" and training)
 				or (r.Only == "partner" and training and not tut)
@@ -11629,10 +11774,15 @@ local function buildGame()
 				show = false
 			end
 			r.B.Visible = show
-			if r.B.Visible then
-				r.B.Position = UDim2.fromScale(0.5, y)
-				y += 0.105
+			if show then
+				table.insert(shown, r.B)
 			end
+		end
+		-- the column fits the box however many rows show (TRAINING has the most)
+		local step = math.min(0.105, 0.78 / math.max(#shown, 1))
+		for i, b in ipairs(shown) do
+			b.Position = UDim2.fromScale(0.5, 0.19 + (i - 1) * step)
+			b.Size = UDim2.fromScale(0.84, math.min(0.095, step * 0.9))
 		end
 	end
 	return hud
@@ -13477,6 +13627,205 @@ function TouchControls.Step(model, now)
 end
 
 return TouchControls
+]==],
+["TrainingPanel"] = [==[--[[
+	TRAINING PANEL  (StarterPlayerScripts.Duels.TrainingPanel)   the practice read-outs, TRAINING only
+	  INPUTS   your last presses, newest on top, with the frames since the press before it (60 per second)
+	  FRAMES   the frame data of the move you last used (shared FrameData: startup, active, recovery,
+	           advantage on hit and on block, damage), and how your last attack ended: HIT, BLOCKED, PARRIED
+	  HITBOXES (off by default) a box over each fighter's attack reach while they swing: yellow during
+	           the wind-up, red while it can land. Same box the server tests (Combat inBox).
+	Toggles live in the pause menu (TRAINING DATA, HITBOXES). They are this machine's view only; the
+	infinite meter is the server's (Net "TrainingOption").
+	TrainingPanel.Build(hud)   TrainingPanel.Step(now)   TrainingPanel.Data / TrainingPanel.Hitboxes (bools)
+	TrainingPanel.Active() -> bool (in a TRAINING match, outside a lesson)
+]]
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local FrameData = require(RS.Duels:WaitForChild("FrameData"))
+local Moves = require(RS.Duels:WaitForChild("Moves"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local Input = require(script.Parent:WaitForChild("Input"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
+local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
+
+local TrainingPanel = { Data = true, Hitboxes = false }
+local C = DuelConfig.Ui
+local LINES = 10
+local SHORT = {
+	Left = "<", Right = ">", Jump = "^", Down = "v", Light = "LIGHT", Heavy = "HEAVY", Block = "BLOCK", Dodge = "DASH",
+	Ability1 = "SKILL 1", Ability2 = "SKILL 2", Ultimate = "ULT", Stance = "STANCE", Burst = "BURST", Pause = "PAUSE",
+}
+local root, inputs, frames, result
+local lastMove, lastResult = nil, ""
+local boxes = {}
+
+function TrainingPanel.Build(hud)
+	root = Kit.make("Frame", { Name = "TrainingPanel", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false }, hud)
+	local left = Kit.panel(root, { Name = "Inputs", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.01, 0.55), Size = UDim2.fromScale(0.12, 0.42) })
+	Kit.text(left, { Name = "Title", Text = "INPUTS", TextColor3 = C.Gold, Position = UDim2.fromScale(0.06, 0.02), Size = UDim2.fromScale(0.88, 0.07) })
+	inputs = {}
+	for i = 1, LINES do
+		inputs[i] = Kit.text(left, {
+			Name = "Line" .. i,
+			Text = "",
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTransparency = (i - 1) * 0.06,
+			Position = UDim2.fromScale(0.08, 0.11 + (i - 1) * 0.088),
+			Size = UDim2.fromScale(0.86, 0.075),
+		})
+	end
+	local right = Kit.panel(root, { Name = "Frames", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.99, 0.24), Size = UDim2.fromScale(0.26, 0.15) })
+	Kit.text(right, { Name = "Title", Text = "FRAME DATA", TextColor3 = C.Gold, Position = UDim2.fromScale(0.04, 0.04), Size = UDim2.fromScale(0.6, 0.2) })
+	result = Kit.text(right, { Name = "Result", Text = "", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.5, 0.04), Size = UDim2.fromScale(0.46, 0.2) })
+	frames = Kit.text(right, { Name = "Body", Text = "ATTACK TO SEE ITS FRAMES", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.3), Size = UDim2.fromScale(0.92, 0.62) })
+end
+
+function TrainingPanel.Active()
+	if Tutorial.Active then
+		return false
+	end
+	for _, m in ipairs(MatchLink.Fighters()) do
+		if m:GetAttribute("Partner") and not m:GetAttribute("Cpu") then
+			return true
+		end
+	end
+	return false
+end
+
+local function frameCount(dt)
+	return math.floor(dt * 60 + 0.5)
+end
+
+local function stepInputs(now)
+	local h = Input.History()
+	for i = 1, LINES do
+		local e = h[#h - i + 1]
+		local line = inputs[i]
+		if e then
+			local prev = h[#h - i]
+			local gap = prev and frameCount(e.At - prev.At) or nil
+			line.Text = string.format("%-8s%s", SHORT[e.Action] or string.upper(e.Action), gap and gap < 600 and (gap .. "F") or "")
+		else
+			line.Text = ""
+		end
+	end
+end
+
+-- how the attack ended: read off the opponent's attributes (the server's verdict)
+local function stepResult(me, opp)
+	local move = me:GetAttribute("Move")
+	if type(move) == "string" and move ~= "" and me:GetAttribute("Action") == "attack" and move ~= lastMove then
+		lastMove = move
+		lastResult = ""
+		local d = FrameData.Of(move)
+		frames.Text = (d and string.upper(move) .. "\n" or "") .. FrameData.Text(move)
+		TrainingPanel.Since = DuelConfig.Now()
+	elseif me:GetAttribute("Action") ~= "attack" then
+		lastMove = nil
+	end
+	if opp and TrainingPanel.Since then
+		local since = TrainingPanel.Since
+		if (opp:GetAttribute("ParryAt") or 0) >= since then
+			lastResult = "PARRIED"
+		elseif (opp:GetAttribute("BlockedAt") or 0) >= since then
+			lastResult = "BLOCKED"
+		elseif (opp:GetAttribute("HitAt") or 0) >= since then
+			lastResult = "HIT"
+		end
+	end
+	result.Text = lastResult
+	result.TextColor3 = lastResult == "HIT" and C.Gold or (lastResult == "" and C.Paper or C.Cyan)
+end
+
+local function box(m)
+	local b = boxes[m]
+	if not b or not b.Parent then
+		b = Kit.make("Part", {
+			Name = "Hitbox",
+			Anchored = true,
+			CanCollide = false,
+			CanQuery = false,
+			CanTouch = false,
+			CastShadow = false,
+			Material = Enum.Material.SmoothPlastic,
+			Transparency = 0.6,
+			Size = Vector3.new(1, 1, 0.2),
+		}, workspace)
+		boxes[m] = b
+	end
+	return b
+end
+
+local function hideBoxes()
+	for m, b in pairs(boxes) do
+		b.Transparency = 1
+		if not m.Parent then
+			b:Destroy()
+			boxes[m] = nil
+		end
+	end
+end
+
+-- the reach box of a swing in progress (the server's inBox: -0.6 behind to Reach in front; a ground move
+-- reaches Height above and below, an air move from 1.5 above down to Height below)
+local function stepBoxes(fighters)
+	hideBoxes()
+	for _, m in ipairs(fighters) do
+		local r = m:FindFirstChild("HumanoidRootPart")
+		local mv = Moves.Get(m:GetAttribute("Move") or "")
+		if r and mv and mv.Reach and m:GetAttribute("Action") == "attack" then
+			local age = DuelConfig.Now() - (m:GetAttribute("ActionAt") or 0)
+			if age < mv.Startup + mv.Active then
+				local face = m:GetAttribute("Face") or 1
+				local reach = mv.Reach * DuelConfig.StanceMod(m:GetAttribute("FighterId"), m:GetAttribute("Stance"), "Reach")
+				local top, bottom = mv.Height, -mv.Height
+				if mv.Air then
+					top, bottom = 1.5, -mv.Height
+				end
+				local w = reach + 0.6
+				local cx = r.Position.X + face * (reach - 0.6) / 2
+				local b = box(m)
+				b.Size = Vector3.new(w, top - bottom, 0.2)
+				b.CFrame = CFrame.new(cx, r.Position.Y + (top + bottom) / 2, 1)
+				b.Color = age >= mv.Startup and Color3.fromRGB(255, 60, 60) or Color3.fromRGB(255, 210, 60)
+				b.Transparency = 0.55
+			end
+		end
+	end
+end
+
+function TrainingPanel.Step(now)
+	if not root then
+		return
+	end
+	local on = TrainingPanel.Active()
+	root.Visible = on and TrainingPanel.Data
+	if not on then
+		hideBoxes()
+		return
+	end
+	local me = Players.LocalPlayer.Character
+	local fighters = MatchLink.Fighters()
+	if TrainingPanel.Data and me then
+		local opp
+		for _, m in ipairs(fighters) do
+			if m ~= me then
+				opp = m
+			end
+		end
+		stepInputs(now)
+		stepResult(me, opp)
+	end
+	if TrainingPanel.Hitboxes then
+		stepBoxes(fighters)
+	else
+		hideBoxes()
+	end
+end
+
+return TrainingPanel
 ]==],
 ["Tutorial"] = [==[--[[
 	TUTORIAL  (StarterPlayerScripts.Duels.Tutorial)   the TutorialController
@@ -16184,6 +16533,142 @@ do
 	Net.OnServerEvent:Fire(p1, "Leave")
 	E.__STEP(0.6)
 	errors("audio")
+end
+
+-- TRAINING TOOLS (master plan 3.6): partner guard settings, infinite meter, input history, frame data, hitboxes
+do
+	local FD = env.require(RS.Duels.FrameData)
+	local TP = env.require(cfolder.TrainingPanel)
+	local InputC = env.require(cfolder.Input)
+	local Spar = env.require(sfolder.Sparring)
+	local j1 = FD.Of("J1")
+	check(j1 and j1.Startup == 5 and j1.Active == 4 and j1.Recovery == 10 and j1.Total == 19, "J1 frame data comes from the move numbers (5 / 4 / 10)")
+	check(j1.OnHit == 11 and j1.OnBlock == -3, "J1 advantage: +11 on hit, -3 on block (" .. tostring(j1.OnHit) .. " / " .. tostring(j1.OnBlock) .. ")")
+	check(FD.Of("Ult").Damage == 4 * 6 + 12 and FD.Of("Wave").Projectile, "multi-hit damage adds up; projectiles are marked")
+	check(FD.Of("Nope") == nil and FD.Text("Nope") == "" and FD.Sign(3) == "+3" and FD.Sign(-2) == "-2", "unknown moves show nothing; signs read +3 / -2")
+	for name in pairs(DuelConfig.Moves) do
+		local d = FD.Of(name)
+		check(d.Startup >= 1 and d.Active >= 1 and d.Recovery >= 1 and string.find(FD.Text(name), "STARTUP"), name .. ": readable frame data")
+	end
+	-- the partner's guard settings
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	send(p1, "Train", 1, 2, "Easy", "PracticeHall")
+	E.__STEP(0.6)
+	local me, dummy = p1.Character, MM.Cpu(MM.Of(p1))
+	for _, mode in ipairs(DuelConfig.Ai.Modes) do
+		send(p1, "PartnerMode", mode)
+		check(dummy:GetAttribute("CpuMode") == mode and DuelConfig.Ai.ModeNames[mode] ~= nil, "CPU mode " .. mode .. " is accepted and named")
+	end
+	local ox = p1:GetAttribute("MatchX")
+	local rme, rdu = me.HumanoidRootPart, dummy.HumanoidRootPart
+	local function calm()
+		E.__STEP(1.5)
+		for _, pair in ipairs({ { rme, -2 }, { rdu, 0.5 } }) do
+			pair[1].CFrame = E.CFrame.new(ox + pair[2], DuelConfig.RootHeight(), 0)
+			pair[1].AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
+		end
+		E.__STEP(0.05)
+	end
+	-- BLOCK AFTER HIT: the first hit lands, then the guard goes up for the rest of the string
+	send(p1, "PartnerMode", "guardafter")
+	calm()
+	local hitWas = dummy:GetAttribute("HitAt") or 0
+	send(p1, "Attack", 1)
+	E.__STEP(0.2)
+	check((dummy:GetAttribute("HitAt") or 0) > hitWas, "BLOCK AFTER HIT: the first hit gets through")
+	E.__STEP(0.5)
+	check(dummy:GetAttribute("Action") == "block", "BLOCK AFTER HIT: then it guards (" .. tostring(dummy:GetAttribute("Action")) .. ")")
+	E.__STEP(1.5)
+	check((dummy:GetAttribute("Action") or "") == "", "BLOCK AFTER HIT: it lets go once you stop")
+	-- BLOCK RANDOM: decided per attack (forced here to always, then never)
+	send(p1, "PartnerMode", "guardrandom")
+	local keep = Spar.RandomGuard
+	Spar.RandomGuard = 1
+	calm()
+	local blockedWas = dummy:GetAttribute("BlockedAt") or 0
+	send(p1, "Attack", 1)
+	E.__STEP(0.2)
+	check((dummy:GetAttribute("BlockedAt") or 0) > blockedWas, "BLOCK RANDOM: a roll to block blocks the attack")
+	Spar.RandomGuard = 0
+	calm()
+	E.__STEP(1)
+	hitWas = dummy:GetAttribute("HitAt") or 0
+	send(p1, "Attack", 1)
+	E.__STEP(0.2)
+	check((dummy:GetAttribute("HitAt") or 0) > hitWas, "BLOCK RANDOM: a roll not to block lets it land")
+	Spar.RandomGuard = keep
+	send(p1, "PartnerMode", "stand")
+	-- INFINITE METER (the server's), only in TRAINING, only with real arguments
+	send(p1, "TrainingOption", "InfiniteMeter", "yes")
+	send(p1, "TrainingOption", "Health", true)
+	check(me:GetAttribute("InfMeter") == nil and me:GetAttribute("Health") ~= true, "bad training options are ignored")
+	send(p1, "TrainingOption", "InfiniteMeter", true)
+	me:SetAttribute("Meter", 0)
+	E.__STEP(0.1)
+	check(me:GetAttribute("InfMeter") == true and me:GetAttribute("Meter") == CB.MeterMax, "INFINITE METER keeps the meter full")
+	send(p1, "TrainingOption", "InfiniteMeter", false)
+	check(me:GetAttribute("InfMeter") == nil, "and turns off")
+	-- the read-outs (this machine)
+	local hud = p1.PlayerGui:FindFirstChild("DuelHud")
+	check(TP.Active(), "TRAINING shows the training read-outs")
+	InputC.Press("Light")
+	InputC.Release("Light")
+	InputC.Press("Dodge")
+	InputC.Release("Dodge")
+	local h = InputC.History()
+	check(h[#h].Action == "Dodge" and h[#h - 1].Action == "Light" and #h <= 12, "presses go into the input history (newest last, at most 12)")
+	me:SetAttribute("Move", "J1")
+	me:SetAttribute("Action", "attack")
+	me:SetAttribute("ActionAt", DuelConfig.Now())
+	TP.Step(os.clock())
+	local panel = hud.TrainingPanel
+	check(panel.Visible and string.find(panel.Inputs.Line1.Text, "DASH") and string.find(panel.Inputs.Line2.Text, "LIGHT"), "INPUTS: newest press on top (" .. panel.Inputs.Line1.Text .. ")")
+	check(string.find(panel.Frames.Body.Text, "STARTUP 5") and string.find(panel.Frames.Body.Text, "ON BLOCK %-3"), "FRAME DATA shows the move you used (" .. panel.Frames.Body.Text .. ")")
+	dummy:SetAttribute("BlockedAt", DuelConfig.Now() + 0.01)
+	TP.Step(os.clock())
+	check(panel.Frames.Result.Text == "BLOCKED", "and how it ended: BLOCKED (" .. panel.Frames.Result.Text .. ")")
+	-- hitboxes: off by default; on, a box the size of the move's reach while it can still land
+	check(TP.Hitboxes == false, "hitboxes start off")
+	TP.Hitboxes = true
+	TP.Step(os.clock())
+	local boxPart
+	for _, c in ipairs(E.workspace:GetChildren()) do
+		if c.Name == "Hitbox" and c.Transparency < 1 then
+			boxPart = c
+		end
+	end
+	local reach = DuelConfig.Moves.J1.Reach * DuelConfig.StanceMod(me:GetAttribute("FighterId"), me:GetAttribute("Stance"), "Reach")
+	check(boxPart and math.abs(boxPart.Size.X - (reach + 0.6)) < 1e-6 and math.abs(boxPart.Size.Y - DuelConfig.Moves.J1.Height * 2) < 1e-6, "HITBOXES: the server's reach box over the swing")
+	me:SetAttribute("Action", "")
+	me:SetAttribute("Move", "")
+	TP.Step(os.clock())
+	check(boxPart and boxPart.Transparency == 1, "the box goes when the swing ends")
+	TP.Hitboxes = false
+	-- the pause menu fits the training rows
+	Menu.LayoutPause(true)
+	local box = hud.PauseMenu.Box
+	local last = 0
+	for _, n in ipairs({ "Btn_CPUMODE", "Btn_INFINITEMETER", "Btn_TRAININGDATA", "Btn_HITBOXES", "Btn_QUITTOMENU" }) do
+		local b = box:FindFirstChild(n)
+		check(b and b.Visible, "TRAINING pause menu: " .. n)
+		last = math.max(last, b and b.Position.Y.Scale or 0)
+	end
+	check(last < 0.98, "every row fits in the box (" .. last .. ")")
+	click(box.Btn_INFINITEMETER)
+	check(me:GetAttribute("InfMeter") == true and string.find(box.Btn_INFINITEMETER.Label.Text, "ON"), "INFINITE METER from the pause menu")
+	click(box.Btn_INFINITEMETER)
+	click(box.Btn_TRAININGDATA)
+	TP.Step(os.clock())
+	check(not panel.Visible, "TRAINING DATA: OFF hides the read-outs")
+	click(box.Btn_TRAININGDATA)
+	Menu.LayoutPause(false)
+	check(not box.Btn_INFINITEMETER.Visible, "outside TRAINING those rows hide")
+	Net.OnServerEvent:Fire(p1, "Leave")
+	E.__STEP(0.6)
+	errors("training tools")
 end
 
 -- PURCHASES (master plan 10.7): one ProcessReceipt, never twice, never lost; passes with retries

@@ -2090,6 +2090,142 @@ do
 	errors("audio")
 end
 
+-- TRAINING TOOLS (master plan 3.6): partner guard settings, infinite meter, input history, frame data, hitboxes
+do
+	local FD = env.require(RS.Duels.FrameData)
+	local TP = env.require(cfolder.TrainingPanel)
+	local InputC = env.require(cfolder.Input)
+	local Spar = env.require(sfolder.Sparring)
+	local j1 = FD.Of("J1")
+	check(j1 and j1.Startup == 5 and j1.Active == 4 and j1.Recovery == 10 and j1.Total == 19, "J1 frame data comes from the move numbers (5 / 4 / 10)")
+	check(j1.OnHit == 11 and j1.OnBlock == -3, "J1 advantage: +11 on hit, -3 on block (" .. tostring(j1.OnHit) .. " / " .. tostring(j1.OnBlock) .. ")")
+	check(FD.Of("Ult").Damage == 4 * 6 + 12 and FD.Of("Wave").Projectile, "multi-hit damage adds up; projectiles are marked")
+	check(FD.Of("Nope") == nil and FD.Text("Nope") == "" and FD.Sign(3) == "+3" and FD.Sign(-2) == "-2", "unknown moves show nothing; signs read +3 / -2")
+	for name in pairs(DuelConfig.Moves) do
+		local d = FD.Of(name)
+		check(d.Startup >= 1 and d.Active >= 1 and d.Recovery >= 1 and string.find(FD.Text(name), "STARTUP"), name .. ": readable frame data")
+	end
+	-- the partner's guard settings
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	send(p1, "Train", 1, 2, "Easy", "PracticeHall")
+	E.__STEP(0.6)
+	local me, dummy = p1.Character, MM.Cpu(MM.Of(p1))
+	for _, mode in ipairs(DuelConfig.Ai.Modes) do
+		send(p1, "PartnerMode", mode)
+		check(dummy:GetAttribute("CpuMode") == mode and DuelConfig.Ai.ModeNames[mode] ~= nil, "CPU mode " .. mode .. " is accepted and named")
+	end
+	local ox = p1:GetAttribute("MatchX")
+	local rme, rdu = me.HumanoidRootPart, dummy.HumanoidRootPart
+	local function calm()
+		E.__STEP(1.5)
+		for _, pair in ipairs({ { rme, -2 }, { rdu, 0.5 } }) do
+			pair[1].CFrame = E.CFrame.new(ox + pair[2], DuelConfig.RootHeight(), 0)
+			pair[1].AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
+		end
+		E.__STEP(0.05)
+	end
+	-- BLOCK AFTER HIT: the first hit lands, then the guard goes up for the rest of the string
+	send(p1, "PartnerMode", "guardafter")
+	calm()
+	local hitWas = dummy:GetAttribute("HitAt") or 0
+	send(p1, "Attack", 1)
+	E.__STEP(0.2)
+	check((dummy:GetAttribute("HitAt") or 0) > hitWas, "BLOCK AFTER HIT: the first hit gets through")
+	E.__STEP(0.5)
+	check(dummy:GetAttribute("Action") == "block", "BLOCK AFTER HIT: then it guards (" .. tostring(dummy:GetAttribute("Action")) .. ")")
+	E.__STEP(1.5)
+	check((dummy:GetAttribute("Action") or "") == "", "BLOCK AFTER HIT: it lets go once you stop")
+	-- BLOCK RANDOM: decided per attack (forced here to always, then never)
+	send(p1, "PartnerMode", "guardrandom")
+	local keep = Spar.RandomGuard
+	Spar.RandomGuard = 1
+	calm()
+	local blockedWas = dummy:GetAttribute("BlockedAt") or 0
+	send(p1, "Attack", 1)
+	E.__STEP(0.2)
+	check((dummy:GetAttribute("BlockedAt") or 0) > blockedWas, "BLOCK RANDOM: a roll to block blocks the attack")
+	Spar.RandomGuard = 0
+	calm()
+	E.__STEP(1)
+	hitWas = dummy:GetAttribute("HitAt") or 0
+	send(p1, "Attack", 1)
+	E.__STEP(0.2)
+	check((dummy:GetAttribute("HitAt") or 0) > hitWas, "BLOCK RANDOM: a roll not to block lets it land")
+	Spar.RandomGuard = keep
+	send(p1, "PartnerMode", "stand")
+	-- INFINITE METER (the server's), only in TRAINING, only with real arguments
+	send(p1, "TrainingOption", "InfiniteMeter", "yes")
+	send(p1, "TrainingOption", "Health", true)
+	check(me:GetAttribute("InfMeter") == nil and me:GetAttribute("Health") ~= true, "bad training options are ignored")
+	send(p1, "TrainingOption", "InfiniteMeter", true)
+	me:SetAttribute("Meter", 0)
+	E.__STEP(0.1)
+	check(me:GetAttribute("InfMeter") == true and me:GetAttribute("Meter") == CB.MeterMax, "INFINITE METER keeps the meter full")
+	send(p1, "TrainingOption", "InfiniteMeter", false)
+	check(me:GetAttribute("InfMeter") == nil, "and turns off")
+	-- the read-outs (this machine)
+	local hud = p1.PlayerGui:FindFirstChild("DuelHud")
+	check(TP.Active(), "TRAINING shows the training read-outs")
+	InputC.Press("Light")
+	InputC.Release("Light")
+	InputC.Press("Dodge")
+	InputC.Release("Dodge")
+	local h = InputC.History()
+	check(h[#h].Action == "Dodge" and h[#h - 1].Action == "Light" and #h <= 12, "presses go into the input history (newest last, at most 12)")
+	me:SetAttribute("Move", "J1")
+	me:SetAttribute("Action", "attack")
+	me:SetAttribute("ActionAt", DuelConfig.Now())
+	TP.Step(os.clock())
+	local panel = hud.TrainingPanel
+	check(panel.Visible and string.find(panel.Inputs.Line1.Text, "DASH") and string.find(panel.Inputs.Line2.Text, "LIGHT"), "INPUTS: newest press on top (" .. panel.Inputs.Line1.Text .. ")")
+	check(string.find(panel.Frames.Body.Text, "STARTUP 5") and string.find(panel.Frames.Body.Text, "ON BLOCK %-3"), "FRAME DATA shows the move you used (" .. panel.Frames.Body.Text .. ")")
+	dummy:SetAttribute("BlockedAt", DuelConfig.Now() + 0.01)
+	TP.Step(os.clock())
+	check(panel.Frames.Result.Text == "BLOCKED", "and how it ended: BLOCKED (" .. panel.Frames.Result.Text .. ")")
+	-- hitboxes: off by default; on, a box the size of the move's reach while it can still land
+	check(TP.Hitboxes == false, "hitboxes start off")
+	TP.Hitboxes = true
+	TP.Step(os.clock())
+	local boxPart
+	for _, c in ipairs(E.workspace:GetChildren()) do
+		if c.Name == "Hitbox" and c.Transparency < 1 then
+			boxPart = c
+		end
+	end
+	local reach = DuelConfig.Moves.J1.Reach * DuelConfig.StanceMod(me:GetAttribute("FighterId"), me:GetAttribute("Stance"), "Reach")
+	check(boxPart and math.abs(boxPart.Size.X - (reach + 0.6)) < 1e-6 and math.abs(boxPart.Size.Y - DuelConfig.Moves.J1.Height * 2) < 1e-6, "HITBOXES: the server's reach box over the swing")
+	me:SetAttribute("Action", "")
+	me:SetAttribute("Move", "")
+	TP.Step(os.clock())
+	check(boxPart and boxPart.Transparency == 1, "the box goes when the swing ends")
+	TP.Hitboxes = false
+	-- the pause menu fits the training rows
+	Menu.LayoutPause(true)
+	local box = hud.PauseMenu.Box
+	local last = 0
+	for _, n in ipairs({ "Btn_CPUMODE", "Btn_INFINITEMETER", "Btn_TRAININGDATA", "Btn_HITBOXES", "Btn_QUITTOMENU" }) do
+		local b = box:FindFirstChild(n)
+		check(b and b.Visible, "TRAINING pause menu: " .. n)
+		last = math.max(last, b and b.Position.Y.Scale or 0)
+	end
+	check(last < 0.98, "every row fits in the box (" .. last .. ")")
+	click(box.Btn_INFINITEMETER)
+	check(me:GetAttribute("InfMeter") == true and string.find(box.Btn_INFINITEMETER.Label.Text, "ON"), "INFINITE METER from the pause menu")
+	click(box.Btn_INFINITEMETER)
+	click(box.Btn_TRAININGDATA)
+	TP.Step(os.clock())
+	check(not panel.Visible, "TRAINING DATA: OFF hides the read-outs")
+	click(box.Btn_TRAININGDATA)
+	Menu.LayoutPause(false)
+	check(not box.Btn_INFINITEMETER.Visible, "outside TRAINING those rows hide")
+	Net.OnServerEvent:Fire(p1, "Leave")
+	E.__STEP(0.6)
+	errors("training tools")
+end
+
 -- PURCHASES (master plan 10.7): one ProcessReceipt, never twice, never lost; passes with retries
 do
 	local Purch = env.require(sfolder.Purchases)
