@@ -1522,6 +1522,22 @@ do
 	errors("sprite format v2")
 end
 
+-- SCREEN SHAKE setting (master plan 2.2: shake respects reduced motion)
+do
+	local KitC = env.require(cfolder.UIKit)
+	local SettingsM = env.require(sfolder.Settings)
+	check(SettingsM.Clean({ ReduceMotion = true }).ReduceMotion == true and SettingsM.Clean({ ReduceMotion = "yes" }).ReduceMotion == nil, "the setting is saved only as a true / false")
+	local SS = env.require(cfolder.SettingsScreen)
+	SS.Apply({ ReduceMotion = true })
+	check(KitC.ReduceMotion == true and SS.Snapshot().ReduceMotion == true, "SCREEN SHAKE OFF applies and is saved")
+	local FxC = env.require(cfolder.Fx)
+	FxC.Shake(2, 0.5)
+	local off = FxC.Step(os.clock(), 1 / 60, {})
+	check(off.Magnitude == 0, "no shake when it is off")
+	SS.Apply({ ReduceMotion = false })
+	errors("shake setting")
+end
+
 -- DATA SAFETY (master plan phase 1.2): session-locked saves, a failed load never overwrites, old profiles migrate
 do
 	local ProfileM = env.require(sfolder.Profile)

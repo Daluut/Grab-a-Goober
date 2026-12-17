@@ -1491,6 +1491,10 @@ DuelConfig.Arena = {
 	Fog = { 576, 40, 448, 24 },
 	FeetRow = 9, -- the row of the floor image feet stand on
 	SkyTop = 195, -- sky image rows above the floor image's top edge
+	-- plain colours past the art's edges (a zoomed-out camera can see beyond the 576 x 256 sky): above the
+	-- floor line, and below it
+	Backdrop = { 11, 10, 30 },
+	Underfloor = { 23, 14, 44 },
 	-- light sources in MID image pixels: stone lantern windows, paper lanterns
 	StoneLights = { { 150, 151 }, { 426, 151 } },
 	PaperLights = { { 124, 93 }, { 152, 96 }, { 180, 89 }, { 397, 88 }, { 427, 94 }, { 456, 90 } },
@@ -5103,7 +5107,7 @@ local store = SafeStore.new("DuelSettings_v1", { Version = 1 })
 local net
 local pending, lastWrite, cache, loaded = {}, {}, {}, {}
 
--- only what we understand survives: { Keys = {action = keyName}, Pad = {...}, Sfx = n, Music = n }
+-- only what we understand survives: { Keys = {action = keyName}, Pad = {...}, Sfx = n, Music = n, ReduceMotion = bool }
 function Settings.Clean(t)
 	if type(t) ~= "table" then
 		return nil
@@ -5123,6 +5127,9 @@ function Settings.Clean(t)
 		if type(t[v]) == "number" and t[v] == t[v] then
 			out[v] = math.clamp(t[v], 0, 1)
 		end
+	end
+	if type(t.ReduceMotion) == "boolean" then
+		out.ReduceMotion = t.ReduceMotion
 	end
 	return out
 end
@@ -5583,6 +5590,12 @@ function ArenaView.Build()
 	local left = -W / 2 * P
 	local floorTop = A.FloorY + A.FeetRow * P -- the floor image's top edge (feet stand FeetRow rows below it)
 
+	-- past the art's edges: plain colours (a wide or zoomed-out screen can see beyond the 576 px sky)
+	local BW, BH = W * 3, A.Sky[4] * 3
+	local back = layer("Backdrop", BW, BH, left - W * P, floorTop + BH / 2 * P, -6.5, view)
+	local bd, uf = A.Backdrop or { 0, 0, 0 }, A.Underfloor or { 0, 0, 0 }
+	frame(back, 0, 0, BW, BH / 2, rgb(bd[1], bd[2], bd[3]), 0, 1)
+	frame(back, 0, BH / 2, BW, BH / 2, rgb(uf[1], uf[2], uf[3]), 0, 1)
 	local sky = layer("Sky", W, A.Sky[4], left, floorTop + A.SkyTop * P, -6, view)
 	local mid = layer("Shrine", W, A.Mid[4], left, floorTop + A.Mid[4] * P, -3, view)
 	local floor = layer("Platform", W, A.Floor[4], left, floorTop, -0.3, view)
@@ -7926,7 +7939,7 @@ function Fx.Step(now, dt, views)
 	if left <= 0 then
 		return Vector3.zero
 	end
-	local amt = shake.Amount * (left / shake.Len)
+	local amt = shake.Amount * (left / shake.Len) * (Kit.ReduceMotion and 0 or 1) -- Settings: SCREEN SHAKE OFF
 	return Vector3.new(rng:NextNumber(-1, 1) * amt, rng:NextNumber(-1, 1) * amt, 0)
 end
 
@@ -10440,7 +10453,7 @@ end
 
 function SettingsScreen.Snapshot()
 	local b = Input.Binds()
-	return { Keys = b.Keys, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music }
+	return { Keys = b.Keys, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music, ReduceMotion = Kit.ReduceMotion }
 end
 
 local function save()
@@ -10459,6 +10472,9 @@ function SettingsScreen.Apply(t)
 	end
 	if type(t.Music) == "number" then
 		SettingsScreen.Music = math.clamp(t.Music, 0, 1)
+	end
+	if type(t.ReduceMotion) == "boolean" then
+		Kit.ReduceMotion = t.ReduceMotion
 	end
 	if refresh then
 		refresh()
@@ -10518,6 +10534,16 @@ function SettingsScreen.Build(router, stage, remote)
 		end)
 		volButtons[v[1]] = b
 	end
+	-- SCREEN SHAKE: on, or off for players who find it uncomfortable
+	Kit.text(audio, { Name = "ShakeKey", Text = "SCREEN SHAKE", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.38), Size = UDim2.fromScale(0.5, 0.07) })
+	local shakeB = button(audio, "Btn_Shake", "", { Position = UDim2.fromScale(0.62, 0.35), Size = UDim2.fromScale(0.3, 0.12) })
+	shakeB.Activated:Connect(function()
+		Kit.ReduceMotion = not Kit.ReduceMotion
+		UISound.Play("Select")
+		refresh()
+		save()
+	end)
+	volButtons.Shake = shakeB
 	-- sound files that are not uploaded yet stay silent: say so instead of pretending
 	local missing = {}
 	for k, v in pairs(DuelConfig.Music) do
@@ -10532,7 +10558,7 @@ function SettingsScreen.Build(router, stage, remote)
 		end
 	end
 	if #missing > 0 or sfxMissing > 0 then
-		Kit.text(audio, { Name = "AudioNote", Text = "NOT UPLOADED YET: " .. (#missing > 0 and (#missing .. " MUSIC TRACKS") or "") .. (#missing > 0 and sfxMissing > 0 and ", " or "") .. (sfxMissing > 0 and (sfxMissing .. " SOUNDS") or "") .. ". THEY STAY SILENT UNTIL THEIR IDS ARE IN DUELCONFIG.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.4), Size = UDim2.fromScale(0.95, 0.12) })
+		Kit.text(audio, { Name = "AudioNote", Text = "NOT UPLOADED YET: " .. (#missing > 0 and (#missing .. " MUSIC TRACKS") or "") .. (#missing > 0 and sfxMissing > 0 and ", " or "") .. (sfxMissing > 0 and (sfxMissing .. " SOUNDS") or "") .. ". THEY STAY SILENT UNTIL THEIR IDS ARE IN DUELCONFIG.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.54), Size = UDim2.fromScale(0.95, 0.12) })
 	end
 	-- CONTROLS
 	local controls = Kit.make("Frame", { Name = "Controls", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.13), Size = UDim2.fromScale(0.9, 0.72) }, box)
@@ -10575,6 +10601,7 @@ function SettingsScreen.Build(router, stage, remote)
 			local val = v == "Sfx" and UISound.Volume or SettingsScreen.Music
 			volButtons[v].Label.Text = LEVELS[nearest(val)][1]
 		end
+		volButtons.Shake.Label.Text = Kit.ReduceMotion and "OFF" or "ON"
 		for a, r in pairs(rows) do
 			r.Key.Label.Text = self.Waiting == a and "PRESS A KEY" or Input.Label(a)
 			r.Key.Label.TextColor3 = self.Waiting == a and C.Gold or C.Paper
@@ -11407,6 +11434,9 @@ end
 -- relative to the parent), Pos = UDim2, Anchor = Vector2, Scale = n (fixed) | Max = n | Min = n }.
 -- Reads the parent's real on-screen rect, so call it again when the screen or the parent changes (the art
 -- loops do it every frame). Returns the scale used.
+-- Settings > SCREEN SHAKE: when true the camera never shakes (Fx reads it)
+Kit.ReduceMotion = false
+
 function Kit.pixelPlace(img, w, h, spec)
 	local par = img.Parent
 	if not (par and par:IsA("GuiBase2d")) or w <= 0 or h <= 0 then
@@ -13052,6 +13082,22 @@ do
 	E.__VIEWPORT(1920, 1080)
 	E.__STEP(0.2)
 	errors("sprite format v2")
+end
+
+-- SCREEN SHAKE setting (master plan 2.2: shake respects reduced motion)
+do
+	local KitC = env.require(cfolder.UIKit)
+	local SettingsM = env.require(sfolder.Settings)
+	check(SettingsM.Clean({ ReduceMotion = true }).ReduceMotion == true and SettingsM.Clean({ ReduceMotion = "yes" }).ReduceMotion == nil, "the setting is saved only as a true / false")
+	local SS = env.require(cfolder.SettingsScreen)
+	SS.Apply({ ReduceMotion = true })
+	check(KitC.ReduceMotion == true and SS.Snapshot().ReduceMotion == true, "SCREEN SHAKE OFF applies and is saved")
+	local FxC = env.require(cfolder.Fx)
+	FxC.Shake(2, 0.5)
+	local off = FxC.Step(os.clock(), 1 / 60, {})
+	check(off.Magnitude == 0, "no shake when it is off")
+	SS.Apply({ ReduceMotion = false })
+	errors("shake setting")
 end
 
 -- DATA SAFETY (master plan phase 1.2): session-locked saves, a failed load never overwrites, old profiles migrate

@@ -109,6 +109,9 @@ end
 -- relative to the parent), Pos = UDim2, Anchor = Vector2, Scale = n (fixed) | Max = n | Min = n }.
 -- Reads the parent's real on-screen rect, so call it again when the screen or the parent changes (the art
 -- loops do it every frame). Returns the scale used.
+-- Settings > SCREEN SHAKE: when true the camera never shakes (Fx reads it)
+Kit.ReduceMotion = false
+
 function Kit.pixelPlace(img, w, h, spec)
 	local par = img.Parent
 	if not (par and par:IsA("GuiBase2d")) or w <= 0 or h <= 0 then

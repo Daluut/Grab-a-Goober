@@ -36,7 +36,7 @@ end
 
 function SettingsScreen.Snapshot()
 	local b = Input.Binds()
-	return { Keys = b.Keys, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music }
+	return { Keys = b.Keys, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music, ReduceMotion = Kit.ReduceMotion }
 end
 
 local function save()
@@ -55,6 +55,9 @@ function SettingsScreen.Apply(t)
 	end
 	if type(t.Music) == "number" then
 		SettingsScreen.Music = math.clamp(t.Music, 0, 1)
+	end
+	if type(t.ReduceMotion) == "boolean" then
+		Kit.ReduceMotion = t.ReduceMotion
 	end
 	if refresh then
 		refresh()
@@ -114,6 +117,16 @@ function SettingsScreen.Build(router, stage, remote)
 		end)
 		volButtons[v[1]] = b
 	end
+	-- SCREEN SHAKE: on, or off for players who find it uncomfortable
+	Kit.text(audio, { Name = "ShakeKey", Text = "SCREEN SHAKE", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.38), Size = UDim2.fromScale(0.5, 0.07) })
+	local shakeB = button(audio, "Btn_Shake", "", { Position = UDim2.fromScale(0.62, 0.35), Size = UDim2.fromScale(0.3, 0.12) })
+	shakeB.Activated:Connect(function()
+		Kit.ReduceMotion = not Kit.ReduceMotion
+		UISound.Play("Select")
+		refresh()
+		save()
+	end)
+	volButtons.Shake = shakeB
 	-- sound files that are not uploaded yet stay silent: say so instead of pretending
 	local missing = {}
 	for k, v in pairs(DuelConfig.Music) do
@@ -128,7 +141,7 @@ function SettingsScreen.Build(router, stage, remote)
 		end
 	end
 	if #missing > 0 or sfxMissing > 0 then
-		Kit.text(audio, { Name = "AudioNote", Text = "NOT UPLOADED YET: " .. (#missing > 0 and (#missing .. " MUSIC TRACKS") or "") .. (#missing > 0 and sfxMissing > 0 and ", " or "") .. (sfxMissing > 0 and (sfxMissing .. " SOUNDS") or "") .. ". THEY STAY SILENT UNTIL THEIR IDS ARE IN DUELCONFIG.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.4), Size = UDim2.fromScale(0.95, 0.12) })
+		Kit.text(audio, { Name = "AudioNote", Text = "NOT UPLOADED YET: " .. (#missing > 0 and (#missing .. " MUSIC TRACKS") or "") .. (#missing > 0 and sfxMissing > 0 and ", " or "") .. (sfxMissing > 0 and (sfxMissing .. " SOUNDS") or "") .. ". THEY STAY SILENT UNTIL THEIR IDS ARE IN DUELCONFIG.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.54), Size = UDim2.fromScale(0.95, 0.12) })
 	end
 	-- CONTROLS
 	local controls = Kit.make("Frame", { Name = "Controls", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.13), Size = UDim2.fromScale(0.9, 0.72) }, box)
@@ -171,6 +184,7 @@ function SettingsScreen.Build(router, stage, remote)
 			local val = v == "Sfx" and UISound.Volume or SettingsScreen.Music
 			volButtons[v].Label.Text = LEVELS[nearest(val)][1]
 		end
+		volButtons.Shake.Label.Text = Kit.ReduceMotion and "OFF" or "ON"
 		for a, r in pairs(rows) do
 			r.Key.Label.Text = self.Waiting == a and "PRESS A KEY" or Input.Label(a)
 			r.Key.Label.TextColor3 = self.Waiting == a and C.Gold or C.Paper

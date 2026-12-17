@@ -18,7 +18,7 @@ local store = SafeStore.new("DuelSettings_v1", { Version = 1 })
 local net
 local pending, lastWrite, cache, loaded = {}, {}, {}, {}
 
--- only what we understand survives: { Keys = {action = keyName}, Pad = {...}, Sfx = n, Music = n }
+-- only what we understand survives: { Keys = {action = keyName}, Pad = {...}, Sfx = n, Music = n, ReduceMotion = bool }
 function Settings.Clean(t)
 	if type(t) ~= "table" then
 		return nil
@@ -38,6 +38,9 @@ function Settings.Clean(t)
 		if type(t[v]) == "number" and t[v] == t[v] then
 			out[v] = math.clamp(t[v], 0, 1)
 		end
+	end
+	if type(t.ReduceMotion) == "boolean" then
+		out.ReduceMotion = t.ReduceMotion
 	end
 	return out
 end
