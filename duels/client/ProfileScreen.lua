@@ -5,7 +5,7 @@
 	  ACHIEVEMENTS  every one in DuelConfig.Achievements: done, or how far along (x / goal)
 	  ENDINGS       the gallery: one tile per fighter; an ending you have seen plays again (EndingScreen)
 	Everything comes from the server (Net "Profile": Wins, Losses, Equipped, TutorialDone, Prog); this screen
-	asks for nothing. There is no rank yet: RANKED arrives with online matchmaking (master plan 8).
+	asks for nothing. LEADERBOARDS opens the global boards (BoardScreen). There is no rank yet: RANKED arrives with online matchmaking (master plan 8).
 	ProfileScreen.Build(router, stage) -> screen object    ProfileScreen.Apply(profile)
 ]]
 local RS = game:GetService("ReplicatedStorage")
@@ -129,6 +129,13 @@ function ProfileScreen.Build(r, stage)
 		end)
 		ui.Endings[i] = tile
 	end
+	local lb = Kit.make("TextButton", { Name = "Btn_BOARDS", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Plum, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.04, 0.97), Size = UDim2.fromScale(0.2, 0.06) }, box)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, lb)
+	Kit.text(lb, { Name = "Label", Text = "LEADERBOARDS", Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
+	lb.Activated:Connect(function()
+		UISound.Play("Select")
+		router.Go("Boards")
+	end)
 	local back = Kit.make("TextButton", { Name = "Btn_BACK", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.96, 0.97), Size = UDim2.fromScale(0.14, 0.06) }, box)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, back)
 	Kit.text(back, { Name = "Label", Text = "BACK", Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })

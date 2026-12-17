@@ -164,7 +164,7 @@ function Sim:land(att, def, m, dmg, final)
 	def.Act, def.At, def.Stun, def.Move = "hurt", self.T, self.T + (m.HitStun or 0.4), nil
 	def.Combo = 0
 	self:event({ Kind = "hit", Side = def.Side, X = (att.X + def.X) / 2, Y = def.Y + 3.4, Combo = att.Combo, Heavy = (m.Heavy or m.Special or final) and true or false })
-	if def.Hp <= 0 then
+	if def.Hp <= 0 and not self.Winner then -- (only the first K.O. counts: a late hit never restarts the ending)
 		def.Act, def.At = "ko", self.T
 		def.Vx, def.Vy = dir * 16, math.max(def.Vy, 18)
 		self.Winner = att.Side

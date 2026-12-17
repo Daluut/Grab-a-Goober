@@ -6,7 +6,7 @@
 	Nothing here can be bought, and nothing counts losing: missions are about playing.
 
 	  Progress.Join(player)                         new day / week: fresh missions, a login gift
-	  Progress.Match(player, { Won, Cpu, Fighter, Rate })   after each finished match
+	  Progress.Match(player, { Won, Cpu, Fighter, Rate, Online })   after each finished match (Online: vs a player)
 	  Progress.Hit(player, info, combo, model)      a hit that did damage (not blocked)
 	  Progress.Arcade(player, fighterName)          an ARCADE clear: XP, and that fighter's ending for the gallery
 	  Progress.Tutorial(player)
@@ -236,6 +236,11 @@ function Progress.Match(player, r)
 	end
 	st.Streak = r.Won and st.Streak + 1 or 0
 	st.BestStreak = math.max(st.BestStreak, st.Streak)
+	if r.Online then -- against a real player: the leaderboards' numbers
+		st.OnlineWins += r.Won and 1 or 0
+		st.OnlineStreak = r.Won and st.OnlineStreak + 1 or 0
+		st.OnlineBest = math.max(st.OnlineBest, st.OnlineStreak)
+	end
 	achievements(player, g)
 	send(player, out)
 	Profile.Changed(player)

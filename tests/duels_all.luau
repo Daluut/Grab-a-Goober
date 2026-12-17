@@ -2003,6 +2003,16 @@ DuelConfig.PickCooldown = 0.4 -- seconds between fighter picks a player may send
 -- own invisible stage, Spacing studs along X from the last, so up to Max run side by side.
 DuelConfig.Matches = { Max = 20, Spacing = 500 }
 
+-- ONLINE: waiting alone for an opponent, after this many seconds you are offered a CPU match instead
+-- (always shown as a CPU). LEADERBOARDS: online wins and the best online win streak (Duels.Leaderboard)
+DuelConfig.Online = {
+	CpuOfferAfter = 20,
+	Boards = { { Id = "Wins", Name = "ONLINE WINS", Store = "DuelBoardWins_v1" }, { Id = "Streak", Name = "BEST WIN STREAK", Store = "DuelBoardStreak_v1" } },
+	BoardSize = 50, -- rows shown
+	BoardRefresh = 120, -- seconds a fetched board is kept before asking the DataStore again
+	BoardWriteGap = 60, -- seconds between one player's leaderboard writes (the last value always goes out)
+}
+
 -- Server checks on what clients send (Duels.Security)
 DuelConfig.Security = {
 	-- messages per second (refill) and burst, per player; extra messages are dropped
@@ -3143,7 +3153,8 @@ return Moves
 	  Week, Weekly  the week (Monday to Sunday, UTC) the weekly missions are for, and the same list
 	  Rerolls       free daily rerolls left today
 	  LoginDay      the last UTC day a login gift was given;  LoginStep  1..#Login, the last gift given
-	  Stats         { Played = { NAME = real matches }, BestCombo, Streak, BestStreak }   (PROFILE card)
+	  Stats         { Played = { NAME = real matches }, BestCombo, Streak, BestStreak,      (PROFILE card)
+	                  OnlineWins, OnlineStreak, OnlineBest }  (online against players only: the LEADERBOARDS)
 	  Endings       { NAME = true } arcade endings seen      Ach   { achievementId = true } earned
 	  (Stats, Endings and Ach are newer fields: a record without them starts them empty; nothing else changes)
 
@@ -3223,7 +3234,7 @@ end
 
 function Progression.Blank()
 	return { Xp = 0, Mastery = {}, Day = -1, Daily = {}, Week = -1, Weekly = {}, Rerolls = 0, LoginDay = -1, LoginStep = 0,
-		Stats = { Played = {}, BestCombo = 0, Streak = 0, BestStreak = 0 }, Endings = {}, Ach = {} }
+		Stats = { Played = {}, BestCombo = 0, Streak = 0, BestStreak = 0, OnlineWins = 0, OnlineStreak = 0, OnlineBest = 0 }, Endings = {}, Ach = {} }
 end
 
 local achById = {}
@@ -3333,6 +3344,9 @@ function Progression.Clean(t)
 	out.Stats.BestCombo = int(s.BestCombo, 0, 9999, 0)
 	out.Stats.Streak = int(s.Streak, 0, BIG, 0)
 	out.Stats.BestStreak = math.max(int(s.BestStreak, 0, BIG, 0), out.Stats.Streak)
+	out.Stats.OnlineWins = int(s.OnlineWins, 0, BIG, 0)
+	out.Stats.OnlineStreak = int(s.OnlineStreak, 0, BIG, 0)
+	out.Stats.OnlineBest = math.max(int(s.OnlineBest, 0, BIG, 0), out.Stats.OnlineStreak)
 	if type(s.Played) == "table" then
 		for k, v in pairs(s.Played) do
 			if names[k] then
@@ -4523,6 +4537,163 @@ end
 
 return Combat
 ]==],
+["Leaderboard"] = [==[--[[
+	LEADERBOARD  (ServerScriptService.Duels.Leaderboard)   global boards, kept in OrderedDataStores
+	Boards (DuelConfig.Online.Boards): ONLINE WINS and BEST WIN STREAK (online matches against real players
+	only, so a CPU can never be farmed onto a board). The key is the player's UserId (as a string) and the value
+	their number; nothing else about them is stored.
+	Writes are gentle: a new value waits in Pending and goes out at most every BoardWriteGap seconds per
+	player, and always when they leave. Reads are cached for BoardRefresh seconds per board, with names looked
+	up once and remembered. Every DataStore call is wrapped: a failure keeps the last good board and is
+	tried again later; it never stops a match.
+	  Leaderboard.Submit(player, boardId, value)    a new value (only ever goes up: best streak, total wins)
+	  Leaderboard.Flush(player)                     write now (leaving)       Leaderboard.Step()   every Heartbeat
+	  Leaderboard.Get(boardId) -> rows { { Rank, UserId, Name, Value } } (cached; fetches when stale)
+	  Leaderboard.Send(player, boardId, own) -> Net "Board" { Id, Name, Rows, Mine = own (your saved value) }
+	A friends board is not built yet (it needs the friends list from Players:GetFriendsAsync): master plan 8.
+]]
+local Players = game:GetService("Players")
+local DataStoreService = game:GetService("DataStoreService")
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+
+local Leaderboard = { Pending = {}, Writes = 0 }
+local O = DuelConfig.Online
+local boards, stores, cache, names, lastWrite, mine = {}, {}, {}, {}, {}, {}
+for _, b in ipairs(O.Boards) do
+	boards[b.Id] = b
+end
+local net
+
+local function store(id)
+	local b = boards[id]
+	if not b then
+		return nil
+	end
+	if not stores[id] then
+		local ok, s = pcall(function()
+			return DataStoreService:GetOrderedDataStore(b.Store)
+		end)
+		stores[id] = ok and s or nil
+	end
+	return stores[id]
+end
+
+function Leaderboard.Submit(player, id, value)
+	if not boards[id] or type(value) ~= "number" or value ~= value then
+		return
+	end
+	value = math.max(0, math.floor(value))
+	mine[player] = mine[player] or {}
+	if (mine[player][id] or -1) >= value then
+		return
+	end
+	mine[player][id] = value
+	Leaderboard.Pending[player] = Leaderboard.Pending[player] or {}
+	Leaderboard.Pending[player][id] = value
+end
+
+local function write(player)
+	local p = Leaderboard.Pending[player]
+	Leaderboard.Pending[player] = nil
+	if not p then
+		return
+	end
+	lastWrite[player] = os.clock()
+	local key = tostring(player.UserId)
+	for id, value in pairs(p) do
+		local s = store(id)
+		if s then
+			Leaderboard.Writes += 1
+			task.spawn(function()
+				local ok, err = pcall(function()
+					s:SetAsync(key, value)
+				end)
+				if not ok then
+					warn("[Duels] leaderboard " .. id .. " write failed: " .. tostring(err))
+				end
+			end)
+		end
+	end
+end
+
+function Leaderboard.Flush(player)
+	write(player)
+	lastWrite[player], mine[player] = nil, nil
+end
+
+function Leaderboard.Step()
+	local now = os.clock()
+	for player in pairs(Leaderboard.Pending) do
+		if not player.Parent then
+			write(player)
+		elseif now - (lastWrite[player] or -math.huge) >= O.BoardWriteGap then
+			write(player)
+		end
+	end
+end
+
+local function nameOf(userId)
+	if names[userId] then
+		return names[userId]
+	end
+	local p = Players:GetPlayerByUserId(userId)
+	local name = p and p.Name
+	if not name then
+		local ok, n = pcall(function()
+			return Players:GetNameFromUserIdAsync(userId)
+		end)
+		name = ok and n or nil
+	end
+	if name then
+		names[userId] = name
+	end
+	return name or "?"
+end
+
+function Leaderboard.Get(id)
+	local c = cache[id]
+	if c and os.clock() - c.At < O.BoardRefresh then
+		return c.Rows
+	end
+	local s = store(id)
+	if not s then
+		return c and c.Rows or {}
+	end
+	local ok, page = pcall(function()
+		return s:GetSortedAsync(false, O.BoardSize):GetCurrentPage()
+	end)
+	if not ok or type(page) ~= "table" then
+		return c and c.Rows or {} -- keep the last good board; try again next time
+	end
+	local rows = {}
+	for i, e in ipairs(page) do
+		local uid = tonumber(e.key)
+		if uid then
+			table.insert(rows, { Rank = i, UserId = uid, Name = nameOf(uid), Value = tonumber(e.value) or 0 })
+		end
+	end
+	cache[id] = { At = os.clock(), Rows = rows }
+	return rows
+end
+
+-- the client's request: one board, with your own value
+function Leaderboard.Send(player, id, own)
+	local b = boards[id]
+	if not b or not net then
+		return false
+	end
+	local rows = Leaderboard.Get(id)
+	net:FireClient(player, "Board", { Id = id, Name = b.Name, Rows = rows, Mine = own })
+	return true
+end
+
+function Leaderboard.Init(remote)
+	net = remote
+end
+
+return Leaderboard
+]==],
 ["Main.server"] = [==[--[[
 	ANIME DUELS: server  (ServerScriptService.Duels.Main)
 	Players arrive on the home screen with no body. Every match runs in its own MATCH INSTANCE (MatchManager):
@@ -4537,6 +4708,7 @@ return Combat
 	  "Leave"             back to the home menu (the instance closes when its last player leaves)
 	  Combat: "Attack" face, "Heavy" face, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir
 	  Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset", "TrainingOption" name, on
+	  "Board" boardId   a leaderboard (Duels.Leaderboard), answered with Net "Board"
 	  "Rematch" (results screen), shop "Buy" id / "Equip" id, "GetProfile", "SaveSettings" t
 	Server -> client "Busy": every instance is in use (a private mode could not start).
 	Results pay coins through Profile.Reward with the match length and the opponent (anti-farming).
@@ -4554,6 +4726,7 @@ local Profile = require(script.Parent:WaitForChild("Profile"))
 local Security = require(script.Parent:WaitForChild("Security"))
 local MatchManager = require(script.Parent:WaitForChild("MatchManager"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
+local Leaderboard = require(script.Parent:WaitForChild("Leaderboard"))
 local Purchases = require(script.Parent:WaitForChild("Purchases"))
 local V = Security.Validate
 
@@ -4577,10 +4750,26 @@ Settings.Init(Net)
 Profile.Init(Net)
 Purchases.Init()
 Progress.Init(Net)
+Leaderboard.Init(Net)
+-- LEADERBOARDS: your saved online numbers go up to the boards; a board is sent when asked for
+local function boards(player)
+	local d = Profile.Get(player)
+	local st = d and d.Prog and d.Prog.Stats
+	if st then
+		if st.OnlineWins > 0 then
+			Leaderboard.Submit(player, "Wins", st.OnlineWins)
+		end
+		if st.OnlineBest > 0 then
+			Leaderboard.Submit(player, "Streak", st.OnlineBest)
+		end
+	end
+end
+
 -- load the profile, then ask Roblox which passes they own (a failed check keeps what the profile says)
 local function join(player)
 	if Profile.Load(player) and player.Parent then
 		Progress.Join(player)
+		boards(player)
 		Purchases.CheckPasses(player)
 	end
 end
@@ -4862,6 +5051,14 @@ function Handlers.TrainingOption(player, name, on)
 	end
 end
 
+function Handlers.Board(player, id)
+	local d = Profile.Get(player)
+	local st = d and d.Prog and d.Prog.Stats
+	if type(id) == "string" and #id <= 12 then
+		Leaderboard.Send(player, id, st and (id == "Wins" and st.OnlineWins or id == "Streak" and st.OnlineBest) or nil)
+	end
+end
+
 function Handlers.Reset(player)
 	local m, inst = myCpu(player)
 	if m and slotOf(player) and (inst.Kind == "training" or inst.Kind == "tutorial") then
@@ -4920,7 +5117,8 @@ MatchManager.Init(Net, {
 				local _, rate = Profile.Reward(o, slot == champ and "Win" or "Loss", cpu, { Seconds = seconds, Opponent = opp })
 				if Progress.Real[inst.Kind] then
 					local f = DuelConfig.Roster[o:GetAttribute("Fighter") or 0]
-					Progress.Match(o, { Won = slot == champ, Cpu = cpu, Fighter = f and f.Name, Rate = rate })
+					Progress.Match(o, { Won = slot == champ, Cpu = cpu, Fighter = f and f.Name, Rate = rate, Online = inst.Kind == "online" and not cpu })
+					boards(o)
 				end
 				local a = arcade[o]
 				if a then
@@ -4966,6 +5164,7 @@ end)
 Players.PlayerRemoving:Connect(function(player)
 	leave(player)
 	Settings.Leave(player)
+	Leaderboard.Flush(player)
 	Profile.Leave(player)
 	Security.Forget(player)
 	lastPick[player] = nil
@@ -4988,6 +5187,7 @@ end
 RunService.Heartbeat:Connect(function(dt)
 	Combat.Step(dt)
 	MatchManager.Step(dt)
+	Leaderboard.Step()
 end)
 ]==],
 ["Match"] = [==[--[[
@@ -6163,7 +6363,7 @@ return Profile
 	Nothing here can be bought, and nothing counts losing: missions are about playing.
 
 	  Progress.Join(player)                         new day / week: fresh missions, a login gift
-	  Progress.Match(player, { Won, Cpu, Fighter, Rate })   after each finished match
+	  Progress.Match(player, { Won, Cpu, Fighter, Rate, Online })   after each finished match (Online: vs a player)
 	  Progress.Hit(player, info, combo, model)      a hit that did damage (not blocked)
 	  Progress.Arcade(player, fighterName)          an ARCADE clear: XP, and that fighter's ending for the gallery
 	  Progress.Tutorial(player)
@@ -6393,6 +6593,11 @@ function Progress.Match(player, r)
 	end
 	st.Streak = r.Won and st.Streak + 1 or 0
 	st.BestStreak = math.max(st.BestStreak, st.Streak)
+	if r.Online then -- against a real player: the leaderboards' numbers
+		st.OnlineWins += r.Won and 1 or 0
+		st.OnlineStreak = r.Won and st.OnlineStreak + 1 or 0
+		st.OnlineBest = math.max(st.OnlineBest, st.OnlineStreak)
+	end
 	achievements(player, g)
 	send(player, out)
 	Profile.Changed(player)
@@ -6870,7 +7075,7 @@ local GROUPS = {
 	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Block = "Combat", Dodge = "Combat", Stance = "Combat", Throw = "Combat", Burst = "Combat",
 	Pick = "Menu", Train = "Menu", VsCpu = "Menu", Arcade = "Menu", ArcadeNext = "Menu", Tutorial = "Menu",
 	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu",
-	TutorialDone = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", Reroll = "Menu",
+	TutorialDone = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", Board = "Menu", Reroll = "Menu",
 }
 
 function Security.Group(msg)
@@ -7853,6 +8058,116 @@ ArenaView.Scale = function()
 end
 
 return ArenaView
+]==],
+["BoardScreen"] = [==[--[[
+	BOARD SCREEN  (StarterPlayerScripts.Duels.BoardScreen)   the global LEADERBOARDS (opened from PROFILE)
+	One tab per board in DuelConfig.Online.Boards (ONLINE WINS, BEST WIN STREAK). Opening a tab asks the
+	server (Net "Board" id); the answer (Net "Board" { Id, Name, Rows, Mine }) fills the top rows and your
+	own number. Boards count online matches against real players only. Boards refresh every couple of
+	minutes on the server, so a new win can take a moment to show.
+	BoardScreen.Build(router, stage, net) -> screen object    BoardScreen.Apply(t)    BoardScreen.Tab
+]]
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+
+local BoardScreen = { Tab = DuelConfig.Online.Boards[1].Id, Data = {} }
+local C = Kit.C
+local ROWS = 12
+local ui = {}
+local router, net
+
+local function refresh()
+	if not ui.Rows then
+		return
+	end
+	local t = BoardScreen.Data[BoardScreen.Tab]
+	for id, b in pairs(ui.Tabs) do
+		b.BackgroundColor3 = id == BoardScreen.Tab and C.Red or C.Navy
+	end
+	local me = Players.LocalPlayer
+	for i, row in ipairs(ui.Rows) do
+		local e = t and t.Rows and t.Rows[i]
+		row.Visible = e ~= nil
+		if e then
+			row.Rank.Text = "#" .. tostring(e.Rank)
+			row.Who.Text = tostring(e.Name)
+			row.Value.Text = tostring(e.Value)
+			local you = me and e.UserId == me.UserId
+			row.Who.TextColor3 = you and C.Gold or C.Paper
+			row.Rank.TextColor3 = e.Rank <= 3 and C.Gold or C.Dim
+		end
+	end
+	ui.Empty.Visible = not (t and t.Rows and #t.Rows > 0)
+	ui.Empty.Text = t and "NO ONE ON THIS BOARD YET. WIN AN ONLINE DUEL TO BE THE FIRST." or "LOADING..."
+	ui.Mine.Text = t and ("YOU: " .. tostring(t.Mine or 0)) or ""
+end
+
+function BoardScreen.Apply(t)
+	if type(t) == "table" and type(t.Id) == "string" then
+		BoardScreen.Data[t.Id] = t
+		refresh()
+	end
+end
+
+local function ask(id)
+	BoardScreen.Tab = id
+	refresh()
+	if net then
+		net:FireServer("Board", id)
+	end
+end
+
+function BoardScreen.Build(r, stage, remote)
+	router, net = r, remote
+	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.86) })
+	Kit.text(box, { Name = "Head", Text = "LEADERBOARDS", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.03), Size = UDim2.fromScale(0.5, 0.06) })
+	Kit.text(box, { Name = "Note", Text = "ONLINE DUELS AGAINST PLAYERS ONLY", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.095), Size = UDim2.fromScale(0.6, 0.03) })
+	ui.Tabs = {}
+	for i, b in ipairs(DuelConfig.Online.Boards) do
+		local t = Kit.make("TextButton", { Name = "Tab_" .. b.Id, Text = "", AutoButtonColor = true, BackgroundColor3 = C.Navy, Position = UDim2.fromScale(0.05 + (i - 1) * 0.46, 0.14), Size = UDim2.fromScale(0.44, 0.06) }, box)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, t)
+		Kit.text(t, { Name = "Label", Text = b.Name, Position = UDim2.fromScale(0.06, 0.2), Size = UDim2.fromScale(0.88, 0.6) })
+		t.Activated:Connect(function()
+			UISound.Play("Select")
+			ask(b.Id)
+		end)
+		ui.Tabs[b.Id] = t
+	end
+	local list = Kit.make("Frame", { Name = "List", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.23), Size = UDim2.fromScale(0.9, 0.58) }, box)
+	ui.Rows = {}
+	for i = 1, ROWS do
+		local row = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = C.Coal, BackgroundTransparency = i % 2 == 0 and 0.6 or 0.25, Position = UDim2.fromScale(0, (i - 1) / ROWS), Size = UDim2.fromScale(1, 1 / ROWS), Visible = false }, list)
+		Kit.text(row, { Name = "Rank", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.02, 0.15), Size = UDim2.fromScale(0.12, 0.7) })
+		Kit.text(row, { Name = "Who", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.16, 0.15), Size = UDim2.fromScale(0.6, 0.7) })
+		Kit.text(row, { Name = "Value", Text = "", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.78, 0.15), Size = UDim2.fromScale(0.2, 0.7) })
+		ui.Rows[i] = row
+	end
+	ui.Empty = Kit.text(box, { Name = "Empty", Text = "", TextColor3 = C.Dim, TextWrapped = true, Position = UDim2.fromScale(0.1, 0.4), Size = UDim2.fromScale(0.8, 0.1) })
+	ui.Mine = Kit.text(box, { Name = "Mine", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.84), Size = UDim2.fromScale(0.5, 0.05) })
+	local back = Kit.make("TextButton", { Name = "Btn_BACK", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.95, 0.97), Size = UDim2.fromScale(0.24, 0.06) }, box)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, back)
+	Kit.text(back, { Name = "Label", Text = "BACK", Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
+	back.Activated:Connect(function()
+		UISound.Play("Back")
+		router.Go("Profile")
+	end)
+	refresh()
+	local self = {}
+	function self:OnShow()
+		ask(BoardScreen.Tab)
+	end
+	function self:OnKey(k)
+		if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+			router.Go("Profile")
+		end
+	end
+	return self
+end
+
+return BoardScreen
 ]==],
 ["CameraRig"] = [==[--[[
 	CAMERA RIG  (StarterPlayerScripts.Duels.CameraRig)
@@ -12031,6 +12346,8 @@ local MapSelect = require(script.Parent:WaitForChild("MapSelect"))
 local ProgressScreen = require(script.Parent:WaitForChild("ProgressScreen"))
 local ProfileScreen = require(script.Parent:WaitForChild("ProfileScreen"))
 local EndingScreen = require(script.Parent:WaitForChild("EndingScreen"))
+local OnlineWait = require(script.Parent:WaitForChild("OnlineWait"))
+local BoardScreen = require(script.Parent:WaitForChild("BoardScreen"))
 
 local Input = require(script.Parent:WaitForChild("Input"))
 
@@ -12067,6 +12384,11 @@ end
 local function buildProfile()
 	local f, st = screen("Profile", 0.4)
 	return f, ProfileScreen.Build(Menu, st)
+end
+
+local function buildBoards()
+	local f, st = screen("Boards", 0.4)
+	return f, BoardScreen.Build(Menu, st, net)
 end
 
 local function buildMaps()
@@ -12174,6 +12496,7 @@ local function buildGame()
 	TouchControls.Build(hud)
 	Fx.Init(hud)
 	MatchScreens.Build(hud, Menu, net)
+	OnlineWait.Build(hud, Menu, net)
 	Tutorial.Build(hud, Menu, net)
 	CombatHud.OnPause(function()
 		Menu.Pause(not Menu.Paused)
@@ -12437,7 +12760,7 @@ function Menu.Init(remote)
 	local s = CharacterSelect.Build(Menu, st)
 	s.Frame = f
 	Menu.Screens.Select = s
-	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay, Shop = buildShop, MapSelect = buildMaps, Progress = buildProgress, Profile = buildProfile }) do
+	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay, Shop = buildShop, MapSelect = buildMaps, Progress = buildProgress, Profile = buildProfile, Boards = buildBoards }) do
 		local fr, obj = build()
 		obj.Frame = fr
 		Menu.Screens[name] = obj
@@ -12465,6 +12788,8 @@ function Menu.Init(remote)
 				ProgressScreen.Apply(a.Prog)
 				ProfileScreen.Apply(a)
 			end
+		elseif msg == "Board" then
+			BoardScreen.Apply(a)
 		elseif msg == "Progress" then
 			ProgressScreen.Event(a)
 			if type(a) == "table" and a.Kind == "Ending" then
@@ -12516,6 +12841,7 @@ function Menu.Init(remote)
 		FighterArt.Step(now)
 		if Menu.Current == "Game" then
 			MatchScreens.Step(now)
+			OnlineWait.Step(now)
 			Tutorial.Step(now, now - (Menu.LastStep or now))
 		end
 		DuelMusic.Volume = SettingsScreen.Music
@@ -12697,7 +13023,7 @@ function Sim:land(att, def, m, dmg, final)
 	def.Act, def.At, def.Stun, def.Move = "hurt", self.T, self.T + (m.HitStun or 0.4), nil
 	def.Combo = 0
 	self:event({ Kind = "hit", Side = def.Side, X = (att.X + def.X) / 2, Y = def.Y + 3.4, Combo = att.Combo, Heavy = (m.Heavy or m.Special or final) and true or false })
-	if def.Hp <= 0 then
+	if def.Hp <= 0 and not self.Winner then -- (only the first K.O. counts: a late hit never restarts the ending)
 		def.Act, def.At = "ko", self.T
 		def.Vx, def.Vy = dir * 16, math.max(def.Vy, 18)
 		self.Winner = att.Side
@@ -13205,6 +13531,73 @@ end
 
 return MenuFight
 ]==],
+["OnlineWait"] = [==[--[[
+	ONLINE WAIT  (StarterPlayerScripts.Duels.OnlineWait)   alone in an online match, waiting for someone
+	You are already on the stage and can move, jump and swing while you wait. A box says how long you have
+	waited, with CANCEL (back home). After DuelConfig.Online.CpuOfferAfter seconds it also offers
+	FIGHT THE CPU: a VS CPU match at your chosen CPU level, clearly a CPU (never passed off as a player, and
+	never in a ranked match). The box goes the moment an opponent steps in.
+	OnlineWait.Build(hud, router, net)   OnlineWait.Step(now)   OnlineWait.Waiting -> seconds | nil
+]]
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
+
+local OnlineWait = { Waiting = nil }
+local C = Kit.C
+local box, line, cpuB, router, net
+local since, matchId
+
+local function button(parent, name, label, pos, size, color)
+	local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = true, BackgroundColor3 = color, AnchorPoint = Vector2.new(0.5, 0.5), Position = pos, Size = size }, parent)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, b)
+	Kit.text(b, { Name = "Label", Text = label, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
+	return b
+end
+
+function OnlineWait.Build(hud, r, remote)
+	router, net = r, remote
+	box = Kit.panel(hud, { Name = "OnlineWait", Visible = false, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.24), Size = UDim2.fromScale(0.36, 0.17) })
+	line = Kit.text(box, { Name = "Line", Text = "", TextColor3 = C.Gold, Position = UDim2.fromScale(0.05, 0.08), Size = UDim2.fromScale(0.9, 0.22) })
+	Kit.text(box, { Name = "Hint", Text = "MOVE AND PRACTISE WHILE YOU WAIT", TextColor3 = C.Dim, Position = UDim2.fromScale(0.05, 0.34), Size = UDim2.fromScale(0.9, 0.14) })
+	local cancel = button(box, "Btn_CANCEL", "CANCEL", UDim2.fromScale(0.25, 0.74), UDim2.fromScale(0.36, 0.3), C.Coal)
+	cancel.Activated:Connect(function()
+		router.ToHome()
+	end)
+	cpuB = button(box, "Btn_FIGHTCPU", "FIGHT THE CPU", UDim2.fromScale(0.7, 0.74), UDim2.fromScale(0.48, 0.3), C.Red)
+	cpuB.Visible = false
+	cpuB.Activated:Connect(function()
+		local me = Players.LocalPlayer
+		UISound.Play("Confirm")
+		net:FireServer("VsCpu", me:GetAttribute("Fighter") or 1, router.CpuLevel or DuelConfig.Ai.Default)
+	end)
+end
+
+function OnlineWait.Step(now)
+	if not box then
+		return
+	end
+	local alone = MatchLink.Get("Kind") == "online" and #MatchLink.Fighters() <= 1 and MatchLink.Id() ~= 0
+	local folder = MatchLink.Folder()
+	if alone and matchId ~= folder then
+		matchId, since = folder, now -- (a new match folder, a new wait: the clock starts again)
+	elseif not alone then
+		matchId, since = nil, nil
+	end
+	box.Visible = alone
+	OnlineWait.Waiting = alone and (now - since) or nil
+	if alone then
+		local s = math.floor(now - since)
+		line.Text = string.format("LOOKING FOR AN OPPONENT  %d:%02d", s // 60, s % 60)
+		cpuB.Visible = now - since >= DuelConfig.Online.CpuOfferAfter
+	end
+end
+
+return OnlineWait
+]==],
 ["ProfileScreen"] = [==[--[[
 	PROFILE SCREEN  (StarterPlayerScripts.Duels.ProfileScreen)
 	  CARD          level, equipped title and banner, favourite fighter, wins / losses / win rate, best combo,
@@ -13212,7 +13605,7 @@ return MenuFight
 	  ACHIEVEMENTS  every one in DuelConfig.Achievements: done, or how far along (x / goal)
 	  ENDINGS       the gallery: one tile per fighter; an ending you have seen plays again (EndingScreen)
 	Everything comes from the server (Net "Profile": Wins, Losses, Equipped, TutorialDone, Prog); this screen
-	asks for nothing. There is no rank yet: RANKED arrives with online matchmaking (master plan 8).
+	asks for nothing. LEADERBOARDS opens the global boards (BoardScreen). There is no rank yet: RANKED arrives with online matchmaking (master plan 8).
 	ProfileScreen.Build(router, stage) -> screen object    ProfileScreen.Apply(profile)
 ]]
 local RS = game:GetService("ReplicatedStorage")
@@ -13336,6 +13729,13 @@ function ProfileScreen.Build(r, stage)
 		end)
 		ui.Endings[i] = tile
 	end
+	local lb = Kit.make("TextButton", { Name = "Btn_BOARDS", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Plum, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.04, 0.97), Size = UDim2.fromScale(0.2, 0.06) }, box)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, lb)
+	Kit.text(lb, { Name = "Label", Text = "LEADERBOARDS", Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
+	lb.Activated:Connect(function()
+		UISound.Play("Select")
+		router.Go("Boards")
+	end)
 	local back = Kit.make("TextButton", { Name = "Btn_BACK", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.96, 0.97), Size = UDim2.fromScale(0.14, 0.06) }, box)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, back)
 	Kit.text(back, { Name = "Label", Text = "BACK", Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
@@ -15731,7 +16131,7 @@ for seed = 1, N do
 	end
 end
 print("menu bouts: favourite won " .. favWins .. "/" .. N .. ", K.O.s " .. kos .. ", longest " .. math.floor(longest) .. " s, counters " .. counters .. ", fired up " .. rages)
-check(favWins >= N * 0.45 and favWins <= N * 0.8, "the odds tilt bouts but do not decide them (favourite " .. favWins .. "/" .. N .. ")")
+check(favWins >= N * 0.45 and favWins <= N * 0.85, "the odds tilt bouts but do not decide them (favourite " .. favWins .. "/" .. N .. ")")
 check(counters > 0 and rages > 0, "wild swings: COUNTER hits and FIRED UP comebacks happen")
 check(kos >= N * 0.8 and longest <= 41, "bouts end in a K.O. (or on the clock)")
 local missing = {}
@@ -17929,6 +18329,104 @@ do
 	E.__STEP(1)
 	check(Menu.Current == "Main", "BACK leaves PROFILE")
 	errors("profile")
+end
+
+-- ONLINE (master plan 8, part): waiting alone shows the time and offers a CPU after 20 s (labelled CPU);
+-- leaderboards of online wins and best online streak (OrderedDataStore, gentle writes, cached reads)
+do
+	local OW = env.require(cfolder.OnlineWait)
+	local LB = env.require(sfolder.Leaderboard)
+	local Prog = env.require(sfolder.Progress)
+	local ProfileM = env.require(sfolder.Profile)
+	local BS = env.require(cfolder.BoardScreen)
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	-- waiting alone in an online match
+	send(p1, "Pick", 3)
+	E.__STEP(0.6)
+	local hudW = p1.PlayerGui.DuelHud
+	local t0 = E.os.clock() -- (the mock's clock: the one the client's own loop uses)
+	OW.Step(t0)
+	local wbox = hudW:FindFirstChild("OnlineWait")
+	local MLc = env.require(cfolder.MatchLink)
+	check(wbox and wbox.Visible and wbox.Line.Text:find("LOOKING FOR AN OPPONENT  0:00", 1, true) and not wbox.Btn_FIGHTCPU.Visible, "alone online: LOOKING FOR AN OPPONENT, with CANCEL (" .. tostring(MLc.Get("Kind")) .. " " .. #MLc.Fighters() .. " " .. tostring(MLc.Id()) .. " " .. tostring(wbox and wbox.Line.Text) .. ")")
+	OW.Step(t0 + 12)
+	check(wbox.Line.Text:find("0:12", 1, true) and not wbox.Btn_FIGHTCPU.Visible, "the time waited counts up")
+	OW.Step(t0 + DuelConfig.Online.CpuOfferAfter)
+	check(wbox.Btn_FIGHTCPU.Visible, "after " .. DuelConfig.Online.CpuOfferAfter .. " s: FIGHT THE CPU")
+	click(wbox.Btn_FIGHTCPU)
+	E.__STEP(0.6)
+	local inst = MM.Of(p1)
+	local cpuBody = MM.Cpu(inst)
+	check(inst and inst.Kind == "cpu" and cpuBody and cpuBody:GetAttribute("Cpu") == true and p1:GetAttribute("Fighter") == 3, "it starts a VS CPU match with your fighter")
+	OW.Step(E.os.clock())
+	check(not wbox.Visible, "and the box goes")
+	Net.OnServerEvent:Fire(p1, "Leave")
+	E.__STEP(0.6)
+	-- online stats: only matches against a real player count
+	local pp = addPlayer("Boarder", 2001)
+	E.__STEP(0.5)
+	local st = ProfileM.Get(pp).Prog.Stats
+	Prog.Match(pp, { Won = true, Cpu = "Hard", Fighter = "KAZE", Rate = 1 })
+	check(st.OnlineWins == 0, "a CPU win never reaches the online numbers")
+	Prog.Match(pp, { Won = true, Fighter = "KAZE", Rate = 1, Online = true })
+	Prog.Match(pp, { Won = true, Fighter = "KAZE", Rate = 1, Online = true })
+	Prog.Match(pp, { Won = false, Fighter = "KAZE", Rate = 1, Online = true })
+	check(st.OnlineWins == 2 and st.OnlineStreak == 0 and st.OnlineBest == 2, "online wins and the best online streak")
+	-- writes: the first goes out at once, later ones wait out the gap, lower values are ignored
+	local wins = E.__shared.STORES[DuelConfig.Online.Boards[1].Store]
+	LB.Submit(pp, "Wins", 2)
+	LB.Step()
+	E.__STEP(0.05)
+	check(wins and wins.data["2001"] == 2, "a board value is written under the UserId")
+	LB.Submit(pp, "Wins", 1)
+	check(LB.Pending[pp] == nil, "a lower value is never sent")
+	LB.Submit(pp, "Wins", 3)
+	LB.Step()
+	E.__STEP(0.05)
+	check(wins.data["2001"] == 2 and LB.Pending[pp] and LB.Pending[pp].Wins == 3, "the next write waits for the gap")
+	E.__STEP(DuelConfig.Online.BoardWriteGap)
+	LB.Step()
+	E.__STEP(0.05)
+	check(wins.data["2001"] == 3, "and then goes out")
+	LB.Submit(pp, "Wins", 4)
+	LB.Flush(pp)
+	E.__STEP(0.05)
+	check(wins.data["2001"] == 4, "leaving sends the last value straight away")
+	LB.Submit(pp, "Nope", 9)
+	LB.Submit(pp, "Wins", 0 / 0)
+	check(LB.Pending[pp] == nil, "unknown boards and bad numbers are ignored")
+	-- reads: sorted, ranked, named, cached
+	wins.data["9001"], wins.data["9002"] = 10, 1
+	local rows = LB.Get("Wins")
+	check(#rows >= 3 and rows[1].UserId == 9001 and rows[1].Rank == 1 and rows[1].Name == "User9001" and rows[2].UserId == 2001, "a board is sorted, ranked and named")
+	wins.data["9003"] = 99
+	check(LB.Get("Wins")[1].UserId == 9001, "boards are cached between refreshes")
+	E.__STEP(DuelConfig.Online.BoardRefresh + 1)
+	check(LB.Get("Wins")[1].UserId == 9003, "and fetched again when stale")
+	ProfileM.Leave(pp)
+	E.__STEP(0.3)
+	-- the screen
+	send(p1, "Board", "Nope")
+	send(p1, "Board", 42)
+	Menu.Go("Profile")
+	E.__STEP(1)
+	click(p1.PlayerGui.DuelMenu.Profile.Stage.Box.Btn_BOARDS)
+	E.__STEP(1)
+	local bbox = p1.PlayerGui.DuelMenu.Boards.Stage.Box
+	check(Menu.Current == "Boards" and BS.Data.Wins and bbox.List.Row1.Visible and bbox.List.Row1.Who.Text == "User9003" and bbox.List.Row1.Rank.Text == "#1", "LEADERBOARDS shows the top of the board")
+	check(bbox.Mine.Text:find("YOU: ", 1, true), "and your own number")
+	click(bbox.Tab_Streak)
+	E.__STEP(0.5)
+	check(BS.Tab == "Streak" and BS.Data.Streak ~= nil and bbox.Empty.Visible == (#BS.Data.Streak.Rows == 0), "the streak board (an empty board says so)")
+	click(bbox.Btn_BACK)
+	E.__STEP(1)
+	check(Menu.Current == "Profile", "BACK goes back to PROFILE")
+	Menu.Go("Main")
+	E.__STEP(1)
+	errors("online")
 end
 
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

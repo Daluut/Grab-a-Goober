@@ -12,6 +12,7 @@
 	  "Leave"             back to the home menu (the instance closes when its last player leaves)
 	  Combat: "Attack" face, "Heavy" face, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir
 	  Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset", "TrainingOption" name, on
+	  "Board" boardId   a leaderboard (Duels.Leaderboard), answered with Net "Board"
 	  "Rematch" (results screen), shop "Buy" id / "Equip" id, "GetProfile", "SaveSettings" t
 	Server -> client "Busy": every instance is in use (a private mode could not start).
 	Results pay coins through Profile.Reward with the match length and the opponent (anti-farming).
@@ -29,6 +30,7 @@ local Profile = require(script.Parent:WaitForChild("Profile"))
 local Security = require(script.Parent:WaitForChild("Security"))
 local MatchManager = require(script.Parent:WaitForChild("MatchManager"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
+local Leaderboard = require(script.Parent:WaitForChild("Leaderboard"))
 local Purchases = require(script.Parent:WaitForChild("Purchases"))
 local V = Security.Validate
 
@@ -52,10 +54,26 @@ Settings.Init(Net)
 Profile.Init(Net)
 Purchases.Init()
 Progress.Init(Net)
+Leaderboard.Init(Net)
+-- LEADERBOARDS: your saved online numbers go up to the boards; a board is sent when asked for
+local function boards(player)
+	local d = Profile.Get(player)
+	local st = d and d.Prog and d.Prog.Stats
+	if st then
+		if st.OnlineWins > 0 then
+			Leaderboard.Submit(player, "Wins", st.OnlineWins)
+		end
+		if st.OnlineBest > 0 then
+			Leaderboard.Submit(player, "Streak", st.OnlineBest)
+		end
+	end
+end
+
 -- load the profile, then ask Roblox which passes they own (a failed check keeps what the profile says)
 local function join(player)
 	if Profile.Load(player) and player.Parent then
 		Progress.Join(player)
+		boards(player)
 		Purchases.CheckPasses(player)
 	end
 end
@@ -337,6 +355,14 @@ function Handlers.TrainingOption(player, name, on)
 	end
 end
 
+function Handlers.Board(player, id)
+	local d = Profile.Get(player)
+	local st = d and d.Prog and d.Prog.Stats
+	if type(id) == "string" and #id <= 12 then
+		Leaderboard.Send(player, id, st and (id == "Wins" and st.OnlineWins or id == "Streak" and st.OnlineBest) or nil)
+	end
+end
+
 function Handlers.Reset(player)
 	local m, inst = myCpu(player)
 	if m and slotOf(player) and (inst.Kind == "training" or inst.Kind == "tutorial") then
@@ -395,7 +421,8 @@ MatchManager.Init(Net, {
 				local _, rate = Profile.Reward(o, slot == champ and "Win" or "Loss", cpu, { Seconds = seconds, Opponent = opp })
 				if Progress.Real[inst.Kind] then
 					local f = DuelConfig.Roster[o:GetAttribute("Fighter") or 0]
-					Progress.Match(o, { Won = slot == champ, Cpu = cpu, Fighter = f and f.Name, Rate = rate })
+					Progress.Match(o, { Won = slot == champ, Cpu = cpu, Fighter = f and f.Name, Rate = rate, Online = inst.Kind == "online" and not cpu })
+					boards(o)
 				end
 				local a = arcade[o]
 				if a then
@@ -441,6 +468,7 @@ end)
 Players.PlayerRemoving:Connect(function(player)
 	leave(player)
 	Settings.Leave(player)
+	Leaderboard.Flush(player)
 	Profile.Leave(player)
 	Security.Forget(player)
 	lastPick[player] = nil
@@ -463,4 +491,5 @@ end
 RunService.Heartbeat:Connect(function(dt)
 	Combat.Step(dt)
 	MatchManager.Step(dt)
+	Leaderboard.Step()
 end)

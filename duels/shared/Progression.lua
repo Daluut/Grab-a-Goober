@@ -10,7 +10,8 @@
 	  Week, Weekly  the week (Monday to Sunday, UTC) the weekly missions are for, and the same list
 	  Rerolls       free daily rerolls left today
 	  LoginDay      the last UTC day a login gift was given;  LoginStep  1..#Login, the last gift given
-	  Stats         { Played = { NAME = real matches }, BestCombo, Streak, BestStreak }   (PROFILE card)
+	  Stats         { Played = { NAME = real matches }, BestCombo, Streak, BestStreak,      (PROFILE card)
+	                  OnlineWins, OnlineStreak, OnlineBest }  (online against players only: the LEADERBOARDS)
 	  Endings       { NAME = true } arcade endings seen      Ach   { achievementId = true } earned
 	  (Stats, Endings and Ach are newer fields: a record without them starts them empty; nothing else changes)
 
@@ -90,7 +91,7 @@ end
 
 function Progression.Blank()
 	return { Xp = 0, Mastery = {}, Day = -1, Daily = {}, Week = -1, Weekly = {}, Rerolls = 0, LoginDay = -1, LoginStep = 0,
-		Stats = { Played = {}, BestCombo = 0, Streak = 0, BestStreak = 0 }, Endings = {}, Ach = {} }
+		Stats = { Played = {}, BestCombo = 0, Streak = 0, BestStreak = 0, OnlineWins = 0, OnlineStreak = 0, OnlineBest = 0 }, Endings = {}, Ach = {} }
 end
 
 local achById = {}
@@ -200,6 +201,9 @@ function Progression.Clean(t)
 	out.Stats.BestCombo = int(s.BestCombo, 0, 9999, 0)
 	out.Stats.Streak = int(s.Streak, 0, BIG, 0)
 	out.Stats.BestStreak = math.max(int(s.BestStreak, 0, BIG, 0), out.Stats.Streak)
+	out.Stats.OnlineWins = int(s.OnlineWins, 0, BIG, 0)
+	out.Stats.OnlineStreak = int(s.OnlineStreak, 0, BIG, 0)
+	out.Stats.OnlineBest = math.max(int(s.OnlineBest, 0, BIG, 0), out.Stats.OnlineStreak)
 	if type(s.Played) == "table" then
 		for k, v in pairs(s.Played) do
 			if names[k] then

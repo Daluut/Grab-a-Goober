@@ -40,6 +40,8 @@ local MapSelect = require(script.Parent:WaitForChild("MapSelect"))
 local ProgressScreen = require(script.Parent:WaitForChild("ProgressScreen"))
 local ProfileScreen = require(script.Parent:WaitForChild("ProfileScreen"))
 local EndingScreen = require(script.Parent:WaitForChild("EndingScreen"))
+local OnlineWait = require(script.Parent:WaitForChild("OnlineWait"))
+local BoardScreen = require(script.Parent:WaitForChild("BoardScreen"))
 
 local Input = require(script.Parent:WaitForChild("Input"))
 
@@ -76,6 +78,11 @@ end
 local function buildProfile()
 	local f, st = screen("Profile", 0.4)
 	return f, ProfileScreen.Build(Menu, st)
+end
+
+local function buildBoards()
+	local f, st = screen("Boards", 0.4)
+	return f, BoardScreen.Build(Menu, st, net)
 end
 
 local function buildMaps()
@@ -183,6 +190,7 @@ local function buildGame()
 	TouchControls.Build(hud)
 	Fx.Init(hud)
 	MatchScreens.Build(hud, Menu, net)
+	OnlineWait.Build(hud, Menu, net)
 	Tutorial.Build(hud, Menu, net)
 	CombatHud.OnPause(function()
 		Menu.Pause(not Menu.Paused)
@@ -446,7 +454,7 @@ function Menu.Init(remote)
 	local s = CharacterSelect.Build(Menu, st)
 	s.Frame = f
 	Menu.Screens.Select = s
-	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay, Shop = buildShop, MapSelect = buildMaps, Progress = buildProgress, Profile = buildProfile }) do
+	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay, Shop = buildShop, MapSelect = buildMaps, Progress = buildProgress, Profile = buildProfile, Boards = buildBoards }) do
 		local fr, obj = build()
 		obj.Frame = fr
 		Menu.Screens[name] = obj
@@ -474,6 +482,8 @@ function Menu.Init(remote)
 				ProgressScreen.Apply(a.Prog)
 				ProfileScreen.Apply(a)
 			end
+		elseif msg == "Board" then
+			BoardScreen.Apply(a)
 		elseif msg == "Progress" then
 			ProgressScreen.Event(a)
 			if type(a) == "table" and a.Kind == "Ending" then
@@ -525,6 +535,7 @@ function Menu.Init(remote)
 		FighterArt.Step(now)
 		if Menu.Current == "Game" then
 			MatchScreens.Step(now)
+			OnlineWait.Step(now)
 			Tutorial.Step(now, now - (Menu.LastStep or now))
 		end
 		DuelMusic.Volume = SettingsScreen.Music
