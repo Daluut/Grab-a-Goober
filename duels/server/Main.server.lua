@@ -9,6 +9,8 @@
 	Combat: Net "Attack" face, "Heavy" face, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir ->
 	Combat checks and resolves them. Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset".
 	Matches (Match): "VsCpu" n level (you vs a CPU of that level, full rounds), "Rematch" (results screen).
+	TRAINING: "Train" n [opponent] [level] (practice against the fighter you chose, no rounds).
+	ARCADE: "Arcade" n (a ladder of CPU opponents, harder each stage), "ArcadeNext" (next / continue).
 	Shop (Profile): "Buy" itemId, "Equip" itemId | kind, "TutorialDone" (coins once). Match results pay coins.
 	Settings: "SaveSettings" t (keybinds, volumes; Settings module saves them, sends "Settings" on join).
 	A KO keeps the loser down for KoTime, then both are healed and put back on their marks (rounds: phase D).
@@ -107,20 +109,24 @@ local function removePartner()
 	end
 end
 
-local function addPartner(owner, mine, cpuLevel)
+local function addPartner(owner, mine, cpuLevel, opponent)
 	local slot = freeSlot()
 	if not slot then
 		return
 	end
-	-- a different fighter from yours, picked at random
-	local n = math.random(1, #DuelConfig.Roster - 1)
-	if n >= mine then
-		n += 1
+	-- the opponent the player chose, or a different fighter from yours at random
+	local n = opponent
+	if not (type(n) == "number" and DuelConfig.Roster[n]) then
+		n = math.random(1, #DuelConfig.Roster - 1)
+		if n >= mine then
+			n += 1
+		end
 	end
 	local m = Rig.SpawnPartner(slot, n)
 	Combat.Setup(m)
 	-- VS CPU: a real opponent with a difficulty and the match rules; otherwise a TRAINING partner
 	slots[slot] = { Partner = true, Character = m, Owner = owner, Cpu = cpuLevel ~= nil }
+	Sparring.SetMode(m, "fight") -- a real opponent that moves, attacks and blocks
 	if cpuLevel then
 		Sparring.SetLevel(m, cpuLevel)
 		m:SetAttribute("Cpu", true)
@@ -136,7 +142,19 @@ local function fillFromQueue()
 	end
 end
 
+local arcade = {} -- player -> { Fighter, Ladder = { fighter ids }, Stage }
+
+local function setArcade(player, stage, total, result)
+	player:SetAttribute("ArcadeStage", stage)
+	player:SetAttribute("ArcadeStages", total)
+	player:SetAttribute("ArcadeResult", result)
+end
+
 local function leave(player)
+	if arcade[player] then
+		arcade[player] = nil
+		setArcade(player, 0, 0, "")
+	end
 	unqueue(player)
 	local slot = slotOf(player)
 	local pi = partnerSlot()
@@ -199,19 +217,34 @@ function Handlers.Leave(player)
 	leave(player)
 end
 
-function Handlers.Train(player, n)
-	if type(n) ~= "number" or n ~= math.floor(n) or not DuelConfig.Roster[n] then
+local function fighterArg(n)
+	return type(n) == "number" and n == math.floor(n) and DuelConfig.Roster[n] ~= nil
+end
+
+-- a mode switch inside the pick cooldown is ignored whole (never leaves you outside the arena)
+local function pickReady(player)
+	return os.clock() - (lastPick[player] or -math.huge) >= DuelConfig.PickCooldown
+end
+
+-- TRAINING (practice): you against the opponent you chose, who fights back at the chosen level; no rounds
+function Handlers.Train(player, n, opponent, level)
+	if not fighterArg(n) or not pickReady(player) then
 		return
 	end
+	leave(player) -- a fresh practice: your old opponent goes
 	Handlers.Pick(player, n)
 	if slotOf(player) and not partnerSlot() then
-		addPartner(player, n)
+		addPartner(player, n, nil, fighterArg(opponent) and opponent or nil)
+		local pi = partnerSlot()
+		if pi and type(level) == "string" and DuelConfig.Ai.Levels[level] then
+			Sparring.SetLevel(slots[pi].Character, level)
+		end
 	end
 end
 
--- VS CPU: you against a CPU fighter of the chosen level, with the full match (rounds, clock, results)
-function Handlers.VsCpu(player, n, level)
-	if type(n) ~= "number" or n ~= math.floor(n) or not DuelConfig.Roster[n] then
+-- VS CPU: you against a CPU fighter (yours to choose) of the chosen level, with the full match rules
+function Handlers.VsCpu(player, n, level, opponent)
+	if not fighterArg(n) or not pickReady(player) then
 		return
 	end
 	if type(level) ~= "string" or not DuelConfig.Ai.Levels[level] then
@@ -220,7 +253,60 @@ function Handlers.VsCpu(player, n, level)
 	leave(player)
 	Handlers.Pick(player, n)
 	if slotOf(player) and not partnerSlot() then
-		addPartner(player, n, level)
+		addPartner(player, n, level, fighterArg(opponent) and opponent or nil)
+	end
+end
+
+-- ARCADE: the next opponent on the ladder steps in (a new pairing = a new match)
+local function arcadeStage(player)
+	local a = arcade[player]
+	if not (a and slotOf(player)) then
+		return
+	end
+	local pi = partnerSlot()
+	if pi and slots[pi].Owner == player then
+		removePartner()
+	end
+	local levels = DuelConfig.Arcade.Levels
+	addPartner(player, a.Fighter, levels[math.min(a.Stage, #levels)], a.Ladder[a.Stage])
+	setArcade(player, a.Stage, #a.Ladder, "")
+end
+
+function Handlers.Arcade(player, n)
+	if not fighterArg(n) or not pickReady(player) then
+		return
+	end
+	leave(player)
+	Handlers.Pick(player, n)
+	if not slotOf(player) or partnerSlot() then
+		return -- the arena is taken by another player
+	end
+	local pool = {}
+	for i = 1, #DuelConfig.Roster do
+		if i ~= n then
+			table.insert(pool, i)
+		end
+	end
+	local ladder = {}
+	for _ = 1, math.min(DuelConfig.Arcade.Stages, #pool) do
+		table.insert(ladder, table.remove(pool, math.random(1, #pool)))
+	end
+	arcade[player] = { Fighter = n, Ladder = ladder, Stage = 1 }
+	arcadeStage(player)
+end
+
+-- after an arcade match: NEXT FIGHT (won) or CONTINUE (lost: the same stage again)
+function Handlers.ArcadeNext(player)
+	local a = arcade[player]
+	local res = player:GetAttribute("ArcadeResult")
+	if not a or Match.Phase() ~= "over" then
+		return
+	end
+	if res == "won" then
+		a.Stage += 1
+		arcadeStage(player)
+	elseif res == "lost" then
+		arcadeStage(player)
 	end
 end
 
@@ -375,6 +461,16 @@ Match.Init({
 				local other = slots[3 - slot]
 				local cpu = other and other.Partner and other.Cpu and other.Character:GetAttribute("CpuLevel") or nil
 				Profile.Reward(o, slot == champ and "Win" or "Loss", cpu)
+				local a = arcade[o]
+				if a then
+					local won = slot == champ
+					if won and a.Stage >= #a.Ladder then
+						setArcade(o, a.Stage, #a.Ladder, "clear")
+						Profile.Reward(o, "Arcade")
+					else
+						setArcade(o, a.Stage, #a.Ladder, won and "won" or "lost")
+					end
+				end
 			end
 		end
 	end,

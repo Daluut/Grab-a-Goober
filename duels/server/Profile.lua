@@ -164,6 +164,8 @@ function Profile.Reward(player, kind, cpuLevel)
 	elseif kind == "Loss" then
 		coins = cpuLevel and R.CpuLoss or R.Loss
 		d.Losses += 1
+	elseif kind == "Arcade" then
+		coins = R.Arcade
 	elseif kind == "Tutorial" then
 		if d.TutorialDone then
 			return 0

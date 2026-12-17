@@ -67,15 +67,22 @@ end
 -- PLAY: VS CPU (with its level) or an online duel; both go through character select
 local function buildPlay()
 	local f, st = screen("Play", 0.4)
-	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.46, 0.6) })
-	Kit.text(box, { Name = "Title", Text = "PLAY", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0.06), Size = UDim2.fromScale(0.8, 0.1) })
-	local cpu = plainButton(box, "VS CPU", UDim2.fromScale(0.5, 0.3), UDim2.fromScale(0.74, 0.14), C.Red)
-	Kit.text(box, { Name = "CpuHint", Text = "BEST OF THREE AGAINST THE COMPUTER", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.39), Size = UDim2.fromScale(0.8, 0.035) })
-	local lvl = plainButton(box, "LEVEL: NORMAL", UDim2.fromScale(0.5, 0.49), UDim2.fromScale(0.5, 0.09), C.Navy)
+	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.46, 0.74) })
+	Kit.text(box, { Name = "Title", Text = "PLAY", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0.04), Size = UDim2.fromScale(0.8, 0.08) })
+	local arc = plainButton(box, "ARCADE", UDim2.fromScale(0.5, 0.2), UDim2.fromScale(0.74, 0.11), C.Gold)
+	arc.Label.TextColor3 = C.Ink
+	Kit.text(box, { Name = "ArcadeHint", Text = DuelConfig.Arcade.Stages .. " OPPONENTS IN A ROW, HARDER EACH STAGE", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.27), Size = UDim2.fromScale(0.8, 0.03) })
+	local cpu = plainButton(box, "VS CPU", UDim2.fromScale(0.5, 0.4), UDim2.fromScale(0.74, 0.11), C.Red)
+	Kit.text(box, { Name = "CpuHint", Text = "BEST OF THREE: PICK YOUR FIGHTER, THEN THE CPU'S", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.47), Size = UDim2.fromScale(0.8, 0.03) })
+	local lvl = plainButton(box, "LEVEL: NORMAL", UDim2.fromScale(0.5, 0.56), UDim2.fromScale(0.5, 0.075), C.Navy)
 	lvl.Name = "Btn_LEVEL"
-	local online = plainButton(box, "ONLINE DUEL", UDim2.fromScale(0.5, 0.66), UDim2.fromScale(0.74, 0.14), C.Plum)
-	Kit.text(box, { Name = "OnlineHint", Text = "FIGHT ANOTHER PLAYER IN THIS SERVER", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.75), Size = UDim2.fromScale(0.8, 0.035) })
-	local back = plainButton(box, "BACK", UDim2.fromScale(0.5, 0.88), UDim2.fromScale(0.3, 0.09))
+	local online = plainButton(box, "ONLINE DUEL", UDim2.fromScale(0.5, 0.71), UDim2.fromScale(0.74, 0.11), C.Plum)
+	Kit.text(box, { Name = "OnlineHint", Text = "FIGHT ANOTHER PLAYER IN THIS SERVER", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.78), Size = UDim2.fromScale(0.8, 0.03) })
+	local back = plainButton(box, "BACK", UDim2.fromScale(0.5, 0.9), UDim2.fromScale(0.3, 0.075))
+	arc.Activated:Connect(function()
+		UISound.Play("Confirm")
+		Menu.Go("Select", "arcade")
+	end)
 	local function show()
 		lvl.Label.Text = "LEVEL: " .. string.upper(Menu.CpuLevel)
 	end
@@ -307,16 +314,26 @@ end
 
 -- a fighter was confirmed on the select screen
 function Menu.Picked(n, intent)
+	-- the second pick (TRAINING / VS CPU): who the CPU plays
+	if intent == "cpuvs" then
+		Menu.Opponent = n
+		net:FireServer("VsCpu", Menu.Chosen, Menu.CpuLevel, n)
+		return
+	elseif intent == "trainvs" then
+		Menu.Opponent = n
+		net:FireServer("Train", Menu.Chosen, n, Menu.CpuLevel)
+		return
+	end
 	Menu.Chosen = n
 	if intent ~= "choose" then
 		Menu.LastIntent = intent
 	end
-	if intent == "cpu" then
-		net:FireServer("VsCpu", n, Menu.CpuLevel)
+	if intent == "cpu" or intent == "train" then
+		Menu.Go("Select", intent .. "vs") -- now choose the opponent
+	elseif intent == "arcade" then
+		net:FireServer("Arcade", n)
 	elseif intent == "fight" then
 		net:FireServer("Pick", n)
-	elseif intent == "train" then
-		net:FireServer("Train", n)
 	else
 		Menu.Go("Main")
 	end

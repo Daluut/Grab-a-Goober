@@ -1667,7 +1667,7 @@ DuelConfig.Shop = {
 	VipPassId = 0,
 	VipBonus = 1.5, -- VIP: coins from matches x1.5
 	StartCoins = 50,
-	Rewards = { Win = 60, Loss = 15, Cpu = { Easy = 20, Normal = 35, Hard = 55 }, CpuLoss = 5, Tutorial = 100 },
+	Rewards = { Win = 60, Loss = 15, Cpu = { Easy = 20, Normal = 35, Hard = 55 }, CpuLoss = 5, Tutorial = 100, Arcade = 300 },
 	Items = {
 		{ Id = "BannerEmber", Kind = "Banner", Name = "EMBER BANNER", Price = 120, Color = rgb(226, 92, 40) },
 		{ Id = "BannerTide", Kind = "Banner", Name = "TIDE BANNER", Price = 120, Color = rgb(40, 130, 210) },
@@ -1686,6 +1686,10 @@ DuelConfig.ShopById = {}
 for _, it in ipairs(DuelConfig.Shop.Items) do
 	DuelConfig.ShopById[it.Id] = it
 end
+-- ARCADE: one fighter against a ladder of CPU opponents (all different, never yourself), each a full
+-- best-of-three; a win moves you up, a loss lets you CONTINUE that stage. Clearing it pays Shop.Rewards.Arcade.
+DuelConfig.Arcade = { Stages = 6, Levels = { "Easy", "Easy", "Normal", "Normal", "Hard", "Hard" } }
+
 -- 8-bit music: assets/duels/audio/music/*.ogg from tools/duel_audio.py; 0 = not uploaded yet (silent)
 DuelConfig.Music = { Menu = 0, Battle = 0, Victory = 0 }
 
@@ -2794,6 +2798,8 @@ return Combat
 	Combat: Net "Attack" face, "Heavy" face, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir ->
 	Combat checks and resolves them. Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset".
 	Matches (Match): "VsCpu" n level (you vs a CPU of that level, full rounds), "Rematch" (results screen).
+	TRAINING: "Train" n [opponent] [level] (practice against the fighter you chose, no rounds).
+	ARCADE: "Arcade" n (a ladder of CPU opponents, harder each stage), "ArcadeNext" (next / continue).
 	Shop (Profile): "Buy" itemId, "Equip" itemId | kind, "TutorialDone" (coins once). Match results pay coins.
 	Settings: "SaveSettings" t (keybinds, volumes; Settings module saves them, sends "Settings" on join).
 	A KO keeps the loser down for KoTime, then both are healed and put back on their marks (rounds: phase D).
@@ -2892,20 +2898,24 @@ local function removePartner()
 	end
 end
 
-local function addPartner(owner, mine, cpuLevel)
+local function addPartner(owner, mine, cpuLevel, opponent)
 	local slot = freeSlot()
 	if not slot then
 		return
 	end
-	-- a different fighter from yours, picked at random
-	local n = math.random(1, #DuelConfig.Roster - 1)
-	if n >= mine then
-		n += 1
+	-- the opponent the player chose, or a different fighter from yours at random
+	local n = opponent
+	if not (type(n) == "number" and DuelConfig.Roster[n]) then
+		n = math.random(1, #DuelConfig.Roster - 1)
+		if n >= mine then
+			n += 1
+		end
 	end
 	local m = Rig.SpawnPartner(slot, n)
 	Combat.Setup(m)
 	-- VS CPU: a real opponent with a difficulty and the match rules; otherwise a TRAINING partner
 	slots[slot] = { Partner = true, Character = m, Owner = owner, Cpu = cpuLevel ~= nil }
+	Sparring.SetMode(m, "fight") -- a real opponent that moves, attacks and blocks
 	if cpuLevel then
 		Sparring.SetLevel(m, cpuLevel)
 		m:SetAttribute("Cpu", true)
@@ -2921,7 +2931,19 @@ local function fillFromQueue()
 	end
 end
 
+local arcade = {} -- player -> { Fighter, Ladder = { fighter ids }, Stage }
+
+local function setArcade(player, stage, total, result)
+	player:SetAttribute("ArcadeStage", stage)
+	player:SetAttribute("ArcadeStages", total)
+	player:SetAttribute("ArcadeResult", result)
+end
+
 local function leave(player)
+	if arcade[player] then
+		arcade[player] = nil
+		setArcade(player, 0, 0, "")
+	end
 	unqueue(player)
 	local slot = slotOf(player)
 	local pi = partnerSlot()
@@ -2984,19 +3006,34 @@ function Handlers.Leave(player)
 	leave(player)
 end
 
-function Handlers.Train(player, n)
-	if type(n) ~= "number" or n ~= math.floor(n) or not DuelConfig.Roster[n] then
+local function fighterArg(n)
+	return type(n) == "number" and n == math.floor(n) and DuelConfig.Roster[n] ~= nil
+end
+
+-- a mode switch inside the pick cooldown is ignored whole (never leaves you outside the arena)
+local function pickReady(player)
+	return os.clock() - (lastPick[player] or -math.huge) >= DuelConfig.PickCooldown
+end
+
+-- TRAINING (practice): you against the opponent you chose, who fights back at the chosen level; no rounds
+function Handlers.Train(player, n, opponent, level)
+	if not fighterArg(n) or not pickReady(player) then
 		return
 	end
+	leave(player) -- a fresh practice: your old opponent goes
 	Handlers.Pick(player, n)
 	if slotOf(player) and not partnerSlot() then
-		addPartner(player, n)
+		addPartner(player, n, nil, fighterArg(opponent) and opponent or nil)
+		local pi = partnerSlot()
+		if pi and type(level) == "string" and DuelConfig.Ai.Levels[level] then
+			Sparring.SetLevel(slots[pi].Character, level)
+		end
 	end
 end
 
--- VS CPU: you against a CPU fighter of the chosen level, with the full match (rounds, clock, results)
-function Handlers.VsCpu(player, n, level)
-	if type(n) ~= "number" or n ~= math.floor(n) or not DuelConfig.Roster[n] then
+-- VS CPU: you against a CPU fighter (yours to choose) of the chosen level, with the full match rules
+function Handlers.VsCpu(player, n, level, opponent)
+	if not fighterArg(n) or not pickReady(player) then
 		return
 	end
 	if type(level) ~= "string" or not DuelConfig.Ai.Levels[level] then
@@ -3005,7 +3042,60 @@ function Handlers.VsCpu(player, n, level)
 	leave(player)
 	Handlers.Pick(player, n)
 	if slotOf(player) and not partnerSlot() then
-		addPartner(player, n, level)
+		addPartner(player, n, level, fighterArg(opponent) and opponent or nil)
+	end
+end
+
+-- ARCADE: the next opponent on the ladder steps in (a new pairing = a new match)
+local function arcadeStage(player)
+	local a = arcade[player]
+	if not (a and slotOf(player)) then
+		return
+	end
+	local pi = partnerSlot()
+	if pi and slots[pi].Owner == player then
+		removePartner()
+	end
+	local levels = DuelConfig.Arcade.Levels
+	addPartner(player, a.Fighter, levels[math.min(a.Stage, #levels)], a.Ladder[a.Stage])
+	setArcade(player, a.Stage, #a.Ladder, "")
+end
+
+function Handlers.Arcade(player, n)
+	if not fighterArg(n) or not pickReady(player) then
+		return
+	end
+	leave(player)
+	Handlers.Pick(player, n)
+	if not slotOf(player) or partnerSlot() then
+		return -- the arena is taken by another player
+	end
+	local pool = {}
+	for i = 1, #DuelConfig.Roster do
+		if i ~= n then
+			table.insert(pool, i)
+		end
+	end
+	local ladder = {}
+	for _ = 1, math.min(DuelConfig.Arcade.Stages, #pool) do
+		table.insert(ladder, table.remove(pool, math.random(1, #pool)))
+	end
+	arcade[player] = { Fighter = n, Ladder = ladder, Stage = 1 }
+	arcadeStage(player)
+end
+
+-- after an arcade match: NEXT FIGHT (won) or CONTINUE (lost: the same stage again)
+function Handlers.ArcadeNext(player)
+	local a = arcade[player]
+	local res = player:GetAttribute("ArcadeResult")
+	if not a or Match.Phase() ~= "over" then
+		return
+	end
+	if res == "won" then
+		a.Stage += 1
+		arcadeStage(player)
+	elseif res == "lost" then
+		arcadeStage(player)
 	end
 end
 
@@ -3160,6 +3250,16 @@ Match.Init({
 				local other = slots[3 - slot]
 				local cpu = other and other.Partner and other.Cpu and other.Character:GetAttribute("CpuLevel") or nil
 				Profile.Reward(o, slot == champ and "Win" or "Loss", cpu)
+				local a = arcade[o]
+				if a then
+					local won = slot == champ
+					if won and a.Stage >= #a.Ladder then
+						setArcade(o, a.Stage, #a.Ladder, "clear")
+						Profile.Reward(o, "Arcade")
+					else
+						setArcade(o, a.Stage, #a.Ladder, won and "won" or "lost")
+					end
+				end
 			end
 		end
 	end,
@@ -3655,6 +3755,8 @@ function Profile.Reward(player, kind, cpuLevel)
 	elseif kind == "Loss" then
 		coins = cpuLevel and R.CpuLoss or R.Loss
 		d.Losses += 1
+	elseif kind == "Arcade" then
+		coins = R.Arcade
 	elseif kind == "Tutorial" then
 		if d.TutorialDone then
 			return 0
@@ -4860,6 +4962,7 @@ function CharacterSelect.Build(router, stage)
 		Kit.anim(0.45, function(k) -- the intro hop
 			self.Fighter.Label.Position = UDim2.fromScale(0.5, 0.92 - 0.08 * math.sin(k * math.pi))
 		end)
+		self.Ready.Text = self.Opponent and "CHALLENGER SET!" or "READY!"
 		self.Ready.Visible = true
 		Kit.anim(0.2, function(k)
 			self.Ready.Size = UDim2.fromScale(0.9 * (0.4 + 0.6 * k), 0.1)
@@ -4876,17 +4979,29 @@ function CharacterSelect.Build(router, stage)
 			return
 		end
 		UISound.Play("Back")
-		router.Go("Main")
+		if self.Intent == "trainvs" or self.Intent == "cpuvs" then
+			router.Go("Select", self.Intent:sub(1, -3)) -- back to picking your own fighter
+		else
+			router.Go("Main")
+		end
 	end
 
 	function self:OnShow(intent)
 		self.Intent = intent or "choose"
-		self.Mode.Text = ({ fight = "MODE: ONLINE DUEL", train = "MODE: TRAINING", choose = "CHOOSE YOUR MAIN",
-			cpu = "MODE: VS CPU  " .. string.upper(router.CpuLevel or "Normal") })[self.Intent] or ""
+		local lvl = string.upper(router.CpuLevel or "Normal")
+		self.Mode.Text = ({ fight = "MODE: ONLINE DUEL", train = "TRAINING: PICK YOUR FIGHTER", choose = "CHOOSE YOUR MAIN",
+			cpu = "VS CPU " .. lvl .. ": PICK YOUR FIGHTER", arcade = "ARCADE: PICK YOUR FIGHTER",
+			trainvs = "TRAINING: PICK YOUR OPPONENT (CPU " .. lvl .. ")", cpuvs = "VS CPU: PICK YOUR OPPONENT (" .. lvl .. ")" })[self.Intent] or ""
+		self.Opponent = self.Intent == "trainvs" or self.Intent == "cpuvs"
 		self.Locked = false
 		self.Ready.Visible = false
 		self.Shown = false
-		self:SetCursor(router.Chosen, true)
+		-- picking the opponent: start on the fighter after yours (the last one you fought, if any)
+		local start = router.Chosen
+		if self.Opponent then
+			start = router.Opponent or (router.Chosen % #Roster + 1)
+		end
+		self:SetCursor(start, true)
 	end
 
 	function self:OnKey(k)
@@ -7335,6 +7450,7 @@ function MatchScreens.Build(hud, r, remote)
 		ui.VsHalf[slot] = { Half = half, Edge = edge, ArtBox = art, Name = name, Title = title }
 	end
 	ui.VsMark = bigText(vs, { Name = "VS", Text = "VS", TextColor3 = C.Gold, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.2, 0.2) })
+	ui.VsStage = Kit.text(vs, { Name = "Stage", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.06), Size = UDim2.fromScale(0.4, 0.05), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	ui.VsSkip = Kit.text(vs, { Name = "Skip", Text = "ANY KEY: SKIP", TextColor3 = C.Dim, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.2, 0.025) })
 	-- banners
 	ui.Banner = bigText(root, { Name = "Banner", Text = "", Visible = false, TextColor3 = C.Paper, ZIndex = 30, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.6, 0.13) })
@@ -7376,9 +7492,16 @@ function MatchScreens.Build(hud, r, remote)
 		return b
 	end
 	ui.Rematch = button("REMATCH", 0.68, function(_, l)
-		net:FireServer("Rematch")
-		l.Text = "WAITING..."
+		local res = Players.LocalPlayer:GetAttribute("ArcadeResult") or ""
+		if res == "won" or res == "lost" then
+			net:FireServer("ArcadeNext") -- ARCADE: the next stage, or this one again
+			l.Text = "GET READY..."
+		elseif res ~= "clear" then
+			net:FireServer("Rematch")
+			l.Text = "WAITING..."
+		end
 	end)
+	ui.ArcadeLine = Kit.text(res, { Name = "ArcadeLine", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 33, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromScale(0.6, 0.05), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	button("CHARACTER SELECT", 0.77, function()
 		net:FireServer("Leave")
 		router.Go("Select", router.LastIntent or "fight")
@@ -7448,6 +7571,10 @@ function MatchScreens.Step(now)
 		UISound.Play("Confirm")
 	end
 	ui.Vs.Visible = showVs
+	local me = Players.LocalPlayer
+	local stage, stages = me:GetAttribute("ArcadeStage") or 0, me:GetAttribute("ArcadeStages") or 0
+	ui.VsStage.Visible = stage > 0
+	ui.VsStage.Text = stage > 0 and (stage == stages and "ARCADE  FINAL STAGE" or ("ARCADE  STAGE " .. stage .. " / " .. stages)) or ""
 	if showVs then
 		local k = math.clamp(t / 0.35, 0, 1)
 		local e = 1 - (1 - k) ^ 3
@@ -7525,6 +7652,26 @@ function MatchScreens.Step(now)
 		UISound.Play("Confirm")
 	end
 	ui.Res.Visible = over
+	if over then
+		-- ARCADE: the first button moves the run on
+		local res = me:GetAttribute("ArcadeResult") or ""
+		local busy = ui.Rematch.Label.Text == "WAITING..." or ui.Rematch.Label.Text == "GET READY..."
+		ui.ArcadeLine.Visible = res ~= ""
+		if res == "won" then
+			ui.ArcadeLine.Text = "STAGE " .. stage .. " / " .. stages .. " CLEARED"
+			if not busy then
+				ui.Rematch.Label.Text = "NEXT FIGHT"
+			end
+		elseif res == "lost" then
+			ui.ArcadeLine.Text = "STAGE " .. stage .. " / " .. stages .. ": TRY AGAIN?"
+			if not busy then
+				ui.Rematch.Label.Text = "CONTINUE"
+			end
+		elseif res == "clear" then
+			ui.ArcadeLine.Text = "ARCADE CLEAR!  +" .. DuelConfig.Shop.Rewards.Arcade .. " COINS"
+			ui.Rematch.Label.Text = "ARCADE CLEAR!"
+		end
+	end
 	if over then
 		local me = Players.LocalPlayer:GetAttribute("Slot") or 0
 		local other = 3 - me
@@ -7605,15 +7752,22 @@ end
 -- PLAY: VS CPU (with its level) or an online duel; both go through character select
 local function buildPlay()
 	local f, st = screen("Play", 0.4)
-	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.46, 0.6) })
-	Kit.text(box, { Name = "Title", Text = "PLAY", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0.06), Size = UDim2.fromScale(0.8, 0.1) })
-	local cpu = plainButton(box, "VS CPU", UDim2.fromScale(0.5, 0.3), UDim2.fromScale(0.74, 0.14), C.Red)
-	Kit.text(box, { Name = "CpuHint", Text = "BEST OF THREE AGAINST THE COMPUTER", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.39), Size = UDim2.fromScale(0.8, 0.035) })
-	local lvl = plainButton(box, "LEVEL: NORMAL", UDim2.fromScale(0.5, 0.49), UDim2.fromScale(0.5, 0.09), C.Navy)
+	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.46, 0.74) })
+	Kit.text(box, { Name = "Title", Text = "PLAY", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0.04), Size = UDim2.fromScale(0.8, 0.08) })
+	local arc = plainButton(box, "ARCADE", UDim2.fromScale(0.5, 0.2), UDim2.fromScale(0.74, 0.11), C.Gold)
+	arc.Label.TextColor3 = C.Ink
+	Kit.text(box, { Name = "ArcadeHint", Text = DuelConfig.Arcade.Stages .. " OPPONENTS IN A ROW, HARDER EACH STAGE", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.27), Size = UDim2.fromScale(0.8, 0.03) })
+	local cpu = plainButton(box, "VS CPU", UDim2.fromScale(0.5, 0.4), UDim2.fromScale(0.74, 0.11), C.Red)
+	Kit.text(box, { Name = "CpuHint", Text = "BEST OF THREE: PICK YOUR FIGHTER, THEN THE CPU'S", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.47), Size = UDim2.fromScale(0.8, 0.03) })
+	local lvl = plainButton(box, "LEVEL: NORMAL", UDim2.fromScale(0.5, 0.56), UDim2.fromScale(0.5, 0.075), C.Navy)
 	lvl.Name = "Btn_LEVEL"
-	local online = plainButton(box, "ONLINE DUEL", UDim2.fromScale(0.5, 0.66), UDim2.fromScale(0.74, 0.14), C.Plum)
-	Kit.text(box, { Name = "OnlineHint", Text = "FIGHT ANOTHER PLAYER IN THIS SERVER", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.75), Size = UDim2.fromScale(0.8, 0.035) })
-	local back = plainButton(box, "BACK", UDim2.fromScale(0.5, 0.88), UDim2.fromScale(0.3, 0.09))
+	local online = plainButton(box, "ONLINE DUEL", UDim2.fromScale(0.5, 0.71), UDim2.fromScale(0.74, 0.11), C.Plum)
+	Kit.text(box, { Name = "OnlineHint", Text = "FIGHT ANOTHER PLAYER IN THIS SERVER", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.78), Size = UDim2.fromScale(0.8, 0.03) })
+	local back = plainButton(box, "BACK", UDim2.fromScale(0.5, 0.9), UDim2.fromScale(0.3, 0.075))
+	arc.Activated:Connect(function()
+		UISound.Play("Confirm")
+		Menu.Go("Select", "arcade")
+	end)
 	local function show()
 		lvl.Label.Text = "LEVEL: " .. string.upper(Menu.CpuLevel)
 	end
@@ -7845,16 +7999,26 @@ end
 
 -- a fighter was confirmed on the select screen
 function Menu.Picked(n, intent)
+	-- the second pick (TRAINING / VS CPU): who the CPU plays
+	if intent == "cpuvs" then
+		Menu.Opponent = n
+		net:FireServer("VsCpu", Menu.Chosen, Menu.CpuLevel, n)
+		return
+	elseif intent == "trainvs" then
+		Menu.Opponent = n
+		net:FireServer("Train", Menu.Chosen, n, Menu.CpuLevel)
+		return
+	end
 	Menu.Chosen = n
 	if intent ~= "choose" then
 		Menu.LastIntent = intent
 	end
-	if intent == "cpu" then
-		net:FireServer("VsCpu", n, Menu.CpuLevel)
+	if intent == "cpu" or intent == "train" then
+		Menu.Go("Select", intent .. "vs") -- now choose the opponent
+	elseif intent == "arcade" then
+		net:FireServer("Arcade", n)
 	elseif intent == "fight" then
 		net:FireServer("Pick", n)
-	elseif intent == "train" then
-		net:FireServer("Train", n)
 	else
 		Menu.Go("Main")
 	end
@@ -10165,6 +10329,12 @@ check(bout.Sim.T < 1 and not bout.Sim.Winner, "a new pair steps in after the bou
 click(ms.Nav.Opt_Train)
 settle()
 check(Menu.Current == "Select" and Menu.Screens.Select.Intent == "train", "TRAINING opens character select to pick a fighter")
+local keepChosen = Menu.Chosen
+Menu.Picked(2, "train")
+settle()
+check(Menu.Current == "Select" and Menu.Screens.Select.Intent == "trainvs" and Menu.Chosen == 2, "TRAINING: after your fighter, pick the CPU you practise against")
+check(Menu.Screens.Select.Cursor ~= 2, "the opponent cursor starts off your own fighter")
+Menu.Chosen = keepChosen
 Menu.Go("Main")
 settle()
 -- settings and credits, through the wipe
@@ -10319,6 +10489,7 @@ settle()
 check(p1.Character == nil and p1:GetAttribute("Slot") == 0, "leaving the arena despawns")
 click(ms.Nav.Opt_Play)
 settle()
+check(gui:FindFirstChild("Play").Stage.Box:FindFirstChild("Btn_ARCADE") ~= nil, "PLAY offers ARCADE")
 check(Menu.Current == "Play" and gui:FindFirstChild("Play").Stage.Box:FindFirstChild("Btn_VSCPU") and gui:FindFirstChild("Play").Stage.Box:FindFirstChild("Btn_ONLINEDUEL"), "PLAY offers VS CPU and ONLINE DUEL")
 click(gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL)
 check(Menu.CpuLevel == "Hard" and gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL.Label.Text == "LEVEL: HARD", "CPU level cycles")
@@ -10752,6 +10923,77 @@ end
 check(wsa("DuelPhase") == "over" and wsa("DuelWinner") == 1, "you beat the CPU")
 send(p1, "Rematch")
 check(wsa("DuelPhase") == "intro" and wsa("DuelRound") == 1, "VS CPU rematch starts at once")
+-- PRACTICE: you choose who the CPU is and how hard it fights
+E.__STEP(DuelConfig.PickCooldown)
+send(p1, "Train", 2, 5, "Hard")
+local prac
+for _, m in ipairs(E.workspace:GetChildren()) do
+	if m:GetAttribute("Partner") then
+		prac = m
+	end
+end
+check(prac and prac:GetAttribute("FighterId") == 5 and prac:GetAttribute("CpuLevel") == "Hard" and prac:GetAttribute("CpuMode") == "fight", "TRAINING: the CPU is the fighter you chose, and it fights back")
+check(wsa("DuelPhase") == "training", "practice has no rounds")
+E.__STEP(DuelConfig.PickCooldown)
+send(p1, "VsCpu", 3, "Easy", 6)
+for _, m in ipairs(E.workspace:GetChildren()) do
+	if m:GetAttribute("Partner") then
+		prac = m
+	end
+end
+check(prac and prac:GetAttribute("FighterId") == 6 and prac:GetAttribute("CpuLevel") == "Easy", "VS CPU: the opponent you chose")
+-- ARCADE: a ladder of CPU fights; a loss retries the stage, the last win clears it
+local oldStages = DuelConfig.Arcade.Stages
+DuelConfig.Arcade.Stages = 2
+local coinsBefore = Profile2.Get(p1).Coins
+E.__STEP(DuelConfig.PickCooldown)
+send(p1, "Arcade", 4)
+local function arcadeCpu()
+	for _, m in ipairs(E.workspace:GetChildren()) do
+		if m:GetAttribute("Partner") then
+			return m
+		end
+	end
+end
+local a1 = arcadeCpu()
+check(a1 and a1:GetAttribute("Cpu") and a1:GetAttribute("FighterId") ~= 4 and a1:GetAttribute("CpuLevel") == DuelConfig.Arcade.Levels[1], "ARCADE: stage 1 is a CPU fighter")
+check(p1:GetAttribute("ArcadeStage") == 1 and p1:GetAttribute("ArcadeStages") == 2 and p1.Character:GetAttribute("FighterId") == 4, "ARCADE: stage 1 of 2, as your pick")
+E.__STEP(0.05)
+check(ms.Versus.Stage.Visible and ms.Versus.Stage.Text:find("STAGE 1", 1, true) ~= nil, "the versus screen names the arcade stage")
+local function winArcade(cpuM)
+	Sparring.SetMode(cpuM, "stand")
+	c1, r1 = p1.Character, p1.Character.HumanoidRootPart
+	for _ = 1, 2 do
+		toFight()
+		settleCombat()
+		placeAt(r1, 0)
+		placeAt(cpuM.HumanoidRootPart, 2)
+		cpuM:SetAttribute("Health", 3)
+		cpuM:SetAttribute("Action", "")
+		send(p1, "Attack", 1)
+		E.__STEP(RD.KoTime + 0.4)
+	end
+end
+winArcade(a1)
+check(wsa("DuelPhase") == "over" and p1:GetAttribute("ArcadeResult") == "won", "ARCADE: stage 1 won")
+E.__STEP(0.1)
+check(ms.Results.Btn_REMATCH.Label.Text == "NEXT FIGHT" and ms.Results.ArcadeLine.Visible, "results: NEXT FIGHT")
+ms.Results.Btn_REMATCH.Activated:Fire()
+E.__STEP(0.2)
+local a2 = arcadeCpu()
+check(p1:GetAttribute("ArcadeStage") == 2 and a2 and a2 ~= a1 and a2:GetAttribute("FighterId") ~= a1:GetAttribute("FighterId") and a2:GetAttribute("CpuLevel") == DuelConfig.Arcade.Levels[2], "NEXT FIGHT: stage 2, a new opponent")
+check(wsa("DuelPhase") == "intro" and wsa("DuelWins1") == 0, "stage 2 is a fresh match")
+winArcade(a2)
+check(wsa("DuelPhase") == "over" and p1:GetAttribute("ArcadeResult") == "clear", "ARCADE CLEAR")
+check(Profile2.Get(p1).Coins >= coinsBefore + DuelConfig.Shop.Rewards.Arcade, "clearing the arcade pays the bonus")
+E.__STEP(0.1)
+check(ms.Results.Btn_REMATCH.Label.Text == "ARCADE CLEAR!", "results: ARCADE CLEAR!")
+send(p1, "ArcadeNext")
+check(wsa("DuelPhase") == "over", "nothing after the last stage")
+DuelConfig.Arcade.Stages = oldStages
+send(p1, "Leave")
+E.__STEP(0.3)
+check((p1:GetAttribute("ArcadeStage") or 0) == 0, "leaving ends the arcade run")
 -- TUTORIAL: training with a still dummy; lessons detect what you do
 Menu.Go("Main")
 E.__STEP(0.6)

@@ -72,6 +72,7 @@ function MatchScreens.Build(hud, r, remote)
 		ui.VsHalf[slot] = { Half = half, Edge = edge, ArtBox = art, Name = name, Title = title }
 	end
 	ui.VsMark = bigText(vs, { Name = "VS", Text = "VS", TextColor3 = C.Gold, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.2, 0.2) })
+	ui.VsStage = Kit.text(vs, { Name = "Stage", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.06), Size = UDim2.fromScale(0.4, 0.05), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	ui.VsSkip = Kit.text(vs, { Name = "Skip", Text = "ANY KEY: SKIP", TextColor3 = C.Dim, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.2, 0.025) })
 	-- banners
 	ui.Banner = bigText(root, { Name = "Banner", Text = "", Visible = false, TextColor3 = C.Paper, ZIndex = 30, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.6, 0.13) })
@@ -113,9 +114,16 @@ function MatchScreens.Build(hud, r, remote)
 		return b
 	end
 	ui.Rematch = button("REMATCH", 0.68, function(_, l)
-		net:FireServer("Rematch")
-		l.Text = "WAITING..."
+		local res = Players.LocalPlayer:GetAttribute("ArcadeResult") or ""
+		if res == "won" or res == "lost" then
+			net:FireServer("ArcadeNext") -- ARCADE: the next stage, or this one again
+			l.Text = "GET READY..."
+		elseif res ~= "clear" then
+			net:FireServer("Rematch")
+			l.Text = "WAITING..."
+		end
 	end)
+	ui.ArcadeLine = Kit.text(res, { Name = "ArcadeLine", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 33, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromScale(0.6, 0.05), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	button("CHARACTER SELECT", 0.77, function()
 		net:FireServer("Leave")
 		router.Go("Select", router.LastIntent or "fight")
@@ -185,6 +193,10 @@ function MatchScreens.Step(now)
 		UISound.Play("Confirm")
 	end
 	ui.Vs.Visible = showVs
+	local me = Players.LocalPlayer
+	local stage, stages = me:GetAttribute("ArcadeStage") or 0, me:GetAttribute("ArcadeStages") or 0
+	ui.VsStage.Visible = stage > 0
+	ui.VsStage.Text = stage > 0 and (stage == stages and "ARCADE  FINAL STAGE" or ("ARCADE  STAGE " .. stage .. " / " .. stages)) or ""
 	if showVs then
 		local k = math.clamp(t / 0.35, 0, 1)
 		local e = 1 - (1 - k) ^ 3
@@ -262,6 +274,26 @@ function MatchScreens.Step(now)
 		UISound.Play("Confirm")
 	end
 	ui.Res.Visible = over
+	if over then
+		-- ARCADE: the first button moves the run on
+		local res = me:GetAttribute("ArcadeResult") or ""
+		local busy = ui.Rematch.Label.Text == "WAITING..." or ui.Rematch.Label.Text == "GET READY..."
+		ui.ArcadeLine.Visible = res ~= ""
+		if res == "won" then
+			ui.ArcadeLine.Text = "STAGE " .. stage .. " / " .. stages .. " CLEARED"
+			if not busy then
+				ui.Rematch.Label.Text = "NEXT FIGHT"
+			end
+		elseif res == "lost" then
+			ui.ArcadeLine.Text = "STAGE " .. stage .. " / " .. stages .. ": TRY AGAIN?"
+			if not busy then
+				ui.Rematch.Label.Text = "CONTINUE"
+			end
+		elseif res == "clear" then
+			ui.ArcadeLine.Text = "ARCADE CLEAR!  +" .. DuelConfig.Shop.Rewards.Arcade .. " COINS"
+			ui.Rematch.Label.Text = "ARCADE CLEAR!"
+		end
+	end
 	if over then
 		local me = Players.LocalPlayer:GetAttribute("Slot") or 0
 		local other = 3 - me

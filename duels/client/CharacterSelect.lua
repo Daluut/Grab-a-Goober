@@ -398,6 +398,7 @@ function CharacterSelect.Build(router, stage)
 		Kit.anim(0.45, function(k) -- the intro hop
 			self.Fighter.Label.Position = UDim2.fromScale(0.5, 0.92 - 0.08 * math.sin(k * math.pi))
 		end)
+		self.Ready.Text = self.Opponent and "CHALLENGER SET!" or "READY!"
 		self.Ready.Visible = true
 		Kit.anim(0.2, function(k)
 			self.Ready.Size = UDim2.fromScale(0.9 * (0.4 + 0.6 * k), 0.1)
@@ -414,17 +415,29 @@ function CharacterSelect.Build(router, stage)
 			return
 		end
 		UISound.Play("Back")
-		router.Go("Main")
+		if self.Intent == "trainvs" or self.Intent == "cpuvs" then
+			router.Go("Select", self.Intent:sub(1, -3)) -- back to picking your own fighter
+		else
+			router.Go("Main")
+		end
 	end
 
 	function self:OnShow(intent)
 		self.Intent = intent or "choose"
-		self.Mode.Text = ({ fight = "MODE: ONLINE DUEL", train = "MODE: TRAINING", choose = "CHOOSE YOUR MAIN",
-			cpu = "MODE: VS CPU  " .. string.upper(router.CpuLevel or "Normal") })[self.Intent] or ""
+		local lvl = string.upper(router.CpuLevel or "Normal")
+		self.Mode.Text = ({ fight = "MODE: ONLINE DUEL", train = "TRAINING: PICK YOUR FIGHTER", choose = "CHOOSE YOUR MAIN",
+			cpu = "VS CPU " .. lvl .. ": PICK YOUR FIGHTER", arcade = "ARCADE: PICK YOUR FIGHTER",
+			trainvs = "TRAINING: PICK YOUR OPPONENT (CPU " .. lvl .. ")", cpuvs = "VS CPU: PICK YOUR OPPONENT (" .. lvl .. ")" })[self.Intent] or ""
+		self.Opponent = self.Intent == "trainvs" or self.Intent == "cpuvs"
 		self.Locked = false
 		self.Ready.Visible = false
 		self.Shown = false
-		self:SetCursor(router.Chosen, true)
+		-- picking the opponent: start on the fighter after yours (the last one you fought, if any)
+		local start = router.Chosen
+		if self.Opponent then
+			start = router.Opponent or (router.Chosen % #Roster + 1)
+		end
+		self:SetCursor(start, true)
 	end
 
 	function self:OnKey(k)

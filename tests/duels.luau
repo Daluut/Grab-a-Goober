@@ -440,6 +440,12 @@ check(bout.Sim.T < 1 and not bout.Sim.Winner, "a new pair steps in after the bou
 click(ms.Nav.Opt_Train)
 settle()
 check(Menu.Current == "Select" and Menu.Screens.Select.Intent == "train", "TRAINING opens character select to pick a fighter")
+local keepChosen = Menu.Chosen
+Menu.Picked(2, "train")
+settle()
+check(Menu.Current == "Select" and Menu.Screens.Select.Intent == "trainvs" and Menu.Chosen == 2, "TRAINING: after your fighter, pick the CPU you practise against")
+check(Menu.Screens.Select.Cursor ~= 2, "the opponent cursor starts off your own fighter")
+Menu.Chosen = keepChosen
 Menu.Go("Main")
 settle()
 -- settings and credits, through the wipe
@@ -594,6 +600,7 @@ settle()
 check(p1.Character == nil and p1:GetAttribute("Slot") == 0, "leaving the arena despawns")
 click(ms.Nav.Opt_Play)
 settle()
+check(gui:FindFirstChild("Play").Stage.Box:FindFirstChild("Btn_ARCADE") ~= nil, "PLAY offers ARCADE")
 check(Menu.Current == "Play" and gui:FindFirstChild("Play").Stage.Box:FindFirstChild("Btn_VSCPU") and gui:FindFirstChild("Play").Stage.Box:FindFirstChild("Btn_ONLINEDUEL"), "PLAY offers VS CPU and ONLINE DUEL")
 click(gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL)
 check(Menu.CpuLevel == "Hard" and gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL.Label.Text == "LEVEL: HARD", "CPU level cycles")
@@ -1027,6 +1034,77 @@ end
 check(wsa("DuelPhase") == "over" and wsa("DuelWinner") == 1, "you beat the CPU")
 send(p1, "Rematch")
 check(wsa("DuelPhase") == "intro" and wsa("DuelRound") == 1, "VS CPU rematch starts at once")
+-- PRACTICE: you choose who the CPU is and how hard it fights
+E.__STEP(DuelConfig.PickCooldown)
+send(p1, "Train", 2, 5, "Hard")
+local prac
+for _, m in ipairs(E.workspace:GetChildren()) do
+	if m:GetAttribute("Partner") then
+		prac = m
+	end
+end
+check(prac and prac:GetAttribute("FighterId") == 5 and prac:GetAttribute("CpuLevel") == "Hard" and prac:GetAttribute("CpuMode") == "fight", "TRAINING: the CPU is the fighter you chose, and it fights back")
+check(wsa("DuelPhase") == "training", "practice has no rounds")
+E.__STEP(DuelConfig.PickCooldown)
+send(p1, "VsCpu", 3, "Easy", 6)
+for _, m in ipairs(E.workspace:GetChildren()) do
+	if m:GetAttribute("Partner") then
+		prac = m
+	end
+end
+check(prac and prac:GetAttribute("FighterId") == 6 and prac:GetAttribute("CpuLevel") == "Easy", "VS CPU: the opponent you chose")
+-- ARCADE: a ladder of CPU fights; a loss retries the stage, the last win clears it
+local oldStages = DuelConfig.Arcade.Stages
+DuelConfig.Arcade.Stages = 2
+local coinsBefore = Profile2.Get(p1).Coins
+E.__STEP(DuelConfig.PickCooldown)
+send(p1, "Arcade", 4)
+local function arcadeCpu()
+	for _, m in ipairs(E.workspace:GetChildren()) do
+		if m:GetAttribute("Partner") then
+			return m
+		end
+	end
+end
+local a1 = arcadeCpu()
+check(a1 and a1:GetAttribute("Cpu") and a1:GetAttribute("FighterId") ~= 4 and a1:GetAttribute("CpuLevel") == DuelConfig.Arcade.Levels[1], "ARCADE: stage 1 is a CPU fighter")
+check(p1:GetAttribute("ArcadeStage") == 1 and p1:GetAttribute("ArcadeStages") == 2 and p1.Character:GetAttribute("FighterId") == 4, "ARCADE: stage 1 of 2, as your pick")
+E.__STEP(0.05)
+check(ms.Versus.Stage.Visible and ms.Versus.Stage.Text:find("STAGE 1", 1, true) ~= nil, "the versus screen names the arcade stage")
+local function winArcade(cpuM)
+	Sparring.SetMode(cpuM, "stand")
+	c1, r1 = p1.Character, p1.Character.HumanoidRootPart
+	for _ = 1, 2 do
+		toFight()
+		settleCombat()
+		placeAt(r1, 0)
+		placeAt(cpuM.HumanoidRootPart, 2)
+		cpuM:SetAttribute("Health", 3)
+		cpuM:SetAttribute("Action", "")
+		send(p1, "Attack", 1)
+		E.__STEP(RD.KoTime + 0.4)
+	end
+end
+winArcade(a1)
+check(wsa("DuelPhase") == "over" and p1:GetAttribute("ArcadeResult") == "won", "ARCADE: stage 1 won")
+E.__STEP(0.1)
+check(ms.Results.Btn_REMATCH.Label.Text == "NEXT FIGHT" and ms.Results.ArcadeLine.Visible, "results: NEXT FIGHT")
+ms.Results.Btn_REMATCH.Activated:Fire()
+E.__STEP(0.2)
+local a2 = arcadeCpu()
+check(p1:GetAttribute("ArcadeStage") == 2 and a2 and a2 ~= a1 and a2:GetAttribute("FighterId") ~= a1:GetAttribute("FighterId") and a2:GetAttribute("CpuLevel") == DuelConfig.Arcade.Levels[2], "NEXT FIGHT: stage 2, a new opponent")
+check(wsa("DuelPhase") == "intro" and wsa("DuelWins1") == 0, "stage 2 is a fresh match")
+winArcade(a2)
+check(wsa("DuelPhase") == "over" and p1:GetAttribute("ArcadeResult") == "clear", "ARCADE CLEAR")
+check(Profile2.Get(p1).Coins >= coinsBefore + DuelConfig.Shop.Rewards.Arcade, "clearing the arcade pays the bonus")
+E.__STEP(0.1)
+check(ms.Results.Btn_REMATCH.Label.Text == "ARCADE CLEAR!", "results: ARCADE CLEAR!")
+send(p1, "ArcadeNext")
+check(wsa("DuelPhase") == "over", "nothing after the last stage")
+DuelConfig.Arcade.Stages = oldStages
+send(p1, "Leave")
+E.__STEP(0.3)
+check((p1:GetAttribute("ArcadeStage") or 0) == 0, "leaving ends the arcade run")
 -- TUTORIAL: training with a still dummy; lessons detect what you do
 Menu.Go("Main")
 E.__STEP(0.6)
