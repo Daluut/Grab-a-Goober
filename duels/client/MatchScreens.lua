@@ -14,6 +14,7 @@
 local RS = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
@@ -25,22 +26,9 @@ local ui = {}
 local router, net
 local shownMatch, skipVs = -1, false
 
-local function wsa(k, d)
-	local v = workspace:GetAttribute(k)
-	if v == nil then
-		return d
-	end
-	return v
-end
-
-local function bodyIn(slot)
-	for _, m in ipairs(workspace:GetChildren()) do
-		if m:IsA("Model") and m:GetAttribute("Fighter") and m:GetAttribute("Slot") == slot then
-			return m
-		end
-	end
-	return nil
-end
+-- our match instance's attributes (DuelPhase, DuelRound, ...) and bodies
+local wsa = MatchLink.Get
+local bodyIn = MatchLink.Fighter
 
 function MatchScreens.Locked()
 	local p = wsa("DuelPhase", "none")

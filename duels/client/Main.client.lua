@@ -24,6 +24,7 @@ local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 
 local player = Players.LocalPlayer
 local M = DuelConfig.Move
@@ -56,24 +57,43 @@ if cam then
 	end)
 end
 
--- sprites for every fighter in the arena (ours and the opponent's)
+-- sprites for the fighters in OUR match instance (ours and the opponent's); other matches on the server
+-- are far away along X and never drawn here
 local views = {}
 local function track(model)
-	if model:IsA("Model") and model:GetAttribute("Fighter") and not views[model] then
+	if model:IsA("Model") and model:GetAttribute("Fighter") and not views[model] and MatchLink.Mine(model) then
 		views[model] = FighterView.new(model)
+	end
+end
+local function untrack(model)
+	if views[model] then
+		views[model]:Destroy()
+		views[model] = nil
 	end
 end
 workspace.ChildAdded:Connect(function(c)
 	task.defer(track, c)
 end)
-workspace.ChildRemoved:Connect(function(c)
-	if views[c] then
-		views[c]:Destroy()
-		views[c] = nil
-	end
-end)
+workspace.ChildRemoved:Connect(untrack)
 for _, c in ipairs(workspace:GetChildren()) do
 	track(c)
+end
+-- our match changed (or a body arrived before we knew our match): look again
+local seenMatch, nextScan = nil, 0
+local function syncViews(now)
+	local id = MatchLink.Id()
+	if id == seenMatch and now < nextScan then
+		return
+	end
+	seenMatch, nextScan = id, now + 0.5
+	for model in pairs(views) do
+		if not (model.Parent and MatchLink.Mine(model)) then
+			untrack(model)
+		end
+	end
+	for _, c in ipairs(workspace:GetChildren()) do
+		track(c)
+	end
 end
 
 local function opponentOf(model)
@@ -357,6 +377,7 @@ RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, fu
 	CombatHud.Step(now, dt)
 	TouchControls.Step(player.Character, now)
 	lastView = now
+	syncViews(now)
 	-- menus pan the camera slowly (the arena layers slide in parallax); in a fight, hits shake it
 	-- follow the fighters (the camera pans only when the stage is wider than the screen)
 	local xs = {}

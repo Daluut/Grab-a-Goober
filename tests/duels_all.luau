@@ -1819,6 +1819,27 @@ DuelConfig.Rounds = {
 
 DuelConfig.PickCooldown = 0.4 -- seconds between fighter picks a player may send
 
+-- Many matches on one server: each match instance (online pair, VS CPU, arcade, training, tutorial) gets its
+-- own invisible stage, Spacing studs along X from the last, so up to Max run side by side.
+DuelConfig.Matches = { Max = 20, Spacing = 500 }
+
+-- Server checks on what clients send (Duels.Security)
+DuelConfig.Security = {
+	-- messages per second (refill) and burst, per player; extra messages are dropped
+	Rates = {
+		Combat = { 30, 60 }, -- Attack, Heavy, Special, Ultimate, Block, Dodge
+		Menu = { 4, 10 }, -- picks, modes, shop, settings, rematch
+		Default = { 10, 20 },
+	},
+	MaxStringLength = 40,
+	-- a body its owner moves faster than this (studs/s, plus Slack studs per step) is put back where it was
+	MaxSpeed = 70,
+	Slack = 2,
+	-- the tutorial pays only after this long in it with this many hits landed on the dummy
+	TutorialMinSeconds = 45,
+	TutorialMinHits = 8,
+}
+
 DuelConfig.LandTime = 0.1 -- how long the landing squat holds (DuelSheet's "land" animation)
 
 return DuelConfig
@@ -2368,20 +2389,23 @@ local function block(parent, name, size, pos)
 	return p
 end
 
-function Arena.Build()
+-- Arena.Build(parent, ox): the stage of one match instance, centred on x = ox (default: workspace, 0)
+function Arena.Build(parent, ox)
 	local A = DuelConfig.Arena
-	local old = workspace:FindFirstChild("DuelArena")
+	parent = parent or workspace
+	ox = ox or 0
+	local old = parent:FindFirstChild("DuelArena")
 	if old then
 		old:Destroy()
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "DuelArena"
 	local w = A.HalfWidth
-	block(folder, "Floor", Vector3.new(w * 2 + 20, 4, 12), Vector3.new(0, A.FloorY - 2, 0))
+	block(folder, "Floor", Vector3.new(w * 2 + 20, 4, 12), Vector3.new(ox, A.FloorY - 2, 0))
 	-- walls: a fighter's root is 2 wide, so its centre stops 1 stud inside the wall face at +-HalfWidth
-	block(folder, "WallL", Vector3.new(4, 60, 12), Vector3.new(-(w + 1) - 2, 30, 0))
-	block(folder, "WallR", Vector3.new(4, 60, 12), Vector3.new(w + 1 + 2, 30, 0))
-	folder.Parent = workspace
+	block(folder, "WallL", Vector3.new(4, 60, 12), Vector3.new(ox - (w + 1) - 2, 30, 0))
+	block(folder, "WallR", Vector3.new(4, 60, 12), Vector3.new(ox + w + 1 + 2, 30, 0))
+	folder.Parent = parent
 	return folder
 end
 
@@ -2410,10 +2434,11 @@ return Arena
 	  Combo, ComboAt, ComboDamage         the attacker's current combo: hits, when the last landed, total damage
 	  Cd1, Cd2                            when the specials are ready again (DuelConfig.Now() time)
 	Knockback goes to the victim's own machine (Net "Knock", vx, vy, stun); player-less bodies are pushed here.
-	Projectiles are parts in workspace.DuelShots with attributes Color, Face, Radius.
+	Projectiles are parts in workspace.DuelShots with attributes Color, Face, Radius, MatchId.
 
-	Combat.Init(net, hooks)  hooks: Opponent(model), PlayerOf(model), Ko(loser, winner), Training() -> bool,
-	  CanAct() -> bool (the match allows fighting now)
+	Combat.Init(net, hooks)  hooks: Opponent(model), PlayerOf(model), Ko(loser, winner), Training(model) -> bool,
+	  CanAct(model) -> bool (that fighter's match allows fighting now). Every hook is asked about one body,
+	  so one Combat serves every match instance on the server.
 	Combat.Setup(model, keepMeter)  Combat.Free(model)  Combat.Busy(model)  Combat.Push(model)  Combat.Step(dt)
 	Combat.Attack(model, face)  Combat.Heavy(model, face)  Combat.Special(model, slot, face)  Combat.Ultimate(model, face)
 	Combat.Block(model, on)  Combat.Dodge(model, dir)
@@ -2458,7 +2483,7 @@ local function rootOf(model)
 end
 
 local function addMeter(model, n)
-	if hooks.Training() then
+	if hooks.Training(model) then
 		n *= 3
 	end
 	model:SetAttribute("Meter", math.clamp((model:GetAttribute("Meter") or 0) + n, 0, C.MeterMax))
@@ -2531,6 +2556,9 @@ end
 -- one blow lands (or is blocked). info: Damage, Knock, KnockUp, HitStun, Unblockable, Meter
 local function land(attacker, victim, face, info)
 	local now = os.clock()
+	if hooks.OnHit then
+		hooks.OnHit(attacker, victim, info)
+	end
 	local vs, as = st(victim), st(attacker)
 	vs.Quiet, as.Quiet = now, now
 	local hp = victim:GetAttribute("Health") or C.MaxHealth
@@ -2652,6 +2680,7 @@ local function fireShot(attacker, face, token, m)
 	p:SetAttribute("Color", r and r.Accent or Color3.new(1, 1, 1))
 	p:SetAttribute("Face", face)
 	p:SetAttribute("Radius", m.Shot.Radius)
+	p:SetAttribute("MatchId", attacker:GetAttribute("MatchId") or 0)
 	p.Parent = shotFolder
 	table.insert(shots, { Part = p, Owner = attacker, Face = face, M = m, Dist = 0 })
 end
@@ -2663,7 +2692,7 @@ local function stepShots(dt)
 		local step = sh.M.Shot.Speed * dt
 		sh.Dist += step
 		local x = p.Position.X + sh.Face * step
-		local done = sh.Dist >= sh.M.Shot.Range or math.abs(x) > DuelConfig.Arena.HalfWidth + 2 or not sh.Owner.Parent
+		local done = sh.Dist >= sh.M.Shot.Range or math.abs(x - (sh.Owner:GetAttribute("OriginX") or 0)) > DuelConfig.Arena.HalfWidth + 2 or not sh.Owner.Parent
 		if not done then
 			p.CFrame = CFrame.new(x, p.Position.Y, 0)
 			local victim = hooks.Opponent(sh.Owner)
@@ -2718,7 +2747,7 @@ local function use(model, name, face)
 		return false
 	end
 	local m = Moves.Get(name)
-	if not m or not alive(model) or not hooks.CanAct() then
+	if not m or not alive(model) or not hooks.CanAct(model) then
 		return false
 	end
 	local s = st(model)
@@ -2798,7 +2827,7 @@ function Combat.Block(model, on)
 		end
 		return true
 	end
-	if Combat.Busy(model) or model:GetAttribute("Action") == "block" or not hooks.CanAct() then
+	if Combat.Busy(model) or model:GetAttribute("Action") == "block" or not hooks.CanAct(model) then
 		return false
 	end
 	local opp = hooks.Opponent(model)
@@ -2814,7 +2843,7 @@ function Combat.Dodge(model, dir)
 	end
 	local s = st(model)
 	local now = os.clock()
-	if Combat.Busy(model) or now < s.NextDodge or not hooks.CanAct() then
+	if Combat.Busy(model) or now < s.NextDodge or not hooks.CanAct(model) then
 		return false
 	end
 	local D = C.Dodge
@@ -2830,11 +2859,11 @@ end
 function Combat.Step(dt)
 	stepShots(dt or 1 / 60)
 	local now = os.clock()
-	local training = hooks.Training()
 	for model, s in pairs(state) do
 		if not model.Parent then
 			state[model] = nil
 		else
+			local training = hooks.Training(model)
 			local a = model:GetAttribute("Action")
 			if (a == "attack" or a == "dodge" or a == "hurt") and now >= s.Busy then
 				setAction(model, "")
@@ -2864,43 +2893,44 @@ return Combat
 ]==],
 ["Main.server"] = [==[--[[
 	ANIME DUELS: server  (ServerScriptService.Duels.Main)
-	Builds the stage and keeps every body on the 2D plane and inside the arena.
-	Players arrive on the home screen with no body. Picking a fighter (Net "Pick", n) puts them in a free slot
-	(slot 1 left, slot 2 right) as that fighter; with both slots taken they queue and step in when one frees.
-	Net "Leave" takes them back out (home menu). Server -> client: "Queued" (waiting), "Entered" (slot).
-	Net "Train", n: like Pick, and a CPU sparring partner takes the other slot if it is free (a real player
-	who picks later takes the partner's place).
-	Combat: Net "Attack" face, "Heavy" face, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir ->
-	Combat checks and resolves them. Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset".
-	Matches (Match): "VsCpu" n level (you vs a CPU of that level, full rounds), "Rematch" (results screen).
-	TRAINING: "Train" n [opponent] [level] (practice against the fighter you chose, no rounds).
-	ARCADE: "Arcade" n (a ladder of CPU opponents, harder each stage), "ArcadeNext" (next / continue).
-	Shop (Profile): "Buy" itemId, "Equip" itemId | kind, "TutorialDone" (coins once). Match results pay coins.
-	Settings: "SaveSettings" t (keybinds, volumes; Settings module saves them, sends "Settings" on join).
-	A KO keeps the loser down for KoTime, then both are healed and put back on their marks (rounds: phase D).
+	Players arrive on the home screen with no body. Every match runs in its own MATCH INSTANCE (MatchManager):
+	its own stage, slots and rounds, so many matches share one server. Messages (Net, first argument = name),
+	each rate limited and argument-checked (Security) before it runs:
+	  "Pick" n            ONLINE: join a match against another player (first come, first paired; re-pick
+	                      while in swaps the fighter in place). Server -> client "Queued" (no room), "Entered".
+	  "Train" n [opp] [level]   TRAINING: a private instance, practice against the fighter you chose (no rounds)
+	  "VsCpu" n level [opp]     VS CPU: a private instance, full match rules
+	  "Arcade" n, "ArcadeNext"  ARCADE: a ladder of CPU opponents, harder each stage
+	  "Tutorial" n, "TutorialDone"   the tutorial (its reward needs real time and real hits, checked here)
+	  "Leave"             back to the home menu (the instance closes when its last player leaves)
+	  Combat: "Attack" face, "Heavy" face, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir
+	  Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset"
+	  "Rematch" (results screen), shop "Buy" id / "Equip" id, "GetProfile", "SaveSettings" t
+	Server -> client "Busy": every instance is in use (a private mode could not start).
+	Results pay coins through Profile.Reward with the match length and the opponent (anti-farming).
 ]]
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
-local Arena = require(script.Parent:WaitForChild("Arena"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 local Combat = require(script.Parent:WaitForChild("Combat"))
 local Sparring = require(script.Parent:WaitForChild("Sparring"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
-local Match = require(script.Parent:WaitForChild("Match"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
+local Security = require(script.Parent:WaitForChild("Security"))
+local MatchManager = require(script.Parent:WaitForChild("MatchManager"))
+local V = Security.Validate
 
 Players.CharacterAutoLoads = false
 workspace.Gravity = DuelConfig.Move.Gravity
--- a fresh Baseplate place ships with these; the duel has its own stage
+-- a fresh Baseplate place ships with these; the duel has its own stages
 for _, name in ipairs({ "Baseplate", "SpawnLocation" }) do
 	local p = workspace:FindFirstChild(name)
 	if p and p:IsA("BasePart") then
 		p:Destroy()
 	end
 end
-Arena.Build()
 Rig.Init()
 
 -- one RemoteEvent for the whole duel, first argument = message name
@@ -2911,102 +2941,9 @@ Net.Parent = RS.Duels
 Settings.Init(Net)
 Profile.Init(Net)
 
-local slots = {} -- [1] = player, [2] = player, or a partner record { Partner = true, Character = model, Owner = player }
-local queue = {} -- players waiting for a slot, in order: { player = p, fighter = n }
 local lastPick = {}
-
-local function freeSlot()
-	for i = 1, 2 do
-		if not slots[i] then
-			return i
-		end
-	end
-	return nil
-end
-
-local function slotOf(player)
-	for i = 1, 2 do
-		if slots[i] == player then
-			return i
-		end
-	end
-	return nil
-end
-
-local function unqueue(player)
-	for i = #queue, 1, -1 do
-		if queue[i].player == player then
-			table.remove(queue, i)
-		end
-	end
-end
-
-local function enter(player, slot, fighter)
-	slots[slot] = player
-	player:SetAttribute("Slot", slot)
-	player:SetAttribute("Fighter", fighter)
-	local m = Rig.Spawn(player, slot, fighter)
-	Combat.Setup(m)
-	-- the player's cosmetics ride on the body, for the versus and results screens
-	m:SetAttribute("Banner", player:GetAttribute("Banner") or "")
-	m:SetAttribute("Title", player:GetAttribute("Title") or "")
-	Net:FireClient(player, "Entered", slot)
-end
-
-local function partnerSlot()
-	for i = 1, 2 do
-		if slots[i] and slots[i].Partner then
-			return i
-		end
-	end
-	return nil
-end
-
-local function removePartner()
-	local i = partnerSlot()
-	if i then
-		local m = slots[i].Character
-		Sparring.Free(m)
-		Combat.Free(m)
-		m:Destroy()
-		slots[i] = nil
-	end
-end
-
-local function addPartner(owner, mine, cpuLevel, opponent)
-	local slot = freeSlot()
-	if not slot then
-		return
-	end
-	-- the opponent the player chose, or a different fighter from yours at random
-	local n = opponent
-	if not (type(n) == "number" and DuelConfig.Roster[n]) then
-		n = math.random(1, #DuelConfig.Roster - 1)
-		if n >= mine then
-			n += 1
-		end
-	end
-	local m = Rig.SpawnPartner(slot, n)
-	Combat.Setup(m)
-	-- VS CPU: a real opponent with a difficulty and the match rules; otherwise a TRAINING partner
-	slots[slot] = { Partner = true, Character = m, Owner = owner, Cpu = cpuLevel ~= nil }
-	Sparring.SetMode(m, "fight") -- a real opponent that moves, attacks and blocks
-	if cpuLevel then
-		Sparring.SetLevel(m, cpuLevel)
-		m:SetAttribute("Cpu", true)
-	end
-end
-
-local function fillFromQueue()
-	while #queue > 0 and freeSlot() do
-		local q = table.remove(queue, 1)
-		if q.player.Parent then
-			enter(q.player, freeSlot(), q.fighter)
-		end
-	end
-end
-
 local arcade = {} -- player -> { Fighter, Ladder = { fighter ids }, Stage }
+local tutorial = {} -- player -> { Start = os.clock(), Hits = 0 } while they are in the tutorial
 
 local function setArcade(player, stage, total, result)
 	player:SetAttribute("ArcadeStage", stage)
@@ -3019,135 +2956,102 @@ local function leave(player)
 		arcade[player] = nil
 		setArcade(player, 0, 0, "")
 	end
-	unqueue(player)
-	local slot = slotOf(player)
-	local pi = partnerSlot()
-	if pi and slots[pi].Owner == player then
-		removePartner() -- training is over when its player leaves
-	end
-	if slot then
-		slots[slot] = nil
-		if player.Character then
-			player.Character:Destroy()
-		end
-		player.Character = nil
-	end
-	player:SetAttribute("Slot", 0)
-	fillFromQueue()
+	tutorial[player] = nil
+	MatchManager.Leave(player)
 end
 
-local function bodyIn(slot)
-	local o = slots[slot]
-	local m = o and o.Character
-	return m and m.Parent and m or nil
+local function slotOf(player)
+	return MatchManager.SlotOf(player)
+end
+
+-- the CPU fighter in the player's own private instance
+local function myCpu(player)
+	local inst = MatchManager.Of(player)
+	if inst and inst.Owner == player then
+		return MatchManager.Cpu(inst), inst
+	end
+	return nil, inst
 end
 
 local Handlers = {}
 
+-- a mode switch inside the pick cooldown is ignored whole (never leaves you outside a match)
+local function pickReady(player)
+	return os.clock() - (lastPick[player] or -math.huge) >= DuelConfig.PickCooldown
+end
+
+local function picked(player)
+	lastPick[player] = os.clock()
+end
+
+-- ONLINE
 function Handlers.Pick(player, n)
-	if type(n) ~= "number" or n ~= math.floor(n) or not DuelConfig.Roster[n] then
+	n = V.Fighter(n)
+	if not n or not pickReady(player) then
 		return
 	end
-	local now = os.clock()
-	if now - (lastPick[player] or -math.huge) < DuelConfig.PickCooldown then
-		return
+	picked(player)
+	if arcade[player] or tutorial[player] then
+		leave(player)
 	end
-	lastPick[player] = now
-	local own = partnerSlot()
-	if own and slots[own].Owner == player then
-		removePartner() -- training / VS CPU ends when you go online
-	end
-	local slot = slotOf(player)
-	if slot then -- already in: swap fighter in place
-		enter(player, slot, n)
-		return
-	end
-	unqueue(player)
-	slot = freeSlot()
-	if not slot and partnerSlot() then
-		removePartner() -- a real opponent beats a sparring partner
-		slot = freeSlot()
-	end
-	if slot then
-		enter(player, slot, n)
-	else
-		table.insert(queue, { player = player, fighter = n })
-		player:SetAttribute("Fighter", n)
-		Net:FireClient(player, "Queued", #queue)
-	end
+	MatchManager.Online(player, n)
 end
 
 function Handlers.Leave(player)
 	leave(player)
 end
 
-local function fighterArg(n)
-	return type(n) == "number" and n == math.floor(n) and DuelConfig.Roster[n] ~= nil
-end
-
--- a mode switch inside the pick cooldown is ignored whole (never leaves you outside the arena)
-local function pickReady(player)
-	return os.clock() - (lastPick[player] or -math.huge) >= DuelConfig.PickCooldown
+local function private(player, n, kind)
+	n = V.Fighter(n)
+	if not n or not pickReady(player) then
+		return nil
+	end
+	picked(player)
+	leave(player)
+	return MatchManager.Private(player, n, kind), n
 end
 
 -- TRAINING (practice): you against the opponent you chose, who fights back at the chosen level; no rounds
 function Handlers.Train(player, n, opponent, level)
-	if not fighterArg(n) or not pickReady(player) then
-		return
-	end
-	leave(player) -- a fresh practice: your old opponent goes
-	Handlers.Pick(player, n)
-	if slotOf(player) and not partnerSlot() then
-		addPartner(player, n, nil, fighterArg(opponent) and opponent or nil)
-		local pi = partnerSlot()
-		if pi and type(level) == "string" and DuelConfig.Ai.Levels[level] then
-			Sparring.SetLevel(slots[pi].Character, level)
+	local inst, mine = private(player, n, "training")
+	if inst then
+		local m = MatchManager.AddCpu(inst, player, mine, nil, V.Fighter(opponent))
+		level = V.OneOf(level, DuelConfig.Ai.Levels)
+		if m and level then
+			Sparring.SetLevel(m, level)
 		end
 	end
 end
 
 -- VS CPU: you against a CPU fighter (yours to choose) of the chosen level, with the full match rules
 function Handlers.VsCpu(player, n, level, opponent)
-	if not fighterArg(n) or not pickReady(player) then
-		return
-	end
-	if type(level) ~= "string" or not DuelConfig.Ai.Levels[level] then
-		level = DuelConfig.Ai.Default
-	end
-	leave(player)
-	Handlers.Pick(player, n)
-	if slotOf(player) and not partnerSlot() then
-		addPartner(player, n, level, fighterArg(opponent) and opponent or nil)
+	local inst, mine = private(player, n, "cpu")
+	if inst then
+		MatchManager.AddCpu(inst, player, mine, V.OneOf(level, DuelConfig.Ai.Levels) or DuelConfig.Ai.Default, V.Fighter(opponent))
 	end
 end
 
 -- ARCADE: the next opponent on the ladder steps in (a new pairing = a new match)
 local function arcadeStage(player)
 	local a = arcade[player]
-	if not (a and slotOf(player)) then
+	local inst = MatchManager.Of(player)
+	if not (a and inst and inst.Owner == player) then
 		return
 	end
-	local pi = partnerSlot()
-	if pi and slots[pi].Owner == player then
-		removePartner()
-	end
+	MatchManager.RemoveCpu(inst)
 	local levels = DuelConfig.Arcade.Levels
-	addPartner(player, a.Fighter, levels[math.min(a.Stage, #levels)], a.Ladder[a.Stage])
+	MatchManager.AddCpu(inst, player, a.Fighter, levels[math.min(a.Stage, #levels)], a.Ladder[a.Stage])
 	setArcade(player, a.Stage, #a.Ladder, "")
 end
 
 function Handlers.Arcade(player, n)
-	if not fighterArg(n) or not pickReady(player) then
+	local inst, mine = private(player, n, "arcade")
+	if not inst then
 		return
-	end
-	leave(player)
-	Handlers.Pick(player, n)
-	if not slotOf(player) or partnerSlot() then
-		return -- the arena is taken by another player
 	end
 	local pool = {}
 	for i = 1, #DuelConfig.Roster do
-		if i ~= n then
+		if i ~= mine then
 			table.insert(pool, i)
 		end
 	end
@@ -3155,15 +3059,16 @@ function Handlers.Arcade(player, n)
 	for _ = 1, math.min(DuelConfig.Arcade.Stages, #pool) do
 		table.insert(ladder, table.remove(pool, math.random(1, #pool)))
 	end
-	arcade[player] = { Fighter = n, Ladder = ladder, Stage = 1 }
+	arcade[player] = { Fighter = mine, Ladder = ladder, Stage = 1 }
 	arcadeStage(player)
 end
 
 -- after an arcade match: NEXT FIGHT (won) or CONTINUE (lost: the same stage again)
 function Handlers.ArcadeNext(player)
 	local a = arcade[player]
+	local inst = MatchManager.Of(player)
 	local res = player:GetAttribute("ArcadeResult")
-	if not a or Match.Phase() ~= "over" then
+	if not (a and inst) or inst.Match:Phase() ~= "over" then
 		return
 	end
 	if res == "won" then
@@ -3176,27 +3081,38 @@ end
 
 -- TUTORIAL: training with a dummy that starts out standing still (the tutorial changes its mode per lesson)
 function Handlers.Tutorial(player, n)
-	if type(n) ~= "number" or n ~= math.floor(n) or not DuelConfig.Roster[n] then
-		return
+	local inst, mine = private(player, n, "tutorial")
+	if inst then
+		local m = MatchManager.AddCpu(inst, player, mine, nil, nil)
+		if m then
+			Sparring.SetMode(m, "stand")
+			Sparring.SetLevel(m, "Easy")
+		end
+		tutorial[player] = { Start = os.clock(), Hits = 0 }
 	end
-	leave(player)
-	Handlers.Train(player, n)
-	local pi = partnerSlot()
-	if pi and slots[pi].Owner == player then
-		Sparring.SetMode(slots[pi].Character, "stand")
-		Sparring.SetLevel(slots[pi].Character, "Easy")
+end
+
+-- the tutorial's last lesson is done: pays once per profile, and only for a tutorial really played here
+-- (long enough, with real hits on the dummy); skipping through it still finishes it, without the coins
+function Handlers.TutorialDone(player)
+	local t = tutorial[player]
+	local S = DuelConfig.Security
+	if t and os.clock() - t.Start >= S.TutorialMinSeconds and t.Hits >= S.TutorialMinHits then
+		Profile.Reward(player, "Tutorial")
 	end
 end
 
 -- SHOP
 function Handlers.Buy(player, id)
-	if type(id) == "string" and #id <= 40 then
+	id = V.Str(id)
+	if id then
 		Profile.Buy(player, id)
 	end
 end
 
 function Handlers.Equip(player, id)
-	if type(id) == "string" and #id <= 40 then
+	id = V.Str(id)
+	if id then
 		Profile.Equip(player, id)
 	end
 end
@@ -3205,15 +3121,11 @@ function Handlers.GetProfile(player)
 	Profile.Send(player)
 end
 
--- the tutorial's last lesson is done (pays once per profile)
-function Handlers.TutorialDone(player)
-	Profile.Reward(player, "Tutorial")
-end
-
 function Handlers.Rematch(player)
+	local inst = MatchManager.Of(player)
 	local slot = slotOf(player)
-	if slot then
-		Match.Rematch(slot)
+	if inst and slot then
+		inst.Match:Rematch(slot)
 	end
 end
 
@@ -3226,105 +3138,97 @@ end
 
 function Handlers.Attack(player, face)
 	local m = myBody(player)
-	if m then
+	if m and V.Dir(face) then
 		Combat.Attack(m, face)
 	end
 end
 
 function Handlers.Heavy(player, face)
 	local m = myBody(player)
-	if m then
+	if m and V.Dir(face) then
 		Combat.Heavy(m, face)
 	end
 end
 
 function Handlers.Special(player, slot, face)
 	local m = myBody(player)
-	if m then
+	if m and V.Int(slot, 1, 2) and V.Dir(face) then
 		Combat.Special(m, slot, face)
 	end
 end
 
 function Handlers.Ultimate(player, face)
 	local m = myBody(player)
-	if m then
+	if m and V.Dir(face) then
 		Combat.Ultimate(m, face)
 	end
 end
 
--- TRAINING only: what the CPU partner does ("fight" | "stand" | "block" | "jump"), its difficulty, and a reset
+-- TRAINING only: what the CPU partner does ("fight" | "stand" | "block" | "jump" | "swing"), its level, a reset
 function Handlers.PartnerMode(player, mode)
-	local pi = partnerSlot()
-	if pi and slots[pi].Owner == player then
-		Sparring.SetMode(slots[pi].Character, mode)
+	local m, inst = myCpu(player)
+	mode = V.Str(mode, 10)
+	if m and mode and inst.Kind ~= "cpu" and inst.Kind ~= "arcade" then
+		Sparring.SetMode(m, mode)
 	end
 end
 
 function Handlers.PartnerLevel(player, level)
-	local pi = partnerSlot()
-	if pi and slots[pi].Owner == player and type(level) == "string" then
-		Sparring.SetLevel(slots[pi].Character, level)
+	local m, inst = myCpu(player)
+	level = V.OneOf(level, DuelConfig.Ai.Levels)
+	if m and level and inst.Kind ~= "cpu" and inst.Kind ~= "arcade" then
+		Sparring.SetLevel(m, level)
 	end
 end
 
 function Handlers.SaveSettings(player, t)
-	Settings.Save(player, t)
+	if type(t) == "table" then
+		Settings.Save(player, t)
+	end
 end
 
 function Handlers.Reset(player)
-	local pi = partnerSlot()
-	local mine = slotOf(player)
-	if not (pi and slots[pi].Owner == player and mine) then
-		return
+	local m, inst = myCpu(player)
+	if m and slotOf(player) and (inst.Kind == "training" or inst.Kind == "tutorial") then
+		MatchManager.ResetPair(inst)
 	end
-	for _, i in ipairs({ mine, pi }) do
-		local m = bodyIn(i)
-		if m then
-			Combat.Setup(m)
-			Rig.Reset(m, i)
-		end
-	end
-	Net:FireClient(player, "Place", DuelConfig.Arena.Spawns[mine])
 end
 
 function Handlers.Block(player, on)
 	local m = myBody(player)
-	if m then
+	if m and type(on) == "boolean" then
 		Combat.Block(m, on)
 	end
 end
 
 function Handlers.Dodge(player, dir)
 	local m = myBody(player)
-	if m then
+	if m and V.Dir(dir) then
 		Combat.Dodge(m, dir)
 	end
 end
 
 Net.OnServerEvent:Connect(function(player, msg, ...)
 	local h = type(msg) == "string" and Handlers[msg]
-	if h then
+	if h and Security.Allow(player, msg) then
 		h(player, ...)
 	end
 end)
 
-Match.Init({
-	Body = bodyIn,
-	Training = function()
-		local pi = partnerSlot()
-		return pi ~= nil and not slots[pi].Cpu
+MatchManager.Init(Net, {
+	-- the player's cosmetics ride on the body, for the versus and results screens
+	Spawned = function(player, _, _, m)
+		m:SetAttribute("Banner", player:GetAttribute("Banner") or "")
+		m:SetAttribute("Title", player:GetAttribute("Title") or "")
 	end,
-	IsCpu = function(slot)
-		local o = slots[slot]
-		return o ~= nil and o.Partner == true and o.Cpu == true
-	end,
-	MatchOver = function(champ)
+	MatchOver = function(inst, champ, seconds)
 		for slot = 1, 2 do
-			local o = slots[slot]
+			local o = inst.Slots[slot]
 			if o and not o.Partner then
-				local other = slots[3 - slot]
+				local other = inst.Slots[3 - slot]
 				local cpu = other and other.Partner and other.Cpu and other.Character:GetAttribute("CpuLevel") or nil
-				Profile.Reward(o, slot == champ and "Win" or "Loss", cpu)
+				local opp = other and not other.Partner and other.UserId or nil -- the same real opponent pays less
+				Profile.Reward(o, slot == champ and "Win" or "Loss", cpu, { Seconds = seconds, Opponent = opp })
 				local a = arcade[o]
 				if a then
 					local won = slot == champ
@@ -3338,62 +3242,22 @@ Match.Init({
 			end
 		end
 	end,
-	Reset = function(m, slot, keepMeter)
-		Combat.Setup(m, keepMeter)
-		Rig.Reset(m, slot)
-		local o = slots[slot]
-		if o and not o.Partner then
-			Net:FireClient(o, "Place", DuelConfig.Arena.Spawns[slot]) -- the player's machine owns its body
-		end
-	end,
 })
 
-Combat.Init(Net, {
-	Opponent = function(model)
-		for i = 1, 2 do
-			local m = bodyIn(i)
-			if m and m ~= model then
-				return m
-			end
-		end
-		return nil
-	end,
-	PlayerOf = function(model)
-		for i = 1, 2 do
-			local o = slots[i]
-			if o and not o.Partner and o.Character == model then
-				return o
-			end
-		end
-		return nil
-	end,
-	Training = function()
-		local pi = partnerSlot()
-		return pi ~= nil and not slots[pi].Cpu
-	end,
-	CanAct = Match.CanAct,
-	Ko = function(loser, winner)
-		if Match.OnKo(loser, winner) then
-			return -- a match round: the match controller takes it from here
-		end
-		task.delay(DuelConfig.Combat.KoTime, function()
-			for i = 1, 2 do
-				local m = bodyIn(i)
-				if m and (m == loser or m == winner) then
-					Combat.Setup(m)
-					Rig.Reset(m, i)
-					local o = slots[i]
-					if o and not o.Partner then
-						Net:FireClient(o, "Place", DuelConfig.Arena.Spawns[i])
-					end
-				end
-			end
-		end)
-	end,
-})
+local combatHooks = table.clone(MatchManager.Combat)
+-- the tutorial counts real hits on its dummy (its reward needs them)
+combatHooks.OnHit = function(attacker, victim)
+	local p = MatchManager.Combat.PlayerOf(attacker)
+	local t = p and tutorial[p]
+	if t and victim:GetAttribute("Partner") then
+		t.Hits += 1
+	end
+end
+Combat.Init(Net, combatHooks)
 
 Players.PlayerAdded:Connect(function(player)
 	player:SetAttribute("Slot", 0)
+	player:SetAttribute("MatchId", 0)
 	task.spawn(Settings.Load, player)
 	task.spawn(Profile.Load, player)
 end)
@@ -3401,10 +3265,12 @@ Players.PlayerRemoving:Connect(function(player)
 	leave(player)
 	Settings.Leave(player)
 	Profile.Leave(player)
+	Security.Forget(player)
 	lastPick[player] = nil
 end)
 for _, p in ipairs(Players:GetPlayers()) do
 	p:SetAttribute("Slot", 0)
+	p:SetAttribute("MatchId", 0)
 	task.spawn(Settings.Load, p)
 	task.spawn(Profile.Load, p)
 end
@@ -3417,37 +3283,9 @@ Profile.OnChanged = function(player)
 	end
 end
 
--- keep bodies honest: on the plane, inside the walls, never lost below the stage
-local A = DuelConfig.Arena
 RunService.Heartbeat:Connect(function(dt)
 	Combat.Step(dt)
-	Match.Step()
-	local pi = partnerSlot()
-	if pi then
-		local m = slots[pi].Character
-		if Match.CanAct() then
-			Sparring.Step(m, bodyIn(3 - pi), dt)
-		else
-			local hum = m:FindFirstChildOfClass("Humanoid")
-			if hum then
-				hum:Move(Vector3.zero, false)
-			end
-		end
-	end
-	for slot = 1, 2 do
-		local p = slots[slot]
-		local char = p and p.Character
-		local root = char and char:FindFirstChild("HumanoidRootPart")
-		if root then
-			local pos = root.Position
-			if pos.Y < A.KillY then
-				root.CFrame = CFrame.new(A.Spawns[slot], A.FloorY + DuelConfig.RootHeight(), 0)
-				root.AssemblyLinearVelocity = Vector3.zero
-			elseif math.abs(pos.Z) > 0.5 or math.abs(pos.X) > A.HalfWidth + 0.5 then
-				root.CFrame = CFrame.new(math.clamp(pos.X, -A.HalfWidth, A.HalfWidth), pos.Y, 0)
-			end
-		end
-	end
+	MatchManager.Step(dt)
 end)
 ]==],
 ["Match"] = [==[--[[
@@ -3460,171 +3298,182 @@ end)
 	  ko     the loser is down, the winner celebrates; then the next round, or
 	  over   someone has RoundsToWin: the results (winner, max combo, damage dealt) until a REMATCH (VS CPU:
 	         yours is enough; online: both players) or someone leaves
-	Everything the clients show comes from workspace attributes:
+	Every match instance (MatchManager) has its own Match. Everything its clients show comes from attributes
+	on that instance's folder, workspace.DuelMatches.<id>:
 	  DuelPhase ("none" | "training" | "intro" | "fight" | "ko" | "over"), DuelPhaseAt (server time),
 	  DuelMatchId (new pairing), DuelRound, DuelWins1, DuelWins2, DuelRoundsToWin, DuelRoundEnd,
 	  DuelRoundWinner (slot, 0 = draw), DuelResult ("KO" | "PERFECT" | "TIME" | "DRAW"), DuelWinner (match),
 	  DuelMaxCombo1/2, DuelDamage1/2, DuelRematch1/2
 	Combat asks Match.CanAct() before it takes any request.
 
-	Match.Init(hooks)   hooks: Body(slot) -> model, Training() -> bool, Reset(model, slot), IsCpu(slot) -> bool
-	Match.Step()   Match.OnKo(loser, winner) -> true if the match handled it   Match.CanAct() -> bool
-	Match.Rematch(slot)   Match.Phase() -> name
+	Match.new(folder, hooks) -> match   hooks: Body(slot) -> model, Training() -> bool, Reset(model, slot),
+	  IsCpu(slot) -> bool, MatchOver(champ, seconds)
+	match:Step()   match:OnKo(loser, winner) -> true if the match handled it   match:CanAct() -> bool
+	match:Rematch(slot)   match:Phase() -> name
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
 local Match = {}
+Match.__index = Match
 local R = DuelConfig.Rounds
-local hooks
-local st = { Phase = "none", At = 0, Pair = nil, Id = 0 }
 
 local function now()
 	return DuelConfig.Now()
 end
 
-local function set(k, v)
-	workspace:SetAttribute(k, v)
+local function set(self, k, v)
+	self.Folder:SetAttribute(k, v)
 end
 
-local function phase(name)
+local function phase(self, name)
+	local st = self.st
 	st.Phase, st.At = name, now()
-	set("DuelPhase", name)
-	set("DuelPhaseAt", st.At)
+	set(self, "DuelPhase", name)
+	set(self, "DuelPhaseAt", st.At)
 end
 
-function Match.Phase()
-	return st.Phase
+function Match:Phase()
+	return self.st.Phase
 end
 
-function Match.CanAct()
+function Match:CanAct()
+	local st = self.st
 	return st.Phase == "fight" or st.Phase == "training" or st.Phase == "none"
 end
 
-local function bodies()
-	return hooks.Body(1), hooks.Body(2)
+local function bodies(self)
+	return self.hooks.Body(1), self.hooks.Body(2)
 end
 
-local function startRound()
-	set("DuelRound", st.Round)
-	set("DuelRoundEnd", 0)
-	set("DuelRoundWinner", -1)
-	set("DuelResult", "")
-	local a, b = bodies()
+local function startRound(self)
+	local st, hooks = self.st, self.hooks
+	set(self, "DuelRound", st.Round)
+	set(self, "DuelRoundEnd", 0)
+	set(self, "DuelRoundWinner", -1)
+	set(self, "DuelResult", "")
+	local a, b = bodies(self)
 	for slot, m in ipairs({ a, b }) do
 		if m then
 			hooks.Reset(m, slot, st.Round > 1)
 		end
 	end
-	phase("intro")
+	phase(self, "intro")
 	st.IntroLen = st.Round == 1 and (R.VersusTime + R.IntroTime) or R.IntroTime
 end
 
-local function newMatch(pair)
+local function newMatch(self, pair)
+	local st = self.st
 	st.Pair = pair
 	st.Id += 1
 	st.Round, st.Wins = 1, { 0, 0 }
 	st.MaxCombo, st.Damage = { 0, 0 }, { 0, 0 }
 	st.Votes = { false, false }
-	set("DuelMatchId", st.Id)
-	set("DuelRoundsToWin", R.ToWin)
-	set("DuelWins1", 0)
-	set("DuelWins2", 0)
-	set("DuelWinner", 0)
-	set("DuelRematch1", false)
-	set("DuelRematch2", false)
+	st.StartedAt = now()
+	set(self, "DuelMatchId", st.Id)
+	set(self, "DuelRoundsToWin", R.ToWin)
+	set(self, "DuelWins1", 0)
+	set(self, "DuelWins2", 0)
+	set(self, "DuelWinner", 0)
+	set(self, "DuelRematch1", false)
+	set(self, "DuelRematch2", false)
 	for i = 1, 2 do
-		set("DuelMaxCombo" .. i, 0)
-		set("DuelDamage" .. i, 0)
+		set(self, "DuelMaxCombo" .. i, 0)
+		set(self, "DuelDamage" .. i, 0)
 	end
-	startRound()
+	startRound(self)
 end
 
-local function endRound(winnerSlot, result)
-	set("DuelRoundEnd", 0)
-	set("DuelRoundWinner", winnerSlot)
-	set("DuelResult", result)
+local function endRound(self, winnerSlot, result)
+	local st = self.st
+	set(self, "DuelRoundEnd", 0)
+	set(self, "DuelRoundWinner", winnerSlot)
+	set(self, "DuelResult", result)
 	if winnerSlot > 0 then
 		st.Wins[winnerSlot] += 1
-		set("DuelWins" .. winnerSlot, st.Wins[winnerSlot])
+		set(self, "DuelWins" .. winnerSlot, st.Wins[winnerSlot])
 	end
-	phase("ko")
+	phase(self, "ko")
 end
 
 -- a K.O. during a match round
-function Match.OnKo(loser, winner)
+function Match:OnKo(loser, winner)
+	local st = self.st
 	if st.Phase ~= "fight" then
 		return st.Phase ~= "none" and st.Phase ~= "training"
 	end
-	local a, b = bodies()
+	local a, b = bodies(self)
 	local ws = winner == a and 1 or (winner == b and 2 or 0)
 	local hp = winner and (winner:GetAttribute("Health") or 0) or 0
-	endRound(ws, hp >= (winner and winner:GetAttribute("MaxHealth") or DuelConfig.Combat.MaxHealth) and "PERFECT" or "KO")
+	endRound(self, ws, hp >= (winner and winner:GetAttribute("MaxHealth") or DuelConfig.Combat.MaxHealth) and "PERFECT" or "KO")
 	return true
 end
 
-function Match.Rematch(slot)
+function Match:Rematch(slot)
+	local st, hooks = self.st, self.hooks
 	if st.Phase ~= "over" or (slot ~= 1 and slot ~= 2) then
 		return false
 	end
 	st.Votes[slot] = true
-	set("DuelRematch" .. slot, true)
+	set(self, "DuelRematch" .. slot, true)
 	local other = 3 - slot
 	if st.Votes[other] or hooks.IsCpu(other) then
-		newMatch(st.Pair)
+		newMatch(self, st.Pair)
 	end
 	return true
 end
 
-local function track(a, b)
+local function track(self, a, b)
+	local st = self.st
 	for slot, m in ipairs({ a, b }) do
 		local c = m:GetAttribute("Combo") or 0
 		if c > st.MaxCombo[slot] then
 			st.MaxCombo[slot] = c
-			set("DuelMaxCombo" .. slot, c)
+			set(self, "DuelMaxCombo" .. slot, c)
 		end
 	end
 end
 
-function Match.Step()
-	local a, b = bodies()
+function Match:Step()
+	local st, hooks = self.st, self.hooks
+	local a, b = bodies(self)
 	if hooks.Training() then
 		if st.Phase ~= "training" then
 			st.Pair = nil
-			set("DuelRoundEnd", 0)
-			phase("training")
+			set(self, "DuelRoundEnd", 0)
+			phase(self, "training")
 		end
 		return
 	end
 	if not (a and b) then
 		if st.Phase ~= "none" then
 			st.Pair = nil
-			set("DuelRoundEnd", 0)
-			phase("none")
+			set(self, "DuelRoundEnd", 0)
+			phase(self, "none")
 		end
 		return
 	end
 	-- a new pairing starts a new match
 	if not st.Pair or st.Pair[1] ~= a or st.Pair[2] ~= b then
-		newMatch({ a, b })
+		newMatch(self, { a, b })
 		return
 	end
 	local t = now() - st.At
 	if st.Phase == "intro" then
 		if t >= st.IntroLen then
-			phase("fight")
+			phase(self, "fight")
 			st.RoundEnd = now() + R.RoundTime
 			st.StartHp = { a:GetAttribute("Health") or 0, b:GetAttribute("Health") or 0 }
-			set("DuelRoundEnd", st.RoundEnd)
+			set(self, "DuelRoundEnd", st.RoundEnd)
 		end
 	elseif st.Phase == "fight" then
-		track(a, b)
+		track(self, a, b)
 		if now() >= st.RoundEnd then
 			-- TIME: more health left wins (as a share of the maximum)
 			local ka = (a:GetAttribute("Health") or 0) / (a:GetAttribute("MaxHealth") or 1)
 			local kb = (b:GetAttribute("Health") or 0) / (b:GetAttribute("MaxHealth") or 1)
 			local w = ka > kb + 1e-6 and 1 or (kb > ka + 1e-6 and 2 or 0)
-			endRound(w, w == 0 and "DRAW" or "TIME")
+			endRound(self, w, w == 0 and "DRAW" or "TIME")
 			-- the loser on time drops; the winner celebrates
 			if w > 0 then
 				local loser, winner = w == 1 and b or a, w == 1 and a or b
@@ -3640,29 +3489,533 @@ function Match.Step()
 			local maxA, maxB = a:GetAttribute("MaxHealth") or 100, b:GetAttribute("MaxHealth") or 100
 			st.Damage[1] += math.max(0, (st.StartHp and st.StartHp[2] or maxB) - (b:GetAttribute("Health") or 0))
 			st.Damage[2] += math.max(0, (st.StartHp and st.StartHp[1] or maxA) - (a:GetAttribute("Health") or 0))
-			set("DuelDamage1", st.Damage[1])
-			set("DuelDamage2", st.Damage[2])
+			set(self, "DuelDamage1", st.Damage[1])
+			set(self, "DuelDamage2", st.Damage[2])
 			local champ = st.Wins[1] >= R.ToWin and 1 or (st.Wins[2] >= R.ToWin and 2 or 0)
 			if champ > 0 then
-				set("DuelWinner", champ)
-				phase("over")
+				set(self, "DuelWinner", champ)
+				phase(self, "over")
 				if hooks.MatchOver then
-					hooks.MatchOver(champ)
+					hooks.MatchOver(champ, now() - (st.StartedAt or now()))
 				end
 			else
 				st.Round += 1
-				startRound()
+				startRound(self)
 			end
 		end
 	end
 end
 
-function Match.Init(h)
-	hooks = h
-	phase("none")
+function Match.new(folder, hooks)
+	local self = setmetatable({ Folder = folder, hooks = hooks, st = { Phase = "none", At = 0, Pair = nil, Id = 0 } }, Match)
+	phase(self, "none")
+	return self
 end
 
 return Match
+]==],
+["MatchManager"] = [==[--[[
+	MATCH MANAGER  (ServerScriptService.Duels.MatchManager)   many matches on one server
+	Every match is a MATCH INSTANCE: its own invisible stage (Arena), its two slots, its own Match controller
+	(rounds, clock, results) and a folder workspace.DuelMatches.<id> whose attributes the clients read. An
+	instance sits at OriginX = (Index - 1) * Matches.Spacing on the X axis, so instances never meet and every
+	machine only draws its own. Up to DuelConfig.Matches.Max run at once.
+	Kinds: "online" (two players, first come first paired), and private ones that belong to one player:
+	  "cpu" (VS CPU), "arcade", "training", "tutorial" (the player and a CPU fighter).
+	Player attributes: MatchId (0 = none), MatchX (origin X), Slot (0 = none, 1 left, 2 right), Fighter.
+	Fighter bodies carry MatchId and OriginX. An instance closes (stage, folder, CPU body all removed) when
+	its last player leaves. Two online players each waiting alone are put together. When every instance is in
+	use an online player waits in a queue (Net "Queued", position) and a private mode is refused (Net "Busy").
+
+	MatchManager.Init(net, hooks)   hooks: MatchOver(inst, champ, seconds), Spawned(player, inst, slot)
+	MatchManager.Online(player, fighter)          join (or change fighter in) an online match
+	MatchManager.Private(player, fighter, kind)   -> inst | nil   a fresh private instance, the player in slot 1
+	MatchManager.AddCpu(inst, owner, mine, level, opponent)   MatchManager.RemoveCpu(inst)
+	MatchManager.Leave(player)   MatchManager.Of(player) -> inst   MatchManager.OfModel(model) -> inst
+	MatchManager.SlotOf(player) -> slot   MatchManager.Cpu(inst) -> model   MatchManager.Count() -> n
+	MatchManager.ResetPair(inst)   both bodies back on their marks (training reset)
+	MatchManager.Step(dt)   MatchManager.Combat   the hooks Combat.Init takes (every one answers per body)
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Arena = require(script.Parent:WaitForChild("Arena"))
+local Rig = require(script.Parent:WaitForChild("Rig"))
+local Combat = require(script.Parent:WaitForChild("Combat"))
+local Sparring = require(script.Parent:WaitForChild("Sparring"))
+local Match = require(script.Parent:WaitForChild("Match"))
+local Security = require(script.Parent:WaitForChild("Security"))
+
+local MM = {}
+local M = DuelConfig.Matches
+local A = DuelConfig.Arena
+local net, hooks
+local root -- workspace.DuelMatches
+local instances = {} -- [id] = inst
+local byIndex = {} -- [index] = inst
+local playerInst = {} -- [player] = inst
+local queue = {} -- online players waiting for room: { player, fighter }
+local nextId = 0
+
+local function now()
+	return DuelConfig.Now()
+end
+
+-- ===== one instance =====
+local function slotOf(inst, player)
+	for i = 1, 2 do
+		if inst.Slots[i] == player then
+			return i
+		end
+	end
+	return nil
+end
+
+local function freeSlot(inst)
+	for i = 1, 2 do
+		if not inst.Slots[i] then
+			return i
+		end
+	end
+	return nil
+end
+
+local function cpuSlot(inst)
+	for i = 1, 2 do
+		local o = inst.Slots[i]
+		if o and o.Partner then
+			return i
+		end
+	end
+	return nil
+end
+
+local function bodyIn(inst, slot)
+	local o = inst.Slots[slot]
+	local m = o and o.Character
+	return m and m.Parent and m or nil
+end
+
+local function humans(inst)
+	local n = 0
+	for i = 1, 2 do
+		local o = inst.Slots[i]
+		if o and not o.Partner then
+			n += 1
+		end
+	end
+	return n
+end
+
+local function isTraining(inst)
+	local ci = cpuSlot(inst)
+	return ci ~= nil and not inst.Slots[ci].Cpu
+end
+
+local function place(inst, slot)
+	local o = inst.Slots[slot]
+	if o and not o.Partner then
+		net:FireClient(o, "Place", inst.OriginX + A.Spawns[slot]) -- the player's machine owns its body
+	end
+end
+
+local function resetBody(inst, m, slot, keepMeter)
+	Combat.Setup(m, keepMeter)
+	Rig.Reset(m, slot)
+	Security.Mover.Trust(m)
+	place(inst, slot)
+end
+
+local function create(kind, owner)
+	if MM.Count() >= M.Max then
+		return nil
+	end
+	local index
+	for i = 1, M.Max do
+		if not byIndex[i] then
+			index = i
+			break
+		end
+	end
+	if not index then
+		return nil
+	end
+	nextId += 1
+	local inst = {
+		Id = nextId,
+		Index = index,
+		OriginX = (index - 1) * M.Spacing,
+		Kind = kind,
+		Owner = owner,
+		Slots = {},
+		CreatedAt = now(),
+	}
+	local folder = Instance.new("Folder")
+	folder.Name = tostring(nextId)
+	folder:SetAttribute("MatchId", nextId)
+	folder:SetAttribute("Kind", kind)
+	folder:SetAttribute("OriginX", inst.OriginX)
+	inst.Folder = folder
+	Arena.Build(folder, inst.OriginX)
+	inst.Match = Match.new(folder, {
+		Body = function(slot)
+			return bodyIn(inst, slot)
+		end,
+		Training = function()
+			return isTraining(inst)
+		end,
+		IsCpu = function(slot)
+			local o = inst.Slots[slot]
+			return o ~= nil and o.Partner == true and o.Cpu == true
+		end,
+		Reset = function(m, slot, keepMeter)
+			resetBody(inst, m, slot, keepMeter)
+		end,
+		MatchOver = function(champ, seconds)
+			if hooks.MatchOver then
+				hooks.MatchOver(inst, champ, seconds)
+			end
+		end,
+	})
+	folder.Parent = root
+	instances[inst.Id] = inst
+	byIndex[index] = inst
+	return inst
+end
+
+function MM.RemoveCpu(inst)
+	local i = cpuSlot(inst)
+	if i then
+		local m = inst.Slots[i].Character
+		Sparring.Free(m)
+		Combat.Free(m)
+		m:Destroy()
+		inst.Slots[i] = nil
+	end
+end
+
+local function close(inst)
+	if inst.Closed then
+		return
+	end
+	inst.Closed = true
+	MM.RemoveCpu(inst)
+	instances[inst.Id] = nil
+	if byIndex[inst.Index] == inst then
+		byIndex[inst.Index] = nil
+	end
+	inst.Folder:Destroy()
+end
+
+local function enter(inst, player, slot, fighter)
+	inst.Slots[slot] = player
+	playerInst[player] = inst
+	player:SetAttribute("MatchId", inst.Id)
+	player:SetAttribute("MatchX", inst.OriginX)
+	player:SetAttribute("Slot", slot)
+	player:SetAttribute("Fighter", fighter)
+	local m = Rig.Spawn(player, slot, fighter, inst.OriginX, inst.Id)
+	Combat.Setup(m)
+	Security.Mover.Watch(m)
+	if hooks.Spawned then
+		hooks.Spawned(player, inst, slot, m)
+	end
+	net:FireClient(player, "Entered", slot)
+end
+
+-- take a player out of their instance (the instance closes when no player is left in it)
+local function unseat(player)
+	local inst = playerInst[player]
+	playerInst[player] = nil
+	if not inst then
+		return
+	end
+	local slot = slotOf(inst, player)
+	if inst.Owner == player then
+		MM.RemoveCpu(inst) -- a private match is over when its player leaves
+	end
+	if slot then
+		inst.Slots[slot] = nil
+	end
+	if player.Character then
+		Security.Mover.Forget(player.Character)
+		player.Character:Destroy()
+	end
+	player.Character = nil
+	if humans(inst) == 0 then
+		close(inst)
+	end
+end
+
+local function unqueue(player)
+	for i = #queue, 1, -1 do
+		if queue[i].player == player then
+			table.remove(queue, i)
+		end
+	end
+end
+
+function MM.Leave(player)
+	unqueue(player)
+	unseat(player)
+	player:SetAttribute("Slot", 0)
+	player:SetAttribute("MatchId", 0)
+	player:SetAttribute("MatchX", 0)
+end
+
+-- an online instance with room: one waiting player first (they get paired), then any with a free slot
+local function openOnline(except)
+	local best
+	for _, inst in pairs(instances) do
+		if inst.Kind == "online" and inst ~= except and freeSlot(inst) and humans(inst) > 0 then
+			if not best or inst.Id < best.Id then
+				best = inst
+			end
+		end
+	end
+	return best
+end
+
+function MM.Online(player, fighter)
+	local cur = playerInst[player]
+	if cur and cur.Kind == "online" then
+		local slot = slotOf(cur, player)
+		if slot then -- already in: swap fighter in place
+			enter(cur, player, slot, fighter)
+			return cur
+		end
+	end
+	MM.Leave(player)
+	local inst = openOnline() or create("online")
+	if not inst then
+		table.insert(queue, { player = player, fighter = fighter })
+		player:SetAttribute("Fighter", fighter)
+		net:FireClient(player, "Queued", #queue)
+		return nil
+	end
+	enter(inst, player, freeSlot(inst), fighter)
+	return inst
+end
+
+function MM.Private(player, fighter, kind)
+	MM.Leave(player)
+	local inst = create(kind, player)
+	if not inst then
+		net:FireClient(player, "Busy")
+		return nil
+	end
+	enter(inst, player, 1, fighter)
+	return inst
+end
+
+-- a CPU fighter in the instance's free slot: the opponent the player chose, or another fighter at random.
+-- level = a difficulty (VS CPU / arcade: full match rules); nil = a TRAINING partner (no rounds)
+function MM.AddCpu(inst, owner, mine, level, opponent)
+	local slot = freeSlot(inst)
+	if not slot then
+		return nil
+	end
+	local n = opponent
+	if not (type(n) == "number" and DuelConfig.Roster[n]) then
+		n = math.random(1, #DuelConfig.Roster - 1)
+		if n >= mine then
+			n += 1
+		end
+	end
+	local m = Rig.SpawnPartner(slot, n, inst.OriginX, inst.Id)
+	Combat.Setup(m)
+	inst.Slots[slot] = { Partner = true, Character = m, Owner = owner, Cpu = level ~= nil }
+	Sparring.SetMode(m, "fight") -- a real opponent that moves, attacks and blocks
+	if level then
+		Sparring.SetLevel(m, level)
+		m:SetAttribute("Cpu", true)
+	end
+	return m
+end
+
+function MM.Cpu(inst)
+	local i = inst and cpuSlot(inst)
+	return i and inst.Slots[i].Character or nil
+end
+
+function MM.Of(player)
+	return playerInst[player]
+end
+
+function MM.OfModel(model)
+	local id = model and model:GetAttribute("MatchId")
+	return id and instances[id] or nil
+end
+
+function MM.SlotOf(player)
+	local inst = playerInst[player]
+	return inst and slotOf(inst, player) or nil
+end
+
+function MM.Count()
+	local n = 0
+	for _ in pairs(instances) do
+		n += 1
+	end
+	return n
+end
+
+function MM.All()
+	return instances
+end
+
+function MM.ResetPair(inst)
+	for i = 1, 2 do
+		local m = bodyIn(inst, i)
+		if m then
+			resetBody(inst, m, i)
+		end
+	end
+end
+
+-- ===== Combat asks about one body at a time =====
+MM.Combat = {
+	Opponent = function(model)
+		local inst = MM.OfModel(model)
+		if not inst then
+			return nil
+		end
+		for i = 1, 2 do
+			local m = bodyIn(inst, i)
+			if m and m ~= model then
+				return m
+			end
+		end
+		return nil
+	end,
+	PlayerOf = function(model)
+		local inst = MM.OfModel(model)
+		if not inst then
+			return nil
+		end
+		for i = 1, 2 do
+			local o = inst.Slots[i]
+			if o and not o.Partner and o.Character == model then
+				return o
+			end
+		end
+		return nil
+	end,
+	Training = function(model)
+		local inst = MM.OfModel(model)
+		return inst ~= nil and isTraining(inst)
+	end,
+	CanAct = function(model)
+		local inst = MM.OfModel(model)
+		return inst ~= nil and inst.Match:CanAct()
+	end,
+	Ko = function(loser, winner)
+		local inst = MM.OfModel(loser)
+		if not inst or inst.Match:OnKo(loser, winner) then
+			return -- a match round: the match controller takes it from here
+		end
+		task.delay(DuelConfig.Combat.KoTime, function()
+			if inst.Closed then
+				return
+			end
+			for i = 1, 2 do
+				local m = bodyIn(inst, i)
+				if m and (m == loser or m == winner) then
+					resetBody(inst, m, i)
+				end
+			end
+		end)
+	end,
+}
+
+-- ===== every Heartbeat =====
+local function keepHonest(inst)
+	for slot = 1, 2 do
+		local m = bodyIn(inst, slot)
+		local r = m and m:FindFirstChild("HumanoidRootPart")
+		if r then
+			local pos = r.Position
+			local lx = pos.X - inst.OriginX
+			if pos.Y < A.KillY then
+				r.CFrame = CFrame.new(inst.OriginX + A.Spawns[slot], A.FloorY + DuelConfig.RootHeight(), 0)
+				r.AssemblyLinearVelocity = Vector3.zero
+				Security.Mover.Trust(m)
+			elseif math.abs(pos.Z) > 0.5 or math.abs(lx) > A.HalfWidth + 0.5 then
+				r.CFrame = CFrame.new(inst.OriginX + math.clamp(lx, -A.HalfWidth, A.HalfWidth), pos.Y, 0)
+				Security.Mover.Trust(m)
+			end
+		end
+	end
+end
+
+-- two online players each waiting alone: the newer one joins the older one's instance
+local function pairLonely()
+	local lonely = {}
+	for _, inst in pairs(instances) do
+		if inst.Kind == "online" and humans(inst) == 1 and not cpuSlot(inst) and inst.Match:Phase() == "none" then
+			table.insert(lonely, inst)
+		end
+	end
+	if #lonely < 2 then
+		return
+	end
+	table.sort(lonely, function(a, b)
+		return a.Id < b.Id
+	end)
+	for i = 2, #lonely, 2 do
+		local host, guest = lonely[i - 1], lonely[i]
+		local p = guest.Slots[1] or guest.Slots[2]
+		local fighter = p:GetAttribute("Fighter") or 1
+		unseat(p)
+		enter(host, p, freeSlot(host), fighter)
+	end
+end
+
+local function fillQueue()
+	while #queue > 0 do
+		local q = queue[1]
+		if not q.player.Parent then
+			table.remove(queue, 1)
+		else
+			local inst = openOnline() or create("online")
+			if not inst then
+				return
+			end
+			table.remove(queue, 1)
+			enter(inst, q.player, freeSlot(inst), q.fighter)
+		end
+	end
+end
+
+function MM.Step(dt)
+	for _, inst in pairs(instances) do
+		inst.Match:Step()
+		local ci = cpuSlot(inst)
+		if ci then
+			local m = inst.Slots[ci].Character
+			if inst.Match:CanAct() then
+				Sparring.Step(m, bodyIn(inst, 3 - ci), dt)
+			else
+				local hum = m:FindFirstChildOfClass("Humanoid")
+				if hum then
+					hum:Move(Vector3.zero, false)
+				end
+			end
+		end
+		keepHonest(inst)
+	end
+	Security.Mover.Step(dt)
+	pairLonely()
+	fillQueue()
+end
+
+function MM.Init(remote, h)
+	net, hooks = remote, h or {}
+	root = workspace:FindFirstChild("DuelMatches") or Instance.new("Folder")
+	root.Name = "DuelMatches"
+	root.Parent = workspace
+end
+
+return MM
 ]==],
 ["Profile"] = [==[--[[
 	PROFILE  (ServerScriptService.Duels.Profile)   coins, record and cosmetics, saved per player
@@ -4001,10 +4354,11 @@ return Profile
 	Every fighter gets the same invisible body, whatever their Roblox avatar: one root part and a Humanoid,
 	so jump height, speed and foot position are identical for everyone. The client draws the pixel sprite.
 
-	Rig.Spawn(player, slot, fighter) -> model   (slot 1 stands left facing right, slot 2 right facing left;
-	fighter = DuelConfig.Roster index, which drawing the clients show)
-	Rig.SpawnPartner(slot, fighter) -> model    the server-run TRAINING partner
-	Rig.Reset(model, slot)                      back on its mark
+	Rig.Spawn(player, slot, fighter, ox) -> model   (slot 1 stands left facing right, slot 2 right facing left;
+	fighter = DuelConfig.Roster index, which drawing the clients show; ox = the match instance's origin X,
+	kept on the body as attribute OriginX; id = its MatchId attribute)
+	Rig.SpawnPartner(slot, fighter, ox) -> model    the server-run CPU fighter
+	Rig.Reset(model, slot)                          back on its mark
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local PhysicsService = game:GetService("PhysicsService")
@@ -4021,9 +4375,10 @@ function Rig.Init()
 	end)
 end
 
-local function build(name, slot, fighter)
+local function build(name, slot, fighter, ox, id)
 	local M = DuelConfig.Move
-	local x = DuelConfig.Arena.Spawns[slot] or 0
+	ox = ox or 0
+	local x = ox + (DuelConfig.Arena.Spawns[slot] or 0)
 	local model = Instance.new("Model")
 	model.Name = name
 	local root = Instance.new("Part")
@@ -4057,14 +4412,16 @@ local function build(name, slot, fighter)
 	model:SetAttribute("Slot", slot)
 	model:SetAttribute("FighterId", fighter or 1)
 	model:SetAttribute("Face", slot == 2 and -1 or 1)
+	model:SetAttribute("OriginX", ox)
+	model:SetAttribute("MatchId", id or 0)
 	return model, root
 end
 
-function Rig.Spawn(player, slot, fighter)
+function Rig.Spawn(player, slot, fighter, ox, id)
 	if player.Character then
 		player.Character:Destroy()
 	end
-	local model, root = build(player.Name, slot, fighter)
+	local model, root = build(player.Name, slot, fighter, ox, id)
 	model:SetAttribute("UserId", player.UserId)
 	model.Parent = workspace
 	player.Character = model
@@ -4075,8 +4432,8 @@ function Rig.Spawn(player, slot, fighter)
 end
 
 -- the TRAINING partner: the same body, run by the server
-function Rig.SpawnPartner(slot, fighter)
-	local model, root = build("Sparring Partner", slot, fighter)
+function Rig.SpawnPartner(slot, fighter, ox, id)
+	local model, root = build("Sparring Partner", slot, fighter, ox, id)
 	model:SetAttribute("UserId", 0)
 	model:SetAttribute("Partner", true)
 	model.Parent = workspace
@@ -4090,7 +4447,7 @@ end
 function Rig.Reset(model, slot)
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if root then
-		root.CFrame = CFrame.new(DuelConfig.Arena.Spawns[slot] or 0, DuelConfig.Arena.FloorY + DuelConfig.RootHeight(), 0)
+		root.CFrame = CFrame.new((model:GetAttribute("OriginX") or 0) + (DuelConfig.Arena.Spawns[slot] or 0), DuelConfig.Arena.FloorY + DuelConfig.RootHeight(), 0)
 		root.AssemblyLinearVelocity = Vector3.zero
 	end
 	model:SetAttribute("Face", slot == 2 and -1 or 1)
@@ -4234,6 +4591,166 @@ function SafeStore:Save(userId, record, release)
 end
 
 return SafeStore
+]==],
+["Security"] = [==[--[[
+	SECURITY  (ServerScriptService.Duels.Security)   what the server checks before it believes a client
+	SERVER AUTHORITY (who decides what):
+	  The server decides: hits, damage, knockback strength, health, meter, cooldowns, rounds, results, coins,
+	  purchases, what is equipped, which match a player is in and which fighter they are. Clients only ask.
+	  The client decides: its own body's movement (it owns the physics of its root part so walking has no
+	  lag). The server keeps that honest: on the plane, inside the walls, never below the stage, and never
+	  faster than Security MaxSpeed (a faster move puts the body back where it was).
+	  Clients never send amounts, positions, damage, health or prices.
+	Every message passes Security.Allow (a per-player token bucket per message group) before its handler runs,
+	and each handler checks its own arguments with the Validate helpers: right type, finite, whole where it
+	must be, in range, one of a known set, strings short.
+
+	Security.Allow(player, msg) -> bool     Security.Forget(player)     Security.Dropped(player) -> count
+	Security.Group(msg) -> "Combat" | "Menu" | "Default"
+	Validate.Int(v, lo, hi)  Validate.Num(v, lo, hi)  Validate.Str(v, max)  Validate.OneOf(v, set)  Validate.Dir(v)
+	Security.Mover: Watch(model) Forget(model) Trust(model) Step(dt)   the speed check on player-moved bodies
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+
+local Security = {}
+local S = DuelConfig.Security
+
+local GROUPS = {
+	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Block = "Combat", Dodge = "Combat",
+	Pick = "Menu", Train = "Menu", VsCpu = "Menu", Arcade = "Menu", ArcadeNext = "Menu", Tutorial = "Menu",
+	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu",
+	TutorialDone = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu",
+}
+
+function Security.Group(msg)
+	return GROUPS[msg] or "Default"
+end
+
+local buckets = {} -- [player] = { [group] = { Tokens, At } }
+local dropped = {}
+
+function Security.Allow(player, msg)
+	if type(msg) ~= "string" or #msg > 32 then
+		return false
+	end
+	local g = Security.Group(msg)
+	local rate = S.Rates[g] or S.Rates.Default
+	local pb = buckets[player]
+	if not pb then
+		pb = {}
+		buckets[player] = pb
+	end
+	local now = os.clock()
+	local b = pb[g]
+	if not b then
+		b = { Tokens = rate[2], At = now }
+		pb[g] = b
+	end
+	b.Tokens = math.min(rate[2], b.Tokens + (now - b.At) * rate[1])
+	b.At = now
+	if b.Tokens < 1 then
+		dropped[player] = (dropped[player] or 0) + 1
+		return false
+	end
+	b.Tokens -= 1
+	return true
+end
+
+function Security.Dropped(player)
+	return dropped[player] or 0
+end
+
+function Security.Forget(player)
+	buckets[player] = nil
+	dropped[player] = nil
+end
+
+-- argument checks: each returns the value when it is good, otherwise nil
+local Validate = {}
+Security.Validate = Validate
+
+local function finite(v)
+	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
+end
+
+function Validate.Num(v, lo, hi)
+	if not finite(v) or (lo and v < lo) or (hi and v > hi) then
+		return nil
+	end
+	return v
+end
+
+function Validate.Int(v, lo, hi)
+	if not Validate.Num(v, lo, hi) or v ~= math.floor(v) then
+		return nil
+	end
+	return v
+end
+
+function Validate.Str(v, max)
+	if type(v) ~= "string" or #v > (max or S.MaxStringLength) then
+		return nil
+	end
+	return v
+end
+
+function Validate.OneOf(v, set)
+	if type(v) == "string" and #v <= S.MaxStringLength and set[v] ~= nil then
+		return v
+	end
+	return nil
+end
+
+function Validate.Dir(v)
+	return (v == 1 or v == -1) and v or nil
+end
+
+function Validate.Fighter(v)
+	return Validate.Int(v, 1, #DuelConfig.Roster)
+end
+
+-- MOVER: bodies a player's machine moves. Each step the server compares the root's X with where it was;
+-- a jump faster than MaxSpeed (plus Slack) puts it back. Trust(model) after the server itself moves a body.
+local Mover = {}
+Security.Mover = Mover
+local watched = {} -- [model] = { X, Y }
+Mover.Flags = 0
+
+function Mover.Watch(model)
+	watched[model] = false
+end
+
+function Mover.Forget(model)
+	watched[model] = nil
+end
+
+function Mover.Trust(model)
+	if watched[model] ~= nil then
+		watched[model] = false
+	end
+end
+
+function Mover.Step(dt)
+	local limit = S.MaxSpeed * math.max(dt or 0, 1 / 60) + S.Slack
+	for model, last in pairs(watched) do
+		local root = model.Parent and model:FindFirstChild("HumanoidRootPart")
+		if not root then
+			watched[model] = nil
+		else
+			local pos = root.Position
+			if last and math.abs(pos.X - last.X) > limit then
+				Mover.Flags += 1
+				root.CFrame = CFrame.new(last.X, last.Y, 0)
+				root.AssemblyLinearVelocity = Vector3.zero
+			else
+				watched[model] = { X = pos.X, Y = pos.Y }
+			end
+		end
+	end
+end
+
+return Security
 ]==],
 ["Settings"] = [==[--[[
 	SETTINGS  (ServerScriptService.Duels.Settings)   per-player settings that persist between sessions
@@ -4684,7 +5201,7 @@ end
 -- exactly the screen area a flat picture at z = 0 would: its pixels line up with the fighters' at any pan
 local function place(L, view)
 	local k = (view.Distance - L.Z) / view.Distance -- z < 0 is further away
-	local cx = view.CenterX + (L.Left + L.W * P / 2 - view.CenterX) * k
+	local cx = view.CenterX + ((view.OriginX or 0) + L.Left + L.W * P / 2 - view.CenterX) * k -- our stage's X
 	local cy = view.CenterY + ((L.Top - L.H * P / 2) - view.CenterY) * k
 	L.Part.Size = Vector3.new(L.W * P * k, L.H * P * k, 0.05)
 	L.Part.CFrame = CFrame.new(cx, cy, L.Z)
@@ -4882,6 +5399,7 @@ return ArenaView
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 
 local CameraRig = {}
 local Cam, A, P = DuelConfig.Camera, DuelConfig.Arena, DuelConfig.Pixel
@@ -4931,7 +5449,10 @@ function CameraRig.View()
 end
 
 -- aim at the middle of the fighters; the pan eases there (it moves in whole art pixels)
+-- x1, x2 are world positions; the rig works relative to our match instance's stage (MatchLink.OriginX)
 function CameraRig.Follow(x1, x2, dt)
+	local ox = MatchLink.OriginX()
+	x1, x2 = x1 and x1 - ox, x2 and x2 - ox
 	if x1 and x2 then
 		aim = (x1 + x2) / 2
 	elseif x1 or x2 then
@@ -4976,8 +5497,10 @@ function CameraRig.Apply(offset)
 		x = v.CenterX + snap(math.clamp(x, lo, hi) - v.CenterX, v.Step, 0)
 		x = math.clamp(x, lo, hi) == x and x or v.CenterX
 	end
-	cam.CFrame = CFrame.new(Vector3.new(x, y, v.Distance), Vector3.new(x, y, 0))
-	CameraRig.Last = { Height = v.Height, Distance = v.Distance, CenterX = x, CenterY = y, Scale = v.Scale, Step = v.Step }
+	-- our stage sits at OriginX along X; the view is worked out around 0 and moved there
+	local ox = MatchLink.OriginX()
+	cam.CFrame = CFrame.new(Vector3.new(x + ox, y, v.Distance), Vector3.new(x + ox, y, 0))
+	CameraRig.Last = { Height = v.Height, Distance = v.Distance, CenterX = x + ox, CenterY = y, Scale = v.Scale, Step = v.Step, OriginX = ox }
 	return CameraRig.Last
 end
 
@@ -5483,7 +6006,7 @@ return CharacterSelect
 	In the centre: the round timer, round pips for both players and a pause button.
 	Combo counters pop up on the attacker's side (hits + total damage, milestone callouts) and fade after.
 	Every key shown comes from the player's own bindings (Input.Label).
-	Match data (timer, rounds) comes from workspace attributes the server's match controller sets:
+	Match data (timer, rounds) comes from our match instance's attributes (MatchLink) the server's match controller sets:
 	  DuelRoundEnd (server time the round ends, 0 = no clock), DuelRound, DuelWins1, DuelWins2, DuelRoundsToWin.
 	Portrait art: DuelConfig.Art.Portraits (tools/duel_portraits.py: four faces per fighter, from the fighter's
 	own idle and hurt drawings, with sweat, scratches, bruises and a bleeding cut painted on as it gets worse)
@@ -5495,6 +6018,7 @@ return CharacterSelect
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
@@ -5509,12 +6033,7 @@ local STATES = { "STEADY", "STRAINED", "HURT", "CRITICAL" }
 local MILESTONES = { [5] = "NICE!", [10] = "GREAT!", [15] = "AMAZING!", [20] = "UNSTOPPABLE!" }
 
 local function bodyIn(slot)
-	for _, m in ipairs(workspace:GetChildren()) do
-		if m:IsA("Model") and m:GetAttribute("Fighter") and m:GetAttribute("Slot") == slot then
-			return m
-		end
-	end
-	return nil
+	return MatchLink.Fighter(slot) -- only bodies in our own match instance
 end
 CombatHud.BodyIn = bodyIn
 
@@ -5942,7 +6461,7 @@ function CombatHud.Step(now, dt)
 	end
 	-- match clock and rounds (set by the server's match controller)
 	if timer then
-		local roundEnd = workspace:GetAttribute("DuelRoundEnd") or 0
+		local roundEnd = MatchLink.Get("DuelRoundEnd") or 0
 		if roundEnd > 0 then
 			local left = math.max(0, math.ceil(roundEnd - tnow))
 			timer.Text = tostring(left)
@@ -5951,9 +6470,9 @@ function CombatHud.Step(now, dt)
 			timer.Text = partner and "--" or "--"
 			timer.TextColor3 = C.Paper
 		end
-		local need = workspace:GetAttribute("DuelRoundsToWin") or 2
+		local need = MatchLink.Get("DuelRoundsToWin") or 2
 		for slot = 1, 2 do
-			local wins = workspace:GetAttribute("DuelWins" .. slot) or 0
+			local wins = MatchLink.Get("DuelWins" .. slot) or 0
 			for i, p in ipairs(pips[slot]) do
 				p.Visible = i <= need
 				p.BackgroundColor3 = i <= wins and C.Gold or C.Coal
@@ -5982,6 +6501,7 @@ return CombatHud
 local RS = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 
 local DuelMusic = { Track = nil, Volume = 0.5 }
 local sounds = {}
@@ -6020,7 +6540,7 @@ function DuelMusic.Want(screen)
 	if screen ~= "Game" then
 		return "Menu"
 	end
-	if workspace:GetAttribute("DuelPhase") == "over" then
+	if MatchLink.Get("DuelPhase") == "over" then
 		return "Victory"
 	end
 	return "Battle"
@@ -6475,6 +6995,7 @@ return FighterView
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
@@ -6911,7 +7432,7 @@ function Fx.Step(now, dt, views)
 	local folder = workspace:FindFirstChild("DuelShots")
 	if folder then
 		for _, shot in ipairs(folder:GetChildren()) do
-			if not shotGuis[shot] then
+			if not shotGuis[shot] and MatchLink.Mine(shot) then
 				UISound.Play("Shot")
 				local bb = Instance.new("BillboardGui")
 				bb.Size = UDim2.new(1.6, 0, 1.6, 0)
@@ -6933,10 +7454,13 @@ function Fx.Step(now, dt, views)
 				bb.Parent = shot
 				shotGuis[shot] = { Gui = bb, Color = col }
 			end
-			if math.random() < 0.6 then
-				Fx.Spark(shot.Position, shotGuis[shot].Color, 1, 3)
+			local g = shotGuis[shot] -- shots of other matches on the server are not ours to draw
+			if g then
+				if math.random() < 0.6 then
+					Fx.Spark(shot.Position, g.Color, 1, 3)
+				end
+				g.Gui.Frame.Rotation = now * 360
 			end
-			shotGuis[shot].Gui.Frame.Rotation = now * 360
 		end
 	end
 	for shot in pairs(shotGuis) do
@@ -7291,6 +7815,7 @@ local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 
 local player = Players.LocalPlayer
 local M = DuelConfig.Move
@@ -7323,24 +7848,43 @@ if cam then
 	end)
 end
 
--- sprites for every fighter in the arena (ours and the opponent's)
+-- sprites for the fighters in OUR match instance (ours and the opponent's); other matches on the server
+-- are far away along X and never drawn here
 local views = {}
 local function track(model)
-	if model:IsA("Model") and model:GetAttribute("Fighter") and not views[model] then
+	if model:IsA("Model") and model:GetAttribute("Fighter") and not views[model] and MatchLink.Mine(model) then
 		views[model] = FighterView.new(model)
+	end
+end
+local function untrack(model)
+	if views[model] then
+		views[model]:Destroy()
+		views[model] = nil
 	end
 end
 workspace.ChildAdded:Connect(function(c)
 	task.defer(track, c)
 end)
-workspace.ChildRemoved:Connect(function(c)
-	if views[c] then
-		views[c]:Destroy()
-		views[c] = nil
-	end
-end)
+workspace.ChildRemoved:Connect(untrack)
 for _, c in ipairs(workspace:GetChildren()) do
 	track(c)
+end
+-- our match changed (or a body arrived before we knew our match): look again
+local seenMatch, nextScan = nil, 0
+local function syncViews(now)
+	local id = MatchLink.Id()
+	if id == seenMatch and now < nextScan then
+		return
+	end
+	seenMatch, nextScan = id, now + 0.5
+	for model in pairs(views) do
+		if not (model.Parent and MatchLink.Mine(model)) then
+			untrack(model)
+		end
+	end
+	for _, c in ipairs(workspace:GetChildren()) do
+		track(c)
+	end
 end
 
 local function opponentOf(model)
@@ -7624,6 +8168,7 @@ RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, fu
 	CombatHud.Step(now, dt)
 	TouchControls.Step(player.Character, now)
 	lastView = now
+	syncViews(now)
 	-- menus pan the camera slowly (the arena layers slide in parallax); in a fight, hits shake it
 	-- follow the fighters (the camera pans only when the stage is wider than the screen)
 	local xs = {}
@@ -7837,6 +8382,81 @@ end
 
 return MainMenu
 ]==],
+["MatchLink"] = [==[--[[
+	MATCH LINK  (StarterPlayerScripts.Duels.MatchLink)   which match instance this machine is in
+	The server runs many matches side by side (MatchManager); ours is player attribute MatchId (0 = none) and
+	its state is the attributes of workspace.DuelMatches.<id> (DuelPhase, DuelRound, DuelWins1, ...). Its stage
+	sits at MatchX on the X axis: the camera, the arena art and the fighters are drawn relative to it.
+
+	MatchLink.Id() -> id   MatchLink.OriginX() -> studs   MatchLink.Folder() -> folder | nil
+	MatchLink.Get(name, default) -> our match's attribute   MatchLink.Mine(instance) -> bool (body or shot)
+	MatchLink.Fighters() -> { models in our match }   MatchLink.Fighter(slot) -> model | nil
+]]
+local Players = game:GetService("Players")
+
+local MatchLink = {}
+
+local function me()
+	return Players.LocalPlayer
+end
+
+function MatchLink.Id()
+	local p = me()
+	return p and p:GetAttribute("MatchId") or 0
+end
+
+function MatchLink.OriginX()
+	local p = me()
+	return p and p:GetAttribute("MatchX") or 0
+end
+
+function MatchLink.Folder()
+	local id = MatchLink.Id()
+	if id == 0 then
+		return nil
+	end
+	local root = workspace:FindFirstChild("DuelMatches")
+	return root and root:FindFirstChild(tostring(id)) or nil
+end
+
+function MatchLink.Get(name, default)
+	local f = MatchLink.Folder()
+	local v = f and f:GetAttribute(name)
+	if v == nil then
+		return default
+	end
+	return v
+end
+
+function MatchLink.Mine(inst)
+	local id = MatchLink.Id()
+	return id ~= 0 and inst:GetAttribute("MatchId") == id
+end
+
+function MatchLink.Fighters()
+	local out = {}
+	if MatchLink.Id() == 0 then
+		return out
+	end
+	for _, m in ipairs(workspace:GetChildren()) do
+		if m:IsA("Model") and m:GetAttribute("Fighter") and MatchLink.Mine(m) then
+			table.insert(out, m)
+		end
+	end
+	return out
+end
+
+function MatchLink.Fighter(slot)
+	for _, m in ipairs(MatchLink.Fighters()) do
+		if m:GetAttribute("Slot") == slot then
+			return m
+		end
+	end
+	return nil
+end
+
+return MatchLink
+]==],
 ["MatchScreens"] = [==[--[[
 	MATCH SCREENS  (StarterPlayerScripts.Duels.MatchScreens)   the match's cinematic moments, over the fight
 	All driven by the server's match attributes (see server Match), so both players see the same beats:
@@ -7853,6 +8473,7 @@ return MainMenu
 local RS = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
@@ -7864,22 +8485,9 @@ local ui = {}
 local router, net
 local shownMatch, skipVs = -1, false
 
-local function wsa(k, d)
-	local v = workspace:GetAttribute(k)
-	if v == nil then
-		return d
-	end
-	return v
-end
-
-local function bodyIn(slot)
-	for _, m in ipairs(workspace:GetChildren()) do
-		if m:IsA("Model") and m:GetAttribute("Fighter") and m:GetAttribute("Slot") == slot then
-			return m
-		end
-	end
-	return nil
-end
+-- our match instance's attributes (DuelPhase, DuelRound, ...) and bodies
+local wsa = MatchLink.Get
+local bodyIn = MatchLink.Fighter
 
 function MatchScreens.Locked()
 	local p = wsa("DuelPhase", "none")
@@ -8155,7 +8763,8 @@ return MatchScreens
 	             (RESUME, RESET POSITIONS / CPU MODE / CPU LEVEL in training, CONTROLS, QUIT TO MENU)
 	Screens change behind a pixel wipe (bars sweep across, the screen swaps under them, they sweep off).
 	While a menu is up the camera pans slowly so the arena layers slide past each other (parallax).
-	The server decides who fights: the client only sends Net "Pick" n / "Leave" and follows "Queued" / "Entered".
+	The server decides who fights: the client only sends Net "Pick" n / "Leave" and follows "Queued" / "Entered"
+	("Busy": no free match instance; "DataWarning": the profile did not load, nothing will be saved).
 
 	Menu.Init(net)   Menu.Go(name, arg)   Menu.CameraOffset(now) -> Vector3 (Main.client feeds it to CameraRig)
 ]]
@@ -8164,6 +8773,7 @@ local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local CombatHud = require(script.Parent:WaitForChild("CombatHud"))
@@ -8446,13 +9056,13 @@ function Menu.Go(name, arg)
 	end)
 end
 
-function Menu.Toast(msg)
+function Menu.Toast(msg, seconds)
 	toast.Text = msg
 	toast.Visible = true
 	if toastHide then
 		task.cancel(toastHide)
 	end
-	toastHide = task.delay(2, function()
+	toastHide = task.delay(seconds or 2, function()
 		toast.Visible = false
 		toastHide = nil
 	end)
@@ -8493,8 +9103,8 @@ function Menu.Pause(on, quiet)
 	Menu.Paused = on and true or false
 	if Menu.PauseVeil then
 		local training = false
-		for _, m in ipairs(workspace:GetChildren()) do
-			if m:IsA("Model") and m:GetAttribute("Partner") and not m:GetAttribute("Cpu") then
+		for _, m in ipairs(MatchLink.Fighters()) do
+			if m:GetAttribute("Partner") and not m:GetAttribute("Cpu") then
 				training = true
 			end
 		end
@@ -8573,8 +9183,24 @@ function Menu.Init(remote)
 			ShopScreen.Apply(a)
 		elseif msg == "Coins" and type(a) == "number" and a > 0 then
 			Menu.Toast("+" .. a .. " COINS")
+		elseif msg == "Busy" then -- every match instance on this server is in use
+			Menu.Toast("ALL ARENAS ARE IN USE - TRY AGAIN IN A MOMENT")
+			if Menu.Current == "Game" or Menu.Current == "Waiting" then
+				Menu.Go("Main")
+			end
+		elseif msg == "DataWarning" and type(a) == "string" then
+			Menu.Toast(a, 10)
 		end
 	end)
+	-- the warning may have come before we listened: the attribute stays
+	local me = game:GetService("Players").LocalPlayer
+	local function dataCheck()
+		if me:GetAttribute("DataLoaded") == false then
+			Menu.Toast("DATA NOT LOADED: PROGRESS WILL NOT SAVE THIS SESSION", 10)
+		end
+	end
+	me:GetAttributeChangedSignal("DataLoaded"):Connect(dataCheck)
+	dataCheck()
 	net:FireServer("GetProfile")
 	UIS.InputBegan:Connect(function(io, processed)
 		if processed then
@@ -9874,6 +10500,7 @@ return TouchControls
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Input = require(script.Parent:WaitForChild("Input"))
@@ -9895,8 +10522,8 @@ local function myBody()
 end
 
 local function dummy()
-	for _, m in ipairs(workspace:GetChildren()) do
-		if m:IsA("Model") and m:GetAttribute("Partner") then
+	for _, m in ipairs(MatchLink.Fighters()) do
+		if m:GetAttribute("Partner") then
 			return m
 		end
 	end
@@ -10509,11 +11136,20 @@ local ok, err = run(sfolder, "Main", sscripts["Main.server"], "Script")
 check(ok, "server script loads" .. (ok and "" or ": " .. tostring(err)))
 E.__STEP(0.5)
 errors("server boot")
-local arena = E.workspace:FindFirstChild("DuelArena")
-check(arena and arena:FindFirstChild("Floor") and arena:FindFirstChild("WallL") and arena:FindFirstChild("WallR"), "stage colliders built")
-check(arena and math.abs(arena.Floor.Position.Y + arena.Floor.Size.Y / 2 - DuelConfig.Arena.FloorY) < 1e-6, "floor top is at FloorY")
-local wallFace = arena.WallR.Position.X - arena.WallR.Size.X / 2
-check(math.abs(wallFace - (DuelConfig.Arena.HalfWidth + 1)) < 1e-6, "right wall stops a fighter centre at HalfWidth")
+local matchesRoot = E.workspace:FindFirstChild("DuelMatches")
+check(matchesRoot and #matchesRoot:GetChildren() == 0, "no match instances until someone plays")
+-- a player's match instance folder and its attributes (DuelPhase, DuelRound, ...)
+local function mfolder(p)
+	return matchesRoot:FindFirstChild(tostring(p:GetAttribute("MatchId") or 0))
+end
+local mattrPlayer -- whose match mattr reads (p1 once players exist)
+local function mattr(k)
+	local f = mattrPlayer and mfolder(mattrPlayer)
+	return f and f:GetAttribute(k)
+end
+-- tests move bodies by hand: the server's speed check (Security.Mover) is relaxed, and tested on its own
+local realMaxSpeed = DuelConfig.Security.MaxSpeed
+DuelConfig.Security.MaxSpeed = 1e9
 check(E.workspace:FindFirstChild("Baseplate") == nil, "template baseplate removed")
 check(E.workspace.Gravity == DuelConfig.Move.Gravity, "duel gravity set")
 check(E.__service("Players").CharacterAutoLoads == false, "Roblox avatars are not spawned")
@@ -10537,6 +11173,7 @@ local function addPlayer(name, id)
 	return p
 end
 local p1 = addPlayer("Kai", 1)
+mattrPlayer = p1
 local p2 = addPlayer("Ren", 2)
 local p3 = addPlayer("Watcher", 3)
 check(p1:GetAttribute("Slot") == 0 and p2:GetAttribute("Slot") == 0 and p1.Character == nil, "players arrive on the home screen with no body")
@@ -10555,10 +11192,21 @@ check(p1.Character == nil and p1:GetAttribute("Slot") == 0, "bad picks are refus
 send(p1, "Pick", 1)
 send(p2, "Pick", 4)
 send(p3, "Pick", 3)
-check(p1:GetAttribute("Slot") == 1 and p2:GetAttribute("Slot") == 2 and p3:GetAttribute("Slot") == 0, "two fighters take slots 1 and 2, the third queues")
+check(p1:GetAttribute("Slot") == 1 and p2:GetAttribute("Slot") == 2, "two online players are paired: slots 1 and 2")
+check(p1:GetAttribute("MatchId") == p2:GetAttribute("MatchId") and p1:GetAttribute("MatchId") > 0, "the pair share one match instance")
+check(p3:GetAttribute("Slot") == 1 and p3:GetAttribute("MatchId") ~= p1:GetAttribute("MatchId"), "the third gets a match instance of their own and waits there")
+local arena = mfolder(p1) and mfolder(p1):FindFirstChild("DuelArena")
+check(arena and arena:FindFirstChild("Floor") and arena:FindFirstChild("WallL") and arena:FindFirstChild("WallR"), "stage colliders built")
+check(arena and math.abs(arena.Floor.Position.Y + arena.Floor.Size.Y / 2 - DuelConfig.Arena.FloorY) < 1e-6, "floor top is at FloorY")
+local wallFace = arena.WallR.Position.X - arena.WallR.Size.X / 2
+check(math.abs(wallFace - (DuelConfig.Arena.HalfWidth + 1)) < 1e-6, "right wall stops a fighter centre at HalfWidth")
+local ox3 = p3:GetAttribute("MatchX")
+check(ox3 == DuelConfig.Matches.Spacing and math.abs(p3.Character.HumanoidRootPart.Position.X - (ox3 + DuelConfig.Arena.Spawns[1])) < 1e-6, "the second instance's stage sits Spacing studs along")
+local a3 = mfolder(p3).DuelArena
+check(math.abs(a3.WallR.Position.X - a3.WallR.Size.X / 2 - (ox3 + DuelConfig.Arena.HalfWidth + 1)) < 1e-6, "and has its own walls")
 local c1, c2 = p1.Character, p2.Character
 check(c1 and c1:GetAttribute("FighterId") == 1 and c2:GetAttribute("FighterId") == 4, "bodies carry the picked fighter")
-check(p3.Character == nil and p3:GetAttribute("Fighter") == 3, "the queued player has no body yet but keeps their pick")
+check(c1:GetAttribute("MatchId") == p1:GetAttribute("MatchId") and c1:GetAttribute("OriginX") == 0, "bodies carry their match instance")
 check(c1 and c1:GetAttribute("Fighter") and c1.PrimaryPart and c1:FindFirstChildOfClass("Humanoid"), "fighter body has a root and a Humanoid")
 local r1 = c1.HumanoidRootPart
 check(math.abs(r1.Position.X - DuelConfig.Arena.Spawns[1]) < 1e-6 and r1.Position.Z == 0, "slot 1 spawns on its mark on the 2D plane")
@@ -10585,10 +11233,13 @@ E.__STEP(0.5)
 send(p1, "Pick", 1)
 c1 = p1.Character
 r1 = c1.HumanoidRootPart
--- a fighter leaves: the queued player steps in as the fighter they picked
+-- a fighter leaves: the two players now waiting alone are put together
+local oldId3 = p3:GetAttribute("MatchId")
 Players.PlayerRemoving:Fire(p2)
 E.__STEP(0.2)
-check(p3:GetAttribute("Slot") == 2 and p3.Character ~= nil and p3.Character:GetAttribute("FighterId") == 3, "queued player takes the free slot")
+check(p3:GetAttribute("Slot") == 2 and p3.Character ~= nil and p3.Character:GetAttribute("FighterId") == 3, "the waiting player is paired into the free slot")
+check(p3:GetAttribute("MatchId") == p1:GetAttribute("MatchId") and matchesRoot:FindFirstChild(tostring(oldId3)) == nil, "their empty instance closes")
+check(math.abs(p3.Character.HumanoidRootPart.Position.X - DuelConfig.Arena.Spawns[2]) < 1e-6, "they stand on slot 2's mark of the shared stage")
 errors("server")
 
 -- MOTION RULES
@@ -11166,9 +11817,17 @@ check(p1:GetAttribute("Slot") == 1 and partnerModel ~= nil and partnerModel:GetA
 check(partnerModel and partnerModel:GetAttribute("FighterId") ~= 2 and partnerModel:GetAttribute("Health") == DuelConfig.Combat.MaxHealth, "partner is another fighter at full health")
 E.__STEP(1.5)
 check(math.abs(partnerModel.HumanoidRootPart.Position.X - DuelConfig.Arena.Spawns[2]) > 0 or partnerModel:GetAttribute("Action") ~= nil, "partner is alive (moves / acts)")
+check(partnerModel:GetAttribute("MatchId") == p1:GetAttribute("MatchId") and mfolder(p1):GetAttribute("Kind") == "training", "training is a private match instance")
 local p4 = addPlayer("Mika", 4)
 send(p4, "Pick", 6)
-check(p4:GetAttribute("Slot") == 2 and partnerModel.Parent == nil, "a real player takes the partner's place")
+check(p4:GetAttribute("MatchId") ~= p1:GetAttribute("MatchId") and partnerModel.Parent ~= nil, "someone going online meanwhile never walks into your practice")
+local trainingFolder = mfolder(p1)
+send(p4, "Leave")
+E.__STEP(0.5)
+send(p1, "Pick", 2)
+send(p4, "Pick", 6)
+check(partnerModel.Parent == nil and trainingFolder.Parent == nil, "going online ends your practice: its instance closes")
+check(p1:GetAttribute("Slot") == 1 and p4:GetAttribute("Slot") == 2 and p4:GetAttribute("MatchId") == p1:GetAttribute("MatchId"), "two players online are paired")
 local c4 = p4.Character
 r1, c1 = p1.Character.HumanoidRootPart, p1.Character
 local r4 = c4.HumanoidRootPart
@@ -11180,11 +11839,11 @@ local CB = DuelConfig.Combat
 local MV = DuelConfig.Moves
 local RD = DuelConfig.Rounds
 -- two real players: a MATCH starts (versus screen, ROUND 1, FIGHT!) and nobody acts until it says so
-check(E.workspace:GetAttribute("DuelPhase") == "intro" and E.workspace:GetAttribute("DuelRound") == 1, "a new pairing starts a match: intro, round 1")
+check(mattr("DuelPhase") == "intro" and mattr("DuelRound") == 1, "a new pairing starts a match: intro, round 1")
 send(p1, "Attack", 1)
 check((c1:GetAttribute("Action") or "") == "", "no attacks during the intro")
 E.__STEP(RD.VersusTime + RD.IntroTime)
-check(E.workspace:GetAttribute("DuelPhase") == "fight" and (E.workspace:GetAttribute("DuelRoundEnd") or 0) > DuelConfig.Now(), "FIGHT: the round clock runs")
+check(mattr("DuelPhase") == "fight" and (mattr("DuelRoundEnd") or 0) > DuelConfig.Now(), "FIGHT: the round clock runs")
 local function settleCombat()
 	E.__STEP(0.9)
 end
@@ -11329,9 +11988,9 @@ check(c1:GetAttribute("Action") == "victory", "the winner celebrates")
 E.__STEP(CB.KoTime)
 check(c4:GetAttribute("Health") == CB.MaxHealth and c1:GetAttribute("Health") == CB.MaxHealth and (c4:GetAttribute("Action") or "") == "", "both are set back up after the KO")
 check(math.abs(r4.Position.X - DuelConfig.Arena.Spawns[2]) < 1e-6 and math.abs(r1.Position.X - DuelConfig.Arena.Spawns[1]) < 1e-6, "back on their marks")
-check(E.workspace:GetAttribute("DuelWins1") == 1 and E.workspace:GetAttribute("DuelRound") == 2 and E.workspace:GetAttribute("DuelPhase") == "intro", "the K.O. wins round 1 for P1; round 2 starts")
+check(mattr("DuelWins1") == 1 and mattr("DuelRound") == 2 and mattr("DuelPhase") == "intro", "the K.O. wins round 1 for P1; round 2 starts")
 E.__STEP(RD.IntroTime + 0.1)
-check(E.workspace:GetAttribute("DuelPhase") == "fight", "round 2: FIGHT")
+check(mattr("DuelPhase") == "fight", "round 2: FIGHT")
 -- settings are saved (only what is valid)
 local Settings = env.require(sfolder.Settings)
 local clean = Settings.Clean({ Keys = { Light = "H", Jump = "bad key!", Nope = "X" }, Sfx = 7, Music = 0.2 })
@@ -11472,7 +12131,7 @@ check(r1.AssemblyLinearVelocity.X > 1, "server knockback moves our own body")
 local MatchScreens = env.require(cfolder.MatchScreens)
 local ms = hud.Match
 local function wsa(k)
-	return E.workspace:GetAttribute(k)
+	return mattr(k)
 end
 local function toFight()
 	for _ = 1, 300 do
@@ -11675,6 +12334,165 @@ E.__STEP(0.6)
 check(not Tutorial.Active and not hud.Tutorial.Visible, "leaving stops the tutorial")
 check(DuelMusic.Track == "Menu", "menus: the menu theme")
 errors("combat client")
+
+-- MATCH INSTANCES (master plan phase 1.1): many matches on one server, each with its own stage and rounds
+local MM = env.require(sfolder.MatchManager)
+local Sec = env.require(sfolder.Security)
+local MatchLinkC = env.require(cfolder.MatchLink)
+local many = {}
+do
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	check(MM.Count() == 0, "every instance closed when its players left")
+	for i = 1, 8 do
+		many[i] = addPlayer("Many" .. i, 800 + i)
+	end
+	E.__STEP(0.5)
+	send(many[1], "Pick", 1)
+	send(many[2], "Pick", 2)
+	send(many[3], "VsCpu", 3, "Hard", 4)
+	send(many[4], "Arcade", 5)
+	send(many[5], "Train", 6, 7)
+	send(many[6], "Tutorial", 8)
+	check(MM.Count() == 5, "five match instances run side by side (online, VS CPU, arcade, training, tutorial)")
+	local seenX, distinct = {}, true
+	for i = 2, 6 do
+		local x = many[i]:GetAttribute("MatchX")
+		if seenX[x] then
+			distinct = false
+		end
+		seenX[x] = true
+	end
+	check(distinct and many[1]:GetAttribute("MatchId") == many[2]:GetAttribute("MatchId"), "each has its own stage; the online pair share one")
+	local kinds = {}
+	for i, k in ipairs({ "online", "online", "cpu", "arcade", "training", "tutorial" }) do
+		kinds[i] = mfolder(many[i]):GetAttribute("Kind") == k
+	end
+	check(kinds[1] and kinds[3] and kinds[4] and kinds[5] and kinds[6], "instance kinds")
+	local st3 = mfolder(many[3]).DuelArena
+	check(st3 and math.abs(st3.Floor.Position.X - many[3]:GetAttribute("MatchX")) < 1e-6, "a private instance builds its own stage at its origin")
+	E.__STEP(RD.VersusTime + RD.IntroTime + 0.5)
+	check(mfolder(many[1]):GetAttribute("DuelPhase") == "fight" and mfolder(many[3]):GetAttribute("DuelPhase") == "fight" and mfolder(many[5]):GetAttribute("DuelPhase") == "training", "each instance runs its own rounds")
+	-- a hit in one match never lands in another, even from the same spot on its own stage
+	local a, b = many[1].Character, many[2].Character
+	local o1, o3 = many[1]:GetAttribute("MatchX"), many[3]:GetAttribute("MatchX")
+	local cpu3 = MM.Cpu(MM.Of(many[3]))
+	local function put(m, x)
+		m.HumanoidRootPart.CFrame = E.CFrame.new(x, DuelConfig.RootHeight(), 0)
+		m.HumanoidRootPart.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
+	end
+	cpu3:SetAttribute("CpuMode", "stand")
+	env.require(sfolder.Sparring).SetMode(cpu3, "stand")
+	put(a, o1)
+	put(b, o1 + 2)
+	put(many[3].Character, o3 + 20) -- far from its CPU
+	put(cpu3, o1 + 2 - o1 + o3) -- the same local spot as b, in another instance
+	local hb, h3 = b:GetAttribute("Health"), cpu3:GetAttribute("Health")
+	send(many[1], "Attack", 1)
+	E.__STEP(0.4)
+	check(b:GetAttribute("Health") < hb and cpu3:GetAttribute("Health") == h3, "a hit lands only in its own match")
+	-- what a machine draws: only the bodies of its own match
+	check(#MatchLinkC.Fighters() == 0 and p1:GetAttribute("MatchId") == 0, "outside a match: no bodies are ours (11 are in play elsewhere)")
+	send(p1, "VsCpu", 2, "Easy")
+	local mine = MatchLinkC.Fighters()
+	check(#mine == 2 and mine[1]:GetAttribute("MatchId") == p1:GetAttribute("MatchId") and mine[2]:GetAttribute("MatchId") == p1:GetAttribute("MatchId"), "in a match: exactly its two bodies")
+	E.__STEP(0.1)
+	check(math.abs(cam.CFrame.Position.X - p1:GetAttribute("MatchX")) < DuelConfig.Arena.HalfWidth, "the camera looks at our own stage")
+	-- leaving a private instance closes it (stage and CPU gone)
+	local f3 = mfolder(many[3])
+	send(many[3], "Leave")
+	check(f3.Parent == nil and cpu3.Parent == nil, "leaving a private match closes its instance")
+	-- an online player whose opponent leaves stays, waiting for the next
+	send(many[2], "Leave")
+	check(many[1]:GetAttribute("Slot") == 1 and mfolder(many[1]) ~= nil and mfolder(many[1]):GetAttribute("DuelPhase") == "none", "the one left behind waits in their instance")
+	-- the cap: no room left -> a private mode is refused, an online player queues and gets in when room frees
+	local oldMax = DuelConfig.Matches.Max
+	DuelConfig.Matches.Max = MM.Count()
+	E.__STEP(0.5)
+	send(many[7], "VsCpu", 1)
+	check(many[7]:GetAttribute("MatchId") == 0 and many[7].Character == nil, "every instance in use: a private match is refused (Busy)")
+	send(many[2], "Pick", 4) -- the free online slot is still there
+	check(many[2]:GetAttribute("MatchId") == many[1]:GetAttribute("MatchId"), "an online slot with room is still joined")
+	E.__STEP(0.5)
+	send(many[7], "Pick", 1)
+	check(many[7]:GetAttribute("Slot") == 0 and many[7]:GetAttribute("Fighter") == 1, "no room online: the player queues with their pick")
+	send(many[4], "Leave")
+	E.__STEP(0.1)
+	check(many[7]:GetAttribute("Slot") == 1 and many[7]:GetAttribute("MatchId") > 0, "room frees: the queue gets in")
+	DuelConfig.Matches.Max = oldMax
+	errors("match instances")
+end
+
+-- SECURITY (master plan phase 1.3)
+do
+	-- rate limits: a flood is cut down to the burst allowance
+	local d0 = Sec.Dropped(many[1])
+	for _ = 1, 200 do
+		Net.OnServerEvent:Fire(many[1], "Block", false)
+	end
+	local dropped = Sec.Dropped(many[1]) - d0
+	check(dropped >= 200 - DuelConfig.Security.Rates.Combat[2] - 2, "a message flood is dropped past the burst (" .. dropped .. " of 200)")
+	E.__STEP(3)
+	local okAfter = Sec.Allow(many[1], "Attack")
+	check(okAfter, "the allowance refills")
+	-- bad arguments are refused, never crash a handler
+	local hp = many[1].Character:GetAttribute("Health")
+	for _, args in ipairs({
+		{ "Attack", 0 / 0 }, { "Attack", math.huge }, { "Special", 1.5, 1 }, { "Special", 0 / 0, 1 }, { "Dodge", -math.huge },
+		{ "Pick", 0 / 0 }, { "Pick", math.huge }, { "Buy", string.rep("x", 500) }, { "Equip", {} }, { "SaveSettings", "nope" },
+		{ "VsCpu", 1, string.rep("H", 999) }, { "PartnerMode", 5 }, { "Block", "yes" }, { (string.rep("A", 99)) }, { 42 },
+	}) do
+		Net.OnServerEvent:Fire(many[1], table.unpack(args))
+	end
+	E.__STEP(0.5)
+	check(many[1].Character and many[1].Character:GetAttribute("Health") == hp, "NaN, infinity, wrong types and huge strings are refused")
+	errors("bad arguments")
+	check(Sec.Validate.Int(3, 1, 5) == 3 and Sec.Validate.Int(3.5, 1, 5) == nil and Sec.Validate.Num(0 / 0) == nil and Sec.Validate.Str(string.rep("x", 41)) == nil and Sec.Validate.Dir(-1) == -1, "Validate helpers")
+	-- the speed check: a body its owner teleports is put back; walking is fine
+	DuelConfig.Security.MaxSpeed = realMaxSpeed
+	local r = many[1].Character.HumanoidRootPart
+	E.__STEP(0.2)
+	local x0, flags = r.Position.X, Sec.Mover.Flags
+	r.CFrame = E.CFrame.new(x0 + 15, r.Position.Y, 0)
+	E.__STEP(1 / 30)
+	check(math.abs(r.Position.X - x0) < 0.5 and Sec.Mover.Flags == flags + 1, "a teleporting body is put back")
+	for _ = 1, 20 do
+		r.CFrame = E.CFrame.new(r.Position.X + 0.4, r.Position.Y, 0) -- 12 studs/s, walking
+		E.__STEP(1 / 30)
+	end
+	check(Sec.Mover.Flags == flags + 1 and r.Position.X > x0 + 7, "walking speed is never flagged")
+	DuelConfig.Security.MaxSpeed = 1e9
+	-- the tutorial reward: only for a tutorial really played (time in it and hits on the dummy)
+	local pt = many[8]
+	local ProfileM = env.require(sfolder.Profile)
+	local t0 = ProfileM.Get(pt).Coins
+	send(pt, "TutorialDone")
+	check(ProfileM.Get(pt).Coins == t0, "TutorialDone outside the tutorial pays nothing")
+	send(pt, "Tutorial", 2)
+	E.__STEP(0.3)
+	send(pt, "TutorialDone")
+	check(ProfileM.Get(pt).Coins == t0, "skipping straight to the end pays nothing")
+	local dummyT = MM.Cpu(MM.Of(pt))
+	local hits = 0
+	for _ = 1, 30 do
+		put = put or nil
+		local ox = pt:GetAttribute("MatchX")
+		pt.Character.HumanoidRootPart.CFrame = E.CFrame.new(ox, DuelConfig.RootHeight(), 0)
+		dummyT.HumanoidRootPart.CFrame = E.CFrame.new(ox + 2, DuelConfig.RootHeight(), 0)
+		local before = dummyT:GetAttribute("Health")
+		send(pt, "Attack", 1)
+		E.__STEP(0.6)
+		if (dummyT:GetAttribute("Health") or 0) < (before or 0) then
+			hits += 1
+		end
+	end
+	E.__STEP(DuelConfig.Security.TutorialMinSeconds)
+	send(pt, "TutorialDone")
+	check(hits >= DuelConfig.Security.TutorialMinHits and ProfileM.Get(pt).Coins == t0 + DuelConfig.Shop.Rewards.Tutorial, "a tutorial really played pays its reward (" .. hits .. " hits)")
+	errors("security")
+end
 
 -- DATA SAFETY (master plan phase 1.2): session-locked saves, a failed load never overwrites, old profiles migrate
 do

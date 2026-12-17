@@ -1,0 +1,159 @@
+--[[
+	SECURITY  (ServerScriptService.Duels.Security)   what the server checks before it believes a client
+	SERVER AUTHORITY (who decides what):
+	  The server decides: hits, damage, knockback strength, health, meter, cooldowns, rounds, results, coins,
+	  purchases, what is equipped, which match a player is in and which fighter they are. Clients only ask.
+	  The client decides: its own body's movement (it owns the physics of its root part so walking has no
+	  lag). The server keeps that honest: on the plane, inside the walls, never below the stage, and never
+	  faster than Security MaxSpeed (a faster move puts the body back where it was).
+	  Clients never send amounts, positions, damage, health or prices.
+	Every message passes Security.Allow (a per-player token bucket per message group) before its handler runs,
+	and each handler checks its own arguments with the Validate helpers: right type, finite, whole where it
+	must be, in range, one of a known set, strings short.
+
+	Security.Allow(player, msg) -> bool     Security.Forget(player)     Security.Dropped(player) -> count
+	Security.Group(msg) -> "Combat" | "Menu" | "Default"
+	Validate.Int(v, lo, hi)  Validate.Num(v, lo, hi)  Validate.Str(v, max)  Validate.OneOf(v, set)  Validate.Dir(v)
+	Security.Mover: Watch(model) Forget(model) Trust(model) Step(dt)   the speed check on player-moved bodies
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+
+local Security = {}
+local S = DuelConfig.Security
+
+local GROUPS = {
+	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Block = "Combat", Dodge = "Combat",
+	Pick = "Menu", Train = "Menu", VsCpu = "Menu", Arcade = "Menu", ArcadeNext = "Menu", Tutorial = "Menu",
+	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu",
+	TutorialDone = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu",
+}
+
+function Security.Group(msg)
+	return GROUPS[msg] or "Default"
+end
+
+local buckets = {} -- [player] = { [group] = { Tokens, At } }
+local dropped = {}
+
+function Security.Allow(player, msg)
+	if type(msg) ~= "string" or #msg > 32 then
+		return false
+	end
+	local g = Security.Group(msg)
+	local rate = S.Rates[g] or S.Rates.Default
+	local pb = buckets[player]
+	if not pb then
+		pb = {}
+		buckets[player] = pb
+	end
+	local now = os.clock()
+	local b = pb[g]
+	if not b then
+		b = { Tokens = rate[2], At = now }
+		pb[g] = b
+	end
+	b.Tokens = math.min(rate[2], b.Tokens + (now - b.At) * rate[1])
+	b.At = now
+	if b.Tokens < 1 then
+		dropped[player] = (dropped[player] or 0) + 1
+		return false
+	end
+	b.Tokens -= 1
+	return true
+end
+
+function Security.Dropped(player)
+	return dropped[player] or 0
+end
+
+function Security.Forget(player)
+	buckets[player] = nil
+	dropped[player] = nil
+end
+
+-- argument checks: each returns the value when it is good, otherwise nil
+local Validate = {}
+Security.Validate = Validate
+
+local function finite(v)
+	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
+end
+
+function Validate.Num(v, lo, hi)
+	if not finite(v) or (lo and v < lo) or (hi and v > hi) then
+		return nil
+	end
+	return v
+end
+
+function Validate.Int(v, lo, hi)
+	if not Validate.Num(v, lo, hi) or v ~= math.floor(v) then
+		return nil
+	end
+	return v
+end
+
+function Validate.Str(v, max)
+	if type(v) ~= "string" or #v > (max or S.MaxStringLength) then
+		return nil
+	end
+	return v
+end
+
+function Validate.OneOf(v, set)
+	if type(v) == "string" and #v <= S.MaxStringLength and set[v] ~= nil then
+		return v
+	end
+	return nil
+end
+
+function Validate.Dir(v)
+	return (v == 1 or v == -1) and v or nil
+end
+
+function Validate.Fighter(v)
+	return Validate.Int(v, 1, #DuelConfig.Roster)
+end
+
+-- MOVER: bodies a player's machine moves. Each step the server compares the root's X with where it was;
+-- a jump faster than MaxSpeed (plus Slack) puts it back. Trust(model) after the server itself moves a body.
+local Mover = {}
+Security.Mover = Mover
+local watched = {} -- [model] = { X, Y }
+Mover.Flags = 0
+
+function Mover.Watch(model)
+	watched[model] = false
+end
+
+function Mover.Forget(model)
+	watched[model] = nil
+end
+
+function Mover.Trust(model)
+	if watched[model] ~= nil then
+		watched[model] = false
+	end
+end
+
+function Mover.Step(dt)
+	local limit = S.MaxSpeed * math.max(dt or 0, 1 / 60) + S.Slack
+	for model, last in pairs(watched) do
+		local root = model.Parent and model:FindFirstChild("HumanoidRootPart")
+		if not root then
+			watched[model] = nil
+		else
+			local pos = root.Position
+			if last and math.abs(pos.X - last.X) > limit then
+				Mover.Flags += 1
+				root.CFrame = CFrame.new(last.X, last.Y, 0)
+				root.AssemblyLinearVelocity = Vector3.zero
+			else
+				watched[model] = { X = pos.X, Y = pos.Y }
+			end
+		end
+	end
+end
+
+return Security

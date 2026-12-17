@@ -368,6 +368,27 @@ DuelConfig.Rounds = {
 
 DuelConfig.PickCooldown = 0.4 -- seconds between fighter picks a player may send
 
+-- Many matches on one server: each match instance (online pair, VS CPU, arcade, training, tutorial) gets its
+-- own invisible stage, Spacing studs along X from the last, so up to Max run side by side.
+DuelConfig.Matches = { Max = 20, Spacing = 500 }
+
+-- Server checks on what clients send (Duels.Security)
+DuelConfig.Security = {
+	-- messages per second (refill) and burst, per player; extra messages are dropped
+	Rates = {
+		Combat = { 30, 60 }, -- Attack, Heavy, Special, Ultimate, Block, Dodge
+		Menu = { 4, 10 }, -- picks, modes, shop, settings, rematch
+		Default = { 10, 20 },
+	},
+	MaxStringLength = 40,
+	-- a body its owner moves faster than this (studs/s, plus Slack studs per step) is put back where it was
+	MaxSpeed = 70,
+	Slack = 2,
+	-- the tutorial pays only after this long in it with this many hits landed on the dummy
+	TutorialMinSeconds = 45,
+	TutorialMinHits = 8,
+}
+
 DuelConfig.LandTime = 0.1 -- how long the landing squat holds (DuelSheet's "land" animation)
 
 return DuelConfig

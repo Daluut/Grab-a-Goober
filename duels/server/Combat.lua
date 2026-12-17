@@ -21,10 +21,11 @@
 	  Combo, ComboAt, ComboDamage         the attacker's current combo: hits, when the last landed, total damage
 	  Cd1, Cd2                            when the specials are ready again (DuelConfig.Now() time)
 	Knockback goes to the victim's own machine (Net "Knock", vx, vy, stun); player-less bodies are pushed here.
-	Projectiles are parts in workspace.DuelShots with attributes Color, Face, Radius.
+	Projectiles are parts in workspace.DuelShots with attributes Color, Face, Radius, MatchId.
 
-	Combat.Init(net, hooks)  hooks: Opponent(model), PlayerOf(model), Ko(loser, winner), Training() -> bool,
-	  CanAct() -> bool (the match allows fighting now)
+	Combat.Init(net, hooks)  hooks: Opponent(model), PlayerOf(model), Ko(loser, winner), Training(model) -> bool,
+	  CanAct(model) -> bool (that fighter's match allows fighting now). Every hook is asked about one body,
+	  so one Combat serves every match instance on the server.
 	Combat.Setup(model, keepMeter)  Combat.Free(model)  Combat.Busy(model)  Combat.Push(model)  Combat.Step(dt)
 	Combat.Attack(model, face)  Combat.Heavy(model, face)  Combat.Special(model, slot, face)  Combat.Ultimate(model, face)
 	Combat.Block(model, on)  Combat.Dodge(model, dir)
@@ -69,7 +70,7 @@ local function rootOf(model)
 end
 
 local function addMeter(model, n)
-	if hooks.Training() then
+	if hooks.Training(model) then
 		n *= 3
 	end
 	model:SetAttribute("Meter", math.clamp((model:GetAttribute("Meter") or 0) + n, 0, C.MeterMax))
@@ -142,6 +143,9 @@ end
 -- one blow lands (or is blocked). info: Damage, Knock, KnockUp, HitStun, Unblockable, Meter
 local function land(attacker, victim, face, info)
 	local now = os.clock()
+	if hooks.OnHit then
+		hooks.OnHit(attacker, victim, info)
+	end
 	local vs, as = st(victim), st(attacker)
 	vs.Quiet, as.Quiet = now, now
 	local hp = victim:GetAttribute("Health") or C.MaxHealth
@@ -263,6 +267,7 @@ local function fireShot(attacker, face, token, m)
 	p:SetAttribute("Color", r and r.Accent or Color3.new(1, 1, 1))
 	p:SetAttribute("Face", face)
 	p:SetAttribute("Radius", m.Shot.Radius)
+	p:SetAttribute("MatchId", attacker:GetAttribute("MatchId") or 0)
 	p.Parent = shotFolder
 	table.insert(shots, { Part = p, Owner = attacker, Face = face, M = m, Dist = 0 })
 end
@@ -274,7 +279,7 @@ local function stepShots(dt)
 		local step = sh.M.Shot.Speed * dt
 		sh.Dist += step
 		local x = p.Position.X + sh.Face * step
-		local done = sh.Dist >= sh.M.Shot.Range or math.abs(x) > DuelConfig.Arena.HalfWidth + 2 or not sh.Owner.Parent
+		local done = sh.Dist >= sh.M.Shot.Range or math.abs(x - (sh.Owner:GetAttribute("OriginX") or 0)) > DuelConfig.Arena.HalfWidth + 2 or not sh.Owner.Parent
 		if not done then
 			p.CFrame = CFrame.new(x, p.Position.Y, 0)
 			local victim = hooks.Opponent(sh.Owner)
@@ -329,7 +334,7 @@ local function use(model, name, face)
 		return false
 	end
 	local m = Moves.Get(name)
-	if not m or not alive(model) or not hooks.CanAct() then
+	if not m or not alive(model) or not hooks.CanAct(model) then
 		return false
 	end
 	local s = st(model)
@@ -409,7 +414,7 @@ function Combat.Block(model, on)
 		end
 		return true
 	end
-	if Combat.Busy(model) or model:GetAttribute("Action") == "block" or not hooks.CanAct() then
+	if Combat.Busy(model) or model:GetAttribute("Action") == "block" or not hooks.CanAct(model) then
 		return false
 	end
 	local opp = hooks.Opponent(model)
@@ -425,7 +430,7 @@ function Combat.Dodge(model, dir)
 	end
 	local s = st(model)
 	local now = os.clock()
-	if Combat.Busy(model) or now < s.NextDodge or not hooks.CanAct() then
+	if Combat.Busy(model) or now < s.NextDodge or not hooks.CanAct(model) then
 		return false
 	end
 	local D = C.Dodge
@@ -441,11 +446,11 @@ end
 function Combat.Step(dt)
 	stepShots(dt or 1 / 60)
 	local now = os.clock()
-	local training = hooks.Training()
 	for model, s in pairs(state) do
 		if not model.Parent then
 			state[model] = nil
 		else
+			local training = hooks.Training(model)
 			local a = model:GetAttribute("Action")
 			if (a == "attack" or a == "dodge" or a == "hurt") and now >= s.Busy then
 				setAction(model, "")

@@ -8,7 +8,7 @@
 	In the centre: the round timer, round pips for both players and a pause button.
 	Combo counters pop up on the attacker's side (hits + total damage, milestone callouts) and fade after.
 	Every key shown comes from the player's own bindings (Input.Label).
-	Match data (timer, rounds) comes from workspace attributes the server's match controller sets:
+	Match data (timer, rounds) comes from our match instance's attributes (MatchLink) the server's match controller sets:
 	  DuelRoundEnd (server time the round ends, 0 = no clock), DuelRound, DuelWins1, DuelWins2, DuelRoundsToWin.
 	Portrait art: DuelConfig.Art.Portraits (tools/duel_portraits.py: four faces per fighter, from the fighter's
 	own idle and hurt drawings, with sweat, scratches, bruises and a bleeding cut painted on as it gets worse)
@@ -20,6 +20,7 @@
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
@@ -34,12 +35,7 @@ local STATES = { "STEADY", "STRAINED", "HURT", "CRITICAL" }
 local MILESTONES = { [5] = "NICE!", [10] = "GREAT!", [15] = "AMAZING!", [20] = "UNSTOPPABLE!" }
 
 local function bodyIn(slot)
-	for _, m in ipairs(workspace:GetChildren()) do
-		if m:IsA("Model") and m:GetAttribute("Fighter") and m:GetAttribute("Slot") == slot then
-			return m
-		end
-	end
-	return nil
+	return MatchLink.Fighter(slot) -- only bodies in our own match instance
 end
 CombatHud.BodyIn = bodyIn
 
@@ -467,7 +463,7 @@ function CombatHud.Step(now, dt)
 	end
 	-- match clock and rounds (set by the server's match controller)
 	if timer then
-		local roundEnd = workspace:GetAttribute("DuelRoundEnd") or 0
+		local roundEnd = MatchLink.Get("DuelRoundEnd") or 0
 		if roundEnd > 0 then
 			local left = math.max(0, math.ceil(roundEnd - tnow))
 			timer.Text = tostring(left)
@@ -476,9 +472,9 @@ function CombatHud.Step(now, dt)
 			timer.Text = partner and "--" or "--"
 			timer.TextColor3 = C.Paper
 		end
-		local need = workspace:GetAttribute("DuelRoundsToWin") or 2
+		local need = MatchLink.Get("DuelRoundsToWin") or 2
 		for slot = 1, 2 do
-			local wins = workspace:GetAttribute("DuelWins" .. slot) or 0
+			local wins = MatchLink.Get("DuelWins" .. slot) or 0
 			for i, p in ipairs(pips[slot]) do
 				p.Visible = i <= need
 				p.BackgroundColor3 = i <= wins and C.Gold or C.Coal

@@ -90,11 +90,20 @@ local ok, err = run(sfolder, "Main", sscripts["Main.server"], "Script")
 check(ok, "server script loads" .. (ok and "" or ": " .. tostring(err)))
 E.__STEP(0.5)
 errors("server boot")
-local arena = E.workspace:FindFirstChild("DuelArena")
-check(arena and arena:FindFirstChild("Floor") and arena:FindFirstChild("WallL") and arena:FindFirstChild("WallR"), "stage colliders built")
-check(arena and math.abs(arena.Floor.Position.Y + arena.Floor.Size.Y / 2 - DuelConfig.Arena.FloorY) < 1e-6, "floor top is at FloorY")
-local wallFace = arena.WallR.Position.X - arena.WallR.Size.X / 2
-check(math.abs(wallFace - (DuelConfig.Arena.HalfWidth + 1)) < 1e-6, "right wall stops a fighter centre at HalfWidth")
+local matchesRoot = E.workspace:FindFirstChild("DuelMatches")
+check(matchesRoot and #matchesRoot:GetChildren() == 0, "no match instances until someone plays")
+-- a player's match instance folder and its attributes (DuelPhase, DuelRound, ...)
+local function mfolder(p)
+	return matchesRoot:FindFirstChild(tostring(p:GetAttribute("MatchId") or 0))
+end
+local mattrPlayer -- whose match mattr reads (p1 once players exist)
+local function mattr(k)
+	local f = mattrPlayer and mfolder(mattrPlayer)
+	return f and f:GetAttribute(k)
+end
+-- tests move bodies by hand: the server's speed check (Security.Mover) is relaxed, and tested on its own
+local realMaxSpeed = DuelConfig.Security.MaxSpeed
+DuelConfig.Security.MaxSpeed = 1e9
 check(E.workspace:FindFirstChild("Baseplate") == nil, "template baseplate removed")
 check(E.workspace.Gravity == DuelConfig.Move.Gravity, "duel gravity set")
 check(E.__service("Players").CharacterAutoLoads == false, "Roblox avatars are not spawned")
@@ -118,6 +127,7 @@ local function addPlayer(name, id)
 	return p
 end
 local p1 = addPlayer("Kai", 1)
+mattrPlayer = p1
 local p2 = addPlayer("Ren", 2)
 local p3 = addPlayer("Watcher", 3)
 check(p1:GetAttribute("Slot") == 0 and p2:GetAttribute("Slot") == 0 and p1.Character == nil, "players arrive on the home screen with no body")
@@ -136,10 +146,21 @@ check(p1.Character == nil and p1:GetAttribute("Slot") == 0, "bad picks are refus
 send(p1, "Pick", 1)
 send(p2, "Pick", 4)
 send(p3, "Pick", 3)
-check(p1:GetAttribute("Slot") == 1 and p2:GetAttribute("Slot") == 2 and p3:GetAttribute("Slot") == 0, "two fighters take slots 1 and 2, the third queues")
+check(p1:GetAttribute("Slot") == 1 and p2:GetAttribute("Slot") == 2, "two online players are paired: slots 1 and 2")
+check(p1:GetAttribute("MatchId") == p2:GetAttribute("MatchId") and p1:GetAttribute("MatchId") > 0, "the pair share one match instance")
+check(p3:GetAttribute("Slot") == 1 and p3:GetAttribute("MatchId") ~= p1:GetAttribute("MatchId"), "the third gets a match instance of their own and waits there")
+local arena = mfolder(p1) and mfolder(p1):FindFirstChild("DuelArena")
+check(arena and arena:FindFirstChild("Floor") and arena:FindFirstChild("WallL") and arena:FindFirstChild("WallR"), "stage colliders built")
+check(arena and math.abs(arena.Floor.Position.Y + arena.Floor.Size.Y / 2 - DuelConfig.Arena.FloorY) < 1e-6, "floor top is at FloorY")
+local wallFace = arena.WallR.Position.X - arena.WallR.Size.X / 2
+check(math.abs(wallFace - (DuelConfig.Arena.HalfWidth + 1)) < 1e-6, "right wall stops a fighter centre at HalfWidth")
+local ox3 = p3:GetAttribute("MatchX")
+check(ox3 == DuelConfig.Matches.Spacing and math.abs(p3.Character.HumanoidRootPart.Position.X - (ox3 + DuelConfig.Arena.Spawns[1])) < 1e-6, "the second instance's stage sits Spacing studs along")
+local a3 = mfolder(p3).DuelArena
+check(math.abs(a3.WallR.Position.X - a3.WallR.Size.X / 2 - (ox3 + DuelConfig.Arena.HalfWidth + 1)) < 1e-6, "and has its own walls")
 local c1, c2 = p1.Character, p2.Character
 check(c1 and c1:GetAttribute("FighterId") == 1 and c2:GetAttribute("FighterId") == 4, "bodies carry the picked fighter")
-check(p3.Character == nil and p3:GetAttribute("Fighter") == 3, "the queued player has no body yet but keeps their pick")
+check(c1:GetAttribute("MatchId") == p1:GetAttribute("MatchId") and c1:GetAttribute("OriginX") == 0, "bodies carry their match instance")
 check(c1 and c1:GetAttribute("Fighter") and c1.PrimaryPart and c1:FindFirstChildOfClass("Humanoid"), "fighter body has a root and a Humanoid")
 local r1 = c1.HumanoidRootPart
 check(math.abs(r1.Position.X - DuelConfig.Arena.Spawns[1]) < 1e-6 and r1.Position.Z == 0, "slot 1 spawns on its mark on the 2D plane")
@@ -166,10 +187,13 @@ E.__STEP(0.5)
 send(p1, "Pick", 1)
 c1 = p1.Character
 r1 = c1.HumanoidRootPart
--- a fighter leaves: the queued player steps in as the fighter they picked
+-- a fighter leaves: the two players now waiting alone are put together
+local oldId3 = p3:GetAttribute("MatchId")
 Players.PlayerRemoving:Fire(p2)
 E.__STEP(0.2)
-check(p3:GetAttribute("Slot") == 2 and p3.Character ~= nil and p3.Character:GetAttribute("FighterId") == 3, "queued player takes the free slot")
+check(p3:GetAttribute("Slot") == 2 and p3.Character ~= nil and p3.Character:GetAttribute("FighterId") == 3, "the waiting player is paired into the free slot")
+check(p3:GetAttribute("MatchId") == p1:GetAttribute("MatchId") and matchesRoot:FindFirstChild(tostring(oldId3)) == nil, "their empty instance closes")
+check(math.abs(p3.Character.HumanoidRootPart.Position.X - DuelConfig.Arena.Spawns[2]) < 1e-6, "they stand on slot 2's mark of the shared stage")
 errors("server")
 
 -- MOTION RULES
@@ -747,9 +771,17 @@ check(p1:GetAttribute("Slot") == 1 and partnerModel ~= nil and partnerModel:GetA
 check(partnerModel and partnerModel:GetAttribute("FighterId") ~= 2 and partnerModel:GetAttribute("Health") == DuelConfig.Combat.MaxHealth, "partner is another fighter at full health")
 E.__STEP(1.5)
 check(math.abs(partnerModel.HumanoidRootPart.Position.X - DuelConfig.Arena.Spawns[2]) > 0 or partnerModel:GetAttribute("Action") ~= nil, "partner is alive (moves / acts)")
+check(partnerModel:GetAttribute("MatchId") == p1:GetAttribute("MatchId") and mfolder(p1):GetAttribute("Kind") == "training", "training is a private match instance")
 local p4 = addPlayer("Mika", 4)
 send(p4, "Pick", 6)
-check(p4:GetAttribute("Slot") == 2 and partnerModel.Parent == nil, "a real player takes the partner's place")
+check(p4:GetAttribute("MatchId") ~= p1:GetAttribute("MatchId") and partnerModel.Parent ~= nil, "someone going online meanwhile never walks into your practice")
+local trainingFolder = mfolder(p1)
+send(p4, "Leave")
+E.__STEP(0.5)
+send(p1, "Pick", 2)
+send(p4, "Pick", 6)
+check(partnerModel.Parent == nil and trainingFolder.Parent == nil, "going online ends your practice: its instance closes")
+check(p1:GetAttribute("Slot") == 1 and p4:GetAttribute("Slot") == 2 and p4:GetAttribute("MatchId") == p1:GetAttribute("MatchId"), "two players online are paired")
 local c4 = p4.Character
 r1, c1 = p1.Character.HumanoidRootPart, p1.Character
 local r4 = c4.HumanoidRootPart
@@ -761,11 +793,11 @@ local CB = DuelConfig.Combat
 local MV = DuelConfig.Moves
 local RD = DuelConfig.Rounds
 -- two real players: a MATCH starts (versus screen, ROUND 1, FIGHT!) and nobody acts until it says so
-check(E.workspace:GetAttribute("DuelPhase") == "intro" and E.workspace:GetAttribute("DuelRound") == 1, "a new pairing starts a match: intro, round 1")
+check(mattr("DuelPhase") == "intro" and mattr("DuelRound") == 1, "a new pairing starts a match: intro, round 1")
 send(p1, "Attack", 1)
 check((c1:GetAttribute("Action") or "") == "", "no attacks during the intro")
 E.__STEP(RD.VersusTime + RD.IntroTime)
-check(E.workspace:GetAttribute("DuelPhase") == "fight" and (E.workspace:GetAttribute("DuelRoundEnd") or 0) > DuelConfig.Now(), "FIGHT: the round clock runs")
+check(mattr("DuelPhase") == "fight" and (mattr("DuelRoundEnd") or 0) > DuelConfig.Now(), "FIGHT: the round clock runs")
 local function settleCombat()
 	E.__STEP(0.9)
 end
@@ -910,9 +942,9 @@ check(c1:GetAttribute("Action") == "victory", "the winner celebrates")
 E.__STEP(CB.KoTime)
 check(c4:GetAttribute("Health") == CB.MaxHealth and c1:GetAttribute("Health") == CB.MaxHealth and (c4:GetAttribute("Action") or "") == "", "both are set back up after the KO")
 check(math.abs(r4.Position.X - DuelConfig.Arena.Spawns[2]) < 1e-6 and math.abs(r1.Position.X - DuelConfig.Arena.Spawns[1]) < 1e-6, "back on their marks")
-check(E.workspace:GetAttribute("DuelWins1") == 1 and E.workspace:GetAttribute("DuelRound") == 2 and E.workspace:GetAttribute("DuelPhase") == "intro", "the K.O. wins round 1 for P1; round 2 starts")
+check(mattr("DuelWins1") == 1 and mattr("DuelRound") == 2 and mattr("DuelPhase") == "intro", "the K.O. wins round 1 for P1; round 2 starts")
 E.__STEP(RD.IntroTime + 0.1)
-check(E.workspace:GetAttribute("DuelPhase") == "fight", "round 2: FIGHT")
+check(mattr("DuelPhase") == "fight", "round 2: FIGHT")
 -- settings are saved (only what is valid)
 local Settings = env.require(sfolder.Settings)
 local clean = Settings.Clean({ Keys = { Light = "H", Jump = "bad key!", Nope = "X" }, Sfx = 7, Music = 0.2 })
@@ -1053,7 +1085,7 @@ check(r1.AssemblyLinearVelocity.X > 1, "server knockback moves our own body")
 local MatchScreens = env.require(cfolder.MatchScreens)
 local ms = hud.Match
 local function wsa(k)
-	return E.workspace:GetAttribute(k)
+	return mattr(k)
 end
 local function toFight()
 	for _ = 1, 300 do
@@ -1256,6 +1288,165 @@ E.__STEP(0.6)
 check(not Tutorial.Active and not hud.Tutorial.Visible, "leaving stops the tutorial")
 check(DuelMusic.Track == "Menu", "menus: the menu theme")
 errors("combat client")
+
+-- MATCH INSTANCES (master plan phase 1.1): many matches on one server, each with its own stage and rounds
+local MM = env.require(sfolder.MatchManager)
+local Sec = env.require(sfolder.Security)
+local MatchLinkC = env.require(cfolder.MatchLink)
+local many = {}
+do
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	check(MM.Count() == 0, "every instance closed when its players left")
+	for i = 1, 8 do
+		many[i] = addPlayer("Many" .. i, 800 + i)
+	end
+	E.__STEP(0.5)
+	send(many[1], "Pick", 1)
+	send(many[2], "Pick", 2)
+	send(many[3], "VsCpu", 3, "Hard", 4)
+	send(many[4], "Arcade", 5)
+	send(many[5], "Train", 6, 7)
+	send(many[6], "Tutorial", 8)
+	check(MM.Count() == 5, "five match instances run side by side (online, VS CPU, arcade, training, tutorial)")
+	local seenX, distinct = {}, true
+	for i = 2, 6 do
+		local x = many[i]:GetAttribute("MatchX")
+		if seenX[x] then
+			distinct = false
+		end
+		seenX[x] = true
+	end
+	check(distinct and many[1]:GetAttribute("MatchId") == many[2]:GetAttribute("MatchId"), "each has its own stage; the online pair share one")
+	local kinds = {}
+	for i, k in ipairs({ "online", "online", "cpu", "arcade", "training", "tutorial" }) do
+		kinds[i] = mfolder(many[i]):GetAttribute("Kind") == k
+	end
+	check(kinds[1] and kinds[3] and kinds[4] and kinds[5] and kinds[6], "instance kinds")
+	local st3 = mfolder(many[3]).DuelArena
+	check(st3 and math.abs(st3.Floor.Position.X - many[3]:GetAttribute("MatchX")) < 1e-6, "a private instance builds its own stage at its origin")
+	E.__STEP(RD.VersusTime + RD.IntroTime + 0.5)
+	check(mfolder(many[1]):GetAttribute("DuelPhase") == "fight" and mfolder(many[3]):GetAttribute("DuelPhase") == "fight" and mfolder(many[5]):GetAttribute("DuelPhase") == "training", "each instance runs its own rounds")
+	-- a hit in one match never lands in another, even from the same spot on its own stage
+	local a, b = many[1].Character, many[2].Character
+	local o1, o3 = many[1]:GetAttribute("MatchX"), many[3]:GetAttribute("MatchX")
+	local cpu3 = MM.Cpu(MM.Of(many[3]))
+	local function put(m, x)
+		m.HumanoidRootPart.CFrame = E.CFrame.new(x, DuelConfig.RootHeight(), 0)
+		m.HumanoidRootPart.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
+	end
+	cpu3:SetAttribute("CpuMode", "stand")
+	env.require(sfolder.Sparring).SetMode(cpu3, "stand")
+	put(a, o1)
+	put(b, o1 + 2)
+	put(many[3].Character, o3 + 20) -- far from its CPU
+	put(cpu3, o1 + 2 - o1 + o3) -- the same local spot as b, in another instance
+	local hb, h3 = b:GetAttribute("Health"), cpu3:GetAttribute("Health")
+	send(many[1], "Attack", 1)
+	E.__STEP(0.4)
+	check(b:GetAttribute("Health") < hb and cpu3:GetAttribute("Health") == h3, "a hit lands only in its own match")
+	-- what a machine draws: only the bodies of its own match
+	check(#MatchLinkC.Fighters() == 0 and p1:GetAttribute("MatchId") == 0, "outside a match: no bodies are ours (11 are in play elsewhere)")
+	send(p1, "VsCpu", 2, "Easy")
+	local mine = MatchLinkC.Fighters()
+	check(#mine == 2 and mine[1]:GetAttribute("MatchId") == p1:GetAttribute("MatchId") and mine[2]:GetAttribute("MatchId") == p1:GetAttribute("MatchId"), "in a match: exactly its two bodies")
+	E.__STEP(0.1)
+	check(math.abs(cam.CFrame.Position.X - p1:GetAttribute("MatchX")) < DuelConfig.Arena.HalfWidth, "the camera looks at our own stage")
+	-- leaving a private instance closes it (stage and CPU gone)
+	local f3 = mfolder(many[3])
+	send(many[3], "Leave")
+	check(f3.Parent == nil and cpu3.Parent == nil, "leaving a private match closes its instance")
+	-- an online player whose opponent leaves stays, waiting for the next
+	send(many[2], "Leave")
+	check(many[1]:GetAttribute("Slot") == 1 and mfolder(many[1]) ~= nil and mfolder(many[1]):GetAttribute("DuelPhase") == "none", "the one left behind waits in their instance")
+	-- the cap: no room left -> a private mode is refused, an online player queues and gets in when room frees
+	local oldMax = DuelConfig.Matches.Max
+	DuelConfig.Matches.Max = MM.Count()
+	E.__STEP(0.5)
+	send(many[7], "VsCpu", 1)
+	check(many[7]:GetAttribute("MatchId") == 0 and many[7].Character == nil, "every instance in use: a private match is refused (Busy)")
+	send(many[2], "Pick", 4) -- the free online slot is still there
+	check(many[2]:GetAttribute("MatchId") == many[1]:GetAttribute("MatchId"), "an online slot with room is still joined")
+	E.__STEP(0.5)
+	send(many[7], "Pick", 1)
+	check(many[7]:GetAttribute("Slot") == 0 and many[7]:GetAttribute("Fighter") == 1, "no room online: the player queues with their pick")
+	send(many[4], "Leave")
+	E.__STEP(0.1)
+	check(many[7]:GetAttribute("Slot") == 1 and many[7]:GetAttribute("MatchId") > 0, "room frees: the queue gets in")
+	DuelConfig.Matches.Max = oldMax
+	errors("match instances")
+end
+
+-- SECURITY (master plan phase 1.3)
+do
+	-- rate limits: a flood is cut down to the burst allowance
+	local d0 = Sec.Dropped(many[1])
+	for _ = 1, 200 do
+		Net.OnServerEvent:Fire(many[1], "Block", false)
+	end
+	local dropped = Sec.Dropped(many[1]) - d0
+	check(dropped >= 200 - DuelConfig.Security.Rates.Combat[2] - 2, "a message flood is dropped past the burst (" .. dropped .. " of 200)")
+	E.__STEP(3)
+	local okAfter = Sec.Allow(many[1], "Attack")
+	check(okAfter, "the allowance refills")
+	-- bad arguments are refused, never crash a handler
+	local hp = many[1].Character:GetAttribute("Health")
+	for _, args in ipairs({
+		{ "Attack", 0 / 0 }, { "Attack", math.huge }, { "Special", 1.5, 1 }, { "Special", 0 / 0, 1 }, { "Dodge", -math.huge },
+		{ "Pick", 0 / 0 }, { "Pick", math.huge }, { "Buy", string.rep("x", 500) }, { "Equip", {} }, { "SaveSettings", "nope" },
+		{ "VsCpu", 1, string.rep("H", 999) }, { "PartnerMode", 5 }, { "Block", "yes" }, { (string.rep("A", 99)) }, { 42 },
+	}) do
+		Net.OnServerEvent:Fire(many[1], table.unpack(args))
+	end
+	E.__STEP(0.5)
+	check(many[1].Character and many[1].Character:GetAttribute("Health") == hp, "NaN, infinity, wrong types and huge strings are refused")
+	errors("bad arguments")
+	check(Sec.Validate.Int(3, 1, 5) == 3 and Sec.Validate.Int(3.5, 1, 5) == nil and Sec.Validate.Num(0 / 0) == nil and Sec.Validate.Str(string.rep("x", 41)) == nil and Sec.Validate.Dir(-1) == -1, "Validate helpers")
+	-- the speed check: a body its owner teleports is put back; walking is fine
+	DuelConfig.Security.MaxSpeed = realMaxSpeed
+	local r = many[1].Character.HumanoidRootPart
+	E.__STEP(0.2)
+	local x0, flags = r.Position.X, Sec.Mover.Flags
+	r.CFrame = E.CFrame.new(x0 + 15, r.Position.Y, 0)
+	E.__STEP(1 / 30)
+	check(math.abs(r.Position.X - x0) < 0.5 and Sec.Mover.Flags == flags + 1, "a teleporting body is put back")
+	for _ = 1, 20 do
+		r.CFrame = E.CFrame.new(r.Position.X + 0.4, r.Position.Y, 0) -- 12 studs/s, walking
+		E.__STEP(1 / 30)
+	end
+	check(Sec.Mover.Flags == flags + 1 and r.Position.X > x0 + 7, "walking speed is never flagged")
+	DuelConfig.Security.MaxSpeed = 1e9
+	-- the tutorial reward: only for a tutorial really played (time in it and hits on the dummy)
+	local pt = many[8]
+	local ProfileM = env.require(sfolder.Profile)
+	local t0 = ProfileM.Get(pt).Coins
+	send(pt, "TutorialDone")
+	check(ProfileM.Get(pt).Coins == t0, "TutorialDone outside the tutorial pays nothing")
+	send(pt, "Tutorial", 2)
+	E.__STEP(0.3)
+	send(pt, "TutorialDone")
+	check(ProfileM.Get(pt).Coins == t0, "skipping straight to the end pays nothing")
+	local dummyT = MM.Cpu(MM.Of(pt))
+	local hits = 0
+	for _ = 1, 30 do
+		put = put or nil
+		local ox = pt:GetAttribute("MatchX")
+		pt.Character.HumanoidRootPart.CFrame = E.CFrame.new(ox, DuelConfig.RootHeight(), 0)
+		dummyT.HumanoidRootPart.CFrame = E.CFrame.new(ox + 2, DuelConfig.RootHeight(), 0)
+		local before = dummyT:GetAttribute("Health")
+		send(pt, "Attack", 1)
+		E.__STEP(0.6)
+		if (dummyT:GetAttribute("Health") or 0) < (before or 0) then
+			hits += 1
+		end
+	end
+	E.__STEP(DuelConfig.Security.TutorialMinSeconds)
+	send(pt, "TutorialDone")
+	check(hits >= DuelConfig.Security.TutorialMinHits and ProfileM.Get(pt).Coins == t0 + DuelConfig.Shop.Rewards.Tutorial, "a tutorial really played pays its reward (" .. hits .. " hits)")
+	errors("security")
+end
 
 -- DATA SAFETY (master plan phase 1.2): session-locked saves, a failed load never overwrites, old profiles migrate
 do

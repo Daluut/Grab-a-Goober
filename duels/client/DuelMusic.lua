@@ -11,6 +11,7 @@
 local RS = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 
 local DuelMusic = { Track = nil, Volume = 0.5 }
 local sounds = {}
@@ -49,7 +50,7 @@ function DuelMusic.Want(screen)
 	if screen ~= "Game" then
 		return "Menu"
 	end
-	if workspace:GetAttribute("DuelPhase") == "over" then
+	if MatchLink.Get("DuelPhase") == "over" then
 		return "Victory"
 	end
 	return "Battle"

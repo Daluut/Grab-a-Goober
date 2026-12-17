@@ -62,7 +62,7 @@ end
 -- exactly the screen area a flat picture at z = 0 would: its pixels line up with the fighters' at any pan
 local function place(L, view)
 	local k = (view.Distance - L.Z) / view.Distance -- z < 0 is further away
-	local cx = view.CenterX + (L.Left + L.W * P / 2 - view.CenterX) * k
+	local cx = view.CenterX + ((view.OriginX or 0) + L.Left + L.W * P / 2 - view.CenterX) * k -- our stage's X
 	local cy = view.CenterY + ((L.Top - L.H * P / 2) - view.CenterY) * k
 	L.Part.Size = Vector3.new(L.W * P * k, L.H * P * k, 0.05)
 	L.Part.CFrame = CFrame.new(cx, cy, L.Z)

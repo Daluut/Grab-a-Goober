@@ -16,6 +16,7 @@
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 
 local CameraRig = {}
 local Cam, A, P = DuelConfig.Camera, DuelConfig.Arena, DuelConfig.Pixel
@@ -65,7 +66,10 @@ function CameraRig.View()
 end
 
 -- aim at the middle of the fighters; the pan eases there (it moves in whole art pixels)
+-- x1, x2 are world positions; the rig works relative to our match instance's stage (MatchLink.OriginX)
 function CameraRig.Follow(x1, x2, dt)
+	local ox = MatchLink.OriginX()
+	x1, x2 = x1 and x1 - ox, x2 and x2 - ox
 	if x1 and x2 then
 		aim = (x1 + x2) / 2
 	elseif x1 or x2 then
@@ -110,8 +114,10 @@ function CameraRig.Apply(offset)
 		x = v.CenterX + snap(math.clamp(x, lo, hi) - v.CenterX, v.Step, 0)
 		x = math.clamp(x, lo, hi) == x and x or v.CenterX
 	end
-	cam.CFrame = CFrame.new(Vector3.new(x, y, v.Distance), Vector3.new(x, y, 0))
-	CameraRig.Last = { Height = v.Height, Distance = v.Distance, CenterX = x, CenterY = y, Scale = v.Scale, Step = v.Step }
+	-- our stage sits at OriginX along X; the view is worked out around 0 and moved there
+	local ox = MatchLink.OriginX()
+	cam.CFrame = CFrame.new(Vector3.new(x + ox, y, v.Distance), Vector3.new(x + ox, y, 0))
+	CameraRig.Last = { Height = v.Height, Distance = v.Distance, CenterX = x + ox, CenterY = y, Scale = v.Scale, Step = v.Step, OriginX = ox }
 	return CameraRig.Last
 end
 

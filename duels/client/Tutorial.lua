@@ -15,6 +15,7 @@
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Input = require(script.Parent:WaitForChild("Input"))
@@ -36,8 +37,8 @@ local function myBody()
 end
 
 local function dummy()
-	for _, m in ipairs(workspace:GetChildren()) do
-		if m:IsA("Model") and m:GetAttribute("Partner") then
+	for _, m in ipairs(MatchLink.Fighters()) do
+		if m:GetAttribute("Partner") then
 			return m
 		end
 	end

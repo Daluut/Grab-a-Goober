@@ -19,6 +19,7 @@
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
@@ -455,7 +456,7 @@ function Fx.Step(now, dt, views)
 	local folder = workspace:FindFirstChild("DuelShots")
 	if folder then
 		for _, shot in ipairs(folder:GetChildren()) do
-			if not shotGuis[shot] then
+			if not shotGuis[shot] and MatchLink.Mine(shot) then
 				UISound.Play("Shot")
 				local bb = Instance.new("BillboardGui")
 				bb.Size = UDim2.new(1.6, 0, 1.6, 0)
@@ -477,10 +478,13 @@ function Fx.Step(now, dt, views)
 				bb.Parent = shot
 				shotGuis[shot] = { Gui = bb, Color = col }
 			end
-			if math.random() < 0.6 then
-				Fx.Spark(shot.Position, shotGuis[shot].Color, 1, 3)
+			local g = shotGuis[shot] -- shots of other matches on the server are not ours to draw
+			if g then
+				if math.random() < 0.6 then
+					Fx.Spark(shot.Position, g.Color, 1, 3)
+				end
+				g.Gui.Frame.Rotation = now * 360
 			end
-			shotGuis[shot].Gui.Frame.Rotation = now * 360
 		end
 	end
 	for shot in pairs(shotGuis) do

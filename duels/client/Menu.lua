@@ -9,7 +9,8 @@
 	             (RESUME, RESET POSITIONS / CPU MODE / CPU LEVEL in training, CONTROLS, QUIT TO MENU)
 	Screens change behind a pixel wipe (bars sweep across, the screen swaps under them, they sweep off).
 	While a menu is up the camera pans slowly so the arena layers slide past each other (parallax).
-	The server decides who fights: the client only sends Net "Pick" n / "Leave" and follows "Queued" / "Entered".
+	The server decides who fights: the client only sends Net "Pick" n / "Leave" and follows "Queued" / "Entered"
+	("Busy": no free match instance; "DataWarning": the profile did not load, nothing will be saved).
 
 	Menu.Init(net)   Menu.Go(name, arg)   Menu.CameraOffset(now) -> Vector3 (Main.client feeds it to CameraRig)
 ]]
@@ -18,6 +19,7 @@ local RunService = game:GetService("RunService")
 local UIS = game:GetService("UserInputService")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local CombatHud = require(script.Parent:WaitForChild("CombatHud"))
@@ -300,13 +302,13 @@ function Menu.Go(name, arg)
 	end)
 end
 
-function Menu.Toast(msg)
+function Menu.Toast(msg, seconds)
 	toast.Text = msg
 	toast.Visible = true
 	if toastHide then
 		task.cancel(toastHide)
 	end
-	toastHide = task.delay(2, function()
+	toastHide = task.delay(seconds or 2, function()
 		toast.Visible = false
 		toastHide = nil
 	end)
@@ -347,8 +349,8 @@ function Menu.Pause(on, quiet)
 	Menu.Paused = on and true or false
 	if Menu.PauseVeil then
 		local training = false
-		for _, m in ipairs(workspace:GetChildren()) do
-			if m:IsA("Model") and m:GetAttribute("Partner") and not m:GetAttribute("Cpu") then
+		for _, m in ipairs(MatchLink.Fighters()) do
+			if m:GetAttribute("Partner") and not m:GetAttribute("Cpu") then
 				training = true
 			end
 		end
@@ -427,8 +429,24 @@ function Menu.Init(remote)
 			ShopScreen.Apply(a)
 		elseif msg == "Coins" and type(a) == "number" and a > 0 then
 			Menu.Toast("+" .. a .. " COINS")
+		elseif msg == "Busy" then -- every match instance on this server is in use
+			Menu.Toast("ALL ARENAS ARE IN USE - TRY AGAIN IN A MOMENT")
+			if Menu.Current == "Game" or Menu.Current == "Waiting" then
+				Menu.Go("Main")
+			end
+		elseif msg == "DataWarning" and type(a) == "string" then
+			Menu.Toast(a, 10)
 		end
 	end)
+	-- the warning may have come before we listened: the attribute stays
+	local me = game:GetService("Players").LocalPlayer
+	local function dataCheck()
+		if me:GetAttribute("DataLoaded") == false then
+			Menu.Toast("DATA NOT LOADED: PROGRESS WILL NOT SAVE THIS SESSION", 10)
+		end
+	end
+	me:GetAttributeChangedSignal("DataLoaded"):Connect(dataCheck)
+	dataCheck()
 	net:FireServer("GetProfile")
 	UIS.InputBegan:Connect(function(io, processed)
 		if processed then
