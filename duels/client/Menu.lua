@@ -2,10 +2,11 @@
 	MENU  (StarterPlayerScripts.Duels.Menu)   - the router between every screen around the duel
 	  Main       MainMenu (logo, FIGHT / CHARACTER SELECT / TRAINING / SETTINGS / CREDITS, big fighter)
 	  Select     CharacterSelect (4 x 3 roster, big animated fighter, info panel)
-	  Settings   sound volume
+	  Settings   SettingsScreen: AUDIO volumes and CONTROLS (rebind every key; saved per player)
 	  Credits    who made it
 	  Waiting    both places taken: you are in line (CANCEL leaves it)
-	  Game       in the arena: a MENU button at the top right, under Roblox's top bar (or press M)
+	  Game       in the arena: the fight HUD; the pause button (or the Pause key) opens the PAUSE menu over it
+	             (RESUME, RESET POSITIONS / CPU MODE / CPU LEVEL in training, CONTROLS, QUIT TO MENU)
 	Screens change behind a pixel wipe (bars sweep across, the screen swaps under them, they sweep off).
 	While a menu is up the camera pans slowly so the arena layers slide past each other (parallax).
 	The server decides who fights: the client only sends Net "Pick" n / "Leave" and follows "Queued" / "Entered".
@@ -23,8 +24,13 @@ local CombatHud = require(script.Parent:WaitForChild("CombatHud"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local MainMenu = require(script.Parent:WaitForChild("MainMenu"))
 local CharacterSelect = require(script.Parent:WaitForChild("CharacterSelect"))
+local SettingsScreen = require(script.Parent:WaitForChild("SettingsScreen"))
+local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
+local Fx = require(script.Parent:WaitForChild("Fx"))
 
-local Menu = { Current = nil, Chosen = 1, Screens = {}, Busy = false }
+local Input = require(script.Parent:WaitForChild("Input"))
+
+local Menu = { Current = nil, Chosen = 1, Screens = {}, Busy = false, Paused = false }
 local C = Kit.C
 local player = Players.LocalPlayer
 local net, gui, hud, wipeBars, toast, toastHide
@@ -46,32 +52,7 @@ end
 -- small panels: Settings, Credits, Waiting ----------------------------------------------------------------
 local function buildSettings()
 	local f, st = screen("Settings", 0.4)
-	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.44, 0.5) })
-	Kit.text(box, { Name = "Title", Text = "SETTINGS", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0.08), Size = UDim2.fromScale(0.8, 0.12) })
-	Kit.text(box, { Name = "SfxKey", Text = "MENU SOUNDS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.08, 0.36), Size = UDim2.fromScale(0.5, 0.08) })
-	local levels = { { "OFF", 0 }, { "LOW", 0.3 }, { "HIGH", 0.7 } }
-	local lvl = 3
-	local sfx = plainButton(box, "HIGH", UDim2.fromScale(0.76, 0.4), UDim2.fromScale(0.3, 0.14), C.Navy)
-	sfx.Name = "Btn_Sfx"
-	local function apply()
-		UISound.Volume = levels[lvl][2]
-		sfx.Label.Text = levels[lvl][1]
-	end
-	apply()
-	sfx.Activated:Connect(function()
-		lvl = lvl % #levels + 1
-		apply()
-		UISound.Play("Select")
-	end)
-	plainButton(box, "BACK", UDim2.fromScale(0.5, 0.82), UDim2.fromScale(0.4, 0.14)).Activated:Connect(function()
-		UISound.Play("Back")
-		Menu.Go("Main")
-	end)
-	return f, { OnKey = function(_, k)
-		if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
-			Menu.Go("Main")
-		end
-	end }
+	return f, SettingsScreen.Build(Menu, st, net)
 end
 
 local function buildCredits()
@@ -116,20 +97,90 @@ end
 -- in-game HUD: its own ScreenGui that respects the top-bar inset, so the button never sits under Roblox's icons
 local function buildGame()
 	hud = Kit.make("ScreenGui", { Name = "DuelHud", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 5, Enabled = false }, player:WaitForChild("PlayerGui"))
-	local b = Kit.make("TextButton", { Name = "Btn_MENU", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.fromOffset(112, 38) }, hud)
-	Kit.make("UIStroke", { Color = C.Paper, Thickness = 2 }, b)
-	Kit.icon(b, "Gear", C.Paper, { Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(20, 20) })
-	Kit.text(b, { Name = "Label", Text = "MENU", Position = UDim2.fromOffset(36, 11), Size = UDim2.new(1, -44, 0, 16) })
-	b.Activated:Connect(function()
+	CombatHud.Build(hud)
+	TouchControls.Build(hud)
+	Fx.Init(hud)
+	CombatHud.OnPause(function()
+		Menu.Pause(not Menu.Paused)
+	end)
+	-- PAUSE: a dark veil and a column of buttons. The fight itself keeps running for the other player (it is
+	-- online), but your fighter stands still and no key reaches it until you resume.
+	local veil = Kit.make("Frame", { Name = "PauseMenu", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.35, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 20 }, hud)
+	local box = Kit.panel(veil, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromScale(0.3, 0.62), ZIndex = 21 })
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 0.8 }, box)
+	Kit.text(box, { Name = "Title", Text = "PAUSED", TextColor3 = C.Gold, ZIndex = 22, Position = UDim2.fromScale(0.1, 0.05), Size = UDim2.fromScale(0.8, 0.09) })
+	local rows = {}
+	local function row(label, fn, trainingOnly)
+		local b = plainButton(box, label, UDim2.fromScale(0.5, 0), UDim2.fromScale(0.84, 0.095), C.Navy)
+		b.ZIndex = 22
+		for _, d in ipairs(b:GetDescendants()) do
+			if d:IsA("GuiObject") then
+				d.ZIndex = 23
+			end
+		end
+		b.MouseEnter:Connect(function()
+			UISound.Play("Hover")
+			b.BackgroundColor3 = C.Plum
+		end)
+		b.MouseLeave:Connect(function()
+			b.BackgroundColor3 = C.Navy
+		end)
+		b.Activated:Connect(function()
+			UISound.Play("Select")
+			fn(b)
+		end)
+		table.insert(rows, { B = b, Training = trainingOnly })
+		return b
+	end
+	local modes, modeI = { "fight", "stand", "block", "jump" }, 1
+	local levels, levelI = DuelConfig.Ai.Order, table.find(DuelConfig.Ai.Order, DuelConfig.Ai.Default) or 2
+	row("RESUME", function()
+		Menu.Pause(false)
+	end)
+	row("RESET POSITIONS", function()
+		net:FireServer("Reset")
+		Menu.Pause(false)
+	end, true)
+	row("CPU: FIGHT", function(b)
+		modeI = modeI % #modes + 1
+		b.Label.Text = "CPU: " .. string.upper(modes[modeI])
+		net:FireServer("PartnerMode", modes[modeI])
+	end, true)
+	row("CPU LEVEL: " .. string.upper(levels[levelI]), function(b)
+		levelI = levelI % #levels + 1
+		b.Label.Text = "CPU LEVEL: " .. string.upper(levels[levelI])
+		net:FireServer("PartnerLevel", levels[levelI])
+	end, true)
+	row("CONTROLS", function()
+		Menu.ReturnTo = "Game"
+		Menu.Pause(false, true)
+		Menu.Go("Settings", "controls")
+	end)
+	row("QUIT TO MENU", function()
+		Menu.Pause(false)
 		Menu.ToHome()
 	end)
-	CombatHud.Build(hud)
+	Menu.PauseVeil = veil
+	function Menu.LayoutPause(training)
+		local y = 0.2
+		for _, r in ipairs(rows) do
+			r.B.Visible = training or not r.Training
+			if r.B.Visible then
+				r.B.Position = UDim2.fromScale(0.5, y)
+				y += 0.125
+			end
+		end
+	end
 	return hud
 end
 
 -- transitions -------------------------------------------------------------------------------------------
 local function swap(name, arg)
 	Menu.Current = name
+	if name ~= "Game" and Menu.Paused then
+		Menu.Paused = false
+		Menu.PauseVeil.Visible = false
+	end
 	for n, s in pairs(Menu.Screens) do
 		s.Frame.Visible = n == name
 	end
@@ -196,6 +247,27 @@ function Menu.Picked(n, intent)
 	end
 end
 
+-- open / close the pause menu (quiet = no sound, used when another screen takes over)
+function Menu.Pause(on, quiet)
+	if Menu.Current ~= "Game" and on then
+		return
+	end
+	Menu.Paused = on and true or false
+	if Menu.PauseVeil then
+		local training = false
+		for _, m in ipairs(workspace:GetChildren()) do
+			if m:IsA("Model") and m:GetAttribute("Partner") then
+				training = true
+			end
+		end
+		Menu.LayoutPause(training)
+		Menu.PauseVeil.Visible = Menu.Paused
+	end
+	if not quiet then
+		UISound.Play(on and "Confirm" or "Back")
+	end
+end
+
 function Menu.ToHome()
 	net:FireServer("Leave")
 	UISound.Play("Back")
@@ -251,6 +323,8 @@ function Menu.Init(remote)
 			Menu.Go("Waiting")
 		elseif msg == "Entered" then
 			Menu.Go("Game")
+		elseif msg == "Settings" then
+			SettingsScreen.Apply(a)
 		end
 	end)
 	UIS.InputBegan:Connect(function(io, processed)
@@ -258,8 +332,11 @@ function Menu.Init(remote)
 			return
 		end
 		if Menu.Current == "Game" then
-			if io.KeyCode == Enum.KeyCode.M or io.KeyCode == Enum.KeyCode.ButtonStart then
-				Menu.ToHome()
+			local k = io.KeyCode
+			if k.Name == Input.Key("Pause") or k == Enum.KeyCode.ButtonStart or k == Enum.KeyCode.M then
+				Menu.Pause(not Menu.Paused)
+			elseif Menu.Paused and (k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB) then
+				Menu.Pause(false)
 			end
 			return
 		end

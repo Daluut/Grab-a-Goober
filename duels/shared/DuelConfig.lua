@@ -86,15 +86,61 @@ DuelConfig.Combat = {
 	KoTime = 3.2, -- the loser stays down this long, then both are set back up (round flow arrives in phase D)
 	VictoryDelay = 0.6, -- the winner celebrates this long after the KO
 	Lag = 0.25, -- how old a client's timestamp may be (network delay) before the server uses its own time
+	ChainWindow = 0.32, -- after a light attack's impact, the next press within its follow-through + this chains
+	ComboScale = 0.9, -- each extra hit in a combo does this much of the one before (never below MinScale)
+	MinScale = 0.5,
+	MeterMax = 100, -- full meter = ultimate ready
+	MeterOnHurt = 4, -- meter for taking a hit
+	-- TRAINING: the partner heals and your meter refills a moment after the action stops
+	TrainingRefill = 2,
+	AirJuggle = 6, -- after this many hits in the air in one combo the victim drops out (no infinite juggles)
+	HitStop = 0.06, -- both fighters freeze this long on a clean hit (heavies and finishers: double)
+	RunSpeed = 19, -- double-tap a direction to run
+	RunTap = 0.25,
 }
 function DuelConfig.AttackTime()
 	local A = DuelConfig.Combat.Attack
 	return A.Startup + A.Active + A.Recovery
 end
+function DuelConfig.MoveTime(m)
+	return m.Startup + m.Active + m.Recovery
+end
 -- one clock every machine agrees on, for when actions started
 function DuelConfig.Now()
 	return workspace:GetServerTimeNow()
 end
+
+-- Moves (shared by server, client prediction, sprites and the CPU). Times in seconds, distances in studs.
+-- Pre / Hit / Post: the sheet frames shown during wind-up, the active part and the follow-through
+-- ({ animation, frame number }). Light attacks chain J1 -> J2 -> J3 when the next press comes after the
+-- impact and before the chain window closes. Specials and the ultimate cancel a light attack after its impact.
+DuelConfig.Moves = {
+	J1 = { Light = true, Damage = 5, Startup = 0.09, Active = 0.06, Recovery = 0.16, Reach = 3.4, Height = 3.4, Knock = 3, HitStun = 0.4, Lunge = 1.5, Meter = 6,
+		Pre = { { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 } } },
+	J2 = { Light = true, Damage = 6, Startup = 0.08, Active = 0.06, Recovery = 0.18, Reach = 3.5, Height = 3.4, Knock = 4, HitStun = 0.42, Lunge = 2, Meter = 6,
+		Pre = { { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 5 }, { "attack", 6 } } },
+	J3 = { Light = true, Final = true, Damage = 10, Startup = 0.13, Active = 0.08, Recovery = 0.3, Reach = 3.8, Height = 3.6, Knock = 15, KnockUp = 16, HitStun = 0.6, Lunge = 4, Meter = 10,
+		Pre = { { "dodge", 1 }, { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 }, { "attack", 5 }, { "attack", 6 } } },
+	Air = { Light = true, Air = true, Damage = 7, Startup = 0.08, Active = 0.1, Recovery = 0.2, Reach = 3.4, Height = 4.5, Knock = 6, KnockUp = 4, HitStun = 0.45, Meter = 6,
+		Pre = { { "jump", 3 } }, Hit = { { "attack", 3 } }, Post = { { "fall", 1 } } },
+	Air2 = { Light = true, Air = true, Damage = 6, Startup = 0.07, Active = 0.08, Recovery = 0.2, Reach = 3.4, Height = 4.5, Knock = 5, KnockUp = 7, HitStun = 0.45, Meter = 6,
+		Pre = { { "jump", 4 } }, Hit = { { "attack", 4 } }, Post = { { "fall", 2 } } },
+	-- heavies (K): slower, harder. On the ground a LAUNCHER (jump straight after it hits to follow them up);
+	-- in the air a SPIKE that slams them down. A light string can be cancelled into either.
+	Launch = { Heavy = true, Damage = 9, Startup = 0.16, Active = 0.1, Recovery = 0.32, Reach = 3.6, Height = 4, Knock = 2, KnockUp = 31, HitStun = 0.75, Lunge = 1.2, Meter = 10, Launcher = true,
+		Pre = { { "land", 1 }, { "attack", 1 } }, Hit = { { "jump", 2 }, { "attack", 3 } }, Post = { { "jump", 3 }, { "attack", 6 } } },
+	Spike = { Heavy = true, Air = true, Damage = 10, Startup = 0.12, Active = 0.1, Recovery = 0.28, Reach = 3.6, Height = 5, Knock = 9, KnockUp = -26, HitStun = 0.6, Meter = 10,
+		Pre = { { "jump", 4 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 5 }, { "fall", 1 } } },
+	Dash = { Special = true, Damage = 12, Startup = 0.12, Active = 0.22, Recovery = 0.28, Reach = 2.8, Height = 3.4, Knock = 14, KnockUp = 8, HitStun = 0.55, Lunge = 11, Sweep = true, Cooldown = 2.5, Meter = 8,
+		Pre = { { "dodge", 1 }, { "dodge", 2 } }, Hit = { { "dodge", 3 }, { "attack", 3 } }, Post = { { "attack", 5 }, { "attack", 6 } } },
+	Wave = { Special = true, Damage = 10, Startup = 0.18, Active = 0.06, Recovery = 0.3, Knock = 10, KnockUp = 6, HitStun = 0.5, Cooldown = 3, Meter = 8,
+		Shot = { Speed = 30, Range = 26, Radius = 1.1 },
+		Pre = { { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 }, { "attack", 5 } } },
+	Rise = { Special = true, Damage = 11, Startup = 0.08, Active = 0.16, Recovery = 0.34, Reach = 3.2, Height = 5, Knock = 4, KnockUp = 30, HitStun = 0.7, Jump = 22, Sweep = true, Cooldown = 3.5, Meter = 8,
+		Pre = { { "jump", 1 } }, Hit = { { "attack", 3 }, { "jump", 3 } }, Post = { { "jump", 4 }, { "fall", 1 } } },
+	Ult = { Ultimate = true, Damage = 4, Hits = 7, FinalDamage = 12, Startup = 0.6, Active = 1.05, Recovery = 0.35, Reach = 9, Height = 5, Knock = 1, FinalKnock = 22, FinalKnockUp = 20, HitStun = 0.5,
+		Pre = { { "victory", 2 }, { "victory", 3 } }, Hit = { { "attack", 2 }, { "attack", 3 }, { "attack", 4 }, { "dodge", 3 } }, Post = { { "attack", 6 } } },
+}
 
 -- Camera: fixed side view showing the whole stage, the floor 22 % up from the bottom of the screen.
 DuelConfig.Camera = {
@@ -110,25 +156,97 @@ DuelConfig.Camera = {
 local function rgb(r, g, b)
 	return Color3.fromRGB(r, g, b)
 end
+-- Kit: their two specials (U, I) and ultimate (O). Each special is one of the shared move types in
+-- DuelConfig.Moves (Dash = a rushing strike, Wave = a projectile, Rise = a launching uppercut); the names are theirs.
+-- Lore: shown on the select screen. The Lantern Shrine Tournament is held once a decade on the shrine's
+-- platform; whoever lights the Last Lantern is granted one wish.
+DuelConfig.Tournament = "The Lantern Shrine Tournament"
 DuelConfig.Roster = {
-	{ Name = "KAZE", Title = "Wandering Staff", Style = "Staff fighting", Bio = "Walked every road in the valley. Never put the staff down.", Accent = rgb(214, 58, 64) },
-	{ Name = "VOLT", Title = "Steel Visor", Style = "Armoured striking", Bio = "Reads your next move on the visor before you make it.", Accent = rgb(80, 200, 240) },
-	{ Name = "GANTO", Title = "Iron Prayer", Style = "Temple boxing", Bio = "Counts his beads between rounds. Counts your teeth during them.", Accent = rgb(232, 176, 60) },
-	{ Name = "ODO", Title = "Forest Warden", Style = "Hooked-staff tricks", Bio = "Talks to trees. They talk back about you.", Accent = rgb(120, 170, 70) },
-	{ Name = "BRAKKA", Title = "Fur and Iron", Style = "Great cleaver", Bio = "Carries the cleaver his grandmother forged. Swings it like her too.", Accent = rgb(236, 112, 40) },
-	{ Name = "SEIRYU", Title = "Silver Sage", Style = "Scroll arts", Bio = "Old scrolls, older patience.", Accent = rgb(170, 160, 230) },
-	{ Name = "MARLO", Title = "Lantern Runner", Style = "Street scrapping", Bio = "Lost his map. Found a fight instead.", Accent = rgb(60, 130, 220) },
-	{ Name = "NYX", Title = "Night Signal", Style = "Gadget glove", Bio = "Headphones on, world off.", Accent = rgb(150, 90, 230) },
-	{ Name = "HAYATE", Title = "Glaive of the Pass", Style = "Polearm", Bio = "Guards the mountain pass. Lets nobody through twice.", Accent = rgb(200, 200, 210) },
-	{ Name = "LIN", Title = "Charm Keeper", Style = "Talisman palm", Bio = "Her charms ring before trouble arrives.", Accent = rgb(80, 180, 120) },
-	{ Name = "TINK", Title = "Spark Wrench", Style = "Gauntlet brawling", Bio = "Built his own gauntlets. Rebuilt them twice since.", Accent = rgb(200, 130, 60) },
-	{ Name = "AUREL", Title = "Sunwing Knight", Style = "Longsword", Bio = "Polishes the armour every morning. Dents it every night.", Accent = rgb(240, 200, 80) },
-	{ Name = "PIP", Title = "Inkbound", Style = "Book and lantern", Bio = "Wrote down every fight he has seen. Now he is in one.", Accent = rgb(210, 160, 70) },
-	{ Name = "GRIMHOLD", Title = "The Anvil", Style = "War hammer", Bio = "Slow to start. Impossible to stop.", Accent = rgb(150, 160, 170) },
-	{ Name = "TESSHIN", Title = "Red Thread", Style = "Iaido", Bio = "Draws, strikes and sheathes in one breath.", Accent = rgb(190, 50, 60) },
-	{ Name = "KAGE", Title = "Twin Shadow", Style = "Dual blades", Bio = "You hear the cloak. Then nothing.", Accent = rgb(70, 110, 190) },
-	{ Name = "VESPER", Title = "Dusk Dealer", Style = "Thrown knives", Bio = "Smiles at the wrong moments, on purpose.", Accent = rgb(190, 80, 200) },
+	{ Name = "KAZE", Title = "Wandering Staff", Style = "Staff fighting", Accent = rgb(214, 58, 64),
+		Kit = { S1 = "Dash", S1Name = "GALE RUSH", S2 = "Rise", S2Name = "WIND PILLAR", Ult = "THOUSAND GUSTS" },
+		Lore = "Raised by travelling monks after a storm took his village. He wants the Last Lantern to bring that village back. GANTO trained beside him as a boy and still calls him little brother. HAYATE once refused him passage; Kaze has not forgotten." },
+	{ Name = "VOLT", Title = "Steel Visor", Style = "Armoured striking", Accent = rgb(80, 200, 240),
+		Kit = { S1 = "Dash", S1Name = "OVERCLOCK", S2 = "Wave", S2Name = "VISOR BEAM", Ult = "FULL DISCHARGE" },
+		Lore = "A city guard whose visor was built by TINK. It predicts punches, and it also records every fight for a buyer he will not name. He entered to pay off the suit. NYX keeps hacking his feed, and he cannot prove it." },
+	{ Name = "GANTO", Title = "Iron Prayer", Style = "Temple boxing", Accent = rgb(232, 176, 60),
+		Kit = { S1 = "Rise", S1Name = "RISING PRAYER", S2 = "Dash", S2Name = "TEMPLE RUSH", Ult = "HUNDRED PALM SUTRA" },
+		Lore = "The temple sent him to stop the wish being misused. He prays before every match and apologises after. He keeps an eye on KAZE, and on GRIMHOLD, who broke the temple gate twenty years ago." },
+	{ Name = "ODO", Title = "Forest Warden", Style = "Hooked-staff tricks", Accent = rgb(120, 170, 70),
+		Kit = { S1 = "Wave", S1Name = "SEED SHOT", S2 = "Rise", S2Name = "SPROUT UPPER", Ult = "FOREST'S WRATH" },
+		Lore = "Keeper of the old wood behind the shrine. Loggers are coming, and he means to wish the forest out of every map. LIN brings him charms; BRAKKA's family cut his trees for three generations." },
+	{ Name = "BRAKKA", Title = "Fur and Iron", Style = "Great cleaver", Accent = rgb(236, 112, 40),
+		Kit = { S1 = "Dash", S1Name = "CLEAVER CHARGE", S2 = "Rise", S2Name = "SKYWARD CHOP", Ult = "GRANDMOTHER'S FURY" },
+		Lore = "Fights with the cleaver his grandmother carried to the last tournament. She lost in the final to someone in a silver robe. He thinks it was SEIRYU. SEIRYU will not say." },
+	{ Name = "SEIRYU", Title = "Silver Sage", Style = "Scroll arts", Accent = rgb(170, 160, 230),
+		Kit = { S1 = "Wave", S1Name = "SCROLL SEAL", S2 = "Rise", S2Name = "SAGE ASCENT", Ult = "SILVER SUTRA STORM" },
+		Lore = "Older than anyone guesses. Has watched four tournaments and won one. This time Seiryu enters to make sure the wish is not used the way theirs was. PIP follows them around with a notebook." },
+	{ Name = "MARLO", Title = "Lantern Runner", Style = "Street scrapping", Accent = rgb(60, 130, 220),
+		Kit = { S1 = "Wave", S1Name = "LANTERN TOSS", S2 = "Dash", S2Name = "STREET RUSH", Ult = "LIGHTS OUT" },
+		Lore = "Delivered lanterns to the shrine and walked into the bracket by mistake. He is still winning. TINK fixes his lantern for free; VESPER keeps trying to buy it." },
+	{ Name = "NYX", Title = "Night Signal", Style = "Gadget glove", Accent = rgb(150, 90, 230),
+		Kit = { S1 = "Wave", S1Name = "SIGNAL PULSE", S2 = "Rise", S2Name = "STATIC HOP", Ult = "FEEDBACK LOOP" },
+		Lore = "A runaway who taps every signal in the city. Nyx heard VOLT's visor is sending fight data somewhere and followed the signal to the shrine, to find out who is listening." },
+	{ Name = "HAYATE", Title = "Glaive of the Pass", Style = "Polearm", Accent = rgb(200, 200, 210),
+		Kit = { S1 = "Dash", S1Name = "PASS THRUST", S2 = "Rise", S2Name = "GLAIVE LIFT", Ult = "NO ONE PASSES" },
+		Lore = "Guards the only mountain road to the shrine. Every fighter here walked past him, except KAGE, who did not. He came down to find out how." },
+	{ Name = "LIN", Title = "Charm Keeper", Style = "Talisman palm", Accent = rgb(80, 180, 120),
+		Kit = { S1 = "Wave", S1Name = "CHARM TOSS", S2 = "Dash", S2Name = "LOTUS PALM", Ult = "RINGING BELLS" },
+		Lore = "Her charms ring before trouble arrives, and this year they have not stopped. She came to find what is coming. ODO is her oldest friend; TESSHIN's sword makes her bells go silent, which frightens her more." },
+	{ Name = "TINK", Title = "Spark Wrench", Style = "Gauntlet brawling", Accent = rgb(200, 130, 60),
+		Kit = { S1 = "Dash", S1Name = "PISTON PUNCH", S2 = "Rise", S2Name = "SPRING UPPER", Ult = "GEAR GRINDER" },
+		Lore = "Built VOLT's visor and both of his own gauntlets. Entered to show his inventions to the world, and maybe sell a few. He feels guilty about whatever that visor is doing now." },
+	{ Name = "AUREL", Title = "Sunwing Knight", Style = "Longsword", Accent = rgb(240, 200, 80),
+		Kit = { S1 = "Dash", S1Name = "SUNWING LUNGE", S2 = "Wave", S2Name = "RADIANT ARC", Ult = "DAWNBREAKER" },
+		Lore = "The kingdom's champion, sent to bring the wish home for the crown. He has never lost a duel and has never fought anyone like VESPER. GRIMHOLD trained him, and fought for the other side." },
+	{ Name = "PIP", Title = "Inkbound", Style = "Book and lantern", Accent = rgb(210, 160, 70),
+		Kit = { S1 = "Wave", S1Name = "INKBLOT", S2 = "Dash", S2Name = "CHAPTER RUSH", Ult = "THE FINAL CHAPTER" },
+		Lore = "A young scribe writing the history of the tournament. SEIRYU told him the only way to write it true is to fight in it. He has three pages on each of you already." },
+	{ Name = "GRIMHOLD", Title = "The Anvil", Style = "War hammer", Accent = rgb(150, 160, 170),
+		Kit = { S1 = "Rise", S1Name = "ANVIL DROP", S2 = "Wave", S2Name = "SHOCKWAVE", Ult = "FORGE QUAKE" },
+		Lore = "An old soldier who broke the temple gate in the war and has carried it since. He wants to wish that day undone. AUREL was his student; GANTO has not forgiven him." },
+	{ Name = "TESSHIN", Title = "Red Thread", Style = "Iaido", Accent = rgb(190, 50, 60),
+		Kit = { S1 = "Dash", S1Name = "IAI FLASH", S2 = "Wave", S2Name = "THREAD CUT", Ult = "ONE BREATH" },
+		Lore = "Draws, strikes and sheathes in one breath. A red thread on his sword ties him to someone he lost. He is looking for KAGE, who wears the other end." },
+	{ Name = "KAGE", Title = "Twin Shadow", Style = "Dual blades", Accent = rgb(70, 110, 190),
+		Kit = { S1 = "Dash", S1Name = "SHADOW STEP", S2 = "Rise", S2Name = "TWIN RISE", Ult = "NIGHT WITHOUT MOON" },
+		Lore = "Slipped past HAYATE's road unseen. Nobody knows what Kage wants. TESSHIN knows who Kage was, and has not decided whether to say it out loud." },
+	{ Name = "VESPER", Title = "Dusk Dealer", Style = "Thrown knives", Accent = rgb(190, 80, 200),
+		Kit = { S1 = "Wave", S1Name = "KNIFE FAN", S2 = "Dash", S2Name = "DUSK STEP", Ult = "LAST CALL" },
+		Lore = "Runs the betting tables under the shrine and fixes the odds by fighting in them. Vesper is the buyer of VOLT's fight data, which NYX is about to find out." },
 }
+-- ULTIMATE looks: each fighter's cinematic uses one of the Fx patterns (Gust = wind streaks, Bolt = lightning,
+-- Palm = a wall of palm rings, Leaf = whirling leaves, Cleave = huge slash arcs, Scroll = sutra glyph rain,
+-- Lantern = lantern-light rays, Glitch = signal static, Pierce = spear thrusts, Bell = ringing shockwaves,
+-- Gear = spinning cogs, Dawn = a sunrise burst, Ink = ink splashes, Quake = cracking ground, Iai = one cut
+-- across the screen, Shadow = night closing in, Cards = a storm of knives) and two colours of their own.
+local ULT = {
+	KAZE = { "Gust", rgb(220, 240, 255), rgb(214, 58, 64) },
+	VOLT = { "Bolt", rgb(120, 230, 255), rgb(255, 255, 255) },
+	GANTO = { "Palm", rgb(255, 210, 90), rgb(255, 250, 220) },
+	ODO = { "Leaf", rgb(140, 210, 80), rgb(80, 140, 50) },
+	BRAKKA = { "Cleave", rgb(255, 140, 50), rgb(255, 230, 180) },
+	SEIRYU = { "Scroll", rgb(200, 190, 255), rgb(250, 245, 230) },
+	MARLO = { "Lantern", rgb(255, 200, 90), rgb(90, 150, 240) },
+	NYX = { "Glitch", rgb(170, 100, 255), rgb(90, 255, 220) },
+	HAYATE = { "Pierce", rgb(230, 230, 240), rgb(140, 170, 220) },
+	LIN = { "Bell", rgb(120, 230, 160), rgb(255, 230, 140) },
+	TINK = { "Gear", rgb(230, 150, 70), rgb(255, 230, 120) },
+	AUREL = { "Dawn", rgb(255, 230, 120), rgb(255, 160, 60) },
+	PIP = { "Ink", rgb(40, 30, 60), rgb(230, 190, 110) },
+	GRIMHOLD = { "Quake", rgb(170, 180, 190), rgb(255, 120, 60) },
+	TESSHIN = { "Iai", rgb(255, 60, 70), rgb(255, 250, 250) },
+	KAGE = { "Shadow", rgb(40, 50, 110), rgb(150, 180, 255) },
+	VESPER = { "Cards", rgb(220, 110, 230), rgb(255, 220, 120) },
+}
+for _, r in ipairs(DuelConfig.Roster) do
+	local u = ULT[r.Name]
+	r.Kit.UltFx, r.Kit.UltColor, r.Kit.UltColor2 = u[1], u[2], u[3]
+end
+
+-- the line under each fighter's name on the select screen
+for _, r in ipairs(DuelConfig.Roster) do
+	r.Bio = r.Lore
+end
 DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as locked
 DuelConfig.RosterCols = 6
 
@@ -148,6 +266,33 @@ DuelConfig.Ui = {
 	Paper = Color3.fromRGB(240, 236, 226),
 	Dim = Color3.fromRGB(126, 122, 150),
 }
+-- CPU opponents. React = seconds before it answers a swing; Guard / Evade = chance it blocks / dodges it;
+-- Think = pause range between decisions; Finish = chance it carries a combo on to the next hit;
+-- Plans = how many of its combo routes it knows; Ult = chance it fires a ready ultimate when close.
+DuelConfig.Ai = {
+	Default = "Normal",
+	Order = { "Easy", "Normal", "Hard" },
+	Levels = {
+		Easy = { React = 0.6, Guard = 0.15, Evade = 0.05, Think = { 0.7, 1.4 }, Finish = 0.55, Plans = 2, Ult = 0.3 },
+		Normal = { React = 0.4, Guard = 0.35, Evade = 0.12, Think = { 0.35, 0.9 }, Finish = 0.8, Plans = 4, Ult = 0.6 },
+		Hard = { React = 0.22, Guard = 0.55, Evade = 0.2, Think = { 0.15, 0.5 }, Finish = 0.95, Plans = 6, Ult = 0.9 },
+	},
+}
+
+-- Controls: default bindings for every action (players rebind them in SETTINGS > CONTROLS; saved per player).
+-- Each action has a keyboard key and a gamepad button. Order = the list shown in the controls screen.
+DuelConfig.Controls = {
+	Order = { "Left", "Right", "Jump", "Down", "Light", "Heavy", "Block", "Dodge", "Ability1", "Ability2", "Ultimate", "Interact", "Pause" },
+	Names = { Left = "MOVE LEFT", Right = "MOVE RIGHT", Jump = "JUMP", Down = "CROUCH", Light = "LIGHT ATTACK", Heavy = "HEAVY ATTACK",
+		Block = "BLOCK", Dodge = "DASH / DODGE", Ability1 = "ABILITY 1", Ability2 = "ABILITY 2", Ultimate = "ULTIMATE", Interact = "INTERACT", Pause = "PAUSE" },
+	Keys = { Left = "A", Right = "D", Jump = "Space", Down = "S", Light = "J", Heavy = "K", Block = "L", Dodge = "LeftShift",
+		Ability1 = "U", Ability2 = "I", Ultimate = "O", Interact = "E", Pause = "P" },
+	Pad = { Left = "DPadLeft", Right = "DPadRight", Jump = "ButtonA", Down = "DPadDown", Light = "ButtonX", Heavy = "ButtonY",
+		Block = "ButtonL2", Dodge = "ButtonB", Ability1 = "ButtonR1", Ability2 = "ButtonL1", Ultimate = "ButtonR2", Interact = "ButtonSelect", Pause = "ButtonStart" },
+	-- keys nobody may bind (Roblox uses them)
+	Reserved = { Escape = true, F9 = true, F10 = true, F11 = true, F12 = true, Slash = true, Backquote = true, Tab = true },
+}
+
 DuelConfig.PickCooldown = 0.4 -- seconds between fighter picks a player may send
 
 DuelConfig.LandTime = 0.1 -- how long the landing squat holds (DuelSheet's "land" animation)

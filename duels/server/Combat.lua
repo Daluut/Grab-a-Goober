@@ -1,36 +1,48 @@
 --[[
-	COMBAT  (ServerScriptService.Duels.Combat)   phase B: attack, block, dodge, damage
-	The server decides everything: a client only asks, with Net "Attack" (face), "Block" (on) and "Dodge" (dir).
-	Each request is checked (alive, not stunned, not mid-action, cooldowns, argument types) before it happens,
-	and the hit itself is tested here at the impact frame against where the bodies are on the server.
+	COMBAT  (ServerScriptService.Duels.Combat)
+	The server decides everything. Clients only ask:
+	  "Attack" face        light attack: J1 -> J2 -> J3 chain on the ground, Air -> Air2 in the air (Moves.NextLight)
+	  "Heavy" face         heavy attack: a launcher on the ground (free to jump after it lands), a spike in the air
+	  "Special" slot face  the fighter's special 1 or 2 (a Dash, Wave or Rise move, see their Kit); cooldowns
+	  "Ultimate" face      needs a full meter: a lock-on flurry that ends in a big launch
+	  "Block" on           hold the guard (chip damage only; the ultimate goes through)
+	  "Dodge" dir          dash with invulnerable frames
+	Each request is checked (alive, not stunned, cancel rules, cooldowns, meter, argument types). Hits are tested
+	here, at the move's active frames, against where the bodies are on the server. Projectiles fly here.
+	Combos: a hit on someone still reeling from the last one adds to the attacker's Combo count; each extra hit
+	does a bit less damage (ComboScale), so combos reward skill without killing in one string.
 
-	What every client sees is written on the fighter's model:
-	  Health     0 .. MaxHealth
-	  Action     "" | "attack" | "block" | "dodge" | "hurt" | "ko" | "victory"
-	  ActionAt   DuelConfig.Now() when it started (animations play from this, so every screen agrees)
-	  Face       1 right / -1 left (the way the action points)
-	  ActionDir  dodge direction
-	Knockback is sent to the victim's own machine (Net "Knock", vx, vy, stun), which owns its body's physics.
-	A fighter with no player (the training partner) is pushed here instead.
+	Attributes clients read (on the fighter model):
+	  Health, MaxHealth, Meter            numbers
+	  Action  "" | attack | block | dodge | hurt | ko | victory      Move = the move name while attacking
+	  ActionAt  DuelConfig.Now() when it started      Face  1 / -1      ActionDir  dodge direction
+	  HitAt / BlockedAt / HitConfirmAt    when this fighter was hit / blocked a hit / landed a hit
+	  LastDamage                          damage of the last hit taken (damage numbers)
+	  Combo, ComboAt, ComboDamage         the attacker's current combo: hits, when the last landed, total damage
+	  Cd1, Cd2                            when the specials are ready again (DuelConfig.Now() time)
+	Knockback goes to the victim's own machine (Net "Knock", vx, vy, stun); player-less bodies are pushed here.
+	Projectiles are parts in workspace.DuelShots with attributes Color, Face, Radius.
 
-	Combat.Init(net, hooks)   hooks.Opponent(model) -> model?, hooks.PlayerOf(model) -> player?,
-	                          hooks.Ko(loser, winner) (the server resets the pair after KoTime)
-	Combat.Setup(model)       full health, no action
-	Combat.Attack(model, face) / Combat.Block(model, on) / Combat.Dodge(model, dir)   -> true if it happened
-	Combat.Busy(model) -> bool   Combat.Free(model) -> forget a model
+	Combat.Init(net, hooks)  hooks: Opponent(model), PlayerOf(model), Ko(loser, winner), Training() -> bool
+	Combat.Setup(model)  Combat.Free(model)  Combat.Busy(model)  Combat.Push(model)  Combat.Step(dt)
+	Combat.Attack(model, face)  Combat.Heavy(model, face)  Combat.Special(model, slot, face)  Combat.Ultimate(model, face)
+	Combat.Block(model, on)  Combat.Dodge(model, dir)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Moves = require(RS.Duels:WaitForChild("Moves"))
 
 local Combat = {}
 local C = DuelConfig.Combat
 local net, hooks
-local state = {} -- [model] = { Busy = t, NextDodge = t, Invuln = t, Push = { vx, until } }
+local state = {} -- [model] = { Busy, NextDodge, Invuln, Push, Move, MoveAt, Token, Combo, Cd = {}, Quiet }
+local shots = {}
+local shotFolder
 
 local function st(model)
 	local s = state[model]
 	if not s then
-		s = { Busy = 0, NextDodge = 0, Invuln = 0 }
+		s = { Busy = 0, NextDodge = 0, Invuln = 0, Token = 0, Combo = 0, Cd = { 0, 0 }, Quiet = os.clock() }
 		state[model] = s
 	end
 	return s
@@ -55,14 +67,30 @@ local function rootOf(model)
 	return model:FindFirstChild("HumanoidRootPart")
 end
 
+local function addMeter(model, n)
+	if hooks.Training() then
+		n *= 3
+	end
+	model:SetAttribute("Meter", math.clamp((model:GetAttribute("Meter") or 0) + n, 0, C.MeterMax))
+end
+
 function Combat.Init(remote, h)
 	net, hooks = remote, h
+	hooks.Training = hooks.Training or function()
+		return false
+	end
+	shotFolder = workspace:FindFirstChild("DuelShots") or Instance.new("Folder")
+	shotFolder.Name = "DuelShots"
+	shotFolder.Parent = workspace
 end
 
 function Combat.Setup(model)
 	state[model] = nil
 	model:SetAttribute("Health", C.MaxHealth)
 	model:SetAttribute("MaxHealth", C.MaxHealth)
+	model:SetAttribute("Meter", 0)
+	model:SetAttribute("Combo", 0)
+	model:SetAttribute("Move", "")
 	setAction(model, "")
 end
 
@@ -74,6 +102,12 @@ function Combat.Busy(model)
 	return os.clock() < st(model).Busy or not alive(model)
 end
 
+local function airborne(model)
+	local r = rootOf(model)
+	return r ~= nil and r.Position.Y - DuelConfig.RootHeight() > DuelConfig.Arena.FloorY + 0.6
+end
+Combat.Airborne = airborne
+
 -- push a body: its owner's machine moves it (no lag for them); the server moves player-less bodies itself
 local function knock(model, vx, vy, stun)
 	local p = hooks.PlayerOf(model)
@@ -83,12 +117,12 @@ local function knock(model, vx, vy, stun)
 		st(model).Push = { vx, os.clock() + stun }
 		local root = rootOf(model)
 		if root then
-			root.AssemblyLinearVelocity = Vector3.new(vx, vy, 0)
+			local v = root.AssemblyLinearVelocity
+			root.AssemblyLinearVelocity = Vector3.new(vx, vy ~= 0 and vy or v.Y, 0)
 		end
 	end
 end
 
--- a training partner's current push, if any (its brain moves it with this instead of walking)
 function Combat.Push(model)
 	local p = st(model).Push
 	if p and os.clock() < p[2] then
@@ -97,45 +131,61 @@ function Combat.Push(model)
 	return nil
 end
 
-local function hit(attacker, face, startedAt)
-	if attacker:GetAttribute("Action") ~= "attack" or attacker:GetAttribute("ActionAt") ~= startedAt or not alive(attacker) then
-		return -- interrupted (hit out of it, KO'd, left)
-	end
-	local victim = hooks.Opponent(attacker)
-	local ra, rv = rootOf(attacker), victim and rootOf(victim)
-	if not (ra and rv) or not alive(victim) then
-		return
-	end
-	local A = C.Attack
-	local dx = (rv.Position.X - ra.Position.X) * face
-	if dx < -0.6 or dx > A.Reach or math.abs(rv.Position.Y - ra.Position.Y) > A.Height then
-		return -- whiffed
-	end
-	local vs = st(victim)
-	if os.clock() < vs.Invuln then
-		return -- dodged through it
-	end
+-- one blow lands (or is blocked). info: Damage, Knock, KnockUp, HitStun, Unblockable, Meter
+local function land(attacker, victim, face, info)
 	local now = os.clock()
+	local vs, as = st(victim), st(attacker)
+	vs.Quiet, as.Quiet = now, now
 	local hp = victim:GetAttribute("Health") or C.MaxHealth
-	-- blocking works facing the attacker (a block held with your back turned does nothing)
-	if victim:GetAttribute("Action") == "block" and (victim:GetAttribute("Face") or 1) ~= face then
-		hp = math.max(hp - math.max(1, math.floor(A.Damage * C.Block.Chip + 0.5)), 0)
+	if not info.Unblockable and victim:GetAttribute("Action") == "block" and (victim:GetAttribute("Face") or 1) ~= face then
+		local chip = math.max(1, math.floor(info.Damage * C.Block.Chip + 0.5))
+		hp = math.max(hp - chip, 0)
 		victim:SetAttribute("Health", hp)
-		victim:SetAttribute("BlockedAt", DuelConfig.Now()) -- clients flash the guard
+		victim:SetAttribute("BlockedAt", DuelConfig.Now())
+		victim:SetAttribute("LastDamage", chip)
 		vs.Busy = now + C.Block.Stun
+		addMeter(attacker, 2)
+		addMeter(victim, 2)
 		if hp > 0 then
 			knock(victim, face * C.Block.Push, 0, C.Block.Stun)
 			return
 		end
 	else
-		hp = math.max(hp - A.Damage, 0)
+		-- combo: still reeling from our last hit?
+		local reeling = victim:GetAttribute("Action") == "hurt" and now < vs.Busy + 0.05
+		as.Combo = reeling and as.Combo + 1 or 1
+		if as.Combo == 1 then
+			as.ComboDamage, vs.AirHits = 0, 0
+		end
+		-- juggle limit: after AirJuggle hits in the air the victim drops out of the combo
+		if airborne(victim) then
+			vs.AirHits = (vs.AirHits or 0) + 1
+			if vs.AirHits > C.AirJuggle then
+				info = table.clone(info)
+				info.KnockUp, info.HitStun = -12, math.min(info.HitStun, 0.25)
+			end
+		end
+		local scale = math.max(C.MinScale, C.ComboScale ^ (as.Combo - 1))
+		local dmg = math.max(1, math.floor(info.Damage * scale + 0.5))
+		hp = math.max(hp - dmg, 0)
 		victim:SetAttribute("Health", hp)
+		victim:SetAttribute("LastDamage", dmg)
+		as.ComboDamage = (as.ComboDamage or 0) + dmg
+		attacker:SetAttribute("Combo", as.Combo)
+		attacker:SetAttribute("ComboDamage", as.ComboDamage)
+		attacker:SetAttribute("ComboAt", DuelConfig.Now())
+		attacker:SetAttribute("HitConfirmAt", DuelConfig.Now())
+		addMeter(attacker, info.Meter or 6)
+		addMeter(victim, C.MeterOnHurt)
+		if info.Launcher then
+			as.Busy = math.min(as.Busy, now + 0.12) -- free to jump after them
+		end
 	end
 	victim:SetAttribute("HitAt", DuelConfig.Now())
 	if hp <= 0 then
 		setAction(victim, "ko", -face)
 		vs.Busy = math.huge
-		knock(victim, face * A.KoKnock, 22, 0.5)
+		knock(victim, face * math.max(info.Knock, 16), math.max(info.KnockUp or 0, 22), 0.5)
 		local winner = attacker
 		task.delay(C.VictoryDelay, function()
 			if winner.Parent and alive(winner) then
@@ -146,24 +196,198 @@ local function hit(attacker, face, startedAt)
 		hooks.Ko(victim, winner)
 	else
 		setAction(victim, "hurt", -face)
-		vs.Busy = now + A.HitStun
-		knock(victim, face * A.Knock, 0, A.HitStun)
+		vs.Busy = now + info.HitStun
+		knock(victim, face * info.Knock, info.KnockUp or 0, info.HitStun)
 	end
 end
 
-function Combat.Attack(model, face)
+local function inBox(attacker, victim, face, m)
+	local ra, rv = rootOf(attacker), rootOf(victim)
+	if not (ra and rv) then
+		return false
+	end
+	local dx = (rv.Position.X - ra.Position.X) * face
+	local dy = rv.Position.Y - ra.Position.Y
+	if dx < -0.6 or dx > m.Reach then
+		return false
+	end
+	if m.Air then
+		return dy <= 1.5 and dy >= -m.Height
+	end
+	return math.abs(dy) <= m.Height
+end
+
+-- the move's hit test, at an active moment; true if it connected (or was blocked)
+local function strike(attacker, face, token, m)
+	local s = st(attacker)
+	if s.Token ~= token or s.Done or not alive(attacker) or attacker:GetAttribute("Action") ~= "attack" then
+		return true -- interrupted, or already hit: stop testing
+	end
+	local victim = hooks.Opponent(attacker)
+	if not victim or not alive(victim) or os.clock() < st(victim).Invuln or not inBox(attacker, victim, face, m) then
+		return false
+	end
+	s.Done = true
+	land(attacker, victim, face, m)
+	return true
+end
+
+local function fireShot(attacker, face, token, m)
+	local s = st(attacker)
+	if s.Token ~= token or not alive(attacker) then
+		return
+	end
+	local ra = rootOf(attacker)
+	if not ra then
+		return
+	end
+	local p = Instance.new("Part")
+	p.Name = "Shot"
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Transparency = 1
+	p.Size = Vector3.new(0.4, 0.4, 0.4)
+	p.CFrame = CFrame.new(ra.Position.X + face * 1.4, ra.Position.Y + 0.4, 0)
+	local r = DuelConfig.Roster[attacker:GetAttribute("FighterId") or 1]
+	p:SetAttribute("Color", r and r.Accent or Color3.new(1, 1, 1))
+	p:SetAttribute("Face", face)
+	p:SetAttribute("Radius", m.Shot.Radius)
+	p.Parent = shotFolder
+	table.insert(shots, { Part = p, Owner = attacker, Face = face, M = m, Dist = 0 })
+end
+
+local function stepShots(dt)
+	for i = #shots, 1, -1 do
+		local sh = shots[i]
+		local p = sh.Part
+		local step = sh.M.Shot.Speed * dt
+		sh.Dist += step
+		local x = p.Position.X + sh.Face * step
+		local done = sh.Dist >= sh.M.Shot.Range or math.abs(x) > DuelConfig.Arena.HalfWidth + 2 or not sh.Owner.Parent
+		if not done then
+			p.CFrame = CFrame.new(x, p.Position.Y, 0)
+			local victim = hooks.Opponent(sh.Owner)
+			local rv = victim and rootOf(victim)
+			if rv and alive(victim) and math.abs(rv.Position.X - x) <= sh.M.Shot.Radius + 0.6 and math.abs(rv.Position.Y - p.Position.Y) <= 2.6 then
+				if os.clock() >= st(victim).Invuln then
+					land(sh.Owner, victim, sh.Face, sh.M)
+					done = true
+				end
+			end
+		end
+		if done then
+			p:Destroy()
+			table.remove(shots, i)
+		end
+	end
+end
+
+local function ultimate(attacker, face, token, m)
+	local s = st(attacker)
+	if s.Token ~= token or not alive(attacker) then
+		return
+	end
+	local victim = hooks.Opponent(attacker)
+	if not victim or not alive(victim) or os.clock() < st(victim).Invuln or not inBox(attacker, victim, face, m) then
+		return -- dodged or out of range: the meter is spent anyway
+	end
+	-- locked in: the flurry, then the launch
+	st(victim).Busy = os.clock() + m.Active + 0.4
+	attacker:SetAttribute("UltHitAt", DuelConfig.Now())
+	local gap = m.Active / m.Hits
+	for i = 1, m.Hits do
+		task.delay((i - 1) * gap, function()
+			if s.Token ~= token or not alive(attacker) or not alive(victim) then
+				return
+			end
+			local final = i == m.Hits
+			land(attacker, victim, face, {
+				Damage = final and m.FinalDamage or m.Damage,
+				Knock = final and m.FinalKnock or m.Knock,
+				KnockUp = final and m.FinalKnockUp or 0,
+				HitStun = final and 0.8 or gap + 0.25,
+				Unblockable = true,
+				Meter = 0,
+			})
+		end)
+	end
+end
+
+local function use(model, name, face)
 	if face ~= 1 and face ~= -1 then
 		return false
 	end
-	if Combat.Busy(model) then
+	local m = Moves.Get(name)
+	if not m or not alive(model) then
 		return false
 	end
 	local s = st(model)
-	s.Busy = os.clock() + DuelConfig.AttackTime()
+	local now = os.clock()
+	if now < s.Busy then
+		local a = model:GetAttribute("Action")
+		if a ~= "attack" or not Moves.CanCancel(s.Move, now - (s.MoveAt or 0), name) then
+			return false
+		end
+	end
+	s.Token += 1
+	s.Move, s.MoveAt, s.Done = name, now, false
+	s.Busy = now + DuelConfig.MoveTime(m)
+	s.Quiet = now
+	model:SetAttribute("Move", name)
 	setAction(model, "attack", face)
-	local startedAt = model:GetAttribute("ActionAt")
-	task.delay(C.Attack.Startup, hit, model, face, startedAt)
+	local token = s.Token
+	if m.Ultimate then
+		model:SetAttribute("Meter", 0)
+		task.delay(m.Startup, ultimate, model, face, token, m)
+	elseif m.Shot then
+		task.delay(m.Startup, fireShot, model, face, token, m)
+	elseif m.Sweep then
+		local checks = math.max(2, math.floor(m.Active / 0.04))
+		for i = 0, checks do
+			task.delay(m.Startup + m.Active * i / checks, strike, model, face, token, m)
+		end
+	else
+		task.delay(m.Startup, strike, model, face, token, m)
+		task.delay(m.Startup + m.Active * 0.6, strike, model, face, token, m)
+	end
 	return true
+end
+
+function Combat.Attack(model, face)
+	local s = st(model)
+	local name = Moves.NextLight(s.Move, os.clock() - (s.MoveAt or 0), airborne(model))
+	return use(model, name, face)
+end
+
+function Combat.Heavy(model, face)
+	return use(model, Moves.Heavy(airborne(model)), face)
+end
+
+function Combat.Special(model, slot, face)
+	if slot ~= 1 and slot ~= 2 then
+		return false
+	end
+	local s = st(model)
+	if os.clock() < s.Cd[slot] then
+		return false
+	end
+	local name = Moves.Special(model:GetAttribute("FighterId") or 1, slot)
+	if not use(model, name, face) then
+		return false
+	end
+	local cd = Moves.Get(name).Cooldown or 3
+	s.Cd[slot] = os.clock() + cd
+	model:SetAttribute("Cd" .. slot, DuelConfig.Now() + cd)
+	return true
+end
+
+function Combat.Ultimate(model, face)
+	if (model:GetAttribute("Meter") or 0) < C.MeterMax then
+		return false
+	end
+	return use(model, "Ult", face)
 end
 
 function Combat.Block(model, on)
@@ -179,7 +403,6 @@ function Combat.Block(model, on)
 	if Combat.Busy(model) or model:GetAttribute("Action") == "block" then
 		return false
 	end
-	-- block toward the opponent
 	local opp = hooks.Opponent(model)
 	local ra, ro = rootOf(model), opp and rootOf(opp)
 	local face = (ra and ro) and (ro.Position.X >= ra.Position.X and 1 or -1) or model:GetAttribute("Face") or 1
@@ -200,13 +423,16 @@ function Combat.Dodge(model, dir)
 	s.NextDodge = now + D.Cooldown
 	s.Invuln = now + D.Invuln
 	s.Busy = now + D.Time
+	s.Token += 1 -- a dodge cancels nothing in flight, but our own pending hit tests stop
 	setAction(model, "dodge", nil, dir)
 	return true
 end
 
--- the Action attribute of a finished timed action is cleared, so late joiners and the HUD see the truth
-function Combat.Step()
+-- every Heartbeat: projectiles, clearing finished actions, combo reset, training refills
+function Combat.Step(dt)
+	stepShots(dt or 1 / 60)
 	local now = os.clock()
+	local training = hooks.Training()
 	for model, s in pairs(state) do
 		if not model.Parent then
 			state[model] = nil
@@ -214,6 +440,23 @@ function Combat.Step()
 			local a = model:GetAttribute("Action")
 			if (a == "attack" or a == "dodge" or a == "hurt") and now >= s.Busy then
 				setAction(model, "")
+				if a == "attack" then
+					model:SetAttribute("Move", "")
+				end
+			end
+			if s.Combo > 0 and now - s.Quiet > 1 then
+				s.Combo = 0
+				model:SetAttribute("Combo", 0)
+				model:SetAttribute("ComboDamage", 0)
+			end
+			-- TRAINING: after a quiet moment, full health and a full meter, so you can keep practising
+			if training and alive(model) and now - s.Quiet > C.TrainingRefill then
+				if (model:GetAttribute("Health") or 0) < C.MaxHealth then
+					model:SetAttribute("Health", C.MaxHealth)
+				end
+				if (model:GetAttribute("Meter") or 0) < C.MeterMax then
+					model:SetAttribute("Meter", C.MeterMax)
+				end
 			end
 		end
 	end

@@ -4,7 +4,7 @@
 	bitmaps (one Frame per pixel, so they stay razor sharp at any size), and a tiny animation runner.
 
 	Kit.make(class, props, parent)          Kit.text(parent, props)      Kit.panel(parent, props)
-	Kit.icon(parent, name, color, props)    names: Fight Select Train Gear Credits Arrow Lock Back
+	Kit.icon(parent, name, color, props)    names: Fight Select Train Gear Credits Arrow Lock Back Dash Wave Rise Star Pause
 	Kit.anim(duration, fn(t), done)         t eases 0 -> 1 (out-cubic); returns a handle with :Cancel()
 	Kit.step(now)                           the menu router calls this every frame
 ]]
@@ -65,6 +65,12 @@ Kit.Icons = {
 	Arrow = { "#......", "###....", "#####..", "#######", "#####..", "###....", "#......" },
 	Lock = { "..###..", ".#...#.", ".#...#.", "#######", "###.###", "###.###", "#######" },
 	Back = { "...#...", "..##...", ".######", "#######", ".######", "..##...", "...#..." },
+	-- move types (the HUD's ability slots) and the ultimate
+	Dash = { "...##..", "....##.", "#######", "#######", "....##.", "...##..", "......." },
+	Wave = { "..###..", ".#####.", "##.####", "#.#####", "#######", ".#####.", "..###.." },
+	Rise = { "...#...", "..###..", ".#####.", "#######", "..###..", "..###..", "..###.." },
+	Star = { "...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", "##...##" },
+	Pause = { ".......", ".##.##.", ".##.##.", ".##.##.", ".##.##.", ".##.##.", "......." },
 }
 
 function Kit.icon(parent, name, color, props)

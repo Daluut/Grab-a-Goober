@@ -16,6 +16,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Motion = require(RS.Duels:WaitForChild("Motion"))
 local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
+local Moves = require(RS.Duels:WaitForChild("Moves"))
 
 local FighterView = {}
 FighterView.__index = FighterView
@@ -28,9 +29,9 @@ end
 local CB = DuelConfig.Combat
 -- how long each timed action shows (held ones: block, ko, victory, last until the attribute changes)
 local TIMED = {
-	attack = DuelConfig.AttackTime(),
+	attack = 2, -- moves end by their own timing (Moves); this is only a safety net
 	dodge = CB.Dodge.Time,
-	hurt = CB.Attack.HitStun,
+	hurt = 1.5, -- hit stun differs per move: the server clears it
 }
 
 -- the attack's frames follow the real timings: wind-up frames over Startup, the impact frame for Active,
@@ -60,6 +61,12 @@ function FighterView:Action()
 	local age = DuelConfig.Now() - (m:GetAttribute("ActionAt") or 0)
 	if TIMED[a] and age > TIMED[a] then
 		return nil
+	end
+	if a == "attack" then
+		local mv = Moves.Get(m:GetAttribute("Move") or "")
+		if mv and age > DuelConfig.MoveTime(mv) then
+			return nil
+		end
 	end
 	if a == "ko" then
 		local kb = animDef(self.Char, "knockback")
@@ -137,8 +144,17 @@ function FighterView:Update(now, opponentX)
 		if act ~= "dodge" then
 			self.Face = self.Model:GetAttribute("Face") or self.Face
 		end
-		def = animDef(self.Char, act)
-		f = act == "attack" and FighterView.AttackFrame(def, age) or FighterView.FrameAt(def, age, false)
+		local move = act == "attack" and Moves.Get(self.Model:GetAttribute("Move") or "")
+		if move then
+			def = animDef(self.Char, "attack")
+			f = Moves.Frame(self.Char.Anims, self.Model:GetAttribute("Move"), age)
+		else
+			def = animDef(self.Char, act)
+			f = act == "attack" and FighterView.AttackFrame(def, age) or FighterView.FrameAt(def, age, false)
+		end
+	elseif grounded and self.Model:GetAttribute("Crouch") then
+		def = animDef(self.Char, "land")
+		f = def.Frames[1] -- the landing squat doubles as the crouch
 	else
 		self.Face = Motion.Facing(pos.X, vel.X, opponentX, self.Face)
 		def = animDef(self.Char, st.Name)
@@ -156,13 +172,27 @@ function FighterView:Update(now, opponentX)
 	else
 		self.Image.ImageColor3 = Color3.new(1, 1, 1)
 	end
+	-- HIT-STOP: on a clean hit both fighters hold their frame for a beat (heavier hits hold longer) and the
+	-- one who was hit shudders; it sells the impact without slowing the game
+	local stopAge = math.min(hitAge, tnow - (self.Model:GetAttribute("HitConfirmAt") or -math.huge))
+	local stopping = stopAge >= 0 and stopAge < CB.HitStop and self.LastI ~= nil
 	local i = self.Char.Start + f - 1 + (self.Face < 0 and self.Char.Count or 0) -- mirrored copies follow the originals
+	if stopping then
+		i = self.LastI
+	end
+	self.LastI = i
 	self.Image.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
 	-- place the frame so its foot row is on the feet, snapped to the art-pixel grid
 	local feetOnFloor = grounded and DuelConfig.Arena.FloorY or feetY
 	local cx = math.floor(pos.X / P + 0.5) * P
 	local cy = math.floor(feetOnFloor / P + 0.5) * P + (Sheet.FrameH / 2 - (Sheet.FrameH - Sheet.FootY)) * P
-	self.Gui.StudsOffsetWorldSpace = Vector3.new(cx - pos.X, cy - pos.Y, 0.6)
+	-- a one-pixel step bob while walking or running (every fighter, so a stiff walk cycle still reads as steps)
+	if not act and st.Name == "walk" and grounded then
+		local phase = math.floor((now - st.Since) * 12 * math.clamp(math.abs(vel.X) / DuelConfig.Move.WalkSpeed, 0.6, 1.8))
+		cy += (phase % 4 == 1 or phase % 4 == 3) and P or 0
+	end
+	local shudder = (hitAge >= 0 and hitAge < CB.HitStop * 1.5) and ((math.floor(hitAge * 60) % 2 == 0) and P or -P) or 0
+	self.Gui.StudsOffsetWorldSpace = Vector3.new(cx - pos.X + shudder, cy - pos.Y, 0.6)
 	return act or st.Name
 end
 

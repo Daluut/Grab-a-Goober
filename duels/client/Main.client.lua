@@ -2,8 +2,9 @@
 	ANIME DUELS: client  (StarterPlayerScripts.Duels.Main)
 	The fixed duel camera, the animated arena, the menus (home, controls, character select), pixel sprites
 	for every fighter and responsive movement for your own fighter once you have picked one:
-	  A / D or arrows  move        Space  jump (hold for a full jump, tap for a short hop)
-	  J / Z / click  attack    K / C (hold)  block    L / Shift  dodge
+	  (default keys; players rebind them in SETTINGS > CONTROLS, and everything reads Input's bindings)
+	  A / D move (double-tap: run)   Space jump (hold for full height)   S crouch   J light   K heavy
+	  L (hold) block   Shift dodge   U / I abilities   O ultimate (full meter)   P pause
 	Your body is simulated on your machine (no input lag); the server keeps it on the 2D plane and in bounds.
 	Combat requests go to the server, which decides them; the action shows here at once (the same attribute
 	the server then confirms), and knockback the server sends ("Knock") is applied to our own body.
@@ -19,11 +20,14 @@ local ArenaView = require(script.Parent:WaitForChild("ArenaView"))
 local FighterView = require(script.Parent:WaitForChild("FighterView"))
 local Menu = require(script.Parent:WaitForChild("Menu"))
 local CombatHud = require(script.Parent:WaitForChild("CombatHud"))
+local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
+local Fx = require(script.Parent:WaitForChild("Fx"))
 
 local player = Players.LocalPlayer
 local M = DuelConfig.Move
 local CB = DuelConfig.Combat
 local Net = RS.Duels:WaitForChild("Net")
+local Moves = require(RS.Duels:WaitForChild("Moves"))
 
 -- Roblox's own walk controls would also move the body (and in 3D); the duel reads its own keys instead
 task.spawn(function()
@@ -90,7 +94,7 @@ Net.OnClientEvent:Connect(function(msg, vx, vy, stun)
 		return
 	end
 	knock.Vx, knock.Stun, knock.Until = vx, math.max(stun, 0.05), os.clock() + math.max(stun, 0.05)
-	if vy > 0 then
+	if vy ~= 0 then
 		local hum = player.Character:FindFirstChildOfClass("Humanoid")
 		root.AssemblyLinearVelocity = Vector3.new(vx, vy, 0)
 		if hum then
@@ -112,6 +116,8 @@ local function predict(char, action, face, dir)
 end
 
 local nextDodge = 0
+-- our own idea of the move we are in (mirrors the server's, so chains and cancels feel instant)
+local mine = { Move = nil, At = -math.huge, Rose = false }
 -- push the body sideways at vx: the Humanoid is told to walk that way at that speed (so it doesn't brake
 -- against us) and the velocity is set too, for this frame
 local function drive(hum, root, vx)
@@ -120,6 +126,34 @@ local function drive(hum, root, vx)
 	hum:Move(Vector3.new(vx > 0 and 1 or (vx < 0 and -1 or 0), 0, 0), false)
 	root.AssemblyLinearVelocity = Vector3.new(vx, v.Y, 0)
 end
+
+-- start a move: predicted here, asked of the server
+local function startMove(char, name, face, msg, ...)
+	mine.Move, mine.At, mine.Rose = name, os.clock(), false
+	char:SetAttribute("Move", name)
+	predict(char, "attack", face)
+	Net:FireServer(msg, ...)
+end
+
+-- may a new move start now? (free, or cancelling the current one the way the server allows)
+local function canStart(char, name, now)
+	local act = char:GetAttribute("Action") or ""
+	if act ~= "attack" then
+		return true
+	end
+	return mine.Move ~= nil and Moves.CanCancel(mine.Move, now - mine.At, name)
+end
+
+-- the launcher landed: we may jump after them straight away
+local function launchFree(char, now)
+	if mine.Move ~= "Launch" then
+		return false
+	end
+	local m = Moves.Get("Launch")
+	local hit = (char:GetAttribute("HitConfirmAt") or -math.huge) >= (char:GetAttribute("ActionAt") or 0) - 0.05
+	return hit and now - mine.At >= m.Startup + m.Active
+end
+
 -- combat: returns true when an action owns the body this frame (no walking or jumping)
 local function fight(char, root, hum, now, grounded)
 	local act = char:GetAttribute("Action") or ""
@@ -137,18 +171,74 @@ local function fight(char, root, hum, now, grounded)
 		drive(hum, root, (char:GetAttribute("ActionDir") or 1) * CB.Dodge.Speed)
 		return true
 	end
-	if act == "hurt" and age < CB.Attack.HitStun then
+	if act == "hurt" and age < 1.5 then
 		hum:Move(Vector3.zero, false)
-		return true
-	end
-	if act == "attack" and age < DuelConfig.AttackTime() then
-		if grounded then
-			hum:Move(Vector3.zero, false) -- planted swing; in the air you keep your momentum
-		end
 		return true
 	end
 	local view = views[char]
 	local face = view and view.Face or char:GetAttribute("Face") or 1
+	local mv = Input.Move()
+	local airborne = not grounded
+	-- the next attack press, whichever kind (buffered a little so presses during a swing chain cleanly)
+	local function tryAttacks()
+		if Input.Take("Ultimate", 0.15) then
+			if (char:GetAttribute("Meter") or 0) >= CB.MeterMax and canStart(char, "Ult", now) then
+				startMove(char, "Ult", mv ~= 0 and mv or face, "Ultimate", mv ~= 0 and mv or face)
+				return true
+			end
+		end
+		for slot = 1, 2 do
+			if Input.Take("Ability" .. slot, 0.15) then
+				local name = Moves.Special(char:GetAttribute("FighterId") or 1, slot)
+				local ready = (char:GetAttribute("Cd" .. slot) or 0) <= DuelConfig.Now()
+				if ready and canStart(char, name, now) then
+					local f = mv ~= 0 and mv or face
+					startMove(char, name, f, "Special", slot, f)
+					return true
+				end
+			end
+		end
+		if Input.Take("Heavy", 0.15) then
+			local name = Moves.Heavy(airborne)
+			if canStart(char, name, now) then
+				local f = mv ~= 0 and mv or face
+				startMove(char, name, f, "Heavy", f)
+				return true
+			end
+		end
+		local name = Moves.NextLight(mine.Move, now - mine.At, airborne)
+		if canStart(char, name, now) and Input.TakeAttack(0.15) then
+			local f = mv ~= 0 and mv or face -- swing the way you are pushing
+			startMove(char, name, f, "Attack", f)
+			return true
+		end
+		return false
+	end
+	if act == "attack" then
+		local name = char:GetAttribute("Move") or mine.Move
+		local m = Moves.Get(name or "")
+		local mage = now - mine.At
+		if m and mage < DuelConfig.MoveTime(m) and not launchFree(char, now) then
+			tryAttacks() -- cancels: the chain, or into a heavy / special / ultimate
+			local speed, up = Moves.Drive(name, mage)
+			if up > 0 and mage >= m.Startup and not mine.Rose then
+				mine.Rose = true
+				root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, up, 0)
+				hum:ChangeState(Enum.HumanoidStateType.Freefall)
+			end
+			local f = char:GetAttribute("Face") or face
+			if speed > 0 then
+				drive(hum, root, f * speed)
+			elseif grounded then
+				hum:Move(Vector3.zero, false) -- planted swing; in the air you keep your momentum
+			end
+			return true
+		end
+		if launchFree(char, now) then
+			predict(char, "")
+			char:SetAttribute("Move", "")
+		end
+	end
 	-- block: hold to keep the guard up
 	local blocking = act == "block"
 	if Input.BlockHeld() and grounded then
@@ -164,19 +254,26 @@ local function fight(char, root, hum, now, grounded)
 		Net:FireServer("Block", false)
 	end
 	if Input.TakeDodge(0.12) and now >= nextDodge then
-		local mv = Input.Move()
 		local dir = mv ~= 0 and mv or -face -- no direction held: slip back
 		nextDodge = now + CB.Dodge.Cooldown
 		predict(char, "dodge", nil, dir)
 		Net:FireServer("Dodge", dir)
 		return true
 	end
-	if Input.TakeAttack(0.15) then
-		local mv = Input.Move()
-		face = mv ~= 0 and mv or face -- swing the way you are pushing
-		predict(char, "attack", face)
-		Net:FireServer("Attack", face)
+	if tryAttacks() then
 		return true
+	end
+	-- crouch: hold down on the ground (a low guard stance; you stop walking)
+	local crouch = grounded and Input.Held("Down")
+	if char:GetAttribute("Crouch") ~= crouch then
+		char:SetAttribute("Crouch", crouch)
+	end
+	if crouch then
+		hum:Move(Vector3.zero, false)
+		return true
+	end
+	if Input.Running() then
+		hum.WalkSpeed = CB.RunSpeed
 	end
 	return false
 end
@@ -190,6 +287,11 @@ local function control(now)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not (root and hum) then
 		return
+	end
+	-- a menu covers the fight: the body stands still and no key reaches it
+	local playing = Menu.Current == "Game" and not Menu.Paused
+	if Input.Enabled() ~= playing then
+		Input.SetEnabled(playing)
 	end
 	-- stay on the fighting plane, upright
 	local p = root.Position
@@ -237,9 +339,12 @@ end)
 local lastView = os.clock()
 RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, function()
 	local now = os.clock()
-	CombatHud.Step(now, now - lastView)
+	local dt = now - lastView
+	CombatHud.Step(now, dt)
+	TouchControls.Step(player.Character, now)
 	lastView = now
-	CameraRig.Apply(Menu.CameraOffset(now)) -- menus pan the camera slowly: the arena layers slide in parallax
+	-- menus pan the camera slowly (the arena layers slide in parallax); in a fight, hits shake it
+	CameraRig.Apply(Menu.CameraOffset(now) + Fx.Step(now, dt, views))
 	for model, v in pairs(views) do
 		v:Update(now, opponentOf(model))
 	end

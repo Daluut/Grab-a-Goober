@@ -1,20 +1,36 @@
 --[[
-	COMBAT HUD  (StarterPlayerScripts.Duels.CombatHud)   phase B
-	Health bars for both slots (name, fighter, a bar that drains with a trailing white chunk), the K.O. banner,
-	a TRAINING tag when the opponent is the sparring partner, and the combat keys along the bottom.
-	The full fight HUD (round pips, timer, countdown, results) is phase E.
+	COMBAT HUD  (StarterPlayerScripts.Duels.CombatHud)   the match HUD
+	Across the top, mirrored for the two players: a large portrait at the far edge, facing the centre (it
+	reacts to damage: steady > strained > hurt > critical, a flash and shudder on heavy hits), the fighter's
+	name, a long health bar running to the centre (the bar drops first; a pale chunk behind it catches up a
+	moment later; it heats up and pulses when the fighter is close to defeat), the ULTIMATE meter beneath it
+	(fills smoothly, glows "READY" when full), and the two ability slots with their keys and cooldowns.
+	In the centre: the round timer, round pips for both players and a pause button.
+	Combo counters pop up on the attacker's side (hits + total damage, milestone callouts) and fade after.
+	Every key shown comes from the player's own bindings (Input.Label).
+	Match data (timer, rounds) comes from workspace attributes the server's match controller sets:
+	  DuelRoundEnd (server time the round ends, 0 = no clock), DuelRound, DuelWins1, DuelWins2, DuelRoundsToWin.
+	Portrait art: DuelConfig.Art.Portraits (one 96 x 96 cell per damage state, 4 states per fighter row) when
+	uploaded; until then the detailed showcase bust, with the damage shown by tint, marks and motion.
 
 	CombatHud.Build(hud)   once, into the in-game ScreenGui
-	CombatHud.Step(now)    every frame
+	CombatHud.Step(now, dt)   every frame
+	CombatHud.OnPause(fn)   the pause button
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Moves = require(RS.Duels:WaitForChild("Moves"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local Input = require(script.Parent:WaitForChild("Input"))
 
 local CombatHud = {}
 local C = DuelConfig.Ui
-local bars = {}
-local ko, tag
+local CB = DuelConfig.Combat
+local sides = {}
+local ko, tag, timer, pips, pauseFn
+local STATES = { "STEADY", "STRAINED", "HURT", "CRITICAL" }
+local MILESTONES = { [5] = "NICE!", [10] = "GREAT!", [15] = "AMAZING!", [20] = "UNSTOPPABLE!" }
 
 local function bodyIn(slot)
 	for _, m in ipairs(workspace:GetChildren()) do
@@ -24,33 +40,162 @@ local function bodyIn(slot)
 	end
 	return nil
 end
+CombatHud.BodyIn = bodyIn
+
+local function stateOf(k)
+	if k > 0.6 then
+		return 1
+	elseif k > 0.35 then
+		return 2
+	elseif k > 0.15 then
+		return 3
+	end
+	return 4
+end
+CombatHud.StateOf = stateOf
+
+-- a hard pixel frame: dark outer edge, coloured inner line
+local function pixelBox(parent, props, inner)
+	local f = Kit.make("Frame", props, parent)
+	Kit.make("UIStroke", { Name = "Edge", Color = C.Ink, Thickness = 3 }, f)
+	local line = Kit.make("UIStroke", { Name = "Inner", Color = inner or C.Paper, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, Kit.make("Frame", { Name = "InnerBox", BackgroundTransparency = 1, Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -4) }, f))
+	return f, line
+end
+
+local function buildSide(top, slot)
+	local right = slot == 2
+	local ax = right and 1 or 0
+	local s = { Slot = slot, Right = right, Shown = 1, Trail = 1, Meter = 0, State = 1, Fighter = nil, HitSeen = 0, ComboShown = 0, Ready = false }
+	-- portrait (square, far edge)
+	local port, portLine = pixelBox(top, {
+		Name = "Portrait" .. slot,
+		BackgroundColor3 = C.Navy,
+		AnchorPoint = Vector2.new(ax, 0),
+		Position = UDim2.fromScale(right and 1 or 0, 0),
+		Size = UDim2.fromScale(0.1, 1),
+		ClipsDescendants = true,
+	})
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, port)
+	Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(70, 66, 110), Color3.fromRGB(20, 18, 40)) }, port)
+	s.Port, s.PortLine = port, portLine
+	s.PortScale = Kit.make("UIScale", { Scale = 1 }, port)
+	-- damage overlays: marks (strained+), red wash (hurt+), pulse (critical)
+	s.Wash = Kit.make("Frame", { Name = "Wash", BackgroundColor3 = C.Red, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4 }, port)
+	s.Flash = Kit.make("Frame", { Name = "Flash", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5 }, port)
+	s.Marks = {}
+	local marks = { { 0.22, 0.3 }, { 0.7, 0.42 }, { 0.35, 0.68 }, { 0.62, 0.2 } }
+	for i, pos in ipairs(marks) do
+		local mk = Kit.make("Frame", { Name = "Mark" .. i, BackgroundTransparency = 1, Position = UDim2.fromScale(pos[1], pos[2]), Size = UDim2.fromScale(0.14, 0.14), ZIndex = 4, Visible = false }, port)
+		-- a short diagonal scratch, three pixels
+		for j = 0, 2 do
+			Kit.make("Frame", { BackgroundColor3 = Color3.fromRGB(150, 20, 30), Position = UDim2.fromScale(j / 3, j / 3), Size = UDim2.fromScale(0.34, 0.34), ZIndex = 4 }, mk)
+		end
+		s.Marks[i] = mk
+	end
+	s.StateTag = Kit.text(port, { Name = "State", Text = "", TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.9, 0.13), ZIndex = 6, TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	-- name plate under the bar area
+	local barX = 0.105
+	s.Name = Kit.text(top, {
+		Name = "FighterName" .. slot,
+		Text = "",
+		TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left,
+		AnchorPoint = Vector2.new(ax, 0),
+		Position = UDim2.fromScale(right and 1 - barX or barX, 0.64),
+		Size = UDim2.fromScale(0.2, 0.17),
+		TextStrokeTransparency = 0,
+		TextStrokeColor3 = C.Ink,
+	})
+	-- health bar: runs from the portrait to the centre
+	local bar, barLine = pixelBox(top, {
+		Name = "Bar" .. slot,
+		BackgroundColor3 = C.Ink,
+		AnchorPoint = Vector2.new(ax, 0),
+		Position = UDim2.fromScale(right and 1 - barX or barX, 0.08),
+		Size = UDim2.fromScale(0.335, 0.3),
+		ClipsDescendants = true,
+	})
+	s.Bar, s.BarLine = bar, barLine
+	local anchor = Vector2.new(ax, 0) -- bars empty from the centre back towards the portrait
+	local pos = UDim2.fromScale(right and 1 or 0, 0)
+	s.Drain = Kit.make("Frame", { Name = "Drain", BackgroundColor3 = Color3.fromRGB(255, 236, 200), AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(1, 1) }, bar)
+	s.Fill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(1, 1) }, bar)
+	s.FillGrad = Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(190, 180, 170)) }, s.Fill)
+	Kit.make("Frame", { Name = "Shine", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.6, Position = UDim2.fromScale(0, 0.12), Size = UDim2.fromScale(1, 0.14) }, s.Fill)
+	-- notches every 10 %
+	for i = 1, 9 do
+		Kit.make("Frame", { Name = "Notch", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.5, Position = UDim2.fromScale(i / 10, 0.7), Size = UDim2.new(0, 2, 0.3, 0), ZIndex = 3 }, bar)
+	end
+	-- ultimate meter
+	local meter, meterLine = pixelBox(top, {
+		Name = "Meter" .. slot,
+		BackgroundColor3 = C.Ink,
+		AnchorPoint = Vector2.new(ax, 0),
+		Position = UDim2.fromScale(right and 1 - barX or barX, 0.43),
+		Size = UDim2.fromScale(0.22, 0.15),
+		ClipsDescendants = true,
+	}, C.Plum)
+	s.MeterBox, s.MeterLine = meter, meterLine
+	s.MeterFill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Cyan, AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(0, 1) }, meter)
+	for i = 1, 3 do
+		Kit.make("Frame", { Name = "Seg", BackgroundColor3 = C.Ink, Position = UDim2.fromScale(i / 4, 0), Size = UDim2.new(0, 2, 1, 0), ZIndex = 3 }, meter)
+	end
+	s.MeterText = Kit.text(meter, { Name = "Label", Text = "", ZIndex = 4, Position = UDim2.fromScale(0, 0.1), Size = UDim2.fromScale(1, 0.8), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	-- ability slots + ultimate key, beside the meter
+	s.Slots = {}
+	for i = 1, 3 do
+		local x = barX + 0.228 + (i - 1) * 0.036
+		local box = pixelBox(top, {
+			Name = "Ability" .. i .. "_" .. slot,
+			BackgroundColor3 = C.Coal,
+			AnchorPoint = Vector2.new(ax, 0),
+			Position = UDim2.fromScale(right and 1 - x or x, 0.43),
+			Size = UDim2.fromScale(0.03, 0.4),
+		}, C.Dim)
+		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, box)
+		local cd = Kit.make("Frame", { Name = "Cooldown", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), ZIndex = 4 }, box)
+		local key = Kit.text(box, { Name = "Key", Text = "", ZIndex = 5, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1.05, 1.08), Size = UDim2.fromScale(0.55, 0.35), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+		s.Slots[i] = { Box = box, Cd = cd, Key = key, Icon = nil, Kind = nil }
+	end
+	-- combo counter (beside the attacker's side, under the HUD)
+	s.Combo = Kit.make("Frame", { Name = "Combo" .. slot, BackgroundTransparency = 1, Visible = false, AnchorPoint = Vector2.new(ax, 0), Position = UDim2.fromScale(right and 0.97 or 0.03, 1.35), Size = UDim2.fromScale(0.2, 1.1) }, top)
+	s.ComboScale = Kit.make("UIScale", { Scale = 1 }, s.Combo)
+	s.ComboHits = Kit.text(s.Combo, { Name = "Hits", Text = "", TextColor3 = C.Gold, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Size = UDim2.fromScale(1, 0.5), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	s.ComboDmg = Kit.text(s.Combo, { Name = "Damage", Text = "", TextColor3 = C.Paper, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.52), Size = UDim2.fromScale(0.8, 0.22), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	s.ComboCall = Kit.text(s.Combo, { Name = "Callout", Text = "", TextColor3 = C.Cyan, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.76), Size = UDim2.fromScale(0.9, 0.22), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	return s
+end
 
 function CombatHud.Build(hud)
-	bars = {}
+	sides = {}
+	-- the top strip keeps its shape on any screen: full width, height from the width
+	local top = Kit.make("Frame", { Name = "Top", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromScale(0.97, 0.2) }, hud)
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 9.5 }, top)
 	for slot = 1, 2 do
-		local right = slot == 2
-		local box = Kit.make("Frame", {
-			Name = "Health" .. slot,
-			BackgroundTransparency = 1,
-			AnchorPoint = Vector2.new(right and 1 or 0, 0),
-			Position = right and UDim2.new(1, -136, 0, 10) or UDim2.new(0, 12, 0, 10),
-			Size = UDim2.new(0.3, 0, 0, 44),
-		}, hud)
-		local name = Kit.text(box, {
-			Name = "FighterName",
-			Text = "",
-			TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left,
-			Size = UDim2.new(1, 0, 0, 14),
-		})
-		local frame = Kit.make("Frame", { Name = "Bar", BackgroundColor3 = C.Ink, Position = UDim2.new(0, 0, 0, 20), Size = UDim2.new(1, 0, 0, 20) }, box)
-		Kit.make("UIStroke", { Color = C.Paper, Thickness = 2 }, frame)
-		local anchor = Vector2.new(right and 1 or 0, 0)
-		local pos = UDim2.fromScale(right and 1 or 0, 0)
-		local drain = Kit.make("Frame", { Name = "Drain", BorderSizePixel = 0, BackgroundColor3 = C.Paper, AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(1, 1) }, frame)
-		local fill = Kit.make("Frame", { Name = "Fill", BorderSizePixel = 0, BackgroundColor3 = C.Gold, AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(1, 1) }, frame)
-		Kit.make("Frame", { Name = "Shine", BorderSizePixel = 0, BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.7, Size = UDim2.new(1, 0, 0, 4) }, fill)
-		bars[slot] = { Box = box, Name = name, Fill = fill, Drain = drain, Shown = 1, Trail = 1 }
+		sides[slot] = buildSide(top, slot)
 	end
+	-- centre: timer, round pips, pause
+	local clock = pixelBox(top, { Name = "Clock", BackgroundColor3 = C.Ink, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.07, 0.62) }, C.Gold)
+	timer = Kit.text(clock, { Name = "Timer", Text = "--", TextColor3 = C.Paper, Position = UDim2.fromScale(0.08, 0.12), Size = UDim2.fromScale(0.84, 0.76) })
+	pips = {}
+	for slot = 1, 2 do
+		pips[slot] = {}
+		for i = 1, 2 do
+			local x = slot == 1 and (0.5 - 0.045 - (i - 1) * 0.016) or (0.5 + 0.045 + (i - 1) * 0.016)
+			local p = Kit.make("Frame", { Name = "Pip" .. slot .. "_" .. i, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(x, 0.12), Size = UDim2.fromScale(0.012, 0.12) }, top)
+			Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, p)
+			Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, p)
+			pips[slot][i] = p
+		end
+	end
+	local pause = Kit.make("TextButton", { Name = "Btn_PAUSE", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.68), Size = UDim2.fromScale(0.03, 0.3) }, top)
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, pause)
+	Kit.make("UIStroke", { Color = C.Paper, Thickness = 2 }, pause)
+	Kit.icon(pause, "Pause", C.Paper, { Position = UDim2.fromScale(0.15, 0.15), Size = UDim2.fromScale(0.7, 0.7) })
+	pause.Activated:Connect(function()
+		if pauseFn then
+			pauseFn()
+		end
+	end)
 	ko = Kit.text(hud, {
 		Name = "KO",
 		Text = "K.O.",
@@ -64,51 +209,226 @@ function CombatHud.Build(hud)
 	})
 	tag = Kit.text(hud, {
 		Name = "TrainingTag",
-		Text = "TRAINING  /  CPU PARTNER",
+		Text = "",
 		Visible = false,
 		TextColor3 = C.Cyan,
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 16),
-		Size = UDim2.new(0.3, 0, 0, 14),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -30),
+		Size = UDim2.new(0.7, 0, 0, 12),
+		TextStrokeTransparency = 0,
+		TextStrokeColor3 = C.Ink,
 	})
-	Kit.text(hud, {
+	CombatHud.Keys = Kit.text(hud, {
 		Name = "Keys",
-		Text = "A D MOVE   SPACE JUMP   J ATTACK   K BLOCK   L DODGE   M MENU",
+		Text = "",
 		TextColor3 = C.Paper,
 		TextTransparency = 0.25,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -10),
-		Size = UDim2.new(0.6, 0, 0, 12),
+		Size = UDim2.new(0.7, 0, 0, 12),
 	})
+	local function keys()
+		local L = Input.Label
+		CombatHud.Keys.Text = string.format("%s %s MOVE   %s JUMP   %s LIGHT   %s HEAVY   %s BLOCK   %s DASH   %s %s ABILITIES   %s ULT",
+			L("Left"), L("Right"), L("Jump"), L("Light"), L("Heavy"), L("Block"), L("Dodge"), L("Ability1"), L("Ability2"), L("Ultimate"))
+		for _, s in ipairs(sides) do
+			s.Slots[1].Key.Text = L("Ability1")
+			s.Slots[2].Key.Text = L("Ability2")
+			s.Slots[3].Key.Text = L("Ultimate")
+		end
+	end
+	keys()
+	Input.OnChanged(keys)
+	tag.Text = "TRAINING   PAUSE FOR RESET, CPU MODE AND CPU LEVEL"
+end
+
+function CombatHud.OnPause(fn)
+	pauseFn = fn
+end
+
+local function setFighter(s, n)
+	s.Fighter = n
+	if s.Art then
+		FighterArt.Set(s.Art, n)
+	else
+		s.Art = FighterArt.Sprite(s.Port, n, { Name = "Face", ZIndex = 2, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1) }, "bust", false)
+	end
+	s.Art.Flip = s.Right -- facing the centre
+	s.Art.Still = false
+	local r = DuelConfig.Roster[n]
+	local accent = r and r.Accent or C.Paper
+	s.PortLine.Color = accent
+	s.MeterFill.BackgroundColor3 = accent:Lerp(C.Cyan, 0.35)
+	-- ability icons for this kit
+	for i = 1, 3 do
+		local kind = i == 3 and "Star" or Moves.Special(n, i)
+		local sl = s.Slots[i]
+		if sl.Kind ~= kind then
+			if sl.Icon then
+				sl.Icon:Destroy()
+			end
+			sl.Icon = Kit.icon(sl.Box, kind, i == 3 and C.Gold or accent, { Position = UDim2.fromScale(0.15, 0.15), Size = UDim2.fromScale(0.7, 0.7), ZIndex = 3 })
+			for _, px in ipairs(sl.Icon:GetChildren()) do
+				if px:IsA("GuiObject") then
+					px.ZIndex = 3
+				end
+			end
+			sl.Kind = kind
+		end
+	end
+end
+
+local function stepSide(s, m, now, dt, tnow)
+	local n = m:GetAttribute("FighterId") or 1
+	if s.Fighter ~= n then
+		setFighter(s, n)
+	end
+	local r = DuelConfig.Roster[n]
+	s.Name.Text = (r and r.Name or "?") .. (m:GetAttribute("Partner") and "  CPU" or "")
+	s.Name.TextColor3 = r and r.Accent or C.Paper
+	local max = m:GetAttribute("MaxHealth") or CB.MaxHealth
+	local k = math.clamp((m:GetAttribute("Health") or max) / max, 0, 1)
+	-- the bar slides down quickly; the pale chunk waits, then catches up slowly
+	if k < s.Shown then
+		s.Shown = math.max(k, s.Shown - dt * 1.6)
+		s.HurtAt = now
+	else
+		s.Shown = k
+	end
+	if s.Shown >= s.Trail then
+		s.Trail = s.Shown
+	elseif now - (s.HurtAt or 0) > 0.45 then
+		s.Trail = math.max(s.Shown, s.Trail - dt * 0.5)
+	end
+	s.Fill.Size = UDim2.fromScale(s.Shown, 1)
+	s.Drain.Size = UDim2.fromScale(s.Trail, 1)
+	local hot = k > 0.5 and C.Gold or (k > 0.25 and Color3.fromRGB(240, 140, 50) or C.Red)
+	if k <= 0.15 and k > 0 then -- close to defeat: a slow pulse
+		hot = C.Red:Lerp(Color3.new(1, 0.85, 0.85), (math.sin(now * 7) + 1) * 0.25)
+		s.BarLine.Color = C.Red:Lerp(C.Paper, (math.sin(now * 7) + 1) * 0.5)
+	else
+		s.BarLine.Color = C.Paper
+	end
+	s.Fill.BackgroundColor3 = hot
+	-- portrait condition
+	local state = stateOf(k)
+	if state ~= s.State then
+		s.State = state
+		s.StateTag.Text = state > 1 and STATES[state] or ""
+		s.StateTag.TextColor3 = state >= 3 and C.Red or C.Gold
+		Kit.anim(0.35, function(t)
+			s.PortScale.Scale = 1 + 0.1 * (1 - t)
+		end)
+	end
+	for i, mk in ipairs(s.Marks) do
+		mk.Visible = state >= 2 and i <= (state == 2 and 1 or state == 3 and 3 or 4)
+	end
+	local tint = ({ Color3.new(1, 1, 1), Color3.fromRGB(245, 232, 226), Color3.fromRGB(235, 200, 196), Color3.fromRGB(225, 170, 170) })[state]
+	if s.Art then
+		s.Art.Label.ImageColor3 = tint
+	end
+	s.Wash.BackgroundTransparency = state == 4 and (0.65 + 0.2 * math.sin(now * 6)) or (state == 3 and 0.85 or 1)
+	-- heavy hits: the portrait flashes and shudders
+	local hitAt = m:GetAttribute("HitAt") or 0
+	if hitAt > s.HitSeen then
+		s.HitSeen = hitAt
+		local heavy = (m:GetAttribute("LastDamage") or 0) >= 9
+		s.Flash.BackgroundTransparency = heavy and 0.2 or 0.6
+		s.ShakeUntil = now + (heavy and 0.3 or 0.12)
+	end
+	s.Flash.BackgroundTransparency = math.min(1, s.Flash.BackgroundTransparency + dt * 5)
+	local shake = (s.ShakeUntil or 0) > now and (math.floor(now * 50) % 2 == 0 and 3 or -3) or 0
+	s.Port.Position = UDim2.new(s.Right and 1 or 0, shake, 0, 0)
+	-- meter
+	local meter = math.clamp((m:GetAttribute("Meter") or 0) / CB.MeterMax, 0, 1)
+	s.Meter += (meter - s.Meter) * math.min(1, dt * 8)
+	s.MeterFill.Size = UDim2.fromScale(s.Meter, 1)
+	local ready = meter >= 1
+	if ready and not s.Ready then
+		Kit.anim(0.4, function(t)
+			s.MeterBox.Size = UDim2.fromScale(0.22 * (1 + 0.12 * (1 - t)), 0.15 * (1 + 0.5 * (1 - t)))
+		end)
+	end
+	s.Ready = ready
+	s.MeterText.Text = ready and "ULTIMATE READY" or ""
+	s.MeterText.TextColor3 = C.Gold:Lerp(C.Paper, (math.sin(now * 8) + 1) / 2)
+	s.MeterLine.Color = ready and C.Gold or C.Plum
+	-- abilities: the dark cover shrinks as the cooldown runs out
+	for i = 1, 2 do
+		local name = Moves.Special(n, i)
+		local cdTotal = (Moves.Get(name) or {}).Cooldown or 1
+		local left = math.max(0, (m:GetAttribute("Cd" .. i) or 0) - tnow)
+		s.Slots[i].Cd.Size = UDim2.fromScale(1, math.clamp(left / cdTotal, 0, 1))
+	end
+	s.Slots[3].Cd.Size = UDim2.fromScale(1, 1 - meter)
+	-- combo counter
+	local combo = m:GetAttribute("Combo") or 0
+	local comboAge = tnow - (m:GetAttribute("ComboAt") or -math.huge)
+	if combo >= 2 and comboAge < 1.4 then
+		s.Combo.Visible = true
+		if combo ~= s.ComboShown then
+			s.ComboShown = combo
+			s.ComboHits.Text = combo .. " HITS"
+			Kit.anim(0.18, function(t)
+				s.ComboScale.Scale = 1.25 - 0.25 * t
+			end)
+			local call
+			for at, txt in pairs(MILESTONES) do
+				if combo >= at and (not call or at > call[1]) then
+					call = { at, txt }
+				end
+			end
+			s.ComboCall.Text = call and call[2] or ""
+		end
+		s.ComboDmg.Text = (m:GetAttribute("ComboDamage") or 0) .. " DMG"
+		local fade = math.clamp((comboAge - 0.9) / 0.5, 0, 1)
+		s.ComboHits.TextTransparency, s.ComboDmg.TextTransparency, s.ComboCall.TextTransparency = fade, fade, fade
+		s.ComboHits.TextStrokeTransparency, s.ComboDmg.TextStrokeTransparency, s.ComboCall.TextStrokeTransparency = fade, fade, fade
+		s.ComboCall.TextColor3 = C.Cyan:Lerp(C.Gold, (math.sin(now * 10) + 1) / 2)
+	else
+		s.Combo.Visible = false
+		s.ComboShown = 0
+	end
 end
 
 function CombatHud.Step(now, dt)
-	local anyKo = false
-	local partner = false
-	for slot, b in pairs(bars) do
+	dt = dt or 1 / 60
+	local tnow = DuelConfig.Now()
+	local anyKo, partner = false, false
+	for slot, s in ipairs(sides) do
 		local m = bodyIn(slot)
-		b.Box.Visible = m ~= nil
+		for _, o in ipairs({ s.Port, s.Bar, s.MeterBox, s.Name, s.Slots[1].Box, s.Slots[2].Box, s.Slots[3].Box }) do
+			o.Visible = m ~= nil
+		end
 		if m then
-			local max = m:GetAttribute("MaxHealth") or DuelConfig.Combat.MaxHealth
-			local k = math.clamp((m:GetAttribute("Health") or max) / max, 0, 1)
-			local r = DuelConfig.Roster[m:GetAttribute("FighterId") or 1]
-			b.Name.Text = (r and r.Name or "?") .. (m:GetAttribute("Partner") and "  CPU" or "")
-			b.Name.TextColor3 = r and r.Accent or C.Paper
-			-- the bar snaps down; the white chunk behind it follows after a beat
-			b.Shown = k
-			if k >= b.Trail then
-				b.Trail = k
-			else
-				b.Trail = math.max(k, b.Trail - (dt or 1 / 60) * 0.6)
-			end
-			b.Fill.Size = UDim2.fromScale(b.Shown, 1)
-			b.Drain.Size = UDim2.fromScale(b.Trail, 1)
-			b.Fill.BackgroundColor3 = k > 0.5 and C.Gold or (k > 0.25 and Color3.fromRGB(240, 140, 50) or C.Red)
+			stepSide(s, m, now, dt, tnow)
 			if m:GetAttribute("Action") == "ko" then
 				anyKo = true
 			end
 			if m:GetAttribute("Partner") then
 				partner = true
+			end
+		else
+			s.Combo.Visible = false
+		end
+	end
+	-- match clock and rounds (set by the server's match controller)
+	if timer then
+		local roundEnd = workspace:GetAttribute("DuelRoundEnd") or 0
+		if roundEnd > 0 then
+			local left = math.max(0, math.ceil(roundEnd - tnow))
+			timer.Text = tostring(left)
+			timer.TextColor3 = left <= 10 and C.Red:Lerp(C.Paper, (math.sin(now * 8) + 1) / 2) or C.Paper
+		else
+			timer.Text = partner and "--" or "--"
+			timer.TextColor3 = C.Paper
+		end
+		local need = workspace:GetAttribute("DuelRoundsToWin") or 2
+		for slot = 1, 2 do
+			local wins = workspace:GetAttribute("DuelWins" .. slot) or 0
+			for i, p in ipairs(pips[slot]) do
+				p.Visible = i <= need
+				p.BackgroundColor3 = i <= wins and C.Gold or C.Coal
 			end
 		end
 	end

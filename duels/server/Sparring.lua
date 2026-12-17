@@ -1,19 +1,65 @@
 --[[
-	SPARRING  (ServerScriptService.Duels.Sparring)   the TRAINING partner
-	A CPU fighter for practising alone. It goes through the same Combat rules as a player (same requests,
-	same checks), so whatever works on it works on a person. It walks in, swings when you are in reach,
-	sometimes blocks when you swing, sometimes dodges back, and gets back up after a KO like anyone else.
-	A real player who picks a fighter while it holds a slot takes its place.
+	SPARRING  (ServerScriptService.Duels.Sparring)   the CPU fighter (TRAINING partner, practice opponent)
+	It plays through the same Combat requests as a person (same checks, same cooldowns, same meter), so
+	whatever works on it works on a player. Each think it reads the distance and what you are doing, then:
+	walks in or backs off, jumps, strings light attacks into a heavy or a special (a launcher is followed by
+	a jump and an air string), throws its projectile from range, uses its ultimate when the meter is full,
+	and blocks or dodges your swings. Difficulty (DuelConfig.Ai) sets how fast it reacts, how often it
+	guards and how far its combos go.
+	Modes (TRAINING, set by the player with Net "PartnerMode"):
+	  fight  plays normally        stand  a dummy that just stands there
+	  block  stands and blocks everything        jump  keeps jumping (practise anti-airs and air combos)
 
 	Sparring.Step(model, opponent, dt)   every Heartbeat while it is in the arena
+	Sparring.SetMode(model, mode)   Sparring.SetLevel(model, "Easy" | "Normal" | "Hard")   Sparring.Free(model)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Moves = require(RS.Duels:WaitForChild("Moves"))
 local Combat = require(script.Parent:WaitForChild("Combat"))
 
 local Sparring = {}
-local brain = {} -- [model] = { NextSwing, BlockUntil, Think }
+local brain = {}
 local rng = Random.new()
+local MODES = { fight = true, stand = true, block = true, jump = true }
+
+local function getBrain(model)
+	local b = brain[model]
+	if not b then
+		b = { Mode = "fight", Level = DuelConfig.Ai.Levels[DuelConfig.Ai.Default], Next = os.clock() + 0.8, BlockUntil = 0, Plan = nil, Step = 0, JumpAt = 0 }
+		brain[model] = b
+	end
+	return b
+end
+
+function Sparring.SetMode(model, mode)
+	if type(mode) == "string" and MODES[mode] then
+		local b = getBrain(model)
+		b.Mode, b.Plan = mode, nil
+		model:SetAttribute("CpuMode", mode)
+		if model:GetAttribute("Action") == "block" then
+			Combat.Block(model, false)
+		end
+	end
+end
+
+function Sparring.SetLevel(model, level)
+	local L = DuelConfig.Ai.Levels[level]
+	if L then
+		getBrain(model).Level = L
+		model:SetAttribute("CpuLevel", level)
+	end
+end
+
+-- a combo plan: a list of steps, each one request ("L" light, "H" heavy, "S1" / "S2" special, "J" jump)
+local PLANS = {
+	{ "L", "L", "L" },
+	{ "L", "L", "H", "J", "L", "L", "AH" },
+	{ "L", "L", "S1" },
+	{ "L", "H", "J", "L", "L" },
+	{ "L", "L", "S2" },
+	{ "H", "J", "L", "L", "AH" },
+}
 
 function Sparring.Step(model, opponent, dt)
 	local root = model:FindFirstChild("HumanoidRootPart")
@@ -21,32 +67,58 @@ function Sparring.Step(model, opponent, dt)
 	if not (root and hum) then
 		return
 	end
-	local b = brain[model]
-	if not b then
-		b = { NextSwing = os.clock() + 1, BlockUntil = 0, Think = 0 }
-		brain[model] = b
-	end
+	local b = getBrain(model)
+	local L = b.Level
 	local now = os.clock()
 	local push = Combat.Push(model)
 	local function drive(vx)
 		local v = root.AssemblyLinearVelocity
 		hum.WalkSpeed = math.max(math.abs(vx), 0.01)
-		hum:Move(Vector3.new(vx > 0 and 1 or -1, 0, 0), false)
+		hum:Move(Vector3.new(vx > 0 and 1 or (vx < 0 and -1 or 0), 0, 0), false)
 		root.AssemblyLinearVelocity = Vector3.new(vx, v.Y, 0)
+	end
+	local function jump()
+		local v = root.AssemblyLinearVelocity
+		if not Combat.Airborne(model) and now >= b.JumpAt then
+			b.JumpAt = now + 0.35
+			root.AssemblyLinearVelocity = Vector3.new(v.X, DuelConfig.JumpPower(), 0)
+			hum:ChangeState(Enum.HumanoidStateType.Freefall)
+		end
 	end
 	if push then
 		drive(push)
 		return
 	end
-	if model:GetAttribute("Action") == "dodge" then
+	local act = model:GetAttribute("Action")
+	if act == "dodge" then
 		drive((model:GetAttribute("ActionDir") or 1) * DuelConfig.Combat.Dodge.Speed)
 		return
+	end
+	-- an attack carries the body (dash strikes, rising uppercut)
+	if act == "attack" then
+		local name = model:GetAttribute("Move") or ""
+		local age = DuelConfig.Now() - (model:GetAttribute("ActionAt") or 0)
+		local speed, up = Moves.Drive(name, age)
+		local m = Moves.Get(name)
+		if m and up > 0 and age >= m.Startup and not b.Rose then
+			b.Rose = true
+			root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, up, 0)
+			hum:ChangeState(Enum.HumanoidStateType.Freefall)
+		end
+		local face = model:GetAttribute("Face") or 1
+		if speed > 0 then
+			drive(face * speed)
+		elseif not Combat.Airborne(model) then
+			drive(0)
+		end
+	else
+		b.Rose = false
 	end
 	hum.WalkSpeed = DuelConfig.Move.WalkSpeed
 	local oroot = opponent and opponent:FindFirstChild("HumanoidRootPart")
 	if not oroot or (opponent:GetAttribute("Health") or 0) <= 0 then
 		hum:Move(Vector3.zero, false)
-		if model:GetAttribute("Action") == "block" then
+		if act == "block" then
 			Combat.Block(model, false)
 		end
 		return
@@ -54,42 +126,133 @@ function Sparring.Step(model, opponent, dt)
 	local dx = oroot.Position.X - root.Position.X
 	local face = dx >= 0 and 1 or -1
 	local dist = math.abs(dx)
-	local A = DuelConfig.Combat.Attack
-	-- holding a block: keep it a moment, then let go
-	if model:GetAttribute("Action") == "block" then
+	local oAct = opponent:GetAttribute("Action")
+	-- TRAINING modes
+	if b.Mode == "stand" then
+		hum:Move(Vector3.zero, false)
+		return
+	elseif b.Mode == "block" then
+		hum:Move(Vector3.zero, false)
+		if act ~= "block" and not Combat.Busy(model) then
+			Combat.Block(model, true)
+		end
+		return
+	elseif b.Mode == "jump" then
+		hum:Move(Vector3.zero, false)
+		if not Combat.Busy(model) then
+			jump()
+		end
+		return
+	end
+	if act == "block" then
 		hum:Move(Vector3.zero, false)
 		if now >= b.BlockUntil then
 			Combat.Block(model, false)
 		end
 		return
 	end
+	-- mid-plan: keep pressing as each step allows (Combat refuses until the chain window opens)
+	if b.Plan then
+		local step = b.Plan[b.Step]
+		if not step or now > b.PlanEnd then
+			b.Plan = nil
+		elseif step == "J" then
+			if not Combat.Busy(model) then
+				jump()
+				b.Step += 1
+			end
+		else
+			local ok
+			if step == "L" then
+				ok = Combat.Attack(model, face)
+			elseif step == "H" or step == "AH" then
+				ok = (step ~= "AH" or Combat.Airborne(model)) and Combat.Heavy(model, face)
+			else
+				ok = Combat.Special(model, step == "S1" and 1 or 2, face)
+				if not ok and (model:GetAttribute("Cd" .. (step == "S1" and 1 or 2)) or 0) > DuelConfig.Now() then
+					b.Plan = nil -- on cooldown: drop the rest
+				end
+			end
+			if ok then
+				b.Step += 1
+				-- combo length depends on difficulty: an easier CPU drops its strings
+				if rng:NextNumber() > L.Finish then
+					b.Plan = nil
+				end
+			end
+		end
+		if b.Plan and dist > 2.2 then
+			hum:Move(Vector3.new(face, 0, 0), false)
+		else
+			hum:Move(Vector3.zero, false)
+		end
+		model:SetAttribute("Face", face)
+		return
+	end
 	if Combat.Busy(model) then
 		hum:Move(Vector3.zero, false)
 		return
 	end
-	-- react to a swing in reach: block or slip back, not every time
-	if opponent:GetAttribute("Action") == "attack" and dist < A.Reach + 1 and now >= b.Think then
-		b.Think = now + 0.5
+	-- defend: react to a swing (or a projectile on its way) in reach
+	local threat = (oAct == "attack" and dist < 6) or (oAct == "attack" and (opponent:GetAttribute("Move") == "Ult"))
+	if threat and now >= b.Next - 0.2 then
+		b.Next = now + L.React
 		local roll = rng:NextNumber()
-		if roll < 0.4 then
-			b.BlockUntil = now + 0.45
+		if opponent:GetAttribute("Move") == "Ult" then
+			if roll < L.Guard then
+				Combat.Dodge(model, -face)
+				return
+			end
+		elseif roll < L.Guard then
+			b.BlockUntil = now + 0.4
 			Combat.Block(model, true)
 			return
-		elseif roll < 0.55 then
+		elseif roll < L.Guard + L.Evade then
 			Combat.Dodge(model, -face)
 			return
 		end
 	end
-	if dist > A.Reach * 0.8 then
-		hum:Move(Vector3.new(face, 0, 0), false)
-	else
-		hum:Move(Vector3.zero, false)
-		if now >= b.NextSwing then
-			b.NextSwing = now + rng:NextNumber(0.7, 1.5)
-			Combat.Attack(model, face)
+	if now < b.Next then
+		-- footsie between decisions: drift to a good range
+		if dist > 3.6 then
+			hum:Move(Vector3.new(face, 0, 0), false)
+		else
+			hum:Move(Vector3.zero, false)
 		end
+		model:SetAttribute("Face", face)
+		return
 	end
+	b.Next = now + rng:NextNumber(L.Think[1], L.Think[2])
 	model:SetAttribute("Face", face)
+	-- ultimate when it's ready and they are close
+	if (model:GetAttribute("Meter") or 0) >= DuelConfig.Combat.MeterMax and dist < 7 and rng:NextNumber() < L.Ult then
+		Combat.Ultimate(model, face)
+		return
+	end
+	-- out of reach: projectile, dash in, jump in, or walk
+	if dist > 4 then
+		local fid = model:GetAttribute("FighterId") or 1
+		for slot = 1, 2 do
+			local name = Moves.Special(fid, slot)
+			if (name == "Wave" and dist > 6) or (name == "Dash" and dist < 10 and dist > 5) then
+				if rng:NextNumber() < 0.35 and Combat.Special(model, slot, face) then
+					return
+				end
+			end
+		end
+		if rng:NextNumber() < 0.15 then
+			jump()
+		end
+		hum:Move(Vector3.new(face, 0, 0), false)
+		return
+	end
+	-- in reach: start a combo plan, or back off a step
+	if rng:NextNumber() < 0.15 then
+		hum:Move(Vector3.new(-face, 0, 0), false)
+		return
+	end
+	b.Plan = PLANS[rng:NextInteger(1, math.min(#PLANS, L.Plans))]
+	b.Step, b.PlanEnd = 1, now + 3
 end
 
 function Sparring.Free(model)

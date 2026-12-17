@@ -1,0 +1,271 @@
+--[[
+	SETTINGS SCREEN  (StarterPlayerScripts.Duels.SettingsScreen)   SettingsController + KeybindController UI
+	Two tabs:
+	  AUDIO     menu-sound and music volume (OFF / LOW / MID / HIGH)
+	  CONTROLS  every action with its keyboard key and gamepad button. Click a key: the row says PRESS A KEY;
+	            the next key becomes that action's key. A key another action already uses is NOT taken
+	            silently: the row names the clash and offers SWAP (the two actions trade keys) or CANCEL.
+	            RESET DEFAULTS puts every key back. Esc while waiting cancels the change.
+	Every change is sent to the server (Net "SaveSettings") so it is there next time you play; saved settings
+	arriving on join (Net "Settings") are applied by SettingsScreen.Apply.
+
+	SettingsScreen.Build(router, stage, net) -> screen object (OnShow(tab), OnKey(key))
+	SettingsScreen.Apply(t)   SettingsScreen.Snapshot() -> the table that is saved
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local Input = require(script.Parent:WaitForChild("Input"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+
+local SettingsScreen = { Music = 0.5 }
+local C = Kit.C
+local CTRL = DuelConfig.Controls
+local LEVELS = { { "OFF", 0 }, { "LOW", 0.3 }, { "MID", 0.55 }, { "HIGH", 0.8 } }
+local net, refresh
+
+local function nearest(v)
+	local best, bi = math.huge, 1
+	for i, l in ipairs(LEVELS) do
+		if math.abs(l[2] - v) < best then
+			best, bi = math.abs(l[2] - v), i
+		end
+	end
+	return bi
+end
+
+function SettingsScreen.Snapshot()
+	local b = Input.Binds()
+	return { Keys = b.Keys, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music }
+end
+
+local function save()
+	if net then
+		net:FireServer("SaveSettings", SettingsScreen.Snapshot())
+	end
+end
+
+function SettingsScreen.Apply(t)
+	if type(t) ~= "table" then
+		return
+	end
+	Input.LoadBinds(t)
+	if type(t.Sfx) == "number" then
+		UISound.Volume = math.clamp(t.Sfx, 0, 1)
+	end
+	if type(t.Music) == "number" then
+		SettingsScreen.Music = math.clamp(t.Music, 0, 1)
+	end
+	if refresh then
+		refresh()
+	end
+end
+
+local function button(parent, name, text, props, color)
+	local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = false, BackgroundColor3 = color or C.Navy }, parent)
+	for k, v in pairs(props) do
+		b[k] = v
+	end
+	Kit.make("UIStroke", { Name = "Edge", Color = C.Ink, Thickness = 2 }, b)
+	Kit.text(b, { Name = "Label", Text = text, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
+	local base = b.BackgroundColor3
+	b.MouseEnter:Connect(function()
+		b.BackgroundColor3 = C.Plum
+		UISound.Play("Hover")
+	end)
+	b.MouseLeave:Connect(function()
+		b.BackgroundColor3 = base
+	end)
+	return b
+end
+
+function SettingsScreen.Build(router, stage, remote)
+	net = remote
+	local self = { Tab = "audio", Waiting = nil, Clash = nil }
+	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.84) })
+	Kit.text(box, { Name = "Title", Text = "SETTINGS", TextColor3 = C.Gold, Position = UDim2.fromScale(0.05, 0.035), Size = UDim2.fromScale(0.5, 0.06), TextXAlignment = Enum.TextXAlignment.Left })
+	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.05, 0.11), Size = UDim2.fromScale(0.9, 0.006) }, box)
+	local tabs = {}
+	for i, t in ipairs({ { "audio", "AUDIO" }, { "controls", "CONTROLS" } }) do
+		local b = button(box, "Tab_" .. t[2], t[2], { Position = UDim2.fromScale(0.56 + (i - 1) * 0.2, 0.03), Size = UDim2.fromScale(0.18, 0.065) })
+		b.Activated:Connect(function()
+			UISound.Play("Select")
+			self:SetTab(t[1])
+		end)
+		tabs[t[1]] = b
+	end
+	-- AUDIO
+	local audio = Kit.make("Frame", { Name = "Audio", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.14), Size = UDim2.fromScale(0.9, 0.7) }, box)
+	local volButtons = {}
+	for i, v in ipairs({ { "Sfx", "MENU + HIT SOUNDS" }, { "Music", "MUSIC" } }) do
+		Kit.text(audio, { Name = v[1] .. "Key", Text = v[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.06 + (i - 1) * 0.16), Size = UDim2.fromScale(0.5, 0.07) })
+		local b = button(audio, "Btn_" .. v[1], "", { Position = UDim2.fromScale(0.62, 0.03 + (i - 1) * 0.16), Size = UDim2.fromScale(0.3, 0.12) })
+		b.Activated:Connect(function()
+			local cur = v[1] == "Sfx" and UISound.Volume or SettingsScreen.Music
+			local nxt = LEVELS[nearest(cur) % #LEVELS + 1][2]
+			if v[1] == "Sfx" then
+				UISound.Volume = nxt
+			else
+				SettingsScreen.Music = nxt
+			end
+			UISound.Play("Select")
+			refresh()
+			save()
+		end)
+		volButtons[v[1]] = b
+	end
+	-- CONTROLS
+	local controls = Kit.make("Frame", { Name = "Controls", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.13), Size = UDim2.fromScale(0.9, 0.72) }, box)
+	Kit.text(controls, { Name = "HeadAction", Text = "ACTION", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.3, 0.035) })
+	Kit.text(controls, { Name = "HeadKey", Text = "KEYBOARD", TextColor3 = C.Dim, Position = UDim2.fromScale(0.46, 0), Size = UDim2.fromScale(0.24, 0.035) })
+	Kit.text(controls, { Name = "HeadPad", Text = "GAMEPAD", TextColor3 = C.Dim, Position = UDim2.fromScale(0.74, 0), Size = UDim2.fromScale(0.24, 0.035) })
+	local rows = {}
+	local n = #CTRL.Order
+	local rowH = 0.93 / n
+	for i, a in ipairs(CTRL.Order) do
+		local y = 0.05 + (i - 1) * rowH
+		if i % 2 == 0 then
+			Kit.make("Frame", { Name = "Stripe", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.6, Position = UDim2.fromScale(0, y), Size = UDim2.fromScale(1, rowH) }, controls)
+		end
+		Kit.text(controls, { Name = "Name_" .. a, Text = CTRL.Names[a], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, y + rowH * 0.25), Size = UDim2.fromScale(0.42, rowH * 0.5) })
+		local key = button(controls, "Key_" .. a, "", { Position = UDim2.fromScale(0.46, y + rowH * 0.08), Size = UDim2.fromScale(0.24, rowH * 0.84) }, C.Coal)
+		local pad = Kit.text(controls, { Name = "Pad_" .. a, Text = "", TextColor3 = C.Cyan, Position = UDim2.fromScale(0.74, y + rowH * 0.25), Size = UDim2.fromScale(0.24, rowH * 0.5) })
+		key.Activated:Connect(function()
+			self:Listen(a)
+		end)
+		rows[a] = { Key = key, Pad = pad }
+	end
+	-- the clash prompt (a key already in use)
+	local clash = Kit.make("Frame", { Name = "Clash", BackgroundColor3 = C.Ink, Visible = false, Position = UDim2.fromScale(0.05, 0.855), Size = UDim2.fromScale(0.9, 0.07), ZIndex = 5 }, box)
+	Kit.make("UIStroke", { Color = C.Red, Thickness = 2 }, clash)
+	local clashText = Kit.text(clash, { Name = "Text", Text = "", TextColor3 = C.Gold, ZIndex = 6, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.02, 0.25), Size = UDim2.fromScale(0.6, 0.5) })
+	local swapB = button(clash, "Btn_SWAP", "SWAP", { ZIndex = 6, Position = UDim2.fromScale(0.64, 0.12), Size = UDim2.fromScale(0.16, 0.76) }, C.Red)
+	local cancelB = button(clash, "Btn_CANCEL", "CANCEL", { ZIndex = 6, Position = UDim2.fromScale(0.82, 0.12), Size = UDim2.fromScale(0.16, 0.76) })
+	for _, d in ipairs(clash:GetDescendants()) do
+		if d:IsA("GuiObject") then
+			d.ZIndex = 6
+		end
+	end
+	local reset = button(box, "Btn_RESET", "RESET DEFAULTS", { Visible = false, Position = UDim2.fromScale(0.05, 0.9), Size = UDim2.fromScale(0.34, 0.07) }, C.Coal)
+	local back = button(box, "Btn_BACK", "BACK", { Position = UDim2.fromScale(0.71, 0.9), Size = UDim2.fromScale(0.24, 0.07) })
+	self.Hint = Kit.text(box, { Name = "Hint", Text = "", TextColor3 = C.Dim, Position = UDim2.fromScale(0.4, 0.92), Size = UDim2.fromScale(0.3, 0.035) })
+
+	refresh = function()
+		for _, v in ipairs({ "Sfx", "Music" }) do
+			local val = v == "Sfx" and UISound.Volume or SettingsScreen.Music
+			volButtons[v].Label.Text = LEVELS[nearest(val)][1]
+		end
+		for a, r in pairs(rows) do
+			r.Key.Label.Text = self.Waiting == a and "PRESS A KEY" or Input.Label(a)
+			r.Key.Label.TextColor3 = self.Waiting == a and C.Gold or C.Paper
+			r.Pad.Text = Input.LabelOf(Input.Pad(a))
+		end
+		clash.Visible = self.Clash ~= nil
+		if self.Clash then
+			clashText.Text = string.format("%s IS USED BY %s", Input.LabelOf(self.Clash.Key), CTRL.Names[self.Clash.Other])
+		end
+	end
+	Input.OnChanged(function()
+		refresh()
+	end)
+
+	function self:SetTab(t)
+		self.Tab = t
+		self.Waiting, self.Clash = nil, nil
+		Input.Capture(nil)
+		audio.Visible = t == "audio"
+		controls.Visible = t == "controls"
+		reset.Visible = t == "controls"
+		self.Hint.Text = t == "controls" and "CLICK A KEY TO CHANGE IT" or ""
+		for name, b in pairs(tabs) do
+			b.BackgroundColor3 = name == t and C.Red or C.Navy
+		end
+		refresh()
+	end
+
+	function self:Listen(a)
+		UISound.Play("Select")
+		self.Waiting, self.Clash = a, nil
+		refresh()
+		Input.Capture(function(keyName)
+			self:Assign(a, keyName)
+		end)
+	end
+
+	-- the next key arrived (Esc cancels; Roblox's own keys are refused)
+	function self:Assign(a, keyName)
+		self.Waiting = nil
+		self.AssignedAt = os.clock() -- the same key press must not also reach OnKey (Esc would leave the screen)
+		if keyName == "Escape" then
+			refresh()
+			return
+		end
+		if CTRL.Reserved[keyName] then
+			UISound.Play("Locked")
+			router.Toast(Input.LabelOf(keyName) .. " IS RESERVED BY ROBLOX")
+			refresh()
+			return
+		end
+		local ok, other = Input.SetKey(a, keyName, false)
+		if ok then
+			UISound.Play("Confirm")
+			save()
+		elseif other then
+			UISound.Play("Locked")
+			self.Clash = { Action = a, Key = keyName, Other = other }
+		end
+		refresh()
+	end
+
+	swapB.Activated:Connect(function()
+		local c = self.Clash
+		if c then
+			Input.SetKey(c.Action, c.Key, true)
+			self.Clash = nil
+			UISound.Play("Confirm")
+			save()
+			refresh()
+		end
+	end)
+	cancelB.Activated:Connect(function()
+		self.Clash = nil
+		UISound.Play("Back")
+		refresh()
+	end)
+	reset.Activated:Connect(function()
+		Input.ResetBinds()
+		self.Clash, self.Waiting = nil, nil
+		UISound.Play("Confirm")
+		save()
+		refresh()
+	end)
+	local function leave()
+		Input.Capture(nil)
+		self.Waiting, self.Clash = nil, nil
+		UISound.Play("Back")
+		if router.ReturnTo == "Game" then
+			router.ReturnTo = nil
+			router.Go("Game")
+			router.Pause(true, true)
+		else
+			router.Go("Main")
+		end
+	end
+	back.Activated:Connect(leave)
+
+	function self:OnShow(tab)
+		self:SetTab(tab == "controls" and "controls" or "audio")
+	end
+	function self:OnKey(k)
+		if self.Waiting or os.clock() - (self.AssignedAt or -1) < 0.1 then
+			return -- the capture takes this key
+		end
+		if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+			leave()
+		end
+	end
+	self:SetTab("audio")
+	return self
+end
+
+return SettingsScreen

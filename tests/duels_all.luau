@@ -1462,15 +1462,61 @@ DuelConfig.Combat = {
 	KoTime = 3.2, -- the loser stays down this long, then both are set back up (round flow arrives in phase D)
 	VictoryDelay = 0.6, -- the winner celebrates this long after the KO
 	Lag = 0.25, -- how old a client's timestamp may be (network delay) before the server uses its own time
+	ChainWindow = 0.32, -- after a light attack's impact, the next press within its follow-through + this chains
+	ComboScale = 0.9, -- each extra hit in a combo does this much of the one before (never below MinScale)
+	MinScale = 0.5,
+	MeterMax = 100, -- full meter = ultimate ready
+	MeterOnHurt = 4, -- meter for taking a hit
+	-- TRAINING: the partner heals and your meter refills a moment after the action stops
+	TrainingRefill = 2,
+	AirJuggle = 6, -- after this many hits in the air in one combo the victim drops out (no infinite juggles)
+	HitStop = 0.06, -- both fighters freeze this long on a clean hit (heavies and finishers: double)
+	RunSpeed = 19, -- double-tap a direction to run
+	RunTap = 0.25,
 }
 function DuelConfig.AttackTime()
 	local A = DuelConfig.Combat.Attack
 	return A.Startup + A.Active + A.Recovery
 end
+function DuelConfig.MoveTime(m)
+	return m.Startup + m.Active + m.Recovery
+end
 -- one clock every machine agrees on, for when actions started
 function DuelConfig.Now()
 	return workspace:GetServerTimeNow()
 end
+
+-- Moves (shared by server, client prediction, sprites and the CPU). Times in seconds, distances in studs.
+-- Pre / Hit / Post: the sheet frames shown during wind-up, the active part and the follow-through
+-- ({ animation, frame number }). Light attacks chain J1 -> J2 -> J3 when the next press comes after the
+-- impact and before the chain window closes. Specials and the ultimate cancel a light attack after its impact.
+DuelConfig.Moves = {
+	J1 = { Light = true, Damage = 5, Startup = 0.09, Active = 0.06, Recovery = 0.16, Reach = 3.4, Height = 3.4, Knock = 3, HitStun = 0.4, Lunge = 1.5, Meter = 6,
+		Pre = { { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 } } },
+	J2 = { Light = true, Damage = 6, Startup = 0.08, Active = 0.06, Recovery = 0.18, Reach = 3.5, Height = 3.4, Knock = 4, HitStun = 0.42, Lunge = 2, Meter = 6,
+		Pre = { { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 5 }, { "attack", 6 } } },
+	J3 = { Light = true, Final = true, Damage = 10, Startup = 0.13, Active = 0.08, Recovery = 0.3, Reach = 3.8, Height = 3.6, Knock = 15, KnockUp = 16, HitStun = 0.6, Lunge = 4, Meter = 10,
+		Pre = { { "dodge", 1 }, { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 }, { "attack", 5 }, { "attack", 6 } } },
+	Air = { Light = true, Air = true, Damage = 7, Startup = 0.08, Active = 0.1, Recovery = 0.2, Reach = 3.4, Height = 4.5, Knock = 6, KnockUp = 4, HitStun = 0.45, Meter = 6,
+		Pre = { { "jump", 3 } }, Hit = { { "attack", 3 } }, Post = { { "fall", 1 } } },
+	Air2 = { Light = true, Air = true, Damage = 6, Startup = 0.07, Active = 0.08, Recovery = 0.2, Reach = 3.4, Height = 4.5, Knock = 5, KnockUp = 7, HitStun = 0.45, Meter = 6,
+		Pre = { { "jump", 4 } }, Hit = { { "attack", 4 } }, Post = { { "fall", 2 } } },
+	-- heavies (K): slower, harder. On the ground a LAUNCHER (jump straight after it hits to follow them up);
+	-- in the air a SPIKE that slams them down. A light string can be cancelled into either.
+	Launch = { Heavy = true, Damage = 9, Startup = 0.16, Active = 0.1, Recovery = 0.32, Reach = 3.6, Height = 4, Knock = 2, KnockUp = 31, HitStun = 0.75, Lunge = 1.2, Meter = 10, Launcher = true,
+		Pre = { { "land", 1 }, { "attack", 1 } }, Hit = { { "jump", 2 }, { "attack", 3 } }, Post = { { "jump", 3 }, { "attack", 6 } } },
+	Spike = { Heavy = true, Air = true, Damage = 10, Startup = 0.12, Active = 0.1, Recovery = 0.28, Reach = 3.6, Height = 5, Knock = 9, KnockUp = -26, HitStun = 0.6, Meter = 10,
+		Pre = { { "jump", 4 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 5 }, { "fall", 1 } } },
+	Dash = { Special = true, Damage = 12, Startup = 0.12, Active = 0.22, Recovery = 0.28, Reach = 2.8, Height = 3.4, Knock = 14, KnockUp = 8, HitStun = 0.55, Lunge = 11, Sweep = true, Cooldown = 2.5, Meter = 8,
+		Pre = { { "dodge", 1 }, { "dodge", 2 } }, Hit = { { "dodge", 3 }, { "attack", 3 } }, Post = { { "attack", 5 }, { "attack", 6 } } },
+	Wave = { Special = true, Damage = 10, Startup = 0.18, Active = 0.06, Recovery = 0.3, Knock = 10, KnockUp = 6, HitStun = 0.5, Cooldown = 3, Meter = 8,
+		Shot = { Speed = 30, Range = 26, Radius = 1.1 },
+		Pre = { { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 }, { "attack", 5 } } },
+	Rise = { Special = true, Damage = 11, Startup = 0.08, Active = 0.16, Recovery = 0.34, Reach = 3.2, Height = 5, Knock = 4, KnockUp = 30, HitStun = 0.7, Jump = 22, Sweep = true, Cooldown = 3.5, Meter = 8,
+		Pre = { { "jump", 1 } }, Hit = { { "attack", 3 }, { "jump", 3 } }, Post = { { "jump", 4 }, { "fall", 1 } } },
+	Ult = { Ultimate = true, Damage = 4, Hits = 7, FinalDamage = 12, Startup = 0.6, Active = 1.05, Recovery = 0.35, Reach = 9, Height = 5, Knock = 1, FinalKnock = 22, FinalKnockUp = 20, HitStun = 0.5,
+		Pre = { { "victory", 2 }, { "victory", 3 } }, Hit = { { "attack", 2 }, { "attack", 3 }, { "attack", 4 }, { "dodge", 3 } }, Post = { { "attack", 6 } } },
+}
 
 -- Camera: fixed side view showing the whole stage, the floor 22 % up from the bottom of the screen.
 DuelConfig.Camera = {
@@ -1486,25 +1532,97 @@ DuelConfig.Camera = {
 local function rgb(r, g, b)
 	return Color3.fromRGB(r, g, b)
 end
+-- Kit: their two specials (U, I) and ultimate (O). Each special is one of the shared move types in
+-- DuelConfig.Moves (Dash = a rushing strike, Wave = a projectile, Rise = a launching uppercut); the names are theirs.
+-- Lore: shown on the select screen. The Lantern Shrine Tournament is held once a decade on the shrine's
+-- platform; whoever lights the Last Lantern is granted one wish.
+DuelConfig.Tournament = "The Lantern Shrine Tournament"
 DuelConfig.Roster = {
-	{ Name = "KAZE", Title = "Wandering Staff", Style = "Staff fighting", Bio = "Walked every road in the valley. Never put the staff down.", Accent = rgb(214, 58, 64) },
-	{ Name = "VOLT", Title = "Steel Visor", Style = "Armoured striking", Bio = "Reads your next move on the visor before you make it.", Accent = rgb(80, 200, 240) },
-	{ Name = "GANTO", Title = "Iron Prayer", Style = "Temple boxing", Bio = "Counts his beads between rounds. Counts your teeth during them.", Accent = rgb(232, 176, 60) },
-	{ Name = "ODO", Title = "Forest Warden", Style = "Hooked-staff tricks", Bio = "Talks to trees. They talk back about you.", Accent = rgb(120, 170, 70) },
-	{ Name = "BRAKKA", Title = "Fur and Iron", Style = "Great cleaver", Bio = "Carries the cleaver his grandmother forged. Swings it like her too.", Accent = rgb(236, 112, 40) },
-	{ Name = "SEIRYU", Title = "Silver Sage", Style = "Scroll arts", Bio = "Old scrolls, older patience.", Accent = rgb(170, 160, 230) },
-	{ Name = "MARLO", Title = "Lantern Runner", Style = "Street scrapping", Bio = "Lost his map. Found a fight instead.", Accent = rgb(60, 130, 220) },
-	{ Name = "NYX", Title = "Night Signal", Style = "Gadget glove", Bio = "Headphones on, world off.", Accent = rgb(150, 90, 230) },
-	{ Name = "HAYATE", Title = "Glaive of the Pass", Style = "Polearm", Bio = "Guards the mountain pass. Lets nobody through twice.", Accent = rgb(200, 200, 210) },
-	{ Name = "LIN", Title = "Charm Keeper", Style = "Talisman palm", Bio = "Her charms ring before trouble arrives.", Accent = rgb(80, 180, 120) },
-	{ Name = "TINK", Title = "Spark Wrench", Style = "Gauntlet brawling", Bio = "Built his own gauntlets. Rebuilt them twice since.", Accent = rgb(200, 130, 60) },
-	{ Name = "AUREL", Title = "Sunwing Knight", Style = "Longsword", Bio = "Polishes the armour every morning. Dents it every night.", Accent = rgb(240, 200, 80) },
-	{ Name = "PIP", Title = "Inkbound", Style = "Book and lantern", Bio = "Wrote down every fight he has seen. Now he is in one.", Accent = rgb(210, 160, 70) },
-	{ Name = "GRIMHOLD", Title = "The Anvil", Style = "War hammer", Bio = "Slow to start. Impossible to stop.", Accent = rgb(150, 160, 170) },
-	{ Name = "TESSHIN", Title = "Red Thread", Style = "Iaido", Bio = "Draws, strikes and sheathes in one breath.", Accent = rgb(190, 50, 60) },
-	{ Name = "KAGE", Title = "Twin Shadow", Style = "Dual blades", Bio = "You hear the cloak. Then nothing.", Accent = rgb(70, 110, 190) },
-	{ Name = "VESPER", Title = "Dusk Dealer", Style = "Thrown knives", Bio = "Smiles at the wrong moments, on purpose.", Accent = rgb(190, 80, 200) },
+	{ Name = "KAZE", Title = "Wandering Staff", Style = "Staff fighting", Accent = rgb(214, 58, 64),
+		Kit = { S1 = "Dash", S1Name = "GALE RUSH", S2 = "Rise", S2Name = "WIND PILLAR", Ult = "THOUSAND GUSTS" },
+		Lore = "Raised by travelling monks after a storm took his village. He wants the Last Lantern to bring that village back. GANTO trained beside him as a boy and still calls him little brother. HAYATE once refused him passage; Kaze has not forgotten." },
+	{ Name = "VOLT", Title = "Steel Visor", Style = "Armoured striking", Accent = rgb(80, 200, 240),
+		Kit = { S1 = "Dash", S1Name = "OVERCLOCK", S2 = "Wave", S2Name = "VISOR BEAM", Ult = "FULL DISCHARGE" },
+		Lore = "A city guard whose visor was built by TINK. It predicts punches, and it also records every fight for a buyer he will not name. He entered to pay off the suit. NYX keeps hacking his feed, and he cannot prove it." },
+	{ Name = "GANTO", Title = "Iron Prayer", Style = "Temple boxing", Accent = rgb(232, 176, 60),
+		Kit = { S1 = "Rise", S1Name = "RISING PRAYER", S2 = "Dash", S2Name = "TEMPLE RUSH", Ult = "HUNDRED PALM SUTRA" },
+		Lore = "The temple sent him to stop the wish being misused. He prays before every match and apologises after. He keeps an eye on KAZE, and on GRIMHOLD, who broke the temple gate twenty years ago." },
+	{ Name = "ODO", Title = "Forest Warden", Style = "Hooked-staff tricks", Accent = rgb(120, 170, 70),
+		Kit = { S1 = "Wave", S1Name = "SEED SHOT", S2 = "Rise", S2Name = "SPROUT UPPER", Ult = "FOREST'S WRATH" },
+		Lore = "Keeper of the old wood behind the shrine. Loggers are coming, and he means to wish the forest out of every map. LIN brings him charms; BRAKKA's family cut his trees for three generations." },
+	{ Name = "BRAKKA", Title = "Fur and Iron", Style = "Great cleaver", Accent = rgb(236, 112, 40),
+		Kit = { S1 = "Dash", S1Name = "CLEAVER CHARGE", S2 = "Rise", S2Name = "SKYWARD CHOP", Ult = "GRANDMOTHER'S FURY" },
+		Lore = "Fights with the cleaver his grandmother carried to the last tournament. She lost in the final to someone in a silver robe. He thinks it was SEIRYU. SEIRYU will not say." },
+	{ Name = "SEIRYU", Title = "Silver Sage", Style = "Scroll arts", Accent = rgb(170, 160, 230),
+		Kit = { S1 = "Wave", S1Name = "SCROLL SEAL", S2 = "Rise", S2Name = "SAGE ASCENT", Ult = "SILVER SUTRA STORM" },
+		Lore = "Older than anyone guesses. Has watched four tournaments and won one. This time Seiryu enters to make sure the wish is not used the way theirs was. PIP follows them around with a notebook." },
+	{ Name = "MARLO", Title = "Lantern Runner", Style = "Street scrapping", Accent = rgb(60, 130, 220),
+		Kit = { S1 = "Wave", S1Name = "LANTERN TOSS", S2 = "Dash", S2Name = "STREET RUSH", Ult = "LIGHTS OUT" },
+		Lore = "Delivered lanterns to the shrine and walked into the bracket by mistake. He is still winning. TINK fixes his lantern for free; VESPER keeps trying to buy it." },
+	{ Name = "NYX", Title = "Night Signal", Style = "Gadget glove", Accent = rgb(150, 90, 230),
+		Kit = { S1 = "Wave", S1Name = "SIGNAL PULSE", S2 = "Rise", S2Name = "STATIC HOP", Ult = "FEEDBACK LOOP" },
+		Lore = "A runaway who taps every signal in the city. Nyx heard VOLT's visor is sending fight data somewhere and followed the signal to the shrine, to find out who is listening." },
+	{ Name = "HAYATE", Title = "Glaive of the Pass", Style = "Polearm", Accent = rgb(200, 200, 210),
+		Kit = { S1 = "Dash", S1Name = "PASS THRUST", S2 = "Rise", S2Name = "GLAIVE LIFT", Ult = "NO ONE PASSES" },
+		Lore = "Guards the only mountain road to the shrine. Every fighter here walked past him, except KAGE, who did not. He came down to find out how." },
+	{ Name = "LIN", Title = "Charm Keeper", Style = "Talisman palm", Accent = rgb(80, 180, 120),
+		Kit = { S1 = "Wave", S1Name = "CHARM TOSS", S2 = "Dash", S2Name = "LOTUS PALM", Ult = "RINGING BELLS" },
+		Lore = "Her charms ring before trouble arrives, and this year they have not stopped. She came to find what is coming. ODO is her oldest friend; TESSHIN's sword makes her bells go silent, which frightens her more." },
+	{ Name = "TINK", Title = "Spark Wrench", Style = "Gauntlet brawling", Accent = rgb(200, 130, 60),
+		Kit = { S1 = "Dash", S1Name = "PISTON PUNCH", S2 = "Rise", S2Name = "SPRING UPPER", Ult = "GEAR GRINDER" },
+		Lore = "Built VOLT's visor and both of his own gauntlets. Entered to show his inventions to the world, and maybe sell a few. He feels guilty about whatever that visor is doing now." },
+	{ Name = "AUREL", Title = "Sunwing Knight", Style = "Longsword", Accent = rgb(240, 200, 80),
+		Kit = { S1 = "Dash", S1Name = "SUNWING LUNGE", S2 = "Wave", S2Name = "RADIANT ARC", Ult = "DAWNBREAKER" },
+		Lore = "The kingdom's champion, sent to bring the wish home for the crown. He has never lost a duel and has never fought anyone like VESPER. GRIMHOLD trained him, and fought for the other side." },
+	{ Name = "PIP", Title = "Inkbound", Style = "Book and lantern", Accent = rgb(210, 160, 70),
+		Kit = { S1 = "Wave", S1Name = "INKBLOT", S2 = "Dash", S2Name = "CHAPTER RUSH", Ult = "THE FINAL CHAPTER" },
+		Lore = "A young scribe writing the history of the tournament. SEIRYU told him the only way to write it true is to fight in it. He has three pages on each of you already." },
+	{ Name = "GRIMHOLD", Title = "The Anvil", Style = "War hammer", Accent = rgb(150, 160, 170),
+		Kit = { S1 = "Rise", S1Name = "ANVIL DROP", S2 = "Wave", S2Name = "SHOCKWAVE", Ult = "FORGE QUAKE" },
+		Lore = "An old soldier who broke the temple gate in the war and has carried it since. He wants to wish that day undone. AUREL was his student; GANTO has not forgiven him." },
+	{ Name = "TESSHIN", Title = "Red Thread", Style = "Iaido", Accent = rgb(190, 50, 60),
+		Kit = { S1 = "Dash", S1Name = "IAI FLASH", S2 = "Wave", S2Name = "THREAD CUT", Ult = "ONE BREATH" },
+		Lore = "Draws, strikes and sheathes in one breath. A red thread on his sword ties him to someone he lost. He is looking for KAGE, who wears the other end." },
+	{ Name = "KAGE", Title = "Twin Shadow", Style = "Dual blades", Accent = rgb(70, 110, 190),
+		Kit = { S1 = "Dash", S1Name = "SHADOW STEP", S2 = "Rise", S2Name = "TWIN RISE", Ult = "NIGHT WITHOUT MOON" },
+		Lore = "Slipped past HAYATE's road unseen. Nobody knows what Kage wants. TESSHIN knows who Kage was, and has not decided whether to say it out loud." },
+	{ Name = "VESPER", Title = "Dusk Dealer", Style = "Thrown knives", Accent = rgb(190, 80, 200),
+		Kit = { S1 = "Wave", S1Name = "KNIFE FAN", S2 = "Dash", S2Name = "DUSK STEP", Ult = "LAST CALL" },
+		Lore = "Runs the betting tables under the shrine and fixes the odds by fighting in them. Vesper is the buyer of VOLT's fight data, which NYX is about to find out." },
 }
+-- ULTIMATE looks: each fighter's cinematic uses one of the Fx patterns (Gust = wind streaks, Bolt = lightning,
+-- Palm = a wall of palm rings, Leaf = whirling leaves, Cleave = huge slash arcs, Scroll = sutra glyph rain,
+-- Lantern = lantern-light rays, Glitch = signal static, Pierce = spear thrusts, Bell = ringing shockwaves,
+-- Gear = spinning cogs, Dawn = a sunrise burst, Ink = ink splashes, Quake = cracking ground, Iai = one cut
+-- across the screen, Shadow = night closing in, Cards = a storm of knives) and two colours of their own.
+local ULT = {
+	KAZE = { "Gust", rgb(220, 240, 255), rgb(214, 58, 64) },
+	VOLT = { "Bolt", rgb(120, 230, 255), rgb(255, 255, 255) },
+	GANTO = { "Palm", rgb(255, 210, 90), rgb(255, 250, 220) },
+	ODO = { "Leaf", rgb(140, 210, 80), rgb(80, 140, 50) },
+	BRAKKA = { "Cleave", rgb(255, 140, 50), rgb(255, 230, 180) },
+	SEIRYU = { "Scroll", rgb(200, 190, 255), rgb(250, 245, 230) },
+	MARLO = { "Lantern", rgb(255, 200, 90), rgb(90, 150, 240) },
+	NYX = { "Glitch", rgb(170, 100, 255), rgb(90, 255, 220) },
+	HAYATE = { "Pierce", rgb(230, 230, 240), rgb(140, 170, 220) },
+	LIN = { "Bell", rgb(120, 230, 160), rgb(255, 230, 140) },
+	TINK = { "Gear", rgb(230, 150, 70), rgb(255, 230, 120) },
+	AUREL = { "Dawn", rgb(255, 230, 120), rgb(255, 160, 60) },
+	PIP = { "Ink", rgb(40, 30, 60), rgb(230, 190, 110) },
+	GRIMHOLD = { "Quake", rgb(170, 180, 190), rgb(255, 120, 60) },
+	TESSHIN = { "Iai", rgb(255, 60, 70), rgb(255, 250, 250) },
+	KAGE = { "Shadow", rgb(40, 50, 110), rgb(150, 180, 255) },
+	VESPER = { "Cards", rgb(220, 110, 230), rgb(255, 220, 120) },
+}
+for _, r in ipairs(DuelConfig.Roster) do
+	local u = ULT[r.Name]
+	r.Kit.UltFx, r.Kit.UltColor, r.Kit.UltColor2 = u[1], u[2], u[3]
+end
+
+-- the line under each fighter's name on the select screen
+for _, r in ipairs(DuelConfig.Roster) do
+	r.Bio = r.Lore
+end
 DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as locked
 DuelConfig.RosterCols = 6
 
@@ -1524,6 +1642,33 @@ DuelConfig.Ui = {
 	Paper = Color3.fromRGB(240, 236, 226),
 	Dim = Color3.fromRGB(126, 122, 150),
 }
+-- CPU opponents. React = seconds before it answers a swing; Guard / Evade = chance it blocks / dodges it;
+-- Think = pause range between decisions; Finish = chance it carries a combo on to the next hit;
+-- Plans = how many of its combo routes it knows; Ult = chance it fires a ready ultimate when close.
+DuelConfig.Ai = {
+	Default = "Normal",
+	Order = { "Easy", "Normal", "Hard" },
+	Levels = {
+		Easy = { React = 0.6, Guard = 0.15, Evade = 0.05, Think = { 0.7, 1.4 }, Finish = 0.55, Plans = 2, Ult = 0.3 },
+		Normal = { React = 0.4, Guard = 0.35, Evade = 0.12, Think = { 0.35, 0.9 }, Finish = 0.8, Plans = 4, Ult = 0.6 },
+		Hard = { React = 0.22, Guard = 0.55, Evade = 0.2, Think = { 0.15, 0.5 }, Finish = 0.95, Plans = 6, Ult = 0.9 },
+	},
+}
+
+-- Controls: default bindings for every action (players rebind them in SETTINGS > CONTROLS; saved per player).
+-- Each action has a keyboard key and a gamepad button. Order = the list shown in the controls screen.
+DuelConfig.Controls = {
+	Order = { "Left", "Right", "Jump", "Down", "Light", "Heavy", "Block", "Dodge", "Ability1", "Ability2", "Ultimate", "Interact", "Pause" },
+	Names = { Left = "MOVE LEFT", Right = "MOVE RIGHT", Jump = "JUMP", Down = "CROUCH", Light = "LIGHT ATTACK", Heavy = "HEAVY ATTACK",
+		Block = "BLOCK", Dodge = "DASH / DODGE", Ability1 = "ABILITY 1", Ability2 = "ABILITY 2", Ultimate = "ULTIMATE", Interact = "INTERACT", Pause = "PAUSE" },
+	Keys = { Left = "A", Right = "D", Jump = "Space", Down = "S", Light = "J", Heavy = "K", Block = "L", Dodge = "LeftShift",
+		Ability1 = "U", Ability2 = "I", Ultimate = "O", Interact = "E", Pause = "P" },
+	Pad = { Left = "DPadLeft", Right = "DPadRight", Jump = "ButtonA", Down = "DPadDown", Light = "ButtonX", Heavy = "ButtonY",
+		Block = "ButtonL2", Dodge = "ButtonB", Ability1 = "ButtonR1", Ability2 = "ButtonL1", Ultimate = "ButtonR2", Interact = "ButtonSelect", Pause = "ButtonStart" },
+	-- keys nobody may bind (Roblox uses them)
+	Reserved = { Escape = true, F9 = true, F10 = true, F11 = true, F12 = true, Slash = true, Backquote = true, Tab = true },
+}
+
 DuelConfig.PickCooldown = 0.4 -- seconds between fighter picks a player may send
 
 DuelConfig.LandTime = 0.1 -- how long the landing squat holds (DuelSheet's "land" animation)
@@ -1942,6 +2087,113 @@ function Motion.Facing(x, vx, opponentX, current)
 end
 
 return Motion
+]==],
+["Moves"] = [==[--[[
+	MOVES  (ReplicatedStorage.Duels.Moves)
+	The move rules every machine agrees on: which attack a press becomes (the J1 -> J2 -> J3 chain, air
+	attack), what may cancel what, which sheet frame a move shows at a moment, and how a move carries the body.
+	The server uses it to decide; the client uses it to show the move at once; the CPU partner uses it to play.
+
+	Moves.Get(name) -> move def (DuelConfig.Moves)
+	Moves.Special(fighterId, slot) -> move name ("Dash" | "Wave" | "Rise"), display name
+	Moves.NextLight(prevMove, sincePrev, airborne) -> "J1" | "J2" | "J3" | "Air" | "Air2"
+	Moves.Heavy(airborne) -> "Launch" (ground launcher) | "Spike" (air slam)
+	Moves.CanCancel(prevMove, sincePrev, newMove) -> bool   (a light attack's follow-through can be cut short)
+	Moves.Frame(anims, name, age) -> sheet frame number
+	Moves.Drive(name, age) -> forward speed (studs/s) the attacker moves at, and an upward kick (once, at Startup)
+]]
+local DuelConfig = require(script.Parent:WaitForChild("DuelConfig"))
+
+local Moves = {}
+local M = DuelConfig.Moves
+local CB = DuelConfig.Combat
+
+function Moves.Get(name)
+	return M[name]
+end
+
+function Moves.Special(fighterId, slot)
+	local r = DuelConfig.Roster[fighterId] or DuelConfig.Roster[1]
+	if slot == 1 then
+		return r.Kit.S1, r.Kit.S1Name
+	end
+	return r.Kit.S2, r.Kit.S2Name
+end
+
+-- the next light attack: J2 after J1 and J3 after J2, if the press lands after the impact and before the
+-- follow-through plus the chain window ends; otherwise the chain starts over
+function Moves.NextLight(prev, since, airborne)
+	local m = prev and M[prev]
+	local chained = m and m.Light and not m.Final and since
+		and since >= m.Startup + m.Active - 0.02 and since <= DuelConfig.MoveTime(m) + CB.ChainWindow
+	if airborne then
+		return (chained and prev == "Air") and "Air2" or "Air"
+	end
+	if chained and not m.Air then
+		return prev == "J1" and "J2" or "J3"
+	end
+	return "J1"
+end
+
+function Moves.Heavy(airborne)
+	return airborne and "Spike" or "Launch"
+end
+
+-- may newMove start while prevMove is still going? Light chains, and specials / the ultimate out of a light
+-- attack, once its hit has had its chance
+function Moves.CanCancel(prev, since, new)
+	local m, n = M[prev], M[new]
+	if not (m and n and since) then
+		return false
+	end
+	if since >= DuelConfig.MoveTime(m) then
+		return true
+	end
+	if not m.Light or since < m.Startup + m.Active - 0.02 then
+		return false
+	end
+	if n.Light then
+		return (new == "J2" or new == "J3" or new == "Air2") and Moves.NextLight(prev, since, m.Air) == new
+	end
+	return n.Heavy or n.Special or n.Ultimate or false
+end
+
+local function pick(list, k)
+	return list[math.clamp(math.floor(k * #list) + 1, 1, #list)]
+end
+
+function Moves.Frame(anims, name, age)
+	local m = M[name]
+	local entry
+	if age < m.Startup then
+		entry = pick(m.Pre, age / m.Startup)
+	elseif age < m.Startup + m.Active then
+		local into = age - m.Startup
+		entry = m.Hit[math.floor(into * 16) % #m.Hit + 1] -- active frames cycle at 16 fps (ultimate flurry)
+	else
+		entry = pick(m.Post, (age - m.Startup - m.Active) / m.Recovery)
+	end
+	local def = anims[entry[1]] or anims.attack
+	return def.Frames[math.clamp(entry[2], 1, #def.Frames)]
+end
+
+function Moves.Drive(name, age)
+	local m = M[name]
+	if not m then
+		return 0, 0
+	end
+	local speed = 0
+	if m.Lunge and age < m.Startup + m.Active then
+		local dur = m.Sweep and m.Active or (m.Startup + m.Active)
+		local from = m.Sweep and m.Startup or 0
+		if age >= from then
+			speed = m.Lunge / dur
+		end
+	end
+	return speed, m.Jump or 0
+end
+
+return Moves
 ]==]
 }
 DUEL_SERVER = {
@@ -1988,38 +2240,50 @@ end
 return Arena
 ]==],
 ["Combat"] = [==[--[[
-	COMBAT  (ServerScriptService.Duels.Combat)   phase B: attack, block, dodge, damage
-	The server decides everything: a client only asks, with Net "Attack" (face), "Block" (on) and "Dodge" (dir).
-	Each request is checked (alive, not stunned, not mid-action, cooldowns, argument types) before it happens,
-	and the hit itself is tested here at the impact frame against where the bodies are on the server.
+	COMBAT  (ServerScriptService.Duels.Combat)
+	The server decides everything. Clients only ask:
+	  "Attack" face        light attack: J1 -> J2 -> J3 chain on the ground, Air -> Air2 in the air (Moves.NextLight)
+	  "Heavy" face         heavy attack: a launcher on the ground (free to jump after it lands), a spike in the air
+	  "Special" slot face  the fighter's special 1 or 2 (a Dash, Wave or Rise move, see their Kit); cooldowns
+	  "Ultimate" face      needs a full meter: a lock-on flurry that ends in a big launch
+	  "Block" on           hold the guard (chip damage only; the ultimate goes through)
+	  "Dodge" dir          dash with invulnerable frames
+	Each request is checked (alive, not stunned, cancel rules, cooldowns, meter, argument types). Hits are tested
+	here, at the move's active frames, against where the bodies are on the server. Projectiles fly here.
+	Combos: a hit on someone still reeling from the last one adds to the attacker's Combo count; each extra hit
+	does a bit less damage (ComboScale), so combos reward skill without killing in one string.
 
-	What every client sees is written on the fighter's model:
-	  Health     0 .. MaxHealth
-	  Action     "" | "attack" | "block" | "dodge" | "hurt" | "ko" | "victory"
-	  ActionAt   DuelConfig.Now() when it started (animations play from this, so every screen agrees)
-	  Face       1 right / -1 left (the way the action points)
-	  ActionDir  dodge direction
-	Knockback is sent to the victim's own machine (Net "Knock", vx, vy, stun), which owns its body's physics.
-	A fighter with no player (the training partner) is pushed here instead.
+	Attributes clients read (on the fighter model):
+	  Health, MaxHealth, Meter            numbers
+	  Action  "" | attack | block | dodge | hurt | ko | victory      Move = the move name while attacking
+	  ActionAt  DuelConfig.Now() when it started      Face  1 / -1      ActionDir  dodge direction
+	  HitAt / BlockedAt / HitConfirmAt    when this fighter was hit / blocked a hit / landed a hit
+	  LastDamage                          damage of the last hit taken (damage numbers)
+	  Combo, ComboAt, ComboDamage         the attacker's current combo: hits, when the last landed, total damage
+	  Cd1, Cd2                            when the specials are ready again (DuelConfig.Now() time)
+	Knockback goes to the victim's own machine (Net "Knock", vx, vy, stun); player-less bodies are pushed here.
+	Projectiles are parts in workspace.DuelShots with attributes Color, Face, Radius.
 
-	Combat.Init(net, hooks)   hooks.Opponent(model) -> model?, hooks.PlayerOf(model) -> player?,
-	                          hooks.Ko(loser, winner) (the server resets the pair after KoTime)
-	Combat.Setup(model)       full health, no action
-	Combat.Attack(model, face) / Combat.Block(model, on) / Combat.Dodge(model, dir)   -> true if it happened
-	Combat.Busy(model) -> bool   Combat.Free(model) -> forget a model
+	Combat.Init(net, hooks)  hooks: Opponent(model), PlayerOf(model), Ko(loser, winner), Training() -> bool
+	Combat.Setup(model)  Combat.Free(model)  Combat.Busy(model)  Combat.Push(model)  Combat.Step(dt)
+	Combat.Attack(model, face)  Combat.Heavy(model, face)  Combat.Special(model, slot, face)  Combat.Ultimate(model, face)
+	Combat.Block(model, on)  Combat.Dodge(model, dir)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Moves = require(RS.Duels:WaitForChild("Moves"))
 
 local Combat = {}
 local C = DuelConfig.Combat
 local net, hooks
-local state = {} -- [model] = { Busy = t, NextDodge = t, Invuln = t, Push = { vx, until } }
+local state = {} -- [model] = { Busy, NextDodge, Invuln, Push, Move, MoveAt, Token, Combo, Cd = {}, Quiet }
+local shots = {}
+local shotFolder
 
 local function st(model)
 	local s = state[model]
 	if not s then
-		s = { Busy = 0, NextDodge = 0, Invuln = 0 }
+		s = { Busy = 0, NextDodge = 0, Invuln = 0, Token = 0, Combo = 0, Cd = { 0, 0 }, Quiet = os.clock() }
 		state[model] = s
 	end
 	return s
@@ -2044,14 +2308,30 @@ local function rootOf(model)
 	return model:FindFirstChild("HumanoidRootPart")
 end
 
+local function addMeter(model, n)
+	if hooks.Training() then
+		n *= 3
+	end
+	model:SetAttribute("Meter", math.clamp((model:GetAttribute("Meter") or 0) + n, 0, C.MeterMax))
+end
+
 function Combat.Init(remote, h)
 	net, hooks = remote, h
+	hooks.Training = hooks.Training or function()
+		return false
+	end
+	shotFolder = workspace:FindFirstChild("DuelShots") or Instance.new("Folder")
+	shotFolder.Name = "DuelShots"
+	shotFolder.Parent = workspace
 end
 
 function Combat.Setup(model)
 	state[model] = nil
 	model:SetAttribute("Health", C.MaxHealth)
 	model:SetAttribute("MaxHealth", C.MaxHealth)
+	model:SetAttribute("Meter", 0)
+	model:SetAttribute("Combo", 0)
+	model:SetAttribute("Move", "")
 	setAction(model, "")
 end
 
@@ -2063,6 +2343,12 @@ function Combat.Busy(model)
 	return os.clock() < st(model).Busy or not alive(model)
 end
 
+local function airborne(model)
+	local r = rootOf(model)
+	return r ~= nil and r.Position.Y - DuelConfig.RootHeight() > DuelConfig.Arena.FloorY + 0.6
+end
+Combat.Airborne = airborne
+
 -- push a body: its owner's machine moves it (no lag for them); the server moves player-less bodies itself
 local function knock(model, vx, vy, stun)
 	local p = hooks.PlayerOf(model)
@@ -2072,12 +2358,12 @@ local function knock(model, vx, vy, stun)
 		st(model).Push = { vx, os.clock() + stun }
 		local root = rootOf(model)
 		if root then
-			root.AssemblyLinearVelocity = Vector3.new(vx, vy, 0)
+			local v = root.AssemblyLinearVelocity
+			root.AssemblyLinearVelocity = Vector3.new(vx, vy ~= 0 and vy or v.Y, 0)
 		end
 	end
 end
 
--- a training partner's current push, if any (its brain moves it with this instead of walking)
 function Combat.Push(model)
 	local p = st(model).Push
 	if p and os.clock() < p[2] then
@@ -2086,45 +2372,61 @@ function Combat.Push(model)
 	return nil
 end
 
-local function hit(attacker, face, startedAt)
-	if attacker:GetAttribute("Action") ~= "attack" or attacker:GetAttribute("ActionAt") ~= startedAt or not alive(attacker) then
-		return -- interrupted (hit out of it, KO'd, left)
-	end
-	local victim = hooks.Opponent(attacker)
-	local ra, rv = rootOf(attacker), victim and rootOf(victim)
-	if not (ra and rv) or not alive(victim) then
-		return
-	end
-	local A = C.Attack
-	local dx = (rv.Position.X - ra.Position.X) * face
-	if dx < -0.6 or dx > A.Reach or math.abs(rv.Position.Y - ra.Position.Y) > A.Height then
-		return -- whiffed
-	end
-	local vs = st(victim)
-	if os.clock() < vs.Invuln then
-		return -- dodged through it
-	end
+-- one blow lands (or is blocked). info: Damage, Knock, KnockUp, HitStun, Unblockable, Meter
+local function land(attacker, victim, face, info)
 	local now = os.clock()
+	local vs, as = st(victim), st(attacker)
+	vs.Quiet, as.Quiet = now, now
 	local hp = victim:GetAttribute("Health") or C.MaxHealth
-	-- blocking works facing the attacker (a block held with your back turned does nothing)
-	if victim:GetAttribute("Action") == "block" and (victim:GetAttribute("Face") or 1) ~= face then
-		hp = math.max(hp - math.max(1, math.floor(A.Damage * C.Block.Chip + 0.5)), 0)
+	if not info.Unblockable and victim:GetAttribute("Action") == "block" and (victim:GetAttribute("Face") or 1) ~= face then
+		local chip = math.max(1, math.floor(info.Damage * C.Block.Chip + 0.5))
+		hp = math.max(hp - chip, 0)
 		victim:SetAttribute("Health", hp)
-		victim:SetAttribute("BlockedAt", DuelConfig.Now()) -- clients flash the guard
+		victim:SetAttribute("BlockedAt", DuelConfig.Now())
+		victim:SetAttribute("LastDamage", chip)
 		vs.Busy = now + C.Block.Stun
+		addMeter(attacker, 2)
+		addMeter(victim, 2)
 		if hp > 0 then
 			knock(victim, face * C.Block.Push, 0, C.Block.Stun)
 			return
 		end
 	else
-		hp = math.max(hp - A.Damage, 0)
+		-- combo: still reeling from our last hit?
+		local reeling = victim:GetAttribute("Action") == "hurt" and now < vs.Busy + 0.05
+		as.Combo = reeling and as.Combo + 1 or 1
+		if as.Combo == 1 then
+			as.ComboDamage, vs.AirHits = 0, 0
+		end
+		-- juggle limit: after AirJuggle hits in the air the victim drops out of the combo
+		if airborne(victim) then
+			vs.AirHits = (vs.AirHits or 0) + 1
+			if vs.AirHits > C.AirJuggle then
+				info = table.clone(info)
+				info.KnockUp, info.HitStun = -12, math.min(info.HitStun, 0.25)
+			end
+		end
+		local scale = math.max(C.MinScale, C.ComboScale ^ (as.Combo - 1))
+		local dmg = math.max(1, math.floor(info.Damage * scale + 0.5))
+		hp = math.max(hp - dmg, 0)
 		victim:SetAttribute("Health", hp)
+		victim:SetAttribute("LastDamage", dmg)
+		as.ComboDamage = (as.ComboDamage or 0) + dmg
+		attacker:SetAttribute("Combo", as.Combo)
+		attacker:SetAttribute("ComboDamage", as.ComboDamage)
+		attacker:SetAttribute("ComboAt", DuelConfig.Now())
+		attacker:SetAttribute("HitConfirmAt", DuelConfig.Now())
+		addMeter(attacker, info.Meter or 6)
+		addMeter(victim, C.MeterOnHurt)
+		if info.Launcher then
+			as.Busy = math.min(as.Busy, now + 0.12) -- free to jump after them
+		end
 	end
 	victim:SetAttribute("HitAt", DuelConfig.Now())
 	if hp <= 0 then
 		setAction(victim, "ko", -face)
 		vs.Busy = math.huge
-		knock(victim, face * A.KoKnock, 22, 0.5)
+		knock(victim, face * math.max(info.Knock, 16), math.max(info.KnockUp or 0, 22), 0.5)
 		local winner = attacker
 		task.delay(C.VictoryDelay, function()
 			if winner.Parent and alive(winner) then
@@ -2135,24 +2437,198 @@ local function hit(attacker, face, startedAt)
 		hooks.Ko(victim, winner)
 	else
 		setAction(victim, "hurt", -face)
-		vs.Busy = now + A.HitStun
-		knock(victim, face * A.Knock, 0, A.HitStun)
+		vs.Busy = now + info.HitStun
+		knock(victim, face * info.Knock, info.KnockUp or 0, info.HitStun)
 	end
 end
 
-function Combat.Attack(model, face)
+local function inBox(attacker, victim, face, m)
+	local ra, rv = rootOf(attacker), rootOf(victim)
+	if not (ra and rv) then
+		return false
+	end
+	local dx = (rv.Position.X - ra.Position.X) * face
+	local dy = rv.Position.Y - ra.Position.Y
+	if dx < -0.6 or dx > m.Reach then
+		return false
+	end
+	if m.Air then
+		return dy <= 1.5 and dy >= -m.Height
+	end
+	return math.abs(dy) <= m.Height
+end
+
+-- the move's hit test, at an active moment; true if it connected (or was blocked)
+local function strike(attacker, face, token, m)
+	local s = st(attacker)
+	if s.Token ~= token or s.Done or not alive(attacker) or attacker:GetAttribute("Action") ~= "attack" then
+		return true -- interrupted, or already hit: stop testing
+	end
+	local victim = hooks.Opponent(attacker)
+	if not victim or not alive(victim) or os.clock() < st(victim).Invuln or not inBox(attacker, victim, face, m) then
+		return false
+	end
+	s.Done = true
+	land(attacker, victim, face, m)
+	return true
+end
+
+local function fireShot(attacker, face, token, m)
+	local s = st(attacker)
+	if s.Token ~= token or not alive(attacker) then
+		return
+	end
+	local ra = rootOf(attacker)
+	if not ra then
+		return
+	end
+	local p = Instance.new("Part")
+	p.Name = "Shot"
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Transparency = 1
+	p.Size = Vector3.new(0.4, 0.4, 0.4)
+	p.CFrame = CFrame.new(ra.Position.X + face * 1.4, ra.Position.Y + 0.4, 0)
+	local r = DuelConfig.Roster[attacker:GetAttribute("FighterId") or 1]
+	p:SetAttribute("Color", r and r.Accent or Color3.new(1, 1, 1))
+	p:SetAttribute("Face", face)
+	p:SetAttribute("Radius", m.Shot.Radius)
+	p.Parent = shotFolder
+	table.insert(shots, { Part = p, Owner = attacker, Face = face, M = m, Dist = 0 })
+end
+
+local function stepShots(dt)
+	for i = #shots, 1, -1 do
+		local sh = shots[i]
+		local p = sh.Part
+		local step = sh.M.Shot.Speed * dt
+		sh.Dist += step
+		local x = p.Position.X + sh.Face * step
+		local done = sh.Dist >= sh.M.Shot.Range or math.abs(x) > DuelConfig.Arena.HalfWidth + 2 or not sh.Owner.Parent
+		if not done then
+			p.CFrame = CFrame.new(x, p.Position.Y, 0)
+			local victim = hooks.Opponent(sh.Owner)
+			local rv = victim and rootOf(victim)
+			if rv and alive(victim) and math.abs(rv.Position.X - x) <= sh.M.Shot.Radius + 0.6 and math.abs(rv.Position.Y - p.Position.Y) <= 2.6 then
+				if os.clock() >= st(victim).Invuln then
+					land(sh.Owner, victim, sh.Face, sh.M)
+					done = true
+				end
+			end
+		end
+		if done then
+			p:Destroy()
+			table.remove(shots, i)
+		end
+	end
+end
+
+local function ultimate(attacker, face, token, m)
+	local s = st(attacker)
+	if s.Token ~= token or not alive(attacker) then
+		return
+	end
+	local victim = hooks.Opponent(attacker)
+	if not victim or not alive(victim) or os.clock() < st(victim).Invuln or not inBox(attacker, victim, face, m) then
+		return -- dodged or out of range: the meter is spent anyway
+	end
+	-- locked in: the flurry, then the launch
+	st(victim).Busy = os.clock() + m.Active + 0.4
+	attacker:SetAttribute("UltHitAt", DuelConfig.Now())
+	local gap = m.Active / m.Hits
+	for i = 1, m.Hits do
+		task.delay((i - 1) * gap, function()
+			if s.Token ~= token or not alive(attacker) or not alive(victim) then
+				return
+			end
+			local final = i == m.Hits
+			land(attacker, victim, face, {
+				Damage = final and m.FinalDamage or m.Damage,
+				Knock = final and m.FinalKnock or m.Knock,
+				KnockUp = final and m.FinalKnockUp or 0,
+				HitStun = final and 0.8 or gap + 0.25,
+				Unblockable = true,
+				Meter = 0,
+			})
+		end)
+	end
+end
+
+local function use(model, name, face)
 	if face ~= 1 and face ~= -1 then
 		return false
 	end
-	if Combat.Busy(model) then
+	local m = Moves.Get(name)
+	if not m or not alive(model) then
 		return false
 	end
 	local s = st(model)
-	s.Busy = os.clock() + DuelConfig.AttackTime()
+	local now = os.clock()
+	if now < s.Busy then
+		local a = model:GetAttribute("Action")
+		if a ~= "attack" or not Moves.CanCancel(s.Move, now - (s.MoveAt or 0), name) then
+			return false
+		end
+	end
+	s.Token += 1
+	s.Move, s.MoveAt, s.Done = name, now, false
+	s.Busy = now + DuelConfig.MoveTime(m)
+	s.Quiet = now
+	model:SetAttribute("Move", name)
 	setAction(model, "attack", face)
-	local startedAt = model:GetAttribute("ActionAt")
-	task.delay(C.Attack.Startup, hit, model, face, startedAt)
+	local token = s.Token
+	if m.Ultimate then
+		model:SetAttribute("Meter", 0)
+		task.delay(m.Startup, ultimate, model, face, token, m)
+	elseif m.Shot then
+		task.delay(m.Startup, fireShot, model, face, token, m)
+	elseif m.Sweep then
+		local checks = math.max(2, math.floor(m.Active / 0.04))
+		for i = 0, checks do
+			task.delay(m.Startup + m.Active * i / checks, strike, model, face, token, m)
+		end
+	else
+		task.delay(m.Startup, strike, model, face, token, m)
+		task.delay(m.Startup + m.Active * 0.6, strike, model, face, token, m)
+	end
 	return true
+end
+
+function Combat.Attack(model, face)
+	local s = st(model)
+	local name = Moves.NextLight(s.Move, os.clock() - (s.MoveAt or 0), airborne(model))
+	return use(model, name, face)
+end
+
+function Combat.Heavy(model, face)
+	return use(model, Moves.Heavy(airborne(model)), face)
+end
+
+function Combat.Special(model, slot, face)
+	if slot ~= 1 and slot ~= 2 then
+		return false
+	end
+	local s = st(model)
+	if os.clock() < s.Cd[slot] then
+		return false
+	end
+	local name = Moves.Special(model:GetAttribute("FighterId") or 1, slot)
+	if not use(model, name, face) then
+		return false
+	end
+	local cd = Moves.Get(name).Cooldown or 3
+	s.Cd[slot] = os.clock() + cd
+	model:SetAttribute("Cd" .. slot, DuelConfig.Now() + cd)
+	return true
+end
+
+function Combat.Ultimate(model, face)
+	if (model:GetAttribute("Meter") or 0) < C.MeterMax then
+		return false
+	end
+	return use(model, "Ult", face)
 end
 
 function Combat.Block(model, on)
@@ -2168,7 +2644,6 @@ function Combat.Block(model, on)
 	if Combat.Busy(model) or model:GetAttribute("Action") == "block" then
 		return false
 	end
-	-- block toward the opponent
 	local opp = hooks.Opponent(model)
 	local ra, ro = rootOf(model), opp and rootOf(opp)
 	local face = (ra and ro) and (ro.Position.X >= ra.Position.X and 1 or -1) or model:GetAttribute("Face") or 1
@@ -2189,13 +2664,16 @@ function Combat.Dodge(model, dir)
 	s.NextDodge = now + D.Cooldown
 	s.Invuln = now + D.Invuln
 	s.Busy = now + D.Time
+	s.Token += 1 -- a dodge cancels nothing in flight, but our own pending hit tests stop
 	setAction(model, "dodge", nil, dir)
 	return true
 end
 
--- the Action attribute of a finished timed action is cleared, so late joiners and the HUD see the truth
-function Combat.Step()
+-- every Heartbeat: projectiles, clearing finished actions, combo reset, training refills
+function Combat.Step(dt)
+	stepShots(dt or 1 / 60)
 	local now = os.clock()
+	local training = hooks.Training()
 	for model, s in pairs(state) do
 		if not model.Parent then
 			state[model] = nil
@@ -2203,6 +2681,23 @@ function Combat.Step()
 			local a = model:GetAttribute("Action")
 			if (a == "attack" or a == "dodge" or a == "hurt") and now >= s.Busy then
 				setAction(model, "")
+				if a == "attack" then
+					model:SetAttribute("Move", "")
+				end
+			end
+			if s.Combo > 0 and now - s.Quiet > 1 then
+				s.Combo = 0
+				model:SetAttribute("Combo", 0)
+				model:SetAttribute("ComboDamage", 0)
+			end
+			-- TRAINING: after a quiet moment, full health and a full meter, so you can keep practising
+			if training and alive(model) and now - s.Quiet > C.TrainingRefill then
+				if (model:GetAttribute("Health") or 0) < C.MaxHealth then
+					model:SetAttribute("Health", C.MaxHealth)
+				end
+				if (model:GetAttribute("Meter") or 0) < C.MeterMax then
+					model:SetAttribute("Meter", C.MeterMax)
+				end
 			end
 		end
 	end
@@ -2218,7 +2713,9 @@ return Combat
 	Net "Leave" takes them back out (home menu). Server -> client: "Queued" (waiting), "Entered" (slot).
 	Net "Train", n: like Pick, and a CPU sparring partner takes the other slot if it is free (a real player
 	who picks later takes the partner's place).
-	Combat (phase B): Net "Attack" face, "Block" on, "Dodge" dir -> Combat checks and resolves them.
+	Combat: Net "Attack" face, "Heavy" face, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir ->
+	Combat checks and resolves them. Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset".
+	Settings: "SaveSettings" t (keybinds, volumes; Settings module saves them, sends "Settings" on join).
 	A KO keeps the loser down for KoTime, then both are healed and put back on their marks (rounds: phase D).
 ]]
 local Players = game:GetService("Players")
@@ -2229,6 +2726,7 @@ local Arena = require(script.Parent:WaitForChild("Arena"))
 local Rig = require(script.Parent:WaitForChild("Rig"))
 local Combat = require(script.Parent:WaitForChild("Combat"))
 local Sparring = require(script.Parent:WaitForChild("Sparring"))
+local Settings = require(script.Parent:WaitForChild("Settings"))
 
 Players.CharacterAutoLoads = false
 workspace.Gravity = DuelConfig.Move.Gravity
@@ -2246,6 +2744,8 @@ Rig.Init()
 local Net = Instance.new("RemoteEvent")
 Net.Name = "Net"
 Net.Parent = RS.Duels
+
+Settings.Init(Net)
 
 local slots = {} -- [1] = player, [2] = player, or a partner record { Partner = true, Character = model, Owner = player }
 local queue = {} -- players waiting for a slot, in order: { player = p, fighter = n }
@@ -2347,6 +2847,12 @@ local function leave(player)
 	fillFromQueue()
 end
 
+local function bodyIn(slot)
+	local o = slots[slot]
+	local m = o and o.Character
+	return m and m.Parent and m or nil
+end
+
 local Handlers = {}
 
 function Handlers.Pick(player, n)
@@ -2406,6 +2912,61 @@ function Handlers.Attack(player, face)
 	end
 end
 
+function Handlers.Heavy(player, face)
+	local m = myBody(player)
+	if m then
+		Combat.Heavy(m, face)
+	end
+end
+
+function Handlers.Special(player, slot, face)
+	local m = myBody(player)
+	if m then
+		Combat.Special(m, slot, face)
+	end
+end
+
+function Handlers.Ultimate(player, face)
+	local m = myBody(player)
+	if m then
+		Combat.Ultimate(m, face)
+	end
+end
+
+-- TRAINING only: what the CPU partner does ("fight" | "stand" | "block" | "jump"), its difficulty, and a reset
+function Handlers.PartnerMode(player, mode)
+	local pi = partnerSlot()
+	if pi and slots[pi].Owner == player then
+		Sparring.SetMode(slots[pi].Character, mode)
+	end
+end
+
+function Handlers.PartnerLevel(player, level)
+	local pi = partnerSlot()
+	if pi and slots[pi].Owner == player and type(level) == "string" then
+		Sparring.SetLevel(slots[pi].Character, level)
+	end
+end
+
+function Handlers.SaveSettings(player, t)
+	Settings.Save(player, t)
+end
+
+function Handlers.Reset(player)
+	local pi = partnerSlot()
+	local mine = slotOf(player)
+	if not (pi and slots[pi].Owner == player and mine) then
+		return
+	end
+	for _, i in ipairs({ mine, pi }) do
+		local m = bodyIn(i)
+		if m then
+			Combat.Setup(m)
+			Rig.Reset(m, i)
+		end
+	end
+end
+
 function Handlers.Block(player, on)
 	local m = myBody(player)
 	if m then
@@ -2427,12 +2988,6 @@ Net.OnServerEvent:Connect(function(player, msg, ...)
 	end
 end)
 
-local function bodyIn(slot)
-	local o = slots[slot]
-	local m = o and o.Character
-	return m and m.Parent and m or nil
-end
-
 Combat.Init(Net, {
 	Opponent = function(model)
 		for i = 1, 2 do
@@ -2452,6 +3007,9 @@ Combat.Init(Net, {
 		end
 		return nil
 	end,
+	Training = function()
+		return partnerSlot() ~= nil
+	end,
 	Ko = function(loser, winner)
 		task.delay(DuelConfig.Combat.KoTime, function()
 			for i = 1, 2 do
@@ -2467,19 +3025,22 @@ Combat.Init(Net, {
 
 Players.PlayerAdded:Connect(function(player)
 	player:SetAttribute("Slot", 0)
+	task.spawn(Settings.Load, player)
 end)
 Players.PlayerRemoving:Connect(function(player)
 	leave(player)
+	Settings.Leave(player)
 	lastPick[player] = nil
 end)
 for _, p in ipairs(Players:GetPlayers()) do
 	p:SetAttribute("Slot", 0)
+	task.spawn(Settings.Load, p)
 end
 
 -- keep bodies honest: on the plane, inside the walls, never lost below the stage
 local A = DuelConfig.Arena
 RunService.Heartbeat:Connect(function(dt)
-	Combat.Step()
+	Combat.Step(dt)
 	local pi = partnerSlot()
 	if pi then
 		Sparring.Step(slots[pi].Character, bodyIn(3 - pi), dt)
@@ -2602,22 +3163,182 @@ end
 
 return Rig
 ]==],
+["Settings"] = [==[--[[
+	SETTINGS  (ServerScriptService.Duels.Settings)   per-player settings that persist between sessions
+	Keybinds (keyboard + gamepad) and volume levels, kept in a DataStore. On join the saved copy is sent to the
+	player (Net "Settings", t); the client sends a changed copy back (Net "SaveSettings", t), which is checked
+	(known actions, short key names, volumes 0..1) and written at most once every SaveGap seconds.
+
+	Settings.Init(net)   Settings.Load(player)   Settings.Save(player, t)   Settings.Clean(t) -> t | nil
+]]
+local DataStoreService = game:GetService("DataStoreService")
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+
+local Settings = { SaveGap = 6 }
+local store
+local net
+local pending, lastWrite, cache = {}, {}, {}
+
+local function getStore()
+	if store == nil then
+		local ok, s = pcall(function()
+			return DataStoreService:GetDataStore("DuelSettings_v1")
+		end)
+		store = ok and s or false -- false: no DataStore (Studio without API access) - settings live this session only
+	end
+	return store or nil
+end
+
+-- only what we understand survives: { Keys = {action = keyName}, Pad = {...}, Sfx = n, Music = n }
+function Settings.Clean(t)
+	if type(t) ~= "table" then
+		return nil
+	end
+	local out = { Keys = {}, Pad = {} }
+	for _, kind in ipairs({ "Keys", "Pad" }) do
+		if type(t[kind]) == "table" then
+			for _, a in ipairs(DuelConfig.Controls.Order) do
+				local k = t[kind][a]
+				if type(k) == "string" and #k <= 24 and k:match("^%w+$") then
+					out[kind][a] = k
+				end
+			end
+		end
+	end
+	for _, v in ipairs({ "Sfx", "Music" }) do
+		if type(t[v]) == "number" and t[v] == t[v] then
+			out[v] = math.clamp(t[v], 0, 1)
+		end
+	end
+	return out
+end
+
+function Settings.Load(player)
+	local s = getStore()
+	local data
+	if s then
+		local ok, v = pcall(function()
+			return s:GetAsync("u" .. player.UserId)
+		end)
+		if ok then
+			data = Settings.Clean(v)
+		end
+	end
+	cache[player] = data
+	if data and player.Parent then
+		net:FireClient(player, "Settings", data)
+	end
+	return data
+end
+
+local function write(player)
+	local data = pending[player]
+	pending[player] = nil
+	local s = getStore()
+	if not (s and data) then
+		return
+	end
+	lastWrite[player] = os.clock()
+	pcall(function()
+		s:SetAsync("u" .. player.UserId, data)
+	end)
+end
+
+function Settings.Save(player, t)
+	local data = Settings.Clean(t)
+	if not data then
+		return false
+	end
+	cache[player] = data
+	local first = pending[player] == nil
+	pending[player] = data
+	if first then
+		local wait = math.max(0, Settings.SaveGap - (os.clock() - (lastWrite[player] or -math.huge)))
+		task.delay(wait, write, player)
+	end
+	return true
+end
+
+function Settings.Get(player)
+	return cache[player]
+end
+
+function Settings.Init(remote)
+	net = remote
+end
+
+function Settings.Leave(player)
+	if pending[player] then
+		write(player)
+	end
+	cache[player], lastWrite[player] = nil, nil
+end
+
+return Settings
+]==],
 ["Sparring"] = [==[--[[
-	SPARRING  (ServerScriptService.Duels.Sparring)   the TRAINING partner
-	A CPU fighter for practising alone. It goes through the same Combat rules as a player (same requests,
-	same checks), so whatever works on it works on a person. It walks in, swings when you are in reach,
-	sometimes blocks when you swing, sometimes dodges back, and gets back up after a KO like anyone else.
-	A real player who picks a fighter while it holds a slot takes its place.
+	SPARRING  (ServerScriptService.Duels.Sparring)   the CPU fighter (TRAINING partner, practice opponent)
+	It plays through the same Combat requests as a person (same checks, same cooldowns, same meter), so
+	whatever works on it works on a player. Each think it reads the distance and what you are doing, then:
+	walks in or backs off, jumps, strings light attacks into a heavy or a special (a launcher is followed by
+	a jump and an air string), throws its projectile from range, uses its ultimate when the meter is full,
+	and blocks or dodges your swings. Difficulty (DuelConfig.Ai) sets how fast it reacts, how often it
+	guards and how far its combos go.
+	Modes (TRAINING, set by the player with Net "PartnerMode"):
+	  fight  plays normally        stand  a dummy that just stands there
+	  block  stands and blocks everything        jump  keeps jumping (practise anti-airs and air combos)
 
 	Sparring.Step(model, opponent, dt)   every Heartbeat while it is in the arena
+	Sparring.SetMode(model, mode)   Sparring.SetLevel(model, "Easy" | "Normal" | "Hard")   Sparring.Free(model)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Moves = require(RS.Duels:WaitForChild("Moves"))
 local Combat = require(script.Parent:WaitForChild("Combat"))
 
 local Sparring = {}
-local brain = {} -- [model] = { NextSwing, BlockUntil, Think }
+local brain = {}
 local rng = Random.new()
+local MODES = { fight = true, stand = true, block = true, jump = true }
+
+local function getBrain(model)
+	local b = brain[model]
+	if not b then
+		b = { Mode = "fight", Level = DuelConfig.Ai.Levels[DuelConfig.Ai.Default], Next = os.clock() + 0.8, BlockUntil = 0, Plan = nil, Step = 0, JumpAt = 0 }
+		brain[model] = b
+	end
+	return b
+end
+
+function Sparring.SetMode(model, mode)
+	if type(mode) == "string" and MODES[mode] then
+		local b = getBrain(model)
+		b.Mode, b.Plan = mode, nil
+		model:SetAttribute("CpuMode", mode)
+		if model:GetAttribute("Action") == "block" then
+			Combat.Block(model, false)
+		end
+	end
+end
+
+function Sparring.SetLevel(model, level)
+	local L = DuelConfig.Ai.Levels[level]
+	if L then
+		getBrain(model).Level = L
+		model:SetAttribute("CpuLevel", level)
+	end
+end
+
+-- a combo plan: a list of steps, each one request ("L" light, "H" heavy, "S1" / "S2" special, "J" jump)
+local PLANS = {
+	{ "L", "L", "L" },
+	{ "L", "L", "H", "J", "L", "L", "AH" },
+	{ "L", "L", "S1" },
+	{ "L", "H", "J", "L", "L" },
+	{ "L", "L", "S2" },
+	{ "H", "J", "L", "L", "AH" },
+}
 
 function Sparring.Step(model, opponent, dt)
 	local root = model:FindFirstChild("HumanoidRootPart")
@@ -2625,32 +3346,58 @@ function Sparring.Step(model, opponent, dt)
 	if not (root and hum) then
 		return
 	end
-	local b = brain[model]
-	if not b then
-		b = { NextSwing = os.clock() + 1, BlockUntil = 0, Think = 0 }
-		brain[model] = b
-	end
+	local b = getBrain(model)
+	local L = b.Level
 	local now = os.clock()
 	local push = Combat.Push(model)
 	local function drive(vx)
 		local v = root.AssemblyLinearVelocity
 		hum.WalkSpeed = math.max(math.abs(vx), 0.01)
-		hum:Move(Vector3.new(vx > 0 and 1 or -1, 0, 0), false)
+		hum:Move(Vector3.new(vx > 0 and 1 or (vx < 0 and -1 or 0), 0, 0), false)
 		root.AssemblyLinearVelocity = Vector3.new(vx, v.Y, 0)
+	end
+	local function jump()
+		local v = root.AssemblyLinearVelocity
+		if not Combat.Airborne(model) and now >= b.JumpAt then
+			b.JumpAt = now + 0.35
+			root.AssemblyLinearVelocity = Vector3.new(v.X, DuelConfig.JumpPower(), 0)
+			hum:ChangeState(Enum.HumanoidStateType.Freefall)
+		end
 	end
 	if push then
 		drive(push)
 		return
 	end
-	if model:GetAttribute("Action") == "dodge" then
+	local act = model:GetAttribute("Action")
+	if act == "dodge" then
 		drive((model:GetAttribute("ActionDir") or 1) * DuelConfig.Combat.Dodge.Speed)
 		return
+	end
+	-- an attack carries the body (dash strikes, rising uppercut)
+	if act == "attack" then
+		local name = model:GetAttribute("Move") or ""
+		local age = DuelConfig.Now() - (model:GetAttribute("ActionAt") or 0)
+		local speed, up = Moves.Drive(name, age)
+		local m = Moves.Get(name)
+		if m and up > 0 and age >= m.Startup and not b.Rose then
+			b.Rose = true
+			root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, up, 0)
+			hum:ChangeState(Enum.HumanoidStateType.Freefall)
+		end
+		local face = model:GetAttribute("Face") or 1
+		if speed > 0 then
+			drive(face * speed)
+		elseif not Combat.Airborne(model) then
+			drive(0)
+		end
+	else
+		b.Rose = false
 	end
 	hum.WalkSpeed = DuelConfig.Move.WalkSpeed
 	local oroot = opponent and opponent:FindFirstChild("HumanoidRootPart")
 	if not oroot or (opponent:GetAttribute("Health") or 0) <= 0 then
 		hum:Move(Vector3.zero, false)
-		if model:GetAttribute("Action") == "block" then
+		if act == "block" then
 			Combat.Block(model, false)
 		end
 		return
@@ -2658,42 +3405,133 @@ function Sparring.Step(model, opponent, dt)
 	local dx = oroot.Position.X - root.Position.X
 	local face = dx >= 0 and 1 or -1
 	local dist = math.abs(dx)
-	local A = DuelConfig.Combat.Attack
-	-- holding a block: keep it a moment, then let go
-	if model:GetAttribute("Action") == "block" then
+	local oAct = opponent:GetAttribute("Action")
+	-- TRAINING modes
+	if b.Mode == "stand" then
+		hum:Move(Vector3.zero, false)
+		return
+	elseif b.Mode == "block" then
+		hum:Move(Vector3.zero, false)
+		if act ~= "block" and not Combat.Busy(model) then
+			Combat.Block(model, true)
+		end
+		return
+	elseif b.Mode == "jump" then
+		hum:Move(Vector3.zero, false)
+		if not Combat.Busy(model) then
+			jump()
+		end
+		return
+	end
+	if act == "block" then
 		hum:Move(Vector3.zero, false)
 		if now >= b.BlockUntil then
 			Combat.Block(model, false)
 		end
 		return
 	end
+	-- mid-plan: keep pressing as each step allows (Combat refuses until the chain window opens)
+	if b.Plan then
+		local step = b.Plan[b.Step]
+		if not step or now > b.PlanEnd then
+			b.Plan = nil
+		elseif step == "J" then
+			if not Combat.Busy(model) then
+				jump()
+				b.Step += 1
+			end
+		else
+			local ok
+			if step == "L" then
+				ok = Combat.Attack(model, face)
+			elseif step == "H" or step == "AH" then
+				ok = (step ~= "AH" or Combat.Airborne(model)) and Combat.Heavy(model, face)
+			else
+				ok = Combat.Special(model, step == "S1" and 1 or 2, face)
+				if not ok and (model:GetAttribute("Cd" .. (step == "S1" and 1 or 2)) or 0) > DuelConfig.Now() then
+					b.Plan = nil -- on cooldown: drop the rest
+				end
+			end
+			if ok then
+				b.Step += 1
+				-- combo length depends on difficulty: an easier CPU drops its strings
+				if rng:NextNumber() > L.Finish then
+					b.Plan = nil
+				end
+			end
+		end
+		if b.Plan and dist > 2.2 then
+			hum:Move(Vector3.new(face, 0, 0), false)
+		else
+			hum:Move(Vector3.zero, false)
+		end
+		model:SetAttribute("Face", face)
+		return
+	end
 	if Combat.Busy(model) then
 		hum:Move(Vector3.zero, false)
 		return
 	end
-	-- react to a swing in reach: block or slip back, not every time
-	if opponent:GetAttribute("Action") == "attack" and dist < A.Reach + 1 and now >= b.Think then
-		b.Think = now + 0.5
+	-- defend: react to a swing (or a projectile on its way) in reach
+	local threat = (oAct == "attack" and dist < 6) or (oAct == "attack" and (opponent:GetAttribute("Move") == "Ult"))
+	if threat and now >= b.Next - 0.2 then
+		b.Next = now + L.React
 		local roll = rng:NextNumber()
-		if roll < 0.4 then
-			b.BlockUntil = now + 0.45
+		if opponent:GetAttribute("Move") == "Ult" then
+			if roll < L.Guard then
+				Combat.Dodge(model, -face)
+				return
+			end
+		elseif roll < L.Guard then
+			b.BlockUntil = now + 0.4
 			Combat.Block(model, true)
 			return
-		elseif roll < 0.55 then
+		elseif roll < L.Guard + L.Evade then
 			Combat.Dodge(model, -face)
 			return
 		end
 	end
-	if dist > A.Reach * 0.8 then
-		hum:Move(Vector3.new(face, 0, 0), false)
-	else
-		hum:Move(Vector3.zero, false)
-		if now >= b.NextSwing then
-			b.NextSwing = now + rng:NextNumber(0.7, 1.5)
-			Combat.Attack(model, face)
+	if now < b.Next then
+		-- footsie between decisions: drift to a good range
+		if dist > 3.6 then
+			hum:Move(Vector3.new(face, 0, 0), false)
+		else
+			hum:Move(Vector3.zero, false)
 		end
+		model:SetAttribute("Face", face)
+		return
 	end
+	b.Next = now + rng:NextNumber(L.Think[1], L.Think[2])
 	model:SetAttribute("Face", face)
+	-- ultimate when it's ready and they are close
+	if (model:GetAttribute("Meter") or 0) >= DuelConfig.Combat.MeterMax and dist < 7 and rng:NextNumber() < L.Ult then
+		Combat.Ultimate(model, face)
+		return
+	end
+	-- out of reach: projectile, dash in, jump in, or walk
+	if dist > 4 then
+		local fid = model:GetAttribute("FighterId") or 1
+		for slot = 1, 2 do
+			local name = Moves.Special(fid, slot)
+			if (name == "Wave" and dist > 6) or (name == "Dash" and dist < 10 and dist > 5) then
+				if rng:NextNumber() < 0.35 and Combat.Special(model, slot, face) then
+					return
+				end
+			end
+		end
+		if rng:NextNumber() < 0.15 then
+			jump()
+		end
+		hum:Move(Vector3.new(face, 0, 0), false)
+		return
+	end
+	-- in reach: start a combo plan, or back off a step
+	if rng:NextNumber() < 0.15 then
+		hum:Move(Vector3.new(-face, 0, 0), false)
+		return
+	end
+	b.Plan = PLANS[rng:NextInteger(1, math.min(#PLANS, L.Plans))]
+	b.Step, b.PlanEnd = 1, now + 3
 end
 
 function Sparring.Free(model)
@@ -3067,8 +3905,9 @@ function CharacterSelect.Build(router, stage)
 		Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(120, 115, 140)) }, tile)
 		local t = { Tile = tile, Edge = edge, Open = Roster[n] ~= nil, Scale = Kit.make("UIScale", { Scale = 1 }, tile) }
 		if t.Open then
-			t.Face = FighterArt.Sprite(tile, n, { Name = "Face", Size = UDim2.fromScale(1, 1), ImageColor3 = Color3.fromRGB(150, 145, 170) }, "face", false)
-			Kit.make("Frame", { Name = "Accent", BackgroundColor3 = Roster[n].Accent, BorderSizePixel = 0, Position = UDim2.fromScale(0, 0.93), Size = UDim2.fromScale(1, 0.07), ZIndex = 2 }, tile)
+			t.Face = FighterArt.Sprite(tile, n, { Name = "Face", ZIndex = 2, Size = UDim2.fromScale(1, 1), ImageColor3 = Color3.fromRGB(150, 145, 170) }, "face", false)
+			t.Face.Still = true -- portraits hold one frame: a bobbing crop looks choppy at tile size
+			t.Accent = Kit.make("Frame", { Name = "Accent", BackgroundColor3 = Roster[n].Accent, BorderSizePixel = 0, Position = UDim2.fromScale(0, 0.93), Size = UDim2.fromScale(1, 0.07), ZIndex = 2 }, tile)
 		else
 			tile.BackgroundColor3 = C.Navy
 			Kit.icon(tile, "Lock", C.Plum, { Name = "Lock", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.42, 0.42) })
@@ -3241,8 +4080,14 @@ function CharacterSelect.Build(router, stage)
 			local on = i == n
 			t.Marker.Visible = on
 			t.Edge.Color = on and (Roster[i] and Roster[i].Accent or C.Dim) or C.Ink
+			-- the hovered tile is lifted above its neighbours; its face and stripe are lifted with it (they were
+			-- left under the tile, which hid the face of the fighter you were pointing at)
 			t.Tile.ZIndex = on and 3 or 1
+			if t.Accent then
+				t.Accent.ZIndex = on and 5 or 2
+			end
 			if t.Face then
+				t.Face.Label.ZIndex = on and 4 or 2
 				t.Face.Label.ImageColor3 = on and Color3.new(1, 1, 1) or Color3.fromRGB(150, 145, 170)
 			end
 			local target = on and 1.1 or 1
@@ -3364,22 +4209,38 @@ end
 return CharacterSelect
 ]==],
 ["CombatHud"] = [==[--[[
-	COMBAT HUD  (StarterPlayerScripts.Duels.CombatHud)   phase B
-	Health bars for both slots (name, fighter, a bar that drains with a trailing white chunk), the K.O. banner,
-	a TRAINING tag when the opponent is the sparring partner, and the combat keys along the bottom.
-	The full fight HUD (round pips, timer, countdown, results) is phase E.
+	COMBAT HUD  (StarterPlayerScripts.Duels.CombatHud)   the match HUD
+	Across the top, mirrored for the two players: a large portrait at the far edge, facing the centre (it
+	reacts to damage: steady > strained > hurt > critical, a flash and shudder on heavy hits), the fighter's
+	name, a long health bar running to the centre (the bar drops first; a pale chunk behind it catches up a
+	moment later; it heats up and pulses when the fighter is close to defeat), the ULTIMATE meter beneath it
+	(fills smoothly, glows "READY" when full), and the two ability slots with their keys and cooldowns.
+	In the centre: the round timer, round pips for both players and a pause button.
+	Combo counters pop up on the attacker's side (hits + total damage, milestone callouts) and fade after.
+	Every key shown comes from the player's own bindings (Input.Label).
+	Match data (timer, rounds) comes from workspace attributes the server's match controller sets:
+	  DuelRoundEnd (server time the round ends, 0 = no clock), DuelRound, DuelWins1, DuelWins2, DuelRoundsToWin.
+	Portrait art: DuelConfig.Art.Portraits (one 96 x 96 cell per damage state, 4 states per fighter row) when
+	uploaded; until then the detailed showcase bust, with the damage shown by tint, marks and motion.
 
 	CombatHud.Build(hud)   once, into the in-game ScreenGui
-	CombatHud.Step(now)    every frame
+	CombatHud.Step(now, dt)   every frame
+	CombatHud.OnPause(fn)   the pause button
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Moves = require(RS.Duels:WaitForChild("Moves"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local Input = require(script.Parent:WaitForChild("Input"))
 
 local CombatHud = {}
 local C = DuelConfig.Ui
-local bars = {}
-local ko, tag
+local CB = DuelConfig.Combat
+local sides = {}
+local ko, tag, timer, pips, pauseFn
+local STATES = { "STEADY", "STRAINED", "HURT", "CRITICAL" }
+local MILESTONES = { [5] = "NICE!", [10] = "GREAT!", [15] = "AMAZING!", [20] = "UNSTOPPABLE!" }
 
 local function bodyIn(slot)
 	for _, m in ipairs(workspace:GetChildren()) do
@@ -3389,33 +4250,162 @@ local function bodyIn(slot)
 	end
 	return nil
 end
+CombatHud.BodyIn = bodyIn
+
+local function stateOf(k)
+	if k > 0.6 then
+		return 1
+	elseif k > 0.35 then
+		return 2
+	elseif k > 0.15 then
+		return 3
+	end
+	return 4
+end
+CombatHud.StateOf = stateOf
+
+-- a hard pixel frame: dark outer edge, coloured inner line
+local function pixelBox(parent, props, inner)
+	local f = Kit.make("Frame", props, parent)
+	Kit.make("UIStroke", { Name = "Edge", Color = C.Ink, Thickness = 3 }, f)
+	local line = Kit.make("UIStroke", { Name = "Inner", Color = inner or C.Paper, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, Kit.make("Frame", { Name = "InnerBox", BackgroundTransparency = 1, Position = UDim2.fromOffset(2, 2), Size = UDim2.new(1, -4, 1, -4) }, f))
+	return f, line
+end
+
+local function buildSide(top, slot)
+	local right = slot == 2
+	local ax = right and 1 or 0
+	local s = { Slot = slot, Right = right, Shown = 1, Trail = 1, Meter = 0, State = 1, Fighter = nil, HitSeen = 0, ComboShown = 0, Ready = false }
+	-- portrait (square, far edge)
+	local port, portLine = pixelBox(top, {
+		Name = "Portrait" .. slot,
+		BackgroundColor3 = C.Navy,
+		AnchorPoint = Vector2.new(ax, 0),
+		Position = UDim2.fromScale(right and 1 or 0, 0),
+		Size = UDim2.fromScale(0.1, 1),
+		ClipsDescendants = true,
+	})
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, port)
+	Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(70, 66, 110), Color3.fromRGB(20, 18, 40)) }, port)
+	s.Port, s.PortLine = port, portLine
+	s.PortScale = Kit.make("UIScale", { Scale = 1 }, port)
+	-- damage overlays: marks (strained+), red wash (hurt+), pulse (critical)
+	s.Wash = Kit.make("Frame", { Name = "Wash", BackgroundColor3 = C.Red, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4 }, port)
+	s.Flash = Kit.make("Frame", { Name = "Flash", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5 }, port)
+	s.Marks = {}
+	local marks = { { 0.22, 0.3 }, { 0.7, 0.42 }, { 0.35, 0.68 }, { 0.62, 0.2 } }
+	for i, pos in ipairs(marks) do
+		local mk = Kit.make("Frame", { Name = "Mark" .. i, BackgroundTransparency = 1, Position = UDim2.fromScale(pos[1], pos[2]), Size = UDim2.fromScale(0.14, 0.14), ZIndex = 4, Visible = false }, port)
+		-- a short diagonal scratch, three pixels
+		for j = 0, 2 do
+			Kit.make("Frame", { BackgroundColor3 = Color3.fromRGB(150, 20, 30), Position = UDim2.fromScale(j / 3, j / 3), Size = UDim2.fromScale(0.34, 0.34), ZIndex = 4 }, mk)
+		end
+		s.Marks[i] = mk
+	end
+	s.StateTag = Kit.text(port, { Name = "State", Text = "", TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.9, 0.13), ZIndex = 6, TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	-- name plate under the bar area
+	local barX = 0.105
+	s.Name = Kit.text(top, {
+		Name = "FighterName" .. slot,
+		Text = "",
+		TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left,
+		AnchorPoint = Vector2.new(ax, 0),
+		Position = UDim2.fromScale(right and 1 - barX or barX, 0.64),
+		Size = UDim2.fromScale(0.2, 0.17),
+		TextStrokeTransparency = 0,
+		TextStrokeColor3 = C.Ink,
+	})
+	-- health bar: runs from the portrait to the centre
+	local bar, barLine = pixelBox(top, {
+		Name = "Bar" .. slot,
+		BackgroundColor3 = C.Ink,
+		AnchorPoint = Vector2.new(ax, 0),
+		Position = UDim2.fromScale(right and 1 - barX or barX, 0.08),
+		Size = UDim2.fromScale(0.335, 0.3),
+		ClipsDescendants = true,
+	})
+	s.Bar, s.BarLine = bar, barLine
+	local anchor = Vector2.new(ax, 0) -- bars empty from the centre back towards the portrait
+	local pos = UDim2.fromScale(right and 1 or 0, 0)
+	s.Drain = Kit.make("Frame", { Name = "Drain", BackgroundColor3 = Color3.fromRGB(255, 236, 200), AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(1, 1) }, bar)
+	s.Fill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(1, 1) }, bar)
+	s.FillGrad = Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(190, 180, 170)) }, s.Fill)
+	Kit.make("Frame", { Name = "Shine", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.6, Position = UDim2.fromScale(0, 0.12), Size = UDim2.fromScale(1, 0.14) }, s.Fill)
+	-- notches every 10 %
+	for i = 1, 9 do
+		Kit.make("Frame", { Name = "Notch", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.5, Position = UDim2.fromScale(i / 10, 0.7), Size = UDim2.new(0, 2, 0.3, 0), ZIndex = 3 }, bar)
+	end
+	-- ultimate meter
+	local meter, meterLine = pixelBox(top, {
+		Name = "Meter" .. slot,
+		BackgroundColor3 = C.Ink,
+		AnchorPoint = Vector2.new(ax, 0),
+		Position = UDim2.fromScale(right and 1 - barX or barX, 0.43),
+		Size = UDim2.fromScale(0.22, 0.15),
+		ClipsDescendants = true,
+	}, C.Plum)
+	s.MeterBox, s.MeterLine = meter, meterLine
+	s.MeterFill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Cyan, AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(0, 1) }, meter)
+	for i = 1, 3 do
+		Kit.make("Frame", { Name = "Seg", BackgroundColor3 = C.Ink, Position = UDim2.fromScale(i / 4, 0), Size = UDim2.new(0, 2, 1, 0), ZIndex = 3 }, meter)
+	end
+	s.MeterText = Kit.text(meter, { Name = "Label", Text = "", ZIndex = 4, Position = UDim2.fromScale(0, 0.1), Size = UDim2.fromScale(1, 0.8), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	-- ability slots + ultimate key, beside the meter
+	s.Slots = {}
+	for i = 1, 3 do
+		local x = barX + 0.228 + (i - 1) * 0.036
+		local box = pixelBox(top, {
+			Name = "Ability" .. i .. "_" .. slot,
+			BackgroundColor3 = C.Coal,
+			AnchorPoint = Vector2.new(ax, 0),
+			Position = UDim2.fromScale(right and 1 - x or x, 0.43),
+			Size = UDim2.fromScale(0.03, 0.4),
+		}, C.Dim)
+		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, box)
+		local cd = Kit.make("Frame", { Name = "Cooldown", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), ZIndex = 4 }, box)
+		local key = Kit.text(box, { Name = "Key", Text = "", ZIndex = 5, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1.05, 1.08), Size = UDim2.fromScale(0.55, 0.35), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+		s.Slots[i] = { Box = box, Cd = cd, Key = key, Icon = nil, Kind = nil }
+	end
+	-- combo counter (beside the attacker's side, under the HUD)
+	s.Combo = Kit.make("Frame", { Name = "Combo" .. slot, BackgroundTransparency = 1, Visible = false, AnchorPoint = Vector2.new(ax, 0), Position = UDim2.fromScale(right and 0.97 or 0.03, 1.35), Size = UDim2.fromScale(0.2, 1.1) }, top)
+	s.ComboScale = Kit.make("UIScale", { Scale = 1 }, s.Combo)
+	s.ComboHits = Kit.text(s.Combo, { Name = "Hits", Text = "", TextColor3 = C.Gold, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Size = UDim2.fromScale(1, 0.5), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	s.ComboDmg = Kit.text(s.Combo, { Name = "Damage", Text = "", TextColor3 = C.Paper, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.52), Size = UDim2.fromScale(0.8, 0.22), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	s.ComboCall = Kit.text(s.Combo, { Name = "Callout", Text = "", TextColor3 = C.Cyan, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.76), Size = UDim2.fromScale(0.9, 0.22), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	return s
+end
 
 function CombatHud.Build(hud)
-	bars = {}
+	sides = {}
+	-- the top strip keeps its shape on any screen: full width, height from the width
+	local top = Kit.make("Frame", { Name = "Top", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromScale(0.97, 0.2) }, hud)
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 9.5 }, top)
 	for slot = 1, 2 do
-		local right = slot == 2
-		local box = Kit.make("Frame", {
-			Name = "Health" .. slot,
-			BackgroundTransparency = 1,
-			AnchorPoint = Vector2.new(right and 1 or 0, 0),
-			Position = right and UDim2.new(1, -136, 0, 10) or UDim2.new(0, 12, 0, 10),
-			Size = UDim2.new(0.3, 0, 0, 44),
-		}, hud)
-		local name = Kit.text(box, {
-			Name = "FighterName",
-			Text = "",
-			TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left,
-			Size = UDim2.new(1, 0, 0, 14),
-		})
-		local frame = Kit.make("Frame", { Name = "Bar", BackgroundColor3 = C.Ink, Position = UDim2.new(0, 0, 0, 20), Size = UDim2.new(1, 0, 0, 20) }, box)
-		Kit.make("UIStroke", { Color = C.Paper, Thickness = 2 }, frame)
-		local anchor = Vector2.new(right and 1 or 0, 0)
-		local pos = UDim2.fromScale(right and 1 or 0, 0)
-		local drain = Kit.make("Frame", { Name = "Drain", BorderSizePixel = 0, BackgroundColor3 = C.Paper, AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(1, 1) }, frame)
-		local fill = Kit.make("Frame", { Name = "Fill", BorderSizePixel = 0, BackgroundColor3 = C.Gold, AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(1, 1) }, frame)
-		Kit.make("Frame", { Name = "Shine", BorderSizePixel = 0, BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.7, Size = UDim2.new(1, 0, 0, 4) }, fill)
-		bars[slot] = { Box = box, Name = name, Fill = fill, Drain = drain, Shown = 1, Trail = 1 }
+		sides[slot] = buildSide(top, slot)
 	end
+	-- centre: timer, round pips, pause
+	local clock = pixelBox(top, { Name = "Clock", BackgroundColor3 = C.Ink, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.07, 0.62) }, C.Gold)
+	timer = Kit.text(clock, { Name = "Timer", Text = "--", TextColor3 = C.Paper, Position = UDim2.fromScale(0.08, 0.12), Size = UDim2.fromScale(0.84, 0.76) })
+	pips = {}
+	for slot = 1, 2 do
+		pips[slot] = {}
+		for i = 1, 2 do
+			local x = slot == 1 and (0.5 - 0.045 - (i - 1) * 0.016) or (0.5 + 0.045 + (i - 1) * 0.016)
+			local p = Kit.make("Frame", { Name = "Pip" .. slot .. "_" .. i, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(x, 0.12), Size = UDim2.fromScale(0.012, 0.12) }, top)
+			Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, p)
+			Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, p)
+			pips[slot][i] = p
+		end
+	end
+	local pause = Kit.make("TextButton", { Name = "Btn_PAUSE", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.68), Size = UDim2.fromScale(0.03, 0.3) }, top)
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, pause)
+	Kit.make("UIStroke", { Color = C.Paper, Thickness = 2 }, pause)
+	Kit.icon(pause, "Pause", C.Paper, { Position = UDim2.fromScale(0.15, 0.15), Size = UDim2.fromScale(0.7, 0.7) })
+	pause.Activated:Connect(function()
+		if pauseFn then
+			pauseFn()
+		end
+	end)
 	ko = Kit.text(hud, {
 		Name = "KO",
 		Text = "K.O.",
@@ -3429,51 +4419,226 @@ function CombatHud.Build(hud)
 	})
 	tag = Kit.text(hud, {
 		Name = "TrainingTag",
-		Text = "TRAINING  /  CPU PARTNER",
+		Text = "",
 		Visible = false,
 		TextColor3 = C.Cyan,
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 16),
-		Size = UDim2.new(0.3, 0, 0, 14),
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 1, -30),
+		Size = UDim2.new(0.7, 0, 0, 12),
+		TextStrokeTransparency = 0,
+		TextStrokeColor3 = C.Ink,
 	})
-	Kit.text(hud, {
+	CombatHud.Keys = Kit.text(hud, {
 		Name = "Keys",
-		Text = "A D MOVE   SPACE JUMP   J ATTACK   K BLOCK   L DODGE   M MENU",
+		Text = "",
 		TextColor3 = C.Paper,
 		TextTransparency = 0.25,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -10),
-		Size = UDim2.new(0.6, 0, 0, 12),
+		Size = UDim2.new(0.7, 0, 0, 12),
 	})
+	local function keys()
+		local L = Input.Label
+		CombatHud.Keys.Text = string.format("%s %s MOVE   %s JUMP   %s LIGHT   %s HEAVY   %s BLOCK   %s DASH   %s %s ABILITIES   %s ULT",
+			L("Left"), L("Right"), L("Jump"), L("Light"), L("Heavy"), L("Block"), L("Dodge"), L("Ability1"), L("Ability2"), L("Ultimate"))
+		for _, s in ipairs(sides) do
+			s.Slots[1].Key.Text = L("Ability1")
+			s.Slots[2].Key.Text = L("Ability2")
+			s.Slots[3].Key.Text = L("Ultimate")
+		end
+	end
+	keys()
+	Input.OnChanged(keys)
+	tag.Text = "TRAINING   PAUSE FOR RESET, CPU MODE AND CPU LEVEL"
+end
+
+function CombatHud.OnPause(fn)
+	pauseFn = fn
+end
+
+local function setFighter(s, n)
+	s.Fighter = n
+	if s.Art then
+		FighterArt.Set(s.Art, n)
+	else
+		s.Art = FighterArt.Sprite(s.Port, n, { Name = "Face", ZIndex = 2, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1) }, "bust", false)
+	end
+	s.Art.Flip = s.Right -- facing the centre
+	s.Art.Still = false
+	local r = DuelConfig.Roster[n]
+	local accent = r and r.Accent or C.Paper
+	s.PortLine.Color = accent
+	s.MeterFill.BackgroundColor3 = accent:Lerp(C.Cyan, 0.35)
+	-- ability icons for this kit
+	for i = 1, 3 do
+		local kind = i == 3 and "Star" or Moves.Special(n, i)
+		local sl = s.Slots[i]
+		if sl.Kind ~= kind then
+			if sl.Icon then
+				sl.Icon:Destroy()
+			end
+			sl.Icon = Kit.icon(sl.Box, kind, i == 3 and C.Gold or accent, { Position = UDim2.fromScale(0.15, 0.15), Size = UDim2.fromScale(0.7, 0.7), ZIndex = 3 })
+			for _, px in ipairs(sl.Icon:GetChildren()) do
+				if px:IsA("GuiObject") then
+					px.ZIndex = 3
+				end
+			end
+			sl.Kind = kind
+		end
+	end
+end
+
+local function stepSide(s, m, now, dt, tnow)
+	local n = m:GetAttribute("FighterId") or 1
+	if s.Fighter ~= n then
+		setFighter(s, n)
+	end
+	local r = DuelConfig.Roster[n]
+	s.Name.Text = (r and r.Name or "?") .. (m:GetAttribute("Partner") and "  CPU" or "")
+	s.Name.TextColor3 = r and r.Accent or C.Paper
+	local max = m:GetAttribute("MaxHealth") or CB.MaxHealth
+	local k = math.clamp((m:GetAttribute("Health") or max) / max, 0, 1)
+	-- the bar slides down quickly; the pale chunk waits, then catches up slowly
+	if k < s.Shown then
+		s.Shown = math.max(k, s.Shown - dt * 1.6)
+		s.HurtAt = now
+	else
+		s.Shown = k
+	end
+	if s.Shown >= s.Trail then
+		s.Trail = s.Shown
+	elseif now - (s.HurtAt or 0) > 0.45 then
+		s.Trail = math.max(s.Shown, s.Trail - dt * 0.5)
+	end
+	s.Fill.Size = UDim2.fromScale(s.Shown, 1)
+	s.Drain.Size = UDim2.fromScale(s.Trail, 1)
+	local hot = k > 0.5 and C.Gold or (k > 0.25 and Color3.fromRGB(240, 140, 50) or C.Red)
+	if k <= 0.15 and k > 0 then -- close to defeat: a slow pulse
+		hot = C.Red:Lerp(Color3.new(1, 0.85, 0.85), (math.sin(now * 7) + 1) * 0.25)
+		s.BarLine.Color = C.Red:Lerp(C.Paper, (math.sin(now * 7) + 1) * 0.5)
+	else
+		s.BarLine.Color = C.Paper
+	end
+	s.Fill.BackgroundColor3 = hot
+	-- portrait condition
+	local state = stateOf(k)
+	if state ~= s.State then
+		s.State = state
+		s.StateTag.Text = state > 1 and STATES[state] or ""
+		s.StateTag.TextColor3 = state >= 3 and C.Red or C.Gold
+		Kit.anim(0.35, function(t)
+			s.PortScale.Scale = 1 + 0.1 * (1 - t)
+		end)
+	end
+	for i, mk in ipairs(s.Marks) do
+		mk.Visible = state >= 2 and i <= (state == 2 and 1 or state == 3 and 3 or 4)
+	end
+	local tint = ({ Color3.new(1, 1, 1), Color3.fromRGB(245, 232, 226), Color3.fromRGB(235, 200, 196), Color3.fromRGB(225, 170, 170) })[state]
+	if s.Art then
+		s.Art.Label.ImageColor3 = tint
+	end
+	s.Wash.BackgroundTransparency = state == 4 and (0.65 + 0.2 * math.sin(now * 6)) or (state == 3 and 0.85 or 1)
+	-- heavy hits: the portrait flashes and shudders
+	local hitAt = m:GetAttribute("HitAt") or 0
+	if hitAt > s.HitSeen then
+		s.HitSeen = hitAt
+		local heavy = (m:GetAttribute("LastDamage") or 0) >= 9
+		s.Flash.BackgroundTransparency = heavy and 0.2 or 0.6
+		s.ShakeUntil = now + (heavy and 0.3 or 0.12)
+	end
+	s.Flash.BackgroundTransparency = math.min(1, s.Flash.BackgroundTransparency + dt * 5)
+	local shake = (s.ShakeUntil or 0) > now and (math.floor(now * 50) % 2 == 0 and 3 or -3) or 0
+	s.Port.Position = UDim2.new(s.Right and 1 or 0, shake, 0, 0)
+	-- meter
+	local meter = math.clamp((m:GetAttribute("Meter") or 0) / CB.MeterMax, 0, 1)
+	s.Meter += (meter - s.Meter) * math.min(1, dt * 8)
+	s.MeterFill.Size = UDim2.fromScale(s.Meter, 1)
+	local ready = meter >= 1
+	if ready and not s.Ready then
+		Kit.anim(0.4, function(t)
+			s.MeterBox.Size = UDim2.fromScale(0.22 * (1 + 0.12 * (1 - t)), 0.15 * (1 + 0.5 * (1 - t)))
+		end)
+	end
+	s.Ready = ready
+	s.MeterText.Text = ready and "ULTIMATE READY" or ""
+	s.MeterText.TextColor3 = C.Gold:Lerp(C.Paper, (math.sin(now * 8) + 1) / 2)
+	s.MeterLine.Color = ready and C.Gold or C.Plum
+	-- abilities: the dark cover shrinks as the cooldown runs out
+	for i = 1, 2 do
+		local name = Moves.Special(n, i)
+		local cdTotal = (Moves.Get(name) or {}).Cooldown or 1
+		local left = math.max(0, (m:GetAttribute("Cd" .. i) or 0) - tnow)
+		s.Slots[i].Cd.Size = UDim2.fromScale(1, math.clamp(left / cdTotal, 0, 1))
+	end
+	s.Slots[3].Cd.Size = UDim2.fromScale(1, 1 - meter)
+	-- combo counter
+	local combo = m:GetAttribute("Combo") or 0
+	local comboAge = tnow - (m:GetAttribute("ComboAt") or -math.huge)
+	if combo >= 2 and comboAge < 1.4 then
+		s.Combo.Visible = true
+		if combo ~= s.ComboShown then
+			s.ComboShown = combo
+			s.ComboHits.Text = combo .. " HITS"
+			Kit.anim(0.18, function(t)
+				s.ComboScale.Scale = 1.25 - 0.25 * t
+			end)
+			local call
+			for at, txt in pairs(MILESTONES) do
+				if combo >= at and (not call or at > call[1]) then
+					call = { at, txt }
+				end
+			end
+			s.ComboCall.Text = call and call[2] or ""
+		end
+		s.ComboDmg.Text = (m:GetAttribute("ComboDamage") or 0) .. " DMG"
+		local fade = math.clamp((comboAge - 0.9) / 0.5, 0, 1)
+		s.ComboHits.TextTransparency, s.ComboDmg.TextTransparency, s.ComboCall.TextTransparency = fade, fade, fade
+		s.ComboHits.TextStrokeTransparency, s.ComboDmg.TextStrokeTransparency, s.ComboCall.TextStrokeTransparency = fade, fade, fade
+		s.ComboCall.TextColor3 = C.Cyan:Lerp(C.Gold, (math.sin(now * 10) + 1) / 2)
+	else
+		s.Combo.Visible = false
+		s.ComboShown = 0
+	end
 end
 
 function CombatHud.Step(now, dt)
-	local anyKo = false
-	local partner = false
-	for slot, b in pairs(bars) do
+	dt = dt or 1 / 60
+	local tnow = DuelConfig.Now()
+	local anyKo, partner = false, false
+	for slot, s in ipairs(sides) do
 		local m = bodyIn(slot)
-		b.Box.Visible = m ~= nil
+		for _, o in ipairs({ s.Port, s.Bar, s.MeterBox, s.Name, s.Slots[1].Box, s.Slots[2].Box, s.Slots[3].Box }) do
+			o.Visible = m ~= nil
+		end
 		if m then
-			local max = m:GetAttribute("MaxHealth") or DuelConfig.Combat.MaxHealth
-			local k = math.clamp((m:GetAttribute("Health") or max) / max, 0, 1)
-			local r = DuelConfig.Roster[m:GetAttribute("FighterId") or 1]
-			b.Name.Text = (r and r.Name or "?") .. (m:GetAttribute("Partner") and "  CPU" or "")
-			b.Name.TextColor3 = r and r.Accent or C.Paper
-			-- the bar snaps down; the white chunk behind it follows after a beat
-			b.Shown = k
-			if k >= b.Trail then
-				b.Trail = k
-			else
-				b.Trail = math.max(k, b.Trail - (dt or 1 / 60) * 0.6)
-			end
-			b.Fill.Size = UDim2.fromScale(b.Shown, 1)
-			b.Drain.Size = UDim2.fromScale(b.Trail, 1)
-			b.Fill.BackgroundColor3 = k > 0.5 and C.Gold or (k > 0.25 and Color3.fromRGB(240, 140, 50) or C.Red)
+			stepSide(s, m, now, dt, tnow)
 			if m:GetAttribute("Action") == "ko" then
 				anyKo = true
 			end
 			if m:GetAttribute("Partner") then
 				partner = true
+			end
+		else
+			s.Combo.Visible = false
+		end
+	end
+	-- match clock and rounds (set by the server's match controller)
+	if timer then
+		local roundEnd = workspace:GetAttribute("DuelRoundEnd") or 0
+		if roundEnd > 0 then
+			local left = math.max(0, math.ceil(roundEnd - tnow))
+			timer.Text = tostring(left)
+			timer.TextColor3 = left <= 10 and C.Red:Lerp(C.Paper, (math.sin(now * 8) + 1) / 2) or C.Paper
+		else
+			timer.Text = partner and "--" or "--"
+			timer.TextColor3 = C.Paper
+		end
+		local need = workspace:GetAttribute("DuelRoundsToWin") or 2
+		for slot = 1, 2 do
+			local wins = workspace:GetAttribute("DuelWins" .. slot) or 0
+			for i, p in ipairs(pips[slot]) do
+				p.Visible = i <= need
+				p.BackgroundColor3 = i <= wins and C.Gold or C.Coal
 			end
 		end
 	end
@@ -3533,6 +4698,12 @@ function FighterArt.Crop(ch, kind, mirrored, fw, fh, head)
 		w = math.floor(h.Size * 1.9)
 		x = math.floor(h.X + h.Size / 2 - w / 2)
 		y = h.Y - 1
+	elseif kind == "face" then
+		-- a little wider than the head and starting just above the hair, so the face sits in the middle of
+		-- the tile instead of low in it
+		w = math.floor(h.Size * 1.15)
+		x = math.floor(h.X + h.Size / 2 - w / 2)
+		y = h.Y + math.floor(h.Size * 0.02)
 	end
 	x = math.clamp(x, 0, fw - w)
 	y = math.clamp(y, 0, fh - w)
@@ -3547,12 +4718,17 @@ local function apply(rec, now)
 	if useShow() then
 		-- detailed art: its own idle loop; one-shot intros are played by the screens as motion
 		local S = Sheet.Showcase
-		local i = ch.Show.Start + math.floor(math.max(now - rec.T0, 0) * S.Fps) % S.Frames
+		local i = ch.Show.Start + (rec.Still and 0 or math.floor(math.max(now - rec.T0, 0) * S.Fps) % S.Frames)
 		local base = Vector2.new((i % S.Cols) * S.W, math.floor(i / S.Cols) * S.H)
 		if rec.Kind then
 			local off, size = FighterArt.Crop(ch, rec.Kind, false, S.W, S.H, ch.Show.Head)
-			rec.Label.ImageRectOffset = base + off
-			rec.Label.ImageRectSize = size
+			if rec.Flip then -- a negative rect width draws the crop mirrored (P2's portrait faces the centre)
+				rec.Label.ImageRectOffset = base + off + Vector2.new(size.X, 0)
+				rec.Label.ImageRectSize = Vector2.new(-size.X, size.Y)
+			else
+				rec.Label.ImageRectOffset = base + off
+				rec.Label.ImageRectSize = size
+			end
 		else
 			rec.Label.ImageRectOffset = base
 			rec.Label.ImageRectSize = Vector2.new(S.W, S.H)
@@ -3663,6 +4839,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Motion = require(RS.Duels:WaitForChild("Motion"))
 local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
+local Moves = require(RS.Duels:WaitForChild("Moves"))
 
 local FighterView = {}
 FighterView.__index = FighterView
@@ -3675,9 +4852,9 @@ end
 local CB = DuelConfig.Combat
 -- how long each timed action shows (held ones: block, ko, victory, last until the attribute changes)
 local TIMED = {
-	attack = DuelConfig.AttackTime(),
+	attack = 2, -- moves end by their own timing (Moves); this is only a safety net
 	dodge = CB.Dodge.Time,
-	hurt = CB.Attack.HitStun,
+	hurt = 1.5, -- hit stun differs per move: the server clears it
 }
 
 -- the attack's frames follow the real timings: wind-up frames over Startup, the impact frame for Active,
@@ -3707,6 +4884,12 @@ function FighterView:Action()
 	local age = DuelConfig.Now() - (m:GetAttribute("ActionAt") or 0)
 	if TIMED[a] and age > TIMED[a] then
 		return nil
+	end
+	if a == "attack" then
+		local mv = Moves.Get(m:GetAttribute("Move") or "")
+		if mv and age > DuelConfig.MoveTime(mv) then
+			return nil
+		end
 	end
 	if a == "ko" then
 		local kb = animDef(self.Char, "knockback")
@@ -3784,8 +4967,17 @@ function FighterView:Update(now, opponentX)
 		if act ~= "dodge" then
 			self.Face = self.Model:GetAttribute("Face") or self.Face
 		end
-		def = animDef(self.Char, act)
-		f = act == "attack" and FighterView.AttackFrame(def, age) or FighterView.FrameAt(def, age, false)
+		local move = act == "attack" and Moves.Get(self.Model:GetAttribute("Move") or "")
+		if move then
+			def = animDef(self.Char, "attack")
+			f = Moves.Frame(self.Char.Anims, self.Model:GetAttribute("Move"), age)
+		else
+			def = animDef(self.Char, act)
+			f = act == "attack" and FighterView.AttackFrame(def, age) or FighterView.FrameAt(def, age, false)
+		end
+	elseif grounded and self.Model:GetAttribute("Crouch") then
+		def = animDef(self.Char, "land")
+		f = def.Frames[1] -- the landing squat doubles as the crouch
 	else
 		self.Face = Motion.Facing(pos.X, vel.X, opponentX, self.Face)
 		def = animDef(self.Char, st.Name)
@@ -3803,13 +4995,27 @@ function FighterView:Update(now, opponentX)
 	else
 		self.Image.ImageColor3 = Color3.new(1, 1, 1)
 	end
+	-- HIT-STOP: on a clean hit both fighters hold their frame for a beat (heavier hits hold longer) and the
+	-- one who was hit shudders; it sells the impact without slowing the game
+	local stopAge = math.min(hitAge, tnow - (self.Model:GetAttribute("HitConfirmAt") or -math.huge))
+	local stopping = stopAge >= 0 and stopAge < CB.HitStop and self.LastI ~= nil
 	local i = self.Char.Start + f - 1 + (self.Face < 0 and self.Char.Count or 0) -- mirrored copies follow the originals
+	if stopping then
+		i = self.LastI
+	end
+	self.LastI = i
 	self.Image.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
 	-- place the frame so its foot row is on the feet, snapped to the art-pixel grid
 	local feetOnFloor = grounded and DuelConfig.Arena.FloorY or feetY
 	local cx = math.floor(pos.X / P + 0.5) * P
 	local cy = math.floor(feetOnFloor / P + 0.5) * P + (Sheet.FrameH / 2 - (Sheet.FrameH - Sheet.FootY)) * P
-	self.Gui.StudsOffsetWorldSpace = Vector3.new(cx - pos.X, cy - pos.Y, 0.6)
+	-- a one-pixel step bob while walking or running (every fighter, so a stiff walk cycle still reads as steps)
+	if not act and st.Name == "walk" and grounded then
+		local phase = math.floor((now - st.Since) * 12 * math.clamp(math.abs(vel.X) / DuelConfig.Move.WalkSpeed, 0.6, 1.8))
+		cy += (phase % 4 == 1 or phase % 4 == 3) and P or 0
+	end
+	local shudder = (hitAge >= 0 and hitAge < CB.HitStop * 1.5) and ((math.floor(hitAge * 60) % 2 == 0) and P or -P) or 0
+	self.Gui.StudsOffsetWorldSpace = Vector3.new(cx - pos.X + shudder, cy - pos.Y, 0.6)
 	return act or st.Name
 end
 
@@ -3821,68 +5027,616 @@ end
 
 return FighterView
 ]==],
-["Input"] = [==[--[[
-	INPUT  (StarterPlayerScripts.Duels.Input)
-	Turns devices into one intent the game reads each frame, so touch / gamepad controls can be added later
-	by pushing into the same intent (Input.Press / Input.Release) without touching movement code.
+["Fx"] = [==[--[[
+	FX  (StarterPlayerScripts.Duels.Fx)   the EffectsController + the ultimate CutsceneController
+	Everything here only draws; it reads what the server already decided (attributes on the fighters):
+	  HitAt changes      a burst of pixel sparks at the victim in the attacker's colour, a floating damage
+	                     number (LastDamage) and a camera shake that grows with the damage
+	  BlockedAt changes  a small blue spark and a clink of shake
+	  Move = "Ult"       the ULTIMATE cinematic: letterbox bars close in, the screen dims, the fighter's bust
+	                     slides across with the name of their ultimate, and their own pattern fills the screen
+	                     (DuelConfig Kit.UltFx: Gust, Bolt, Palm, Leaf, Cleave, Scroll, Lantern, Glitch, Pierce,
+	                     Bell, Gear, Dawn, Ink, Quake, Iai, Shadow, Cards); UltHitAt (the flurry connected)
+	                     brings the white impact flash and the big shake, then it all fades back to the fight
+	  landing / dashing  little dust puffs at the feet
+	  workspace.DuelShots   each projectile gets a glowing pixel orb and a trail in its owner's colour
+	Pixel squares are pooled and capped so effects stay cheap on low-end devices.
 
-	Input.Move()               -> -1, 0 or 1 (left / none / right; both held = none)
-	Input.JumpHeld()           -> bool
-	Input.TakeJump(window)     -> true once if Jump was pressed within `window` seconds (input buffer)
-	Input.TakeAttack(window) / Input.TakeDodge(window)   same buffering for the attack and dodge buttons
-	Input.BlockHeld()          -> bool
-	Input.Press(action) / Input.Release(action)   actions: "Left", "Right", "Jump", "Attack", "Block", "Dodge"
-	Keys: A/D or arrows move, Space jump, J / Z / left click attack, K / C block (hold), L / Shift dodge.
-	Gamepad: d-pad move, A jump, X attack, L2 / R1 block, B dodge.
+	Fx.Init(gui)   the ScreenGui the screen-space layers go in (the HUD)
+	Fx.Step(now, dt, views) -> camera shake offset (Vector3); call every frame
+	Fx.Spark(pos, color, count, speed)   Fx.Number(pos, text, color)   Fx.Shake(amount, time)
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+
+local Fx = {}
+local C = DuelConfig.Ui
+local P = DuelConfig.Pixel
+local MAX_BITS = 90
+local anchor, layer, cut
+local bits = {} -- world pixels: { Gui, Vel, Born, Life, Pos, Grav }
+local seen = {} -- [model] = { Hit, Block, Ult }
+local shake = { Amount = 0, Until = 0, Len = 0.2 }
+local shotGuis = {}
+local rng = Random.new()
+
+local function getAnchor()
+	if anchor and anchor.Parent then
+		return anchor
+	end
+	anchor = Instance.new("Part")
+	anchor.Name = "FxAnchor"
+	anchor.Anchored = true
+	anchor.CanCollide = false
+	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.Transparency = 1
+	anchor.Size = Vector3.new(0.1, 0.1, 0.1)
+	anchor.CFrame = CFrame.new(0, 0, 0)
+	anchor.Parent = workspace
+	return anchor
+end
+
+-- a world-space billboard at a point (studs)
+local function billboard(pos, w, h)
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.new(w, 0, h, 0)
+	bb.LightInfluence = 0
+	bb.AlwaysOnTop = true
+	bb.Adornee = getAnchor()
+	bb.StudsOffsetWorldSpace = Vector3.new(pos.X, pos.Y, 1)
+	bb.Parent = getAnchor()
+	return bb
+end
+
+function Fx.Shake(amount, time)
+	if amount > shake.Amount * math.clamp((shake.Until - os.clock()) / shake.Len, 0, 1) then
+		shake.Amount, shake.Until, shake.Len = amount, os.clock() + time, time
+	end
+end
+
+-- a burst of square pixels
+function Fx.Spark(pos, color, count, speed)
+	for _ = 1, count do
+		if #bits >= MAX_BITS then
+			local old = table.remove(bits, 1)
+			old.Gui:Destroy()
+		end
+		local size = P * rng:NextInteger(2, 4)
+		local bb = billboard(pos, size, size)
+		local f = Instance.new("Frame")
+		f.BorderSizePixel = 0
+		f.BackgroundColor3 = rng:NextNumber() < 0.3 and Color3.new(1, 1, 1) or color
+		f.Size = UDim2.fromScale(1, 1)
+		f.Parent = bb
+		local a = rng:NextNumber(0, math.pi * 2)
+		local sp = rng:NextNumber(0.4, 1) * (speed or 14)
+		table.insert(bits, { Gui = bb, Frame = f, Pos = pos, Vel = Vector2.new(math.cos(a) * sp, math.sin(a) * sp + 4), Born = os.clock(), Life = rng:NextNumber(0.2, 0.42), Grav = 40 })
+	end
+end
+
+function Fx.Dust(pos, dir)
+	for _ = 1, 5 do
+		local size = P * 3
+		local bb = billboard(pos, size, size)
+		local f = Instance.new("Frame")
+		f.BorderSizePixel = 0
+		f.BackgroundColor3 = Color3.fromRGB(200, 190, 175)
+		f.BackgroundTransparency = 0.3
+		f.Size = UDim2.fromScale(1, 1)
+		f.Parent = bb
+		table.insert(bits, { Gui = bb, Frame = f, Pos = pos, Vel = Vector2.new((dir or rng:NextNumber(-1, 1)) * rng:NextNumber(2, 6), rng:NextNumber(0.5, 3)), Born = os.clock(), Life = 0.35, Grav = 0 })
+	end
+end
+
+function Fx.Number(pos, text, color)
+	local bb = billboard(pos, 3, 1.2)
+	local t = Kit.text(bb, { Text = text, TextColor3 = color, Size = UDim2.fromScale(1, 1), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	table.insert(bits, { Gui = bb, Frame = t, Text = true, Pos = pos, Vel = Vector2.new(rng:NextNumber(-1, 1), 5), Born = os.clock(), Life = 0.7, Grav = 6 })
+end
+
+-- ULTIMATE CUT-IN ---------------------------------------------------------------------------------------
+-- patterns: each piece is a Frame; fn(piece, i, k, t) places it (k = piece index 0..1, t = seconds in)
+local function piece(parent)
+	local f = Instance.new("Frame")
+	f.BorderSizePixel = 0
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Parent = parent
+	return f
+end
+
+local PATTERNS = {
+	Gust = { 26, function(f, i, k, t, c1, c2, dir)
+		local x = ((k * 7.3 + t * (1.6 + k)) % 1.4) - 0.2
+		f.Position = UDim2.fromScale(dir > 0 and x or 1 - x, (k * 13.7) % 1)
+		f.Size = UDim2.fromScale(0.12 + k * 0.2, 0.006 + (i % 3) * 0.003)
+		f.BackgroundColor3 = i % 4 == 0 and c2 or c1
+		f.BackgroundTransparency = 0.2 + (i % 3) * 0.2
+	end },
+	Bolt = { 30, function(f, i, k, t, c1, c2)
+		local bolt = math.floor((i - 1) / 6)
+		local seg = (i - 1) % 6
+		local seed = math.floor(t * 12) + bolt * 31
+		local x = 0.15 + bolt * 0.18 + math.sin(seed * 2.3 + seg) * 0.03
+		f.Position = UDim2.fromScale(x, seg / 6 + 0.08)
+		f.Size = UDim2.fromScale(0.008, 1 / 6 + 0.01)
+		f.Rotation = math.sin(seed + seg * 1.7) * 30
+		f.BackgroundColor3 = (seg + bolt) % 2 == 0 and c1 or c2
+		f.BackgroundTransparency = (math.floor(t * 20 + bolt) % 3 == 0) and 0.8 or 0
+	end },
+	Palm = { 16, function(f, i, k, t, c1, c2)
+		local g = (t * 1.5 + k) % 1
+		f.Position = UDim2.fromScale(0.5 + math.sin(i * 2.1) * 0.25, 0.5 + math.cos(i * 1.3) * 0.2)
+		f.Size = UDim2.fromScale(0.05 + g * 0.18, 0.09 + g * 0.3)
+		f.BackgroundColor3 = i % 2 == 0 and c1 or c2
+		f.BackgroundTransparency = 0.3 + g * 0.7
+	end },
+	Leaf = { 28, function(f, i, k, t, c1, c2)
+		local a = k * math.pi * 2 + t * (2 + k)
+		local r = 0.1 + ((k * 3.1 + t * 0.4) % 1) * 0.4
+		f.Position = UDim2.fromScale(0.5 + math.cos(a) * r, 0.5 + math.sin(a) * r * 0.9)
+		f.Size = UDim2.fromScale(0.014, 0.024)
+		f.Rotation = a * 57
+		f.BackgroundColor3 = i % 3 == 0 and c2 or c1
+		f.BackgroundTransparency = 0.1
+	end },
+	Cleave = { 6, function(f, i, k, t, c1, c2)
+		local g = math.clamp((t * 2.5 - k * 1.2) % 1.6, 0, 1)
+		f.Position = UDim2.fromScale(0.5, 0.5)
+		f.Size = UDim2.fromScale(1.4 * g, 0.02 + (1 - g) * 0.03)
+		f.Rotation = -35 + i * 14
+		f.BackgroundColor3 = i % 2 == 0 and c2 or c1
+		f.BackgroundTransparency = g
+	end },
+	Scroll = { 30, function(f, i, k, t, c1, c2)
+		local col = (i - 1) % 10
+		f.Position = UDim2.fromScale(0.05 + col * 0.1, ((k * 5.7 + t * (0.4 + (i % 4) * 0.12)) % 1.2) - 0.1)
+		f.Size = UDim2.fromScale(0.02, 0.04)
+		f.BackgroundColor3 = i % 3 == 0 and c2 or c1
+		f.BackgroundTransparency = 0.15
+	end },
+	Lantern = { 14, function(f, i, k, t, c1, c2)
+		f.Position = UDim2.fromScale(0.5, 0.55)
+		f.Size = UDim2.fromScale(1.2, 0.014)
+		f.Rotation = k * 180 + t * 25
+		f.BackgroundColor3 = i % 2 == 0 and c1 or c2
+		f.BackgroundTransparency = 0.45 + 0.3 * math.sin(t * 6 + i)
+	end },
+	Glitch = { 22, function(f, i, k, t, c1, c2)
+		local s = math.floor(t * 15) + i * 7
+		f.Position = UDim2.fromScale((math.sin(s * 3.7) + 1) / 2, (math.cos(s * 1.9) + 1) / 2)
+		f.Size = UDim2.fromScale(0.05 + (s % 5) * 0.06, 0.01 + (s % 3) * 0.012)
+		f.BackgroundColor3 = s % 2 == 0 and c1 or c2
+		f.BackgroundTransparency = (s % 4 == 0) and 1 or 0.2
+	end },
+	Pierce = { 12, function(f, i, k, t, c1, c2, dir)
+		local g = (t * 2.2 + k) % 1
+		local x = dir > 0 and (-0.3 + g * 1.6) or (1.3 - g * 1.6)
+		f.Position = UDim2.fromScale(x, 0.2 + k * 0.6)
+		f.Size = UDim2.fromScale(0.5, 0.012)
+		f.BackgroundColor3 = i % 3 == 0 and c2 or c1
+		f.BackgroundTransparency = 0.1 + g * 0.6
+	end },
+	Bell = { 10, function(f, i, k, t, c1, c2)
+		local g = (t * 1.2 + k) % 1
+		f.Position = UDim2.fromScale(0.5, 0.5)
+		f.Size = UDim2.fromScale(0.02 + g * 0.9, 0.04 + g * 1.6)
+		f.BackgroundTransparency = 1
+		local s = f:FindFirstChild("Ring") or Instance.new("UIStroke")
+		s.Name = "Ring"
+		s.Thickness = 4
+		s.Color = i % 2 == 0 and c1 or c2
+		s.Transparency = g
+		s.Parent = f
+	end },
+	Gear = { 8, function(f, i, k, t, c1, c2)
+		f.Position = UDim2.fromScale(0.12 + ((i - 1) % 4) * 0.25, i <= 4 and 0.3 or 0.72)
+		f.Size = UDim2.fromScale(0.07, 0.12)
+		f.Rotation = t * (i % 2 == 0 and 180 or -180)
+		f.BackgroundColor3 = i % 2 == 0 and c1 or c2
+		f.BackgroundTransparency = 0.25
+	end },
+	Dawn = { 16, function(f, i, k, t, c1, c2)
+		f.Position = UDim2.fromScale(0.5, 1)
+		f.Size = UDim2.fromScale(0.02, 1.6 * math.clamp(t * 1.5, 0, 1))
+		f.Rotation = -80 + k * 160
+		f.BackgroundColor3 = i % 2 == 0 and c1 or c2
+		f.BackgroundTransparency = 0.25
+	end },
+	Ink = { 14, function(f, i, k, t, c1, c2)
+		local g = math.clamp(t * 1.4 - k * 0.5, 0, 1)
+		f.Position = UDim2.fromScale((math.sin(i * 4.1) + 1) / 2, (math.cos(i * 2.7) + 1) / 2)
+		f.Size = UDim2.fromScale(0.03 + g * 0.12, 0.05 + g * 0.2)
+		f.BackgroundColor3 = i % 4 == 0 and c2 or c1
+		f.BackgroundTransparency = 0.1
+	end },
+	Quake = { 12, function(f, i, k, t, c1, c2)
+		local g = math.clamp(t * 1.8 - k * 0.6, 0, 1)
+		f.AnchorPoint = Vector2.new(0.5, 1)
+		f.Position = UDim2.fromScale(0.06 + k * 0.88, 1)
+		f.Size = UDim2.fromScale(0.008, g * (0.3 + (i % 3) * 0.15))
+		f.Rotation = math.sin(i * 3) * 18
+		f.BackgroundColor3 = i % 3 == 0 and c2 or c1
+		f.BackgroundTransparency = 0
+	end },
+	Iai = { 3, function(f, i, k, t, c1, c2, dir)
+		local g = math.clamp(t * 3 - (i - 1) * 0.3, 0, 1)
+		f.Position = UDim2.fromScale(0.5, 0.5 + (i - 2) * 0.06)
+		f.Size = UDim2.fromScale(g * 1.6, i == 2 and 0.014 or 0.005)
+		f.Rotation = dir * -12
+		f.BackgroundColor3 = i == 2 and c2 or c1
+		f.BackgroundTransparency = 0
+	end },
+	Shadow = { 20, function(f, i, k, t, c1, c2)
+		local g = math.clamp(t * 1.2, 0, 1)
+		local side = (i - 1) % 4
+		local off = (k * 2.7) % 1
+		if side < 2 then
+			f.Position = UDim2.fromScale(side == 0 and g * 0.25 or 1 - g * 0.25, off)
+			f.Size = UDim2.fromScale(0.5, 0.08)
+		else
+			f.Position = UDim2.fromScale(off, side == 2 and g * 0.25 or 1 - g * 0.25)
+			f.Size = UDim2.fromScale(0.08, 0.5)
+		end
+		f.BackgroundColor3 = i % 6 == 0 and c2 or c1
+		f.BackgroundTransparency = 0.15
+	end },
+	Cards = { 24, function(f, i, k, t, c1, c2, dir)
+		local x = ((k * 4.3 + t * 1.3) % 1.3) - 0.15
+		f.Position = UDim2.fromScale(dir > 0 and x or 1 - x, 0.1 + ((k * 9.1) % 0.8))
+		f.Size = UDim2.fromScale(0.04, 0.008)
+		f.Rotation = t * 400 * (i % 2 == 0 and 1 or -1)
+		f.BackgroundColor3 = i % 3 == 0 and c2 or c1
+		f.BackgroundTransparency = 0
+	end },
+}
+Fx.Patterns = PATTERNS
+
+function Fx.Init(gui)
+	layer = Kit.make("Frame", { Name = "Fx", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 15 }, gui)
+	cut = {}
+	cut.Dim = Kit.make("Frame", { Name = "Dim", BackgroundColor3 = C.Ink, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 15 }, layer)
+	cut.Pattern = Kit.make("Frame", { Name = "Pattern", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 16, ClipsDescendants = true }, layer)
+	cut.Top = Kit.make("Frame", { Name = "BarTop", BackgroundColor3 = Color3.new(0, 0, 0), Size = UDim2.fromScale(1, 0), ZIndex = 18 }, layer)
+	cut.Bot = Kit.make("Frame", { Name = "BarBottom", BackgroundColor3 = Color3.new(0, 0, 0), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), ZIndex = 18 }, layer)
+	cut.Band = Kit.make("Frame", { Name = "Band", BackgroundColor3 = C.Ink, Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.3, 0.32), Rotation = -6, ZIndex = 17, ClipsDescendants = true }, layer)
+	cut.BandEdge = Kit.make("UIStroke", { Color = C.Gold, Thickness = 4 }, cut.Band)
+	cut.Bust = Kit.make("Frame", { Name = "BustBox", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.3, 0.5), Size = UDim2.fromScale(0.3, 1.6), Rotation = 6, ZIndex = 17 }, cut.Band)
+	cut.Name = Kit.text(cut.Band, { Name = "UltName", Text = "", TextColor3 = C.Paper, ZIndex = 18, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.62, 0.55), Size = UDim2.fromScale(0.5, 0.3), Rotation = 6, TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	cut.Who = Kit.text(cut.Band, { Name = "Who", Text = "", TextColor3 = C.Gold, ZIndex = 18, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.62, 0.28), Size = UDim2.fromScale(0.3, 0.14), Rotation = 6, TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	cut.Flash = Kit.make("Frame", { Name = "Flash", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 19 }, layer)
+	cut.Pieces = {}
+	cut.Active = nil
+end
+
+-- start the cinematic for a fighter's ultimate
+function Fx.Ultimate(model)
+	if not cut then
+		return
+	end
+	local n = model:GetAttribute("FighterId") or 1
+	local r = DuelConfig.Roster[n] or DuelConfig.Roster[1]
+	for _, p in ipairs(cut.Pieces) do
+		p:Destroy()
+	end
+	cut.Pieces = {}
+	local pat = PATTERNS[r.Kit.UltFx] or PATTERNS.Gust
+	for i = 1, pat[1] do
+		table.insert(cut.Pieces, piece(cut.Pattern))
+	end
+	for _, p in ipairs(cut.Pieces) do
+		p.ZIndex = 16
+	end
+	if cut.Art then
+		FighterArt.Set(cut.Art, n)
+	else
+		cut.Art = FighterArt.Sprite(cut.Bust, n, { Name = "Bust", ZIndex = 17, Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0.5, 1) }, nil, false)
+	end
+	cut.Name.Text = r.Kit.Ult
+	cut.Name.TextColor3 = r.Kit.UltColor2
+	cut.Who.Text = r.Name
+	cut.BandEdge.Color = r.Kit.UltColor
+	cut.Band.BackgroundColor3 = r.Kit.UltColor:Lerp(C.Ink, 0.75)
+	cut.Active = { Model = model, T0 = os.clock(), Pat = pat, C1 = r.Kit.UltColor, C2 = r.Kit.UltColor2, Dir = model:GetAttribute("Face") or 1, Impact = nil }
+	Fx.Shake(0.15, 0.6)
+end
+
+local CUT_IN = 0.6 -- = the ultimate's startup: the cut-in plays while it winds up
+local function stepCut(now)
+	local a = cut and cut.Active
+	if not a then
+		return
+	end
+	local t = now - a.T0
+	local hitAt = a.Model.Parent and a.Model:GetAttribute("UltHitAt")
+	if hitAt and not a.Impact and hitAt >= (a.Model:GetAttribute("ActionAt") or 0) - 0.05 then
+		a.Impact = now
+		cut.Flash.BackgroundTransparency = 0
+		Fx.Shake(0.5, 0.5)
+	end
+	local total = a.Impact and (a.Impact - a.T0 + 1.4) or (CUT_IN + 1.1)
+	if t > total or not a.Model.Parent then
+		cut.Active = nil
+		cut.Band.Visible = false
+		cut.Top.Size, cut.Bot.Size = UDim2.fromScale(1, 0), UDim2.fromScale(1, 0)
+		cut.Dim.BackgroundTransparency = 1
+		cut.Flash.BackgroundTransparency = 1
+		for _, p in ipairs(cut.Pieces) do
+			p.Visible = false
+		end
+		return
+	end
+	local into = math.clamp(t / 0.15, 0, 1)
+	local out = math.clamp((total - t) / 0.3, 0, 1)
+	local k = math.min(into, out)
+	cut.Top.Size = UDim2.fromScale(1, 0.11 * k)
+	cut.Bot.Size = UDim2.fromScale(1, 0.11 * k)
+	cut.Dim.BackgroundTransparency = 1 - 0.55 * k
+	-- the cut-in band: in during the wind-up, gone when the flurry starts
+	local band = t < CUT_IN + 0.1
+	cut.Band.Visible = band
+	if band then
+		local slide = math.clamp(t / 0.18, 0, 1)
+		cut.Band.Position = UDim2.fromScale(0.5 + (1 - slide) * a.Dir * -1.2, 0.5)
+		cut.Bust.Position = UDim2.fromScale(0.3 - t * 0.04 * a.Dir, 0.5)
+	end
+	for i, p in ipairs(cut.Pieces) do
+		p.Visible = true
+		a.Pat[2](p, i, (i - 1) / #cut.Pieces, t, a.C1, a.C2, a.Dir)
+		if out < 1 then
+			p.BackgroundTransparency = 1 - (1 - p.BackgroundTransparency) * out
+		end
+	end
+	cut.Flash.BackgroundTransparency = math.min(1, cut.Flash.BackgroundTransparency + 0.06)
+end
+
+local function rootPos(model)
+	local r = model:FindFirstChild("HumanoidRootPart")
+	return r and r.Position
+end
+
+function Fx.Step(now, dt, views)
+	dt = math.min(dt or 1 / 60, 0.1)
+	-- watch the fighters
+	for model in pairs(views or {}) do
+		local s = seen[model]
+		if not s then
+			s = { Hit = model:GetAttribute("HitAt") or 0, Block = model:GetAttribute("BlockedAt") or 0, Ult = 0, Ground = true }
+			seen[model] = s
+		end
+		local pos = rootPos(model)
+		if pos then
+			local hit = model:GetAttribute("HitAt") or 0
+			local blocked = model:GetAttribute("BlockedAt") or 0
+			local dmg = model:GetAttribute("LastDamage") or 0
+			if blocked > s.Block then
+				s.Block = blocked
+				Fx.Spark(pos + Vector3.new(0, 0.4, 0), C.Cyan, 6, 9)
+				Fx.Shake(0.04, 0.08)
+			end
+			if hit > s.Hit then
+				s.Hit = hit
+				if blocked < hit - 0.01 then
+					-- the attacker's colour: whoever else is in the arena
+					local color = C.Gold
+					for m in pairs(views) do
+						if m ~= model then
+							local r = DuelConfig.Roster[m:GetAttribute("FighterId") or 1]
+							color = r and r.Accent or color
+						end
+					end
+					Fx.Spark(pos + Vector3.new(0, 0.6, 0), color, math.clamp(math.floor(dmg * 1.2), 5, 16), 10 + dmg)
+					Fx.Number(pos + Vector3.new(0, 2.6, 0), tostring(dmg), dmg >= 10 and C.Red or C.Paper)
+					Fx.Shake(math.clamp(dmg / 40, 0.05, 0.35), 0.12 + dmg / 80)
+				end
+			end
+			-- the ultimate starts
+			if model:GetAttribute("Action") == "attack" and model:GetAttribute("Move") == "Ult" then
+				local at = model:GetAttribute("ActionAt") or 0
+				if at > s.Ult + 0.5 then
+					s.Ult = at
+					Fx.Ultimate(model)
+				end
+			end
+			-- dust on landing
+			local v = model:FindFirstChild("HumanoidRootPart").AssemblyLinearVelocity
+			local feet = pos.Y - DuelConfig.RootHeight()
+			local grounded = feet <= DuelConfig.Arena.FloorY + 0.15
+			if grounded and not s.Ground and v.Y < -8 then
+				Fx.Dust(Vector3.new(pos.X, DuelConfig.Arena.FloorY + 0.15, 0))
+			end
+			s.Ground = grounded
+		end
+	end
+	for m in pairs(seen) do
+		if not m.Parent then
+			seen[m] = nil
+		end
+	end
+	-- world pixels
+	for i = #bits, 1, -1 do
+		local b = bits[i]
+		local age = now - b.Born
+		if age >= b.Life or not b.Gui.Parent then
+			b.Gui:Destroy()
+			table.remove(bits, i)
+		else
+			b.Vel = b.Vel - Vector2.new(0, b.Grav * dt)
+			b.Pos = b.Pos + Vector3.new(b.Vel.X * dt, b.Vel.Y * dt, 0)
+			-- snap to the art-pixel grid so they move in pixel steps
+			b.Gui.StudsOffsetWorldSpace = Vector3.new(math.floor(b.Pos.X / P + 0.5) * P, math.floor(b.Pos.Y / P + 0.5) * P, 1)
+			local fade = math.clamp((age / b.Life - 0.6) / 0.4, 0, 1)
+			if b.Text then
+				b.Frame.TextTransparency, b.Frame.TextStrokeTransparency = fade, fade
+			else
+				b.Frame.BackgroundTransparency = fade
+			end
+		end
+	end
+	-- projectiles: a glowing orb and a short trail
+	local folder = workspace:FindFirstChild("DuelShots")
+	if folder then
+		for _, shot in ipairs(folder:GetChildren()) do
+			if not shotGuis[shot] then
+				local bb = Instance.new("BillboardGui")
+				bb.Size = UDim2.new(1.6, 0, 1.6, 0)
+				bb.LightInfluence = 0
+				bb.AlwaysOnTop = true
+				bb.Adornee = shot
+				local col = shot:GetAttribute("Color") or C.Gold
+				for j = 1, 3 do
+					local f = Instance.new("Frame")
+					f.BorderSizePixel = 0
+					f.AnchorPoint = Vector2.new(0.5, 0.5)
+					f.Position = UDim2.fromScale(0.5, 0.5)
+					local sz = ({ 1, 0.66, 0.33 })[j]
+					f.Size = UDim2.fromScale(sz, sz)
+					f.BackgroundColor3 = j == 3 and Color3.new(1, 1, 1) or col
+					f.BackgroundTransparency = j == 1 and 0.6 or 0
+					f.Parent = bb
+				end
+				bb.Parent = shot
+				shotGuis[shot] = { Gui = bb, Color = col }
+			end
+			if math.random() < 0.6 then
+				Fx.Spark(shot.Position, shotGuis[shot].Color, 1, 3)
+			end
+			shotGuis[shot].Gui.Frame.Rotation = now * 360
+		end
+	end
+	for shot in pairs(shotGuis) do
+		if not shot.Parent then
+			shotGuis[shot] = nil
+		end
+	end
+	stepCut(now)
+	-- camera shake
+	local left = shake.Until - now
+	if left <= 0 then
+		return Vector3.zero
+	end
+	local amt = shake.Amount * (left / shake.Len)
+	return Vector3.new(rng:NextNumber(-1, 1) * amt, rng:NextNumber(-1, 1) * amt, 0)
+end
+
+return Fx
+]==],
+["Input"] = [==[--[[
+	INPUT  (StarterPlayerScripts.Duels.Input)   the keybind controller
+	Turns keys, buttons and the stick into actions the game reads each frame. Every binding comes from the
+	player's own controls (DuelConfig.Controls defaults, changed in SETTINGS > CONTROLS and saved), so the
+	game, the HUD and the tutorial all read keys from here, never hard-coded.
+
+	Actions: Left Right Jump Down Light Heavy Block Dodge Ability1 Ability2 Ultimate Interact Pause
+	Input.Move() -> -1 / 0 / 1        Input.Held(action) -> bool        Input.Running() -> bool (double-tap)
+	Input.Take(action, window) -> true once if it was pressed within `window` seconds (input buffer)
+	Input.TakeJump / TakeAttack / TakeDodge (window), Input.JumpHeld(), Input.BlockHeld()   short forms
+	Input.Press(action) / Input.Release(action)   push presses in (touch buttons, tests)
+	Input.SetEnabled(on)   off while a menu covers the fight: every key lets go, presses are ignored
+	Binding: Input.Key(action) / Input.Pad(action) -> key name   Input.Label(action) -> "J", "SPACE", "LSHIFT"
+	  Input.SetKey(action, keyName, force) -> ok, conflictAction   (refuses a key another action uses, unless force:
+	  then the two swap)   Input.ResetBinds()   Input.Binds() -> { Keys, Pad }   Input.LoadBinds(t)
+	  Input.Capture(fn)   the next key pressed goes to fn(keyName) instead of the game (rebinding)
+	  Input.OnChanged(fn)   called after any binding changes (HUD hints, tutorial, saving)
 ]]
 local UIS = game:GetService("UserInputService")
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
 local Input = {}
-local held = { Left = false, Right = false, Jump = false, Attack = false, Block = false, Dodge = false }
-local pressedAt = { Jump = -math.huge, Attack = -math.huge, Dodge = -math.huge }
+local CTRL = DuelConfig.Controls
+local held, pressedAt = {}, {}
+for _, a in ipairs(CTRL.Order) do
+	held[a], pressedAt[a] = false, -math.huge
+end
+local binds = { Keys = table.clone(CTRL.Keys), Pad = table.clone(CTRL.Pad) }
+local byKey = {}
+local enabled = true
+local capture = nil
+local changed = {}
+local lastTap = { Left = -math.huge, Right = -math.huge }
+local running = false
+local ALIAS = { Attack = "Light" } -- older names
 
-local KEYS = {
-	[Enum.KeyCode.A] = "Left",
-	[Enum.KeyCode.Left] = "Left",
-	[Enum.KeyCode.D] = "Right",
-	[Enum.KeyCode.Right] = "Right",
-	[Enum.KeyCode.Space] = "Jump",
-	[Enum.KeyCode.J] = "Attack",
-	[Enum.KeyCode.Z] = "Attack",
-	[Enum.KeyCode.K] = "Block",
-	[Enum.KeyCode.C] = "Block",
-	[Enum.KeyCode.L] = "Dodge",
-	[Enum.KeyCode.LeftShift] = "Dodge",
-	[Enum.KeyCode.DPadLeft] = "Left",
-	[Enum.KeyCode.DPadRight] = "Right",
-	[Enum.KeyCode.ButtonA] = "Jump",
-	[Enum.KeyCode.ButtonX] = "Attack",
-	[Enum.KeyCode.ButtonL2] = "Block",
-	[Enum.KeyCode.ButtonR1] = "Block",
-	[Enum.KeyCode.ButtonB] = "Dodge",
-}
+local function rebuild()
+	byKey = {}
+	for a, k in pairs(binds.Keys) do
+		byKey[k] = a
+	end
+	for a, k in pairs(binds.Pad) do
+		byKey[k] = a
+	end
+	byKey.Up = byKey.Up or "Jump" -- arrows always work too, unless rebound
+	byKey.Left = byKey.Left or "Left"
+	byKey.Right = byKey.Right or "Right"
+	byKey.Down = byKey.Down or "Down"
+end
+rebuild()
+
+local function fire()
+	for _, fn in ipairs(changed) do
+		task.spawn(fn)
+	end
+end
 
 function Input.Press(action)
-	if pressedAt[action] and not held[action] then
-		pressedAt[action] = os.clock()
+	action = ALIAS[action] or action
+	if held[action] == nil or not enabled then
+		return
+	end
+	if not held[action] then
+		local now = os.clock()
+		pressedAt[action] = now
+		if action == "Left" or action == "Right" then
+			running = now - lastTap[action] <= DuelConfig.Combat.RunTap
+			lastTap[action] = now
+		end
 	end
 	held[action] = true
 end
 
 function Input.Release(action)
-	held[action] = false
+	action = ALIAS[action] or action
+	if held[action] ~= nil then
+		held[action] = false
+	end
+	if not held.Left and not held.Right then
+		running = false
+	end
+end
+
+function Input.SetEnabled(on)
+	enabled = on and true or false
+	if not enabled then
+		for a in pairs(held) do
+			held[a] = false
+			pressedAt[a] = -math.huge
+		end
+		running = false
+	end
+end
+
+function Input.Enabled()
+	return enabled
 end
 
 function Input.Move()
 	return (held.Right and 1 or 0) - (held.Left and 1 or 0)
 end
 
-function Input.JumpHeld()
-	return held.Jump
+function Input.Held(action)
+	return held[ALIAS[action] or action] == true
 end
 
-local function take(action, window)
-	if os.clock() - pressedAt[action] <= window then
+function Input.Running()
+	return running and Input.Move() ~= 0
+end
+
+function Input.Take(action, window)
+	action = ALIAS[action] or action
+	if os.clock() - (pressedAt[action] or -math.huge) <= window then
 		pressedAt[action] = -math.huge
 		return true
 	end
@@ -3890,32 +5644,182 @@ local function take(action, window)
 end
 
 function Input.TakeJump(window)
-	return take("Jump", window)
+	return Input.Take("Jump", window)
 end
-
 function Input.TakeAttack(window)
-	return take("Attack", window)
+	return Input.Take("Light", window)
 end
-
 function Input.TakeDodge(window)
-	return take("Dodge", window)
+	return Input.Take("Dodge", window)
 end
-
+function Input.JumpHeld()
+	return held.Jump
+end
 function Input.BlockHeld()
 	return held.Block
 end
 
+-- bindings ------------------------------------------------------------------------------------------
+local LABELS = { Space = "SPACE", LeftShift = "LSHIFT", RightShift = "RSHIFT", LeftControl = "LCTRL", RightControl = "RCTRL",
+	LeftAlt = "LALT", RightAlt = "RALT", Return = "ENTER", BackSpace = "BKSP", Semicolon = ";", Quote = "'", Comma = ",",
+	Period = ".", LeftBracket = "[", RightBracket = "]", BackSlash = "\\", Minus = "-", Equals = "=", Up = "UP", Down = "DOWN",
+	Left = "LEFT", Right = "RIGHT", One = "1", Two = "2", Three = "3", Four = "4", Five = "5", Six = "6", Seven = "7",
+	Eight = "8", Nine = "9", Zero = "0", ButtonA = "A", ButtonB = "B", ButtonX = "X", ButtonY = "Y", ButtonL1 = "LB",
+	ButtonR1 = "RB", ButtonL2 = "LT", ButtonR2 = "RT", ButtonStart = "START", ButtonSelect = "BACK", DPadLeft = "D-LEFT",
+	DPadRight = "D-RIGHT", DPadDown = "D-DOWN", DPadUp = "D-UP", MouseButton1 = "CLICK" }
+
+function Input.LabelOf(keyName)
+	return LABELS[keyName] or string.upper(tostring(keyName or "?"))
+end
+
+function Input.Key(action)
+	return binds.Keys[action]
+end
+
+function Input.Pad(action)
+	return binds.Pad[action]
+end
+
+function Input.Label(action)
+	return Input.LabelOf(binds.Keys[action])
+end
+
+function Input.Binds()
+	return { Keys = table.clone(binds.Keys), Pad = table.clone(binds.Pad) }
+end
+
+local function validKey(name)
+	if type(name) ~= "string" or not name:match("^%w+$") or CTRL.Reserved[name] then
+		return false
+	end
+	local ok, v = pcall(function()
+		return Enum.KeyCode[name]
+	end)
+	return ok and v ~= nil
+end
+
+-- set an action's key. Another action already on that key: refused (returns false, that action) unless
+-- force, which swaps their keys so nothing is left unbound
+function Input.SetKey(action, keyName, force)
+	if not CTRL.Keys[action] or not validKey(keyName) then
+		return false, nil
+	end
+	for a, k in pairs(binds.Keys) do
+		if k == keyName and a ~= action then
+			if not force then
+				return false, a
+			end
+			binds.Keys[a] = binds.Keys[action]
+		end
+	end
+	binds.Keys[action] = keyName
+	rebuild()
+	fire()
+	return true, nil
+end
+
+function Input.SetPad(action, buttonName)
+	if not CTRL.Pad[action] or not validKey(buttonName) then
+		return false
+	end
+	for a, k in pairs(binds.Pad) do
+		if k == buttonName and a ~= action then
+			binds.Pad[a] = binds.Pad[action]
+		end
+	end
+	binds.Pad[action] = buttonName
+	rebuild()
+	fire()
+	return true
+end
+
+function Input.ResetBinds()
+	binds = { Keys = table.clone(CTRL.Keys), Pad = table.clone(CTRL.Pad) }
+	rebuild()
+	fire()
+end
+
+-- saved bindings from the server; anything invalid or doubled keeps its default
+function Input.LoadBinds(t)
+	if type(t) ~= "table" then
+		return
+	end
+	local fresh = { Keys = table.clone(CTRL.Keys), Pad = table.clone(CTRL.Pad) }
+	for _, kind in ipairs({ "Keys", "Pad" }) do
+		local used = {}
+		if type(t[kind]) == "table" then
+			for _, a in ipairs(CTRL.Order) do
+				local k = t[kind][a]
+				if validKey(k) and not used[k] then
+					fresh[kind][a] = k
+					used[k] = true
+				end
+			end
+		end
+		-- a saved key may land on another action's default: then that kind goes back to its defaults
+		local seen = {}
+		for _, a in ipairs(CTRL.Order) do
+			local k = fresh[kind][a]
+			if seen[k] then
+				fresh[kind] = table.clone(kind == "Keys" and CTRL.Keys or CTRL.Pad)
+				break
+			end
+			seen[k] = true
+		end
+	end
+	binds = fresh
+	rebuild()
+	fire()
+end
+
+function Input.Capture(fn)
+	capture = fn
+end
+
+function Input.OnChanged(fn)
+	table.insert(changed, fn)
+end
+
+local function actionOf(io)
+	if io.UserInputType == Enum.UserInputType.MouseButton1 then
+		return "Light"
+	end
+	return byKey[io.KeyCode.Name]
+end
+
 function Input.Init()
 	UIS.InputBegan:Connect(function(io, processed)
-		local action = KEYS[io.KeyCode] or (io.UserInputType == Enum.UserInputType.MouseButton1 and "Attack")
-		if action and not processed then
+		if capture and io.UserInputType == Enum.UserInputType.Keyboard then
+			local fn = capture
+			capture = nil
+			fn(io.KeyCode.Name)
+			return
+		end
+		local action = actionOf(io)
+		if action and (not processed or action == "Pause") then
 			Input.Press(action)
 		end
 	end)
 	UIS.InputEnded:Connect(function(io)
-		local action = KEYS[io.KeyCode] or (io.UserInputType == Enum.UserInputType.MouseButton1 and "Attack")
+		local action = actionOf(io)
 		if action then
 			Input.Release(action) -- always release, even if the key went down while chat had focus
+		end
+	end)
+	-- the left stick moves too
+	UIS.InputChanged:Connect(function(io)
+		if io.KeyCode == Enum.KeyCode.Thumbstick1 then
+			local x = io.Position.X
+			if x < -0.5 then
+				Input.Press("Left")
+			else
+				Input.Release("Left")
+			end
+			if x > 0.5 then
+				Input.Press("Right")
+			else
+				Input.Release("Right")
+			end
 		end
 	end)
 	-- losing window focus must not leave a key stuck down
@@ -3932,8 +5836,9 @@ return Input
 	ANIME DUELS: client  (StarterPlayerScripts.Duels.Main)
 	The fixed duel camera, the animated arena, the menus (home, controls, character select), pixel sprites
 	for every fighter and responsive movement for your own fighter once you have picked one:
-	  A / D or arrows  move        Space  jump (hold for a full jump, tap for a short hop)
-	  J / Z / click  attack    K / C (hold)  block    L / Shift  dodge
+	  (default keys; players rebind them in SETTINGS > CONTROLS, and everything reads Input's bindings)
+	  A / D move (double-tap: run)   Space jump (hold for full height)   S crouch   J light   K heavy
+	  L (hold) block   Shift dodge   U / I abilities   O ultimate (full meter)   P pause
 	Your body is simulated on your machine (no input lag); the server keeps it on the 2D plane and in bounds.
 	Combat requests go to the server, which decides them; the action shows here at once (the same attribute
 	the server then confirms), and knockback the server sends ("Knock") is applied to our own body.
@@ -3949,11 +5854,14 @@ local ArenaView = require(script.Parent:WaitForChild("ArenaView"))
 local FighterView = require(script.Parent:WaitForChild("FighterView"))
 local Menu = require(script.Parent:WaitForChild("Menu"))
 local CombatHud = require(script.Parent:WaitForChild("CombatHud"))
+local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
+local Fx = require(script.Parent:WaitForChild("Fx"))
 
 local player = Players.LocalPlayer
 local M = DuelConfig.Move
 local CB = DuelConfig.Combat
 local Net = RS.Duels:WaitForChild("Net")
+local Moves = require(RS.Duels:WaitForChild("Moves"))
 
 -- Roblox's own walk controls would also move the body (and in 3D); the duel reads its own keys instead
 task.spawn(function()
@@ -4020,7 +5928,7 @@ Net.OnClientEvent:Connect(function(msg, vx, vy, stun)
 		return
 	end
 	knock.Vx, knock.Stun, knock.Until = vx, math.max(stun, 0.05), os.clock() + math.max(stun, 0.05)
-	if vy > 0 then
+	if vy ~= 0 then
 		local hum = player.Character:FindFirstChildOfClass("Humanoid")
 		root.AssemblyLinearVelocity = Vector3.new(vx, vy, 0)
 		if hum then
@@ -4042,6 +5950,8 @@ local function predict(char, action, face, dir)
 end
 
 local nextDodge = 0
+-- our own idea of the move we are in (mirrors the server's, so chains and cancels feel instant)
+local mine = { Move = nil, At = -math.huge, Rose = false }
 -- push the body sideways at vx: the Humanoid is told to walk that way at that speed (so it doesn't brake
 -- against us) and the velocity is set too, for this frame
 local function drive(hum, root, vx)
@@ -4050,6 +5960,34 @@ local function drive(hum, root, vx)
 	hum:Move(Vector3.new(vx > 0 and 1 or (vx < 0 and -1 or 0), 0, 0), false)
 	root.AssemblyLinearVelocity = Vector3.new(vx, v.Y, 0)
 end
+
+-- start a move: predicted here, asked of the server
+local function startMove(char, name, face, msg, ...)
+	mine.Move, mine.At, mine.Rose = name, os.clock(), false
+	char:SetAttribute("Move", name)
+	predict(char, "attack", face)
+	Net:FireServer(msg, ...)
+end
+
+-- may a new move start now? (free, or cancelling the current one the way the server allows)
+local function canStart(char, name, now)
+	local act = char:GetAttribute("Action") or ""
+	if act ~= "attack" then
+		return true
+	end
+	return mine.Move ~= nil and Moves.CanCancel(mine.Move, now - mine.At, name)
+end
+
+-- the launcher landed: we may jump after them straight away
+local function launchFree(char, now)
+	if mine.Move ~= "Launch" then
+		return false
+	end
+	local m = Moves.Get("Launch")
+	local hit = (char:GetAttribute("HitConfirmAt") or -math.huge) >= (char:GetAttribute("ActionAt") or 0) - 0.05
+	return hit and now - mine.At >= m.Startup + m.Active
+end
+
 -- combat: returns true when an action owns the body this frame (no walking or jumping)
 local function fight(char, root, hum, now, grounded)
 	local act = char:GetAttribute("Action") or ""
@@ -4067,18 +6005,74 @@ local function fight(char, root, hum, now, grounded)
 		drive(hum, root, (char:GetAttribute("ActionDir") or 1) * CB.Dodge.Speed)
 		return true
 	end
-	if act == "hurt" and age < CB.Attack.HitStun then
+	if act == "hurt" and age < 1.5 then
 		hum:Move(Vector3.zero, false)
-		return true
-	end
-	if act == "attack" and age < DuelConfig.AttackTime() then
-		if grounded then
-			hum:Move(Vector3.zero, false) -- planted swing; in the air you keep your momentum
-		end
 		return true
 	end
 	local view = views[char]
 	local face = view and view.Face or char:GetAttribute("Face") or 1
+	local mv = Input.Move()
+	local airborne = not grounded
+	-- the next attack press, whichever kind (buffered a little so presses during a swing chain cleanly)
+	local function tryAttacks()
+		if Input.Take("Ultimate", 0.15) then
+			if (char:GetAttribute("Meter") or 0) >= CB.MeterMax and canStart(char, "Ult", now) then
+				startMove(char, "Ult", mv ~= 0 and mv or face, "Ultimate", mv ~= 0 and mv or face)
+				return true
+			end
+		end
+		for slot = 1, 2 do
+			if Input.Take("Ability" .. slot, 0.15) then
+				local name = Moves.Special(char:GetAttribute("FighterId") or 1, slot)
+				local ready = (char:GetAttribute("Cd" .. slot) or 0) <= DuelConfig.Now()
+				if ready and canStart(char, name, now) then
+					local f = mv ~= 0 and mv or face
+					startMove(char, name, f, "Special", slot, f)
+					return true
+				end
+			end
+		end
+		if Input.Take("Heavy", 0.15) then
+			local name = Moves.Heavy(airborne)
+			if canStart(char, name, now) then
+				local f = mv ~= 0 and mv or face
+				startMove(char, name, f, "Heavy", f)
+				return true
+			end
+		end
+		local name = Moves.NextLight(mine.Move, now - mine.At, airborne)
+		if canStart(char, name, now) and Input.TakeAttack(0.15) then
+			local f = mv ~= 0 and mv or face -- swing the way you are pushing
+			startMove(char, name, f, "Attack", f)
+			return true
+		end
+		return false
+	end
+	if act == "attack" then
+		local name = char:GetAttribute("Move") or mine.Move
+		local m = Moves.Get(name or "")
+		local mage = now - mine.At
+		if m and mage < DuelConfig.MoveTime(m) and not launchFree(char, now) then
+			tryAttacks() -- cancels: the chain, or into a heavy / special / ultimate
+			local speed, up = Moves.Drive(name, mage)
+			if up > 0 and mage >= m.Startup and not mine.Rose then
+				mine.Rose = true
+				root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, up, 0)
+				hum:ChangeState(Enum.HumanoidStateType.Freefall)
+			end
+			local f = char:GetAttribute("Face") or face
+			if speed > 0 then
+				drive(hum, root, f * speed)
+			elseif grounded then
+				hum:Move(Vector3.zero, false) -- planted swing; in the air you keep your momentum
+			end
+			return true
+		end
+		if launchFree(char, now) then
+			predict(char, "")
+			char:SetAttribute("Move", "")
+		end
+	end
 	-- block: hold to keep the guard up
 	local blocking = act == "block"
 	if Input.BlockHeld() and grounded then
@@ -4094,19 +6088,26 @@ local function fight(char, root, hum, now, grounded)
 		Net:FireServer("Block", false)
 	end
 	if Input.TakeDodge(0.12) and now >= nextDodge then
-		local mv = Input.Move()
 		local dir = mv ~= 0 and mv or -face -- no direction held: slip back
 		nextDodge = now + CB.Dodge.Cooldown
 		predict(char, "dodge", nil, dir)
 		Net:FireServer("Dodge", dir)
 		return true
 	end
-	if Input.TakeAttack(0.15) then
-		local mv = Input.Move()
-		face = mv ~= 0 and mv or face -- swing the way you are pushing
-		predict(char, "attack", face)
-		Net:FireServer("Attack", face)
+	if tryAttacks() then
 		return true
+	end
+	-- crouch: hold down on the ground (a low guard stance; you stop walking)
+	local crouch = grounded and Input.Held("Down")
+	if char:GetAttribute("Crouch") ~= crouch then
+		char:SetAttribute("Crouch", crouch)
+	end
+	if crouch then
+		hum:Move(Vector3.zero, false)
+		return true
+	end
+	if Input.Running() then
+		hum.WalkSpeed = CB.RunSpeed
 	end
 	return false
 end
@@ -4120,6 +6121,11 @@ local function control(now)
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	if not (root and hum) then
 		return
+	end
+	-- a menu covers the fight: the body stands still and no key reaches it
+	local playing = Menu.Current == "Game" and not Menu.Paused
+	if Input.Enabled() ~= playing then
+		Input.SetEnabled(playing)
 	end
 	-- stay on the fighting plane, upright
 	local p = root.Position
@@ -4167,9 +6173,12 @@ end)
 local lastView = os.clock()
 RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, function()
 	local now = os.clock()
-	CombatHud.Step(now, now - lastView)
+	local dt = now - lastView
+	CombatHud.Step(now, dt)
+	TouchControls.Step(player.Character, now)
 	lastView = now
-	CameraRig.Apply(Menu.CameraOffset(now)) -- menus pan the camera slowly: the arena layers slide in parallax
+	-- menus pan the camera slowly (the arena layers slide in parallax); in a fight, hits shake it
+	CameraRig.Apply(Menu.CameraOffset(now) + Fx.Step(now, dt, views))
 	for model, v in pairs(views) do
 		v:Update(now, opponentOf(model))
 	end
@@ -4370,10 +6379,11 @@ return MainMenu
 	MENU  (StarterPlayerScripts.Duels.Menu)   - the router between every screen around the duel
 	  Main       MainMenu (logo, FIGHT / CHARACTER SELECT / TRAINING / SETTINGS / CREDITS, big fighter)
 	  Select     CharacterSelect (4 x 3 roster, big animated fighter, info panel)
-	  Settings   sound volume
+	  Settings   SettingsScreen: AUDIO volumes and CONTROLS (rebind every key; saved per player)
 	  Credits    who made it
 	  Waiting    both places taken: you are in line (CANCEL leaves it)
-	  Game       in the arena: a MENU button at the top right, under Roblox's top bar (or press M)
+	  Game       in the arena: the fight HUD; the pause button (or the Pause key) opens the PAUSE menu over it
+	             (RESUME, RESET POSITIONS / CPU MODE / CPU LEVEL in training, CONTROLS, QUIT TO MENU)
 	Screens change behind a pixel wipe (bars sweep across, the screen swaps under them, they sweep off).
 	While a menu is up the camera pans slowly so the arena layers slide past each other (parallax).
 	The server decides who fights: the client only sends Net "Pick" n / "Leave" and follows "Queued" / "Entered".
@@ -4391,8 +6401,13 @@ local CombatHud = require(script.Parent:WaitForChild("CombatHud"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local MainMenu = require(script.Parent:WaitForChild("MainMenu"))
 local CharacterSelect = require(script.Parent:WaitForChild("CharacterSelect"))
+local SettingsScreen = require(script.Parent:WaitForChild("SettingsScreen"))
+local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
+local Fx = require(script.Parent:WaitForChild("Fx"))
 
-local Menu = { Current = nil, Chosen = 1, Screens = {}, Busy = false }
+local Input = require(script.Parent:WaitForChild("Input"))
+
+local Menu = { Current = nil, Chosen = 1, Screens = {}, Busy = false, Paused = false }
 local C = Kit.C
 local player = Players.LocalPlayer
 local net, gui, hud, wipeBars, toast, toastHide
@@ -4414,32 +6429,7 @@ end
 -- small panels: Settings, Credits, Waiting ----------------------------------------------------------------
 local function buildSettings()
 	local f, st = screen("Settings", 0.4)
-	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.44, 0.5) })
-	Kit.text(box, { Name = "Title", Text = "SETTINGS", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0.08), Size = UDim2.fromScale(0.8, 0.12) })
-	Kit.text(box, { Name = "SfxKey", Text = "MENU SOUNDS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.08, 0.36), Size = UDim2.fromScale(0.5, 0.08) })
-	local levels = { { "OFF", 0 }, { "LOW", 0.3 }, { "HIGH", 0.7 } }
-	local lvl = 3
-	local sfx = plainButton(box, "HIGH", UDim2.fromScale(0.76, 0.4), UDim2.fromScale(0.3, 0.14), C.Navy)
-	sfx.Name = "Btn_Sfx"
-	local function apply()
-		UISound.Volume = levels[lvl][2]
-		sfx.Label.Text = levels[lvl][1]
-	end
-	apply()
-	sfx.Activated:Connect(function()
-		lvl = lvl % #levels + 1
-		apply()
-		UISound.Play("Select")
-	end)
-	plainButton(box, "BACK", UDim2.fromScale(0.5, 0.82), UDim2.fromScale(0.4, 0.14)).Activated:Connect(function()
-		UISound.Play("Back")
-		Menu.Go("Main")
-	end)
-	return f, { OnKey = function(_, k)
-		if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
-			Menu.Go("Main")
-		end
-	end }
+	return f, SettingsScreen.Build(Menu, st, net)
 end
 
 local function buildCredits()
@@ -4484,20 +6474,90 @@ end
 -- in-game HUD: its own ScreenGui that respects the top-bar inset, so the button never sits under Roblox's icons
 local function buildGame()
 	hud = Kit.make("ScreenGui", { Name = "DuelHud", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 5, Enabled = false }, player:WaitForChild("PlayerGui"))
-	local b = Kit.make("TextButton", { Name = "Btn_MENU", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.fromOffset(112, 38) }, hud)
-	Kit.make("UIStroke", { Color = C.Paper, Thickness = 2 }, b)
-	Kit.icon(b, "Gear", C.Paper, { Position = UDim2.fromOffset(8, 9), Size = UDim2.fromOffset(20, 20) })
-	Kit.text(b, { Name = "Label", Text = "MENU", Position = UDim2.fromOffset(36, 11), Size = UDim2.new(1, -44, 0, 16) })
-	b.Activated:Connect(function()
+	CombatHud.Build(hud)
+	TouchControls.Build(hud)
+	Fx.Init(hud)
+	CombatHud.OnPause(function()
+		Menu.Pause(not Menu.Paused)
+	end)
+	-- PAUSE: a dark veil and a column of buttons. The fight itself keeps running for the other player (it is
+	-- online), but your fighter stands still and no key reaches it until you resume.
+	local veil = Kit.make("Frame", { Name = "PauseMenu", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.35, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 20 }, hud)
+	local box = Kit.panel(veil, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromScale(0.3, 0.62), ZIndex = 21 })
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 0.8 }, box)
+	Kit.text(box, { Name = "Title", Text = "PAUSED", TextColor3 = C.Gold, ZIndex = 22, Position = UDim2.fromScale(0.1, 0.05), Size = UDim2.fromScale(0.8, 0.09) })
+	local rows = {}
+	local function row(label, fn, trainingOnly)
+		local b = plainButton(box, label, UDim2.fromScale(0.5, 0), UDim2.fromScale(0.84, 0.095), C.Navy)
+		b.ZIndex = 22
+		for _, d in ipairs(b:GetDescendants()) do
+			if d:IsA("GuiObject") then
+				d.ZIndex = 23
+			end
+		end
+		b.MouseEnter:Connect(function()
+			UISound.Play("Hover")
+			b.BackgroundColor3 = C.Plum
+		end)
+		b.MouseLeave:Connect(function()
+			b.BackgroundColor3 = C.Navy
+		end)
+		b.Activated:Connect(function()
+			UISound.Play("Select")
+			fn(b)
+		end)
+		table.insert(rows, { B = b, Training = trainingOnly })
+		return b
+	end
+	local modes, modeI = { "fight", "stand", "block", "jump" }, 1
+	local levels, levelI = DuelConfig.Ai.Order, table.find(DuelConfig.Ai.Order, DuelConfig.Ai.Default) or 2
+	row("RESUME", function()
+		Menu.Pause(false)
+	end)
+	row("RESET POSITIONS", function()
+		net:FireServer("Reset")
+		Menu.Pause(false)
+	end, true)
+	row("CPU: FIGHT", function(b)
+		modeI = modeI % #modes + 1
+		b.Label.Text = "CPU: " .. string.upper(modes[modeI])
+		net:FireServer("PartnerMode", modes[modeI])
+	end, true)
+	row("CPU LEVEL: " .. string.upper(levels[levelI]), function(b)
+		levelI = levelI % #levels + 1
+		b.Label.Text = "CPU LEVEL: " .. string.upper(levels[levelI])
+		net:FireServer("PartnerLevel", levels[levelI])
+	end, true)
+	row("CONTROLS", function()
+		Menu.ReturnTo = "Game"
+		Menu.Pause(false, true)
+		Menu.Go("Settings", "controls")
+	end)
+	row("QUIT TO MENU", function()
+		Menu.Pause(false)
 		Menu.ToHome()
 	end)
-	CombatHud.Build(hud)
+	Menu.PauseVeil = veil
+	function Menu.LayoutPause(training)
+		local y = 0.2
+		for _, r in ipairs(rows) do
+			r.B.Visible = training or not r.Training
+			if r.B.Visible then
+				r.B.Position = UDim2.fromScale(0.5, y)
+				y += 0.125
+			end
+		end
+	end
 	return hud
 end
 
 -- transitions -------------------------------------------------------------------------------------------
 local function swap(name, arg)
 	Menu.Current = name
+	if name ~= "Game" and Menu.Paused then
+		Menu.Paused = false
+		Menu.PauseVeil.Visible = false
+	end
 	for n, s in pairs(Menu.Screens) do
 		s.Frame.Visible = n == name
 	end
@@ -4564,6 +6624,27 @@ function Menu.Picked(n, intent)
 	end
 end
 
+-- open / close the pause menu (quiet = no sound, used when another screen takes over)
+function Menu.Pause(on, quiet)
+	if Menu.Current ~= "Game" and on then
+		return
+	end
+	Menu.Paused = on and true or false
+	if Menu.PauseVeil then
+		local training = false
+		for _, m in ipairs(workspace:GetChildren()) do
+			if m:IsA("Model") and m:GetAttribute("Partner") then
+				training = true
+			end
+		end
+		Menu.LayoutPause(training)
+		Menu.PauseVeil.Visible = Menu.Paused
+	end
+	if not quiet then
+		UISound.Play(on and "Confirm" or "Back")
+	end
+end
+
 function Menu.ToHome()
 	net:FireServer("Leave")
 	UISound.Play("Back")
@@ -4619,6 +6700,8 @@ function Menu.Init(remote)
 			Menu.Go("Waiting")
 		elseif msg == "Entered" then
 			Menu.Go("Game")
+		elseif msg == "Settings" then
+			SettingsScreen.Apply(a)
 		end
 	end)
 	UIS.InputBegan:Connect(function(io, processed)
@@ -4626,8 +6709,11 @@ function Menu.Init(remote)
 			return
 		end
 		if Menu.Current == "Game" then
-			if io.KeyCode == Enum.KeyCode.M or io.KeyCode == Enum.KeyCode.ButtonStart then
-				Menu.ToHome()
+			local k = io.KeyCode
+			if k.Name == Input.Key("Pause") or k == Enum.KeyCode.ButtonStart or k == Enum.KeyCode.M then
+				Menu.Pause(not Menu.Paused)
+			elseif Menu.Paused and (k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB) then
+				Menu.Pause(false)
 			end
 			return
 		end
@@ -4826,13 +6912,375 @@ end
 
 return MenuFight
 ]==],
+["SettingsScreen"] = [==[--[[
+	SETTINGS SCREEN  (StarterPlayerScripts.Duels.SettingsScreen)   SettingsController + KeybindController UI
+	Two tabs:
+	  AUDIO     menu-sound and music volume (OFF / LOW / MID / HIGH)
+	  CONTROLS  every action with its keyboard key and gamepad button. Click a key: the row says PRESS A KEY;
+	            the next key becomes that action's key. A key another action already uses is NOT taken
+	            silently: the row names the clash and offers SWAP (the two actions trade keys) or CANCEL.
+	            RESET DEFAULTS puts every key back. Esc while waiting cancels the change.
+	Every change is sent to the server (Net "SaveSettings") so it is there next time you play; saved settings
+	arriving on join (Net "Settings") are applied by SettingsScreen.Apply.
+
+	SettingsScreen.Build(router, stage, net) -> screen object (OnShow(tab), OnKey(key))
+	SettingsScreen.Apply(t)   SettingsScreen.Snapshot() -> the table that is saved
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local Input = require(script.Parent:WaitForChild("Input"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+
+local SettingsScreen = { Music = 0.5 }
+local C = Kit.C
+local CTRL = DuelConfig.Controls
+local LEVELS = { { "OFF", 0 }, { "LOW", 0.3 }, { "MID", 0.55 }, { "HIGH", 0.8 } }
+local net, refresh
+
+local function nearest(v)
+	local best, bi = math.huge, 1
+	for i, l in ipairs(LEVELS) do
+		if math.abs(l[2] - v) < best then
+			best, bi = math.abs(l[2] - v), i
+		end
+	end
+	return bi
+end
+
+function SettingsScreen.Snapshot()
+	local b = Input.Binds()
+	return { Keys = b.Keys, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music }
+end
+
+local function save()
+	if net then
+		net:FireServer("SaveSettings", SettingsScreen.Snapshot())
+	end
+end
+
+function SettingsScreen.Apply(t)
+	if type(t) ~= "table" then
+		return
+	end
+	Input.LoadBinds(t)
+	if type(t.Sfx) == "number" then
+		UISound.Volume = math.clamp(t.Sfx, 0, 1)
+	end
+	if type(t.Music) == "number" then
+		SettingsScreen.Music = math.clamp(t.Music, 0, 1)
+	end
+	if refresh then
+		refresh()
+	end
+end
+
+local function button(parent, name, text, props, color)
+	local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = false, BackgroundColor3 = color or C.Navy }, parent)
+	for k, v in pairs(props) do
+		b[k] = v
+	end
+	Kit.make("UIStroke", { Name = "Edge", Color = C.Ink, Thickness = 2 }, b)
+	Kit.text(b, { Name = "Label", Text = text, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
+	local base = b.BackgroundColor3
+	b.MouseEnter:Connect(function()
+		b.BackgroundColor3 = C.Plum
+		UISound.Play("Hover")
+	end)
+	b.MouseLeave:Connect(function()
+		b.BackgroundColor3 = base
+	end)
+	return b
+end
+
+function SettingsScreen.Build(router, stage, remote)
+	net = remote
+	local self = { Tab = "audio", Waiting = nil, Clash = nil }
+	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.84) })
+	Kit.text(box, { Name = "Title", Text = "SETTINGS", TextColor3 = C.Gold, Position = UDim2.fromScale(0.05, 0.035), Size = UDim2.fromScale(0.5, 0.06), TextXAlignment = Enum.TextXAlignment.Left })
+	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.05, 0.11), Size = UDim2.fromScale(0.9, 0.006) }, box)
+	local tabs = {}
+	for i, t in ipairs({ { "audio", "AUDIO" }, { "controls", "CONTROLS" } }) do
+		local b = button(box, "Tab_" .. t[2], t[2], { Position = UDim2.fromScale(0.56 + (i - 1) * 0.2, 0.03), Size = UDim2.fromScale(0.18, 0.065) })
+		b.Activated:Connect(function()
+			UISound.Play("Select")
+			self:SetTab(t[1])
+		end)
+		tabs[t[1]] = b
+	end
+	-- AUDIO
+	local audio = Kit.make("Frame", { Name = "Audio", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.14), Size = UDim2.fromScale(0.9, 0.7) }, box)
+	local volButtons = {}
+	for i, v in ipairs({ { "Sfx", "MENU + HIT SOUNDS" }, { "Music", "MUSIC" } }) do
+		Kit.text(audio, { Name = v[1] .. "Key", Text = v[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.06 + (i - 1) * 0.16), Size = UDim2.fromScale(0.5, 0.07) })
+		local b = button(audio, "Btn_" .. v[1], "", { Position = UDim2.fromScale(0.62, 0.03 + (i - 1) * 0.16), Size = UDim2.fromScale(0.3, 0.12) })
+		b.Activated:Connect(function()
+			local cur = v[1] == "Sfx" and UISound.Volume or SettingsScreen.Music
+			local nxt = LEVELS[nearest(cur) % #LEVELS + 1][2]
+			if v[1] == "Sfx" then
+				UISound.Volume = nxt
+			else
+				SettingsScreen.Music = nxt
+			end
+			UISound.Play("Select")
+			refresh()
+			save()
+		end)
+		volButtons[v[1]] = b
+	end
+	-- CONTROLS
+	local controls = Kit.make("Frame", { Name = "Controls", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.13), Size = UDim2.fromScale(0.9, 0.72) }, box)
+	Kit.text(controls, { Name = "HeadAction", Text = "ACTION", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.3, 0.035) })
+	Kit.text(controls, { Name = "HeadKey", Text = "KEYBOARD", TextColor3 = C.Dim, Position = UDim2.fromScale(0.46, 0), Size = UDim2.fromScale(0.24, 0.035) })
+	Kit.text(controls, { Name = "HeadPad", Text = "GAMEPAD", TextColor3 = C.Dim, Position = UDim2.fromScale(0.74, 0), Size = UDim2.fromScale(0.24, 0.035) })
+	local rows = {}
+	local n = #CTRL.Order
+	local rowH = 0.93 / n
+	for i, a in ipairs(CTRL.Order) do
+		local y = 0.05 + (i - 1) * rowH
+		if i % 2 == 0 then
+			Kit.make("Frame", { Name = "Stripe", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.6, Position = UDim2.fromScale(0, y), Size = UDim2.fromScale(1, rowH) }, controls)
+		end
+		Kit.text(controls, { Name = "Name_" .. a, Text = CTRL.Names[a], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, y + rowH * 0.25), Size = UDim2.fromScale(0.42, rowH * 0.5) })
+		local key = button(controls, "Key_" .. a, "", { Position = UDim2.fromScale(0.46, y + rowH * 0.08), Size = UDim2.fromScale(0.24, rowH * 0.84) }, C.Coal)
+		local pad = Kit.text(controls, { Name = "Pad_" .. a, Text = "", TextColor3 = C.Cyan, Position = UDim2.fromScale(0.74, y + rowH * 0.25), Size = UDim2.fromScale(0.24, rowH * 0.5) })
+		key.Activated:Connect(function()
+			self:Listen(a)
+		end)
+		rows[a] = { Key = key, Pad = pad }
+	end
+	-- the clash prompt (a key already in use)
+	local clash = Kit.make("Frame", { Name = "Clash", BackgroundColor3 = C.Ink, Visible = false, Position = UDim2.fromScale(0.05, 0.855), Size = UDim2.fromScale(0.9, 0.07), ZIndex = 5 }, box)
+	Kit.make("UIStroke", { Color = C.Red, Thickness = 2 }, clash)
+	local clashText = Kit.text(clash, { Name = "Text", Text = "", TextColor3 = C.Gold, ZIndex = 6, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.02, 0.25), Size = UDim2.fromScale(0.6, 0.5) })
+	local swapB = button(clash, "Btn_SWAP", "SWAP", { ZIndex = 6, Position = UDim2.fromScale(0.64, 0.12), Size = UDim2.fromScale(0.16, 0.76) }, C.Red)
+	local cancelB = button(clash, "Btn_CANCEL", "CANCEL", { ZIndex = 6, Position = UDim2.fromScale(0.82, 0.12), Size = UDim2.fromScale(0.16, 0.76) })
+	for _, d in ipairs(clash:GetDescendants()) do
+		if d:IsA("GuiObject") then
+			d.ZIndex = 6
+		end
+	end
+	local reset = button(box, "Btn_RESET", "RESET DEFAULTS", { Visible = false, Position = UDim2.fromScale(0.05, 0.9), Size = UDim2.fromScale(0.34, 0.07) }, C.Coal)
+	local back = button(box, "Btn_BACK", "BACK", { Position = UDim2.fromScale(0.71, 0.9), Size = UDim2.fromScale(0.24, 0.07) })
+	self.Hint = Kit.text(box, { Name = "Hint", Text = "", TextColor3 = C.Dim, Position = UDim2.fromScale(0.4, 0.92), Size = UDim2.fromScale(0.3, 0.035) })
+
+	refresh = function()
+		for _, v in ipairs({ "Sfx", "Music" }) do
+			local val = v == "Sfx" and UISound.Volume or SettingsScreen.Music
+			volButtons[v].Label.Text = LEVELS[nearest(val)][1]
+		end
+		for a, r in pairs(rows) do
+			r.Key.Label.Text = self.Waiting == a and "PRESS A KEY" or Input.Label(a)
+			r.Key.Label.TextColor3 = self.Waiting == a and C.Gold or C.Paper
+			r.Pad.Text = Input.LabelOf(Input.Pad(a))
+		end
+		clash.Visible = self.Clash ~= nil
+		if self.Clash then
+			clashText.Text = string.format("%s IS USED BY %s", Input.LabelOf(self.Clash.Key), CTRL.Names[self.Clash.Other])
+		end
+	end
+	Input.OnChanged(function()
+		refresh()
+	end)
+
+	function self:SetTab(t)
+		self.Tab = t
+		self.Waiting, self.Clash = nil, nil
+		Input.Capture(nil)
+		audio.Visible = t == "audio"
+		controls.Visible = t == "controls"
+		reset.Visible = t == "controls"
+		self.Hint.Text = t == "controls" and "CLICK A KEY TO CHANGE IT" or ""
+		for name, b in pairs(tabs) do
+			b.BackgroundColor3 = name == t and C.Red or C.Navy
+		end
+		refresh()
+	end
+
+	function self:Listen(a)
+		UISound.Play("Select")
+		self.Waiting, self.Clash = a, nil
+		refresh()
+		Input.Capture(function(keyName)
+			self:Assign(a, keyName)
+		end)
+	end
+
+	-- the next key arrived (Esc cancels; Roblox's own keys are refused)
+	function self:Assign(a, keyName)
+		self.Waiting = nil
+		self.AssignedAt = os.clock() -- the same key press must not also reach OnKey (Esc would leave the screen)
+		if keyName == "Escape" then
+			refresh()
+			return
+		end
+		if CTRL.Reserved[keyName] then
+			UISound.Play("Locked")
+			router.Toast(Input.LabelOf(keyName) .. " IS RESERVED BY ROBLOX")
+			refresh()
+			return
+		end
+		local ok, other = Input.SetKey(a, keyName, false)
+		if ok then
+			UISound.Play("Confirm")
+			save()
+		elseif other then
+			UISound.Play("Locked")
+			self.Clash = { Action = a, Key = keyName, Other = other }
+		end
+		refresh()
+	end
+
+	swapB.Activated:Connect(function()
+		local c = self.Clash
+		if c then
+			Input.SetKey(c.Action, c.Key, true)
+			self.Clash = nil
+			UISound.Play("Confirm")
+			save()
+			refresh()
+		end
+	end)
+	cancelB.Activated:Connect(function()
+		self.Clash = nil
+		UISound.Play("Back")
+		refresh()
+	end)
+	reset.Activated:Connect(function()
+		Input.ResetBinds()
+		self.Clash, self.Waiting = nil, nil
+		UISound.Play("Confirm")
+		save()
+		refresh()
+	end)
+	local function leave()
+		Input.Capture(nil)
+		self.Waiting, self.Clash = nil, nil
+		UISound.Play("Back")
+		if router.ReturnTo == "Game" then
+			router.ReturnTo = nil
+			router.Go("Game")
+			router.Pause(true, true)
+		else
+			router.Go("Main")
+		end
+	end
+	back.Activated:Connect(leave)
+
+	function self:OnShow(tab)
+		self:SetTab(tab == "controls" and "controls" or "audio")
+	end
+	function self:OnKey(k)
+		if self.Waiting or os.clock() - (self.AssignedAt or -1) < 0.1 then
+			return -- the capture takes this key
+		end
+		if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+			leave()
+		end
+	end
+	self:SetTab("audio")
+	return self
+end
+
+return SettingsScreen
+]==],
+["TouchControls"] = [==[--[[
+	TOUCH CONTROLS  (StarterPlayerScripts.Duels.TouchControls)   phones and tablets
+	On a touch screen the fight HUD gets pixel buttons that press the same actions the keys do (Input.Press /
+	Input.Release), so every move, combo, cancel, special and the ultimate works the same on mobile.
+	  left thumb   LEFT / RIGHT (double-tap to run), DOWN (crouch), and JUMP above them
+	  right thumb  a big LIGHT button with HEAVY, BLOCK (hold), DASH, ABILITY 1 / 2 and ULT around it
+	Several fingers at once are fine (each button tracks its own touch). The ULT button lights up when the meter
+	is full; ability buttons darken while cooling down.
+
+	TouchControls.Build(hud, force)   shown when the device has touch (force: always, for tests)
+	TouchControls.Step(model)   every frame: cooldown / ready looks
+]]
+local UIS = game:GetService("UserInputService")
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local Input = require(script.Parent:WaitForChild("Input"))
+
+local TouchControls = { Buttons = {} }
+local C = Kit.C
+
+local function pad(parent, action, label, pos, size, color)
+	local b = Kit.make("TextButton", { Name = "Touch_" .. action, Text = "", AutoButtonColor = false, BackgroundColor3 = color or C.Coal, BackgroundTransparency = 0.25, AnchorPoint = Vector2.new(0.5, 0.5), Position = pos, Size = size }, parent)
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, b)
+	Kit.make("UIStroke", { Color = C.Paper, Thickness = 2, Transparency = 0.2 }, b)
+	Kit.text(b, { Name = "Label", Text = label, Position = UDim2.fromScale(0.1, 0.3), Size = UDim2.fromScale(0.8, 0.4) })
+	local shade = Kit.make("Frame", { Name = "Shade", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.35, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0) }, b)
+	local base = b.BackgroundColor3
+	local touches = 0
+	b.InputBegan:Connect(function(io)
+		if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then
+			touches += 1
+			b.BackgroundColor3 = C.Paper
+			Input.Press(action)
+		end
+	end)
+	b.InputEnded:Connect(function(io)
+		if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then
+			touches = math.max(0, touches - 1)
+			if touches == 0 then
+				b.BackgroundColor3 = base
+				Input.Release(action)
+			end
+		end
+	end)
+	TouchControls.Buttons[action] = { B = b, Shade = shade, Base = base }
+	return b
+end
+
+function TouchControls.Build(hud, force)
+	local root = Kit.make("Frame", { Name = "Touch", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = force or UIS.TouchEnabled }, hud)
+	TouchControls.Root = root
+	-- left thumb
+	local left = Kit.make("Frame", { Name = "Move", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -16), Size = UDim2.fromScale(0.3, 0.42) }, root)
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1.25 }, left)
+	pad(left, "Left", "<", UDim2.fromScale(0.16, 0.72), UDim2.fromScale(0.3, 0.38))
+	pad(left, "Right", ">", UDim2.fromScale(0.62, 0.72), UDim2.fromScale(0.3, 0.38))
+	pad(left, "Down", "v", UDim2.fromScale(0.39, 0.86), UDim2.fromScale(0.2, 0.24))
+	pad(left, "Jump", "JUMP", UDim2.fromScale(0.39, 0.3), UDim2.fromScale(0.3, 0.38), C.Navy)
+	-- right thumb
+	local right = Kit.make("Frame", { Name = "Act", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -16), Size = UDim2.fromScale(0.34, 0.5) }, root)
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1.15 }, right)
+	pad(right, "Light", "LIGHT", UDim2.fromScale(0.72, 0.72), UDim2.fromScale(0.36, 0.42), C.Red)
+	pad(right, "Heavy", "HEAVY", UDim2.fromScale(0.42, 0.82), UDim2.fromScale(0.24, 0.28), C.Plum)
+	pad(right, "Block", "GUARD", UDim2.fromScale(0.16, 0.82), UDim2.fromScale(0.22, 0.26))
+	pad(right, "Dodge", "DASH", UDim2.fromScale(0.42, 0.52), UDim2.fromScale(0.22, 0.26))
+	pad(right, "Ability1", "AB 1", UDim2.fromScale(0.62, 0.3), UDim2.fromScale(0.22, 0.26), C.Navy)
+	pad(right, "Ability2", "AB 2", UDim2.fromScale(0.88, 0.3), UDim2.fromScale(0.22, 0.26), C.Navy)
+	pad(right, "Ultimate", "ULT", UDim2.fromScale(0.76, 0.06), UDim2.fromScale(0.22, 0.26), C.Coal)
+	return root
+end
+
+function TouchControls.Step(model, now)
+	if not (TouchControls.Root and TouchControls.Root.Visible and model) then
+		return
+	end
+	local t = DuelConfig.Now()
+	for i = 1, 2 do
+		local b = TouchControls.Buttons["Ability" .. i]
+		local left = math.max(0, (model:GetAttribute("Cd" .. i) or 0) - t)
+		b.Shade.Size = UDim2.fromScale(1, math.clamp(left / 3.5, 0, 1))
+	end
+	local u = TouchControls.Buttons.Ultimate
+	local ready = (model:GetAttribute("Meter") or 0) >= DuelConfig.Combat.MeterMax
+	u.B.BackgroundColor3 = ready and C.Gold:Lerp(C.Red, (math.sin((now or 0) * 6) + 1) / 2) or u.Base
+	u.Shade.Size = UDim2.fromScale(1, 1 - math.clamp((model:GetAttribute("Meter") or 0) / DuelConfig.Combat.MeterMax, 0, 1))
+end
+
+return TouchControls
+]==],
 ["UIKit"] = [==[--[[
 	UI KIT  (StarterPlayerScripts.Duels.UIKit)   - the shared look of every duel screen (UIEffects)
 	Hard-edged pixel panels (no rounded corners), the Press Start 2P pixel font, pixel icons drawn from small
 	bitmaps (one Frame per pixel, so they stay razor sharp at any size), and a tiny animation runner.
 
 	Kit.make(class, props, parent)          Kit.text(parent, props)      Kit.panel(parent, props)
-	Kit.icon(parent, name, color, props)    names: Fight Select Train Gear Credits Arrow Lock Back
+	Kit.icon(parent, name, color, props)    names: Fight Select Train Gear Credits Arrow Lock Back Dash Wave Rise Star Pause
 	Kit.anim(duration, fn(t), done)         t eases 0 -> 1 (out-cubic); returns a handle with :Cancel()
 	Kit.step(now)                           the menu router calls this every frame
 ]]
@@ -4893,6 +7341,12 @@ Kit.Icons = {
 	Arrow = { "#......", "###....", "#####..", "#######", "#####..", "###....", "#......" },
 	Lock = { "..###..", ".#...#.", ".#...#.", "#######", "###.###", "###.###", "#######" },
 	Back = { "...#...", "..##...", ".######", "#######", ".######", "..##...", "...#..." },
+	-- move types (the HUD's ability slots) and the ultimate
+	Dash = { "...##..", "....##.", "#######", "#######", "....##.", "...##..", "......." },
+	Wave = { "..###..", ".#####.", "##.####", "#.#####", "#######", ".#####.", "..###.." },
+	Rise = { "...#...", "..###..", ".#####.", "#######", "..###..", "..###..", "..###.." },
+	Star = { "...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", "##...##" },
+	Pause = { ".......", ".##.##.", ".##.##.", ".##.##.", ".##.##.", ".##.##.", "......." },
 }
 
 function Kit.icon(parent, name, color, props)
@@ -5322,6 +7776,7 @@ errors("sprites")
 
 -- input
 local Input = env.require(cfolder.Input)
+Input.SetEnabled(true) -- (the client turns it on only in the arena; the menus are up now)
 Input.Press("Right")
 check(Input.Move() == 1, "D / Right moves right")
 Input.Press("Left")
@@ -5332,6 +7787,28 @@ Input.Release("Left")
 Input.Press("Jump")
 check(Input.TakeJump(0.12) == true and Input.TakeJump(0.12) == false, "a jump press is used once")
 Input.Release("Jump")
+-- keybinds: the player's own keys, clashes refused unless swapped, reset
+check(Input.Key("Light") == "J" and Input.Label("Dodge") == "LSHIFT", "default keys from DuelConfig.Controls")
+local okK, clashA = Input.SetKey("Light", "K", false)
+check(not okK and clashA == "Heavy" and Input.Key("Light") == "J", "a key in use is refused and the clash named")
+okK = Input.SetKey("Light", "K", true)
+check(okK and Input.Key("Light") == "K" and Input.Key("Heavy") == "J", "SWAP: the two actions trade keys")
+check(not Input.SetKey("Light", "Escape", true), "Roblox's own keys cannot be bound")
+Input.ResetBinds()
+check(Input.Key("Light") == "J" and Input.Key("Heavy") == "K", "reset puts every key back")
+Input.LoadBinds({ Keys = { Light = "F", Heavy = "F", Jump = "Nope!" } })
+check(Input.Key("Light") == "F" and Input.Key("Heavy") == "K" and Input.Key("Jump") == "Space", "saved binds: doubles and junk keep their defaults")
+Input.ResetBinds()
+Input.SetEnabled(false)
+Input.Press("Right")
+check(Input.Move() == 0, "with a menu up no key moves the fighter")
+Input.SetEnabled(true)
+local runT = os.clock()
+Input.Press("Right")
+Input.Release("Right")
+Input.Press("Right")
+check(Input.Running(), "double-tap runs")
+Input.Release("Right")
 -- the client pulls its own body back onto the plane every frame
 r1.CFrame = E.CFrame.new(1, DuelConfig.RootHeight(), 0.7)
 E.__STEP(1 / 30)
@@ -5345,8 +7822,10 @@ local gui = p1.PlayerGui:FindFirstChild("DuelMenu")
 local hud = p1.PlayerGui:FindFirstChild("DuelHud")
 check(gui ~= nil and hud ~= nil, "menu and hud guis built")
 check(hud.IgnoreGuiInset == false, "in-game HUD stays below Roblox's top bar")
-local mb = hud:FindFirstChild("Btn_MENU")
-check(mb and mb.AnchorPoint.X == 1 and mb.Position.X.Scale == 1, "MENU button sits at the top right")
+local topBar = hud:FindFirstChild("Top")
+check(topBar and topBar:FindFirstChild("Btn_PAUSE") and topBar:FindFirstChild("Portrait1") and topBar:FindFirstChild("Portrait2") and topBar:FindFirstChild("Clock"), "fight HUD: two portraits, the clock and a pause button")
+check(topBar.Portrait1.AnchorPoint.X == 0 and topBar.Portrait2.AnchorPoint.X == 1, "portraits on the far left and far right")
+check(hud:FindFirstChild("Touch") ~= nil and hud.Touch:FindFirstChild("Act") and hud.Touch.Act:FindFirstChild("Touch_Light"), "touch controls built (shown on touch screens)")
 local main = gui.Main
 local function click(b)
 	b.Activated:Fire()
@@ -5415,11 +7894,34 @@ settle()
 click(ms.Nav.Opt_Settings)
 settle()
 check(gui.Settings.Visible and not main.Visible, "SETTINGS opens")
-click(gui.Settings.Stage.Box.Btn_Sfx)
-check(UISound.Volume == 0, "sound level cycles (HIGH -> OFF)")
-click(gui.Settings.Stage.Box.Btn_Sfx)
+local sbox = gui.Settings.Stage.Box
+click(sbox.Audio.Btn_Sfx)
+click(sbox.Audio.Btn_Sfx)
+check(UISound.Volume == 0, "sound level cycles (MID -> HIGH -> OFF)")
+click(sbox.Audio.Btn_Sfx)
+-- CONTROLS: click a key, press the new one; a clash asks first
+click(sbox.Tab_CONTROLS)
+check(sbox.Controls.Visible and sbox.Btn_RESET.Visible, "CONTROLS tab lists the bindings")
+check(sbox.Controls.Key_Light.Label.Text == "J" and sbox.Controls.Pad_Light.Text == "X", "each action shows its key and gamepad button")
+click(sbox.Controls.Key_Light)
+check(sbox.Controls.Key_Light.Label.Text == "PRESS A KEY", "waiting for the next key")
+local UIS = E.game:GetService("UserInputService")
+local function keyPress(code)
+	UIS.InputBegan:Fire({ KeyCode = code, UserInputType = E.Enum.UserInputType.Keyboard, Position = E.Vector3.new(0, 0, 0) }, false)
+	UIS.InputEnded:Fire({ KeyCode = code, UserInputType = E.Enum.UserInputType.Keyboard, Position = E.Vector3.new(0, 0, 0) }, false)
+	E.__STEP(0.05)
+end
+keyPress(E.Enum.KeyCode.H)
+check(Input.Key("Light") == "H" and sbox.Controls.Key_Light.Label.Text == "H", "the pressed key is now LIGHT ATTACK")
+click(sbox.Controls.Key_Light)
+keyPress(E.Enum.KeyCode.K)
+check(Input.Key("Light") == "H" and sbox.Clash.Visible, "a key in use: nothing changes, the clash is shown")
+click(sbox.Clash.Btn_SWAP)
+check(Input.Key("Light") == "K" and Input.Key("Heavy") == "H" and not sbox.Clash.Visible, "SWAP resolves it")
+click(sbox.Btn_RESET)
+check(Input.Key("Light") == "J" and Input.Key("Heavy") == "K", "RESET DEFAULTS")
 settle()
-click(gui.Settings.Stage.Box.Btn_BACK)
+click(sbox.Btn_BACK)
 settle()
 click(ms.Nav.Opt_Credits)
 settle()
@@ -5436,7 +7938,7 @@ check(gui.Select.Visible and Menu.Current == "Select", "CHARACTER SELECT opens")
 check(#ss.Grid:GetChildren() == DuelConfig.RosterSlots and DuelConfig.RosterSlots == 18 and DuelConfig.RosterCols == 6, "6 x 3 roster grid")
 check(#DuelConfig.Roster == 17, "17 drawn fighters")
 check(ss.Grid.Tile18:FindFirstChild("Lock") ~= nil and ss.Grid.Tile17:FindFirstChild("Face") ~= nil, "drawn fighters have faces, the empty slot a lock")
-check(ss.Grid.Tile1.Face.ImageRectSize.X == (DuelConfig.Art.Showcase > 0 and Sheet.Fighters[1].Show.Head.Size or Sheet.Fighters[1].Head.Size), "roster portraits crop the head")
+check(ss.Grid.Tile1.Face.ImageRectSize.X == math.floor((DuelConfig.Art.Showcase > 0 and Sheet.Fighters[1].Show.Head.Size or Sheet.Fighters[1].Head.Size) * 1.15), "roster portraits crop the head (a little wider)")
 check(sel.Cursor == Menu.Chosen and ss.Info.NameClip.FighterName.Text == DuelConfig.Roster[Menu.Chosen].Name, "cursor starts on the chosen fighter")
 sel:OnKey(E.Enum.KeyCode.Right)
 E.__STEP(0.05)
@@ -5489,9 +7991,10 @@ E.__STEP(1.6)
 check(p1:GetAttribute("Slot") == 1 and p1.Character and p1.Character:GetAttribute("FighterId") == 4, "FIGHT puts you in as the chosen fighter")
 check(Menu.Current == "Game" and hud.Enabled and not gui.Enabled, "in the arena: only the HUD shows")
 check(Menu.CameraOffset(10) == E.Vector3.zero, "no camera pan in a fight")
-click(mb)
+click(hud.Top.Btn_PAUSE)
+click(hud.PauseMenu.Box.Btn_QUITTOMENU)
 settle()
-check(Menu.Current == "Main" and p1:GetAttribute("Slot") == 0, "MENU button leaves the arena")
+check(Menu.Current == "Main" and p1:GetAttribute("Slot") == 0, "PAUSE > QUIT TO MENU leaves the arena")
 -- queue
 Net:FireClient(p1, "Queued", 2)
 settle()
@@ -5527,8 +8030,9 @@ local function placeAt(r, x)
 	r.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
 end
 local CB = DuelConfig.Combat
+local MV = DuelConfig.Moves
 local function settleCombat()
-	E.__STEP(DuelConfig.AttackTime() + 0.1)
+	E.__STEP(0.9)
 end
 placeAt(r1, 0)
 placeAt(r4, 2)
@@ -5538,39 +8042,110 @@ send(p1, "Attack", "1")
 send(p1, "Attack", 2)
 send(p1, "Dodge", 0)
 send(p1, "Block", "yes")
-check((c1:GetAttribute("Action") or "") == "", "bad combat requests are refused")
+send(p1, "Special", 3, 1)
+send(p1, "Special", 1, 0)
+send(p1, "Ultimate", 1)
+check((c1:GetAttribute("Action") or "") == "", "bad combat requests are refused (and no ultimate without meter)")
 send(p3, "Attack", 1)
 check(c4:GetAttribute("Health") == CB.MaxHealth, "a player without a body cannot attack")
 -- a hit
-send(p1, "Attack", 1)
+Net.OnServerEvent:Fire(p1, "Attack", 1)
 local at1 = c1:GetAttribute("ActionAt")
-check(c1:GetAttribute("Action") == "attack" and c1:GetAttribute("Face") == 1, "attack starts, pointing right")
-send(p1, "Attack", 1)
-check(c1:GetAttribute("ActionAt") == at1, "no second attack mid-swing")
+check(c1:GetAttribute("Action") == "attack" and c1:GetAttribute("Move") == "J1" and c1:GetAttribute("Face") == 1, "attack starts as J1, pointing right")
+Net.OnServerEvent:Fire(p1, "Attack", 1)
+check(c1:GetAttribute("ActionAt") == at1 and c1:GetAttribute("Move") == "J1", "no second attack before the first one's impact")
 E.__STEP(0.1)
-check(c4:GetAttribute("Health") == CB.MaxHealth - CB.Attack.Damage, "the hit lands at the impact frame: " .. tostring(c4:GetAttribute("Health")))
+check(c4:GetAttribute("Health") == CB.MaxHealth - MV.J1.Damage, "the hit lands at the impact frame: " .. tostring(c4:GetAttribute("Health")))
 check(c4:GetAttribute("Action") == "hurt" and c4:GetAttribute("Face") == -1 and c4:GetAttribute("HitAt") ~= nil, "victim is hurt, turned toward the hit")
+check((c1:GetAttribute("Meter") or 0) > 0, "landing hits builds the ultimate meter")
 send(p4, "Attack", -1)
 check(c4:GetAttribute("Action") == "hurt", "a hurt fighter cannot attack (hit stun)")
+-- the chain: J2 and J3 follow while they are still reeling; each hit counts and scales
+placeAt(r4, 2)
+send(p1, "Attack", 1)
+check(c1:GetAttribute("Move") == "J2", "the next press chains into J2")
+E.__STEP(0.12)
+placeAt(r4, 2)
+local hpBefore = c4:GetAttribute("Health")
+send(p1, "Attack", 1)
+check(c1:GetAttribute("Move") == "J3", "then the J3 finisher")
+E.__STEP(0.2)
+check(c1:GetAttribute("Combo") == 3, "combo counter: 3 hits (" .. tostring(c1:GetAttribute("Combo")) .. ")")
+local j3 = math.floor(MV.J3.Damage * CB.ComboScale ^ 2 + 0.5)
+check(hpBefore - c4:GetAttribute("Health") == j3, "combo damage scales down (" .. tostring(hpBefore - c4:GetAttribute("Health")) .. " vs " .. j3 .. ")")
+check(c1:GetAttribute("ComboDamage") == MV.J1.Damage + math.floor(MV.J2.Damage * CB.ComboScale + 0.5) + j3, "total combo damage tracked")
 settleCombat()
 check((c1:GetAttribute("Action") or "") == "" and (c4:GetAttribute("Action") or "") == "", "actions clear when they end")
+E.__STEP(1.1)
+check(c1:GetAttribute("Combo") == 0, "the combo ends after a quiet moment")
+-- heavy on the ground = launcher; the attacker is free to follow up
+placeAt(r1, 0)
+placeAt(r4, 2)
+local launchedHp = c4:GetAttribute("Health")
+send(p1, "Heavy", 1)
+check(c1:GetAttribute("Move") == "Launch", "heavy on the ground is the launcher")
+E.__STEP(MV.Launch.Startup + 0.04)
+check(launchedHp - c4:GetAttribute("Health") == MV.Launch.Damage and c4:GetAttribute("Action") == "hurt", "the launcher lands (the knock-up goes to the victim's own machine)")
+E.__STEP(0.14)
+send(p1, "Attack", 1)
+check(c1:GetAttribute("ActionAt") > 0 and c1:GetAttribute("Move") ~= "Launch", "free to attack again after a landed launcher")
+settleCombat()
+-- specials: per-fighter kit, cooldowns
+placeAt(r1, 0)
+placeAt(r4, 3)
+local s1 = DuelConfig.Roster[c1:GetAttribute("FighterId")].Kit.S1
+send(p1, "Special", 1, 1)
+check(c1:GetAttribute("Move") == s1 and (c1:GetAttribute("Cd1") or 0) > DuelConfig.Now(), "ability 1 is this fighter's " .. s1 .. " and starts its cooldown")
+settleCombat()
+local cdAt = c1:GetAttribute("ActionAt")
+send(p1, "Special", 1, 1)
+check(c1:GetAttribute("ActionAt") == cdAt, "not again until the cooldown ends")
+E.__STEP(MV[s1].Cooldown)
+-- a projectile special flies on the server (VOLT's ability 2 is a Wave)
+check(DuelConfig.Roster[c1:GetAttribute("FighterId")].Kit.S2 == "Wave", "test fighter has a projectile")
+settleCombat()
+placeAt(r1, 0)
+placeAt(r4, 8)
+local hpS = c4:GetAttribute("Health")
+send(p1, "Special", 2, 1)
+E.__STEP(MV.Wave.Startup + 0.02)
+local shots = E.workspace:FindFirstChild("DuelShots")
+check(shots and (#shots:GetChildren() == 1 or c4:GetAttribute("Health") < hpS), "the projectile is out")
+E.__STEP(0.4)
+check(c4:GetAttribute("Health") < hpS and #shots:GetChildren() == 0, "it flies, hits from range and is gone")
+-- ultimate: needs a full meter, locks on, unblockable flurry, empties the meter
+settleCombat()
+placeAt(r1, 0)
+placeAt(r4, 3)
+c1:SetAttribute("Meter", CB.MeterMax)
+local hpU = c4:GetAttribute("Health")
+send(p4, "Block", true)
+send(p1, "Ultimate", 1)
+check(c1:GetAttribute("Move") == "Ult" and c1:GetAttribute("Meter") == 0, "ULTIMATE: fires on a full meter and spends it")
+E.__STEP(MV.Ult.Startup + MV.Ult.Active + 0.1)
+check(hpU - c4:GetAttribute("Health") >= MV.Ult.FinalDamage, "the ultimate goes through a guard (" .. tostring(hpU - c4:GetAttribute("Health")) .. " damage)")
+check(c1:GetAttribute("UltHitAt") ~= nil, "the cinematic's impact moment is announced")
+settleCombat()
+send(p4, "Block", false)
+c4:SetAttribute("Health", CB.MaxHealth)
 -- out of reach / wrong way
-placeAt(r4, 2 + CB.Attack.Reach + 1)
+placeAt(r1, 0)
+placeAt(r4, 2 + MV.J1.Reach + 1)
+local hpW = c4:GetAttribute("Health")
 send(p1, "Attack", 1)
 settleCombat()
-check(c4:GetAttribute("Health") == CB.MaxHealth - CB.Attack.Damage, "out of reach: a whiff")
+check(c4:GetAttribute("Health") == hpW, "out of reach: a whiff")
 placeAt(r4, -2)
 send(p1, "Attack", 1)
 settleCombat()
-check(c4:GetAttribute("Health") == CB.MaxHealth - CB.Attack.Damage, "swinging the other way misses")
+check(c4:GetAttribute("Health") == hpW, "swinging the other way misses")
 -- block
 placeAt(r4, 2)
 send(p4, "Block", true)
 check(c4:GetAttribute("Action") == "block" and c4:GetAttribute("Face") == -1, "block raises the guard toward the opponent")
 local hp = c4:GetAttribute("Health")
 send(p1, "Attack", 1)
-E.__STEP(0.1)
-local chip = math.max(1, math.floor(CB.Attack.Damage * CB.Block.Chip + 0.5))
+local chip = math.max(1, math.floor(MV.J1.Damage * CB.Block.Chip + 0.5))
 check(c4:GetAttribute("Health") == hp - chip and c4:GetAttribute("Action") == "block" and c4:GetAttribute("BlockedAt") ~= nil, "blocked: only chip damage, guard holds")
 settleCombat()
 send(p4, "Block", false)
@@ -5581,7 +8156,7 @@ Net.OnServerEvent:Fire(p4, "Dodge", 1)
 Net.OnServerEvent:Fire(p1, "Attack", 1)
 local dodgeAt = c4:GetAttribute("ActionAt")
 check(c4:GetAttribute("Action") == "dodge" and c4:GetAttribute("ActionDir") == 1, "dodge starts")
-E.__STEP(CB.Attack.Startup + 0.05)
+E.__STEP(MV.J1.Startup + 0.05)
 check(c4:GetAttribute("Health") == hp, "attacks pass through a dodge")
 Net.OnServerEvent:Fire(p4, "Dodge", 1)
 check(c4:GetAttribute("ActionAt") == dodgeAt, "dodge has a cooldown")
@@ -5589,9 +8164,8 @@ settleCombat()
 E.__STEP(CB.Dodge.Cooldown)
 -- KO and reset
 placeAt(r4, 2)
-c4:SetAttribute("Health", 5)
+c4:SetAttribute("Health", 3)
 send(p1, "Attack", 1)
-E.__STEP(0.1)
 check(c4:GetAttribute("Health") == 0 and c4:GetAttribute("Action") == "ko", "the last hit is a K.O.")
 check(hud.KO.Visible, "K.O. banner")
 send(p4, "Attack", -1)
@@ -5601,6 +8175,12 @@ check(c1:GetAttribute("Action") == "victory", "the winner celebrates")
 E.__STEP(CB.KoTime)
 check(c4:GetAttribute("Health") == CB.MaxHealth and c1:GetAttribute("Health") == CB.MaxHealth and (c4:GetAttribute("Action") or "") == "", "both are set back up after the KO")
 check(math.abs(r4.Position.X - DuelConfig.Arena.Spawns[2]) < 1e-6 and math.abs(r1.Position.X - DuelConfig.Arena.Spawns[1]) < 1e-6, "back on their marks")
+-- settings are saved (only what is valid)
+local Settings = env.require(sfolder.Settings)
+local clean = Settings.Clean({ Keys = { Light = "H", Jump = "bad key!", Nope = "X" }, Sfx = 7, Music = 0.2 })
+check(clean.Keys.Light == "H" and clean.Keys.Jump == nil and clean.Keys.Nope == nil and clean.Sfx == 1 and clean.Music == 0.2, "saved settings are checked before they are kept")
+send(p1, "SaveSettings", { Keys = { Light = "H" } })
+check(Settings.Get(p1).Keys.Light == "H", "SaveSettings keeps the player's binds")
 errors("combat server")
 
 -- combat on the client: our keys, our sprite, the HUD
@@ -5628,23 +8208,72 @@ local fr, ch1 = myFrame()
 check(table.find(ch1.Anims.attack.Frames, fr) ~= nil, "attack animation plays (frame " .. fr .. ")")
 check(FighterView.AttackFrame(ch1.Anims.attack, CB.Attack.Startup + 0.01) == ch1.Anims.attack.Frames[ch1.Anims.attack.Impact], "the impact frame shows exactly when the hit is tested")
 E.__STEP(0.15)
-check(c4:GetAttribute("Health") == CB.MaxHealth - CB.Attack.Damage, "the client's attack reaches the server and hits")
+check(c4:GetAttribute("Health") == CB.MaxHealth - MV.J1.Damage, "the client's attack reaches the server and hits")
+E.__STEP(0.3)
+check(hud.Top.Bar2.Fill.Size.X.Scale < 1, "opponent's health bar slides down")
+check(hud.Top.Bar2.Drain.Size.X.Scale > hud.Top.Bar2.Fill.Size.X.Scale - 1e-6, "the pale damage chunk trails behind")
+check(hud.Top.FighterName1.Text == DuelConfig.Roster[c1:GetAttribute("FighterId")].Name, "HUD carries the fighters' names")
+check(hud.Top.Ability1_1.Key.Text == "U" and hud.Top.Ability3_1.Key.Text == "O", "ability slots show the player's keys")
+c4:SetAttribute("Health", 12)
+E.__STEP(0.1)
+check(hud.Top.Portrait2.State.Text == "CRITICAL", "portrait shows the fighter's condition")
+c4:SetAttribute("Health", CB.MaxHealth)
+-- combos on the client: presses during the swing chain
+settleCombat()
+placeAt(r1, 0)
+placeAt(r4, 2)
+c1.Humanoid.FloorMaterial = E.Enum.Material.Plastic
+Input.Press("Light")
 E.__STEP(1 / 60)
-check(hud.Health2.Bar.Fill.Size.X.Scale < 1, "opponent's health bar drops")
-check(hud.Health1.FighterName.Text == DuelConfig.Roster[c1:GetAttribute("FighterId")].Name, "health bars carry the fighters' names")
+Input.Release("Light")
+E.__STEP(0.14)
+Input.Press("Light")
+E.__STEP(1 / 60)
+Input.Release("Light")
+E.__STEP(1 / 30)
+check(c1:GetAttribute("Move") == "J2", "pressing again mid-swing chains (J2)")
+E.__STEP(0.12)
+Input.Press("Heavy")
+E.__STEP(1 / 60)
+Input.Release("Heavy")
+E.__STEP(1 / 60)
+check(c1:GetAttribute("Move") == "Launch", "a light string cancels into the heavy launcher")
+settleCombat()
+c1:SetAttribute("Meter", CB.MeterMax)
+E.__STEP(0.05)
+check(hud.Top.Meter1.Label.Text == "ULTIMATE READY", "full meter: ULTIMATE READY")
+placeAt(r1, 0)
+placeAt(r4, 2)
+Input.Press("Ultimate")
+E.__STEP(1 / 60)
+Input.Release("Ultimate")
+E.__STEP(0.1)
+check(c1:GetAttribute("Move") == "Ult" and hud.Fx.Band.Visible and hud.Fx.Band.UltName.Text == DuelConfig.Roster[c1:GetAttribute("FighterId")].Kit.Ult, "the ultimate cut-in plays with its name")
+E.__STEP(MV.Ult.Startup + MV.Ult.Active + 1.6)
+check(not hud.Fx.Band.Visible and hud.Fx.BarTop.Size.Y.Scale == 0, "and returns to the fight")
+c4:SetAttribute("Health", CB.MaxHealth)
+settleCombat()
+-- pause: the menu covers the fight and the fighter stops taking keys
+hud.Top.Btn_PAUSE.Activated:Fire()
+E.__STEP(0.05)
+check(Menu.Paused and hud.PauseMenu.Visible and not Input.Enabled(), "pause menu opens; keys no longer reach the fighter")
+check(hud.PauseMenu.Box.Btn_RESUME.Visible and hud.PauseMenu.Box.Btn_QUITTOMENU.Visible, "RESUME / QUIT TO MENU")
+hud.PauseMenu.Box.Btn_RESUME.Activated:Fire()
+E.__STEP(0.05)
+check(not Menu.Paused and Input.Enabled(), "resume")
 settleCombat()
 c1.Humanoid.FloorMaterial = E.Enum.Material.Plastic -- standing on the floor (the guard is a ground move)
 Input.Press("Block")
 E.__STEP(1 / 60)
-check(c1:GetAttribute("Action") == "block", "K holds the guard")
+check(c1:GetAttribute("Action") == "block", "the block key holds the guard")
 Input.Release("Block")
 E.__STEP(1 / 60)
-check((c1:GetAttribute("Action") or "") == "", "releasing K drops it")
+check((c1:GetAttribute("Action") or "") == "", "releasing it drops the guard")
 E.__STEP(0.2)
 Input.Press("Dodge")
 E.__STEP(1 / 60)
 Input.Release("Dodge")
-check(c1:GetAttribute("Action") == "dodge" and c1:GetAttribute("ActionDir") == -1, "L dodges back (away from the way you face)")
+check(c1:GetAttribute("Action") == "dodge" and c1:GetAttribute("ActionDir") == -1, "dodge slips back (away from the way you face)")
 E.__STEP(1 / 60)
 check(r1.AssemblyLinearVelocity.X < -1, "the dodge dashes the body")
 settleCombat()

@@ -114,8 +114,9 @@ function CharacterSelect.Build(router, stage)
 		Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(120, 115, 140)) }, tile)
 		local t = { Tile = tile, Edge = edge, Open = Roster[n] ~= nil, Scale = Kit.make("UIScale", { Scale = 1 }, tile) }
 		if t.Open then
-			t.Face = FighterArt.Sprite(tile, n, { Name = "Face", Size = UDim2.fromScale(1, 1), ImageColor3 = Color3.fromRGB(150, 145, 170) }, "face", false)
-			Kit.make("Frame", { Name = "Accent", BackgroundColor3 = Roster[n].Accent, BorderSizePixel = 0, Position = UDim2.fromScale(0, 0.93), Size = UDim2.fromScale(1, 0.07), ZIndex = 2 }, tile)
+			t.Face = FighterArt.Sprite(tile, n, { Name = "Face", ZIndex = 2, Size = UDim2.fromScale(1, 1), ImageColor3 = Color3.fromRGB(150, 145, 170) }, "face", false)
+			t.Face.Still = true -- portraits hold one frame: a bobbing crop looks choppy at tile size
+			t.Accent = Kit.make("Frame", { Name = "Accent", BackgroundColor3 = Roster[n].Accent, BorderSizePixel = 0, Position = UDim2.fromScale(0, 0.93), Size = UDim2.fromScale(1, 0.07), ZIndex = 2 }, tile)
 		else
 			tile.BackgroundColor3 = C.Navy
 			Kit.icon(tile, "Lock", C.Plum, { Name = "Lock", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.42, 0.42) })
@@ -288,8 +289,14 @@ function CharacterSelect.Build(router, stage)
 			local on = i == n
 			t.Marker.Visible = on
 			t.Edge.Color = on and (Roster[i] and Roster[i].Accent or C.Dim) or C.Ink
+			-- the hovered tile is lifted above its neighbours; its face and stripe are lifted with it (they were
+			-- left under the tile, which hid the face of the fighter you were pointing at)
 			t.Tile.ZIndex = on and 3 or 1
+			if t.Accent then
+				t.Accent.ZIndex = on and 5 or 2
+			end
 			if t.Face then
+				t.Face.Label.ZIndex = on and 4 or 2
 				t.Face.Label.ImageColor3 = on and Color3.new(1, 1, 1) or Color3.fromRGB(150, 145, 170)
 			end
 			local target = on and 1.1 or 1

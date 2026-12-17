@@ -45,6 +45,12 @@ function FighterArt.Crop(ch, kind, mirrored, fw, fh, head)
 		w = math.floor(h.Size * 1.9)
 		x = math.floor(h.X + h.Size / 2 - w / 2)
 		y = h.Y - 1
+	elseif kind == "face" then
+		-- a little wider than the head and starting just above the hair, so the face sits in the middle of
+		-- the tile instead of low in it
+		w = math.floor(h.Size * 1.15)
+		x = math.floor(h.X + h.Size / 2 - w / 2)
+		y = h.Y + math.floor(h.Size * 0.02)
 	end
 	x = math.clamp(x, 0, fw - w)
 	y = math.clamp(y, 0, fh - w)
@@ -59,12 +65,17 @@ local function apply(rec, now)
 	if useShow() then
 		-- detailed art: its own idle loop; one-shot intros are played by the screens as motion
 		local S = Sheet.Showcase
-		local i = ch.Show.Start + math.floor(math.max(now - rec.T0, 0) * S.Fps) % S.Frames
+		local i = ch.Show.Start + (rec.Still and 0 or math.floor(math.max(now - rec.T0, 0) * S.Fps) % S.Frames)
 		local base = Vector2.new((i % S.Cols) * S.W, math.floor(i / S.Cols) * S.H)
 		if rec.Kind then
 			local off, size = FighterArt.Crop(ch, rec.Kind, false, S.W, S.H, ch.Show.Head)
-			rec.Label.ImageRectOffset = base + off
-			rec.Label.ImageRectSize = size
+			if rec.Flip then -- a negative rect width draws the crop mirrored (P2's portrait faces the centre)
+				rec.Label.ImageRectOffset = base + off + Vector2.new(size.X, 0)
+				rec.Label.ImageRectSize = Vector2.new(-size.X, size.Y)
+			else
+				rec.Label.ImageRectOffset = base + off
+				rec.Label.ImageRectSize = size
+			end
 		else
 			rec.Label.ImageRectOffset = base
 			rec.Label.ImageRectSize = Vector2.new(S.W, S.H)
