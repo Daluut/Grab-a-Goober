@@ -38,6 +38,8 @@ local DuelMusic = require(script.Parent:WaitForChild("DuelMusic"))
 local ShopScreen = require(script.Parent:WaitForChild("ShopScreen"))
 local MapSelect = require(script.Parent:WaitForChild("MapSelect"))
 local ProgressScreen = require(script.Parent:WaitForChild("ProgressScreen"))
+local ProfileScreen = require(script.Parent:WaitForChild("ProfileScreen"))
+local EndingScreen = require(script.Parent:WaitForChild("EndingScreen"))
 
 local Input = require(script.Parent:WaitForChild("Input"))
 
@@ -69,6 +71,11 @@ end
 local function buildProgress()
 	local f, st = screen("Progress", 0.4)
 	return f, ProgressScreen.Build(Menu, st, net)
+end
+
+local function buildProfile()
+	local f, st = screen("Profile", 0.4)
+	return f, ProfileScreen.Build(Menu, st)
 end
 
 local function buildMaps()
@@ -428,6 +435,7 @@ function Menu.Init(remote)
 	end
 	Menu.Chosen = player:GetAttribute("Fighter") or Menu.Chosen
 	gui = Kit.make("ScreenGui", { Name = "DuelMenu", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 10 }, pg)
+	EndingScreen.Build(pg)
 	FighterArt.Preload()
 
 	local f, st = screen("Main", 1)
@@ -438,7 +446,7 @@ function Menu.Init(remote)
 	local s = CharacterSelect.Build(Menu, st)
 	s.Frame = f
 	Menu.Screens.Select = s
-	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay, Shop = buildShop, MapSelect = buildMaps, Progress = buildProgress }) do
+	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay, Shop = buildShop, MapSelect = buildMaps, Progress = buildProgress, Profile = buildProfile }) do
 		local fr, obj = build()
 		obj.Frame = fr
 		Menu.Screens[name] = obj
@@ -464,9 +472,13 @@ function Menu.Init(remote)
 			ShopScreen.Apply(a)
 			if type(a) == "table" then
 				ProgressScreen.Apply(a.Prog)
+				ProfileScreen.Apply(a)
 			end
 		elseif msg == "Progress" then
 			ProgressScreen.Event(a)
+			if type(a) == "table" and a.Kind == "Ending" then
+				EndingScreen.Show(a.Fighter) -- the arcade ending plays over the results
+			end
 		elseif msg == "Coins" and type(a) == "number" and a > 0 then
 			Menu.Toast("+" .. a .. " COINS")
 		elseif msg == "Busy" then -- every match instance on this server is in use

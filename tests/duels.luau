@@ -2622,4 +2622,108 @@ do
 	errors("progression")
 end
 
+-- PROFILE (master plan 9): profile card numbers, achievements (badges only once created), arcade endings
+do
+	local PG = env.require(RS.Duels.Progression)
+	local EndingsM = env.require(RS.Duels.Endings)
+	local Prog = env.require(sfolder.Progress)
+	local ProfileM = env.require(sfolder.Profile)
+	-- data: every fighter has an ending; achievements are sane and wait for their badges
+	for _, r in ipairs(DuelConfig.Roster) do
+		local e = EndingsM[r.Name]
+		check(e and type(e.Title) == "string" and #e.Lines >= 3, r.Name .. ": an arcade ending")
+	end
+	local nEnd = 0
+	for _ in pairs(EndingsM) do
+		nEnd += 1
+	end
+	check(nEnd == #DuelConfig.Roster, "one ending per fighter, no extras")
+	local ids, blank = {}, PG.Blank()
+	for _, a in ipairs(DuelConfig.Achievements) do
+		check(not ids[a.Id] and a.Goal > 0 and a.Badge == 0 and type(PG.AchValue(a.Stat, blank, 0, false)) == "number", a.Id .. ": a known stat, a goal, no made-up badge id")
+		ids[a.Id] = true
+	end
+	-- old records: the new fields start empty, junk is dropped
+	local old = PG.Clean({ Xp = 50, Mastery = { KAZE = 10 } })
+	check(old.Xp == 50 and old.Stats.BestCombo == 0 and next(old.Stats.Played) == nil and next(old.Endings) == nil and next(old.Ach) == nil, "a record from before the profile card keeps its XP and starts the new fields empty")
+	local junk = PG.Clean({ Stats = { Played = { KAZE = 3, NOPE = 9 }, BestCombo = -4, Streak = 2, BestStreak = 1 }, Endings = { KAZE = true, VOLT = "yes", NOPE = true }, Ach = { FirstWin = true, Fake = true } })
+	check(junk.Stats.Played.KAZE == 3 and junk.Stats.Played.NOPE == nil and junk.Stats.BestCombo == 0 and junk.Stats.BestStreak == 2, "saved stats are checked (names, ranges, best streak never below the current one)")
+	check(junk.Endings.KAZE and not junk.Endings.VOLT and not junk.Endings.NOPE and junk.Ach.FirstWin and not junk.Ach.Fake, "saved endings and achievements are checked")
+	-- the server: a fresh player
+	local pp = addPlayer("Carder", 1901)
+	E.__STEP(0.5)
+	local d = ProfileM.Get(pp)
+	local g = d.Prog
+	check(g.Stats and g.Endings and g.Ach and next(g.Ach) == nil, "a new player starts with an empty card")
+	for _ = 1, 5 do
+		Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "KAZE", Rate = 1 })
+	end
+	Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "VOLT", Rate = 1 })
+	check(g.Stats.Played.KAZE == 5 and g.Stats.Played.VOLT == 1 and PG.Favourite(g) == "KAZE", "fighters played are counted; the favourite is the most played")
+	check(g.Stats.Streak == 6 and g.Stats.BestStreak == 6 and g.Ach.Streak5, "the win streak, and ON A ROLL at 5")
+	Prog.Match(pp, { Won = false, Cpu = "Easy", Fighter = "VOLT", Rate = 1 })
+	check(g.Stats.Streak == 0 and g.Stats.BestStreak == 6, "a loss ends the streak; the best stays")
+	Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "KAZE", Rate = 0 })
+	check(g.Stats.Played.KAZE == 5, "a match too short to pay does not count on the card either")
+	check(not g.Ach.FirstWin, "FIRST LIGHT waits for a real win on the record")
+	d.Wins = 1
+	Prog.Achievements(pp)
+	check(g.Ach.FirstWin, "and comes with it")
+	Prog.Hit(pp, { Damage = 5 }, 10, nil)
+	check(g.Stats.BestCombo == 10 and g.Ach.Combo10, "the best combo, and TEN-HIT STRING at 10")
+	Prog.Hit(pp, { Damage = 5 }, 4, nil)
+	check(g.Stats.BestCombo == 10, "a shorter combo leaves the best alone")
+	Prog.Arcade(pp, "KAZE")
+	check(g.Endings.KAZE and g.Ach.Arcade1 and not g.Ach.ArcadeAll, "an arcade clear keeps that fighter's ending (FIRST ENDING)")
+	Prog.Arcade(pp, "NOPE")
+	check(g.Endings.NOPE == nil, "only real fighters' endings")
+	check(#Prog.Awarded == 0, "no Roblox badge is asked for while the badge ids are 0")
+	DuelConfig.Achievements[1].Badge = 4242 -- (test only) pretend FIRST LIGHT has a badge
+	g.Ach.FirstWin = nil
+	Prog.Achievements(pp)
+	check(#Prog.Awarded == 1 and Prog.Awarded[1][2] == 4242 and Prog.Awarded[1][1] == 1901, "a created badge is awarded with the achievement")
+	DuelConfig.Achievements[1].Badge = 0
+	-- it saves and loads back
+	ProfileM.Leave(pp)
+	E.__STEP(0.3)
+	pp = addPlayer("Carder", 1901)
+	E.__STEP(0.5)
+	local g2 = ProfileM.Get(pp).Prog
+	check(g2.Stats.BestCombo == 10 and g2.Stats.BestStreak == 6 and g2.Endings.KAZE and g2.Ach.Combo10, "the card, endings and achievements are saved")
+	ProfileM.Leave(pp)
+	E.__STEP(0.3)
+	-- the screen (p1)
+	local d1 = ProfileM.Get(p1)
+	local g1 = d1.Prog
+	Prog.Arcade(p1, "VOLT")
+	E.__STEP(0.2)
+	local ES = env.require(cfolder.EndingScreen)
+	local endGui = p1.PlayerGui:FindFirstChild("DuelEnding")
+	check(ES.Open == "VOLT" and endGui and endGui.Enabled and endGui.Stage.Title.Text:find("PAID IN FULL", 1, true) and ES.Shown == 1, "the arcade ending plays after the clear, a line at a time")
+	ES.Next()
+	check(ES.Shown == 2 and endGui.Stage.Line2.Text == EndingsM.VOLT.Lines[2], "a click shows the next line")
+	E.__STEP(ES.LineTime + 0.1)
+	check(ES.Shown == 3 and endGui.Stage.Btn_CONTINUE.Visible, "the last line brings CONTINUE")
+	click(endGui.Stage.Btn_CONTINUE)
+	check(ES.Open == nil and not endGui.Enabled, "CONTINUE closes it")
+	Menu.Go("Main")
+	E.__STEP(1)
+	click(p1.PlayerGui.DuelMenu.Main.Stage.Nav.Opt_Profile)
+	E.__STEP(1)
+	local pbox = p1.PlayerGui.DuelMenu.Profile.Stage.Box
+	check(p1.PlayerGui.DuelMenu.Profile.Visible and pbox.Card.Rows.Level.Value.Text == "LEVEL " .. PG.LevelOf(g1.Xp), "PROFILE shows your level")
+	check(pbox.Card.Rows.Record.Value.Text == (d1.Wins .. " W  /  " .. d1.Losses .. " L"), "your record (" .. pbox.Card.Rows.Record.Value.Text .. ")")
+	check(pbox.Endings.End_VOLT.Label.Text == "VOLT" and pbox.Endings.End_KAZE.Label.Text == (g1.Endings.KAZE and "KAZE" or "???"), "the gallery shows endings you have seen, ??? for the rest")
+	check(pbox.Achievements.Arcade1.State.Text == "DONE" and pbox.Achievements.Wins50.State.Text:find("/ 50", 1, true), "achievements: DONE, or how far along")
+	click(pbox.Endings.End_VOLT)
+	check(ES.Open == "VOLT", "a seen ending plays again from the gallery")
+	ES.Close()
+	click(pbox.Endings.End_TINK)
+	check(ES.Open == nil or g1.Endings.TINK, "an ending not seen yet stays locked")
+	pbox.Btn_BACK.Activated:Fire()
+	E.__STEP(1)
+	check(Menu.Current == "Main", "BACK leaves PROFILE")
+	errors("profile")
+end
+
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

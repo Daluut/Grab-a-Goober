@@ -10,6 +10,9 @@
 	  Week, Weekly  the week (Monday to Sunday, UTC) the weekly missions are for, and the same list
 	  Rerolls       free daily rerolls left today
 	  LoginDay      the last UTC day a login gift was given;  LoginStep  1..#Login, the last gift given
+	  Stats         { Played = { NAME = real matches }, BestCombo, Streak, BestStreak }   (PROFILE card)
+	  Endings       { NAME = true } arcade endings seen      Ach   { achievementId = true } earned
+	  (Stats, Endings and Ach are newer fields: a record without them starts them empty; nothing else changes)
 
 	Progression.LevelOf(xp)   -> level, xp into this level, xp needed for the next (0 at max)
 	Progression.MasteryOf(xp) -> the same for fighter mastery
@@ -17,6 +20,8 @@
 	Progression.Mission(id)   -> pool entry
 	Progression.Pick(every, n, avoid) -> n mission ids from the pool (none in avoid)
 	Progression.Clean(t)      -> a safe Prog table from anything saved
+	Progression.Favourite(g)  -> the most-played fighter's name (or nil), matches
+	Progression.AchValue(stat, g, wins, tutorialDone) -> the number an achievement compares with its Goal
 ]]
 local DuelConfig = require(script.Parent:WaitForChild("DuelConfig"))
 
@@ -84,7 +89,57 @@ function Progression.Pick(every, n, avoid, rng)
 end
 
 function Progression.Blank()
-	return { Xp = 0, Mastery = {}, Day = -1, Daily = {}, Week = -1, Weekly = {}, Rerolls = 0, LoginDay = -1, LoginStep = 0 }
+	return { Xp = 0, Mastery = {}, Day = -1, Daily = {}, Week = -1, Weekly = {}, Rerolls = 0, LoginDay = -1, LoginStep = 0,
+		Stats = { Played = {}, BestCombo = 0, Streak = 0, BestStreak = 0 }, Endings = {}, Ach = {} }
+end
+
+local achById = {}
+for _, a in ipairs(DuelConfig.Achievements) do
+	achById[a.Id] = a
+end
+
+function Progression.Favourite(g)
+	local best, n = nil, 0
+	for name, c in pairs(g.Stats and g.Stats.Played or {}) do
+		if c > n or (c == n and best and name < best) then
+			best, n = name, c
+		end
+	end
+	return best, n
+end
+
+local function size(t)
+	local n = 0
+	for _ in pairs(t or {}) do
+		n += 1
+	end
+	return n
+end
+
+function Progression.AchValue(stat, g, wins, tutorialDone)
+	local st = g.Stats or {}
+	if stat == "Wins" then
+		return wins or 0
+	elseif stat == "BestCombo" then
+		return st.BestCombo or 0
+	elseif stat == "BestStreak" then
+		return st.BestStreak or 0
+	elseif stat == "Endings" then
+		return size(g.Endings)
+	elseif stat == "Played" then
+		return size(st.Played)
+	elseif stat == "Mastered" then
+		local top = 0
+		for _, xp in pairs(g.Mastery or {}) do
+			top = math.max(top, (Progression.MasteryOf(xp)))
+		end
+		return top
+	elseif stat == "Level" then
+		return (Progression.LevelOf(g.Xp or 0))
+	elseif stat == "Tutorial" then
+		return tutorialDone and 1 or 0
+	end
+	return 0
 end
 
 local function int(v, lo, hi, default)
@@ -141,6 +196,26 @@ function Progression.Clean(t)
 	out.Rerolls = int(t.Rerolls, 0, P.Missions.Rerolls, 0)
 	out.LoginDay = int(t.LoginDay, -1, BIG, -1)
 	out.LoginStep = int(t.LoginStep, 0, #P.Login, 0)
+	local s = type(t.Stats) == "table" and t.Stats or {}
+	out.Stats.BestCombo = int(s.BestCombo, 0, 9999, 0)
+	out.Stats.Streak = int(s.Streak, 0, BIG, 0)
+	out.Stats.BestStreak = math.max(int(s.BestStreak, 0, BIG, 0), out.Stats.Streak)
+	if type(s.Played) == "table" then
+		for k, v in pairs(s.Played) do
+			if names[k] then
+				out.Stats.Played[k] = int(v, 0, BIG, 0)
+			end
+		end
+	end
+	for _, field in ipairs({ "Endings", "Ach" }) do
+		if type(t[field]) == "table" then
+			for k, v in pairs(t[field]) do
+				if v == true and (field == "Endings" and names[k] or field == "Ach" and achById[k]) then
+					out[field][k] = true
+				end
+			end
+		end
+	end
 	return out
 end
 

@@ -147,6 +147,10 @@ function ProgressScreen.Event(t)
 		msg = "MISSION DONE: " .. tostring(t.Text) .. "  +" .. tostring(t.Coins) .. " COINS"
 	elseif t.Kind == "Gift" then
 		msg = "LOGIN GIFT (DAY " .. tostring(t.Step) .. "): +" .. tostring(t.Coins) .. " COINS"
+	elseif t.Kind == "Achievement" then
+		msg = "ACHIEVEMENT: " .. tostring(t.Name)
+	elseif t.Kind == "Ending" and t.First then
+		msg = "NEW ENDING IN YOUR PROFILE: " .. tostring(t.Fighter)
 	elseif t.Kind == "Mastery" then
 		msg = tostring(t.Fighter) .. " MASTERY " .. tostring(t.Level) .. (t.Coins and ("  +" .. t.Coins .. " COINS") or "")
 	end

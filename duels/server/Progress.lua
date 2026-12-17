@@ -8,17 +8,23 @@
 	  Progress.Join(player)                         new day / week: fresh missions, a login gift
 	  Progress.Match(player, { Won, Cpu, Fighter, Rate })   after each finished match
 	  Progress.Hit(player, info, combo, model)      a hit that did damage (not blocked)
-	  Progress.Arcade(player)   Progress.Tutorial(player)
+	  Progress.Arcade(player, fighterName)          an ARCADE clear: XP, and that fighter's ending for the gallery
+	  Progress.Tutorial(player)
 	  Progress.Reroll(player, i)                    swap daily mission i (not finished) for another, free once a day
+	  Progress.Achievements(player)                 award whatever has been earned (after every change above);
+	                                                a Roblox badge too when DuelConfig.Achievements[i].Badge > 0
+	The PROFILE card's numbers (Prog.Stats: fighters played, best combo, win streak) are kept here too.
 	To the client: the profile's Prog (Net "Profile"), and Net "Progress" { Kind = "Match" | "Level" |
-	"Mission" | "Gift" | "Mastery", ... } for the toasts and the results screen.
+	"Mission" | "Gift" | "Mastery" | "Ending" | "Achievement", ... } for the toasts and the results screen.
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
 
-local Progress = { Now = os.time }
+local BadgeService = game:GetService("BadgeService")
+
+local Progress = { Now = os.time, Awarded = {} } -- Awarded: badge awards asked for (tests read it)
 local P = DuelConfig.Progression
 local net
 
@@ -114,9 +120,53 @@ local function refresh(player, g)
 	return fresh
 end
 
+-- ACHIEVEMENTS: everything earned so far (cheap: a dozen comparisons). Returns how many were new.
+local function award(player, a)
+	table.insert(Progress.Awarded, { player.UserId, a.Badge })
+	task.spawn(function()
+		local ok, err = pcall(function()
+			BadgeService:AwardBadge(player.UserId, a.Badge)
+		end)
+		if not ok then
+			warn("[Duels] badge " .. a.Id .. " was not awarded: " .. tostring(err))
+		end
+	end)
+end
+
+local function achievements(player, g)
+	local d = Profile.Get(player)
+	if not d then
+		return 0
+	end
+	g.Ach = g.Ach or {}
+	local new = 0
+	for _, a in ipairs(DuelConfig.Achievements) do
+		if not g.Ach[a.Id] and Progression.AchValue(a.Stat, g, d.Wins, d.TutorialDone == true) >= a.Goal then
+			g.Ach[a.Id] = true
+			new += 1
+			send(player, { Kind = "Achievement", Id = a.Id, Name = a.Name, Text = a.Text })
+			if (tonumber(a.Badge) or 0) > 0 then
+				award(player, a)
+			end
+		end
+	end
+	return new
+end
+
+function Progress.Achievements(player)
+	local g = prog(player)
+	if g and achievements(player, g) > 0 then
+		Profile.Changed(player)
+	end
+end
+
 function Progress.Join(player)
 	local g = prog(player)
-	if g and refresh(player, g) then
+	if not g then
+		return
+	end
+	local fresh = refresh(player, g)
+	if achievements(player, g) > 0 or fresh then -- (catches up on anything earned before achievements existed)
 		Profile.Changed(player)
 	end
 end
@@ -179,6 +229,14 @@ function Progress.Match(player, r)
 	if f then
 		count(player, g, "Fighters", 1, f)
 	end
+	-- the PROFILE card: who you play most, the win streak
+	local st = g.Stats
+	if out.Fighter then -- (set above only for a real roster name)
+		st.Played[f] = (st.Played[f] or 0) + 1
+	end
+	st.Streak = r.Won and st.Streak + 1 or 0
+	st.BestStreak = math.max(st.BestStreak, st.Streak)
+	achievements(player, g)
 	send(player, out)
 	Profile.Changed(player)
 	return out
@@ -191,6 +249,12 @@ function Progress.Hit(player, info, combo, model)
 		return
 	end
 	count(player, g, "Hits", 1)
+	if type(combo) == "number" and combo > g.Stats.BestCombo then
+		g.Stats.BestCombo = math.floor(combo)
+		if achievements(player, g) > 0 then
+			Profile.Changed(player)
+		end
+	end
 	if combo == 5 then
 		count(player, g, "Combo5", 1)
 	end
@@ -206,13 +270,23 @@ function Progress.Hit(player, info, combo, model)
 	Profile.Dirty(player) -- a finished mission already sent itself through Profile.Grant
 end
 
-function Progress.Arcade(player)
+function Progress.Arcade(player, fighter)
 	local g = prog(player)
 	if not g then
 		return
 	end
 	addXp(player, g, P.Xp.ArcadeClear)
 	count(player, g, "ArcadeClears", 1)
+	local known = false
+	for _, r in ipairs(DuelConfig.Roster) do
+		known = known or r.Name == fighter
+	end
+	if known then
+		local first = not g.Endings[fighter]
+		g.Endings[fighter] = true
+		send(player, { Kind = "Ending", Fighter = fighter, First = first })
+	end
+	achievements(player, g)
 	Profile.Changed(player)
 end
 
@@ -220,6 +294,7 @@ function Progress.Tutorial(player)
 	local g = prog(player)
 	if g then
 		addXp(player, g, P.Xp.Tutorial)
+		achievements(player, g)
 		Profile.Changed(player)
 	end
 end

@@ -27,6 +27,7 @@ MainMenu.Options = {
 	{ Id = "Train", Label = "TRAINING", Icon = "Train" },
 	{ Id = "Tutorial", Label = "TUTORIAL", Icon = "Star" },
 	{ Id = "Progress", Label = "PROGRESS", Icon = "Medal" },
+	{ Id = "Profile", Label = "PROFILE", Icon = "Star" },
 	{ Id = "Shop", Label = "SHOP", Icon = "Coin" },
 	{ Id = "Settings", Label = "SETTINGS", Icon = "Gear" },
 	{ Id = "Credits", Label = "CREDITS", Icon = "Credits" },

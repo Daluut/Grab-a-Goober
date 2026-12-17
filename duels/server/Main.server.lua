@@ -403,7 +403,7 @@ MatchManager.Init(Net, {
 					if won and a.Stage >= #a.Ladder then
 						setArcade(o, a.Stage, #a.Ladder, "clear")
 						Profile.Reward(o, "Arcade")
-						Progress.Arcade(o)
+						Progress.Arcade(o, f and f.Name)
 					else
 						setArcade(o, a.Stage, #a.Ladder, won and "won" or "lost")
 					end

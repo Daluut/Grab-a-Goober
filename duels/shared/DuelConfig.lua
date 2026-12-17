@@ -566,4 +566,23 @@ DuelConfig.Security = {
 
 DuelConfig.LandTime = 0.1 -- how long the landing squat holds (DuelSheet's "land" animation)
 
+-- ACHIEVEMENTS (PROFILE). Earned in the game from the saved numbers; Badge is the Roblox badge to award as
+-- well (0 = not created yet: the achievement still counts in game, no badge is given). Stat:
+--   Wins (all match wins)  BestCombo  BestStreak (real matches won in a row)  Endings (arcade endings seen)
+--   Played (different fighters used in real matches)  Mastered (highest mastery level)  Level  Tutorial (0 / 1)
+DuelConfig.Achievements = {
+	{ Id = "FirstWin", Name = "FIRST LIGHT", Text = "Win a match", Stat = "Wins", Goal = 1, Badge = 0 },
+	{ Id = "Wins10", Name = "TEN LANTERNS", Text = "Win 10 matches", Stat = "Wins", Goal = 10, Badge = 0 },
+	{ Id = "Wins50", Name = "FIFTY LANTERNS", Text = "Win 50 matches", Stat = "Wins", Goal = 50, Badge = 0 },
+	{ Id = "Combo10", Name = "TEN-HIT STRING", Text = "Land a 10-hit combo", Stat = "BestCombo", Goal = 10, Badge = 0 },
+	{ Id = "Streak5", Name = "ON A ROLL", Text = "Win 5 matches in a row", Stat = "BestStreak", Goal = 5, Badge = 0 },
+	{ Id = "Arcade1", Name = "FIRST ENDING", Text = "Clear ARCADE once", Stat = "Endings", Goal = 1, Badge = 0 },
+	{ Id = "ArcadeAll", Name = "EVERY STORY TOLD", Text = "See every fighter's ending", Stat = "Endings", Goal = #DuelConfig.Roster, Badge = 0 },
+	{ Id = "Played", Name = "WELL TRAVELLED", Text = "Play a match with every fighter", Stat = "Played", Goal = #DuelConfig.Roster, Badge = 0 },
+	{ Id = "Master", Name = "TRUE MASTER", Text = "Reach mastery " .. DuelConfig.Progression.Mastery.Max .. " with a fighter", Stat = "Mastered", Goal = DuelConfig.Progression.Mastery.Max, Badge = 0 },
+	{ Id = "Level10", Name = "RISING FLAME", Text = "Reach level 10", Stat = "Level", Goal = 10, Badge = 0 },
+	{ Id = "Level50", Name = "ETERNAL FLAME", Text = "Reach level 50", Stat = "Level", Goal = 50, Badge = 0 },
+	{ Id = "Student", Name = "GOOD STUDENT", Text = "Finish the TUTORIAL", Stat = "Tutorial", Goal = 1, Badge = 0 },
+}
+
 return DuelConfig
