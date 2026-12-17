@@ -337,9 +337,8 @@ DuelConfig.Sfx = { Hover = 0, Move = 0, Select = 0, Confirm = 0, Locked = 0, Wip
 	HitLight = 0, HitHeavy = 0, Block = 0, Swing = 0, Step = 0, Dash = 0, Jump = 0, Land = 0, Shot = 0, Ult = 0, Ko = 0, Round = 0, Fight = 0 }
 -- SHOP: coins are earned in matches (saved per player, ServerScriptService.Duels.Profile) and spent on
 -- cosmetics everyone sees: a BANNER (your colour on the versus and results screens) or a TITLE (a line under
--- your name there). VIP is a game pass: VipPassId 0 = not set up yet, so it is shown as unavailable.
+-- your name there). Robux products are in DuelConfig.Products below.
 DuelConfig.Shop = {
-	VipPassId = 0,
 	VipBonus = 1.5, -- VIP: coins from matches x1.5
 	StartCoins = 50,
 	Rewards = { Win = 60, Loss = 15, Cpu = { Easy = 20, Normal = 35, Hard = 55 }, CpuLoss = 5, Tutorial = 100, Arcade = 300 },
@@ -355,8 +354,43 @@ DuelConfig.Shop = {
 		{ Id = "TitleStorm", Kind = "Title", Name = "EYE OF THE STORM", Price = 250 },
 		{ Id = "TitleUnbroken", Kind = "Title", Name = "THE UNBROKEN", Price = 350 },
 		{ Id = "TitleLast", Kind = "Title", Name = "LAST LANTERN", Price = 600 },
+		-- not for coins: Source says where they come from (shown in the shop once owned)
+		{ Id = "TitleVip", Kind = "Title", Name = "VIP", Source = "VIP pass" },
+		{ Id = "BannerVip", Kind = "Banner", Name = "VIP BANNER", Color = rgb(246, 196, 72), Source = "VIP pass" },
+		{ Id = "TitleFounder", Kind = "Title", Name = "FOUNDER", Source = "Founder Pack" },
+		{ Id = "BannerFounder", Kind = "Banner", Name = "FOUNDER BANNER", Color = rgb(214, 52, 64), Source = "Founder Pack" },
 	},
 }
+
+-- ROBUX PRODUCTS (master plan Phase 10). Every Id is 0 until you create it on the Creator Hub (Monetization >
+-- Passes / Developer Products) and paste its id here. A product whose Id is 0 is HIDDEN: no button, no
+-- "coming soon". Prices are never written here: the shop reads each player's live price from Roblox.
+-- The server grants everything (ServerScriptService.Duels.Purchases: one ProcessReceipt, never twice).
+-- No paid random items, ever. Nothing sold changes damage, health, speed, meter or matchmaking.
+DuelConfig.Products = {
+	Passes = {
+		{ Key = "Vip", Id = 0, Name = "VIP", Lines = { "+50% COINS FROM EVERY MATCH", "VIP TITLE AND BANNER" }, Grants = { "TitleVip", "BannerVip" } },
+		{ Key = "FighterPass", Id = 0, Name = "FIGHTER PASS", Lines = { "EVERY FUTURE FIGHTER", "ON RELEASE DAY", "(ALL 17 FIGHTERS STAY FREE)" } },
+		-- RetireAt: os.time() after which it is no longer sold (owners keep it). 0 = no date set: not sold
+		{ Key = "Founder", Id = 0, Name = "FOUNDER PACK", RetireAt = 0, Lines = { "FOUNDER TITLE AND BANNER" }, Grants = { "TitleFounder", "BannerFounder" } },
+	},
+	Coins = {
+		{ Key = "Coins500", Id = 0, Coins = 500 },
+		{ Key = "Coins1400", Id = 0, Coins = 1400 },
+		{ Key = "Coins3200", Id = 0, Coins = 3200 },
+		{ Key = "Coins7000", Id = 0, Coins = 7000 },
+	},
+}
+-- is a pass on sale right now? (an id, and for a retiring one a date in the future)
+function DuelConfig.PassOnSale(pass, now)
+	if (tonumber(pass.Id) or 0) <= 0 then
+		return false
+	end
+	if pass.RetireAt ~= nil then
+		return (tonumber(pass.RetireAt) or 0) > (now or os.time())
+	end
+	return true
+end
 DuelConfig.ShopById = {}
 for _, it in ipairs(DuelConfig.Shop.Items) do
 	DuelConfig.ShopById[it.Id] = it

@@ -1300,8 +1300,13 @@ end
 
 -- Marketplace
 local MPS = service("MarketplaceService")
-function methods:UserOwnsGamePassAsync()
-	return false
+-- tests: SHARED.OWNS["userId:passId"] = true owns a pass; SHARED.PASS_FAIL = n makes the next n checks error
+function methods:UserOwnsGamePassAsync(uid, id)
+	if (SHARED.PASS_FAIL or 0) > 0 then
+		SHARED.PASS_FAIL -= 1
+		error("HTTP 500 (mock)")
+	end
+	return (SHARED.OWNS or {})[tostring(uid) .. ":" .. tostring(id)] == true
 end
 function methods:PlayerOwnsAsset()
 	return false
@@ -1788,9 +1793,8 @@ DuelConfig.Sfx = { Hover = 0, Move = 0, Select = 0, Confirm = 0, Locked = 0, Wip
 	HitLight = 0, HitHeavy = 0, Block = 0, Swing = 0, Step = 0, Dash = 0, Jump = 0, Land = 0, Shot = 0, Ult = 0, Ko = 0, Round = 0, Fight = 0 }
 -- SHOP: coins are earned in matches (saved per player, ServerScriptService.Duels.Profile) and spent on
 -- cosmetics everyone sees: a BANNER (your colour on the versus and results screens) or a TITLE (a line under
--- your name there). VIP is a game pass: VipPassId 0 = not set up yet, so it is shown as unavailable.
+-- your name there). Robux products are in DuelConfig.Products below.
 DuelConfig.Shop = {
-	VipPassId = 0,
 	VipBonus = 1.5, -- VIP: coins from matches x1.5
 	StartCoins = 50,
 	Rewards = { Win = 60, Loss = 15, Cpu = { Easy = 20, Normal = 35, Hard = 55 }, CpuLoss = 5, Tutorial = 100, Arcade = 300 },
@@ -1806,8 +1810,43 @@ DuelConfig.Shop = {
 		{ Id = "TitleStorm", Kind = "Title", Name = "EYE OF THE STORM", Price = 250 },
 		{ Id = "TitleUnbroken", Kind = "Title", Name = "THE UNBROKEN", Price = 350 },
 		{ Id = "TitleLast", Kind = "Title", Name = "LAST LANTERN", Price = 600 },
+		-- not for coins: Source says where they come from (shown in the shop once owned)
+		{ Id = "TitleVip", Kind = "Title", Name = "VIP", Source = "VIP pass" },
+		{ Id = "BannerVip", Kind = "Banner", Name = "VIP BANNER", Color = rgb(246, 196, 72), Source = "VIP pass" },
+		{ Id = "TitleFounder", Kind = "Title", Name = "FOUNDER", Source = "Founder Pack" },
+		{ Id = "BannerFounder", Kind = "Banner", Name = "FOUNDER BANNER", Color = rgb(214, 52, 64), Source = "Founder Pack" },
 	},
 }
+
+-- ROBUX PRODUCTS (master plan Phase 10). Every Id is 0 until you create it on the Creator Hub (Monetization >
+-- Passes / Developer Products) and paste its id here. A product whose Id is 0 is HIDDEN: no button, no
+-- "coming soon". Prices are never written here: the shop reads each player's live price from Roblox.
+-- The server grants everything (ServerScriptService.Duels.Purchases: one ProcessReceipt, never twice).
+-- No paid random items, ever. Nothing sold changes damage, health, speed, meter or matchmaking.
+DuelConfig.Products = {
+	Passes = {
+		{ Key = "Vip", Id = 0, Name = "VIP", Lines = { "+50% COINS FROM EVERY MATCH", "VIP TITLE AND BANNER" }, Grants = { "TitleVip", "BannerVip" } },
+		{ Key = "FighterPass", Id = 0, Name = "FIGHTER PASS", Lines = { "EVERY FUTURE FIGHTER", "ON RELEASE DAY", "(ALL 17 FIGHTERS STAY FREE)" } },
+		-- RetireAt: os.time() after which it is no longer sold (owners keep it). 0 = no date set: not sold
+		{ Key = "Founder", Id = 0, Name = "FOUNDER PACK", RetireAt = 0, Lines = { "FOUNDER TITLE AND BANNER" }, Grants = { "TitleFounder", "BannerFounder" } },
+	},
+	Coins = {
+		{ Key = "Coins500", Id = 0, Coins = 500 },
+		{ Key = "Coins1400", Id = 0, Coins = 1400 },
+		{ Key = "Coins3200", Id = 0, Coins = 3200 },
+		{ Key = "Coins7000", Id = 0, Coins = 7000 },
+	},
+}
+-- is a pass on sale right now? (an id, and for a retiring one a date in the future)
+function DuelConfig.PassOnSale(pass, now)
+	if (tonumber(pass.Id) or 0) <= 0 then
+		return false
+	end
+	if pass.RetireAt ~= nil then
+		return (tonumber(pass.RetireAt) or 0) > (now or os.time())
+	end
+	return true
+end
 DuelConfig.ShopById = {}
 for _, it in ipairs(DuelConfig.Shop.Items) do
 	DuelConfig.ShopById[it.Id] = it
@@ -3764,6 +3803,7 @@ local Settings = require(script.Parent:WaitForChild("Settings"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
 local Security = require(script.Parent:WaitForChild("Security"))
 local MatchManager = require(script.Parent:WaitForChild("MatchManager"))
+local Purchases = require(script.Parent:WaitForChild("Purchases"))
 local V = Security.Validate
 
 Players.CharacterAutoLoads = false
@@ -3784,6 +3824,13 @@ Net.Parent = RS.Duels
 
 Settings.Init(Net)
 Profile.Init(Net)
+Purchases.Init()
+-- load the profile, then ask Roblox which passes they own (a failed check keeps what the profile says)
+local function join(player)
+	if Profile.Load(player) and player.Parent then
+		Purchases.CheckPasses(player)
+	end
+end
 
 local lastPick = {}
 local arcade = {} -- player -> { Fighter, Ladder = { fighter ids }, Stage }
@@ -4114,7 +4161,7 @@ Players.PlayerAdded:Connect(function(player)
 	player:SetAttribute("Slot", 0)
 	player:SetAttribute("MatchId", 0)
 	task.spawn(Settings.Load, player)
-	task.spawn(Profile.Load, player)
+	task.spawn(join, player)
 end)
 Players.PlayerRemoving:Connect(function(player)
 	leave(player)
@@ -4127,7 +4174,7 @@ for _, p in ipairs(Players:GetPlayers()) do
 	p:SetAttribute("Slot", 0)
 	p:SetAttribute("MatchId", 0)
 	task.spawn(Settings.Load, p)
-	task.spawn(Profile.Load, p)
+	task.spawn(join, p)
 end
 -- cosmetics changed in the shop: the body in the arena shows them too
 Profile.OnChanged = function(player)
@@ -4908,24 +4955,28 @@ return MM
 	SchemaVersion 2 (v1 = the old record without it; every field carries over unchanged).
 	REWARD FARMING: a match shorter than MinRewardSeconds pays nothing; the same real opponent again and again
 	on one server pays less each time (FarmFree matches a day at full rate, then -FarmStep each, down to FarmMin).
-	VIP: DuelConfig.Shop.VipPassId; 0 = not set up, so nobody is VIP and the shop shows it as unavailable.
+	PASSES and RECEIPTS (Duels.Purchases asks; this module keeps them): Passes = { key = true } is the last
+	known ownership (a failed check never takes a perk away); Receipts = { purchaseId = time } so a repeated
+	receipt never grants twice. SchemaVersion 3 adds both (older records load with them empty).
+	  Profile.SetPass(player, key, owns)   Profile.Receipt(player, purchaseId, apply) -> "granted" | "retry"
 ]]
-local MarketplaceService = game:GetService("MarketplaceService")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
 local SafeStore = require(script.Parent:WaitForChild("SafeStore"))
 
-local Profile = { SaveGap = 8, AutoSave = 60, Version = 2, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
+local Profile = { SaveGap = 8, AutoSave = 60, Version = 3, MaxReceipts = 200, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
 local SHOP = DuelConfig.Shop
 local net
 local data, dirty, lastWrite, loaded, farm = {}, {}, {}, {}, {}
 
--- v1 records had no SchemaVersion; every field is kept as it was
+-- v1 records had no SchemaVersion; every field is kept as it was. v3 adds Passes and Receipts (empty).
 local function migrate(t)
 	local v = tonumber(t.SchemaVersion) or 1
-	if v < 2 then
-		t.SchemaVersion = 2
+	if v < 3 then
+		t.Passes = type(t.Passes) == "table" and t.Passes or {}
+		t.Receipts = type(t.Receipts) == "table" and t.Receipts or {}
+		t.SchemaVersion = 3
 	end
 	return t
 end
@@ -4946,7 +4997,30 @@ function Profile.Clean(t)
 		Equipped = {},
 		TutorialDone = t.TutorialDone == true,
 		Log = {},
+		Passes = {},
+		Receipts = {},
 	}
+	if type(t.Passes) == "table" then
+		for _, pass in ipairs(DuelConfig.Products.Passes) do
+			if t.Passes[pass.Key] == true then
+				out.Passes[pass.Key] = true
+			end
+		end
+	end
+	if type(t.Receipts) == "table" then
+		local list = {}
+		for id, at in pairs(t.Receipts) do
+			if type(id) == "string" and #id <= 64 and type(at) == "number" then
+				table.insert(list, { id, at })
+			end
+		end
+		table.sort(list, function(a, b)
+			return a[2] > b[2]
+		end)
+		for i = 1, math.min(#list, Profile.MaxReceipts) do
+			out.Receipts[list[i][1]] = list[i][2]
+		end
+	end
 	if type(t.Log) == "table" then
 		for i = math.max(1, #t.Log - 24), #t.Log do
 			local e = t.Log[i]
@@ -4982,9 +5056,10 @@ local function publish(player)
 	player:SetAttribute("Coins", d.Coins)
 	player:SetAttribute("Banner", d.Equipped.Banner or "")
 	player:SetAttribute("Title", d.Equipped.Title or "")
-	player:SetAttribute("Vip", d.Vip == true)
+	d.Vip = d.Passes.Vip == true
+	player:SetAttribute("Vip", d.Vip)
 	player:SetAttribute("DataLoaded", loaded[player] == true)
-	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, TutorialDone = d.TutorialDone, DataLoaded = loaded[player] == true })
+	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, Passes = d.Passes, TutorialDone = d.TutorialDone, DataLoaded = loaded[player] == true })
 	if Profile.OnChanged then
 		Profile.OnChanged(player)
 	end
@@ -4997,7 +5072,7 @@ local function write(player, release)
 		return false -- never write a profile that did not load: the real one stays safe
 	end
 	lastWrite[player] = os.clock()
-	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, Log = d.Log }
+	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, Log = d.Log, Passes = d.Passes, Receipts = d.Receipts }
 	if release then
 		-- the last save of this session: nothing after it may write (a queued save would take the lock back)
 		loaded[player] = nil
@@ -5019,22 +5094,62 @@ local function changed(player)
 	end
 end
 
-function Profile.CheckVip(player)
+-- a pass check answered (Duels.Purchases): owning it turns its perks on and grants its items for good
+function Profile.SetPass(player, key, owns)
 	local d = data[player]
 	if not d then
-		return false
+		return
 	end
-	local id = tonumber(SHOP.VipPassId) or 0
-	local vip = false
-	if id > 0 then
-		local ok, owns = pcall(function()
-			return MarketplaceService:UserOwnsGamePassAsync(player.UserId, id)
-		end)
-		vip = ok and owns == true
+	local pass
+	for _, p in ipairs(DuelConfig.Products.Passes) do
+		if p.Key == key then
+			pass = p
+		end
 	end
-	d.Vip = vip
+	if not pass then
+		return
+	end
+	if owns then
+		d.Passes[key] = true
+		for _, id in ipairs(pass.Grants or {}) do
+			if DuelConfig.ShopById[id] then
+				d.Owned[id] = true -- kept even if the pass is ever lost: never take back what players have
+			end
+		end
+	else
+		d.Passes[key] = nil
+	end
+	changed(player)
+end
+
+-- a Robux receipt: apply(d) grants it; the grant and the receipt id are saved TOGETHER before "granted".
+-- Already seen -> "granted" again without granting. Not loaded, or the save failed -> "retry" (rolled back:
+-- Roblox sends the receipt again later, so it is never lost and never doubled).
+function Profile.Receipt(player, purchaseId, apply)
+	local d = data[player]
+	if type(purchaseId) ~= "string" or purchaseId == "" then
+		return "retry"
+	end
+	if not d or not loaded[player] then
+		return "retry"
+	end
+	if d.Receipts[purchaseId] then
+		return "granted"
+	end
+	local before = { Coins = d.Coins, Owned = table.clone(d.Owned), Log = table.clone(d.Log) }
+	local ok = pcall(apply, d)
+	if ok then
+		d.Receipts[purchaseId] = os.time()
+		ok = write(player) == true
+	end
+	if not ok then
+		d.Coins, d.Owned, d.Log = before.Coins, before.Owned, before.Log
+		d.Receipts[purchaseId] = nil
+		publish(player)
+		return "retry"
+	end
 	publish(player)
-	return vip
+	return "granted"
 end
 
 function Profile.Load(player)
@@ -5051,7 +5166,7 @@ function Profile.Load(player)
 		warn("[Duels] profile for " .. player.UserId .. " did not load: playing on a blank profile that will NOT be saved")
 		net:FireClient(player, "DataWarning", "DATA NOT LOADED: PROGRESS WILL NOT SAVE THIS SESSION")
 	end
-	Profile.CheckVip(player)
+	publish(player)
 	return data[player]
 end
 
@@ -5154,8 +5269,8 @@ end
 function Profile.Buy(player, id)
 	local d = data[player]
 	local it = DuelConfig.ShopById[id]
-	if not (d and it) or not loaded[player] or d.Owned[id] or d.Coins < it.Price then
-		return false -- purchases are off while the profile is not loaded
+	if not (d and it) or not it.Price or not loaded[player] or d.Owned[id] or d.Coins < it.Price then
+		return false -- purchases are off while the profile is not loaded; Source items are not for coins
 	end
 	if not Profile.Grant(player, -it.Price, "buy:" .. id) then
 		return false
@@ -5211,11 +5326,6 @@ function Profile.Init(remote)
 			task.wait(0.1)
 		end
 	end)
-	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, bought)
-		if bought and passId == SHOP.VipPassId then
-			Profile.CheckVip(player)
-		end
-	end)
 end
 
 function Profile.Leave(player)
@@ -5226,6 +5336,118 @@ function Profile.Leave(player)
 end
 
 return Profile
+]==],
+["Purchases"] = [==[--[[
+	PURCHASES  (ServerScriptService.Duels.Purchases)   every Robux grant, on the server only
+	Products and passes are in DuelConfig.Products; an Id of 0 is not set up (never prompted, never shown).
+	  ProcessReceipt   the game's ONE MarketplaceService.ProcessReceipt. A coin pack is granted through
+	                   Profile.Receipt, which saves the coins together with the receipt's PurchaseId and only
+	                   then answers PurchaseGranted. A receipt seen before is answered PurchaseGranted again
+	                   without granting. Player gone, profile not loaded, unknown product or a failed save:
+	                   NotProcessedYet (Roblox sends the receipt again later, nothing is lost or doubled).
+	  Passes           checked on join with retries (Retries, Backoff); granted at once when Roblox reports a
+	                   finished pass purchase.
+	                   A check that keeps failing changes nothing: the last known ownership (saved in the
+	                   profile) stays, so a Roblox outage never takes a perk away.
+	Prices are never stored or shown from here: the shop asks MarketplaceService for each player's live price.
+	There are no paid random items. If any are ever added they must use PolicyService and show exact odds.
+
+	Purchases.Init()   Purchases.CheckPasses(player)   Purchases.ProcessReceipt(receipt) -> decision
+	Purchases.ProductOf(productId) -> coin pack entry | nil
+]]
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Profile = require(script.Parent:WaitForChild("Profile"))
+
+local Purchases = { Retries = 3, Backoff = 2 }
+local PRODUCTS = DuelConfig.Products
+
+function Purchases.ProductOf(productId)
+	if type(productId) ~= "number" or productId <= 0 then
+		return nil
+	end
+	for _, c in ipairs(PRODUCTS.Coins) do
+		if c.Id == productId then
+			return c
+		end
+	end
+	return nil
+end
+
+function Purchases.ProcessReceipt(receipt)
+	local NOT_YET = Enum.ProductPurchaseDecision.NotProcessedYet
+	if type(receipt) ~= "table" then
+		return NOT_YET
+	end
+	local player = Players:GetPlayerByUserId(receipt.PlayerId)
+	if not player then
+		return NOT_YET -- left mid-purchase: granted on their next visit
+	end
+	local pack = Purchases.ProductOf(receipt.ProductId)
+	if not pack then
+		warn("[Duels] receipt for unknown product " .. tostring(receipt.ProductId) .. ": kept for later")
+		return NOT_YET
+	end
+	local res = Profile.Receipt(player, tostring(receipt.PurchaseId), function()
+		assert(Profile.Grant(player, pack.Coins, "robux:" .. pack.Key))
+	end)
+	if res == "granted" then
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+	return NOT_YET
+end
+
+local function owns(player, id)
+	local wait = Purchases.Backoff
+	for attempt = 1, Purchases.Retries do
+		local ok, res = pcall(function()
+			return MarketplaceService:UserOwnsGamePassAsync(player.UserId, id)
+		end)
+		if ok then
+			return true, res == true
+		end
+		if attempt < Purchases.Retries then
+			task.wait(wait)
+			wait *= 2
+		end
+	end
+	return false
+end
+
+-- every pass with an id: ask Roblox (with retries); a definite answer updates the profile, a failure does not
+function Purchases.CheckPasses(player, onlyId)
+	for _, pass in ipairs(PRODUCTS.Passes) do
+		local id = tonumber(pass.Id) or 0
+		if id > 0 and (not onlyId or onlyId == id) and player.Parent then
+			local ok, has = owns(player, id)
+			if ok and player.Parent then
+				Profile.SetPass(player, pass.Key, has)
+			elseif not ok then
+				warn("[Duels] could not check pass " .. pass.Key .. " for " .. player.UserId .. ": keeping what the profile says")
+			end
+		end
+	end
+end
+
+function Purchases.Init()
+	MarketplaceService.ProcessReceipt = Purchases.ProcessReceipt
+	-- bought: Roblox's own server-side event says so, so grant now (an ownership check right after a purchase
+	-- can still answer from an old cache)
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, bought)
+		if not bought then
+			return
+		end
+		for _, pass in ipairs(PRODUCTS.Passes) do
+			if (tonumber(pass.Id) or 0) > 0 and pass.Id == passId then
+				Profile.SetPass(player, pass.Key, true)
+			end
+		end
+	end)
+end
+
+return Purchases
 ]==],
 ["Rig"] = [==[--[[
 	RIG  (ServerScriptService.Duels.Rig)
@@ -11702,10 +11924,14 @@ return SettingsScreen
 ["ShopScreen"] = [==[--[[
 	SHOP SCREEN  (StarterPlayerScripts.Duels.ShopScreen)   - ShopController
 	Coins (earned in matches, saved on the server) buy BANNERS (your colour on the versus and results screens)
-	and TITLES (a line under your name there). Each card: BUY <price> / EQUIP / EQUIPPED (press again to take it
-	off). VIP (a game pass: +50% coins from matches) shows as unavailable while DuelConfig.Shop.VipPassId is 0.
+	and TITLES (a line under your name there). Each card: BUY <price> (press again to CONFIRM) / EQUIP /
+	EQUIPPED (press again to take it off). Items that are not for coins show where they come from, once owned.
+	ROBUX (DuelConfig.Products): a COINS tab and a PASSES tab appear only when at least one product in them has
+	an id; a product with Id 0 is never shown. Robux prices are read live from Roblox for this player (never
+	written in the game) and buying uses Roblox's own prompt; the server grants (Duels.Purchases).
 	The server decides everything (Net "Buy" / "Equip"); the screen redraws from Net "Profile".
 	ShopScreen.Build(router, stage, net) -> screen object    ShopScreen.Apply(profile)    ShopScreen.Data
+	ShopScreen.Tabs() -> the tab keys shown now
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
@@ -11730,29 +11956,117 @@ local function button(parent, name, label, props, color)
 	return b
 end
 
+local PRODUCTS = DuelConfig.Products
+local prices = {} -- [id] = robux, read live from Roblox (nil while asking or when it failed)
+local asked = {}
+
+-- the live price of a product or pass, for this player (asks once; the screen redraws when it arrives)
+local function price(id, kind)
+	if prices[id] == nil and not asked[id] then
+		asked[id] = true
+		task.spawn(function()
+			local ok, info = pcall(function()
+				return MarketplaceService:GetProductInfo(id, kind == "pass" and Enum.InfoType.GamePass or Enum.InfoType.Product)
+			end)
+			if ok and type(info) == "table" and type(info.PriceInRobux) == "number" then
+				prices[id] = info.PriceInRobux
+			else
+				asked[id] = nil -- ask again next time the screen opens
+			end
+			if ui.Coins then
+				ShopScreen.Refresh()
+			end
+		end)
+	end
+	return prices[id]
+end
+
+local function coinPacks()
+	local out = {}
+	for _, c in ipairs(PRODUCTS.Coins) do
+		if (tonumber(c.Id) or 0) > 0 then
+			table.insert(out, { Product = "coins", Pack = c })
+		end
+	end
+	return out
+end
+
+local function passes()
+	local d = ShopScreen.Data
+	local out = {}
+	for _, p in ipairs(PRODUCTS.Passes) do
+		local owned = d and d.Passes and d.Passes[p.Key]
+		if (tonumber(p.Id) or 0) > 0 and (owned or DuelConfig.PassOnSale(p)) then
+			table.insert(out, { Product = "pass", Pass = p })
+		end
+	end
+	return out
+end
+
+-- the tabs: cosmetics always; COINS and PASSES only when something in them is set up
+function ShopScreen.Tabs()
+	local t = { "Banner", "Title" }
+	if #coinPacks() > 0 then
+		table.insert(t, "Coins")
+	end
+	if #passes() > 0 then
+		table.insert(t, "Passes")
+	end
+	return t
+end
+
+local TAB_LABEL = { Banner = "BANNERS", Title = "TITLES", Coins = "COINS", Passes = "PASSES" }
+
 local function refresh()
 	local d = ShopScreen.Data
 	ui.Coins.Text = d and tostring(d.Coins) or "..."
 	ui.Record.Text = d and ("WINS " .. d.Wins .. "   LOSSES " .. d.Losses) or ""
-	for kind, tab in pairs(ui.Tabs) do
-		tab.BackgroundColor3 = kind == ShopScreen.Tab and C.Red or C.Coal
+	local tabs = ShopScreen.Tabs()
+	local shown = {}
+	for i, key in ipairs(tabs) do
+		shown[key] = true
+		local b = ui.Tabs[key]
+		b.Visible = true
+		b.Position = UDim2.fromScale(0.04 + (i - 1) * 0.17, 0.16)
+		b.BackgroundColor3 = key == ShopScreen.Tab and C.Red or C.Coal
 	end
-	local items = {}
-	for _, it in ipairs(SHOP.Items) do
-		if it.Kind == ShopScreen.Tab then
-			table.insert(items, it)
+	for key, b in pairs(ui.Tabs) do
+		if not shown[key] then
+			b.Visible = false
+		end
+	end
+	if not shown[ShopScreen.Tab] then
+		ShopScreen.Tab = "Banner"
+	end
+	local entries = {}
+	if ShopScreen.Tab == "Coins" then
+		entries = coinPacks()
+	elseif ShopScreen.Tab == "Passes" then
+		entries = passes()
+	else
+		for _, it in ipairs(SHOP.Items) do
+			-- coin items always; items that come from elsewhere only once you have them
+			if it.Kind == ShopScreen.Tab and (it.Price or (d and d.Owned[it.Id])) then
+				table.insert(entries, { Item = it })
+			end
 		end
 	end
 	for i, card in ipairs(ui.Cards) do
-		local it = items[i]
-		card.Frame.Visible = it ~= nil
-		card.Item = it
-		if it then
+		local e = entries[i]
+		card.Frame.Visible = e ~= nil
+		card.Entry = e
+		if card.Item ~= (e and (e.Item or e.Pack or e.Pass)) then
+			card.Confirm = nil
+		end
+		card.Item = e and (e.Item or e.Pack or e.Pass)
+		if e and e.Item then
+			local it = e.Item
 			card.Name.Text = it.Name
 			card.Swatch.Visible = it.Kind == "Banner"
 			card.Swatch.BackgroundColor3 = it.Color or C.Coal
 			card.TitleText.Visible = it.Kind == "Title"
 			card.TitleText.Text = it.Name
+			card.Source.Text = it.Price and "" or ("FROM: " .. string.upper(it.Source or ""))
 			local owned = d and d.Owned[it.Id]
 			local equipped = d and d.Equipped[it.Kind] == it.Id
 			local label, color
@@ -11760,30 +12074,37 @@ local function refresh()
 				label, color = "EQUIPPED", C.Gold
 			elseif owned then
 				label, color = "EQUIP", C.Navy
+			elseif card.Confirm and os.clock() < card.Confirm then
+				label, color = "CONFIRM " .. it.Price .. "?", C.Gold
 			else
 				label = "BUY " .. it.Price
 				color = (d and d.Coins >= it.Price) and C.Red or C.Coal
 			end
 			card.Btn.Label.Text = label
 			card.Btn.BackgroundColor3 = color
-			card.Btn.Label.TextColor3 = equipped and C.Ink or C.Paper
+			card.Btn.Label.TextColor3 = (equipped or (card.Confirm and not owned)) and C.Ink or C.Paper
+		elseif e then
+			local pack, pass = e.Pack, e.Pass
+			local owned = pass and d and d.Passes and d.Passes[pass.Key]
+			card.Swatch.Visible = false
+			card.TitleText.Visible = true
+			card.TitleText.Text = pack and ("+" .. pack.Coins .. " COINS") or pass.Name
+			card.Name.Text = pass and table.concat(pass.Lines or {}, " ") or "ADDED TO YOUR COINS"
+			card.Source.Text = ""
+			local r = price(pack and pack.Id or pass.Id, pass and "pass" or "product")
+			if owned then
+				card.Btn.Label.Text, card.Btn.BackgroundColor3 = "OWNED", C.Gold
+				card.Btn.Label.TextColor3 = C.Ink
+			else
+				card.Btn.Label.Text = r and ("R$ " .. r) or "..."
+				card.Btn.BackgroundColor3 = C.Red
+				card.Btn.Label.TextColor3 = C.Paper
+			end
 		end
 	end
-	local pass = tonumber(SHOP.VipPassId) or 0
-	if pass <= 0 then
-		ui.Vip.Label.Text = "COMING SOON"
-		ui.Vip.BackgroundColor3 = C.Coal
-		ui.Vip.AutoButtonColor = false
-		ui.Vip.Label.TextColor3 = C.Dim
-	elseif d and d.Vip then
-		ui.Vip.Label.Text = "VIP ACTIVE"
-		ui.Vip.BackgroundColor3 = C.Gold
-		ui.Vip.Label.TextColor3 = C.Ink
-	else
-		ui.Vip.Label.Text = "GET VIP"
-		ui.Vip.BackgroundColor3 = C.Red
-		ui.Vip.Label.TextColor3 = C.Paper
-	end
+end
+ShopScreen.Refresh = function()
+	refresh()
 end
 
 function ShopScreen.Apply(t)
@@ -11804,10 +12125,10 @@ function ShopScreen.Build(r, stage, remote)
 	Kit.icon(purse, "Coin", C.Gold, { Position = UDim2.fromScale(0.05, 0.15), Size = UDim2.fromScale(0.2, 0.7) })
 	ui.Coins = Kit.text(purse, { Name = "Coins", Text = "...", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.3, 0.18), Size = UDim2.fromScale(0.64, 0.64) })
 	ui.Record = Kit.text(box, { Name = "Record", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.72, 0.06), Size = UDim2.fromScale(0.24, 0.05) })
-	-- tabs
+	-- tabs (COINS / PASSES only show when something in them is set up)
 	ui.Tabs = {}
-	for i, kind in ipairs({ "Banner", "Title" }) do
-		local b = button(box, "Tab_" .. kind:upper(), kind:upper() .. "S", { Position = UDim2.fromScale(0.04 + (i - 1) * 0.17, 0.16), Size = UDim2.fromScale(0.15, 0.07) })
+	for i, kind in ipairs({ "Banner", "Title", "Coins", "Passes" }) do
+		local b = button(box, "Tab_" .. kind:upper(), TAB_LABEL[kind], { Position = UDim2.fromScale(0.04 + (i - 1) * 0.17, 0.16), Size = UDim2.fromScale(0.15, 0.07) })
 		b.Activated:Connect(function()
 			ShopScreen.Tab = kind
 			UISound.Play("Move")
@@ -11815,59 +12136,60 @@ function ShopScreen.Build(r, stage, remote)
 		end)
 		ui.Tabs[kind] = b
 	end
-	-- cards: 3 x 2
+	-- cards: 4 x 2
 	ui.Cards = {}
-	for i = 1, 6 do
-		local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
-		local f = Kit.make("Frame", { Name = "Card" .. i, BackgroundColor3 = C.Navy, Position = UDim2.fromScale(0.04 + col * 0.21, 0.27 + row * 0.33), Size = UDim2.fromScale(0.19, 0.3) }, box)
+	for i = 1, 8 do
+		local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
+		local f = Kit.make("Frame", { Name = "Card" .. i, BackgroundColor3 = C.Navy, Position = UDim2.fromScale(0.04 + col * 0.235, 0.27 + row * 0.33), Size = UDim2.fromScale(0.215, 0.3) }, box)
 		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, f)
 		local sw = Kit.make("Frame", { Name = "Swatch", BackgroundColor3 = C.Coal, Position = UDim2.fromScale(0.1, 0.08), Size = UDim2.fromScale(0.8, 0.36) }, f)
 		Kit.make("UIStroke", { Color = C.Paper, Thickness = 2 }, sw)
 		local tt = Kit.text(f, { Name = "TitleText", Text = "", TextColor3 = C.Gold, TextWrapped = true, Position = UDim2.fromScale(0.06, 0.12), Size = UDim2.fromScale(0.88, 0.28), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-		local name = Kit.text(f, { Name = "ItemName", Text = "", Position = UDim2.fromScale(0.06, 0.5), Size = UDim2.fromScale(0.88, 0.13) })
-		local card = { Frame = f, Swatch = sw, TitleText = tt, Name = name }
-		card.Btn = button(f, "Btn_ITEM", "", { Position = UDim2.fromScale(0.1, 0.7), Size = UDim2.fromScale(0.8, 0.22) })
+		local name = Kit.text(f, { Name = "ItemName", Text = "", TextWrapped = true, Position = UDim2.fromScale(0.06, 0.48), Size = UDim2.fromScale(0.88, 0.13) })
+		local src = Kit.text(f, { Name = "Source", Text = "", TextColor3 = C.Dim, Position = UDim2.fromScale(0.06, 0.62), Size = UDim2.fromScale(0.88, 0.07) })
+		local card = { Frame = f, Swatch = sw, TitleText = tt, Name = name, Source = src }
+		card.Btn = button(f, "Btn_ITEM", "", { Position = UDim2.fromScale(0.1, 0.72), Size = UDim2.fromScale(0.8, 0.2) })
 		card.Btn.Activated:Connect(function()
-			local it, d = card.Item, ShopScreen.Data
-			if not (it and d) then
+			local e, d = card.Entry, ShopScreen.Data
+			if not (e and d) then
 				return
 			end
+			if e.Pack then
+				UISound.Play("Select")
+				MarketplaceService:PromptProductPurchase(Players.LocalPlayer, e.Pack.Id) -- Roblox's own confirm
+				return
+			elseif e.Pass then
+				if not (d.Passes and d.Passes[e.Pass.Key]) then
+					UISound.Play("Select")
+					MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer, e.Pass.Id)
+				end
+				return
+			end
+			local it = e.Item
 			if d.Equipped[it.Kind] == it.Id then
 				net:FireServer("Equip", it.Kind) -- take it off
 				UISound.Play("Back")
 			elseif d.Owned[it.Id] then
 				net:FireServer("Equip", it.Id)
 				UISound.Play("Select")
-			elseif d.Coins >= it.Price then
+			elseif not it.Price then
+				UISound.Play("Locked")
+			elseif d.Coins < it.Price then
+				UISound.Play("Locked")
+				router.Toast("NOT ENOUGH COINS: WIN MATCHES TO EARN MORE")
+			elseif card.Confirm and os.clock() < card.Confirm then
+				card.Confirm = nil
 				net:FireServer("Buy", it.Id)
 				UISound.Play("Confirm")
 			else
-				UISound.Play("Locked")
-				router.Toast("NOT ENOUGH COINS: WIN MATCHES TO EARN MORE")
+				card.Confirm = os.clock() + 3 -- a coin purchase needs a second press
+				UISound.Play("Select")
+				refresh()
+				task.delay(3.05, refresh)
 			end
 		end)
 		ui.Cards[i] = card
 	end
-	-- VIP
-	local vip = Kit.make("Frame", { Name = "VipCard", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.68, 0.16), Size = UDim2.fromScale(0.28, 0.74) }, box)
-	Kit.make("UIStroke", { Color = C.Gold, Thickness = 3 }, vip)
-	Kit.text(vip, { Name = "VipTitle", Text = "VIP", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0.05), Size = UDim2.fromScale(0.8, 0.14) })
-	local perks = { "+50% COINS FROM", "EVERY MATCH", "", "A GAME PASS: ONE", "ROBUX PURCHASE" }
-	for i, p in ipairs(perks) do
-		Kit.text(vip, { Name = "Perk" .. i, Text = p, TextColor3 = i <= 2 and C.Paper or C.Dim, Position = UDim2.fromScale(0.06, 0.25 + (i - 1) * 0.08), Size = UDim2.fromScale(0.88, 0.06) })
-	end
-	ui.Vip = button(vip, "Btn_VIP", "", { Position = UDim2.fromScale(0.1, 0.78), Size = UDim2.fromScale(0.8, 0.14) })
-	ui.Vip.Activated:Connect(function()
-		local pass = tonumber(SHOP.VipPassId) or 0
-		if pass <= 0 then
-			UISound.Play("Locked")
-			router.Toast("VIP IS NOT AVAILABLE YET")
-			return
-		end
-		if not (ShopScreen.Data and ShopScreen.Data.Vip) then
-			MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer, pass)
-		end
-	end)
 	local back = button(box, "Btn_BACK", "BACK", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.935), Size = UDim2.fromScale(0.2, 0.075) })
 	back.Activated:Connect(function()
 		UISound.Play("Back")
@@ -12677,6 +12999,10 @@ end
 -- tests move bodies by hand: the server's speed check (Security.Mover) is relaxed, and tested on its own
 local realMaxSpeed = DuelConfig.Security.MaxSpeed
 DuelConfig.Security.MaxSpeed = 1e9
+-- the CPU's stance switches come at random moments: off, so older tests can count exact damage (the
+-- STANCES block turns them back on)
+local realCpuEvery = DuelConfig.Stances.CpuEvery
+DuelConfig.Stances.CpuEvery = {}
 check(E.workspace:FindFirstChild("Baseplate") == nil, "template baseplate removed")
 check(E.workspace.Gravity == DuelConfig.Move.Gravity, "duel gravity set")
 check(E.__service("Players").CharacterAutoLoads == false, "Roblox avatars are not spawned")
@@ -13137,7 +13463,7 @@ click(sbox.Audio.Btn_Sfx)
 click(sbox.Audio.Btn_Sfx)
 check(UISound.Volume == 0, "sound level cycles (MID -> HIGH -> OFF)")
 click(sbox.Audio.Btn_Sfx)
--- SHOP: coins from the server, buy / equip, VIP shown as unavailable while its pass id is 0
+-- SHOP: coins from the server, buy (with a confirm press) / equip; Robux products with id 0 are not shown
 local Profile = env.require(sfolder.Profile)
 local ShopScreen = env.require(cfolder.ShopScreen)
 check(Profile.Get(p1) and Profile.Get(p1).Coins == DuelConfig.Shop.StartCoins and p1:GetAttribute("Coins") == DuelConfig.Shop.StartCoins, "a new profile starts with coins")
@@ -13147,7 +13473,7 @@ click(ms.Nav.Opt_Shop)
 settle()
 local shop = gui.Shop.Stage.Box
 check(gui.Shop.Visible and shop.Purse.Coins.Text == tostring(DuelConfig.Shop.StartCoins), "SHOP opens with your coins")
-check(shop.VipCard.Btn_VIP.Label.Text == "COMING SOON", "VIP not set up: shown as unavailable, never faked")
+check(shop:FindFirstChild("VipCard") == nil and not shop.Tab_COINS.Visible and not shop.Tab_PASSES.Visible and #ShopScreen.Tabs() == 2, "no Robux product set up: none shown (no COMING SOON)")
 local first = DuelConfig.Shop.Items[1]
 check(shop.Card1.ItemName.Text == first.Name and shop.Card1.Btn_ITEM.Label.Text == "BUY " .. first.Price, "cards show name and price")
 click(shop.Card1.Btn_ITEM)
@@ -13162,6 +13488,9 @@ E.__STEP(0.1)
 check(Profile.Get(p1).Coins == DuelConfig.Shop.StartCoins + DuelConfig.Shop.Rewards.Cpu.Hard + DuelConfig.Shop.Rewards.Loss and Profile.Get(p1).Wins == 1 and Profile.Get(p1).Losses == 1, "wins and losses pay coins")
 check(shop.Record.Text == "WINS 1   LOSSES 1", "the record")
 Profile.Reward(p1, "Win")
+click(shop.Card1.Btn_ITEM)
+E.__STEP(0.1)
+check(not Profile.Get(p1).Owned[first.Id] and shop.Card1.Btn_ITEM.Label.Text == "CONFIRM " .. first.Price .. "?", "a coin purchase asks to confirm first")
 click(shop.Card1.Btn_ITEM)
 E.__STEP(0.1)
 check(Profile.Get(p1).Owned[first.Id] and Profile.Get(p1).Equipped.Banner == first.Id and p1:GetAttribute("Banner") == first.Id, "bought and equipped")
@@ -14135,7 +14464,7 @@ do
 	check(type(store.data["u701"]._Lock) == "table", "a loaded profile is session-locked")
 	Players.PlayerRemoving:Fire(pa)
 	E.__STEP(0.3)
-	check(store.data["u701"].SchemaVersion == 2 and store.data["u701"].Coins == 321 and store.data["u701"]._Lock == nil, "on leave: saved as schema 2, lock released")
+	check(store.data["u701"].SchemaVersion == ProfileM.Version and store.data["u701"].Coins == 321 and type(store.data["u701"].Receipts) == "table" and store.data["u701"]._Lock == nil, "on leave: saved as the current schema (" .. ProfileM.Version .. "), lock released")
 	-- a failed load: the player plays on a blank profile that is never saved; purchases are off
 	store.data["u702"] = v1(999)
 	store.Fail = 1000
@@ -14393,6 +14722,7 @@ do
 	hum.FloorMaterial = floorWas
 	check(me:GetAttribute("Stance") == "B" and badge.Text == "[B] SHADOW", "pressing Stance switches, and the HUD follows")
 	-- the CPU switches now and then on Hard, from a distance
+	DuelConfig.Stances.CpuEvery = realCpuEvery
 	send(p1, "PartnerMode", "fight")
 	send(p1, "PartnerLevel", "Hard")
 	local switched = false
@@ -14406,9 +14736,101 @@ do
 		end
 	end
 	check(switched, "the CPU uses stances on Hard")
+	DuelConfig.Stances.CpuEvery = {}
 	Net.OnServerEvent:Fire(p1, "Leave")
 	E.__STEP(0.6)
 	errors("stances")
+end
+
+-- PURCHASES (master plan 10.7): one ProcessReceipt, never twice, never lost; passes with retries
+do
+	local Purch = env.require(sfolder.Purchases)
+	local ProfileM = env.require(sfolder.Profile)
+	local MPS = E.game:GetService("MarketplaceService")
+	local Dec = E.Enum.ProductPurchaseDecision
+	local store = E.__shared.STORES["DuelProfile_v1"]
+	local PR = DuelConfig.Products
+	check(MPS.ProcessReceipt == Purch.ProcessReceipt, "the game has ONE ProcessReceipt: Duels.Purchases")
+	for _, c in ipairs(PR.Coins) do
+		check(c.Id == 0, c.Key .. ": no made-up product id (0 until you create it)")
+	end
+	for _, pass in ipairs(PR.Passes) do
+		check(pass.Id == 0 and pass.Price == nil, pass.Key .. ": no made-up pass id and no written price")
+	end
+	-- (test only) pretend a coin pack and VIP exist
+	PR.Coins[1].Id, PR.Passes[1].Id = 1111, 2222
+	Purch.Backoff = 0.1
+	local buyer = addPlayer("Buyer", 901)
+	E.__STEP(0.6)
+	check(ProfileM.Loaded(buyer), "buyer's profile loaded")
+	local c0 = ProfileM.Get(buyer).Coins
+	local function receipt(id, product, uid)
+		local out
+		E.task.spawn(function()
+			out = Purch.ProcessReceipt({ PlayerId = uid or 901, ProductId = product or 1111, PurchaseId = id, CurrencySpent = 1 })
+		end)
+		E.__STEP(3)
+		return out
+	end
+	check(receipt("r-1") == Dec.PurchaseGranted and ProfileM.Get(buyer).Coins == c0 + PR.Coins[1].Coins, "a coin pack: granted")
+	check(store.data["u901"].Coins == c0 + PR.Coins[1].Coins and store.data["u901"].Receipts["r-1"] ~= nil, "the coins and the receipt id were saved together before saying granted")
+	check(receipt("r-1") == Dec.PurchaseGranted and ProfileM.Get(buyer).Coins == c0 + PR.Coins[1].Coins, "the same receipt again: granted, nothing added twice")
+	check(receipt("r-2", 999) == Dec.NotProcessedYet, "an unknown product is kept for later, not granted")
+	check(receipt("r-3", 1111, 424242) == Dec.NotProcessedYet, "a buyer who left mid-purchase: not processed yet (granted next visit)")
+	store.Fail = 99
+	local before = ProfileM.Get(buyer).Coins
+	check(receipt("r-4") == Dec.NotProcessedYet and ProfileM.Get(buyer).Coins == before and not ProfileM.Get(buyer).Receipts["r-4"], "a failed save: not processed yet, and the grant is rolled back")
+	store.Fail = 0
+	check(receipt("r-4") == Dec.PurchaseGranted and ProfileM.Get(buyer).Coins == before + PR.Coins[1].Coins, "Roblox retries it later: granted once")
+	-- a profile that did not load never takes a receipt
+	store.Fail = 99
+	local broke = addPlayer("NoLoad", 902)
+	E.__STEP(15)
+	store.Fail = 0
+	check(not ProfileM.Loaded(broke) and receipt("r-5", 1111, 902) == Dec.NotProcessedYet, "profile not loaded: the receipt waits")
+	Players.PlayerRemoving:Fire(broke)
+	-- passes: owned -> perks and items; a failing check keeps what the profile says; a purchase grants at once
+	E.__shared.OWNS = { ["901:2222"] = true }
+	Purch.CheckPasses(buyer)
+	E.__STEP(0.2)
+	check(ProfileM.Get(buyer).Vip and buyer:GetAttribute("Vip") and ProfileM.Get(buyer).Owned.TitleVip and ProfileM.Get(buyer).Owned.BannerVip, "VIP owned: perks on, its title and banner granted")
+	E.__shared.OWNS = {}
+	E.__shared.PASS_FAIL = 99
+	E.task.spawn(Purch.CheckPasses, buyer)
+	E.__STEP(2)
+	E.__shared.PASS_FAIL = 0
+	check(ProfileM.Get(buyer).Vip, "the pass check failed every retry: VIP is NOT taken away")
+	local w = ProfileM.Reward(buyer, "Win", nil, { Seconds = 90 })
+	check(w == math.floor(DuelConfig.Shop.Rewards.Win * DuelConfig.Shop.VipBonus + 0.5), "VIP earns the bonus (" .. w .. ")")
+	local fresh = addPlayer("Fresh", 903)
+	E.__STEP(0.6)
+	check(not ProfileM.Get(fresh).Vip, "no pass: no VIP")
+	MPS.PromptGamePassPurchaseFinished:Fire(fresh, 2222, false)
+	check(not ProfileM.Get(fresh).Vip, "a cancelled pass purchase changes nothing")
+	MPS.PromptGamePassPurchaseFinished:Fire(fresh, 2222, true)
+	check(ProfileM.Get(fresh).Vip and fresh:GetAttribute("Vip"), "a finished pass purchase is granted at once")
+	-- the shop: tabs appear once a product is set up, with the live price from Roblox
+	local ShopC = env.require(cfolder.ShopScreen)
+	local tabs = table.concat(ShopC.Tabs(), ",")
+	check(tabs:find("Coins", 1, true) and tabs:find("Passes", 1, true), "COINS and PASSES tabs appear when products exist (" .. tabs .. ")")
+	local MenuC = env.require(cfolder.Menu)
+	MenuC.Go("Shop")
+	E.__STEP(1)
+	local shop = p1.PlayerGui.DuelMenu.Shop.Stage.Box
+	click(shop.Tab_COINS)
+	E.__STEP(0.2)
+	check(shop.Card1.Visible and shop.Card1.TitleText.Text == "+500 COINS" and shop.Card1.Btn_ITEM.Label.Text == "R$ 10" and not shop.Card2.Visible, "a coin pack card with the price Roblox gives (mock: 10)")
+	click(shop.Card1.Btn_ITEM)
+	E.__STEP(0.1)
+	click(shop.Tab_BANNER)
+	MenuC.Go("Main")
+	E.__STEP(1)
+	PR.Coins[1].Id, PR.Passes[1].Id = 0, 0
+	check(#ShopC.Tabs() == 2, "ids back to 0: hidden again")
+	Players.PlayerRemoving:Fire(buyer)
+	Players.PlayerRemoving:Fire(fresh)
+	E.__STEP(0.5)
+	errors("purchases")
 end
 
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

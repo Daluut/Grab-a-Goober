@@ -1300,8 +1300,13 @@ end
 
 -- Marketplace
 local MPS = service("MarketplaceService")
-function methods:UserOwnsGamePassAsync()
-	return false
+-- tests: SHARED.OWNS["userId:passId"] = true owns a pass; SHARED.PASS_FAIL = n makes the next n checks error
+function methods:UserOwnsGamePassAsync(uid, id)
+	if (SHARED.PASS_FAIL or 0) > 0 then
+		SHARED.PASS_FAIL -= 1
+		error("HTTP 500 (mock)")
+	end
+	return (SHARED.OWNS or {})[tostring(uid) .. ":" .. tostring(id)] == true
 end
 function methods:PlayerOwnsAsset()
 	return false

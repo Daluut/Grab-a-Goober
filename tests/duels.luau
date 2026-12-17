@@ -118,6 +118,10 @@ end
 -- tests move bodies by hand: the server's speed check (Security.Mover) is relaxed, and tested on its own
 local realMaxSpeed = DuelConfig.Security.MaxSpeed
 DuelConfig.Security.MaxSpeed = 1e9
+-- the CPU's stance switches come at random moments: off, so older tests can count exact damage (the
+-- STANCES block turns them back on)
+local realCpuEvery = DuelConfig.Stances.CpuEvery
+DuelConfig.Stances.CpuEvery = {}
 check(E.workspace:FindFirstChild("Baseplate") == nil, "template baseplate removed")
 check(E.workspace.Gravity == DuelConfig.Move.Gravity, "duel gravity set")
 check(E.__service("Players").CharacterAutoLoads == false, "Roblox avatars are not spawned")
@@ -578,7 +582,7 @@ click(sbox.Audio.Btn_Sfx)
 click(sbox.Audio.Btn_Sfx)
 check(UISound.Volume == 0, "sound level cycles (MID -> HIGH -> OFF)")
 click(sbox.Audio.Btn_Sfx)
--- SHOP: coins from the server, buy / equip, VIP shown as unavailable while its pass id is 0
+-- SHOP: coins from the server, buy (with a confirm press) / equip; Robux products with id 0 are not shown
 local Profile = env.require(sfolder.Profile)
 local ShopScreen = env.require(cfolder.ShopScreen)
 check(Profile.Get(p1) and Profile.Get(p1).Coins == DuelConfig.Shop.StartCoins and p1:GetAttribute("Coins") == DuelConfig.Shop.StartCoins, "a new profile starts with coins")
@@ -588,7 +592,7 @@ click(ms.Nav.Opt_Shop)
 settle()
 local shop = gui.Shop.Stage.Box
 check(gui.Shop.Visible and shop.Purse.Coins.Text == tostring(DuelConfig.Shop.StartCoins), "SHOP opens with your coins")
-check(shop.VipCard.Btn_VIP.Label.Text == "COMING SOON", "VIP not set up: shown as unavailable, never faked")
+check(shop:FindFirstChild("VipCard") == nil and not shop.Tab_COINS.Visible and not shop.Tab_PASSES.Visible and #ShopScreen.Tabs() == 2, "no Robux product set up: none shown (no COMING SOON)")
 local first = DuelConfig.Shop.Items[1]
 check(shop.Card1.ItemName.Text == first.Name and shop.Card1.Btn_ITEM.Label.Text == "BUY " .. first.Price, "cards show name and price")
 click(shop.Card1.Btn_ITEM)
@@ -603,6 +607,9 @@ E.__STEP(0.1)
 check(Profile.Get(p1).Coins == DuelConfig.Shop.StartCoins + DuelConfig.Shop.Rewards.Cpu.Hard + DuelConfig.Shop.Rewards.Loss and Profile.Get(p1).Wins == 1 and Profile.Get(p1).Losses == 1, "wins and losses pay coins")
 check(shop.Record.Text == "WINS 1   LOSSES 1", "the record")
 Profile.Reward(p1, "Win")
+click(shop.Card1.Btn_ITEM)
+E.__STEP(0.1)
+check(not Profile.Get(p1).Owned[first.Id] and shop.Card1.Btn_ITEM.Label.Text == "CONFIRM " .. first.Price .. "?", "a coin purchase asks to confirm first")
 click(shop.Card1.Btn_ITEM)
 E.__STEP(0.1)
 check(Profile.Get(p1).Owned[first.Id] and Profile.Get(p1).Equipped.Banner == first.Id and p1:GetAttribute("Banner") == first.Id, "bought and equipped")
@@ -1576,7 +1583,7 @@ do
 	check(type(store.data["u701"]._Lock) == "table", "a loaded profile is session-locked")
 	Players.PlayerRemoving:Fire(pa)
 	E.__STEP(0.3)
-	check(store.data["u701"].SchemaVersion == 2 and store.data["u701"].Coins == 321 and store.data["u701"]._Lock == nil, "on leave: saved as schema 2, lock released")
+	check(store.data["u701"].SchemaVersion == ProfileM.Version and store.data["u701"].Coins == 321 and type(store.data["u701"].Receipts) == "table" and store.data["u701"]._Lock == nil, "on leave: saved as the current schema (" .. ProfileM.Version .. "), lock released")
 	-- a failed load: the player plays on a blank profile that is never saved; purchases are off
 	store.data["u702"] = v1(999)
 	store.Fail = 1000
@@ -1834,6 +1841,7 @@ do
 	hum.FloorMaterial = floorWas
 	check(me:GetAttribute("Stance") == "B" and badge.Text == "[B] SHADOW", "pressing Stance switches, and the HUD follows")
 	-- the CPU switches now and then on Hard, from a distance
+	DuelConfig.Stances.CpuEvery = realCpuEvery
 	send(p1, "PartnerMode", "fight")
 	send(p1, "PartnerLevel", "Hard")
 	local switched = false
@@ -1847,9 +1855,101 @@ do
 		end
 	end
 	check(switched, "the CPU uses stances on Hard")
+	DuelConfig.Stances.CpuEvery = {}
 	Net.OnServerEvent:Fire(p1, "Leave")
 	E.__STEP(0.6)
 	errors("stances")
+end
+
+-- PURCHASES (master plan 10.7): one ProcessReceipt, never twice, never lost; passes with retries
+do
+	local Purch = env.require(sfolder.Purchases)
+	local ProfileM = env.require(sfolder.Profile)
+	local MPS = E.game:GetService("MarketplaceService")
+	local Dec = E.Enum.ProductPurchaseDecision
+	local store = E.__shared.STORES["DuelProfile_v1"]
+	local PR = DuelConfig.Products
+	check(MPS.ProcessReceipt == Purch.ProcessReceipt, "the game has ONE ProcessReceipt: Duels.Purchases")
+	for _, c in ipairs(PR.Coins) do
+		check(c.Id == 0, c.Key .. ": no made-up product id (0 until you create it)")
+	end
+	for _, pass in ipairs(PR.Passes) do
+		check(pass.Id == 0 and pass.Price == nil, pass.Key .. ": no made-up pass id and no written price")
+	end
+	-- (test only) pretend a coin pack and VIP exist
+	PR.Coins[1].Id, PR.Passes[1].Id = 1111, 2222
+	Purch.Backoff = 0.1
+	local buyer = addPlayer("Buyer", 901)
+	E.__STEP(0.6)
+	check(ProfileM.Loaded(buyer), "buyer's profile loaded")
+	local c0 = ProfileM.Get(buyer).Coins
+	local function receipt(id, product, uid)
+		local out
+		E.task.spawn(function()
+			out = Purch.ProcessReceipt({ PlayerId = uid or 901, ProductId = product or 1111, PurchaseId = id, CurrencySpent = 1 })
+		end)
+		E.__STEP(3)
+		return out
+	end
+	check(receipt("r-1") == Dec.PurchaseGranted and ProfileM.Get(buyer).Coins == c0 + PR.Coins[1].Coins, "a coin pack: granted")
+	check(store.data["u901"].Coins == c0 + PR.Coins[1].Coins and store.data["u901"].Receipts["r-1"] ~= nil, "the coins and the receipt id were saved together before saying granted")
+	check(receipt("r-1") == Dec.PurchaseGranted and ProfileM.Get(buyer).Coins == c0 + PR.Coins[1].Coins, "the same receipt again: granted, nothing added twice")
+	check(receipt("r-2", 999) == Dec.NotProcessedYet, "an unknown product is kept for later, not granted")
+	check(receipt("r-3", 1111, 424242) == Dec.NotProcessedYet, "a buyer who left mid-purchase: not processed yet (granted next visit)")
+	store.Fail = 99
+	local before = ProfileM.Get(buyer).Coins
+	check(receipt("r-4") == Dec.NotProcessedYet and ProfileM.Get(buyer).Coins == before and not ProfileM.Get(buyer).Receipts["r-4"], "a failed save: not processed yet, and the grant is rolled back")
+	store.Fail = 0
+	check(receipt("r-4") == Dec.PurchaseGranted and ProfileM.Get(buyer).Coins == before + PR.Coins[1].Coins, "Roblox retries it later: granted once")
+	-- a profile that did not load never takes a receipt
+	store.Fail = 99
+	local broke = addPlayer("NoLoad", 902)
+	E.__STEP(15)
+	store.Fail = 0
+	check(not ProfileM.Loaded(broke) and receipt("r-5", 1111, 902) == Dec.NotProcessedYet, "profile not loaded: the receipt waits")
+	Players.PlayerRemoving:Fire(broke)
+	-- passes: owned -> perks and items; a failing check keeps what the profile says; a purchase grants at once
+	E.__shared.OWNS = { ["901:2222"] = true }
+	Purch.CheckPasses(buyer)
+	E.__STEP(0.2)
+	check(ProfileM.Get(buyer).Vip and buyer:GetAttribute("Vip") and ProfileM.Get(buyer).Owned.TitleVip and ProfileM.Get(buyer).Owned.BannerVip, "VIP owned: perks on, its title and banner granted")
+	E.__shared.OWNS = {}
+	E.__shared.PASS_FAIL = 99
+	E.task.spawn(Purch.CheckPasses, buyer)
+	E.__STEP(2)
+	E.__shared.PASS_FAIL = 0
+	check(ProfileM.Get(buyer).Vip, "the pass check failed every retry: VIP is NOT taken away")
+	local w = ProfileM.Reward(buyer, "Win", nil, { Seconds = 90 })
+	check(w == math.floor(DuelConfig.Shop.Rewards.Win * DuelConfig.Shop.VipBonus + 0.5), "VIP earns the bonus (" .. w .. ")")
+	local fresh = addPlayer("Fresh", 903)
+	E.__STEP(0.6)
+	check(not ProfileM.Get(fresh).Vip, "no pass: no VIP")
+	MPS.PromptGamePassPurchaseFinished:Fire(fresh, 2222, false)
+	check(not ProfileM.Get(fresh).Vip, "a cancelled pass purchase changes nothing")
+	MPS.PromptGamePassPurchaseFinished:Fire(fresh, 2222, true)
+	check(ProfileM.Get(fresh).Vip and fresh:GetAttribute("Vip"), "a finished pass purchase is granted at once")
+	-- the shop: tabs appear once a product is set up, with the live price from Roblox
+	local ShopC = env.require(cfolder.ShopScreen)
+	local tabs = table.concat(ShopC.Tabs(), ",")
+	check(tabs:find("Coins", 1, true) and tabs:find("Passes", 1, true), "COINS and PASSES tabs appear when products exist (" .. tabs .. ")")
+	local MenuC = env.require(cfolder.Menu)
+	MenuC.Go("Shop")
+	E.__STEP(1)
+	local shop = p1.PlayerGui.DuelMenu.Shop.Stage.Box
+	click(shop.Tab_COINS)
+	E.__STEP(0.2)
+	check(shop.Card1.Visible and shop.Card1.TitleText.Text == "+500 COINS" and shop.Card1.Btn_ITEM.Label.Text == "R$ 10" and not shop.Card2.Visible, "a coin pack card with the price Roblox gives (mock: 10)")
+	click(shop.Card1.Btn_ITEM)
+	E.__STEP(0.1)
+	click(shop.Tab_BANNER)
+	MenuC.Go("Main")
+	E.__STEP(1)
+	PR.Coins[1].Id, PR.Passes[1].Id = 0, 0
+	check(#ShopC.Tabs() == 2, "ids back to 0: hidden again")
+	Players.PlayerRemoving:Fire(buyer)
+	Players.PlayerRemoving:Fire(fresh)
+	E.__STEP(0.5)
+	errors("purchases")
 end
 
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

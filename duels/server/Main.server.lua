@@ -28,6 +28,7 @@ local Settings = require(script.Parent:WaitForChild("Settings"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
 local Security = require(script.Parent:WaitForChild("Security"))
 local MatchManager = require(script.Parent:WaitForChild("MatchManager"))
+local Purchases = require(script.Parent:WaitForChild("Purchases"))
 local V = Security.Validate
 
 Players.CharacterAutoLoads = false
@@ -48,6 +49,13 @@ Net.Parent = RS.Duels
 
 Settings.Init(Net)
 Profile.Init(Net)
+Purchases.Init()
+-- load the profile, then ask Roblox which passes they own (a failed check keeps what the profile says)
+local function join(player)
+	if Profile.Load(player) and player.Parent then
+		Purchases.CheckPasses(player)
+	end
+end
 
 local lastPick = {}
 local arcade = {} -- player -> { Fighter, Ladder = { fighter ids }, Stage }
@@ -378,7 +386,7 @@ Players.PlayerAdded:Connect(function(player)
 	player:SetAttribute("Slot", 0)
 	player:SetAttribute("MatchId", 0)
 	task.spawn(Settings.Load, player)
-	task.spawn(Profile.Load, player)
+	task.spawn(join, player)
 end)
 Players.PlayerRemoving:Connect(function(player)
 	leave(player)
@@ -391,7 +399,7 @@ for _, p in ipairs(Players:GetPlayers()) do
 	p:SetAttribute("Slot", 0)
 	p:SetAttribute("MatchId", 0)
 	task.spawn(Settings.Load, p)
-	task.spawn(Profile.Load, p)
+	task.spawn(join, p)
 end
 -- cosmetics changed in the shop: the body in the arena shows them too
 Profile.OnChanged = function(player)

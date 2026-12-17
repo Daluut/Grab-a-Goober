@@ -15,24 +15,28 @@
 	SchemaVersion 2 (v1 = the old record without it; every field carries over unchanged).
 	REWARD FARMING: a match shorter than MinRewardSeconds pays nothing; the same real opponent again and again
 	on one server pays less each time (FarmFree matches a day at full rate, then -FarmStep each, down to FarmMin).
-	VIP: DuelConfig.Shop.VipPassId; 0 = not set up, so nobody is VIP and the shop shows it as unavailable.
+	PASSES and RECEIPTS (Duels.Purchases asks; this module keeps them): Passes = { key = true } is the last
+	known ownership (a failed check never takes a perk away); Receipts = { purchaseId = time } so a repeated
+	receipt never grants twice. SchemaVersion 3 adds both (older records load with them empty).
+	  Profile.SetPass(player, key, owns)   Profile.Receipt(player, purchaseId, apply) -> "granted" | "retry"
 ]]
-local MarketplaceService = game:GetService("MarketplaceService")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
 local SafeStore = require(script.Parent:WaitForChild("SafeStore"))
 
-local Profile = { SaveGap = 8, AutoSave = 60, Version = 2, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
+local Profile = { SaveGap = 8, AutoSave = 60, Version = 3, MaxReceipts = 200, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
 local SHOP = DuelConfig.Shop
 local net
 local data, dirty, lastWrite, loaded, farm = {}, {}, {}, {}, {}
 
--- v1 records had no SchemaVersion; every field is kept as it was
+-- v1 records had no SchemaVersion; every field is kept as it was. v3 adds Passes and Receipts (empty).
 local function migrate(t)
 	local v = tonumber(t.SchemaVersion) or 1
-	if v < 2 then
-		t.SchemaVersion = 2
+	if v < 3 then
+		t.Passes = type(t.Passes) == "table" and t.Passes or {}
+		t.Receipts = type(t.Receipts) == "table" and t.Receipts or {}
+		t.SchemaVersion = 3
 	end
 	return t
 end
@@ -53,7 +57,30 @@ function Profile.Clean(t)
 		Equipped = {},
 		TutorialDone = t.TutorialDone == true,
 		Log = {},
+		Passes = {},
+		Receipts = {},
 	}
+	if type(t.Passes) == "table" then
+		for _, pass in ipairs(DuelConfig.Products.Passes) do
+			if t.Passes[pass.Key] == true then
+				out.Passes[pass.Key] = true
+			end
+		end
+	end
+	if type(t.Receipts) == "table" then
+		local list = {}
+		for id, at in pairs(t.Receipts) do
+			if type(id) == "string" and #id <= 64 and type(at) == "number" then
+				table.insert(list, { id, at })
+			end
+		end
+		table.sort(list, function(a, b)
+			return a[2] > b[2]
+		end)
+		for i = 1, math.min(#list, Profile.MaxReceipts) do
+			out.Receipts[list[i][1]] = list[i][2]
+		end
+	end
 	if type(t.Log) == "table" then
 		for i = math.max(1, #t.Log - 24), #t.Log do
 			local e = t.Log[i]
@@ -89,9 +116,10 @@ local function publish(player)
 	player:SetAttribute("Coins", d.Coins)
 	player:SetAttribute("Banner", d.Equipped.Banner or "")
 	player:SetAttribute("Title", d.Equipped.Title or "")
-	player:SetAttribute("Vip", d.Vip == true)
+	d.Vip = d.Passes.Vip == true
+	player:SetAttribute("Vip", d.Vip)
 	player:SetAttribute("DataLoaded", loaded[player] == true)
-	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, TutorialDone = d.TutorialDone, DataLoaded = loaded[player] == true })
+	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, Passes = d.Passes, TutorialDone = d.TutorialDone, DataLoaded = loaded[player] == true })
 	if Profile.OnChanged then
 		Profile.OnChanged(player)
 	end
@@ -104,7 +132,7 @@ local function write(player, release)
 		return false -- never write a profile that did not load: the real one stays safe
 	end
 	lastWrite[player] = os.clock()
-	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, Log = d.Log }
+	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, Log = d.Log, Passes = d.Passes, Receipts = d.Receipts }
 	if release then
 		-- the last save of this session: nothing after it may write (a queued save would take the lock back)
 		loaded[player] = nil
@@ -126,22 +154,62 @@ local function changed(player)
 	end
 end
 
-function Profile.CheckVip(player)
+-- a pass check answered (Duels.Purchases): owning it turns its perks on and grants its items for good
+function Profile.SetPass(player, key, owns)
 	local d = data[player]
 	if not d then
-		return false
+		return
 	end
-	local id = tonumber(SHOP.VipPassId) or 0
-	local vip = false
-	if id > 0 then
-		local ok, owns = pcall(function()
-			return MarketplaceService:UserOwnsGamePassAsync(player.UserId, id)
-		end)
-		vip = ok and owns == true
+	local pass
+	for _, p in ipairs(DuelConfig.Products.Passes) do
+		if p.Key == key then
+			pass = p
+		end
 	end
-	d.Vip = vip
+	if not pass then
+		return
+	end
+	if owns then
+		d.Passes[key] = true
+		for _, id in ipairs(pass.Grants or {}) do
+			if DuelConfig.ShopById[id] then
+				d.Owned[id] = true -- kept even if the pass is ever lost: never take back what players have
+			end
+		end
+	else
+		d.Passes[key] = nil
+	end
+	changed(player)
+end
+
+-- a Robux receipt: apply(d) grants it; the grant and the receipt id are saved TOGETHER before "granted".
+-- Already seen -> "granted" again without granting. Not loaded, or the save failed -> "retry" (rolled back:
+-- Roblox sends the receipt again later, so it is never lost and never doubled).
+function Profile.Receipt(player, purchaseId, apply)
+	local d = data[player]
+	if type(purchaseId) ~= "string" or purchaseId == "" then
+		return "retry"
+	end
+	if not d or not loaded[player] then
+		return "retry"
+	end
+	if d.Receipts[purchaseId] then
+		return "granted"
+	end
+	local before = { Coins = d.Coins, Owned = table.clone(d.Owned), Log = table.clone(d.Log) }
+	local ok = pcall(apply, d)
+	if ok then
+		d.Receipts[purchaseId] = os.time()
+		ok = write(player) == true
+	end
+	if not ok then
+		d.Coins, d.Owned, d.Log = before.Coins, before.Owned, before.Log
+		d.Receipts[purchaseId] = nil
+		publish(player)
+		return "retry"
+	end
 	publish(player)
-	return vip
+	return "granted"
 end
 
 function Profile.Load(player)
@@ -158,7 +226,7 @@ function Profile.Load(player)
 		warn("[Duels] profile for " .. player.UserId .. " did not load: playing on a blank profile that will NOT be saved")
 		net:FireClient(player, "DataWarning", "DATA NOT LOADED: PROGRESS WILL NOT SAVE THIS SESSION")
 	end
-	Profile.CheckVip(player)
+	publish(player)
 	return data[player]
 end
 
@@ -261,8 +329,8 @@ end
 function Profile.Buy(player, id)
 	local d = data[player]
 	local it = DuelConfig.ShopById[id]
-	if not (d and it) or not loaded[player] or d.Owned[id] or d.Coins < it.Price then
-		return false -- purchases are off while the profile is not loaded
+	if not (d and it) or not it.Price or not loaded[player] or d.Owned[id] or d.Coins < it.Price then
+		return false -- purchases are off while the profile is not loaded; Source items are not for coins
 	end
 	if not Profile.Grant(player, -it.Price, "buy:" .. id) then
 		return false
@@ -316,11 +384,6 @@ function Profile.Init(remote)
 		local t0 = os.clock()
 		while left > 0 and os.clock() - t0 < 25 do
 			task.wait(0.1)
-		end
-	end)
-	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, bought)
-		if bought and passId == SHOP.VipPassId then
-			Profile.CheckVip(player)
 		end
 	end)
 end
