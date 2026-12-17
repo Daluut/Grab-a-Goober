@@ -23,7 +23,7 @@ local Security = {}
 local S = DuelConfig.Security
 
 local GROUPS = {
-	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Block = "Combat", Dodge = "Combat", Stance = "Combat", Throw = "Combat", Burst = "Combat",
+	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Block = "Combat", Dodge = "Combat", Stance = "Combat", Throw = "Combat", Burst = "Combat", Recover = "Combat",
 	Pick = "Menu", Train = "Menu", VsCpu = "Menu", Arcade = "Menu", ArcadeNext = "Menu", Tutorial = "Menu",
 	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu",
 	TutorialDone = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", Board = "Menu", Reroll = "Menu",
@@ -135,6 +135,7 @@ end
 
 -- MOVER: bodies a player's machine moves. Each step the server compares the root's X with where it was;
 -- a jump faster than MaxSpeed (plus Slack) puts it back. Trust(model) after the server itself moves a body.
+-- A body the server launched (attributes FastSpeed, FastUntil) may move that fast until FastUntil.
 local Mover = {}
 Security.Mover = Mover
 local watched = {} -- [model] = { X, Y }
@@ -155,14 +156,20 @@ function Mover.Trust(model)
 end
 
 function Mover.Step(dt)
-	local limit = S.MaxSpeed * math.max(dt or 0, 1 / 60) + S.Slack
+	local step = math.max(dt or 0, 1 / 60)
+	local limit = S.MaxSpeed * step + S.Slack
 	for model, last in pairs(watched) do
 		local root = model.Parent and model:FindFirstChild("HumanoidRootPart")
 		if not root then
 			watched[model] = nil
 		else
 			local pos = root.Position
-			if last and math.abs(pos.X - last.X) > limit then
+			local lim = limit
+			-- a Knockout launch the server itself gave (Combat sets FastSpeed / FastUntil): allowed for its flight
+			if (model:GetAttribute("FastUntil") or 0) > DuelConfig.Now() then
+				lim = math.max(limit, (model:GetAttribute("FastSpeed") or 0) * step + S.Slack)
+			end
+			if last and math.abs(pos.X - last.X) > lim then
 				Mover.Flags += 1
 				root.CFrame = CFrame.new(last.X, last.Y, 0)
 				root.AssemblyLinearVelocity = Vector3.zero

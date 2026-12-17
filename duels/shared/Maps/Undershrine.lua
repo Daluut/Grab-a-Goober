@@ -28,6 +28,7 @@ return {
 	Music = 0,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Knockout = { HalfWidth = 12, Platforms = { { X = -7, Y = 4, W = 5 }, { X = 7, Y = 4, W = 5 }, { X = -3, Y = 8.5, W = 4 }, { X = 3, Y = 8.5, W = 4 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Effects = {
 		{ Kind = "Glow", Size = 6, Strength = 0.8, At = { { 100, 60 }, { 200, 50 }, { 288, 44 }, { 376, 50 }, { 476, 60 } } },
 	},

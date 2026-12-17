@@ -7,7 +7,7 @@
 	fighter = DuelConfig.Roster index, which drawing the clients show; ox = the match instance's origin X,
 	kept on the body as attribute OriginX; id = its MatchId attribute)
 	Rig.SpawnPartner(slot, fighter, ox) -> model    the server-run CPU fighter
-	Rig.Reset(model, slot)                          back on its mark
+	Rig.Reset(model, slot, x, y)                    back on its mark (or on world x, feet at y)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local PhysicsService = game:GetService("PhysicsService")
@@ -15,12 +15,25 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
 local Rig = {}
 local GROUP = "Fighters"
+local CPU = "DuelCpu" -- the server-run fighter (passes through fighters like they pass through each other)
 
 function Rig.Init()
 	-- fighters pass through each other (spacing is handled by combat, not by bodies shoving)
 	pcall(function()
 		PhysicsService:RegisterCollisionGroup(GROUP)
 		PhysicsService:CollisionGroupSetCollidable(GROUP, GROUP, false)
+	end)
+	-- KNOCKOUT platforms: players stand on DuelPlat (switched on their own machines), the server-run CPU on
+	-- its own copies (DuelCpuPlat, switched by the server), so neither one's switching moves the other
+	pcall(function()
+		for _, g in ipairs({ CPU, "DuelPlat", "DuelCpuPlat" }) do
+			PhysicsService:RegisterCollisionGroup(g)
+		end
+		PhysicsService:CollisionGroupSetCollidable(CPU, CPU, false)
+		PhysicsService:CollisionGroupSetCollidable(CPU, GROUP, false)
+		PhysicsService:CollisionGroupSetCollidable(CPU, "DuelPlat", false)
+		PhysicsService:CollisionGroupSetCollidable(GROUP, "DuelCpuPlat", false)
+		PhysicsService:CollisionGroupSetCollidable("DuelPlat", "DuelCpuPlat", false)
 	end)
 end
 
@@ -83,6 +96,7 @@ end
 -- the TRAINING partner: the same body, run by the server
 function Rig.SpawnPartner(slot, fighter, ox, id)
 	local model, root = build("Sparring Partner", slot, fighter, ox, id)
+	root.CollisionGroup = CPU
 	model:SetAttribute("UserId", 0)
 	model:SetAttribute("Partner", true)
 	model.Parent = workspace
@@ -93,10 +107,12 @@ function Rig.SpawnPartner(slot, fighter, ox, id)
 end
 
 -- back on the starting mark, standing still
-function Rig.Reset(model, slot)
+function Rig.Reset(model, slot, x, y)
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if root then
-		root.CFrame = CFrame.new((model:GetAttribute("OriginX") or 0) + (DuelConfig.Arena.Spawns[slot] or 0), DuelConfig.Arena.FloorY + DuelConfig.RootHeight(), 0)
+		x = x or (model:GetAttribute("OriginX") or 0) + (DuelConfig.Arena.Spawns[slot] or 0)
+		y = y or DuelConfig.Arena.FloorY
+		root.CFrame = CFrame.new(x, y + DuelConfig.RootHeight(), 0)
 		root.AssemblyLinearVelocity = Vector3.zero
 	end
 	model:SetAttribute("Face", slot == 2 and -1 or 1)

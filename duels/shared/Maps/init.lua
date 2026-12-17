@@ -8,6 +8,8 @@
 	  Palette = { Sky = { 6 colours, top to bottom }, Mid, Floor = { top, edge, under }, Accent, Backdrop, Underfloor }
 	  Preview = { Thumb = image id (0 = drawn from the palette) }   Music, Ambience = sound ids (0 = silent)
 	  Duel = { HalfWidth, FloorY, Spawns, Platforms = {} }   (Ranked duels are flat with walls)
+	  Knockout = { HalfWidth, Platforms = { { X, Y, W } } }   the KNOCKOUT stage: a floor HalfWidth each side of the
+	             centre with open edges, and thin platforms you can jump up through and drop down through
 	  Effects = { { Kind = "Petals" | "Embers" | "Glow" | "Rain" | "Snow" | "Fireflies" | "Sparks" | "Stars", ... } }
 	  Hazards = {}   (off by default; Phase 7)
 	The server builds collision from Duel; the client draws from Art / Palette / Effects.

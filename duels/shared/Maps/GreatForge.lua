@@ -28,6 +28,7 @@ return {
 	Music = 0,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Knockout = { HalfWidth = 16, Platforms = {} }, -- platforms { X, Y, W } (Duels.Knockout)
 	Effects = {
 		{ Kind = "Sparks", Count = 20 },
 	},

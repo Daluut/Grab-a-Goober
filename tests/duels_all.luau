@@ -2013,6 +2013,28 @@ DuelConfig.Online = {
 	BoardWriteGap = 60, -- seconds between one player's leaderboard writes (the last value always goes out)
 }
 
+-- KNOCKOUT: the second ruleset (Duel stays the default). Platforms, ring-outs, damage percent and lives.
+-- Every Knockout number lives here, so tuning it never changes Duel. A map may give its own Knockout =
+-- { HalfWidth, Platforms = { { X, Y, W } } }; otherwise Stage below is used.
+DuelConfig.Knockout = {
+	Lives = 3,
+	Time = 240, -- seconds; at time: more lives wins, then lower damage, then sudden death
+	SuddenDeath = { Percent = 150, Time = 60 }, -- one life each from this damage; still level after Time: a draw
+	Growth = 80, -- knockback = knock * (1 + damage / Growth)
+	Lift = 9, -- extra upward speed per step of growth, so heavy damage sends fighters up and out
+	StunGrowth = 0.4, -- how much of the growth also lengthens the flight (the push), not the hitstun
+	MaxScale = 4.5, -- knockback never grows past this many times the base
+	MinFly = 0.25, -- shortest flight a hit gives at high damage (seconds)
+	Stage = { HalfWidth = 13, Platforms = { { X = -8, Y = 4.5, W = 6 }, { X = 8, Y = 4.5, W = 6 }, { X = 0, Y = 9, W = 7 } } },
+	Blast = { Side = 16, Top = 34, Bottom = -14 }, -- past the stage edge, above, below: a lost life
+	Respawn = { Height = 12, Protect = 2, Sink = 1.5 }, -- the lantern platform: height over the stage, seconds, studs/s
+	Air = { Jumps = 1, FastFall = 70, DodgeSpeed = 22, DropTime = 0.3 }, -- extra jumps, fast fall speed, air dodge, drop-through
+	Recover = { Up = 56, Drift = 8 }, -- the recovery special (Rise, or an equal updraft): once per airtime
+	RecoverName = "UPDRAFT", -- what fighters without Rise call their recovery
+	Heat = { { 0, { 255, 255, 255 } }, { 60, { 255, 200, 60 } }, { 120, { 230, 50, 40 } } }, -- damage colours on the HUD
+	Camera = { Margin = 8, MinScale = 2, MaxScale = 4 }, -- whole-number zoom steps between these pixel scales
+}
+
 -- Server checks on what clients send (Duels.Security)
 DuelConfig.Security = {
 	-- messages per second (refill) and burst, per player; extra messages are dropped
@@ -2587,6 +2609,130 @@ end
 
 return FrameData
 ]==],
+["Knockout"] = [==[--[[
+	KNOCKOUT  (ReplicatedStorage.Duels.Knockout)   the shapes and sums of the KNOCKOUT ruleset, shared by the
+	server (lives, ring-outs, knockback) and the clients (platforms, HUD, camera). Numbers: DuelConfig.Knockout.
+	Positions are local to a match instance (x measured from its OriginX); the floor top is DuelConfig.Arena.FloorY.
+
+	Knockout.Stage(mapId) -> { HalfWidth, Platforms = { { X, Y, W } } }   the map's own, or the default stage
+	Knockout.Ground(stage, x, footY) -> surface y | nil   what the feet at (x, footY) stand on (floor or platform)
+	Knockout.PlatformAt(stage, x, footY) -> platform | nil   the platform (not the floor) under those feet
+	Knockout.Out(stage, x, y) -> bool   past a blast line: a lost life
+	Knockout.Scale(percent) -> knockback multiplier   Knockout.Launch(info, percent) -> vx, vy, flight seconds
+	Knockout.Heat(percent) -> Color3 (white, gold, red)   Knockout.Recovery(fighterId) -> the recovery's name
+	Knockout.Leader(lives1, lives2, pct1, pct2) -> 1 | 2 | 0   who leads at time (0 = level: sudden death)
+	Knockout.Zoom(spanX, spanY, viewW, viewH, pixel) -> whole-number pixel scale that keeps both in view
+]]
+local RS = game:GetService("ReplicatedStorage")
+local Duels = RS:WaitForChild("Duels")
+local DuelConfig = require(Duels:WaitForChild("DuelConfig"))
+local Maps = require(Duels:WaitForChild("Maps"))
+
+local Knockout = {}
+local K = DuelConfig.Knockout
+local FEET = 0.35 -- how close above a surface the feet must be to stand on it
+
+function Knockout.Stage(mapId)
+	local m = Maps.Valid(mapId) and Maps.Get(mapId) or nil
+	return (m and m.Knockout) or K.Stage
+end
+
+function Knockout.PlatformAt(stage, x, footY)
+	for _, p in ipairs(stage.Platforms or {}) do
+		if math.abs(x - p.X) <= p.W / 2 + 0.5 and footY >= p.Y - FEET and footY <= p.Y + FEET then
+			return p
+		end
+	end
+	return nil
+end
+
+function Knockout.Ground(stage, x, footY)
+	local floor = DuelConfig.Arena.FloorY
+	if math.abs(x) <= stage.HalfWidth + 1 and footY >= floor - FEET and footY <= floor + FEET then
+		return floor
+	end
+	local p = Knockout.PlatformAt(stage, x, footY)
+	return p and p.Y or nil
+end
+
+function Knockout.Out(stage, x, y)
+	local B = K.Blast
+	return math.abs(x) > stage.HalfWidth + B.Side or y > B.Top or y < B.Bottom
+end
+
+function Knockout.Scale(percent)
+	return math.min(K.MaxScale, 1 + math.max(percent or 0, 0) / K.Growth)
+end
+
+-- the push a hit gives at this damage: sideways speed, upward speed, and how long the flight lasts
+function Knockout.Launch(info, percent)
+	local s = Knockout.Scale(percent)
+	local grow = s - 1
+	local vx = (info.Knock or 0) * s
+	local up = info.KnockUp or 0
+	local vy = up < 0 and up * s or up * s + K.Lift * grow -- spikes drive down harder; everything else lifts
+	local fly = (info.HitStun or 0.4) * (1 + grow * K.StunGrowth)
+	if grow > 0.5 then
+		fly = math.max(fly, K.MinFly)
+	end
+	return vx, vy, fly
+end
+
+function Knockout.Heat(percent)
+	local h = K.Heat
+	percent = math.max(percent or 0, 0)
+	local function col(c)
+		return Color3.fromRGB(c[1], c[2], c[3])
+	end
+	for i = 1, #h - 1 do
+		local a, b = h[i], h[i + 1]
+		if percent <= b[1] then
+			local t = (percent - a[1]) / (b[1] - a[1])
+			return col(a[2]):Lerp(col(b[2]), math.clamp(t, 0, 1))
+		end
+	end
+	return col(h[#h][2])
+end
+
+function Knockout.Recovery(fighterId)
+	local f = DuelConfig.Roster[fighterId or 0]
+	local kit = f and f.Kit
+	if kit then
+		if kit.S1 == "Rise" then
+			return kit.S1Name
+		elseif kit.S2 == "Rise" then
+			return kit.S2Name
+		end
+	end
+	return K.RecoverName
+end
+
+function Knockout.Leader(l1, l2, p1, p2)
+	if l1 ~= l2 then
+		return l1 > l2 and 1 or 2
+	end
+	if math.abs((p1 or 0) - (p2 or 0)) > 1e-6 then
+		return (p1 or 0) < (p2 or 0) and 1 or 2
+	end
+	return 0
+end
+
+function Knockout.Zoom(spanX, spanY, viewW, viewH, pixel)
+	local C = K.Camera
+	local best = C.MinScale
+	for s = C.MaxScale, C.MinScale, -1 do
+		local studsW = viewW / (s / pixel) -- (s screen pixels per art pixel; pixel studs per art pixel)
+		local studsH = viewH / (s / pixel)
+		if spanX + C.Margin * 2 <= studsW and spanY + C.Margin * 2 <= studsH then
+			best = s
+			break
+		end
+	end
+	return best
+end
+
+return Knockout
+]==],
 ["Maps"] = {
 ["GreatForge"] = [=[-- THE GREAT FORGE (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
 return {
@@ -2618,6 +2764,7 @@ return {
 	Music = 0,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Knockout = { HalfWidth = 16, Platforms = {} }, -- platforms { X, Y, W } (Duels.Knockout)
 	Effects = {
 		{ Kind = "Sparks", Count = 20 },
 	},
@@ -2654,6 +2801,7 @@ return {
 	Music = 0,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Knockout = { HalfWidth = 13, Platforms = { { X = -8, Y = 4.5, W = 6 }, { X = 8, Y = 4.5, W = 6 }, { X = 0, Y = 9, W = 7 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Effects = {
 		{ Kind = "Stars", Count = 14 },
 		{ Kind = "Glow", Size = 9, Strength = 1, At = { { 150, 151 }, { 426, 151 } } }, -- stone lantern windows (MID pixels)
@@ -2694,6 +2842,7 @@ return {
 	Music = 0,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Knockout = { HalfWidth = 15, Platforms = { { X = -6, Y = 5, W = 8 }, { X = 9, Y = 7.5, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Effects = {
 		{ Kind = "Snow", Count = 40 },
 	},
@@ -2730,6 +2879,7 @@ return {
 	Music = 0,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Knockout = { HalfWidth = 12, Platforms = { { X = -9, Y = 5, W = 5 }, { X = 0, Y = 5, W = 5 }, { X = 9, Y = 5, W = 5 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Effects = {
 		{ Kind = "Rain", Count = 60 },
 	},
@@ -2766,6 +2916,7 @@ return {
 	Music = 0,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Knockout = { HalfWidth = 14, Platforms = { { X = -7, Y = 4.5, W = 6 }, { X = 7, Y = 4.5, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Effects = {
 		{ Kind = "Fireflies", Count = 16 },
 	},
@@ -2839,6 +2990,7 @@ return {
 	Music = 0,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Knockout = { HalfWidth = 14, Platforms = { { X = -8, Y = 6, W = 6 }, { X = 8, Y = 6, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Effects = {
 		{ Kind = "Petals", Tree = { 288, 10, 280 }, Count = 10, Colours = { { 255, 255, 255 }, { 246, 220, 140 } } },
 	},
@@ -2875,6 +3027,7 @@ return {
 	Music = 0,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Knockout = { HalfWidth = 13, Platforms = { { X = 0, Y = 5, W = 10 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Effects = {
 		{ Kind = "Embers", Count = 10 },
 	},
@@ -2911,6 +3064,7 @@ return {
 	Music = 0,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Knockout = { HalfWidth = 12, Platforms = { { X = -7, Y = 4, W = 5 }, { X = 7, Y = 4, W = 5 }, { X = -3, Y = 8.5, W = 4 }, { X = 3, Y = 8.5, W = 4 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Effects = {
 		{ Kind = "Glow", Size = 6, Strength = 0.8, At = { { 100, 60 }, { 200, 50 }, { 288, 44 }, { 376, 50 }, { 476, 60 } } },
 	},
@@ -2927,6 +3081,8 @@ return {
 	  Palette = { Sky = { 6 colours, top to bottom }, Mid, Floor = { top, edge, under }, Accent, Backdrop, Underfloor }
 	  Preview = { Thumb = image id (0 = drawn from the palette) }   Music, Ambience = sound ids (0 = silent)
 	  Duel = { HalfWidth, FloorY, Spawns, Platforms = {} }   (Ranked duels are flat with walls)
+	  Knockout = { HalfWidth, Platforms = { { X, Y, W } } }   the KNOCKOUT stage: a floor HalfWidth each side of the
+	             centre with open edges, and thin platforms you can jump up through and drop down through
 	  Effects = { { Kind = "Petals" | "Embers" | "Glow" | "Rain" | "Snow" | "Fireflies" | "Sparks" | "Stars", ... } }
 	  Hazards = {}   (off by default; Phase 7)
 	The server builds collision from Duel; the client draws from Art / Palette / Effects.
@@ -3689,6 +3845,11 @@ DUEL_SERVER = {
 	ARENA  (ServerScriptService.Duels.Arena)
 	The physical stage only: an invisible floor and two walls. Everything you see is drawn by the client
 	(Duels.ArenaView) from the arena art, so the server never streams decoration.
+	KNOCKOUT (stage = Knockout.Stage(map)): a floor HalfWidth each side with open edges and no walls, and thin
+	platforms. Each platform is built twice: "Platform" (group DuelPlat) for players, whose own machines switch
+	it solid only while their feet are above it (jump up through, drop down through), and "CpuPlatform"
+	(group DuelCpuPlat) that only the server-run CPU touches, switched the same way by the server.
+	Arena.Lantern(folder, ox, slot) -> the respawn platform (it sinks; the match removes it)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
@@ -3708,8 +3869,11 @@ local function block(parent, name, size, pos)
 	return p
 end
 
--- Arena.Build(parent, ox): the stage of one match instance, centred on x = ox (default: workspace, 0)
-function Arena.Build(parent, ox)
+local PLATFORM = 0.6 -- platform thickness (its top is the platform's Y)
+
+-- Arena.Build(parent, ox, stage): the stage of one match instance, centred on x = ox (default: workspace, 0).
+-- stage (a Knockout stage) builds the open Knockout layout instead of the walled duel floor.
+function Arena.Build(parent, ox, stage)
 	local A = DuelConfig.Arena
 	parent = parent or workspace
 	ox = ox or 0
@@ -3719,6 +3883,21 @@ function Arena.Build(parent, ox)
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "DuelArena"
+	if stage then
+		local hw = stage.HalfWidth
+		block(folder, "Floor", Vector3.new(hw * 2, 6, 12), Vector3.new(ox, A.FloorY - 3, 0))
+		for i, p in ipairs(stage.Platforms or {}) do
+			for _, kind in ipairs({ "Platform", "CpuPlatform" }) do
+				local part = block(folder, kind, Vector3.new(p.W, PLATFORM, 12), Vector3.new(ox + p.X, p.Y - PLATFORM / 2, 0))
+				part.CollisionGroup = kind == "Platform" and "DuelPlat" or "DuelCpuPlat"
+				part:SetAttribute("Top", p.Y)
+				part:SetAttribute("Index", i)
+			end
+		end
+		folder:SetAttribute("Knockout", true)
+		folder.Parent = parent
+		return folder
+	end
 	local w = A.HalfWidth
 	block(folder, "Floor", Vector3.new(w * 2 + 20, 4, 12), Vector3.new(ox, A.FloorY - 2, 0))
 	-- walls: a fighter's root is 2 wide, so its centre stops 1 stud inside the wall face at +-HalfWidth
@@ -3726,6 +3905,15 @@ function Arena.Build(parent, ox)
 	block(folder, "WallR", Vector3.new(4, 60, 12), Vector3.new(ox + w + 1 + 2, 30, 0))
 	folder.Parent = parent
 	return folder
+end
+
+function Arena.Lantern(folder, ox, slot)
+	local K = DuelConfig.Knockout
+	local old = folder:FindFirstChild("Lantern" .. slot)
+	if old then
+		old:Destroy()
+	end
+	return block(folder, "Lantern" .. slot, Vector3.new(3, PLATFORM, 12), Vector3.new(ox, DuelConfig.Arena.FloorY + K.Respawn.Height - PLATFORM / 2, 0))
 end
 
 return Arena
@@ -3774,10 +3962,15 @@ return Arena
 	Combat.Block(model, on, parry)  Combat.Dodge(model, dir)  Combat.Stance(model) -> bool
 	Combat.Throw(model, face)  Combat.Burst(model) -> bool  (parry: the CPU may parry only when it says so)
 	Combat.Mod(model, key) -> the multiplier its current stance gives (DuelConfig.StanceMod)
+	KNOCKOUT bodies (attribute Rules = "Knockout", stage from hooks.Stage(model)): hits add to Percent instead
+	of taking Health (nobody is knocked out by damage), and push harder the higher it is (Knockout.Launch).
+	In the air: one dodge and one recovery (Combat.Recover: the Rise special, or an equal updraft) per airtime.
+	Combat.Protect(model, seconds): untouchable after a respawn, until it runs out or they attack.
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
+local Knockout = require(RS.Duels:WaitForChild("Knockout"))
 
 local Combat = {}
 local C = DuelConfig.Combat
@@ -3829,7 +4022,7 @@ end
 local function untouchable(model)
 	local s = st(model)
 	local now = os.clock()
-	return now < s.Invuln or (s.GetupFrom ~= nil and now >= s.GetupFrom and now < s.GetupTo)
+	return now < s.Invuln or now < (s.Protect or 0) or (s.GetupFrom ~= nil and now >= s.GetupFrom and now < s.GetupTo)
 end
 Combat.Untouchable = untouchable
 
@@ -3876,6 +4069,10 @@ function Combat.Setup(model, keepMeter)
 	end
 	model:SetAttribute("Combo", 0)
 	model:SetAttribute("Move", "")
+	if model:GetAttribute("Rules") == "Knockout" then
+		model:SetAttribute("Percent", 0)
+	end
+	model:SetAttribute("ProtectUntil", 0)
 	if model:GetAttribute("Stance") ~= "B" then -- the stance carries over between rounds
 		model:SetAttribute("Stance", "A")
 	end
@@ -3892,12 +4089,24 @@ end
 
 local function airborne(model)
 	local r = rootOf(model)
-	return r ~= nil and r.Position.Y - DuelConfig.RootHeight() > DuelConfig.Arena.FloorY + 0.6
+	if not r then
+		return false
+	end
+	local foot = r.Position.Y - DuelConfig.RootHeight()
+	local stage = hooks and hooks.Stage and hooks.Stage(model)
+	if stage then -- KNOCKOUT: standing on the floor or on a platform
+		return Knockout.Ground(stage, r.Position.X - (model:GetAttribute("OriginX") or 0), foot) == nil
+	end
+	return foot > DuelConfig.Arena.FloorY + 0.6
 end
 Combat.Airborne = airborne
 
 -- push a body: its owner's machine moves it (no lag for them); the server moves player-less bodies itself
 local function knock(model, vx, vy, stun)
+	if math.abs(vx) > 40 then -- (a Knockout launch: the movement check lets the body fly this fast for a moment)
+		model:SetAttribute("FastSpeed", math.abs(vx) + 10)
+		model:SetAttribute("FastUntil", DuelConfig.Now() + stun + 0.3)
+	end
 	local p = hooks.PlayerOf(model)
 	if p then
 		net:FireClient(p, "Knock", vx, vy, stun)
@@ -3961,6 +4170,7 @@ local function land(attacker, victim, face, info)
 	vs.Quiet, as.Quiet = now, now
 	local armored = false
 	local hp = victim:GetAttribute("Health") or C.MaxHealth
+	local ko = victim:GetAttribute("Rules") == "Knockout" -- damage percent, not health
 	if not info.Unblockable and victim:GetAttribute("Action") == "block" and (victim:GetAttribute("Face") or 1) ~= face then
 		-- PARRY: the guard went up just in time: nothing gets through, and a swing (not a shot) is thrown off
 		if vs.CanParry and now - (vs.BlockAt or -math.huge) <= C.Parry.Window then
@@ -3983,8 +4193,12 @@ local function land(attacker, victim, face, info)
 			return
 		end
 		local chip = math.max(1, math.floor(info.Damage * C.Block.Chip * mod(victim, "Chip") + 0.5))
-		hp = math.max(hp - chip, 0)
-		victim:SetAttribute("Health", hp)
+		if ko then
+			victim:SetAttribute("Percent", (victim:GetAttribute("Percent") or 0) + chip)
+		else
+			hp = math.max(hp - chip, 0)
+			victim:SetAttribute("Health", hp)
+		end
 		victim:SetAttribute("BlockedAt", DuelConfig.Now())
 		victim:SetAttribute("LastDamage", chip)
 		vs.Busy = now + C.Block.Stun
@@ -4047,8 +4261,12 @@ local function land(attacker, victim, face, info)
 			stat *= mod(attacker, "Finisher")
 		end
 		local dmg = math.max(1, math.floor(info.Damage * scale * stat + 0.5))
-		hp = math.max(hp - dmg, 0)
-		victim:SetAttribute("Health", hp)
+		if ko then
+			victim:SetAttribute("Percent", (victim:GetAttribute("Percent") or 0) + dmg)
+		else
+			hp = math.max(hp - dmg, 0)
+			victim:SetAttribute("Health", hp)
+		end
 		victim:SetAttribute("LastDamage", dmg)
 		as.ComboDamage = (as.ComboDamage or 0) + dmg
 		attacker:SetAttribute("Combo", as.Combo)
@@ -4086,7 +4304,13 @@ local function land(attacker, victim, face, info)
 	else
 		setAction(victim, "hurt", -face)
 		vs.Busy = now + info.HitStun
-		knock(victim, face * info.Knock, info.KnockUp or 0, info.HitStun)
+		if ko then -- the higher the damage, the further they fly (the stun itself stays the move's own)
+			local vx, vy, fly = Knockout.Launch(info, victim:GetAttribute("Percent") or 0)
+			vs.Busy = now + math.max(info.HitStun, fly * 0.6)
+			knock(victim, face * vx, vy, fly)
+		else
+			knock(victim, face * info.Knock, info.KnockUp or 0, info.HitStun)
+		end
 		if info.Final or info.Throw then -- knocked down: a moment untouchable once back up
 			vs.GetupFrom = now + info.HitStun
 			vs.GetupTo = vs.GetupFrom + C.GetupInvuln
@@ -4159,7 +4383,9 @@ local function stepShots(dt)
 		local step = sh.M.Shot.Speed * dt
 		sh.Dist += step
 		local x = p.Position.X + sh.Face * step
-		local done = sh.Dist >= sh.M.Shot.Range or math.abs(x - (sh.Owner:GetAttribute("OriginX") or 0)) > DuelConfig.Arena.HalfWidth + 2 or not sh.Owner.Parent
+		local stage = sh.Owner.Parent and hooks.Stage and hooks.Stage(sh.Owner)
+		local edge = stage and stage.HalfWidth + DuelConfig.Knockout.Blast.Side or DuelConfig.Arena.HalfWidth + 2
+		local done = sh.Dist >= sh.M.Shot.Range or math.abs(x - (sh.Owner:GetAttribute("OriginX") or 0)) > edge or not sh.Owner.Parent
 		if not done then
 			p.CFrame = CFrame.new(x, p.Position.Y, 0)
 			local victim = hooks.Opponent(sh.Owner)
@@ -4233,6 +4459,10 @@ local function use(model, name, face)
 		m.Startup, m.Recovery = m.Startup * su, m.Recovery * rc
 	end
 	s.Token += 1
+	if (s.Protect or 0) > now then -- attacking ends the respawn protection
+		s.Protect = 0
+		model:SetAttribute("ProtectUntil", 0)
+	end
 	s.Move, s.MoveAt, s.Done = name, now, false
 	s.Busy = now + DuelConfig.MoveTime(m)
 	s.Quiet = now
@@ -4333,6 +4563,12 @@ function Combat.Dodge(model, dir)
 	local now = os.clock()
 	if Combat.Busy(model) or now < s.NextDodge or not hooks.CanAct(model) then
 		return false
+	end
+	if model:GetAttribute("Rules") == "Knockout" and airborne(model) then
+		if s.AirDodged then
+			return false -- one air dodge until they land
+		end
+		s.AirDodged = true
 	end
 	local D = C.Dodge
 	s.NextDodge = now + D.Cooldown
@@ -4481,6 +4717,30 @@ function Combat.Stance(model)
 end
 
 -- every Heartbeat: projectiles, clearing finished actions, combo reset, training refills
+-- KNOCKOUT: the recovery special (up in the air, after the jumps are spent): the fighter's Rise, or an equal
+-- updraft for those without one. Once per airtime, whatever its cooldown
+function Combat.Recover(model, face)
+	if model:GetAttribute("Rules") ~= "Knockout" or not airborne(model) then
+		return false
+	end
+	local s = st(model)
+	if s.Recovered then
+		return false
+	end
+	if use(model, "Rise", face) then
+		s.Recovered = true
+		model:SetAttribute("RecoverAt", DuelConfig.Now())
+		return true
+	end
+	return false
+end
+
+function Combat.Protect(model, seconds)
+	local s = st(model)
+	s.Protect = os.clock() + seconds
+	model:SetAttribute("ProtectUntil", DuelConfig.Now() + seconds)
+end
+
 function Combat.Step(dt)
 	stepShots(dt or 1 / 60)
 	local now = os.clock()
@@ -4490,6 +4750,13 @@ function Combat.Step(dt)
 		else
 			local training = hooks.Training(model)
 			local a = model:GetAttribute("Action")
+			if (s.AirDodged or s.Recovered) and not airborne(model) then -- landed: the air dodge and recovery are back
+				s.AirDodged, s.Recovered = nil, nil
+			end
+			if s.Protect and s.Protect > 0 and now >= s.Protect then
+				s.Protect = 0
+				model:SetAttribute("ProtectUntil", 0)
+			end
 			if (a == "attack" or a == "dodge" or a == "hurt" or a == "stance" or a == "throw" or a == "thrown" or a == "guardbreak" or a == "burst") and now >= s.Busy then
 				setAction(model, "")
 				if a == "attack" then
@@ -4834,14 +5101,14 @@ function Handlers.Leave(player)
 	leave(player)
 end
 
-local function private(player, n, kind, mapId)
+local function private(player, n, kind, mapId, rules)
 	n = V.Fighter(n)
 	if not n or not pickReady(player) then
 		return nil
 	end
 	picked(player)
 	leave(player)
-	return MatchManager.Private(player, n, kind, mapId), n
+	return MatchManager.Private(player, n, kind, mapId, rules), n
 end
 
 -- TRAINING (practice): you against the opponent you chose, who fights back at the chosen level; no rounds
@@ -4859,8 +5126,9 @@ end
 
 -- VS CPU: you against a CPU fighter (yours to choose) of the chosen level, with the full match rules
 -- mapId (optional): a fight stage from Maps ("Random" too); none or a bad one = a random stage
-function Handlers.VsCpu(player, n, level, opponent, mapId)
-	local inst, mine = private(player, n, "cpu", V.Map(mapId, false))
+-- rules (optional): "Knockout" for the KNOCKOUT ruleset; anything else is a Duel
+function Handlers.VsCpu(player, n, level, opponent, mapId, rules)
+	local inst, mine = private(player, n, "cpu", V.Map(mapId, false), rules == "Knockout" and "Knockout" or nil)
 	if inst then
 		MatchManager.AddCpu(inst, player, mine, V.OneOf(level, DuelConfig.Ai.Levels) or DuelConfig.Ai.Default, V.Fighter(opponent))
 	end
@@ -5094,6 +5362,14 @@ function Handlers.Dodge(player, dir)
 	end
 end
 
+-- KNOCKOUT: the recovery special (once per airtime; the server checks the ruleset and the air)
+function Handlers.Recover(player, face)
+	local m = myBody(player)
+	if m and V.Dir(face) then
+		Combat.Recover(m, face)
+	end
+end
+
 Net.OnServerEvent:Connect(function(player, msg, ...)
 	local h = type(msg) == "string" and Handlers[msg]
 	if h and Security.Allow(player, msg) then
@@ -5207,11 +5483,17 @@ end)
 	  DuelRoundWinner (slot, 0 = draw), DuelResult ("KO" | "PERFECT" | "TIME" | "DRAW"), DuelWinner (match),
 	  DuelMaxCombo1/2, DuelDamage1/2, DuelRematch1/2
 	Combat asks Match.CanAct() before it takes any request.
+	KNOCKOUT (hooks.Rules() == "Knockout"): one long round (DuelConfig.Knockout.Time) with Lives each. A body
+	past a blast line loses a life (RingOut) and comes back on a lantern (hooks.Respawn); the last life lost
+	ends the match. At time: more lives wins, then lower damage; level: SUDDEN DEATH (one life each from
+	SuddenDeath.Percent damage), and still level after its time: the lower damage, level again: another.
+	Attributes: DuelRules, DuelLives1/2, DuelSudden, DuelRingOutAt, DuelRingOutSlot; each body's Percent.
 
 	Match.new(folder, hooks) -> match   hooks: Body(slot) -> model, Training() -> bool, Reset(model, slot),
 	  IsCpu(slot) -> bool, MatchOver(champ, seconds)
 	match:Step()   match:OnKo(loser, winner) -> true if the match handled it   match:CanAct() -> bool
-	match:Rematch(slot)   match:Phase() -> name
+	match:Rematch(slot)   match:Phase() -> name   match:RingOut(model, slot) -> true if the match took the life
+	more hooks: Rules() -> "Duel" | "Knockout", Respawn(model, slot)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
@@ -5219,6 +5501,8 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Match = {}
 Match.__index = Match
 local R = DuelConfig.Rounds
+local K = DuelConfig.Knockout
+local KnockoutLeader = require(RS.Duels:WaitForChild("Knockout")).Leader
 
 local function now()
 	return DuelConfig.Now()
@@ -5248,6 +5532,20 @@ local function bodies(self)
 	return self.hooks.Body(1), self.hooks.Body(2)
 end
 
+local function knockout(self)
+	return self.hooks.Rules ~= nil and self.hooks.Rules() == "Knockout"
+end
+
+-- the damage a body took this life (sudden death starts everyone at SuddenDeath.Percent: not dealt by anyone)
+local function taken(self, m)
+	return math.max(0, (m:GetAttribute("Percent") or 0) - (self.st.Sudden and K.SuddenDeath.Percent or 0))
+end
+
+local function setLives(self, slot, n)
+	self.st.Lives[slot] = n
+	set(self, "DuelLives" .. slot, n)
+end
+
 local function startRound(self)
 	local st, hooks = self.st, self.hooks
 	set(self, "DuelRound", st.Round)
@@ -5273,7 +5571,16 @@ local function newMatch(self, pair)
 	st.Votes = { false, false }
 	st.StartedAt = now()
 	set(self, "DuelMatchId", st.Id)
-	set(self, "DuelRoundsToWin", R.ToWin)
+	local ko = knockout(self)
+	st.Knockout = ko
+	set(self, "DuelRules", ko and "Knockout" or "Duel")
+	set(self, "DuelRoundsToWin", ko and 1 or R.ToWin)
+	st.Lives, st.Sudden = {}, false
+	set(self, "DuelSudden", false)
+	set(self, "DuelRingOutSlot", 0)
+	for i = 1, 2 do
+		setLives(self, i, ko and K.Lives or 0)
+	end
 	set(self, "DuelWins1", 0)
 	set(self, "DuelWins2", 0)
 	set(self, "DuelWinner", 0)
@@ -5364,13 +5671,17 @@ function Match:Step()
 	if st.Phase == "intro" then
 		if t >= st.IntroLen then
 			phase(self, "fight")
-			st.RoundEnd = now() + R.RoundTime
+			st.RoundEnd = now() + (st.Knockout and K.Time or R.RoundTime)
 			st.StartHp = { a:GetAttribute("Health") or 0, b:GetAttribute("Health") or 0 }
 			set(self, "DuelRoundEnd", st.RoundEnd)
 		end
 	elseif st.Phase == "fight" then
 		track(self, a, b)
-		if now() >= st.RoundEnd then
+		if st.Knockout then
+			if now() >= st.RoundEnd then
+				self:KnockoutTime(a, b)
+			end
+		elseif now() >= st.RoundEnd then
 			-- TIME: more health left wins (as a share of the maximum)
 			local ka = (a:GetAttribute("Health") or 0) / (a:GetAttribute("MaxHealth") or 1)
 			local kb = (b:GetAttribute("Health") or 0) / (b:GetAttribute("MaxHealth") or 1)
@@ -5388,12 +5699,17 @@ function Match:Step()
 	elseif st.Phase == "ko" then
 		if t >= R.KoTime then
 			-- damage dealt this round counts toward the results
-			local maxA, maxB = a:GetAttribute("MaxHealth") or 100, b:GetAttribute("MaxHealth") or 100
-			st.Damage[1] += math.max(0, (st.StartHp and st.StartHp[2] or maxB) - (b:GetAttribute("Health") or 0))
-			st.Damage[2] += math.max(0, (st.StartHp and st.StartHp[1] or maxA) - (a:GetAttribute("Health") or 0))
+			if st.Knockout then -- (damage dealt: every life's percent, counted as each life ends, plus what is left)
+				st.Damage[1] += taken(self, b)
+				st.Damage[2] += taken(self, a)
+			else
+				local maxA, maxB = a:GetAttribute("MaxHealth") or 100, b:GetAttribute("MaxHealth") or 100
+				st.Damage[1] += math.max(0, (st.StartHp and st.StartHp[2] or maxB) - (b:GetAttribute("Health") or 0))
+				st.Damage[2] += math.max(0, (st.StartHp and st.StartHp[1] or maxA) - (a:GetAttribute("Health") or 0))
+			end
 			set(self, "DuelDamage1", st.Damage[1])
 			set(self, "DuelDamage2", st.Damage[2])
-			local champ = st.Wins[1] >= R.ToWin and 1 or (st.Wins[2] >= R.ToWin and 2 or 0)
+			local champ = st.Wins[1] >= (st.Knockout and 1 or R.ToWin) and 1 or (st.Wins[2] >= (st.Knockout and 1 or R.ToWin) and 2 or 0)
 			if champ > 0 then
 				set(self, "DuelWinner", champ)
 				phase(self, "over")
@@ -5406,6 +5722,57 @@ function Match:Step()
 			end
 		end
 	end
+end
+
+-- KNOCKOUT: a body crossed a blast line
+function Match:RingOut(model, slot)
+	local st = self.st
+	if not st.Knockout or st.Phase ~= "fight" then
+		return false -- not a match life (between rounds, training): the manager just puts it back
+	end
+	local other = 3 - slot
+	st.Damage[other] += taken(self, model)
+	setLives(self, slot, math.max(0, (st.Lives[slot] or 0) - 1))
+	set(self, "DuelRingOutAt", now())
+	set(self, "DuelRingOutSlot", slot)
+	self.hooks.Respawn(model, slot) -- (the last life too: back on the stage for the results)
+	if st.Lives[slot] <= 0 then
+		endRound(self, other, "KO")
+		local w = self.hooks.Body(other)
+		if w then
+			w:SetAttribute("Action", "victory")
+			w:SetAttribute("ActionAt", now())
+		end
+		model:SetAttribute("Action", "ko")
+		model:SetAttribute("ActionAt", now())
+	end
+	return true
+end
+
+-- KNOCKOUT at time: more lives, then lower damage; level: sudden death
+function Match:KnockoutTime(a, b)
+	local st = self.st
+	local w = KnockoutLeader(st.Lives[1], st.Lives[2], a:GetAttribute("Percent") or 0, b:GetAttribute("Percent") or 0)
+	if w > 0 then
+		local loser, winner = w == 1 and b or a, w == 1 and a or b
+		endRound(self, w, "TIME")
+		loser:SetAttribute("Action", "ko")
+		loser:SetAttribute("ActionAt", now())
+		winner:SetAttribute("Action", "victory")
+		winner:SetAttribute("ActionAt", now())
+		return
+	end
+	-- SUDDEN DEATH: one life each, already badly hurt, a short clock
+	st.Sudden = true
+	set(self, "DuelSudden", true)
+	for slot, m in ipairs({ a, b }) do
+		st.Damage[3 - slot] += taken(self, m)
+		setLives(self, slot, 1)
+		self.hooks.Respawn(m, slot)
+		m:SetAttribute("Percent", K.SuddenDeath.Percent)
+	end
+	st.RoundEnd = now() + K.SuddenDeath.Time
+	set(self, "DuelRoundEnd", st.RoundEnd)
 end
 
 function Match.new(folder, hooks)
@@ -5431,7 +5798,10 @@ return Match
 
 	MatchManager.Init(net, hooks)   hooks: MatchOver(inst, champ, seconds), Spawned(player, inst, slot)
 	MatchManager.Online(player, fighter)          join (or change fighter in) an online match
-	MatchManager.Private(player, fighter, kind, mapId)   -> inst | nil   a fresh private instance, the player in slot 1
+	MatchManager.Private(player, fighter, kind, mapId, rules)   -> inst | nil   a fresh private instance, the player in
+	  slot 1. rules "Knockout" (VS CPU and arcade only) plays the KNOCKOUT ruleset: an open stage with platforms
+	  (Knockout.Stage of the map), damage percent, lives and ring-outs; anything else is a Duel
+	Instance fields: Rules ("Duel" | "Knockout"), Stage (the Knockout stage, nil in a Duel). Folder attribute Rules.
 	MatchManager.SetMap(inst, mapId)   the stage the clients draw (folder attribute MapId). Every stage shares
 	  DuelConfig.Arena's walls, floor and spawns, so a map change never moves anyone. Online matches get a
 	  random fight stage; private ones the stage the player picked (training and tutorial: the practice hall)
@@ -5450,6 +5820,7 @@ local Sparring = require(script.Parent:WaitForChild("Sparring"))
 local Match = require(script.Parent:WaitForChild("Match"))
 local Security = require(script.Parent:WaitForChild("Security"))
 local Maps = require(RS:WaitForChild("Duels"):WaitForChild("Maps"))
+local Knockout = require(RS:WaitForChild("Duels"):WaitForChild("Knockout"))
 
 local MM = {}
 local M = DuelConfig.Matches
@@ -5517,10 +5888,10 @@ local function isTraining(inst)
 	return ci ~= nil and not inst.Slots[ci].Cpu
 end
 
-local function place(inst, slot)
+local function place(inst, slot, x, y)
 	local o = inst.Slots[slot]
 	if o and not o.Partner then
-		net:FireClient(o, "Place", inst.OriginX + A.Spawns[slot]) -- the player's machine owns its body
+		net:FireClient(o, "Place", x or inst.OriginX + A.Spawns[slot], y) -- the player's machine owns its body
 	end
 end
 
@@ -5529,6 +5900,32 @@ local function resetBody(inst, m, slot, keepMeter)
 	Rig.Reset(m, slot)
 	Security.Mover.Trust(m)
 	place(inst, slot)
+	local l = inst.Lanterns and inst.Lanterns[slot]
+	if l then
+		l.Part:Destroy()
+		inst.Lanterns[slot] = nil
+	end
+end
+
+-- KNOCKOUT: a lost life. Back above the stage's centre on a lantern platform that sinks slowly, untouchable
+-- for Respawn.Protect seconds (attacking ends that early); damage back to 0, the meter kept
+local function respawn(inst, m, slot)
+	local K = DuelConfig.Knockout
+	local arena = inst.Folder:FindFirstChild("DuelArena")
+	Combat.Setup(m, true)
+	local y = A.FloorY + K.Respawn.Height
+	Rig.Reset(m, slot, inst.OriginX, y)
+	Security.Mover.Trust(m)
+	place(inst, slot, inst.OriginX, y)
+	Combat.Protect(m, K.Respawn.Protect)
+	if arena then
+		inst.Lanterns = inst.Lanterns or {}
+		local old = inst.Lanterns[slot]
+		if old then
+			old.Part:Destroy()
+		end
+		inst.Lanterns[slot] = { Part = Arena.Lantern(arena, inst.OriginX, slot), Until = now() + K.Respawn.Protect }
+	end
 end
 
 -- a fight stage at random (no practice hall)
@@ -5540,9 +5937,13 @@ end
 function MM.SetMap(inst, mapId)
 	inst.MapId = Maps.Valid(mapId) and mapId or Maps.Default
 	inst.Folder:SetAttribute("MapId", inst.MapId)
+	if inst.Rules == "Knockout" then -- every Knockout stage has its own floor and platforms
+		inst.Stage = Knockout.Stage(inst.MapId)
+		Arena.Build(inst.Folder, inst.OriginX, inst.Stage)
+	end
 end
 
-local function create(kind, owner, mapId)
+local function create(kind, owner, mapId, rules)
 	if MM.Count() >= M.Max then
 		return nil
 	end
@@ -5565,16 +5966,20 @@ local function create(kind, owner, mapId)
 		Owner = owner,
 		Slots = {},
 		CreatedAt = now(),
+		Rules = (rules == "Knockout" and (kind == "cpu" or kind == "arcade")) and "Knockout" or "Duel",
 	}
 	local folder = Instance.new("Folder")
 	folder.Name = tostring(nextId)
 	folder:SetAttribute("MatchId", nextId)
 	folder:SetAttribute("Kind", kind)
 	folder:SetAttribute("OriginX", inst.OriginX)
+	folder:SetAttribute("Rules", inst.Rules)
 	inst.Folder = folder
-	Arena.Build(folder, inst.OriginX)
-	if not Maps.Valid(mapId) then
+	if not Maps.Valid(mapId) or (inst.Rules == "Knockout" and not (Maps.Get(mapId).Rulesets or {}).Knockout) then
 		mapId = (kind == "training" or kind == "tutorial") and "PracticeHall" or randomMap()
+	end
+	if inst.Rules ~= "Knockout" then
+		Arena.Build(folder, inst.OriginX)
 	end
 	MM.SetMap(inst, mapId)
 	inst.Match = Match.new(folder, {
@@ -5590,6 +5995,12 @@ local function create(kind, owner, mapId)
 		end,
 		Reset = function(m, slot, keepMeter)
 			resetBody(inst, m, slot, keepMeter)
+		end,
+		Rules = function()
+			return inst.Rules
+		end,
+		Respawn = function(m, slot)
+			respawn(inst, m, slot)
 		end,
 		MatchOver = function(champ, seconds)
 			if hooks.MatchOver then
@@ -5635,6 +6046,7 @@ local function enter(inst, player, slot, fighter)
 	player:SetAttribute("Slot", slot)
 	player:SetAttribute("Fighter", fighter)
 	local m = Rig.Spawn(player, slot, fighter, inst.OriginX, inst.Id)
+	m:SetAttribute("Rules", inst.Rules)
 	Combat.Setup(m)
 	Security.Mover.Watch(m)
 	if hooks.Spawned then
@@ -5717,9 +6129,9 @@ function MM.Online(player, fighter)
 	return inst
 end
 
-function MM.Private(player, fighter, kind, mapId)
+function MM.Private(player, fighter, kind, mapId, rules)
 	MM.Leave(player)
-	local inst = create(kind, player, mapId)
+	local inst = create(kind, player, mapId, rules)
 	if not inst then
 		net:FireClient(player, "Busy")
 		return nil
@@ -5743,6 +6155,7 @@ function MM.AddCpu(inst, owner, mine, level, opponent)
 		end
 	end
 	local m = Rig.SpawnPartner(slot, n, inst.OriginX, inst.Id)
+	m:SetAttribute("Rules", inst.Rules)
 	Combat.Setup(m)
 	inst.Slots[slot] = { Partner = true, Character = m, Owner = owner, Cpu = level ~= nil }
 	Sparring.SetMode(m, "fight") -- a real opponent that moves, attacks and blocks
@@ -5825,6 +6238,10 @@ MM.Combat = {
 		local inst = MM.OfModel(model)
 		return inst ~= nil and isTraining(inst)
 	end,
+	Stage = function(model) -- the Knockout stage this body fights on (nil: a Duel)
+		local inst = MM.OfModel(model)
+		return inst and inst.Stage or nil
+	end,
 	CanAct = function(model)
 		local inst = MM.OfModel(model)
 		return inst ~= nil and inst.Match:CanAct()
@@ -5853,7 +6270,20 @@ local function keepHonest(inst)
 	for slot = 1, 2 do
 		local m = bodyIn(inst, slot)
 		local r = m and m:FindFirstChild("HumanoidRootPart")
-		if r then
+		if r and inst.Stage then
+			-- KNOCKOUT: no walls; past a blast line is a lost life (the match decides), then a respawn
+			local pos = r.Position
+			local lx = pos.X - inst.OriginX
+			if math.abs(pos.Z) > 0.5 then
+				r.CFrame = CFrame.new(pos.X, pos.Y, 0)
+				Security.Mover.Trust(m)
+			end
+			if Knockout.Out(inst.Stage, lx, pos.Y - DuelConfig.RootHeight()) then
+				if not inst.Match:RingOut(m, slot) then
+					respawn(inst, m, slot)
+				end
+			end
+		elseif r then
 			local pos = r.Position
 			local lx = pos.X - inst.OriginX
 			if pos.Y < A.KillY then
@@ -5907,9 +6337,41 @@ local function fillQueue()
 	end
 end
 
+-- KNOCKOUT each step: lanterns sink and go out; the CPU's own platform copies are solid only under its feet
+local function stepKnockout(inst, dt)
+	local K = DuelConfig.Knockout
+	for slot, l in pairs(inst.Lanterns or {}) do
+		if now() >= l.Until or not l.Part.Parent then
+			l.Part:Destroy()
+			inst.Lanterns[slot] = nil
+		else
+			l.Part.CFrame = l.Part.CFrame - Vector3.new(0, K.Respawn.Sink * (dt or 1 / 60), 0)
+		end
+	end
+	local ci = cpuSlot(inst)
+	local m = ci and inst.Slots[ci].Character
+	local r = m and m:FindFirstChild("HumanoidRootPart")
+	local arena = inst.Folder:FindFirstChild("DuelArena")
+	if r and arena then
+		local foot = r.Position.Y - DuelConfig.RootHeight()
+		local dropping = (m:GetAttribute("DropUntil") or 0) > now()
+		for _, p in ipairs(arena:GetChildren()) do
+			if p.Name == "CpuPlatform" then
+				local solid = not dropping and foot >= (p:GetAttribute("Top") or 0) - 0.15
+				if p.CanCollide ~= solid then
+					p.CanCollide = solid
+				end
+			end
+		end
+	end
+end
+
 function MM.Step(dt)
 	for _, inst in pairs(instances) do
 		inst.Match:Step()
+		if inst.Stage then
+			stepKnockout(inst, dt)
+		end
 		local ci = cpuSlot(inst)
 		if ci then
 			local m = inst.Slots[ci].Character
@@ -6813,7 +7275,7 @@ return Purchases
 	fighter = DuelConfig.Roster index, which drawing the clients show; ox = the match instance's origin X,
 	kept on the body as attribute OriginX; id = its MatchId attribute)
 	Rig.SpawnPartner(slot, fighter, ox) -> model    the server-run CPU fighter
-	Rig.Reset(model, slot)                          back on its mark
+	Rig.Reset(model, slot, x, y)                    back on its mark (or on world x, feet at y)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local PhysicsService = game:GetService("PhysicsService")
@@ -6821,12 +7283,25 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
 local Rig = {}
 local GROUP = "Fighters"
+local CPU = "DuelCpu" -- the server-run fighter (passes through fighters like they pass through each other)
 
 function Rig.Init()
 	-- fighters pass through each other (spacing is handled by combat, not by bodies shoving)
 	pcall(function()
 		PhysicsService:RegisterCollisionGroup(GROUP)
 		PhysicsService:CollisionGroupSetCollidable(GROUP, GROUP, false)
+	end)
+	-- KNOCKOUT platforms: players stand on DuelPlat (switched on their own machines), the server-run CPU on
+	-- its own copies (DuelCpuPlat, switched by the server), so neither one's switching moves the other
+	pcall(function()
+		for _, g in ipairs({ CPU, "DuelPlat", "DuelCpuPlat" }) do
+			PhysicsService:RegisterCollisionGroup(g)
+		end
+		PhysicsService:CollisionGroupSetCollidable(CPU, CPU, false)
+		PhysicsService:CollisionGroupSetCollidable(CPU, GROUP, false)
+		PhysicsService:CollisionGroupSetCollidable(CPU, "DuelPlat", false)
+		PhysicsService:CollisionGroupSetCollidable(GROUP, "DuelCpuPlat", false)
+		PhysicsService:CollisionGroupSetCollidable("DuelPlat", "DuelCpuPlat", false)
 	end)
 end
 
@@ -6889,6 +7364,7 @@ end
 -- the TRAINING partner: the same body, run by the server
 function Rig.SpawnPartner(slot, fighter, ox, id)
 	local model, root = build("Sparring Partner", slot, fighter, ox, id)
+	root.CollisionGroup = CPU
 	model:SetAttribute("UserId", 0)
 	model:SetAttribute("Partner", true)
 	model.Parent = workspace
@@ -6899,10 +7375,12 @@ function Rig.SpawnPartner(slot, fighter, ox, id)
 end
 
 -- back on the starting mark, standing still
-function Rig.Reset(model, slot)
+function Rig.Reset(model, slot, x, y)
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if root then
-		root.CFrame = CFrame.new((model:GetAttribute("OriginX") or 0) + (DuelConfig.Arena.Spawns[slot] or 0), DuelConfig.Arena.FloorY + DuelConfig.RootHeight(), 0)
+		x = x or (model:GetAttribute("OriginX") or 0) + (DuelConfig.Arena.Spawns[slot] or 0)
+		y = y or DuelConfig.Arena.FloorY
+		root.CFrame = CFrame.new(x, y + DuelConfig.RootHeight(), 0)
 		root.AssemblyLinearVelocity = Vector3.zero
 	end
 	model:SetAttribute("Face", slot == 2 and -1 or 1)
@@ -7072,7 +7550,7 @@ local Security = {}
 local S = DuelConfig.Security
 
 local GROUPS = {
-	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Block = "Combat", Dodge = "Combat", Stance = "Combat", Throw = "Combat", Burst = "Combat",
+	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Block = "Combat", Dodge = "Combat", Stance = "Combat", Throw = "Combat", Burst = "Combat", Recover = "Combat",
 	Pick = "Menu", Train = "Menu", VsCpu = "Menu", Arcade = "Menu", ArcadeNext = "Menu", Tutorial = "Menu",
 	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu",
 	TutorialDone = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", Board = "Menu", Reroll = "Menu",
@@ -7184,6 +7662,7 @@ end
 
 -- MOVER: bodies a player's machine moves. Each step the server compares the root's X with where it was;
 -- a jump faster than MaxSpeed (plus Slack) puts it back. Trust(model) after the server itself moves a body.
+-- A body the server launched (attributes FastSpeed, FastUntil) may move that fast until FastUntil.
 local Mover = {}
 Security.Mover = Mover
 local watched = {} -- [model] = { X, Y }
@@ -7204,14 +7683,20 @@ function Mover.Trust(model)
 end
 
 function Mover.Step(dt)
-	local limit = S.MaxSpeed * math.max(dt or 0, 1 / 60) + S.Slack
+	local step = math.max(dt or 0, 1 / 60)
+	local limit = S.MaxSpeed * step + S.Slack
 	for model, last in pairs(watched) do
 		local root = model.Parent and model:FindFirstChild("HumanoidRootPart")
 		if not root then
 			watched[model] = nil
 		else
 			local pos = root.Position
-			if last and math.abs(pos.X - last.X) > limit then
+			local lim = limit
+			-- a Knockout launch the server itself gave (Combat sets FastSpeed / FastUntil): allowed for its flight
+			if (model:GetAttribute("FastUntil") or 0) > DuelConfig.Now() then
+				lim = math.max(limit, (model:GetAttribute("FastSpeed") or 0) * step + S.Slack)
+			end
+			if last and math.abs(pos.X - last.X) > lim then
 				Mover.Flags += 1
 				root.CFrame = CFrame.new(last.X, last.Y, 0)
 				root.AssemblyLinearVelocity = Vector3.zero
@@ -11184,10 +11669,10 @@ end
 -- knockback from the server: our machine owns our body, so it moves it
 local knock = { Vx = 0, Until = 0, Stun = 1 }
 Net.OnClientEvent:Connect(function(msg, vx, vy, stun)
-	if msg == "Place" and type(vx) == "number" then -- set back on our mark (new round, reset)
+	if msg == "Place" and type(vx) == "number" then -- set back on our mark (new round, reset; vy: feet height)
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		if root then
-			root.CFrame = CFrame.new(vx, DuelConfig.Arena.FloorY + DuelConfig.RootHeight(), 0)
+			root.CFrame = CFrame.new(vx, (type(vy) == "number" and vy or DuelConfig.Arena.FloorY) + DuelConfig.RootHeight(), 0)
 			root.AssemblyLinearVelocity = Vector3.zero
 			knock.Until = 0
 		end
@@ -18427,6 +18912,206 @@ do
 	Menu.Go("Main")
 	E.__STEP(1)
 	errors("online")
+end
+
+-- KNOCKOUT (master plan 7): VS CPU on the Knockout ruleset: open stage with platforms, damage percent,
+-- knockback that grows with it, lives and ring-outs, respawn protection, air dodge and recovery once per airtime,
+-- time (lives, then damage), sudden death
+do
+	local CombatS = env.require(sfolder.Combat)
+	local KO = env.require(RS.Duels.Knockout)
+	local K = DuelConfig.Knockout
+	local Sparring = env.require(sfolder.Sparring)
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	-- the shared sums
+	local st0 = KO.Stage("LanternShrine")
+	check(st0.HalfWidth > 0 and #st0.Platforms == 3 and KO.Stage("Nope") == K.Stage, "every stage has a Knockout layout (or the default)")
+	check(KO.Ground(st0, 0, 0) == 0 and KO.Ground(st0, -8, 4.5) == 4.5 and KO.Ground(st0, 0, 3) == nil and KO.Ground(st0, st0.HalfWidth + 3, 0) == nil, "standing: the floor, a platform, the air, past the edge")
+	check(KO.Out(st0, st0.HalfWidth + K.Blast.Side + 1, 0) and KO.Out(st0, 0, K.Blast.Bottom - 1) and KO.Out(st0, 0, K.Blast.Top + 1) and not KO.Out(st0, st0.HalfWidth + 2, 5), "blast lines on both sides, below and above")
+	local info = { Knock = 10, KnockUp = 10, HitStun = 0.5 }
+	local vx0, vy0 = KO.Launch(info, 0)
+	local vx1, vy1, fly1 = KO.Launch(info, 160)
+	check(vx0 == 10 and vy0 == 10 and math.abs(vx1 - 30) < 1e-6 and vy1 > 30 and fly1 > 0.5, "knockback = knock x (1 + damage / " .. K.Growth .. "), with lift")
+	check(KO.Scale(1e6) == K.MaxScale and KO.Launch({ Knock = 1, KnockUp = -10, HitStun = 0.3 }, 80) < 0 == false, "knockback has a ceiling")
+	check(select(2, KO.Launch({ Knock = 1, KnockUp = -10, HitStun = 0.3 }, 80)) < -10, "spikes drive down harder")
+	local function rgb(c)
+		return math.floor(c.R * 255 + 0.5) .. "," .. math.floor(c.G * 255 + 0.5) .. "," .. math.floor(c.B * 255 + 0.5)
+	end
+	check(rgb(KO.Heat(0)) == "255,255,255" and rgb(KO.Heat(60)) == "255,200,60" and rgb(KO.Heat(500)) == "230,50,40" and KO.Heat(30).B < KO.Heat(0).B, "damage warms from white to gold to red (" .. rgb(KO.Heat(60)) .. ")")
+	check(KO.Leader(3, 2, 99, 0) == 1 and KO.Leader(1, 1, 10, 50) == 1 and KO.Leader(1, 1, 50, 10) == 2 and KO.Leader(2, 2, 30, 30) == 0, "at time: lives, then damage, else level")
+	local withRise, without
+	for i, f in ipairs(DuelConfig.Roster) do
+		if (f.Kit.S1 == "Rise" or f.Kit.S2 == "Rise") and not withRise then
+			withRise = i
+		elseif f.Kit.S1 ~= "Rise" and f.Kit.S2 ~= "Rise" and not without then
+			without = i
+		end
+	end
+	check(withRise and KO.Recovery(withRise) ~= K.RecoverName and without and KO.Recovery(without) == K.RecoverName, "fighters without Rise get an equal recovery (" .. K.RecoverName .. ")")
+	check(KO.Zoom(10, 5, 1280, 720, DuelConfig.Pixel) >= KO.Zoom(80, 5, 1280, 720, DuelConfig.Pixel) and math.floor(KO.Zoom(40, 20, 1280, 720, DuelConfig.Pixel)) == KO.Zoom(40, 20, 1280, 720, DuelConfig.Pixel), "the camera zooms in whole steps, out as they spread")
+	-- a Duel VS CPU is untouched
+	E.__STEP(DuelConfig.PickCooldown)
+	send(p1, "VsCpu", 1, "Easy", 2, "LanternShrine", "Nope")
+	local dinst = MM.Of(p1)
+	check(dinst and dinst.Rules == "Duel" and dinst.Stage == nil and dinst.Folder.DuelArena:FindFirstChild("WallL"), "VS CPU is a Duel unless Knockout is asked for")
+	-- KNOCKOUT
+	E.__STEP(DuelConfig.PickCooldown)
+	send(p1, "VsCpu", 1, "Easy", 2, "LanternShrine", "Knockout")
+	local inst = MM.Of(p1)
+	local cpu = MM.Cpu(inst)
+	local arena = inst.Folder.DuelArena
+	local nPlat, nCpuPlat = 0, 0
+	for _, part in ipairs(arena:GetChildren()) do
+		if part.Name == "Platform" and part.CollisionGroup == "DuelPlat" then
+			nPlat += 1
+		elseif part.Name == "CpuPlatform" and part.CollisionGroup == "DuelCpuPlat" then
+			nCpuPlat += 1
+		end
+	end
+	check(inst.Rules == "Knockout" and inst.Folder:GetAttribute("Rules") == "Knockout" and inst.Stage == st0, "VS CPU KNOCKOUT")
+	check(not arena:FindFirstChild("WallL") and not arena:FindFirstChild("WallR") and nPlat == 3 and nCpuPlat == 3, "an open stage: no walls, platforms for players and their own copies for the CPU")
+	check(cpu.HumanoidRootPart.CollisionGroup == "DuelCpu" and p1.Character:GetAttribute("Rules") == "Knockout" and cpu:GetAttribute("Percent") == 0, "both fighters know the ruleset and start at 0%")
+	check(toFight(), "KNOCKOUT: FIGHT")
+	check(mattr("DuelRules") == "Knockout" and mattr("DuelLives1") == K.Lives and mattr("DuelLives2") == K.Lives and mattr("DuelRoundsToWin") == 1, "three lives each, one long round")
+	check(math.abs(mattr("DuelRoundEnd") - DuelConfig.Now() - K.Time) < 1, "a " .. K.Time .. " s clock")
+	Sparring.SetMode(cpu, "stand")
+	local c1, r1, rc = p1.Character, p1.Character.HumanoidRootPart, cpu.HumanoidRootPart
+	local ox = inst.OriginX
+	local function at(r, x, y)
+		r.CFrame = E.CFrame.new(ox + x, (y or 0) + DuelConfig.RootHeight(), 0)
+		r.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
+	end
+	-- hits add damage percent, never take health; the same hit pushes harder at high damage
+	at(r1, 0)
+	at(rc, 2)
+	send(p1, "Attack", 1)
+	E.__STEP(0.25)
+	local pct = cpu:GetAttribute("Percent") or 0
+	local v0 = math.abs(rc.AssemblyLinearVelocity.X)
+	check(pct > 0 and cpu:GetAttribute("Health") == CB.MaxHealth, "a hit adds damage percent (" .. pct .. "%) instead of taking health")
+	E.__STEP(0.9)
+	at(r1, 0)
+	at(rc, 2)
+	cpu:SetAttribute("Percent", 200)
+	cpu:SetAttribute("Action", "")
+	send(p1, "Attack", 1)
+	E.__STEP(0.25)
+	local v1 = math.abs(rc.AssemblyLinearVelocity.X)
+	check(v1 > v0 * 2.5, "at 200% the same hit sends them much further (" .. v0 .. " -> " .. v1 .. ")")
+	check(cpu:GetAttribute("Action") ~= "ko" and (cpu:GetAttribute("Health") or 0) > 0, "damage never knocks out by itself")
+	E.__STEP(1.2)
+	-- standing on a platform is not the air; the CPU's own platforms are solid only under its feet
+	at(rc, -8, 4.5)
+	check(not CombatS.Airborne(cpu), "a fighter on a platform stands")
+	at(rc, 12, 7)
+	check(CombatS.Airborne(cpu), "and off it they are in the air")
+	at(rc, -8, 7)
+	E.__STEP(0.1)
+	local cpuPlat
+	for _, part in ipairs(arena:GetChildren()) do
+		if part.Name == "CpuPlatform" and part:GetAttribute("Index") == 1 then
+			cpuPlat = part
+		end
+	end
+	check(cpuPlat.CanCollide == true, "a CPU above a platform can land on it")
+	at(rc, -8, 1)
+	E.__STEP(0.1)
+	check(cpuPlat.CanCollide == false, "below it, it can jump up through")
+	cpu:SetAttribute("DropUntil", DuelConfig.Now() + 0.5)
+	at(rc, -8, 7)
+	E.__STEP(0.1)
+	check(cpuPlat.CanCollide == false, "dropping through: not solid")
+	cpu:SetAttribute("DropUntil", 0)
+	-- RING-OUT: past a blast line, a life is lost and they come back on a sinking lantern, protected
+	at(rc, st0.HalfWidth + K.Blast.Side + 2, 3)
+	E.__STEP(0.1)
+	check(mattr("DuelLives2") == K.Lives - 1 and mattr("DuelRingOutSlot") == 2, "a ring-out costs a life")
+	local lan = arena:FindFirstChild("Lantern2")
+	check(math.abs(rc.Position.X - ox) < 0.01 and math.abs(rc.Position.Y - (K.Respawn.Height + DuelConfig.RootHeight())) < 0.01 and cpu:GetAttribute("Percent") == 0, "back above the centre at 0%")
+	check(lan ~= nil and (cpu:GetAttribute("ProtectUntil") or 0) > DuelConfig.Now(), "on a lantern platform, protected")
+	local y0 = lan.Position.Y
+	E.__STEP(0.5)
+	check(lan.Position.Y < y0, "the lantern sinks")
+	at(r1, 0)
+	at(rc, 2)
+	send(p1, "Attack", 1)
+	E.__STEP(0.3)
+	check((cpu:GetAttribute("Percent") or 0) == 0, "protected: hits pass through")
+	E.__STEP(K.Respawn.Protect)
+	check(arena:FindFirstChild("Lantern2") == nil and cpu:GetAttribute("ProtectUntil") == 0, "the lantern goes out and the protection ends")
+	CombatS.Protect(c1, 2)
+	E.__STEP(0.6)
+	c1:SetAttribute("Action", "")
+	send(p1, "Attack", 1)
+	check(c1:GetAttribute("ProtectUntil") == 0, "attacking ends your own protection early")
+	E.__STEP(1)
+	-- in the air: one dodge and one recovery until you land
+	at(r1, -12, 7)
+	c1:SetAttribute("Action", "")
+	send(p1, "Dodge", 1)
+	check(c1:GetAttribute("Action") == "dodge", "an air dodge")
+	E.__STEP(CB.Dodge.Cooldown + 0.1)
+	at(r1, -12, 7)
+	send(p1, "Dodge", 1)
+	check(c1:GetAttribute("Action") ~= "dodge", "only one until you land")
+	at(r1, -12, 0)
+	E.__STEP(0.1)
+	E.__STEP(CB.Dodge.Cooldown)
+	at(r1, -12, 7)
+	send(p1, "Dodge", 1)
+	check(c1:GetAttribute("Action") == "dodge", "landing gives it back")
+	E.__STEP(0.5)
+	at(r1, -12, 7)
+	c1:SetAttribute("Action", "")
+	send(p1, "Recover", 1)
+	check(c1:GetAttribute("Move") == "Rise" and (c1:GetAttribute("RecoverAt") or 0) > 0, "RECOVER: the rising special in the air")
+	E.__STEP(1)
+	at(r1, -12, 7)
+	c1:SetAttribute("Action", "")
+	send(p1, "Recover", 1)
+	check(c1:GetAttribute("Action") ~= "attack", "one recovery per airtime")
+	at(r1, 0)
+	E.__STEP(0.2)
+	send(p1, "Recover", 1)
+	check(c1:GetAttribute("Action") ~= "attack", "no recovery on the ground")
+	-- the last life ends the match
+	for _ = 1, K.Lives - 1 do
+		at(rc, 0, K.Blast.Bottom - 2)
+		E.__STEP(0.1)
+	end
+	check(mattr("DuelLives2") == 0 and mattr("DuelPhase") == "ko" and mattr("DuelRoundWinner") == 1, "the last life lost: K.O.")
+	E.__STEP(RD.KoTime + 0.2)
+	check(mattr("DuelPhase") == "over" and mattr("DuelWinner") == 1 and (mattr("DuelDamage1") or 0) > 0, "you win the match")
+	-- TIME: more lives wins, then lower damage; level: SUDDEN DEATH
+	local realTime = K.Time
+	K.Time = 3
+	send(p1, "Rematch")
+	check(toFight(), "a rematch")
+	check(mattr("DuelLives1") == K.Lives and mattr("DuelLives2") == K.Lives, "lives refilled")
+	c1:SetAttribute("Percent", 10)
+	cpu:SetAttribute("Percent", 50)
+	E.__STEP(K.Time + 0.2)
+	check(mattr("DuelPhase") == "ko" and mattr("DuelRoundWinner") == 1 and mattr("DuelResult") == "TIME", "at time, level on lives: lower damage wins")
+	E.__STEP(RD.KoTime + 0.2)
+	send(p1, "Rematch")
+	check(toFight(), "another")
+	c1:SetAttribute("Percent", 30)
+	cpu:SetAttribute("Percent", 30)
+	E.__STEP(K.Time + 0.2)
+	check(mattr("DuelPhase") == "fight" and mattr("DuelSudden") == true and mattr("DuelLives1") == 1 and mattr("DuelLives2") == 1, "level at time: SUDDEN DEATH, one life each")
+	check(c1:GetAttribute("Percent") == K.SuddenDeath.Percent and cpu:GetAttribute("Percent") == K.SuddenDeath.Percent, "starting from " .. K.SuddenDeath.Percent .. "%")
+	at(rc, 0, K.Blast.Top + 3)
+	E.__STEP(0.1)
+	check(mattr("DuelPhase") == "ko" and mattr("DuelRoundWinner") == 1, "the first ring-out in sudden death wins")
+	K.Time = realTime
+	-- leaving closes it
+	send(p1, "Leave")
+	E.__STEP(0.3)
+	check(inst.Closed, "leaving closes the Knockout match")
+	errors("knockout")
 end
 
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

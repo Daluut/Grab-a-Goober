@@ -42,10 +42,15 @@
 	Combat.Block(model, on, parry)  Combat.Dodge(model, dir)  Combat.Stance(model) -> bool
 	Combat.Throw(model, face)  Combat.Burst(model) -> bool  (parry: the CPU may parry only when it says so)
 	Combat.Mod(model, key) -> the multiplier its current stance gives (DuelConfig.StanceMod)
+	KNOCKOUT bodies (attribute Rules = "Knockout", stage from hooks.Stage(model)): hits add to Percent instead
+	of taking Health (nobody is knocked out by damage), and push harder the higher it is (Knockout.Launch).
+	In the air: one dodge and one recovery (Combat.Recover: the Rise special, or an equal updraft) per airtime.
+	Combat.Protect(model, seconds): untouchable after a respawn, until it runs out or they attack.
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
+local Knockout = require(RS.Duels:WaitForChild("Knockout"))
 
 local Combat = {}
 local C = DuelConfig.Combat
@@ -97,7 +102,7 @@ end
 local function untouchable(model)
 	local s = st(model)
 	local now = os.clock()
-	return now < s.Invuln or (s.GetupFrom ~= nil and now >= s.GetupFrom and now < s.GetupTo)
+	return now < s.Invuln or now < (s.Protect or 0) or (s.GetupFrom ~= nil and now >= s.GetupFrom and now < s.GetupTo)
 end
 Combat.Untouchable = untouchable
 
@@ -144,6 +149,10 @@ function Combat.Setup(model, keepMeter)
 	end
 	model:SetAttribute("Combo", 0)
 	model:SetAttribute("Move", "")
+	if model:GetAttribute("Rules") == "Knockout" then
+		model:SetAttribute("Percent", 0)
+	end
+	model:SetAttribute("ProtectUntil", 0)
 	if model:GetAttribute("Stance") ~= "B" then -- the stance carries over between rounds
 		model:SetAttribute("Stance", "A")
 	end
@@ -160,12 +169,24 @@ end
 
 local function airborne(model)
 	local r = rootOf(model)
-	return r ~= nil and r.Position.Y - DuelConfig.RootHeight() > DuelConfig.Arena.FloorY + 0.6
+	if not r then
+		return false
+	end
+	local foot = r.Position.Y - DuelConfig.RootHeight()
+	local stage = hooks and hooks.Stage and hooks.Stage(model)
+	if stage then -- KNOCKOUT: standing on the floor or on a platform
+		return Knockout.Ground(stage, r.Position.X - (model:GetAttribute("OriginX") or 0), foot) == nil
+	end
+	return foot > DuelConfig.Arena.FloorY + 0.6
 end
 Combat.Airborne = airborne
 
 -- push a body: its owner's machine moves it (no lag for them); the server moves player-less bodies itself
 local function knock(model, vx, vy, stun)
+	if math.abs(vx) > 40 then -- (a Knockout launch: the movement check lets the body fly this fast for a moment)
+		model:SetAttribute("FastSpeed", math.abs(vx) + 10)
+		model:SetAttribute("FastUntil", DuelConfig.Now() + stun + 0.3)
+	end
 	local p = hooks.PlayerOf(model)
 	if p then
 		net:FireClient(p, "Knock", vx, vy, stun)
@@ -229,6 +250,7 @@ local function land(attacker, victim, face, info)
 	vs.Quiet, as.Quiet = now, now
 	local armored = false
 	local hp = victim:GetAttribute("Health") or C.MaxHealth
+	local ko = victim:GetAttribute("Rules") == "Knockout" -- damage percent, not health
 	if not info.Unblockable and victim:GetAttribute("Action") == "block" and (victim:GetAttribute("Face") or 1) ~= face then
 		-- PARRY: the guard went up just in time: nothing gets through, and a swing (not a shot) is thrown off
 		if vs.CanParry and now - (vs.BlockAt or -math.huge) <= C.Parry.Window then
@@ -251,8 +273,12 @@ local function land(attacker, victim, face, info)
 			return
 		end
 		local chip = math.max(1, math.floor(info.Damage * C.Block.Chip * mod(victim, "Chip") + 0.5))
-		hp = math.max(hp - chip, 0)
-		victim:SetAttribute("Health", hp)
+		if ko then
+			victim:SetAttribute("Percent", (victim:GetAttribute("Percent") or 0) + chip)
+		else
+			hp = math.max(hp - chip, 0)
+			victim:SetAttribute("Health", hp)
+		end
 		victim:SetAttribute("BlockedAt", DuelConfig.Now())
 		victim:SetAttribute("LastDamage", chip)
 		vs.Busy = now + C.Block.Stun
@@ -315,8 +341,12 @@ local function land(attacker, victim, face, info)
 			stat *= mod(attacker, "Finisher")
 		end
 		local dmg = math.max(1, math.floor(info.Damage * scale * stat + 0.5))
-		hp = math.max(hp - dmg, 0)
-		victim:SetAttribute("Health", hp)
+		if ko then
+			victim:SetAttribute("Percent", (victim:GetAttribute("Percent") or 0) + dmg)
+		else
+			hp = math.max(hp - dmg, 0)
+			victim:SetAttribute("Health", hp)
+		end
 		victim:SetAttribute("LastDamage", dmg)
 		as.ComboDamage = (as.ComboDamage or 0) + dmg
 		attacker:SetAttribute("Combo", as.Combo)
@@ -354,7 +384,13 @@ local function land(attacker, victim, face, info)
 	else
 		setAction(victim, "hurt", -face)
 		vs.Busy = now + info.HitStun
-		knock(victim, face * info.Knock, info.KnockUp or 0, info.HitStun)
+		if ko then -- the higher the damage, the further they fly (the stun itself stays the move's own)
+			local vx, vy, fly = Knockout.Launch(info, victim:GetAttribute("Percent") or 0)
+			vs.Busy = now + math.max(info.HitStun, fly * 0.6)
+			knock(victim, face * vx, vy, fly)
+		else
+			knock(victim, face * info.Knock, info.KnockUp or 0, info.HitStun)
+		end
 		if info.Final or info.Throw then -- knocked down: a moment untouchable once back up
 			vs.GetupFrom = now + info.HitStun
 			vs.GetupTo = vs.GetupFrom + C.GetupInvuln
@@ -427,7 +463,9 @@ local function stepShots(dt)
 		local step = sh.M.Shot.Speed * dt
 		sh.Dist += step
 		local x = p.Position.X + sh.Face * step
-		local done = sh.Dist >= sh.M.Shot.Range or math.abs(x - (sh.Owner:GetAttribute("OriginX") or 0)) > DuelConfig.Arena.HalfWidth + 2 or not sh.Owner.Parent
+		local stage = sh.Owner.Parent and hooks.Stage and hooks.Stage(sh.Owner)
+		local edge = stage and stage.HalfWidth + DuelConfig.Knockout.Blast.Side or DuelConfig.Arena.HalfWidth + 2
+		local done = sh.Dist >= sh.M.Shot.Range or math.abs(x - (sh.Owner:GetAttribute("OriginX") or 0)) > edge or not sh.Owner.Parent
 		if not done then
 			p.CFrame = CFrame.new(x, p.Position.Y, 0)
 			local victim = hooks.Opponent(sh.Owner)
@@ -501,6 +539,10 @@ local function use(model, name, face)
 		m.Startup, m.Recovery = m.Startup * su, m.Recovery * rc
 	end
 	s.Token += 1
+	if (s.Protect or 0) > now then -- attacking ends the respawn protection
+		s.Protect = 0
+		model:SetAttribute("ProtectUntil", 0)
+	end
 	s.Move, s.MoveAt, s.Done = name, now, false
 	s.Busy = now + DuelConfig.MoveTime(m)
 	s.Quiet = now
@@ -601,6 +643,12 @@ function Combat.Dodge(model, dir)
 	local now = os.clock()
 	if Combat.Busy(model) or now < s.NextDodge or not hooks.CanAct(model) then
 		return false
+	end
+	if model:GetAttribute("Rules") == "Knockout" and airborne(model) then
+		if s.AirDodged then
+			return false -- one air dodge until they land
+		end
+		s.AirDodged = true
 	end
 	local D = C.Dodge
 	s.NextDodge = now + D.Cooldown
@@ -749,6 +797,30 @@ function Combat.Stance(model)
 end
 
 -- every Heartbeat: projectiles, clearing finished actions, combo reset, training refills
+-- KNOCKOUT: the recovery special (up in the air, after the jumps are spent): the fighter's Rise, or an equal
+-- updraft for those without one. Once per airtime, whatever its cooldown
+function Combat.Recover(model, face)
+	if model:GetAttribute("Rules") ~= "Knockout" or not airborne(model) then
+		return false
+	end
+	local s = st(model)
+	if s.Recovered then
+		return false
+	end
+	if use(model, "Rise", face) then
+		s.Recovered = true
+		model:SetAttribute("RecoverAt", DuelConfig.Now())
+		return true
+	end
+	return false
+end
+
+function Combat.Protect(model, seconds)
+	local s = st(model)
+	s.Protect = os.clock() + seconds
+	model:SetAttribute("ProtectUntil", DuelConfig.Now() + seconds)
+end
+
 function Combat.Step(dt)
 	stepShots(dt or 1 / 60)
 	local now = os.clock()
@@ -758,6 +830,13 @@ function Combat.Step(dt)
 		else
 			local training = hooks.Training(model)
 			local a = model:GetAttribute("Action")
+			if (s.AirDodged or s.Recovered) and not airborne(model) then -- landed: the air dodge and recovery are back
+				s.AirDodged, s.Recovered = nil, nil
+			end
+			if s.Protect and s.Protect > 0 and now >= s.Protect then
+				s.Protect = 0
+				model:SetAttribute("ProtectUntil", 0)
+			end
 			if (a == "attack" or a == "dodge" or a == "hurt" or a == "stance" or a == "throw" or a == "thrown" or a == "guardbreak" or a == "burst") and now >= s.Busy then
 				setAction(model, "")
 				if a == "attack" then

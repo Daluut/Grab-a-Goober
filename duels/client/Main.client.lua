@@ -140,10 +140,10 @@ end
 -- knockback from the server: our machine owns our body, so it moves it
 local knock = { Vx = 0, Until = 0, Stun = 1 }
 Net.OnClientEvent:Connect(function(msg, vx, vy, stun)
-	if msg == "Place" and type(vx) == "number" then -- set back on our mark (new round, reset)
+	if msg == "Place" and type(vx) == "number" then -- set back on our mark (new round, reset; vy: feet height)
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		if root then
-			root.CFrame = CFrame.new(vx, DuelConfig.Arena.FloorY + DuelConfig.RootHeight(), 0)
+			root.CFrame = CFrame.new(vx, (type(vy) == "number" and vy or DuelConfig.Arena.FloorY) + DuelConfig.RootHeight(), 0)
 			root.AssemblyLinearVelocity = Vector3.zero
 			knock.Until = 0
 		end

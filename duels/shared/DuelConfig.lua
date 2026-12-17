@@ -557,6 +557,28 @@ DuelConfig.Online = {
 	BoardWriteGap = 60, -- seconds between one player's leaderboard writes (the last value always goes out)
 }
 
+-- KNOCKOUT: the second ruleset (Duel stays the default). Platforms, ring-outs, damage percent and lives.
+-- Every Knockout number lives here, so tuning it never changes Duel. A map may give its own Knockout =
+-- { HalfWidth, Platforms = { { X, Y, W } } }; otherwise Stage below is used.
+DuelConfig.Knockout = {
+	Lives = 3,
+	Time = 240, -- seconds; at time: more lives wins, then lower damage, then sudden death
+	SuddenDeath = { Percent = 150, Time = 60 }, -- one life each from this damage; still level after Time: a draw
+	Growth = 80, -- knockback = knock * (1 + damage / Growth)
+	Lift = 9, -- extra upward speed per step of growth, so heavy damage sends fighters up and out
+	StunGrowth = 0.4, -- how much of the growth also lengthens the flight (the push), not the hitstun
+	MaxScale = 4.5, -- knockback never grows past this many times the base
+	MinFly = 0.25, -- shortest flight a hit gives at high damage (seconds)
+	Stage = { HalfWidth = 13, Platforms = { { X = -8, Y = 4.5, W = 6 }, { X = 8, Y = 4.5, W = 6 }, { X = 0, Y = 9, W = 7 } } },
+	Blast = { Side = 16, Top = 34, Bottom = -14 }, -- past the stage edge, above, below: a lost life
+	Respawn = { Height = 12, Protect = 2, Sink = 1.5 }, -- the lantern platform: height over the stage, seconds, studs/s
+	Air = { Jumps = 1, FastFall = 70, DodgeSpeed = 22, DropTime = 0.3 }, -- extra jumps, fast fall speed, air dodge, drop-through
+	Recover = { Up = 56, Drift = 8 }, -- the recovery special (Rise, or an equal updraft): once per airtime
+	RecoverName = "UPDRAFT", -- what fighters without Rise call their recovery
+	Heat = { { 0, { 255, 255, 255 } }, { 60, { 255, 200, 60 } }, { 120, { 230, 50, 40 } } }, -- damage colours on the HUD
+	Camera = { Margin = 8, MinScale = 2, MaxScale = 4 }, -- whole-number zoom steps between these pixel scales
+}
+
 -- Server checks on what clients send (Duels.Security)
 DuelConfig.Security = {
 	-- messages per second (refill) and burst, per player; extra messages are dropped

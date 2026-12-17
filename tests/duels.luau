@@ -2824,4 +2824,204 @@ do
 	errors("online")
 end
 
+-- KNOCKOUT (master plan 7): VS CPU on the Knockout ruleset: open stage with platforms, damage percent,
+-- knockback that grows with it, lives and ring-outs, respawn protection, air dodge and recovery once per airtime,
+-- time (lives, then damage), sudden death
+do
+	local CombatS = env.require(sfolder.Combat)
+	local KO = env.require(RS.Duels.Knockout)
+	local K = DuelConfig.Knockout
+	local Sparring = env.require(sfolder.Sparring)
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	-- the shared sums
+	local st0 = KO.Stage("LanternShrine")
+	check(st0.HalfWidth > 0 and #st0.Platforms == 3 and KO.Stage("Nope") == K.Stage, "every stage has a Knockout layout (or the default)")
+	check(KO.Ground(st0, 0, 0) == 0 and KO.Ground(st0, -8, 4.5) == 4.5 and KO.Ground(st0, 0, 3) == nil and KO.Ground(st0, st0.HalfWidth + 3, 0) == nil, "standing: the floor, a platform, the air, past the edge")
+	check(KO.Out(st0, st0.HalfWidth + K.Blast.Side + 1, 0) and KO.Out(st0, 0, K.Blast.Bottom - 1) and KO.Out(st0, 0, K.Blast.Top + 1) and not KO.Out(st0, st0.HalfWidth + 2, 5), "blast lines on both sides, below and above")
+	local info = { Knock = 10, KnockUp = 10, HitStun = 0.5 }
+	local vx0, vy0 = KO.Launch(info, 0)
+	local vx1, vy1, fly1 = KO.Launch(info, 160)
+	check(vx0 == 10 and vy0 == 10 and math.abs(vx1 - 30) < 1e-6 and vy1 > 30 and fly1 > 0.5, "knockback = knock x (1 + damage / " .. K.Growth .. "), with lift")
+	check(KO.Scale(1e6) == K.MaxScale and KO.Launch({ Knock = 1, KnockUp = -10, HitStun = 0.3 }, 80) < 0 == false, "knockback has a ceiling")
+	check(select(2, KO.Launch({ Knock = 1, KnockUp = -10, HitStun = 0.3 }, 80)) < -10, "spikes drive down harder")
+	local function rgb(c)
+		return math.floor(c.R * 255 + 0.5) .. "," .. math.floor(c.G * 255 + 0.5) .. "," .. math.floor(c.B * 255 + 0.5)
+	end
+	check(rgb(KO.Heat(0)) == "255,255,255" and rgb(KO.Heat(60)) == "255,200,60" and rgb(KO.Heat(500)) == "230,50,40" and KO.Heat(30).B < KO.Heat(0).B, "damage warms from white to gold to red (" .. rgb(KO.Heat(60)) .. ")")
+	check(KO.Leader(3, 2, 99, 0) == 1 and KO.Leader(1, 1, 10, 50) == 1 and KO.Leader(1, 1, 50, 10) == 2 and KO.Leader(2, 2, 30, 30) == 0, "at time: lives, then damage, else level")
+	local withRise, without
+	for i, f in ipairs(DuelConfig.Roster) do
+		if (f.Kit.S1 == "Rise" or f.Kit.S2 == "Rise") and not withRise then
+			withRise = i
+		elseif f.Kit.S1 ~= "Rise" and f.Kit.S2 ~= "Rise" and not without then
+			without = i
+		end
+	end
+	check(withRise and KO.Recovery(withRise) ~= K.RecoverName and without and KO.Recovery(without) == K.RecoverName, "fighters without Rise get an equal recovery (" .. K.RecoverName .. ")")
+	check(KO.Zoom(10, 5, 1280, 720, DuelConfig.Pixel) >= KO.Zoom(80, 5, 1280, 720, DuelConfig.Pixel) and math.floor(KO.Zoom(40, 20, 1280, 720, DuelConfig.Pixel)) == KO.Zoom(40, 20, 1280, 720, DuelConfig.Pixel), "the camera zooms in whole steps, out as they spread")
+	-- a Duel VS CPU is untouched
+	E.__STEP(DuelConfig.PickCooldown)
+	send(p1, "VsCpu", 1, "Easy", 2, "LanternShrine", "Nope")
+	local dinst = MM.Of(p1)
+	check(dinst and dinst.Rules == "Duel" and dinst.Stage == nil and dinst.Folder.DuelArena:FindFirstChild("WallL"), "VS CPU is a Duel unless Knockout is asked for")
+	-- KNOCKOUT
+	E.__STEP(DuelConfig.PickCooldown)
+	send(p1, "VsCpu", 1, "Easy", 2, "LanternShrine", "Knockout")
+	local inst = MM.Of(p1)
+	local cpu = MM.Cpu(inst)
+	local arena = inst.Folder.DuelArena
+	local nPlat, nCpuPlat = 0, 0
+	for _, part in ipairs(arena:GetChildren()) do
+		if part.Name == "Platform" and part.CollisionGroup == "DuelPlat" then
+			nPlat += 1
+		elseif part.Name == "CpuPlatform" and part.CollisionGroup == "DuelCpuPlat" then
+			nCpuPlat += 1
+		end
+	end
+	check(inst.Rules == "Knockout" and inst.Folder:GetAttribute("Rules") == "Knockout" and inst.Stage == st0, "VS CPU KNOCKOUT")
+	check(not arena:FindFirstChild("WallL") and not arena:FindFirstChild("WallR") and nPlat == 3 and nCpuPlat == 3, "an open stage: no walls, platforms for players and their own copies for the CPU")
+	check(cpu.HumanoidRootPart.CollisionGroup == "DuelCpu" and p1.Character:GetAttribute("Rules") == "Knockout" and cpu:GetAttribute("Percent") == 0, "both fighters know the ruleset and start at 0%")
+	check(toFight(), "KNOCKOUT: FIGHT")
+	check(mattr("DuelRules") == "Knockout" and mattr("DuelLives1") == K.Lives and mattr("DuelLives2") == K.Lives and mattr("DuelRoundsToWin") == 1, "three lives each, one long round")
+	check(math.abs(mattr("DuelRoundEnd") - DuelConfig.Now() - K.Time) < 1, "a " .. K.Time .. " s clock")
+	Sparring.SetMode(cpu, "stand")
+	local c1, r1, rc = p1.Character, p1.Character.HumanoidRootPart, cpu.HumanoidRootPart
+	local ox = inst.OriginX
+	local function at(r, x, y)
+		r.CFrame = E.CFrame.new(ox + x, (y or 0) + DuelConfig.RootHeight(), 0)
+		r.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
+	end
+	-- hits add damage percent, never take health; the same hit pushes harder at high damage
+	at(r1, 0)
+	at(rc, 2)
+	send(p1, "Attack", 1)
+	E.__STEP(0.25)
+	local pct = cpu:GetAttribute("Percent") or 0
+	local v0 = math.abs(rc.AssemblyLinearVelocity.X)
+	check(pct > 0 and cpu:GetAttribute("Health") == CB.MaxHealth, "a hit adds damage percent (" .. pct .. "%) instead of taking health")
+	E.__STEP(0.9)
+	at(r1, 0)
+	at(rc, 2)
+	cpu:SetAttribute("Percent", 200)
+	cpu:SetAttribute("Action", "")
+	send(p1, "Attack", 1)
+	E.__STEP(0.25)
+	local v1 = math.abs(rc.AssemblyLinearVelocity.X)
+	check(v1 > v0 * 2.5, "at 200% the same hit sends them much further (" .. v0 .. " -> " .. v1 .. ")")
+	check(cpu:GetAttribute("Action") ~= "ko" and (cpu:GetAttribute("Health") or 0) > 0, "damage never knocks out by itself")
+	E.__STEP(1.2)
+	-- standing on a platform is not the air; the CPU's own platforms are solid only under its feet
+	at(rc, -8, 4.5)
+	check(not CombatS.Airborne(cpu), "a fighter on a platform stands")
+	at(rc, 12, 7)
+	check(CombatS.Airborne(cpu), "and off it they are in the air")
+	at(rc, -8, 7)
+	E.__STEP(0.1)
+	local cpuPlat
+	for _, part in ipairs(arena:GetChildren()) do
+		if part.Name == "CpuPlatform" and part:GetAttribute("Index") == 1 then
+			cpuPlat = part
+		end
+	end
+	check(cpuPlat.CanCollide == true, "a CPU above a platform can land on it")
+	at(rc, -8, 1)
+	E.__STEP(0.1)
+	check(cpuPlat.CanCollide == false, "below it, it can jump up through")
+	cpu:SetAttribute("DropUntil", DuelConfig.Now() + 0.5)
+	at(rc, -8, 7)
+	E.__STEP(0.1)
+	check(cpuPlat.CanCollide == false, "dropping through: not solid")
+	cpu:SetAttribute("DropUntil", 0)
+	-- RING-OUT: past a blast line, a life is lost and they come back on a sinking lantern, protected
+	at(rc, st0.HalfWidth + K.Blast.Side + 2, 3)
+	E.__STEP(0.1)
+	check(mattr("DuelLives2") == K.Lives - 1 and mattr("DuelRingOutSlot") == 2, "a ring-out costs a life")
+	local lan = arena:FindFirstChild("Lantern2")
+	check(math.abs(rc.Position.X - ox) < 0.01 and math.abs(rc.Position.Y - (K.Respawn.Height + DuelConfig.RootHeight())) < 0.01 and cpu:GetAttribute("Percent") == 0, "back above the centre at 0%")
+	check(lan ~= nil and (cpu:GetAttribute("ProtectUntil") or 0) > DuelConfig.Now(), "on a lantern platform, protected")
+	local y0 = lan.Position.Y
+	E.__STEP(0.5)
+	check(lan.Position.Y < y0, "the lantern sinks")
+	at(r1, 0)
+	at(rc, 2)
+	send(p1, "Attack", 1)
+	E.__STEP(0.3)
+	check((cpu:GetAttribute("Percent") or 0) == 0, "protected: hits pass through")
+	E.__STEP(K.Respawn.Protect)
+	check(arena:FindFirstChild("Lantern2") == nil and cpu:GetAttribute("ProtectUntil") == 0, "the lantern goes out and the protection ends")
+	CombatS.Protect(c1, 2)
+	E.__STEP(0.6)
+	c1:SetAttribute("Action", "")
+	send(p1, "Attack", 1)
+	check(c1:GetAttribute("ProtectUntil") == 0, "attacking ends your own protection early")
+	E.__STEP(1)
+	-- in the air: one dodge and one recovery until you land
+	at(r1, -12, 7)
+	c1:SetAttribute("Action", "")
+	send(p1, "Dodge", 1)
+	check(c1:GetAttribute("Action") == "dodge", "an air dodge")
+	E.__STEP(CB.Dodge.Cooldown + 0.1)
+	at(r1, -12, 7)
+	send(p1, "Dodge", 1)
+	check(c1:GetAttribute("Action") ~= "dodge", "only one until you land")
+	at(r1, -12, 0)
+	E.__STEP(0.1)
+	E.__STEP(CB.Dodge.Cooldown)
+	at(r1, -12, 7)
+	send(p1, "Dodge", 1)
+	check(c1:GetAttribute("Action") == "dodge", "landing gives it back")
+	E.__STEP(0.5)
+	at(r1, -12, 7)
+	c1:SetAttribute("Action", "")
+	send(p1, "Recover", 1)
+	check(c1:GetAttribute("Move") == "Rise" and (c1:GetAttribute("RecoverAt") or 0) > 0, "RECOVER: the rising special in the air")
+	E.__STEP(1)
+	at(r1, -12, 7)
+	c1:SetAttribute("Action", "")
+	send(p1, "Recover", 1)
+	check(c1:GetAttribute("Action") ~= "attack", "one recovery per airtime")
+	at(r1, 0)
+	E.__STEP(0.2)
+	send(p1, "Recover", 1)
+	check(c1:GetAttribute("Action") ~= "attack", "no recovery on the ground")
+	-- the last life ends the match
+	for _ = 1, K.Lives - 1 do
+		at(rc, 0, K.Blast.Bottom - 2)
+		E.__STEP(0.1)
+	end
+	check(mattr("DuelLives2") == 0 and mattr("DuelPhase") == "ko" and mattr("DuelRoundWinner") == 1, "the last life lost: K.O.")
+	E.__STEP(RD.KoTime + 0.2)
+	check(mattr("DuelPhase") == "over" and mattr("DuelWinner") == 1 and (mattr("DuelDamage1") or 0) > 0, "you win the match")
+	-- TIME: more lives wins, then lower damage; level: SUDDEN DEATH
+	local realTime = K.Time
+	K.Time = 3
+	send(p1, "Rematch")
+	check(toFight(), "a rematch")
+	check(mattr("DuelLives1") == K.Lives and mattr("DuelLives2") == K.Lives, "lives refilled")
+	c1:SetAttribute("Percent", 10)
+	cpu:SetAttribute("Percent", 50)
+	E.__STEP(K.Time + 0.2)
+	check(mattr("DuelPhase") == "ko" and mattr("DuelRoundWinner") == 1 and mattr("DuelResult") == "TIME", "at time, level on lives: lower damage wins")
+	E.__STEP(RD.KoTime + 0.2)
+	send(p1, "Rematch")
+	check(toFight(), "another")
+	c1:SetAttribute("Percent", 30)
+	cpu:SetAttribute("Percent", 30)
+	E.__STEP(K.Time + 0.2)
+	check(mattr("DuelPhase") == "fight" and mattr("DuelSudden") == true and mattr("DuelLives1") == 1 and mattr("DuelLives2") == 1, "level at time: SUDDEN DEATH, one life each")
+	check(c1:GetAttribute("Percent") == K.SuddenDeath.Percent and cpu:GetAttribute("Percent") == K.SuddenDeath.Percent, "starting from " .. K.SuddenDeath.Percent .. "%")
+	at(rc, 0, K.Blast.Top + 3)
+	E.__STEP(0.1)
+	check(mattr("DuelPhase") == "ko" and mattr("DuelRoundWinner") == 1, "the first ring-out in sudden death wins")
+	K.Time = realTime
+	-- leaving closes it
+	send(p1, "Leave")
+	E.__STEP(0.3)
+	check(inst.Closed, "leaving closes the Knockout match")
+	errors("knockout")
+end
+
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

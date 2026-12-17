@@ -138,14 +138,14 @@ function Handlers.Leave(player)
 	leave(player)
 end
 
-local function private(player, n, kind, mapId)
+local function private(player, n, kind, mapId, rules)
 	n = V.Fighter(n)
 	if not n or not pickReady(player) then
 		return nil
 	end
 	picked(player)
 	leave(player)
-	return MatchManager.Private(player, n, kind, mapId), n
+	return MatchManager.Private(player, n, kind, mapId, rules), n
 end
 
 -- TRAINING (practice): you against the opponent you chose, who fights back at the chosen level; no rounds
@@ -163,8 +163,9 @@ end
 
 -- VS CPU: you against a CPU fighter (yours to choose) of the chosen level, with the full match rules
 -- mapId (optional): a fight stage from Maps ("Random" too); none or a bad one = a random stage
-function Handlers.VsCpu(player, n, level, opponent, mapId)
-	local inst, mine = private(player, n, "cpu", V.Map(mapId, false))
+-- rules (optional): "Knockout" for the KNOCKOUT ruleset; anything else is a Duel
+function Handlers.VsCpu(player, n, level, opponent, mapId, rules)
+	local inst, mine = private(player, n, "cpu", V.Map(mapId, false), rules == "Knockout" and "Knockout" or nil)
 	if inst then
 		MatchManager.AddCpu(inst, player, mine, V.OneOf(level, DuelConfig.Ai.Levels) or DuelConfig.Ai.Default, V.Fighter(opponent))
 	end
@@ -395,6 +396,14 @@ function Handlers.Dodge(player, dir)
 	local m = myBody(player)
 	if m and V.Dir(dir) then
 		Combat.Dodge(m, dir)
+	end
+end
+
+-- KNOCKOUT: the recovery special (once per airtime; the server checks the ruleset and the air)
+function Handlers.Recover(player, face)
+	local m = myBody(player)
+	if m and V.Dir(face) then
+		Combat.Recover(m, face)
 	end
 end
 

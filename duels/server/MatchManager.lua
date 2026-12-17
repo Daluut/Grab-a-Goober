@@ -13,7 +13,10 @@
 
 	MatchManager.Init(net, hooks)   hooks: MatchOver(inst, champ, seconds), Spawned(player, inst, slot)
 	MatchManager.Online(player, fighter)          join (or change fighter in) an online match
-	MatchManager.Private(player, fighter, kind, mapId)   -> inst | nil   a fresh private instance, the player in slot 1
+	MatchManager.Private(player, fighter, kind, mapId, rules)   -> inst | nil   a fresh private instance, the player in
+	  slot 1. rules "Knockout" (VS CPU and arcade only) plays the KNOCKOUT ruleset: an open stage with platforms
+	  (Knockout.Stage of the map), damage percent, lives and ring-outs; anything else is a Duel
+	Instance fields: Rules ("Duel" | "Knockout"), Stage (the Knockout stage, nil in a Duel). Folder attribute Rules.
 	MatchManager.SetMap(inst, mapId)   the stage the clients draw (folder attribute MapId). Every stage shares
 	  DuelConfig.Arena's walls, floor and spawns, so a map change never moves anyone. Online matches get a
 	  random fight stage; private ones the stage the player picked (training and tutorial: the practice hall)
@@ -32,6 +35,7 @@ local Sparring = require(script.Parent:WaitForChild("Sparring"))
 local Match = require(script.Parent:WaitForChild("Match"))
 local Security = require(script.Parent:WaitForChild("Security"))
 local Maps = require(RS:WaitForChild("Duels"):WaitForChild("Maps"))
+local Knockout = require(RS:WaitForChild("Duels"):WaitForChild("Knockout"))
 
 local MM = {}
 local M = DuelConfig.Matches
@@ -99,10 +103,10 @@ local function isTraining(inst)
 	return ci ~= nil and not inst.Slots[ci].Cpu
 end
 
-local function place(inst, slot)
+local function place(inst, slot, x, y)
 	local o = inst.Slots[slot]
 	if o and not o.Partner then
-		net:FireClient(o, "Place", inst.OriginX + A.Spawns[slot]) -- the player's machine owns its body
+		net:FireClient(o, "Place", x or inst.OriginX + A.Spawns[slot], y) -- the player's machine owns its body
 	end
 end
 
@@ -111,6 +115,32 @@ local function resetBody(inst, m, slot, keepMeter)
 	Rig.Reset(m, slot)
 	Security.Mover.Trust(m)
 	place(inst, slot)
+	local l = inst.Lanterns and inst.Lanterns[slot]
+	if l then
+		l.Part:Destroy()
+		inst.Lanterns[slot] = nil
+	end
+end
+
+-- KNOCKOUT: a lost life. Back above the stage's centre on a lantern platform that sinks slowly, untouchable
+-- for Respawn.Protect seconds (attacking ends that early); damage back to 0, the meter kept
+local function respawn(inst, m, slot)
+	local K = DuelConfig.Knockout
+	local arena = inst.Folder:FindFirstChild("DuelArena")
+	Combat.Setup(m, true)
+	local y = A.FloorY + K.Respawn.Height
+	Rig.Reset(m, slot, inst.OriginX, y)
+	Security.Mover.Trust(m)
+	place(inst, slot, inst.OriginX, y)
+	Combat.Protect(m, K.Respawn.Protect)
+	if arena then
+		inst.Lanterns = inst.Lanterns or {}
+		local old = inst.Lanterns[slot]
+		if old then
+			old.Part:Destroy()
+		end
+		inst.Lanterns[slot] = { Part = Arena.Lantern(arena, inst.OriginX, slot), Until = now() + K.Respawn.Protect }
+	end
 end
 
 -- a fight stage at random (no practice hall)
@@ -122,9 +152,13 @@ end
 function MM.SetMap(inst, mapId)
 	inst.MapId = Maps.Valid(mapId) and mapId or Maps.Default
 	inst.Folder:SetAttribute("MapId", inst.MapId)
+	if inst.Rules == "Knockout" then -- every Knockout stage has its own floor and platforms
+		inst.Stage = Knockout.Stage(inst.MapId)
+		Arena.Build(inst.Folder, inst.OriginX, inst.Stage)
+	end
 end
 
-local function create(kind, owner, mapId)
+local function create(kind, owner, mapId, rules)
 	if MM.Count() >= M.Max then
 		return nil
 	end
@@ -147,16 +181,20 @@ local function create(kind, owner, mapId)
 		Owner = owner,
 		Slots = {},
 		CreatedAt = now(),
+		Rules = (rules == "Knockout" and (kind == "cpu" or kind == "arcade")) and "Knockout" or "Duel",
 	}
 	local folder = Instance.new("Folder")
 	folder.Name = tostring(nextId)
 	folder:SetAttribute("MatchId", nextId)
 	folder:SetAttribute("Kind", kind)
 	folder:SetAttribute("OriginX", inst.OriginX)
+	folder:SetAttribute("Rules", inst.Rules)
 	inst.Folder = folder
-	Arena.Build(folder, inst.OriginX)
-	if not Maps.Valid(mapId) then
+	if not Maps.Valid(mapId) or (inst.Rules == "Knockout" and not (Maps.Get(mapId).Rulesets or {}).Knockout) then
 		mapId = (kind == "training" or kind == "tutorial") and "PracticeHall" or randomMap()
+	end
+	if inst.Rules ~= "Knockout" then
+		Arena.Build(folder, inst.OriginX)
 	end
 	MM.SetMap(inst, mapId)
 	inst.Match = Match.new(folder, {
@@ -172,6 +210,12 @@ local function create(kind, owner, mapId)
 		end,
 		Reset = function(m, slot, keepMeter)
 			resetBody(inst, m, slot, keepMeter)
+		end,
+		Rules = function()
+			return inst.Rules
+		end,
+		Respawn = function(m, slot)
+			respawn(inst, m, slot)
 		end,
 		MatchOver = function(champ, seconds)
 			if hooks.MatchOver then
@@ -217,6 +261,7 @@ local function enter(inst, player, slot, fighter)
 	player:SetAttribute("Slot", slot)
 	player:SetAttribute("Fighter", fighter)
 	local m = Rig.Spawn(player, slot, fighter, inst.OriginX, inst.Id)
+	m:SetAttribute("Rules", inst.Rules)
 	Combat.Setup(m)
 	Security.Mover.Watch(m)
 	if hooks.Spawned then
@@ -299,9 +344,9 @@ function MM.Online(player, fighter)
 	return inst
 end
 
-function MM.Private(player, fighter, kind, mapId)
+function MM.Private(player, fighter, kind, mapId, rules)
 	MM.Leave(player)
-	local inst = create(kind, player, mapId)
+	local inst = create(kind, player, mapId, rules)
 	if not inst then
 		net:FireClient(player, "Busy")
 		return nil
@@ -325,6 +370,7 @@ function MM.AddCpu(inst, owner, mine, level, opponent)
 		end
 	end
 	local m = Rig.SpawnPartner(slot, n, inst.OriginX, inst.Id)
+	m:SetAttribute("Rules", inst.Rules)
 	Combat.Setup(m)
 	inst.Slots[slot] = { Partner = true, Character = m, Owner = owner, Cpu = level ~= nil }
 	Sparring.SetMode(m, "fight") -- a real opponent that moves, attacks and blocks
@@ -407,6 +453,10 @@ MM.Combat = {
 		local inst = MM.OfModel(model)
 		return inst ~= nil and isTraining(inst)
 	end,
+	Stage = function(model) -- the Knockout stage this body fights on (nil: a Duel)
+		local inst = MM.OfModel(model)
+		return inst and inst.Stage or nil
+	end,
 	CanAct = function(model)
 		local inst = MM.OfModel(model)
 		return inst ~= nil and inst.Match:CanAct()
@@ -435,7 +485,20 @@ local function keepHonest(inst)
 	for slot = 1, 2 do
 		local m = bodyIn(inst, slot)
 		local r = m and m:FindFirstChild("HumanoidRootPart")
-		if r then
+		if r and inst.Stage then
+			-- KNOCKOUT: no walls; past a blast line is a lost life (the match decides), then a respawn
+			local pos = r.Position
+			local lx = pos.X - inst.OriginX
+			if math.abs(pos.Z) > 0.5 then
+				r.CFrame = CFrame.new(pos.X, pos.Y, 0)
+				Security.Mover.Trust(m)
+			end
+			if Knockout.Out(inst.Stage, lx, pos.Y - DuelConfig.RootHeight()) then
+				if not inst.Match:RingOut(m, slot) then
+					respawn(inst, m, slot)
+				end
+			end
+		elseif r then
 			local pos = r.Position
 			local lx = pos.X - inst.OriginX
 			if pos.Y < A.KillY then
@@ -489,9 +552,41 @@ local function fillQueue()
 	end
 end
 
+-- KNOCKOUT each step: lanterns sink and go out; the CPU's own platform copies are solid only under its feet
+local function stepKnockout(inst, dt)
+	local K = DuelConfig.Knockout
+	for slot, l in pairs(inst.Lanterns or {}) do
+		if now() >= l.Until or not l.Part.Parent then
+			l.Part:Destroy()
+			inst.Lanterns[slot] = nil
+		else
+			l.Part.CFrame = l.Part.CFrame - Vector3.new(0, K.Respawn.Sink * (dt or 1 / 60), 0)
+		end
+	end
+	local ci = cpuSlot(inst)
+	local m = ci and inst.Slots[ci].Character
+	local r = m and m:FindFirstChild("HumanoidRootPart")
+	local arena = inst.Folder:FindFirstChild("DuelArena")
+	if r and arena then
+		local foot = r.Position.Y - DuelConfig.RootHeight()
+		local dropping = (m:GetAttribute("DropUntil") or 0) > now()
+		for _, p in ipairs(arena:GetChildren()) do
+			if p.Name == "CpuPlatform" then
+				local solid = not dropping and foot >= (p:GetAttribute("Top") or 0) - 0.15
+				if p.CanCollide ~= solid then
+					p.CanCollide = solid
+				end
+			end
+		end
+	end
+end
+
 function MM.Step(dt)
 	for _, inst in pairs(instances) do
 		inst.Match:Step()
+		if inst.Stage then
+			stepKnockout(inst, dt)
+		end
 		local ci = cpuSlot(inst)
 		if ci then
 			local m = inst.Slots[ci].Character
