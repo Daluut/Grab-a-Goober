@@ -62,7 +62,7 @@ SpriteSet.FALLBACK = {
 	Spike = "Air", special1 = "attack", special2 = "special1", special1_B = "special1", special2_B = "special2",
 	ult_start = "special1", ult_loop = "ult_start", ult_end = "ult_start",
 	crouch_light = "J1", forward_light = "J1", up_light = "J1", forward_heavy = "Launch", sweep = "Launch",
-	air_up = "Air", throw = "J1", throw_whiff = "throw",
+	air_up = "Air", throw = "J1", throw_whiff = "throw", burst = "ult_start",
 	intro = "idleA", taunt = "victory", timeover = "defeat", victory = "victory", defeat = "defeat",
 	hurt = "idle", knockback = "hurt", block = "idle", dodge = "idle", attack = "idle", jump = "idle", idle = "idleA",
 }

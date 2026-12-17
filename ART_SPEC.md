@@ -127,12 +127,13 @@ little past its frame edges in a plain colour (the game fills the rest with that
 | forward_heavy | 8 | big forward heavy. Impact 4 |
 | sweep | 7 | low heavy, knocks down. Impact 4 |
 | air_up | 5 | upward air attack. Impact 3 |
-| throw | 8 | grab and toss. Grab frame 2, toss frame 6 |
+| throw | 8 | grab and toss. Grab frame 2, toss frame 6 (now in the game: the grab connects at 0.1 s, the toss lands 0.15 s later) |
 | throw_whiff | 5 | grab misses |
 | thrown | 6 | being thrown (generic poses work) |
 | block_start | 2 | raising guard |
 | parry | 4 | perfect deflect, flash pose on frame 2 |
 | guard_break | 6 | guard shattered, dizzy |
+| burst | 5 | once-a-match burst out of a combo: a flash of energy pushing outward (falls back to ult_start) |
 | hurt_low | 3 | hit in the legs |
 | getup_roll | 5 | roll while getting up |
 | intro | 8 | walk-in / pose before round 1 |

@@ -68,6 +68,8 @@ function TouchControls.Build(hud, force)
 	pad(right, "Ability2", "AB 2", UDim2.fromScale(0.88, 0.3), UDim2.fromScale(0.22, 0.26), C.Navy)
 	pad(right, "Ultimate", "ULT", UDim2.fromScale(0.76, 0.06), UDim2.fromScale(0.22, 0.26), C.Coal)
 	pad(right, "Stance", "STANCE", UDim2.fromScale(0.16, 0.52), UDim2.fromScale(0.2, 0.24), C.Plum)
+	-- shown only while a burst is possible (being hit, enough meter, not used this match)
+	pad(right, "Burst", "BURST", UDim2.fromScale(0.16, 0.22), UDim2.fromScale(0.22, 0.26), C.Gold).Visible = false
 	return root
 end
 
@@ -80,6 +82,10 @@ function TouchControls.Step(model, now)
 		local b = TouchControls.Buttons["Ability" .. i]
 		local left = math.max(0, (model:GetAttribute("Cd" .. i) or 0) - t)
 		b.Shade.Size = UDim2.fromScale(1, math.clamp(left / 3.5, 0, 1))
+	end
+	local bu = TouchControls.Buttons.Burst
+	if bu then
+		bu.B.Visible = model:GetAttribute("Action") == "hurt" and not model:GetAttribute("BurstUsed") and (model:GetAttribute("Meter") or 0) >= DuelConfig.Combat.Burst.Meter
 	end
 	local u = TouchControls.Buttons.Ultimate
 	local ready = (model:GetAttribute("Meter") or 0) >= DuelConfig.Combat.MeterMax

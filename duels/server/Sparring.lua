@@ -4,7 +4,9 @@
 	whatever works on it works on a player. Each think it reads the distance and what you are doing, then:
 	walks in or backs off, jumps, strings light attacks into a heavy or a special (a launcher is followed by
 	a jump and an air string), throws its projectile from range, uses its ultimate when the meter is full,
-	and blocks or dodges your swings. Difficulty (DuelConfig.Ai) sets how fast it reacts, how often it
+	and blocks or dodges your swings. It throws you when you sit in your guard up close, sometimes parries,
+	may escape your throws and may burst out of a long combo (all by level, never by reading your input:
+	it only sees what your fighter is already doing). Difficulty (DuelConfig.Ai) sets how fast it reacts, how often it
 	guards and how far its combos go. On Normal and Hard it also switches stance now and then, from a
 	distance and never mid-combo (DuelConfig.Stances.CpuEvery).
 	Modes (TRAINING, set by the player with Net "PartnerMode"):
@@ -88,11 +90,26 @@ function Sparring.Step(model, opponent, dt)
 			hum:ChangeState(Enum.HumanoidStateType.Freefall)
 		end
 	end
+	local act = model:GetAttribute("Action")
+	-- DEFENCE that works even while being pushed: escape a throw, burst out of a long combo (decided once each)
+	if b.Mode == "fight" then
+		local at = model:GetAttribute("ActionAt") or 0
+		if act == "thrown" and b.TechFor ~= at then
+			b.TechFor = at
+			if rng:NextNumber() < (L.Tech or 0) then
+				Combat.Throw(model, model:GetAttribute("Face") or 1)
+			end
+		elseif act == "hurt" and opponent and (opponent:GetAttribute("Combo") or 0) >= 4 and b.BurstFor ~= opponent:GetAttribute("ComboAt") then
+			b.BurstFor = opponent:GetAttribute("ComboAt")
+			if rng:NextNumber() < (L.Burst or 0) then
+				Combat.Burst(model)
+			end
+		end
+	end
 	if push then
 		drive(push)
 		return
 	end
-	local act = model:GetAttribute("Action")
 	if act == "dodge" then
 		drive((model:GetAttribute("ActionDir") or 1) * DuelConfig.Combat.Dodge.Speed * DuelConfig.StanceMod(model:GetAttribute("FighterId"), model:GetAttribute("Stance"), "Dodge"))
 		return
@@ -232,7 +249,7 @@ function Sparring.Step(model, opponent, dt)
 			end
 		elseif roll < L.Guard then
 			b.BlockUntil = now + 0.4
-			Combat.Block(model, true)
+			Combat.Block(model, true, rng:NextNumber() < (L.Parry or 0))
 			return
 		elseif roll < L.Guard + L.Evade then
 			Combat.Dodge(model, -face)
@@ -251,6 +268,13 @@ function Sparring.Step(model, opponent, dt)
 	end
 	b.Next = now + rng:NextNumber(L.Think[1], L.Think[2])
 	model:SetAttribute("Face", face)
+	-- you are sitting in your guard up close: grab you
+	if oAct == "block" and dist <= DuelConfig.Combat.Throw.Range and rng:NextNumber() < (L.Throw or 0) then
+		if Combat.Throw(model, face) then
+			hum:Move(Vector3.zero, false)
+			return
+		end
+	end
 	-- ultimate when it's ready and they are close
 	if (model:GetAttribute("Meter") or 0) >= DuelConfig.Combat.MeterMax and dist < 7 and rng:NextNumber() < L.Ult then
 		Combat.Ultimate(model, face)

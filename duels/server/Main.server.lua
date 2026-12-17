@@ -340,6 +340,20 @@ function Handlers.Block(player, on)
 	end
 end
 
+function Handlers.Throw(player, face)
+	local m = myBody(player)
+	if m and V.Dir(face) then
+		Combat.Throw(m, face)
+	end
+end
+
+function Handlers.Burst(player)
+	local m = myBody(player)
+	if m then
+		Combat.Burst(m)
+	end
+end
+
 function Handlers.Dodge(player, dir)
 	local m = myBody(player)
 	if m and V.Dir(dir) then

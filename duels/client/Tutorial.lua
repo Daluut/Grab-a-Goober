@@ -1,11 +1,11 @@
 --[[
 	TUTORIAL  (StarterPlayerScripts.Duels.Tutorial)   the TutorialController
-	Ten lessons played in the arena against a training dummy, each one: a short objective, the keys to press
+	Thirteen lessons played in the arena against a training dummy, each one: a short objective, the keys to press
 	(always the player's own bindings, read from Input), a checklist that ticks as the game sees you do it,
 	"GOOD!" feedback on each tick, and "LESSON COMPLETE" before the next one. What it watches is what the
 	server decided (hits, combos, blocks, the ultimate landing), so a lesson is passed by really doing it.
 	  1 MOVEMENT   2 JUMPING   3 LIGHT AND HEAVY   4 GROUND COMBOS   5 BLOCK AND DODGE   6 LAUNCHERS AND AIR
-	  7 ABILITY 1   8 ABILITY 2   9 ULTIMATE   10 PRACTICE FIGHT
+	  7 ABILITY 1   8 ABILITY 2   9 ULTIMATE   10 STANCES   11 THROWS   12 PARRY   13 PRACTICE FIGHT
 	The dummy changes per lesson (stands still, swings at you, fights back) through Net "PartnerMode".
 	PAUSE offers RESTART LESSON, SKIP LESSON and LEAVE TUTORIAL.
 
@@ -89,6 +89,12 @@ Tutorial.Lessons = {
 		local names = sd and (sd.A .. " and " .. sd.B) or "two stances"
 		return "Every fighter has two stances: " .. names .. ". Press " .. key("Stance") .. " on the ground to switch. Stance B trades a little of one thing for another: watch the badge by your name."
 	end, Goals = { { "SWITCH STANCE", 2, "Stances" }, { "HIT IN STANCE B", 2, "BHits" } } },
+	{ Title = "THROWS", Mode = "block", Text = function()
+		return "The dummy hides behind its guard. Walk up close and press " .. key("Light") .. " while holding " .. key("Block") .. " to THROW: it goes through any guard. (Thrown yourself? Press " .. key("Light") .. " at once to escape.)"
+	end, Goals = { { "THROW THE DUMMY", 2, "Throws" } } },
+	{ Title = "PARRY", Mode = "swing", Text = function()
+		return "Press " .. key("Block") .. " just before a hit lands to PARRY it: no damage, a little meter, and the attacker reels. Tap it too early and you are open for a moment. Last: " .. key("Burst") .. " while being comboed BURSTS free, once a match, for half your meter."
+	end, Goals = { { "PARRY A HIT", 1, "Parries" } } },
 	{ Title = "PRACTICE FIGHT", Mode = "fight", Text = function()
 		return "Put it all together: the dummy fights back now. Knock it out!"
 	end, Goals = { { "WIN THE FIGHT", 1, "Kos" } } },
@@ -291,6 +297,18 @@ local function observe(dt)
 		pop("BLOCKED!", C.Cyan)
 	end
 	w.Blocked = blocked
+	local thrown = me:GetAttribute("ThrowAt") or 0
+	if watch and thrown > (w.Thrown or 0) then
+		add("Throws")
+		pop("THROW!", C.Gold)
+	end
+	w.Thrown = thrown
+	local parried = me:GetAttribute("ParryAt") or 0
+	if watch and parried > (w.Parried or 0) then
+		add("Parries")
+		pop("PARRY!", C.Gold)
+	end
+	w.Parried = parried
 	local act = me:GetAttribute("Action")
 	if act == "dodge" and w.Act ~= "dodge" then
 		add("Dodges")

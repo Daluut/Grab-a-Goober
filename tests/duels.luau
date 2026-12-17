@@ -1306,6 +1306,10 @@ for _ = 1, 5 do
 	Tutorial.Skip()
 end
 check(hud.Tutorial.Head.Text:find("STANCES", 1, true) ~= nil and hud.Tutorial.Objective.Text:find("switch", 1, true) ~= nil, "STANCES: a lesson of its own (" .. hud.Tutorial.Head.Text .. ")")
+Tutorial.Skip()
+check(hud.Tutorial.Head.Text:find("THROWS", 1, true) ~= nil and hud.Tutorial.Objective.Text:find("THROW", 1, true) ~= nil, "THROWS: a lesson")
+Tutorial.Skip()
+check(hud.Tutorial.Head.Text:find("PARRY", 1, true) ~= nil and hud.Tutorial.Objective.Text:find("BURST", 1, true) ~= nil, "PARRY (and burst): a lesson")
 for _ = 1, 2 do
 	Tutorial.Skip()
 end
@@ -1864,6 +1868,170 @@ do
 	errors("stances")
 end
 
+-- DEFENCE (master plan 3.4): guard meter, parry, throw (and its escape), burst, getting up
+do
+	local CB = DuelConfig.Combat
+	local CombatS = env.require(sfolder.Combat)
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	DuelConfig.Security.MaxSpeed = 1e9
+	send(p1, "Train", 1, 2, "Easy", "PracticeHall")
+	send(p1, "PartnerMode", "stand")
+	E.__STEP(0.6)
+	local me, dummy = p1.Character, MM.Cpu(MM.Of(p1))
+	local ox = p1:GetAttribute("MatchX")
+	local rme, rdu = me.HumanoidRootPart, dummy.HumanoidRootPart
+	local function place()
+		for _, pair in ipairs({ { rme, -2 }, { rdu, 0.5 } }) do
+			pair[1].CFrame = E.CFrame.new(ox + pair[2], DuelConfig.RootHeight(), 0)
+			pair[1].AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
+		end
+	end
+	local function calm()
+		E.__STEP(1.5)
+		place()
+		E.__STEP(0.05)
+	end
+	local InputC = env.require(cfolder.Input)
+	local hum = me:FindFirstChildOfClass("Humanoid")
+	local floorWas = hum.FloorMaterial
+	hum.FloorMaterial = E.Enum.Material.Plastic -- the mock never lands bodies: the client's guard needs the ground
+	calm()
+	check(me:GetAttribute("Guard") == CB.Guard.Max and dummy:GetAttribute("BurstUsed") == false, "everyone starts with a full guard and a burst")
+	-- GUARD: a blocked hit wears it down
+	CombatS.Block(dummy, true)
+	send(p1, "Attack", 1)
+	E.__STEP(0.2)
+	local hitCost = DuelConfig.Moves.J1.Damage * CB.Guard.PerDamage
+	local g1 = dummy:GetAttribute("Guard") or 0
+	check(dummy:GetAttribute("BlockedAt") ~= nil and g1 <= CB.Guard.Max - hitCost + 0.5 and g1 >= CB.Guard.Max - hitCost - CB.Guard.PerSecond * 0.3 - 1, "a blocked hit costs guard (" .. tostring(dummy:GetAttribute("Guard")) .. ")")
+	check(dummy:GetAttribute("ParryAt") == nil, "the CPU parries only when it means to")
+	-- holding the guard drains it; empty, it breaks
+	for _ = 1, 20 do
+		E.__STEP(1)
+		if dummy:GetAttribute("Action") == "guardbreak" then
+			break
+		end
+	end
+	check(dummy:GetAttribute("Action") == "guardbreak" and dummy:GetAttribute("GuardBreakAt") ~= nil and dummy:GetAttribute("Guard") == 0, "a guard held too long breaks")
+	check(not CombatS.Block(dummy, true), "no blocking while the guard is broken")
+	E.__STEP(CB.Guard.BreakTime + 0.1)
+	check((dummy:GetAttribute("Action") or "") == "" and dummy:GetAttribute("Guard") >= CB.Guard.Refill, "back up after " .. CB.Guard.BreakTime .. " s with part of a guard")
+	E.__STEP(4)
+	check(dummy:GetAttribute("Guard") == CB.Guard.Max, "the guard comes back when not blocking")
+	-- PARRY: block just before the hit lands
+	calm()
+	local hp = me:GetAttribute("Health")
+	CombatS.Attack(dummy, -1)
+	E.__STEP(0.04)
+	InputC.Press("Block")
+	E.__STEP(0.15)
+	check(me:GetAttribute("ParryAt") ~= nil and me:GetAttribute("Health") == hp and dummy:GetAttribute("Action") == "hurt", "PARRY: no damage and the attacker reels")
+	local hud = p1.PlayerGui:FindFirstChild("DuelHud")
+	E.__STEP(0.05)
+	local call = hud and hud:FindFirstChild("Call1", true)
+	check(call and call.Text == "PARRY!", "the HUD calls the parry (" .. tostring(call and call.Text) .. ")")
+	InputC.Release("Block")
+	-- an early block is a plain block (chip), not a parry
+	calm()
+	local parries = me:GetAttribute("ParryAt")
+	InputC.Press("Block")
+	E.__STEP(0.3)
+	CombatS.Attack(dummy, -1)
+	E.__STEP(0.2)
+	check(me:GetAttribute("ParryAt") == parries and me:GetAttribute("BlockedAt") ~= nil, "a block held early just blocks")
+	InputC.Release("Block")
+	-- a quick tap that parries nothing: a brief opening
+	E.__STEP(0.5)
+	InputC.Press("Block")
+	E.__STEP(0.05)
+	InputC.Release("Block")
+	E.__STEP(1 / 30)
+	local blocked0, hp0 = me:GetAttribute("BlockedAt"), me:GetAttribute("Health")
+	InputC.Press("Block")
+	E.__STEP(1 / 30)
+	CombatS.Attack(dummy, -1)
+	E.__STEP(0.12)
+	check(me:GetAttribute("BlockedAt") == blocked0 and me:GetAttribute("Health") < hp0, "a whiffed parry tap: no guard for a moment (the next hit gets through)")
+	InputC.Release("Block")
+	E.__STEP(0.8)
+	InputC.Press("Block")
+	E.__STEP(0.3)
+	local b1 = me:GetAttribute("BlockedAt")
+	CombatS.Attack(dummy, -1)
+	E.__STEP(0.15)
+	check(me:GetAttribute("BlockedAt") ~= b1, "then the guard works again")
+	InputC.Release("Block")
+	-- THROW: beats a block
+	calm()
+	CombatS.Block(dummy, true)
+	local dhp = dummy:GetAttribute("Health")
+	send(p1, "Throw", 1)
+	check(me:GetAttribute("Action") == "throw", "THROW starts")
+	E.__STEP(CB.Throw.Startup + 0.03)
+	check(dummy:GetAttribute("Action") == "thrown" and me:GetAttribute("ThrowAt") ~= nil, "a blocking opponent is grabbed")
+	E.__STEP(CB.Throw.Tech + 0.05)
+	local thrownFor = dhp - dummy:GetAttribute("Health")
+	check(thrownFor >= CB.Throw.Damage - 2 and thrownFor <= CB.Throw.Damage + 2 and dummy:GetAttribute("Action") == "hurt", "the throw lands (" .. thrownFor .. " damage)")
+	-- getting up: a moment untouchable once the knockdown ends
+	E.__STEP(CB.Throw.HitStun + 0.05)
+	check(CombatS.Untouchable(dummy), "untouchable right after getting up")
+	E.__STEP(CB.GetupInvuln)
+	check(not CombatS.Untouchable(dummy), "then hittable again")
+	-- a throw loses to an attack
+	calm()
+	CombatS.Attack(dummy, -1)
+	send(p1, "Throw", 1)
+	E.__STEP(CB.Throw.Startup + 0.03)
+	check(dummy:GetAttribute("Action") ~= "thrown", "an attacking opponent is not grabbed")
+	-- the escape: press Throw within Tech
+	calm()
+	dhp = dummy:GetAttribute("Health")
+	send(p1, "Throw", 1)
+	E.__STEP(CB.Throw.Startup + 0.03)
+	check(dummy:GetAttribute("Action") == "thrown", "grabbed")
+	check(CombatS.Throw(dummy, -1) and dummy:GetAttribute("TechAt") ~= nil, "ESCAPED within " .. CB.Throw.Tech .. " s")
+	E.__STEP(CB.Throw.Tech + 0.1)
+	check(dummy:GetAttribute("Health") == dhp, "an escaped throw does no damage")
+	-- a late escape does nothing
+	calm()
+	send(p1, "Throw", 1)
+	E.__STEP(CB.Throw.Startup + CB.Throw.Tech * 0.6 + 0.03)
+	E.__STEP(CB.Throw.Tech * 0.6)
+	check(not CombatS.Throw(dummy, -1), "too late to escape")
+	-- BURST: while being hit, for meter, throws the attacker off
+	calm()
+	dummy:SetAttribute("Meter", 10)
+	send(p1, "Attack", 1)
+	E.__STEP(0.12)
+	check(dummy:GetAttribute("Action") == "hurt" and not CombatS.Burst(dummy), "no burst without " .. CB.Burst.Meter .. " meter")
+	calm()
+	check(not CombatS.Burst(dummy), "no burst when not being hit")
+	dummy:SetAttribute("Meter", 60)
+	send(p1, "Attack", 1)
+	E.__STEP(0.12)
+	local m0 = dummy:GetAttribute("Meter")
+	check(CombatS.Burst(dummy) and dummy:GetAttribute("BurstAt") ~= nil and dummy:GetAttribute("Meter") == m0 - CB.Burst.Meter and me:GetAttribute("Action") == "hurt", "BURST: meter spent, the attacker thrown off")
+	check(dummy:GetAttribute("BurstUsed") == true and CombatS.Untouchable(dummy), "used (once per match), briefly untouchable")
+	-- the client: Light while holding Block is a throw
+	calm()
+	InputC.Press("Block")
+	E.__STEP(0.1)
+	InputC.Press("Light")
+	E.__STEP(0.05)
+	InputC.Release("Light")
+	check(me:GetAttribute("Action") == "throw", "LIGHT while holding BLOCK throws")
+	InputC.Release("Block")
+	E.__STEP(1)
+	hum.FloorMaterial = floorWas
+	check(DuelConfig.Controls.Keys.Burst and DuelConfig.Controls.Pad.Burst, "Burst is a rebindable action")
+	Net.OnServerEvent:Fire(p1, "Leave")
+	E.__STEP(0.6)
+	errors("defence")
+end
+
 -- PURCHASES (master plan 10.7): one ProcessReceipt, never twice, never lost; passes with retries
 do
 	local Purch = env.require(sfolder.Purchases)
@@ -1961,6 +2129,12 @@ do
 	local Prog = env.require(sfolder.Progress)
 	local PG = env.require(RS.Duels.Progression)
 	local PC = DuelConfig.Progression
+	-- a fixed midday clock: the whole block happens on one UTC day (the mock clock runs for hours)
+	local realNow = Prog.Now
+	local noon = (PG.Day(realNow()) + 2) * 86400 + 43200
+	Prog.Now = function()
+		return noon
+	end
 	-- the curve
 	local l1, into1, need1 = PG.LevelOf(0)
 	local l2, into2 = PG.LevelOf(PC.LevelBase + 5)
@@ -1971,7 +2145,7 @@ do
 	local junk = PG.Clean({ Xp = -4, Mastery = { KAZE = 50, NOBODY = 9 }, Daily = { { Id = "D_Play3", N = 99 }, { Id = "W_Win8", N = 1 }, { Id = "nope" } }, Rerolls = 50, LoginStep = 99 })
 	check(junk.Xp == 0 and junk.Mastery.KAZE == 50 and junk.Mastery.NOBODY == nil and #junk.Daily == 1 and junk.Daily[1].N == 3 and junk.Rerolls == PC.Missions.Rerolls and junk.LoginStep == #PC.Login, "saved progression is checked before it is kept")
 	-- a new player: three dailies, three weeklies, the first login gift
-	local pp = addPlayer("Climber", 801)
+	local pp = addPlayer("Climber", 1801)
 	E.__STEP(0.5)
 	local d = ProfileM.Get(pp)
 	local g = d.Prog
@@ -1979,7 +2153,7 @@ do
 	check(g.LoginStep == 1 and d.Coins == DuelConfig.Shop.StartCoins + PC.Login[1], "the first login gift")
 	ProfileM.Leave(pp)
 	E.__STEP(0.3)
-	pp = addPlayer("Climber", 801)
+	pp = addPlayer("Climber", 1801)
 	E.__STEP(0.5)
 	check(ProfileM.Get(pp).Prog.LoginStep == 1, "joining again the same day: no second gift")
 	d, g = ProfileM.Get(pp), ProfileM.Get(pp).Prog
@@ -2032,7 +2206,6 @@ do
 	check(g.Daily[2].Id == now2, "no free reroll left: nothing changes")
 	-- the next day: new dailies, the next gift; the weekly list stays until Monday
 	local weekly = g.Weekly[1].Id
-	local real = Prog.Now
 	local today = PG.Day(Prog.Now())
 	local tomorrow = (today + 1) * 86400 + 60
 	Prog.Now = function()
@@ -2049,13 +2222,16 @@ do
 	end
 	Prog.Join(pp)
 	check(g.LoginStep == 1, "after the last gift the cycle starts again")
-	Prog.Now = real
+	Prog.Now = function()
+		return noon
+	end
 	-- saved with the profile
 	local store = E.__shared.STORES["DuelProfile_v1"]
 	ProfileM.Leave(pp)
 	E.__STEP(0.3)
-	check(store.data["u801"].Prog and store.data["u801"].Prog.Xp == g.Xp and store.data["u801"].SchemaVersion == 4, "progression is saved in the profile (schema 4)")
-	-- the PROGRESS screen (the local player's own profile)
+	check(store.data["u1801"].Prog and store.data["u1801"].Prog.Xp == g.Xp and store.data["u1801"].SchemaVersion == 4, "progression is saved in the profile (schema 4)")
+	-- the PROGRESS screen (the local player's own profile, on the real clock)
+	Prog.Now = realNow
 	local MenuC = env.require(cfolder.Menu)
 	local g1 = ProfileM.Get(p1).Prog
 	g1.Daily[1] = { Id = "D_Play3", N = 1 }

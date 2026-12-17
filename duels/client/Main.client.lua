@@ -221,6 +221,13 @@ end
 local function fight(char, root, hum, now, grounded)
 	local act = char:GetAttribute("Action") or ""
 	local age = DuelConfig.Now() - (char:GetAttribute("ActionAt") or 0)
+	-- BURST (while reeling) and the THROW ESCAPE (while grabbed) work even while being pushed
+	if Input.Take("Burst", 0.12) and act == "hurt" then
+		Net:FireServer("Burst")
+	end
+	if act == "thrown" and (Input.TakeAttack(0.12) or Input.Take("Block", 0.12)) then
+		Net:FireServer("Throw", char:GetAttribute("Face") or 1)
+	end
 	if now < knock.Until then -- pushed back: the push fades out over the stun
 		drive(hum, root, knock.Vx * (knock.Until - now) / knock.Stun)
 		return true
@@ -244,7 +251,7 @@ local function fight(char, root, hum, now, grounded)
 		hum:Move(Vector3.zero, false)
 		return true
 	end
-	if act == "hurt" and age < 1.5 then
+	if (act == "hurt" or act == "throw" or act == "thrown" or act == "guardbreak" or act == "burst") and age < 1.5 then
 		hum:Move(Vector3.zero, false)
 		return true
 	end
@@ -315,12 +322,17 @@ local function fight(char, root, hum, now, grounded)
 	-- block: hold to keep the guard up
 	local blocking = act == "block"
 	if Input.BlockHeld() and grounded then
+		-- LIGHT while guarding: a THROW (beats a block, loses to an attack)
+		if Input.TakeAttack(0.12) then
+			predict(char, "throw", face)
+			Net:FireServer("Throw", face)
+			return true
+		end
 		if not blocking then
 			predict(char, "block", face)
 			Net:FireServer("Block", true)
 		end
 		hum:Move(Vector3.zero, false)
-		Input.TakeAttack(0) -- no swings out of a held guard
 		return true
 	elseif blocking then
 		predict(char, "")

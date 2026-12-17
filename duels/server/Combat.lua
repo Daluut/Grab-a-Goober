@@ -9,6 +9,12 @@
 	  "Dodge" dir          dash with invulnerable frames
 	  "Stance"             switch between the fighter's two stances (DuelConfig.Stances): on the ground,
 	                       SwitchTime long, Cooldown apart; may cut short a J1 / J2 that has hit
+	  "Throw" face         grab at close range (beats block, loses to attacks); while being thrown, escapes
+	  "Burst"              once per match, while being hit: spend meter to throw the attacker off
+	DEFENCE (DuelConfig.Combat.Guard / Parry / Throw / Burst): blocking drains Guard, an empty guard breaks
+	(Action "guardbreak"); a block pressed just before the hit parries it (ParryAt); a quick block tap that
+	parries nothing leaves you unable to block for a moment. After a finisher or a throw knocks you down, you
+	are untouchable for GetupInvuln once you are up.
 	Each request is checked (alive, not stunned, cancel rules, cooldowns, meter, argument types). Hits are tested
 	here, at the move's active frames, against where the bodies are on the server. Projectiles fly here.
 	Combos: a hit on someone still reeling from the last one adds to the attacker's Combo count; each extra hit
@@ -23,6 +29,8 @@
 	  Combo, ComboAt, ComboDamage         the attacker's current combo: hits, when the last landed, total damage
 	  Cd1, Cd2                            when the specials are ready again (DuelConfig.Now() time)
 	  Stance "A" | "B", StanceAt          the current stance and when it changed (Action "stance" while switching)
+	  Guard (0..Max), GuardBreakAt, ParryAt, ThrowAt, TechAt, BurstAt, BurstUsed
+	  Action also: throw | thrown | guardbreak | burst
 	Knockback goes to the victim's own machine (Net "Knock", vx, vy, stun); player-less bodies are pushed here.
 	Projectiles are parts in workspace.DuelShots with attributes Color, Face, Radius, MatchId.
 
@@ -31,7 +39,8 @@
 	  so one Combat serves every match instance on the server.
 	Combat.Setup(model, keepMeter)  Combat.Free(model)  Combat.Busy(model)  Combat.Push(model)  Combat.Step(dt)
 	Combat.Attack(model, face)  Combat.Heavy(model, face)  Combat.Special(model, slot, face)  Combat.Ultimate(model, face)
-	Combat.Block(model, on)  Combat.Dodge(model, dir)  Combat.Stance(model) -> bool
+	Combat.Block(model, on, parry)  Combat.Dodge(model, dir)  Combat.Stance(model) -> bool
+	Combat.Throw(model, face)  Combat.Burst(model) -> bool  (parry: the CPU may parry only when it says so)
 	Combat.Mod(model, key) -> the multiplier its current stance gives (DuelConfig.StanceMod)
 ]]
 local RS = game:GetService("ReplicatedStorage")
@@ -48,7 +57,7 @@ local shotFolder
 local function st(model)
 	local s = state[model]
 	if not s then
-		s = { Busy = 0, NextDodge = 0, Invuln = 0, Token = 0, Combo = 0, Cd = { 0, 0 }, Quiet = os.clock() }
+		s = { Busy = 0, NextDodge = 0, Invuln = 0, Token = 0, Combo = 0, Cd = { 0, 0 }, Quiet = os.clock(), Guard = C.Guard.Max }
 		state[model] = s
 	end
 	return s
@@ -84,6 +93,22 @@ local function rootOf(model)
 	return model:FindFirstChild("HumanoidRootPart")
 end
 
+-- can't be hit now: dodging, or just up after a knockdown
+local function untouchable(model)
+	local s = st(model)
+	local now = os.clock()
+	return now < s.Invuln or (s.GetupFrom ~= nil and now >= s.GetupFrom and now < s.GetupTo)
+end
+Combat.Untouchable = untouchable
+
+local function setGuard(model, s, g)
+	s.Guard = math.clamp(g, 0, C.Guard.Max)
+	local shown = math.floor(s.Guard + 0.5)
+	if model:GetAttribute("Guard") ~= shown then
+		model:SetAttribute("Guard", shown)
+	end
+end
+
 local function addMeter(model, n)
 	if hooks.Training(model) then
 		n *= 3
@@ -113,6 +138,10 @@ function Combat.Setup(model, keepMeter)
 	end
 	model:SetAttribute("Cd1", 0)
 	model:SetAttribute("Cd2", 0)
+	model:SetAttribute("Guard", C.Guard.Max)
+	if not keepMeter then
+		model:SetAttribute("BurstUsed", false) -- once per match (rounds keep it)
+	end
 	model:SetAttribute("Combo", 0)
 	model:SetAttribute("Move", "")
 	if model:GetAttribute("Stance") ~= "B" then -- the stance carries over between rounds
@@ -159,6 +188,17 @@ function Combat.Push(model)
 end
 
 -- one blow lands (or is blocked). info: Damage, Knock, KnockUp, HitStun, Unblockable, Meter
+local function breakGuard(model)
+	local s = st(model)
+	local now = os.clock()
+	setGuard(model, s, 0)
+	s.GuardAt = now
+	s.Busy = now + C.Guard.BreakTime
+	s.Token += 1
+	model:SetAttribute("GuardBreakAt", DuelConfig.Now())
+	setAction(model, "guardbreak")
+end
+
 local function land(attacker, victim, face, info)
 	local now = os.clock()
 	if hooks.OnHit then
@@ -169,6 +209,26 @@ local function land(attacker, victim, face, info)
 	local armored = false
 	local hp = victim:GetAttribute("Health") or C.MaxHealth
 	if not info.Unblockable and victim:GetAttribute("Action") == "block" and (victim:GetAttribute("Face") or 1) ~= face then
+		-- PARRY: the guard went up just in time: nothing gets through, and a swing (not a shot) is thrown off
+		if vs.CanParry and now - (vs.BlockAt or -math.huge) <= C.Parry.Window then
+			vs.Parried = true
+			victim:SetAttribute("ParryAt", DuelConfig.Now())
+			addMeter(victim, C.Parry.Meter)
+			if not info.Shot then
+				as.Token += 1
+				as.Busy = math.max(as.Busy, now + C.Parry.Stun)
+				attacker:SetAttribute("Move", "")
+				setAction(attacker, "hurt")
+			end
+			return
+		end
+		-- the guard wears down; empty, it breaks
+		vs.GuardAt = now
+		setGuard(victim, vs, vs.Guard - info.Damage * C.Guard.PerDamage)
+		if vs.Guard <= 0 then
+			breakGuard(victim)
+			return
+		end
 		local chip = math.max(1, math.floor(info.Damage * C.Block.Chip * mod(victim, "Chip") + 0.5))
 		hp = math.max(hp - chip, 0)
 		victim:SetAttribute("Health", hp)
@@ -247,6 +307,10 @@ local function land(attacker, victim, face, info)
 		setAction(victim, "hurt", -face)
 		vs.Busy = now + info.HitStun
 		knock(victim, face * info.Knock, info.KnockUp or 0, info.HitStun)
+		if info.Final or info.Throw then -- knocked down: a moment untouchable once back up
+			vs.GetupFrom = now + info.HitStun
+			vs.GetupTo = vs.GetupFrom + C.GetupInvuln
+		end
 	end
 end
 
@@ -273,7 +337,7 @@ local function strike(attacker, face, token, m)
 		return true -- interrupted, or already hit: stop testing
 	end
 	local victim = hooks.Opponent(attacker)
-	if not victim or not alive(victim) or os.clock() < st(victim).Invuln or not inBox(attacker, victim, face, m) then
+	if not victim or not alive(victim) or untouchable(victim) or not inBox(attacker, victim, face, m) then
 		return false
 	end
 	s.Done = true
@@ -321,7 +385,7 @@ local function stepShots(dt)
 			local victim = hooks.Opponent(sh.Owner)
 			local rv = victim and rootOf(victim)
 			if rv and alive(victim) and math.abs(rv.Position.X - x) <= sh.M.Shot.Radius + 0.6 and math.abs(rv.Position.Y - p.Position.Y) <= 2.6 then
-				if os.clock() >= st(victim).Invuln then
+				if not untouchable(victim) then
 					land(sh.Owner, victim, sh.Face, sh.M)
 					done = true
 				end
@@ -340,7 +404,7 @@ local function ultimate(attacker, face, token, m)
 		return
 	end
 	local victim = hooks.Opponent(attacker)
-	if not victim or not alive(victim) or os.clock() < st(victim).Invuln or not inBox(attacker, victim, face, m) then
+	if not victim or not alive(victim) or untouchable(victim) or not inBox(attacker, victim, face, m) then
 		return -- dodged or out of range: the meter is spent anyway
 	end
 	-- locked in: the flurry, then the launch
@@ -447,19 +511,33 @@ function Combat.Ultimate(model, face)
 	return use(model, "Ult", face)
 end
 
-function Combat.Block(model, on)
+function Combat.Block(model, on, parry)
 	if type(on) ~= "boolean" then
 		return false
 	end
+	local s = st(model)
+	local now = os.clock()
 	if not on then
+		local was = s.Blocking
+		s.Blocking = false
 		if model:GetAttribute("Action") == "block" then
 			setAction(model, "")
 		end
+		if was then
+			-- a quick tap that parried nothing: a brief opening
+			if s.CanParry and not s.Parried and now - (s.BlockAt or -math.huge) < C.Parry.Tap then
+				s.BlockLock = now + C.Parry.Whiff
+			end
+		end
 		return true
 	end
-	if Combat.Busy(model) or model:GetAttribute("Action") == "block" or not hooks.CanAct(model) then
+	-- (the server keeps its own flag: the Action attribute may already say "block" on the owner's machine)
+	if Combat.Busy(model) or (s.Blocking and model:GetAttribute("Action") == "block") or not hooks.CanAct(model) or now < (s.BlockLock or 0) then
 		return false
 	end
+	s.Blocking = true
+	s.BlockAt, s.Parried = now, false
+	s.CanParry = hooks.PlayerOf(model) ~= nil or parry == true
 	local opp = hooks.Opponent(model)
 	local ra, ro = rootOf(model), opp and rootOf(opp)
 	local face = (ra and ro) and (ro.Position.X >= ra.Position.X and 1 or -1) or model:GetAttribute("Face") or 1
@@ -482,6 +560,115 @@ function Combat.Dodge(model, dir)
 	s.Busy = now + D.Time
 	s.Token += 1 -- a dodge cancels nothing in flight, but our own pending hit tests stop
 	setAction(model, "dodge", nil, dir)
+	return true
+end
+
+-- THROW: a grab at close range after Startup. Beats a block; an attack, a dodge or the air makes it miss.
+-- The victim may escape (press Throw) within Tech, else it lands as an unblockable hit.
+function Combat.Throw(model, face)
+	if face ~= 1 and face ~= -1 then
+		return false
+	end
+	local T = C.Throw
+	local s = st(model)
+	local now = os.clock()
+	-- being thrown: this press is the escape
+	local g = s.Grab
+	if model:GetAttribute("Action") == "thrown" and g then
+		if g.Done or now - g.At > T.Tech then
+			return false
+		end
+		g.Done, s.Grab = true, nil
+		local by = g.By
+		local bs = st(by)
+		bs.Token += 1
+		local ra, rb = rootOf(model), rootOf(by)
+		local dir = (ra and rb and rb.Position.X >= ra.Position.X) and 1 or -1
+		s.Busy, bs.Busy = now + 0.25, now + 0.25
+		setAction(model, "hurt")
+		setAction(by, "hurt")
+		knock(model, -dir * T.TechPush, 0, 0.25)
+		knock(by, dir * T.TechPush, 0, 0.25)
+		model:SetAttribute("TechAt", DuelConfig.Now())
+		return true
+	end
+	if Combat.Busy(model) or not hooks.CanAct(model) or airborne(model) then
+		return false
+	end
+	s.Token += 1
+	local token = s.Token
+	s.Busy = now + T.Startup + T.Recovery
+	s.Quiet = now
+	model:SetAttribute("Move", "")
+	setAction(model, "throw", face)
+	task.delay(T.Startup, function()
+		if s.Token ~= token or not alive(model) or model:GetAttribute("Action") ~= "throw" then
+			return
+		end
+		local victim = hooks.Opponent(model)
+		if not victim or not alive(victim) or untouchable(victim) or airborne(victim) then
+			return -- whiff: the recovery is the punishment
+		end
+		local ra, rv = rootOf(model), rootOf(victim)
+		local dx = (ra and rv) and (rv.Position.X - ra.Position.X) * face or math.huge
+		local va = victim:GetAttribute("Action")
+		if dx < -0.5 or dx > T.Range or va == "attack" or va == "throw" or va == "thrown" or va == "dodge" then
+			return
+		end
+		local vs = st(victim)
+		local t0 = os.clock()
+		local grab = { By = model, At = t0 }
+		vs.Grab = grab
+		vs.Token += 1
+		vs.Busy = t0 + T.Tech + 0.05
+		victim:SetAttribute("Move", "")
+		setAction(victim, "thrown", -face)
+		s.Busy = t0 + T.Tech + T.Recovery
+		model:SetAttribute("ThrowAt", DuelConfig.Now())
+		task.delay(T.Tech, function()
+			if grab.Done or vs.Grab ~= grab or not alive(model) or not alive(victim) then
+				return
+			end
+			grab.Done, vs.Grab = true, nil
+			vs.Busy = 0
+			land(model, victim, face, { Damage = T.Damage, Knock = T.Knock, KnockUp = T.KnockUp, HitStun = T.HitStun, Unblockable = true, Throw = true, Meter = T.Meter })
+		end)
+	end)
+	return true
+end
+
+-- BURST: once per match (as often as you like in training), while reeling from a hit
+function Combat.Burst(model)
+	local B = C.Burst
+	local s = st(model)
+	local now = os.clock()
+	local training = hooks.Training(model)
+	if not alive(model) or not hooks.CanAct(model) or (model:GetAttribute("BurstUsed") and not training) then
+		return false
+	end
+	if model:GetAttribute("Action") ~= "hurt" or now >= s.Busy or (model:GetAttribute("Meter") or 0) < B.Meter then
+		return false
+	end
+	model:SetAttribute("Meter", (model:GetAttribute("Meter") or 0) - B.Meter)
+	model:SetAttribute("BurstUsed", true)
+	model:SetAttribute("BurstAt", DuelConfig.Now())
+	s.Token += 1
+	s.Busy = now + 0.2
+	s.Invuln = now + B.Invuln
+	setAction(model, "burst")
+	local opp = hooks.Opponent(model)
+	if opp and alive(opp) then
+		local os_ = st(opp)
+		os_.Token += 1
+		os_.Busy = now + B.Stun
+		os_.Combo = 0
+		opp:SetAttribute("Combo", 0)
+		opp:SetAttribute("Move", "")
+		local ra, ro = rootOf(model), rootOf(opp)
+		local dir = (ra and ro and ro.Position.X >= ra.Position.X) and 1 or -1
+		setAction(opp, "hurt", -dir)
+		knock(opp, dir * B.Push, B.PushUp, B.Stun)
+	end
 	return true
 end
 
@@ -523,11 +710,25 @@ function Combat.Step(dt)
 		else
 			local training = hooks.Training(model)
 			local a = model:GetAttribute("Action")
-			if (a == "attack" or a == "dodge" or a == "hurt" or a == "stance") and now >= s.Busy then
+			if (a == "attack" or a == "dodge" or a == "hurt" or a == "stance" or a == "throw" or a == "thrown" or a == "guardbreak" or a == "burst") and now >= s.Busy then
 				setAction(model, "")
 				if a == "attack" then
 					model:SetAttribute("Move", "")
+				elseif a == "guardbreak" then
+					setGuard(model, s, C.Guard.Refill) -- back on their feet with part of a guard
 				end
+				s.Grab = nil
+			end
+			-- the guard: drains while held, comes back a moment after letting go
+			local G = C.Guard
+			if a == "block" then
+				s.GuardAt = now
+				setGuard(model, s, s.Guard - G.PerSecond * (dt or 1 / 60))
+				if s.Guard <= 0 then
+					breakGuard(model)
+				end
+			elseif s.Guard < G.Max and a ~= "guardbreak" and now - (s.GuardAt or 0) >= G.RegenDelay then
+				setGuard(model, s, s.Guard + G.Regen * (dt or 1 / 60))
 			end
 			if s.Combo > 0 and now - s.Quiet > 1 then
 				s.Combo = 0
@@ -541,6 +742,9 @@ function Combat.Step(dt)
 				end
 				if (model:GetAttribute("Meter") or 0) < C.MeterMax then
 					model:SetAttribute("Meter", C.MeterMax)
+				end
+				if s.Guard < C.Guard.Max and a ~= "block" and a ~= "guardbreak" then
+					setGuard(model, s, C.Guard.Max)
 				end
 			end
 		end

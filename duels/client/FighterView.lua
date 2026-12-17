@@ -41,7 +41,13 @@ local TIMED = {
 	dodge = CB.Dodge.Time,
 	hurt = 1.5, -- hit stun differs per move: the server clears it
 	stance = DuelConfig.Stances.SwitchTime,
+	throw = CB.Throw.Startup + CB.Throw.Tech + CB.Throw.Recovery,
+	thrown = CB.Throw.Tech + 0.6,
+	guardbreak = CB.Guard.BreakTime,
+	burst = 0.4,
 }
+-- old (v1) art has none of the defence animations: the closest it has
+local V1_ACT = { throw = "attack", thrown = "hurt", guardbreak = "hurt", burst = "dodge" }
 
 -- the attack's frames follow the real timings: wind-up frames over Startup, the impact frame for Active,
 -- the follow-through frames over Recovery
@@ -157,7 +163,10 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 		local name
 		if act == "block" then
 			local since = tnow - (m:GetAttribute("BlockedAt") or -math.huge)
-			if since >= 0 and since < 0.25 and set.Anims.block_hit then
+			local parried = tnow - (m:GetAttribute("ParryAt") or -math.huge)
+			if parried >= 0 and parried < 0.25 then
+				name, t = "parry", parried
+			elseif since >= 0 and since < 0.25 and set.Anims.block_hit then
 				name, t = "block_hit", since
 			else
 				name, t = "block_hold", age
@@ -173,6 +182,12 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 			name, t = "knockdown", age -- ends lying down and holds
 		elseif act == "stance" then
 			name, t = "switch", age -- (ART_SPEC: one animation, A -> B; B -> A could play it reversed later)
+		elseif act == "guardbreak" then
+			name, t = "guard_break", age
+		elseif act == "throw" then
+			-- the grab whiffs unless it caught someone (ThrowAt is set when it does)
+			local caught = (m:GetAttribute("ThrowAt") or -math.huge) >= (m:GetAttribute("ActionAt") or 0) - 0.05
+			name, t = (caught or age < CB.Throw.Startup) and "throw" or "throw_whiff", age
 		elseif act then
 			name, t = act, age
 		elseif grounded and m:GetAttribute("Crouch") then
@@ -251,8 +266,9 @@ function FighterView:Update(now, opponentX)
 				def = animDef(self.Char, "land") -- old art has no stance switch: a quick dip and rise
 				f = FighterView.FrameAt(def, age, false)
 			else
-				def = animDef(self.Char, act)
-				f = act == "attack" and FighterView.AttackFrame(def, age) or FighterView.FrameAt(def, age, false)
+				local a1 = V1_ACT[act] or act
+				def = animDef(self.Char, a1)
+				f = a1 == "attack" and FighterView.AttackFrame(def, age) or FighterView.FrameAt(def, age, false)
 			end
 		elseif grounded and self.Model:GetAttribute("Crouch") then
 			def = animDef(self.Char, "land")

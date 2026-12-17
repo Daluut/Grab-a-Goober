@@ -92,6 +92,20 @@ DuelConfig.Combat = {
 	HitStop = 0.06, -- both fighters freeze this long on a clean hit (heavies and finishers: double)
 	RunSpeed = 19, -- double-tap a direction to run
 	RunTap = 0.25,
+	-- DEFENCE DEPTH (master plan 3.4). New mechanics only: no old move value changed.
+	-- GUARD: blocking costs guard (per point of the blocked hit's damage, and per second held); it comes back
+	-- once you stop blocking. Empty: the guard breaks and you cannot act for BreakTime.
+	Guard = { Max = 100, PerDamage = 2.2, PerSecond = 6, Regen = 30, RegenDelay = 0.8, BreakTime = 0.8, Refill = 60 },
+	-- PARRY: a block pressed at most Window before the hit lands: no damage, Meter for you, the attacker reels
+	-- for Stun. Tapping block (let go within Tap) without parrying leaves you unable to block for Whiff.
+	Parry = { Window = 0.1, Meter = 8, Stun = 0.3, Tap = 0.2, Whiff = 0.25 },
+	-- THROW: Light while holding Block, on the ground, at close range. Beats block, loses to an attack (or a
+	-- dodge); the victim escapes by pressing Light or Block within Tech.
+	Throw = { Range = 2.6, Startup = 0.1, Recovery = 0.4, Tech = 0.15, Damage = 12, Knock = 16, KnockUp = 14, HitStun = 0.6, Meter = 6, TechPush = 12 },
+	-- BURST: once per match, while being hit, spend Meter to throw the attacker off.
+	Burst = { Meter = 50, Push = 24, PushUp = 10, Stun = 0.45, Invuln = 0.45 },
+	-- KNOCKDOWN: after a finisher sends you down, you are untouchable for this long once you get up
+	GetupInvuln = 0.3,
 }
 function DuelConfig.AttackTime()
 	local A = DuelConfig.Combat.Attack
@@ -473,22 +487,24 @@ DuelConfig.Ai = {
 	Default = "Normal",
 	Order = { "Easy", "Normal", "Hard" },
 	Levels = {
-		Easy = { React = 0.6, Guard = 0.15, Evade = 0.05, Think = { 0.7, 1.4 }, Finish = 0.55, Plans = 2, Ult = 0.3 },
-		Normal = { React = 0.4, Guard = 0.35, Evade = 0.12, Think = { 0.35, 0.9 }, Finish = 0.8, Plans = 4, Ult = 0.6 },
-		Hard = { React = 0.22, Guard = 0.55, Evade = 0.2, Think = { 0.15, 0.5 }, Finish = 0.95, Plans = 6, Ult = 0.9 },
+		-- Throw: chance to grab you when you sit in your guard at close range; Parry: share of its blocks that may
+		-- parry (if the timing is right); Tech: chance to escape a throw; Burst: chance to burst out of a long combo
+		Easy = { React = 0.6, Guard = 0.15, Evade = 0.05, Think = { 0.7, 1.4 }, Finish = 0.55, Plans = 2, Ult = 0.3, Throw = 0.15, Parry = 0, Tech = 0.1, Burst = 0 },
+		Normal = { React = 0.4, Guard = 0.35, Evade = 0.12, Think = { 0.35, 0.9 }, Finish = 0.8, Plans = 4, Ult = 0.6, Throw = 0.45, Parry = 0.15, Tech = 0.3, Burst = 0.35 },
+		Hard = { React = 0.22, Guard = 0.55, Evade = 0.2, Think = { 0.15, 0.5 }, Finish = 0.95, Plans = 6, Ult = 0.9, Throw = 0.75, Parry = 0.3, Tech = 0.55, Burst = 0.7 },
 	},
 }
 
 -- Controls: default bindings for every action (players rebind them in SETTINGS > CONTROLS; saved per player).
 -- Each action has a keyboard key and a gamepad button. Order = the list shown in the controls screen.
 DuelConfig.Controls = {
-	Order = { "Left", "Right", "Jump", "Down", "Light", "Heavy", "Block", "Dodge", "Ability1", "Ability2", "Ultimate", "Stance", "Interact", "Pause" },
+	Order = { "Left", "Right", "Jump", "Down", "Light", "Heavy", "Block", "Dodge", "Ability1", "Ability2", "Ultimate", "Stance", "Burst", "Interact", "Pause" },
 	Names = { Left = "MOVE LEFT", Right = "MOVE RIGHT", Jump = "JUMP", Down = "CROUCH", Light = "LIGHT ATTACK", Heavy = "HEAVY ATTACK",
-		Block = "BLOCK", Dodge = "DASH / DODGE", Ability1 = "ABILITY 1", Ability2 = "ABILITY 2", Ultimate = "ULTIMATE", Stance = "SWITCH STANCE", Interact = "INTERACT", Pause = "PAUSE" },
+		Block = "BLOCK", Dodge = "DASH / DODGE", Ability1 = "ABILITY 1", Ability2 = "ABILITY 2", Ultimate = "ULTIMATE", Stance = "SWITCH STANCE", Burst = "BURST (ESCAPE A COMBO)", Interact = "INTERACT", Pause = "PAUSE" },
 	Keys = { Left = "A", Right = "D", Jump = "Space", Down = "S", Light = "J", Heavy = "K", Block = "L", Dodge = "LeftShift",
-		Ability1 = "U", Ability2 = "I", Ultimate = "O", Stance = "Q", Interact = "E", Pause = "P" },
+		Ability1 = "U", Ability2 = "I", Ultimate = "O", Stance = "Q", Burst = "G", Interact = "E", Pause = "P" },
 	Pad = { Left = "DPadLeft", Right = "DPadRight", Jump = "ButtonA", Down = "DPadDown", Light = "ButtonX", Heavy = "ButtonY",
-		Block = "ButtonL2", Dodge = "ButtonB", Ability1 = "ButtonR1", Ability2 = "ButtonL1", Ultimate = "ButtonR2", Stance = "ButtonL3", Interact = "ButtonSelect", Pause = "ButtonStart" },
+		Block = "ButtonL2", Dodge = "ButtonB", Ability1 = "ButtonR1", Ability2 = "ButtonL1", Ultimate = "ButtonR2", Stance = "ButtonL3", Burst = "ButtonR3", Interact = "ButtonSelect", Pause = "ButtonStart" },
 	-- keys nobody may bind (Roblox uses them)
 	Reserved = { Escape = true, F9 = true, F10 = true, F11 = true, F12 = true, Slash = true, Backquote = true, Tab = true },
 }
@@ -512,7 +528,7 @@ DuelConfig.Matches = { Max = 20, Spacing = 500 }
 DuelConfig.Security = {
 	-- messages per second (refill) and burst, per player; extra messages are dropped
 	Rates = {
-		Combat = { 30, 60 }, -- Attack, Heavy, Special, Ultimate, Block, Dodge, Stance
+		Combat = { 30, 60 }, -- Attack, Heavy, Special, Ultimate, Block, Dodge, Stance, Throw, Burst
 		Menu = { 4, 10 }, -- picks, modes, shop, settings, rematch
 		Default = { 10, 20 },
 	},

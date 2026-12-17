@@ -117,6 +117,20 @@ local function buildSide(top, slot)
 		TextStrokeColor3 = C.Ink,
 	})
 	s.StanceSeen = 0
+	-- defence callouts (PARRY! / GUARD BREAK! / THROW! / ESCAPED! / BURST!), under the stance badge
+	s.Call = Kit.text(top, {
+		Name = "Call" .. slot,
+		Text = "",
+		TextColor3 = C.Gold,
+		TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left,
+		AnchorPoint = Vector2.new(ax, 0),
+		Position = UDim2.fromScale(right and 1 - barX - 0.21 or barX + 0.21, 0.82),
+		Size = UDim2.fromScale(0.2, 0.16),
+		TextStrokeTransparency = 0,
+		TextStrokeColor3 = C.Ink,
+		TextTransparency = 1,
+	})
+	s.CallSeen, s.CallAt = {}, -math.huge
 	-- health bar: runs from the portrait to the centre
 	local bar, barLine = pixelBox(top, {
 		Name = "Bar" .. slot,
@@ -152,6 +166,10 @@ local function buildSide(top, slot)
 		Kit.make("Frame", { Name = "Seg", BackgroundColor3 = C.Ink, Position = UDim2.fromScale(i / 4, 0), Size = UDim2.new(0, 2, 1, 0), ZIndex = 3 }, meter)
 	end
 	s.MeterText = Kit.text(meter, { Name = "Label", Text = "", ZIndex = 4, Position = UDim2.fromScale(0, 0.1), Size = UDim2.fromScale(1, 0.8), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	-- guard: a thin bar under the meter, shown only while it is not full
+	local guard = Kit.make("Frame", { Name = "Guard" .. slot, BackgroundColor3 = C.Ink, AnchorPoint = Vector2.new(ax, 0), Position = UDim2.fromScale(right and 1 - barX or barX, 0.6), Size = UDim2.fromScale(0.22, 0.04), Visible = false }, top)
+	s.Guard = guard
+	s.GuardFill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Cyan, AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(1, 1) }, guard)
 	-- ability slots + ultimate key, beside the meter
 	s.Slots = {}
 	for i = 1, 3 do
@@ -336,6 +354,9 @@ local function setFighter(s, n)
 	end
 end
 
+CombatHud.Calls = { ParryAt = "PARRY!", GuardBreakAt = "GUARD BREAK!", ThrowAt = "THROW!", TechAt = "ESCAPED!", BurstAt = "BURST!" }
+local CALLS = CombatHud.Calls
+
 local function stepSide(s, m, now, dt, tnow)
 	local n = m:GetAttribute("FighterId") or 1
 	if s.Fighter ~= n then
@@ -430,6 +451,25 @@ local function stepSide(s, m, now, dt, tnow)
 	end
 	s.Stance.BackgroundTransparency = math.min(1, s.Stance.BackgroundTransparency + dt * 4)
 	s.Stance.TextColor3 = stance == "B" and C.Gold or C.Paper
+	-- guard
+	local gmax = CB.Guard.Max
+	local gk = math.clamp((m:GetAttribute("Guard") or gmax) / gmax, 0, 1)
+	s.Guard.Visible = gk < 1
+	s.GuardFill.Size = UDim2.fromScale(gk, 1)
+	s.GuardFill.BackgroundColor3 = gk < 0.3 and C.Red or C.Cyan
+	-- defence callouts: the newest event wins
+	for attr, text in pairs(CALLS) do
+		local at = m:GetAttribute(attr) or 0
+		if at > (s.CallSeen[attr] or 0) then
+			s.CallSeen[attr] = at
+			if tnow - at < 1 then
+				s.Call.Text = text
+				s.CallAt = now
+			end
+		end
+	end
+	s.Call.TextTransparency = math.clamp((now - s.CallAt - 0.7) / 0.3, 0, 1)
+	s.Call.TextStrokeTransparency = s.Call.TextTransparency
 	-- abilities: the dark cover shrinks as the cooldown runs out
 	for i = 1, 2 do
 		local name = Moves.Special(n, i)
