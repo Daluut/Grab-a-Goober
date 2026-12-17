@@ -542,6 +542,7 @@ local EVENTS = {
 	Chatted = true, Equipped = true, Unequipped = true, FocusLost = true, MoveToFinished = true, Ended = true, Completed = true,
 	OnServerInvoke = false, AttributeChanged = true, Seated = true, Jumping = true, Died2 = true, CharacterAppearanceLoaded = true,
 	Idled = true, InputBegan = true, DidLoop = true, Played = true, Stopped = true, Loaded = true,
+	PromptGamePassPurchaseFinished = true,
 }
 local DEFAULTS = {
 	BasePart = function(o)
@@ -1656,6 +1657,32 @@ DuelConfig.RosterCols = 6
 DuelConfig.Sfx = { Hover = 0, Move = 0, Select = 0, Confirm = 0, Locked = 0, Wipe = 0, Back = 0,
 	-- fight sounds: assets/duels/audio/sfx/*.ogg from tools/duel_audio.py (hit_light -> HitLight, ...)
 	HitLight = 0, HitHeavy = 0, Block = 0, Swing = 0, Dash = 0, Jump = 0, Land = 0, Shot = 0, Ult = 0, Ko = 0, Round = 0, Fight = 0 }
+-- SHOP: coins are earned in matches (saved per player, ServerScriptService.Duels.Profile) and spent on
+-- cosmetics everyone sees: a BANNER (your colour on the versus and results screens) or a TITLE (a line under
+-- your name there). VIP is a game pass: VipPassId 0 = not set up yet, so it is shown as unavailable.
+DuelConfig.Shop = {
+	VipPassId = 0,
+	VipBonus = 1.5, -- VIP: coins from matches x1.5
+	StartCoins = 50,
+	Rewards = { Win = 60, Loss = 15, Cpu = { Easy = 20, Normal = 35, Hard = 55 }, CpuLoss = 5, Tutorial = 100 },
+	Items = {
+		{ Id = "BannerEmber", Kind = "Banner", Name = "EMBER BANNER", Price = 120, Color = rgb(226, 92, 40) },
+		{ Id = "BannerTide", Kind = "Banner", Name = "TIDE BANNER", Price = 120, Color = rgb(40, 130, 210) },
+		{ Id = "BannerJade", Kind = "Banner", Name = "JADE BANNER", Price = 160, Color = rgb(60, 170, 110) },
+		{ Id = "BannerDusk", Kind = "Banner", Name = "DUSK BANNER", Price = 200, Color = rgb(130, 70, 200) },
+		{ Id = "BannerGold", Kind = "Banner", Name = "GOLD BANNER", Price = 400, Color = rgb(236, 188, 60) },
+		{ Id = "BannerNight", Kind = "Banner", Name = "MIDNIGHT BANNER", Price = 300, Color = rgb(30, 34, 70) },
+		{ Id = "TitleRookie", Kind = "Title", Name = "SHRINE ROOKIE", Price = 60 },
+		{ Id = "TitleLantern", Kind = "Title", Name = "LANTERN BEARER", Price = 150 },
+		{ Id = "TitleStorm", Kind = "Title", Name = "EYE OF THE STORM", Price = 250 },
+		{ Id = "TitleUnbroken", Kind = "Title", Name = "THE UNBROKEN", Price = 350 },
+		{ Id = "TitleLast", Kind = "Title", Name = "LAST LANTERN", Price = 600 },
+	},
+}
+DuelConfig.ShopById = {}
+for _, it in ipairs(DuelConfig.Shop.Items) do
+	DuelConfig.ShopById[it.Id] = it
+end
 -- 8-bit music: assets/duels/audio/music/*.ogg from tools/duel_audio.py; 0 = not uploaded yet (silent)
 DuelConfig.Music = { Menu = 0, Battle = 0, Victory = 0 }
 
@@ -2764,6 +2791,7 @@ return Combat
 	Combat: Net "Attack" face, "Heavy" face, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir ->
 	Combat checks and resolves them. Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset".
 	Matches (Match): "VsCpu" n level (you vs a CPU of that level, full rounds), "Rematch" (results screen).
+	Shop (Profile): "Buy" itemId, "Equip" itemId | kind, "TutorialDone" (coins once). Match results pay coins.
 	Settings: "SaveSettings" t (keybinds, volumes; Settings module saves them, sends "Settings" on join).
 	A KO keeps the loser down for KoTime, then both are healed and put back on their marks (rounds: phase D).
 ]]
@@ -2777,6 +2805,7 @@ local Combat = require(script.Parent:WaitForChild("Combat"))
 local Sparring = require(script.Parent:WaitForChild("Sparring"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
 local Match = require(script.Parent:WaitForChild("Match"))
+local Profile = require(script.Parent:WaitForChild("Profile"))
 
 Players.CharacterAutoLoads = false
 workspace.Gravity = DuelConfig.Move.Gravity
@@ -2796,6 +2825,7 @@ Net.Name = "Net"
 Net.Parent = RS.Duels
 
 Settings.Init(Net)
+Profile.Init(Net)
 
 local slots = {} -- [1] = player, [2] = player, or a partner record { Partner = true, Character = model, Owner = player }
 local queue = {} -- players waiting for a slot, in order: { player = p, fighter = n }
@@ -2831,7 +2861,11 @@ local function enter(player, slot, fighter)
 	slots[slot] = player
 	player:SetAttribute("Slot", slot)
 	player:SetAttribute("Fighter", fighter)
-	Combat.Setup(Rig.Spawn(player, slot, fighter))
+	local m = Rig.Spawn(player, slot, fighter)
+	Combat.Setup(m)
+	-- the player's cosmetics ride on the body, for the versus and results screens
+	m:SetAttribute("Banner", player:GetAttribute("Banner") or "")
+	m:SetAttribute("Title", player:GetAttribute("Title") or "")
 	Net:FireClient(player, "Entered", slot)
 end
 
@@ -2986,6 +3020,28 @@ function Handlers.Tutorial(player, n)
 	end
 end
 
+-- SHOP
+function Handlers.Buy(player, id)
+	if type(id) == "string" and #id <= 40 then
+		Profile.Buy(player, id)
+	end
+end
+
+function Handlers.Equip(player, id)
+	if type(id) == "string" and #id <= 40 then
+		Profile.Equip(player, id)
+	end
+end
+
+function Handlers.GetProfile(player)
+	Profile.Send(player)
+end
+
+-- the tutorial's last lesson is done (pays once per profile)
+function Handlers.TutorialDone(player)
+	Profile.Reward(player, "Tutorial")
+end
+
 function Handlers.Rematch(player)
 	local slot = slotOf(player)
 	if slot then
@@ -3094,6 +3150,16 @@ Match.Init({
 		local o = slots[slot]
 		return o ~= nil and o.Partner == true and o.Cpu == true
 	end,
+	MatchOver = function(champ)
+		for slot = 1, 2 do
+			local o = slots[slot]
+			if o and not o.Partner then
+				local other = slots[3 - slot]
+				local cpu = other and other.Partner and other.Cpu and other.Character:GetAttribute("CpuLevel") or nil
+				Profile.Reward(o, slot == champ and "Win" or "Loss", cpu)
+			end
+		end
+	end,
 	Reset = function(m, slot, keepMeter)
 		Combat.Setup(m, keepMeter)
 		Rig.Reset(m, slot)
@@ -3151,15 +3217,26 @@ Combat.Init(Net, {
 Players.PlayerAdded:Connect(function(player)
 	player:SetAttribute("Slot", 0)
 	task.spawn(Settings.Load, player)
+	task.spawn(Profile.Load, player)
 end)
 Players.PlayerRemoving:Connect(function(player)
 	leave(player)
 	Settings.Leave(player)
+	Profile.Leave(player)
 	lastPick[player] = nil
 end)
 for _, p in ipairs(Players:GetPlayers()) do
 	p:SetAttribute("Slot", 0)
 	task.spawn(Settings.Load, p)
+	task.spawn(Profile.Load, p)
+end
+-- cosmetics changed in the shop: the body in the arena shows them too
+Profile.OnChanged = function(player)
+	local m = slotOf(player) and player.Character
+	if m then
+		m:SetAttribute("Banner", player:GetAttribute("Banner") or "")
+		m:SetAttribute("Title", player:GetAttribute("Title") or "")
+	end
 end
 
 -- keep bodies honest: on the plane, inside the walls, never lost below the stage
@@ -3391,6 +3468,9 @@ function Match.Step()
 			if champ > 0 then
 				set("DuelWinner", champ)
 				phase("over")
+				if hooks.MatchOver then
+					hooks.MatchOver(champ)
+				end
 			else
 				st.Round += 1
 				startRound()
@@ -3405,6 +3485,237 @@ function Match.Init(h)
 end
 
 return Match
+]==],
+["Profile"] = [==[--[[
+	PROFILE  (ServerScriptService.Duels.Profile)   coins, record and cosmetics, saved per player
+	DataStore "DuelProfile_v1": { Coins, Wins, Losses, Owned = { itemId = true }, Equipped = { Banner, Title },
+	TutorialDone }. The server is the only one that changes it:
+	  Profile.Reward(player, kind, cpuLevel)   kind "Win" | "Loss" | "Tutorial" (once); VIP earns x VipBonus
+	  Profile.Buy(player, itemId)               enough coins, not owned yet -> owned (and equipped)
+	  Profile.Equip(player, itemId | kind)      an owned item, or a kind ("Banner" / "Title") to take it off
+	Every change is mirrored to the player: attributes Coins, Banner (item id), Title (item id), Vip, and the
+	whole profile in Net "Profile" t (the shop reads it). Saves at most once every SaveGap seconds, and on leave.
+	VIP: DuelConfig.Shop.VipPassId; 0 = not set up, so nobody is VIP and the shop shows it as unavailable.
+]]
+local DataStoreService = game:GetService("DataStoreService")
+local MarketplaceService = game:GetService("MarketplaceService")
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+
+local Profile = { SaveGap = 8 }
+local SHOP = DuelConfig.Shop
+local store
+local net
+local data, dirty, lastWrite = {}, {}, {}
+
+local function getStore()
+	if store == nil then
+		local ok, s = pcall(function()
+			return DataStoreService:GetDataStore("DuelProfile_v1")
+		end)
+		store = ok and s or false -- no DataStore (Studio without API access): this session only
+	end
+	return store or nil
+end
+
+local function int(v, default)
+	return (type(v) == "number" and v == v and v >= 0) and math.floor(v) or default
+end
+
+function Profile.Clean(t)
+	t = type(t) == "table" and t or {}
+	local out = {
+		Coins = int(t.Coins, SHOP.StartCoins),
+		Wins = int(t.Wins, 0),
+		Losses = int(t.Losses, 0),
+		Owned = {},
+		Equipped = {},
+		TutorialDone = t.TutorialDone == true,
+	}
+	if type(t.Owned) == "table" then
+		for id, v in pairs(t.Owned) do
+			if v == true and DuelConfig.ShopById[id] then
+				out.Owned[id] = true
+			end
+		end
+	end
+	if type(t.Equipped) == "table" then
+		for _, kind in ipairs({ "Banner", "Title" }) do
+			local id = t.Equipped[kind]
+			local it = DuelConfig.ShopById[id]
+			if it and it.Kind == kind and out.Owned[id] then
+				out.Equipped[kind] = id
+			end
+		end
+	end
+	return out
+end
+
+local function publish(player)
+	local d = data[player]
+	if not d or not player.Parent then
+		return
+	end
+	player:SetAttribute("Coins", d.Coins)
+	player:SetAttribute("Banner", d.Equipped.Banner or "")
+	player:SetAttribute("Title", d.Equipped.Title or "")
+	player:SetAttribute("Vip", d.Vip == true)
+	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, TutorialDone = d.TutorialDone })
+	if Profile.OnChanged then
+		Profile.OnChanged(player)
+	end
+end
+
+local function write(player)
+	dirty[player] = nil
+	local d = data[player]
+	local s = getStore()
+	if not (s and d) then
+		return
+	end
+	lastWrite[player] = os.clock()
+	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone }
+	pcall(function()
+		s:SetAsync("u" .. player.UserId, saved)
+	end)
+end
+
+local function changed(player)
+	publish(player)
+	if not dirty[player] then
+		dirty[player] = true
+		local wait = math.max(0, Profile.SaveGap - (os.clock() - (lastWrite[player] or -math.huge)))
+		task.delay(wait, function()
+			if dirty[player] then
+				write(player)
+			end
+		end)
+	end
+end
+
+function Profile.CheckVip(player)
+	local d = data[player]
+	if not d then
+		return false
+	end
+	local id = tonumber(SHOP.VipPassId) or 0
+	local vip = false
+	if id > 0 then
+		local ok, owns = pcall(function()
+			return MarketplaceService:UserOwnsGamePassAsync(player.UserId, id)
+		end)
+		vip = ok and owns == true
+	end
+	d.Vip = vip
+	publish(player)
+	return vip
+end
+
+function Profile.Load(player)
+	local saved
+	local s = getStore()
+	if s then
+		local ok, v = pcall(function()
+			return s:GetAsync("u" .. player.UserId)
+		end)
+		if ok then
+			saved = v
+		end
+	end
+	if not player.Parent then
+		return nil
+	end
+	data[player] = Profile.Clean(saved)
+	Profile.CheckVip(player)
+	return data[player]
+end
+
+-- the client asks once its screens are ready (the copy sent at join may arrive before anyone listens)
+function Profile.Send(player)
+	publish(player)
+end
+
+function Profile.Get(player)
+	return data[player]
+end
+
+function Profile.Reward(player, kind, cpuLevel)
+	local d = data[player]
+	if not d then
+		return 0
+	end
+	local R = SHOP.Rewards
+	local coins = 0
+	if kind == "Win" then
+		coins = cpuLevel and (R.Cpu[cpuLevel] or R.Cpu.Normal) or R.Win
+		d.Wins += 1
+	elseif kind == "Loss" then
+		coins = cpuLevel and R.CpuLoss or R.Loss
+		d.Losses += 1
+	elseif kind == "Tutorial" then
+		if d.TutorialDone then
+			return 0
+		end
+		d.TutorialDone = true
+		coins = R.Tutorial
+	end
+	if d.Vip and kind ~= "Tutorial" then
+		coins = math.floor(coins * SHOP.VipBonus + 0.5)
+	end
+	d.Coins += coins
+	changed(player)
+	net:FireClient(player, "Coins", coins, kind)
+	return coins
+end
+
+function Profile.Buy(player, id)
+	local d = data[player]
+	local it = DuelConfig.ShopById[id]
+	if not (d and it) or d.Owned[id] or d.Coins < it.Price then
+		return false
+	end
+	d.Coins -= it.Price
+	d.Owned[id] = true
+	d.Equipped[it.Kind] = id
+	changed(player)
+	return true
+end
+
+function Profile.Equip(player, id)
+	local d = data[player]
+	if not d then
+		return false
+	end
+	if id == "Banner" or id == "Title" then
+		d.Equipped[id] = nil
+	else
+		local it = DuelConfig.ShopById[id]
+		if not (it and d.Owned[id]) then
+			return false
+		end
+		d.Equipped[it.Kind] = id
+	end
+	changed(player)
+	return true
+end
+
+function Profile.Init(remote)
+	net = remote
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, bought)
+		if bought and passId == SHOP.VipPassId then
+			Profile.CheckVip(player)
+		end
+	end)
+end
+
+function Profile.Leave(player)
+	if dirty[player] then
+		write(player)
+	end
+	data[player], dirty[player], lastWrite[player] = nil, nil, nil
+end
+
+return Profile
 ]==],
 ["Rig"] = [==[--[[
 	RIG  (ServerScriptService.Duels.Rig)
@@ -6726,6 +7037,7 @@ MainMenu.Options = {
 	{ Id = "Select", Label = "CHARACTER SELECT", Icon = "Select" },
 	{ Id = "Train", Label = "TRAINING", Icon = "Train" },
 	{ Id = "Tutorial", Label = "TUTORIAL", Icon = "Star" },
+	{ Id = "Shop", Label = "SHOP", Icon = "Coin" },
 	{ Id = "Settings", Label = "SETTINGS", Icon = "Gear" },
 	{ Id = "Credits", Label = "CREDITS", Icon = "Credits" },
 }
@@ -6762,7 +7074,7 @@ function MainMenu.Build(router, stage)
 	-- NAVIGATION
 	local nav = Kit.make("Frame", { Name = "Nav", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.37), Size = UDim2.fromScale(0.4, 0.52) }, stage)
 	for i, o in ipairs(MainMenu.Options) do
-		local row = Kit.make("TextButton", { Name = "Opt_" .. o.Id, Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromScale(0, (i - 1) * 0.165), Size = UDim2.fromScale(1, 0.145) }, nav)
+		local row = Kit.make("TextButton", { Name = "Opt_" .. o.Id, Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromScale(0, (i - 1) * 0.143), Size = UDim2.fromScale(1, 0.128) }, nav)
 		local bar = Kit.make("Frame", { Name = "Bar", BackgroundColor3 = C.Blue, BackgroundTransparency = 1, Position = UDim2.fromScale(0.02, 0.88), Size = UDim2.fromScale(0, 0.08) }, row)
 		local arrow = Kit.icon(row, "Arrow", C.Gold, { Name = "Arrow", Position = UDim2.fromScale(0, 0.22), Size = UDim2.fromScale(0.06, 0.56), Visible = false })
 		local body = Kit.make("Frame", { Name = "Body", BackgroundTransparency = 1, Position = UDim2.fromScale(0.08, 0), Size = UDim2.fromScale(0.92, 1) }, row)
@@ -7069,7 +7381,11 @@ function MatchScreens.Step(now)
 			local h = ui.VsHalf[slot]
 			h.Name.Text = rr.Name
 			h.Name.TextColor3 = rr.Accent
-			h.Title.Text = rr.Title
+			-- shop cosmetics: a BANNER colours their half, a TITLE replaces the fighter's line
+			local banner = m and DuelConfig.ShopById[m:GetAttribute("Banner") or ""]
+			local title = m and DuelConfig.ShopById[m:GetAttribute("Title") or ""]
+			h.Half.BackgroundColor3 = banner and banner.Color or (slot == 2 and C.Navy or C.Plum)
+			h.Title.Text = title and title.Name or rr.Title:upper()
 			h.Edge.BackgroundColor3 = rr.Accent
 			setArt(h.ArtBox, "VsArt" .. slot, n, slot == 2)
 		end
@@ -7135,7 +7451,8 @@ function MatchScreens.Step(now)
 		local rr = DuelConfig.Roster[n]
 		local me = Players.LocalPlayer:GetAttribute("Slot")
 		ui.ResWinner.Text = rr.Name .. " WINS" .. ((me == w) and "!" or "")
-		ui.ResBand.BackgroundColor3 = rr.Accent
+		local banner = wm and DuelConfig.ShopById[wm:GetAttribute("Banner") or ""]
+		ui.ResBand.BackgroundColor3 = banner and banner.Color or rr.Accent
 		setArt(ui.ResArt, "ResArtRec", n, false)
 		FighterArt.Play(ui.ResArtRec, "victory")
 		for slot = 1, 2 do
@@ -7195,6 +7512,7 @@ local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
 local DuelMusic = require(script.Parent:WaitForChild("DuelMusic"))
+local ShopScreen = require(script.Parent:WaitForChild("ShopScreen"))
 
 local Input = require(script.Parent:WaitForChild("Input"))
 
@@ -7218,6 +7536,11 @@ local function plainButton(parent, label, pos, size, color)
 end
 
 -- small panels: Settings, Credits, Waiting ----------------------------------------------------------------
+local function buildShop()
+	local f, st = screen("Shop", 0.4)
+	return f, ShopScreen.Build(Menu, st, net)
+end
+
 local function buildSettings()
 	local f, st = screen("Settings", 0.4)
 	return f, SettingsScreen.Build(Menu, st, net)
@@ -7543,7 +7866,7 @@ function Menu.Init(remote)
 	local s = CharacterSelect.Build(Menu, st)
 	s.Frame = f
 	Menu.Screens.Select = s
-	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay }) do
+	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay, Shop = buildShop }) do
 		local fr, obj = build()
 		obj.Frame = fr
 		Menu.Screens[name] = obj
@@ -7565,8 +7888,13 @@ function Menu.Init(remote)
 			Menu.Go("Game")
 		elseif msg == "Settings" then
 			SettingsScreen.Apply(a)
+		elseif msg == "Profile" then
+			ShopScreen.Apply(a)
+		elseif msg == "Coins" and type(a) == "number" and a > 0 then
+			Menu.Toast("+" .. a .. " COINS")
 		end
 	end)
+	net:FireServer("GetProfile")
 	UIS.InputBegan:Connect(function(io, processed)
 		if processed then
 			return
@@ -8532,6 +8860,195 @@ end
 
 return SettingsScreen
 ]==],
+["ShopScreen"] = [==[--[[
+	SHOP SCREEN  (StarterPlayerScripts.Duels.ShopScreen)   - ShopController
+	Coins (earned in matches, saved on the server) buy BANNERS (your colour on the versus and results screens)
+	and TITLES (a line under your name there). Each card: BUY <price> / EQUIP / EQUIPPED (press again to take it
+	off). VIP (a game pass: +50% coins from matches) shows as unavailable while DuelConfig.Shop.VipPassId is 0.
+	The server decides everything (Net "Buy" / "Equip"); the screen redraws from Net "Profile".
+	ShopScreen.Build(router, stage, net) -> screen object    ShopScreen.Apply(profile)    ShopScreen.Data
+]]
+local RS = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local MarketplaceService = game:GetService("MarketplaceService")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+
+local ShopScreen = { Data = nil, Tab = "Banner" }
+local C = Kit.C
+local SHOP = DuelConfig.Shop
+local ui = {}
+local router, net
+
+local function button(parent, name, label, props, color)
+	local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = true, BackgroundColor3 = color or C.Coal }, parent)
+	for k, v in pairs(props) do
+		b[k] = v
+	end
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
+	Kit.text(b, { Name = "Label", Text = label, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
+	return b
+end
+
+local function refresh()
+	local d = ShopScreen.Data
+	ui.Coins.Text = d and tostring(d.Coins) or "..."
+	ui.Record.Text = d and ("WINS " .. d.Wins .. "   LOSSES " .. d.Losses) or ""
+	for kind, tab in pairs(ui.Tabs) do
+		tab.BackgroundColor3 = kind == ShopScreen.Tab and C.Red or C.Coal
+	end
+	local items = {}
+	for _, it in ipairs(SHOP.Items) do
+		if it.Kind == ShopScreen.Tab then
+			table.insert(items, it)
+		end
+	end
+	for i, card in ipairs(ui.Cards) do
+		local it = items[i]
+		card.Frame.Visible = it ~= nil
+		card.Item = it
+		if it then
+			card.Name.Text = it.Name
+			card.Swatch.Visible = it.Kind == "Banner"
+			card.Swatch.BackgroundColor3 = it.Color or C.Coal
+			card.TitleText.Visible = it.Kind == "Title"
+			card.TitleText.Text = it.Name
+			local owned = d and d.Owned[it.Id]
+			local equipped = d and d.Equipped[it.Kind] == it.Id
+			local label, color
+			if equipped then
+				label, color = "EQUIPPED", C.Gold
+			elseif owned then
+				label, color = "EQUIP", C.Navy
+			else
+				label = "BUY " .. it.Price
+				color = (d and d.Coins >= it.Price) and C.Red or C.Coal
+			end
+			card.Btn.Label.Text = label
+			card.Btn.BackgroundColor3 = color
+			card.Btn.Label.TextColor3 = equipped and C.Ink or C.Paper
+		end
+	end
+	local pass = tonumber(SHOP.VipPassId) or 0
+	if pass <= 0 then
+		ui.Vip.Label.Text = "COMING SOON"
+		ui.Vip.BackgroundColor3 = C.Coal
+		ui.Vip.AutoButtonColor = false
+		ui.Vip.Label.TextColor3 = C.Dim
+	elseif d and d.Vip then
+		ui.Vip.Label.Text = "VIP ACTIVE"
+		ui.Vip.BackgroundColor3 = C.Gold
+		ui.Vip.Label.TextColor3 = C.Ink
+	else
+		ui.Vip.Label.Text = "GET VIP"
+		ui.Vip.BackgroundColor3 = C.Red
+		ui.Vip.Label.TextColor3 = C.Paper
+	end
+end
+
+function ShopScreen.Apply(t)
+	if type(t) == "table" then
+		ShopScreen.Data = t
+		if ui.Coins then
+			refresh()
+		end
+	end
+end
+
+function ShopScreen.Build(r, stage, remote)
+	router, net = r, remote
+	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.8) })
+	Kit.text(box, { Name = "Title", Text = "SHOP", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.04), Size = UDim2.fromScale(0.3, 0.09) })
+	-- coins
+	local purse = Kit.make("Frame", { Name = "Purse", BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.5, 0.045), Size = UDim2.fromScale(0.2, 0.08) }, box)
+	Kit.icon(purse, "Coin", C.Gold, { Position = UDim2.fromScale(0.05, 0.15), Size = UDim2.fromScale(0.2, 0.7) })
+	ui.Coins = Kit.text(purse, { Name = "Coins", Text = "...", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.3, 0.18), Size = UDim2.fromScale(0.64, 0.64) })
+	ui.Record = Kit.text(box, { Name = "Record", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.72, 0.06), Size = UDim2.fromScale(0.24, 0.05) })
+	-- tabs
+	ui.Tabs = {}
+	for i, kind in ipairs({ "Banner", "Title" }) do
+		local b = button(box, "Tab_" .. kind:upper(), kind:upper() .. "S", { Position = UDim2.fromScale(0.04 + (i - 1) * 0.17, 0.16), Size = UDim2.fromScale(0.15, 0.07) })
+		b.Activated:Connect(function()
+			ShopScreen.Tab = kind
+			UISound.Play("Move")
+			refresh()
+		end)
+		ui.Tabs[kind] = b
+	end
+	-- cards: 3 x 2
+	ui.Cards = {}
+	for i = 1, 6 do
+		local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
+		local f = Kit.make("Frame", { Name = "Card" .. i, BackgroundColor3 = C.Navy, Position = UDim2.fromScale(0.04 + col * 0.21, 0.27 + row * 0.33), Size = UDim2.fromScale(0.19, 0.3) }, box)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, f)
+		local sw = Kit.make("Frame", { Name = "Swatch", BackgroundColor3 = C.Coal, Position = UDim2.fromScale(0.1, 0.08), Size = UDim2.fromScale(0.8, 0.36) }, f)
+		Kit.make("UIStroke", { Color = C.Paper, Thickness = 2 }, sw)
+		local tt = Kit.text(f, { Name = "TitleText", Text = "", TextColor3 = C.Gold, TextWrapped = true, Position = UDim2.fromScale(0.06, 0.12), Size = UDim2.fromScale(0.88, 0.28), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+		local name = Kit.text(f, { Name = "ItemName", Text = "", Position = UDim2.fromScale(0.06, 0.5), Size = UDim2.fromScale(0.88, 0.13) })
+		local card = { Frame = f, Swatch = sw, TitleText = tt, Name = name }
+		card.Btn = button(f, "Btn_ITEM", "", { Position = UDim2.fromScale(0.1, 0.7), Size = UDim2.fromScale(0.8, 0.22) })
+		card.Btn.Activated:Connect(function()
+			local it, d = card.Item, ShopScreen.Data
+			if not (it and d) then
+				return
+			end
+			if d.Equipped[it.Kind] == it.Id then
+				net:FireServer("Equip", it.Kind) -- take it off
+				UISound.Play("Back")
+			elseif d.Owned[it.Id] then
+				net:FireServer("Equip", it.Id)
+				UISound.Play("Select")
+			elseif d.Coins >= it.Price then
+				net:FireServer("Buy", it.Id)
+				UISound.Play("Confirm")
+			else
+				UISound.Play("Locked")
+				router.Toast("NOT ENOUGH COINS: WIN MATCHES TO EARN MORE")
+			end
+		end)
+		ui.Cards[i] = card
+	end
+	-- VIP
+	local vip = Kit.make("Frame", { Name = "VipCard", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.68, 0.16), Size = UDim2.fromScale(0.28, 0.74) }, box)
+	Kit.make("UIStroke", { Color = C.Gold, Thickness = 3 }, vip)
+	Kit.text(vip, { Name = "VipTitle", Text = "VIP", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0.05), Size = UDim2.fromScale(0.8, 0.14) })
+	local perks = { "+50% COINS FROM", "EVERY MATCH", "", "A GAME PASS: ONE", "ROBUX PURCHASE" }
+	for i, p in ipairs(perks) do
+		Kit.text(vip, { Name = "Perk" .. i, Text = p, TextColor3 = i <= 2 and C.Paper or C.Dim, Position = UDim2.fromScale(0.06, 0.25 + (i - 1) * 0.08), Size = UDim2.fromScale(0.88, 0.06) })
+	end
+	ui.Vip = button(vip, "Btn_VIP", "", { Position = UDim2.fromScale(0.1, 0.78), Size = UDim2.fromScale(0.8, 0.14) })
+	ui.Vip.Activated:Connect(function()
+		local pass = tonumber(SHOP.VipPassId) or 0
+		if pass <= 0 then
+			UISound.Play("Locked")
+			router.Toast("VIP IS NOT AVAILABLE YET")
+			return
+		end
+		if not (ShopScreen.Data and ShopScreen.Data.Vip) then
+			MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer, pass)
+		end
+	end)
+	local back = button(box, "Btn_BACK", "BACK", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.935), Size = UDim2.fromScale(0.2, 0.075) })
+	back.Activated:Connect(function()
+		UISound.Play("Back")
+		router.Go("Main")
+	end)
+	refresh()
+	return {
+		OnShow = function()
+			refresh()
+		end,
+		OnKey = function(_, k)
+			if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+				router.Go("Main")
+			end
+		end,
+	}
+end
+
+return ShopScreen
+]==],
 ["TouchControls"] = [==[--[[
 	TOUCH CONTROLS  (StarterPlayerScripts.Duels.TouchControls)   phones and tablets
 	On a touch screen the fight HUD gets pixel buttons that press the same actions the keys do (Input.Press /
@@ -8796,6 +9313,7 @@ function Tutorial.Skip()
 end
 
 function Tutorial.Finish()
+	net:FireServer("TutorialDone") -- the server pays the tutorial reward once
 	pop("TUTORIAL COMPLETE!", C.Gold)
 	UISound.Play("Confirm")
 	ui.Head.Text = "TUTORIAL COMPLETE"
@@ -9020,6 +9538,7 @@ Kit.Icons = {
 	Rise = { "...#...", "..###..", ".#####.", "#######", "..###..", "..###..", "..###.." },
 	Star = { "...#...", "..###..", "#######", ".#####.", "..###..", ".##.##.", "##...##" },
 	Pause = { ".......", ".##.##.", ".##.##.", ".##.##.", ".##.##.", ".##.##.", "......." },
+	Coin = { "..###..", ".#####.", "##.#.##", "##.#.##", "##.#.##", ".#####.", "..###.." },
 }
 
 function Kit.icon(parent, name, color, props)
@@ -9513,7 +10032,7 @@ check(ms.Logo.Title.Text == "DUELS" and ms.Logo:FindFirstChild("Slash0") ~= nil,
 local shine0 = ms.Logo.Title.Shine.Offset
 E.__STEP(0.3)
 check(ms.Logo.Title.Shine.Offset ~= shine0, "logo shine sweeps")
-for _, id in ipairs({ "Play", "Select", "Train", "Tutorial", "Settings", "Credits" }) do
+for _, id in ipairs({ "Play", "Select", "Train", "Tutorial", "Shop", "Settings", "Credits" }) do
 	check(ms.Nav:FindFirstChild("Opt_" .. id) ~= nil, "main menu option " .. id)
 end
 check(#ms.Nav.Opt_Play.Body.Icon:GetChildren() > 10, "options have pixel icons")
@@ -9602,6 +10121,51 @@ click(sbox.Audio.Btn_Sfx)
 click(sbox.Audio.Btn_Sfx)
 check(UISound.Volume == 0, "sound level cycles (MID -> HIGH -> OFF)")
 click(sbox.Audio.Btn_Sfx)
+-- SHOP: coins from the server, buy / equip, VIP shown as unavailable while its pass id is 0
+local Profile = env.require(sfolder.Profile)
+local ShopScreen = env.require(cfolder.ShopScreen)
+check(Profile.Get(p1) and Profile.Get(p1).Coins == DuelConfig.Shop.StartCoins and p1:GetAttribute("Coins") == DuelConfig.Shop.StartCoins, "a new profile starts with coins")
+Menu.Go("Main")
+settle()
+click(ms.Nav.Opt_Shop)
+settle()
+local shop = gui.Shop.Stage.Box
+check(gui.Shop.Visible and shop.Purse.Coins.Text == tostring(DuelConfig.Shop.StartCoins), "SHOP opens with your coins")
+check(shop.VipCard.Btn_VIP.Label.Text == "COMING SOON", "VIP not set up: shown as unavailable, never faked")
+local first = DuelConfig.Shop.Items[1]
+check(shop.Card1.ItemName.Text == first.Name and shop.Card1.Btn_ITEM.Label.Text == "BUY " .. first.Price, "cards show name and price")
+click(shop.Card1.Btn_ITEM)
+E.__STEP(0.1)
+check(not Profile.Get(p1).Owned[first.Id] and Profile.Get(p1).Coins == DuelConfig.Shop.StartCoins, "not enough coins: nothing bought")
+send(p1, "Buy", "NoSuchItem")
+send(p1, "Equip", first.Id)
+check(Profile.Get(p1).Equipped.Banner == nil, "bad requests change nothing")
+Profile.Reward(p1, "Win", "Hard")
+Profile.Reward(p1, "Loss")
+E.__STEP(0.1)
+check(Profile.Get(p1).Coins == DuelConfig.Shop.StartCoins + DuelConfig.Shop.Rewards.Cpu.Hard + DuelConfig.Shop.Rewards.Loss and Profile.Get(p1).Wins == 1 and Profile.Get(p1).Losses == 1, "wins and losses pay coins")
+check(shop.Record.Text == "WINS 1   LOSSES 1", "the record")
+Profile.Reward(p1, "Win")
+click(shop.Card1.Btn_ITEM)
+E.__STEP(0.1)
+check(Profile.Get(p1).Owned[first.Id] and Profile.Get(p1).Equipped.Banner == first.Id and p1:GetAttribute("Banner") == first.Id, "bought and equipped")
+check(shop.Card1.Btn_ITEM.Label.Text == "EQUIPPED" and shop.Purse.Coins.Text == tostring(Profile.Get(p1).Coins), "the shop redraws from the server")
+click(shop.Card1.Btn_ITEM)
+E.__STEP(0.1)
+check(Profile.Get(p1).Equipped.Banner == nil and shop.Card1.Btn_ITEM.Label.Text == "EQUIP", "press again to take it off")
+send(p1, "Equip", first.Id)
+click(shop.Tab_TITLE)
+check(shop.Card1.ItemName.Text == DuelConfig.Shop.Items[7].Name and shop.Card1.TitleText.Visible, "TITLES tab")
+Profile.Reward(p1, "Tutorial")
+local c0 = Profile.Get(p1).Coins
+send(p1, "TutorialDone")
+check(Profile.Get(p1).Coins == c0 and Profile.Get(p1).TutorialDone, "the tutorial pays once")
+check(Profile.Clean({ Coins = -5, Owned = { Fake = true, [first.Id] = true }, Equipped = { Banner = "TitleRookie" } }).Coins == DuelConfig.Shop.StartCoins, "saved profiles are checked before they are kept")
+shop.Btn_BACK.Activated:Fire()
+settle()
+check(Menu.Current == "Main", "BACK leaves the shop")
+Menu.Go("Settings")
+settle()
 -- CONTROLS: click a key, press the new one; a clash asks first
 click(sbox.Tab_CONTROLS)
 check(sbox.Controls.Visible and sbox.Btn_RESET.Visible, "CONTROLS tab lists the bindings")
@@ -10037,6 +10601,8 @@ E.__STEP(0.05)
 check(ms.Banner.Visible and (ms.Banner.Text == "K.O." or ms.Banner.Text == "PERFECT"), "K.O. banner on the client")
 E.__STEP(RD.KoTime + 0.1)
 check(wsa("DuelPhase") == "over" and wsa("DuelWinner") == 1 and wsa("DuelWins1") == 2, "two rounds: P1 takes the match")
+local Profile2 = env.require(sfolder.Profile)
+check(Profile2.Get(p1).Wins == 3 and Profile2.Get(p4).Losses == 1, "the match result pays both players and counts in their record")
 E.__STEP(0.1)
 local winName = DuelConfig.Roster[c1:GetAttribute("FighterId")].Name
 check(ms.Results.Visible and ms.Results.Winner.Text:find(winName, 1, true) ~= nil, "results: the winner's name")
@@ -10052,6 +10618,7 @@ check(wsa("DuelPhase") == "intro" and wsa("DuelRound") == 1 and wsa("DuelWins1")
 check(c4:GetAttribute("Health") == CB.MaxHealth, "healed for the rematch")
 E.__STEP(0.05)
 check(ms.Versus.Visible and ms.Versus.Name1.Text == winName and not ms.Results.Visible, "the versus screen plays")
+check(ms.Versus.Half1.BackgroundColor3 == DuelConfig.Shop.Items[1].Color, "an equipped banner colours your half of the versus screen")
 MatchScreens.Skip()
 E.__STEP(0.05)
 check(not ms.Versus.Visible, "any key skips the versus screen")

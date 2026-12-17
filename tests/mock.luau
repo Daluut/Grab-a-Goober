@@ -542,6 +542,7 @@ local EVENTS = {
 	Chatted = true, Equipped = true, Unequipped = true, FocusLost = true, MoveToFinished = true, Ended = true, Completed = true,
 	OnServerInvoke = false, AttributeChanged = true, Seated = true, Jumping = true, Died2 = true, CharacterAppearanceLoaded = true,
 	Idled = true, InputBegan = true, DidLoop = true, Played = true, Stopped = true, Loaded = true,
+	PromptGamePassPurchaseFinished = true,
 }
 local DEFAULTS = {
 	BasePart = function(o)

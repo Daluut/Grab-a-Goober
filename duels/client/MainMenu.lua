@@ -26,6 +26,7 @@ MainMenu.Options = {
 	{ Id = "Select", Label = "CHARACTER SELECT", Icon = "Select" },
 	{ Id = "Train", Label = "TRAINING", Icon = "Train" },
 	{ Id = "Tutorial", Label = "TUTORIAL", Icon = "Star" },
+	{ Id = "Shop", Label = "SHOP", Icon = "Coin" },
 	{ Id = "Settings", Label = "SETTINGS", Icon = "Gear" },
 	{ Id = "Credits", Label = "CREDITS", Icon = "Credits" },
 }
@@ -62,7 +63,7 @@ function MainMenu.Build(router, stage)
 	-- NAVIGATION
 	local nav = Kit.make("Frame", { Name = "Nav", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.37), Size = UDim2.fromScale(0.4, 0.52) }, stage)
 	for i, o in ipairs(MainMenu.Options) do
-		local row = Kit.make("TextButton", { Name = "Opt_" .. o.Id, Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromScale(0, (i - 1) * 0.165), Size = UDim2.fromScale(1, 0.145) }, nav)
+		local row = Kit.make("TextButton", { Name = "Opt_" .. o.Id, Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromScale(0, (i - 1) * 0.143), Size = UDim2.fromScale(1, 0.128) }, nav)
 		local bar = Kit.make("Frame", { Name = "Bar", BackgroundColor3 = C.Blue, BackgroundTransparency = 1, Position = UDim2.fromScale(0.02, 0.88), Size = UDim2.fromScale(0, 0.08) }, row)
 		local arrow = Kit.icon(row, "Arrow", C.Gold, { Name = "Arrow", Position = UDim2.fromScale(0, 0.22), Size = UDim2.fromScale(0.06, 0.56), Visible = false })
 		local body = Kit.make("Frame", { Name = "Body", BackgroundTransparency = 1, Position = UDim2.fromScale(0.08, 0), Size = UDim2.fromScale(0.92, 1) }, row)

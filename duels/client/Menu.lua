@@ -30,6 +30,7 @@ local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
 local DuelMusic = require(script.Parent:WaitForChild("DuelMusic"))
+local ShopScreen = require(script.Parent:WaitForChild("ShopScreen"))
 
 local Input = require(script.Parent:WaitForChild("Input"))
 
@@ -53,6 +54,11 @@ local function plainButton(parent, label, pos, size, color)
 end
 
 -- small panels: Settings, Credits, Waiting ----------------------------------------------------------------
+local function buildShop()
+	local f, st = screen("Shop", 0.4)
+	return f, ShopScreen.Build(Menu, st, net)
+end
+
 local function buildSettings()
 	local f, st = screen("Settings", 0.4)
 	return f, SettingsScreen.Build(Menu, st, net)
@@ -378,7 +384,7 @@ function Menu.Init(remote)
 	local s = CharacterSelect.Build(Menu, st)
 	s.Frame = f
 	Menu.Screens.Select = s
-	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay }) do
+	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay, Shop = buildShop }) do
 		local fr, obj = build()
 		obj.Frame = fr
 		Menu.Screens[name] = obj
@@ -400,8 +406,13 @@ function Menu.Init(remote)
 			Menu.Go("Game")
 		elseif msg == "Settings" then
 			SettingsScreen.Apply(a)
+		elseif msg == "Profile" then
+			ShopScreen.Apply(a)
+		elseif msg == "Coins" and type(a) == "number" and a > 0 then
+			Menu.Toast("+" .. a .. " COINS")
 		end
 	end)
+	net:FireServer("GetProfile")
 	UIS.InputBegan:Connect(function(io, processed)
 		if processed then
 			return

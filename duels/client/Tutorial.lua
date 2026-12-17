@@ -172,6 +172,7 @@ function Tutorial.Skip()
 end
 
 function Tutorial.Finish()
+	net:FireServer("TutorialDone") -- the server pays the tutorial reward once
 	pop("TUTORIAL COMPLETE!", C.Gold)
 	UISound.Play("Confirm")
 	ui.Head.Text = "TUTORIAL COMPLETE"

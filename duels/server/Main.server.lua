@@ -9,6 +9,7 @@
 	Combat: Net "Attack" face, "Heavy" face, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir ->
 	Combat checks and resolves them. Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset".
 	Matches (Match): "VsCpu" n level (you vs a CPU of that level, full rounds), "Rematch" (results screen).
+	Shop (Profile): "Buy" itemId, "Equip" itemId | kind, "TutorialDone" (coins once). Match results pay coins.
 	Settings: "SaveSettings" t (keybinds, volumes; Settings module saves them, sends "Settings" on join).
 	A KO keeps the loser down for KoTime, then both are healed and put back on their marks (rounds: phase D).
 ]]
@@ -22,6 +23,7 @@ local Combat = require(script.Parent:WaitForChild("Combat"))
 local Sparring = require(script.Parent:WaitForChild("Sparring"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
 local Match = require(script.Parent:WaitForChild("Match"))
+local Profile = require(script.Parent:WaitForChild("Profile"))
 
 Players.CharacterAutoLoads = false
 workspace.Gravity = DuelConfig.Move.Gravity
@@ -41,6 +43,7 @@ Net.Name = "Net"
 Net.Parent = RS.Duels
 
 Settings.Init(Net)
+Profile.Init(Net)
 
 local slots = {} -- [1] = player, [2] = player, or a partner record { Partner = true, Character = model, Owner = player }
 local queue = {} -- players waiting for a slot, in order: { player = p, fighter = n }
@@ -76,7 +79,11 @@ local function enter(player, slot, fighter)
 	slots[slot] = player
 	player:SetAttribute("Slot", slot)
 	player:SetAttribute("Fighter", fighter)
-	Combat.Setup(Rig.Spawn(player, slot, fighter))
+	local m = Rig.Spawn(player, slot, fighter)
+	Combat.Setup(m)
+	-- the player's cosmetics ride on the body, for the versus and results screens
+	m:SetAttribute("Banner", player:GetAttribute("Banner") or "")
+	m:SetAttribute("Title", player:GetAttribute("Title") or "")
 	Net:FireClient(player, "Entered", slot)
 end
 
@@ -231,6 +238,28 @@ function Handlers.Tutorial(player, n)
 	end
 end
 
+-- SHOP
+function Handlers.Buy(player, id)
+	if type(id) == "string" and #id <= 40 then
+		Profile.Buy(player, id)
+	end
+end
+
+function Handlers.Equip(player, id)
+	if type(id) == "string" and #id <= 40 then
+		Profile.Equip(player, id)
+	end
+end
+
+function Handlers.GetProfile(player)
+	Profile.Send(player)
+end
+
+-- the tutorial's last lesson is done (pays once per profile)
+function Handlers.TutorialDone(player)
+	Profile.Reward(player, "Tutorial")
+end
+
 function Handlers.Rematch(player)
 	local slot = slotOf(player)
 	if slot then
@@ -339,6 +368,16 @@ Match.Init({
 		local o = slots[slot]
 		return o ~= nil and o.Partner == true and o.Cpu == true
 	end,
+	MatchOver = function(champ)
+		for slot = 1, 2 do
+			local o = slots[slot]
+			if o and not o.Partner then
+				local other = slots[3 - slot]
+				local cpu = other and other.Partner and other.Cpu and other.Character:GetAttribute("CpuLevel") or nil
+				Profile.Reward(o, slot == champ and "Win" or "Loss", cpu)
+			end
+		end
+	end,
 	Reset = function(m, slot, keepMeter)
 		Combat.Setup(m, keepMeter)
 		Rig.Reset(m, slot)
@@ -396,15 +435,26 @@ Combat.Init(Net, {
 Players.PlayerAdded:Connect(function(player)
 	player:SetAttribute("Slot", 0)
 	task.spawn(Settings.Load, player)
+	task.spawn(Profile.Load, player)
 end)
 Players.PlayerRemoving:Connect(function(player)
 	leave(player)
 	Settings.Leave(player)
+	Profile.Leave(player)
 	lastPick[player] = nil
 end)
 for _, p in ipairs(Players:GetPlayers()) do
 	p:SetAttribute("Slot", 0)
 	task.spawn(Settings.Load, p)
+	task.spawn(Profile.Load, p)
+end
+-- cosmetics changed in the shop: the body in the arena shows them too
+Profile.OnChanged = function(player)
+	local m = slotOf(player) and player.Character
+	if m then
+		m:SetAttribute("Banner", player:GetAttribute("Banner") or "")
+		m:SetAttribute("Title", player:GetAttribute("Title") or "")
+	end
 end
 
 -- keep bodies honest: on the plane, inside the walls, never lost below the stage

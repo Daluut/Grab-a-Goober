@@ -174,7 +174,11 @@ function MatchScreens.Step(now)
 			local h = ui.VsHalf[slot]
 			h.Name.Text = rr.Name
 			h.Name.TextColor3 = rr.Accent
-			h.Title.Text = rr.Title
+			-- shop cosmetics: a BANNER colours their half, a TITLE replaces the fighter's line
+			local banner = m and DuelConfig.ShopById[m:GetAttribute("Banner") or ""]
+			local title = m and DuelConfig.ShopById[m:GetAttribute("Title") or ""]
+			h.Half.BackgroundColor3 = banner and banner.Color or (slot == 2 and C.Navy or C.Plum)
+			h.Title.Text = title and title.Name or rr.Title:upper()
 			h.Edge.BackgroundColor3 = rr.Accent
 			setArt(h.ArtBox, "VsArt" .. slot, n, slot == 2)
 		end
@@ -240,7 +244,8 @@ function MatchScreens.Step(now)
 		local rr = DuelConfig.Roster[n]
 		local me = Players.LocalPlayer:GetAttribute("Slot")
 		ui.ResWinner.Text = rr.Name .. " WINS" .. ((me == w) and "!" or "")
-		ui.ResBand.BackgroundColor3 = rr.Accent
+		local banner = wm and DuelConfig.ShopById[wm:GetAttribute("Banner") or ""]
+		ui.ResBand.BackgroundColor3 = banner and banner.Color or rr.Accent
 		setArt(ui.ResArt, "ResArtRec", n, false)
 		FighterArt.Play(ui.ResArtRec, "victory")
 		for slot = 1, 2 do

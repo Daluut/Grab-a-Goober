@@ -194,6 +194,9 @@ function Match.Step()
 			if champ > 0 then
 				set("DuelWinner", champ)
 				phase("over")
+				if hooks.MatchOver then
+					hooks.MatchOver(champ)
+				end
 			else
 				st.Round += 1
 				startRound()

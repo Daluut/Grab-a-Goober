@@ -280,6 +280,32 @@ DuelConfig.RosterCols = 6
 DuelConfig.Sfx = { Hover = 0, Move = 0, Select = 0, Confirm = 0, Locked = 0, Wipe = 0, Back = 0,
 	-- fight sounds: assets/duels/audio/sfx/*.ogg from tools/duel_audio.py (hit_light -> HitLight, ...)
 	HitLight = 0, HitHeavy = 0, Block = 0, Swing = 0, Dash = 0, Jump = 0, Land = 0, Shot = 0, Ult = 0, Ko = 0, Round = 0, Fight = 0 }
+-- SHOP: coins are earned in matches (saved per player, ServerScriptService.Duels.Profile) and spent on
+-- cosmetics everyone sees: a BANNER (your colour on the versus and results screens) or a TITLE (a line under
+-- your name there). VIP is a game pass: VipPassId 0 = not set up yet, so it is shown as unavailable.
+DuelConfig.Shop = {
+	VipPassId = 0,
+	VipBonus = 1.5, -- VIP: coins from matches x1.5
+	StartCoins = 50,
+	Rewards = { Win = 60, Loss = 15, Cpu = { Easy = 20, Normal = 35, Hard = 55 }, CpuLoss = 5, Tutorial = 100 },
+	Items = {
+		{ Id = "BannerEmber", Kind = "Banner", Name = "EMBER BANNER", Price = 120, Color = rgb(226, 92, 40) },
+		{ Id = "BannerTide", Kind = "Banner", Name = "TIDE BANNER", Price = 120, Color = rgb(40, 130, 210) },
+		{ Id = "BannerJade", Kind = "Banner", Name = "JADE BANNER", Price = 160, Color = rgb(60, 170, 110) },
+		{ Id = "BannerDusk", Kind = "Banner", Name = "DUSK BANNER", Price = 200, Color = rgb(130, 70, 200) },
+		{ Id = "BannerGold", Kind = "Banner", Name = "GOLD BANNER", Price = 400, Color = rgb(236, 188, 60) },
+		{ Id = "BannerNight", Kind = "Banner", Name = "MIDNIGHT BANNER", Price = 300, Color = rgb(30, 34, 70) },
+		{ Id = "TitleRookie", Kind = "Title", Name = "SHRINE ROOKIE", Price = 60 },
+		{ Id = "TitleLantern", Kind = "Title", Name = "LANTERN BEARER", Price = 150 },
+		{ Id = "TitleStorm", Kind = "Title", Name = "EYE OF THE STORM", Price = 250 },
+		{ Id = "TitleUnbroken", Kind = "Title", Name = "THE UNBROKEN", Price = 350 },
+		{ Id = "TitleLast", Kind = "Title", Name = "LAST LANTERN", Price = 600 },
+	},
+}
+DuelConfig.ShopById = {}
+for _, it in ipairs(DuelConfig.Shop.Items) do
+	DuelConfig.ShopById[it.Id] = it
+end
 -- 8-bit music: assets/duels/audio/music/*.ogg from tools/duel_audio.py; 0 = not uploaded yet (silent)
 DuelConfig.Music = { Menu = 0, Battle = 0, Victory = 0 }
 
