@@ -18,15 +18,22 @@ def cells(path):
         for c in range(n):
             cell = a[r * CELL:(r + 1) * CELL, c * CELL:(c + 1) * CELL]
             d = np.abs(cell - bg).sum(2)
-            fg = d > 36
+            # background = background-coloured pixels joined to the cell's edge; everything else is the fighter
+            # (so white hair, steel and pale skin inside the outline stay solid)
+            lab, nl = ndimage.label(d <= 36)
+            edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
+            fg = ~np.isin(lab, edge[edge > 0])
             lab, nl = ndimage.label(fg)
             keep = np.zeros_like(fg)
             if nl:
                 sizes = ndimage.sum(fg, lab, range(1, nl + 1))
-                for i, s in enumerate(sizes, 1):
-                    if s >= max(12, sizes.max() * 0.004):
+                for i, sz in enumerate(sizes, 1):
+                    if sz >= max(12, sizes.max() * 0.004):
                         keep |= lab == i
-                keep = (ndimage.binary_fill_holes(keep) & (d > 14)) | keep
+            # trim the pale halo the backdrop leaves around the outline (2 passes)
+            for _ in range(2):
+                rim = keep & ~ndimage.binary_erosion(keep)
+                keep &= ~(rim & (d < 110))
             out = np.zeros((CELL, CELL, 4), np.uint8)
             out[..., :3] = cell
             out[..., 3] = keep * 255

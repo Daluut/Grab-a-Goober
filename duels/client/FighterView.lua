@@ -3,8 +3,7 @@
 	Draws one fighter as an animated pixel sprite on a billboard at its body, from DuelSheet frames
 	(the user's own drawings, animated by tools/duel_fighters.py).
 	The sprite is snapped to the art-pixel grid so it lines up with the arena's pixels, and its feet sit
-	exactly on the floor row. Each fighter idles in their own stance; walking away from the opponent plays
-	the guarded back-step ("walkback") instead of the forward walk.
+	exactly on the floor row. Fighters face the way they move, and turn to the opponent when they stop.
 
 	local v = FighterView.new(model)
 	v:Update(now, opponentX)   every frame; returns the current state name
@@ -83,10 +82,6 @@ function FighterView:Update(now, opponentX)
 	self.Face = Motion.Facing(pos.X, vel.X, opponentX, self.Face)
 	local st = self.State
 	local def = animDef(self.Char, st.Name)
-	-- moving away from the way we face: the guarded back-step (its own cycle, weight kept back)
-	if st.Name == "walk" and (vel.X > 0 and 1 or -1) ~= self.Face then
-		def = animDef(self.Char, "walkback")
-	end
 	local f = FighterView.FrameAt(def, now - st.Since, false)
 	local i = self.Char.Start + f - 1 + (self.Face < 0 and self.Char.Count or 0) -- mirrored copies follow the originals
 	self.Image.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)

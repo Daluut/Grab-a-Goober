@@ -52,8 +52,8 @@ function CharacterSelect.Build(router, stage)
 		local w = 0.62 - r * 0.15
 		Kit.make("Frame", { Name = "Shadow" .. r, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.3, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.905 + r * 0.012), Size = UDim2.fromScale(w, 0.014), ZIndex = 2 }, show)
 	end
-	self.Fighter = FighterArt.Sprite(show, 1, { Name = "Fighter", Position = UDim2.fromScale(0, 0.02), Size = UDim2.fromScale(1, 0.9), ZIndex = 3 }, nil, false)
-	self.Ghost = FighterArt.Sprite(show, 1, { Name = "Ghost", Position = UDim2.fromScale(0, 0.02), Size = UDim2.fromScale(1, 0.9), ZIndex = 3, Visible = false }, nil, false)
+	self.Fighter = FighterArt.Sprite(show, 1, { Name = "Fighter", Position = UDim2.fromScale(0.5, 0.92), Size = UDim2.fromScale(1, 0.9), ZIndex = 3 }, nil, false)
+	self.Ghost = FighterArt.Sprite(show, 1, { Name = "Ghost", Position = UDim2.fromScale(0.5, 0.92), Size = UDim2.fromScale(1, 0.9), ZIndex = 3, Visible = false }, nil, false)
 	self.LockBig = Kit.icon(show, "Lock", C.Dim, { Name = "LockBig", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.36, 0.36), Visible = false, ZIndex = 3 })
 	self.Wipes = {}
 	for i = 1, 3 do
@@ -180,7 +180,7 @@ function CharacterSelect.Build(router, stage)
 			FighterArt.Set(self.Ghost, self.Fighter.Fighter)
 			self.Ghost.Label.Visible = true
 			Kit.anim(0.14, function(t)
-				self.Ghost.Label.Position = UDim2.fromScale(-0.25 * t, 0.02)
+				self.Ghost.Label.Position = UDim2.fromScale(0.5 - 0.25 * t, 0.92)
 				self.Ghost.Label.ImageTransparency = t
 			end, function()
 				self.Ghost.Label.Visible = false
@@ -192,11 +192,11 @@ function CharacterSelect.Build(router, stage)
 			FighterArt.Set(self.Fighter, n)
 			if not instant then
 				Kit.anim(0.16, function(t)
-					self.Fighter.Label.Position = UDim2.fromScale(0.25 * (1 - t), 0.02)
+					self.Fighter.Label.Position = UDim2.fromScale(0.5 + 0.25 * (1 - t), 0.92)
 					self.Fighter.Label.ImageTransparency = 1 - t
 				end)
 			else
-				self.Fighter.Label.Position = UDim2.fromScale(0, 0.02)
+				self.Fighter.Label.Position = UDim2.fromScale(0.5, 0.92)
 				self.Fighter.Label.ImageTransparency = 0
 			end
 		end
@@ -269,7 +269,7 @@ function CharacterSelect.Build(router, stage)
 		end)
 		FighterArt.Play(self.Fighter, "jump", "land")
 		Kit.anim(0.45, function(k) -- the intro hop
-			self.Fighter.Label.Position = UDim2.fromScale(0, 0.02 - 0.08 * math.sin(k * math.pi))
+			self.Fighter.Label.Position = UDim2.fromScale(0.5, 0.92 - 0.08 * math.sin(k * math.pi))
 		end)
 		self.Ready.Visible = true
 		Kit.anim(0.2, function(k)

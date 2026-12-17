@@ -40,11 +40,13 @@ end
 
 -- face the opponent when there is one (fighting-game rule), otherwise the way you are moving
 function Motion.Facing(x, vx, opponentX, current)
-	if opponentX and math.abs(opponentX - x) > 0.25 then
-		return opponentX > x and 1 or -1
-	end
+	-- moving: face the way you move (the user's call: no moonwalking away)
 	if math.abs(vx) > WALK_V then
 		return vx > 0 and 1 or -1
+	end
+	-- standing: turn to the opponent
+	if opponentX and math.abs(opponentX - x) > 0.25 then
+		return opponentX > x and 1 or -1
 	end
 	return current or 1
 end

@@ -98,6 +98,16 @@ function FighterArt.Sprite(parent, n, props, kind, mirrored)
 	for k, v in pairs(props) do
 		img[k] = v
 	end
+	if not kind then
+		-- full body: keep the frame's shape and stand on the bottom edge (Fit alone centres it: floating feet).
+		-- Callers position full-body sprites by their bottom centre.
+		img.ScaleType = Enum.ScaleType.Stretch
+		img.AnchorPoint = Vector2.new(0.5, 1)
+		local S = useShow() and Sheet.Showcase or nil
+		local ar = Instance.new("UIAspectRatioConstraint")
+		ar.AspectRatio = S and S.W / S.H or Sheet.FrameW / Sheet.FrameH
+		ar.Parent = img
+	end
 	img.Parent = parent
 	local rec = { Label = img, Fighter = n, Anim = "idle", Kind = kind, Mirrored = mirrored, T0 = os.clock() + n * 0.13 }
 	table.insert(recs, rec)

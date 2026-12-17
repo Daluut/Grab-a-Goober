@@ -32,12 +32,12 @@ OUT = os.path.join(ROOT, "assets", "duels")
 LUA = os.path.join(ROOT, "duels", "shared", "DuelSheet.lua")
 GAME_H = 62                  # standing height in game pixels
 FW, FH, COLS = 68, 72, 15    # in-game frame and sheet layout (15 x 14 frames fit Roblox's 1024 x 1024)
-FOOT = 70                    # the floor line: the soles' last pixel row is FOOT - 1
+FOOT = 70                    # the floor line: the soles' last pixel row is FOOT (one pixel into the floor)
 PER_SHEET = 2
-SHOW_H = 112                 # showcase height
-SW, SH, SCOLS, SFOOT = 112, 128, 9, 124
-SHOW_PICK = (0, 2, 3, 5)     # which idle frames the showcase loops
-SHOW_FPS = 5
+SW, SH, SCOLS, SFOOT = 128, 128, 8, 127   # showcase: the drawings at their own size (no resampling = sharpest)
+SHOW_PICK = (0, 2, 4)        # which idle frames the showcase loops
+SHOW_FPS = 4
+CONTRAST, SATURATION = 1.18, 1.15
 
 # animation name -> (sheet row, first column, count, fps, loop, frames on the ground)
 ANIMS = {
@@ -63,10 +63,14 @@ def scale_rgba(cell, s):
 	al = a[..., 3:4] / 255
 	pre = np.concatenate([a[..., :3] * al, al * 255], 2).astype(np.uint8)
 	n = max(1, round(cell.shape[0] * s))
-	small = np.asarray(Image.fromarray(pre, "RGBA").resize((n, n), Image.BOX)).astype(float)
+	small = np.clip(np.asarray(Image.fromarray(pre, "RGBA").resize((n, n), Image.LANCZOS)).astype(float), 0, 255)
 	alpha = small[..., 3] / 255
 	rgb = np.where(alpha[..., None] > 0, small[..., :3] / np.maximum(alpha[..., None], 1e-3), 0)
 	out = np.zeros((n, n, 4), np.uint8)
+	# punchier: more contrast and colour, so the small sprites read clearly against the night arena
+	grey = rgb.mean(2, keepdims=True)
+	rgb = grey + (rgb - grey) * SATURATION
+	rgb = (rgb - 118) * CONTRAST + 118
 	out[..., :3] = np.clip(rgb, 0, 255)
 	out[..., 3] = (alpha > 0.5) * 255
 	return out
@@ -94,11 +98,11 @@ def place(scaled, ax, base, w, h, foot, snap):
 	"""put a scaled cell on a w x h canvas: anchor column ax -> centre, baseline row -> foot row"""
 	canvas = np.zeros((h, w, 4), np.uint8)
 	dx = w // 2 - int(round(ax))
-	dy = foot - int(round(base))
+	dy = foot + 1 - int(round(base))
 	if snap:
 		b = bbox(scaled)
 		if b:
-			dy = foot - b[3]
+			dy = foot + 1 - b[3]  # soles on the foot row: planted, never floating
 	ys, xs = np.where(scaled[..., 3] > 0)
 	ty, tx = ys + dy, xs + dx
 	ok = (ty >= 0) & (ty < h) & (tx >= 0) & (tx < w)
@@ -143,12 +147,11 @@ def build(path):
 	for name, (r, c0, n, fps, loop, ground) in ANIMS.items():
 		anims[name] = (fps, loop, list(range(i + 1, i + n + 1)))
 		i += n
-	s2 = SHOW_H / h
 	show = []
 	for k in SHOW_PICK:
-		sc = scale_rgba(idle[k], s2)
-		show.append(place(sc, head_x(sc), base * s2, SW, SH, SFOOT, True))
-	show = palettize(show, 64)
+		sc = scale_rgba(idle[k], 1)
+		show.append(place(sc, head_x(sc), base, SW, SH, SFOOT, True))
+	show = palettize(show, 96)
 	return [Image.fromarray(f, "RGBA") for f in frames], anims, [Image.fromarray(f, "RGBA") for f in show]
 
 

@@ -89,9 +89,9 @@ function MainMenu.Build(router, stage)
 	self.Aura = Kit.aura(show, DuelConfig.Roster[router.Chosen].Accent, 22)
 	for r = 0, 2 do -- pixel ellipse shadow under the feet
 		local w = 0.5 - r * 0.12
-		Kit.make("Frame", { Name = "Shadow" .. r, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.35, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.955 + r * 0.012 - 0.012), Size = UDim2.fromScale(w, 0.014) }, show)
+		Kit.make("Frame", { Name = "Shadow" .. r, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.35, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.962 + r * 0.012 - 0.012), Size = UDim2.fromScale(w, 0.014) }, show)
 	end
-	self.Fighter = FighterArt.Sprite(show, router.Chosen, { Name = "Fighter", Size = UDim2.fromScale(1, 0.98), ZIndex = 3 }, nil, true)
+	self.Fighter = FighterArt.Sprite(show, router.Chosen, { Name = "Fighter", Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(1, 0.98), ZIndex = 3 }, nil, true)
 	local plate = Kit.panel(show, { Name = "Plate", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1.005), Size = UDim2.fromScale(0.8, 0.07), ZIndex = 4 })
 	self.PlateName = Kit.text(plate, { Name = "PlateName", Text = "", ZIndex = 5, Position = UDim2.fromScale(0.05, 0.18), Size = UDim2.fromScale(0.9, 0.64) })
 

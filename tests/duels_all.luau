@@ -1504,12 +1504,12 @@ return {
 	Cols = 15,
 	Sheets = 9,
 	FootY = 70, -- the floor line under the soles
-	Showcase = { W = 112, H = 128, Cols = 9, Frames = 4, Fps = 5 },
+	Showcase = { W = 128, H = 128, Cols = 8, Frames = 3, Fps = 4 },
 	Fighters = {
 		{ -- 01_kaze
 			Sheet = 1, Start = 0, Count = 52,
-			Head = { X = 23, Y = 7, Size = 26 },
-			Show = { Start = 0, Head = { X = 36, Y = 11, Size = 47 } },
+			Head = { X = 23, Y = 9, Size = 26 },
+			Show = { Start = 0, Head = { X = 44, Y = 13, Size = 48 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
 				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
@@ -1528,8 +1528,8 @@ return {
 		},
 		{ -- 02_volt
 			Sheet = 1, Start = 104, Count = 52,
-			Head = { X = 21, Y = 7, Size = 26 },
-			Show = { Start = 4, Head = { X = 34, Y = 12, Size = 47 } },
+			Head = { X = 22, Y = 9, Size = 26 },
+			Show = { Start = 3, Head = { X = 40, Y = 10, Size = 49 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
 				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
@@ -1548,8 +1548,8 @@ return {
 		},
 		{ -- 03_ganto
 			Sheet = 2, Start = 0, Count = 52,
-			Head = { X = 21, Y = 7, Size = 26 },
-			Show = { Start = 8, Head = { X = 32, Y = 11, Size = 47 } },
+			Head = { X = 21, Y = 8, Size = 26 },
+			Show = { Start = 6, Head = { X = 41, Y = 17, Size = 46 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
 				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
@@ -1568,8 +1568,8 @@ return {
 		},
 		{ -- 04_odo
 			Sheet = 2, Start = 104, Count = 52,
-			Head = { X = 24, Y = 6, Size = 26 },
-			Show = { Start = 12, Head = { X = 38, Y = 13, Size = 46 } },
+			Head = { X = 23, Y = 9, Size = 26 },
+			Show = { Start = 9, Head = { X = 44, Y = 9, Size = 50 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
 				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
@@ -1588,8 +1588,8 @@ return {
 		},
 		{ -- 05_brakka
 			Sheet = 3, Start = 0, Count = 52,
-			Head = { X = 25, Y = 7, Size = 26 },
-			Show = { Start = 16, Head = { X = 40, Y = 10, Size = 47 } },
+			Head = { X = 26, Y = 7, Size = 26 },
+			Show = { Start = 12, Head = { X = 47, Y = 9, Size = 50 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
 				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
@@ -1608,8 +1608,8 @@ return {
 		},
 		{ -- 06_seiryu
 			Sheet = 3, Start = 104, Count = 52,
-			Head = { X = 18, Y = 7, Size = 26 },
-			Show = { Start = 20, Head = { X = 30, Y = 13, Size = 46 } },
+			Head = { X = 19, Y = 8, Size = 26 },
+			Show = { Start = 15, Head = { X = 36, Y = 10, Size = 49 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
 				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
@@ -1628,8 +1628,8 @@ return {
 		},
 		{ -- 07_marlo
 			Sheet = 4, Start = 0, Count = 52,
-			Head = { X = 19, Y = 7, Size = 26 },
-			Show = { Start = 24, Head = { X = 30, Y = 12, Size = 47 } },
+			Head = { X = 19, Y = 8, Size = 26 },
+			Show = { Start = 18, Head = { X = 36, Y = 16, Size = 47 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
 				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
@@ -1648,8 +1648,8 @@ return {
 		},
 		{ -- 08_nyx
 			Sheet = 4, Start = 104, Count = 52,
-			Head = { X = 20, Y = 6, Size = 26 },
-			Show = { Start = 28, Head = { X = 32, Y = 11, Size = 47 } },
+			Head = { X = 21, Y = 8, Size = 26 },
+			Show = { Start = 21, Head = { X = 40, Y = 10, Size = 49 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
 				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
@@ -1668,8 +1668,8 @@ return {
 		},
 		{ -- 09_hayate
 			Sheet = 5, Start = 0, Count = 52,
-			Head = { X = 27, Y = 7, Size = 26 },
-			Show = { Start = 32, Head = { X = 40, Y = 11, Size = 47 } },
+			Head = { X = 27, Y = 8, Size = 26 },
+			Show = { Start = 24, Head = { X = 52, Y = 18, Size = 46 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
 				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
@@ -1688,8 +1688,8 @@ return {
 		},
 		{ -- 10_lin
 			Sheet = 5, Start = 104, Count = 52,
-			Head = { X = 21, Y = 7, Size = 26 },
-			Show = { Start = 36, Head = { X = 32, Y = 11, Size = 47 } },
+			Head = { X = 20, Y = 8, Size = 26 },
+			Show = { Start = 27, Head = { X = 41, Y = 18, Size = 46 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
 				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
@@ -1708,8 +1708,8 @@ return {
 		},
 		{ -- 11_tink
 			Sheet = 6, Start = 0, Count = 52,
-			Head = { X = 21, Y = 7, Size = 26 },
-			Show = { Start = 40, Head = { X = 30, Y = 11, Size = 47 } },
+			Head = { X = 21, Y = 9, Size = 26 },
+			Show = { Start = 30, Head = { X = 38, Y = 11, Size = 49 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
 				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
@@ -1728,8 +1728,8 @@ return {
 		},
 		{ -- 12_aurel
 			Sheet = 6, Start = 104, Count = 52,
-			Head = { X = 23, Y = 6, Size = 26 },
-			Show = { Start = 44, Head = { X = 34, Y = 11, Size = 47 } },
+			Head = { X = 22, Y = 9, Size = 26 },
+			Show = { Start = 33, Head = { X = 42, Y = 16, Size = 47 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
 				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
@@ -1748,8 +1748,8 @@ return {
 		},
 		{ -- 13_pip
 			Sheet = 7, Start = 0, Count = 52,
-			Head = { X = 21, Y = 7, Size = 26 },
-			Show = { Start = 48, Head = { X = 32, Y = 12, Size = 47 } },
+			Head = { X = 21, Y = 9, Size = 26 },
+			Show = { Start = 36, Head = { X = 40, Y = 12, Size = 48 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
 				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
@@ -1768,8 +1768,8 @@ return {
 		},
 		{ -- 14_grimhold
 			Sheet = 7, Start = 104, Count = 52,
-			Head = { X = 21, Y = 7, Size = 26 },
-			Show = { Start = 52, Head = { X = 32, Y = 11, Size = 47 } },
+			Head = { X = 21, Y = 8, Size = 26 },
+			Show = { Start = 39, Head = { X = 40, Y = 17, Size = 46 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
 				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
@@ -1788,8 +1788,8 @@ return {
 		},
 		{ -- 15_tesshin
 			Sheet = 8, Start = 0, Count = 52,
-			Head = { X = 22, Y = 7, Size = 26 },
-			Show = { Start = 56, Head = { X = 36, Y = 11, Size = 47 } },
+			Head = { X = 23, Y = 7, Size = 26 },
+			Show = { Start = 42, Head = { X = 42, Y = 8, Size = 50 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
 				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
@@ -1808,8 +1808,8 @@ return {
 		},
 		{ -- 16_kage
 			Sheet = 8, Start = 104, Count = 52,
-			Head = { X = 21, Y = 6, Size = 26 },
-			Show = { Start = 60, Head = { X = 32, Y = 12, Size = 47 } },
+			Head = { X = 21, Y = 8, Size = 26 },
+			Show = { Start = 45, Head = { X = 40, Y = 15, Size = 47 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
 				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
@@ -1828,8 +1828,8 @@ return {
 		},
 		{ -- 17_vesper
 			Sheet = 9, Start = 0, Count = 52,
-			Head = { X = 18, Y = 7, Size = 26 },
-			Show = { Start = 64, Head = { X = 28, Y = 10, Size = 47 } },
+			Head = { X = 20, Y = 8, Size = 26 },
+			Show = { Start = 48, Head = { X = 36, Y = 11, Size = 49 } },
 			Anims = {
 				idle = { Fps = 8, Loop = true, Frames = { 1, 2, 3, 4, 5, 6 } },
 				walk = { Fps = 12, Loop = true, Frames = { 7, 8, 9, 10, 11, 12, 13, 14 } },
@@ -1891,11 +1891,13 @@ end
 
 -- face the opponent when there is one (fighting-game rule), otherwise the way you are moving
 function Motion.Facing(x, vx, opponentX, current)
-	if opponentX and math.abs(opponentX - x) > 0.25 then
-		return opponentX > x and 1 or -1
-	end
+	-- moving: face the way you move (the user's call: no moonwalking away)
 	if math.abs(vx) > WALK_V then
 		return vx > 0 and 1 or -1
+	end
+	-- standing: turn to the opponent
+	if opponentX and math.abs(opponentX - x) > 0.25 then
+		return opponentX > x and 1 or -1
 	end
 	return current or 1
 end
@@ -2482,8 +2484,8 @@ function CharacterSelect.Build(router, stage)
 		local w = 0.62 - r * 0.15
 		Kit.make("Frame", { Name = "Shadow" .. r, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.3, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.905 + r * 0.012), Size = UDim2.fromScale(w, 0.014), ZIndex = 2 }, show)
 	end
-	self.Fighter = FighterArt.Sprite(show, 1, { Name = "Fighter", Position = UDim2.fromScale(0, 0.02), Size = UDim2.fromScale(1, 0.9), ZIndex = 3 }, nil, false)
-	self.Ghost = FighterArt.Sprite(show, 1, { Name = "Ghost", Position = UDim2.fromScale(0, 0.02), Size = UDim2.fromScale(1, 0.9), ZIndex = 3, Visible = false }, nil, false)
+	self.Fighter = FighterArt.Sprite(show, 1, { Name = "Fighter", Position = UDim2.fromScale(0.5, 0.92), Size = UDim2.fromScale(1, 0.9), ZIndex = 3 }, nil, false)
+	self.Ghost = FighterArt.Sprite(show, 1, { Name = "Ghost", Position = UDim2.fromScale(0.5, 0.92), Size = UDim2.fromScale(1, 0.9), ZIndex = 3, Visible = false }, nil, false)
 	self.LockBig = Kit.icon(show, "Lock", C.Dim, { Name = "LockBig", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.36, 0.36), Visible = false, ZIndex = 3 })
 	self.Wipes = {}
 	for i = 1, 3 do
@@ -2610,7 +2612,7 @@ function CharacterSelect.Build(router, stage)
 			FighterArt.Set(self.Ghost, self.Fighter.Fighter)
 			self.Ghost.Label.Visible = true
 			Kit.anim(0.14, function(t)
-				self.Ghost.Label.Position = UDim2.fromScale(-0.25 * t, 0.02)
+				self.Ghost.Label.Position = UDim2.fromScale(0.5 - 0.25 * t, 0.92)
 				self.Ghost.Label.ImageTransparency = t
 			end, function()
 				self.Ghost.Label.Visible = false
@@ -2622,11 +2624,11 @@ function CharacterSelect.Build(router, stage)
 			FighterArt.Set(self.Fighter, n)
 			if not instant then
 				Kit.anim(0.16, function(t)
-					self.Fighter.Label.Position = UDim2.fromScale(0.25 * (1 - t), 0.02)
+					self.Fighter.Label.Position = UDim2.fromScale(0.5 + 0.25 * (1 - t), 0.92)
 					self.Fighter.Label.ImageTransparency = 1 - t
 				end)
 			else
-				self.Fighter.Label.Position = UDim2.fromScale(0, 0.02)
+				self.Fighter.Label.Position = UDim2.fromScale(0.5, 0.92)
 				self.Fighter.Label.ImageTransparency = 0
 			end
 		end
@@ -2699,7 +2701,7 @@ function CharacterSelect.Build(router, stage)
 		end)
 		FighterArt.Play(self.Fighter, "jump", "land")
 		Kit.anim(0.45, function(k) -- the intro hop
-			self.Fighter.Label.Position = UDim2.fromScale(0, 0.02 - 0.08 * math.sin(k * math.pi))
+			self.Fighter.Label.Position = UDim2.fromScale(0.5, 0.92 - 0.08 * math.sin(k * math.pi))
 		end)
 		self.Ready.Visible = true
 		Kit.anim(0.2, function(k)
@@ -2866,6 +2868,16 @@ function FighterArt.Sprite(parent, n, props, kind, mirrored)
 	for k, v in pairs(props) do
 		img[k] = v
 	end
+	if not kind then
+		-- full body: keep the frame's shape and stand on the bottom edge (Fit alone centres it: floating feet).
+		-- Callers position full-body sprites by their bottom centre.
+		img.ScaleType = Enum.ScaleType.Stretch
+		img.AnchorPoint = Vector2.new(0.5, 1)
+		local S = useShow() and Sheet.Showcase or nil
+		local ar = Instance.new("UIAspectRatioConstraint")
+		ar.AspectRatio = S and S.W / S.H or Sheet.FrameW / Sheet.FrameH
+		ar.Parent = img
+	end
 	img.Parent = parent
 	local rec = { Label = img, Fighter = n, Anim = "idle", Kind = kind, Mirrored = mirrored, T0 = os.clock() + n * 0.13 }
 	table.insert(recs, rec)
@@ -2920,8 +2932,7 @@ return FighterArt
 	Draws one fighter as an animated pixel sprite on a billboard at its body, from DuelSheet frames
 	(the user's own drawings, animated by tools/duel_fighters.py).
 	The sprite is snapped to the art-pixel grid so it lines up with the arena's pixels, and its feet sit
-	exactly on the floor row. Each fighter idles in their own stance; walking away from the opponent plays
-	the guarded back-step ("walkback") instead of the forward walk.
+	exactly on the floor row. Fighters face the way they move, and turn to the opponent when they stop.
 
 	local v = FighterView.new(model)
 	v:Update(now, opponentX)   every frame; returns the current state name
@@ -3000,10 +3011,6 @@ function FighterView:Update(now, opponentX)
 	self.Face = Motion.Facing(pos.X, vel.X, opponentX, self.Face)
 	local st = self.State
 	local def = animDef(self.Char, st.Name)
-	-- moving away from the way we face: the guarded back-step (its own cycle, weight kept back)
-	if st.Name == "walk" and (vel.X > 0 and 1 or -1) ~= self.Face then
-		def = animDef(self.Char, "walkback")
-	end
 	local f = FighterView.FrameAt(def, now - st.Since, false)
 	local i = self.Char.Start + f - 1 + (self.Face < 0 and self.Char.Count or 0) -- mirrored copies follow the originals
 	self.Image.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
@@ -3319,9 +3326,9 @@ function MainMenu.Build(router, stage)
 	self.Aura = Kit.aura(show, DuelConfig.Roster[router.Chosen].Accent, 22)
 	for r = 0, 2 do -- pixel ellipse shadow under the feet
 		local w = 0.5 - r * 0.12
-		Kit.make("Frame", { Name = "Shadow" .. r, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.35, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.955 + r * 0.012 - 0.012), Size = UDim2.fromScale(w, 0.014) }, show)
+		Kit.make("Frame", { Name = "Shadow" .. r, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.35, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.962 + r * 0.012 - 0.012), Size = UDim2.fromScale(w, 0.014) }, show)
 	end
-	self.Fighter = FighterArt.Sprite(show, router.Chosen, { Name = "Fighter", Size = UDim2.fromScale(1, 0.98), ZIndex = 3 }, nil, true)
+	self.Fighter = FighterArt.Sprite(show, router.Chosen, { Name = "Fighter", Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(1, 0.98), ZIndex = 3 }, nil, true)
 	local plate = Kit.panel(show, { Name = "Plate", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1.005), Size = UDim2.fromScale(0.8, 0.07), ZIndex = 4 })
 	self.PlateName = Kit.text(plate, { Name = "PlateName", Text = "", ZIndex = 5, Position = UDim2.fromScale(0.05, 0.18), Size = UDim2.fromScale(0.9, 0.64) })
 
@@ -4078,7 +4085,8 @@ s = Motion.State(s, true, 0, 0, 0.5)
 check(s.Name == "land", "touching down = land")
 check(Motion.State(s, true, 0, 0, 0.55).Name == "land", "land holds for LandTime")
 check(Motion.State(s, true, 0, 0, 0.5 + DuelConfig.LandTime + 0.01).Name == "idle", "then idle")
-check(Motion.Facing(0, -5, 4, 1) == 1, "faces the opponent even while stepping back")
+check(Motion.Facing(0, -5, 4, 1) == -1, "moving away from the opponent: faces the way it moves")
+check(Motion.Facing(0, 0, 4, -1) == 1, "standing still: turns to the opponent")
 check(Motion.Facing(0, -5, nil, 1) == -1, "alone: faces the way it moves")
 check(Motion.Facing(0, 0, nil, -1) == -1, "alone and still: keeps facing")
 check(Motion.Grounded(0.05, 0) and not Motion.Grounded(1, 0) and not Motion.Grounded(0, 10), "grounded test")
@@ -4167,7 +4175,8 @@ check(table.find(walkDef.Frames, frameIndex(img) - ch.Start + 1) ~= nil, "moving
 check(FighterView.FrameAt(walkDef, 0, true) == walkDef.Frames[#walkDef.Frames] and FighterView.FrameAt(walkDef, 0, false) == walkDef.Frames[1], "FrameAt can play a cycle in reverse")
 r1.AssemblyLinearVelocity = E.Vector3.new(-12, 0, 0)
 E.__STEP(0.2)
-check(table.find(ch.Anims.walkback.Frames, frameIndex(img) - ch.Start + 1) ~= nil, "stepping away from the opponent: guarded back-step")
+local ib = frameIndex(img)
+check(ib >= ch.Start + ch.Count and table.find(ch.Anims.walk.Frames, ib - ch.Start - ch.Count + 1) ~= nil, "walking left: walks facing left (mirrored walk)")
 r1.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
 r1.CFrame = E.CFrame.new(r1.Position.X, DuelConfig.RootHeight() + 3, 0)
 r1.AssemblyLinearVelocity = E.Vector3.new(0, 20, 0)
