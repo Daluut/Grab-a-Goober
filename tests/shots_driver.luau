@@ -213,7 +213,7 @@ function SHOT(tag, E, player)
 	for _, bb in ipairs(E.workspace:GetDescendants()) do
 		if bb.ClassName == "BillboardGui" and bb.Enabled ~= false and bb.Adornee then
 			local a = bb.Adornee
-			local o = bb.StudsOffsetWorldSpace or Vector3.new()
+			local o = bb.StudsOffsetWorldSpace or E.Vector3.new(0, 0, 0)
 			local x, y, k = project(a.Position.X + o.X, a.Position.Y + o.Y, a.Position.Z + o.Z)
 			local w, h = bb.Size.X.Scale * k + bb.Size.X.Offset, bb.Size.Y.Scale * k + bb.Size.Y.Offset
 			local x0, y0 = x - w / 2, y - h / 2

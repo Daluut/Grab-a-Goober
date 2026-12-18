@@ -89,5 +89,15 @@ scene("knockout", function()
 		E.__STEP(0.1)
 	end
 	E.__STEP(0.6)
+	local inst = MM.Of(p1)
+	local cpu = inst and MM.Cpu(inst)
+	if cpu then
+		Sparring.SetMode(cpu, "stand")
+		cpu:SetAttribute("Percent", 87)
+		local r = cpu.HumanoidRootPart
+		r.CFrame = E.CFrame.new(inst.OriginX + 8, 4.5 + DuelConfig.RootHeight(), 0)
+		r.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
+	end
+	E.__STEP(0.3)
 	shot("30_knockout")
 end)
