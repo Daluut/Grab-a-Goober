@@ -717,8 +717,12 @@ do
 	E.__VIEWPORT(1920, 1080)
 	E.__STEP(0.05)
 end
-check(#ss.Grid:GetChildren() == DuelConfig.RosterSlots and DuelConfig.RosterSlots == 18 and DuelConfig.RosterCols == 6, "6 x 3 roster grid")
+check(#ss.Grid:GetChildren() - 1 == DuelConfig.RosterSlots and DuelConfig.RosterSlots == 18 and DuelConfig.RosterCols == 6, "6 x 3 roster grid")
 check(#DuelConfig.Roster == 17, "17 drawn fighters")
+check(ss.Grid:FindFirstChildOfClass("UIAspectRatioConstraint") and ss.Grid:FindFirstChildOfClass("UIAspectRatioConstraint").AspectRatio == DuelConfig.RosterCols / math.ceil(DuelConfig.RosterSlots / DuelConfig.RosterCols), "roster tiles are square (the grid keeps cols : rows)")
+check(ss.Grid.Tile1.Accent.NameTag.Text == DuelConfig.Roster[1].Name, "each tile names its fighter")
+check(ss.Random and ss.Mastery and ss.Mastery.Level.Text:find("LV", 1, true), "RANDOM tile and the highlighted fighter's mastery under the grid")
+check(ss.Info.FighterTitle.Position.Y.Scale + ss.Info.FighterTitle.Size.Y.Scale <= ss.Info.StyleKey.Position.Y.Scale + 1e-6, "fighter title sits above STYLE / DIFFICULTY")
 check(ss.Grid.Tile18:FindFirstChild("Lock") ~= nil and ss.Grid.Tile17:FindFirstChild("Face") ~= nil, "drawn fighters have faces, the empty slot a lock")
 check(ss.Grid.Tile1.Face.ImageRectSize.X == math.floor((DuelConfig.Art.Showcase > 0 and Sheet.Fighters[1].Show.Head.Size or Sheet.Fighters[1].Head.Size) * 1.15), "roster portraits crop the head (a little wider)")
 check(sel.Cursor == Menu.Chosen and ss.Info.NameClip.FighterName.Text == DuelConfig.Roster[Menu.Chosen].Name, "cursor starts on the chosen fighter")

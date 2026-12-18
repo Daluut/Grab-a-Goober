@@ -81,8 +81,70 @@ def fit(text, w, h):
     return best
 
 
+def wrap_lines(text, f, w):
+    out = []
+    for para in text.split("\n"):
+        line = ""
+        for word in para.split(" "):
+            cand = (line + " " + word).strip()
+            if f.getlength(cand) <= w or not line:
+                line = cand
+            else:
+                out.append(line)
+                line = word
+        out.append(line)
+    return out
+
+
+def fit_wrapped(text, w, h, cap, scaled):
+    """TextWrapped: the biggest size (TextScaled, up to cap) whose wrapped lines fit the box"""
+    size = int(max(4, min(cap, h)))
+    while True:
+        f = font(size)
+        lines = wrap_lines(text, f, w)
+        if not scaled or size <= 4 or len(lines) * size * 1.15 <= h:
+            return size, lines
+        size -= 1
+
+
 def rgba(c, a):
     return (int(c[0]), int(c[1]), int(c[2]), int(a))
+
+
+def seq_at(kps, t):
+    """value of a keypoint sequence [[time, v...], ...] at time t"""
+    if t <= kps[0][0]:
+        return kps[0][1:]
+    for a, b in zip(kps, kps[1:]):
+        if t <= b[0]:
+            k = (t - a[0]) / max(1e-6, b[0] - a[0])
+            return [x + (y - x) * k for x, y in zip(a[1:], b[1:])]
+    return kps[-1][1:]
+
+
+def apply_gradient(layer, g):
+    """a UIGradient: colour multiplied in and transparency faded along its rotation (Offset shifts it)"""
+    import math
+    w, h = layer.size
+    rot = math.radians(g.get("rot", 0))
+    dx, dy = math.cos(rot), math.sin(rot)
+    ox, oy = g.get("off", [0, 0])
+    px = layer.load()
+    # sample the ramp at 64 steps; position along the axis runs 0..1 across the box
+    steps = 64
+    ramp_t = [seq_at(g["t"], i / (steps - 1))[0] if g.get("t") else 0 for i in range(steps)]
+    ramp_c = [seq_at(g["c"], i / (steps - 1)) if g.get("c") else [255, 255, 255] for i in range(steps)]
+    ext = abs(dx) * 0.5 + abs(dy) * 0.5
+    for y in range(h):
+        v = (y + 0.5) / h - 0.5 - oy
+        for x in range(w):
+            u = (x + 0.5) / w - 0.5 - ox
+            t = (u * dx + v * dy) / (2 * ext) + 0.5
+            i = min(steps - 1, max(0, int(t * (steps - 1) + 0.5)))
+            r, gg, b, a = px[x, y]
+            c = ramp_c[i]
+            px[x, y] = (int(r * c[0] / 255), int(gg * c[1] / 255), int(b * c[2] / 255), int(a * (1 - ramp_t[i])))
+    return layer
 
 
 def draw_el(e, assets):
@@ -94,6 +156,9 @@ def draw_el(e, assets):
     if "bg" in e:
         a = int(255 * (1 - e["bgT"]))
         d.rectangle([0, 0, w - 1, h - 1], fill=rgba(e["bg"], a))
+        if "grad" in e:
+            layer = apply_gradient(layer, e["grad"])
+            d = ImageDraw.Draw(layer)
     if "img" in e and e["img"] in assets:
         src = load(assets[e["img"]])
         ox, oy = e["ro"]
@@ -123,9 +188,12 @@ def draw_el(e, assets):
         d.rectangle([0, 0, w - 1, h - 1], outline=rgba(e["stroke"], a), width=sw)
     if "text" in e:
         text = re.sub(r"<[^>]+>", "", e["text"])
-        size = fit(text, w, h) if e.get("scaled") else int(e.get("ts", 14))
+        if e.get("wrap"):
+            size, lines = fit_wrapped(text, w, h, e.get("maxTs", 100) if e.get("scaled") else int(e.get("ts", 14)), e.get("scaled"))
+        else:
+            size = fit(text, w, h) if e.get("scaled") else int(e.get("ts", 14))
+            lines = text.split("\n")
         f = font(size)
-        lines = text.split("\n")
         lh = size * 1.15
         total = lh * len(lines)
         ya = e.get("ya", "Center")

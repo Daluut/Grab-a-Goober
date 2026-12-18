@@ -101,6 +101,27 @@ local function walk(o, rx, ry, rw, rh, map, clip, out)
 				e.bg, e.bgT = col(ch.BackgroundColor3), bt
 			end
 			for _, s in ipairs(ch:GetChildren()) do
+				if s.ClassName == "UIGradient" and s.Enabled ~= false then
+					local g = { rot = s.Rotation or 0 }
+					if s.Transparency and s.Transparency.Keypoints then
+						g.t = {}
+						for _, kp in ipairs(s.Transparency.Keypoints) do
+							table.insert(g.t, { kp.Time, kp.Value })
+						end
+					end
+					if s.Color and s.Color.Keypoints then
+						g.c = {}
+						for _, kp in ipairs(s.Color.Keypoints) do
+							local cc = col(kp.Value)
+							table.insert(g.c, { kp.Time, cc[1], cc[2], cc[3] })
+						end
+					end
+					local off = s.Offset
+					g.off = off and { off.X, off.Y } or { 0, 0 }
+					e.grad = g
+				end
+			end
+			for _, s in ipairs(ch:GetChildren()) do
 				if s.ClassName == "UIStroke" and (s.Enabled ~= false) then
 					e.stroke, e.strokeW, e.strokeT = col(s.Color), (s.Thickness or 1) * (sw / math.max(w, 1e-6)), s.Transparency or 0
 				end
@@ -123,6 +144,12 @@ local function walk(o, rx, ry, rw, rh, map, clip, out)
 					e.tc = col(ch.TextColor3)
 					e.tT = ch.TextTransparency or 0
 					e.scaled = ch.TextScaled and true or false
+					e.wrap = ch.TextWrapped and true or false
+					for _, s2 in ipairs(ch:GetChildren()) do
+						if s2.ClassName == "UITextSizeConstraint" then
+							e.maxTs = (s2.MaxTextSize or 100) * (sh / math.max(h, 1e-6))
+						end
+					end
 					e.ts = (ch.TextSize or 14) * (sh / math.max(h, 1e-6))
 					e.xa = ch.TextXAlignment and tostring(ch.TextXAlignment):match("[%w]+$") or "Center"
 					e.ya = ch.TextYAlignment and tostring(ch.TextYAlignment):match("[%w]+$") or "Center"

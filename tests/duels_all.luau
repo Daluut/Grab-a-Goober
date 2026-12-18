@@ -8938,6 +8938,7 @@ local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local Input = require(script.Parent:WaitForChild("Input"))
+local Progression = require(RS.Duels:WaitForChild("Progression"))
 
 local CharacterSelect = {}
 local C = Kit.C
@@ -8962,7 +8963,7 @@ function CharacterSelect.Build(router, stage)
 	local badge = Kit.make("Frame", { Name = "P1Badge", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.025, 0.2), Size = UDim2.fromScale(0.05, 0.58) }, head)
 	Kit.make("UIStroke", { Color = C.Paper, Thickness = 2 }, badge)
 	Kit.text(badge, { Text = "P1", Position = UDim2.fromScale(0.15, 0.15), Size = UDim2.fromScale(0.7, 0.7) })
-	Kit.text(head, { Name = "Title", Text = "SELECT YOUR FIGHTER", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.095, 0.27), Size = UDim2.fromScale(0.4, 0.44) })
+	self.Title = Kit.text(head, { Name = "Title", Text = "SELECT YOUR FIGHTER", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.095, 0.27), Size = UDim2.fromScale(0.4, 0.44) })
 	self.Mode = Kit.text(head, { Name = "Mode", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.6, 0.32), Size = UDim2.fromScale(0.375, 0.34) })
 
 	-- CENTRE: showcase
@@ -9014,7 +9015,9 @@ function CharacterSelect.Build(router, stage)
 	Kit.make("UIStroke", { Name = "Edge", Color = C.Ink, Thickness = 3 }, show)
 
 	-- LEFT: roster grid
-	local grid = Kit.make("Frame", { Name = "Grid", BackgroundTransparency = 1, Position = UDim2.fromScale(0.025, 0.16), Size = UDim2.fromScale(0.33, 0.66) }, stage)
+	-- square tiles: the grid keeps COLS : ROWS, so every cell is square at any screen shape
+	local grid = Kit.make("Frame", { Name = "Grid", BackgroundTransparency = 1, Position = UDim2.fromScale(0.025, 0.14), Size = UDim2.fromScale(0.335, 0.6) }, stage)
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = COLS / ROWS }, grid)
 	for n = 1, slots do
 		local c, r = (n - 1) % COLS, math.floor((n - 1) / COLS)
 		local tile = Kit.make("ImageButton", {
@@ -9029,9 +9032,10 @@ function CharacterSelect.Build(router, stage)
 		Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(120, 115, 140)) }, tile)
 		local t = { Tile = tile, Edge = edge, Open = Roster[n] ~= nil, Scale = Kit.make("UIScale", { Scale = 1 }, tile) }
 		if t.Open then
-			t.Face = FighterArt.Sprite(tile, n, { Name = "Face", ZIndex = 2, Size = UDim2.fromScale(1, 1), ImageColor3 = Color3.fromRGB(150, 145, 170) }, "face", false)
+			t.Face = FighterArt.Sprite(tile, n, { Name = "Face", ZIndex = 2, Size = UDim2.fromScale(1, 0.84), ImageColor3 = Color3.fromRGB(150, 145, 170) }, "face", false)
 			t.Face.Still = true -- portraits hold one frame: a bobbing crop looks choppy at tile size
-			t.Accent = Kit.make("Frame", { Name = "Accent", BackgroundColor3 = Roster[n].Accent, BorderSizePixel = 0, Position = UDim2.fromScale(0, 0.93), Size = UDim2.fromScale(1, 0.07), ZIndex = 2 }, tile)
+			t.Accent = Kit.make("Frame", { Name = "Accent", BackgroundColor3 = Roster[n].Accent, BorderSizePixel = 0, Position = UDim2.fromScale(0, 0.82), Size = UDim2.fromScale(1, 0.18), ZIndex = 2 }, tile)
+			t.NameTag = Kit.text(t.Accent, { Name = "NameTag", Text = Roster[n].Name, TextColor3 = C.Ink, ZIndex = 3, Position = UDim2.fromScale(0.06, 0.12), Size = UDim2.fromScale(0.88, 0.76) })
 		else
 			tile.BackgroundColor3 = C.Navy
 			Kit.icon(tile, "Lock", C.Plum, { Name = "Lock", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.42, 0.42) })
@@ -9060,7 +9064,24 @@ function CharacterSelect.Build(router, stage)
 	self.Markers = { [1] = function()
 		return self.Cursor
 	end }
-	Kit.text(stage, { Name = "Hint", Text = "ARROWS MOVE   ENTER PICK   ESC BACK", TextColor3 = C.Dim, Position = UDim2.fromScale(0.025, 0.84), Size = UDim2.fromScale(0.33, 0.025) })
+	Kit.text(stage, { Name = "Hint", Text = "ARROWS MOVE   ENTER PICK   R RANDOM   ESC BACK", TextColor3 = C.Dim, Position = UDim2.fromScale(0.025, 0.84), Size = UDim2.fromScale(0.335, 0.025) })
+
+	-- RANDOM: a wide tile under the grid; it lands on a random drawn fighter and picks it
+	local rnd = Kit.make("TextButton", { Name = "Random", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.03, 0.465), Size = UDim2.fromScale(0.325, 0.07) }, stage)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, rnd)
+	Kit.text(rnd, { Name = "Label", Text = "?  RANDOM FIGHTER  ?", Position = UDim2.fromScale(0.05, 0.25), Size = UDim2.fromScale(0.9, 0.5) })
+	rnd.Activated:Connect(function()
+		self:Random()
+	end)
+
+	-- MASTERY of the highlighted fighter (from your saved progress)
+	local mast = Kit.panel(stage, { Name = "Mastery", Position = UDim2.fromScale(0.03, 0.56), Size = UDim2.fromScale(0.325, 0.25) })
+	self.MasteryHead = Kit.text(mast, { Name = "Head", Text = "MASTERY", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.1), Size = UDim2.fromScale(0.88, 0.15) })
+	self.MasteryLevel = Kit.text(mast, { Name = "Level", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.32), Size = UDim2.fromScale(0.4, 0.2) })
+	self.MasteryXp = Kit.text(mast, { Name = "Xp", Text = "", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.5, 0.35), Size = UDim2.fromScale(0.44, 0.14) })
+	local track = Kit.make("Frame", { Name = "Track", BackgroundColor3 = C.Ink, BorderSizePixel = 0, Position = UDim2.fromScale(0.06, 0.58), Size = UDim2.fromScale(0.88, 0.09) }, mast)
+	self.MasteryFill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, BorderSizePixel = 0, Size = UDim2.fromScale(0, 1) }, track)
+	self.MasteryNext = Kit.text(mast, { Name = "Next", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.75), Size = UDim2.fromScale(0.88, 0.12) })
 
 	-- RIGHT: information panel
 	local info = Kit.panel(stage, { Name = "Info", Position = UDim2.fromScale(0.695, 0.15), Size = UDim2.fromScale(0.28, 0.7), ClipsDescendants = true })
@@ -9068,8 +9089,8 @@ function CharacterSelect.Build(router, stage)
 	self.NameClip = nameClip
 	self.Name = Kit.text(nameClip, { Name = "FighterName", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1 / 0.88 * 0.88, 0, 1, 0) })
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, self.Name)
-	self.TitleText = Kit.text(info, { Name = "FighterTitle", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.24), Size = UDim2.fromScale(0.88, 0.06) })
-	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.06, 0.34), Size = UDim2.fromScale(0.88, 0.012) }, info)
+	self.TitleText = Kit.text(info, { Name = "FighterTitle", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.215), Size = UDim2.fromScale(0.88, 0.05) })
+	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.06, 0.372), Size = UDim2.fromScale(0.88, 0.006) }, info)
 	-- STYLE and DIFFICULTY
 	Kit.text(info, { Name = "StyleKey", Text = "STYLE", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.285), Size = UDim2.fromScale(0.4, 0.035) })
 	self.Style = Kit.text(info, { Name = "FighterStyle", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.325), Size = UDim2.fromScale(0.5, 0.038) })
@@ -9082,7 +9103,7 @@ function CharacterSelect.Build(router, stage)
 		Kit.text(info, { Name = "Stat" .. stat, Text = stat:upper(), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, y), Size = UDim2.fromScale(0.36, 0.03) })
 		local pips = {}
 		for k = 1, 5 do
-			pips[k] = Kit.make("Frame", { Name = "Pip" .. stat .. k, BackgroundColor3 = C.Coal, BorderSizePixel = 0, Position = UDim2.fromScale(0.46 + (k - 1) * 0.097, y + 0.004), Size = UDim2.fromScale(0.085, 0.024) }, info)
+			pips[k] = Kit.make("Frame", { Name = "Pip" .. stat .. k, BackgroundColor3 = C.Ink, BorderSizePixel = 0, Position = UDim2.fromScale(0.46 + (k - 1) * 0.097, y + 0.004), Size = UDim2.fromScale(0.085, 0.024) }, info)
 		end
 		self.StatPips[stat] = pips
 	end
@@ -9090,7 +9111,7 @@ function CharacterSelect.Build(router, stage)
 	Kit.make("Frame", { Name = "Rule2", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.06, 0.56), Size = UDim2.fromScale(0.88, 0.006) }, info)
 	Kit.text(info, { Name = "LoreKey", Text = "CHARACTER LORE", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.575), Size = UDim2.fromScale(0.6, 0.035) })
 	self.Bio = Kit.text(info, { Name = "FighterBio", Text = "", TextColor3 = C.Paper, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromScale(0.06, 0.615), Size = UDim2.fromScale(0.88, 0.17) })
-	Kit.make("UITextSizeConstraint", { MaxTextSize = 13 }, self.Bio)
+	Kit.make("UITextSizeConstraint", { MaxTextSize = 15 }, self.Bio)
 	self.InfoEdge = Kit.make("Frame", { Name = "AccentEdge", BackgroundColor3 = C.Red, BorderSizePixel = 0, Size = UDim2.fromScale(0.018, 1) }, info)
 	-- ABILITIES: two abilities and the ultimate, with the player's keys; the showcase previews each in turn
 	Kit.make("Frame", { Name = "Rule3", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.06, 0.795), Size = UDim2.fromScale(0.88, 0.006) }, info)
@@ -9163,6 +9184,7 @@ function CharacterSelect.Build(router, stage)
 			o.BackgroundColor3 = accent
 		end
 		self.BigName.Text = r and r.Name or "???"
+		self:ShowMastery(r)
 		-- info panel
 		self.Name.Text = r and r.Name or "???"
 		self.Name.TextColor3 = accent
@@ -9174,7 +9196,7 @@ function CharacterSelect.Build(router, stage)
 		for stat, pips in pairs(self.StatPips) do
 			local v = r and r.Stats[stat] or 0
 			for k, pip in ipairs(pips) do
-				pip.BackgroundColor3 = k <= v and accent or C.Coal
+				pip.BackgroundColor3 = k <= v and accent or C.Ink
 			end
 		end
 		local ICONS = { Dash = "Dash", Wave = "Wave", Rise = "Rise" }
@@ -9228,7 +9250,7 @@ function CharacterSelect.Build(router, stage)
 			end
 			Kit.anim(0.2, function(t) -- name wipes in, panel lines nudge
 				self.NameClip.Size = UDim2.fromScale(0.88 * t, 0.14)
-				self.TitleText.Position = UDim2.fromScale(0.06 + 0.04 * (1 - t), 0.24)
+				self.TitleText.Position = UDim2.fromScale(0.06 + 0.04 * (1 - t), 0.215)
 			end)
 		end
 	end
@@ -9324,6 +9346,38 @@ function CharacterSelect.Build(router, stage)
 		end)
 	end
 
+	function self:ShowMastery(r)
+		local data = require(script.Parent:WaitForChild("ProgressScreen")).Data -- the saved progress, once it arrives
+		local xp = r and data and data.Mastery and data.Mastery[r.Name] or 0
+		local lv, into, need = Progression.MasteryOf(xp)
+		self.MasteryHead.Text = r and (r.Name .. " MASTERY") or "MASTERY"
+		self.MasteryLevel.Text = "LV " .. lv
+		self.MasteryXp.Text = need > 0 and (into .. " / " .. need .. " XP") or "MAX"
+		self.MasteryFill.Size = UDim2.fromScale(need > 0 and math.clamp(into / need, 0, 1) or 1, 1)
+		self.MasteryFill.BackgroundColor3 = r and r.Accent or C.Dim
+		local M = DuelConfig.Progression.Mastery
+		local nextReward
+		for l = lv + 1, M.Max do
+			if M.Coins[l] then
+				nextReward = "LV " .. l .. ": +" .. M.Coins[l] .. " COINS"
+				break
+			end
+		end
+		if not nextReward and lv < M.Max then
+			nextReward = "LV " .. M.Max .. ": MASTER TITLE"
+		end
+		self.MasteryNext.Text = not r and "" or (nextReward and ("NEXT  " .. nextReward) or "FULLY MASTERED")
+	end
+
+	-- RANDOM: a random drawn fighter (never the locked slots), then the normal confirm
+	function self:Random()
+		if router.Current ~= "Select" or self.Locked then
+			return
+		end
+		self:SetCursor(math.random(1, #Roster))
+		self:Confirm()
+	end
+
 	function self:Back()
 		if self.Locked then
 			return
@@ -9338,6 +9392,7 @@ function CharacterSelect.Build(router, stage)
 
 	function self:OnShow(intent)
 		self.Intent = intent or "choose"
+		self.Title.Text = self.Intent == "choose" and "CHARACTERS" or "SELECT YOUR FIGHTER"
 		local lvl = string.upper(router.CpuLevel or "Normal")
 		self.Mode.Text = ({ fight = "MODE: ONLINE DUEL", train = "TRAINING: PICK YOUR FIGHTER", choose = "CHOOSE YOUR MAIN",
 			cpu = "VS CPU " .. lvl .. ": PICK YOUR FIGHTER", arcade = "ARCADE: PICK YOUR FIGHTER",
@@ -9371,6 +9426,8 @@ function CharacterSelect.Build(router, stage)
 			self:Confirm()
 		elseif k == K.Escape or k == K.Backspace or k == K.ButtonB then
 			self:Back()
+		elseif k == K.R or k == K.ButtonY then
+			self:Random()
 		end
 	end
 
@@ -17353,8 +17410,12 @@ do
 	E.__VIEWPORT(1920, 1080)
 	E.__STEP(0.05)
 end
-check(#ss.Grid:GetChildren() == DuelConfig.RosterSlots and DuelConfig.RosterSlots == 18 and DuelConfig.RosterCols == 6, "6 x 3 roster grid")
+check(#ss.Grid:GetChildren() - 1 == DuelConfig.RosterSlots and DuelConfig.RosterSlots == 18 and DuelConfig.RosterCols == 6, "6 x 3 roster grid")
 check(#DuelConfig.Roster == 17, "17 drawn fighters")
+check(ss.Grid:FindFirstChildOfClass("UIAspectRatioConstraint") and ss.Grid:FindFirstChildOfClass("UIAspectRatioConstraint").AspectRatio == DuelConfig.RosterCols / math.ceil(DuelConfig.RosterSlots / DuelConfig.RosterCols), "roster tiles are square (the grid keeps cols : rows)")
+check(ss.Grid.Tile1.Accent.NameTag.Text == DuelConfig.Roster[1].Name, "each tile names its fighter")
+check(ss.Random and ss.Mastery and ss.Mastery.Level.Text:find("LV", 1, true), "RANDOM tile and the highlighted fighter's mastery under the grid")
+check(ss.Info.FighterTitle.Position.Y.Scale + ss.Info.FighterTitle.Size.Y.Scale <= ss.Info.StyleKey.Position.Y.Scale + 1e-6, "fighter title sits above STYLE / DIFFICULTY")
 check(ss.Grid.Tile18:FindFirstChild("Lock") ~= nil and ss.Grid.Tile17:FindFirstChild("Face") ~= nil, "drawn fighters have faces, the empty slot a lock")
 check(ss.Grid.Tile1.Face.ImageRectSize.X == math.floor((DuelConfig.Art.Showcase > 0 and Sheet.Fighters[1].Show.Head.Size or Sheet.Fighters[1].Head.Size) * 1.15), "roster portraits crop the head (a little wider)")
 check(sel.Cursor == Menu.Chosen and ss.Info.NameClip.FighterName.Text == DuelConfig.Roster[Menu.Chosen].Name, "cursor starts on the chosen fighter")
