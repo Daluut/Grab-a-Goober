@@ -4,7 +4,7 @@
 	layers behind the fighters - sky, middle, platform - each sized so one art pixel is exactly as big on
 	screen as one fighter pixel. Then animates it, always in whole art pixels so nothing smears: drifting
 	clouds and fog strips, plus the map's Effects (Stars, Glow, Petals, Embers, Rain, Snow, Fireflies,
-	Sparks, Grid). Until a map's Atlas id is uploaded, flat bands from its Palette stand in so it stays playable.
+	Sparks, Grid). Until a map's Atlas id is uploaded, its Scenery shapes (Duels.Scenery) stand in so it stays playable.
 
 	ArenaView.Build(mapId)   (re)builds; with no id it keeps the current map. Destroys the old map and its
 	                         connection first. Called again when the window changes shape or the match's map changes.
@@ -99,6 +99,7 @@ local function layer(name, w, h, left, top, z, view)
 end
 
 local Maps = require(RS:WaitForChild("Duels"):WaitForChild("Maps"))
+local Scenery = require(RS.Duels:WaitForChild("Scenery"))
 local Knockout = require(RS.Duels:WaitForChild("Knockout"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local currentId = Maps.Default
@@ -230,21 +231,11 @@ function ArenaView.Build(mapId, rules)
 			warned[map.Id] = true
 			warn(("[Duels] %s has no atlas yet (Maps/%s.lua Art.Atlas = 0): drawing its palette instead."):format(map.Name, map.Id))
 		end
-		local bands = pal.Sky
-		local bh = math.ceil(art.Sky[4] / #bands)
-		for i, c in ipairs(bands) do
-			frame(sky, 0, (i - 1) * bh, W, bh, col(c), 0, 1)
+		-- the map's Scenery shapes (mountains, a skyline, trees...) stand in for the picture
+		local target = { Sky = sky, Mid = mid, Floor = floor }
+		for _, r in ipairs(Scenery.Rects(map, 1)) do
+			frame(target[r.Layer], r.X, r.Y, r.W, r.H, col(r.Color), r.T, r.Z)
 		end
-		-- a silhouette strip for the middle layer so the stage has some depth
-		frame(mid, 0, MH - 40, W, 40, col(pal.Mid), 0, 1)
-		for x = 0, W - 1, 48 do
-			local h = 20 + ((x * 37) % 41)
-			frame(mid, x, MH - 40 - h, 24 + (x % 3) * 6, h, col(pal.Mid), 0, 1)
-		end
-		local fl = pal.Floor
-		frame(floor, 0, 0, W, 16, col(fl[1]), 0, 1)
-		frame(floor, 0, 16, W, 4, col(fl[2]), 0, 1)
-		frame(floor, 0, 20, W, art.Floor[4] - 20, col(fl[3]), 0, 1)
 	end
 
 	-- effects: each kind makes its pixels and returns a step function

@@ -2823,6 +2823,12 @@ return {
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 16, Platforms = {} }, -- platforms { X, Y, W } (Duels.Knockout)
+	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
+		{ Kind = "Panels", Layer = "Sky", Every = 96, W = 10, Color = { 38, 18, 16 } },
+		{ Kind = "Band", Layer = "Sky", Y = 18, H = 8, Color = { 32, 16, 14 } },
+		{ Kind = "Blocks", Layer = "Sky", Min = 70, Max = 150, MinW = 10, MaxW = 16, Gap = { 40, 80 }, Color = { 42, 20, 18 }, Seed = 6, Z = 1 },
+		{ Kind = "Blocks", Layer = "Mid", Min = 40, Max = 72, MinW = 50, MaxW = 80, Gap = { 40, 70 }, Color = { 52, 26, 22 }, Windows = { { 255, 150, 50 }, { 255, 204, 96 } }, Lit = 0.6, Seed = 2 },
+	},
 	Effects = {
 		{ Kind = "Sparks", Count = 20 },
 	},
@@ -2901,6 +2907,14 @@ return {
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 15, Platforms = { { X = -6, Y = 5, W = 8 }, { X = 9, Y = 7.5, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
+	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
+		{ Kind = "Disc", Layer = "Sky", X = 390, Y = 150, R = 20, Color = { 255, 238, 214 }, Halo = { 250, 200, 170 } },
+		{ Kind = "Clouds", Layer = "Sky", Base = 118, Count = 5, R = 14, Color = { 246, 226, 214 }, T = 0.4 },
+		{ Kind = "Ridge", Layer = "Sky", Height = 112, Freq = 0.018, Seed = 2, Color = { 104, 112, 156 }, Cap = { 232, 230, 242 } },
+		{ Kind = "Ridge", Layer = "Sky", Height = 70, Freq = 0.03, Seed = 7, Color = { 76, 84, 124 }, Cap = { 196, 200, 222 }, Z = 2 },
+		{ Kind = "Ridge", Layer = "Mid", Height = 46, Freq = 0.025, Seed = 4, Color = { 52, 60, 90 } },
+		{ Kind = "Trees", Layer = "Mid", Base = 188, Every = 34, H = 56, Color = { 34, 42, 64 }, Seed = 3 },
+	},
 	Effects = {
 		{ Kind = "Snow", Count = 40 },
 	},
@@ -2938,6 +2952,11 @@ return {
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 12, Platforms = { { X = -9, Y = 5, W = 5 }, { X = 0, Y = 5, W = 5 }, { X = 9, Y = 5, W = 5 } } }, -- platforms { X, Y, W } (Duels.Knockout)
+	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
+		{ Kind = "Disc", Layer = "Sky", X = 120, Y = 60, R = 14, Color = { 222, 228, 255 }, Halo = { 110, 100, 190 } },
+		{ Kind = "Blocks", Layer = "Sky", Min = 50, Max = 130, MinW = 16, MaxW = 34, Gap = { 0, 4 }, Color = { 32, 34, 74 }, Windows = { { 92, 232, 246 }, { 246, 120, 200 }, { 246, 210, 120 } }, Lit = 0.18, Seed = 11, Z = 1 },
+		{ Kind = "Blocks", Layer = "Mid", Min = 30, Max = 100, MinW = 26, MaxW = 60, Gap = { 6, 20 }, Color = { 20, 22, 48 }, Windows = { { 92, 232, 246 }, { 246, 120, 200 } }, Lit = 0.12, Seed = 4 },
+	},
 	Effects = {
 		{ Kind = "Rain", Count = 60 },
 	},
@@ -2975,6 +2994,13 @@ return {
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 14, Platforms = { { X = -7, Y = 4.5, W = 6 }, { X = 7, Y = 4.5, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
+	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
+		{ Kind = "Disc", Layer = "Sky", X = 440, Y = 52, R = 26, Color = { 200, 232, 150 }, T = 0.45, Halo = { 150, 200, 110 } },
+		{ Kind = "Ridge", Layer = "Sky", Height = 92, Freq = 0.05, Seed = 3, Color = { 26, 58, 40 } },
+		{ Kind = "Trees", Layer = "Sky", Every = 22, H = 72, Color = { 20, 46, 32 }, Seed = 2, Z = 2 },
+		{ Kind = "Trees", Layer = "Mid", Every = 110, H = 120, Shape = "Round", Color = { 16, 34, 24 }, Trunk = { 44, 32, 24 }, Seed = 8 },
+		{ Kind = "Band", Layer = "Mid", Y = 178, H = 14, Color = { 24, 46, 30 } },
+	},
 	Effects = {
 		{ Kind = "Fireflies", Count = 16 },
 	},
@@ -3012,6 +3038,12 @@ return {
 	Music = 0,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
+		{ Kind = "Panels", Layer = "Sky", Every = 72, W = 8, Color = { 30, 32, 46 } },
+		{ Kind = "Band", Layer = "Sky", Y = 120, H = 4, Color = { 50, 52, 74 } },
+		{ Kind = "Band", Layer = "Mid", Y = 150, H = 42, Color = { 40, 42, 60 } },
+		{ Kind = "Band", Layer = "Mid", Y = 150, H = 2, Color = { 92, 232, 246 }, T = 0.5 },
+	},
 	Effects = {
 		{ Kind = "Grid", Every = 20 }, -- distance markers every 20 arena pixels (2 studs)
 	},
@@ -3049,6 +3081,14 @@ return {
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 14, Platforms = { { X = -8, Y = 6, W = 6 }, { X = 8, Y = 6, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
+	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
+		{ Kind = "Disc", Layer = "Sky", X = 470, Y = 60, R = 22, Color = { 255, 250, 232 }, Halo = { 250, 240, 200 } },
+		{ Kind = "Clouds", Layer = "Sky", Base = 150, Count = 4, R = 12, Color = { 255, 255, 255 }, T = 0.3, Seed = 12 },
+		{ Kind = "Clouds", Layer = "Sky", Base = 172, Count = 10, R = 24, Color = { 222, 230, 248 }, Seed = 4, Z = 2 },
+		{ Kind = "Blocks", Layer = "Mid", Min = 60, Max = 140, MinW = 18, MaxW = 28, Gap = { 50, 110 }, Color = { 168, 174, 200 }, Windows = { { 90, 100, 132 } }, Lit = 0.3, Flags = { 246, 196, 72 }, Seed = 7 },
+		{ Kind = "Band", Layer = "Mid", Y = 172, H = 20, Color = { 150, 156, 182 } },
+		{ Kind = "Blocks", Layer = "Mid", Base = 172, Min = 6, Max = 6, MinW = 8, MaxW = 8, Gap = { 6, 6 }, Color = { 150, 156, 182 }, Seed = 1 },
+	},
 	Effects = {
 		{ Kind = "Petals", Tree = { 288, 10, 280 }, Count = 10, Colours = { { 255, 255, 255 }, { 246, 220, 140 } } },
 	},
@@ -3086,6 +3126,14 @@ return {
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 13, Platforms = { { X = 0, Y = 5, W = 10 } } }, -- platforms { X, Y, W } (Duels.Knockout)
+	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
+		{ Kind = "Disc", Layer = "Sky", X = 288, Y = 150, R = 36, Color = { 255, 226, 140 }, Halo = { 250, 170, 90 } },
+		{ Kind = "Ridge", Layer = "Sky", Height = 62, Freq = 0.02, Seed = 5, Color = { 122, 58, 66 } },
+		{ Kind = "Ridge", Layer = "Sky", Height = 36, Freq = 0.035, Seed = 9, Color = { 92, 42, 52 }, Z = 2 },
+		{ Kind = "Trees", Layer = "Mid", Every = 90, H = 60, Shape = "Round", Color = { 62, 30, 34 }, Seed = 3 },
+		{ Kind = "Pagoda", Layer = "Mid", X = 96, W = 84, Tiers = 4, Color = { 72, 34, 36 }, Roof = { 48, 22, 26 }, Window = { 246, 196, 72 } },
+		{ Kind = "Gate", Layer = "Mid", X = 430, W = 110, H = 118, Color = { 112, 40, 36 }, Roof = { 60, 26, 26 } },
+	},
 	Effects = {
 		{ Kind = "Embers", Count = 10 },
 	},
@@ -3123,6 +3171,12 @@ return {
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 12, Platforms = { { X = -7, Y = 4, W = 5 }, { X = 7, Y = 4, W = 5 }, { X = -3, Y = 8.5, W = 4 }, { X = 3, Y = 8.5, W = 4 } } }, -- platforms { X, Y, W } (Duels.Knockout)
+	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
+		{ Kind = "Ridge", Layer = "Sky", Height = 50, Freq = 0.04, Seed = 6, Color = { 46, 26, 40 } },
+		{ Kind = "Ridge", Layer = "Sky", Down = true, Height = 70, Freq = 0.07, Seed = 2, Color = { 20, 12, 20 }, Z = 2 },
+		{ Kind = "Panels", Layer = "Mid", Every = 144, W = 14, Color = { 48, 28, 38 } },
+		{ Kind = "Lanterns", Layer = "Mid", At = { { 100, 60 }, { 200, 50 }, { 288, 44 }, { 376, 50 }, { 476, 60 } }, Color = { 170, 70, 50 }, Rope = { 60, 34, 30 } },
+	},
 	Effects = {
 		{ Kind = "Glow", Size = 6, Strength = 0.8, At = { { 100, 60 }, { 200, 50 }, { 288, 44 }, { 376, 50 }, { 476, 60 } } },
 	},
@@ -3141,6 +3195,7 @@ return {
 	  Duel = { HalfWidth, FloorY, Spawns, Platforms = {} }   (Ranked duels are flat with walls)
 	  Knockout = { HalfWidth, Platforms = { { X, Y, W } } }   the KNOCKOUT stage: a floor HalfWidth each side of the
 	             centre with open edges, and thin platforms you can jump up through and drop down through
+	  Scenery = { shapes }   what is drawn while Atlas = 0 (Duels.Scenery: Disc, Ridge, Blocks, Trees, Gate, Pagoda...)
 	  Effects = { { Kind = "Petals" | "Embers" | "Glow" | "Rain" | "Snow" | "Fireflies" | "Sparks" | "Stars", ... } }
 	  Hazards = {}   (off by default; Phase 7)
 	The server builds collision from Duel; the client draws from Art / Palette / Effects.
@@ -3581,6 +3636,249 @@ function Progression.Clean(t)
 end
 
 return Progression
+]==],
+["Scenery"] = [==[--[[
+	SCENERY  (ReplicatedStorage.Duels.Scenery)   a stage drawn from shapes, for maps whose atlas is not uploaded
+	Each map's Scenery list (Maps/<Id>.lua) names shapes; this module turns them into flat rectangles in art
+	pixels, so the stage looks like a place (mountains, a city, a forest, a gate...) instead of colour bands.
+	It makes no instances: ArenaView draws the rectangles at full detail behind the fighters, MapSelect draws
+	the same rectangles coarser for its previews. The same map always gives the same picture (no randomness).
+
+	Scenery.Rects(map, detail) -> { { Layer = "Sky" | "Mid" | "Floor", X, Y, W, H, Color = {r, g, b}, T, Z }, ... }
+	  detail 1 = every pixel column (the arena); 2, 3... = coarser (previews). Z: 0 sky, 1 far, 2 near.
+	Rows: Sky rows run from the top of the sky image (the horizon, where the floor starts, is Art.SkyTop);
+	Mid rows from the top of the middle layer (its bottom row, Art.Mid[4], is the floor line).
+
+	Shapes (every field but Kind has a default):
+	  Disc     { Layer, X, Y, R, Color, Halo }                 a sun or moon (Halo: a soft ring around it)
+	  Ridge    { Layer, Base, Height, Freq, Seed, Color, Cap, Down }   mountains / hills / tree lines; Cap tints
+	           the peaks (snow); Down hangs it from the top (stalactites)
+	  Blocks   { Layer, Base, Min, Max, MinW, MaxW, Gap, Color, Windows, Lit, Seed, Flags }   buildings, towers;
+	           Windows = { colours } lights a share (Lit) of them; Flags = colour puts a pennant on each roof
+	  Trees    { Layer, Base, Every, H, Color, Shape = "Pine" | "Round", Trunk, Seed }
+	  Gate     { Layer, X, Base, W, H, Color, Roof }           two posts and two beams
+	  Pagoda   { Layer, X, Base, W, Tiers, Color, Roof, Window }
+	  Clouds   { Layer, Base, Count, R, Color, T, Seed }
+	  Band     { Layer, Y, H, Color, T }                       a plain strip (haze, a wall, a rope)
+	  Panels   { Layer, Every, W, Color, T }                   upright beams across the whole layer
+	  Lanterns { Layer, At = { { x, y } }, Color, Rope }       hanging lanterns on strings from the top
+]]
+local Scenery = {}
+
+local function lerp(a, b, t)
+	return { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t }
+end
+Scenery.Lerp = lerp
+
+-- smooth, repeatable bumps in -1..1
+local function wave(x, freq, seed)
+	return (math.sin(x * freq + seed) + 0.5 * math.sin(x * freq * 2.3 + seed * 1.7) + 0.25 * math.sin(x * freq * 5.1 + seed * 0.3)) / 1.75
+end
+
+-- a tiny repeatable random stream (no Random object: shared code, same picture everywhere)
+local function stream(seed)
+	local s = (seed or 1) * 7919 % 2147483647
+	if s == 0 then
+		s = 1
+	end
+	return function(a, b)
+		s = s * 16807 % 2147483647
+		local u = s / 2147483647
+		return a + (b - a) * u
+	end
+end
+
+function Scenery.Rects(map, detail)
+	detail = math.max(1, math.floor(detail or 1))
+	local out = {}
+	local art, pal = map.Art, map.Palette
+	local W, SH, MH, FH = art.Sky[3], art.Sky[4], art.Mid[4], art.Floor[4]
+	local horizon = art.SkyTop
+	local size = { Sky = { W, SH }, Mid = { art.Mid[3], MH }, Floor = { art.Floor[3], FH } }
+	local function rect(layer, x, y, w, h, c, t, z)
+		local sz = size[layer]
+		if not (sz and w > 0 and h > 0) then
+			return
+		end
+		local X, Y = math.floor(x), math.floor(y)
+		local Wd, Hd = math.max(1, math.floor(w + 0.5)), math.max(1, math.floor(h + 0.5))
+		-- pieces wholly off their layer are dropped (the canvas clips the ones that hang over an edge)
+		if X < sz[1] and Y < sz[2] and X + Wd > 0 and Y + Hd > 0 then
+			table.insert(out, { Layer = layer, X = X, Y = Y, W = Wd, H = Hd, Color = c, T = t or 0, Z = z or 2 })
+		end
+	end
+
+	-- the sky: a smooth gradient through the palette down to the horizon, then the last colour below it
+	local sky = pal.Sky
+	local step = 4 * detail
+	for y = 0, horizon - 1, step do
+		local f = (y / horizon) * (#sky - 2)
+		local i = math.min(math.floor(f) + 1, #sky - 2)
+		rect("Sky", 0, y, W, math.min(step, horizon - y), lerp(sky[i], sky[i + 1], f - (i - 1)), 0, 0)
+	end
+	rect("Sky", 0, horizon, W, SH - horizon, sky[#sky], 0, 0)
+
+	for _, e in ipairs(map.Scenery or {}) do
+		local L = e.Layer or "Mid"
+		local base = e.Base or (L == "Sky" and horizon or MH)
+		local c = e.Color or pal.Mid
+		local kind = e.Kind
+		if kind == "Disc" then
+			local x, y, r = e.X or W / 2, e.Y or horizon - 60, e.R or 20
+			if e.Halo then
+				local hr = r * 1.5
+				for dy = -hr, hr, 2 * detail do
+					local half = math.sqrt(math.max(hr * hr - dy * dy, 0))
+					rect(L, x - half, y + dy, half * 2, 2 * detail, e.Halo, 0.82, 1)
+				end
+			end
+			for dy = -r, r, detail do
+				local half = math.floor(math.sqrt(math.max(r * r - dy * dy, 0)))
+				rect(L, x - half, y + dy, half * 2, detail, c, e.T or 0, 1)
+			end
+		elseif kind == "Ridge" then
+			local H, freq, seed = e.Height or 40, e.Freq or 0.02, e.Seed or 1
+			local col = 3 * detail
+			local runX, runH = 0, nil
+			local function flush(x)
+				if runH and runH > 0 then
+					if e.Down then
+						rect(L, runX, 0, x - runX, runH, c, e.T or 0, e.Z or 1)
+					else
+						rect(L, runX, base - runH, x - runX, runH, c, e.T or 0, e.Z or 1)
+						if e.Cap and runH > H * 0.78 then
+							rect(L, runX, base - runH, x - runX, math.max(2, (runH - H * 0.78) * 0.8), e.Cap, 0, e.Z or 1)
+						end
+					end
+				end
+			end
+			for x = 0, W, col do
+				local h = math.floor(H * (0.55 + 0.45 * wave(x, freq, seed)) / detail + 0.5) * detail
+				if h ~= runH then
+					flush(x)
+					runX, runH = x, h
+				end
+			end
+			flush(W)
+		elseif kind == "Blocks" then
+			local rnd = stream(e.Seed or 3)
+			local x = rnd(-10, 0)
+			while x < W do
+				local w = math.floor(rnd(e.MinW or 18, e.MaxW or 40))
+				local h = math.floor(rnd(e.Min or 30, e.Max or 90))
+				rect(L, x, base - h, w, h, c, e.T or 0, e.Z or 2)
+				if e.Flags then
+					rect(L, x + w / 2, base - h - 12, 1, 12, c, 0, e.Z or 2)
+					rect(L, x + w / 2 + 1, base - h - 12, 6, 4, e.Flags, 0, e.Z or 2)
+				end
+				if e.Windows and detail <= 2 then
+					for wy = base - h + 5, base - 8, 7 do
+						for wx = x + 4, x + w - 6, 6 do
+							if rnd(0, 1) < (e.Lit or 0.25) then
+								local wc = e.Windows[math.floor(rnd(1, #e.Windows + 0.999))]
+								rect(L, wx, wy, 2, 3, wc, 0, e.Z or 2)
+							end
+						end
+					end
+				end
+				x += w + math.floor(rnd(e.Gap and e.Gap[1] or 2, e.Gap and e.Gap[2] or 10))
+			end
+		elseif kind == "Trees" then
+			local rnd = stream(e.Seed or 5)
+			local every, H = e.Every or 40, e.H or 50
+			local x = rnd(0, every)
+			while x < W + every do
+				local h = H * rnd(0.7, 1.15)
+				local trunk = e.Trunk or c
+				local th = (e.Shape == "Round") and h * 0.45 or h * 0.22
+				rect(L, x - 1, base - th, 3, th, trunk, 0, e.Z or 2)
+				if (e.Shape or "Pine") == "Pine" then
+					for r = 0, h * 0.82, 2 * detail do
+						local wdt = (1 - r / (h * 0.82)) * h * 0.42 + 2
+						rect(L, x - wdt / 2, base - h * 0.18 - r - 2 * detail, wdt, 2 * detail, c, 0, e.Z or 2)
+					end
+				else
+					local r = h * 0.34
+					local cy = base - h + r
+					for dy = -r, r, detail do
+						local half = math.sqrt(math.max(r * r - dy * dy, 0))
+						rect(L, x - half, cy + dy, half * 2, detail, c, 0, e.Z or 2)
+					end
+				end
+				x += every * rnd(0.7, 1.3)
+			end
+		elseif kind == "Gate" then
+			local x, w, h = e.X or W / 2, e.W or 80, e.H or 90
+			local roof = e.Roof or c
+			rect(L, x - w / 2, base - h, 6, h, c, 0, e.Z or 2)
+			rect(L, x + w / 2 - 6, base - h, 6, h, c, 0, e.Z or 2)
+			rect(L, x - w / 2 - 12, base - h - 6, w + 24, 6, roof, 0, e.Z or 2)
+			rect(L, x - w / 2 - 6, base - h - 9, w + 12, 3, roof, 0, e.Z or 2)
+			rect(L, x - w / 2 - 2, base - h + 12, w + 4, 4, c, 0, e.Z or 2)
+		elseif kind == "Pagoda" then
+			local x, w, tiers = e.X or W / 2, e.W or 70, e.Tiers or 3
+			local roof = e.Roof or c
+			local y = base
+			for i = 1, tiers do
+				local bw = w * (1 - (i - 1) * 0.22)
+				local bh = 18 - i * 2
+				rect(L, x - bw / 2 + 6, y - bh, bw - 12, bh, c, 0, e.Z or 2)
+				if e.Window and detail <= 2 then
+					rect(L, x - 3, y - bh + 4, 6, bh - 8, e.Window, 0, e.Z or 2)
+				end
+				rect(L, x - bw / 2 - 4, y - bh - 4, bw + 8, 4, roof, 0, e.Z or 2)
+				rect(L, x - bw / 2 - 8, y - bh - 2, 4, 2, roof, 0, e.Z or 2)
+				rect(L, x + bw / 2 + 4, y - bh - 2, 4, 2, roof, 0, e.Z or 2)
+				y -= bh + 4
+			end
+			rect(L, x - 1, y - 14, 2, 14, roof, 0, e.Z or 2)
+		elseif kind == "Clouds" then
+			local rnd = stream(e.Seed or 9)
+			for _ = 1, e.Count or 6 do
+				local cx, r = rnd(0, W), (e.R or 16) * rnd(0.7, 1.3)
+				for k = -1, 1 do
+					local rr = r * (k == 0 and 1 or 0.7)
+					local ox = cx + k * r * 0.9
+					for dy = -rr, 0, detail do
+						local half = math.sqrt(math.max(rr * rr - dy * dy, 0))
+						rect(L, ox - half, base + dy, half * 2, detail, c, e.T or 0, e.Z or 1)
+					end
+				end
+			end
+		elseif kind == "Band" then
+			rect(L, 0, e.Y or base - 4, W, e.H or 4, c, e.T or 0, e.Z or 2)
+		elseif kind == "Lanterns" then
+			for _, at in ipairs(e.At or {}) do
+				local x, y = at[1], at[2]
+				rect(L, x, 0, 1, y - 5, e.Rope or c, 0, e.Z or 2)
+				rect(L, x - 4, y - 6, 9, 2, e.Rope or c, 0, e.Z or 2)
+				rect(L, x - 3, y - 4, 7, 9, c, 0, e.Z or 2)
+				rect(L, x - 4, y + 5, 9, 2, e.Rope or c, 0, e.Z or 2)
+			end
+		elseif kind == "Panels" then
+			local every, w = e.Every or 64, e.W or 6
+			for x = every / 2, W, every do
+				rect(L, x - w / 2, 0, w, L == "Sky" and SH or MH, c, e.T or 0, e.Z or 1)
+			end
+		end
+	end
+
+	-- the floor: a lit top row, tile seams, the edge colour, then a darker underside
+	local fl = pal.Floor
+	rect("Floor", 0, 0, W, 16, fl[1], 0, 1)
+	rect("Floor", 0, 0, W, 2, lerp(fl[1], { 255, 255, 255 }, 0.18), 0, 2)
+	for x = 12, W - 1, 24 * detail do
+		rect("Floor", x, 3, 1, 12, lerp(fl[1], fl[3], 0.5), 0, 2)
+	end
+	rect("Floor", 0, 16, W, 4, fl[2], 0, 1)
+	rect("Floor", 0, 20, W, FH - 20, fl[3], 0, 1)
+	for x = 0, W - 1, 48 * detail do
+		rect("Floor", x, 28, 24, 2, lerp(fl[3], { 0, 0, 0 }, 0.25), 0, 2)
+	end
+	return out
+end
+
+return Scenery
 ]==],
 ["SpriteSet"] = [==[--[[
 	SPRITE SET  (ReplicatedStorage.Duels.SpriteSet)   one way to get a fighter's frames, old or new art
@@ -8344,7 +8642,7 @@ DUEL_CLIENT = {
 	layers behind the fighters - sky, middle, platform - each sized so one art pixel is exactly as big on
 	screen as one fighter pixel. Then animates it, always in whole art pixels so nothing smears: drifting
 	clouds and fog strips, plus the map's Effects (Stars, Glow, Petals, Embers, Rain, Snow, Fireflies,
-	Sparks, Grid). Until a map's Atlas id is uploaded, flat bands from its Palette stand in so it stays playable.
+	Sparks, Grid). Until a map's Atlas id is uploaded, its Scenery shapes (Duels.Scenery) stand in so it stays playable.
 
 	ArenaView.Build(mapId)   (re)builds; with no id it keeps the current map. Destroys the old map and its
 	                         connection first. Called again when the window changes shape or the match's map changes.
@@ -8439,6 +8737,7 @@ local function layer(name, w, h, left, top, z, view)
 end
 
 local Maps = require(RS:WaitForChild("Duels"):WaitForChild("Maps"))
+local Scenery = require(RS.Duels:WaitForChild("Scenery"))
 local Knockout = require(RS.Duels:WaitForChild("Knockout"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local currentId = Maps.Default
@@ -8570,21 +8869,11 @@ function ArenaView.Build(mapId, rules)
 			warned[map.Id] = true
 			warn(("[Duels] %s has no atlas yet (Maps/%s.lua Art.Atlas = 0): drawing its palette instead."):format(map.Name, map.Id))
 		end
-		local bands = pal.Sky
-		local bh = math.ceil(art.Sky[4] / #bands)
-		for i, c in ipairs(bands) do
-			frame(sky, 0, (i - 1) * bh, W, bh, col(c), 0, 1)
+		-- the map's Scenery shapes (mountains, a skyline, trees...) stand in for the picture
+		local target = { Sky = sky, Mid = mid, Floor = floor }
+		for _, r in ipairs(Scenery.Rects(map, 1)) do
+			frame(target[r.Layer], r.X, r.Y, r.W, r.H, col(r.Color), r.T, r.Z)
 		end
-		-- a silhouette strip for the middle layer so the stage has some depth
-		frame(mid, 0, MH - 40, W, 40, col(pal.Mid), 0, 1)
-		for x = 0, W - 1, 48 do
-			local h = 20 + ((x * 37) % 41)
-			frame(mid, x, MH - 40 - h, 24 + (x % 3) * 6, h, col(pal.Mid), 0, 1)
-		end
-		local fl = pal.Floor
-		frame(floor, 0, 0, W, 16, col(fl[1]), 0, 1)
-		frame(floor, 0, 16, W, 4, col(fl[2]), 0, 1)
-		frame(floor, 0, 20, W, art.Floor[4] - 20, col(fl[3]), 0, 1)
 	end
 
 	-- effects: each kind makes its pixels and returns a step function
@@ -12819,6 +13108,7 @@ return MainMenu
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local Maps = require(RS:WaitForChild("Duels"):WaitForChild("Maps"))
+local Scenery = require(RS.Duels:WaitForChild("Scenery"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
@@ -12830,8 +13120,8 @@ local function rgb(c)
 	return Color3.fromRGB(c[1], c[2], c[3])
 end
 
--- the stage drawn small: its thumbnail if uploaded, otherwise sky bands, a silhouette strip and the floor
-local function preview(parent, map, name)
+-- the stage drawn small: its thumbnail if uploaded, otherwise its Scenery shapes (as in the arena)
+local function preview(parent, map, name, detail)
 	local box = Kit.make("Frame", { Name = name, BackgroundColor3 = rgb(map.Palette.Backdrop), ClipsDescendants = true, Size = UDim2.fromScale(1, 1) }, parent)
 	local thumb = tonumber(map.Preview and map.Preview.Thumb) or 0
 	if thumb > 0 then
@@ -12841,19 +13131,33 @@ local function preview(parent, map, name)
 		end)
 		return box
 	end
-	local sky = map.Palette.Sky
-	local skyH = 0.7
-	for i, c in ipairs(sky) do
-		Kit.make("Frame", { Name = "Band" .. i, BorderSizePixel = 0, BackgroundColor3 = rgb(c), Position = UDim2.fromScale(0, (i - 1) * skyH / #sky), Size = UDim2.fromScale(1, skyH / #sky + 0.002) }, box)
+	-- no thumbnail: the part around the horizon, from the stage's atlas when it has one, else its Scenery shapes
+	local art = map.Art
+	local W, horizon, MH = art.Sky[3], art.SkyTop, art.Mid[4]
+	local top, bottom = math.max(0, horizon - 150), horizon + 30
+	local x0, x1 = W * 0.18, W * 0.82
+	local offset = { Sky = 0, Mid = horizon - MH, Floor = horizon }
+	local atlas = tonumber(art.Atlas) or 0
+	if atlas > 0 then
+		for i, part in ipairs({ { "Sky", art.Sky }, { "Mid", art.Mid }, { "Floor", art.Floor } }) do
+			local r, y = part[2], offset[part[1]]
+			local img = Kit.make("ImageLabel", { Name = "Atlas" .. part[1], BackgroundTransparency = 1, Image = "rbxassetid://" .. atlas, ImageRectOffset = Vector2.new(r[1], r[2]), ImageRectSize = Vector2.new(r[3], r[4]), ZIndex = (parent.ZIndex or 1) + i,
+				Position = UDim2.fromScale(-x0 / (x1 - x0), (y - top) / (bottom - top)), Size = UDim2.fromScale(r[3] / (x1 - x0), r[4] / (bottom - top)) }, box)
+			pcall(function()
+				img.ResampleMode = Enum.ResamplerMode.Pixelated
+			end)
+		end
+		return box
 	end
-	for i = 0, 5 do -- a row of blocky shapes: the middle layer's silhouette
-		local h = 0.08 + ((i * 37) % 11) / 60
-		Kit.make("Frame", { Name = "Hill" .. i, BorderSizePixel = 0, BackgroundColor3 = rgb(map.Palette.Mid), Position = UDim2.fromScale(i / 6, skyH - h), Size = UDim2.fromScale(1 / 9, h) }, box)
+	for _, r in ipairs(Scenery.Rects(map, detail or 3)) do
+		local y = r.Y + offset[r.Layer]
+		local yA, yB = math.max(y, top), math.min(y + r.H, bottom)
+		local xA, xB = math.max(r.X, x0), math.min(r.X + r.W, x1)
+		if yB > yA and xB > xA then
+			Kit.make("Frame", { Name = "Px", BorderSizePixel = 0, BackgroundColor3 = rgb(r.Color), BackgroundTransparency = r.T, ZIndex = (parent.ZIndex or 1) + r.Z + (r.Layer == "Mid" and 3 or (r.Layer == "Floor" and 6 or 0)),
+				Position = UDim2.fromScale((xA - x0) / (x1 - x0), (yA - top) / (bottom - top)), Size = UDim2.fromScale((xB - xA) / (x1 - x0) + 0.002, (yB - yA) / (bottom - top) + 0.002) }, box)
+		end
 	end
-	local fl = map.Palette.Floor
-	Kit.make("Frame", { Name = "Floor", BorderSizePixel = 0, BackgroundColor3 = rgb(fl[1]), Position = UDim2.fromScale(0, skyH), Size = UDim2.fromScale(1, 0.08) }, box)
-	Kit.make("Frame", { Name = "Edge", BorderSizePixel = 0, BackgroundColor3 = rgb(fl[2]), Position = UDim2.fromScale(0, skyH + 0.08), Size = UDim2.fromScale(1, 0.03) }, box)
-	Kit.make("Frame", { Name = "Under", BorderSizePixel = 0, BackgroundColor3 = rgb(fl[3]), Position = UDim2.fromScale(0, skyH + 0.11), Size = UDim2.fromScale(1, 1 - skyH - 0.11) }, box)
 	return box
 end
 
@@ -12870,6 +13174,9 @@ function MapSelect.Build(router, stage, net)
 	local tagL = Kit.text(side, { Name = "Tagline", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.71), Size = UDim2.fromScale(1, 0.06) })
 	local noteL = Kit.text(side, { Name = "ArtNote", Text = "", TextColor3 = C.Gold, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.8), Size = UDim2.fromScale(1, 0.12) })
 	local hint = Kit.text(box, { Name = "Hint", Text = "ENTER  CONFIRM     ESC  BACK", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.9), Size = UDim2.fromScale(0.4, 0.045) })
+	Kit.cap(tagL, 20)
+	Kit.cap(noteL, 18)
+	Kit.cap(hint, 20)
 	local confirm = Kit.make("TextButton", { Name = "Btn_CONFIRM", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.74, 0.885), Size = UDim2.fromScale(0.23, 0.08) }, box)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, confirm)
 	Kit.text(confirm, { Name = "Label", Text = "FIGHT!", Position = UDim2.fromScale(0.08, 0.22), Size = UDim2.fromScale(0.84, 0.56) })
@@ -12910,7 +13217,7 @@ function MapSelect.Build(router, stage, net)
 				Kit.make("Frame", { Name = "Mini", BackgroundColor3 = C.Plum, Size = UDim2.fromScale(1, 1) }, pic)
 				Kit.text(pic, { Name = "Mark", Text = "?", TextColor3 = C.Gold, Position = UDim2.fromScale(0.35, 0.15), Size = UDim2.fromScale(0.3, 0.7) })
 			end
-			Kit.text(b, { Name = "Label", Text = e.Map and e.Map.Name or "RANDOM", Position = UDim2.fromScale(0.04, 0.76), Size = UDim2.fromScale(0.92, 0.2) })
+			Kit.cap(Kit.text(b, { Name = "Label", Text = e.Map and e.Map.Name or "RANDOM", Position = UDim2.fromScale(0.04, 0.76), Size = UDim2.fromScale(0.92, 0.2) }), 15)
 			b.MouseEnter:Connect(function()
 				if not self.Locked and self.Cursor ~= i then
 					self:SetCursor(i)
@@ -12940,16 +13247,16 @@ function MapSelect.Build(router, stage, net)
 		end
 		local e = self.Entries[self.Cursor]
 		if e.Map then
-			big = preview(bigHolder, e.Map, "Stage")
+			big = preview(bigHolder, e.Map, "Stage", 2)
 			nameL.Text = e.Map.Name
-			tagL.Text = e.Map.Tagline or ""
+			tagL.Text = string.upper(e.Map.Tagline or "")
 			local art = (tonumber(e.Map.Art.Atlas) or 0) > 0
-			noteL.Text = art and "" or "ART IN PROGRESS: THIS STAGE IS DRAWN IN ITS COLOURS UNTIL ITS PICTURE IS UPLOADED."
+			noteL.Text = art and "" or "ART IN PROGRESS: STAND-IN SCENERY UNTIL THIS STAGE'S PAINTED ART IS UPLOADED."
 		else
 			big = Kit.make("Frame", { Name = "Stage", BackgroundColor3 = C.Plum, Size = UDim2.fromScale(1, 1) }, bigHolder)
 			Kit.text(big, { Name = "Mark", Text = "?", TextColor3 = C.Gold, Position = UDim2.fromScale(0.4, 0.2), Size = UDim2.fromScale(0.2, 0.6) })
 			nameL.Text = "RANDOM"
-			tagL.Text = "Any of the fight stages"
+			tagL.Text = "ANY OF THE FIGHT STAGES"
 			noteL.Text = ""
 		end
 		if not quiet then
@@ -17504,6 +17811,31 @@ for _, n in ipairs({ "Sky", "Middle", "Platform" }) do
 	check(part.Position.Z < 0, n .. " sits behind the fighters")
 end
 check(view.Sky.Position.Z < view.Middle.Position.Z and view.Middle.Position.Z < view.Platform.Position.Z, "layers ordered sky, middle, platform")
+
+-- SCENERY: every stage without an atlas is drawn from its shapes (Duels.Scenery), the same every time
+do
+	local Scenery = env.require(RS.Duels.Scenery)
+	for _, m in ipairs(Maps.List({ Training = true })) do
+		if (tonumber(m.Art.Atlas) or 0) == 0 then
+			check(type(m.Scenery) == "table" and #m.Scenery > 0, m.Id .. ": has Scenery shapes for while its atlas is missing")
+			local a, b = Scenery.Rects(m, 1), Scenery.Rects(m, 1)
+			local same = #a == #b
+			for i = 1, math.min(#a, #b) do
+				same = same and a[i].X == b[i].X and a[i].Y == b[i].Y and a[i].W == b[i].W
+			end
+			check(same, m.Id .. ": the same picture every time (" .. #a .. " pieces)")
+			local size = { Sky = { m.Art.Sky[3], m.Art.Sky[4] }, Mid = { m.Art.Mid[3], m.Art.Mid[4] }, Floor = { m.Art.Floor[3], m.Art.Floor[4] } }
+			local inside, kinds = true, {}
+			for _, r in ipairs(a) do
+				local sz = size[r.Layer]
+				inside = inside and sz ~= nil and r.W >= 1 and r.H >= 1 and r.X < sz[1] and r.Y < sz[2] and r.X + r.W > 0 and r.Y + r.H > 0
+				kinds[r.Layer] = true
+			end
+			check(inside and kinds.Sky and kinds.Floor, m.Id .. ": every piece lands on a layer")
+			check(#a < 1600 and #Scenery.Rects(m, 3) < #a / 2, m.Id .. ": a bounded number of pieces, far fewer in previews (" .. #a .. ")")
+		end
+	end
+end
 -- the platform's feet row lands on y = 0 on screen: project it through the camera
 local CameraRig = env.require(cfolder.CameraRig)
 local v = CameraRig.View()
@@ -19050,6 +19382,7 @@ do
 	check(ms.Entries[#ms.Entries].Id == "Random", "RANDOM is offered")
 	local mgui = p1.PlayerGui.DuelMenu.MapSelect.Stage.Box
 	check(mgui.Preview.ArtNote.Text:find("ART IN PROGRESS", 1, true) ~= nil or ms.Entries[ms.Cursor].Id == "LanternShrine", "a stage without art says so")
+check(mgui.Grid:FindFirstChild("AtlasSky", true) ~= nil, "a stage with an atlas but no thumbnail previews its atlas")
 	ms:OnKey(E.Enum.KeyCode.Right)
 	local pickId = ms.Entries[ms.Cursor].Id
 	check(mgui.Preview.MapName.Text == MapsS.Get(pickId).Name, "the preview follows the cursor")

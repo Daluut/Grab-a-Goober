@@ -29,6 +29,14 @@ return {
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 13, Platforms = { { X = 0, Y = 5, W = 10 } } }, -- platforms { X, Y, W } (Duels.Knockout)
+	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
+		{ Kind = "Disc", Layer = "Sky", X = 288, Y = 150, R = 36, Color = { 255, 226, 140 }, Halo = { 250, 170, 90 } },
+		{ Kind = "Ridge", Layer = "Sky", Height = 62, Freq = 0.02, Seed = 5, Color = { 122, 58, 66 } },
+		{ Kind = "Ridge", Layer = "Sky", Height = 36, Freq = 0.035, Seed = 9, Color = { 92, 42, 52 }, Z = 2 },
+		{ Kind = "Trees", Layer = "Mid", Every = 90, H = 60, Shape = "Round", Color = { 62, 30, 34 }, Seed = 3 },
+		{ Kind = "Pagoda", Layer = "Mid", X = 96, W = 84, Tiers = 4, Color = { 72, 34, 36 }, Roof = { 48, 22, 26 }, Window = { 246, 196, 72 } },
+		{ Kind = "Gate", Layer = "Mid", X = 430, W = 110, H = 118, Color = { 112, 40, 36 }, Roof = { 60, 26, 26 } },
+	},
 	Effects = {
 		{ Kind = "Embers", Count = 10 },
 	},

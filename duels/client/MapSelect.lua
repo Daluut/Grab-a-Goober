@@ -13,6 +13,7 @@
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local Maps = require(RS:WaitForChild("Duels"):WaitForChild("Maps"))
+local Scenery = require(RS.Duels:WaitForChild("Scenery"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
@@ -24,8 +25,8 @@ local function rgb(c)
 	return Color3.fromRGB(c[1], c[2], c[3])
 end
 
--- the stage drawn small: its thumbnail if uploaded, otherwise sky bands, a silhouette strip and the floor
-local function preview(parent, map, name)
+-- the stage drawn small: its thumbnail if uploaded, otherwise its Scenery shapes (as in the arena)
+local function preview(parent, map, name, detail)
 	local box = Kit.make("Frame", { Name = name, BackgroundColor3 = rgb(map.Palette.Backdrop), ClipsDescendants = true, Size = UDim2.fromScale(1, 1) }, parent)
 	local thumb = tonumber(map.Preview and map.Preview.Thumb) or 0
 	if thumb > 0 then
@@ -35,19 +36,33 @@ local function preview(parent, map, name)
 		end)
 		return box
 	end
-	local sky = map.Palette.Sky
-	local skyH = 0.7
-	for i, c in ipairs(sky) do
-		Kit.make("Frame", { Name = "Band" .. i, BorderSizePixel = 0, BackgroundColor3 = rgb(c), Position = UDim2.fromScale(0, (i - 1) * skyH / #sky), Size = UDim2.fromScale(1, skyH / #sky + 0.002) }, box)
+	-- no thumbnail: the part around the horizon, from the stage's atlas when it has one, else its Scenery shapes
+	local art = map.Art
+	local W, horizon, MH = art.Sky[3], art.SkyTop, art.Mid[4]
+	local top, bottom = math.max(0, horizon - 150), horizon + 30
+	local x0, x1 = W * 0.18, W * 0.82
+	local offset = { Sky = 0, Mid = horizon - MH, Floor = horizon }
+	local atlas = tonumber(art.Atlas) or 0
+	if atlas > 0 then
+		for i, part in ipairs({ { "Sky", art.Sky }, { "Mid", art.Mid }, { "Floor", art.Floor } }) do
+			local r, y = part[2], offset[part[1]]
+			local img = Kit.make("ImageLabel", { Name = "Atlas" .. part[1], BackgroundTransparency = 1, Image = "rbxassetid://" .. atlas, ImageRectOffset = Vector2.new(r[1], r[2]), ImageRectSize = Vector2.new(r[3], r[4]), ZIndex = (parent.ZIndex or 1) + i,
+				Position = UDim2.fromScale(-x0 / (x1 - x0), (y - top) / (bottom - top)), Size = UDim2.fromScale(r[3] / (x1 - x0), r[4] / (bottom - top)) }, box)
+			pcall(function()
+				img.ResampleMode = Enum.ResamplerMode.Pixelated
+			end)
+		end
+		return box
 	end
-	for i = 0, 5 do -- a row of blocky shapes: the middle layer's silhouette
-		local h = 0.08 + ((i * 37) % 11) / 60
-		Kit.make("Frame", { Name = "Hill" .. i, BorderSizePixel = 0, BackgroundColor3 = rgb(map.Palette.Mid), Position = UDim2.fromScale(i / 6, skyH - h), Size = UDim2.fromScale(1 / 9, h) }, box)
+	for _, r in ipairs(Scenery.Rects(map, detail or 3)) do
+		local y = r.Y + offset[r.Layer]
+		local yA, yB = math.max(y, top), math.min(y + r.H, bottom)
+		local xA, xB = math.max(r.X, x0), math.min(r.X + r.W, x1)
+		if yB > yA and xB > xA then
+			Kit.make("Frame", { Name = "Px", BorderSizePixel = 0, BackgroundColor3 = rgb(r.Color), BackgroundTransparency = r.T, ZIndex = (parent.ZIndex or 1) + r.Z + (r.Layer == "Mid" and 3 or (r.Layer == "Floor" and 6 or 0)),
+				Position = UDim2.fromScale((xA - x0) / (x1 - x0), (yA - top) / (bottom - top)), Size = UDim2.fromScale((xB - xA) / (x1 - x0) + 0.002, (yB - yA) / (bottom - top) + 0.002) }, box)
+		end
 	end
-	local fl = map.Palette.Floor
-	Kit.make("Frame", { Name = "Floor", BorderSizePixel = 0, BackgroundColor3 = rgb(fl[1]), Position = UDim2.fromScale(0, skyH), Size = UDim2.fromScale(1, 0.08) }, box)
-	Kit.make("Frame", { Name = "Edge", BorderSizePixel = 0, BackgroundColor3 = rgb(fl[2]), Position = UDim2.fromScale(0, skyH + 0.08), Size = UDim2.fromScale(1, 0.03) }, box)
-	Kit.make("Frame", { Name = "Under", BorderSizePixel = 0, BackgroundColor3 = rgb(fl[3]), Position = UDim2.fromScale(0, skyH + 0.11), Size = UDim2.fromScale(1, 1 - skyH - 0.11) }, box)
 	return box
 end
 
@@ -64,6 +79,9 @@ function MapSelect.Build(router, stage, net)
 	local tagL = Kit.text(side, { Name = "Tagline", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.71), Size = UDim2.fromScale(1, 0.06) })
 	local noteL = Kit.text(side, { Name = "ArtNote", Text = "", TextColor3 = C.Gold, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.8), Size = UDim2.fromScale(1, 0.12) })
 	local hint = Kit.text(box, { Name = "Hint", Text = "ENTER  CONFIRM     ESC  BACK", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.9), Size = UDim2.fromScale(0.4, 0.045) })
+	Kit.cap(tagL, 20)
+	Kit.cap(noteL, 18)
+	Kit.cap(hint, 20)
 	local confirm = Kit.make("TextButton", { Name = "Btn_CONFIRM", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.74, 0.885), Size = UDim2.fromScale(0.23, 0.08) }, box)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, confirm)
 	Kit.text(confirm, { Name = "Label", Text = "FIGHT!", Position = UDim2.fromScale(0.08, 0.22), Size = UDim2.fromScale(0.84, 0.56) })
@@ -104,7 +122,7 @@ function MapSelect.Build(router, stage, net)
 				Kit.make("Frame", { Name = "Mini", BackgroundColor3 = C.Plum, Size = UDim2.fromScale(1, 1) }, pic)
 				Kit.text(pic, { Name = "Mark", Text = "?", TextColor3 = C.Gold, Position = UDim2.fromScale(0.35, 0.15), Size = UDim2.fromScale(0.3, 0.7) })
 			end
-			Kit.text(b, { Name = "Label", Text = e.Map and e.Map.Name or "RANDOM", Position = UDim2.fromScale(0.04, 0.76), Size = UDim2.fromScale(0.92, 0.2) })
+			Kit.cap(Kit.text(b, { Name = "Label", Text = e.Map and e.Map.Name or "RANDOM", Position = UDim2.fromScale(0.04, 0.76), Size = UDim2.fromScale(0.92, 0.2) }), 15)
 			b.MouseEnter:Connect(function()
 				if not self.Locked and self.Cursor ~= i then
 					self:SetCursor(i)
@@ -134,16 +152,16 @@ function MapSelect.Build(router, stage, net)
 		end
 		local e = self.Entries[self.Cursor]
 		if e.Map then
-			big = preview(bigHolder, e.Map, "Stage")
+			big = preview(bigHolder, e.Map, "Stage", 2)
 			nameL.Text = e.Map.Name
-			tagL.Text = e.Map.Tagline or ""
+			tagL.Text = string.upper(e.Map.Tagline or "")
 			local art = (tonumber(e.Map.Art.Atlas) or 0) > 0
-			noteL.Text = art and "" or "ART IN PROGRESS: THIS STAGE IS DRAWN IN ITS COLOURS UNTIL ITS PICTURE IS UPLOADED."
+			noteL.Text = art and "" or "ART IN PROGRESS: STAND-IN SCENERY UNTIL THIS STAGE'S PAINTED ART IS UPLOADED."
 		else
 			big = Kit.make("Frame", { Name = "Stage", BackgroundColor3 = C.Plum, Size = UDim2.fromScale(1, 1) }, bigHolder)
 			Kit.text(big, { Name = "Mark", Text = "?", TextColor3 = C.Gold, Position = UDim2.fromScale(0.4, 0.2), Size = UDim2.fromScale(0.2, 0.6) })
 			nameL.Text = "RANDOM"
-			tagL.Text = "Any of the fight stages"
+			tagL.Text = "ANY OF THE FIGHT STAGES"
 			noteL.Text = ""
 		end
 		if not quiet then

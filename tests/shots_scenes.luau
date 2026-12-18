@@ -101,3 +101,26 @@ scene("knockout", function()
 	E.__STEP(0.3)
 	shot("30_knockout")
 end)
+-- every fight stage (Scenery stand-ins until the atlases are uploaded), with both fighters on it
+for i, id in ipairs({ "MountainPass", "NeonRooftops", "OldWood", "TempleGate", "GreatForge", "Undershrine", "SunwingKeep" }) do
+	scene("map_" .. id, function()
+		for _, p in ipairs(Players:GetPlayers()) do
+			Net.OnServerEvent:Fire(p, "Leave")
+		end
+		E.__STEP(DuelConfig.PickCooldown + 1)
+		send(p1, "VsCpu", i, "Easy", (i % 16) + 1, id)
+		for _ = 1, 80 do
+			if mattr("DuelPhase") == "fight" then
+				break
+			end
+			E.__STEP(0.1)
+		end
+		local inst = MM.Of(p1)
+		local cpu = inst and MM.Cpu(inst)
+		if cpu then
+			Sparring.SetMode(cpu, "stand")
+		end
+		E.__STEP(0.5)
+		shot(string.format("4%d_map_%s", i, id))
+	end)
+end

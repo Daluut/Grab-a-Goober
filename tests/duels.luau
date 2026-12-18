@@ -260,6 +260,31 @@ for _, n in ipairs({ "Sky", "Middle", "Platform" }) do
 	check(part.Position.Z < 0, n .. " sits behind the fighters")
 end
 check(view.Sky.Position.Z < view.Middle.Position.Z and view.Middle.Position.Z < view.Platform.Position.Z, "layers ordered sky, middle, platform")
+
+-- SCENERY: every stage without an atlas is drawn from its shapes (Duels.Scenery), the same every time
+do
+	local Scenery = env.require(RS.Duels.Scenery)
+	for _, m in ipairs(Maps.List({ Training = true })) do
+		if (tonumber(m.Art.Atlas) or 0) == 0 then
+			check(type(m.Scenery) == "table" and #m.Scenery > 0, m.Id .. ": has Scenery shapes for while its atlas is missing")
+			local a, b = Scenery.Rects(m, 1), Scenery.Rects(m, 1)
+			local same = #a == #b
+			for i = 1, math.min(#a, #b) do
+				same = same and a[i].X == b[i].X and a[i].Y == b[i].Y and a[i].W == b[i].W
+			end
+			check(same, m.Id .. ": the same picture every time (" .. #a .. " pieces)")
+			local size = { Sky = { m.Art.Sky[3], m.Art.Sky[4] }, Mid = { m.Art.Mid[3], m.Art.Mid[4] }, Floor = { m.Art.Floor[3], m.Art.Floor[4] } }
+			local inside, kinds = true, {}
+			for _, r in ipairs(a) do
+				local sz = size[r.Layer]
+				inside = inside and sz ~= nil and r.W >= 1 and r.H >= 1 and r.X < sz[1] and r.Y < sz[2] and r.X + r.W > 0 and r.Y + r.H > 0
+				kinds[r.Layer] = true
+			end
+			check(inside and kinds.Sky and kinds.Floor, m.Id .. ": every piece lands on a layer")
+			check(#a < 1600 and #Scenery.Rects(m, 3) < #a / 2, m.Id .. ": a bounded number of pieces, far fewer in previews (" .. #a .. ")")
+		end
+	end
+end
 -- the platform's feet row lands on y = 0 on screen: project it through the camera
 local CameraRig = env.require(cfolder.CameraRig)
 local v = CameraRig.View()
@@ -1806,6 +1831,7 @@ do
 	check(ms.Entries[#ms.Entries].Id == "Random", "RANDOM is offered")
 	local mgui = p1.PlayerGui.DuelMenu.MapSelect.Stage.Box
 	check(mgui.Preview.ArtNote.Text:find("ART IN PROGRESS", 1, true) ~= nil or ms.Entries[ms.Cursor].Id == "LanternShrine", "a stage without art says so")
+check(mgui.Grid:FindFirstChild("AtlasSky", true) ~= nil, "a stage with an atlas but no thumbnail previews its atlas")
 	ms:OnKey(E.Enum.KeyCode.Right)
 	local pickId = ms.Entries[ms.Cursor].Id
 	check(mgui.Preview.MapName.Text == MapsS.Get(pickId).Name, "the preview follows the cursor")

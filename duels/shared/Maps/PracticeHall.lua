@@ -29,6 +29,12 @@ return {
 	Music = 0,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
+		{ Kind = "Panels", Layer = "Sky", Every = 72, W = 8, Color = { 30, 32, 46 } },
+		{ Kind = "Band", Layer = "Sky", Y = 120, H = 4, Color = { 50, 52, 74 } },
+		{ Kind = "Band", Layer = "Mid", Y = 150, H = 42, Color = { 40, 42, 60 } },
+		{ Kind = "Band", Layer = "Mid", Y = 150, H = 2, Color = { 92, 232, 246 }, T = 0.5 },
+	},
 	Effects = {
 		{ Kind = "Grid", Every = 20 }, -- distance markers every 20 arena pixels (2 studs)
 	},
