@@ -76,7 +76,7 @@ the soles on row 120 and the body on column 64, puts all frames on one 24-colour
 **Not everything has to be drawn:** a missing must-have animation borrows the frames of a similar one that is
 drawn (`BORROW` in tools/duel_fighters_v2.py; e.g. walkbackA plays walkA backwards, J2 uses J1). Only `idleA`
 and at least one attack are required; every animation drawn later replaces its stand-in. The smallest set that
-reads well in a fight (14 images): idleA, walkA x2, rise, J1, J3, Launch, Air, special1, special2, ult_end,
+reads well in a fight (15 images): idleA, walkA x2, rise, J1, J3, Launch, Air, special1, special2, ult_end,
 block_hold, hurt_light, knockdown, victory (one frame each unless noted).
 
 ### 1.3 Animation list per fighter
