@@ -73,6 +73,22 @@ local function pixelBox(parent, props, inner)
 	return f, line
 end
 
+-- shrine fittings: lacquer red and old gold, like the gates and lanterns on the stages
+local LACQUER, LACQUER_DARK, BRASS, WOOD = Color3.fromRGB(176, 40, 46), Color3.fromRGB(70, 14, 24), Color3.fromRGB(222, 182, 92), Color3.fromRGB(34, 20, 18)
+CombatHud.Lacquer, CombatHud.Brass = LACQUER, BRASS
+
+-- gold studs on the four corners of a framed box (outside its clip, so they sit on the frame)
+local function studs(f, size)
+	local holder = Kit.make("Frame", { Name = "Studs", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 8 }, f.Parent)
+	holder.AnchorPoint, holder.Position, holder.Size = f.AnchorPoint, f.Position, f.Size
+	for i, c in ipairs({ { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }) do
+		local st = Kit.make("Frame", { Name = "Stud" .. i, BackgroundColor3 = BRASS, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(c[1], c[2]), Size = UDim2.fromOffset(size, size), ZIndex = 8 }, holder)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 1 }, st)
+		Kit.make("Frame", { Name = "Shine", BackgroundColor3 = Color3.fromRGB(255, 244, 200), Size = UDim2.fromOffset(math.max(1, size // 3), math.max(1, size // 3)), ZIndex = 8 }, st)
+	end
+	return holder
+end
+
 local function buildSide(top, slot)
 	local right = slot == 2
 	local ax = right and 1 or 0
@@ -87,7 +103,13 @@ local function buildSide(top, slot)
 		ClipsDescendants = true,
 	})
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, port)
-	Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(70, 66, 110), Color3.fromRGB(20, 18, 40)) }, port)
+	Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(64, 40, 70), Color3.fromRGB(18, 12, 26)) }, port)
+	-- a lacquered mat behind the portrait, peeking out as a red border
+	local mat = Kit.make("Frame", { Name = "PortMat", BackgroundColor3 = LACQUER, AnchorPoint = port.AnchorPoint, Position = UDim2.new(port.Position.X.Scale, right and 4 or -4, 0, -4), Size = UDim2.new(0.1, 8, 1, 8), ZIndex = 0 }, top)
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, mat)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, mat)
+	Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(LACQUER, LACQUER_DARK) }, mat)
+	s.PortMat = mat
 	s.Port, s.PortLine = port, portLine
 	s.PortScale = Kit.make("UIScale", { Scale = 1 }, port)
 	-- damage overlays: marks (strained+), red wash (hurt+), pulse (critical)
@@ -157,12 +179,25 @@ local function buildSide(top, slot)
 		ClipsDescendants = true,
 	})
 	s.Bar, s.BarLine = bar, barLine
+	bar.BackgroundColor3 = WOOD
+	-- a lacquered rail the bar is set into, with brass end caps (the inner end is a little tab)
+	local rail = Kit.make("Frame", { Name = "Rail", BackgroundColor3 = LACQUER, AnchorPoint = Vector2.new(ax, 0.5), Position = UDim2.new(right and 1 - barX or barX, right and 7 or -7, 0.23, 0), Size = UDim2.new(0.335, 14, 0.3, 12), ZIndex = 0 }, top)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, rail)
+	Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(232, 92, 70)), ColorSequenceKeypoint.new(0.35, LACQUER), ColorSequenceKeypoint.new(1, LACQUER_DARK) }) }, rail)
+	for e = 0, 1 do
+		local cap = Kit.make("Frame", { Name = "Cap" .. (e + 1), BackgroundColor3 = BRASS, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(e, 0.5), Size = UDim2.new(0, 9, 1, 8), ZIndex = 2 }, rail)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, cap)
+		Kit.make("Frame", { Name = "Shine", BackgroundColor3 = Color3.fromRGB(255, 244, 200), Size = UDim2.new(0, 2, 1, 0), ZIndex = 2 }, cap)
+	end
+	s.Rail = rail
 	local anchor = Vector2.new(ax, 0) -- bars empty from the centre back towards the portrait
 	local pos = UDim2.fromScale(right and 1 or 0, 0)
 	s.Drain = Kit.make("Frame", { Name = "Drain", BackgroundColor3 = Color3.fromRGB(255, 236, 200), AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(1, 1) }, bar)
 	s.Fill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(1, 1) }, bar)
 	s.FillGrad = Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(190, 180, 170)) }, s.Fill)
 	Kit.make("Frame", { Name = "Shine", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.6, Position = UDim2.fromScale(0, 0.12), Size = UDim2.fromScale(1, 0.14) }, s.Fill)
+	-- a dark ink seam across the fill, like the beam lines on the gates
+	Kit.make("Frame", { Name = "Seam", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.55, Position = UDim2.fromScale(0, 0.62), Size = UDim2.new(1, 0, 0, 1), ZIndex = 3 }, bar)
 	-- notches every 10 %
 	for i = 1, 9 do
 		Kit.make("Frame", { Name = "Notch", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.5, Position = UDim2.fromScale(i / 10, 0.7), Size = UDim2.new(0, 2, 0.3, 0), ZIndex = 3 }, bar)
@@ -188,8 +223,10 @@ local function buildSide(top, slot)
 		Position = UDim2.fromScale(right and 1 - barX or barX, 0.43),
 		Size = UDim2.fromScale(0.22, 0.15),
 		ClipsDescendants = true,
-	}, C.Plum)
+	}, Color3.fromRGB(120, 84, 52))
 	s.MeterBox, s.MeterLine = meter, meterLine
+	meter.BackgroundColor3 = WOOD
+	s.MeterStuds = studs(meter, 5)
 	s.MeterFill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Cyan, AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(0, 1) }, meter)
 	for i = 1, 3 do
 		Kit.make("Frame", { Name = "Seg", BackgroundColor3 = C.Ink, Position = UDim2.fromScale(i / 4, 0), Size = UDim2.new(0, 2, 1, 0), ZIndex = 3 }, meter)
@@ -205,11 +242,11 @@ local function buildSide(top, slot)
 		local x = barX + 0.228 + (i - 1) * 0.036
 		local box = pixelBox(top, {
 			Name = "Ability" .. i .. "_" .. slot,
-			BackgroundColor3 = C.Coal,
+			BackgroundColor3 = WOOD,
 			AnchorPoint = Vector2.new(ax, 0),
 			Position = UDim2.fromScale(right and 1 - x or x, 0.43),
 			Size = UDim2.fromScale(0.03, 0.4),
-		}, C.Dim)
+		}, Color3.fromRGB(120, 84, 52))
 		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, box)
 		local cd = Kit.make("Frame", { Name = "Cooldown", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), ZIndex = 4 }, box)
 		local key = Kit.text(box, { Name = "Key", Text = "", ZIndex = 5, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1.05, 1.08), Size = UDim2.fromScale(0.55, 0.35), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
@@ -230,15 +267,24 @@ function CombatHud.Build(hud)
 	local top = Kit.make("Frame", { Name = "Top", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromScale(0.97, 0.2) }, hud)
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 9.5 }, top)
 	-- a dark plate behind the strip that fades downward, so the HUD reads over bright scenery
-	local plate = Kit.make("Frame", { Name = "Plate", BackgroundColor3 = C.Ink, Position = UDim2.fromScale(-0.03, -0.15), Size = UDim2.fromScale(1.06, 1.45) }, top)
+	local plate = Kit.make("Frame", { Name = "Plate", ZIndex = 0, BackgroundColor3 = Color3.fromRGB(16, 8, 18), Position = UDim2.fromScale(-0.03, -0.15), Size = UDim2.fromScale(1.06, 1.45) }, top)
 	Kit.make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.6, 0.6), NumberSequenceKeypoint.new(1, 1) }) }, plate)
 	for slot = 1, 2 do
 		sides[slot] = buildSide(top, slot)
 	end
 	-- centre: timer, round pips, pause
-	local clock = pixelBox(top, { Name = "Clock", BackgroundColor3 = C.Ink, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.07, 0.62) }, C.Gold)
-	timer = Kit.text(clock, { Name = "Timer", Text = "--", TextColor3 = C.Paper, Position = UDim2.fromScale(0.1, 0.08), Size = UDim2.fromScale(0.8, 0.6) })
-	CombatHud.RoundText = Kit.text(clock, { Name = "Round", Text = "", TextColor3 = C.Gold, Position = UDim2.fromScale(0.08, 0.72), Size = UDim2.fromScale(0.84, 0.18) })
+	-- the clock is a paper lantern: lacquer body, brass cap and base, ink ribs
+	local clock = pixelBox(top, { Name = "Clock", BackgroundColor3 = LACQUER, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.04), Size = UDim2.fromScale(0.07, 0.58) }, Color3.fromRGB(255, 150, 90))
+	Kit.make("UIGradient", { Rotation = 0, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, LACQUER_DARK), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(214, 70, 56)), ColorSequenceKeypoint.new(1, LACQUER_DARK) }) }, clock)
+	for k, y in ipairs({ 0.33, 0.66 }) do
+		Kit.make("Frame", { Name = "Rib" .. k, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.6, Position = UDim2.fromScale(0, y), Size = UDim2.new(1, 0, 0, 1), ZIndex = 1 }, clock)
+	end
+	for k, y in ipairs({ 0.04, 0.62 }) do
+		local cap = Kit.make("Frame", { Name = k == 1 and "LanternCap" or "LanternBase", BackgroundColor3 = BRASS, AnchorPoint = Vector2.new(0.5, k == 1 and 1 or 0), Position = UDim2.fromScale(0.5, y), Size = UDim2.new(0.082, 0, 0, 6), ZIndex = 3 }, top)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, cap)
+	end
+	timer = Kit.text(clock, { Name = "Timer", Text = "--", TextColor3 = Color3.fromRGB(255, 240, 210), TextStrokeTransparency = 0, TextStrokeColor3 = LACQUER_DARK, Position = UDim2.fromScale(0.1, 0.08), Size = UDim2.fromScale(0.8, 0.6) })
+	CombatHud.RoundText = Kit.text(clock, { Name = "Round", Text = "", TextColor3 = BRASS, TextStrokeTransparency = 0, TextStrokeColor3 = LACQUER_DARK, Position = UDim2.fromScale(0.08, 0.72), Size = UDim2.fromScale(0.84, 0.18) })
 	pips = {}
 	for slot = 1, 2 do
 		pips[slot] = {}
@@ -247,13 +293,14 @@ function CombatHud.Build(hud)
 			local p = Kit.make("Frame", { Name = "Pip" .. slot .. "_" .. i, BackgroundColor3 = C.Ink, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(x, 0.12), Size = UDim2.fromScale(0.012, 0.12) }, top)
 			Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, p)
 			Kit.make("UIStroke", { Name = "Ring", Color = C.Dim, Thickness = 2 }, p)
+			p.Rotation = 45 -- small lacquer diamonds, lit gold when a round is won
 			pips[slot][i] = p
 		end
 	end
-	local pause = Kit.make("TextButton", { Name = "Btn_PAUSE", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.68), Size = UDim2.fromScale(0.03, 0.3) }, top)
+	local pause = Kit.make("TextButton", { Name = "Btn_PAUSE", Text = "", AutoButtonColor = true, BackgroundColor3 = WOOD, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.68), Size = UDim2.fromScale(0.03, 0.3) }, top)
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, pause)
-	Kit.make("UIStroke", { Color = C.Paper, Thickness = 2 }, pause)
-	Kit.icon(pause, "Pause", C.Paper, { Position = UDim2.fromScale(0.15, 0.15), Size = UDim2.fromScale(0.7, 0.7) })
+	Kit.make("UIStroke", { Color = BRASS, Thickness = 2 }, pause)
+	Kit.icon(pause, "Pause", Color3.fromRGB(255, 240, 210), { Position = UDim2.fromScale(0.15, 0.15), Size = UDim2.fromScale(0.7, 0.7) })
 	pause.Activated:Connect(function()
 		if pauseFn then
 			pauseFn()
@@ -446,7 +493,7 @@ local function stepSide(s, m, now, dt, tnow)
 		hot = C.Red:Lerp(Color3.new(1, 0.85, 0.85), (math.sin(now * 7) + 1) * 0.25)
 		s.BarLine.Color = C.Red:Lerp(C.Paper, (math.sin(now * 7) + 1) * 0.5)
 	else
-		s.BarLine.Color = C.Paper
+		s.BarLine.Color = BRASS
 	end
 	s.Fill.BackgroundColor3 = hot
 	-- portrait condition
@@ -497,7 +544,7 @@ local function stepSide(s, m, now, dt, tnow)
 	s.Ready = ready
 	s.MeterText.Text = ready and "ULTIMATE READY" or ""
 	s.MeterText.TextColor3 = C.Gold:Lerp(C.Paper, (math.sin(now * 8) + 1) / 2)
-	s.MeterLine.Color = ready and C.Gold or C.Plum
+	s.MeterLine.Color = ready and C.Gold or Color3.fromRGB(120, 84, 52)
 	-- stance
 	local sd = DuelConfig.StanceOf(n)
 	local stance = m:GetAttribute("Stance") or "A"

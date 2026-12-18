@@ -58,6 +58,33 @@ function Kit.panel(parent, props)
 	return f
 end
 
+-- in-fight fittings, matching the stages' gates and lanterns: lacquer red, old gold, dark wood
+Kit.Lacquer, Kit.LacquerDark, Kit.Brass, Kit.Wood = Color3.fromRGB(176, 40, 46), Color3.fromRGB(70, 14, 24), Color3.fromRGB(222, 182, 92), Color3.fromRGB(34, 20, 18)
+
+-- dress a panel as a shrine plaque: a lacquered mat a few pixels larger behind it and brass studs on its
+-- corners (both siblings, so a clipping panel does not cut them). Returns the mat.
+function Kit.shrine(f, pad)
+	pad = pad or 5
+	local mat = Kit.make("Frame", { Name = f.Name .. "Mat", BackgroundColor3 = Kit.Lacquer, AnchorPoint = f.AnchorPoint, Position = f.Position + UDim2.fromOffset(-pad + f.AnchorPoint.X * pad * 2, -pad + f.AnchorPoint.Y * pad * 2), Size = f.Size + UDim2.fromOffset(pad * 2, pad * 2), ZIndex = math.max(0, f.ZIndex - 1), Visible = f.Visible }, f.Parent)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, mat)
+	Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Kit.Lacquer, Kit.LacquerDark) }, mat)
+	local ar = f:FindFirstChildOfClass("UIAspectRatioConstraint")
+	if ar then
+		Kit.make("UIAspectRatioConstraint", { AspectRatio = ar.AspectRatio }, mat)
+	end
+	for i, c in ipairs({ { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }) do
+		local st = Kit.make("Frame", { Name = "Stud" .. i, BackgroundColor3 = Kit.Brass, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(c[1], c[1] == 0 and pad or -pad, c[2], c[2] == 0 and pad or -pad), Size = UDim2.fromOffset(pad + 3, pad + 3), ZIndex = f.ZIndex + 2 }, mat)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 1 }, st)
+	end
+	f:GetPropertyChangedSignal("Visible"):Connect(function()
+		mat.Visible = f.Visible
+	end)
+	f:GetPropertyChangedSignal("Position"):Connect(function() -- follows the panel's slide-ins
+		mat.Position = f.Position + UDim2.fromOffset(-pad + f.AnchorPoint.X * pad * 2, -pad + f.AnchorPoint.Y * pad * 2)
+	end)
+	return mat
+end
+
 -- the one header every panel screen uses: a pixel icon, the title, an optional dim line under it and an
 -- accent rule that fades to the right. Aspect = the box's width / height in pixels (keeps the icon square).
 -- Kit.header(box, { Title = "SETTINGS", Icon = "Gear", Color = C.Gold, Sub = "...", Aspect = 1.27 }) -> parts

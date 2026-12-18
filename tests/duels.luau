@@ -1407,6 +1407,18 @@ check(ms.Results.Stats.Row2.Win.Visible and not ms.Results.Stats.Row3.Win.Visibl
 check(not hud.Top.Visible, "results: the fight HUD steps aside")
 check(ms.Results.Btn_REMATCH.BackgroundColor3 == DuelConfig.Ui.Red and ms.Results.Btn_MAINMENU.BackgroundColor3 ~= DuelConfig.Ui.Red, "results: the next fight is the main button")
 check(hud.Top:FindFirstChild("Plate") ~= nil and hud.Top.Clock:FindFirstChild("Round") ~= nil, "HUD: a backing plate and the round under the clock")
+do -- the shrine look: lacquer rails with brass caps under the bars, lacquer mats behind portraits, a lantern clock
+	local rails, mats = 0, 0
+	for _, c in ipairs(hud.Top:GetChildren()) do
+		rails += (c.Name == "Rail" and c:FindFirstChild("Cap1") and c:FindFirstChild("Cap2")) and 1 or 0
+		mats += c.Name == "PortMat" and 1 or 0
+	end
+	check(rails == 2 and mats == 2 and hud.Top:FindFirstChild("LanternCap") and hud.Top:FindFirstChild("LanternBase") and hud.Top.Clock.BackgroundColor3 == env.require(cfolder.UIKit).Lacquer, "HUD: lacquer rails, portrait mats and a lantern clock")
+	local res = ms.Results
+	check(res:FindFirstChild("StatsMat") and res.StatsMat:FindFirstChild("Stud4") and res.StatsMat.Position.X.Scale == res.Stats.Position.X.Scale, "results: the stats sit on a lacquer plaque that follows them in")
+	local pm = hud:FindFirstChild("PauseMenu")
+	check(pm and pm:FindFirstChild("BoxMat") ~= nil, "pause: the box is a lacquer plaque too")
+end
 check(not Input.Enabled() or MatchScreens.Locked(), "no fighting on the results screen")
 ms.Results.Btn_REMATCH.Activated:Fire()
 E.__STEP(0.1)

@@ -87,7 +87,8 @@ function MatchScreens.Build(hud, r, remote)
 	-- MATCH STATS: a small table, the winner's row marked in gold
 	local stats = Kit.panel(res, { Name = "Stats", AnchorPoint = Vector2.new(0, 0), Position = UDim2.fromScale(0.52, 0.35), Size = UDim2.fromScale(0.4, 0.27), ZIndex = 32 })
 	ui.ResStats = stats
-	Kit.text(stats, { Name = "Head", Text = "MATCH STATS", TextColor3 = C.Cyan, ZIndex = 33, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.07), Size = UDim2.fromScale(0.6, 0.11) })
+	ui.StatsMat = Kit.shrine(stats, 6)
+	Kit.text(stats, { Name = "Head", Text = "MATCH STATS", TextColor3 = Kit.Brass, ZIndex = 33, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.07), Size = UDim2.fromScale(0.6, 0.11) })
 	ui.ResRows = {}
 	for row = 2, 3 do
 		local band2 = Kit.make("Frame", { Name = "Row" .. row, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.45, Position = UDim2.fromScale(0.03, 0.43 + (row - 2) * 0.27), Size = UDim2.fromScale(0.94, 0.23), ZIndex = 32 }, stats)
@@ -107,12 +108,12 @@ function MatchScreens.Build(hud, r, remote)
 	ui.Stats[13].Text = "DAMAGE"
 	ui.ResButtons = {}
 	local function button(label, y, fn, primary)
-		local base = primary and C.Red or C.Navy
+		local base = primary and C.Red or Kit.Wood
 		local b = Kit.make("TextButton", { Name = "Btn_" .. label:gsub("%W", ""), Text = "", AutoButtonColor = false, BackgroundColor3 = base, Position = UDim2.fromScale(0.52, y), Size = UDim2.fromScale(0.4, 0.07), ZIndex = 32 }, res)
-		Kit.make("UIStroke", { Color = primary and C.Gold or C.Ink, Thickness = 3 }, b)
+		Kit.make("UIStroke", { Color = primary and C.Gold or Color3.fromRGB(120, 84, 52), Thickness = 3 }, b)
 		local l = Kit.text(b, { Name = "Label", Text = label, ZIndex = 33, Position = UDim2.fromScale(0.06, 0.25), Size = UDim2.fromScale(0.88, 0.5) })
 		b.MouseEnter:Connect(function()
-			b.BackgroundColor3 = primary and C.Red:Lerp(C.Gold, 0.25) or C.Plum
+			b.BackgroundColor3 = primary and C.Red:Lerp(C.Gold, 0.25) or Kit.LacquerDark
 			UISound.Play("Hover")
 		end)
 		b.MouseLeave:Connect(function()

@@ -295,10 +295,12 @@ local function buildGame()
 	local veil = Kit.make("Frame", { Name = "PauseMenu", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.35, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 20 }, hud)
 	local box = Kit.panel(veil, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromScale(0.3, 0.62), ZIndex = 21 })
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 0.8 }, box)
-	Kit.text(box, { Name = "Title", Text = "PAUSED", TextColor3 = C.Gold, ZIndex = 22, Position = UDim2.fromScale(0.1, 0.05), Size = UDim2.fromScale(0.8, 0.09) })
+	box.BackgroundColor3 = Color3.fromRGB(24, 14, 20)
+	Kit.shrine(box, 7)
+	Kit.text(box, { Name = "Title", Text = "PAUSED", TextColor3 = Kit.Brass, ZIndex = 22, Position = UDim2.fromScale(0.1, 0.05), Size = UDim2.fromScale(0.8, 0.09) })
 	local rows = {}
 	local function row(label, fn, only)
-		local b = plainButton(box, label, UDim2.fromScale(0.5, 0), UDim2.fromScale(0.84, 0.095), C.Navy)
+		local b = plainButton(box, label, UDim2.fromScale(0.5, 0), UDim2.fromScale(0.84, 0.095), Kit.Wood)
 		b.ZIndex = 22
 		for _, d in ipairs(b:GetDescendants()) do
 			if d:IsA("GuiObject") then
@@ -307,10 +309,10 @@ local function buildGame()
 		end
 		b.MouseEnter:Connect(function()
 			UISound.Play("Hover")
-			b.BackgroundColor3 = C.Plum
+			b.BackgroundColor3 = Kit.LacquerDark
 		end)
 		b.MouseLeave:Connect(function()
-			b.BackgroundColor3 = C.Navy
+			b.BackgroundColor3 = Kit.Wood
 		end)
 		b.Activated:Connect(function()
 			UISound.Play("Select")
