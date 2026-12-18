@@ -3,8 +3,8 @@
 	The fixed duel camera, the animated arena, the menus (home, controls, character select), pixel sprites
 	for every fighter and responsive movement for your own fighter once you have picked one:
 	  (default keys; players rebind them in SETTINGS > CONTROLS, and everything reads Input's bindings)
-	  A / D move (double-tap: run)   Space jump (hold for full height)   S crouch   J light   K heavy
-	  L (hold) block   Shift dodge   U / I abilities   O ultimate (full meter)   P pause
+	  A / D move (double-tap: run)   Space or W jump (hold for full height)   S crouch   CLICK or E light
+	  RIGHT-CLICK or R heavy   F (hold) block   Q dash   1 / 2 abilities   G ultimate (full meter)   P pause
 	Your body is simulated on your machine (no input lag); the server keeps it on the 2D plane and in bounds.
 	Combat requests go to the server, which decides them; the action shows here at once (the same attribute
 	the server then confirms), and knockback the server sends ("Knock") is applied to our own body.

@@ -166,7 +166,7 @@ local LABELS = { Space = "SPACE", LeftShift = "LSHIFT", RightShift = "RSHIFT", L
 	Left = "LEFT", Right = "RIGHT", One = "1", Two = "2", Three = "3", Four = "4", Five = "5", Six = "6", Seven = "7",
 	Eight = "8", Nine = "9", Zero = "0", ButtonA = "A", ButtonB = "B", ButtonX = "X", ButtonY = "Y", ButtonL1 = "LB",
 	ButtonR1 = "RB", ButtonL2 = "LT", ButtonR2 = "RT", ButtonStart = "START", ButtonSelect = "BACK", DPadLeft = "D-LEFT",
-	DPadRight = "D-RIGHT", DPadDown = "D-DOWN", DPadUp = "D-UP", MouseButton1 = "CLICK" }
+	DPadRight = "D-RIGHT", DPadDown = "D-DOWN", DPadUp = "D-UP", MouseButton1 = "CLICK", MouseButton2 = "R-CLICK" }
 
 function Input.LabelOf(keyName)
 	return LABELS[keyName] or string.upper(tostring(keyName or "?"))
@@ -245,6 +245,18 @@ function Input.LoadBinds(t)
 		return
 	end
 	local fresh = { Keys = table.clone(CTRL.Keys), Pad = table.clone(CTRL.Pad) }
+	-- a layout saved before the new defaults (no KeysVersion) that the player never changed moves to them
+	if type(t.Keys) == "table" and t.KeysVersion ~= CTRL.KeysVersion and CTRL.OldKeys then
+		local untouched = true
+		for a, k in pairs(t.Keys) do
+			if CTRL.OldKeys[a] ~= nil and CTRL.OldKeys[a] ~= k then
+				untouched = false
+			end
+		end
+		if untouched then
+			t = { Keys = {}, Pad = t.Pad }
+		end
+	end
 	for _, kind in ipairs({ "Keys", "Pad" }) do
 		local used = {}
 		if type(t[kind]) == "table" then
@@ -283,8 +295,14 @@ end
 local function actionOf(io)
 	if io.UserInputType == Enum.UserInputType.MouseButton1 then
 		return "Light"
+	elseif io.UserInputType == Enum.UserInputType.MouseButton2 then
+		return "Heavy"
 	end
-	return byKey[io.KeyCode.Name]
+	local a = byKey[io.KeyCode.Name]
+	if not a and io.KeyCode == Enum.KeyCode.W then
+		return "Jump" -- W jumps too, unless the player bound W to something
+	end
+	return a
 end
 
 function Input.Init()

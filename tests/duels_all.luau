@@ -2060,7 +2060,15 @@ DuelConfig.Controls = {
 	Order = { "Left", "Right", "Jump", "Down", "Light", "Heavy", "Block", "Dodge", "Ability1", "Ability2", "Ultimate", "Stance", "Burst", "Interact", "Pause" },
 	Names = { Left = "MOVE LEFT", Right = "MOVE RIGHT", Jump = "JUMP", Down = "CROUCH", Light = "LIGHT ATTACK", Heavy = "HEAVY ATTACK",
 		Block = "BLOCK", Dodge = "DASH / DODGE", Ability1 = "ABILITY 1", Ability2 = "ABILITY 2", Ultimate = "ULTIMATE", Stance = "SWITCH STANCE", Burst = "BURST (ESCAPE A COMBO)", Interact = "INTERACT", Pause = "PAUSE" },
-	Keys = { Left = "A", Right = "D", Jump = "Space", Down = "S", Light = "J", Heavy = "K", Block = "L", Dodge = "LeftShift",
+	-- the layout Roblox battlegrounds players already know: CLICK to attack (left click = light, right click =
+	-- heavy, always on top of the keys below), F block, Q dash, 1 / 2 skills, G ultimate. W also jumps while
+	-- nothing else is bound to it.
+	Keys = { Left = "A", Right = "D", Jump = "Space", Down = "S", Light = "E", Heavy = "R", Block = "F", Dodge = "Q",
+		Ability1 = "One", Ability2 = "Two", Ultimate = "G", Stance = "Z", Burst = "X", Interact = "V", Pause = "P" },
+	KeysVersion = 2,
+	-- the first defaults (KeysVersion 1): a saved layout still exactly on these moves to the new defaults once;
+	-- a layout the player changed is kept as it is
+	OldKeys = { Left = "A", Right = "D", Jump = "Space", Down = "S", Light = "J", Heavy = "K", Block = "L", Dodge = "LeftShift",
 		Ability1 = "U", Ability2 = "I", Ultimate = "O", Stance = "Q", Burst = "G", Interact = "E", Pause = "P" },
 	Pad = { Left = "DPadLeft", Right = "DPadRight", Jump = "ButtonA", Down = "DPadDown", Light = "ButtonX", Heavy = "ButtonY",
 		Block = "ButtonL2", Dodge = "ButtonB", Ability1 = "ButtonR1", Ability2 = "ButtonL1", Ultimate = "ButtonR2", Stance = "ButtonL3", Burst = "ButtonR3", Interact = "ButtonSelect", Pause = "ButtonStart" },
@@ -8889,6 +8897,9 @@ function Settings.Clean(t)
 			end
 		end
 	end
+	if type(t.KeysVersion) == "number" and t.KeysVersion == math.floor(t.KeysVersion) and t.KeysVersion >= 1 and t.KeysVersion <= 99 then
+		out.KeysVersion = t.KeysVersion
+	end
 	for _, v in ipairs({ "Sfx", "Music", "Ui", "Voice" }) do
 		if type(t[v]) == "number" and t[v] == t[v] then
 			out[v] = math.clamp(t[v], 0, 1)
@@ -10763,7 +10774,7 @@ function CombatHud.KeysText(fighterId)
 	local kit = f and f.Kit
 	local abilities = kit and string.format("%s %s   %s %s   %s ULT: %s", L("Ability1"), kit.S1Name, L("Ability2"), kit.S2Name, L("Ultimate"), kit.Ult)
 		or string.format("%s %s ABILITIES   %s ULT", L("Ability1"), L("Ability2"), L("Ultimate"))
-	return string.format("%s %s MOVE   %s JUMP   %s LIGHT   %s HEAVY   %s BLOCK   %s DASH   %s   %s STANCE",
+	return string.format("%s %s MOVE   %s JUMP   CLICK / %s LIGHT   R-CLICK / %s HEAVY   %s BLOCK   %s DASH   %s   %s STANCE",
 		L("Left"), L("Right"), L("Jump"), L("Light"), L("Heavy"), L("Block"), L("Dodge"), abilities, L("Stance"))
 end
 
@@ -13022,7 +13033,7 @@ local LABELS = { Space = "SPACE", LeftShift = "LSHIFT", RightShift = "RSHIFT", L
 	Left = "LEFT", Right = "RIGHT", One = "1", Two = "2", Three = "3", Four = "4", Five = "5", Six = "6", Seven = "7",
 	Eight = "8", Nine = "9", Zero = "0", ButtonA = "A", ButtonB = "B", ButtonX = "X", ButtonY = "Y", ButtonL1 = "LB",
 	ButtonR1 = "RB", ButtonL2 = "LT", ButtonR2 = "RT", ButtonStart = "START", ButtonSelect = "BACK", DPadLeft = "D-LEFT",
-	DPadRight = "D-RIGHT", DPadDown = "D-DOWN", DPadUp = "D-UP", MouseButton1 = "CLICK" }
+	DPadRight = "D-RIGHT", DPadDown = "D-DOWN", DPadUp = "D-UP", MouseButton1 = "CLICK", MouseButton2 = "R-CLICK" }
 
 function Input.LabelOf(keyName)
 	return LABELS[keyName] or string.upper(tostring(keyName or "?"))
@@ -13101,6 +13112,18 @@ function Input.LoadBinds(t)
 		return
 	end
 	local fresh = { Keys = table.clone(CTRL.Keys), Pad = table.clone(CTRL.Pad) }
+	-- a layout saved before the new defaults (no KeysVersion) that the player never changed moves to them
+	if type(t.Keys) == "table" and t.KeysVersion ~= CTRL.KeysVersion and CTRL.OldKeys then
+		local untouched = true
+		for a, k in pairs(t.Keys) do
+			if CTRL.OldKeys[a] ~= nil and CTRL.OldKeys[a] ~= k then
+				untouched = false
+			end
+		end
+		if untouched then
+			t = { Keys = {}, Pad = t.Pad }
+		end
+	end
 	for _, kind in ipairs({ "Keys", "Pad" }) do
 		local used = {}
 		if type(t[kind]) == "table" then
@@ -13139,8 +13162,14 @@ end
 local function actionOf(io)
 	if io.UserInputType == Enum.UserInputType.MouseButton1 then
 		return "Light"
+	elseif io.UserInputType == Enum.UserInputType.MouseButton2 then
+		return "Heavy"
 	end
-	return byKey[io.KeyCode.Name]
+	local a = byKey[io.KeyCode.Name]
+	if not a and io.KeyCode == Enum.KeyCode.W then
+		return "Jump" -- W jumps too, unless the player bound W to something
+	end
+	return a
 end
 
 function Input.Init()
@@ -16928,7 +16957,7 @@ end
 
 function SettingsScreen.Snapshot()
 	local b = Input.Binds()
-	return { Keys = b.Keys, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music, Ui = UISound.Volumes.Ui, Voice = UISound.Volumes.Voice, ReduceMotion = Kit.ReduceMotion,
+	return { Keys = b.Keys, KeysVersion = CTRL.KeysVersion, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music, Ui = UISound.Volumes.Ui, Voice = UISound.Volumes.Voice, ReduceMotion = Kit.ReduceMotion,
 		ReduceFlash = Kit.ReduceFlash, BlockToggle = Input.BlockToggle, LargeText = Kit.LargeText, SafeColors = Kit.SafeColors }
 end
 
@@ -19734,16 +19763,23 @@ Input.Press("Jump")
 check(Input.TakeJump(0.12) == true and Input.TakeJump(0.12) == false, "a jump press is used once")
 Input.Release("Jump")
 -- keybinds: the player's own keys, clashes refused unless swapped, reset
-check(Input.Key("Light") == "J" and Input.Label("Dodge") == "LSHIFT", "default keys from DuelConfig.Controls")
-local okK, clashA = Input.SetKey("Light", "K", false)
-check(not okK and clashA == "Heavy" and Input.Key("Light") == "J", "a key in use is refused and the clash named")
-okK = Input.SetKey("Light", "K", true)
-check(okK and Input.Key("Light") == "K" and Input.Key("Heavy") == "J", "SWAP: the two actions trade keys")
+check(Input.Key("Light") == "E" and Input.Label("Dodge") == "Q" and Input.Label("Ability1") == "1" and Input.Key("Block") == "F" and Input.Key("Ultimate") == "G", "default keys: the battlegrounds layout (F block, Q dash, 1 / 2, G)")
+local okK, clashA = Input.SetKey("Light", "R", false)
+check(not okK and clashA == "Heavy" and Input.Key("Light") == "E", "a key in use is refused and the clash named")
+okK = Input.SetKey("Light", "R", true)
+check(okK and Input.Key("Light") == "R" and Input.Key("Heavy") == "E", "SWAP: the two actions trade keys")
 check(not Input.SetKey("Light", "Escape", true), "Roblox's own keys cannot be bound")
 Input.ResetBinds()
-check(Input.Key("Light") == "J" and Input.Key("Heavy") == "K", "reset puts every key back")
-Input.LoadBinds({ Keys = { Light = "F", Heavy = "F", Jump = "Nope!" } })
-check(Input.Key("Light") == "F" and Input.Key("Heavy") == "K" and Input.Key("Jump") == "Space", "saved binds: doubles and junk keep their defaults")
+check(Input.Key("Light") == "E" and Input.Key("Heavy") == "R", "reset puts every key back")
+Input.LoadBinds({ KeysVersion = 2, Keys = { Light = "H", Heavy = "H", Jump = "Nope!" } })
+check(Input.Key("Light") == "H" and Input.Key("Heavy") == "R" and Input.Key("Jump") == "Space", "saved binds: doubles and junk keep their defaults")
+Input.LoadBinds({ Keys = table.clone(DuelConfig.Controls.OldKeys) })
+check(Input.Key("Light") == "E" and Input.Key("Dodge") == "Q", "an old save still on the first defaults moves to the new layout")
+local custom = table.clone(DuelConfig.Controls.OldKeys)
+custom.Light = "H"
+Input.LoadBinds({ Keys = custom })
+check(Input.Key("Light") == "H" and Input.Key("Dodge") == "LeftShift", "an old save the player changed is kept as it is")
+Input.ResetBinds()
 Input.ResetBinds()
 Input.SetEnabled(false)
 Input.Press("Right")
@@ -20083,7 +20119,7 @@ settle()
 -- CONTROLS: click a key, press the new one; a clash asks first
 click(sbox.Tab_CONTROLS)
 check(sbox.Controls.Visible and sbox.Btn_RESET.Visible, "CONTROLS tab lists the bindings")
-check(sbox.Controls.Key_Light.Label.Text == "J" and sbox.Controls.Pad_Light.Text == "X", "each action shows its key and gamepad button")
+check(sbox.Controls.Key_Light.Label.Text == "E" and sbox.Controls.Pad_Light.Text == "X", "each action shows its key and gamepad button")
 click(sbox.Controls.Key_Light)
 check(sbox.Controls.Key_Light.Label.Text == "PRESS A KEY", "waiting for the next key")
 local UIS = E.game:GetService("UserInputService")
@@ -20095,12 +20131,12 @@ end
 keyPress(E.Enum.KeyCode.H)
 check(Input.Key("Light") == "H" and sbox.Controls.Key_Light.Label.Text == "H", "the pressed key is now LIGHT ATTACK")
 click(sbox.Controls.Key_Light)
-keyPress(E.Enum.KeyCode.K)
+keyPress(E.Enum.KeyCode.R)
 check(Input.Key("Light") == "H" and sbox.Clash.Visible, "a key in use: nothing changes, the clash is shown")
 click(sbox.Clash.Btn_SWAP)
-check(Input.Key("Light") == "K" and Input.Key("Heavy") == "H" and not sbox.Clash.Visible, "SWAP resolves it")
+check(Input.Key("Light") == "R" and Input.Key("Heavy") == "H" and not sbox.Clash.Visible, "SWAP resolves it")
 click(sbox.Btn_RESET)
-check(Input.Key("Light") == "J" and Input.Key("Heavy") == "K", "RESET DEFAULTS")
+check(Input.Key("Light") == "E" and Input.Key("Heavy") == "R", "RESET DEFAULTS")
 settle()
 check(sbox.Title.Text == "SETTINGS" and sbox:FindFirstChild("HeadIcon") ~= nil, "SETTINGS uses the shared header")
 do
@@ -20186,7 +20222,7 @@ check(ss.Showcase.BigName.Text == DuelConfig.Roster[2].Name and ss.Band.Backgrou
 local r2 = DuelConfig.Roster[2]
 check(ss.Info.FighterDifficulty.Text == r2.Difficulty:upper() and ss.Info.LoreKey.Text == "CHARACTER LORE" and ss.Info.FighterBio.Text == r2.Lore, "difficulty and CHARACTER LORE")
 check(ss.Info["PipPower" .. r2.Stats.Power].BackgroundColor3 == r2.Accent and (r2.Stats.Power == 5 or ss.Info["PipPower" .. (r2.Stats.Power + 1)].BackgroundColor3 ~= r2.Accent), "stat pips")
-check(ss.Info.Ability1.AbilityName.Text == r2.Kit.S1Name and ss.Info.Ability3.AbilityName.Text == r2.Kit.Ult and ss.Info.Ability1.Key.Label.Text == "U", "ability and ultimate previews with the player's keys")
+check(ss.Info.Ability1.AbilityName.Text == r2.Kit.S1Name and ss.Info.Ability3.AbilityName.Text == r2.Kit.Ult and ss.Info.Ability1.Key.Label.Text == "1", "ability and ultimate previews with the player's keys")
 ss.Info.Ability2.Activated:Fire()
 E.__STEP(0.05)
 check(ss.Info.Ability2.BackgroundTransparency < 1 and sel.PreviewSlot == 2, "choosing an ability previews it")
@@ -20558,7 +20594,7 @@ E.__STEP(0.3)
 check(hud.Top.Bar2.Fill.Size.X.Scale < 1, "opponent's health bar slides down")
 check(hud.Top.Bar2.Drain.Size.X.Scale > hud.Top.Bar2.Fill.Size.X.Scale - 1e-6, "the pale damage chunk trails behind")
 check(hud.Top.FighterName1.Text == DuelConfig.Roster[c1:GetAttribute("FighterId")].Name, "HUD carries the fighters' names")
-check(hud.Top.Ability1_1.Key.Text == "U" and hud.Top.Ability3_1.Key.Text == "O", "ability slots show the player's keys")
+check(hud.Top.Ability1_1.Key.Text == "1" and hud.Top.Ability3_1.Key.Text == "G", "ability slots show the player's keys")
 c4:SetAttribute("Health", 12)
 E.__STEP(0.1)
 check(hud.Top.Portrait2.State.Text == "CRITICAL", "portrait shows the fighter's condition")
@@ -21392,7 +21428,7 @@ do
 		check(ok and up > 0 and math.abs(up - down) < 1e-6, r.Name .. ": stances " .. tostring(f and f.A) .. " / " .. tostring(f and f.B) .. ", trade +" .. up .. " / -" .. down)
 		check(DuelConfig.StanceMod(i, "A", "Power") == 1 and DuelConfig.StanceMod(i, "A", "Speed") == 1, r.Name .. ": stance A changes nothing")
 	end
-	check(DuelConfig.Controls.Keys.Stance == "Q" and DuelConfig.Controls.Pad.Stance == "ButtonL3", "Stance is a rebindable action (Q / L3)")
+	check(DuelConfig.Controls.Keys.Stance == "Z" and DuelConfig.Controls.Pad.Stance == "ButtonL3", "Stance is a rebindable action (Z / L3)")
 
 	-- the server owns the switch
 	for _, p in ipairs(Players:GetPlayers()) do

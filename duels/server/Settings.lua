@@ -35,6 +35,9 @@ function Settings.Clean(t)
 			end
 		end
 	end
+	if type(t.KeysVersion) == "number" and t.KeysVersion == math.floor(t.KeysVersion) and t.KeysVersion >= 1 and t.KeysVersion <= 99 then
+		out.KeysVersion = t.KeysVersion
+	end
 	for _, v in ipairs({ "Sfx", "Music", "Ui", "Voice" }) do
 		if type(t[v]) == "number" and t[v] == t[v] then
 			out[v] = math.clamp(t[v], 0, 1)

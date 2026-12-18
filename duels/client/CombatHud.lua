@@ -44,7 +44,7 @@ function CombatHud.KeysText(fighterId)
 	local kit = f and f.Kit
 	local abilities = kit and string.format("%s %s   %s %s   %s ULT: %s", L("Ability1"), kit.S1Name, L("Ability2"), kit.S2Name, L("Ultimate"), kit.Ult)
 		or string.format("%s %s ABILITIES   %s ULT", L("Ability1"), L("Ability2"), L("Ultimate"))
-	return string.format("%s %s MOVE   %s JUMP   %s LIGHT   %s HEAVY   %s BLOCK   %s DASH   %s   %s STANCE",
+	return string.format("%s %s MOVE   %s JUMP   CLICK / %s LIGHT   R-CLICK / %s HEAVY   %s BLOCK   %s DASH   %s   %s STANCE",
 		L("Left"), L("Right"), L("Jump"), L("Light"), L("Heavy"), L("Block"), L("Dodge"), abilities, L("Stance"))
 end
 
