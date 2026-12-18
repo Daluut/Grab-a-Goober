@@ -1523,23 +1523,23 @@ DuelConfig.Art = {
 	-- (the old frames were shrunk to 62 px, which made them soft). One image each: assets/duels/v2/fighter_NN_1.png
 	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red).
 	V2 = {
-		[1] = { Sheets = { 0 } }, -- fighter_01_1.png
-		[2] = { Sheets = { 0 } }, -- fighter_02_1.png
-		[3] = { Sheets = { 0 } }, -- fighter_03_1.png
-		[4] = { Sheets = { 0 } }, -- fighter_04_1.png
-		[5] = { Sheets = { 0 } }, -- fighter_05_1.png
-		[6] = { Sheets = { 0 } }, -- fighter_06_1.png
-		[7] = { Sheets = { 0 } }, -- fighter_07_1.png
-		[8] = { Sheets = { 0 } }, -- fighter_08_1.png
-		[9] = { Sheets = { 0 } }, -- fighter_09_1.png
-		[10] = { Sheets = { 0 } }, -- fighter_10_1.png
-		[11] = { Sheets = { 0 } }, -- fighter_11_1.png
-		[12] = { Sheets = { 0 } }, -- fighter_12_1.png
-		[13] = { Sheets = { 0 } }, -- fighter_13_1.png
-		[14] = { Sheets = { 0 } }, -- fighter_14_1.png
-		[15] = { Sheets = { 0 } }, -- fighter_15_1.png
-		[16] = { Sheets = { 0 } }, -- fighter_16_1.png
-		[17] = { Sheets = { 0 } }, -- fighter_17_1.png
+		[1] = { Sheets = { 110145949381838 } }, -- fighter_01_1.png
+		[2] = { Sheets = { 105449250556869 } }, -- fighter_02_1.png
+		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
+		[4] = { Sheets = { 114426902367651 } }, -- fighter_04_1.png
+		[5] = { Sheets = { 100542242083890 } }, -- fighter_05_1.png
+		[6] = { Sheets = { 80517354349902 } }, -- fighter_06_1.png
+		[7] = { Sheets = { 94833667505035 } }, -- fighter_07_1.png
+		[8] = { Sheets = { 85091594022058 } }, -- fighter_08_1.png
+		[9] = { Sheets = { 125527862145984 } }, -- fighter_09_1.png
+		[10] = { Sheets = { 117321584798373 } }, -- fighter_10_1.png
+		[11] = { Sheets = { 97637783171548 } }, -- fighter_11_1.png
+		[12] = { Sheets = { 115538975421698 } }, -- fighter_12_1.png
+		[13] = { Sheets = { 108785176330268 } }, -- fighter_13_1.png
+		[14] = { Sheets = { 82512049659725 } }, -- fighter_14_1.png
+		[15] = { Sheets = { 137678630625668 } }, -- fighter_15_1.png
+		[16] = { Sheets = { 113173769286093 } }, -- fighter_16_1.png
+		[17] = { Sheets = { 110622931817872 } }, -- fighter_17_1.png
 	},
 	UseV2 = true,
 }
@@ -3508,7 +3508,7 @@ return {
 		Underfloor = { 24, 14, 12 },
 	},
 	Preview = { Thumb = 0 },
-	Music = 0,
+	Music = 86806746392993,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 16, Platforms = {} }, -- platforms { X, Y, W } (Duels.Knockout)
@@ -3555,7 +3555,7 @@ return {
 		Underfloor = { 23, 14, 44 },
 	},
 	Preview = { Thumb = 0 },
-	Music = 0,
+	Music = 139816729769965,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 13, Platforms = { { X = -8, Y = 4.5, W = 6 }, { X = 8, Y = 4.5, W = 6 }, { X = 0, Y = 9, W = 7 } } }, -- platforms { X, Y, W } (Duels.Knockout)
@@ -3596,7 +3596,7 @@ return {
 		Underfloor = { 30, 32, 48 },
 	},
 	Preview = { Thumb = 0 },
-	Music = 0,
+	Music = 78527075277000,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 15, Platforms = { { X = -6, Y = 5, W = 8 }, { X = 9, Y = 7.5, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
@@ -3643,7 +3643,7 @@ return {
 		Underfloor = { 14, 14, 24 },
 	},
 	Preview = { Thumb = 0 },
-	Music = 0,
+	Music = 90465598985187,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 12, Platforms = { { X = -9, Y = 5, W = 5 }, { X = 0, Y = 5, W = 5 }, { X = 9, Y = 5, W = 5 } } }, -- platforms { X, Y, W } (Duels.Knockout)
@@ -3692,7 +3692,7 @@ return {
 		Underfloor = { 20, 16, 12 },
 	},
 	Preview = { Thumb = 0 },
-	Music = 0,
+	Music = 135677487604263,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 14, Platforms = { { X = -7, Y = 4.5, W = 6 }, { X = 7, Y = 4.5, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
@@ -3740,7 +3740,7 @@ return {
 		Underfloor = { 20, 20, 30 },
 	},
 	Preview = { Thumb = 0 },
-	Music = 0,
+	Music = 91333785072456,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
@@ -3783,7 +3783,7 @@ return {
 		Underfloor = { 110, 120, 140 },
 	},
 	Preview = { Thumb = 0 },
-	Music = 0,
+	Music = 73572192808928,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 14, Platforms = { { X = -8, Y = 6, W = 6 }, { X = 8, Y = 6, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
@@ -3830,7 +3830,7 @@ return {
 		Underfloor = { 40, 24, 24 },
 	},
 	Preview = { Thumb = 0 },
-	Music = 0,
+	Music = 78792701159558,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 13, Platforms = { { X = 0, Y = 5, W = 10 } } }, -- platforms { X, Y, W } (Duels.Knockout)
@@ -3878,7 +3878,7 @@ return {
 		Underfloor = { 18, 10, 14 },
 	},
 	Preview = { Thumb = 0 },
-	Music = 0,
+	Music = 135875507885396,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 12, Platforms = { { X = -7, Y = 4, W = 5 }, { X = 7, Y = 4, W = 5 }, { X = -3, Y = 8.5, W = 4 }, { X = 3, Y = 8.5, W = 4 } } }, -- platforms { X, Y, W } (Duels.Knockout)
@@ -20845,7 +20845,7 @@ E.__STEP(0.05)
 check(not ms.Versus.Visible, "any key skips the versus screen")
 E.__STEP(RD.VersusTime)
 check(ms.Banner.Visible and (ms.Banner.Text == "ROUND 1" or ms.Banner.Text == "FIGHT!"), "ROUND 1 / FIGHT! banner")
-check(DuelMusic.Track == "Battle", "rounds: the battle theme")
+check(DuelMusic.Track == "Battle" or (DuelMusic.Track or ""):match("^Map:") ~= nil, "rounds: the battle theme (or the stage's own)")
 -- VS CPU: rounds against the AI; your rematch is enough
 send(p4, "Leave")
 E.__STEP(0.3)
@@ -21855,10 +21855,12 @@ do
 	send(p1, "PartnerMode", "stand")
 	E.__STEP(1)
 	local MapsM = env.require(RS.Duels.Maps)
+	local realMusic = MapsM.Get("MountainPass").Music
+	MapsM.Get("MountainPass").Music = 0
 	check(DuelMusicC.Want("Game") == "Battle", "a stage without its own track plays BATTLE")
 	MapsM.Get("MountainPass").Music = 12345
 	check(DuelMusicC.Want("Game") == "Map:MountainPass", "a stage with its own track plays it")
-	MapsM.Get("MountainPass").Music = 0
+	MapsM.Get("MountainPass").Music = realMusic
 	local me, dummy = p1.Character, MM.Cpu(MM.Of(p1))
 	dummy:SetAttribute("Action", "attack")
 	dummy:SetAttribute("Move", "Ult")

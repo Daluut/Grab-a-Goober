@@ -25,23 +25,23 @@ DuelConfig.Art = {
 	-- (the old frames were shrunk to 62 px, which made them soft). One image each: assets/duels/v2/fighter_NN_1.png
 	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red).
 	V2 = {
-		[1] = { Sheets = { 0 } }, -- fighter_01_1.png
-		[2] = { Sheets = { 0 } }, -- fighter_02_1.png
-		[3] = { Sheets = { 0 } }, -- fighter_03_1.png
-		[4] = { Sheets = { 0 } }, -- fighter_04_1.png
-		[5] = { Sheets = { 0 } }, -- fighter_05_1.png
-		[6] = { Sheets = { 0 } }, -- fighter_06_1.png
-		[7] = { Sheets = { 0 } }, -- fighter_07_1.png
-		[8] = { Sheets = { 0 } }, -- fighter_08_1.png
-		[9] = { Sheets = { 0 } }, -- fighter_09_1.png
-		[10] = { Sheets = { 0 } }, -- fighter_10_1.png
-		[11] = { Sheets = { 0 } }, -- fighter_11_1.png
-		[12] = { Sheets = { 0 } }, -- fighter_12_1.png
-		[13] = { Sheets = { 0 } }, -- fighter_13_1.png
-		[14] = { Sheets = { 0 } }, -- fighter_14_1.png
-		[15] = { Sheets = { 0 } }, -- fighter_15_1.png
-		[16] = { Sheets = { 0 } }, -- fighter_16_1.png
-		[17] = { Sheets = { 0 } }, -- fighter_17_1.png
+		[1] = { Sheets = { 110145949381838 } }, -- fighter_01_1.png
+		[2] = { Sheets = { 105449250556869 } }, -- fighter_02_1.png
+		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
+		[4] = { Sheets = { 114426902367651 } }, -- fighter_04_1.png
+		[5] = { Sheets = { 100542242083890 } }, -- fighter_05_1.png
+		[6] = { Sheets = { 80517354349902 } }, -- fighter_06_1.png
+		[7] = { Sheets = { 94833667505035 } }, -- fighter_07_1.png
+		[8] = { Sheets = { 85091594022058 } }, -- fighter_08_1.png
+		[9] = { Sheets = { 125527862145984 } }, -- fighter_09_1.png
+		[10] = { Sheets = { 117321584798373 } }, -- fighter_10_1.png
+		[11] = { Sheets = { 97637783171548 } }, -- fighter_11_1.png
+		[12] = { Sheets = { 115538975421698 } }, -- fighter_12_1.png
+		[13] = { Sheets = { 108785176330268 } }, -- fighter_13_1.png
+		[14] = { Sheets = { 82512049659725 } }, -- fighter_14_1.png
+		[15] = { Sheets = { 137678630625668 } }, -- fighter_15_1.png
+		[16] = { Sheets = { 113173769286093 } }, -- fighter_16_1.png
+		[17] = { Sheets = { 110622931817872 } }, -- fighter_17_1.png
 	},
 	UseV2 = true,
 }

@@ -1452,7 +1452,7 @@ E.__STEP(0.05)
 check(not ms.Versus.Visible, "any key skips the versus screen")
 E.__STEP(RD.VersusTime)
 check(ms.Banner.Visible and (ms.Banner.Text == "ROUND 1" or ms.Banner.Text == "FIGHT!"), "ROUND 1 / FIGHT! banner")
-check(DuelMusic.Track == "Battle", "rounds: the battle theme")
+check(DuelMusic.Track == "Battle" or (DuelMusic.Track or ""):match("^Map:") ~= nil, "rounds: the battle theme (or the stage's own)")
 -- VS CPU: rounds against the AI; your rematch is enough
 send(p4, "Leave")
 E.__STEP(0.3)
@@ -2462,10 +2462,12 @@ do
 	send(p1, "PartnerMode", "stand")
 	E.__STEP(1)
 	local MapsM = env.require(RS.Duels.Maps)
+	local realMusic = MapsM.Get("MountainPass").Music
+	MapsM.Get("MountainPass").Music = 0
 	check(DuelMusicC.Want("Game") == "Battle", "a stage without its own track plays BATTLE")
 	MapsM.Get("MountainPass").Music = 12345
 	check(DuelMusicC.Want("Game") == "Map:MountainPass", "a stage with its own track plays it")
-	MapsM.Get("MountainPass").Music = 0
+	MapsM.Get("MountainPass").Music = realMusic
 	local me, dummy = p1.Character, MM.Cpu(MM.Of(p1))
 	dummy:SetAttribute("Action", "attack")
 	dummy:SetAttribute("Move", "Ult")

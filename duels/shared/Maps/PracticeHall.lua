@@ -26,7 +26,7 @@ return {
 		Underfloor = { 20, 20, 30 },
 	},
 	Preview = { Thumb = 0 },
-	Music = 0,
+	Music = 91333785072456,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)

@@ -25,7 +25,7 @@ return {
 		Underfloor = { 20, 16, 12 },
 	},
 	Preview = { Thumb = 0 },
-	Music = 0,
+	Music = 135677487604263,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 14, Platforms = { { X = -7, Y = 4.5, W = 6 }, { X = 7, Y = 4.5, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
