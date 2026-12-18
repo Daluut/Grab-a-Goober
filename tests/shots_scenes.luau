@@ -1,0 +1,93 @@
+-- SCREENSHOT SCENES (tests/shots.py runs these after the duel tests, in the same chunk: E, p1, Net, Menu,
+-- send, cfolder, sfolder, DuelConfig ... are the tests' own). Each SHOT(tag, E, p1) becomes shots/<tag>.png.
+local function scene(tag, fn)
+	local okS, errS = pcall(fn)
+	if not okS then
+		print("SCENE-FAIL " .. tag .. ": " .. tostring(errS))
+	end
+end
+local function shot(tag)
+	SHOT(tag, E, p1)
+end
+local cam0 = E.workspace.CurrentCamera
+cam0.ViewportSize = E.Vector2.new(1600, 900)
+for _, p in ipairs(Players:GetPlayers()) do
+	Net.OnServerEvent:Fire(p, "Leave")
+end
+E.__STEP(1)
+local MenuS = env.require(cfolder.Menu)
+local InputS = env.require(cfolder.Input)
+local MMs = env.require(sfolder.MatchManager)
+local function go(name, arg)
+	MenuS.Busy = false
+	MenuS.Go(name, arg)
+	E.__STEP(0.8)
+end
+scene("menus", function()
+	go("Main")
+	E.__STEP(1.5)
+	shot("01_main")
+	for i, name in ipairs({ "Play", "Select", "MapSelect", "Shop", "Progress", "Profile", "Settings", "Boards", "Credits" }) do
+		go(name)
+		E.__STEP(0.6)
+		shot(string.format("%02d_%s", i + 1, name:lower()))
+	end
+end)
+scene("fight", function()
+	go("Main")
+	E.__STEP(DuelConfig.PickCooldown)
+	send(p1, "VsCpu", 1, "Normal", 16, "LanternShrine")
+	E.__STEP(1.2)
+	shot("20_versus")
+	for _ = 1, 80 do
+		if mattr("DuelPhase") == "fight" then
+			break
+		end
+		E.__STEP(0.1)
+	end
+	E.__STEP(0.6)
+	shot("21_fight")
+	local me = p1.Character
+	me:SetAttribute("Meter", DuelConfig.Combat.MeterMax)
+	E.__STEP(0.1)
+	InputS.Press("Ultimate")
+	E.__STEP(1 / 60)
+	InputS.Release("Ultimate")
+	E.__STEP(0.12)
+	shot("22_ult_cutin_a")
+	E.__STEP(0.25)
+	shot("23_ult_cutin_b")
+	E.__STEP(1.6)
+	shot("24_after_ult")
+	local inst = MMs.Of(p1)
+	local cpu = inst and MMs.Cpu(inst)
+	if cpu then
+		cpu:SetAttribute("Health", 1)
+	end
+	for _ = 1, 30 do
+		InputS.Press("Light")
+		E.__STEP(1 / 30)
+		InputS.Release("Light")
+		E.__STEP(0.15)
+		if mattr("DuelPhase") == "ko" then
+			break
+		end
+	end
+	E.__STEP(0.3)
+	shot("25_ko")
+end)
+scene("knockout", function()
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(DuelConfig.PickCooldown + 1)
+	send(p1, "VsCpu", 1, "Normal", 2, "LanternShrine", "Knockout")
+	for _ = 1, 80 do
+		if mattr("DuelPhase") == "fight" then
+			break
+		end
+		E.__STEP(0.1)
+	end
+	E.__STEP(0.6)
+	shot("30_knockout")
+end)

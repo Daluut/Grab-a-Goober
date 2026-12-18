@@ -54,6 +54,9 @@ if RunService:IsStudio() then
 	local function showError()
 		local msg = RS.Duels:GetAttribute("ServerError")
 		if not msg or msg == "" then
+			if bar then
+				bar.Visible = false -- cleared
+			end
 			return
 		end
 		if not bar then
@@ -74,6 +77,7 @@ if RunService:IsStudio() then
 			bar.Parent = gui
 			gui.Parent = player:WaitForChild("PlayerGui")
 		end
+		bar.Visible = true
 		bar.Text = "[STUDIO] SERVER ERROR: " .. msg
 	end
 	RS.Duels:GetAttributeChangedSignal("ServerError"):Connect(showError)

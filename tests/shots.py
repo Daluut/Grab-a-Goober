@@ -1,0 +1,211 @@
+"""SCREENSHOTS of the duel game without Studio.
+
+Runs the duel test bundle with tests/shots_driver.luau in front and tests/shots_scenes.luau after it; every
+SHOT(tag) there prints the real on-screen rectangles of everything visible (GUI, arena layers, fighter
+billboards). This draws them with the game's own art into shots/<tag>.png.
+
+Run:  python tests/shots.py [tag-filter]      (needs the luau CLI: LUAU env var or `luau` on PATH)
+"""
+import json
+import os
+import re
+import subprocess
+import sys
+
+from PIL import Image, ImageDraw, ImageFont
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+OUT = os.path.join(ROOT, "shots")
+FONT = os.path.join(ROOT, "tools", "fonts", "PressStart2P-Regular.ttf")
+
+
+def asset_map():
+    """image id -> local png, from DuelConfig and the map modules"""
+    cfg = open(os.path.join(ROOT, "duels", "shared", "DuelConfig.lua"), encoding="utf-8").read()
+    m = {}
+    sheets = re.search(r"Sheets = \{ ([\d, ]+) \}", cfg)
+    if sheets:
+        for i, sid in enumerate(sheets.group(1).split(","), start=1):
+            m[sid.strip()] = os.path.join(ROOT, "assets", "duels", f"fighters_{i}.png")
+    show = re.search(r"Showcase = (\d+)", cfg)
+    if show:
+        m[show.group(1)] = os.path.join(ROOT, "assets", "duels", "showcase.png")
+    por = re.search(r"Portraits = \{ Id = (\d+)", cfg)
+    if por:
+        m[por.group(1)] = os.path.join(ROOT, "assets", "duels", "portraits.png")
+    for n, ids in re.findall(r"\[(\d+)\] = \{ Sheets = \{ ([\d, ]+) \} \}", cfg):
+        for k, sid in enumerate(ids.split(","), start=1):
+            m[sid.strip()] = os.path.join(ROOT, "assets", "duels", "v2", f"fighter_{int(n):02d}_{k}.png")
+    shrine = open(os.path.join(ROOT, "duels", "shared", "Maps", "LanternShrine.lua"), encoding="utf-8").read()
+    at = re.search(r"Atlas = (\d+)", shrine)
+    if at:
+        m[at.group(1)] = os.path.join(ROOT, "assets", "duels", "arena.png")
+    return {k: v for k, v in m.items() if os.path.exists(v)}
+
+
+_imgs = {}
+
+
+def load(path):
+    if path not in _imgs:
+        _imgs[path] = Image.open(path).convert("RGBA")
+    return _imgs[path]
+
+
+_fonts = {}
+
+
+def font(size):
+    size = max(4, int(size))
+    if size not in _fonts:
+        try:
+            _fonts[size] = ImageFont.truetype(FONT, size)
+        except OSError:
+            _fonts[size] = ImageFont.load_default()
+    return _fonts[size]
+
+
+def fit(text, w, h):
+    lines = text.split("\n")
+    lo, hi = 4, max(5, int(h / max(1, len(lines))))
+    best = lo
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        f = font(mid)
+        tw = max(f.getlength(l) for l in lines)
+        if tw <= w and mid * len(lines) * 1.15 <= h + 1:
+            best, lo = mid, mid + 1
+        else:
+            hi = mid - 1
+    return best
+
+
+def rgba(c, a):
+    return (int(c[0]), int(c[1]), int(c[2]), int(a))
+
+
+def draw_el(e, assets):
+    w, h = max(1, int(round(e["w"]))), max(1, int(round(e["h"])))
+    if w > 6000 or h > 6000:
+        return None
+    layer = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    if "bg" in e:
+        a = int(255 * (1 - e["bgT"]))
+        d.rectangle([0, 0, w - 1, h - 1], fill=rgba(e["bg"], a))
+    if "img" in e and e["img"] in assets:
+        src = load(assets[e["img"]])
+        ox, oy = e["ro"]
+        sx, sy = e["rs"]
+        if sx == 0 or sy == 0:
+            crop = src
+        else:
+            x0, x1 = sorted((ox, ox + sx))
+            crop = src.crop((int(round(x0)), int(round(oy)), int(round(x1)), int(round(oy + sy))))
+            if sx < 0:
+                crop = crop.transpose(Image.FLIP_LEFT_RIGHT)
+        crop = crop.resize((w, h), Image.NEAREST)
+        tint = [int(v) for v in e.get("imgC", [255, 255, 255])]
+        if tint != [255, 255, 255] or e.get("imgT", 0) > 0:
+            r, g, b, a = crop.split()
+            r = r.point(lambda v: v * tint[0] // 255)
+            g = g.point(lambda v: v * tint[1] // 255)
+            b = b.point(lambda v: v * tint[2] // 255)
+            a = a.point(lambda v: int(v * (1 - e.get("imgT", 0))))
+            crop = Image.merge("RGBA", (r, g, b, a))
+        layer.alpha_composite(crop)
+    elif "img" in e:  # an image we have no local copy of: a hatched box so it shows
+        d.rectangle([0, 0, w - 1, h - 1], outline=(255, 0, 255, 120))
+    if "stroke" in e and e.get("strokeT", 0) < 1:
+        sw = max(1, int(round(e["strokeW"])))
+        a = int(255 * (1 - e["strokeT"]))
+        d.rectangle([0, 0, w - 1, h - 1], outline=rgba(e["stroke"], a), width=sw)
+    if "text" in e:
+        text = re.sub(r"<[^>]+>", "", e["text"])
+        size = fit(text, w, h) if e.get("scaled") else int(e.get("ts", 14))
+        f = font(size)
+        lines = text.split("\n")
+        lh = size * 1.15
+        total = lh * len(lines)
+        ya = e.get("ya", "Center")
+        y = 0 if ya == "Top" else (h - total if ya == "Bottom" else (h - total) / 2)
+        a = int(255 * (1 - e.get("tT", 0)))
+        for line in lines:
+            tw = f.getlength(line)
+            xa = e.get("xa", "Center")
+            x = 0 if xa == "Left" else (w - tw if xa == "Right" else (w - tw) / 2)
+            kw = {}
+            if "tsC" in e:
+                kw = {"stroke_width": max(1, size // 8), "stroke_fill": rgba(e["tsC"], a)}
+            d.text((x, y), line, font=f, fill=rgba(e["tc"], a), **kw)
+            y += lh
+    return layer
+
+
+def render(shot, assets):
+    W, H = int(shot["w"]), int(shot["h"])
+    canvas = Image.new("RGBA", (W, H), (0, 0, 0, 255))
+    for e in shot["els"]:
+        layer = draw_el(e, assets)
+        if layer is None:
+            continue
+        x, y = e["x"], e["y"]
+        if abs(e.get("rot", 0)) > 0.01:
+            cx, cy = x + e["w"] / 2, y + e["h"] / 2
+            layer = layer.rotate(-e["rot"], resample=Image.BICUBIC, expand=True)
+            x, y = cx - layer.width / 2, cy - layer.height / 2
+        x, y = int(round(x)), int(round(y))
+        clip = e.get("clip")
+        if clip:
+            cx0, cy0, cw, ch = clip
+            box = (max(x, int(cx0)), max(y, int(cy0)), min(x + layer.width, int(cx0 + cw)), min(y + layer.height, int(cy0 + ch)))
+            if box[2] <= box[0] or box[3] <= box[1]:
+                continue
+            layer = layer.crop((box[0] - x, box[1] - y, box[2] - x, box[3] - y))
+            x, y = box[0], box[1]
+        # paste with bounds
+        bx0, by0 = max(0, x), max(0, y)
+        bx1, by1 = min(W, x + layer.width), min(H, y + layer.height)
+        if bx1 <= bx0 or by1 <= by0:
+            continue
+        part = layer.crop((bx0 - x, by0 - y, bx1 - x, by1 - y))
+        canvas.alpha_composite(part, (bx0, by0))
+    return canvas.convert("RGB")
+
+
+def main():
+    luau = os.environ.get("LUAU", "luau")
+    subprocess.run([sys.executable, os.path.join(HERE, "build_duels.py")], check=True, stdout=subprocess.DEVNULL)
+    bundle = open(os.path.join(HERE, "duels_all.luau"), encoding="utf-8").read()
+    driver = open(os.path.join(HERE, "shots_driver.luau"), encoding="utf-8").read()
+    scenes = open(os.path.join(HERE, "shots_scenes.luau"), encoding="utf-8").read()
+    # the scenes run after the tests, in the same chunk (they see its locals): wrapped so the tests' own
+    # locals plus the scene's stay under Luau's limit
+    src = driver + "\n" + bundle + "\ndo\n" + scenes + "\nend\n"
+    tmp = os.path.join(HERE, "_shots_run.luau")
+    open(tmp, "w", encoding="utf-8", newline="\n").write(src)
+    try:
+        res = subprocess.run([luau, tmp], capture_output=True, text=True, timeout=600)
+    finally:
+        os.remove(tmp)
+    want = sys.argv[1] if len(sys.argv) > 1 else ""
+    os.makedirs(OUT, exist_ok=True)
+    assets = asset_map()
+    n = 0
+    for line in res.stdout.splitlines():
+        if line.startswith("SHOT|"):
+            shot = json.loads(line[5:])
+            if want and want not in shot["tag"]:
+                continue
+            render(shot, assets).save(os.path.join(OUT, shot["tag"] + ".png"))
+            n += 1
+        elif line.startswith("SCENE-FAIL") or line.startswith("ERR"):
+            print(line[:400])
+    print(f"{n} screenshot(s) in shots/")
+    if n == 0:
+        print(res.stdout[-3000:], res.stderr[-3000:])
+
+
+if __name__ == "__main__":
+    main()

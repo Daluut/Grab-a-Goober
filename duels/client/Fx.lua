@@ -311,7 +311,7 @@ function Fx.CutInFace(n, side)
 	local i = (n or 1) - 1
 	local off = Vector2.new(((i % A.PerRow) * 4) * A.Cell, math.floor(i / A.PerRow) * A.Cell)
 	local cell = A.Cell
-	local top, rows = math.floor(cell * 0.3), math.floor(cell * 0.22) -- the eyes' rows
+	local top, rows = math.floor(cell * 0.46), math.floor(cell * 0.2) -- the eyes' rows (measured on the portrait sheet)
 	local flip = side > 0 -- on the right: mirrored, so it looks into the screen
 	return {
 		Image = "rbxassetid://" .. tostring(A.Id),
@@ -368,7 +368,7 @@ function Fx.Ultimate(model)
 			cut.Art = FighterArt.Sprite(cut.FaceBox, n, { Name = "Bust", ZIndex = 18, Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0.5, 1) }, "face", side > 0)
 		end
 	end
-	local dark = r.Kit.UltColor:Lerp(C.Ink, 0.55)
+	local dark = r.Kit.UltColor:Lerp(C.Ink, 0.4)
 	cut.Panel.BackgroundColor3 = dark
 	for i, l in ipairs(cut.Lines) do
 		l.BackgroundColor3 = i % 2 == 0 and r.Kit.UltColor or r.Kit.UltColor2
@@ -399,8 +399,8 @@ function Fx.LayoutCut(t, side)
 	cut.Edge2.Position = UDim2.fromScale(edgeX + side * 0.03, 0.5)
 	cut.Edge.Rotation, cut.Edge2.Rotation = 12 * side, 12 * side
 	local push = 1 + math.clamp(t / CUT_IN, 0, 1) * 0.06
-	cut.Face.Size = UDim2.fromScale(1, 1.2 * push)
-	cut.Face.Position = UDim2.fromScale(side < 0 and 0.46 or 0.54, 1.12)
+	cut.Face.Size = UDim2.fromScale(1, 1.25 * push)
+	cut.Face.Position = UDim2.fromScale(side < 0 and 0.46 or 0.54, 0.96) -- (its eyes land about 40 % down the screen)
 	cut.FaceBox.Size = UDim2.fromScale(0.9 * push, 1.05 * push)
 	cut.FaceBox.Position = UDim2.fromScale(0.5, 1.02)
 	for i, l in ipairs(cut.Lines) do
