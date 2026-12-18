@@ -149,6 +149,12 @@ local function addPlayer(name, id)
 	return p
 end
 local p1 = addPlayer("Kai", 1)
+do -- the mock is as strict as Roblox about members that do not exist (so a bad read fails here first)
+	local okP = pcall(function() return p1.Partner end)
+	local okM = pcall(function() return E.Instance.new("Model").Bogus end)
+	local okH = pcall(function() return E.Instance.new("Humanoid").Bogus end)
+	check(not okP and not okM and not okH, "test world: reading a missing member of a Player, Model or Humanoid throws, as in Roblox")
+end
 mattrPlayer = p1
 local p2 = addPlayer("Ren", 2)
 local p3 = addPlayer("Watcher", 3)
@@ -523,6 +529,56 @@ do
 	end
 	boxes(TC.MoveLayout, TC.MoveAspect)
 	boxes(TC.ActLayout, TC.ActAspect)
+	-- the buttons: round, a ring, an icon; pressed they shrink and fill; lifted anywhere they let go
+	local UISt = E.game:GetService("UserInputService")
+	local inputWas = Input.Enabled()
+	Input.SetEnabled(true)
+	local L = TC.Buttons.Light
+	check(L.B:FindFirstChildOfClass("UICorner").CornerRadius.Scale == 0.5 and L.Ring and L.Icon and L.Label.Text == "LIGHT", "touch: round LIGHT button with a ring, an icon and its name")
+	check(TC.Buttons.Left.Icon and TC.Buttons.Left.Label.Text == "" and TC.Buttons.Down.Icon, "touch: the arrows are icons only")
+	local io = { UserInputType = E.Enum.UserInputType.Touch, KeyCode = E.Enum.KeyCode.Unknown, Position = E.Vector3.new(0, 0, 0) }
+	L.B.InputBegan:Fire(io)
+	check(Input.Held("Light") and L.Scale.Scale < 1 and L.B.BackgroundColor3 == L.Color, "touch: pressing LIGHT holds it, and the button shrinks and fills")
+	UISt.InputEnded:Fire(io, false) -- lifted off the button: the global catch lets go
+	check(not Input.Held("Light") and L.Scale.Scale == 1, "touch: a finger lifted off the button still lets go")
+	-- two fingers on one button: it stays held until both lift
+	local io2 = { UserInputType = E.Enum.UserInputType.Touch, KeyCode = E.Enum.KeyCode.Unknown, Position = E.Vector3.new(0, 0, 0) }
+	L.B.InputBegan:Fire(io)
+	L.B.InputBegan:Fire(io2)
+	L.B.InputEnded:Fire(io)
+	check(Input.Held("Light"), "touch: held while any finger is on it")
+	L.B.InputEnded:Fire(io2)
+	check(not Input.Held("Light"), "touch: released when the last finger lifts")
+	-- sliding a thumb from LEFT onto RIGHT switches direction without lifting
+	local was = hud.Touch.Visible
+	hud.Touch.Visible = true
+	local Lb, Rb = TC.Buttons.Left, TC.Buttons.Right
+	Lb.B.InputBegan:Fire(io)
+	check(Input.Held("Left"), "touch: LEFT held")
+	local c = Rb.B.AbsolutePosition + Rb.B.AbsoluteSize / 2
+	io.Position = E.Vector3.new(c.X, c.Y, 0)
+	UISt.InputChanged:Fire(io, false)
+	check(not Input.Held("Left") and Input.Held("Right"), "touch: the thumb slides from LEFT to RIGHT")
+	UISt.InputEnded:Fire(io, false)
+	check(not Input.Held("Right"), "touch: and lets go when lifted")
+	-- skills show the fighter's own icons and count down; ULT fills and says READY
+	local dummy = E.Instance.new("Model")
+	dummy:SetAttribute("FighterId", 2)
+	dummy:SetAttribute("Cd1", E.workspace:GetServerTimeNow() + 1.5)
+	dummy:SetAttribute("Meter", DuelConfig.Combat.MeterMax)
+	TC.Step(dummy, 1)
+	local s1 = TC.Buttons.Ability1
+	check(s1.Kind == env.require(RS.Duels.Moves).Special(2, 1) and s1.Count.Text == "2" and s1.Shade.Size.Y.Scale > 0 and not s1.Label.Visible, "touch: SKILL 1 shows the fighter's skill icon and the seconds left")
+	check(TC.Buttons.Ability2.Count.Text == "" and TC.Buttons.Ability2.Shade.Size.Y.Scale == 0, "touch: a ready skill is clear")
+	check(TC.Buttons.Ultimate.Label.Text == "READY" and TC.Buttons.Ultimate.Shade.Size.Y.Scale == 0, "touch: a full meter: ULT READY")
+	dummy:SetAttribute("Meter", DuelConfig.Combat.MeterMax / 2)
+	TC.Step(dummy, 1)
+	check(TC.Buttons.Ultimate.Label.Text == "ULT" and math.abs(TC.Buttons.Ultimate.Shade.Size.Y.Scale - 0.5) < 1e-6, "touch: half a meter: the ULT disc half dark")
+	TC.Buttons.Block.B.InputBegan:Fire(io)
+	TC.ReleaseAll()
+	check(not Input.Held("Block"), "touch: a menu coming up lets go of everything")
+	hud.Touch.Visible = was
+	Input.SetEnabled(inputWas)
 end
 local main = gui.Main
 local function click(b)
@@ -1421,6 +1477,7 @@ check(p1:GetAttribute("ArcadeStage") == 2 and a2 and a2 ~= a1 and a2:GetAttribut
 check(wsa("DuelPhase") == "intro" and wsa("DuelWins1") == 0, "stage 2 is a fresh match")
 winArcade(a2)
 check(wsa("DuelPhase") == "over" and p1:GetAttribute("ArcadeResult") == "clear", "ARCADE CLEAR")
+check(Profile.Get(p1).Prog.Endings[DuelConfig.Roster[4].Name] == true, "ARCADE CLEAR: your fighter's ending is kept (" .. DuelConfig.Roster[4].Name .. ")")
 check(Profile2.Get(p1).Coins >= coinsBefore + DuelConfig.Shop.Rewards.Arcade, "clearing the arcade pays the bonus")
 E.__STEP(0.1)
 check(ms.Results.Btn_REMATCH.Label.Text == "ARCADE CLEAR!", "results: ARCADE CLEAR!")

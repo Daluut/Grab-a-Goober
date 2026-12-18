@@ -430,8 +430,8 @@ MatchManager.Init(Net, {
 				local cpu = MatchManager.IsCpu(other) and other.Cpu and other.Character:GetAttribute("CpuLevel") or nil
 				local opp = other and not MatchManager.IsCpu(other) and other.UserId or nil -- the same real opponent pays less
 				local _, rate = Profile.Reward(o, slot == champ and "Win" or "Loss", cpu, { Seconds = seconds, Opponent = opp })
+				local f = DuelConfig.Roster[o:GetAttribute("Fighter") or 0] -- (the arcade clear below needs it too)
 				if Progress.Real[inst.Kind] then
-					local f = DuelConfig.Roster[o:GetAttribute("Fighter") or 0]
 					Progress.Match(o, { Won = slot == champ, Cpu = cpu, Fighter = f and f.Name, Rate = rate, Online = inst.Kind == "online" and not cpu })
 					boards(o)
 				end

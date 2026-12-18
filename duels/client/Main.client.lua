@@ -421,6 +421,9 @@ local function control(now)
 	local playing = Menu.Current == "Game" and not Menu.Paused
 	if Input.Enabled() ~= playing then
 		Input.SetEnabled(playing)
+		if not playing then
+			TouchControls.ReleaseAll() -- a menu came up: no touch button stays held
+		end
 	end
 	-- stay on the fighting plane, upright
 	local p = root.Position

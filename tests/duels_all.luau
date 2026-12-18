@@ -964,6 +964,19 @@ local function guiRect(o)
 end
 layoutOf = guiRect
 
+STRICT_MEMBERS = {}
+local function members(class, list)
+	local t = {}
+	for _, k in ipairs(list) do
+		t[k] = true
+	end
+	for _, k in ipairs({ "Name", "Parent", "ClassName", "Archivable" }) do
+		t[k] = true
+	end
+	STRICT_MEMBERS[class] = t
+end
+members("Model", { "PrimaryPart", "WorldPivot", "ModelStreamingMode", "LevelOfDetail", "Scale" })
+members("Humanoid", { "Health", "MaxHealth", "WalkSpeed", "JumpPower", "JumpHeight", "UseJumpPower", "HipHeight", "AutoRotate", "PlatformStand", "Sit", "RigType", "DisplayName", "MoveDirection", "RootPart", "FloorMaterial", "DisplayDistanceType", "HealthDisplayType", "NameDisplayDistance", "HealthDisplayDistance", "BreakJointsOnDeath", "RequiresNeck", "AutoJumpEnabled", "EvaluateStateMachine", "Jump", "MaxSlopeAngle", "WalkToPoint", "WalkToPart", "TargetPoint", "SeatPart", "CameraOffset" })
 PLAYER_MEMBERS = {}
 for _, k in ipairs({ "UserId", "Name", "DisplayName", "Team", "TeamColor", "Neutral", "MembershipType", "AccountAge", "FollowUserId", "LocaleId", "CameraMode", "CameraMaxZoomDistance", "CameraMinZoomDistance", "DevComputerMovementMode", "DevTouchMovementMode", "ReplicationFocus", "RespawnLocation", "GameplayPaused", "CharacterAppearanceId", "AutoJumpEnabled", "HealthDisplayDistance", "NameDisplayDistance", "Archivable", "ClassName" }) do
 	PLAYER_MEMBERS[k] = true
@@ -1018,6 +1031,11 @@ InstMT.__index = function(o, k)
 	-- (e.g. player.Partner: "Partner is not a valid member of Player")
 	if rawget(o, "ClassName") == "Player" and type(k) == "string" and not PLAYER_MEMBERS[k] then
 		error(k .. " is not a valid member of Player \"Players." .. tostring(p.Name) .. "\"", 2)
+	end
+	-- Models and Humanoids too: anything that is not a property or a child throws, as in Roblox
+	local strict = STRICT_MEMBERS[rawget(o, "ClassName")]
+	if strict and type(k) == "string" and not strict[k] and k:sub(1, 2) ~= "__" then
+		error(k .. " is not a valid member of " .. rawget(o, "ClassName") .. " \"" .. tostring(p.Name) .. "\"", 2)
 	end
 	return nil
 end
@@ -4388,12 +4406,6 @@ function Combat.Mod(model, key)
 end
 local mod = Combat.Mod
 
--- the stance's special: is this move the special in the slot its stance B changes?
-local function isStanceSpecial(model, move)
-	local f = DuelConfig.StanceOf(model:GetAttribute("FighterId"))
-	return f ~= nil and model:GetAttribute("Stance") == "B" and Moves.Special(model:GetAttribute("FighterId") or 1, f.Special) == move
-end
-
 local function rootOf(model)
 	return model:FindFirstChild("HumanoidRootPart")
 end
@@ -5797,8 +5809,8 @@ MatchManager.Init(Net, {
 				local cpu = MatchManager.IsCpu(other) and other.Cpu and other.Character:GetAttribute("CpuLevel") or nil
 				local opp = other and not MatchManager.IsCpu(other) and other.UserId or nil -- the same real opponent pays less
 				local _, rate = Profile.Reward(o, slot == champ and "Win" or "Loss", cpu, { Seconds = seconds, Opponent = opp })
+				local f = DuelConfig.Roster[o:GetAttribute("Fighter") or 0] -- (the arcade clear below needs it too)
 				if Progress.Real[inst.Kind] then
-					local f = DuelConfig.Roster[o:GetAttribute("Fighter") or 0]
 					Progress.Match(o, { Won = slot == champ, Cpu = cpu, Fighter = f and f.Name, Rate = rate, Online = inst.Kind == "online" and not cpu })
 					boards(o)
 				end
@@ -13093,6 +13105,9 @@ local function control(now)
 	local playing = Menu.Current == "Game" and not Menu.Paused
 	if Input.Enabled() ~= playing then
 		Input.SetEnabled(playing)
+		if not playing then
+			TouchControls.ReleaseAll() -- a menu came up: no touch button stays held
+		end
 	end
 	-- stay on the fighting plane, upright
 	local p = root.Position
@@ -16581,79 +16596,200 @@ return ShopScreen
 ]==],
 ["TouchControls"] = [==[--[[
 	TOUCH CONTROLS  (StarterPlayerScripts.Duels.TouchControls)   phones and tablets
-	On a touch screen the fight HUD gets pixel buttons that press the same actions the keys do (Input.Press /
+	On a touch screen the fight HUD gets round buttons that press the same actions the keys do (Input.Press /
 	Input.Release), so every move, combo, cancel, special and the ultimate works the same on mobile.
-	  left thumb   LEFT / RIGHT (double-tap to run), DOWN (crouch), and JUMP above them
-	  right thumb  a big LIGHT button with HEAVY, BLOCK (hold), DASH, ABILITY 1 / 2 and ULT around it
-	Several fingers at once are fine (each button tracks its own touch). The ULT button lights up when the meter
-	is full; ability buttons darken while cooling down.
+	  left thumb   LEFT / RIGHT (double-tap to run), DOWN (crouch), and JUMP above them. A thumb can slide
+	               from one arrow to another without lifting (like a d-pad)
+	  right thumb  a big LIGHT button with HEAVY, GUARD (hold), DASH, SKILL 1 / 2, ULT and STANCE around it
+	Every button: a see-through disc with a ring in its colour, a pixel icon and a small name; pressed, it
+	shrinks a little and fills with its colour. SKILL buttons show your fighter's own skill icons, darken
+	while cooling down and count the seconds; the ULT ring fills with your meter and pulses when it is full.
+	Several fingers at once are fine (each button tracks its own touches); a finger lifted anywhere, even off
+	the button, always lets go.
 
 	TouchControls.Build(hud, force)   shown when the device has touch (force: always, for tests)
-	TouchControls.Step(model)   every frame: cooldown / ready looks
+	TouchControls.Step(model, now)   every frame: cooldowns, meter, the BURST button, skill icons
+	TouchControls.Buttons[action] -> { B, Ring, Icon, Shade, Count, Color, Held }
 ]]
 local UIS = game:GetService("UserInputService")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Moves = require(RS.Duels:WaitForChild("Moves"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Input = require(script.Parent:WaitForChild("Input"))
 
 local TouchControls = { Buttons = {} }
 local C = Kit.C
 
--- d = button width as a share of its cluster; aspect = the cluster's width / height, so the button stays square
-local function pad(parent, action, label, x, y, d, aspect, color)
-	local b = Kit.make("TextButton", { Name = "Touch_" .. action, Text = "", AutoButtonColor = false, BackgroundColor3 = color or C.Coal, BackgroundTransparency = 0.2, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(d, d * aspect) }, parent)
-	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, b)
-	Kit.make("UICorner", { CornerRadius = UDim.new(0.22, 0) }, b)
-	local stroke = Kit.make("UIStroke", { Color = C.Paper, Thickness = 2, Transparency = 0.25 }, b)
-	Kit.text(b, { Name = "Label", Text = label, Position = UDim2.fromScale(0.12, 0.32), Size = UDim2.fromScale(0.76, 0.36), ZIndex = 3 })
-	local shade = Kit.make("Frame", { Name = "Shade", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.35, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), ZIndex = 2 }, b)
-	Kit.make("UICorner", { CornerRadius = UDim.new(0.22, 0) }, shade)
-	local base = b.BackgroundColor3
-	local touches = 0
-	b.InputBegan:Connect(function(io)
-		if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then
-			touches += 1
-			b.BackgroundColor3 = C.Paper
-			stroke.Transparency = 0
-			Input.Press(action)
-		end
-	end)
-	b.InputEnded:Connect(function(io)
-		if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then
-			touches = math.max(0, touches - 1)
-			if touches == 0 then
-				b.BackgroundColor3 = base
-				stroke.Transparency = 0.25
-				Input.Release(action)
-			end
-		end
-	end)
-	TouchControls.Buttons[action] = { B = b, Shade = shade, Base = base }
-	return b
-end
-
--- Layout: every button is a square placed by its centre; the boxes never overlap (checked by the tests).
+-- Layout: every button is a circle placed by its centre, d = its width as a share of the cluster;
+-- aspect = the cluster's width / height. The boxes never overlap (checked by the tests).
+-- { action, label, x, y, d, colour, hidden at start }
 TouchControls.MoveAspect = 1.25
 TouchControls.ActAspect = 1.15
 TouchControls.MoveLayout = {
-	{ "Left", "<", 0.17, 0.70, 0.28 },
-	{ "Right", ">", 0.63, 0.70, 0.28 },
-	{ "Down", "v", 0.40, 0.90, 0.16 },
-	{ "Jump", "JUMP", 0.40, 0.26, 0.28, "Navy" },
+	{ "Left", "", 0.17, 0.70, 0.28 },
+	{ "Right", "", 0.63, 0.70, 0.28 },
+	{ "Down", "", 0.40, 0.90, 0.16 },
+	{ "Jump", "JUMP", 0.40, 0.26, 0.28, "Cyan" },
 }
 TouchControls.ActLayout = {
 	{ "Light", "LIGHT", 0.76, 0.68, 0.30, "Red" },
-	{ "Heavy", "HEAVY", 0.47, 0.80, 0.20, "Plum" },
-	{ "Block", "GUARD", 0.24, 0.84, 0.18 },
-	{ "Dodge", "DASH", 0.50, 0.50, 0.18 },
-	{ "Ability1", "SKILL 1", 0.62, 0.24, 0.18, "Navy" },
-	{ "Ability2", "SKILL 2", 0.88, 0.24, 0.18, "Navy" },
-	{ "Ultimate", "ULT", 0.36, 0.24, 0.20, "Coal" },
-	{ "Stance", "STANCE", 0.22, 0.53, 0.16, "Plum" },
+	{ "Heavy", "HEAVY", 0.47, 0.80, 0.20, "Gold" },
+	{ "Block", "GUARD", 0.24, 0.84, 0.18, "Cyan" },
+	{ "Dodge", "DASH", 0.50, 0.50, 0.18, "Paper" },
+	{ "Ability1", "SKILL 1", 0.62, 0.24, 0.18, "Cyan" },
+	{ "Ability2", "SKILL 2", 0.88, 0.24, 0.18, "Cyan" },
+	{ "Ultimate", "ULT", 0.36, 0.24, 0.20, "Gold" },
+	{ "Stance", "STANCE", 0.22, 0.53, 0.16, "Dim" },
 	-- shown only while a burst is possible (being hit, enough meter, not used this match)
-	{ "Burst", "BURST", 0.12, 0.24, 0.16, "Gold", true },
+	{ "Burst", "BURST", 0.12, 0.24, 0.16, "Red", true },
 }
+TouchControls.Icons = {
+	Left = "Left", Right = "Arrow", Down = "Down", Jump = "Up",
+	Light = "Fist", Heavy = "Heavy", Block = "Shield", Dodge = "Dash",
+	Ability1 = "Dash", Ability2 = "Wave", Ultimate = "Star", Stance = "Stance", Burst = "Burst",
+}
+local MOVE = { Left = true, Right = true, Down = true }
+
+local function setIcon(btn, kind)
+	if btn.Kind == kind then
+		return
+	end
+	if btn.Icon then
+		btn.Icon:Destroy()
+	end
+	local big = btn.Label.Text == ""
+	btn.Icon = Kit.icon(btn.B, kind, btn.Color, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, big and 0.5 or 0.4),
+		Size = UDim2.fromScale(big and 0.46 or 0.36, big and 0.46 or 0.36),
+		ZIndex = 4,
+	})
+	for _, px in ipairs(btn.Icon:GetChildren()) do
+		if px:IsA("GuiObject") then
+			px.ZIndex = 4
+		end
+	end
+	btn.Kind = kind
+end
+
+-- pressed or let go: the look follows
+local function look(btn)
+	local on = next(btn.Held) ~= nil
+	btn.Scale.Scale = on and 0.88 or 1
+	btn.B.BackgroundColor3 = on and btn.Color or C.Ink
+	btn.B.BackgroundTransparency = on and 0.15 or 0.45
+	btn.Ring.Transparency = on and 0 or 0.15
+	if btn.Icon then
+		Kit.tint(btn.Icon, on and C.Ink or btn.Color)
+	end
+	btn.Label.TextColor3 = on and C.Ink or C.Paper
+end
+
+local function hold(btn, io)
+	local was = next(btn.Held) ~= nil
+	btn.Held[io] = true
+	if not was then
+		Input.Press(btn.Action)
+	end
+	look(btn)
+end
+
+local function letGo(btn, io)
+	if not btn.Held[io] then
+		return
+	end
+	btn.Held[io] = nil
+	if next(btn.Held) == nil then
+		Input.Release(btn.Action)
+	end
+	look(btn)
+end
+
+local function pad(parent, e, aspect)
+	local action, label, x, y, d = e[1], e[2], e[3], e[4], e[5]
+	local color = C[e[6] or "Paper"] or C.Paper
+	local b = Kit.make("TextButton", {
+		Name = "Touch_" .. action,
+		Text = "",
+		AutoButtonColor = false,
+		BackgroundColor3 = C.Ink,
+		BackgroundTransparency = 0.45,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(x, y),
+		Size = UDim2.fromScale(d, d * aspect),
+		Visible = not e[7],
+		ZIndex = 2,
+	}, parent)
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, b)
+	Kit.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, b)
+	local scale = Kit.make("UIScale", { Scale = 1 }, b)
+	local ring = Kit.make("UIStroke", { Name = "Ring", Color = color, Thickness = 3, Transparency = 0.15, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	-- the dark sweep that covers a cooling-down skill (or the empty part of the ULT meter), from the top
+	local shade = Kit.make("Frame", { Name = "Shade", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, Size = UDim2.fromScale(1, 0), ZIndex = 5 }, b)
+	Kit.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, shade)
+	local lbl = Kit.text(b, { Name = "Label", Text = label, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.64), Size = UDim2.fromScale(0.74, 0.17), ZIndex = 6, TextStrokeTransparency = 0.3, TextStrokeColor3 = C.Ink })
+	Kit.cap(lbl, 18)
+	local count = Kit.text(b, { Name = "Count", Text = "", TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.6, 0.3), ZIndex = 7, TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	local btn = { Action = action, B = b, Ring = ring, Shade = shade, Label = lbl, Count = count, Scale = scale, Color = color, Held = {}, Move = MOVE[action] }
+	setIcon(btn, TouchControls.Icons[action] or "Star")
+	b.InputBegan:Connect(function(io)
+		if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then
+			hold(btn, io)
+		end
+	end)
+	b.InputEnded:Connect(function(io)
+		letGo(btn, io)
+	end)
+	TouchControls.Buttons[action] = btn
+	look(btn)
+	return b
+end
+
+-- is a screen point inside a button's circle?
+local function over(btn, pos)
+	local b = btn.B
+	if not b.Visible then
+		return false
+	end
+	local c = b.AbsolutePosition + b.AbsoluteSize / 2
+	local r = math.min(b.AbsoluteSize.X, b.AbsoluteSize.Y) / 2
+	local dx, dy = pos.X - c.X, pos.Y - c.Y
+	return dx * dx + dy * dy <= (r * 1.1) ^ 2
+end
+
+-- a finger lifted anywhere lets go of every button it held; a thumb sliding over the arrows changes direction
+local hooked = false
+local function hookGlobal()
+	if hooked then
+		return
+	end
+	hooked = true
+	UIS.InputEnded:Connect(function(io)
+		for _, btn in pairs(TouchControls.Buttons) do
+			letGo(btn, io)
+		end
+	end)
+	UIS.InputChanged:Connect(function(io)
+		if io.UserInputType ~= Enum.UserInputType.Touch then
+			return
+		end
+		local from, to
+		for _, btn in pairs(TouchControls.Buttons) do
+			if btn.Move then
+				if btn.Held[io] then
+					from = btn
+				elseif over(btn, io.Position) then
+					to = btn
+				end
+			end
+		end
+		if from and to then
+			letGo(from, io)
+			hold(to, io)
+		end
+	end)
+end
 
 function TouchControls.Build(hud, force)
 	local root = Kit.make("Frame", { Name = "Touch", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = force or UIS.TouchEnabled }, hud)
@@ -16661,37 +16797,70 @@ function TouchControls.Build(hud, force)
 	local left = Kit.make("Frame", { Name = "Move", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -16), Size = UDim2.fromScale(0.3, 0.42) }, root)
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = TouchControls.MoveAspect }, left)
 	for _, e in TouchControls.MoveLayout do
-		pad(left, e[1], e[2], e[3], e[4], e[5], TouchControls.MoveAspect, e[6] and C[e[6]])
+		pad(left, e, TouchControls.MoveAspect)
 	end
 	local right = Kit.make("Frame", { Name = "Act", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -16), Size = UDim2.fromScale(0.34, 0.5) }, root)
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = TouchControls.ActAspect }, right)
 	for _, e in TouchControls.ActLayout do
-		local b = pad(right, e[1], e[2], e[3], e[4], e[5], TouchControls.ActAspect, e[6] and C[e[6]])
-		if e[7] then
-			b.Visible = false
+		pad(right, e, TouchControls.ActAspect)
+	end
+	hookGlobal()
+	return root
+end
+
+-- the fight is over or a menu is up: nothing stays held
+function TouchControls.ReleaseAll()
+	for _, btn in pairs(TouchControls.Buttons) do
+		for io in pairs(btn.Held) do
+			letGo(btn, io)
 		end
 	end
-	return root
 end
 
 function TouchControls.Step(model, now)
 	if not (TouchControls.Root and TouchControls.Root.Visible and model) then
 		return
 	end
+	now = now or os.clock()
 	local t = DuelConfig.Now()
+	local fid = model:GetAttribute("FighterId") or 1
+	-- SKILLS: this fighter's own icons; a dark sweep and the seconds left while cooling down
 	for i = 1, 2 do
-		local b = TouchControls.Buttons["Ability" .. i]
+		local btn = TouchControls.Buttons["Ability" .. i]
+		local name = Moves.Special(fid, i)
+		local m = Moves.Get(name or "")
+		setIcon(btn, name or "Star")
 		local left = math.max(0, (model:GetAttribute("Cd" .. i) or 0) - t)
-		b.Shade.Size = UDim2.fromScale(1, math.clamp(left / 3.5, 0, 1))
+		local total = (m and m.Cooldown) or 3.5
+		btn.Shade.Size = UDim2.fromScale(1, math.clamp(left / total, 0, 1))
+		btn.Count.Text = left > 0.05 and tostring(math.ceil(left)) or ""
+		btn.Label.Visible = left <= 0.05
 	end
+	-- BURST: only while it can be used
 	local bu = TouchControls.Buttons.Burst
 	if bu then
-		bu.B.Visible = model:GetAttribute("Action") == "hurt" and not model:GetAttribute("BurstUsed") and (model:GetAttribute("Meter") or 0) >= DuelConfig.Combat.Burst.Meter
+		local can = model:GetAttribute("Action") == "hurt" and not model:GetAttribute("BurstUsed") and (model:GetAttribute("Meter") or 0) >= DuelConfig.Combat.Burst.Meter
+		bu.B.Visible = can
+		if not can then
+			for io in pairs(bu.Held) do
+				letGo(bu, io)
+			end
+		end
 	end
+	-- ULT: the empty part of the meter darkens it; full, the ring pulses gold to red and the disc lights up
 	local u = TouchControls.Buttons.Ultimate
-	local ready = (model:GetAttribute("Meter") or 0) >= DuelConfig.Combat.MeterMax
-	u.B.BackgroundColor3 = ready and C.Gold:Lerp(C.Red, (math.sin((now or 0) * 6) + 1) / 2) or u.Base
-	u.Shade.Size = UDim2.fromScale(1, 1 - math.clamp((model:GetAttribute("Meter") or 0) / DuelConfig.Combat.MeterMax, 0, 1))
+	local meter = math.clamp((model:GetAttribute("Meter") or 0) / DuelConfig.Combat.MeterMax, 0, 1)
+	u.Shade.Size = UDim2.fromScale(1, 1 - meter)
+	if meter >= 1 then
+		local k = (math.sin(now * 6) + 1) / 2
+		u.Ring.Color = C.Gold:Lerp(C.Red, k)
+		u.Ring.Thickness = 3 + 2 * k
+		u.Label.Text = "READY"
+	else
+		u.Ring.Color = u.Color
+		u.Ring.Thickness = 3
+		u.Label.Text = "ULT"
+	end
 end
 
 return TouchControls
@@ -17446,6 +17615,85 @@ Kit.Icons = {
 		"....###....",
 		".....#.....",
 	},
+	-- touch buttons
+	Fist = {
+		"...........",
+		"...#######.",
+		"..#*#*#*###",
+		"..#########",
+		".####+#+###",
+		".#########.",
+		".#########.",
+		"..#######..",
+		"...#####...",
+		"...#+++#...",
+		"...#####...",
+	},
+	Heavy = {
+		".....#.....",
+		".#...#...#.",
+		"..#.###.#..",
+		"...#####...",
+		"..##*#*##..",
+		"#####*#####",
+		"..#######..",
+		"...#####...",
+		"..#.###.#..",
+		".#...#...#.",
+		".....#.....",
+	},
+	Shield = {
+		".#########.",
+		"##*######+#",
+		"#*#######+#",
+		"#########+#",
+		"#########+#",
+		".########+.",
+		".#######+#.",
+		"..######+..",
+		"...####+...",
+		"....##+....",
+		".....#.....",
+	},
+	Up = {
+		".....#.....",
+		"....###....",
+		"...##*##...",
+		"..##*.*##..",
+		".##.....##.",
+		"##...#...##",
+		"....###....",
+		"...##*##...",
+		"..##...##..",
+		".##.....##.",
+		"##.......##",
+	},
+	Stance = {
+		"..#........",
+		".##........",
+		"###########",
+		".##*.......",
+		"..#........",
+		"...........",
+		"........#..",
+		".......*##.",
+		"###########",
+		"........##.",
+		"........#..",
+	},
+	Burst = {
+		"#....#....#",
+		".#...#...#.",
+		"..#.....#..",
+		"....###....",
+		"...#*++#...",
+		"##.#+.+#.##",
+		"...#+++#...",
+		"....###....",
+		"..#.....#..",
+		".#...#...#.",
+		"#....#....#",
+	},
 	Arrow = {
 		"##.........",
 		"#*##.......",
@@ -17564,6 +17812,18 @@ Kit.Icons = {
 		"...........",
 	},
 }
+
+-- mirrored / flipped versions: LEFT from the (right-pointing) Arrow, DOWN from Up
+do
+	local left, down = {}, {}
+	for i, row in ipairs(Kit.Icons.Arrow) do
+		left[i] = string.reverse(row)
+	end
+	for i, row in ipairs(Kit.Icons.Up) do
+		down[#Kit.Icons.Up + 1 - i] = row
+	end
+	Kit.Icons.Left, Kit.Icons.Down = left, down
+end
 
 local function tone(color, t)
 	if t == "+" then
@@ -17998,6 +18258,12 @@ local function addPlayer(name, id)
 	return p
 end
 local p1 = addPlayer("Kai", 1)
+do -- the mock is as strict as Roblox about members that do not exist (so a bad read fails here first)
+	local okP = pcall(function() return p1.Partner end)
+	local okM = pcall(function() return E.Instance.new("Model").Bogus end)
+	local okH = pcall(function() return E.Instance.new("Humanoid").Bogus end)
+	check(not okP and not okM and not okH, "test world: reading a missing member of a Player, Model or Humanoid throws, as in Roblox")
+end
 mattrPlayer = p1
 local p2 = addPlayer("Ren", 2)
 local p3 = addPlayer("Watcher", 3)
@@ -18372,6 +18638,56 @@ do
 	end
 	boxes(TC.MoveLayout, TC.MoveAspect)
 	boxes(TC.ActLayout, TC.ActAspect)
+	-- the buttons: round, a ring, an icon; pressed they shrink and fill; lifted anywhere they let go
+	local UISt = E.game:GetService("UserInputService")
+	local inputWas = Input.Enabled()
+	Input.SetEnabled(true)
+	local L = TC.Buttons.Light
+	check(L.B:FindFirstChildOfClass("UICorner").CornerRadius.Scale == 0.5 and L.Ring and L.Icon and L.Label.Text == "LIGHT", "touch: round LIGHT button with a ring, an icon and its name")
+	check(TC.Buttons.Left.Icon and TC.Buttons.Left.Label.Text == "" and TC.Buttons.Down.Icon, "touch: the arrows are icons only")
+	local io = { UserInputType = E.Enum.UserInputType.Touch, KeyCode = E.Enum.KeyCode.Unknown, Position = E.Vector3.new(0, 0, 0) }
+	L.B.InputBegan:Fire(io)
+	check(Input.Held("Light") and L.Scale.Scale < 1 and L.B.BackgroundColor3 == L.Color, "touch: pressing LIGHT holds it, and the button shrinks and fills")
+	UISt.InputEnded:Fire(io, false) -- lifted off the button: the global catch lets go
+	check(not Input.Held("Light") and L.Scale.Scale == 1, "touch: a finger lifted off the button still lets go")
+	-- two fingers on one button: it stays held until both lift
+	local io2 = { UserInputType = E.Enum.UserInputType.Touch, KeyCode = E.Enum.KeyCode.Unknown, Position = E.Vector3.new(0, 0, 0) }
+	L.B.InputBegan:Fire(io)
+	L.B.InputBegan:Fire(io2)
+	L.B.InputEnded:Fire(io)
+	check(Input.Held("Light"), "touch: held while any finger is on it")
+	L.B.InputEnded:Fire(io2)
+	check(not Input.Held("Light"), "touch: released when the last finger lifts")
+	-- sliding a thumb from LEFT onto RIGHT switches direction without lifting
+	local was = hud.Touch.Visible
+	hud.Touch.Visible = true
+	local Lb, Rb = TC.Buttons.Left, TC.Buttons.Right
+	Lb.B.InputBegan:Fire(io)
+	check(Input.Held("Left"), "touch: LEFT held")
+	local c = Rb.B.AbsolutePosition + Rb.B.AbsoluteSize / 2
+	io.Position = E.Vector3.new(c.X, c.Y, 0)
+	UISt.InputChanged:Fire(io, false)
+	check(not Input.Held("Left") and Input.Held("Right"), "touch: the thumb slides from LEFT to RIGHT")
+	UISt.InputEnded:Fire(io, false)
+	check(not Input.Held("Right"), "touch: and lets go when lifted")
+	-- skills show the fighter's own icons and count down; ULT fills and says READY
+	local dummy = E.Instance.new("Model")
+	dummy:SetAttribute("FighterId", 2)
+	dummy:SetAttribute("Cd1", E.workspace:GetServerTimeNow() + 1.5)
+	dummy:SetAttribute("Meter", DuelConfig.Combat.MeterMax)
+	TC.Step(dummy, 1)
+	local s1 = TC.Buttons.Ability1
+	check(s1.Kind == env.require(RS.Duels.Moves).Special(2, 1) and s1.Count.Text == "2" and s1.Shade.Size.Y.Scale > 0 and not s1.Label.Visible, "touch: SKILL 1 shows the fighter's skill icon and the seconds left")
+	check(TC.Buttons.Ability2.Count.Text == "" and TC.Buttons.Ability2.Shade.Size.Y.Scale == 0, "touch: a ready skill is clear")
+	check(TC.Buttons.Ultimate.Label.Text == "READY" and TC.Buttons.Ultimate.Shade.Size.Y.Scale == 0, "touch: a full meter: ULT READY")
+	dummy:SetAttribute("Meter", DuelConfig.Combat.MeterMax / 2)
+	TC.Step(dummy, 1)
+	check(TC.Buttons.Ultimate.Label.Text == "ULT" and math.abs(TC.Buttons.Ultimate.Shade.Size.Y.Scale - 0.5) < 1e-6, "touch: half a meter: the ULT disc half dark")
+	TC.Buttons.Block.B.InputBegan:Fire(io)
+	TC.ReleaseAll()
+	check(not Input.Held("Block"), "touch: a menu coming up lets go of everything")
+	hud.Touch.Visible = was
+	Input.SetEnabled(inputWas)
 end
 local main = gui.Main
 local function click(b)
@@ -19270,6 +19586,7 @@ check(p1:GetAttribute("ArcadeStage") == 2 and a2 and a2 ~= a1 and a2:GetAttribut
 check(wsa("DuelPhase") == "intro" and wsa("DuelWins1") == 0, "stage 2 is a fresh match")
 winArcade(a2)
 check(wsa("DuelPhase") == "over" and p1:GetAttribute("ArcadeResult") == "clear", "ARCADE CLEAR")
+check(Profile.Get(p1).Prog.Endings[DuelConfig.Roster[4].Name] == true, "ARCADE CLEAR: your fighter's ending is kept (" .. DuelConfig.Roster[4].Name .. ")")
 check(Profile2.Get(p1).Coins >= coinsBefore + DuelConfig.Shop.Rewards.Arcade, "clearing the arcade pays the bonus")
 E.__STEP(0.1)
 check(ms.Results.Btn_REMATCH.Label.Text == "ARCADE CLEAR!", "results: ARCADE CLEAR!")

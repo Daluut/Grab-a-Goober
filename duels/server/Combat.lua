@@ -89,12 +89,6 @@ function Combat.Mod(model, key)
 end
 local mod = Combat.Mod
 
--- the stance's special: is this move the special in the slot its stance B changes?
-local function isStanceSpecial(model, move)
-	local f = DuelConfig.StanceOf(model:GetAttribute("FighterId"))
-	return f ~= nil and model:GetAttribute("Stance") == "B" and Moves.Special(model:GetAttribute("FighterId") or 1, f.Special) == move
-end
-
 local function rootOf(model)
 	return model:FindFirstChild("HumanoidRootPart")
 end

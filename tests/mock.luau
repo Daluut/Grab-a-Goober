@@ -964,6 +964,19 @@ local function guiRect(o)
 end
 layoutOf = guiRect
 
+STRICT_MEMBERS = {}
+local function members(class, list)
+	local t = {}
+	for _, k in ipairs(list) do
+		t[k] = true
+	end
+	for _, k in ipairs({ "Name", "Parent", "ClassName", "Archivable" }) do
+		t[k] = true
+	end
+	STRICT_MEMBERS[class] = t
+end
+members("Model", { "PrimaryPart", "WorldPivot", "ModelStreamingMode", "LevelOfDetail", "Scale" })
+members("Humanoid", { "Health", "MaxHealth", "WalkSpeed", "JumpPower", "JumpHeight", "UseJumpPower", "HipHeight", "AutoRotate", "PlatformStand", "Sit", "RigType", "DisplayName", "MoveDirection", "RootPart", "FloorMaterial", "DisplayDistanceType", "HealthDisplayType", "NameDisplayDistance", "HealthDisplayDistance", "BreakJointsOnDeath", "RequiresNeck", "AutoJumpEnabled", "EvaluateStateMachine", "Jump", "MaxSlopeAngle", "WalkToPoint", "WalkToPart", "TargetPoint", "SeatPart", "CameraOffset" })
 PLAYER_MEMBERS = {}
 for _, k in ipairs({ "UserId", "Name", "DisplayName", "Team", "TeamColor", "Neutral", "MembershipType", "AccountAge", "FollowUserId", "LocaleId", "CameraMode", "CameraMaxZoomDistance", "CameraMinZoomDistance", "DevComputerMovementMode", "DevTouchMovementMode", "ReplicationFocus", "RespawnLocation", "GameplayPaused", "CharacterAppearanceId", "AutoJumpEnabled", "HealthDisplayDistance", "NameDisplayDistance", "Archivable", "ClassName" }) do
 	PLAYER_MEMBERS[k] = true
@@ -1018,6 +1031,11 @@ InstMT.__index = function(o, k)
 	-- (e.g. player.Partner: "Partner is not a valid member of Player")
 	if rawget(o, "ClassName") == "Player" and type(k) == "string" and not PLAYER_MEMBERS[k] then
 		error(k .. " is not a valid member of Player \"Players." .. tostring(p.Name) .. "\"", 2)
+	end
+	-- Models and Humanoids too: anything that is not a property or a child throws, as in Roblox
+	local strict = STRICT_MEMBERS[rawget(o, "ClassName")]
+	if strict and type(k) == "string" and not strict[k] and k:sub(1, 2) ~= "__" then
+		error(k .. " is not a valid member of " .. rawget(o, "ClassName") .. " \"" .. tostring(p.Name) .. "\"", 2)
 	end
 	return nil
 end
