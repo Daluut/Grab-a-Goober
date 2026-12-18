@@ -505,6 +505,15 @@ DuelConfig.Ui = {
 	Paper = Color3.fromRGB(240, 236, 226),
 	Dim = Color3.fromRGB(126, 122, 150),
 }
+-- GAME-START INTRO (StarterPlayerScripts.Duels.IntroScene): plays once when you join, before the main menu.
+-- Any key, click or tap skips it. The lines are typed one after the other; Heroes fighters flash past
+-- (picked at random each time); the logo slams in; then the menu.
+DuelConfig.Intro = {
+	Enabled = true,
+	Lines = { "EVERY SHRINE KEEPS A LANTERN.", "EVERY LANTERN WAITS FOR A FIGHTER." },
+	Heroes = 3,
+	Length = 7.2, -- seconds before it ends by itself
+}
 -- CPU opponents. React = seconds before it answers a swing; Guard / Evade = chance it blocks / dodges it;
 -- Think = pause range between decisions; Finish = chance it carries a combo on to the next hit;
 -- Plans = how many of its combo routes it knows; Ult = chance it fires a ready ultimate when close.

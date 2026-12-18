@@ -32,6 +32,7 @@ local SettingsScreen = require(script.Parent:WaitForChild("SettingsScreen"))
 local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
+local IntroScene = require(script.Parent:WaitForChild("IntroScene"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
 local TrainingPanel = require(script.Parent:WaitForChild("TrainingPanel"))
 local DuelMusic = require(script.Parent:WaitForChild("DuelMusic"))
@@ -563,6 +564,10 @@ function Menu.Init(remote)
 	dataCheck()
 	net:FireServer("GetProfile")
 	UIS.InputBegan:Connect(function(io, processed)
+		if IntroScene.Playing then -- any key, click or tap skips the intro
+			IntroScene.Skip()
+			return
+		end
 		if processed then
 			return
 		end
@@ -599,6 +604,7 @@ function Menu.Init(remote)
 		end
 	end)
 	Menu.Go("Main")
+	IntroScene.Play(pg)
 end
 
 return Menu

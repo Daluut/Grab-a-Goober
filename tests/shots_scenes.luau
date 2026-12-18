@@ -124,3 +124,15 @@ for i, id in ipairs({ "MountainPass", "NeonRooftops", "OldWood", "TempleGate", "
 		shot(string.format("4%d_map_%s", i, id))
 	end)
 end
+scene("intro", function()
+	go("Main")
+	local Intro = env.require(cfolder.IntroScene)
+	Intro.Replay(p1.PlayerGui)
+	local t0 = Intro.T0
+	for _, s in ipairs({ { 1.9, "50_intro_lines" }, { 2.6, "51_intro_hero" }, { 3.4, "52_intro_hero" }, { 5.6, "53_intro_logo" }, { 6.6, "54_intro_press" } }) do
+		Intro.Step(t0 + s[1])
+		shot(s[2])
+	end
+	Intro.Skip()
+	Intro.Step(t0 + 30)
+end)

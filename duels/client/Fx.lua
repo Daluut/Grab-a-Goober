@@ -293,6 +293,10 @@ function Fx.Init(gui)
 	Kit.make("UIStroke", { Name = "EyesEdge", Color = C.Paper, Thickness = 3 }, cut.Eyes)
 	cut.EyesImg = Kit.make("ImageLabel", { Name = "EyesImg", BackgroundTransparency = 1, ResampleMode = Enum.ResamplerMode.Pixelated, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), ZIndex = 20 }, cut.Eyes)
 	cut.EyesAspect = Kit.make("UIAspectRatioConstraint", { AspectRatio = 4, DominantAxis = Enum.DominantAxis.Height }, cut.EyesImg)
+	-- a slanted plate behind the words so the name reads over any stage
+	cut.Plate = Kit.make("Frame", { Name = "Plate", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.15, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Rotation = -5, ZIndex = 20 }, cut.Band)
+	cut.PlateBar = Kit.make("Frame", { Name = "Bar", BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0.06), ZIndex = 20 }, cut.Plate)
+	cut.PlateTop = Kit.make("Frame", { Name = "Top", BorderSizePixel = 0, BackgroundColor3 = C.Paper, Size = UDim2.fromScale(1, 0.02), ZIndex = 20 }, cut.Plate)
 	cut.Text = Kit.make("Frame", { Name = "Words", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.44, 0.34), Rotation = -5, ZIndex = 21 }, cut.Band)
 	cut.Who = Kit.text(cut.Text, { Name = "Who", Text = "", TextColor3 = C.Gold, ZIndex = 21, Size = UDim2.fromScale(1, 0.26), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	cut.Name = Kit.text(cut.Text, { Name = "UltName", Text = "", TextColor3 = C.Paper, ZIndex = 21, Position = UDim2.fromScale(0, 0.3), Size = UDim2.fromScale(1, 0.55), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
@@ -376,6 +380,7 @@ function Fx.Ultimate(model)
 	end
 	cut.Edge.BackgroundColor3 = r.Kit.UltColor2
 	cut.Edge2.BackgroundColor3 = C.Paper
+	cut.PlateBar.BackgroundColor3 = r.Kit.UltColor2
 	cut.Name.Text = r.Kit.Ult
 	cut.Name.TextColor3 = r.Kit.UltColor2
 	cut.Who.Text = r.Name
@@ -414,6 +419,10 @@ function Fx.LayoutCut(t, side)
 	local slam = math.clamp((t - 0.08) / 0.1, 0, 1)
 	cut.Text.Position = UDim2.fromScale(side < 0 and 0.75 or 0.25, 0.62)
 	cut.Text.Size = UDim2.fromScale(0.44 * (1.6 - 0.6 * slam), 0.34 * (1.6 - 0.6 * slam))
+	local wipe = math.clamp((t - 0.06) / 0.08, 0, 1) * (1 - outK) -- the plate wipes across just before the words land
+	cut.Plate.Position = UDim2.fromScale(side < 0 and 0.75 or 0.25, 0.62)
+	cut.Plate.Size = UDim2.fromScale(0.54 * wipe, 0.3)
+	cut.Plate.Visible = wipe > 0
 	cut.Name.TextTransparency, cut.Who.TextTransparency = 1 - slam * (1 - outK), 1 - slam * (1 - outK)
 	cut.Name.TextStrokeTransparency, cut.Who.TextStrokeTransparency = 1 - slam * (1 - outK), 1 - slam * (1 - outK)
 end
