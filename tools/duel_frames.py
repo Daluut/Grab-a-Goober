@@ -31,6 +31,7 @@ import duel_fighters_v2 as V  # noqa: E402
 FW, FH, FOOT, CENTER, MAX_COLOURS = V.FW, V.FH, V.FOOT, V.CENTER, V.MAX_COLOURS
 EXTS = (".png", ".webp", ".jpg", ".jpeg")
 BG_TOL = 36  # how far (sum of R, G, B differences) a pixel may be from the background colour and still be background
+POCKET_MIN = 16  # background-coloured holes inside the body (between staff and arm) at least this many pixels are cut too; smaller ones (eye shines, teeth) stay
 
 
 def _edges(img, axis):
@@ -125,6 +126,28 @@ def cut_background(img, alpha=None):
         for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
             if 0 <= nx < w and 0 <= ny < h and (nx, ny) not in seen:
                 q.append((nx, ny))
+    # pockets: background the edge fill could not reach because the figure closes round it
+    def near_bg(x, y):
+        c = px[x, y]
+        return abs(c[0] - bg[0]) + abs(c[1] - bg[1]) + abs(c[2] - bg[2]) <= BG_TOL
+
+    done = set()
+    for y0 in range(h):
+        for x0 in range(w):
+            if clear[y0][x0] or (x0, y0) in done or not near_bg(x0, y0):
+                continue
+            region, q = [], deque([(x0, y0)])
+            done.add((x0, y0))
+            while q:
+                x, y = q.popleft()
+                region.append((x, y))
+                for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+                    if 0 <= nx < w and 0 <= ny < h and (nx, ny) not in done and not clear[ny][nx] and near_bg(nx, ny):
+                        done.add((nx, ny))
+                        q.append((nx, ny))
+            if len(region) >= POCKET_MIN:
+                for x, y in region:
+                    clear[y][x] = True
     out = Image.new("RGBA", (w, h))
     o = out.load()
     for y in range(h):

@@ -1558,7 +1558,13 @@ do
 	for n, f in pairs(SpriteSet.Sheet2.Fighters) do
 		local ids = REAL_V2[n] and REAL_V2[n].Sheets or {}
 		check(#ids == f.Sheets, DuelConfig.Roster[n].Name .. ": " .. f.Sheets .. " new-art sheet(s) packed, " .. #ids .. " id(s) in DuelConfig.Art.V2")
-		check(SpriteSet.For(n).V == 2 and #SpriteSet.Missing(n) == 0, DuelConfig.Roster[n].Name .. " is on the new art, nothing missing")
+		local waiting = table.find(ids, 0) ~= nil
+		if waiting then
+			-- a re-packed sheet waiting for its upload: the fighter keeps the old art until the new id is in
+			check(SpriteSet.For(n).V ~= 2, DuelConfig.Roster[n].Name .. " waits for a sheet upload (id 0) and keeps the old art meanwhile")
+		else
+			check(SpriteSet.For(n).V == 2 and #SpriteSet.Missing(n) == 0, DuelConfig.Roster[n].Name .. " is on the new art, nothing missing")
+		end
 	end
 	DuelConfig.Art.V2 = {}
 	SpriteSet.Reset()

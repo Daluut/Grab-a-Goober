@@ -1,4 +1,16 @@
 """Checks tools/duel_fighters_v2.py on throwaway test strips (plain blocks, made in a temp folder, never shipped).
+# a background pocket closed in by the figure is cut; a tiny light spot (an eye shine) stays
+_img = Image.new("RGB", (40, 40), (220, 220, 220))
+_px = _img.load()
+for _y in range(5, 35):
+    for _x in range(5, 35):
+        if not (12 <= _x < 20 and 12 <= _y < 20) and not (25 <= _x < 27 and 25 <= _y < 27):
+            _px[_x, _y] = (90, 40, 20)
+_cut = F.cut_background(_img).load()
+check(_cut[15, 15][3] == 0, "a background pocket inside the figure is cut")
+check(_cut[25, 25][3] == 255, "a tiny light spot inside the figure stays")
+check(_cut[7, 7][3] == 255 and _cut[1, 1][3] == 0, "the figure stays and the outside is cut")
+
 Run: python tests/test_duels_v2_pipeline.py   -> ends with "V2 PIPELINE: ALL CHECKS PASSED"
 """
 import io
