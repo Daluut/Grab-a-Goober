@@ -10,7 +10,8 @@ Any size and scale: the art may be drawn big (each art pixel a block of screen p
   3. puts the soles on row 120 and the body's middle on column 64 of a 128 x 128 frame
 then, per fighter, brings every frame onto one shared palette of at most 24 colours, and writes
 <anim>.png strips (frames side by side, in the order of k) into the fighter's folder.
-Files whose name starts with "reference" are skipped. Existing strips for the same animation are replaced.
+Files whose name starts with "reference" are skipped. <anim>_<k>_auto files (in-between frames made by a tool,
+like a breathing idle) count as frame k unless a drawn <anim>_<k> exists, which always wins. Existing strips for the same animation are replaced.
 
 Run:  python tools/duel_frames.py              every fighter folder that has a raw/ folder
       python tools/duel_frames.py 01_kaze      one fighter
@@ -179,7 +180,7 @@ def shared_palette(frames):
     return out
 
 
-NAME = re.compile(r"^(.+?)(?:_(\d+))?$")
+NAME = re.compile(r"^(.+?)(?:_(\d+))?(_auto)?$")  # <anim>_<k>, or <anim>_<k>_auto (made by a tool)
 
 
 def convert(folder_path, log=print):
@@ -196,7 +197,14 @@ def convert(folder_path, log=print):
         if anim not in V.ANIMS:
             problems.append(f"raw/{fname}: '{anim}' is not an animation name (see KAZE_FRAMES.txt / ART_SPEC.md 1.3)")
             continue
-        groups.setdefault(anim, []).append((k, os.path.join(raw, fname)))
+        items = groups.setdefault(anim, [])
+        auto = m.group(3) is not None
+        same = [it for it in items if it[0] == k]
+        if same:  # a drawn frame beats an _auto one with the same number
+            if auto:
+                continue
+            items.remove(same[0])
+        items.append((k, os.path.join(raw, fname)))
     order, frames = [], []
     for anim, items in sorted(groups.items()):
         for k, p in sorted(items):
