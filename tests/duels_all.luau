@@ -962,6 +962,10 @@ local function guiRect(o)
 end
 layoutOf = guiRect
 
+PLAYER_MEMBERS = {}
+for _, k in ipairs({ "UserId", "Name", "DisplayName", "Team", "TeamColor", "Neutral", "MembershipType", "AccountAge", "FollowUserId", "LocaleId", "CameraMode", "CameraMaxZoomDistance", "CameraMinZoomDistance", "DevComputerMovementMode", "DevTouchMovementMode", "ReplicationFocus", "RespawnLocation", "GameplayPaused", "CharacterAppearanceId", "AutoJumpEnabled", "HealthDisplayDistance", "NameDisplayDistance", "Archivable", "ClassName" }) do
+	PLAYER_MEMBERS[k] = true
+end
 InstMT.__index = function(o, k)
 	local m = methods[k]
 	if m then
@@ -1007,6 +1011,11 @@ InstMT.__index = function(o, k)
 		if c.Name == k then
 			return c
 		end
+	end
+	-- a Player is strict, as in Roblox: reading a member it does not have throws
+	-- (e.g. player.Partner: "Partner is not a valid member of Player")
+	if rawget(o, "ClassName") == "Player" and type(k) == "string" and not PLAYER_MEMBERS[k] then
+		error(k .. " is not a valid member of Player \"Players." .. tostring(p.Name) .. "\"", 2)
 	end
 	return nil
 end
@@ -5781,10 +5790,10 @@ MatchManager.Init(Net, {
 	MatchOver = function(inst, champ, seconds)
 		for slot = 1, 2 do
 			local o = inst.Slots[slot]
-			if o and not o.Partner then
+			if o and not MatchManager.IsCpu(o) then
 				local other = inst.Slots[3 - slot]
-				local cpu = other and other.Partner and other.Cpu and other.Character:GetAttribute("CpuLevel") or nil
-				local opp = other and not other.Partner and other.UserId or nil -- the same real opponent pays less
+				local cpu = MatchManager.IsCpu(other) and other.Cpu and other.Character:GetAttribute("CpuLevel") or nil
+				local opp = other and not MatchManager.IsCpu(other) and other.UserId or nil -- the same real opponent pays less
 				local _, rate = Profile.Reward(o, slot == champ and "Win" or "Loss", cpu, { Seconds = seconds, Opponent = opp })
 				if Progress.Real[inst.Kind] then
 					local f = DuelConfig.Roster[o:GetAttribute("Fighter") or 0]
@@ -6253,10 +6262,17 @@ local function freeSlot(inst)
 	return nil
 end
 
+-- a slot holds a real Player or a CPU record ({ Partner = true, ... }). Never index .Partner on a Player:
+-- a Player has no such member and Roblox throws ("Partner is not a valid member of Player")
+local function isCpu(o)
+	return typeof(o) == "table" and o.Partner == true
+end
+MM.IsCpu = isCpu
+
 local function cpuSlot(inst)
 	for i = 1, 2 do
 		local o = inst.Slots[i]
-		if o and o.Partner then
+		if isCpu(o) then
 			return i
 		end
 	end
@@ -6273,7 +6289,7 @@ local function humans(inst)
 	local n = 0
 	for i = 1, 2 do
 		local o = inst.Slots[i]
-		if o and not o.Partner then
+		if o and not isCpu(o) then
 			n += 1
 		end
 	end
@@ -6287,7 +6303,7 @@ end
 
 local function place(inst, slot, x, y)
 	local o = inst.Slots[slot]
-	if o and not o.Partner then
+	if o and not isCpu(o) then
 		net:FireClient(o, "Place", x or inst.OriginX + A.Spawns[slot], y) -- the player's machine owns its body
 	end
 end
@@ -6388,7 +6404,7 @@ local function create(kind, owner, mapId, rules)
 		end,
 		IsCpu = function(slot)
 			local o = inst.Slots[slot]
-			return o ~= nil and o.Partner == true and o.Cpu == true
+			return isCpu(o) and o.Cpu == true
 		end,
 		Reset = function(m, slot, keepMeter)
 			resetBody(inst, m, slot, keepMeter)
@@ -6625,7 +6641,7 @@ MM.Combat = {
 		end
 		for i = 1, 2 do
 			local o = inst.Slots[i]
-			if o and not o.Partner and o.Character == model then
+			if o and not isCpu(o) and o.Character == model then
 				return o
 			end
 		end
@@ -21189,4 +21205,17 @@ do
 	errors("one error never freezes the matches")
 end
 
+do -- the whole run: no server request, match loop or CPU failed (they only warn, so look for the warnings)
+	local bad = {}
+	for _, l in ipairs(E.__shared.LOG) do
+		l = tostring(l)
+		if l:find("[Duels]", 1, true) and l:find("failed", 1, true) and not (l:find("simulated", 1, true) or l:find("broken ", 1, true) or l:find("test failed: x", 1, true)) then -- (the ones tests cause on purpose)
+			table.insert(bad, l)
+		end
+	end
+	for i = 1, math.min(#bad, 8) do
+		print("  " .. bad[i])
+	end
+	check(#bad == 0, "no server request, match loop or CPU failed during the whole run (" .. #bad .. ")")
+end
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

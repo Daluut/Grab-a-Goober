@@ -72,10 +72,17 @@ local function freeSlot(inst)
 	return nil
 end
 
+-- a slot holds a real Player or a CPU record ({ Partner = true, ... }). Never index .Partner on a Player:
+-- a Player has no such member and Roblox throws ("Partner is not a valid member of Player")
+local function isCpu(o)
+	return typeof(o) == "table" and o.Partner == true
+end
+MM.IsCpu = isCpu
+
 local function cpuSlot(inst)
 	for i = 1, 2 do
 		local o = inst.Slots[i]
-		if o and o.Partner then
+		if isCpu(o) then
 			return i
 		end
 	end
@@ -92,7 +99,7 @@ local function humans(inst)
 	local n = 0
 	for i = 1, 2 do
 		local o = inst.Slots[i]
-		if o and not o.Partner then
+		if o and not isCpu(o) then
 			n += 1
 		end
 	end
@@ -106,7 +113,7 @@ end
 
 local function place(inst, slot, x, y)
 	local o = inst.Slots[slot]
-	if o and not o.Partner then
+	if o and not isCpu(o) then
 		net:FireClient(o, "Place", x or inst.OriginX + A.Spawns[slot], y) -- the player's machine owns its body
 	end
 end
@@ -207,7 +214,7 @@ local function create(kind, owner, mapId, rules)
 		end,
 		IsCpu = function(slot)
 			local o = inst.Slots[slot]
-			return o ~= nil and o.Partner == true and o.Cpu == true
+			return isCpu(o) and o.Cpu == true
 		end,
 		Reset = function(m, slot, keepMeter)
 			resetBody(inst, m, slot, keepMeter)
@@ -444,7 +451,7 @@ MM.Combat = {
 		end
 		for i = 1, 2 do
 			local o = inst.Slots[i]
-			if o and not o.Partner and o.Character == model then
+			if o and not isCpu(o) and o.Character == model then
 				return o
 			end
 		end

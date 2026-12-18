@@ -962,6 +962,10 @@ local function guiRect(o)
 end
 layoutOf = guiRect
 
+PLAYER_MEMBERS = {}
+for _, k in ipairs({ "UserId", "Name", "DisplayName", "Team", "TeamColor", "Neutral", "MembershipType", "AccountAge", "FollowUserId", "LocaleId", "CameraMode", "CameraMaxZoomDistance", "CameraMinZoomDistance", "DevComputerMovementMode", "DevTouchMovementMode", "ReplicationFocus", "RespawnLocation", "GameplayPaused", "CharacterAppearanceId", "AutoJumpEnabled", "HealthDisplayDistance", "NameDisplayDistance", "Archivable", "ClassName" }) do
+	PLAYER_MEMBERS[k] = true
+end
 InstMT.__index = function(o, k)
 	local m = methods[k]
 	if m then
@@ -1007,6 +1011,11 @@ InstMT.__index = function(o, k)
 		if c.Name == k then
 			return c
 		end
+	end
+	-- a Player is strict, as in Roblox: reading a member it does not have throws
+	-- (e.g. player.Partner: "Partner is not a valid member of Player")
+	if rawget(o, "ClassName") == "Player" and type(k) == "string" and not PLAYER_MEMBERS[k] then
+		error(k .. " is not a valid member of Player \"Players." .. tostring(p.Name) .. "\"", 2)
 	end
 	return nil
 end

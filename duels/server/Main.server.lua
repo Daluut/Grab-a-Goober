@@ -425,10 +425,10 @@ MatchManager.Init(Net, {
 	MatchOver = function(inst, champ, seconds)
 		for slot = 1, 2 do
 			local o = inst.Slots[slot]
-			if o and not o.Partner then
+			if o and not MatchManager.IsCpu(o) then
 				local other = inst.Slots[3 - slot]
-				local cpu = other and other.Partner and other.Cpu and other.Character:GetAttribute("CpuLevel") or nil
-				local opp = other and not other.Partner and other.UserId or nil -- the same real opponent pays less
+				local cpu = MatchManager.IsCpu(other) and other.Cpu and other.Character:GetAttribute("CpuLevel") or nil
+				local opp = other and not MatchManager.IsCpu(other) and other.UserId or nil -- the same real opponent pays less
 				local _, rate = Profile.Reward(o, slot == champ and "Win" or "Loss", cpu, { Seconds = seconds, Opponent = opp })
 				if Progress.Real[inst.Kind] then
 					local f = DuelConfig.Roster[o:GetAttribute("Fighter") or 0]

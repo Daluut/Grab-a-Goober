@@ -3349,4 +3349,17 @@ do
 	errors("one error never freezes the matches")
 end
 
+do -- the whole run: no server request, match loop or CPU failed (they only warn, so look for the warnings)
+	local bad = {}
+	for _, l in ipairs(E.__shared.LOG) do
+		l = tostring(l)
+		if l:find("[Duels]", 1, true) and l:find("failed", 1, true) and not (l:find("simulated", 1, true) or l:find("broken ", 1, true) or l:find("test failed: x", 1, true)) then -- (the ones tests cause on purpose)
+			table.insert(bad, l)
+		end
+	end
+	for i = 1, math.min(#bad, 8) do
+		print("  " .. bad[i])
+	end
+	check(#bad == 0, "no server request, match loop or CPU failed during the whole run (" .. #bad .. ")")
+end
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))
