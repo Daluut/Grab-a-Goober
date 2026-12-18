@@ -6,7 +6,7 @@
 	  ROUND    "ROUND 2" / "FINAL ROUND" drops in, then "FIGHT!" flashes as control is handed over
 	  ROUND END "K.O." / "PERFECT" / "TIME" / "DRAW", and who took the round
 	  RESULTS  the winner's art in their victory pose, "<NAME> WINS", both players' max combo and damage,
-	           and REMATCH / CHARACTER SELECT / MAIN MENU (online, the rematch waits for both players)
+	           and REMATCH / CHARACTERS / MAIN MENU (online, the rematch waits for both players)
 
 	MatchScreens.Build(hud, router, net)   MatchScreens.Step(now)
 	MatchScreens.Locked() -> true while the fighters may not move (intro, round end, results)
@@ -112,7 +112,7 @@ function MatchScreens.Build(hud, r, remote)
 		end
 	end)
 	ui.ArcadeLine = Kit.text(res, { Name = "ArcadeLine", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 33, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromScale(0.6, 0.05), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-	button("CHARACTER SELECT", 0.77, function()
+	button("CHARACTERS", 0.77, function()
 		net:FireServer("Leave")
 		router.Go("Select", router.LastIntent or "fight")
 	end)

@@ -1,6 +1,6 @@
 --[[
 	MENU  (StarterPlayerScripts.Duels.Menu)   - the router between every screen around the duel
-	  Main       MainMenu (logo, FIGHT / CHARACTER SELECT / TRAINING / SETTINGS / CREDITS, big fighter)
+	  Main       MainMenu (logo, PLAY / CHARACTERS / TRAINING / SETTINGS / CREDITS, big fighter)
 	  Select     CharacterSelect (4 x 3 roster, big animated fighter, info panel)
 	  Settings   SettingsScreen: AUDIO volumes and CONTROLS (rebind every key; saved per player)
 	  Credits    who made it
