@@ -1,0 +1,122 @@
+KAZE - EVERY FRAME, ONE PROMPT EACH
+===================================
+
+HOW TO GET DIFFERENT FRAMES OUT OF THE AI (and keep him the same)
+1. ALWAYS attach the approved reference (assets/duels/source/v2/01_kaze/reference_idle_preview_4x.png,
+   or the image you made). Only the POSE changes; never let it redesign him.
+2. Paste the BASE PROMPT below, then ONE frame line from the list. One image = one frame.
+3. Make 2-4 tries per frame and keep the one that matches the reference best (same face, same colours,
+   same size). Throw away any where he got bigger/smaller, changed outfit, or faces left.
+4. If your AI has "edit image" / "vary" / "image-to-image": start from the reference and ask it to
+   move him into the new pose. That keeps him far more consistent than a fresh picture.
+5. Name each file exactly as listed (idleA_1.png ...). Send them in batches; I clean, line up and pack them.
+
+HOW MANY: the full list below is 99 images. If that is too many, do only the frames marked [KEY]
+(40 images): the game plays fewer frames happily, it just looks a bit less smooth. You can add the
+in-between frames later and nothing else changes.
+
+------------------------------------------------------------------
+BASE PROMPT (paste first, every time)
+------------------------------------------------------------------
+Pixel art of the EXACT same character as the attached reference image: same face, hair, red headband,
+brown hooded cape, green top, rust-red pants, wraps, boots and metal-tipped wooden staff, same colours,
+same pixel size, same height. Side view facing RIGHT. Plain light grey background, 1024 x 1024 image,
+character fills the same amount of the image as the reference, feet at the same height as the reference.
+Clean pixel art: no blur, no gradients, no text, no shadow on the ground.
+POSE FOR THIS FRAME:
+------------------------------------------------------------------
+
+IDLE (breathing loop) - idleA
+  idleA_1 [KEY]  the reference fighting stance
+  idleA_2        same stance, chest and shoulders 1 pixel lower (breathing out), cape swaying back
+  idleA_3 [KEY]  same stance, slightly lower, cape and headband tails lifted by wind
+  idleA_4        same as frame 2, cape swaying forward
+
+WALK - walkA (moving forward, staff held across the body)
+  walkA_1 [KEY]  right foot forward, left foot back, cape trailing
+  walkA_2        feet passing, body slightly higher
+  walkA_3 [KEY]  left foot forward, right foot back
+  walkA_4        feet passing again
+
+WALK BACK - walkbackA (backing away but still facing right, staff raised as a guard)
+  walkbackA_1 [KEY]  stepping back with the left foot, staff held up in front
+  walkbackA_2 [KEY]  stepping back with the right foot, staff held up in front
+
+JUMP
+  jump_start_1 [KEY]  deep crouch, about to spring up
+  rise_1 [KEY]        in the air going up, knees tucked, cape and headband streaming DOWN behind him
+  fall_1 [KEY]        in the air coming down, legs reaching for the ground, cape blown UP
+  land_1 [KEY]        landing crouch, knees bent, staff out for balance
+
+CROUCH
+  crouch_idle_1 [KEY]  low crouch guard, staff held horizontally in front
+
+DODGE
+  dodge_forward_1 [KEY]  ducking forward roll, body curled, cape wrapped round him
+  dodge_forward_2        coming out of the roll, rising back to the stance
+  dodge_back_1 [KEY]     quick hop backwards, leaning back, staff pulled close
+  dodge_back_2           landing from the hop back into stance
+
+LIGHT COMBO (J1 -> J2 -> J3)
+  J1_1          pulling the staff back a little (wind-up)
+  J1_2 [KEY]    IMPACT: fast straight jab, front end of the staff thrust forward at chest height
+  J1_3          pulling the staff back to the stance
+  J2_1          turning the hips, other end of the staff coming round
+  J2_2 [KEY]    IMPACT: back end of the staff swung forward at head height (opposite side to J1)
+  J2_3          recovering to the stance
+  J3_1 [KEY]    big wind-up: staff raised high over the shoulder, body twisted back
+  J3_2 [KEY]    IMPACT: huge wide sweeping strike forward, staff fully extended, cape flaring
+  J3_3          follow-through, staff past the target, weight on the front foot
+  J3_4          returning to the stance
+
+AIR ATTACKS
+  Air_1 [KEY]   IMPACT: in the air, quick staff jab forward and slightly down
+  Air2_1 [KEY]  IMPACT: in the air, staff spun in a horizontal circle in front of him
+
+HEAVIES
+  Launch_1 [KEY]  crouched low, staff end near the ground (wind-up)
+  Launch_2 [KEY]  IMPACT: rising uppercut swing, staff sweeping straight UP, body stretching upward
+  Spike_1 [KEY]   in the air, staff raised high above the head with both hands
+  Spike_2 [KEY]   IMPACT: in the air, staff smashed straight DOWN
+
+SPECIAL 1 - GALE RUSH (a dash across the screen)
+  special1_1 [KEY]  leaning far forward, staff tucked under the arm like a spear
+  special1_2 [KEY]  IMPACT: whole body stretched forward in a dash, staff thrust out, cape streaming straight back
+  special1_3        skidding to a stop
+
+SPECIAL 2 - WIND PILLAR (a rising anti-air, also his RECOVERY in Knockout)
+  special2_1 [KEY]  crouched, staff planted, about to launch upward
+  special2_2 [KEY]  IMPACT: spinning upward, staff twirling above his head, cape wrapped in a spiral
+  special2_3        at the top, staff held out to the side
+
+ULTIMATE - THOUSAND GUSTS
+  ult_start_1 [KEY]  power-up: feet wide, staff held horizontally above the head, headband and cape blown wildly
+  ult_loop_1 [KEY]   flurry: staff a blur striking forward (multiple staff tips drawn)
+  ult_loop_2 [KEY]   flurry: staff striking from a different angle
+  ult_end_1 [KEY]    IMPACT: one huge final thrust, whole body extended, cape flaring
+  ult_end_2          holding the finishing pose
+
+DEFENCE
+  block_hold_1 [KEY]  staff held vertically in front of the body, braced
+  block_hit_1 [KEY]   same guard, pushed back, one foot sliding
+
+GETTING HIT
+  hurt_light_1 [KEY]  small flinch backwards, eyes shut, staff held loosely
+  hurt_heavy_1 [KEY]  big recoil, head snapped back, arms flung out
+  hurt_air_1 [KEY]    flying backwards in the air, body bent, limbs trailing
+  knockdown_1         falling backwards
+  knockdown_2 [KEY]   lying flat on his back on the ground, staff beside him
+  getup_1 [KEY]       pushing himself up on one knee with the staff
+
+WIN / LOSE
+  victory_1 [KEY]  spinning the staff one-handed above his head, grinning
+  victory_2 [KEY]  final win pose: staff planted, one hand on hip, cape and headband blowing (held)
+  defeat_1 [KEY]   collapsed on one knee, head down, staff dropped
+
+KNOCKOUT MODE (new)
+  doublejump_1 [KEY]  mid-air front flip, body curled, staff held tight
+  fastfall_1 [KEY]    diving straight down, feet first, cape whipped up
+  air_dodge_1 [KEY]   twisting sideways in the air, body small
+
+COUNT: 40 [KEY] frames is a playable KAZE. All lines = the smooth version.
+After KAZE works in the game, the same list (with that fighter's own specials) is used for everyone.
