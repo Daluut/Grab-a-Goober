@@ -88,6 +88,10 @@ end
 local RS = E.__service("ReplicatedStorage")
 mount(RS, "Duels", DUEL_SHARED)
 local DuelConfig = env.require(RS.Duels.DuelConfig)
+-- the older checks were written against the original fighter art: real uploaded new-art sheets are put aside
+-- here and checked on their own in the NEW SPRITE FORMAT block
+local REAL_V2 = DuelConfig.Art.V2
+DuelConfig.Art.V2 = {}
 local Maps = env.require(RS.Duels.Maps)
 local Motion = env.require(RS.Duels.Motion)
 local Sheet = env.require(RS.Duels.DuelSheet)
@@ -1547,6 +1551,16 @@ do
 	E.__STEP(0.3)
 	DuelConfig.Art.V2[3] = nil
 	SpriteSet.Sheet2.Fighters[3] = nil
+	SpriteSet.Reset()
+	-- the REAL new art in this build: every fighter with sheets in DuelSheet2 and uploaded ids switches over
+	DuelConfig.Art.V2 = REAL_V2
+	SpriteSet.Reset()
+	for n, f in pairs(SpriteSet.Sheet2.Fighters) do
+		local ids = REAL_V2[n] and REAL_V2[n].Sheets or {}
+		check(#ids == f.Sheets, DuelConfig.Roster[n].Name .. ": " .. f.Sheets .. " new-art sheet(s) packed, " .. #ids .. " id(s) in DuelConfig.Art.V2")
+		check(SpriteSet.For(n).V == 2 and #SpriteSet.Missing(n) == 0, DuelConfig.Roster[n].Name .. " is on the new art, nothing missing")
+	end
+	DuelConfig.Art.V2 = {}
 	SpriteSet.Reset()
 	E.__VIEWPORT(1920, 1080)
 	E.__STEP(0.2)

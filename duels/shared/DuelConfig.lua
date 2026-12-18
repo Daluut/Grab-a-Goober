@@ -21,7 +21,7 @@ DuelConfig.Art = {
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
 	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded
 	-- (not 0); until then the old sheets above are used. UseV2 = false turns the new art off everywhere.
-	V2 = {},
+	V2 = { [1] = { Sheets = { 97071877777796 } } }, -- KAZE (fighter_01_1.png)
 	UseV2 = true,
 }
 
