@@ -66,7 +66,8 @@ Tests: `DUELS: ALL CHECKS PASSED` after every change. Screens: `docs/morning/scr
 Every one of these is `0` right now. The game works without them, and products with ID 0 stay hidden.
 - **Products:** VIP, Fighter Pass, Founder pack, 4 coin packs (product IDs in DuelConfig).
 - **Badges:** 12 badge IDs.
-- **Stage art:** the atlases are now made: upload `assets/duels/maps/<Id>.png` (MountainPass, NeonRooftops, OldWood, TempleGate, GreatForge, Undershrine, SunwingKeep, PracticeHall) as Images in the Asset Manager, then put each image id in `Art.Atlas` of `duels/shared/Maps/<Id>.lua`. Until then those stages show their flat stand-in shapes. Still needed per stage: a thumbnail and a music track.
+- **Stage art:** all 8 stage atlases are uploaded and set. Still needed per stage: a thumbnail and a music track.
+- **Audio:** all 4 music tracks and 25 sounds are uploaded and set (DuelConfig.Music / DuelConfig.Sfx).
 - **Sounds:** music tracks and sound effects (Settings > Audio lists which are missing).
 - **Character art:** new-art V2 sprite sheets for the 16 fighters other than KAZE, plus their portraits if they change.
 - **Leaderboards:** turn on the OrderedDataStores `DuelBoardWins_v1` and `DuelBoardStreak_v1` by publishing with API access enabled.

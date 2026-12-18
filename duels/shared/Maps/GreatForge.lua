@@ -1,4 +1,4 @@
--- THE GREAT FORGE (atlas: assets/duels/maps/GreatForge.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
+-- THE GREAT FORGE (atlas: assets/duels/maps/GreatForge.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
 return {
 	Id = "GreatForge",
 	Name = "THE GREAT FORGE",
@@ -7,7 +7,7 @@ return {
 	Home = { "BRAKKA" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 0,
+		Atlas = 139072693344357,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },

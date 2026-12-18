@@ -714,7 +714,17 @@ click(ms.Nav.Opt_Settings)
 settle()
 check(gui.Settings.Visible and not main.Visible, "SETTINGS opens")
 local sbox = gui.Settings.Stage.Box
-check(sbox.Audio:FindFirstChild("AudioNote") and sbox.Audio.AudioNote.Text:find("NOT UPLOADED YET", 1, true), "audio not uploaded yet: said so, not faked")
+do -- the AUDIO tab says which sounds are still missing, and says nothing once every id is in
+	local missing = 0
+	for _, id in pairs(DuelConfig.Music) do
+		missing += id == 0 and 1 or 0
+	end
+	for _, id in pairs(DuelConfig.Sfx) do
+		missing += id == 0 and 1 or 0
+	end
+	local note = sbox.Audio:FindFirstChild("AudioNote")
+	check(missing > 0 and note and note.Text:find("NOT UPLOADED YET", 1, true) or missing == 0 and note == nil, "audio not uploaded yet: said so, not faked (" .. missing .. " missing)")
+end
 click(sbox.Audio.Btn_Sfx)
 click(sbox.Audio.Btn_Sfx)
 check(UISound.Volume == 0, "sound level cycles (MID -> HIGH -> OFF)")
@@ -1954,7 +1964,7 @@ do
 			and m.Duel.HalfWidth == DuelConfig.Arena.HalfWidth and m.Duel.FloorY == DuelConfig.Arena.FloorY
 			and m.Duel.Spawns[1] == DuelConfig.Arena.Spawns[1] and m.Duel.Spawns[2] == DuelConfig.Arena.Spawns[2]
 		check(ok, m.Id .. ": complete data, and the fight geometry every stage shares")
-		check(m.Art.Atlas == 0 or m.Id == "LanternShrine", m.Id .. ": no made-up atlas id (0 until uploaded)")
+		check(type(m.Art.Atlas) == "number" and m.Art.Atlas >= 0 and m.Art.Atlas % 1 == 0, m.Id .. ": its atlas is an uploaded image id, or 0 until uploaded")
 		check(not ids[m.Name], m.Id .. ": its own name")
 		ids[m.Name] = true
 		for _, e in ipairs(m.Effects) do
@@ -1978,7 +1988,17 @@ do
 	E.__STEP(0.3)
 	local cview = E.workspace:FindFirstChild("ArenaView")
 	check(cview and cview:GetAttribute("MapId") == "NeonRooftops", "the client redraws the arena for its match's stage")
-	check(cview and cview.Middle.Canvas:FindFirstChild("Frame") ~= nil, "a stage with no atlas yet is drawn from its palette")
+	do -- a stage with no atlas yet is drawn from its stand-in shapes
+		local AV0 = env.require(cfolder.ArenaView)
+		local art = MapsS.Get("NeonRooftops").Art
+		local saved = art.Atlas
+		art.Atlas = 0
+		AV0.Build("NeonRooftops")
+		local v0 = E.workspace:FindFirstChild("ArenaView")
+		check(v0 and v0.Middle.Canvas:FindFirstChild("Frame") ~= nil, "a stage with no atlas yet is drawn from its palette")
+		art.Atlas = saved
+		AV0.Build("NeonRooftops")
+	end
 	do -- every stage with its atlas in place: the pinned effects (banners, train, signs, lava...) build and move
 		local AV = env.require(cfolder.ArenaView)
 		local allOk = true
@@ -2382,7 +2402,13 @@ do
 	-- pitch varies on hits
 	local a, b = FxC.HitPitch(0), FxC.HitPitch(8)
 	check(a >= 0.94 and a <= 1.06 and b > 1, "hit sounds vary in pitch and rise with the combo")
-	check(DuelConfig.Sfx.Parry == 0 and DuelConfig.Sfx.GuardBreak == 0 and DuelConfig.Music.Danger == 0, "new sound keys wait for their uploads (silent at 0)")
+	local idsOk = true
+	for _, t in ipairs({ DuelConfig.Sfx, DuelConfig.Music }) do
+		for _, id in pairs(t) do
+			idsOk = idsOk and type(id) == "number" and id >= 0 and id % 1 == 0
+		end
+	end
+	check(idsOk and DuelConfig.Sfx.Parry ~= nil and DuelConfig.Music.Danger ~= nil, "every sound key holds an uploaded id, or 0 (silent) until uploaded")
 	-- music: a stage with its own track plays it; ultimates duck; low health brings the heartbeat
 	for _, p in ipairs(Players:GetPlayers()) do
 		Net.OnServerEvent:Fire(p, "Leave")

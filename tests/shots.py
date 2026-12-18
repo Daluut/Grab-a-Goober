@@ -37,10 +37,14 @@ def asset_map():
     for n, ids in re.findall(r"\[(\d+)\] = \{ Sheets = \{ ([\d, ]+) \} \}", cfg):
         for k, sid in enumerate(ids.split(","), start=1):
             m[sid.strip()] = os.path.join(ROOT, "assets", "duels", "v2", f"fighter_{int(n):02d}_{k}.png")
-    shrine = open(os.path.join(ROOT, "duels", "shared", "Maps", "LanternShrine.lua"), encoding="utf-8").read()
-    at = re.search(r"Atlas = (\d+)", shrine)
-    if at:
-        m[at.group(1)] = os.path.join(ROOT, "assets", "duels", "arena.png")
+    for name in os.listdir(os.path.join(ROOT, "duels", "shared", "Maps")):
+        mid = name[:-4]
+        if mid == "init":
+            continue
+        at = re.search(r"Atlas = (\d+)", open(os.path.join(ROOT, "duels", "shared", "Maps", name), encoding="utf-8").read())
+        if at and at.group(1) != "0":
+            png = "arena.png" if mid == "LanternShrine" else os.path.join("maps", mid + ".png")
+            m[at.group(1)] = os.path.join(ROOT, "assets", "duels", png)
     for i, mid in enumerate(("MountainPass", "NeonRooftops", "OldWood", "TempleGate", "GreatForge", "Undershrine", "SunwingKeep"), start=1):
         m[str(990000000 + i)] = os.path.join(ROOT, "assets", "duels", "maps", mid + ".png")  # stand-in ids (shots_scenes)
     return {k: v for k, v in m.items() if os.path.exists(v)}

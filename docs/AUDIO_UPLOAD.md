@@ -1,6 +1,6 @@
 # Audio upload checklist (Anime Duels)
 
-Every sound is already made and is in the repo. Any ID left at 0 stays silent, and nothing breaks.
+**Status: all 29 uploaded and set (Dec 18).** Every sound is already made and is in the repo. Any ID left at 0 stays silent, and nothing breaks.
 Upload each file at **create.roblox.com → Creations → Development Items → Audio → Upload Asset**, copy its ID,
 and paste it where the table says. Or send the IDs to Claude and they get put in for you.
 

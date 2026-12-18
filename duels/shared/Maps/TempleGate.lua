@@ -1,4 +1,4 @@
--- BROKEN TEMPLE GATE (atlas: assets/duels/maps/TempleGate.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
+-- BROKEN TEMPLE GATE (atlas: assets/duels/maps/TempleGate.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
 return {
 	Id = "TempleGate",
 	Name = "BROKEN TEMPLE GATE",
@@ -7,7 +7,7 @@ return {
 	Home = { "GANTO", "GRIMHOLD" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 0,
+		Atlas = 111705874285843,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },

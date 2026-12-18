@@ -1853,11 +1853,11 @@ DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as 
 DuelConfig.RosterCols = 6
 
 -- interface sounds (assets/duels/sfx/*.wav, made by tools/ui_sfx.py). 0 = not uploaded yet: silent
-DuelConfig.Sfx = { Hover = 0, Move = 0, Select = 0, Confirm = 0, Locked = 0, Wipe = 0, Back = 0,
+DuelConfig.Sfx = { Hover = 128062630497183, Move = 108561024002096, Select = 136438113574230, Confirm = 72437118662549, Locked = 115003738913160, Wipe = 113516481560617, Back = 107362224004426,
 	-- fight sounds: assets/duels/audio/sfx/*.ogg from tools/duel_audio.py (hit_light -> HitLight, ...)
-	HitLight = 0, HitHeavy = 0, Block = 0, Swing = 0, Step = 0, Dash = 0, Jump = 0, Land = 0, Shot = 0, Ult = 0, Ko = 0, Round = 0, Fight = 0,
+	HitLight = 84137447913392, HitHeavy = 111568886594647, Block = 96342804967027, Swing = 101613155750161, Step = 123016558972341, Dash = 73356776909119, Jump = 89650251440912, Land = 112334633578499, Shot = 105839099227065, Ult = 126757445128545, Ko = 91910027581226, Round = 130286986253135, Fight = 98947599524982,
 	-- defence: parry.ogg, guard_break.ogg, throw.ogg, tech.ogg, burst.ogg
-	Parry = 0, GuardBreak = 0, Throw = 0, Tech = 0, Burst = 0 }
+	Parry = 100051021613100, GuardBreak = 88364589662137, Throw = 108940262905337, Tech = 98767070257446, Burst = 103323818067255 }
 -- SHOP: coins are earned in matches (saved per player, ServerScriptService.Duels.Profile) and spent on
 -- cosmetics everyone sees: a BANNER (your colour on the versus and results screens) or a TITLE (a line under
 -- your name there). Robux products are in DuelConfig.Products below.
@@ -1984,7 +1984,7 @@ DuelConfig.Arcade = { Stages = 6, Levels = { "Easy", "Easy", "Normal", "Normal",
 -- 8-bit music: assets/duels/audio/music/*.ogg from tools/duel_audio.py; 0 = not uploaded yet (silent)
 -- music/*.ogg: menu, battle, victory, danger (the low-health heartbeat layer). A stage's own track goes in
 -- its Maps/<Id>.lua Music (0 = it plays Battle).
-DuelConfig.Music = { Menu = 0, Battle = 0, Victory = 0, Danger = 0 }
+DuelConfig.Music = { Menu = 100076501870659, Battle = 100975938417669, Victory = 137412367105791, Danger = 124465934085683 }
 
 -- interface colours (pixel UI)
 -- who is who: P1 / P2 tags over the fighters and their outlines. COLOUR-SAFE swaps to a pair told apart
@@ -2833,7 +2833,7 @@ end
 return Knockout
 ]==],
 ["Maps"] = {
-["GreatForge"] = [=[-- THE GREAT FORGE (atlas: assets/duels/maps/GreatForge.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
+["GreatForge"] = [=[-- THE GREAT FORGE (atlas: assets/duels/maps/GreatForge.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
 return {
 	Id = "GreatForge",
 	Name = "THE GREAT FORGE",
@@ -2842,7 +2842,7 @@ return {
 	Home = { "BRAKKA" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 0,
+		Atlas = 139072693344357,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },
@@ -2921,7 +2921,7 @@ return {
 	Hazards = {},
 }
 ]=],
-["MountainPass"] = [=[-- MOUNTAIN PASS (atlas: assets/duels/maps/MountainPass.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
+["MountainPass"] = [=[-- MOUNTAIN PASS (atlas: assets/duels/maps/MountainPass.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
 return {
 	Id = "MountainPass",
 	Name = "MOUNTAIN PASS",
@@ -2930,7 +2930,7 @@ return {
 	Home = { "HAYATE", "KAGE" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 0,
+		Atlas = 111267528469669,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },
@@ -2968,7 +2968,7 @@ return {
 	Hazards = {},
 }
 ]=],
-["NeonRooftops"] = [=[-- NEON ROOFTOPS (atlas: assets/duels/maps/NeonRooftops.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
+["NeonRooftops"] = [=[-- NEON ROOFTOPS (atlas: assets/duels/maps/NeonRooftops.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
 return {
 	Id = "NeonRooftops",
 	Name = "NEON ROOFTOPS",
@@ -2977,7 +2977,7 @@ return {
 	Home = { "VOLT", "NYX", "TINK" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 0,
+		Atlas = 75735030464540,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },
@@ -3017,7 +3017,7 @@ return {
 	Hazards = {},
 }
 ]=],
-["OldWood"] = [=[-- THE OLD WOOD (atlas: assets/duels/maps/OldWood.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
+["OldWood"] = [=[-- THE OLD WOOD (atlas: assets/duels/maps/OldWood.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
 return {
 	Id = "OldWood",
 	Name = "THE OLD WOOD",
@@ -3026,7 +3026,7 @@ return {
 	Home = { "ODO", "LIN" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 0,
+		Atlas = 75802180340705,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },
@@ -3064,7 +3064,7 @@ return {
 	Hazards = {},
 }
 ]=],
-["PracticeHall"] = [=[-- PRACTICE HALL (atlas: assets/duels/maps/PracticeHall.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
+["PracticeHall"] = [=[-- PRACTICE HALL (atlas: assets/duels/maps/PracticeHall.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
 return {
 	Id = "PracticeHall",
 	Name = "PRACTICE HALL",
@@ -3074,7 +3074,7 @@ return {
 	Home = {  }, -- arcade: these fighters' home stage
 	Rulesets = { Training = true },
 	Art = {
-		Atlas = 0,
+		Atlas = 110531017652346,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },
@@ -3108,7 +3108,7 @@ return {
 	Hazards = {},
 }
 ]=],
-["SunwingKeep"] = [=[-- SUNWING KEEP (atlas: assets/duels/maps/SunwingKeep.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
+["SunwingKeep"] = [=[-- SUNWING KEEP (atlas: assets/duels/maps/SunwingKeep.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
 return {
 	Id = "SunwingKeep",
 	Name = "SUNWING KEEP",
@@ -3117,7 +3117,7 @@ return {
 	Home = { "AUREL", "SEIRYU", "PIP" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 0,
+		Atlas = 98240996543953,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },
@@ -3155,7 +3155,7 @@ return {
 	Hazards = {},
 }
 ]=],
-["TempleGate"] = [=[-- BROKEN TEMPLE GATE (atlas: assets/duels/maps/TempleGate.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
+["TempleGate"] = [=[-- BROKEN TEMPLE GATE (atlas: assets/duels/maps/TempleGate.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
 return {
 	Id = "TempleGate",
 	Name = "BROKEN TEMPLE GATE",
@@ -3164,7 +3164,7 @@ return {
 	Home = { "GANTO", "GRIMHOLD" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 0,
+		Atlas = 111705874285843,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },
@@ -3203,7 +3203,7 @@ return {
 	Hazards = {},
 }
 ]=],
-["Undershrine"] = [=[-- THE UNDERSHRINE (atlas: assets/duels/maps/Undershrine.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
+["Undershrine"] = [=[-- THE UNDERSHRINE (atlas: assets/duels/maps/Undershrine.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
 return {
 	Id = "Undershrine",
 	Name = "THE UNDERSHRINE",
@@ -3212,7 +3212,7 @@ return {
 	Home = { "VESPER", "MARLO" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 0,
+		Atlas = 139684677934869,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },
@@ -19370,7 +19370,17 @@ click(ms.Nav.Opt_Settings)
 settle()
 check(gui.Settings.Visible and not main.Visible, "SETTINGS opens")
 local sbox = gui.Settings.Stage.Box
-check(sbox.Audio:FindFirstChild("AudioNote") and sbox.Audio.AudioNote.Text:find("NOT UPLOADED YET", 1, true), "audio not uploaded yet: said so, not faked")
+do -- the AUDIO tab says which sounds are still missing, and says nothing once every id is in
+	local missing = 0
+	for _, id in pairs(DuelConfig.Music) do
+		missing += id == 0 and 1 or 0
+	end
+	for _, id in pairs(DuelConfig.Sfx) do
+		missing += id == 0 and 1 or 0
+	end
+	local note = sbox.Audio:FindFirstChild("AudioNote")
+	check(missing > 0 and note and note.Text:find("NOT UPLOADED YET", 1, true) or missing == 0 and note == nil, "audio not uploaded yet: said so, not faked (" .. missing .. " missing)")
+end
 click(sbox.Audio.Btn_Sfx)
 click(sbox.Audio.Btn_Sfx)
 check(UISound.Volume == 0, "sound level cycles (MID -> HIGH -> OFF)")
@@ -20610,7 +20620,7 @@ do
 			and m.Duel.HalfWidth == DuelConfig.Arena.HalfWidth and m.Duel.FloorY == DuelConfig.Arena.FloorY
 			and m.Duel.Spawns[1] == DuelConfig.Arena.Spawns[1] and m.Duel.Spawns[2] == DuelConfig.Arena.Spawns[2]
 		check(ok, m.Id .. ": complete data, and the fight geometry every stage shares")
-		check(m.Art.Atlas == 0 or m.Id == "LanternShrine", m.Id .. ": no made-up atlas id (0 until uploaded)")
+		check(type(m.Art.Atlas) == "number" and m.Art.Atlas >= 0 and m.Art.Atlas % 1 == 0, m.Id .. ": its atlas is an uploaded image id, or 0 until uploaded")
 		check(not ids[m.Name], m.Id .. ": its own name")
 		ids[m.Name] = true
 		for _, e in ipairs(m.Effects) do
@@ -20634,7 +20644,17 @@ do
 	E.__STEP(0.3)
 	local cview = E.workspace:FindFirstChild("ArenaView")
 	check(cview and cview:GetAttribute("MapId") == "NeonRooftops", "the client redraws the arena for its match's stage")
-	check(cview and cview.Middle.Canvas:FindFirstChild("Frame") ~= nil, "a stage with no atlas yet is drawn from its palette")
+	do -- a stage with no atlas yet is drawn from its stand-in shapes
+		local AV0 = env.require(cfolder.ArenaView)
+		local art = MapsS.Get("NeonRooftops").Art
+		local saved = art.Atlas
+		art.Atlas = 0
+		AV0.Build("NeonRooftops")
+		local v0 = E.workspace:FindFirstChild("ArenaView")
+		check(v0 and v0.Middle.Canvas:FindFirstChild("Frame") ~= nil, "a stage with no atlas yet is drawn from its palette")
+		art.Atlas = saved
+		AV0.Build("NeonRooftops")
+	end
 	do -- every stage with its atlas in place: the pinned effects (banners, train, signs, lava...) build and move
 		local AV = env.require(cfolder.ArenaView)
 		local allOk = true
@@ -21038,7 +21058,13 @@ do
 	-- pitch varies on hits
 	local a, b = FxC.HitPitch(0), FxC.HitPitch(8)
 	check(a >= 0.94 and a <= 1.06 and b > 1, "hit sounds vary in pitch and rise with the combo")
-	check(DuelConfig.Sfx.Parry == 0 and DuelConfig.Sfx.GuardBreak == 0 and DuelConfig.Music.Danger == 0, "new sound keys wait for their uploads (silent at 0)")
+	local idsOk = true
+	for _, t in ipairs({ DuelConfig.Sfx, DuelConfig.Music }) do
+		for _, id in pairs(t) do
+			idsOk = idsOk and type(id) == "number" and id >= 0 and id % 1 == 0
+		end
+	end
+	check(idsOk and DuelConfig.Sfx.Parry ~= nil and DuelConfig.Music.Danger ~= nil, "every sound key holds an uploaded id, or 0 (silent) until uploaded")
 	-- music: a stage with its own track plays it; ultimates duck; low health brings the heartbeat
 	for _, p in ipairs(Players:GetPlayers()) do
 		Net.OnServerEvent:Fire(p, "Leave")

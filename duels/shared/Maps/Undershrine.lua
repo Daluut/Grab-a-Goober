@@ -1,4 +1,4 @@
--- THE UNDERSHRINE (atlas: assets/duels/maps/Undershrine.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
+-- THE UNDERSHRINE (atlas: assets/duels/maps/Undershrine.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
 return {
 	Id = "Undershrine",
 	Name = "THE UNDERSHRINE",
@@ -7,7 +7,7 @@ return {
 	Home = { "VESPER", "MARLO" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 0,
+		Atlas = 139684677934869,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },

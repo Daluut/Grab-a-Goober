@@ -1,4 +1,4 @@
--- PRACTICE HALL (atlas: assets/duels/maps/PracticeHall.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
+-- PRACTICE HALL (atlas: assets/duels/maps/PracticeHall.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
 return {
 	Id = "PracticeHall",
 	Name = "PRACTICE HALL",
@@ -8,7 +8,7 @@ return {
 	Home = {  }, -- arcade: these fighters' home stage
 	Rulesets = { Training = true },
 	Art = {
-		Atlas = 0,
+		Atlas = 110531017652346,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },
