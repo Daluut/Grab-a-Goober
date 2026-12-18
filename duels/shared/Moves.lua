@@ -6,7 +6,8 @@
 
 	Moves.Get(name) -> move def (DuelConfig.Moves)
 	Moves.Special(fighterId, slot) -> move name ("Dash" | "Wave" | "Rise"), display name
-	Moves.NextLight(prevMove, sincePrev, airborne) -> "J1" | "J2" | "J3" | "Air" | "Air2"
+	Moves.NextLight(prevMove, sincePrev, airborne, low) -> "J1" | "J2" | "J3" | "Low" | "Air" | "Air2"
+	  (low = crouching on the ground: the sweep, as an opener or in place of the next chain hit)
 	Moves.Heavy(airborne) -> "Launch" (ground launcher) | "Spike" (air slam)
 	Moves.CanCancel(prevMove, sincePrev, newMove) -> bool   (a light attack's follow-through can be cut short)
 	Moves.Frame(anims, name, age) -> sheet frame number
@@ -32,10 +33,17 @@ end
 
 -- the next light attack: J2 after J1 and J3 after J2, if the press lands after the impact and before the
 -- follow-through plus the chain window ends; otherwise the chain starts over
-function Moves.NextLight(prev, since, airborne)
-	local m = prev and M[prev]
-	local chained = m and m.Light and not m.Final and since
+local function chainOpen(m, since)
+	return m and m.Light and not m.Final and since
 		and since >= m.Startup + m.Active - 0.02 and since <= DuelConfig.MoveTime(m) + CB.ChainWindow
+end
+
+function Moves.NextLight(prev, since, airborne, low)
+	local m = prev and M[prev]
+	local chained = chainOpen(m, since)
+	if low and not airborne then
+		return "Low"
+	end
 	if airborne then
 		return (chained and prev == "Air") and "Air2" or "Air"
 	end
@@ -63,6 +71,9 @@ function Moves.CanCancel(prev, since, new)
 		return false
 	end
 	if n.Light then
+		if new == "Low" then
+			return not m.Air and chainOpen(m, since) or false
+		end
 		return (new == "J2" or new == "J3" or new == "Air2") and Moves.NextLight(prev, since, m.Air) == new
 	end
 	return n.Heavy or n.Special or n.Ultimate or false

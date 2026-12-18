@@ -10,7 +10,7 @@
 	  "Arcade" n, "ArcadeNext"  ARCADE: a ladder of CPU opponents, harder each stage
 	  "Tutorial" n, "TutorialDone"   the tutorial (its reward needs real time and real hits, checked here)
 	  "Leave"             back to the home menu (the instance closes when its last player leaves)
-	  Combat: "Attack" face, "Heavy" face, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir
+	  Combat: "Attack" face low, "Heavy" face, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir
 	  Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset", "TrainingOption" name, on
 	  "Board" boardId   a leaderboard (Duels.Leaderboard), answered with Net "Board"
 	  "Rematch" (results screen), shop "Buy" id / "Equip" id, "GetProfile", "SaveSettings" t
@@ -288,10 +288,10 @@ local function myBody(player)
 	return player.Character
 end
 
-function Handlers.Attack(player, face)
+function Handlers.Attack(player, face, low)
 	local m = myBody(player)
-	if m and V.Dir(face) then
-		Combat.Attack(m, face)
+	if m and V.Dir(face) and (low == nil or type(low) == "boolean") then
+		Combat.Attack(m, face, low)
 	end
 end
 

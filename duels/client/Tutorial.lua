@@ -64,7 +64,7 @@ Tutorial.Lessons = {
 		return key("Light") .. " is a fast light attack. " .. key("Heavy") .. " is a slower heavy hit that launches. Hit the dummy with both."
 	end, Goals = { { "LAND A LIGHT ATTACK", 2, "LightHits" }, { "LAND A HEAVY ATTACK", 1, "HeavyHits" } } },
 	{ Title = "GROUND COMBOS", Mode = "stand", Text = function()
-		return "Press " .. key("Light") .. " again as each hit lands: three lights chain into a finisher. Then end a string with " .. key("Heavy") .. "."
+		return "Press " .. key("Light") .. " again as each hit lands: three lights chain into a finisher. Then end a string with " .. key("Heavy") .. ". Hold " .. key("Down") .. " and press " .. key("Light") .. " to sweep low. Mix them up: the same hit over and over does less."
 	end, Goals = { { "3-HIT COMBO", 1, "Combo3" }, { "LIGHTS INTO HEAVY", 1, "LightHeavy" } } },
 	{ Title = "BLOCK AND DODGE", Mode = "swing", Text = function()
 		return "The dummy swings now. Hold " .. key("Block") .. " to guard (you only take a scratch). Press " .. key("Dodge") .. " to dash through an attack."

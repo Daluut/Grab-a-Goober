@@ -102,9 +102,16 @@ DuelConfig.Combat = {
 	KoTime = 3.2, -- the loser stays down this long, then both are set back up (round flow arrives in phase D)
 	VictoryDelay = 0.6, -- the winner celebrates this long after the KO
 	Lag = 0.25, -- how old a client's timestamp may be (network delay) before the server uses its own time
-	ChainWindow = 0.32, -- after a light attack's impact, the next press within its follow-through + this chains
-	ComboScale = 0.9, -- each extra hit in a combo does this much of the one before (never below MinScale)
-	MinScale = 0.5,
+	ChainWindow = 0.24, -- after a light attack's impact, the next press within its follow-through + this chains
+	ComboScale = 0.87, -- each extra hit in a combo does this much of the one before (never below MinScale)
+	MinScale = 0.45,
+	-- ANTI-SPAM. STALE: each time the same move is already among your last Size hits that landed (in the last
+	-- Memory seconds), it does Step less damage, hitstun and meter (never below Min), so mixing moves pays more
+	-- than repeating one.
+	-- STUN DECAY: from the After-th hit of one combo, each hit's hitstun is Rate of the one before (never below
+	-- Min of the move's own), so restarting the same string on a reeling fighter runs out instead of looping.
+	Stale = { Size = 6, Memory = 2.5, Step = 0.12, Min = 0.55 },
+	StunDecay = { After = 3, Rate = 0.9, Min = 0.55 },
 	MeterMax = 100, -- full meter = ultimate ready
 	MeterOnHurt = 4, -- meter for taking a hit
 	-- TRAINING: the partner heals and your meter refills a moment after the action stops
@@ -158,8 +165,12 @@ DuelConfig.Moves = {
 		Pre = { { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 } } },
 	J2 = { Light = true, Damage = 6, Startup = 0.08, Active = 0.06, Recovery = 0.18, Reach = 3.5, Height = 3.4, Knock = 4, HitStun = 0.42, Lunge = 2, Meter = 6,
 		Pre = { { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 5 }, { "attack", 6 } } },
-	J3 = { Light = true, Final = true, Damage = 10, Startup = 0.13, Active = 0.08, Recovery = 0.3, Reach = 3.8, Height = 3.6, Knock = 15, KnockUp = 16, HitStun = 0.6, Lunge = 4, Meter = 10,
+	J3 = { Light = true, Final = true, Damage = 10, Startup = 0.14, Active = 0.08, Recovery = 0.42, Reach = 3.8, Height = 3.6, Knock = 15, KnockUp = 16, HitStun = 0.6, Lunge = 4, Meter = 10,
 		Pre = { { "dodge", 1 }, { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 }, { "attack", 5 }, { "attack", 6 } } },
+	-- CROUCH + LIGHT: a low sweep that knocks down. Starts a string or ends one early (in place of J2 / J3);
+	-- longer reach near the floor, slower to recover than a jab, so it is a choice, not a button to mash
+	Low = { Light = true, Final = true, Low = true, Damage = 7, Startup = 0.13, Active = 0.08, Recovery = 0.38, Reach = 4, Height = 2.4, Knock = 5, KnockUp = 10, HitStun = 0.55, Lunge = 1, Meter = 8,
+		Pre = { { "land", 1 } }, Hit = { { "dodge", 3 }, { "attack", 3 } }, Post = { { "land", 1 }, { "attack", 6 } } },
 	Air = { Light = true, Air = true, Damage = 7, Startup = 0.08, Active = 0.1, Recovery = 0.2, Reach = 3.4, Height = 4.5, Knock = 6, KnockUp = 4, HitStun = 0.45, Meter = 6,
 		Pre = { { "jump", 3 } }, Hit = { { "attack", 3 } }, Post = { { "fall", 1 } } },
 	Air2 = { Light = true, Air = true, Damage = 6, Startup = 0.07, Active = 0.08, Recovery = 0.2, Reach = 3.4, Height = 4.5, Knock = 5, KnockUp = 7, HitStun = 0.45, Meter = 6,
@@ -550,9 +561,9 @@ DuelConfig.Ai = {
 	Levels = {
 		-- Throw: chance to grab you when you sit in your guard at close range; Parry: share of its blocks that may
 		-- parry (if the timing is right); Tech: chance to escape a throw; Burst: chance to burst out of a long combo
-		Easy = { React = 0.6, Guard = 0.15, Evade = 0.05, Think = { 0.7, 1.4 }, Finish = 0.55, Plans = 2, Ult = 0.3, Throw = 0.15, Parry = 0, Tech = 0.1, Burst = 0 },
-		Normal = { React = 0.4, Guard = 0.35, Evade = 0.12, Think = { 0.35, 0.9 }, Finish = 0.8, Plans = 4, Ult = 0.6, Throw = 0.45, Parry = 0.15, Tech = 0.3, Burst = 0.35 },
-		Hard = { React = 0.22, Guard = 0.55, Evade = 0.2, Think = { 0.15, 0.5 }, Finish = 0.95, Plans = 6, Ult = 0.9, Throw = 0.75, Parry = 0.3, Tech = 0.55, Burst = 0.7 },
+		Easy = { React = 0.6, Guard = 0.15, Evade = 0.05, Think = { 0.7, 1.4 }, Finish = 0.55, Plans = 3, Ult = 0.3, Throw = 0.15, Parry = 0, Tech = 0.1, Burst = 0 },
+		Normal = { React = 0.4, Guard = 0.35, Evade = 0.12, Think = { 0.35, 0.9 }, Finish = 0.8, Plans = 6, Ult = 0.6, Throw = 0.45, Parry = 0.15, Tech = 0.3, Burst = 0.35 },
+		Hard = { React = 0.22, Guard = 0.55, Evade = 0.2, Think = { 0.15, 0.5 }, Finish = 0.95, Plans = 8, Ult = 0.9, Throw = 0.75, Parry = 0.3, Tech = 0.55, Burst = 0.7 },
 	},
 }
 

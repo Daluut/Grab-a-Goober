@@ -2,7 +2,7 @@
 	SPARRING  (ServerScriptService.Duels.Sparring)   the CPU fighter (TRAINING partner, practice opponent)
 	It plays through the same Combat requests as a person (same checks, same cooldowns, same meter), so
 	whatever works on it works on a player. Each think it reads the distance and what you are doing, then:
-	walks in or backs off, jumps, strings light attacks into a heavy or a special (a launcher is followed by
+	walks in or backs off, jumps, strings light attacks (and low sweeps) into a heavy or a special, never the same route twice running, (a launcher is followed by
 	a jump and an air string), throws its projectile from range, uses its ultimate when the meter is full,
 	and blocks or dodges your swings. It throws you when you sit in your guard up close, sometimes parries,
 	may escape your throws and may burst out of a long combo (all by level, never by reading your input:
@@ -60,10 +60,14 @@ function Sparring.SetLevel(model, level)
 end
 
 -- a combo plan: a list of steps, each one request ("L" light, "H" heavy, "S1" / "S2" special, "J" jump)
+-- L light, LL low sweep (crouch + light), H heavy, AH air heavy, J jump, S1 / S2 specials. Easier levels know
+-- only the first few; it never picks the same route twice in a row, and sometimes cuts in with a lone poke
 local PLANS = {
 	{ "L", "L", "L" },
+	{ "L", "LL" },
 	{ "L", "L", "H", "J", "L", "L", "AH" },
 	{ "L", "L", "S1" },
+	{ "LL" },
 	{ "L", "H", "J", "L", "L" },
 	{ "L", "L", "S2" },
 	{ "H", "J", "L", "L", "AH" },
@@ -273,8 +277,8 @@ function Sparring.Step(model, opponent, dt)
 			end
 		else
 			local ok
-			if step == "L" then
-				ok = Combat.Attack(model, face)
+			if step == "L" or step == "LL" then
+				ok = Combat.Attack(model, face, step == "LL")
 			elseif step == "H" or step == "AH" then
 				ok = (step ~= "AH" or Combat.Airborne(model)) and Combat.Heavy(model, face)
 			else
@@ -368,7 +372,13 @@ function Sparring.Step(model, opponent, dt)
 		hum:Move(Vector3.new(-face, 0, 0), false)
 		return
 	end
-	b.Plan = PLANS[rng:NextInteger(1, math.min(#PLANS, L.Plans))]
+	local known = math.min(#PLANS, L.Plans)
+	local pick = rng:NextInteger(1, known)
+	if pick == b.LastPlan and known > 1 then
+		pick = pick % known + 1 -- no route twice in a row
+	end
+	b.LastPlan = pick
+	b.Plan = PLANS[pick]
 	b.Step, b.PlanEnd = 1, now + 3
 end
 

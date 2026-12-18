@@ -2187,6 +2187,43 @@ do
 	local over = launchDamage()
 	check(plain == DuelConfig.Moves.Launch.Damage and over == plain + 1, "a stance that takes more damage takes it (" .. tostring(plain) .. " -> " .. tostring(over) .. ")")
 	dummy:SetAttribute("Stance", "A")
+	-- ANTI-SPAM: the same move again soon does less (stale); waiting resets it; the crouch sweep
+	do
+		local MovesS = env.require(RS.Duels.Moves)
+		check(MovesS.NextLight(nil, nil, false, true) == "Low" and MovesS.NextLight(nil, nil, true, true) == "Air", "crouch + light is the low sweep on the ground (not in the air)")
+		local J1 = DuelConfig.Moves.J1
+		local after = J1.Startup + J1.Active + 0.01
+		check(MovesS.CanCancel("J1", after, "Low") and not MovesS.CanCancel("J1", 0.02, "Low") and not MovesS.CanCancel("Low", 0.2, "J1"), "a jab chains into the sweep after its impact; the sweep ends the string")
+		check(DuelConfig.Moves.Low.Final and DuelConfig.Moves.Low.Recovery > J1.Recovery * 2, "the sweep knocks down and is slow to recover")
+		E.__STEP(3)
+		local function launchHit()
+			at(rme, -2)
+			at(rdu, 0.5)
+			E.__STEP(0.05)
+			send(p1, "Heavy", 1)
+			E.__STEP(0.3)
+			local d = dummy:GetAttribute("LastDamage")
+			E.__STEP(1.1)
+			return d
+		end
+		local first = launchHit()
+		local second = launchHit()
+		check(first == DuelConfig.Moves.Launch.Damage and second < first, "the same move again soon is stale: less damage (" .. tostring(first) .. " -> " .. tostring(second) .. ")")
+		E.__STEP(DuelConfig.Combat.Stale.Memory + 0.5)
+		check(launchHit() == first, "after a pause it is fresh again")
+		E.__STEP(3)
+		at(rme, -2)
+		at(rdu, 0.5)
+		E.__STEP(0.05)
+		send(p1, "Attack", 1, true)
+		check(me:GetAttribute("Move") == "Low", "Attack with low = the sweep on the server")
+		E.__STEP(0.3)
+		check(dummy:GetAttribute("LastDamage") == DuelConfig.Moves.Low.Damage, "the sweep connects for its damage")
+		E.__STEP(2)
+		send(p1, "Attack", 1, "yes")
+		check(me:GetAttribute("Move") ~= "J1" or (me:GetAttribute("Action") or "") ~= "attack", "a low flag that is not true/false is refused")
+		E.__STEP(2)
+	end
 	-- the HUD shows the stance by the name, and the switch key works from the client
 	local hud = p1.PlayerGui:FindFirstChild("DuelHud")
 	local badge = hud and hud:FindFirstChild("Stance1", true)

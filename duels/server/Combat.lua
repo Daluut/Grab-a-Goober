@@ -1,7 +1,8 @@
 --[[
 	COMBAT  (ServerScriptService.Duels.Combat)
 	The server decides everything. Clients only ask:
-	  "Attack" face        light attack: J1 -> J2 -> J3 chain on the ground, Air -> Air2 in the air (Moves.NextLight)
+	  "Attack" face low    light attack: J1 -> J2 -> J3 chain on the ground, Air -> Air2 in the air, the Low sweep
+	                       when low (crouching) (Moves.NextLight)
 	  "Heavy" face         heavy attack: a launcher on the ground (free to jump after it lands), a spike in the air
 	  "Special" slot face  the fighter's special 1 or 2 (a Dash, Wave or Rise move, see their Kit); cooldowns
 	  "Ultimate" face      needs a full meter: a lock-on flurry that ends in a big launch
@@ -59,6 +60,12 @@ local net, hooks
 local state = {} -- [model] = { Busy, NextDodge, Invuln, Push, Move, MoveAt, Token, Combo, Cd = {}, Quiet }
 local shots = {}
 local shotFolder
+
+-- move table -> its name in DuelConfig.Moves (the stale-move count keys hits by move)
+local MOVE_NAME = {}
+for name, m in DuelConfig.Moves do
+	MOVE_NAME[m] = name
+end
 
 local function st(model)
 	local s = state[model]
@@ -332,6 +339,40 @@ local function land(attacker, victim, face, info)
 			end
 		end
 		local scale = math.max(C.MinScale, C.ComboScale ^ (as.Combo - 1))
+		-- anti-spam: the same move over and over (stale), and long strings on one reeling fighter (stun decay)
+		local stunMul = 1
+		local key = info.Key or MOVE_NAME[info]
+		if key and C.Stale then
+			as.Recent = as.Recent or {}
+			for i = #as.Recent, 1, -1 do -- forget hits older than Memory
+				if now - as.Recent[i].At > C.Stale.Memory then
+					table.remove(as.Recent, i)
+				end
+			end
+			local seen = 0
+			for _, r in as.Recent do
+				if r.Key == key then
+					seen += 1
+				end
+			end
+			local stale = math.max(C.Stale.Min, 1 - C.Stale.Step * seen)
+			scale *= stale
+			stunMul = stale
+			table.insert(as.Recent, { Key = key, At = now })
+			if #as.Recent > C.Stale.Size then
+				table.remove(as.Recent, 1)
+			end
+		end
+		local SD = C.StunDecay
+		if SD and as.Combo >= SD.After then
+			stunMul *= SD.Rate ^ (as.Combo - SD.After + 1)
+		end
+		stunMul = math.max(SD and SD.Min or 0.55, stunMul)
+		if stunMul < 1 and info.HitStun then
+			info = table.clone(info)
+			info.HitStun *= stunMul
+			info.Meter = (info.Meter or 6) * stunMul
+		end
 		local stat = DuelConfig.StatMul(attacker:GetAttribute("FighterId"), "Power") / DuelConfig.StatMul(victim:GetAttribute("FighterId"), "Defence")
 		stat *= mod(attacker, "Power") * mod(victim, "Guard") -- stances
 		if info.Shot then
@@ -542,6 +583,7 @@ local function use(model, name, face)
 	if (su ~= 1 or rc ~= 1) and not m.Ultimate then
 		m = table.clone(m)
 		m.Startup, m.Recovery = m.Startup * su, m.Recovery * rc
+		m.Key = name -- still the same move for the stale count
 	end
 	s.Token += 1
 	if (s.Protect or 0) > now then -- attacking ends the respawn protection
@@ -579,9 +621,9 @@ local function use(model, name, face)
 	return true
 end
 
-function Combat.Attack(model, face)
+function Combat.Attack(model, face, low)
 	local s = st(model)
-	local name = Moves.NextLight(s.Move, os.clock() - (s.MoveAt or 0), airborne(model))
+	local name = Moves.NextLight(s.Move, os.clock() - (s.MoveAt or 0), airborne(model), low == true)
 	return use(model, name, face)
 end
 

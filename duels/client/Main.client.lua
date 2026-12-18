@@ -3,7 +3,7 @@
 	The fixed duel camera, the animated arena, the menus (home, controls, character select), pixel sprites
 	for every fighter and responsive movement for your own fighter once you have picked one:
 	  (default keys; players rebind them in SETTINGS > CONTROLS, and everything reads Input's bindings)
-	  A / D move (double-tap: run)   Space or W jump (hold for full height)   S crouch   CLICK or E light
+	  A / D move (double-tap: run)   Space or W jump (hold for full height)   S crouch (S + light: low sweep)   CLICK or E light
 	  RIGHT-CLICK or R heavy   F (hold) block   Q dash   1 / 2 abilities   G ultimate (full meter)   P pause
 	Your body is simulated on your machine (no input lag); the server keeps it on the 2D plane and in bounds.
 	Combat requests go to the server, which decides them; the action shows here at once (the same attribute
@@ -330,10 +330,15 @@ local function fight(char, root, hum, now, grounded)
 				return true
 			end
 		end
-		local name = Moves.NextLight(mine.Move, now - mine.At, airborne)
+		local low = grounded and Input.Held("Down") -- crouching: the low sweep
+		local name = Moves.NextLight(mine.Move, now - mine.At, airborne, low)
 		if canStart(char, name, now) and Input.TakeAttack(0.15) then
 			local f = mv ~= 0 and mv or face -- swing the way you are pushing
-			startMove(char, name, f, "Attack", f)
+			if low then
+				startMove(char, name, f, "Attack", f, true)
+			else
+				startMove(char, name, f, "Attack", f)
+			end
 			return true
 		end
 		return false

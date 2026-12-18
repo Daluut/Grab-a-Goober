@@ -255,7 +255,7 @@ function Sim:think(f, o)
 			if chance(self, 0.45 + 0.5 * s) then
 				local nxt
 				if f.Move == "J1" then
-					nxt = "J2"
+					nxt = chance(self, 0.8) and "J2" or "Low"
 				elseif f.Move == "J2" then
 					nxt = chance(self, 0.5) and "J3" or (chance(self, 0.5) and "Launch" or Moves.Special(f.N, 1))
 				elseif f.Move == "Air" then

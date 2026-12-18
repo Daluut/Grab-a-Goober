@@ -1600,9 +1600,16 @@ DuelConfig.Combat = {
 	KoTime = 3.2, -- the loser stays down this long, then both are set back up (round flow arrives in phase D)
 	VictoryDelay = 0.6, -- the winner celebrates this long after the KO
 	Lag = 0.25, -- how old a client's timestamp may be (network delay) before the server uses its own time
-	ChainWindow = 0.32, -- after a light attack's impact, the next press within its follow-through + this chains
-	ComboScale = 0.9, -- each extra hit in a combo does this much of the one before (never below MinScale)
-	MinScale = 0.5,
+	ChainWindow = 0.24, -- after a light attack's impact, the next press within its follow-through + this chains
+	ComboScale = 0.87, -- each extra hit in a combo does this much of the one before (never below MinScale)
+	MinScale = 0.45,
+	-- ANTI-SPAM. STALE: each time the same move is already among your last Size hits that landed (in the last
+	-- Memory seconds), it does Step less damage, hitstun and meter (never below Min), so mixing moves pays more
+	-- than repeating one.
+	-- STUN DECAY: from the After-th hit of one combo, each hit's hitstun is Rate of the one before (never below
+	-- Min of the move's own), so restarting the same string on a reeling fighter runs out instead of looping.
+	Stale = { Size = 6, Memory = 2.5, Step = 0.12, Min = 0.55 },
+	StunDecay = { After = 3, Rate = 0.9, Min = 0.55 },
 	MeterMax = 100, -- full meter = ultimate ready
 	MeterOnHurt = 4, -- meter for taking a hit
 	-- TRAINING: the partner heals and your meter refills a moment after the action stops
@@ -1656,8 +1663,12 @@ DuelConfig.Moves = {
 		Pre = { { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 } } },
 	J2 = { Light = true, Damage = 6, Startup = 0.08, Active = 0.06, Recovery = 0.18, Reach = 3.5, Height = 3.4, Knock = 4, HitStun = 0.42, Lunge = 2, Meter = 6,
 		Pre = { { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 5 }, { "attack", 6 } } },
-	J3 = { Light = true, Final = true, Damage = 10, Startup = 0.13, Active = 0.08, Recovery = 0.3, Reach = 3.8, Height = 3.6, Knock = 15, KnockUp = 16, HitStun = 0.6, Lunge = 4, Meter = 10,
+	J3 = { Light = true, Final = true, Damage = 10, Startup = 0.14, Active = 0.08, Recovery = 0.42, Reach = 3.8, Height = 3.6, Knock = 15, KnockUp = 16, HitStun = 0.6, Lunge = 4, Meter = 10,
 		Pre = { { "dodge", 1 }, { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 }, { "attack", 5 }, { "attack", 6 } } },
+	-- CROUCH + LIGHT: a low sweep that knocks down. Starts a string or ends one early (in place of J2 / J3);
+	-- longer reach near the floor, slower to recover than a jab, so it is a choice, not a button to mash
+	Low = { Light = true, Final = true, Low = true, Damage = 7, Startup = 0.13, Active = 0.08, Recovery = 0.38, Reach = 4, Height = 2.4, Knock = 5, KnockUp = 10, HitStun = 0.55, Lunge = 1, Meter = 8,
+		Pre = { { "land", 1 } }, Hit = { { "dodge", 3 }, { "attack", 3 } }, Post = { { "land", 1 }, { "attack", 6 } } },
 	Air = { Light = true, Air = true, Damage = 7, Startup = 0.08, Active = 0.1, Recovery = 0.2, Reach = 3.4, Height = 4.5, Knock = 6, KnockUp = 4, HitStun = 0.45, Meter = 6,
 		Pre = { { "jump", 3 } }, Hit = { { "attack", 3 } }, Post = { { "fall", 1 } } },
 	Air2 = { Light = true, Air = true, Damage = 6, Startup = 0.07, Active = 0.08, Recovery = 0.2, Reach = 3.4, Height = 4.5, Knock = 5, KnockUp = 7, HitStun = 0.45, Meter = 6,
@@ -2048,9 +2059,9 @@ DuelConfig.Ai = {
 	Levels = {
 		-- Throw: chance to grab you when you sit in your guard at close range; Parry: share of its blocks that may
 		-- parry (if the timing is right); Tech: chance to escape a throw; Burst: chance to burst out of a long combo
-		Easy = { React = 0.6, Guard = 0.15, Evade = 0.05, Think = { 0.7, 1.4 }, Finish = 0.55, Plans = 2, Ult = 0.3, Throw = 0.15, Parry = 0, Tech = 0.1, Burst = 0 },
-		Normal = { React = 0.4, Guard = 0.35, Evade = 0.12, Think = { 0.35, 0.9 }, Finish = 0.8, Plans = 4, Ult = 0.6, Throw = 0.45, Parry = 0.15, Tech = 0.3, Burst = 0.35 },
-		Hard = { React = 0.22, Guard = 0.55, Evade = 0.2, Think = { 0.15, 0.5 }, Finish = 0.95, Plans = 6, Ult = 0.9, Throw = 0.75, Parry = 0.3, Tech = 0.55, Burst = 0.7 },
+		Easy = { React = 0.6, Guard = 0.15, Evade = 0.05, Think = { 0.7, 1.4 }, Finish = 0.55, Plans = 3, Ult = 0.3, Throw = 0.15, Parry = 0, Tech = 0.1, Burst = 0 },
+		Normal = { React = 0.4, Guard = 0.35, Evade = 0.12, Think = { 0.35, 0.9 }, Finish = 0.8, Plans = 6, Ult = 0.6, Throw = 0.45, Parry = 0.15, Tech = 0.3, Burst = 0.35 },
+		Hard = { React = 0.22, Guard = 0.55, Evade = 0.2, Think = { 0.15, 0.5 }, Finish = 0.95, Plans = 8, Ult = 0.9, Throw = 0.75, Parry = 0.3, Tech = 0.55, Burst = 0.7 },
 	},
 }
 
@@ -4013,7 +4024,8 @@ return Motion
 
 	Moves.Get(name) -> move def (DuelConfig.Moves)
 	Moves.Special(fighterId, slot) -> move name ("Dash" | "Wave" | "Rise"), display name
-	Moves.NextLight(prevMove, sincePrev, airborne) -> "J1" | "J2" | "J3" | "Air" | "Air2"
+	Moves.NextLight(prevMove, sincePrev, airborne, low) -> "J1" | "J2" | "J3" | "Low" | "Air" | "Air2"
+	  (low = crouching on the ground: the sweep, as an opener or in place of the next chain hit)
 	Moves.Heavy(airborne) -> "Launch" (ground launcher) | "Spike" (air slam)
 	Moves.CanCancel(prevMove, sincePrev, newMove) -> bool   (a light attack's follow-through can be cut short)
 	Moves.Frame(anims, name, age) -> sheet frame number
@@ -4039,10 +4051,17 @@ end
 
 -- the next light attack: J2 after J1 and J3 after J2, if the press lands after the impact and before the
 -- follow-through plus the chain window ends; otherwise the chain starts over
-function Moves.NextLight(prev, since, airborne)
-	local m = prev and M[prev]
-	local chained = m and m.Light and not m.Final and since
+local function chainOpen(m, since)
+	return m and m.Light and not m.Final and since
 		and since >= m.Startup + m.Active - 0.02 and since <= DuelConfig.MoveTime(m) + CB.ChainWindow
+end
+
+function Moves.NextLight(prev, since, airborne, low)
+	local m = prev and M[prev]
+	local chained = chainOpen(m, since)
+	if low and not airborne then
+		return "Low"
+	end
 	if airborne then
 		return (chained and prev == "Air") and "Air2" or "Air"
 	end
@@ -4070,6 +4089,9 @@ function Moves.CanCancel(prev, since, new)
 		return false
 	end
 	if n.Light then
+		if new == "Low" then
+			return not m.Air and chainOpen(m, since) or false
+		end
 		return (new == "J2" or new == "J3" or new == "Air2") and Moves.NextLight(prev, since, m.Air) == new
 	end
 	return n.Heavy or n.Special or n.Ultimate or false
@@ -4979,7 +5001,8 @@ return Arena
 ["Combat"] = [==[--[[
 	COMBAT  (ServerScriptService.Duels.Combat)
 	The server decides everything. Clients only ask:
-	  "Attack" face        light attack: J1 -> J2 -> J3 chain on the ground, Air -> Air2 in the air (Moves.NextLight)
+	  "Attack" face low    light attack: J1 -> J2 -> J3 chain on the ground, Air -> Air2 in the air, the Low sweep
+	                       when low (crouching) (Moves.NextLight)
 	  "Heavy" face         heavy attack: a launcher on the ground (free to jump after it lands), a spike in the air
 	  "Special" slot face  the fighter's special 1 or 2 (a Dash, Wave or Rise move, see their Kit); cooldowns
 	  "Ultimate" face      needs a full meter: a lock-on flurry that ends in a big launch
@@ -5037,6 +5060,12 @@ local net, hooks
 local state = {} -- [model] = { Busy, NextDodge, Invuln, Push, Move, MoveAt, Token, Combo, Cd = {}, Quiet }
 local shots = {}
 local shotFolder
+
+-- move table -> its name in DuelConfig.Moves (the stale-move count keys hits by move)
+local MOVE_NAME = {}
+for name, m in DuelConfig.Moves do
+	MOVE_NAME[m] = name
+end
 
 local function st(model)
 	local s = state[model]
@@ -5310,6 +5339,40 @@ local function land(attacker, victim, face, info)
 			end
 		end
 		local scale = math.max(C.MinScale, C.ComboScale ^ (as.Combo - 1))
+		-- anti-spam: the same move over and over (stale), and long strings on one reeling fighter (stun decay)
+		local stunMul = 1
+		local key = info.Key or MOVE_NAME[info]
+		if key and C.Stale then
+			as.Recent = as.Recent or {}
+			for i = #as.Recent, 1, -1 do -- forget hits older than Memory
+				if now - as.Recent[i].At > C.Stale.Memory then
+					table.remove(as.Recent, i)
+				end
+			end
+			local seen = 0
+			for _, r in as.Recent do
+				if r.Key == key then
+					seen += 1
+				end
+			end
+			local stale = math.max(C.Stale.Min, 1 - C.Stale.Step * seen)
+			scale *= stale
+			stunMul = stale
+			table.insert(as.Recent, { Key = key, At = now })
+			if #as.Recent > C.Stale.Size then
+				table.remove(as.Recent, 1)
+			end
+		end
+		local SD = C.StunDecay
+		if SD and as.Combo >= SD.After then
+			stunMul *= SD.Rate ^ (as.Combo - SD.After + 1)
+		end
+		stunMul = math.max(SD and SD.Min or 0.55, stunMul)
+		if stunMul < 1 and info.HitStun then
+			info = table.clone(info)
+			info.HitStun *= stunMul
+			info.Meter = (info.Meter or 6) * stunMul
+		end
 		local stat = DuelConfig.StatMul(attacker:GetAttribute("FighterId"), "Power") / DuelConfig.StatMul(victim:GetAttribute("FighterId"), "Defence")
 		stat *= mod(attacker, "Power") * mod(victim, "Guard") -- stances
 		if info.Shot then
@@ -5520,6 +5583,7 @@ local function use(model, name, face)
 	if (su ~= 1 or rc ~= 1) and not m.Ultimate then
 		m = table.clone(m)
 		m.Startup, m.Recovery = m.Startup * su, m.Recovery * rc
+		m.Key = name -- still the same move for the stale count
 	end
 	s.Token += 1
 	if (s.Protect or 0) > now then -- attacking ends the respawn protection
@@ -5557,9 +5621,9 @@ local function use(model, name, face)
 	return true
 end
 
-function Combat.Attack(model, face)
+function Combat.Attack(model, face, low)
 	local s = st(model)
-	local name = Moves.NextLight(s.Move, os.clock() - (s.MoveAt or 0), airborne(model))
+	local name = Moves.NextLight(s.Move, os.clock() - (s.MoveAt or 0), airborne(model), low == true)
 	return use(model, name, face)
 end
 
@@ -6050,7 +6114,7 @@ return Leaderboard
 	  "Arcade" n, "ArcadeNext"  ARCADE: a ladder of CPU opponents, harder each stage
 	  "Tutorial" n, "TutorialDone"   the tutorial (its reward needs real time and real hits, checked here)
 	  "Leave"             back to the home menu (the instance closes when its last player leaves)
-	  Combat: "Attack" face, "Heavy" face, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir
+	  Combat: "Attack" face low, "Heavy" face, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir
 	  Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset", "TrainingOption" name, on
 	  "Board" boardId   a leaderboard (Duels.Leaderboard), answered with Net "Board"
 	  "Rematch" (results screen), shop "Buy" id / "Equip" id, "GetProfile", "SaveSettings" t
@@ -6328,10 +6392,10 @@ local function myBody(player)
 	return player.Character
 end
 
-function Handlers.Attack(player, face)
+function Handlers.Attack(player, face, low)
 	local m = myBody(player)
-	if m and V.Dir(face) then
-		Combat.Attack(m, face)
+	if m and V.Dir(face) and (low == nil or type(low) == "boolean") then
+		Combat.Attack(m, face, low)
 	end
 end
 
@@ -8981,7 +9045,7 @@ return Settings
 	SPARRING  (ServerScriptService.Duels.Sparring)   the CPU fighter (TRAINING partner, practice opponent)
 	It plays through the same Combat requests as a person (same checks, same cooldowns, same meter), so
 	whatever works on it works on a player. Each think it reads the distance and what you are doing, then:
-	walks in or backs off, jumps, strings light attacks into a heavy or a special (a launcher is followed by
+	walks in or backs off, jumps, strings light attacks (and low sweeps) into a heavy or a special, never the same route twice running, (a launcher is followed by
 	a jump and an air string), throws its projectile from range, uses its ultimate when the meter is full,
 	and blocks or dodges your swings. It throws you when you sit in your guard up close, sometimes parries,
 	may escape your throws and may burst out of a long combo (all by level, never by reading your input:
@@ -9039,10 +9103,14 @@ function Sparring.SetLevel(model, level)
 end
 
 -- a combo plan: a list of steps, each one request ("L" light, "H" heavy, "S1" / "S2" special, "J" jump)
+-- L light, LL low sweep (crouch + light), H heavy, AH air heavy, J jump, S1 / S2 specials. Easier levels know
+-- only the first few; it never picks the same route twice in a row, and sometimes cuts in with a lone poke
 local PLANS = {
 	{ "L", "L", "L" },
+	{ "L", "LL" },
 	{ "L", "L", "H", "J", "L", "L", "AH" },
 	{ "L", "L", "S1" },
+	{ "LL" },
 	{ "L", "H", "J", "L", "L" },
 	{ "L", "L", "S2" },
 	{ "H", "J", "L", "L", "AH" },
@@ -9252,8 +9320,8 @@ function Sparring.Step(model, opponent, dt)
 			end
 		else
 			local ok
-			if step == "L" then
-				ok = Combat.Attack(model, face)
+			if step == "L" or step == "LL" then
+				ok = Combat.Attack(model, face, step == "LL")
 			elseif step == "H" or step == "AH" then
 				ok = (step ~= "AH" or Combat.Airborne(model)) and Combat.Heavy(model, face)
 			else
@@ -9347,7 +9415,13 @@ function Sparring.Step(model, opponent, dt)
 		hum:Move(Vector3.new(-face, 0, 0), false)
 		return
 	end
-	b.Plan = PLANS[rng:NextInteger(1, math.min(#PLANS, L.Plans))]
+	local known = math.min(#PLANS, L.Plans)
+	local pick = rng:NextInteger(1, known)
+	if pick == b.LastPlan and known > 1 then
+		pick = pick % known + 1 -- no route twice in a row
+	end
+	b.LastPlan = pick
+	b.Plan = PLANS[pick]
 	b.Step, b.PlanEnd = 1, now + 3
 end
 
@@ -13565,8 +13639,8 @@ return KnockoutPlay
 	The fixed duel camera, the animated arena, the menus (home, controls, character select), pixel sprites
 	for every fighter and responsive movement for your own fighter once you have picked one:
 	  (default keys; players rebind them in SETTINGS > CONTROLS, and everything reads Input's bindings)
-	  A / D move (double-tap: run)   Space jump (hold for full height)   S crouch   J light   K heavy
-	  L (hold) block   Shift dodge   U / I abilities   O ultimate (full meter)   P pause
+	  A / D move (double-tap: run)   Space or W jump (hold for full height)   S crouch (S + light: low sweep)   CLICK or E light
+	  RIGHT-CLICK or R heavy   F (hold) block   Q dash   1 / 2 abilities   G ultimate (full meter)   P pause
 	Your body is simulated on your machine (no input lag); the server keeps it on the 2D plane and in bounds.
 	Combat requests go to the server, which decides them; the action shows here at once (the same attribute
 	the server then confirms), and knockback the server sends ("Knock") is applied to our own body.
@@ -13892,10 +13966,15 @@ local function fight(char, root, hum, now, grounded)
 				return true
 			end
 		end
-		local name = Moves.NextLight(mine.Move, now - mine.At, airborne)
+		local low = grounded and Input.Held("Down") -- crouching: the low sweep
+		local name = Moves.NextLight(mine.Move, now - mine.At, airborne, low)
 		if canStart(char, name, now) and Input.TakeAttack(0.15) then
 			local f = mv ~= 0 and mv or face -- swing the way you are pushing
-			startMove(char, name, f, "Attack", f)
+			if low then
+				startMove(char, name, f, "Attack", f, true)
+			else
+				startMove(char, name, f, "Attack", f)
+			end
 			return true
 		end
 		return false
@@ -15965,7 +16044,7 @@ function Sim:think(f, o)
 			if chance(self, 0.45 + 0.5 * s) then
 				local nxt
 				if f.Move == "J1" then
-					nxt = "J2"
+					nxt = chance(self, 0.8) and "J2" or "Low"
 				elseif f.Move == "J2" then
 					nxt = chance(self, 0.5) and "J3" or (chance(self, 0.5) and "Launch" or Moves.Special(f.N, 1))
 				elseif f.Move == "Air" then
@@ -17131,7 +17210,7 @@ function SettingsScreen.Build(router, stage, remote)
 		refresh()
 		save()
 	end)
-	Kit.text(access, { Name = "OneHandedNote", Text = "MOVE A D   JUMP W   LIGHT F   HEAVY R   BLOCK LSHIFT   DASH SPACE   SKILLS 1 2   ULT 3. RESET DEFAULTS IN CONTROLS PUTS THE OLD KEYS BACK.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.14 + #ACCESS * 0.125), Size = UDim2.fromScale(0.97, 0.12) })
+	Kit.text(access, { Name = "OneHandedNote", Text = "MOVE A D   JUMP W   LIGHT F   HEAVY R   BLOCK LSHIFT   DASH SPACE   SKILLS 1 2   ULT 3. RESET DEFAULTS IN CONTROLS PUTS THE STANDARD KEYS BACK.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.14 + #ACCESS * 0.125), Size = UDim2.fromScale(0.97, 0.12) })
 	-- CONTROLS
 	local controls = Kit.make("Frame", { Name = "Controls", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.225), Size = UDim2.fromScale(0.9, 0.62) }, box)
 	Kit.text(controls, { Name = "HeadAction", Text = "ACTION", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.3, 0.035) })
@@ -18243,7 +18322,7 @@ Tutorial.Lessons = {
 		return key("Light") .. " is a fast light attack. " .. key("Heavy") .. " is a slower heavy hit that launches. Hit the dummy with both."
 	end, Goals = { { "LAND A LIGHT ATTACK", 2, "LightHits" }, { "LAND A HEAVY ATTACK", 1, "HeavyHits" } } },
 	{ Title = "GROUND COMBOS", Mode = "stand", Text = function()
-		return "Press " .. key("Light") .. " again as each hit lands: three lights chain into a finisher. Then end a string with " .. key("Heavy") .. "."
+		return "Press " .. key("Light") .. " again as each hit lands: three lights chain into a finisher. Then end a string with " .. key("Heavy") .. ". Hold " .. key("Down") .. " and press " .. key("Light") .. " to sweep low. Mix them up: the same hit over and over does less."
 	end, Goals = { { "3-HIT COMBO", 1, "Combo3" }, { "LIGHTS INTO HEAVY", 1, "LightHeavy" } } },
 	{ Title = "BLOCK AND DODGE", Mode = "swing", Text = function()
 		return "The dummy swings now. Hold " .. key("Block") .. " to guard (you only take a scratch). Press " .. key("Dodge") .. " to dash through an attack."
@@ -21501,6 +21580,43 @@ do
 	local over = launchDamage()
 	check(plain == DuelConfig.Moves.Launch.Damage and over == plain + 1, "a stance that takes more damage takes it (" .. tostring(plain) .. " -> " .. tostring(over) .. ")")
 	dummy:SetAttribute("Stance", "A")
+	-- ANTI-SPAM: the same move again soon does less (stale); waiting resets it; the crouch sweep
+	do
+		local MovesS = env.require(RS.Duels.Moves)
+		check(MovesS.NextLight(nil, nil, false, true) == "Low" and MovesS.NextLight(nil, nil, true, true) == "Air", "crouch + light is the low sweep on the ground (not in the air)")
+		local J1 = DuelConfig.Moves.J1
+		local after = J1.Startup + J1.Active + 0.01
+		check(MovesS.CanCancel("J1", after, "Low") and not MovesS.CanCancel("J1", 0.02, "Low") and not MovesS.CanCancel("Low", 0.2, "J1"), "a jab chains into the sweep after its impact; the sweep ends the string")
+		check(DuelConfig.Moves.Low.Final and DuelConfig.Moves.Low.Recovery > J1.Recovery * 2, "the sweep knocks down and is slow to recover")
+		E.__STEP(3)
+		local function launchHit()
+			at(rme, -2)
+			at(rdu, 0.5)
+			E.__STEP(0.05)
+			send(p1, "Heavy", 1)
+			E.__STEP(0.3)
+			local d = dummy:GetAttribute("LastDamage")
+			E.__STEP(1.1)
+			return d
+		end
+		local first = launchHit()
+		local second = launchHit()
+		check(first == DuelConfig.Moves.Launch.Damage and second < first, "the same move again soon is stale: less damage (" .. tostring(first) .. " -> " .. tostring(second) .. ")")
+		E.__STEP(DuelConfig.Combat.Stale.Memory + 0.5)
+		check(launchHit() == first, "after a pause it is fresh again")
+		E.__STEP(3)
+		at(rme, -2)
+		at(rdu, 0.5)
+		E.__STEP(0.05)
+		send(p1, "Attack", 1, true)
+		check(me:GetAttribute("Move") == "Low", "Attack with low = the sweep on the server")
+		E.__STEP(0.3)
+		check(dummy:GetAttribute("LastDamage") == DuelConfig.Moves.Low.Damage, "the sweep connects for its damage")
+		E.__STEP(2)
+		send(p1, "Attack", 1, "yes")
+		check(me:GetAttribute("Move") ~= "J1" or (me:GetAttribute("Action") or "") ~= "attack", "a low flag that is not true/false is refused")
+		E.__STEP(2)
+	end
 	-- the HUD shows the stance by the name, and the switch key works from the client
 	local hud = p1.PlayerGui:FindFirstChild("DuelHud")
 	local badge = hud and hud:FindFirstChild("Stance1", true)
