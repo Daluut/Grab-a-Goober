@@ -1482,7 +1482,7 @@ DuelConfig.Art = {
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
 	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded
 	-- (not 0); until then the old sheets above are used. UseV2 = false turns the new art off everywhere.
-	V2 = { [1] = { Sheets = { 97071877777796 } } }, -- KAZE (fighter_01_1.png)
+	V2 = { [1] = { Sheets = { 0 } } }, -- KAZE (fighter_01_1.png, re-packed with 26 frames: upload it and put the new id here; 0 = old art until then)
 	UseV2 = true,
 }
 
@@ -2456,37 +2456,37 @@ return {
 			Sheets = 1,
 			Head = { X = 27, Y = 21, Size = 70 },
 			Anims = {
-				idleA = { Loop = true, Frames = { { 1, 0 } }, Durations = { 0.125 } },
-				walkA = { Loop = true, Frames = { { 1, 1 }, { 1, 2 } }, Durations = { 0.0833, 0.0833 }, Events = { [1] = { "step" }, [2] = { "step" } } },
-				walkbackA = { Loop = true, Frames = { { 1, 3 }, { 1, 4 } }, Durations = { 0.1, 0.1 }, Events = { [1] = { "step" }, [2] = { "step" } } },
-				jump_start = { Loop = false, Frames = { { 1, 5 } }, Durations = { 0.0625 } },
-				rise = { Loop = false, Frames = { { 1, 6 } }, Durations = { 0.1 } },
-				fall = { Loop = true, Frames = { { 1, 7 } }, Durations = { 0.125 } },
-				land = { Loop = false, Frames = { { 1, 8 } }, Durations = { 0.0625 } },
-				crouch_idle = { Loop = true, Frames = { { 1, 9 } }, Durations = { 0.1667 } },
-				dodge_forward = { Loop = false, Frames = { { 1, 10 }, { 1, 11 } }, Durations = { 0.0714, 0.0714 } },
-				dodge_back = { Loop = false, Frames = { { 1, 12 }, { 1, 13 } }, Durations = { 0.0714, 0.0714 } },
-				J1 = { Loop = false, Impact = 1, Frames = { { 1, 14 } }, Durations = { 0.0714 }, Events = { [1] = { "hit" } } },
-				J2 = { Loop = false, Impact = 1, Frames = { { 1, 15 } }, Durations = { 0.0714 }, Events = { [1] = { "hit" } } },
-				J3 = { Loop = false, Impact = 1, Frames = { { 1, 16 } }, Durations = { 0.0714 }, Events = { [1] = { "hit" } } },
-				Air = { Loop = false, Impact = 1, Frames = { { 1, 17 } }, Durations = { 0.0714 }, Events = { [1] = { "hit" } } },
-				Air2 = { Loop = false, Impact = 1, Frames = { { 1, 18 } }, Durations = { 0.0714 }, Events = { [1] = { "hit" } } },
-				Launch = { Loop = false, Impact = 1, Frames = { { 1, 19 } }, Durations = { 0.0714 }, Events = { [1] = { "hit" } } },
-				Spike = { Loop = false, Impact = 1, Frames = { { 1, 20 } }, Durations = { 0.0714 }, Events = { [1] = { "hit" } } },
-				special1 = { Loop = false, Impact = 1, Frames = { { 1, 21 } }, Durations = { 0.0714 }, Events = { [1] = { "hit" } } },
-				special2 = { Loop = false, Impact = 1, Frames = { { 1, 22 } }, Durations = { 0.0714 }, Events = { [1] = { "hit" } } },
-				ult_start = { Loop = false, Frames = { { 1, 23 } }, Durations = { 0.1 } },
-				ult_loop = { Loop = true, Frames = { { 1, 24 } }, Durations = { 0.0625 } },
-				ult_end = { Loop = false, Impact = 1, Frames = { { 1, 25 } }, Durations = { 0.0833 }, Events = { [1] = { "hit" } } },
-				block_hold = { Loop = true, Frames = { { 1, 26 } }, Durations = { 0.125 } },
-				block_hit = { Loop = false, Frames = { { 1, 27 } }, Durations = { 0.0714 } },
-				hurt_light = { Loop = false, Frames = { { 1, 28 } }, Durations = { 0.0833 } },
-				hurt_heavy = { Loop = false, Frames = { { 1, 29 } }, Durations = { 0.0833 } },
-				hurt_air = { Loop = false, Frames = { { 1, 30 } }, Durations = { 0.1 } },
-				knockdown = { Loop = false, Frames = { { 1, 31 } }, Durations = { 0.1 } },
-				getup = { Loop = false, Frames = { { 1, 32 } }, Durations = { 0.1 } },
-				victory = { Loop = false, Frames = { { 1, 33 } }, Durations = { 0.125 } },
-				defeat = { Loop = false, Frames = { { 1, 34 } }, Durations = { 0.125 } },
+				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 } }, Durations = { 0.125, 0.125, 0.125, 0.125 } },
+				walkA = { Loop = true, Frames = { { 1, 4 }, { 1, 5 }, { 1, 6 }, { 1, 7 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [3] = { "step" } } },
+				walkbackA = { Loop = true, Frames = { { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 } }, Durations = { 0.1, 0.1, 0.1, 0.1 }, Events = { [1] = { "step" }, [3] = { "step" } } },
+				jump_start = { Loop = false, Frames = { { 1, 12 }, { 1, 13 }, { 1, 14 }, { 1, 15 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
+				rise = { Loop = false, Frames = { { 1, 16 } }, Durations = { 0.1 } },
+				fall = { Loop = true, Frames = { { 1, 17 } }, Durations = { 0.125 } },
+				land = { Loop = false, Frames = { { 1, 18 }, { 1, 19 }, { 1, 20 }, { 1, 21 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
+				crouch_idle = { Loop = true, Frames = { { 1, 22 }, { 1, 23 }, { 1, 24 }, { 1, 25 } }, Durations = { 0.1667, 0.1667, 0.1667, 0.1667 } },
+				dodge_forward = { Loop = false, Frames = { { 1, 26 } }, Durations = { 0.0714 } },
+				dodge_back = { Loop = false, Frames = { { 1, 27 } }, Durations = { 0.0714 } },
+				J1 = { Loop = false, Impact = 1, Frames = { { 1, 28 } }, Durations = { 0.0714 }, Events = { [1] = { "hit" } } },
+				J2 = { Loop = false, Impact = 1, Frames = { { 1, 29 } }, Durations = { 0.0714 }, Events = { [1] = { "hit" } } },
+				J3 = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 31 } }, Durations = { 0.0714, 0.0714 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" } } },
+				Air = { Loop = false, Impact = 1, Frames = { { 1, 32 } }, Durations = { 0.0714 }, Events = { [1] = { "hit" } } },
+				Air2 = { Loop = false, Impact = 1, Frames = { { 1, 33 } }, Durations = { 0.0714 }, Events = { [1] = { "hit" } } },
+				Launch = { Loop = false, Impact = 1, Frames = { { 1, 34 } }, Durations = { 0.0714 }, Events = { [1] = { "hit" } } },
+				Spike = { Loop = false, Impact = 1, Frames = { { 1, 35 } }, Durations = { 0.0714 }, Events = { [1] = { "hit" } } },
+				special1 = { Loop = false, Impact = 1, Frames = { { 1, 36 } }, Durations = { 0.0714 }, Events = { [1] = { "hit" } } },
+				special2 = { Loop = false, Impact = 1, Frames = { { 1, 37 } }, Durations = { 0.0714 }, Events = { [1] = { "hit" } } },
+				ult_start = { Loop = false, Frames = { { 1, 38 } }, Durations = { 0.1 } },
+				ult_loop = { Loop = true, Frames = { { 1, 39 }, { 1, 40 } }, Durations = { 0.0625, 0.0625 } },
+				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 41 }, { 1, 42 } }, Durations = { 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" } } },
+				block_hold = { Loop = true, Frames = { { 1, 43 } }, Durations = { 0.125 } },
+				block_hit = { Loop = false, Frames = { { 1, 44 } }, Durations = { 0.0714 } },
+				hurt_light = { Loop = false, Frames = { { 1, 45 } }, Durations = { 0.0833 } },
+				hurt_heavy = { Loop = false, Frames = { { 1, 46 } }, Durations = { 0.0833 } },
+				hurt_air = { Loop = false, Frames = { { 1, 47 } }, Durations = { 0.1 } },
+				knockdown = { Loop = false, Frames = { { 1, 48 } }, Durations = { 0.1 } },
+				getup = { Loop = false, Frames = { { 1, 49 } }, Durations = { 0.1 } },
+				victory = { Loop = false, Frames = { { 1, 50 } }, Durations = { 0.125 } },
+				defeat = { Loop = false, Frames = { { 1, 51 } }, Durations = { 0.125 } },
 			},
 		},
 	},
@@ -17699,7 +17699,13 @@ do
 	for n, f in pairs(SpriteSet.Sheet2.Fighters) do
 		local ids = REAL_V2[n] and REAL_V2[n].Sheets or {}
 		check(#ids == f.Sheets, DuelConfig.Roster[n].Name .. ": " .. f.Sheets .. " new-art sheet(s) packed, " .. #ids .. " id(s) in DuelConfig.Art.V2")
-		check(SpriteSet.For(n).V == 2 and #SpriteSet.Missing(n) == 0, DuelConfig.Roster[n].Name .. " is on the new art, nothing missing")
+		local waiting = table.find(ids, 0) ~= nil
+		if waiting then
+			-- a re-packed sheet waiting for its upload: the fighter keeps the old art until the new id is in
+			check(SpriteSet.For(n).V ~= 2, DuelConfig.Roster[n].Name .. " waits for a sheet upload (id 0) and keeps the old art meanwhile")
+		else
+			check(SpriteSet.For(n).V == 2 and #SpriteSet.Missing(n) == 0, DuelConfig.Roster[n].Name .. " is on the new art, nothing missing")
+		end
 	end
 	DuelConfig.Art.V2 = {}
 	SpriteSet.Reset()
