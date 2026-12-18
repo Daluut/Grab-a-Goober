@@ -1,0 +1,447 @@
+ANIME DUELS - SPRITE PROMPTS FOR ALL 17 FIGHTERS
+===============================================
+
+HOW TO USE
+- Paste the MASTER PROMPT into your image AI, attach the fighter's original drawing, and fill in the
+  {CAPITALS} from that fighter's section below. One animation per request.
+- Start with STEP 1 (one idle frame) for a fighter and get it right; then attach that approved frame
+  too for every later animation so the character stays identical.
+- Save each result as a PNG named exactly like the animation (case matters), e.g. J1.png, and send them
+  back to me with the fighter's name. I put them in assets/duels/source/v2/<folder>/ and check them.
+- Order: KAZE's full must-have list first, then everyone else's must-have list, then the second wave.
+
+STEP 1 (per fighter, before anything else):
+  "Using the master prompt: one single idle frame, 128 x 128 px, stance A." Approve it, then do the strips.
+
+------------------------------------------------------------------
+MASTER PROMPT (copy everything between the lines)
+------------------------------------------------------------------
+
+Redraw this exact character as production-quality pixel art for a 2D fighting game sprite sheet.
+Keep the same hair, outfit, colours and weapon as the attached drawing. Original character only:
+nothing from any existing game or anime.
+
+CHARACTER: {NAME}, "{TITLE}" ({STYLE}).
+STANCE: {STANCE}
+ANIMATION: {ANIMATION}, {FRAMES} frames, in ONE horizontal strip, left to right ({FRAMES x 128} x 128 px in total).
+WHAT HAPPENS: {WHAT HAPPENS}
+
+FORMAT (strict):
+- Each frame exactly 128 x 128 px. Transparent background.
+- True 1:1 pixels: no blur, no anti-aliasing, no soft edges, no half-transparent pixels.
+- The character faces RIGHT in every frame (side view).
+- Standing height about 112 px head to sole, about 3.5 heads tall.
+- Soles on pixel row 120 in every frame on the ground. Body centre line on column 64.
+- Everything, weapon included, stays inside each 128 px frame.
+
+STYLE:
+- 1 px dark outline, 16-24 colours in total, 3 shades per material, light from the upper left.
+- Large clean colour areas, clear eyes, readable hands and weapon, strong silhouette.
+- Proportions, palette and outfit identical in every frame.
+- Attacks: wind-up, one exaggerated impact pose on the impact frame, then follow-through.
+  Hair and cloth trail behind the movement.
+
+AVOID: gradients, noise, stray pixels, mixed pixel sizes, text, background, ground shadows,
+a shrunken detailed painting.
+------------------------------------------------------------------
+
+MUST-HAVE ANIMATIONS (every fighter: the fighter is fully upgraded with just these)
+
+  idleA          6 frames   breathing loop, stance A
+  walkA          8 frames   forward walk loop
+  walkbackA      8 frames   backing away, still facing right, guard up
+  jump_start     2 frames   crouch and push off
+  rise           3 frames   going up
+  fall           2 frames   coming down, loops
+  land           3 frames   touch down and recover
+  crouch_idle    4 frames   low guard, loops
+  dodge_forward  5 frames   quick roll/step forward
+  dodge_back     5 frames   quick step back
+  J1             5 frames   fast jab. Impact frame 3
+  J2             5 frames   second light, other arm/side. Impact frame 3
+  J3             7 frames   big wide light finisher. Impact frame 4
+  Air            5 frames   air light attack. Impact frame 3
+  Air2           5 frames   second air light, different pose. Impact frame 3
+  Launch         7 frames   ground heavy that knocks UP. Impact frame 4
+  Spike          6 frames   air heavy that slams DOWN. Impact frame 3
+  special1       8 frames   see the fighter's section
+  special2       8 frames   see the fighter's section
+  ult_start      6 frames   ultimate wind-up / power-up pose
+  ult_loop       8 frames   ultimate flurry of hits, loops
+  ult_end        6 frames   the one huge final hit, then hold. Impact frame 2
+  block_hold     2 frames   guard up, loops
+  block_hit      3 frames   guard shoved by a blocked hit
+  hurt_light     3 frames   flinch
+  hurt_heavy     4 frames   big recoil
+  hurt_air       4 frames   spinning / flying back in the air
+  knockdown      5 frames   falls to the floor, ends lying down
+  getup          4 frames   from lying to standing
+  victory        8 frames   win pose, ends held
+  defeat         5 frames   collapse, ends lying
+
+SECOND WAVE (adds personality; do after the must-have list)
+  idleB          6 frames   breathing loop, STANCE B
+  walkB          8 frames   forward walk, STANCE B
+  walkbackB      8 frames   backing away, STANCE B
+  switch         4 frames   changing from stance A to stance B
+  doublejump     5 frames   flip / second jump in the air
+  fastfall       2 frames   diving straight down
+  air_dodge      5 frames   dodge in the air
+  run            8 frames   run loop
+  throw          8 frames   grab (frame 2) and toss (frame 6)
+  parry          4 frames   perfect deflect, flash pose on frame 2
+  guard_break    6 frames   guard shattered, dizzy
+  burst          5 frames   energy flash pushing outward
+  intro          8 frames   walk-in pose before round 1
+  taunt          8 frames   taunt
+
+EXTRAS (every fighter)
+  portrait.png    4 frames of 64 x 64 (256 x 64): HUD face - steady, strained, hurt, critical (bruised), facing right
+  select.png      6 frames of 256 x 256 (1536 x 256): big idle for the select screen, facing right, feet on row 248
+  projectile.png  4 frames of 32 x 32 (128 x 32): ONLY for fighters with a WAVE special (marked below)
+
+==================================================================
+ 1. KAZE  -  "Wandering Staff"
+==================================================================
+  NAME:     KAZE
+  TITLE:    Wandering Staff
+  STYLE:    Staff fighting
+  FOLDER:   assets/duels/source/v2/01_kaze/
+  STANCE A: Flowing Staff: long pokes
+  STANCE B: Broken Wind: staff held short
+  special1: GALE RUSH - a lunge across the screen, body stretched forward. Impact frame 4.
+  special2: WIND PILLAR - a rising anti-air attack, body going up. Impact frame 4.
+  ultimate: THOUSAND GUSTS - ult_start / ult_loop / ult_end show this.
+  projectile.png needed: no
+
+  Example, filled in:
+  CHARACTER: KAZE, "Wandering Staff" (Staff fighting).
+  STANCE: Flowing Staff: long pokes
+  ANIMATION: special1, 8 frames, in ONE horizontal strip, left to right (1024 x 128 px in total).
+  WHAT HAPPENS: GALE RUSH - a lunge across the screen, body stretched forward. Big hit pose on frame 4.
+
+==================================================================
+ 2. VOLT  -  "Steel Visor"
+==================================================================
+  NAME:     VOLT
+  TITLE:    Steel Visor
+  STYLE:    Armoured striking
+  FOLDER:   assets/duels/source/v2/02_volt/
+  STANCE A: Guard Protocol: steady
+  STANCE B: Overload: sparking, aggressive
+  special1: OVERCLOCK - a lunge across the screen, body stretched forward. Impact frame 4.
+  special2: VISOR BEAM - throwing / firing a projectile forward (draw the throw pose only). Impact frame 4.
+  ultimate: FULL DISCHARGE - ult_start / ult_loop / ult_end show this.
+  projectile.png needed: YES (VISOR BEAM)
+
+  Example, filled in:
+  CHARACTER: VOLT, "Steel Visor" (Armoured striking).
+  STANCE: Guard Protocol: steady
+  ANIMATION: special1, 8 frames, in ONE horizontal strip, left to right (1024 x 128 px in total).
+  WHAT HAPPENS: OVERCLOCK - a lunge across the screen, body stretched forward. Big hit pose on frame 4.
+
+==================================================================
+ 3. GANTO  -  "Iron Prayer"
+==================================================================
+  NAME:     GANTO
+  TITLE:    Iron Prayer
+  STYLE:    Temple boxing
+  FOLDER:   assets/duels/source/v2/03_ganto/
+  STANCE A: Open Palm: balanced
+  STANCE B: Iron Prayer: heavy, rooted
+  special1: RISING PRAYER - a rising anti-air attack, body going up. Impact frame 4.
+  special2: TEMPLE RUSH - a lunge across the screen, body stretched forward. Impact frame 4.
+  ultimate: HUNDRED PALM SUTRA - ult_start / ult_loop / ult_end show this.
+  projectile.png needed: no
+
+  Example, filled in:
+  CHARACTER: GANTO, "Iron Prayer" (Temple boxing).
+  STANCE: Open Palm: balanced
+  ANIMATION: special1, 8 frames, in ONE horizontal strip, left to right (1024 x 128 px in total).
+  WHAT HAPPENS: RISING PRAYER - a rising anti-air attack, body going up. Big hit pose on frame 4.
+
+==================================================================
+ 4. ODO  -  "Forest Warden"
+==================================================================
+  NAME:     ODO
+  TITLE:    Forest Warden
+  STYLE:    Hooked-staff tricks
+  FOLDER:   assets/duels/source/v2/04_odo/
+  STANCE A: Rooted: planted staff
+  STANCE B: Vine Step: light on the feet
+  special1: SEED SHOT - throwing / firing a projectile forward (draw the throw pose only). Impact frame 4.
+  special2: SPROUT UPPER - a rising anti-air attack, body going up. Impact frame 4.
+  ultimate: FOREST'S WRATH - ult_start / ult_loop / ult_end show this.
+  projectile.png needed: YES (SEED SHOT)
+
+  Example, filled in:
+  CHARACTER: ODO, "Forest Warden" (Hooked-staff tricks).
+  STANCE: Rooted: planted staff
+  ANIMATION: special1, 8 frames, in ONE horizontal strip, left to right (1024 x 128 px in total).
+  WHAT HAPPENS: SEED SHOT - throwing / firing a projectile forward (draw the throw pose only). Big hit pose on frame 4.
+
+==================================================================
+ 5. BRAKKA  -  "Fur and Iron"
+==================================================================
+  NAME:     BRAKKA
+  TITLE:    Fur and Iron
+  STYLE:    Great cleaver
+  FOLDER:   assets/duels/source/v2/05_brakka/
+  STANCE A: Cleaver Low
+  STANCE B: Cleaver High: overhead
+  special1: CLEAVER CHARGE - a lunge across the screen, body stretched forward. Impact frame 4.
+  special2: SKYWARD CHOP - a rising anti-air attack, body going up. Impact frame 4.
+  ultimate: GRANDMOTHER'S FURY - ult_start / ult_loop / ult_end show this.
+  projectile.png needed: no
+
+  Example, filled in:
+  CHARACTER: BRAKKA, "Fur and Iron" (Great cleaver).
+  STANCE: Cleaver Low
+  ANIMATION: special1, 8 frames, in ONE horizontal strip, left to right (1024 x 128 px in total).
+  WHAT HAPPENS: CLEAVER CHARGE - a lunge across the screen, body stretched forward. Big hit pose on frame 4.
+
+==================================================================
+ 6. SEIRYU  -  "Silver Sage"
+==================================================================
+  NAME:     SEIRYU
+  TITLE:    Silver Sage
+  STYLE:    Scroll arts
+  FOLDER:   assets/duels/source/v2/06_seiryu/
+  STANCE A: Closed Scroll
+  STANCE B: Open Scroll
+  special1: SCROLL SEAL - throwing / firing a projectile forward (draw the throw pose only). Impact frame 4.
+  special2: SAGE ASCENT - a rising anti-air attack, body going up. Impact frame 4.
+  ultimate: SILVER SUTRA STORM - ult_start / ult_loop / ult_end show this.
+  projectile.png needed: YES (SCROLL SEAL)
+
+  Example, filled in:
+  CHARACTER: SEIRYU, "Silver Sage" (Scroll arts).
+  STANCE: Closed Scroll
+  ANIMATION: special1, 8 frames, in ONE horizontal strip, left to right (1024 x 128 px in total).
+  WHAT HAPPENS: SCROLL SEAL - throwing / firing a projectile forward (draw the throw pose only). Big hit pose on frame 4.
+
+==================================================================
+ 7. MARLO  -  "Lantern Runner"
+==================================================================
+  NAME:     MARLO
+  TITLE:    Lantern Runner
+  STYLE:    Street scrapping
+  FOLDER:   assets/duels/source/v2/07_marlo/
+  STANCE A: Street Guard
+  STANCE B: Lantern Swing
+  special1: LANTERN TOSS - throwing / firing a projectile forward (draw the throw pose only). Impact frame 4.
+  special2: STREET RUSH - a lunge across the screen, body stretched forward. Impact frame 4.
+  ultimate: LIGHTS OUT - ult_start / ult_loop / ult_end show this.
+  projectile.png needed: YES (LANTERN TOSS)
+
+  Example, filled in:
+  CHARACTER: MARLO, "Lantern Runner" (Street scrapping).
+  STANCE: Street Guard
+  ANIMATION: special1, 8 frames, in ONE horizontal strip, left to right (1024 x 128 px in total).
+  WHAT HAPPENS: LANTERN TOSS - throwing / firing a projectile forward (draw the throw pose only). Big hit pose on frame 4.
+
+==================================================================
+ 8. NYX  -  "Night Signal"
+==================================================================
+  NAME:     NYX
+  TITLE:    Night Signal
+  STYLE:    Gadget glove
+  FOLDER:   assets/duels/source/v2/08_nyx/
+  STANCE A: Signal: ranged
+  STANCE B: Static: crackling, close
+  special1: SIGNAL PULSE - throwing / firing a projectile forward (draw the throw pose only). Impact frame 4.
+  special2: STATIC HOP - a rising anti-air attack, body going up. Impact frame 4.
+  ultimate: FEEDBACK LOOP - ult_start / ult_loop / ult_end show this.
+  projectile.png needed: YES (SIGNAL PULSE)
+
+  Example, filled in:
+  CHARACTER: NYX, "Night Signal" (Gadget glove).
+  STANCE: Signal: ranged
+  ANIMATION: special1, 8 frames, in ONE horizontal strip, left to right (1024 x 128 px in total).
+  WHAT HAPPENS: SIGNAL PULSE - throwing / firing a projectile forward (draw the throw pose only). Big hit pose on frame 4.
+
+==================================================================
+ 9. HAYATE  -  "Glaive of the Pass"
+==================================================================
+  NAME:     HAYATE
+  TITLE:    Glaive of the Pass
+  STYLE:    Polearm
+  FOLDER:   assets/duels/source/v2/09_hayate/
+  STANCE A: Pass Guard: long grip
+  STANCE B: Half-Grip: short grip
+  special1: PASS THRUST - a lunge across the screen, body stretched forward. Impact frame 4.
+  special2: GLAIVE LIFT - a rising anti-air attack, body going up. Impact frame 4.
+  ultimate: NO ONE PASSES - ult_start / ult_loop / ult_end show this.
+  projectile.png needed: no
+
+  Example, filled in:
+  CHARACTER: HAYATE, "Glaive of the Pass" (Polearm).
+  STANCE: Pass Guard: long grip
+  ANIMATION: special1, 8 frames, in ONE horizontal strip, left to right (1024 x 128 px in total).
+  WHAT HAPPENS: PASS THRUST - a lunge across the screen, body stretched forward. Big hit pose on frame 4.
+
+==================================================================
+10. LIN  -  "Charm Keeper"
+==================================================================
+  NAME:     LIN
+  TITLE:    Charm Keeper
+  STYLE:    Talisman palm
+  FOLDER:   assets/duels/source/v2/10_lin/
+  STANCE A: Still Bell
+  STANCE B: Ringing Bell
+  special1: CHARM TOSS - throwing / firing a projectile forward (draw the throw pose only). Impact frame 4.
+  special2: LOTUS PALM - a lunge across the screen, body stretched forward. Impact frame 4.
+  ultimate: RINGING BELLS - ult_start / ult_loop / ult_end show this.
+  projectile.png needed: YES (CHARM TOSS)
+
+  Example, filled in:
+  CHARACTER: LIN, "Charm Keeper" (Talisman palm).
+  STANCE: Still Bell
+  ANIMATION: special1, 8 frames, in ONE horizontal strip, left to right (1024 x 128 px in total).
+  WHAT HAPPENS: CHARM TOSS - throwing / firing a projectile forward (draw the throw pose only). Big hit pose on frame 4.
+
+==================================================================
+11. TINK  -  "Spark Wrench"
+==================================================================
+  NAME:     TINK
+  TITLE:    Spark Wrench
+  STYLE:    Gauntlet brawling
+  FOLDER:   assets/duels/source/v2/11_tink/
+  STANCE A: Workshop
+  STANCE B: Pistons Hot
+  special1: PISTON PUNCH - a lunge across the screen, body stretched forward. Impact frame 4.
+  special2: SPRING UPPER - a rising anti-air attack, body going up. Impact frame 4.
+  ultimate: GEAR GRINDER - ult_start / ult_loop / ult_end show this.
+  projectile.png needed: no
+
+  Example, filled in:
+  CHARACTER: TINK, "Spark Wrench" (Gauntlet brawling).
+  STANCE: Workshop
+  ANIMATION: special1, 8 frames, in ONE horizontal strip, left to right (1024 x 128 px in total).
+  WHAT HAPPENS: PISTON PUNCH - a lunge across the screen, body stretched forward. Big hit pose on frame 4.
+
+==================================================================
+12. AUREL  -  "Sunwing Knight"
+==================================================================
+  NAME:     AUREL
+  TITLE:    Sunwing Knight
+  STYLE:    Longsword
+  FOLDER:   assets/duels/source/v2/12_aurel/
+  STANCE A: Knight's Guard
+  STANCE B: Sunwing: wings spread
+  special1: SUNWING LUNGE - a lunge across the screen, body stretched forward. Impact frame 4.
+  special2: RADIANT ARC - throwing / firing a projectile forward (draw the throw pose only). Impact frame 4.
+  ultimate: DAWNBREAKER - ult_start / ult_loop / ult_end show this.
+  projectile.png needed: YES (RADIANT ARC)
+
+  Example, filled in:
+  CHARACTER: AUREL, "Sunwing Knight" (Longsword).
+  STANCE: Knight's Guard
+  ANIMATION: special1, 8 frames, in ONE horizontal strip, left to right (1024 x 128 px in total).
+  WHAT HAPPENS: SUNWING LUNGE - a lunge across the screen, body stretched forward. Big hit pose on frame 4.
+
+==================================================================
+13. PIP  -  "Inkbound"
+==================================================================
+  NAME:     PIP
+  TITLE:    Inkbound
+  STYLE:    Book and lantern
+  FOLDER:   assets/duels/source/v2/13_pip/
+  STANCE A: Note-taking
+  STANCE B: Final Draft
+  special1: INKBLOT - throwing / firing a projectile forward (draw the throw pose only). Impact frame 4.
+  special2: CHAPTER RUSH - a lunge across the screen, body stretched forward. Impact frame 4.
+  ultimate: THE FINAL CHAPTER - ult_start / ult_loop / ult_end show this.
+  projectile.png needed: YES (INKBLOT)
+
+  Example, filled in:
+  CHARACTER: PIP, "Inkbound" (Book and lantern).
+  STANCE: Note-taking
+  ANIMATION: special1, 8 frames, in ONE horizontal strip, left to right (1024 x 128 px in total).
+  WHAT HAPPENS: INKBLOT - throwing / firing a projectile forward (draw the throw pose only). Big hit pose on frame 4.
+
+==================================================================
+14. GRIMHOLD  -  "The Anvil"
+==================================================================
+  NAME:     GRIMHOLD
+  TITLE:    The Anvil
+  STYLE:    War hammer
+  FOLDER:   assets/duels/source/v2/14_grimhold/
+  STANCE A: Anvil: shield-like
+  STANCE B: Forge: hammer raised
+  special1: ANVIL DROP - a rising anti-air attack, body going up. Impact frame 4.
+  special2: SHOCKWAVE - throwing / firing a projectile forward (draw the throw pose only). Impact frame 4.
+  ultimate: FORGE QUAKE - ult_start / ult_loop / ult_end show this.
+  projectile.png needed: YES (SHOCKWAVE)
+
+  Example, filled in:
+  CHARACTER: GRIMHOLD, "The Anvil" (War hammer).
+  STANCE: Anvil: shield-like
+  ANIMATION: special1, 8 frames, in ONE horizontal strip, left to right (1024 x 128 px in total).
+  WHAT HAPPENS: ANVIL DROP - a rising anti-air attack, body going up. Big hit pose on frame 4.
+
+==================================================================
+15. TESSHIN  -  "Red Thread"
+==================================================================
+  NAME:     TESSHIN
+  TITLE:    Red Thread
+  STYLE:    Iaido
+  FOLDER:   assets/duels/source/v2/15_tesshin/
+  STANCE A: Sheathed: hand on hilt
+  STANCE B: Drawn: blade out
+  special1: IAI FLASH - a lunge across the screen, body stretched forward. Impact frame 4.
+  special2: THREAD CUT - throwing / firing a projectile forward (draw the throw pose only). Impact frame 4.
+  ultimate: ONE BREATH - ult_start / ult_loop / ult_end show this.
+  projectile.png needed: YES (THREAD CUT)
+
+  Example, filled in:
+  CHARACTER: TESSHIN, "Red Thread" (Iaido).
+  STANCE: Sheathed: hand on hilt
+  ANIMATION: special1, 8 frames, in ONE horizontal strip, left to right (1024 x 128 px in total).
+  WHAT HAPPENS: IAI FLASH - a lunge across the screen, body stretched forward. Big hit pose on frame 4.
+
+==================================================================
+16. KAGE  -  "Twin Shadow"
+==================================================================
+  NAME:     KAGE
+  TITLE:    Twin Shadow
+  STYLE:    Dual blades
+  FOLDER:   assets/duels/source/v2/16_kage/
+  STANCE A: Twin Guard
+  STANCE B: Shadow: low, coiled
+  special1: SHADOW STEP - a lunge across the screen, body stretched forward. Impact frame 4.
+  special2: TWIN RISE - a rising anti-air attack, body going up. Impact frame 4.
+  ultimate: NIGHT WITHOUT MOON - ult_start / ult_loop / ult_end show this.
+  projectile.png needed: no
+
+  Example, filled in:
+  CHARACTER: KAGE, "Twin Shadow" (Dual blades).
+  STANCE: Twin Guard
+  ANIMATION: special1, 8 frames, in ONE horizontal strip, left to right (1024 x 128 px in total).
+  WHAT HAPPENS: SHADOW STEP - a lunge across the screen, body stretched forward. Big hit pose on frame 4.
+
+==================================================================
+17. VESPER  -  "Dusk Dealer"
+==================================================================
+  NAME:     VESPER
+  TITLE:    Dusk Dealer
+  STYLE:    Thrown knives
+  FOLDER:   assets/duels/source/v2/17_vesper/
+  STANCE A: Dealer: knives fanned
+  STANCE B: All In: knives close
+  special1: KNIFE FAN - throwing / firing a projectile forward (draw the throw pose only). Impact frame 4.
+  special2: DUSK STEP - a lunge across the screen, body stretched forward. Impact frame 4.
+  ultimate: LAST CALL - ult_start / ult_loop / ult_end show this.
+  projectile.png needed: YES (KNIFE FAN)
+
+  Example, filled in:
+  CHARACTER: VESPER, "Dusk Dealer" (Thrown knives).
+  STANCE: Dealer: knives fanned
+  ANIMATION: special1, 8 frames, in ONE horizontal strip, left to right (1024 x 128 px in total).
+  WHAT HAPPENS: KNIFE FAN - throwing / firing a projectile forward (draw the throw pose only). Big hit pose on frame 4.
+
+==================================================================
+WHAT TO SEND BACK
+  One PNG per animation, named exactly as listed (idleA.png, J1.png, special1.png ...), plus the
+  fighter's name. Tell me if an AI gave you a different number of frames: that is fine within reason,
+  the game reads the count from the strip width.
