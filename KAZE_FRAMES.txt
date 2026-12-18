@@ -11,8 +11,8 @@ HOW TO GET DIFFERENT FRAMES OUT OF THE AI (and keep him the same)
    move him into the new pose. That keeps him far more consistent than a fresh picture.
 5. Name each file exactly as listed (idleA_1.png ...). Send them in batches; I clean, line up and pack them.
 
-HOW MANY: the full list below is 99 images. If that is too many, do only the frames marked [KEY]
-(40 images): the game plays fewer frames happily, it just looks a bit less smooth. You can add the
+HOW MANY: the full list below is 60 images. If that is too many, do only the frames marked [KEY]
+(44 images): the game plays fewer frames happily, it just looks a bit less smooth. You can add the
 in-between frames later and nothing else changes.
 
 ------------------------------------------------------------------
@@ -118,5 +118,5 @@ KNOCKOUT MODE (new)
   fastfall_1 [KEY]    diving straight down, feet first, cape whipped up
   air_dodge_1 [KEY]   twisting sideways in the air, body small
 
-COUNT: 40 [KEY] frames is a playable KAZE. All lines = the smooth version.
+COUNT: 44 [KEY] frames is a playable KAZE. All lines = the smooth version.
 After KAZE works in the game, the same list (with that fighter's own specials) is used for everyone.
