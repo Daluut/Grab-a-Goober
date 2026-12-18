@@ -877,6 +877,15 @@ end
 check(tot == 12 and DuelConfig.StatMul(5, "Power") > 1 and DuelConfig.StatMul(2, "Power") == 1, "stats are balanced (12 points) and real")
 check(ss.Grid.Tile2.UIScale.Scale > 1.05 and ss.Grid.Tile1.UIScale.Scale < 1.01, "the highlighted tile pops forward")
 check(ss.Header.Mode.Text == "CHOOSE YOUR MAIN", "header says what you are picking for")
+check(ss.Showcase.Backdrop.BackgroundTransparency == 1 and not ss.Showcase:FindFirstChild("CornerH1") and ss.Showcase.Backdrop.Spot:FindFirstChild("Beam7") ~= nil, "the showcase is an open stage with a stepped spotlight (no box, no brackets)")
+check(ss.Showcase.Backdrop.Spot.Beam7.BackgroundColor3 == DuelConfig.Roster[sel.Cursor].Accent, "the spotlight takes the fighter's colour")
+do
+	sel.Enter = true
+	E.__STEP(0.03)
+	local infoX = ss.Info.Position.X.Scale
+	E.__STEP(1.2)
+	check(infoX > 0.75 and math.abs(ss.Info.Position.X.Scale - 0.7) < 1e-3 and math.abs(ss.Random.Position.X.Scale - 0.035) < 1e-3, "entrance: the info panel and the left column slide in and settle")
+end
 sel:OnKey(E.Enum.KeyCode.Down)
 E.__STEP(0.05)
 check(sel.Cursor == 8, "down moves a row (6 columns)")

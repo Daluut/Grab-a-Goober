@@ -9420,21 +9420,28 @@ function CharacterSelect.Build(router, stage)
 	self.BandEdge = Kit.make("Frame", { Name = "BandEdge", BackgroundColor3 = C.Red, BackgroundTransparency = 0.4, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.645, 0.5), Size = UDim2.fromScale(0.006, 1.6), Rotation = 14 }, stage)
 
 	-- HEADER: P1 badge, the title, a slanted accent underline and the mode you are picking for
-	local head = Kit.make("Frame", { Name = "Header", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.1, Size = UDim2.fromScale(1, 0.1) }, stage)
-	self.HeadRule = Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Red, BorderSizePixel = 0, Position = UDim2.fromScale(0, 0.92), Size = UDim2.fromScale(1, 0.08) }, head)
+	local head = Kit.make("Frame", { Name = "Header", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.1, Size = UDim2.fromScale(1, 0.085) }, stage)
+	self.HeadRule = Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Red, BorderSizePixel = 0, Position = UDim2.fromScale(0, 0.94), Size = UDim2.fromScale(1, 0.06) }, head)
 	Kit.make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.7, 0.2), NumberSequenceKeypoint.new(1, 1) }) }, self.HeadRule)
-	local badge = Kit.make("Frame", { Name = "P1Badge", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.025, 0.2), Size = UDim2.fromScale(0.05, 0.58) }, head)
+	local badge = Kit.make("Frame", { Name = "P1Badge", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.03, 0.22), Size = UDim2.fromScale(0.042, 0.54) }, head)
 	Kit.make("UIStroke", { Color = C.Paper, Thickness = 2 }, badge)
 	Kit.text(badge, { Text = "P1", Position = UDim2.fromScale(0.15, 0.15), Size = UDim2.fromScale(0.7, 0.7) })
-	self.Title = Kit.text(head, { Name = "Title", Text = "SELECT YOUR FIGHTER", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.095, 0.27), Size = UDim2.fromScale(0.4, 0.44) })
-	self.Mode = Kit.text(head, { Name = "Mode", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.6, 0.32), Size = UDim2.fromScale(0.375, 0.34) })
+	self.Title = Kit.text(head, { Name = "Title", Text = "SELECT YOUR FIGHTER", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.085, 0.3), Size = UDim2.fromScale(0.4, 0.4) })
+	self.Mode = Kit.text(head, { Name = "Mode", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.55, 0.36), Size = UDim2.fromScale(0.42, 0.28) })
 
 	-- CENTRE: showcase
-	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.375, 0.12), Size = UDim2.fromScale(0.3, 0.76) }, stage)
+	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.37, 0.11), Size = UDim2.fromScale(0.31, 0.78) }, stage)
 	-- the stage: a spotlight in the fighter's colour fading to ink, their name huge behind them, speed lines
-	local back = Kit.make("Frame", { Name = "Backdrop", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.15, Size = UDim2.fromScale(1, 1) }, show)
-	self.Spot = Kit.make("Frame", { Name = "Spot", BackgroundColor3 = C.Red, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1) }, back)
-	self.SpotGrad = Kit.make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.95), NumberSequenceKeypoint.new(0.55, 0.7), NumberSequenceKeypoint.new(1, 0.35) }) }, self.Spot)
+	local back = Kit.make("Frame", { Name = "Backdrop", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, show)
+	-- a stepped pixel spotlight: wider and brighter towards the floor, soft at the sides
+	self.Spot = Kit.make("Frame", { Name = "Spot", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, back)
+	self.Beam = {}
+	for k = 0, 7 do
+		local w = 0.34 + k * 0.08
+		local strip = Kit.make("Frame", { Name = "Beam" .. k, BackgroundColor3 = C.Red, BackgroundTransparency = 0.9 - k * 0.05, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.1 + k * 0.1), Size = UDim2.fromScale(w, 0.1) }, self.Spot)
+		Kit.make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.2), NumberSequenceKeypoint.new(0.75, 0.2), NumberSequenceKeypoint.new(1, 1) }) }, strip)
+		table.insert(self.Beam, strip)
+	end
 	self.BigName = Kit.text(show, { Name = "BigName", Text = "", TextColor3 = C.Red, TextTransparency = 0.82, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromScale(1.5, 0.24), Rotation = -8, ZIndex = 1 })
 	self.Lines = {}
 	for i = 1, 7 do -- speed lines that drift upward, in pixel steps
@@ -9453,15 +9460,7 @@ function CharacterSelect.Build(router, stage)
 		local w = 0.5 - r * 0.12
 		Kit.make("Frame", { Name = "Shadow" .. r, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.905 + r * 0.01), Size = UDim2.fromScale(w, 0.012), ZIndex = 2 }, show)
 	end
-	-- corner brackets
 	self.Corners = {}
-	for i, c in ipairs({ { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }) do
-		local ax = Vector2.new(c[1], c[2])
-		local h = Kit.make("Frame", { Name = "CornerH" .. i, BackgroundColor3 = C.Red, BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(c[1], c[2]), Size = UDim2.fromScale(0.16, 0.012), ZIndex = 8 }, show)
-		local v = Kit.make("Frame", { Name = "CornerV" .. i, BackgroundColor3 = C.Red, BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(c[1], c[2]), Size = UDim2.fromScale(0.02, 0.09), ZIndex = 8 }, show)
-		table.insert(self.Corners, h)
-		table.insert(self.Corners, v)
-	end
 	self.Fighter = FighterArt.Sprite(show, 1, { Name = "Fighter", Position = UDim2.fromScale(0.5, 0.92), Size = UDim2.fromScale(1, 0.9), ZIndex = 3 }, nil, false)
 	self.Ghost = FighterArt.Sprite(show, 1, { Name = "Ghost", Position = UDim2.fromScale(0.5, 0.92), Size = UDim2.fromScale(1, 0.9), ZIndex = 3, Visible = false }, nil, false)
 	self.LockBig = Kit.icon(show, "Lock", C.Dim, { Name = "LockBig", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.36, 0.36), Visible = false, ZIndex = 3 })
@@ -9475,11 +9474,10 @@ function CharacterSelect.Build(router, stage)
 	end
 	self.Ready = Kit.text(show, { Name = "Ready", Text = "READY!", TextColor3 = C.Gold, Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.12), Size = UDim2.fromScale(0.9, 0.1), ZIndex = 7 })
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 4 }, self.Ready)
-	Kit.make("UIStroke", { Name = "Edge", Color = C.Ink, Thickness = 3 }, show)
 
 	-- LEFT: roster grid
 	-- square tiles: the grid keeps COLS : ROWS, so every cell is square at any screen shape
-	local grid = Kit.make("Frame", { Name = "Grid", BackgroundTransparency = 1, Position = UDim2.fromScale(0.025, 0.14), Size = UDim2.fromScale(0.335, 0.6) }, stage)
+	local grid = Kit.make("Frame", { Name = "Grid", BackgroundTransparency = 1, Position = UDim2.fromScale(0.03, 0.12), Size = UDim2.fromScale(0.325, 0.6) }, stage)
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = COLS / ROWS }, grid)
 	for n = 1, slots do
 		local c, r = (n - 1) % COLS, math.floor((n - 1) / COLS)
@@ -9527,43 +9525,46 @@ function CharacterSelect.Build(router, stage)
 	self.Markers = { [1] = function()
 		return self.Cursor
 	end }
-	Kit.text(stage, { Name = "Hint", Text = "ARROWS MOVE   ENTER PICK   R RANDOM   ESC BACK", TextColor3 = C.Dim, Position = UDim2.fromScale(0.025, 0.84), Size = UDim2.fromScale(0.335, 0.025) })
+	Kit.text(stage, { Name = "Hint", Text = "ARROWS MOVE   ENTER PICK   R RANDOM   ESC BACK", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.035, 0.925), Size = UDim2.fromScale(0.3, 0.022) })
 
 	-- RANDOM: a wide tile under the grid; it lands on a random drawn fighter and picks it
-	local rnd = Kit.make("TextButton", { Name = "Random", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.03, 0.465), Size = UDim2.fromScale(0.325, 0.07) }, stage)
+	local rnd = Kit.make("TextButton", { Name = "Random", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.035, 0.45), Size = UDim2.fromScale(0.315, 0.058) }, stage)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, rnd)
-	Kit.text(rnd, { Name = "Label", Text = "?  RANDOM FIGHTER  ?", Position = UDim2.fromScale(0.05, 0.25), Size = UDim2.fromScale(0.9, 0.5) })
+	local q = Kit.make("Frame", { Name = "Icon", BackgroundColor3 = C.Gold, Position = UDim2.fromScale(0.035, 0.18), Size = UDim2.fromScale(0.075, 0.64) }, rnd)
+	Kit.text(q, { Name = "Q", Text = "?", TextColor3 = C.Ink, Position = UDim2.fromScale(0.15, 0.15), Size = UDim2.fromScale(0.7, 0.7) })
+	Kit.text(rnd, { Name = "Label", Text = "RANDOM FIGHTER", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.14, 0.3), Size = UDim2.fromScale(0.6, 0.4) })
+	Kit.text(rnd, { Name = "Key", Text = "R", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.8, 0.3), Size = UDim2.fromScale(0.15, 0.4) })
 	rnd.Activated:Connect(function()
 		self:Random()
 	end)
 
 	-- MASTERY of the highlighted fighter (from your saved progress)
-	local mast = Kit.panel(stage, { Name = "Mastery", Position = UDim2.fromScale(0.03, 0.56), Size = UDim2.fromScale(0.325, 0.25) })
-	self.MasteryHead = Kit.text(mast, { Name = "Head", Text = "MASTERY", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.1), Size = UDim2.fromScale(0.88, 0.15) })
-	self.MasteryLevel = Kit.text(mast, { Name = "Level", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.32), Size = UDim2.fromScale(0.4, 0.2) })
-	self.MasteryXp = Kit.text(mast, { Name = "Xp", Text = "", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.5, 0.35), Size = UDim2.fromScale(0.44, 0.14) })
-	local track = Kit.make("Frame", { Name = "Track", BackgroundColor3 = C.Ink, BorderSizePixel = 0, Position = UDim2.fromScale(0.06, 0.58), Size = UDim2.fromScale(0.88, 0.09) }, mast)
+	local mast = Kit.panel(stage, { Name = "Mastery", Position = UDim2.fromScale(0.035, 0.53), Size = UDim2.fromScale(0.315, 0.19) })
+	self.MasteryHead = Kit.text(mast, { Name = "Head", Text = "MASTERY", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.13), Size = UDim2.fromScale(0.6, 0.15) })
+	self.MasteryLevel = Kit.text(mast, { Name = "Level", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.66, 0.11), Size = UDim2.fromScale(0.28, 0.19) })
+	self.MasteryXp = Kit.text(mast, { Name = "Xp", Text = "", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromScale(0.44, 0.12) })
+	local track = Kit.make("Frame", { Name = "Track", BackgroundColor3 = C.Ink, BorderSizePixel = 0, Position = UDim2.fromScale(0.06, 0.57), Size = UDim2.fromScale(0.88, 0.08) }, mast)
 	self.MasteryFill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, BorderSizePixel = 0, Size = UDim2.fromScale(0, 1) }, track)
-	self.MasteryNext = Kit.text(mast, { Name = "Next", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.75), Size = UDim2.fromScale(0.88, 0.12) })
+	self.MasteryNext = Kit.text(mast, { Name = "Next", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.75), Size = UDim2.fromScale(0.88, 0.1) })
 
 	-- RIGHT: information panel
-	local info = Kit.panel(stage, { Name = "Info", Position = UDim2.fromScale(0.695, 0.15), Size = UDim2.fromScale(0.28, 0.7), ClipsDescendants = true })
-	local nameClip = Kit.make("Frame", { Name = "NameClip", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.06, 0.07), Size = UDim2.fromScale(0.88, 0.14) }, info)
+	local info = Kit.panel(stage, { Name = "Info", Position = UDim2.fromScale(0.7, 0.12), Size = UDim2.fromScale(0.27, 0.76), ClipsDescendants = true })
+	local nameClip = Kit.make("Frame", { Name = "NameClip", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.07, 0.05), Size = UDim2.fromScale(0.86, 0.09) }, info)
 	self.NameClip = nameClip
 	self.Name = Kit.text(nameClip, { Name = "FighterName", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1 / 0.88 * 0.88, 0, 1, 0) })
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, self.Name)
-	self.TitleText = Kit.text(info, { Name = "FighterTitle", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.215), Size = UDim2.fromScale(0.88, 0.05) })
-	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.06, 0.372), Size = UDim2.fromScale(0.88, 0.006) }, info)
+	self.TitleText = Kit.text(info, { Name = "FighterTitle", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, 0.155), Size = UDim2.fromScale(0.86, 0.035) })
+	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.07, 0.32), Size = UDim2.fromScale(0.86, 0.004) }, info)
 	-- STYLE and DIFFICULTY
-	Kit.text(info, { Name = "StyleKey", Text = "STYLE", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.285), Size = UDim2.fromScale(0.4, 0.035) })
-	self.Style = Kit.text(info, { Name = "FighterStyle", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.325), Size = UDim2.fromScale(0.5, 0.038) })
-	Kit.text(info, { Name = "DifficultyKey", Text = "DIFFICULTY", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.54, 0.285), Size = UDim2.fromScale(0.4, 0.035) })
-	self.Difficulty = Kit.text(info, { Name = "FighterDifficulty", Text = "", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.54, 0.325), Size = UDim2.fromScale(0.4, 0.038) })
+	Kit.text(info, { Name = "StyleKey", Text = "STYLE", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, 0.215), Size = UDim2.fromScale(0.4, 0.03) })
+	self.Style = Kit.text(info, { Name = "FighterStyle", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, 0.255), Size = UDim2.fromScale(0.5, 0.034) })
+	Kit.text(info, { Name = "DifficultyKey", Text = "DIFFICULTY", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.53, 0.215), Size = UDim2.fromScale(0.4, 0.03) })
+	self.Difficulty = Kit.text(info, { Name = "FighterDifficulty", Text = "", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.53, 0.255), Size = UDim2.fromScale(0.4, 0.034) })
 	-- STATS: five pips each (they are real: see DuelConfig.StatMul)
 	self.StatPips = {}
 	for i, stat in ipairs(DuelConfig.StatNames) do
-		local y = 0.385 + (i - 1) * 0.042
-		Kit.text(info, { Name = "Stat" .. stat, Text = stat:upper(), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, y), Size = UDim2.fromScale(0.36, 0.03) })
+		local y = 0.345 + (i - 1) * 0.045
+		Kit.text(info, { Name = "Stat" .. stat, Text = stat:upper(), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, y), Size = UDim2.fromScale(0.36, 0.027) })
 		local pips = {}
 		for k = 1, 5 do
 			pips[k] = Kit.make("Frame", { Name = "Pip" .. stat .. k, BackgroundColor3 = C.Ink, BorderSizePixel = 0, Position = UDim2.fromScale(0.46 + (k - 1) * 0.097, y + 0.004), Size = UDim2.fromScale(0.085, 0.024) }, info)
@@ -9571,16 +9572,16 @@ function CharacterSelect.Build(router, stage)
 		self.StatPips[stat] = pips
 	end
 	-- CHARACTER LORE
-	Kit.make("Frame", { Name = "Rule2", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.06, 0.56), Size = UDim2.fromScale(0.88, 0.006) }, info)
-	Kit.text(info, { Name = "LoreKey", Text = "CHARACTER LORE", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.575), Size = UDim2.fromScale(0.6, 0.035) })
-	self.Bio = Kit.text(info, { Name = "FighterBio", Text = "", TextColor3 = C.Paper, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromScale(0.06, 0.615), Size = UDim2.fromScale(0.88, 0.17) })
-	Kit.make("UITextSizeConstraint", { MaxTextSize = 15 }, self.Bio)
+	Kit.make("Frame", { Name = "Rule2", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.07, 0.53), Size = UDim2.fromScale(0.86, 0.004) }, info)
+	Kit.text(info, { Name = "LoreKey", Text = "CHARACTER LORE", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, 0.55), Size = UDim2.fromScale(0.6, 0.03) })
+	self.Bio = Kit.text(info, { Name = "FighterBio", Text = "", TextColor3 = C.Paper, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromScale(0.07, 0.595), Size = UDim2.fromScale(0.86, 0.18) })
+	Kit.make("UITextSizeConstraint", { MaxTextSize = 14 }, self.Bio)
 	self.InfoEdge = Kit.make("Frame", { Name = "AccentEdge", BackgroundColor3 = C.Red, BorderSizePixel = 0, Size = UDim2.fromScale(0.018, 1) }, info)
 	-- ABILITIES: two abilities and the ultimate, with the player's keys; the showcase previews each in turn
-	Kit.make("Frame", { Name = "Rule3", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.06, 0.795), Size = UDim2.fromScale(0.88, 0.006) }, info)
+	Kit.make("Frame", { Name = "Rule3", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.07, 0.79), Size = UDim2.fromScale(0.86, 0.004) }, info)
 	self.AbilityRows = {}
 	for i, act in ipairs({ "Ability1", "Ability2", "Ultimate" }) do
-		local y = 0.81 + (i - 1) * 0.06
+		local y = 0.805 + (i - 1) * 0.062
 		local row = Kit.make("TextButton", { Name = "Ability" .. i, Text = "", AutoButtonColor = false, BackgroundColor3 = C.Plum, BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromScale(0.04, y), Size = UDim2.fromScale(0.92, 0.054) }, info)
 		local key = Kit.make("Frame", { Name = "Key", BackgroundColor3 = C.Coal, Position = UDim2.fromScale(0.02, 0.1), Size = UDim2.fromScale(0.1, 0.8) }, row)
 		Kit.make("UIStroke", { Color = i == 3 and C.Gold or C.Paper, Thickness = 1 }, key)
@@ -9596,19 +9597,20 @@ function CharacterSelect.Build(router, stage)
 		end)
 	end
 	self.Info = info
+	self.RandomBtn, self.MasteryBox = rnd, mast
 
 	-- BOTTOM: buttons
 	local function btn(label, x, color, icon)
-		local b = Kit.make("TextButton", { Name = "Btn_" .. label:gsub("%W", ""), Text = "", AutoButtonColor = true, BackgroundColor3 = color, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, 0.93), Size = UDim2.fromScale(0.16, 0.075) }, stage)
+		local b = Kit.make("TextButton", { Name = "Btn_" .. label:gsub("%W", ""), Text = "", AutoButtonColor = true, BackgroundColor3 = color, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, 0.935), Size = UDim2.fromScale(0.145, 0.068) }, stage)
 		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
 		Kit.icon(b, icon, C.Paper, { Position = UDim2.fromScale(0.07, 0.22), Size = UDim2.fromScale(0.2, 0.56) })
 		Kit.text(b, { Text = label, Position = UDim2.fromScale(0.3, 0.25), Size = UDim2.fromScale(0.62, 0.5) })
 		return b
 	end
-	btn("BACK", 0.41, C.Coal, "Back").Activated:Connect(function()
+	btn("BACK", 0.448, C.Coal, "Back").Activated:Connect(function()
 		self:Back()
 	end)
-	btn("CONFIRM", 0.6, C.Red, "Fight").Activated:Connect(function()
+	btn("CONFIRM", 0.602, C.Red, "Fight").Activated:Connect(function()
 		self:Confirm()
 	end)
 
@@ -9641,6 +9643,9 @@ function CharacterSelect.Build(router, stage)
 			end
 		end
 		for _, o in ipairs(self.Floor) do
+			o.BackgroundColor3 = accent
+		end
+		for _, o in ipairs(self.Beam) do
 			o.BackgroundColor3 = accent
 		end
 		for _, o in ipairs(self.Corners) do
@@ -9712,8 +9717,8 @@ function CharacterSelect.Build(router, stage)
 				burst()
 			end
 			Kit.anim(0.2, function(t) -- name wipes in, panel lines nudge
-				self.NameClip.Size = UDim2.fromScale(0.88 * t, 0.14)
-				self.TitleText.Position = UDim2.fromScale(0.06 + 0.04 * (1 - t), 0.215)
+				self.NameClip.Size = UDim2.fromScale(0.86 * t, 0.09)
+				self.TitleText.Position = UDim2.fromScale(0.07 + 0.04 * (1 - t), 0.155)
 			end)
 		end
 	end
@@ -9870,6 +9875,7 @@ function CharacterSelect.Build(router, stage)
 			start = router.Opponent or (router.Chosen % #Roster + 1)
 		end
 		self:SetCursor(start, true)
+		self.Enter = true -- the entrance plays from the next frame
 	end
 
 	function self:OnKey(k)
@@ -9894,7 +9900,30 @@ function CharacterSelect.Build(router, stage)
 		end
 	end
 
+	-- ENTRANCE: the info panel slides in from the right, the random button and mastery from the left,
+	-- and the roster tiles pop up in a diagonal wave
+	local function ease(t)
+		t = math.clamp(t, 0, 1)
+		return 1 - (1 - t) ^ 3
+	end
 	function self:Step(now)
+		if self.Enter then
+			self.Enter = false
+			self.T0 = Kit.ReduceMotion and now - 10 or now
+		end
+		local e = now - (self.T0 or now - 10)
+		if e < 1 then
+			local ti = ease(e / 0.4)
+			self.Info.Position = UDim2.fromScale(0.7 + 0.32 * (1 - ti), 0.12)
+			local tl = ease((e - 0.08) / 0.4)
+			self.RandomBtn.Position = UDim2.fromScale(0.035 - 0.36 * (1 - tl), 0.45)
+			self.MasteryBox.Position = UDim2.fromScale(0.035 - 0.36 * (1 - ease((e - 0.14) / 0.4)), 0.53)
+			for i, t in ipairs(self.Tiles) do
+				local c, r = (i - 1) % COLS, math.floor((i - 1) / COLS)
+				local k = ease((e - (c + r) * 0.03) / 0.22)
+				t.Scale.Scale = (i == self.Cursor and 1.1 or 1) * (0.4 + 0.6 * k)
+			end
+		end
 		self.Aura:Step(now)
 		-- every few seconds the next ability is previewed
 		if not self.Locked and os.clock() - (self.PreviewAt or 0) > 2.6 then
@@ -19088,6 +19117,15 @@ end
 check(tot == 12 and DuelConfig.StatMul(5, "Power") > 1 and DuelConfig.StatMul(2, "Power") == 1, "stats are balanced (12 points) and real")
 check(ss.Grid.Tile2.UIScale.Scale > 1.05 and ss.Grid.Tile1.UIScale.Scale < 1.01, "the highlighted tile pops forward")
 check(ss.Header.Mode.Text == "CHOOSE YOUR MAIN", "header says what you are picking for")
+check(ss.Showcase.Backdrop.BackgroundTransparency == 1 and not ss.Showcase:FindFirstChild("CornerH1") and ss.Showcase.Backdrop.Spot:FindFirstChild("Beam7") ~= nil, "the showcase is an open stage with a stepped spotlight (no box, no brackets)")
+check(ss.Showcase.Backdrop.Spot.Beam7.BackgroundColor3 == DuelConfig.Roster[sel.Cursor].Accent, "the spotlight takes the fighter's colour")
+do
+	sel.Enter = true
+	E.__STEP(0.03)
+	local infoX = ss.Info.Position.X.Scale
+	E.__STEP(1.2)
+	check(infoX > 0.75 and math.abs(ss.Info.Position.X.Scale - 0.7) < 1e-3 and math.abs(ss.Random.Position.X.Scale - 0.035) < 1e-3, "entrance: the info panel and the left column slide in and settle")
+end
 sel:OnKey(E.Enum.KeyCode.Down)
 E.__STEP(0.05)
 check(sel.Cursor == 8, "down moves a row (6 columns)")
