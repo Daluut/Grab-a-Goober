@@ -188,6 +188,8 @@ local function buildGame()
 	CombatHud.Build(hud)
 	TrainingPanel.Build(hud)
 	TouchControls.Build(hud)
+	-- the keyboard line means nothing on a phone, and it would sit under the thumb buttons
+	CombatHud.Keys.Visible = not TouchControls.Root.Visible
 	Fx.Init(hud)
 	MatchScreens.Build(hud, Menu, net)
 	OnlineWait.Build(hud, Menu, net)

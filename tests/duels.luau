@@ -456,6 +456,27 @@ local topBar = hud:FindFirstChild("Top")
 check(topBar and topBar:FindFirstChild("Btn_PAUSE") and topBar:FindFirstChild("Portrait1") and topBar:FindFirstChild("Portrait2") and topBar:FindFirstChild("Clock"), "fight HUD: two portraits, the clock and a pause button")
 check(topBar.Portrait1.AnchorPoint.X == 0 and topBar.Portrait2.AnchorPoint.X == 1, "portraits on the far left and far right")
 check(hud:FindFirstChild("Touch") ~= nil and hud.Touch:FindFirstChild("Act") and hud.Touch.Act:FindFirstChild("Touch_Light"), "touch controls built (shown on touch screens)")
+do
+	local TC = env.require(cfolder.TouchControls)
+	local function boxes(layout, aspect)
+		local out = {}
+		for _, e in layout do
+			local h = e[5] / 2
+			local cy = e[4] / aspect -- centre in width units
+			table.insert(out, { e[1], e[3] - h, e[3] + h, cy - h, cy + h })
+			check(e[3] - h >= 0 and e[3] + h <= 1 and cy - h >= 0 and cy + h <= 1 / aspect + 1e-6, "touch button " .. e[1] .. " stays inside its cluster")
+		end
+		for i = 1, #out do
+			for j = i + 1, #out do
+				local a, b = out[i], out[j]
+				local hit = a[2] < b[3] and b[2] < a[3] and a[4] < b[5] and b[4] < a[5]
+				check(not hit, "touch buttons " .. a[1] .. " and " .. b[1] .. " do not overlap")
+			end
+		end
+	end
+	boxes(TC.MoveLayout, TC.MoveAspect)
+	boxes(TC.ActLayout, TC.ActAspect)
+end
 local main = gui.Main
 local function click(b)
 	b.Activated:Fire()

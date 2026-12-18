@@ -102,6 +102,8 @@ local function buildSide(top, slot)
 		end
 		s.Marks[i] = mk
 	end
+	-- a CPU opponent is always labelled CPU (a badge on its portrait)
+	s.CpuTag = Kit.text(port, { Name = "CpuTag", Text = "CPU", Visible = false, TextColor3 = C.Paper, BackgroundColor3 = C.Plum, BackgroundTransparency = 0, ZIndex = 7, AnchorPoint = Vector2.new(right and 0 or 1, 0), Position = UDim2.fromScale(right and 0.04 or 0.96, 0.04), Size = UDim2.fromScale(0.42, 0.16) })
 	s.StateTag = Kit.text(port, { Name = "State", Text = "", TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.9, 0.13), ZIndex = 6, TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	-- name plate under the bar area
 	local barX = 0.105
@@ -380,7 +382,8 @@ local function stepSide(s, m, now, dt, tnow)
 		setFighter(s, n)
 	end
 	local r = DuelConfig.Roster[n]
-	s.Name.Text = (r and r.Name or "?") .. (m:GetAttribute("Partner") and "  CPU" or "")
+	s.Name.Text = r and r.Name or "?"
+	s.CpuTag.Visible = m:GetAttribute("Partner") == true
 	s.Name.TextColor3 = r and r.Accent or C.Paper
 	local max = m:GetAttribute("MaxHealth") or CB.MaxHealth
 	local k = math.clamp((m:GetAttribute("Health") or max) / max, 0, 1)
