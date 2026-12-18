@@ -807,11 +807,36 @@ check(Input.Key("Light") == "K" and Input.Key("Heavy") == "H" and not sbox.Clash
 click(sbox.Btn_RESET)
 check(Input.Key("Light") == "J" and Input.Key("Heavy") == "K", "RESET DEFAULTS")
 settle()
+check(sbox.Title.Text == "SETTINGS" and sbox:FindFirstChild("HeadIcon") ~= nil, "SETTINGS uses the shared header")
+do
+	sbox.Tab_AUDIO.Activated:Fire()
+	E.__STEP(0.05)
+	local lit = 0
+	for _, seg in ipairs(sbox.Audio:GetChildren()) do
+		if seg.Name:match("^Level") and seg.BackgroundColor3 == DuelConfig.Ui.Cyan then
+			lit += 1
+		end
+	end
+	check(lit > 0, "volume rows show a level meter")
+	sbox.Tab_AUDIO.MouseLeave:Fire()
+	check(sbox.Tab_AUDIO.BackgroundColor3 == DuelConfig.Ui.Red, "leaving the active tab with the mouse keeps it lit")
+	sbox.Tab_CONTROLS.Activated:Fire()
+	E.__STEP(0.05)
+end
 click(sbox.Btn_BACK)
 settle()
 click(ms.Nav.Opt_Credits)
 settle()
 check(gui.Credits.Visible, "CREDITS opens")
+do
+	local cb = gui.Credits.Stage.Box
+	check(cb.Title.Text == "CREDITS" and cb:FindFirstChild("HeadIcon") ~= nil and cb:FindFirstChild("Rule") ~= nil, "CREDITS uses the shared header (icon, title, rule)")
+	check(#cb.Roster.Strip:GetChildren() == #DuelConfig.Roster * 2 and cb.Thanks.Text:find("THANK YOU", 1, true) ~= nil, "credits: every fighter's face on a looping strip, and a thank-you")
+	local x0 = cb.Roster.Strip.Position.X.Scale
+	E.__STEP(0.5)
+	check(cb.Roster.Strip.Position.X.Scale ~= x0 and cb.Line1.TextTransparency == 0, "the roster strip drifts; the lines have arrived")
+	check(cb:FindFirstChild("EnterScale") ~= nil and math.abs(cb.Position.Y.Scale - 0.5) < 1e-3, "panels rise into place and settle")
+end
 Menu.Screens.Credits:OnKey(E.Enum.KeyCode.Escape)
 settle()
 check(main.Visible, "Esc returns to the main menu")
@@ -3102,6 +3127,7 @@ do
 	local bbox = p1.PlayerGui.DuelMenu.Boards.Stage.Box
 	check(Menu.Current == "Boards" and BS.Data.Wins and bbox.List.Row1.Visible and bbox.List.Row1.Who.Text == "User9003" and bbox.List.Row1.Rank.Text == "#1", "LEADERBOARDS shows the top of the board")
 	check(bbox.Mine.Text:find("YOU: ", 1, true), "and your own number")
+	check(bbox.List.Row1.Chip.BackgroundColor3 == DuelConfig.Ui.Gold and bbox.Cols.Value.Text ~= "", "the top three get medal chips; the value column says what it counts")
 	click(bbox.Tab_Streak)
 	E.__STEP(0.5)
 	check(BS.Tab == "Streak" and BS.Data.Streak ~= nil and bbox.Empty.Visible == (#BS.Data.Streak.Rows == 0), "the streak board (an empty board says so)")

@@ -130,7 +130,7 @@ local function button(parent, name, text, props, color)
 		UISound.Play("Hover")
 	end)
 	b.MouseLeave:Connect(function()
-		b.BackgroundColor3 = base
+		b.BackgroundColor3 = b:GetAttribute("Base") or base
 	end)
 	return b
 end
@@ -139,11 +139,10 @@ function SettingsScreen.Build(router, stage, remote)
 	net = remote
 	local self = { Tab = "audio", Waiting = nil, Clash = nil }
 	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.84) })
-	Kit.text(box, { Name = "Title", Text = "SETTINGS", TextColor3 = C.Gold, Position = UDim2.fromScale(0.05, 0.035), Size = UDim2.fromScale(0.5, 0.06), TextXAlignment = Enum.TextXAlignment.Left })
-	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.05, 0.11), Size = UDim2.fromScale(0.9, 0.006) }, box)
+	Kit.header(box, { Title = "SETTINGS", Icon = "Gear", Aspect = (0.6 * 16) / (0.84 * 9) })
 	local tabs = {}
 	for i, t in ipairs({ { "audio", "AUDIO" }, { "access", "ACCESS" }, { "controls", "CONTROLS" } }) do
-		local b = button(box, "Tab_" .. t[2], t[2], { Position = UDim2.fromScale(0.4 + (i - 1) * 0.19, 0.03), Size = UDim2.fromScale(0.17, 0.065) })
+		local b = button(box, "Tab_" .. t[2], t[2], { Position = UDim2.fromScale(0.05 + (i - 1) * 0.305, 0.14), Size = UDim2.fromScale(0.29, 0.06) })
 		b.Activated:Connect(function()
 			UISound.Play("Select")
 			self:SetTab(t[1])
@@ -151,11 +150,21 @@ function SettingsScreen.Build(router, stage, remote)
 		tabs[t[1]] = b
 	end
 	-- AUDIO
-	local audio = Kit.make("Frame", { Name = "Audio", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.14), Size = UDim2.fromScale(0.9, 0.7) }, box)
+	local audio = Kit.make("Frame", { Name = "Audio", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.235), Size = UDim2.fromScale(0.9, 0.64) }, box)
 	local volButtons = {}
+	local function stripe(parent, i, y)
+		Kit.make("Frame", { Name = "Stripe" .. i, BackgroundColor3 = C.Ink, BackgroundTransparency = i % 2 == 1 and 0.55 or 0.8, Position = UDim2.fromScale(-0.01, y - 0.01), Size = UDim2.fromScale(1.02, 0.115) }, parent)
+	end
+	local meters = {}
 	for i, v in ipairs(VOLUMES) do
-		Kit.text(audio, { Name = v[1] .. "Key", Text = v[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.04 + (i - 1) * 0.11), Size = UDim2.fromScale(0.5, 0.06) })
-		local b = button(audio, "Btn_" .. v[1], "", { Position = UDim2.fromScale(0.62, 0.02 + (i - 1) * 0.11), Size = UDim2.fromScale(0.3, 0.095) })
+		stripe(audio, i, 0.02 + (i - 1) * 0.125)
+		local m = {}
+		for k = 1, #LEVELS - 1 do
+			m[k] = Kit.make("Frame", { Name = "Level" .. k, BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.43 + (k - 1) * 0.055, 0.06 + (i - 1) * 0.125 - k * 0.008), Size = UDim2.fromScale(0.04, 0.035 + k * 0.016) }, audio)
+		end
+		meters[v[1]] = m
+		Kit.text(audio, { Name = v[1] .. "Key", Text = v[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + (i - 1) * 0.125), Size = UDim2.fromScale(0.4, 0.05) })
+		local b = button(audio, "Btn_" .. v[1], "", { Position = UDim2.fromScale(0.66, 0.02 + (i - 1) * 0.125), Size = UDim2.fromScale(0.32, 0.085) })
 		b.Activated:Connect(function()
 			local nxt = LEVELS[nearest(volumeOf(v[1])) % #LEVELS + 1][2]
 			setVolume(v[1], nxt)
@@ -166,8 +175,9 @@ function SettingsScreen.Build(router, stage, remote)
 		volButtons[v[1]] = b
 	end
 	-- SCREEN SHAKE: on, or off for players who find it uncomfortable
-	Kit.text(audio, { Name = "ShakeKey", Text = "SCREEN SHAKE", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.04 + #VOLUMES * 0.11), Size = UDim2.fromScale(0.5, 0.06) })
-	local shakeB = button(audio, "Btn_Shake", "", { Position = UDim2.fromScale(0.62, 0.02 + #VOLUMES * 0.11), Size = UDim2.fromScale(0.3, 0.095) })
+	stripe(audio, #VOLUMES + 1, 0.02 + #VOLUMES * 0.125)
+	Kit.text(audio, { Name = "ShakeKey", Text = "SCREEN SHAKE", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + #VOLUMES * 0.125), Size = UDim2.fromScale(0.4, 0.05) })
+	local shakeB = button(audio, "Btn_Shake", "", { Position = UDim2.fromScale(0.66, 0.02 + #VOLUMES * 0.125), Size = UDim2.fromScale(0.32, 0.085) })
 	shakeB.Activated:Connect(function()
 		Kit.ReduceMotion = not Kit.ReduceMotion
 		UISound.Play("Select")
@@ -176,9 +186,10 @@ function SettingsScreen.Build(router, stage, remote)
 	end)
 	volButtons.Shake = shakeB
 	-- the opening cinematic, again
-	local ry = 0.02 + (#VOLUMES + 1) * 0.11
-	Kit.text(audio, { Name = "IntroKey", Text = "OPENING", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, ry + 0.02), Size = UDim2.fromScale(0.5, 0.06) })
-	button(audio, "Btn_Intro", "WATCH", { Position = UDim2.fromScale(0.62, ry), Size = UDim2.fromScale(0.3, 0.095) }).Activated:Connect(function()
+	local ry = 0.02 + (#VOLUMES + 1) * 0.125
+	stripe(audio, #VOLUMES + 2, ry)
+	Kit.text(audio, { Name = "IntroKey", Text = "OPENING", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, ry + 0.015), Size = UDim2.fromScale(0.4, 0.05) })
+	button(audio, "Btn_Intro", "WATCH", { Position = UDim2.fromScale(0.66, ry), Size = UDim2.fromScale(0.32, 0.085) }, C.Plum).Activated:Connect(function()
 		local pg = Players.LocalPlayer and Players.LocalPlayer:FindFirstChild("PlayerGui")
 		if pg and IntroScene.Replay(pg) then
 			UISound.Play("Confirm")
@@ -198,14 +209,15 @@ function SettingsScreen.Build(router, stage, remote)
 		end
 	end
 	if #missing > 0 or sfxMissing > 0 then
-		Kit.text(audio, { Name = "AudioNote", Text = "NOT UPLOADED YET: " .. (#missing > 0 and (#missing .. " MUSIC TRACKS") or "") .. (#missing > 0 and sfxMissing > 0 and ", " or "") .. (sfxMissing > 0 and (sfxMissing .. " SOUNDS") or "") .. ". THEY STAY SILENT UNTIL THEIR IDS ARE IN DUELCONFIG.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.7), Size = UDim2.fromScale(0.95, 0.12) })
+		Kit.text(audio, { Name = "AudioNote", Text = "NOT UPLOADED YET: " .. (#missing > 0 and (#missing .. " MUSIC TRACKS") or "") .. (#missing > 0 and sfxMissing > 0 and ", " or "") .. (sfxMissing > 0 and (sfxMissing .. " SOUNDS") or "") .. ". THEY STAY SILENT UNTIL THEIR IDS ARE IN DUELCONFIG.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.79), Size = UDim2.fromScale(0.97, 0.1) })
 	end
 	-- ACCESS
-	local access = Kit.make("Frame", { Name = "Access", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.14), Size = UDim2.fromScale(0.9, 0.7) }, box)
+	local access = Kit.make("Frame", { Name = "Access", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.235), Size = UDim2.fromScale(0.9, 0.64) }, box)
 	local accessButtons = {}
 	for i, a in ipairs(ACCESS) do
-		Kit.text(access, { Name = a[1] .. "Key", Text = a[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.04 + (i - 1) * 0.11), Size = UDim2.fromScale(0.5, 0.06) })
-		local b = button(access, "Btn_" .. a[1], "", { Position = UDim2.fromScale(0.55, 0.02 + (i - 1) * 0.11), Size = UDim2.fromScale(0.4, 0.095) })
+		stripe(access, i, 0.02 + (i - 1) * 0.125)
+		Kit.text(access, { Name = a[1] .. "Key", Text = a[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + (i - 1) * 0.125), Size = UDim2.fromScale(0.5, 0.05) })
+		local b = button(access, "Btn_" .. a[1], "", { Position = UDim2.fromScale(0.66, 0.02 + (i - 1) * 0.125), Size = UDim2.fromScale(0.32, 0.085) })
 		b.Activated:Connect(function()
 			a[6](not a[5]())
 			UISound.Play("Select")
@@ -214,16 +226,17 @@ function SettingsScreen.Build(router, stage, remote)
 		end)
 		accessButtons[a[1]] = b
 	end
-	Kit.text(access, { Name = "OneHandedKey", Text = "ONE-HANDED KEYS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.04 + #ACCESS * 0.11), Size = UDim2.fromScale(0.5, 0.06) })
-	button(access, "Btn_OneHanded", "USE", { Position = UDim2.fromScale(0.55, 0.02 + #ACCESS * 0.11), Size = UDim2.fromScale(0.4, 0.095) }).Activated:Connect(function()
+	stripe(access, #ACCESS + 1, 0.02 + #ACCESS * 0.125)
+	Kit.text(access, { Name = "OneHandedKey", Text = "ONE-HANDED KEYS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + #ACCESS * 0.125), Size = UDim2.fromScale(0.5, 0.05) })
+	button(access, "Btn_OneHanded", "USE", { Position = UDim2.fromScale(0.66, 0.02 + #ACCESS * 0.125), Size = UDim2.fromScale(0.32, 0.085) }, C.Plum).Activated:Connect(function()
 		Input.LoadBinds({ Keys = CTRL.OneHanded, Pad = Input.Binds().Pad })
 		UISound.Play("Confirm")
 		refresh()
 		save()
 	end)
-	Kit.text(access, { Name = "OneHandedNote", Text = "MOVE A D   JUMP W   LIGHT F   HEAVY R   BLOCK LSHIFT   DASH SPACE   SKILLS 1 2   ULT 3. RESET DEFAULTS IN CONTROLS PUTS THE OLD KEYS BACK.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.15 + #ACCESS * 0.11), Size = UDim2.fromScale(0.95, 0.12) })
+	Kit.text(access, { Name = "OneHandedNote", Text = "MOVE A D   JUMP W   LIGHT F   HEAVY R   BLOCK LSHIFT   DASH SPACE   SKILLS 1 2   ULT 3. RESET DEFAULTS IN CONTROLS PUTS THE OLD KEYS BACK.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.14 + #ACCESS * 0.125), Size = UDim2.fromScale(0.97, 0.12) })
 	-- CONTROLS
-	local controls = Kit.make("Frame", { Name = "Controls", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.13), Size = UDim2.fromScale(0.9, 0.72) }, box)
+	local controls = Kit.make("Frame", { Name = "Controls", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.225), Size = UDim2.fromScale(0.9, 0.62) }, box)
 	Kit.text(controls, { Name = "HeadAction", Text = "ACTION", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.3, 0.035) })
 	Kit.text(controls, { Name = "HeadKey", Text = "KEYBOARD", TextColor3 = C.Dim, Position = UDim2.fromScale(0.46, 0), Size = UDim2.fromScale(0.24, 0.035) })
 	Kit.text(controls, { Name = "HeadPad", Text = "GAMEPAD", TextColor3 = C.Dim, Position = UDim2.fromScale(0.74, 0), Size = UDim2.fromScale(0.24, 0.035) })
@@ -260,11 +273,16 @@ function SettingsScreen.Build(router, stage, remote)
 
 	refresh = function()
 		for _, v in ipairs(VOLUMES) do
-			volButtons[v[1]].Label.Text = LEVELS[nearest(volumeOf(v[1]))][1]
+			local lv = nearest(volumeOf(v[1]))
+			volButtons[v[1]].Label.Text = LEVELS[lv][1]
+			for k, seg in ipairs(meters[v[1]]) do
+				seg.BackgroundColor3 = k < lv and C.Cyan or C.Ink
+			end
 		end
 		volButtons.Shake.Label.Text = Kit.ReduceMotion and "OFF" or "ON"
 		for _, a in ipairs(ACCESS) do
 			accessButtons[a[1]].Label.Text = a[5]() and a[4] or a[3]
+			accessButtons[a[1]].Label.TextColor3 = a[5]() and C.Gold or C.Paper
 		end
 		for a, r in pairs(rows) do
 			r.Key.Label.Text = self.Waiting == a and "PRESS A KEY" or Input.Label(a)
@@ -291,6 +309,7 @@ function SettingsScreen.Build(router, stage, remote)
 		self.Hint.Text = t == "controls" and "CLICK A KEY TO CHANGE IT" or ""
 		for name, b in pairs(tabs) do
 			b.BackgroundColor3 = name == t and C.Red or C.Navy
+			b:SetAttribute("Base", b.BackgroundColor3)
 		end
 		refresh()
 	end

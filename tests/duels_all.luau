@@ -9148,6 +9148,7 @@ local UISound = require(script.Parent:WaitForChild("UISound"))
 local BoardScreen = { Tab = DuelConfig.Online.Boards[1].Id, Data = {} }
 local C = Kit.C
 local ROWS = 12
+local MEDALS = { C.Gold, Color3.fromRGB(196, 204, 220), Color3.fromRGB(205, 127, 70) } -- first, second, third
 local ui = {}
 local router, net
 
@@ -9169,7 +9170,15 @@ local function refresh()
 			row.Value.Text = tostring(e.Value)
 			local you = me and e.UserId == me.UserId
 			row.Who.TextColor3 = you and C.Gold or C.Paper
-			row.Rank.TextColor3 = e.Rank <= 3 and C.Gold or C.Dim
+			row.You.Visible = you == true
+			local medal = MEDALS[e.Rank]
+			row.Chip.BackgroundColor3 = medal or C.Coal
+			row.Rank.TextColor3 = medal and C.Ink or C.Dim
+		end
+	end
+	for _, b in ipairs(DuelConfig.Online.Boards) do
+		if b.Id == BoardScreen.Tab then
+			ui.ValueHead.Text = b.Name
 		end
 	end
 	ui.Empty.Visible = not (t and t.Rows and #t.Rows > 0)
@@ -9195,11 +9204,10 @@ end
 function BoardScreen.Build(r, stage, remote)
 	router, net = r, remote
 	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.86) })
-	Kit.text(box, { Name = "Head", Text = "LEADERBOARDS", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.03), Size = UDim2.fromScale(0.5, 0.06) })
-	Kit.text(box, { Name = "Note", Text = "ONLINE DUELS AGAINST PLAYERS ONLY", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.095), Size = UDim2.fromScale(0.6, 0.03) })
+	Kit.header(box, { Title = "LEADERBOARDS", Icon = "Trophy", Sub = "ONLINE DUELS AGAINST PLAYERS ONLY", Aspect = (0.5 * 16) / (0.86 * 9) })
 	ui.Tabs = {}
 	for i, b in ipairs(DuelConfig.Online.Boards) do
-		local t = Kit.make("TextButton", { Name = "Tab_" .. b.Id, Text = "", AutoButtonColor = true, BackgroundColor3 = C.Navy, Position = UDim2.fromScale(0.05 + (i - 1) * 0.46, 0.14), Size = UDim2.fromScale(0.44, 0.06) }, box)
+		local t = Kit.make("TextButton", { Name = "Tab_" .. b.Id, Text = "", AutoButtonColor = true, BackgroundColor3 = C.Navy, Position = UDim2.fromScale(0.05 + (i - 1) * 0.46, 0.175), Size = UDim2.fromScale(0.44, 0.055) }, box)
 		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, t)
 		Kit.text(t, { Name = "Label", Text = b.Name, Position = UDim2.fromScale(0.06, 0.2), Size = UDim2.fromScale(0.88, 0.6) })
 		t.Activated:Connect(function()
@@ -9208,18 +9216,26 @@ function BoardScreen.Build(r, stage, remote)
 		end)
 		ui.Tabs[b.Id] = t
 	end
-	local list = Kit.make("Frame", { Name = "List", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.23), Size = UDim2.fromScale(0.9, 0.58) }, box)
+	local cols = Kit.make("Frame", { Name = "Cols", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.25), Size = UDim2.fromScale(0.9, 0.03) }, box)
+	Kit.text(cols, { Name = "Rank", Text = "RANK", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.02, 0), Size = UDim2.fromScale(0.14, 1) })
+	Kit.text(cols, { Name = "Who", Text = "PLAYER", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.19, 0), Size = UDim2.fromScale(0.4, 1) })
+	ui.ValueHead = Kit.text(cols, { Name = "Value", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.6, 0), Size = UDim2.fromScale(0.38, 1) })
+	local list = Kit.make("Frame", { Name = "List", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.29), Size = UDim2.fromScale(0.9, 0.54) }, box)
 	ui.Rows = {}
 	for i = 1, ROWS do
-		local row = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = C.Coal, BackgroundTransparency = i % 2 == 0 and 0.6 or 0.25, Position = UDim2.fromScale(0, (i - 1) / ROWS), Size = UDim2.fromScale(1, 1 / ROWS), Visible = false }, list)
-		Kit.text(row, { Name = "Rank", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.02, 0.15), Size = UDim2.fromScale(0.12, 0.7) })
-		Kit.text(row, { Name = "Who", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.16, 0.15), Size = UDim2.fromScale(0.6, 0.7) })
-		Kit.text(row, { Name = "Value", Text = "", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.78, 0.15), Size = UDim2.fromScale(0.2, 0.7) })
+		local row = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = C.Ink, BackgroundTransparency = i % 2 == 0 and 0.75 or 0.45, Position = UDim2.fromScale(0, (i - 1) / ROWS), Size = UDim2.fromScale(1, 0.92 / ROWS), Visible = false }, list)
+		Kit.make("Frame", { Name = "Chip", BackgroundColor3 = C.Coal, Position = UDim2.fromScale(0.01, 0.1), Size = UDim2.fromScale(0.14, 0.8) }, row)
+		Kit.text(row, { Name = "Rank", Text = "", Position = UDim2.fromScale(0.02, 0.2), Size = UDim2.fromScale(0.12, 0.6) })
+		Kit.make("Frame", { Name = "You", BackgroundColor3 = C.Gold, Visible = false, Size = UDim2.fromScale(0.008, 1) }, row)
+		Kit.text(row, { Name = "Who", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.19, 0.2), Size = UDim2.fromScale(0.55, 0.6) })
+		Kit.text(row, { Name = "Value", Text = "", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.78, 0.2), Size = UDim2.fromScale(0.2, 0.6) })
 		ui.Rows[i] = row
 	end
 	ui.Empty = Kit.text(box, { Name = "Empty", Text = "", TextColor3 = C.Dim, TextWrapped = true, Position = UDim2.fromScale(0.1, 0.4), Size = UDim2.fromScale(0.8, 0.1) })
-	ui.Mine = Kit.text(box, { Name = "Mine", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.84), Size = UDim2.fromScale(0.5, 0.05) })
-	local back = Kit.make("TextButton", { Name = "Btn_BACK", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.95, 0.97), Size = UDim2.fromScale(0.24, 0.06) }, box)
+	local mine = Kit.make("Frame", { Name = "MineBar", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.3, Position = UDim2.fromScale(0.05, 0.85), Size = UDim2.fromScale(0.62, 0.065) }, box)
+	Kit.make("Frame", { Name = "Edge", BackgroundColor3 = C.Gold, Size = UDim2.fromScale(0.012, 1) }, mine)
+	ui.Mine = Kit.text(box, { Name = "Mine", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.08, 0.865), Size = UDim2.fromScale(0.55, 0.035) })
+	local back = Kit.make("TextButton", { Name = "Btn_BACK", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.95, 0.915), Size = UDim2.fromScale(0.24, 0.065) }, box)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, back)
 	Kit.text(back, { Name = "Label", Text = "BACK", Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
 	back.Activated:Connect(function()
@@ -14332,8 +14348,9 @@ end
 
 local function buildCredits()
 	local f, st = screen("Credits", 0.4)
-	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.6) })
-	Kit.text(box, { Name = "Title", Text = "CREDITS", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0.06), Size = UDim2.fromScale(0.8, 0.1) })
+	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.46, 0.8) })
+	local aspect = (0.46 * 16) / (0.8 * 9)
+	Kit.header(box, { Title = "CREDITS", Icon = "Credits", Aspect = aspect })
 	local lines = {
 		{ "GAME AND FIGHTER ART", C.Cyan },
 		{ "fretflamingkai", C.Paper },
@@ -14341,18 +14358,59 @@ local function buildCredits()
 		{ "fretflamingkai with Claude", C.Paper },
 		{ "MADE IN ROBLOX STUDIO", C.Dim },
 	}
+	local shown = {}
+	local y = 0.16
 	for i, l in ipairs(lines) do
-		Kit.text(box, { Name = "Line" .. i, Text = l[1], TextColor3 = l[2], Position = UDim2.fromScale(0.08, 0.22 + (i - 1) * 0.11), Size = UDim2.fromScale(0.84, 0.06) })
+		local head = l[2] ~= C.Paper
+		local t = Kit.text(box, { Name = "Line" .. i, Text = l[1], TextColor3 = l[2], Position = UDim2.fromScale(0.08, y), Size = UDim2.fromScale(0.84, head and 0.035 or 0.05) })
+		table.insert(shown, { T = t, X = 0.08 })
+		y += head and 0.05 or 0.085
 	end
-	plainButton(box, "BACK", UDim2.fromScale(0.5, 0.86), UDim2.fromScale(0.36, 0.12)).Activated:Connect(function()
+	-- THE ROSTER: every fighter's face drifting past, on a loop
+	Kit.text(box, { Name = "RosterKey", Text = "THE ROSTER", TextColor3 = C.Dim, Position = UDim2.fromScale(0.08, 0.565), Size = UDim2.fromScale(0.84, 0.03) })
+	local clip = Kit.make("Frame", { Name = "Roster", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.4, ClipsDescendants = true, Position = UDim2.fromScale(0.05, 0.61), Size = UDim2.fromScale(0.9, 0.14) }, box)
+	local n = #DuelConfig.Roster
+	local fw = 0.14 / (0.9 * aspect) -- a square face, as a share of the strip's width
+	local step = fw * 1.18
+	local strip = Kit.make("Frame", { Name = "Strip", BackgroundTransparency = 1, Size = UDim2.fromScale(step * n * 2, 1) }, clip)
+	for k = 1, n * 2 do
+		local id = (k - 1) % n + 1
+		local cell = Kit.make("Frame", { Name = "Cell" .. k, BackgroundColor3 = DuelConfig.Roster[id].Accent, BackgroundTransparency = 0.7, Position = UDim2.fromScale((k - 1) / (n * 2), 0.08), Size = UDim2.fromScale(fw / (step * n * 2), 0.84) }, strip)
+		local face = FighterArt.Sprite(cell, id, { Name = "Face", Size = UDim2.fromScale(1, 1) }, "face", false)
+		face.Still = true
+	end
+	local thanks = Kit.text(box, { Name = "Thanks", Text = "THANK YOU FOR PLAYING!", TextColor3 = C.Gold, Position = UDim2.fromScale(0.08, 0.78), Size = UDim2.fromScale(0.84, 0.04) })
+	table.insert(shown, { T = thanks, X = 0.08 })
+	plainButton(box, "BACK", UDim2.fromScale(0.5, 0.9), UDim2.fromScale(0.34, 0.075)).Activated:Connect(function()
 		UISound.Play("Back")
 		Menu.Go("Main")
 	end)
-	return f, { OnKey = function(_, k)
-		if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
-			Menu.Go("Main")
-		end
-	end }
+	local loop = step * n -- one full roster, in strip-widths of the clip
+	return f, {
+		OnShow = function(self)
+			self.Enter = true
+		end,
+		Step = function(self, now)
+			if self.Enter then
+				self.Enter = false
+				self.T0 = Kit.ReduceMotion and now - 10 or now
+			end
+			local e = now - (self.T0 or now - 10)
+			for i, l in ipairs(shown) do -- the lines arrive one after another
+				local k = math.clamp((e - 0.1 - i * 0.07) / 0.25, 0, 1)
+				k = 1 - (1 - k) ^ 3
+				l.T.TextTransparency = 1 - k
+				l.T.Position = UDim2.fromScale(l.X + 0.04 * (1 - k), l.T.Position.Y.Scale)
+			end
+			local x = -((now * 0.04) % loop)
+			strip.Position = UDim2.fromScale(math.floor(x * 400) / 400, 0) -- in pixel-ish steps
+		end,
+		OnKey = function(_, k)
+			if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+				Menu.Go("Main")
+			end
+		end,
+	}
 end
 
 local waitLine
@@ -14511,6 +14569,11 @@ local function swap(name, arg)
 	local s = Menu.Screens[name]
 	if s and s.OnShow then
 		s:OnShow(arg)
+	end
+	local st = s and s.Frame and s.Frame:FindFirstChild("Stage")
+	local box = st and st:FindFirstChild("Box")
+	if box then
+		Kit.enter(box)
 	end
 end
 
@@ -16064,7 +16127,7 @@ local function button(parent, name, text, props, color)
 		UISound.Play("Hover")
 	end)
 	b.MouseLeave:Connect(function()
-		b.BackgroundColor3 = base
+		b.BackgroundColor3 = b:GetAttribute("Base") or base
 	end)
 	return b
 end
@@ -16073,11 +16136,10 @@ function SettingsScreen.Build(router, stage, remote)
 	net = remote
 	local self = { Tab = "audio", Waiting = nil, Clash = nil }
 	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.84) })
-	Kit.text(box, { Name = "Title", Text = "SETTINGS", TextColor3 = C.Gold, Position = UDim2.fromScale(0.05, 0.035), Size = UDim2.fromScale(0.5, 0.06), TextXAlignment = Enum.TextXAlignment.Left })
-	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.05, 0.11), Size = UDim2.fromScale(0.9, 0.006) }, box)
+	Kit.header(box, { Title = "SETTINGS", Icon = "Gear", Aspect = (0.6 * 16) / (0.84 * 9) })
 	local tabs = {}
 	for i, t in ipairs({ { "audio", "AUDIO" }, { "access", "ACCESS" }, { "controls", "CONTROLS" } }) do
-		local b = button(box, "Tab_" .. t[2], t[2], { Position = UDim2.fromScale(0.4 + (i - 1) * 0.19, 0.03), Size = UDim2.fromScale(0.17, 0.065) })
+		local b = button(box, "Tab_" .. t[2], t[2], { Position = UDim2.fromScale(0.05 + (i - 1) * 0.305, 0.14), Size = UDim2.fromScale(0.29, 0.06) })
 		b.Activated:Connect(function()
 			UISound.Play("Select")
 			self:SetTab(t[1])
@@ -16085,11 +16147,21 @@ function SettingsScreen.Build(router, stage, remote)
 		tabs[t[1]] = b
 	end
 	-- AUDIO
-	local audio = Kit.make("Frame", { Name = "Audio", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.14), Size = UDim2.fromScale(0.9, 0.7) }, box)
+	local audio = Kit.make("Frame", { Name = "Audio", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.235), Size = UDim2.fromScale(0.9, 0.64) }, box)
 	local volButtons = {}
+	local function stripe(parent, i, y)
+		Kit.make("Frame", { Name = "Stripe" .. i, BackgroundColor3 = C.Ink, BackgroundTransparency = i % 2 == 1 and 0.55 or 0.8, Position = UDim2.fromScale(-0.01, y - 0.01), Size = UDim2.fromScale(1.02, 0.115) }, parent)
+	end
+	local meters = {}
 	for i, v in ipairs(VOLUMES) do
-		Kit.text(audio, { Name = v[1] .. "Key", Text = v[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.04 + (i - 1) * 0.11), Size = UDim2.fromScale(0.5, 0.06) })
-		local b = button(audio, "Btn_" .. v[1], "", { Position = UDim2.fromScale(0.62, 0.02 + (i - 1) * 0.11), Size = UDim2.fromScale(0.3, 0.095) })
+		stripe(audio, i, 0.02 + (i - 1) * 0.125)
+		local m = {}
+		for k = 1, #LEVELS - 1 do
+			m[k] = Kit.make("Frame", { Name = "Level" .. k, BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.43 + (k - 1) * 0.055, 0.06 + (i - 1) * 0.125 - k * 0.008), Size = UDim2.fromScale(0.04, 0.035 + k * 0.016) }, audio)
+		end
+		meters[v[1]] = m
+		Kit.text(audio, { Name = v[1] .. "Key", Text = v[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + (i - 1) * 0.125), Size = UDim2.fromScale(0.4, 0.05) })
+		local b = button(audio, "Btn_" .. v[1], "", { Position = UDim2.fromScale(0.66, 0.02 + (i - 1) * 0.125), Size = UDim2.fromScale(0.32, 0.085) })
 		b.Activated:Connect(function()
 			local nxt = LEVELS[nearest(volumeOf(v[1])) % #LEVELS + 1][2]
 			setVolume(v[1], nxt)
@@ -16100,8 +16172,9 @@ function SettingsScreen.Build(router, stage, remote)
 		volButtons[v[1]] = b
 	end
 	-- SCREEN SHAKE: on, or off for players who find it uncomfortable
-	Kit.text(audio, { Name = "ShakeKey", Text = "SCREEN SHAKE", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.04 + #VOLUMES * 0.11), Size = UDim2.fromScale(0.5, 0.06) })
-	local shakeB = button(audio, "Btn_Shake", "", { Position = UDim2.fromScale(0.62, 0.02 + #VOLUMES * 0.11), Size = UDim2.fromScale(0.3, 0.095) })
+	stripe(audio, #VOLUMES + 1, 0.02 + #VOLUMES * 0.125)
+	Kit.text(audio, { Name = "ShakeKey", Text = "SCREEN SHAKE", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + #VOLUMES * 0.125), Size = UDim2.fromScale(0.4, 0.05) })
+	local shakeB = button(audio, "Btn_Shake", "", { Position = UDim2.fromScale(0.66, 0.02 + #VOLUMES * 0.125), Size = UDim2.fromScale(0.32, 0.085) })
 	shakeB.Activated:Connect(function()
 		Kit.ReduceMotion = not Kit.ReduceMotion
 		UISound.Play("Select")
@@ -16110,9 +16183,10 @@ function SettingsScreen.Build(router, stage, remote)
 	end)
 	volButtons.Shake = shakeB
 	-- the opening cinematic, again
-	local ry = 0.02 + (#VOLUMES + 1) * 0.11
-	Kit.text(audio, { Name = "IntroKey", Text = "OPENING", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, ry + 0.02), Size = UDim2.fromScale(0.5, 0.06) })
-	button(audio, "Btn_Intro", "WATCH", { Position = UDim2.fromScale(0.62, ry), Size = UDim2.fromScale(0.3, 0.095) }).Activated:Connect(function()
+	local ry = 0.02 + (#VOLUMES + 1) * 0.125
+	stripe(audio, #VOLUMES + 2, ry)
+	Kit.text(audio, { Name = "IntroKey", Text = "OPENING", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, ry + 0.015), Size = UDim2.fromScale(0.4, 0.05) })
+	button(audio, "Btn_Intro", "WATCH", { Position = UDim2.fromScale(0.66, ry), Size = UDim2.fromScale(0.32, 0.085) }, C.Plum).Activated:Connect(function()
 		local pg = Players.LocalPlayer and Players.LocalPlayer:FindFirstChild("PlayerGui")
 		if pg and IntroScene.Replay(pg) then
 			UISound.Play("Confirm")
@@ -16132,14 +16206,15 @@ function SettingsScreen.Build(router, stage, remote)
 		end
 	end
 	if #missing > 0 or sfxMissing > 0 then
-		Kit.text(audio, { Name = "AudioNote", Text = "NOT UPLOADED YET: " .. (#missing > 0 and (#missing .. " MUSIC TRACKS") or "") .. (#missing > 0 and sfxMissing > 0 and ", " or "") .. (sfxMissing > 0 and (sfxMissing .. " SOUNDS") or "") .. ". THEY STAY SILENT UNTIL THEIR IDS ARE IN DUELCONFIG.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.7), Size = UDim2.fromScale(0.95, 0.12) })
+		Kit.text(audio, { Name = "AudioNote", Text = "NOT UPLOADED YET: " .. (#missing > 0 and (#missing .. " MUSIC TRACKS") or "") .. (#missing > 0 and sfxMissing > 0 and ", " or "") .. (sfxMissing > 0 and (sfxMissing .. " SOUNDS") or "") .. ". THEY STAY SILENT UNTIL THEIR IDS ARE IN DUELCONFIG.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.79), Size = UDim2.fromScale(0.97, 0.1) })
 	end
 	-- ACCESS
-	local access = Kit.make("Frame", { Name = "Access", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.14), Size = UDim2.fromScale(0.9, 0.7) }, box)
+	local access = Kit.make("Frame", { Name = "Access", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.235), Size = UDim2.fromScale(0.9, 0.64) }, box)
 	local accessButtons = {}
 	for i, a in ipairs(ACCESS) do
-		Kit.text(access, { Name = a[1] .. "Key", Text = a[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.04 + (i - 1) * 0.11), Size = UDim2.fromScale(0.5, 0.06) })
-		local b = button(access, "Btn_" .. a[1], "", { Position = UDim2.fromScale(0.55, 0.02 + (i - 1) * 0.11), Size = UDim2.fromScale(0.4, 0.095) })
+		stripe(access, i, 0.02 + (i - 1) * 0.125)
+		Kit.text(access, { Name = a[1] .. "Key", Text = a[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + (i - 1) * 0.125), Size = UDim2.fromScale(0.5, 0.05) })
+		local b = button(access, "Btn_" .. a[1], "", { Position = UDim2.fromScale(0.66, 0.02 + (i - 1) * 0.125), Size = UDim2.fromScale(0.32, 0.085) })
 		b.Activated:Connect(function()
 			a[6](not a[5]())
 			UISound.Play("Select")
@@ -16148,16 +16223,17 @@ function SettingsScreen.Build(router, stage, remote)
 		end)
 		accessButtons[a[1]] = b
 	end
-	Kit.text(access, { Name = "OneHandedKey", Text = "ONE-HANDED KEYS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.04 + #ACCESS * 0.11), Size = UDim2.fromScale(0.5, 0.06) })
-	button(access, "Btn_OneHanded", "USE", { Position = UDim2.fromScale(0.55, 0.02 + #ACCESS * 0.11), Size = UDim2.fromScale(0.4, 0.095) }).Activated:Connect(function()
+	stripe(access, #ACCESS + 1, 0.02 + #ACCESS * 0.125)
+	Kit.text(access, { Name = "OneHandedKey", Text = "ONE-HANDED KEYS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + #ACCESS * 0.125), Size = UDim2.fromScale(0.5, 0.05) })
+	button(access, "Btn_OneHanded", "USE", { Position = UDim2.fromScale(0.66, 0.02 + #ACCESS * 0.125), Size = UDim2.fromScale(0.32, 0.085) }, C.Plum).Activated:Connect(function()
 		Input.LoadBinds({ Keys = CTRL.OneHanded, Pad = Input.Binds().Pad })
 		UISound.Play("Confirm")
 		refresh()
 		save()
 	end)
-	Kit.text(access, { Name = "OneHandedNote", Text = "MOVE A D   JUMP W   LIGHT F   HEAVY R   BLOCK LSHIFT   DASH SPACE   SKILLS 1 2   ULT 3. RESET DEFAULTS IN CONTROLS PUTS THE OLD KEYS BACK.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.15 + #ACCESS * 0.11), Size = UDim2.fromScale(0.95, 0.12) })
+	Kit.text(access, { Name = "OneHandedNote", Text = "MOVE A D   JUMP W   LIGHT F   HEAVY R   BLOCK LSHIFT   DASH SPACE   SKILLS 1 2   ULT 3. RESET DEFAULTS IN CONTROLS PUTS THE OLD KEYS BACK.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.14 + #ACCESS * 0.125), Size = UDim2.fromScale(0.97, 0.12) })
 	-- CONTROLS
-	local controls = Kit.make("Frame", { Name = "Controls", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.13), Size = UDim2.fromScale(0.9, 0.72) }, box)
+	local controls = Kit.make("Frame", { Name = "Controls", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.225), Size = UDim2.fromScale(0.9, 0.62) }, box)
 	Kit.text(controls, { Name = "HeadAction", Text = "ACTION", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.3, 0.035) })
 	Kit.text(controls, { Name = "HeadKey", Text = "KEYBOARD", TextColor3 = C.Dim, Position = UDim2.fromScale(0.46, 0), Size = UDim2.fromScale(0.24, 0.035) })
 	Kit.text(controls, { Name = "HeadPad", Text = "GAMEPAD", TextColor3 = C.Dim, Position = UDim2.fromScale(0.74, 0), Size = UDim2.fromScale(0.24, 0.035) })
@@ -16194,11 +16270,16 @@ function SettingsScreen.Build(router, stage, remote)
 
 	refresh = function()
 		for _, v in ipairs(VOLUMES) do
-			volButtons[v[1]].Label.Text = LEVELS[nearest(volumeOf(v[1]))][1]
+			local lv = nearest(volumeOf(v[1]))
+			volButtons[v[1]].Label.Text = LEVELS[lv][1]
+			for k, seg in ipairs(meters[v[1]]) do
+				seg.BackgroundColor3 = k < lv and C.Cyan or C.Ink
+			end
 		end
 		volButtons.Shake.Label.Text = Kit.ReduceMotion and "OFF" or "ON"
 		for _, a in ipairs(ACCESS) do
 			accessButtons[a[1]].Label.Text = a[5]() and a[4] or a[3]
+			accessButtons[a[1]].Label.TextColor3 = a[5]() and C.Gold or C.Paper
 		end
 		for a, r in pairs(rows) do
 			r.Key.Label.Text = self.Waiting == a and "PRESS A KEY" or Input.Label(a)
@@ -16225,6 +16306,7 @@ function SettingsScreen.Build(router, stage, remote)
 		self.Hint.Text = t == "controls" and "CLICK A KEY TO CHANGE IT" or ""
 		for name, b in pairs(tabs) do
 			b.BackgroundColor3 = name == t and C.Red or C.Navy
+			b:SetAttribute("Base", b.BackgroundColor3)
 		end
 		refresh()
 	end
@@ -17612,6 +17694,53 @@ function Kit.panel(parent, props)
 	Kit.make("UIStroke", { Name = "Edge", Color = C.Ink, Thickness = 2 }, f)
 	Kit.make("Frame", { Name = "Bevel", BackgroundColor3 = C.Plum, Size = UDim2.new(1, -4, 0, 2), Position = UDim2.fromOffset(2, 2) }, f)
 	return f
+end
+
+-- the one header every panel screen uses: a pixel icon, the title, an optional dim line under it and an
+-- accent rule that fades to the right. Aspect = the box's width / height in pixels (keeps the icon square).
+-- Kit.header(box, { Title = "SETTINGS", Icon = "Gear", Color = C.Gold, Sub = "...", Aspect = 1.27 }) -> parts
+function Kit.header(box, o)
+	local h = o.Height or 0.065
+	local w = h / (o.Aspect or 1)
+	local col = o.Color or C.Gold
+	local parts = {}
+	parts.Icon = Kit.icon(box, o.Icon or "Star", col, { Name = "HeadIcon", Position = UDim2.fromScale(0.05, 0.035), Size = UDim2.fromScale(w, h) })
+	parts.Title = Kit.text(box, { Name = "Title", Text = o.Title, TextColor3 = col, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05 + w + 0.02, 0.035 + h * 0.08), Size = UDim2.fromScale(0.6, h * 0.84) })
+	local ry = 0.035 + h + 0.02
+	if o.Sub then
+		parts.Sub = Kit.text(box, { Name = "Note", Text = o.Sub, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, ry), Size = UDim2.fromScale(0.8, 0.028) })
+		ry += 0.042
+	end
+	parts.Rule = Kit.make("Frame", { Name = "Rule", BackgroundColor3 = o.Rule or C.Red, Position = UDim2.fromScale(0.05, ry), Size = UDim2.fromScale(0.9, 0.005) }, box)
+	Kit.make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.6, 0.3), NumberSequenceKeypoint.new(1, 1) }) }, parts.Rule)
+	parts.Bottom = ry + 0.005
+	return parts
+end
+
+-- a panel's entrance: it rises a little into place and settles (every screen's Box, from Menu.Go)
+function Kit.enter(obj)
+	local home = obj:GetAttribute("HomeY")
+	if home == nil then
+		home = obj.Position.Y.Scale
+		obj:SetAttribute("HomeY", home)
+	end
+	local p = obj.Position
+	local sc = obj:FindFirstChild("EnterScale") or Kit.make("UIScale", { Name = "EnterScale", Scale = 1 }, obj)
+	if Kit.ReduceMotion then
+		obj.Position = UDim2.new(p.X.Scale, p.X.Offset, home, p.Y.Offset)
+		sc.Scale = 1
+		return
+	end
+	if obj:GetAttribute("Entering") then
+		return
+	end
+	obj:SetAttribute("Entering", true)
+	Kit.anim(0.24, function(t)
+		obj.Position = UDim2.new(p.X.Scale, p.X.Offset, home + 0.035 * (1 - t), p.Y.Offset)
+		sc.Scale = 0.96 + 0.04 * t
+	end, function()
+		obj:SetAttribute("Entering", nil)
+	end)
 end
 
 -- 11 x 11 two-tone pixel icons: "#" = the colour, "+" = its shade, "*" = a shine pixel, "." = empty
@@ -19047,11 +19176,36 @@ check(Input.Key("Light") == "K" and Input.Key("Heavy") == "H" and not sbox.Clash
 click(sbox.Btn_RESET)
 check(Input.Key("Light") == "J" and Input.Key("Heavy") == "K", "RESET DEFAULTS")
 settle()
+check(sbox.Title.Text == "SETTINGS" and sbox:FindFirstChild("HeadIcon") ~= nil, "SETTINGS uses the shared header")
+do
+	sbox.Tab_AUDIO.Activated:Fire()
+	E.__STEP(0.05)
+	local lit = 0
+	for _, seg in ipairs(sbox.Audio:GetChildren()) do
+		if seg.Name:match("^Level") and seg.BackgroundColor3 == DuelConfig.Ui.Cyan then
+			lit += 1
+		end
+	end
+	check(lit > 0, "volume rows show a level meter")
+	sbox.Tab_AUDIO.MouseLeave:Fire()
+	check(sbox.Tab_AUDIO.BackgroundColor3 == DuelConfig.Ui.Red, "leaving the active tab with the mouse keeps it lit")
+	sbox.Tab_CONTROLS.Activated:Fire()
+	E.__STEP(0.05)
+end
 click(sbox.Btn_BACK)
 settle()
 click(ms.Nav.Opt_Credits)
 settle()
 check(gui.Credits.Visible, "CREDITS opens")
+do
+	local cb = gui.Credits.Stage.Box
+	check(cb.Title.Text == "CREDITS" and cb:FindFirstChild("HeadIcon") ~= nil and cb:FindFirstChild("Rule") ~= nil, "CREDITS uses the shared header (icon, title, rule)")
+	check(#cb.Roster.Strip:GetChildren() == #DuelConfig.Roster * 2 and cb.Thanks.Text:find("THANK YOU", 1, true) ~= nil, "credits: every fighter's face on a looping strip, and a thank-you")
+	local x0 = cb.Roster.Strip.Position.X.Scale
+	E.__STEP(0.5)
+	check(cb.Roster.Strip.Position.X.Scale ~= x0 and cb.Line1.TextTransparency == 0, "the roster strip drifts; the lines have arrived")
+	check(cb:FindFirstChild("EnterScale") ~= nil and math.abs(cb.Position.Y.Scale - 0.5) < 1e-3, "panels rise into place and settle")
+end
 Menu.Screens.Credits:OnKey(E.Enum.KeyCode.Escape)
 settle()
 check(main.Visible, "Esc returns to the main menu")
@@ -21342,6 +21496,7 @@ do
 	local bbox = p1.PlayerGui.DuelMenu.Boards.Stage.Box
 	check(Menu.Current == "Boards" and BS.Data.Wins and bbox.List.Row1.Visible and bbox.List.Row1.Who.Text == "User9003" and bbox.List.Row1.Rank.Text == "#1", "LEADERBOARDS shows the top of the board")
 	check(bbox.Mine.Text:find("YOU: ", 1, true), "and your own number")
+	check(bbox.List.Row1.Chip.BackgroundColor3 == DuelConfig.Ui.Gold and bbox.Cols.Value.Text ~= "", "the top three get medal chips; the value column says what it counts")
 	click(bbox.Tab_Streak)
 	E.__STEP(0.5)
 	check(BS.Tab == "Streak" and BS.Data.Streak ~= nil and bbox.Empty.Visible == (#BS.Data.Streak.Rows == 0), "the streak board (an empty board says so)")

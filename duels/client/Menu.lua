@@ -196,8 +196,9 @@ end
 
 local function buildCredits()
 	local f, st = screen("Credits", 0.4)
-	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.6) })
-	Kit.text(box, { Name = "Title", Text = "CREDITS", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0.06), Size = UDim2.fromScale(0.8, 0.1) })
+	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.46, 0.8) })
+	local aspect = (0.46 * 16) / (0.8 * 9)
+	Kit.header(box, { Title = "CREDITS", Icon = "Credits", Aspect = aspect })
 	local lines = {
 		{ "GAME AND FIGHTER ART", C.Cyan },
 		{ "fretflamingkai", C.Paper },
@@ -205,18 +206,59 @@ local function buildCredits()
 		{ "fretflamingkai with Claude", C.Paper },
 		{ "MADE IN ROBLOX STUDIO", C.Dim },
 	}
+	local shown = {}
+	local y = 0.16
 	for i, l in ipairs(lines) do
-		Kit.text(box, { Name = "Line" .. i, Text = l[1], TextColor3 = l[2], Position = UDim2.fromScale(0.08, 0.22 + (i - 1) * 0.11), Size = UDim2.fromScale(0.84, 0.06) })
+		local head = l[2] ~= C.Paper
+		local t = Kit.text(box, { Name = "Line" .. i, Text = l[1], TextColor3 = l[2], Position = UDim2.fromScale(0.08, y), Size = UDim2.fromScale(0.84, head and 0.035 or 0.05) })
+		table.insert(shown, { T = t, X = 0.08 })
+		y += head and 0.05 or 0.085
 	end
-	plainButton(box, "BACK", UDim2.fromScale(0.5, 0.86), UDim2.fromScale(0.36, 0.12)).Activated:Connect(function()
+	-- THE ROSTER: every fighter's face drifting past, on a loop
+	Kit.text(box, { Name = "RosterKey", Text = "THE ROSTER", TextColor3 = C.Dim, Position = UDim2.fromScale(0.08, 0.565), Size = UDim2.fromScale(0.84, 0.03) })
+	local clip = Kit.make("Frame", { Name = "Roster", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.4, ClipsDescendants = true, Position = UDim2.fromScale(0.05, 0.61), Size = UDim2.fromScale(0.9, 0.14) }, box)
+	local n = #DuelConfig.Roster
+	local fw = 0.14 / (0.9 * aspect) -- a square face, as a share of the strip's width
+	local step = fw * 1.18
+	local strip = Kit.make("Frame", { Name = "Strip", BackgroundTransparency = 1, Size = UDim2.fromScale(step * n * 2, 1) }, clip)
+	for k = 1, n * 2 do
+		local id = (k - 1) % n + 1
+		local cell = Kit.make("Frame", { Name = "Cell" .. k, BackgroundColor3 = DuelConfig.Roster[id].Accent, BackgroundTransparency = 0.7, Position = UDim2.fromScale((k - 1) / (n * 2), 0.08), Size = UDim2.fromScale(fw / (step * n * 2), 0.84) }, strip)
+		local face = FighterArt.Sprite(cell, id, { Name = "Face", Size = UDim2.fromScale(1, 1) }, "face", false)
+		face.Still = true
+	end
+	local thanks = Kit.text(box, { Name = "Thanks", Text = "THANK YOU FOR PLAYING!", TextColor3 = C.Gold, Position = UDim2.fromScale(0.08, 0.78), Size = UDim2.fromScale(0.84, 0.04) })
+	table.insert(shown, { T = thanks, X = 0.08 })
+	plainButton(box, "BACK", UDim2.fromScale(0.5, 0.9), UDim2.fromScale(0.34, 0.075)).Activated:Connect(function()
 		UISound.Play("Back")
 		Menu.Go("Main")
 	end)
-	return f, { OnKey = function(_, k)
-		if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
-			Menu.Go("Main")
-		end
-	end }
+	local loop = step * n -- one full roster, in strip-widths of the clip
+	return f, {
+		OnShow = function(self)
+			self.Enter = true
+		end,
+		Step = function(self, now)
+			if self.Enter then
+				self.Enter = false
+				self.T0 = Kit.ReduceMotion and now - 10 or now
+			end
+			local e = now - (self.T0 or now - 10)
+			for i, l in ipairs(shown) do -- the lines arrive one after another
+				local k = math.clamp((e - 0.1 - i * 0.07) / 0.25, 0, 1)
+				k = 1 - (1 - k) ^ 3
+				l.T.TextTransparency = 1 - k
+				l.T.Position = UDim2.fromScale(l.X + 0.04 * (1 - k), l.T.Position.Y.Scale)
+			end
+			local x = -((now * 0.04) % loop)
+			strip.Position = UDim2.fromScale(math.floor(x * 400) / 400, 0) -- in pixel-ish steps
+		end,
+		OnKey = function(_, k)
+			if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+				Menu.Go("Main")
+			end
+		end,
+	}
 end
 
 local waitLine
@@ -375,6 +417,11 @@ local function swap(name, arg)
 	local s = Menu.Screens[name]
 	if s and s.OnShow then
 		s:OnShow(arg)
+	end
+	local st = s and s.Frame and s.Frame:FindFirstChild("Stage")
+	local box = st and st:FindFirstChild("Box")
+	if box then
+		Kit.enter(box)
 	end
 end
 
