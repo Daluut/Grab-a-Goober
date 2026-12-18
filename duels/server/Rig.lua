@@ -96,7 +96,13 @@ end
 -- the TRAINING partner: the same body, run by the server
 function Rig.SpawnPartner(slot, fighter, ox, id)
 	local model, root = build("Sparring Partner", slot, fighter, ox, id)
-	root.CollisionGroup = CPU
+	-- (its own group only if the server registered it; otherwise it stays with the fighters)
+	local okGroup, registered = pcall(function()
+		return PhysicsService:IsCollisionGroupRegistered(CPU)
+	end)
+	if okGroup and registered then
+		root.CollisionGroup = CPU
+	end
 	model:SetAttribute("UserId", 0)
 	model:SetAttribute("Partner", true)
 	model.Parent = workspace

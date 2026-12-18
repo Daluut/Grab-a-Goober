@@ -1343,13 +1343,18 @@ end
 function methods:GenerateGUID()
 	return "guid"
 end
-function methods:RegisterCollisionGroup() end
+function methods:RegisterCollisionGroup(name)
+	if rawget(self, "__groups") == nil then
+		rawset(self, "__groups", {})
+	end
+	self.__groups[name] = true
+end
 function methods:CollisionGroupSetCollidable() end
 function methods:CollisionGroupsAreCollidable()
 	return true
 end
-function methods:IsCollisionGroupRegistered()
-	return false
+function methods:IsCollisionGroupRegistered(name)
+	return rawget(self, "__groups") ~= nil and self.__groups[name] == true
 end
 function methods:CreateCollisionGroup() end
 function methods:SetPartCollisionGroup() end

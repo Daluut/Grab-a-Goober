@@ -410,7 +410,11 @@ end
 Net.OnServerEvent:Connect(function(player, msg, ...)
 	local h = type(msg) == "string" and Handlers[msg]
 	if h and Security.Allow(player, msg) then
-		h(player, ...)
+		-- one failing request never stops the others; the reason goes to Output so it can be fixed
+		local ok, err = pcall(h, player, ...)
+		if not ok then
+			warn("[Duels] request " .. msg .. " from " .. player.Name .. " failed: " .. tostring(err))
+		end
 	end
 end)
 

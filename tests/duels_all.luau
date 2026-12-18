@@ -1343,13 +1343,18 @@ end
 function methods:GenerateGUID()
 	return "guid"
 end
-function methods:RegisterCollisionGroup() end
+function methods:RegisterCollisionGroup(name)
+	if rawget(self, "__groups") == nil then
+		rawset(self, "__groups", {})
+	end
+	self.__groups[name] = true
+end
 function methods:CollisionGroupSetCollidable() end
 function methods:CollisionGroupsAreCollidable()
 	return true
 end
-function methods:IsCollisionGroupRegistered()
-	return false
+function methods:IsCollisionGroupRegistered(name)
+	return rawget(self, "__groups") ~= nil and self.__groups[name] == true
 end
 function methods:CreateCollisionGroup() end
 function methods:SetPartCollisionGroup() end
@@ -5373,7 +5378,11 @@ end
 Net.OnServerEvent:Connect(function(player, msg, ...)
 	local h = type(msg) == "string" and Handlers[msg]
 	if h and Security.Allow(player, msg) then
-		h(player, ...)
+		-- one failing request never stops the others; the reason goes to Output so it can be fixed
+		local ok, err = pcall(h, player, ...)
+		if not ok then
+			warn("[Duels] request " .. msg .. " from " .. player.Name .. " failed: " .. tostring(err))
+		end
 	end
 end)
 
@@ -7364,7 +7373,13 @@ end
 -- the TRAINING partner: the same body, run by the server
 function Rig.SpawnPartner(slot, fighter, ox, id)
 	local model, root = build("Sparring Partner", slot, fighter, ox, id)
-	root.CollisionGroup = CPU
+	-- (its own group only if the server registered it; otherwise it stays with the fighters)
+	local okGroup, registered = pcall(function()
+		return PhysicsService:IsCollisionGroupRegistered(CPU)
+	end)
+	if okGroup and registered then
+		root.CollisionGroup = CPU
+	end
 	model:SetAttribute("UserId", 0)
 	model:SetAttribute("Partner", true)
 	model.Parent = workspace
