@@ -67,6 +67,18 @@ uploaded; until then the game keeps using the current art for that fighter.
 this zooms out compared to today, so the map's sky can show its edges: if you can, paint the sky layer a
 little past its frame edges in a plain colour (the game fills the rest with that colour).
 
+**Raw images instead of strips (easiest with an image AI):** put one pose per image in
+`assets/duels/source/v2/01_kaze/raw/<anim>_<k>.png` (`.webp`/`.jpg` too), e.g. `raw/J1_1.png raw/J1_2.png`, any size
+and scale (drawn big is fine, like 1024 x 1024 at 8 screen pixels per art pixel, on a plain background). Then
+`python tools/duel_frames.py` finds the scale, shrinks each image to true pixels, removes the background, puts
+the soles on row 120 and the body on column 64, puts all frames on one 24-colour palette and writes the strips.
+
+**Not everything has to be drawn:** a missing must-have animation borrows the frames of a similar one that is
+drawn (`BORROW` in tools/duel_fighters_v2.py; e.g. walkbackA plays walkA backwards, J2 uses J1). Only `idleA`
+and at least one attack are required; every animation drawn later replaces its stand-in. The smallest set that
+reads well in a fight (14 images): idleA, walkA x2, rise, J1, J3, Launch, Air, special1, special2, ult_end,
+block_hold, hurt_light, knockdown, victory (one frame each unless noted).
+
 ### 1.3 Animation list per fighter
 **Must-have first (the fighter is fully upgraded with just these):**
 

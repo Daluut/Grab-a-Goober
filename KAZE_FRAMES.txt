@@ -10,6 +10,11 @@ HOW TO GET DIFFERENT FRAMES OUT OF THE AI (and keep him the same)
 4. If your AI has "edit image" / "vary" / "image-to-image": start from the reference and ask it to
    move him into the new pose. That keeps him far more consistent than a fresh picture.
 5. Name each file exactly as listed (idleA_1.png ...). Send them in batches; I clean, line up and pack them.
+   (Or put them in assets/duels/source/v2/01_kaze/raw/ yourself and run: python tools/duel_frames.py)
+
+THE SMALLEST SET THAT WORKS (14 images; everything else borrows from these until you draw it):
+   idleA_1 (done)  walkA_1  walkA_3  rise_1  J1_2  J3_2  Launch_2  Air_1  special1_2  special2_2
+   ult_end_1  block_hold_1  hurt_light_1  knockdown_2  victory_2
 
 HOW MANY: the full list below is 60 images. If that is too many, do only the frames marked [KEY]
 (44 images): the game plays fewer frames happily, it just looks a bit less smooth. You can add the

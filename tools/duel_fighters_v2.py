@@ -8,7 +8,8 @@ Source: assets/duels/source/v2/NN_name/<anim>.png   one horizontal strip per ani
           { "J1": { "durations": [0.05, 0.05, 0.08, 0.1, 0.1], "impact": 3, "loop": false,
                     "events": { "3": ["hit"], "2": ["swing"] } } }
 Output: assets/duels/v2/fighter_NN_K.png   1024 x 1024 sheets, 8 x 8 frames (no mirrored copies)
-        duels/shared/DuelSheet2.lua         (generated; only fighters with the full must-have list)
+        duels/shared/DuelSheet2.lua         (generated; only fighters with the full must-have list, where an
+                                            animation not drawn yet borrows another's frames: see BORROW)
 Checks (a clear message and exit code 1 on any error): frame size, empty frames, half-transparent pixels,
 colour count, the sole baseline on ground frames, the body roughly centred, unknown file names.
 
@@ -68,6 +69,26 @@ SECOND = {
     "J3_B": (14, False, 4, True), "special1_B": (14, False, 4, None), "special2_B": (14, False, 4, None),
 }
 ANIMS = dict(MUST, **SECOND)
+# A must-have animation that is not drawn yet BORROWS the frames of the first one in its list that is
+# (":rev" plays them backwards). So a fighter can go in with a small set of drawings; every animation drawn
+# later simply replaces its borrowed stand-in. Only idleA can never be borrowed.
+BORROW = {
+    "walkA": ["walkbackA:rev", "idleA"], "walkbackA": ["walkA:rev", "idleA"],
+    "jump_start": ["land", "crouch_idle", "idleA"], "rise": ["fall", "jump_start", "idleA"],
+    "fall": ["rise", "idleA"], "land": ["jump_start", "crouch_idle", "idleA"],
+    "crouch_idle": ["land", "jump_start", "block_hold", "idleA"],
+    "dodge_forward": ["dodge_back:rev", "special1", "walkA"], "dodge_back": ["dodge_forward:rev", "walkbackA", "walkA:rev"],
+    "J1": ["J2", "J3", "Air"], "J2": ["J1", "J3", "Air2"], "J3": ["J2", "J1", "special1"],
+    "Air": ["Air2", "J1", "Spike"], "Air2": ["Air", "J2", "Spike"],
+    "Launch": ["special2", "J3", "J2"], "Spike": ["Air2", "Air", "J3"],
+    "special1": ["J3", "Launch", "J1"], "special2": ["Launch", "J3", "J1"],
+    "ult_start": ["victory", "special1", "J3"], "ult_loop": ["J1", "J2", "J3"], "ult_end": ["J3", "special1", "J1"],
+    "block_hold": ["block_hit", "crouch_idle", "idleA"], "block_hit": ["block_hold", "hurt_light", "idleA"],
+    "hurt_light": ["hurt_heavy", "block_hit", "hurt_air"], "hurt_heavy": ["hurt_light", "hurt_air"],
+    "hurt_air": ["hurt_heavy", "hurt_light"],
+    "knockdown": ["defeat", "hurt_heavy", "hurt_light"], "getup": ["knockdown:rev", "land", "crouch_idle"],
+    "defeat": ["knockdown", "hurt_heavy"], "victory": ["ult_start", "idleA"],
+}
 EXTRAS = {"projectile", "portrait", "select", "ending"}  # other files in the folder, packed by other tools
 STEP = {"walkA", "walkB", "walkbackA", "walkbackB", "run"}
 EVENTS = {"hit", "step", "swing", "trail_on", "trail_off"}
@@ -220,6 +241,21 @@ def build(src, out, lua, check_only):
         cs = colours([f for frs in anims.values() for f in frs])
         if len(cs) > MAX_COLOURS:
             rep.err(folder, f"uses {len(cs)} colours; the limit is {MAX_COLOURS} per fighter (3 shades per material)")
+        if "idleA" in anims:  # borrow stand-ins until every must-have animation has frames (see BORROW)
+            borrowed = {}
+            for _ in range(3):
+                for name in MUST:
+                    if name in anims:
+                        continue
+                    for cand in BORROW.get(name, []):
+                        src_name, _, how = cand.partition(":")
+                        if src_name in anims:
+                            frs = anims[src_name]
+                            anims[name] = list(reversed(frs)) if how == "rev" else list(frs)
+                            borrowed[name] = cand
+                            break
+            if borrowed:
+                rep.warn(folder, "not drawn yet, borrowing: " + ", ".join(f"{k} <- {v}" for k, v in borrowed.items()))
         missing = [a for a in MUST if a not in anims]
         fighters[idx] = {"folder": folder, "anims": anims, "missing": missing, "override": override}
 

@@ -65,12 +65,12 @@ with tempfile.TemporaryDirectory() as tmp:
     src, out, lua = os.path.join(tmp, "src"), os.path.join(tmp, "out"), os.path.join(tmp, "DuelSheet2.lua")
     # a complete fighter packs, an incomplete one stays on the old art
     write_fighter(src, "01_kaze")
-    write_fighter(src, "02_volt", skip=("J3", "victory"))
+    write_fighter(src, "02_volt", skip=("idleA", "victory"))
     code, text = run(src, out, lua)
     check(code == 0, "good strips pack")
     lua_text = open(lua).read()
     check("[1] = { -- 01_kaze" in lua_text and "02_volt" not in lua_text, "only fighters with the whole must-have list go in")
-    check("02_volt: not packed yet" in text and "J3" in text and "victory" in text, "it says what an incomplete fighter still needs")
+    check("02_volt: not packed yet" in text and "idleA" in text, "it says what an incomplete fighter still needs (idleA is never borrowed)")
     check(os.path.exists(os.path.join(out, "fighter_01_1.png")) and Image.open(os.path.join(out, "fighter_01_1.png")).size == (1024, 1024), "1024 x 1024 sheets")
     total = sum(5 if v[2] else 3 for v in V.MUST.values())
     sheets = -(-total // 64)
@@ -115,6 +115,55 @@ with tempfile.TemporaryDirectory() as tmp:
     strip(3).save(os.path.join(d, "victory.png"))
     code, text = run(src, out, lua, check_only=True)
     check(code == 0 and "01_kaze: OK (complete)" in text and not os.path.exists(lua), "--check only checks")
+
+# BORROWING: a fighter with only some animations drawn still goes in; the rest borrow stand-in frames
+with tempfile.TemporaryDirectory() as tmp:
+    src, out, lua = os.path.join(tmp, "src"), os.path.join(tmp, "out"), os.path.join(tmp, "DuelSheet2.lua")
+    d = os.path.join(src, "01_kaze")
+    os.makedirs(d)
+    strip(2).save(os.path.join(d, "idleA.png"))
+    strip(3).save(os.path.join(d, "J1.png"))
+    strip(4).save(os.path.join(d, "walkA.png"))
+    code, text = run(src, out, lua)
+    lua_text = open(lua).read() if os.path.exists(lua) else ""
+    check(code == 0 and "[1] = { -- 01_kaze" in lua_text, "idleA + J1 + walkA is enough: everything else borrows")
+    check("walkbackA <- walkA:rev" in text and "J3 <- " in text and "special1 <- " in text, "it says what borrows from what")
+    os.remove(os.path.join(d, "J1.png"))
+    code, text = run(src, out, lua, check_only=True)
+    check("missing" in text and "J1" in text, "with no attack drawn at all, the attacks are still missing")
+
+# THE FRAME CONVERTER: a big raw image (art drawn at 8x on a grey background) -> a true 128 x 128 frame
+import duel_frames as F  # noqa: E402
+
+with tempfile.TemporaryDirectory() as tmp:
+    d = os.path.join(tmp, "01_kaze")
+    raw = os.path.join(d, "raw")
+    os.makedirs(raw)
+    art = Image.new("RGB", (128, 128), (217, 217, 217))
+    for y in range(20, 110):
+        for x in range(50, 75):
+            art.putpixel((x, y), (40, 20, 10) if x in (50, 74) or y in (20, 109) else (200, 60, 50))
+    for y in range(40, 46):  # a staff sticking out to the right
+        for x in range(75, 110):
+            art.putpixel((x, y), (120, 70, 30))
+    art.resize((1024, 1024), Image.NEAREST).save(os.path.join(raw, "J1_2.png"))
+    art.resize((1024, 1024), Image.NEAREST).save(os.path.join(raw, "J1_1.png"))
+    art.resize((1024, 1024), Image.NEAREST).save(os.path.join(raw, "reference_pose.png"))
+    logs = []
+    n = F.convert(d, log=logs.append)
+    j1 = os.path.join(d, "J1.png")
+    check(n == 1 and os.path.exists(j1) and Image.open(j1).size == (256, 128), "two raw frames -> one 2-frame strip (" + " | ".join(logs) + ")")
+    fr = Image.open(j1).convert("RGBA").crop((0, 0, 128, 128))
+    box = fr.getbbox()
+    check(box[3] - 1 == V.FOOT and box[3] - box[1] == 90, "shrunk back to true pixels, soles on row 120")
+    check(fr.getpixel((0, 0))[3] == 0 and all(a in (0, 255) for a in fr.getchannel("A").getdata()), "the background is gone, no half-transparent pixels")
+    check(abs((box[0] + 25 / 2) - V.CENTER) <= 2, "the body (not the staff) is centred")
+    rep = V.Report()
+    V.check_frame(fr, rep, "J1", True, True)
+    check(not rep.errors, "the result passes the packer's checks")
+    Image.new("RGB", (64, 64), (255, 0, 0)).save(os.path.join(raw, "Jab_1.png"))
+    logs = []
+    check(F.convert(d, log=logs.append) == -1 and any("not an animation name" in l for l in logs), "a raw file with a wrong name is refused")
 
 print("V2 PIPELINE: ALL CHECKS PASSED" if FAILS == 0 else f"V2 PIPELINE: {FAILS} CHECK(S) FAILED")
 sys.exit(1 if FAILS else 0)
