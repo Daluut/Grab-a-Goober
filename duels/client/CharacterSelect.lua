@@ -25,6 +25,7 @@ local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local Input = require(script.Parent:WaitForChild("Input"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
+local SettingsScreen = require(script.Parent:WaitForChild("SettingsScreen"))
 
 local CharacterSelect = {}
 local C = Kit.C
@@ -128,6 +129,8 @@ function CharacterSelect.Build(router, stage)
 		local p1 = Kit.make("Frame", { Name = "P1", BackgroundColor3 = C.Red, Visible = false, Position = UDim2.fromScale(0.02, 0.02), Size = UDim2.fromScale(0.4, 0.24), ZIndex = 5 }, tile)
 		Kit.text(p1, { Text = "P1", ZIndex = 6, Position = UDim2.fromScale(0.12, 0.15), Size = UDim2.fromScale(0.76, 0.7) })
 		t.Marker = p1
+		-- FAVOURITE: a gold star in the corner of a fighter you starred in CHARACTERS
+		t.Star = Kit.icon(tile, "Star", C.Gold, { Name = "Star", Visible = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.97, 0.03), Size = UDim2.fromScale(0.26, 0.26), ZIndex = 6 })
 		tile.MouseEnter:Connect(function()
 			if router.Current == "Select" and not self.Locked then
 				self:SetCursor(n)
@@ -148,7 +151,7 @@ function CharacterSelect.Build(router, stage)
 	self.Markers = { [1] = function()
 		return self.Cursor
 	end }
-	Kit.text(stage, { Name = "Hint", Text = "ARROWS MOVE   ENTER PICK   R RANDOM   ESC BACK", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.035, 0.925), Size = UDim2.fromScale(0.3, 0.022) })
+	self.HintText = Kit.text(stage, { Name = "Hint", Text = "ARROWS MOVE   ENTER PICK   R RANDOM   ESC BACK", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.035, 0.925), Size = UDim2.fromScale(0.3, 0.022) })
 
 	-- RANDOM: a wide tile under the grid; it lands on a random drawn fighter and picks it
 	local rnd = Kit.make("TextButton", { Name = "Random", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.035, 0.45), Size = UDim2.fromScale(0.315, 0.058) }, stage)
@@ -227,14 +230,20 @@ function CharacterSelect.Build(router, stage)
 		local b = Kit.make("TextButton", { Name = "Btn_" .. label:gsub("%W", ""), Text = "", AutoButtonColor = true, BackgroundColor3 = color, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, 0.935), Size = UDim2.fromScale(0.145, 0.068) }, stage)
 		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
 		Kit.icon(b, icon, C.Paper, { Position = UDim2.fromScale(0.07, 0.22), Size = UDim2.fromScale(0.2, 0.56) })
-		Kit.text(b, { Text = label, Position = UDim2.fromScale(0.3, 0.25), Size = UDim2.fromScale(0.62, 0.5) })
+		Kit.text(b, { Name = "Label", Text = label, Position = UDim2.fromScale(0.3, 0.25), Size = UDim2.fromScale(0.62, 0.5) })
 		return b
 	end
 	btn("BACK", 0.448, C.Coal, "Back").Activated:Connect(function()
 		self:Back()
 	end)
-	btn("CONFIRM", 0.602, C.Red, "Fight").Activated:Connect(function()
+	self.ConfirmBtn = btn("CONFIRM", 0.602, C.Red, "Fight")
+	self.ConfirmBtn.Activated:Connect(function()
 		self:Confirm()
+	end)
+	self.FavBtn = btn("FAVOURITE", 0.602, C.Coal, "Star")
+	self.FavBtn.Visible = false
+	self.FavBtn.Activated:Connect(function()
+		self:ToggleFav()
 	end)
 
 	-- BEHAVIOUR -------------------------------------------------------------------------------------------
@@ -316,6 +325,10 @@ function CharacterSelect.Build(router, stage)
 		self.Fighter.Label.Visible = r ~= nil
 		if r then
 			FighterArt.Set(self.Fighter, n)
+			FighterArt.Play(self.Fighter, "victory") -- every fighter greets you with their winning pose
+			if self.ShowFavs then
+				self:ShowFavs()
+			end
 			if not instant then
 				Kit.anim(0.16, function(t)
 					FighterArt.MoveTo(self.Fighter, UDim2.fromScale(0.5 + 0.25 * (1 - t), 0.92))
@@ -399,11 +412,50 @@ function CharacterSelect.Build(router, stage)
 		for k, rw in ipairs(self.AbilityRows) do
 			rw.Row.BackgroundTransparency = k == i and 0.35 or 1
 		end
-		FighterArt.Play(self.Fighter, table.unpack(PREVIEW[row.Kind]))
+		local list = PREVIEW[row.Kind]
+		if FighterArt.V2(self.Fighter.Fighter) then -- the sharp art has each ability's own animation
+			list = row.Kind == "Ult" and { "ult_start", "ult_loop", "ult_end" } or { "special" .. i }
+		end
+		FighterArt.Play(self.Fighter, table.unpack(list))
+	end
+
+	-- the stars: shown on every tile you starred, in every select screen
+	function self:ShowFavs()
+		for n, t in pairs(self.Tiles) do
+			if t.Star then
+				t.Star.Visible = t.Open and SettingsScreen.IsFav(n)
+			end
+		end
+		if self.FavBtn then
+			local on = SettingsScreen.IsFav(self.Cursor)
+			local label = self.FavBtn:FindFirstChild("Label")
+			if label then
+				label.Text = on and "FAVOURITED" or "FAVOURITE"
+			end
+			self.FavBtn.BackgroundColor3 = on and C.Gold or C.Coal
+		end
+	end
+
+	function self:ToggleFav()
+		local n = self.Cursor
+		if router.Current ~= "Select" or not Roster[n] then
+			return
+		end
+		local on = SettingsScreen.ToggleFav(n)
+		UISound.Play(on and "Confirm" or "Back")
+		router.Toast(on and (Roster[n].Name .. " ADDED TO FAVOURITES") or (Roster[n].Name .. " REMOVED FROM FAVOURITES"))
+		self:ShowFavs()
+		if on then
+			FighterArt.Play(self.Fighter, "victory")
+		end
 	end
 
 	function self:Confirm()
 		if router.Current ~= "Select" or self.Locked then
+			return
+		end
+		if self.Intent == "choose" then -- CHARACTERS is a gallery: ENTER stars the fighter instead of picking
+			self:ToggleFav()
 			return
 		end
 		local n = self.Cursor
@@ -421,10 +473,8 @@ function CharacterSelect.Build(router, stage)
 		Kit.anim(0.4, function(k)
 			t.Flash.BackgroundTransparency = Kit.flash(0.1) + (1 - Kit.flash(0.1)) * k
 		end)
-		FighterArt.Play(self.Fighter, "victory") -- the winning pose
-		Kit.anim(0.45, function(k) -- the intro hop
-			FighterArt.MoveTo(self.Fighter, UDim2.fromScale(0.5, 0.92 - 0.08 * math.sin(k * math.pi)))
-		end)
+		FighterArt.Play(self.Fighter, "victory") -- the winning pose (standing: no hop)
+		FighterArt.MoveTo(self.Fighter, UDim2.fromScale(0.5, 0.92))
 		self.Ready.Text = self.Opponent and "CHALLENGER SET!" or "READY!"
 		self.Ready.Visible = true
 		Kit.anim(0.2, function(k)
@@ -462,7 +512,7 @@ function CharacterSelect.Build(router, stage)
 
 	-- RANDOM: a random drawn fighter (never the locked slots), then the normal confirm
 	function self:Random()
-		if router.Current ~= "Select" or self.Locked then
+		if router.Current ~= "Select" or self.Locked or self.Intent == "choose" then
 			return
 		end
 		self:SetCursor(math.random(1, #Roster))
@@ -484,8 +534,15 @@ function CharacterSelect.Build(router, stage)
 	function self:OnShow(intent)
 		self.Intent = intent or "choose"
 		self.Title.Text = self.Intent == "choose" and "CHARACTERS" or "SELECT YOUR FIGHTER"
+		local browse = self.Intent == "choose"
+		self.ConfirmBtn.Visible = not browse
+		self.FavBtn.Visible = browse
+		self.RandomBtn.Visible = not browse
+		if self.HintText then
+			self.HintText.Text = browse and "ARROWS BROWSE   ENTER FAVOURITE   ESC BACK" or "ARROWS MOVE   ENTER PICK   R RANDOM   ESC BACK"
+		end
 		local lvl = string.upper(router.CpuLevel or "Normal")
-		self.Mode.Text = ({ fight = "MODE: ONLINE DUEL", train = "TRAINING: PICK YOUR FIGHTER", choose = "CHOOSE YOUR MAIN",
+		self.Mode.Text = ({ fight = "MODE: ONLINE DUEL", train = "TRAINING: PICK YOUR FIGHTER", choose = "THE ROSTER: EVERY FIGHTER, THEIR MOVES AND STORY",
 			cpu = (router.Rules == "Knockout" and "KNOCKOUT " or "VS CPU ") .. lvl .. ": PICK YOUR FIGHTER", arcade = "ARCADE: PICK YOUR FIGHTER",
 			trainvs = "TRAINING: PICK YOUR OPPONENT (CPU " .. lvl .. ")", cpuvs = (router.Rules == "Knockout" and "KNOCKOUT" or "VS CPU") .. ": PICK YOUR OPPONENT (" .. lvl .. ")" })[self.Intent] or ""
 		self.Opponent = self.Intent == "trainvs" or self.Intent == "cpuvs"
@@ -498,6 +555,7 @@ function CharacterSelect.Build(router, stage)
 			start = router.Opponent or (router.Chosen % #Roster + 1)
 		end
 		self:SetCursor(start, true)
+		self:ShowFavs()
 		self.Enter = true -- the entrance plays from the next frame
 	end
 

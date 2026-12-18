@@ -20,6 +20,7 @@
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
+local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 
@@ -31,7 +32,7 @@ local WIDE, TALL = 17.2, 8.4
 local WALL = WIDE / 2 - 1
 local G, JUMP, WALK = 70, 25, 7
 local MAXHP, TIMEOUT = 100, 40
-local H = 7.2 / TALL -- fighter height as a share of the scene
+local H = 8.2 / TALL -- fighter height as a share of the scene (big: the bout is the front page's centrepiece)
 local CB = DuelConfig.Combat
 
 ----------------------------------------------------------------------------------------------------------
@@ -517,7 +518,8 @@ function MenuFight:Start(a, b)
 		local ch = Sheet.Fighters[n2]
 		local L = self.Labels[i]
 		L.Ch, L.Shown, L.ComboAt = ch, 1, -9
-		L.Img.Image = "rbxassetid://" .. tostring(DuelConfig.Art.Sheets[ch.Sheet] or 0)
+		L.Set = SpriteSet.For(n2) -- the sharp in-game frames once they are uploaded
+		L.Img.Image = L.Set.V == 2 and L.Set.Sheets[1] or "rbxassetid://" .. tostring(DuelConfig.Art.Sheets[ch.Sheet] or 0)
 		L.Img.ImageTransparency = 0
 	end
 	self.OddsText.Text = pa .. "%  ODDS  " .. (100 - pa) .. "%"
@@ -622,11 +624,31 @@ function MenuFight:Step(now)
 				anim = "jump"
 			end
 			fr = frameOf(ch, anim, age)
+			L.Anim = anim
 		end
-		local i = ch.Start + fr - 1 + (f.Face < 0 and ch.Count or 0)
-		L.Img.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
-		-- whole-number scale, whole-pixel position: every art pixel the same width
-		Kit.pixelPlace(L.Img, Sheet.FrameW, Sheet.FrameH, { Scale = pxScale, Pos = UDim2.fromScale(sx(f.X), sy(f.Y)), Anchor = Vector2.new(0.5, 1) })
+		local set = L.Set
+		if set and set.V == 2 then
+			local img, off, size
+			if f.Act == "attack" and f.Move then
+				local def, k = SpriteSet.MoveFrame(set, f.Move, age)
+				img, off, size = SpriteSet.Rect(set, def, k, f.Face < 0)
+				size = Vector2.new(size.X, SpriteSet.Rows(set))
+			else
+				img, off, size = SpriteSet.Pose(set, L.Anim or "idle", age, f.Face < 0)
+			end
+			if L.Img.Image ~= img then
+				L.Img.Image = img
+			end
+			L.Img.ImageRectOffset, L.Img.ImageRectSize = off, size
+			local raw = self.Frame.AbsoluteSize.Y * H / math.abs(size.Y)
+			local sc = raw >= 1 and math.floor(raw + 1e-6) or (raw >= 0.5 and 0.5 or 0.25)
+			Kit.pixelPlace(L.Img, math.abs(size.X), size.Y, { Scale = sc, Pos = UDim2.fromScale(sx(f.X), sy(f.Y)), Anchor = Vector2.new(0.5, 1) })
+		else
+			local i = ch.Start + fr - 1 + (f.Face < 0 and ch.Count or 0)
+			L.Img.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
+			-- whole-number scale, whole-pixel position: every art pixel the same width
+			Kit.pixelPlace(L.Img, Sheet.FrameW, Sheet.FrameH, { Scale = pxScale, Pos = UDim2.fromScale(sx(f.X), sy(f.Y)), Anchor = Vector2.new(0.5, 1) })
+		end
 		L.Img.ImageTransparency = fade
 		L.Shadow.Position = UDim2.fromScale(sx(f.X), 0.995)
 		L.Shadow.BackgroundTransparency = 0.45 + 0.55 * math.max(fade, math.clamp(f.Y / 6, 0, 1))

@@ -4629,6 +4629,10 @@ return Scenery
 	  ult_*; in stance B the J3 finisher is J3_B and the stance's special specialN_B, each falling back to A)
 	SpriteSet.Rect(set, def, i, mirrored) -> image, offset, size   (size.X < 0 = flipped)
 	SpriteSet.Missing(n) -> { anim names } the v2 must-have list still lacks (empty = complete)
+	SpriteSet.Pose(set, anim, t, mirrored) -> image, offset, size, def, i   one frame of an animation (old
+	  v1 names such as "idle", "walk", "jump" are read as their v2 names), the rect cut off just under the soles
+	  so a picture anchored on its bottom edge stands on it. Menus, portraits and the menu bout use this.
+	SpriteSet.Crop(set, kind) -> offset, size   the head square ("face") or head-to-belt ("bust") in a frame
 ]]
 local DuelConfig = require(script.Parent:WaitForChild("DuelConfig"))
 local Sheet = require(script.Parent:WaitForChild("DuelSheet"))
@@ -4904,6 +4908,59 @@ function SpriteSet.Rect(set, def, i, mirrored)
 		return set.Sheets[cell[1]], off + Vector2.new(fw, 0), Vector2.new(-fw, fh)
 	end
 	return set.Sheets[cell[1]], off, Vector2.new(fw, fh)
+end
+
+-- the old animation names the menus use, as v2 names
+SpriteSet.V2Name = {
+	idle = "idleA", walk = "walkA", walkback = "walkbackA", jump = "rise", fall = "fall", land = "land",
+	hurt = "hurt_light", knockback = "hurt_heavy", block = "block_hold", dodge = "dodge_forward",
+	attack = "J1", victory = "victory", defeat = "defeat",
+}
+
+-- rows of a frame drawn (v2: down to just under the soles, so the bottom edge is the floor)
+function SpriteSet.Rows(set)
+	if set.V == 2 then
+		return math.min(set.FrameH, set.FootY + 2)
+	end
+	return set.FrameH
+end
+
+function SpriteSet.Pose(set, anim, t, mirrored)
+	local name = set.V == 2 and (SpriteSet.V2Name[anim] or anim) or anim
+	local def = SpriteSet.Def(set, name)
+	local i
+	if set.V == 2 then
+		i = SpriteSet.Index(def, t)
+	else
+		local n = #def.Frames
+		local k = math.floor(math.max(t or 0, 0) * (def.Fps or 8))
+		i = def.Loop and (k % n + 1) or math.min(k + 1, n)
+	end
+	local img, off, size = SpriteSet.Rect(set, def, i, mirrored)
+	return img, off, Vector2.new(size.X, SpriteSet.Rows(set)), def, i
+end
+
+-- a head or bust square inside a frame (in the frame's own pixels)
+function SpriteSet.Crop(set, kind)
+	local h = set.Head or { X = set.FrameW / 2 - 12, Y = 4, Size = 24 }
+	local x, y, w = h.X, h.Y, h.Size
+	if kind == "bust" then
+		w = math.floor(h.Size * 1.9)
+		x = math.floor(h.X + h.Size / 2 - w / 2)
+		y = h.Y - 1
+	elseif kind == "face" then
+		w = math.floor(h.Size * 1.15)
+		x = math.floor(h.X + h.Size / 2 - w / 2)
+		y = h.Y + math.floor(h.Size * 0.02)
+	end
+	if set.V == 2 then -- a multiple of 4, so half and quarter size come out on whole screen pixels
+		local w4 = math.ceil(w / 4) * 4
+		x -= math.floor((w4 - w) / 2)
+		w = w4
+	end
+	x = math.clamp(x, 0, set.FrameW - w)
+	y = math.clamp(y, 0, set.FrameH - w)
+	return Vector2.new(x, y), Vector2.new(w, w)
 end
 
 function SpriteSet.Missing(n)
@@ -8964,6 +9021,17 @@ function Settings.Clean(t)
 	if type(t.KeysVersion) == "number" and t.KeysVersion == math.floor(t.KeysVersion) and t.KeysVersion >= 1 and t.KeysVersion <= 99 then
 		out.KeysVersion = t.KeysVersion
 	end
+	-- favourite fighters (the CHARACTERS gallery's star): roster numbers, each once, at most one per fighter
+	if type(t.Favs) == "table" then
+		local favs, seen = {}, {}
+		for _, n in ipairs(t.Favs) do
+			if type(n) == "number" and n == math.floor(n) and DuelConfig.Roster[n] and not seen[n] and #favs < #DuelConfig.Roster then
+				seen[n] = true
+				table.insert(favs, n)
+			end
+		end
+		out.Favs = favs
+	end
 	for _, v in ipairs({ "Sfx", "Music", "Ui", "Voice" }) do
 		if type(t[v]) == "number" and t[v] == t[v] then
 			out[v] = math.clamp(t[v], 0, 1)
@@ -10253,6 +10321,7 @@ local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local Input = require(script.Parent:WaitForChild("Input"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
+local SettingsScreen = require(script.Parent:WaitForChild("SettingsScreen"))
 
 local CharacterSelect = {}
 local C = Kit.C
@@ -10356,6 +10425,8 @@ function CharacterSelect.Build(router, stage)
 		local p1 = Kit.make("Frame", { Name = "P1", BackgroundColor3 = C.Red, Visible = false, Position = UDim2.fromScale(0.02, 0.02), Size = UDim2.fromScale(0.4, 0.24), ZIndex = 5 }, tile)
 		Kit.text(p1, { Text = "P1", ZIndex = 6, Position = UDim2.fromScale(0.12, 0.15), Size = UDim2.fromScale(0.76, 0.7) })
 		t.Marker = p1
+		-- FAVOURITE: a gold star in the corner of a fighter you starred in CHARACTERS
+		t.Star = Kit.icon(tile, "Star", C.Gold, { Name = "Star", Visible = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.97, 0.03), Size = UDim2.fromScale(0.26, 0.26), ZIndex = 6 })
 		tile.MouseEnter:Connect(function()
 			if router.Current == "Select" and not self.Locked then
 				self:SetCursor(n)
@@ -10376,7 +10447,7 @@ function CharacterSelect.Build(router, stage)
 	self.Markers = { [1] = function()
 		return self.Cursor
 	end }
-	Kit.text(stage, { Name = "Hint", Text = "ARROWS MOVE   ENTER PICK   R RANDOM   ESC BACK", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.035, 0.925), Size = UDim2.fromScale(0.3, 0.022) })
+	self.HintText = Kit.text(stage, { Name = "Hint", Text = "ARROWS MOVE   ENTER PICK   R RANDOM   ESC BACK", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.035, 0.925), Size = UDim2.fromScale(0.3, 0.022) })
 
 	-- RANDOM: a wide tile under the grid; it lands on a random drawn fighter and picks it
 	local rnd = Kit.make("TextButton", { Name = "Random", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.035, 0.45), Size = UDim2.fromScale(0.315, 0.058) }, stage)
@@ -10455,14 +10526,20 @@ function CharacterSelect.Build(router, stage)
 		local b = Kit.make("TextButton", { Name = "Btn_" .. label:gsub("%W", ""), Text = "", AutoButtonColor = true, BackgroundColor3 = color, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, 0.935), Size = UDim2.fromScale(0.145, 0.068) }, stage)
 		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
 		Kit.icon(b, icon, C.Paper, { Position = UDim2.fromScale(0.07, 0.22), Size = UDim2.fromScale(0.2, 0.56) })
-		Kit.text(b, { Text = label, Position = UDim2.fromScale(0.3, 0.25), Size = UDim2.fromScale(0.62, 0.5) })
+		Kit.text(b, { Name = "Label", Text = label, Position = UDim2.fromScale(0.3, 0.25), Size = UDim2.fromScale(0.62, 0.5) })
 		return b
 	end
 	btn("BACK", 0.448, C.Coal, "Back").Activated:Connect(function()
 		self:Back()
 	end)
-	btn("CONFIRM", 0.602, C.Red, "Fight").Activated:Connect(function()
+	self.ConfirmBtn = btn("CONFIRM", 0.602, C.Red, "Fight")
+	self.ConfirmBtn.Activated:Connect(function()
 		self:Confirm()
+	end)
+	self.FavBtn = btn("FAVOURITE", 0.602, C.Coal, "Star")
+	self.FavBtn.Visible = false
+	self.FavBtn.Activated:Connect(function()
+		self:ToggleFav()
 	end)
 
 	-- BEHAVIOUR -------------------------------------------------------------------------------------------
@@ -10544,6 +10621,10 @@ function CharacterSelect.Build(router, stage)
 		self.Fighter.Label.Visible = r ~= nil
 		if r then
 			FighterArt.Set(self.Fighter, n)
+			FighterArt.Play(self.Fighter, "victory") -- every fighter greets you with their winning pose
+			if self.ShowFavs then
+				self:ShowFavs()
+			end
 			if not instant then
 				Kit.anim(0.16, function(t)
 					FighterArt.MoveTo(self.Fighter, UDim2.fromScale(0.5 + 0.25 * (1 - t), 0.92))
@@ -10627,11 +10708,50 @@ function CharacterSelect.Build(router, stage)
 		for k, rw in ipairs(self.AbilityRows) do
 			rw.Row.BackgroundTransparency = k == i and 0.35 or 1
 		end
-		FighterArt.Play(self.Fighter, table.unpack(PREVIEW[row.Kind]))
+		local list = PREVIEW[row.Kind]
+		if FighterArt.V2(self.Fighter.Fighter) then -- the sharp art has each ability's own animation
+			list = row.Kind == "Ult" and { "ult_start", "ult_loop", "ult_end" } or { "special" .. i }
+		end
+		FighterArt.Play(self.Fighter, table.unpack(list))
+	end
+
+	-- the stars: shown on every tile you starred, in every select screen
+	function self:ShowFavs()
+		for n, t in pairs(self.Tiles) do
+			if t.Star then
+				t.Star.Visible = t.Open and SettingsScreen.IsFav(n)
+			end
+		end
+		if self.FavBtn then
+			local on = SettingsScreen.IsFav(self.Cursor)
+			local label = self.FavBtn:FindFirstChild("Label")
+			if label then
+				label.Text = on and "FAVOURITED" or "FAVOURITE"
+			end
+			self.FavBtn.BackgroundColor3 = on and C.Gold or C.Coal
+		end
+	end
+
+	function self:ToggleFav()
+		local n = self.Cursor
+		if router.Current ~= "Select" or not Roster[n] then
+			return
+		end
+		local on = SettingsScreen.ToggleFav(n)
+		UISound.Play(on and "Confirm" or "Back")
+		router.Toast(on and (Roster[n].Name .. " ADDED TO FAVOURITES") or (Roster[n].Name .. " REMOVED FROM FAVOURITES"))
+		self:ShowFavs()
+		if on then
+			FighterArt.Play(self.Fighter, "victory")
+		end
 	end
 
 	function self:Confirm()
 		if router.Current ~= "Select" or self.Locked then
+			return
+		end
+		if self.Intent == "choose" then -- CHARACTERS is a gallery: ENTER stars the fighter instead of picking
+			self:ToggleFav()
 			return
 		end
 		local n = self.Cursor
@@ -10649,10 +10769,8 @@ function CharacterSelect.Build(router, stage)
 		Kit.anim(0.4, function(k)
 			t.Flash.BackgroundTransparency = Kit.flash(0.1) + (1 - Kit.flash(0.1)) * k
 		end)
-		FighterArt.Play(self.Fighter, "victory") -- the winning pose
-		Kit.anim(0.45, function(k) -- the intro hop
-			FighterArt.MoveTo(self.Fighter, UDim2.fromScale(0.5, 0.92 - 0.08 * math.sin(k * math.pi)))
-		end)
+		FighterArt.Play(self.Fighter, "victory") -- the winning pose (standing: no hop)
+		FighterArt.MoveTo(self.Fighter, UDim2.fromScale(0.5, 0.92))
 		self.Ready.Text = self.Opponent and "CHALLENGER SET!" or "READY!"
 		self.Ready.Visible = true
 		Kit.anim(0.2, function(k)
@@ -10690,7 +10808,7 @@ function CharacterSelect.Build(router, stage)
 
 	-- RANDOM: a random drawn fighter (never the locked slots), then the normal confirm
 	function self:Random()
-		if router.Current ~= "Select" or self.Locked then
+		if router.Current ~= "Select" or self.Locked or self.Intent == "choose" then
 			return
 		end
 		self:SetCursor(math.random(1, #Roster))
@@ -10712,8 +10830,15 @@ function CharacterSelect.Build(router, stage)
 	function self:OnShow(intent)
 		self.Intent = intent or "choose"
 		self.Title.Text = self.Intent == "choose" and "CHARACTERS" or "SELECT YOUR FIGHTER"
+		local browse = self.Intent == "choose"
+		self.ConfirmBtn.Visible = not browse
+		self.FavBtn.Visible = browse
+		self.RandomBtn.Visible = not browse
+		if self.HintText then
+			self.HintText.Text = browse and "ARROWS BROWSE   ENTER FAVOURITE   ESC BACK" or "ARROWS MOVE   ENTER PICK   R RANDOM   ESC BACK"
+		end
 		local lvl = string.upper(router.CpuLevel or "Normal")
-		self.Mode.Text = ({ fight = "MODE: ONLINE DUEL", train = "TRAINING: PICK YOUR FIGHTER", choose = "CHOOSE YOUR MAIN",
+		self.Mode.Text = ({ fight = "MODE: ONLINE DUEL", train = "TRAINING: PICK YOUR FIGHTER", choose = "THE ROSTER: EVERY FIGHTER, THEIR MOVES AND STORY",
 			cpu = (router.Rules == "Knockout" and "KNOCKOUT " or "VS CPU ") .. lvl .. ": PICK YOUR FIGHTER", arcade = "ARCADE: PICK YOUR FIGHTER",
 			trainvs = "TRAINING: PICK YOUR OPPONENT (CPU " .. lvl .. ")", cpuvs = (router.Rules == "Knockout" and "KNOCKOUT" or "VS CPU") .. ": PICK YOUR OPPONENT (" .. lvl .. ")" })[self.Intent] or ""
 		self.Opponent = self.Intent == "trainvs" or self.Intent == "cpuvs"
@@ -10726,6 +10851,7 @@ function CharacterSelect.Build(router, stage)
 			start = router.Opponent or (router.Chosen % #Roster + 1)
 		end
 		self:SetCursor(start, true)
+		self:ShowFavs()
 		self.Enter = true -- the entrance plays from the next frame
 	end
 
@@ -11732,6 +11858,8 @@ return EndingScreen
 	twice the in-game resolution, its own breathing idle with flowing cloth), not from the small arena sprite:
 	  whole body (kind nil), head square ("face", roster tiles) or head-to-belt ("bust").
 	Until the showcase image is uploaded (DuelConfig.Art.Showcase = 0) they fall back to the in-game frames.
+	A fighter whose sharp v2 sheets are uploaded (SpriteSet) uses those instead, everywhere: the same crisp frames
+	as the fight, so the menus never show the old soft art.
 	Every picture is a record updated each frame by FighterArt.Step; an animation can be queued to play once
 	and then fall back to idle (used for the pick intro).
 
@@ -11747,17 +11875,32 @@ local Kit = require(script.Parent:WaitForChild("UIKit"))
 local ContentProvider = game:GetService("ContentProvider")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
+local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 
 local FighterArt = {}
 local recs = {}
 
-local function useShow()
+-- the sharp in-game art (v2) once it is uploaded for this fighter: the same frames the fight uses
+local function v2(n)
+	local set = SpriteSet.For(n)
+	return set.V == 2 and set or nil
+end
+FighterArt.V2 = v2
+
+local function useShow(n)
+	if n and v2(n) then
+		return false
+	end
 	return (tonumber(DuelConfig.Art.Showcase) or 0) > 0
 end
 FighterArt.UsesShowcase = useShow
 
 function FighterArt.ImageOf(n)
-	if useShow() then
+	local set = v2(n)
+	if set then
+		return set.Sheets[1]
+	end
+	if useShow(n) then
 		return "rbxassetid://" .. tostring(DuelConfig.Art.Showcase)
 	end
 	local ch = Sheet.Fighters[n]
@@ -11792,8 +11935,47 @@ function FighterArt.Crop(ch, kind, mirrored, fw, fh, head)
 	return Vector2.new(x, y), Vector2.new(w, w)
 end
 
+local function applyV2(rec, set, now)
+	local anim = rec.Anim
+	local t = math.max(now - rec.T0, 0)
+	local img, off, size, def = SpriteSet.Pose(set, anim, t, false)
+	if not def.Loop and t >= SpriteSet.Length(def) and rec.Queue and #rec.Queue > 0 then
+		rec.Anim, rec.T0 = table.remove(rec.Queue, 1), now
+		return applyV2(rec, set, now)
+	end
+	if rec.Label.Image ~= img then
+		rec.Label.Image = img
+	end
+	local flip = rec.Mirrored or rec.Flip
+	if rec.Kind then
+		local c, cs = SpriteSet.Crop(set, rec.Kind)
+		if flip then
+			c = Vector2.new(set.FrameW - c.X - cs.X, c.Y)
+			rec.Label.ImageRectOffset = off + c + Vector2.new(cs.X, 0)
+			rec.Label.ImageRectSize = Vector2.new(-cs.X, cs.Y)
+		else
+			rec.Label.ImageRectOffset = off + c
+			rec.Label.ImageRectSize = cs
+		end
+		Kit.pixelPlace(rec.Label, cs.X, cs.Y, rec.Spec)
+	else
+		if flip then
+			rec.Label.ImageRectOffset = off + Vector2.new(size.X, 0)
+			rec.Label.ImageRectSize = Vector2.new(-size.X, size.Y)
+		else
+			rec.Label.ImageRectOffset = off
+			rec.Label.ImageRectSize = size
+		end
+		Kit.pixelPlace(rec.Label, size.X, size.Y, rec.Spec)
+	end
+end
+
 local function apply(rec, now)
 	local ch = Sheet.Fighters[rec.Fighter]
+	local set = v2(rec.Fighter)
+	if set then
+		return applyV2(rec, set, now)
+	end
 	if useShow() then
 		-- detailed art: its own idle loop; one-shot intros are played by the screens as motion
 		local S = Sheet.Showcase
@@ -11901,6 +12083,14 @@ function FighterArt.Preload()
 			table.insert(list, "rbxassetid://" .. tostring(DuelConfig.Art.Sheets[i]))
 		end
 		table.insert(list, "rbxassetid://" .. tostring(DuelConfig.Art.Showcase))
+		for n in pairs(Sheet.Fighters) do
+			local set = v2(n)
+			if set then
+				for _, id in ipairs(set.Sheets) do
+					table.insert(list, id)
+				end
+			end
+		end
 		pcall(function()
 			ContentProvider:PreloadAsync(list)
 		end)
@@ -15809,6 +15999,7 @@ return Menu
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
+local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 
@@ -15820,7 +16011,7 @@ local WIDE, TALL = 17.2, 8.4
 local WALL = WIDE / 2 - 1
 local G, JUMP, WALK = 70, 25, 7
 local MAXHP, TIMEOUT = 100, 40
-local H = 7.2 / TALL -- fighter height as a share of the scene
+local H = 8.2 / TALL -- fighter height as a share of the scene (big: the bout is the front page's centrepiece)
 local CB = DuelConfig.Combat
 
 ----------------------------------------------------------------------------------------------------------
@@ -16306,7 +16497,8 @@ function MenuFight:Start(a, b)
 		local ch = Sheet.Fighters[n2]
 		local L = self.Labels[i]
 		L.Ch, L.Shown, L.ComboAt = ch, 1, -9
-		L.Img.Image = "rbxassetid://" .. tostring(DuelConfig.Art.Sheets[ch.Sheet] or 0)
+		L.Set = SpriteSet.For(n2) -- the sharp in-game frames once they are uploaded
+		L.Img.Image = L.Set.V == 2 and L.Set.Sheets[1] or "rbxassetid://" .. tostring(DuelConfig.Art.Sheets[ch.Sheet] or 0)
 		L.Img.ImageTransparency = 0
 	end
 	self.OddsText.Text = pa .. "%  ODDS  " .. (100 - pa) .. "%"
@@ -16411,11 +16603,31 @@ function MenuFight:Step(now)
 				anim = "jump"
 			end
 			fr = frameOf(ch, anim, age)
+			L.Anim = anim
 		end
-		local i = ch.Start + fr - 1 + (f.Face < 0 and ch.Count or 0)
-		L.Img.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
-		-- whole-number scale, whole-pixel position: every art pixel the same width
-		Kit.pixelPlace(L.Img, Sheet.FrameW, Sheet.FrameH, { Scale = pxScale, Pos = UDim2.fromScale(sx(f.X), sy(f.Y)), Anchor = Vector2.new(0.5, 1) })
+		local set = L.Set
+		if set and set.V == 2 then
+			local img, off, size
+			if f.Act == "attack" and f.Move then
+				local def, k = SpriteSet.MoveFrame(set, f.Move, age)
+				img, off, size = SpriteSet.Rect(set, def, k, f.Face < 0)
+				size = Vector2.new(size.X, SpriteSet.Rows(set))
+			else
+				img, off, size = SpriteSet.Pose(set, L.Anim or "idle", age, f.Face < 0)
+			end
+			if L.Img.Image ~= img then
+				L.Img.Image = img
+			end
+			L.Img.ImageRectOffset, L.Img.ImageRectSize = off, size
+			local raw = self.Frame.AbsoluteSize.Y * H / math.abs(size.Y)
+			local sc = raw >= 1 and math.floor(raw + 1e-6) or (raw >= 0.5 and 0.5 or 0.25)
+			Kit.pixelPlace(L.Img, math.abs(size.X), size.Y, { Scale = sc, Pos = UDim2.fromScale(sx(f.X), sy(f.Y)), Anchor = Vector2.new(0.5, 1) })
+		else
+			local i = ch.Start + fr - 1 + (f.Face < 0 and ch.Count or 0)
+			L.Img.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
+			-- whole-number scale, whole-pixel position: every art pixel the same width
+			Kit.pixelPlace(L.Img, Sheet.FrameW, Sheet.FrameH, { Scale = pxScale, Pos = UDim2.fromScale(sx(f.X), sy(f.Y)), Anchor = Vector2.new(0.5, 1) })
+		end
 		L.Img.ImageTransparency = fade
 		L.Shadow.Position = UDim2.fromScale(sx(f.X), 0.995)
 		L.Shadow.BackgroundTransparency = 0.45 + 0.55 * math.max(fade, math.clamp(f.Y / 6, 0, 1))
@@ -17037,7 +17249,29 @@ end
 function SettingsScreen.Snapshot()
 	local b = Input.Binds()
 	return { Keys = b.Keys, KeysVersion = CTRL.KeysVersion, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music, Ui = UISound.Volumes.Ui, Voice = UISound.Volumes.Voice, ReduceMotion = Kit.ReduceMotion,
-		ReduceFlash = Kit.ReduceFlash, BlockToggle = Input.BlockToggle, LargeText = Kit.LargeText, SafeColors = Kit.SafeColors }
+		ReduceFlash = Kit.ReduceFlash, BlockToggle = Input.BlockToggle, LargeText = Kit.LargeText, SafeColors = Kit.SafeColors,
+		Favs = SettingsScreen.FavList() }
+end
+
+-- FAVOURITE fighters (the star in CHARACTERS), saved with the settings
+SettingsScreen.Favs = {}
+function SettingsScreen.FavList()
+	local out = {}
+	for n in pairs(SettingsScreen.Favs) do
+		table.insert(out, n)
+	end
+	table.sort(out)
+	return out
+end
+function SettingsScreen.IsFav(n)
+	return SettingsScreen.Favs[n] == true
+end
+function SettingsScreen.ToggleFav(n)
+	SettingsScreen.Favs[n] = not SettingsScreen.Favs[n] or nil
+	if net then
+		net:FireServer("SaveSettings", SettingsScreen.Snapshot())
+	end
+	return SettingsScreen.Favs[n] == true
 end
 
 -- the ACCESS switches: saved key, label, off text, on text, read, write
@@ -17082,6 +17316,14 @@ function SettingsScreen.Apply(t)
 	end
 	if type(t.ReduceMotion) == "boolean" then
 		Kit.ReduceMotion = t.ReduceMotion
+	end
+	if type(t.Favs) == "table" then
+		SettingsScreen.Favs = {}
+		for _, n in ipairs(t.Favs) do
+			if type(n) == "number" then
+				SettingsScreen.Favs[n] = true
+			end
+		end
 	end
 	for _, a in ipairs(ACCESS) do
 		if type(t[a[1]]) == "boolean" and t[a[1]] ~= a[5]() then
@@ -19259,13 +19501,19 @@ function Kit.pixelPlace(img, w, h, spec)
 		local box = spec.Box or UDim2.fromScale(1, 1)
 		local bw = box.X.Scale * ps.X + box.X.Offset
 		local bh = box.Y.Scale * ps.Y + box.Y.Offset
-		s = math.floor(math.min(bw / w, bh / h) + 1e-6)
-		s = math.max(s, spec.Min or 1)
+		local raw = math.min(bw / w, bh / h)
+		s = math.floor(raw + 1e-6)
+		if raw < 1 and not spec.Min and w % 4 == 0 and h % 2 == 0 then
+			-- big art (the sharp 128 px frames, drawn at twice the arena's pixel size) in a small box: half
+			-- (or a quarter) size, so nearest-neighbour takes every other art pixel and it stays crisp and even
+			s = (raw >= 0.5 or h % 4 ~= 0) and 0.5 or 0.25
+		end
+		s = math.max(s, spec.Min or (s > 0 and s or 1))
 		if spec.Max then
 			s = math.min(s, spec.Max)
 		end
 	end
-	local W, H = w * s, h * s
+	local W, H = math.floor(w * s + 0.5), math.floor(h * s + 0.5)
 	local pos, an = spec.Pos or UDim2.new(), spec.Anchor or Vector2.new(0, 0)
 	local x = pa.X + pos.X.Scale * ps.X + pos.X.Offset - an.X * W
 	local y = pa.Y + pos.Y.Scale * ps.Y + pos.Y.Offset - an.Y * H
@@ -20263,7 +20511,8 @@ do
 	local function sharpLabel(img, w, h)
 		local sz, ap = img.AbsoluteSize, img.AbsolutePosition
 		local sc = sz.Y / h
-		return sc >= 1 and math.abs(sc - math.floor(sc + 0.5)) < 1e-6 and math.abs(sz.X / w - sc) < 1e-6
+		local even = (sc >= 1 and math.abs(sc - math.floor(sc + 0.5)) < 1e-6) or math.abs(sc - 0.5) < 1e-6 or math.abs(sc - 0.25) < 1e-6
+		return even and math.abs(sz.X / w - sc) < 1e-6
 			and math.abs(ap.X - math.floor(ap.X + 0.5)) < 1e-6 and math.abs(ap.Y - math.floor(ap.Y + 0.5)) < 1e-6, sc
 	end
 	for _, vp in ipairs({ { 1920, 1080 }, { 1366, 768 }, { 1600, 764 }, { 844, 390 } }) do
@@ -20275,7 +20524,7 @@ do
 		check(okF, vp[1] .. "x" .. vp[2] .. ": select showcase art at a whole-number scale (" .. tostring(scF) .. ")")
 		local face = ss.Grid.Tile1.Face
 		local okT = sharpLabel(face, math.abs(face.ImageRectSize.X), face.ImageRectSize.Y)
-		check(okT, vp[1] .. "x" .. vp[2] .. ": roster face at a whole-number scale")
+		check(okT, vp[1] .. "x" .. vp[2] .. ": roster face at a whole-number scale (" .. face.AbsoluteSize.X .. "," .. face.AbsoluteSize.Y .. " rect " .. face.ImageRectSize.X .. "," .. face.ImageRectSize.Y .. " pos " .. face.AbsolutePosition.X .. "," .. face.AbsolutePosition.Y .. ")")
 	end
 	E.__VIEWPORT(1920, 1080)
 	E.__STEP(0.05)
@@ -20311,7 +20560,8 @@ for _, st in ipairs(DuelConfig.StatNames) do
 end
 check(tot == 12 and DuelConfig.StatMul(5, "Power") > 1 and DuelConfig.StatMul(2, "Power") == 1, "stats are balanced (12 points) and real")
 check(ss.Grid.Tile2.UIScale.Scale > 1.05 and ss.Grid.Tile1.UIScale.Scale < 1.01, "the highlighted tile pops forward")
-check(ss.Header.Mode.Text == "CHOOSE YOUR MAIN", "header says what you are picking for")
+local SettingsScreenM = env.require(cfolder.SettingsScreen)
+check(ss.Header.Mode.Text:find("ROSTER", 1, true) ~= nil and not ss.Btn_CONFIRM.Visible and ss.Btn_FAVOURITE.Visible and not ss.Header.Mode.Text:find("SELECT", 1, true), "CHARACTERS is a gallery: no picking, a FAVOURITE button instead")
 check(ss.Showcase.Backdrop.BackgroundTransparency == 1 and not ss.Showcase:FindFirstChild("CornerH1") and ss.Showcase.Backdrop.Spot:FindFirstChild("Beam7") ~= nil, "the showcase is an open stage with a stepped spotlight (no box, no brackets)")
 check(ss.Showcase.Backdrop.Spot.Beam7.BackgroundColor3 == DuelConfig.Roster[sel.Cursor].Accent, "the spotlight takes the fighter's colour")
 do
@@ -20331,7 +20581,7 @@ end
 E.__STEP(0.3)
 check(sel.Cursor == 18 and ss.Showcase.LockBig.Visible and not ss.Showcase.Fighter.Visible, "locked slot shows a lock, not a fake fighter")
 sel:Confirm()
-check(UISound.Last == "Locked" and not sel.Locked, "locked slot cannot be picked")
+check(not sel.Locked and not SettingsScreenM.IsFav(18), "a locked slot cannot be starred")
 sel:OnKey(E.Enum.KeyCode.Down) -- wraps to the top row
 sel:OnKey(E.Enum.KeyCode.Right) -- wraps to the first column
 sel:OnKey(E.Enum.KeyCode.Right)
@@ -20344,9 +20594,15 @@ check(ss.Showcase.Fighter.ImageRectOffset ~= bo, "big fighter idles")
 click(ss.Grid.Tile4)
 check(sel.Cursor == 4 and not sel.Locked, "tap previews a fighter")
 click(ss.Grid.Tile4)
-check(sel.Locked and ss.Showcase.Ready.Visible and UISound.Last == "Confirm", "second tap confirms: READY!")
-E.__STEP(1.6)
-check(Menu.Current == "Main" and Menu.Chosen == 4, "CHARACTER SELECT returns to the menu with the fighter chosen")
+E.__STEP(0.05)
+check(not sel.Locked and Menu.Current == "Select" and SettingsScreenM.IsFav(4) and ss.Grid.Tile4.Star.Visible and ss.Btn_FAVOURITE.Label.Text == "FAVOURITED", "in the gallery a second tap stars the fighter (saved with the settings)")
+check(table.find(SettingsScreenM.Snapshot().Favs, 4) ~= nil, "favourites go to the server with the settings")
+check(sel.Fighter.Anim == "victory", "the showcased fighter does its victory pose")
+sel:Confirm()
+check(not SettingsScreenM.IsFav(4) and not ss.Grid.Tile4.Star.Visible, "ENTER again un-stars")
+Menu.Picked(4, "choose")
+E.__STEP(0.3)
+check(Menu.Current == "Main" and Menu.Chosen == 4, "the menu keeps the fighter you last chose")
 check(Menu.Screens.Main.Bout.A ~= nil, "the menu bout stays random after picking")
 -- FIGHT: leave the arena first, then pick through FIGHT
 Menu.ToHome()
@@ -21257,6 +21513,23 @@ do
 			check(e.Scale ~= nil and math.abs(SpriteSet.For(n).Pixel - want) < 1e-9, DuelConfig.Roster[n].Name .. " is drawn at its packed size (x" .. tostring(e.Scale) .. ", as tall as the old art)")
 		end
 	end
+	-- the menus use the same sharp frames: a menu picture of a v2 fighter shows its v2 sheet, cut at the soles
+	do
+		local FA = env.require(cfolder.FighterArt)
+		local holder = E.Instance.new("Frame")
+		holder.Size = E.UDim2.fromOffset(300, 300)
+		holder.Parent = p1.PlayerGui
+		local rec = FA.Sprite(holder, 1, { Size = E.UDim2.fromScale(1, 1) })
+		local set = SpriteSet.For(1)
+		check(set.V == 2 and rec.Label.Image == set.Sheets[1] and rec.Label.ImageRectSize.Y == SpriteSet.Rows(set), "menu art uses the sharp v2 frames (cut just under the soles)")
+		local face = FA.Sprite(holder, 1, { Size = E.UDim2.fromScale(0.14, 0.14) }, "face")
+		local fs = face.Label.ImageRectSize
+		check(fs.X % 4 == 0 and face.Label.AbsoluteSize.X == fs.X * 0.5, "a v2 face in a small tile draws at exactly half size (even, crisp)")
+		FA.Play(rec, "victory")
+		local _, vn = SpriteSet.Def(set, "victory")
+		check(rec.Anim == "victory" and vn == "victory", "menu art can play the victory pose")
+		holder:Destroy()
+	end
 	DuelConfig.Art.V2 = {}
 	SpriteSet.Reset()
 	E.__VIEWPORT(1920, 1080)
@@ -21269,6 +21542,10 @@ do
 	local KitC = env.require(cfolder.UIKit)
 	local SettingsM = env.require(sfolder.Settings)
 	check(SettingsM.Clean({ ReduceMotion = true }).ReduceMotion == true and SettingsM.Clean({ ReduceMotion = "yes" }).ReduceMotion == nil, "the setting is saved only as a true / false")
+	do
+		local f = SettingsM.Clean({ Favs = { 4, 4, 999, "x", 2.5, 3 } }).Favs
+		check(f and #f == 2 and f[1] == 4 and f[2] == 3, "favourites: real roster numbers only, each once")
+	end
 	local SS = env.require(cfolder.SettingsScreen)
 	SS.Apply({ ReduceMotion = true })
 	check(KitC.ReduceMotion == true and SS.Snapshot().ReduceMotion == true, "SCREEN SHAKE OFF applies and is saved")

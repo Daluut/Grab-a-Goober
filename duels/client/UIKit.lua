@@ -642,13 +642,19 @@ function Kit.pixelPlace(img, w, h, spec)
 		local box = spec.Box or UDim2.fromScale(1, 1)
 		local bw = box.X.Scale * ps.X + box.X.Offset
 		local bh = box.Y.Scale * ps.Y + box.Y.Offset
-		s = math.floor(math.min(bw / w, bh / h) + 1e-6)
-		s = math.max(s, spec.Min or 1)
+		local raw = math.min(bw / w, bh / h)
+		s = math.floor(raw + 1e-6)
+		if raw < 1 and not spec.Min and w % 4 == 0 and h % 2 == 0 then
+			-- big art (the sharp 128 px frames, drawn at twice the arena's pixel size) in a small box: half
+			-- (or a quarter) size, so nearest-neighbour takes every other art pixel and it stays crisp and even
+			s = (raw >= 0.5 or h % 4 ~= 0) and 0.5 or 0.25
+		end
+		s = math.max(s, spec.Min or (s > 0 and s or 1))
 		if spec.Max then
 			s = math.min(s, spec.Max)
 		end
 	end
-	local W, H = w * s, h * s
+	local W, H = math.floor(w * s + 0.5), math.floor(h * s + 0.5)
 	local pos, an = spec.Pos or UDim2.new(), spec.Anchor or Vector2.new(0, 0)
 	local x = pa.X + pos.X.Scale * ps.X + pos.X.Offset - an.X * W
 	local y = pa.Y + pos.Y.Scale * ps.Y + pos.Y.Offset - an.Y * H

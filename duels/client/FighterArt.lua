@@ -4,6 +4,8 @@
 	twice the in-game resolution, its own breathing idle with flowing cloth), not from the small arena sprite:
 	  whole body (kind nil), head square ("face", roster tiles) or head-to-belt ("bust").
 	Until the showcase image is uploaded (DuelConfig.Art.Showcase = 0) they fall back to the in-game frames.
+	A fighter whose sharp v2 sheets are uploaded (SpriteSet) uses those instead, everywhere: the same crisp frames
+	as the fight, so the menus never show the old soft art.
 	Every picture is a record updated each frame by FighterArt.Step; an animation can be queued to play once
 	and then fall back to idle (used for the pick intro).
 
@@ -19,17 +21,32 @@ local Kit = require(script.Parent:WaitForChild("UIKit"))
 local ContentProvider = game:GetService("ContentProvider")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
+local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 
 local FighterArt = {}
 local recs = {}
 
-local function useShow()
+-- the sharp in-game art (v2) once it is uploaded for this fighter: the same frames the fight uses
+local function v2(n)
+	local set = SpriteSet.For(n)
+	return set.V == 2 and set or nil
+end
+FighterArt.V2 = v2
+
+local function useShow(n)
+	if n and v2(n) then
+		return false
+	end
 	return (tonumber(DuelConfig.Art.Showcase) or 0) > 0
 end
 FighterArt.UsesShowcase = useShow
 
 function FighterArt.ImageOf(n)
-	if useShow() then
+	local set = v2(n)
+	if set then
+		return set.Sheets[1]
+	end
+	if useShow(n) then
 		return "rbxassetid://" .. tostring(DuelConfig.Art.Showcase)
 	end
 	local ch = Sheet.Fighters[n]
@@ -64,8 +81,47 @@ function FighterArt.Crop(ch, kind, mirrored, fw, fh, head)
 	return Vector2.new(x, y), Vector2.new(w, w)
 end
 
+local function applyV2(rec, set, now)
+	local anim = rec.Anim
+	local t = math.max(now - rec.T0, 0)
+	local img, off, size, def = SpriteSet.Pose(set, anim, t, false)
+	if not def.Loop and t >= SpriteSet.Length(def) and rec.Queue and #rec.Queue > 0 then
+		rec.Anim, rec.T0 = table.remove(rec.Queue, 1), now
+		return applyV2(rec, set, now)
+	end
+	if rec.Label.Image ~= img then
+		rec.Label.Image = img
+	end
+	local flip = rec.Mirrored or rec.Flip
+	if rec.Kind then
+		local c, cs = SpriteSet.Crop(set, rec.Kind)
+		if flip then
+			c = Vector2.new(set.FrameW - c.X - cs.X, c.Y)
+			rec.Label.ImageRectOffset = off + c + Vector2.new(cs.X, 0)
+			rec.Label.ImageRectSize = Vector2.new(-cs.X, cs.Y)
+		else
+			rec.Label.ImageRectOffset = off + c
+			rec.Label.ImageRectSize = cs
+		end
+		Kit.pixelPlace(rec.Label, cs.X, cs.Y, rec.Spec)
+	else
+		if flip then
+			rec.Label.ImageRectOffset = off + Vector2.new(size.X, 0)
+			rec.Label.ImageRectSize = Vector2.new(-size.X, size.Y)
+		else
+			rec.Label.ImageRectOffset = off
+			rec.Label.ImageRectSize = size
+		end
+		Kit.pixelPlace(rec.Label, size.X, size.Y, rec.Spec)
+	end
+end
+
 local function apply(rec, now)
 	local ch = Sheet.Fighters[rec.Fighter]
+	local set = v2(rec.Fighter)
+	if set then
+		return applyV2(rec, set, now)
+	end
 	if useShow() then
 		-- detailed art: its own idle loop; one-shot intros are played by the screens as motion
 		local S = Sheet.Showcase
@@ -173,6 +229,14 @@ function FighterArt.Preload()
 			table.insert(list, "rbxassetid://" .. tostring(DuelConfig.Art.Sheets[i]))
 		end
 		table.insert(list, "rbxassetid://" .. tostring(DuelConfig.Art.Showcase))
+		for n in pairs(Sheet.Fighters) do
+			local set = v2(n)
+			if set then
+				for _, id in ipairs(set.Sheets) do
+					table.insert(list, id)
+				end
+			end
+		end
 		pcall(function()
 			ContentProvider:PreloadAsync(list)
 		end)

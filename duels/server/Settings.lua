@@ -38,6 +38,17 @@ function Settings.Clean(t)
 	if type(t.KeysVersion) == "number" and t.KeysVersion == math.floor(t.KeysVersion) and t.KeysVersion >= 1 and t.KeysVersion <= 99 then
 		out.KeysVersion = t.KeysVersion
 	end
+	-- favourite fighters (the CHARACTERS gallery's star): roster numbers, each once, at most one per fighter
+	if type(t.Favs) == "table" then
+		local favs, seen = {}, {}
+		for _, n in ipairs(t.Favs) do
+			if type(n) == "number" and n == math.floor(n) and DuelConfig.Roster[n] and not seen[n] and #favs < #DuelConfig.Roster then
+				seen[n] = true
+				table.insert(favs, n)
+			end
+		end
+		out.Favs = favs
+	end
 	for _, v in ipairs({ "Sfx", "Music", "Ui", "Voice" }) do
 		if type(t[v]) == "number" and t[v] == t[v] then
 			out[v] = math.clamp(t[v], 0, 1)

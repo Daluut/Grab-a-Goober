@@ -23,6 +23,10 @@
 	  ult_*; in stance B the J3 finisher is J3_B and the stance's special specialN_B, each falling back to A)
 	SpriteSet.Rect(set, def, i, mirrored) -> image, offset, size   (size.X < 0 = flipped)
 	SpriteSet.Missing(n) -> { anim names } the v2 must-have list still lacks (empty = complete)
+	SpriteSet.Pose(set, anim, t, mirrored) -> image, offset, size, def, i   one frame of an animation (old
+	  v1 names such as "idle", "walk", "jump" are read as their v2 names), the rect cut off just under the soles
+	  so a picture anchored on its bottom edge stands on it. Menus, portraits and the menu bout use this.
+	SpriteSet.Crop(set, kind) -> offset, size   the head square ("face") or head-to-belt ("bust") in a frame
 ]]
 local DuelConfig = require(script.Parent:WaitForChild("DuelConfig"))
 local Sheet = require(script.Parent:WaitForChild("DuelSheet"))
@@ -298,6 +302,59 @@ function SpriteSet.Rect(set, def, i, mirrored)
 		return set.Sheets[cell[1]], off + Vector2.new(fw, 0), Vector2.new(-fw, fh)
 	end
 	return set.Sheets[cell[1]], off, Vector2.new(fw, fh)
+end
+
+-- the old animation names the menus use, as v2 names
+SpriteSet.V2Name = {
+	idle = "idleA", walk = "walkA", walkback = "walkbackA", jump = "rise", fall = "fall", land = "land",
+	hurt = "hurt_light", knockback = "hurt_heavy", block = "block_hold", dodge = "dodge_forward",
+	attack = "J1", victory = "victory", defeat = "defeat",
+}
+
+-- rows of a frame drawn (v2: down to just under the soles, so the bottom edge is the floor)
+function SpriteSet.Rows(set)
+	if set.V == 2 then
+		return math.min(set.FrameH, set.FootY + 2)
+	end
+	return set.FrameH
+end
+
+function SpriteSet.Pose(set, anim, t, mirrored)
+	local name = set.V == 2 and (SpriteSet.V2Name[anim] or anim) or anim
+	local def = SpriteSet.Def(set, name)
+	local i
+	if set.V == 2 then
+		i = SpriteSet.Index(def, t)
+	else
+		local n = #def.Frames
+		local k = math.floor(math.max(t or 0, 0) * (def.Fps or 8))
+		i = def.Loop and (k % n + 1) or math.min(k + 1, n)
+	end
+	local img, off, size = SpriteSet.Rect(set, def, i, mirrored)
+	return img, off, Vector2.new(size.X, SpriteSet.Rows(set)), def, i
+end
+
+-- a head or bust square inside a frame (in the frame's own pixels)
+function SpriteSet.Crop(set, kind)
+	local h = set.Head or { X = set.FrameW / 2 - 12, Y = 4, Size = 24 }
+	local x, y, w = h.X, h.Y, h.Size
+	if kind == "bust" then
+		w = math.floor(h.Size * 1.9)
+		x = math.floor(h.X + h.Size / 2 - w / 2)
+		y = h.Y - 1
+	elseif kind == "face" then
+		w = math.floor(h.Size * 1.15)
+		x = math.floor(h.X + h.Size / 2 - w / 2)
+		y = h.Y + math.floor(h.Size * 0.02)
+	end
+	if set.V == 2 then -- a multiple of 4, so half and quarter size come out on whole screen pixels
+		local w4 = math.ceil(w / 4) * 4
+		x -= math.floor((w4 - w) / 2)
+		w = w4
+	end
+	x = math.clamp(x, 0, set.FrameW - w)
+	y = math.clamp(y, 0, set.FrameH - w)
+	return Vector2.new(x, y), Vector2.new(w, w)
 end
 
 function SpriteSet.Missing(n)

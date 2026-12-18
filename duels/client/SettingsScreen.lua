@@ -61,7 +61,29 @@ end
 function SettingsScreen.Snapshot()
 	local b = Input.Binds()
 	return { Keys = b.Keys, KeysVersion = CTRL.KeysVersion, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music, Ui = UISound.Volumes.Ui, Voice = UISound.Volumes.Voice, ReduceMotion = Kit.ReduceMotion,
-		ReduceFlash = Kit.ReduceFlash, BlockToggle = Input.BlockToggle, LargeText = Kit.LargeText, SafeColors = Kit.SafeColors }
+		ReduceFlash = Kit.ReduceFlash, BlockToggle = Input.BlockToggle, LargeText = Kit.LargeText, SafeColors = Kit.SafeColors,
+		Favs = SettingsScreen.FavList() }
+end
+
+-- FAVOURITE fighters (the star in CHARACTERS), saved with the settings
+SettingsScreen.Favs = {}
+function SettingsScreen.FavList()
+	local out = {}
+	for n in pairs(SettingsScreen.Favs) do
+		table.insert(out, n)
+	end
+	table.sort(out)
+	return out
+end
+function SettingsScreen.IsFav(n)
+	return SettingsScreen.Favs[n] == true
+end
+function SettingsScreen.ToggleFav(n)
+	SettingsScreen.Favs[n] = not SettingsScreen.Favs[n] or nil
+	if net then
+		net:FireServer("SaveSettings", SettingsScreen.Snapshot())
+	end
+	return SettingsScreen.Favs[n] == true
 end
 
 -- the ACCESS switches: saved key, label, off text, on text, read, write
@@ -106,6 +128,14 @@ function SettingsScreen.Apply(t)
 	end
 	if type(t.ReduceMotion) == "boolean" then
 		Kit.ReduceMotion = t.ReduceMotion
+	end
+	if type(t.Favs) == "table" then
+		SettingsScreen.Favs = {}
+		for _, n in ipairs(t.Favs) do
+			if type(n) == "number" then
+				SettingsScreen.Favs[n] = true
+			end
+		end
 	end
 	for _, a in ipairs(ACCESS) do
 		if type(t[a[1]]) == "boolean" and t[a[1]] ~= a[5]() then

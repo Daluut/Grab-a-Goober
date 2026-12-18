@@ -870,7 +870,8 @@ do
 	local function sharpLabel(img, w, h)
 		local sz, ap = img.AbsoluteSize, img.AbsolutePosition
 		local sc = sz.Y / h
-		return sc >= 1 and math.abs(sc - math.floor(sc + 0.5)) < 1e-6 and math.abs(sz.X / w - sc) < 1e-6
+		local even = (sc >= 1 and math.abs(sc - math.floor(sc + 0.5)) < 1e-6) or math.abs(sc - 0.5) < 1e-6 or math.abs(sc - 0.25) < 1e-6
+		return even and math.abs(sz.X / w - sc) < 1e-6
 			and math.abs(ap.X - math.floor(ap.X + 0.5)) < 1e-6 and math.abs(ap.Y - math.floor(ap.Y + 0.5)) < 1e-6, sc
 	end
 	for _, vp in ipairs({ { 1920, 1080 }, { 1366, 768 }, { 1600, 764 }, { 844, 390 } }) do
@@ -882,7 +883,7 @@ do
 		check(okF, vp[1] .. "x" .. vp[2] .. ": select showcase art at a whole-number scale (" .. tostring(scF) .. ")")
 		local face = ss.Grid.Tile1.Face
 		local okT = sharpLabel(face, math.abs(face.ImageRectSize.X), face.ImageRectSize.Y)
-		check(okT, vp[1] .. "x" .. vp[2] .. ": roster face at a whole-number scale")
+		check(okT, vp[1] .. "x" .. vp[2] .. ": roster face at a whole-number scale (" .. face.AbsoluteSize.X .. "," .. face.AbsoluteSize.Y .. " rect " .. face.ImageRectSize.X .. "," .. face.ImageRectSize.Y .. " pos " .. face.AbsolutePosition.X .. "," .. face.AbsolutePosition.Y .. ")")
 	end
 	E.__VIEWPORT(1920, 1080)
 	E.__STEP(0.05)
@@ -918,7 +919,8 @@ for _, st in ipairs(DuelConfig.StatNames) do
 end
 check(tot == 12 and DuelConfig.StatMul(5, "Power") > 1 and DuelConfig.StatMul(2, "Power") == 1, "stats are balanced (12 points) and real")
 check(ss.Grid.Tile2.UIScale.Scale > 1.05 and ss.Grid.Tile1.UIScale.Scale < 1.01, "the highlighted tile pops forward")
-check(ss.Header.Mode.Text == "CHOOSE YOUR MAIN", "header says what you are picking for")
+local SettingsScreenM = env.require(cfolder.SettingsScreen)
+check(ss.Header.Mode.Text:find("ROSTER", 1, true) ~= nil and not ss.Btn_CONFIRM.Visible and ss.Btn_FAVOURITE.Visible and not ss.Header.Mode.Text:find("SELECT", 1, true), "CHARACTERS is a gallery: no picking, a FAVOURITE button instead")
 check(ss.Showcase.Backdrop.BackgroundTransparency == 1 and not ss.Showcase:FindFirstChild("CornerH1") and ss.Showcase.Backdrop.Spot:FindFirstChild("Beam7") ~= nil, "the showcase is an open stage with a stepped spotlight (no box, no brackets)")
 check(ss.Showcase.Backdrop.Spot.Beam7.BackgroundColor3 == DuelConfig.Roster[sel.Cursor].Accent, "the spotlight takes the fighter's colour")
 do
@@ -938,7 +940,7 @@ end
 E.__STEP(0.3)
 check(sel.Cursor == 18 and ss.Showcase.LockBig.Visible and not ss.Showcase.Fighter.Visible, "locked slot shows a lock, not a fake fighter")
 sel:Confirm()
-check(UISound.Last == "Locked" and not sel.Locked, "locked slot cannot be picked")
+check(not sel.Locked and not SettingsScreenM.IsFav(18), "a locked slot cannot be starred")
 sel:OnKey(E.Enum.KeyCode.Down) -- wraps to the top row
 sel:OnKey(E.Enum.KeyCode.Right) -- wraps to the first column
 sel:OnKey(E.Enum.KeyCode.Right)
@@ -951,9 +953,15 @@ check(ss.Showcase.Fighter.ImageRectOffset ~= bo, "big fighter idles")
 click(ss.Grid.Tile4)
 check(sel.Cursor == 4 and not sel.Locked, "tap previews a fighter")
 click(ss.Grid.Tile4)
-check(sel.Locked and ss.Showcase.Ready.Visible and UISound.Last == "Confirm", "second tap confirms: READY!")
-E.__STEP(1.6)
-check(Menu.Current == "Main" and Menu.Chosen == 4, "CHARACTER SELECT returns to the menu with the fighter chosen")
+E.__STEP(0.05)
+check(not sel.Locked and Menu.Current == "Select" and SettingsScreenM.IsFav(4) and ss.Grid.Tile4.Star.Visible and ss.Btn_FAVOURITE.Label.Text == "FAVOURITED", "in the gallery a second tap stars the fighter (saved with the settings)")
+check(table.find(SettingsScreenM.Snapshot().Favs, 4) ~= nil, "favourites go to the server with the settings")
+check(sel.Fighter.Anim == "victory", "the showcased fighter does its victory pose")
+sel:Confirm()
+check(not SettingsScreenM.IsFav(4) and not ss.Grid.Tile4.Star.Visible, "ENTER again un-stars")
+Menu.Picked(4, "choose")
+E.__STEP(0.3)
+check(Menu.Current == "Main" and Menu.Chosen == 4, "the menu keeps the fighter you last chose")
 check(Menu.Screens.Main.Bout.A ~= nil, "the menu bout stays random after picking")
 -- FIGHT: leave the arena first, then pick through FIGHT
 Menu.ToHome()
@@ -1864,6 +1872,23 @@ do
 			check(e.Scale ~= nil and math.abs(SpriteSet.For(n).Pixel - want) < 1e-9, DuelConfig.Roster[n].Name .. " is drawn at its packed size (x" .. tostring(e.Scale) .. ", as tall as the old art)")
 		end
 	end
+	-- the menus use the same sharp frames: a menu picture of a v2 fighter shows its v2 sheet, cut at the soles
+	do
+		local FA = env.require(cfolder.FighterArt)
+		local holder = E.Instance.new("Frame")
+		holder.Size = E.UDim2.fromOffset(300, 300)
+		holder.Parent = p1.PlayerGui
+		local rec = FA.Sprite(holder, 1, { Size = E.UDim2.fromScale(1, 1) })
+		local set = SpriteSet.For(1)
+		check(set.V == 2 and rec.Label.Image == set.Sheets[1] and rec.Label.ImageRectSize.Y == SpriteSet.Rows(set), "menu art uses the sharp v2 frames (cut just under the soles)")
+		local face = FA.Sprite(holder, 1, { Size = E.UDim2.fromScale(0.14, 0.14) }, "face")
+		local fs = face.Label.ImageRectSize
+		check(fs.X % 4 == 0 and face.Label.AbsoluteSize.X == fs.X * 0.5, "a v2 face in a small tile draws at exactly half size (even, crisp)")
+		FA.Play(rec, "victory")
+		local _, vn = SpriteSet.Def(set, "victory")
+		check(rec.Anim == "victory" and vn == "victory", "menu art can play the victory pose")
+		holder:Destroy()
+	end
 	DuelConfig.Art.V2 = {}
 	SpriteSet.Reset()
 	E.__VIEWPORT(1920, 1080)
@@ -1876,6 +1901,10 @@ do
 	local KitC = env.require(cfolder.UIKit)
 	local SettingsM = env.require(sfolder.Settings)
 	check(SettingsM.Clean({ ReduceMotion = true }).ReduceMotion == true and SettingsM.Clean({ ReduceMotion = "yes" }).ReduceMotion == nil, "the setting is saved only as a true / false")
+	do
+		local f = SettingsM.Clean({ Favs = { 4, 4, 999, "x", 2.5, 3 } }).Favs
+		check(f and #f == 2 and f[1] == 4 and f[2] == 3, "favourites: real roster numbers only, each once")
+	end
 	local SS = env.require(cfolder.SettingsScreen)
 	SS.Apply({ ReduceMotion = true })
 	check(KitC.ReduceMotion == true and SS.Snapshot().ReduceMotion == true, "SCREEN SHAKE OFF applies and is saved")
