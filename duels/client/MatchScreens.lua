@@ -43,6 +43,7 @@ end
 
 function MatchScreens.Build(hud, r, remote)
 	router, net = r, remote
+	ui.Hud = hud
 	local root = Kit.make("Frame", { Name = "Match", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 25 }, hud)
 	ui.Root = root
 	-- VERSUS
@@ -66,39 +67,62 @@ function MatchScreens.Build(hud, r, remote)
 	ui.Banner = bigText(root, { Name = "Banner", Text = "", Visible = false, TextColor3 = C.Paper, ZIndex = 30, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.6, 0.13) })
 	ui.BannerScale = Kit.make("UIScale", { Scale = 1 }, ui.Banner)
 	ui.Sub = Kit.text(root, { Name = "Sub", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 30, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.53), Size = UDim2.fromScale(0.4, 0.04), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-	-- RESULTS
-	local res = Kit.make("Frame", { Name = "Results", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, Visible = false, Size = UDim2.fromScale(1, 1), ZIndex = 31 }, root)
+	-- RESULTS: who won (and whether that is you), the winner in a spotlight, the match stats, what next
+	local res = Kit.make("Frame", { Name = "Results", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.18, Visible = false, Size = UDim2.fromScale(1, 1), ZIndex = 31 }, root)
 	ui.Res = res
+	ui.ResOutcome = Kit.text(res, { Name = "Outcome", Text = "", TextColor3 = C.Gold, ZIndex = 33, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.075), Size = UDim2.fromScale(0.4, 0.05), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	local band = Kit.make("Frame", { Name = "Band", BackgroundColor3 = C.Red, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(1.2, 0.16), Rotation = -4, ZIndex = 31 }, res)
 	ui.ResBand = band
+	ui.ResBandEdge = Kit.make("Frame", { Name = "BandEdge", BackgroundColor3 = C.Gold, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.29), Size = UDim2.fromScale(1.2, 0.012), Rotation = -4, ZIndex = 31 }, res)
 	ui.ResWinner = bigText(res, { Name = "Winner", Text = "", TextColor3 = C.Paper, ZIndex = 33, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(0.7, 0.1), Rotation = -4 })
-	ui.ResArt = Kit.make("Frame", { Name = "ArtBox", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.27, 0.95), Size = UDim2.fromScale(0.36, 0.68), ZIndex = 32 }, res)
-	local stats = Kit.panel(res, { Name = "Stats", AnchorPoint = Vector2.new(0, 0), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromScale(0.42, 0.28), ZIndex = 32 })
+	-- a stepped pixel spotlight behind the winner, in their colour
+	local spot = Kit.make("Frame", { Name = "Spot", BackgroundTransparency = 1, Position = UDim2.fromScale(0.07, 0.32), Size = UDim2.fromScale(0.4, 0.66), ZIndex = 31 }, res)
+	ui.ResBeam = {}
+	for k = 0, 6 do
+		local strip = Kit.make("Frame", { Name = "Beam" .. k, BackgroundColor3 = C.Red, BackgroundTransparency = 0.88 - k * 0.05, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, k / 7), Size = UDim2.fromScale(0.4 + k * 0.09, 1 / 7), ZIndex = 31 }, spot)
+		Kit.make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.15), NumberSequenceKeypoint.new(0.75, 0.15), NumberSequenceKeypoint.new(1, 1) }) }, strip)
+		ui.ResBeam[k + 1] = strip
+	end
+	ui.ResArt = Kit.make("Frame", { Name = "ArtBox", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.27, 0.95), Size = UDim2.fromScale(0.36, 0.62), ZIndex = 32 }, res)
+	-- MATCH STATS: a small table, the winner's row marked in gold
+	local stats = Kit.panel(res, { Name = "Stats", AnchorPoint = Vector2.new(0, 0), Position = UDim2.fromScale(0.52, 0.35), Size = UDim2.fromScale(0.4, 0.27), ZIndex = 32 })
+	ui.ResStats = stats
+	Kit.text(stats, { Name = "Head", Text = "MATCH STATS", TextColor3 = C.Cyan, ZIndex = 33, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.07), Size = UDim2.fromScale(0.6, 0.11) })
+	ui.ResRows = {}
+	for row = 2, 3 do
+		local band2 = Kit.make("Frame", { Name = "Row" .. row, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.45, Position = UDim2.fromScale(0.03, 0.43 + (row - 2) * 0.27), Size = UDim2.fromScale(0.94, 0.23), ZIndex = 32 }, stats)
+		ui.ResRows[row - 1] = Kit.make("Frame", { Name = "Win", BackgroundColor3 = C.Gold, Visible = false, Size = UDim2.fromScale(0.012, 1), ZIndex = 33 }, band2)
+	end
 	ui.Stats = {}
-	local heads = { "", "", "MAX COMBO", "DAMAGE" }
 	for row = 1, 3 do
 		for col = 1, 3 do
-			local t = Kit.text(stats, { Name = "S" .. row .. col, Text = "", ZIndex = 33, TextColor3 = (row == 1 or col == 1) and C.Dim or C.Paper, Position = UDim2.fromScale(0.04 + (col - 1) * 0.32, 0.12 + (row - 1) * 0.3), Size = UDim2.fromScale(0.3, 0.18), TextXAlignment = col == 1 and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center })
+			local y = row == 1 and 0.25 or (0.46 + (row - 2) * 0.27)
+			local t = Kit.text(stats, { Name = "S" .. row .. col, Text = "", ZIndex = 33, TextColor3 = row == 1 and C.Dim or C.Paper, Position = UDim2.fromScale(0.06 + (col - 1) * 0.31, y), Size = UDim2.fromScale(0.28, row == 1 and 0.1 or 0.17), TextXAlignment = col == 1 and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center })
+			Kit.cap(t, row == 1 and 18 or 30)
 			ui.Stats[row * 10 + col] = t
 		end
 	end
+	ui.Stats[11].Text = "FIGHTER"
 	ui.Stats[12].Text = "MAX COMBO"
 	ui.Stats[13].Text = "DAMAGE"
-	local function button(label, y, fn)
-		local b = Kit.make("TextButton", { Name = "Btn_" .. label:gsub("%W", ""), Text = "", AutoButtonColor = false, BackgroundColor3 = C.Navy, Position = UDim2.fromScale(0.5, y), Size = UDim2.fromScale(0.3, 0.075), ZIndex = 32 }, res)
-		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
+	ui.ResButtons = {}
+	local function button(label, y, fn, primary)
+		local base = primary and C.Red or C.Navy
+		local b = Kit.make("TextButton", { Name = "Btn_" .. label:gsub("%W", ""), Text = "", AutoButtonColor = false, BackgroundColor3 = base, Position = UDim2.fromScale(0.52, y), Size = UDim2.fromScale(0.4, 0.07), ZIndex = 32 }, res)
+		Kit.make("UIStroke", { Color = primary and C.Gold or C.Ink, Thickness = 3 }, b)
 		local l = Kit.text(b, { Name = "Label", Text = label, ZIndex = 33, Position = UDim2.fromScale(0.06, 0.25), Size = UDim2.fromScale(0.88, 0.5) })
 		b.MouseEnter:Connect(function()
-			b.BackgroundColor3 = C.Plum
+			b.BackgroundColor3 = primary and C.Red:Lerp(C.Gold, 0.25) or C.Plum
 			UISound.Play("Hover")
 		end)
 		b.MouseLeave:Connect(function()
-			b.BackgroundColor3 = C.Navy
+			b.BackgroundColor3 = base
 		end)
 		b.Activated:Connect(function()
 			UISound.Play("Select")
 			fn(b, l)
 		end)
+		table.insert(ui.ResButtons, { B = b, Y = y })
 		return b
 	end
 	ui.Rematch = button("REMATCH", 0.68, function(_, l)
@@ -110,13 +134,13 @@ function MatchScreens.Build(hud, r, remote)
 			net:FireServer("Rematch")
 			l.Text = "WAITING..."
 		end
-	end)
+	end, true)
 	ui.ArcadeLine = Kit.text(res, { Name = "ArcadeLine", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 33, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromScale(0.6, 0.05), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-	button("CHARACTERS", 0.77, function()
+	button("CHARACTERS", 0.76, function()
 		net:FireServer("Leave")
 		router.Go("Select", router.LastIntent or "fight")
 	end)
-	button("MAIN MENU", 0.86, function()
+	button("MAIN MENU", 0.84, function()
 		router.ToHome()
 	end)
 	return root
@@ -244,8 +268,17 @@ function MatchScreens.Step(now)
 		local rr = DuelConfig.Roster[n]
 		local me = Players.LocalPlayer:GetAttribute("Slot")
 		ui.ResWinner.Text = rr.Name .. " WINS" .. ((me == w) and "!" or "")
+		local mine = me == 1 or me == 2
+		ui.ResOutcome.Text = not mine and "MATCH OVER" or (me == w and "VICTORY" or "DEFEAT")
+		ui.ResOutcome.TextColor3 = not mine and C.Paper or (me == w and C.Gold or C.Red)
 		local banner = wm and DuelConfig.ShopById[wm:GetAttribute("Banner") or ""]
 		ui.ResBand.BackgroundColor3 = banner and banner.Color or rr.Accent
+		for _, b in ipairs(ui.ResBeam) do
+			b.BackgroundColor3 = rr.Accent
+		end
+		for i, mark in ipairs(ui.ResRows) do
+			mark.Visible = i == w
+		end
 		setArt(ui.ResArt, "ResArtRec", n, false)
 		FighterArt.Play(ui.ResArtRec, "victory")
 		for slot = 1, 2 do
@@ -256,10 +289,41 @@ function MatchScreens.Step(now)
 			ui.Stats[(slot + 1) * 10 + 3].Text = tostring(math.floor(wsa("DuelDamage" .. slot, 0)))
 		end
 		ui.Rematch.Label.Text = "REMATCH"
-		Kit.anim(0.4, function(k)
+		-- entrance: the band sweeps across, the outcome drops in, the stats and buttons slide in from the right
+		local quick = Kit.ReduceMotion
+		Kit.anim(quick and 0.01 or 0.4, function(k)
 			ui.ResBand.Size = UDim2.fromScale(1.2 * k, 0.16)
+			ui.ResBandEdge.Size = UDim2.fromScale(1.2 * k, 0.012)
+			ui.ResOutcome.Position = UDim2.fromScale(0.5, 0.075 - 0.06 * (1 - k))
+			ui.ResStats.Position = UDim2.fromScale(0.52 + 0.5 * (1 - k), 0.35)
 		end)
+		for i, rb in ipairs(ui.ResButtons) do
+			Kit.anim(quick and 0.01 or (0.35 + i * 0.08), function(k)
+				local kk = math.clamp(k * (1 + i * 0.25) - i * 0.25, 0, 1)
+				rb.B.Position = UDim2.fromScale(0.52 + 0.5 * (1 - kk), rb.Y)
+			end)
+		end
+		-- the fight HUD and the touch buttons step aside for the results
+		local top = ui.Hud and ui.Hud:FindFirstChild("Top")
+		if top then
+			top.Visible = false
+		end
+		local touch = ui.Hud and ui.Hud:FindFirstChild("Touch")
+		if touch and touch.Visible then
+			touch.Visible = false
+			ui.TouchHidden = touch
+		end
 		UISound.Play("Confirm")
+	end
+	if ui.Res.Visible and not over then -- results closed: the HUD comes back
+		local top = ui.Hud and ui.Hud:FindFirstChild("Top")
+		if top then
+			top.Visible = true
+		end
+		if ui.TouchHidden then
+			ui.TouchHidden.Visible = true
+			ui.TouchHidden = nil
+		end
 	end
 	ui.Res.Visible = over
 	if over then

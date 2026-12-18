@@ -229,20 +229,24 @@ function CombatHud.Build(hud)
 	-- the top strip keeps its shape on any screen: full width, height from the width
 	local top = Kit.make("Frame", { Name = "Top", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromScale(0.97, 0.2) }, hud)
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 9.5 }, top)
+	-- a dark plate behind the strip that fades downward, so the HUD reads over bright scenery
+	local plate = Kit.make("Frame", { Name = "Plate", BackgroundColor3 = C.Ink, Position = UDim2.fromScale(-0.03, -0.15), Size = UDim2.fromScale(1.06, 1.45) }, top)
+	Kit.make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.6, 0.6), NumberSequenceKeypoint.new(1, 1) }) }, plate)
 	for slot = 1, 2 do
 		sides[slot] = buildSide(top, slot)
 	end
 	-- centre: timer, round pips, pause
 	local clock = pixelBox(top, { Name = "Clock", BackgroundColor3 = C.Ink, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.07, 0.62) }, C.Gold)
-	timer = Kit.text(clock, { Name = "Timer", Text = "--", TextColor3 = C.Paper, Position = UDim2.fromScale(0.08, 0.12), Size = UDim2.fromScale(0.84, 0.76) })
+	timer = Kit.text(clock, { Name = "Timer", Text = "--", TextColor3 = C.Paper, Position = UDim2.fromScale(0.1, 0.08), Size = UDim2.fromScale(0.8, 0.6) })
+	CombatHud.RoundText = Kit.text(clock, { Name = "Round", Text = "", TextColor3 = C.Gold, Position = UDim2.fromScale(0.08, 0.72), Size = UDim2.fromScale(0.84, 0.18) })
 	pips = {}
 	for slot = 1, 2 do
 		pips[slot] = {}
 		for i = 1, 2 do
 			local x = slot == 1 and (0.5 - 0.045 - (i - 1) * 0.016) or (0.5 + 0.045 + (i - 1) * 0.016)
-			local p = Kit.make("Frame", { Name = "Pip" .. slot .. "_" .. i, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(x, 0.12), Size = UDim2.fromScale(0.012, 0.12) }, top)
+			local p = Kit.make("Frame", { Name = "Pip" .. slot .. "_" .. i, BackgroundColor3 = C.Ink, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(x, 0.12), Size = UDim2.fromScale(0.012, 0.12) }, top)
 			Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, p)
-			Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, p)
+			Kit.make("UIStroke", { Name = "Ring", Color = C.Dim, Thickness = 2 }, p)
 			pips[slot][i] = p
 		end
 	end
@@ -615,9 +619,12 @@ function CombatHud.Step(now, dt)
 			local wins = MatchLink.Get("DuelWins" .. slot) or 0
 			for i, p in ipairs(pips[slot]) do
 				p.Visible = i <= need
-				p.BackgroundColor3 = i <= wins and C.Gold or C.Coal
+				p.BackgroundColor3 = i <= wins and C.Gold or C.Ink
+				p.Ring.Color = i <= wins and C.Paper or C.Dim
 			end
 		end
+		local round = MatchLink.Get("DuelRound") or 0
+		CombatHud.RoundText.Text = (roundEnd > 0 and round > 0) and ("ROUND " .. round) or ""
 	end
 	if ko then
 		ko.Visible = anyKo

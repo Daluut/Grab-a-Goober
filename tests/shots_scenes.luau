@@ -75,6 +75,21 @@ scene("fight", function()
 	end
 	E.__STEP(0.3)
 	shot("25_ko")
+	-- win the remaining rounds, then the results screen
+	for _ = 1, 400 do
+		if mattr("DuelPhase") == "over" then
+			break
+		end
+		local inst2 = MMs.Of(p1)
+		local c = inst2 and MMs.Cpu(inst2)
+		if c and p1.Character and mattr("DuelPhase") == "fight" then
+			c:SetAttribute("Health", 0)
+			inst2.Match:OnKo(c, p1.Character)
+		end
+		E.__STEP(0.25)
+	end
+	E.__STEP(1)
+	shot("26_results")
 end)
 scene("knockout", function()
 	for _, p in ipairs(Players:GetPlayers()) do
