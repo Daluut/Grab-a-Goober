@@ -741,6 +741,14 @@ function methods:GetAttributes()
 	return self.__attrs
 end
 function methods:SetAttribute(k, v)
+	-- as strict as Roblox: a bad name or a value type attributes cannot hold throws
+	if type(k) ~= "string" or #k == 0 or #k > 100 or not k:match("^[%w_]+$") or k:sub(1, 3) == "RBX" then
+		error("SetAttribute: invalid attribute name " .. tostring(k), 2)
+	end
+	local tv = type(v)
+	if tv == "function" or tv == "thread" or tv == "userdata" or (tv == "table" and (getmetatable(v) == nil or getmetatable(v) == InstMT)) then
+		error("SetAttribute: " .. k .. " cannot hold a " .. (tv == "table" and (getmetatable(v) == InstMT and "Instance" or "table") or tv), 2)
+	end
 	self.__attrs[k] = v
 	local s = self.__attrSignals[k]
 	if s then

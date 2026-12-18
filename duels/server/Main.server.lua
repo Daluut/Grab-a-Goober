@@ -32,6 +32,7 @@ local MatchManager = require(script.Parent:WaitForChild("MatchManager"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
 local Leaderboard = require(script.Parent:WaitForChild("Leaderboard"))
 local Purchases = require(script.Parent:WaitForChild("Purchases"))
+local Report = require(script.Parent:WaitForChild("Report"))
 local V = Security.Validate
 
 Players.CharacterAutoLoads = false
@@ -411,10 +412,7 @@ Net.OnServerEvent:Connect(function(player, msg, ...)
 	local h = type(msg) == "string" and Handlers[msg]
 	if h and Security.Allow(player, msg) then
 		-- one failing request never stops the others; the reason goes to Output so it can be fixed
-		local ok, err = pcall(h, player, ...)
-		if not ok then
-			warn("[Duels] request " .. msg .. " from " .. player.Name .. " failed: " .. tostring(err))
-		end
+		Report.Run("request " .. msg .. " from " .. player.Name, h, player, ...)
 	end
 end)
 
@@ -501,8 +499,9 @@ Profile.OnChanged = function(player)
 	end
 end
 
+-- each part runs on its own: an error in one (reported, see Report) never freezes the matches
 RunService.Heartbeat:Connect(function(dt)
-	Combat.Step(dt)
-	MatchManager.Step(dt)
-	Leaderboard.Step()
+	Report.Run("combat step", Combat.Step, dt)
+	Report.Run("match step", MatchManager.Step, dt)
+	Report.Run("leaderboard step", Leaderboard.Step)
 end)

@@ -3044,4 +3044,56 @@ do
 	errors("knockout")
 end
 
+-- ONE ERROR NEVER FREEZES THE MATCHES: a combat step or a CPU step that throws every frame is reported (once,
+-- with where it failed) and the rounds still run: before, it froze the round in its intro (no hits, no timer, a
+-- still CPU, no arcade opponent)
+do
+	local CombatS = env.require(sfolder.Combat)
+	local Sparring = env.require(sfolder.Sparring)
+	local Report = env.require(sfolder.Report)
+	local MM = env.require(sfolder.MatchManager)
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(DuelConfig.PickCooldown + 0.6)
+	local realStep, realSpar = CombatS.Step, Sparring.Step
+	CombatS.Step = function()
+		error("broken combat step")
+	end
+	Sparring.Step = function()
+		error("broken cpu step")
+	end
+	local before = #E.__shared.LOG
+	mattrPlayer = p1
+	send(p1, "VsCpu", 1, "Easy", 2)
+	local reached = false
+	for _ = 1, 120 do
+		E.__STEP(0.1)
+		if mattr("DuelPhase") == "fight" then
+			reached = true
+			break
+		end
+	end
+	E.__STEP(0.5)
+	CombatS.Step, Sparring.Step = realStep, realSpar
+	local said, sayCount = false, 0
+	for k = before + 1, #E.__shared.LOG do
+		local line = E.__shared.LOG[k]
+		if line:find("[Duels] combat step failed", 1, true) and line:find("broken combat step", 1, true) then
+			said = true
+			sayCount += 1
+		end
+	end
+	check(reached, "a combat step that throws every frame no longer freezes the round in its intro")
+	check(said and sayCount <= 2, "the error is said in Output with where it failed, not every frame (" .. sayCount .. "x)")
+	check((RS.Duels:GetAttribute("ServerError") or ""):find("failed", 1, true) ~= nil, "in Studio the newest server error is on ReplicatedStorage.Duels for the red bar")
+	check(Report.Run("test", function() end) == true and Report.Run("test", error, "x") == false, "Report.Run says whether it ran cleanly")
+	RS.Duels:SetAttribute("ServerError", nil)
+	local inst = MM.Of(p1)
+	check(inst ~= nil and inst.Match:CanAct(), "and the fight is on")
+	table.clear(E.__shared.ERRORS)
+	E.__STEP(0.2)
+	errors("one error never freezes the matches")
+end
+
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

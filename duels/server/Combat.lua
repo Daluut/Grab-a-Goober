@@ -51,6 +51,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 local Knockout = require(RS.Duels:WaitForChild("Knockout"))
+local Report = require(script.Parent:WaitForChild("Report"))
 
 local Combat = {}
 local C = DuelConfig.Combat
@@ -821,63 +822,69 @@ function Combat.Protect(model, seconds)
 	model:SetAttribute("ProtectUntil", DuelConfig.Now() + seconds)
 end
 
+local stepBody
+
 function Combat.Step(dt)
-	stepShots(dt or 1 / 60)
-	local now = os.clock()
+	Report.Run("shots", stepShots, dt or 1 / 60)
 	for model, s in pairs(state) do
 		if not model.Parent then
 			state[model] = nil
 		else
-			local training = hooks.Training(model)
-			local a = model:GetAttribute("Action")
-			if (s.AirDodged or s.Recovered) and not airborne(model) then -- landed: the air dodge and recovery are back
-				s.AirDodged, s.Recovered = nil, nil
-			end
-			if s.Protect and s.Protect > 0 and now >= s.Protect then
-				s.Protect = 0
-				model:SetAttribute("ProtectUntil", 0)
-			end
-			if (a == "attack" or a == "dodge" or a == "hurt" or a == "stance" or a == "throw" or a == "thrown" or a == "guardbreak" or a == "burst") and now >= s.Busy then
-				setAction(model, "")
-				if a == "attack" then
-					model:SetAttribute("Move", "")
-				elseif a == "guardbreak" then
-					setGuard(model, s, C.Guard.Refill) -- back on their feet with part of a guard
-				end
-				s.Grab = nil
-			end
-			-- the guard: drains while held, comes back a moment after letting go
-			local G = C.Guard
-			if a == "block" then
-				s.GuardAt = now
-				setGuard(model, s, s.Guard - G.PerSecond * (dt or 1 / 60))
-				if s.Guard <= 0 then
-					breakGuard(model)
-				end
-			elseif s.Guard < G.Max and a ~= "guardbreak" and now - (s.GuardAt or 0) >= G.RegenDelay then
-				setGuard(model, s, s.Guard + G.Regen * (dt or 1 / 60))
-			end
-			if s.Combo > 0 and now - s.Quiet > 1 then
-				s.Combo = 0
-				model:SetAttribute("Combo", 0)
-				model:SetAttribute("ComboDamage", 0)
-			end
-			-- TRAINING option: the meter never runs out
-			if training and model:GetAttribute("InfMeter") and (model:GetAttribute("Meter") or 0) < C.MeterMax then
-				model:SetAttribute("Meter", C.MeterMax)
-			end
-			-- TRAINING: after a quiet moment, full health and a full meter, so you can keep practising
-			if training and alive(model) and now - s.Quiet > C.TrainingRefill then
-				if (model:GetAttribute("Health") or 0) < C.MaxHealth then
-					model:SetAttribute("Health", C.MaxHealth)
-				end
-				if (model:GetAttribute("Meter") or 0) < C.MeterMax then
-					model:SetAttribute("Meter", C.MeterMax)
-				end
-				if s.Guard < C.Guard.Max and a ~= "block" and a ~= "guardbreak" then
-					setGuard(model, s, C.Guard.Max)
-				end
-			end
+			Report.Run("combat for " .. model.Name, stepBody, model, s, dt) -- one broken body never stops the rest
+		end
+	end
+end
+
+function stepBody(model, s, dt)
+	local now = os.clock()
+	local training = hooks.Training(model)
+	local a = model:GetAttribute("Action")
+	if (s.AirDodged or s.Recovered) and not airborne(model) then -- landed: the air dodge and recovery are back
+		s.AirDodged, s.Recovered = nil, nil
+	end
+	if s.Protect and s.Protect > 0 and now >= s.Protect then
+		s.Protect = 0
+		model:SetAttribute("ProtectUntil", 0)
+	end
+	if (a == "attack" or a == "dodge" or a == "hurt" or a == "stance" or a == "throw" or a == "thrown" or a == "guardbreak" or a == "burst") and now >= s.Busy then
+		setAction(model, "")
+		if a == "attack" then
+			model:SetAttribute("Move", "")
+		elseif a == "guardbreak" then
+			setGuard(model, s, C.Guard.Refill) -- back on their feet with part of a guard
+		end
+		s.Grab = nil
+	end
+	-- the guard: drains while held, comes back a moment after letting go
+	local G = C.Guard
+	if a == "block" then
+		s.GuardAt = now
+		setGuard(model, s, s.Guard - G.PerSecond * (dt or 1 / 60))
+		if s.Guard <= 0 then
+			breakGuard(model)
+		end
+	elseif s.Guard < G.Max and a ~= "guardbreak" and now - (s.GuardAt or 0) >= G.RegenDelay then
+		setGuard(model, s, s.Guard + G.Regen * (dt or 1 / 60))
+	end
+	if s.Combo > 0 and now - s.Quiet > 1 then
+		s.Combo = 0
+		model:SetAttribute("Combo", 0)
+		model:SetAttribute("ComboDamage", 0)
+	end
+	-- TRAINING option: the meter never runs out
+	if training and model:GetAttribute("InfMeter") and (model:GetAttribute("Meter") or 0) < C.MeterMax then
+		model:SetAttribute("Meter", C.MeterMax)
+	end
+	-- TRAINING: after a quiet moment, full health and a full meter, so you can keep practising
+	if training and alive(model) and now - s.Quiet > C.TrainingRefill then
+		if (model:GetAttribute("Health") or 0) < C.MaxHealth then
+			model:SetAttribute("Health", C.MaxHealth)
+		end
+		if (model:GetAttribute("Meter") or 0) < C.MeterMax then
+			model:SetAttribute("Meter", C.MeterMax)
+		end
+		if s.Guard < C.Guard.Max and a ~= "block" and a ~= "guardbreak" then
+			setGuard(model, s, C.Guard.Max)
 		end
 	end
 end

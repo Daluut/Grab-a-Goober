@@ -741,6 +741,14 @@ function methods:GetAttributes()
 	return self.__attrs
 end
 function methods:SetAttribute(k, v)
+	-- as strict as Roblox: a bad name or a value type attributes cannot hold throws
+	if type(k) ~= "string" or #k == 0 or #k > 100 or not k:match("^[%w_]+$") or k:sub(1, 3) == "RBX" then
+		error("SetAttribute: invalid attribute name " .. tostring(k), 2)
+	end
+	local tv = type(v)
+	if tv == "function" or tv == "thread" or tv == "userdata" or (tv == "table" and (getmetatable(v) == nil or getmetatable(v) == InstMT)) then
+		error("SetAttribute: " .. k .. " cannot hold a " .. (tv == "table" and (getmetatable(v) == InstMT and "Instance" or "table") or tv), 2)
+	end
 	self.__attrs[k] = v
 	local s = self.__attrSignals[k]
 	if s then
@@ -4012,6 +4020,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 local Knockout = require(RS.Duels:WaitForChild("Knockout"))
+local Report = require(script.Parent:WaitForChild("Report"))
 
 local Combat = {}
 local C = DuelConfig.Combat
@@ -4782,63 +4791,69 @@ function Combat.Protect(model, seconds)
 	model:SetAttribute("ProtectUntil", DuelConfig.Now() + seconds)
 end
 
+local stepBody
+
 function Combat.Step(dt)
-	stepShots(dt or 1 / 60)
-	local now = os.clock()
+	Report.Run("shots", stepShots, dt or 1 / 60)
 	for model, s in pairs(state) do
 		if not model.Parent then
 			state[model] = nil
 		else
-			local training = hooks.Training(model)
-			local a = model:GetAttribute("Action")
-			if (s.AirDodged or s.Recovered) and not airborne(model) then -- landed: the air dodge and recovery are back
-				s.AirDodged, s.Recovered = nil, nil
-			end
-			if s.Protect and s.Protect > 0 and now >= s.Protect then
-				s.Protect = 0
-				model:SetAttribute("ProtectUntil", 0)
-			end
-			if (a == "attack" or a == "dodge" or a == "hurt" or a == "stance" or a == "throw" or a == "thrown" or a == "guardbreak" or a == "burst") and now >= s.Busy then
-				setAction(model, "")
-				if a == "attack" then
-					model:SetAttribute("Move", "")
-				elseif a == "guardbreak" then
-					setGuard(model, s, C.Guard.Refill) -- back on their feet with part of a guard
-				end
-				s.Grab = nil
-			end
-			-- the guard: drains while held, comes back a moment after letting go
-			local G = C.Guard
-			if a == "block" then
-				s.GuardAt = now
-				setGuard(model, s, s.Guard - G.PerSecond * (dt or 1 / 60))
-				if s.Guard <= 0 then
-					breakGuard(model)
-				end
-			elseif s.Guard < G.Max and a ~= "guardbreak" and now - (s.GuardAt or 0) >= G.RegenDelay then
-				setGuard(model, s, s.Guard + G.Regen * (dt or 1 / 60))
-			end
-			if s.Combo > 0 and now - s.Quiet > 1 then
-				s.Combo = 0
-				model:SetAttribute("Combo", 0)
-				model:SetAttribute("ComboDamage", 0)
-			end
-			-- TRAINING option: the meter never runs out
-			if training and model:GetAttribute("InfMeter") and (model:GetAttribute("Meter") or 0) < C.MeterMax then
-				model:SetAttribute("Meter", C.MeterMax)
-			end
-			-- TRAINING: after a quiet moment, full health and a full meter, so you can keep practising
-			if training and alive(model) and now - s.Quiet > C.TrainingRefill then
-				if (model:GetAttribute("Health") or 0) < C.MaxHealth then
-					model:SetAttribute("Health", C.MaxHealth)
-				end
-				if (model:GetAttribute("Meter") or 0) < C.MeterMax then
-					model:SetAttribute("Meter", C.MeterMax)
-				end
-				if s.Guard < C.Guard.Max and a ~= "block" and a ~= "guardbreak" then
-					setGuard(model, s, C.Guard.Max)
-				end
-			end
+			Report.Run("combat for " .. model.Name, stepBody, model, s, dt) -- one broken body never stops the rest
+		end
+	end
+end
+
+function stepBody(model, s, dt)
+	local now = os.clock()
+	local training = hooks.Training(model)
+	local a = model:GetAttribute("Action")
+	if (s.AirDodged or s.Recovered) and not airborne(model) then -- landed: the air dodge and recovery are back
+		s.AirDodged, s.Recovered = nil, nil
+	end
+	if s.Protect and s.Protect > 0 and now >= s.Protect then
+		s.Protect = 0
+		model:SetAttribute("ProtectUntil", 0)
+	end
+	if (a == "attack" or a == "dodge" or a == "hurt" or a == "stance" or a == "throw" or a == "thrown" or a == "guardbreak" or a == "burst") and now >= s.Busy then
+		setAction(model, "")
+		if a == "attack" then
+			model:SetAttribute("Move", "")
+		elseif a == "guardbreak" then
+			setGuard(model, s, C.Guard.Refill) -- back on their feet with part of a guard
+		end
+		s.Grab = nil
+	end
+	-- the guard: drains while held, comes back a moment after letting go
+	local G = C.Guard
+	if a == "block" then
+		s.GuardAt = now
+		setGuard(model, s, s.Guard - G.PerSecond * (dt or 1 / 60))
+		if s.Guard <= 0 then
+			breakGuard(model)
+		end
+	elseif s.Guard < G.Max and a ~= "guardbreak" and now - (s.GuardAt or 0) >= G.RegenDelay then
+		setGuard(model, s, s.Guard + G.Regen * (dt or 1 / 60))
+	end
+	if s.Combo > 0 and now - s.Quiet > 1 then
+		s.Combo = 0
+		model:SetAttribute("Combo", 0)
+		model:SetAttribute("ComboDamage", 0)
+	end
+	-- TRAINING option: the meter never runs out
+	if training and model:GetAttribute("InfMeter") and (model:GetAttribute("Meter") or 0) < C.MeterMax then
+		model:SetAttribute("Meter", C.MeterMax)
+	end
+	-- TRAINING: after a quiet moment, full health and a full meter, so you can keep practising
+	if training and alive(model) and now - s.Quiet > C.TrainingRefill then
+		if (model:GetAttribute("Health") or 0) < C.MaxHealth then
+			model:SetAttribute("Health", C.MaxHealth)
+		end
+		if (model:GetAttribute("Meter") or 0) < C.MeterMax then
+			model:SetAttribute("Meter", C.MeterMax)
+		end
+		if s.Guard < C.Guard.Max and a ~= "block" and a ~= "guardbreak" then
+			setGuard(model, s, C.Guard.Max)
 		end
 	end
 end
@@ -5036,6 +5051,7 @@ local MatchManager = require(script.Parent:WaitForChild("MatchManager"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
 local Leaderboard = require(script.Parent:WaitForChild("Leaderboard"))
 local Purchases = require(script.Parent:WaitForChild("Purchases"))
+local Report = require(script.Parent:WaitForChild("Report"))
 local V = Security.Validate
 
 Players.CharacterAutoLoads = false
@@ -5415,10 +5431,7 @@ Net.OnServerEvent:Connect(function(player, msg, ...)
 	local h = type(msg) == "string" and Handlers[msg]
 	if h and Security.Allow(player, msg) then
 		-- one failing request never stops the others; the reason goes to Output so it can be fixed
-		local ok, err = pcall(h, player, ...)
-		if not ok then
-			warn("[Duels] request " .. msg .. " from " .. player.Name .. " failed: " .. tostring(err))
-		end
+		Report.Run("request " .. msg .. " from " .. player.Name, h, player, ...)
 	end
 end)
 
@@ -5505,10 +5518,11 @@ Profile.OnChanged = function(player)
 	end
 end
 
+-- each part runs on its own: an error in one (reported, see Report) never freezes the matches
 RunService.Heartbeat:Connect(function(dt)
-	Combat.Step(dt)
-	MatchManager.Step(dt)
-	Leaderboard.Step()
+	Report.Run("combat step", Combat.Step, dt)
+	Report.Run("match step", MatchManager.Step, dt)
+	Report.Run("leaderboard step", Leaderboard.Step)
 end)
 ]==],
 ["Match"] = [==[--[[
@@ -5866,6 +5880,7 @@ local Match = require(script.Parent:WaitForChild("Match"))
 local Security = require(script.Parent:WaitForChild("Security"))
 local Maps = require(RS:WaitForChild("Duels"):WaitForChild("Maps"))
 local Knockout = require(RS:WaitForChild("Duels"):WaitForChild("Knockout"))
+local Report = require(script.Parent:WaitForChild("Report"))
 
 local MM = {}
 local M = DuelConfig.Matches
@@ -6411,29 +6426,42 @@ local function stepKnockout(inst, dt)
 	end
 end
 
-function MM.Step(dt)
-	for _, inst in pairs(instances) do
-		inst.Match:Step()
-		if inst.Stage then
-			stepKnockout(inst, dt)
-		end
-		local ci = cpuSlot(inst)
-		if ci then
-			local m = inst.Slots[ci].Character
-			if inst.Match:CanAct() then
-				Sparring.Step(m, bodyIn(inst, 3 - ci), dt)
-			else
-				local hum = m:FindFirstChildOfClass("Humanoid")
-				if hum then
-					hum:Move(Vector3.zero, false)
-				end
-			end
-		end
-		keepHonest(inst)
+-- the CPU fighter's turn (or standing still while nobody may act)
+local function stepCpu(inst, dt)
+	local ci = cpuSlot(inst)
+	if not ci then
+		return
 	end
-	Security.Mover.Step(dt)
-	pairLonely()
-	fillQueue()
+	local m = inst.Slots[ci].Character
+	if inst.Match:CanAct() then
+		Sparring.Step(m, bodyIn(inst, 3 - ci), dt)
+	else
+		local hum = m:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum:Move(Vector3.zero, false)
+		end
+	end
+end
+
+-- one instance's frame; the rounds first, and each part apart, so a failing CPU or stage never stops the rounds
+local function stepInstance(inst, dt)
+	local id = tostring(inst.Id)
+	Report.Run("match " .. id .. " rounds", inst.Match.Step, inst.Match)
+	if inst.Stage then
+		Report.Run("match " .. id .. " knockout stage", stepKnockout, inst, dt)
+	end
+	Report.Run("match " .. id .. " cpu", stepCpu, inst, dt)
+	Report.Run("match " .. id .. " bounds", keepHonest, inst)
+end
+
+function MM.Step(dt)
+	-- every instance on its own: one broken match never stops the others (or the queue below)
+	for _, inst in pairs(instances) do
+		stepInstance(inst, dt)
+	end
+	Report.Run("movement check", Security.Mover.Step, dt)
+	Report.Run("pairing", pairLonely)
+	Report.Run("queue", fillQueue)
 end
 
 function MM.Init(remote, h)
@@ -7310,6 +7338,50 @@ function Purchases.Init()
 end
 
 return Purchases
+]==],
+["Report"] = [==[--[[
+	REPORT  (ServerScriptService.Duels.Report)   a server error, said once where you can see it
+	Report.Run(where, fn, ...) -> ok   runs fn; on an error it warns "[Duels] <where> failed: ..." with the
+	                                   line it came from (the same message at most every 10 s) and carries on
+	In Studio the newest error is also put on ReplicatedStorage.Duels (attribute ServerError), and the client
+	shows it in a red bar, so a broken step can't hide behind a frozen match.
+]]
+local RS = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Report = {}
+local last = {}
+
+local function note(where, err, trace)
+	local msg = where .. " failed: " .. tostring(err)
+	local t = os.clock()
+	if last[msg] and t - last[msg] < 10 then
+		return
+	end
+	last[msg] = t
+	warn("[Duels] " .. msg .. (trace and ("\n" .. trace) or ""))
+	if RunService:IsStudio() then
+		local folder = RS:FindFirstChild("Duels")
+		if folder then
+			folder:SetAttribute("ServerError", string.sub(msg, 1, 300))
+		end
+	end
+end
+Report.Note = note
+
+function Report.Run(where, fn, ...)
+	local trace
+	local ok, err = xpcall(fn, function(e)
+		trace = debug.traceback(nil, 2)
+		return e
+	end, ...)
+	if not ok then
+		note(where, err, trace)
+	end
+	return ok
+end
+
+return Report
 ]==],
 ["Rig"] = [==[--[[
 	RIG  (ServerScriptService.Duels.Rig)
@@ -11626,6 +11698,38 @@ for _, t in ipairs({ Enum.CoreGuiType.Backpack, Enum.CoreGuiType.Health }) do
 	pcall(function()
 		StarterGui:SetCoreGuiEnabled(t, false)
 	end)
+end
+
+-- STUDIO ONLY: a server error (Report) shows in a red bar, so it can be screenshotted and fixed
+if RunService:IsStudio() then
+	local bar
+	local function showError()
+		local msg = RS.Duels:GetAttribute("ServerError")
+		if not msg or msg == "" then
+			return
+		end
+		if not bar then
+			local gui = Instance.new("ScreenGui")
+			gui.Name = "DuelsServerError"
+			gui.DisplayOrder = 1000
+			gui.ResetOnSpawn = false
+			gui.IgnoreGuiInset = true
+			bar = Instance.new("TextLabel")
+			bar.Size = UDim2.new(1, 0, 0, 44)
+			bar.Position = UDim2.fromScale(0, 1)
+			bar.AnchorPoint = Vector2.new(0, 1)
+			bar.BackgroundColor3 = Color3.fromRGB(150, 20, 30)
+			bar.TextColor3 = Color3.new(1, 1, 1)
+			bar.TextWrapped = true
+			bar.TextScaled = true
+			bar.Font = Enum.Font.Code
+			bar.Parent = gui
+			gui.Parent = player:WaitForChild("PlayerGui")
+		end
+		bar.Text = "[STUDIO] SERVER ERROR: " .. msg
+	end
+	RS.Duels:GetAttributeChangedSignal("ServerError"):Connect(showError)
+	showError()
 end
 
 Input.Init()
@@ -19183,6 +19287,58 @@ do
 	E.__STEP(0.3)
 	check(inst.Closed, "leaving closes the Knockout match")
 	errors("knockout")
+end
+
+-- ONE ERROR NEVER FREEZES THE MATCHES: a combat step or a CPU step that throws every frame is reported (once,
+-- with where it failed) and the rounds still run: before, it froze the round in its intro (no hits, no timer, a
+-- still CPU, no arcade opponent)
+do
+	local CombatS = env.require(sfolder.Combat)
+	local Sparring = env.require(sfolder.Sparring)
+	local Report = env.require(sfolder.Report)
+	local MM = env.require(sfolder.MatchManager)
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(DuelConfig.PickCooldown + 0.6)
+	local realStep, realSpar = CombatS.Step, Sparring.Step
+	CombatS.Step = function()
+		error("broken combat step")
+	end
+	Sparring.Step = function()
+		error("broken cpu step")
+	end
+	local before = #E.__shared.LOG
+	mattrPlayer = p1
+	send(p1, "VsCpu", 1, "Easy", 2)
+	local reached = false
+	for _ = 1, 120 do
+		E.__STEP(0.1)
+		if mattr("DuelPhase") == "fight" then
+			reached = true
+			break
+		end
+	end
+	E.__STEP(0.5)
+	CombatS.Step, Sparring.Step = realStep, realSpar
+	local said, sayCount = false, 0
+	for k = before + 1, #E.__shared.LOG do
+		local line = E.__shared.LOG[k]
+		if line:find("[Duels] combat step failed", 1, true) and line:find("broken combat step", 1, true) then
+			said = true
+			sayCount += 1
+		end
+	end
+	check(reached, "a combat step that throws every frame no longer freezes the round in its intro")
+	check(said and sayCount <= 2, "the error is said in Output with where it failed, not every frame (" .. sayCount .. "x)")
+	check((RS.Duels:GetAttribute("ServerError") or ""):find("failed", 1, true) ~= nil, "in Studio the newest server error is on ReplicatedStorage.Duels for the red bar")
+	check(Report.Run("test", function() end) == true and Report.Run("test", error, "x") == false, "Report.Run says whether it ran cleanly")
+	RS.Duels:SetAttribute("ServerError", nil)
+	local inst = MM.Of(p1)
+	check(inst ~= nil and inst.Match:CanAct(), "and the fight is on")
+	table.clear(E.__shared.ERRORS)
+	E.__STEP(0.2)
+	errors("one error never freezes the matches")
 end
 
 print(FAILS == 0 and "DUELS: ALL CHECKS PASSED" or ("DUELS: " .. FAILS .. " CHECK(S) FAILED"))

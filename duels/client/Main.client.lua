@@ -48,6 +48,38 @@ for _, t in ipairs({ Enum.CoreGuiType.Backpack, Enum.CoreGuiType.Health }) do
 	end)
 end
 
+-- STUDIO ONLY: a server error (Report) shows in a red bar, so it can be screenshotted and fixed
+if RunService:IsStudio() then
+	local bar
+	local function showError()
+		local msg = RS.Duels:GetAttribute("ServerError")
+		if not msg or msg == "" then
+			return
+		end
+		if not bar then
+			local gui = Instance.new("ScreenGui")
+			gui.Name = "DuelsServerError"
+			gui.DisplayOrder = 1000
+			gui.ResetOnSpawn = false
+			gui.IgnoreGuiInset = true
+			bar = Instance.new("TextLabel")
+			bar.Size = UDim2.new(1, 0, 0, 44)
+			bar.Position = UDim2.fromScale(0, 1)
+			bar.AnchorPoint = Vector2.new(0, 1)
+			bar.BackgroundColor3 = Color3.fromRGB(150, 20, 30)
+			bar.TextColor3 = Color3.new(1, 1, 1)
+			bar.TextWrapped = true
+			bar.TextScaled = true
+			bar.Font = Enum.Font.Code
+			bar.Parent = gui
+			gui.Parent = player:WaitForChild("PlayerGui")
+		end
+		bar.Text = "[STUDIO] SERVER ERROR: " .. msg
+	end
+	RS.Duels:GetAttributeChangedSignal("ServerError"):Connect(showError)
+	showError()
+end
+
 Input.Init()
 ArenaView.Build()
 Menu.Init(RS.Duels:WaitForChild("Net"))

@@ -36,6 +36,7 @@ local Match = require(script.Parent:WaitForChild("Match"))
 local Security = require(script.Parent:WaitForChild("Security"))
 local Maps = require(RS:WaitForChild("Duels"):WaitForChild("Maps"))
 local Knockout = require(RS:WaitForChild("Duels"):WaitForChild("Knockout"))
+local Report = require(script.Parent:WaitForChild("Report"))
 
 local MM = {}
 local M = DuelConfig.Matches
@@ -581,29 +582,42 @@ local function stepKnockout(inst, dt)
 	end
 end
 
-function MM.Step(dt)
-	for _, inst in pairs(instances) do
-		inst.Match:Step()
-		if inst.Stage then
-			stepKnockout(inst, dt)
-		end
-		local ci = cpuSlot(inst)
-		if ci then
-			local m = inst.Slots[ci].Character
-			if inst.Match:CanAct() then
-				Sparring.Step(m, bodyIn(inst, 3 - ci), dt)
-			else
-				local hum = m:FindFirstChildOfClass("Humanoid")
-				if hum then
-					hum:Move(Vector3.zero, false)
-				end
-			end
-		end
-		keepHonest(inst)
+-- the CPU fighter's turn (or standing still while nobody may act)
+local function stepCpu(inst, dt)
+	local ci = cpuSlot(inst)
+	if not ci then
+		return
 	end
-	Security.Mover.Step(dt)
-	pairLonely()
-	fillQueue()
+	local m = inst.Slots[ci].Character
+	if inst.Match:CanAct() then
+		Sparring.Step(m, bodyIn(inst, 3 - ci), dt)
+	else
+		local hum = m:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum:Move(Vector3.zero, false)
+		end
+	end
+end
+
+-- one instance's frame; the rounds first, and each part apart, so a failing CPU or stage never stops the rounds
+local function stepInstance(inst, dt)
+	local id = tostring(inst.Id)
+	Report.Run("match " .. id .. " rounds", inst.Match.Step, inst.Match)
+	if inst.Stage then
+		Report.Run("match " .. id .. " knockout stage", stepKnockout, inst, dt)
+	end
+	Report.Run("match " .. id .. " cpu", stepCpu, inst, dt)
+	Report.Run("match " .. id .. " bounds", keepHonest, inst)
+end
+
+function MM.Step(dt)
+	-- every instance on its own: one broken match never stops the others (or the queue below)
+	for _, inst in pairs(instances) do
+		stepInstance(inst, dt)
+	end
+	Report.Run("movement check", Security.Mover.Step, dt)
+	Report.Run("pairing", pairLonely)
+	Report.Run("queue", fillQueue)
 end
 
 function MM.Init(remote, h)
