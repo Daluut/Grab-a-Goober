@@ -1564,6 +1564,9 @@ do
 			check(SpriteSet.For(n).V ~= 2, DuelConfig.Roster[n].Name .. " waits for a sheet upload (id 0) and keeps the old art meanwhile")
 		else
 			check(SpriteSet.For(n).V == 2 and #SpriteSet.Missing(n) == 0, DuelConfig.Roster[n].Name .. " is on the new art, nothing missing")
+			local e = SpriteSet.Sheet2.Fighters[n]
+			local want = DuelConfig.Pixel / (SpriteSet.Sheet2.Ratio or 2) * (e.Scale or 1)
+			check(e.Scale ~= nil and math.abs(SpriteSet.For(n).Pixel - want) < 1e-9, DuelConfig.Roster[n].Name .. " is drawn at its packed size (x" .. tostring(e.Scale) .. ", as tall as the old art)")
 		end
 	end
 	DuelConfig.Art.V2 = {}

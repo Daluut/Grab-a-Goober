@@ -95,7 +95,7 @@ function SpriteSet.For(n)
 	end
 	local entry, ids = v2Ready(n)
 	if entry then
-		local P = DuelConfig.Pixel / (Sheet2.Ratio or 2)
+		local P = DuelConfig.Pixel / (Sheet2.Ratio or 2) * (entry.Scale or 1) -- (Scale: as tall as everyone)
 		local sheets = {}
 		for i = 1, entry.Sheets do
 			sheets[i] = "rbxassetid://" .. tostring(ids.Sheets[i])

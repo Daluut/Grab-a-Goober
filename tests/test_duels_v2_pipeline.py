@@ -177,5 +177,15 @@ with tempfile.TemporaryDirectory() as tmp:
     logs = []
     check(F.convert(d, log=logs.append) == -1 and any("not an animation name" in l for l in logs), "a raw file with a wrong name is refused")
 
+# every packed fighter is drawn so its idle stands STAND_H fighter pixels tall (as tall as the old art)
+_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_lua = open(os.path.join(_root, "duels", "shared", "DuelSheet2.lua"), encoding="utf-8").read()
+import re as _re
+for _m in _re.finditer(r"-- (\d\d_\w+)\n\t\t\tSheets = \d+,\n\t\t\tScale = ([\d.]+)", _lua):
+    _idle = Image.open(os.path.join(_root, "assets", "duels", "source", "v2", _m.group(1), "idleA.png")).convert("RGBA")
+    _b = _idle.crop((0, 0, 128, 128)).getbbox()
+    _h = _b[3] - _b[1]
+    check(abs(float(_m.group(2)) * _h - V.STAND_H) <= 1, f"{_m.group(1)}: idle {_h} px x {_m.group(2)} = about {V.STAND_H} px tall")
+
 print("V2 PIPELINE: ALL CHECKS PASSED" if FAILS == 0 else f"V2 PIPELINE: {FAILS} CHECK(S) FAILED")
 sys.exit(1 if FAILS else 0)
