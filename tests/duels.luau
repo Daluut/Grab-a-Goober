@@ -3094,6 +3094,19 @@ do
 	RS.Duels:SetAttribute("ServerError", nil)
 	local inst = MM.Of(p1)
 	check(inst ~= nil and inst.Match:CanAct(), "and the fight is on")
+	-- HUD: the controls line names our fighter's moves, and the stance badge clears the ability icons
+	E.__STEP(0.2)
+	local Hud = env.require(cfolder.CombatHud)
+	local kit = DuelConfig.Roster[1].Kit
+	local line = Hud.Keys and Hud.Keys.Text or ""
+	check(line:find(kit.S1Name, 1, true) and line:find(kit.S2Name, 1, true) and line:find(kit.Ult, 1, true), "the controls line names your moves: " .. line)
+	check(Hud.KeysText(nil):find("ABILITIES", 1, true) ~= nil, "with no fighter it says ABILITIES")
+	local hudGui = p1.PlayerGui:FindFirstChild("DuelHud")
+	local badge = hudGui and hudGui:FindFirstChild("Stance1", true)
+	local box = hudGui and hudGui:FindFirstChild("Ability1_1", true)
+	local nameL = hudGui and hudGui:FindFirstChild("FighterName1", true)
+	check(badge and box and nameL and badge.Position.X.Scale + badge.Size.X.Scale <= box.Position.X.Scale
+		and nameL.Position.X.Scale + nameL.Size.X.Scale <= badge.Position.X.Scale + 1e-6, "name, stance badge, ability icons side by side without overlapping")
 	table.clear(E.__shared.ERRORS)
 	E.__STEP(0.2)
 	errors("one error never freezes the matches")

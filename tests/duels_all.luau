@@ -9438,6 +9438,19 @@ local ko, tag, timer, pips, pauseFn
 local STATES = { "STEADY", "STRAINED", "HURT", "CRITICAL" }
 local MILESTONES = { [5] = "NICE!", [10] = "GREAT!", [15] = "AMAZING!", [20] = "UNSTOPPABLE!" }
 
+local keysFighter, refreshKeys -- the controls line names our own fighter's moves
+
+-- the controls line; with a fighter, its abilities and ultimate by name ("U GALE RUSH")
+function CombatHud.KeysText(fighterId)
+	local L = Input.Label
+	local f = fighterId and DuelConfig.Roster[fighterId]
+	local kit = f and f.Kit
+	local abilities = kit and string.format("%s %s   %s %s   %s ULT: %s", L("Ability1"), kit.S1Name, L("Ability2"), kit.S2Name, L("Ultimate"), kit.Ult)
+		or string.format("%s %s ABILITIES   %s ULT", L("Ability1"), L("Ability2"), L("Ultimate"))
+	return string.format("%s %s MOVE   %s JUMP   %s LIGHT   %s HEAVY   %s BLOCK   %s DASH   %s   %s STANCE",
+		L("Left"), L("Right"), L("Jump"), L("Light"), L("Heavy"), L("Block"), L("Dodge"), abilities, L("Stance"))
+end
+
 local function bodyIn(slot)
 	return MatchLink.Fighter(slot) -- only bodies in our own match instance
 end
@@ -9502,7 +9515,7 @@ local function buildSide(top, slot)
 		TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left,
 		AnchorPoint = Vector2.new(ax, 0),
 		Position = UDim2.fromScale(right and 1 - barX or barX, 0.64),
-		Size = UDim2.fromScale(0.2, 0.17),
+		Size = UDim2.fromScale(0.09, 0.17),
 		TextStrokeTransparency = 0,
 		TextStrokeColor3 = C.Ink,
 	})
@@ -9515,8 +9528,8 @@ local function buildSide(top, slot)
 		BackgroundColor3 = C.Ink,
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(ax, 0),
-		Position = UDim2.fromScale(right and 1 - barX - 0.21 or barX + 0.21, 0.66),
-		Size = UDim2.fromScale(0.14, 0.13),
+		Position = UDim2.fromScale(right and 1 - barX - 0.095 or barX + 0.095, 0.66),
+		Size = UDim2.fromScale(0.125, 0.13), -- (ends before the ability icons at barX + 0.228)
 		TextStrokeTransparency = 0,
 		TextStrokeColor3 = C.Ink,
 	})
@@ -9663,14 +9676,14 @@ function CombatHud.Build(hud)
 	})
 	local function keys()
 		local L = Input.Label
-		CombatHud.Keys.Text = string.format("%s %s MOVE   %s JUMP   %s LIGHT   %s HEAVY   %s BLOCK   %s DASH   %s %s ABILITIES   %s ULT   %s STANCE",
-			L("Left"), L("Right"), L("Jump"), L("Light"), L("Heavy"), L("Block"), L("Dodge"), L("Ability1"), L("Ability2"), L("Ultimate"), L("Stance"))
+		CombatHud.Keys.Text = CombatHud.KeysText(keysFighter)
 		for _, s in ipairs(sides) do
 			s.Slots[1].Key.Text = L("Ability1")
 			s.Slots[2].Key.Text = L("Ability2")
 			s.Slots[3].Key.Text = L("Ultimate")
 		end
 	end
+	refreshKeys = keys
 	keys()
 	Input.OnChanged(keys)
 	tag.Text = "TRAINING   PAUSE FOR RESET, CPU MODE AND CPU LEVEL"
@@ -9924,6 +9937,15 @@ end
 function CombatHud.Step(now, dt)
 	dt = dt or 1 / 60
 	local tnow = DuelConfig.Now()
+	local lp = game:GetService("Players").LocalPlayer
+	local mine = lp and bodyIn(lp:GetAttribute("Slot") or 0)
+	local mineId = mine and mine:GetAttribute("FighterId") or nil
+	if mineId ~= keysFighter then
+		keysFighter = mineId
+		if refreshKeys then
+			refreshKeys()
+		end
+	end
 	local anyKo, partner = false, false
 	for slot, s in ipairs(sides) do
 		local m = bodyIn(slot)
@@ -19340,6 +19362,19 @@ do
 	RS.Duels:SetAttribute("ServerError", nil)
 	local inst = MM.Of(p1)
 	check(inst ~= nil and inst.Match:CanAct(), "and the fight is on")
+	-- HUD: the controls line names our fighter's moves, and the stance badge clears the ability icons
+	E.__STEP(0.2)
+	local Hud = env.require(cfolder.CombatHud)
+	local kit = DuelConfig.Roster[1].Kit
+	local line = Hud.Keys and Hud.Keys.Text or ""
+	check(line:find(kit.S1Name, 1, true) and line:find(kit.S2Name, 1, true) and line:find(kit.Ult, 1, true), "the controls line names your moves: " .. line)
+	check(Hud.KeysText(nil):find("ABILITIES", 1, true) ~= nil, "with no fighter it says ABILITIES")
+	local hudGui = p1.PlayerGui:FindFirstChild("DuelHud")
+	local badge = hudGui and hudGui:FindFirstChild("Stance1", true)
+	local box = hudGui and hudGui:FindFirstChild("Ability1_1", true)
+	local nameL = hudGui and hudGui:FindFirstChild("FighterName1", true)
+	check(badge and box and nameL and badge.Position.X.Scale + badge.Size.X.Scale <= box.Position.X.Scale
+		and nameL.Position.X.Scale + nameL.Size.X.Scale <= badge.Position.X.Scale + 1e-6, "name, stance badge, ability icons side by side without overlapping")
 	table.clear(E.__shared.ERRORS)
 	E.__STEP(0.2)
 	errors("one error never freezes the matches")
