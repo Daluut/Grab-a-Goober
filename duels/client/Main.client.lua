@@ -31,6 +31,8 @@ local player = Players.LocalPlayer
 local M = DuelConfig.Move
 local CB = DuelConfig.Combat
 local Net = RS.Duels:WaitForChild("Net")
+local KnockoutPlay = require(script.Parent:WaitForChild("KnockoutPlay"))
+KnockoutPlay.SetNet(Net)
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 
 -- Roblox's own walk controls would also move the body (and in 3D); the duel reads its own keys instead
@@ -427,6 +429,7 @@ local function control(now)
 	if grounded then
 		lastGrounded = now
 	end
+	KnockoutPlay.Pre(char, root, hum, grounded) -- (Knockout only) platforms and dropping through them
 	if fight(char, root, hum, now, grounded) then
 		Input.TakeJump(0) -- a jump pressed mid-action is dropped, not saved for later
 		rising = false
@@ -446,6 +449,8 @@ local function control(now)
 			lastGrounded = -math.huge
 		end
 		rising = true
+	elseif KnockoutPlay.Air(char, root, hum, grounded, char:GetAttribute("Face")) == "jump" then
+		rising = true -- (Knockout only) the extra jump, the recovery, fast fall
 	end
 	-- let go early for a short hop
 	if rising and not Input.JumpHeld() and vel.Y > 0 then
@@ -482,8 +487,11 @@ RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, fu
 	CameraRig.Grid = grid -- new-format fighters need an even scale (their pixels are half an arena pixel)
 	CameraRig.Follow(xs[1], xs[2], dt)
 	local mapId = MatchLink.Get("MapId") -- our match's stage (none: keep the last one, e.g. on the menu)
-	if mapId and mapId ~= ArenaView.MapId() then
-		ArenaView.Build(mapId)
+	local rules = MatchLink.Get("DuelRules") or "Duel" -- a Knockout stage draws its platforms and open edges
+	if mapId and (mapId ~= ArenaView.MapId() or rules ~= ArenaView.Rules()) then
+		ArenaView.Build(mapId, rules)
+	elseif not mapId and ArenaView.Rules() ~= "Duel" then
+		ArenaView.Build(nil, "Duel") -- back on the menu: the plain stage
 	end
 	local view = CameraRig.Apply(Menu.CameraOffset(now) + Fx.Step(now, dt, views))
 	ArenaView.Follow(view)

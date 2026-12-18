@@ -7,7 +7,7 @@
 	Keys: arrows / WASD / D-pad move, Enter / Z / A confirm, Esc / Backspace / B back to the fighter pick.
 
 	MapSelect.Build(router, stage, net) -> screen object (OnShow(intent), OnKey(key), Step(now))
-	  intent "cpuvs" fires Net "VsCpu" (fighter, level, opponent, mapId)
+	  intent "cpuvs" fires Net "VsCpu" (fighter, level, opponent, mapId, rules: router.Rules "Knockout" or nil)
 	  intent "trainvs" fires Net "Train" (fighter, opponent, level, mapId)
 	router.LastMap remembers the last stage picked (the cursor starts there).
 ]]
@@ -171,7 +171,7 @@ function MapSelect.Build(router, stage, net)
 		if self.Intent == "trainvs" then
 			net:FireServer("Train", router.Chosen, router.Opponent, router.CpuLevel, e.Id)
 		else
-			net:FireServer("VsCpu", router.Chosen, router.CpuLevel, router.Opponent, e.Id)
+			net:FireServer("VsCpu", router.Chosen, router.CpuLevel, router.Opponent, e.Id, router.Rules == "Knockout" and "Knockout" or nil)
 		end
 	end
 

@@ -481,8 +481,8 @@ function CharacterSelect.Build(router, stage)
 		self.Title.Text = self.Intent == "choose" and "CHARACTERS" or "SELECT YOUR FIGHTER"
 		local lvl = string.upper(router.CpuLevel or "Normal")
 		self.Mode.Text = ({ fight = "MODE: ONLINE DUEL", train = "TRAINING: PICK YOUR FIGHTER", choose = "CHOOSE YOUR MAIN",
-			cpu = "VS CPU " .. lvl .. ": PICK YOUR FIGHTER", arcade = "ARCADE: PICK YOUR FIGHTER",
-			trainvs = "TRAINING: PICK YOUR OPPONENT (CPU " .. lvl .. ")", cpuvs = "VS CPU: PICK YOUR OPPONENT (" .. lvl .. ")" })[self.Intent] or ""
+			cpu = (router.Rules == "Knockout" and "KNOCKOUT " or "VS CPU ") .. lvl .. ": PICK YOUR FIGHTER", arcade = "ARCADE: PICK YOUR FIGHTER",
+			trainvs = "TRAINING: PICK YOUR OPPONENT (CPU " .. lvl .. ")", cpuvs = (router.Rules == "Knockout" and "KNOCKOUT" or "VS CPU") .. ": PICK YOUR OPPONENT (" .. lvl .. ")" })[self.Intent] or ""
 		self.Opponent = self.Intent == "trainvs" or self.Intent == "cpuvs"
 		self.Locked = false
 		self.Ready.Visible = false

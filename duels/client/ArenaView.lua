@@ -99,7 +99,10 @@ local function layer(name, w, h, left, top, z, view)
 end
 
 local Maps = require(RS:WaitForChild("Duels"):WaitForChild("Maps"))
+local Knockout = require(RS.Duels:WaitForChild("Knockout"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local currentId = Maps.Default
+local currentRules = "Duel"
 local warned = {}
 
 local function col(c)
@@ -110,7 +113,69 @@ function ArenaView.MapId()
 	return currentId
 end
 
-function ArenaView.Build(mapId)
+function ArenaView.Rules()
+	return currentRules
+end
+
+-- KNOCKOUT: the open stage drawn over the map: the floor ends at the stage's edges (a drop into the dark
+-- either side, with a lip), the platforms as ledges in the map's colours, and the respawn lanterns
+local KO_ROWS = 160 -- the platform layer reaches this many art pixels above the floor top
+local function drawKnockout(map, view, W, left, floorTop)
+	local pal = map.Palette
+	local st = Knockout.Stage(map.Id)
+	local L = layer("KoStage", W, KO_ROWS + 40, left, floorTop + KO_ROWS * P, -0.2, view)
+	local function sx(x) -- stage studs -> layer art pixels
+		return math.floor((x - left) / P + 0.5)
+	end
+	local function sy(y) -- height above the floor top -> layer row
+		return KO_ROWS - math.floor((y - A.FloorY) / P + 0.5)
+	end
+	local fl = pal.Floor
+	local edgeL, edgeR = sx(-st.HalfWidth), sx(st.HalfWidth)
+	-- the pit: the floor art is covered past the edges, with a bright lip on each edge
+	frame(L, 0, KO_ROWS, edgeL, 40, col(pal.Backdrop), 0, 1)
+	frame(L, edgeR, KO_ROWS, W - edgeR, 40, col(pal.Backdrop), 0, 1)
+	frame(L, edgeL - 2, KO_ROWS, 2, 40, col(fl[1]), 0, 2)
+	frame(L, edgeR, KO_ROWS, 2, 40, col(fl[1]), 0, 2)
+	frame(L, edgeL - 3, KO_ROWS - 1, 4, 2, col(pal.Accent), 0, 3)
+	frame(L, edgeR - 1, KO_ROWS - 1, 4, 2, col(pal.Accent), 0, 3)
+	-- ledges: lit top edge, body, dark underside, two hanging tassels
+	for _, p in ipairs(st.Platforms or {}) do
+		local x0, w, y0 = sx(p.X - p.W / 2), math.floor(p.W / P + 0.5), sy(p.Y)
+		frame(L, x0, y0, w, 2, col(pal.Accent), 0, 3)
+		frame(L, x0, y0 + 2, w, 4, col(fl[1]), 0, 2)
+		frame(L, x0 + 2, y0 + 6, w - 4, 2, col(fl[3]), 0, 2)
+		for _, tx in ipairs({ 4, w - 6 }) do
+			frame(L, x0 + tx, y0 + 8, 2, 5, col(fl[2]), 0, 2)
+			frame(L, x0 + tx, y0 + 13, 2, 2, col(pal.Accent), 0, 3)
+		end
+	end
+	-- respawn lanterns follow their parts (made and removed by the server)
+	local lanterns = {}
+	return function()
+		local f = MatchLink.Folder()
+		local arena = f and f:FindFirstChild("DuelArena")
+		local ox = MatchLink.OriginX()
+		for slot = 1, 2 do
+			local part = arena and arena:FindFirstChild("Lantern" .. slot)
+			local g = lanterns[slot]
+			if part and not g then
+				g = { Body = frame(L, 0, 0, 30, 3, col(pal.Accent), 0, 4), Glow = frame(L, 0, 0, 10, 6, rgb(255, 214, 130), 0.2, 4) }
+				lanterns[slot] = g
+			end
+			if g then
+				g.Body.Visible, g.Glow.Visible = part ~= nil, part ~= nil
+				if part then
+					local x, top = sx(part.Position.X - ox) - 15, sy(part.Position.Y + part.Size.Y / 2)
+					g.Body.Position = px(x, top)
+					g.Glow.Position = px(x + 10, top + 3)
+				end
+			end
+		end
+	end
+end
+
+function ArenaView.Build(mapId, rules)
 	if folder then
 		folder:Destroy()
 		folder = nil
@@ -121,6 +186,9 @@ function ArenaView.Build(mapId)
 	end
 	if mapId then
 		currentId = Maps.Valid(mapId) and mapId or Maps.Default
+	end
+	if rules then
+		currentRules = rules == "Knockout" and "Knockout" or "Duel"
 	end
 	local map = Maps.Get(currentId)
 	local art, pal = map.Art, map.Palette
@@ -319,6 +387,9 @@ function ArenaView.Build(mapId)
 			frame(floor, x, 0, 1, centre and 12 or 6, centre and accent or col(pal.Floor[2]), centre and 0 or 0.4, 2)
 		end
 		return nil
+	end
+	if currentRules == "Knockout" then
+		table.insert(tickers, drawKnockout(map, view, W, left, floorTop))
 	end
 	for _, e in ipairs(map.Effects or {}) do
 		local make = K[e.Kind]

@@ -4152,6 +4152,11 @@ local function airborne(model)
 end
 Combat.Airborne = airborne
 
+-- the Knockout stage this body fights on (nil in a Duel)
+function Combat.StageOf(model)
+	return hooks and hooks.Stage and hooks.Stage(model) or nil
+end
+
 -- push a body: its owner's machine moves it (no lag for them); the server moves player-less bodies itself
 local function knock(model, vx, vy, stun)
 	if math.abs(vx) > 40 then -- (a Knockout launch: the movement check lets the body fly this fast for a moment)
@@ -8103,6 +8108,37 @@ function Sparring.Step(model, opponent, dt)
 	local face = dx >= 0 and 1 or -1
 	local dist = math.abs(dx)
 	local oAct = opponent:GetAttribute("Action")
+	-- KNOCKOUT: knocked off the stage, a fighting CPU heads home: drifts back, spends its extra jump as it
+	-- falls, then its recovery (the same moves a player has)
+	local stage = b.Mode == "fight" and Combat.StageOf(model)
+	if stage and act ~= "hurt" and act ~= "ko" then
+		local KC = DuelConfig.Knockout
+		if not Combat.Airborne(model) then
+			b.AirJumps, b.Recovered = KC.Air.Jumps, false
+		else
+			local lx = root.Position.X - (model:GetAttribute("OriginX") or 0)
+			local foot = root.Position.Y - DuelConfig.RootHeight()
+			if math.abs(lx) > stage.HalfWidth - 0.5 or foot < DuelConfig.Arena.FloorY - 0.5 then
+				local home = lx > 0 and -1 or 1
+				model:SetAttribute("Face", home)
+				hum:Move(Vector3.new(home, 0, 0), false)
+				local v = root.AssemblyLinearVelocity
+				if v.Y < 0 and not Combat.Busy(model) then
+					if (b.AirJumps or 0) > 0 then
+						b.AirJumps -= 1
+						root.AssemblyLinearVelocity = Vector3.new(home * hum.WalkSpeed, DuelConfig.JumpPower(), 0)
+						hum:ChangeState(Enum.HumanoidStateType.Freefall)
+					elseif not b.Recovered then
+						b.Recovered = true
+						if Combat.Recover(model, home) then
+							root.AssemblyLinearVelocity = Vector3.new(home * KC.Recover.Drift, KC.Recover.Up, 0)
+						end
+					end
+				end
+				return
+			end
+		end
+	end
 	-- TRAINING modes
 	if b.Mode == "stand" then
 		hum:Move(Vector3.zero, false)
@@ -8395,7 +8431,10 @@ local function layer(name, w, h, left, top, z, view)
 end
 
 local Maps = require(RS:WaitForChild("Duels"):WaitForChild("Maps"))
+local Knockout = require(RS.Duels:WaitForChild("Knockout"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local currentId = Maps.Default
+local currentRules = "Duel"
 local warned = {}
 
 local function col(c)
@@ -8406,7 +8445,69 @@ function ArenaView.MapId()
 	return currentId
 end
 
-function ArenaView.Build(mapId)
+function ArenaView.Rules()
+	return currentRules
+end
+
+-- KNOCKOUT: the open stage drawn over the map: the floor ends at the stage's edges (a drop into the dark
+-- either side, with a lip), the platforms as ledges in the map's colours, and the respawn lanterns
+local KO_ROWS = 160 -- the platform layer reaches this many art pixels above the floor top
+local function drawKnockout(map, view, W, left, floorTop)
+	local pal = map.Palette
+	local st = Knockout.Stage(map.Id)
+	local L = layer("KoStage", W, KO_ROWS + 40, left, floorTop + KO_ROWS * P, -0.2, view)
+	local function sx(x) -- stage studs -> layer art pixels
+		return math.floor((x - left) / P + 0.5)
+	end
+	local function sy(y) -- height above the floor top -> layer row
+		return KO_ROWS - math.floor((y - A.FloorY) / P + 0.5)
+	end
+	local fl = pal.Floor
+	local edgeL, edgeR = sx(-st.HalfWidth), sx(st.HalfWidth)
+	-- the pit: the floor art is covered past the edges, with a bright lip on each edge
+	frame(L, 0, KO_ROWS, edgeL, 40, col(pal.Backdrop), 0, 1)
+	frame(L, edgeR, KO_ROWS, W - edgeR, 40, col(pal.Backdrop), 0, 1)
+	frame(L, edgeL - 2, KO_ROWS, 2, 40, col(fl[1]), 0, 2)
+	frame(L, edgeR, KO_ROWS, 2, 40, col(fl[1]), 0, 2)
+	frame(L, edgeL - 3, KO_ROWS - 1, 4, 2, col(pal.Accent), 0, 3)
+	frame(L, edgeR - 1, KO_ROWS - 1, 4, 2, col(pal.Accent), 0, 3)
+	-- ledges: lit top edge, body, dark underside, two hanging tassels
+	for _, p in ipairs(st.Platforms or {}) do
+		local x0, w, y0 = sx(p.X - p.W / 2), math.floor(p.W / P + 0.5), sy(p.Y)
+		frame(L, x0, y0, w, 2, col(pal.Accent), 0, 3)
+		frame(L, x0, y0 + 2, w, 4, col(fl[1]), 0, 2)
+		frame(L, x0 + 2, y0 + 6, w - 4, 2, col(fl[3]), 0, 2)
+		for _, tx in ipairs({ 4, w - 6 }) do
+			frame(L, x0 + tx, y0 + 8, 2, 5, col(fl[2]), 0, 2)
+			frame(L, x0 + tx, y0 + 13, 2, 2, col(pal.Accent), 0, 3)
+		end
+	end
+	-- respawn lanterns follow their parts (made and removed by the server)
+	local lanterns = {}
+	return function()
+		local f = MatchLink.Folder()
+		local arena = f and f:FindFirstChild("DuelArena")
+		local ox = MatchLink.OriginX()
+		for slot = 1, 2 do
+			local part = arena and arena:FindFirstChild("Lantern" .. slot)
+			local g = lanterns[slot]
+			if part and not g then
+				g = { Body = frame(L, 0, 0, 30, 3, col(pal.Accent), 0, 4), Glow = frame(L, 0, 0, 10, 6, rgb(255, 214, 130), 0.2, 4) }
+				lanterns[slot] = g
+			end
+			if g then
+				g.Body.Visible, g.Glow.Visible = part ~= nil, part ~= nil
+				if part then
+					local x, top = sx(part.Position.X - ox) - 15, sy(part.Position.Y + part.Size.Y / 2)
+					g.Body.Position = px(x, top)
+					g.Glow.Position = px(x + 10, top + 3)
+				end
+			end
+		end
+	end
+end
+
+function ArenaView.Build(mapId, rules)
 	if folder then
 		folder:Destroy()
 		folder = nil
@@ -8417,6 +8518,9 @@ function ArenaView.Build(mapId)
 	end
 	if mapId then
 		currentId = Maps.Valid(mapId) and mapId or Maps.Default
+	end
+	if rules then
+		currentRules = rules == "Knockout" and "Knockout" or "Duel"
 	end
 	local map = Maps.Get(currentId)
 	local art, pal = map.Art, map.Palette
@@ -8615,6 +8719,9 @@ function ArenaView.Build(mapId)
 			frame(floor, x, 0, 1, centre and 12 or 6, centre and accent or col(pal.Floor[2]), centre and 0 or 0.4, 2)
 		end
 		return nil
+	end
+	if currentRules == "Knockout" then
+		table.insert(tickers, drawKnockout(map, view, W, left, floorTop))
 	end
 	for _, e in ipairs(map.Effects or {}) do
 		local make = K[e.Kind]
@@ -9395,8 +9502,8 @@ function CharacterSelect.Build(router, stage)
 		self.Title.Text = self.Intent == "choose" and "CHARACTERS" or "SELECT YOUR FIGHTER"
 		local lvl = string.upper(router.CpuLevel or "Normal")
 		self.Mode.Text = ({ fight = "MODE: ONLINE DUEL", train = "TRAINING: PICK YOUR FIGHTER", choose = "CHOOSE YOUR MAIN",
-			cpu = "VS CPU " .. lvl .. ": PICK YOUR FIGHTER", arcade = "ARCADE: PICK YOUR FIGHTER",
-			trainvs = "TRAINING: PICK YOUR OPPONENT (CPU " .. lvl .. ")", cpuvs = "VS CPU: PICK YOUR OPPONENT (" .. lvl .. ")" })[self.Intent] or ""
+			cpu = (router.Rules == "Knockout" and "KNOCKOUT " or "VS CPU ") .. lvl .. ": PICK YOUR FIGHTER", arcade = "ARCADE: PICK YOUR FIGHTER",
+			trainvs = "TRAINING: PICK YOUR OPPONENT (CPU " .. lvl .. ")", cpuvs = (router.Rules == "Knockout" and "KNOCKOUT" or "VS CPU") .. ": PICK YOUR OPPONENT (" .. lvl .. ")" })[self.Intent] or ""
 		self.Opponent = self.Intent == "trainvs" or self.Intent == "cpuvs"
 		self.Locked = false
 		self.Ready.Visible = false
@@ -9483,6 +9590,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
+local Knockout = require(RS.Duels:WaitForChild("Knockout"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local Input = require(script.Parent:WaitForChild("Input"))
@@ -9627,6 +9735,19 @@ local function buildSide(top, slot)
 	for i = 1, 9 do
 		Kit.make("Frame", { Name = "Notch", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.5, Position = UDim2.fromScale(i / 10, 0.7), Size = UDim2.new(0, 2, 0.3, 0), ZIndex = 3 }, bar)
 	end
+	-- KNOCKOUT: the bar's place shows damage percent (white > gold > red) and the lives left as lanterns
+	local ko = Kit.make("Frame", { Name = "Ko" .. slot, BackgroundTransparency = 1, Visible = false, AnchorPoint = Vector2.new(ax, 0), Position = UDim2.fromScale(right and 1 - barX or barX, 0), Size = UDim2.fromScale(0.335, 0.42) }, top)
+	s.Ko = ko
+	s.KoPct = Kit.text(ko, { Name = "Percent", Text = "0%", TextColor3 = C.Paper, TextXAlignment = right and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(right and 0 or 1, 0.5), Position = UDim2.fromScale(right and 0 or 1, 0.5), Size = UDim2.fromScale(0.45, 0.9), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	s.KoScale = Kit.make("UIScale", { Scale = 1 }, s.KoPct)
+	s.Lanterns = {}
+	for i = 1, DuelConfig.Knockout.Lives do
+		local l = Kit.make("Frame", { Name = "Life" .. i, BackgroundColor3 = C.Gold, AnchorPoint = Vector2.new(ax, 0.5), Position = UDim2.fromScale(right and 1 - (i - 1) * 0.1 or (i - 1) * 0.1, 0.5), Size = UDim2.fromScale(0.07, 0.5) }, ko)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, l)
+		Kit.make("Frame", { Name = "Glow", BackgroundColor3 = Color3.new(1, 1, 0.85), Position = UDim2.fromScale(0.3, 0.25), Size = UDim2.fromScale(0.4, 0.4) }, l)
+		s.Lanterns[i] = l
+	end
+	s.KoShown = 0
 	-- ultimate meter
 	local meter, meterLine = pixelBox(top, {
 		Name = "Meter" .. slot,
@@ -9848,6 +9969,28 @@ local function stepSide(s, m, now, dt, tnow)
 	s.Name.TextColor3 = r and r.Accent or C.Paper
 	local max = m:GetAttribute("MaxHealth") or CB.MaxHealth
 	local k = math.clamp((m:GetAttribute("Health") or max) / max, 0, 1)
+	local isKo = MatchLink.Get("DuelRules") == "Knockout"
+	s.Ko.Visible, s.Bar.Visible = isKo, not isKo
+	if isKo then
+		local pct = math.floor(m:GetAttribute("Percent") or 0)
+		if pct ~= s.KoShown then
+			if pct > s.KoShown then -- the number jumps when it grows
+				Kit.anim(0.18, function(t)
+					s.KoScale.Scale = 1 + 0.35 * (1 - t)
+				end)
+			end
+			s.KoShown = pct
+		end
+		s.KoPct.Text = pct .. "%"
+		s.KoPct.TextColor3 = Knockout.Heat(pct)
+		local lives = MatchLink.Get("DuelLives" .. s.Slot, DuelConfig.Knockout.Lives)
+		for i, l in ipairs(s.Lanterns) do
+			l.BackgroundColor3 = i <= lives and C.Gold or C.Coal
+			l.Glow.Visible = i <= lives
+		end
+		-- the portrait wears the damage the same way: hot = hurt
+		k = math.clamp(1 - pct / 160, 0.05, 1)
+	end
 	-- the bar slides down quickly; the pale chunk waits, then catches up slowly
 	if k < s.Shown then
 		s.Shown = math.max(k, s.Shown - dt * 1.6)
@@ -11831,6 +11974,119 @@ end
 
 return Input
 ]==],
+["KnockoutPlay"] = [==[--[[
+	KNOCKOUT PLAY  (StarterPlayerScripts.Duels.KnockoutPlay)   our own body's moves on a KNOCKOUT stage
+	The server builds the stage (Arena: floor + "Platform" parts) and keeps score (lives, percent, ring-outs).
+	This machine moves its own body, so the platform rules live here:
+	  platforms   solid only while our feet are above them: jump up through, land on top
+	  DOWN        on a platform: drop through it (DuelConfig.Knockout.Air.DropTime); in the air: FAST FALL
+	  JUMP        in the air: the extra jump (Air.Jumps); with none left: the RECOVERY (Net "Recover"), the
+	              fighter's Rise or an equal updraft, once per airtime (the server checks it)
+	Everything here is off in a Duel (KnockoutPlay.Active() is false).
+
+	KnockoutPlay.Active() -> bool
+	KnockoutPlay.Pre(char, root, hum, grounded)   every frame before the fight logic (platforms, drop-through)
+	KnockoutPlay.Air(char, root, hum, grounded, face) -> "jump" | "recover" | "fall" | nil   after the ground jump
+	KnockoutPlay.State() -> { JumpsLeft, Recovered, DropUntil }   (HUD, tests)
+]]
+local RS = game:GetService("ReplicatedStorage")
+local Duels = RS:WaitForChild("Duels")
+local DuelConfig = require(Duels:WaitForChild("DuelConfig"))
+local Knockout = require(Duels:WaitForChild("Knockout"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
+local Input = require(script.Parent:WaitForChild("Input"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+
+local KnockoutPlay = {}
+local K = DuelConfig.Knockout
+local state = { JumpsLeft = K.Air.Jumps, Recovered = false, DropUntil = 0 }
+local net
+
+function KnockoutPlay.SetNet(n)
+	net = n
+end
+
+function KnockoutPlay.Active()
+	return MatchLink.Get("DuelRules") == "Knockout"
+end
+
+function KnockoutPlay.State()
+	return state
+end
+
+local function stage()
+	return Knockout.Stage(MatchLink.Get("MapId"))
+end
+
+local function footOf(root)
+	return root.Position.Y - DuelConfig.RootHeight()
+end
+
+function KnockoutPlay.Pre(char, root, hum, grounded)
+	if not KnockoutPlay.Active() then
+		return
+	end
+	local now = DuelConfig.Now()
+	local foot = footOf(root)
+	if grounded and now >= state.DropUntil then
+		state.JumpsLeft, state.Recovered = K.Air.Jumps, false
+	end
+	-- DOWN standing on a platform: fall through it
+	local lx = root.Position.X - MatchLink.OriginX()
+	if grounded and Knockout.PlatformAt(stage(), lx, foot) and Input.Take("Down", 0.12) then
+		state.DropUntil = now + K.Air.DropTime
+		hum:ChangeState(Enum.HumanoidStateType.Freefall)
+		root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, -8, 0)
+	end
+	local folder = MatchLink.Folder()
+	local arena = folder and folder:FindFirstChild("DuelArena")
+	if arena then
+		local dropping = now < state.DropUntil
+		for _, p in ipairs(arena:GetChildren()) do
+			if p.Name == "Platform" then
+				local solid = not dropping and foot >= (p:GetAttribute("Top") or 0) - 0.15
+				if p.CanCollide ~= solid then
+					p.CanCollide = solid
+				end
+			end
+		end
+	end
+end
+
+function KnockoutPlay.Air(char, root, hum, grounded, face)
+	if grounded or not KnockoutPlay.Active() then
+		return nil
+	end
+	local v = root.AssemblyLinearVelocity
+	if Input.TakeJump(0.1) then
+		if state.JumpsLeft > 0 then
+			state.JumpsLeft -= 1
+			root.AssemblyLinearVelocity = Vector3.new(v.X, DuelConfig.JumpPower() * 0.95, 0)
+			hum:ChangeState(Enum.HumanoidStateType.Freefall)
+			UISound.Play("Jump")
+			return "jump"
+		elseif not state.Recovered then
+			state.Recovered = true
+			local f = Input.Move() ~= 0 and Input.Move() or face or 1
+			root.AssemblyLinearVelocity = Vector3.new(f * K.Recover.Drift, K.Recover.Up, 0)
+			hum:ChangeState(Enum.HumanoidStateType.Freefall)
+			UISound.Play("Dash")
+			if net then
+				net:FireServer("Recover", f)
+			end
+			return "recover"
+		end
+	end
+	-- DOWN while falling (or at the top of a jump): fall fast
+	if v.Y <= 4 and Input.Take("Down", 0.12) then
+		root.AssemblyLinearVelocity = Vector3.new(v.X, -K.Air.FastFall, 0)
+		return "fall"
+	end
+	return nil
+end
+
+return KnockoutPlay
+]==],
 ["Main.client"] = [==[--[[
 	ANIME DUELS: client  (StarterPlayerScripts.Duels.Main)
 	The fixed duel camera, the animated arena, the menus (home, controls, character select), pixel sprites
@@ -11864,6 +12120,8 @@ local player = Players.LocalPlayer
 local M = DuelConfig.Move
 local CB = DuelConfig.Combat
 local Net = RS.Duels:WaitForChild("Net")
+local KnockoutPlay = require(script.Parent:WaitForChild("KnockoutPlay"))
+KnockoutPlay.SetNet(Net)
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 
 -- Roblox's own walk controls would also move the body (and in 3D); the duel reads its own keys instead
@@ -12260,6 +12518,7 @@ local function control(now)
 	if grounded then
 		lastGrounded = now
 	end
+	KnockoutPlay.Pre(char, root, hum, grounded) -- (Knockout only) platforms and dropping through them
 	if fight(char, root, hum, now, grounded) then
 		Input.TakeJump(0) -- a jump pressed mid-action is dropped, not saved for later
 		rising = false
@@ -12279,6 +12538,8 @@ local function control(now)
 			lastGrounded = -math.huge
 		end
 		rising = true
+	elseif KnockoutPlay.Air(char, root, hum, grounded, char:GetAttribute("Face")) == "jump" then
+		rising = true -- (Knockout only) the extra jump, the recovery, fast fall
 	end
 	-- let go early for a short hop
 	if rising and not Input.JumpHeld() and vel.Y > 0 then
@@ -12315,8 +12576,11 @@ RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, fu
 	CameraRig.Grid = grid -- new-format fighters need an even scale (their pixels are half an arena pixel)
 	CameraRig.Follow(xs[1], xs[2], dt)
 	local mapId = MatchLink.Get("MapId") -- our match's stage (none: keep the last one, e.g. on the menu)
-	if mapId and mapId ~= ArenaView.MapId() then
-		ArenaView.Build(mapId)
+	local rules = MatchLink.Get("DuelRules") or "Duel" -- a Knockout stage draws its platforms and open edges
+	if mapId and (mapId ~= ArenaView.MapId() or rules ~= ArenaView.Rules()) then
+		ArenaView.Build(mapId, rules)
+	elseif not mapId and ArenaView.Rules() ~= "Duel" then
+		ArenaView.Build(nil, "Duel") -- back on the menu: the plain stage
 	end
 	local view = CameraRig.Apply(Menu.CameraOffset(now) + Fx.Step(now, dt, views))
 	ArenaView.Follow(view)
@@ -12541,7 +12805,7 @@ return MainMenu
 	Keys: arrows / WASD / D-pad move, Enter / Z / A confirm, Esc / Backspace / B back to the fighter pick.
 
 	MapSelect.Build(router, stage, net) -> screen object (OnShow(intent), OnKey(key), Step(now))
-	  intent "cpuvs" fires Net "VsCpu" (fighter, level, opponent, mapId)
+	  intent "cpuvs" fires Net "VsCpu" (fighter, level, opponent, mapId, rules: router.Rules "Knockout" or nil)
 	  intent "trainvs" fires Net "Train" (fighter, opponent, level, mapId)
 	router.LastMap remembers the last stage picked (the cursor starts there).
 ]]
@@ -12705,7 +12969,7 @@ function MapSelect.Build(router, stage, net)
 		if self.Intent == "trainvs" then
 			net:FireServer("Train", router.Chosen, router.Opponent, router.CpuLevel, e.Id)
 		else
-			net:FireServer("VsCpu", router.Chosen, router.CpuLevel, router.Opponent, e.Id)
+			net:FireServer("VsCpu", router.Chosen, router.CpuLevel, router.Opponent, e.Id, router.Rules == "Knockout" and "Knockout" or nil)
 		end
 	end
 
@@ -13235,27 +13499,79 @@ local function buildSettings()
 	return f, SettingsScreen.Build(Menu, st, net)
 end
 
--- PLAY: VS CPU (with its level) or an online duel; both go through character select
+-- PLAY: large mode panels (two rows of three). Each says what it is in one line; the CPU level toggle under
+-- them is used by VS CPU and KNOCKOUT. The last mode you chose is framed in gold when you come back.
+Menu.Rules = "Duel" -- the ruleset VS CPU plays: "Duel" or "Knockout" (MapSelect sends it)
+Menu.PlayModes = {
+	{ Id = "Arcade", Label = "ARCADE", Icon = "Medal", Color = "Gold", Ink = true, Text = DuelConfig.Arcade.Stages .. " CPU rivals in a row, each on their home stage" },
+	{ Id = "Cpu", Label = "VS CPU", Icon = "Fight", Color = "Red", Text = "Best of three against a CPU you choose" },
+	{ Id = "Knockout", Label = "KNOCKOUT", Icon = "Rise", Color = "Plum", Text = DuelConfig.Knockout.Lives .. " lives, platforms, ring-outs: damage % makes hits fly further" },
+	{ Id = "Online", Label = "ONLINE DUEL", Icon = "Select", Color = "Navy", Text = "Fight another player in this server" },
+	{ Id = "Train", Label = "TRAINING", Icon = "Train", Color = "Coal", Text = "Practise combos on a CPU partner" },
+	{ Id = "Tutorial", Label = "TUTORIAL", Icon = "Tutorial", Color = "Coal", Text = "Learn every move step by step" },
+}
 local function buildPlay()
 	local f, st = screen("Play", 0.4)
-	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.46, 0.74) })
-	Kit.text(box, { Name = "Title", Text = "PLAY", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0.04), Size = UDim2.fromScale(0.8, 0.08) })
-	local arc = plainButton(box, "ARCADE", UDim2.fromScale(0.5, 0.2), UDim2.fromScale(0.74, 0.11), C.Gold)
-	arc.Label.TextColor3 = C.Ink
-	Kit.text(box, { Name = "ArcadeHint", Text = DuelConfig.Arcade.Stages .. " OPPONENTS IN A ROW, HARDER EACH STAGE", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.27), Size = UDim2.fromScale(0.8, 0.03) })
-	local cpu = plainButton(box, "VS CPU", UDim2.fromScale(0.5, 0.4), UDim2.fromScale(0.74, 0.11), C.Red)
-	Kit.text(box, { Name = "CpuHint", Text = "BEST OF THREE: PICK YOUR FIGHTER, THEN THE CPU'S", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.47), Size = UDim2.fromScale(0.8, 0.03) })
-	local lvl = plainButton(box, "LEVEL: NORMAL", UDim2.fromScale(0.5, 0.56), UDim2.fromScale(0.5, 0.075), C.Navy)
+	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.8) })
+	Kit.text(box, { Name = "Title", Text = "PLAY", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.04), Size = UDim2.fromScale(0.3, 0.08) })
+	local panels = {}
+	local function frameLast()
+		for id, p in pairs(panels) do
+			local on = id == Menu.LastMode
+			p.Stroke.Color = on and C.Gold or C.Ink
+			p.Stroke.Thickness = on and 4 or 3
+		end
+	end
+	for i, mode in ipairs(Menu.PlayModes) do
+		local c, r = (i - 1) % 3, math.floor((i - 1) / 3)
+		local col = C[mode.Color] or C.Coal
+		local b = Kit.make("TextButton", { Name = "Btn_" .. mode.Label:gsub("%W", ""), Text = "", AutoButtonColor = false, BackgroundColor3 = col:Lerp(C.Ink, 0.55), Position = UDim2.fromScale(0.04 + c * 0.31, 0.16 + r * 0.33), Size = UDim2.fromScale(0.29, 0.3) }, box)
+		local stroke = Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
+		local scale = Kit.make("UIScale", { Scale = 1 }, b)
+		local band = Kit.make("Frame", { Name = "Band", BackgroundColor3 = col, BorderSizePixel = 0, Size = UDim2.fromScale(1, 0.56) }, b)
+		Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 160, 180)) }, band)
+		-- slanted light stripes across the band, and the mode's big icon
+		for k = 0, 2 do
+			Kit.make("Frame", { Name = "Stripe", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.88, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.55 + k * 0.14, 0.5), Size = UDim2.fromScale(0.05, 1.6), Rotation = 20 }, band)
+		end
+		Kit.icon(band, mode.Icon, mode.Ink and C.Ink or C.Paper, { Name = "Art", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.4, 0.7) })
+		local label = Kit.text(b, { Name = "Label", Text = mode.Label, TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.6), Size = UDim2.fromScale(0.88, 0.15) })
+		Kit.text(b, { Name = "Desc", Text = mode.Text, TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromScale(0.06, 0.78), Size = UDim2.fromScale(0.88, 0.18) })
+		panels[mode.Id] = { B = b, Stroke = stroke }
+		b.MouseEnter:Connect(function()
+			UISound.Play("Hover")
+			label.TextColor3 = C.Gold
+			Kit.anim(0.1, function(t)
+				scale.Scale = 1 + 0.04 * t
+			end)
+		end)
+		b.MouseLeave:Connect(function()
+			label.TextColor3 = C.Paper
+			scale.Scale = 1
+		end)
+		b.Activated:Connect(function()
+			UISound.Play("Confirm")
+			Menu.LastMode = mode.Id
+			frameLast()
+			if mode.Id == "Arcade" then
+				Menu.Go("Select", "arcade")
+			elseif mode.Id == "Cpu" or mode.Id == "Knockout" then
+				Menu.Rules = mode.Id == "Knockout" and "Knockout" or "Duel"
+				Menu.Go("Select", "cpu")
+			elseif mode.Id == "Online" then
+				Menu.Go("Select", "fight")
+			elseif mode.Id == "Train" then
+				Menu.Go("Select", "train")
+			else
+				Menu.StartTutorial()
+			end
+		end)
+	end
+	local lvl = plainButton(box, "CPU LEVEL: NORMAL", UDim2.fromScale(0.35, 0.9), UDim2.fromScale(0.34, 0.075), C.Navy)
 	lvl.Name = "Btn_LEVEL"
-	local online = plainButton(box, "ONLINE DUEL", UDim2.fromScale(0.5, 0.71), UDim2.fromScale(0.74, 0.11), C.Plum)
-	Kit.text(box, { Name = "OnlineHint", Text = "FIGHT ANOTHER PLAYER IN THIS SERVER", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.78), Size = UDim2.fromScale(0.8, 0.03) })
-	local back = plainButton(box, "BACK", UDim2.fromScale(0.5, 0.9), UDim2.fromScale(0.3, 0.075))
-	arc.Activated:Connect(function()
-		UISound.Play("Confirm")
-		Menu.Go("Select", "arcade")
-	end)
+	local back = plainButton(box, "BACK", UDim2.fromScale(0.75, 0.9), UDim2.fromScale(0.2, 0.075))
 	local function show()
-		lvl.Label.Text = "LEVEL: " .. string.upper(Menu.CpuLevel)
+		lvl.Label.Text = "CPU LEVEL: " .. string.upper(Menu.CpuLevel)
 	end
 	show()
 	lvl.Activated:Connect(function()
@@ -13264,23 +13580,21 @@ local function buildPlay()
 		UISound.Play("Select")
 		show()
 	end)
-	cpu.Activated:Connect(function()
-		UISound.Play("Confirm")
-		Menu.Go("Select", "cpu")
-	end)
-	online.Activated:Connect(function()
-		UISound.Play("Confirm")
-		Menu.Go("Select", "fight")
-	end)
 	back.Activated:Connect(function()
 		UISound.Play("Back")
 		Menu.Go("Main")
 	end)
-	return f, { OnKey = function(_, k)
-		if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
-			Menu.Go("Main")
-		end
-	end }
+	return f, {
+		OnShow = function()
+			show()
+			frameLast()
+		end,
+		OnKey = function(_, k)
+			if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+				Menu.Go("Main")
+			end
+		end,
+	}
 end
 
 local function buildCredits()
@@ -17478,8 +17792,30 @@ settle()
 check(gui:FindFirstChild("Play").Stage.Box:FindFirstChild("Btn_ARCADE") ~= nil, "PLAY offers ARCADE")
 check(Menu.Current == "Play" and gui:FindFirstChild("Play").Stage.Box:FindFirstChild("Btn_VSCPU") and gui:FindFirstChild("Play").Stage.Box:FindFirstChild("Btn_ONLINEDUEL"), "PLAY offers VS CPU and ONLINE DUEL")
 click(gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL)
-check(Menu.CpuLevel == "Hard" and gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL.Label.Text == "LEVEL: HARD", "CPU level cycles")
+check(Menu.CpuLevel == "Hard" and gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL.Label.Text == "CPU LEVEL: HARD", "CPU level cycles")
 click(gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL)
+do
+	local pb = gui:FindFirstChild("Play").Stage.Box
+	local n = 0
+	for _, m in ipairs(Menu.PlayModes) do
+		local b = pb:FindFirstChild("Btn_" .. m.Label:gsub("%W", ""))
+		if b and b.Desc.Text ~= "" and b.Band.Art then
+			n += 1
+		end
+	end
+	check(n == 6 and #Menu.PlayModes == 6, "PLAY: six large mode panels, each with art and one line")
+	click(pb.Btn_KNOCKOUT)
+	settle()
+	check(Menu.Current == "Select" and sel.Intent == "cpu" and Menu.Rules == "Knockout" and sel.Mode.Text:find("KNOCKOUT", 1, true), "KNOCKOUT picks fighters for a Knockout VS CPU")
+	Menu.Go("Play")
+	settle()
+	check(pb.Btn_KNOCKOUT.UIStroke.Color == DuelConfig.Ui.Gold, "the last mode you chose is framed")
+	click(pb.Btn_VSCPU)
+	settle()
+	check(Menu.Rules == "Duel", "VS CPU is a Duel")
+	Menu.Go("Play")
+	settle()
+end
 click(gui:FindFirstChild("Play").Stage.Box.Btn_ONLINEDUEL)
 settle()
 check(Menu.Current == "Select" and sel.Intent == "fight", "ONLINE DUEL goes through character select")
@@ -17679,6 +18015,7 @@ placeAt(r4, 2)
 c4:SetAttribute("Health", 3)
 send(p1, "Attack", 1)
 check(c4:GetAttribute("Health") == 0 and c4:GetAttribute("Action") == "ko", "the last hit is a K.O.")
+E.__STEP(1 / 30) -- (the hit can land after this frame's HUD update)
 check(hud.KO.Visible, "K.O. banner")
 send(p4, "Attack", -1)
 check(c4:GetAttribute("Action") == "ko", "a KO'd fighter cannot act")
@@ -19641,6 +19978,65 @@ do
 		r.CFrame = E.CFrame.new(ox + x, (y or 0) + DuelConfig.RootHeight(), 0)
 		r.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
 	end
+	-- THE CLIENT: our own body's platform rules, the extra jump, recovery, fast fall, the HUD and the stage art
+	do
+		local KP = env.require(cfolder.KnockoutPlay)
+		local In = env.require(cfolder.Input)
+		local hum1 = c1:FindFirstChildOfClass("Humanoid")
+		local wasOn = In.Enabled()
+		In.SetEnabled(true)
+		at(rc, 11) -- (the CPU stands well away while we try the moves)
+		check(KP.Active(), "client: this match plays KNOCKOUT")
+		local plat
+		for _, part in ipairs(arena:GetChildren()) do
+			if part.Name == "Platform" and part:GetAttribute("Index") == 1 then
+				plat = part
+			end
+		end
+		at(r1, -8, 7)
+		KP.Pre(c1, r1, hum1, false)
+		check(plat.CanCollide == true, "client: above a platform it is solid (we can land)")
+		at(r1, -8, 1)
+		KP.Pre(c1, r1, hum1, false)
+		check(plat.CanCollide == false, "client: under it we jump up through")
+		at(r1, -8, 4.5)
+		KP.Pre(c1, r1, hum1, true)
+		In.Press("Down")
+		In.Release("Down")
+		KP.Pre(c1, r1, hum1, true)
+		check(KP.State().DropUntil > DuelConfig.Now() and plat.CanCollide == false, "client: DOWN on a platform drops through it")
+		KP.State().DropUntil = 0
+		at(r1, -12, 6)
+		KP.Pre(c1, r1, hum1, true) -- (landed: jumps and recovery back)
+		In.Press("Jump")
+		In.Release("Jump")
+		check(KP.Air(c1, r1, hum1, false, 1) == "jump" and r1.AssemblyLinearVelocity.Y > 0, "client: a second jump in the air")
+		c1:SetAttribute("Action", "")
+		In.Press("Jump")
+		In.Release("Jump")
+		local how = KP.Air(c1, r1, hum1, false, 1)
+		E.__STEP(0.05)
+		check(how == "recover" and r1.AssemblyLinearVelocity.Y >= K.Recover.Up * 0.5 and c1:GetAttribute("Move") == "Rise", "client: jump again with none left = the RECOVERY (the server runs it)")
+		In.Press("Jump")
+		In.Release("Jump")
+		check(KP.Air(c1, r1, hum1, false, 1) == nil, "client: one recovery until you land")
+		at(r1, -12, 8)
+		In.Press("Down")
+		In.Release("Down")
+		check(KP.Air(c1, r1, hum1, false, 1) == "fall" and r1.AssemblyLinearVelocity.Y <= -K.Air.FastFall + 0.01, "client: DOWN in the air: fast fall")
+		In.SetEnabled(wasOn)
+		at(r1, 0)
+		c1:SetAttribute("Action", "")
+		E.__STEP(0.6)
+		-- (a shot the CPU threw as the round began may have caught us mid-test: let it pass, start clean)
+		E.__STEP(0.9)
+		c1:SetAttribute("Percent", 0)
+		c1:SetAttribute("Action", "")
+		local av = E.workspace:FindFirstChild("ArenaView")
+		check(av and av:FindFirstChild("KoStage") and av:GetAttribute("MapId") == "LanternShrine", "client: the stage draws its platforms and open edges")
+		check(hud.Top.Ko1.Visible and hud.Top.Ko2.Visible and not hud.Top.Bar1.Visible, "client HUD: damage % and lives in place of health bars")
+		check(hud.Top.Ko2.Percent.Text == "0%" and #hud.Top.Ko2:GetChildren() >= K.Lives, "client HUD: 0% and " .. K.Lives .. " lanterns")
+	end
 	-- hits add damage percent, never take health; the same hit pushes harder at high damage
 	at(r1, 0)
 	at(rc, 2)
@@ -19682,6 +20078,21 @@ do
 	E.__STEP(0.1)
 	check(cpuPlat.CanCollide == false, "dropping through: not solid")
 	cpu:SetAttribute("DropUntil", 0)
+	-- a fighting CPU knocked off the stage comes back: drifts home, extra jump, then its recovery
+	Sparring.SetMode(cpu, "fight")
+	cpu:SetAttribute("Action", "")
+	at(rc, st0.HalfWidth + 3, -1)
+	rc.AssemblyLinearVelocity = E.Vector3.new(0, -5, 0)
+	E.__STEP(0.05)
+	check(rc.AssemblyLinearVelocity.Y > 0 and cpu:GetAttribute("Face") == -1, "KNOCKOUT CPU: off the edge it jumps back toward the stage")
+	at(rc, st0.HalfWidth + 3, -1)
+	rc.AssemblyLinearVelocity = E.Vector3.new(0, -5, 0)
+	E.__STEP(0.05)
+	check(cpu:GetAttribute("Move") == "Rise" and (cpu:GetAttribute("RecoverAt") or 0) > 0, "KNOCKOUT CPU: then it uses its recovery")
+	Sparring.SetMode(cpu, "stand")
+	E.__STEP(1)
+	at(rc, 2)
+	cpu:SetAttribute("Percent", 0)
 	-- RING-OUT: past a blast line, a life is lost and they come back on a sinking lantern, protected
 	at(rc, st0.HalfWidth + K.Blast.Side + 2, 3)
 	E.__STEP(0.1)
@@ -19768,6 +20179,8 @@ do
 	send(p1, "Leave")
 	E.__STEP(0.3)
 	check(inst.Closed, "leaving closes the Knockout match")
+	E.__STEP(0.2)
+	check(not (E.workspace:FindFirstChild("ArenaView") and E.workspace.ArenaView:FindFirstChild("KoStage")), "client: back on the menu the stage is plain again")
 	errors("knockout")
 end
 

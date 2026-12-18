@@ -182,6 +182,11 @@ local function airborne(model)
 end
 Combat.Airborne = airborne
 
+-- the Knockout stage this body fights on (nil in a Duel)
+function Combat.StageOf(model)
+	return hooks and hooks.Stage and hooks.Stage(model) or nil
+end
+
 -- push a body: its owner's machine moves it (no lag for them); the server moves player-less bodies itself
 local function knock(model, vx, vy, stun)
 	if math.abs(vx) > 40 then -- (a Knockout launch: the movement check lets the body fly this fast for a moment)

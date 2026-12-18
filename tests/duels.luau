@@ -785,8 +785,30 @@ settle()
 check(gui:FindFirstChild("Play").Stage.Box:FindFirstChild("Btn_ARCADE") ~= nil, "PLAY offers ARCADE")
 check(Menu.Current == "Play" and gui:FindFirstChild("Play").Stage.Box:FindFirstChild("Btn_VSCPU") and gui:FindFirstChild("Play").Stage.Box:FindFirstChild("Btn_ONLINEDUEL"), "PLAY offers VS CPU and ONLINE DUEL")
 click(gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL)
-check(Menu.CpuLevel == "Hard" and gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL.Label.Text == "LEVEL: HARD", "CPU level cycles")
+check(Menu.CpuLevel == "Hard" and gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL.Label.Text == "CPU LEVEL: HARD", "CPU level cycles")
 click(gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL)
+do
+	local pb = gui:FindFirstChild("Play").Stage.Box
+	local n = 0
+	for _, m in ipairs(Menu.PlayModes) do
+		local b = pb:FindFirstChild("Btn_" .. m.Label:gsub("%W", ""))
+		if b and b.Desc.Text ~= "" and b.Band.Art then
+			n += 1
+		end
+	end
+	check(n == 6 and #Menu.PlayModes == 6, "PLAY: six large mode panels, each with art and one line")
+	click(pb.Btn_KNOCKOUT)
+	settle()
+	check(Menu.Current == "Select" and sel.Intent == "cpu" and Menu.Rules == "Knockout" and sel.Mode.Text:find("KNOCKOUT", 1, true), "KNOCKOUT picks fighters for a Knockout VS CPU")
+	Menu.Go("Play")
+	settle()
+	check(pb.Btn_KNOCKOUT.UIStroke.Color == DuelConfig.Ui.Gold, "the last mode you chose is framed")
+	click(pb.Btn_VSCPU)
+	settle()
+	check(Menu.Rules == "Duel", "VS CPU is a Duel")
+	Menu.Go("Play")
+	settle()
+end
 click(gui:FindFirstChild("Play").Stage.Box.Btn_ONLINEDUEL)
 settle()
 check(Menu.Current == "Select" and sel.Intent == "fight", "ONLINE DUEL goes through character select")
@@ -986,6 +1008,7 @@ placeAt(r4, 2)
 c4:SetAttribute("Health", 3)
 send(p1, "Attack", 1)
 check(c4:GetAttribute("Health") == 0 and c4:GetAttribute("Action") == "ko", "the last hit is a K.O.")
+E.__STEP(1 / 30) -- (the hit can land after this frame's HUD update)
 check(hud.KO.Visible, "K.O. banner")
 send(p4, "Attack", -1)
 check(c4:GetAttribute("Action") == "ko", "a KO'd fighter cannot act")
@@ -2948,6 +2971,65 @@ do
 		r.CFrame = E.CFrame.new(ox + x, (y or 0) + DuelConfig.RootHeight(), 0)
 		r.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
 	end
+	-- THE CLIENT: our own body's platform rules, the extra jump, recovery, fast fall, the HUD and the stage art
+	do
+		local KP = env.require(cfolder.KnockoutPlay)
+		local In = env.require(cfolder.Input)
+		local hum1 = c1:FindFirstChildOfClass("Humanoid")
+		local wasOn = In.Enabled()
+		In.SetEnabled(true)
+		at(rc, 11) -- (the CPU stands well away while we try the moves)
+		check(KP.Active(), "client: this match plays KNOCKOUT")
+		local plat
+		for _, part in ipairs(arena:GetChildren()) do
+			if part.Name == "Platform" and part:GetAttribute("Index") == 1 then
+				plat = part
+			end
+		end
+		at(r1, -8, 7)
+		KP.Pre(c1, r1, hum1, false)
+		check(plat.CanCollide == true, "client: above a platform it is solid (we can land)")
+		at(r1, -8, 1)
+		KP.Pre(c1, r1, hum1, false)
+		check(plat.CanCollide == false, "client: under it we jump up through")
+		at(r1, -8, 4.5)
+		KP.Pre(c1, r1, hum1, true)
+		In.Press("Down")
+		In.Release("Down")
+		KP.Pre(c1, r1, hum1, true)
+		check(KP.State().DropUntil > DuelConfig.Now() and plat.CanCollide == false, "client: DOWN on a platform drops through it")
+		KP.State().DropUntil = 0
+		at(r1, -12, 6)
+		KP.Pre(c1, r1, hum1, true) -- (landed: jumps and recovery back)
+		In.Press("Jump")
+		In.Release("Jump")
+		check(KP.Air(c1, r1, hum1, false, 1) == "jump" and r1.AssemblyLinearVelocity.Y > 0, "client: a second jump in the air")
+		c1:SetAttribute("Action", "")
+		In.Press("Jump")
+		In.Release("Jump")
+		local how = KP.Air(c1, r1, hum1, false, 1)
+		E.__STEP(0.05)
+		check(how == "recover" and r1.AssemblyLinearVelocity.Y >= K.Recover.Up * 0.5 and c1:GetAttribute("Move") == "Rise", "client: jump again with none left = the RECOVERY (the server runs it)")
+		In.Press("Jump")
+		In.Release("Jump")
+		check(KP.Air(c1, r1, hum1, false, 1) == nil, "client: one recovery until you land")
+		at(r1, -12, 8)
+		In.Press("Down")
+		In.Release("Down")
+		check(KP.Air(c1, r1, hum1, false, 1) == "fall" and r1.AssemblyLinearVelocity.Y <= -K.Air.FastFall + 0.01, "client: DOWN in the air: fast fall")
+		In.SetEnabled(wasOn)
+		at(r1, 0)
+		c1:SetAttribute("Action", "")
+		E.__STEP(0.6)
+		-- (a shot the CPU threw as the round began may have caught us mid-test: let it pass, start clean)
+		E.__STEP(0.9)
+		c1:SetAttribute("Percent", 0)
+		c1:SetAttribute("Action", "")
+		local av = E.workspace:FindFirstChild("ArenaView")
+		check(av and av:FindFirstChild("KoStage") and av:GetAttribute("MapId") == "LanternShrine", "client: the stage draws its platforms and open edges")
+		check(hud.Top.Ko1.Visible and hud.Top.Ko2.Visible and not hud.Top.Bar1.Visible, "client HUD: damage % and lives in place of health bars")
+		check(hud.Top.Ko2.Percent.Text == "0%" and #hud.Top.Ko2:GetChildren() >= K.Lives, "client HUD: 0% and " .. K.Lives .. " lanterns")
+	end
 	-- hits add damage percent, never take health; the same hit pushes harder at high damage
 	at(r1, 0)
 	at(rc, 2)
@@ -2989,6 +3071,21 @@ do
 	E.__STEP(0.1)
 	check(cpuPlat.CanCollide == false, "dropping through: not solid")
 	cpu:SetAttribute("DropUntil", 0)
+	-- a fighting CPU knocked off the stage comes back: drifts home, extra jump, then its recovery
+	Sparring.SetMode(cpu, "fight")
+	cpu:SetAttribute("Action", "")
+	at(rc, st0.HalfWidth + 3, -1)
+	rc.AssemblyLinearVelocity = E.Vector3.new(0, -5, 0)
+	E.__STEP(0.05)
+	check(rc.AssemblyLinearVelocity.Y > 0 and cpu:GetAttribute("Face") == -1, "KNOCKOUT CPU: off the edge it jumps back toward the stage")
+	at(rc, st0.HalfWidth + 3, -1)
+	rc.AssemblyLinearVelocity = E.Vector3.new(0, -5, 0)
+	E.__STEP(0.05)
+	check(cpu:GetAttribute("Move") == "Rise" and (cpu:GetAttribute("RecoverAt") or 0) > 0, "KNOCKOUT CPU: then it uses its recovery")
+	Sparring.SetMode(cpu, "stand")
+	E.__STEP(1)
+	at(rc, 2)
+	cpu:SetAttribute("Percent", 0)
 	-- RING-OUT: past a blast line, a life is lost and they come back on a sinking lantern, protected
 	at(rc, st0.HalfWidth + K.Blast.Side + 2, 3)
 	E.__STEP(0.1)
@@ -3075,6 +3172,8 @@ do
 	send(p1, "Leave")
 	E.__STEP(0.3)
 	check(inst.Closed, "leaving closes the Knockout match")
+	E.__STEP(0.2)
+	check(not (E.workspace:FindFirstChild("ArenaView") and E.workspace.ArenaView:FindFirstChild("KoStage")), "client: back on the menu the stage is plain again")
 	errors("knockout")
 end
 

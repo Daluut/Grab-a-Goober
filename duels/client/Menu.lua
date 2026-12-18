@@ -95,27 +95,79 @@ local function buildSettings()
 	return f, SettingsScreen.Build(Menu, st, net)
 end
 
--- PLAY: VS CPU (with its level) or an online duel; both go through character select
+-- PLAY: large mode panels (two rows of three). Each says what it is in one line; the CPU level toggle under
+-- them is used by VS CPU and KNOCKOUT. The last mode you chose is framed in gold when you come back.
+Menu.Rules = "Duel" -- the ruleset VS CPU plays: "Duel" or "Knockout" (MapSelect sends it)
+Menu.PlayModes = {
+	{ Id = "Arcade", Label = "ARCADE", Icon = "Medal", Color = "Gold", Ink = true, Text = DuelConfig.Arcade.Stages .. " CPU rivals in a row, each on their home stage" },
+	{ Id = "Cpu", Label = "VS CPU", Icon = "Fight", Color = "Red", Text = "Best of three against a CPU you choose" },
+	{ Id = "Knockout", Label = "KNOCKOUT", Icon = "Rise", Color = "Plum", Text = DuelConfig.Knockout.Lives .. " lives, platforms, ring-outs: damage % makes hits fly further" },
+	{ Id = "Online", Label = "ONLINE DUEL", Icon = "Select", Color = "Navy", Text = "Fight another player in this server" },
+	{ Id = "Train", Label = "TRAINING", Icon = "Train", Color = "Coal", Text = "Practise combos on a CPU partner" },
+	{ Id = "Tutorial", Label = "TUTORIAL", Icon = "Tutorial", Color = "Coal", Text = "Learn every move step by step" },
+}
 local function buildPlay()
 	local f, st = screen("Play", 0.4)
-	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.46, 0.74) })
-	Kit.text(box, { Name = "Title", Text = "PLAY", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0.04), Size = UDim2.fromScale(0.8, 0.08) })
-	local arc = plainButton(box, "ARCADE", UDim2.fromScale(0.5, 0.2), UDim2.fromScale(0.74, 0.11), C.Gold)
-	arc.Label.TextColor3 = C.Ink
-	Kit.text(box, { Name = "ArcadeHint", Text = DuelConfig.Arcade.Stages .. " OPPONENTS IN A ROW, HARDER EACH STAGE", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.27), Size = UDim2.fromScale(0.8, 0.03) })
-	local cpu = plainButton(box, "VS CPU", UDim2.fromScale(0.5, 0.4), UDim2.fromScale(0.74, 0.11), C.Red)
-	Kit.text(box, { Name = "CpuHint", Text = "BEST OF THREE: PICK YOUR FIGHTER, THEN THE CPU'S", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.47), Size = UDim2.fromScale(0.8, 0.03) })
-	local lvl = plainButton(box, "LEVEL: NORMAL", UDim2.fromScale(0.5, 0.56), UDim2.fromScale(0.5, 0.075), C.Navy)
+	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.8) })
+	Kit.text(box, { Name = "Title", Text = "PLAY", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.04), Size = UDim2.fromScale(0.3, 0.08) })
+	local panels = {}
+	local function frameLast()
+		for id, p in pairs(panels) do
+			local on = id == Menu.LastMode
+			p.Stroke.Color = on and C.Gold or C.Ink
+			p.Stroke.Thickness = on and 4 or 3
+		end
+	end
+	for i, mode in ipairs(Menu.PlayModes) do
+		local c, r = (i - 1) % 3, math.floor((i - 1) / 3)
+		local col = C[mode.Color] or C.Coal
+		local b = Kit.make("TextButton", { Name = "Btn_" .. mode.Label:gsub("%W", ""), Text = "", AutoButtonColor = false, BackgroundColor3 = col:Lerp(C.Ink, 0.55), Position = UDim2.fromScale(0.04 + c * 0.31, 0.16 + r * 0.33), Size = UDim2.fromScale(0.29, 0.3) }, box)
+		local stroke = Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
+		local scale = Kit.make("UIScale", { Scale = 1 }, b)
+		local band = Kit.make("Frame", { Name = "Band", BackgroundColor3 = col, BorderSizePixel = 0, Size = UDim2.fromScale(1, 0.56) }, b)
+		Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 160, 180)) }, band)
+		-- slanted light stripes across the band, and the mode's big icon
+		for k = 0, 2 do
+			Kit.make("Frame", { Name = "Stripe", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.88, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.55 + k * 0.14, 0.5), Size = UDim2.fromScale(0.05, 1.6), Rotation = 20 }, band)
+		end
+		Kit.icon(band, mode.Icon, mode.Ink and C.Ink or C.Paper, { Name = "Art", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.4, 0.7) })
+		local label = Kit.text(b, { Name = "Label", Text = mode.Label, TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.6), Size = UDim2.fromScale(0.88, 0.15) })
+		Kit.text(b, { Name = "Desc", Text = mode.Text, TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromScale(0.06, 0.78), Size = UDim2.fromScale(0.88, 0.18) })
+		panels[mode.Id] = { B = b, Stroke = stroke }
+		b.MouseEnter:Connect(function()
+			UISound.Play("Hover")
+			label.TextColor3 = C.Gold
+			Kit.anim(0.1, function(t)
+				scale.Scale = 1 + 0.04 * t
+			end)
+		end)
+		b.MouseLeave:Connect(function()
+			label.TextColor3 = C.Paper
+			scale.Scale = 1
+		end)
+		b.Activated:Connect(function()
+			UISound.Play("Confirm")
+			Menu.LastMode = mode.Id
+			frameLast()
+			if mode.Id == "Arcade" then
+				Menu.Go("Select", "arcade")
+			elseif mode.Id == "Cpu" or mode.Id == "Knockout" then
+				Menu.Rules = mode.Id == "Knockout" and "Knockout" or "Duel"
+				Menu.Go("Select", "cpu")
+			elseif mode.Id == "Online" then
+				Menu.Go("Select", "fight")
+			elseif mode.Id == "Train" then
+				Menu.Go("Select", "train")
+			else
+				Menu.StartTutorial()
+			end
+		end)
+	end
+	local lvl = plainButton(box, "CPU LEVEL: NORMAL", UDim2.fromScale(0.35, 0.9), UDim2.fromScale(0.34, 0.075), C.Navy)
 	lvl.Name = "Btn_LEVEL"
-	local online = plainButton(box, "ONLINE DUEL", UDim2.fromScale(0.5, 0.71), UDim2.fromScale(0.74, 0.11), C.Plum)
-	Kit.text(box, { Name = "OnlineHint", Text = "FIGHT ANOTHER PLAYER IN THIS SERVER", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.78), Size = UDim2.fromScale(0.8, 0.03) })
-	local back = plainButton(box, "BACK", UDim2.fromScale(0.5, 0.9), UDim2.fromScale(0.3, 0.075))
-	arc.Activated:Connect(function()
-		UISound.Play("Confirm")
-		Menu.Go("Select", "arcade")
-	end)
+	local back = plainButton(box, "BACK", UDim2.fromScale(0.75, 0.9), UDim2.fromScale(0.2, 0.075))
 	local function show()
-		lvl.Label.Text = "LEVEL: " .. string.upper(Menu.CpuLevel)
+		lvl.Label.Text = "CPU LEVEL: " .. string.upper(Menu.CpuLevel)
 	end
 	show()
 	lvl.Activated:Connect(function()
@@ -124,23 +176,21 @@ local function buildPlay()
 		UISound.Play("Select")
 		show()
 	end)
-	cpu.Activated:Connect(function()
-		UISound.Play("Confirm")
-		Menu.Go("Select", "cpu")
-	end)
-	online.Activated:Connect(function()
-		UISound.Play("Confirm")
-		Menu.Go("Select", "fight")
-	end)
 	back.Activated:Connect(function()
 		UISound.Play("Back")
 		Menu.Go("Main")
 	end)
-	return f, { OnKey = function(_, k)
-		if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
-			Menu.Go("Main")
-		end
-	end }
+	return f, {
+		OnShow = function()
+			show()
+			frameLast()
+		end,
+		OnKey = function(_, k)
+			if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+				Menu.Go("Main")
+			end
+		end,
+	}
 end
 
 local function buildCredits()

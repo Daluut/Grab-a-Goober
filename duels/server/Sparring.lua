@@ -154,6 +154,37 @@ function Sparring.Step(model, opponent, dt)
 	local face = dx >= 0 and 1 or -1
 	local dist = math.abs(dx)
 	local oAct = opponent:GetAttribute("Action")
+	-- KNOCKOUT: knocked off the stage, a fighting CPU heads home: drifts back, spends its extra jump as it
+	-- falls, then its recovery (the same moves a player has)
+	local stage = b.Mode == "fight" and Combat.StageOf(model)
+	if stage and act ~= "hurt" and act ~= "ko" then
+		local KC = DuelConfig.Knockout
+		if not Combat.Airborne(model) then
+			b.AirJumps, b.Recovered = KC.Air.Jumps, false
+		else
+			local lx = root.Position.X - (model:GetAttribute("OriginX") or 0)
+			local foot = root.Position.Y - DuelConfig.RootHeight()
+			if math.abs(lx) > stage.HalfWidth - 0.5 or foot < DuelConfig.Arena.FloorY - 0.5 then
+				local home = lx > 0 and -1 or 1
+				model:SetAttribute("Face", home)
+				hum:Move(Vector3.new(home, 0, 0), false)
+				local v = root.AssemblyLinearVelocity
+				if v.Y < 0 and not Combat.Busy(model) then
+					if (b.AirJumps or 0) > 0 then
+						b.AirJumps -= 1
+						root.AssemblyLinearVelocity = Vector3.new(home * hum.WalkSpeed, DuelConfig.JumpPower(), 0)
+						hum:ChangeState(Enum.HumanoidStateType.Freefall)
+					elseif not b.Recovered then
+						b.Recovered = true
+						if Combat.Recover(model, home) then
+							root.AssemblyLinearVelocity = Vector3.new(home * KC.Recover.Drift, KC.Recover.Up, 0)
+						end
+					end
+				end
+				return
+			end
+		end
+	end
 	-- TRAINING modes
 	if b.Mode == "stand" then
 		hum:Move(Vector3.zero, false)

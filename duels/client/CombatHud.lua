@@ -22,6 +22,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
+local Knockout = require(RS.Duels:WaitForChild("Knockout"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local Input = require(script.Parent:WaitForChild("Input"))
@@ -166,6 +167,19 @@ local function buildSide(top, slot)
 	for i = 1, 9 do
 		Kit.make("Frame", { Name = "Notch", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.5, Position = UDim2.fromScale(i / 10, 0.7), Size = UDim2.new(0, 2, 0.3, 0), ZIndex = 3 }, bar)
 	end
+	-- KNOCKOUT: the bar's place shows damage percent (white > gold > red) and the lives left as lanterns
+	local ko = Kit.make("Frame", { Name = "Ko" .. slot, BackgroundTransparency = 1, Visible = false, AnchorPoint = Vector2.new(ax, 0), Position = UDim2.fromScale(right and 1 - barX or barX, 0), Size = UDim2.fromScale(0.335, 0.42) }, top)
+	s.Ko = ko
+	s.KoPct = Kit.text(ko, { Name = "Percent", Text = "0%", TextColor3 = C.Paper, TextXAlignment = right and Enum.TextXAlignment.Left or Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(right and 0 or 1, 0.5), Position = UDim2.fromScale(right and 0 or 1, 0.5), Size = UDim2.fromScale(0.45, 0.9), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	s.KoScale = Kit.make("UIScale", { Scale = 1 }, s.KoPct)
+	s.Lanterns = {}
+	for i = 1, DuelConfig.Knockout.Lives do
+		local l = Kit.make("Frame", { Name = "Life" .. i, BackgroundColor3 = C.Gold, AnchorPoint = Vector2.new(ax, 0.5), Position = UDim2.fromScale(right and 1 - (i - 1) * 0.1 or (i - 1) * 0.1, 0.5), Size = UDim2.fromScale(0.07, 0.5) }, ko)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, l)
+		Kit.make("Frame", { Name = "Glow", BackgroundColor3 = Color3.new(1, 1, 0.85), Position = UDim2.fromScale(0.3, 0.25), Size = UDim2.fromScale(0.4, 0.4) }, l)
+		s.Lanterns[i] = l
+	end
+	s.KoShown = 0
 	-- ultimate meter
 	local meter, meterLine = pixelBox(top, {
 		Name = "Meter" .. slot,
@@ -387,6 +401,28 @@ local function stepSide(s, m, now, dt, tnow)
 	s.Name.TextColor3 = r and r.Accent or C.Paper
 	local max = m:GetAttribute("MaxHealth") or CB.MaxHealth
 	local k = math.clamp((m:GetAttribute("Health") or max) / max, 0, 1)
+	local isKo = MatchLink.Get("DuelRules") == "Knockout"
+	s.Ko.Visible, s.Bar.Visible = isKo, not isKo
+	if isKo then
+		local pct = math.floor(m:GetAttribute("Percent") or 0)
+		if pct ~= s.KoShown then
+			if pct > s.KoShown then -- the number jumps when it grows
+				Kit.anim(0.18, function(t)
+					s.KoScale.Scale = 1 + 0.35 * (1 - t)
+				end)
+			end
+			s.KoShown = pct
+		end
+		s.KoPct.Text = pct .. "%"
+		s.KoPct.TextColor3 = Knockout.Heat(pct)
+		local lives = MatchLink.Get("DuelLives" .. s.Slot, DuelConfig.Knockout.Lives)
+		for i, l in ipairs(s.Lanterns) do
+			l.BackgroundColor3 = i <= lives and C.Gold or C.Coal
+			l.Glow.Visible = i <= lives
+		end
+		-- the portrait wears the damage the same way: hot = hurt
+		k = math.clamp(1 - pct / 160, 0.05, 1)
+	end
 	-- the bar slides down quickly; the pale chunk waits, then catches up slowly
 	if k < s.Shown then
 		s.Shown = math.max(k, s.Shown - dt * 1.6)
