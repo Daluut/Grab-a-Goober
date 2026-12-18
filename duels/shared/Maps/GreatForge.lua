@@ -1,4 +1,4 @@
--- THE GREAT FORGE (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+-- THE GREAT FORGE (atlas: assets/duels/maps/GreatForge.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
 return {
 	Id = "GreatForge",
 	Name = "THE GREAT FORGE",
@@ -35,8 +35,12 @@ return {
 		{ Kind = "Blocks", Layer = "Sky", Min = 70, Max = 150, MinW = 10, MaxW = 16, Gap = { 40, 80 }, Color = { 42, 20, 18 }, Seed = 6, Z = 1 },
 		{ Kind = "Blocks", Layer = "Mid", Min = 40, Max = 72, MinW = 50, MaxW = 80, Gap = { 40, 70 }, Color = { 52, 26, 22 }, Windows = { { 255, 150, 50 }, { 255, 204, 96 } }, Lit = 0.6, Seed = 2 },
 	},
-	Effects = {
-		{ Kind = "Sparks", Count = 20 },
+	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
+		{ Kind = "Flow", At = { { 108, 20, 5, 185 }, { 298, 20, 5, 185 }, { 468, 20, 5, 185 } }, Color = { 255, 240, 160 }, Speed = 40 },
+		{ Kind = "Pulse", At = { { 52, 118, 56, 48 } }, Color = { 252, 120, 40 } },
+		{ Kind = "Glow", Size = 14, Strength = 1, At = { { 80, 140 } } },
+		{ Kind = "Sparks", From = { { 452, 147 }, { 460, 147 } }, Count = 14 },
+		{ Kind = "Embers", Count = 12 },
 	},
 	Hazards = {},
 }

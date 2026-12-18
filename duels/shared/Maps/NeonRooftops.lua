@@ -1,4 +1,4 @@
--- NEON ROOFTOPS (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+-- NEON ROOFTOPS (atlas: assets/duels/maps/NeonRooftops.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
 return {
 	Id = "NeonRooftops",
 	Name = "NEON ROOFTOPS",
@@ -34,8 +34,15 @@ return {
 		{ Kind = "Blocks", Layer = "Sky", Min = 50, Max = 130, MinW = 16, MaxW = 34, Gap = { 0, 4 }, Color = { 32, 34, 74 }, Windows = { { 92, 232, 246 }, { 246, 120, 200 }, { 246, 210, 120 } }, Lit = 0.18, Seed = 11, Z = 1 },
 		{ Kind = "Blocks", Layer = "Mid", Min = 30, Max = 100, MinW = 26, MaxW = 60, Gap = { 6, 20 }, Color = { 20, 22, 48 }, Windows = { { 92, 232, 246 }, { 246, 120, 200 } }, Lit = 0.12, Seed = 4 },
 	},
-	Effects = {
-		{ Kind = "Rain", Count = 60 },
+	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
+		{ Kind = "Train", Y = 168, Length = 150, Speed = 70, Gap = 6, Color = { 40, 30, 70 }, Light = { 255, 226, 150 } },
+		{ Kind = "Blink", Layer = "Sky", At = { { 50, 145 }, { 224, 121 }, { 261, 148 }, { 370, 146 }, { 476, 142 } }, Color = { 255, 60, 80 } },
+		{ Kind = "Pulse", At = { { 149, 29, 28, 122 } }, Color = { 255, 90, 168 }, Flicker = true },
+		{ Kind = "Pulse", At = { { 409, 49, 66, 36 } }, Color = { 90, 232, 246 } },
+		{ Kind = "Blink", Layer = "Mid", At = { { 541, 18 } }, Color = { 255, 60, 80 } },
+		{ Kind = "Glow", Size = 6, Strength = 0.8, At = { { 101, 88 }, { 125, 86 } } },
+		{ Kind = "Glow", Size = 6, Strength = 0.8, At = { { 230, 84 }, { 275, 92 }, { 320, 92 }, { 365, 84 } }, Color = { 90, 232, 246 }, Core = { 210, 250, 255 } },
+		{ Kind = "Rain", Count = 70 },
 	},
 	Hazards = {},
 }

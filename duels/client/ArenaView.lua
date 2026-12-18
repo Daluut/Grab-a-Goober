@@ -4,7 +4,7 @@
 	layers behind the fighters - sky, middle, platform - each sized so one art pixel is exactly as big on
 	screen as one fighter pixel. Then animates it, always in whole art pixels so nothing smears: drifting
 	clouds and fog strips, plus the map's Effects (Stars, Glow, Petals, Embers, Rain, Snow, Fireflies,
-	Sparks, Grid). Until a map's Atlas id is uploaded, its Scenery shapes (Duels.Scenery) stand in so it stays playable.
+	Sparks, Grid, Banners, Train, Blink, Pulse, Flow, Glint). Effects pinned to the picture wait for its atlas. Until a map's Atlas id is uploaded, its Scenery shapes (Duels.Scenery) stand in so it stays playable.
 
 	ArenaView.Build(mapId)   (re)builds; with no id it keeps the current map. Destroys the old map and its
 	                         connection first. Called again when the window changes shape or the match's map changes.
@@ -16,6 +16,9 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 
 local ArenaView = {}
+-- every Effects kind a map may use (tests check the map data against this)
+ArenaView.EffectKinds = { Stars = true, Glow = true, Petals = true, Embers = true, Sparks = true, Rain = true, Snow = true, Fireflies = true,
+	Grid = true, Banners = true, Train = true, Blink = true, Pulse = true, Flow = true, Glint = true }
 local A, P = DuelConfig.Arena, DuelConfig.Pixel
 local folder, conn
 local S = 1 -- screen pixels per art pixel (CameraRig's whole-number scale): the canvases draw at screen size
@@ -255,9 +258,10 @@ function ArenaView.Build(mapId, rules)
 	function K.Glow(e) -- lanterns, windows: warm squares in two rings that breathe and flicker
 		local list = {}
 		local size, k = e.Size or 6, e.Strength or 1
+		local c1, c2 = e.Color and col(e.Color) or rgb(255, 150, 60), e.Core and col(e.Core) or rgb(255, 214, 130)
 		for _, at in ipairs(e.At or {}) do
-			local outer = frame(mid, at[1] - size, at[2] - size, size * 2, size * 2, rgb(255, 150, 60), 0.9, 3)
-			local inner = frame(mid, at[1] - size // 2, at[2] - size // 2, size, size, rgb(255, 214, 130), 0.82, 3)
+			local outer = frame(mid, at[1] - size, at[2] - size, size * 2, size * 2, c1, 0.9, 3)
+			local inner = frame(mid, at[1] - size // 2, at[2] - size // 2, size, size, c2, 0.82, 3)
 			table.insert(list, { outer = outer, inner = inner, x = at[1], y = at[2], seed = rng:NextNumber(0, 100) })
 		end
 		return function(t)
@@ -379,12 +383,105 @@ function ArenaView.Build(mapId, rules)
 		end
 		return nil
 	end
+	function K.Banners(e) -- cloth hanging from a pole's crossbar (drawn in the art), rippling in the wind
+		local list = {}
+		local h, w = e.H or 30, e.W or 7
+		local body, trim = col(e.Color or pal.Accent), col(e.Trim or { 246, 226, 200 })
+		for _, at in ipairs(e.At or {}) do
+			local rows = {}
+			for r = 0, h - 1 do
+				local edge = r < 2 or r >= h - 2
+				local f = frame(mid, at[1], at[2] + r, w, 1, edge and trim or body, 0, 3)
+				if not edge then
+					frame(f, 0, 0, 1, 1, trim, 0, 3) -- the hem down the pole side
+				end
+				rows[r + 1] = f
+			end
+			table.insert(list, { rows = rows, x = at[1], y = at[2], seed = rng:NextNumber(0, 6) })
+		end
+		return function(t)
+			for _, b in ipairs(list) do
+				for r, f in ipairs(b.rows) do
+					local k = (r - 1) / h -- the bottom moves most
+					f.Position = px(b.x + math.floor(math.sin(t * 2.4 + b.seed - r * 0.22) * 2.2 * k + 0.5), b.y + r - 1)
+				end
+			end
+		end
+	end
+	function K.Train(e) -- a lit train crossing the sky layer every few seconds
+		local len, y, speed, gap = e.Length or 140, e.Y or 160, e.Speed or 60, e.Gap or 5
+		local body = frame(sky, 0, y, len, 7, col(e.Color or { 40, 30, 70 }), 0, 2)
+		frame(body, 0, 0, len, 1, col(e.Light or { 255, 226, 150 }), 0.6, 2)
+		for x = 3, len - 6, 7 do
+			frame(body, x, 2, 4, 3, col(e.Light or { 255, 226, 150 }), 0, 2)
+		end
+		local run = (W + len) / speed + gap
+		return function(t)
+			local p = (t % run) * speed
+			body.Visible = p < W + len
+			body.Position = px(math.floor(W - p), y)
+		end
+	end
+	function K.Blink(e) -- aircraft-warning lights: on for a beat, off for two
+		local list = {}
+		local target = e.Layer == "Sky" and sky or mid
+		for i, at in ipairs(e.At or {}) do
+			list[i] = { f = frame(target, at[1] - 1, at[2] - 1, 2, 2, col(e.Color or { 255, 60, 80 }), 0, 4), p = i * 0.37 }
+		end
+		return function(t)
+			for _, b in ipairs(list) do
+				b.f.Visible = (t * 0.8 + b.p) % 1 < 0.35
+			end
+		end
+	end
+	function K.Pulse(e) -- a coloured light over a sign or a furnace mouth that breathes (and, with Flicker, cuts out now and then)
+		local list = {}
+		for i, r in ipairs(e.At or {}) do
+			list[i] = { f = frame(mid, r[1], r[2], r[3], r[4], col(e.Color or pal.Accent), 0.8, 3), seed = rng:NextNumber(0, 6) }
+		end
+		return function(t)
+			for _, p in ipairs(list) do
+				local off = e.Flicker and (math.sin(t * 7.3 + p.seed) + math.sin(t * 13.1)) > 1.55
+				p.f.BackgroundTransparency = off and 1 or 0.72 + math.sin(t * 2 + p.seed) * 0.12
+			end
+		end
+	end
+	function K.Flow(e) -- bright streaks running down a lava fall (sky layer)
+		local list = {}
+		for _, r in ipairs(e.At or {}) do
+			for k = 0, math.max(1, r[4] // 24) do
+				table.insert(list, { f = frame(sky, r[1], r[2], math.max(1, r[3] - 2), 4, col(e.Color or { 255, 240, 160 }), 0, 2), r = r, o = k * 24 + rng:NextInteger(0, 10) })
+			end
+		end
+		local speed = e.Speed or 40
+		return function(t)
+			for _, d in ipairs(list) do
+				d.f.Position = px(d.r[1] + 1, d.r[2] + math.floor(t * speed + d.o) % math.max(1, d.r[4] - 4))
+			end
+		end
+	end
+	function K.Glint(e) -- a small star of light that flashes on polished metal every few seconds
+		local list = {}
+		for i, at in ipairs(e.At or {}) do
+			local c = col(e.Color or { 255, 250, 220 })
+			local g = { frame(mid, at[1], at[2] - 2, 1, 5, c, 0, 4), frame(mid, at[1] - 2, at[2], 5, 1, c, 0, 4) }
+			list[i] = { g = g, p = i * 1.3 }
+		end
+		return function(t)
+			for _, s in ipairs(list) do
+				local on = (t + s.p) % 4 < 0.25
+				s.g[1].Visible, s.g[2].Visible = on, on
+			end
+		end
+	end
 	if currentRules == "Knockout" then
 		table.insert(tickers, drawKnockout(map, view, W, left, floorTop))
 	end
 	for _, e in ipairs(map.Effects or {}) do
 		local make = K[e.Kind]
-		if make then
+		-- effects pinned to something in the picture (a lantern, a pole, a sign) wait for the atlas
+		local pinned = e.At or e.Tree or e.From or e.Kind == "Train"
+		if make and (hasArt or not pinned) then
 			local step = make(e)
 			if step then
 				table.insert(tickers, step)

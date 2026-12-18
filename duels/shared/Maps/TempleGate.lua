@@ -1,4 +1,4 @@
--- BROKEN TEMPLE GATE (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+-- BROKEN TEMPLE GATE (atlas: assets/duels/maps/TempleGate.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
 return {
 	Id = "TempleGate",
 	Name = "BROKEN TEMPLE GATE",
@@ -37,7 +37,10 @@ return {
 		{ Kind = "Pagoda", Layer = "Mid", X = 96, W = 84, Tiers = 4, Color = { 72, 34, 36 }, Roof = { 48, 22, 26 }, Window = { 246, 196, 72 } },
 		{ Kind = "Gate", Layer = "Mid", X = 430, W = 110, H = 118, Color = { 112, 40, 36 }, Roof = { 60, 26, 26 } },
 	},
-	Effects = {
+	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
+		{ Kind = "Glint", At = { { 478, 96 } }, Color = { 255, 236, 170 } },
+		{ Kind = "Petals", Tree = { 56, 52, 34 }, Count = 12, Colours = { { 232, 90, 42 }, { 252, 160, 74 }, { 168, 42, 30 } } },
+		{ Kind = "Glow", Size = 8, Strength = 1, At = { { 140, 158 } } },
 		{ Kind = "Embers", Count = 10 },
 	},
 	Hazards = {},

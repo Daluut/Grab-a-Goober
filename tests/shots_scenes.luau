@@ -123,6 +123,11 @@ for i, id in ipairs({ "MountainPass", "NeonRooftops", "OldWood", "TempleGate", "
 			Net.OnServerEvent:Fire(p, "Leave")
 		end
 		E.__STEP(DuelConfig.PickCooldown + 1)
+		-- preview the generated atlas (assets/duels/maps/<id>.png) under a stand-in id that shots.py maps to the file
+		local art = env.require(RS.Duels.Maps).Get(id).Art
+		if art.Atlas == 0 then
+			art.Atlas = 990000000 + i
+		end
 		send(p1, "VsCpu", i, "Easy", (i % 16) + 1, id)
 		for _ = 1, 80 do
 			if mattr("DuelPhase") == "fight" then
@@ -136,6 +141,7 @@ for i, id in ipairs({ "MountainPass", "NeonRooftops", "OldWood", "TempleGate", "
 			Sparring.SetMode(cpu, "stand")
 		end
 		E.__STEP(0.5)
+		E.__STEP(1.7) -- let the effects move
 		shot(string.format("4%d_map_%s", i, id))
 	end)
 end

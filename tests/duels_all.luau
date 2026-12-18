@@ -2833,7 +2833,7 @@ end
 return Knockout
 ]==],
 ["Maps"] = {
-["GreatForge"] = [=[-- THE GREAT FORGE (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+["GreatForge"] = [=[-- THE GREAT FORGE (atlas: assets/duels/maps/GreatForge.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
 return {
 	Id = "GreatForge",
 	Name = "THE GREAT FORGE",
@@ -2870,8 +2870,12 @@ return {
 		{ Kind = "Blocks", Layer = "Sky", Min = 70, Max = 150, MinW = 10, MaxW = 16, Gap = { 40, 80 }, Color = { 42, 20, 18 }, Seed = 6, Z = 1 },
 		{ Kind = "Blocks", Layer = "Mid", Min = 40, Max = 72, MinW = 50, MaxW = 80, Gap = { 40, 70 }, Color = { 52, 26, 22 }, Windows = { { 255, 150, 50 }, { 255, 204, 96 } }, Lit = 0.6, Seed = 2 },
 	},
-	Effects = {
-		{ Kind = "Sparks", Count = 20 },
+	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
+		{ Kind = "Flow", At = { { 108, 20, 5, 185 }, { 298, 20, 5, 185 }, { 468, 20, 5, 185 } }, Color = { 255, 240, 160 }, Speed = 40 },
+		{ Kind = "Pulse", At = { { 52, 118, 56, 48 } }, Color = { 252, 120, 40 } },
+		{ Kind = "Glow", Size = 14, Strength = 1, At = { { 80, 140 } } },
+		{ Kind = "Sparks", From = { { 452, 147 }, { 460, 147 } }, Count = 14 },
+		{ Kind = "Embers", Count = 12 },
 	},
 	Hazards = {},
 }
@@ -2917,7 +2921,7 @@ return {
 	Hazards = {},
 }
 ]=],
-["MountainPass"] = [=[-- MOUNTAIN PASS (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+["MountainPass"] = [=[-- MOUNTAIN PASS (atlas: assets/duels/maps/MountainPass.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
 return {
 	Id = "MountainPass",
 	Name = "MOUNTAIN PASS",
@@ -2956,13 +2960,15 @@ return {
 		{ Kind = "Ridge", Layer = "Mid", Height = 46, Freq = 0.025, Seed = 4, Color = { 52, 60, 90 } },
 		{ Kind = "Trees", Layer = "Mid", Base = 188, Every = 34, H = 56, Color = { 34, 42, 64 }, Seed = 3 },
 	},
-	Effects = {
-		{ Kind = "Snow", Count = 40 },
+	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
+		{ Kind = "Banners", At = { { 198, 99 }, { 374, 99 } }, H = 34, W = 7, Color = { 216, 74, 58 }, Trim = { 246, 226, 200 } },
+		{ Kind = "Glow", Size = 6, Strength = 0.8, At = { { 514, 30 } } },
+		{ Kind = "Snow", Count = 50 },
 	},
 	Hazards = {},
 }
 ]=],
-["NeonRooftops"] = [=[-- NEON ROOFTOPS (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+["NeonRooftops"] = [=[-- NEON ROOFTOPS (atlas: assets/duels/maps/NeonRooftops.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
 return {
 	Id = "NeonRooftops",
 	Name = "NEON ROOFTOPS",
@@ -2998,13 +3004,20 @@ return {
 		{ Kind = "Blocks", Layer = "Sky", Min = 50, Max = 130, MinW = 16, MaxW = 34, Gap = { 0, 4 }, Color = { 32, 34, 74 }, Windows = { { 92, 232, 246 }, { 246, 120, 200 }, { 246, 210, 120 } }, Lit = 0.18, Seed = 11, Z = 1 },
 		{ Kind = "Blocks", Layer = "Mid", Min = 30, Max = 100, MinW = 26, MaxW = 60, Gap = { 6, 20 }, Color = { 20, 22, 48 }, Windows = { { 92, 232, 246 }, { 246, 120, 200 } }, Lit = 0.12, Seed = 4 },
 	},
-	Effects = {
-		{ Kind = "Rain", Count = 60 },
+	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
+		{ Kind = "Train", Y = 168, Length = 150, Speed = 70, Gap = 6, Color = { 40, 30, 70 }, Light = { 255, 226, 150 } },
+		{ Kind = "Blink", Layer = "Sky", At = { { 50, 145 }, { 224, 121 }, { 261, 148 }, { 370, 146 }, { 476, 142 } }, Color = { 255, 60, 80 } },
+		{ Kind = "Pulse", At = { { 149, 29, 28, 122 } }, Color = { 255, 90, 168 }, Flicker = true },
+		{ Kind = "Pulse", At = { { 409, 49, 66, 36 } }, Color = { 90, 232, 246 } },
+		{ Kind = "Blink", Layer = "Mid", At = { { 541, 18 } }, Color = { 255, 60, 80 } },
+		{ Kind = "Glow", Size = 6, Strength = 0.8, At = { { 101, 88 }, { 125, 86 } } },
+		{ Kind = "Glow", Size = 6, Strength = 0.8, At = { { 230, 84 }, { 275, 92 }, { 320, 92 }, { 365, 84 } }, Color = { 90, 232, 246 }, Core = { 210, 250, 255 } },
+		{ Kind = "Rain", Count = 70 },
 	},
 	Hazards = {},
 }
 ]=],
-["OldWood"] = [=[-- THE OLD WOOD (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+["OldWood"] = [=[-- THE OLD WOOD (atlas: assets/duels/maps/OldWood.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
 return {
 	Id = "OldWood",
 	Name = "THE OLD WOOD",
@@ -3042,13 +3055,16 @@ return {
 		{ Kind = "Trees", Layer = "Mid", Every = 110, H = 120, Shape = "Round", Color = { 16, 34, 24 }, Trunk = { 44, 32, 24 }, Seed = 8 },
 		{ Kind = "Band", Layer = "Mid", Y = 178, H = 14, Color = { 24, 46, 30 } },
 	},
-	Effects = {
-		{ Kind = "Fireflies", Count = 16 },
+	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
+		{ Kind = "Glow", Size = 7, Strength = 0.9, At = { { 322, 163 } } },
+		{ Kind = "Glow", Size = 4, Strength = 0.7, At = { { 96, 182 }, { 112, 184 }, { 462, 183 }, { 476, 180 }, { 220, 184 } }, Color = { 90, 232, 200 }, Core = { 200, 255, 240 } },
+		{ Kind = "Petals", Tree = { 500, 10, 40 }, Count = 8, Colours = { { 110, 180, 90 }, { 170, 230, 110 } } },
+		{ Kind = "Fireflies", Count = 22 },
 	},
 	Hazards = {},
 }
 ]=],
-["PracticeHall"] = [=[-- PRACTICE HALL (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+["PracticeHall"] = [=[-- PRACTICE HALL (atlas: assets/duels/maps/PracticeHall.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
 return {
 	Id = "PracticeHall",
 	Name = "PRACTICE HALL",
@@ -3085,13 +3101,14 @@ return {
 		{ Kind = "Band", Layer = "Mid", Y = 150, H = 42, Color = { 40, 42, 60 } },
 		{ Kind = "Band", Layer = "Mid", Y = 150, H = 2, Color = { 92, 232, 246 }, T = 0.5 },
 	},
-	Effects = {
-		{ Kind = "Grid", Every = 20 }, -- distance markers every 20 arena pixels (2 studs)
+	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
+		{ Kind = "Glow", Size = 9, Strength = 0.8, At = { { 226, 169 }, { 364, 169 } } },
+		{ Kind = "Grid", Every = 20 },
 	},
 	Hazards = {},
 }
 ]=],
-["SunwingKeep"] = [=[-- SUNWING KEEP (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+["SunwingKeep"] = [=[-- SUNWING KEEP (atlas: assets/duels/maps/SunwingKeep.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
 return {
 	Id = "SunwingKeep",
 	Name = "SUNWING KEEP",
@@ -3130,13 +3147,15 @@ return {
 		{ Kind = "Band", Layer = "Mid", Y = 172, H = 20, Color = { 150, 156, 182 } },
 		{ Kind = "Blocks", Layer = "Mid", Base = 172, Min = 6, Max = 6, MinW = 8, MaxW = 8, Gap = { 6, 6 }, Color = { 150, 156, 182 }, Seed = 1 },
 	},
-	Effects = {
+	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
+		{ Kind = "Glint", At = { { 422, 51 }, { 482, 51 } }, Color = { 255, 248, 200 } },
+		{ Kind = "Banners", At = { { 198, 63 }, { 342, 63 } }, H = 46, W = 9, Color = { 36, 66, 140 }, Trim = { 232, 196, 90 } },
 		{ Kind = "Petals", Tree = { 288, 10, 280 }, Count = 10, Colours = { { 255, 255, 255 }, { 246, 220, 140 } } },
 	},
 	Hazards = {},
 }
 ]=],
-["TempleGate"] = [=[-- BROKEN TEMPLE GATE (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+["TempleGate"] = [=[-- BROKEN TEMPLE GATE (atlas: assets/duels/maps/TempleGate.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
 return {
 	Id = "TempleGate",
 	Name = "BROKEN TEMPLE GATE",
@@ -3175,13 +3194,16 @@ return {
 		{ Kind = "Pagoda", Layer = "Mid", X = 96, W = 84, Tiers = 4, Color = { 72, 34, 36 }, Roof = { 48, 22, 26 }, Window = { 246, 196, 72 } },
 		{ Kind = "Gate", Layer = "Mid", X = 430, W = 110, H = 118, Color = { 112, 40, 36 }, Roof = { 60, 26, 26 } },
 	},
-	Effects = {
+	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
+		{ Kind = "Glint", At = { { 478, 96 } }, Color = { 255, 236, 170 } },
+		{ Kind = "Petals", Tree = { 56, 52, 34 }, Count = 12, Colours = { { 232, 90, 42 }, { 252, 160, 74 }, { 168, 42, 30 } } },
+		{ Kind = "Glow", Size = 8, Strength = 1, At = { { 140, 158 } } },
 		{ Kind = "Embers", Count = 10 },
 	},
 	Hazards = {},
 }
 ]=],
-["Undershrine"] = [=[-- THE UNDERSHRINE (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+["Undershrine"] = [=[-- THE UNDERSHRINE (atlas: assets/duels/maps/Undershrine.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
 return {
 	Id = "Undershrine",
 	Name = "THE UNDERSHRINE",
@@ -3218,8 +3240,10 @@ return {
 		{ Kind = "Panels", Layer = "Mid", Every = 144, W = 14, Color = { 48, 28, 38 } },
 		{ Kind = "Lanterns", Layer = "Mid", At = { { 100, 60 }, { 200, 50 }, { 288, 44 }, { 376, 50 }, { 476, 60 } }, Color = { 170, 70, 50 }, Rope = { 60, 34, 30 } },
 	},
-	Effects = {
-		{ Kind = "Glow", Size = 6, Strength = 0.8, At = { { 100, 60 }, { 200, 50 }, { 288, 44 }, { 376, 50 }, { 476, 60 } } },
+	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
+		{ Kind = "Glint", At = { { 472, 86 } }, Color = { 255, 250, 220 } },
+		{ Kind = "Glow", Size = 6, Strength = 0.9, At = { { 181, 93 }, { 233, 103 }, { 287, 106 }, { 338, 102 }, { 390, 91 }, { 193, 128 }, { 255, 132 }, { 316, 132 }, { 378, 127 } } },
+		{ Kind = "Fireflies", Count = 12 },
 	},
 	Hazards = {},
 }
@@ -8701,7 +8725,7 @@ DUEL_CLIENT = {
 	layers behind the fighters - sky, middle, platform - each sized so one art pixel is exactly as big on
 	screen as one fighter pixel. Then animates it, always in whole art pixels so nothing smears: drifting
 	clouds and fog strips, plus the map's Effects (Stars, Glow, Petals, Embers, Rain, Snow, Fireflies,
-	Sparks, Grid). Until a map's Atlas id is uploaded, its Scenery shapes (Duels.Scenery) stand in so it stays playable.
+	Sparks, Grid, Banners, Train, Blink, Pulse, Flow, Glint). Effects pinned to the picture wait for its atlas. Until a map's Atlas id is uploaded, its Scenery shapes (Duels.Scenery) stand in so it stays playable.
 
 	ArenaView.Build(mapId)   (re)builds; with no id it keeps the current map. Destroys the old map and its
 	                         connection first. Called again when the window changes shape or the match's map changes.
@@ -8713,6 +8737,9 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 
 local ArenaView = {}
+-- every Effects kind a map may use (tests check the map data against this)
+ArenaView.EffectKinds = { Stars = true, Glow = true, Petals = true, Embers = true, Sparks = true, Rain = true, Snow = true, Fireflies = true,
+	Grid = true, Banners = true, Train = true, Blink = true, Pulse = true, Flow = true, Glint = true }
 local A, P = DuelConfig.Arena, DuelConfig.Pixel
 local folder, conn
 local S = 1 -- screen pixels per art pixel (CameraRig's whole-number scale): the canvases draw at screen size
@@ -8952,9 +8979,10 @@ function ArenaView.Build(mapId, rules)
 	function K.Glow(e) -- lanterns, windows: warm squares in two rings that breathe and flicker
 		local list = {}
 		local size, k = e.Size or 6, e.Strength or 1
+		local c1, c2 = e.Color and col(e.Color) or rgb(255, 150, 60), e.Core and col(e.Core) or rgb(255, 214, 130)
 		for _, at in ipairs(e.At or {}) do
-			local outer = frame(mid, at[1] - size, at[2] - size, size * 2, size * 2, rgb(255, 150, 60), 0.9, 3)
-			local inner = frame(mid, at[1] - size // 2, at[2] - size // 2, size, size, rgb(255, 214, 130), 0.82, 3)
+			local outer = frame(mid, at[1] - size, at[2] - size, size * 2, size * 2, c1, 0.9, 3)
+			local inner = frame(mid, at[1] - size // 2, at[2] - size // 2, size, size, c2, 0.82, 3)
 			table.insert(list, { outer = outer, inner = inner, x = at[1], y = at[2], seed = rng:NextNumber(0, 100) })
 		end
 		return function(t)
@@ -9076,12 +9104,105 @@ function ArenaView.Build(mapId, rules)
 		end
 		return nil
 	end
+	function K.Banners(e) -- cloth hanging from a pole's crossbar (drawn in the art), rippling in the wind
+		local list = {}
+		local h, w = e.H or 30, e.W or 7
+		local body, trim = col(e.Color or pal.Accent), col(e.Trim or { 246, 226, 200 })
+		for _, at in ipairs(e.At or {}) do
+			local rows = {}
+			for r = 0, h - 1 do
+				local edge = r < 2 or r >= h - 2
+				local f = frame(mid, at[1], at[2] + r, w, 1, edge and trim or body, 0, 3)
+				if not edge then
+					frame(f, 0, 0, 1, 1, trim, 0, 3) -- the hem down the pole side
+				end
+				rows[r + 1] = f
+			end
+			table.insert(list, { rows = rows, x = at[1], y = at[2], seed = rng:NextNumber(0, 6) })
+		end
+		return function(t)
+			for _, b in ipairs(list) do
+				for r, f in ipairs(b.rows) do
+					local k = (r - 1) / h -- the bottom moves most
+					f.Position = px(b.x + math.floor(math.sin(t * 2.4 + b.seed - r * 0.22) * 2.2 * k + 0.5), b.y + r - 1)
+				end
+			end
+		end
+	end
+	function K.Train(e) -- a lit train crossing the sky layer every few seconds
+		local len, y, speed, gap = e.Length or 140, e.Y or 160, e.Speed or 60, e.Gap or 5
+		local body = frame(sky, 0, y, len, 7, col(e.Color or { 40, 30, 70 }), 0, 2)
+		frame(body, 0, 0, len, 1, col(e.Light or { 255, 226, 150 }), 0.6, 2)
+		for x = 3, len - 6, 7 do
+			frame(body, x, 2, 4, 3, col(e.Light or { 255, 226, 150 }), 0, 2)
+		end
+		local run = (W + len) / speed + gap
+		return function(t)
+			local p = (t % run) * speed
+			body.Visible = p < W + len
+			body.Position = px(math.floor(W - p), y)
+		end
+	end
+	function K.Blink(e) -- aircraft-warning lights: on for a beat, off for two
+		local list = {}
+		local target = e.Layer == "Sky" and sky or mid
+		for i, at in ipairs(e.At or {}) do
+			list[i] = { f = frame(target, at[1] - 1, at[2] - 1, 2, 2, col(e.Color or { 255, 60, 80 }), 0, 4), p = i * 0.37 }
+		end
+		return function(t)
+			for _, b in ipairs(list) do
+				b.f.Visible = (t * 0.8 + b.p) % 1 < 0.35
+			end
+		end
+	end
+	function K.Pulse(e) -- a coloured light over a sign or a furnace mouth that breathes (and, with Flicker, cuts out now and then)
+		local list = {}
+		for i, r in ipairs(e.At or {}) do
+			list[i] = { f = frame(mid, r[1], r[2], r[3], r[4], col(e.Color or pal.Accent), 0.8, 3), seed = rng:NextNumber(0, 6) }
+		end
+		return function(t)
+			for _, p in ipairs(list) do
+				local off = e.Flicker and (math.sin(t * 7.3 + p.seed) + math.sin(t * 13.1)) > 1.55
+				p.f.BackgroundTransparency = off and 1 or 0.72 + math.sin(t * 2 + p.seed) * 0.12
+			end
+		end
+	end
+	function K.Flow(e) -- bright streaks running down a lava fall (sky layer)
+		local list = {}
+		for _, r in ipairs(e.At or {}) do
+			for k = 0, math.max(1, r[4] // 24) do
+				table.insert(list, { f = frame(sky, r[1], r[2], math.max(1, r[3] - 2), 4, col(e.Color or { 255, 240, 160 }), 0, 2), r = r, o = k * 24 + rng:NextInteger(0, 10) })
+			end
+		end
+		local speed = e.Speed or 40
+		return function(t)
+			for _, d in ipairs(list) do
+				d.f.Position = px(d.r[1] + 1, d.r[2] + math.floor(t * speed + d.o) % math.max(1, d.r[4] - 4))
+			end
+		end
+	end
+	function K.Glint(e) -- a small star of light that flashes on polished metal every few seconds
+		local list = {}
+		for i, at in ipairs(e.At or {}) do
+			local c = col(e.Color or { 255, 250, 220 })
+			local g = { frame(mid, at[1], at[2] - 2, 1, 5, c, 0, 4), frame(mid, at[1] - 2, at[2], 5, 1, c, 0, 4) }
+			list[i] = { g = g, p = i * 1.3 }
+		end
+		return function(t)
+			for _, s in ipairs(list) do
+				local on = (t + s.p) % 4 < 0.25
+				s.g[1].Visible, s.g[2].Visible = on, on
+			end
+		end
+	end
 	if currentRules == "Knockout" then
 		table.insert(tickers, drawKnockout(map, view, W, left, floorTop))
 	end
 	for _, e in ipairs(map.Effects or {}) do
 		local make = K[e.Kind]
-		if make then
+		-- effects pinned to something in the picture (a lantern, a pole, a sign) wait for the atlas
+		local pinned = e.At or e.Tree or e.From or e.Kind == "Train"
+		if make and (hasArt or not pinned) then
 			local step = make(e)
 			if step then
 				table.insert(tickers, step)
@@ -20390,6 +20511,7 @@ end
 -- and VS CPU / TRAINING go through a stage pick
 do
 	local MapsS = env.require(RS.Duels.Maps)
+	local AVk = env.require(cfolder.ArenaView)
 	local list = MapsS.List()
 	check(#list == 8 and list[1].Id == "LanternShrine", "eight fight stages, Lantern Shrine first (" .. #list .. ")")
 	check(#MapsS.List({ Training = true }) == 9 and MapsS.Get("PracticeHall").Training, "the practice hall is listed only for training")
@@ -20403,7 +20525,7 @@ do
 		check(not ids[m.Name], m.Id .. ": its own name")
 		ids[m.Name] = true
 		for _, e in ipairs(m.Effects) do
-			check(({ Stars = 1, Glow = 1, Petals = 1, Embers = 1, Sparks = 1, Rain = 1, Snow = 1, Fireflies = 1, Grid = 1 })[e.Kind] ~= nil, m.Id .. ": effect " .. tostring(e.Kind) .. " is one the view knows")
+			check(AVk.EffectKinds[e.Kind] == true, m.Id .. ": effect " .. tostring(e.Kind) .. " is one the view knows")
 		end
 	end
 	for _, f in ipairs(DuelConfig.Roster) do
@@ -20424,6 +20546,31 @@ do
 	local cview = E.workspace:FindFirstChild("ArenaView")
 	check(cview and cview:GetAttribute("MapId") == "NeonRooftops", "the client redraws the arena for its match's stage")
 	check(cview and cview.Middle.Canvas:FindFirstChild("Frame") ~= nil, "a stage with no atlas yet is drawn from its palette")
+	do -- every stage with its atlas in place: the pinned effects (banners, train, signs, lava...) build and move
+		local AV = env.require(cfolder.ArenaView)
+		local allOk = true
+		for _, m in ipairs(MapsS.List({ Training = true })) do
+			local saved = m.Art.Atlas
+			if saved == 0 then
+				m.Art.Atlas = 1
+			end
+			local ok, err = pcall(AV.Build, m.Id)
+			E.__STEP(0.3)
+			local v = E.workspace:FindFirstChild("ArenaView")
+			local n = 0
+			for _, d in ipairs(v and v.Middle.Canvas:GetDescendants() or {}) do
+				n += d:IsA("Frame") and 1 or 0
+			end
+			if not ok or (m.Id ~= "LanternShrine" and n < 3) then
+				allOk = false
+				print("stage effects:", m.Id, err, n)
+			end
+			m.Art.Atlas = saved
+		end
+		AV.Build("NeonRooftops")
+		check(allOk, "every stage builds with its art and its animated effects")
+		errors("stage effects")
+	end
 	E.__STEP(0.6)
 	send(p1, "VsCpu", 2, "Easy", 5, "PracticeHall")
 	local got = mfolder(p1):GetAttribute("MapId")

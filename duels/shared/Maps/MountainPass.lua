@@ -1,4 +1,4 @@
--- MOUNTAIN PASS (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+-- MOUNTAIN PASS (atlas: assets/duels/maps/MountainPass.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
 return {
 	Id = "MountainPass",
 	Name = "MOUNTAIN PASS",
@@ -37,8 +37,10 @@ return {
 		{ Kind = "Ridge", Layer = "Mid", Height = 46, Freq = 0.025, Seed = 4, Color = { 52, 60, 90 } },
 		{ Kind = "Trees", Layer = "Mid", Base = 188, Every = 34, H = 56, Color = { 34, 42, 64 }, Seed = 3 },
 	},
-	Effects = {
-		{ Kind = "Snow", Count = 40 },
+	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
+		{ Kind = "Banners", At = { { 198, 99 }, { 374, 99 } }, H = 34, W = 7, Color = { 216, 74, 58 }, Trim = { 246, 226, 200 } },
+		{ Kind = "Glow", Size = 6, Strength = 0.8, At = { { 514, 30 } } },
+		{ Kind = "Snow", Count = 50 },
 	},
 	Hazards = {},
 }

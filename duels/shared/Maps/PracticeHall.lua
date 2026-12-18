@@ -1,4 +1,4 @@
--- PRACTICE HALL (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+-- PRACTICE HALL (atlas: assets/duels/maps/PracticeHall.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
 return {
 	Id = "PracticeHall",
 	Name = "PRACTICE HALL",
@@ -35,8 +35,9 @@ return {
 		{ Kind = "Band", Layer = "Mid", Y = 150, H = 42, Color = { 40, 42, 60 } },
 		{ Kind = "Band", Layer = "Mid", Y = 150, H = 2, Color = { 92, 232, 246 }, T = 0.5 },
 	},
-	Effects = {
-		{ Kind = "Grid", Every = 20 }, -- distance markers every 20 arena pixels (2 studs)
+	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
+		{ Kind = "Glow", Size = 9, Strength = 0.8, At = { { 226, 169 }, { 364, 169 } } },
+		{ Kind = "Grid", Every = 20 },
 	},
 	Hazards = {},
 }

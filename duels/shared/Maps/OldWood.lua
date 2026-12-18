@@ -1,4 +1,4 @@
--- THE OLD WOOD (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+-- THE OLD WOOD (atlas: assets/duels/maps/OldWood.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
 return {
 	Id = "OldWood",
 	Name = "THE OLD WOOD",
@@ -36,8 +36,11 @@ return {
 		{ Kind = "Trees", Layer = "Mid", Every = 110, H = 120, Shape = "Round", Color = { 16, 34, 24 }, Trunk = { 44, 32, 24 }, Seed = 8 },
 		{ Kind = "Band", Layer = "Mid", Y = 178, H = 14, Color = { 24, 46, 30 } },
 	},
-	Effects = {
-		{ Kind = "Fireflies", Count = 16 },
+	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
+		{ Kind = "Glow", Size = 7, Strength = 0.9, At = { { 322, 163 } } },
+		{ Kind = "Glow", Size = 4, Strength = 0.7, At = { { 96, 182 }, { 112, 184 }, { 462, 183 }, { 476, 180 }, { 220, 184 } }, Color = { 90, 232, 200 }, Core = { 200, 255, 240 } },
+		{ Kind = "Petals", Tree = { 500, 10, 40 }, Count = 8, Colours = { { 110, 180, 90 }, { 170, 230, 110 } } },
+		{ Kind = "Fireflies", Count = 22 },
 	},
 	Hazards = {},
 }

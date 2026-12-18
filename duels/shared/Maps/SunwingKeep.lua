@@ -1,4 +1,4 @@
--- SUNWING KEEP (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+-- SUNWING KEEP (atlas: assets/duels/maps/SunwingKeep.png from tools/map_art.py, to upload; Atlas 0 = flat-colour stand-ins below)
 return {
 	Id = "SunwingKeep",
 	Name = "SUNWING KEEP",
@@ -37,7 +37,9 @@ return {
 		{ Kind = "Band", Layer = "Mid", Y = 172, H = 20, Color = { 150, 156, 182 } },
 		{ Kind = "Blocks", Layer = "Mid", Base = 172, Min = 6, Max = 6, MinW = 8, MaxW = 8, Gap = { 6, 6 }, Color = { 150, 156, 182 }, Seed = 1 },
 	},
-	Effects = {
+	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
+		{ Kind = "Glint", At = { { 422, 51 }, { 482, 51 } }, Color = { 255, 248, 200 } },
+		{ Kind = "Banners", At = { { 198, 63 }, { 342, 63 } }, H = 46, W = 9, Color = { 36, 66, 140 }, Trim = { 232, 196, 90 } },
 		{ Kind = "Petals", Tree = { 288, 10, 280 }, Count = 10, Colours = { { 255, 255, 255 }, { 246, 220, 140 } } },
 	},
 	Hazards = {},

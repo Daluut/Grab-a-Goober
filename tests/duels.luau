@@ -1932,6 +1932,7 @@ end
 -- and VS CPU / TRAINING go through a stage pick
 do
 	local MapsS = env.require(RS.Duels.Maps)
+	local AVk = env.require(cfolder.ArenaView)
 	local list = MapsS.List()
 	check(#list == 8 and list[1].Id == "LanternShrine", "eight fight stages, Lantern Shrine first (" .. #list .. ")")
 	check(#MapsS.List({ Training = true }) == 9 and MapsS.Get("PracticeHall").Training, "the practice hall is listed only for training")
@@ -1945,7 +1946,7 @@ do
 		check(not ids[m.Name], m.Id .. ": its own name")
 		ids[m.Name] = true
 		for _, e in ipairs(m.Effects) do
-			check(({ Stars = 1, Glow = 1, Petals = 1, Embers = 1, Sparks = 1, Rain = 1, Snow = 1, Fireflies = 1, Grid = 1 })[e.Kind] ~= nil, m.Id .. ": effect " .. tostring(e.Kind) .. " is one the view knows")
+			check(AVk.EffectKinds[e.Kind] == true, m.Id .. ": effect " .. tostring(e.Kind) .. " is one the view knows")
 		end
 	end
 	for _, f in ipairs(DuelConfig.Roster) do
@@ -1966,6 +1967,31 @@ do
 	local cview = E.workspace:FindFirstChild("ArenaView")
 	check(cview and cview:GetAttribute("MapId") == "NeonRooftops", "the client redraws the arena for its match's stage")
 	check(cview and cview.Middle.Canvas:FindFirstChild("Frame") ~= nil, "a stage with no atlas yet is drawn from its palette")
+	do -- every stage with its atlas in place: the pinned effects (banners, train, signs, lava...) build and move
+		local AV = env.require(cfolder.ArenaView)
+		local allOk = true
+		for _, m in ipairs(MapsS.List({ Training = true })) do
+			local saved = m.Art.Atlas
+			if saved == 0 then
+				m.Art.Atlas = 1
+			end
+			local ok, err = pcall(AV.Build, m.Id)
+			E.__STEP(0.3)
+			local v = E.workspace:FindFirstChild("ArenaView")
+			local n = 0
+			for _, d in ipairs(v and v.Middle.Canvas:GetDescendants() or {}) do
+				n += d:IsA("Frame") and 1 or 0
+			end
+			if not ok or (m.Id ~= "LanternShrine" and n < 3) then
+				allOk = false
+				print("stage effects:", m.Id, err, n)
+			end
+			m.Art.Atlas = saved
+		end
+		AV.Build("NeonRooftops")
+		check(allOk, "every stage builds with its art and its animated effects")
+		errors("stage effects")
+	end
 	E.__STEP(0.6)
 	send(p1, "VsCpu", 2, "Easy", 5, "PracticeHall")
 	local got = mfolder(p1):GetAttribute("MapId")
