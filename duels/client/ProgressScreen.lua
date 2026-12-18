@@ -26,7 +26,7 @@ local function button(parent, name, label, props, color)
 		b[k] = v
 	end
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
-	Kit.text(b, { Name = "Label", Text = label, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
+	Kit.cap(Kit.text(b, { Name = "Label", Text = label, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) }), 24)
 	return b
 end
 
@@ -43,11 +43,14 @@ local function setBar(b, into, need)
 	b.Fill.Size = UDim2.fromScale(need > 0 and math.clamp(into / need, 0, 1) or 1, 1)
 end
 
-local function missionRow(parent, name, y)
+local function missionRow(parent, name, y, accent)
 	local row = Kit.make("Frame", { Name = name, BackgroundColor3 = C.Coal, BackgroundTransparency = 0.2, Position = UDim2.fromScale(0, y), Size = UDim2.fromScale(1, 0.25) }, parent)
-	Kit.text(row, { Name = "Desc", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.1), Size = UDim2.fromScale(0.6, 0.42) })
-	Kit.text(row, { Name = "Reward", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.58), Size = UDim2.fromScale(0.6, 0.3) })
-	Kit.text(row, { Name = "Count", Text = "", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.62, 0.15), Size = UDim2.fromScale(0.15, 0.4) })
+	Kit.make("Frame", { Name = "Accent", BackgroundColor3 = accent or C.Cyan, Size = UDim2.fromScale(0.006, 1) }, row)
+	local star = Kit.icon(row, "Star", C.Plum, { Name = "Star", Position = UDim2.fromScale(0.015, 0.18), Size = UDim2.fromScale(0.04, 0.64) })
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, star)
+	Kit.cap(Kit.text(row, { Name = "Desc", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.065, 0.12), Size = UDim2.fromScale(0.55, 0.4) }), 20)
+	Kit.cap(Kit.text(row, { Name = "Reward", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.065, 0.58), Size = UDim2.fromScale(0.55, 0.3) }), 14)
+	Kit.cap(Kit.text(row, { Name = "Count", Text = "", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.62, 0.15), Size = UDim2.fromScale(0.15, 0.4) }), 16)
 	bar(row, "Bar", { Position = UDim2.fromScale(0.62, 0.64), Size = UDim2.fromScale(0.15, 0.16) })
 	return row
 end
@@ -65,6 +68,7 @@ local function fillMissions(rows, list, reroll)
 			row.Reward.Text = "+" .. m.Coins .. " COINS   +" .. m.Xp .. " XP"
 			row.Count.Text = done and "DONE" or (e.N .. " / " .. m.Goal)
 			row.Count.TextColor3 = done and C.Gold or C.Paper
+			Kit.tint(row.Star, done and C.Gold or C.Plum)
 			setBar(row.Bar, e.N, m.Goal)
 			if reroll then
 				reroll[i].Visible = not done and g.Rerolls > 0
@@ -189,7 +193,7 @@ function ProgressScreen.Build(r, stage, remote)
 	local weekly = Kit.make("Frame", { Name = "Weekly", BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, 0.58), Size = UDim2.fromScale(0.92, 0.2) }, box)
 	ui.Weekly = {}
 	for i = 1, P.Missions.Weekly do
-		ui.Weekly[i] = missionRow(weekly, "Mission" .. i, (i - 1) * 0.34)
+		ui.Weekly[i] = missionRow(weekly, "Mission" .. i, (i - 1) * 0.34, C.Plum)
 	end
 	-- login gifts
 	Kit.text(box, { Name = "GiftHead", Text = "LOGIN GIFTS", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.8), Size = UDim2.fromScale(0.2, 0.035) })
@@ -203,6 +207,16 @@ function ProgressScreen.Build(r, stage, remote)
 	-- mastery
 	ui.Mastery = Kit.text(box, { Name = "Mastery", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.5, 0.81), Size = UDim2.fromScale(0.46, 0.035) })
 	ui.MasteryBar = bar(box, "MasteryBar", { Position = UDim2.fromScale(0.5, 0.855), Size = UDim2.fromScale(0.3, 0.02) })
+	for _, n in ipairs({ "DailyHead", "WeeklyHead", "GiftHead" }) do
+		Kit.cap(box[n], 24)
+	end
+	Kit.cap(ui.Next, 16)
+	Kit.cap(ui.Xp, 26)
+	Kit.cap(ui.GiftNext, 14)
+	Kit.cap(ui.Mastery, 20)
+	for _, cell in ipairs(ui.Gifts) do
+		Kit.cap(cell.Amount, 20)
+	end
 	local back = button(box, "Btn_BACK", "BACK", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.96, 0.97), Size = UDim2.fromScale(0.14, 0.06) })
 	back.Activated:Connect(function()
 		UISound.Play("Back")

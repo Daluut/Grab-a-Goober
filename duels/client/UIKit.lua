@@ -377,24 +377,62 @@ function Kit.playerColor(slot)
 	return set[slot] or set[1]
 end
 
+-- one UITextSizeConstraint per label ("A11yText") does both jobs: LARGE TEXT's minimum, and an optional cap
+-- (Kit.cap) that keeps a group of labels the same size. A cap is given in pixels at 1080 high and follows
+-- the screen's height, so the group stays even on a phone too.
+Kit.ViewScale = 1
+local capped = setmetatable({}, { __mode = "k" })
 local function sizeText(t)
 	local c = t:FindFirstChild("A11yText")
-	if Kit.LargeText and t.TextScaled then
+	local cap = t:GetAttribute("MaxText")
+	local large = Kit.LargeText and t.TextScaled
+	if large or cap then
 		if not c then
 			c = Instance.new("UITextSizeConstraint")
 			c.Name = "A11yText"
 			c.Parent = t
 		end
-		c.MinTextSize = Kit.MinText
-		c.MaxTextSize = 100
+		local low = large and Kit.MinText or 1
+		c.MinTextSize = low
+		c.MaxTextSize = cap and math.max(math.floor(cap * Kit.ViewScale + 0.5), low) or 100
 	elseif c then
 		c:Destroy()
 	end
 end
-
+-- cap one label (or every text under a frame) at px pixels tall on a 1080-high screen
+function Kit.cap(target, px)
+	local list = { target }
+	if not (target:IsA("TextLabel") or target:IsA("TextButton")) then
+		list = {}
+		for _, d in ipairs(target:GetDescendants()) do
+			if d:IsA("TextLabel") or d:IsA("TextButton") then
+				table.insert(list, d)
+			end
+		end
+	end
+	for _, t in ipairs(list) do
+		t:SetAttribute("MaxText", px)
+		capped[t] = true
+		sizeText(t)
+	end
+end
+-- the screen changed height: every cap follows
+function Kit.setViewHeight(h)
+	Kit.ViewScale = math.max(h, 200) / 1080
+	for t in pairs(capped) do
+		if t.Parent then
+			sizeText(t)
+		end
+	end
+end
+pcall(function()
+	local cam = workspace.CurrentCamera
+	Kit.setViewHeight(cam.ViewportSize.Y)
+	cam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		Kit.setViewHeight(cam.ViewportSize.Y)
+	end)
+end)
 Kit.sizeText = sizeText
-
--- LARGE TEXT on or off for everything already on screen (new labels follow Kit.LargeText as they are made)
 function Kit.applyText(root)
 	for _, d in ipairs(root:GetDescendants()) do
 		if d:IsA("TextLabel") or d:IsA("TextButton") then

@@ -191,7 +191,7 @@ def draw_el(e, assets):
         if e.get("wrap"):
             size, lines = fit_wrapped(text, w, h, e.get("maxTs", 100) if e.get("scaled") else int(e.get("ts", 14)), e.get("scaled"))
         else:
-            size = fit(text, w, h) if e.get("scaled") else int(e.get("ts", 14))
+            size = min(fit(text, w, h), int(e.get("maxTs", 1000))) if e.get("scaled") else int(e.get("ts", 14))
             lines = text.split("\n")
         f = font(size)
         lh = size * 1.15

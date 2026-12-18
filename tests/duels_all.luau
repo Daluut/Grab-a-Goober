@@ -13544,7 +13544,7 @@ local function buildPlay()
 		end
 		Kit.icon(band, mode.Icon, mode.Ink and C.Ink or C.Paper, { Name = "Art", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.4, 0.7) })
 		local label = Kit.text(b, { Name = "Label", Text = mode.Label, TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.6), Size = UDim2.fromScale(0.88, 0.15) })
-		Kit.text(b, { Name = "Desc", Text = mode.Text, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.8), Size = UDim2.fromScale(0.88, 0.1) })
+		Kit.text(b, { Name = "Desc", Text = mode.Text, TextColor3 = C.Paper, TextTransparency = 0.3, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.8), Size = UDim2.fromScale(0.88, 0.1) })
 		panels[mode.Id] = { B = b, Stroke = stroke }
 		b.MouseEnter:Connect(function()
 			UISound.Play("Hover")
@@ -14779,10 +14779,20 @@ local C = Kit.C
 local ui = {}
 local router
 
+local LABEL = { WinRate = "WIN RATE", BestCombo = "BEST COMBO", Streak = "WIN STREAK" }
 local function line(parent, name, y)
-	local row = Kit.make("Frame", { Name = name, BackgroundTransparency = 1, Position = UDim2.fromScale(0, y), Size = UDim2.fromScale(1, 0.075) }, parent)
-	Kit.text(row, { Name = "Key", Text = string.upper(name), TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.15), Size = UDim2.fromScale(0.48, 0.7) })
-	return Kit.text(row, { Name = "Value", Text = "-", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.5, 0.15), Size = UDim2.fromScale(0.5, 0.7) })
+	local row = Kit.make("Frame", { Name = name, BackgroundTransparency = 1, Position = UDim2.fromScale(0, y), Size = UDim2.fromScale(1, 0.09) }, parent)
+	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Plum, BackgroundTransparency = 0.4, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 1) }, row)
+	local key = Kit.text(row, { Name = "Key", Text = LABEL[name] or string.upper(name), TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.2), Size = UDim2.fromScale(0.42, 0.6) })
+	local value = Kit.text(row, { Name = "Value", Text = "-", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.44, 0.2), Size = UDim2.fromScale(0.56, 0.6) })
+	Kit.cap(key, 19)
+	Kit.cap(value, 19)
+	return value
+end
+
+local function myName()
+	local lp = game:GetService("Players").LocalPlayer
+	return string.upper(lp and lp.DisplayName or "PLAYER")
 end
 
 local function itemName(id)
@@ -14802,13 +14812,21 @@ local function refresh()
 	local fav, n = Progression.Favourite(g)
 	local eq = type(d.Equipped) == "table" and d.Equipped or {}
 	ui.Card.Level.Text = "LEVEL " .. level
+	local banner = DuelConfig.ShopById[eq.Banner or ""]
+	local title = DuelConfig.ShopById[eq.Title or ""]
+	ui.Plate.BackgroundColor3 = banner and banner.Color or C.Plum
+	ui.PlateName.Text = myName()
+	ui.PlateTitle.Text = title and title.Name or "NO TITLE YET"
+	ui.PlateTitle.TextColor3 = title and C.Gold or C.Paper
+	ui.PlateTitle.TextTransparency = title and 0 or 0.35
+	ui.PlateLevel.Text = tostring(level)
 	ui.Card.Title.Text = itemName(eq.Title)
 	ui.Card.Banner.Text = itemName(eq.Banner)
 	ui.Card.Favourite.Text = fav and (fav .. "  (" .. n .. ")") or "-"
 	ui.Card.Record.Text = wins .. " W  /  " .. losses .. " L"
 	ui.Card.WinRate.Text = (wins + losses) > 0 and (math.floor(wins / (wins + losses) * 100 + 0.5) .. "%") or "-"
 	ui.Card.BestCombo.Text = (st.BestCombo or 0) > 0 and (st.BestCombo .. " HITS") or "-"
-	ui.Card.Streak.Text = (st.Streak or 0) .. " NOW  /  " .. (st.BestStreak or 0) .. " BEST"
+	ui.Card.Streak.Text = (st.Streak or 0) .. "  (BEST " .. (st.BestStreak or 0) .. ")"
 	local seen = 0
 	for _ in pairs(g.Endings or {}) do
 		seen += 1
@@ -14823,6 +14841,7 @@ local function refresh()
 		row.State.Text = done and "DONE" or (v .. " / " .. a.Goal)
 		row.State.TextColor3 = done and C.Gold or C.Dim
 		row.Name_.TextColor3 = done and C.Paper or C.Dim
+		Kit.tint(row.Medal, done and C.Gold or C.Plum)
 	end
 	ui.Card.Achievements.Text = got .. " / " .. #DuelConfig.Achievements
 	for i, r in ipairs(DuelConfig.Roster) do
@@ -14830,6 +14849,8 @@ local function refresh()
 		local has = g.Endings and g.Endings[r.Name] == true
 		tile.Label.Text = has and r.Name or "???"
 		tile.Label.TextColor3 = has and r.Accent or C.Dim
+		tile.Strip.BackgroundColor3 = has and r.Accent or C.Plum
+		tile.BackgroundColor3 = has and C.Navy or C.Ink
 		tile.AutoButtonColor = has
 		tile:SetAttribute("Seen", has)
 	end
@@ -14849,7 +14870,22 @@ function ProfileScreen.Build(r, stage)
 	-- the card
 	local card = Kit.make("Frame", { Name = "Card", BackgroundColor3 = C.Coal, BackgroundTransparency = 0.2, Position = UDim2.fromScale(0.04, 0.12), Size = UDim2.fromScale(0.4, 0.74) }, box)
 	Kit.make("UIStroke", { Color = C.Gold, Thickness = 2 }, card)
-	local inner = Kit.make("Frame", { Name = "Rows", BackgroundTransparency = 1, Position = UDim2.fromScale(0.06, 0.04), Size = UDim2.fromScale(0.88, 0.92) }, card)
+	-- your nameplate: banner colour, name, title and a level badge (what others see on the versus screen)
+	local plate = Kit.make("Frame", { Name = "Plate", BackgroundColor3 = C.Plum, ClipsDescendants = true, Position = UDim2.fromScale(0.04, 0.03), Size = UDim2.fromScale(0.92, 0.19) }, card)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, plate)
+	Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(110, 105, 130)) }, plate)
+	for k = 0, 3 do
+		Kit.make("Frame", { Name = "Stripe", BackgroundColor3 = C.Paper, BackgroundTransparency = 0.86, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + k * 0.08, 0.5), Size = UDim2.fromScale(0.03, 1.8), Rotation = 20 }, plate)
+	end
+	Kit.make("Frame", { Name = "Accent", BackgroundColor3 = C.Paper, BackgroundTransparency = 0.3, Size = UDim2.fromScale(0.015, 1) }, plate)
+	ui.Plate = plate
+	ui.PlateName = Kit.text(plate, { Name = "PlateName", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.14), Size = UDim2.fromScale(0.7, 0.4), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	ui.PlateTitle = Kit.text(plate, { Name = "PlateTitle", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.6), Size = UDim2.fromScale(0.7, 0.25), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	local badge = Kit.make("Frame", { Name = "LevelBadge", BackgroundColor3 = C.Ink, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.96, 0.5), Size = UDim2.fromScale(0.2, 0.74) }, plate)
+	Kit.make("UIStroke", { Color = C.Gold, Thickness = 2 }, badge)
+	Kit.text(badge, { Name = "Lv", Text = "LV", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.08), Size = UDim2.fromScale(0.8, 0.28) })
+	ui.PlateLevel = Kit.text(badge, { Name = "Level", Text = "1", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0.4), Size = UDim2.fromScale(0.8, 0.52) })
+	local inner = Kit.make("Frame", { Name = "Rows", BackgroundTransparency = 1, Position = UDim2.fromScale(0.06, 0.25), Size = UDim2.fromScale(0.88, 0.73) }, card)
 	ui.Card = {}
 	for i, k in ipairs({ "Level", "Title", "Banner", "Favourite", "Record", "WinRate", "BestCombo", "Streak", "Endings", "Achievements" }) do
 		ui.Card[k] = line(inner, k, (i - 1) * 0.1)
@@ -14862,10 +14898,15 @@ function ProfileScreen.Build(r, stage)
 	local n = #DuelConfig.Achievements
 	for i, a in ipairs(DuelConfig.Achievements) do
 		local row = Kit.make("Frame", { Name = a.Id, BackgroundColor3 = C.Coal, BackgroundTransparency = i % 2 == 0 and 0.6 or 0.3, Position = UDim2.fromScale(0, (i - 1) / n), Size = UDim2.fromScale(1, 1 / n) }, list)
-		local nm = Kit.text(row, { Name = "Name_", Text = a.Name, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.02, 0.12), Size = UDim2.fromScale(0.34, 0.76) })
-		Kit.text(row, { Name = "Desc", Text = string.upper(a.Text), TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.38, 0.12), Size = UDim2.fromScale(0.44, 0.76) })
-		Kit.text(row, { Name = "State", Text = "", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.82, 0.12), Size = UDim2.fromScale(0.16, 0.76) })
-		ui.Ach[i] = { Name_ = nm, State = row.State }
+		local medal = Kit.icon(row, "Medal", C.Plum, { Name = "Medal", Position = UDim2.fromScale(0.01, 0.1), Size = UDim2.fromScale(0.04, 0.8) })
+		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, medal)
+		local nm = Kit.text(row, { Name = "Name_", Text = a.Name, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, 0.15), Size = UDim2.fromScale(0.31, 0.7) })
+		Kit.text(row, { Name = "Desc", Text = string.upper(a.Text), TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.39, 0.15), Size = UDim2.fromScale(0.44, 0.7) })
+		Kit.text(row, { Name = "State", Text = "", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.83, 0.15), Size = UDim2.fromScale(0.15, 0.7) })
+		Kit.cap(nm, 15)
+		Kit.cap(row.Desc, 11)
+		Kit.cap(row.State, 15)
+		ui.Ach[i] = { Name_ = nm, State = row.State, Medal = medal }
 	end
 	-- endings gallery
 	Kit.text(box, { Name = "EndHead", Text = "ARCADE ENDINGS", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.48, 0.61), Size = UDim2.fromScale(0.3, 0.04) })
@@ -14877,7 +14918,8 @@ function ProfileScreen.Build(r, stage)
 		local c, rr = (i - 1) % cols, math.floor((i - 1) / cols)
 		local tile = Kit.make("TextButton", { Name = "End_" .. row.Name, Text = "", AutoButtonColor = false, BackgroundColor3 = C.Navy, Position = UDim2.fromScale(c / cols + 0.005, rr / rows + 0.02), Size = UDim2.fromScale(1 / cols - 0.01, 1 / rows - 0.04) }, gallery)
 		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, tile)
-		Kit.text(tile, { Name = "Label", Text = "???", Position = UDim2.fromScale(0.06, 0.2), Size = UDim2.fromScale(0.88, 0.6) })
+		Kit.make("Frame", { Name = "Strip", BackgroundColor3 = C.Plum, Size = UDim2.fromScale(1, 0.1) }, tile)
+		Kit.cap(Kit.text(tile, { Name = "Label", Text = "???", Position = UDim2.fromScale(0.06, 0.24), Size = UDim2.fromScale(0.88, 0.6) }), 18)
 		tile.Activated:Connect(function()
 			if tile:GetAttribute("Seen") and Endings[row.Name] then
 				EndingScreen.Show(row.Name)
@@ -14889,14 +14931,16 @@ function ProfileScreen.Build(r, stage)
 	end
 	local lb = Kit.make("TextButton", { Name = "Btn_BOARDS", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Plum, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.04, 0.97), Size = UDim2.fromScale(0.2, 0.06) }, box)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, lb)
-	Kit.text(lb, { Name = "Label", Text = "LEADERBOARDS", Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
+	Kit.icon(lb, "Medal", C.Gold, { Name = "Icon", Position = UDim2.fromScale(0.04, 0.18), Size = UDim2.fromScale(0.1, 0.64) })
+	Kit.text(lb, { Name = "Label", Text = "LEADERBOARDS", Position = UDim2.fromScale(0.17, 0.24), Size = UDim2.fromScale(0.78, 0.52) })
 	lb.Activated:Connect(function()
 		UISound.Play("Select")
 		router.Go("Boards")
 	end)
 	local back = Kit.make("TextButton", { Name = "Btn_BACK", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.96, 0.97), Size = UDim2.fromScale(0.14, 0.06) }, box)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, back)
-	Kit.text(back, { Name = "Label", Text = "BACK", Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
+	Kit.icon(back, "Back", C.Paper, { Name = "Icon", Position = UDim2.fromScale(0.06, 0.18), Size = UDim2.fromScale(0.14, 0.64) })
+	Kit.text(back, { Name = "Label", Text = "BACK", Position = UDim2.fromScale(0.24, 0.24), Size = UDim2.fromScale(0.68, 0.52) })
 	back.Activated:Connect(function()
 		UISound.Play("Back")
 		router.Go("Main")
@@ -14944,7 +14988,7 @@ local function button(parent, name, label, props, color)
 		b[k] = v
 	end
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
-	Kit.text(b, { Name = "Label", Text = label, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
+	Kit.cap(Kit.text(b, { Name = "Label", Text = label, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) }), 24)
 	return b
 end
 
@@ -14961,11 +15005,14 @@ local function setBar(b, into, need)
 	b.Fill.Size = UDim2.fromScale(need > 0 and math.clamp(into / need, 0, 1) or 1, 1)
 end
 
-local function missionRow(parent, name, y)
+local function missionRow(parent, name, y, accent)
 	local row = Kit.make("Frame", { Name = name, BackgroundColor3 = C.Coal, BackgroundTransparency = 0.2, Position = UDim2.fromScale(0, y), Size = UDim2.fromScale(1, 0.25) }, parent)
-	Kit.text(row, { Name = "Desc", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.1), Size = UDim2.fromScale(0.6, 0.42) })
-	Kit.text(row, { Name = "Reward", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.58), Size = UDim2.fromScale(0.6, 0.3) })
-	Kit.text(row, { Name = "Count", Text = "", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.62, 0.15), Size = UDim2.fromScale(0.15, 0.4) })
+	Kit.make("Frame", { Name = "Accent", BackgroundColor3 = accent or C.Cyan, Size = UDim2.fromScale(0.006, 1) }, row)
+	local star = Kit.icon(row, "Star", C.Plum, { Name = "Star", Position = UDim2.fromScale(0.015, 0.18), Size = UDim2.fromScale(0.04, 0.64) })
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, star)
+	Kit.cap(Kit.text(row, { Name = "Desc", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.065, 0.12), Size = UDim2.fromScale(0.55, 0.4) }), 20)
+	Kit.cap(Kit.text(row, { Name = "Reward", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.065, 0.58), Size = UDim2.fromScale(0.55, 0.3) }), 14)
+	Kit.cap(Kit.text(row, { Name = "Count", Text = "", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.62, 0.15), Size = UDim2.fromScale(0.15, 0.4) }), 16)
 	bar(row, "Bar", { Position = UDim2.fromScale(0.62, 0.64), Size = UDim2.fromScale(0.15, 0.16) })
 	return row
 end
@@ -14983,6 +15030,7 @@ local function fillMissions(rows, list, reroll)
 			row.Reward.Text = "+" .. m.Coins .. " COINS   +" .. m.Xp .. " XP"
 			row.Count.Text = done and "DONE" or (e.N .. " / " .. m.Goal)
 			row.Count.TextColor3 = done and C.Gold or C.Paper
+			Kit.tint(row.Star, done and C.Gold or C.Plum)
 			setBar(row.Bar, e.N, m.Goal)
 			if reroll then
 				reroll[i].Visible = not done and g.Rerolls > 0
@@ -15107,7 +15155,7 @@ function ProgressScreen.Build(r, stage, remote)
 	local weekly = Kit.make("Frame", { Name = "Weekly", BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, 0.58), Size = UDim2.fromScale(0.92, 0.2) }, box)
 	ui.Weekly = {}
 	for i = 1, P.Missions.Weekly do
-		ui.Weekly[i] = missionRow(weekly, "Mission" .. i, (i - 1) * 0.34)
+		ui.Weekly[i] = missionRow(weekly, "Mission" .. i, (i - 1) * 0.34, C.Plum)
 	end
 	-- login gifts
 	Kit.text(box, { Name = "GiftHead", Text = "LOGIN GIFTS", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.8), Size = UDim2.fromScale(0.2, 0.035) })
@@ -15121,6 +15169,16 @@ function ProgressScreen.Build(r, stage, remote)
 	-- mastery
 	ui.Mastery = Kit.text(box, { Name = "Mastery", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.5, 0.81), Size = UDim2.fromScale(0.46, 0.035) })
 	ui.MasteryBar = bar(box, "MasteryBar", { Position = UDim2.fromScale(0.5, 0.855), Size = UDim2.fromScale(0.3, 0.02) })
+	for _, n in ipairs({ "DailyHead", "WeeklyHead", "GiftHead" }) do
+		Kit.cap(box[n], 24)
+	end
+	Kit.cap(ui.Next, 16)
+	Kit.cap(ui.Xp, 26)
+	Kit.cap(ui.GiftNext, 14)
+	Kit.cap(ui.Mastery, 20)
+	for _, cell in ipairs(ui.Gifts) do
+		Kit.cap(cell.Amount, 20)
+	end
 	local back = button(box, "Btn_BACK", "BACK", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.96, 0.97), Size = UDim2.fromScale(0.14, 0.06) })
 	back.Activated:Connect(function()
 		UISound.Play("Back")
@@ -16978,24 +17036,62 @@ function Kit.playerColor(slot)
 	return set[slot] or set[1]
 end
 
+-- one UITextSizeConstraint per label ("A11yText") does both jobs: LARGE TEXT's minimum, and an optional cap
+-- (Kit.cap) that keeps a group of labels the same size. A cap is given in pixels at 1080 high and follows
+-- the screen's height, so the group stays even on a phone too.
+Kit.ViewScale = 1
+local capped = setmetatable({}, { __mode = "k" })
 local function sizeText(t)
 	local c = t:FindFirstChild("A11yText")
-	if Kit.LargeText and t.TextScaled then
+	local cap = t:GetAttribute("MaxText")
+	local large = Kit.LargeText and t.TextScaled
+	if large or cap then
 		if not c then
 			c = Instance.new("UITextSizeConstraint")
 			c.Name = "A11yText"
 			c.Parent = t
 		end
-		c.MinTextSize = Kit.MinText
-		c.MaxTextSize = 100
+		local low = large and Kit.MinText or 1
+		c.MinTextSize = low
+		c.MaxTextSize = cap and math.max(math.floor(cap * Kit.ViewScale + 0.5), low) or 100
 	elseif c then
 		c:Destroy()
 	end
 end
-
+-- cap one label (or every text under a frame) at px pixels tall on a 1080-high screen
+function Kit.cap(target, px)
+	local list = { target }
+	if not (target:IsA("TextLabel") or target:IsA("TextButton")) then
+		list = {}
+		for _, d in ipairs(target:GetDescendants()) do
+			if d:IsA("TextLabel") or d:IsA("TextButton") then
+				table.insert(list, d)
+			end
+		end
+	end
+	for _, t in ipairs(list) do
+		t:SetAttribute("MaxText", px)
+		capped[t] = true
+		sizeText(t)
+	end
+end
+-- the screen changed height: every cap follows
+function Kit.setViewHeight(h)
+	Kit.ViewScale = math.max(h, 200) / 1080
+	for t in pairs(capped) do
+		if t.Parent then
+			sizeText(t)
+		end
+	end
+end
+pcall(function()
+	local cam = workspace.CurrentCamera
+	Kit.setViewHeight(cam.ViewportSize.Y)
+	cam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		Kit.setViewHeight(cam.ViewportSize.Y)
+	end)
+end)
 Kit.sizeText = sizeText
-
--- LARGE TEXT on or off for everything already on screen (new labels follow Kit.LargeText as they are made)
 function Kit.applyText(root)
 	for _, d in ipairs(root:GetDescendants()) do
 		if d:IsA("TextLabel") or d:IsA("TextButton") then
