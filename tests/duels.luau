@@ -2067,7 +2067,7 @@ do
 	check(ms.Entries[#ms.Entries].Id == "Random", "RANDOM is offered")
 	local mgui = p1.PlayerGui.DuelMenu.MapSelect.Stage.Box
 	check(mgui.Preview.ArtNote.Text:find("ART IN PROGRESS", 1, true) ~= nil or ms.Entries[ms.Cursor].Id == "LanternShrine", "a stage without art says so")
-check(mgui.Grid:FindFirstChild("AtlasSky", true) ~= nil, "a stage with an atlas but no thumbnail previews its atlas")
+check(mgui.Grid:FindFirstChild("Thumb", true) ~= nil or mgui.Grid:FindFirstChild("AtlasSky", true) ~= nil, "each stage card shows its thumbnail (or its atlas until one is uploaded)")
 	ms:OnKey(E.Enum.KeyCode.Right)
 	local pickId = ms.Entries[ms.Cursor].Id
 	check(mgui.Preview.MapName.Text == MapsS.Get(pickId).Name, "the preview follows the cursor")

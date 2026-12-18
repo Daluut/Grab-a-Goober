@@ -24,7 +24,7 @@ return {
 		Backdrop = { 60, 30, 50 },
 		Underfloor = { 40, 24, 24 },
 	},
-	Preview = { Thumb = 0 },
+	Preview = { Thumb = 84481008528493 },
 	Music = 78792701159558,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },

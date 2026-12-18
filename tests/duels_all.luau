@@ -3507,7 +3507,7 @@ return {
 		Backdrop = { 20, 12, 12 },
 		Underfloor = { 24, 14, 12 },
 	},
-	Preview = { Thumb = 0 },
+	Preview = { Thumb = 106090158134320 },
 	Music = 86806746392993,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -3554,7 +3554,7 @@ return {
 		Backdrop = { 11, 10, 30 },
 		Underfloor = { 23, 14, 44 },
 	},
-	Preview = { Thumb = 0 },
+	Preview = { Thumb = 105678292664320 },
 	Music = 139816729769965,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -3595,7 +3595,7 @@ return {
 		Backdrop = { 40, 52, 92 },
 		Underfloor = { 30, 32, 48 },
 	},
-	Preview = { Thumb = 0 },
+	Preview = { Thumb = 71975687896063 },
 	Music = 78527075277000,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -3642,7 +3642,7 @@ return {
 		Backdrop = { 10, 12, 28 },
 		Underfloor = { 14, 14, 24 },
 	},
-	Preview = { Thumb = 0 },
+	Preview = { Thumb = 75930946641249 },
 	Music = 90465598985187,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -3691,7 +3691,7 @@ return {
 		Backdrop = { 10, 24, 20 },
 		Underfloor = { 20, 16, 12 },
 	},
-	Preview = { Thumb = 0 },
+	Preview = { Thumb = 92318553072698 },
 	Music = 135677487604263,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -3739,7 +3739,7 @@ return {
 		Backdrop = { 26, 28, 40 },
 		Underfloor = { 20, 20, 30 },
 	},
-	Preview = { Thumb = 0 },
+	Preview = { Thumb = 90217383841383 },
 	Music = 91333785072456,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -3782,7 +3782,7 @@ return {
 		Backdrop = { 120, 170, 230 },
 		Underfloor = { 110, 120, 140 },
 	},
-	Preview = { Thumb = 0 },
+	Preview = { Thumb = 72834918869320 },
 	Music = 73572192808928,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -3829,7 +3829,7 @@ return {
 		Backdrop = { 60, 30, 50 },
 		Underfloor = { 40, 24, 24 },
 	},
-	Preview = { Thumb = 0 },
+	Preview = { Thumb = 84481008528493 },
 	Music = 78792701159558,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -3877,7 +3877,7 @@ return {
 		Backdrop = { 16, 10, 18 },
 		Underfloor = { 18, 10, 14 },
 	},
-	Preview = { Thumb = 0 },
+	Preview = { Thumb = 137355867406578 },
 	Music = 135875507885396,
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -21460,7 +21460,7 @@ do
 	check(ms.Entries[#ms.Entries].Id == "Random", "RANDOM is offered")
 	local mgui = p1.PlayerGui.DuelMenu.MapSelect.Stage.Box
 	check(mgui.Preview.ArtNote.Text:find("ART IN PROGRESS", 1, true) ~= nil or ms.Entries[ms.Cursor].Id == "LanternShrine", "a stage without art says so")
-check(mgui.Grid:FindFirstChild("AtlasSky", true) ~= nil, "a stage with an atlas but no thumbnail previews its atlas")
+check(mgui.Grid:FindFirstChild("Thumb", true) ~= nil or mgui.Grid:FindFirstChild("AtlasSky", true) ~= nil, "each stage card shows its thumbnail (or its atlas until one is uploaded)")
 	ms:OnKey(E.Enum.KeyCode.Right)
 	local pickId = ms.Entries[ms.Cursor].Id
 	check(mgui.Preview.MapName.Text == MapsS.Get(pickId).Name, "the preview follows the cursor")

@@ -1,6 +1,6 @@
 # Next upload batch (Anime Duels): 35 files
 
-**Status (Dec 18): fighter sheets (17) and stage music (9) uploaded and set. Still to upload: the 9 thumbnails.**
+**Status (Dec 18): all 35 uploaded and set (17 fighter sheets, 9 stage themes, 9 thumbnails).**
 
 Everything here is already made and in the repo. Until an ID is set, the game keeps working:
 fighters show the old frames, stages use the shared battle theme, and the stage select draws each stage from its atlas.
