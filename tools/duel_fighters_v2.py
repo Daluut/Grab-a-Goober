@@ -281,15 +281,19 @@ def build(src, out, lua, check_only):
             print(f"{f['folder']}: not packed yet, the must-have list still needs: {', '.join(f['missing'])}")
             continue
         order = [a for a in ANIMS if a in f["anims"]]
-        cells, sheets = [], []
+        cells, sheets, seen = [], [], {}
+        packed = 0
         for a in order:
             for fr in f["anims"][a]:
-                k = len(cells)
-                s, c = k // PER_SHEET, k % PER_SHEET
-                if s == len(sheets):
-                    sheets.append(Image.new("RGBA", (COLS * FW, COLS * FH), (0, 0, 0, 0)))
-                sheets[s].paste(fr, ((c % COLS) * FW, (c // COLS) * FH))
-                cells.append((s + 1, c))
+                key = fr.tobytes()  # a frame used twice (or borrowed) is packed once and shared
+                if key not in seen:
+                    s, c = packed // PER_SHEET, packed % PER_SHEET
+                    if s == len(sheets):
+                        sheets.append(Image.new("RGBA", (COLS * FW, COLS * FH), (0, 0, 0, 0)))
+                    sheets[s].paste(fr, ((c % COLS) * FW, (c // COLS) * FH))
+                    seen[key] = (s + 1, c)
+                    packed += 1
+                cells.append(seen[key])
         for s, img in enumerate(sheets, start=1):
             name = f"fighter_{f['folder'][:2]}_{s}.png"
             img.save(os.path.join(out, name))

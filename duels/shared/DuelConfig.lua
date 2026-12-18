@@ -21,7 +21,28 @@ DuelConfig.Art = {
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
 	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded
 	-- (not 0); until then the old sheets above are used. UseV2 = false turns the new art off everywhere.
-	V2 = { [1] = { Sheets = { 103983668811237 } } }, -- KAZE (fighter_01_1.png, 26 frames)
+	-- the CLASSIC art, sharp: tools/classic_v2.py rebuilds every fighter from their original sheet at full size
+	-- (the old frames were shrunk to 62 px, which made them soft). One image each: assets/duels/v2/fighter_NN_1.png
+	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red).
+	V2 = {
+		[1] = { Sheets = { 0 } }, -- fighter_01_1.png
+		[2] = { Sheets = { 0 } }, -- fighter_02_1.png
+		[3] = { Sheets = { 0 } }, -- fighter_03_1.png
+		[4] = { Sheets = { 0 } }, -- fighter_04_1.png
+		[5] = { Sheets = { 0 } }, -- fighter_05_1.png
+		[6] = { Sheets = { 0 } }, -- fighter_06_1.png
+		[7] = { Sheets = { 0 } }, -- fighter_07_1.png
+		[8] = { Sheets = { 0 } }, -- fighter_08_1.png
+		[9] = { Sheets = { 0 } }, -- fighter_09_1.png
+		[10] = { Sheets = { 0 } }, -- fighter_10_1.png
+		[11] = { Sheets = { 0 } }, -- fighter_11_1.png
+		[12] = { Sheets = { 0 } }, -- fighter_12_1.png
+		[13] = { Sheets = { 0 } }, -- fighter_13_1.png
+		[14] = { Sheets = { 0 } }, -- fighter_14_1.png
+		[15] = { Sheets = { 0 } }, -- fighter_15_1.png
+		[16] = { Sheets = { 0 } }, -- fighter_16_1.png
+		[17] = { Sheets = { 0 } }, -- fighter_17_1.png
+	},
 	UseV2 = true,
 }
 

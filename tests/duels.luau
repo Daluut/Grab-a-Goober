@@ -1821,7 +1821,7 @@ do
 	local lastFrame = v2.Anims[SpriteSet.MustHave[#SpriteSet.MustHave]].Frames[4]
 	local img2 = SpriteSet.Rect(v2, { Frames = { lastFrame } }, 1, false)
 	check(img2 == "rbxassetid://222", "frames past 64 come from the second sheet")
-	check(#SpriteSet.Missing(3) == 0 and #SpriteSet.Missing(5) == #SpriteSet.MustHave, "the must-have checklist")
+	check(#SpriteSet.Missing(3) == 0 and #SpriteSet.Missing(99) == #SpriteSet.MustHave, "the must-have checklist")
 	-- in a match: drawn at half-arena-pixel size on an even camera scale, whole screen pixels
 	send(p1, "Train", 3)
 	E.__STEP(0.6)
