@@ -646,7 +646,23 @@ E.__STEP(0.1)
 check(Profile.Get(p1).Equipped.Banner == nil and shop.Card1.Btn_ITEM.Label.Text == "EQUIP", "press again to take it off")
 send(p1, "Equip", first.Id)
 click(shop.Tab_TITLE)
-check(shop.Card1.ItemName.Text == DuelConfig.Shop.Items[7].Name and shop.Card1.TitleText.Visible, "TITLES tab")
+check(shop.Card1.ItemName.Text == DuelConfig.Shop.Items[7].Name and shop.Card1.Swatch.TitleText.Visible and shop.Card1.Swatch.TitleText.Text == DuelConfig.Shop.Items[7].Name, "TITLES tab: the preview plate shows the title")
+check(shop.Card1.Swatch.BackgroundColor3 == first.Color, "a title preview uses your equipped banner")
+check(shop.Card1.Tier.Text == "COMMON" and shop.Card3.Tier.Text == "RARE" and shop.Card5.Tier.Text == "EPIC", "tier labels by price")
+click(shop.Tab_BANNER)
+check(shop.Card1.Ribbon.Visible and not shop.Card2.Ribbon.Visible and shop.Card2.Swatch.BackgroundColor3 == DuelConfig.Shop.Items[2].Color, "banner previews: the equipped one is marked")
+check(shop.Card2.Btn_ITEM.Coin.Visible and not shop.Card1.Btn_ITEM.Coin.Visible, "a coin on the BUY button only")
+do -- nothing overlaps the BACK button
+	local back = shop.Btn_BACK
+	local bt = back.Position.Y.Scale - back.Size.Y.Scale / 2
+	local low = 0
+	for i = 1, 8 do
+		local c = shop["Card" .. i]
+		low = math.max(low, c.Position.Y.Scale + c.Size.Y.Scale)
+	end
+	check(low < bt, "the cards end above BACK (" .. low .. " < " .. bt .. ")")
+end
+click(shop.Tab_TITLE)
 Profile.Reward(p1, "Tutorial")
 local c0 = Profile.Get(p1).Coins
 send(p1, "TutorialDone")
@@ -2542,7 +2558,7 @@ do
 	local shop = p1.PlayerGui.DuelMenu.Shop.Stage.Box
 	click(shop.Tab_COINS)
 	E.__STEP(0.2)
-	check(shop.Card1.Visible and shop.Card1.TitleText.Text == "+500 COINS" and shop.Card1.Btn_ITEM.Label.Text == "R$ 10" and not shop.Card2.Visible, "a coin pack card with the price Roblox gives (mock: 10)")
+	check(shop.Card1.Visible and shop.Card1.Big.Text == "+500" and shop.Card1.Btn_ITEM.Label.Text == "R$ 10" and not shop.Card2.Visible, "a coin pack card with the price Roblox gives (mock: 10)")
 	click(shop.Card1.Btn_ITEM)
 	E.__STEP(0.1)
 	click(shop.Tab_BANNER)

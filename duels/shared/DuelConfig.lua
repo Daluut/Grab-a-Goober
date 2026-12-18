@@ -364,6 +364,14 @@ DuelConfig.Shop = {
 	VipBonus = 1.5, -- VIP: coins from matches x1.5
 	StartCoins = 50,
 	Rewards = { Win = 60, Loss = 15, Cpu = { Easy = 20, Normal = 35, Hard = 55 }, CpuLoss = 5, Tutorial = 100, Arcade = 300 },
+	-- the label and colour on a shop card, by price (the first tier whose Min the price reaches). Items with no
+	-- price (from a pass or a level) show Special. Only a label: every item is a cosmetic, none is random.
+	Tiers = {
+		{ Min = 300, Name = "EPIC", Color = rgb(246, 196, 72) },
+		{ Min = 150, Name = "RARE", Color = rgb(92, 232, 246) },
+		{ Min = 0, Name = "COMMON", Color = rgb(126, 122, 150) },
+	},
+	Special = { Name = "SPECIAL", Color = rgb(214, 52, 64) },
 	Items = {
 		{ Id = "BannerEmber", Kind = "Banner", Name = "EMBER BANNER", Price = 120, Color = rgb(226, 92, 40) },
 		{ Id = "BannerTide", Kind = "Banner", Name = "TIDE BANNER", Price = 120, Color = rgb(40, 130, 210) },

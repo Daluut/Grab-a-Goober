@@ -99,12 +99,12 @@ end
 -- them is used by VS CPU and KNOCKOUT. The last mode you chose is framed in gold when you come back.
 Menu.Rules = "Duel" -- the ruleset VS CPU plays: "Duel" or "Knockout" (MapSelect sends it)
 Menu.PlayModes = {
-	{ Id = "Arcade", Label = "ARCADE", Icon = "Medal", Color = "Gold", Ink = true, Text = DuelConfig.Arcade.Stages .. " CPU rivals in a row, each on their home stage" },
-	{ Id = "Cpu", Label = "VS CPU", Icon = "Fight", Color = "Red", Text = "Best of three against a CPU you choose" },
-	{ Id = "Knockout", Label = "KNOCKOUT", Icon = "Rise", Color = "Plum", Text = DuelConfig.Knockout.Lives .. " lives, platforms, ring-outs: damage % makes hits fly further" },
-	{ Id = "Online", Label = "ONLINE DUEL", Icon = "Select", Color = "Navy", Text = "Fight another player in this server" },
-	{ Id = "Train", Label = "TRAINING", Icon = "Train", Color = "Coal", Text = "Practise combos on a CPU partner" },
-	{ Id = "Tutorial", Label = "TUTORIAL", Icon = "Tutorial", Color = "Coal", Text = "Learn every move step by step" },
+	{ Id = "Arcade", Label = "ARCADE", Icon = "Trophy", Color = "Gold", Ink = true, Text = DuelConfig.Arcade.Stages .. " RIVALS IN A ROW" },
+	{ Id = "Cpu", Label = "VS CPU", Icon = "Fight", Color = "Red", Text = "BEST OF 3 VS A CPU" },
+	{ Id = "Knockout", Label = "KNOCKOUT", Icon = "Rise", Color = "Plum", Text = DuelConfig.Knockout.Lives .. " LIVES: KNOCK THEM OFF" },
+	{ Id = "Online", Label = "ONLINE DUEL", Icon = "Select", Color = "Navy", Text = "FIGHT A REAL PLAYER" },
+	{ Id = "Train", Label = "TRAINING", Icon = "Train", Color = "Coal", Text = "PRACTISE YOUR COMBOS" },
+	{ Id = "Tutorial", Label = "TUTORIAL", Icon = "Tutorial", Color = "Coal", Text = "LEARN EVERY MOVE" },
 }
 local function buildPlay()
 	local f, st = screen("Play", 0.4)
@@ -124,7 +124,7 @@ local function buildPlay()
 		local b = Kit.make("TextButton", { Name = "Btn_" .. mode.Label:gsub("%W", ""), Text = "", AutoButtonColor = false, BackgroundColor3 = col:Lerp(C.Ink, 0.55), Position = UDim2.fromScale(0.04 + c * 0.31, 0.16 + r * 0.33), Size = UDim2.fromScale(0.29, 0.3) }, box)
 		local stroke = Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
 		local scale = Kit.make("UIScale", { Scale = 1 }, b)
-		local band = Kit.make("Frame", { Name = "Band", BackgroundColor3 = col, BorderSizePixel = 0, Size = UDim2.fromScale(1, 0.56) }, b)
+		local band = Kit.make("Frame", { Name = "Band", BackgroundColor3 = col, BorderSizePixel = 0, ClipsDescendants = true, Size = UDim2.fromScale(1, 0.56) }, b)
 		Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 160, 180)) }, band)
 		-- slanted light stripes across the band, and the mode's big icon
 		for k = 0, 2 do
@@ -132,7 +132,7 @@ local function buildPlay()
 		end
 		Kit.icon(band, mode.Icon, mode.Ink and C.Ink or C.Paper, { Name = "Art", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.4, 0.7) })
 		local label = Kit.text(b, { Name = "Label", Text = mode.Label, TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.6), Size = UDim2.fromScale(0.88, 0.15) })
-		Kit.text(b, { Name = "Desc", Text = mode.Text, TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromScale(0.06, 0.78), Size = UDim2.fromScale(0.88, 0.18) })
+		Kit.text(b, { Name = "Desc", Text = mode.Text, TextColor3 = C.Paper, TextTransparency = 0.3, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.8), Size = UDim2.fromScale(0.88, 0.1) })
 		panels[mode.Id] = { B = b, Stroke = stroke }
 		b.MouseEnter:Connect(function()
 			UISound.Play("Hover")
