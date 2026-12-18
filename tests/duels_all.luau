@@ -1581,6 +1581,9 @@ DuelConfig.Combat = {
 	Burst = { Meter = 50, Push = 24, PushUp = 10, Stun = 0.45, Invuln = 0.45 },
 	-- KNOCKDOWN: after a finisher sends you down, you are untouchable for this long once you get up
 	GetupInvuln = 0.3,
+	-- SUPER FLASH: when an ultimate starts, the other fighter is held this long (of its 0.6 s wind-up), so it
+	-- cannot be walked away from while the cut-in plays; what is left of the wind-up is the window to dodge it
+	UltFreeze = 0.45,
 }
 function DuelConfig.AttackTime()
 	local A = DuelConfig.Combat.Attack
@@ -1617,7 +1620,7 @@ DuelConfig.Moves = {
 		Pre = { { "jump", 4 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 5 }, { "fall", 1 } } },
 	Dash = { Special = true, Damage = 12, Startup = 0.12, Active = 0.22, Recovery = 0.28, Reach = 2.8, Height = 3.4, Knock = 14, KnockUp = 8, HitStun = 0.55, Lunge = 11, Sweep = true, Cooldown = 2.5, Meter = 8,
 		Pre = { { "dodge", 1 }, { "dodge", 2 } }, Hit = { { "dodge", 3 }, { "attack", 3 } }, Post = { { "attack", 5 }, { "attack", 6 } } },
-	Wave = { Special = true, Damage = 10, Startup = 0.18, Active = 0.06, Recovery = 0.3, Knock = 10, KnockUp = 6, HitStun = 0.5, Cooldown = 3, Meter = 8,
+	Wave = { Special = true, Damage = 10, Startup = 0.14, Active = 0.06, Recovery = 0.3, Knock = 10, KnockUp = 6, HitStun = 0.5, Cooldown = 3, Meter = 8,
 		Shot = { Speed = 30, Range = 26, Radius = 1.1 },
 		Pre = { { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 }, { "attack", 5 } } },
 	Rise = { Special = true, Damage = 11, Startup = 0.08, Active = 0.16, Recovery = 0.34, Reach = 3.2, Height = 5, Knock = 4, KnockUp = 30, HitStun = 0.7, Jump = 22, Sweep = true, Cooldown = 3.5, Meter = 8,
@@ -4450,7 +4453,9 @@ function Combat.Free(model)
 end
 
 function Combat.Busy(model)
-	return os.clock() < st(model).Busy or not alive(model)
+	local s = st(model)
+	local now = os.clock()
+	return now < s.Busy or now < (s.Frozen or 0) or not alive(model)
 end
 
 local function airborne(model)
@@ -4817,6 +4822,9 @@ local function use(model, name, face)
 	end
 	local s = st(model)
 	local now = os.clock()
+	if now < (s.Frozen or 0) then
+		return false -- held by the other fighter's ultimate flash
+	end
 	if now < s.Busy then
 		local a = model:GetAttribute("Action")
 		if a ~= "attack" or not Moves.CanCancel(s.Move, now - (s.MoveAt or 0), name) then
@@ -4842,6 +4850,14 @@ local function use(model, name, face)
 	local token = s.Token
 	if m.Ultimate then
 		model:SetAttribute("Meter", 0)
+		-- the SUPER FLASH: the other fighter is held for most of the cut-in, so the ultimate cannot be walked
+		-- away from while it plays; the last moment of the wind-up is left free to dodge on reaction
+		local victim = hooks.Opponent(model)
+		local hold = math.min(C.UltFreeze or 0, m.Startup)
+		if victim and alive(victim) and hold > 0 then
+			st(victim).Frozen = now + hold
+			victim:SetAttribute("FrozenUntil", DuelConfig.Now() + hold)
+		end
 		task.delay(m.Startup, ultimate, model, face, token, m)
 	elseif m.Shot then
 		task.delay(m.Startup, fireShot, model, face, token, m)
@@ -5033,7 +5049,7 @@ function Combat.Burst(model)
 	if not alive(model) or not hooks.CanAct(model) or (model:GetAttribute("BurstUsed") and not training) then
 		return false
 	end
-	if model:GetAttribute("Action") ~= "hurt" or now >= s.Busy or (model:GetAttribute("Meter") or 0) < B.Meter then
+	if model:GetAttribute("Action") ~= "hurt" or now >= s.Busy or now < (s.Frozen or 0) or (model:GetAttribute("Meter") or 0) < B.Meter then
 		return false
 	end
 	model:SetAttribute("Meter", (model:GetAttribute("Meter") or 0) - B.Meter)
@@ -5067,7 +5083,7 @@ function Combat.Stance(model)
 	end
 	local s = st(model)
 	local now = os.clock()
-	if now < (s.NextStance or 0) then
+	if now < (s.NextStance or 0) or now < (s.Frozen or 0) then
 		return false
 	end
 	if now < s.Busy then
@@ -8411,6 +8427,10 @@ function Sparring.Step(model, opponent, dt)
 	end
 	local fid = model:GetAttribute("FighterId")
 	hum.WalkSpeed = DuelConfig.Move.WalkSpeed * DuelConfig.StatMul(fid, "Speed") * DuelConfig.StanceMod(fid, model:GetAttribute("Stance"), "Speed")
+	if (model:GetAttribute("FrozenUntil") or 0) > DuelConfig.Now() then
+		hum:Move(Vector3.zero, false) -- held by the player's ultimate flash
+		return
+	end
 	local oroot = opponent and opponent:FindFirstChild("HumanoidRootPart")
 	if not oroot or (opponent:GetAttribute("Health") or 0) <= 0 then
 		hum:Move(Vector3.zero, false)
@@ -12900,6 +12920,11 @@ local function fight(char, root, hum, now, grounded)
 	end
 	if act == "thrown" and (Input.TakeAttack(0.12) or Input.Take("Block", 0.12)) then
 		Net:FireServer("Throw", char:GetAttribute("Face") or 1)
+	end
+	-- the other fighter's ULTIMATE FLASH holds us still (the server refuses every action until it ends)
+	if (char:GetAttribute("FrozenUntil") or 0) > DuelConfig.Now() then
+		hum:Move(Vector3.zero, false)
+		return true
 	end
 	if now < knock.Until then -- pushed back: the push fades out over the stun
 		drive(hum, root, knock.Vx * (knock.Until - now) / knock.Stun)
@@ -18841,9 +18866,32 @@ local hpU = c4:GetAttribute("Health")
 send(p4, "Block", true)
 send(p1, "Ultimate", 1)
 check(c1:GetAttribute("Move") == "Ult" and c1:GetAttribute("Meter") == 0, "ULTIMATE: fires on a full meter and spends it")
+check((c4:GetAttribute("FrozenUntil") or 0) > E.workspace:GetServerTimeNow(), "SUPER FLASH: the other fighter is held while the cut-in plays")
+send(p4, "Dodge", 1)
+check(c4:GetAttribute("Action") ~= "dodge", "held: no dodging out of the flash")
 E.__STEP(MV.Ult.Startup + MV.Ult.Active + 0.1)
 check(hpU - c4:GetAttribute("Health") >= MV.Ult.FinalDamage, "the ultimate goes through a guard (" .. tostring(hpU - c4:GetAttribute("Health")) .. " damage)")
 check(c1:GetAttribute("UltHitAt") ~= nil, "the cinematic's impact moment is announced")
+do -- the last part of the wind-up is free: a dodge on reaction slips it
+	E.__STEP(CB.KoTime) -- (up from the launch)
+	send(p4, "Block", false)
+	c4:SetAttribute("Health", CB.MaxHealth)
+	placeAt(r1, 0)
+	placeAt(r4, 3)
+	c1:SetAttribute("Meter", CB.MeterMax)
+	send(p1, "Ultimate", 1)
+	for _ = 1, 60 do -- frame by frame until the flash lets go
+		if (c4:GetAttribute("FrozenUntil") or 0) <= E.workspace:GetServerTimeNow() then
+			break
+		end
+		E.__STEP(1 / 60)
+	end
+	send(p4, "Dodge", 1)
+	check(c4:GetAttribute("Action") == "dodge", "after the flash a dodge comes out")
+	E.__STEP(MV.Ult.Startup + MV.Ult.Active)
+	check(c4:GetAttribute("Health") == CB.MaxHealth, "a dodge on reaction slips the ultimate")
+	send(p4, "Block", true)
+end
 settleCombat()
 send(p4, "Block", false)
 c4:SetAttribute("Health", CB.MaxHealth)
@@ -20190,6 +20238,26 @@ do
 	check(CombatS.HitStopOf(MV.J1) == HS.Light and CombatS.HitStopOf(MV.Launch) == HS.Heavy and CombatS.HitStopOf(MV.Dash) == HS.Special, "hit-stop: light < special < heavy")
 	check(CombatS.HitStopOf(MV.Wave) == HS.Shot and CombatS.HitStopOf(MV.J3) == HS.Final and CombatS.HitStopOf({ Throw = true }) == HS.Throw and CombatS.HitStopOf({ Ultimate = true }) == HS.UltFinal, "shots, finishers, throws and the ultimate's last blow each have their own")
 	check(HS.Light < HS.Heavy and HS.Heavy < HS.UltFinal and HS.UltFinal < HS.Ko, "the bigger the blow, the longer the stop")
+	-- FRAME DATA AUDIT: every chain and cancel is a TRUE combo (the next blow lands before the stun from the
+	-- last one ends), even pressed 0.15 s late and in the slowest stance; light hits are only a little unsafe
+	-- on block, never so much that a blocked jab loses to everything
+	local slow = 1 + DuelConfig.Stances.MaxShift
+	local function stunEnd(m)
+		return m.Startup + m.HitStun + CombatS.HitStopOf(m)
+	end
+	for _, pair in ipairs({ { "J1", "J2" }, { "J2", "J3" }, { "J1", "Launch" }, { "J2", "Launch" }, { "J2", "Dash" }, { "J2", "Wave" }, { "J2", "Rise" }, { "Air", "Air2" }, { "Air", "Spike" }, { "Air2", "Spike" } }) do
+		local a, b = MV[pair[1]], MV[pair[2]]
+		local earliest = (a.Startup + a.Active - 0.02) * slow
+		local lands = earliest + 0.15 + b.Startup * slow + (b.Shot and 3 / b.Shot.Speed or 0)
+		check(lands < stunEnd(a), "true combo: " .. pair[1] .. " into " .. pair[2] .. string.format(" (%.2f s spare)", stunEnd(a) - lands))
+	end
+	for _, n in ipairs({ "J1", "J2" }) do
+		local m = MV[n]
+		local adv = (m.Startup + CB.Block.Stun) - DuelConfig.MoveTime(m) * slow
+		check(adv > -0.12, n .. " on block: at most a little unsafe" .. string.format(" (%.2f s)", adv))
+	end
+	-- the super flash plus what is left of the wind-up still beats the stun of a J2 it cancels from
+	check(CB.UltFreeze < MV.Ult.Startup and MV.Ult.Startup - CB.UltFreeze <= CB.Dodge.Invuln, "the flash leaves a dodge-sized window before the ultimate lands")
 	for _, p in ipairs(Players:GetPlayers()) do
 		Net.OnServerEvent:Fire(p, "Leave")
 	end

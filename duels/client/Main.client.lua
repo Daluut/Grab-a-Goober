@@ -267,6 +267,11 @@ local function fight(char, root, hum, now, grounded)
 	if act == "thrown" and (Input.TakeAttack(0.12) or Input.Take("Block", 0.12)) then
 		Net:FireServer("Throw", char:GetAttribute("Face") or 1)
 	end
+	-- the other fighter's ULTIMATE FLASH holds us still (the server refuses every action until it ends)
+	if (char:GetAttribute("FrozenUntil") or 0) > DuelConfig.Now() then
+		hum:Move(Vector3.zero, false)
+		return true
+	end
 	if now < knock.Until then -- pushed back: the push fades out over the stun
 		drive(hum, root, knock.Vx * (knock.Until - now) / knock.Stun)
 		return true

@@ -165,7 +165,9 @@ function Combat.Free(model)
 end
 
 function Combat.Busy(model)
-	return os.clock() < st(model).Busy or not alive(model)
+	local s = st(model)
+	local now = os.clock()
+	return now < s.Busy or now < (s.Frozen or 0) or not alive(model)
 end
 
 local function airborne(model)
@@ -532,6 +534,9 @@ local function use(model, name, face)
 	end
 	local s = st(model)
 	local now = os.clock()
+	if now < (s.Frozen or 0) then
+		return false -- held by the other fighter's ultimate flash
+	end
 	if now < s.Busy then
 		local a = model:GetAttribute("Action")
 		if a ~= "attack" or not Moves.CanCancel(s.Move, now - (s.MoveAt or 0), name) then
@@ -557,6 +562,14 @@ local function use(model, name, face)
 	local token = s.Token
 	if m.Ultimate then
 		model:SetAttribute("Meter", 0)
+		-- the SUPER FLASH: the other fighter is held for most of the cut-in, so the ultimate cannot be walked
+		-- away from while it plays; the last moment of the wind-up is left free to dodge on reaction
+		local victim = hooks.Opponent(model)
+		local hold = math.min(C.UltFreeze or 0, m.Startup)
+		if victim and alive(victim) and hold > 0 then
+			st(victim).Frozen = now + hold
+			victim:SetAttribute("FrozenUntil", DuelConfig.Now() + hold)
+		end
 		task.delay(m.Startup, ultimate, model, face, token, m)
 	elseif m.Shot then
 		task.delay(m.Startup, fireShot, model, face, token, m)
@@ -748,7 +761,7 @@ function Combat.Burst(model)
 	if not alive(model) or not hooks.CanAct(model) or (model:GetAttribute("BurstUsed") and not training) then
 		return false
 	end
-	if model:GetAttribute("Action") ~= "hurt" or now >= s.Busy or (model:GetAttribute("Meter") or 0) < B.Meter then
+	if model:GetAttribute("Action") ~= "hurt" or now >= s.Busy or now < (s.Frozen or 0) or (model:GetAttribute("Meter") or 0) < B.Meter then
 		return false
 	end
 	model:SetAttribute("Meter", (model:GetAttribute("Meter") or 0) - B.Meter)
@@ -782,7 +795,7 @@ function Combat.Stance(model)
 	end
 	local s = st(model)
 	local now = os.clock()
-	if now < (s.NextStance or 0) then
+	if now < (s.NextStance or 0) or now < (s.Frozen or 0) then
 		return false
 	end
 	if now < s.Busy then

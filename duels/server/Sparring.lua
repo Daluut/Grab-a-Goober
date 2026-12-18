@@ -142,6 +142,10 @@ function Sparring.Step(model, opponent, dt)
 	end
 	local fid = model:GetAttribute("FighterId")
 	hum.WalkSpeed = DuelConfig.Move.WalkSpeed * DuelConfig.StatMul(fid, "Speed") * DuelConfig.StanceMod(fid, model:GetAttribute("Stance"), "Speed")
+	if (model:GetAttribute("FrozenUntil") or 0) > DuelConfig.Now() then
+		hum:Move(Vector3.zero, false) -- held by the player's ultimate flash
+		return
+	end
 	local oroot = opponent and opponent:FindFirstChild("HumanoidRootPart")
 	if not oroot or (opponent:GetAttribute("Health") or 0) <= 0 then
 		hum:Move(Vector3.zero, false)

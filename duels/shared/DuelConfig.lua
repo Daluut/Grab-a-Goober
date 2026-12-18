@@ -112,6 +112,9 @@ DuelConfig.Combat = {
 	Burst = { Meter = 50, Push = 24, PushUp = 10, Stun = 0.45, Invuln = 0.45 },
 	-- KNOCKDOWN: after a finisher sends you down, you are untouchable for this long once you get up
 	GetupInvuln = 0.3,
+	-- SUPER FLASH: when an ultimate starts, the other fighter is held this long (of its 0.6 s wind-up), so it
+	-- cannot be walked away from while the cut-in plays; what is left of the wind-up is the window to dodge it
+	UltFreeze = 0.45,
 }
 function DuelConfig.AttackTime()
 	local A = DuelConfig.Combat.Attack
@@ -148,7 +151,7 @@ DuelConfig.Moves = {
 		Pre = { { "jump", 4 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 5 }, { "fall", 1 } } },
 	Dash = { Special = true, Damage = 12, Startup = 0.12, Active = 0.22, Recovery = 0.28, Reach = 2.8, Height = 3.4, Knock = 14, KnockUp = 8, HitStun = 0.55, Lunge = 11, Sweep = true, Cooldown = 2.5, Meter = 8,
 		Pre = { { "dodge", 1 }, { "dodge", 2 } }, Hit = { { "dodge", 3 }, { "attack", 3 } }, Post = { { "attack", 5 }, { "attack", 6 } } },
-	Wave = { Special = true, Damage = 10, Startup = 0.18, Active = 0.06, Recovery = 0.3, Knock = 10, KnockUp = 6, HitStun = 0.5, Cooldown = 3, Meter = 8,
+	Wave = { Special = true, Damage = 10, Startup = 0.14, Active = 0.06, Recovery = 0.3, Knock = 10, KnockUp = 6, HitStun = 0.5, Cooldown = 3, Meter = 8,
 		Shot = { Speed = 30, Range = 26, Radius = 1.1 },
 		Pre = { { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 }, { "attack", 5 } } },
 	Rise = { Special = true, Damage = 11, Startup = 0.08, Active = 0.16, Recovery = 0.34, Reach = 3.2, Height = 5, Knock = 4, KnockUp = 30, HitStun = 0.7, Jump = 22, Sweep = true, Cooldown = 3.5, Meter = 8,

@@ -1026,9 +1026,32 @@ local hpU = c4:GetAttribute("Health")
 send(p4, "Block", true)
 send(p1, "Ultimate", 1)
 check(c1:GetAttribute("Move") == "Ult" and c1:GetAttribute("Meter") == 0, "ULTIMATE: fires on a full meter and spends it")
+check((c4:GetAttribute("FrozenUntil") or 0) > E.workspace:GetServerTimeNow(), "SUPER FLASH: the other fighter is held while the cut-in plays")
+send(p4, "Dodge", 1)
+check(c4:GetAttribute("Action") ~= "dodge", "held: no dodging out of the flash")
 E.__STEP(MV.Ult.Startup + MV.Ult.Active + 0.1)
 check(hpU - c4:GetAttribute("Health") >= MV.Ult.FinalDamage, "the ultimate goes through a guard (" .. tostring(hpU - c4:GetAttribute("Health")) .. " damage)")
 check(c1:GetAttribute("UltHitAt") ~= nil, "the cinematic's impact moment is announced")
+do -- the last part of the wind-up is free: a dodge on reaction slips it
+	E.__STEP(CB.KoTime) -- (up from the launch)
+	send(p4, "Block", false)
+	c4:SetAttribute("Health", CB.MaxHealth)
+	placeAt(r1, 0)
+	placeAt(r4, 3)
+	c1:SetAttribute("Meter", CB.MeterMax)
+	send(p1, "Ultimate", 1)
+	for _ = 1, 60 do -- frame by frame until the flash lets go
+		if (c4:GetAttribute("FrozenUntil") or 0) <= E.workspace:GetServerTimeNow() then
+			break
+		end
+		E.__STEP(1 / 60)
+	end
+	send(p4, "Dodge", 1)
+	check(c4:GetAttribute("Action") == "dodge", "after the flash a dodge comes out")
+	E.__STEP(MV.Ult.Startup + MV.Ult.Active)
+	check(c4:GetAttribute("Health") == CB.MaxHealth, "a dodge on reaction slips the ultimate")
+	send(p4, "Block", true)
+end
 settleCombat()
 send(p4, "Block", false)
 c4:SetAttribute("Health", CB.MaxHealth)
@@ -2375,6 +2398,26 @@ do
 	check(CombatS.HitStopOf(MV.J1) == HS.Light and CombatS.HitStopOf(MV.Launch) == HS.Heavy and CombatS.HitStopOf(MV.Dash) == HS.Special, "hit-stop: light < special < heavy")
 	check(CombatS.HitStopOf(MV.Wave) == HS.Shot and CombatS.HitStopOf(MV.J3) == HS.Final and CombatS.HitStopOf({ Throw = true }) == HS.Throw and CombatS.HitStopOf({ Ultimate = true }) == HS.UltFinal, "shots, finishers, throws and the ultimate's last blow each have their own")
 	check(HS.Light < HS.Heavy and HS.Heavy < HS.UltFinal and HS.UltFinal < HS.Ko, "the bigger the blow, the longer the stop")
+	-- FRAME DATA AUDIT: every chain and cancel is a TRUE combo (the next blow lands before the stun from the
+	-- last one ends), even pressed 0.15 s late and in the slowest stance; light hits are only a little unsafe
+	-- on block, never so much that a blocked jab loses to everything
+	local slow = 1 + DuelConfig.Stances.MaxShift
+	local function stunEnd(m)
+		return m.Startup + m.HitStun + CombatS.HitStopOf(m)
+	end
+	for _, pair in ipairs({ { "J1", "J2" }, { "J2", "J3" }, { "J1", "Launch" }, { "J2", "Launch" }, { "J2", "Dash" }, { "J2", "Wave" }, { "J2", "Rise" }, { "Air", "Air2" }, { "Air", "Spike" }, { "Air2", "Spike" } }) do
+		local a, b = MV[pair[1]], MV[pair[2]]
+		local earliest = (a.Startup + a.Active - 0.02) * slow
+		local lands = earliest + 0.15 + b.Startup * slow + (b.Shot and 3 / b.Shot.Speed or 0)
+		check(lands < stunEnd(a), "true combo: " .. pair[1] .. " into " .. pair[2] .. string.format(" (%.2f s spare)", stunEnd(a) - lands))
+	end
+	for _, n in ipairs({ "J1", "J2" }) do
+		local m = MV[n]
+		local adv = (m.Startup + CB.Block.Stun) - DuelConfig.MoveTime(m) * slow
+		check(adv > -0.12, n .. " on block: at most a little unsafe" .. string.format(" (%.2f s)", adv))
+	end
+	-- the super flash plus what is left of the wind-up still beats the stun of a J2 it cancels from
+	check(CB.UltFreeze < MV.Ult.Startup and MV.Ult.Startup - CB.UltFreeze <= CB.Dodge.Invuln, "the flash leaves a dodge-sized window before the ultimate lands")
 	for _, p in ipairs(Players:GetPlayers()) do
 		Net.OnServerEvent:Fire(p, "Leave")
 	end
