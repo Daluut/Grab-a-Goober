@@ -809,7 +809,9 @@ function methods:GetScale()
 	return 1
 end
 function methods:MoveTo() end
-function methods:Move() end
+function methods:Move(dir)
+	rawget(self, "__props").MoveDirection = dir or Vector3.new() -- (no physics here: the walk direction is what tests read)
+end
 function methods:BreakJoints() end
 function methods:GetMass()
 	return 1
@@ -13268,32 +13270,13 @@ function MainMenu.Build(router, stage)
 	end
 	Kit.text(stage, { Name = "Hint", Text = "W S / ARROWS  CHOOSE     ENTER  OK", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.92), Size = UDim2.fromScale(0.36, 0.025) })
 
-	-- SHOWCASE: an exhibition bout on the arena floor behind the menu: two fighters really fighting with their
-	-- own animations (MenuFight). A new random pair every bout; after you pick, the next bout stars your fighter.
-	-- It sits in a framed card (a broadcast panel) so it reads as one thing over the arena behind it.
-	local show = Kit.make("Frame", { Name = "Showcase", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.35, ClipsDescendants = true, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.965, 0.53), Size = UDim2.fromScale(0.45, 0.7) }, stage)
-	Kit.make("UIStroke", { Color = C.Paper, Thickness = 3, Transparency = 0.35 }, show)
-	Kit.make("Frame", { Name = "TopRule", BackgroundColor3 = C.Red, BorderSizePixel = 0, Size = UDim2.fromScale(1, 0.012) }, show)
-	Kit.text(show, { Name = "BoutTag", Text = "EXHIBITION BOUT", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.045), Size = UDim2.fromScale(0.6, 0.05) })
-	self.Live = Kit.text(show, { Name = "Live", Text = "LIVE", TextColor3 = C.Paper, BackgroundColor3 = C.Red, BackgroundTransparency = 0, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.95, 0.04), Size = UDim2.fromScale(0.13, 0.06) })
-	Kit.make("Frame", { Name = "Floor", BackgroundColor3 = C.Plum, BorderSizePixel = 0, Position = UDim2.fromScale(0.03, 0.83), Size = UDim2.fromScale(0.94, 0.008) }, show)
-	self.Bout = MenuFight.new(show)
-	-- the fight itself fills the middle of the card, under its health bars and odds
-	self.Bout.Frame.Position = UDim2.fromScale(0.11, 0.27)
-	self.Bout.Frame.Size = UDim2.fromScale(0.78, 0.56)
-	local plate = Kit.panel(show, { Name = "Plate", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.965), Size = UDim2.fromScale(0.86, 0.1), ZIndex = 6 })
-	self.PlateName = Kit.text(plate, { Name = "PlateName", Text = "", ZIndex = 7, Position = UDim2.fromScale(0.05, 0.2), Size = UDim2.fromScale(0.9, 0.6) })
-	self.Bout.OnStart = function(a, b)
-		local ra, rb = DuelConfig.Roster[a], DuelConfig.Roster[b]
-		self.PlateName.Text = ra.Name .. "   VS   " .. rb.Name
-	end
-	self.Bout.OnStart(self.Bout.A, self.Bout.B, self.Bout.Odds)
+	-- SHOWCASE: two random fighters really fighting on the arena floor behind the menu, with their own
+	-- animations (MenuFight). No card, no health bars, no odds: just the fight. A new random pair every bout.
+	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.95, 0.795), Size = UDim2.fromScale(0.46, 0.32) }, stage)
+	self.Bout = MenuFight.new(show, { Plain = true })
 
 	function self:SetFighter(n)
-		if self.Shown ~= n then
-			self.Shown = n
-			self.Bout:Start(n) -- your fighter steps into the next bout
-		end
+		self.Shown = n -- (the bout stays random)
 	end
 
 	function self:SetCursor(i, silent)
@@ -13371,7 +13354,6 @@ function MainMenu.Build(router, stage)
 	function self:Step(now)
 		self.Shine.Offset = Vector2.new(((now * 0.35) % 1.6) - 0.8, 0) -- the shine sweeps, then rests off the word
 		self.Bout:Step(now)
-		self.Live.BackgroundTransparency = (math.floor(now * 1.5) % 2 == 0) and 0 or 0.6 -- the LIVE tag blinks
 		-- the logo breathes by one step every couple of seconds
 		local bob = (math.floor(now * 1.2) % 2) * 0.006
 		self.Logo.Position = UDim2.fromScale(0.045, 0.06 + bob)
@@ -15066,8 +15048,9 @@ local function sy(y)
 	return 1 - y / TALL
 end
 
-function MenuFight.new(parent)
+function MenuFight.new(parent, opts)
 	local self = setmetatable({}, MenuFight)
+	self.Plain = opts and opts.Plain or false -- just the fight: no health bars, odds, combo counts or call-outs
 	local C = Kit.C
 	self.Frame = Kit.make("Frame", { Name = "Bout", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, parent)
 	self.Labels = {}
@@ -15092,10 +15075,12 @@ function MenuFight.new(parent)
 		local fill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(px, 0), Size = UDim2.fromScale(1, 1), ZIndex = 7 }, bar)
 		local meter = Kit.make("Frame", { Name = "Meter", BackgroundColor3 = C.Cyan, BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(px, 1.35), Size = UDim2.fromScale(0, 0.35), Visible = false, ZIndex = 7 }, bar) -- hidden: the menu bout shows health only
 		local combo = Kit.text(self.Frame, { Name = "Combo" .. i, Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 9, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.2, 0.06), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+		bar.Visible = not self.Plain
 		self.Labels[i] = { Img = img, Shadow = sh, Bar = bar, Fill = fill, Drain = drain, Meter = meter, Combo = combo, Shown = 1, ComboAt = -9 }
 	end
 	self.Odds = { 50, 50 }
 	self.OddsText = Kit.text(self.Frame, { Name = "Odds", Text = "", TextColor3 = C.Paper, ZIndex = 7, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, -0.05), Size = UDim2.fromScale(0.42, 0.05), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	self.OddsText.Visible = not self.Plain
 	self.Sparks = {}
 	for i = 1, 4 do
 		local sp = Kit.make("Frame", { Name = "Spark" .. i, BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 45, Visible = false, ZIndex = 8 }, self.Frame)
@@ -15210,7 +15195,7 @@ function MenuFight:Step(now)
 		self:Start()
 		return
 	end
-	self.Call.Visible = T - self.CallAt < 1.2 or self.Named
+	self.Call.Visible = not self.Plain and (T - self.CallAt < 1.2 or self.Named)
 	self.Flash.BackgroundTransparency = 1 - 0.6 * math.max(0, 1 - (T - self.FlashAt) / 0.25)
 	-- the biggest whole-number scale that keeps a fighter within its share of the scene's height
 	local pxScale = math.max(1, math.floor(self.Frame.AbsoluteSize.Y * H / Sheet.FrameH + 1e-6))
@@ -15258,7 +15243,7 @@ function MenuFight:Step(now)
 		L.Drain.Size = UDim2.fromScale(L.Shown, 1)
 		L.Fill.BackgroundColor3 = hp < 0.25 and Kit.C.Red or Kit.C.Gold
 		L.Meter.Size = UDim2.fromScale(f.Meter / CB.MeterMax, 0.35)
-		L.Combo.Visible = T - L.ComboAt < 0.9
+		L.Combo.Visible = not self.Plain and T - L.ComboAt < 0.9
 		L.Combo.Position = UDim2.fromScale(sx(f.X), sy(f.Y) - H - 0.05)
 	end
 	for _, s in ipairs(self.Sparks) do
@@ -17688,21 +17673,28 @@ function Kit.cap(target, px)
 	end
 end
 -- the screen changed height: every cap follows
+Kit.ViewHeight = 0
 function Kit.setViewHeight(h)
-	Kit.ViewScale = math.max(h, 200) / 1080
+	Kit.ViewHeight = h
+	-- never below 0.75: a small window or a phone still gets readable labels (a cap only stops text growing
+	-- past it; the box it sits in still bounds it)
+	Kit.ViewScale = math.max(h / 1080, 0.75)
 	for t in pairs(capped) do
 		if t.Parent then
 			sizeText(t)
 		end
 	end
 end
-pcall(function()
+-- the screen's height, read every frame (Kit.step): at start-up the camera can report a 1-pixel viewport,
+-- and Roblox may swap in a new camera later, so one early read is not enough
+local function watchView()
 	local cam = workspace.CurrentCamera
-	Kit.setViewHeight(cam.ViewportSize.Y)
-	cam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-		Kit.setViewHeight(cam.ViewportSize.Y)
-	end)
-end)
+	local h = cam and cam.ViewportSize.Y or 0
+	if h >= 100 and h ~= Kit.ViewHeight then
+		Kit.setViewHeight(h)
+	end
+end
+pcall(watchView)
 Kit.sizeText = sizeText
 function Kit.applyText(root)
 	for _, d in ipairs(root:GetDescendants()) do
@@ -17756,6 +17748,7 @@ function Kit.anim(duration, fn, done)
 end
 
 function Kit.step(now)
+	watchView()
 	for i = #running, 1, -1 do
 		local h = running[i]
 		if h.Dead then
@@ -18414,8 +18407,8 @@ check(ms.Showcase.Bout.Fighter.ImageRectOffset ~= fo, "menu fighter animates")
 check(ms.Showcase.Bout.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "nearest-neighbour scaling")
 local bout = Menu.Screens.Main.Bout
 check(ms.Showcase.Bout:FindFirstChild("Rival") ~= nil and bout.A ~= bout.B, "home screen bout: two different fighters")
-check(ms.Showcase.Plate.PlateName.Text:find(DuelConfig.Roster[bout.A].Name, 1, true) and ms.Showcase.Plate.PlateName.Text:find(DuelConfig.Roster[bout.B].Name, 1, true), "plate names the bout")
-check(bout.Odds[1] + bout.Odds[2] == 100 and bout.Odds[1] >= 15 and bout.Odds[1] <= 85 and ms.Showcase.Bout.Odds.Text:find(bout.Odds[1] .. "%", 1, true), "random odds that add up to 100%, shown")
+check(not ms.Showcase:FindFirstChild("Plate") and not ms.Showcase:FindFirstChild("Live") and not ms.Showcase:FindFirstChild("BoutTag") and ms.Showcase.BackgroundTransparency == 1, "menu bout: no card, no LIVE tag, no name plate")
+check(not ms.Showcase.Bout.Odds.Visible and not ms.Showcase.Bout.Hp1.Visible and not ms.Showcase.Bout.Hp2.Visible, "menu bout: no odds and no health bars, just the fight")
 -- the bout is a real fight: run many bouts with no drawing
 local MenuFight = env.require(cfolder.MenuFight)
 local function runBout(a, b, odds, seed)
@@ -18468,7 +18461,7 @@ check(#missing == 0, "the bouts use every kind of move: " .. table.concat(missin
 local a0, b0 = bout.A, bout.B
 bout.Sim.Winner, bout.Sim.EndAt = 1, bout.Sim.T - 2
 E.__STEP(0.1)
-check(ms.Showcase.Bout.Call.Visible and ms.Showcase.Bout.Call.Text:find("WINS", 1, true), "X WINS")
+check(not ms.Showcase.Bout.Call.Visible, "menu bout: no call-outs over the menu")
 bout.Sim.EndAt = bout.Sim.T - 5
 E.__STEP(0.1)
 check(bout.Sim.T < 1 and not bout.Sim.Winner, "a new pair steps in after the bout")
@@ -18694,11 +18687,31 @@ click(ss.Grid.Tile4)
 check(sel.Locked and ss.Showcase.Ready.Visible and UISound.Last == "Confirm", "second tap confirms: READY!")
 E.__STEP(1.6)
 check(Menu.Current == "Main" and Menu.Chosen == 4, "CHARACTER SELECT returns to the menu with the fighter chosen")
-check(ms.Showcase.Plate.PlateName.Text:find(DuelConfig.Roster[4].Name) ~= nil, "menu shows the chosen fighter")
+check(Menu.Screens.Main.Bout.A ~= nil, "the menu bout stays random after picking")
 -- FIGHT: leave the arena first, then pick through FIGHT
 Menu.ToHome()
 settle()
 check(p1.Character == nil and p1:GetAttribute("Slot") == 0, "leaving the arena despawns")
+do -- back to the menu from a VS CPU match: both bodies go (the CPU too), nothing left standing behind the menu
+	local function bodies()
+		local n = 0
+		for _, m in ipairs(E.workspace:GetChildren()) do
+			if m:IsA("Model") and m:GetAttribute("FighterId") and (m:GetAttribute("MatchId") == nil or m:GetAttribute("MatchId") == p1:GetAttribute("MatchId") or true) then
+				n += 1
+			end
+		end
+		return n
+	end
+	local before = bodies()
+	E.__STEP(DuelConfig.PickCooldown or 1)
+	send(p1, "VsCpu", 2, "Easy", 5, "LanternShrine")
+	E.__STEP(1)
+	local during = bodies()
+	Menu.ToHome()
+	E.__STEP(0.5)
+	check(during >= before + 2 and bodies() == before and p1.Character == nil, "home from a CPU match: your body and the CPU's are both gone (" .. before .. " / " .. during .. " / " .. bodies() .. ")")
+	settle()
+end
 click(ms.Nav.Opt_Play)
 settle()
 check(gui:FindFirstChild("Play").Stage.Box:FindFirstChild("Btn_ARCADE") ~= nil, "PLAY offers ARCADE")
@@ -20785,6 +20798,16 @@ do
 	local t0 = E.os.clock() -- (the mock's clock: the one the client's own loop uses)
 	OW.Step(t0)
 	local wbox = hudW:FindFirstChild("OnlineWait")
+	do -- waiting alone you can still move about the stage
+		local InputX = env.require(cfolder.Input)
+		local hw = p1.Character and p1.Character:FindFirstChildOfClass("Humanoid")
+		InputX.Press("Right")
+		E.__STEP(0.1)
+		local dir = hw and hw.MoveDirection
+		InputX.Release("Right")
+		E.__STEP(0.05)
+		check(dir and dir.X > 0, "alone online: you can walk while you wait")
+	end
 	local MLc = env.require(cfolder.MatchLink)
 	check(wbox and wbox.Visible and wbox.Line.Text:find("LOOKING FOR AN OPPONENT  0:00", 1, true) and not wbox.Btn_FIGHTCPU.Visible, "alone online: LOOKING FOR AN OPPONENT, with CANCEL (" .. tostring(MLc.Get("Kind")) .. " " .. #MLc.Fighters() .. " " .. tostring(MLc.Id()) .. " " .. tostring(wbox and wbox.Line.Text) .. ")")
 	OW.Step(t0 + 12)

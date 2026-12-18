@@ -809,7 +809,9 @@ function methods:GetScale()
 	return 1
 end
 function methods:MoveTo() end
-function methods:Move() end
+function methods:Move(dir)
+	rawget(self, "__props").MoveDirection = dir or Vector3.new() -- (no physics here: the walk direction is what tests read)
+end
 function methods:BreakJoints() end
 function methods:GetMass()
 	return 1

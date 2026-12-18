@@ -558,8 +558,8 @@ check(ms.Showcase.Bout.Fighter.ImageRectOffset ~= fo, "menu fighter animates")
 check(ms.Showcase.Bout.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "nearest-neighbour scaling")
 local bout = Menu.Screens.Main.Bout
 check(ms.Showcase.Bout:FindFirstChild("Rival") ~= nil and bout.A ~= bout.B, "home screen bout: two different fighters")
-check(ms.Showcase.Plate.PlateName.Text:find(DuelConfig.Roster[bout.A].Name, 1, true) and ms.Showcase.Plate.PlateName.Text:find(DuelConfig.Roster[bout.B].Name, 1, true), "plate names the bout")
-check(bout.Odds[1] + bout.Odds[2] == 100 and bout.Odds[1] >= 15 and bout.Odds[1] <= 85 and ms.Showcase.Bout.Odds.Text:find(bout.Odds[1] .. "%", 1, true), "random odds that add up to 100%, shown")
+check(not ms.Showcase:FindFirstChild("Plate") and not ms.Showcase:FindFirstChild("Live") and not ms.Showcase:FindFirstChild("BoutTag") and ms.Showcase.BackgroundTransparency == 1, "menu bout: no card, no LIVE tag, no name plate")
+check(not ms.Showcase.Bout.Odds.Visible and not ms.Showcase.Bout.Hp1.Visible and not ms.Showcase.Bout.Hp2.Visible, "menu bout: no odds and no health bars, just the fight")
 -- the bout is a real fight: run many bouts with no drawing
 local MenuFight = env.require(cfolder.MenuFight)
 local function runBout(a, b, odds, seed)
@@ -612,7 +612,7 @@ check(#missing == 0, "the bouts use every kind of move: " .. table.concat(missin
 local a0, b0 = bout.A, bout.B
 bout.Sim.Winner, bout.Sim.EndAt = 1, bout.Sim.T - 2
 E.__STEP(0.1)
-check(ms.Showcase.Bout.Call.Visible and ms.Showcase.Bout.Call.Text:find("WINS", 1, true), "X WINS")
+check(not ms.Showcase.Bout.Call.Visible, "menu bout: no call-outs over the menu")
 bout.Sim.EndAt = bout.Sim.T - 5
 E.__STEP(0.1)
 check(bout.Sim.T < 1 and not bout.Sim.Winner, "a new pair steps in after the bout")
@@ -838,11 +838,31 @@ click(ss.Grid.Tile4)
 check(sel.Locked and ss.Showcase.Ready.Visible and UISound.Last == "Confirm", "second tap confirms: READY!")
 E.__STEP(1.6)
 check(Menu.Current == "Main" and Menu.Chosen == 4, "CHARACTER SELECT returns to the menu with the fighter chosen")
-check(ms.Showcase.Plate.PlateName.Text:find(DuelConfig.Roster[4].Name) ~= nil, "menu shows the chosen fighter")
+check(Menu.Screens.Main.Bout.A ~= nil, "the menu bout stays random after picking")
 -- FIGHT: leave the arena first, then pick through FIGHT
 Menu.ToHome()
 settle()
 check(p1.Character == nil and p1:GetAttribute("Slot") == 0, "leaving the arena despawns")
+do -- back to the menu from a VS CPU match: both bodies go (the CPU too), nothing left standing behind the menu
+	local function bodies()
+		local n = 0
+		for _, m in ipairs(E.workspace:GetChildren()) do
+			if m:IsA("Model") and m:GetAttribute("FighterId") and (m:GetAttribute("MatchId") == nil or m:GetAttribute("MatchId") == p1:GetAttribute("MatchId") or true) then
+				n += 1
+			end
+		end
+		return n
+	end
+	local before = bodies()
+	E.__STEP(DuelConfig.PickCooldown or 1)
+	send(p1, "VsCpu", 2, "Easy", 5, "LanternShrine")
+	E.__STEP(1)
+	local during = bodies()
+	Menu.ToHome()
+	E.__STEP(0.5)
+	check(during >= before + 2 and bodies() == before and p1.Character == nil, "home from a CPU match: your body and the CPU's are both gone (" .. before .. " / " .. during .. " / " .. bodies() .. ")")
+	settle()
+end
 click(ms.Nav.Opt_Play)
 settle()
 check(gui:FindFirstChild("Play").Stage.Box:FindFirstChild("Btn_ARCADE") ~= nil, "PLAY offers ARCADE")
@@ -2929,6 +2949,16 @@ do
 	local t0 = E.os.clock() -- (the mock's clock: the one the client's own loop uses)
 	OW.Step(t0)
 	local wbox = hudW:FindFirstChild("OnlineWait")
+	do -- waiting alone you can still move about the stage
+		local InputX = env.require(cfolder.Input)
+		local hw = p1.Character and p1.Character:FindFirstChildOfClass("Humanoid")
+		InputX.Press("Right")
+		E.__STEP(0.1)
+		local dir = hw and hw.MoveDirection
+		InputX.Release("Right")
+		E.__STEP(0.05)
+		check(dir and dir.X > 0, "alone online: you can walk while you wait")
+	end
 	local MLc = env.require(cfolder.MatchLink)
 	check(wbox and wbox.Visible and wbox.Line.Text:find("LOOKING FOR AN OPPONENT  0:00", 1, true) and not wbox.Btn_FIGHTCPU.Visible, "alone online: LOOKING FOR AN OPPONENT, with CANCEL (" .. tostring(MLc.Get("Kind")) .. " " .. #MLc.Fighters() .. " " .. tostring(MLc.Id()) .. " " .. tostring(wbox and wbox.Line.Text) .. ")")
 	OW.Step(t0 + 12)

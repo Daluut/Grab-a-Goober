@@ -447,8 +447,9 @@ local function sy(y)
 	return 1 - y / TALL
 end
 
-function MenuFight.new(parent)
+function MenuFight.new(parent, opts)
 	local self = setmetatable({}, MenuFight)
+	self.Plain = opts and opts.Plain or false -- just the fight: no health bars, odds, combo counts or call-outs
 	local C = Kit.C
 	self.Frame = Kit.make("Frame", { Name = "Bout", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, parent)
 	self.Labels = {}
@@ -473,10 +474,12 @@ function MenuFight.new(parent)
 		local fill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(px, 0), Size = UDim2.fromScale(1, 1), ZIndex = 7 }, bar)
 		local meter = Kit.make("Frame", { Name = "Meter", BackgroundColor3 = C.Cyan, BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(px, 1.35), Size = UDim2.fromScale(0, 0.35), Visible = false, ZIndex = 7 }, bar) -- hidden: the menu bout shows health only
 		local combo = Kit.text(self.Frame, { Name = "Combo" .. i, Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 9, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.2, 0.06), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+		bar.Visible = not self.Plain
 		self.Labels[i] = { Img = img, Shadow = sh, Bar = bar, Fill = fill, Drain = drain, Meter = meter, Combo = combo, Shown = 1, ComboAt = -9 }
 	end
 	self.Odds = { 50, 50 }
 	self.OddsText = Kit.text(self.Frame, { Name = "Odds", Text = "", TextColor3 = C.Paper, ZIndex = 7, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, -0.05), Size = UDim2.fromScale(0.42, 0.05), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	self.OddsText.Visible = not self.Plain
 	self.Sparks = {}
 	for i = 1, 4 do
 		local sp = Kit.make("Frame", { Name = "Spark" .. i, BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Rotation = 45, Visible = false, ZIndex = 8 }, self.Frame)
@@ -591,7 +594,7 @@ function MenuFight:Step(now)
 		self:Start()
 		return
 	end
-	self.Call.Visible = T - self.CallAt < 1.2 or self.Named
+	self.Call.Visible = not self.Plain and (T - self.CallAt < 1.2 or self.Named)
 	self.Flash.BackgroundTransparency = 1 - 0.6 * math.max(0, 1 - (T - self.FlashAt) / 0.25)
 	-- the biggest whole-number scale that keeps a fighter within its share of the scene's height
 	local pxScale = math.max(1, math.floor(self.Frame.AbsoluteSize.Y * H / Sheet.FrameH + 1e-6))
@@ -639,7 +642,7 @@ function MenuFight:Step(now)
 		L.Drain.Size = UDim2.fromScale(L.Shown, 1)
 		L.Fill.BackgroundColor3 = hp < 0.25 and Kit.C.Red or Kit.C.Gold
 		L.Meter.Size = UDim2.fromScale(f.Meter / CB.MeterMax, 0.35)
-		L.Combo.Visible = T - L.ComboAt < 0.9
+		L.Combo.Visible = not self.Plain and T - L.ComboAt < 0.9
 		L.Combo.Position = UDim2.fromScale(sx(f.X), sy(f.Y) - H - 0.05)
 	end
 	for _, s in ipairs(self.Sparks) do

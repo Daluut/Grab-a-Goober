@@ -417,21 +417,28 @@ function Kit.cap(target, px)
 	end
 end
 -- the screen changed height: every cap follows
+Kit.ViewHeight = 0
 function Kit.setViewHeight(h)
-	Kit.ViewScale = math.max(h, 200) / 1080
+	Kit.ViewHeight = h
+	-- never below 0.75: a small window or a phone still gets readable labels (a cap only stops text growing
+	-- past it; the box it sits in still bounds it)
+	Kit.ViewScale = math.max(h / 1080, 0.75)
 	for t in pairs(capped) do
 		if t.Parent then
 			sizeText(t)
 		end
 	end
 end
-pcall(function()
+-- the screen's height, read every frame (Kit.step): at start-up the camera can report a 1-pixel viewport,
+-- and Roblox may swap in a new camera later, so one early read is not enough
+local function watchView()
 	local cam = workspace.CurrentCamera
-	Kit.setViewHeight(cam.ViewportSize.Y)
-	cam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-		Kit.setViewHeight(cam.ViewportSize.Y)
-	end)
-end)
+	local h = cam and cam.ViewportSize.Y or 0
+	if h >= 100 and h ~= Kit.ViewHeight then
+		Kit.setViewHeight(h)
+	end
+end
+pcall(watchView)
 Kit.sizeText = sizeText
 function Kit.applyText(root)
 	for _, d in ipairs(root:GetDescendants()) do
@@ -485,6 +492,7 @@ function Kit.anim(duration, fn, done)
 end
 
 function Kit.step(now)
+	watchView()
 	for i = #running, 1, -1 do
 		local h = running[i]
 		if h.Dead then
