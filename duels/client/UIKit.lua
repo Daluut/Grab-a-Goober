@@ -64,16 +64,21 @@ end
 function Kit.header(box, o)
 	local h = o.Height or 0.065
 	local w = h / (o.Aspect or 1)
+	local x, y = o.X or 0.05, o.Y or 0.035
 	local col = o.Color or C.Gold
 	local parts = {}
-	parts.Icon = Kit.icon(box, o.Icon or "Star", col, { Name = "HeadIcon", Position = UDim2.fromScale(0.05, 0.035), Size = UDim2.fromScale(w, h) })
-	parts.Title = Kit.text(box, { Name = "Title", Text = o.Title, TextColor3 = col, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05 + w + 0.02, 0.035 + h * 0.08), Size = UDim2.fromScale(0.6, h * 0.84) })
-	local ry = 0.035 + h + 0.02
+	parts.Icon = Kit.icon(box, o.Icon or "Star", col, { Name = "HeadIcon", Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(w, h) })
+	parts.Title = Kit.text(box, { Name = o.Name or "Title", Text = o.Title, TextColor3 = col, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(x + w + 0.015, y + h * 0.08), Size = UDim2.fromScale(o.Width or 0.6, h * 0.84) })
+	local ry = y + h + 0.02
 	if o.Sub then
-		parts.Sub = Kit.text(box, { Name = "Note", Text = o.Sub, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, ry), Size = UDim2.fromScale(0.8, 0.028) })
+		parts.Sub = Kit.text(box, { Name = "Note", Text = o.Sub, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(x, ry), Size = UDim2.fromScale(0.8, 0.028) })
 		ry += 0.042
 	end
-	parts.Rule = Kit.make("Frame", { Name = "Rule", BackgroundColor3 = o.Rule or C.Red, Position = UDim2.fromScale(0.05, ry), Size = UDim2.fromScale(0.9, 0.005) }, box)
+	if o.NoRule then
+		parts.Bottom = ry
+		return parts
+	end
+	parts.Rule = Kit.make("Frame", { Name = "Rule", BackgroundColor3 = o.Rule or C.Red, Position = UDim2.fromScale(x, ry), Size = UDim2.fromScale(1 - 2 * x, 0.005) }, box)
 	Kit.make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.6, 0.3), NumberSequenceKeypoint.new(1, 1) }) }, parts.Rule)
 	parts.Bottom = ry + 0.005
 	return parts
@@ -328,6 +333,19 @@ Kit.Icons = {
 		"####++.....",
 		"#+##.......",
 		"##.........",
+	},
+	Map = {
+		"...........",
+		"........**.",
+		".......****",
+		"........**.",
+		"....#......",
+		"...#*#.....",
+		"..#####.#..",
+		".######+##.",
+		"#######+###",
+		"###########",
+		"+++++++++++",
 	},
 	Lock = {
 		"...#####...",

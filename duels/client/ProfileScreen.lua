@@ -108,7 +108,7 @@ end
 function ProfileScreen.Build(r, stage)
 	router = r
 	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.84, 0.86) })
-	Kit.text(box, { Name = "Head", Text = "PROFILE", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.03), Size = UDim2.fromScale(0.3, 0.07) })
+	Kit.header(box, { Title = "PROFILE", Name = "Head", Icon = "Profile", X = 0.04, Y = 0.03, Height = 0.06, Width = 0.35, NoRule = true, Aspect = (0.84 * 16) / (0.86 * 9) })
 	-- the card
 	local card = Kit.make("Frame", { Name = "Card", BackgroundColor3 = C.Coal, BackgroundTransparency = 0.2, Position = UDim2.fromScale(0.04, 0.12), Size = UDim2.fromScale(0.4, 0.74) }, box)
 	Kit.make("UIStroke", { Color = C.Gold, Thickness = 2 }, card)

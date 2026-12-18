@@ -13597,7 +13597,7 @@ end
 function MapSelect.Build(router, stage, net)
 	local self = { Cursor = 1, Intent = "cpuvs", Tiles = {}, Entries = {}, Locked = false }
 	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.86) })
-	Kit.text(box, { Name = "Title", Text = "CHOOSE A STAGE", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.03), Size = UDim2.fromScale(0.5, 0.065) })
+	Kit.header(box, { Title = "CHOOSE A STAGE", Icon = "Map", X = 0.03, Y = 0.03, Height = 0.06, Width = 0.5, NoRule = true, Aspect = (0.9 * 16) / (0.86 * 9) })
 	Kit.make("Frame", { Name = "Rule", BorderSizePixel = 0, BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.03, 0.11), Size = UDim2.fromScale(0.94, 0.006) }, box)
 	local grid = Kit.make("Frame", { Name = "Grid", BackgroundTransparency = 1, Position = UDim2.fromScale(0.03, 0.14), Size = UDim2.fromScale(0.5, 0.72) }, box)
 	local side = Kit.make("Frame", { Name = "Preview", BackgroundTransparency = 1, Position = UDim2.fromScale(0.56, 0.14), Size = UDim2.fromScale(0.41, 0.72) }, box)
@@ -14262,7 +14262,7 @@ Menu.PlayModes = {
 local function buildPlay()
 	local f, st = screen("Play", 0.4)
 	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.8) })
-	Kit.text(box, { Name = "Title", Text = "PLAY", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.04), Size = UDim2.fromScale(0.3, 0.08) })
+	Kit.header(box, { Title = "PLAY", Icon = "Fight", X = 0.04, Y = 0.04, Height = 0.07, Width = 0.4, Aspect = (0.78 * 16) / (0.8 * 9) })
 	local panels = {}
 	local function frameLast()
 		for id, p in pairs(panels) do
@@ -15662,7 +15662,7 @@ end
 function ProfileScreen.Build(r, stage)
 	router = r
 	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.84, 0.86) })
-	Kit.text(box, { Name = "Head", Text = "PROFILE", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.03), Size = UDim2.fromScale(0.3, 0.07) })
+	Kit.header(box, { Title = "PROFILE", Name = "Head", Icon = "Profile", X = 0.04, Y = 0.03, Height = 0.06, Width = 0.35, NoRule = true, Aspect = (0.84 * 16) / (0.86 * 9) })
 	-- the card
 	local card = Kit.make("Frame", { Name = "Card", BackgroundColor3 = C.Coal, BackgroundTransparency = 0.2, Position = UDim2.fromScale(0.04, 0.12), Size = UDim2.fromScale(0.4, 0.74) }, box)
 	Kit.make("UIStroke", { Color = C.Gold, Thickness = 2 }, card)
@@ -15926,7 +15926,7 @@ end
 function ProgressScreen.Build(r, stage, remote)
 	router, net = r, remote
 	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.86) })
-	Kit.text(box, { Name = "Title", Text = "PROGRESS", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.03), Size = UDim2.fromScale(0.3, 0.07) })
+	Kit.header(box, { Title = "PROGRESS", Icon = "Medal", X = 0.04, Y = 0.03, Height = 0.06, Width = 0.35, NoRule = true, Aspect = (0.78 * 16) / (0.86 * 9) })
 	-- level
 	ui.Level = Kit.text(box, { Name = "Level", Text = "LEVEL 1", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.11), Size = UDim2.fromScale(0.2, 0.05) })
 	ui.XpBar = bar(box, "XpBar", { Position = UDim2.fromScale(0.24, 0.12), Size = UDim2.fromScale(0.4, 0.03) })
@@ -17702,16 +17702,21 @@ end
 function Kit.header(box, o)
 	local h = o.Height or 0.065
 	local w = h / (o.Aspect or 1)
+	local x, y = o.X or 0.05, o.Y or 0.035
 	local col = o.Color or C.Gold
 	local parts = {}
-	parts.Icon = Kit.icon(box, o.Icon or "Star", col, { Name = "HeadIcon", Position = UDim2.fromScale(0.05, 0.035), Size = UDim2.fromScale(w, h) })
-	parts.Title = Kit.text(box, { Name = "Title", Text = o.Title, TextColor3 = col, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05 + w + 0.02, 0.035 + h * 0.08), Size = UDim2.fromScale(0.6, h * 0.84) })
-	local ry = 0.035 + h + 0.02
+	parts.Icon = Kit.icon(box, o.Icon or "Star", col, { Name = "HeadIcon", Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(w, h) })
+	parts.Title = Kit.text(box, { Name = o.Name or "Title", Text = o.Title, TextColor3 = col, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(x + w + 0.015, y + h * 0.08), Size = UDim2.fromScale(o.Width or 0.6, h * 0.84) })
+	local ry = y + h + 0.02
 	if o.Sub then
-		parts.Sub = Kit.text(box, { Name = "Note", Text = o.Sub, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, ry), Size = UDim2.fromScale(0.8, 0.028) })
+		parts.Sub = Kit.text(box, { Name = "Note", Text = o.Sub, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(x, ry), Size = UDim2.fromScale(0.8, 0.028) })
 		ry += 0.042
 	end
-	parts.Rule = Kit.make("Frame", { Name = "Rule", BackgroundColor3 = o.Rule or C.Red, Position = UDim2.fromScale(0.05, ry), Size = UDim2.fromScale(0.9, 0.005) }, box)
+	if o.NoRule then
+		parts.Bottom = ry
+		return parts
+	end
+	parts.Rule = Kit.make("Frame", { Name = "Rule", BackgroundColor3 = o.Rule or C.Red, Position = UDim2.fromScale(x, ry), Size = UDim2.fromScale(1 - 2 * x, 0.005) }, box)
 	Kit.make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.6, 0.3), NumberSequenceKeypoint.new(1, 1) }) }, parts.Rule)
 	parts.Bottom = ry + 0.005
 	return parts
@@ -17966,6 +17971,19 @@ Kit.Icons = {
 		"####++.....",
 		"#+##.......",
 		"##.........",
+	},
+	Map = {
+		"...........",
+		"........**.",
+		".......****",
+		"........**.",
+		"....#......",
+		"...#*#.....",
+		"..#####.#..",
+		".######+##.",
+		"#######+###",
+		"###########",
+		"+++++++++++",
 	},
 	Lock = {
 		"...#####...",

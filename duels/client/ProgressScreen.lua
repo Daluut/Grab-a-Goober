@@ -168,7 +168,7 @@ end
 function ProgressScreen.Build(r, stage, remote)
 	router, net = r, remote
 	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.86) })
-	Kit.text(box, { Name = "Title", Text = "PROGRESS", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.03), Size = UDim2.fromScale(0.3, 0.07) })
+	Kit.header(box, { Title = "PROGRESS", Icon = "Medal", X = 0.04, Y = 0.03, Height = 0.06, Width = 0.35, NoRule = true, Aspect = (0.78 * 16) / (0.86 * 9) })
 	-- level
 	ui.Level = Kit.text(box, { Name = "Level", Text = "LEVEL 1", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.11), Size = UDim2.fromScale(0.2, 0.05) })
 	ui.XpBar = bar(box, "XpBar", { Position = UDim2.fromScale(0.24, 0.12), Size = UDim2.fromScale(0.4, 0.03) })
