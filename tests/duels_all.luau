@@ -3595,7 +3595,7 @@ return {
 	Home = { "BRAKKA" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 139072693344357,
+		Atlas = 105215325522305,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },
@@ -3688,7 +3688,7 @@ return {
 	Home = { "HAYATE", "KAGE" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 111267528469669,
+		Atlas = 80820872054415,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },
@@ -3738,7 +3738,7 @@ return {
 	Home = { "VOLT", "NYX", "TINK" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 75735030464540,
+		Atlas = 131772145281478,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },
@@ -3790,7 +3790,7 @@ return {
 	Home = { "ODO", "LIN" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 75802180340705,
+		Atlas = 127212752081630,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },
@@ -3841,7 +3841,7 @@ return {
 	Home = {  }, -- arcade: these fighters' home stage
 	Rulesets = { Training = true },
 	Art = {
-		Atlas = 110531017652346,
+		Atlas = 112407631892140,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },
@@ -3886,7 +3886,7 @@ return {
 	Home = { "AUREL", "SEIRYU", "PIP" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 98240996543953,
+		Atlas = 124064628613446,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },
@@ -3935,7 +3935,7 @@ return {
 	Home = { "GANTO", "GRIMHOLD" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 111705874285843,
+		Atlas = 115412114216085,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },
@@ -3986,7 +3986,7 @@ return {
 	Home = { "VESPER", "MARLO" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 139684677934869,
+		Atlas = 130551239968170,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },

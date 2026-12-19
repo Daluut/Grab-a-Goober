@@ -7,7 +7,7 @@ return {
 	Home = { "VOLT", "NYX", "TINK" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 75735030464540,
+		Atlas = 131772145281478,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },

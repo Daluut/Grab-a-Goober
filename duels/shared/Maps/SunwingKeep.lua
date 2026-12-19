@@ -7,7 +7,7 @@ return {
 	Home = { "AUREL", "SEIRYU", "PIP" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 98240996543953,
+		Atlas = 124064628613446,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },

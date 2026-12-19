@@ -7,7 +7,7 @@ return {
 	Home = { "VESPER", "MARLO" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 139684677934869,
+		Atlas = 130551239968170,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },

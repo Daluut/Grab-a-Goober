@@ -8,7 +8,7 @@ return {
 	Home = {  }, -- arcade: these fighters' home stage
 	Rulesets = { Training = true },
 	Art = {
-		Atlas = 110531017652346,
+		Atlas = 112407631892140,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },

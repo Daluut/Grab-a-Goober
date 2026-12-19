@@ -7,7 +7,7 @@ return {
 	Home = { "BRAKKA" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 139072693344357,
+		Atlas = 105215325522305,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },
