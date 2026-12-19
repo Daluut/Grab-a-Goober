@@ -182,18 +182,6 @@ scene("stagecard", function()
 	E.__STEP(DuelConfig.Rounds.VersusTime + 0.45)
 	shot("49_stage_card")
 end)
-scene("intro", function()
-	go("Main")
-	local Intro = env.require(cfolder.IntroScene)
-	Intro.Replay(p1.PlayerGui)
-	local t0 = Intro.T0
-	for _, s in ipairs({ { 1.9, "50_intro_lines" }, { 2.6, "51_intro_hero" }, { 3.4, "52_intro_hero" }, { 5.6, "53_intro_logo" }, { 6.6, "54_intro_press" } }) do
-		Intro.Step(t0 + s[1])
-		shot(s[2])
-	end
-	Intro.Skip()
-	Intro.Step(t0 + 30)
-end)
 scene("tablet", function()
 	E.__VIEWPORT(1024, 768)
 	E.__STEP(0.1)
@@ -351,4 +339,45 @@ scene("party", function()
 	Net.OnServerEvent:Fire(friend, "PartyLeave")
 	Net.OnServerEvent:Fire(p1, "PartyLeave")
 	E.__STEP(0.3)
+end)
+
+scene("play screen", function()
+	go("Main")
+	E.__STEP(1)
+	go("Play")
+	E.__STEP(1.2)
+	shot("83_play_arcade")
+	local ps = MenuS.Screens.Play
+	ps:SetCursor(3)
+	E.__STEP(0.6)
+	shot("83_play_knockout")
+	ps:SetCursor(4)
+	E.__STEP(0.6)
+	shot("83_play_online")
+	-- load-in frames
+	go("Main")
+	E.__STEP(1)
+	go("Play")
+	for i = 1, 24 do
+		E.__STEP(1 / 15)
+		shot(string.format("92_playvid_%03d", i))
+	end
+end)
+
+scene("boot wipe", function()
+	go("Main")
+	E.__STEP(2)
+	local Boot = env.require(cfolder.BootTransition)
+	Boot.Reset()
+	Boot.Play(p1.PlayerGui, function()
+		MenuS.Screens.Main:OnShow()
+	end)
+	local t0 = Boot.T0
+	for i = 1, 36 do
+		local now = t0 + i / 15
+		E.__STEP(1 / 15)
+		Boot.Step(now)
+		shot(string.format("93_bootvid_%03d", i))
+	end
+	Boot.Skip()
 end)

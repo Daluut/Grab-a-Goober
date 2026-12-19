@@ -32,7 +32,7 @@ local SettingsScreen = require(script.Parent:WaitForChild("SettingsScreen"))
 local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
-local IntroScene = require(script.Parent:WaitForChild("IntroScene"))
+local BootTransition = require(script.Parent:WaitForChild("BootTransition"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
 local TrainingPanel = require(script.Parent:WaitForChild("TrainingPanel"))
 local DuelMusic = require(script.Parent:WaitForChild("DuelMusic"))
@@ -44,6 +44,7 @@ local EndingScreen = require(script.Parent:WaitForChild("EndingScreen"))
 local OnlineWait = require(script.Parent:WaitForChild("OnlineWait"))
 local BoardScreen = require(script.Parent:WaitForChild("BoardScreen"))
 local PartyScreen = require(script.Parent:WaitForChild("PartyScreen"))
+local PlayScreen = require(script.Parent:WaitForChild("PlayScreen"))
 
 local Input = require(script.Parent:WaitForChild("Input"))
 
@@ -122,109 +123,12 @@ local function buildSettings()
 	return f, SettingsScreen.Build(Menu, st, net)
 end
 
--- PLAY: large mode panels (two rows of three). Each says what it is in one line; the CPU level toggle under
--- them is used by VS CPU and KNOCKOUT. The last mode you chose is framed in gold when you come back.
+-- PLAY: PlayScreen.lua (a feature panel for the mode under the cursor, the modes as slanted tiles, CPU LEVEL)
 Menu.Rules = "Duel" -- the ruleset VS CPU plays: "Duel" or "Knockout" (MapSelect sends it)
-Menu.PlayModes = {
-	{ Id = "Arcade", Label = "ARCADE", Icon = "Trophy", Color = "Gold", Ink = true, Text = DuelConfig.Arcade.Stages .. " RIVALS IN A ROW" },
-	{ Id = "Cpu", Label = "VS CPU", Icon = "Fight", Color = "Red", Text = "BEST OF 3 VS A CPU" },
-	{ Id = "Knockout", Label = "KNOCKOUT", Icon = "Rise", Color = "Plum", Text = DuelConfig.Knockout.Lives .. " LIVES: KNOCK THEM OFF" },
-	{ Id = "Online", Label = "ONLINE DUEL", Icon = "Select", Color = "Navy", Text = "FIGHT A REAL PLAYER" },
-	{ Id = "Party", Label = "PARTY", Icon = "Fight", Color = "Red", Text = "FRIENDS: 1V1 OR 2V2" },
-	{ Id = "Train", Label = "TRAINING", Icon = "Train", Color = "Coal", Text = "PRACTISE YOUR COMBOS" },
-	{ Id = "Tutorial", Label = "TUTORIAL", Icon = "Tutorial", Color = "Coal", Text = "LEARN EVERY MOVE" },
-}
+Menu.PlayModes = PlayScreen.Modes
 local function buildPlay()
 	local f, st = screen("Play", 0.4)
-	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.8) })
-	Kit.header(box, { Title = "PLAY", Icon = "Fight", X = 0.04, Y = 0.04, Height = 0.07, Width = 0.4, Aspect = (0.78 * 16) / (0.8 * 9) })
-	local panels = {}
-	local function frameLast()
-		for id, p in pairs(panels) do
-			local on = id == Menu.LastMode
-			p.Stroke.Color = on and C.Gold or C.Ink
-			p.Stroke.Thickness = on and 4 or 3
-		end
-	end
-	local COLS = 4
-	local cw, gap = 0.215, 0.025
-	for i, mode in ipairs(Menu.PlayModes) do
-		local c, r = (i - 1) % COLS, math.floor((i - 1) / COLS)
-		local inRow = math.min(COLS, #Menu.PlayModes - r * COLS) -- a short last row sits in the middle
-		local x0 = 0.5 - (inRow * cw + (inRow - 1) * gap) / 2
-		local col = C[mode.Color] or C.Coal
-		local b = Kit.make("TextButton", { Name = "Btn_" .. mode.Label:gsub("%W", ""), Text = "", AutoButtonColor = false, BackgroundColor3 = col:Lerp(C.Ink, 0.55), Position = UDim2.fromScale(x0 + c * (cw + gap), 0.16 + r * 0.33), Size = UDim2.fromScale(cw, 0.3) }, box)
-		local stroke = Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
-		local scale = Kit.make("UIScale", { Scale = 1 }, b)
-		local band = Kit.make("Frame", { Name = "Band", BackgroundColor3 = col, BorderSizePixel = 0, ClipsDescendants = true, Size = UDim2.fromScale(1, 0.56) }, b)
-		Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 160, 180)) }, band)
-		-- slanted light stripes across the band, and the mode's big icon
-		for k = 0, 2 do
-			Kit.make("Frame", { Name = "Stripe", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.88, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.55 + k * 0.14, 0.5), Size = UDim2.fromScale(0.05, 1.6), Rotation = 20 }, band)
-		end
-		Kit.icon(band, mode.Icon, mode.Ink and C.Ink or C.Paper, { Name = "Art", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.4, 0.7) })
-		local label = Kit.text(b, { Name = "Label", Text = mode.Label, TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.6), Size = UDim2.fromScale(0.88, 0.15) })
-		Kit.text(b, { Name = "Desc", Text = mode.Text, TextColor3 = C.Paper, TextTransparency = 0.3, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.8), Size = UDim2.fromScale(0.88, 0.1) })
-		panels[mode.Id] = { B = b, Stroke = stroke }
-		b.MouseEnter:Connect(function()
-			UISound.Play("Hover")
-			label.TextColor3 = C.Gold
-			Kit.anim(0.1, function(t)
-				scale.Scale = 1 + 0.04 * t
-			end)
-		end)
-		b.MouseLeave:Connect(function()
-			label.TextColor3 = C.Paper
-			scale.Scale = 1
-		end)
-		b.Activated:Connect(function()
-			UISound.Play("Confirm")
-			Menu.LastMode = mode.Id
-			frameLast()
-			if mode.Id == "Arcade" then
-				Menu.Go("Select", "arcade")
-			elseif mode.Id == "Cpu" or mode.Id == "Knockout" then
-				Menu.Rules = mode.Id == "Knockout" and "Knockout" or "Duel"
-				Menu.Go("Select", "cpu")
-			elseif mode.Id == "Online" then
-				Menu.Go("Select", "fight")
-			elseif mode.Id == "Party" then
-				Menu.Go("Party")
-			elseif mode.Id == "Train" then
-				Menu.Go("Select", "train")
-			else
-				Menu.StartTutorial()
-			end
-		end)
-	end
-	local lvl = plainButton(box, "CPU LEVEL: NORMAL", UDim2.fromScale(0.35, 0.9), UDim2.fromScale(0.34, 0.075), C.Navy)
-	lvl.Name = "Btn_LEVEL"
-	local back = plainButton(box, "BACK", UDim2.fromScale(0.75, 0.9), UDim2.fromScale(0.2, 0.075))
-	local function show()
-		lvl.Label.Text = "CPU LEVEL: " .. string.upper(Menu.CpuLevel)
-	end
-	show()
-	lvl.Activated:Connect(function()
-		local order = DuelConfig.Ai.Order
-		Menu.CpuLevel = order[(table.find(order, Menu.CpuLevel) or 1) % #order + 1]
-		UISound.Play("Select")
-		show()
-	end)
-	back.Activated:Connect(function()
-		UISound.Play("Back")
-		Menu.Go("Main")
-	end)
-	return f, {
-		OnShow = function()
-			show()
-			frameLast()
-		end,
-		OnKey = function(_, k)
-			if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
-				Menu.Go("Main")
-			end
-		end,
-	}
+	return f, PlayScreen.Build(Menu, st)
 end
 
 local function buildCredits()
@@ -673,8 +577,8 @@ function Menu.Init(remote)
 	dataCheck()
 	net:FireServer("GetProfile")
 	UIS.InputBegan:Connect(function(io, processed)
-		if IntroScene.Playing then -- any key, click or tap skips the intro
-			IntroScene.Skip()
+		if BootTransition.Playing then -- any key, click or tap skips the 8-bit wipe
+			BootTransition.Skip()
 			return
 		end
 		if processed then
@@ -715,7 +619,13 @@ function Menu.Init(remote)
 		Menu.Letterbox(sc and sc.Frame)
 	end)
 	Menu.Go("Main")
-	IntroScene.Play(pg)
+	-- the 8-bit wipe into the menu; the menu's entrance (the logo slam) starts again as the wipe begins
+	BootTransition.Play(pg, function()
+		local m = Menu.Screens.Main
+		if Menu.Current == "Main" and m and m.OnShow then
+			m:OnShow()
+		end
+	end)
 end
 
 return Menu

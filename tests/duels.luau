@@ -291,7 +291,9 @@ do
 		end
 	end
 end
--- the platform's feet row lands on y = 0 on screen: project it through the camera
+-- the platform's feet row lands on y = 0 on screen: project it through the camera (once the menu's entrance,
+-- with its moment of logo-slam shake, is over)
+E.__STEP(1)
 local CameraRig = env.require(cfolder.CameraRig)
 local v = CameraRig.View()
 local plat = view.Platform
@@ -490,27 +492,33 @@ local gui = p1.PlayerGui:FindFirstChild("DuelMenu")
 local hud = p1.PlayerGui:FindFirstChild("DuelHud")
 check(gui ~= nil and hud ~= nil, "menu and hud guis built")
 check(hud.IgnoreGuiInset == false, "in-game HUD stays below Roblox's top bar")
-do -- the intro: plays once on boot, a key skips it, and the menu is left alone underneath
-	local Intro = env.require(cfolder.IntroScene)
-	local ig = p1.PlayerGui:FindFirstChild("DuelIntro")
-	check(ig ~= nil and ig.DisplayOrder > gui.DisplayOrder, "intro plays over the menu on boot")
-	check(ig and ig.Stage:FindFirstChild("Hero1") and ig.Stage:FindFirstChild("Hero3") and ig.Stage:FindFirstChild("Logo"), "intro: three fighter panels and the logo")
-	Intro.Skip() -- (the input checks above already pressed a key: that skipped it)
-	Intro.Step(E.os.clock() + 1)
-	check(not Intro.Playing and p1.PlayerGui:FindFirstChild("DuelIntro") == nil, "intro: a key skips it, it fades and is gone")
-	check(Intro.Play(p1.PlayerGui) == false, "intro: plays once per session")
-	check(Intro.Replay(p1.PlayerGui) == true, "intro: can be watched again")
-	ig = p1.PlayerGui:FindFirstChild("DuelIntro")
-	local t0 = Intro.T0
-	Intro.Step(t0 + 1.2)
-	check(ig.Stage.Line1.Text ~= "" and ig.Stage.Lantern.Visible, "intro: the lantern lights and the first line types")
-	Intro.Step(t0 + 2.6)
-	check(Intro.Phase == "heroes" and ig.Stage.Hero1.Visible and not ig.Stage.Logo.Visible, "intro: a fighter flashes past")
-	Intro.Step(t0 + 6)
-	check(Intro.Phase == "logo" and ig.Stage.Logo.Visible and not ig.Stage.Hero3.Visible, "intro: the logo slams in")
-	Intro.Step(t0 + DuelConfig.Intro.Length + 0.1)
-	Intro.Step(t0 + DuelConfig.Intro.Length + 0.5)
-	check(not Intro.Playing and p1.PlayerGui:FindFirstChild("DuelIntro") == nil, "intro: ends by itself")
+do -- the 8-bit wipe into the menu on boot (it replaced the opening cutscene): blocks break away, then it is gone
+	local Boot = env.require(cfolder.BootTransition)
+	check(cfolder:FindFirstChild("IntroScene") == nil and DuelConfig.Intro == nil, "boot: no opening cutscene any more")
+	Boot.Skip() -- (the input checks above may already have pressed a key: that skips it)
+	check(not Boot.Playing and p1.PlayerGui:FindFirstChild("DuelBoot") == nil, "boot: a key skips the wipe, and it is gone")
+	check(Boot.T0 ~= nil and Boot.Play(p1.PlayerGui) == false, "boot: the wipe ran on join, once per session")
+	Boot.Reset()
+	local revealed = 0
+	check(Boot.Play(p1.PlayerGui, function()
+		revealed += 1
+	end) == true, "boot: the wipe can start")
+	local bg = p1.PlayerGui:FindFirstChild("DuelBoot")
+	local t0 = Boot.T0
+	local n = 0
+	for _, c in ipairs(bg:GetChildren()) do
+		n += c:IsA("Frame") and 1 or 0
+	end
+	check(bg.DisplayOrder > gui.DisplayOrder and n == Boot.Cols * Boot.Rows and revealed == 0, "boot: a grid of dark pixel blocks over the menu")
+	Boot.Step(t0 + 0.5)
+	local gone, edge = 0, 0
+	for _, c in ipairs(bg:GetChildren()) do
+		gone += c.Visible and 0 or 1
+		edge += (c.Visible and c.BackgroundColor3 == DuelConfig.Ui.Gold) and 1 or 0
+	end
+	check(revealed == 1 and gone > 0 and gone < n and edge > 0 and bg.B1_1.Visible == false and bg["B" .. Boot.Cols .. "_" .. Boot.Rows].Visible, "boot: the blocks break away from the top left with a gold edge, and the menu's entrance starts")
+	Boot.Step(t0 + 3)
+	check(not Boot.Playing and p1.PlayerGui:FindFirstChild("DuelBoot") == nil and revealed == 1, "boot: the wipe ends by itself")
 end
 local topBar = hud:FindFirstChild("Top")
 check(topBar and topBar:FindFirstChild("Btn_PAUSE") and topBar:FindFirstChild("Portrait1") and topBar:FindFirstChild("Portrait2") and topBar:FindFirstChild("Clock"), "fight HUD: two portraits, the clock and a pause button")
@@ -648,12 +656,8 @@ local bout = Menu.Screens.Main.Bout
 check(ms.Showcase.Bout:FindFirstChild("Rival") ~= nil and bout.A ~= bout.B, "home screen bout: two different fighters")
 check(not ms.Showcase:FindFirstChild("Plate") and not ms.Showcase:FindFirstChild("Live") and not ms.Showcase:FindFirstChild("BoutTag") and ms.Showcase.BackgroundTransparency == 1, "menu bout: no card, no LIVE tag, no name plate")
 check(not ms.Showcase.Bout.Odds.Visible and not ms.Showcase.Bout.Hp1.Visible and not ms.Showcase.Bout.Hp2.Visible and ms.Showcase.Bout:FindFirstChild("HpPlate1") == nil, "menu bout: just the fight, no health bars or odds")
-check(ms.HeroStage.HeroHit.Position.X.Scale > 0.75 and ms.Showcase.Position.X.Scale < 0.6, "main menu: your fighter stands on the right, the bout plays behind in the middle")
-do -- YOUR MAIN on the platform, the news banner, the profile card, MENU MOTION STILL
-	local hs = ms.HeroStage
-	check(hs:FindFirstChild("Hero") and hs:FindFirstChild("Beam7") and hs:FindFirstChild("Disc3") and hs.NamePlate.FighterName.Text == DuelConfig.Roster[Menu.Chosen].Name, "your main stands on a platform under a beam, named on a plate")
-	click(hs.HeroHit)
-	check(mm.Hero.Anim == "victory" or mm.Hero.Anim == "attack", "clicking your fighter plays a taunt")
+check(ms:FindFirstChild("HeroStage") == nil and ms.Showcase.Position.X.Scale > 0.6, "main menu: no big fighter in the middle; the bout plays on the right")
+do -- the news banner, the profile card, MENU MOTION STILL
 	local before = ms.News.Plate.Line.Text
 	mm.NewsAt = (mm.NewsAt or 0) - 9
 	E.__STEP(0.1)
@@ -1095,13 +1099,13 @@ do -- back to the menu from a VS CPU match: both bodies go (the CPU too), nothin
 end
 click(ms.Nav.Opt_Play)
 settle()
-check(gui:FindFirstChild("Play").Stage.Box:FindFirstChild("Btn_ARCADE") ~= nil, "PLAY offers ARCADE")
-check(Menu.Current == "Play" and gui:FindFirstChild("Play").Stage.Box:FindFirstChild("Btn_VSCPU") and gui:FindFirstChild("Play").Stage.Box:FindFirstChild("Btn_ONLINEDUEL"), "PLAY offers VS CPU and ONLINE DUEL")
+check(gui:FindFirstChild("Play").Stage.Box.Grid:FindFirstChild("Btn_ARCADE") ~= nil, "PLAY offers ARCADE")
+check(Menu.Current == "Play" and gui:FindFirstChild("Play").Stage.Box.Grid:FindFirstChild("Btn_VSCPU") and gui:FindFirstChild("Play").Stage.Box.Grid:FindFirstChild("Btn_ONLINEDUEL"), "PLAY offers VS CPU and ONLINE DUEL")
 click(gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL)
 check(Menu.CpuLevel == "Hard" and gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL.Label.Text == "CPU LEVEL: HARD", "CPU level cycles")
 click(gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL)
 do
-	local pb = gui:FindFirstChild("Play").Stage.Box
+	local pb = gui:FindFirstChild("Play").Stage.Box.Grid
 	local n = 0
 	for _, m in ipairs(Menu.PlayModes) do
 		local b = pb:FindFirstChild("Btn_" .. m.Label:gsub("%W", ""))
@@ -1115,14 +1119,34 @@ do
 	check(Menu.Current == "Select" and sel.Intent == "cpu" and Menu.Rules == "Knockout" and sel.Mode.Text:find("KNOCKOUT", 1, true), "KNOCKOUT picks fighters for a Knockout VS CPU")
 	Menu.Go("Play")
 	settle()
-	check(pb.Btn_KNOCKOUT.UIStroke.Color == DuelConfig.Ui.Gold, "the last mode you chose is framed")
+	check(pb.Btn_KNOCKOUT.Last.Visible and not pb.Btn_VSCPU.Last.Visible, "the last mode you chose wears LAST PLAYED")
+	do -- the redesigned PLAY: the cursor starts on the last mode, the feature panel follows it, arrows move it
+		local ps = Menu.Screens.Play
+		local box = gui:FindFirstChild("Play").Stage.Box
+		check(Menu.PlayModes[ps.Cursor].Id == "Knockout" and box.Feature.Banner.ModeName.Text == "KNOCKOUT", "PLAY opens on the mode you played last")
+		check(pb.Btn_KNOCKOUT.EdgeTop.Visible and pb.Btn_KNOCKOUT.Veil.BackgroundTransparency == 1 and pb.Btn_ARCADE.Veil.BackgroundTransparency > 0.3, "the cursor tile has a white edge, the others dim")
+		check(pb.Btn_KNOCKOUT.Position.Y.Offset == -4, "the cursor tile rises 4 px")
+		check(box.Feature.Info1.Text ~= "" and box.Feature.Tags.Chip1.T.Text == "SOLO" and box.Feature.ArtBox.Art_Knockout.Visible, "the feature panel shows the mode's lines, tags and icon")
+		check(box.Btn_LEVEL.Label.TextTransparency == 0, "CPU LEVEL is lit for a mode that uses it")
+		ps:OnKey(E.Enum.KeyCode.Up)
+		check(Menu.PlayModes[ps.Cursor].Row == 1, "up moves to the top row")
+		ps:OnKey(E.Enum.KeyCode.Left)
+		ps:OnKey(E.Enum.KeyCode.Right)
+		ps:SetCursor(4)
+		check(box.Feature.Banner.ModeName.Text == "ONLINE DUEL" and box.Btn_LEVEL.Label.TextTransparency > 0.3, "ONLINE DUEL does not use the CPU level: it is dimmed")
+		ps:OnKey(E.Enum.KeyCode.Down)
+		check(Menu.PlayModes[ps.Cursor].Row == 3, "down moves to the bottom row")
+		ps:OnKey(E.Enum.KeyCode.Right)
+		ps:SetCursor(3)
+		check(box:FindFirstChild("Hint") and box.Hint.Cap1.K.Text == "ARROWS" and box.Btn_BACK.KeyCap.K.Text == "ESC", "PLAY: keycap hints and a BACK button")
+	end
 	click(pb.Btn_VSCPU)
 	settle()
 	check(Menu.Rules == "Duel", "VS CPU is a Duel")
 	Menu.Go("Play")
 	settle()
 end
-click(gui:FindFirstChild("Play").Stage.Box.Btn_ONLINEDUEL)
+click(gui:FindFirstChild("Play").Stage.Box.Grid.Btn_ONLINEDUEL)
 settle()
 check(Menu.Current == "Select" and sel.Intent == "fight", "ONLINE DUEL goes through character select")
 sel:OnKey(E.Enum.KeyCode.Return)
@@ -4063,7 +4087,7 @@ do -- PARTY on screen: PLAY > PARTY, create, a friend joins, 2V2 with a CPU seat
 	E.__STEP(0.5)
 	Menu.Go("Play")
 	settle()
-	click(gui:FindFirstChild("Play").Stage.Box.Btn_PARTY)
+	click(gui:FindFirstChild("Play").Stage.Box.Grid.Btn_PARTY)
 	settle()
 	local pb = gui:FindFirstChild("Party").Stage.Box
 	check(Menu.Current == "Party" and pb.Out.Visible and not pb.In.Visible, "PARTY: not in one yet, CREATE or JOIN WITH A CODE")

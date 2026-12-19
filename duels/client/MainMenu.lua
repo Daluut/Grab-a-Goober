@@ -10,10 +10,8 @@
 	               SHOP mid-sized; TUTORIAL, PROGRESS, PROFILE, SETTINGS and CREDITS small. The pointed-at
 	               option slides 12 px right, a wipe in your fighter's colour fills it, its icon bounces, a
 	               blip plays. On load the options slide in 40 ms apart.
-	  centre-right YOUR MAIN fighter, big, on a glowing platform under a light beam with an aura in their
-	               colour, their name and title on a slanted plate; click them for a taunt. Under them a slanted
+	  right        a live exhibition bout (MenuFight): two random fighters, no health bars. Under it a slanted
 	               NEWS / DAILY MISSIONS banner slides in with the next line every 8 s.
-	  behind       a live exhibition bout (MenuFight) at 70% size, with health bars on dark plates
 	  top right    the profile card: portrait, name, your main, level badge with XP bar, coins and wins
 	  bottom       key hints as pixel keycaps
 	MENU MOTION STILL (Kit.StillMenus) draws all of it settled, with nothing moving.
@@ -106,55 +104,13 @@ function MainMenu.Build(router, stage)
 	self.Embers = Kit.aura(embers, C.Gold, 22)
 	self.Embers:SetPixel(3) -- motes a few pixels across, not blocks
 
-	-- THE BOUT, in the background between the menu and your fighter: two random fighters really fighting
-	-- (MenuFight), smaller and further back, no health bars. A new random pair every bout.
-	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.79), Size = UDim2.fromScale(0.3, 0.322) }, stage)
+	-- THE BOUT, on the right: two random fighters really fighting (MenuFight), no health bars. A new random
+	-- pair every bout.
+	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.72, 0.82), Size = UDim2.fromScale(0.38, 0.33) }, stage)
 	self.Bout = MenuFight.new(show, { Plain = true })
 
-	-- YOUR MAIN: big on the right, under the profile card, on a glowing platform under a light beam, with an aura
-	local HERO_X, HERO_FEET = 0.81, 0.85
-	local hero = Kit.make("Frame", { Name = "HeroStage", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, stage)
-	self.Beam = {}
-	for k = 0, 7 do
-		local w = 0.05 + k * 0.022
-		local strip = Kit.make("Frame", { Name = "Beam" .. k, BackgroundColor3 = C.Cyan, BackgroundTransparency = 0.93 - k * 0.02, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(HERO_X, 0.02 + k * 0.104), Size = UDim2.fromScale(w, 0.105) }, hero)
-		Kit.make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.1), NumberSequenceKeypoint.new(0.7, 0.1), NumberSequenceKeypoint.new(1, 1) }) }, strip)
-		table.insert(self.Beam, strip)
-	end
-	self.Glow = {}
-	for r = 0, 2 do
-		local g = Kit.make("Frame", { Name = "Glow" .. r, BackgroundColor3 = C.Cyan, BackgroundTransparency = 0.78 - r * 0.08, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(HERO_X, HERO_FEET + 0.012), Size = UDim2.fromScale(0.25 - r * 0.04, 0.05 - r * 0.012) }, hero)
-		table.insert(self.Glow, g)
-	end
-	local DISC = { { 0.12, 0.008 }, { 0.16, 0.008 }, { 0.18, 0.01 }, { 0.17, 0.008 }, { 0.13, 0.007 } }
-	local dy = HERO_FEET - 0.01
-	for i, d in ipairs(DISC) do
-		Kit.make("Frame", { Name = "Disc" .. i, BackgroundColor3 = i <= 3 and Color3.fromRGB(58, 54, 76) or C.Ink, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(HERO_X, dy), Size = UDim2.fromScale(d[1], d[2] + 0.001) }, hero)
-		dy += d[2]
-	end
-	self.Rim = Kit.make("Frame", { Name = "Rim", BackgroundColor3 = C.Cyan, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(HERO_X, HERO_FEET + 0.016), Size = UDim2.fromScale(0.18, 0.004) }, hero)
-	local auraBox = Kit.make("Frame", { Name = "Aura", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(HERO_X, HERO_FEET), Size = UDim2.fromScale(0.18, 0.55) }, hero)
-	self.Aura = Kit.aura(auraBox, C.Cyan, 20)
-	self.Aura:SetPixel(4)
-	self.Hero = FighterArt.Sprite(hero, router.Chosen or 1, { Name = "Hero", Position = UDim2.fromScale(HERO_X, HERO_FEET), Size = UDim2.fromScale(0.4, 0.6) }, nil, false)
-	self.Hero.NoSettle = true
-	-- clicking your fighter: a taunt (their pose or an attack, in turn)
-	local hit = Kit.make("TextButton", { Name = "HeroHit", Text = "", BackgroundTransparency = 1, AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(HERO_X, HERO_FEET), Size = UDim2.fromScale(0.13, 0.5) }, hero)
-	hit.Activated:Connect(function()
-		if router.Current == "Main" then
-			self:Taunt()
-		end
-	end)
-	self.HeroHit = hit
-	-- the name and title on a slanted plate
-	local plate = Kit.slant(hero, { Name = "NamePlate", BackgroundColor3 = C.Cyan, Position = UDim2.fromScale(0.655, 0.7), Size = UDim2.fromScale(0.135, 0.075) }, 0.35, 4)
-	self.HeroName = Kit.text(plate, { Name = "FighterName", Text = "", TextColor3 = C.Ink, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.1), Size = UDim2.fromScale(0.9, 0.5) })
-	self.HeroTitle = Kit.text(plate, { Name = "FighterTitle", Text = "", TextColor3 = C.Ink, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.62), Size = UDim2.fromScale(0.9, 0.28) })
-	self.NamePlate = plate
-	self.HeroBox = hero
-
 	-- NEWS / DAILY MISSIONS: a slanted banner under the fighter; the next line slides in every 8 s
-	local news = Kit.make("Frame", { Name = "News", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.6, 0.885), Size = UDim2.fromScale(0.38, 0.06) }, stage)
+	local news = Kit.make("Frame", { Name = "News", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.49, 0.885), Size = UDim2.fromScale(0.4, 0.06) }, stage)
 	local newsPlate = Kit.slant(news, { Name = "Plate", BackgroundColor3 = C.Coal, BackgroundTransparency = 0.1, Position = UDim2.fromScale(0.03, 0.08), Size = UDim2.fromScale(0.94, 0.84) }, 0.35, 4)
 	local tag = Kit.slant(newsPlate, { Name = "Tag", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.24, 1) }, 0.35, 4)
 	self.NewsTag = Kit.text(tag, { Name = "Kind", Text = "NEWS", TextColor3 = C.Gold, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
@@ -281,38 +237,12 @@ function MainMenu.Build(router, stage)
 		end
 		local accent = f.Accent or C.Cyan
 		FighterArt.Set(self.Face, n)
-		if self.HeroN ~= n then
-			self.HeroN = n
-			FighterArt.Set(self.Hero, n)
-			FighterArt.PlayHold(self.Hero, "victory", 0.6)
-		end
 		self.CardMain.Text = "MAIN  " .. f.Name
 		self.CardMain.TextColor3 = accent
 		self.CardEdge.BackgroundColor3 = accent
-		self.HeroName.Text = f.Name
-		self.HeroTitle.Text = (f.Title or ""):upper()
-		Kit.slantColor(self.NamePlate, accent)
-		self.Aura:SetColor(accent)
-		for _, o in ipairs(self.Beam) do
-			o.BackgroundColor3 = accent
-		end
-		for _, o in ipairs(self.Glow) do
-			o.BackgroundColor3 = accent
-		end
-		self.Rim.BackgroundColor3 = accent
 		self.Accent = accent
 		for _, it in ipairs(self.Items) do
 			it.Bar.BackgroundColor3 = it.Opt.Size == 1 and C.Gold or accent
-		end
-	end
-
-	function self:Taunt()
-		self.TauntN = (self.TauntN or 0) + 1
-		UISound.Play("Select")
-		if self.TauntN % 2 == 1 then
-			FighterArt.PlayHold(self.Hero, "victory", 0.6)
-		else
-			FighterArt.Play(self.Hero, "attack")
 		end
 	end
 
@@ -489,13 +419,9 @@ function MainMenu.Build(router, stage)
 			local rt = ease((e - 0.3 - (i - 1) * 0.04) / 0.28)
 			it.Row.Position = UDim2.fromScale(-0.4 * (1 - rt), it.Y)
 		end
-		-- your fighter rises onto the platform; the card drops in; the bout fades up
-		local ht = ease((e - 0.45) / 0.4)
-		FighterArt.MoveTo(self.Hero, UDim2.fromScale(L.HeroX, L.HeroFeet + 0.08 * (1 - ht)))
-		self.Hero.Label.ImageTransparency = 1 - ht
+		-- the card drops in
 		local ct = ease((e - 0.55) / 0.35)
 		self.Card.Position = UDim2.fromScale(0.975, 0.03 - 0.2 * (1 - ct))
-		self.NamePlate.Position = UDim2.fromScale(L.PlateX - 0.2 * (1 - ease((e - 0.7) / 0.3)), L.PlateY)
 		-- the news banner: in at 1 s, then the next line every 8 s (it slides out and the next slides in)
 		if e >= 1 and not self.NewsAt then
 			self.NewsAt = now
@@ -525,7 +451,6 @@ function MainMenu.Build(router, stage)
 		end
 		Logo.Step(self.Logo, now) -- the gold shine sweeps every 5 s
 		self.Embers:Step(now)
-		self.Aura:Step(now)
 		-- PLAY's glow pulses (in steps)
 		local play = self.Items[1]
 		if play and play.Glow then
@@ -547,10 +472,6 @@ function MainMenu.Build(router, stage)
 			local px = (p.X + k * 0.3 + math.sin(now * 0.9 + p.Sw) * 0.02) % 1
 			p.F.Position = UDim2.fromScale(math.floor(px * 320) / 320, math.floor((k * 1.1 - 0.05) * 180) / 180)
 		end
-		local glow = (math.floor(now * 2) % 2) * 0.05
-		for r, g in ipairs(self.Glow) do
-			g.BackgroundTransparency = 0.78 - (r - 1) * 0.08 - glow
-		end
 	end
 
 	-- LAYOUT: PHONE moves the logo down out of Roblox's corner buttons and shrinks it a little; the menu rows
@@ -562,7 +483,7 @@ function MainMenu.Build(router, stage)
 			return
 		end
 		self.CompactShown, self.LaidFor = compact, st
-		local L = { HeroX = HERO_X, HeroFeet = HERO_FEET, PlateX = 0.655, PlateY = 0.7 }
+		local L = {}
 		if compact then
 			L.LogoPos, L.LogoSize = UDim2.fromScale(0.045, 0.12), UDim2.fromScale(0.34, 0.2)
 			self.Tag.Position = UDim2.fromScale(0.05, 0.315)
@@ -592,7 +513,7 @@ function MainMenu.Build(router, stage)
 				Kit.slantFit(it.Glow, 0.35, 4)
 			end
 		end
-		for _, f in ipairs({ self.NamePlate, self.NewsPlate, self.NewsTagPlate }) do
+		for _, f in ipairs({ self.NewsPlate, self.NewsTagPlate }) do
 			Kit.slantFit(f, 0.35, 4)
 		end
 		Kit.slantFit(self.Card.LevelBadge, 0.3, 3)

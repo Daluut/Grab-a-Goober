@@ -21,7 +21,6 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Input = require(script.Parent:WaitForChild("Input"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
-local IntroScene = require(script.Parent:WaitForChild("IntroScene"))
 
 local SettingsScreen = { Music = 0.5 }
 local C = Kit.C
@@ -226,16 +225,6 @@ function SettingsScreen.Build(router, stage, remote)
 		save()
 	end)
 	volButtons.Shake = shakeB
-	-- the opening cinematic, again
-	local ry = 0.02 + (#VOLUMES + 1) * 0.125
-	stripe(audio, #VOLUMES + 2, ry)
-	Kit.text(audio, { Name = "IntroKey", Text = "OPENING", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, ry + 0.015), Size = UDim2.fromScale(0.4, 0.05) })
-	button(audio, "Btn_Intro", "WATCH", { Position = UDim2.fromScale(0.66, ry), Size = UDim2.fromScale(0.32, 0.085) }, C.Plum).Activated:Connect(function()
-		local pg = Players.LocalPlayer and Players.LocalPlayer:FindFirstChild("PlayerGui")
-		if pg and IntroScene.Replay(pg) then
-			UISound.Play("Confirm")
-		end
-	end)
 	-- sound files that are not uploaded yet stay silent: say so instead of pretending
 	local missing = {}
 	for k, v in pairs(DuelConfig.Music) do
