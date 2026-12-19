@@ -1106,6 +1106,35 @@ click(ss.Grid.Tile4)
 E.__STEP(0.05)
 check(not sel.Locked and Menu.Current == "Select" and SettingsScreenM.IsFav(4) and ss.Grid.Tile4.Star.Visible and ss.Btn_FAVOURITE.Label.Text == "FAVOURITED", "in the gallery a second tap stars the fighter (saved with the settings)")
 check(table.find(SettingsScreenM.Snapshot().Favs, 4) ~= nil, "favourites go to the server with the settings")
+do -- MOBILE: in the gallery only a quick double tap stars a fighter
+	local KitM = env.require(cfolder.UIKit)
+	local touchWas = KitM.TouchOnly
+	KitM.TouchOnly = function() return true end
+	local CSM = env.require(cfolder.CharacterSelect)
+	click(ss.Grid.Tile5)
+	E.__STEP(CSM.DoubleTap + 0.3)
+	click(ss.Grid.Tile5) -- a slow second tap: nothing
+	E.__STEP(0.05)
+	local slow = SettingsScreenM.IsFav(5)
+	E.__STEP(CSM.DoubleTap + 0.3)
+	click(ss.Grid.Tile5)
+	E.__STEP(0.1)
+	click(ss.Grid.Tile5) -- quick double tap: starred
+	E.__STEP(0.05)
+	local quick = SettingsScreenM.IsFav(5)
+	E.__STEP(CSM.DoubleTap + 0.3)
+	ss.Btn_FAVOURITE.Activated:Fire() -- one tap on the button: only a hint
+	E.__STEP(0.05)
+	local btnOnce = SettingsScreenM.IsFav(5)
+	E.__STEP(0.1)
+	ss.Btn_FAVOURITE.Activated:Fire()
+	E.__STEP(0.05)
+	local btnTwice = not SettingsScreenM.IsFav(5)
+	KitM.TouchOnly = touchWas
+	sel:SetCursor(4)
+	E.__STEP(0.05)
+	check(not slow and quick and btnOnce and btnTwice, "mobile: a fighter is favourited only by a double tap (tile or button); one tap or a slow second tap does nothing")
+end
 check(sel.Fighter.Anim == "victory", "the showcased fighter does its victory pose")
 sel:Confirm()
 check(not SettingsScreenM.IsFav(4) and not ss.Grid.Tile4.Star.Visible, "ENTER again un-stars")

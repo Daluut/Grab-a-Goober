@@ -11527,6 +11527,7 @@ CharacterSelect.StatColors = {
 	Technique = Color3.fromRGB(96, 214, 110),
 }
 CharacterSelect.TauntEvery = 6 -- seconds between the showcase fighter's taunts / attacks
+CharacterSelect.DoubleTap = 0.4 -- mobile: the most seconds between the two taps that favourite a fighter
 CharacterSelect.LoreCps = 60 -- characters per second the lore types in at
 CharacterSelect.Bright = 0.6 -- how bright the shrine behind the screen is
 
@@ -11730,6 +11731,10 @@ function CharacterSelect.Build(router, stage)
 			end
 			if self.Cursor ~= n then
 				self:SetCursor(n) -- touch: first tap previews
+				self.TapAt, self.TapKey = os.clock(), n
+			elseif self.Intent == "choose" and Kit.TouchOnly() then
+				-- MOBILE GALLERY: a fighter is starred only by a quick double tap, never by a slow second tap
+				self:DoubleTap()
 			else
 				self:Confirm()
 			end
@@ -11881,7 +11886,11 @@ function CharacterSelect.Build(router, stage)
 	self.FavBtn, self.FavPlate = btn("FAVOURITE", "FAVOURITE", "ENTER", 0.6, 0.19, C.Coal, "Star")
 	self.FavBtn.Visible = false
 	self.FavBtn.Activated:Connect(function()
-		self:ToggleFav()
+		if Kit.TouchOnly() then
+			self:DoubleTap(true) -- mobile: double tap here too
+		else
+			self:ToggleFav()
+		end
 	end)
 	-- key hints: pixel keycaps, bigger and brighter than before (keyboard only)
 	local hints = Kit.make("Frame", { Name = "Hint", BackgroundTransparency = 1, Position = UDim2.fromScale(0.035, 0.918), Size = UDim2.fromScale(0.3, 0.034) }, stage)
@@ -12158,6 +12167,21 @@ function CharacterSelect.Build(router, stage)
 		end
 	end
 
+	-- MOBILE: favouriting needs two taps within DOUBLE_TAP seconds; a lone tap only says so
+	function self:DoubleTap(fromButton)
+		local now = os.clock()
+		local key = fromButton and "button" or self.Cursor
+		if self.TapKey == key and self.TapAt and now - self.TapAt <= CharacterSelect.DoubleTap then
+			self.TapAt, self.TapKey = nil, nil
+			self:ToggleFav()
+		else
+			self.TapAt, self.TapKey = now, key
+			if fromButton then
+				router.Toast("DOUBLE TAP TO FAVOURITE")
+			end
+		end
+	end
+
 	function self:ToggleFav()
 		local n = self.Cursor
 		if router.Current ~= "Select" or not Roster[n] then
@@ -12283,7 +12307,7 @@ function CharacterSelect.Build(router, stage)
 		self.FavBtn.Visible = browse
 		self:SetHints(browse and self.HintSets.browse or self.HintSets.pick)
 		local lvl = string.upper(router.CpuLevel or "Normal")
-		self.Mode.Text = ({ fight = "MODE: ONLINE DUEL", train = "TRAINING: PICK YOUR FIGHTER", choose = "THE ROSTER: EVERY FIGHTER, THEIR MOVES AND STORY",
+		self.Mode.Text = ({ fight = "MODE: ONLINE DUEL", train = "TRAINING: PICK YOUR FIGHTER", choose = Kit.TouchOnly() and "DOUBLE TAP A FIGHTER TO FAVOURITE" or "THE ROSTER: EVERY FIGHTER, THEIR MOVES AND STORY",
 			cpu = (router.Rules == "Knockout" and "KNOCKOUT " or "VS CPU ") .. lvl .. ": PICK YOUR FIGHTER", arcade = "ARCADE: PICK YOUR FIGHTER", party = "PARTY: PICK YOUR FIGHTER",
 			trainvs = "TRAINING: PICK YOUR OPPONENT (CPU " .. lvl .. ")", cpuvs = (router.Rules == "Knockout" and "KNOCKOUT" or "VS CPU") .. ": PICK YOUR OPPONENT (" .. lvl .. ")" })[self.Intent] or ""
 		self.Opponent = self.Intent == "trainvs" or self.Intent == "cpuvs"
@@ -25017,6 +25041,35 @@ click(ss.Grid.Tile4)
 E.__STEP(0.05)
 check(not sel.Locked and Menu.Current == "Select" and SettingsScreenM.IsFav(4) and ss.Grid.Tile4.Star.Visible and ss.Btn_FAVOURITE.Label.Text == "FAVOURITED", "in the gallery a second tap stars the fighter (saved with the settings)")
 check(table.find(SettingsScreenM.Snapshot().Favs, 4) ~= nil, "favourites go to the server with the settings")
+do -- MOBILE: in the gallery only a quick double tap stars a fighter
+	local KitM = env.require(cfolder.UIKit)
+	local touchWas = KitM.TouchOnly
+	KitM.TouchOnly = function() return true end
+	local CSM = env.require(cfolder.CharacterSelect)
+	click(ss.Grid.Tile5)
+	E.__STEP(CSM.DoubleTap + 0.3)
+	click(ss.Grid.Tile5) -- a slow second tap: nothing
+	E.__STEP(0.05)
+	local slow = SettingsScreenM.IsFav(5)
+	E.__STEP(CSM.DoubleTap + 0.3)
+	click(ss.Grid.Tile5)
+	E.__STEP(0.1)
+	click(ss.Grid.Tile5) -- quick double tap: starred
+	E.__STEP(0.05)
+	local quick = SettingsScreenM.IsFav(5)
+	E.__STEP(CSM.DoubleTap + 0.3)
+	ss.Btn_FAVOURITE.Activated:Fire() -- one tap on the button: only a hint
+	E.__STEP(0.05)
+	local btnOnce = SettingsScreenM.IsFav(5)
+	E.__STEP(0.1)
+	ss.Btn_FAVOURITE.Activated:Fire()
+	E.__STEP(0.05)
+	local btnTwice = not SettingsScreenM.IsFav(5)
+	KitM.TouchOnly = touchWas
+	sel:SetCursor(4)
+	E.__STEP(0.05)
+	check(not slow and quick and btnOnce and btnTwice, "mobile: a fighter is favourited only by a double tap (tile or button); one tap or a slow second tap does nothing")
+end
 check(sel.Fighter.Anim == "victory", "the showcased fighter does its victory pose")
 sel:Confirm()
 check(not SettingsScreenM.IsFav(4) and not ss.Grid.Tile4.Star.Visible, "ENTER again un-stars")
