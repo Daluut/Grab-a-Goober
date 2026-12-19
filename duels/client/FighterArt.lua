@@ -249,12 +249,47 @@ function FighterArt.PlayHold(rec, anim, hold)
 	rec.HoldFor = hold
 end
 
+-- on screen? the label and every frame above it visible (a sprite on a hidden screen costs nothing per frame);
+-- the answer for each parent is remembered for the frame, so tiles sharing a screen walk up once
+local shownCache, shownAt = {}, nil
+local function shown(obj, now)
+	if shownAt ~= now then
+		shownAt = now
+		table.clear(shownCache)
+	end
+	local p = obj
+	local chain = {}
+	while p and p:IsA("GuiObject") do
+		local c = shownCache[p]
+		if c ~= nil then
+			for _, q in ipairs(chain) do
+				shownCache[q] = c
+			end
+			return c
+		end
+		if not p.Visible then
+			for _, q in ipairs(chain) do
+				shownCache[q] = false
+			end
+			shownCache[p] = false
+			return false
+		end
+		table.insert(chain, p)
+		p = p.Parent
+	end
+	for _, q in ipairs(chain) do
+		shownCache[q] = true
+	end
+	return true
+end
+FighterArt.Shown = shown
+
 function FighterArt.Step(now)
 	for i = #recs, 1, -1 do
 		local rec = recs[i]
 		if not rec.Label.Parent then
 			table.remove(recs, i)
-		elseif rec.Label.Visible then
+		elseif shown(rec.Label, now) then
 			apply(rec, now)
 		end
 	end

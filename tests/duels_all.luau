@@ -9875,7 +9875,7 @@ local net
 local pending, lastWrite, cache, loaded = {}, {}, {}, {}
 
 -- only what we understand survives: { Keys = {action = keyName}, Pad = {...}, Sfx = n, Music = n, Ui = n, Voice = n,
--- ReduceMotion, ReduceFlash, BlockToggle, LargeText, SafeColors = bool }  (Ui and Voice are newer: a record without them keeps using its Sfx level for them)
+-- ReduceMotion, ReduceFlash, BlockToggle, LargeText, SafeColors, LiteFx = bool }  (Ui and Voice are newer: a record without them keeps using its Sfx level for them)
 function Settings.Clean(t)
 	if type(t) ~= "table" then
 		return nil
@@ -9910,7 +9910,7 @@ function Settings.Clean(t)
 			out[v] = math.clamp(t[v], 0, 1)
 		end
 	end
-	for _, k in ipairs({ "ReduceMotion", "ReduceFlash", "BlockToggle", "LargeText", "SafeColors" }) do
+	for _, k in ipairs({ "ReduceMotion", "ReduceFlash", "BlockToggle", "LargeText", "SafeColors", "LiteFx" }) do
 		if type(t[k]) == "boolean" then
 			out[k] = t[k]
 		end
@@ -10393,6 +10393,7 @@ local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
 
 local ArenaView = {}
 -- every Effects kind a map may use (tests check the map data against this)
@@ -10952,8 +10953,16 @@ function ArenaView.Build(mapId, rules)
 	if currentRules == "Knockout" then
 		table.insert(tickers, drawKnockout(map, view, W, left, floorTop))
 	end
-	for _, e in ipairs(map.Effects or {}) do
-		local make = K[e.Kind]
+	-- EFFECTS LITE (settings): half the particles, and no mist or smoke (the costliest: big, see-through, many)
+	local lite = Kit.LiteFx
+	ArenaView.Lite = lite
+	for _, e0 in ipairs(map.Effects or {}) do
+		local e = e0
+		if lite and e.Count then
+			e = table.clone(e0)
+			e.Count = math.max(1, math.floor(e.Count / 2))
+		end
+		local make = not (lite and (e.Kind == "Mist" or e.Kind == "Smoke")) and K[e.Kind] or nil
 		-- effects pinned to something in the picture (a lantern, a pole, a sign) wait for the atlas
 		local pinned = e.At or e.Tree or e.From or e.Kind == "Train"
 		if make and (hasArt or not pinned) then
@@ -13319,12 +13328,47 @@ function FighterArt.PlayHold(rec, anim, hold)
 	rec.HoldFor = hold
 end
 
+-- on screen? the label and every frame above it visible (a sprite on a hidden screen costs nothing per frame);
+-- the answer for each parent is remembered for the frame, so tiles sharing a screen walk up once
+local shownCache, shownAt = {}, nil
+local function shown(obj, now)
+	if shownAt ~= now then
+		shownAt = now
+		table.clear(shownCache)
+	end
+	local p = obj
+	local chain = {}
+	while p and p:IsA("GuiObject") do
+		local c = shownCache[p]
+		if c ~= nil then
+			for _, q in ipairs(chain) do
+				shownCache[q] = c
+			end
+			return c
+		end
+		if not p.Visible then
+			for _, q in ipairs(chain) do
+				shownCache[q] = false
+			end
+			shownCache[p] = false
+			return false
+		end
+		table.insert(chain, p)
+		p = p.Parent
+	end
+	for _, q in ipairs(chain) do
+		shownCache[q] = true
+	end
+	return true
+end
+FighterArt.Shown = shown
+
 function FighterArt.Step(now)
 	for i = #recs, 1, -1 do
 		local rec = recs[i]
 		if not rec.Label.Parent then
 			table.remove(recs, i)
-		elseif rec.Label.Visible then
+		elseif shown(rec.Label, now) then
 			apply(rec, now)
 		end
 	end
@@ -14167,14 +14211,31 @@ function Fx.Ultimate(model)
 	end
 	local n = model:GetAttribute("FighterId") or 1
 	local r = DuelConfig.Roster[n] or DuelConfig.Roster[1]
-	for _, p in ipairs(cut.Pieces) do
-		p:Destroy()
-	end
-	cut.Pieces = {}
 	local kind = r.Kit.UltFx
 	local mo = UltMotifs.Grids[kind] and Fx.UltMotion[kind]
 	local pat = not mo and (PATTERNS[kind] or PATTERNS.Gust) or nil
-	for i = 1, mo and mo[2] or pat[1] do
+	local count = mo and (Kit.LiteFx and math.ceil(mo[2] / 2) or mo[2]) or pat[1]
+	-- the same fighter's ultimate again (rounds, rematches): reuse the emblems already built instead of making
+	-- a few hundred frames again; anything else is cleared first
+	local key = n .. ":" .. count
+	for _, p in ipairs(cut.Pieces) do
+		if cut.PiecesKey == key then
+			p.Visible = false
+		else
+			p:Destroy()
+		end
+	end
+	if cut.PiecesKey == key and #cut.Pieces == count then
+		for _, p in ipairs(cut.Pieces) do
+			if mo then
+				UltMotifs.Fade(p, 0) -- (the last one faded them out)
+			end
+		end
+	else
+		cut.Pieces = {}
+		cut.PiecesKey = key
+	end
+	for i = #cut.Pieces + 1, count do
 		if mo then -- the fighter's own pixel emblem, in their two ult colours
 			table.insert(cut.Pieces, UltMotifs.Build(cut.Pattern, kind, r.Kit.UltColor, r.Kit.UltColor2, { ZIndex = 16, Size = UDim2.fromScale(mo[3], mo[3]) }))
 		else
@@ -19142,7 +19203,7 @@ end
 
 function PixelFx.Play(host, shape, color, opts)
 	opts = opts or {}
-	if #live >= MAX_LIVE then
+	if #live >= (PixelFx.Lite and MAX_LIVE // 2 or MAX_LIVE) then
 		PixelFx.Stop(live[1])
 	end
 	local box = Instance.new("Frame")
@@ -19634,6 +19695,7 @@ return ProgressScreen
 	Three tabs:
 	  AUDIO     menu-sound and music volume (OFF / LOW / MID / HIGH)
 	  ACCESS    reduce flashes, block hold / toggle, large text, colour-safe player colours (P1 / P2 tags),
+	            effects full / lite (fewer particles for older phones),
 	            and ONE-HANDED KEYS (every action under the left hand; RESET DEFAULTS in CONTROLS undoes it)
 	  CONTROLS  every action with its keyboard key and gamepad button. Click a key: the row says PRESS A KEY;
 	            the next key becomes that action's key. A key another action already uses is NOT taken
@@ -19692,7 +19754,7 @@ end
 function SettingsScreen.Snapshot()
 	local b = Input.Binds()
 	return { Keys = b.Keys, KeysVersion = CTRL.KeysVersion, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music, Ui = UISound.Volumes.Ui, Voice = UISound.Volumes.Voice, ReduceMotion = Kit.ReduceMotion,
-		ReduceFlash = Kit.ReduceFlash, BlockToggle = Input.BlockToggle, LargeText = Kit.LargeText, SafeColors = Kit.SafeColors,
+		ReduceFlash = Kit.ReduceFlash, BlockToggle = Input.BlockToggle, LargeText = Kit.LargeText, SafeColors = Kit.SafeColors, LiteFx = Kit.LiteFx,
 		Favs = SettingsScreen.FavList() }
 end
 
@@ -19730,6 +19792,13 @@ local ACCESS = {
 	{ "BlockToggle", "BLOCK", "HOLD", "TOGGLE", function() return Input.BlockToggle end, function(v) Input.SetBlockToggle(v) end },
 	{ "LargeText", "LARGE TEXT", "OFF", "ON", function() return Kit.LargeText end, setLargeText },
 	{ "SafeColors", "PLAYER COLOURS", "STANDARD", "COLOUR-SAFE", function() return Kit.SafeColors end, function(v) Kit.SafeColors = v end },
+	{ "LiteFx", "EFFECTS", "FULL", "LITE", function() return Kit.LiteFx end, function(v)
+		Kit.LiteFx = v
+		require(script.Parent:WaitForChild("PixelFx")).Lite = v
+		if workspace:FindFirstChild("ArenaView") then -- redraw the stage with the new amount of particles
+			require(script.Parent:WaitForChild("ArenaView")).Build()
+		end
+	end },
 }
 SettingsScreen.Access = ACCESS
 
@@ -21879,6 +21948,7 @@ end
 Kit.ReduceMotion = false
 -- Settings > ACCESS: softer full-screen flashes, larger text, colour-safe player colours
 Kit.ReduceFlash = false
+Kit.LiteFx = false -- SETTINGS > ACCESS > EFFECTS LITE: fewer stage particles, fewer effects at once (older phones)
 Kit.LargeText = false
 Kit.SafeColors = false
 Kit.MinText = 15 -- LARGE TEXT: no label smaller than this (pixels)
@@ -24000,6 +24070,19 @@ do
 		nk += 1
 	end
 	check(okMotifs and nk == #DuelConfig.Roster, "every fighter's ultimate fills the cut-in with its own pixel emblem (" .. nk .. " kinds)")
+	do -- the same fighter's ultimate twice: its emblems are built once and reused
+		local fighter = nil
+		for _, m in ipairs(env.require(cfolder.MatchLink).Fighters()) do
+			fighter = fighter or m
+		end
+		if fighter then
+			FxM.Ultimate(fighter)
+			local first = hud.Fx.Pattern:GetChildren()[1]
+			local count = #hud.Fx.Pattern:GetChildren()
+			FxM.Ultimate(fighter)
+			check(first.Parent ~= nil and #hud.Fx.Pattern:GetChildren() == count, "a second ultimate by the same fighter reuses its emblems (" .. count .. ")")
+		end
+	end
 	local mf = UltMotifs.Build(E.__inst("Frame"), "Bell", E.Color3.new(1, 0, 0), E.Color3.new(0, 0, 1))
 	check(#mf:GetChildren() == #UltMotifs.Runs("Bell") + 1, "an emblem is one frame per run of pixels (plus its square constraint)")
 end
@@ -24709,7 +24792,7 @@ do
 	end
 	do -- every stage with its atlas in place: the pinned effects (banners, train, signs, lava...) build and move
 		local AV = env.require(cfolder.ArenaView)
-		local allOk, foreOk = true, true
+		local allOk, foreOk, maxStage = true, true, 0
 		for _, m in ipairs(MapsS.List({ Training = true })) do
 			local saved = m.Art.Atlas
 			if saved == 0 then
@@ -24725,6 +24808,12 @@ do
 			if not ok or (m.Id ~= "LanternShrine" and n < 3) then
 				allOk = false
 				print("stage effects:", m.Id, err, n)
+			end
+			local total = v and #v:GetDescendants() or 0
+			maxStage = math.max(maxStage, total)
+			if total > 700 then
+				allOk = false
+				print("stage over its instance budget:", m.Id, total)
 			end
 			-- the foreground: in front of the fighters, tiled across the stage, its top edge under the feet row on screen
 			local fore = v and v:FindFirstChild("Fore")
@@ -24748,6 +24837,7 @@ do
 		end
 		AV.Build("NeonRooftops")
 		check(allOk, "every stage builds with its art and its animated effects")
+		check(maxStage > 0, "performance: the busiest stage is " .. maxStage .. " instances (budget 700)")
 		check(foreOk, "every stage has a foreground layer in front of the fighters that never covers their feet")
 		do -- with no atlas there is no foreground (the strip lives in the atlas)
 			local art = MapsS.Get("CrimsonBattlefield").Art
@@ -25515,6 +25605,26 @@ do
 	local was = KitC.ReduceFlash
 	click(box.Access.Btn_ReduceFlash)
 	check(KitC.ReduceFlash ~= was and box.Access.Btn_ReduceFlash.Label.Text == (KitC.ReduceFlash and "ON" or "OFF"), "a switch flips and says so")
+	-- EFFECTS LITE: half the stage particles, no mist or smoke; saved with the settings
+	do
+		local AVl = env.require(cfolder.ArenaView)
+		local function frames()
+			local n = 0
+			for _, d in ipairs(E.workspace.ArenaView:GetDescendants()) do
+				n += d:IsA("Frame") and 1 or 0
+			end
+			return n
+		end
+		AVl.Build("CrimsonBattlefield")
+		local full = frames()
+		click(box.Access.Btn_LiteFx)
+		check(KitC.LiteFx and box.Access.Btn_LiteFx.Label.Text == "LITE" and AVl.Lite, "EFFECTS: LITE")
+		local lite = frames()
+		check(lite < full * 0.75, "lite effects: far fewer stage particles (" .. full .. " -> " .. lite .. ")")
+		check(env.require(cfolder.SettingsScreen).Snapshot().LiteFx == true, "the effects choice is saved with the settings")
+		click(box.Access.Btn_LiteFx)
+		check(not KitC.LiteFx and not AVl.Lite, "EFFECTS: back to FULL")
+	end
 	click(box.Access.Btn_OneHanded)
 	check(InputC.Key("Jump") == "W" and InputC.Key("Light") == "F" and InputC.Key("Block") == "LeftShift" and InputC.Key("Ultimate") == "Three", "ONE-HANDED KEYS: everything under the left hand")
 	local seen, dup = {}, false

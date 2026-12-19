@@ -17,6 +17,7 @@ local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
 
 local ArenaView = {}
 -- every Effects kind a map may use (tests check the map data against this)
@@ -576,8 +577,16 @@ function ArenaView.Build(mapId, rules)
 	if currentRules == "Knockout" then
 		table.insert(tickers, drawKnockout(map, view, W, left, floorTop))
 	end
-	for _, e in ipairs(map.Effects or {}) do
-		local make = K[e.Kind]
+	-- EFFECTS LITE (settings): half the particles, and no mist or smoke (the costliest: big, see-through, many)
+	local lite = Kit.LiteFx
+	ArenaView.Lite = lite
+	for _, e0 in ipairs(map.Effects or {}) do
+		local e = e0
+		if lite and e.Count then
+			e = table.clone(e0)
+			e.Count = math.max(1, math.floor(e.Count / 2))
+		end
+		local make = not (lite and (e.Kind == "Mist" or e.Kind == "Smoke")) and K[e.Kind] or nil
 		-- effects pinned to something in the picture (a lantern, a pole, a sign) wait for the atlas
 		local pinned = e.At or e.Tree or e.From or e.Kind == "Train"
 		if make and (hasArt or not pinned) then

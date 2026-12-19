@@ -424,14 +424,31 @@ function Fx.Ultimate(model)
 	end
 	local n = model:GetAttribute("FighterId") or 1
 	local r = DuelConfig.Roster[n] or DuelConfig.Roster[1]
-	for _, p in ipairs(cut.Pieces) do
-		p:Destroy()
-	end
-	cut.Pieces = {}
 	local kind = r.Kit.UltFx
 	local mo = UltMotifs.Grids[kind] and Fx.UltMotion[kind]
 	local pat = not mo and (PATTERNS[kind] or PATTERNS.Gust) or nil
-	for i = 1, mo and mo[2] or pat[1] do
+	local count = mo and (Kit.LiteFx and math.ceil(mo[2] / 2) or mo[2]) or pat[1]
+	-- the same fighter's ultimate again (rounds, rematches): reuse the emblems already built instead of making
+	-- a few hundred frames again; anything else is cleared first
+	local key = n .. ":" .. count
+	for _, p in ipairs(cut.Pieces) do
+		if cut.PiecesKey == key then
+			p.Visible = false
+		else
+			p:Destroy()
+		end
+	end
+	if cut.PiecesKey == key and #cut.Pieces == count then
+		for _, p in ipairs(cut.Pieces) do
+			if mo then
+				UltMotifs.Fade(p, 0) -- (the last one faded them out)
+			end
+		end
+	else
+		cut.Pieces = {}
+		cut.PiecesKey = key
+	end
+	for i = #cut.Pieces + 1, count do
 		if mo then -- the fighter's own pixel emblem, in their two ult colours
 			table.insert(cut.Pieces, UltMotifs.Build(cut.Pattern, kind, r.Kit.UltColor, r.Kit.UltColor2, { ZIndex = 16, Size = UDim2.fromScale(mo[3], mo[3]) }))
 		else

@@ -301,7 +301,7 @@ end
 
 function PixelFx.Play(host, shape, color, opts)
 	opts = opts or {}
-	if #live >= MAX_LIVE then
+	if #live >= (PixelFx.Lite and MAX_LIVE // 2 or MAX_LIVE) then
 		PixelFx.Stop(live[1])
 	end
 	local box = Instance.new("Frame")

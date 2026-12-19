@@ -545,6 +545,7 @@ end
 Kit.ReduceMotion = false
 -- Settings > ACCESS: softer full-screen flashes, larger text, colour-safe player colours
 Kit.ReduceFlash = false
+Kit.LiteFx = false -- SETTINGS > ACCESS > EFFECTS LITE: fewer stage particles, fewer effects at once (older phones)
 Kit.LargeText = false
 Kit.SafeColors = false
 Kit.MinText = 15 -- LARGE TEXT: no label smaller than this (pixels)

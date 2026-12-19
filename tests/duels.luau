@@ -1475,6 +1475,19 @@ do
 		nk += 1
 	end
 	check(okMotifs and nk == #DuelConfig.Roster, "every fighter's ultimate fills the cut-in with its own pixel emblem (" .. nk .. " kinds)")
+	do -- the same fighter's ultimate twice: its emblems are built once and reused
+		local fighter = nil
+		for _, m in ipairs(env.require(cfolder.MatchLink).Fighters()) do
+			fighter = fighter or m
+		end
+		if fighter then
+			FxM.Ultimate(fighter)
+			local first = hud.Fx.Pattern:GetChildren()[1]
+			local count = #hud.Fx.Pattern:GetChildren()
+			FxM.Ultimate(fighter)
+			check(first.Parent ~= nil and #hud.Fx.Pattern:GetChildren() == count, "a second ultimate by the same fighter reuses its emblems (" .. count .. ")")
+		end
+	end
 	local mf = UltMotifs.Build(E.__inst("Frame"), "Bell", E.Color3.new(1, 0, 0), E.Color3.new(0, 0, 1))
 	check(#mf:GetChildren() == #UltMotifs.Runs("Bell") + 1, "an emblem is one frame per run of pixels (plus its square constraint)")
 end
@@ -2184,7 +2197,7 @@ do
 	end
 	do -- every stage with its atlas in place: the pinned effects (banners, train, signs, lava...) build and move
 		local AV = env.require(cfolder.ArenaView)
-		local allOk, foreOk = true, true
+		local allOk, foreOk, maxStage = true, true, 0
 		for _, m in ipairs(MapsS.List({ Training = true })) do
 			local saved = m.Art.Atlas
 			if saved == 0 then
@@ -2200,6 +2213,12 @@ do
 			if not ok or (m.Id ~= "LanternShrine" and n < 3) then
 				allOk = false
 				print("stage effects:", m.Id, err, n)
+			end
+			local total = v and #v:GetDescendants() or 0
+			maxStage = math.max(maxStage, total)
+			if total > 700 then
+				allOk = false
+				print("stage over its instance budget:", m.Id, total)
 			end
 			-- the foreground: in front of the fighters, tiled across the stage, its top edge under the feet row on screen
 			local fore = v and v:FindFirstChild("Fore")
@@ -2223,6 +2242,7 @@ do
 		end
 		AV.Build("NeonRooftops")
 		check(allOk, "every stage builds with its art and its animated effects")
+		check(maxStage > 0, "performance: the busiest stage is " .. maxStage .. " instances (budget 700)")
 		check(foreOk, "every stage has a foreground layer in front of the fighters that never covers their feet")
 		do -- with no atlas there is no foreground (the strip lives in the atlas)
 			local art = MapsS.Get("CrimsonBattlefield").Art
@@ -2990,6 +3010,26 @@ do
 	local was = KitC.ReduceFlash
 	click(box.Access.Btn_ReduceFlash)
 	check(KitC.ReduceFlash ~= was and box.Access.Btn_ReduceFlash.Label.Text == (KitC.ReduceFlash and "ON" or "OFF"), "a switch flips and says so")
+	-- EFFECTS LITE: half the stage particles, no mist or smoke; saved with the settings
+	do
+		local AVl = env.require(cfolder.ArenaView)
+		local function frames()
+			local n = 0
+			for _, d in ipairs(E.workspace.ArenaView:GetDescendants()) do
+				n += d:IsA("Frame") and 1 or 0
+			end
+			return n
+		end
+		AVl.Build("CrimsonBattlefield")
+		local full = frames()
+		click(box.Access.Btn_LiteFx)
+		check(KitC.LiteFx and box.Access.Btn_LiteFx.Label.Text == "LITE" and AVl.Lite, "EFFECTS: LITE")
+		local lite = frames()
+		check(lite < full * 0.75, "lite effects: far fewer stage particles (" .. full .. " -> " .. lite .. ")")
+		check(env.require(cfolder.SettingsScreen).Snapshot().LiteFx == true, "the effects choice is saved with the settings")
+		click(box.Access.Btn_LiteFx)
+		check(not KitC.LiteFx and not AVl.Lite, "EFFECTS: back to FULL")
+	end
 	click(box.Access.Btn_OneHanded)
 	check(InputC.Key("Jump") == "W" and InputC.Key("Light") == "F" and InputC.Key("Block") == "LeftShift" and InputC.Key("Ultimate") == "Three", "ONE-HANDED KEYS: everything under the left hand")
 	local seen, dup = {}, false

@@ -11,9 +11,13 @@ And rename the experience to **PIXEL CLASH** in Creator Hub (Experience > Config
 working, they just show no foreground). Replace `Art.Atlas` in each `duels/shared/Maps/<Stage>.lua`:
 `assets/duels/arena.png` (LanternShrine) and `assets/duels/maps/<Stage>.png` for MountainPass, NeonRooftops, OldWood,
 TempleGate, GreatForge, Undershrine, SunwingKeep, PracticeHall.
-**New stage CRIMSON BATTLEFIELD** (3 files) -> `duels/shared/Maps/CrimsonBattlefield.lua`:
-`assets/duels/maps/CrimsonBattlefield.png` -> `Art.Atlas`, `assets/duels/maps/CrimsonBattlefield_thumb.png` -> `Preview.Thumb`,
-`assets/duels/audio/music/stage_CrimsonBattlefield.ogg` -> `Music`. Until then it is drawn from its stand-in shapes and plays the shared battle theme.
+**Crimson Battlefield**: art (71469578112151) and music (133545357700305) are set. Still to upload:
+`assets/duels/maps/CrimsonBattlefield_thumb.png` -> `Preview.Thumb` in `duels/shared/Maps/CrimsonBattlefield.lua`
+(until then the stage select draws it from its art). If the image you uploaded was the thumbnail and not the stage
+art, swap the two ids.
+**Stage ambience (9 audio)**: `assets/duels/audio/ambience/amb_<Stage>.ogg` -> the `Ambience = 0` line in each
+`duels/shared/Maps/<Stage>.lua` (LanternShrine, MountainPass, NeonRooftops, OldWood, TempleGate, GreatForge,
+Undershrine, SunwingKeep, CrimsonBattlefield). 0 = no ambience, nothing breaks.
 
 Earlier status: nothing to upload. KAZE's side-on idle (`fighter_01_1.png`) is uploaded and set (91526687043350).
 

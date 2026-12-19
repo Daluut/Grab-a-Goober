@@ -3,6 +3,7 @@
 	Three tabs:
 	  AUDIO     menu-sound and music volume (OFF / LOW / MID / HIGH)
 	  ACCESS    reduce flashes, block hold / toggle, large text, colour-safe player colours (P1 / P2 tags),
+	            effects full / lite (fewer particles for older phones),
 	            and ONE-HANDED KEYS (every action under the left hand; RESET DEFAULTS in CONTROLS undoes it)
 	  CONTROLS  every action with its keyboard key and gamepad button. Click a key: the row says PRESS A KEY;
 	            the next key becomes that action's key. A key another action already uses is NOT taken
@@ -61,7 +62,7 @@ end
 function SettingsScreen.Snapshot()
 	local b = Input.Binds()
 	return { Keys = b.Keys, KeysVersion = CTRL.KeysVersion, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music, Ui = UISound.Volumes.Ui, Voice = UISound.Volumes.Voice, ReduceMotion = Kit.ReduceMotion,
-		ReduceFlash = Kit.ReduceFlash, BlockToggle = Input.BlockToggle, LargeText = Kit.LargeText, SafeColors = Kit.SafeColors,
+		ReduceFlash = Kit.ReduceFlash, BlockToggle = Input.BlockToggle, LargeText = Kit.LargeText, SafeColors = Kit.SafeColors, LiteFx = Kit.LiteFx,
 		Favs = SettingsScreen.FavList() }
 end
 
@@ -99,6 +100,13 @@ local ACCESS = {
 	{ "BlockToggle", "BLOCK", "HOLD", "TOGGLE", function() return Input.BlockToggle end, function(v) Input.SetBlockToggle(v) end },
 	{ "LargeText", "LARGE TEXT", "OFF", "ON", function() return Kit.LargeText end, setLargeText },
 	{ "SafeColors", "PLAYER COLOURS", "STANDARD", "COLOUR-SAFE", function() return Kit.SafeColors end, function(v) Kit.SafeColors = v end },
+	{ "LiteFx", "EFFECTS", "FULL", "LITE", function() return Kit.LiteFx end, function(v)
+		Kit.LiteFx = v
+		require(script.Parent:WaitForChild("PixelFx")).Lite = v
+		if workspace:FindFirstChild("ArenaView") then -- redraw the stage with the new amount of particles
+			require(script.Parent:WaitForChild("ArenaView")).Build()
+		end
+	end },
 }
 SettingsScreen.Access = ACCESS
 
