@@ -17,7 +17,9 @@ DuelConfig.Art = {
 	Showcase = 74786327962889,
 	-- HUD faces per damage state (assets/duels/portraits.png from tools/duel_portraits.py): Id 0 = not
 	-- uploaded yet, the HUD then shows the showcase bust with drawn-on marks instead
-	Portraits = { Id = 107317126991191, Cell = 64, PerRow = 2 },
+	-- the HUD's damage-state faces (tools/duel_portraits.py -> assets/duels/portraits.png). Stale: fighters
+	-- newer than the uploaded sheet; they show their own fighter art in the HUD until the new sheet's ID is in.
+	Portraits = { Id = 107317126991191, Cell = 64, PerRow = 2, Stale = { [1] = true, [9] = true } },
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
 	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded
 	-- (not 0); until then the old sheets above are used. UseV2 = false turns the new art off everywhere.

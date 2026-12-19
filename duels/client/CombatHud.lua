@@ -91,20 +91,6 @@ end
 CombatHud.Stepped = stepped
 CombatHud.Lacquer, CombatHud.Brass = LACQUER, BRASS
 
--- NEON NOIR (the in-fight look): a black strip, hair-thin neon lines, battery cells, scanlines and a
--- glitch jolt when you get hit, after the stylish neon-noir action indies. P1 is cyan, P2 is pink.
-local NEON = {
-	Black = Color3.fromRGB(8, 6, 14),
-	Panel = Color3.fromRGB(18, 13, 30),
-	Dim = Color3.fromRGB(54, 40, 84),
-	Violet = Color3.fromRGB(156, 96, 255),
-	Side = { Color3.fromRGB(64, 232, 255), Color3.fromRGB(255, 64, 160) },
-	Amber = Color3.fromRGB(255, 176, 64),
-	Red = Color3.fromRGB(255, 40, 72),
-}
-CombatHud.Neon = NEON
-CombatHud.Cells = 20 -- battery cells per health bar
-
 -- gold studs on the four corners of a framed box (outside its clip, so they sit on the frame)
 local function studs(f, size)
 	local holder = Kit.make("Frame", { Name = "Studs", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 8 }, f.Parent)
@@ -398,61 +384,75 @@ function CombatHud.Build(hud)
 	CombatHud.Restyle(top)
 end
 
--- dress the built HUD in the neon-noir look (the same pieces, so every readout works as before)
-local function scanlines(parent, n, z)
-	local holder = Kit.make("Frame", { Name = "Scanlines", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = z or 6 }, parent)
-	for i = 1, n do
-		Kit.make("Frame", { Name = "Line", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.78, BorderSizePixel = 0, Position = UDim2.fromScale(0, (i - 0.5) / n), Size = UDim2.new(1, 0, 0, 1), ZIndex = z or 6 }, holder)
-	end
-	return holder
-end
+-- 8-BIT: the look the HUD wears. Flat colours from a small palette, hard two-pixel frames (white line, black
+-- edge), chunky health blocks, no gradients, glows or scanlines. The pieces built above stay the same, so
+-- every readout works as before; this only dresses them.
+local PX = {
+	Black = Color3.fromRGB(8, 8, 14),
+	Panel = Color3.fromRGB(30, 26, 44),
+	Track = Color3.fromRGB(52, 44, 68),
+	White = Color3.fromRGB(248, 248, 248),
+	Grey = Color3.fromRGB(120, 116, 140),
+	Side = { Color3.fromRGB(92, 196, 255), Color3.fromRGB(255, 104, 128) },
+	Yellow = Color3.fromRGB(252, 216, 40),
+	Orange = Color3.fromRGB(252, 140, 36),
+	Red = Color3.fromRGB(232, 36, 52),
+	Ult = Color3.fromRGB(92, 196, 255),
+}
+CombatHud.Pixel = PX
+CombatHud.Cells = 10 -- health blocks per bar
 
-local function flat(f, color)
-	f.BackgroundColor3 = color
+-- a flat box with the 8-bit frame: a white inner line two pixels wide inside a black edge
+local function pxFrame(f, fill, line)
+	f.BackgroundColor3 = fill
+	f.BackgroundTransparency = 0
 	for _, g in ipairs(f:GetChildren()) do
-		if g:IsA("UIGradient") then
+		if g:IsA("UIGradient") or g.Name == "Scanlines" then
 			g:Destroy()
 		end
+	end
+	local edge = f:FindFirstChild("Edge")
+	if edge then
+		edge.Color, edge.Thickness = PX.Black, 3
+	end
+	local inner = f:FindFirstChild("InnerBox")
+	local l = inner and inner:FindFirstChild("Inner")
+	if l then
+		l.Color, l.Thickness = line or PX.White, 2
 	end
 end
 
 function CombatHud.Restyle(top)
-	-- the strip: solid black across the top of the screen, a neon rule underneath (cyan > violet > pink)
+	-- no strip behind the HUD: the boxes carry their own black edges, so they read over any stage
 	local plate = top:FindFirstChild("Plate")
 	if plate then
-		flat(plate, NEON.Black)
-		plate.BackgroundTransparency = 0.12
-		plate.Position, plate.Size = UDim2.fromScale(-0.03, -0.2), UDim2.fromScale(1.06, 1.13)
-		local rule = Kit.make("Frame", { Name = "NeonRule", BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 2), ZIndex = 1 }, plate)
-		Kit.make("UIGradient", { Color = stepped({ { 0.36, NEON.Side[1] }, { 0.64, NEON.Violet }, { 1, NEON.Side[2] } }) }, rule)
-		scanlines(plate, 14, 1)
+		for _, g in ipairs(plate:GetChildren()) do
+			if g:IsA("UIGradient") then
+				g:Destroy()
+			end
+		end
+		plate.BackgroundTransparency = 1
 	end
-	-- no shrine fittings: the lacquer mats, rails, brass caps and studs go
+	-- no shrine fittings: the lacquer mats, rails, brass caps and studs go; no gradients anywhere (flat colour)
 	for _, d in ipairs(top:GetDescendants()) do
-		if d.Name == "LanternCap" or d.Name == "LanternBase" or d.Name == "Studs" or d.Name:match("^Rib%d") or d.Name == "Seam" then
+		if d:IsA("UIGradient") then
+			d:Destroy()
+		elseif d.Name == "LanternCap" or d.Name == "LanternBase" or d.Name == "Studs" or d.Name:match("^Rib%d") or d.Name == "Seam" or d.Name == "Shine" then
 			d.Visible = false
 		end
 	end
 	for _, s in ipairs(sides) do
-		local neon = NEON.Side[s.Slot]
 		s.Rail.Visible, s.PortMat.Visible = false, false
 		if s.MeterStuds then
 			s.MeterStuds.Visible = false
 		end
-		-- portrait: a black monitor with a thin neon edge and scanlines over the face
-		flat(s.Port, NEON.Panel)
-		s.PortLine.Color = neon
-		local edge = s.Port:FindFirstChild("Edge")
-		if edge then
-			edge.Thickness = 2
-		end
-		scanlines(s.Port, 16, 5)
-		-- health: battery cells on a near-black track, hair-thin neon frame, a white chip-damage trail
-		flat(s.Bar, NEON.Panel)
-		s.BarBase = s.Bar.Position
-		s.Drain.BackgroundColor3 = Color3.new(1, 1, 1)
+		pxFrame(s.Port, PX.Panel)
+		-- health: ten flat blocks on a dark track; the chunk just lost shows red, then catches up
+		pxFrame(s.Bar, PX.Track)
+		s.Drain.BackgroundColor3 = PX.Red
 		if s.FillGrad then
-			s.FillGrad.Color = stepped({ { 0.25, Color3.new(1, 1, 1) }, { 1, Color3.fromRGB(205, 205, 215) } })
+			s.FillGrad:Destroy()
+			s.FillGrad = nil
 		end
 		for _, n in ipairs(s.Bar:GetChildren()) do
 			if n.Name == "Notch" then
@@ -460,41 +460,36 @@ function CombatHud.Restyle(top)
 			end
 		end
 		for i = 1, CombatHud.Cells - 1 do
-			Kit.make("Frame", { Name = "Cell", BackgroundColor3 = NEON.Black, BorderSizePixel = 0, Position = UDim2.new(i / CombatHud.Cells, -2, 0, 0), Size = UDim2.new(0, 3, 1, 0), ZIndex = 3 }, s.Bar)
+			Kit.make("Frame", { Name = "Cell", BackgroundColor3 = PX.Black, BorderSizePixel = 0, Position = UDim2.new(i / CombatHud.Cells, -2, 0, 0), Size = UDim2.new(0, 4, 1, 0), ZIndex = 3 }, s.Bar)
 		end
-		-- meter and ability boxes: black, violet lines
-		flat(s.MeterBox, NEON.Panel)
-		s.MeterLine.Color = NEON.Dim
+		-- a one-pixel light row along the top of the fill: the only shading, done the 8-bit way
+		Kit.make("Frame", { Name = "Lit", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.55, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 3), ZIndex = 2 }, s.Fill)
+		pxFrame(s.MeterBox, PX.Track)
 		for _, sl in ipairs(s.Slots) do
-			flat(sl.Box, NEON.Panel)
-			local inner = sl.Box:FindFirstChild("InnerBox")
-			local line = inner and inner:FindFirstChild("Inner")
-			if line then
-				line.Color = NEON.Dim
-			end
+			pxFrame(sl.Box, PX.Panel)
 		end
-		s.Guard.BackgroundColor3 = NEON.Black
+		s.Guard.BackgroundColor3 = PX.Black
+		s.Stance.TextColor3 = PX.Grey
 	end
-	-- the clock: a black display with a violet frame, scanlines and white digits
+	-- the clock: a black box, white frame and digits; the round under it; square round pips
 	local clock = top:FindFirstChild("Clock")
 	if clock then
-		flat(clock, NEON.Black)
-		local inner = clock:FindFirstChild("InnerBox")
-		local line = inner and inner:FindFirstChild("Inner")
-		if line then
-			line.Color = NEON.Violet
+		pxFrame(clock, PX.Black)
+		timer.TextStrokeColor3 = PX.Black
+		CombatHud.RoundText.TextColor3 = PX.Yellow
+		CombatHud.RoundText.TextStrokeColor3 = PX.Black
+	end
+	for slot = 1, 2 do
+		for _, p in ipairs(pips[slot]) do
+			p.Rotation = 0
 		end
-		scanlines(clock, 12, 3)
-		timer.TextStrokeColor3 = NEON.Violet
-		CombatHud.RoundText.TextColor3 = NEON.Side[1]
-		CombatHud.RoundText.TextStrokeColor3 = NEON.Black
 	end
 	local pause = top:FindFirstChild("Btn_PAUSE")
 	if pause then
-		pause.BackgroundColor3 = NEON.Black
+		pause.BackgroundColor3 = PX.Black
 		local st = pause:FindFirstChildOfClass("UIStroke")
 		if st then
-			st.Color = NEON.Violet
+			st.Color, st.Thickness = PX.White, 2
 		end
 	end
 end
@@ -503,15 +498,22 @@ function CombatHud.OnPause(fn)
 	pauseFn = fn
 end
 
--- the damage-state faces (DuelConfig.Art.Portraits), once uploaded
-local function portraitArt()
+-- the damage-state faces (DuelConfig.Art.Portraits), once uploaded. With a fighter: nil if the uploaded sheet
+-- is older than that fighter (Portraits.Stale), so a new fighter shows their own art, never the old face.
+local function portraitArt(n)
 	local P = DuelConfig.Art.Portraits
-	return P and (tonumber(P.Id) or 0) > 0 and P or nil
+	if not (P and (tonumber(P.Id) or 0) > 0) then
+		return nil
+	end
+	if n and P.Stale and P.Stale[n] then
+		return nil
+	end
+	return P
 end
 CombatHud.PortraitArt = portraitArt
 
 local function showFace(s, state)
-	local P = portraitArt()
+	local P = portraitArt(s.Fighter)
 	if not (P and s.Face) then
 		return
 	end
@@ -532,7 +534,7 @@ end
 
 local function setFighter(s, n)
 	s.Fighter = n
-	local P = portraitArt()
+	local P = portraitArt(n)
 	if P then
 		if not s.Face then
 			s.Face = Kit.make("ImageLabel", { Name = "DrawnFace", BackgroundTransparency = 1, ResampleMode = Enum.ResamplerMode.Pixelated, Image = "rbxassetid://" .. tostring(P.Id), Size = UDim2.fromScale(1, 1), ZIndex = 2 }, s.Port)
@@ -560,8 +562,8 @@ local function setFighter(s, n)
 	end
 	local r = DuelConfig.Roster[n]
 	local accent = r and r.Accent or C.Paper
-	s.PortLine.Color = NEON.Side[s.Slot] or accent
-	s.MeterFill.BackgroundColor3 = NEON.Violet
+	s.PortLine.Color = PX.White
+	s.MeterFill.BackgroundColor3 = PX.Ult
 	-- ability icons for this kit
 	for i = 1, 3 do
 		local kind = i == 3 and "Star" or Moves.Special(n, i)
@@ -596,7 +598,7 @@ local function stepSide(s, m, now, dt, tnow)
 	local r = DuelConfig.Roster[n]
 	s.Name.Text = r and r.Name or "?"
 	s.CpuTag.Visible = m:GetAttribute("Partner") == true
-	s.Name.TextColor3 = NEON.Side[s.Slot] or C.Paper
+	s.Name.TextColor3 = PX.Side[s.Slot] or C.Paper
 	local max = m:GetAttribute("MaxHealth") or CB.MaxHealth
 	local k = math.clamp((m:GetAttribute("Health") or max) / max, 0, 1)
 	local isKo = MatchLink.Get("DuelRules") == "Knockout"
@@ -635,21 +637,12 @@ local function stepSide(s, m, now, dt, tnow)
 	end
 	s.Fill.Size = UDim2.fromScale(s.Shown, 1)
 	s.Drain.Size = UDim2.fromScale(s.Trail, 1)
-	local neon = NEON.Side[s.Slot] or NEON.Violet
-	local hot = k > 0.5 and neon or (k > 0.25 and NEON.Amber or NEON.Red)
-	if k <= 0.15 and k > 0 then -- close to defeat: a hard flicker, on and off like a failing sign
-		local on = math.floor(now * 10) % 3 ~= 0
-		hot = on and NEON.Red or NEON.Red:Lerp(NEON.Black, 0.5)
-		s.BarLine.Color = on and NEON.Red or NEON.Dim
-	else
-		s.BarLine.Color = neon
+	-- full health is yellow, then orange, then red; the last sliver blinks
+	local hot = k > 0.5 and PX.Yellow or (k > 0.25 and PX.Orange or PX.Red)
+	if k <= 0.15 and k > 0 and math.floor(now * 6) % 2 == 0 then
+		hot = PX.White
 	end
 	s.Fill.BackgroundColor3 = hot
-	-- GLITCH: for a moment after a hit the bar jolts sideways a few pixels, every other frame
-	if s.BarBase then
-		local jolt = (now - (s.HurtAt or -1)) < 0.14 and ((math.floor(now * 60) % 2 == 0) and 4 or -3) or 0
-		s.Bar.Position = s.BarBase + UDim2.fromOffset(jolt, 0)
-	end
 	-- portrait condition
 	local state = stateOf(k)
 	if state ~= s.State then
@@ -658,7 +651,8 @@ local function stepSide(s, m, now, dt, tnow)
 		s.StateTag.TextColor3 = state >= 3 and C.Red or C.Gold
 		-- (no size pop: a scaled portrait would draw its art pixels at uneven widths)
 	end
-	local drawn = portraitArt() ~= nil -- the faces have their damage drawn in: no overlay marks
+	local drawn = portraitArt(n) ~= nil -- the faces have their damage drawn in: no overlay marks or label
+	s.StateTag.Visible = not drawn
 	if drawn then
 		showFace(s, state) -- every frame: also re-placed on whole pixels when the screen changes
 	end
@@ -697,8 +691,10 @@ local function stepSide(s, m, now, dt, tnow)
 	end
 	s.Ready = ready
 	s.MeterText.Text = ready and "ULTIMATE READY" or ""
-	s.MeterText.TextColor3 = C.Gold:Lerp(C.Paper, (math.sin(now * 8) + 1) / 2)
-	s.MeterLine.Color = ready and C.Gold or Color3.fromRGB(120, 84, 52)
+	local blink = math.floor(now * 4) % 2 == 0
+	s.MeterText.TextColor3 = blink and PX.Yellow or PX.White
+	s.MeterFill.BackgroundColor3 = ready and (blink and PX.Yellow or PX.White) or PX.Ult
+	s.MeterLine.Color = ready and PX.Yellow or PX.White
 	-- stance
 	local sd = DuelConfig.StanceOf(n)
 	local stance = m:GetAttribute("Stance") or "A"
@@ -707,11 +703,11 @@ local function stepSide(s, m, now, dt, tnow)
 	if sAt > s.StanceSeen then
 		s.StanceSeen = sAt
 		local r = DuelConfig.Roster[n]
-		s.Stance.BackgroundColor3 = r and r.Accent or C.Cyan
+		s.Stance.BackgroundColor3 = r and r.Accent or PX.Ult
 		s.Stance.BackgroundTransparency = 0.1
 	end
 	s.Stance.BackgroundTransparency = math.min(1, s.Stance.BackgroundTransparency + dt * 4)
-	s.Stance.TextColor3 = stance == "B" and C.Gold or C.Paper
+	s.Stance.TextColor3 = stance == "B" and PX.Yellow or PX.Grey
 	-- guard
 	local gmax = CB.Guard.Max
 	local gk = math.clamp((m:GetAttribute("Guard") or gmax) / gmax, 0, 1)
@@ -823,7 +819,7 @@ function CombatHud.Step(now, dt)
 		if roundEnd > 0 then
 			local left = math.max(0, math.ceil(roundEnd - tnow))
 			timer.Text = tostring(left)
-			timer.TextColor3 = left <= 10 and (math.floor(now * 4) % 2 == 0 and NEON.Red or C.Paper) or C.Paper
+			timer.TextColor3 = left <= 10 and (math.floor(now * 4) % 2 == 0 and PX.Red or PX.White) or PX.White
 		else
 			timer.Text = partner and "--" or "--"
 			timer.TextColor3 = C.Paper
@@ -833,15 +829,15 @@ function CombatHud.Step(now, dt)
 			local wins = MatchLink.Get("DuelWins" .. slot) or 0
 			for i, p in ipairs(pips[slot]) do
 				p.Visible = i <= need
-				p.BackgroundColor3 = i <= wins and NEON.Side[slot] or NEON.Black
-				p.Ring.Color = i <= wins and C.Paper or NEON.Dim
+				p.BackgroundColor3 = i <= wins and PX.Yellow or PX.Black
+				p.Ring.Color = i <= wins and PX.White or PX.Grey
 			end
 		end
 		local round = MatchLink.Get("DuelRound") or 0
 		CombatHud.RoundText.Text = (roundEnd > 0 and round > 0) and ("ROUND " .. round) or ""
 	end
 	if ko then
-		ko.Visible = anyKo
+		ko.Visible = anyKo and MatchLink.Get("DuelPhase") ~= "over" -- (the results screen has its own banner)
 		ko.Rotation = anyKo and math.sin(now * 20) * 2 or 0
 		tag.Visible = partner
 	end

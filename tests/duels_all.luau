@@ -1548,7 +1548,9 @@ DuelConfig.Art = {
 	Showcase = 74786327962889,
 	-- HUD faces per damage state (assets/duels/portraits.png from tools/duel_portraits.py): Id 0 = not
 	-- uploaded yet, the HUD then shows the showcase bust with drawn-on marks instead
-	Portraits = { Id = 107317126991191, Cell = 64, PerRow = 2 },
+	-- the HUD's damage-state faces (tools/duel_portraits.py -> assets/duels/portraits.png). Stale: fighters
+	-- newer than the uploaded sheet; they show their own fighter art in the HUD until the new sheet's ID is in.
+	Portraits = { Id = 107317126991191, Cell = 64, PerRow = 2, Stale = { [1] = true, [9] = true } },
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
 	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded
 	-- (not 0); until then the old sheets above are used. UseV2 = false turns the new art off everywhere.
@@ -12641,20 +12643,6 @@ end
 CombatHud.Stepped = stepped
 CombatHud.Lacquer, CombatHud.Brass = LACQUER, BRASS
 
--- NEON NOIR (the in-fight look): a black strip, hair-thin neon lines, battery cells, scanlines and a
--- glitch jolt when you get hit, after the stylish neon-noir action indies. P1 is cyan, P2 is pink.
-local NEON = {
-	Black = Color3.fromRGB(8, 6, 14),
-	Panel = Color3.fromRGB(18, 13, 30),
-	Dim = Color3.fromRGB(54, 40, 84),
-	Violet = Color3.fromRGB(156, 96, 255),
-	Side = { Color3.fromRGB(64, 232, 255), Color3.fromRGB(255, 64, 160) },
-	Amber = Color3.fromRGB(255, 176, 64),
-	Red = Color3.fromRGB(255, 40, 72),
-}
-CombatHud.Neon = NEON
-CombatHud.Cells = 20 -- battery cells per health bar
-
 -- gold studs on the four corners of a framed box (outside its clip, so they sit on the frame)
 local function studs(f, size)
 	local holder = Kit.make("Frame", { Name = "Studs", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 8 }, f.Parent)
@@ -12948,61 +12936,75 @@ function CombatHud.Build(hud)
 	CombatHud.Restyle(top)
 end
 
--- dress the built HUD in the neon-noir look (the same pieces, so every readout works as before)
-local function scanlines(parent, n, z)
-	local holder = Kit.make("Frame", { Name = "Scanlines", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = z or 6 }, parent)
-	for i = 1, n do
-		Kit.make("Frame", { Name = "Line", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.78, BorderSizePixel = 0, Position = UDim2.fromScale(0, (i - 0.5) / n), Size = UDim2.new(1, 0, 0, 1), ZIndex = z or 6 }, holder)
-	end
-	return holder
-end
+-- 8-BIT: the look the HUD wears. Flat colours from a small palette, hard two-pixel frames (white line, black
+-- edge), chunky health blocks, no gradients, glows or scanlines. The pieces built above stay the same, so
+-- every readout works as before; this only dresses them.
+local PX = {
+	Black = Color3.fromRGB(8, 8, 14),
+	Panel = Color3.fromRGB(30, 26, 44),
+	Track = Color3.fromRGB(52, 44, 68),
+	White = Color3.fromRGB(248, 248, 248),
+	Grey = Color3.fromRGB(120, 116, 140),
+	Side = { Color3.fromRGB(92, 196, 255), Color3.fromRGB(255, 104, 128) },
+	Yellow = Color3.fromRGB(252, 216, 40),
+	Orange = Color3.fromRGB(252, 140, 36),
+	Red = Color3.fromRGB(232, 36, 52),
+	Ult = Color3.fromRGB(92, 196, 255),
+}
+CombatHud.Pixel = PX
+CombatHud.Cells = 10 -- health blocks per bar
 
-local function flat(f, color)
-	f.BackgroundColor3 = color
+-- a flat box with the 8-bit frame: a white inner line two pixels wide inside a black edge
+local function pxFrame(f, fill, line)
+	f.BackgroundColor3 = fill
+	f.BackgroundTransparency = 0
 	for _, g in ipairs(f:GetChildren()) do
-		if g:IsA("UIGradient") then
+		if g:IsA("UIGradient") or g.Name == "Scanlines" then
 			g:Destroy()
 		end
+	end
+	local edge = f:FindFirstChild("Edge")
+	if edge then
+		edge.Color, edge.Thickness = PX.Black, 3
+	end
+	local inner = f:FindFirstChild("InnerBox")
+	local l = inner and inner:FindFirstChild("Inner")
+	if l then
+		l.Color, l.Thickness = line or PX.White, 2
 	end
 end
 
 function CombatHud.Restyle(top)
-	-- the strip: solid black across the top of the screen, a neon rule underneath (cyan > violet > pink)
+	-- no strip behind the HUD: the boxes carry their own black edges, so they read over any stage
 	local plate = top:FindFirstChild("Plate")
 	if plate then
-		flat(plate, NEON.Black)
-		plate.BackgroundTransparency = 0.12
-		plate.Position, plate.Size = UDim2.fromScale(-0.03, -0.2), UDim2.fromScale(1.06, 1.13)
-		local rule = Kit.make("Frame", { Name = "NeonRule", BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 2), ZIndex = 1 }, plate)
-		Kit.make("UIGradient", { Color = stepped({ { 0.36, NEON.Side[1] }, { 0.64, NEON.Violet }, { 1, NEON.Side[2] } }) }, rule)
-		scanlines(plate, 14, 1)
+		for _, g in ipairs(plate:GetChildren()) do
+			if g:IsA("UIGradient") then
+				g:Destroy()
+			end
+		end
+		plate.BackgroundTransparency = 1
 	end
-	-- no shrine fittings: the lacquer mats, rails, brass caps and studs go
+	-- no shrine fittings: the lacquer mats, rails, brass caps and studs go; no gradients anywhere (flat colour)
 	for _, d in ipairs(top:GetDescendants()) do
-		if d.Name == "LanternCap" or d.Name == "LanternBase" or d.Name == "Studs" or d.Name:match("^Rib%d") or d.Name == "Seam" then
+		if d:IsA("UIGradient") then
+			d:Destroy()
+		elseif d.Name == "LanternCap" or d.Name == "LanternBase" or d.Name == "Studs" or d.Name:match("^Rib%d") or d.Name == "Seam" or d.Name == "Shine" then
 			d.Visible = false
 		end
 	end
 	for _, s in ipairs(sides) do
-		local neon = NEON.Side[s.Slot]
 		s.Rail.Visible, s.PortMat.Visible = false, false
 		if s.MeterStuds then
 			s.MeterStuds.Visible = false
 		end
-		-- portrait: a black monitor with a thin neon edge and scanlines over the face
-		flat(s.Port, NEON.Panel)
-		s.PortLine.Color = neon
-		local edge = s.Port:FindFirstChild("Edge")
-		if edge then
-			edge.Thickness = 2
-		end
-		scanlines(s.Port, 16, 5)
-		-- health: battery cells on a near-black track, hair-thin neon frame, a white chip-damage trail
-		flat(s.Bar, NEON.Panel)
-		s.BarBase = s.Bar.Position
-		s.Drain.BackgroundColor3 = Color3.new(1, 1, 1)
+		pxFrame(s.Port, PX.Panel)
+		-- health: ten flat blocks on a dark track; the chunk just lost shows red, then catches up
+		pxFrame(s.Bar, PX.Track)
+		s.Drain.BackgroundColor3 = PX.Red
 		if s.FillGrad then
-			s.FillGrad.Color = stepped({ { 0.25, Color3.new(1, 1, 1) }, { 1, Color3.fromRGB(205, 205, 215) } })
+			s.FillGrad:Destroy()
+			s.FillGrad = nil
 		end
 		for _, n in ipairs(s.Bar:GetChildren()) do
 			if n.Name == "Notch" then
@@ -13010,41 +13012,36 @@ function CombatHud.Restyle(top)
 			end
 		end
 		for i = 1, CombatHud.Cells - 1 do
-			Kit.make("Frame", { Name = "Cell", BackgroundColor3 = NEON.Black, BorderSizePixel = 0, Position = UDim2.new(i / CombatHud.Cells, -2, 0, 0), Size = UDim2.new(0, 3, 1, 0), ZIndex = 3 }, s.Bar)
+			Kit.make("Frame", { Name = "Cell", BackgroundColor3 = PX.Black, BorderSizePixel = 0, Position = UDim2.new(i / CombatHud.Cells, -2, 0, 0), Size = UDim2.new(0, 4, 1, 0), ZIndex = 3 }, s.Bar)
 		end
-		-- meter and ability boxes: black, violet lines
-		flat(s.MeterBox, NEON.Panel)
-		s.MeterLine.Color = NEON.Dim
+		-- a one-pixel light row along the top of the fill: the only shading, done the 8-bit way
+		Kit.make("Frame", { Name = "Lit", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.55, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 3), ZIndex = 2 }, s.Fill)
+		pxFrame(s.MeterBox, PX.Track)
 		for _, sl in ipairs(s.Slots) do
-			flat(sl.Box, NEON.Panel)
-			local inner = sl.Box:FindFirstChild("InnerBox")
-			local line = inner and inner:FindFirstChild("Inner")
-			if line then
-				line.Color = NEON.Dim
-			end
+			pxFrame(sl.Box, PX.Panel)
 		end
-		s.Guard.BackgroundColor3 = NEON.Black
+		s.Guard.BackgroundColor3 = PX.Black
+		s.Stance.TextColor3 = PX.Grey
 	end
-	-- the clock: a black display with a violet frame, scanlines and white digits
+	-- the clock: a black box, white frame and digits; the round under it; square round pips
 	local clock = top:FindFirstChild("Clock")
 	if clock then
-		flat(clock, NEON.Black)
-		local inner = clock:FindFirstChild("InnerBox")
-		local line = inner and inner:FindFirstChild("Inner")
-		if line then
-			line.Color = NEON.Violet
+		pxFrame(clock, PX.Black)
+		timer.TextStrokeColor3 = PX.Black
+		CombatHud.RoundText.TextColor3 = PX.Yellow
+		CombatHud.RoundText.TextStrokeColor3 = PX.Black
+	end
+	for slot = 1, 2 do
+		for _, p in ipairs(pips[slot]) do
+			p.Rotation = 0
 		end
-		scanlines(clock, 12, 3)
-		timer.TextStrokeColor3 = NEON.Violet
-		CombatHud.RoundText.TextColor3 = NEON.Side[1]
-		CombatHud.RoundText.TextStrokeColor3 = NEON.Black
 	end
 	local pause = top:FindFirstChild("Btn_PAUSE")
 	if pause then
-		pause.BackgroundColor3 = NEON.Black
+		pause.BackgroundColor3 = PX.Black
 		local st = pause:FindFirstChildOfClass("UIStroke")
 		if st then
-			st.Color = NEON.Violet
+			st.Color, st.Thickness = PX.White, 2
 		end
 	end
 end
@@ -13053,15 +13050,22 @@ function CombatHud.OnPause(fn)
 	pauseFn = fn
 end
 
--- the damage-state faces (DuelConfig.Art.Portraits), once uploaded
-local function portraitArt()
+-- the damage-state faces (DuelConfig.Art.Portraits), once uploaded. With a fighter: nil if the uploaded sheet
+-- is older than that fighter (Portraits.Stale), so a new fighter shows their own art, never the old face.
+local function portraitArt(n)
 	local P = DuelConfig.Art.Portraits
-	return P and (tonumber(P.Id) or 0) > 0 and P or nil
+	if not (P and (tonumber(P.Id) or 0) > 0) then
+		return nil
+	end
+	if n and P.Stale and P.Stale[n] then
+		return nil
+	end
+	return P
 end
 CombatHud.PortraitArt = portraitArt
 
 local function showFace(s, state)
-	local P = portraitArt()
+	local P = portraitArt(s.Fighter)
 	if not (P and s.Face) then
 		return
 	end
@@ -13082,7 +13086,7 @@ end
 
 local function setFighter(s, n)
 	s.Fighter = n
-	local P = portraitArt()
+	local P = portraitArt(n)
 	if P then
 		if not s.Face then
 			s.Face = Kit.make("ImageLabel", { Name = "DrawnFace", BackgroundTransparency = 1, ResampleMode = Enum.ResamplerMode.Pixelated, Image = "rbxassetid://" .. tostring(P.Id), Size = UDim2.fromScale(1, 1), ZIndex = 2 }, s.Port)
@@ -13110,8 +13114,8 @@ local function setFighter(s, n)
 	end
 	local r = DuelConfig.Roster[n]
 	local accent = r and r.Accent or C.Paper
-	s.PortLine.Color = NEON.Side[s.Slot] or accent
-	s.MeterFill.BackgroundColor3 = NEON.Violet
+	s.PortLine.Color = PX.White
+	s.MeterFill.BackgroundColor3 = PX.Ult
 	-- ability icons for this kit
 	for i = 1, 3 do
 		local kind = i == 3 and "Star" or Moves.Special(n, i)
@@ -13146,7 +13150,7 @@ local function stepSide(s, m, now, dt, tnow)
 	local r = DuelConfig.Roster[n]
 	s.Name.Text = r and r.Name or "?"
 	s.CpuTag.Visible = m:GetAttribute("Partner") == true
-	s.Name.TextColor3 = NEON.Side[s.Slot] or C.Paper
+	s.Name.TextColor3 = PX.Side[s.Slot] or C.Paper
 	local max = m:GetAttribute("MaxHealth") or CB.MaxHealth
 	local k = math.clamp((m:GetAttribute("Health") or max) / max, 0, 1)
 	local isKo = MatchLink.Get("DuelRules") == "Knockout"
@@ -13185,21 +13189,12 @@ local function stepSide(s, m, now, dt, tnow)
 	end
 	s.Fill.Size = UDim2.fromScale(s.Shown, 1)
 	s.Drain.Size = UDim2.fromScale(s.Trail, 1)
-	local neon = NEON.Side[s.Slot] or NEON.Violet
-	local hot = k > 0.5 and neon or (k > 0.25 and NEON.Amber or NEON.Red)
-	if k <= 0.15 and k > 0 then -- close to defeat: a hard flicker, on and off like a failing sign
-		local on = math.floor(now * 10) % 3 ~= 0
-		hot = on and NEON.Red or NEON.Red:Lerp(NEON.Black, 0.5)
-		s.BarLine.Color = on and NEON.Red or NEON.Dim
-	else
-		s.BarLine.Color = neon
+	-- full health is yellow, then orange, then red; the last sliver blinks
+	local hot = k > 0.5 and PX.Yellow or (k > 0.25 and PX.Orange or PX.Red)
+	if k <= 0.15 and k > 0 and math.floor(now * 6) % 2 == 0 then
+		hot = PX.White
 	end
 	s.Fill.BackgroundColor3 = hot
-	-- GLITCH: for a moment after a hit the bar jolts sideways a few pixels, every other frame
-	if s.BarBase then
-		local jolt = (now - (s.HurtAt or -1)) < 0.14 and ((math.floor(now * 60) % 2 == 0) and 4 or -3) or 0
-		s.Bar.Position = s.BarBase + UDim2.fromOffset(jolt, 0)
-	end
 	-- portrait condition
 	local state = stateOf(k)
 	if state ~= s.State then
@@ -13208,7 +13203,8 @@ local function stepSide(s, m, now, dt, tnow)
 		s.StateTag.TextColor3 = state >= 3 and C.Red or C.Gold
 		-- (no size pop: a scaled portrait would draw its art pixels at uneven widths)
 	end
-	local drawn = portraitArt() ~= nil -- the faces have their damage drawn in: no overlay marks
+	local drawn = portraitArt(n) ~= nil -- the faces have their damage drawn in: no overlay marks or label
+	s.StateTag.Visible = not drawn
 	if drawn then
 		showFace(s, state) -- every frame: also re-placed on whole pixels when the screen changes
 	end
@@ -13247,8 +13243,10 @@ local function stepSide(s, m, now, dt, tnow)
 	end
 	s.Ready = ready
 	s.MeterText.Text = ready and "ULTIMATE READY" or ""
-	s.MeterText.TextColor3 = C.Gold:Lerp(C.Paper, (math.sin(now * 8) + 1) / 2)
-	s.MeterLine.Color = ready and C.Gold or Color3.fromRGB(120, 84, 52)
+	local blink = math.floor(now * 4) % 2 == 0
+	s.MeterText.TextColor3 = blink and PX.Yellow or PX.White
+	s.MeterFill.BackgroundColor3 = ready and (blink and PX.Yellow or PX.White) or PX.Ult
+	s.MeterLine.Color = ready and PX.Yellow or PX.White
 	-- stance
 	local sd = DuelConfig.StanceOf(n)
 	local stance = m:GetAttribute("Stance") or "A"
@@ -13257,11 +13255,11 @@ local function stepSide(s, m, now, dt, tnow)
 	if sAt > s.StanceSeen then
 		s.StanceSeen = sAt
 		local r = DuelConfig.Roster[n]
-		s.Stance.BackgroundColor3 = r and r.Accent or C.Cyan
+		s.Stance.BackgroundColor3 = r and r.Accent or PX.Ult
 		s.Stance.BackgroundTransparency = 0.1
 	end
 	s.Stance.BackgroundTransparency = math.min(1, s.Stance.BackgroundTransparency + dt * 4)
-	s.Stance.TextColor3 = stance == "B" and C.Gold or C.Paper
+	s.Stance.TextColor3 = stance == "B" and PX.Yellow or PX.Grey
 	-- guard
 	local gmax = CB.Guard.Max
 	local gk = math.clamp((m:GetAttribute("Guard") or gmax) / gmax, 0, 1)
@@ -13373,7 +13371,7 @@ function CombatHud.Step(now, dt)
 		if roundEnd > 0 then
 			local left = math.max(0, math.ceil(roundEnd - tnow))
 			timer.Text = tostring(left)
-			timer.TextColor3 = left <= 10 and (math.floor(now * 4) % 2 == 0 and NEON.Red or C.Paper) or C.Paper
+			timer.TextColor3 = left <= 10 and (math.floor(now * 4) % 2 == 0 and PX.Red or PX.White) or PX.White
 		else
 			timer.Text = partner and "--" or "--"
 			timer.TextColor3 = C.Paper
@@ -13383,15 +13381,15 @@ function CombatHud.Step(now, dt)
 			local wins = MatchLink.Get("DuelWins" .. slot) or 0
 			for i, p in ipairs(pips[slot]) do
 				p.Visible = i <= need
-				p.BackgroundColor3 = i <= wins and NEON.Side[slot] or NEON.Black
-				p.Ring.Color = i <= wins and C.Paper or NEON.Dim
+				p.BackgroundColor3 = i <= wins and PX.Yellow or PX.Black
+				p.Ring.Color = i <= wins and PX.White or PX.Grey
 			end
 		end
 		local round = MatchLink.Get("DuelRound") or 0
 		CombatHud.RoundText.Text = (roundEnd > 0 and round > 0) and ("ROUND " .. round) or ""
 	end
 	if ko then
-		ko.Visible = anyKo
+		ko.Visible = anyKo and MatchLink.Get("DuelPhase") ~= "over" -- (the results screen has its own banner)
 		ko.Rotation = anyKo and math.sin(now * 20) * 2 or 0
 		tag.Visible = partner
 	end
@@ -17307,6 +17305,15 @@ function MatchScreens.Locked()
 	return p == "intro" or p == "over"
 end
 
+-- the 8-bit palette the results share with the fight HUD
+local PX = {
+	Black = Color3.fromRGB(8, 8, 14),
+	Night = Color3.fromRGB(14, 12, 24),
+	Panel = Color3.fromRGB(30, 26, 44),
+	White = Color3.fromRGB(248, 248, 248),
+	Grey = Color3.fromRGB(150, 146, 170),
+}
+
 local function bigText(parent, props)
 	local t = Kit.text(parent, props)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 5 }, t)
@@ -17349,37 +17356,90 @@ function MatchScreens.Build(hud, r, remote)
 	ui.BannerScale = Kit.make("UIScale", { Scale = 1 }, ui.Banner)
 	ui.Sub = Kit.text(root, { Name = "Sub", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 30, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.53), Size = UDim2.fromScale(0.4, 0.04), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	-- RESULTS: who won (and whether that is you), the winner in a spotlight, the match stats, what next
-	local res = Kit.make("Frame", { Name = "Results", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.18, Visible = false, Size = UDim2.fromScale(1, 1), ZIndex = 31 }, root)
+	-- RESULTS (8-bit): the winner on a stepped pixel podium under a spotlight, square rings pulsing out behind
+	-- them, twinkles and pixel confetti in their colour; the name on a band with the fighter's title; a framed
+	-- MATCH STATS table with each fighter's face and a damage bar; chunky framed buttons. Every part sits at a
+	-- higher ZIndex than the part it is in, so it draws right however the ScreenGui sorts (Global in Studio).
+	local res = Kit.make("Frame", { Name = "Results", BackgroundColor3 = PX.Night, BackgroundTransparency = 0.22, Visible = false, Size = UDim2.fromScale(1, 1), ZIndex = 31 }, root)
 	ui.Res = res
-	ui.ResOutcome = Kit.text(res, { Name = "Outcome", Text = "", TextColor3 = C.Gold, ZIndex = 33, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.075), Size = UDim2.fromScale(0.4, 0.05), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-	local band = Kit.make("Frame", { Name = "Band", BackgroundColor3 = C.Red, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(1.2, 0.16), Rotation = -4, ZIndex = 31 }, res)
-	ui.ResBand = band
-	ui.ResBandEdge = Kit.make("Frame", { Name = "BandEdge", BackgroundColor3 = C.Gold, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.29), Size = UDim2.fromScale(1.2, 0.012), Rotation = -4, ZIndex = 31 }, res)
-	ui.ResWinner = bigText(res, { Name = "Winner", Text = "", TextColor3 = C.Paper, ZIndex = 33, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(0.7, 0.1), Rotation = -4 })
+	-- pixel confetti, falling across the whole screen (moved in Step)
+	ui.Confetti = {}
+	local confetti = Kit.make("Frame", { Name = "Confetti", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 32 }, res)
+	for i = 1, 28 do
+		local c = Kit.make("Frame", { Name = "Bit" .. i, BackgroundColor3 = PX.White, BorderSizePixel = 0, Size = UDim2.fromOffset(i % 3 == 0 and 8 or 6, i % 3 == 0 and 8 or 6), ZIndex = 32 }, confetti)
+		ui.Confetti[i] = { F = c, X = ((i * 37) % 100) / 100, Speed = 0.12 + ((i * 13) % 10) / 60, Phase = ((i * 29) % 100) / 100, Sway = ((i * 7) % 5) / 200 }
+	end
 	-- a stepped pixel spotlight behind the winner, in their colour
-	local spot = Kit.make("Frame", { Name = "Spot", BackgroundTransparency = 1, Position = UDim2.fromScale(0.07, 0.32), Size = UDim2.fromScale(0.4, 0.66), ZIndex = 31 }, res)
+	local spot = Kit.make("Frame", { Name = "Spot", BackgroundTransparency = 1, Position = UDim2.fromScale(0.07, 0.3), Size = UDim2.fromScale(0.4, 0.6), ZIndex = 33 }, res)
 	ui.ResBeam = {}
 	for k = 0, 6 do
-		local strip = Kit.make("Frame", { Name = "Beam" .. k, BackgroundColor3 = C.Red, BackgroundTransparency = 0.88 - k * 0.05, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, k / 7), Size = UDim2.fromScale(0.4 + k * 0.09, 1 / 7), ZIndex = 31 }, spot)
-		Kit.make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.15), NumberSequenceKeypoint.new(0.75, 0.15), NumberSequenceKeypoint.new(1, 1) }) }, strip)
-		ui.ResBeam[k + 1] = strip
+		ui.ResBeam[k + 1] = Kit.make("Frame", { Name = "Beam" .. k, BackgroundColor3 = C.Red, BackgroundTransparency = 0.86 - k * 0.04, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, k / 7), Size = UDim2.fromScale(0.34 + k * 0.1, 1 / 7 + 0.002), ZIndex = 34 }, spot)
 	end
-	ui.ResArt = Kit.make("Frame", { Name = "ArtBox", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.27, 0.95), Size = UDim2.fromScale(0.36, 0.62), ZIndex = 32 }, res)
-	-- MATCH STATS: a small table, the winner's row marked in gold
-	local stats = Kit.panel(res, { Name = "Stats", AnchorPoint = Vector2.new(0, 0), Position = UDim2.fromScale(0.52, 0.35), Size = UDim2.fromScale(0.4, 0.27), ZIndex = 32 })
+	-- square rings pulsing out from behind the winner
+	local rings = Kit.make("Frame", { Name = "Rings", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.27, 0.6), Size = UDim2.fromScale(0.3, 0.5), ZIndex = 33 }, res)
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, rings)
+	ui.ResRings = {}
+	for i = 1, 4 do
+		local r = Kit.make("Frame", { Name = "Ring" .. i, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.3, 0.3), ZIndex = 34 }, rings)
+		ui.ResRings[i] = Kit.make("UIStroke", { Color = PX.White, Thickness = 4, Transparency = 0.5 }, r)
+		ui.ResRings[i].Parent.Name = "Ring" .. i
+	end
+	-- the podium: three stepped blocks, the top one in the winner's colour with a white lip
+	ui.ResPodium = {}
+	for i, d in ipairs({ { 0.2, 0.035 }, { 0.26, 0.035 }, { 0.32, 0.04 } }) do
+		local y = 0.865 + (i - 1) * 0.035
+		local blk = Kit.make("Frame", { Name = "Step" .. i, BackgroundColor3 = i == 1 and C.Red or (i == 2 and PX.Panel or PX.Night), BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.27, y), Size = UDim2.fromScale(d[1], d[2] + 0.002), ZIndex = 35 + (4 - i) }, res)
+		Kit.make("UIStroke", { Color = PX.Black, Thickness = 3 }, blk)
+		Kit.make("Frame", { Name = "Lip", BackgroundColor3 = PX.White, BackgroundTransparency = i == 1 and 0 or 0.7, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 3), ZIndex = 39 }, blk)
+		ui.ResPodium[i] = blk
+	end
+	ui.ResArt = Kit.make("Frame", { Name = "ArtBox", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.27, 0.875), Size = UDim2.fromScale(0.34, 0.56), ZIndex = 40 }, res)
+	-- twinkles round the winner: little pixel crosses that blink
+	ui.Twinkles = {}
+	for i, pos in ipairs({ { 0.12, 0.42 }, { 0.42, 0.38 }, { 0.09, 0.66 }, { 0.45, 0.6 }, { 0.17, 0.33 }, { 0.38, 0.75 } }) do
+		local t = Kit.make("Frame", { Name = "Twinkle" .. i, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(pos[1], pos[2]), Size = UDim2.fromOffset(15, 15), ZIndex = 42 }, res)
+		for _, q in ipairs({ { 5, 0, 5, 15 }, { 0, 5, 15, 5 } }) do
+			Kit.make("Frame", { BackgroundColor3 = PX.White, BorderSizePixel = 0, Position = UDim2.fromOffset(q[1], q[2]), Size = UDim2.fromOffset(q[3], q[4]), ZIndex = 43 }, t)
+		end
+		ui.Twinkles[i] = t
+	end
+	-- top: VICTORY / DEFEAT, then the band with the winner's name and their title
+	ui.ResOutcome = Kit.text(res, { Name = "Outcome", Text = "", TextColor3 = C.Gold, ZIndex = 45, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.075), Size = UDim2.fromScale(0.4, 0.06), TextStrokeTransparency = 0, TextStrokeColor3 = PX.Black })
+	local band = Kit.make("Frame", { Name = "Band", BackgroundColor3 = C.Red, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(1.2, 0.16), Rotation = -4, ZIndex = 44 }, res)
+	ui.ResBand = band
+	for k, y in ipairs({ 0, 1 }) do -- 8-bit trim: a black rule and a white rule along each edge
+		Kit.make("Frame", { Name = "Trim" .. k, BackgroundColor3 = PX.Black, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, y), Position = UDim2.fromScale(0, y), Size = UDim2.new(1, 0, 0, 6), ZIndex = 45 }, band)
+		Kit.make("Frame", { Name = "Rule" .. k, BackgroundColor3 = PX.White, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, y), Position = UDim2.new(0, 0, y, y == 0 and 9 or -9), Size = UDim2.new(1, 0, 0, 3), ZIndex = 45 }, band)
+	end
+	ui.ResBandEdge = Kit.make("Frame", { Name = "BandEdge", BackgroundColor3 = C.Gold, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.29), Size = UDim2.fromScale(1.2, 0.012), Rotation = -4, ZIndex = 44 }, res)
+	ui.ResWinner = bigText(res, { Name = "Winner", Text = "", TextColor3 = C.Paper, ZIndex = 46, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.185), Size = UDim2.fromScale(0.7, 0.09), Rotation = -4 })
+	ui.ResTitle = Kit.text(res, { Name = "WinnerTitle", Text = "", TextColor3 = C.Gold, ZIndex = 46, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.258), Size = UDim2.fromScale(0.4, 0.035), Rotation = -4, TextStrokeTransparency = 0, TextStrokeColor3 = PX.Black })
+	-- MATCH STATS: an 8-bit framed table, each row with the fighter's face and a bar for their share of damage
+	local stats = Kit.make("Frame", { Name = "Stats", BackgroundColor3 = PX.Panel, BorderSizePixel = 0, Position = UDim2.fromScale(0.52, 0.35), Size = UDim2.fromScale(0.4, 0.29), ZIndex = 44 }, res)
+	Kit.make("UIStroke", { Name = "Edge", Color = PX.Black, Thickness = 3 }, stats)
+	local line = Kit.make("Frame", { Name = "Line", BackgroundTransparency = 1, Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6), ZIndex = 45 }, stats)
+	Kit.make("UIStroke", { Color = PX.White, Thickness = 2 }, line)
 	ui.ResStats = stats
-	ui.StatsMat = Kit.shrine(stats, 6)
-	Kit.text(stats, { Name = "Head", Text = "MATCH STATS", TextColor3 = Kit.Brass, ZIndex = 33, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.07), Size = UDim2.fromScale(0.6, 0.11) })
-	ui.ResRows = {}
+	local headBar = Kit.make("Frame", { Name = "HeadBar", BackgroundColor3 = PX.Black, BorderSizePixel = 0, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(1, 0.2), ZIndex = 45 }, stats)
+	Kit.text(headBar, { Name = "Head", Text = "MATCH STATS", TextColor3 = C.Gold, ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.2), Size = UDim2.fromScale(0.6, 0.6) })
+	ui.ResRows, ui.ResFaceBox, ui.ResDmgBar = {}, {}, {}
 	for row = 2, 3 do
-		local band2 = Kit.make("Frame", { Name = "Row" .. row, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.45, Position = UDim2.fromScale(0.03, 0.43 + (row - 2) * 0.27), Size = UDim2.fromScale(0.94, 0.23), ZIndex = 32 }, stats)
-		ui.ResRows[row - 1] = Kit.make("Frame", { Name = "Win", BackgroundColor3 = C.Gold, Visible = false, Size = UDim2.fromScale(0.012, 1), ZIndex = 33 }, band2)
+		local y = 0.42 + (row - 2) * 0.29
+		local band2 = Kit.make("Frame", { Name = "Row" .. row, BackgroundColor3 = PX.Night, BackgroundTransparency = 0.2, BorderSizePixel = 0, Position = UDim2.fromScale(0.03, y), Size = UDim2.fromScale(0.94, 0.25), ZIndex = 45 }, stats)
+		ui.ResRows[row - 1] = Kit.make("Frame", { Name = "Win", BackgroundColor3 = C.Gold, BorderSizePixel = 0, Visible = false, Size = UDim2.fromScale(0.012, 1), ZIndex = 47 }, band2)
+		local face = Kit.make("Frame", { Name = "Face", BackgroundColor3 = PX.Black, BorderSizePixel = 0, ClipsDescendants = true, Position = UDim2.fromScale(0.02, 0.06), Size = UDim2.fromScale(0.1, 0.88), ZIndex = 46 }, band2)
+		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, face)
+		Kit.make("UIStroke", { Color = PX.White, Thickness = 2 }, face)
+		ui.ResFaceBox[row - 1] = face
+		local track = Kit.make("Frame", { Name = "DmgTrack", BackgroundColor3 = PX.Black, BorderSizePixel = 0, Position = UDim2.fromScale(0.15, 0.84), Size = UDim2.fromScale(0.8, 0.1), ZIndex = 46 }, band2)
+		ui.ResDmgBar[row - 1] = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, BorderSizePixel = 0, Size = UDim2.fromScale(0, 1), ZIndex = 47 }, track)
 	end
 	ui.Stats = {}
 	for row = 1, 3 do
 		for col = 1, 3 do
-			local y = row == 1 and 0.25 or (0.46 + (row - 2) * 0.27)
-			local t = Kit.text(stats, { Name = "S" .. row .. col, Text = "", ZIndex = 33, TextColor3 = row == 1 and C.Dim or C.Paper, Position = UDim2.fromScale(0.06 + (col - 1) * 0.31, y), Size = UDim2.fromScale(0.28, row == 1 and 0.1 or 0.17), TextXAlignment = col == 1 and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center })
+			local y = row == 1 and 0.235 or (0.44 + (row - 2) * 0.29)
+			local x = col == 1 and 0.16 or (0.45 + (col - 2) * 0.27)
+			local t = Kit.text(stats, { Name = "S" .. row .. col, Text = "", ZIndex = 48, TextColor3 = row == 1 and PX.Grey or C.Paper, Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(col == 1 and 0.3 or 0.24, row == 1 and 0.09 or 0.15), TextXAlignment = col == 1 and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center })
 			Kit.cap(t, row == 1 and 18 or 30)
 			ui.Stats[row * 10 + col] = t
 		end
@@ -17389,16 +17449,19 @@ function MatchScreens.Build(hud, r, remote)
 	ui.Stats[13].Text = "DAMAGE"
 	ui.ResButtons = {}
 	local function button(label, y, fn, primary)
-		local base = primary and C.Red or Kit.Wood
-		local b = Kit.make("TextButton", { Name = "Btn_" .. label:gsub("%W", ""), Text = "", AutoButtonColor = false, BackgroundColor3 = base, Position = UDim2.fromScale(0.52, y), Size = UDim2.fromScale(0.4, 0.07), ZIndex = 32 }, res)
-		Kit.make("UIStroke", { Color = primary and C.Gold or Color3.fromRGB(120, 84, 52), Thickness = 3 }, b)
-		local l = Kit.text(b, { Name = "Label", Text = label, ZIndex = 33, Position = UDim2.fromScale(0.06, 0.25), Size = UDim2.fromScale(0.88, 0.5) })
+		local base = primary and C.Red or PX.Panel
+		local b = Kit.make("TextButton", { Name = "Btn_" .. label:gsub("%W", ""), Text = "", AutoButtonColor = false, BackgroundColor3 = base, BorderSizePixel = 0, Position = UDim2.fromScale(0.52, y), Size = UDim2.fromScale(0.4, 0.068), ZIndex = 44 }, res)
+		Kit.make("UIStroke", { Name = "Edge", Color = PX.Black, Thickness = 3 }, b)
+		local lineF = Kit.make("Frame", { Name = "Line", BackgroundTransparency = 1, Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6), ZIndex = 45 }, b)
+		local ls = Kit.make("UIStroke", { Color = primary and PX.White or PX.Grey, Thickness = 2 }, lineF)
+		Kit.make("Frame", { Name = "Shade", BackgroundColor3 = PX.Black, BackgroundTransparency = 0.6, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 5), ZIndex = 45 }, b)
+		local l = Kit.text(b, { Name = "Label", Text = label, ZIndex = 46, Position = UDim2.fromScale(0.06, 0.24), Size = UDim2.fromScale(0.88, 0.5), TextStrokeTransparency = 0, TextStrokeColor3 = PX.Black })
 		b.MouseEnter:Connect(function()
-			b.BackgroundColor3 = primary and C.Red:Lerp(C.Gold, 0.25) or Kit.LacquerDark
+			ls.Color = C.Gold
 			UISound.Play("Hover")
 		end)
 		b.MouseLeave:Connect(function()
-			b.BackgroundColor3 = base
+			ls.Color = primary and PX.White or PX.Grey
 		end)
 		b.Activated:Connect(function()
 			UISound.Play("Select")
@@ -17417,7 +17480,7 @@ function MatchScreens.Build(hud, r, remote)
 			l.Text = "WAITING..."
 		end
 	end, true)
-	ui.ArcadeLine = Kit.text(res, { Name = "ArcadeLine", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 33, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromScale(0.6, 0.05), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	ui.ArcadeLine = Kit.text(res, { Name = "ArcadeLine", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 46, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromScale(0.6, 0.04), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	button("CHARACTERS", 0.76, function()
 		net:FireServer("Leave")
 		if router.InParty and router.InParty() then
@@ -17436,7 +17499,8 @@ local function setArt(box, key, n, mirrored)
 	if ui[key] then
 		FighterArt.Set(ui[key], n)
 	else
-		ui[key] = FighterArt.Sprite(box, n, { Name = "Art", ZIndex = 27, Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromScale(1, 1) }, nil, mirrored)
+		-- one above its box: with Global sorting (Studio) a lower ZIndex would draw under the dark results sheet
+		ui[key] = FighterArt.Sprite(box, n, { Name = "Art", ZIndex = box.ZIndex + 1, Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromScale(1, 1) }, nil, mirrored)
 	end
 end
 
@@ -17577,17 +17641,42 @@ function MatchScreens.Step(now)
 		for _, b in ipairs(ui.ResBeam) do
 			b.BackgroundColor3 = rr.Accent
 		end
+		ui.ResTitle.Text = teams and "" or string.upper(rr.Title or "")
+		ui.ResPodium[1].BackgroundColor3 = rr.Accent
+		for _, rg in ipairs(ui.ResRings) do
+			rg.Color = rr.Accent
+		end
+		for i, c in ipairs(ui.Confetti) do
+			c.F.BackgroundColor3 = ({ rr.Accent, C.Gold, Color3.new(1, 1, 1) })[i % 3 + 1]
+		end
+		ui.ResAt = os.clock()
 		for i, mark in ipairs(ui.ResRows) do
 			mark.Visible = i == w
 		end
 		setArt(ui.ResArt, "ResArtRec", n, false)
-		FighterArt.Play(ui.ResArtRec, "victory")
+		-- the winning pose, held on its last drawing (no drop back into the idle, which steps like a walk)
+		ui.ResArtRec.NoSettle = true
+		FighterArt.PlayHold(ui.ResArtRec, "victory", math.huge)
+		local total = math.max(1, wsa("DuelDamage1", 0) + wsa("DuelDamage2", 0))
 		for slot = 1, 2 do
 			local m = bodyIn(slot)
-			local nm = m and DuelConfig.Roster[m:GetAttribute("FighterId") or 1].Name or "-"
+			local fid = m and (m:GetAttribute("FighterId") or 1)
+			local nm = fid and DuelConfig.Roster[fid].Name or "-"
 			ui.Stats[(slot + 1) * 10 + 1].Text = nm
 			ui.Stats[(slot + 1) * 10 + 2].Text = tostring(wsa("DuelMaxCombo" .. slot, 0))
 			ui.Stats[(slot + 1) * 10 + 3].Text = tostring(math.floor(wsa("DuelDamage" .. slot, 0)))
+			ui.ResDmgBar[slot].Size = UDim2.fromScale(math.clamp(wsa("DuelDamage" .. slot, 0) / total, 0, 1), 1)
+			ui.ResDmgBar[slot].BackgroundColor3 = fid and DuelConfig.Roster[fid].Accent or C.Gold
+			if fid then
+				local key = "ResFace" .. slot
+				if ui[key] then
+					FighterArt.Set(ui[key], fid)
+				else
+					local box = ui.ResFaceBox[slot]
+					ui[key] = FighterArt.Sprite(box, fid, { Name = "Art", ZIndex = box.ZIndex + 1, Size = UDim2.fromScale(1, 1) }, "face", false)
+					ui[key].Fill, ui[key].Still = true, true -- the same head-and-shoulders framing as the roster tiles
+				end
+			end
 		end
 		ui.Rematch.Label.Text = "REMATCH"
 		-- entrance: the band sweeps across, the outcome drops in, the stats and buttons slide in from the right
@@ -17627,6 +17716,29 @@ function MatchScreens.Step(now)
 		end
 	end
 	ui.Res.Visible = over
+	if over and ui.ResAt then
+		-- the celebration: rings pulse out, twinkles blink, confetti falls (all still with REDUCE MOTION)
+		local still = Kit.ReduceMotion
+		local age = os.clock() - ui.ResAt
+		for i, rg in ipairs(ui.ResRings) do
+			local k = still and (i / 4) or ((age * 0.5 + i / 4) % 1)
+			local sz = 0.3 + 0.9 * k
+			rg.Parent.Size = UDim2.fromScale(sz, sz)
+			rg.Transparency = 0.25 + 0.75 * k
+		end
+		for i, tw in ipairs(ui.Twinkles) do
+			tw.Visible = still or math.floor(age * 3 + i * 0.7) % 3 ~= 0
+		end
+		for _, c in ipairs(ui.Confetti) do
+			c.F.Visible = not still
+			if not still then
+				local y = (c.Phase + age * c.Speed) % 1.1 - 0.05
+				-- whole steps sideways, like an 8-bit sprite, never a smooth drift
+				local x = c.X + (math.floor(age * 4 + c.Phase * 8) % 2 == 0 and c.Sway or -c.Sway)
+				c.F.Position = UDim2.fromScale(x, y)
+			end
+		end
+	end
 	if over then
 		-- ARCADE: the first button moves the run on
 		local res = me:GetAttribute("ArcadeResult") or ""
@@ -25496,23 +25608,42 @@ check(ms.Results.Stats.Row2.Win.Visible and not ms.Results.Stats.Row3.Win.Visibl
 check(not hud.Top.Visible, "results: the fight HUD steps aside")
 check(ms.Results.Btn_REMATCH.BackgroundColor3 == DuelConfig.Ui.Red and ms.Results.Btn_MAINMENU.BackgroundColor3 ~= DuelConfig.Ui.Red, "results: the next fight is the main button")
 check(hud.Top:FindFirstChild("Plate") ~= nil and hud.Top.Clock:FindFirstChild("Round") ~= nil, "HUD: a backing plate and the round under the clock")
-do -- the neon-noir look: black strip with a neon rule, no shrine fittings, battery cells, P1 cyan / P2 pink
+do -- the 8-bit look: flat palette, white-line frames, ten chunky blocks, no shrine fittings or scanlines
 	local CH = env.require(cfolder.CombatHud)
-	local N = CH.Neon
-	local shown = 0
+	local P = CH.Pixel
+	local shown, scan = 0, 0
 	for _, c in ipairs(hud.Top:GetChildren()) do
 		if (c.Name == "Rail" or c.Name == "PortMat" or c.Name == "LanternCap") and c.Visible then
 			shown += 1
 		end
 	end
+	for _, d in ipairs(hud.Top:GetDescendants()) do
+		scan += (d.Name == "Scanlines" or d:IsA("UIGradient")) and 1 or 0
+	end
 	local cells = 0
 	for _, c in ipairs(hud.Top.Bar1:GetChildren()) do
 		cells += c.Name == "Cell" and 1 or 0
 	end
-	check(shown == 0 and hud.Top.Plate:FindFirstChild("NeonRule") and hud.Top.Clock.BackgroundColor3 == N.Black and cells == CH.Cells - 1, "HUD: a black strip with a neon rule, battery cells, no shrine fittings")
-	check(hud.Top.FighterName1.TextColor3 == N.Side[1] and hud.Top.FighterName2.TextColor3 == N.Side[2], "HUD: P1 reads cyan, P2 pink")
+	check(shown == 0 and scan == 0 and hud.Top.Clock.BackgroundColor3 == P.Black and cells == CH.Cells - 1 and CH.Cells == 10 and hud.Top.Plate.BackgroundTransparency == 1, "HUD: 8-bit, flat colours, ten health blocks, no strip, gradients, scanlines or shrine fittings")
+	check(hud.Top.FighterName1.TextColor3 == P.Side[1] and hud.Top.FighterName2.TextColor3 == P.Side[2], "HUD: P1 and P2 names in their side colours")
 	local res = ms.Results
-	check(res:FindFirstChild("StatsMat") and res.StatsMat:FindFirstChild("Stud4") and res.StatsMat.Position.X.Scale == res.Stats.Position.X.Scale, "results: the stats sit on a lacquer plaque that follows them in")
+	check(res.Stats:FindFirstChild("Line") and res.Stats.Row2:FindFirstChild("Face") and res.Stats.Row2.DmgTrack.Fill.Size.X.Scale > 0 and res.WinnerTitle.Text ~= "", "results: framed stats with faces and damage bars; the winner's title under the name")
+	check(res:FindFirstChild("Step1") and res.Step1.BackgroundColor3 == res.Spot.Beam6.BackgroundColor3 and res:FindFirstChild("Rings") and res:FindFirstChild("Confetti"), "results: the winner on a podium in their colour, with rings and confetti")
+	local under = nil
+	local function walk(o, z)
+		for _, c in ipairs(o:GetChildren()) do
+			local cz = z
+			if c:IsA("GuiObject") then
+				if c.ZIndex < z then under = c.Name end
+				cz = c.ZIndex
+			end
+			walk(c, cz)
+		end
+	end
+	walk(res, res.ZIndex)
+	check(under == nil, "results: every part draws above the part it sits in, so Studio's Global sorting keeps it all visible (" .. tostring(under) .. ")")
+	local art = res.ArtBox:FindFirstChild("Art")
+	check(art and art.ZIndex > res.ZIndex, "results: the winner's art draws above the dark results sheet")
 	local pm = hud:FindFirstChild("PauseMenu")
 	check(pm and pm:FindFirstChild("BoxMat") ~= nil, "pause: the box is a lacquer plaque too")
 end

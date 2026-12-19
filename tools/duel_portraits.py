@@ -165,7 +165,9 @@ def build(path, n):
 
 
 def main():
-	files = sorted(f for f in os.listdir(SRC) if f[:2].isdigit())
+	# the roster's own folders, in slot order (the sheets folder also keeps retired fighters: 01_kaze, 09_hayate)
+	from duel_fighters_v2 import FOLDERS
+	files = [f + ".webp" for f in FOLDERS]
 	count = len(files)
 	rows = (count + PER_ROW - 1) // PER_ROW
 	sheet = Image.new("RGBA", (PER_ROW * 4 * CELL, rows * CELL), (0, 0, 0, 0))

@@ -1695,23 +1695,42 @@ check(ms.Results.Stats.Row2.Win.Visible and not ms.Results.Stats.Row3.Win.Visibl
 check(not hud.Top.Visible, "results: the fight HUD steps aside")
 check(ms.Results.Btn_REMATCH.BackgroundColor3 == DuelConfig.Ui.Red and ms.Results.Btn_MAINMENU.BackgroundColor3 ~= DuelConfig.Ui.Red, "results: the next fight is the main button")
 check(hud.Top:FindFirstChild("Plate") ~= nil and hud.Top.Clock:FindFirstChild("Round") ~= nil, "HUD: a backing plate and the round under the clock")
-do -- the neon-noir look: black strip with a neon rule, no shrine fittings, battery cells, P1 cyan / P2 pink
+do -- the 8-bit look: flat palette, white-line frames, ten chunky blocks, no shrine fittings or scanlines
 	local CH = env.require(cfolder.CombatHud)
-	local N = CH.Neon
-	local shown = 0
+	local P = CH.Pixel
+	local shown, scan = 0, 0
 	for _, c in ipairs(hud.Top:GetChildren()) do
 		if (c.Name == "Rail" or c.Name == "PortMat" or c.Name == "LanternCap") and c.Visible then
 			shown += 1
 		end
 	end
+	for _, d in ipairs(hud.Top:GetDescendants()) do
+		scan += (d.Name == "Scanlines" or d:IsA("UIGradient")) and 1 or 0
+	end
 	local cells = 0
 	for _, c in ipairs(hud.Top.Bar1:GetChildren()) do
 		cells += c.Name == "Cell" and 1 or 0
 	end
-	check(shown == 0 and hud.Top.Plate:FindFirstChild("NeonRule") and hud.Top.Clock.BackgroundColor3 == N.Black and cells == CH.Cells - 1, "HUD: a black strip with a neon rule, battery cells, no shrine fittings")
-	check(hud.Top.FighterName1.TextColor3 == N.Side[1] and hud.Top.FighterName2.TextColor3 == N.Side[2], "HUD: P1 reads cyan, P2 pink")
+	check(shown == 0 and scan == 0 and hud.Top.Clock.BackgroundColor3 == P.Black and cells == CH.Cells - 1 and CH.Cells == 10 and hud.Top.Plate.BackgroundTransparency == 1, "HUD: 8-bit, flat colours, ten health blocks, no strip, gradients, scanlines or shrine fittings")
+	check(hud.Top.FighterName1.TextColor3 == P.Side[1] and hud.Top.FighterName2.TextColor3 == P.Side[2], "HUD: P1 and P2 names in their side colours")
 	local res = ms.Results
-	check(res:FindFirstChild("StatsMat") and res.StatsMat:FindFirstChild("Stud4") and res.StatsMat.Position.X.Scale == res.Stats.Position.X.Scale, "results: the stats sit on a lacquer plaque that follows them in")
+	check(res.Stats:FindFirstChild("Line") and res.Stats.Row2:FindFirstChild("Face") and res.Stats.Row2.DmgTrack.Fill.Size.X.Scale > 0 and res.WinnerTitle.Text ~= "", "results: framed stats with faces and damage bars; the winner's title under the name")
+	check(res:FindFirstChild("Step1") and res.Step1.BackgroundColor3 == res.Spot.Beam6.BackgroundColor3 and res:FindFirstChild("Rings") and res:FindFirstChild("Confetti"), "results: the winner on a podium in their colour, with rings and confetti")
+	local under = nil
+	local function walk(o, z)
+		for _, c in ipairs(o:GetChildren()) do
+			local cz = z
+			if c:IsA("GuiObject") then
+				if c.ZIndex < z then under = c.Name end
+				cz = c.ZIndex
+			end
+			walk(c, cz)
+		end
+	end
+	walk(res, res.ZIndex)
+	check(under == nil, "results: every part draws above the part it sits in, so Studio's Global sorting keeps it all visible (" .. tostring(under) .. ")")
+	local art = res.ArtBox:FindFirstChild("Art")
+	check(art and art.ZIndex > res.ZIndex, "results: the winner's art draws above the dark results sheet")
 	local pm = hud:FindFirstChild("PauseMenu")
 	check(pm and pm:FindFirstChild("BoxMat") ~= nil, "pause: the box is a lacquer plaque too")
 end
