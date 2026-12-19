@@ -1383,6 +1383,43 @@ do -- the face, huge, on the attacker's side (P1 stands left of the other fighte
 end
 E.__STEP(MV.Ult.Startup + MV.Ult.Active + 1.6)
 check(not hud.Fx.Band.Visible and hud.Fx.BarTop.Size.Y.Scale == 0, "and returns to the fight")
+-- PIXEL-ART EFFECTS: every shape has every frame drawn inside its grid in the four shades; every swing
+-- smear is a real shape for a real move; the ultimate's pieces are stepped onto the pixel grid
+do
+	local PixelFx = env.require(cfolder.PixelFx)
+	local FxM = env.require(cfolder.Fx)
+	local okShapes = true
+	for name, sh in pairs(PixelFx.Shapes) do
+		for f = 1, sh.Frames do
+			local runs = PixelFx.Runs(name, f)
+			if #runs == 0 then
+				okShapes = false
+			end
+			for _, r in ipairs(runs) do
+				if r.X < 0 or r.X + r.Len > sh.N or r.Y < 0 or r.Y >= sh.N or r.Shade < 1 or r.Shade > 4 then
+					okShapes = false
+				end
+			end
+		end
+	end
+	check(okShapes, "pixel effects: every frame of every shape is drawn inside its own grid")
+	local okSwings = true
+	for move, sw in pairs(FxM.Swings) do
+		okSwings = okSwings and MV[move] ~= nil and PixelFx.Shapes[sw[1]] ~= nil
+	end
+	check(okSwings, "every swing smear belongs to a real move and a real shape")
+	local host = E.__inst("Frame")
+	local before = PixelFx.Live()
+	local fx = PixelFx.Play(host, "Slash", E.Color3.new(1, 0, 0), { Mirror = true })
+	check(PixelFx.Live() == before + 1 and #host:GetChildren() == 1, "a pixel effect plays in its host")
+	E.__STEP(0.5)
+	check(fx.Dead and #host:GetChildren() == 0, "and is gone when its frames are done")
+	local piece = E.__inst("Frame")
+	piece.Rotation = 31
+	piece.Size = E.UDim2.fromScale(0.0001, 0.3)
+	FxM.PixelSnap(piece)
+	check(piece.Rotation == 45 and piece.Size.X.Scale > 0, "ultimate pieces turn in 45-degree steps and never vanish to nothing")
+end
 c4:SetAttribute("Health", CB.MaxHealth)
 settleCombat()
 -- pause: the menu covers the fight and the fighter stops taking keys

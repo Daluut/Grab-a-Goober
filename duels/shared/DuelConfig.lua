@@ -114,7 +114,7 @@ DuelConfig.Combat = {
 	-- HIT RELIABILITY: normals (light, heavy, sweep) turn to face the opponent when they are within AutoFace
 	-- studs; every attack is tested every HitEvery seconds of its active part; HitSlack studs of extra reach
 	-- and BackSlack studs behind the attacker cover the other player's network delay
-	AutoFace = 8,
+	AutoFace = 8, GlideSpeed = 1.5, -- (GlideSpeed: faster than this a fighter's sprite glides between pixels)
 	HitEvery = 0.025,
 	HitSlack = 0.45,
 	BackSlack = 1.0,

@@ -75,6 +75,20 @@ end
 
 -- shrine fittings: lacquer red and old gold, like the gates and lanterns on the stages
 local LACQUER, LACQUER_DARK, BRASS, WOOD = Color3.fromRGB(176, 40, 46), Color3.fromRGB(70, 14, 24), Color3.fromRGB(222, 182, 92), Color3.fromRGB(34, 20, 18)
+
+-- PIXEL SHADING: hard-edged bands of colour instead of smooth gradients, the way a pixel artist shades a
+-- bar (a highlight row, the base, a shadow row). stepped({ { upTo, color }, ... }) -> ColorSequence
+local function stepped(bands)
+	local kps, from = {}, 0
+	for i, b in ipairs(bands) do
+		table.insert(kps, ColorSequenceKeypoint.new(from, b[2]))
+		local to = i == #bands and 1 or b[1]
+		table.insert(kps, ColorSequenceKeypoint.new(math.max(from, to - (i == #bands and 0 or 0.001)), b[2]))
+		from = to
+	end
+	return ColorSequence.new(kps)
+end
+CombatHud.Stepped = stepped
 CombatHud.Lacquer, CombatHud.Brass = LACQUER, BRASS
 
 -- gold studs on the four corners of a framed box (outside its clip, so they sit on the frame)
@@ -103,12 +117,12 @@ local function buildSide(top, slot)
 		ClipsDescendants = true,
 	})
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, port)
-	Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(64, 40, 70), Color3.fromRGB(18, 12, 26)) }, port)
+	Kit.make("UIGradient", { Rotation = 90, Color = stepped({ { 0.25, Color3.fromRGB(64, 40, 70) }, { 0.55, Color3.fromRGB(44, 28, 52) }, { 0.8, Color3.fromRGB(30, 20, 40) }, { 1, Color3.fromRGB(18, 12, 26) } }) }, port)
 	-- a lacquered mat behind the portrait, peeking out as a red border
 	local mat = Kit.make("Frame", { Name = "PortMat", BackgroundColor3 = LACQUER, AnchorPoint = port.AnchorPoint, Position = UDim2.new(port.Position.X.Scale, right and 4 or -4, 0, -4), Size = UDim2.new(0.1, 8, 1, 8), ZIndex = 0 }, top)
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, mat)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, mat)
-	Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(LACQUER, LACQUER_DARK) }, mat)
+	Kit.make("UIGradient", { Rotation = 90, Color = stepped({ { 0.5, LACQUER }, { 0.8, LACQUER:Lerp(LACQUER_DARK, 0.5) }, { 1, LACQUER_DARK } }) }, mat)
 	s.PortMat = mat
 	s.Port, s.PortLine = port, portLine
 	s.PortScale = Kit.make("UIScale", { Scale = 1 }, port)
@@ -183,7 +197,7 @@ local function buildSide(top, slot)
 	-- a lacquered rail the bar is set into, with brass end caps (the inner end is a little tab)
 	local rail = Kit.make("Frame", { Name = "Rail", BackgroundColor3 = LACQUER, AnchorPoint = Vector2.new(ax, 0.5), Position = UDim2.new(right and 1 - barX or barX, right and 7 or -7, 0.23, 0), Size = UDim2.new(0.335, 14, 0.3, 12), ZIndex = 0 }, top)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, rail)
-	Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(232, 92, 70)), ColorSequenceKeypoint.new(0.35, LACQUER), ColorSequenceKeypoint.new(1, LACQUER_DARK) }) }, rail)
+	Kit.make("UIGradient", { Rotation = 90, Color = stepped({ { 0.2, Color3.fromRGB(232, 92, 70) }, { 0.65, LACQUER }, { 1, LACQUER_DARK } }) }, rail)
 	for e = 0, 1 do
 		local cap = Kit.make("Frame", { Name = "Cap" .. (e + 1), BackgroundColor3 = BRASS, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(e, 0.5), Size = UDim2.new(0, 9, 1, 8), ZIndex = 2 }, rail)
 		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, cap)
@@ -194,13 +208,14 @@ local function buildSide(top, slot)
 	local pos = UDim2.fromScale(right and 1 or 0, 0)
 	s.Drain = Kit.make("Frame", { Name = "Drain", BackgroundColor3 = Color3.fromRGB(255, 236, 200), AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(1, 1) }, bar)
 	s.Fill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(1, 1) }, bar)
-	s.FillGrad = Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(190, 180, 170)) }, s.Fill)
+	-- the fill in three hard bands (light top row, base, shadow), whatever colour the health makes it
+	s.FillGrad = Kit.make("UIGradient", { Rotation = 90, Color = stepped({ { 0.22, Color3.new(1, 1, 1) }, { 0.7, Color3.fromRGB(226, 218, 206) }, { 1, Color3.fromRGB(170, 158, 150) } }) }, s.Fill)
 	Kit.make("Frame", { Name = "Shine", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.6, Position = UDim2.fromScale(0, 0.12), Size = UDim2.fromScale(1, 0.14) }, s.Fill)
 	-- a dark ink seam across the fill, like the beam lines on the gates
 	Kit.make("Frame", { Name = "Seam", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.55, Position = UDim2.fromScale(0, 0.62), Size = UDim2.new(1, 0, 0, 1), ZIndex = 3 }, bar)
-	-- notches every 10 %
+	-- cells every 10 % (an ink gap the full height of the bar, so the health reads as chunky blocks)
 	for i = 1, 9 do
-		Kit.make("Frame", { Name = "Notch", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.5, Position = UDim2.fromScale(i / 10, 0.7), Size = UDim2.new(0, 2, 0.3, 0), ZIndex = 3 }, bar)
+		Kit.make("Frame", { Name = "Notch", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.35, Position = UDim2.new(i / 10, -1, 0, 0), Size = UDim2.new(0, 2, 1, 0), ZIndex = 3 }, bar)
 	end
 	-- KNOCKOUT: the bar's place shows damage percent (white > gold > red) and the lives left as lanterns
 	local ko = Kit.make("Frame", { Name = "Ko" .. slot, BackgroundTransparency = 1, Visible = false, AnchorPoint = Vector2.new(ax, 0), Position = UDim2.fromScale(right and 1 - barX or barX, 0), Size = UDim2.fromScale(0.335, 0.42) }, top)
@@ -275,7 +290,7 @@ function CombatHud.Build(hud)
 	-- centre: timer, round pips, pause
 	-- the clock is a paper lantern: lacquer body, brass cap and base, ink ribs
 	local clock = pixelBox(top, { Name = "Clock", BackgroundColor3 = LACQUER, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.04), Size = UDim2.fromScale(0.07, 0.58) }, Color3.fromRGB(255, 150, 90))
-	Kit.make("UIGradient", { Rotation = 0, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, LACQUER_DARK), ColorSequenceKeypoint.new(0.5, Color3.fromRGB(214, 70, 56)), ColorSequenceKeypoint.new(1, LACQUER_DARK) }) }, clock)
+	Kit.make("UIGradient", { Rotation = 0, Color = stepped({ { 0.15, LACQUER_DARK }, { 0.32, LACQUER }, { 0.68, Color3.fromRGB(214, 70, 56) }, { 0.85, LACQUER }, { 1, LACQUER_DARK } }) }, clock)
 	for k, y in ipairs({ 0.33, 0.66 }) do
 		Kit.make("Frame", { Name = "Rib" .. k, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.6, Position = UDim2.fromScale(0, y), Size = UDim2.new(1, 0, 0, 1), ZIndex = 1 }, clock)
 	end

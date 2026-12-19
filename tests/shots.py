@@ -277,7 +277,7 @@ def main():
                 continue
             render(shot, assets).save(os.path.join(OUT, shot["tag"] + ".png"))
             n += 1
-        elif line.startswith("SCENE-FAIL") or line.startswith("ERR"):
+        elif line.startswith("SCENE-FAIL") or line.startswith("ERR") or line.startswith("DEBUG"):
             print(line[:400])
     print(f"{n} screenshot(s) in shots/")
     if n == 0:

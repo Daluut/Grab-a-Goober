@@ -13,6 +13,10 @@
 	                     brings the white impact flash and the big shake, then it all fades back to the fight
 	  landing / dashing  little dust puffs at the feet
 	  workspace.DuelShots   each projectile gets a glowing pixel orb and a trail in its owner's colour
+	PIXEL-ART EFFECTS (PixelFx): every swing draws its own pixel smear in the fighter's colour (Fx.Swings:
+	sword arcs, a low sweep, rising and diving arcs, dash speed lines), every clean hit a pixel impact star
+	(plus a shockwave ring on heavy hits), a block a small guard ring, landings a dust puff, projectiles a
+	spinning pixel orb, and the ultimate's finishing blow a giant arc, star and ring.
 	Pixel squares are pooled and capped so effects stay cheap on low-end devices.
 
 	Fx.Init(gui)   the ScreenGui the screen-space layers go in (the HUD)
@@ -25,6 +29,8 @@ local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local PixelFx = require(script.Parent:WaitForChild("PixelFx"))
+local Moves = require(RS.Duels:WaitForChild("Moves"))
 
 local Fx = {}
 local C = DuelConfig.Ui
@@ -66,6 +72,29 @@ local function billboard(pos, w, h)
 	return bb
 end
 
+-- a world billboard exactly N art pixels square (x scale), on the arena's pixel grid, for a PixelFx flipbook
+local function pixelBoard(pos, N, scale)
+	scale = scale or 1
+	local side = N * P * scale
+	local bb = billboard(Vector3.new(math.floor(pos.X / P + 0.5) * P, math.floor(pos.Y / P + 0.5) * P, 0), side, side)
+	bb.Name = "PixelFx"
+	return bb
+end
+
+-- play a pixel-art effect at a point in the arena (mirror = facing left)
+function Fx.Pixel(pos, shape, color, mirror, scale, fps)
+	local N = PixelFx.Shapes[shape].N
+	return PixelFx.Play(pixelBoard(pos, N, scale), shape, color, { Mirror = mirror, DestroyHost = true, Fps = fps })
+end
+
+-- the smear each move draws when it swings: shape, where (studs in front of the body, up from the root)
+Fx.Swings = {
+	J1 = { "Slash", 1.1, 0.4 }, J2 = { "Slash", 1.2, 0.2 }, J3 = { "SlashBig", 1.4, 0.3 },
+	Air = { "Slash", 1.1, 0.1 }, Air2 = { "Slash", 1.1, 0.3 },
+	Low = { "Sweep", 1.2, -1.2 }, Launch = { "SlashUp", 0.9, 0.9 }, Spike = { "SlashDown", 1, -0.2 },
+	Dash = { "Streak", -0.2, 0.2 }, Rise = { "SlashUp", 0.7, 1 },
+}
+
 function Fx.Shake(amount, time)
 	if amount > shake.Amount * math.clamp((shake.Until - os.clock()) / shake.Len, 0, 1) then
 		shake.Amount, shake.Until, shake.Len = amount, os.clock() + time, time
@@ -93,7 +122,8 @@ function Fx.Spark(pos, color, count, speed)
 end
 
 function Fx.Dust(pos, dir)
-	for _ = 1, 5 do
+	Fx.Pixel(pos + Vector3.new(0, 0.5, 0), "Puff", Color3.fromRGB(200, 190, 175), dir and dir < 0, 1, 16)
+	for _ = 1, 2 do
 		local size = P * 3
 		local bb = billboard(pos, size, size)
 		local f = Instance.new("Frame")
@@ -353,7 +383,11 @@ function Fx.Ultimate(model)
 			side = me.Position.X < r2.Position.X and -1 or 1
 		end
 	end
-	local face = Fx.CutInFace(n, side)
+	-- the sharp in-game art (v2): the fighter, full body at a whole-number scale, striking their ultimate's
+	-- pose, the same pixels as the fight instead of a blown-up portrait
+	local body = FighterArt.V2(n) ~= nil
+	local face = not body and Fx.CutInFace(n, side) or nil
+	cut.Body = body
 	cut.Face.Visible = face ~= nil
 	cut.Eyes.Visible = face ~= nil
 	if face then
@@ -364,12 +398,21 @@ function Fx.Ultimate(model)
 			cut.Art.Label.Visible = false
 		end
 	else -- no portrait art uploaded: the drawn face, as big as it goes
+		local kind = (not body) and "face" or nil
+		if cut.Art and cut.ArtKind ~= (kind or "body") then
+			cut.Art.Label:Destroy()
+			cut.Art = nil
+		end
 		if cut.Art then
 			cut.Art.Mirrored = side > 0
 			FighterArt.Set(cut.Art, n)
 			cut.Art.Label.Visible = true
 		else
-			cut.Art = FighterArt.Sprite(cut.FaceBox, n, { Name = "Bust", ZIndex = 18, Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0.5, 1) }, "face", side > 0)
+			cut.Art = FighterArt.Sprite(cut.FaceBox, n, { Name = body and "Body" or "Bust", ZIndex = 18, Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0.5, 1) }, kind, side > 0)
+			cut.ArtKind = kind or "body"
+		end
+		if body then
+			FighterArt.Play(cut.Art, "victory")
 		end
 	end
 	local dark = r.Kit.UltColor:Lerp(C.Ink, 0.4)
@@ -408,6 +451,9 @@ function Fx.LayoutCut(t, side)
 	cut.Face.Position = UDim2.fromScale(side < 0 and 0.46 or 0.54, 0.96) -- (its eyes land about 40 % down the screen)
 	cut.FaceBox.Size = UDim2.fromScale(0.9 * push, 1.05 * push)
 	cut.FaceBox.Position = UDim2.fromScale(0.5, 1.02)
+	if cut.Body and cut.Art then -- the full-body art: re-placed every frame (its box grows as the face pushes in)
+		FighterArt.MoveTo(cut.Art, UDim2.fromScale(0.5, 1))
+	end
 	for i, l in ipairs(cut.Lines) do
 		local g = ((t * (2.2 + i * 0.3) + i * 0.37) % 1)
 		l.Position = UDim2.fromScale(side < 0 and (1.2 - g * 1.6) or (-0.2 + g * 1.6), 0.08 + (i - 1) * 0.14)
@@ -426,6 +472,19 @@ function Fx.LayoutCut(t, side)
 	cut.Name.TextTransparency, cut.Who.TextTransparency = 1 - slam * (1 - outK), 1 - slam * (1 - outK)
 	cut.Name.TextStrokeTransparency, cut.Who.TextStrokeTransparency = 1 - slam * (1 - outK), 1 - slam * (1 - outK)
 end
+-- snap a pattern piece to the cut-in's pixel grid (GRID x GRID_Y cells across the screen)
+local GRID, GRID_Y = 240, 135
+function Fx.PixelSnap(p)
+	p.Rotation = math.floor(p.Rotation / 45 + 0.5) * 45
+	local pos, size = p.Position, p.Size
+	local function q(v, n, keep)
+		local r = math.floor(v * n + 0.5) / n
+		return (keep and v > 0 and r == 0) and 1 / n or r
+	end
+	p.Position = UDim2.fromScale(q(pos.X.Scale, GRID), q(pos.Y.Scale, GRID_Y))
+	p.Size = UDim2.fromScale(q(size.X.Scale, GRID, true), q(size.Y.Scale, GRID_Y, true))
+end
+
 local function stepCut(now)
 	local a = cut and cut.Active
 	if not a then
@@ -436,6 +495,16 @@ local function stepCut(now)
 	if hitAt and not a.Impact and hitAt >= (a.Model:GetAttribute("ActionAt") or 0) - 0.05 then
 		a.Impact = now
 		cut.Flash.BackgroundTransparency = Kit.flash(0) -- (REDUCE FLASHES: a soft one)
+		-- the finishing blow in pixel art: a giant arc, an impact star and a shockwave at the one it hit
+		for _, other in ipairs(MatchLink.Fighters()) do
+			local r = other ~= a.Model and other:FindFirstChild("HumanoidRootPart")
+			if r then
+				local at = r.Position + Vector3.new(0, 0.6, 0)
+				Fx.Pixel(at, "SlashBig", a.C2, a.Dir < 0, 2, 16)
+				Fx.Pixel(at, "Burst", a.C1, false, 2, 14)
+				Fx.Pixel(at, "Ring", a.C2, false, 2, 12)
+			end
+		end
 		Fx.Shake(0.5, 0.5)
 	end
 	local total = a.Impact and (a.Impact - a.T0 + 1.4) or (CUT_IN + 1.1)
@@ -464,7 +533,10 @@ local function stepCut(now)
 	end
 	for i, p in ipairs(cut.Pieces) do
 		p.Visible = true
-		a.Pat[2](p, i, (i - 1) / #cut.Pieces, t, a.C1, a.C2, a.Dir)
+		-- pixel-art timing and shapes: stepped at 12 frames a second, turned only in 45-degree steps,
+		-- placed and sized on a coarse screen grid so the pieces read as chunky pixels, never smooth slivers
+		a.Pat[2](p, i, (i - 1) / #cut.Pieces, math.floor(t * 12) / 12, a.C1, a.C2, a.Dir)
+		Fx.PixelSnap(p)
 		if out < 1 then
 			p.BackgroundTransparency = 1 - (1 - p.BackgroundTransparency) * out
 		end
@@ -510,7 +582,8 @@ function Fx.Step(now, dt, views)
 			local dmg = model:GetAttribute("LastDamage") or 0
 			if blocked > s.Block then
 				s.Block = blocked
-				Fx.Spark(pos + Vector3.new(0, 0.4, 0), C.Cyan, 6, 9)
+				Fx.Spark(pos + Vector3.new(0, 0.4, 0), C.Cyan, 3, 9)
+				Fx.Pixel(pos + Vector3.new(0, 0.5, 0), "Ring", C.Cyan, false, 1, 26)
 				Fx.Shake(0.04, 0.08)
 				UISound.Play("Block")
 			end
@@ -531,7 +604,11 @@ function Fx.Step(now, dt, views)
 							end
 						end
 					end
-					Fx.Spark(pos + Vector3.new(0, 0.6, 0), color, math.clamp(math.floor(dmg * 1.2), 5, 16), 10 + dmg)
+					Fx.Spark(pos + Vector3.new(0, 0.6, 0), color, math.clamp(math.floor(dmg * 0.6), 3, 8), 10 + dmg)
+					Fx.Pixel(pos + Vector3.new(0, 0.6, 0), "Burst", color, false, 1, 22)
+					if dmg >= 9 then
+						Fx.Pixel(pos + Vector3.new(0, 0.6, 0), "Ring", color, false, 1, 20)
+					end
 					Fx.Number(pos + Vector3.new(0, 2.6, 0), tostring(dmg), dmg >= 10 and C.Red or C.Paper)
 					Fx.Shake(math.clamp(dmg / 40, 0.05, 0.35), 0.12 + dmg / 80)
 					local combo = 0
@@ -552,6 +629,26 @@ function Fx.Step(now, dt, views)
 						Fx.Shake(0.15, 0.2)
 					end
 					UISound.Play(e[2])
+				end
+			end
+			-- a swing: its pixel smear lands as the move's startup ends
+			local actAt = model:GetAttribute("ActionAt") or 0
+			if model:GetAttribute("Action") == "attack" and actAt > (s.Act or 0) then
+				s.Act = actAt
+				local mvName = model:GetAttribute("Move") or ""
+				local mv, sw = Moves.Get(mvName), Fx.Swings[mvName]
+				if mv and sw then
+					s.Swing = { At = actAt + (mv.Startup or 0) * 0.8, Def = sw }
+				end
+			end
+			if s.Swing and DuelConfig.Now() >= s.Swing.At then
+				local sw = s.Swing.Def
+				s.Swing = nil
+				if model:GetAttribute("Action") == "attack" then
+					local face = model:GetAttribute("Face") or 1
+					local r = DuelConfig.Roster[model:GetAttribute("FighterId") or 1]
+					Fx.Pixel(pos + Vector3.new(face * sw[2], sw[3], 0), sw[1], r and r.Accent or C.Paper, face < 0, 1, 24)
+					UISound.Play("Swing")
 				end
 			end
 			-- the ultimate starts
@@ -611,35 +708,36 @@ function Fx.Step(now, dt, views)
 				bb.AlwaysOnTop = true
 				bb.Adornee = shot
 				local col = shot:GetAttribute("Color") or C.Gold
-				for j = 1, 3 do
-					local f = Instance.new("Frame")
-					f.BorderSizePixel = 0
-					f.AnchorPoint = Vector2.new(0.5, 0.5)
-					f.Position = UDim2.fromScale(0.5, 0.5)
-					local sz = ({ 1, 0.66, 0.33 })[j]
-					f.Size = UDim2.fromScale(sz, sz)
-					f.BackgroundColor3 = j == 3 and Color3.new(1, 1, 1) or col
-					f.BackgroundTransparency = j == 1 and 0.6 or 0
-					f.Parent = bb
-				end
+				-- a spinning pixel-art orb, two arena pixels per orb pixel so it reads at a glance
+				local N = PixelFx.Shapes.Orb.N
+				bb.Size = UDim2.new(N * P * 2, 0, N * P * 2, 0)
 				bb.Parent = shot
-				shotGuis[shot] = { Gui = bb, Color = col }
+				local orbFx = PixelFx.Play(bb, "Orb", col, { Loop = true, Fps = 14, Mirror = (shot.AssemblyLinearVelocity.X < 0) })
+				shotGuis[shot] = { Gui = bb, Color = col, Fx = orbFx }
 			end
 			local g = shotGuis[shot] -- shots of other matches on the server are not ours to draw
 			if g then
-				if math.random() < 0.6 then
+				g.Last = shot.Position
+				if math.random() < 0.5 then
 					Fx.Spark(shot.Position, g.Color, 1, 3)
 				end
-				g.Gui.Frame.Rotation = now * 360
 			end
 		end
 	end
 	for shot in pairs(shotGuis) do
 		if not shot.Parent then
+			local g = shotGuis[shot]
+			if g.Fx then
+				PixelFx.Stop(g.Fx)
+			end
+			if g.Last then -- a pop where it vanished
+				Fx.Pixel(g.Last, "Ring", g.Color, false, 1, 24)
+			end
 			shotGuis[shot] = nil
 		end
 	end
 	stepCut(now)
+	PixelFx.Step(now)
 	-- camera shake
 	local left = shake.Until - now
 	if left <= 0 then

@@ -320,8 +320,12 @@ function FighterView:Update(now, opponentX)
 	local set = self.Set
 	local SP = set.Pixel -- the fighter's own pixel (v2: half an arena pixel)
 	local feetOnFloor = grounded and DuelConfig.Arena.FloorY or feetY
-	local cx = math.floor(pos.X / SP + 0.5) * SP
-	local cy = math.floor(feetOnFloor / SP + 0.5) * SP + (set.FrameH / 2 - (set.FrameH - set.FootY)) * SP
+	-- standing still it sits exactly on the pixel grid; on the move it glides (sub-pixel), so walks, dashes,
+	-- knockbacks and jumps look smooth instead of stepping a pixel at a time
+	local moving = math.abs(vel.X) > CB.GlideSpeed
+	local cx = moving and pos.X or math.floor(pos.X / SP + 0.5) * SP
+	local cy = (not grounded and math.abs(vel.Y) > CB.GlideSpeed) and feetOnFloor or math.floor(feetOnFloor / SP + 0.5) * SP
+	cy += (set.FrameH / 2 - (set.FrameH - set.FootY)) * SP
 	-- a one-pixel step bob while walking or running (every fighter, so a stiff walk cycle still reads as steps)
 	if not act and st.Name == "walk" and grounded then
 		local phase = math.floor((now - st.Since) * 12 * math.clamp(math.abs(vel.X) / DuelConfig.Move.WalkSpeed, 0.6, 1.8))

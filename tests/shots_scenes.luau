@@ -39,7 +39,7 @@ end)
 scene("fight", function()
 	go("Main")
 	E.__STEP(DuelConfig.PickCooldown)
-	send(p1, "VsCpu", 1, "Normal", 16, "LanternShrine")
+	send(p1, "VsCpu", 2, "Normal", 16, "LanternShrine") -- (2: KAZE's new art is waiting for its upload)
 	E.__STEP(1.2)
 	shot("20_versus")
 	for _ = 1, 80 do
@@ -51,8 +51,33 @@ scene("fight", function()
 	E.__STEP(0.6)
 	shot("21_fight")
 	local me = p1.Character
+	do -- a swing and a hit, mid-effect: the pixel smear and the impact star
+		local inst0 = MMs.Of(p1)
+		local cpu0 = inst0 and MMs.Cpu(inst0)
+		local r0, rc = me:FindFirstChild("HumanoidRootPart"), cpu0 and cpu0:FindFirstChild("HumanoidRootPart")
+		if r0 and rc then
+			rc.CFrame = r0.CFrame + E.Vector3.new(6, 0, 0)
+		end
+		InputS.Press("Light")
+		E.__STEP(1 / 60)
+		InputS.Release("Light")
+		E.__STEP(DuelConfig.Moves.J1.Startup + 0.07)
+		shot("21b_swing")
+		E.__STEP(0.6)
+	end
 	me:SetAttribute("Meter", DuelConfig.Combat.MeterMax)
-	E.__STEP(0.1)
+	do -- the CPU stands still a few steps away so the ultimate plays out
+		local inst0 = MMs.Of(p1)
+		local cpu0 = inst0 and MMs.Cpu(inst0)
+		local r0, rc = me:FindFirstChild("HumanoidRootPart"), cpu0 and cpu0:FindFirstChild("HumanoidRootPart")
+		if r0 and rc then
+			rc.CFrame = r0.CFrame + E.Vector3.new(3, 0, 0)
+		end
+		if cpu0 then
+			cpu0:SetAttribute("FrozenUntil", DuelConfig.Now() + 4)
+		end
+	end
+	E.__STEP(1)
 	InputS.Press("Ultimate")
 	E.__STEP(1 / 60)
 	InputS.Release("Ultimate")
