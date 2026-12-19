@@ -368,8 +368,12 @@ function Fx.Init(gui)
 	cut.Band = Kit.make("Frame", { Name = "Band", BackgroundTransparency = 1, Visible = false, Size = UDim2.fromScale(1, 1), ZIndex = 17 }, layer)
 	cut.Panel = Kit.make("Frame", { Name = "Panel", BackgroundColor3 = C.Ink, BorderSizePixel = 0, Size = UDim2.fromScale(0.56, 1), ZIndex = 17, ClipsDescendants = true }, cut.Band)
 	cut.Lines = {}
-	for i = 1, 7 do -- speed lines behind the face
-		cut.Lines[i] = Kit.make("Frame", { Name = "Line" .. i, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 17 }, cut.Panel)
+	for i = 1, 7 do -- speed lines behind the face: pixel dashes that break up towards the tail, not smooth bars
+		local l = Kit.make("Frame", { Name = "Line" .. i, BorderSizePixel = 0, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 17 }, cut.Panel)
+		for d, seg in ipairs({ { 0, 0.52 }, { 0.6, 0.2 }, { 0.86, 0.08 }, { 0.98, 0.02 } }) do
+			Kit.make("Frame", { Name = "Dash" .. d, BorderSizePixel = 0, Position = UDim2.fromScale(seg[1], 0), Size = UDim2.fromScale(seg[2], 1), ZIndex = 17 }, l)
+		end
+		cut.Lines[i] = l
 	end
 	cut.Face = Kit.make("ImageLabel", { Name = "Face", BackgroundTransparency = 1, ResampleMode = Enum.ResamplerMode.Pixelated, AnchorPoint = Vector2.new(0.5, 1), ZIndex = 18 }, cut.Panel)
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, cut.Face)
@@ -481,8 +485,10 @@ function Fx.Ultimate(model)
 	local dark = r.Kit.UltColor:Lerp(C.Ink, 0.4)
 	cut.Panel.BackgroundColor3 = dark
 	for i, l in ipairs(cut.Lines) do
-		l.BackgroundColor3 = i % 2 == 0 and r.Kit.UltColor or r.Kit.UltColor2
-		l.BackgroundTransparency = 0.35 + (i % 3) * 0.15
+		for _, d in ipairs(l:GetChildren()) do
+			d.BackgroundColor3 = i % 2 == 0 and r.Kit.UltColor or r.Kit.UltColor2
+			d.BackgroundTransparency = 0.35 + (i % 3) * 0.15
+		end
 	end
 	cut.Edge.BackgroundColor3 = r.Kit.UltColor2
 	cut.Edge2.BackgroundColor3 = C.Paper
@@ -519,8 +525,10 @@ function Fx.LayoutCut(t, side)
 	end
 	for i, l in ipairs(cut.Lines) do
 		local g = ((t * (2.2 + i * 0.3) + i * 0.37) % 1)
+		g = math.floor(g * 40) / 40 -- moves in whole steps, like the rest of the pixel art
 		l.Position = UDim2.fromScale(side < 0 and (1.2 - g * 1.6) or (-0.2 + g * 1.6), 0.08 + (i - 1) * 0.14)
 		l.Size = UDim2.fromScale(0.5 + (i % 3) * 0.2, 0.012 + (i % 2) * 0.01)
+		l.Rotation = side < 0 and 0 or 180 -- the solid head leads, the broken tail trails
 	end
 	local e = math.clamp((t - 0.05) / 0.5, 0, 1)
 	cut.Eyes.Size = UDim2.fromScale(1, 0.15 * math.clamp(t / 0.1, 0, 1) * (1 - outK))

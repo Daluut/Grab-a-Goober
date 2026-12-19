@@ -7,7 +7,7 @@ return {
 	Home = {}, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 0, -- YOU NEED TO UPLOAD assets/duels/maps/CrimsonBattlefield.png and paste its id here
+		Atlas = 71469578112151, -- assets/duels/maps/CrimsonBattlefield.png
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },
@@ -27,7 +27,7 @@ return {
 		Underfloor = { 14, 6, 6 },
 	},
 	Preview = { Thumb = 0 }, -- YOU NEED TO UPLOAD assets/duels/maps/CrimsonBattlefield_thumb.png (0 = drawn from the stage)
-	Music = 0, -- YOU NEED TO UPLOAD assets/duels/audio/music/stage_CrimsonBattlefield.ogg (0 = silent)
+	Music = 133545357700305, -- assets/duels/audio/music/stage_CrimsonBattlefield.ogg
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 13, Platforms = { { X = -6, Y = 4.5, W = 6 }, { X = 6, Y = 4.5, W = 6 }, { X = 0, Y = 9, W = 5 } } }, -- platforms { X, Y, W } (Duels.Knockout)

@@ -2684,6 +2684,15 @@ do
 	me:SetAttribute("Health", 100)
 	DuelMusicC.Step("Game", 0.1)
 	check(not DuelMusicC.Danger, "healthy again: no heartbeat")
+	-- stage ambience: the stage's loop under the music in the arena, none on the menus
+	local realAmb = MapsM.Get("MountainPass").Ambience
+	MapsM.Get("MountainPass").Ambience = 4242
+	DuelMusicC.Step("Game", 0.1)
+	local ambS = E.game:GetService("SoundService"):FindFirstChild("Ambience_MountainPass")
+	check(DuelMusicC.Ambience == "Amb:MountainPass" and ambS ~= nil and ambS.SoundId == "rbxassetid://4242", "in the arena: the stage's ambience loop plays")
+	DuelMusicC.Step("Menu", 0.1)
+	check(DuelMusicC.Ambience == nil, "on the menus: no stage ambience")
+	MapsM.Get("MountainPass").Ambience = realAmb
 	-- defence moments play their sound
 	dummy:SetAttribute("ParryAt", DuelConfig.Now())
 	E.__STEP(0.1)

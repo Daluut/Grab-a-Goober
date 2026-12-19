@@ -3540,7 +3540,7 @@ return {
 	Home = {}, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 0, -- YOU NEED TO UPLOAD assets/duels/maps/CrimsonBattlefield.png and paste its id here
+		Atlas = 71469578112151, -- assets/duels/maps/CrimsonBattlefield.png
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },
@@ -3560,7 +3560,7 @@ return {
 		Underfloor = { 14, 6, 6 },
 	},
 	Preview = { Thumb = 0 }, -- YOU NEED TO UPLOAD assets/duels/maps/CrimsonBattlefield_thumb.png (0 = drawn from the stage)
-	Music = 0, -- YOU NEED TO UPLOAD assets/duels/audio/music/stage_CrimsonBattlefield.ogg (0 = silent)
+	Music = 133545357700305, -- assets/duels/audio/music/stage_CrimsonBattlefield.ogg
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 13, Platforms = { { X = -6, Y = 4.5, W = 6 }, { X = 6, Y = 4.5, W = 6 }, { X = 0, Y = 9, W = 5 } } }, -- platforms { X, Y, W } (Duels.Knockout)
@@ -12817,6 +12817,10 @@ return CombatHud
 	fighter is under DangerAt health. While anyone's ultimate plays, the music dips to Duck of its volume.
 	The tracks are DuelConfig.Music ids (assets/duels/audio/music/*.ogg from tools/duel_audio.py). An id of 0
 	is not uploaded yet: that track stays silent, and DuelMusic.Missing() lists it for the settings screen.
+	AMBIENCE: in the arena, the stage's own background loop (Maps/<Id>.lua Ambience: wind, rain, insects, fire,
+	a forge... from tools/stage_ambience.py) plays quietly under the music at the SOUND EFFECTS volume; it fades
+	out on the menus and on the results screen, and crossfades when the stage changes. DuelMusic.Ambience = the
+	stage whose loop is wanted (nil: none).
 	DuelMusic.Step(screen, dt)   DuelMusic.Track (the wanted track's name)   DuelMusic.Volume (0..1)
 	DuelMusic.Ducked, DuelMusic.Danger (bools, what the last Step decided)
 ]]
@@ -12826,6 +12830,7 @@ local SoundService = game:GetService("SoundService")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Maps = require(RS.Duels:WaitForChild("Maps"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local DuelMusic = { Track = nil, Volume = 0.5, Duck = 0.35, DangerAt = 0.25, Ducked = false, Danger = false }
 local sounds = {}
@@ -12835,6 +12840,10 @@ local function idOf(name)
 	local map = name:match("^Map:(.+)$")
 	if map then
 		return tonumber(Maps.Get(map).Music) or 0
+	end
+	local amb = name:match("^Amb:(.+)$")
+	if amb then
+		return tonumber(Maps.Get(amb).Ambience) or 0
 	end
 	return tonumber(DuelConfig.Music[name]) or 0
 end
@@ -12847,7 +12856,7 @@ local function sound(name)
 	local s = sounds[name]
 	if not s then
 		s = Instance.new("Sound")
-		s.Name = "Music" .. name:gsub(":", "_")
+		s.Name = (name:match("^Amb:") and "Ambience" or "Music") .. name:gsub("^%a+:", "_")
 		s.SoundId = "rbxassetid://" .. id
 		s.Looped = name ~= "Victory"
 		s.Volume = 0
@@ -12913,6 +12922,17 @@ function DuelMusic.Step(screen, dt)
 	end
 	local duck, danger = scene(screen)
 	DuelMusic.Ducked, DuelMusic.Danger = duck, danger
+	-- the stage's ambience: only in the arena, never over the results
+	local map = screen == "Game" and MatchLink.Get("DuelPhase") ~= "over" and MatchLink.Get("MapId") or nil
+	local amb = map and (tonumber(Maps.Get(map).Ambience) or 0) > 0 and ("Amb:" .. Maps.Get(map).Id) or nil
+	if amb ~= DuelMusic.Ambience then
+		DuelMusic.Ambience = amb
+		local a = amb and sound(amb)
+		if a then
+			a.TimePosition = 0
+			a:Play()
+		end
+	end
 	local d = danger and sound("Danger")
 	if d and not d.IsPlaying then
 		d:Play()
@@ -12924,6 +12944,8 @@ function DuelMusic.Step(screen, dt)
 			target = DuelMusic.Volume * 0.6 * (duck and DuelMusic.Duck or 1)
 		elseif name == "Danger" and danger then
 			target = DuelMusic.Volume * 0.5
+		elseif name == DuelMusic.Ambience then
+			target = UISound.Volume * 0.45 * (duck and 0.5 or 1)
 		end
 		s.Volume += (target - s.Volume) * math.min(1, k * 4)
 		if target == 0 and s.Volume < 0.01 and s.IsPlaying then
@@ -14089,8 +14111,12 @@ function Fx.Init(gui)
 	cut.Band = Kit.make("Frame", { Name = "Band", BackgroundTransparency = 1, Visible = false, Size = UDim2.fromScale(1, 1), ZIndex = 17 }, layer)
 	cut.Panel = Kit.make("Frame", { Name = "Panel", BackgroundColor3 = C.Ink, BorderSizePixel = 0, Size = UDim2.fromScale(0.56, 1), ZIndex = 17, ClipsDescendants = true }, cut.Band)
 	cut.Lines = {}
-	for i = 1, 7 do -- speed lines behind the face
-		cut.Lines[i] = Kit.make("Frame", { Name = "Line" .. i, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 17 }, cut.Panel)
+	for i = 1, 7 do -- speed lines behind the face: pixel dashes that break up towards the tail, not smooth bars
+		local l = Kit.make("Frame", { Name = "Line" .. i, BorderSizePixel = 0, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 17 }, cut.Panel)
+		for d, seg in ipairs({ { 0, 0.52 }, { 0.6, 0.2 }, { 0.86, 0.08 }, { 0.98, 0.02 } }) do
+			Kit.make("Frame", { Name = "Dash" .. d, BorderSizePixel = 0, Position = UDim2.fromScale(seg[1], 0), Size = UDim2.fromScale(seg[2], 1), ZIndex = 17 }, l)
+		end
+		cut.Lines[i] = l
 	end
 	cut.Face = Kit.make("ImageLabel", { Name = "Face", BackgroundTransparency = 1, ResampleMode = Enum.ResamplerMode.Pixelated, AnchorPoint = Vector2.new(0.5, 1), ZIndex = 18 }, cut.Panel)
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, cut.Face)
@@ -14202,8 +14228,10 @@ function Fx.Ultimate(model)
 	local dark = r.Kit.UltColor:Lerp(C.Ink, 0.4)
 	cut.Panel.BackgroundColor3 = dark
 	for i, l in ipairs(cut.Lines) do
-		l.BackgroundColor3 = i % 2 == 0 and r.Kit.UltColor or r.Kit.UltColor2
-		l.BackgroundTransparency = 0.35 + (i % 3) * 0.15
+		for _, d in ipairs(l:GetChildren()) do
+			d.BackgroundColor3 = i % 2 == 0 and r.Kit.UltColor or r.Kit.UltColor2
+			d.BackgroundTransparency = 0.35 + (i % 3) * 0.15
+		end
 	end
 	cut.Edge.BackgroundColor3 = r.Kit.UltColor2
 	cut.Edge2.BackgroundColor3 = C.Paper
@@ -14240,8 +14268,10 @@ function Fx.LayoutCut(t, side)
 	end
 	for i, l in ipairs(cut.Lines) do
 		local g = ((t * (2.2 + i * 0.3) + i * 0.37) % 1)
+		g = math.floor(g * 40) / 40 -- moves in whole steps, like the rest of the pixel art
 		l.Position = UDim2.fromScale(side < 0 and (1.2 - g * 1.6) or (-0.2 + g * 1.6), 0.08 + (i - 1) * 0.14)
 		l.Size = UDim2.fromScale(0.5 + (i % 3) * 0.2, 0.012 + (i % 2) * 0.01)
+		l.Rotation = side < 0 and 0 or 180 -- the solid head leads, the broken tail trails
 	end
 	local e = math.clamp((t - 0.05) / 0.5, 0, 1)
 	cut.Eyes.Size = UDim2.fromScale(1, 0.15 * math.clamp(t / 0.1, 0, 1) * (1 - outK))
@@ -25179,6 +25209,15 @@ do
 	me:SetAttribute("Health", 100)
 	DuelMusicC.Step("Game", 0.1)
 	check(not DuelMusicC.Danger, "healthy again: no heartbeat")
+	-- stage ambience: the stage's loop under the music in the arena, none on the menus
+	local realAmb = MapsM.Get("MountainPass").Ambience
+	MapsM.Get("MountainPass").Ambience = 4242
+	DuelMusicC.Step("Game", 0.1)
+	local ambS = E.game:GetService("SoundService"):FindFirstChild("Ambience_MountainPass")
+	check(DuelMusicC.Ambience == "Amb:MountainPass" and ambS ~= nil and ambS.SoundId == "rbxassetid://4242", "in the arena: the stage's ambience loop plays")
+	DuelMusicC.Step("Menu", 0.1)
+	check(DuelMusicC.Ambience == nil, "on the menus: no stage ambience")
+	MapsM.Get("MountainPass").Ambience = realAmb
 	-- defence moments play their sound
 	dummy:SetAttribute("ParryAt", DuelConfig.Now())
 	E.__STEP(0.1)
