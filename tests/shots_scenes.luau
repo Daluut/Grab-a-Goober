@@ -9,6 +9,9 @@ end
 local function shot(tag)
 	SHOT(tag, E, p1)
 end
+-- the real uploaded art (the tests run with the old art)
+DuelConfig.Art.V2 = REAL_V2
+env.require(RS.Duels.SpriteSet).Reset()
 local cam0 = E.workspace.CurrentCamera
 cam0.ViewportSize = E.Vector2.new(1600, 900)
 for _, p in ipairs(Players:GetPlayers()) do
@@ -156,6 +159,31 @@ scene("intro", function()
 	end
 	Intro.Skip()
 	Intro.Step(t0 + 30)
+end)
+scene("phone", function()
+	E.__VIEWPORT(844, 390)
+	E.__STEP(0.1)
+	for _, name in ipairs({ "Main", "Play", "Select", "Shop" }) do
+		go(name)
+		E.__STEP(0.6)
+		shot("70_phone_" .. name:lower())
+	end
+	go("Main")
+	E.__STEP(DuelConfig.PickCooldown + 0.2)
+	send(p1, "VsCpu", 1, "Normal", 5, "MountainPass")
+	E.__STEP(6)
+	local touch = p1.PlayerGui.DuelHud:FindFirstChild("Touch", true)
+	if touch then
+		touch.Visible = true
+	end
+	E.__STEP(0.2)
+	shot("71_phone_fight")
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(1)
+	E.__VIEWPORT(1600, 900)
+	E.__STEP(0.1)
 end)
 scene("small window", function()
 	E.__VIEWPORT(1150, 666)

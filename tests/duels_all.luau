@@ -1523,7 +1523,7 @@ DuelConfig.Art = {
 	-- (the old frames were shrunk to 62 px, which made them soft). One image each: assets/duels/v2/fighter_NN_1.png
 	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red).
 	V2 = {
-		[1] = { Sheets = { 110145949381838 } }, -- fighter_01_1.png
+		[1] = { Sheets = { 0 } }, -- fighter_01_1.png (re-cut: KAZE now idles side-on, facing the enemy; upload the new file)
 		[2] = { Sheets = { 105449250556869 } }, -- fighter_02_1.png
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
 		[4] = { Sheets = { 114426902367651 } }, -- fighter_04_1.png
@@ -1609,6 +1609,13 @@ DuelConfig.Combat = {
 	-- STUN DECAY: from the After-th hit of one combo, each hit's hitstun is Rate of the one before (never below
 	-- Min of the move's own), so restarting the same string on a reeling fighter runs out instead of looping.
 	Stale = { Size = 6, Memory = 2.5, Step = 0.12, Min = 0.55 },
+	-- HIT RELIABILITY: normals (light, heavy, sweep) turn to face the opponent when they are within AutoFace
+	-- studs; every attack is tested every HitEvery seconds of its active part; HitSlack studs of extra reach
+	-- and BackSlack studs behind the attacker cover the other player's network delay
+	AutoFace = 8,
+	HitEvery = 0.025,
+	HitSlack = 0.45,
+	BackSlack = 1.0,
 	StunDecay = { After = 3, Rate = 0.9, Min = 0.55 },
 	MeterMax = 100, -- full meter = ultimate ready
 	MeterOnHurt = 4, -- meter for taking a hit
@@ -2551,40 +2558,40 @@ return {
 	Fighters = {
 		[1] = { -- 01_kaze
 			Sheets = 1,
-			Scale = 1.105, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 37, Y = 7, Size = 54 },
+			Scale = 1.125, -- drawn this much larger so the idle stands 126 px tall like everyone
+			Head = { X = 37, Y = 9, Size = 53 },
 			Anims = {
-				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
-				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
-				walkbackA = { Loop = true, Frames = { { 1, 13 }, { 1, 12 }, { 1, 11 }, { 1, 10 }, { 1, 9 }, { 1, 8 }, { 1, 7 }, { 1, 6 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 }, Events = { [1] = { "step" }, [5] = { "step" } } },
-				jump_start = { Loop = false, Frames = { { 1, 14 }, { 1, 15 } }, Durations = { 0.0625, 0.0625 } },
-				rise = { Loop = false, Frames = { { 1, 16 }, { 1, 17 } }, Durations = { 0.1, 0.1 } },
-				fall = { Loop = true, Frames = { { 1, 18 }, { 1, 19 } }, Durations = { 0.125, 0.125 } },
-				land = { Loop = false, Frames = { { 1, 20 }, { 1, 21 } }, Durations = { 0.0625, 0.0625 } },
-				crouch_idle = { Loop = true, Frames = { { 1, 14 } }, Durations = { 0.1667 } },
-				dodge_forward = { Loop = false, Frames = { { 1, 22 }, { 1, 23 }, { 1, 24 }, { 1, 25 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 } },
-				dodge_back = { Loop = false, Frames = { { 1, 25 }, { 1, 24 }, { 1, 23 }, { 1, 22 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 } },
-				J1 = { Loop = false, Impact = 2, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.04, 0.05, 0.07, 0.07 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
-				J2 = { Loop = false, Impact = 3, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.05, 0.05, 0.05, 0.08, 0.08, 0.07 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
-				J3 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.07, 0.07, 0.05, 0.09, 0.09, 0.08, 0.08 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				Air = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
-				Air2 = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
-				Launch = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
-				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
-				ult_loop = { Loop = true, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
-				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
-				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
-				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
-				hurt_light = { Loop = false, Frames = { { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833 } },
-				hurt_heavy = { Loop = false, Frames = { { 1, 40 }, { 1, 41 }, { 1, 42 } }, Durations = { 0.0833, 0.0833, 0.0833 } },
-				hurt_air = { Loop = false, Frames = { { 1, 40 }, { 1, 41 }, { 1, 42 } }, Durations = { 0.1, 0.1, 0.1 } },
-				knockdown = { Loop = false, Frames = { { 1, 43 }, { 1, 44 }, { 1, 45 }, { 1, 46 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
-				getup = { Loop = false, Frames = { { 1, 46 }, { 1, 45 }, { 1, 44 }, { 1, 43 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
-				victory = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
-				defeat = { Loop = false, Frames = { { 1, 47 }, { 1, 48 }, { 1, 49 }, { 1, 50 } }, Durations = { 0.125, 0.125, 0.125, 0.125 } },
+				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 1 }, { 1, 0 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
+				walkA = { Loop = true, Frames = { { 1, 3 }, { 1, 4 }, { 1, 5 }, { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
+				walkbackA = { Loop = true, Frames = { { 1, 10 }, { 1, 9 }, { 1, 8 }, { 1, 7 }, { 1, 6 }, { 1, 5 }, { 1, 4 }, { 1, 3 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 }, Events = { [1] = { "step" }, [5] = { "step" } } },
+				jump_start = { Loop = false, Frames = { { 1, 11 }, { 1, 12 } }, Durations = { 0.0625, 0.0625 } },
+				rise = { Loop = false, Frames = { { 1, 13 }, { 1, 14 } }, Durations = { 0.1, 0.1 } },
+				fall = { Loop = true, Frames = { { 1, 15 }, { 1, 16 } }, Durations = { 0.125, 0.125 } },
+				land = { Loop = false, Frames = { { 1, 17 }, { 1, 18 } }, Durations = { 0.0625, 0.0625 } },
+				crouch_idle = { Loop = true, Frames = { { 1, 11 } }, Durations = { 0.1667 } },
+				dodge_forward = { Loop = false, Frames = { { 1, 19 }, { 1, 20 }, { 1, 21 }, { 1, 22 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 } },
+				dodge_back = { Loop = false, Frames = { { 1, 22 }, { 1, 21 }, { 1, 20 }, { 1, 19 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 } },
+				J1 = { Loop = false, Impact = 2, Frames = { { 1, 23 }, { 1, 24 }, { 1, 25 }, { 1, 26 } }, Durations = { 0.04, 0.05, 0.07, 0.07 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				J2 = { Loop = false, Impact = 3, Frames = { { 1, 0 }, { 1, 23 }, { 1, 24 }, { 1, 25 }, { 1, 27 }, { 1, 26 } }, Durations = { 0.05, 0.05, 0.05, 0.08, 0.08, 0.07 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				J3 = { Loop = false, Impact = 4, Frames = { { 1, 0 }, { 1, 23 }, { 1, 24 }, { 1, 24 }, { 1, 25 }, { 1, 27 }, { 1, 26 } }, Durations = { 0.07, 0.07, 0.05, 0.09, 0.09, 0.08, 0.08 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
+				Air = { Loop = false, Impact = 3, Frames = { { 1, 23 }, { 1, 24 }, { 1, 25 }, { 1, 26 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				Air2 = { Loop = false, Impact = 3, Frames = { { 1, 23 }, { 1, 24 }, { 1, 25 }, { 1, 26 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				Launch = { Loop = false, Impact = 4, Frames = { { 1, 0 }, { 1, 23 }, { 1, 24 }, { 1, 24 }, { 1, 25 }, { 1, 27 }, { 1, 26 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
+				Spike = { Loop = false, Impact = 3, Frames = { { 1, 23 }, { 1, 24 }, { 1, 25 }, { 1, 26 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				special1 = { Loop = false, Impact = 4, Frames = { { 1, 0 }, { 1, 23 }, { 1, 24 }, { 1, 24 }, { 1, 25 }, { 1, 27 }, { 1, 26 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
+				special2 = { Loop = false, Impact = 4, Frames = { { 1, 0 }, { 1, 23 }, { 1, 24 }, { 1, 24 }, { 1, 25 }, { 1, 27 }, { 1, 26 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
+				ult_start = { Loop = false, Frames = { { 1, 28 }, { 1, 29 }, { 1, 30 }, { 1, 31 }, { 1, 32 }, { 1, 33 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
+				ult_loop = { Loop = true, Frames = { { 1, 23 }, { 1, 24 }, { 1, 25 }, { 1, 26 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
+				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 0 }, { 1, 23 }, { 1, 24 }, { 1, 24 }, { 1, 25 }, { 1, 27 }, { 1, 26 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				block_hold = { Loop = true, Frames = { { 1, 34 } }, Durations = { 0.125 } },
+				block_hit = { Loop = false, Frames = { { 1, 35 }, { 1, 34 } }, Durations = { 0.0714, 0.0714 } },
+				hurt_light = { Loop = false, Frames = { { 1, 36 }, { 1, 37 } }, Durations = { 0.0833, 0.0833 } },
+				hurt_heavy = { Loop = false, Frames = { { 1, 36 }, { 1, 37 }, { 1, 38 } }, Durations = { 0.0833, 0.0833, 0.0833 } },
+				hurt_air = { Loop = false, Frames = { { 1, 36 }, { 1, 37 }, { 1, 38 } }, Durations = { 0.1, 0.1, 0.1 } },
+				knockdown = { Loop = false, Frames = { { 1, 39 }, { 1, 40 }, { 1, 41 }, { 1, 42 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				getup = { Loop = false, Frames = { { 1, 42 }, { 1, 41 }, { 1, 40 }, { 1, 39 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				victory = { Loop = false, Frames = { { 1, 28 }, { 1, 29 }, { 1, 30 }, { 1, 31 }, { 1, 32 }, { 1, 33 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
+				defeat = { Loop = false, Frames = { { 1, 43 }, { 1, 44 }, { 1, 45 }, { 1, 46 } }, Durations = { 0.125, 0.125, 0.125, 0.125 } },
 			},
 		},
 		[2] = { -- 02_volt
@@ -5505,13 +5512,13 @@ local function inBox(attacker, victim, face, m)
 	end
 	local dx = (rv.Position.X - ra.Position.X) * face
 	local dy = rv.Position.Y - ra.Position.Y
-	if dx < -0.6 or dx > (m.Reach or 0) * mod(attacker, "Reach") then
+	if dx < -(C.BackSlack or 0.6) or dx > (m.Reach or 0) * mod(attacker, "Reach") + (C.HitSlack or 0) then
 		return false
 	end
 	if m.Air then
-		return dy <= 1.5 and dy >= -m.Height
+		return dy <= 1.5 + (C.HitSlack or 0) and dy >= -m.Height
 	end
-	return math.abs(dy) <= m.Height
+	return math.abs(dy) <= m.Height + (C.HitSlack or 0)
 end
 
 -- the move's hit test, at an active moment; true if it connected (or was blocked)
@@ -5642,6 +5649,14 @@ local function use(model, name, face)
 		m.Startup, m.Recovery = m.Startup * su, m.Recovery * rc
 		m.Key = name -- still the same move for the stale count
 	end
+	-- normals turn to face a close opponent (the client does the same, so the swing shows the right way)
+	if (m.Light or m.Heavy) and C.AutoFace then
+		local foe = hooks.Opponent(model)
+		local ra, rf = rootOf(model), foe and rootOf(foe)
+		if ra and rf and math.abs(rf.Position.X - ra.Position.X) < C.AutoFace and math.abs(rf.Position.X - ra.Position.X) > 0.05 then
+			face = rf.Position.X >= ra.Position.X and 1 or -1
+		end
+	end
 	s.Token += 1
 	if (s.Protect or 0) > now then -- attacking ends the respawn protection
 		s.Protect = 0
@@ -5672,8 +5687,12 @@ local function use(model, name, face)
 			task.delay(m.Startup + m.Active * i / checks, strike, model, face, token, m)
 		end
 	else
-		task.delay(m.Startup, strike, model, face, token, m)
-		task.delay(m.Startup + m.Active * 0.6, strike, model, face, token, m)
+		-- tested all through the active part (strike stops once it has hit), so a hit is never skipped
+		-- between two checks
+		local checks = math.max(2, math.ceil(m.Active / (C.HitEvery or 0.03)))
+		for i = 0, checks do
+			task.delay(m.Startup + m.Active * i / checks, strike, model, face, token, m)
+		end
 	end
 	return true
 end
@@ -13861,14 +13880,31 @@ local KnockoutPlay = require(script.Parent:WaitForChild("KnockoutPlay"))
 KnockoutPlay.SetNet(Net)
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 
--- Roblox's own walk controls would also move the body (and in 3D); the duel reads its own keys instead
-task.spawn(function()
-	local ok, controls = pcall(function()
-		return require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 10)):GetControls()
+-- Roblox's own walk controls would also move the body (and in 3D); the duel reads its own keys instead.
+-- On phones that also means Roblox's thumbstick and jump button: the duel has its own touch buttons
+-- (TouchControls), so the default ones are switched off for good. Roblox re-creates them when a character
+-- spawns, so this runs again on every spawn.
+local function noDefaultControls()
+	pcall(function()
+		game:GetService("GuiService").TouchControlsEnabled = false
 	end)
-	if ok and controls then
-		controls:Disable()
-	end
+	task.spawn(function()
+		local ok, controls = pcall(function()
+			return require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 10)):GetControls()
+		end)
+		if ok and controls then
+			controls:Disable()
+		end
+		local touchGui = player:FindFirstChild("PlayerGui") and player.PlayerGui:FindFirstChild("TouchGui")
+		if touchGui and touchGui:IsA("ScreenGui") then
+			touchGui.Enabled = false
+		end
+	end)
+end
+noDefaultControls()
+player.CharacterAdded:Connect(function()
+	task.wait(0.2)
+	noDefaultControls()
 end)
 for _, t in ipairs({ Enum.CoreGuiType.Backpack, Enum.CoreGuiType.Health }) do
 	pcall(function()
@@ -14148,10 +14184,19 @@ local function fight(char, root, hum, now, grounded)
 				end
 			end
 		end
+		-- normals turn to face the opponent when they are close (a swing never goes out the wrong way because
+		-- you were stepping back); far away they go the way you push
+		local function aim()
+			local ox = opponentOf(char)
+			if ox and math.abs(ox - root.Position.X) < (DuelConfig.Combat.AutoFace or 0) then
+				return ox >= root.Position.X and 1 or -1
+			end
+			return mv ~= 0 and mv or face
+		end
 		if Input.Take("Heavy", 0.15) then
 			local name = Moves.Heavy(airborne)
 			if canStart(char, name, now) then
-				local f = mv ~= 0 and mv or face
+				local f = aim()
 				startMove(char, name, f, "Heavy", f)
 				return true
 			end
@@ -14159,7 +14204,7 @@ local function fight(char, root, hum, now, grounded)
 		local low = grounded and Input.Held("Down") -- crouching: the low sweep
 		local name = Moves.NextLight(mine.Move, now - mine.At, airborne, low)
 		if canStart(char, name, now) and Input.TakeAttack(0.15) then
-			local f = mv ~= 0 and mv or face -- swing the way you are pushing
+			local f = aim()
 			if low then
 				startMove(char, name, f, "Attack", f, true)
 			else
@@ -14502,7 +14547,7 @@ function MainMenu.Build(router, stage)
 
 	-- SHOWCASE: two random fighters really fighting on the arena floor behind the menu, with their own
 	-- animations (MenuFight). No card, no health bars, no odds: just the fight. A new random pair every bout.
-	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.95, 0.795), Size = UDim2.fromScale(0.46, 0.32) }, stage)
+	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.97, 0.80), Size = UDim2.fromScale(0.52, 0.46) }, stage)
 	self.Bout = MenuFight.new(show, { Plain = true })
 
 	function self:SetFighter(n)
@@ -14603,7 +14648,7 @@ function MainMenu.Build(router, stage)
 		local e = now - (self.T0 or now - 10)
 		local lt = ease(e / 0.45)
 		local bob = (math.floor(now * 1.2) % 2) * 0.005 -- the logo breathes by one step
-		self.Logo.Position = UDim2.fromScale(0.05 - 0.08 * (1 - lt), 0.07 + bob)
+		self.Logo.Position = UDim2.fromScale(0.05 - 0.08 * (1 - lt), (self.CompactShown and 0.13 or 0.07) + bob)
 		self.Logo.Visible = e >= 0
 		for i, it in ipairs(self.Items) do
 			local rt = ease((e - 0.12 - i * 0.04) / 0.3)
@@ -14621,7 +14666,27 @@ function MainMenu.Build(router, stage)
 			it.Sweep.Visible = p < 1
 		end
 		self.Bout:Step(now)
+		self:Layout()
 	end
+
+	-- PHONE: the logo moves down out of Roblox's corner buttons and shrinks a little; the menu rows get
+	-- bigger (easy to tap); key hints go when there is no keyboard
+	function self:Layout()
+		local compact = Kit.Compact()
+		if compact == self.CompactShown then
+			return
+		end
+		self.CompactShown = compact
+		if compact then
+			logo.Position, logo.Size = UDim2.fromScale(0.05, 0.13), UDim2.fromScale(0.27, 0.16)
+			nav.Position, nav.Size = UDim2.fromScale(0.05, 0.31), UDim2.fromScale(0.4, 0.66)
+		else
+			logo.Position, logo.Size = UDim2.fromScale(0.05, 0.07), UDim2.fromScale(0.34, 0.2)
+			nav.Position, nav.Size = UDim2.fromScale(0.05, 0.35), UDim2.fromScale(0.3, 0.54)
+		end
+		hint.Visible = not Kit.TouchOnly()
+	end
+	self:Layout()
 
 	return self
 end
@@ -19482,6 +19547,20 @@ local function watchView()
 end
 pcall(watchView)
 Kit.sizeText = sizeText
+
+-- PHONE LAYOUT: a short screen (a phone held sideways) gets bigger menu rows, room for Roblox's buttons in
+-- the top-left corner, and no keyboard hints when there is no keyboard
+function Kit.Compact()
+	local h = Kit.ViewHeight or 1080
+	return h > 0 and h < 560
+end
+function Kit.TouchOnly()
+	local ok, v = pcall(function()
+		local UIS = game:GetService("UserInputService")
+		return UIS.TouchEnabled and not UIS.KeyboardEnabled
+	end)
+	return ok and v == true
+end
 function Kit.applyText(root)
 	for _, d in ipairs(root:GetDescendants()) do
 		if d:IsA("TextLabel") or d:IsA("TextButton") then
@@ -20848,9 +20927,19 @@ send(p1, "Attack", 1)
 settleCombat()
 check(c4:GetAttribute("Health") == hpW, "out of reach: a whiff")
 placeAt(r4, -2)
+local autoFace = CB.AutoFace
+CB.AutoFace = nil
 send(p1, "Attack", 1)
 settleCombat()
-check(c4:GetAttribute("Health") == hpW, "swinging the other way misses")
+check(c4:GetAttribute("Health") == hpW, "swinging the other way misses (with auto-face off)")
+CB.AutoFace = autoFace
+placeAt(r1, 0)
+placeAt(r4, -2)
+send(p1, "Attack", 1)
+settleCombat()
+check(c4:GetAttribute("Health") < hpW, "auto-face: a normal turns to a close opponent behind you and connects")
+c4:SetAttribute("Health", CB.MaxHealth)
+hpW = CB.MaxHealth
 -- block
 placeAt(r4, 2)
 send(p4, "Block", true)
@@ -21519,10 +21608,10 @@ do
 		local holder = E.Instance.new("Frame")
 		holder.Size = E.UDim2.fromOffset(300, 300)
 		holder.Parent = p1.PlayerGui
-		local rec = FA.Sprite(holder, 1, { Size = E.UDim2.fromScale(1, 1) })
-		local set = SpriteSet.For(1)
+		local rec = FA.Sprite(holder, 2, { Size = E.UDim2.fromScale(1, 1) })
+		local set = SpriteSet.For(2)
 		check(set.V == 2 and rec.Label.Image == set.Sheets[1] and rec.Label.ImageRectSize.Y == SpriteSet.Rows(set), "menu art uses the sharp v2 frames (cut just under the soles)")
-		local face = FA.Sprite(holder, 1, { Size = E.UDim2.fromScale(0.14, 0.14) }, "face")
+		local face = FA.Sprite(holder, 2, { Size = E.UDim2.fromScale(0.14, 0.14) }, "face")
 		local fs = face.Label.ImageRectSize
 		check(fs.X % 4 == 0 and face.Label.AbsoluteSize.X == fs.X * 0.5, "a v2 face in a small tile draws at exactly half size (even, crisp)")
 		FA.Play(rec, "victory")
@@ -22380,7 +22469,10 @@ do
 	check(dummy:GetAttribute("Action") == "hurt", "and staggers them longer (" .. tostring(dummy:GetAttribute("Action")) .. ")")
 	-- PUNISH: hit them in their follow-through (here, a swing the wrong way)
 	fresh()
+	local af = DuelConfig.Combat.AutoFace
+	DuelConfig.Combat.AutoFace = nil -- (so the dummy really swings the wrong way)
 	CombatS.Attack(dummy, 1)
+	DuelConfig.Combat.AutoFace = af
 	E.__STEP(MV.J1.Startup + MV.J1.Active + 0.01)
 	send(p1, "Attack", 1)
 	E.__STEP(0.12)

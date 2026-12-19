@@ -25,7 +25,7 @@ DuelConfig.Art = {
 	-- (the old frames were shrunk to 62 px, which made them soft). One image each: assets/duels/v2/fighter_NN_1.png
 	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red).
 	V2 = {
-		[1] = { Sheets = { 110145949381838 } }, -- fighter_01_1.png
+		[1] = { Sheets = { 0 } }, -- fighter_01_1.png (re-cut: KAZE now idles side-on, facing the enemy; upload the new file)
 		[2] = { Sheets = { 105449250556869 } }, -- fighter_02_1.png
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
 		[4] = { Sheets = { 114426902367651 } }, -- fighter_04_1.png
@@ -111,6 +111,13 @@ DuelConfig.Combat = {
 	-- STUN DECAY: from the After-th hit of one combo, each hit's hitstun is Rate of the one before (never below
 	-- Min of the move's own), so restarting the same string on a reeling fighter runs out instead of looping.
 	Stale = { Size = 6, Memory = 2.5, Step = 0.12, Min = 0.55 },
+	-- HIT RELIABILITY: normals (light, heavy, sweep) turn to face the opponent when they are within AutoFace
+	-- studs; every attack is tested every HitEvery seconds of its active part; HitSlack studs of extra reach
+	-- and BackSlack studs behind the attacker cover the other player's network delay
+	AutoFace = 8,
+	HitEvery = 0.025,
+	HitSlack = 0.45,
+	BackSlack = 1.0,
 	StunDecay = { After = 3, Rate = 0.9, Min = 0.55 },
 	MeterMax = 100, -- full meter = ultimate ready
 	MeterOnHurt = 4, -- meter for taking a hit

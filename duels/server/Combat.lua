@@ -448,13 +448,13 @@ local function inBox(attacker, victim, face, m)
 	end
 	local dx = (rv.Position.X - ra.Position.X) * face
 	local dy = rv.Position.Y - ra.Position.Y
-	if dx < -0.6 or dx > (m.Reach or 0) * mod(attacker, "Reach") then
+	if dx < -(C.BackSlack or 0.6) or dx > (m.Reach or 0) * mod(attacker, "Reach") + (C.HitSlack or 0) then
 		return false
 	end
 	if m.Air then
-		return dy <= 1.5 and dy >= -m.Height
+		return dy <= 1.5 + (C.HitSlack or 0) and dy >= -m.Height
 	end
-	return math.abs(dy) <= m.Height
+	return math.abs(dy) <= m.Height + (C.HitSlack or 0)
 end
 
 -- the move's hit test, at an active moment; true if it connected (or was blocked)
@@ -585,6 +585,14 @@ local function use(model, name, face)
 		m.Startup, m.Recovery = m.Startup * su, m.Recovery * rc
 		m.Key = name -- still the same move for the stale count
 	end
+	-- normals turn to face a close opponent (the client does the same, so the swing shows the right way)
+	if (m.Light or m.Heavy) and C.AutoFace then
+		local foe = hooks.Opponent(model)
+		local ra, rf = rootOf(model), foe and rootOf(foe)
+		if ra and rf and math.abs(rf.Position.X - ra.Position.X) < C.AutoFace and math.abs(rf.Position.X - ra.Position.X) > 0.05 then
+			face = rf.Position.X >= ra.Position.X and 1 or -1
+		end
+	end
 	s.Token += 1
 	if (s.Protect or 0) > now then -- attacking ends the respawn protection
 		s.Protect = 0
@@ -615,8 +623,12 @@ local function use(model, name, face)
 			task.delay(m.Startup + m.Active * i / checks, strike, model, face, token, m)
 		end
 	else
-		task.delay(m.Startup, strike, model, face, token, m)
-		task.delay(m.Startup + m.Active * 0.6, strike, model, face, token, m)
+		-- tested all through the active part (strike stops once it has hit), so a hit is never skipped
+		-- between two checks
+		local checks = math.max(2, math.ceil(m.Active / (C.HitEvery or 0.03)))
+		for i = 0, checks do
+			task.delay(m.Startup + m.Active * i / checks, strike, model, face, token, m)
+		end
 	end
 	return true
 end

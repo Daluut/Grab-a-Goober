@@ -35,14 +35,31 @@ local KnockoutPlay = require(script.Parent:WaitForChild("KnockoutPlay"))
 KnockoutPlay.SetNet(Net)
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 
--- Roblox's own walk controls would also move the body (and in 3D); the duel reads its own keys instead
-task.spawn(function()
-	local ok, controls = pcall(function()
-		return require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 10)):GetControls()
+-- Roblox's own walk controls would also move the body (and in 3D); the duel reads its own keys instead.
+-- On phones that also means Roblox's thumbstick and jump button: the duel has its own touch buttons
+-- (TouchControls), so the default ones are switched off for good. Roblox re-creates them when a character
+-- spawns, so this runs again on every spawn.
+local function noDefaultControls()
+	pcall(function()
+		game:GetService("GuiService").TouchControlsEnabled = false
 	end)
-	if ok and controls then
-		controls:Disable()
-	end
+	task.spawn(function()
+		local ok, controls = pcall(function()
+			return require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule", 10)):GetControls()
+		end)
+		if ok and controls then
+			controls:Disable()
+		end
+		local touchGui = player:FindFirstChild("PlayerGui") and player.PlayerGui:FindFirstChild("TouchGui")
+		if touchGui and touchGui:IsA("ScreenGui") then
+			touchGui.Enabled = false
+		end
+	end)
+end
+noDefaultControls()
+player.CharacterAdded:Connect(function()
+	task.wait(0.2)
+	noDefaultControls()
 end)
 for _, t in ipairs({ Enum.CoreGuiType.Backpack, Enum.CoreGuiType.Health }) do
 	pcall(function()
@@ -322,10 +339,19 @@ local function fight(char, root, hum, now, grounded)
 				end
 			end
 		end
+		-- normals turn to face the opponent when they are close (a swing never goes out the wrong way because
+		-- you were stepping back); far away they go the way you push
+		local function aim()
+			local ox = opponentOf(char)
+			if ox and math.abs(ox - root.Position.X) < (DuelConfig.Combat.AutoFace or 0) then
+				return ox >= root.Position.X and 1 or -1
+			end
+			return mv ~= 0 and mv or face
+		end
 		if Input.Take("Heavy", 0.15) then
 			local name = Moves.Heavy(airborne)
 			if canStart(char, name, now) then
-				local f = mv ~= 0 and mv or face
+				local f = aim()
 				startMove(char, name, f, "Heavy", f)
 				return true
 			end
@@ -333,7 +359,7 @@ local function fight(char, root, hum, now, grounded)
 		local low = grounded and Input.Held("Down") -- crouching: the low sweep
 		local name = Moves.NextLight(mine.Move, now - mine.At, airborne, low)
 		if canStart(char, name, now) and Input.TakeAttack(0.15) then
-			local f = mv ~= 0 and mv or face -- swing the way you are pushing
+			local f = aim()
 			if low then
 				startMove(char, name, f, "Attack", f, true)
 			else

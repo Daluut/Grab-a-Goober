@@ -53,6 +53,11 @@ MAP = {
     "victory": (6, range(0, 6), True),
     "defeat": (7, range(0, 4), False),
 }
+# fighters whose idle row is drawn facing the camera: their idle is made from a side-on ready stance (sheet row,
+# column) instead, breathing by sinking the upper body a pixel (BREATH, one entry per frame), so they face the enemy
+IDLE_FROM = {"01_kaze": (3, 0)}
+BREATH = [0, 0, 1, 2, 1, 0]
+
 # timing (fps and impact) so each hit of the string reads differently: J1 fast, J2 normal, J3 heavy with a hold
 TIMING = {
     "J1": {"durations": [0.04, 0.05, 0.07, 0.07], "impact": 2},
@@ -65,6 +70,8 @@ def convert(folder):
     path = os.path.join(SRC, folder + ".webp")
     rows = cells(path)
     used = {(r, c) for r, cols, _ in MAP.values() for c in cols}
+    if folder in IDLE_FROM:
+        used.add(IDLE_FROM[folder])
     raw = {k: scale_rgba(rows[k[0]][k[1]], 1.0, sharpen=0) for k in sorted(used)}
     keys = list(raw)
     pal = palettize([raw[k] for k in keys], MAX_COLOURS - 1)  # + the outline colour
@@ -74,9 +81,19 @@ def convert(folder):
     out = os.path.join(DST, folder)
     os.makedirs(out, exist_ok=True)
     for name, (r, cols, snap) in MAP.items():
+        breath = None
+        if name == "idleA" and folder in IDLE_FROM:
+            r, cols, breath = IDLE_FROM[folder][0], [IDLE_FROM[folder][1]] * len(BREATH), BREATH
         strip = Image.new("RGBA", (FW * len(cols), FH), (0, 0, 0, 0))
         for i, c in enumerate(cols):
             f = clean[(r, c)]
+            if breath and breath[i]:
+                f = f.copy()
+                ys = np.where(f[..., 3].any(1))[0]
+                waist = ys.min() + int((ys.max() - ys.min()) * 0.55)  # legs stay planted, the rest sinks
+                d = breath[i]
+                f[ys.min() + d:waist + 1] = f[ys.min():waist + 1 - d].copy()
+                f[ys.min():ys.min() + d] = 0
             ys = np.where(f[..., 3].any(1))[0]
             dy = FOOT - (ys.max() if snap else base)
             canvas = np.zeros((FH, FW, 4), np.uint8)

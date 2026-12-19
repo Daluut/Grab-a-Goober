@@ -623,6 +623,20 @@ local function watchView()
 end
 pcall(watchView)
 Kit.sizeText = sizeText
+
+-- PHONE LAYOUT: a short screen (a phone held sideways) gets bigger menu rows, room for Roblox's buttons in
+-- the top-left corner, and no keyboard hints when there is no keyboard
+function Kit.Compact()
+	local h = Kit.ViewHeight or 1080
+	return h > 0 and h < 560
+end
+function Kit.TouchOnly()
+	local ok, v = pcall(function()
+		local UIS = game:GetService("UserInputService")
+		return UIS.TouchEnabled and not UIS.KeyboardEnabled
+	end)
+	return ok and v == true
+end
 function Kit.applyText(root)
 	for _, d in ipairs(root:GetDescendants()) do
 		if d:IsA("TextLabel") or d:IsA("TextButton") then

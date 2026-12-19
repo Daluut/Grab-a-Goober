@@ -42,6 +42,9 @@ def asset_map():
         if mid == "init":
             continue
         at = re.search(r"Atlas = (\d+)", open(os.path.join(ROOT, "duels", "shared", "Maps", name), encoding="utf-8").read())
+        th = re.search(r"Thumb = (\d+)", open(os.path.join(ROOT, "duels", "shared", "Maps", name), encoding="utf-8").read())
+        if th and th.group(1) != "0":
+            m[th.group(1)] = os.path.join(ROOT, "assets", "duels", "maps", mid + "_thumb.png")
         if at and at.group(1) != "0":
             png = "arena.png" if mid == "LanternShrine" else os.path.join("maps", mid + ".png")
             m[at.group(1)] = os.path.join(ROOT, "assets", "duels", png)

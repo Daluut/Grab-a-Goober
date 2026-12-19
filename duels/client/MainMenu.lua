@@ -161,7 +161,7 @@ function MainMenu.Build(router, stage)
 
 	-- SHOWCASE: two random fighters really fighting on the arena floor behind the menu, with their own
 	-- animations (MenuFight). No card, no health bars, no odds: just the fight. A new random pair every bout.
-	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.95, 0.795), Size = UDim2.fromScale(0.46, 0.32) }, stage)
+	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.97, 0.80), Size = UDim2.fromScale(0.52, 0.46) }, stage)
 	self.Bout = MenuFight.new(show, { Plain = true })
 
 	function self:SetFighter(n)
@@ -262,7 +262,7 @@ function MainMenu.Build(router, stage)
 		local e = now - (self.T0 or now - 10)
 		local lt = ease(e / 0.45)
 		local bob = (math.floor(now * 1.2) % 2) * 0.005 -- the logo breathes by one step
-		self.Logo.Position = UDim2.fromScale(0.05 - 0.08 * (1 - lt), 0.07 + bob)
+		self.Logo.Position = UDim2.fromScale(0.05 - 0.08 * (1 - lt), (self.CompactShown and 0.13 or 0.07) + bob)
 		self.Logo.Visible = e >= 0
 		for i, it in ipairs(self.Items) do
 			local rt = ease((e - 0.12 - i * 0.04) / 0.3)
@@ -280,7 +280,27 @@ function MainMenu.Build(router, stage)
 			it.Sweep.Visible = p < 1
 		end
 		self.Bout:Step(now)
+		self:Layout()
 	end
+
+	-- PHONE: the logo moves down out of Roblox's corner buttons and shrinks a little; the menu rows get
+	-- bigger (easy to tap); key hints go when there is no keyboard
+	function self:Layout()
+		local compact = Kit.Compact()
+		if compact == self.CompactShown then
+			return
+		end
+		self.CompactShown = compact
+		if compact then
+			logo.Position, logo.Size = UDim2.fromScale(0.05, 0.13), UDim2.fromScale(0.27, 0.16)
+			nav.Position, nav.Size = UDim2.fromScale(0.05, 0.31), UDim2.fromScale(0.4, 0.66)
+		else
+			logo.Position, logo.Size = UDim2.fromScale(0.05, 0.07), UDim2.fromScale(0.34, 0.2)
+			nav.Position, nav.Size = UDim2.fromScale(0.05, 0.35), UDim2.fromScale(0.3, 0.54)
+		end
+		hint.Visible = not Kit.TouchOnly()
+	end
+	self:Layout()
 
 	return self
 end

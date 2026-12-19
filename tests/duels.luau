@@ -1207,9 +1207,19 @@ send(p1, "Attack", 1)
 settleCombat()
 check(c4:GetAttribute("Health") == hpW, "out of reach: a whiff")
 placeAt(r4, -2)
+local autoFace = CB.AutoFace
+CB.AutoFace = nil
 send(p1, "Attack", 1)
 settleCombat()
-check(c4:GetAttribute("Health") == hpW, "swinging the other way misses")
+check(c4:GetAttribute("Health") == hpW, "swinging the other way misses (with auto-face off)")
+CB.AutoFace = autoFace
+placeAt(r1, 0)
+placeAt(r4, -2)
+send(p1, "Attack", 1)
+settleCombat()
+check(c4:GetAttribute("Health") < hpW, "auto-face: a normal turns to a close opponent behind you and connects")
+c4:SetAttribute("Health", CB.MaxHealth)
+hpW = CB.MaxHealth
 -- block
 placeAt(r4, 2)
 send(p4, "Block", true)
@@ -1878,10 +1888,10 @@ do
 		local holder = E.Instance.new("Frame")
 		holder.Size = E.UDim2.fromOffset(300, 300)
 		holder.Parent = p1.PlayerGui
-		local rec = FA.Sprite(holder, 1, { Size = E.UDim2.fromScale(1, 1) })
-		local set = SpriteSet.For(1)
+		local rec = FA.Sprite(holder, 2, { Size = E.UDim2.fromScale(1, 1) })
+		local set = SpriteSet.For(2)
 		check(set.V == 2 and rec.Label.Image == set.Sheets[1] and rec.Label.ImageRectSize.Y == SpriteSet.Rows(set), "menu art uses the sharp v2 frames (cut just under the soles)")
-		local face = FA.Sprite(holder, 1, { Size = E.UDim2.fromScale(0.14, 0.14) }, "face")
+		local face = FA.Sprite(holder, 2, { Size = E.UDim2.fromScale(0.14, 0.14) }, "face")
 		local fs = face.Label.ImageRectSize
 		check(fs.X % 4 == 0 and face.Label.AbsoluteSize.X == fs.X * 0.5, "a v2 face in a small tile draws at exactly half size (even, crisp)")
 		FA.Play(rec, "victory")
@@ -2739,7 +2749,10 @@ do
 	check(dummy:GetAttribute("Action") == "hurt", "and staggers them longer (" .. tostring(dummy:GetAttribute("Action")) .. ")")
 	-- PUNISH: hit them in their follow-through (here, a swing the wrong way)
 	fresh()
+	local af = DuelConfig.Combat.AutoFace
+	DuelConfig.Combat.AutoFace = nil -- (so the dummy really swings the wrong way)
 	CombatS.Attack(dummy, 1)
+	DuelConfig.Combat.AutoFace = af
 	E.__STEP(MV.J1.Startup + MV.J1.Active + 0.01)
 	send(p1, "Attack", 1)
 	E.__STEP(0.12)
