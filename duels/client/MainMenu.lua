@@ -75,6 +75,17 @@ end
 function MainMenu.Build(router, stage)
 	local self = { Cursor = 1, Items = {}, Enter = true }
 	local ys = layoutRows()
+	-- WIDE PHONES: the menu reaches both edges. The stage (logo, menu, hints) is pinned to the left edge and a
+	-- twin 16:9 frame on the right edge carries the card, the bout and the news. On a 16:9 screen the two frames
+	-- are the same rectangle; wider, they slide apart instead of leaving empty bands at the sides.
+	local root = stage.Parent
+	stage.AnchorPoint = Vector2.new(0, 0.5)
+	stage.Position = UDim2.fromScale(0, 0.5)
+	local right = root and Kit.make("Frame", { Name = "StageRight", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(1, 0.5), Size = UDim2.fromScale(1, 1) }, root) or stage
+	if right ~= stage then
+		Kit.make("UIAspectRatioConstraint", { AspectRatio = 16 / 9 }, right)
+	end
+	self.Right = right
 
 	-- BACKDROP: a soft dark fade from the real left edge of the screen (it reaches past the 16:9 stage on a wide
 	-- window, so there is no hard edge), the top and bottom edges faded
@@ -86,14 +97,14 @@ function MainMenu.Build(router, stage)
 		Kit.make("UIGradient", { Rotation = edge[3], Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) }) }, f)
 	end
 	-- twinkling stars in the sky and drifting petals (square pixels, moving in pixel steps)
-	local sky = Kit.make("Frame", { Name = "Stars", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, stage)
+	local sky = Kit.make("Frame", { Name = "Stars", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, right)
 	self.Stars = {}
 	local rng = Random.new(5)
 	for i = 1, 26 do
 		local s = Kit.make("Frame", { Name = "Star" .. i, BackgroundColor3 = i % 4 == 0 and C.Cyan or Color3.fromRGB(255, 250, 230), BorderSizePixel = 0, Position = UDim2.fromScale(rng:NextNumber(0.3, 0.98), rng:NextNumber(0.02, 0.34)), Size = UDim2.fromOffset(2, 2) }, sky)
 		table.insert(self.Stars, { F = s, Ph = rng:NextNumber(0, 10), Sp = rng:NextNumber(0.6, 1.6) })
 	end
-	local petals = Kit.make("Frame", { Name = "Petals", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, stage)
+	local petals = Kit.make("Frame", { Name = "Petals", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, root or stage)
 	self.Petals = {}
 	for i = 1, 22 do
 		local pf = Kit.make("Frame", { Name = "Petal" .. i, BackgroundColor3 = i % 3 == 0 and Color3.fromRGB(255, 214, 226) or Color3.fromRGB(240, 132, 172), BackgroundTransparency = 0.2, BorderSizePixel = 0, Size = UDim2.fromOffset(4, 2) }, petals)
@@ -106,11 +117,11 @@ function MainMenu.Build(router, stage)
 
 	-- THE BOUT, on the right: two random fighters really fighting (MenuFight), no health bars. A new random
 	-- pair every bout.
-	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.72, 0.82), Size = UDim2.fromScale(0.38, 0.33) }, stage)
+	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.72, 0.82), Size = UDim2.fromScale(0.38, 0.33) }, right)
 	self.Bout = MenuFight.new(show, { Plain = true })
 
 	-- NEWS / DAILY MISSIONS: a slanted banner under the fighter; the next line slides in every 8 s
-	local news = Kit.make("Frame", { Name = "News", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.49, 0.885), Size = UDim2.fromScale(0.4, 0.06) }, stage)
+	local news = Kit.make("Frame", { Name = "News", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.49, 0.885), Size = UDim2.fromScale(0.4, 0.06) }, right)
 	local newsPlate = Kit.slant(news, { Name = "Plate", BackgroundColor3 = C.Coal, BackgroundTransparency = 0.1, Position = UDim2.fromScale(0.03, 0.08), Size = UDim2.fromScale(0.94, 0.84) }, 0.35, 4)
 	local tag = Kit.slant(newsPlate, { Name = "Tag", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.24, 1) }, 0.35, 4)
 	self.NewsTag = Kit.text(tag, { Name = "Kind", Text = "NEWS", TextColor3 = C.Gold, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
@@ -185,7 +196,7 @@ function MainMenu.Build(router, stage)
 	end
 
 	-- THE PROFILE CARD, top right: portrait, name, your main, level badge with XP bar, coins and wins
-	local card = Kit.make("TextButton", { Name = "Card", Text = "", AutoButtonColor = false, BackgroundColor3 = C.Coal, BackgroundTransparency = 0.12, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.975, 0.03), Size = UDim2.fromScale(0.27, 0.14) }, stage)
+	local card = Kit.make("TextButton", { Name = "Card", Text = "", AutoButtonColor = false, BackgroundColor3 = C.Coal, BackgroundTransparency = 0.12, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.975, 0.03), Size = UDim2.fromScale(0.27, 0.14) }, right)
 	Kit.make("UIStroke", { Name = "Ring", Color = C.Ink, Thickness = 3 }, card)
 	self.CardEdge = Kit.make("Frame", { Name = "Edge", BackgroundColor3 = C.Cyan, Size = UDim2.fromScale(0.018, 1) }, card)
 	local faceBox = Kit.make("Frame", { Name = "FaceBox", BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.04, 0.08), Size = UDim2.fromScale(0.245, 0.84) }, card)

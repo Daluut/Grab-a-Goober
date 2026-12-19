@@ -37,6 +37,12 @@ local names = {}
 for _, r in ipairs(DuelConfig.Roster) do
 	names[r.Name] = true
 end
+-- MIGRATION: fighters who left the roster -> the fighter who took their slot. Saves keyed by the old name
+-- (mastery, fighters played, endings, mission fighter lists) are read as the new one, so nothing is lost.
+Progression.Renamed = { KAZE = "HOKU" }
+local function rename(k)
+	return Progression.Renamed[k] or k
+end
 
 function Progression.Mission(id)
 	return byId[id]
@@ -164,6 +170,7 @@ local function cleanList(list, every, max)
 				c.F = {}
 				if type(e.F) == "table" then
 					for k, v in pairs(e.F) do
+						k = rename(k)
 						if v == true and names[k] then
 							c.F[k] = true
 						end
@@ -185,8 +192,9 @@ function Progression.Clean(t)
 	out.Xp = int(t.Xp, 0, BIG, 0)
 	if type(t.Mastery) == "table" then
 		for k, v in pairs(t.Mastery) do
+			k = rename(k)
 			if names[k] then
-				out.Mastery[k] = int(v, 0, BIG, 0)
+				out.Mastery[k] = math.max(out.Mastery[k] or 0, int(v, 0, BIG, 0))
 			end
 		end
 	end
@@ -206,14 +214,16 @@ function Progression.Clean(t)
 	out.Stats.OnlineBest = math.max(int(s.OnlineBest, 0, BIG, 0), out.Stats.OnlineStreak)
 	if type(s.Played) == "table" then
 		for k, v in pairs(s.Played) do
+			k = rename(k)
 			if names[k] then
-				out.Stats.Played[k] = int(v, 0, BIG, 0)
+				out.Stats.Played[k] = (out.Stats.Played[k] or 0) + int(v, 0, BIG, 0)
 			end
 		end
 	end
 	for _, field in ipairs({ "Endings", "Ach" }) do
 		if type(t[field]) == "table" then
 			for k, v in pairs(t[field]) do
+				k = field == "Endings" and rename(k) or k
 				if v == true and (field == "Endings" and names[k] or field == "Ach" and achById[k]) then
 					out[field][k] = true
 				end

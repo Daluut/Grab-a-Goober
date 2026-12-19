@@ -23,10 +23,10 @@ DuelConfig.Art = {
 	-- (not 0); until then the old sheets above are used. UseV2 = false turns the new art off everywhere.
 	-- the CLASSIC art, sharp: tools/classic_v2.py rebuilds every fighter from their original sheet at full size
 	-- (the old frames were shrunk to 62 px, which made them soft). One image each: assets/duels/v2/fighter_NN_1.png
-	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red).
+	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red; KAZE himself left the roster in C55).
 	V2 = {
-		-- KAZE was redone (his own six idle frames, no more split-at-the-waist breathing), so his frame layout
-		-- changed: the old upload 138170262909457 no longer matches. 0 until the new fighter_01_1.png is uploaded.
+		-- slot 1 is HOKU now (KAZE's frames redrawn in HOKU's teal by tools/classic_v2.py). 0 until the new
+		-- fighter_01_1.png is uploaded; until then slot 1 shows the old sheet.
 		[1] = { Sheets = { 0 } }, -- fighter_01_1.png
 		[2] = { Sheets = { 105449250556869 } }, -- fighter_02_1.png
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
@@ -229,15 +229,17 @@ end
 -- platform; whoever lights the Last Lantern is granted one wish.
 DuelConfig.Tournament = "The Lantern Shrine Tournament"
 DuelConfig.Roster = {
-	{ Name = "KAZE", Title = "Wandering Staff", Style = "Staff fighting", Accent = rgb(214, 58, 64),
-		Kit = { S1 = "Dash", S1Name = "GALE RUSH", S2 = "Rise", S2Name = "WIND PILLAR", Ult = "THOUSAND GUSTS" },
-		Lore = "Raised by travelling monks after a storm took his village. He wants the Last Lantern to bring that village back. GANTO trained beside him as a boy and still calls him little brother. HAYATE once refused him passage; Kaze has not forgotten." },
+	-- slot 1 was KAZE until C55. He was retired from the roster (his art and files stay in assets/ and tools/);
+	-- HOKU took his place, and Progression.Renamed carries saved KAZE progress over to HOKU.
+	{ Name = "HOKU", Title = "Storm Staff", Style = "Staff fighting", Accent = rgb(46, 178, 170),
+		Kit = { S1 = "Dash", S1Name = "SQUALL STEP", S2 = "Rise", S2Name = "CYCLONE POLE", Ult = "EYE OF THE STORM" },
+		Lore = "A ferryman's son from the river towns who learned the staff by poling boats through flood water. He wants the Last Lantern to calm the river that drowns the lowlands every spring. He crossed HAYATE's pass by boat, which HAYATE still counts as cheating." },
 	{ Name = "VOLT", Title = "Steel Visor", Style = "Armoured striking", Accent = rgb(80, 200, 240),
 		Kit = { S1 = "Dash", S1Name = "OVERCLOCK", S2 = "Wave", S2Name = "VISOR BEAM", Ult = "FULL DISCHARGE" },
 		Lore = "A city guard whose visor was built by TINK. It predicts punches, and it also records every fight for a buyer he will not name. He entered to pay off the suit. NYX keeps hacking his feed, and he cannot prove it." },
 	{ Name = "GANTO", Title = "Iron Prayer", Style = "Temple boxing", Accent = rgb(232, 176, 60),
 		Kit = { S1 = "Rise", S1Name = "RISING PRAYER", S2 = "Dash", S2Name = "TEMPLE RUSH", Ult = "HUNDRED PALM SUTRA" },
-		Lore = "The temple sent him to stop the wish being misused. He prays before every match and apologises after. He keeps an eye on KAZE, and on GRIMHOLD, who broke the temple gate twenty years ago." },
+		Lore = "The temple sent him to stop the wish being misused. He prays before every match and apologises after. He keeps an eye on GRIMHOLD, who broke the temple gate twenty years ago." },
 	{ Name = "ODO", Title = "Forest Warden", Style = "Hooked-staff tricks", Accent = rgb(120, 170, 70),
 		Kit = { S1 = "Wave", S1Name = "SEED SHOT", S2 = "Rise", S2Name = "SPROUT UPPER", Ult = "FOREST'S WRATH" },
 		Lore = "Keeper of the old wood behind the shrine. Loggers are coming, and he means to wish the forest out of every map. LIN brings him charms; BRAKKA's family cut his trees for three generations." },
@@ -287,7 +289,7 @@ DuelConfig.Roster = {
 -- Gear = spinning cogs, Dawn = a sunrise burst, Ink = ink splashes, Quake = cracking ground, Iai = one cut
 -- across the screen, Shadow = night closing in, Cards = a storm of knives) and two colours of their own.
 local ULT = {
-	KAZE = { "Gust", rgb(220, 240, 255), rgb(214, 58, 64) },
+	HOKU = { "Gust", rgb(210, 250, 245), rgb(46, 178, 170) },
 	VOLT = { "Bolt", rgb(120, 230, 255), rgb(255, 255, 255) },
 	GANTO = { "Palm", rgb(255, 210, 90), rgb(255, 250, 220) },
 	ODO = { "Leaf", rgb(140, 210, 80), rgb(80, 140, 50) },
@@ -321,7 +323,7 @@ end
 DuelConfig.StatNames = { "Power", "Speed", "Defence", "Technique" }
 DuelConfig.StatStep = 0.06
 local STATS = { -- Power, Speed, Defence, Technique, Difficulty
-	KAZE = { 3, 4, 2, 3, "Medium" }, VOLT = { 3, 3, 3, 3, "Easy" }, GANTO = { 4, 2, 4, 2, "Easy" },
+	HOKU = { 3, 4, 2, 3, "Medium" }, VOLT = { 3, 3, 3, 3, "Easy" }, GANTO = { 4, 2, 4, 2, "Easy" },
 	ODO = { 2, 3, 3, 4, "Hard" }, BRAKKA = { 5, 2, 3, 2, "Medium" }, SEIRYU = { 3, 3, 3, 3, "Hard" },
 	MARLO = { 3, 4, 2, 3, "Easy" }, NYX = { 2, 4, 2, 4, "Hard" }, HAYATE = { 4, 3, 3, 2, "Medium" },
 	LIN = { 2, 3, 3, 4, "Medium" }, TINK = { 4, 2, 3, 3, "Medium" }, AUREL = { 4, 3, 3, 2, "Easy" },
@@ -361,7 +363,7 @@ DuelConfig.Stances = {
 	-- the CPU (Normal and Hard only) thinks about switching this often, seconds
 	CpuEvery = { Normal = 9, Hard = 5 },
 	Fighters = {
-		KAZE = { A = "FLOWING STAFF", B = "BROKEN WIND", Special = 1, Mods = { Startup = 0.94, Speed = 1.06, Reach = 0.92, Power = 0.96 } },
+		HOKU = { A = "DRIFTING STAFF", B = "SQUALL LINE", Special = 1, Mods = { Startup = 0.94, Speed = 1.06, Reach = 0.92, Power = 0.96 } },
 		VOLT = { A = "GUARD PROTOCOL", B = "OVERLOAD", Special = 1, Mods = { Meter = 1.08, Guard = 1.08 } },
 		GANTO = { A = "OPEN PALM", B = "IRON PRAYER", Special = 2, Mods = { Armor = true, Speed = 0.92 } },
 		ODO = { A = "ROOTED", B = "VINE STEP", Special = 1, Mods = { Dodge = 1.08, Shot = 0.92 } },

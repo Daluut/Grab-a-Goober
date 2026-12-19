@@ -23,9 +23,9 @@ local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local C = Kit.C
 local PlayScreen = {}
 
--- Row = which tile row; Level = uses the CPU level; Ink = dark text on a light colour
+-- Row = which tile row; Level = uses the CPU level
 PlayScreen.Modes = {
-	{ Id = "Arcade", Label = "ARCADE", Icon = "Trophy", Accent = Color3.fromRGB(246, 196, 72), Ink = true, Row = 1,
+	{ Id = "Arcade", Label = "ARCADE", Icon = "Trophy", Accent = Color3.fromRGB(246, 196, 72), Row = 1,
 		Text = DuelConfig.Arcade.Stages .. " RIVALS IN A ROW",
 		Info = { DuelConfig.Arcade.Stages .. " CPU RIVALS, ONE AFTER ANOTHER", "THEY GET TOUGHER: EASY TO HARD" }, Tags = { "SOLO", "CPU" } },
 	{ Id = "Cpu", Label = "VS CPU", Icon = "Fight", Accent = Color3.fromRGB(226, 64, 72), Row = 1, Level = true,
@@ -34,16 +34,16 @@ PlayScreen.Modes = {
 	{ Id = "Knockout", Label = "KNOCKOUT", Icon = "Rise", Accent = Color3.fromRGB(170, 96, 240), Row = 2, Level = true,
 		Text = DuelConfig.Knockout.Lives .. " LIVES: KNOCK THEM OFF",
 		Info = { DuelConfig.Knockout.Lives .. " LIVES EACH, AGAINST A CPU", "KNOCK THEM OFF THE STAGE" }, Tags = { "SOLO", "CPU" } },
-	{ Id = "Online", Label = "ONLINE DUEL", Icon = "Select", Accent = Color3.fromRGB(92, 232, 246), Ink = true, Row = 2,
+	{ Id = "Online", Label = "ONLINE DUEL", Icon = "Select", Accent = Color3.fromRGB(92, 232, 246), Row = 2,
 		Text = "FIGHT A REAL PLAYER",
 		Info = { "1V1 AGAINST A REAL PLAYER", "NEVER A BOT: CPUS ARE ALWAYS LABELLED" }, Tags = { "ONLINE", "1V1" } },
 	{ Id = "Party", Label = "PARTY", Icon = "Fight", Accent = Color3.fromRGB(240, 100, 170), Row = 2,
 		Text = "FRIENDS: 1V1 OR 2V2",
 		Info = { "TEAM UP WITH FRIENDS", "1V1 OR 2V2, YOU CHOOSE" }, Tags = { "FRIENDS", "2V2" } },
-	{ Id = "Train", Label = "TRAINING", Icon = "Train", Accent = Color3.fromRGB(96, 214, 110), Ink = true, Row = 3, Level = true,
+	{ Id = "Train", Label = "TRAINING", Icon = "Train", Accent = Color3.fromRGB(96, 214, 110), Row = 3, Level = true,
 		Text = "PRACTISE YOUR COMBOS",
 		Info = { "ANY FIGHTER AGAINST A CPU PARTNER", "THE PAUSE MENU SETS WHAT IT DOES" }, Tags = { "SOLO", "PRACTICE" } },
-	{ Id = "Tutorial", Label = "TUTORIAL", Icon = "Tutorial", Accent = Color3.fromRGB(240, 150, 60), Ink = true, Row = 3,
+	{ Id = "Tutorial", Label = "TUTORIAL", Icon = "Tutorial", Accent = Color3.fromRGB(240, 150, 60), Row = 3,
 		Text = "LEARN EVERY MOVE",
 		Info = { "EVERY MOVE, ONE STEP AT A TIME", "START HERE IF YOU ARE NEW" }, Tags = { "SOLO", "GUIDE" } },
 }
@@ -168,7 +168,7 @@ function PlayScreen.Build(router, stage)
 				Kit.make("Frame", { Name = "Stripe" .. s, BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.86, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.62 + s * 0.11, 0.5), Size = UDim2.fromScale(0.04, 1.8), Rotation = 20 }, band)
 			end
 			local iconSize = big and 0.62 or 0.66
-			local icon = Kit.icon(band, m.Icon, m.Ink and C.Ink or C.Paper, { Name = "Art", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(big and 0.2 or 0.22, 0.52), Size = UDim2.fromScale(0.4, iconSize) })
+			local icon = Kit.icon(band, m.Icon, C.Paper, { Name = "Art", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(big and 0.2 or 0.22, 0.52), Size = UDim2.fromScale(0.4, iconSize) })
 			local label = Kit.text(b, { Name = "Label", Text = m.Label, TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, 0.63), Size = UDim2.fromScale(0.86, big and 0.17 or 0.15) })
 			Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, label)
 			local desc = Kit.text(b, { Name = "Desc", Text = m.Text, TextColor3 = Color3.fromRGB(214, 210, 228), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, big and 0.84 or 0.83), Size = UDim2.fromScale(0.86, big and 0.09 or 0.1) })
@@ -289,7 +289,7 @@ function PlayScreen.Build(router, stage)
 			UISound.Play("Hover")
 		end
 		self.ModeName.Text = m.Label
-		self.ModeName.TextColor3 = m.Ink and C.Ink or C.Paper
+		self.ModeName.TextColor3 = C.Paper
 		self.ModeLine.Text = m.Text
 		for k, l in ipairs(self.InfoLines) do
 			l.Text = m.Info[k] or ""
@@ -302,7 +302,7 @@ function PlayScreen.Build(router, stage)
 		for id, ic in pairs(self.ArtIcons) do
 			ic.Visible = id == m.Id
 		end
-		self.StartLabel.TextColor3 = m.Ink and C.Ink or C.Gold
+		self.StartLabel.TextColor3 = C.Gold
 		self.ColorFrom = self.ColorNow or m.Accent
 		self.ColorTo = m.Accent
 		self.ColorAt = os.clock()

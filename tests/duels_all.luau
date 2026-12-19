@@ -1554,10 +1554,10 @@ DuelConfig.Art = {
 	-- (not 0); until then the old sheets above are used. UseV2 = false turns the new art off everywhere.
 	-- the CLASSIC art, sharp: tools/classic_v2.py rebuilds every fighter from their original sheet at full size
 	-- (the old frames were shrunk to 62 px, which made them soft). One image each: assets/duels/v2/fighter_NN_1.png
-	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red).
+	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red; KAZE himself left the roster in C55).
 	V2 = {
-		-- KAZE was redone (his own six idle frames, no more split-at-the-waist breathing), so his frame layout
-		-- changed: the old upload 138170262909457 no longer matches. 0 until the new fighter_01_1.png is uploaded.
+		-- slot 1 is HOKU now (KAZE's frames redrawn in HOKU's teal by tools/classic_v2.py). 0 until the new
+		-- fighter_01_1.png is uploaded; until then slot 1 shows the old sheet.
 		[1] = { Sheets = { 0 } }, -- fighter_01_1.png
 		[2] = { Sheets = { 105449250556869 } }, -- fighter_02_1.png
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
@@ -1760,15 +1760,17 @@ end
 -- platform; whoever lights the Last Lantern is granted one wish.
 DuelConfig.Tournament = "The Lantern Shrine Tournament"
 DuelConfig.Roster = {
-	{ Name = "KAZE", Title = "Wandering Staff", Style = "Staff fighting", Accent = rgb(214, 58, 64),
-		Kit = { S1 = "Dash", S1Name = "GALE RUSH", S2 = "Rise", S2Name = "WIND PILLAR", Ult = "THOUSAND GUSTS" },
-		Lore = "Raised by travelling monks after a storm took his village. He wants the Last Lantern to bring that village back. GANTO trained beside him as a boy and still calls him little brother. HAYATE once refused him passage; Kaze has not forgotten." },
+	-- slot 1 was KAZE until C55. He was retired from the roster (his art and files stay in assets/ and tools/);
+	-- HOKU took his place, and Progression.Renamed carries saved KAZE progress over to HOKU.
+	{ Name = "HOKU", Title = "Storm Staff", Style = "Staff fighting", Accent = rgb(46, 178, 170),
+		Kit = { S1 = "Dash", S1Name = "SQUALL STEP", S2 = "Rise", S2Name = "CYCLONE POLE", Ult = "EYE OF THE STORM" },
+		Lore = "A ferryman's son from the river towns who learned the staff by poling boats through flood water. He wants the Last Lantern to calm the river that drowns the lowlands every spring. He crossed HAYATE's pass by boat, which HAYATE still counts as cheating." },
 	{ Name = "VOLT", Title = "Steel Visor", Style = "Armoured striking", Accent = rgb(80, 200, 240),
 		Kit = { S1 = "Dash", S1Name = "OVERCLOCK", S2 = "Wave", S2Name = "VISOR BEAM", Ult = "FULL DISCHARGE" },
 		Lore = "A city guard whose visor was built by TINK. It predicts punches, and it also records every fight for a buyer he will not name. He entered to pay off the suit. NYX keeps hacking his feed, and he cannot prove it." },
 	{ Name = "GANTO", Title = "Iron Prayer", Style = "Temple boxing", Accent = rgb(232, 176, 60),
 		Kit = { S1 = "Rise", S1Name = "RISING PRAYER", S2 = "Dash", S2Name = "TEMPLE RUSH", Ult = "HUNDRED PALM SUTRA" },
-		Lore = "The temple sent him to stop the wish being misused. He prays before every match and apologises after. He keeps an eye on KAZE, and on GRIMHOLD, who broke the temple gate twenty years ago." },
+		Lore = "The temple sent him to stop the wish being misused. He prays before every match and apologises after. He keeps an eye on GRIMHOLD, who broke the temple gate twenty years ago." },
 	{ Name = "ODO", Title = "Forest Warden", Style = "Hooked-staff tricks", Accent = rgb(120, 170, 70),
 		Kit = { S1 = "Wave", S1Name = "SEED SHOT", S2 = "Rise", S2Name = "SPROUT UPPER", Ult = "FOREST'S WRATH" },
 		Lore = "Keeper of the old wood behind the shrine. Loggers are coming, and he means to wish the forest out of every map. LIN brings him charms; BRAKKA's family cut his trees for three generations." },
@@ -1818,7 +1820,7 @@ DuelConfig.Roster = {
 -- Gear = spinning cogs, Dawn = a sunrise burst, Ink = ink splashes, Quake = cracking ground, Iai = one cut
 -- across the screen, Shadow = night closing in, Cards = a storm of knives) and two colours of their own.
 local ULT = {
-	KAZE = { "Gust", rgb(220, 240, 255), rgb(214, 58, 64) },
+	HOKU = { "Gust", rgb(210, 250, 245), rgb(46, 178, 170) },
 	VOLT = { "Bolt", rgb(120, 230, 255), rgb(255, 255, 255) },
 	GANTO = { "Palm", rgb(255, 210, 90), rgb(255, 250, 220) },
 	ODO = { "Leaf", rgb(140, 210, 80), rgb(80, 140, 50) },
@@ -1852,7 +1854,7 @@ end
 DuelConfig.StatNames = { "Power", "Speed", "Defence", "Technique" }
 DuelConfig.StatStep = 0.06
 local STATS = { -- Power, Speed, Defence, Technique, Difficulty
-	KAZE = { 3, 4, 2, 3, "Medium" }, VOLT = { 3, 3, 3, 3, "Easy" }, GANTO = { 4, 2, 4, 2, "Easy" },
+	HOKU = { 3, 4, 2, 3, "Medium" }, VOLT = { 3, 3, 3, 3, "Easy" }, GANTO = { 4, 2, 4, 2, "Easy" },
 	ODO = { 2, 3, 3, 4, "Hard" }, BRAKKA = { 5, 2, 3, 2, "Medium" }, SEIRYU = { 3, 3, 3, 3, "Hard" },
 	MARLO = { 3, 4, 2, 3, "Easy" }, NYX = { 2, 4, 2, 4, "Hard" }, HAYATE = { 4, 3, 3, 2, "Medium" },
 	LIN = { 2, 3, 3, 4, "Medium" }, TINK = { 4, 2, 3, 3, "Medium" }, AUREL = { 4, 3, 3, 2, "Easy" },
@@ -1892,7 +1894,7 @@ DuelConfig.Stances = {
 	-- the CPU (Normal and Hard only) thinks about switching this often, seconds
 	CpuEvery = { Normal = 9, Hard = 5 },
 	Fighters = {
-		KAZE = { A = "FLOWING STAFF", B = "BROKEN WIND", Special = 1, Mods = { Startup = 0.94, Speed = 1.06, Reach = 0.92, Power = 0.96 } },
+		HOKU = { A = "DRIFTING STAFF", B = "SQUALL LINE", Special = 1, Mods = { Startup = 0.94, Speed = 1.06, Reach = 0.92, Power = 0.96 } },
 		VOLT = { A = "GUARD PROTOCOL", B = "OVERLOAD", Special = 1, Mods = { Meter = 1.08, Guard = 1.08 } },
 		GANTO = { A = "OPEN PALM", B = "IRON PRAYER", Special = 2, Mods = { Armor = true, Speed = 0.92 } },
 		ODO = { A = "ROOTED", B = "VINE STEP", Special = 1, Mods = { Dodge = 1.08, Shot = 0.92 } },
@@ -2641,7 +2643,7 @@ return {
 	CenterX = 64,
 	Ratio = 2,
 	Fighters = {
-		[1] = { -- 01_kaze
+		[1] = { -- 01_hoku
 			Sheets = 1,
 			Scale = 1.105, -- drawn this much larger so the idle stands 126 px tall like everyone
 			Head = { X = 40, Y = 5, Size = 45 },
@@ -3299,10 +3301,10 @@ return {
 	select art is shown.
 ]]
 return {
-	KAZE = { Title = "THE VILLAGE IN THE LANTERN", Lines = {
-		"Kaze holds the Last Lantern up to the storm clouds and sees his village inside the flame, whole again.",
-		"He does not make the wish. Ganto finds him at dawn, still holding it, and sits beside him without a word.",
-		"\"It was already rebuilt,\" Kaze says at last. \"By the people who lived. I just never went back to look.\"",
+	HOKU = { Title = "THE QUIET RIVER", Lines = {
+		"Hoku carries the Last Lantern down to the river and holds it over the black spring water until the flame steadies.",
+		"The flood does not come that year. The lowland farmers plant early and send him a new boat with his name painted on the bow.",
+		"He keeps poling the old ferry anyway. \"Someone has to remember where the deep parts are,\" he says.",
 	} },
 	VOLT = { Title = "PAID IN FULL", Lines = {
 		"The prize money clears the debt on the suit to the last coin.",
@@ -3684,7 +3686,7 @@ return {
 	Name = "LANTERN SHRINE",
 	Tagline = "Where the Last Lantern waits",
 	Order = 1,
-	Home = { "KAZE", "TESSHIN" }, -- arcade: these fighters' home stage
+	Home = { "HOKU", "TESSHIN" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
 		Atlas = 138604221278123,
@@ -4344,6 +4346,12 @@ local names = {}
 for _, r in ipairs(DuelConfig.Roster) do
 	names[r.Name] = true
 end
+-- MIGRATION: fighters who left the roster -> the fighter who took their slot. Saves keyed by the old name
+-- (mastery, fighters played, endings, mission fighter lists) are read as the new one, so nothing is lost.
+Progression.Renamed = { KAZE = "HOKU" }
+local function rename(k)
+	return Progression.Renamed[k] or k
+end
 
 function Progression.Mission(id)
 	return byId[id]
@@ -4471,6 +4479,7 @@ local function cleanList(list, every, max)
 				c.F = {}
 				if type(e.F) == "table" then
 					for k, v in pairs(e.F) do
+						k = rename(k)
 						if v == true and names[k] then
 							c.F[k] = true
 						end
@@ -4492,8 +4501,9 @@ function Progression.Clean(t)
 	out.Xp = int(t.Xp, 0, BIG, 0)
 	if type(t.Mastery) == "table" then
 		for k, v in pairs(t.Mastery) do
+			k = rename(k)
 			if names[k] then
-				out.Mastery[k] = int(v, 0, BIG, 0)
+				out.Mastery[k] = math.max(out.Mastery[k] or 0, int(v, 0, BIG, 0))
 			end
 		end
 	end
@@ -4513,14 +4523,16 @@ function Progression.Clean(t)
 	out.Stats.OnlineBest = math.max(int(s.OnlineBest, 0, BIG, 0), out.Stats.OnlineStreak)
 	if type(s.Played) == "table" then
 		for k, v in pairs(s.Played) do
+			k = rename(k)
 			if names[k] then
-				out.Stats.Played[k] = int(v, 0, BIG, 0)
+				out.Stats.Played[k] = (out.Stats.Played[k] or 0) + int(v, 0, BIG, 0)
 			end
 		end
 	end
 	for _, field in ipairs({ "Endings", "Ach" }) do
 		if type(t[field]) == "table" then
 			for k, v in pairs(t[field]) do
+				k = field == "Endings" and rename(k) or k
 				if v == true and (field == "Endings" and names[k] or field == "Ach" and achById[k]) then
 					out[field][k] = true
 				end
@@ -16410,6 +16422,17 @@ end
 function MainMenu.Build(router, stage)
 	local self = { Cursor = 1, Items = {}, Enter = true }
 	local ys = layoutRows()
+	-- WIDE PHONES: the menu reaches both edges. The stage (logo, menu, hints) is pinned to the left edge and a
+	-- twin 16:9 frame on the right edge carries the card, the bout and the news. On a 16:9 screen the two frames
+	-- are the same rectangle; wider, they slide apart instead of leaving empty bands at the sides.
+	local root = stage.Parent
+	stage.AnchorPoint = Vector2.new(0, 0.5)
+	stage.Position = UDim2.fromScale(0, 0.5)
+	local right = root and Kit.make("Frame", { Name = "StageRight", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(1, 0.5), Size = UDim2.fromScale(1, 1) }, root) or stage
+	if right ~= stage then
+		Kit.make("UIAspectRatioConstraint", { AspectRatio = 16 / 9 }, right)
+	end
+	self.Right = right
 
 	-- BACKDROP: a soft dark fade from the real left edge of the screen (it reaches past the 16:9 stage on a wide
 	-- window, so there is no hard edge), the top and bottom edges faded
@@ -16421,14 +16444,14 @@ function MainMenu.Build(router, stage)
 		Kit.make("UIGradient", { Rotation = edge[3], Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) }) }, f)
 	end
 	-- twinkling stars in the sky and drifting petals (square pixels, moving in pixel steps)
-	local sky = Kit.make("Frame", { Name = "Stars", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, stage)
+	local sky = Kit.make("Frame", { Name = "Stars", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, right)
 	self.Stars = {}
 	local rng = Random.new(5)
 	for i = 1, 26 do
 		local s = Kit.make("Frame", { Name = "Star" .. i, BackgroundColor3 = i % 4 == 0 and C.Cyan or Color3.fromRGB(255, 250, 230), BorderSizePixel = 0, Position = UDim2.fromScale(rng:NextNumber(0.3, 0.98), rng:NextNumber(0.02, 0.34)), Size = UDim2.fromOffset(2, 2) }, sky)
 		table.insert(self.Stars, { F = s, Ph = rng:NextNumber(0, 10), Sp = rng:NextNumber(0.6, 1.6) })
 	end
-	local petals = Kit.make("Frame", { Name = "Petals", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, stage)
+	local petals = Kit.make("Frame", { Name = "Petals", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, root or stage)
 	self.Petals = {}
 	for i = 1, 22 do
 		local pf = Kit.make("Frame", { Name = "Petal" .. i, BackgroundColor3 = i % 3 == 0 and Color3.fromRGB(255, 214, 226) or Color3.fromRGB(240, 132, 172), BackgroundTransparency = 0.2, BorderSizePixel = 0, Size = UDim2.fromOffset(4, 2) }, petals)
@@ -16441,11 +16464,11 @@ function MainMenu.Build(router, stage)
 
 	-- THE BOUT, on the right: two random fighters really fighting (MenuFight), no health bars. A new random
 	-- pair every bout.
-	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.72, 0.82), Size = UDim2.fromScale(0.38, 0.33) }, stage)
+	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.72, 0.82), Size = UDim2.fromScale(0.38, 0.33) }, right)
 	self.Bout = MenuFight.new(show, { Plain = true })
 
 	-- NEWS / DAILY MISSIONS: a slanted banner under the fighter; the next line slides in every 8 s
-	local news = Kit.make("Frame", { Name = "News", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.49, 0.885), Size = UDim2.fromScale(0.4, 0.06) }, stage)
+	local news = Kit.make("Frame", { Name = "News", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.49, 0.885), Size = UDim2.fromScale(0.4, 0.06) }, right)
 	local newsPlate = Kit.slant(news, { Name = "Plate", BackgroundColor3 = C.Coal, BackgroundTransparency = 0.1, Position = UDim2.fromScale(0.03, 0.08), Size = UDim2.fromScale(0.94, 0.84) }, 0.35, 4)
 	local tag = Kit.slant(newsPlate, { Name = "Tag", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.24, 1) }, 0.35, 4)
 	self.NewsTag = Kit.text(tag, { Name = "Kind", Text = "NEWS", TextColor3 = C.Gold, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
@@ -16520,7 +16543,7 @@ function MainMenu.Build(router, stage)
 	end
 
 	-- THE PROFILE CARD, top right: portrait, name, your main, level badge with XP bar, coins and wins
-	local card = Kit.make("TextButton", { Name = "Card", Text = "", AutoButtonColor = false, BackgroundColor3 = C.Coal, BackgroundTransparency = 0.12, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.975, 0.03), Size = UDim2.fromScale(0.27, 0.14) }, stage)
+	local card = Kit.make("TextButton", { Name = "Card", Text = "", AutoButtonColor = false, BackgroundColor3 = C.Coal, BackgroundTransparency = 0.12, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.975, 0.03), Size = UDim2.fromScale(0.27, 0.14) }, right)
 	Kit.make("UIStroke", { Name = "Ring", Color = C.Ink, Thickness = 3 }, card)
 	self.CardEdge = Kit.make("Frame", { Name = "Edge", BackgroundColor3 = C.Cyan, Size = UDim2.fromScale(0.018, 1) }, card)
 	local faceBox = Kit.make("Frame", { Name = "FaceBox", BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.04, 0.08), Size = UDim2.fromScale(0.245, 0.84) }, card)
@@ -18884,6 +18907,9 @@ function MenuFight:Step(now)
 			Kit.pixelPlace(L.Img, math.abs(size.X), size.Y, { Scale = sc, Pos = UDim2.fromScale(sx(f.X), sy(f.Y)), Anchor = Vector2.new(0.5, 1) })
 		else
 			local i = ch.Start + fr - 1 + (f.Face < 0 and ch.Count or 0)
+			-- the old frame size every time: a sharp (v2) fighter in the last bout left its bigger rect here,
+			-- which showed several old frames at once
+			L.Img.ImageRectSize = Vector2.new(Sheet.FrameW, Sheet.FrameH)
 			L.Img.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
 			-- whole-number scale, whole-pixel position: every art pixel the same width
 			Kit.pixelPlace(L.Img, Sheet.FrameW, Sheet.FrameH, { Scale = pxScale, Pos = UDim2.fromScale(sx(f.X), sy(f.Y)), Anchor = Vector2.new(0.5, 1) })
@@ -19812,9 +19838,9 @@ local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local C = Kit.C
 local PlayScreen = {}
 
--- Row = which tile row; Level = uses the CPU level; Ink = dark text on a light colour
+-- Row = which tile row; Level = uses the CPU level
 PlayScreen.Modes = {
-	{ Id = "Arcade", Label = "ARCADE", Icon = "Trophy", Accent = Color3.fromRGB(246, 196, 72), Ink = true, Row = 1,
+	{ Id = "Arcade", Label = "ARCADE", Icon = "Trophy", Accent = Color3.fromRGB(246, 196, 72), Row = 1,
 		Text = DuelConfig.Arcade.Stages .. " RIVALS IN A ROW",
 		Info = { DuelConfig.Arcade.Stages .. " CPU RIVALS, ONE AFTER ANOTHER", "THEY GET TOUGHER: EASY TO HARD" }, Tags = { "SOLO", "CPU" } },
 	{ Id = "Cpu", Label = "VS CPU", Icon = "Fight", Accent = Color3.fromRGB(226, 64, 72), Row = 1, Level = true,
@@ -19823,16 +19849,16 @@ PlayScreen.Modes = {
 	{ Id = "Knockout", Label = "KNOCKOUT", Icon = "Rise", Accent = Color3.fromRGB(170, 96, 240), Row = 2, Level = true,
 		Text = DuelConfig.Knockout.Lives .. " LIVES: KNOCK THEM OFF",
 		Info = { DuelConfig.Knockout.Lives .. " LIVES EACH, AGAINST A CPU", "KNOCK THEM OFF THE STAGE" }, Tags = { "SOLO", "CPU" } },
-	{ Id = "Online", Label = "ONLINE DUEL", Icon = "Select", Accent = Color3.fromRGB(92, 232, 246), Ink = true, Row = 2,
+	{ Id = "Online", Label = "ONLINE DUEL", Icon = "Select", Accent = Color3.fromRGB(92, 232, 246), Row = 2,
 		Text = "FIGHT A REAL PLAYER",
 		Info = { "1V1 AGAINST A REAL PLAYER", "NEVER A BOT: CPUS ARE ALWAYS LABELLED" }, Tags = { "ONLINE", "1V1" } },
 	{ Id = "Party", Label = "PARTY", Icon = "Fight", Accent = Color3.fromRGB(240, 100, 170), Row = 2,
 		Text = "FRIENDS: 1V1 OR 2V2",
 		Info = { "TEAM UP WITH FRIENDS", "1V1 OR 2V2, YOU CHOOSE" }, Tags = { "FRIENDS", "2V2" } },
-	{ Id = "Train", Label = "TRAINING", Icon = "Train", Accent = Color3.fromRGB(96, 214, 110), Ink = true, Row = 3, Level = true,
+	{ Id = "Train", Label = "TRAINING", Icon = "Train", Accent = Color3.fromRGB(96, 214, 110), Row = 3, Level = true,
 		Text = "PRACTISE YOUR COMBOS",
 		Info = { "ANY FIGHTER AGAINST A CPU PARTNER", "THE PAUSE MENU SETS WHAT IT DOES" }, Tags = { "SOLO", "PRACTICE" } },
-	{ Id = "Tutorial", Label = "TUTORIAL", Icon = "Tutorial", Accent = Color3.fromRGB(240, 150, 60), Ink = true, Row = 3,
+	{ Id = "Tutorial", Label = "TUTORIAL", Icon = "Tutorial", Accent = Color3.fromRGB(240, 150, 60), Row = 3,
 		Text = "LEARN EVERY MOVE",
 		Info = { "EVERY MOVE, ONE STEP AT A TIME", "START HERE IF YOU ARE NEW" }, Tags = { "SOLO", "GUIDE" } },
 }
@@ -19957,7 +19983,7 @@ function PlayScreen.Build(router, stage)
 				Kit.make("Frame", { Name = "Stripe" .. s, BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.86, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.62 + s * 0.11, 0.5), Size = UDim2.fromScale(0.04, 1.8), Rotation = 20 }, band)
 			end
 			local iconSize = big and 0.62 or 0.66
-			local icon = Kit.icon(band, m.Icon, m.Ink and C.Ink or C.Paper, { Name = "Art", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(big and 0.2 or 0.22, 0.52), Size = UDim2.fromScale(0.4, iconSize) })
+			local icon = Kit.icon(band, m.Icon, C.Paper, { Name = "Art", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(big and 0.2 or 0.22, 0.52), Size = UDim2.fromScale(0.4, iconSize) })
 			local label = Kit.text(b, { Name = "Label", Text = m.Label, TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, 0.63), Size = UDim2.fromScale(0.86, big and 0.17 or 0.15) })
 			Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, label)
 			local desc = Kit.text(b, { Name = "Desc", Text = m.Text, TextColor3 = Color3.fromRGB(214, 210, 228), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, big and 0.84 or 0.83), Size = UDim2.fromScale(0.86, big and 0.09 or 0.1) })
@@ -20078,7 +20104,7 @@ function PlayScreen.Build(router, stage)
 			UISound.Play("Hover")
 		end
 		self.ModeName.Text = m.Label
-		self.ModeName.TextColor3 = m.Ink and C.Ink or C.Paper
+		self.ModeName.TextColor3 = C.Paper
 		self.ModeLine.Text = m.Text
 		for k, l in ipairs(self.InfoLines) do
 			l.Text = m.Info[k] or ""
@@ -20091,7 +20117,7 @@ function PlayScreen.Build(router, stage)
 		for id, ic in pairs(self.ArtIcons) do
 			ic.Visible = id == m.Id
 		end
-		self.StartLabel.TextColor3 = m.Ink and C.Ink or C.Gold
+		self.StartLabel.TextColor3 = C.Gold
 		self.ColorFrom = self.ColorNow or m.Accent
 		self.ColorTo = m.Accent
 		self.ColorAt = os.clock()
@@ -24263,6 +24289,7 @@ local function settle()
 end
 check(main.Visible and Menu.Current == "Main", "starts on the main menu")
 local ms = main.Stage
+local msr = main.StageRight
 if DuelConfig.Art.Logo > 0 then
 	check(ms.Logo:FindFirstChild("Art") and ms.Logo.Art.Image == "rbxassetid://" .. DuelConfig.Art.Logo and ms.Logo.Art.ResampleMode == E.Enum.ResamplerMode.Pixelated, "PIXEL CLASH logo: the uploaded pixel image, crisp")
 else
@@ -24296,7 +24323,7 @@ check(UISound.Last == "Hover", "hover blip")
 check(ms.Nav.Opt_Select.Body.Position.X.Offset == 12 and ms.Nav.Opt_Select.Bar.Size.X.Scale > 0.95, "highlighted option slides 12 px right and the colour wipe fills it")
 check(ms.Nav.Opt_Select.Edge.Visible and not ms.Nav.Opt_Play.Edge.Visible and ms.Nav.Opt_Select.Bar.BackgroundTransparency < 0.5, "the highlighted row gets a lit plate with a gold edge")
 check(ms.Nav:FindFirstChild("Sep1") ~= nil and ms.Nav:FindFirstChild("Sep2") ~= nil and ms.Nav.Opt_Tutorial.Position.Y.Scale > ms.Nav.Opt_Shop.Position.Y.Scale, "menu rows come in three groups split by rules")
-check(ms.Card.Main.Text:find(DuelConfig.Roster[Menu.Chosen].Name, 1, true) ~= nil, "the YOUR MAIN card names your fighter")
+check(msr.Card.Main.Text:find(DuelConfig.Roster[Menu.Chosen].Name, 1, true) ~= nil, "the YOUR MAIN card names your fighter")
 check(ms:FindFirstChild("Embers") ~= nil and ms.Hint:FindFirstChild("Key_ENTER") ~= nil, "embers drift behind the menu; the footer shows key chips")
 mm:OnShow()
 E.__STEP(0.03)
@@ -24306,21 +24333,21 @@ check(rowIn < -0.05 and math.abs(ms.Nav.Opt_Credits.Position.X.Scale) < 1e-3 and
 local cam0 = E.workspace.CurrentCamera.CFrame.Position.X
 E.__STEP(1)
 check(E.workspace.CurrentCamera.CFrame.Position.X ~= cam0, "menu camera pans for parallax")
-local fo = ms.Showcase.Bout.Fighter.ImageRectOffset
+local fo = msr.Showcase.Bout.Fighter.ImageRectOffset
 E.__STEP(0.3)
-check(ms.Showcase.Bout.Fighter.ImageRectOffset ~= fo, "menu fighter animates")
-check(ms.Showcase.Bout.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "nearest-neighbour scaling")
+check(msr.Showcase.Bout.Fighter.ImageRectOffset ~= fo, "menu fighter animates")
+check(msr.Showcase.Bout.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "nearest-neighbour scaling")
 local bout = Menu.Screens.Main.Bout
-check(ms.Showcase.Bout:FindFirstChild("Rival") ~= nil and bout.A ~= bout.B, "home screen bout: two different fighters")
-check(not ms.Showcase:FindFirstChild("Plate") and not ms.Showcase:FindFirstChild("Live") and not ms.Showcase:FindFirstChild("BoutTag") and ms.Showcase.BackgroundTransparency == 1, "menu bout: no card, no LIVE tag, no name plate")
-check(not ms.Showcase.Bout.Odds.Visible and not ms.Showcase.Bout.Hp1.Visible and not ms.Showcase.Bout.Hp2.Visible and ms.Showcase.Bout:FindFirstChild("HpPlate1") == nil, "menu bout: just the fight, no health bars or odds")
-check(ms:FindFirstChild("HeroStage") == nil and ms.Showcase.Position.X.Scale > 0.6, "main menu: no big fighter in the middle; the bout plays on the right")
+check(msr.Showcase.Bout:FindFirstChild("Rival") ~= nil and bout.A ~= bout.B, "home screen bout: two different fighters")
+check(not msr.Showcase:FindFirstChild("Plate") and not msr.Showcase:FindFirstChild("Live") and not msr.Showcase:FindFirstChild("BoutTag") and msr.Showcase.BackgroundTransparency == 1, "menu bout: no card, no LIVE tag, no name plate")
+check(not msr.Showcase.Bout.Odds.Visible and not msr.Showcase.Bout.Hp1.Visible and not msr.Showcase.Bout.Hp2.Visible and msr.Showcase.Bout:FindFirstChild("HpPlate1") == nil, "menu bout: just the fight, no health bars or odds")
+check(ms:FindFirstChild("HeroStage") == nil and msr.Showcase.Position.X.Scale > 0.6, "main menu: no big fighter in the middle; the bout plays on the right")
 do -- the news banner, the profile card, MENU MOTION STILL
-	local before = ms.News.Plate.Line.Text
+	local before = msr.News.Plate.Line.Text
 	mm.NewsAt = (mm.NewsAt or 0) - 9
 	E.__STEP(0.1)
-	check(ms.News.Visible and ms.News.Plate.Line.Text ~= "" and ms.News.Plate.Line.Text ~= before, "the news / daily missions banner moves on to the next line")
-	check(ms.Card.FaceBox and ms.Card.LevelBadge.Level.Text:find("LV", 1, true) and ms.Card:FindFirstChild("Coins") and ms.Card:FindFirstChild("RankIcon"), "the profile card: portrait, level badge, coins, wins")
+	check(msr.News.Visible and msr.News.Plate.Line.Text ~= "" and msr.News.Plate.Line.Text ~= before, "the news / daily missions banner moves on to the next line")
+	check(msr.Card.FaceBox and msr.Card.LevelBadge.Level.Text:find("LV", 1, true) and msr.Card:FindFirstChild("Coins") and msr.Card:FindFirstChild("RankIcon"), "the profile card: portrait, level badge, coins, wins")
 	local KitM = env.require(cfolder.UIKit)
 	KitM.StillMenus = true
 	mm:OnShow()
@@ -24381,11 +24408,11 @@ check(#missing == 0, "the bouts use every kind of move: " .. table.concat(missin
 local a0, b0 = bout.A, bout.B
 bout.Sim.Winner, bout.Sim.EndAt = 1, bout.Sim.T - 2
 E.__STEP(0.1)
-check(not ms.Showcase.Bout.Call.Visible, "menu bout: no call-outs over the menu")
+check(not msr.Showcase.Bout.Call.Visible, "menu bout: no call-outs over the menu")
 bout.Sim.EndAt = bout.Sim.T - 5
 E.__STEP(0.1)
 check(bout.Sim.T < 1 and not bout.Sim.Winner, "a new pair steps in after the bout")
-local sp1 = ms.Showcase.Bout.Spark1
+local sp1 = msr.Showcase.Bout.Spark1
 check(not sp1.Visible, "no old hit spark carries over into the new bout")
 bout.Sparks[1].At = 30 -- a spark from late in an old bout (the bug: it grew and spun over the whole screen)
 E.__STEP(0.1)
@@ -24393,14 +24420,21 @@ check(not sp1.Visible, "a spark from the future never shows")
 for _, vp in ipairs({ { 1920, 1080 }, { 1366, 768 }, { 1600, 764 }, { 844, 390 } }) do
 	E.__VIEWPORT(vp[1], vp[2])
 	E.__STEP(0.05)
-	local im = ms.Showcase.Bout.Fighter
+	local im = msr.Showcase.Bout.Fighter
 	local sz, ap = im.AbsoluteSize, im.AbsolutePosition
 	local sc = sz.Y / Sheet.FrameH
 	check(sc >= 1 and sc == math.floor(sc) and sz.X == Sheet.FrameW * sc and ap.X == math.floor(ap.X) and ap.Y == math.floor(ap.Y), vp[1] .. "x" .. vp[2] .. ": exhibition fighters at a whole-number scale (" .. sc .. ")")
 end
+do -- wide phones: the menu reaches both edges (the left stage on the left edge, the card and bout on the right)
+	E.__VIEWPORT(2000, 900)
+	E.__STEP(0.05)
+	local l, r = ms.AbsolutePosition.X, msr.AbsolutePosition.X + msr.AbsoluteSize.X
+	check(math.abs(l) <= 1 and math.abs(r - main.AbsoluteSize.X) <= 1 and msr.Card.AbsolutePosition.X > ms.Nav.AbsolutePosition.X + ms.Nav.AbsoluteSize.X, "wide screen: the menu stretches from edge to edge (" .. l .. " to " .. r .. ")")
+end
 E.__VIEWPORT(1920, 1080)
 E.__STEP(0.05)
-check(not ms.Showcase.Bout.Hp1.Visible and not ms.Showcase.Bout.Hp2.Visible, "the menu bout shows no bars")
+check(math.abs(ms.AbsolutePosition.X - msr.AbsolutePosition.X) <= 1, "16:9: both halves of the menu share one frame")
+check(not msr.Showcase.Bout.Hp1.Visible and not msr.Showcase.Bout.Hp2.Visible, "the menu bout shows no bars")
 -- training: pick a fighter first
 click(ms.Nav.Opt_Train)
 settle()
@@ -26961,8 +26995,8 @@ do
 	check(PG.LevelOf(10 ^ 9) == PC.MaxLevel and PG.MasteryOf(10 ^ 9) == PC.Mastery.Max, "levels and mastery stop at their max")
 	check(PG.Week(PG.Day(1700438400)) == PG.Week(PG.Day(1700438400 + 6 * 86400)) and PG.Week(PG.Day(1700438400)) ~= PG.Week(PG.Day(1700438400 + 7 * 86400)), "a week is Monday to Sunday (UTC)")
 	-- saved data is checked
-	local junk = PG.Clean({ Xp = -4, Mastery = { KAZE = 50, NOBODY = 9 }, Daily = { { Id = "D_Play3", N = 99 }, { Id = "W_Win8", N = 1 }, { Id = "nope" } }, Rerolls = 50, LoginStep = 99 })
-	check(junk.Xp == 0 and junk.Mastery.KAZE == 50 and junk.Mastery.NOBODY == nil and #junk.Daily == 1 and junk.Daily[1].N == 3 and junk.Rerolls == PC.Missions.Rerolls and junk.LoginStep == #PC.Login, "saved progression is checked before it is kept")
+	local junk = PG.Clean({ Xp = -4, Mastery = { HOKU = 50, NOBODY = 9 }, Daily = { { Id = "D_Play3", N = 99 }, { Id = "W_Win8", N = 1 }, { Id = "nope" } }, Rerolls = 50, LoginStep = 99 })
+	check(junk.Xp == 0 and junk.Mastery.HOKU == 50 and junk.Mastery.NOBODY == nil and #junk.Daily == 1 and junk.Daily[1].N == 3 and junk.Rerolls == PC.Missions.Rerolls and junk.LoginStep == #PC.Login, "saved progression is checked before it is kept")
 	-- a new player: three dailies, three weeklies, the first login gift
 	local pp = addPlayer("Climber", 1801)
 	E.__STEP(0.5)
@@ -26981,10 +27015,10 @@ do
 		g.Daily[i] = { Id = ({ "D_Play3", "D_Combo5", "D_Fighters2" })[i], N = 0 }
 	end
 	local c0 = d.Coins
-	local out = Prog.Match(pp, { Won = true, Cpu = "Hard", Fighter = "KAZE", Rate = 1 })
-	check(out and out.Xp == PC.Xp.Cpu.Hard and g.Xp >= PC.Xp.Cpu.Hard and g.Mastery.KAZE == PC.Mastery.Win, "a CPU win pays XP and fighter mastery")
+	local out = Prog.Match(pp, { Won = true, Cpu = "Hard", Fighter = "HOKU", Rate = 1 })
+	check(out and out.Xp == PC.Xp.Cpu.Hard and g.Xp >= PC.Xp.Cpu.Hard and g.Mastery.HOKU == PC.Mastery.Win, "a CPU win pays XP and fighter mastery")
 	check(g.Daily[1].N == 1 and g.Daily[3].N == 1, "missions count the match and the fighter")
-	Prog.Match(pp, { Won = false, Fighter = "KAZE", Rate = 1 })
+	Prog.Match(pp, { Won = false, Fighter = "HOKU", Rate = 1 })
 	check(g.Daily[3].N == 1, "the same fighter twice is still one fighter")
 	check(Prog.Match(pp, { Won = true, Fighter = "VOLT", Rate = 0 }) == nil and g.Daily[1].N == 2, "a match too short to pay coins pays no XP and counts for nothing")
 	Prog.Match(pp, { Won = false, Fighter = "VOLT", Rate = 1 })
@@ -27107,11 +27141,20 @@ do
 		ids[a.Id] = true
 	end
 	-- old records: the new fields start empty, junk is dropped
-	local old = PG.Clean({ Xp = 50, Mastery = { KAZE = 10 } })
+	local old = PG.Clean({ Xp = 50, Mastery = { HOKU = 10 } })
+	-- KAZE left the roster in C55 and HOKU took slot 1: saves keyed KAZE are carried over, nothing is lost
+	local mig = PG.Clean({ Mastery = { KAZE = 40 }, Stats = { Played = { KAZE = 3 } }, Endings = { KAZE = true } })
+	check(mig.Mastery.HOKU == 40 and mig.Mastery.KAZE == nil and mig.Stats.Played.HOKU == 3 and mig.Endings.HOKU == true, "old KAZE progress (mastery, matches played, ending) moves to HOKU")
+	local names = {}
+	for _, r in ipairs(DuelConfig.Roster) do
+		names[r.Name] = true
+		check(not string.find(r.Lore, "KAZE", 1, true), r.Name .. "'s story no longer mentions KAZE")
+	end
+	check(not names.KAZE and DuelConfig.Roster[1].Name == "HOKU" and EndingsM.HOKU ~= nil and #DuelConfig.Roster == 17, "HOKU holds slot 1 with an ending; KAZE is off the roster")
 	check(old.Xp == 50 and old.Stats.BestCombo == 0 and next(old.Stats.Played) == nil and next(old.Endings) == nil and next(old.Ach) == nil, "a record from before the profile card keeps its XP and starts the new fields empty")
-	local junk = PG.Clean({ Stats = { Played = { KAZE = 3, NOPE = 9 }, BestCombo = -4, Streak = 2, BestStreak = 1 }, Endings = { KAZE = true, VOLT = "yes", NOPE = true }, Ach = { FirstWin = true, Fake = true } })
-	check(junk.Stats.Played.KAZE == 3 and junk.Stats.Played.NOPE == nil and junk.Stats.BestCombo == 0 and junk.Stats.BestStreak == 2, "saved stats are checked (names, ranges, best streak never below the current one)")
-	check(junk.Endings.KAZE and not junk.Endings.VOLT and not junk.Endings.NOPE and junk.Ach.FirstWin and not junk.Ach.Fake, "saved endings and achievements are checked")
+	local junk = PG.Clean({ Stats = { Played = { HOKU = 3, NOPE = 9 }, BestCombo = -4, Streak = 2, BestStreak = 1 }, Endings = { HOKU = true, VOLT = "yes", NOPE = true }, Ach = { FirstWin = true, Fake = true } })
+	check(junk.Stats.Played.HOKU == 3 and junk.Stats.Played.NOPE == nil and junk.Stats.BestCombo == 0 and junk.Stats.BestStreak == 2, "saved stats are checked (names, ranges, best streak never below the current one)")
+	check(junk.Endings.HOKU and not junk.Endings.VOLT and not junk.Endings.NOPE and junk.Ach.FirstWin and not junk.Ach.Fake, "saved endings and achievements are checked")
 	-- the server: a fresh player
 	local pp = addPlayer("Carder", 1901)
 	E.__STEP(0.5)
@@ -27119,15 +27162,15 @@ do
 	local g = d.Prog
 	check(g.Stats and g.Endings and g.Ach and next(g.Ach) == nil, "a new player starts with an empty card")
 	for _ = 1, 5 do
-		Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "KAZE", Rate = 1 })
+		Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "HOKU", Rate = 1 })
 	end
 	Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "VOLT", Rate = 1 })
-	check(g.Stats.Played.KAZE == 5 and g.Stats.Played.VOLT == 1 and PG.Favourite(g) == "KAZE", "fighters played are counted; the favourite is the most played")
+	check(g.Stats.Played.HOKU == 5 and g.Stats.Played.VOLT == 1 and PG.Favourite(g) == "HOKU", "fighters played are counted; the favourite is the most played")
 	check(g.Stats.Streak == 6 and g.Stats.BestStreak == 6 and g.Ach.Streak5, "the win streak, and ON A ROLL at 5")
 	Prog.Match(pp, { Won = false, Cpu = "Easy", Fighter = "VOLT", Rate = 1 })
 	check(g.Stats.Streak == 0 and g.Stats.BestStreak == 6, "a loss ends the streak; the best stays")
-	Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "KAZE", Rate = 0 })
-	check(g.Stats.Played.KAZE == 5, "a match too short to pay does not count on the card either")
+	Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "HOKU", Rate = 0 })
+	check(g.Stats.Played.HOKU == 5, "a match too short to pay does not count on the card either")
 	check(not g.Ach.FirstWin, "FIRST LIGHT waits for a real win on the record")
 	d.Wins = 1
 	Prog.Achievements(pp)
@@ -27136,8 +27179,8 @@ do
 	check(g.Stats.BestCombo == 10 and g.Ach.Combo10, "the best combo, and TEN-HIT STRING at 10")
 	Prog.Hit(pp, { Damage = 5 }, 4, nil)
 	check(g.Stats.BestCombo == 10, "a shorter combo leaves the best alone")
-	Prog.Arcade(pp, "KAZE")
-	check(g.Endings.KAZE and g.Ach.Arcade1 and not g.Ach.ArcadeAll, "an arcade clear keeps that fighter's ending (FIRST ENDING)")
+	Prog.Arcade(pp, "HOKU")
+	check(g.Endings.HOKU and g.Ach.Arcade1 and not g.Ach.ArcadeAll, "an arcade clear keeps that fighter's ending (FIRST ENDING)")
 	Prog.Arcade(pp, "NOPE")
 	check(g.Endings.NOPE == nil, "only real fighters' endings")
 	check(#Prog.Awarded == 0, "no Roblox badge is asked for while the badge ids are 0")
@@ -27152,7 +27195,7 @@ do
 	pp = addPlayer("Carder", 1901)
 	E.__STEP(0.5)
 	local g2 = ProfileM.Get(pp).Prog
-	check(g2.Stats.BestCombo == 10 and g2.Stats.BestStreak == 6 and g2.Endings.KAZE and g2.Ach.Combo10, "the card, endings and achievements are saved")
+	check(g2.Stats.BestCombo == 10 and g2.Stats.BestStreak == 6 and g2.Endings.HOKU and g2.Ach.Combo10, "the card, endings and achievements are saved")
 	ProfileM.Leave(pp)
 	E.__STEP(0.3)
 	-- the screen (p1)
@@ -27176,7 +27219,7 @@ do
 	local pbox = p1.PlayerGui.DuelMenu.Profile.Stage.Box
 	check(p1.PlayerGui.DuelMenu.Profile.Visible and pbox.Card.Rows.Level.Value.Text == "LEVEL " .. PG.LevelOf(g1.Xp), "PROFILE shows your level")
 	check(pbox.Card.Rows.Record.Value.Text == (d1.Wins .. " W  /  " .. d1.Losses .. " L"), "your record (" .. pbox.Card.Rows.Record.Value.Text .. ")")
-	check(pbox.Endings.End_VOLT.Label.Text == "VOLT" and pbox.Endings.End_KAZE.Label.Text == (g1.Endings.KAZE and "KAZE" or "???"), "the gallery shows endings you have seen, ??? for the rest")
+	check(pbox.Endings.End_VOLT.Label.Text == "VOLT" and pbox.Endings.End_HOKU.Label.Text == (g1.Endings.HOKU and "HOKU" or "???"), "the gallery shows endings you have seen, ??? for the rest")
 	check(pbox.Achievements.Arcade1.State.Text == "DONE" and pbox.Achievements.Wins50.State.Text:find("/ 50", 1, true), "achievements: DONE, or how far along")
 	click(pbox.Endings.End_VOLT)
 	check(ES.Open == "VOLT", "a seen ending plays again from the gallery")
@@ -27237,11 +27280,11 @@ do
 	local pp = addPlayer("Boarder", 2001)
 	E.__STEP(0.5)
 	local st = ProfileM.Get(pp).Prog.Stats
-	Prog.Match(pp, { Won = true, Cpu = "Hard", Fighter = "KAZE", Rate = 1 })
+	Prog.Match(pp, { Won = true, Cpu = "Hard", Fighter = "HOKU", Rate = 1 })
 	check(st.OnlineWins == 0, "a CPU win never reaches the online numbers")
-	Prog.Match(pp, { Won = true, Fighter = "KAZE", Rate = 1, Online = true })
-	Prog.Match(pp, { Won = true, Fighter = "KAZE", Rate = 1, Online = true })
-	Prog.Match(pp, { Won = false, Fighter = "KAZE", Rate = 1, Online = true })
+	Prog.Match(pp, { Won = true, Fighter = "HOKU", Rate = 1, Online = true })
+	Prog.Match(pp, { Won = true, Fighter = "HOKU", Rate = 1, Online = true })
+	Prog.Match(pp, { Won = false, Fighter = "HOKU", Rate = 1, Online = true })
 	check(st.OnlineWins == 2 and st.OnlineStreak == 0 and st.OnlineBest == 2, "online wins and the best online streak")
 	-- writes: the first goes out at once, later ones wait out the gap, lower values are ignored
 	local wins = E.__shared.STORES[DuelConfig.Online.Boards[1].Store]

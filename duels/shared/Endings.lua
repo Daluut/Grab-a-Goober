@@ -7,10 +7,10 @@
 	select art is shown.
 ]]
 return {
-	KAZE = { Title = "THE VILLAGE IN THE LANTERN", Lines = {
-		"Kaze holds the Last Lantern up to the storm clouds and sees his village inside the flame, whole again.",
-		"He does not make the wish. Ganto finds him at dawn, still holding it, and sits beside him without a word.",
-		"\"It was already rebuilt,\" Kaze says at last. \"By the people who lived. I just never went back to look.\"",
+	HOKU = { Title = "THE QUIET RIVER", Lines = {
+		"Hoku carries the Last Lantern down to the river and holds it over the black spring water until the flame steadies.",
+		"The flood does not come that year. The lowland farmers plant early and send him a new boat with his name painted on the bow.",
+		"He keeps poling the old ferry anyway. \"Someone has to remember where the deep parts are,\" he says.",
 	} },
 	VOLT = { Title = "PAID IN FULL", Lines = {
 		"The prize money clears the debt on the suit to the last coin.",

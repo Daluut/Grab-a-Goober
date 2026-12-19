@@ -652,6 +652,9 @@ function MenuFight:Step(now)
 			Kit.pixelPlace(L.Img, math.abs(size.X), size.Y, { Scale = sc, Pos = UDim2.fromScale(sx(f.X), sy(f.Y)), Anchor = Vector2.new(0.5, 1) })
 		else
 			local i = ch.Start + fr - 1 + (f.Face < 0 and ch.Count or 0)
+			-- the old frame size every time: a sharp (v2) fighter in the last bout left its bigger rect here,
+			-- which showed several old frames at once
+			L.Img.ImageRectSize = Vector2.new(Sheet.FrameW, Sheet.FrameH)
 			L.Img.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
 			-- whole-number scale, whole-pixel position: every art pixel the same width
 			Kit.pixelPlace(L.Img, Sheet.FrameW, Sheet.FrameH, { Scale = pxScale, Pos = UDim2.fromScale(sx(f.X), sy(f.Y)), Anchor = Vector2.new(0.5, 1) })

@@ -45,7 +45,8 @@ RATIO = 2             # fighter pixels per arena pixel (the body keeps its size 
 STAND_H = 126         # every fighter stands this tall in fighter pixels (= the old art's 63 arena pixels):
                       # Scale = STAND_H / idle height, so art drawn smaller or larger still matches the rest
 
-FOLDERS = ["01_kaze", "02_volt", "03_ganto", "04_odo", "05_brakka", "06_seiryu", "07_marlo", "08_nyx",
+# slot 1 is HOKU (tools/recolour_fighter.py draws him from KAZE's frames in 01_kaze, which stays)
+FOLDERS = ["01_hoku", "02_volt", "03_ganto", "04_odo", "05_brakka", "06_seiryu", "07_marlo", "08_nyx",
            "09_hayate", "10_lin", "11_tink", "12_aurel", "13_pip", "14_grimhold", "15_tesshin", "16_kage",
            "17_vesper"]
 

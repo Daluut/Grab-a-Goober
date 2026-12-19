@@ -4,7 +4,7 @@ return {
 	Name = "LANTERN SHRINE",
 	Tagline = "Where the Last Lantern waits",
 	Order = 1,
-	Home = { "KAZE", "TESSHIN" }, -- arcade: these fighters' home stage
+	Home = { "HOKU", "TESSHIN" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
 		Atlas = 138604221278123,
