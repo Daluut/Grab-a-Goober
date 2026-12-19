@@ -1549,7 +1549,7 @@ DuelConfig.Art = {
 DuelConfig.Arena = {
 	HalfWidth = 19, -- invisible walls at x = +-HalfWidth (fighters' centres stop this far from them)
 	FloorY = 0, -- feet stand on y = 0
-	Spawns = { -7, 7 }, -- x for slot 1 (left) and slot 2 (right)
+	Spawns = { -7, 7, -11, 11 }, -- x for slot 1 (left) and slot 2 (right); 2v2: slot 3 (left team) and 4 (right team)
 	KillY = -20, -- fell out somehow: put back on a spawn
 }
 
@@ -2127,6 +2127,26 @@ DuelConfig.PickCooldown = 0.4 -- seconds between fighter picks a player may send
 -- Many matches on one server: each match instance (online pair, VS CPU, arcade, training, tutorial) gets its
 -- own invisible stage, Spacing studs along X from the last, so up to Max run side by side.
 DuelConfig.Matches = { Max = 20, Spacing = 500 }
+
+-- PARTY: play with friends. A party lives on one server: create one (a short code), friends join with the
+-- code, from an invite sent to a player on this server, or from a Roblox game invite (whose launch data
+-- carries the code and this server, so a friend who lands on another server is sent here).
+-- 1V1: two members, one a side. 2V2: two a side at most; empty seats are CPU fighters (always labelled CPU).
+-- Party matches are friendly: Duel rules, no ranked stats or leaderboards.
+DuelConfig.Party = {
+	Max = 4,
+	CodeLength = 4,
+	CodeChars = "ACDEFHJKLMNPRTVWXY3479", -- no look-alikes (0/O, 1/I, 5/S ...)
+	InviteTime = 30, -- seconds an invite can be accepted
+	Modes = { "1v1", "2v2" },
+	CpuLevel = "Normal", -- the CPU fighters that fill empty 2v2 seats
+	MinPlayers = 2,
+}
+
+-- the side a slot fights for: 1 and 3 left, 2 and 4 right
+function DuelConfig.TeamOf(slot)
+	return slot and ((slot - 1) % 2 + 1) or 0
+end
 
 -- ONLINE: waiting alone for an opponent, after this many seconds you are offered a CPU match instead
 -- (always shown as a CPU). LEADERBOARDS: online wins and the best online win streak (Duels.Leaderboard)
@@ -5115,7 +5135,7 @@ return Arena
 	Knockback goes to the victim's own machine (Net "Knock", vx, vy, stun); player-less bodies are pushed here.
 	Projectiles are parts in workspace.DuelShots with attributes Color, Face, Radius, MatchId.
 
-	Combat.Init(net, hooks)  hooks: Opponent(model), PlayerOf(model), Ko(loser, winner), Training(model) -> bool,
+	Combat.Init(net, hooks)  hooks: Opponent(model), Opponents(model) (optional: every foe, nearest first), PlayerOf(model), Ko(loser, winner), Training(model) -> bool,
 	  CanAct(model) -> bool (that fighter's match allows fighting now). Every hook is asked about one body,
 	  so one Combat serves every match instance on the server.
 	Combat.Setup(model, keepMeter)  Combat.Free(model)  Combat.Busy(model)  Combat.Push(model)  Combat.Step(dt)
@@ -5201,6 +5221,15 @@ local function addMeter(model, n)
 		n *= 3
 	end
 	model:SetAttribute("Meter", math.clamp((model:GetAttribute("Meter") or 0) + n, 0, C.MeterMax))
+end
+
+-- every fighter this body may hit (2V2: both of the other team, nearest first; 1V1: the opponent)
+local function foes(model)
+	if hooks.Opponents then
+		return hooks.Opponents(model)
+	end
+	local o = hooks.Opponent(model)
+	return o and { o } or {}
 end
 
 function Combat.Init(remote, h)
@@ -5495,8 +5524,10 @@ local function land(attacker, victim, face, info)
 		vs.Busy = math.huge
 		knock(victim, face * math.max(info.Knock, 16), math.max(info.KnockUp or 0, 22), 0.5)
 		local winner = attacker
+		-- 2V2: a teammate still standing means the fight goes on (no celebration yet)
+		local fightOn = hooks.TeamStanding ~= nil and hooks.TeamStanding(victim)
 		task.delay(C.VictoryDelay, function()
-			if winner.Parent and alive(winner) then
+			if not fightOn and winner.Parent and alive(winner) then
 				setAction(winner, "victory")
 				st(winner).Busy = math.huge
 			end
@@ -5543,13 +5574,14 @@ local function strike(attacker, face, token, m)
 	if s.Token ~= token or s.Done or not alive(attacker) or attacker:GetAttribute("Action") ~= "attack" then
 		return true -- interrupted, or already hit: stop testing
 	end
-	local victim = hooks.Opponent(attacker)
-	if not victim or not alive(victim) or untouchable(victim) or not inBox(attacker, victim, face, m) then
-		return false
+	for _, victim in ipairs(foes(attacker)) do
+		if alive(victim) and not untouchable(victim) and inBox(attacker, victim, face, m) then
+			s.Done = true
+			land(attacker, victim, face, m)
+			return true
+		end
 	end
-	s.Done = true
-	land(attacker, victim, face, m)
-	return true
+	return false
 end
 
 local function fireShot(attacker, face, token, m)
@@ -5591,12 +5623,14 @@ local function stepShots(dt)
 		local done = sh.Dist >= sh.M.Shot.Range or math.abs(x - (sh.Owner:GetAttribute("OriginX") or 0)) > edge or not sh.Owner.Parent
 		if not done then
 			p.CFrame = CFrame.new(x, p.Position.Y, 0)
-			local victim = hooks.Opponent(sh.Owner)
-			local rv = victim and rootOf(victim)
-			if rv and alive(victim) and math.abs(rv.Position.X - x) <= sh.M.Shot.Radius + 0.6 and math.abs(rv.Position.Y - p.Position.Y) <= 2.6 then
-				if not untouchable(victim) then
-					land(sh.Owner, victim, sh.Face, sh.M)
-					done = true
+			for _, victim in ipairs(foes(sh.Owner)) do
+				local rv = rootOf(victim)
+				if rv and alive(victim) and math.abs(rv.Position.X - x) <= sh.M.Shot.Radius + 0.6 and math.abs(rv.Position.Y - p.Position.Y) <= 2.6 then
+					if not untouchable(victim) then
+						land(sh.Owner, victim, sh.Face, sh.M)
+						done = true
+						break
+					end
 				end
 			end
 		end
@@ -5612,8 +5646,14 @@ local function ultimate(attacker, face, token, m)
 	if s.Token ~= token or not alive(attacker) then
 		return
 	end
-	local victim = hooks.Opponent(attacker)
-	if not victim or not alive(victim) or untouchable(victim) or not inBox(attacker, victim, face, m) then
+	local victim
+	for _, v in ipairs(foes(attacker)) do
+		if alive(v) and not untouchable(v) and inBox(attacker, v, face, m) then
+			victim = v
+			break
+		end
+	end
+	if not victim then
 		return -- dodged or out of range: the meter is spent anyway
 	end
 	-- locked in: the flurry, then the launch
@@ -5688,11 +5728,12 @@ local function use(model, name, face)
 		model:SetAttribute("Meter", 0)
 		-- the SUPER FLASH: the other fighter is held for most of the cut-in, so the ultimate cannot be walked
 		-- away from while it plays; the last moment of the wind-up is left free to dodge on reaction
-		local victim = hooks.Opponent(model)
 		local hold = math.min(C.UltFreeze or 0, m.Startup)
-		if victim and alive(victim) and hold > 0 then
-			st(victim).Frozen = now + hold
-			victim:SetAttribute("FrozenUntil", DuelConfig.Now() + hold)
+		for _, victim in ipairs(foes(model)) do -- (2V2: the whole other team)
+			if alive(victim) and hold > 0 then
+				st(victim).Frozen = now + hold
+				victim:SetAttribute("FrozenUntil", DuelConfig.Now() + hold)
+			end
 		end
 		task.delay(m.Startup, ultimate, model, face, token, m)
 	elseif m.Shot then
@@ -6210,6 +6251,9 @@ return Leaderboard
 	  Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset", "TrainingOption" name, on
 	  "Board" boardId   a leaderboard (Duels.Leaderboard), answered with Net "Board"
 	  "Rematch" (results screen), shop "Buy" id / "Equip" id, "GetProfile", "SaveSettings" t
+	  PARTY (Duels.Party): "PartyCreate", "PartyJoin" code, "PartyLeave", "PartyInvite" userId,
+	  "PartyAnswer" code yes, "PartyTeam" 1|2, "PartyMode" "1v1"|"2v2", "PartyMap" mapId, "PartyFighter" n,
+	  "PartyKick" userId, "PartyStart"
 	Server -> client "Busy": every instance is in use (a private mode could not start).
 	Results pay coins through Profile.Reward with the match length and the opponent (anti-farming).
 ]]
@@ -6229,6 +6273,7 @@ local Progress = require(script.Parent:WaitForChild("Progress"))
 local Leaderboard = require(script.Parent:WaitForChild("Leaderboard"))
 local Purchases = require(script.Parent:WaitForChild("Purchases"))
 local Report = require(script.Parent:WaitForChild("Report"))
+local Party = require(script.Parent:WaitForChild("Party"))
 local V = Security.Validate
 
 Players.CharacterAutoLoads = false
@@ -6553,6 +6598,87 @@ function Handlers.TrainingOption(player, name, on)
 	end
 end
 
+-- PARTY
+function Handlers.PartyCreate(player)
+	if not Party.Of(player) then
+		Party.Create(player)
+	end
+end
+
+function Handlers.PartyJoin(player, code)
+	code = V.Str(code, 12)
+	if code then
+		Party.Join(player, code)
+	end
+end
+
+function Handlers.PartyLeave(player)
+	local pt = Party.Of(player)
+	if pt and pt.InMatch and MatchManager.Of(player) then
+		leave(player) -- out of the party match first (the others go back to the lobby)
+	end
+	Party.Leave(player)
+end
+
+function Handlers.PartyInvite(player, userId)
+	if V.Int(userId, 1, 2 ^ 53) then
+		Party.Invite(player, userId)
+	end
+end
+
+function Handlers.PartyAnswer(player, code, yes)
+	code = V.Str(code, 12)
+	if code and type(yes) == "boolean" then
+		Party.Answer(player, code, yes)
+	end
+end
+
+function Handlers.PartyTeam(player, team)
+	if V.Int(team, 1, 2) then
+		Party.SetTeam(player, team)
+	end
+end
+
+function Handlers.PartyMode(player, mode)
+	if V.OneOf(mode, { ["1v1"] = true, ["2v2"] = true }) then
+		Party.SetMode(player, mode)
+	end
+end
+
+function Handlers.PartyMap(player, mapId)
+	if mapId == "Random" or (type(mapId) == "string" and V.Map(mapId, false) == mapId) then
+		Party.SetMap(player, mapId)
+	end
+end
+
+function Handlers.PartyFighter(player, n)
+	n = V.Fighter(n)
+	if n then
+		Party.SetFighter(player, n)
+	end
+end
+
+function Handlers.PartyKick(player, userId)
+	if V.Int(userId, 1, 2 ^ 53) then
+		Party.Kick(player, userId)
+	end
+end
+
+function Handlers.PartyStart(player)
+	local pt = Party.Of(player)
+	if not pt or pt.Host ~= player or not pickReady(player) then
+		return
+	end
+	picked(player)
+	for _, p in ipairs(pt.Members) do -- nobody stays in an arcade run or the tutorial
+		if arcade[p] or tutorial[p] then
+			arcade[p], tutorial[p] = nil, nil
+			setArcade(p, 0, 0, "")
+		end
+	end
+	Party.Start(player, V.Map(pt.MapId, false))
+end
+
 function Handlers.Board(player, id)
 	local d = Profile.Get(player)
 	local st = d and d.Prog and d.Prog.Stats
@@ -6612,13 +6738,39 @@ Net.OnServerEvent:Connect(function(player, msg, ...)
 	end
 end)
 
+Party.Init(Net, MatchManager)
 MatchManager.Init(Net, {
+	PartyLeft = function(inst, player)
+		Party.MatchEnded(inst, player)
+	end,
 	-- the player's cosmetics ride on the body, for the versus and results screens
 	Spawned = function(player, _, _, m)
 		m:SetAttribute("Banner", player:GetAttribute("Banner") or "")
 		m:SetAttribute("Title", player:GetAttribute("Title") or "")
 	end,
 	MatchOver = function(inst, champ, seconds)
+		if inst.Kind == "party" then
+			-- friendly: the usual coins (anti-farming: the same friend again pays less), no ranked stats
+			for slot = 1, inst.Size or 2 do
+				local o = inst.Slots[slot]
+				if o and not MatchManager.IsCpu(o) then
+					local won = DuelConfig.TeamOf(slot) == champ
+					local opp, cpu
+					for s2 = 1, inst.Size or 2 do
+						local f = inst.Slots[s2]
+						if f and DuelConfig.TeamOf(s2) ~= DuelConfig.TeamOf(slot) then
+							if MatchManager.IsCpu(f) then
+								cpu = cpu or (f.Character and f.Character:GetAttribute("CpuLevel"))
+							else
+								opp = opp or f.UserId
+							end
+						end
+					end
+					Profile.Reward(o, won and "Win" or "Loss", (not opp) and cpu or nil, { Seconds = seconds, Opponent = opp })
+				end
+			end
+			return
+		end
 		for slot = 1, 2 do
 			local o = inst.Slots[slot]
 			if o and not MatchManager.IsCpu(o) then
@@ -6666,14 +6818,46 @@ combatHooks.OnDamage = function(attacker, _, info, combo)
 end
 Combat.Init(Net, combatHooks)
 
+-- a Roblox game invite (launch data, JSON { c = party code, j = server }) or a party teleport (teleport
+-- data { c = code }) brought this player: into the party. Launch data can take a few seconds to arrive
+local HttpService = game:GetService("HttpService")
+local function joinData(player)
+	for _ = 1, 10 do
+		if not player.Parent then
+			return
+		end
+		local ok, jd = pcall(function()
+			return player:GetJoinData()
+		end)
+		if ok and type(jd) == "table" then
+			local td = jd.TeleportData
+			if type(td) == "table" and type(td.c) == "string" then
+				Party.Join(player, td.c)
+				return
+			end
+			local ld = jd.LaunchData
+			if type(ld) == "string" and ld ~= "" and #ld <= 200 then
+				local okJson, data = pcall(HttpService.JSONDecode, HttpService, ld)
+				if okJson then
+					Party.Arrived(player, data)
+				end
+				return
+			end
+		end
+		task.wait(1)
+	end
+end
+
 Players.PlayerAdded:Connect(function(player)
 	player:SetAttribute("Slot", 0)
 	player:SetAttribute("MatchId", 0)
 	task.spawn(Settings.Load, player)
 	task.spawn(join, player)
+	task.spawn(joinData, player)
 end)
 Players.PlayerRemoving:Connect(function(player)
 	leave(player)
+	Party.PlayerRemoving(player)
 	Settings.Leave(player)
 	Leaderboard.Flush(player)
 	Profile.Leave(player)
@@ -6729,7 +6913,11 @@ end)
 	  IsCpu(slot) -> bool, MatchOver(champ, seconds)
 	match:Step()   match:OnKo(loser, winner) -> true if the match handled it   match:CanAct() -> bool
 	match:Rematch(slot)   match:Phase() -> name   match:RingOut(model, slot) -> true if the match took the life
-	more hooks: Rules() -> "Duel" | "Knockout", Respawn(model, slot)
+	more hooks: Rules() -> "Duel" | "Knockout", Respawn(model, slot), Count() -> slots (2, or 4 for 2V2)
+	2V2 (Count() == 4): slots 1 and 3 are team 1, 2 and 4 team 2 (DuelConfig.TeamOf). Wins, damage, max combo
+	and rematch votes are per team (attributes ...1 / ...2 are the teams). A K.O.'d fighter stays down while a
+	teammate stands; the round ends when a whole team is down. At time: the team with more health left (as a
+	share of its maximum) wins. Rematch: every player votes.
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
@@ -6768,6 +6956,39 @@ local function bodies(self)
 	return self.hooks.Body(1), self.hooks.Body(2)
 end
 
+local function count(self)
+	return self.hooks.Count and self.hooks.Count() or 2
+end
+
+local function teamOf(slot)
+	return DuelConfig.TeamOf(slot)
+end
+
+-- every slot's body, 1 .. count (holes are nil)
+local function all(self)
+	local out = {}
+	for i = 1, count(self) do
+		out[i] = self.hooks.Body(i)
+	end
+	return out
+end
+
+local function slotOfBody(self, m)
+	for i = 1, count(self) do
+		if m ~= nil and self.hooks.Body(i) == m then
+			return i
+		end
+	end
+	return 0
+end
+
+local function act(m, name)
+	if m then
+		m:SetAttribute("Action", name)
+		m:SetAttribute("ActionAt", now())
+	end
+end
+
 local function knockout(self)
 	return self.hooks.Rules ~= nil and self.hooks.Rules() == "Knockout"
 end
@@ -6788,11 +7009,8 @@ local function startRound(self)
 	set(self, "DuelRoundEnd", 0)
 	set(self, "DuelRoundWinner", -1)
 	set(self, "DuelResult", "")
-	local a, b = bodies(self)
-	for slot, m in ipairs({ a, b }) do
-		if m then
-			hooks.Reset(m, slot, st.Round > 1)
-		end
+	for slot, m in pairs(all(self)) do
+		hooks.Reset(m, slot, st.Round > 1)
 	end
 	phase(self, "intro")
 	st.IntroLen = st.Round == 1 and (R.VersusTime + R.IntroTime) or R.IntroTime
@@ -6804,7 +7022,7 @@ local function newMatch(self, pair)
 	st.Id += 1
 	st.Round, st.Wins = 1, { 0, 0 }
 	st.MaxCombo, st.Damage = { 0, 0 }, { 0, 0 }
-	st.Votes = { false, false }
+	st.Votes = {}
 	st.StartedAt = now()
 	set(self, "DuelMatchId", st.Id)
 	local ko = knockout(self)
@@ -6847,6 +7065,27 @@ function Match:OnKo(loser, winner)
 	if st.Phase ~= "fight" then
 		return st.Phase ~= "none" and st.Phase ~= "training"
 	end
+	if count(self) > 2 then
+		-- 2V2: the round goes on while a teammate of the fallen stands
+		local lt = teamOf(slotOfBody(self, loser))
+		for i, m in pairs(all(self)) do
+			if teamOf(i) == lt and m ~= loser and (m:GetAttribute("Health") or 0) > 0 then
+				return true
+			end
+		end
+		local wt = 3 - lt
+		local perfect = true
+		for i, m in pairs(all(self)) do
+			if teamOf(i) == wt then
+				perfect = perfect and (m:GetAttribute("Health") or 0) >= (m:GetAttribute("MaxHealth") or DuelConfig.Combat.MaxHealth)
+				if (m:GetAttribute("Health") or 0) > 0 then
+					task.delay(DuelConfig.Combat.VictoryDelay or 0.4, act, m, "victory")
+				end
+			end
+		end
+		endRound(self, wt, perfect and "PERFECT" or "KO")
+		return true
+	end
 	local a, b = bodies(self)
 	local ws = winner == a and 1 or (winner == b and 2 or 0)
 	local hp = winner and (winner:GetAttribute("Health") or 0) or 0
@@ -6856,27 +7095,42 @@ end
 
 function Match:Rematch(slot)
 	local st, hooks = self.st, self.hooks
-	if st.Phase ~= "over" or (slot ~= 1 and slot ~= 2) then
+	if st.Phase ~= "over" or type(slot) ~= "number" or slot < 1 or slot > count(self) then
 		return false
 	end
 	st.Votes[slot] = true
-	set(self, "DuelRematch" .. slot, true)
-	local other = 3 - slot
-	if st.Votes[other] or hooks.IsCpu(other) then
-		newMatch(self, st.Pair)
+	set(self, "DuelRematch" .. teamOf(slot), true)
+	for i = 1, count(self) do -- every player must want it (CPU fighters always do)
+		if not st.Votes[i] and not hooks.IsCpu(i) and hooks.Body(i) then
+			return true
+		end
 	end
+	newMatch(self, st.Pair)
 	return true
 end
 
-local function track(self, a, b)
+local function track(self)
 	local st = self.st
-	for slot, m in ipairs({ a, b }) do
+	for slot, m in pairs(all(self)) do
+		local t = teamOf(slot)
 		local c = m:GetAttribute("Combo") or 0
-		if c > st.MaxCombo[slot] then
-			st.MaxCombo[slot] = c
-			set(self, "DuelMaxCombo" .. slot, c)
+		if c > st.MaxCombo[t] then
+			st.MaxCombo[t] = c
+			set(self, "DuelMaxCombo" .. t, c)
 		end
 	end
+end
+
+-- a team's health left as a share of its maximum
+local function teamShare(self, team)
+	local hp, max = 0, 0
+	for slot, m in pairs(all(self)) do
+		if teamOf(slot) == team then
+			hp += math.max(0, m:GetAttribute("Health") or 0)
+			max += m:GetAttribute("MaxHealth") or DuelConfig.Combat.MaxHealth
+		end
+	end
+	return max > 0 and hp / max or 0
 end
 
 function Match:Step()
@@ -6890,7 +7144,12 @@ function Match:Step()
 		end
 		return
 	end
-	if not (a and b) then
+	local list = all(self)
+	local full = true
+	for i = 1, count(self) do
+		full = full and list[i] ~= nil
+	end
+	if not full then
 		if st.Phase ~= "none" then
 			st.Pair = nil
 			set(self, "DuelRoundEnd", 0)
@@ -6899,8 +7158,12 @@ function Match:Step()
 		return
 	end
 	-- a new pairing starts a new match
-	if not st.Pair or st.Pair[1] ~= a or st.Pair[2] ~= b then
-		newMatch(self, { a, b })
+	local same = st.Pair ~= nil
+	for i = 1, count(self) do
+		same = same and st.Pair[i] == list[i]
+	end
+	if not same then
+		newMatch(self, list)
 		return
 	end
 	local t = now() - st.At
@@ -6908,28 +7171,30 @@ function Match:Step()
 		if t >= st.IntroLen then
 			phase(self, "fight")
 			st.RoundEnd = now() + (st.Knockout and K.Time or R.RoundTime)
-			st.StartHp = { a:GetAttribute("Health") or 0, b:GetAttribute("Health") or 0 }
+			st.StartHp = {}
+			for i, m in pairs(list) do
+				st.StartHp[i] = m:GetAttribute("Health") or 0
+			end
 			set(self, "DuelRoundEnd", st.RoundEnd)
 		end
 	elseif st.Phase == "fight" then
-		track(self, a, b)
+		track(self)
 		if st.Knockout then
 			if now() >= st.RoundEnd then
 				self:KnockoutTime(a, b)
 			end
 		elseif now() >= st.RoundEnd then
-			-- TIME: more health left wins (as a share of the maximum)
-			local ka = (a:GetAttribute("Health") or 0) / (a:GetAttribute("MaxHealth") or 1)
-			local kb = (b:GetAttribute("Health") or 0) / (b:GetAttribute("MaxHealth") or 1)
+			-- TIME: more health left wins (as a share of the maximum; 2V2: of the team's)
+			local ka, kb = teamShare(self, 1), teamShare(self, 2)
 			local w = ka > kb + 1e-6 and 1 or (kb > ka + 1e-6 and 2 or 0)
 			endRound(self, w, w == 0 and "DRAW" or "TIME")
-			-- the loser on time drops; the winner celebrates
+			-- the losers on time drop; the winners celebrate
 			if w > 0 then
-				local loser, winner = w == 1 and b or a, w == 1 and a or b
-				loser:SetAttribute("Action", "ko")
-				loser:SetAttribute("ActionAt", now())
-				winner:SetAttribute("Action", "victory")
-				winner:SetAttribute("ActionAt", now())
+				for slot, m in pairs(list) do
+					if (m:GetAttribute("Health") or 0) > 0 then
+						act(m, teamOf(slot) == w and "victory" or "ko")
+					end
+				end
 			end
 		end
 	elseif st.Phase == "ko" then
@@ -6938,10 +7203,13 @@ function Match:Step()
 			if st.Knockout then -- (damage dealt: every life's percent, counted as each life ends, plus what is left)
 				st.Damage[1] += taken(self, b)
 				st.Damage[2] += taken(self, a)
-			else
-				local maxA, maxB = a:GetAttribute("MaxHealth") or 100, b:GetAttribute("MaxHealth") or 100
-				st.Damage[1] += math.max(0, (st.StartHp and st.StartHp[2] or maxB) - (b:GetAttribute("Health") or 0))
-				st.Damage[2] += math.max(0, (st.StartHp and st.StartHp[1] or maxA) - (a:GetAttribute("Health") or 0))
+			else -- each team is credited what the other team lost this round
+				for slot, m in pairs(list) do
+					local max = m:GetAttribute("MaxHealth") or 100
+					local lost = math.max(0, (st.StartHp and st.StartHp[slot] or max) - math.max(0, m:GetAttribute("Health") or 0))
+					local by = 3 - teamOf(slot)
+					st.Damage[by] += lost
+				end
 			end
 			set(self, "DuelDamage1", st.Damage[1])
 			set(self, "DuelDamage2", st.Damage[2])
@@ -7026,7 +7294,9 @@ return Match
 	instance sits at OriginX = (Index - 1) * Matches.Spacing on the X axis, so instances never meet and every
 	machine only draws its own. Up to DuelConfig.Matches.Max run at once.
 	Kinds: "online" (two players, first come first paired), and private ones that belong to one player:
-	  "cpu" (VS CPU), "arcade", "training", "tutorial" (the player and a CPU fighter).
+	  "cpu" (VS CPU), "arcade", "training", "tutorial" (the player and a CPU fighter); "party" (friends, see
+	  MatchManager.Party: 1V1 or 2V2). An instance has Size slots: 2, or 4 for 2V2 (slots 1 and 3 fight on
+	  the left team, 2 and 4 on the right: DuelConfig.TeamOf). Bodies and players carry attribute Side (1 | 2).
 	Player attributes: MatchId (0 = none), MatchX (origin X), Slot (0 = none, 1 left, 2 right), Fighter.
 	Fighter bodies carry MatchId and OriginX. An instance closes (stage, folder, CPU body all removed) when
 	its last player leaves. Two online players each waiting alone are put together. When every instance is in
@@ -7045,7 +7315,11 @@ return Match
 	MatchManager.Leave(player)   MatchManager.Of(player) -> inst   MatchManager.OfModel(model) -> inst
 	MatchManager.SlotOf(player) -> slot   MatchManager.Cpu(inst) -> model   MatchManager.Count() -> n
 	MatchManager.ResetPair(inst)   both bodies back on their marks (training reset)
-	MatchManager.Step(dt)   MatchManager.Combat   the hooks Combat.Init takes (every one answers per body)
+	MatchManager.Step(dt)   MatchManager.Combat   the hooks Combat.Init takes (every one answers per body):
+	  Opponent(model) is the nearest standing fighter of the other team, Opponents(model) all of them
+	MatchManager.Party(host, seats, mode, mapId) -> inst | nil   seats = { { Player = p | nil, Slot, Fighter } };
+	  a seat with no player is a CPU fighter (DuelConfig.Party.CpuLevel). hooks.PartyLeft(inst, player) runs
+	  when a player leaves a party match (the others are sent back to their party)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
@@ -7075,8 +7349,12 @@ local function now()
 end
 
 -- ===== one instance =====
+local function size(inst)
+	return inst.Size or 2
+end
+
 local function slotOf(inst, player)
-	for i = 1, 2 do
+	for i = 1, size(inst) do
 		if inst.Slots[i] == player then
 			return i
 		end
@@ -7085,7 +7363,7 @@ local function slotOf(inst, player)
 end
 
 local function freeSlot(inst)
-	for i = 1, 2 do
+	for i = 1, size(inst) do
 		if not inst.Slots[i] then
 			return i
 		end
@@ -7101,13 +7379,23 @@ end
 MM.IsCpu = isCpu
 
 local function cpuSlot(inst)
-	for i = 1, 2 do
+	for i = 1, size(inst) do
 		local o = inst.Slots[i]
 		if isCpu(o) then
 			return i
 		end
 	end
 	return nil
+end
+
+local function cpuSlots(inst)
+	local out = {}
+	for i = 1, size(inst) do
+		if isCpu(inst.Slots[i]) then
+			table.insert(out, i)
+		end
+	end
+	return out
 end
 
 local function bodyIn(inst, slot)
@@ -7118,7 +7406,7 @@ end
 
 local function humans(inst)
 	local n = 0
-	for i = 1, 2 do
+	for i = 1, size(inst) do
 		local o = inst.Slots[i]
 		if o and not isCpu(o) then
 			n += 1
@@ -7209,6 +7497,7 @@ local function create(kind, owner, mapId, rules)
 		Kind = kind,
 		Owner = owner,
 		Slots = {},
+		Size = 2,
 		CreatedAt = now(),
 		Rules = (rules == "Knockout" and (kind == "cpu" or kind == "arcade")) and "Knockout" or "Duel",
 	}
@@ -7243,6 +7532,9 @@ local function create(kind, owner, mapId, rules)
 		Rules = function()
 			return inst.Rules
 		end,
+		Count = function()
+			return size(inst)
+		end,
 		Respawn = function(m, slot)
 			respawn(inst, m, slot)
 		end,
@@ -7259,8 +7551,7 @@ local function create(kind, owner, mapId, rules)
 end
 
 function MM.RemoveCpu(inst)
-	local i = cpuSlot(inst)
-	if i then
+	for _, i in ipairs(cpuSlots(inst)) do
 		local m = inst.Slots[i].Character
 		Sparring.Free(m)
 		Combat.Free(m)
@@ -7288,9 +7579,11 @@ local function enter(inst, player, slot, fighter)
 	player:SetAttribute("MatchId", inst.Id)
 	player:SetAttribute("MatchX", inst.OriginX)
 	player:SetAttribute("Slot", slot)
+	player:SetAttribute("Side", DuelConfig.TeamOf(slot))
 	player:SetAttribute("Fighter", fighter)
 	local m = Rig.Spawn(player, slot, fighter, inst.OriginX, inst.Id)
 	m:SetAttribute("Rules", inst.Rules)
+	m:SetAttribute("Side", DuelConfig.TeamOf(slot))
 	Combat.Setup(m)
 	Security.Mover.Watch(m)
 	if hooks.Spawned then
@@ -7318,6 +7611,20 @@ local function unseat(player)
 		player.Character:Destroy()
 	end
 	player.Character = nil
+	if inst.Kind == "party" and not inst.Ending then
+		-- a party match needs everyone: when one leaves, the others go back to their party
+		inst.Ending = true
+		MM.RemoveCpu(inst)
+		for i = 1, size(inst) do
+			local o = inst.Slots[i]
+			if o and not isCpu(o) then
+				MM.Leave(o)
+			end
+		end
+		if hooks.PartyLeft then
+			hooks.PartyLeft(inst, player)
+		end
+	end
 	if humans(inst) == 0 then
 		close(inst)
 	end
@@ -7335,6 +7642,7 @@ function MM.Leave(player)
 	unqueue(player)
 	unseat(player)
 	player:SetAttribute("Slot", 0)
+	player:SetAttribute("Side", 0)
 	player:SetAttribute("MatchId", 0)
 	player:SetAttribute("MatchX", 0)
 end
@@ -7386,9 +7694,9 @@ end
 
 -- a CPU fighter in the instance's free slot: the opponent the player chose, or another fighter at random.
 -- level = a difficulty (VS CPU / arcade: full match rules); nil = a TRAINING partner (no rounds)
-function MM.AddCpu(inst, owner, mine, level, opponent)
-	local slot = freeSlot(inst)
-	if not slot then
+function MM.AddCpu(inst, owner, mine, level, opponent, atSlot)
+	local slot = atSlot or freeSlot(inst)
+	if not slot or inst.Slots[slot] then
 		return nil
 	end
 	local n = opponent
@@ -7400,6 +7708,7 @@ function MM.AddCpu(inst, owner, mine, level, opponent)
 	end
 	local m = Rig.SpawnPartner(slot, n, inst.OriginX, inst.Id)
 	m:SetAttribute("Rules", inst.Rules)
+	m:SetAttribute("Side", DuelConfig.TeamOf(slot))
 	Combat.Setup(m)
 	inst.Slots[slot] = { Partner = true, Character = m, Owner = owner, Cpu = level ~= nil }
 	Sparring.SetMode(m, "fight") -- a real opponent that moves, attacks and blocks
@@ -7408,6 +7717,40 @@ function MM.AddCpu(inst, owner, mine, level, opponent)
 		m:SetAttribute("Cpu", true)
 	end
 	return m
+end
+
+-- PARTY: friends in one instance. "1v1" fills slots 1 and 2; "2v2" four slots (left team 1 and 3, right
+-- team 2 and 4), each seat a member or a CPU fighter. Every member leaves what they were doing first
+function MM.Party(host, seats, mode, mapId)
+	for _, seat in ipairs(seats) do
+		if seat.Player then
+			MM.Leave(seat.Player)
+		end
+	end
+	local inst = create("party", host, mapId)
+	if not inst then
+		for _, seat in ipairs(seats) do
+			if seat.Player then
+				net:FireClient(seat.Player, "Busy")
+			end
+		end
+		return nil
+	end
+	inst.Size = mode == "2v2" and 4 or 2
+	inst.Mode = mode
+	inst.Folder:SetAttribute("Size", inst.Size)
+	inst.Folder:SetAttribute("PartyMode", mode)
+	for _, seat in ipairs(seats) do
+		if seat.Player then
+			enter(inst, seat.Player, seat.Slot, seat.Fighter)
+		end
+	end
+	for _, seat in ipairs(seats) do
+		if not seat.Player then
+			MM.AddCpu(inst, host, 0, DuelConfig.Party.CpuLevel, seat.Fighter, seat.Slot)
+		end
+	end
+	return inst
 end
 
 function MM.Cpu(inst)
@@ -7442,7 +7785,7 @@ function MM.All()
 end
 
 function MM.ResetPair(inst)
-	for i = 1, 2 do
+	for i = 1, size(inst) do
 		local m = bodyIn(inst, i)
 		if m then
 			resetBody(inst, m, i)
@@ -7451,26 +7794,59 @@ function MM.ResetPair(inst)
 end
 
 -- ===== Combat asks about one body at a time =====
+-- the other team's bodies (1v1: the one opponent), nearest first, standing ones before knocked-out ones
+local function foes(model)
+	local inst = MM.OfModel(model)
+	if not inst then
+		return {}
+	end
+	local mine = DuelConfig.TeamOf(model:GetAttribute("Slot"))
+	local r = model:FindFirstChild("HumanoidRootPart")
+	local x = r and r.Position.X or 0
+	local out = {}
+	for i = 1, size(inst) do
+		local m = bodyIn(inst, i)
+		if m and m ~= model and DuelConfig.TeamOf(i) ~= mine then
+			table.insert(out, m)
+		end
+	end
+	local function key(m)
+		local mr = m:FindFirstChild("HumanoidRootPart")
+		local down = (m:GetAttribute("Health") or 1) <= 0 and 1000 or 0
+		return down + (mr and math.abs(mr.Position.X - x) or 999)
+	end
+	table.sort(out, function(a, b)
+		return key(a) < key(b)
+	end)
+	return out
+end
+MM.Foes = foes
+
 MM.Combat = {
 	Opponent = function(model)
+		return foes(model)[1]
+	end,
+	Opponents = foes,
+	TeamStanding = function(model) -- a teammate of this body still has health (2V2)
 		local inst = MM.OfModel(model)
-		if not inst then
-			return nil
+		if not inst or size(inst) <= 2 then
+			return false
 		end
-		for i = 1, 2 do
+		local team = DuelConfig.TeamOf(model:GetAttribute("Slot"))
+		for i = 1, size(inst) do
 			local m = bodyIn(inst, i)
-			if m and m ~= model then
-				return m
+			if m and m ~= model and DuelConfig.TeamOf(i) == team and (m:GetAttribute("Health") or 0) > 0 then
+				return true
 			end
 		end
-		return nil
+		return false
 	end,
 	PlayerOf = function(model)
 		local inst = MM.OfModel(model)
 		if not inst then
 			return nil
 		end
-		for i = 1, 2 do
+		for i = 1, size(inst) do
 			local o = inst.Slots[i]
 			if o and not isCpu(o) and o.Character == model then
 				return o
@@ -7499,7 +7875,7 @@ MM.Combat = {
 			if inst.Closed then
 				return
 			end
-			for i = 1, 2 do
+			for i = 1, size(inst) do
 				local m = bodyIn(inst, i)
 				if m and (m == loser or m == winner) then
 					resetBody(inst, m, i)
@@ -7511,7 +7887,7 @@ MM.Combat = {
 
 -- ===== every Heartbeat =====
 local function keepHonest(inst)
-	for slot = 1, 2 do
+	for slot = 1, size(inst) do
 		local m = bodyIn(inst, slot)
 		local r = m and m:FindFirstChild("HumanoidRootPart")
 		if r and inst.Stage then
@@ -7612,17 +7988,16 @@ end
 
 -- the CPU fighter's turn (or standing still while nobody may act)
 local function stepCpu(inst, dt)
-	local ci = cpuSlot(inst)
-	if not ci then
-		return
-	end
-	local m = inst.Slots[ci].Character
-	if inst.Match:CanAct() then
-		Sparring.Step(m, bodyIn(inst, 3 - ci), dt)
-	else
-		local hum = m:FindFirstChildOfClass("Humanoid")
-		if hum then
-			hum:Move(Vector3.zero, false)
+	for _, ci in ipairs(cpuSlots(inst)) do
+		local m = inst.Slots[ci].Character
+		local target = inst.Size == 2 and bodyIn(inst, 3 - ci) or foes(m)[1]
+		if inst.Match:CanAct() and (m:GetAttribute("Health") or 1) > 0 then
+			Sparring.Step(m, target, dt)
+		else
+			local hum = m:FindFirstChildOfClass("Humanoid")
+			if hum then
+				hum:Move(Vector3.zero, false)
+			end
 		end
 	end
 end
@@ -7656,6 +8031,357 @@ function MM.Init(remote, h)
 end
 
 return MM
+]==],
+["Party"] = [==[--[[
+	PARTY  (ServerScriptService.Duels.Party)   play with friends: 1V1 or 2V2
+	A party lives on this server: up to DuelConfig.Party.Max members, one HOST. Ways in:
+	  a CODE (Party.Join), an INVITE from a member to a player on this server (Party.Invite, answered with
+	  Party.Answer within InviteTime), or a Roblox GAME INVITE whose launch data names the code and this
+	  server (Party.Arrived: on another server the friend is sent here first).
+	Each member has a side (Team 1 left, 2 right) and a fighter. The host picks the mode ("1v1" | "2v2") and
+	the stage, then starts: 1V1 needs exactly two members, one a side; 2V2 two a side at most, empty seats
+	are CPU fighters (always shown as CPU). The match is a "party" match instance (MatchManager.Party);
+	when anyone leaves it, everyone is back in the party lobby.
+	Server -> client Net: "Party" snapshot | false (not in a party), "PartyInvite" { Code, From },
+	  "PartyNote" text (someone joined / left, why a start was refused)
+	Snapshot: { Code, Mode, MapId, InMatch, Host = userId, Members = { { UserId, Name, Team, Fighter, Host } } }
+
+	Party.Init(net, MatchManager)   Party.Create(p)   Party.Join(p, code) -> ok, why   Party.Leave(p)
+	Party.Invite(p, userId)   Party.Answer(p, code, yes)   Party.SetTeam(p, team)   Party.SetMode(p, mode)
+	Party.SetMap(p, mapId)   Party.SetFighter(p, n)   Party.Kick(p, userId)   Party.Start(p) -> ok, why
+	Party.Of(p) -> party   Party.Seats(party) -> seats | nil, why   Party.MatchEnded(inst, leaver)
+	Party.Arrived(p, launchData)   Party.Code() -> a new unused code
+]]
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+
+local Party = {}
+local P = DuelConfig.Party
+local net, MM
+local parties = {} -- [code] = party
+local of = {} -- [player] = party
+local invites = {} -- [player] = { [code] = expires (os.clock) }
+
+local function members(pt)
+	return pt.Members
+end
+
+local function snapshot(pt)
+	local list = {}
+	for _, p in ipairs(members(pt)) do
+		table.insert(list, { UserId = p.UserId, Name = p.DisplayName, Team = pt.Team[p], Fighter = pt.Fighter[p], Host = p == pt.Host })
+	end
+	return { Code = pt.Code, Mode = pt.Mode, MapId = pt.MapId, InMatch = pt.InMatch == true, Host = pt.Host.UserId, Members = list }
+end
+
+local function send(pt)
+	local snap = snapshot(pt)
+	for _, p in ipairs(members(pt)) do
+		net:FireClient(p, "Party", snap)
+	end
+end
+
+local function note(pt, text, except)
+	for _, p in ipairs(members(pt)) do
+		if p ~= except then
+			net:FireClient(p, "PartyNote", text)
+		end
+	end
+end
+
+function Party.Code()
+	for _ = 1, 200 do
+		local c = ""
+		for _ = 1, P.CodeLength do
+			local i = math.random(1, #P.CodeChars)
+			c ..= P.CodeChars:sub(i, i)
+		end
+		if not parties[c] then
+			return c
+		end
+	end
+	return nil
+end
+
+local function teamCount(pt, team)
+	local n = 0
+	for _, p in ipairs(members(pt)) do
+		if pt.Team[p] == team then
+			n += 1
+		end
+	end
+	return n
+end
+
+local function fighterOf(p)
+	local n = p:GetAttribute("Fighter")
+	return (type(n) == "number" and DuelConfig.Roster[n]) and n or 1
+end
+
+local function add(pt, p)
+	table.insert(pt.Members, p)
+	of[p] = pt
+	pt.Team[p] = teamCount(pt, 1) <= teamCount(pt, 2) and 1 or 2
+	pt.Fighter[p] = pt.Fighter[p] or fighterOf(p)
+	p:SetAttribute("PartyCode", pt.Code)
+end
+
+function Party.Of(p)
+	return of[p]
+end
+
+function Party.Create(p)
+	Party.Leave(p)
+	local code = Party.Code()
+	if not code then
+		return nil
+	end
+	local pt = { Code = code, Host = p, Members = {}, Team = {}, Fighter = {}, Mode = "1v1", MapId = "Random", InMatch = false }
+	parties[code] = pt
+	add(pt, p)
+	send(pt)
+	return pt
+end
+
+function Party.Join(p, code)
+	if type(code) ~= "string" or #code > 12 then
+		return false, "bad"
+	end
+	code = code:upper()
+	local pt = parties[code]
+	if not pt then
+		net:FireClient(p, "PartyNote", "NO PARTY WITH CODE " .. code:gsub("[^%w]", ""))
+		return false, "none"
+	end
+	if of[p] == pt then
+		return true
+	end
+	if #pt.Members >= P.Max then
+		net:FireClient(p, "PartyNote", "THAT PARTY IS FULL")
+		return false, "full"
+	end
+	Party.Leave(p)
+	add(pt, p)
+	note(pt, p.DisplayName:upper() .. " JOINED", p)
+	send(pt)
+	return true
+end
+
+function Party.Leave(p)
+	local pt = of[p]
+	if not pt then
+		return
+	end
+	of[p] = nil
+	p:SetAttribute("PartyCode", "")
+	for i = #pt.Members, 1, -1 do
+		if pt.Members[i] == p then
+			table.remove(pt.Members, i)
+		end
+	end
+	pt.Team[p], pt.Fighter[p] = nil, nil
+	if p.Parent then
+		net:FireClient(p, "Party", false)
+	end
+	if #pt.Members == 0 then
+		parties[pt.Code] = nil
+		return
+	end
+	if pt.Host == p then
+		pt.Host = pt.Members[1]
+	end
+	note(pt, p.DisplayName:upper() .. " LEFT THE PARTY")
+	send(pt)
+end
+
+-- a member asks a player on this server to join
+function Party.Invite(p, userId)
+	local pt = of[p]
+	if not pt or type(userId) ~= "number" then
+		return false
+	end
+	local target = Players:GetPlayerByUserId(userId)
+	if not target or target == p or of[target] == pt or #pt.Members >= P.Max then
+		return false
+	end
+	invites[target] = invites[target] or {}
+	invites[target][pt.Code] = os.clock() + P.InviteTime
+	net:FireClient(target, "PartyInvite", { Code = pt.Code, From = p.DisplayName })
+	net:FireClient(p, "PartyNote", "INVITE SENT TO " .. target.DisplayName:upper())
+	return true
+end
+
+function Party.Answer(p, code, yes)
+	local list = invites[p]
+	local t = type(code) == "string" and list and list[code]
+	if not t then
+		return false
+	end
+	list[code] = nil
+	if not yes or os.clock() > t then
+		return false
+	end
+	return Party.Join(p, code)
+end
+
+function Party.SetTeam(p, team)
+	local pt = of[p]
+	if not pt or pt.InMatch or (team ~= 1 and team ~= 2) or pt.Team[p] == team then
+		return
+	end
+	if teamCount(pt, team) >= 2 then
+		net:FireClient(p, "PartyNote", "THAT SIDE IS FULL")
+		return
+	end
+	pt.Team[p] = team
+	send(pt)
+end
+
+function Party.SetMode(p, mode)
+	local pt = of[p]
+	if pt and pt.Host == p and not pt.InMatch and (mode == "1v1" or mode == "2v2") then
+		pt.Mode = mode
+		send(pt)
+	end
+end
+
+-- mapId: "Random" or a fight stage (checked by the caller)
+function Party.SetMap(p, mapId)
+	local pt = of[p]
+	if pt and pt.Host == p and not pt.InMatch and type(mapId) == "string" then
+		pt.MapId = mapId
+		send(pt)
+	end
+end
+
+function Party.SetFighter(p, n)
+	local pt = of[p]
+	if pt and not pt.InMatch and type(n) == "number" and DuelConfig.Roster[n] then
+		pt.Fighter[p] = n
+		send(pt)
+	end
+end
+
+function Party.Kick(p, userId)
+	local pt = of[p]
+	local target = type(userId) == "number" and Players:GetPlayerByUserId(userId)
+	if pt and pt.Host == p and target and target ~= p and of[target] == pt and not pt.InMatch then
+		Party.Leave(target)
+		net:FireClient(target, "PartyNote", "THE HOST REMOVED YOU FROM THE PARTY")
+	end
+end
+
+-- the seats of a match for the party's mode, or nil and why not
+function Party.Seats(pt)
+	local n1, n2 = teamCount(pt, 1), teamCount(pt, 2)
+	if #pt.Members < P.MinPlayers then
+		return nil, "INVITE A FRIEND FIRST"
+	end
+	if pt.Mode == "1v1" and not (n1 == 1 and n2 == 1 and #pt.Members == 2) then
+		return nil, "1V1 NEEDS TWO PLAYERS, ONE ON EACH SIDE"
+	end
+	if n1 > 2 or n2 > 2 then
+		return nil, "TWO PLAYERS A SIDE AT MOST"
+	end
+	local seats, used = {}, {}
+	local nextSlot = { [1] = { 1, 3 }, [2] = { 2, 4 } }
+	for _, p in ipairs(members(pt)) do
+		local t = pt.Team[p]
+		local slot = table.remove(nextSlot[t], 1)
+		table.insert(seats, { Player = p, Slot = slot, Fighter = pt.Fighter[p] })
+		used[pt.Fighter[p]] = true
+	end
+	if pt.Mode == "2v2" then -- empty seats: CPU fighters the party is not using
+		for t = 1, 2 do
+			for _, slot in ipairs(nextSlot[t]) do
+				local pool = {}
+				for i = 1, #DuelConfig.Roster do
+					if not used[i] then
+						table.insert(pool, i)
+					end
+				end
+				local f = #pool > 0 and pool[math.random(1, #pool)] or math.random(1, #DuelConfig.Roster)
+				used[f] = true
+				table.insert(seats, { Slot = slot, Fighter = f })
+			end
+		end
+	end
+	table.sort(seats, function(a, b)
+		return a.Slot < b.Slot
+	end)
+	return seats
+end
+
+function Party.Start(p, mapId)
+	local pt = of[p]
+	if not pt or pt.Host ~= p or pt.InMatch then
+		return false
+	end
+	local seats, why = Party.Seats(pt)
+	if not seats then
+		net:FireClient(p, "PartyNote", why)
+		return false, why
+	end
+	pt.InMatch = true
+	local inst = MM.Party(p, seats, pt.Mode, mapId)
+	if not inst then
+		pt.InMatch = false
+		send(pt)
+		return false, "busy"
+	end
+	inst.PartyCode = pt.Code
+	send(pt)
+	return true
+end
+
+-- the party match is over (someone left it): everyone is back in the lobby
+function Party.MatchEnded(inst, leaver)
+	local pt = inst and inst.PartyCode and parties[inst.PartyCode]
+	if not pt then
+		return
+	end
+	pt.InMatch = false
+	if leaver and leaver.Parent and of[leaver] == pt then
+		note(pt, leaver.DisplayName:upper() .. " LEFT THE MATCH", leaver)
+	end
+	send(pt)
+end
+
+-- a Roblox game invite brought this player: { c = code, j = server JobId }. Another server: go there first
+-- (TeleportAsync with ServerInstanceId); this server: join the party
+function Party.Arrived(p, data)
+	if type(data) ~= "table" then
+		return
+	end
+	local code, job = data.c, data.j
+	if type(job) == "string" and #job > 0 and #job <= 64 and job:match("^[%w%-]+$") and job ~= game.JobId then
+		local TeleportService = game:GetService("TeleportService")
+		local ok = pcall(function()
+			local opts = Instance.new("TeleportOptions")
+			opts.ServerInstanceId = job
+			opts:SetTeleportData({ c = type(code) == "string" and code:sub(1, 12) or nil })
+			TeleportService:TeleportAsync(game.PlaceId, { p }, opts)
+		end)
+		if ok then
+			return
+		end
+	end
+	if type(code) == "string" then
+		Party.Join(p, code)
+	end
+end
+
+function Party.PlayerRemoving(p)
+	invites[p] = nil
+	Party.Leave(p)
+end
+
+function Party.Init(remote, matchManager)
+	net, MM = remote, matchManager
+end
+
+return Party
 ]==],
 ["Profile"] = [==[--[[
 	PROFILE  (ServerScriptService.Duels.Profile)   coins, record and cosmetics, saved per player
@@ -8643,7 +9369,7 @@ local function build(name, slot, fighter, ox, id)
 	model:SetAttribute("Fighter", true)
 	model:SetAttribute("Slot", slot)
 	model:SetAttribute("FighterId", fighter or 1)
-	model:SetAttribute("Face", slot == 2 and -1 or 1)
+	model:SetAttribute("Face", DuelConfig.TeamOf(slot) == 2 and -1 or 1)
 	model:SetAttribute("OriginX", ox)
 	model:SetAttribute("MatchId", id or 0)
 	return model, root
@@ -8691,7 +9417,7 @@ function Rig.Reset(model, slot, x, y)
 		root.CFrame = CFrame.new(x, y + DuelConfig.RootHeight(), 0)
 		root.AssemblyLinearVelocity = Vector3.zero
 	end
-	model:SetAttribute("Face", slot == 2 and -1 or 1)
+	model:SetAttribute("Face", DuelConfig.TeamOf(slot) == 2 and -1 or 1)
 end
 
 return Rig
@@ -8862,6 +9588,8 @@ local GROUPS = {
 	Pick = "Menu", Train = "Menu", VsCpu = "Menu", Arcade = "Menu", ArcadeNext = "Menu", Tutorial = "Menu",
 	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu",
 	TutorialDone = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", Board = "Menu", Reroll = "Menu",
+	PartyCreate = "Menu", PartyJoin = "Menu", PartyLeave = "Menu", PartyInvite = "Menu", PartyAnswer = "Menu", PartyTeam = "Menu",
+	PartyMode = "Menu", PartyFighter = "Menu", PartyKick = "Menu", PartyStart = "Menu", PartyMap = "Menu",
 }
 
 function Security.Group(msg)
@@ -24167,6 +24895,111 @@ do
 	table.clear(E.__shared.ERRORS)
 	E.__STEP(0.2)
 	errors("one error never freezes the matches")
+end
+
+do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; CPU fills empty 2V2 seats
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	local PartyS = env.require(sfolder.Party)
+	local SparringS = env.require(sfolder.Sparring)
+	local pa = {}
+	for i = 1, 4 do
+		pa[i] = addPlayer("Friend" .. i, 950 + i)
+	end
+	E.__STEP(0.5)
+	send(pa[1], "PartyCreate")
+	local pt = PartyS.Of(pa[1])
+	check(pt and #pt.Code == DuelConfig.Party.CodeLength and pt.Host == pa[1] and pa[1]:GetAttribute("PartyCode") == pt.Code, "PARTY: create one, with a short code")
+	send(pa[2], "PartyJoin", pt.Code:lower())
+	check(PartyS.Of(pa[2]) == pt and pt.Team[pa[1]] == 1 and pt.Team[pa[2]] == 2, "a friend joins with the code (any case) on the other side")
+	send(pa[3], "PartyJoin", "QQQQ")
+	send(pa[3], "PartyJoin", { "x" })
+	check(PartyS.Of(pa[3]) == nil, "a wrong code joins nothing")
+	E.__STEP(0.5)
+	send(pa[2], "PartyStart")
+	check(MM.Of(pa[1]) == nil, "only the host can start")
+	send(pa[1], "PartyFighter", 3)
+	send(pa[2], "PartyFighter", 99)
+	send(pa[1], "PartyStart")
+	local inst = MM.Of(pa[1])
+	check(inst and inst.Kind == "party" and inst.Size == 2 and MM.Of(pa[2]) == inst and pa[1]:GetAttribute("Slot") == 1 and pa[2]:GetAttribute("Slot") == 2
+		and pa[1]:GetAttribute("Fighter") == 3 and pt.InMatch, "1V1: both in one party match, each on their side with their fighter")
+	E.__STEP(DuelConfig.Rounds.VersusTime + DuelConfig.Rounds.IntroTime + 0.2)
+	check(inst.Folder:GetAttribute("DuelPhase") == "fight", "the party match plays the full rounds")
+	send(pa[2], "Leave")
+	check(MM.Of(pa[1]) == nil and pa[1]:GetAttribute("MatchId") == 0 and not pt.InMatch and PartyS.Of(pa[1]) == pt, "a friend leaves the match: everyone is back in the party lobby")
+	-- invites (players on this server), sides, 2V2 with a CPU in the empty seat
+	send(pa[1], "PartyInvite", pa[3].UserId)
+	send(pa[3], "PartyAnswer", "ZZZZ", true)
+	check(PartyS.Of(pa[3]) == nil, "an answer to an invite that was never sent joins nothing")
+	send(pa[3], "PartyAnswer", pt.Code, true)
+	check(PartyS.Of(pa[3]) == pt and pt.Team[pa[3]] == 1, "an invited player accepts and joins the side with room")
+	E.__STEP(0.5)
+	send(pa[1], "PartyStart")
+	check(MM.Of(pa[1]) == nil, "1V1 refuses three players")
+	send(pa[2], "PartyMode", "2v2")
+	check(pt.Mode == "1v1", "only the host picks the mode")
+	send(pa[1], "PartyMode", "3v3")
+	send(pa[1], "PartyMode", "2v2")
+	check(pt.Mode == "2v2", "the host switches to 2V2")
+	E.__STEP(0.5)
+	send(pa[1], "PartyStart")
+	inst = MM.Of(pa[1])
+	check(inst and inst.Size == 4 and inst.Folder:GetAttribute("Size") == 4 and pa[3]:GetAttribute("Slot") == 3 and pa[3]:GetAttribute("Side") == 1
+		and pa[2]:GetAttribute("Slot") == 2, "2V2: left team in slots 1 and 3, right team in 2 and 4")
+	local cpu = inst.Slots[4] and inst.Slots[4].Character
+	check(cpu and cpu:GetAttribute("Partner") and cpu:GetAttribute("Cpu") and cpu:GetAttribute("Side") == 2, "the empty seat is a CPU fighter (labelled CPU) on the right team")
+	local b1, b2, b3 = pa[1].Character, pa[2].Character, pa[3].Character
+	local foes = MM.Foes(b1)
+	check(#foes == 2 and (foes[1] == b2 or foes[1] == cpu) and foes[1] ~= b3 and foes[2] ~= b3, "teammates are never targets: only the other team")
+	E.__STEP(DuelConfig.Rounds.VersusTime + DuelConfig.Rounds.IntroTime + 0.2)
+	check(inst.Folder:GetAttribute("DuelPhase") == "fight", "2V2 round starts")
+	SparringS.SetMode(cpu, "stand")
+	E.__STEP(1) -- (anything the CPU was doing ends)
+	local r1, r2, rc, r3 = b1.HumanoidRootPart, b2.HumanoidRootPart, cpu.HumanoidRootPart, b3.HumanoidRootPart
+	local ox = inst.OriginX
+	placeAt(r1, ox)
+	placeAt(rc, ox + 1.8)
+	placeAt(r2, ox + 15)
+	placeAt(r3, ox - 15)
+	E.__STEP(0.05)
+	local hp = cpu:GetAttribute("Health")
+	send(pa[1], "Attack", 1)
+	E.__STEP(0.9)
+	check(cpu:GetAttribute("Health") < hp and b2:GetAttribute("Health") == CB.MaxHealth, "a swing hits the enemy in reach (the nearer one), not the far one")
+	-- one of a team down: the round goes on; the whole team down: the round is won
+	cpu:SetAttribute("Health", 0)
+	MM.Combat.Ko(cpu, b1)
+	E.__STEP(0.1)
+	check(inst.Folder:GetAttribute("DuelPhase") == "fight" and MM.Combat.TeamStanding(cpu), "one fighter down while a teammate stands: the round goes on")
+	b2:SetAttribute("Health", 0)
+	MM.Combat.Ko(b2, b1)
+	E.__STEP(0.1)
+	check(inst.Folder:GetAttribute("DuelPhase") == "ko" and inst.Folder:GetAttribute("DuelRoundWinner") == 1 and inst.Folder:GetAttribute("DuelWins1") == 1, "the whole right team down: the left team wins the round")
+	E.__STEP(DuelConfig.Rounds.KoTime + 0.1)
+	check(inst.Folder:GetAttribute("DuelPhase") == "intro" and b2:GetAttribute("Health") == CB.MaxHealth and cpu:GetAttribute("Health") == CB.MaxHealth, "next round: everyone back up")
+	-- kick and host hand-over (back in the lobby)
+	send(pa[1], "PartyLeave")
+	check(PartyS.Of(pa[1]) == nil and MM.Of(pa[2]) == nil and pt.Host ~= pa[1] and not pt.InMatch and MM.Count() == 0, "the host leaves the party mid-match: the match ends, the host passes on, the CPU goes")
+	local host = pt.Host
+	local other = host == pa[2] and pa[3] or pa[2]
+	send(host, "PartyKick", other.UserId)
+	check(PartyS.Of(other) == nil and #pt.Members == 1, "the host can remove a member")
+	for i = 1, 4 do
+		Net.OnServerEvent:Fire(pa[i], "PartyLeave")
+	end
+	check(PartyS.Of(host) == nil, "an empty party is gone")
+	-- a Roblox game invite into this server: its launch data joins the party
+	send(pa[1], "PartyCreate")
+	local pt2 = PartyS.Of(pa[1])
+	PartyS.Arrived(pa[4], { c = pt2.Code, j = E.game.JobId })
+	check(PartyS.Of(pa[4]) == pt2, "a friend arriving from a game invite joins the party")
+	for i = 1, 4 do
+		Net.OnServerEvent:Fire(pa[i], "PartyLeave")
+	end
+	E.__STEP(0.3)
 end
 
 do -- the whole run: no server request, match loop or CPU failed (they only warn, so look for the warnings)

@@ -73,7 +73,7 @@ local function build(name, slot, fighter, ox, id)
 	model:SetAttribute("Fighter", true)
 	model:SetAttribute("Slot", slot)
 	model:SetAttribute("FighterId", fighter or 1)
-	model:SetAttribute("Face", slot == 2 and -1 or 1)
+	model:SetAttribute("Face", DuelConfig.TeamOf(slot) == 2 and -1 or 1)
 	model:SetAttribute("OriginX", ox)
 	model:SetAttribute("MatchId", id or 0)
 	return model, root
@@ -121,7 +121,7 @@ function Rig.Reset(model, slot, x, y)
 		root.CFrame = CFrame.new(x, y + DuelConfig.RootHeight(), 0)
 		root.AssemblyLinearVelocity = Vector3.zero
 	end
-	model:SetAttribute("Face", slot == 2 and -1 or 1)
+	model:SetAttribute("Face", DuelConfig.TeamOf(slot) == 2 and -1 or 1)
 end
 
 return Rig

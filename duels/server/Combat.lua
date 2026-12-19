@@ -35,7 +35,7 @@
 	Knockback goes to the victim's own machine (Net "Knock", vx, vy, stun); player-less bodies are pushed here.
 	Projectiles are parts in workspace.DuelShots with attributes Color, Face, Radius, MatchId.
 
-	Combat.Init(net, hooks)  hooks: Opponent(model), PlayerOf(model), Ko(loser, winner), Training(model) -> bool,
+	Combat.Init(net, hooks)  hooks: Opponent(model), Opponents(model) (optional: every foe, nearest first), PlayerOf(model), Ko(loser, winner), Training(model) -> bool,
 	  CanAct(model) -> bool (that fighter's match allows fighting now). Every hook is asked about one body,
 	  so one Combat serves every match instance on the server.
 	Combat.Setup(model, keepMeter)  Combat.Free(model)  Combat.Busy(model)  Combat.Push(model)  Combat.Step(dt)
@@ -121,6 +121,15 @@ local function addMeter(model, n)
 		n *= 3
 	end
 	model:SetAttribute("Meter", math.clamp((model:GetAttribute("Meter") or 0) + n, 0, C.MeterMax))
+end
+
+-- every fighter this body may hit (2V2: both of the other team, nearest first; 1V1: the opponent)
+local function foes(model)
+	if hooks.Opponents then
+		return hooks.Opponents(model)
+	end
+	local o = hooks.Opponent(model)
+	return o and { o } or {}
 end
 
 function Combat.Init(remote, h)
@@ -415,8 +424,10 @@ local function land(attacker, victim, face, info)
 		vs.Busy = math.huge
 		knock(victim, face * math.max(info.Knock, 16), math.max(info.KnockUp or 0, 22), 0.5)
 		local winner = attacker
+		-- 2V2: a teammate still standing means the fight goes on (no celebration yet)
+		local fightOn = hooks.TeamStanding ~= nil and hooks.TeamStanding(victim)
 		task.delay(C.VictoryDelay, function()
-			if winner.Parent and alive(winner) then
+			if not fightOn and winner.Parent and alive(winner) then
 				setAction(winner, "victory")
 				st(winner).Busy = math.huge
 			end
@@ -463,13 +474,14 @@ local function strike(attacker, face, token, m)
 	if s.Token ~= token or s.Done or not alive(attacker) or attacker:GetAttribute("Action") ~= "attack" then
 		return true -- interrupted, or already hit: stop testing
 	end
-	local victim = hooks.Opponent(attacker)
-	if not victim or not alive(victim) or untouchable(victim) or not inBox(attacker, victim, face, m) then
-		return false
+	for _, victim in ipairs(foes(attacker)) do
+		if alive(victim) and not untouchable(victim) and inBox(attacker, victim, face, m) then
+			s.Done = true
+			land(attacker, victim, face, m)
+			return true
+		end
 	end
-	s.Done = true
-	land(attacker, victim, face, m)
-	return true
+	return false
 end
 
 local function fireShot(attacker, face, token, m)
@@ -511,12 +523,14 @@ local function stepShots(dt)
 		local done = sh.Dist >= sh.M.Shot.Range or math.abs(x - (sh.Owner:GetAttribute("OriginX") or 0)) > edge or not sh.Owner.Parent
 		if not done then
 			p.CFrame = CFrame.new(x, p.Position.Y, 0)
-			local victim = hooks.Opponent(sh.Owner)
-			local rv = victim and rootOf(victim)
-			if rv and alive(victim) and math.abs(rv.Position.X - x) <= sh.M.Shot.Radius + 0.6 and math.abs(rv.Position.Y - p.Position.Y) <= 2.6 then
-				if not untouchable(victim) then
-					land(sh.Owner, victim, sh.Face, sh.M)
-					done = true
+			for _, victim in ipairs(foes(sh.Owner)) do
+				local rv = rootOf(victim)
+				if rv and alive(victim) and math.abs(rv.Position.X - x) <= sh.M.Shot.Radius + 0.6 and math.abs(rv.Position.Y - p.Position.Y) <= 2.6 then
+					if not untouchable(victim) then
+						land(sh.Owner, victim, sh.Face, sh.M)
+						done = true
+						break
+					end
 				end
 			end
 		end
@@ -532,8 +546,14 @@ local function ultimate(attacker, face, token, m)
 	if s.Token ~= token or not alive(attacker) then
 		return
 	end
-	local victim = hooks.Opponent(attacker)
-	if not victim or not alive(victim) or untouchable(victim) or not inBox(attacker, victim, face, m) then
+	local victim
+	for _, v in ipairs(foes(attacker)) do
+		if alive(v) and not untouchable(v) and inBox(attacker, v, face, m) then
+			victim = v
+			break
+		end
+	end
+	if not victim then
 		return -- dodged or out of range: the meter is spent anyway
 	end
 	-- locked in: the flurry, then the launch
@@ -608,11 +628,12 @@ local function use(model, name, face)
 		model:SetAttribute("Meter", 0)
 		-- the SUPER FLASH: the other fighter is held for most of the cut-in, so the ultimate cannot be walked
 		-- away from while it plays; the last moment of the wind-up is left free to dodge on reaction
-		local victim = hooks.Opponent(model)
 		local hold = math.min(C.UltFreeze or 0, m.Startup)
-		if victim and alive(victim) and hold > 0 then
-			st(victim).Frozen = now + hold
-			victim:SetAttribute("FrozenUntil", DuelConfig.Now() + hold)
+		for _, victim in ipairs(foes(model)) do -- (2V2: the whole other team)
+			if alive(victim) and hold > 0 then
+				st(victim).Frozen = now + hold
+				victim:SetAttribute("FrozenUntil", DuelConfig.Now() + hold)
+			end
 		end
 		task.delay(m.Startup, ultimate, model, face, token, m)
 	elseif m.Shot then

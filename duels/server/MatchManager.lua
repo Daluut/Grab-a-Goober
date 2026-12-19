@@ -5,7 +5,9 @@
 	instance sits at OriginX = (Index - 1) * Matches.Spacing on the X axis, so instances never meet and every
 	machine only draws its own. Up to DuelConfig.Matches.Max run at once.
 	Kinds: "online" (two players, first come first paired), and private ones that belong to one player:
-	  "cpu" (VS CPU), "arcade", "training", "tutorial" (the player and a CPU fighter).
+	  "cpu" (VS CPU), "arcade", "training", "tutorial" (the player and a CPU fighter); "party" (friends, see
+	  MatchManager.Party: 1V1 or 2V2). An instance has Size slots: 2, or 4 for 2V2 (slots 1 and 3 fight on
+	  the left team, 2 and 4 on the right: DuelConfig.TeamOf). Bodies and players carry attribute Side (1 | 2).
 	Player attributes: MatchId (0 = none), MatchX (origin X), Slot (0 = none, 1 left, 2 right), Fighter.
 	Fighter bodies carry MatchId and OriginX. An instance closes (stage, folder, CPU body all removed) when
 	its last player leaves. Two online players each waiting alone are put together. When every instance is in
@@ -24,7 +26,11 @@
 	MatchManager.Leave(player)   MatchManager.Of(player) -> inst   MatchManager.OfModel(model) -> inst
 	MatchManager.SlotOf(player) -> slot   MatchManager.Cpu(inst) -> model   MatchManager.Count() -> n
 	MatchManager.ResetPair(inst)   both bodies back on their marks (training reset)
-	MatchManager.Step(dt)   MatchManager.Combat   the hooks Combat.Init takes (every one answers per body)
+	MatchManager.Step(dt)   MatchManager.Combat   the hooks Combat.Init takes (every one answers per body):
+	  Opponent(model) is the nearest standing fighter of the other team, Opponents(model) all of them
+	MatchManager.Party(host, seats, mode, mapId) -> inst | nil   seats = { { Player = p | nil, Slot, Fighter } };
+	  a seat with no player is a CPU fighter (DuelConfig.Party.CpuLevel). hooks.PartyLeft(inst, player) runs
+	  when a player leaves a party match (the others are sent back to their party)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
@@ -54,8 +60,12 @@ local function now()
 end
 
 -- ===== one instance =====
+local function size(inst)
+	return inst.Size or 2
+end
+
 local function slotOf(inst, player)
-	for i = 1, 2 do
+	for i = 1, size(inst) do
 		if inst.Slots[i] == player then
 			return i
 		end
@@ -64,7 +74,7 @@ local function slotOf(inst, player)
 end
 
 local function freeSlot(inst)
-	for i = 1, 2 do
+	for i = 1, size(inst) do
 		if not inst.Slots[i] then
 			return i
 		end
@@ -80,13 +90,23 @@ end
 MM.IsCpu = isCpu
 
 local function cpuSlot(inst)
-	for i = 1, 2 do
+	for i = 1, size(inst) do
 		local o = inst.Slots[i]
 		if isCpu(o) then
 			return i
 		end
 	end
 	return nil
+end
+
+local function cpuSlots(inst)
+	local out = {}
+	for i = 1, size(inst) do
+		if isCpu(inst.Slots[i]) then
+			table.insert(out, i)
+		end
+	end
+	return out
 end
 
 local function bodyIn(inst, slot)
@@ -97,7 +117,7 @@ end
 
 local function humans(inst)
 	local n = 0
-	for i = 1, 2 do
+	for i = 1, size(inst) do
 		local o = inst.Slots[i]
 		if o and not isCpu(o) then
 			n += 1
@@ -188,6 +208,7 @@ local function create(kind, owner, mapId, rules)
 		Kind = kind,
 		Owner = owner,
 		Slots = {},
+		Size = 2,
 		CreatedAt = now(),
 		Rules = (rules == "Knockout" and (kind == "cpu" or kind == "arcade")) and "Knockout" or "Duel",
 	}
@@ -222,6 +243,9 @@ local function create(kind, owner, mapId, rules)
 		Rules = function()
 			return inst.Rules
 		end,
+		Count = function()
+			return size(inst)
+		end,
 		Respawn = function(m, slot)
 			respawn(inst, m, slot)
 		end,
@@ -238,8 +262,7 @@ local function create(kind, owner, mapId, rules)
 end
 
 function MM.RemoveCpu(inst)
-	local i = cpuSlot(inst)
-	if i then
+	for _, i in ipairs(cpuSlots(inst)) do
 		local m = inst.Slots[i].Character
 		Sparring.Free(m)
 		Combat.Free(m)
@@ -267,9 +290,11 @@ local function enter(inst, player, slot, fighter)
 	player:SetAttribute("MatchId", inst.Id)
 	player:SetAttribute("MatchX", inst.OriginX)
 	player:SetAttribute("Slot", slot)
+	player:SetAttribute("Side", DuelConfig.TeamOf(slot))
 	player:SetAttribute("Fighter", fighter)
 	local m = Rig.Spawn(player, slot, fighter, inst.OriginX, inst.Id)
 	m:SetAttribute("Rules", inst.Rules)
+	m:SetAttribute("Side", DuelConfig.TeamOf(slot))
 	Combat.Setup(m)
 	Security.Mover.Watch(m)
 	if hooks.Spawned then
@@ -297,6 +322,20 @@ local function unseat(player)
 		player.Character:Destroy()
 	end
 	player.Character = nil
+	if inst.Kind == "party" and not inst.Ending then
+		-- a party match needs everyone: when one leaves, the others go back to their party
+		inst.Ending = true
+		MM.RemoveCpu(inst)
+		for i = 1, size(inst) do
+			local o = inst.Slots[i]
+			if o and not isCpu(o) then
+				MM.Leave(o)
+			end
+		end
+		if hooks.PartyLeft then
+			hooks.PartyLeft(inst, player)
+		end
+	end
 	if humans(inst) == 0 then
 		close(inst)
 	end
@@ -314,6 +353,7 @@ function MM.Leave(player)
 	unqueue(player)
 	unseat(player)
 	player:SetAttribute("Slot", 0)
+	player:SetAttribute("Side", 0)
 	player:SetAttribute("MatchId", 0)
 	player:SetAttribute("MatchX", 0)
 end
@@ -365,9 +405,9 @@ end
 
 -- a CPU fighter in the instance's free slot: the opponent the player chose, or another fighter at random.
 -- level = a difficulty (VS CPU / arcade: full match rules); nil = a TRAINING partner (no rounds)
-function MM.AddCpu(inst, owner, mine, level, opponent)
-	local slot = freeSlot(inst)
-	if not slot then
+function MM.AddCpu(inst, owner, mine, level, opponent, atSlot)
+	local slot = atSlot or freeSlot(inst)
+	if not slot or inst.Slots[slot] then
 		return nil
 	end
 	local n = opponent
@@ -379,6 +419,7 @@ function MM.AddCpu(inst, owner, mine, level, opponent)
 	end
 	local m = Rig.SpawnPartner(slot, n, inst.OriginX, inst.Id)
 	m:SetAttribute("Rules", inst.Rules)
+	m:SetAttribute("Side", DuelConfig.TeamOf(slot))
 	Combat.Setup(m)
 	inst.Slots[slot] = { Partner = true, Character = m, Owner = owner, Cpu = level ~= nil }
 	Sparring.SetMode(m, "fight") -- a real opponent that moves, attacks and blocks
@@ -387,6 +428,40 @@ function MM.AddCpu(inst, owner, mine, level, opponent)
 		m:SetAttribute("Cpu", true)
 	end
 	return m
+end
+
+-- PARTY: friends in one instance. "1v1" fills slots 1 and 2; "2v2" four slots (left team 1 and 3, right
+-- team 2 and 4), each seat a member or a CPU fighter. Every member leaves what they were doing first
+function MM.Party(host, seats, mode, mapId)
+	for _, seat in ipairs(seats) do
+		if seat.Player then
+			MM.Leave(seat.Player)
+		end
+	end
+	local inst = create("party", host, mapId)
+	if not inst then
+		for _, seat in ipairs(seats) do
+			if seat.Player then
+				net:FireClient(seat.Player, "Busy")
+			end
+		end
+		return nil
+	end
+	inst.Size = mode == "2v2" and 4 or 2
+	inst.Mode = mode
+	inst.Folder:SetAttribute("Size", inst.Size)
+	inst.Folder:SetAttribute("PartyMode", mode)
+	for _, seat in ipairs(seats) do
+		if seat.Player then
+			enter(inst, seat.Player, seat.Slot, seat.Fighter)
+		end
+	end
+	for _, seat in ipairs(seats) do
+		if not seat.Player then
+			MM.AddCpu(inst, host, 0, DuelConfig.Party.CpuLevel, seat.Fighter, seat.Slot)
+		end
+	end
+	return inst
 end
 
 function MM.Cpu(inst)
@@ -421,7 +496,7 @@ function MM.All()
 end
 
 function MM.ResetPair(inst)
-	for i = 1, 2 do
+	for i = 1, size(inst) do
 		local m = bodyIn(inst, i)
 		if m then
 			resetBody(inst, m, i)
@@ -430,26 +505,59 @@ function MM.ResetPair(inst)
 end
 
 -- ===== Combat asks about one body at a time =====
+-- the other team's bodies (1v1: the one opponent), nearest first, standing ones before knocked-out ones
+local function foes(model)
+	local inst = MM.OfModel(model)
+	if not inst then
+		return {}
+	end
+	local mine = DuelConfig.TeamOf(model:GetAttribute("Slot"))
+	local r = model:FindFirstChild("HumanoidRootPart")
+	local x = r and r.Position.X or 0
+	local out = {}
+	for i = 1, size(inst) do
+		local m = bodyIn(inst, i)
+		if m and m ~= model and DuelConfig.TeamOf(i) ~= mine then
+			table.insert(out, m)
+		end
+	end
+	local function key(m)
+		local mr = m:FindFirstChild("HumanoidRootPart")
+		local down = (m:GetAttribute("Health") or 1) <= 0 and 1000 or 0
+		return down + (mr and math.abs(mr.Position.X - x) or 999)
+	end
+	table.sort(out, function(a, b)
+		return key(a) < key(b)
+	end)
+	return out
+end
+MM.Foes = foes
+
 MM.Combat = {
 	Opponent = function(model)
+		return foes(model)[1]
+	end,
+	Opponents = foes,
+	TeamStanding = function(model) -- a teammate of this body still has health (2V2)
 		local inst = MM.OfModel(model)
-		if not inst then
-			return nil
+		if not inst or size(inst) <= 2 then
+			return false
 		end
-		for i = 1, 2 do
+		local team = DuelConfig.TeamOf(model:GetAttribute("Slot"))
+		for i = 1, size(inst) do
 			local m = bodyIn(inst, i)
-			if m and m ~= model then
-				return m
+			if m and m ~= model and DuelConfig.TeamOf(i) == team and (m:GetAttribute("Health") or 0) > 0 then
+				return true
 			end
 		end
-		return nil
+		return false
 	end,
 	PlayerOf = function(model)
 		local inst = MM.OfModel(model)
 		if not inst then
 			return nil
 		end
-		for i = 1, 2 do
+		for i = 1, size(inst) do
 			local o = inst.Slots[i]
 			if o and not isCpu(o) and o.Character == model then
 				return o
@@ -478,7 +586,7 @@ MM.Combat = {
 			if inst.Closed then
 				return
 			end
-			for i = 1, 2 do
+			for i = 1, size(inst) do
 				local m = bodyIn(inst, i)
 				if m and (m == loser or m == winner) then
 					resetBody(inst, m, i)
@@ -490,7 +598,7 @@ MM.Combat = {
 
 -- ===== every Heartbeat =====
 local function keepHonest(inst)
-	for slot = 1, 2 do
+	for slot = 1, size(inst) do
 		local m = bodyIn(inst, slot)
 		local r = m and m:FindFirstChild("HumanoidRootPart")
 		if r and inst.Stage then
@@ -591,17 +699,16 @@ end
 
 -- the CPU fighter's turn (or standing still while nobody may act)
 local function stepCpu(inst, dt)
-	local ci = cpuSlot(inst)
-	if not ci then
-		return
-	end
-	local m = inst.Slots[ci].Character
-	if inst.Match:CanAct() then
-		Sparring.Step(m, bodyIn(inst, 3 - ci), dt)
-	else
-		local hum = m:FindFirstChildOfClass("Humanoid")
-		if hum then
-			hum:Move(Vector3.zero, false)
+	for _, ci in ipairs(cpuSlots(inst)) do
+		local m = inst.Slots[ci].Character
+		local target = inst.Size == 2 and bodyIn(inst, 3 - ci) or foes(m)[1]
+		if inst.Match:CanAct() and (m:GetAttribute("Health") or 1) > 0 then
+			Sparring.Step(m, target, dt)
+		else
+			local hum = m:FindFirstChildOfClass("Humanoid")
+			if hum then
+				hum:Move(Vector3.zero, false)
+			end
 		end
 	end
 end

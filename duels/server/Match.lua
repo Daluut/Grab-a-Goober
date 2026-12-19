@@ -25,7 +25,11 @@
 	  IsCpu(slot) -> bool, MatchOver(champ, seconds)
 	match:Step()   match:OnKo(loser, winner) -> true if the match handled it   match:CanAct() -> bool
 	match:Rematch(slot)   match:Phase() -> name   match:RingOut(model, slot) -> true if the match took the life
-	more hooks: Rules() -> "Duel" | "Knockout", Respawn(model, slot)
+	more hooks: Rules() -> "Duel" | "Knockout", Respawn(model, slot), Count() -> slots (2, or 4 for 2V2)
+	2V2 (Count() == 4): slots 1 and 3 are team 1, 2 and 4 team 2 (DuelConfig.TeamOf). Wins, damage, max combo
+	and rematch votes are per team (attributes ...1 / ...2 are the teams). A K.O.'d fighter stays down while a
+	teammate stands; the round ends when a whole team is down. At time: the team with more health left (as a
+	share of its maximum) wins. Rematch: every player votes.
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
@@ -64,6 +68,39 @@ local function bodies(self)
 	return self.hooks.Body(1), self.hooks.Body(2)
 end
 
+local function count(self)
+	return self.hooks.Count and self.hooks.Count() or 2
+end
+
+local function teamOf(slot)
+	return DuelConfig.TeamOf(slot)
+end
+
+-- every slot's body, 1 .. count (holes are nil)
+local function all(self)
+	local out = {}
+	for i = 1, count(self) do
+		out[i] = self.hooks.Body(i)
+	end
+	return out
+end
+
+local function slotOfBody(self, m)
+	for i = 1, count(self) do
+		if m ~= nil and self.hooks.Body(i) == m then
+			return i
+		end
+	end
+	return 0
+end
+
+local function act(m, name)
+	if m then
+		m:SetAttribute("Action", name)
+		m:SetAttribute("ActionAt", now())
+	end
+end
+
 local function knockout(self)
 	return self.hooks.Rules ~= nil and self.hooks.Rules() == "Knockout"
 end
@@ -84,11 +121,8 @@ local function startRound(self)
 	set(self, "DuelRoundEnd", 0)
 	set(self, "DuelRoundWinner", -1)
 	set(self, "DuelResult", "")
-	local a, b = bodies(self)
-	for slot, m in ipairs({ a, b }) do
-		if m then
-			hooks.Reset(m, slot, st.Round > 1)
-		end
+	for slot, m in pairs(all(self)) do
+		hooks.Reset(m, slot, st.Round > 1)
 	end
 	phase(self, "intro")
 	st.IntroLen = st.Round == 1 and (R.VersusTime + R.IntroTime) or R.IntroTime
@@ -100,7 +134,7 @@ local function newMatch(self, pair)
 	st.Id += 1
 	st.Round, st.Wins = 1, { 0, 0 }
 	st.MaxCombo, st.Damage = { 0, 0 }, { 0, 0 }
-	st.Votes = { false, false }
+	st.Votes = {}
 	st.StartedAt = now()
 	set(self, "DuelMatchId", st.Id)
 	local ko = knockout(self)
@@ -143,6 +177,27 @@ function Match:OnKo(loser, winner)
 	if st.Phase ~= "fight" then
 		return st.Phase ~= "none" and st.Phase ~= "training"
 	end
+	if count(self) > 2 then
+		-- 2V2: the round goes on while a teammate of the fallen stands
+		local lt = teamOf(slotOfBody(self, loser))
+		for i, m in pairs(all(self)) do
+			if teamOf(i) == lt and m ~= loser and (m:GetAttribute("Health") or 0) > 0 then
+				return true
+			end
+		end
+		local wt = 3 - lt
+		local perfect = true
+		for i, m in pairs(all(self)) do
+			if teamOf(i) == wt then
+				perfect = perfect and (m:GetAttribute("Health") or 0) >= (m:GetAttribute("MaxHealth") or DuelConfig.Combat.MaxHealth)
+				if (m:GetAttribute("Health") or 0) > 0 then
+					task.delay(DuelConfig.Combat.VictoryDelay or 0.4, act, m, "victory")
+				end
+			end
+		end
+		endRound(self, wt, perfect and "PERFECT" or "KO")
+		return true
+	end
 	local a, b = bodies(self)
 	local ws = winner == a and 1 or (winner == b and 2 or 0)
 	local hp = winner and (winner:GetAttribute("Health") or 0) or 0
@@ -152,27 +207,42 @@ end
 
 function Match:Rematch(slot)
 	local st, hooks = self.st, self.hooks
-	if st.Phase ~= "over" or (slot ~= 1 and slot ~= 2) then
+	if st.Phase ~= "over" or type(slot) ~= "number" or slot < 1 or slot > count(self) then
 		return false
 	end
 	st.Votes[slot] = true
-	set(self, "DuelRematch" .. slot, true)
-	local other = 3 - slot
-	if st.Votes[other] or hooks.IsCpu(other) then
-		newMatch(self, st.Pair)
+	set(self, "DuelRematch" .. teamOf(slot), true)
+	for i = 1, count(self) do -- every player must want it (CPU fighters always do)
+		if not st.Votes[i] and not hooks.IsCpu(i) and hooks.Body(i) then
+			return true
+		end
 	end
+	newMatch(self, st.Pair)
 	return true
 end
 
-local function track(self, a, b)
+local function track(self)
 	local st = self.st
-	for slot, m in ipairs({ a, b }) do
+	for slot, m in pairs(all(self)) do
+		local t = teamOf(slot)
 		local c = m:GetAttribute("Combo") or 0
-		if c > st.MaxCombo[slot] then
-			st.MaxCombo[slot] = c
-			set(self, "DuelMaxCombo" .. slot, c)
+		if c > st.MaxCombo[t] then
+			st.MaxCombo[t] = c
+			set(self, "DuelMaxCombo" .. t, c)
 		end
 	end
+end
+
+-- a team's health left as a share of its maximum
+local function teamShare(self, team)
+	local hp, max = 0, 0
+	for slot, m in pairs(all(self)) do
+		if teamOf(slot) == team then
+			hp += math.max(0, m:GetAttribute("Health") or 0)
+			max += m:GetAttribute("MaxHealth") or DuelConfig.Combat.MaxHealth
+		end
+	end
+	return max > 0 and hp / max or 0
 end
 
 function Match:Step()
@@ -186,7 +256,12 @@ function Match:Step()
 		end
 		return
 	end
-	if not (a and b) then
+	local list = all(self)
+	local full = true
+	for i = 1, count(self) do
+		full = full and list[i] ~= nil
+	end
+	if not full then
 		if st.Phase ~= "none" then
 			st.Pair = nil
 			set(self, "DuelRoundEnd", 0)
@@ -195,8 +270,12 @@ function Match:Step()
 		return
 	end
 	-- a new pairing starts a new match
-	if not st.Pair or st.Pair[1] ~= a or st.Pair[2] ~= b then
-		newMatch(self, { a, b })
+	local same = st.Pair ~= nil
+	for i = 1, count(self) do
+		same = same and st.Pair[i] == list[i]
+	end
+	if not same then
+		newMatch(self, list)
 		return
 	end
 	local t = now() - st.At
@@ -204,28 +283,30 @@ function Match:Step()
 		if t >= st.IntroLen then
 			phase(self, "fight")
 			st.RoundEnd = now() + (st.Knockout and K.Time or R.RoundTime)
-			st.StartHp = { a:GetAttribute("Health") or 0, b:GetAttribute("Health") or 0 }
+			st.StartHp = {}
+			for i, m in pairs(list) do
+				st.StartHp[i] = m:GetAttribute("Health") or 0
+			end
 			set(self, "DuelRoundEnd", st.RoundEnd)
 		end
 	elseif st.Phase == "fight" then
-		track(self, a, b)
+		track(self)
 		if st.Knockout then
 			if now() >= st.RoundEnd then
 				self:KnockoutTime(a, b)
 			end
 		elseif now() >= st.RoundEnd then
-			-- TIME: more health left wins (as a share of the maximum)
-			local ka = (a:GetAttribute("Health") or 0) / (a:GetAttribute("MaxHealth") or 1)
-			local kb = (b:GetAttribute("Health") or 0) / (b:GetAttribute("MaxHealth") or 1)
+			-- TIME: more health left wins (as a share of the maximum; 2V2: of the team's)
+			local ka, kb = teamShare(self, 1), teamShare(self, 2)
 			local w = ka > kb + 1e-6 and 1 or (kb > ka + 1e-6 and 2 or 0)
 			endRound(self, w, w == 0 and "DRAW" or "TIME")
-			-- the loser on time drops; the winner celebrates
+			-- the losers on time drop; the winners celebrate
 			if w > 0 then
-				local loser, winner = w == 1 and b or a, w == 1 and a or b
-				loser:SetAttribute("Action", "ko")
-				loser:SetAttribute("ActionAt", now())
-				winner:SetAttribute("Action", "victory")
-				winner:SetAttribute("ActionAt", now())
+				for slot, m in pairs(list) do
+					if (m:GetAttribute("Health") or 0) > 0 then
+						act(m, teamOf(slot) == w and "victory" or "ko")
+					end
+				end
 			end
 		end
 	elseif st.Phase == "ko" then
@@ -234,10 +315,13 @@ function Match:Step()
 			if st.Knockout then -- (damage dealt: every life's percent, counted as each life ends, plus what is left)
 				st.Damage[1] += taken(self, b)
 				st.Damage[2] += taken(self, a)
-			else
-				local maxA, maxB = a:GetAttribute("MaxHealth") or 100, b:GetAttribute("MaxHealth") or 100
-				st.Damage[1] += math.max(0, (st.StartHp and st.StartHp[2] or maxB) - (b:GetAttribute("Health") or 0))
-				st.Damage[2] += math.max(0, (st.StartHp and st.StartHp[1] or maxA) - (a:GetAttribute("Health") or 0))
+			else -- each team is credited what the other team lost this round
+				for slot, m in pairs(list) do
+					local max = m:GetAttribute("MaxHealth") or 100
+					local lost = math.max(0, (st.StartHp and st.StartHp[slot] or max) - math.max(0, m:GetAttribute("Health") or 0))
+					local by = 3 - teamOf(slot)
+					st.Damage[by] += lost
+				end
 			end
 			set(self, "DuelDamage1", st.Damage[1])
 			set(self, "DuelDamage2", st.Damage[2])

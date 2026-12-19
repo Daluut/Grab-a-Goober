@@ -14,6 +14,9 @@
 	  Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset", "TrainingOption" name, on
 	  "Board" boardId   a leaderboard (Duels.Leaderboard), answered with Net "Board"
 	  "Rematch" (results screen), shop "Buy" id / "Equip" id, "GetProfile", "SaveSettings" t
+	  PARTY (Duels.Party): "PartyCreate", "PartyJoin" code, "PartyLeave", "PartyInvite" userId,
+	  "PartyAnswer" code yes, "PartyTeam" 1|2, "PartyMode" "1v1"|"2v2", "PartyMap" mapId, "PartyFighter" n,
+	  "PartyKick" userId, "PartyStart"
 	Server -> client "Busy": every instance is in use (a private mode could not start).
 	Results pay coins through Profile.Reward with the match length and the opponent (anti-farming).
 ]]
@@ -33,6 +36,7 @@ local Progress = require(script.Parent:WaitForChild("Progress"))
 local Leaderboard = require(script.Parent:WaitForChild("Leaderboard"))
 local Purchases = require(script.Parent:WaitForChild("Purchases"))
 local Report = require(script.Parent:WaitForChild("Report"))
+local Party = require(script.Parent:WaitForChild("Party"))
 local V = Security.Validate
 
 Players.CharacterAutoLoads = false
@@ -357,6 +361,87 @@ function Handlers.TrainingOption(player, name, on)
 	end
 end
 
+-- PARTY
+function Handlers.PartyCreate(player)
+	if not Party.Of(player) then
+		Party.Create(player)
+	end
+end
+
+function Handlers.PartyJoin(player, code)
+	code = V.Str(code, 12)
+	if code then
+		Party.Join(player, code)
+	end
+end
+
+function Handlers.PartyLeave(player)
+	local pt = Party.Of(player)
+	if pt and pt.InMatch and MatchManager.Of(player) then
+		leave(player) -- out of the party match first (the others go back to the lobby)
+	end
+	Party.Leave(player)
+end
+
+function Handlers.PartyInvite(player, userId)
+	if V.Int(userId, 1, 2 ^ 53) then
+		Party.Invite(player, userId)
+	end
+end
+
+function Handlers.PartyAnswer(player, code, yes)
+	code = V.Str(code, 12)
+	if code and type(yes) == "boolean" then
+		Party.Answer(player, code, yes)
+	end
+end
+
+function Handlers.PartyTeam(player, team)
+	if V.Int(team, 1, 2) then
+		Party.SetTeam(player, team)
+	end
+end
+
+function Handlers.PartyMode(player, mode)
+	if V.OneOf(mode, { ["1v1"] = true, ["2v2"] = true }) then
+		Party.SetMode(player, mode)
+	end
+end
+
+function Handlers.PartyMap(player, mapId)
+	if mapId == "Random" or (type(mapId) == "string" and V.Map(mapId, false) == mapId) then
+		Party.SetMap(player, mapId)
+	end
+end
+
+function Handlers.PartyFighter(player, n)
+	n = V.Fighter(n)
+	if n then
+		Party.SetFighter(player, n)
+	end
+end
+
+function Handlers.PartyKick(player, userId)
+	if V.Int(userId, 1, 2 ^ 53) then
+		Party.Kick(player, userId)
+	end
+end
+
+function Handlers.PartyStart(player)
+	local pt = Party.Of(player)
+	if not pt or pt.Host ~= player or not pickReady(player) then
+		return
+	end
+	picked(player)
+	for _, p in ipairs(pt.Members) do -- nobody stays in an arcade run or the tutorial
+		if arcade[p] or tutorial[p] then
+			arcade[p], tutorial[p] = nil, nil
+			setArcade(p, 0, 0, "")
+		end
+	end
+	Party.Start(player, V.Map(pt.MapId, false))
+end
+
 function Handlers.Board(player, id)
 	local d = Profile.Get(player)
 	local st = d and d.Prog and d.Prog.Stats
@@ -416,13 +501,39 @@ Net.OnServerEvent:Connect(function(player, msg, ...)
 	end
 end)
 
+Party.Init(Net, MatchManager)
 MatchManager.Init(Net, {
+	PartyLeft = function(inst, player)
+		Party.MatchEnded(inst, player)
+	end,
 	-- the player's cosmetics ride on the body, for the versus and results screens
 	Spawned = function(player, _, _, m)
 		m:SetAttribute("Banner", player:GetAttribute("Banner") or "")
 		m:SetAttribute("Title", player:GetAttribute("Title") or "")
 	end,
 	MatchOver = function(inst, champ, seconds)
+		if inst.Kind == "party" then
+			-- friendly: the usual coins (anti-farming: the same friend again pays less), no ranked stats
+			for slot = 1, inst.Size or 2 do
+				local o = inst.Slots[slot]
+				if o and not MatchManager.IsCpu(o) then
+					local won = DuelConfig.TeamOf(slot) == champ
+					local opp, cpu
+					for s2 = 1, inst.Size or 2 do
+						local f = inst.Slots[s2]
+						if f and DuelConfig.TeamOf(s2) ~= DuelConfig.TeamOf(slot) then
+							if MatchManager.IsCpu(f) then
+								cpu = cpu or (f.Character and f.Character:GetAttribute("CpuLevel"))
+							else
+								opp = opp or f.UserId
+							end
+						end
+					end
+					Profile.Reward(o, won and "Win" or "Loss", (not opp) and cpu or nil, { Seconds = seconds, Opponent = opp })
+				end
+			end
+			return
+		end
 		for slot = 1, 2 do
 			local o = inst.Slots[slot]
 			if o and not MatchManager.IsCpu(o) then
@@ -470,14 +581,46 @@ combatHooks.OnDamage = function(attacker, _, info, combo)
 end
 Combat.Init(Net, combatHooks)
 
+-- a Roblox game invite (launch data, JSON { c = party code, j = server }) or a party teleport (teleport
+-- data { c = code }) brought this player: into the party. Launch data can take a few seconds to arrive
+local HttpService = game:GetService("HttpService")
+local function joinData(player)
+	for _ = 1, 10 do
+		if not player.Parent then
+			return
+		end
+		local ok, jd = pcall(function()
+			return player:GetJoinData()
+		end)
+		if ok and type(jd) == "table" then
+			local td = jd.TeleportData
+			if type(td) == "table" and type(td.c) == "string" then
+				Party.Join(player, td.c)
+				return
+			end
+			local ld = jd.LaunchData
+			if type(ld) == "string" and ld ~= "" and #ld <= 200 then
+				local okJson, data = pcall(HttpService.JSONDecode, HttpService, ld)
+				if okJson then
+					Party.Arrived(player, data)
+				end
+				return
+			end
+		end
+		task.wait(1)
+	end
+end
+
 Players.PlayerAdded:Connect(function(player)
 	player:SetAttribute("Slot", 0)
 	player:SetAttribute("MatchId", 0)
 	task.spawn(Settings.Load, player)
 	task.spawn(join, player)
+	task.spawn(joinData, player)
 end)
 Players.PlayerRemoving:Connect(function(player)
 	leave(player)
+	Party.PlayerRemoving(player)
 	Settings.Leave(player)
 	Leaderboard.Flush(player)
 	Profile.Leave(player)

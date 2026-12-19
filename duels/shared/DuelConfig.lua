@@ -51,7 +51,7 @@ DuelConfig.Art = {
 DuelConfig.Arena = {
 	HalfWidth = 19, -- invisible walls at x = +-HalfWidth (fighters' centres stop this far from them)
 	FloorY = 0, -- feet stand on y = 0
-	Spawns = { -7, 7 }, -- x for slot 1 (left) and slot 2 (right)
+	Spawns = { -7, 7, -11, 11 }, -- x for slot 1 (left) and slot 2 (right); 2v2: slot 3 (left team) and 4 (right team)
 	KillY = -20, -- fell out somehow: put back on a spawn
 }
 
@@ -629,6 +629,26 @@ DuelConfig.PickCooldown = 0.4 -- seconds between fighter picks a player may send
 -- Many matches on one server: each match instance (online pair, VS CPU, arcade, training, tutorial) gets its
 -- own invisible stage, Spacing studs along X from the last, so up to Max run side by side.
 DuelConfig.Matches = { Max = 20, Spacing = 500 }
+
+-- PARTY: play with friends. A party lives on one server: create one (a short code), friends join with the
+-- code, from an invite sent to a player on this server, or from a Roblox game invite (whose launch data
+-- carries the code and this server, so a friend who lands on another server is sent here).
+-- 1V1: two members, one a side. 2V2: two a side at most; empty seats are CPU fighters (always labelled CPU).
+-- Party matches are friendly: Duel rules, no ranked stats or leaderboards.
+DuelConfig.Party = {
+	Max = 4,
+	CodeLength = 4,
+	CodeChars = "ACDEFHJKLMNPRTVWXY3479", -- no look-alikes (0/O, 1/I, 5/S ...)
+	InviteTime = 30, -- seconds an invite can be accepted
+	Modes = { "1v1", "2v2" },
+	CpuLevel = "Normal", -- the CPU fighters that fill empty 2v2 seats
+	MinPlayers = 2,
+}
+
+-- the side a slot fights for: 1 and 3 left, 2 and 4 right
+function DuelConfig.TeamOf(slot)
+	return slot and ((slot - 1) % 2 + 1) or 0
+end
 
 -- ONLINE: waiting alone for an opponent, after this many seconds you are offered a CPU match instead
 -- (always shown as a CPU). LEADERBOARDS: online wins and the best online win streak (Duels.Leaderboard)

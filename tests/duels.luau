@@ -3724,6 +3724,111 @@ do
 	errors("one error never freezes the matches")
 end
 
+do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; CPU fills empty 2V2 seats
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	local PartyS = env.require(sfolder.Party)
+	local SparringS = env.require(sfolder.Sparring)
+	local pa = {}
+	for i = 1, 4 do
+		pa[i] = addPlayer("Friend" .. i, 950 + i)
+	end
+	E.__STEP(0.5)
+	send(pa[1], "PartyCreate")
+	local pt = PartyS.Of(pa[1])
+	check(pt and #pt.Code == DuelConfig.Party.CodeLength and pt.Host == pa[1] and pa[1]:GetAttribute("PartyCode") == pt.Code, "PARTY: create one, with a short code")
+	send(pa[2], "PartyJoin", pt.Code:lower())
+	check(PartyS.Of(pa[2]) == pt and pt.Team[pa[1]] == 1 and pt.Team[pa[2]] == 2, "a friend joins with the code (any case) on the other side")
+	send(pa[3], "PartyJoin", "QQQQ")
+	send(pa[3], "PartyJoin", { "x" })
+	check(PartyS.Of(pa[3]) == nil, "a wrong code joins nothing")
+	E.__STEP(0.5)
+	send(pa[2], "PartyStart")
+	check(MM.Of(pa[1]) == nil, "only the host can start")
+	send(pa[1], "PartyFighter", 3)
+	send(pa[2], "PartyFighter", 99)
+	send(pa[1], "PartyStart")
+	local inst = MM.Of(pa[1])
+	check(inst and inst.Kind == "party" and inst.Size == 2 and MM.Of(pa[2]) == inst and pa[1]:GetAttribute("Slot") == 1 and pa[2]:GetAttribute("Slot") == 2
+		and pa[1]:GetAttribute("Fighter") == 3 and pt.InMatch, "1V1: both in one party match, each on their side with their fighter")
+	E.__STEP(DuelConfig.Rounds.VersusTime + DuelConfig.Rounds.IntroTime + 0.2)
+	check(inst.Folder:GetAttribute("DuelPhase") == "fight", "the party match plays the full rounds")
+	send(pa[2], "Leave")
+	check(MM.Of(pa[1]) == nil and pa[1]:GetAttribute("MatchId") == 0 and not pt.InMatch and PartyS.Of(pa[1]) == pt, "a friend leaves the match: everyone is back in the party lobby")
+	-- invites (players on this server), sides, 2V2 with a CPU in the empty seat
+	send(pa[1], "PartyInvite", pa[3].UserId)
+	send(pa[3], "PartyAnswer", "ZZZZ", true)
+	check(PartyS.Of(pa[3]) == nil, "an answer to an invite that was never sent joins nothing")
+	send(pa[3], "PartyAnswer", pt.Code, true)
+	check(PartyS.Of(pa[3]) == pt and pt.Team[pa[3]] == 1, "an invited player accepts and joins the side with room")
+	E.__STEP(0.5)
+	send(pa[1], "PartyStart")
+	check(MM.Of(pa[1]) == nil, "1V1 refuses three players")
+	send(pa[2], "PartyMode", "2v2")
+	check(pt.Mode == "1v1", "only the host picks the mode")
+	send(pa[1], "PartyMode", "3v3")
+	send(pa[1], "PartyMode", "2v2")
+	check(pt.Mode == "2v2", "the host switches to 2V2")
+	E.__STEP(0.5)
+	send(pa[1], "PartyStart")
+	inst = MM.Of(pa[1])
+	check(inst and inst.Size == 4 and inst.Folder:GetAttribute("Size") == 4 and pa[3]:GetAttribute("Slot") == 3 and pa[3]:GetAttribute("Side") == 1
+		and pa[2]:GetAttribute("Slot") == 2, "2V2: left team in slots 1 and 3, right team in 2 and 4")
+	local cpu = inst.Slots[4] and inst.Slots[4].Character
+	check(cpu and cpu:GetAttribute("Partner") and cpu:GetAttribute("Cpu") and cpu:GetAttribute("Side") == 2, "the empty seat is a CPU fighter (labelled CPU) on the right team")
+	local b1, b2, b3 = pa[1].Character, pa[2].Character, pa[3].Character
+	local foes = MM.Foes(b1)
+	check(#foes == 2 and (foes[1] == b2 or foes[1] == cpu) and foes[1] ~= b3 and foes[2] ~= b3, "teammates are never targets: only the other team")
+	E.__STEP(DuelConfig.Rounds.VersusTime + DuelConfig.Rounds.IntroTime + 0.2)
+	check(inst.Folder:GetAttribute("DuelPhase") == "fight", "2V2 round starts")
+	SparringS.SetMode(cpu, "stand")
+	E.__STEP(1) -- (anything the CPU was doing ends)
+	local r1, r2, rc, r3 = b1.HumanoidRootPart, b2.HumanoidRootPart, cpu.HumanoidRootPart, b3.HumanoidRootPart
+	local ox = inst.OriginX
+	placeAt(r1, ox)
+	placeAt(rc, ox + 1.8)
+	placeAt(r2, ox + 15)
+	placeAt(r3, ox - 15)
+	E.__STEP(0.05)
+	local hp = cpu:GetAttribute("Health")
+	send(pa[1], "Attack", 1)
+	E.__STEP(0.9)
+	check(cpu:GetAttribute("Health") < hp and b2:GetAttribute("Health") == CB.MaxHealth, "a swing hits the enemy in reach (the nearer one), not the far one")
+	-- one of a team down: the round goes on; the whole team down: the round is won
+	cpu:SetAttribute("Health", 0)
+	MM.Combat.Ko(cpu, b1)
+	E.__STEP(0.1)
+	check(inst.Folder:GetAttribute("DuelPhase") == "fight" and MM.Combat.TeamStanding(cpu), "one fighter down while a teammate stands: the round goes on")
+	b2:SetAttribute("Health", 0)
+	MM.Combat.Ko(b2, b1)
+	E.__STEP(0.1)
+	check(inst.Folder:GetAttribute("DuelPhase") == "ko" and inst.Folder:GetAttribute("DuelRoundWinner") == 1 and inst.Folder:GetAttribute("DuelWins1") == 1, "the whole right team down: the left team wins the round")
+	E.__STEP(DuelConfig.Rounds.KoTime + 0.1)
+	check(inst.Folder:GetAttribute("DuelPhase") == "intro" and b2:GetAttribute("Health") == CB.MaxHealth and cpu:GetAttribute("Health") == CB.MaxHealth, "next round: everyone back up")
+	-- kick and host hand-over (back in the lobby)
+	send(pa[1], "PartyLeave")
+	check(PartyS.Of(pa[1]) == nil and MM.Of(pa[2]) == nil and pt.Host ~= pa[1] and not pt.InMatch and MM.Count() == 0, "the host leaves the party mid-match: the match ends, the host passes on, the CPU goes")
+	local host = pt.Host
+	local other = host == pa[2] and pa[3] or pa[2]
+	send(host, "PartyKick", other.UserId)
+	check(PartyS.Of(other) == nil and #pt.Members == 1, "the host can remove a member")
+	for i = 1, 4 do
+		Net.OnServerEvent:Fire(pa[i], "PartyLeave")
+	end
+	check(PartyS.Of(host) == nil, "an empty party is gone")
+	-- a Roblox game invite into this server: its launch data joins the party
+	send(pa[1], "PartyCreate")
+	local pt2 = PartyS.Of(pa[1])
+	PartyS.Arrived(pa[4], { c = pt2.Code, j = E.game.JobId })
+	check(PartyS.Of(pa[4]) == pt2, "a friend arriving from a game invite joins the party")
+	for i = 1, 4 do
+		Net.OnServerEvent:Fire(pa[i], "PartyLeave")
+	end
+	E.__STEP(0.3)
+end
+
 do -- the whole run: no server request, match loop or CPU failed (they only warn, so look for the warnings)
 	local bad = {}
 	for _, l in ipairs(E.__shared.LOG) do
