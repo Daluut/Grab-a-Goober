@@ -55,7 +55,27 @@ local function screen(name, dim)
 	local f = Kit.make("Frame", { Name = name, Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.Ink, BackgroundTransparency = dim or 1, Visible = false }, gui)
 	local stage = Kit.make("Frame", { Name = "Stage", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, f)
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 16 / 9 }, stage)
+	-- taller screens (tablets, 4:3) get cinema bars in the spare space above and below the 16:9 stage
+	for _, side in ipairs({ "Top", "Bottom" }) do
+		local top = side == "Top"
+		local bar = Kit.make("Frame", { Name = "Bar" .. side, AnchorPoint = Vector2.new(0, top and 0 or 1), Position = UDim2.fromScale(0, top and 0 or 1), Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.fromRGB(10, 8, 16), BorderSizePixel = 0, Visible = false }, f)
+		Kit.make("Frame", { Name = "Rule", AnchorPoint = Vector2.new(0, top and 1 or 0), Position = UDim2.fromScale(0, top and 1 or 0), Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = Color3.fromRGB(150, 80, 255), BorderSizePixel = 0 }, bar)
+	end
 	return f, stage
+end
+
+-- size the cinema bars of a screen to the space its 16:9 stage leaves free
+function Menu.Letterbox(f)
+	local top, bottom = f and f:FindFirstChild("BarTop"), f and f:FindFirstChild("BarBottom")
+	if not (top and bottom) then
+		return
+	end
+	local size = f.AbsoluteSize
+	local band = size.Y > 0 and math.floor((size.Y - math.min(size.Y, size.X * 9 / 16)) / 2) or 0
+	for _, bar in ipairs({ top, bottom }) do
+		bar.Visible = band >= 4
+		bar.Size = UDim2.new(1, 0, 0, band)
+	end
 end
 
 local function plainButton(parent, label, pos, size, color)
@@ -651,6 +671,7 @@ function Menu.Init(remote)
 		if sc and sc.Step then
 			sc:Step(now)
 		end
+		Menu.Letterbox(sc and sc.Frame)
 	end)
 	Menu.Go("Main")
 	IntroScene.Play(pg)

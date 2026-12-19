@@ -33,6 +33,7 @@ local C = Kit.C
 function CharacterSelect.Build(router, stage)
 	local Roster = DuelConfig.Roster
 	local slots = DuelConfig.RosterSlots
+	local POSE_HOLD = 3 -- seconds a fighter holds the last frame of their winning pose before going idle
 	local COLS = DuelConfig.RosterCols
 	local ROWS = math.ceil(slots / COLS)
 	local self = { Cursor = 1, Tiles = {}, Locked = false, Intent = "choose" }
@@ -85,8 +86,10 @@ function CharacterSelect.Build(router, stage)
 		Kit.make("Frame", { Name = "Shadow" .. r, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.905 + r * 0.01), Size = UDim2.fromScale(w, 0.012), ZIndex = 2 }, show)
 	end
 	self.Corners = {}
-	self.Fighter = FighterArt.Sprite(show, 1, { Name = "Fighter", Position = UDim2.fromScale(0.5, 0.92), Size = UDim2.fromScale(1, 0.9), ZIndex = 3 }, nil, false)
-	self.Ghost = FighterArt.Sprite(show, 1, { Name = "Ghost", Position = UDim2.fromScale(0.5, 0.92), Size = UDim2.fromScale(1, 0.9), ZIndex = 3, Visible = false }, nil, false)
+	-- (the room it may fill is wider than the showcase: a frame's empty margins may spill past its edges,
+	-- so the fighter is sized by height and comes out as big as the screen allows)
+	self.Fighter = FighterArt.Sprite(show, 1, { Name = "Fighter", Position = UDim2.fromScale(0.5, 0.92), Size = UDim2.fromScale(2, 0.9), ZIndex = 3 }, nil, false)
+	self.Ghost = FighterArt.Sprite(show, 1, { Name = "Ghost", Position = UDim2.fromScale(0.5, 0.92), Size = UDim2.fromScale(2, 0.9), ZIndex = 3, Visible = false }, nil, false)
 	self.LockBig = Kit.icon(show, "Lock", C.Dim, { Name = "LockBig", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.36, 0.36), Visible = false, ZIndex = 3 })
 	self.Wipes = {}
 	for i = 1, 3 do
@@ -102,7 +105,9 @@ function CharacterSelect.Build(router, stage)
 	-- LEFT: roster grid
 	-- square tiles: the grid keeps COLS : ROWS, so every cell is square at any screen shape
 	local grid = Kit.make("Frame", { Name = "Grid", BackgroundTransparency = 1, Position = UDim2.fromScale(0.03, 0.12), Size = UDim2.fromScale(0.325, 0.6) }, stage)
-	Kit.make("UIAspectRatioConstraint", { AspectRatio = COLS / ROWS }, grid)
+	local TILE_TALL = 1.15 -- tiles are a little taller than wide: room for the face and the name strip
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = COLS / (ROWS * TILE_TALL) }, grid)
+	self.Grid = grid
 	for n = 1, slots do
 		local c, r = (n - 1) % COLS, math.floor((n - 1) / COLS)
 		local tile = Kit.make("ImageButton", {
@@ -223,6 +228,7 @@ function CharacterSelect.Build(router, stage)
 		end)
 	end
 	self.Info = info
+	self.ShowBox = show
 	self.RandomBtn, self.MasteryBox = rnd, mast
 
 	-- BOTTOM: buttons
@@ -325,7 +331,7 @@ function CharacterSelect.Build(router, stage)
 		self.Fighter.Label.Visible = r ~= nil
 		if r then
 			FighterArt.Set(self.Fighter, n)
-			FighterArt.Play(self.Fighter, "victory") -- every fighter greets you with their winning pose
+			FighterArt.PlayHold(self.Fighter, "victory", POSE_HOLD) -- their winning pose, held a while, then idle
 			if self.ShowFavs then
 				self:ShowFavs()
 			end
@@ -446,7 +452,7 @@ function CharacterSelect.Build(router, stage)
 		router.Toast(on and (Roster[n].Name .. " ADDED TO FAVOURITES") or (Roster[n].Name .. " REMOVED FROM FAVOURITES"))
 		self:ShowFavs()
 		if on then
-			FighterArt.Play(self.Fighter, "victory")
+			FighterArt.PlayHold(self.Fighter, "victory", POSE_HOLD)
 		end
 	end
 
@@ -473,7 +479,7 @@ function CharacterSelect.Build(router, stage)
 		Kit.anim(0.4, function(k)
 			t.Flash.BackgroundTransparency = Kit.flash(0.1) + (1 - Kit.flash(0.1)) * k
 		end)
-		FighterArt.Play(self.Fighter, "victory") -- the winning pose (standing: no hop)
+		FighterArt.PlayHold(self.Fighter, "victory", POSE_HOLD) -- the winning pose (standing: no hop)
 		FighterArt.MoveTo(self.Fighter, UDim2.fromScale(0.5, 0.92))
 		self.Ready.Text = self.Opponent and "CHALLENGER SET!" or "READY!"
 		self.Ready.Visible = true
@@ -587,7 +593,56 @@ function CharacterSelect.Build(router, stage)
 		t = math.clamp(t, 0, 1)
 		return 1 - (1 - t) ^ 3
 	end
+	-- LAYOUT for the screen it is on: the roster grid takes as much of the left side as it can (wide screens
+	-- give it more width, the showcase less), the showcase fighter gets the full height, and the random
+	-- button and mastery panel sit right under the grid; reworked whenever the screen size changes
+	function self:Layout()
+		local cam = workspace.CurrentCamera
+		local vp = cam and cam.ViewportSize
+		if not vp or vp.X <= 0 or vp.Y <= 0 then
+			return
+		end
+		if self.LaidFor == vp then
+			return
+		end
+		self.LaidFor = vp
+		local a = vp.X / vp.Y
+		local wide = a > 1.95
+		local narrow = a < 1.6 -- tablets and old 4:3 screens
+		local gridW = wide and 0.39 or (narrow and 0.4 or 0.35)
+		local top = 0.11
+		local hMax = 0.9 - 0.19 - 0.09 - top -- room left for the random button and the mastery panel
+		local aspect = COLS / (ROWS * TILE_TALL)
+		local W, H = gridW * vp.X, hMax * vp.Y
+		if W / H > aspect then
+			W = H * aspect
+		else
+			H = W / aspect
+		end
+		self.Grid.Position = UDim2.fromScale(0.03, top)
+		self.Grid.Size = UDim2.fromScale(W / vp.X, H / vp.Y)
+		local below = top + H / vp.Y
+		local colW = math.max(W / vp.X, 0.3)
+		local L = { RandY = below + 0.015, MastY = below + 0.09, InfoX = narrow and 0.69 or 0.7, InfoY = 0.11 }
+		self.L = L
+		self.RandomBtn.Size = UDim2.fromScale(colW - 0.01, 0.058)
+		self.RandomBtn.Position = UDim2.fromScale(0.035, L.RandY)
+		self.MasteryBox.Size = UDim2.fromScale(colW - 0.01, 0.19)
+		self.MasteryBox.Position = UDim2.fromScale(0.035, L.MastY)
+		self.Info.Size = UDim2.fromScale(narrow and 0.29 or 0.27, 0.78)
+		self.Info.Position = UDim2.fromScale(L.InfoX, L.InfoY)
+		-- the showcase: between the left column and the info panel, nearly the full height
+		local left = 0.03 + colW + 0.02
+		self.ShowBox.Position = UDim2.fromScale(left, 0.09)
+		self.ShowBox.Size = UDim2.fromScale(L.InfoX - 0.015 - left, 0.86)
+		-- key hints: only with a keyboard, kept left of the buttons in the middle
+		self.HintText.Visible = not Kit.TouchOnly()
+		self.HintText.Position = UDim2.fromScale(0.035, 0.935)
+		self.HintText.Size = UDim2.fromScale(math.min(colW, 0.3), 0.018)
+	end
+
 	function self:Step(now)
+		self:Layout()
 		if self.Enter then
 			self.Enter = false
 			self.T0 = Kit.ReduceMotion and now - 10 or now
@@ -595,10 +650,11 @@ function CharacterSelect.Build(router, stage)
 		local e = now - (self.T0 or now - 10)
 		if e < 1 then
 			local ti = ease(e / 0.4)
-			self.Info.Position = UDim2.fromScale(0.7 + 0.32 * (1 - ti), 0.12)
+			self.Info.Position = UDim2.fromScale((self.L and self.L.InfoX or 0.7) + 0.32 * (1 - ti), self.L and self.L.InfoY or 0.12)
 			local tl = ease((e - 0.08) / 0.4)
-			self.RandomBtn.Position = UDim2.fromScale(0.035 - 0.36 * (1 - tl), 0.45)
-			self.MasteryBox.Position = UDim2.fromScale(0.035 - 0.36 * (1 - ease((e - 0.14) / 0.4)), 0.53)
+			local L = self.L or {}
+			self.RandomBtn.Position = UDim2.fromScale(0.035 - 0.42 * (1 - tl), L.RandY or 0.45)
+			self.MasteryBox.Position = UDim2.fromScale(0.035 - 0.42 * (1 - ease((e - 0.14) / 0.4)), L.MastY or 0.53)
 			for i, t in ipairs(self.Tiles) do
 				local c, r = (i - 1) % COLS, math.floor((i - 1) / COLS)
 				local k = ease((e - (c + r) * 0.03) / 0.22)
@@ -606,11 +662,7 @@ function CharacterSelect.Build(router, stage)
 			end
 		end
 		self.Aura:Step(now)
-		-- every few seconds the next ability is previewed
-		if not self.Locked and os.clock() - (self.PreviewAt or 0) > 2.6 then
-			self:Preview((self.PreviewSlot or 0) % 3 + 1)
-			self.PreviewAt = os.clock()
-		end
+		-- (abilities play when you point at their row: the fighter itself holds its winning pose, then idles)
 		-- the cursor border pulses in two hard steps
 		local t = self.Tiles[self.Cursor]
 		if t and not self.Locked then

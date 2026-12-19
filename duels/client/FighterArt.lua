@@ -85,8 +85,8 @@ local function applyV2(rec, set, now)
 	local anim = rec.Anim
 	local t = math.max(now - rec.T0, 0)
 	local img, off, size, def = SpriteSet.Pose(set, anim, t, false)
-	if not def.Loop and t >= SpriteSet.Length(def) and rec.Queue and #rec.Queue > 0 then
-		rec.Anim, rec.T0 = table.remove(rec.Queue, 1), now
+	if not def.Loop and t >= SpriteSet.Length(def) + (rec.HoldFor or 0) and rec.Queue and #rec.Queue > 0 then
+		rec.Anim, rec.T0, rec.HoldFor = table.remove(rec.Queue, 1), now, nil
 		return applyV2(rec, set, now)
 	end
 	if rec.Label.Image ~= img then
@@ -123,7 +123,11 @@ local function apply(rec, now)
 		return applyV2(rec, set, now)
 	end
 	if useShow() then
-		-- detailed art: its own idle loop; one-shot intros are played by the screens as motion
+		-- detailed art: its own idle loop; one-shot intros are played by the screens as motion (a pose
+		-- still counts its time, held or not, so the queue moves on to idle like the other art)
+		if rec.Anim ~= "idle" and rec.Queue and #rec.Queue > 0 and now - rec.T0 >= 0.6 + (rec.HoldFor or 0) then
+			rec.Anim, rec.T0, rec.HoldFor = table.remove(rec.Queue, 1), now, nil
+		end
 		local S = Sheet.Showcase
 		local i = ch.Show.Start + (rec.Still and 0 or math.floor(math.max(now - rec.T0, 0) * S.Fps) % S.Frames)
 		local base = Vector2.new((i % S.Cols) * S.W, math.floor(i / S.Cols) * S.H)
@@ -146,8 +150,8 @@ local function apply(rec, now)
 	end
 	local def = ch.Anims[rec.Anim] or ch.Anims.idle
 	local k = math.floor(math.max(now - rec.T0, 0) * def.Fps)
-	if not def.Loop and k >= #def.Frames and rec.Queue and #rec.Queue > 0 then
-		rec.Anim, rec.T0 = table.remove(rec.Queue, 1), now
+	if not def.Loop and k >= #def.Frames + math.floor((rec.HoldFor or 0) * def.Fps) and rec.Queue and #rec.Queue > 0 then
+		rec.Anim, rec.T0, rec.HoldFor = table.remove(rec.Queue, 1), now, nil
 		return apply(rec, now)
 	end
 	local f = def.Frames[def.Loop and (k % #def.Frames + 1) or math.min(k + 1, #def.Frames)]
@@ -205,10 +209,16 @@ end
 
 -- play one-shot animations in order, then idle: FighterArt.Play(rec, "jump", "land")
 function FighterArt.Play(rec, first, ...)
-	rec.Anim, rec.T0 = first, os.clock()
+	rec.Anim, rec.T0, rec.HoldFor = first, os.clock(), nil
 	rec.Queue = { ... }
 	table.insert(rec.Queue, "idle")
 	apply(rec, os.clock())
+end
+
+-- play one pose, hold its last frame for hold seconds, then go back to idle
+function FighterArt.PlayHold(rec, anim, hold)
+	FighterArt.Play(rec, anim)
+	rec.HoldFor = hold
 end
 
 function FighterArt.Step(now)

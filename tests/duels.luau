@@ -900,7 +900,28 @@ do
 end
 check(#ss.Grid:GetChildren() - 1 == DuelConfig.RosterSlots and DuelConfig.RosterSlots == 18 and DuelConfig.RosterCols == 6, "6 x 3 roster grid")
 check(#DuelConfig.Roster == 17, "17 drawn fighters")
-check(ss.Grid:FindFirstChildOfClass("UIAspectRatioConstraint") and ss.Grid:FindFirstChildOfClass("UIAspectRatioConstraint").AspectRatio == DuelConfig.RosterCols / math.ceil(DuelConfig.RosterSlots / DuelConfig.RosterCols), "roster tiles are square (the grid keeps cols : rows)")
+check(ss.Grid:FindFirstChildOfClass("UIAspectRatioConstraint") and ss.Grid:FindFirstChildOfClass("UIAspectRatioConstraint").AspectRatio == DuelConfig.RosterCols / (math.ceil(DuelConfig.RosterSlots / DuelConfig.RosterCols) * 1.15), "roster tiles keep their shape (the grid keeps cols : rows x 1.15)")
+do -- SIZING: the grid takes the left column at every screen shape, with the mastery panel right under it
+	local okAll = true
+	for _, vp in ipairs({ { 2340, 1080 }, { 1920, 1080 }, { 1024, 768 }, { 844, 390 } }) do
+		E.__VIEWPORT(vp[1], vp[2])
+		E.__STEP(0.05)
+		local g, m = ss.Grid, ss.Mastery
+		local gw = g.Size.X.Scale
+		local below = g.Position.Y.Scale + g.Size.Y.Scale
+		okAll = okAll and gw >= 0.25 and math.abs(m.Position.Y.Scale - (below + 0.09)) < 1e-3 and m.Position.Y.Scale + m.Size.Y.Scale <= 0.91
+			and ss.Showcase.Position.X.Scale > g.Position.X.Scale + gw and ss.Showcase.Position.X.Scale + ss.Showcase.Size.X.Scale < ss.Info.Position.X.Scale + 0.4
+	end
+	E.__VIEWPORT(1024, 768)
+	E.__STEP(0.05)
+	local sf = Menu.Screens.Select.Frame
+	local bt = sf.BarTop
+	local tallOk = bt.Visible and bt.AbsoluteSize.Y == 96 and sf.BarBottom.Visible
+	E.__VIEWPORT(1920, 1080)
+	E.__STEP(0.05)
+	check(okAll, "CHARACTERS lays out for wide phones, 16:9, 4:3 and small phones")
+	check(tallOk and not bt.Visible, "4:3 screens get cinema bars above and below the 16:9 stage; 16:9 has none")
+end
 check(ss.Grid.Tile1.Accent.NameTag.Text == DuelConfig.Roster[1].Name, "each tile names its fighter")
 check(ss.Random and ss.Mastery and ss.Mastery.Level.Text:find("LV", 1, true), "RANDOM tile and the highlighted fighter's mastery under the grid")
 check(ss.Info.FighterTitle.Position.Y.Scale + ss.Info.FighterTitle.Size.Y.Scale <= ss.Info.StyleKey.Position.Y.Scale + 1e-6, "fighter title sits above STYLE / DIFFICULTY")
@@ -923,6 +944,16 @@ check(ss.Info.Ability1.AbilityName.Text == r2.Kit.S1Name and ss.Info.Ability3.Ab
 ss.Info.Ability2.Activated:Fire()
 E.__STEP(0.05)
 check(ss.Info.Ability2.BackgroundTransparency < 1 and sel.PreviewSlot == 2, "choosing an ability previews it")
+do -- hovering a fighter: their winning pose, held on its last frame, then idle
+	local c0 = sel.Cursor
+	sel:SetCursor(c0 % 17 + 1)
+	E.__STEP(1.2)
+	local held = sel.Fighter.Anim == "victory"
+	E.__STEP(4)
+	check(held and sel.Fighter.Anim == "idle", "hover: the victory pose holds a while, then the fighter goes idle")
+	sel:SetCursor(c0)
+	E.__STEP(0.3)
+end
 local tot = 0
 for _, st in ipairs(DuelConfig.StatNames) do
 	tot += DuelConfig.Roster[5].Stats[st]

@@ -1,13 +1,8 @@
 # Next upload batch (Anime Duels): 35 files
 
-**Status (Dec 19): one file to re-upload.**
+**Status (Dec 19): nothing to upload.** KAZE's side-on idle (`fighter_01_1.png`) is uploaded and set (91526687043350).
 
-## Now: KAZE's new side-on idle (1 image)
-`assets/duels/v2/fighter_01_1.png` was remade (KAZE now stands side-on, looking at his opponent, instead of facing the camera).
-Upload it again and put the new ID in `duels/shared/DuelConfig.lua`, `DuelConfig.Art.V2`, the `[1] = { Sheets = { 0 } }` line.
-Until then KAZE uses his old in-game frames (still sharp); every other fighter uses the new art.
-
-The pixel-art hit and ultimate effects are drawn in code: nothing to upload for them.
+The pixel-art hit and ultimate effects and the neon HUD are drawn in code: nothing to upload for them.
 
 ---
 Earlier batch (Dec 18): all 35 uploaded and set (17 fighter sheets, 9 stage themes, 9 thumbnails).
