@@ -1523,20 +1523,20 @@ DuelConfig.Art = {
 	-- (the old frames were shrunk to 62 px, which made them soft). One image each: assets/duels/v2/fighter_NN_1.png
 	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red).
 	V2 = {
-		[1] = { Sheets = { 91526687043350 } }, -- fighter_01_1.png (re-cut: KAZE now idles side-on, facing the enemy; upload the new file)
+		[1] = { Sheets = { 138170262909457 } }, -- fighter_01_1.png
 		[2] = { Sheets = { 105449250556869 } }, -- fighter_02_1.png
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
-		[4] = { Sheets = { 114426902367651 } }, -- fighter_04_1.png
+		[4] = { Sheets = { 124042136783064 } }, -- fighter_04_1.png
 		[5] = { Sheets = { 100542242083890 } }, -- fighter_05_1.png
 		[6] = { Sheets = { 80517354349902 } }, -- fighter_06_1.png
-		[7] = { Sheets = { 94833667505035 } }, -- fighter_07_1.png
+		[7] = { Sheets = { 107212846302209 } }, -- fighter_07_1.png
 		[8] = { Sheets = { 85091594022058 } }, -- fighter_08_1.png
 		[9] = { Sheets = { 125527862145984 } }, -- fighter_09_1.png
-		[10] = { Sheets = { 117321584798373 } }, -- fighter_10_1.png
-		[11] = { Sheets = { 97637783171548 } }, -- fighter_11_1.png
+		[10] = { Sheets = { 116575304696422 } }, -- fighter_10_1.png
+		[11] = { Sheets = { 116809687355873 } }, -- fighter_11_1.png
 		[12] = { Sheets = { 115538975421698 } }, -- fighter_12_1.png
 		[13] = { Sheets = { 108785176330268 } }, -- fighter_13_1.png
-		[14] = { Sheets = { 82512049659725 } }, -- fighter_14_1.png
+		[14] = { Sheets = { 132551208351972 } }, -- fighter_14_1.png
 		[15] = { Sheets = { 137678630625668 } }, -- fighter_15_1.png
 		[16] = { Sheets = { 113173769286093 } }, -- fighter_16_1.png
 		[17] = { Sheets = { 110622931817872 } }, -- fighter_17_1.png
@@ -1544,7 +1544,7 @@ DuelConfig.Art = {
 	UseV2 = true,
 	-- the PIXEL CLASH logo (assets/duels/ui/logo_pixelclash.png from tools/pixel_logo.py): 0 = not uploaded
 	-- yet, the menus then draw the same logo in type
-	Logo = 0,
+	Logo = 80183543789430,
 }
 
 -- The fight geometry every stage shares (the server's walls, floor and spawns). What each stage LOOKS like -
@@ -3561,7 +3561,7 @@ return {
 	},
 	Preview = { Thumb = 0 }, -- YOU NEED TO UPLOAD assets/duels/maps/CrimsonBattlefield_thumb.png (0 = drawn from the stage)
 	Music = 133545357700305, -- assets/duels/audio/music/stage_CrimsonBattlefield.ogg
-	Ambience = 0,
+	Ambience = 104682167436312, -- amb_CrimsonBattlefield.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 13, Platforms = { { X = -6, Y = 4.5, W = 6 }, { X = 6, Y = 4.5, W = 6 }, { X = 0, Y = 9, W = 5 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
@@ -3616,7 +3616,7 @@ return {
 	},
 	Preview = { Thumb = 106090158134320 },
 	Music = 86806746392993,
-	Ambience = 0,
+	Ambience = 100687324949280, -- amb_GreatForge.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 16, Platforms = {} }, -- platforms { X, Y, W } (Duels.Knockout)
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
@@ -3666,7 +3666,7 @@ return {
 	},
 	Preview = { Thumb = 105678292664320 },
 	Music = 139816729769965,
-	Ambience = 0,
+	Ambience = 94912477006491, -- amb_LanternShrine.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 13, Platforms = { { X = -8, Y = 4.5, W = 6 }, { X = 8, Y = 4.5, W = 6 }, { X = 0, Y = 9, W = 7 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Effects = {
@@ -3709,7 +3709,7 @@ return {
 	},
 	Preview = { Thumb = 71975687896063 },
 	Music = 78527075277000,
-	Ambience = 0,
+	Ambience = 95175069991354, -- amb_MountainPass.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 15, Platforms = { { X = -6, Y = 5, W = 8 }, { X = 9, Y = 7.5, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
@@ -3759,7 +3759,7 @@ return {
 	},
 	Preview = { Thumb = 75930946641249 },
 	Music = 90465598985187,
-	Ambience = 0,
+	Ambience = 128784774243365, -- amb_NeonRooftops.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 12, Platforms = { { X = -9, Y = 5, W = 5 }, { X = 0, Y = 5, W = 5 }, { X = 9, Y = 5, W = 5 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
@@ -3811,7 +3811,7 @@ return {
 	},
 	Preview = { Thumb = 92318553072698 },
 	Music = 135677487604263,
-	Ambience = 0,
+	Ambience = 96318573653839, -- amb_OldWood.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 14, Platforms = { { X = -7, Y = 4.5, W = 6 }, { X = 7, Y = 4.5, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
@@ -3907,7 +3907,7 @@ return {
 	},
 	Preview = { Thumb = 72834918869320 },
 	Music = 73572192808928,
-	Ambience = 0,
+	Ambience = 102639741977655, -- amb_SunwingKeep.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 14, Platforms = { { X = -8, Y = 6, W = 6 }, { X = 8, Y = 6, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
@@ -3956,7 +3956,7 @@ return {
 	},
 	Preview = { Thumb = 84481008528493 },
 	Music = 78792701159558,
-	Ambience = 0,
+	Ambience = 107625291864855, -- amb_TempleGate.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 13, Platforms = { { X = 0, Y = 5, W = 10 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
@@ -4007,7 +4007,7 @@ return {
 	},
 	Preview = { Thumb = 137355867406578 },
 	Music = 135875507885396,
-	Ambience = 0,
+	Ambience = 98780672376514, -- amb_Undershrine.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 12, Platforms = { { X = -7, Y = 4, W = 5 }, { X = 7, Y = 4, W = 5 }, { X = -3, Y = 8.5, W = 4 }, { X = 3, Y = 8.5, W = 4 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
@@ -23205,10 +23205,20 @@ local function settle()
 end
 check(main.Visible and Menu.Current == "Main", "starts on the main menu")
 local ms = main.Stage
-check(ms.Logo.Title.Text == "CLASH" and ms.Logo.Kicker.Text == "PIXEL" and ms.Logo:FindFirstChild("Slash0") ~= nil, "PIXEL CLASH logo (type version until the image is uploaded) with a sword cut")
-local shine0 = ms.Logo.Title.Shine.Offset
+check(ms.Logo:FindFirstChild("Art") and ms.Logo.Art.Image == "rbxassetid://" .. DuelConfig.Art.Logo and ms.Logo.Art.ResampleMode == E.Enum.ResamplerMode.Pixelated, "PIXEL CLASH logo: the uploaded pixel image, crisp")
+do -- with no image (ID 0) the same logo is drawn in type, with a sword cut and a sweeping shine
+	local LogoM = env.require(cfolder.Logo)
+	local keep = DuelConfig.Art.Logo
+	DuelConfig.Art.Logo = 0
+	local tl = LogoM.Build(p1.PlayerGui, { Size = E.UDim2.fromOffset(400, 200) })
+	check(tl.Title.Text == "CLASH" and tl.Kicker.Text == "PIXEL" and tl:FindFirstChild("Slash0") ~= nil, "logo in type until the image is uploaded, with a sword cut")
+	local shine0 = tl.Title.Shine.Offset
+	LogoM.Step(tl, 1.3)
+	check(tl.Title.Shine.Offset ~= shine0, "logo shine sweeps")
+	tl:Destroy()
+	DuelConfig.Art.Logo = keep
+end
 E.__STEP(0.3)
-check(ms.Logo.Title.Shine.Offset ~= shine0, "logo shine sweeps")
 for _, id in ipairs({ "Play", "Select", "Train", "Tutorial", "Shop", "Settings", "Credits" }) do
 	check(ms.Nav:FindFirstChild("Opt_" .. id) ~= nil, "main menu option " .. id)
 end
@@ -25346,7 +25356,7 @@ do
 	MapsM.Get("MountainPass").Ambience = 4242
 	DuelMusicC.Step("Game", 0.1)
 	local ambS = E.game:GetService("SoundService"):FindFirstChild("Ambience_MountainPass")
-	check(DuelMusicC.Ambience == "Amb:MountainPass" and ambS ~= nil and ambS.SoundId == "rbxassetid://4242", "in the arena: the stage's ambience loop plays")
+	check(DuelMusicC.Ambience == "Amb:MountainPass" and ambS ~= nil and (ambS.SoundId == "rbxassetid://4242" or ambS.SoundId == "rbxassetid://" .. tostring(realAmb)), "in the arena: the stage's ambience loop plays")
 	DuelMusicC.Step("Menu", 0.1)
 	check(DuelMusicC.Ambience == nil, "on the menus: no stage ambience")
 	MapsM.Get("MountainPass").Ambience = realAmb

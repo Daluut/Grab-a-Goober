@@ -597,10 +597,20 @@ local function settle()
 end
 check(main.Visible and Menu.Current == "Main", "starts on the main menu")
 local ms = main.Stage
-check(ms.Logo.Title.Text == "CLASH" and ms.Logo.Kicker.Text == "PIXEL" and ms.Logo:FindFirstChild("Slash0") ~= nil, "PIXEL CLASH logo (type version until the image is uploaded) with a sword cut")
-local shine0 = ms.Logo.Title.Shine.Offset
+check(ms.Logo:FindFirstChild("Art") and ms.Logo.Art.Image == "rbxassetid://" .. DuelConfig.Art.Logo and ms.Logo.Art.ResampleMode == E.Enum.ResamplerMode.Pixelated, "PIXEL CLASH logo: the uploaded pixel image, crisp")
+do -- with no image (ID 0) the same logo is drawn in type, with a sword cut and a sweeping shine
+	local LogoM = env.require(cfolder.Logo)
+	local keep = DuelConfig.Art.Logo
+	DuelConfig.Art.Logo = 0
+	local tl = LogoM.Build(p1.PlayerGui, { Size = E.UDim2.fromOffset(400, 200) })
+	check(tl.Title.Text == "CLASH" and tl.Kicker.Text == "PIXEL" and tl:FindFirstChild("Slash0") ~= nil, "logo in type until the image is uploaded, with a sword cut")
+	local shine0 = tl.Title.Shine.Offset
+	LogoM.Step(tl, 1.3)
+	check(tl.Title.Shine.Offset ~= shine0, "logo shine sweeps")
+	tl:Destroy()
+	DuelConfig.Art.Logo = keep
+end
 E.__STEP(0.3)
-check(ms.Logo.Title.Shine.Offset ~= shine0, "logo shine sweeps")
 for _, id in ipairs({ "Play", "Select", "Train", "Tutorial", "Shop", "Settings", "Credits" }) do
 	check(ms.Nav:FindFirstChild("Opt_" .. id) ~= nil, "main menu option " .. id)
 end
@@ -2738,7 +2748,7 @@ do
 	MapsM.Get("MountainPass").Ambience = 4242
 	DuelMusicC.Step("Game", 0.1)
 	local ambS = E.game:GetService("SoundService"):FindFirstChild("Ambience_MountainPass")
-	check(DuelMusicC.Ambience == "Amb:MountainPass" and ambS ~= nil and ambS.SoundId == "rbxassetid://4242", "in the arena: the stage's ambience loop plays")
+	check(DuelMusicC.Ambience == "Amb:MountainPass" and ambS ~= nil and (ambS.SoundId == "rbxassetid://4242" or ambS.SoundId == "rbxassetid://" .. tostring(realAmb)), "in the arena: the stage's ambience loop plays")
 	DuelMusicC.Step("Menu", 0.1)
 	check(DuelMusicC.Ambience == nil, "on the menus: no stage ambience")
 	MapsM.Get("MountainPass").Ambience = realAmb

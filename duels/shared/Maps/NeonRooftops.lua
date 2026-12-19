@@ -28,7 +28,7 @@ return {
 	},
 	Preview = { Thumb = 75930946641249 },
 	Music = 90465598985187,
-	Ambience = 0,
+	Ambience = 128784774243365, -- amb_NeonRooftops.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 12, Platforms = { { X = -9, Y = 5, W = 5 }, { X = 0, Y = 5, W = 5 }, { X = 9, Y = 5, W = 5 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)

@@ -28,7 +28,7 @@ return {
 	},
 	Preview = { Thumb = 72834918869320 },
 	Music = 73572192808928,
-	Ambience = 0,
+	Ambience = 102639741977655, -- amb_SunwingKeep.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 14, Platforms = { { X = -8, Y = 6, W = 6 }, { X = 8, Y = 6, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)

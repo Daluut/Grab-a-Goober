@@ -28,7 +28,7 @@ return {
 	},
 	Preview = { Thumb = 92318553072698 },
 	Music = 135677487604263,
-	Ambience = 0,
+	Ambience = 96318573653839, -- amb_OldWood.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 14, Platforms = { { X = -7, Y = 4.5, W = 6 }, { X = 7, Y = 4.5, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)

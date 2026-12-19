@@ -1,23 +1,14 @@
 # Next upload batch (Anime Duels): 35 files
 
-**Status (Dec 19, later): 6 fighter sheets to re-upload** (background pockets removed, TINK no longer slides):
-`assets/duels/v2/fighter_01_1.png`, `fighter_04_1.png`, `fighter_07_1.png`, `fighter_10_1.png`, `fighter_11_1.png`, `fighter_14_1.png`.
-Upload each and replace its ID in `DuelConfig.Art.V2` ([1], [4], [7], [10], [11], [14]). The old IDs keep working until then (same frame layout).
+**Status (Dec 19, evening): 10 images left to upload.** Set: the 6 fighter sheets, the logo, all 9 ambience loops,
+Crimson Battlefield art and music.
 
-Also: **the PIXEL CLASH logo**, `assets/duels/ui/logo_pixelclash.png` -> `DuelConfig.Art.Logo = <id>` (until then the menus draw it in type).
-And rename the experience to **PIXEL CLASH** in Creator Hub (Experience > Configure > Basic info) - the place name is not in the code.
-
-**Arenas (Dec 19, phase 4): re-upload all 10 stage atlases** (each now carries a foreground strip; the old IDs keep
-working, they just show no foreground). Replace `Art.Atlas` in each `duels/shared/Maps/<Stage>.lua`:
-`assets/duels/arena.png` (LanternShrine) and `assets/duels/maps/<Stage>.png` for MountainPass, NeonRooftops, OldWood,
-TempleGate, GreatForge, Undershrine, SunwingKeep, PracticeHall.
-**Crimson Battlefield**: art (71469578112151) and music (133545357700305) are set. Still to upload:
-`assets/duels/maps/CrimsonBattlefield_thumb.png` -> `Preview.Thumb` in `duels/shared/Maps/CrimsonBattlefield.lua`
-(until then the stage select draws it from its art). If the image you uploaded was the thumbnail and not the stage
-art, swap the two ids.
-**Stage ambience (9 audio)**: `assets/duels/audio/ambience/amb_<Stage>.ogg` -> the `Ambience = 0` line in each
-`duels/shared/Maps/<Stage>.lua` (LanternShrine, MountainPass, NeonRooftops, OldWood, TempleGate, GreatForge,
-Undershrine, SunwingKeep, CrimsonBattlefield). 0 = no ambience, nothing breaks.
+1. **Crimson thumbnail**: `assets/duels/maps/CrimsonBattlefield_thumb.png` -> `Preview.Thumb` in `duels/shared/Maps/CrimsonBattlefield.lua`.
+2. **9 stage images again** (each now has a foreground strip; the old IDs keep working without it). Replace `Art.Atlas`
+   in each `duels/shared/Maps/<Stage>.lua`: `assets/duels/arena.png` (LanternShrine) and `assets/duels/maps/<Stage>.png`
+   for MountainPass, NeonRooftops, OldWood, TempleGate, GreatForge, Undershrine, SunwingKeep, PracticeHall.
+   Do NOT upload the `_preview.png` files (pictures for checking only).
+3. Rename the experience to **PIXEL CLASH** in Creator Hub (Experience > Configure > Basic info).
 
 Earlier status: nothing to upload. KAZE's side-on idle (`fighter_01_1.png`) is uploaded and set (91526687043350).
 

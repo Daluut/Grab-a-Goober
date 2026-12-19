@@ -28,7 +28,7 @@ return {
 	},
 	Preview = { Thumb = 0 }, -- YOU NEED TO UPLOAD assets/duels/maps/CrimsonBattlefield_thumb.png (0 = drawn from the stage)
 	Music = 133545357700305, -- assets/duels/audio/music/stage_CrimsonBattlefield.ogg
-	Ambience = 0,
+	Ambience = 104682167436312, -- amb_CrimsonBattlefield.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 13, Platforms = { { X = -6, Y = 4.5, W = 6 }, { X = 6, Y = 4.5, W = 6 }, { X = 0, Y = 9, W = 5 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)

@@ -28,7 +28,7 @@ return {
 	},
 	Preview = { Thumb = 106090158134320 },
 	Music = 86806746392993,
-	Ambience = 0,
+	Ambience = 100687324949280, -- amb_GreatForge.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 16, Platforms = {} }, -- platforms { X, Y, W } (Duels.Knockout)
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
