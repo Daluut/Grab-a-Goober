@@ -86,8 +86,9 @@ end
 local function applyV2(rec, set, now)
 	local anim = rec.Anim
 	local t = math.max(now - rec.T0, 0)
-	-- a held pose (PlayHold, or a victory) rocks through its last frames instead of freezing
-	local img, off, size, def = SpriteSet.Pose(set, anim, t, false, rec.HoldFor ~= nil or anim == "victory")
+	-- a held pose (PlayHold, or a victory) rocks through its last frames instead of freezing, unless the
+	-- picture asks to hold still (rec.NoSettle: the CHARACTERS showcase holds the pose, then idles)
+	local img, off, size, def = SpriteSet.Pose(set, anim, t, false, not rec.NoSettle and (rec.HoldFor ~= nil or anim == "victory"))
 	if not def.Loop and t >= SpriteSet.Length(def) + (rec.HoldFor or 0) and rec.Queue and #rec.Queue > 0 then
 		rec.Anim, rec.T0, rec.HoldFor = table.remove(rec.Queue, 1), now, nil
 		return applyV2(rec, set, now)
@@ -190,7 +191,7 @@ local function apply(rec, now)
 	end
 	local n = #def.Frames
 	local i = def.Loop and (k % n + 1) or math.min(k + 1, n)
-	if not def.Loop and k >= n and (rec.HoldFor ~= nil or rec.Anim == "victory") then
+	if not def.Loop and k >= n and not rec.NoSettle and (rec.HoldFor ~= nil or rec.Anim == "victory") then
 		i = SpriteSet.Settle(n, math.max(now - rec.T0, 0) - n / def.Fps)
 	end
 	local f = def.Frames[i]

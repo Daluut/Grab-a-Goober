@@ -919,7 +919,7 @@ do -- SIZING: the grid takes the left column at every screen shape, with the mas
 		local g, m = ss.Grid, ss.Mastery
 		local gw = g.Size.X.Scale
 		local below = g.Position.Y.Scale + g.Size.Y.Scale
-		okAll = okAll and gw >= 0.25 and math.abs(m.Position.Y.Scale - (below + 0.09)) < 1e-3 and m.Position.Y.Scale + m.Size.Y.Scale <= 0.91
+		okAll = okAll and gw >= 0.25 and math.abs(m.Position.Y.Scale - (below + 0.085)) < 1e-3 and m.Position.Y.Scale + m.Size.Y.Scale <= 0.91
 			and ss.Showcase.Position.X.Scale > g.Position.X.Scale + gw and ss.Showcase.Position.X.Scale + ss.Showcase.Size.X.Scale < ss.Info.Position.X.Scale + 0.4
 	end
 	E.__VIEWPORT(1024, 768)
@@ -946,9 +946,16 @@ check(sel.Cursor == Menu.Chosen and ss.Info.NameClip.FighterName.Text == DuelCon
 sel:OnKey(E.Enum.KeyCode.Right)
 E.__STEP(0.05)
 check(sel.Cursor == 2 and ss.Grid.Tile2.P1.Visible and not ss.Grid.Tile1.P1.Visible, "right moves the P1 marker")
-check(ss.Showcase.Ghost.Visible, "old fighter slides out as the new one enters")
+check(ss.Showcase:FindFirstChild("Ghost") == nil and ss.Showcase:FindFirstChild("Wipe1") == nil and ss.Showcase:FindFirstChild("Spark") == nil, "switching fighters: the new one slides in alone (no ghost of the old one, no bars flashing across)")
 E.__STEP(0.4)
-check(not ss.Showcase.Ghost.Visible and ss.Showcase.Fighter.ImageTransparency == 0, "transition finishes quickly")
+check(ss.Showcase.Fighter.ImageTransparency == 0, "transition finishes quickly")
+do -- the showcase fighter fits the showcase with room above the head, and the grid is big
+	local f, box = ss.Showcase.Fighter, ss.Showcase
+	check(f.AbsoluteSize.Y <= box.AbsoluteSize.Y * 0.73 + 1 and f.AbsolutePosition.Y >= box.AbsolutePosition.Y + box.AbsoluteSize.Y * 0.15, "the showcase fighter is not oversized: room above the head (" .. f.AbsoluteSize.Y .. " of " .. box.AbsoluteSize.Y .. ")")
+	check(ss.Grid.AbsoluteSize.X >= ss.AbsoluteSize.X * 0.42, "the roster grid takes a big share of the left side (" .. math.floor(ss.Grid.AbsoluteSize.X) .. " of " .. math.floor(ss.AbsoluteSize.X) .. ")")
+	local sel1 = sel.Fighter
+	check(sel1.NoSettle == true, "the showcase holds its winning pose, then idles (no rocking loop)")
+end
 check(ss.Info.NameClip.FighterName.Text == DuelConfig.Roster[2].Name and ss.Info.FighterStyle.Text == DuelConfig.Roster[2].Style, "info panel follows the cursor")
 check(ss.Info.NameClip.Size.X.Scale > 0.8, "name wipes into view")
 check(ss.Showcase.BigName.Text == DuelConfig.Roster[2].Name and ss.Band.BackgroundColor3 == DuelConfig.Roster[2].Accent, "stage takes the fighter's name and colour")
@@ -984,7 +991,7 @@ do
 	E.__STEP(0.03)
 	local infoX = ss.Info.Position.X.Scale
 	E.__STEP(1.2)
-	check(infoX > 0.75 and math.abs(ss.Info.Position.X.Scale - 0.7) < 1e-3 and math.abs(ss.Random.Position.X.Scale - 0.035) < 1e-3, "entrance: the info panel and the left column slide in and settle")
+	check(infoX > 0.75 and math.abs(ss.Info.Position.X.Scale - 0.715) < 1e-3 and math.abs(ss.Random.Position.X.Scale - 0.035) < 1e-3, "entrance: the info panel and the left column slide in and settle")
 end
 sel:OnKey(E.Enum.KeyCode.Down)
 E.__STEP(0.05)

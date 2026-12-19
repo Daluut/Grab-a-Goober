@@ -11316,10 +11316,10 @@ return CameraRig
 	           empty slots show a lock until their fighter is drawn. The cursor tile brightens, its border
 	           pulses and a P1 marker sits on it.
 	  behind   the arena, dimmed, with a slanted slash band in the highlighted fighter's colour
-	  centre   the highlighted fighter, full body and large, on a spotlit stage: their name huge behind them,
-	           drifting speed lines, a glowing floor and corner brackets, all in their colour, plus a rising
-	           aura. Switching fighters: the old one slides out and fades, the new one slides in, wipe bars
-	           cross and pixel sparks burst.
+	  centre   the highlighted fighter, full body with room above the head, on a spotlit stage: their name huge
+	           behind them, drifting speed lines, a glowing floor, all in their colour, plus a rising aura. They
+	           play their winning pose once, hold it a moment, then idle. Switching fighters: the new one slides
+	           in on its own.
 	  right    name (revealed by a wipe), title, fighting style, a line about them, and their real moves
 	           (damage, block, dodge numbers from DuelConfig.Combat).
 	Keys: arrows / WASD / d-pad move, Enter / Z / A confirm, Esc / Backspace / B back. Mouse: hover previews,
@@ -11343,7 +11343,7 @@ local C = Kit.C
 function CharacterSelect.Build(router, stage)
 	local Roster = DuelConfig.Roster
 	local slots = DuelConfig.RosterSlots
-	local POSE_HOLD = 3 -- seconds a fighter holds the last frame of their winning pose before going idle
+	local POSE_HOLD = 1.2 -- seconds a fighter holds the last frame of their winning pose before going idle
 	local COLS = DuelConfig.RosterCols
 	local ROWS = math.ceil(slots / COLS)
 	local self = { Cursor = 1, Tiles = {}, Locked = false, Intent = "choose" }
@@ -11396,19 +11396,11 @@ function CharacterSelect.Build(router, stage)
 		Kit.make("Frame", { Name = "Shadow" .. r, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.905 + r * 0.01), Size = UDim2.fromScale(w, 0.012), ZIndex = 2 }, show)
 	end
 	self.Corners = {}
-	-- (the room it may fill is wider than the showcase: a frame's empty margins may spill past its edges,
-	-- so the fighter is sized by height and comes out as big as the screen allows)
-	self.Fighter = FighterArt.Sprite(show, 1, { Name = "Fighter", Position = UDim2.fromScale(0.5, 0.92), Size = UDim2.fromScale(2, 0.9), ZIndex = 3 }, nil, false)
-	self.Ghost = FighterArt.Sprite(show, 1, { Name = "Ghost", Position = UDim2.fromScale(0.5, 0.92), Size = UDim2.fromScale(2, 0.9), ZIndex = 3, Visible = false }, nil, false)
+	-- the fighter stands in the spotlight with room above the head: the whole frame (weapons too) fits the
+	-- showcase's width (a little of the frame's empty margin may spill), about two thirds of its height at most
+	self.Fighter = FighterArt.Sprite(show, 1, { Name = "Fighter", Position = UDim2.fromScale(0.5, 0.92), Size = UDim2.fromScale(1.1, 0.72), ZIndex = 3 }, nil, false)
+	self.Fighter.NoSettle = true -- the winning pose plays once, holds, then the fighter idles (no rocking loop)
 	self.LockBig = Kit.icon(show, "Lock", C.Dim, { Name = "LockBig", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.36, 0.36), Visible = false, ZIndex = 3 })
-	self.Wipes = {}
-	for i = 1, 3 do
-		table.insert(self.Wipes, Kit.make("Frame", { Name = "Wipe" .. i, BackgroundColor3 = C.Paper, Visible = false, ZIndex = 6, Position = UDim2.fromScale(0, 0.2 + i * 0.18), Size = UDim2.fromScale(0.3, 0.025) }, show))
-	end
-	self.Sparks = {}
-	for i = 1, 12 do
-		table.insert(self.Sparks, Kit.make("Frame", { Name = "Spark", BackgroundColor3 = C.Gold, Visible = false, ZIndex = 6, Size = UDim2.fromScale(0.025, 0.016) }, show))
-	end
 	self.Ready = Kit.text(show, { Name = "Ready", Text = "READY!", TextColor3 = C.Gold, Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.12), Size = UDim2.fromScale(0.9, 0.1), ZIndex = 7 })
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 4 }, self.Ready)
 
@@ -11564,22 +11556,6 @@ function CharacterSelect.Build(router, stage)
 	end)
 
 	-- BEHAVIOUR -------------------------------------------------------------------------------------------
-	local function burst()
-		for i, s in ipairs(self.Sparks) do
-			local ang = (i / #self.Sparks) * math.pi * 2
-			s.Visible = true
-			Kit.anim(0.35, function(t)
-				local r = 0.05 + 0.3 * t
-				local x = math.floor((0.5 + math.cos(ang) * r * 0.9) * 80) / 80
-				local y = math.floor((0.5 + math.sin(ang) * r * 0.6) * 80) / 80
-				s.Position = UDim2.fromScale(x, y)
-				s.BackgroundTransparency = t
-			end, function()
-				s.Visible = false
-			end)
-		end
-	end
-
 	function self:Show(n, instant)
 		local r = Roster[n]
 		local accent = r and r.Accent or C.Dim
@@ -11626,18 +11602,7 @@ function CharacterSelect.Build(router, stage)
 			row.Icon = Kit.icon(row.Row, ICONS[row.Kind] or "Star", i == 3 and C.Gold or C.Cyan, { Name = "Icon", Position = pos, Size = size })
 		end
 		self.PreviewAt, self.PreviewSlot = os.clock(), 0
-		-- the old fighter slides out as a ghost, the new one slides in
-		local had = self.Fighter.Label.Visible
-		if had and not instant then
-			FighterArt.Set(self.Ghost, self.Fighter.Fighter)
-			self.Ghost.Label.Visible = true
-			Kit.anim(0.14, function(t)
-				FighterArt.MoveTo(self.Ghost, UDim2.fromScale(0.5 - 0.25 * t, 0.92))
-				self.Ghost.Label.ImageTransparency = t
-			end, function()
-				self.Ghost.Label.Visible = false
-			end)
-		end
+		-- the new fighter slides in (alone: the old one is gone at once, nothing flashes across)
 		self.LockBig.Visible = r == nil
 		self.Fighter.Label.Visible = r ~= nil
 		if r then
@@ -11657,18 +11622,6 @@ function CharacterSelect.Build(router, stage)
 			end
 		end
 		if not instant then
-			for i, w in ipairs(self.Wipes) do
-				w.Visible = true
-				w.BackgroundColor3 = i == 2 and accent or C.Paper
-				Kit.anim(0.18 + i * 0.03, function(t)
-					w.Position = UDim2.fromScale(-0.3 + 1.4 * t, 0.2 + i * 0.18)
-				end, function()
-					w.Visible = false
-				end)
-			end
-			if r then
-				burst()
-			end
 			Kit.anim(0.2, function(t) -- name wipes in, panel lines nudge
 				self.NameClip.Size = UDim2.fromScale(0.86 * t, 0.09)
 				self.TitleText.Position = UDim2.fromScale(0.07 + 0.04 * (1 - t), 0.155)
@@ -11908,25 +11861,23 @@ function CharacterSelect.Build(router, stage)
 		t = math.clamp(t, 0, 1)
 		return 1 - (1 - t) ^ 3
 	end
-	-- LAYOUT for the screen it is on: the roster grid takes as much of the left side as it can (wide screens
-	-- give it more width, the showcase less), the showcase fighter gets the full height, and the random
-	-- button and mastery panel sit right under the grid; reworked whenever the screen size changes
+	-- LAYOUT for the screen it is on: the roster grid takes the left side (big tiles: easy to read and to tap
+	-- on a phone), the showcase fighter sits between it and the info panel, and the random button and mastery
+	-- panel sit right under the grid. Measured on the 16:9 menu stage (not the whole window: on a wide window
+	-- the stage is narrower than the screen), reworked whenever its size changes.
 	function self:Layout()
-		local cam = workspace.CurrentCamera
-		local vp = cam and cam.ViewportSize
-		if not vp or vp.X <= 0 or vp.Y <= 0 then
+		local st = stage.AbsoluteSize
+		if st.X <= 0 or st.Y <= 0 then
 			return
 		end
-		if self.LaidFor == vp then
+		if self.LaidFor == st then
 			return
 		end
-		self.LaidFor = vp
-		local a = vp.X / vp.Y
-		local wide = a > 1.95
-		local narrow = a < 1.6 -- tablets and old 4:3 screens
-		local gridW = wide and 0.39 or (narrow and 0.4 or 0.35)
+		self.LaidFor = st
+		local vp = st
+		local gridW = 0.43
 		local top = 0.11
-		local hMax = 0.9 - 0.19 - 0.09 - top -- room left for the random button and the mastery panel
+		local hMax = 0.9 - 0.17 - 0.09 - top -- room left for the random button and the mastery panel
 		local aspect = COLS / (ROWS * TILE_TALL)
 		local W, H = gridW * vp.X, hMax * vp.Y
 		if W / H > aspect then
@@ -11938,13 +11889,13 @@ function CharacterSelect.Build(router, stage)
 		self.Grid.Size = UDim2.fromScale(W / vp.X, H / vp.Y)
 		local below = top + H / vp.Y
 		local colW = math.max(W / vp.X, 0.3)
-		local L = { RandY = below + 0.015, MastY = below + 0.09, InfoX = narrow and 0.69 or 0.7, InfoY = 0.11 }
+		local L = { RandY = below + 0.015, MastY = below + 0.085, InfoX = 0.715, InfoY = 0.11 }
 		self.L = L
 		self.RandomBtn.Size = UDim2.fromScale(colW - 0.01, 0.058)
 		self.RandomBtn.Position = UDim2.fromScale(0.035, L.RandY)
-		self.MasteryBox.Size = UDim2.fromScale(colW - 0.01, 0.19)
+		self.MasteryBox.Size = UDim2.fromScale(colW - 0.01, 0.17)
 		self.MasteryBox.Position = UDim2.fromScale(0.035, L.MastY)
-		self.Info.Size = UDim2.fromScale(narrow and 0.29 or 0.27, 0.78)
+		self.Info.Size = UDim2.fromScale(0.26, 0.78)
 		self.Info.Position = UDim2.fromScale(L.InfoX, L.InfoY)
 		-- the showcase: between the left column and the info panel, nearly the full height
 		local left = 0.03 + colW + 0.02
@@ -13200,8 +13151,9 @@ end
 local function applyV2(rec, set, now)
 	local anim = rec.Anim
 	local t = math.max(now - rec.T0, 0)
-	-- a held pose (PlayHold, or a victory) rocks through its last frames instead of freezing
-	local img, off, size, def = SpriteSet.Pose(set, anim, t, false, rec.HoldFor ~= nil or anim == "victory")
+	-- a held pose (PlayHold, or a victory) rocks through its last frames instead of freezing, unless the
+	-- picture asks to hold still (rec.NoSettle: the CHARACTERS showcase holds the pose, then idles)
+	local img, off, size, def = SpriteSet.Pose(set, anim, t, false, not rec.NoSettle and (rec.HoldFor ~= nil or anim == "victory"))
 	if not def.Loop and t >= SpriteSet.Length(def) + (rec.HoldFor or 0) and rec.Queue and #rec.Queue > 0 then
 		rec.Anim, rec.T0, rec.HoldFor = table.remove(rec.Queue, 1), now, nil
 		return applyV2(rec, set, now)
@@ -13304,7 +13256,7 @@ local function apply(rec, now)
 	end
 	local n = #def.Frames
 	local i = def.Loop and (k % n + 1) or math.min(k + 1, n)
-	if not def.Loop and k >= n and (rec.HoldFor ~= nil or rec.Anim == "victory") then
+	if not def.Loop and k >= n and not rec.NoSettle and (rec.HoldFor ~= nil or rec.Anim == "victory") then
 		i = SpriteSet.Settle(n, math.max(now - rec.T0, 0) - n / def.Fps)
 	end
 	local f = def.Frames[i]
@@ -23562,7 +23514,7 @@ do -- SIZING: the grid takes the left column at every screen shape, with the mas
 		local g, m = ss.Grid, ss.Mastery
 		local gw = g.Size.X.Scale
 		local below = g.Position.Y.Scale + g.Size.Y.Scale
-		okAll = okAll and gw >= 0.25 and math.abs(m.Position.Y.Scale - (below + 0.09)) < 1e-3 and m.Position.Y.Scale + m.Size.Y.Scale <= 0.91
+		okAll = okAll and gw >= 0.25 and math.abs(m.Position.Y.Scale - (below + 0.085)) < 1e-3 and m.Position.Y.Scale + m.Size.Y.Scale <= 0.91
 			and ss.Showcase.Position.X.Scale > g.Position.X.Scale + gw and ss.Showcase.Position.X.Scale + ss.Showcase.Size.X.Scale < ss.Info.Position.X.Scale + 0.4
 	end
 	E.__VIEWPORT(1024, 768)
@@ -23589,9 +23541,16 @@ check(sel.Cursor == Menu.Chosen and ss.Info.NameClip.FighterName.Text == DuelCon
 sel:OnKey(E.Enum.KeyCode.Right)
 E.__STEP(0.05)
 check(sel.Cursor == 2 and ss.Grid.Tile2.P1.Visible and not ss.Grid.Tile1.P1.Visible, "right moves the P1 marker")
-check(ss.Showcase.Ghost.Visible, "old fighter slides out as the new one enters")
+check(ss.Showcase:FindFirstChild("Ghost") == nil and ss.Showcase:FindFirstChild("Wipe1") == nil and ss.Showcase:FindFirstChild("Spark") == nil, "switching fighters: the new one slides in alone (no ghost of the old one, no bars flashing across)")
 E.__STEP(0.4)
-check(not ss.Showcase.Ghost.Visible and ss.Showcase.Fighter.ImageTransparency == 0, "transition finishes quickly")
+check(ss.Showcase.Fighter.ImageTransparency == 0, "transition finishes quickly")
+do -- the showcase fighter fits the showcase with room above the head, and the grid is big
+	local f, box = ss.Showcase.Fighter, ss.Showcase
+	check(f.AbsoluteSize.Y <= box.AbsoluteSize.Y * 0.73 + 1 and f.AbsolutePosition.Y >= box.AbsolutePosition.Y + box.AbsoluteSize.Y * 0.15, "the showcase fighter is not oversized: room above the head (" .. f.AbsoluteSize.Y .. " of " .. box.AbsoluteSize.Y .. ")")
+	check(ss.Grid.AbsoluteSize.X >= ss.AbsoluteSize.X * 0.42, "the roster grid takes a big share of the left side (" .. math.floor(ss.Grid.AbsoluteSize.X) .. " of " .. math.floor(ss.AbsoluteSize.X) .. ")")
+	local sel1 = sel.Fighter
+	check(sel1.NoSettle == true, "the showcase holds its winning pose, then idles (no rocking loop)")
+end
 check(ss.Info.NameClip.FighterName.Text == DuelConfig.Roster[2].Name and ss.Info.FighterStyle.Text == DuelConfig.Roster[2].Style, "info panel follows the cursor")
 check(ss.Info.NameClip.Size.X.Scale > 0.8, "name wipes into view")
 check(ss.Showcase.BigName.Text == DuelConfig.Roster[2].Name and ss.Band.BackgroundColor3 == DuelConfig.Roster[2].Accent, "stage takes the fighter's name and colour")
@@ -23627,7 +23586,7 @@ do
 	E.__STEP(0.03)
 	local infoX = ss.Info.Position.X.Scale
 	E.__STEP(1.2)
-	check(infoX > 0.75 and math.abs(ss.Info.Position.X.Scale - 0.7) < 1e-3 and math.abs(ss.Random.Position.X.Scale - 0.035) < 1e-3, "entrance: the info panel and the left column slide in and settle")
+	check(infoX > 0.75 and math.abs(ss.Info.Position.X.Scale - 0.715) < 1e-3 and math.abs(ss.Random.Position.X.Scale - 0.035) < 1e-3, "entrance: the info panel and the left column slide in and settle")
 end
 sel:OnKey(E.Enum.KeyCode.Down)
 E.__STEP(0.05)
