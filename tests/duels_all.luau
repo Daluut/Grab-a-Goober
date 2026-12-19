@@ -1576,12 +1576,12 @@ DuelConfig.Art = {
 	},
 	UseV2 = true,
 	-- the PIXEL CLASH logo (assets/duels/ui/logo_pixelclash.png from tools/pixel_logo.py): 0 = not uploaded
-	-- yet, the menus then draw the same logo in type. (The image uploaded as 80183543789430 had the red slash
-	-- across the letters; the redrawn one puts a brush stroke behind them: upload it and put its new ID here.)
-	Logo = 0,
+	-- yet, the menus then draw the same logo in type. (This is the redrawn one with the brush stroke behind
+	-- the letters; the old 80183543789430 had the slash across them.)
+	Logo = 102770004174676,
 	-- the logo's white silhouette (assets/duels/ui/logo_pixelclash_shine.png): the gold shine that sweeps across
 	-- the image every few seconds. 0 = no shine on the image (the type logo has its own)
-	LogoShine = 0,
+	LogoShine = 94538806789034,
 }
 
 -- The fight geometry every stage shares (the server's walls, floor and spawns). What each stage LOOKS like -
