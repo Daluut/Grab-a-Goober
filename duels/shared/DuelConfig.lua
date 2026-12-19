@@ -15,11 +15,9 @@ DuelConfig.Pixel = 0.1 -- studs per art pixel
 DuelConfig.Art = {
 	Sheets = { 71388623147513, 99874923029970, 110733894807326, 77253482565973, 129154766847453, 99398881039121, 115289900958454, 71502925289904, 72808438310659 },
 	Showcase = 74786327962889,
-	-- HUD faces per damage state (assets/duels/portraits.png from tools/duel_portraits.py): Id 0 = not
-	-- uploaded yet, the HUD then shows the showcase bust with drawn-on marks instead
-	-- the HUD's damage-state faces (tools/duel_portraits.py -> assets/duels/portraits.png). Stale: fighters
-	-- newer than the uploaded sheet; they show their own fighter art in the HUD until the new sheet's ID is in.
-	Portraits = { Id = 107317126991191, Cell = 64, PerRow = 2, Stale = { [1] = true, [9] = true } },
+	-- the HUD's damage-state faces (tools/duel_portraits.py -> assets/duels/portraits.png). Id 0 = not
+	-- uploaded. Stale = { [n] = true }: fighters newer than the uploaded sheet show their own art until it is.
+	Portraits = { Id = 126868111938464, Cell = 64, PerRow = 2 },
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
 	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded
 	-- (not 0); until then the old sheets above are used. UseV2 = false turns the new art off everywhere.
@@ -28,7 +26,7 @@ DuelConfig.Art = {
 	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red; KAZE himself left the roster in C55).
 	V2 = {
 		-- slot 1 is KODI (C58), uploaded.
-		[1] = { Sheets = { 72405493004865 } }, -- fighter_01_1.png
+		[1] = { Sheets = { 83367951388625 } }, -- fighter_01_1.png
 		[2] = { Sheets = { 105449250556869 } }, -- fighter_02_1.png
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
 		[4] = { Sheets = { 124042136783064 } }, -- fighter_04_1.png
@@ -37,7 +35,7 @@ DuelConfig.Art = {
 		[7] = { Sheets = { 107212846302209 } }, -- fighter_07_1.png
 		[8] = { Sheets = { 85091594022058 } }, -- fighter_08_1.png
 		-- slot 9 is RIME (C58), uploaded (HAYATE's upload is kept in Reserve).
-		[9] = { Sheets = { 114567829432516 } }, -- fighter_09_1.png
+		[9] = { Sheets = { 131828566556991 } }, -- fighter_09_1.png
 		[10] = { Sheets = { 116575304696422 } }, -- fighter_10_1.png
 		[11] = { Sheets = { 116809687355873 } }, -- fighter_11_1.png
 		[12] = { Sheets = { 115538975421698 } }, -- fighter_12_1.png
