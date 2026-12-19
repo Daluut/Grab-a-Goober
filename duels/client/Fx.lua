@@ -9,7 +9,8 @@
 	                     a strip across the top shows their eyes, the ultimate's name slams in on the other side,
 	                     and their own pattern fills the screen
 	                     (DuelConfig Kit.UltFx: Gust, Bolt, Palm, Leaf, Cleave, Scroll, Lantern, Glitch, Pierce,
-	                     Bell, Gear, Dawn, Ink, Quake, Iai, Shadow, Cards); UltHitAt (the flurry connected)
+	                     Bell, Gear, Dawn, Ink, Quake, Iai, Shadow, Cards), each drawn as the fighter's own pixel
+	                     emblem (UltMotifs, tools/ult_motifs.py) moving its own way; UltHitAt (the flurry connected)
 	                     brings the white impact flash and the big shake, then it all fades back to the fight
 	  landing / dashing  little dust puffs at the feet
 	  workspace.DuelShots   each projectile gets a glowing pixel orb and a trail in its owner's colour
@@ -30,6 +31,7 @@ local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local PixelFx = require(script.Parent:WaitForChild("PixelFx"))
+local UltMotifs = require(script.Parent:WaitForChild("UltMotifs"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 
 local Fx = {}
@@ -297,7 +299,62 @@ local PATTERNS = {
 		f.BackgroundTransparency = 0
 	end },
 }
-Fx.Patterns = PATTERNS
+Fx.Patterns = PATTERNS -- (the older bar patterns: kept for a kind with no motif)
+
+-- the ULTIMATE MOTIFS: each fighter's cut-in fills with their own pixel-drawn emblem (UltMotifs: a wind curl, a
+-- bolt, a palm, a leaf, an axe, a scroll, a lantern...) moving in a way that suits it. Each motion gives a piece's
+-- centre (screen fractions), a size multiplier and whether it shows, from its index i, its share k (0..1), the
+-- stepped time t and the fighter's facing dir.
+local function stream(speed)
+	return function(i, k, t, dir)
+		local x = ((k * 7.3 + t * (speed + k * 0.5)) % 1.3) - 0.15
+		return dir > 0 and x or 1 - x, 0.12 + (k * 13.7) % 0.76, 1, true
+	end
+end
+local MOTION = {
+	stream = stream(0.8),
+	fast = stream(2.2),
+	strike = function(i, k, t) -- flash on and off in place, a new spot every few frames
+		local s = math.floor(t * 6 + i * 1.7)
+		return 0.08 + ((s * 0.618 + k) % 1) * 0.84, 0.18 + ((s * 0.377 + k * 3.1) % 1) * 0.64, 1.2, (math.floor(t * 12) + i) % 3 ~= 0
+	end,
+	burst = function(i, k, t) -- out from the middle, growing
+		local g = (t * 1.1 + k) % 1
+		local a = i * 2.39996
+		return 0.5 + math.cos(a) * g * 0.55, 0.5 + math.sin(a) * g * 0.5, 0.6 + g * 0.9, true
+	end,
+	orbit = function(i, k, t)
+		local a = k * math.pi * 2 + t * 1.6
+		local r = 0.16 + ((k * 3.1) % 1) * 0.26
+		return 0.5 + math.cos(a) * r * 0.62, 0.5 + math.sin(a) * r, 1, true
+	end,
+	rise = function(i, k, t)
+		local y = 1.1 - ((k * 5.7 + t * (0.35 + (i % 4) * 0.08)) % 1.25)
+		return 0.06 + ((i * 0.618) % 1) * 0.88 + math.sin(t * 3 + i) * 0.01, y, 1, true
+	end,
+	jitter = function(i, k, t)
+		local s = math.floor(t * 10) + i * 7
+		return (math.sin(s * 3.7) + 1) / 2 * 0.9 + 0.05, (math.cos(s * 1.9) + 1) / 2 * 0.8 + 0.1, 0.7 + (s % 3) * 0.3, s % 5 ~= 0
+	end,
+	erupt = function(i, k, t) -- out of the ground in a wave across the screen
+		local g = math.clamp(t * 1.8 - k * 0.8, 0, 1)
+		return 0.05 + k * 0.9, 1.05 - g * (0.25 + (i % 3) * 0.12), 0.8 + (i % 2) * 0.4, g > 0
+	end,
+	close = function(i, k, t) -- from every edge towards the middle, like night closing in
+		local a = k * math.pi * 2
+		local r = 0.75 - math.clamp(t * 0.9, 0, 0.5) - ((k * 2.7) % 1) * 0.08
+		return 0.5 + math.cos(a) * r * 0.7, 0.5 + math.sin(a) * r, 1, true
+	end,
+}
+-- kind -> { motion, pieces, size (share of the screen height) }
+Fx.UltMotion = {
+	Gust = { "stream", 14, 0.1 }, Bolt = { "strike", 9, 0.16 }, Palm = { "burst", 12, 0.1 }, Leaf = { "orbit", 16, 0.07 },
+	Cleave = { "burst", 8, 0.14 }, Scroll = { "rise", 12, 0.09 }, Lantern = { "rise", 10, 0.11 }, Glitch = { "jitter", 14, 0.09 },
+	Pierce = { "fast", 10, 0.1 }, Bell = { "burst", 9, 0.12 }, Gear = { "orbit", 10, 0.11 }, Dawn = { "burst", 10, 0.12 },
+	Ink = { "jitter", 12, 0.1 }, Quake = { "erupt", 12, 0.12 }, Iai = { "fast", 5, 0.18 }, Shadow = { "close", 14, 0.09 },
+	Cards = { "stream", 16, 0.08 },
+}
+Fx.UltMotions = MOTION
 
 function Fx.Init(gui)
 	layer = Kit.make("Frame", { Name = "Fx", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 15 }, gui)
@@ -367,9 +424,15 @@ function Fx.Ultimate(model)
 		p:Destroy()
 	end
 	cut.Pieces = {}
-	local pat = PATTERNS[r.Kit.UltFx] or PATTERNS.Gust
-	for i = 1, pat[1] do
-		table.insert(cut.Pieces, piece(cut.Pattern))
+	local kind = r.Kit.UltFx
+	local mo = UltMotifs.Grids[kind] and Fx.UltMotion[kind]
+	local pat = not mo and (PATTERNS[kind] or PATTERNS.Gust) or nil
+	for i = 1, mo and mo[2] or pat[1] do
+		if mo then -- the fighter's own pixel emblem, in their two ult colours
+			table.insert(cut.Pieces, UltMotifs.Build(cut.Pattern, kind, r.Kit.UltColor, r.Kit.UltColor2, { ZIndex = 16, Size = UDim2.fromScale(mo[3], mo[3]) }))
+		else
+			table.insert(cut.Pieces, piece(cut.Pattern))
+		end
 	end
 	for _, p in ipairs(cut.Pieces) do
 		p.ZIndex = 16
@@ -427,7 +490,7 @@ function Fx.Ultimate(model)
 	cut.Name.Text = r.Kit.Ult
 	cut.Name.TextColor3 = r.Kit.UltColor2
 	cut.Who.Text = r.Name
-	cut.Active = { Model = model, T0 = os.clock(), Pat = pat, C1 = r.Kit.UltColor, C2 = r.Kit.UltColor2, Dir = model:GetAttribute("Face") or 1, Side = side, Impact = nil }
+	cut.Active = { Model = model, T0 = os.clock(), Pat = pat, Motif = mo, C1 = r.Kit.UltColor, C2 = r.Kit.UltColor2, Dir = model:GetAttribute("Face") or 1, Side = side, Impact = nil }
 	Fx.Shake(0.15, 0.6)
 end
 
@@ -530,6 +593,23 @@ local function stepCut(now)
 	cut.Band.Visible = band
 	if band then
 		Fx.LayoutCut(t, a.Side)
+	end
+	if a.Motif then
+		local move, size = MOTION[a.Motif[1]], a.Motif[3]
+		local st = math.floor(t * 12) / 12 -- stepped like hand-animated effects
+		for i, p in ipairs(cut.Pieces) do
+			local x, y, m, vis = move(i, (i - 1) / #cut.Pieces, st, a.Dir)
+			local sz = math.floor(size * m * GRID_Y + 0.5) / GRID_Y -- whole cells of the cut-in grid
+			p.Visible = vis
+			p.Position = UDim2.fromScale(math.floor(x * GRID + 0.5) / GRID, math.floor(y * GRID_Y + 0.5) / GRID_Y)
+			p.Size = UDim2.fromScale(sz, sz)
+			if out < 1 or a.Faded then
+				a.Faded = true
+				UltMotifs.Fade(p, 1 - out)
+			end
+		end
+		cut.Flash.BackgroundTransparency = math.min(1, cut.Flash.BackgroundTransparency + 0.06)
+		return
 	end
 	for i, p in ipairs(cut.Pieces) do
 		p.Visible = true

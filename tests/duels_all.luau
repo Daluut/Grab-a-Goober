@@ -13730,7 +13730,8 @@ return FighterView
 	                     a strip across the top shows their eyes, the ultimate's name slams in on the other side,
 	                     and their own pattern fills the screen
 	                     (DuelConfig Kit.UltFx: Gust, Bolt, Palm, Leaf, Cleave, Scroll, Lantern, Glitch, Pierce,
-	                     Bell, Gear, Dawn, Ink, Quake, Iai, Shadow, Cards); UltHitAt (the flurry connected)
+	                     Bell, Gear, Dawn, Ink, Quake, Iai, Shadow, Cards), each drawn as the fighter's own pixel
+	                     emblem (UltMotifs, tools/ult_motifs.py) moving its own way; UltHitAt (the flurry connected)
 	                     brings the white impact flash and the big shake, then it all fades back to the fight
 	  landing / dashing  little dust puffs at the feet
 	  workspace.DuelShots   each projectile gets a glowing pixel orb and a trail in its owner's colour
@@ -13751,6 +13752,7 @@ local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local PixelFx = require(script.Parent:WaitForChild("PixelFx"))
+local UltMotifs = require(script.Parent:WaitForChild("UltMotifs"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 
 local Fx = {}
@@ -14018,7 +14020,62 @@ local PATTERNS = {
 		f.BackgroundTransparency = 0
 	end },
 }
-Fx.Patterns = PATTERNS
+Fx.Patterns = PATTERNS -- (the older bar patterns: kept for a kind with no motif)
+
+-- the ULTIMATE MOTIFS: each fighter's cut-in fills with their own pixel-drawn emblem (UltMotifs: a wind curl, a
+-- bolt, a palm, a leaf, an axe, a scroll, a lantern...) moving in a way that suits it. Each motion gives a piece's
+-- centre (screen fractions), a size multiplier and whether it shows, from its index i, its share k (0..1), the
+-- stepped time t and the fighter's facing dir.
+local function stream(speed)
+	return function(i, k, t, dir)
+		local x = ((k * 7.3 + t * (speed + k * 0.5)) % 1.3) - 0.15
+		return dir > 0 and x or 1 - x, 0.12 + (k * 13.7) % 0.76, 1, true
+	end
+end
+local MOTION = {
+	stream = stream(0.8),
+	fast = stream(2.2),
+	strike = function(i, k, t) -- flash on and off in place, a new spot every few frames
+		local s = math.floor(t * 6 + i * 1.7)
+		return 0.08 + ((s * 0.618 + k) % 1) * 0.84, 0.18 + ((s * 0.377 + k * 3.1) % 1) * 0.64, 1.2, (math.floor(t * 12) + i) % 3 ~= 0
+	end,
+	burst = function(i, k, t) -- out from the middle, growing
+		local g = (t * 1.1 + k) % 1
+		local a = i * 2.39996
+		return 0.5 + math.cos(a) * g * 0.55, 0.5 + math.sin(a) * g * 0.5, 0.6 + g * 0.9, true
+	end,
+	orbit = function(i, k, t)
+		local a = k * math.pi * 2 + t * 1.6
+		local r = 0.16 + ((k * 3.1) % 1) * 0.26
+		return 0.5 + math.cos(a) * r * 0.62, 0.5 + math.sin(a) * r, 1, true
+	end,
+	rise = function(i, k, t)
+		local y = 1.1 - ((k * 5.7 + t * (0.35 + (i % 4) * 0.08)) % 1.25)
+		return 0.06 + ((i * 0.618) % 1) * 0.88 + math.sin(t * 3 + i) * 0.01, y, 1, true
+	end,
+	jitter = function(i, k, t)
+		local s = math.floor(t * 10) + i * 7
+		return (math.sin(s * 3.7) + 1) / 2 * 0.9 + 0.05, (math.cos(s * 1.9) + 1) / 2 * 0.8 + 0.1, 0.7 + (s % 3) * 0.3, s % 5 ~= 0
+	end,
+	erupt = function(i, k, t) -- out of the ground in a wave across the screen
+		local g = math.clamp(t * 1.8 - k * 0.8, 0, 1)
+		return 0.05 + k * 0.9, 1.05 - g * (0.25 + (i % 3) * 0.12), 0.8 + (i % 2) * 0.4, g > 0
+	end,
+	close = function(i, k, t) -- from every edge towards the middle, like night closing in
+		local a = k * math.pi * 2
+		local r = 0.75 - math.clamp(t * 0.9, 0, 0.5) - ((k * 2.7) % 1) * 0.08
+		return 0.5 + math.cos(a) * r * 0.7, 0.5 + math.sin(a) * r, 1, true
+	end,
+}
+-- kind -> { motion, pieces, size (share of the screen height) }
+Fx.UltMotion = {
+	Gust = { "stream", 14, 0.1 }, Bolt = { "strike", 9, 0.16 }, Palm = { "burst", 12, 0.1 }, Leaf = { "orbit", 16, 0.07 },
+	Cleave = { "burst", 8, 0.14 }, Scroll = { "rise", 12, 0.09 }, Lantern = { "rise", 10, 0.11 }, Glitch = { "jitter", 14, 0.09 },
+	Pierce = { "fast", 10, 0.1 }, Bell = { "burst", 9, 0.12 }, Gear = { "orbit", 10, 0.11 }, Dawn = { "burst", 10, 0.12 },
+	Ink = { "jitter", 12, 0.1 }, Quake = { "erupt", 12, 0.12 }, Iai = { "fast", 5, 0.18 }, Shadow = { "close", 14, 0.09 },
+	Cards = { "stream", 16, 0.08 },
+}
+Fx.UltMotions = MOTION
 
 function Fx.Init(gui)
 	layer = Kit.make("Frame", { Name = "Fx", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 15 }, gui)
@@ -14088,9 +14145,15 @@ function Fx.Ultimate(model)
 		p:Destroy()
 	end
 	cut.Pieces = {}
-	local pat = PATTERNS[r.Kit.UltFx] or PATTERNS.Gust
-	for i = 1, pat[1] do
-		table.insert(cut.Pieces, piece(cut.Pattern))
+	local kind = r.Kit.UltFx
+	local mo = UltMotifs.Grids[kind] and Fx.UltMotion[kind]
+	local pat = not mo and (PATTERNS[kind] or PATTERNS.Gust) or nil
+	for i = 1, mo and mo[2] or pat[1] do
+		if mo then -- the fighter's own pixel emblem, in their two ult colours
+			table.insert(cut.Pieces, UltMotifs.Build(cut.Pattern, kind, r.Kit.UltColor, r.Kit.UltColor2, { ZIndex = 16, Size = UDim2.fromScale(mo[3], mo[3]) }))
+		else
+			table.insert(cut.Pieces, piece(cut.Pattern))
+		end
 	end
 	for _, p in ipairs(cut.Pieces) do
 		p.ZIndex = 16
@@ -14148,7 +14211,7 @@ function Fx.Ultimate(model)
 	cut.Name.Text = r.Kit.Ult
 	cut.Name.TextColor3 = r.Kit.UltColor2
 	cut.Who.Text = r.Name
-	cut.Active = { Model = model, T0 = os.clock(), Pat = pat, C1 = r.Kit.UltColor, C2 = r.Kit.UltColor2, Dir = model:GetAttribute("Face") or 1, Side = side, Impact = nil }
+	cut.Active = { Model = model, T0 = os.clock(), Pat = pat, Motif = mo, C1 = r.Kit.UltColor, C2 = r.Kit.UltColor2, Dir = model:GetAttribute("Face") or 1, Side = side, Impact = nil }
 	Fx.Shake(0.15, 0.6)
 end
 
@@ -14251,6 +14314,23 @@ local function stepCut(now)
 	cut.Band.Visible = band
 	if band then
 		Fx.LayoutCut(t, a.Side)
+	end
+	if a.Motif then
+		local move, size = MOTION[a.Motif[1]], a.Motif[3]
+		local st = math.floor(t * 12) / 12 -- stepped like hand-animated effects
+		for i, p in ipairs(cut.Pieces) do
+			local x, y, m, vis = move(i, (i - 1) / #cut.Pieces, st, a.Dir)
+			local sz = math.floor(size * m * GRID_Y + 0.5) / GRID_Y -- whole cells of the cut-in grid
+			p.Visible = vis
+			p.Position = UDim2.fromScale(math.floor(x * GRID + 0.5) / GRID, math.floor(y * GRID_Y + 0.5) / GRID_Y)
+			p.Size = UDim2.fromScale(sz, sz)
+			if out < 1 or a.Faded then
+				a.Faded = true
+				UltMotifs.Fade(p, 1 - out)
+			end
+		end
+		cut.Flash.BackgroundTransparency = math.min(1, cut.Flash.BackgroundTransparency + 0.06)
+		return
 	end
 	for i, p in ipairs(cut.Pieces) do
 		p.Visible = true
@@ -22024,6 +22104,393 @@ function UISound.Play(name, pitch)
 end
 
 return UISound
+]==],
+["UltMotifs"] = [==[--[[
+	ULT MOTIFS  (StarterPlayerScripts.Duels.UltMotifs)   GENERATED by tools/ult_motifs.py - change that, not this
+	A 16 x 16 pixel-art emblem for every ultimate kind (DuelConfig Kit.UltFx). The ultimate cut-in fills with them
+	(Fx.Ultimate) in the fighter's two ult colours: k = ink outline, a = first colour, b = second colour, w = white.
+
+	UltMotifs.Grids[kind] -> { 16 strings of 16 chars }
+	UltMotifs.Runs(kind) -> { { X, Y, Len, Ink } }   (same-ink runs per row, worked out once)
+	UltMotifs.Build(parent, kind, c1, c2, props) -> Frame (square; one Frame per run, sized by scale)
+	UltMotifs.Fade(frame, transparency)
+]]
+local UltMotifs = {}
+UltMotifs.Size = 16
+UltMotifs.Grids = {
+	Gust = {
+		"................",
+		"................",
+		"................",
+		"kkkk.kkkkkkkk...",
+		"kwwkkkwwwwwwkk..",
+		"kwakkwaaaaaawk..",
+		"wakkwakkkkkwakk.",
+		"wakkwakkwwkkwwk.",
+		"wakkwakkwakkwak.",
+		"kwwkkwwwaakkwak.",
+		"kwakkkwaakkwakk.",
+		"kkwwwkkkkkwaak..",
+		"kkkwawwwwwaakk..",
+		"kbbbbbbbaakkk...",
+		"kkkkkkkkkkk.....",
+		"................",
+	},
+	Bolt = {
+		".......kkbbk....",
+		".......kbaak....",
+		"......kkbwkk....",
+		".....kkbwak.....",
+		"....kkbwwkk.....",
+		"....kbawakkkkk..",
+		"...kkbwaabbbbk..",
+		"..kkbawaaaaakk..",
+		"..kbaaaaaaakk...",
+		"..kkkkkbaakk....",
+		"......kbakk.....",
+		".....kkbkk......",
+		".....kbak.......",
+		"....kkbkk.......",
+		"....kbkk........",
+		"....kkk.........",
+	},
+	Palm = {
+		"........kkk.....",
+		".....kkkkwk.....",
+		".....kwwwakkkk..",
+		"..kkkkwaaakwwk..",
+		"..kwwkwaaakwak..",
+		"..kwakwaaakwak..",
+		"..kwakwaaakwak..",
+		"kkkwawaaaawaak..",
+		"kwwaaaaaaaaaak..",
+		"kwaaaaabbaaaak..",
+		"kkwaaabbbbaakk..",
+		".kkwaabbbbaak...",
+		"..kkwaabbaaak...",
+		"...kkwaaaaakk...",
+		"....kkkwakkk....",
+		"......kkkk......",
+	},
+	Leaf = {
+		"................",
+		"..........kkk...",
+		".......kkkkwkk..",
+		"......kkwbwabkk.",
+		"....kkkwababawk.",
+		"....kwwbaabaakk.",
+		"...kkwababaaak..",
+		"..kkwbaabaaaak..",
+		"..kwababaaaakk..",
+		"..kwaabaaaakk...",
+		".kkwabaaaaak....",
+		".kwabaaaakkk....",
+		".kkbaaaakk......",
+		"..kkwkkkk.......",
+		"...kkk..........",
+		"................",
+	},
+	Cleave = {
+		"..kkkwkkkk......",
+		"..kbbawwwkk.....",
+		"..kbbaaaawkk....",
+		"..kbbkwaaawkk...",
+		"..kbbkkwaaawk...",
+		"..kbbkkwaaawk...",
+		"..kbbkkkwaawkk..",
+		"..kbbk.kwaaawk..",
+		"..kbbk.kwaaawk..",
+		"..kbbkkkwaawkk..",
+		"..kbbkkwaaawk...",
+		"..kbbkkwaaawk...",
+		"..kbbkwaaawkk...",
+		"..kbbwaaawkk....",
+		"..kbbawwwkk.....",
+		"..kkkwkkkk......",
+	},
+	Scroll = {
+		"................",
+		".kkkkkkkkkkkkkk.",
+		".kbbbbbbbbbbbbk.",
+		".kbaaaaaaaaaaak.",
+		".kkwwwwwwwwwwkk.",
+		"..kwwwwwwwwwwk..",
+		"..kwwkkkkkkwwk..",
+		"..kwwwwwwwwwwk..",
+		"..kwwkkkkwwwwk..",
+		"..kwwwbwwwwwwk..",
+		"..kwwkbkkkkwwk..",
+		".kkwwwwwwwwwwkk.",
+		".kbaaaaaaaaaabk.",
+		".kbaaaaaaaaaaak.",
+		".kkkkkkkkkkkkkk.",
+		"................",
+	},
+	Lantern = {
+		"......kbk.......",
+		"....kkkbkkk.....",
+		"....kbbbbbk.....",
+		"....kkkwakkk....",
+		"...kkwwaawwkk...",
+		"...kwaaaaaawk...",
+		"..kkbbwbbbbbkk..",
+		"..kwaawwaaaawk..",
+		"..kwaawaaaaaak..",
+		"..kwaaaaaaaaak..",
+		"..kkwaaaaaaakk..",
+		"...kbbbbbbbbk...",
+		"...kkwaaaaakk...",
+		"....kbbbbbkk....",
+		"....kbbbbbk.....",
+		"....kkkkkkk.....",
+	},
+	Glitch = {
+		"kkkkkkkkkkk.....",
+		"kbbbbbbbbbk.....",
+		"kkbbbbbbbkk.....",
+		".kbbbbkkkk......",
+		".kkkkkk.kkkk....",
+		"....kkkkkbbkkkkk",
+		"....kbbbbaabbbbk",
+		"....kbwwababbbbk",
+		"....kbwwabakkkkk",
+		"....kbaaaaak....",
+		"....kkkkkkkk....",
+		".......kkbbk....",
+		".......kbakk....",
+		".......kbak.....",
+		".......kkkk.....",
+		"................",
+	},
+	Pierce = {
+		"................",
+		"................",
+		"................",
+		"........kkk.....",
+		".......kkwkk....",
+		".......kbkwkkk..",
+		"kkkkkkkkbkwwwkkk",
+		"kbbbbbbbbbaaawwk",
+		"kbbbbbbbbbaaaaak",
+		"kkkkkkkkbkwaakkk",
+		".......kkkwkkk..",
+		"........kwkk....",
+		"........kkk.....",
+		"................",
+		"................",
+		"................",
+	},
+	Bell = {
+		"......kkkk......",
+		".....kkbbkk.....",
+		".....kbbbbk.....",
+		"....kkwbbakk....",
+		"....kwaaaawk....",
+		"...kkwaaaaakk...",
+		"...kwaaaaaawk...",
+		"..kkbbbbbbbbkk..",
+		"..kwaaaaaaaawk..",
+		".kkwaaaaaaaaakk.",
+		"kkwaaaaaaaaaawkk",
+		"kwaaaaaaaaaaaawk",
+		"kbbbbbbbbbbbbbak",
+		"kkkkkkkbbkkkkkkk",
+		"......kbbk......",
+		"......kkkk......",
+	},
+	Gear = {
+		"......kkkk......",
+		"..kkk.kwwk.kkk..",
+		".kkwkkkwakkkwkk.",
+		".kwawwwaawwwawk.",
+		".kkwaaaaaaaaakk.",
+		"..kwaaabbaaaak..",
+		"kkkwaabbbbaaakkk",
+		"kwwaabbkkbbaawwk",
+		"kwaaabbkkbbaaaak",
+		"kkkwaabbbbaaakkk",
+		"..kwaaabbaaaak..",
+		".kkwaaaaaaaaakk.",
+		".kwaaaaaaaaaawk.",
+		".kkwkkkwakkkwkk.",
+		"..kkk.kwak.kkk..",
+		"......kkkk......",
+	},
+	Dawn = {
+		"....kkk..kkk....",
+		"....kbk..kbk....",
+		"....kbkkkkbk....",
+		"....kbbkkbbk....",
+		"kkkkkkwwwakkkkkk",
+		"kbbbkwwwaawkbbbk",
+		"kkkbwwwwwaawbkkk",
+		"..kkwwwwwaaakk..",
+		"..kkwawwaaaakk..",
+		"kkkbaaaaaaaabkkk",
+		"kbbbkwaaaaakbbbk",
+		"kkkkkkwaaakkkkkk",
+		"....kbbkkbbk....",
+		"....kbkkkkbk....",
+		"....kbk..kbk....",
+		"....kkk..kkk....",
+	},
+	Ink = {
+		"................",
+		".......kkkk.kkk.",
+		".kkk...kbbk.kbk.",
+		".kbkkkkkkkk.kbk.",
+		".kkkbbkbbkkkkkk.",
+		"..kbaabaabbbbk..",
+		"..kbaaaaaaaaak..",
+		"..kkbabbaaaaak..",
+		"..kbaabbaaaaak..",
+		"..kbaaaaaaaaak..",
+		".kkbaaaaaaaakkk.",
+		".kbaaaaaaaaabbk.",
+		".kbaaaaaaaaaaak.",
+		".kkbakkbakbaaak.",
+		"..kkkkkkkkkkkkk.",
+		"................",
+	},
+	Quake = {
+		"................",
+		"................",
+		".....kkkk..kkk..",
+		"....kkwkkkkkwk..",
+		"...kkwakwkkwakk.",
+		"...kwaakawwaawk.",
+		"...kwaakaabaaak.",
+		"..kkwaakaaabaak.",
+		"..kwaaakaaabaak.",
+		"..kwaakaaaaaaak.",
+		"..kwaakaaaaaaak.",
+		".kkwaaakaaaaakk.",
+		".kwaaaakaaaaak..",
+		".kwaaaaakaaakk..",
+		".kkkkkkkkkkkk...",
+		"................",
+	},
+	Iai = {
+		"................",
+		"................",
+		"................",
+		"...kkkkkkkkkk...",
+		".kkkwwwwwwwwkkk.",
+		"kkwwaaaaaaaawwkk",
+		"wwaakkkkkkkkwaww",
+		"waakk......kkwaw",
+		"wkkk........kkkw",
+		"wk............kw",
+		"kkkk.......kkkkk",
+		"bbbk.......kbbbk",
+		"bbbk.......kkkkk",
+		"kkkk............",
+		"................",
+		"................",
+	},
+	Shadow = {
+		"...........kkk..",
+		"....kkkk..kkbkk.",
+		"..kkkbbk..kbbbk.",
+		"..kbbakk..kkbkk.",
+		".kkbaak....kkk..",
+		".kbaakk.........",
+		".kbaak..........",
+		".kbaakk.........",
+		".kbaabk...kkk...",
+		".kbaaakk.kkbkk..",
+		".kbaaabkkkbbbk..",
+		".kkbaaabbkkbak..",
+		"..kbaaaaabbaak..",
+		"..kkkbaaaaakkk..",
+		"....kkkkkkkk....",
+		"................",
+	},
+	Cards = {
+		"..kkkkkkkkkkkk..",
+		"..kwwwwwwwwwwk..",
+		"..kwbwwwwwwwwk..",
+		"..kwbwwwwwwwwk..",
+		"..kwwwwwwwwwwk..",
+		"..kwwwwaawwwwk..",
+		"..kwwwaaaawwwk..",
+		"..kwwaaaaaawwk..",
+		"..kwwaaaaaawwk..",
+		"..kwwwaaaawwwk..",
+		"..kwwwwaawwwwk..",
+		"..kwwwwwwwwwwk..",
+		"..kwwwwwwwwbwk..",
+		"..kwwwwwwwwbwk..",
+		"..kwwwwwwwwwwk..",
+		"..kkkkkkkkkkkk..",
+	},
+}
+
+local cache = {}
+function UltMotifs.Runs(kind)
+	if cache[kind] then
+		return cache[kind]
+	end
+	local g = UltMotifs.Grids[kind] or UltMotifs.Grids.Gust
+	local runs = {}
+	for y, row in ipairs(g) do
+		local x = 1
+		while x <= #row do
+			local ch = row:sub(x, x)
+			local len = 1
+			while x + len <= #row and row:sub(x + len, x + len) == ch do
+				len += 1
+			end
+			if ch ~= "." then
+				table.insert(runs, { X = x - 1, Y = y - 1, Len = len, Ink = ch })
+			end
+			x += len
+		end
+	end
+	cache[kind] = runs
+	return runs
+end
+
+local INK = Color3.fromRGB(20, 13, 28)
+local WHITE = Color3.fromRGB(255, 252, 240)
+function UltMotifs.Build(parent, kind, c1, c2, props)
+	local f = Instance.new("Frame")
+	f.Name = "Motif_" .. tostring(kind)
+	f.BackgroundTransparency = 1
+	f.BorderSizePixel = 0
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	for k, v in pairs(props or {}) do
+		f[k] = v
+	end
+	local ar = Instance.new("UIAspectRatioConstraint")
+	ar.AspectRatio = 1
+	ar.DominantAxis = Enum.DominantAxis.Height
+	ar.Parent = f
+	local n = UltMotifs.Size
+	local colours = { k = INK, a = c1, b = c2, w = WHITE }
+	for _, r in ipairs(UltMotifs.Runs(kind)) do
+		local p = Instance.new("Frame")
+		p.Name = "Px"
+		p.BorderSizePixel = 0
+		p.BackgroundColor3 = colours[r.Ink] or c1
+		p.Position = UDim2.fromScale(r.X / n, r.Y / n)
+		p.Size = UDim2.fromScale(r.Len / n + 0.002, 1 / n + 0.002) -- a hair of overlap: no seams between rows
+		p.ZIndex = f.ZIndex
+		p.Parent = f
+	end
+	f.Parent = parent
+	return f
+end
+
+function UltMotifs.Fade(f, t)
+	for _, p in ipairs(f:GetChildren()) do
+		if p:IsA("Frame") then
+			p.BackgroundTransparency = t
+		end
+	end
+end
+
+return UltMotifs
 ]==]
 }
 --!nocheck
@@ -23478,6 +23945,33 @@ do
 	piece.Size = E.UDim2.fromScale(0.0001, 0.3)
 	FxM.PixelSnap(piece)
 	check(piece.Rotation == 45 and piece.Size.X.Scale > 0, "ultimate pieces turn in 45-degree steps and never vanish to nothing")
+	-- every fighter's ultimate has its own pixel-drawn emblem (16 x 16, inks k/a/b/w) and a motion for it
+	local UltMotifs = env.require(cfolder.UltMotifs)
+	local okMotifs, kinds = true, {}
+	for _, rr in ipairs(DuelConfig.Roster) do
+		local kind = rr.Kit.UltFx
+		local g, mo = UltMotifs.Grids[kind], FxM.UltMotion[kind]
+		local good = g ~= nil and #g == 16 and mo ~= nil and FxM.UltMotions[mo[1]] ~= nil and #UltMotifs.Runs(kind) > 8
+		for _, row in ipairs(g or {}) do
+			good = good and #row == 16 and row:match("^[%.kabw]+$") ~= nil
+		end
+		for i = 1, mo and mo[2] or 0 do
+			local x, y, m = FxM.UltMotions[mo[1]](i, (i - 1) / mo[2], 0.5, 1)
+			good = good and x > -0.5 and x < 1.5 and y > -0.5 and y < 1.5 and m > 0
+		end
+		if not good then
+			okMotifs = false
+			print("ult motif:", rr.Name, kind)
+		end
+		kinds[kind] = true
+	end
+	local nk = 0
+	for _ in pairs(kinds) do
+		nk += 1
+	end
+	check(okMotifs and nk == #DuelConfig.Roster, "every fighter's ultimate fills the cut-in with its own pixel emblem (" .. nk .. " kinds)")
+	local mf = UltMotifs.Build(E.__inst("Frame"), "Bell", E.Color3.new(1, 0, 0), E.Color3.new(0, 0, 1))
+	check(#mf:GetChildren() == #UltMotifs.Runs("Bell") + 1, "an emblem is one frame per run of pixels (plus its square constraint)")
 end
 c4:SetAttribute("Health", CB.MaxHealth)
 settleCombat()

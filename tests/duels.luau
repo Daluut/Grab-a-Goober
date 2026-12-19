@@ -1450,6 +1450,33 @@ do
 	piece.Size = E.UDim2.fromScale(0.0001, 0.3)
 	FxM.PixelSnap(piece)
 	check(piece.Rotation == 45 and piece.Size.X.Scale > 0, "ultimate pieces turn in 45-degree steps and never vanish to nothing")
+	-- every fighter's ultimate has its own pixel-drawn emblem (16 x 16, inks k/a/b/w) and a motion for it
+	local UltMotifs = env.require(cfolder.UltMotifs)
+	local okMotifs, kinds = true, {}
+	for _, rr in ipairs(DuelConfig.Roster) do
+		local kind = rr.Kit.UltFx
+		local g, mo = UltMotifs.Grids[kind], FxM.UltMotion[kind]
+		local good = g ~= nil and #g == 16 and mo ~= nil and FxM.UltMotions[mo[1]] ~= nil and #UltMotifs.Runs(kind) > 8
+		for _, row in ipairs(g or {}) do
+			good = good and #row == 16 and row:match("^[%.kabw]+$") ~= nil
+		end
+		for i = 1, mo and mo[2] or 0 do
+			local x, y, m = FxM.UltMotions[mo[1]](i, (i - 1) / mo[2], 0.5, 1)
+			good = good and x > -0.5 and x < 1.5 and y > -0.5 and y < 1.5 and m > 0
+		end
+		if not good then
+			okMotifs = false
+			print("ult motif:", rr.Name, kind)
+		end
+		kinds[kind] = true
+	end
+	local nk = 0
+	for _ in pairs(kinds) do
+		nk += 1
+	end
+	check(okMotifs and nk == #DuelConfig.Roster, "every fighter's ultimate fills the cut-in with its own pixel emblem (" .. nk .. " kinds)")
+	local mf = UltMotifs.Build(E.__inst("Frame"), "Bell", E.Color3.new(1, 0, 0), E.Color3.new(0, 0, 1))
+	check(#mf:GetChildren() == #UltMotifs.Runs("Bell") + 1, "an emblem is one frame per run of pixels (plus its square constraint)")
 end
 c4:SetAttribute("Health", CB.MaxHealth)
 settleCombat()
