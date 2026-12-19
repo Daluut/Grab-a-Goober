@@ -11749,7 +11749,8 @@ function CharacterSelect.Build(router, stage)
 	self.Banner = Kit.slant(info, { Name = "Banner", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.06, 0.035), Size = UDim2.fromScale(0.8, 0.1) }, 0.4, 5)
 	local nameClip = Kit.make("Frame", { Name = "NameClip", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.08, 0.045), Size = UDim2.fromScale(0.86, 0.08) }, info)
 	self.NameClip = nameClip
-	self.Name = Kit.text(nameClip, { Name = "FighterName", Text = "", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromScale(0.86, 1) })
+	-- (the name is 60% of the banner's height with room around it, so long names do not fill the whole sign)
+	self.Name = Kit.text(nameClip, { Name = "FighterName", Text = "", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.2), Size = UDim2.fromScale(0.68, 0.6) })
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, self.Name)
 	self.TitleText = Kit.text(info, { Name = "FighterTitle", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, 0.155), Size = UDim2.fromScale(0.86, 0.035) })
 	-- STYLE and DIFFICULTY
@@ -24736,6 +24737,7 @@ do -- SIZING: the grid takes the left column at every screen shape, with the mas
 	check(tallOk and not bt.Visible, "4:3 screens get cinema bars above and below the 16:9 stage; 16:9 has none")
 end
 check(ss.Grid.Tile1.Accent.NameTag.Text == DuelConfig.Roster[1].Name, "each tile names its fighter")
+check(ss.Info.NameClip.FighterName.Size.Y.Scale <= 0.6 and ss.Info.NameClip.FighterName.Position.X.Scale > 0, "the fighter's name sits inside its banner with room around it")
 check(ss.Info.ZIndex > ss.Showcase.ZIndex and ss.Grid.ZIndex > ss.Showcase.ZIndex and ss.Mastery.ZIndex > ss.Showcase.ZIndex and ss.Skins.ZIndex > ss.Showcase.ZIndex, "a big fighter goes under the roster and the info panel, never over the lore or a name")
 check(ss.Band.Rotation <= 8 and ss.Band.Position.X.Scale + ss.Band.Size.X.Scale * 0.28 + 0.07 < ss.Info.Position.X.Scale and ss.BandEdge.Position.X.Scale + 0.07 < ss.Info.Position.X.Scale, "the colour band behind the fighter ends before the info panel")
 do -- the hovered tile lifts its stripe: the name must come up with it (it was hidden under the stripe)
