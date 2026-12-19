@@ -838,15 +838,21 @@ check(shop.Card1.Tier.Text == "COMMON" and shop.Card3.Tier.Text == "RARE" and sh
 click(shop.Tab_BANNER)
 check(shop.Card1.Ribbon.Visible and not shop.Card2.Ribbon.Visible and shop.Card2.Swatch.BackgroundColor3 == DuelConfig.Shop.Items[2].Color, "banner previews: the equipped one is marked")
 check(shop.Card2.Btn_ITEM.Coin.Visible and not shop.Card1.Btn_ITEM.Coin.Visible, "a coin on the BUY button only")
-do -- nothing overlaps the BACK button
+do -- the framed window: BACK is the red X on the top corner, clear of the tabs and cards; a gold title banner
 	local back = shop.Btn_BACK
-	local bt = back.Position.Y.Scale - back.Size.Y.Scale / 2
+	local bb = back.Position.Y.Scale + back.Size.Y.Scale / 2
+	local top = 1
+	for i = 1, 8 do
+		top = math.min(top, shop["Card" .. i].Position.Y.Scale)
+	end
+	check(bb < top and back.Position.X.Scale > 0.95 and back.Label.Text == "X", "the close X sits on the top-right corner, above the cards")
+	check(shop.TitleBanner.Title.Text == "SHOP" and shop.InfoBar and shop.Card1.Btn_ITEM.Label:FindFirstChildOfClass("UIStroke") ~= nil, "SHOP: a title banner, an info strip, white text with a black outline")
 	local low = 0
 	for i = 1, 8 do
 		local c = shop["Card" .. i]
 		low = math.max(low, c.Position.Y.Scale + c.Size.Y.Scale)
 	end
-	check(low < bt, "the cards end above BACK (" .. low .. " < " .. bt .. ")")
+	check(low < 0.95, "the cards end inside the window (" .. low .. ")")
 end
 click(shop.Tab_TITLE)
 Profile.Reward(p1, "Tutorial")

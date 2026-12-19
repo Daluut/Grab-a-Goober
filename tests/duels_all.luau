@@ -21185,6 +21185,34 @@ local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local ShopScreen = { Data = nil, Tab = "Banner" }
 local C = Kit.C
+-- THE LOOK: a framed pixel window (indigo fill, a gold frame with studs on its corners), a gold title banner
+-- across the top edge, a red X to close, chunky tabs with a darker lip, an info strip, and cards framed in their
+-- tier's colour with a big green buy button. All text is white with a black outline.
+local WIN = Color3.fromRGB(44, 36, 92) -- the window
+local WIN_DARK = Color3.fromRGB(26, 20, 54) -- the info strip and card wells
+local CARD = Color3.fromRGB(40, 24, 50) -- a card
+local SLATE = Color3.fromRGB(88, 84, 122) -- a tab or button that is off
+local GREEN = Color3.fromRGB(64, 186, 84) -- buy
+local DEEP_GOLD = Color3.fromRGB(150, 104, 24)
+local TAB_COLOR = { Banner = C.Gold, Title = C.Blue, Spark = Color3.fromRGB(232, 84, 160), Coins = C.Gold, Passes = Color3.fromRGB(150, 90, 236) }
+
+local function stroke(t, px)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = px or 2 }, t)
+	return t
+end
+
+-- chunky button face: a light line along the top, a dark lip along the bottom (recoloured with the face)
+local function lips(b)
+	Kit.make("Frame", { Name = "Shine", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.7, Size = UDim2.new(1, 0, 0, 3) }, b)
+	Kit.make("Frame", { Name = "Lip", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.55, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 4) }, b)
+end
+
+-- little light squares on the four corners of a frame (the window and every card)
+local function studs(f, color, px)
+	for _, a in ipairs({ { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }) do
+		Kit.make("Frame", { Name = "Stud", BackgroundColor3 = color, AnchorPoint = Vector2.new(a[1], a[2]), Position = UDim2.new(a[1], a[1] == 0 and 3 or -3, a[2], a[2] == 0 and 3 or -3), Size = UDim2.fromOffset(px or 4, px or 4), ZIndex = 3 }, f)
+	end
+end
 local SHOP = DuelConfig.Shop
 local ui = {}
 local router, net
@@ -21195,7 +21223,8 @@ local function button(parent, name, label, props, color)
 		b[k] = v
 	end
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
-	Kit.text(b, { Name = "Label", Text = label, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
+	lips(b)
+	stroke(Kit.text(b, { Name = "Label", Text = label, ZIndex = 2, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) }))
 	return b
 end
 
@@ -21297,10 +21326,17 @@ local function drawPlate(card, it, d)
 	end
 end
 
-local function setButton(card, label, color, ink)
+local function setButton(card, label, color)
 	card.Btn.Label.Text = label
 	card.Btn.BackgroundColor3 = color
-	card.Btn.Label.TextColor3 = ink and C.Ink or C.Paper
+	card.Btn.Label.TextColor3 = C.Paper -- white with a black outline on every colour
+end
+
+-- a card's frame: its tier's colour; EPIC and pass cards get a rainbow frame, the equipped one a white frame
+local function frameCard(card, color, rainbow)
+	card.Edge.Color = rainbow and Color3.new(1, 1, 1) or color
+	card.Rainbow.Enabled = rainbow == true
+	card.NameColor = color
 end
 
 local function refresh()
@@ -21314,10 +21350,12 @@ local function refresh()
 		local b = ui.Tabs[key]
 		local on = key == ShopScreen.Tab
 		b.Visible = true
-		b.Position = UDim2.fromScale(0.035 + (i - 1) * 0.165, 0.155)
-		b.BackgroundColor3 = on and C.Red or C.Ink
-		b.Label.TextColor3 = on and C.Paper or C.Dim
-		Kit.tint(b.Icon, on and C.Gold or C.Dim)
+		local w = (0.93 - 0.015 * (#tabs - 1)) / #tabs -- the tabs share the full width
+		b.Position = UDim2.fromScale(0.035 + (i - 1) * (w + 0.015), 0.085)
+		b.Size = UDim2.fromScale(w, 0.085)
+		b.BackgroundColor3 = on and TAB_COLOR[key] or SLATE
+		b.Label.TextColor3 = on and C.Paper or Color3.fromRGB(184, 180, 208)
+		Kit.tint(b.Icon, on and C.Paper or Color3.fromRGB(184, 180, 208))
 		b.Under.Visible = on
 	end
 	for key, b in pairs(ui.Tabs) do
@@ -21363,7 +21401,7 @@ local function refresh()
 		end
 		card.Item = e and (e.Item or e.Pack or e.Pass)
 		card.Ribbon.Visible = false
-		card.Edge.Color = C.Ink
+		frameCard(card, C.Dim)
 		if e and e.Item then
 			local it = e.Item
 			local tier = ShopScreen.TierOf(it)
@@ -21379,15 +21417,16 @@ local function refresh()
 			local owned = d and d.Owned[it.Id]
 			local equipped = d and d.Equipped[it.Kind] == it.Id
 			card.Ribbon.Visible = equipped == true
-			card.Edge.Color = equipped and C.Gold or (owned and C.Plum or C.Ink)
+			frameCard(card, equipped and C.Paper or tier.Color, not equipped and tier == SHOP.Tiers[1] and it.Price ~= nil)
+			card.Name.TextColor3 = tier.Color
 			if equipped then
-				setButton(card, "EQUIPPED", C.Gold, true)
+				setButton(card, "EQUIPPED", C.Gold)
 			elseif owned then
 				setButton(card, "EQUIP", C.Blue)
 			elseif card.Confirm and os.clock() < card.Confirm then
-				setButton(card, "CONFIRM " .. it.Price .. "?", C.Gold, true)
+				setButton(card, "CONFIRM " .. it.Price .. "?", C.Gold)
 			else
-				setButton(card, "BUY " .. it.Price, (d and d.Coins >= it.Price) and C.Red or C.Coal)
+				setButton(card, "BUY " .. it.Price, (d and d.Coins >= it.Price) and GREEN or SLATE)
 			end
 			card.BtnCoin.Visible = not owned and it.Price ~= nil
 			card.Btn.Label.Position = UDim2.fromScale(card.BtnCoin.Visible and 0.2 or 0.08, 0.24)
@@ -21400,6 +21439,8 @@ local function refresh()
 			card.Big.Text = pack and ("+" .. pack.Coins) or pass.Name
 			card.TitleText.Visible = false
 			card.Name.Text = pass and table.concat(pass.Lines or {}, " ") or "ADDED TO YOUR COINS"
+			card.Name.TextColor3 = C.Paper
+			frameCard(card, C.Gold, pass ~= nil)
 			card.Tier.Text = pack and "COINS" or "PASS"
 			card.Tier.TextColor3 = C.Gold
 			card.TierBar.BackgroundColor3 = C.Gold
@@ -21410,10 +21451,10 @@ local function refresh()
 			local r = price(pack and pack.Id or pass.Id, pass and "pass" or "product")
 			if owned then
 				card.Ribbon.Visible = true
-				card.Edge.Color = C.Gold
-				setButton(card, "OWNED", C.Gold, true)
+				frameCard(card, C.Paper)
+				setButton(card, "OWNED", C.Gold)
 			else
-				setButton(card, r and ("R$ " .. r) or "...", C.Red)
+				setButton(card, r and ("R$ " .. r) or "...", GREEN)
 			end
 		end
 	end
@@ -21450,27 +21491,36 @@ end
 local COLS, ROWS = 4, 2
 function ShopScreen.Build(r, stage, remote)
 	router, net = r, remote
-	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.86, 0.86) })
-	-- header: a red rule, the shop icon and title, your coins and record
-	Kit.make("Frame", { Name = "TopRule", BackgroundColor3 = C.Red, Size = UDim2.new(1, 0, 0.012, 0) }, box)
-	Kit.icon(box, "Shop", C.Gold, { Name = "Icon", Position = UDim2.fromScale(0.035, 0.035), Size = UDim2.fromScale(0.045, 0.08) })
-	Kit.text(box, { Name = "Title", Text = "SHOP", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.09, 0.04), Size = UDim2.fromScale(0.25, 0.07) })
-	Kit.text(box, { Name = "Tag", Text = "COSMETICS ONLY: NOTHING HERE CHANGES A FIGHT", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.09, 0.112), Size = UDim2.fromScale(0.4, 0.025) })
-	local purse = Kit.make("Frame", { Name = "Purse", BackgroundColor3 = C.Ink, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.965, 0.04), Size = UDim2.fromScale(0.2, 0.075) }, box)
-	Kit.make("UIStroke", { Color = C.Gold, Thickness = 2 }, purse)
-	Kit.icon(purse, "Coin", C.Gold, { Position = UDim2.fromScale(0.05, 0.14), Size = UDim2.fromScale(0.2, 0.72) })
-	ui.Coins = Kit.text(purse, { Name = "Coins", Text = "...", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.3, 0.2), Size = UDim2.fromScale(0.64, 0.6) })
-	ui.Record = Kit.text(box, { Name = "Record", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.965, 0.122), Size = UDim2.fromScale(0.25, 0.025) })
-	-- tabs (COINS / PASSES only show when something in them is set up)
+	-- THE WINDOW: indigo, a thick gold frame with an inner dark-gold line and light studs on the corners
+	local box = Kit.make("Frame", { Name = "Box", BackgroundColor3 = WIN, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.535), Size = UDim2.fromScale(0.86, 0.84) }, stage)
+	Kit.make("UIStroke", { Name = "Edge", Color = C.Gold, Thickness = 5 }, box)
+	local trim = Kit.make("Frame", { Name = "Trim", BackgroundTransparency = 1, Position = UDim2.fromOffset(5, 5), Size = UDim2.new(1, -10, 1, -10) }, box)
+	Kit.make("UIStroke", { Color = DEEP_GOLD, Thickness = 2 }, trim)
+	Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(176, 170, 200)) }, box)
+	studs(box, C.Paper, 5)
+	-- the title banner across the top edge: a gold slab with dark-gold end caps on a gold rail
+	Kit.make("Frame", { Name = "Rail", BackgroundColor3 = C.Gold, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, -0.005), Size = UDim2.new(0.62, 0, 0, 5) }, box)
+	local banner = Kit.make("Frame", { Name = "TitleBanner", BackgroundColor3 = C.Gold, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, -0.01), Size = UDim2.fromScale(0.36, 0.1), ZIndex = 4 }, box)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, banner)
+	lips(banner)
+	for _, side in ipairs({ 0, 1 }) do
+		local cap = Kit.make("Frame", { Name = "Cap", BackgroundColor3 = DEEP_GOLD, AnchorPoint = Vector2.new(1 - side, 0.5), Position = UDim2.fromScale(side, 0.5), Size = UDim2.fromScale(0.06, 1.25), ZIndex = 3 }, banner)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, cap)
+	end
+	stroke(Kit.text(banner, { Name = "Title", Text = "SHOP", ZIndex = 5, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromScale(0.8, 0.62) }), 3)
+	-- tabs: one row across the full width (COINS / PASSES only show when something in them is set up)
 	ui.Tabs = {}
-	for i, kind in ipairs({ "Banner", "Title", "Spark", "Coins", "Passes" }) do
-		local b = Kit.make("TextButton", { Name = "Tab_" .. kind:upper(), Text = "", AutoButtonColor = true, BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.035 + (i - 1) * 0.165, 0.155), Size = UDim2.fromScale(0.15, 0.065) }, box)
-		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, b)
+	for _, kind in ipairs({ "Banner", "Title", "Spark", "Coins", "Passes" }) do
+		local b = Kit.make("TextButton", { Name = "Tab_" .. kind:upper(), Text = "", AutoButtonColor = true, BackgroundColor3 = SLATE, Size = UDim2.fromScale(0.18, 0.085) }, box)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
+		lips(b)
 		b:SetAttribute("Icon", true)
-		local ic = Kit.icon(b, TAB_ICON[kind], C.Dim, { Name = "Icon", Position = UDim2.fromScale(0.06, 0.18), Size = UDim2.fromScale(0.2, 0.64) })
+		local ic = Kit.icon(b, TAB_ICON[kind], C.Paper, { Name = "Icon", Position = UDim2.fromScale(0.08, 0.2), Size = UDim2.fromScale(0.18, 0.58) })
 		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, ic)
-		Kit.text(b, { Name = "Label", Text = TAB_LABEL[kind], Position = UDim2.fromScale(0.3, 0.26), Size = UDim2.fromScale(0.64, 0.48), TextXAlignment = Enum.TextXAlignment.Left })
-		Kit.make("Frame", { Name = "Under", BackgroundColor3 = C.Gold, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0.08), Visible = false }, b)
+		stroke(Kit.text(b, { Name = "Label", Text = TAB_LABEL[kind], Position = UDim2.fromScale(0.3, 0.24), Size = UDim2.fromScale(0.64, 0.5), TextXAlignment = Enum.TextXAlignment.Left }))
+		-- the open tab: a small gold diamond under it
+		local under = Kit.make("Frame", { Name = "Under", BackgroundColor3 = C.Gold, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(9, 9), Rotation = 45, Visible = false, ZIndex = 3 }, b)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, under)
 		b.Activated:Connect(function()
 			ShopScreen.Tab = kind
 			UISound.Play("Move")
@@ -21478,22 +21528,38 @@ function ShopScreen.Build(r, stage, remote)
 		end)
 		ui.Tabs[kind] = b
 	end
-	Kit.make("Frame", { Name = "TabRule", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.035, 0.226), Size = UDim2.fromScale(0.93, 0.004) }, box)
-	ui.Empty = Kit.text(box, { Name = "Empty", Text = "NOTHING HERE YET", Visible = false, TextColor3 = C.Dim, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.4, 0.04) })
+	-- THE INFO STRIP: your coins, what the shop is, your record and the page buttons
+	local info = Kit.make("Frame", { Name = "InfoBar", BackgroundColor3 = WIN_DARK, Position = UDim2.fromScale(0.035, 0.195), Size = UDim2.fromScale(0.93, 0.08) }, box)
+	Kit.make("UIStroke", { Color = C.Gold, Thickness = 3 }, info)
+	Kit.make("Frame", { Name = "Split", BackgroundColor3 = DEEP_GOLD, Position = UDim2.fromScale(0.215, 0.12), Size = UDim2.new(0, 3, 0.76, 0) }, info)
+	local purse = Kit.make("Frame", { Name = "Purse", BackgroundTransparency = 1, Position = UDim2.fromScale(0.045, 0.205), Size = UDim2.fromScale(0.18, 0.064), ZIndex = 2 }, box)
+	local coin = Kit.icon(purse, "Coin", C.Gold, { Position = UDim2.fromScale(0.02, 0.1), Size = UDim2.fromScale(0.2, 0.8) })
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, coin)
+	ui.Coins = stroke(Kit.text(purse, { Name = "Coins", Text = "...", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.28, 0.14), Size = UDim2.fromScale(0.7, 0.72) }))
+	stroke(Kit.text(info, { Name = "Tag", Text = "COSMETICS ONLY", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.24, 0.16), Size = UDim2.fromScale(0.36, 0.36) }))
+	Kit.text(info, { Name = "Sub", Text = "NOTHING HERE CHANGES A FIGHT", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.24, 0.58), Size = UDim2.fromScale(0.36, 0.26) })
+	ui.Record = Kit.text(box, { Name = "Record", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.6, 0.222), Size = UDim2.fromScale(0.15, 0.026), ZIndex = 2 })
+	ui.Empty = Kit.text(box, { Name = "Empty", Text = "NOTHING HERE YET", Visible = false, TextColor3 = C.Dim, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.6), Size = UDim2.fromScale(0.4, 0.04) })
 	-- cards: 4 x 2, each a nameplate preview, a tier, a name and one button
 	ui.Cards = {}
-	local cw, ch, gx, gy, x0, y0 = 0.215, 0.29, 0.02, 0.025, 0.035, 0.25
+	local cw, ch, gx, gy, x0, y0 = 0.217, 0.3, 0.021, 0.025, 0.035, 0.3
 	for i = 1, COLS * ROWS do
 		local col, row = (i - 1) % COLS, math.floor((i - 1) / COLS)
-		local f = Kit.make("Frame", { Name = "Card" .. i, BackgroundColor3 = C.Navy, Position = UDim2.fromScale(x0 + col * (cw + gx), y0 + row * (ch + gy)), Size = UDim2.fromScale(cw, ch) }, box)
-		local edge = Kit.make("UIStroke", { Name = "Edge", Color = C.Ink, Thickness = 3 }, f)
+		local f = Kit.make("Frame", { Name = "Card" .. i, BackgroundColor3 = CARD, Position = UDim2.fromScale(x0 + col * (cw + gx), y0 + row * (ch + gy)), Size = UDim2.fromScale(cw, ch) }, box)
+		local edge = Kit.make("UIStroke", { Name = "Edge", Color = C.Dim, Thickness = 4 }, f)
+		-- the rainbow frame (EPIC and pass cards)
+		local rainbow = Kit.make("UIGradient", { Name = "Rainbow", Enabled = false, Rotation = 30, Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 90)), ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 200, 60)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(90, 230, 120)), ColorSequenceKeypoint.new(0.75, Color3.fromRGB(80, 170, 255)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(200, 90, 255)) }) }, edge)
 		local scale = Kit.make("UIScale", { Scale = 1 }, f)
 		Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 140, 175)) }, f)
-		-- tier strip along the top
-		local tierBar = Kit.make("Frame", { Name = "TierBar", BackgroundColor3 = C.Dim, Size = UDim2.fromScale(1, 0.025) }, f)
-		local tier = Kit.text(f, { Name = "Tier", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, 0.05), Size = UDim2.fromScale(0.5, 0.06) })
+		studs(f, C.Paper, 3)
+		-- a thin strip along the top in the tier's colour, and the tier in small letters under the name
+		local tierBar = Kit.make("Frame", { Name = "TierBar", BackgroundColor3 = C.Dim, BackgroundTransparency = 0.4, Size = UDim2.fromScale(1, 0.02) }, f)
+		local tier = Kit.text(f, { Name = "Tier", Text = "", TextColor3 = C.Dim, Position = UDim2.fromScale(0.2, 0.62), Size = UDim2.fromScale(0.6, 0.05) })
 		-- the preview: a nameplate in the banner's colour with your name and a title line
-		local sw = Kit.make("Frame", { Name = "Swatch", BackgroundColor3 = C.Plum, ClipsDescendants = true, Position = UDim2.fromScale(0.07, 0.14), Size = UDim2.fromScale(0.86, 0.36) }, f)
+		local sw = Kit.make("Frame", { Name = "Swatch", BackgroundColor3 = C.Plum, ClipsDescendants = true, Position = UDim2.fromScale(0.08, 0.08), Size = UDim2.fromScale(0.84, 0.38) }, f)
 		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, sw)
 		Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(110, 105, 130)) }, sw)
 		for k = 0, 3 do
@@ -21503,15 +21569,16 @@ function ShopScreen.Build(r, stage, remote)
 		local plateName = Kit.text(sw, { Name = "PlateName", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.08, 0.16), Size = UDim2.fromScale(0.86, 0.34), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 		local tt = Kit.text(sw, { Name = "TitleText", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.08, 0.58), Size = UDim2.fromScale(0.86, 0.24), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 		-- the coin and pass cards: one big line instead of the plate
-		local big = Kit.text(f, { Name = "Big", Text = "", Visible = false, TextColor3 = C.Gold, TextWrapped = true, Position = UDim2.fromScale(0.07, 0.16), Size = UDim2.fromScale(0.86, 0.3), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-		local name = Kit.text(f, { Name = "ItemName", Text = "", TextWrapped = true, Position = UDim2.fromScale(0.07, 0.54), Size = UDim2.fromScale(0.86, 0.1) })
-		local src = Kit.text(f, { Name = "Source", Text = "", TextColor3 = C.Dim, Position = UDim2.fromScale(0.07, 0.655), Size = UDim2.fromScale(0.86, 0.05) })
+		local big = Kit.text(f, { Name = "Big", Text = "", Visible = false, TextColor3 = C.Gold, TextWrapped = true, Position = UDim2.fromScale(0.07, 0.12), Size = UDim2.fromScale(0.86, 0.3), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+		-- the name in the tier's colour
+		local name = stroke(Kit.text(f, { Name = "ItemName", Text = "", TextWrapped = true, Position = UDim2.fromScale(0.06, 0.5), Size = UDim2.fromScale(0.88, 0.11) }))
+		local src = Kit.text(f, { Name = "Source", Text = "", TextColor3 = C.Dim, Position = UDim2.fromScale(0.07, 0.68), Size = UDim2.fromScale(0.86, 0.045) })
 		-- the EQUIPPED ribbon across the top-right corner
-		local ribbon = Kit.make("Frame", { Name = "Ribbon", BackgroundColor3 = C.Gold, Visible = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.97, 0.045), Size = UDim2.fromScale(0.34, 0.075) }, f)
+		local ribbon = Kit.make("Frame", { Name = "Ribbon", BackgroundColor3 = C.Gold, Visible = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.96, 0.04), Size = UDim2.fromScale(0.42, 0.085), ZIndex = 4 }, f)
 		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, ribbon)
-		Kit.text(ribbon, { Name = "Label", Text = "ON", TextColor3 = C.Ink, Position = UDim2.fromScale(0.1, 0.15), Size = UDim2.fromScale(0.8, 0.7) })
-		local card = { Home = f.Position, Frame = f, Edge = edge, Swatch = sw, PlateName = plateName, TitleText = tt, Big = big, Name = name, Source = src, Tier = tier, TierBar = tierBar, Ribbon = ribbon }
-		card.Btn = button(f, "Btn_ITEM", "", { Position = UDim2.fromScale(0.07, 0.74), Size = UDim2.fromScale(0.86, 0.19) })
+		stroke(Kit.text(ribbon, { Name = "Label", Text = "EQUIPPED", ZIndex = 5, Position = UDim2.fromScale(0.08, 0.15), Size = UDim2.fromScale(0.84, 0.7) }))
+		local card = { Home = f.Position, Frame = f, Edge = edge, Rainbow = rainbow, Swatch = sw, PlateName = plateName, TitleText = tt, Big = big, Name = name, Source = src, Tier = tier, TierBar = tierBar, Ribbon = ribbon }
+		card.Btn = button(f, "Btn_ITEM", "", { Position = UDim2.fromScale(0.07, 0.75), Size = UDim2.fromScale(0.86, 0.19) }, GREEN)
 		card.Btn.Label.Position = UDim2.fromScale(0.08, 0.24)
 		card.Btn.Label.Size = UDim2.fromScale(0.84, 0.52)
 		card.BtnCoin = Kit.icon(card.Btn, "Coin", C.Gold, { Name = "Coin", Position = UDim2.fromScale(0.04, 0.2), Size = UDim2.fromScale(0.14, 0.6), Visible = false })
@@ -21564,19 +21631,20 @@ function ShopScreen.Build(r, stage, remote)
 		UISound.Play("Move")
 		refresh()
 	end
-	ui.Prev = button(box, "Btn_PREV", "<", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.74, 0.93), Size = UDim2.fromScale(0.06, 0.065), Visible = false })
-	ui.Next = button(box, "Btn_NEXT", ">", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.92, 0.93), Size = UDim2.fromScale(0.06, 0.065), Visible = false })
-	ui.PageText = Kit.text(box, { Name = "Page", Text = "", Visible = false, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.83, 0.93), Size = UDim2.fromScale(0.1, 0.03) })
+	ui.Prev = button(box, "Btn_PREV", "<", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.8, 0.235), Size = UDim2.fromScale(0.05, 0.058), Visible = false, ZIndex = 2 }, SLATE)
+	ui.Next = button(box, "Btn_NEXT", ">", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.93, 0.235), Size = UDim2.fromScale(0.05, 0.058), Visible = false, ZIndex = 2 }, SLATE)
+	ui.PageText = stroke(Kit.text(box, { Name = "Page", Text = "", Visible = false, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.865, 0.235), Size = UDim2.fromScale(0.07, 0.03), ZIndex = 2 }))
+	Kit.text(box, { Name = "Foot", Text = "COINS COME FROM MATCHES  /  PRESS BUY TWICE TO CONFIRM", TextColor3 = C.Paper, Position = UDim2.fromScale(0.15, 0.948), Size = UDim2.fromScale(0.7, 0.028) })
 	ui.Prev.Activated:Connect(function()
 		turn(-1)
 	end)
 	ui.Next.Activated:Connect(function()
 		turn(1)
 	end)
-	local back = button(box, "Btn_BACK", "BACK", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.93), Size = UDim2.fromScale(0.18, 0.065) })
-	Kit.icon(back, "Back", C.Paper, { Name = "Icon", Position = UDim2.fromScale(0.06, 0.2), Size = UDim2.fromScale(0.14, 0.6) })
-	back.Label.Position = UDim2.fromScale(0.22, 0.22)
-	back.Label.Size = UDim2.fromScale(0.7, 0.56)
+	-- CLOSE: the red X on the top-right corner of the frame (Esc / Backspace / B too)
+	local back = button(box, "Btn_BACK", "X", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.985, -0.005), Size = UDim2.fromScale(0.058, 0.1), ZIndex = 6 }, C.Red)
+	back.Label.Position = UDim2.fromScale(0.18, 0.16)
+	back.Label.Size = UDim2.fromScale(0.64, 0.64)
 	back.Activated:Connect(function()
 		UISound.Play("Back")
 		router.Go("Main")
@@ -24521,15 +24589,21 @@ check(shop.Card1.Tier.Text == "COMMON" and shop.Card3.Tier.Text == "RARE" and sh
 click(shop.Tab_BANNER)
 check(shop.Card1.Ribbon.Visible and not shop.Card2.Ribbon.Visible and shop.Card2.Swatch.BackgroundColor3 == DuelConfig.Shop.Items[2].Color, "banner previews: the equipped one is marked")
 check(shop.Card2.Btn_ITEM.Coin.Visible and not shop.Card1.Btn_ITEM.Coin.Visible, "a coin on the BUY button only")
-do -- nothing overlaps the BACK button
+do -- the framed window: BACK is the red X on the top corner, clear of the tabs and cards; a gold title banner
 	local back = shop.Btn_BACK
-	local bt = back.Position.Y.Scale - back.Size.Y.Scale / 2
+	local bb = back.Position.Y.Scale + back.Size.Y.Scale / 2
+	local top = 1
+	for i = 1, 8 do
+		top = math.min(top, shop["Card" .. i].Position.Y.Scale)
+	end
+	check(bb < top and back.Position.X.Scale > 0.95 and back.Label.Text == "X", "the close X sits on the top-right corner, above the cards")
+	check(shop.TitleBanner.Title.Text == "SHOP" and shop.InfoBar and shop.Card1.Btn_ITEM.Label:FindFirstChildOfClass("UIStroke") ~= nil, "SHOP: a title banner, an info strip, white text with a black outline")
 	local low = 0
 	for i = 1, 8 do
 		local c = shop["Card" .. i]
 		low = math.max(low, c.Position.Y.Scale + c.Size.Y.Scale)
 	end
-	check(low < bt, "the cards end above BACK (" .. low .. " < " .. bt .. ")")
+	check(low < 0.95, "the cards end inside the window (" .. low .. ")")
 end
 click(shop.Tab_TITLE)
 Profile.Reward(p1, "Tutorial")
