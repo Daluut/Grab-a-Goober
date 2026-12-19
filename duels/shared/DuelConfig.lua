@@ -25,8 +25,8 @@ DuelConfig.Art = {
 	-- (the old frames were shrunk to 62 px, which made them soft). One image each: assets/duels/v2/fighter_NN_1.png
 	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red; KAZE himself left the roster in C55).
 	V2 = {
-		-- slot 1 is HOKU now (KAZE's frames redrawn in HOKU's teal by tools/classic_v2.py). 0 until the new
-		-- fighter_01_1.png is uploaded; until then slot 1 shows the old sheet.
+		-- slot 1 waits for a new fighter (the user's own design; HOKU's recoloured art was removed in C57).
+		-- 0 until that fighter's fighter_01_1.png is made and uploaded; until then slot 1 shows the old sheet.
 		[1] = { Sheets = { 0 } }, -- fighter_01_1.png
 		[2] = { Sheets = { 105449250556869 } }, -- fighter_02_1.png
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
@@ -229,8 +229,9 @@ end
 -- platform; whoever lights the Last Lantern is granted one wish.
 DuelConfig.Tournament = "The Lantern Shrine Tournament"
 DuelConfig.Roster = {
-	-- slot 1 was KAZE until C55. He was retired from the roster (his art and files stay in assets/ and tools/);
-	-- HOKU took his place, and Progression.Renamed carries saved KAZE progress over to HOKU.
+	-- slot 1 was KAZE until C55 (his art and files stay in assets/ and tools/), then HOKU. HOKU is being
+	-- replaced by a new fighter of the user's own design: this entry (name, lore, moves, stances, ending) is
+	-- rewritten when that fighter's sheet and name arrive. Progression.Renamed carries saved progress across.
 	{ Name = "HOKU", Title = "Storm Staff", Style = "Staff fighting", Accent = rgb(46, 178, 170),
 		Kit = { S1 = "Dash", S1Name = "SQUALL STEP", S2 = "Rise", S2Name = "CYCLONE POLE", Ult = "EYE OF THE STORM" },
 		Lore = "A ferryman's son from the river towns who learned the staff by poling boats through flood water. He wants the Last Lantern to calm the river that drowns the lowlands every spring. He crossed HAYATE's pass by boat, which HAYATE still counts as cheating." },

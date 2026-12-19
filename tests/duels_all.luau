@@ -1556,8 +1556,8 @@ DuelConfig.Art = {
 	-- (the old frames were shrunk to 62 px, which made them soft). One image each: assets/duels/v2/fighter_NN_1.png
 	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red; KAZE himself left the roster in C55).
 	V2 = {
-		-- slot 1 is HOKU now (KAZE's frames redrawn in HOKU's teal by tools/classic_v2.py). 0 until the new
-		-- fighter_01_1.png is uploaded; until then slot 1 shows the old sheet.
+		-- slot 1 waits for a new fighter (the user's own design; HOKU's recoloured art was removed in C57).
+		-- 0 until that fighter's fighter_01_1.png is made and uploaded; until then slot 1 shows the old sheet.
 		[1] = { Sheets = { 0 } }, -- fighter_01_1.png
 		[2] = { Sheets = { 105449250556869 } }, -- fighter_02_1.png
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
@@ -1760,8 +1760,9 @@ end
 -- platform; whoever lights the Last Lantern is granted one wish.
 DuelConfig.Tournament = "The Lantern Shrine Tournament"
 DuelConfig.Roster = {
-	-- slot 1 was KAZE until C55. He was retired from the roster (his art and files stay in assets/ and tools/);
-	-- HOKU took his place, and Progression.Renamed carries saved KAZE progress over to HOKU.
+	-- slot 1 was KAZE until C55 (his art and files stay in assets/ and tools/), then HOKU. HOKU is being
+	-- replaced by a new fighter of the user's own design: this entry (name, lore, moves, stances, ending) is
+	-- rewritten when that fighter's sheet and name arrive. Progression.Renamed carries saved progress across.
 	{ Name = "HOKU", Title = "Storm Staff", Style = "Staff fighting", Accent = rgb(46, 178, 170),
 		Kit = { S1 = "Dash", S1Name = "SQUALL STEP", S2 = "Rise", S2Name = "CYCLONE POLE", Ult = "EYE OF THE STORM" },
 		Lore = "A ferryman's son from the river towns who learned the staff by poling boats through flood water. He wants the Last Lantern to calm the river that drowns the lowlands every spring. He crossed HAYATE's pass by boat, which HAYATE still counts as cheating." },
@@ -2643,7 +2644,7 @@ return {
 	CenterX = 64,
 	Ratio = 2,
 	Fighters = {
-		[1] = { -- 01_hoku
+		[1] = { -- 01_kaze
 			Sheets = 1,
 			Scale = 1.105, -- drawn this much larger so the idle stands 126 px tall like everyone
 			Head = { X = 40, Y = 5, Size = 45 },
@@ -11542,10 +11543,11 @@ function CharacterSelect.Build(router, stage)
 		local f = Kit.make("Frame", { Name = "Edge" .. e[1], BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0, Position = e[3], Size = e[4] }, vig)
 		Kit.make("UIGradient", { Rotation = e[2], Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) }) }, f)
 	end
-	-- one wide diagonal band behind the fighter, in their colour, soft at both sides
-	self.Band = Kit.make("Frame", { Name = "Band", BackgroundColor3 = C.Red, BackgroundTransparency = 0.6, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.52, 0.5), Size = UDim2.fromScale(0.3, 1.7), Rotation = 14 }, stage)
+	-- one diagonal band behind the fighter, in their colour, soft at both sides (narrow and steep enough that
+	-- it ends before the info panel at the top and the roster at the bottom)
+	self.Band = Kit.make("Frame", { Name = "Band", BackgroundColor3 = C.Red, BackgroundTransparency = 0.6, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.52, 0.5), Size = UDim2.fromScale(0.22, 1.7), Rotation = 8 }, stage)
 	Kit.make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.22, 0.35), NumberSequenceKeypoint.new(0.78, 0.35), NumberSequenceKeypoint.new(1, 1) }) }, self.Band)
-	self.BandEdge = Kit.make("Frame", { Name = "BandEdge", BackgroundColor3 = C.Red, BackgroundTransparency = 0.45, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.66, 0.5), Size = UDim2.fromScale(0.005, 1.7), Rotation = 14 }, self.Band.Parent)
+	self.BandEdge = Kit.make("Frame", { Name = "BandEdge", BackgroundColor3 = C.Red, BackgroundTransparency = 0.45, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.615, 0.5), Size = UDim2.fromScale(0.005, 1.7), Rotation = 8 }, self.Band.Parent)
 	-- the fighter's name, huge and faint, rolling sideways in a seamless loop (three copies, end to end)
 	local roll = Kit.make("Frame", { Name = "NameRoll", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0, 0.2), Size = UDim2.fromScale(1, 0.3) }, stage)
 	self.NameRoll = roll
@@ -11575,7 +11577,8 @@ function CharacterSelect.Build(router, stage)
 	self.Mode = Kit.text(head, { Name = "Mode", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.55, 0.36), Size = UDim2.fromScale(0.42, 0.28) })
 
 	-- CENTRE: showcase
-	-- (not clipped: a weapon may reach past the edges; the grid and info panel, made later, stay on top of it)
+	-- (not clipped: a weapon may reach past the edges; the roster, mastery, skins and info panels have ZIndex 3
+	-- against the showcase's 1, so a long weapon or cape goes under them, never over the lore or a name)
 	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, ClipsDescendants = false, Position = UDim2.fromScale(0.37, 0.09), Size = UDim2.fromScale(0.31, 0.86) }, stage)
 	local back = Kit.make("Frame", { Name = "Backdrop", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, show)
 	-- a soft light cone from above: a stepped pixel beam, narrow at the top and wide at the floor, faint
@@ -11630,7 +11633,7 @@ function CharacterSelect.Build(router, stage)
 
 	-- LEFT: roster grid ------------------------------------------------------------------------------------
 	-- square-ish tiles: the grid keeps COLS : ROWS x TILE_TALL, so every cell keeps its shape at any screen
-	local grid = Kit.make("Frame", { Name = "Grid", BackgroundTransparency = 1, Position = UDim2.fromScale(0.03, 0.12), Size = UDim2.fromScale(0.325, 0.6) }, stage)
+	local grid = Kit.make("Frame", { Name = "Grid", BackgroundTransparency = 1, ZIndex = 3, Position = UDim2.fromScale(0.03, 0.12), Size = UDim2.fromScale(0.325, 0.6) }, stage)
 	local TILE_TALL = 1.15 -- tiles are a little taller than wide: room for the face and the name strip
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = COLS / (ROWS * TILE_TALL) }, grid)
 	self.Grid = grid
@@ -11709,7 +11712,7 @@ function CharacterSelect.Build(router, stage)
 	end }
 
 	-- UNDER THE GRID: a slim MASTERY bar, then the SKINS strip --------------------------------------------
-	local mast = Kit.panel(stage, { Name = "Mastery", Position = UDim2.fromScale(0.035, 0.75), Size = UDim2.fromScale(0.42, 0.06) })
+	local mast = Kit.panel(stage, { Name = "Mastery", ZIndex = 3, Position = UDim2.fromScale(0.035, 0.75), Size = UDim2.fromScale(0.42, 0.06) })
 	self.MasteryHead = Kit.text(mast, { Name = "Head", Text = "MASTERY", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.025, 0.14), Size = UDim2.fromScale(0.3, 0.3) })
 	self.MasteryLevel = Kit.text(mast, { Name = "Level", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.025, 0.55), Size = UDim2.fromScale(0.12, 0.32) })
 	local track = Kit.make("Frame", { Name = "Track", BackgroundColor3 = C.Ink, BorderSizePixel = 0, ClipsDescendants = true, Position = UDim2.fromScale(0.16, 0.6), Size = UDim2.fromScale(0.52, 0.24) }, mast)
@@ -11723,7 +11726,7 @@ function CharacterSelect.Build(router, stage)
 	self.MasteryNextBox = nxt
 	self.MasteryNext = Kit.text(nxt, { Name = "Next", Text = "", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.3, 0.26), Size = UDim2.fromScale(0.66, 0.48) })
 	-- SKINS: the fighter's palette, and two more slots that are not made yet (shown locked, not faked)
-	local skins = Kit.panel(stage, { Name = "Skins", Position = UDim2.fromScale(0.035, 0.82), Size = UDim2.fromScale(0.42, 0.07) })
+	local skins = Kit.panel(stage, { Name = "Skins", ZIndex = 3, Position = UDim2.fromScale(0.035, 0.82), Size = UDim2.fromScale(0.42, 0.07) })
 	Kit.text(skins, { Name = "Head", Text = "SKINS", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.025, 0.3), Size = UDim2.fromScale(0.12, 0.4) })
 	self.Swatches = {}
 	for i = 1, 3 do
@@ -11741,7 +11744,7 @@ function CharacterSelect.Build(router, stage)
 	self.SkinNote = Kit.text(skins, { Name = "Note", Text = "DEFAULT   MORE PALETTES: NOT MADE YET", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.49, 0.34), Size = UDim2.fromScale(0.49, 0.32) })
 
 	-- RIGHT: information panel -------------------------------------------------------------------------------
-	local info = Kit.panel(stage, { Name = "Info", Position = UDim2.fromScale(0.7, 0.12), Size = UDim2.fromScale(0.27, 0.76), ClipsDescendants = true })
+	local info = Kit.panel(stage, { Name = "Info", ZIndex = 3, Position = UDim2.fromScale(0.7, 0.12), Size = UDim2.fromScale(0.27, 0.76), ClipsDescendants = true })
 	-- the name on a slanted banner in the fighter's colour
 	self.Banner = Kit.slant(info, { Name = "Banner", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.06, 0.035), Size = UDim2.fromScale(0.8, 0.1) }, 0.4, 5)
 	local nameClip = Kit.make("Frame", { Name = "NameClip", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.08, 0.045), Size = UDim2.fromScale(0.86, 0.08) }, info)
@@ -12314,13 +12317,14 @@ function CharacterSelect.Build(router, stage)
 		local left = 0.03 + colW + 0.02
 		self.ShowBox.Position = UDim2.fromScale(left, 0.09)
 		self.ShowBox.Size = UDim2.fromScale(L.InfoX - 0.015 - left, 0.86)
-		-- the wide diagonal band sits behind the fighter (it leans 14 degrees: its centre is set a little right so
-		-- it crosses the fighter's body, low in the showcase)
+		-- the diagonal band sits behind the fighter, centred on the showcase. It leans 8 degrees and its outer
+		-- 22% each side is faded out, so its visible part ends before the info panel even at the top of the screen
+		-- (it used to be 1.5x the showcase and lean 14 degrees, and ran into the name banner)
 		local sw = L.InfoX - 0.015 - left
-		local cx = left + sw / 2 + 0.03
+		local cx = left + sw / 2
 		self.Band.Position = UDim2.fromScale(cx, 0.5)
-		self.Band.Size = UDim2.fromScale(sw * 1.5, 1.7)
-		self.BandEdge.Position = UDim2.fromScale(cx + sw * 0.5 + 0.012, 0.5)
+		self.Band.Size = UDim2.fromScale(sw * 0.85, 1.7)
+		self.BandEdge.Position = UDim2.fromScale(cx + sw * 0.85 * 0.28, 0.5)
 		-- the platform glow and sparks at a pixel size that suits the screen
 		local px = math.max(2, math.floor(st.Y / 180))
 		for _, s in ipairs(self.Sparks) do
@@ -24732,6 +24736,8 @@ do -- SIZING: the grid takes the left column at every screen shape, with the mas
 	check(tallOk and not bt.Visible, "4:3 screens get cinema bars above and below the 16:9 stage; 16:9 has none")
 end
 check(ss.Grid.Tile1.Accent.NameTag.Text == DuelConfig.Roster[1].Name, "each tile names its fighter")
+check(ss.Info.ZIndex > ss.Showcase.ZIndex and ss.Grid.ZIndex > ss.Showcase.ZIndex and ss.Mastery.ZIndex > ss.Showcase.ZIndex and ss.Skins.ZIndex > ss.Showcase.ZIndex, "a big fighter goes under the roster and the info panel, never over the lore or a name")
+check(ss.Band.Rotation <= 8 and ss.Band.Position.X.Scale + ss.Band.Size.X.Scale * 0.28 + 0.07 < ss.Info.Position.X.Scale and ss.BandEdge.Position.X.Scale + 0.07 < ss.Info.Position.X.Scale, "the colour band behind the fighter ends before the info panel")
 do -- the hovered tile lifts its stripe: the name must come up with it (it was hidden under the stripe)
 	local cur = sel.Cursor
 	local acc = ss.Grid["Tile" .. cur].Accent

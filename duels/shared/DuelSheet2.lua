@@ -12,7 +12,7 @@ return {
 	CenterX = 64,
 	Ratio = 2,
 	Fighters = {
-		[1] = { -- 01_hoku
+		[1] = { -- 01_kaze
 			Sheets = 1,
 			Scale = 1.105, -- drawn this much larger so the idle stands 126 px tall like everyone
 			Head = { X = 40, Y = 5, Size = 45 },
