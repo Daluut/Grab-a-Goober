@@ -1924,6 +1924,22 @@ DuelConfig.Shop = {
 		{ Id = "TitleStorm", Kind = "Title", Name = "EYE OF THE STORM", Price = 250 },
 		{ Id = "TitleUnbroken", Kind = "Title", Name = "THE UNBROKEN", Price = 350 },
 		{ Id = "TitleLast", Kind = "Title", Name = "LAST LANTERN", Price = 600 },
+		{ Id = "BannerSakura", Kind = "Banner", Name = "SAKURA BANNER", Price = 180, Color = rgb(240, 132, 172) },
+		{ Id = "BannerStorm", Kind = "Banner", Name = "STORM BANNER", Price = 220, Color = rgb(70, 92, 130) },
+		{ Id = "BannerForge", Kind = "Banner", Name = "FORGE BANNER", Price = 260, Color = rgb(190, 70, 30) },
+		{ Id = "BannerFrost", Kind = "Banner", Name = "FROST BANNER", Price = 320, Color = rgb(150, 214, 236) },
+		{ Id = "TitleBlade", Kind = "Title", Name = "BLADE OF DAWN", Price = 120 },
+		{ Id = "TitleWander", Kind = "Title", Name = "WANDERING FIST", Price = 180 },
+		{ Id = "TitleNeon", Kind = "Title", Name = "NEON RONIN", Price = 220 },
+		{ Id = "TitleBell", Kind = "Title", Name = "TEMPLE BELL", Price = 300 },
+		{ Id = "TitleKing", Kind = "Title", Name = "KING OF THE PASS", Price = 450 },
+		-- HIT SPARKS: the colour of the sparks your hits throw (instead of your fighter's colour). Looks only.
+		{ Id = "SparkEmber", Kind = "Spark", Name = "EMBER SPARKS", Price = 150, Color = rgb(255, 120, 40) },
+		{ Id = "SparkFrost", Kind = "Spark", Name = "FROST SPARKS", Price = 150, Color = rgb(140, 220, 255) },
+		{ Id = "SparkJade", Kind = "Spark", Name = "JADE SPARKS", Price = 200, Color = rgb(90, 230, 140) },
+		{ Id = "SparkSakura", Kind = "Spark", Name = "SAKURA SPARKS", Price = 200, Color = rgb(255, 150, 200) },
+		{ Id = "SparkVoid", Kind = "Spark", Name = "VOID SPARKS", Price = 300, Color = rgb(170, 90, 255) },
+		{ Id = "SparkGold", Kind = "Spark", Name = "GOLDEN SPARKS", Price = 500, Color = rgb(255, 214, 80) },
 		-- not for coins: Source says where they come from (shown in the shop once owned)
 		{ Id = "TitleVip", Kind = "Title", Name = "VIP", Source = "VIP pass" },
 		{ Id = "BannerVip", Kind = "Banner", Name = "VIP BANNER", Color = rgb(246, 196, 72), Source = "VIP pass" },
@@ -7749,7 +7765,7 @@ function Profile.Clean(t)
 		end
 	end
 	if type(t.Equipped) == "table" then
-		for _, kind in ipairs({ "Banner", "Title" }) do
+		for _, kind in ipairs({ "Banner", "Title", "Spark" }) do
 			local id = t.Equipped[kind]
 			local it = DuelConfig.ShopById[id]
 			if it and it.Kind == kind and out.Owned[id] then
@@ -7768,6 +7784,7 @@ local function publish(player)
 	player:SetAttribute("Coins", d.Coins)
 	player:SetAttribute("Banner", d.Equipped.Banner or "")
 	player:SetAttribute("Title", d.Equipped.Title or "")
+	player:SetAttribute("Spark", d.Equipped.Spark or "")
 	d.Vip = d.Passes.Vip == true
 	player:SetAttribute("Vip", d.Vip)
 	player:SetAttribute("DataLoaded", loaded[player] == true)
@@ -8007,7 +8024,7 @@ function Profile.Equip(player, id)
 	if not d then
 		return false
 	end
-	if id == "Banner" or id == "Title" then
+	if id == "Banner" or id == "Title" or id == "Spark" then
 		d.Equipped[id] = nil
 	else
 		local it = DuelConfig.ShopById[id]
@@ -13026,6 +13043,12 @@ function Fx.Step(now, dt, views)
 						if m ~= model then
 							local r = DuelConfig.Roster[m:GetAttribute("FighterId") or 1]
 							color = r and r.Accent or color
+							-- HIT SPARKS from the shop: the attacker's own spark colour
+							local owner = game:GetService("Players"):GetPlayerFromCharacter(m)
+							local it = owner and DuelConfig.ShopById[owner:GetAttribute("Spark") or ""]
+							if it and it.Kind == "Spark" and it.Color then
+								color = it.Color
+							end
 						end
 					end
 					Fx.Spark(pos + Vector3.new(0, 0.6, 0), color, math.clamp(math.floor(dmg * 1.2), 5, 16), 10 + dmg)
@@ -17768,7 +17791,7 @@ end
 
 -- the tabs: cosmetics always; COINS and PASSES only when something in them is set up
 function ShopScreen.Tabs()
-	local t = { "Banner", "Title" }
+	local t = { "Banner", "Title", "Spark" }
 	if #coinPacks() > 0 then
 		table.insert(t, "Coins")
 	end
@@ -17778,8 +17801,8 @@ function ShopScreen.Tabs()
 	return t
 end
 
-local TAB_LABEL = { Banner = "BANNERS", Title = "TITLES", Coins = "COINS", Passes = "PASSES" }
-local TAB_ICON = { Banner = "Star", Title = "Medal", Coins = "Coin", Passes = "Shop" }
+local TAB_LABEL = { Banner = "BANNERS", Title = "TITLES", Spark = "HIT SPARKS", Coins = "COINS", Passes = "PASSES" }
+local TAB_ICON = { Banner = "Star", Title = "Medal", Spark = "Fight", Coins = "Coin", Passes = "Shop" }
 
 -- the tier label of an item (DuelConfig.Shop.Tiers: by price; no price = Special)
 function ShopScreen.TierOf(it)
@@ -17810,6 +17833,11 @@ local function drawPlate(card, it, d)
 	card.TitleText.Text = title and title.Name or "FIGHTER"
 	card.TitleText.TextColor3 = it.Kind == "Title" and C.Gold or C.Paper
 	card.TitleText.TextTransparency = (it.Kind == "Title" or title) and 0 or 0.4
+	if it.Kind == "Spark" then -- the plate shows the spark colour as a burst of pixels
+		card.Swatch.BackgroundColor3 = it.Color
+		card.TitleText.Text = "YOUR HITS SPARK " .. it.Name:gsub(" SPARKS", "")
+		card.TitleText.TextColor3 = it.Color
+	end
 end
 
 local function setButton(card, label, color, ink)
@@ -17857,8 +17885,20 @@ local function refresh()
 		end
 	end
 	ui.Empty.Visible = #entries == 0
+	-- PAGES: more items than cards: < and > turn the page (kept per tab)
+	local per = #ui.Cards
+	local pages = math.max(1, math.ceil(#entries / per))
+	ShopScreen.Pages = ShopScreen.Pages or {}
+	local page = math.clamp(ShopScreen.Pages[ShopScreen.Tab] or 1, 1, pages)
+	ShopScreen.Pages[ShopScreen.Tab] = page
+	if ui.PageText then
+		ui.PageText.Text = page .. " / " .. pages
+		ui.PageText.Visible = pages > 1
+		ui.Prev.Visible = pages > 1
+		ui.Next.Visible = pages > 1
+	end
 	for i, card in ipairs(ui.Cards) do
-		local e = entries[i]
+		local e = entries[(page - 1) * per + i]
 		card.Frame.Visible = e ~= nil
 		card.Entry = e
 		if card.Item ~= (e and (e.Item or e.Pack or e.Pass)) then
@@ -17966,7 +18006,7 @@ function ShopScreen.Build(r, stage, remote)
 	ui.Record = Kit.text(box, { Name = "Record", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.965, 0.122), Size = UDim2.fromScale(0.25, 0.025) })
 	-- tabs (COINS / PASSES only show when something in them is set up)
 	ui.Tabs = {}
-	for i, kind in ipairs({ "Banner", "Title", "Coins", "Passes" }) do
+	for i, kind in ipairs({ "Banner", "Title", "Spark", "Coins", "Passes" }) do
 		local b = Kit.make("TextButton", { Name = "Tab_" .. kind:upper(), Text = "", AutoButtonColor = true, BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.035 + (i - 1) * 0.165, 0.155), Size = UDim2.fromScale(0.15, 0.065) }, box)
 		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, b)
 		b:SetAttribute("Icon", true)
@@ -18061,6 +18101,21 @@ function ShopScreen.Build(r, stage, remote)
 		end)
 		ui.Cards[i] = card
 	end
+	local function turn(d)
+		ShopScreen.Pages = ShopScreen.Pages or {}
+		ShopScreen.Pages[ShopScreen.Tab] = (ShopScreen.Pages[ShopScreen.Tab] or 1) + d
+		UISound.Play("Move")
+		refresh()
+	end
+	ui.Prev = button(box, "Btn_PREV", "<", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.74, 0.93), Size = UDim2.fromScale(0.06, 0.065), Visible = false })
+	ui.Next = button(box, "Btn_NEXT", ">", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.92, 0.93), Size = UDim2.fromScale(0.06, 0.065), Visible = false })
+	ui.PageText = Kit.text(box, { Name = "Page", Text = "", Visible = false, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.83, 0.93), Size = UDim2.fromScale(0.1, 0.03) })
+	ui.Prev.Activated:Connect(function()
+		turn(-1)
+	end)
+	ui.Next.Activated:Connect(function()
+		turn(1)
+	end)
 	local back = button(box, "Btn_BACK", "BACK", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.93), Size = UDim2.fromScale(0.18, 0.065) })
 	Kit.icon(back, "Back", C.Paper, { Name = "Icon", Position = UDim2.fromScale(0.06, 0.2), Size = UDim2.fromScale(0.14, 0.6) })
 	back.Label.Position = UDim2.fromScale(0.22, 0.22)
@@ -20468,7 +20523,16 @@ click(ms.Nav.Opt_Shop)
 settle()
 local shop = gui.Shop.Stage.Box
 check(gui.Shop.Visible and shop.Purse.Coins.Text == tostring(START), "SHOP opens with your coins")
-check(shop:FindFirstChild("VipCard") == nil and not shop.Tab_COINS.Visible and not shop.Tab_PASSES.Visible and #ShopScreen.Tabs() == 2, "no Robux product set up: none shown (no COMING SOON)")
+check(shop:FindFirstChild("VipCard") == nil and not shop.Tab_COINS.Visible and not shop.Tab_PASSES.Visible and #ShopScreen.Tabs() == 3, "no Robux product set up: none shown (no COMING SOON)")
+do -- HIT SPARKS: a third cosmetic tab; more banners than cards turn into pages
+	check(shop.Tab_SPARK.Visible and shop.Tab_SPARK.Label.Text == "HIT SPARKS", "SHOP has a HIT SPARKS tab")
+	click(shop.Tab_BANNER)
+	check(shop.Btn_NEXT.Visible and shop.Page.Text == "1 / 2", "more banners than fit: pages")
+	click(shop.Btn_NEXT)
+	check(shop.Page.Text == "2 / 2" and shop.Card1.Visible, "the next page shows the rest")
+	click(shop.Btn_PREV)
+	check(shop.Page.Text == "1 / 2", "and back")
+end
 local first = DuelConfig.Shop.Items[1]
 check(shop.Card1.ItemName.Text == first.Name and shop.Card1.Btn_ITEM.Label.Text == "BUY " .. first.Price, "cards show name and price")
 click(shop.Card1.Btn_ITEM)
@@ -20517,6 +20581,7 @@ local c0 = Profile.Get(p1).Coins
 send(p1, "TutorialDone")
 check(Profile.Get(p1).Coins == c0 and Profile.Get(p1).TutorialDone, "the tutorial pays once")
 check(Profile.Clean({ Coins = -5, Owned = { Fake = true, [first.Id] = true }, Equipped = { Banner = "TitleRookie" } }).Coins == DuelConfig.Shop.StartCoins, "saved profiles are checked before they are kept")
+check(Profile.Clean({ Owned = { SparkJade = true }, Equipped = { Spark = "SparkJade" } }).Equipped.Spark == "SparkJade" and Profile.Clean({ Owned = {}, Equipped = { Spark = "SparkJade" } }).Equipped.Spark == nil, "HIT SPARKS: kept only when owned")
 shop.Btn_BACK.Activated:Fire()
 settle()
 check(Menu.Current == "Main", "BACK leaves the shop")
@@ -22654,7 +22719,7 @@ do
 	MenuC.Go("Main")
 	E.__STEP(1)
 	PR.Coins[1].Id, PR.Passes[1].Id = 0, 0
-	check(#ShopC.Tabs() == 2, "ids back to 0: hidden again")
+	check(#ShopC.Tabs() == 3, "ids back to 0: hidden again")
 	Players.PlayerRemoving:Fire(buyer)
 	Players.PlayerRemoving:Fire(fresh)
 	E.__STEP(0.5)

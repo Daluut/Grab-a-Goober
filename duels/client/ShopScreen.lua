@@ -82,7 +82,7 @@ end
 
 -- the tabs: cosmetics always; COINS and PASSES only when something in them is set up
 function ShopScreen.Tabs()
-	local t = { "Banner", "Title" }
+	local t = { "Banner", "Title", "Spark" }
 	if #coinPacks() > 0 then
 		table.insert(t, "Coins")
 	end
@@ -92,8 +92,8 @@ function ShopScreen.Tabs()
 	return t
 end
 
-local TAB_LABEL = { Banner = "BANNERS", Title = "TITLES", Coins = "COINS", Passes = "PASSES" }
-local TAB_ICON = { Banner = "Star", Title = "Medal", Coins = "Coin", Passes = "Shop" }
+local TAB_LABEL = { Banner = "BANNERS", Title = "TITLES", Spark = "HIT SPARKS", Coins = "COINS", Passes = "PASSES" }
+local TAB_ICON = { Banner = "Star", Title = "Medal", Spark = "Fight", Coins = "Coin", Passes = "Shop" }
 
 -- the tier label of an item (DuelConfig.Shop.Tiers: by price; no price = Special)
 function ShopScreen.TierOf(it)
@@ -124,6 +124,11 @@ local function drawPlate(card, it, d)
 	card.TitleText.Text = title and title.Name or "FIGHTER"
 	card.TitleText.TextColor3 = it.Kind == "Title" and C.Gold or C.Paper
 	card.TitleText.TextTransparency = (it.Kind == "Title" or title) and 0 or 0.4
+	if it.Kind == "Spark" then -- the plate shows the spark colour as a burst of pixels
+		card.Swatch.BackgroundColor3 = it.Color
+		card.TitleText.Text = "YOUR HITS SPARK " .. it.Name:gsub(" SPARKS", "")
+		card.TitleText.TextColor3 = it.Color
+	end
 end
 
 local function setButton(card, label, color, ink)
@@ -171,8 +176,20 @@ local function refresh()
 		end
 	end
 	ui.Empty.Visible = #entries == 0
+	-- PAGES: more items than cards: < and > turn the page (kept per tab)
+	local per = #ui.Cards
+	local pages = math.max(1, math.ceil(#entries / per))
+	ShopScreen.Pages = ShopScreen.Pages or {}
+	local page = math.clamp(ShopScreen.Pages[ShopScreen.Tab] or 1, 1, pages)
+	ShopScreen.Pages[ShopScreen.Tab] = page
+	if ui.PageText then
+		ui.PageText.Text = page .. " / " .. pages
+		ui.PageText.Visible = pages > 1
+		ui.Prev.Visible = pages > 1
+		ui.Next.Visible = pages > 1
+	end
 	for i, card in ipairs(ui.Cards) do
-		local e = entries[i]
+		local e = entries[(page - 1) * per + i]
 		card.Frame.Visible = e ~= nil
 		card.Entry = e
 		if card.Item ~= (e and (e.Item or e.Pack or e.Pass)) then
@@ -280,7 +297,7 @@ function ShopScreen.Build(r, stage, remote)
 	ui.Record = Kit.text(box, { Name = "Record", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.965, 0.122), Size = UDim2.fromScale(0.25, 0.025) })
 	-- tabs (COINS / PASSES only show when something in them is set up)
 	ui.Tabs = {}
-	for i, kind in ipairs({ "Banner", "Title", "Coins", "Passes" }) do
+	for i, kind in ipairs({ "Banner", "Title", "Spark", "Coins", "Passes" }) do
 		local b = Kit.make("TextButton", { Name = "Tab_" .. kind:upper(), Text = "", AutoButtonColor = true, BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.035 + (i - 1) * 0.165, 0.155), Size = UDim2.fromScale(0.15, 0.065) }, box)
 		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, b)
 		b:SetAttribute("Icon", true)
@@ -375,6 +392,21 @@ function ShopScreen.Build(r, stage, remote)
 		end)
 		ui.Cards[i] = card
 	end
+	local function turn(d)
+		ShopScreen.Pages = ShopScreen.Pages or {}
+		ShopScreen.Pages[ShopScreen.Tab] = (ShopScreen.Pages[ShopScreen.Tab] or 1) + d
+		UISound.Play("Move")
+		refresh()
+	end
+	ui.Prev = button(box, "Btn_PREV", "<", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.74, 0.93), Size = UDim2.fromScale(0.06, 0.065), Visible = false })
+	ui.Next = button(box, "Btn_NEXT", ">", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.92, 0.93), Size = UDim2.fromScale(0.06, 0.065), Visible = false })
+	ui.PageText = Kit.text(box, { Name = "Page", Text = "", Visible = false, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.83, 0.93), Size = UDim2.fromScale(0.1, 0.03) })
+	ui.Prev.Activated:Connect(function()
+		turn(-1)
+	end)
+	ui.Next.Activated:Connect(function()
+		turn(1)
+	end)
 	local back = button(box, "Btn_BACK", "BACK", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.93), Size = UDim2.fromScale(0.18, 0.065) })
 	Kit.icon(back, "Back", C.Paper, { Name = "Icon", Position = UDim2.fromScale(0.06, 0.2), Size = UDim2.fromScale(0.14, 0.6) })
 	back.Label.Position = UDim2.fromScale(0.22, 0.22)

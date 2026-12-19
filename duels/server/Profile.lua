@@ -106,7 +106,7 @@ function Profile.Clean(t)
 		end
 	end
 	if type(t.Equipped) == "table" then
-		for _, kind in ipairs({ "Banner", "Title" }) do
+		for _, kind in ipairs({ "Banner", "Title", "Spark" }) do
 			local id = t.Equipped[kind]
 			local it = DuelConfig.ShopById[id]
 			if it and it.Kind == kind and out.Owned[id] then
@@ -125,6 +125,7 @@ local function publish(player)
 	player:SetAttribute("Coins", d.Coins)
 	player:SetAttribute("Banner", d.Equipped.Banner or "")
 	player:SetAttribute("Title", d.Equipped.Title or "")
+	player:SetAttribute("Spark", d.Equipped.Spark or "")
 	d.Vip = d.Passes.Vip == true
 	player:SetAttribute("Vip", d.Vip)
 	player:SetAttribute("DataLoaded", loaded[player] == true)
@@ -364,7 +365,7 @@ function Profile.Equip(player, id)
 	if not d then
 		return false
 	end
-	if id == "Banner" or id == "Title" then
+	if id == "Banner" or id == "Title" or id == "Spark" then
 		d.Equipped[id] = nil
 	else
 		local it = DuelConfig.ShopById[id]

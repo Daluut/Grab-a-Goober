@@ -748,7 +748,16 @@ click(ms.Nav.Opt_Shop)
 settle()
 local shop = gui.Shop.Stage.Box
 check(gui.Shop.Visible and shop.Purse.Coins.Text == tostring(START), "SHOP opens with your coins")
-check(shop:FindFirstChild("VipCard") == nil and not shop.Tab_COINS.Visible and not shop.Tab_PASSES.Visible and #ShopScreen.Tabs() == 2, "no Robux product set up: none shown (no COMING SOON)")
+check(shop:FindFirstChild("VipCard") == nil and not shop.Tab_COINS.Visible and not shop.Tab_PASSES.Visible and #ShopScreen.Tabs() == 3, "no Robux product set up: none shown (no COMING SOON)")
+do -- HIT SPARKS: a third cosmetic tab; more banners than cards turn into pages
+	check(shop.Tab_SPARK.Visible and shop.Tab_SPARK.Label.Text == "HIT SPARKS", "SHOP has a HIT SPARKS tab")
+	click(shop.Tab_BANNER)
+	check(shop.Btn_NEXT.Visible and shop.Page.Text == "1 / 2", "more banners than fit: pages")
+	click(shop.Btn_NEXT)
+	check(shop.Page.Text == "2 / 2" and shop.Card1.Visible, "the next page shows the rest")
+	click(shop.Btn_PREV)
+	check(shop.Page.Text == "1 / 2", "and back")
+end
 local first = DuelConfig.Shop.Items[1]
 check(shop.Card1.ItemName.Text == first.Name and shop.Card1.Btn_ITEM.Label.Text == "BUY " .. first.Price, "cards show name and price")
 click(shop.Card1.Btn_ITEM)
@@ -797,6 +806,7 @@ local c0 = Profile.Get(p1).Coins
 send(p1, "TutorialDone")
 check(Profile.Get(p1).Coins == c0 and Profile.Get(p1).TutorialDone, "the tutorial pays once")
 check(Profile.Clean({ Coins = -5, Owned = { Fake = true, [first.Id] = true }, Equipped = { Banner = "TitleRookie" } }).Coins == DuelConfig.Shop.StartCoins, "saved profiles are checked before they are kept")
+check(Profile.Clean({ Owned = { SparkJade = true }, Equipped = { Spark = "SparkJade" } }).Equipped.Spark == "SparkJade" and Profile.Clean({ Owned = {}, Equipped = { Spark = "SparkJade" } }).Equipped.Spark == nil, "HIT SPARKS: kept only when owned")
 shop.Btn_BACK.Activated:Fire()
 settle()
 check(Menu.Current == "Main", "BACK leaves the shop")
@@ -2934,7 +2944,7 @@ do
 	MenuC.Go("Main")
 	E.__STEP(1)
 	PR.Coins[1].Id, PR.Passes[1].Id = 0, 0
-	check(#ShopC.Tabs() == 2, "ids back to 0: hidden again")
+	check(#ShopC.Tabs() == 3, "ids back to 0: hidden again")
 	Players.PlayerRemoving:Fire(buyer)
 	Players.PlayerRemoving:Fire(fresh)
 	E.__STEP(0.5)

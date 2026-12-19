@@ -523,6 +523,12 @@ function Fx.Step(now, dt, views)
 						if m ~= model then
 							local r = DuelConfig.Roster[m:GetAttribute("FighterId") or 1]
 							color = r and r.Accent or color
+							-- HIT SPARKS from the shop: the attacker's own spark colour
+							local owner = game:GetService("Players"):GetPlayerFromCharacter(m)
+							local it = owner and DuelConfig.ShopById[owner:GetAttribute("Spark") or ""]
+							if it and it.Kind == "Spark" and it.Color then
+								color = it.Color
+							end
 						end
 					end
 					Fx.Spark(pos + Vector3.new(0, 0.6, 0), color, math.clamp(math.floor(dmg * 1.2), 5, 16), 10 + dmg)
