@@ -647,7 +647,10 @@ DuelConfig.Party = {
 
 -- the side a slot fights for: 1 and 3 left, 2 and 4 right
 function DuelConfig.TeamOf(slot)
-	return slot and ((slot - 1) % 2 + 1) or 0
+	if type(slot) ~= "number" or slot < 1 then
+		return 0
+	end
+	return (slot - 1) % 2 + 1
 end
 
 -- ONLINE: waiting alone for an opponent, after this many seconds you are offered a CPU match instead

@@ -139,6 +139,10 @@ function MatchScreens.Build(hud, r, remote)
 	ui.ArcadeLine = Kit.text(res, { Name = "ArcadeLine", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 33, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromScale(0.6, 0.05), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	button("CHARACTERS", 0.76, function()
 		net:FireServer("Leave")
+		if router.InParty and router.InParty() then
+			router.Go("Party") -- a party match: back to the party lobby
+			return
+		end
 		router.Go("Select", router.LastIntent or "fight")
 	end)
 	button("MAIN MENU", 0.84, function()
@@ -267,8 +271,9 @@ function MatchScreens.Step(now)
 		local wm = bodyIn(w)
 		local n = wm and wm:GetAttribute("FighterId") or 1
 		local rr = DuelConfig.Roster[n]
-		local me = Players.LocalPlayer:GetAttribute("Slot")
-		ui.ResWinner.Text = rr.Name .. " WINS" .. ((me == w) and "!" or "")
+		local me = DuelConfig.TeamOf(Players.LocalPlayer:GetAttribute("Slot") or 0) -- (2V2: your side)
+		local teams = (MatchLink.Get("Size", 2) or 2) > 2
+		ui.ResWinner.Text = (teams and (w == 1 and "LEFT SIDE" or "RIGHT SIDE") or rr.Name) .. " WINS" .. ((me == w) and "!" or "")
 		local mine = me == 1 or me == 2
 		ui.ResOutcome.Text = not mine and "MATCH OVER" or (me == w and "VICTORY" or "DEFEAT")
 		ui.ResOutcome.TextColor3 = not mine and C.Paper or (me == w and C.Gold or C.Red)
@@ -348,7 +353,7 @@ function MatchScreens.Step(now)
 		end
 	end
 	if over then
-		local me = Players.LocalPlayer:GetAttribute("Slot") or 0
+		local me = DuelConfig.TeamOf(Players.LocalPlayer:GetAttribute("Slot") or 0)
 		local other = 3 - me
 		if wsa("DuelRematch" .. me, false) then
 			ui.Rematch.Label.Text = wsa("DuelRematch" .. other, false) and "STARTING..." or "WAITING..."

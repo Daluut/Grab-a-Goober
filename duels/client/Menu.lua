@@ -43,6 +43,7 @@ local ProfileScreen = require(script.Parent:WaitForChild("ProfileScreen"))
 local EndingScreen = require(script.Parent:WaitForChild("EndingScreen"))
 local OnlineWait = require(script.Parent:WaitForChild("OnlineWait"))
 local BoardScreen = require(script.Parent:WaitForChild("BoardScreen"))
+local PartyScreen = require(script.Parent:WaitForChild("PartyScreen"))
 
 local Input = require(script.Parent:WaitForChild("Input"))
 
@@ -101,6 +102,11 @@ local function buildProfile()
 	return f, ProfileScreen.Build(Menu, st)
 end
 
+local function buildParty()
+	local f, st = screen("Party", 0.4)
+	return f, PartyScreen.Build(Menu, st, net)
+end
+
 local function buildBoards()
 	local f, st = screen("Boards", 0.4)
 	return f, BoardScreen.Build(Menu, st, net)
@@ -124,6 +130,7 @@ Menu.PlayModes = {
 	{ Id = "Cpu", Label = "VS CPU", Icon = "Fight", Color = "Red", Text = "BEST OF 3 VS A CPU" },
 	{ Id = "Knockout", Label = "KNOCKOUT", Icon = "Rise", Color = "Plum", Text = DuelConfig.Knockout.Lives .. " LIVES: KNOCK THEM OFF" },
 	{ Id = "Online", Label = "ONLINE DUEL", Icon = "Select", Color = "Navy", Text = "FIGHT A REAL PLAYER" },
+	{ Id = "Party", Label = "PARTY", Icon = "Fight", Color = "Red", Text = "FRIENDS: 1V1 OR 2V2" },
 	{ Id = "Train", Label = "TRAINING", Icon = "Train", Color = "Coal", Text = "PRACTISE YOUR COMBOS" },
 	{ Id = "Tutorial", Label = "TUTORIAL", Icon = "Tutorial", Color = "Coal", Text = "LEARN EVERY MOVE" },
 }
@@ -139,10 +146,14 @@ local function buildPlay()
 			p.Stroke.Thickness = on and 4 or 3
 		end
 	end
+	local COLS = 4
+	local cw, gap = 0.215, 0.025
 	for i, mode in ipairs(Menu.PlayModes) do
-		local c, r = (i - 1) % 3, math.floor((i - 1) / 3)
+		local c, r = (i - 1) % COLS, math.floor((i - 1) / COLS)
+		local inRow = math.min(COLS, #Menu.PlayModes - r * COLS) -- a short last row sits in the middle
+		local x0 = 0.5 - (inRow * cw + (inRow - 1) * gap) / 2
 		local col = C[mode.Color] or C.Coal
-		local b = Kit.make("TextButton", { Name = "Btn_" .. mode.Label:gsub("%W", ""), Text = "", AutoButtonColor = false, BackgroundColor3 = col:Lerp(C.Ink, 0.55), Position = UDim2.fromScale(0.04 + c * 0.31, 0.16 + r * 0.33), Size = UDim2.fromScale(0.29, 0.3) }, box)
+		local b = Kit.make("TextButton", { Name = "Btn_" .. mode.Label:gsub("%W", ""), Text = "", AutoButtonColor = false, BackgroundColor3 = col:Lerp(C.Ink, 0.55), Position = UDim2.fromScale(x0 + c * (cw + gap), 0.16 + r * 0.33), Size = UDim2.fromScale(cw, 0.3) }, box)
 		local stroke = Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
 		local scale = Kit.make("UIScale", { Scale = 1 }, b)
 		local band = Kit.make("Frame", { Name = "Band", BackgroundColor3 = col, BorderSizePixel = 0, ClipsDescendants = true, Size = UDim2.fromScale(1, 0.56) }, b)
@@ -177,6 +188,8 @@ local function buildPlay()
 				Menu.Go("Select", "cpu")
 			elseif mode.Id == "Online" then
 				Menu.Go("Select", "fight")
+			elseif mode.Id == "Party" then
+				Menu.Go("Party")
 			elseif mode.Id == "Train" then
 				Menu.Go("Select", "train")
 			else
@@ -508,6 +521,9 @@ function Menu.Picked(n, intent)
 		net:FireServer("Arcade", n)
 	elseif intent == "fight" then
 		net:FireServer("Pick", n)
+	elseif intent == "party" then -- your fighter for the party's next match
+		net:FireServer("PartyFighter", n)
+		Menu.Go("Party")
 	else
 		Menu.Go("Main")
 	end
@@ -543,7 +559,11 @@ function Menu.ToHome()
 	Tutorial.Stop()
 	net:FireServer("Leave")
 	UISound.Play("Back")
-	Menu.Go("Main")
+	Menu.Go(PartyScreen.State and "Party" or "Main") -- in a party: back to its lobby
+end
+
+function Menu.InParty()
+	return PartyScreen.State ~= nil
 end
 
 function Menu.CameraOffset(now)
@@ -576,7 +596,7 @@ function Menu.Init(remote)
 	local s = CharacterSelect.Build(Menu, st)
 	s.Frame = f
 	Menu.Screens.Select = s
-	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay, Shop = buildShop, MapSelect = buildMaps, Progress = buildProgress, Profile = buildProfile, Boards = buildBoards }) do
+	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay, Shop = buildShop, MapSelect = buildMaps, Progress = buildProgress, Profile = buildProfile, Boards = buildBoards, Party = buildParty }) do
 		local fr, obj = build()
 		obj.Frame = fr
 		Menu.Screens[name] = obj
@@ -596,6 +616,12 @@ function Menu.Init(remote)
 			Menu.Go("Waiting")
 		elseif msg == "Entered" then
 			Menu.Go("Game")
+		elseif msg == "Party" then
+			PartyScreen.Apply(a)
+		elseif msg == "PartyInvite" then
+			PartyScreen.Invite(gui, a)
+		elseif msg == "PartyNote" and type(a) == "string" then
+			Menu.Toast(a)
 		elseif msg == "Settings" then
 			SettingsScreen.Apply(a)
 		elseif msg == "Profile" then

@@ -373,8 +373,9 @@ function FighterView:Tag()
 		})
 		self.TagLabel = tag
 	end
+	-- 2V2: the side's colour (slots 3 and 4 fight with 1 and 2); a CPU always says CPU
 	tag.Text = (m:GetAttribute("Partner") and "CPU") or ("P" .. slot)
-	tag.TextColor3 = Kit.playerColor(slot)
+	tag.TextColor3 = Kit.playerColor(DuelConfig.TeamOf(slot))
 end
 
 function FighterView:Destroy()

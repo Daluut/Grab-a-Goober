@@ -532,6 +532,8 @@ function CharacterSelect.Build(router, stage)
 		UISound.Play("Back")
 		if self.Intent == "trainvs" or self.Intent == "cpuvs" then
 			router.Go("Select", self.Intent:sub(1, -3)) -- back to picking your own fighter
+		elseif self.Intent == "party" then
+			router.Go("Party")
 		else
 			router.Go("Main")
 		end
@@ -549,7 +551,7 @@ function CharacterSelect.Build(router, stage)
 		end
 		local lvl = string.upper(router.CpuLevel or "Normal")
 		self.Mode.Text = ({ fight = "MODE: ONLINE DUEL", train = "TRAINING: PICK YOUR FIGHTER", choose = "THE ROSTER: EVERY FIGHTER, THEIR MOVES AND STORY",
-			cpu = (router.Rules == "Knockout" and "KNOCKOUT " or "VS CPU ") .. lvl .. ": PICK YOUR FIGHTER", arcade = "ARCADE: PICK YOUR FIGHTER",
+			cpu = (router.Rules == "Knockout" and "KNOCKOUT " or "VS CPU ") .. lvl .. ": PICK YOUR FIGHTER", arcade = "ARCADE: PICK YOUR FIGHTER", party = "PARTY: PICK YOUR FIGHTER",
 			trainvs = "TRAINING: PICK YOUR OPPONENT (CPU " .. lvl .. ")", cpuvs = (router.Rules == "Knockout" and "KNOCKOUT" or "VS CPU") .. ": PICK YOUR OPPONENT (" .. lvl .. ")" })[self.Intent] or ""
 		self.Opponent = self.Intent == "trainvs" or self.Intent == "cpuvs"
 		self.Locked = false

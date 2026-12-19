@@ -232,3 +232,41 @@ scene("small window", function()
 	E.__VIEWPORT(1600, 900)
 	E.__STEP(0.1)
 end)
+scene("party", function()
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+		Net.OnServerEvent:Fire(p, "PartyLeave")
+	end
+	E.__STEP(1)
+	go("Party")
+	E.__STEP(0.6)
+	shot("80_party_start")
+	send(p1, "PartyCreate")
+	local code = env.require(sfolder.Party).Of(p1).Code
+	local friend
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= p1 and not friend then
+			friend = p
+		end
+	end
+	send(friend, "PartyJoin", code)
+	send(friend, "PartyFighter", 7)
+	send(p1, "PartyMode", "2v2")
+	E.__STEP(0.6)
+	shot("81_party_lobby")
+	E.__STEP(DuelConfig.PickCooldown)
+	send(p1, "PartyStart")
+	for _ = 1, 80 do
+		if mattr("DuelPhase") == "fight" then
+			break
+		end
+		E.__STEP(0.1)
+	end
+	E.__STEP(0.8)
+	shot("82_party_2v2")
+	send(friend, "Leave")
+	E.__STEP(0.6)
+	Net.OnServerEvent:Fire(friend, "PartyLeave")
+	Net.OnServerEvent:Fire(p1, "PartyLeave")
+	E.__STEP(0.3)
+end)

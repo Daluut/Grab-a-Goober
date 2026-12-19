@@ -301,6 +301,22 @@ function CombatHud.Build(hud)
 	for slot = 1, 2 do
 		sides[slot] = buildSide(top, slot)
 	end
+	-- 2V2: each side's second fighter (slots 3 and 4) gets a slim bar under the strip: name and health
+	CombatHud.Partners = {}
+	for slot = 3, 4 do
+		local right = slot == 4
+		local f = Kit.make("Frame", { Name = "Partner" .. slot, Visible = false, BackgroundColor3 = Color3.fromRGB(10, 8, 16), BackgroundTransparency = 0.15, AnchorPoint = Vector2.new(right and 1 or 0, 0),
+			Position = UDim2.fromScale(right and 0.895 or 0.105, 1.04), Size = UDim2.fromScale(0.26, 0.24) }, top)
+		local neon = slot == 3 and Color3.fromRGB(64, 232, 255) or Color3.fromRGB(255, 64, 160)
+		Kit.make("Frame", { Name = "Rule", BackgroundColor3 = neon, BorderSizePixel = 0, AnchorPoint = Vector2.new(right and 1 or 0, 0), Position = UDim2.fromScale(right and 1 or 0, 0), Size = UDim2.fromScale(0.012, 1) }, f)
+		local name = Kit.text(f, { Name = "Who", Text = "", TextColor3 = neon, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.08), Size = UDim2.fromScale(0.92, 0.38), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+		local back = Kit.make("Frame", { Name = "Back", BackgroundColor3 = Color3.fromRGB(30, 24, 44), BorderSizePixel = 0, Position = UDim2.fromScale(0.04, 0.56), Size = UDim2.fromScale(0.92, 0.3) }, f)
+		local fill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = neon, BorderSizePixel = 0, AnchorPoint = Vector2.new(right and 1 or 0, 0), Position = UDim2.fromScale(right and 1 or 0, 0), Size = UDim2.fromScale(1, 1) }, back)
+		for k = 1, 9 do -- battery cells, as on the big bars
+			Kit.make("Frame", { Name = "Cell" .. k, BackgroundColor3 = Color3.fromRGB(10, 8, 16), BorderSizePixel = 0, Position = UDim2.fromScale(k / 10, 0), Size = UDim2.new(0, 2, 1, 0), ZIndex = 3 }, back)
+		end
+		CombatHud.Partners[slot] = { Frame = f, Who = name, Fill = fill, Neon = neon }
+	end
 	-- centre: timer, round pips, pause
 	-- the clock is a paper lantern: lacquer body, brass cap and base, ink ribs
 	local clock = pixelBox(top, { Name = "Clock", BackgroundColor3 = LACQUER, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.04), Size = UDim2.fromScale(0.07, 0.58) }, Color3.fromRGB(255, 150, 90))
@@ -768,6 +784,19 @@ function CombatHud.Step(now, dt)
 		keysFighter = mineId
 		if refreshKeys then
 			refreshKeys()
+		end
+	end
+	for slot, pr in pairs(CombatHud.Partners or {}) do
+		local m = bodyIn(slot)
+		pr.Frame.Visible = m ~= nil
+		if m then
+			local f = DuelConfig.Roster[m:GetAttribute("FighterId") or 1]
+			local hp, max = math.max(0, m:GetAttribute("Health") or 0), m:GetAttribute("MaxHealth") or DuelConfig.Combat.MaxHealth
+			local share = max > 0 and hp / max or 0
+			local down = hp <= 0
+			pr.Who.Text = (f and f.Name or "") .. (m:GetAttribute("Partner") and "  CPU" or "") .. (down and "  DOWN" or "")
+			pr.Fill.Size = UDim2.fromScale(math.ceil(share * 10) / 10, 1) -- whole cells
+			pr.Fill.BackgroundColor3 = share > 0.5 and pr.Neon or (share > 0.15 and Color3.fromRGB(255, 190, 60) or Color3.fromRGB(255, 50, 60))
 		end
 	end
 	local anyKo, partner = false, false

@@ -183,13 +183,21 @@ local function syncViews(now)
 	preload(list)
 end
 
+-- the nearest fighter of the other side (1V1: the opponent; 2V2: never a teammate), standing ones first
 local function opponentOf(model)
+	local side = DuelConfig.TeamOf(model:GetAttribute("Slot"))
+	local me = model:FindFirstChild("HumanoidRootPart")
+	local x0 = me and me.Position.X or 0
+	local best, bestKey
 	for m, v in pairs(views) do
-		if m ~= model and v.Root.Parent then
-			return v.Root.Position.X
+		if m ~= model and v.Root.Parent and DuelConfig.TeamOf(m:GetAttribute("Slot")) ~= side then
+			local key = math.abs(v.Root.Position.X - x0) + ((m:GetAttribute("Health") or 1) <= 0 and 1000 or 0)
+			if not bestKey or key < bestKey then
+				best, bestKey = v.Root.Position.X, key
+			end
 		end
 	end
-	return nil
+	return best
 end
 
 -- knockback from the server: our machine owns our body, so it moves it
@@ -524,7 +532,12 @@ RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, fu
 		grid = math.max(grid, v.Set and v.Set.Ratio or 1)
 	end
 	CameraRig.Grid = grid -- new-format fighters need an even scale (their pixels are half an arena pixel)
-	CameraRig.Follow(xs[1], xs[2], dt)
+	-- (2V2: the camera keeps the leftmost and rightmost fighters in view)
+	local lo, hi
+	for _, x in ipairs(xs) do
+		lo, hi = math.min(lo or x, x), math.max(hi or x, x)
+	end
+	CameraRig.Follow(lo, hi, dt)
 	local mapId = MatchLink.Get("MapId") -- our match's stage (none: keep the last one, e.g. on the menu)
 	local rules = MatchLink.Get("DuelRules") or "Duel" -- a Knockout stage draws its platforms and open edges
 	if mapId and (mapId ~= ArenaView.MapId() or rules ~= ArenaView.Rules()) then

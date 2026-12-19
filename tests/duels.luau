@@ -1044,7 +1044,7 @@ do
 			n += 1
 		end
 	end
-	check(n == 6 and #Menu.PlayModes == 6, "PLAY: six large mode panels, each with art and one line")
+	check(n == 7 and #Menu.PlayModes == 7, "PLAY: seven large mode panels (PARTY too), each with art and one line")
 	click(pb.Btn_KNOCKOUT)
 	settle()
 	check(Menu.Current == "Select" and sel.Intent == "cpu" and Menu.Rules == "Knockout" and sel.Mode.Text:find("KNOCKOUT", 1, true), "KNOCKOUT picks fighters for a Knockout VS CPU")
@@ -3827,6 +3827,67 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 		Net.OnServerEvent:Fire(pa[i], "PartyLeave")
 	end
 	E.__STEP(0.3)
+end
+
+do -- PARTY on screen: PLAY > PARTY, create, a friend joins, 2V2 with a CPU seat, START, back to the lobby
+	local PartyC = env.require(cfolder.PartyScreen)
+	local PartyS = env.require(sfolder.Party)
+	local friend = addPlayer("Buddy", 990)
+	E.__STEP(0.5)
+	Menu.Go("Play")
+	settle()
+	click(gui:FindFirstChild("Play").Stage.Box.Btn_PARTY)
+	settle()
+	local pb = gui:FindFirstChild("Party").Stage.Box
+	check(Menu.Current == "Party" and pb.Out.Visible and not pb.In.Visible, "PARTY: not in one yet, CREATE or JOIN WITH A CODE")
+	click(pb.Out.Btn_CREATE)
+	E.__STEP(0.2)
+	local snap = PartyC.State
+	check(snap and pb.In.Visible and pb.In.CodeBar.Code.Text == snap.Code, "create: the lobby shows the code to share")
+	check(pb.In.Side1.Seat1.Who.Text == string.upper(p1.DisplayName) and pb.In.Side2.Seat1.Who.Text == "OPEN" and not pb.In.Side2.Seat2.Visible, "1V1: you on the left, an open seat on the right")
+	local listed = false
+	for i = 1, 6 do
+		local row = pb.In.Server["Row" .. i]
+		if row.Visible and row.Who.Text == string.upper(friend.DisplayName) then
+			listed = true
+			click(row.Btn_INVITE)
+		end
+	end
+	check(listed, "players on this server are listed with INVITE")
+	send(friend, "PartyAnswer", snap.Code, true)
+	E.__STEP(0.2)
+	check(pb.In.Side2.Seat1.Who.Text == string.upper(friend.DisplayName) and PartyC.Problem(PartyC.State) == nil, "the friend accepts: on the right, ready to start")
+	click(pb.In.Btn_MODE)
+	E.__STEP(0.2)
+	check(PartyC.State.Mode == "2v2" and pb.In.Side1.Seat2.Visible and pb.In.Side1.Seat2.Who.Text == "CPU", "2V2: the empty seats say CPU")
+	E.__STEP(0.5)
+	click(pb.In.Btn_START)
+	E.__STEP(0.3)
+	check(Menu.Current == "Game" and (p1:GetAttribute("MatchId") or 0) > 0 and #MatchLinkC.Fighters() == 4, "START: everyone in the arena, four fighters")
+	E.__STEP(0.3)
+	local top = p1.PlayerGui.DuelHud:FindFirstChild("Top", true)
+	local p3, p4 = top and top:FindFirstChild("Partner3"), top and top:FindFirstChild("Partner4")
+	check(p3 and p4 and p3.Visible and p4.Visible and p3.Who.Text:find("CPU", 1, true) ~= nil and p4.Who.Text:find("CPU", 1, true) ~= nil, "2V2 HUD: each side's second fighter has a slim bar (CPU seats say CPU)")
+	check(DuelConfig.TeamOf(3) == 1 and DuelConfig.TeamOf(4) == 2 and DuelConfig.TeamOf(0) == 0 and DuelConfig.TeamOf(nil) == 0, "sides: slots 1 and 3 left, 2 and 4 right, no slot no side")
+	send(friend, "Leave")
+	E.__STEP(0.3)
+	check(Menu.Current == "Party" and not PartyC.State.InMatch, "a friend leaves the match: you are back in the party lobby")
+	click(pb.In.Btn_LEAVE)
+	E.__STEP(0.2)
+	check(PartyC.State == nil and pb.Out.Visible and PartyS.Of(p1) == nil, "LEAVE PARTY")
+	Net.OnServerEvent:Fire(friend, "PartyLeave")
+	-- an invite pops up over the menus
+	send(friend, "PartyCreate")
+	send(friend, "PartyInvite", p1.UserId)
+	E.__STEP(0.1)
+	local pop = gui:FindFirstChild("PartyInvite")
+	check(pop ~= nil and pop.Line.Text:find("INVITES YOU", 1, true) ~= nil, "a friend's invite pops up with ACCEPT / DECLINE")
+	click(pop.Btn_DECLINE)
+	E.__STEP(0.1)
+	check(gui:FindFirstChild("PartyInvite") == nil and PartyS.Of(p1) == nil, "DECLINE: not in the party")
+	Net.OnServerEvent:Fire(friend, "PartyLeave")
+	Menu.Go("Main")
+	settle()
 end
 
 do -- the whole run: no server request, match loop or CPU failed (they only warn, so look for the warnings)
