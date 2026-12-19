@@ -3559,7 +3559,7 @@ return {
 		Backdrop = { 20, 3, 6 },
 		Underfloor = { 14, 6, 6 },
 	},
-	Preview = { Thumb = 0 }, -- YOU NEED TO UPLOAD assets/duels/maps/CrimsonBattlefield_thumb.png (0 = drawn from the stage)
+	Preview = { Thumb = 89202770977651 }, -- assets/duels/maps/CrimsonBattlefield_thumb.png
 	Music = 133545357700305, -- assets/duels/audio/music/stage_CrimsonBattlefield.ogg
 	Ambience = 104682167436312, -- amb_CrimsonBattlefield.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -3645,7 +3645,7 @@ return {
 	Home = { "KAZE", "TESSHIN" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 137449630362939,
+		Atlas = 138604221278123,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },

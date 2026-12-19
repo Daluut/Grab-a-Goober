@@ -1,12 +1,8 @@
 # Next upload batch (Anime Duels): 35 files
 
-**Status (Dec 19, evening): 2 images left to upload.** Set: the 6 fighter sheets, the logo, all 9 ambience loops,
-Crimson Battlefield art and music.
+**Status (Dec 19, evening): every image and sound is uploaded and set.** Nothing left to upload.
+Only step left: rename the experience to **PIXEL CLASH** in Creator Hub (Experience > Configure > Basic info).
 
-1. **Crimson thumbnail**: `assets/duels/maps/CrimsonBattlefield_thumb.png` -> `Preview.Thumb` in `duels/shared/Maps/CrimsonBattlefield.lua`.
-2. **Lantern Shrine stage image**: `assets/duels/arena.png` -> `Art.Atlas` in `duels/shared/Maps/LanternShrine.lua`
-   (the other 8 re-uploaded stage images are set).
-3. Rename the experience to **PIXEL CLASH** in Creator Hub (Experience > Configure > Basic info).
 
 Earlier status: nothing to upload. KAZE's side-on idle (`fighter_01_1.png`) is uploaded and set (91526687043350).
 

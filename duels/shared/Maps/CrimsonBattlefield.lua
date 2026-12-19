@@ -26,7 +26,7 @@ return {
 		Backdrop = { 20, 3, 6 },
 		Underfloor = { 14, 6, 6 },
 	},
-	Preview = { Thumb = 0 }, -- YOU NEED TO UPLOAD assets/duels/maps/CrimsonBattlefield_thumb.png (0 = drawn from the stage)
+	Preview = { Thumb = 89202770977651 }, -- assets/duels/maps/CrimsonBattlefield_thumb.png
 	Music = 133545357700305, -- assets/duels/audio/music/stage_CrimsonBattlefield.ogg
 	Ambience = 104682167436312, -- amb_CrimsonBattlefield.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },

@@ -7,7 +7,7 @@ return {
 	Home = { "KAZE", "TESSHIN" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
-		Atlas = 137449630362939,
+		Atlas = 138604221278123,
 		Sky = { 0, 0, 576, 256 },
 		Mid = { 0, 256, 576, 192 },
 		Floor = { 0, 448, 576, 64 },
