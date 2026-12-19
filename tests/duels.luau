@@ -1606,7 +1606,14 @@ for _, m in ipairs(E.workspace:GetChildren()) do
 		prac = m
 	end
 end
-check(prac and prac:GetAttribute("FighterId") == 5 and prac:GetAttribute("CpuLevel") == "Hard" and prac:GetAttribute("CpuMode") == "fight", "TRAINING: the CPU is the fighter you chose, and it fights back")
+check(prac and prac:GetAttribute("FighterId") == 5 and prac:GetAttribute("CpuLevel") == "Hard" and prac:GetAttribute("CpuMode") == "stand", "TRAINING: the CPU is the fighter you chose, and starts as a still dummy")
+do
+	local r0 = prac.HumanoidRootPart.Position
+	E.__STEP(2)
+	check((prac.HumanoidRootPart.Position - r0).Magnitude < 0.05 and (prac:GetAttribute("Action") or "") ~= "attack", "the training dummy does not move or attack on its own")
+end
+send(p1, "PartnerMode", "fight")
+check(prac:GetAttribute("CpuMode") == "fight", "changed in the pause menu: it fights back")
 check(wsa("DuelPhase") == "training", "practice has no rounds")
 E.__STEP(DuelConfig.PickCooldown)
 send(p1, "VsCpu", 3, "Easy", 6)

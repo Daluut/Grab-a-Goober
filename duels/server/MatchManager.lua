@@ -422,7 +422,9 @@ function MM.AddCpu(inst, owner, mine, level, opponent, atSlot)
 	m:SetAttribute("Side", DuelConfig.TeamOf(slot))
 	Combat.Setup(m)
 	inst.Slots[slot] = { Partner = true, Character = m, Owner = owner, Cpu = level ~= nil }
-	Sparring.SetMode(m, "fight") -- a real opponent that moves, attacks and blocks
+	-- a match CPU is a real opponent that moves, attacks and blocks; a TRAINING partner starts as a still
+	-- dummy (DuelConfig.Ai.Modes[1]) until its owner changes it in the pause menu
+	Sparring.SetMode(m, level and "fight" or DuelConfig.Ai.Modes[1])
 	if level then
 		Sparring.SetLevel(m, level)
 		m:SetAttribute("Cpu", true)

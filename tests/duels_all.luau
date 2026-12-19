@@ -2076,9 +2076,10 @@ DuelConfig.Intro = {
 DuelConfig.Ai = {
 	Default = "Normal",
 	Order = { "Easy", "Normal", "Hard" },
-	-- TRAINING: what the partner does (the pause menu cycles through these in this order)
-	Modes = { "fight", "stand", "block", "guardafter", "guardrandom", "jump" },
-	ModeNames = { fight = "FIGHT", stand = "STAND", block = "BLOCK ALL", guardafter = "BLOCK AFTER HIT", guardrandom = "BLOCK RANDOM", jump = "JUMP", swing = "SWING" },
+	-- TRAINING: what the partner does (the pause menu cycles through these in this order). It starts as a
+	-- still dummy (the first one): it only moves, blocks or fights once you change it in the pause menu
+	Modes = { "stand", "fight", "block", "guardafter", "guardrandom", "jump" },
+	ModeNames = { fight = "FIGHT", stand = "STILL DUMMY", block = "BLOCK ALL", guardafter = "BLOCK AFTER HIT", guardrandom = "BLOCK RANDOM", jump = "JUMP", swing = "SWING" },
 	Levels = {
 		-- Throw: chance to grab you when you sit in your guard at close range; Parry: share of its blocks that may
 		-- parry (if the timing is right); Tech: chance to escape a throw; Burst: chance to burst out of a long combo
@@ -7714,7 +7715,9 @@ function MM.AddCpu(inst, owner, mine, level, opponent, atSlot)
 	m:SetAttribute("Side", DuelConfig.TeamOf(slot))
 	Combat.Setup(m)
 	inst.Slots[slot] = { Partner = true, Character = m, Owner = owner, Cpu = level ~= nil }
-	Sparring.SetMode(m, "fight") -- a real opponent that moves, attacks and blocks
+	-- a match CPU is a real opponent that moves, attacks and blocks; a TRAINING partner starts as a still
+	-- dummy (DuelConfig.Ai.Modes[1]) until its owner changes it in the pause menu
+	Sparring.SetMode(m, level and "fight" or DuelConfig.Ai.Modes[1])
 	if level then
 		Sparring.SetLevel(m, level)
 		m:SetAttribute("Cpu", true)
@@ -16864,11 +16867,17 @@ local function buildGame()
 		net:FireServer("Reset")
 		Menu.Pause(false)
 	end, "training")
-	row(modeName(modes[1]), function(b)
+	local modeRow = row(modeName(modes[1]), function(b)
 		modeI = modeI % #modes + 1
 		b.Label.Text = modeName(modes[modeI])
 		net:FireServer("PartnerMode", modes[modeI])
-	end, "partner").Name = "Btn_CPUMODE"
+	end, "partner")
+	modeRow.Name = "Btn_CPUMODE"
+	-- a new training session starts with a still dummy (the server's default): the row says so again
+	function Menu.ResetCpuMode()
+		modeI = 1
+		modeRow.Label.Text = modeName(modes[1])
+	end
 	row("CPU LEVEL: " .. string.upper(levels[levelI]), function(b)
 		levelI = levelI % #levels + 1
 		b.Label.Text = "CPU LEVEL: " .. string.upper(levels[levelI])
@@ -17105,6 +17114,9 @@ function Menu.Init(remote)
 			waitLine.Text = "In line: #" .. tostring(a)
 			Menu.Go("Waiting")
 		elseif msg == "Entered" then
+			if Menu.ResetCpuMode then
+				Menu.ResetCpuMode()
+			end
 			Menu.Go("Game")
 		elseif msg == "Party" then
 			PartyScreen.Apply(a)
@@ -23293,7 +23305,14 @@ for _, m in ipairs(E.workspace:GetChildren()) do
 		prac = m
 	end
 end
-check(prac and prac:GetAttribute("FighterId") == 5 and prac:GetAttribute("CpuLevel") == "Hard" and prac:GetAttribute("CpuMode") == "fight", "TRAINING: the CPU is the fighter you chose, and it fights back")
+check(prac and prac:GetAttribute("FighterId") == 5 and prac:GetAttribute("CpuLevel") == "Hard" and prac:GetAttribute("CpuMode") == "stand", "TRAINING: the CPU is the fighter you chose, and starts as a still dummy")
+do
+	local r0 = prac.HumanoidRootPart.Position
+	E.__STEP(2)
+	check((prac.HumanoidRootPart.Position - r0).Magnitude < 0.05 and (prac:GetAttribute("Action") or "") ~= "attack", "the training dummy does not move or attack on its own")
+end
+send(p1, "PartnerMode", "fight")
+check(prac:GetAttribute("CpuMode") == "fight", "changed in the pause menu: it fights back")
 check(wsa("DuelPhase") == "training", "practice has no rounds")
 E.__STEP(DuelConfig.PickCooldown)
 send(p1, "VsCpu", 3, "Easy", 6)

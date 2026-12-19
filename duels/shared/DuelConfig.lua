@@ -578,9 +578,10 @@ DuelConfig.Intro = {
 DuelConfig.Ai = {
 	Default = "Normal",
 	Order = { "Easy", "Normal", "Hard" },
-	-- TRAINING: what the partner does (the pause menu cycles through these in this order)
-	Modes = { "fight", "stand", "block", "guardafter", "guardrandom", "jump" },
-	ModeNames = { fight = "FIGHT", stand = "STAND", block = "BLOCK ALL", guardafter = "BLOCK AFTER HIT", guardrandom = "BLOCK RANDOM", jump = "JUMP", swing = "SWING" },
+	-- TRAINING: what the partner does (the pause menu cycles through these in this order). It starts as a
+	-- still dummy (the first one): it only moves, blocks or fights once you change it in the pause menu
+	Modes = { "stand", "fight", "block", "guardafter", "guardrandom", "jump" },
+	ModeNames = { fight = "FIGHT", stand = "STILL DUMMY", block = "BLOCK ALL", guardafter = "BLOCK AFTER HIT", guardrandom = "BLOCK RANDOM", jump = "JUMP", swing = "SWING" },
 	Levels = {
 		-- Throw: chance to grab you when you sit in your guard at close range; Parry: share of its blocks that may
 		-- parry (if the timing is right); Tech: chance to escape a throw; Burst: chance to burst out of a long combo

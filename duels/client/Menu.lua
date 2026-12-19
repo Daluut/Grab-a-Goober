@@ -374,11 +374,17 @@ local function buildGame()
 		net:FireServer("Reset")
 		Menu.Pause(false)
 	end, "training")
-	row(modeName(modes[1]), function(b)
+	local modeRow = row(modeName(modes[1]), function(b)
 		modeI = modeI % #modes + 1
 		b.Label.Text = modeName(modes[modeI])
 		net:FireServer("PartnerMode", modes[modeI])
-	end, "partner").Name = "Btn_CPUMODE"
+	end, "partner")
+	modeRow.Name = "Btn_CPUMODE"
+	-- a new training session starts with a still dummy (the server's default): the row says so again
+	function Menu.ResetCpuMode()
+		modeI = 1
+		modeRow.Label.Text = modeName(modes[1])
+	end
 	row("CPU LEVEL: " .. string.upper(levels[levelI]), function(b)
 		levelI = levelI % #levels + 1
 		b.Label.Text = "CPU LEVEL: " .. string.upper(levels[levelI])
@@ -615,6 +621,9 @@ function Menu.Init(remote)
 			waitLine.Text = "In line: #" .. tostring(a)
 			Menu.Go("Waiting")
 		elseif msg == "Entered" then
+			if Menu.ResetCpuMode then
+				Menu.ResetCpuMode()
+			end
 			Menu.Go("Game")
 		elseif msg == "Party" then
 			PartyScreen.Apply(a)
