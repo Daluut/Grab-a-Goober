@@ -6,13 +6,16 @@ dithered skies) and records where its animated effects go (lantern glows, banner
 Run:  python tools/map_art.py            -> assets/duels/maps/<Id>.png + <Id>_preview.png
       python tools/map_art.py --lua      also rewrites the Effects = { ... } block of duels/shared/Maps/<Id>.lua
 """
+import math
 import os
 import re
 import sys
 
 import numpy as np
 
-from mapkit import (C, MB, W, Canvas, cloud_strip, dgrad, fog_strip, floor_tiles, foliage, mix, moon, paper_lantern,
+import fore_art
+
+from mapkit import (BAYER, C, MB, W, Canvas, cloud_strip, dgrad, fog_strip, floor_tiles, foliage, mix, moon, paper_lantern,
                     pine, puffy_strip, ridge, roof, rope, flags, save, sky_bands, snowcaps, stars, streak, trunk)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -106,7 +109,7 @@ def MountainPass():
     fl = Canvas(W, 64)
     floor_tiles(fl, rng, ["#8a6a4c", "#7a5c40", "#6a4e36", "#5c422e"], "#3a2a1e", "#a8845e", "#f4f6fc", "#d8dcec",
                 ("#c8a87a", "#8a6a4c", INK), ("#4a4a62", "#40405a", "#363650"), "#1e1e30", moss=("#c8d0e8", "#f4f6fc"), wood=True)
-    fx += [{"Kind": "Snow", "Count": 50}]
+    fx += [{"Kind": "Snow", "Count": 50}, {"Kind": "Mist", "Count": 2, "Color": [220, 228, 246], "Y": 22, "Speed": 5}]
     return sky, mid, fl, cloud_strip(rng, ("#f6e6e0", "#e0c8cc", "#c0aac0"), "#fff8f0"), fog_strip("#f4ecf0", 0.34), fx
 
 
@@ -217,7 +220,7 @@ def NeonRooftops():
     for x in range(0, W, 5):  # wet sheen: neon reflections on the roof
         if rng.random() < 0.3:
             fl.rect(x, 4 + rng.integers(0, 9), x + rng.integers(2, 7), 5 + rng.integers(0, 9), "#ff5aa8" if rng.random() < 0.4 else "#5ae8f6")
-    fx += [{"Kind": "Rain", "Count": 70}]
+    fx += [{"Kind": "Rain", "Count": 70}, {"Kind": "Splash", "Count": 10, "Color": [170, 210, 255]}]
     return sky, mid, fl, cloud_strip(rng, ("#3a2a6a", "#2a1c52", "#1e143e"), "#5a4290"), fog_strip("#7a5ab0", 0.3), fx
 
 
@@ -313,7 +316,7 @@ def OldWood():
         y = 22
         for k in range(30):
             fl.px(x + k + int(3 * np.sin(k * 0.4)), y + k // 3, "#4a3422")
-    fx += [{"Kind": "Fireflies", "Count": 22}]
+    fx += [{"Kind": "Fireflies", "Count": 22}, {"Kind": "Mist", "Count": 3, "Color": [150, 200, 160], "Y": 20, "Speed": 4}]
     return sky, mid, fl, cloud_strip(rng, ("#2a5a46", "#1e4a3a", "#163a2e"), "#4a8a6a", 5), fog_strip("#7ab898", 0.32), fx
 
 
@@ -414,7 +417,7 @@ def TempleGate():
     fl = Canvas(W, 64)
     floor_tiles(fl, rng, ["#8a5a4a", "#7a4e40", "#6a4438", "#5c3a32"], "#3a221e", "#b07a5a", "#fcc480", "#d8946a",
                 ("#c88a6a", "#7a4e40", INK), ("#4a2e2e", "#402828", "#362222"), "#1e1012", moss=("#6a5a2a", "#8a7a3a"))
-    fx += [{"Kind": "Embers", "Count": 10}]
+    fx += [{"Kind": "Embers", "Count": 10}, {"Kind": "Mist", "Count": 2, "Color": [240, 210, 190], "Y": 18, "Speed": 5}]
     return sky, mid, fl, cloud_strip(rng, ("#f49060", "#c8484a", "#8a2a3e"), "#fcc480"), fog_strip("#f8b070", 0.3), fx
 
 
@@ -510,7 +513,7 @@ def GreatForge():
             fl.px(x, y0 + 3, "#7a6e80")
             fl.px(x, y0 + 8, "#7a6e80")
     dgrad(fl, 50, 64, "#2a1010", "#a8401a", 3)
-    fx += [{"Kind": "Embers", "Count": 12}]
+    fx += [{"Kind": "Embers", "Count": 12}, {"Kind": "Smoke", "From": [[80, 18]], "Count": 8, "Color": [50, 36, 40]}]
     return sky, mid, fl, cloud_strip(rng, ("#3a2420", "#2a1a18", "#1e1210"), "#5a3a2a", 6), fog_strip("#c85a2a", 0.3), fx
 
 
@@ -592,7 +595,7 @@ def Undershrine():
     fl = Canvas(W, 64)
     floor_tiles(fl, rng, ["#4a2a1e", "#42261a", "#3a2216", "#321e14"], "#1e100a", "#e89a3a", "#a8262c", "#6a1a1e",
                 ("#c8343a", "#6a1a1e", INK), ("#24183a", "#1e1432", "#18102a"), "#0a0814", wood=True)
-    fx += [{"Kind": "Fireflies", "Count": 12}]
+    fx += [{"Kind": "Fireflies", "Count": 12}, {"Kind": "Mist", "Count": 3, "Color": [140, 110, 190], "Y": 16, "Speed": 4}]
     return sky, mid, fl, cloud_strip(rng, ("#2a1e44", "#1e1432", "#140e24"), "#3a2a5a", 4), fog_strip("#7a5aa0", 0.3), fx
 
 
@@ -747,6 +750,166 @@ def PracticeHall():
     return sky, mid, fl, Canvas(448, 40), fog_strip("#e8c48a", 0.12), fx
 
 
+# ============================================================================ CRIMSON BATTLEFIELD
+@scene
+def CrimsonBattlefield():
+    rng = np.random.default_rng(77)
+    fx = []
+    sky = Canvas(W, 256)
+    sky_bands(sky, [(0, "#140306"), (70, "#3a080e"), (130, "#741612"), (178, "#b83218"), (206, "#e8742e"), (222, "#f6a84a"), (256, "#4a0e0c")])
+    # a huge low sun, cut by bars of smoke
+    sx, sy, sr = 372, 176, 46
+    d = np.sqrt((sky.xx - sx) ** 2 + (sky.yy - sy) ** 2)
+    for r0, r1, col, pat in ((sr, sr + 8, "#f0843a", 1), (sr + 8, sr + 20, "#d85a26", 2), (sr + 20, sr + 34, "#a83a1c", 3)):
+        m = (d >= r0) & (d < r1)
+        if pat == 1:
+            m &= (sky.xx + sky.yy) % 2 == 0
+        elif pat == 2:
+            m &= (sky.xx % 2 == 0) & (sky.yy % 2 == 0)
+        else:
+            m &= (sky.xx % 4 == 0) & (sky.yy % 2 == 0)
+        sky.mask(m, col)
+    sky.mask(d < sr, "#ffd27a")
+    sky.mask((d < sr) & (sky.yy > sy + 8), "#ffb85a")
+    sky.mask((d < sr) & (sky.yy > sy + 24), "#ff9a42")
+    sky.mask((d < sr - 6) & ((sky.xx - sx) + (sky.yy - sy) < -sr * 0.7), "#fff2c0")
+    for y, x0, x1 in ((150, 300, 470), (163, 280, 430), (171, 340, 520), (186, 296, 446), (196, 330, 500)):
+        streak(sky, x0, x1, y, "#5a1410", "#c8501e")
+    for y, x0, x1 in ((60, 20, 180), (84, 120, 300), (40, 420, 570), (104, 440, 560)):
+        streak(sky, x0, x1, y, "#2a0608", "#6a1a14")
+    # smoke columns rising from far fires, leaning on the wind
+    for bx, base, top in ((90, 206, 30), (236, 212, 70), (520, 204, 20)):
+        for y in range(top, base):
+            t = (base - y) / (base - top)
+            cx = bx + int(t * t * 70)
+            w = int(4 + t * 22)
+            for x in range(cx - w, cx + w):
+                edge = abs(x - cx) / max(1, w)
+                if BAYER[y % 4][x % 4] < (1 - edge) * (0.95 - t * 0.55):
+                    sky.px(x, y, "#2a0a0c" if (x + y) % 5 else "#4a1612")
+        sky.rect(bx - 2, base - 4, bx + 3, base, "#ffb85a")
+    # a ruined keep on the far hill, towers snapped off
+    hill = ridge(sky, 206, 10, 9, C("#3a0c10"), C("#8a2a1a"), 1.2)
+    for cx, h, w, snap in ((60, 64, 16, 1), (96, 40, 26, 0), (134, 78, 14, 1), (170, 34, 20, 0), (470, 46, 14, 1), (500, 30, 24, 0)):
+        top = 206 - h
+        sky.rect(cx - w // 2, top, cx + w // 2, 210, "#2a080c")
+        for x in range(cx - w // 2, cx + w // 2):
+            j = (x * 7 + cx) % 9 if snap else (2 if (x - cx) % 6 < 3 else 0)
+            sky.rect(x, top - j, x + 1, top, "#2a080c")
+            sky.px(x, top - j, "#6a1e16")
+        for wy in range(top + 6, 200, 12):
+            sky.rect(cx - 1, wy, cx + 2, wy + 4, "#e8541a" if rng.random() < 0.5 else "#140306")
+    ridge(sky, 222, 6, 4, C("#1e0608"), C("#5a1410"), 2.2)
+    sky.rect(0, 226, W, 256, "#1e0608")
+
+    mid = Canvas(W, 192)
+    STONE = ["#1a0c10", "#2e1a1e", "#46282a", "#5e3a36", "#7e5246"]
+    RIM = "#ff8a4a"
+    # left: a broken curtain wall with a collapsed arch
+    for x0, y0, x1 in ((0, 70, 40), (40, 52, 84), (84, 88, 120), (120, 120, 150)):
+        mid.blk(x0, y0, x1, MB, STONE, INK)
+        for x in range(x0, x1):  # a jagged broken top lit by the fires
+            j = (x * 5 + y0) % 7
+            mid.rect(x, y0 - j, x + 1, y0, STONE[2])
+            mid.px(x, y0 - j - 1, INK)
+            if j > 3:
+                mid.px(x, y0 - j, RIM)
+        for y in range(y0 + 8, MB, 10):
+            off = 0 if (y // 10) % 2 else 9
+            mid.hline(x0, x1, y, STONE[0])
+            for x in range(x0 + off, x1, 18):
+                mid.vline(x, y, y + 10, STONE[0])
+    mid.rect(48, 120, 78, MB, INK)  # the arch, with the far sky's fire through it
+    mid.disc(63, 120, 15, INK)
+    mid.rect(50, 122, 76, MB, "#3a0c10")
+    mid.disc(63, 122, 13, "#3a0c10")
+    mid.rect(50, 160, 76, MB, "#e8742e")
+    mid.rect(50, 168, 76, MB, "#b83218")
+    for k in range(6):  # cracks
+        cx = 10 + k * 22
+        for j in range(8):
+            mid.px(cx + (j % 3) - 1, 100 + k * 7 + j, INK)
+    pole = banner_pole(mid, 30, 34, 72, 28, pole="#2a1a14", cap="#c8a050")
+    fx.append({"Kind": "Banners", "At": [list(pole)], "H": 28, "W": 8, "Color": [168, 38, 44], "Trim": [40, 20, 24]})
+    # a bonfire in a ring of rubble
+    fire = [214, MB - 14]
+    for k, (dx, h) in enumerate(((-16, 6), (-9, 9), (-2, 8), (6, 10), (13, 7))):
+        mid.blk(fire[0] + dx, MB - h, fire[0] + dx + 7, MB, STONE, INK)
+    for y in range(MB - 30, MB - 6):
+        t = (MB - 6 - y) / 24
+        w = int(9 * (1 - t) + 1)
+        sway = int(2 * math.sin(y * 0.6))
+        mid.rect(fire[0] - w + sway, y, fire[0] + w + sway, y + 1, "#e8541a")
+        mid.rect(fire[0] - w // 2 + sway, y, fire[0] + w // 2 + sway + 1, y + 1, "#fcb24a")
+        if w > 4:
+            mid.rect(fire[0] - 1 + sway, y, fire[0] + 2 + sway, y + 1, "#fff0a0")
+    fx.append({"Kind": "Glow", "Size": 12, "Strength": 1, "At": [fire], "Color": [255, 110, 40]})
+    # a giant broken greatsword stuck in the field behind the fight
+    gx = 340
+    for y in range(36, MB - 2):
+        w = 7 if y > 50 else 7 - (50 - y) // 3
+        mid.rect(gx - w - 1, y, gx + w + 2, y + 1, INK)
+        mid.rect(gx - w, y, gx + w + 1, y + 1, "#5e5a6e")
+        mid.rect(gx - w, y, gx - w + 2, y + 1, "#a8a4b8")
+        mid.px(gx, y, "#3a3648")
+        mid.rect(gx + w - 1, y, gx + w + 1, y + 1, RIM)
+    for y in range(36, 30, -1):  # snapped tip
+        mid.rect(gx - 3 + (36 - y), y, gx + 5, y + 1, INK)
+    mid.rect(gx - 18, MB - 22, gx + 19, MB - 16, INK)  # the guard half sunk in the ground
+    mid.rect(gx - 17, MB - 21, gx + 18, MB - 17, "#7a3a2a")
+    mid.hline(gx - 17, gx + 18, MB - 21, "#c8a050")
+    for k in range(5):  # a crack down the blade
+        mid.px(gx + (k % 2), 80 + k * 3, INK)
+    fx.append({"Kind": "Glint", "At": [[gx - 5, 60]], "Color": [255, 236, 200]})
+    # right: two standing columns, one snapped, one toppled across the rubble
+    for cx, top in ((440, 40), (520, 96)):
+        mid.blk(cx - 10, top, cx + 10, MB, STONE, INK)
+        mid.rect(cx - 13, MB - 8, cx + 13, MB, STONE[1])
+        for x in range(cx - 10, cx + 10, 4):
+            mid.vline(x, top + 2, MB - 8, STONE[1])
+        for x in range(cx - 10, cx + 10):
+            j = (x * 3) % 5
+            mid.rect(x, top - j, x + 1, top, STONE[3])
+            mid.px(x, top - j - 1, INK)
+        mid.vline(cx + 9, top, MB, RIM)
+    mid.rect(452, MB - 18, 512, MB - 6, INK)
+    mid.rect(453, MB - 17, 511, MB - 7, STONE[2])
+    mid.hline(453, 511, MB - 17, RIM)
+    for x in range(456, 510, 6):
+        mid.vline(x, MB - 16, MB - 7, STONE[1])
+    fire2 = [560, MB - 10]
+    for y in range(MB - 22, MB - 2):
+        t = (MB - 2 - y) / 20
+        w = int(6 * (1 - t) + 1)
+        mid.rect(fire2[0] - w, y, fire2[0] + w, y + 1, "#e8541a")
+        mid.rect(fire2[0] - w // 2, y, fire2[0] + w // 2 + 1, y + 1, "#fcb24a")
+    fx.append({"Kind": "Glow", "Size": 9, "Strength": 0.9, "At": [fire2], "Color": [255, 110, 40]})
+    # a broken banner pole leaning, spears and arrows stuck in the ground near the back edge
+    mid.line(392, MB, 414, MB - 70, INK, 3)
+    mid.line(392, MB, 414, MB - 70, "#3a2418", 1)
+    for x, h, lean in ((160, 22, 4), (176, 16, -3), (268, 18, 5), (404, 14, -2), (486, 20, 3), (546, 16, -4)):
+        mid.line(x, MB, x + lean, MB - h, INK, 2)
+        mid.px(x + lean, MB - h - 1, "#c8c4d8")
+    fx.append({"Kind": "Smoke", "From": [[fire[0], MB - 32], [fire2[0], MB - 24]], "Count": 14, "Color": [60, 30, 34]})
+
+    fl = Canvas(W, 64)
+    floor_tiles(fl, rng, ["#4a2a26", "#422420", "#3a1e1a", "#321a16"], "#1a0a08", "#7a3a2a", "#e8742e", "#5a1a14",
+                ("#6a2e24", "#3a1610", INK), ("#2e1a1a", "#281616", "#221212"), "#0e0606")
+    for _ in range(26):  # glowing cracks in the scorched stone
+        x, y = rng.integers(0, W), rng.integers(2, 15)
+        for k in range(rng.integers(4, 10)):
+            fl.px(x + k, y + ((k * 3) % 3) - 1, "#fc8a3a" if k % 3 else "#fff0a0")
+            fl.px(x + k, y + ((k * 3) % 3), "#1a0a08")
+    dgrad(fl, 50, 64, "#2a0c0a", "#7a2410", 3)
+    fx += [
+        {"Kind": "Embers", "Count": 18},
+        {"Kind": "Snow", "Count": 26, "Color": [120, 100, 100]},
+        {"Kind": "Mist", "Count": 3, "Color": [120, 30, 30], "Y": 26, "Speed": 7},
+        {"Kind": "Flash", "Every": 9, "Color": [255, 120, 80]},
+    ]
+    return sky, mid, fl, cloud_strip(rng, ("#3a0c10", "#2a080c", "#1e0608"), "#7a2418", 8), fog_strip("#c83a1e", 0.34), fx
+
+
 # ============================================================================ effects -> Lua
 def lua(v, depth=0):
     if isinstance(v, dict):
@@ -780,5 +943,7 @@ if __name__ == "__main__":
             continue
         sky, mid, fl, cloud, fog, fx = fn()
         print(save(name, sky, mid, fl, cloud, fog, OUT))
+        fore_art.paint(name)
+        fore_art.preview(name)
         if "--lua" in sys.argv:
             write_lua(name, fx)

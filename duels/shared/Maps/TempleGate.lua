@@ -13,6 +13,8 @@ return {
 		Floor = { 0, 448, 576, 64 },
 		Cloud = { 576, 0, 448, 40 },
 		Fog = { 576, 40, 448, 24 },
+		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
+		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
 		FeetRow = 9, -- the floor image row feet stand on
 		SkyTop = 195, -- sky image rows above the floor image's top edge
 	},
@@ -42,6 +44,7 @@ return {
 		{ Kind = "Petals", Tree = { 56, 52, 34 }, Count = 12, Colours = { { 232, 90, 42 }, { 252, 160, 74 }, { 168, 42, 30 } } },
 		{ Kind = "Glow", Size = 8, Strength = 1, At = { { 140, 158 } } },
 		{ Kind = "Embers", Count = 10 },
+		{ Kind = "Mist", Count = 2, Color = { 240, 210, 190 }, Y = 18, Speed = 5 },
 	},
 	Hazards = {},
 }

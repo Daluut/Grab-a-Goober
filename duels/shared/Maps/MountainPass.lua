@@ -13,6 +13,8 @@ return {
 		Floor = { 0, 448, 576, 64 },
 		Cloud = { 576, 0, 448, 40 },
 		Fog = { 576, 40, 448, 24 },
+		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
+		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
 		FeetRow = 9, -- the floor image row feet stand on
 		SkyTop = 195, -- sky image rows above the floor image's top edge
 	},
@@ -41,6 +43,7 @@ return {
 		{ Kind = "Banners", At = { { 198, 99 }, { 374, 99 } }, H = 34, W = 7, Color = { 216, 74, 58 }, Trim = { 246, 226, 200 } },
 		{ Kind = "Glow", Size = 6, Strength = 0.8, At = { { 514, 30 } } },
 		{ Kind = "Snow", Count = 50 },
+		{ Kind = "Mist", Count = 2, Color = { 220, 228, 246 }, Y = 22, Speed = 5 },
 	},
 	Hazards = {},
 }

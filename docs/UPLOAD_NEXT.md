@@ -7,6 +7,14 @@ Upload each and replace its ID in `DuelConfig.Art.V2` ([1], [4], [7], [10], [11]
 Also: **the PIXEL CLASH logo**, `assets/duels/ui/logo_pixelclash.png` -> `DuelConfig.Art.Logo = <id>` (until then the menus draw it in type).
 And rename the experience to **PIXEL CLASH** in Creator Hub (Experience > Configure > Basic info) - the place name is not in the code.
 
+**Arenas (Dec 19, phase 4): re-upload all 10 stage atlases** (each now carries a foreground strip; the old IDs keep
+working, they just show no foreground). Replace `Art.Atlas` in each `duels/shared/Maps/<Stage>.lua`:
+`assets/duels/arena.png` (LanternShrine) and `assets/duels/maps/<Stage>.png` for MountainPass, NeonRooftops, OldWood,
+TempleGate, GreatForge, Undershrine, SunwingKeep, PracticeHall.
+**New stage CRIMSON BATTLEFIELD** (3 files) -> `duels/shared/Maps/CrimsonBattlefield.lua`:
+`assets/duels/maps/CrimsonBattlefield.png` -> `Art.Atlas`, `assets/duels/maps/CrimsonBattlefield_thumb.png` -> `Preview.Thumb`,
+`assets/duels/audio/music/stage_CrimsonBattlefield.ogg` -> `Music`. Until then it is drawn from its stand-in shapes and plays the shared battle theme.
+
 Earlier status: nothing to upload. KAZE's side-on idle (`fighter_01_1.png`) is uploaded and set (91526687043350).
 
 The pixel-art hit and ultimate effects and the neon HUD are drawn in code: nothing to upload for them.

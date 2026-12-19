@@ -3,6 +3,7 @@
 	All driven by the server's match attributes (see server Match), so both players see the same beats:
 	  VERSUS   before round 1 of a new match: the screen splits on a diagonal, both fighters' full showcase art
 	           slides in from their sides with name and title, "VS" slams down in the middle (any key skips it)
+	  STAGE    after the versus screen, the arena's name card slides in from the left (name, tagline, a red cut)
 	  ROUND    "ROUND 2" / "FINAL ROUND" drops in, then "FIGHT!" flashes as control is handed over
 	  ROUND END "K.O." / "PERFECT" / "TIME" / "DRAW", and who took the round
 	  RESULTS  the winner's art in their victory pose, "<NAME> WINS", both players' max combo and damage,
@@ -18,6 +19,7 @@ local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local Maps = require(RS.Duels:WaitForChild("Maps"))
 
 local MatchScreens = {}
 local C = DuelConfig.Ui
@@ -63,6 +65,15 @@ function MatchScreens.Build(hud, r, remote)
 	ui.VsMark = bigText(vs, { Name = "VS", Text = "VS", TextColor3 = C.Gold, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.2, 0.2) })
 	ui.VsStage = Kit.text(vs, { Name = "Stage", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.06), Size = UDim2.fromScale(0.4, 0.05), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	ui.VsSkip = Kit.text(vs, { Name = "Skip", Text = "ANY KEY: SKIP", TextColor3 = C.Dim, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.2, 0.025) })
+	-- STAGE CARD: the arena's name over the opening of round 1
+	local card = Kit.make("Frame", { Name = "StageCard", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.04, 0.2), Size = UDim2.fromScale(0.42, 0.13), ZIndex = 29 }, root)
+	Kit.make("Frame", { Name = "Back", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 29 }, card)
+	Kit.make("Frame", { Name = "Cut", BackgroundColor3 = C.Red, BorderSizePixel = 0, Position = UDim2.fromScale(0, 0.68), Size = UDim2.fromScale(1, 0.04), ZIndex = 30 }, card)
+	Kit.make("Frame", { Name = "Edge", BackgroundColor3 = C.Gold, BorderSizePixel = 0, Size = UDim2.fromScale(0.012, 1), ZIndex = 30 }, card)
+	ui.StageKicker = Kit.text(card, { Name = "Kicker", Text = "STAGE", TextColor3 = C.Dim, ZIndex = 31, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.06), Size = UDim2.fromScale(0.5, 0.16) })
+	ui.StageName = bigText(card, { Name = "MapName", Text = "", TextColor3 = C.Gold, ZIndex = 31, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.22), Size = UDim2.fromScale(0.9, 0.42) })
+	ui.StageTag = Kit.text(card, { Name = "Tagline", Text = "", TextColor3 = C.Paper, ZIndex = 31, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.76), Size = UDim2.fromScale(0.9, 0.18) })
+	ui.StageCard = card
 	-- banners
 	ui.Banner = bigText(root, { Name = "Banner", Text = "", Visible = false, TextColor3 = C.Paper, ZIndex = 30, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.6, 0.13) })
 	ui.BannerScale = Kit.make("UIScale", { Scale = 1 }, ui.Banner)
@@ -259,7 +270,21 @@ function MatchScreens.Step(now)
 				UISound.Play("Fight")
 			end
 		end
-	elseif phase == "fight" then
+	end
+	-- the stage card: slides in as round 1 opens, holds, then slides back out before FIGHT!
+	local into1 = t - R.VersusTime
+	local cardOn = phase == "intro" and round == 1 and into1 >= 0 and into1 < R.IntroTime - 0.5
+	ui.StageCard.Visible = cardOn
+	if cardOn then
+		local mapId = wsa("MapId", nil)
+		local map = Maps.Get(mapId)
+		ui.StageName.Text = map.Name
+		ui.StageTag.Text = (map.Tagline or ""):upper()
+		local inK = 1 - (1 - math.clamp(into1 / 0.3, 0, 1)) ^ 3
+		local outK = math.clamp((into1 - (R.IntroTime - 0.8)) / 0.3, 0, 1)
+		ui.StageCard.Position = UDim2.fromScale(0.04 - (1 - inK) * 0.5 - outK * 0.5, 0.2)
+	end
+	if phase == "fight" then
 		if ui.Banner.Text == "FIGHT!" and t > 0.6 then
 			ui.Banner.Visible = false
 		end

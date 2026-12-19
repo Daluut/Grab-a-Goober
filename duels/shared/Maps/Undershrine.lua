@@ -13,6 +13,8 @@ return {
 		Floor = { 0, 448, 576, 64 },
 		Cloud = { 576, 0, 448, 40 },
 		Fog = { 576, 40, 448, 24 },
+		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
+		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
 		FeetRow = 9, -- the floor image row feet stand on
 		SkyTop = 195, -- sky image rows above the floor image's top edge
 	},
@@ -39,6 +41,7 @@ return {
 		{ Kind = "Glint", At = { { 472, 86 } }, Color = { 255, 250, 220 } },
 		{ Kind = "Glow", Size = 6, Strength = 0.9, At = { { 181, 93 }, { 233, 103 }, { 287, 106 }, { 338, 102 }, { 390, 91 }, { 193, 128 }, { 255, 132 }, { 316, 132 }, { 378, 127 } } },
 		{ Kind = "Fireflies", Count = 12 },
+		{ Kind = "Mist", Count = 3, Color = { 140, 110, 190 }, Y = 16, Speed = 4 },
 	},
 	Hazards = {},
 }

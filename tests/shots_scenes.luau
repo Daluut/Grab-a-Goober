@@ -145,7 +145,7 @@ scene("knockout", function()
 	shot("30_knockout")
 end)
 -- every fight stage (Scenery stand-ins until the atlases are uploaded), with both fighters on it
-for i, id in ipairs({ "MountainPass", "NeonRooftops", "OldWood", "TempleGate", "GreatForge", "Undershrine", "SunwingKeep" }) do
+for i, id in ipairs({ "MountainPass", "NeonRooftops", "OldWood", "TempleGate", "GreatForge", "Undershrine", "SunwingKeep", "CrimsonBattlefield" }) do
 	scene("map_" .. id, function()
 		for _, p in ipairs(Players:GetPlayers()) do
 			Net.OnServerEvent:Fire(p, "Leave")
@@ -173,6 +173,15 @@ for i, id in ipairs({ "MountainPass", "NeonRooftops", "OldWood", "TempleGate", "
 		shot(string.format("4%d_map_%s", i, id))
 	end)
 end
+scene("stagecard", function()
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(DuelConfig.PickCooldown + 1)
+	send(p1, "VsCpu", 3, "Easy", 7, "TempleGate")
+	E.__STEP(DuelConfig.Rounds.VersusTime + 0.45)
+	shot("49_stage_card")
+end)
 scene("intro", function()
 	go("Main")
 	local Intro = env.require(cfolder.IntroScene)

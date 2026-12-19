@@ -1556,6 +1556,12 @@ E.__STEP(0.05)
 check(not ms.Versus.Visible, "any key skips the versus screen")
 E.__STEP(RD.VersusTime)
 check(ms.Banner.Visible and (ms.Banner.Text == "ROUND 1" or ms.Banner.Text == "FIGHT!"), "ROUND 1 / FIGHT! banner")
+do
+	local mapNow = env.require(RS.Duels.Maps).Get(wsa("MapId"))
+	check(ms.StageCard.Visible and ms.StageCard.MapName.Text == mapNow.Name and ms.StageCard.Tagline.Text ~= "", "round 1 opens with the arena's name card (" .. ms.StageCard.MapName.Text .. ")")
+	E.__STEP(RD.IntroTime)
+	check(not ms.StageCard.Visible, "the arena card is gone by the time the fight starts")
+end
 check(DuelMusic.Track == "Battle" or (DuelMusic.Track or ""):match("^Map:") ~= nil, "rounds: the battle theme (or the stage's own)")
 -- VS CPU: rounds against the AI; your rematch is enough
 send(p4, "Leave")
@@ -2106,8 +2112,8 @@ do
 	local MapsS = env.require(RS.Duels.Maps)
 	local AVk = env.require(cfolder.ArenaView)
 	local list = MapsS.List()
-	check(#list == 8 and list[1].Id == "LanternShrine", "eight fight stages, Lantern Shrine first (" .. #list .. ")")
-	check(#MapsS.List({ Training = true }) == 9 and MapsS.Get("PracticeHall").Training, "the practice hall is listed only for training")
+	check(#list == 9 and list[1].Id == "LanternShrine" and list[9].Id == "CrimsonBattlefield", "nine fight stages, Lantern Shrine first, Crimson Battlefield last (" .. #list .. ")")
+	check(#MapsS.List({ Training = true }) == 10 and MapsS.Get("PracticeHall").Training, "the practice hall is listed only for training")
 	local ids, everyHome = {}, true
 	for _, m in ipairs(MapsS.List({ Training = true })) do
 		local ok = type(m.Name) == "string" and m.Art and #m.Art.Sky == 4 and #m.Palette.Sky >= 2 and #m.Palette.Floor == 3
@@ -2151,7 +2157,7 @@ do
 	end
 	do -- every stage with its atlas in place: the pinned effects (banners, train, signs, lava...) build and move
 		local AV = env.require(cfolder.ArenaView)
-		local allOk = true
+		local allOk, foreOk = true, true
 		for _, m in ipairs(MapsS.List({ Training = true })) do
 			local saved = m.Art.Atlas
 			if saved == 0 then
@@ -2168,10 +2174,37 @@ do
 				allOk = false
 				print("stage effects:", m.Id, err, n)
 			end
+			-- the foreground: in front of the fighters, tiled across the stage, its top edge under the feet row on screen
+			local fore = v and v:FindFirstChild("Fore")
+			if not fore then
+				foreOk = false
+				print("no foreground:", m.Id)
+			else
+				local cv = CameraRig.View()
+				local kf = (cv.Distance - fore.Position.Z) / cv.Distance
+				local topOnScreen = cv.CenterY + (fore.Position.Y + fore.Size.Y / 2 - cv.CenterY) / kf
+				local tiles = 0
+				for _, d in ipairs(fore.Canvas:GetChildren()) do
+					tiles += d:IsA("ImageLabel") and 1 or 0
+				end
+				if fore.Position.Z <= 0 or topOnScreen > DuelConfig.Arena.FloorY - 4 * DuelConfig.Pixel or tiles < 2 then
+					foreOk = false
+					print("foreground:", m.Id, fore.Position.Z, topOnScreen, tiles)
+				end
+			end
 			m.Art.Atlas = saved
 		end
 		AV.Build("NeonRooftops")
 		check(allOk, "every stage builds with its art and its animated effects")
+		check(foreOk, "every stage has a foreground layer in front of the fighters that never covers their feet")
+		do -- with no atlas there is no foreground (the strip lives in the atlas)
+			local art = MapsS.Get("CrimsonBattlefield").Art
+			local saved = art.Atlas
+			art.Atlas = 0
+			AV.Build("CrimsonBattlefield")
+			check(E.workspace:FindFirstChild("ArenaView"):FindFirstChild("Fore") == nil, "no atlas: no foreground layer")
+			art.Atlas = saved
+		end
 		errors("stage effects")
 	end
 	E.__STEP(0.6)
@@ -2206,7 +2239,7 @@ do
 	MenuC.Picked(6, "cpuvs")
 	E.__STEP(1)
 	local ms = MenuC.Screens.MapSelect
-	check(MenuC.Current == "MapSelect" and ms.Intent == "cpuvs" and #ms.Entries == 9, "after the opponent: CHOOSE A STAGE (8 stages + RANDOM)")
+	check(MenuC.Current == "MapSelect" and ms.Intent == "cpuvs" and #ms.Entries == 10, "after the opponent: CHOOSE A STAGE (9 stages + RANDOM)")
 	check(ms.Entries[#ms.Entries].Id == "Random", "RANDOM is offered")
 	local mgui = p1.PlayerGui.DuelMenu.MapSelect.Stage.Box
 	check(mgui.Preview.ArtNote.Text:find("ART IN PROGRESS", 1, true) ~= nil or ms.Entries[ms.Cursor].Id == "LanternShrine", "a stage without art says so")
@@ -2223,7 +2256,7 @@ check(mgui.Grid:FindFirstChild("Thumb", true) ~= nil or mgui.Grid:FindFirstChild
 	E.__STEP(1)
 	MenuC.Picked(6, "trainvs")
 	E.__STEP(1)
-	check(MenuC.Current == "MapSelect" and ms.Entries[1].Id == "PracticeHall" and #ms.Entries == 10, "TRAINING offers the practice hall first")
+	check(MenuC.Current == "MapSelect" and ms.Entries[1].Id == "PracticeHall" and #ms.Entries == 11, "TRAINING offers the practice hall first")
 	ms:OnKey(E.Enum.KeyCode.Escape)
 	E.__STEP(1)
 	check(MenuC.Current == "Select" and MenuC.Screens.Select.Intent == "trainvs", "BACK returns to the opponent pick")

@@ -3531,6 +3531,61 @@ end
 return Knockout
 ]==],
 ["Maps"] = {
+["CrimsonBattlefield"] = [=[-- CRIMSON BATTLEFIELD (atlas: assets/duels/maps/CrimsonBattlefield.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
+return {
+	Id = "CrimsonBattlefield",
+	Name = "CRIMSON BATTLEFIELD",
+	Tagline = "The war ended here. The duel did not.",
+	Order = 9,
+	Home = {}, -- arcade: these fighters' home stage
+	Rulesets = { Duel = true, Knockout = true },
+	Art = {
+		Atlas = 0, -- YOU NEED TO UPLOAD assets/duels/maps/CrimsonBattlefield.png and paste its id here
+		Sky = { 0, 0, 576, 256 },
+		Mid = { 0, 256, 576, 192 },
+		Floor = { 0, 448, 576, 64 },
+		Cloud = { 576, 0, 448, 40 },
+		Fog = { 576, 40, 448, 24 },
+		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
+		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
+		FeetRow = 9, -- the floor image row feet stand on
+		SkyTop = 195, -- sky image rows above the floor image's top edge
+	},
+	Palette = {
+		Sky = { { 20, 3, 6 }, { 58, 8, 14 }, { 116, 22, 18 }, { 184, 50, 24 }, { 232, 116, 46 }, { 30, 6, 8 } },
+		Mid = { 46, 26, 30 },
+		Floor = { { 74, 42, 38 }, { 232, 116, 46 }, { 50, 26, 22 } },
+		Accent = { 255, 120, 60 },
+		Backdrop = { 20, 3, 6 },
+		Underfloor = { 14, 6, 6 },
+	},
+	Preview = { Thumb = 0 }, -- YOU NEED TO UPLOAD assets/duels/maps/CrimsonBattlefield_thumb.png (0 = drawn from the stage)
+	Music = 0, -- YOU NEED TO UPLOAD assets/duels/audio/music/stage_CrimsonBattlefield.ogg (0 = silent)
+	Ambience = 0,
+	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Knockout = { HalfWidth = 13, Platforms = { { X = -6, Y = 4.5, W = 6 }, { X = 6, Y = 4.5, W = 6 }, { X = 0, Y = 9, W = 5 } } }, -- platforms { X, Y, W } (Duels.Knockout)
+	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
+		{ Kind = "Disc", Layer = "Sky", X = 372, Y = 176, R = 46, Color = { 255, 196, 110 }, Halo = { 216, 90, 38 } },
+		{ Kind = "Band", Layer = "Sky", Y = 150, H = 2, Color = { 90, 20, 16 } },
+		{ Kind = "Band", Layer = "Sky", Y = 186, H = 2, Color = { 90, 20, 16 } },
+		{ Kind = "Blocks", Layer = "Sky", Min = 30, Max = 80, MinW = 14, MaxW = 26, Gap = { 20, 90 }, Color = { 42, 8, 12 }, Seed = 9, Z = 1 },
+		{ Kind = "Ridge", Layer = "Sky", Base = 222, Height = 8, Freq = 0.05, Seed = 4, Color = { 30, 6, 8 }, Z = 2 },
+		{ Kind = "Blocks", Layer = "Mid", Min = 60, Max = 140, MinW = 20, MaxW = 44, Gap = { 60, 140 }, Color = { 46, 26, 30 }, Seed = 3 },
+	},
+	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
+		{ Kind = "Banners", At = { { 32, 37 } }, H = 28, W = 8, Color = { 168, 38, 44 }, Trim = { 40, 20, 24 } },
+		{ Kind = "Glow", Size = 12, Strength = 1, At = { { 214, 177 } }, Color = { 255, 110, 40 } },
+		{ Kind = "Glint", At = { { 335, 60 } }, Color = { 255, 236, 200 } },
+		{ Kind = "Glow", Size = 9, Strength = 0.9, At = { { 560, 181 } }, Color = { 255, 110, 40 } },
+		{ Kind = "Smoke", From = { { 214, 159 }, { 560, 167 } }, Count = 14, Color = { 60, 30, 34 } },
+		{ Kind = "Embers", Count = 18 },
+		{ Kind = "Snow", Count = 26, Color = { 120, 100, 100 } },
+		{ Kind = "Mist", Count = 3, Color = { 120, 30, 30 }, Y = 26, Speed = 7 },
+		{ Kind = "Flash", Every = 9, Color = { 255, 120, 80 } },
+	},
+	Hazards = {},
+}
+]=],
 ["GreatForge"] = [=[-- THE GREAT FORGE (atlas: assets/duels/maps/GreatForge.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
 return {
 	Id = "GreatForge",
@@ -3546,6 +3601,8 @@ return {
 		Floor = { 0, 448, 576, 64 },
 		Cloud = { 576, 0, 448, 40 },
 		Fog = { 576, 40, 448, 24 },
+		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
+		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
 		FeetRow = 9, -- the floor image row feet stand on
 		SkyTop = 195, -- sky image rows above the floor image's top edge
 	},
@@ -3574,6 +3631,7 @@ return {
 		{ Kind = "Glow", Size = 14, Strength = 1, At = { { 80, 140 } } },
 		{ Kind = "Sparks", From = { { 452, 147 }, { 460, 147 } }, Count = 14 },
 		{ Kind = "Embers", Count = 12 },
+		{ Kind = "Smoke", From = { { 80, 18 } }, Count = 8, Color = { 50, 36, 40 } },
 	},
 	Hazards = {},
 }
@@ -3593,6 +3651,8 @@ return {
 		Floor = { 0, 448, 576, 64 },
 		Cloud = { 576, 0, 448, 40 },
 		Fog = { 576, 40, 448, 24 },
+		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
+		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
 		FeetRow = 9, -- the floor image row feet stand on
 		SkyTop = 195, -- sky image rows above the floor image's top edge
 	},
@@ -3634,6 +3694,8 @@ return {
 		Floor = { 0, 448, 576, 64 },
 		Cloud = { 576, 0, 448, 40 },
 		Fog = { 576, 40, 448, 24 },
+		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
+		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
 		FeetRow = 9, -- the floor image row feet stand on
 		SkyTop = 195, -- sky image rows above the floor image's top edge
 	},
@@ -3662,6 +3724,7 @@ return {
 		{ Kind = "Banners", At = { { 198, 99 }, { 374, 99 } }, H = 34, W = 7, Color = { 216, 74, 58 }, Trim = { 246, 226, 200 } },
 		{ Kind = "Glow", Size = 6, Strength = 0.8, At = { { 514, 30 } } },
 		{ Kind = "Snow", Count = 50 },
+		{ Kind = "Mist", Count = 2, Color = { 220, 228, 246 }, Y = 22, Speed = 5 },
 	},
 	Hazards = {},
 }
@@ -3681,6 +3744,8 @@ return {
 		Floor = { 0, 448, 576, 64 },
 		Cloud = { 576, 0, 448, 40 },
 		Fog = { 576, 40, 448, 24 },
+		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
+		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
 		FeetRow = 9, -- the floor image row feet stand on
 		SkyTop = 195, -- sky image rows above the floor image's top edge
 	},
@@ -3711,6 +3776,7 @@ return {
 		{ Kind = "Glow", Size = 6, Strength = 0.8, At = { { 101, 88 }, { 125, 86 } } },
 		{ Kind = "Glow", Size = 6, Strength = 0.8, At = { { 230, 84 }, { 275, 92 }, { 320, 92 }, { 365, 84 } }, Color = { 90, 232, 246 }, Core = { 210, 250, 255 } },
 		{ Kind = "Rain", Count = 70 },
+		{ Kind = "Splash", Count = 10, Color = { 170, 210, 255 } },
 	},
 	Hazards = {},
 }
@@ -3730,6 +3796,8 @@ return {
 		Floor = { 0, 448, 576, 64 },
 		Cloud = { 576, 0, 448, 40 },
 		Fog = { 576, 40, 448, 24 },
+		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
+		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
 		FeetRow = 9, -- the floor image row feet stand on
 		SkyTop = 195, -- sky image rows above the floor image's top edge
 	},
@@ -3758,6 +3826,7 @@ return {
 		{ Kind = "Glow", Size = 4, Strength = 0.7, At = { { 96, 182 }, { 112, 184 }, { 462, 183 }, { 476, 180 }, { 220, 184 } }, Color = { 90, 232, 200 }, Core = { 200, 255, 240 } },
 		{ Kind = "Petals", Tree = { 500, 10, 40 }, Count = 8, Colours = { { 110, 180, 90 }, { 170, 230, 110 } } },
 		{ Kind = "Fireflies", Count = 22 },
+		{ Kind = "Mist", Count = 3, Color = { 150, 200, 160 }, Y = 20, Speed = 4 },
 	},
 	Hazards = {},
 }
@@ -3778,6 +3847,8 @@ return {
 		Floor = { 0, 448, 576, 64 },
 		Cloud = { 576, 0, 448, 40 },
 		Fog = { 576, 40, 448, 24 },
+		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
+		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
 		FeetRow = 9, -- the floor image row feet stand on
 		SkyTop = 195, -- sky image rows above the floor image's top edge
 	},
@@ -3821,6 +3892,8 @@ return {
 		Floor = { 0, 448, 576, 64 },
 		Cloud = { 576, 0, 448, 40 },
 		Fog = { 576, 40, 448, 24 },
+		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
+		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
 		FeetRow = 9, -- the floor image row feet stand on
 		SkyTop = 195, -- sky image rows above the floor image's top edge
 	},
@@ -3868,6 +3941,8 @@ return {
 		Floor = { 0, 448, 576, 64 },
 		Cloud = { 576, 0, 448, 40 },
 		Fog = { 576, 40, 448, 24 },
+		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
+		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
 		FeetRow = 9, -- the floor image row feet stand on
 		SkyTop = 195, -- sky image rows above the floor image's top edge
 	},
@@ -3897,6 +3972,7 @@ return {
 		{ Kind = "Petals", Tree = { 56, 52, 34 }, Count = 12, Colours = { { 232, 90, 42 }, { 252, 160, 74 }, { 168, 42, 30 } } },
 		{ Kind = "Glow", Size = 8, Strength = 1, At = { { 140, 158 } } },
 		{ Kind = "Embers", Count = 10 },
+		{ Kind = "Mist", Count = 2, Color = { 240, 210, 190 }, Y = 18, Speed = 5 },
 	},
 	Hazards = {},
 }
@@ -3916,6 +3992,8 @@ return {
 		Floor = { 0, 448, 576, 64 },
 		Cloud = { 576, 0, 448, 40 },
 		Fog = { 576, 40, 448, 24 },
+		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
+		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
 		FeetRow = 9, -- the floor image row feet stand on
 		SkyTop = 195, -- sky image rows above the floor image's top edge
 	},
@@ -3942,6 +4020,7 @@ return {
 		{ Kind = "Glint", At = { { 472, 86 } }, Color = { 255, 250, 220 } },
 		{ Kind = "Glow", Size = 6, Strength = 0.9, At = { { 181, 93 }, { 233, 103 }, { 287, 106 }, { 338, 102 }, { 390, 91 }, { 193, 128 }, { 255, 132 }, { 316, 132 }, { 378, 127 } } },
 		{ Kind = "Fireflies", Count = 12 },
+		{ Kind = "Mist", Count = 3, Color = { 140, 110, 190 }, Y = 16, Speed = 4 },
 	},
 	Hazards = {},
 }
@@ -10301,7 +10380,10 @@ DUEL_CLIENT = {
 	layers behind the fighters - sky, middle, platform - each sized so one art pixel is exactly as big on
 	screen as one fighter pixel. Then animates it, always in whole art pixels so nothing smears: drifting
 	clouds and fog strips, plus the map's Effects (Stars, Glow, Petals, Embers, Rain, Snow, Fireflies,
-	Sparks, Grid, Banners, Train, Blink, Pulse, Flow, Glint). Effects pinned to the picture wait for its atlas. Until a map's Atlas id is uploaded, its Scenery shapes (Duels.Scenery) stand in so it stays playable.
+	Sparks, Grid, Banners, Train, Blink, Pulse, Flow, Glint, Smoke, Mist, Splash, Flash). Effects pinned to the picture wait for its atlas.
+	FOREGROUND: a map whose Art has a Fore rect gets a fourth layer IN FRONT of the fighters (tools/fore_art.py):
+	silhouettes tiled across the stage whose top edge sits Art.ForeTop floor rows under the floor image's top, so
+	it covers only the platform's front face, never a fighter's feet, and moves with its own parallax. Until a map's Atlas id is uploaded, its Scenery shapes (Duels.Scenery) stand in so it stays playable.
 
 	ArenaView.Build(mapId)   (re)builds; with no id it keeps the current map. Destroys the old map and its
 	                         connection first. Called again when the window changes shape or the match's map changes.
@@ -10315,7 +10397,9 @@ local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local ArenaView = {}
 -- every Effects kind a map may use (tests check the map data against this)
 ArenaView.EffectKinds = { Stars = true, Glow = true, Petals = true, Embers = true, Sparks = true, Rain = true, Snow = true, Fireflies = true,
-	Grid = true, Banners = true, Train = true, Blink = true, Pulse = true, Flow = true, Glint = true }
+	Grid = true, Banners = true, Train = true, Blink = true, Pulse = true, Flow = true, Glint = true,
+	Smoke = true, Mist = true, Splash = true, Flash = true }
+ArenaView.ForeZ = 0.8 -- the foreground layer's depth (in front of the fighters at z = 0)
 local A, P = DuelConfig.Arena, DuelConfig.Pixel
 local folder, conn
 local S = 1 -- screen pixels per art pixel (CameraRig's whole-number scale): the canvases draw at screen size
@@ -10515,6 +10599,10 @@ function ArenaView.Build(mapId, rules)
 	local mid = layer("Middle", W, art.Mid[4], left, floorTop + art.Mid[4] * P, -3, view)
 	local floor = layer("Platform", W, art.Floor[4], left, floorTop, -0.3, view)
 	local MH = art.Mid[4]
+	local fore
+	if hasArt and art.Fore then
+		fore = layer("Fore", W, art.Fore[4], left, floorTop - (art.ForeTop or 16) * P, ArenaView.ForeZ, view)
+	end
 
 	local clouds, fogs, tickers = {}, {}, {}
 	local rng = Random.new(7)
@@ -10525,6 +10613,11 @@ function ArenaView.Build(mapId, rules)
 		for i = 0, 2 do -- three copies of each strip wrap seamlessly as they drift
 			clouds[i + 1] = image(sky, art.Cloud, i * art.Cloud[3], 52, 3, 0.25)
 			fogs[i + 1] = image(sky, art.Fog, i * art.Fog[3], art.SkyTop - 30, 4, 0.2)
+		end
+		if fore then -- the strip wraps seamlessly: tile it across the stage
+			for x = 0, W - 1, art.Fore[3] do
+				image(fore, art.Fore, x, 0, 1)
+			end
 		end
 	else
 		if not warned[map.Id] then
@@ -10655,10 +10748,10 @@ function ArenaView.Build(mapId, rules)
 		end
 	end
 	function K.Rain(e)
-		return fall(e, 1, 3, rgb(150, 190, 240), 0.45, { 140, 190 }, 0)
+		return fall(e, 1, 3, e.Color and col(e.Color) or rgb(150, 190, 240), 0.45, { 140, 190 }, 0)
 	end
 	function K.Snow(e)
-		return fall(e, 1, 1, rgb(245, 248, 255), 0.1, { 8, 16 }, 6)
+		return fall(e, 1, 1, e.Color and col(e.Color) or rgb(245, 248, 255), 0.1, { 8, 16 }, 6) -- with Color: ash
 	end
 	function K.Fireflies(e)
 		local list = {}
@@ -10769,6 +10862,91 @@ function ArenaView.Build(mapId, rules)
 				local on = (t + s.p) % 4 < 0.25
 				s.g[1].Visible, s.g[2].Visible = on, on
 			end
+		end
+	end
+	function K.Smoke(e) -- puffs rising from chimneys and fires (From, MID pixels), swelling, leaning on the wind, fading
+		local from = e.From or { { W / 2, MH - 20 } }
+		local c = col(e.Color or { 60, 50, 56 })
+		local list = {}
+		local function reset(p)
+			local l = from[rng:NextInteger(1, #from)]
+			p.x, p.y, p.age, p.life = l[1] + rng:NextNumber(-2, 2), l[2], 0, rng:NextNumber(3, 5)
+			p.vx, p.vy = rng:NextNumber(3, 7), -rng:NextNumber(5, 9)
+		end
+		for i = 1, e.Count or 10 do
+			local p = { f = frame(mid, 0, 0, 2, 2, c, 0.4, 2) }
+			reset(p)
+			p.age = rng:NextNumber(0, p.life)
+			list[i] = p
+		end
+		return function(t, dt)
+			for _, p in ipairs(list) do
+				p.age += dt
+				if p.age > p.life then
+					reset(p)
+				end
+				local k = p.age / p.life
+				local size = 2 + math.floor(k * 5) -- 2 -> 6 px as it rises
+				p.f.Size = px(size, size)
+				p.f.Position = px(math.floor(p.x + p.vx * p.age * k - size / 2), math.floor(p.y + p.vy * p.age - size / 2))
+				p.f.BackgroundTransparency = 0.35 + 0.6 * k
+			end
+		end
+	end
+	function K.Mist(e) -- long low bands drifting along the back of the platform (MID layer, Y rows above its bottom)
+		local c = col(e.Color or { 220, 220, 240 })
+		local list = {}
+		local y0, speed = e.Y or 20, e.Speed or 5
+		for i = 1, e.Count or 2 do
+			local len = rng:NextInteger(120, 220)
+			local band = { x = rng:NextNumber(0, W), len = len, v = speed * rng:NextNumber(0.7, 1.3), parts = {} }
+			local y = MH - y0 + (i - 1) * 5 - rng:NextInteger(0, 4)
+			for k = 0, 2 do -- a thick core and two thinner, fainter edges so it reads as a soft band
+				band.parts[k + 1] = { f = frame(mid, 0, y + k * 2 - 2, len - k * 30, k == 1 and 3 or 2, c, k == 1 and 0.82 or 0.9, 3), o = k * 15 }
+			end
+			list[i] = band
+		end
+		return function(t, dt)
+			for _, b in ipairs(list) do
+				b.x += b.v * dt
+				if b.x > W then
+					b.x = -b.len
+				end
+				for _, q in ipairs(b.parts) do
+					q.f.Position = px(math.floor(b.x + q.o), q.f.Position.Y.Offset / S)
+				end
+			end
+		end
+	end
+	function K.Splash(e) -- rain landing on the platform: tiny rings that open and vanish (FLOOR layer, walk surface)
+		local c = col(e.Color or { 170, 210, 255 })
+		local list = {}
+		for i = 1, e.Count or 8 do
+			local s1 = frame(floor, 0, 0, 1, 1, c, 0.2, 3)
+			local s2 = frame(floor, 0, 0, 1, 1, c, 0.2, 3)
+			list[i] = { a = s1, b = s2, t0 = rng:NextNumber(0, 1), x = 0, y = 0 }
+		end
+		return function(t)
+			for _, d in ipairs(list) do
+				local ph = (t * 1.4 + d.t0) % 1
+				if ph < 0.02 or d.x == 0 then
+					d.x, d.y = rng:NextInteger(2, W - 3), rng:NextInteger(2, 14)
+				end
+				local open = math.floor(ph * 6) -- 0..5: a dot, then two drops flying apart
+				local on = ph < 0.35
+				d.a.Visible, d.b.Visible = on, on and open > 0
+				d.a.Position = px(d.x - open, d.y - (open > 1 and 1 or 0))
+				d.b.Position = px(d.x + open, d.y - (open > 1 and 1 or 0))
+			end
+		end
+	end
+	function K.Flash(e) -- the whole sky lights up for a beat every e.Every seconds (distant fire, lightning)
+		local f = frame(sky, 0, 0, W, art.Sky[4], col(e.Color or { 255, 255, 255 }), 1, 6)
+		local every = e.Every or 8
+		return function(t)
+			local p = t % every
+			local on = p < 0.08 or (p > 0.16 and p < 0.22)
+			f.BackgroundTransparency = on and 0.8 or 1
 		end
 	end
 	if currentRules == "Knockout" then
@@ -16246,6 +16424,7 @@ return MatchLink
 	All driven by the server's match attributes (see server Match), so both players see the same beats:
 	  VERSUS   before round 1 of a new match: the screen splits on a diagonal, both fighters' full showcase art
 	           slides in from their sides with name and title, "VS" slams down in the middle (any key skips it)
+	  STAGE    after the versus screen, the arena's name card slides in from the left (name, tagline, a red cut)
 	  ROUND    "ROUND 2" / "FINAL ROUND" drops in, then "FIGHT!" flashes as control is handed over
 	  ROUND END "K.O." / "PERFECT" / "TIME" / "DRAW", and who took the round
 	  RESULTS  the winner's art in their victory pose, "<NAME> WINS", both players' max combo and damage,
@@ -16261,6 +16440,7 @@ local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local Maps = require(RS.Duels:WaitForChild("Maps"))
 
 local MatchScreens = {}
 local C = DuelConfig.Ui
@@ -16306,6 +16486,15 @@ function MatchScreens.Build(hud, r, remote)
 	ui.VsMark = bigText(vs, { Name = "VS", Text = "VS", TextColor3 = C.Gold, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.2, 0.2) })
 	ui.VsStage = Kit.text(vs, { Name = "Stage", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.06), Size = UDim2.fromScale(0.4, 0.05), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	ui.VsSkip = Kit.text(vs, { Name = "Skip", Text = "ANY KEY: SKIP", TextColor3 = C.Dim, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.2, 0.025) })
+	-- STAGE CARD: the arena's name over the opening of round 1
+	local card = Kit.make("Frame", { Name = "StageCard", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.04, 0.2), Size = UDim2.fromScale(0.42, 0.13), ZIndex = 29 }, root)
+	Kit.make("Frame", { Name = "Back", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 29 }, card)
+	Kit.make("Frame", { Name = "Cut", BackgroundColor3 = C.Red, BorderSizePixel = 0, Position = UDim2.fromScale(0, 0.68), Size = UDim2.fromScale(1, 0.04), ZIndex = 30 }, card)
+	Kit.make("Frame", { Name = "Edge", BackgroundColor3 = C.Gold, BorderSizePixel = 0, Size = UDim2.fromScale(0.012, 1), ZIndex = 30 }, card)
+	ui.StageKicker = Kit.text(card, { Name = "Kicker", Text = "STAGE", TextColor3 = C.Dim, ZIndex = 31, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.06), Size = UDim2.fromScale(0.5, 0.16) })
+	ui.StageName = bigText(card, { Name = "MapName", Text = "", TextColor3 = C.Gold, ZIndex = 31, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.22), Size = UDim2.fromScale(0.9, 0.42) })
+	ui.StageTag = Kit.text(card, { Name = "Tagline", Text = "", TextColor3 = C.Paper, ZIndex = 31, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.76), Size = UDim2.fromScale(0.9, 0.18) })
+	ui.StageCard = card
 	-- banners
 	ui.Banner = bigText(root, { Name = "Banner", Text = "", Visible = false, TextColor3 = C.Paper, ZIndex = 30, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.6, 0.13) })
 	ui.BannerScale = Kit.make("UIScale", { Scale = 1 }, ui.Banner)
@@ -16502,7 +16691,21 @@ function MatchScreens.Step(now)
 				UISound.Play("Fight")
 			end
 		end
-	elseif phase == "fight" then
+	end
+	-- the stage card: slides in as round 1 opens, holds, then slides back out before FIGHT!
+	local into1 = t - R.VersusTime
+	local cardOn = phase == "intro" and round == 1 and into1 >= 0 and into1 < R.IntroTime - 0.5
+	ui.StageCard.Visible = cardOn
+	if cardOn then
+		local mapId = wsa("MapId", nil)
+		local map = Maps.Get(mapId)
+		ui.StageName.Text = map.Name
+		ui.StageTag.Text = (map.Tagline or ""):upper()
+		local inK = 1 - (1 - math.clamp(into1 / 0.3, 0, 1)) ^ 3
+		local outK = math.clamp((into1 - (R.IntroTime - 0.8)) / 0.3, 0, 1)
+		ui.StageCard.Position = UDim2.fromScale(0.04 - (1 - inK) * 0.5 - outK * 0.5, 0.2)
+	end
+	if phase == "fight" then
 		if ui.Banner.Text == "FIGHT!" and t > 0.6 then
 			ui.Banner.Visible = false
 		end
@@ -23381,6 +23584,12 @@ E.__STEP(0.05)
 check(not ms.Versus.Visible, "any key skips the versus screen")
 E.__STEP(RD.VersusTime)
 check(ms.Banner.Visible and (ms.Banner.Text == "ROUND 1" or ms.Banner.Text == "FIGHT!"), "ROUND 1 / FIGHT! banner")
+do
+	local mapNow = env.require(RS.Duels.Maps).Get(wsa("MapId"))
+	check(ms.StageCard.Visible and ms.StageCard.MapName.Text == mapNow.Name and ms.StageCard.Tagline.Text ~= "", "round 1 opens with the arena's name card (" .. ms.StageCard.MapName.Text .. ")")
+	E.__STEP(RD.IntroTime)
+	check(not ms.StageCard.Visible, "the arena card is gone by the time the fight starts")
+end
 check(DuelMusic.Track == "Battle" or (DuelMusic.Track or ""):match("^Map:") ~= nil, "rounds: the battle theme (or the stage's own)")
 -- VS CPU: rounds against the AI; your rematch is enough
 send(p4, "Leave")
@@ -23931,8 +24140,8 @@ do
 	local MapsS = env.require(RS.Duels.Maps)
 	local AVk = env.require(cfolder.ArenaView)
 	local list = MapsS.List()
-	check(#list == 8 and list[1].Id == "LanternShrine", "eight fight stages, Lantern Shrine first (" .. #list .. ")")
-	check(#MapsS.List({ Training = true }) == 9 and MapsS.Get("PracticeHall").Training, "the practice hall is listed only for training")
+	check(#list == 9 and list[1].Id == "LanternShrine" and list[9].Id == "CrimsonBattlefield", "nine fight stages, Lantern Shrine first, Crimson Battlefield last (" .. #list .. ")")
+	check(#MapsS.List({ Training = true }) == 10 and MapsS.Get("PracticeHall").Training, "the practice hall is listed only for training")
 	local ids, everyHome = {}, true
 	for _, m in ipairs(MapsS.List({ Training = true })) do
 		local ok = type(m.Name) == "string" and m.Art and #m.Art.Sky == 4 and #m.Palette.Sky >= 2 and #m.Palette.Floor == 3
@@ -23976,7 +24185,7 @@ do
 	end
 	do -- every stage with its atlas in place: the pinned effects (banners, train, signs, lava...) build and move
 		local AV = env.require(cfolder.ArenaView)
-		local allOk = true
+		local allOk, foreOk = true, true
 		for _, m in ipairs(MapsS.List({ Training = true })) do
 			local saved = m.Art.Atlas
 			if saved == 0 then
@@ -23993,10 +24202,37 @@ do
 				allOk = false
 				print("stage effects:", m.Id, err, n)
 			end
+			-- the foreground: in front of the fighters, tiled across the stage, its top edge under the feet row on screen
+			local fore = v and v:FindFirstChild("Fore")
+			if not fore then
+				foreOk = false
+				print("no foreground:", m.Id)
+			else
+				local cv = CameraRig.View()
+				local kf = (cv.Distance - fore.Position.Z) / cv.Distance
+				local topOnScreen = cv.CenterY + (fore.Position.Y + fore.Size.Y / 2 - cv.CenterY) / kf
+				local tiles = 0
+				for _, d in ipairs(fore.Canvas:GetChildren()) do
+					tiles += d:IsA("ImageLabel") and 1 or 0
+				end
+				if fore.Position.Z <= 0 or topOnScreen > DuelConfig.Arena.FloorY - 4 * DuelConfig.Pixel or tiles < 2 then
+					foreOk = false
+					print("foreground:", m.Id, fore.Position.Z, topOnScreen, tiles)
+				end
+			end
 			m.Art.Atlas = saved
 		end
 		AV.Build("NeonRooftops")
 		check(allOk, "every stage builds with its art and its animated effects")
+		check(foreOk, "every stage has a foreground layer in front of the fighters that never covers their feet")
+		do -- with no atlas there is no foreground (the strip lives in the atlas)
+			local art = MapsS.Get("CrimsonBattlefield").Art
+			local saved = art.Atlas
+			art.Atlas = 0
+			AV.Build("CrimsonBattlefield")
+			check(E.workspace:FindFirstChild("ArenaView"):FindFirstChild("Fore") == nil, "no atlas: no foreground layer")
+			art.Atlas = saved
+		end
 		errors("stage effects")
 	end
 	E.__STEP(0.6)
@@ -24031,7 +24267,7 @@ do
 	MenuC.Picked(6, "cpuvs")
 	E.__STEP(1)
 	local ms = MenuC.Screens.MapSelect
-	check(MenuC.Current == "MapSelect" and ms.Intent == "cpuvs" and #ms.Entries == 9, "after the opponent: CHOOSE A STAGE (8 stages + RANDOM)")
+	check(MenuC.Current == "MapSelect" and ms.Intent == "cpuvs" and #ms.Entries == 10, "after the opponent: CHOOSE A STAGE (9 stages + RANDOM)")
 	check(ms.Entries[#ms.Entries].Id == "Random", "RANDOM is offered")
 	local mgui = p1.PlayerGui.DuelMenu.MapSelect.Stage.Box
 	check(mgui.Preview.ArtNote.Text:find("ART IN PROGRESS", 1, true) ~= nil or ms.Entries[ms.Cursor].Id == "LanternShrine", "a stage without art says so")
@@ -24048,7 +24284,7 @@ check(mgui.Grid:FindFirstChild("Thumb", true) ~= nil or mgui.Grid:FindFirstChild
 	E.__STEP(1)
 	MenuC.Picked(6, "trainvs")
 	E.__STEP(1)
-	check(MenuC.Current == "MapSelect" and ms.Entries[1].Id == "PracticeHall" and #ms.Entries == 10, "TRAINING offers the practice hall first")
+	check(MenuC.Current == "MapSelect" and ms.Entries[1].Id == "PracticeHall" and #ms.Entries == 11, "TRAINING offers the practice hall first")
 	ms:OnKey(E.Enum.KeyCode.Escape)
 	E.__STEP(1)
 	check(MenuC.Current == "Select" and MenuC.Screens.Select.Intent == "trainvs", "BACK returns to the opponent pick")

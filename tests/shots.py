@@ -48,7 +48,7 @@ def asset_map():
         if at and at.group(1) != "0":
             png = "arena.png" if mid == "LanternShrine" else os.path.join("maps", mid + ".png")
             m[at.group(1)] = os.path.join(ROOT, "assets", "duels", png)
-    for i, mid in enumerate(("MountainPass", "NeonRooftops", "OldWood", "TempleGate", "GreatForge", "Undershrine", "SunwingKeep"), start=1):
+    for i, mid in enumerate(("MountainPass", "NeonRooftops", "OldWood", "TempleGate", "GreatForge", "Undershrine", "SunwingKeep", "CrimsonBattlefield"), start=1):
         m[str(990000000 + i)] = os.path.join(ROOT, "assets", "duels", "maps", mid + ".png")  # stand-in ids (shots_scenes)
     return {k: v for k, v in m.items() if os.path.exists(v)}
 
