@@ -183,7 +183,7 @@ function PartyScreen.RefreshList()
 	end)
 	for i, row in ipairs(ui.Rows) do
 		local p = list[i]
-		row.Visible = p ~= nil
+		row.Frame.Visible = p ~= nil
 		row.UserId = p and p.UserId
 		if p then
 			row.Who.Text = string.upper(p.DisplayName)
@@ -388,9 +388,11 @@ function PartyScreen.Build(r, stage, remote)
 	ui.NoOne = Kit.text(list, { Name = "NoOne", Text = "NOBODY ELSE HERE YET: USE INVITE FRIENDS OR SHARE THE CODE", TextWrapped = true, TextColor3 = C.Dim, Position = UDim2.fromScale(0.06, 0.3), Size = UDim2.fromScale(0.88, 0.2) })
 	ui.Rows = {}
 	for i = 1, LIST_ROWS do
-		local row = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = C.Ink, BackgroundTransparency = i % 2 == 0 and 0.7 or 0.4, Visible = false, Position = UDim2.fromScale(0.03, 0.15 + (i - 1) * 0.14), Size = UDim2.fromScale(0.94, 0.12) }, list)
-		row.Who = Kit.text(row, { Name = "Who", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.25), Size = UDim2.fromScale(0.58, 0.5) })
-		local inv = button(row, "INVITE", "INVITE", UDim2.fromScale(0.64, 0.1), UDim2.fromScale(0.33, 0.8), Color3.fromRGB(20, 90, 110))
+		-- a plain table per row: a Roblox Frame cannot carry extra fields (row.Who on the Frame stopped the client)
+		local frame = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = C.Ink, BackgroundTransparency = i % 2 == 0 and 0.7 or 0.4, Visible = false, Position = UDim2.fromScale(0.03, 0.15 + (i - 1) * 0.14), Size = UDim2.fromScale(0.94, 0.12) }, list)
+		local row = { Frame = frame }
+		row.Who = Kit.text(frame, { Name = "Who", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.25), Size = UDim2.fromScale(0.58, 0.5) })
+		local inv = button(frame, "INVITE", "INVITE", UDim2.fromScale(0.64, 0.1), UDim2.fromScale(0.33, 0.8), Color3.fromRGB(20, 90, 110))
 		inv.Activated:Connect(function()
 			if row.UserId then
 				UISound.Play("Select")

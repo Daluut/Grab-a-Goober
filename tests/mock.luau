@@ -1050,6 +1050,39 @@ local UI_PROPS = {
 	UIScale = { Scale = 1 },
 	UIStroke = { ApplyStrokeMode = 1, Color = 1, LineJoinMode = 1, Thickness = 1, Transparency = 1, Enabled = 1 },
 }
+-- GUI objects: real Roblox rejects any field that is not a property ("Who is not a valid member of Frame"),
+-- so the harness does too (a Frame used as a table stopped the real client while the tests passed)
+do
+	local common = {}
+	for _, k in ipairs({ "Active", "AnchorPoint", "AutomaticSize", "BackgroundColor3", "BackgroundTransparency", "BorderColor3",
+		"BorderMode", "BorderSizePixel", "ClipsDescendants", "Interactable", "LayoutOrder", "Position", "Rotation", "Selectable",
+		"Size", "SizeConstraint", "Visible", "ZIndex", "Archivable" }) do
+		common[k] = 1
+	end
+	local text = { "Font", "FontFace", "LineHeight", "MaxVisibleGraphemes", "RichText", "Text", "TextColor3", "TextScaled", "TextSize",
+		"TextStrokeColor3", "TextStrokeTransparency", "TextTransparency", "TextTruncate", "TextWrapped", "TextXAlignment", "TextYAlignment" }
+	local image = { "Image", "ImageColor3", "ImageRectOffset", "ImageRectSize", "ImageTransparency", "ResampleMode", "ScaleType",
+		"SliceCenter", "SliceScale", "TileSize" }
+	local button = { "AutoButtonColor", "Modal", "Selected", "Style" }
+	local function cls(...)
+		local t = table.clone(common)
+		for _, list in ipairs({ ... }) do
+			for _, k in ipairs(list) do
+				t[k] = 1
+			end
+		end
+		return t
+	end
+	UI_PROPS.Frame = cls({ "Style" })
+	UI_PROPS.TextLabel = cls(text)
+	UI_PROPS.TextButton = cls(text, button)
+	UI_PROPS.TextBox = cls(text, { "ClearTextOnFocus", "MultiLine", "PlaceholderColor3", "PlaceholderText", "TextEditable", "CursorPosition" })
+	UI_PROPS.ImageLabel = cls(image)
+	UI_PROPS.ImageButton = cls(image, button, { "HoverImage", "PressedImage" })
+	UI_PROPS.ScrollingFrame = cls({ "CanvasPosition", "CanvasSize", "AutomaticCanvasSize", "ScrollBarThickness", "ScrollBarImageColor3",
+		"ScrollingDirection", "ScrollingEnabled", "ElasticBehavior", "ScrollBarImageTransparency", "VerticalScrollBarInset" })
+	UI_PROPS.CanvasGroup = cls({ "GroupColor3", "GroupTransparency" })
+end
 InstMT.__newindex = function(o, k, v)
 	local allowed = UI_PROPS[rawget(o, "ClassName")]
 	if allowed and type(k) == "string" and k:sub(1, 2) ~= "__" and k ~= "Parent" and k ~= "Name" and not allowed[k] then

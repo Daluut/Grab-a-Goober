@@ -1050,6 +1050,39 @@ local UI_PROPS = {
 	UIScale = { Scale = 1 },
 	UIStroke = { ApplyStrokeMode = 1, Color = 1, LineJoinMode = 1, Thickness = 1, Transparency = 1, Enabled = 1 },
 }
+-- GUI objects: real Roblox rejects any field that is not a property ("Who is not a valid member of Frame"),
+-- so the harness does too (a Frame used as a table stopped the real client while the tests passed)
+do
+	local common = {}
+	for _, k in ipairs({ "Active", "AnchorPoint", "AutomaticSize", "BackgroundColor3", "BackgroundTransparency", "BorderColor3",
+		"BorderMode", "BorderSizePixel", "ClipsDescendants", "Interactable", "LayoutOrder", "Position", "Rotation", "Selectable",
+		"Size", "SizeConstraint", "Visible", "ZIndex", "Archivable" }) do
+		common[k] = 1
+	end
+	local text = { "Font", "FontFace", "LineHeight", "MaxVisibleGraphemes", "RichText", "Text", "TextColor3", "TextScaled", "TextSize",
+		"TextStrokeColor3", "TextStrokeTransparency", "TextTransparency", "TextTruncate", "TextWrapped", "TextXAlignment", "TextYAlignment" }
+	local image = { "Image", "ImageColor3", "ImageRectOffset", "ImageRectSize", "ImageTransparency", "ResampleMode", "ScaleType",
+		"SliceCenter", "SliceScale", "TileSize" }
+	local button = { "AutoButtonColor", "Modal", "Selected", "Style" }
+	local function cls(...)
+		local t = table.clone(common)
+		for _, list in ipairs({ ... }) do
+			for _, k in ipairs(list) do
+				t[k] = 1
+			end
+		end
+		return t
+	end
+	UI_PROPS.Frame = cls({ "Style" })
+	UI_PROPS.TextLabel = cls(text)
+	UI_PROPS.TextButton = cls(text, button)
+	UI_PROPS.TextBox = cls(text, { "ClearTextOnFocus", "MultiLine", "PlaceholderColor3", "PlaceholderText", "TextEditable", "CursorPosition" })
+	UI_PROPS.ImageLabel = cls(image)
+	UI_PROPS.ImageButton = cls(image, button, { "HoverImage", "PressedImage" })
+	UI_PROPS.ScrollingFrame = cls({ "CanvasPosition", "CanvasSize", "AutomaticCanvasSize", "ScrollBarThickness", "ScrollBarImageColor3",
+		"ScrollingDirection", "ScrollingEnabled", "ElasticBehavior", "ScrollBarImageTransparency", "VerticalScrollBarInset" })
+	UI_PROPS.CanvasGroup = cls({ "GroupColor3", "GroupTransparency" })
+end
 InstMT.__newindex = function(o, k, v)
 	local allowed = UI_PROPS[rawget(o, "ClassName")]
 	if allowed and type(k) == "string" and k:sub(1, 2) ~= "__" and k ~= "Parent" and k ~= "Name" and not allowed[k] then
@@ -18663,7 +18696,7 @@ function PartyScreen.RefreshList()
 	end)
 	for i, row in ipairs(ui.Rows) do
 		local p = list[i]
-		row.Visible = p ~= nil
+		row.Frame.Visible = p ~= nil
 		row.UserId = p and p.UserId
 		if p then
 			row.Who.Text = string.upper(p.DisplayName)
@@ -18868,9 +18901,11 @@ function PartyScreen.Build(r, stage, remote)
 	ui.NoOne = Kit.text(list, { Name = "NoOne", Text = "NOBODY ELSE HERE YET: USE INVITE FRIENDS OR SHARE THE CODE", TextWrapped = true, TextColor3 = C.Dim, Position = UDim2.fromScale(0.06, 0.3), Size = UDim2.fromScale(0.88, 0.2) })
 	ui.Rows = {}
 	for i = 1, LIST_ROWS do
-		local row = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = C.Ink, BackgroundTransparency = i % 2 == 0 and 0.7 or 0.4, Visible = false, Position = UDim2.fromScale(0.03, 0.15 + (i - 1) * 0.14), Size = UDim2.fromScale(0.94, 0.12) }, list)
-		row.Who = Kit.text(row, { Name = "Who", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.25), Size = UDim2.fromScale(0.58, 0.5) })
-		local inv = button(row, "INVITE", "INVITE", UDim2.fromScale(0.64, 0.1), UDim2.fromScale(0.33, 0.8), Color3.fromRGB(20, 90, 110))
+		-- a plain table per row: a Roblox Frame cannot carry extra fields (row.Who on the Frame stopped the client)
+		local frame = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = C.Ink, BackgroundTransparency = i % 2 == 0 and 0.7 or 0.4, Visible = false, Position = UDim2.fromScale(0.03, 0.15 + (i - 1) * 0.14), Size = UDim2.fromScale(0.94, 0.12) }, list)
+		local row = { Frame = frame }
+		row.Who = Kit.text(frame, { Name = "Who", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.25), Size = UDim2.fromScale(0.58, 0.5) })
+		local inv = button(frame, "INVITE", "INVITE", UDim2.fromScale(0.64, 0.1), UDim2.fromScale(0.33, 0.8), Color3.fromRGB(20, 90, 110))
 		inv.Activated:Connect(function()
 			if row.UserId then
 				UISound.Play("Select")
