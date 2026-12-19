@@ -1489,13 +1489,21 @@ check(ms.Results.Stats.Row2.Win.Visible and not ms.Results.Stats.Row3.Win.Visibl
 check(not hud.Top.Visible, "results: the fight HUD steps aside")
 check(ms.Results.Btn_REMATCH.BackgroundColor3 == DuelConfig.Ui.Red and ms.Results.Btn_MAINMENU.BackgroundColor3 ~= DuelConfig.Ui.Red, "results: the next fight is the main button")
 check(hud.Top:FindFirstChild("Plate") ~= nil and hud.Top.Clock:FindFirstChild("Round") ~= nil, "HUD: a backing plate and the round under the clock")
-do -- the shrine look: lacquer rails with brass caps under the bars, lacquer mats behind portraits, a lantern clock
-	local rails, mats = 0, 0
+do -- the neon-noir look: black strip with a neon rule, no shrine fittings, battery cells, P1 cyan / P2 pink
+	local CH = env.require(cfolder.CombatHud)
+	local N = CH.Neon
+	local shown = 0
 	for _, c in ipairs(hud.Top:GetChildren()) do
-		rails += (c.Name == "Rail" and c:FindFirstChild("Cap1") and c:FindFirstChild("Cap2")) and 1 or 0
-		mats += c.Name == "PortMat" and 1 or 0
+		if (c.Name == "Rail" or c.Name == "PortMat" or c.Name == "LanternCap") and c.Visible then
+			shown += 1
+		end
 	end
-	check(rails == 2 and mats == 2 and hud.Top:FindFirstChild("LanternCap") and hud.Top:FindFirstChild("LanternBase") and hud.Top.Clock.BackgroundColor3 == env.require(cfolder.UIKit).Lacquer, "HUD: lacquer rails, portrait mats and a lantern clock")
+	local cells = 0
+	for _, c in ipairs(hud.Top.Bar1:GetChildren()) do
+		cells += c.Name == "Cell" and 1 or 0
+	end
+	check(shown == 0 and hud.Top.Plate:FindFirstChild("NeonRule") and hud.Top.Clock.BackgroundColor3 == N.Black and cells == CH.Cells - 1, "HUD: a black strip with a neon rule, battery cells, no shrine fittings")
+	check(hud.Top.FighterName1.TextColor3 == N.Side[1] and hud.Top.FighterName2.TextColor3 == N.Side[2], "HUD: P1 reads cyan, P2 pink")
 	local res = ms.Results
 	check(res:FindFirstChild("StatsMat") and res.StatsMat:FindFirstChild("Stud4") and res.StatsMat.Position.X.Scale == res.Stats.Position.X.Scale, "results: the stats sit on a lacquer plaque that follows them in")
 	local pm = hud:FindFirstChild("PauseMenu")

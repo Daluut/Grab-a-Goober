@@ -91,6 +91,20 @@ end
 CombatHud.Stepped = stepped
 CombatHud.Lacquer, CombatHud.Brass = LACQUER, BRASS
 
+-- NEON NOIR (the in-fight look): a black strip, hair-thin neon lines, battery cells, scanlines and a
+-- glitch jolt when you get hit, after the stylish neon-noir action indies. P1 is cyan, P2 is pink.
+local NEON = {
+	Black = Color3.fromRGB(8, 6, 14),
+	Panel = Color3.fromRGB(18, 13, 30),
+	Dim = Color3.fromRGB(54, 40, 84),
+	Violet = Color3.fromRGB(156, 96, 255),
+	Side = { Color3.fromRGB(64, 232, 255), Color3.fromRGB(255, 64, 160) },
+	Amber = Color3.fromRGB(255, 176, 64),
+	Red = Color3.fromRGB(255, 40, 72),
+}
+CombatHud.Neon = NEON
+CombatHud.Cells = 20 -- battery cells per health bar
+
 -- gold studs on the four corners of a framed box (outside its clip, so they sit on the frame)
 local function studs(f, size)
 	local holder = Kit.make("Frame", { Name = "Studs", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 8 }, f.Parent)
@@ -365,6 +379,108 @@ function CombatHud.Build(hud)
 	keys()
 	Input.OnChanged(keys)
 	tag.Text = "TRAINING   PAUSE FOR RESET, CPU MODE AND CPU LEVEL"
+	CombatHud.Restyle(top)
+end
+
+-- dress the built HUD in the neon-noir look (the same pieces, so every readout works as before)
+local function scanlines(parent, n, z)
+	local holder = Kit.make("Frame", { Name = "Scanlines", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = z or 6 }, parent)
+	for i = 1, n do
+		Kit.make("Frame", { Name = "Line", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.78, BorderSizePixel = 0, Position = UDim2.fromScale(0, (i - 0.5) / n), Size = UDim2.new(1, 0, 0, 1), ZIndex = z or 6 }, holder)
+	end
+	return holder
+end
+
+local function flat(f, color)
+	f.BackgroundColor3 = color
+	for _, g in ipairs(f:GetChildren()) do
+		if g:IsA("UIGradient") then
+			g:Destroy()
+		end
+	end
+end
+
+function CombatHud.Restyle(top)
+	-- the strip: solid black across the top of the screen, a neon rule underneath (cyan > violet > pink)
+	local plate = top:FindFirstChild("Plate")
+	if plate then
+		flat(plate, NEON.Black)
+		plate.BackgroundTransparency = 0.12
+		plate.Position, plate.Size = UDim2.fromScale(-0.03, -0.2), UDim2.fromScale(1.06, 1.13)
+		local rule = Kit.make("Frame", { Name = "NeonRule", BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 2), ZIndex = 1 }, plate)
+		Kit.make("UIGradient", { Color = stepped({ { 0.36, NEON.Side[1] }, { 0.64, NEON.Violet }, { 1, NEON.Side[2] } }) }, rule)
+		scanlines(plate, 14, 1)
+	end
+	-- no shrine fittings: the lacquer mats, rails, brass caps and studs go
+	for _, d in ipairs(top:GetDescendants()) do
+		if d.Name == "LanternCap" or d.Name == "LanternBase" or d.Name == "Studs" or d.Name:match("^Rib%d") or d.Name == "Seam" then
+			d.Visible = false
+		end
+	end
+	for _, s in ipairs(sides) do
+		local neon = NEON.Side[s.Slot]
+		s.Rail.Visible, s.PortMat.Visible = false, false
+		if s.MeterStuds then
+			s.MeterStuds.Visible = false
+		end
+		-- portrait: a black monitor with a thin neon edge and scanlines over the face
+		flat(s.Port, NEON.Panel)
+		s.PortLine.Color = neon
+		local edge = s.Port:FindFirstChild("Edge")
+		if edge then
+			edge.Thickness = 2
+		end
+		scanlines(s.Port, 16, 5)
+		-- health: battery cells on a near-black track, hair-thin neon frame, a white chip-damage trail
+		flat(s.Bar, NEON.Panel)
+		s.BarBase = s.Bar.Position
+		s.Drain.BackgroundColor3 = Color3.new(1, 1, 1)
+		if s.FillGrad then
+			s.FillGrad.Color = stepped({ { 0.25, Color3.new(1, 1, 1) }, { 1, Color3.fromRGB(205, 205, 215) } })
+		end
+		for _, n in ipairs(s.Bar:GetChildren()) do
+			if n.Name == "Notch" then
+				n:Destroy()
+			end
+		end
+		for i = 1, CombatHud.Cells - 1 do
+			Kit.make("Frame", { Name = "Cell", BackgroundColor3 = NEON.Black, BorderSizePixel = 0, Position = UDim2.new(i / CombatHud.Cells, -2, 0, 0), Size = UDim2.new(0, 3, 1, 0), ZIndex = 3 }, s.Bar)
+		end
+		-- meter and ability boxes: black, violet lines
+		flat(s.MeterBox, NEON.Panel)
+		s.MeterLine.Color = NEON.Dim
+		for _, sl in ipairs(s.Slots) do
+			flat(sl.Box, NEON.Panel)
+			local inner = sl.Box:FindFirstChild("InnerBox")
+			local line = inner and inner:FindFirstChild("Inner")
+			if line then
+				line.Color = NEON.Dim
+			end
+		end
+		s.Guard.BackgroundColor3 = NEON.Black
+	end
+	-- the clock: a black display with a violet frame, scanlines and white digits
+	local clock = top:FindFirstChild("Clock")
+	if clock then
+		flat(clock, NEON.Black)
+		local inner = clock:FindFirstChild("InnerBox")
+		local line = inner and inner:FindFirstChild("Inner")
+		if line then
+			line.Color = NEON.Violet
+		end
+		scanlines(clock, 12, 3)
+		timer.TextStrokeColor3 = NEON.Violet
+		CombatHud.RoundText.TextColor3 = NEON.Side[1]
+		CombatHud.RoundText.TextStrokeColor3 = NEON.Black
+	end
+	local pause = top:FindFirstChild("Btn_PAUSE")
+	if pause then
+		pause.BackgroundColor3 = NEON.Black
+		local st = pause:FindFirstChildOfClass("UIStroke")
+		if st then
+			st.Color = NEON.Violet
+		end
+	end
 end
 
 function CombatHud.OnPause(fn)
@@ -428,8 +544,8 @@ local function setFighter(s, n)
 	end
 	local r = DuelConfig.Roster[n]
 	local accent = r and r.Accent or C.Paper
-	s.PortLine.Color = accent
-	s.MeterFill.BackgroundColor3 = accent:Lerp(C.Cyan, 0.35)
+	s.PortLine.Color = NEON.Side[s.Slot] or accent
+	s.MeterFill.BackgroundColor3 = NEON.Violet
 	-- ability icons for this kit
 	for i = 1, 3 do
 		local kind = i == 3 and "Star" or Moves.Special(n, i)
@@ -464,7 +580,7 @@ local function stepSide(s, m, now, dt, tnow)
 	local r = DuelConfig.Roster[n]
 	s.Name.Text = r and r.Name or "?"
 	s.CpuTag.Visible = m:GetAttribute("Partner") == true
-	s.Name.TextColor3 = r and r.Accent or C.Paper
+	s.Name.TextColor3 = NEON.Side[s.Slot] or C.Paper
 	local max = m:GetAttribute("MaxHealth") or CB.MaxHealth
 	local k = math.clamp((m:GetAttribute("Health") or max) / max, 0, 1)
 	local isKo = MatchLink.Get("DuelRules") == "Knockout"
@@ -503,14 +619,21 @@ local function stepSide(s, m, now, dt, tnow)
 	end
 	s.Fill.Size = UDim2.fromScale(s.Shown, 1)
 	s.Drain.Size = UDim2.fromScale(s.Trail, 1)
-	local hot = k > 0.5 and C.Gold or (k > 0.25 and Color3.fromRGB(240, 140, 50) or C.Red)
-	if k <= 0.15 and k > 0 then -- close to defeat: a slow pulse
-		hot = C.Red:Lerp(Color3.new(1, 0.85, 0.85), (math.sin(now * 7) + 1) * 0.25)
-		s.BarLine.Color = C.Red:Lerp(C.Paper, (math.sin(now * 7) + 1) * 0.5)
+	local neon = NEON.Side[s.Slot] or NEON.Violet
+	local hot = k > 0.5 and neon or (k > 0.25 and NEON.Amber or NEON.Red)
+	if k <= 0.15 and k > 0 then -- close to defeat: a hard flicker, on and off like a failing sign
+		local on = math.floor(now * 10) % 3 ~= 0
+		hot = on and NEON.Red or NEON.Red:Lerp(NEON.Black, 0.5)
+		s.BarLine.Color = on and NEON.Red or NEON.Dim
 	else
-		s.BarLine.Color = BRASS
+		s.BarLine.Color = neon
 	end
 	s.Fill.BackgroundColor3 = hot
+	-- GLITCH: for a moment after a hit the bar jolts sideways a few pixels, every other frame
+	if s.BarBase then
+		local jolt = (now - (s.HurtAt or -1)) < 0.14 and ((math.floor(now * 60) % 2 == 0) and 4 or -3) or 0
+		s.Bar.Position = s.BarBase + UDim2.fromOffset(jolt, 0)
+	end
 	-- portrait condition
 	local state = stateOf(k)
 	if state ~= s.State then
@@ -671,7 +794,7 @@ function CombatHud.Step(now, dt)
 		if roundEnd > 0 then
 			local left = math.max(0, math.ceil(roundEnd - tnow))
 			timer.Text = tostring(left)
-			timer.TextColor3 = left <= 10 and C.Red:Lerp(C.Paper, (math.sin(now * 8) + 1) / 2) or C.Paper
+			timer.TextColor3 = left <= 10 and (math.floor(now * 4) % 2 == 0 and NEON.Red or C.Paper) or C.Paper
 		else
 			timer.Text = partner and "--" or "--"
 			timer.TextColor3 = C.Paper
@@ -681,8 +804,8 @@ function CombatHud.Step(now, dt)
 			local wins = MatchLink.Get("DuelWins" .. slot) or 0
 			for i, p in ipairs(pips[slot]) do
 				p.Visible = i <= need
-				p.BackgroundColor3 = i <= wins and C.Gold or C.Ink
-				p.Ring.Color = i <= wins and C.Paper or C.Dim
+				p.BackgroundColor3 = i <= wins and NEON.Side[slot] or NEON.Black
+				p.Ring.Color = i <= wins and C.Paper or NEON.Dim
 			end
 		end
 		local round = MatchLink.Get("DuelRound") or 0

@@ -39,7 +39,7 @@ end)
 scene("fight", function()
 	go("Main")
 	E.__STEP(DuelConfig.PickCooldown)
-	send(p1, "VsCpu", 2, "Normal", 16, "LanternShrine") -- (2: KAZE's new art is waiting for its upload)
+	send(p1, "VsCpu", 1, "Normal", 16, "LanternShrine")
 	E.__STEP(1.2)
 	shot("20_versus")
 	for _ = 1, 80 do
