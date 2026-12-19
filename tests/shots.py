@@ -202,6 +202,12 @@ def draw_el(e, assets):
         else:
             size = min(fit(text, w, h), int(e.get("maxTs", 1000))) if e.get("scaled") else int(e.get("ts", 14))
             lines = text.split("\n")
+        if "vis" in e:  # MaxVisibleGraphemes: laid out for the whole text, only the first characters drawn
+            left, shown = int(e["vis"]), []
+            for line in lines:
+                shown.append(line[:max(0, left)])
+                left -= len(line) + 1
+            lines = shown
         f = font(size)
         lh = size * 1.15
         total = lh * len(lines)

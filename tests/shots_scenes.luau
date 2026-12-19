@@ -239,6 +239,46 @@ scene("wide window", function() -- a wide, short Studio window (the 16:9 menu st
 	E.__VIEWPORT(1600, 900)
 	E.__STEP(0.1)
 end)
+-- CHARACTERS: three fighters, and frames of switching between them (tests/make_video.py joins frames)
+scene("select fighters", function()
+	E.__VIEWPORT(1600, 900)
+	E.__STEP(0.1)
+	go("Select")
+	local selS = MenuS.Screens.Select
+	for _, n in ipairs({ 3, 10, 14 }) do
+		selS:SetCursor(n)
+		E.__STEP(4)
+		shot("81_select_" .. DuelConfig.Roster[n].Name:lower())
+	end
+	selS:SetCursor(18)
+	E.__STEP(1)
+	shot("81_select_random")
+end)
+scene("select video", function()
+	go("Select")
+	local selS = MenuS.Screens.Select
+	selS:SetCursor(1)
+	E.__STEP(3)
+	local f = 0
+	local function film(sec)
+		for _ = 1, math.floor(sec * 15 + 0.5) do
+			E.__STEP(1 / 15)
+			f += 1
+			shot(string.format("90_selvid_%03d", f))
+		end
+	end
+	film(0.6)
+	selS:SetCursor(3)
+	film(1.6)
+	selS:SetCursor(10)
+	film(1.6)
+	selS:SetCursor(14)
+	film(1.4)
+	selS:Preview(3)
+	film(1.6)
+	selS:SetCursor(18)
+	film(0.8)
+end)
 scene("small window", function()
 	E.__VIEWPORT(1150, 666)
 	E.__STEP(0.1)

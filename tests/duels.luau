@@ -908,7 +908,11 @@ do
 	E.__VIEWPORT(1920, 1080)
 	E.__STEP(0.05)
 end
-check(#ss.Grid:GetChildren() - 1 == DuelConfig.RosterSlots and DuelConfig.RosterSlots == 18 and DuelConfig.RosterCols == 6, "6 x 3 roster grid")
+local nTiles = 0
+for _, c in ipairs(ss.Grid:GetChildren()) do
+	nTiles += c.Name:sub(1, 4) == "Tile" and 1 or 0
+end
+check(nTiles == DuelConfig.RosterSlots and DuelConfig.RosterSlots == 18 and DuelConfig.RosterCols == 6, "6 x 3 roster grid")
 check(#DuelConfig.Roster == 17, "17 drawn fighters")
 check(ss.Grid:FindFirstChildOfClass("UIAspectRatioConstraint") and ss.Grid:FindFirstChildOfClass("UIAspectRatioConstraint").AspectRatio == DuelConfig.RosterCols / (math.ceil(DuelConfig.RosterSlots / DuelConfig.RosterCols) * 1.15), "roster tiles keep their shape (the grid keeps cols : rows x 1.15)")
 do -- SIZING: the grid takes the left column at every screen shape, with the mastery panel right under it
@@ -916,10 +920,10 @@ do -- SIZING: the grid takes the left column at every screen shape, with the mas
 	for _, vp in ipairs({ { 2340, 1080 }, { 1920, 1080 }, { 1024, 768 }, { 844, 390 } }) do
 		E.__VIEWPORT(vp[1], vp[2])
 		E.__STEP(0.05)
-		local g, m = ss.Grid, ss.Mastery
+		local g, m, sk = ss.Grid, ss.Mastery, ss.Skins
 		local gw = g.Size.X.Scale
 		local below = g.Position.Y.Scale + g.Size.Y.Scale
-		okAll = okAll and gw >= 0.25 and math.abs(m.Position.Y.Scale - (below + 0.085)) < 1e-3 and m.Position.Y.Scale + m.Size.Y.Scale <= 0.91
+		okAll = okAll and gw >= 0.25 and math.abs(m.Position.Y.Scale - (below + 0.02)) < 1e-3 and sk.Position.Y.Scale >= m.Position.Y.Scale + m.Size.Y.Scale and sk.Position.Y.Scale + sk.Size.Y.Scale <= 0.91
 			and ss.Showcase.Position.X.Scale > g.Position.X.Scale + gw and ss.Showcase.Position.X.Scale + ss.Showcase.Size.X.Scale < ss.Info.Position.X.Scale + 0.4
 	end
 	E.__VIEWPORT(1024, 768)
@@ -938,30 +942,43 @@ do -- the hovered tile lifts its stripe: the name must come up with it (it was h
 	local acc = ss.Grid["Tile" .. cur].Accent
 	check(acc.NameTag.ZIndex > acc.ZIndex, "the pointed-at fighter's name stays on top of its stripe")
 end
-check(ss.Random and ss.Mastery and ss.Mastery.Level.Text:find("LV", 1, true), "RANDOM tile and the highlighted fighter's mastery under the grid")
+check(ss.Grid.Tile18.Q.Text == "?" and ss.Mastery.Level.Text:find("LV", 1, true) and ss.Mastery.Track.Fill.Shine and ss.Mastery.NextBox.Next.Text ~= "", "the \"?\" tile, and a slim mastery bar (XP bar with a shine, the next reward) under the grid")
+check(ss.Skins.Swatch1.C1.BackgroundColor3 == DuelConfig.Roster[sel.Cursor].Accent and ss.Skins.Swatch2:FindFirstChild("Lock") and ss.Skins.Note.Text:find("NOT MADE YET", 1, true), "SKINS: the default palette; the other two slots shown locked, not faked")
 check(ss.Info.FighterTitle.Position.Y.Scale + ss.Info.FighterTitle.Size.Y.Scale <= ss.Info.StyleKey.Position.Y.Scale + 1e-6, "fighter title sits above STYLE / DIFFICULTY")
-check(ss.Grid.Tile18:FindFirstChild("Lock") ~= nil and ss.Grid.Tile17:FindFirstChild("Face") ~= nil, "drawn fighters have faces, the empty slot a lock")
+check(ss.Grid.Tile18:FindFirstChild("Q") ~= nil and ss.Grid.Tile17:FindFirstChild("Face") ~= nil and ss.Grid.Tile17.Diff.Pip1 ~= nil, "drawn fighters have faces and a difficulty pip, the spare slot is a \"?\" tile")
 check(ss.Grid.Tile1.Face.ImageRectSize.X == math.floor((DuelConfig.Art.Showcase > 0 and Sheet.Fighters[1].Show.Head.Size or Sheet.Fighters[1].Head.Size) * 1.15), "roster portraits crop the head (a little wider)")
 check(sel.Cursor == Menu.Chosen and ss.Info.NameClip.FighterName.Text == DuelConfig.Roster[Menu.Chosen].Name, "cursor starts on the chosen fighter")
 sel:OnKey(E.Enum.KeyCode.Right)
 E.__STEP(0.05)
 check(sel.Cursor == 2 and ss.Grid.Tile2.P1.Visible and not ss.Grid.Tile1.P1.Visible, "right moves the P1 marker")
-check(ss.Showcase:FindFirstChild("Ghost") == nil and ss.Showcase:FindFirstChild("Wipe1") == nil and ss.Showcase:FindFirstChild("Spark") == nil, "switching fighters: the new one slides in alone (no ghost of the old one, no bars flashing across)")
+check(ss.Showcase:FindFirstChild("Ghost") == nil and ss.Info.Wipe.Visible and ss.Info.FighterBio.MaxVisibleGraphemes >= 0, "switching fighters: one fighter at a time, a diagonal wipe crosses the panel, the lore types in")
+check(ss.Grid.Tile2.Position.Y.Offset == -4 and ss.Grid.Tile2.Edge.Thickness == 2 and ss.Grid.Tile2.Shade.BackgroundTransparency == 1 and ss.Grid.Tile1.Shade.BackgroundTransparency == 0.7, "the pointed-at tile rises 4 px with a 2 px border; the others sit at 70% brightness")
 E.__STEP(0.4)
 check(ss.Showcase.Fighter.ImageTransparency == 0, "transition finishes quickly")
 do -- the showcase fighter fits the showcase with room above the head, and the grid is big
 	local f, box = ss.Showcase.Fighter, ss.Showcase
-	check(f.AbsoluteSize.Y <= box.AbsoluteSize.Y * 0.73 + 1 and f.AbsolutePosition.Y >= box.AbsolutePosition.Y + box.AbsoluteSize.Y * 0.15, "the showcase fighter is not oversized: room above the head (" .. f.AbsoluteSize.Y .. " of " .. box.AbsoluteSize.Y .. ")")
+	check(f.AbsoluteSize.Y <= box.AbsoluteSize.Y + 1 and f.AbsoluteSize.Y >= box.AbsoluteSize.Y * 0.7 and f.AbsolutePosition.Y + f.AbsoluteSize.Y * 0.06 >= ss.Header.AbsolutePosition.Y + ss.Header.AbsoluteSize.Y, "the showcase fighter is big, and the head stays under the header (" .. f.AbsoluteSize.Y .. " of " .. box.AbsoluteSize.Y .. ")")
 	check(ss.Grid.AbsoluteSize.X >= ss.AbsoluteSize.X * 0.42, "the roster grid takes a big share of the left side (" .. math.floor(ss.Grid.AbsoluteSize.X) .. " of " .. math.floor(ss.AbsoluteSize.X) .. ")")
 	local sel1 = sel.Fighter
 	check(sel1.NoSettle == true, "the showcase holds its winning pose, then idles (no rocking loop)")
 end
 check(ss.Info.NameClip.FighterName.Text == DuelConfig.Roster[2].Name and ss.Info.FighterStyle.Text == DuelConfig.Roster[2].Style, "info panel follows the cursor")
 check(ss.Info.NameClip.Size.X.Scale > 0.8, "name wipes into view")
-check(ss.Showcase.BigName.Text == DuelConfig.Roster[2].Name and ss.Band.BackgroundColor3 == DuelConfig.Roster[2].Accent, "stage takes the fighter's name and colour")
+check(ss.NameRoll.BigName.Text == DuelConfig.Roster[2].Name and ss.NameRoll.BigName2.Text == DuelConfig.Roster[2].Name and ss.NameRoll.BigName.TextTransparency == 0.9 and ss.NameRoll.BigName.Rotation == 0 and ss.Band.BackgroundColor3 == DuelConfig.Roster[2].Accent, "stage takes the fighter's name (huge, faint, upright, rolling) and colour")
+check(ss.Info.FighterBio.MaxVisibleGraphemes == -1 or ss.Info.FighterBio.MaxVisibleGraphemes > 20, "the lore is typing in")
+check(ss.Info.Wipe.Visible == false and ss.Info.Banner.BackgroundColor3 == DuelConfig.Roster[2].Accent, "the wipe is gone; the name banner takes the fighter's colour")
 local r2 = DuelConfig.Roster[2]
 check(ss.Info.FighterDifficulty.Text == r2.Difficulty:upper() and ss.Info.LoreKey.Text == "CHARACTER LORE" and ss.Info.FighterBio.Text == r2.Lore, "difficulty and CHARACTER LORE")
-check(ss.Info["PipPower" .. r2.Stats.Power].BackgroundColor3 == r2.Accent and (r2.Stats.Power == 5 or ss.Info["PipPower" .. (r2.Stats.Power + 1)].BackgroundColor3 ~= r2.Accent), "stat pips")
+do
+	local CS = env.require(cfolder.CharacterSelect)
+	local ok = true
+	for _, st in ipairs(DuelConfig.StatNames) do
+		local f = ss.Info["Bar" .. st].Fill
+		ok = ok and math.abs(f.Size.X.Scale - r2.Stats[st] / 5) < 1e-6 and f.BackgroundColor3 == CS.StatColors[st]
+	end
+	check(ok, "stat bars: filled to the stat, coloured by stat")
+end
+check(ss.Info.Ability1.MoveType.Text ~= "" and ss.Info.Ability3.MoveType.Text == "ULTIMATE", "move cards show the move type")
 check(ss.Info.Ability1.AbilityName.Text == r2.Kit.S1Name and ss.Info.Ability3.AbilityName.Text == r2.Kit.Ult and ss.Info.Ability1.Key.Label.Text == "1", "ability and ultimate previews with the player's keys")
 ss.Info.Ability2.Activated:Fire()
 E.__STEP(0.05)
@@ -991,7 +1008,7 @@ do
 	E.__STEP(0.03)
 	local infoX = ss.Info.Position.X.Scale
 	E.__STEP(1.2)
-	check(infoX > 0.75 and math.abs(ss.Info.Position.X.Scale - 0.715) < 1e-3 and math.abs(ss.Random.Position.X.Scale - 0.035) < 1e-3, "entrance: the info panel and the left column slide in and settle")
+	check(infoX > 0.75 and math.abs(ss.Info.Position.X.Scale - 0.715) < 1e-3 and math.abs(ss.Mastery.Position.X.Scale - 0.035) < 1e-3, "entrance: the info panel and the left column slide in and settle")
 end
 sel:OnKey(E.Enum.KeyCode.Down)
 E.__STEP(0.05)
@@ -1001,9 +1018,10 @@ for _ = 1, 4 do
 	sel:OnKey(E.Enum.KeyCode.Right)
 end
 E.__STEP(0.3)
-check(sel.Cursor == 18 and ss.Showcase.LockBig.Visible and not ss.Showcase.Fighter.Visible, "locked slot shows a lock, not a fake fighter")
+check(sel.Cursor == 18 and ss.Showcase.Mystery.Visible and not ss.Showcase.Fighter.Visible and ss.Info.NameClip.FighterName.Text == "RANDOM", "the \"?\" tile shows a question mark, not a fake fighter")
 sel:Confirm()
-check(not sel.Locked and not SettingsScreenM.IsFav(18), "a locked slot cannot be starred")
+check(not sel.Locked and not SettingsScreenM.IsFav(18) and sel.Cursor >= 1 and sel.Cursor <= #DuelConfig.Roster and Menu.Current == "Select", "the \"?\" tile lands on a random fighter (in the gallery: no pick, no star)")
+sel:SetCursor(18)
 sel:OnKey(E.Enum.KeyCode.Down) -- wraps to the top row
 sel:OnKey(E.Enum.KeyCode.Right) -- wraps to the first column
 sel:OnKey(E.Enum.KeyCode.Right)

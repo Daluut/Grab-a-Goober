@@ -143,6 +143,12 @@ local function walk(o, rx, ry, rw, rh, map, clip, out)
 					e.text = txt
 					e.tc = col(ch.TextColor3)
 					e.tT = ch.TextTransparency or 0
+					local okV, vis = pcall(function()
+						return ch.MaxVisibleGraphemes
+					end)
+					if okV and type(vis) == "number" and vis >= 0 then
+						e.vis = vis
+					end
 					e.scaled = ch.TextScaled and true or false
 					e.wrap = ch.TextWrapped and true or false
 					for _, s2 in ipairs(ch:GetChildren()) do

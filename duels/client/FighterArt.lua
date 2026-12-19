@@ -86,6 +86,11 @@ end
 local function applyV2(rec, set, now)
 	local anim = rec.Anim
 	local t = math.max(now - rec.T0, 0)
+	if rec.Still then -- a portrait holding one frame
+		t = 0
+	elseif Kit.StillMenus and Kit.InMenu then -- MENU MOTION STILL: every menu picture stands in its first idle frame
+		anim, t = "idle", 0
+	end
 	-- a held pose (PlayHold, or a victory) rocks through its last frames instead of freezing, unless the
 	-- picture asks to hold still (rec.NoSettle: the CHARACTERS showcase holds the pose, then idles)
 	local img, off, size, def = SpriteSet.Pose(set, anim, t, false, not rec.NoSettle and (rec.HoldFor ~= nil or anim == "victory"))

@@ -715,6 +715,60 @@ function Kit.step(now)
 	end
 end
 
+-- a slanted pixel plate (a parallelogram leaning right, its two short sides drawn as pixel stairs): the frame
+-- itself is the middle; "Stair" frames stick out left at the bottom and right at the top. lean = how far the
+-- stairs reach, as a share of the frame's height (in pixels when the frame has a size; scale until then).
+-- Returns the frame; recolour it (stairs too) with Kit.slantColor.
+function Kit.slant(parent, props, lean, steps)
+	local f = Kit.make("Frame", { BackgroundColor3 = C.Red }, parent)
+	for k, v in pairs(props) do
+		f[k] = v
+	end
+	steps = steps or 4
+	lean = lean or 0.5
+	for i = 1, steps do
+		-- left stairs: widest at the bottom row
+		Kit.make("Frame", { Name = "StairL" .. i, BackgroundColor3 = f.BackgroundColor3, BackgroundTransparency = f.BackgroundTransparency, BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0, 1 - (i - 1) / steps), Size = UDim2.new(0, 0, 1 / steps, 0), ZIndex = f.ZIndex }, f)
+		-- right stairs: widest at the top row
+		Kit.make("Frame", { Name = "StairR" .. i, BackgroundColor3 = f.BackgroundColor3, BackgroundTransparency = f.BackgroundTransparency, BorderSizePixel = 0,
+			Position = UDim2.fromScale(1, (i - 1) / steps), Size = UDim2.new(0, 0, 1 / steps, 0), ZIndex = f.ZIndex }, f)
+	end
+	Kit.slantFit(f, lean, steps)
+	return f
+end
+
+-- size the stairs of a slanted plate from its height on screen (call again when the screen size changes)
+function Kit.slantFit(f, lean, steps)
+	steps = steps or 4
+	lean = lean or 0.5
+	local h = f.AbsoluteSize.Y
+	for i = 1, steps do
+		local reach = lean * (steps - i + 1) / steps
+		local px = h > 0 and math.max(1, math.floor(h * reach + 0.5)) or 0
+		local l, r = f:FindFirstChild("StairL" .. i), f:FindFirstChild("StairR" .. i)
+		if l then
+			l.Size = UDim2.new(0, px, 1 / steps, 0)
+		end
+		if r then
+			r.Size = UDim2.new(0, px, 1 / steps, 0)
+		end
+	end
+end
+
+function Kit.slantColor(f, color, transparency)
+	f.BackgroundColor3 = color
+	if transparency then
+		f.BackgroundTransparency = transparency
+	end
+	for _, c in ipairs(f:GetChildren()) do
+		if c:IsA("Frame") and c.Name:sub(1, 5) == "Stair" then
+			c.BackgroundColor3 = color
+			c.BackgroundTransparency = f.BackgroundTransparency
+		end
+	end
+end
+
 -- a cluster of square pixel particles rising around a fighter (aura). Returns an object with :Step and :SetColor
 function Kit.aura(parent, color, count)
 	local a = { Bits = {}, Color = color }
