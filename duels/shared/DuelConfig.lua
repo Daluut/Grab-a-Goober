@@ -45,8 +45,12 @@ DuelConfig.Art = {
 	},
 	UseV2 = true,
 	-- the PIXEL CLASH logo (assets/duels/ui/logo_pixelclash.png from tools/pixel_logo.py): 0 = not uploaded
-	-- yet, the menus then draw the same logo in type
-	Logo = 80183543789430,
+	-- yet, the menus then draw the same logo in type. (The image uploaded as 80183543789430 had the red slash
+	-- across the letters; the redrawn one puts a brush stroke behind them: upload it and put its new ID here.)
+	Logo = 0,
+	-- the logo's white silhouette (assets/duels/ui/logo_pixelclash_shine.png): the gold shine that sweeps across
+	-- the image every few seconds. 0 = no shine on the image (the type logo has its own)
+	LogoShine = 0,
 }
 
 -- The fight geometry every stage shares (the server's walls, floor and spawns). What each stage LOOKS like -
@@ -569,6 +573,15 @@ DuelConfig.Ui = {
 -- GAME-START INTRO (StarterPlayerScripts.Duels.IntroScene): plays once when you join, before the main menu.
 -- Any key, click or tap skips it. The lines are typed one after the other; Heroes fighters flash past
 -- (picked at random each time); the logo slams in; then the menu.
+-- MAIN MENU news banner: short lines that rotate under your fighter with today's daily missions (true things
+-- about the game only; edit freely)
+DuelConfig.News = {
+	"ALL 17 FIGHTERS ARE FREE TO PLAY",
+	"NEW: THE CHARACTERS SCREEN, REBUILT",
+	"PARTY MODE: TEAM UP WITH FRIENDS",
+	"KNOCKOUT: ONE LIFE, EVERY ROUND COUNTS",
+	"TRAINING: PRACTISE ANY FIGHTER AGAINST A CPU",
+}
 DuelConfig.Intro = {
 	Enabled = true,
 	Lines = { "EVERY SHRINE KEEPS A LANTERN.", "EVERY LANTERN WAITS FOR A FIGHTER." },

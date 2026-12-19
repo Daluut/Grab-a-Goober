@@ -580,7 +580,8 @@ function Menu.CameraOffset(now)
 	if Kit.StillMenus then -- MENU MOTION: STILL
 		return Vector3.zero
 	end
-	return Vector3.new(math.sin(now * 0.12) * 2.4, 0, 0)
+	-- (plus the main menu's logo-slam shake, for a moment on load)
+	return Vector3.new(math.sin(now * 0.12) * 2.4, 0, 0) + (Kit.MenuShake or Vector3.zero)
 end
 
 function Menu.Init(remote)

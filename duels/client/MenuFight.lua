@@ -451,6 +451,7 @@ end
 function MenuFight.new(parent, opts)
 	local self = setmetatable({}, MenuFight)
 	self.Plain = opts and opts.Plain or false -- just the fight: no health bars, odds, combo counts or call-outs
+	self.Bars = opts and opts.Bars or false -- (with Plain) health bars after all, each on a dark plate
 	local C = Kit.C
 	self.Frame = Kit.make("Frame", { Name = "Bout", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, parent)
 	self.Labels = {}
@@ -475,7 +476,11 @@ function MenuFight.new(parent, opts)
 		local fill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(px, 0), Size = UDim2.fromScale(1, 1), ZIndex = 7 }, bar)
 		local meter = Kit.make("Frame", { Name = "Meter", BackgroundColor3 = C.Cyan, BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(px, 1.35), Size = UDim2.fromScale(0, 0.35), Visible = false, ZIndex = 7 }, bar) -- hidden: the menu bout shows health only
 		local combo = Kit.text(self.Frame, { Name = "Combo" .. i, Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 9, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.2, 0.06), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-		bar.Visible = not self.Plain
+		bar.Visible = not self.Plain or self.Bars
+		if self.Bars then -- a dark plate behind the bar, a little bigger than it
+			local plate = Kit.make("Frame", { Name = "HpPlate" .. i, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(left and 0.025 or 0.975, -0.125), Size = UDim2.fromScale(0.41, 0.085), ZIndex = 5 }, self.Frame)
+			Kit.make("UIStroke", { Color = C.Plum, Thickness = 2 }, plate)
+		end
 		self.Labels[i] = { Img = img, Shadow = sh, Bar = bar, Fill = fill, Drain = drain, Meter = meter, Combo = combo, Shown = 1, ComboAt = -9 }
 	end
 	self.Odds = { 50, 50 }

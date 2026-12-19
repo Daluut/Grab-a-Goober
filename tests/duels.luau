@@ -597,13 +597,18 @@ local function settle()
 end
 check(main.Visible and Menu.Current == "Main", "starts on the main menu")
 local ms = main.Stage
-check(ms.Logo:FindFirstChild("Art") and ms.Logo.Art.Image == "rbxassetid://" .. DuelConfig.Art.Logo and ms.Logo.Art.ResampleMode == E.Enum.ResamplerMode.Pixelated, "PIXEL CLASH logo: the uploaded pixel image, crisp")
+if DuelConfig.Art.Logo > 0 then
+	check(ms.Logo:FindFirstChild("Art") and ms.Logo.Art.Image == "rbxassetid://" .. DuelConfig.Art.Logo and ms.Logo.Art.ResampleMode == E.Enum.ResamplerMode.Pixelated, "PIXEL CLASH logo: the uploaded pixel image, crisp")
+else
+	check(ms.Logo:FindFirstChild("Title") and ms.Logo:FindFirstChild("Brush") and ms.Logo:FindFirstChild("Brush").ZIndex < ms.Logo.Title.ZIndex, "PIXEL CLASH logo in type (no image ID yet), the brush stroke behind the letters")
+end
+check(ms.Tagline.TextColor3 == DuelConfig.Ui.Gold, "the tagline is gold")
 do -- with no image (ID 0) the same logo is drawn in type, with a sword cut and a sweeping shine
 	local LogoM = env.require(cfolder.Logo)
 	local keep = DuelConfig.Art.Logo
 	DuelConfig.Art.Logo = 0
 	local tl = LogoM.Build(p1.PlayerGui, { Size = E.UDim2.fromOffset(400, 200) })
-	check(tl.Title.Text == "CLASH" and tl.Kicker.Text == "PIXEL" and tl:FindFirstChild("Slash0") ~= nil, "logo in type until the image is uploaded, with a sword cut")
+	check(tl.Title.Text == "CLASH" and tl.Kicker.Text == "PIXEL" and tl:FindFirstChild("Brush") ~= nil and tl:FindFirstChild("Slash0") == nil, "logo in type until the image is uploaded, on a brush stroke (no cut across the word)")
 	local shine0 = tl.Title.Shine.Offset
 	LogoM.Step(tl, 1.3)
 	check(tl.Title.Shine.Offset ~= shine0, "logo shine sweeps")
@@ -616,21 +621,22 @@ for _, id in ipairs({ "Play", "Select", "Train", "Tutorial", "Shop", "Settings",
 end
 check(#ms.Nav.Opt_Play.Body.Icon:GetChildren() > 10, "options have pixel icons")
 local mm = Menu.Screens.Main
-check(mm.Cursor == 1 and ms.Nav.Opt_Play.Arrow.Visible, "PLAY highlighted first")
+check(mm.Cursor == 1 and ms.Nav.Opt_Play.Edge.Visible and ms.Nav.Opt_Play:FindFirstChild("Banner") and ms.Nav.Opt_Play:FindFirstChild("Glow"), "PLAY highlighted first: a big slanted banner with a glow")
+check(ms.Nav.Opt_Play.Size.Y.Scale > ms.Nav.Opt_Select.Size.Y.Scale * 1.5 and ms.Nav.Opt_Select.Size.Y.Scale > ms.Nav.Opt_Tutorial.Size.Y.Scale, "PLAY big, CHARACTERS / TRAINING / SHOP mid, the rest small")
 mm:OnKey(E.Enum.KeyCode.S)
 E.__STEP(0.2)
 check(mm.Cursor == 2 and ms.Nav.Opt_Select.Arrow.Visible and not ms.Nav.Opt_Play.Arrow.Visible, "down moves the highlight")
 check(UISound.Last == "Hover", "hover blip")
-check(ms.Nav.Opt_Select.Body.Position.X.Scale > 0.1, "highlighted option slides right")
+check(ms.Nav.Opt_Select.Body.Position.X.Offset == 12 and ms.Nav.Opt_Select.Bar.Size.X.Scale > 0.95, "highlighted option slides 12 px right and the colour wipe fills it")
 check(ms.Nav.Opt_Select.Edge.Visible and not ms.Nav.Opt_Play.Edge.Visible and ms.Nav.Opt_Select.Bar.BackgroundTransparency < 0.5, "the highlighted row gets a lit plate with a gold edge")
-check(ms.Nav:FindFirstChild("Sep1") ~= nil and ms.Nav:FindFirstChild("Sep2") ~= nil and ms.Nav.Opt_Progress.Position.Y.Scale - ms.Nav.Opt_Tutorial.Position.Y.Scale > ms.Nav.Opt_Select.Position.Y.Scale - ms.Nav.Opt_Play.Position.Y.Scale, "menu rows come in three groups split by rules")
+check(ms.Nav:FindFirstChild("Sep1") ~= nil and ms.Nav:FindFirstChild("Sep2") ~= nil and ms.Nav.Opt_Tutorial.Position.Y.Scale > ms.Nav.Opt_Shop.Position.Y.Scale, "menu rows come in three groups split by rules")
 check(ms.Card.Main.Text:find(DuelConfig.Roster[Menu.Chosen].Name, 1, true) ~= nil, "the YOUR MAIN card names your fighter")
 check(ms:FindFirstChild("Embers") ~= nil and ms.Hint:FindFirstChild("Key_ENTER") ~= nil, "embers drift behind the menu; the footer shows key chips")
 mm:OnShow()
 E.__STEP(0.03)
 local rowIn = ms.Nav.Opt_Credits.Position.X.Scale
 E.__STEP(1.2)
-check(rowIn < -0.05 and math.abs(ms.Nav.Opt_Credits.Position.X.Scale) < 1e-3 and math.abs(ms.Logo.Position.X.Scale - 0.05) < 1e-3, "entrance: the rows slide in one after another and settle")
+check(rowIn < -0.05 and math.abs(ms.Nav.Opt_Credits.Position.X.Scale) < 1e-3 and math.abs(ms.Logo.Position.X.Scale - 0.045) < 1e-3 and math.abs(ms.Logo.Size.X.Scale - 0.44) < 1e-3, "entrance: the logo slams in, the rows slide in one after another and settle")
 local cam0 = E.workspace.CurrentCamera.CFrame.Position.X
 E.__STEP(1)
 check(E.workspace.CurrentCamera.CFrame.Position.X ~= cam0, "menu camera pans for parallax")
@@ -641,7 +647,25 @@ check(ms.Showcase.Bout.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "
 local bout = Menu.Screens.Main.Bout
 check(ms.Showcase.Bout:FindFirstChild("Rival") ~= nil and bout.A ~= bout.B, "home screen bout: two different fighters")
 check(not ms.Showcase:FindFirstChild("Plate") and not ms.Showcase:FindFirstChild("Live") and not ms.Showcase:FindFirstChild("BoutTag") and ms.Showcase.BackgroundTransparency == 1, "menu bout: no card, no LIVE tag, no name plate")
-check(not ms.Showcase.Bout.Odds.Visible and not ms.Showcase.Bout.Hp1.Visible and not ms.Showcase.Bout.Hp2.Visible, "menu bout: no odds and no health bars, just the fight")
+check(not ms.Showcase.Bout.Odds.Visible and ms.Showcase.Bout.Hp1.Visible and ms.Showcase.Bout.Hp2.Visible and ms.Showcase.Bout:FindFirstChild("HpPlate1") ~= nil, "menu bout: health bars on dark plates, no odds")
+do -- YOUR MAIN on the platform, the news banner, the profile card, MENU MOTION STILL
+	local hs = ms.HeroStage
+	check(hs:FindFirstChild("Hero") and hs:FindFirstChild("Beam7") and hs:FindFirstChild("Disc3") and hs.NamePlate.FighterName.Text == DuelConfig.Roster[Menu.Chosen].Name, "your main stands on a platform under a beam, named on a plate")
+	click(hs.HeroHit)
+	check(mm.Hero.Anim == "victory" or mm.Hero.Anim == "attack", "clicking your fighter plays a taunt")
+	local before = ms.News.Plate.Line.Text
+	mm.NewsAt = (mm.NewsAt or 0) - 9
+	E.__STEP(0.1)
+	check(ms.News.Visible and ms.News.Plate.Line.Text ~= "" and ms.News.Plate.Line.Text ~= before, "the news / daily missions banner moves on to the next line")
+	check(ms.Card.FaceBox and ms.Card.LevelBadge.Level.Text:find("LV", 1, true) and ms.Card:FindFirstChild("Coins") and ms.Card:FindFirstChild("RankIcon"), "the profile card: portrait, level badge, coins, wins")
+	local KitM = env.require(cfolder.UIKit)
+	KitM.StillMenus = true
+	mm:OnShow()
+	E.__STEP(0.05)
+	check(math.abs(ms.Logo.Size.X.Scale - 0.44) < 1e-3 and math.abs(ms.Nav.Opt_Credits.Position.X.Scale) < 1e-3 and KitM.MenuShake == nil, "MENU MOTION STILL: the menu is shown settled at once, no shake")
+	KitM.StillMenus = false
+	E.__STEP(0.05)
+end
 -- the bout is a real fight: run many bouts with no drawing
 local MenuFight = env.require(cfolder.MenuFight)
 local function runBout(a, b, odds, seed)

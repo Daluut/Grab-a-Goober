@@ -239,6 +239,30 @@ scene("wide window", function() -- a wide, short Studio window (the 16:9 menu st
 	E.__VIEWPORT(1600, 900)
 	E.__STEP(0.1)
 end)
+-- MAIN MENU: at rest, on hover, and frames of the load-in (tests videos are made from the frames)
+scene("main menu", function()
+	E.__VIEWPORT(1600, 900)
+	go("Main")
+	local mmS = MenuS.Screens.Main
+	mmS:SetCursor(1, true)
+	E.__STEP(3)
+	shot("82_main_rest")
+	mmS:SetCursor(2)
+	E.__STEP(0.12)
+	shot("82_main_hover_mid")
+	E.__STEP(0.4)
+	shot("82_main_hover")
+	mmS:SetCursor(1)
+	E.__STEP(0.6)
+	shot("82_main_hover_play")
+	mmS:OnShow()
+	local f = 0
+	for _ = 1, 45 do
+		E.__STEP(1 / 15)
+		f += 1
+		shot(string.format("91_mainvid_%03d", f))
+	end
+end)
 -- CHARACTERS: three fighters, and frames of switching between them (tests/make_video.py joins frames)
 scene("select fighters", function()
 	E.__VIEWPORT(1600, 900)

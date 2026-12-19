@@ -1,5 +1,6 @@
 """PIXEL CLASH logo, drawn pixel by pixel (no fonts, no filters): chunky beveled letters with an ink outline,
-a cyan PIXEL over a gold-to-ember CLASH, a red stepped slash and two crossed blades behind the word.
+a cyan PIXEL over a gold-to-ember CLASH on a thick red brush stroke (behind the letters).
+Also writes a white silhouette (logo_pixelclash_shine.png) for the shine that sweeps across it in the menu.
 Writes assets/duels/ui/logo_pixelclash.png (native pixels x SCALE, nearest-neighbour, transparent).
 Upload it and put the ID in DuelConfig.Art.Logo; until then the game draws the text version.
 Run: python tools/pixel_logo.py
@@ -9,6 +10,7 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "assets", "duels", "ui", "logo_pixelclash.png")
+SHINE = os.path.join(ROOT, "assets", "duels", "ui", "logo_pixelclash_shine.png")
 SCALE = 4
 
 GLYPHS = {  # 7 x 9, '#' = ink
@@ -86,34 +88,49 @@ def paint(img, mask, ox, oy, ramp, outline=2, shadow=3):
 def main():
     pix = word("PIXEL", 2)
     cla = word("CLASH", 4)
-    W = len(cla[0]) + 60
+    W = len(cla[0]) + 96
     H = len(pix) + len(cla) + 30
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     px = img.load()
-    cx = 20
+    cx = 36
     top = len(pix) + 14
     cyan = [(110, 240, 255, 255), (60, 200, 245, 255), (40, 150, 220, 255)]
     gold = [(255, 236, 120, 255), (255, 206, 70, 255), (250, 170, 50, 255), (240, 120, 40, 255), (210, 80, 40, 255)]
+    # a thick red brush stroke BEHIND the word (drawn first, so the letters sit on it and CLASH is not crossed
+    # out): rising left to right, ragged dry-brush ends, a lighter top edge and a dark underside
+    import random
+    rnd = random.Random(7)
+    x0, x1 = cx - 30, cx + len(cla[0]) + 30
+    thick = 26
+    for x in range(x0, x1):
+        yc = top + len(cla) + 10 - (x - x0) * (len(cla) // 2 + 6) // (x1 - x0)
+        # the ends thin out and break up like a dry brush
+        edge = min(x - x0, x1 - 1 - x)
+        t = thick if edge > 22 else max(3, thick * edge // 22 + rnd.randint(-2, 2))
+        for k in range(t):
+            y = yc - k
+            if edge < 16 and rnd.random() < 0.3 or x < 0 or y < 0 or x >= W or y >= H:
+                continue
+            c = (232, 56, 64, 255)
+            if k == t - 1 or k == t - 2:
+                c = (255, 120, 110, 255)
+            elif k < 2:
+                c = (150, 22, 44, 255)
+            px[x, y] = c
     paint(img, pix, cx + 2, 8, cyan, outline=2, shadow=2)
     paint(img, cla, cx, top, gold, outline=3, shadow=4)
-    # a sword cut through CLASH: a white-hot core in a red edge, sticking out past both ends
-    x0, x1 = cx - 14, cx + len(cla[0]) + 14
-    for x in range(x0, x1):
-        yc = top + len(cla) - 6 - (x - x0) * (len(cla) - 12) // (x1 - x0)
-        fade = min(x - x0, x1 - 1 - x)
-        for t in range(-3, 4):
-            if abs(t) > min(2, 1 + fade // 8):
-                continue
-            c = (255, 250, 235, 255) if t == 0 else (255, 120, 110, 255) if abs(t) == 1 else (200, 30, 60, 255)
-            if abs(t) == 2:
-                c = INK
-            px[x, yc + t] = c
     box = img.getbbox()
     img = img.crop((box[0] - 2, box[1] - 2, box[2] + 2, box[3] + 2))
     img = img.resize((img.width * SCALE, img.height * SCALE), Image.NEAREST)
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     img.save(OUT)
     print(f"wrote {os.path.relpath(OUT, ROOT)} ({img.width} x {img.height})")
+    # the shine mask: the same picture in plain white (the menu sweeps a band of it across the logo)
+    white = Image.new("RGBA", img.size, (255, 255, 255, 0))
+    a = img.split()[3]
+    white.putalpha(a.point(lambda v: 255 if v > 0 else 0))
+    white.save(SHINE)
+    print(f"wrote {os.path.relpath(SHINE, ROOT)}")
 
 
 if __name__ == "__main__":
