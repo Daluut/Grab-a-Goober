@@ -319,16 +319,37 @@ function SpriteSet.Rows(set)
 	return set.FrameH
 end
 
-function SpriteSet.Pose(set, anim, t, mirrored)
+-- a one-shot pose that is held (a victory on the select screen) keeps moving: past its end it rocks
+-- through its last frames (n, n-1, n-2, n-1, n, ...) instead of freezing on the last one
+SpriteSet.SettleStep = 0.16
+function SpriteSet.Settle(n, over)
+	local k = math.min(3, n)
+	if k < 2 or over < 0 then
+		return n
+	end
+	local period = 2 * (k - 1)
+	local p = math.floor(over / SpriteSet.SettleStep) % period
+	return n - (p <= k - 1 and p or period - p)
+end
+
+function SpriteSet.Pose(set, anim, t, mirrored, settle)
 	local name = set.V == 2 and (SpriteSet.V2Name[anim] or anim) or anim
 	local def = SpriteSet.Def(set, name)
 	local i
+	t = math.max(t or 0, 0)
 	if set.V == 2 then
 		i = SpriteSet.Index(def, t)
+		local len = SpriteSet.Length(def)
+		if settle and not def.Loop and t >= len then
+			i = SpriteSet.Settle(#def.Frames, t - len)
+		end
 	else
 		local n = #def.Frames
-		local k = math.floor(math.max(t or 0, 0) * (def.Fps or 8))
+		local k = math.floor(t * (def.Fps or 8))
 		i = def.Loop and (k % n + 1) or math.min(k + 1, n)
+		if settle and not def.Loop and k >= n then
+			i = SpriteSet.Settle(n, t - n / (def.Fps or 8))
+		end
 	end
 	local img, off, size = SpriteSet.Rect(set, def, i, mirrored)
 	return img, off, Vector2.new(size.X, SpriteSet.Rows(set)), def, i

@@ -2979,7 +2979,7 @@ return {
 		[11] = { -- 11_tink
 			Sheets = 1,
 			Scale = 1.086, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 42, Y = 5, Size = 60 },
+			Head = { X = 35, Y = 5, Size = 60 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -4972,16 +4972,37 @@ function SpriteSet.Rows(set)
 	return set.FrameH
 end
 
-function SpriteSet.Pose(set, anim, t, mirrored)
+-- a one-shot pose that is held (a victory on the select screen) keeps moving: past its end it rocks
+-- through its last frames (n, n-1, n-2, n-1, n, ...) instead of freezing on the last one
+SpriteSet.SettleStep = 0.16
+function SpriteSet.Settle(n, over)
+	local k = math.min(3, n)
+	if k < 2 or over < 0 then
+		return n
+	end
+	local period = 2 * (k - 1)
+	local p = math.floor(over / SpriteSet.SettleStep) % period
+	return n - (p <= k - 1 and p or period - p)
+end
+
+function SpriteSet.Pose(set, anim, t, mirrored, settle)
 	local name = set.V == 2 and (SpriteSet.V2Name[anim] or anim) or anim
 	local def = SpriteSet.Def(set, name)
 	local i
+	t = math.max(t or 0, 0)
 	if set.V == 2 then
 		i = SpriteSet.Index(def, t)
+		local len = SpriteSet.Length(def)
+		if settle and not def.Loop and t >= len then
+			i = SpriteSet.Settle(#def.Frames, t - len)
+		end
 	else
 		local n = #def.Frames
-		local k = math.floor(math.max(t or 0, 0) * (def.Fps or 8))
+		local k = math.floor(t * (def.Fps or 8))
 		i = def.Loop and (k % n + 1) or math.min(k + 1, n)
+		if settle and not def.Loop and k >= n then
+			i = SpriteSet.Settle(n, t - n / (def.Fps or 8))
+		end
 	end
 	local img, off, size = SpriteSet.Rect(set, def, i, mirrored)
 	return img, off, Vector2.new(size.X, SpriteSet.Rows(set)), def, i
@@ -12929,7 +12950,8 @@ end
 local function applyV2(rec, set, now)
 	local anim = rec.Anim
 	local t = math.max(now - rec.T0, 0)
-	local img, off, size, def = SpriteSet.Pose(set, anim, t, false)
+	-- a held pose (PlayHold, or a victory) rocks through its last frames instead of freezing
+	local img, off, size, def = SpriteSet.Pose(set, anim, t, false, rec.HoldFor ~= nil or anim == "victory")
 	if not def.Loop and t >= SpriteSet.Length(def) + (rec.HoldFor or 0) and rec.Queue and #rec.Queue > 0 then
 		rec.Anim, rec.T0, rec.HoldFor = table.remove(rec.Queue, 1), now, nil
 		return applyV2(rec, set, now)
@@ -12999,7 +13021,12 @@ local function apply(rec, now)
 		rec.Anim, rec.T0, rec.HoldFor = table.remove(rec.Queue, 1), now, nil
 		return apply(rec, now)
 	end
-	local f = def.Frames[def.Loop and (k % #def.Frames + 1) or math.min(k + 1, #def.Frames)]
+	local n = #def.Frames
+	local i = def.Loop and (k % n + 1) or math.min(k + 1, n)
+	if not def.Loop and k >= n and (rec.HoldFor ~= nil or rec.Anim == "victory") then
+		i = SpriteSet.Settle(n, math.max(now - rec.T0, 0) - n / def.Fps)
+	end
+	local f = def.Frames[i]
 	local base = FighterArt.Offset(ch, f, rec.Mirrored)
 	if rec.Kind then
 		local off, size = FighterArt.Crop(ch, rec.Kind, rec.Mirrored)
@@ -23622,6 +23649,17 @@ do
 	local walk = v2.Anims.walkA
 	check(SpriteSet.Index(walk, 0.05) == 1 and SpriteSet.Index(walk, 0.25) == 3 and SpriteSet.Index(walk, 0.45) == 1, "per-frame durations; loops wrap")
 	check(SpriteSet.Index(v2.Anims.land, 9) == 4, "one-shots hold their last frame")
+	do -- a held pose rocks through its last frames instead of freezing
+		local seq = {}
+		for k = 0, 5 do
+			seq[#seq + 1] = SpriteSet.Settle(6, k * SpriteSet.SettleStep + 0.01)
+		end
+		check(table.concat(seq, ",") == "6,5,4,5,6,5", "held victory rocks 6,5,4,5,6: " .. table.concat(seq, ","))
+		check(SpriteSet.Settle(1, 3) == 1 and SpriteSet.Settle(2, SpriteSet.SettleStep + 0.01) == 1, "short poses settle safely")
+		local _, _, _, _, i = SpriteSet.Pose(v2, "victory", 50, false, true)
+		local n = #v2.Anims.victory.Frames
+		check(i >= n - 2 and i <= n, "Pose(settle) stays in the last frames")
+	end
 	local ev = SpriteSet.Events(walk, 0.15, 0.65)
 	check(#ev == 3 and ev[1] == "step", "frame events fire once per frame passed (" .. #ev .. ")")
 	local mv = DuelConfig.Moves.J1

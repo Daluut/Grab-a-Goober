@@ -1923,6 +1923,17 @@ do
 	local walk = v2.Anims.walkA
 	check(SpriteSet.Index(walk, 0.05) == 1 and SpriteSet.Index(walk, 0.25) == 3 and SpriteSet.Index(walk, 0.45) == 1, "per-frame durations; loops wrap")
 	check(SpriteSet.Index(v2.Anims.land, 9) == 4, "one-shots hold their last frame")
+	do -- a held pose rocks through its last frames instead of freezing
+		local seq = {}
+		for k = 0, 5 do
+			seq[#seq + 1] = SpriteSet.Settle(6, k * SpriteSet.SettleStep + 0.01)
+		end
+		check(table.concat(seq, ",") == "6,5,4,5,6,5", "held victory rocks 6,5,4,5,6: " .. table.concat(seq, ","))
+		check(SpriteSet.Settle(1, 3) == 1 and SpriteSet.Settle(2, SpriteSet.SettleStep + 0.01) == 1, "short poses settle safely")
+		local _, _, _, _, i = SpriteSet.Pose(v2, "victory", 50, false, true)
+		local n = #v2.Anims.victory.Frames
+		check(i >= n - 2 and i <= n, "Pose(settle) stays in the last frames")
+	end
 	local ev = SpriteSet.Events(walk, 0.15, 0.65)
 	check(#ev == 3 and ev[1] == "step", "frame events fire once per frame passed (" .. #ev .. ")")
 	local mv = DuelConfig.Moves.J1

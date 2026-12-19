@@ -7,11 +7,19 @@ Source: assets/duels/source/v2/NN_name/<anim>.png   one horizontal strip per ani
         Optional assets/duels/source/v2/NN_name/anims.json to set timing and events per animation:
           { "J1": { "durations": [0.05, 0.05, 0.08, 0.1, 0.1], "impact": 3, "loop": false,
                     "events": { "3": ["hit"], "2": ["swing"] } } }
+        and "_clean" to clear leftover background pockets (a flat patch of the old background colour shut
+        inside the outline, e.g. between an arm and a weapon) from every frame of that fighter:
+          "_clean": [ { "colour": [245, 223, 195], "min": 45, "maxlight": 0.7 } ]
+        A patch of exactly that colour, at least "min" pixels, whose rim is mostly dark (at most "maxlight"
+        of its neighbours light) becomes transparent. Skin, teeth and highlights of the same colour sit among
+        light neighbours and stay.
 Output: assets/duels/v2/fighter_NN_K.png   1024 x 1024 sheets, 8 x 8 frames (no mirrored copies)
         duels/shared/DuelSheet2.lua         (generated; only fighters with the full must-have list, where an
                                             animation not drawn yet borrows another's frames: see BORROW)
 Checks (a clear message and exit code 1 on any error): frame size, empty frames, half-transparent pixels,
 colour count, the sole baseline on ground frames, the body roughly centred, unknown file names.
+Fixes: an in-place animation (STEADY) whose feet slide one way through the loop is re-anchored so the
+feet stay on the idle's column (no sliding on the select screen); "_clean" pockets are cleared.
 
 Run:  python tools/duel_fighters_v2.py            check + pack + write the Lua
       python tools/duel_fighters_v2.py --check    only check, write nothing
@@ -94,6 +102,8 @@ BORROW = {
 EXTRAS = {"projectile", "portrait", "select", "ending"}  # other files in the folder, packed by other tools
 STEP = {"walkA", "walkB", "walkbackA", "walkbackB", "run"}
 EVENTS = {"hit", "step", "swing", "trail_on", "trail_off"}
+STEADY = {"idleA", "idleB", "victory", "crouch_idle", "block_hold", "taunt", "idle_lowhp", "idle_charged"}
+SLIDE_MIN = 6         # feet drifting this many columns one way through an in-place animation = sliding
 
 
 class Report:
@@ -151,10 +161,75 @@ def check_frame(fr, rep, where, ground, centre):
     return min(opaque_rows), min(cols), max(cols)
 
 
+def feet_x(fr):
+    """Centre column of the feet band (the rows just above the soles), or None."""
+    box = fr.crop((0, FOOT - 12, FW, FOOT + 1)).getbbox()
+    return None if not box else (box[0] + box[2]) / 2
+
+
+def steady(frames, target):
+    """Re-anchor an in-place animation whose feet slide one way: every frame moves sideways so the feet
+    sit on `target`. Frames that only shuffle a foot (no steady drift) are left as drawn."""
+    xs = [feet_x(f) for f in frames]
+    if len(frames) < 3 or None in xs:
+        return frames, 0
+    steps = [b - a for a, b in zip(xs, xs[1:])]
+    one_way = all(d <= -1 for d in steps) or all(d >= 1 for d in steps)  # a slide moves every frame
+    if not one_way or abs(xs[-1] - xs[0]) < SLIDE_MIN:
+        return frames, 0
+    out = []
+    for f, x in zip(frames, xs):
+        dx = round(target - x)
+        box = f.getbbox()
+        dx = max(-box[0], min(FW - box[2], dx))  # never push art off the frame
+        g = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
+        g.paste(f, (dx, 0))
+        out.append(g)
+    return out, abs(xs[-1] - xs[0])
+
+
+def lum(c):
+    return 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]
+
+
+def clean(fr, specs):
+    """Clear leftover background pockets (see "_clean" above). Returns the pixel count cleared."""
+    px, cleared = fr.load(), 0
+    for spec in specs:
+        col, minn, maxlight = tuple(spec["colour"]), int(spec.get("min", 45)), float(spec.get("maxlight", 0.7))
+        seen = set()
+        for y in range(FH):
+            for x in range(FW):
+                if (x, y) in seen or px[x, y][3] == 0 or px[x, y][:3] != col:
+                    continue
+                pts, stack = [], [(x, y)]
+                seen.add((x, y))
+                while stack:
+                    a, b = stack.pop()
+                    pts.append((a, b))
+                    for q in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
+                        if 0 <= q[0] < FW and 0 <= q[1] < FH and q not in seen and px[q][3] and px[q][:3] == col:
+                            seen.add(q)
+                            stack.append(q)
+                if len(pts) < minn:
+                    continue
+                inside, rim = set(pts), []
+                for a, b in pts:
+                    for q in ((a + 1, b), (a - 1, b), (a, b + 1), (a, b - 1)):
+                        if q not in inside:
+                            rim.append(px[q] if 0 <= q[0] < FW and 0 <= q[1] < FH else (0, 0, 0, 0))
+                light = sum(1 for p in rim if p[3] and lum(p) > 150) / max(1, len(rim))
+                if light <= maxlight:
+                    for p in pts:
+                        px[p] = (0, 0, 0, 0)
+                    cleared += len(pts)
+    return cleared
+
+
 def colours(frames):
     seen = set()
     for fr in frames:
-        for r, g, b, a in fr.getdata():
+        for r, g, b, a in (fr.get_flattened_data() if hasattr(fr, "get_flattened_data") else fr.getdata()):
             if a == 255:
                 seen.add((r, g, b))
     return seen
@@ -240,6 +315,20 @@ def build(src, out, lua, check_only):
             anims[base] = frs
         if not anims:
             continue
+        specs = override.get("_clean") or []
+        if specs:
+            n = sum(clean(fr, specs) for frs in anims.values() for fr in frs)
+            print(f"{folder}: cleared {n} px of leftover background")
+        if "idleA" in anims:  # in-place animations keep their feet on the idle's column (see STEADY)
+            anims["idleA"], drift = steady(anims["idleA"], CENTER)
+            if drift:
+                print(f"{folder}/idleA: feet slid {drift:.0f} px through the loop, re-anchored")
+            base = feet_x(anims["idleA"][0])
+            for name in sorted(STEADY - {"idleA"}):
+                if name in anims and base is not None:
+                    anims[name], drift = steady(anims[name], base)
+                    if drift:
+                        print(f"{folder}/{name}: feet slid {drift:.0f} px through the loop, re-anchored")
         cs = colours([f for frs in anims.values() for f in frs])
         if len(cs) > MAX_COLOURS:
             rep.err(folder, f"uses {len(cs)} colours; the limit is {MAX_COLOURS} per fighter (3 shades per material)")
