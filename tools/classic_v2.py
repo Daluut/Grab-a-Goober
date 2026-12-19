@@ -53,6 +53,13 @@ MAP = {
     "victory": (6, range(0, 6), True),
     "defeat": (7, range(0, 4), False),
 }
+# fighters whose victory row is played in another order, so the pose they END on (and hold on the CHARACTERS screen)
+# is the strongest drawing: RIME finishes with the sword raised and a fist clenched, KODI with a glowing claw raised
+# and the other claw out.
+VICTORY = {
+    "01_kodi": (4, 3, 2, 1, 0),
+    "09_rime": (1, 2, 3, 0),
+}
 # fighters whose idle is made from one side-on ready stance (sheet row, column) instead of their idle row. Empty:
 # KAZE used to breathe by sinking his upper body a pixel over still legs, which split him at the waist; he now uses
 # his own six drawn idle frames like everyone else, so the whole body moves together.
@@ -117,6 +124,8 @@ def convert(folder):
     os.makedirs(out, exist_ok=True)
     for name, (r, cols, snap) in MAP.items():
         breath = None
+        if name == "victory" and folder in VICTORY:
+            cols = VICTORY[folder]
         if name == "idleA" and folder in IDLE_FROM:
             r, cols, breath = IDLE_FROM[folder][0], [IDLE_FROM[folder][1]] * len(BREATH), BREATH
         strip = Image.new("RGBA", (FW * len(cols), FH), (0, 0, 0, 0))

@@ -70,7 +70,14 @@ end
 function CharacterSelect.Build(router, stage)
 	local Roster = DuelConfig.Roster
 	local slots = DuelConfig.RosterSlots
+	local PANEL_Z = 4 -- the roster, mastery, skins and info panels: above the showcase (fighter 3, flash 4)
 	local POSE_HOLD = 1.2 -- seconds a fighter holds the last frame of their pose before going idle
+	-- a fighter whose roster entry says HoldPose stays in the last frame of their pose (KODI, RIME: their idle
+	-- rows shift their feet, which read as walking off after the pose)
+	local function poseHold(n, hold)
+		local r = n and Roster[n]
+		return (r and r.HoldPose) and math.huge or hold
+	end
 	local COLS = DuelConfig.RosterCols
 	local ROWS = math.ceil(slots / COLS)
 	local RANDOM_SLOT = #Roster < slots and #Roster + 1 or nil -- the "?" tile
@@ -175,7 +182,7 @@ function CharacterSelect.Build(router, stage)
 
 	-- LEFT: roster grid ------------------------------------------------------------------------------------
 	-- square-ish tiles: the grid keeps COLS : ROWS x TILE_TALL, so every cell keeps its shape at any screen
-	local grid = Kit.make("Frame", { Name = "Grid", BackgroundTransparency = 1, ZIndex = 3, Position = UDim2.fromScale(0.03, 0.12), Size = UDim2.fromScale(0.325, 0.6) }, stage)
+	local grid = Kit.make("Frame", { Name = "Grid", BackgroundTransparency = 1, Position = UDim2.fromScale(0.03, 0.12), Size = UDim2.fromScale(0.325, 0.6) }, stage)
 	local TILE_TALL = 1.15 -- tiles are a little taller than wide: room for the face and the name strip
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = COLS / (ROWS * TILE_TALL) }, grid)
 	self.Grid = grid
@@ -254,7 +261,7 @@ function CharacterSelect.Build(router, stage)
 	end }
 
 	-- UNDER THE GRID: a slim MASTERY bar, then the SKINS strip --------------------------------------------
-	local mast = Kit.panel(stage, { Name = "Mastery", ZIndex = 3, Position = UDim2.fromScale(0.035, 0.75), Size = UDim2.fromScale(0.42, 0.06) })
+	local mast = Kit.panel(stage, { Name = "Mastery", Position = UDim2.fromScale(0.035, 0.75), Size = UDim2.fromScale(0.42, 0.06) })
 	self.MasteryHead = Kit.text(mast, { Name = "Head", Text = "MASTERY", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.025, 0.14), Size = UDim2.fromScale(0.3, 0.3) })
 	self.MasteryLevel = Kit.text(mast, { Name = "Level", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.025, 0.55), Size = UDim2.fromScale(0.12, 0.32) })
 	local track = Kit.make("Frame", { Name = "Track", BackgroundColor3 = C.Ink, BorderSizePixel = 0, ClipsDescendants = true, Position = UDim2.fromScale(0.16, 0.6), Size = UDim2.fromScale(0.52, 0.24) }, mast)
@@ -268,7 +275,7 @@ function CharacterSelect.Build(router, stage)
 	self.MasteryNextBox = nxt
 	self.MasteryNext = Kit.text(nxt, { Name = "Next", Text = "", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.3, 0.26), Size = UDim2.fromScale(0.66, 0.48) })
 	-- SKINS: the fighter's palette, and two more slots that are not made yet (shown locked, not faked)
-	local skins = Kit.panel(stage, { Name = "Skins", ZIndex = 3, Position = UDim2.fromScale(0.035, 0.82), Size = UDim2.fromScale(0.42, 0.07) })
+	local skins = Kit.panel(stage, { Name = "Skins", Position = UDim2.fromScale(0.035, 0.82), Size = UDim2.fromScale(0.42, 0.07) })
 	Kit.text(skins, { Name = "Head", Text = "SKINS", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.025, 0.3), Size = UDim2.fromScale(0.12, 0.4) })
 	self.Swatches = {}
 	for i = 1, 3 do
@@ -286,7 +293,7 @@ function CharacterSelect.Build(router, stage)
 	self.SkinNote = Kit.text(skins, { Name = "Note", Text = "DEFAULT   MORE PALETTES: NOT MADE YET", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.49, 0.34), Size = UDim2.fromScale(0.49, 0.32) })
 
 	-- RIGHT: information panel -------------------------------------------------------------------------------
-	local info = Kit.panel(stage, { Name = "Info", ZIndex = 3, Position = UDim2.fromScale(0.7, 0.12), Size = UDim2.fromScale(0.27, 0.76), ClipsDescendants = true })
+	local info = Kit.panel(stage, { Name = "Info", Position = UDim2.fromScale(0.7, 0.12), Size = UDim2.fromScale(0.27, 0.76), ClipsDescendants = true })
 	-- the name on a slanted banner in the fighter's colour
 	self.Banner = Kit.slant(info, { Name = "Banner", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.06, 0.035), Size = UDim2.fromScale(0.8, 0.1) }, 0.4, 5)
 	local nameClip = Kit.make("Frame", { Name = "NameClip", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.08, 0.045), Size = UDim2.fromScale(0.86, 0.08) }, info)
@@ -354,6 +361,22 @@ function CharacterSelect.Build(router, stage)
 	self.Info = info
 	self.ShowBox = show
 	self.MasteryBox, self.SkinBox = mast, skins
+	-- Keep the panels and everything in them above the showcase fighter (ZIndex 3) however the ScreenGui sorts:
+	-- with Global sorting (what a script-made ScreenGui gets in Studio) a child with a lower ZIndex than its
+	-- panel draws UNDER the panel's own fill, which hid the name, stats and lore behind a dark sheet. So each
+	-- panel sits at PANEL_Z and every descendant is raised by the same amount, keeping their order among themselves.
+	for _, p in ipairs({ grid, mast, skins, info }) do
+		p.ZIndex = PANEL_Z
+		local function up(d)
+			if d:IsA("GuiObject") then
+				d.ZIndex += PANEL_Z
+			end
+		end
+		for _, d in ipairs(p:GetDescendants()) do
+			up(d)
+		end
+		p.DescendantAdded:Connect(up)
+	end
 
 	-- BOTTOM: slanted pixel buttons with their keys, a big SELECT in the fighter's colour, and key hints ------
 	local function btn(name, label, key, x, w, color, icon)
@@ -439,7 +462,7 @@ function CharacterSelect.Build(router, stage)
 	local function slideIn(n)
 		local tok = self.SlideTok
 		FighterArt.Set(self.Fighter, n)
-		FighterArt.PlayHold(self.Fighter, "victory", POSE_HOLD) -- their intro pose, held a moment, then idle
+		FighterArt.PlayHold(self.Fighter, "victory", poseHold(n, POSE_HOLD)) -- their intro pose, held a moment, then idle
 		self.TauntAt = os.clock() + CharacterSelect.TauntEvery
 		self.Fighter.Label.ImageTransparency = 0
 		if not moving() then
@@ -573,15 +596,15 @@ function CharacterSelect.Build(router, stage)
 			t.Edge.Color = on and Color3.new(1, 1, 1) or C.Ink
 			t.Edge.Thickness = on and 2 or 3
 			t.Shade.BackgroundTransparency = on and 1 or 0.7
-			t.Tile.ZIndex = on and 3 or 1
+			t.Tile.ZIndex = PANEL_Z + (on and 3 or 1)
 			t.Tile.Position = on and (t.Home + UDim2.fromOffset(0, -4)) or t.Home
 			if t.Accent then
-				t.Accent.ZIndex = on and 5 or 2
+				t.Accent.ZIndex = PANEL_Z + (on and 5 or 2)
 				-- the name rides on the stripe: lifted with it, or the stripe covers the name of the fighter you point at
-				t.NameTag.ZIndex = on and 6 or 3
+				t.NameTag.ZIndex = PANEL_Z + (on and 6 or 3)
 			end
 			if t.Face then
-				t.Face.Label.ZIndex = on and 4 or 2
+				t.Face.Label.ZIndex = PANEL_Z + (on and 4 or 2)
 				t.Face.Still = not on -- the pointed-at face moves; the others hold one frame
 			end
 			local target = on and 1.1 or 1
@@ -665,7 +688,7 @@ function CharacterSelect.Build(router, stage)
 		router.Toast(on and (Roster[n].Name .. " ADDED TO FAVOURITES") or (Roster[n].Name .. " REMOVED FROM FAVOURITES"))
 		self:ShowFavs()
 		if on then
-			FighterArt.PlayHold(self.Fighter, "victory", POSE_HOLD)
+			FighterArt.PlayHold(self.Fighter, "victory", poseHold(self.Fighter.Fighter, POSE_HOLD))
 			self.TauntAt = os.clock() + CharacterSelect.TauntEvery
 		end
 	end
@@ -700,7 +723,7 @@ function CharacterSelect.Build(router, stage)
 			t.Flash.BackgroundTransparency = Kit.flash(0.1) + (1 - Kit.flash(0.1)) * k
 		end)
 		self.SlideTok = (self.SlideTok or 0) + 1
-		FighterArt.PlayHold(self.Fighter, "victory", POSE_HOLD) -- the winning pose (standing: no hop)
+		FighterArt.PlayHold(self.Fighter, "victory", poseHold(self.Fighter.Fighter, POSE_HOLD)) -- the winning pose (standing: no hop)
 		FighterArt.MoveTo(self.Fighter, UDim2.fromScale(0.5, FEET))
 		self.Fighter.Label.ImageTransparency = 0
 		self.FxAt = moving() and os.clock() or nil

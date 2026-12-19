@@ -231,7 +231,7 @@ DuelConfig.Tournament = "The Lantern Shrine Tournament"
 DuelConfig.Roster = {
 	-- slot 1: KODI since C58 (the user's own design). Before: KAZE (until C55; his art and files stay in assets/
 	-- and tools/), then HOKU. Progression.Renamed carries saved KAZE / HOKU progress over to KODI.
-	{ Name = "KODI", Title = "Frostclaw", Style = "Claw gauntlets", Accent = rgb(184, 122, 66),
+	{ Name = "KODI", Title = "Frostclaw", HoldPose = true, Style = "Claw gauntlets", Accent = rgb(184, 122, 66),
 		Kit = { S1 = "Dash", S1Name = "MAUL RUSH", S2 = "Rise", S2Name = "HUNTER'S UPPER", Ult = "WINTER BEAR" },
 		Lore = "A northern hunter in the pelt of the bear that nearly won. The claws came out of the old glacier and glow cold blue. KODI wants the Last Lantern to wake the ice, and RIME wants KODI off it." },
 	{ Name = "VOLT", Title = "Steel Visor", Style = "Armoured striking", Accent = rgb(80, 200, 240),
@@ -257,7 +257,7 @@ DuelConfig.Roster = {
 		Lore = "A runaway who taps every signal in the city. Nyx heard VOLT's visor is sending fight data somewhere and followed the signal to the shrine, to find out who is listening." },
 	-- slot 9: RIME since C58 (the user's own design). HAYATE left the roster; his entry waits in
 	-- DuelConfig.Reserve for a future release, and Progression.Renamed carries saved HAYATE progress to RIME.
-	{ Name = "RIME", Title = "Frost Blade", Style = "Ice sword", Accent = rgb(120, 188, 236),
+	{ Name = "RIME", Title = "Frost Blade", HoldPose = true, Style = "Ice sword", Accent = rgb(120, 188, 236),
 		Kit = { S1 = "Dash", S1Name = "FROST LINE", S2 = "Rise", S2Name = "ICICLE RISE", Ult = "WHITE SILENCE" },
 		Lore = "Guards the frozen road to the shrine with a sword of ice that never melts. Every fighter here walked past RIME except KAGE, so RIME came down to find out how, and to keep KODI off the glacier." },
 	{ Name = "LIN", Title = "Charm Keeper", Style = "Talisman palm", Accent = rgb(80, 180, 120),

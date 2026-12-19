@@ -1762,7 +1762,7 @@ DuelConfig.Tournament = "The Lantern Shrine Tournament"
 DuelConfig.Roster = {
 	-- slot 1: KODI since C58 (the user's own design). Before: KAZE (until C55; his art and files stay in assets/
 	-- and tools/), then HOKU. Progression.Renamed carries saved KAZE / HOKU progress over to KODI.
-	{ Name = "KODI", Title = "Frostclaw", Style = "Claw gauntlets", Accent = rgb(184, 122, 66),
+	{ Name = "KODI", Title = "Frostclaw", HoldPose = true, Style = "Claw gauntlets", Accent = rgb(184, 122, 66),
 		Kit = { S1 = "Dash", S1Name = "MAUL RUSH", S2 = "Rise", S2Name = "HUNTER'S UPPER", Ult = "WINTER BEAR" },
 		Lore = "A northern hunter in the pelt of the bear that nearly won. The claws came out of the old glacier and glow cold blue. KODI wants the Last Lantern to wake the ice, and RIME wants KODI off it." },
 	{ Name = "VOLT", Title = "Steel Visor", Style = "Armoured striking", Accent = rgb(80, 200, 240),
@@ -1788,7 +1788,7 @@ DuelConfig.Roster = {
 		Lore = "A runaway who taps every signal in the city. Nyx heard VOLT's visor is sending fight data somewhere and followed the signal to the shrine, to find out who is listening." },
 	-- slot 9: RIME since C58 (the user's own design). HAYATE left the roster; his entry waits in
 	-- DuelConfig.Reserve for a future release, and Progression.Renamed carries saved HAYATE progress to RIME.
-	{ Name = "RIME", Title = "Frost Blade", Style = "Ice sword", Accent = rgb(120, 188, 236),
+	{ Name = "RIME", Title = "Frost Blade", HoldPose = true, Style = "Ice sword", Accent = rgb(120, 188, 236),
 		Kit = { S1 = "Dash", S1Name = "FROST LINE", S2 = "Rise", S2Name = "ICICLE RISE", Ult = "WHITE SILENCE" },
 		Lore = "Guards the frozen road to the shrine with a sword of ice that never melts. Every fighter here walked past RIME except KAGE, so RIME came down to find out how, and to keep KODI off the glacier." },
 	{ Name = "LIN", Title = "Charm Keeper", Style = "Talisman palm", Accent = rgb(80, 180, 120),
@@ -2690,18 +2690,18 @@ return {
 				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
+				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1 } },
 				ult_loop = { Loop = true, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
 				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
-				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
-				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
-				hurt_light = { Loop = false, Frames = { { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833 } },
-				hurt_heavy = { Loop = false, Frames = { { 1, 40 }, { 1, 41 }, { 1, 42 } }, Durations = { 0.0833, 0.0833, 0.0833 } },
-				hurt_air = { Loop = false, Frames = { { 1, 40 }, { 1, 41 }, { 1, 42 } }, Durations = { 0.1, 0.1, 0.1 } },
-				knockdown = { Loop = false, Frames = { { 1, 43 }, { 1, 44 }, { 1, 45 }, { 1, 46 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
-				getup = { Loop = false, Frames = { { 1, 46 }, { 1, 45 }, { 1, 44 }, { 1, 43 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
-				victory = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
-				defeat = { Loop = false, Frames = { { 1, 47 }, { 1, 48 }, { 1, 49 }, { 1, 50 } }, Durations = { 0.125, 0.125, 0.125, 0.125 } },
+				block_hold = { Loop = true, Frames = { { 1, 37 } }, Durations = { 0.125 } },
+				block_hit = { Loop = false, Frames = { { 1, 38 }, { 1, 37 } }, Durations = { 0.0714, 0.0714 } },
+				hurt_light = { Loop = false, Frames = { { 1, 39 }, { 1, 40 } }, Durations = { 0.0833, 0.0833 } },
+				hurt_heavy = { Loop = false, Frames = { { 1, 39 }, { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833, 0.0833 } },
+				hurt_air = { Loop = false, Frames = { { 1, 39 }, { 1, 40 }, { 1, 41 } }, Durations = { 0.1, 0.1, 0.1 } },
+				knockdown = { Loop = false, Frames = { { 1, 42 }, { 1, 43 }, { 1, 44 }, { 1, 45 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				getup = { Loop = false, Frames = { { 1, 45 }, { 1, 44 }, { 1, 43 }, { 1, 42 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				victory = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125 } },
+				defeat = { Loop = false, Frames = { { 1, 46 }, { 1, 47 }, { 1, 48 }, { 1, 49 } }, Durations = { 0.125, 0.125, 0.125, 0.125 } },
 			},
 		},
 		[2] = { -- 02_volt
@@ -2994,18 +2994,18 @@ return {
 				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
+				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
 				ult_loop = { Loop = true, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
 				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
-				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
-				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
-				hurt_light = { Loop = false, Frames = { { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833 } },
-				hurt_heavy = { Loop = false, Frames = { { 1, 40 }, { 1, 41 }, { 1, 42 } }, Durations = { 0.0833, 0.0833, 0.0833 } },
-				hurt_air = { Loop = false, Frames = { { 1, 40 }, { 1, 41 }, { 1, 42 } }, Durations = { 0.1, 0.1, 0.1 } },
-				knockdown = { Loop = false, Frames = { { 1, 43 }, { 1, 44 }, { 1, 45 }, { 1, 46 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
-				getup = { Loop = false, Frames = { { 1, 46 }, { 1, 45 }, { 1, 44 }, { 1, 43 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
-				victory = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
-				defeat = { Loop = false, Frames = { { 1, 47 }, { 1, 48 }, { 1, 49 }, { 1, 50 } }, Durations = { 0.125, 0.125, 0.125, 0.125 } },
+				block_hold = { Loop = true, Frames = { { 1, 36 } }, Durations = { 0.125 } },
+				block_hit = { Loop = false, Frames = { { 1, 37 }, { 1, 36 } }, Durations = { 0.0714, 0.0714 } },
+				hurt_light = { Loop = false, Frames = { { 1, 38 }, { 1, 39 } }, Durations = { 0.0833, 0.0833 } },
+				hurt_heavy = { Loop = false, Frames = { { 1, 38 }, { 1, 39 }, { 1, 40 } }, Durations = { 0.0833, 0.0833, 0.0833 } },
+				hurt_air = { Loop = false, Frames = { { 1, 38 }, { 1, 39 }, { 1, 40 } }, Durations = { 0.1, 0.1, 0.1 } },
+				knockdown = { Loop = false, Frames = { { 1, 41 }, { 1, 42 }, { 1, 43 }, { 1, 44 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				getup = { Loop = false, Frames = { { 1, 44 }, { 1, 43 }, { 1, 42 }, { 1, 41 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				victory = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 } }, Durations = { 0.125, 0.125, 0.125, 0.125 } },
+				defeat = { Loop = false, Frames = { { 1, 45 }, { 1, 46 }, { 1, 47 }, { 1, 48 } }, Durations = { 0.125, 0.125, 0.125, 0.125 } },
 			},
 		},
 		[10] = { -- 10_lin
@@ -11550,7 +11550,14 @@ end
 function CharacterSelect.Build(router, stage)
 	local Roster = DuelConfig.Roster
 	local slots = DuelConfig.RosterSlots
+	local PANEL_Z = 4 -- the roster, mastery, skins and info panels: above the showcase (fighter 3, flash 4)
 	local POSE_HOLD = 1.2 -- seconds a fighter holds the last frame of their pose before going idle
+	-- a fighter whose roster entry says HoldPose stays in the last frame of their pose (KODI, RIME: their idle
+	-- rows shift their feet, which read as walking off after the pose)
+	local function poseHold(n, hold)
+		local r = n and Roster[n]
+		return (r and r.HoldPose) and math.huge or hold
+	end
 	local COLS = DuelConfig.RosterCols
 	local ROWS = math.ceil(slots / COLS)
 	local RANDOM_SLOT = #Roster < slots and #Roster + 1 or nil -- the "?" tile
@@ -11655,7 +11662,7 @@ function CharacterSelect.Build(router, stage)
 
 	-- LEFT: roster grid ------------------------------------------------------------------------------------
 	-- square-ish tiles: the grid keeps COLS : ROWS x TILE_TALL, so every cell keeps its shape at any screen
-	local grid = Kit.make("Frame", { Name = "Grid", BackgroundTransparency = 1, ZIndex = 3, Position = UDim2.fromScale(0.03, 0.12), Size = UDim2.fromScale(0.325, 0.6) }, stage)
+	local grid = Kit.make("Frame", { Name = "Grid", BackgroundTransparency = 1, Position = UDim2.fromScale(0.03, 0.12), Size = UDim2.fromScale(0.325, 0.6) }, stage)
 	local TILE_TALL = 1.15 -- tiles are a little taller than wide: room for the face and the name strip
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = COLS / (ROWS * TILE_TALL) }, grid)
 	self.Grid = grid
@@ -11734,7 +11741,7 @@ function CharacterSelect.Build(router, stage)
 	end }
 
 	-- UNDER THE GRID: a slim MASTERY bar, then the SKINS strip --------------------------------------------
-	local mast = Kit.panel(stage, { Name = "Mastery", ZIndex = 3, Position = UDim2.fromScale(0.035, 0.75), Size = UDim2.fromScale(0.42, 0.06) })
+	local mast = Kit.panel(stage, { Name = "Mastery", Position = UDim2.fromScale(0.035, 0.75), Size = UDim2.fromScale(0.42, 0.06) })
 	self.MasteryHead = Kit.text(mast, { Name = "Head", Text = "MASTERY", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.025, 0.14), Size = UDim2.fromScale(0.3, 0.3) })
 	self.MasteryLevel = Kit.text(mast, { Name = "Level", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.025, 0.55), Size = UDim2.fromScale(0.12, 0.32) })
 	local track = Kit.make("Frame", { Name = "Track", BackgroundColor3 = C.Ink, BorderSizePixel = 0, ClipsDescendants = true, Position = UDim2.fromScale(0.16, 0.6), Size = UDim2.fromScale(0.52, 0.24) }, mast)
@@ -11748,7 +11755,7 @@ function CharacterSelect.Build(router, stage)
 	self.MasteryNextBox = nxt
 	self.MasteryNext = Kit.text(nxt, { Name = "Next", Text = "", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.3, 0.26), Size = UDim2.fromScale(0.66, 0.48) })
 	-- SKINS: the fighter's palette, and two more slots that are not made yet (shown locked, not faked)
-	local skins = Kit.panel(stage, { Name = "Skins", ZIndex = 3, Position = UDim2.fromScale(0.035, 0.82), Size = UDim2.fromScale(0.42, 0.07) })
+	local skins = Kit.panel(stage, { Name = "Skins", Position = UDim2.fromScale(0.035, 0.82), Size = UDim2.fromScale(0.42, 0.07) })
 	Kit.text(skins, { Name = "Head", Text = "SKINS", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.025, 0.3), Size = UDim2.fromScale(0.12, 0.4) })
 	self.Swatches = {}
 	for i = 1, 3 do
@@ -11766,7 +11773,7 @@ function CharacterSelect.Build(router, stage)
 	self.SkinNote = Kit.text(skins, { Name = "Note", Text = "DEFAULT   MORE PALETTES: NOT MADE YET", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.49, 0.34), Size = UDim2.fromScale(0.49, 0.32) })
 
 	-- RIGHT: information panel -------------------------------------------------------------------------------
-	local info = Kit.panel(stage, { Name = "Info", ZIndex = 3, Position = UDim2.fromScale(0.7, 0.12), Size = UDim2.fromScale(0.27, 0.76), ClipsDescendants = true })
+	local info = Kit.panel(stage, { Name = "Info", Position = UDim2.fromScale(0.7, 0.12), Size = UDim2.fromScale(0.27, 0.76), ClipsDescendants = true })
 	-- the name on a slanted banner in the fighter's colour
 	self.Banner = Kit.slant(info, { Name = "Banner", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.06, 0.035), Size = UDim2.fromScale(0.8, 0.1) }, 0.4, 5)
 	local nameClip = Kit.make("Frame", { Name = "NameClip", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.08, 0.045), Size = UDim2.fromScale(0.86, 0.08) }, info)
@@ -11834,6 +11841,22 @@ function CharacterSelect.Build(router, stage)
 	self.Info = info
 	self.ShowBox = show
 	self.MasteryBox, self.SkinBox = mast, skins
+	-- Keep the panels and everything in them above the showcase fighter (ZIndex 3) however the ScreenGui sorts:
+	-- with Global sorting (what a script-made ScreenGui gets in Studio) a child with a lower ZIndex than its
+	-- panel draws UNDER the panel's own fill, which hid the name, stats and lore behind a dark sheet. So each
+	-- panel sits at PANEL_Z and every descendant is raised by the same amount, keeping their order among themselves.
+	for _, p in ipairs({ grid, mast, skins, info }) do
+		p.ZIndex = PANEL_Z
+		local function up(d)
+			if d:IsA("GuiObject") then
+				d.ZIndex += PANEL_Z
+			end
+		end
+		for _, d in ipairs(p:GetDescendants()) do
+			up(d)
+		end
+		p.DescendantAdded:Connect(up)
+	end
 
 	-- BOTTOM: slanted pixel buttons with their keys, a big SELECT in the fighter's colour, and key hints ------
 	local function btn(name, label, key, x, w, color, icon)
@@ -11919,7 +11942,7 @@ function CharacterSelect.Build(router, stage)
 	local function slideIn(n)
 		local tok = self.SlideTok
 		FighterArt.Set(self.Fighter, n)
-		FighterArt.PlayHold(self.Fighter, "victory", POSE_HOLD) -- their intro pose, held a moment, then idle
+		FighterArt.PlayHold(self.Fighter, "victory", poseHold(n, POSE_HOLD)) -- their intro pose, held a moment, then idle
 		self.TauntAt = os.clock() + CharacterSelect.TauntEvery
 		self.Fighter.Label.ImageTransparency = 0
 		if not moving() then
@@ -12053,15 +12076,15 @@ function CharacterSelect.Build(router, stage)
 			t.Edge.Color = on and Color3.new(1, 1, 1) or C.Ink
 			t.Edge.Thickness = on and 2 or 3
 			t.Shade.BackgroundTransparency = on and 1 or 0.7
-			t.Tile.ZIndex = on and 3 or 1
+			t.Tile.ZIndex = PANEL_Z + (on and 3 or 1)
 			t.Tile.Position = on and (t.Home + UDim2.fromOffset(0, -4)) or t.Home
 			if t.Accent then
-				t.Accent.ZIndex = on and 5 or 2
+				t.Accent.ZIndex = PANEL_Z + (on and 5 or 2)
 				-- the name rides on the stripe: lifted with it, or the stripe covers the name of the fighter you point at
-				t.NameTag.ZIndex = on and 6 or 3
+				t.NameTag.ZIndex = PANEL_Z + (on and 6 or 3)
 			end
 			if t.Face then
-				t.Face.Label.ZIndex = on and 4 or 2
+				t.Face.Label.ZIndex = PANEL_Z + (on and 4 or 2)
 				t.Face.Still = not on -- the pointed-at face moves; the others hold one frame
 			end
 			local target = on and 1.1 or 1
@@ -12145,7 +12168,7 @@ function CharacterSelect.Build(router, stage)
 		router.Toast(on and (Roster[n].Name .. " ADDED TO FAVOURITES") or (Roster[n].Name .. " REMOVED FROM FAVOURITES"))
 		self:ShowFavs()
 		if on then
-			FighterArt.PlayHold(self.Fighter, "victory", POSE_HOLD)
+			FighterArt.PlayHold(self.Fighter, "victory", poseHold(self.Fighter.Fighter, POSE_HOLD))
 			self.TauntAt = os.clock() + CharacterSelect.TauntEvery
 		end
 	end
@@ -12180,7 +12203,7 @@ function CharacterSelect.Build(router, stage)
 			t.Flash.BackgroundTransparency = Kit.flash(0.1) + (1 - Kit.flash(0.1)) * k
 		end)
 		self.SlideTok = (self.SlideTok or 0) + 1
-		FighterArt.PlayHold(self.Fighter, "victory", POSE_HOLD) -- the winning pose (standing: no hop)
+		FighterArt.PlayHold(self.Fighter, "victory", poseHold(self.Fighter.Fighter, POSE_HOLD)) -- the winning pose (standing: no hop)
 		FighterArt.MoveTo(self.Fighter, UDim2.fromScale(0.5, FEET))
 		self.Fighter.Label.ImageTransparency = 0
 		self.FxAt = moving() and os.clock() or nil
@@ -24759,8 +24782,30 @@ do -- SIZING: the grid takes the left column at every screen shape, with the mas
 	check(tallOk and not bt.Visible, "4:3 screens get cinema bars above and below the 16:9 stage; 16:9 has none")
 end
 check(ss.Grid.Tile1.Accent.NameTag.Text == DuelConfig.Roster[1].Name, "each tile names its fighter")
+do -- KODI and RIME hold their pose on CHARACTERS (their idle rows shift the feet and read as walking off)
+	check(DuelConfig.Roster[1].HoldPose and DuelConfig.Roster[9].HoldPose, "KODI and RIME are marked to hold their CHARACTERS pose")
+	local was = sel.Cursor
+	sel:SetCursor(9)
+	E.__STEP(4)
+	local rimeHeld = sel.Fighter.Anim == "victory"
+	sel:SetCursor(3)
+	E.__STEP(4)
+	local gantoIdles = sel.Fighter.Anim ~= "victory"
+	sel:SetCursor(was)
+	E.__STEP(0.05)
+	check(rimeHeld and gantoIdles, "RIME stays in the pose; other fighters go back to idle after it")
+end
 check(ss.Info.NameClip.FighterName.Size.Y.Scale <= 0.6 and ss.Info.NameClip.FighterName.Position.X.Scale > 0, "the fighter's name sits inside its banner with room around it")
 check(ss.Info.ZIndex > ss.Showcase.ZIndex and ss.Grid.ZIndex > ss.Showcase.ZIndex and ss.Mastery.ZIndex > ss.Showcase.ZIndex and ss.Skins.ZIndex > ss.Showcase.ZIndex, "a big fighter goes under the roster and the info panel, never over the lore or a name")
+do -- Global ZIndex sorting (a script-made ScreenGui in Studio): nothing inside a panel may sit below the panel's fill
+	local under = nil
+	for _, pn in ipairs({ ss.Info, ss.Mastery, ss.Skins, ss.Grid }) do
+		for _, d in ipairs(pn:GetDescendants()) do
+			if d:IsA("GuiObject") and d.ZIndex <= pn.ZIndex then under = pn.Name .. "." .. d.Name end
+		end
+	end
+	check(under == nil, "every part of the CHARACTERS panels draws above the panel itself under Global sorting (" .. tostring(under) .. ")")
+end
 check(ss.Band.Rotation <= 8 and ss.Band.Position.X.Scale + ss.Band.Size.X.Scale * 0.28 + 0.07 < ss.Info.Position.X.Scale and ss.BandEdge.Position.X.Scale + 0.07 < ss.Info.Position.X.Scale, "the colour band behind the fighter ends before the info panel")
 do -- the hovered tile lifts its stripe: the name must come up with it (it was hidden under the stripe)
 	local cur = sel.Cursor

@@ -981,8 +981,30 @@ do -- SIZING: the grid takes the left column at every screen shape, with the mas
 	check(tallOk and not bt.Visible, "4:3 screens get cinema bars above and below the 16:9 stage; 16:9 has none")
 end
 check(ss.Grid.Tile1.Accent.NameTag.Text == DuelConfig.Roster[1].Name, "each tile names its fighter")
+do -- KODI and RIME hold their pose on CHARACTERS (their idle rows shift the feet and read as walking off)
+	check(DuelConfig.Roster[1].HoldPose and DuelConfig.Roster[9].HoldPose, "KODI and RIME are marked to hold their CHARACTERS pose")
+	local was = sel.Cursor
+	sel:SetCursor(9)
+	E.__STEP(4)
+	local rimeHeld = sel.Fighter.Anim == "victory"
+	sel:SetCursor(3)
+	E.__STEP(4)
+	local gantoIdles = sel.Fighter.Anim ~= "victory"
+	sel:SetCursor(was)
+	E.__STEP(0.05)
+	check(rimeHeld and gantoIdles, "RIME stays in the pose; other fighters go back to idle after it")
+end
 check(ss.Info.NameClip.FighterName.Size.Y.Scale <= 0.6 and ss.Info.NameClip.FighterName.Position.X.Scale > 0, "the fighter's name sits inside its banner with room around it")
 check(ss.Info.ZIndex > ss.Showcase.ZIndex and ss.Grid.ZIndex > ss.Showcase.ZIndex and ss.Mastery.ZIndex > ss.Showcase.ZIndex and ss.Skins.ZIndex > ss.Showcase.ZIndex, "a big fighter goes under the roster and the info panel, never over the lore or a name")
+do -- Global ZIndex sorting (a script-made ScreenGui in Studio): nothing inside a panel may sit below the panel's fill
+	local under = nil
+	for _, pn in ipairs({ ss.Info, ss.Mastery, ss.Skins, ss.Grid }) do
+		for _, d in ipairs(pn:GetDescendants()) do
+			if d:IsA("GuiObject") and d.ZIndex <= pn.ZIndex then under = pn.Name .. "." .. d.Name end
+		end
+	end
+	check(under == nil, "every part of the CHARACTERS panels draws above the panel itself under Global sorting (" .. tostring(under) .. ")")
+end
 check(ss.Band.Rotation <= 8 and ss.Band.Position.X.Scale + ss.Band.Size.X.Scale * 0.28 + 0.07 < ss.Info.Position.X.Scale and ss.BandEdge.Position.X.Scale + 0.07 < ss.Info.Position.X.Scale, "the colour band behind the fighter ends before the info panel")
 do -- the hovered tile lifts its stripe: the name must come up with it (it was hidden under the stripe)
 	local cur = sel.Cursor
