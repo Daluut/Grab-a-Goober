@@ -45,8 +45,8 @@ RATIO = 2             # fighter pixels per arena pixel (the body keeps its size 
 STAND_H = 126         # every fighter stands this tall in fighter pixels (= the old art's 63 arena pixels):
                       # Scale = STAND_H / idle height, so art drawn smaller or larger still matches the rest
 
-FOLDERS = ["01_kaze", "02_volt", "03_ganto", "04_odo", "05_brakka", "06_seiryu", "07_marlo", "08_nyx",
-           "09_hayate", "10_lin", "11_tink", "12_aurel", "13_pip", "14_grimhold", "15_tesshin", "16_kage",
+FOLDERS = ["01_kodi", "02_volt", "03_ganto", "04_odo", "05_brakka", "06_seiryu", "07_marlo", "08_nyx",
+           "09_rime", "10_lin", "11_tink", "12_aurel", "13_pip", "14_grimhold", "15_tesshin", "16_kage",
            "17_vesper"]
 
 # name -> (frames per second, loop, impact frame or None, on the ground)

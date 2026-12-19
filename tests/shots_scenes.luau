@@ -260,7 +260,7 @@ scene("select fighters", function()
 	E.__STEP(0.1)
 	go("Select")
 	local selS = MenuS.Screens.Select
-	for _, n in ipairs({ 3, 5, 10, 14 }) do -- (5 BRAKKA: the widest weapon and cape)
+	for _, n in ipairs({ 1, 3, 5, 9, 10, 14 }) do -- (5 BRAKKA: the widest weapon and cape; 1 KODI, 9 RIME)
 		selS:SetCursor(n)
 		E.__STEP(4)
 		shot("81_select_" .. DuelConfig.Roster[n].Name:lower())

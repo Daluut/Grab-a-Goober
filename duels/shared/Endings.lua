@@ -7,10 +7,10 @@
 	select art is shown.
 ]]
 return {
-	HOKU = { Title = "THE QUIET RIVER", Lines = {
-		"Hoku carries the Last Lantern down to the river and holds it over the black spring water until the flame steadies.",
-		"The flood does not come that year. The lowland farmers plant early and send him a new boat with his name painted on the bow.",
-		"He keeps poling the old ferry anyway. \"Someone has to remember where the deep parts are,\" he says.",
+	KODI = { Title = "WHAT THE ICE WANTED", Lines = {
+		"Kodi climbs onto the glacier with the Last Lantern, and for once Rime walks alongside instead of standing in the way.",
+		"The gauntlets flare in the lantern light, and deep under the ice something huge turns over in its sleep and settles.",
+		"\"It only wanted to be left alone,\" Kodi says. \"Same as us.\" The pelt goes back on, and the woods get their hunter back.",
 	} },
 	VOLT = { Title = "PAID IN FULL", Lines = {
 		"The prize money clears the debt on the suit to the last coin.",
@@ -47,10 +47,10 @@ return {
 		"Every rigged bet goes up on every screen in the city at once.",
 		"Vesper watches the feed, laughs, and sends Nyx a job offer. Nyx deletes it. Twice.",
 	} },
-	HAYATE = { Title = "THE PASS STAYS OPEN", Lines = {
-		"Hayate returns to the mountain pass with the Lantern strapped to the glaive.",
-		"He hangs it at the top of the road, so travellers can find their way in the dark.",
-		"For the first time, no one has to pass him. He waves them through.",
+	RIME = { Title = "THE THAW", Lines = {
+		"Rime carries the Last Lantern up the frozen road and sets it in the snow at the top of the pass.",
+		"For the first time in a hundred winters the sword drips. Rime watches it shrink, and does not stop it.",
+		"By spring the road is open to anyone. Rime still walks it every morning, just to say good morning to travellers.",
 	} },
 	LIN = { Title = "THE QUIET BELLS", Lines = {
 		"Lin finally learns what the charms were warning her about: the wish itself.",

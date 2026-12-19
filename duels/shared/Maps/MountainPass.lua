@@ -4,7 +4,7 @@ return {
 	Name = "MOUNTAIN PASS",
 	Tagline = "Cold dawn over the rope bridge",
 	Order = 2,
-	Home = { "HAYATE", "KAGE" }, -- arcade: these fighters' home stage
+	Home = { "RIME", "KAGE" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = {
 		Atlas = 80820872054415,

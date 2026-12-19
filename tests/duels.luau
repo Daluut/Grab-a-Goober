@@ -3321,8 +3321,8 @@ do
 	check(PG.LevelOf(10 ^ 9) == PC.MaxLevel and PG.MasteryOf(10 ^ 9) == PC.Mastery.Max, "levels and mastery stop at their max")
 	check(PG.Week(PG.Day(1700438400)) == PG.Week(PG.Day(1700438400 + 6 * 86400)) and PG.Week(PG.Day(1700438400)) ~= PG.Week(PG.Day(1700438400 + 7 * 86400)), "a week is Monday to Sunday (UTC)")
 	-- saved data is checked
-	local junk = PG.Clean({ Xp = -4, Mastery = { HOKU = 50, NOBODY = 9 }, Daily = { { Id = "D_Play3", N = 99 }, { Id = "W_Win8", N = 1 }, { Id = "nope" } }, Rerolls = 50, LoginStep = 99 })
-	check(junk.Xp == 0 and junk.Mastery.HOKU == 50 and junk.Mastery.NOBODY == nil and #junk.Daily == 1 and junk.Daily[1].N == 3 and junk.Rerolls == PC.Missions.Rerolls and junk.LoginStep == #PC.Login, "saved progression is checked before it is kept")
+	local junk = PG.Clean({ Xp = -4, Mastery = { KODI = 50, NOBODY = 9 }, Daily = { { Id = "D_Play3", N = 99 }, { Id = "W_Win8", N = 1 }, { Id = "nope" } }, Rerolls = 50, LoginStep = 99 })
+	check(junk.Xp == 0 and junk.Mastery.KODI == 50 and junk.Mastery.NOBODY == nil and #junk.Daily == 1 and junk.Daily[1].N == 3 and junk.Rerolls == PC.Missions.Rerolls and junk.LoginStep == #PC.Login, "saved progression is checked before it is kept")
 	-- a new player: three dailies, three weeklies, the first login gift
 	local pp = addPlayer("Climber", 1801)
 	E.__STEP(0.5)
@@ -3341,10 +3341,10 @@ do
 		g.Daily[i] = { Id = ({ "D_Play3", "D_Combo5", "D_Fighters2" })[i], N = 0 }
 	end
 	local c0 = d.Coins
-	local out = Prog.Match(pp, { Won = true, Cpu = "Hard", Fighter = "HOKU", Rate = 1 })
-	check(out and out.Xp == PC.Xp.Cpu.Hard and g.Xp >= PC.Xp.Cpu.Hard and g.Mastery.HOKU == PC.Mastery.Win, "a CPU win pays XP and fighter mastery")
+	local out = Prog.Match(pp, { Won = true, Cpu = "Hard", Fighter = "KODI", Rate = 1 })
+	check(out and out.Xp == PC.Xp.Cpu.Hard and g.Xp >= PC.Xp.Cpu.Hard and g.Mastery.KODI == PC.Mastery.Win, "a CPU win pays XP and fighter mastery")
 	check(g.Daily[1].N == 1 and g.Daily[3].N == 1, "missions count the match and the fighter")
-	Prog.Match(pp, { Won = false, Fighter = "HOKU", Rate = 1 })
+	Prog.Match(pp, { Won = false, Fighter = "KODI", Rate = 1 })
 	check(g.Daily[3].N == 1, "the same fighter twice is still one fighter")
 	check(Prog.Match(pp, { Won = true, Fighter = "VOLT", Rate = 0 }) == nil and g.Daily[1].N == 2, "a match too short to pay coins pays no XP and counts for nothing")
 	Prog.Match(pp, { Won = false, Fighter = "VOLT", Rate = 1 })
@@ -3467,20 +3467,24 @@ do
 		ids[a.Id] = true
 	end
 	-- old records: the new fields start empty, junk is dropped
-	local old = PG.Clean({ Xp = 50, Mastery = { HOKU = 10 } })
-	-- KAZE left the roster in C55 and HOKU took slot 1: saves keyed KAZE are carried over, nothing is lost
-	local mig = PG.Clean({ Mastery = { KAZE = 40 }, Stats = { Played = { KAZE = 3 } }, Endings = { KAZE = true } })
-	check(mig.Mastery.HOKU == 40 and mig.Mastery.KAZE == nil and mig.Stats.Played.HOKU == 3 and mig.Endings.HOKU == true, "old KAZE progress (mastery, matches played, ending) moves to HOKU")
+	local old = PG.Clean({ Xp = 50, Mastery = { KODI = 10 } })
+	-- slot 1: KAZE, then HOKU, now KODI; slot 9: HAYATE, now RIME. Saves keyed by the old names are carried over
+	local mig = PG.Clean({ Mastery = { KAZE = 40, HAYATE = 7 }, Stats = { Played = { HOKU = 3, HAYATE = 2 } }, Endings = { KAZE = true, HAYATE = true } })
+	check(mig.Mastery.KODI == 40 and mig.Mastery.KAZE == nil and mig.Stats.Played.KODI == 3 and mig.Endings.KODI == true, "old KAZE / HOKU progress (mastery, matches played, ending) moves to KODI")
+	check(mig.Mastery.RIME == 7 and mig.Stats.Played.RIME == 2 and mig.Endings.RIME == true and mig.Mastery.HAYATE == nil, "old HAYATE progress moves to RIME")
 	local names = {}
 	for _, r in ipairs(DuelConfig.Roster) do
 		names[r.Name] = true
-		check(not string.find(r.Lore, "KAZE", 1, true), r.Name .. "'s story no longer mentions KAZE")
+		for _, gone in ipairs({ "KAZE", "HOKU", "HAYATE" }) do
+			check(not string.find(string.upper(r.Lore), gone, 1, true), r.Name .. "'s story no longer mentions " .. gone)
+		end
+		check(EndingsM[r.Name] ~= nil and r.Kit.UltFx ~= nil, r.Name .. " has an ending and an ultimate look")
 	end
-	check(not names.KAZE and DuelConfig.Roster[1].Name == "HOKU" and EndingsM.HOKU ~= nil and #DuelConfig.Roster == 17, "HOKU holds slot 1 with an ending; KAZE is off the roster")
-	check(old.Xp == 50 and old.Stats.BestCombo == 0 and next(old.Stats.Played) == nil and next(old.Endings) == nil and next(old.Ach) == nil, "a record from before the profile card keeps its XP and starts the new fields empty")
-	local junk = PG.Clean({ Stats = { Played = { HOKU = 3, NOPE = 9 }, BestCombo = -4, Streak = 2, BestStreak = 1 }, Endings = { HOKU = true, VOLT = "yes", NOPE = true }, Ach = { FirstWin = true, Fake = true } })
-	check(junk.Stats.Played.HOKU == 3 and junk.Stats.Played.NOPE == nil and junk.Stats.BestCombo == 0 and junk.Stats.BestStreak == 2, "saved stats are checked (names, ranges, best streak never below the current one)")
-	check(junk.Endings.HOKU and not junk.Endings.VOLT and not junk.Endings.NOPE and junk.Ach.FirstWin and not junk.Ach.Fake, "saved endings and achievements are checked")
+	check(not names.KAZE and not names.HOKU and not names.HAYATE and DuelConfig.Roster[1].Name == "KODI" and DuelConfig.Roster[9].Name == "RIME" and #DuelConfig.Roster == 17, "KODI holds slot 1 and RIME slot 9")
+	check(DuelConfig.Reserve.HAYATE.Entry.Name == "HAYATE" and DuelConfig.Reserve.HAYATE.Sheet > 0, "HAYATE waits in the reserve with his art, for a future release")
+	local junk = PG.Clean({ Stats = { Played = { KODI = 3, NOPE = 9 }, BestCombo = -4, Streak = 2, BestStreak = 1 }, Endings = { KODI = true, VOLT = "yes", NOPE = true }, Ach = { FirstWin = true, Fake = true } })
+	check(junk.Stats.Played.KODI == 3 and junk.Stats.Played.NOPE == nil and junk.Stats.BestCombo == 0 and junk.Stats.BestStreak == 2, "saved stats are checked (names, ranges, best streak never below the current one)")
+	check(junk.Endings.KODI and not junk.Endings.VOLT and not junk.Endings.NOPE and junk.Ach.FirstWin and not junk.Ach.Fake, "saved endings and achievements are checked")
 	-- the server: a fresh player
 	local pp = addPlayer("Carder", 1901)
 	E.__STEP(0.5)
@@ -3488,15 +3492,15 @@ do
 	local g = d.Prog
 	check(g.Stats and g.Endings and g.Ach and next(g.Ach) == nil, "a new player starts with an empty card")
 	for _ = 1, 5 do
-		Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "HOKU", Rate = 1 })
+		Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "KODI", Rate = 1 })
 	end
 	Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "VOLT", Rate = 1 })
-	check(g.Stats.Played.HOKU == 5 and g.Stats.Played.VOLT == 1 and PG.Favourite(g) == "HOKU", "fighters played are counted; the favourite is the most played")
+	check(g.Stats.Played.KODI == 5 and g.Stats.Played.VOLT == 1 and PG.Favourite(g) == "KODI", "fighters played are counted; the favourite is the most played")
 	check(g.Stats.Streak == 6 and g.Stats.BestStreak == 6 and g.Ach.Streak5, "the win streak, and ON A ROLL at 5")
 	Prog.Match(pp, { Won = false, Cpu = "Easy", Fighter = "VOLT", Rate = 1 })
 	check(g.Stats.Streak == 0 and g.Stats.BestStreak == 6, "a loss ends the streak; the best stays")
-	Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "HOKU", Rate = 0 })
-	check(g.Stats.Played.HOKU == 5, "a match too short to pay does not count on the card either")
+	Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "KODI", Rate = 0 })
+	check(g.Stats.Played.KODI == 5, "a match too short to pay does not count on the card either")
 	check(not g.Ach.FirstWin, "FIRST LIGHT waits for a real win on the record")
 	d.Wins = 1
 	Prog.Achievements(pp)
@@ -3505,8 +3509,8 @@ do
 	check(g.Stats.BestCombo == 10 and g.Ach.Combo10, "the best combo, and TEN-HIT STRING at 10")
 	Prog.Hit(pp, { Damage = 5 }, 4, nil)
 	check(g.Stats.BestCombo == 10, "a shorter combo leaves the best alone")
-	Prog.Arcade(pp, "HOKU")
-	check(g.Endings.HOKU and g.Ach.Arcade1 and not g.Ach.ArcadeAll, "an arcade clear keeps that fighter's ending (FIRST ENDING)")
+	Prog.Arcade(pp, "KODI")
+	check(g.Endings.KODI and g.Ach.Arcade1 and not g.Ach.ArcadeAll, "an arcade clear keeps that fighter's ending (FIRST ENDING)")
 	Prog.Arcade(pp, "NOPE")
 	check(g.Endings.NOPE == nil, "only real fighters' endings")
 	check(#Prog.Awarded == 0, "no Roblox badge is asked for while the badge ids are 0")
@@ -3521,7 +3525,7 @@ do
 	pp = addPlayer("Carder", 1901)
 	E.__STEP(0.5)
 	local g2 = ProfileM.Get(pp).Prog
-	check(g2.Stats.BestCombo == 10 and g2.Stats.BestStreak == 6 and g2.Endings.HOKU and g2.Ach.Combo10, "the card, endings and achievements are saved")
+	check(g2.Stats.BestCombo == 10 and g2.Stats.BestStreak == 6 and g2.Endings.KODI and g2.Ach.Combo10, "the card, endings and achievements are saved")
 	ProfileM.Leave(pp)
 	E.__STEP(0.3)
 	-- the screen (p1)
@@ -3545,7 +3549,7 @@ do
 	local pbox = p1.PlayerGui.DuelMenu.Profile.Stage.Box
 	check(p1.PlayerGui.DuelMenu.Profile.Visible and pbox.Card.Rows.Level.Value.Text == "LEVEL " .. PG.LevelOf(g1.Xp), "PROFILE shows your level")
 	check(pbox.Card.Rows.Record.Value.Text == (d1.Wins .. " W  /  " .. d1.Losses .. " L"), "your record (" .. pbox.Card.Rows.Record.Value.Text .. ")")
-	check(pbox.Endings.End_VOLT.Label.Text == "VOLT" and pbox.Endings.End_HOKU.Label.Text == (g1.Endings.HOKU and "HOKU" or "???"), "the gallery shows endings you have seen, ??? for the rest")
+	check(pbox.Endings.End_VOLT.Label.Text == "VOLT" and pbox.Endings.End_KODI.Label.Text == (g1.Endings.KODI and "KODI" or "???"), "the gallery shows endings you have seen, ??? for the rest")
 	check(pbox.Achievements.Arcade1.State.Text == "DONE" and pbox.Achievements.Wins50.State.Text:find("/ 50", 1, true), "achievements: DONE, or how far along")
 	click(pbox.Endings.End_VOLT)
 	check(ES.Open == "VOLT", "a seen ending plays again from the gallery")
@@ -3606,11 +3610,11 @@ do
 	local pp = addPlayer("Boarder", 2001)
 	E.__STEP(0.5)
 	local st = ProfileM.Get(pp).Prog.Stats
-	Prog.Match(pp, { Won = true, Cpu = "Hard", Fighter = "HOKU", Rate = 1 })
+	Prog.Match(pp, { Won = true, Cpu = "Hard", Fighter = "KODI", Rate = 1 })
 	check(st.OnlineWins == 0, "a CPU win never reaches the online numbers")
-	Prog.Match(pp, { Won = true, Fighter = "HOKU", Rate = 1, Online = true })
-	Prog.Match(pp, { Won = true, Fighter = "HOKU", Rate = 1, Online = true })
-	Prog.Match(pp, { Won = false, Fighter = "HOKU", Rate = 1, Online = true })
+	Prog.Match(pp, { Won = true, Fighter = "KODI", Rate = 1, Online = true })
+	Prog.Match(pp, { Won = true, Fighter = "KODI", Rate = 1, Online = true })
+	Prog.Match(pp, { Won = false, Fighter = "KODI", Rate = 1, Online = true })
 	check(st.OnlineWins == 2 and st.OnlineStreak == 0 and st.OnlineBest == 2, "online wins and the best online streak")
 	-- writes: the first goes out at once, later ones wait out the gap, lower values are ignored
 	local wins = E.__shared.STORES[DuelConfig.Online.Boards[1].Store]

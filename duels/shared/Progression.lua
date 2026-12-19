@@ -39,7 +39,7 @@ for _, r in ipairs(DuelConfig.Roster) do
 end
 -- MIGRATION: fighters who left the roster -> the fighter who took their slot. Saves keyed by the old name
 -- (mastery, fighters played, endings, mission fighter lists) are read as the new one, so nothing is lost.
-Progression.Renamed = { KAZE = "HOKU" }
+Progression.Renamed = { KAZE = "KODI", HOKU = "KODI", HAYATE = "RIME" }
 local function rename(k)
 	return Progression.Renamed[k] or k
 end

@@ -25,8 +25,7 @@ DuelConfig.Art = {
 	-- (the old frames were shrunk to 62 px, which made them soft). One image each: assets/duels/v2/fighter_NN_1.png
 	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red; KAZE himself left the roster in C55).
 	V2 = {
-		-- slot 1 waits for a new fighter (the user's own design; HOKU's recoloured art was removed in C57).
-		-- 0 until that fighter's fighter_01_1.png is made and uploaded; until then slot 1 shows the old sheet.
+		-- slot 1 is KODI (C58). 0 until KODI's fighter_01_1.png is uploaded; until then slot 1 shows the old sheet.
 		[1] = { Sheets = { 0 } }, -- fighter_01_1.png
 		[2] = { Sheets = { 105449250556869 } }, -- fighter_02_1.png
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
@@ -35,7 +34,8 @@ DuelConfig.Art = {
 		[6] = { Sheets = { 80517354349902 } }, -- fighter_06_1.png
 		[7] = { Sheets = { 107212846302209 } }, -- fighter_07_1.png
 		[8] = { Sheets = { 85091594022058 } }, -- fighter_08_1.png
-		[9] = { Sheets = { 125527862145984 } }, -- fighter_09_1.png
+		-- slot 9 is RIME (C58). 0 until RIME's fighter_09_1.png is uploaded (HAYATE's upload is kept in Reserve).
+		[9] = { Sheets = { 0 } }, -- fighter_09_1.png
 		[10] = { Sheets = { 116575304696422 } }, -- fighter_10_1.png
 		[11] = { Sheets = { 116809687355873 } }, -- fighter_11_1.png
 		[12] = { Sheets = { 115538975421698 } }, -- fighter_12_1.png
@@ -229,12 +229,11 @@ end
 -- platform; whoever lights the Last Lantern is granted one wish.
 DuelConfig.Tournament = "The Lantern Shrine Tournament"
 DuelConfig.Roster = {
-	-- slot 1 was KAZE until C55 (his art and files stay in assets/ and tools/), then HOKU. HOKU is being
-	-- replaced by a new fighter of the user's own design: this entry (name, lore, moves, stances, ending) is
-	-- rewritten when that fighter's sheet and name arrive. Progression.Renamed carries saved progress across.
-	{ Name = "HOKU", Title = "Storm Staff", Style = "Staff fighting", Accent = rgb(46, 178, 170),
-		Kit = { S1 = "Dash", S1Name = "SQUALL STEP", S2 = "Rise", S2Name = "CYCLONE POLE", Ult = "EYE OF THE STORM" },
-		Lore = "A ferryman's son from the river towns who learned the staff by poling boats through flood water. He wants the Last Lantern to calm the river that drowns the lowlands every spring. He crossed HAYATE's pass by boat, which HAYATE still counts as cheating." },
+	-- slot 1: KODI since C58 (the user's own design). Before: KAZE (until C55; his art and files stay in assets/
+	-- and tools/), then HOKU. Progression.Renamed carries saved KAZE / HOKU progress over to KODI.
+	{ Name = "KODI", Title = "Frostclaw", Style = "Claw gauntlets", Accent = rgb(184, 122, 66),
+		Kit = { S1 = "Dash", S1Name = "MAUL RUSH", S2 = "Rise", S2Name = "HUNTER'S UPPER", Ult = "WINTER BEAR" },
+		Lore = "A northern hunter in the pelt of the bear that nearly won. The claws came out of the old glacier and glow cold blue. KODI wants the Last Lantern to wake the ice, and RIME wants KODI off it." },
 	{ Name = "VOLT", Title = "Steel Visor", Style = "Armoured striking", Accent = rgb(80, 200, 240),
 		Kit = { S1 = "Dash", S1Name = "OVERCLOCK", S2 = "Wave", S2Name = "VISOR BEAM", Ult = "FULL DISCHARGE" },
 		Lore = "A city guard whose visor was built by TINK. It predicts punches, and it also records every fight for a buyer he will not name. He entered to pay off the suit. NYX keeps hacking his feed, and he cannot prove it." },
@@ -256,9 +255,11 @@ DuelConfig.Roster = {
 	{ Name = "NYX", Title = "Night Signal", Style = "Gadget glove", Accent = rgb(150, 90, 230),
 		Kit = { S1 = "Wave", S1Name = "SIGNAL PULSE", S2 = "Rise", S2Name = "STATIC HOP", Ult = "FEEDBACK LOOP" },
 		Lore = "A runaway who taps every signal in the city. Nyx heard VOLT's visor is sending fight data somewhere and followed the signal to the shrine, to find out who is listening." },
-	{ Name = "HAYATE", Title = "Glaive of the Pass", Style = "Polearm", Accent = rgb(200, 200, 210),
-		Kit = { S1 = "Dash", S1Name = "PASS THRUST", S2 = "Rise", S2Name = "GLAIVE LIFT", Ult = "NO ONE PASSES" },
-		Lore = "Guards the only mountain road to the shrine. Every fighter here walked past him, except KAGE, who did not. He came down to find out how." },
+	-- slot 9: RIME since C58 (the user's own design). HAYATE left the roster; his entry waits in
+	-- DuelConfig.Reserve for a future release, and Progression.Renamed carries saved HAYATE progress to RIME.
+	{ Name = "RIME", Title = "Frost Blade", Style = "Ice sword", Accent = rgb(120, 188, 236),
+		Kit = { S1 = "Dash", S1Name = "FROST LINE", S2 = "Rise", S2Name = "ICICLE RISE", Ult = "WHITE SILENCE" },
+		Lore = "Guards the frozen road to the shrine with a sword of ice that never melts. Every fighter here walked past RIME except KAGE, so RIME came down to find out how, and to keep KODI off the glacier." },
 	{ Name = "LIN", Title = "Charm Keeper", Style = "Talisman palm", Accent = rgb(80, 180, 120),
 		Kit = { S1 = "Wave", S1Name = "CHARM TOSS", S2 = "Dash", S2Name = "LOTUS PALM", Ult = "RINGING BELLS" },
 		Lore = "Her charms ring before trouble arrives, and this year they have not stopped. She came to find what is coming. ODO is her oldest friend; TESSHIN's sword makes her bells go silent, which frightens her more." },
@@ -279,7 +280,7 @@ DuelConfig.Roster = {
 		Lore = "Draws, strikes and sheathes in one breath. A red thread on his sword ties him to someone he lost. He is looking for KAGE, who wears the other end." },
 	{ Name = "KAGE", Title = "Twin Shadow", Style = "Dual blades", Accent = rgb(70, 110, 190),
 		Kit = { S1 = "Dash", S1Name = "SHADOW STEP", S2 = "Rise", S2Name = "TWIN RISE", Ult = "NIGHT WITHOUT MOON" },
-		Lore = "Slipped past HAYATE's road unseen. Nobody knows what Kage wants. TESSHIN knows who Kage was, and has not decided whether to say it out loud." },
+		Lore = "Slipped past RIME's frozen road unseen. Nobody knows what Kage wants. TESSHIN knows who Kage was, and has not decided whether to say it out loud." },
 	{ Name = "VESPER", Title = "Dusk Dealer", Style = "Thrown knives", Accent = rgb(190, 80, 200),
 		Kit = { S1 = "Wave", S1Name = "KNIFE FAN", S2 = "Dash", S2Name = "DUSK STEP", Ult = "LAST CALL" },
 		Lore = "Runs the betting tables under the shrine and fixes the odds by fighting in them. Vesper is the buyer of VOLT's fight data, which NYX is about to find out." },
@@ -290,7 +291,7 @@ DuelConfig.Roster = {
 -- Gear = spinning cogs, Dawn = a sunrise burst, Ink = ink splashes, Quake = cracking ground, Iai = one cut
 -- across the screen, Shadow = night closing in, Cards = a storm of knives) and two colours of their own.
 local ULT = {
-	HOKU = { "Gust", rgb(210, 250, 245), rgb(46, 178, 170) },
+	KODI = { "Gust", rgb(170, 225, 255), rgb(184, 122, 66) }, -- a blizzard of wind streaks
 	VOLT = { "Bolt", rgb(120, 230, 255), rgb(255, 255, 255) },
 	GANTO = { "Palm", rgb(255, 210, 90), rgb(255, 250, 220) },
 	ODO = { "Leaf", rgb(140, 210, 80), rgb(80, 140, 50) },
@@ -298,7 +299,7 @@ local ULT = {
 	SEIRYU = { "Scroll", rgb(200, 190, 255), rgb(250, 245, 230) },
 	MARLO = { "Lantern", rgb(255, 200, 90), rgb(90, 150, 240) },
 	NYX = { "Glitch", rgb(170, 100, 255), rgb(90, 255, 220) },
-	HAYATE = { "Pierce", rgb(230, 230, 240), rgb(140, 170, 220) },
+	RIME = { "Pierce", rgb(220, 245, 255), rgb(120, 188, 236) }, -- ice-spear thrusts
 	LIN = { "Bell", rgb(120, 230, 160), rgb(255, 230, 140) },
 	TINK = { "Gear", rgb(230, 150, 70), rgb(255, 230, 120) },
 	AUREL = { "Dawn", rgb(255, 230, 120), rgb(255, 160, 60) },
@@ -324,9 +325,9 @@ end
 DuelConfig.StatNames = { "Power", "Speed", "Defence", "Technique" }
 DuelConfig.StatStep = 0.06
 local STATS = { -- Power, Speed, Defence, Technique, Difficulty
-	HOKU = { 3, 4, 2, 3, "Medium" }, VOLT = { 3, 3, 3, 3, "Easy" }, GANTO = { 4, 2, 4, 2, "Easy" },
+	KODI = { 4, 3, 3, 2, "Medium" }, VOLT = { 3, 3, 3, 3, "Easy" }, GANTO = { 4, 2, 4, 2, "Easy" },
 	ODO = { 2, 3, 3, 4, "Hard" }, BRAKKA = { 5, 2, 3, 2, "Medium" }, SEIRYU = { 3, 3, 3, 3, "Hard" },
-	MARLO = { 3, 4, 2, 3, "Easy" }, NYX = { 2, 4, 2, 4, "Hard" }, HAYATE = { 4, 3, 3, 2, "Medium" },
+	MARLO = { 3, 4, 2, 3, "Easy" }, NYX = { 2, 4, 2, 4, "Hard" }, RIME = { 3, 4, 2, 3, "Medium" },
 	LIN = { 2, 3, 3, 4, "Medium" }, TINK = { 4, 2, 3, 3, "Medium" }, AUREL = { 4, 3, 3, 2, "Easy" },
 	PIP = { 2, 5, 2, 3, "Hard" }, GRIMHOLD = { 5, 1, 4, 2, "Medium" }, TESSHIN = { 4, 3, 2, 3, "Hard" },
 	KAGE = { 3, 5, 1, 3, "Hard" }, VESPER = { 3, 3, 2, 4, "Medium" },
@@ -364,7 +365,7 @@ DuelConfig.Stances = {
 	-- the CPU (Normal and Hard only) thinks about switching this often, seconds
 	CpuEvery = { Normal = 9, Hard = 5 },
 	Fighters = {
-		HOKU = { A = "DRIFTING STAFF", B = "SQUALL LINE", Special = 1, Mods = { Startup = 0.94, Speed = 1.06, Reach = 0.92, Power = 0.96 } },
+		KODI = { A = "BEAR STANCE", B = "PROWL", Special = 1, Mods = { Startup = 0.94, Speed = 1.06, Reach = 0.92, Power = 0.96 } },
 		VOLT = { A = "GUARD PROTOCOL", B = "OVERLOAD", Special = 1, Mods = { Meter = 1.08, Guard = 1.08 } },
 		GANTO = { A = "OPEN PALM", B = "IRON PRAYER", Special = 2, Mods = { Armor = true, Speed = 0.92 } },
 		ODO = { A = "ROOTED", B = "VINE STEP", Special = 1, Mods = { Dodge = 1.08, Shot = 0.92 } },
@@ -372,7 +373,7 @@ DuelConfig.Stances = {
 		SEIRYU = { A = "CLOSED SCROLL", B = "OPEN SCROLL", Special = 1, Mods = { Shot = 1.08, Chip = 1.08 } },
 		MARLO = { A = "STREET GUARD", B = "LANTERN SWING", Special = 2, Mods = { Reach = 1.08, Startup = 1.08 } },
 		NYX = { A = "SIGNAL", B = "STATIC", Special = 2, Mods = { Power = 1.06, Meter = 1.02, Reach = 0.92 } },
-		HAYATE = { A = "PASS GUARD", B = "HALF-GRIP", Special = 1, Mods = { Startup = 0.94, Power = 1.02, Reach = 0.92 } },
+		RIME = { A = "COLD EDGE", B = "BLIZZARD GRIP", Special = 1, Mods = { Startup = 0.96, Speed = 1.04, Reach = 0.92 } },
 		LIN = { A = "STILL BELL", B = "RINGING BELL", Special = 2, Mods = { Power = 1.04, Meter = 1.04, Chip = 1.08 } },
 		TINK = { A = "WORKSHOP", B = "PISTONS HOT", Special = 1, Mods = { Power = 1.08, Recovery = 1.08 } },
 		AUREL = { A = "KNIGHT'S GUARD", B = "SUNWING", Special = 2, Mods = { Air = 1.08, Guard = 1.08 } },
@@ -737,6 +738,27 @@ DuelConfig.Achievements = {
 	{ Id = "Level10", Name = "RISING FLAME", Text = "Reach level 10", Stat = "Level", Goal = 10, Badge = 0 },
 	{ Id = "Level50", Name = "ETERNAL FLAME", Text = "Reach level 50", Stat = "Level", Goal = 50, Badge = 0 },
 	{ Id = "Student", Name = "GOOD STUDENT", Text = "Finish the TUTORIAL", Stat = "Tutorial", Goal = 1, Badge = 0 },
+}
+
+-- RESERVE: fighters who left the roster but may come back as a new release. Not shown or playable anywhere;
+-- to bring one back, move Entry into DuelConfig.Roster and its Ult / Stats / Stance into their tables.
+-- (HAYATE's art: assets/duels/source/sheets/09_hayate.webp and assets/duels/source/v2/09_hayate/; his arcade
+-- ending is kept here too: move it back into Endings.lua.)
+DuelConfig.Reserve = {
+	HAYATE = {
+		Entry = { Name = "HAYATE", Title = "Glaive of the Pass", Style = "Polearm", Accent = rgb(200, 200, 210),
+		Kit = { S1 = "Dash", S1Name = "PASS THRUST", S2 = "Rise", S2Name = "GLAIVE LIFT", Ult = "NO ONE PASSES" },
+		Lore = "Guards the only mountain road to the shrine. Every fighter here walked past him, except KAGE, who did not. He came down to find out how." },
+		Ult = { "Pierce", rgb(230, 230, 240), rgb(140, 170, 220) },
+		Stats = { 4, 3, 3, 2, "Medium" },
+		Stance = { A = "PASS GUARD", B = "HALF-GRIP", Special = 1, Mods = { Startup = 0.94, Power = 1.02, Reach = 0.92 } },
+		Sheet = 125527862145984, -- his uploaded fighter_09_1.png
+		Ending = { Title = "THE PASS STAYS OPEN", Lines = {
+			"Hayate returns to the mountain pass with the Lantern strapped to the glaive.",
+			"He hangs it at the top of the road, so travellers can find their way in the dark.",
+			"For the first time, no one has to pass him. He waves them through.",
+		} },
+	},
 }
 
 return DuelConfig
