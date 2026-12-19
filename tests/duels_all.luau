@@ -16549,13 +16549,13 @@ function MainMenu.Build(router, stage)
 	self.Embers = Kit.aura(embers, C.Gold, 22)
 	self.Embers:SetPixel(3) -- motes a few pixels across, not blocks
 
-	-- THE BOUT, in the background: two random fighters really fighting (MenuFight) at 70% size, health bars on
-	-- dark plates. A new random pair every bout.
-	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.99, 0.745), Size = UDim2.fromScale(0.3, 0.322) }, stage)
-	self.Bout = MenuFight.new(show, { Plain = true, Bars = true })
+	-- THE BOUT, in the background between the menu and your fighter: two random fighters really fighting
+	-- (MenuFight), smaller and further back, no health bars. A new random pair every bout.
+	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.79), Size = UDim2.fromScale(0.3, 0.322) }, stage)
+	self.Bout = MenuFight.new(show, { Plain = true })
 
-	-- YOUR MAIN: big at centre-right, on a glowing platform under a light beam, with an aura
-	local HERO_X, HERO_FEET = 0.565, 0.85
+	-- YOUR MAIN: big on the right, under the profile card, on a glowing platform under a light beam, with an aura
+	local HERO_X, HERO_FEET = 0.81, 0.85
 	local hero = Kit.make("Frame", { Name = "HeroStage", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, stage)
 	self.Beam = {}
 	for k = 0, 7 do
@@ -16590,14 +16590,14 @@ function MainMenu.Build(router, stage)
 	end)
 	self.HeroHit = hit
 	-- the name and title on a slanted plate
-	local plate = Kit.slant(hero, { Name = "NamePlate", BackgroundColor3 = C.Cyan, Position = UDim2.fromScale(0.39, 0.69), Size = UDim2.fromScale(0.135, 0.075) }, 0.35, 4)
+	local plate = Kit.slant(hero, { Name = "NamePlate", BackgroundColor3 = C.Cyan, Position = UDim2.fromScale(0.655, 0.7), Size = UDim2.fromScale(0.135, 0.075) }, 0.35, 4)
 	self.HeroName = Kit.text(plate, { Name = "FighterName", Text = "", TextColor3 = C.Ink, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.1), Size = UDim2.fromScale(0.9, 0.5) })
 	self.HeroTitle = Kit.text(plate, { Name = "FighterTitle", Text = "", TextColor3 = C.Ink, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.62), Size = UDim2.fromScale(0.9, 0.28) })
 	self.NamePlate = plate
 	self.HeroBox = hero
 
 	-- NEWS / DAILY MISSIONS: a slanted banner under the fighter; the next line slides in every 8 s
-	local news = Kit.make("Frame", { Name = "News", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.4, 0.875), Size = UDim2.fromScale(0.36, 0.06) }, stage)
+	local news = Kit.make("Frame", { Name = "News", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.6, 0.885), Size = UDim2.fromScale(0.38, 0.06) }, stage)
 	local newsPlate = Kit.slant(news, { Name = "Plate", BackgroundColor3 = C.Coal, BackgroundTransparency = 0.1, Position = UDim2.fromScale(0.03, 0.08), Size = UDim2.fromScale(0.94, 0.84) }, 0.35, 4)
 	local tag = Kit.slant(newsPlate, { Name = "Tag", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.24, 1) }, 0.35, 4)
 	self.NewsTag = Kit.text(tag, { Name = "Kind", Text = "NEWS", TextColor3 = C.Gold, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
@@ -17005,7 +17005,7 @@ function MainMenu.Build(router, stage)
 			return
 		end
 		self.CompactShown, self.LaidFor = compact, st
-		local L = { HeroX = HERO_X, HeroFeet = HERO_FEET, PlateX = 0.39, PlateY = 0.69 }
+		local L = { HeroX = HERO_X, HeroFeet = HERO_FEET, PlateX = 0.655, PlateY = 0.7 }
 		if compact then
 			L.LogoPos, L.LogoSize = UDim2.fromScale(0.045, 0.12), UDim2.fromScale(0.34, 0.2)
 			self.Tag.Position = UDim2.fromScale(0.05, 0.315)
@@ -24098,7 +24098,8 @@ check(ms.Showcase.Bout.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "
 local bout = Menu.Screens.Main.Bout
 check(ms.Showcase.Bout:FindFirstChild("Rival") ~= nil and bout.A ~= bout.B, "home screen bout: two different fighters")
 check(not ms.Showcase:FindFirstChild("Plate") and not ms.Showcase:FindFirstChild("Live") and not ms.Showcase:FindFirstChild("BoutTag") and ms.Showcase.BackgroundTransparency == 1, "menu bout: no card, no LIVE tag, no name plate")
-check(not ms.Showcase.Bout.Odds.Visible and ms.Showcase.Bout.Hp1.Visible and ms.Showcase.Bout.Hp2.Visible and ms.Showcase.Bout:FindFirstChild("HpPlate1") ~= nil, "menu bout: health bars on dark plates, no odds")
+check(not ms.Showcase.Bout.Odds.Visible and not ms.Showcase.Bout.Hp1.Visible and not ms.Showcase.Bout.Hp2.Visible and ms.Showcase.Bout:FindFirstChild("HpPlate1") == nil, "menu bout: just the fight, no health bars or odds")
+check(ms.HeroStage.HeroHit.Position.X.Scale > 0.75 and ms.Showcase.Position.X.Scale < 0.6, "main menu: your fighter stands on the right, the bout plays behind in the middle")
 do -- YOUR MAIN on the platform, the news banner, the profile card, MENU MOTION STILL
 	local hs = ms.HeroStage
 	check(hs:FindFirstChild("Hero") and hs:FindFirstChild("Beam7") and hs:FindFirstChild("Disc3") and hs.NamePlate.FighterName.Text == DuelConfig.Roster[Menu.Chosen].Name, "your main stands on a platform under a beam, named on a plate")
@@ -24188,7 +24189,7 @@ for _, vp in ipairs({ { 1920, 1080 }, { 1366, 768 }, { 1600, 764 }, { 844, 390 }
 end
 E.__VIEWPORT(1920, 1080)
 E.__STEP(0.05)
-check(not ms.Showcase.Bout.Hp1.Meter.Visible and not ms.Showcase.Bout.Hp2.Meter.Visible, "the menu bout hides the meter bar")
+check(not ms.Showcase.Bout.Hp1.Visible and not ms.Showcase.Bout.Hp2.Visible, "the menu bout shows no bars")
 -- training: pick a fighter first
 click(ms.Nav.Opt_Train)
 settle()

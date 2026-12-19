@@ -647,7 +647,8 @@ check(ms.Showcase.Bout.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "
 local bout = Menu.Screens.Main.Bout
 check(ms.Showcase.Bout:FindFirstChild("Rival") ~= nil and bout.A ~= bout.B, "home screen bout: two different fighters")
 check(not ms.Showcase:FindFirstChild("Plate") and not ms.Showcase:FindFirstChild("Live") and not ms.Showcase:FindFirstChild("BoutTag") and ms.Showcase.BackgroundTransparency == 1, "menu bout: no card, no LIVE tag, no name plate")
-check(not ms.Showcase.Bout.Odds.Visible and ms.Showcase.Bout.Hp1.Visible and ms.Showcase.Bout.Hp2.Visible and ms.Showcase.Bout:FindFirstChild("HpPlate1") ~= nil, "menu bout: health bars on dark plates, no odds")
+check(not ms.Showcase.Bout.Odds.Visible and not ms.Showcase.Bout.Hp1.Visible and not ms.Showcase.Bout.Hp2.Visible and ms.Showcase.Bout:FindFirstChild("HpPlate1") == nil, "menu bout: just the fight, no health bars or odds")
+check(ms.HeroStage.HeroHit.Position.X.Scale > 0.75 and ms.Showcase.Position.X.Scale < 0.6, "main menu: your fighter stands on the right, the bout plays behind in the middle")
 do -- YOUR MAIN on the platform, the news banner, the profile card, MENU MOTION STILL
 	local hs = ms.HeroStage
 	check(hs:FindFirstChild("Hero") and hs:FindFirstChild("Beam7") and hs:FindFirstChild("Disc3") and hs.NamePlate.FighterName.Text == DuelConfig.Roster[Menu.Chosen].Name, "your main stands on a platform under a beam, named on a plate")
@@ -737,7 +738,7 @@ for _, vp in ipairs({ { 1920, 1080 }, { 1366, 768 }, { 1600, 764 }, { 844, 390 }
 end
 E.__VIEWPORT(1920, 1080)
 E.__STEP(0.05)
-check(not ms.Showcase.Bout.Hp1.Meter.Visible and not ms.Showcase.Bout.Hp2.Meter.Visible, "the menu bout hides the meter bar")
+check(not ms.Showcase.Bout.Hp1.Visible and not ms.Showcase.Bout.Hp2.Visible, "the menu bout shows no bars")
 -- training: pick a fighter first
 click(ms.Nav.Opt_Train)
 settle()
