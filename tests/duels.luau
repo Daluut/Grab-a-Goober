@@ -923,6 +923,11 @@ do -- SIZING: the grid takes the left column at every screen shape, with the mas
 	check(tallOk and not bt.Visible, "4:3 screens get cinema bars above and below the 16:9 stage; 16:9 has none")
 end
 check(ss.Grid.Tile1.Accent.NameTag.Text == DuelConfig.Roster[1].Name, "each tile names its fighter")
+do -- the hovered tile lifts its stripe: the name must come up with it (it was hidden under the stripe)
+	local cur = sel.Cursor
+	local acc = ss.Grid["Tile" .. cur].Accent
+	check(acc.NameTag.ZIndex > acc.ZIndex, "the pointed-at fighter's name stays on top of its stripe")
+end
 check(ss.Random and ss.Mastery and ss.Mastery.Level.Text:find("LV", 1, true), "RANDOM tile and the highlighted fighter's mastery under the grid")
 check(ss.Info.FighterTitle.Position.Y.Scale + ss.Info.FighterTitle.Size.Y.Scale <= ss.Info.StyleKey.Position.Y.Scale + 1e-6, "fighter title sits above STYLE / DIFFICULTY")
 check(ss.Grid.Tile18:FindFirstChild("Lock") ~= nil and ss.Grid.Tile17:FindFirstChild("Face") ~= nil, "drawn fighters have faces, the empty slot a lock")
@@ -2044,6 +2049,30 @@ do
 		local face = FA.Sprite(holder, 2, { Size = E.UDim2.fromScale(0.14, 0.14) }, "face")
 		local fs = face.Label.ImageRectSize
 		check(fs.X % 4 == 0 and face.Label.AbsoluteSize.X == fs.X * 0.5, "a v2 face in a small tile draws at exactly half size (even, crisp)")
+		do -- ROSTER TILES: one framing for every fighter (head and a bit of the shoulders) at every screen size
+			local wasV = gui.Select.Visible
+			gui.Select.Visible = true
+			local same, worst = true, ""
+			for _, vpw in ipairs({ { 1920, 1080 }, { 1366, 768 }, { 1600, 624 }, { 844, 390 } }) do
+				E.__VIEWPORT(vpw[1], vpw[2])
+				E.__STEP(0.05)
+				for ti = 1, #DuelConfig.Roster do
+					local st = SpriteSet.For(ti)
+					if st.V == 2 then
+						local fx = ss.Grid["Tile" .. ti].Face
+						local win = math.min(math.abs(fx.ImageRectSize.X), fx.ImageRectSize.Y)
+						local want = st.Head.Size * FA.FaceFrame
+						if math.abs(win - want) > 2 or fx.ImageTransparency ~= 0 then
+							same, worst = false, vpw[1] .. " " .. DuelConfig.Roster[ti].Name .. " window " .. win .. " want " .. want
+						end
+					end
+				end
+			end
+			check(same, "roster tiles: every fighter framed the same, head and shoulders, at every screen size " .. worst)
+			E.__VIEWPORT(1920, 1080)
+			E.__STEP(0.05)
+			gui.Select.Visible = wasV
+		end
 		FA.Play(rec, "victory")
 		local _, vn = SpriteSet.Def(set, "victory")
 		check(rec.Anim == "victory" and vn == "victory", "menu art can play the victory pose")

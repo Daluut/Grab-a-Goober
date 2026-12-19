@@ -379,6 +379,8 @@ function CharacterSelect.Build(router, stage)
 			t.Tile.ZIndex = on and 3 or 1
 			if t.Accent then
 				t.Accent.ZIndex = on and 5 or 2
+				-- the name rides on the stripe: lifted with it, or the stripe covers the name of the fighter you point at
+				t.NameTag.ZIndex = on and 6 or 3
 			end
 			if t.Face then
 				t.Face.Label.ZIndex = on and 4 or 2

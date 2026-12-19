@@ -32,6 +32,8 @@ local function v2(n)
 	return set.V == 2 and set or nil
 end
 FighterArt.V2 = v2
+-- roster tiles show this many head-widths of art: the head and a bit of the shoulders
+FighterArt.FaceFrame = 1.45
 
 local function useShow(n)
 	if n and v2(n) then
@@ -98,20 +100,29 @@ local function applyV2(rec, set, now)
 		local c, cs = SpriteSet.Crop(set, rec.Kind)
 		local fillScale
 		if rec.Fill then
-			-- fill the box at a whole-number scale: the smallest scale whose window still fits inside the crop,
-			-- the window centred on the crop (top kept, so the head stays in frame). Same framing for everyone,
-			-- crisp pixels, no empty margin.
+			-- PORTRAIT TILES: the same framing for every fighter at every screen size: the head and a bit of
+			-- the shoulders (a window FaceFrame x the head wide, starting just above the hair), scaled to fill
+			-- the box exactly.
 			local par = rec.Label.Parent
 			local box = rec.Spec.Box or UDim2.fromScale(1, 1)
-			if par and par:IsA("GuiBase2d") and par.AbsoluteSize.X > 0 then
-				local bw = box.X.Scale * par.AbsoluteSize.X + box.X.Offset
-				local bh = box.Y.Scale * par.AbsoluteSize.Y + box.Y.Offset
-				local k = math.max(1, math.ceil(bw / cs.X - 1e-6), math.ceil(bh / cs.Y - 1e-6))
-				local w, h = math.max(1, math.floor(bw / k)), math.max(1, math.floor(bh / k))
-				c = c + Vector2.new(math.floor((cs.X - w) / 2), 0)
-				cs = Vector2.new(w, h)
-				fillScale = k
+			if not (par and par:IsA("GuiBase2d") and par.AbsoluteSize.X > 0) then
+				rec.Label.ImageTransparency = 1 -- size unknown yet: draw nothing rather than the wrong zoom
+				return
 			end
+			rec.Label.ImageTransparency = 0
+			local bw = box.X.Scale * par.AbsoluteSize.X + box.X.Offset
+			local bh = box.Y.Scale * par.AbsoluteSize.Y + box.Y.Offset
+			local head = set.Head or { X = set.FrameW / 2 - 22, Y = 4, Size = 44 }
+			local T = head.Size * FighterArt.FaceFrame
+			-- exact fit: a whole-number scale would round some fighters to a much wider window than others
+			local k = math.min(bw, bh) / T
+			local w = math.min(set.FrameW, math.max(1, math.floor(bw / k)))
+			local h = math.min(set.FrameH, math.max(1, math.floor(bh / k)))
+			local cx = head.X + head.Size / 2
+			local x = math.clamp(math.floor(cx - w / 2), 0, set.FrameW - w)
+			local y = math.clamp(head.Y - math.floor(head.Size * 0.06), 0, set.FrameH - h)
+			c, cs = Vector2.new(x, y), Vector2.new(w, h)
+			fillScale = k
 		end
 		local spec = rec.Spec
 		if fillScale then
