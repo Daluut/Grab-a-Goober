@@ -16819,7 +16819,13 @@ function MainMenu.Build(router, stage)
 		end
 		self.CompactShown, self.LaidFor = compact, st
 		local L = {}
-		if compact then
+		if compact and Kit.SafeInsets then
+			-- a phone with the menu in the safe area: Roblox's buttons are above the stage already, so the logo
+			-- goes back to the top and the menu rows get the room
+			L.LogoPos, L.LogoSize = UDim2.fromScale(0.045, 0.03), UDim2.fromScale(0.34, 0.2)
+			self.Tag.Position = UDim2.fromScale(0.05, 0.225)
+			nav.Position, nav.Size = UDim2.fromScale(0.045, 0.28), UDim2.fromScale(0.4, 0.66)
+		elseif compact then
 			L.LogoPos, L.LogoSize = UDim2.fromScale(0.045, 0.12), UDim2.fromScale(0.34, 0.2)
 			self.Tag.Position = UDim2.fromScale(0.05, 0.315)
 			nav.Position, nav.Size = UDim2.fromScale(0.045, 0.37), UDim2.fromScale(0.4, 0.6)
@@ -18081,6 +18087,19 @@ function Menu.Init(remote)
 	end
 	Menu.Chosen = player:GetAttribute("Fighter") or Menu.Chosen
 	gui = Kit.make("ScreenGui", { Name = "DuelMenu", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 10 }, pg)
+	-- PHONES AND TABLETS: landscape only (sideways either way, following the device), and the menu kept inside
+	-- the core UI safe area, clear of Roblox's top-bar buttons and the camera notch (ScreenInsets
+	-- CoreUISafeInsets, which IgnoreGuiInset = false sets). A desktop keeps the whole window.
+	pcall(function()
+		pg.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
+	end)
+	if UIS.TouchEnabled then
+		gui.IgnoreGuiInset = false
+		pcall(function()
+			gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+		end)
+		Kit.SafeInsets = true
+	end
 	EndingScreen.Build(pg)
 	FighterArt.Preload()
 
@@ -20168,6 +20187,7 @@ function PlayScreen.Build(router, stage)
 	end
 
 	function self:Step(now)
+		self:Layout()
 		if self.Enter then
 			self.Enter = false
 			self.T0 = settled() and now - 10 or now
@@ -20206,10 +20226,10 @@ function PlayScreen.Build(router, stage)
 	-- slanted plates refit to their height on screen
 	function self:Layout(force)
 		local st = stage.AbsoluteSize
-		if not force and st == self.LaidFor then
+		if not force and st == self.LaidFor and Kit.Compact() == self.CompactShown then
 			return
 		end
-		self.LaidFor = st
+		self.LaidFor, self.CompactShown = st, Kit.Compact()
 		Kit.slantFit(self.TitleTag, LEAN, 4)
 		Kit.slantFit(self.Banner, LEAN, 4)
 		Kit.slantFit(self.StartPlate, LEAN, 4)
@@ -20219,6 +20239,14 @@ function PlayScreen.Build(router, stage)
 		end
 		for _, t in ipairs(self.Tiles) do
 			Kit.slantFit(t.Last, LEAN, 3)
+		end
+		-- a phone: the tiles keep just their names, bigger (the panel on the left says what each mode is)
+		local compact = Kit.Compact()
+		for i, t in ipairs(self.Tiles) do
+			local big = modes[i].Row == 1
+			t.Desc.Visible = not compact
+			t.Label.Position = UDim2.fromScale(0.07, compact and 0.66 or 0.63)
+			t.Label.Size = UDim2.fromScale(0.86, compact and 0.24 or (big and 0.17 or 0.15))
 		end
 		self.Aura:SetPixel(math.max(2, math.floor(st.Y / 270)))
 		self.Hints.Visible = not Kit.TouchOnly()
@@ -24121,6 +24149,7 @@ local gui = p1.PlayerGui:FindFirstChild("DuelMenu")
 local hud = p1.PlayerGui:FindFirstChild("DuelHud")
 check(gui ~= nil and hud ~= nil, "menu and hud guis built")
 check(hud.IgnoreGuiInset == false, "in-game HUD stays below Roblox's top bar")
+check(p1.PlayerGui.ScreenOrientation == E.Enum.ScreenOrientation.LandscapeSensor, "phones and tablets: the game asks for landscape (either way round)")
 do -- the 8-bit wipe into the menu on boot (it replaced the opening cutscene): blocks break away, then it is gone
 	local Boot = env.require(cfolder.BootTransition)
 	check(cfolder:FindFirstChild("IntroScene") == nil and DuelConfig.Intro == nil, "boot: no opening cutscene any more")
@@ -24768,6 +24797,12 @@ do
 		ps:OnKey(E.Enum.KeyCode.Right)
 		ps:SetCursor(3)
 		check(box:FindFirstChild("Hint") and box.Hint.Cap1.K.Text == "ARROWS" and box.Btn_BACK.KeyCap.K.Text == "ESC", "PLAY: keycap hints and a BACK button")
+		E.__VIEWPORT(844, 390)
+		E.__STEP(0.1)
+		check(not pb.Btn_ARCADE.Desc.Visible and pb.Btn_ARCADE.Label.Visible, "PLAY on a phone: the tiles keep just their names")
+		E.__VIEWPORT(1920, 1080)
+		E.__STEP(0.1)
+		check(pb.Btn_ARCADE.Desc.Visible, "PLAY on a big screen: the tiles say what they are")
 	end
 	click(pb.Btn_VSCPU)
 	settle()

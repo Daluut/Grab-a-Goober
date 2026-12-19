@@ -500,6 +500,19 @@ function Menu.Init(remote)
 	end
 	Menu.Chosen = player:GetAttribute("Fighter") or Menu.Chosen
 	gui = Kit.make("ScreenGui", { Name = "DuelMenu", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 10 }, pg)
+	-- PHONES AND TABLETS: landscape only (sideways either way, following the device), and the menu kept inside
+	-- the core UI safe area, clear of Roblox's top-bar buttons and the camera notch (ScreenInsets
+	-- CoreUISafeInsets, which IgnoreGuiInset = false sets). A desktop keeps the whole window.
+	pcall(function()
+		pg.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
+	end)
+	if UIS.TouchEnabled then
+		gui.IgnoreGuiInset = false
+		pcall(function()
+			gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+		end)
+		Kit.SafeInsets = true
+	end
 	EndingScreen.Build(pg)
 	FighterArt.Preload()
 

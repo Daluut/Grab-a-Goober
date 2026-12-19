@@ -194,6 +194,8 @@ scene("tablet", function()
 	E.__STEP(0.1)
 end)
 scene("phone", function()
+	local KitP = env.require(cfolder.UIKit)
+	KitP.SafeInsets = true -- (a real phone: the menu sits inside the safe area, below Roblox's buttons)
 	E.__VIEWPORT(844, 390)
 	E.__STEP(0.1)
 	for _, name in ipairs({ "Main", "Play", "Select", "Shop" }) do
@@ -215,6 +217,7 @@ scene("phone", function()
 		Net.OnServerEvent:Fire(p, "Leave")
 	end
 	E.__STEP(1)
+	KitP.SafeInsets = nil
 	E.__VIEWPORT(1600, 900)
 	E.__STEP(0.1)
 end)

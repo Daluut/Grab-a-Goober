@@ -484,7 +484,13 @@ function MainMenu.Build(router, stage)
 		end
 		self.CompactShown, self.LaidFor = compact, st
 		local L = {}
-		if compact then
+		if compact and Kit.SafeInsets then
+			-- a phone with the menu in the safe area: Roblox's buttons are above the stage already, so the logo
+			-- goes back to the top and the menu rows get the room
+			L.LogoPos, L.LogoSize = UDim2.fromScale(0.045, 0.03), UDim2.fromScale(0.34, 0.2)
+			self.Tag.Position = UDim2.fromScale(0.05, 0.225)
+			nav.Position, nav.Size = UDim2.fromScale(0.045, 0.28), UDim2.fromScale(0.4, 0.66)
+		elseif compact then
 			L.LogoPos, L.LogoSize = UDim2.fromScale(0.045, 0.12), UDim2.fromScale(0.34, 0.2)
 			self.Tag.Position = UDim2.fromScale(0.05, 0.315)
 			nav.Position, nav.Size = UDim2.fromScale(0.045, 0.37), UDim2.fromScale(0.4, 0.6)

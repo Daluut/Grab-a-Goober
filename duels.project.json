@@ -28,6 +28,11 @@
       "$properties": {
         "StreamingEnabled": false
       }
+    },
+    "StarterGui": {
+      "$properties": {
+        "ScreenOrientation": "LandscapeSensor"
+      }
     }
   }
 }

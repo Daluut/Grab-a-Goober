@@ -398,6 +398,7 @@ function PlayScreen.Build(router, stage)
 	end
 
 	function self:Step(now)
+		self:Layout()
 		if self.Enter then
 			self.Enter = false
 			self.T0 = settled() and now - 10 or now
@@ -436,10 +437,10 @@ function PlayScreen.Build(router, stage)
 	-- slanted plates refit to their height on screen
 	function self:Layout(force)
 		local st = stage.AbsoluteSize
-		if not force and st == self.LaidFor then
+		if not force and st == self.LaidFor and Kit.Compact() == self.CompactShown then
 			return
 		end
-		self.LaidFor = st
+		self.LaidFor, self.CompactShown = st, Kit.Compact()
 		Kit.slantFit(self.TitleTag, LEAN, 4)
 		Kit.slantFit(self.Banner, LEAN, 4)
 		Kit.slantFit(self.StartPlate, LEAN, 4)
@@ -449,6 +450,14 @@ function PlayScreen.Build(router, stage)
 		end
 		for _, t in ipairs(self.Tiles) do
 			Kit.slantFit(t.Last, LEAN, 3)
+		end
+		-- a phone: the tiles keep just their names, bigger (the panel on the left says what each mode is)
+		local compact = Kit.Compact()
+		for i, t in ipairs(self.Tiles) do
+			local big = modes[i].Row == 1
+			t.Desc.Visible = not compact
+			t.Label.Position = UDim2.fromScale(0.07, compact and 0.66 or 0.63)
+			t.Label.Size = UDim2.fromScale(0.86, compact and 0.24 or (big and 0.17 or 0.15))
 		end
 		self.Aura:SetPixel(math.max(2, math.floor(st.Y / 270)))
 		self.Hints.Visible = not Kit.TouchOnly()
