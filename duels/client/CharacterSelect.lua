@@ -55,7 +55,8 @@ function CharacterSelect.Build(router, stage)
 	self.Mode = Kit.text(head, { Name = "Mode", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.55, 0.36), Size = UDim2.fromScale(0.42, 0.28) })
 
 	-- CENTRE: showcase
-	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.37, 0.11), Size = UDim2.fromScale(0.31, 0.78) }, stage)
+	-- (not clipped: a weapon may reach past the edges; the grid and info panel, made later, stay on top of it)
+	local show = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, ClipsDescendants = false, Position = UDim2.fromScale(0.37, 0.11), Size = UDim2.fromScale(0.31, 0.78) }, stage)
 	-- the stage: a spotlight in the fighter's colour fading to ink, their name huge behind them, speed lines
 	local back = Kit.make("Frame", { Name = "Backdrop", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, show)
 	-- a stepped pixel spotlight: wider and brighter towards the floor, soft at the sides
@@ -67,7 +68,7 @@ function CharacterSelect.Build(router, stage)
 		Kit.make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0.2), NumberSequenceKeypoint.new(0.75, 0.2), NumberSequenceKeypoint.new(1, 1) }) }, strip)
 		table.insert(self.Beam, strip)
 	end
-	self.BigName = Kit.text(show, { Name = "BigName", Text = "", TextColor3 = C.Red, TextTransparency = 0.82, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromScale(1.5, 0.24), Rotation = -8, ZIndex = 1 })
+	self.BigName = Kit.text(show, { Name = "BigName", Text = "", TextColor3 = C.Red, TextTransparency = 0.82, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromScale(1, 0.24), Rotation = -8, ZIndex = 1 })
 	self.Lines = {}
 	for i = 1, 7 do -- speed lines that drift upward, in pixel steps
 		local ln = Kit.make("Frame", { Name = "Line" .. i, BackgroundColor3 = C.Paper, BackgroundTransparency = 0.82, BorderSizePixel = 0, Size = UDim2.fromScale(0.012, 0.18 + (i % 3) * 0.06), ZIndex = 1 }, show)
@@ -86,9 +87,9 @@ function CharacterSelect.Build(router, stage)
 		Kit.make("Frame", { Name = "Shadow" .. r, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.905 + r * 0.01), Size = UDim2.fromScale(w, 0.012), ZIndex = 2 }, show)
 	end
 	self.Corners = {}
-	-- the fighter stands in the spotlight with room above the head: the whole frame (weapons too) fits the
-	-- showcase's width (a little of the frame's empty margin may spill), about two thirds of its height at most
-	self.Fighter = FighterArt.Sprite(show, 1, { Name = "Fighter", Position = UDim2.fromScale(0.5, 0.92), Size = UDim2.fromScale(1.1, 0.72), ZIndex = 3 }, nil, false)
+	-- the fighter stands in the spotlight with room above the head (at most 70% of the showcase's height);
+	-- the frame may be wider than the showcase (its empty margins and long weapons reach past the edges)
+	self.Fighter = FighterArt.Sprite(show, 1, { Name = "Fighter", Position = UDim2.fromScale(0.5, 0.92), Size = UDim2.fromScale(1.6, 0.7), ZIndex = 3 }, nil, false)
 	self.Fighter.NoSettle = true -- the winning pose plays once, holds, then the fighter idles (no rocking loop)
 	self.LockBig = Kit.icon(show, "Lock", C.Dim, { Name = "LockBig", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.36, 0.36), Visible = false, ZIndex = 3 })
 	self.Ready = Kit.text(show, { Name = "Ready", Text = "READY!", TextColor3 = C.Gold, Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.12), Size = UDim2.fromScale(0.9, 0.1), ZIndex = 7 })
@@ -591,6 +592,13 @@ function CharacterSelect.Build(router, stage)
 		local left = 0.03 + colW + 0.02
 		self.ShowBox.Position = UDim2.fromScale(left, 0.09)
 		self.ShowBox.Size = UDim2.fromScale(L.InfoX - 0.015 - left, 0.86)
+		-- the slanted colour band sits behind the fighter (it leans 14 degrees: its centre is set a little
+		-- right so it crosses the fighter's body, low in the showcase)
+		local sw = L.InfoX - 0.015 - left
+		local cx = left + sw / 2 + 0.03
+		self.Band.Position = UDim2.fromScale(cx, 0.5)
+		self.Band.Size = UDim2.fromScale(sw * 1.05, 1.6)
+		self.BandEdge.Position = UDim2.fromScale(cx + sw * 0.525 + 0.012, 0.5)
 		-- key hints: only with a keyboard, kept left of the buttons in the middle
 		self.HintText.Visible = not Kit.TouchOnly()
 		self.HintText.Position = UDim2.fromScale(0.035, 0.935)
