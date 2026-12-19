@@ -62,7 +62,7 @@ end
 function SettingsScreen.Snapshot()
 	local b = Input.Binds()
 	return { Keys = b.Keys, KeysVersion = CTRL.KeysVersion, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music, Ui = UISound.Volumes.Ui, Voice = UISound.Volumes.Voice, ReduceMotion = Kit.ReduceMotion,
-		ReduceFlash = Kit.ReduceFlash, BlockToggle = Input.BlockToggle, LargeText = Kit.LargeText, SafeColors = Kit.SafeColors, LiteFx = Kit.LiteFx,
+		ReduceFlash = Kit.ReduceFlash, BlockToggle = Input.BlockToggle, LargeText = Kit.LargeText, SafeColors = Kit.SafeColors, LiteFx = Kit.LiteFx, StillMenus = Kit.StillMenus,
 		Favs = SettingsScreen.FavList() }
 end
 
@@ -107,6 +107,9 @@ local ACCESS = {
 			require(script.Parent:WaitForChild("ArenaView")).Build()
 		end
 	end },
+	-- MENU MOTION: STILL turns the menus' movement off (camera drift, parallax, auras, petals in the
+	-- menus, sliding and bouncing); every screen is shown settled
+	{ "StillMenus", "MENU MOTION", "FULL", "STILL", function() return Kit.StillMenus end, function(v) Kit.StillMenus = v end },
 }
 SettingsScreen.Access = ACCESS
 
@@ -195,14 +198,14 @@ function SettingsScreen.Build(router, stage, remote)
 	end
 	local meters = {}
 	for i, v in ipairs(VOLUMES) do
-		stripe(audio, i, 0.02 + (i - 1) * 0.125)
+		stripe(audio, i, 0.02 + (i - 1) * 0.108)
 		local m = {}
 		for k = 1, #LEVELS - 1 do
-			m[k] = Kit.make("Frame", { Name = "Level" .. k, BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.43 + (k - 1) * 0.055, 0.06 + (i - 1) * 0.125 - k * 0.008), Size = UDim2.fromScale(0.04, 0.035 + k * 0.016) }, audio)
+			m[k] = Kit.make("Frame", { Name = "Level" .. k, BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.43 + (k - 1) * 0.055, 0.06 + (i - 1) * 0.108 - k * 0.008), Size = UDim2.fromScale(0.04, 0.035 + k * 0.016) }, audio)
 		end
 		meters[v[1]] = m
-		Kit.text(audio, { Name = v[1] .. "Key", Text = v[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + (i - 1) * 0.125), Size = UDim2.fromScale(0.4, 0.05) })
-		local b = button(audio, "Btn_" .. v[1], "", { Position = UDim2.fromScale(0.66, 0.02 + (i - 1) * 0.125), Size = UDim2.fromScale(0.32, 0.085) })
+		Kit.text(audio, { Name = v[1] .. "Key", Text = v[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + (i - 1) * 0.108), Size = UDim2.fromScale(0.4, 0.05) })
+		local b = button(audio, "Btn_" .. v[1], "", { Position = UDim2.fromScale(0.66, 0.02 + (i - 1) * 0.108), Size = UDim2.fromScale(0.32, 0.085) })
 		b.Activated:Connect(function()
 			local nxt = LEVELS[nearest(volumeOf(v[1])) % #LEVELS + 1][2]
 			setVolume(v[1], nxt)
@@ -253,9 +256,9 @@ function SettingsScreen.Build(router, stage, remote)
 	local access = Kit.make("Frame", { Name = "Access", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.235), Size = UDim2.fromScale(0.9, 0.64) }, box)
 	local accessButtons = {}
 	for i, a in ipairs(ACCESS) do
-		stripe(access, i, 0.02 + (i - 1) * 0.125)
-		Kit.text(access, { Name = a[1] .. "Key", Text = a[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + (i - 1) * 0.125), Size = UDim2.fromScale(0.5, 0.05) })
-		local b = button(access, "Btn_" .. a[1], "", { Position = UDim2.fromScale(0.66, 0.02 + (i - 1) * 0.125), Size = UDim2.fromScale(0.32, 0.085) })
+		stripe(access, i, 0.02 + (i - 1) * 0.108)
+		Kit.text(access, { Name = a[1] .. "Key", Text = a[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + (i - 1) * 0.108), Size = UDim2.fromScale(0.5, 0.05) })
+		local b = button(access, "Btn_" .. a[1], "", { Position = UDim2.fromScale(0.66, 0.02 + (i - 1) * 0.108), Size = UDim2.fromScale(0.32, 0.085) })
 		b.Activated:Connect(function()
 			a[6](not a[5]())
 			UISound.Play("Select")
@@ -264,15 +267,15 @@ function SettingsScreen.Build(router, stage, remote)
 		end)
 		accessButtons[a[1]] = b
 	end
-	stripe(access, #ACCESS + 1, 0.02 + #ACCESS * 0.125)
-	Kit.text(access, { Name = "OneHandedKey", Text = "ONE-HANDED KEYS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + #ACCESS * 0.125), Size = UDim2.fromScale(0.5, 0.05) })
-	button(access, "Btn_OneHanded", "USE", { Position = UDim2.fromScale(0.66, 0.02 + #ACCESS * 0.125), Size = UDim2.fromScale(0.32, 0.085) }, C.Plum).Activated:Connect(function()
+	stripe(access, #ACCESS + 1, 0.02 + #ACCESS * 0.108)
+	Kit.text(access, { Name = "OneHandedKey", Text = "ONE-HANDED KEYS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + #ACCESS * 0.108), Size = UDim2.fromScale(0.5, 0.05) })
+	button(access, "Btn_OneHanded", "USE", { Position = UDim2.fromScale(0.66, 0.02 + #ACCESS * 0.108), Size = UDim2.fromScale(0.32, 0.085) }, C.Plum).Activated:Connect(function()
 		Input.LoadBinds({ Keys = CTRL.OneHanded, Pad = Input.Binds().Pad })
 		UISound.Play("Confirm")
 		refresh()
 		save()
 	end)
-	Kit.text(access, { Name = "OneHandedNote", Text = "MOVE A D   JUMP W   LIGHT F   HEAVY R   BLOCK LSHIFT   DASH SPACE   SKILLS 1 2   ULT 3. RESET DEFAULTS IN CONTROLS PUTS THE STANDARD KEYS BACK.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.14 + #ACCESS * 0.125), Size = UDim2.fromScale(0.97, 0.12) })
+	Kit.text(access, { Name = "OneHandedNote", Text = "MOVE A D   JUMP W   LIGHT F   HEAVY R   BLOCK LSHIFT   DASH SPACE   SKILLS 1 2   ULT 3. RESET DEFAULTS IN CONTROLS PUTS THE STANDARD KEYS BACK.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.14 + #ACCESS * 0.108), Size = UDim2.fromScale(0.97, 0.12) })
 	-- CONTROLS
 	local controls = Kit.make("Frame", { Name = "Controls", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.225), Size = UDim2.fromScale(0.9, 0.62) }, box)
 	Kit.text(controls, { Name = "HeadAction", Text = "ACTION", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.3, 0.035) })

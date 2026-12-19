@@ -9908,7 +9908,7 @@ local net
 local pending, lastWrite, cache, loaded = {}, {}, {}, {}
 
 -- only what we understand survives: { Keys = {action = keyName}, Pad = {...}, Sfx = n, Music = n, Ui = n, Voice = n,
--- ReduceMotion, ReduceFlash, BlockToggle, LargeText, SafeColors, LiteFx = bool }  (Ui and Voice are newer: a record without them keeps using its Sfx level for them)
+-- ReduceMotion, ReduceFlash, BlockToggle, LargeText, SafeColors, LiteFx, StillMenus = bool }  (Ui and Voice are newer: a record without them keeps using its Sfx level for them)
 function Settings.Clean(t)
 	if type(t) ~= "table" then
 		return nil
@@ -9943,7 +9943,7 @@ function Settings.Clean(t)
 			out[v] = math.clamp(t[v], 0, 1)
 		end
 	end
-	for _, k in ipairs({ "ReduceMotion", "ReduceFlash", "BlockToggle", "LargeText", "SafeColors", "LiteFx" }) do
+	for _, k in ipairs({ "ReduceMotion", "ReduceFlash", "BlockToggle", "LargeText", "SafeColors", "LiteFx", "StillMenus" }) do
 		if type(t[k]) == "boolean" then
 			out[k] = t[k]
 		end
@@ -11010,6 +11010,9 @@ function ArenaView.Build(mapId, rules)
 	local t = 0
 	local cw, fw = art.Cloud[3], art.Fog[3]
 	conn = RunService.RenderStepped:Connect(function(dt)
+		if Kit.StillMenus and Kit.InMenu then -- MENU MOTION: STILL holds the stage still behind the menus
+			return
+		end
 		dt = math.min(dt, 0.1)
 		t += dt
 		local cOff = math.floor(t * 3) % cw -- clouds 3 px/s, fog 6 px/s: whole pixels only
@@ -17565,6 +17568,9 @@ function Menu.CameraOffset(now)
 	if Menu.Current == "Game" or Menu.Current == nil then
 		return Vector3.zero
 	end
+	if Kit.StillMenus then -- MENU MOTION: STILL
+		return Vector3.zero
+	end
 	return Vector3.new(math.sin(now * 0.12) * 2.4, 0, 0)
 end
 
@@ -17681,6 +17687,7 @@ function Menu.Init(remote)
 	end)
 	RunService.RenderStepped:Connect(function()
 		local now = os.clock()
+		Kit.InMenu = Menu.Current ~= "Game" and Menu.Current ~= nil
 		Kit.step(now)
 		FighterArt.Step(now)
 		if Menu.Current == "Game" then
@@ -19762,7 +19769,7 @@ end
 function SettingsScreen.Snapshot()
 	local b = Input.Binds()
 	return { Keys = b.Keys, KeysVersion = CTRL.KeysVersion, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music, Ui = UISound.Volumes.Ui, Voice = UISound.Volumes.Voice, ReduceMotion = Kit.ReduceMotion,
-		ReduceFlash = Kit.ReduceFlash, BlockToggle = Input.BlockToggle, LargeText = Kit.LargeText, SafeColors = Kit.SafeColors, LiteFx = Kit.LiteFx,
+		ReduceFlash = Kit.ReduceFlash, BlockToggle = Input.BlockToggle, LargeText = Kit.LargeText, SafeColors = Kit.SafeColors, LiteFx = Kit.LiteFx, StillMenus = Kit.StillMenus,
 		Favs = SettingsScreen.FavList() }
 end
 
@@ -19807,6 +19814,9 @@ local ACCESS = {
 			require(script.Parent:WaitForChild("ArenaView")).Build()
 		end
 	end },
+	-- MENU MOTION: STILL turns the menus' movement off (camera drift, parallax, auras, petals in the
+	-- menus, sliding and bouncing); every screen is shown settled
+	{ "StillMenus", "MENU MOTION", "FULL", "STILL", function() return Kit.StillMenus end, function(v) Kit.StillMenus = v end },
 }
 SettingsScreen.Access = ACCESS
 
@@ -19895,14 +19905,14 @@ function SettingsScreen.Build(router, stage, remote)
 	end
 	local meters = {}
 	for i, v in ipairs(VOLUMES) do
-		stripe(audio, i, 0.02 + (i - 1) * 0.125)
+		stripe(audio, i, 0.02 + (i - 1) * 0.108)
 		local m = {}
 		for k = 1, #LEVELS - 1 do
-			m[k] = Kit.make("Frame", { Name = "Level" .. k, BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.43 + (k - 1) * 0.055, 0.06 + (i - 1) * 0.125 - k * 0.008), Size = UDim2.fromScale(0.04, 0.035 + k * 0.016) }, audio)
+			m[k] = Kit.make("Frame", { Name = "Level" .. k, BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.43 + (k - 1) * 0.055, 0.06 + (i - 1) * 0.108 - k * 0.008), Size = UDim2.fromScale(0.04, 0.035 + k * 0.016) }, audio)
 		end
 		meters[v[1]] = m
-		Kit.text(audio, { Name = v[1] .. "Key", Text = v[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + (i - 1) * 0.125), Size = UDim2.fromScale(0.4, 0.05) })
-		local b = button(audio, "Btn_" .. v[1], "", { Position = UDim2.fromScale(0.66, 0.02 + (i - 1) * 0.125), Size = UDim2.fromScale(0.32, 0.085) })
+		Kit.text(audio, { Name = v[1] .. "Key", Text = v[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + (i - 1) * 0.108), Size = UDim2.fromScale(0.4, 0.05) })
+		local b = button(audio, "Btn_" .. v[1], "", { Position = UDim2.fromScale(0.66, 0.02 + (i - 1) * 0.108), Size = UDim2.fromScale(0.32, 0.085) })
 		b.Activated:Connect(function()
 			local nxt = LEVELS[nearest(volumeOf(v[1])) % #LEVELS + 1][2]
 			setVolume(v[1], nxt)
@@ -19953,9 +19963,9 @@ function SettingsScreen.Build(router, stage, remote)
 	local access = Kit.make("Frame", { Name = "Access", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.235), Size = UDim2.fromScale(0.9, 0.64) }, box)
 	local accessButtons = {}
 	for i, a in ipairs(ACCESS) do
-		stripe(access, i, 0.02 + (i - 1) * 0.125)
-		Kit.text(access, { Name = a[1] .. "Key", Text = a[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + (i - 1) * 0.125), Size = UDim2.fromScale(0.5, 0.05) })
-		local b = button(access, "Btn_" .. a[1], "", { Position = UDim2.fromScale(0.66, 0.02 + (i - 1) * 0.125), Size = UDim2.fromScale(0.32, 0.085) })
+		stripe(access, i, 0.02 + (i - 1) * 0.108)
+		Kit.text(access, { Name = a[1] .. "Key", Text = a[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + (i - 1) * 0.108), Size = UDim2.fromScale(0.5, 0.05) })
+		local b = button(access, "Btn_" .. a[1], "", { Position = UDim2.fromScale(0.66, 0.02 + (i - 1) * 0.108), Size = UDim2.fromScale(0.32, 0.085) })
 		b.Activated:Connect(function()
 			a[6](not a[5]())
 			UISound.Play("Select")
@@ -19964,15 +19974,15 @@ function SettingsScreen.Build(router, stage, remote)
 		end)
 		accessButtons[a[1]] = b
 	end
-	stripe(access, #ACCESS + 1, 0.02 + #ACCESS * 0.125)
-	Kit.text(access, { Name = "OneHandedKey", Text = "ONE-HANDED KEYS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + #ACCESS * 0.125), Size = UDim2.fromScale(0.5, 0.05) })
-	button(access, "Btn_OneHanded", "USE", { Position = UDim2.fromScale(0.66, 0.02 + #ACCESS * 0.125), Size = UDim2.fromScale(0.32, 0.085) }, C.Plum).Activated:Connect(function()
+	stripe(access, #ACCESS + 1, 0.02 + #ACCESS * 0.108)
+	Kit.text(access, { Name = "OneHandedKey", Text = "ONE-HANDED KEYS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + #ACCESS * 0.108), Size = UDim2.fromScale(0.5, 0.05) })
+	button(access, "Btn_OneHanded", "USE", { Position = UDim2.fromScale(0.66, 0.02 + #ACCESS * 0.108), Size = UDim2.fromScale(0.32, 0.085) }, C.Plum).Activated:Connect(function()
 		Input.LoadBinds({ Keys = CTRL.OneHanded, Pad = Input.Binds().Pad })
 		UISound.Play("Confirm")
 		refresh()
 		save()
 	end)
-	Kit.text(access, { Name = "OneHandedNote", Text = "MOVE A D   JUMP W   LIGHT F   HEAVY R   BLOCK LSHIFT   DASH SPACE   SKILLS 1 2   ULT 3. RESET DEFAULTS IN CONTROLS PUTS THE STANDARD KEYS BACK.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.14 + #ACCESS * 0.125), Size = UDim2.fromScale(0.97, 0.12) })
+	Kit.text(access, { Name = "OneHandedNote", Text = "MOVE A D   JUMP W   LIGHT F   HEAVY R   BLOCK LSHIFT   DASH SPACE   SKILLS 1 2   ULT 3. RESET DEFAULTS IN CONTROLS PUTS THE STANDARD KEYS BACK.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.14 + #ACCESS * 0.108), Size = UDim2.fromScale(0.97, 0.12) })
 	-- CONTROLS
 	local controls = Kit.make("Frame", { Name = "Controls", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.225), Size = UDim2.fromScale(0.9, 0.62) }, box)
 	Kit.text(controls, { Name = "HeadAction", Text = "ACTION", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.3, 0.035) })
@@ -21956,6 +21966,7 @@ end
 Kit.ReduceMotion = false
 -- Settings > ACCESS: softer full-screen flashes, larger text, colour-safe player colours
 Kit.ReduceFlash = false
+Kit.StillMenus = false -- SETTINGS > ACCESS > MENU MOTION STILL: menus without movement (reduced motion)
 Kit.LiteFx = false -- SETTINGS > ACCESS > EFFECTS LITE: fewer stage particles, fewer effects at once (older phones)
 Kit.LargeText = false
 Kit.SafeColors = false
@@ -24710,6 +24721,7 @@ do
 	local KitC = env.require(cfolder.UIKit)
 	local SettingsM = env.require(sfolder.Settings)
 	check(SettingsM.Clean({ ReduceMotion = true }).ReduceMotion == true and SettingsM.Clean({ ReduceMotion = "yes" }).ReduceMotion == nil, "the setting is saved only as a true / false")
+	check(SettingsM.Clean({ StillMenus = true }).StillMenus == true, "MENU MOTION is saved as a true / false")
 	do
 		local f = SettingsM.Clean({ Favs = { 4, 4, 999, "x", 2.5, 3 } }).Favs
 		check(f and #f == 2 and f[1] == 4 and f[2] == 3, "favourites: real roster numbers only, each once")
@@ -25678,6 +25690,16 @@ do
 		check(env.require(cfolder.SettingsScreen).Snapshot().LiteFx == true, "the effects choice is saved with the settings")
 		click(box.Access.Btn_LiteFx)
 		check(not KitC.LiteFx and not AVl.Lite, "EFFECTS: back to FULL")
+	end
+	-- MENU MOTION: STILL stops the menu camera pan and the moving menu art; saved with the settings
+	do
+		local MenuS = env.require(cfolder.Menu)
+		click(box.Access.Btn_StillMenus)
+		check(KitC.StillMenus and box.Access.Btn_StillMenus.Label.Text == "STILL", "MENU MOTION: STILL")
+		check(MenuS.CameraOffset(10) == E.Vector3.zero, "still menus: no camera pan")
+		check(env.require(cfolder.SettingsScreen).Snapshot().StillMenus == true, "the menu motion choice is saved")
+		click(box.Access.Btn_StillMenus)
+		check(not KitC.StillMenus and box.Access.Btn_StillMenus.Label.Text == "FULL", "MENU MOTION: back to FULL")
 	end
 	click(box.Access.Btn_OneHanded)
 	check(InputC.Key("Jump") == "W" and InputC.Key("Light") == "F" and InputC.Key("Block") == "LeftShift" and InputC.Key("Ultimate") == "Three", "ONE-HANDED KEYS: everything under the left hand")

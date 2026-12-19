@@ -2107,6 +2107,7 @@ do
 	local KitC = env.require(cfolder.UIKit)
 	local SettingsM = env.require(sfolder.Settings)
 	check(SettingsM.Clean({ ReduceMotion = true }).ReduceMotion == true and SettingsM.Clean({ ReduceMotion = "yes" }).ReduceMotion == nil, "the setting is saved only as a true / false")
+	check(SettingsM.Clean({ StillMenus = true }).StillMenus == true, "MENU MOTION is saved as a true / false")
 	do
 		local f = SettingsM.Clean({ Favs = { 4, 4, 999, "x", 2.5, 3 } }).Favs
 		check(f and #f == 2 and f[1] == 4 and f[2] == 3, "favourites: real roster numbers only, each once")
@@ -3075,6 +3076,16 @@ do
 		check(env.require(cfolder.SettingsScreen).Snapshot().LiteFx == true, "the effects choice is saved with the settings")
 		click(box.Access.Btn_LiteFx)
 		check(not KitC.LiteFx and not AVl.Lite, "EFFECTS: back to FULL")
+	end
+	-- MENU MOTION: STILL stops the menu camera pan and the moving menu art; saved with the settings
+	do
+		local MenuS = env.require(cfolder.Menu)
+		click(box.Access.Btn_StillMenus)
+		check(KitC.StillMenus and box.Access.Btn_StillMenus.Label.Text == "STILL", "MENU MOTION: STILL")
+		check(MenuS.CameraOffset(10) == E.Vector3.zero, "still menus: no camera pan")
+		check(env.require(cfolder.SettingsScreen).Snapshot().StillMenus == true, "the menu motion choice is saved")
+		click(box.Access.Btn_StillMenus)
+		check(not KitC.StillMenus and box.Access.Btn_StillMenus.Label.Text == "FULL", "MENU MOTION: back to FULL")
 	end
 	click(box.Access.Btn_OneHanded)
 	check(InputC.Key("Jump") == "W" and InputC.Key("Light") == "F" and InputC.Key("Block") == "LeftShift" and InputC.Key("Ultimate") == "Three", "ONE-HANDED KEYS: everything under the left hand")

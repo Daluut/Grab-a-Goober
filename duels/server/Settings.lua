@@ -19,7 +19,7 @@ local net
 local pending, lastWrite, cache, loaded = {}, {}, {}, {}
 
 -- only what we understand survives: { Keys = {action = keyName}, Pad = {...}, Sfx = n, Music = n, Ui = n, Voice = n,
--- ReduceMotion, ReduceFlash, BlockToggle, LargeText, SafeColors, LiteFx = bool }  (Ui and Voice are newer: a record without them keeps using its Sfx level for them)
+-- ReduceMotion, ReduceFlash, BlockToggle, LargeText, SafeColors, LiteFx, StillMenus = bool }  (Ui and Voice are newer: a record without them keeps using its Sfx level for them)
 function Settings.Clean(t)
 	if type(t) ~= "table" then
 		return nil
@@ -54,7 +54,7 @@ function Settings.Clean(t)
 			out[v] = math.clamp(t[v], 0, 1)
 		end
 	end
-	for _, k in ipairs({ "ReduceMotion", "ReduceFlash", "BlockToggle", "LargeText", "SafeColors", "LiteFx" }) do
+	for _, k in ipairs({ "ReduceMotion", "ReduceFlash", "BlockToggle", "LargeText", "SafeColors", "LiteFx", "StillMenus" }) do
 		if type(t[k]) == "boolean" then
 			out[k] = t[k]
 		end

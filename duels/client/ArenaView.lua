@@ -601,6 +601,9 @@ function ArenaView.Build(mapId, rules)
 	local t = 0
 	local cw, fw = art.Cloud[3], art.Fog[3]
 	conn = RunService.RenderStepped:Connect(function(dt)
+		if Kit.StillMenus and Kit.InMenu then -- MENU MOTION: STILL holds the stage still behind the menus
+			return
+		end
 		dt = math.min(dt, 0.1)
 		t += dt
 		local cOff = math.floor(t * 3) % cw -- clouds 3 px/s, fog 6 px/s: whole pixels only

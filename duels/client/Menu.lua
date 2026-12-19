@@ -577,6 +577,9 @@ function Menu.CameraOffset(now)
 	if Menu.Current == "Game" or Menu.Current == nil then
 		return Vector3.zero
 	end
+	if Kit.StillMenus then -- MENU MOTION: STILL
+		return Vector3.zero
+	end
 	return Vector3.new(math.sin(now * 0.12) * 2.4, 0, 0)
 end
 
@@ -693,6 +696,7 @@ function Menu.Init(remote)
 	end)
 	RunService.RenderStepped:Connect(function()
 		local now = os.clock()
+		Kit.InMenu = Menu.Current ~= "Game" and Menu.Current ~= nil
 		Kit.step(now)
 		FighterArt.Step(now)
 		if Menu.Current == "Game" then
