@@ -28,7 +28,7 @@ end
 -- the stage drawn small: its thumbnail if uploaded, otherwise its Scenery shapes (as in the arena)
 local function preview(parent, map, name, detail)
 	local box = Kit.make("Frame", { Name = name, BackgroundColor3 = rgb(map.Palette.Backdrop), ClipsDescendants = true, Size = UDim2.fromScale(1, 1) }, parent)
-	local thumb = tonumber(map.Preview and map.Preview.Thumb) or 0
+	local thumb = Maps.ThumbOf(map)
 	if thumb > 0 then
 		local img = Kit.make("ImageLabel", { Name = "Thumb", BackgroundTransparency = 1, Image = "rbxassetid://" .. thumb, ScaleType = Enum.ScaleType.Crop, Size = UDim2.fromScale(1, 1) }, box)
 		pcall(function()
@@ -37,14 +37,15 @@ local function preview(parent, map, name, detail)
 		return box
 	end
 	-- no thumbnail: the part around the horizon, from the stage's atlas when it has one, else its Scenery shapes
-	local art = map.Art
+	local art = Maps.Layout(map)
 	local W, horizon, MH = art.Sky[3], art.SkyTop, art.Mid[4]
 	local top, bottom = math.max(0, horizon - 150), horizon + 30
 	local x0, x1 = W * 0.18, W * 0.82
 	local offset = { Sky = 0, Mid = horizon - MH, Floor = horizon }
 	local atlas = tonumber(art.Atlas) or 0
 	if atlas > 0 then
-		for i, part in ipairs({ { "Sky", art.Sky }, { "Mid", art.Mid }, { "Floor", art.Floor } }) do
+		-- (a painted stage: the whole picture is its sky; the middle layer is only for effects)
+		for i, part in ipairs(art.Painted and { { "Sky", art.Sky }, { "Floor", art.Floor } } or { { "Sky", art.Sky }, { "Mid", art.Mid }, { "Floor", art.Floor } }) do
 			local r, y = part[2], offset[part[1]]
 			local img = Kit.make("ImageLabel", { Name = "Atlas" .. part[1], BackgroundTransparency = 1, Image = "rbxassetid://" .. atlas, ImageRectOffset = Vector2.new(r[1], r[2]), ImageRectSize = Vector2.new(r[3], r[4]), ZIndex = (parent.ZIndex or 1) + i,
 				Position = UDim2.fromScale(-x0 / (x1 - x0), (y - top) / (bottom - top)), Size = UDim2.fromScale(r[3] / (x1 - x0), r[4] / (bottom - top)) }, box)
@@ -155,7 +156,7 @@ function MapSelect.Build(router, stage, net)
 			big = preview(bigHolder, e.Map, "Stage", 2)
 			nameL.Text = e.Map.Name
 			tagL.Text = string.upper(e.Map.Tagline or "")
-			local art = (tonumber(e.Map.Art.Atlas) or 0) > 0
+			local art = (tonumber(Maps.Layout(e.Map).Atlas) or 0) > 0
 			noteL.Text = art and "" or "ART IN PROGRESS: STAND-IN SCENERY UNTIL THIS STAGE'S PAINTED ART IS UPLOADED."
 		else
 			big = Kit.make("Frame", { Name = "Stage", BackgroundColor3 = C.Plum, Size = UDim2.fromScale(1, 1) }, bigHolder)

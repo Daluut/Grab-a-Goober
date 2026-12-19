@@ -271,7 +271,7 @@ check(view.Sky.Position.Z < view.Middle.Position.Z and view.Middle.Position.Z < 
 do
 	local Scenery = env.require(RS.Duels.Scenery)
 	for _, m in ipairs(Maps.List({ Training = true })) do
-		if (tonumber(m.Art.Atlas) or 0) == 0 then
+		if (tonumber(Maps.Layout(m).Atlas) or 0) == 0 then
 			check(type(m.Scenery) == "table" and #m.Scenery > 0, m.Id .. ": has Scenery shapes for while its atlas is missing")
 			local a, b = Scenery.Rects(m, 1), Scenery.Rects(m, 1)
 			local same = #a == #b
@@ -279,7 +279,8 @@ do
 				same = same and a[i].X == b[i].X and a[i].Y == b[i].Y and a[i].W == b[i].W
 			end
 			check(same, m.Id .. ": the same picture every time (" .. #a .. " pieces)")
-			local size = { Sky = { m.Art.Sky[3], m.Art.Sky[4] }, Mid = { m.Art.Mid[3], m.Art.Mid[4] }, Floor = { m.Art.Floor[3], m.Art.Floor[4] } }
+			local L = Maps.Layout(m)
+			local size = { Sky = { L.Sky[3], L.Sky[4] }, Mid = { L.Mid[3], L.Mid[4] }, Floor = { L.Floor[3], L.Floor[4] } }
 			local inside, kinds = true, {}
 			for _, r in ipairs(a) do
 				local sz = size[r.Layer]
@@ -366,7 +367,7 @@ local function sharpAt(w, h, tag)
 	local plat = av.Platform
 	local lx, ly, k = project(plat.Position.X - plat.Size.X / 2, plat.Position.Y + plat.Size.Y / 2, plat.Position.Z)
 	local lw = plat.Size.X * k
-	check(math.abs(lw - Maps.Get("LanternShrine").Art.Floor[3] * sc) < 1e-3 and whole(lx) and whole(ly), tag .. ": arena art pixels match the fighters' (" .. lw .. ")")
+	check(math.abs(lw - Maps.Layout(Maps.Get("LanternShrine")).Floor[3] * sc) < 1e-3 and whole(lx) and whole(ly), tag .. ": arena art pixels match the fighters' (" .. lw .. ")")
 	check(whole((x - lx) / sc), tag .. ": fighter and arena share one pixel grid")
 end
 sharpAt(1920, 1080, "1920x1080")
@@ -2361,8 +2362,8 @@ do
 	local MapsS = env.require(RS.Duels.Maps)
 	local AVk = env.require(cfolder.ArenaView)
 	local list = MapsS.List()
-	check(#list == 9 and list[1].Id == "LanternShrine" and list[9].Id == "CrimsonBattlefield", "nine fight stages, Lantern Shrine first, Crimson Battlefield last (" .. #list .. ")")
-	check(#MapsS.List({ Training = true }) == 10 and MapsS.Get("PracticeHall").Training, "the practice hall is listed only for training")
+	check(#list == 12 and list[1].Id == "LanternShrine" and list[12].Id == "ShatteredRealm", "twelve fight stages, the Moonlit Shrine first, the Shattered Realm last (" .. #list .. ")")
+	check(#MapsS.List({ Training = true }) == 13 and MapsS.Get("PracticeHall").Training, "the practice hall is listed only for training")
 	local ids, everyHome = {}, true
 	for _, m in ipairs(MapsS.List({ Training = true })) do
 		local ok = type(m.Name) == "string" and m.Art and #m.Art.Sky == 4 and #m.Palette.Sky >= 2 and #m.Palette.Floor == 3
@@ -2374,6 +2375,9 @@ do
 		ids[m.Name] = true
 		for _, e in ipairs(m.Effects) do
 			check(AVk.EffectKinds[e.Kind] == true, m.Id .. ": effect " .. tostring(e.Kind) .. " is one the view knows")
+		end
+		for _, e in ipairs(m.Before and m.Before.Effects or {}) do
+			check(AVk.EffectKinds[e.Kind] == true, m.Id .. ": its previous art's effect " .. tostring(e.Kind) .. " is one the view knows")
 		end
 	end
 	for _, f in ipairs(DuelConfig.Roster) do
@@ -2413,8 +2417,8 @@ do
 				m.Art.Atlas = 1
 			end
 			local ok, err = pcall(AV.Build, m.Id)
-			E.__STEP(0.3)
 			local v = E.workspace:FindFirstChild("ArenaView")
+			check(v and v:GetAttribute("MapId") == m.Id, m.Id .. ": the arena draws it")
 			local n = 0
 			for _, d in ipairs(v and v.Middle.Canvas:GetDescendants() or {}) do
 				n += d:IsA("Frame") and 1 or 0
@@ -2431,7 +2435,13 @@ do
 			end
 			-- the foreground: in front of the fighters, tiled across the stage, its top edge under the feet row on screen
 			local fore = v and v:FindFirstChild("Fore")
-			if not fore then
+			if m.Art.Painted then
+				-- a painted stage: the front of the platform is in its floor strip; no separate foreground
+				if fore then
+					foreOk = false
+					print("painted stage with a foreground:", m.Id)
+				end
+			elseif not fore then
 				foreOk = false
 				print("no foreground:", m.Id)
 			else
@@ -2447,12 +2457,34 @@ do
 					print("foreground:", m.Id, fore.Position.Z, topOnScreen, tiles)
 				end
 			end
+			E.__STEP(0.3) -- the effects run a few frames
 			m.Art.Atlas = saved
 		end
 		AV.Build("NeonRooftops")
 		check(allOk, "every stage builds with its art and its animated effects")
 		check(maxStage > 0, "performance: the busiest stage is " .. maxStage .. " instances (budget 700)")
 		check(foreOk, "every stage has a foreground layer in front of the fighters that never covers their feet")
+		do -- PAINTED stages: before the upload, the previous art; after, the painting with the effects canvas over it
+			local shrine = MapsS.Get("LanternShrine")
+			check(shrine.Art.Painted and MapsS.Layout(shrine) == shrine.Before.Art and MapsS.ThumbOf(shrine) == shrine.Before.Thumb, "a painted stage waiting for its upload keeps its previous art and thumbnail")
+			check(MapsS.Layout(MapsS.Get("SunkenTemple")) == MapsS.StandIn and #MapsS.EffectsOf(MapsS.Get("SunkenTemple")) == 0, "a new painted stage waits with its stand-in scenery and no pinned effects")
+			AV.Build("LanternShrine")
+			local v0 = E.workspace:FindFirstChild("ArenaView")
+			local img = v0.Sky.Canvas:FindFirstChildOfClass("ImageLabel")
+			check(img and img.Image == "rbxassetid://" .. shrine.Before.Art.Atlas, "before the upload: the shrine's old uploaded art")
+			local saved = shrine.Art.Atlas
+			shrine.Art.Atlas = 4242
+			AV.Build("LanternShrine")
+			local v1 = E.workspace:FindFirstChild("ArenaView")
+			img = v1.Sky.Canvas:FindFirstChildOfClass("ImageLabel")
+			check(img and img.Image == "rbxassetid://4242" and img.ImageRectSize.X == shrine.Art.Sky[3] and img.ImageRectSize.Y == shrine.Art.Sky[4], "uploaded: the whole painting on the sky layer")
+			check(math.abs(v1.Middle.Position.X - v1.Sky.Position.X) < 0.5 and v1.Middle.Position.Z > v1.Sky.Position.Z and v1.Middle.Position.Z < v1.Sky.Position.Z + 0.2
+				and v1.Middle.Canvas:FindFirstChildOfClass("ImageLabel") == nil, "the effects canvas sits just in front of the painting, lined up with it")
+			check(v1.Platform.Canvas:FindFirstChildOfClass("ImageLabel").ImageRectOffset.Y == shrine.Art.Floor[2], "the walk surface strip is cut from the painting")
+			check(CameraRig.StageWidth == shrine.Art.Sky[3], "the camera pans across the painting's width")
+			shrine.Art.Atlas = saved
+			AV.Build("NeonRooftops")
+		end
 		do -- with no atlas there is no foreground (the strip lives in the atlas)
 			local art = MapsS.Get("CrimsonBattlefield").Art
 			local saved = art.Atlas
@@ -2495,7 +2527,7 @@ do
 	MenuC.Picked(6, "cpuvs")
 	E.__STEP(1)
 	local ms = MenuC.Screens.MapSelect
-	check(MenuC.Current == "MapSelect" and ms.Intent == "cpuvs" and #ms.Entries == 10, "after the opponent: CHOOSE A STAGE (9 stages + RANDOM)")
+	check(MenuC.Current == "MapSelect" and ms.Intent == "cpuvs" and #ms.Entries == 13, "after the opponent: CHOOSE A STAGE (12 stages + RANDOM)")
 	check(ms.Entries[#ms.Entries].Id == "Random", "RANDOM is offered")
 	local mgui = p1.PlayerGui.DuelMenu.MapSelect.Stage.Box
 	check(mgui.Preview.ArtNote.Text:find("ART IN PROGRESS", 1, true) ~= nil or ms.Entries[ms.Cursor].Id == "LanternShrine", "a stage without art says so")
@@ -2512,7 +2544,7 @@ check(mgui.Grid:FindFirstChild("Thumb", true) ~= nil or mgui.Grid:FindFirstChild
 	E.__STEP(1)
 	MenuC.Picked(6, "trainvs")
 	E.__STEP(1)
-	check(MenuC.Current == "MapSelect" and ms.Entries[1].Id == "PracticeHall" and #ms.Entries == 11, "TRAINING offers the practice hall first")
+	check(MenuC.Current == "MapSelect" and ms.Entries[1].Id == "PracticeHall" and #ms.Entries == 14, "TRAINING offers the practice hall first")
 	ms:OnKey(E.Enum.KeyCode.Escape)
 	E.__STEP(1)
 	check(MenuC.Current == "Select" and MenuC.Screens.Select.Intent == "trainvs", "BACK returns to the opponent pick")

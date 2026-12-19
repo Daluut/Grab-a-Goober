@@ -4,7 +4,10 @@
 	layers behind the fighters - sky, middle, platform - each sized so one art pixel is exactly as big on
 	screen as one fighter pixel. Then animates it, always in whole art pixels so nothing smears: drifting
 	clouds and fog strips, plus the map's Effects (Stars, Glow, Petals, Embers, Rain, Snow, Fireflies,
-	Sparks, Grid, Banners, Train, Blink, Pulse, Flow, Glint, Smoke, Mist, Splash, Flash). Effects pinned to the picture wait for its atlas.
+	Sparks, Grid, Banners, Train, Blink, Pulse, Flow, Glint, Smoke, Mist, Splash, Flash, Bubbles, Bolt, School). Effects pinned to the picture wait for its atlas.
+	PAINTED stages (Art.Painted, tools/painted_maps.py): one painting on the sky layer and a floor strip cut from it on
+	the fighters' plane; the middle layer is an empty canvas lined up with the painting, so every effect's pixel
+	coordinates are the painting's own. No atlas yet: the shared layout below with the map's Scenery stand-in.
 	FOREGROUND: a map whose Art has a Fore rect gets a fourth layer IN FRONT of the fighters (tools/fore_art.py):
 	silhouettes tiled across the stage whose top edge sits Art.ForeTop floor rows under the floor image's top, so
 	it covers only the platform's front face, never a fighter's feet, and moves with its own parallax. Until a map's Atlas id is uploaded, its Scenery shapes (Duels.Scenery) stand in so it stays playable.
@@ -23,7 +26,7 @@ local ArenaView = {}
 -- every Effects kind a map may use (tests check the map data against this)
 ArenaView.EffectKinds = { Stars = true, Glow = true, Petals = true, Embers = true, Sparks = true, Rain = true, Snow = true, Fireflies = true,
 	Grid = true, Banners = true, Train = true, Blink = true, Pulse = true, Flow = true, Glint = true,
-	Smoke = true, Mist = true, Splash = true, Flash = true }
+	Smoke = true, Mist = true, Splash = true, Flash = true, Bubbles = true, Bolt = true, School = true }
 ArenaView.ForeZ = 0.8 -- the foreground layer's depth (in front of the fighters at z = 0)
 local A, P = DuelConfig.Arena, DuelConfig.Pixel
 local folder, conn
@@ -208,8 +211,10 @@ function ArenaView.Build(mapId, rules)
 	local view = CameraRig.View()
 	S = view.Scale
 	layers = {}
+	art = Maps.Layout(map) -- (a painted stage not uploaded yet: its previous art, or the stand-in layout)
 	atlas = tonumber(art.Atlas) or 0
 	local hasArt = atlas > 0
+	local painted = art.Painted and hasArt
 	local W = art.Sky[3]
 	CameraRig.StageWidth = W
 	local left = -W / 2 * P
@@ -221,9 +226,14 @@ function ArenaView.Build(mapId, rules)
 	frame(back, 0, 0, BW, BH / 2, col(pal.Backdrop), 0, 1)
 	frame(back, 0, BH / 2, BW, BH / 2, col(pal.Underfloor), 0, 1)
 	local sky = layer("Sky", W, art.Sky[4], left, floorTop + art.SkyTop * P, -6, view)
-	local mid = layer("Middle", W, art.Mid[4], left, floorTop + art.Mid[4] * P, -3, view)
+	local mid
+	if painted then -- the effects canvas: exactly over the painting, a hair in front of it
+		mid = layer("Middle", W, art.Sky[4], left, floorTop + art.SkyTop * P, -5.9, view)
+	else
+		mid = layer("Middle", W, art.Mid[4], left, floorTop + art.Mid[4] * P, -3, view)
+	end
 	local floor = layer("Platform", W, art.Floor[4], left, floorTop, -0.3, view)
-	local MH = art.Mid[4]
+	local MH = painted and art.Sky[4] or art.Mid[4]
 	local fore
 	if hasArt and art.Fore then
 		fore = layer("Fore", W, art.Fore[4], left, floorTop - (art.ForeTop or 16) * P, ArenaView.ForeZ, view)
@@ -233,11 +243,13 @@ function ArenaView.Build(mapId, rules)
 	local rng = Random.new(7)
 	if hasArt then
 		image(sky, art.Sky, 0, 0, 1)
-		image(mid, art.Mid, 0, 0, 2)
+		if not painted then
+			image(mid, art.Mid, 0, 0, 2)
+		end
 		image(floor, art.Floor, 0, 0, 1)
 		for i = 0, 2 do -- three copies of each strip wrap seamlessly as they drift
-			clouds[i + 1] = image(sky, art.Cloud, i * art.Cloud[3], 52, 3, 0.25)
-			fogs[i + 1] = image(sky, art.Fog, i * art.Fog[3], art.SkyTop - 30, 4, 0.2)
+			clouds[i + 1] = art.Cloud and image(sky, art.Cloud, i * art.Cloud[3], 52, 3, 0.25) or nil
+			fogs[i + 1] = art.Fog and image(sky, art.Fog, i * art.Fog[3], art.SkyTop - 30, 4, 0.2) or nil
 		end
 		if fore then -- the strip wraps seamlessly: tile it across the stage
 			for x = 0, W - 1, art.Fore[3] do
@@ -349,10 +361,92 @@ function ArenaView.Build(mapId, rules)
 		end
 	end
 	function K.Embers(e)
-		return risers(e, rgb(255, 190, 90), { 3, 6 })
+		return risers(e, e.Color and col(e.Color) or rgb(255, 190, 90), { 3, 6 })
 	end
 	function K.Sparks(e)
-		return risers(e, rgb(255, 236, 160), { 10, 22 })
+		return risers(e, e.Color and col(e.Color) or rgb(255, 236, 160), { 10, 22 })
+	end
+	function K.Bubbles(e) -- underwater: bubbles wobbling up from vents and braziers (From) or the sea floor, growing a little
+		local from = e.From
+		local c = col(e.Color or { 190, 236, 255 })
+		local list = {}
+		local function reset(p, anywhere)
+			if from and #from > 0 and rng:NextNumber() < 0.7 then
+				local l = from[rng:NextInteger(1, #from)]
+				p.x, p.y = l[1] + rng:NextNumber(-4, 4), l[2]
+			else
+				p.x, p.y = rng:NextNumber(0, W), MH - rng:NextNumber(0, 30)
+			end
+			if anywhere then
+				p.y -= rng:NextNumber(0, MH * 0.6)
+			end
+			p.v, p.ph, p.big = rng:NextNumber(10, 22), rng:NextNumber(0, 6.28), rng:NextNumber() < 0.3
+		end
+		for i = 1, e.Count or 16 do
+			local p = { f = frame(mid, 0, 0, 1, 1, c, 0.15, 4) }
+			reset(p, true)
+			list[i] = p
+		end
+		return function(t, dt)
+			for _, p in ipairs(list) do
+				p.y -= p.v * dt
+				if p.y < 2 then
+					reset(p, false)
+				end
+				local s = p.big and p.y < MH * 0.5 and 2 or 1
+				p.f.Size = px(s, s)
+				p.f.Position = px(math.floor(p.x + math.sin(t * 3 + p.ph) * 1.5), math.floor(p.y))
+			end
+		end
+	end
+	function K.Bolt(e) -- lightning: a jagged bolt down one of the At lanes { x, top, bottom } every e.Every seconds, two flickers
+		local lanes = e.At or { { W / 2, 0, MH / 2 } }
+		local c, glow = col(e.Color or { 236, 210, 255 }), col(e.Glow or { 170, 90, 255 })
+		local SEG = 28
+		local segs = {}
+		for i = 1, SEG do
+			segs[i] = { core = frame(mid, 0, 0, 1, 4, c, 0, 5), halo = frame(mid, 0, 0, 3, 4, glow, 0.55, 4) }
+		end
+		local every, last, lane = e.Every or 5, -1, 1
+		local function strike(n)
+			local l = lanes[n]
+			local x, y = l[1], l[2]
+			local step = math.max(2, math.floor((l[3] - l[2]) / SEG))
+			for _, sg in ipairs(segs) do
+				sg.core.Position, sg.halo.Position = px(math.floor(x), y), px(math.floor(x) - 1, y)
+				sg.core.Size, sg.halo.Size = px(1, step), px(3, step)
+				x += rng:NextInteger(-3, 3)
+				y += step
+			end
+		end
+		return function(t)
+			local k = math.floor(t / every)
+			if k ~= last then
+				last = k
+				lane = rng:NextInteger(1, #lanes)
+				strike(lane)
+			end
+			local p = t % every
+			local on = p < 0.1 or (p > 0.17 and p < 0.25)
+			for _, sg in ipairs(segs) do
+				sg.core.Visible, sg.halo.Visible = on, on
+			end
+		end
+	end
+	function K.School(e) -- a school of small fish crossing the scene (Y rows, Speed px/s, wrapping), flicking as they turn
+		local c = col(e.Color or { 150, 200, 210 })
+		local y0, speed = e.Y or MH / 2, e.Speed or 12
+		local list = {}
+		for i = 1, e.Count or 10 do
+			list[i] = { f = frame(mid, 0, 0, 2, 1, c, 0.3, 3), dx = rng:NextNumber(0, 40), dy = rng:NextNumber(-8, 8), ph = rng:NextNumber(0, 6.28) }
+		end
+		local span = W + 80
+		return function(t)
+			local head = (t * speed) % span - 40
+			for _, f in ipairs(list) do
+				f.f.Position = px(math.floor(head - f.dx), math.floor(y0 + f.dy + math.sin(t * 1.7 + f.ph) * 2))
+			end
+		end
 	end
 	-- falling weather over the whole sky: Rain streaks (1 x 3) and Snow (1 x 1, slow, swaying)
 	local function fall(e, w, h, colour, transp, speed, sway)
@@ -461,17 +555,25 @@ function ArenaView.Build(mapId, rules)
 			end
 		end
 	end
-	function K.Flow(e) -- bright streaks running down a lava fall (sky layer)
+	function K.Flow(e) -- bright streaks running down a lava fall or a waterfall (sky layer)
 		local list = {}
+		local c = col(e.Color or { 255, 240, 160 })
 		for _, r in ipairs(e.At or {}) do
-			for k = 0, math.max(1, r[4] // 24) do
-				table.insert(list, { f = frame(sky, r[1], r[2], math.max(1, r[3] - 2), 4, col(e.Color or { 255, 240, 160 }), 0, 2), r = r, o = k * 24 + rng:NextInteger(0, 10) })
+			if r[3] <= 6 then -- a narrow fall: one streak as wide as it
+				for k = 0, math.max(1, r[4] // 24) do
+					table.insert(list, { f = frame(sky, r[1], r[2], math.max(1, r[3] - 2), 4, c, 0, 2), x = r[1] + 1, r = r, o = k * 24 + rng:NextInteger(0, 10), v = 1, h = 4 })
+				end
+			else -- a wide fall: thin 1 px streaks of different lengths and speeds across it, half see-through
+				for _ = 1, math.max(3, (r[3] // 3) * math.max(1, r[4] // 30)) do
+					local h = rng:NextInteger(3, 7)
+					table.insert(list, { f = frame(sky, r[1], r[2], 1, h, c, rng:NextNumber(0.25, 0.55), 2), x = r[1] + rng:NextInteger(0, r[3] - 1), r = r, o = rng:NextInteger(0, r[4]), v = rng:NextNumber(0.8, 1.3), h = h })
+				end
 			end
 		end
 		local speed = e.Speed or 40
 		return function(t)
 			for _, d in ipairs(list) do
-				d.f.Position = px(d.r[1] + 1, d.r[2] + math.floor(t * speed + d.o) % math.max(1, d.r[4] - 4))
+				d.f.Position = px(d.x, d.r[2] + math.floor(t * speed * d.v + d.o) % math.max(1, d.r[4] - d.h))
 			end
 		end
 	end
@@ -580,7 +682,7 @@ function ArenaView.Build(mapId, rules)
 	-- EFFECTS LITE (settings): half the particles, and no mist or smoke (the costliest: big, see-through, many)
 	local lite = Kit.LiteFx
 	ArenaView.Lite = lite
-	for _, e0 in ipairs(map.Effects or {}) do
+	for _, e0 in ipairs(Maps.EffectsOf(map)) do
 		local e = e0
 		if lite and e.Count then
 			e = table.clone(e0)
@@ -599,7 +701,7 @@ function ArenaView.Build(mapId, rules)
 	folder.Parent = workspace
 
 	local t = 0
-	local cw, fw = art.Cloud[3], art.Fog[3]
+	local cw, fw = art.Cloud and art.Cloud[3] or 1, art.Fog and art.Fog[3] or 1
 	conn = RunService.RenderStepped:Connect(function(dt)
 		if Kit.StillMenus and Kit.InMenu then -- MENU MOTION: STILL holds the stage still behind the menus
 			return

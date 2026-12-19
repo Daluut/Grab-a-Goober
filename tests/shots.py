@@ -20,6 +20,8 @@ OUT = os.path.join(ROOT, "shots")
 FONT = os.path.join(ROOT, "tools", "fonts", "PressStart2P-Regular.ttf")
 
 
+STAGES = ("LanternShrine", "MountainPass", "NeonRooftops", "OldWood", "TempleGate", "GreatForge", "Undershrine", "SunwingKeep", "CrimsonBattlefield", "BloodmoonThrone", "SunkenTemple", "ShatteredRealm")  # = shots_scenes.luau
+
 def asset_map():
     """image id -> local png, from DuelConfig and the map modules"""
     cfg = open(os.path.join(ROOT, "duels", "shared", "DuelConfig.lua"), encoding="utf-8").read()
@@ -45,10 +47,17 @@ def asset_map():
         th = re.search(r"Thumb = (\d+)", open(os.path.join(ROOT, "duels", "shared", "Maps", name), encoding="utf-8").read())
         if th and th.group(1) != "0":
             m[th.group(1)] = os.path.join(ROOT, "assets", "duels", "maps", mid + "_thumb.png")
-        if at and at.group(1) != "0":
+        src = open(os.path.join(ROOT, "duels", "shared", "Maps", name), encoding="utf-8").read()
+        if "Painted = true" in src:  # a painted stage: its own id (once uploaded) is the painting; the shrine's old art is arena.png
+            if at and at.group(1) != "0":
+                m[at.group(1)] = os.path.join(ROOT, "assets", "duels", "maps", mid + ".png")
+            old = re.search(r"Before = \{\s*Art = \{\s*Atlas = (\d+)", src)
+            if old and mid == "LanternShrine":
+                m[old.group(1)] = os.path.join(ROOT, "assets", "duels", "arena.png")
+        elif at and at.group(1) != "0":
             png = "arena.png" if mid == "LanternShrine" else os.path.join("maps", mid + ".png")
             m[at.group(1)] = os.path.join(ROOT, "assets", "duels", png)
-    for i, mid in enumerate(("MountainPass", "NeonRooftops", "OldWood", "TempleGate", "GreatForge", "Undershrine", "SunwingKeep", "CrimsonBattlefield"), start=1):
+    for i, mid in enumerate(STAGES, start=1):
         m[str(990000000 + i)] = os.path.join(ROOT, "assets", "duels", "maps", mid + ".png")  # stand-in ids (shots_scenes)
     return {k: v for k, v in m.items() if os.path.exists(v)}
 

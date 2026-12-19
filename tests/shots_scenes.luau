@@ -145,7 +145,7 @@ scene("knockout", function()
 	shot("30_knockout")
 end)
 -- every fight stage (Scenery stand-ins until the atlases are uploaded), with both fighters on it
-for i, id in ipairs({ "MountainPass", "NeonRooftops", "OldWood", "TempleGate", "GreatForge", "Undershrine", "SunwingKeep", "CrimsonBattlefield" }) do
+for i, id in ipairs({ "LanternShrine", "MountainPass", "NeonRooftops", "OldWood", "TempleGate", "GreatForge", "Undershrine", "SunwingKeep", "CrimsonBattlefield", "BloodmoonThrone", "SunkenTemple", "ShatteredRealm" }) do
 	scene("map_" .. id, function()
 		for _, p in ipairs(Players:GetPlayers()) do
 			Net.OnServerEvent:Fire(p, "Leave")
@@ -169,8 +169,9 @@ for i, id in ipairs({ "MountainPass", "NeonRooftops", "OldWood", "TempleGate", "
 			Sparring.SetMode(cpu, "stand")
 		end
 		E.__STEP(0.5)
+		env.require(cfolder.ArenaView).Build(id) -- (the menu's stage may already be this map: draw it with the preview id)
 		E.__STEP(1.7) -- let the effects move
-		shot(string.format("4%d_map_%s", i, id))
+		shot(string.format("4%02d_map_%s", i, id))
 	end)
 end
 scene("stagecard", function()

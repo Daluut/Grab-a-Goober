@@ -53,6 +53,9 @@ function Scenery.Rects(map, detail)
 	detail = math.max(1, math.floor(detail or 1))
 	local out = {}
 	local art, pal = map.Art, map.Palette
+	if art.Painted then -- a painted stage waiting for its upload: the layout it is drawn in meanwhile
+		art = require(script.Parent:WaitForChild("Maps")).Layout(map)
+	end
 	local W, SH, MH, FH = art.Sky[3], art.Sky[4], art.Mid[4], art.Floor[4]
 	local horizon = art.SkyTop
 	local size = { Sky = { W, SH }, Mid = { art.Mid[3], MH }, Floor = { art.Floor[3], FH } }

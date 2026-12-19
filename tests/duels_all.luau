@@ -1756,9 +1756,9 @@ local function rgb(r, g, b)
 end
 -- Kit: their two specials (U, I) and ultimate (O). Each special is one of the shared move types in
 -- DuelConfig.Moves (Dash = a rushing strike, Wave = a projectile, Rise = a launching uppercut); the names are theirs.
--- Lore: shown on the select screen. The Lantern Shrine Tournament is held once a decade on the shrine's
+-- Lore: shown on the select screen. The Moonlit Shrine Tournament is held once a decade, under a full moon, on the shrine's
 -- platform; whoever lights the Last Lantern is granted one wish.
-DuelConfig.Tournament = "The Lantern Shrine Tournament"
+DuelConfig.Tournament = "The Moonlit Shrine Tournament"
 DuelConfig.Roster = {
 	-- slot 1: KODI since C58 (the user's own design). Before: KAZE (until C55; his art and files stay in assets/
 	-- and tools/), then HOKU. Progression.Renamed carries saved KAZE / HOKU progress over to KODI.
@@ -1773,7 +1773,7 @@ DuelConfig.Roster = {
 		Lore = "The temple sent him to stop the wish being misused. He prays before every match and apologises after. He keeps an eye on GRIMHOLD, who broke the temple gate twenty years ago." },
 	{ Name = "ODO", Title = "Forest Warden", Style = "Hooked-staff tricks", Accent = rgb(120, 170, 70),
 		Kit = { S1 = "Wave", S1Name = "SEED SHOT", S2 = "Rise", S2Name = "SPROUT UPPER", Ult = "FOREST'S WRATH" },
-		Lore = "Keeper of the old wood behind the shrine. Loggers are coming, and he means to wish the forest out of every map. LIN brings him charms; BRAKKA's family cut his trees for three generations." },
+		Lore = "Keeper of the Verdant Ruins, the temple the forest swallowed behind the shrine. Loggers are coming, and he means to wish the forest out of every map. LIN brings him charms; BRAKKA's family cut his trees for three generations." },
 	{ Name = "BRAKKA", Title = "Fur and Iron", Style = "Great cleaver", Accent = rgb(236, 112, 40),
 		Kit = { S1 = "Dash", S1Name = "CLEAVER CHARGE", S2 = "Rise", S2Name = "SKYWARD CHOP", Ult = "GRANDMOTHER'S FURY" },
 		Lore = "Fights with the cleaver his grandmother carried to the last tournament. She lost in the final to someone in a silver robe. He thinks it was SEIRYU. SEIRYU will not say." },
@@ -3598,6 +3598,52 @@ end
 return Knockout
 ]==],
 ["Maps"] = {
+["BloodmoonThrone"] = [=[-- BLOODMOON THRONE: a new painted stage, the user's painting (tools/painted_maps.py); Scenery is the stand-in while Atlas is 0
+return {
+	Id = "BloodmoonThrone",
+	Name = "BLOODMOON THRONE",
+	Tagline = "The throne is empty. Take it.",
+	Order = 10,
+	Home = {}, -- arcade: these fighters' home stage
+	Rulesets = { Duel = true, Knockout = true },
+	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
+		Atlas = 0, -- assets/duels/maps/BloodmoonThrone.png (upload, then paste the id here)
+		Painted = true,
+		Sky = { 0, 0, 640, 360 }, -- the whole painting (far back); Effects are pinned to its pixels
+		Mid = { 0, 0, 640, 360 }, -- (painted: the middle layer is the effects canvas, no image)
+		Floor = { 0, 360, 640, 64 }, -- the walk surface cut from the painting, on the fighters' plane
+		FeetRow = 9, -- the floor image row feet stand on
+		SkyTop = 271, -- painting rows above the floor image's top edge
+	},
+	Palette = {
+		Sky = { { 18, 8, 12 }, { 40, 14, 22 }, { 86, 22, 30 }, { 150, 34, 40 }, { 210, 60, 56 }, { 24, 10, 14 } },
+		Mid = { 44, 34, 42 },
+		Floor = { { 96, 88, 96 }, { 170, 40, 44 }, { 40, 34, 40 } },
+		Accent = { 230, 50, 60 },
+		Backdrop = { 18, 8, 12 },
+		Underfloor = { 20, 16, 20 },
+	},
+	Preview = { Thumb = 0 }, -- assets/duels/maps/BloodmoonThrone_thumb.png (upload, then paste the id here)
+	Music = 133545357700305, -- the Crimson Battlefield track for now (an uploaded track of this game)
+	Ambience = 0,
+	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Knockout = { HalfWidth = 13, Platforms = { { X = -7, Y = 4.5, W = 6 }, { X = 7, Y = 4.5, W = 6 }, { X = 0, Y = 9, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
+	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
+		{ Kind = "Disc", Layer = "Sky", X = 288, Y = 90, R = 40, Color = { 210, 50, 56 }, Halo = { 120, 24, 30 } },
+		{ Kind = "Panels", Layer = "Sky", Every = 96, W = 18, Color = { 52, 44, 54 } },
+		{ Kind = "Panels", Layer = "Mid", Every = 120, W = 22, Color = { 44, 34, 42 } },
+		{ Kind = "Lanterns", Layer = "Mid", At = { { 60, 80 }, { 150, 60 }, { 426, 60 }, { 516, 80 } }, Color = { 255, 190, 90 }, Rope = { 40, 30, 30 } },
+	},
+	Effects = { -- painted-stage effects (positions are the painting's pixels)
+		{ Kind = "Glow", Size = 5, Strength = 1, At = { { 139, 80 }, { 167, 71 }, { 186, 80 }, { 456, 80 }, { 478, 71 }, { 506, 80 } } },
+		{ Kind = "Glow", Size = 5, Strength = 1, At = { { 28, 183 }, { 42, 176 }, { 56, 183 }, { 584, 183 }, { 598, 176 }, { 612, 183 }, { 217, 198 }, { 420, 198 } } },
+		{ Kind = "Embers", From = { { 167, 71 }, { 478, 71 }, { 42, 176 }, { 598, 176 } }, Count = 8 },
+		{ Kind = "Snow", Count = 18, Color = { 140, 110, 110 } },
+		{ Kind = "Flash", Every = 11, Color = { 255, 70, 70 } },
+	},
+	Hazards = {},
+}
+]=],
 ["CrimsonBattlefield"] = [=[-- CRIMSON BATTLEFIELD (atlas: assets/duels/maps/CrimsonBattlefield.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
 return {
 	Id = "CrimsonBattlefield",
@@ -3653,25 +3699,22 @@ return {
 	Hazards = {},
 }
 ]=],
-["GreatForge"] = [=[-- THE GREAT FORGE (atlas: assets/duels/maps/GreatForge.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
+["GreatForge"] = [=[-- HEARTFIRE FOUNDRY (was THE GREAT FORGE): painted stage, the user's painting (tools/painted_maps.py); Scenery is the stand-in while Atlas is 0
 return {
 	Id = "GreatForge",
-	Name = "THE GREAT FORGE",
-	Tagline = "Where the hammers never rest",
+	Name = "HEARTFIRE FOUNDRY",
+	Tagline = "Where the lava never cools",
 	Order = 6,
 	Home = { "BRAKKA" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
-	Art = {
-		Atlas = 105215325522305,
-		Sky = { 0, 0, 576, 256 },
-		Mid = { 0, 256, 576, 192 },
-		Floor = { 0, 448, 576, 64 },
-		Cloud = { 576, 0, 448, 40 },
-		Fog = { 576, 40, 448, 24 },
-		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
-		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
+	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
+		Atlas = 0, -- assets/duels/maps/GreatForge.png (upload, then paste the id here)
+		Painted = true,
+		Sky = { 0, 0, 640, 360 }, -- the whole painting (far back); Effects are pinned to its pixels
+		Mid = { 0, 0, 640, 360 }, -- (painted: the middle layer is the effects canvas, no image)
+		Floor = { 0, 360, 640, 64 }, -- the walk surface cut from the painting, on the fighters' plane
 		FeetRow = 9, -- the floor image row feet stand on
-		SkyTop = 195, -- sky image rows above the floor image's top edge
+		SkyTop = 269, -- painting rows above the floor image's top edge
 	},
 	Palette = {
 		Sky = { { 20, 12, 12 }, { 48, 20, 16 }, { 96, 30, 20 }, { 170, 60, 24 }, { 240, 120, 40 }, { 30, 16, 14 } },
@@ -3681,7 +3724,7 @@ return {
 		Backdrop = { 20, 12, 12 },
 		Underfloor = { 24, 14, 12 },
 	},
-	Preview = { Thumb = 106090158134320 },
+	Preview = { Thumb = 0 }, -- assets/duels/maps/GreatForge_thumb.png (upload, then paste the id here)
 	Music = 86806746392993,
 	Ambience = 100687324949280, -- amb_GreatForge.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -3692,36 +3735,57 @@ return {
 		{ Kind = "Blocks", Layer = "Sky", Min = 70, Max = 150, MinW = 10, MaxW = 16, Gap = { 40, 80 }, Color = { 42, 20, 18 }, Seed = 6, Z = 1 },
 		{ Kind = "Blocks", Layer = "Mid", Min = 40, Max = 72, MinW = 50, MaxW = 80, Gap = { 40, 70 }, Color = { 52, 26, 22 }, Windows = { { 255, 150, 50 }, { 255, 204, 96 } }, Lit = 0.6, Seed = 2 },
 	},
-	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
-		{ Kind = "Flow", At = { { 108, 20, 5, 185 }, { 298, 20, 5, 185 }, { 468, 20, 5, 185 } }, Color = { 255, 240, 160 }, Speed = 40 },
-		{ Kind = "Pulse", At = { { 52, 118, 56, 48 } }, Color = { 252, 120, 40 } },
-		{ Kind = "Glow", Size = 14, Strength = 1, At = { { 80, 140 } } },
-		{ Kind = "Sparks", From = { { 452, 147 }, { 460, 147 } }, Count = 14 },
-		{ Kind = "Embers", Count = 12 },
-		{ Kind = "Smoke", From = { { 80, 18 } }, Count = 8, Color = { 50, 36, 40 } },
+	Effects = { -- painted-stage effects (positions are the painting's pixels)
+		{ Kind = "Flow", Color = { 255, 236, 140 }, Speed = 46, At = { { 91, 158, 16, 61 }, { 313, 162, 13, 40 }, { 398, 202, 16, 24 }, { 489, 211, 11, 16 } } },
+		{ Kind = "Glow", Size = 11, Strength = 1, At = { { 222, 183 }, { 518, 191 } }, Color = { 255, 110, 30 } },
+		{ Kind = "Glow", Size = 6, Strength = 0.9, At = { { 228, 141 }, { 520, 161 }, { 80, 180 }, { 558, 180 } }, Color = { 255, 140, 50 } },
+		{ Kind = "Smoke", From = { { 167, 80 }, { 264, 131 }, { 547, 124 } }, Count = 12, Color = { 90, 76, 74 } },
+		{ Kind = "Embers", From = { { 222, 183 }, { 518, 191 }, { 333, 222 } }, Count = 16 },
+		{ Kind = "Sparks", From = { { 78, 228 }, { 556, 228 } }, Count = 6 },
+	},
+	-- until the painting is uploaded: the stage's previous hand-drawn art (uploaded), so nothing looks worse
+	Before = {
+		Art = {
+			Atlas = 105215325522305,
+			Sky = { 0, 0, 576, 256 },
+			Mid = { 0, 256, 576, 192 },
+			Floor = { 0, 448, 576, 64 },
+			Cloud = { 576, 0, 448, 40 },
+			Fog = { 576, 40, 448, 24 },
+			Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
+			ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
+			FeetRow = 9, -- the floor image row feet stand on
+			SkyTop = 195, -- sky image rows above the floor image's top edge
+		},
+		Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
+			{ Kind = "Pulse", At = { { 52, 118, 56, 48 } }, Color = { 252, 120, 40 } },
+			{ Kind = "Flow", At = { { 108, 20, 5, 185 }, { 298, 20, 5, 185 }, { 468, 20, 5, 185 } }, Color = { 255, 240, 160 }, Speed = 40 },
+			{ Kind = "Glow", Size = 14, Strength = 1, At = { { 80, 140 } } },
+			{ Kind = "Sparks", From = { { 452, 147 }, { 460, 147 } }, Count = 14 },
+			{ Kind = "Embers", Count = 12 },
+			{ Kind = "Smoke", From = { { 80, 18 } }, Count = 8, Color = { 50, 36, 40 } },
+		},
+		Thumb = 106090158134320,
 	},
 	Hazards = {},
 }
 ]=],
-["LanternShrine"] = [=[-- LANTERN SHRINE (ART_SPEC.md 2: assets/duels/source/maps/<folder>/atlas.png; Atlas 0 = flat-colour stand-ins below)
+["LanternShrine"] = [=[-- MOONLIT SHRINE (was LANTERN SHRINE): painted stage, the user's painting (tools/painted_maps.py); Scenery is the stand-in while Atlas is 0
 return {
 	Id = "LanternShrine",
-	Name = "LANTERN SHRINE",
-	Tagline = "Where the Last Lantern waits",
+	Name = "MOONLIT SHRINE",
+	Tagline = "The Last Lantern burns under a full moon",
 	Order = 1,
 	Home = { "KODI", "TESSHIN" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
-	Art = {
-		Atlas = 138604221278123,
-		Sky = { 0, 0, 576, 256 },
-		Mid = { 0, 256, 576, 192 },
-		Floor = { 0, 448, 576, 64 },
-		Cloud = { 576, 0, 448, 40 },
-		Fog = { 576, 40, 448, 24 },
-		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
-		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
+	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
+		Atlas = 0, -- assets/duels/maps/LanternShrine.png (upload, then paste the id here)
+		Painted = true,
+		Sky = { 0, 0, 640, 360 }, -- the whole painting (far back); Effects are pinned to its pixels
+		Mid = { 0, 0, 640, 360 }, -- (painted: the middle layer is the effects canvas, no image)
+		Floor = { 0, 360, 640, 64 }, -- the walk surface cut from the painting, on the fighters' plane
 		FeetRow = 9, -- the floor image row feet stand on
-		SkyTop = 195, -- sky image rows above the floor image's top edge
+		SkyTop = 274, -- painting rows above the floor image's top edge
 	},
 	Palette = {
 		Sky = { { 11, 10, 30 }, { 26, 22, 66 }, { 56, 33, 94 }, { 122, 44, 98 }, { 194, 69, 90 }, { 23, 14, 44 } },
@@ -3731,17 +3795,43 @@ return {
 		Backdrop = { 11, 10, 30 },
 		Underfloor = { 23, 14, 44 },
 	},
-	Preview = { Thumb = 105678292664320 },
+	Preview = { Thumb = 0 }, -- assets/duels/maps/LanternShrine_thumb.png (upload, then paste the id here)
 	Music = 139816729769965,
 	Ambience = 94912477006491, -- amb_LanternShrine.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 13, Platforms = { { X = -8, Y = 4.5, W = 6 }, { X = 8, Y = 4.5, W = 6 }, { X = 0, Y = 9, W = 7 } } }, -- platforms { X, Y, W } (Duels.Knockout)
-	Effects = {
-		{ Kind = "Stars", Count = 14 },
-		{ Kind = "Glow", Size = 9, Strength = 1, At = { { 150, 151 }, { 426, 151 } } }, -- stone lantern windows (MID pixels)
-		{ Kind = "Glow", Size = 6, Strength = 0.7, At = { { 124, 93 }, { 152, 96 }, { 180, 89 }, { 397, 88 }, { 427, 94 }, { 456, 90 } } }, -- paper lanterns
-		{ Kind = "Petals", Tree = { 526, 54, 34 }, Count = 12 }, -- cherry crown centre + radius (MID pixels)
-		{ Kind = "Embers", From = { { 150, 151 }, { 426, 151 } }, Count = 6 },
+	Effects = { -- painted-stage effects (positions are the painting's pixels)
+		{ Kind = "Stars", Count = 16 },
+		{ Kind = "Glow", Size = 9, Strength = 1, At = { { 58, 192 }, { 573, 192 } } },
+		{ Kind = "Glow", Size = 7, Strength = 0.9, At = { { 144, 159 }, { 240, 181 }, { 313, 183 }, { 361, 169 } } },
+		{ Kind = "Glow", Size = 5, Strength = 0.8, At = { { 189, 206 }, { 383, 206 } } },
+		{ Kind = "Petals", Tree = { 44, 117, 44 }, Count = 12 },
+		{ Kind = "Petals", Tree = { 580, 122, 48 }, Count = 12 },
+		{ Kind = "Embers", From = { { 58, 192 }, { 573, 192 } }, Count = 6 },
+		{ Kind = "Mist", Count = 2, Color = { 200, 180, 230 }, Y = 107, Speed = 4 },
+	},
+	-- until the painting is uploaded: the stage's previous hand-drawn art (uploaded), so nothing looks worse
+	Before = {
+		Art = {
+			Atlas = 138604221278123,
+			Sky = { 0, 0, 576, 256 },
+			Mid = { 0, 256, 576, 192 },
+			Floor = { 0, 448, 576, 64 },
+			Cloud = { 576, 0, 448, 40 },
+			Fog = { 576, 40, 448, 24 },
+			Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
+			ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
+			FeetRow = 9, -- the floor image row feet stand on
+			SkyTop = 195, -- sky image rows above the floor image's top edge
+		},
+		Effects = {
+			{ Kind = "Stars", Count = 14 },
+			{ Kind = "Glow", Size = 9, Strength = 1, At = { { 150, 151 }, { 426, 151 } } }, -- stone lantern windows (MID pixels)
+			{ Kind = "Glow", Size = 6, Strength = 0.7, At = { { 124, 93 }, { 152, 96 }, { 180, 89 }, { 397, 88 }, { 427, 94 }, { 456, 90 } } }, -- paper lanterns
+			{ Kind = "Petals", Tree = { 526, 54, 34 }, Count = 12 }, -- cherry crown centre + radius (MID pixels)
+			{ Kind = "Embers", From = { { 150, 151 }, { 426, 151 } }, Count = 6 },
+		},
+		Thumb = 105678292664320,
 	},
 	Hazards = {},
 }
@@ -3796,25 +3886,22 @@ return {
 	Hazards = {},
 }
 ]=],
-["NeonRooftops"] = [=[-- NEON ROOFTOPS (atlas: assets/duels/maps/NeonRooftops.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
+["NeonRooftops"] = [=[-- NEON DOWNPOUR (was NEON ROOFTOPS): painted stage, the user's painting (tools/painted_maps.py); Scenery is the stand-in while Atlas is 0
 return {
 	Id = "NeonRooftops",
-	Name = "NEON ROOFTOPS",
-	Tagline = "Rain on the signs, trains below",
+	Name = "NEON DOWNPOUR",
+	Tagline = "Rain on the signs, and nobody sleeps",
 	Order = 3,
 	Home = { "VOLT", "NYX", "TINK" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
-	Art = {
-		Atlas = 131772145281478,
-		Sky = { 0, 0, 576, 256 },
-		Mid = { 0, 256, 576, 192 },
-		Floor = { 0, 448, 576, 64 },
-		Cloud = { 576, 0, 448, 40 },
-		Fog = { 576, 40, 448, 24 },
-		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
-		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
+	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
+		Atlas = 0, -- assets/duels/maps/NeonRooftops.png (upload, then paste the id here)
+		Painted = true,
+		Sky = { 0, 0, 640, 360 }, -- the whole painting (far back); Effects are pinned to its pixels
+		Mid = { 0, 0, 640, 360 }, -- (painted: the middle layer is the effects canvas, no image)
+		Floor = { 0, 360, 640, 64 }, -- the walk surface cut from the painting, on the fighters' plane
 		FeetRow = 9, -- the floor image row feet stand on
-		SkyTop = 195, -- sky image rows above the floor image's top edge
+		SkyTop = 271, -- painting rows above the floor image's top edge
 	},
 	Palette = {
 		Sky = { { 10, 12, 28 }, { 18, 22, 48 }, { 30, 30, 72 }, { 56, 30, 90 }, { 26, 60, 96 }, { 14, 16, 34 } },
@@ -3824,7 +3911,7 @@ return {
 		Backdrop = { 10, 12, 28 },
 		Underfloor = { 14, 14, 24 },
 	},
-	Preview = { Thumb = 75930946641249 },
+	Preview = { Thumb = 0 }, -- assets/duels/maps/NeonRooftops_thumb.png (upload, then paste the id here)
 	Music = 90465598985187,
 	Ambience = 128784774243365, -- amb_NeonRooftops.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -3834,39 +3921,63 @@ return {
 		{ Kind = "Blocks", Layer = "Sky", Min = 50, Max = 130, MinW = 16, MaxW = 34, Gap = { 0, 4 }, Color = { 32, 34, 74 }, Windows = { { 92, 232, 246 }, { 246, 120, 200 }, { 246, 210, 120 } }, Lit = 0.18, Seed = 11, Z = 1 },
 		{ Kind = "Blocks", Layer = "Mid", Min = 30, Max = 100, MinW = 26, MaxW = 60, Gap = { 6, 20 }, Color = { 20, 22, 48 }, Windows = { { 92, 232, 246 }, { 246, 120, 200 } }, Lit = 0.12, Seed = 4 },
 	},
-	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
-		{ Kind = "Train", Y = 168, Length = 150, Speed = 70, Gap = 6, Color = { 40, 30, 70 }, Light = { 255, 226, 150 } },
-		{ Kind = "Blink", Layer = "Sky", At = { { 50, 145 }, { 224, 121 }, { 261, 148 }, { 370, 146 }, { 476, 142 } }, Color = { 255, 60, 80 } },
-		{ Kind = "Pulse", At = { { 149, 29, 28, 122 } }, Color = { 255, 90, 168 }, Flicker = true },
-		{ Kind = "Pulse", At = { { 409, 49, 66, 36 } }, Color = { 90, 232, 246 } },
-		{ Kind = "Blink", Layer = "Mid", At = { { 541, 18 } }, Color = { 255, 60, 80 } },
-		{ Kind = "Glow", Size = 6, Strength = 0.8, At = { { 101, 88 }, { 125, 86 } } },
-		{ Kind = "Glow", Size = 6, Strength = 0.8, At = { { 230, 84 }, { 275, 92 }, { 320, 92 }, { 365, 84 } }, Color = { 90, 232, 246 }, Core = { 210, 250, 255 } },
+	Effects = { -- painted-stage effects (positions are the painting's pixels)
 		{ Kind = "Rain", Count = 70 },
-		{ Kind = "Splash", Count = 10, Color = { 170, 210, 255 } },
+		{ Kind = "Splash", Count = 10 },
+		{ Kind = "Pulse", Flicker = true, Color = { 255, 90, 200 }, At = { { 56, 126, 27, 24 }, { 63, 217, 16, 24 }, { 398, 217, 7, 27 } } },
+		{ Kind = "Pulse", Color = { 90, 230, 255 }, At = { { 62, 170, 27, 36 }, { 211, 189, 9, 22 } } },
+		{ Kind = "Pulse", Flicker = true, Color = { 255, 70, 80 }, At = { { 556, 153, 18, 44 } } },
+		{ Kind = "Pulse", Color = { 255, 210, 90 }, At = { { 558, 213, 16, 36 }, { 452, 220, 7, 22 } } },
+		{ Kind = "Blink", Layer = "Sky", At = { { 533, 47 }, { 300, 38 }, { 41, 98 }, { 459, 64 } } },
+		{ Kind = "Train", Length = 16, Y = 94, Speed = 34, Gap = 7, Color = { 40, 40, 60 }, Light = { 255, 120, 200 } },
+		{ Kind = "Glint", At = { { 98, 228 }, { 522, 228 } } },
+	},
+	-- until the painting is uploaded: the stage's previous hand-drawn art (uploaded), so nothing looks worse
+	Before = {
+		Art = {
+			Atlas = 131772145281478,
+			Sky = { 0, 0, 576, 256 },
+			Mid = { 0, 256, 576, 192 },
+			Floor = { 0, 448, 576, 64 },
+			Cloud = { 576, 0, 448, 40 },
+			Fog = { 576, 40, 448, 24 },
+			Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
+			ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
+			FeetRow = 9, -- the floor image row feet stand on
+			SkyTop = 195, -- sky image rows above the floor image's top edge
+		},
+		Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
+			{ Kind = "Train", Y = 168, Length = 150, Speed = 70, Gap = 6, Color = { 40, 30, 70 }, Light = { 255, 226, 150 } },
+			{ Kind = "Blink", Layer = "Sky", At = { { 50, 145 }, { 224, 121 }, { 261, 148 }, { 370, 146 }, { 476, 142 } }, Color = { 255, 60, 80 } },
+			{ Kind = "Pulse", At = { { 149, 29, 28, 122 } }, Color = { 255, 90, 168 }, Flicker = true },
+			{ Kind = "Pulse", At = { { 409, 49, 66, 36 } }, Color = { 90, 232, 246 } },
+			{ Kind = "Blink", Layer = "Mid", At = { { 541, 18 } }, Color = { 255, 60, 80 } },
+			{ Kind = "Glow", Size = 6, Strength = 0.8, At = { { 101, 88 }, { 125, 86 } } },
+			{ Kind = "Glow", Size = 6, Strength = 0.8, At = { { 230, 84 }, { 275, 92 }, { 320, 92 }, { 365, 84 } }, Color = { 90, 232, 246 }, Core = { 210, 250, 255 } },
+			{ Kind = "Rain", Count = 70 },
+			{ Kind = "Splash", Count = 10, Color = { 170, 210, 255 } },
+		},
+		Thumb = 75930946641249,
 	},
 	Hazards = {},
 }
 ]=],
-["OldWood"] = [=[-- THE OLD WOOD (atlas: assets/duels/maps/OldWood.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
+["OldWood"] = [=[-- THE VERDANT RUINS (was THE OLD WOOD): painted stage, the user's painting (tools/painted_maps.py); Scenery is the stand-in while Atlas is 0
 return {
 	Id = "OldWood",
-	Name = "THE OLD WOOD",
-	Tagline = "Roots older than the shrines",
+	Name = "THE VERDANT RUINS",
+	Tagline = "The forest took the temple back",
 	Order = 4,
 	Home = { "ODO", "LIN" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
-	Art = {
-		Atlas = 127212752081630,
-		Sky = { 0, 0, 576, 256 },
-		Mid = { 0, 256, 576, 192 },
-		Floor = { 0, 448, 576, 64 },
-		Cloud = { 576, 0, 448, 40 },
-		Fog = { 576, 40, 448, 24 },
-		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
-		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
+	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
+		Atlas = 0, -- assets/duels/maps/OldWood.png (upload, then paste the id here)
+		Painted = true,
+		Sky = { 0, 0, 640, 360 }, -- the whole painting (far back); Effects are pinned to its pixels
+		Mid = { 0, 0, 640, 360 }, -- (painted: the middle layer is the effects canvas, no image)
+		Floor = { 0, 360, 640, 64 }, -- the walk surface cut from the painting, on the fighters' plane
 		FeetRow = 9, -- the floor image row feet stand on
-		SkyTop = 195, -- sky image rows above the floor image's top edge
+		SkyTop = 274, -- painting rows above the floor image's top edge
 	},
 	Palette = {
 		Sky = { { 10, 24, 20 }, { 18, 44, 32 }, { 30, 70, 46 }, { 58, 104, 60 }, { 110, 150, 80 }, { 14, 26, 20 } },
@@ -3876,7 +3987,7 @@ return {
 		Backdrop = { 10, 24, 20 },
 		Underfloor = { 20, 16, 12 },
 	},
-	Preview = { Thumb = 92318553072698 },
+	Preview = { Thumb = 0 }, -- assets/duels/maps/OldWood_thumb.png (upload, then paste the id here)
 	Music = 135677487604263,
 	Ambience = 96318573653839, -- amb_OldWood.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -3888,12 +3999,35 @@ return {
 		{ Kind = "Trees", Layer = "Mid", Every = 110, H = 120, Shape = "Round", Color = { 16, 34, 24 }, Trunk = { 44, 32, 24 }, Seed = 8 },
 		{ Kind = "Band", Layer = "Mid", Y = 178, H = 14, Color = { 24, 46, 30 } },
 	},
-	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
-		{ Kind = "Glow", Size = 7, Strength = 0.9, At = { { 322, 163 } } },
-		{ Kind = "Glow", Size = 4, Strength = 0.7, At = { { 96, 182 }, { 112, 184 }, { 462, 183 }, { 476, 180 }, { 220, 184 } }, Color = { 90, 232, 200 }, Core = { 200, 255, 240 } },
-		{ Kind = "Petals", Tree = { 500, 10, 40 }, Count = 8, Colours = { { 110, 180, 90 }, { 170, 230, 110 } } },
-		{ Kind = "Fireflies", Count = 22 },
-		{ Kind = "Mist", Count = 3, Color = { 150, 200, 160 }, Y = 20, Speed = 4 },
+	Effects = { -- painted-stage effects (positions are the painting's pixels)
+		{ Kind = "Flow", Color = { 230, 250, 255 }, Speed = 34, At = { { 311, 98, 11, 56 }, { 351, 98, 11, 58 }, { 358, 169, 16, 40 } } },
+		{ Kind = "Fireflies", Count = 24 },
+		{ Kind = "Glow", Size = 5, Strength = 0.8, At = { { 67, 184 }, { 569, 184 } }, Color = { 255, 200, 110 } },
+		{ Kind = "Glow", Size = 4, Strength = 0.8, At = { { 17, 217 }, { 91, 228 }, { 536, 228 }, { 622, 228 } }, Color = { 110, 230, 255 }, Core = { 200, 250, 255 } },
+		{ Kind = "Mist", Count = 3, Color = { 220, 240, 235 }, Y = 137, Speed = 3 },
+	},
+	-- until the painting is uploaded: the stage's previous hand-drawn art (uploaded), so nothing looks worse
+	Before = {
+		Art = {
+			Atlas = 127212752081630,
+			Sky = { 0, 0, 576, 256 },
+			Mid = { 0, 256, 576, 192 },
+			Floor = { 0, 448, 576, 64 },
+			Cloud = { 576, 0, 448, 40 },
+			Fog = { 576, 40, 448, 24 },
+			Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
+			ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
+			FeetRow = 9, -- the floor image row feet stand on
+			SkyTop = 195, -- sky image rows above the floor image's top edge
+		},
+		Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
+			{ Kind = "Glow", Size = 7, Strength = 0.9, At = { { 322, 163 } } },
+			{ Kind = "Glow", Size = 4, Strength = 0.7, At = { { 96, 182 }, { 112, 184 }, { 462, 183 }, { 476, 180 }, { 220, 184 } }, Color = { 90, 232, 200 }, Core = { 200, 255, 240 } },
+			{ Kind = "Petals", Tree = { 500, 10, 40 }, Count = 8, Colours = { { 110, 180, 90 }, { 170, 230, 110 } } },
+			{ Kind = "Fireflies", Count = 22 },
+			{ Kind = "Mist", Count = 3, Color = { 150, 200, 160 }, Y = 20, Speed = 4 },
+		},
+		Thumb = 92318553072698,
 	},
 	Hazards = {},
 }
@@ -3944,25 +4078,113 @@ return {
 	Hazards = {},
 }
 ]=],
-["SunwingKeep"] = [=[-- SUNWING KEEP (atlas: assets/duels/maps/SunwingKeep.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
+["ShatteredRealm"] = [=[-- THE SHATTERED REALM: a new painted stage, the user's painting (tools/painted_maps.py); Scenery is the stand-in while Atlas is 0
+return {
+	Id = "ShatteredRealm",
+	Name = "THE SHATTERED REALM",
+	Tagline = "Where the sky broke apart",
+	Order = 12,
+	Home = {}, -- arcade: these fighters' home stage
+	Rulesets = { Duel = true, Knockout = true },
+	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
+		Atlas = 0, -- assets/duels/maps/ShatteredRealm.png (upload, then paste the id here)
+		Painted = true,
+		Sky = { 0, 0, 640, 360 }, -- the whole painting (far back); Effects are pinned to its pixels
+		Mid = { 0, 0, 640, 360 }, -- (painted: the middle layer is the effects canvas, no image)
+		Floor = { 0, 360, 640, 64 }, -- the walk surface cut from the painting, on the fighters' plane
+		FeetRow = 9, -- the floor image row feet stand on
+		SkyTop = 269, -- painting rows above the floor image's top edge
+	},
+	Palette = {
+		Sky = { { 14, 8, 30 }, { 34, 18, 64 }, { 64, 30, 104 }, { 110, 56, 160 }, { 170, 110, 220 }, { 18, 10, 36 } },
+		Mid = { 46, 36, 66 },
+		Floor = { { 76, 70, 92 }, { 190, 120, 255 }, { 36, 30, 46 } },
+		Accent = { 190, 110, 255 },
+		Backdrop = { 14, 8, 30 },
+		Underfloor = { 18, 12, 30 },
+	},
+	Preview = { Thumb = 0 }, -- assets/duels/maps/ShatteredRealm_thumb.png (upload, then paste the id here)
+	Music = 133545357700305, -- the Crimson Battlefield track for now (an uploaded track of this game)
+	Ambience = 0,
+	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Knockout = { HalfWidth = 13, Platforms = { { X = -8, Y = 4.5, W = 5 }, { X = 8, Y = 4.5, W = 5 }, { X = 0, Y = 9.5, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
+	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
+		{ Kind = "Disc", Layer = "Sky", X = 340, Y = 80, R = 46, Color = { 180, 170, 220 }, Halo = { 110, 56, 160 } },
+		{ Kind = "Blocks", Layer = "Sky", Min = 20, Max = 50, MinW = 10, MaxW = 24, Gap = { 40, 120 }, Color = { 64, 50, 90 }, Seed = 5, Z = 1 },
+		{ Kind = "Panels", Layer = "Mid", Every = 160, W = 18, Color = { 54, 44, 76 } },
+	},
+	Effects = { -- painted-stage effects (positions are the painting's pixels)
+		{ Kind = "Stars", Count = 20 },
+		{ Kind = "Bolt", Every = 4, At = { { 144, 0, 167 }, { 522, 0, 211 }, { 278, 11, 122 }, { 600, 22, 167 } } },
+		{ Kind = "Flash", Every = 8, Color = { 200, 140, 255 } },
+		{ Kind = "Glow", Size = 7, Strength = 1, At = { { 28, 211 }, { 117, 222 }, { 522, 217 }, { 611, 211 } }, Color = { 200, 90, 255 }, Core = { 240, 200, 255 } },
+		{ Kind = "Sparks", From = { { 28, 211 }, { 611, 211 } }, Count = 8, Color = { 230, 190, 255 } },
+		{ Kind = "Glint", At = { { 67, 89 }, { 156, 172 }, { 591, 122 }, { 247, 102 } }, Color = { 230, 220, 255 } },
+	},
+	Hazards = {},
+}
+]=],
+["SunkenTemple"] = [=[-- THE SUNKEN TEMPLE: a new painted stage, the user's painting (tools/painted_maps.py); Scenery is the stand-in while Atlas is 0
+return {
+	Id = "SunkenTemple",
+	Name = "THE SUNKEN TEMPLE",
+	Tagline = "Something old still circles below",
+	Order = 11,
+	Home = {}, -- arcade: these fighters' home stage
+	Rulesets = { Duel = true, Knockout = true },
+	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
+		Atlas = 0, -- assets/duels/maps/SunkenTemple.png (upload, then paste the id here)
+		Painted = true,
+		Sky = { 0, 0, 640, 360 }, -- the whole painting (far back); Effects are pinned to its pixels
+		Mid = { 0, 0, 640, 360 }, -- (painted: the middle layer is the effects canvas, no image)
+		Floor = { 0, 360, 640, 64 }, -- the walk surface cut from the painting, on the fighters' plane
+		FeetRow = 9, -- the floor image row feet stand on
+		SkyTop = 269, -- painting rows above the floor image's top edge
+	},
+	Palette = {
+		Sky = { { 8, 30, 52 }, { 14, 52, 84 }, { 22, 82, 118 }, { 40, 120, 150 }, { 90, 170, 190 }, { 10, 36, 56 } },
+		Mid = { 20, 58, 80 },
+		Floor = { { 70, 104, 110 }, { 110, 220, 230 }, { 30, 52, 60 } },
+		Accent = { 80, 230, 255 },
+		Backdrop = { 8, 30, 52 },
+		Underfloor = { 10, 24, 36 },
+	},
+	Preview = { Thumb = 0 }, -- assets/duels/maps/SunkenTemple_thumb.png (upload, then paste the id here)
+	Music = 135875507885396, -- the Undershrine track for now (an uploaded track of this game)
+	Ambience = 0,
+	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
+	Knockout = { HalfWidth = 12, Platforms = { { X = -7, Y = 4, W = 5 }, { X = 7, Y = 4, W = 5 }, { X = 0, Y = 8.5, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
+	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
+		{ Kind = "Band", Layer = "Sky", Y = 40, H = 3, Color = { 40, 120, 150 } },
+		{ Kind = "Ridge", Layer = "Sky", Base = 222, Height = 40, Freq = 0.05, Seed = 7, Color = { 14, 52, 84 }, Z = 2 },
+		{ Kind = "Panels", Layer = "Mid", Every = 110, W = 16, Color = { 30, 70, 90 } },
+	},
+	Effects = { -- painted-stage effects (positions are the painting's pixels)
+		{ Kind = "Glow", Size = 8, Strength = 1, At = { { 244, 202 }, { 396, 202 } }, Color = { 40, 200, 255 }, Core = { 190, 250, 255 } },
+		{ Kind = "Bubbles", From = { { 244, 198 }, { 396, 198 }, { 122, 278 }, { 522, 278 }, { 44, 311 } }, Count = 22 },
+		{ Kind = "School", Y = 172, Speed = 14, Count = 12 },
+		{ Kind = "School", Y = 67, Speed = 8, Count = 8, Color = { 110, 170, 190 } },
+		{ Kind = "Fireflies", Count = 10 },
+	},
+	Hazards = {},
+}
+]=],
+["SunwingKeep"] = [=[-- SUNWING SANCTUM (was SUNWING KEEP): painted stage, the user's painting (tools/painted_maps.py); Scenery is the stand-in while Atlas is 0
 return {
 	Id = "SunwingKeep",
-	Name = "SUNWING KEEP",
-	Tagline = "Banners above the clouds",
+	Name = "SUNWING SANCTUM",
+	Tagline = "Palaces adrift above the clouds",
 	Order = 8,
 	Home = { "AUREL", "SEIRYU", "PIP" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
-	Art = {
-		Atlas = 124064628613446,
-		Sky = { 0, 0, 576, 256 },
-		Mid = { 0, 256, 576, 192 },
-		Floor = { 0, 448, 576, 64 },
-		Cloud = { 576, 0, 448, 40 },
-		Fog = { 576, 40, 448, 24 },
-		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
-		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
+	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
+		Atlas = 0, -- assets/duels/maps/SunwingKeep.png (upload, then paste the id here)
+		Painted = true,
+		Sky = { 0, 0, 640, 360 }, -- the whole painting (far back); Effects are pinned to its pixels
+		Mid = { 0, 0, 640, 360 }, -- (painted: the middle layer is the effects canvas, no image)
+		Floor = { 0, 360, 640, 64 }, -- the walk surface cut from the painting, on the fighters' plane
 		FeetRow = 9, -- the floor image row feet stand on
-		SkyTop = 195, -- sky image rows above the floor image's top edge
+		SkyTop = 267, -- painting rows above the floor image's top edge
 	},
 	Palette = {
 		Sky = { { 120, 170, 230 }, { 160, 200, 240 }, { 200, 224, 246 }, { 236, 240, 250 }, { 250, 246, 236 }, { 140, 160, 190 } },
@@ -3972,7 +4194,7 @@ return {
 		Backdrop = { 120, 170, 230 },
 		Underfloor = { 110, 120, 140 },
 	},
-	Preview = { Thumb = 72834918869320 },
+	Preview = { Thumb = 0 }, -- assets/duels/maps/SunwingKeep_thumb.png (upload, then paste the id here)
 	Music = 73572192808928,
 	Ambience = 102639741977655, -- amb_SunwingKeep.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -3985,10 +4207,33 @@ return {
 		{ Kind = "Band", Layer = "Mid", Y = 172, H = 20, Color = { 150, 156, 182 } },
 		{ Kind = "Blocks", Layer = "Mid", Base = 172, Min = 6, Max = 6, MinW = 8, MaxW = 8, Gap = { 6, 6 }, Color = { 150, 156, 182 }, Seed = 1 },
 	},
-	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
-		{ Kind = "Glint", At = { { 422, 51 }, { 482, 51 } }, Color = { 255, 248, 200 } },
-		{ Kind = "Banners", At = { { 198, 63 }, { 342, 63 } }, H = 46, W = 9, Color = { 36, 66, 140 }, Trim = { 232, 196, 90 } },
-		{ Kind = "Petals", Tree = { 288, 10, 280 }, Count = 10, Colours = { { 255, 255, 255 }, { 246, 220, 140 } } },
+	Effects = { -- painted-stage effects (positions are the painting's pixels)
+		{ Kind = "Flow", Color = { 240, 250, 255 }, Speed = 38, At = { { 42, 98, 18, 67 }, { 240, 183, 16, 33 }, { 556, 139, 18, 56 }, { 172, 167, 9, 44 } } },
+		{ Kind = "Mist", Count = 3, Color = { 245, 248, 255 }, Y = 128, Speed = 6 },
+		{ Kind = "Glow", Size = 7, Strength = 1, At = { { 148, 197 }, { 491, 197 } }, Color = { 255, 190, 70 } },
+		{ Kind = "Glint", At = { { 56, 178 }, { 338, 156 }, { 384, 156 }, { 580, 178 } }, Color = { 255, 240, 180 } },
+		{ Kind = "Petals", Tree = { 44, 72, 34 }, Count = 10, Colours = { { 150, 220, 230 }, { 230, 250, 255 } } },
+	},
+	-- until the painting is uploaded: the stage's previous hand-drawn art (uploaded), so nothing looks worse
+	Before = {
+		Art = {
+			Atlas = 124064628613446,
+			Sky = { 0, 0, 576, 256 },
+			Mid = { 0, 256, 576, 192 },
+			Floor = { 0, 448, 576, 64 },
+			Cloud = { 576, 0, 448, 40 },
+			Fog = { 576, 40, 448, 24 },
+			Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
+			ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
+			FeetRow = 9, -- the floor image row feet stand on
+			SkyTop = 195, -- sky image rows above the floor image's top edge
+		},
+		Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
+			{ Kind = "Glint", At = { { 422, 51 }, { 482, 51 } }, Color = { 255, 248, 200 } },
+			{ Kind = "Banners", At = { { 198, 63 }, { 342, 63 } }, H = 46, W = 9, Color = { 36, 66, 140 }, Trim = { 232, 196, 90 } },
+			{ Kind = "Petals", Tree = { 288, 10, 280 }, Count = 10, Colours = { { 255, 255, 255 }, { 246, 220, 140 } } },
+		},
+		Thumb = 72834918869320,
 	},
 	Hazards = {},
 }
@@ -4109,11 +4354,45 @@ return {
 	  Hazards = {}   (off by default; Phase 7)
 	The server builds collision from Duel; the client draws from Art / Palette / Effects.
 
+	PAINTED stages: Art = { Atlas, Painted = true, Sky = the whole painting, Floor = the strip under the feet, FeetRow,
+	  SkyTop } and the Effects' pixel coordinates are the painting's (Maps.Layout gives the stand-in layout until uploaded)
 	Maps.Get(id) -> map (the default for an unknown id)   Maps.Valid(id) -> bool   Maps.List(opts) -> { maps }
 	  opts: { Training = true } includes the practice hall; otherwise only fight stages, by Order
 	Maps.HomeOf(fighterName) -> map id   Maps.Default
 ]]
 local Maps = { Default = "LanternShrine", ById = {} }
+-- a PAINTED stage (Art.Painted: tools/painted_maps.py) with no atlas yet is drawn as it was before (Before = { Art,
+-- Effects, Thumb }: its previous uploaded art), or else in the hand-drawn stages' layout with its Scenery stand-in
+Maps.StandIn = { Atlas = 0, Sky = { 0, 0, 576, 256 }, Mid = { 0, 256, 576, 192 }, Floor = { 0, 448, 576, 64 }, Cloud = { 576, 0, 448, 40 }, Fog = { 576, 40, 448, 24 }, FeetRow = 9, SkyTop = 195 }
+
+local function waiting(map)
+	return map.Art.Painted and (tonumber(map.Art.Atlas) or 0) == 0
+end
+
+-- the art to draw a map with (its Art, or what stands in until its painting is uploaded)
+function Maps.Layout(map)
+	if waiting(map) then
+		return map.Before and map.Before.Art or Maps.StandIn
+	end
+	return map.Art
+end
+
+-- the animated effects that go with that art
+function Maps.EffectsOf(map)
+	if waiting(map) then
+		return map.Before and map.Before.Effects or {}
+	end
+	return map.Effects or {}
+end
+
+-- the stage-select thumbnail id (0 = none yet)
+function Maps.ThumbOf(map)
+	local t = tonumber(map.Preview and map.Preview.Thumb) or 0
+	if t == 0 and waiting(map) and map.Before then
+		return tonumber(map.Before.Thumb) or 0
+	end
+	return t
+end
 
 for _, m in ipairs(script:GetChildren()) do
 	if m:IsA("ModuleScript") then
@@ -4622,6 +4901,9 @@ function Scenery.Rects(map, detail)
 	detail = math.max(1, math.floor(detail or 1))
 	local out = {}
 	local art, pal = map.Art, map.Palette
+	if art.Painted then -- a painted stage waiting for its upload: the layout it is drawn in meanwhile
+		art = require(script.Parent:WaitForChild("Maps")).Layout(map)
+	end
 	local W, SH, MH, FH = art.Sky[3], art.Sky[4], art.Mid[4], art.Floor[4]
 	local horizon = art.SkyTop
 	local size = { Sky = { W, SH }, Mid = { art.Mid[3], MH }, Floor = { art.Floor[3], FH } }
@@ -10492,7 +10774,10 @@ DUEL_CLIENT = {
 	layers behind the fighters - sky, middle, platform - each sized so one art pixel is exactly as big on
 	screen as one fighter pixel. Then animates it, always in whole art pixels so nothing smears: drifting
 	clouds and fog strips, plus the map's Effects (Stars, Glow, Petals, Embers, Rain, Snow, Fireflies,
-	Sparks, Grid, Banners, Train, Blink, Pulse, Flow, Glint, Smoke, Mist, Splash, Flash). Effects pinned to the picture wait for its atlas.
+	Sparks, Grid, Banners, Train, Blink, Pulse, Flow, Glint, Smoke, Mist, Splash, Flash, Bubbles, Bolt, School). Effects pinned to the picture wait for its atlas.
+	PAINTED stages (Art.Painted, tools/painted_maps.py): one painting on the sky layer and a floor strip cut from it on
+	the fighters' plane; the middle layer is an empty canvas lined up with the painting, so every effect's pixel
+	coordinates are the painting's own. No atlas yet: the shared layout below with the map's Scenery stand-in.
 	FOREGROUND: a map whose Art has a Fore rect gets a fourth layer IN FRONT of the fighters (tools/fore_art.py):
 	silhouettes tiled across the stage whose top edge sits Art.ForeTop floor rows under the floor image's top, so
 	it covers only the platform's front face, never a fighter's feet, and moves with its own parallax. Until a map's Atlas id is uploaded, its Scenery shapes (Duels.Scenery) stand in so it stays playable.
@@ -10511,7 +10796,7 @@ local ArenaView = {}
 -- every Effects kind a map may use (tests check the map data against this)
 ArenaView.EffectKinds = { Stars = true, Glow = true, Petals = true, Embers = true, Sparks = true, Rain = true, Snow = true, Fireflies = true,
 	Grid = true, Banners = true, Train = true, Blink = true, Pulse = true, Flow = true, Glint = true,
-	Smoke = true, Mist = true, Splash = true, Flash = true }
+	Smoke = true, Mist = true, Splash = true, Flash = true, Bubbles = true, Bolt = true, School = true }
 ArenaView.ForeZ = 0.8 -- the foreground layer's depth (in front of the fighters at z = 0)
 local A, P = DuelConfig.Arena, DuelConfig.Pixel
 local folder, conn
@@ -10696,8 +10981,10 @@ function ArenaView.Build(mapId, rules)
 	local view = CameraRig.View()
 	S = view.Scale
 	layers = {}
+	art = Maps.Layout(map) -- (a painted stage not uploaded yet: its previous art, or the stand-in layout)
 	atlas = tonumber(art.Atlas) or 0
 	local hasArt = atlas > 0
+	local painted = art.Painted and hasArt
 	local W = art.Sky[3]
 	CameraRig.StageWidth = W
 	local left = -W / 2 * P
@@ -10709,9 +10996,14 @@ function ArenaView.Build(mapId, rules)
 	frame(back, 0, 0, BW, BH / 2, col(pal.Backdrop), 0, 1)
 	frame(back, 0, BH / 2, BW, BH / 2, col(pal.Underfloor), 0, 1)
 	local sky = layer("Sky", W, art.Sky[4], left, floorTop + art.SkyTop * P, -6, view)
-	local mid = layer("Middle", W, art.Mid[4], left, floorTop + art.Mid[4] * P, -3, view)
+	local mid
+	if painted then -- the effects canvas: exactly over the painting, a hair in front of it
+		mid = layer("Middle", W, art.Sky[4], left, floorTop + art.SkyTop * P, -5.9, view)
+	else
+		mid = layer("Middle", W, art.Mid[4], left, floorTop + art.Mid[4] * P, -3, view)
+	end
 	local floor = layer("Platform", W, art.Floor[4], left, floorTop, -0.3, view)
-	local MH = art.Mid[4]
+	local MH = painted and art.Sky[4] or art.Mid[4]
 	local fore
 	if hasArt and art.Fore then
 		fore = layer("Fore", W, art.Fore[4], left, floorTop - (art.ForeTop or 16) * P, ArenaView.ForeZ, view)
@@ -10721,11 +11013,13 @@ function ArenaView.Build(mapId, rules)
 	local rng = Random.new(7)
 	if hasArt then
 		image(sky, art.Sky, 0, 0, 1)
-		image(mid, art.Mid, 0, 0, 2)
+		if not painted then
+			image(mid, art.Mid, 0, 0, 2)
+		end
 		image(floor, art.Floor, 0, 0, 1)
 		for i = 0, 2 do -- three copies of each strip wrap seamlessly as they drift
-			clouds[i + 1] = image(sky, art.Cloud, i * art.Cloud[3], 52, 3, 0.25)
-			fogs[i + 1] = image(sky, art.Fog, i * art.Fog[3], art.SkyTop - 30, 4, 0.2)
+			clouds[i + 1] = art.Cloud and image(sky, art.Cloud, i * art.Cloud[3], 52, 3, 0.25) or nil
+			fogs[i + 1] = art.Fog and image(sky, art.Fog, i * art.Fog[3], art.SkyTop - 30, 4, 0.2) or nil
 		end
 		if fore then -- the strip wraps seamlessly: tile it across the stage
 			for x = 0, W - 1, art.Fore[3] do
@@ -10837,10 +11131,92 @@ function ArenaView.Build(mapId, rules)
 		end
 	end
 	function K.Embers(e)
-		return risers(e, rgb(255, 190, 90), { 3, 6 })
+		return risers(e, e.Color and col(e.Color) or rgb(255, 190, 90), { 3, 6 })
 	end
 	function K.Sparks(e)
-		return risers(e, rgb(255, 236, 160), { 10, 22 })
+		return risers(e, e.Color and col(e.Color) or rgb(255, 236, 160), { 10, 22 })
+	end
+	function K.Bubbles(e) -- underwater: bubbles wobbling up from vents and braziers (From) or the sea floor, growing a little
+		local from = e.From
+		local c = col(e.Color or { 190, 236, 255 })
+		local list = {}
+		local function reset(p, anywhere)
+			if from and #from > 0 and rng:NextNumber() < 0.7 then
+				local l = from[rng:NextInteger(1, #from)]
+				p.x, p.y = l[1] + rng:NextNumber(-4, 4), l[2]
+			else
+				p.x, p.y = rng:NextNumber(0, W), MH - rng:NextNumber(0, 30)
+			end
+			if anywhere then
+				p.y -= rng:NextNumber(0, MH * 0.6)
+			end
+			p.v, p.ph, p.big = rng:NextNumber(10, 22), rng:NextNumber(0, 6.28), rng:NextNumber() < 0.3
+		end
+		for i = 1, e.Count or 16 do
+			local p = { f = frame(mid, 0, 0, 1, 1, c, 0.15, 4) }
+			reset(p, true)
+			list[i] = p
+		end
+		return function(t, dt)
+			for _, p in ipairs(list) do
+				p.y -= p.v * dt
+				if p.y < 2 then
+					reset(p, false)
+				end
+				local s = p.big and p.y < MH * 0.5 and 2 or 1
+				p.f.Size = px(s, s)
+				p.f.Position = px(math.floor(p.x + math.sin(t * 3 + p.ph) * 1.5), math.floor(p.y))
+			end
+		end
+	end
+	function K.Bolt(e) -- lightning: a jagged bolt down one of the At lanes { x, top, bottom } every e.Every seconds, two flickers
+		local lanes = e.At or { { W / 2, 0, MH / 2 } }
+		local c, glow = col(e.Color or { 236, 210, 255 }), col(e.Glow or { 170, 90, 255 })
+		local SEG = 28
+		local segs = {}
+		for i = 1, SEG do
+			segs[i] = { core = frame(mid, 0, 0, 1, 4, c, 0, 5), halo = frame(mid, 0, 0, 3, 4, glow, 0.55, 4) }
+		end
+		local every, last, lane = e.Every or 5, -1, 1
+		local function strike(n)
+			local l = lanes[n]
+			local x, y = l[1], l[2]
+			local step = math.max(2, math.floor((l[3] - l[2]) / SEG))
+			for _, sg in ipairs(segs) do
+				sg.core.Position, sg.halo.Position = px(math.floor(x), y), px(math.floor(x) - 1, y)
+				sg.core.Size, sg.halo.Size = px(1, step), px(3, step)
+				x += rng:NextInteger(-3, 3)
+				y += step
+			end
+		end
+		return function(t)
+			local k = math.floor(t / every)
+			if k ~= last then
+				last = k
+				lane = rng:NextInteger(1, #lanes)
+				strike(lane)
+			end
+			local p = t % every
+			local on = p < 0.1 or (p > 0.17 and p < 0.25)
+			for _, sg in ipairs(segs) do
+				sg.core.Visible, sg.halo.Visible = on, on
+			end
+		end
+	end
+	function K.School(e) -- a school of small fish crossing the scene (Y rows, Speed px/s, wrapping), flicking as they turn
+		local c = col(e.Color or { 150, 200, 210 })
+		local y0, speed = e.Y or MH / 2, e.Speed or 12
+		local list = {}
+		for i = 1, e.Count or 10 do
+			list[i] = { f = frame(mid, 0, 0, 2, 1, c, 0.3, 3), dx = rng:NextNumber(0, 40), dy = rng:NextNumber(-8, 8), ph = rng:NextNumber(0, 6.28) }
+		end
+		local span = W + 80
+		return function(t)
+			local head = (t * speed) % span - 40
+			for _, f in ipairs(list) do
+				f.f.Position = px(math.floor(head - f.dx), math.floor(y0 + f.dy + math.sin(t * 1.7 + f.ph) * 2))
+			end
+		end
 	end
 	-- falling weather over the whole sky: Rain streaks (1 x 3) and Snow (1 x 1, slow, swaying)
 	local function fall(e, w, h, colour, transp, speed, sway)
@@ -10949,17 +11325,25 @@ function ArenaView.Build(mapId, rules)
 			end
 		end
 	end
-	function K.Flow(e) -- bright streaks running down a lava fall (sky layer)
+	function K.Flow(e) -- bright streaks running down a lava fall or a waterfall (sky layer)
 		local list = {}
+		local c = col(e.Color or { 255, 240, 160 })
 		for _, r in ipairs(e.At or {}) do
-			for k = 0, math.max(1, r[4] // 24) do
-				table.insert(list, { f = frame(sky, r[1], r[2], math.max(1, r[3] - 2), 4, col(e.Color or { 255, 240, 160 }), 0, 2), r = r, o = k * 24 + rng:NextInteger(0, 10) })
+			if r[3] <= 6 then -- a narrow fall: one streak as wide as it
+				for k = 0, math.max(1, r[4] // 24) do
+					table.insert(list, { f = frame(sky, r[1], r[2], math.max(1, r[3] - 2), 4, c, 0, 2), x = r[1] + 1, r = r, o = k * 24 + rng:NextInteger(0, 10), v = 1, h = 4 })
+				end
+			else -- a wide fall: thin 1 px streaks of different lengths and speeds across it, half see-through
+				for _ = 1, math.max(3, (r[3] // 3) * math.max(1, r[4] // 30)) do
+					local h = rng:NextInteger(3, 7)
+					table.insert(list, { f = frame(sky, r[1], r[2], 1, h, c, rng:NextNumber(0.25, 0.55), 2), x = r[1] + rng:NextInteger(0, r[3] - 1), r = r, o = rng:NextInteger(0, r[4]), v = rng:NextNumber(0.8, 1.3), h = h })
+				end
 			end
 		end
 		local speed = e.Speed or 40
 		return function(t)
 			for _, d in ipairs(list) do
-				d.f.Position = px(d.r[1] + 1, d.r[2] + math.floor(t * speed + d.o) % math.max(1, d.r[4] - 4))
+				d.f.Position = px(d.x, d.r[2] + math.floor(t * speed * d.v + d.o) % math.max(1, d.r[4] - d.h))
 			end
 		end
 	end
@@ -11068,7 +11452,7 @@ function ArenaView.Build(mapId, rules)
 	-- EFFECTS LITE (settings): half the particles, and no mist or smoke (the costliest: big, see-through, many)
 	local lite = Kit.LiteFx
 	ArenaView.Lite = lite
-	for _, e0 in ipairs(map.Effects or {}) do
+	for _, e0 in ipairs(Maps.EffectsOf(map)) do
 		local e = e0
 		if lite and e.Count then
 			e = table.clone(e0)
@@ -11087,7 +11471,7 @@ function ArenaView.Build(mapId, rules)
 	folder.Parent = workspace
 
 	local t = 0
-	local cw, fw = art.Cloud[3], art.Fog[3]
+	local cw, fw = art.Cloud and art.Cloud[3] or 1, art.Fog and art.Fog[3] or 1
 	conn = RunService.RenderStepped:Connect(function(dt)
 		if Kit.StillMenus and Kit.InMenu then -- MENU MOTION: STILL holds the stage still behind the menus
 			return
@@ -16440,7 +16824,7 @@ end)
 ]==],
 ["MainMenu"] = [==[--[[
 	MAIN MENU  (StarterPlayerScripts.Duels.MainMenu)   - MainMenuController + MainMenuAnimations
-	Drawn over the live Lantern Shrine arena (sky, shrine and platform layers at different depths; the menu
+	Drawn over the live Moonlit Shrine arena (Maps.Default) (sky, shrine and platform layers at different depths; the menu
 	pans the camera slowly so they slide past each other in real parallax, with the clouds, fog, embers and
 	lantern flicker already animating), plus petals and twinkling stars of its own.
 	  left edge    a soft dark fade from the real screen edge (not the 16:9 stage's edge) so the type reads
@@ -17012,7 +17396,7 @@ end
 -- the stage drawn small: its thumbnail if uploaded, otherwise its Scenery shapes (as in the arena)
 local function preview(parent, map, name, detail)
 	local box = Kit.make("Frame", { Name = name, BackgroundColor3 = rgb(map.Palette.Backdrop), ClipsDescendants = true, Size = UDim2.fromScale(1, 1) }, parent)
-	local thumb = tonumber(map.Preview and map.Preview.Thumb) or 0
+	local thumb = Maps.ThumbOf(map)
 	if thumb > 0 then
 		local img = Kit.make("ImageLabel", { Name = "Thumb", BackgroundTransparency = 1, Image = "rbxassetid://" .. thumb, ScaleType = Enum.ScaleType.Crop, Size = UDim2.fromScale(1, 1) }, box)
 		pcall(function()
@@ -17021,14 +17405,15 @@ local function preview(parent, map, name, detail)
 		return box
 	end
 	-- no thumbnail: the part around the horizon, from the stage's atlas when it has one, else its Scenery shapes
-	local art = map.Art
+	local art = Maps.Layout(map)
 	local W, horizon, MH = art.Sky[3], art.SkyTop, art.Mid[4]
 	local top, bottom = math.max(0, horizon - 150), horizon + 30
 	local x0, x1 = W * 0.18, W * 0.82
 	local offset = { Sky = 0, Mid = horizon - MH, Floor = horizon }
 	local atlas = tonumber(art.Atlas) or 0
 	if atlas > 0 then
-		for i, part in ipairs({ { "Sky", art.Sky }, { "Mid", art.Mid }, { "Floor", art.Floor } }) do
+		-- (a painted stage: the whole picture is its sky; the middle layer is only for effects)
+		for i, part in ipairs(art.Painted and { { "Sky", art.Sky }, { "Floor", art.Floor } } or { { "Sky", art.Sky }, { "Mid", art.Mid }, { "Floor", art.Floor } }) do
 			local r, y = part[2], offset[part[1]]
 			local img = Kit.make("ImageLabel", { Name = "Atlas" .. part[1], BackgroundTransparency = 1, Image = "rbxassetid://" .. atlas, ImageRectOffset = Vector2.new(r[1], r[2]), ImageRectSize = Vector2.new(r[3], r[4]), ZIndex = (parent.ZIndex or 1) + i,
 				Position = UDim2.fromScale(-x0 / (x1 - x0), (y - top) / (bottom - top)), Size = UDim2.fromScale(r[3] / (x1 - x0), r[4] / (bottom - top)) }, box)
@@ -17139,7 +17524,7 @@ function MapSelect.Build(router, stage, net)
 			big = preview(bigHolder, e.Map, "Stage", 2)
 			nameL.Text = e.Map.Name
 			tagL.Text = string.upper(e.Map.Tagline or "")
-			local art = (tonumber(e.Map.Art.Atlas) or 0) > 0
+			local art = (tonumber(Maps.Layout(e.Map).Atlas) or 0) > 0
 			noteL.Text = art and "" or "ART IN PROGRESS: STAND-IN SCENERY UNTIL THIS STAGE'S PAINTED ART IS UPLOADED."
 		else
 			big = Kit.make("Frame", { Name = "Stage", BackgroundColor3 = C.Plum, Size = UDim2.fromScale(1, 1) }, bigHolder)
@@ -24243,7 +24628,7 @@ check(view.Sky.Position.Z < view.Middle.Position.Z and view.Middle.Position.Z < 
 do
 	local Scenery = env.require(RS.Duels.Scenery)
 	for _, m in ipairs(Maps.List({ Training = true })) do
-		if (tonumber(m.Art.Atlas) or 0) == 0 then
+		if (tonumber(Maps.Layout(m).Atlas) or 0) == 0 then
 			check(type(m.Scenery) == "table" and #m.Scenery > 0, m.Id .. ": has Scenery shapes for while its atlas is missing")
 			local a, b = Scenery.Rects(m, 1), Scenery.Rects(m, 1)
 			local same = #a == #b
@@ -24251,7 +24636,8 @@ do
 				same = same and a[i].X == b[i].X and a[i].Y == b[i].Y and a[i].W == b[i].W
 			end
 			check(same, m.Id .. ": the same picture every time (" .. #a .. " pieces)")
-			local size = { Sky = { m.Art.Sky[3], m.Art.Sky[4] }, Mid = { m.Art.Mid[3], m.Art.Mid[4] }, Floor = { m.Art.Floor[3], m.Art.Floor[4] } }
+			local L = Maps.Layout(m)
+			local size = { Sky = { L.Sky[3], L.Sky[4] }, Mid = { L.Mid[3], L.Mid[4] }, Floor = { L.Floor[3], L.Floor[4] } }
 			local inside, kinds = true, {}
 			for _, r in ipairs(a) do
 				local sz = size[r.Layer]
@@ -24338,7 +24724,7 @@ local function sharpAt(w, h, tag)
 	local plat = av.Platform
 	local lx, ly, k = project(plat.Position.X - plat.Size.X / 2, plat.Position.Y + plat.Size.Y / 2, plat.Position.Z)
 	local lw = plat.Size.X * k
-	check(math.abs(lw - Maps.Get("LanternShrine").Art.Floor[3] * sc) < 1e-3 and whole(lx) and whole(ly), tag .. ": arena art pixels match the fighters' (" .. lw .. ")")
+	check(math.abs(lw - Maps.Layout(Maps.Get("LanternShrine")).Floor[3] * sc) < 1e-3 and whole(lx) and whole(ly), tag .. ": arena art pixels match the fighters' (" .. lw .. ")")
 	check(whole((x - lx) / sc), tag .. ": fighter and arena share one pixel grid")
 end
 sharpAt(1920, 1080, "1920x1080")
@@ -26333,8 +26719,8 @@ do
 	local MapsS = env.require(RS.Duels.Maps)
 	local AVk = env.require(cfolder.ArenaView)
 	local list = MapsS.List()
-	check(#list == 9 and list[1].Id == "LanternShrine" and list[9].Id == "CrimsonBattlefield", "nine fight stages, Lantern Shrine first, Crimson Battlefield last (" .. #list .. ")")
-	check(#MapsS.List({ Training = true }) == 10 and MapsS.Get("PracticeHall").Training, "the practice hall is listed only for training")
+	check(#list == 12 and list[1].Id == "LanternShrine" and list[12].Id == "ShatteredRealm", "twelve fight stages, the Moonlit Shrine first, the Shattered Realm last (" .. #list .. ")")
+	check(#MapsS.List({ Training = true }) == 13 and MapsS.Get("PracticeHall").Training, "the practice hall is listed only for training")
 	local ids, everyHome = {}, true
 	for _, m in ipairs(MapsS.List({ Training = true })) do
 		local ok = type(m.Name) == "string" and m.Art and #m.Art.Sky == 4 and #m.Palette.Sky >= 2 and #m.Palette.Floor == 3
@@ -26346,6 +26732,9 @@ do
 		ids[m.Name] = true
 		for _, e in ipairs(m.Effects) do
 			check(AVk.EffectKinds[e.Kind] == true, m.Id .. ": effect " .. tostring(e.Kind) .. " is one the view knows")
+		end
+		for _, e in ipairs(m.Before and m.Before.Effects or {}) do
+			check(AVk.EffectKinds[e.Kind] == true, m.Id .. ": its previous art's effect " .. tostring(e.Kind) .. " is one the view knows")
 		end
 	end
 	for _, f in ipairs(DuelConfig.Roster) do
@@ -26385,8 +26774,8 @@ do
 				m.Art.Atlas = 1
 			end
 			local ok, err = pcall(AV.Build, m.Id)
-			E.__STEP(0.3)
 			local v = E.workspace:FindFirstChild("ArenaView")
+			check(v and v:GetAttribute("MapId") == m.Id, m.Id .. ": the arena draws it")
 			local n = 0
 			for _, d in ipairs(v and v.Middle.Canvas:GetDescendants() or {}) do
 				n += d:IsA("Frame") and 1 or 0
@@ -26403,7 +26792,13 @@ do
 			end
 			-- the foreground: in front of the fighters, tiled across the stage, its top edge under the feet row on screen
 			local fore = v and v:FindFirstChild("Fore")
-			if not fore then
+			if m.Art.Painted then
+				-- a painted stage: the front of the platform is in its floor strip; no separate foreground
+				if fore then
+					foreOk = false
+					print("painted stage with a foreground:", m.Id)
+				end
+			elseif not fore then
 				foreOk = false
 				print("no foreground:", m.Id)
 			else
@@ -26419,12 +26814,34 @@ do
 					print("foreground:", m.Id, fore.Position.Z, topOnScreen, tiles)
 				end
 			end
+			E.__STEP(0.3) -- the effects run a few frames
 			m.Art.Atlas = saved
 		end
 		AV.Build("NeonRooftops")
 		check(allOk, "every stage builds with its art and its animated effects")
 		check(maxStage > 0, "performance: the busiest stage is " .. maxStage .. " instances (budget 700)")
 		check(foreOk, "every stage has a foreground layer in front of the fighters that never covers their feet")
+		do -- PAINTED stages: before the upload, the previous art; after, the painting with the effects canvas over it
+			local shrine = MapsS.Get("LanternShrine")
+			check(shrine.Art.Painted and MapsS.Layout(shrine) == shrine.Before.Art and MapsS.ThumbOf(shrine) == shrine.Before.Thumb, "a painted stage waiting for its upload keeps its previous art and thumbnail")
+			check(MapsS.Layout(MapsS.Get("SunkenTemple")) == MapsS.StandIn and #MapsS.EffectsOf(MapsS.Get("SunkenTemple")) == 0, "a new painted stage waits with its stand-in scenery and no pinned effects")
+			AV.Build("LanternShrine")
+			local v0 = E.workspace:FindFirstChild("ArenaView")
+			local img = v0.Sky.Canvas:FindFirstChildOfClass("ImageLabel")
+			check(img and img.Image == "rbxassetid://" .. shrine.Before.Art.Atlas, "before the upload: the shrine's old uploaded art")
+			local saved = shrine.Art.Atlas
+			shrine.Art.Atlas = 4242
+			AV.Build("LanternShrine")
+			local v1 = E.workspace:FindFirstChild("ArenaView")
+			img = v1.Sky.Canvas:FindFirstChildOfClass("ImageLabel")
+			check(img and img.Image == "rbxassetid://4242" and img.ImageRectSize.X == shrine.Art.Sky[3] and img.ImageRectSize.Y == shrine.Art.Sky[4], "uploaded: the whole painting on the sky layer")
+			check(math.abs(v1.Middle.Position.X - v1.Sky.Position.X) < 0.5 and v1.Middle.Position.Z > v1.Sky.Position.Z and v1.Middle.Position.Z < v1.Sky.Position.Z + 0.2
+				and v1.Middle.Canvas:FindFirstChildOfClass("ImageLabel") == nil, "the effects canvas sits just in front of the painting, lined up with it")
+			check(v1.Platform.Canvas:FindFirstChildOfClass("ImageLabel").ImageRectOffset.Y == shrine.Art.Floor[2], "the walk surface strip is cut from the painting")
+			check(CameraRig.StageWidth == shrine.Art.Sky[3], "the camera pans across the painting's width")
+			shrine.Art.Atlas = saved
+			AV.Build("NeonRooftops")
+		end
 		do -- with no atlas there is no foreground (the strip lives in the atlas)
 			local art = MapsS.Get("CrimsonBattlefield").Art
 			local saved = art.Atlas
@@ -26467,7 +26884,7 @@ do
 	MenuC.Picked(6, "cpuvs")
 	E.__STEP(1)
 	local ms = MenuC.Screens.MapSelect
-	check(MenuC.Current == "MapSelect" and ms.Intent == "cpuvs" and #ms.Entries == 10, "after the opponent: CHOOSE A STAGE (9 stages + RANDOM)")
+	check(MenuC.Current == "MapSelect" and ms.Intent == "cpuvs" and #ms.Entries == 13, "after the opponent: CHOOSE A STAGE (12 stages + RANDOM)")
 	check(ms.Entries[#ms.Entries].Id == "Random", "RANDOM is offered")
 	local mgui = p1.PlayerGui.DuelMenu.MapSelect.Stage.Box
 	check(mgui.Preview.ArtNote.Text:find("ART IN PROGRESS", 1, true) ~= nil or ms.Entries[ms.Cursor].Id == "LanternShrine", "a stage without art says so")
@@ -26484,7 +26901,7 @@ check(mgui.Grid:FindFirstChild("Thumb", true) ~= nil or mgui.Grid:FindFirstChild
 	E.__STEP(1)
 	MenuC.Picked(6, "trainvs")
 	E.__STEP(1)
-	check(MenuC.Current == "MapSelect" and ms.Entries[1].Id == "PracticeHall" and #ms.Entries == 11, "TRAINING offers the practice hall first")
+	check(MenuC.Current == "MapSelect" and ms.Entries[1].Id == "PracticeHall" and #ms.Entries == 14, "TRAINING offers the practice hall first")
 	ms:OnKey(E.Enum.KeyCode.Escape)
 	E.__STEP(1)
 	check(MenuC.Current == "Select" and MenuC.Screens.Select.Intent == "trainvs", "BACK returns to the opponent pick")

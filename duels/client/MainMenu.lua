@@ -1,6 +1,6 @@
 --[[
 	MAIN MENU  (StarterPlayerScripts.Duels.MainMenu)   - MainMenuController + MainMenuAnimations
-	Drawn over the live Lantern Shrine arena (sky, shrine and platform layers at different depths; the menu
+	Drawn over the live Moonlit Shrine arena (Maps.Default) (sky, shrine and platform layers at different depths; the menu
 	pans the camera slowly so they slide past each other in real parallax, with the clouds, fog, embers and
 	lantern flicker already animating), plus petals and twinkling stars of its own.
 	  left edge    a soft dark fade from the real screen edge (not the 16:9 stage's edge) so the type reads

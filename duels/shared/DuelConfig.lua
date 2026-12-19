@@ -225,9 +225,9 @@ local function rgb(r, g, b)
 end
 -- Kit: their two specials (U, I) and ultimate (O). Each special is one of the shared move types in
 -- DuelConfig.Moves (Dash = a rushing strike, Wave = a projectile, Rise = a launching uppercut); the names are theirs.
--- Lore: shown on the select screen. The Lantern Shrine Tournament is held once a decade on the shrine's
+-- Lore: shown on the select screen. The Moonlit Shrine Tournament is held once a decade, under a full moon, on the shrine's
 -- platform; whoever lights the Last Lantern is granted one wish.
-DuelConfig.Tournament = "The Lantern Shrine Tournament"
+DuelConfig.Tournament = "The Moonlit Shrine Tournament"
 DuelConfig.Roster = {
 	-- slot 1: KODI since C58 (the user's own design). Before: KAZE (until C55; his art and files stay in assets/
 	-- and tools/), then HOKU. Progression.Renamed carries saved KAZE / HOKU progress over to KODI.
@@ -242,7 +242,7 @@ DuelConfig.Roster = {
 		Lore = "The temple sent him to stop the wish being misused. He prays before every match and apologises after. He keeps an eye on GRIMHOLD, who broke the temple gate twenty years ago." },
 	{ Name = "ODO", Title = "Forest Warden", Style = "Hooked-staff tricks", Accent = rgb(120, 170, 70),
 		Kit = { S1 = "Wave", S1Name = "SEED SHOT", S2 = "Rise", S2Name = "SPROUT UPPER", Ult = "FOREST'S WRATH" },
-		Lore = "Keeper of the old wood behind the shrine. Loggers are coming, and he means to wish the forest out of every map. LIN brings him charms; BRAKKA's family cut his trees for three generations." },
+		Lore = "Keeper of the Verdant Ruins, the temple the forest swallowed behind the shrine. Loggers are coming, and he means to wish the forest out of every map. LIN brings him charms; BRAKKA's family cut his trees for three generations." },
 	{ Name = "BRAKKA", Title = "Fur and Iron", Style = "Great cleaver", Accent = rgb(236, 112, 40),
 		Kit = { S1 = "Dash", S1Name = "CLEAVER CHARGE", S2 = "Rise", S2Name = "SKYWARD CHOP", Ult = "GRANDMOTHER'S FURY" },
 		Lore = "Fights with the cleaver his grandmother carried to the last tournament. She lost in the final to someone in a silver robe. He thinks it was SEIRYU. SEIRYU will not say." },

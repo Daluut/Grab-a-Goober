@@ -55,7 +55,8 @@ def thumb(mid):
 
 
 def main():
-    ids = sorted(f[:-4] for f in os.listdir(MAPS) if f.endswith(".lua") and f != "init.lua")
+    ids = sorted(f[:-4] for f in os.listdir(MAPS) if f.endswith(".lua") and f != "init.lua"
+                 and "Painted = true" not in open(os.path.join(MAPS, f)).read())  # painted stages: tools/painted_maps.py
     shots = [thumb(i) for i in ids]
     # a contact sheet to look at them together
     cw, ch = shots[0].size

@@ -941,6 +941,9 @@ if __name__ == "__main__":
     for name, fn in SCENES.items():
         if only and name not in only:
             continue
+        if "Painted = true" in open(os.path.join(ROOT, "duels", "shared", "Maps", name + ".lua"), encoding="utf-8").read():
+            print("skip", name, "(a painted stage now: tools/painted_maps.py)")
+            continue
         sky, mid, fl, cloud, fog, fx = fn()
         print(save(name, sky, mid, fl, cloud, fog, OUT))
         fore_art.paint(name)

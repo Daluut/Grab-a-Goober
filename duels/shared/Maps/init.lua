@@ -15,11 +15,45 @@
 	  Hazards = {}   (off by default; Phase 7)
 	The server builds collision from Duel; the client draws from Art / Palette / Effects.
 
+	PAINTED stages: Art = { Atlas, Painted = true, Sky = the whole painting, Floor = the strip under the feet, FeetRow,
+	  SkyTop } and the Effects' pixel coordinates are the painting's (Maps.Layout gives the stand-in layout until uploaded)
 	Maps.Get(id) -> map (the default for an unknown id)   Maps.Valid(id) -> bool   Maps.List(opts) -> { maps }
 	  opts: { Training = true } includes the practice hall; otherwise only fight stages, by Order
 	Maps.HomeOf(fighterName) -> map id   Maps.Default
 ]]
 local Maps = { Default = "LanternShrine", ById = {} }
+-- a PAINTED stage (Art.Painted: tools/painted_maps.py) with no atlas yet is drawn as it was before (Before = { Art,
+-- Effects, Thumb }: its previous uploaded art), or else in the hand-drawn stages' layout with its Scenery stand-in
+Maps.StandIn = { Atlas = 0, Sky = { 0, 0, 576, 256 }, Mid = { 0, 256, 576, 192 }, Floor = { 0, 448, 576, 64 }, Cloud = { 576, 0, 448, 40 }, Fog = { 576, 40, 448, 24 }, FeetRow = 9, SkyTop = 195 }
+
+local function waiting(map)
+	return map.Art.Painted and (tonumber(map.Art.Atlas) or 0) == 0
+end
+
+-- the art to draw a map with (its Art, or what stands in until its painting is uploaded)
+function Maps.Layout(map)
+	if waiting(map) then
+		return map.Before and map.Before.Art or Maps.StandIn
+	end
+	return map.Art
+end
+
+-- the animated effects that go with that art
+function Maps.EffectsOf(map)
+	if waiting(map) then
+		return map.Before and map.Before.Effects or {}
+	end
+	return map.Effects or {}
+end
+
+-- the stage-select thumbnail id (0 = none yet)
+function Maps.ThumbOf(map)
+	local t = tonumber(map.Preview and map.Preview.Thumb) or 0
+	if t == 0 and waiting(map) and map.Before then
+		return tonumber(map.Before.Thumb) or 0
+	end
+	return t
+end
 
 for _, m in ipairs(script:GetChildren()) do
 	if m:IsA("ModuleScript") then
