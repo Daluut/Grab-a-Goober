@@ -31,7 +31,7 @@ local CombatHud = {}
 local C = DuelConfig.Ui
 local CB = DuelConfig.Combat
 local sides = {}
-local ko, tag, timer, pips, pauseFn
+local ko, tag, timer, pips, pauseFn -- (ko: true once built; the K.O. text itself is MatchScreens' banner)
 local STATES = { "STEADY", "STRAINED", "HURT", "CRITICAL" }
 local MILESTONES = { [5] = "NICE!", [10] = "GREAT!", [15] = "AMAZING!", [20] = "UNSTOPPABLE!" }
 
@@ -337,17 +337,8 @@ function CombatHud.Build(hud)
 			pauseFn()
 		end
 	end)
-	ko = Kit.text(hud, {
-		Name = "KO",
-		Text = "K.O.",
-		Visible = false,
-		TextColor3 = C.Red,
-		TextStrokeColor3 = C.Ink,
-		TextStrokeTransparency = 0,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.38),
-		Size = UDim2.fromScale(0.5, 0.14),
-	})
+	-- (no K.O. text here: the round-end banner in MatchScreens says K.O. with its thick black outline)
+	ko = true
 	tag = Kit.text(hud, {
 		Name = "TrainingTag",
 		Text = "",
@@ -795,7 +786,7 @@ function CombatHud.Step(now, dt)
 			pr.Fill.BackgroundColor3 = share > 0.5 and pr.Neon or (share > 0.15 and Color3.fromRGB(255, 190, 60) or Color3.fromRGB(255, 50, 60))
 		end
 	end
-	local anyKo, partner = false, false
+	local partner = false
 	for slot, s in ipairs(sides) do
 		local m = bodyIn(slot)
 		for _, o in ipairs({ s.Port, s.Bar, s.MeterBox, s.Name, s.Stance, s.Slots[1].Box, s.Slots[2].Box, s.Slots[3].Box }) do
@@ -803,9 +794,6 @@ function CombatHud.Step(now, dt)
 		end
 		if m then
 			stepSide(s, m, now, dt, tnow)
-			if m:GetAttribute("Action") == "ko" then
-				anyKo = true
-			end
 			if m:GetAttribute("Partner") and not m:GetAttribute("Cpu") then
 				partner = true
 			end
@@ -837,8 +825,6 @@ function CombatHud.Step(now, dt)
 		CombatHud.RoundText.Text = (roundEnd > 0 and round > 0) and ("ROUND " .. round) or ""
 	end
 	if ko then
-		ko.Visible = anyKo and MatchLink.Get("DuelPhase") ~= "over" -- (the results screen has its own banner)
-		ko.Rotation = anyKo and math.sin(now * 20) * 2 or 0
 		tag.Visible = partner
 	end
 end

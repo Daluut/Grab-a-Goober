@@ -361,6 +361,26 @@ function Handlers.TrainingOption(player, name, on)
 	end
 end
 
+-- TRAINING: change fighter without leaving (same stage, same partner, the training options carried over)
+function Handlers.TrainSwap(player, n)
+	n = V.Fighter(n)
+	local inst = MatchManager.Of(player)
+	if not n or not pickReady(player) or not (inst and inst.Kind == "training" and inst.Owner == player and slotOf(player)) then
+		return
+	end
+	picked(player)
+	local old, keep = player.Character, {}
+	for _, attr in pairs(TRAINING_OPTIONS) do
+		keep[attr] = old and old:GetAttribute(attr)
+	end
+	local m = MatchManager.Swap(player, n)
+	if m then
+		for attr, v in pairs(keep) do
+			m:SetAttribute(attr, v)
+		end
+	end
+end
+
 -- PARTY
 function Handlers.PartyCreate(player)
 	if not Party.Of(player) then

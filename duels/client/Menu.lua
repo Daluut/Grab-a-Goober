@@ -279,6 +279,11 @@ local function buildGame()
 		net:FireServer("Reset")
 		Menu.Pause(false)
 	end, "training")
+	-- TRAINING: pick another fighter without leaving (same stage, same partner)
+	row("SWAP FIGHTER", function()
+		Menu.Pause(false, true)
+		Menu.Go("Select", "trainswap")
+	end, "partner").Name = "Btn_SWAPFIGHTER"
 	local modeRow = row(modeName(modes[1]), function(b)
 		modeI = modeI % #modes + 1
 		b.Label.Text = modeName(modes[modeI])
@@ -422,6 +427,13 @@ function Menu.Picked(n, intent)
 		Menu.Go("MapSelect", intent)
 		return
 	end
+	if intent == "trainswap" then -- training: the server swaps your fighter in place
+		Menu.Chosen = n
+		Menu.Swapping = true
+		net:FireServer("TrainSwap", n)
+		Menu.Go("Game")
+		return
+	end
 	Menu.Chosen = n
 	if intent ~= "choose" then
 		Menu.LastIntent = intent
@@ -543,7 +555,9 @@ function Menu.Init(remote)
 			waitLine.Text = "In line: #" .. tostring(a)
 			Menu.Go("Waiting")
 		elseif msg == "Entered" then
-			if Menu.ResetCpuMode then
+			if Menu.Swapping then -- a training swap keeps the partner as it was
+				Menu.Swapping = false
+			elseif Menu.ResetCpuMode then
 				Menu.ResetCpuMode()
 			end
 			Menu.Go("Game")

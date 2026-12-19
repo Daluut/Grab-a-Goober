@@ -6782,6 +6782,26 @@ function Handlers.TrainingOption(player, name, on)
 	end
 end
 
+-- TRAINING: change fighter without leaving (same stage, same partner, the training options carried over)
+function Handlers.TrainSwap(player, n)
+	n = V.Fighter(n)
+	local inst = MatchManager.Of(player)
+	if not n or not pickReady(player) or not (inst and inst.Kind == "training" and inst.Owner == player and slotOf(player)) then
+		return
+	end
+	picked(player)
+	local old, keep = player.Character, {}
+	for _, attr in pairs(TRAINING_OPTIONS) do
+		keep[attr] = old and old:GetAttribute(attr)
+	end
+	local m = MatchManager.Swap(player, n)
+	if m then
+		for attr, v in pairs(keep) do
+			m:SetAttribute(attr, v)
+		end
+	end
+end
+
 -- PARTY
 function Handlers.PartyCreate(player)
 	if not Party.Of(player) then
@@ -7863,6 +7883,21 @@ function MM.Online(player, fighter)
 	end
 	enter(inst, player, freeSlot(inst), fighter)
 	return inst
+end
+
+-- TRAINING ONLY: swap the player's fighter in place (same stage, same partner), then both start fresh
+function MM.Swap(player, fighter)
+	local inst = playerInst[player]
+	local slot = inst and inst.Kind == "training" and slotOf(inst, player)
+	if not slot then
+		return nil
+	end
+	if player.Character then
+		Security.Mover.Forget(player.Character)
+	end
+	enter(inst, player, slot, fighter)
+	MM.ResetPair(inst)
+	return player.Character
 end
 
 function MM.Private(player, fighter, kind, mapId, rules)
@@ -9773,7 +9808,7 @@ local GROUPS = {
 	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Block = "Combat", Dodge = "Combat", Stance = "Combat", Throw = "Combat", Burst = "Combat", Recover = "Combat",
 	Pick = "Menu", Train = "Menu", VsCpu = "Menu", Arcade = "Menu", ArcadeNext = "Menu", Tutorial = "Menu",
 	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu",
-	TutorialDone = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", Board = "Menu", Reroll = "Menu",
+	TutorialDone = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", TrainSwap = "Menu", Board = "Menu", Reroll = "Menu",
 	PartyCreate = "Menu", PartyJoin = "Menu", PartyLeave = "Menu", PartyInvite = "Menu", PartyAnswer = "Menu", PartyTeam = "Menu",
 	PartyMode = "Menu", PartyFighter = "Menu", PartyKick = "Menu", PartyStart = "Menu", PartyMap = "Menu",
 }
@@ -12294,6 +12329,8 @@ function CharacterSelect.Build(router, stage)
 			router.Go("Select", self.Intent:sub(1, -3)) -- back to picking your own fighter
 		elseif self.Intent == "party" then
 			router.Go("Party")
+		elseif self.Intent == "trainswap" then
+			router.Go("Game") -- back to the training match, fighter unchanged
 		else
 			router.Go("Main")
 		end
@@ -12307,7 +12344,7 @@ function CharacterSelect.Build(router, stage)
 		self.FavBtn.Visible = browse
 		self:SetHints(browse and self.HintSets.browse or self.HintSets.pick)
 		local lvl = string.upper(router.CpuLevel or "Normal")
-		self.Mode.Text = ({ fight = "MODE: ONLINE DUEL", train = "TRAINING: PICK YOUR FIGHTER", choose = Kit.TouchOnly() and "DOUBLE TAP A FIGHTER TO FAVOURITE" or "THE ROSTER: EVERY FIGHTER, THEIR MOVES AND STORY",
+		self.Mode.Text = ({ fight = "MODE: ONLINE DUEL", train = "TRAINING: PICK YOUR FIGHTER", trainswap = "TRAINING: SWAP YOUR FIGHTER", choose = Kit.TouchOnly() and "DOUBLE TAP A FIGHTER TO FAVOURITE" or "THE ROSTER: EVERY FIGHTER, THEIR MOVES AND STORY",
 			cpu = (router.Rules == "Knockout" and "KNOCKOUT " or "VS CPU ") .. lvl .. ": PICK YOUR FIGHTER", arcade = "ARCADE: PICK YOUR FIGHTER", party = "PARTY: PICK YOUR FIGHTER",
 			trainvs = "TRAINING: PICK YOUR OPPONENT (CPU " .. lvl .. ")", cpuvs = (router.Rules == "Knockout" and "KNOCKOUT" or "VS CPU") .. ": PICK YOUR OPPONENT (" .. lvl .. ")" })[self.Intent] or ""
 		self.Opponent = self.Intent == "trainvs" or self.Intent == "cpuvs"
@@ -12605,7 +12642,7 @@ local CombatHud = {}
 local C = DuelConfig.Ui
 local CB = DuelConfig.Combat
 local sides = {}
-local ko, tag, timer, pips, pauseFn
+local ko, tag, timer, pips, pauseFn -- (ko: true once built; the K.O. text itself is MatchScreens' banner)
 local STATES = { "STEADY", "STRAINED", "HURT", "CRITICAL" }
 local MILESTONES = { [5] = "NICE!", [10] = "GREAT!", [15] = "AMAZING!", [20] = "UNSTOPPABLE!" }
 
@@ -12911,17 +12948,8 @@ function CombatHud.Build(hud)
 			pauseFn()
 		end
 	end)
-	ko = Kit.text(hud, {
-		Name = "KO",
-		Text = "K.O.",
-		Visible = false,
-		TextColor3 = C.Red,
-		TextStrokeColor3 = C.Ink,
-		TextStrokeTransparency = 0,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.38),
-		Size = UDim2.fromScale(0.5, 0.14),
-	})
+	-- (no K.O. text here: the round-end banner in MatchScreens says K.O. with its thick black outline)
+	ko = true
 	tag = Kit.text(hud, {
 		Name = "TrainingTag",
 		Text = "",
@@ -13369,7 +13397,7 @@ function CombatHud.Step(now, dt)
 			pr.Fill.BackgroundColor3 = share > 0.5 and pr.Neon or (share > 0.15 and Color3.fromRGB(255, 190, 60) or Color3.fromRGB(255, 50, 60))
 		end
 	end
-	local anyKo, partner = false, false
+	local partner = false
 	for slot, s in ipairs(sides) do
 		local m = bodyIn(slot)
 		for _, o in ipairs({ s.Port, s.Bar, s.MeterBox, s.Name, s.Stance, s.Slots[1].Box, s.Slots[2].Box, s.Slots[3].Box }) do
@@ -13377,9 +13405,6 @@ function CombatHud.Step(now, dt)
 		end
 		if m then
 			stepSide(s, m, now, dt, tnow)
-			if m:GetAttribute("Action") == "ko" then
-				anyKo = true
-			end
 			if m:GetAttribute("Partner") and not m:GetAttribute("Cpu") then
 				partner = true
 			end
@@ -13411,8 +13436,6 @@ function CombatHud.Step(now, dt)
 		CombatHud.RoundText.Text = (roundEnd > 0 and round > 0) and ("ROUND " .. round) or ""
 	end
 	if ko then
-		ko.Visible = anyKo and MatchLink.Get("DuelPhase") ~= "over" -- (the results screen has its own banner)
-		ko.Rotation = anyKo and math.sin(now * 20) * 2 or 0
 		tag.Visible = partner
 	end
 end
@@ -18073,6 +18096,11 @@ local function buildGame()
 		net:FireServer("Reset")
 		Menu.Pause(false)
 	end, "training")
+	-- TRAINING: pick another fighter without leaving (same stage, same partner)
+	row("SWAP FIGHTER", function()
+		Menu.Pause(false, true)
+		Menu.Go("Select", "trainswap")
+	end, "partner").Name = "Btn_SWAPFIGHTER"
 	local modeRow = row(modeName(modes[1]), function(b)
 		modeI = modeI % #modes + 1
 		b.Label.Text = modeName(modes[modeI])
@@ -18216,6 +18244,13 @@ function Menu.Picked(n, intent)
 		Menu.Go("MapSelect", intent)
 		return
 	end
+	if intent == "trainswap" then -- training: the server swaps your fighter in place
+		Menu.Chosen = n
+		Menu.Swapping = true
+		net:FireServer("TrainSwap", n)
+		Menu.Go("Game")
+		return
+	end
 	Menu.Chosen = n
 	if intent ~= "choose" then
 		Menu.LastIntent = intent
@@ -18337,7 +18372,9 @@ function Menu.Init(remote)
 			waitLine.Text = "In line: #" .. tostring(a)
 			Menu.Go("Waiting")
 		elseif msg == "Entered" then
-			if Menu.ResetCpuMode then
+			if Menu.Swapping then -- a training swap keeps the partner as it was
+				Menu.Swapping = false
+			elseif Menu.ResetCpuMode then
 				Menu.ResetCpuMode()
 			end
 			Menu.Go("Game")
@@ -25389,7 +25426,8 @@ c4:SetAttribute("Health", 3)
 send(p1, "Attack", 1)
 check(c4:GetAttribute("Health") == 0 and c4:GetAttribute("Action") == "ko", "the last hit is a K.O.")
 E.__STEP(1 / 30) -- (the hit can land after this frame's HUD update)
-check(hud.KO.Visible, "K.O. banner")
+E.__STEP(0.1)
+check(hud.Match.Banner.Visible and (hud.Match.Banner.Text == "K.O." or hud.Match.Banner.Text == "PERFECT") and hud.Match.Banner:FindFirstChildOfClass("UIStroke") and not hud:FindFirstChild("KO"), "one K.O. banner, the one with the thick black outline")
 send(p4, "Attack", -1)
 check(c4:GetAttribute("Action") == "ko", "a KO'd fighter cannot act")
 E.__STEP(CB.VictoryDelay + 0.1)
@@ -26996,6 +27034,26 @@ do
 	click(box.Btn_TRAININGDATA)
 	Menu.LayoutPause(false)
 	check(not box.Btn_INFINITEMETER.Visible, "outside TRAINING those rows hide")
+	-- SWAP FIGHTER: training only, a new fighter in place (same instance, same partner, options kept)
+	Menu.LayoutPause(true)
+	check(box.Btn_SWAPFIGHTER.Visible, "TRAINING pause menu: SWAP FIGHTER")
+	send(p1, "TrainingOption", "InfiniteMeter", true)
+	local matchWas, cur = p1:GetAttribute("MatchId"), p1:GetAttribute("Fighter")
+	local other = cur % #DuelConfig.Roster + 1
+	E.__STEP(DuelConfig.PickCooldown + 0.1)
+	Menu.Pause(true, true)
+	click(box.Btn_SWAPFIGHTER)
+	E.__STEP(0.8)
+	check(Menu.Current == "Select" and Menu.Screens.Select.Intent == "trainswap", "SWAP FIGHTER opens the fighter picker")
+	Menu.Picked(other, "trainswap")
+	E.__STEP(0.2)
+	local nb = p1.Character
+	check(Menu.Current == "Game" and nb and nb ~= me and nb:GetAttribute("FighterId") == other and p1:GetAttribute("MatchId") == matchWas, "the new fighter appears in the same training match")
+	check(dummy.Parent ~= nil and MM.Cpu(MM.Of(p1)) == dummy and MM.Of(p1).Kind == "training", "the partner stays")
+	check(nb:GetAttribute("InfMeter") == true, "training options carry over to the new fighter")
+	send(p1, "TrainSwap", "x")
+	send(p1, "TrainSwap", 999)
+	check(p1.Character == nb, "bad swaps are ignored")
 	Net.OnServerEvent:Fire(p1, "Leave")
 	E.__STEP(0.6)
 	errors("training tools")

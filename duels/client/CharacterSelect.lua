@@ -814,6 +814,8 @@ function CharacterSelect.Build(router, stage)
 			router.Go("Select", self.Intent:sub(1, -3)) -- back to picking your own fighter
 		elseif self.Intent == "party" then
 			router.Go("Party")
+		elseif self.Intent == "trainswap" then
+			router.Go("Game") -- back to the training match, fighter unchanged
 		else
 			router.Go("Main")
 		end
@@ -827,7 +829,7 @@ function CharacterSelect.Build(router, stage)
 		self.FavBtn.Visible = browse
 		self:SetHints(browse and self.HintSets.browse or self.HintSets.pick)
 		local lvl = string.upper(router.CpuLevel or "Normal")
-		self.Mode.Text = ({ fight = "MODE: ONLINE DUEL", train = "TRAINING: PICK YOUR FIGHTER", choose = Kit.TouchOnly() and "DOUBLE TAP A FIGHTER TO FAVOURITE" or "THE ROSTER: EVERY FIGHTER, THEIR MOVES AND STORY",
+		self.Mode.Text = ({ fight = "MODE: ONLINE DUEL", train = "TRAINING: PICK YOUR FIGHTER", trainswap = "TRAINING: SWAP YOUR FIGHTER", choose = Kit.TouchOnly() and "DOUBLE TAP A FIGHTER TO FAVOURITE" or "THE ROSTER: EVERY FIGHTER, THEIR MOVES AND STORY",
 			cpu = (router.Rules == "Knockout" and "KNOCKOUT " or "VS CPU ") .. lvl .. ": PICK YOUR FIGHTER", arcade = "ARCADE: PICK YOUR FIGHTER", party = "PARTY: PICK YOUR FIGHTER",
 			trainvs = "TRAINING: PICK YOUR OPPONENT (CPU " .. lvl .. ")", cpuvs = (router.Rules == "Knockout" and "KNOCKOUT" or "VS CPU") .. ": PICK YOUR OPPONENT (" .. lvl .. ")" })[self.Intent] or ""
 		self.Opponent = self.Intent == "trainvs" or self.Intent == "cpuvs"

@@ -392,6 +392,21 @@ function MM.Online(player, fighter)
 	return inst
 end
 
+-- TRAINING ONLY: swap the player's fighter in place (same stage, same partner), then both start fresh
+function MM.Swap(player, fighter)
+	local inst = playerInst[player]
+	local slot = inst and inst.Kind == "training" and slotOf(inst, player)
+	if not slot then
+		return nil
+	end
+	if player.Character then
+		Security.Mover.Forget(player.Character)
+	end
+	enter(inst, player, slot, fighter)
+	MM.ResetPair(inst)
+	return player.Character
+end
+
 function MM.Private(player, fighter, kind, mapId, rules)
 	MM.Leave(player)
 	local inst = create(kind, player, mapId, rules)
