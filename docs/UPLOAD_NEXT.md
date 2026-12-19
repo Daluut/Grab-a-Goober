@@ -4,6 +4,9 @@
 `assets/duels/v2/fighter_01_1.png`, `fighter_04_1.png`, `fighter_07_1.png`, `fighter_10_1.png`, `fighter_11_1.png`, `fighter_14_1.png`.
 Upload each and replace its ID in `DuelConfig.Art.V2` ([1], [4], [7], [10], [11], [14]). The old IDs keep working until then (same frame layout).
 
+Also: **the PIXEL CLASH logo**, `assets/duels/ui/logo_pixelclash.png` -> `DuelConfig.Art.Logo = <id>` (until then the menus draw it in type).
+And rename the experience to **PIXEL CLASH** in Creator Hub (Experience > Configure > Basic info) - the place name is not in the code.
+
 Earlier status: nothing to upload. KAZE's side-on idle (`fighter_01_1.png`) is uploaded and set (91526687043350).
 
 The pixel-art hit and ultimate effects and the neon HUD are drawn in code: nothing to upload for them.

@@ -103,6 +103,7 @@ EXTRAS = {"projectile", "portrait", "select", "ending"}  # other files in the fo
 STEP = {"walkA", "walkB", "walkbackA", "walkbackB", "run"}
 EVENTS = {"hit", "step", "swing", "trail_on", "trail_off"}
 STEADY = {"idleA", "idleB", "victory", "crouch_idle", "block_hold", "taunt", "idle_lowhp", "idle_charged"}
+FACE_SHARE = 0.46     # the roster/HUD face square is this share of the idle height
 SLIDE_MIN = 6         # feet drifting this many columns one way through an in-place animation = sliding
 
 
@@ -387,11 +388,21 @@ def build(src, out, lua, check_only):
             name = f"fighter_{f['folder'][:2]}_{s}.png"
             img.save(os.path.join(out, name))
             uploads.append(f"DuelConfig.Art.V2[{idx}].Sheets[{s}] = <image id of assets/duels/v2/{name}>")
-        # the head square for portraits and crops: the top of idleA frame 1
-        top, _, _ = check_frame(f["anims"]["idleA"][0], Report(), "", False, False)
-        head_rows = f["anims"]["idleA"][0].crop((0, top, FW, min(FH, top + 30)))
-        bbox = head_rows.getbbox() or (CENTER - 15, 0, CENTER + 15, 30)
-        size = max(16, bbox[2] - bbox[0])
+        # the head square for portraits and crops, the same framing for everyone (head and a bit of the upper
+        # body): the "face" crop (Head.Size * 1.15) is FACE_SHARE of the idle's height, centred on the head's
+        # mass (the densest columns of the top band, so a weapon held high does not pull it aside)
+        fr0 = f["anims"]["idleA"][0]
+        box0 = fr0.getbbox()
+        top, tall = box0[1], box0[3] - box0[1]
+        side = int(tall * FACE_SHARE)
+        band = fr0.crop((0, top, FW, top + int(tall * 0.22))).load()
+        cols = [sum(1 for y in range(int(tall * 0.22)) if band[x, y][3]) for x in range(FW)]
+        win = int(side * 0.7)
+        best = max(range(0, FW - win), key=lambda x: sum(cols[x:x + win]))
+        cx = best + win / 2
+        size = max(16, round(side / 1.15))
+        bbox = (round(cx - size / 2), 0)
+        top = max(0, top - 2 - int(size * 0.02))
         idle_box = f["anims"]["idleA"][0].getbbox()
         scale = round(min(1.6, max(0.8, STAND_H / max(1, idle_box[3] - idle_box[1]))), 3) if idle_box else 1
         lines = [f"\t\t[{idx}] = {{ -- {f['folder']}",

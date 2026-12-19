@@ -1542,6 +1542,9 @@ DuelConfig.Art = {
 		[17] = { Sheets = { 110622931817872 } }, -- fighter_17_1.png
 	},
 	UseV2 = true,
+	-- the PIXEL CLASH logo (assets/duels/ui/logo_pixelclash.png from tools/pixel_logo.py): 0 = not uploaded
+	-- yet, the menus then draw the same logo in type
+	Logo = 0,
 }
 
 -- The fight geometry every stage shares (the server's walls, floor and spawns). What each stage LOOKS like -
@@ -2599,7 +2602,7 @@ return {
 		[1] = { -- 01_kaze
 			Sheets = 1,
 			Scale = 1.125, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 37, Y = 9, Size = 53 },
+			Head = { X = 40, Y = 7, Size = 44 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 1 }, { 1, 0 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 3 }, { 1, 4 }, { 1, 5 }, { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -2637,7 +2640,7 @@ return {
 		[2] = { -- 02_volt
 			Sheets = 1,
 			Scale = 1.077, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 38, Y = 4, Size = 47 },
+			Head = { X = 40, Y = 2, Size = 46 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -2675,7 +2678,7 @@ return {
 		[3] = { -- 03_ganto
 			Sheets = 1,
 			Scale = 1.145, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 39, Y = 11, Size = 43 },
+			Head = { X = 40, Y = 9, Size = 43 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -2713,7 +2716,7 @@ return {
 		[4] = { -- 04_odo
 			Sheets = 1,
 			Scale = 1.068, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 25, Y = 3, Size = 55 },
+			Head = { X = 26, Y = 1, Size = 47 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -2751,7 +2754,7 @@ return {
 		[5] = { -- 05_brakka
 			Sheets = 1,
 			Scale = 1.068, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 8, Y = 3, Size = 81 },
+			Head = { X = 43, Y = 1, Size = 47 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -2789,7 +2792,7 @@ return {
 		[6] = { -- 06_seiryu
 			Sheets = 1,
 			Scale = 1.077, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 38, Y = 4, Size = 53 },
+			Head = { X = 44, Y = 2, Size = 46 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -2827,7 +2830,7 @@ return {
 		[7] = { -- 07_marlo
 			Sheets = 1,
 			Scale = 1.135, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 26, Y = 10, Size = 66 },
+			Head = { X = 42, Y = 8, Size = 44 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -2865,7 +2868,7 @@ return {
 		[8] = { -- 08_nyx
 			Sheets = 1,
 			Scale = 1.077, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 34, Y = 4, Size = 56 },
+			Head = { X = 40, Y = 2, Size = 46 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -2903,7 +2906,7 @@ return {
 		[9] = { -- 09_hayate
 			Sheets = 1,
 			Scale = 1.156, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 34, Y = 12, Size = 87 },
+			Head = { X = 33, Y = 10, Size = 43 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -2941,7 +2944,7 @@ return {
 		[10] = { -- 10_lin
 			Sheets = 1,
 			Scale = 1.156, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 38, Y = 12, Size = 52 },
+			Head = { X = 42, Y = 10, Size = 43 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -2979,7 +2982,7 @@ return {
 		[11] = { -- 11_tink
 			Sheets = 1,
 			Scale = 1.086, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 35, Y = 5, Size = 60 },
+			Head = { X = 42, Y = 3, Size = 46 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -3017,7 +3020,7 @@ return {
 		[12] = { -- 12_aurel
 			Sheets = 1,
 			Scale = 1.135, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 39, Y = 10, Size = 82 },
+			Head = { X = 40, Y = 8, Size = 44 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -3055,7 +3058,7 @@ return {
 		[13] = { -- 13_pip
 			Sheets = 1,
 			Scale = 1.096, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 40, Y = 6, Size = 47 },
+			Head = { X = 40, Y = 4, Size = 45 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -3093,7 +3096,7 @@ return {
 		[14] = { -- 14_grimhold
 			Sheets = 1,
 			Scale = 1.145, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 39, Y = 11, Size = 45 },
+			Head = { X = 40, Y = 9, Size = 43 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -3131,7 +3134,7 @@ return {
 		[15] = { -- 15_tesshin
 			Sheets = 1,
 			Scale = 1.059, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 33, Y = 2, Size = 55 },
+			Head = { X = 37, Y = 0, Size = 47 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -3169,7 +3172,7 @@ return {
 		[16] = { -- 16_kage
 			Sheets = 1,
 			Scale = 1.125, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 38, Y = 9, Size = 52 },
+			Head = { X = 42, Y = 7, Size = 44 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -3207,7 +3210,7 @@ return {
 		[17] = { -- 17_vesper
 			Sheets = 1,
 			Scale = 1.086, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 22, Y = 5, Size = 69 },
+			Head = { X = 44, Y = 3, Size = 46 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -11210,6 +11213,7 @@ function CharacterSelect.Build(router, stage)
 		local t = { Tile = tile, Edge = edge, Open = Roster[n] ~= nil, Scale = Kit.make("UIScale", { Scale = 1 }, tile) }
 		if t.Open then
 			t.Face = FighterArt.Sprite(tile, n, { Name = "Face", ZIndex = 2, Size = UDim2.fromScale(1, 0.84), ImageColor3 = Color3.fromRGB(150, 145, 170) }, "face", false)
+			t.Face.Fill = true -- head and a bit of the shoulders, filling the tile, the same for every fighter
 			t.Face.Still = true -- portraits hold one frame: a bobbing crop looks choppy at tile size
 			t.Accent = Kit.make("Frame", { Name = "Accent", BackgroundColor3 = Roster[n].Accent, BorderSizePixel = 0, Position = UDim2.fromScale(0, 0.82), Size = UDim2.fromScale(1, 0.18), ZIndex = 2 }, tile)
 			t.NameTag = Kit.text(t.Accent, { Name = "NameTag", Text = Roster[n].Name, TextColor3 = C.Ink, ZIndex = 3, Position = UDim2.fromScale(0.06, 0.12), Size = UDim2.fromScale(0.88, 0.76) })
@@ -12962,6 +12966,28 @@ local function applyV2(rec, set, now)
 	local flip = rec.Mirrored or rec.Flip
 	if rec.Kind then
 		local c, cs = SpriteSet.Crop(set, rec.Kind)
+		local fillScale
+		if rec.Fill then
+			-- fill the box at a whole-number scale: the smallest scale whose window still fits inside the crop,
+			-- the window centred on the crop (top kept, so the head stays in frame). Same framing for everyone,
+			-- crisp pixels, no empty margin.
+			local par = rec.Label.Parent
+			local box = rec.Spec.Box or UDim2.fromScale(1, 1)
+			if par and par:IsA("GuiBase2d") and par.AbsoluteSize.X > 0 then
+				local bw = box.X.Scale * par.AbsoluteSize.X + box.X.Offset
+				local bh = box.Y.Scale * par.AbsoluteSize.Y + box.Y.Offset
+				local k = math.max(1, math.ceil(bw / cs.X - 1e-6), math.ceil(bh / cs.Y - 1e-6))
+				local w, h = math.max(1, math.floor(bw / k)), math.max(1, math.floor(bh / k))
+				c = c + Vector2.new(math.floor((cs.X - w) / 2), 0)
+				cs = Vector2.new(w, h)
+				fillScale = k
+			end
+		end
+		local spec = rec.Spec
+		if fillScale then
+			spec = table.clone(rec.Spec)
+			spec.Scale = fillScale
+		end
 		if flip then
 			c = Vector2.new(set.FrameW - c.X - cs.X, c.Y)
 			rec.Label.ImageRectOffset = off + c + Vector2.new(cs.X, 0)
@@ -12970,7 +12996,7 @@ local function applyV2(rec, set, now)
 			rec.Label.ImageRectOffset = off + c
 			rec.Label.ImageRectSize = cs
 		end
-		Kit.pixelPlace(rec.Label, cs.X, cs.Y, rec.Spec)
+		Kit.pixelPlace(rec.Label, cs.X, cs.Y, spec)
 	else
 		if flip then
 			rec.Label.ImageRectOffset = off + Vector2.new(size.X, 0)
@@ -14621,7 +14647,7 @@ return Input
 ["IntroScene"] = [==[--[[
 	INTRO SCENE  (StarterPlayerScripts.Duels.IntroScene)   the short cinematic when you join (DuelConfig.Intro)
 	A lantern flickers on in the dark while two lines type out; three fighters flash past in slanted panels
-	(their face, name and title, Persona-style); a white flash; the ANIME DUELS logo slams in; then it fades
+	(their face, name and title, Persona-style); a white flash; the PIXEL CLASH logo slams in; then it fades
 	to the main menu. Any key, click or tap skips it at once. It plays once per session.
 
 	IntroScene.Play(playerGui) -> true if it started    IntroScene.Skip()    IntroScene.Replay(playerGui)    IntroScene.Playing -> bool
@@ -14631,6 +14657,7 @@ local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local Logo = require(script.Parent:WaitForChild("Logo"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 
@@ -14749,14 +14776,8 @@ function IntroScene.Play(playerGui)
 		ui.Heroes[i] = { Frame = panel, Right = right, N = n }
 	end
 	-- 3: the logo
-	local logo = Kit.make("Frame", { Name = "Logo", BackgroundTransparency = 1, Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.6, 0.34), ZIndex = 8 }, stage)
+	local logo = Logo.Build(stage, { Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.6, 0.34) }, { Center = true, ZIndex = 8, Stroke = 5 })
 	ui.LogoScale = Kit.make("UIScale", { Scale = 1 }, logo)
-	for i = 0, 2 do
-		Kit.make("Frame", { Name = "Slash" .. i, BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.04 + i * 0.05, 0.58 - i * 0.07), Size = UDim2.fromScale(0.9, 0.07), ZIndex = 8 }, logo)
-	end
-	Kit.text(logo, { Name = "Kicker", Text = "ANIME", TextColor3 = C.Cyan, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(1, 0.2), ZIndex = 9 })
-	local title = Kit.text(logo, { Name = "Title", Text = "DUELS", TextColor3 = C.Gold, Position = UDim2.fromScale(0, 0.22), Size = UDim2.fromScale(1, 0.5), ZIndex = 9 })
-	Kit.make("UIStroke", { Color = C.Ink, Thickness = 5 }, title)
 	ui.Press = Kit.text(stage, { Name = "Press", Text = "PRESS ANY KEY", Visible = false, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.8), Size = UDim2.fromScale(0.4, 0.045), ZIndex = 9 })
 	ui.Logo = logo
 	ui.Flash = Kit.make("Frame", { Name = "Flash", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 20 }, gui)
@@ -14960,6 +14981,87 @@ function KnockoutPlay.Air(char, root, hum, grounded, face)
 end
 
 return KnockoutPlay
+]==],
+["Logo"] = [==[--[[
+	PIXEL CLASH logo  (StarterPlayerScripts.Duels.Logo)
+	One logo for the main menu and the intro. With DuelConfig.Art.Logo set (assets/duels/ui/logo_pixelclash.png,
+	drawn pixel by pixel by tools/pixel_logo.py) it shows that image, crisp (pixelated resampling). Until the
+	image is uploaded (ID 0) it draws the same design in type: a cyan PIXEL over a gold-to-ember CLASH with an ink
+	outline, a stepped red sword cut through the word, and a light shine that sweeps across.
+	Logo.Build(parent, props) -> frame; frame.Title (the CLASH label, text version) carries the Shine gradient.
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+
+local Logo = {}
+local C = Kit.C
+Logo.Name = "PIXEL CLASH"
+
+function Logo.ImageId()
+	local id = DuelConfig.Art.Logo
+	return (type(id) == "number" and id > 0) and id or nil
+end
+
+function Logo.Build(parent, props, opts)
+	opts = opts or {}
+	local z = opts.ZIndex or 1
+	local f = Kit.make("Frame", { Name = "Logo", BackgroundTransparency = 1 }, parent)
+	for k, v in pairs(props or {}) do
+		f[k] = v
+	end
+	local align = opts.Center and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
+	local id = Logo.ImageId()
+	if id then
+		Kit.make("ImageLabel", {
+			Name = "Art",
+			BackgroundTransparency = 1,
+			Image = "rbxassetid://" .. id,
+			ScaleType = Enum.ScaleType.Fit,
+			ResampleMode = Enum.ResamplerMode.Pixelated,
+			Size = UDim2.fromScale(1, 0.86),
+			ZIndex = z,
+		}, f)
+	else
+		-- (the labels stay white: a UIGradient tints them, multiplying their colour)
+		-- the sword cut: a stepped red blade-stroke under CLASH, rising left to right, a white-hot core
+		for i = 0, 2 do
+			local bar = Kit.make("Frame", { Name = "Slash" .. i, BackgroundColor3 = i == 0 and C.Red or Color3.fromRGB(150, 30, 50), BorderSizePixel = 0, Position = UDim2.fromScale((opts.Center and 0.1 or 0.02) + i * 0.07, 0.76 - i * 0.04), Size = UDim2.fromScale(0.8 - i * 0.12, 0.045), ZIndex = z }, f)
+			if i == 0 then
+				Kit.make("Frame", { Name = "Core", BackgroundColor3 = Color3.fromRGB(255, 240, 225), BorderSizePixel = 0, Position = UDim2.fromScale(0.1, 0.3), Size = UDim2.fromScale(0.75, 0.34), ZIndex = z }, bar)
+			end
+		end
+		local kick = Kit.text(f, { Name = "Kicker", Text = "PIXEL", TextColor3 = Color3.new(1, 1, 1), TextXAlignment = align, Position = UDim2.fromScale(opts.Center and 0 or 0.012, 0), Size = UDim2.fromScale(opts.Center and 1 or 0.62, 0.27), ZIndex = z + 1 })
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, kick)
+		Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(150, 245, 255), Color3.fromRGB(40, 150, 220)) }, kick)
+		Kit.text(f, { Name = "Shadow", Text = "CLASH", TextColor3 = C.Ink, TextXAlignment = align, Position = UDim2.fromScale(0.012, 0.33), Size = UDim2.fromScale(1, 0.5), ZIndex = z + 1 })
+		local title = Kit.text(f, { Name = "Title", Text = "CLASH", TextColor3 = Color3.new(1, 1, 1), TextXAlignment = align, Position = UDim2.fromScale(0, 0.29), Size = UDim2.fromScale(1, 0.5), ZIndex = z + 2 })
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = opts.Stroke or 4 }, title)
+		Kit.make("UIGradient", {
+			Name = "Shine",
+			Rotation = 70,
+			Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 236, 120)),
+				ColorSequenceKeypoint.new(0.4, Color3.fromRGB(255, 200, 70)),
+				ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 0.94)),
+				ColorSequenceKeypoint.new(0.6, Color3.fromRGB(250, 170, 50)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(220, 90, 40)),
+			}),
+		}, title)
+	end
+	return f
+end
+
+-- the shine sweeps across, then rests off the word (call every frame)
+function Logo.Step(f, now)
+	local title = f:FindFirstChild("Title")
+	local shine = title and title:FindFirstChild("Shine")
+	if shine then
+		shine.Offset = Vector2.new(((now * 0.35) % 1.6) - 0.8, 0)
+	end
+end
+
+return Logo
 ]==],
 ["Main.client"] = [==[--[[
 	ANIME DUELS: client  (StarterPlayerScripts.Duels.Main)
@@ -15520,7 +15622,7 @@ end)
 	Drawn over the live Lantern Shrine arena (sky, shrine and platform layers at different depths; the menu
 	pans the camera slowly so they slide past each other in real parallax, with the clouds, fog, petals,
 	embers and lantern flicker already animating).
-	  upper left   the ANIME DUELS logo: layered pixel type, a shine that sweeps across, a red slash accent
+	  upper left   the PIXEL CLASH logo (Logo.lua): pixel image or layered type, a shine that sweeps across, a red slash accent
 	  left         PLAY / CHARACTERS / TRAINING / SETTINGS / CREDITS with pixel icons; the highlighted
 	               option slides right, its arrow slides in and its icon hops; a blip plays
 	  right        a live exhibition bout (MenuFight): two fighters really fight (chains, launchers, air
@@ -15534,6 +15636,7 @@ local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local MenuFight = require(script.Parent:WaitForChild("MenuFight"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local Logo = require(script.Parent:WaitForChild("Logo"))
 
 local MainMenu = {}
 local C = Kit.C
@@ -15584,29 +15687,13 @@ function MainMenu.Build(router, stage)
 	end
 	-- embers drifting up behind the menu
 	local embers = Kit.make("Frame", { Name = "Embers", BackgroundTransparency = 1, Position = UDim2.fromScale(0.02, 0.1), Size = UDim2.fromScale(0.42, 0.85) }, stage)
-	self.Embers = Kit.aura(embers, C.Gold, 16)
+	self.Embers = Kit.aura(embers, C.Gold, 22)
+	self.Embers:SetPixel(3) -- motes a few pixels across, not blocks
 
-	-- LOGO
-	local logo = Kit.make("Frame", { Name = "Logo", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.07), Size = UDim2.fromScale(0.34, 0.2) }, stage)
-	for i = 0, 2 do -- stepped red slash behind the word, built from hard blocks
-		Kit.make("Frame", { Name = "Slash" .. i, BackgroundColor3 = i == 0 and C.Red or Color3.fromRGB(150, 36, 48), Position = UDim2.fromScale(0.05 + i * 0.06, 0.6 - i * 0.06), Size = UDim2.fromScale(0.82 - i * 0.1, 0.06) }, logo)
-	end
-	Kit.text(logo, { Name = "Kicker", Text = "ANIME", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0), Size = UDim2.fromScale(0.5, 0.2) })
-	Kit.text(logo, { Name = "Shadow", Text = "DUELS", TextColor3 = C.Ink, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.02, 0.27), Size = UDim2.fromScale(1, 0.48) })
-	local title = Kit.text(logo, { Name = "Title", Text = "DUELS", TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.23), Size = UDim2.fromScale(1, 0.48) })
-	Kit.make("UIStroke", { Color = C.Ink, Thickness = 4 }, title)
-	self.Shine = Kit.make("UIGradient", {
-		Name = "Shine",
-		Rotation = 20,
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, C.Gold),
-			ColorSequenceKeypoint.new(0.42, C.Gold),
-			ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 0.92)),
-			ColorSequenceKeypoint.new(0.58, C.Gold),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(236, 130, 50)),
-		}),
-	}, title)
-	Kit.text(logo, { Name = "Tag", Text = "PIXEL FIGHTING  1 VS 1", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.84), Size = UDim2.fromScale(0.6, 0.09) })
+	-- LOGO (Logo.lua: the pixel image once uploaded, else the same design in type)
+	local logo = Logo.Build(stage, { Position = UDim2.fromScale(0.05, 0.07), Size = UDim2.fromScale(0.34, 0.2) })
+	self.Shine = logo:FindFirstChild("Title") and logo.Title:FindFirstChild("Shine")
+	Kit.text(logo, { Name = "Tag", Text = "ANIME PIXEL FIGHTING", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.012, 0.88), Size = UDim2.fromScale(0.62, 0.085) })
 	self.Logo = logo
 
 	-- NAVIGATION: three groups split by thin rules; the highlighted row gets a lit plate with a gold edge
@@ -15706,6 +15793,7 @@ function MainMenu.Build(router, stage)
 			Kit.tint(it.Icon, on and (it.Opt.Locked and C.Paper or C.Cyan) or base)
 			it.Arrow.Visible = on
 			it.Edge.Visible = on
+			it.Sweep.Visible = false -- the glint only crosses the lit row (Step shows it there)
 			if on then
 				it.SweepT = nil
 				Kit.anim(0.16, function(t)
@@ -15787,7 +15875,7 @@ function MainMenu.Build(router, stage)
 		end
 		local ct = ease((e - 0.35) / 0.35)
 		self.Card.Position = UDim2.fromScale(0.95, 0.07 - 0.15 * (1 - ct))
-		self.Shine.Offset = Vector2.new(((now * 0.35) % 1.6) - 0.8, 0) -- the shine sweeps, then rests off the word
+		Logo.Step(self.Logo, now) -- the shine sweeps, then rests off the word
 		self.Embers:Step(now)
 		local it = self.Items[self.Cursor]
 		if it then
@@ -16753,6 +16841,7 @@ local function buildCredits()
 	local aspect = (0.46 * 16) / (0.8 * 9)
 	Kit.header(box, { Title = "CREDITS", Icon = "Credits", Aspect = aspect })
 	local lines = {
+		{ "PIXEL CLASH", C.Gold },
 		{ "GAME AND FIGHTER ART", C.Cyan },
 		{ "fretflamingkai", C.Paper },
 		{ "PROGRAMMING", C.Cyan },
@@ -17833,6 +17922,8 @@ function MenuFight:Step(now)
 		return
 	end
 	self.Call.Visible = not self.Plain and (T - self.CallAt < 1.2 or self.Named)
+	-- the flash only inside a framed bout: behind the main menu its box edge would show as a white slab
+	self.Flash.Visible = not self.Plain
 	self.Flash.BackgroundTransparency = 1 - 0.6 * math.max(0, 1 - (T - self.FlashAt) / 0.25)
 	-- the biggest whole-number scale that keeps a fighter within its share of the scene's height
 	local pxScale = math.max(1, math.floor(self.Frame.AbsoluteSize.Y * H / Sheet.FrameH + 1e-6))
@@ -21651,6 +21742,14 @@ function Kit.aura(parent, color, count)
 		local b = Kit.make("Frame", { Name = "AuraPx", BackgroundColor3 = color, Size = UDim2.fromScale(0.018, 0.012), ZIndex = 2 }, parent)
 		table.insert(a.Bits, { F = b, X = rng:NextNumber(0.15, 0.85), Speed = rng:NextNumber(0.08, 0.2), Phase = rng:NextNumber(0, 1), Wob = rng:NextNumber(0, 6) })
 	end
+	-- fixed-size motes (in screen pixels, scaled with the screen) instead of a share of the parent
+	function a:SetPixel(px)
+		self.Px = px
+		for _, b in ipairs(self.Bits) do
+			b.F.Size = UDim2.fromOffset(px, px)
+			b.F.BorderSizePixel = 0
+		end
+	end
 	function a:SetColor(c)
 		self.Color = c
 		for _, b in ipairs(self.Bits) do
@@ -22323,7 +22422,7 @@ local function settle()
 end
 check(main.Visible and Menu.Current == "Main", "starts on the main menu")
 local ms = main.Stage
-check(ms.Logo.Title.Text == "DUELS" and ms.Logo:FindFirstChild("Slash0") ~= nil, "pixel logo with slash accent")
+check(ms.Logo.Title.Text == "CLASH" and ms.Logo.Kicker.Text == "PIXEL" and ms.Logo:FindFirstChild("Slash0") ~= nil, "PIXEL CLASH logo (type version until the image is uploaded) with a sword cut")
 local shine0 = ms.Logo.Title.Shine.Offset
 E.__STEP(0.3)
 check(ms.Logo.Title.Shine.Offset ~= shine0, "logo shine sweeps")

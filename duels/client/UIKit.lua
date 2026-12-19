@@ -721,6 +721,14 @@ function Kit.aura(parent, color, count)
 		local b = Kit.make("Frame", { Name = "AuraPx", BackgroundColor3 = color, Size = UDim2.fromScale(0.018, 0.012), ZIndex = 2 }, parent)
 		table.insert(a.Bits, { F = b, X = rng:NextNumber(0.15, 0.85), Speed = rng:NextNumber(0.08, 0.2), Phase = rng:NextNumber(0, 1), Wob = rng:NextNumber(0, 6) })
 	end
+	-- fixed-size motes (in screen pixels, scaled with the screen) instead of a share of the parent
+	function a:SetPixel(px)
+		self.Px = px
+		for _, b in ipairs(self.Bits) do
+			b.F.Size = UDim2.fromOffset(px, px)
+			b.F.BorderSizePixel = 0
+		end
+	end
 	function a:SetColor(c)
 		self.Color = c
 		for _, b in ipairs(self.Bits) do

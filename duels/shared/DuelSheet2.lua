@@ -15,7 +15,7 @@ return {
 		[1] = { -- 01_kaze
 			Sheets = 1,
 			Scale = 1.125, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 37, Y = 9, Size = 53 },
+			Head = { X = 40, Y = 7, Size = 44 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 1 }, { 1, 0 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 3 }, { 1, 4 }, { 1, 5 }, { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -53,7 +53,7 @@ return {
 		[2] = { -- 02_volt
 			Sheets = 1,
 			Scale = 1.077, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 38, Y = 4, Size = 47 },
+			Head = { X = 40, Y = 2, Size = 46 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -91,7 +91,7 @@ return {
 		[3] = { -- 03_ganto
 			Sheets = 1,
 			Scale = 1.145, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 39, Y = 11, Size = 43 },
+			Head = { X = 40, Y = 9, Size = 43 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -129,7 +129,7 @@ return {
 		[4] = { -- 04_odo
 			Sheets = 1,
 			Scale = 1.068, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 25, Y = 3, Size = 55 },
+			Head = { X = 26, Y = 1, Size = 47 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -167,7 +167,7 @@ return {
 		[5] = { -- 05_brakka
 			Sheets = 1,
 			Scale = 1.068, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 8, Y = 3, Size = 81 },
+			Head = { X = 43, Y = 1, Size = 47 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -205,7 +205,7 @@ return {
 		[6] = { -- 06_seiryu
 			Sheets = 1,
 			Scale = 1.077, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 38, Y = 4, Size = 53 },
+			Head = { X = 44, Y = 2, Size = 46 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -243,7 +243,7 @@ return {
 		[7] = { -- 07_marlo
 			Sheets = 1,
 			Scale = 1.135, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 26, Y = 10, Size = 66 },
+			Head = { X = 42, Y = 8, Size = 44 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -281,7 +281,7 @@ return {
 		[8] = { -- 08_nyx
 			Sheets = 1,
 			Scale = 1.077, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 34, Y = 4, Size = 56 },
+			Head = { X = 40, Y = 2, Size = 46 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -319,7 +319,7 @@ return {
 		[9] = { -- 09_hayate
 			Sheets = 1,
 			Scale = 1.156, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 34, Y = 12, Size = 87 },
+			Head = { X = 33, Y = 10, Size = 43 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -357,7 +357,7 @@ return {
 		[10] = { -- 10_lin
 			Sheets = 1,
 			Scale = 1.156, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 38, Y = 12, Size = 52 },
+			Head = { X = 42, Y = 10, Size = 43 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -395,7 +395,7 @@ return {
 		[11] = { -- 11_tink
 			Sheets = 1,
 			Scale = 1.086, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 35, Y = 5, Size = 60 },
+			Head = { X = 42, Y = 3, Size = 46 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -433,7 +433,7 @@ return {
 		[12] = { -- 12_aurel
 			Sheets = 1,
 			Scale = 1.135, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 39, Y = 10, Size = 82 },
+			Head = { X = 40, Y = 8, Size = 44 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -471,7 +471,7 @@ return {
 		[13] = { -- 13_pip
 			Sheets = 1,
 			Scale = 1.096, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 40, Y = 6, Size = 47 },
+			Head = { X = 40, Y = 4, Size = 45 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -509,7 +509,7 @@ return {
 		[14] = { -- 14_grimhold
 			Sheets = 1,
 			Scale = 1.145, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 39, Y = 11, Size = 45 },
+			Head = { X = 40, Y = 9, Size = 43 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -547,7 +547,7 @@ return {
 		[15] = { -- 15_tesshin
 			Sheets = 1,
 			Scale = 1.059, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 33, Y = 2, Size = 55 },
+			Head = { X = 37, Y = 0, Size = 47 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -585,7 +585,7 @@ return {
 		[16] = { -- 16_kage
 			Sheets = 1,
 			Scale = 1.125, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 38, Y = 9, Size = 52 },
+			Head = { X = 42, Y = 7, Size = 44 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
@@ -623,7 +623,7 @@ return {
 		[17] = { -- 17_vesper
 			Sheets = 1,
 			Scale = 1.086, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 22, Y = 5, Size = 69 },
+			Head = { X = 44, Y = 3, Size = 46 },
 			Anims = {
 				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },

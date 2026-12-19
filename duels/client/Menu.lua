@@ -233,6 +233,7 @@ local function buildCredits()
 	local aspect = (0.46 * 16) / (0.8 * 9)
 	Kit.header(box, { Title = "CREDITS", Icon = "Credits", Aspect = aspect })
 	local lines = {
+		{ "PIXEL CLASH", C.Gold },
 		{ "GAME AND FIGHTER ART", C.Cyan },
 		{ "fretflamingkai", C.Paper },
 		{ "PROGRAMMING", C.Cyan },

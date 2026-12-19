@@ -1,7 +1,7 @@
 --[[
 	INTRO SCENE  (StarterPlayerScripts.Duels.IntroScene)   the short cinematic when you join (DuelConfig.Intro)
 	A lantern flickers on in the dark while two lines type out; three fighters flash past in slanted panels
-	(their face, name and title, Persona-style); a white flash; the ANIME DUELS logo slams in; then it fades
+	(their face, name and title, Persona-style); a white flash; the PIXEL CLASH logo slams in; then it fades
 	to the main menu. Any key, click or tap skips it at once. It plays once per session.
 
 	IntroScene.Play(playerGui) -> true if it started    IntroScene.Skip()    IntroScene.Replay(playerGui)    IntroScene.Playing -> bool
@@ -11,6 +11,7 @@ local RS = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local Logo = require(script.Parent:WaitForChild("Logo"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 
@@ -129,14 +130,8 @@ function IntroScene.Play(playerGui)
 		ui.Heroes[i] = { Frame = panel, Right = right, N = n }
 	end
 	-- 3: the logo
-	local logo = Kit.make("Frame", { Name = "Logo", BackgroundTransparency = 1, Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.6, 0.34), ZIndex = 8 }, stage)
+	local logo = Logo.Build(stage, { Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.6, 0.34) }, { Center = true, ZIndex = 8, Stroke = 5 })
 	ui.LogoScale = Kit.make("UIScale", { Scale = 1 }, logo)
-	for i = 0, 2 do
-		Kit.make("Frame", { Name = "Slash" .. i, BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.04 + i * 0.05, 0.58 - i * 0.07), Size = UDim2.fromScale(0.9, 0.07), ZIndex = 8 }, logo)
-	end
-	Kit.text(logo, { Name = "Kicker", Text = "ANIME", TextColor3 = C.Cyan, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(1, 0.2), ZIndex = 9 })
-	local title = Kit.text(logo, { Name = "Title", Text = "DUELS", TextColor3 = C.Gold, Position = UDim2.fromScale(0, 0.22), Size = UDim2.fromScale(1, 0.5), ZIndex = 9 })
-	Kit.make("UIStroke", { Color = C.Ink, Thickness = 5 }, title)
 	ui.Press = Kit.text(stage, { Name = "Press", Text = "PRESS ANY KEY", Visible = false, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.8), Size = UDim2.fromScale(0.4, 0.045), ZIndex = 9 })
 	ui.Logo = logo
 	ui.Flash = Kit.make("Frame", { Name = "Flash", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 20 }, gui)

@@ -44,6 +44,9 @@ DuelConfig.Art = {
 		[17] = { Sheets = { 110622931817872 } }, -- fighter_17_1.png
 	},
 	UseV2 = true,
+	-- the PIXEL CLASH logo (assets/duels/ui/logo_pixelclash.png from tools/pixel_logo.py): 0 = not uploaded
+	-- yet, the menus then draw the same logo in type
+	Logo = 0,
 }
 
 -- The fight geometry every stage shares (the server's walls, floor and spawns). What each stage LOOKS like -

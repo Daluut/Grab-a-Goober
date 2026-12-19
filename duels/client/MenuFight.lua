@@ -597,6 +597,8 @@ function MenuFight:Step(now)
 		return
 	end
 	self.Call.Visible = not self.Plain and (T - self.CallAt < 1.2 or self.Named)
+	-- the flash only inside a framed bout: behind the main menu its box edge would show as a white slab
+	self.Flash.Visible = not self.Plain
 	self.Flash.BackgroundTransparency = 1 - 0.6 * math.max(0, 1 - (T - self.FlashAt) / 0.25)
 	-- the biggest whole-number scale that keeps a fighter within its share of the scene's height
 	local pxScale = math.max(1, math.floor(self.Frame.AbsoluteSize.Y * H / Sheet.FrameH + 1e-6))

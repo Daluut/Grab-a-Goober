@@ -96,6 +96,28 @@ local function applyV2(rec, set, now)
 	local flip = rec.Mirrored or rec.Flip
 	if rec.Kind then
 		local c, cs = SpriteSet.Crop(set, rec.Kind)
+		local fillScale
+		if rec.Fill then
+			-- fill the box at a whole-number scale: the smallest scale whose window still fits inside the crop,
+			-- the window centred on the crop (top kept, so the head stays in frame). Same framing for everyone,
+			-- crisp pixels, no empty margin.
+			local par = rec.Label.Parent
+			local box = rec.Spec.Box or UDim2.fromScale(1, 1)
+			if par and par:IsA("GuiBase2d") and par.AbsoluteSize.X > 0 then
+				local bw = box.X.Scale * par.AbsoluteSize.X + box.X.Offset
+				local bh = box.Y.Scale * par.AbsoluteSize.Y + box.Y.Offset
+				local k = math.max(1, math.ceil(bw / cs.X - 1e-6), math.ceil(bh / cs.Y - 1e-6))
+				local w, h = math.max(1, math.floor(bw / k)), math.max(1, math.floor(bh / k))
+				c = c + Vector2.new(math.floor((cs.X - w) / 2), 0)
+				cs = Vector2.new(w, h)
+				fillScale = k
+			end
+		end
+		local spec = rec.Spec
+		if fillScale then
+			spec = table.clone(rec.Spec)
+			spec.Scale = fillScale
+		end
 		if flip then
 			c = Vector2.new(set.FrameW - c.X - cs.X, c.Y)
 			rec.Label.ImageRectOffset = off + c + Vector2.new(cs.X, 0)
@@ -104,7 +126,7 @@ local function applyV2(rec, set, now)
 			rec.Label.ImageRectOffset = off + c
 			rec.Label.ImageRectSize = cs
 		end
-		Kit.pixelPlace(rec.Label, cs.X, cs.Y, rec.Spec)
+		Kit.pixelPlace(rec.Label, cs.X, cs.Y, spec)
 	else
 		if flip then
 			rec.Label.ImageRectOffset = off + Vector2.new(size.X, 0)

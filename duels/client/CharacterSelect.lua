@@ -123,6 +123,7 @@ function CharacterSelect.Build(router, stage)
 		local t = { Tile = tile, Edge = edge, Open = Roster[n] ~= nil, Scale = Kit.make("UIScale", { Scale = 1 }, tile) }
 		if t.Open then
 			t.Face = FighterArt.Sprite(tile, n, { Name = "Face", ZIndex = 2, Size = UDim2.fromScale(1, 0.84), ImageColor3 = Color3.fromRGB(150, 145, 170) }, "face", false)
+			t.Face.Fill = true -- head and a bit of the shoulders, filling the tile, the same for every fighter
 			t.Face.Still = true -- portraits hold one frame: a bobbing crop looks choppy at tile size
 			t.Accent = Kit.make("Frame", { Name = "Accent", BackgroundColor3 = Roster[n].Accent, BorderSizePixel = 0, Position = UDim2.fromScale(0, 0.82), Size = UDim2.fromScale(1, 0.18), ZIndex = 2 }, tile)
 			t.NameTag = Kit.text(t.Accent, { Name = "NameTag", Text = Roster[n].Name, TextColor3 = C.Ink, ZIndex = 3, Position = UDim2.fromScale(0.06, 0.12), Size = UDim2.fromScale(0.88, 0.76) })

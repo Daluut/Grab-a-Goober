@@ -597,7 +597,7 @@ local function settle()
 end
 check(main.Visible and Menu.Current == "Main", "starts on the main menu")
 local ms = main.Stage
-check(ms.Logo.Title.Text == "DUELS" and ms.Logo:FindFirstChild("Slash0") ~= nil, "pixel logo with slash accent")
+check(ms.Logo.Title.Text == "CLASH" and ms.Logo.Kicker.Text == "PIXEL" and ms.Logo:FindFirstChild("Slash0") ~= nil, "PIXEL CLASH logo (type version until the image is uploaded) with a sword cut")
 local shine0 = ms.Logo.Title.Shine.Offset
 E.__STEP(0.3)
 check(ms.Logo.Title.Shine.Offset ~= shine0, "logo shine sweeps")

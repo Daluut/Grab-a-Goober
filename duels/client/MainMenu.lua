@@ -3,7 +3,7 @@
 	Drawn over the live Lantern Shrine arena (sky, shrine and platform layers at different depths; the menu
 	pans the camera slowly so they slide past each other in real parallax, with the clouds, fog, petals,
 	embers and lantern flicker already animating).
-	  upper left   the ANIME DUELS logo: layered pixel type, a shine that sweeps across, a red slash accent
+	  upper left   the PIXEL CLASH logo (Logo.lua): pixel image or layered type, a shine that sweeps across, a red slash accent
 	  left         PLAY / CHARACTERS / TRAINING / SETTINGS / CREDITS with pixel icons; the highlighted
 	               option slides right, its arrow slides in and its icon hops; a blip plays
 	  right        a live exhibition bout (MenuFight): two fighters really fight (chains, launchers, air
@@ -17,6 +17,7 @@ local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local MenuFight = require(script.Parent:WaitForChild("MenuFight"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local Logo = require(script.Parent:WaitForChild("Logo"))
 
 local MainMenu = {}
 local C = Kit.C
@@ -67,29 +68,13 @@ function MainMenu.Build(router, stage)
 	end
 	-- embers drifting up behind the menu
 	local embers = Kit.make("Frame", { Name = "Embers", BackgroundTransparency = 1, Position = UDim2.fromScale(0.02, 0.1), Size = UDim2.fromScale(0.42, 0.85) }, stage)
-	self.Embers = Kit.aura(embers, C.Gold, 16)
+	self.Embers = Kit.aura(embers, C.Gold, 22)
+	self.Embers:SetPixel(3) -- motes a few pixels across, not blocks
 
-	-- LOGO
-	local logo = Kit.make("Frame", { Name = "Logo", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.07), Size = UDim2.fromScale(0.34, 0.2) }, stage)
-	for i = 0, 2 do -- stepped red slash behind the word, built from hard blocks
-		Kit.make("Frame", { Name = "Slash" .. i, BackgroundColor3 = i == 0 and C.Red or Color3.fromRGB(150, 36, 48), Position = UDim2.fromScale(0.05 + i * 0.06, 0.6 - i * 0.06), Size = UDim2.fromScale(0.82 - i * 0.1, 0.06) }, logo)
-	end
-	Kit.text(logo, { Name = "Kicker", Text = "ANIME", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0), Size = UDim2.fromScale(0.5, 0.2) })
-	Kit.text(logo, { Name = "Shadow", Text = "DUELS", TextColor3 = C.Ink, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.02, 0.27), Size = UDim2.fromScale(1, 0.48) })
-	local title = Kit.text(logo, { Name = "Title", Text = "DUELS", TextColor3 = Color3.new(1, 1, 1), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.23), Size = UDim2.fromScale(1, 0.48) })
-	Kit.make("UIStroke", { Color = C.Ink, Thickness = 4 }, title)
-	self.Shine = Kit.make("UIGradient", {
-		Name = "Shine",
-		Rotation = 20,
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, C.Gold),
-			ColorSequenceKeypoint.new(0.42, C.Gold),
-			ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 0.92)),
-			ColorSequenceKeypoint.new(0.58, C.Gold),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(236, 130, 50)),
-		}),
-	}, title)
-	Kit.text(logo, { Name = "Tag", Text = "PIXEL FIGHTING  1 VS 1", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.84), Size = UDim2.fromScale(0.6, 0.09) })
+	-- LOGO (Logo.lua: the pixel image once uploaded, else the same design in type)
+	local logo = Logo.Build(stage, { Position = UDim2.fromScale(0.05, 0.07), Size = UDim2.fromScale(0.34, 0.2) })
+	self.Shine = logo:FindFirstChild("Title") and logo.Title:FindFirstChild("Shine")
+	Kit.text(logo, { Name = "Tag", Text = "ANIME PIXEL FIGHTING", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.012, 0.88), Size = UDim2.fromScale(0.62, 0.085) })
 	self.Logo = logo
 
 	-- NAVIGATION: three groups split by thin rules; the highlighted row gets a lit plate with a gold edge
@@ -189,6 +174,7 @@ function MainMenu.Build(router, stage)
 			Kit.tint(it.Icon, on and (it.Opt.Locked and C.Paper or C.Cyan) or base)
 			it.Arrow.Visible = on
 			it.Edge.Visible = on
+			it.Sweep.Visible = false -- the glint only crosses the lit row (Step shows it there)
 			if on then
 				it.SweepT = nil
 				Kit.anim(0.16, function(t)
@@ -270,7 +256,7 @@ function MainMenu.Build(router, stage)
 		end
 		local ct = ease((e - 0.35) / 0.35)
 		self.Card.Position = UDim2.fromScale(0.95, 0.07 - 0.15 * (1 - ct))
-		self.Shine.Offset = Vector2.new(((now * 0.35) % 1.6) - 0.8, 0) -- the shine sweeps, then rests off the word
+		Logo.Step(self.Logo, now) -- the shine sweeps, then rests off the word
 		self.Embers:Step(now)
 		local it = self.Items[self.Cursor]
 		if it then
