@@ -53,10 +53,45 @@ MAP = {
     "victory": (6, range(0, 6), True),
     "defeat": (7, range(0, 4), False),
 }
-# fighters whose idle row is drawn facing the camera: their idle is made from a side-on ready stance (sheet row,
-# column) instead, breathing by sinking the upper body a pixel (BREATH, one entry per frame), so they face the enemy
-IDLE_FROM = {"01_kaze": (3, 0)}
+# fighters whose idle is made from one side-on ready stance (sheet row, column) instead of their idle row. Empty:
+# KAZE used to breathe by sinking his upper body a pixel over still legs, which split him at the waist; he now uses
+# his own six drawn idle frames like everyone else, so the whole body moves together.
+IDLE_FROM = {}
 BREATH = [0, 0, 1, 2, 1, 0]
+
+# despeckle: a pixel that none of its 4 neighbours shares (the soft source drawings leave single-pixel grain after
+# the palette is cut) takes the colour most of its 8 neighbours share, if that colour is close in brightness. Dark
+# line pixels (eyes, brows, ink) differ a lot in brightness, so they stay.
+SPECKLE_LUM = 34
+SPECKLE_PASSES = 2
+
+
+def despeckle(f, passes=SPECKLE_PASSES, lum=SPECKLE_LUM):
+    from duel_fighters import OUTLINE
+    g = f.copy()
+    h, w = g.shape[:2]
+    ol = (OUTLINE[0] << 16) | (OUTLINE[1] << 8) | OUTLINE[2]
+    for _ in range(passes):
+        m = g[..., 3] > 0
+        key = (g[..., 0].astype(np.int64) << 16) | (g[..., 1].astype(np.int64) << 8) | g[..., 2]
+        key[~m] = -1
+        pad = np.pad(key, 1, constant_values=-2)
+        n8 = np.stack([pad[1 + dy:h + 1 + dy, 1 + dx:w + 1 + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx], -1)
+        n4 = [pad[1 + dy:h + 1 + dy, 1 + dx:w + 1 + dx] for dy, dx in ((-1, 0), (1, 0), (0, -1), (0, 1))]
+        alone = m & ~np.any([k == key for k in n4], 0) & (key != ol)
+        for y, x in zip(*np.where(alone)):
+            v = n8[y, x]
+            v = v[(v >= 0) & (v != ol)]
+            if len(v) == 0:
+                continue
+            vals, cnt = np.unique(v, return_counts=True)
+            if cnt.max() < 3:
+                continue
+            k = vals[cnt.argmax()]
+            c = np.array([(k >> 16) & 255, (k >> 8) & 255, k & 255])
+            if abs(int(c.mean()) - int(g[y, x, :3].astype(int).mean())) <= lum:
+                g[y, x, :3] = c
+    return g
 
 # timing (fps and impact) so each hit of the string reads differently: J1 fast, J2 normal, J3 heavy with a hold
 TIMING = {
@@ -75,7 +110,7 @@ def convert(folder):
     raw = {k: scale_rgba(rows[k[0]][k[1]], 1.0, sharpen=0) for k in sorted(used)}
     keys = list(raw)
     pal = palettize([raw[k] for k in keys], MAX_COLOURS - 1)  # + the outline colour
-    clean = dict(zip(keys, pal))
+    clean = dict(zip(keys, [despeckle(f) for f in pal]))
     # the floor row the drawings stand on in the sheet: the idle soles (airborne frames keep their height above it)
     base = int(np.median([np.where(clean[(0, c)][..., 3].any(1))[0].max() for c in range(6)]))
     out = os.path.join(DST, folder)
@@ -101,7 +136,11 @@ def convert(folder):
             canvas[y0:y1, :FW] = f[y0 - dy:y1 - dy, :FW]
             strip.paste(Image.fromarray(canvas, "RGBA"), (i * FW, 0))
         strip.save(os.path.join(out, name + ".png"))
-    json.dump(TIMING, open(os.path.join(out, "anims.json"), "w"), indent=1)
+    # keep anything else already in anims.json (the "_clean" background-pocket rules)
+    path = os.path.join(out, "anims.json")
+    meta = json.load(open(path)) if os.path.exists(path) else {}
+    meta.update(TIMING)
+    json.dump(meta, open(path, "w"), indent=1)
     return out
 
 

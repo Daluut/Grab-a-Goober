@@ -1556,7 +1556,9 @@ DuelConfig.Art = {
 	-- (the old frames were shrunk to 62 px, which made them soft). One image each: assets/duels/v2/fighter_NN_1.png
 	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red).
 	V2 = {
-		[1] = { Sheets = { 138170262909457 } }, -- fighter_01_1.png
+		-- KAZE was redone (his own six idle frames, no more split-at-the-waist breathing), so his frame layout
+		-- changed: the old upload 138170262909457 no longer matches. 0 until the new fighter_01_1.png is uploaded.
+		[1] = { Sheets = { 0 } }, -- fighter_01_1.png
 		[2] = { Sheets = { 105449250556869 } }, -- fighter_02_1.png
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
 		[4] = { Sheets = { 124042136783064 } }, -- fighter_04_1.png
@@ -2647,40 +2649,40 @@ return {
 	Fighters = {
 		[1] = { -- 01_kaze
 			Sheets = 1,
-			Scale = 1.125, -- drawn this much larger so the idle stands 126 px tall like everyone
-			Head = { X = 40, Y = 7, Size = 44 },
+			Scale = 1.105, -- drawn this much larger so the idle stands 126 px tall like everyone
+			Head = { X = 40, Y = 5, Size = 45 },
 			Anims = {
-				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 1 }, { 1, 0 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
-				walkA = { Loop = true, Frames = { { 1, 3 }, { 1, 4 }, { 1, 5 }, { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
-				walkbackA = { Loop = true, Frames = { { 1, 10 }, { 1, 9 }, { 1, 8 }, { 1, 7 }, { 1, 6 }, { 1, 5 }, { 1, 4 }, { 1, 3 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 }, Events = { [1] = { "step" }, [5] = { "step" } } },
-				jump_start = { Loop = false, Frames = { { 1, 11 }, { 1, 12 } }, Durations = { 0.0625, 0.0625 } },
-				rise = { Loop = false, Frames = { { 1, 13 }, { 1, 14 } }, Durations = { 0.1, 0.1 } },
-				fall = { Loop = true, Frames = { { 1, 15 }, { 1, 16 } }, Durations = { 0.125, 0.125 } },
-				land = { Loop = false, Frames = { { 1, 17 }, { 1, 18 } }, Durations = { 0.0625, 0.0625 } },
-				crouch_idle = { Loop = true, Frames = { { 1, 11 } }, Durations = { 0.1667 } },
-				dodge_forward = { Loop = false, Frames = { { 1, 19 }, { 1, 20 }, { 1, 21 }, { 1, 22 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 } },
-				dodge_back = { Loop = false, Frames = { { 1, 22 }, { 1, 21 }, { 1, 20 }, { 1, 19 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 } },
-				J1 = { Loop = false, Impact = 2, Frames = { { 1, 23 }, { 1, 24 }, { 1, 25 }, { 1, 26 } }, Durations = { 0.04, 0.05, 0.07, 0.07 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
-				J2 = { Loop = false, Impact = 3, Frames = { { 1, 0 }, { 1, 23 }, { 1, 24 }, { 1, 25 }, { 1, 27 }, { 1, 26 } }, Durations = { 0.05, 0.05, 0.05, 0.08, 0.08, 0.07 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
-				J3 = { Loop = false, Impact = 4, Frames = { { 1, 0 }, { 1, 23 }, { 1, 24 }, { 1, 24 }, { 1, 25 }, { 1, 27 }, { 1, 26 } }, Durations = { 0.07, 0.07, 0.05, 0.09, 0.09, 0.08, 0.08 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				Air = { Loop = false, Impact = 3, Frames = { { 1, 23 }, { 1, 24 }, { 1, 25 }, { 1, 26 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
-				Air2 = { Loop = false, Impact = 3, Frames = { { 1, 23 }, { 1, 24 }, { 1, 25 }, { 1, 26 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
-				Launch = { Loop = false, Impact = 4, Frames = { { 1, 0 }, { 1, 23 }, { 1, 24 }, { 1, 24 }, { 1, 25 }, { 1, 27 }, { 1, 26 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				Spike = { Loop = false, Impact = 3, Frames = { { 1, 23 }, { 1, 24 }, { 1, 25 }, { 1, 26 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
-				special1 = { Loop = false, Impact = 4, Frames = { { 1, 0 }, { 1, 23 }, { 1, 24 }, { 1, 24 }, { 1, 25 }, { 1, 27 }, { 1, 26 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				special2 = { Loop = false, Impact = 4, Frames = { { 1, 0 }, { 1, 23 }, { 1, 24 }, { 1, 24 }, { 1, 25 }, { 1, 27 }, { 1, 26 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 28 }, { 1, 29 }, { 1, 30 }, { 1, 31 }, { 1, 32 }, { 1, 33 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
-				ult_loop = { Loop = true, Frames = { { 1, 23 }, { 1, 24 }, { 1, 25 }, { 1, 26 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
-				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 0 }, { 1, 23 }, { 1, 24 }, { 1, 24 }, { 1, 25 }, { 1, 27 }, { 1, 26 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
-				block_hold = { Loop = true, Frames = { { 1, 34 } }, Durations = { 0.125 } },
-				block_hit = { Loop = false, Frames = { { 1, 35 }, { 1, 34 } }, Durations = { 0.0714, 0.0714 } },
-				hurt_light = { Loop = false, Frames = { { 1, 36 }, { 1, 37 } }, Durations = { 0.0833, 0.0833 } },
-				hurt_heavy = { Loop = false, Frames = { { 1, 36 }, { 1, 37 }, { 1, 38 } }, Durations = { 0.0833, 0.0833, 0.0833 } },
-				hurt_air = { Loop = false, Frames = { { 1, 36 }, { 1, 37 }, { 1, 38 } }, Durations = { 0.1, 0.1, 0.1 } },
-				knockdown = { Loop = false, Frames = { { 1, 39 }, { 1, 40 }, { 1, 41 }, { 1, 42 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
-				getup = { Loop = false, Frames = { { 1, 42 }, { 1, 41 }, { 1, 40 }, { 1, 39 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
-				victory = { Loop = false, Frames = { { 1, 28 }, { 1, 29 }, { 1, 30 }, { 1, 31 }, { 1, 32 }, { 1, 33 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
-				defeat = { Loop = false, Frames = { { 1, 43 }, { 1, 44 }, { 1, 45 }, { 1, 46 } }, Durations = { 0.125, 0.125, 0.125, 0.125 } },
+				idleA = { Loop = true, Frames = { { 1, 0 }, { 1, 1 }, { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
+				walkA = { Loop = true, Frames = { { 1, 6 }, { 1, 7 }, { 1, 8 }, { 1, 9 }, { 1, 10 }, { 1, 11 }, { 1, 12 }, { 1, 13 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [5] = { "step" } } },
+				walkbackA = { Loop = true, Frames = { { 1, 13 }, { 1, 12 }, { 1, 11 }, { 1, 10 }, { 1, 9 }, { 1, 8 }, { 1, 7 }, { 1, 6 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 }, Events = { [1] = { "step" }, [5] = { "step" } } },
+				jump_start = { Loop = false, Frames = { { 1, 14 }, { 1, 15 } }, Durations = { 0.0625, 0.0625 } },
+				rise = { Loop = false, Frames = { { 1, 16 }, { 1, 17 } }, Durations = { 0.1, 0.1 } },
+				fall = { Loop = true, Frames = { { 1, 18 }, { 1, 19 } }, Durations = { 0.125, 0.125 } },
+				land = { Loop = false, Frames = { { 1, 20 }, { 1, 21 } }, Durations = { 0.0625, 0.0625 } },
+				crouch_idle = { Loop = true, Frames = { { 1, 14 } }, Durations = { 0.1667 } },
+				dodge_forward = { Loop = false, Frames = { { 1, 22 }, { 1, 23 }, { 1, 24 }, { 1, 25 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 } },
+				dodge_back = { Loop = false, Frames = { { 1, 25 }, { 1, 24 }, { 1, 23 }, { 1, 22 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 } },
+				J1 = { Loop = false, Impact = 2, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.04, 0.05, 0.07, 0.07 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				J2 = { Loop = false, Impact = 3, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.05, 0.05, 0.05, 0.08, 0.08, 0.07 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				J3 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.07, 0.07, 0.05, 0.09, 0.09, 0.08, 0.08 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
+				Air = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				Air2 = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				Launch = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
+				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
+				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
+				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
+				ult_loop = { Loop = true, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
+				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
+				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
+				hurt_light = { Loop = false, Frames = { { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833 } },
+				hurt_heavy = { Loop = false, Frames = { { 1, 40 }, { 1, 41 }, { 1, 42 } }, Durations = { 0.0833, 0.0833, 0.0833 } },
+				hurt_air = { Loop = false, Frames = { { 1, 40 }, { 1, 41 }, { 1, 42 } }, Durations = { 0.1, 0.1, 0.1 } },
+				knockdown = { Loop = false, Frames = { { 1, 43 }, { 1, 44 }, { 1, 45 }, { 1, 46 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				getup = { Loop = false, Frames = { { 1, 46 }, { 1, 45 }, { 1, 44 }, { 1, 43 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				victory = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
+				defeat = { Loop = false, Frames = { { 1, 47 }, { 1, 48 }, { 1, 49 }, { 1, 50 } }, Durations = { 0.125, 0.125, 0.125, 0.125 } },
 			},
 		},
 		[2] = { -- 02_volt

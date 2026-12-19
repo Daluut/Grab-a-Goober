@@ -25,7 +25,9 @@ DuelConfig.Art = {
 	-- (the old frames were shrunk to 62 px, which made them soft). One image each: assets/duels/v2/fighter_NN_1.png
 	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red).
 	V2 = {
-		[1] = { Sheets = { 138170262909457 } }, -- fighter_01_1.png
+		-- KAZE was redone (his own six idle frames, no more split-at-the-waist breathing), so his frame layout
+		-- changed: the old upload 138170262909457 no longer matches. 0 until the new fighter_01_1.png is uploaded.
+		[1] = { Sheets = { 0 } }, -- fighter_01_1.png
 		[2] = { Sheets = { 105449250556869 } }, -- fighter_02_1.png
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
 		[4] = { Sheets = { 124042136783064 } }, -- fighter_04_1.png
