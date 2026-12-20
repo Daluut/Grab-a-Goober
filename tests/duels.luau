@@ -915,8 +915,40 @@ do
 	check(cb.Title.Text == "CREDITS" and cb:FindFirstChild("HeadIcon") ~= nil and cb:FindFirstChild("Rule") ~= nil, "CREDITS uses the shared header (icon, title, rule)")
 	check(#cb.Roster.Strip:GetChildren() == #DuelConfig.Roster * 2 and cb.Thanks.Text:find("THANK YOU", 1, true) ~= nil, "credits: every fighter's face on a looping strip, and a thank-you")
 	local x0 = cb.Roster.Strip.Position.X.Scale
+	local reel = cb.Roll.Reel
+	local y0 = reel.Position.Y.Scale
 	E.__STEP(0.5)
-	check(cb.Roster.Strip.Position.X.Scale ~= x0 and cb.Line1.TextTransparency == 0, "the roster strip drifts; the lines have arrived")
+	check(cb.Roster.Strip.Position.X.Scale ~= x0 and cb.Thanks.TextTransparency == 0, "the roster strip drifts; the thank-you has arrived")
+	-- the reel: a title card, the creator's roles, every fighter with their title, every stage; it rolls up and loops
+	check(reel.TitleCard.Text == "PIXEL CLASH" and cb.Roll.ClipsDescendants and cb.Roll:FindFirstChild("FadeTop") and cb.Roll:FindFirstChild("FadeBottom"), "credits: a title card in a faded reel window")
+	local castOk = true
+	for k, ftr in ipairs(DuelConfig.Roster) do
+		local nm, tt = reel:FindFirstChild("Cast" .. k), reel:FindFirstChild("CastTitle" .. k)
+		castOk = castOk and nm and nm.Text == ftr.Name and tt and tt.Text == string.upper(ftr.Title or "")
+	end
+	check(castOk, "STARRING: every fighter and their title")
+	local MapsC = env.require(RS.Duels.Maps)
+	check(#MapsC.List() > 0 and reel:FindFirstChild("Stage" .. #MapsC.List()) and reel["Stage1"].Text == MapsC.List()[1].Name, "THE STAGES: every fight stage")
+	local named = {}
+	for _, d in ipairs(reel:GetChildren()) do
+		if d:IsA("TextLabel") then
+			named[d.Text] = true
+		end
+	end
+	check(named["fretflamingkai"] and named["CREATED AND DIRECTED BY"] and named["MADE WITH ROBLOX STUDIO"], "the roles name the game's creator")
+	check(reel.Position.Y.Scale < y0, "the reel rolls up")
+	local cs = Menu.Screens.Credits
+	local o = cs.Offset
+	cs:OnKey(E.Enum.KeyCode.Space)
+	E.__STEP(0.5)
+	check(cs.Fast and cs.Offset - o > 0.5 * 0.07 * 3, "SPACE fast-forwards the roll")
+	cs:OnKey(E.Enum.KeyCode.Space)
+	cs.Offset = cs.ReelHeight + 2
+	E.__STEP(0.1)
+	check(cs.Offset < 0.1, "at the end it rolls again from the top")
+	local before = cs.Offset
+	cs:OnKey(E.Enum.KeyCode.Down)
+	check(cs.Offset > before, "DOWN scrolls by hand")
 	check(cb:FindFirstChild("EnterScale") ~= nil and math.abs(cb.Position.Y.Scale - 0.5) < 1e-3, "panels rise into place and settle")
 end
 Menu.Screens.Credits:OnKey(E.Enum.KeyCode.Escape)

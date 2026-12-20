@@ -34,6 +34,12 @@ scene("menus", function()
 		go(name)
 		E.__STEP(0.6)
 		shot(string.format("%02d_%s", i + 1, name:lower()))
+		if name == "Credits" then -- further down the reel
+			E.__STEP(8)
+			shot("10_credits_roll")
+			E.__STEP(14)
+			shot("10_credits_cast")
+		end
 	end
 end)
 scene("fight", function()

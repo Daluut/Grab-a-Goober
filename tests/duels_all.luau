@@ -1529,6 +1529,61 @@ end
 return env
 ]==]
 DUEL_SHARED = {
+["Credits"] = [==[--[[
+	CREDITS  (ReplicatedStorage.Duels.Credits)   the end-credits reel, as data (Menu.lua's CREDITS screen rolls it)
+	Each entry is one block of the reel, top to bottom:
+	  { Title = "...", Sub = "..." }          the big title card
+	  { Line = "...", Color = "Gold" }        one centred line (Color: a UIKit colour name; default Paper)
+	  { Role = "...", Names = { ... } }       a job and who did it
+	  { Section = "..." }                     a heading with rules either side
+	  { Cast = true }                         the roster: every fighter and their title (from DuelConfig.Roster)
+	  { Stages = true }                       every fight stage (from Maps.List)
+	  { Gap = n }                             n empty rows
+	Only real contributors are named: the game's creator and the AI that helped build it.
+]]
+return {
+	{ Title = "PIXEL CLASH", Sub = "THE MOONLIT SHRINE TOURNAMENT" },
+	{ Gap = 1 },
+	{ Line = "A FRETFLAMINGKAI PRODUCTION", Color = "Gold" },
+	{ Gap = 2 },
+	{ Role = "CREATED AND DIRECTED BY", Names = { "fretflamingkai" } },
+	{ Role = "EXECUTIVE PRODUCER", Names = { "fretflamingkai" } },
+	{ Role = "GAME DESIGN", Names = { "fretflamingkai" } },
+	{ Role = "CHARACTER DESIGN AND FIGHTER ART", Names = { "fretflamingkai" } },
+	{ Role = "STAGE PAINTINGS", Names = { "fretflamingkai" } },
+	{ Role = "WORLD AND STORY", Names = { "fretflamingkai" } },
+	{ Gap = 1 },
+	{ Section = "ENGINEERING" },
+	{ Role = "LEAD PROGRAMMING", Names = { "fretflamingkai", "Claude (AI pair programmer)" } },
+	{ Role = "COMBAT SYSTEMS AND NETCODE", Names = { "Claude" } },
+	{ Role = "PIXEL PIPELINE AND TOOLS", Names = { "Claude" } },
+	{ Role = "INTERFACE AND MENUS", Names = { "fretflamingkai", "Claude" } },
+	{ Gap = 1 },
+	{ Section = "AUDIO" },
+	{ Role = "MUSIC AND SOUND", Names = { "Original chiptune, composed in-house" } },
+	{ Gap = 1 },
+	{ Section = "STARRING" },
+	{ Cast = true },
+	{ Gap = 1 },
+	{ Section = "THE STAGES" },
+	{ Stages = true },
+	{ Gap = 1 },
+	{ Section = "QUALITY ASSURANCE" },
+	{ Role = "SPARRING PARTNER", Names = { "The CPU, at every level", "(it never once complained)" } },
+	{ Gap = 1 },
+	{ Section = "SPECIAL THANKS" },
+	{ Line = "Everyone who stepped onto the platform" },
+	{ Line = "Everyone who reported a bug" },
+	{ Line = "And you, for playing", Color = "Gold" },
+	{ Gap = 2 },
+	{ Line = "No bears were harmed in the making of this game.", Color = "Dim" },
+	{ Line = "KODI checked.", Color = "Dim" },
+	{ Gap = 1 },
+	{ Line = "Every character, stage and name in this game is original.", Color = "Dim" },
+	{ Line = "MADE WITH ROBLOX STUDIO", Color = "Cyan" },
+	{ Gap = 3 },
+}
+]==],
 ["DuelConfig"] = [==[--[[
 	DUEL CONFIG  (ReplicatedStorage.Duels.DuelConfig)
 	Every number the duel mode runs on. Art is drawn on one grid: 1 art pixel = 0.1 stud, for the fighters
@@ -18333,69 +18388,160 @@ local function buildPlay()
 	return f, PlayScreen.Build(Menu, st)
 end
 
+-- CREDITS: an end-credits reel (Duels.Credits) rolling up a dark screen, like the end of a film. It loops; SPACE
+-- (a toggle) or holding the screen rolls it faster, UP / DOWN scroll it by hand, and with MENU MOTION reduced it waits for that.
+local CreditsData = require(RS.Duels:WaitForChild("Credits"))
+local Maps = require(RS.Duels:WaitForChild("Maps"))
 local function buildCredits()
-	local f, st = screen("Credits", 0.4)
-	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.46, 0.8) })
-	local aspect = (0.46 * 16) / (0.8 * 9)
+	local f, st = screen("Credits", 0.55)
+	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.88) })
+	box.BackgroundColor3 = Color3.fromRGB(8, 6, 14)
+	box.BackgroundTransparency = 0.02 -- a near-black card: the reel reads like film credits
+	local aspect = (0.6 * 16) / (0.88 * 9)
 	Kit.header(box, { Title = "CREDITS", Icon = "Credits", Aspect = aspect })
-	local lines = {
-		{ "PIXEL CLASH", C.Gold },
-		{ "GAME AND FIGHTER ART", C.Cyan },
-		{ "fretflamingkai", C.Paper },
-		{ "PROGRAMMING", C.Cyan },
-		{ "fretflamingkai with Claude", C.Paper },
-		{ "MADE IN ROBLOX STUDIO", C.Dim },
-	}
-	local shown = {}
-	local y = 0.16
-	for i, l in ipairs(lines) do
-		local head = l[2] ~= C.Paper
-		local t = Kit.text(box, { Name = "Line" .. i, Text = l[1], TextColor3 = l[2], Position = UDim2.fromScale(0.08, y), Size = UDim2.fromScale(0.84, head and 0.035 or 0.05) })
-		table.insert(shown, { T = t, X = 0.08 })
-		y += head and 0.05 or 0.085
+	-- the reel window, faded top and bottom so lines rise out of the dark and sink back into it
+	local roll = Kit.make("Frame", { Name = "Roll", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.04, 0.13), Size = UDim2.fromScale(0.92, 0.58) }, box)
+	local reel = Kit.make("Frame", { Name = "Reel", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, roll)
+	for _, side in ipairs({ "Top", "Bottom" }) do
+		local top = side == "Top"
+		local fade = Kit.make("Frame", { Name = "Fade" .. side, BackgroundColor3 = box.BackgroundColor3, BorderSizePixel = 0, ZIndex = 5, AnchorPoint = Vector2.new(0, top and 0 or 1), Position = UDim2.fromScale(0, top and 0 or 1), Size = UDim2.fromScale(1, 0.16) }, roll)
+		Kit.make("UIGradient", { Rotation = top and 90 or -90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 1) }) }, fade)
 	end
-	-- THE ROSTER: every fighter's face drifting past, on a loop
-	Kit.text(box, { Name = "RosterKey", Text = "THE ROSTER", TextColor3 = C.Dim, Position = UDim2.fromScale(0.08, 0.565), Size = UDim2.fromScale(0.84, 0.03) })
-	local clip = Kit.make("Frame", { Name = "Roster", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.4, ClipsDescendants = true, Position = UDim2.fromScale(0.05, 0.61), Size = UDim2.fromScale(0.9, 0.14) }, box)
-	local n = #DuelConfig.Roster
-	local fw = 0.14 / (0.9 * aspect) -- a square face, as a share of the strip's width
+	-- lay the reel out in rows (ROW = one row's share of the window's height)
+	local ROW = 0.075
+	local rows = 0
+	local items = {}
+	local function line(name, text, color, h, x, w, align)
+		local t = Kit.text(reel, { Name = name, Text = text, TextColor3 = color, TextXAlignment = align or Enum.TextXAlignment.Center, Position = UDim2.fromScale(x or 0.05, 0), Size = UDim2.fromScale(w or 0.9, 0) })
+		table.insert(items, { T = t, Row = rows, H = h })
+		return t
+	end
+	local n = 0
+	local function id()
+		n += 1
+		return "Credit" .. n
+	end
+	for _, e in ipairs(CreditsData) do
+		if e.Title then
+			line("TitleCard", e.Title, C.Gold, 2.2)
+			rows += 2.4
+			if e.Sub then
+				line(id(), e.Sub, C.Cyan, 0.7)
+				rows += 1
+			end
+		elseif e.Section then
+			line(id(), e.Section, C.Cyan, 0.75, 0.2, 0.6)
+			for k, x in ipairs({ 0.05, 0.8 }) do
+				local r = Kit.make("Frame", { Name = "Rule" .. k, BackgroundColor3 = C.Cyan, BackgroundTransparency = 0.4, BorderSizePixel = 0, Position = UDim2.fromScale(x, 0), Size = UDim2.fromScale(0.15, 0) }, reel)
+				table.insert(items, { T = r, Row = rows + 0.36, H = 0.04 })
+			end
+			rows += 1.5
+		elseif e.Role then
+			line(id(), e.Role, C.Gold, 0.5)
+			rows += 0.65
+			for _, who in ipairs(e.Names or {}) do
+				line(id(), who, C.Paper, 0.75)
+				rows += 0.9
+			end
+			rows += 0.5
+		elseif e.Cast then -- name on the left, their title on the right, as film casts are listed
+			for k, ftr in ipairs(DuelConfig.Roster) do
+				line("Cast" .. k, ftr.Name, ftr.Accent or C.Paper, 0.7, 0.05, 0.42, Enum.TextXAlignment.Right)
+				line("CastTitle" .. k, string.upper(ftr.Title or ""), C.Dim, 0.5, 0.53, 0.42, Enum.TextXAlignment.Left).Name = "CastTitle" .. k
+				items[#items].Row = rows + 0.12
+				rows += 0.95
+			end
+		elseif e.Stages then
+			for k, m in ipairs(Maps.List()) do
+				line("Stage" .. k, m.Name, C.Paper, 0.65)
+				rows += 0.85
+			end
+		elseif e.Line then
+			line(id(), e.Line, C[e.Color or "Paper"] or C.Paper, 0.55)
+			rows += 0.85
+		elseif e.Gap then
+			rows += e.Gap
+		end
+	end
+	local reelH = rows * ROW -- the reel's height in window heights
+	reel.Size = UDim2.fromScale(1, reelH)
+	for _, it in ipairs(items) do
+		it.T.Position = UDim2.fromScale(it.T.Position.X.Scale, it.Row / rows)
+		it.T.Size = UDim2.fromScale(it.T.Size.X.Scale, it.H / rows)
+	end
+	-- THE ROSTER: every fighter's face drifting past under the reel, on a loop
+	local clip = Kit.make("Frame", { Name = "Roster", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.4, ClipsDescendants = true, Position = UDim2.fromScale(0.05, 0.725), Size = UDim2.fromScale(0.9, 0.1) }, box)
+	local count = #DuelConfig.Roster
+	local fw = 0.1 / (0.9 * aspect) -- a square face, as a share of the strip's width
 	local step = fw * 1.18
-	local strip = Kit.make("Frame", { Name = "Strip", BackgroundTransparency = 1, Size = UDim2.fromScale(step * n * 2, 1) }, clip)
-	for k = 1, n * 2 do
-		local id = (k - 1) % n + 1
-		local cell = Kit.make("Frame", { Name = "Cell" .. k, BackgroundColor3 = DuelConfig.Roster[id].Accent, BackgroundTransparency = 0.7, Position = UDim2.fromScale((k - 1) / (n * 2), 0.08), Size = UDim2.fromScale(fw / (step * n * 2), 0.84) }, strip)
-		local face = FighterArt.Sprite(cell, id, { Name = "Face", Size = UDim2.fromScale(1, 1) }, "face", false)
+	local strip = Kit.make("Frame", { Name = "Strip", BackgroundTransparency = 1, Size = UDim2.fromScale(step * count * 2, 1) }, clip)
+	for k = 1, count * 2 do
+		local fid = (k - 1) % count + 1
+		local cell = Kit.make("Frame", { Name = "Cell" .. k, BackgroundColor3 = DuelConfig.Roster[fid].Accent, BackgroundTransparency = 0.7, Position = UDim2.fromScale((k - 1) / (count * 2), 0.08), Size = UDim2.fromScale(fw / (step * count * 2), 0.84) }, strip)
+		local face = FighterArt.Sprite(cell, fid, { Name = "Face", Size = UDim2.fromScale(1, 1) }, "face", false)
 		face.Still = true
 	end
-	local thanks = Kit.text(box, { Name = "Thanks", Text = "THANK YOU FOR PLAYING!", TextColor3 = C.Gold, Position = UDim2.fromScale(0.08, 0.78), Size = UDim2.fromScale(0.84, 0.04) })
-	table.insert(shown, { T = thanks, X = 0.08 })
-	plainButton(box, "BACK", UDim2.fromScale(0.5, 0.9), UDim2.fromScale(0.34, 0.075)).Activated:Connect(function()
+	local thanks = Kit.text(box, { Name = "Thanks", Text = "THANK YOU FOR PLAYING!", TextColor3 = C.Gold, Position = UDim2.fromScale(0.08, 0.84), Size = UDim2.fromScale(0.84, 0.035) })
+	local hint = Kit.text(box, { Name = "Hint", Text = Kit.TouchOnly() and "HOLD TO ROLL FASTER" or "SPACE: FAST FORWARD    UP / DOWN: SCROLL", TextColor3 = C.Dim, Position = UDim2.fromScale(0.08, 0.955), Size = UDim2.fromScale(0.84, 0.025) })
+	hint.ZIndex = box.ZIndex + 1
+	plainButton(box, "BACK", UDim2.fromScale(0.5, 0.905), UDim2.fromScale(0.3, 0.06)).Activated:Connect(function()
 		UISound.Play("Back")
 		Menu.Go("Main")
 	end)
-	local loop = step * n -- one full roster, in strip-widths of the clip
+	local held = false
+	roll.InputBegan:Connect(function(io)
+		if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then
+			held = true
+		end
+	end)
+	roll.InputEnded:Connect(function(io)
+		if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then
+			held = false
+		end
+	end)
+	local loop = step * count -- one full roster, in strip-widths of the clip
+	local SPEED = 0.07 -- window heights per second
 	return f, {
+		Reel = reel,
+		ReelHeight = reelH,
 		OnShow = function(self)
 			self.Enter = true
+			self.Offset = 0 -- how far the reel has risen (window heights); it starts just below the window
+			self.Last = nil
+			self.Fast = false
 		end,
 		Step = function(self, now)
 			if self.Enter then
 				self.Enter = false
 				self.T0 = Kit.ReduceMotion and now - 10 or now
 			end
+			local dt = math.clamp(now - (self.Last or now), 0, 0.1)
+			self.Last = now
 			local e = now - (self.T0 or now - 10)
-			for i, l in ipairs(shown) do -- the lines arrive one after another
-				local k = math.clamp((e - 0.1 - i * 0.07) / 0.25, 0, 1)
-				k = 1 - (1 - k) ^ 3
-				l.T.TextTransparency = 1 - k
-				l.T.Position = UDim2.fromScale(l.X + 0.04 * (1 - k), l.T.Position.Y.Scale)
+			local k = 1 - (1 - math.clamp((e - 0.1) / 0.35, 0, 1)) ^ 3
+			thanks.TextTransparency = 1 - k
+			-- the roll: steady, faster while SPACE or the screen is held; still under MENU MOTION: REDUCED
+			local still = Kit.ReduceMotion and not (self.Fast or held)
+			if not still then
+				self.Offset += dt * SPEED * ((self.Fast or held) and 5 or 1)
 			end
+			if self.Offset > reelH + 1 then
+				self.Offset = 0 -- the end: roll again from the title card
+			end
+			local y = Kit.ReduceMotion and 0.02 - self.Offset or 1 - self.Offset
+			reel.Position = UDim2.fromScale(0, math.floor(y * 600) / 600) -- whole-pixel-ish steps, no shimmer
 			local x = -((now * 0.04) % loop)
-			strip.Position = UDim2.fromScale(math.floor(x * 400) / 400, 0) -- in pixel-ish steps
+			strip.Position = UDim2.fromScale(math.floor(x * 400) / 400, 0)
 		end,
-		OnKey = function(_, k)
+		OnKey = function(self, k)
 			if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
 				Menu.Go("Main")
+			elseif k == Enum.KeyCode.Space or k == Enum.KeyCode.ButtonA then
+				self.Fast = not self.Fast -- (a toggle: menus get key presses only)
+			elseif k == Enum.KeyCode.Up or k == Enum.KeyCode.W or k == Enum.KeyCode.DPadUp then
+				self.Offset = math.max(0, (self.Offset or 0) - 0.3)
+			elseif k == Enum.KeyCode.Down or k == Enum.KeyCode.S or k == Enum.KeyCode.DPadDown then
+				self.Offset = math.min(reelH + 1, (self.Offset or 0) + 0.3)
 			end
 		end,
 	}
@@ -25272,8 +25418,40 @@ do
 	check(cb.Title.Text == "CREDITS" and cb:FindFirstChild("HeadIcon") ~= nil and cb:FindFirstChild("Rule") ~= nil, "CREDITS uses the shared header (icon, title, rule)")
 	check(#cb.Roster.Strip:GetChildren() == #DuelConfig.Roster * 2 and cb.Thanks.Text:find("THANK YOU", 1, true) ~= nil, "credits: every fighter's face on a looping strip, and a thank-you")
 	local x0 = cb.Roster.Strip.Position.X.Scale
+	local reel = cb.Roll.Reel
+	local y0 = reel.Position.Y.Scale
 	E.__STEP(0.5)
-	check(cb.Roster.Strip.Position.X.Scale ~= x0 and cb.Line1.TextTransparency == 0, "the roster strip drifts; the lines have arrived")
+	check(cb.Roster.Strip.Position.X.Scale ~= x0 and cb.Thanks.TextTransparency == 0, "the roster strip drifts; the thank-you has arrived")
+	-- the reel: a title card, the creator's roles, every fighter with their title, every stage; it rolls up and loops
+	check(reel.TitleCard.Text == "PIXEL CLASH" and cb.Roll.ClipsDescendants and cb.Roll:FindFirstChild("FadeTop") and cb.Roll:FindFirstChild("FadeBottom"), "credits: a title card in a faded reel window")
+	local castOk = true
+	for k, ftr in ipairs(DuelConfig.Roster) do
+		local nm, tt = reel:FindFirstChild("Cast" .. k), reel:FindFirstChild("CastTitle" .. k)
+		castOk = castOk and nm and nm.Text == ftr.Name and tt and tt.Text == string.upper(ftr.Title or "")
+	end
+	check(castOk, "STARRING: every fighter and their title")
+	local MapsC = env.require(RS.Duels.Maps)
+	check(#MapsC.List() > 0 and reel:FindFirstChild("Stage" .. #MapsC.List()) and reel["Stage1"].Text == MapsC.List()[1].Name, "THE STAGES: every fight stage")
+	local named = {}
+	for _, d in ipairs(reel:GetChildren()) do
+		if d:IsA("TextLabel") then
+			named[d.Text] = true
+		end
+	end
+	check(named["fretflamingkai"] and named["CREATED AND DIRECTED BY"] and named["MADE WITH ROBLOX STUDIO"], "the roles name the game's creator")
+	check(reel.Position.Y.Scale < y0, "the reel rolls up")
+	local cs = Menu.Screens.Credits
+	local o = cs.Offset
+	cs:OnKey(E.Enum.KeyCode.Space)
+	E.__STEP(0.5)
+	check(cs.Fast and cs.Offset - o > 0.5 * 0.07 * 3, "SPACE fast-forwards the roll")
+	cs:OnKey(E.Enum.KeyCode.Space)
+	cs.Offset = cs.ReelHeight + 2
+	E.__STEP(0.1)
+	check(cs.Offset < 0.1, "at the end it rolls again from the top")
+	local before = cs.Offset
+	cs:OnKey(E.Enum.KeyCode.Down)
+	check(cs.Offset > before, "DOWN scrolls by hand")
 	check(cb:FindFirstChild("EnterScale") ~= nil and math.abs(cb.Position.Y.Scale - 0.5) < 1e-3, "panels rise into place and settle")
 end
 Menu.Screens.Credits:OnKey(E.Enum.KeyCode.Escape)
