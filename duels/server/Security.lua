@@ -29,6 +29,7 @@ local GROUPS = {
 	TutorialDone = "Menu", TutorialSkip = "Menu", SaveLoadout = "Menu", UseLoadout = "Menu", Emote = "Menu", SeasonClaim = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", TrainSwap = "Menu", Board = "Menu", Reroll = "Menu",
 	PartyCreate = "Menu", PartyJoin = "Menu", PartyLeave = "Menu", PartyInvite = "Menu", PartyAnswer = "Menu", PartyTeam = "Menu",
 	PartyMode = "Menu", PartyFighter = "Menu", PartyKick = "Menu", PartyStart = "Menu", PartyMap = "Menu",
+	Admin = "Menu",
 }
 
 function Security.Group(msg)

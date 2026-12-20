@@ -38,6 +38,7 @@ local TutorialPrompt = require(script.Parent:WaitForChild("TutorialPrompt"))
 local TrainingPanel = require(script.Parent:WaitForChild("TrainingPanel"))
 local DuelMusic = require(script.Parent:WaitForChild("DuelMusic"))
 local ShopScreen = require(script.Parent:WaitForChild("ShopScreen"))
+local AdminPanel = require(script.Parent:WaitForChild("AdminPanel"))
 local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local SeasonScreen = require(script.Parent:WaitForChild("SeasonScreen"))
 local MapSelect = require(script.Parent:WaitForChild("MapSelect"))
@@ -650,6 +651,7 @@ function Menu.Init(remote)
 	toast = Kit.text(gui, { Name = "Toast", Text = "", Visible = false, TextColor3 = C.Gold, BackgroundTransparency = 0.15, BackgroundColor3 = C.Ink, ZIndex = 40, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.5, 0.04) })
 
 	TutorialPrompt.Build(gui, Menu, net) -- the first-visit "play the tutorial?" window over the home page
+	AdminPanel.Build(pg, net, ShopScreen) -- admins only (the server decides who, and checks every request)
 
 	net.OnClientEvent:Connect(function(msg, a)
 		if msg == "Queued" then
@@ -670,8 +672,12 @@ function Menu.Init(remote)
 			Menu.Toast(a)
 		elseif msg == "Settings" then
 			SettingsScreen.Apply(a)
+		elseif msg == "AdminResult" and type(a) == "table" then
+			AdminPanel.Result(a)
+			Menu.Toast(tostring(a.Text or ""))
 		elseif msg == "Profile" then
 			ShopScreen.Apply(a)
+			AdminPanel.Apply(a)
 			SeasonScreen.Apply(a)
 			TutorialPrompt.Apply(a)
 			if type(a) == "table" then

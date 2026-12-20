@@ -860,6 +860,12 @@ DuelConfig.Knockout = {
 	Camera = { Margin = 8, MinScale = 2, MaxScale = 4 }, -- whole-number zoom steps between these pixel scales
 }
 
+-- THE ADMIN PANEL (Duels.Admin): who may use it. Always: the place's owner (the user who owns it, or the owner
+-- (rank 255) of the group that owns it) and anyone in Studio. Add more by UserId here (e.g. { 12345678 }).
+-- Admin actions only ever change the admin's OWN profile; nobody else's data can be touched from the panel.
+DuelConfig.Admins = {}
+DuelConfig.AdminCoinsMax = 100000 -- the most coins one press adds or takes
+
 -- Server checks on what clients send (Duels.Security)
 DuelConfig.Security = {
 	-- messages per second (refill) and burst, per player; extra messages are dropped

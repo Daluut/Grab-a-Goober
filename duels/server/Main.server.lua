@@ -39,6 +39,7 @@ local Season = require(script.Parent:WaitForChild("Season"))
 local Purchases = require(script.Parent:WaitForChild("Purchases"))
 local Report = require(script.Parent:WaitForChild("Report"))
 local Party = require(script.Parent:WaitForChild("Party"))
+local Admin = require(script.Parent:WaitForChild("Admin"))
 local V = Security.Validate
 
 Players.CharacterAutoLoads = false
@@ -60,6 +61,7 @@ Net.Parent = RS.Duels
 Settings.Init(Net)
 Profile.Init(Net)
 Purchases.Init()
+Admin.Init(Net)
 Progress.Init(Net)
 Season.Init(Net)
 Leaderboard.Init(Net)
@@ -275,6 +277,11 @@ function Handlers.Buy(player, id)
 	if id then
 		Profile.Buy(player, id)
 	end
+end
+
+-- THE ADMIN PANEL: Duels.Admin checks the sender is an admin and every argument (own profile only)
+function Handlers.Admin(player, action, a, b)
+	Admin.Handle(player, action, a, b)
 end
 
 -- Equip(id): wear an owned item; Equip(kind): take that slot off; Equip("Skin", fighterName): own colours again

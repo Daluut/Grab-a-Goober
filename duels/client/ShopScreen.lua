@@ -1,8 +1,12 @@
 --[[
 	SHOP SCREEN  (StarterPlayerScripts.Duels.ShopScreen)   - the PIXEL CLASH shop and locker
-	CATEGORIES down the left (Duels.Cosmetics.Categories): FEATURED, CHARACTER SKINS, WEAPON EFFECTS, VICTORY
-	ANIMATIONS, EMOTES, PROFILE COSMETICS, BUNDLES, VIP, then CLASH COINS and the LOCKER (everything you own,
-	with loadout presets). A category with nothing in it is not shown (a product with Id 0 is never shown).
+	CATEGORIES down the left (Duels.Cosmetics.Categories): FEATURED, the ROBUX STORE (chips: COINS / EXCLUSIVES /
+	BUNDLES / PASSES: coin packs, Robux-only cosmetics, bundles, the club, the season's premium track and the game
+	passes), CHARACTER SKINS, WEAPON EFFECTS, VICTORY ANIMATIONS, EMOTES, PROFILE COSMETICS, then the LOCKER
+	(everything you own, with loadout presets). A category with nothing in it is not shown (a product with Id 0
+	is never shown, except in TEST MODE).
+	TEST MODE (ShopScreen.SetTest, from the admin panel; the server only obeys admins): every Robux product is
+	listed, ids or not, and BUY runs the server's own grant through Duels.Admin instead of Roblox's window.
 	Across the top: your Clash Coins, a SEARCH box and the OWNED filter (ALL / OWNED / NOT OWNED); under it the
 	kind chips of the open category (e.g. TRAILS / HIT EFFECTS / ULTIMATE FX), or the loadout slots in the LOCKER.
 	A grid of cards; pressing one shows it in the PREVIEW panel on the right (animated: the trail swings, the
@@ -14,7 +18,7 @@
 	shown before buying.
 	ShopScreen.Build(router, stage, net) -> screen    ShopScreen.Apply(profile)    ShopScreen.Data
 	ShopScreen.Tabs() -> the category keys shown now   ShopScreen.Entries() -> what the grid lists now
-	ShopScreen.Select(i) (tests)   ShopScreen.TierOf(item)
+	ShopScreen.Select(i) (tests)   ShopScreen.TierOf(item)   ShopScreen.SetTest(on)   ShopScreen.Test
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
@@ -25,7 +29,7 @@ local UISound = require(script.Parent:WaitForChild("UISound"))
 local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 
-local ShopScreen = { Data = nil, Tab = "Featured", Chip = "All", Owned = "All", Query = "", Pages = {}, Slot = 1 }
+local ShopScreen = { Data = nil, Tab = "Featured", Chip = "All", Owned = "All", Query = "", Pages = {}, Slot = 1, Test = false }
 local C = Kit.C
 local SHOP = DuelConfig.Shop
 local COS = DuelConfig.Cosmetics
@@ -162,11 +166,16 @@ local function listed(it)
 	return COS.ForSale(it) or owns(it)
 end
 
+-- a Robux product is listed once its id is set (or in TEST MODE, for admins)
+local function live(id)
+	return (tonumber(id) or 0) > 0 or ShopScreen.Test
+end
+
 local function bundleEntries()
 	local out = {}
 	for _, b in ipairs(PRODUCTS.Bundles or {}) do
-		if (tonumber(b.Id) or 0) > 0 then
-			table.insert(out, { Kind = "bundle", Def = b, Name = b.Name, Key = b.Key })
+		if live(b.Id) then
+			table.insert(out, { Kind = "bundle", Def = b, Name = b.Name, Key = b.Key, Group = "Bundles" })
 		end
 	end
 	return out
@@ -175,17 +184,17 @@ end
 local function vipEntries()
 	local out = {}
 	local d = ShopScreen.Data
-	if COS.ClubOn() then
-		table.insert(out, { Kind = "club", Def = COS.Club, Name = COS.Club.Name, Key = "Club" })
+	if COS.ClubOn() or ShopScreen.Test then
+		table.insert(out, { Kind = "club", Def = COS.Club, Name = COS.Club.Name, Key = "Club", Group = "Passes" })
 	end
 	local S = COS.Season
-	if COS.SeasonActive(os.time()) and (tonumber(S.PremiumProduct.Id) or 0) > 0 then
-		table.insert(out, { Kind = "season", Def = S, Name = S.Name .. " PREMIUM", Key = "Season" })
+	if (COS.SeasonActive(os.time()) or ShopScreen.Test) and live(S.PremiumProduct.Id) then
+		table.insert(out, { Kind = "season", Def = S, Name = S.Name .. " PREMIUM", Key = "Season", Group = "Passes" })
 	end
 	for _, p in ipairs(PRODUCTS.Passes) do
 		local mine = d and d.Passes and d.Passes[p.Key]
-		if (tonumber(p.Id) or 0) > 0 and (mine or DuelConfig.PassOnSale(p)) then
-			table.insert(out, { Kind = "pass", Def = p, Name = p.Name, Key = p.Key })
+		if live(p.Id) and (mine or DuelConfig.PassOnSale(p) or ShopScreen.Test) then
+			table.insert(out, { Kind = "pass", Def = p, Name = p.Name, Key = p.Key, Group = "Passes" })
 		end
 	end
 	return out
@@ -194,8 +203,21 @@ end
 local function coinEntries()
 	local out = {}
 	for _, c in ipairs(PRODUCTS.Coins) do
-		if (tonumber(c.Id) or 0) > 0 then
-			table.insert(out, { Kind = "coins", Def = c, Name = "+" .. c.Coins .. " CLASH COINS", Key = c.Key })
+		if live(c.Id) then
+			table.insert(out, { Kind = "coins", Def = c, Name = "+" .. c.Coins .. " CLASH COINS", Key = c.Key, Group = "Coins" })
+		end
+	end
+	return out
+end
+
+-- ROBUX EXCLUSIVES: cosmetics only sold for Robux (each its own developer product); owned ones stay listed
+local function exclusiveEntries()
+	local out = {}
+	for _, it in ipairs(SHOP.Items) do
+		if it.Robux and (COS.RobuxOnSale(it) or ShopScreen.Test or owns(it)) then
+			local e = itemEntry(it)
+			e.Group = "Exclusive"
+			table.insert(out, e)
 		end
 	end
 	return out
@@ -205,15 +227,14 @@ local CATS = {}
 for _, c in ipairs(COS.Categories) do
 	CATS[c.Key] = c
 end
-CATS.Coins = { Key = "Coins", Label = "CLASH COINS", Icon = "Coin" }
 CATS.Locker = { Key = "Locker", Label = "LOCKER", Icon = "Trophy", Kinds = { "Skin", "Trail", "Spark", "UltFx", "Victory", "Intro", "Emote", "Border", "Banner", "Title" } }
 local ORDER = {}
 for _, c in ipairs(COS.Categories) do
 	table.insert(ORDER, c.Key)
 end
-table.insert(ORDER, "Coins")
 table.insert(ORDER, "Locker")
-local SHORT = { Featured = "FEATURED", Skins = "SKINS", Weapon = "WEAPON FX", Victory = "VICTORY", Emotes = "EMOTES", Profile = "PROFILE", Bundles = "BUNDLES", Vip = "VIP", Coins = "COINS", Locker = "LOCKER" }
+local SHORT = { Featured = "FEATURED", Skins = "SKINS", Weapon = "WEAPON FX", Victory = "VICTORY", Emotes = "EMOTES", Profile = "PROFILE", Robux = "ROBUX", Locker = "LOCKER" }
+local GROUPS = { Coins = "COINS", Exclusive = "EXCLUSIVES", Bundles = "BUNDLES", Passes = "PASSES" }
 
 -- everything a category holds, before the chips, the search and the owned filter
 local function raw(key)
@@ -235,12 +256,12 @@ local function raw(key)
 			end
 		end
 		return out
-	elseif key == "Bundles" then
-		return bundleEntries()
-	elseif key == "Vip" then
-		return vipEntries()
-	elseif key == "Coins" then
-		return coinEntries()
+	elseif key == "Robux" then
+		local out = coinEntries()
+		for _, list in ipairs({ exclusiveEntries(), bundleEntries(), vipEntries() }) do
+			table.move(list, 1, #list, #out + 1, out)
+		end
+		return out
 	end
 	local kinds = {}
 	for _, k in ipairs(cat.Kinds or {}) do
@@ -292,7 +313,7 @@ function ShopScreen.Entries()
 	local out = {}
 	for _, e in ipairs(raw(ShopScreen.Tab)) do
 		local ok = true
-		if ShopScreen.Chip ~= "All" and not (e.Item and e.Item.Kind == ShopScreen.Chip) then
+		if ShopScreen.Chip ~= "All" and not (e.Group == ShopScreen.Chip or e.Group == nil and e.Item and e.Item.Kind == ShopScreen.Chip) then
 			ok = false
 		end
 		if q ~= "" and not string.find(string.lower(e.Name), q, 1, true) then
@@ -387,6 +408,11 @@ local function status(e)
 				return "CLUB ONLY", "CLUB ONLY", SLATE, false
 			end
 			return "OWNED", "EQUIP", C.Blue, true
+		elseif it.Robux then
+			if ShopScreen.Test then
+				return "TEST: FREE", "TEST BUY", PURPLE, true
+			end
+			return price(it.Robux.Id, "product") or "...", "BUY", PURPLE, true
 		elseif it.Price then
 			local can = d and d.Coins >= it.Price
 			return tostring(it.Price), "BUY", can and GREEN or SLATE, true
@@ -395,6 +421,9 @@ local function status(e)
 	end
 	local mine = entryOwned(e)
 	local id = e.Def.Id
+	if ShopScreen.Test and not mine then -- an admin's test purchase: no Robux, no Roblox window
+		return "TEST: FREE", "TEST BUY", e.Kind == "coins" and GREEN or PURPLE, true
+	end
 	if e.Kind == "club" then
 		local r = price(id, "sub")
 		if mine then
@@ -456,7 +485,9 @@ local function describe(e)
 		if it.Club then
 			table.insert(lines, "WORKS WHILE YOU ARE IN THE CLUB")
 		end
-		if not it.Price and it.Source then
+		if it.Robux then
+			table.insert(lines, "ROBUX EXCLUSIVE: NEVER SOLD FOR COINS")
+		elseif not it.Price and it.Source then
 			table.insert(lines, "FROM: " .. string.upper(it.Source))
 		end
 		return (kind and kind.Label or it.Kind), lines
@@ -510,6 +541,13 @@ local function act(e)
 			end
 			net:FireServer("Equip", it.Id)
 			UISound.Play("Select")
+		elseif it.Robux then
+			UISound.Play("Select")
+			if ShopScreen.Test then
+				net:FireServer("Admin", "Product", it.Robux.Key)
+			else
+				MarketplaceService:PromptProductPurchase(lp, it.Robux.Id)
+			end
 		elseif it.Price then
 			if d.Coins < it.Price then
 				UISound.Play("Locked")
@@ -528,6 +566,11 @@ local function act(e)
 		return
 	end
 	UISound.Play("Select")
+	if ShopScreen.Test then -- the server checks the sender is an admin, then runs the real grant
+		local key = e.Kind == "club" and "Club" or e.Kind == "season" and e.Def.PremiumProduct.Key or e.Def.Key
+		net:FireServer("Admin", "Product", key)
+		return
+	end
 	-- Roblox's own purchase window is the confirmation; the server grants after Roblox says it is paid
 	if e.Kind == "club" then
 		MarketplaceService:PromptSubscriptionPurchase(lp, e.Def.Id)
@@ -571,7 +614,7 @@ refresh = function()
 		local on = key == ShopScreen.Tab
 		b.Visible = true
 		b.Position = UDim2.fromScale(0.02, 0.09 + (i - 1) * 0.083)
-		b.BackgroundColor3 = on and (key == "Vip" and PURPLE or key == "Locker" and C.Blue or C.Gold) or SLATE
+		b.BackgroundColor3 = on and (key == "Robux" and PURPLE or key == "Locker" and C.Blue or C.Gold) or SLATE
 		b.Label.TextColor3 = on and C.Paper or MUTED
 		Kit.tint(b.Icon, on and C.Paper or MUTED)
 	end
@@ -585,7 +628,8 @@ refresh = function()
 	end
 	-- chips: the kinds in the open category (or the loadout slots in the LOCKER)
 	local cat = CATS[ShopScreen.Tab]
-	local kinds = (cat and cat.Kinds and #cat.Kinds > 1) and cat.Kinds or nil
+	local list = cat and (cat.Groups or cat.Kinds)
+	local kinds = (list and #list > 1) and list or nil
 	local locker = ShopScreen.Tab == "Locker"
 	if not kinds or not table.find(kinds, ShopScreen.Chip) then
 		ShopScreen.Chip = "All"
@@ -602,6 +646,7 @@ refresh = function()
 			b.BackgroundColor3 = key == ShopScreen.Chip and C.Gold or SLATE
 		end
 	end
+	ui.TestTag.Visible = ShopScreen.Test
 	-- loadouts (LOCKER only): pick a slot, then WEAR it or SAVE what you have on into it
 	local slots = d and d.LoadoutSlots or COS.Loadouts.Base
 	ShopScreen.Slot = math.clamp(ShopScreen.Slot, 1, slots)
@@ -663,7 +708,7 @@ refresh = function()
 	local sel = ui.Selected
 	if sel then
 		local still = false
-		for _, e in ipairs(raw(ShopScreen.Tab)) do
+		for _, e in ipairs(entries) do -- still in the open category and its chip
 			if e.Key == sel.Key and e.Kind == sel.Kind then
 				still = true
 			end
@@ -703,6 +748,13 @@ end
 function ShopScreen.Apply(t)
 	if type(t) == "table" then
 		ShopScreen.Data = t
+		refresh()
+	end
+end
+
+function ShopScreen.SetTest(on)
+	ShopScreen.Test = on == true
+	if ui.Box then
 		refresh()
 	end
 end
@@ -776,8 +828,8 @@ function ShopScreen.Build(r, stage, remote)
 	end)
 	-- CHIPS: the kinds in the open category
 	ui.Chips = {}
-	for _, key in ipairs({ "All", "Skin", "Trail", "Spark", "UltFx", "Victory", "Intro", "Emote", "Border", "Banner", "Title" }) do
-		local label = key == "All" and "ALL" or COS.Kinds[key].Plural
+	for _, key in ipairs({ "All", "Skin", "Trail", "Spark", "UltFx", "Victory", "Intro", "Emote", "Border", "Banner", "Title", "Coins", "Exclusive", "Bundles", "Passes" }) do
+		local label = key == "All" and "ALL" or GROUPS[key] or COS.Kinds[key].Plural
 		local b = button(box, "Chip_" .. key:upper(), label, { Size = UDim2.fromScale(0.083, 0.05), Visible = false }, SLATE)
 		b.Activated:Connect(function()
 			ShopScreen.Chip = key
@@ -786,6 +838,8 @@ function ShopScreen.Build(r, stage, remote)
 		end)
 		ui.Chips[key] = b
 	end
+	-- TEST MODE tag (admins only: see AdminPanel)
+	ui.TestTag = stroke(Kit.text(box, { Name = "TestTag", Text = "TEST MODE: ROBUX BUYS ARE FREE (ADMIN)", TextColor3 = Color3.fromRGB(255, 110, 110), Position = UDim2.fromScale(0.19, 0.245), Size = UDim2.fromScale(0.5, 0.03), TextXAlignment = Enum.TextXAlignment.Left, Visible = false }))
 	-- LOADOUTS (LOCKER): slots, WEAR, SAVE, and a kind cycle for the owned list
 	ui.Loads = {}
 	for i = 1, COS.Loadouts.Base + COS.Loadouts.Extra do

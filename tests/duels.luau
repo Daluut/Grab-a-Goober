@@ -807,7 +807,7 @@ local function shopIds()
 	return t
 end
 check(gui.Shop.Visible and shop.TopBar.Purse.Coins.Text == tostring(START) and shop.TopBar.Purse.CoinName.Text == "CLASH COINS", "SHOP opens with your CLASH COINS")
-check(not shop.Tab_BUNDLES.Visible and not shop.Tab_VIP.Visible and not shop.Tab_COINS.Visible, "no Robux product set up: no BUNDLES / VIP / COINS (nothing fake)")
+check(not shop.Tab_ROBUX.Visible and not shop:FindFirstChild("Tab_VIP") and not shop:FindFirstChild("Tab_COINS"), "no Robux product set up: no ROBUX STORE (nothing fake)")
 check(shop.Tab_SKINS.Visible, "the skin art is uploaded: CHARACTER SKINS are in the shop")
 check(shop.Tab_FEATURED.Visible and shop.Tab_WEAPON.Visible and shop.Tab_VICTORY.Visible and shop.Tab_EMOTES.Visible and shop.Tab_PROFILE.Visible and shop.Tab_LOCKER.Visible, "the cosmetic categories and the LOCKER")
 check(ShopScreen.Tab == "Featured" and #ShopScreen.Entries() > 0 and shop.Card1.Visible, "FEATURED opens first, with cards")
@@ -3666,12 +3666,15 @@ do
 	-- the shop: categories appear once a product is set up, with the live price from Roblox
 	local ShopC = env.require(cfolder.ShopScreen)
 	local tabs = table.concat(ShopC.Tabs(), ",")
-	check(tabs:find("Coins", 1, true) and tabs:find("Vip", 1, true), "CLASH COINS and VIP appear when products exist (" .. tabs .. ")")
+	check(tabs:find("Robux", 1, true) and tabs:find("Robux", 1, true) == tabs:find(",", 1, true) + 1, "the ROBUX STORE appears (second) when products exist (" .. tabs .. ")")
 	local MenuC = env.require(cfolder.Menu)
 	MenuC.Go("Shop")
 	E.__STEP(1)
 	local shop = p1.PlayerGui.DuelMenu.Shop.Stage.Box
-	click(shop.Tab_COINS)
+	click(shop.Tab_ROBUX)
+	E.__STEP(0.2)
+	check(shop.Chip_COINS.Visible and shop.Chip_EXCLUSIVE.Visible and shop.Chip_BUNDLES.Visible and shop.Chip_PASSES.Visible and not shop.Chip_TRAIL.Visible, "the ROBUX STORE's chips: COINS / EXCLUSIVES / BUNDLES / PASSES")
+	click(shop.Chip_COINS)
 	E.__STEP(0.2)
 	check(shop.Card1.Visible and shop.Card1.ItemName.Text == "+500 CLASH COINS" and shop.Card1.PriceBox.Price.Text == "R$ 10" and not shop.Card2.Visible, "a coin pack card with the price Roblox gives (mock: 10)")
 	click(shop.Card1)
@@ -3683,18 +3686,18 @@ do
 		prompted = prompted or E.__shared.LOG[i]:find("PromptProductPurchase", 1, true) ~= nil and E.__shared.LOG[i]:find("1111", 1, true) ~= nil
 	end
 	check(prompted, "BUY opens Roblox's own purchase window for that product (no coins from the client)")
-	click(shop.Tab_VIP)
+	click(shop.Chip_PASSES)
 	E.__STEP(0.2)
 	check(ShopC.Entries()[1] and ShopC.Entries()[1].Kind == "pass" and shop.Panel.Btn_ACTION.Label.Text == "BUY", "VIP: the pass with its live price and BUY")
 	-- a bundle: its contents listed before buying; the club: the local price and period from Roblox
 	DuelConfig.Cosmetics.Bundles[1].Id = 3333
 	DuelConfig.Cosmetics.Club.Id = "EXP-SHOP"
-	click(shop.Tab_BUNDLES)
+	click(shop.Chip_BUNDLES)
 	E.__STEP(0.2)
 	click(shop.Card1)
 	E.__STEP(0.2)
 	check(shop.Panel.Desc.Text:find(DuelConfig.ShopById[DuelConfig.Cosmetics.Bundles[1].Grants[1]].Name, 1, true) and shop.Panel.Kind.Text == "BUNDLE" and shop.Card1.PriceBox.Price.Text == "R$ 10", "BUNDLES: every item inside is listed, with the live price")
-	click(shop.Tab_VIP)
+	click(shop.Chip_PASSES)
 	E.__STEP(0.3)
 	check(ShopC.Entries()[1].Kind == "club" and shop.Card1.PriceBox.Price.Text == "$4.99 /MONTH" and shop.Panel.Desc.Text:find("CANCEL ANY TIME", 1, true), "the CLUB shows the price and period Roblox gives, and that it can be cancelled")
 	DuelConfig.Cosmetics.Bundles[1].Id = 0
@@ -3704,11 +3707,201 @@ do
 	E.__STEP(1)
 	PR.Coins[1].Id, PR.Passes[1].Id = 0, 0
 	local after = table.concat(ShopC.Tabs(), ",")
-	check(not after:find("Coins", 1, true) and not after:find("Vip", 1, true), "ids back to 0: hidden again")
+	check(not after:find("Robux", 1, true), "ids back to 0: hidden again")
+	-- a ROBUX EXCLUSIVE: listed once its product exists, live price, Roblox's window, granted by the receipt
+	local royal = DuelConfig.ShopById.TrailRoyal
+	check(royal.Robux and royal.Price == nil and not DuelConfig.Cosmetics.ForSale(royal), "a Robux exclusive is never sold for coins")
+	royal.Robux.Id = 4444
+	MenuC.Go("Shop")
+	E.__STEP(1)
+	click(shop.Tab_ROBUX)
+	click(shop.Chip_EXCLUSIVE)
+	E.__STEP(0.2)
+	check(#ShopC.Entries() == 1 and ShopC.Entries()[1].Item == royal and shop.Card1.PriceBox.Price.Text == "R$ 10" and shop.Panel.Desc.Text:find("NEVER SOLD FOR COINS", 1, true), "EXCLUSIVES: the item with its live price")
+	click(shop.Card1)
+	logN = #E.__shared.LOG
+	click(shop.Panel.Btn_ACTION)
+	E.__STEP(0.1)
+	prompted = false
+	for i = logN + 1, #E.__shared.LOG do
+		prompted = prompted or E.__shared.LOG[i]:find("PromptProductPurchase", 1, true) ~= nil and E.__shared.LOG[i]:find("4444", 1, true) ~= nil
+	end
+	check(prompted, "BUY on an exclusive opens Roblox's window for its own product")
+	local cB = ProfileM.Get(buyer).Coins
+	check(receipt("r-x1", 4444) == Dec.PurchaseGranted and ProfileM.Get(buyer).Owned.TrailRoyal and ProfileM.Get(buyer).Coins == cB, "its receipt: the item is yours")
+	check(receipt("r-x2", 4444) == Dec.PurchaseGranted and ProfileM.Get(buyer).Coins == cB + royal.Robux.Refund, "bought again while owned: its refund in coins, never nothing")
+	royal.Robux.Id = 0
+	click(shop.Tab_FEATURED)
+	MenuC.Go("Main")
+	E.__STEP(1)
 	Players.PlayerRemoving:Fire(buyer)
 	Players.PlayerRemoving:Fire(fresh)
 	E.__STEP(0.5)
 	errors("purchases")
+end
+
+-- THE ADMIN PANEL: only admins, own profile only, every action, a TEST BUY of every product through the real grant
+do
+	local AdminS = env.require(sfolder.Admin)
+	local ProfileM = env.require(sfolder.Profile)
+	local Purch = env.require(sfolder.Purchases)
+	local SeasonM = env.require(sfolder.Season)
+	local Sec = env.require(sfolder.Security)
+	local C = DuelConfig.Cosmetics
+	local PR = DuelConfig.Products
+	check(Sec.Group("Admin") == "Menu", "admin requests are rate-limited like the menu")
+	local studio = AdminS.IsStudio
+	AdminS.IsStudio = function()
+		return false
+	end
+	check(AdminS.Check(p1) and p1:GetAttribute("Admin") == true, "the place's owner is an admin (outside Studio too)")
+	local nobody = addPlayer("Nobody", 961)
+	E.__STEP(0.6)
+	check(not AdminS.Check(nobody) and nobody:GetAttribute("Admin") == nil, "anyone else is not")
+	local d2 = ProfileM.Get(nobody)
+	local c2 = d2.Coins
+	send(nobody, "Admin", "Coins", 100000)
+	send(nobody, "Admin", "GiveAll")
+	send(nobody, "Admin", "Product", "Coins500")
+	send(nobody, "Admin", "Pass", "Vip", true)
+	check(d2.Coins == c2 and not d2.Owned.TrailRoyal and not d2.Passes.Vip and not AdminS.Handle(nobody, "Coins", 5), "a non-admin's admin requests change nothing")
+	Players.PlayerRemoving:Fire(nobody)
+	-- a tester by UserId (their own fresh profile, so nothing else is touched)
+	table.insert(DuelConfig.Admins, 960)
+	local adm = addPlayer("Tester", 960)
+	E.__STEP(0.6)
+	check(AdminS.Is(adm) and adm:GetAttribute("Admin") == true, "a UserId in DuelConfig.Admins is an admin")
+	local d = ProfileM.Get(adm)
+	local function H(...) -- like a request: in its own thread (a test purchase saves, which waits)
+		local args = table.pack(...)
+		local out
+		E.task.spawn(function()
+			out = AdminS.Handle(adm, table.unpack(args, 1, args.n))
+		end)
+		E.__STEP(0.3)
+		return out
+	end
+	local c0 = d.Coins
+	check(H("Coins", 1000) and d.Coins == c0 + 1000 and d.Log[#d.Log].R == "admin", "COINS: added and logged as admin")
+	check(not H("Coins", 10 ^ 9) and not H("Coins", "lots") and d.Coins == c0 + 1000, "COINS: out of range or not a number: refused")
+	check(H("Coins", -DuelConfig.AdminCoinsMax) and d.Coins == 0, "COINS: taking more than you have stops at 0")
+	H("Coins", c0)
+	check(H("Give", "TrailRoyal") and d.Owned.TrailRoyal and not H("Give", "Nope"), "GIVE one item (a made-up id is refused)")
+	ProfileM.Equip(adm, "TrailRoyal")
+	check(d.Equipped.Trail == "TrailRoyal", "a given item can be worn")
+	check(H("Take", "TrailRoyal") and not d.Owned.TrailRoyal and d.Equipped.Trail ~= "TrailRoyal", "TAKE: gone, and taken off")
+	check(H("GiveAll"), "GIVE ALL")
+	local all = true
+	for _, it in ipairs(DuelConfig.Shop.Items) do
+		all = all and d.Owned[it.Id] == true
+	end
+	check(all, "GIVE ALL: every cosmetic owned")
+	check(H("TakeAll") and next(d.Owned) == nil, "TAKE ALL: nothing owned")
+	-- a TEST BUY of every product, ids still 0, through Purchases' own grant
+	local kinds = {}
+	for _, c in ipairs(PR.Coins) do
+		local before = d.Coins
+		check(H("Product", c.Key) and d.Coins == before + c.Coins, "TEST BUY " .. c.Key .. ": +" .. c.Coins)
+		kinds.coins = true
+	end
+	for _, it in ipairs(DuelConfig.Shop.Items) do
+		if it.Robux then
+			local before = d.Coins
+			check(H("Product", it.Robux.Key) and d.Owned[it.Id] and d.Coins == before, "TEST BUY " .. it.Robux.Key .. ": owned")
+			check(H("Product", it.Robux.Key) and d.Coins == before + it.Robux.Refund, "TEST BUY " .. it.Robux.Key .. " again: its refund")
+			kinds.item = true
+		end
+	end
+	for _, b in ipairs(PR.Bundles) do
+		local before = d.Coins
+		check(H("Product", b.Key), "TEST BUY " .. b.Key)
+		local got = true
+		for _, id in ipairs(b.Grants) do
+			got = got and d.Owned[id] == true
+		end
+		check(got and d.Coins == before + (b.Coins or 0), b.Key .. ": every item inside, and its coins")
+		kinds.bundle = true
+	end
+	local before = d.Coins
+	check(H("Product", C.Season.PremiumProduct.Key) and d.Coins == before + Purch.SeasonRefund and not d.Season.Premium, "TEST BUY season premium with no season running: its refund (as a real purchase would)")
+	for _, pass in ipairs(PR.Passes) do
+		check(H("Product", pass.Key) and d.Passes[pass.Key], "TEST BUY pass " .. pass.Key)
+		check(H("Pass", pass.Key, false) and not d.Passes[pass.Key], "pass " .. pass.Key .. " OFF")
+	end
+	check(H("Product", "Club") and d.Club.Active and adm:GetAttribute("Club") == true, "TEST BUY the club: on, with its monthly coins and items")
+	check(H("Pass", "Club", false) and not d.Club.Active, "the club OFF")
+	check(not H("Product", "NoSuchThing") and not H("Pass", "Nope", true) and not H("Dance"), "unknown product, pass or action: refused")
+	check(kinds.coins and kinds.item and kinds.bundle, "every kind of product was test-bought")
+	-- THE SEASON: a test season (Studio only), XP, premium, reset
+	check(not H("SeasonTest", true) and not C.SeasonActive(E.os.time()), "SEASON TEST outside Studio: refused (it would change the season for the whole server)")
+	check(not H("SeasonXp", 1000), "SEASON XP with no season: refused")
+	AdminS.IsStudio = studio
+	check(H("SeasonTest", true) and C.SeasonActive(E.os.time()) and E.workspace:GetAttribute("SeasonTestEnd") == C.Season.EndsAt, "SEASON TEST in Studio: the season runs, and clients are told the dates")
+	check(H("SeasonXp", 2500) and d.Season.Id == C.Season.Id and d.Season.Xp == 2500, "+SEASON XP")
+	check(H("SeasonPremium", true) and d.Season.Premium, "PREMIUM ON")
+	before = d.Coins
+	check(H("Product", C.Season.PremiumProduct.Key) and d.Coins == before + Purch.SeasonRefund, "season premium bought while premium: its refund")
+	check(H("SeasonReset") and d.Season.Xp == 0 and not d.Season.Premium, "RESET MY SEASON")
+	check(H("Product", C.Season.PremiumProduct.Key) and d.Season.Premium, "TEST BUY season premium while a season runs: the premium track")
+	check(H("SeasonTest", false) and not C.SeasonActive(E.os.time()), "SEASON TEST off")
+	-- THE PANEL (client, p1 is an admin in Studio): the button, the pages, SHOP TEST MODE
+	local pg = p1.PlayerGui
+	local ag = pg:FindFirstChild("DuelAdmin")
+	local AdminC = env.require(cfolder.AdminPanel)
+	local ShopC = env.require(cfolder.ShopScreen)
+	check(ag and ag.Btn_ADMIN.Visible and not ag.Box.Visible, "ADMIN button shown to an admin, the panel closed")
+	click(ag.Btn_ADMIN)
+	check(ag.Box.Visible and #AdminC.Rows() > 0, "ADMIN opens the panel on COINS")
+	click(ag.Box.Tab_ITEMS)
+	check(#AdminC.Rows() == #DuelConfig.Shop.Items + 1, "ITEMS: GIVE ALL / TAKE ALL and a line per cosmetic")
+	click(ag.Box.Tab_PASSES)
+	check(#AdminC.Rows() == #PR.Passes + 1, "PASSES: every pass and the club")
+	click(ag.Box.Tab_SEASON)
+	check(#AdminC.Rows() == 4, "SEASON: test, XP, premium, reset")
+	click(ag.Box.Tab_ROBUX)
+	check(#AdminC.Rows() == #AdminC.Products() + 1, "ROBUX: test mode and a TEST BUY per product")
+	local logN = #E.__shared.LOG
+	click(AdminC.Rows()[2].Btn_BUY)
+	local fired = false
+	for i = logN + 1, #E.__shared.LOG do
+		fired = fired or E.__shared.LOG[i]:find("FireServer", 1, true) ~= nil and E.__shared.LOG[i]:find("Admin", 1, true) ~= nil and E.__shared.LOG[i]:find(PR.Coins[1].Key, 1, true) ~= nil
+	end
+	check(fired, "TEST BUY asks the server (which checks the sender is an admin)")
+	click(AdminC.Rows()[1].Btn_TESTMODE)
+	check(ShopC.Test, "SHOP TEST MODE on")
+	local MenuC = env.require(cfolder.Menu)
+	MenuC.Go("Shop")
+	E.__STEP(1)
+	local shop = pg.DuelMenu.Shop.Stage.Box
+	check(shop.Tab_ROBUX.Visible and shop.TestTag.Visible, "test mode: the ROBUX STORE is listed with ids at 0, marked TEST MODE")
+	click(shop.Tab_ROBUX)
+	click(shop.Chip_EXCLUSIVE)
+	E.__STEP(0.2)
+	local nEx = 0
+	for _, it in ipairs(DuelConfig.Shop.Items) do
+		nEx += it.Robux and 1 or 0
+	end
+	check(#ShopC.Entries() == nEx and nEx >= 5, "EXCLUSIVES: every Robux exclusive (" .. nEx .. ")")
+	click(shop.Card1)
+	check(shop.Panel.Btn_ACTION.Label.Text == "TEST BUY", "the button says TEST BUY")
+	logN = #E.__shared.LOG
+	click(shop.Panel.Btn_ACTION)
+	local tested, prompted = false, false
+	for i = logN + 1, #E.__shared.LOG do
+		tested = tested or E.__shared.LOG[i]:find("Admin", 1, true) ~= nil and E.__shared.LOG[i]:find(ShopC.Entries()[1].Item.Robux.Key, 1, true) ~= nil
+		prompted = prompted or E.__shared.LOG[i]:find("Prompt", 1, true) ~= nil
+	end
+	check(tested and not prompted, "test mode BUY: the admin test buy, never Roblox's purchase window")
+	ShopC.SetTest(false)
+	check(not shop.Tab_ROBUX.Visible and not shop.TestTag.Visible, "test mode off: back to only what is really on sale")
+	click(shop.Tab_FEATURED)
+	MenuC.Go("Main")
+	click(ag.Box.Btn_CLOSE)
+	check(not ag.Box.Visible, "the panel closes")
+	table.remove(DuelConfig.Admins)
+	Players.PlayerRemoving:Fire(adm)
+	E.__STEP(0.5)
+	errors("admin")
 end
 
 -- COSMETICS, BUNDLES, THE SEASON, THE CLUB (monetisation phases 1-8): every flow, with ids still 0

@@ -56,13 +56,14 @@ Cosmetics.Slots = { "Trail", "Spark", "UltFx", "Victory", "Intro", "Emote", "Bor
 -- the shop's categories, in order (Kinds: what each one lists; Featured / Bundles / Vip are built in the shop)
 Cosmetics.Categories = {
 	{ Key = "Featured", Label = "FEATURED", Icon = "Star" },
+	-- THE ROBUX STORE: everything bought with Robux in one place (coin packs, Robux-only cosmetics, bundles,
+	-- passes, the club, the season's premium track); Groups are its chips
+	{ Key = "Robux", Label = "ROBUX STORE", Icon = "Coin", Groups = { "Coins", "Exclusive", "Bundles", "Passes" } },
 	{ Key = "Skins", Label = "CHARACTER SKINS", Icon = "Fight", Kinds = { "Skin" } },
 	{ Key = "Weapon", Label = "WEAPON EFFECTS", Icon = "Fight", Kinds = { "Trail", "Spark", "UltFx" } },
 	{ Key = "Victory", Label = "VICTORY ANIMATIONS", Icon = "Medal", Kinds = { "Victory", "Intro" } },
 	{ Key = "Emotes", Label = "EMOTES", Icon = "Wave", Kinds = { "Emote" } },
 	{ Key = "Profile", Label = "PROFILE COSMETICS", Icon = "Profile", Kinds = { "Banner", "Border", "Title" } },
-	{ Key = "Bundles", Label = "BUNDLES", Icon = "Shop" },
-	{ Key = "Vip", Label = "VIP", Icon = "Coin" },
 }
 -- FEATURED: hand-picked, in this order (anything not on sale or not uploaded is skipped)
 Cosmetics.Featured = { "BundleStorm", "SkinKodi", "VictoryFireworks", "TrailComet", "UltGold", "IntroLightning", "EmoteGG", "BorderDragon", "SkinAurel", "BundleNight" }
@@ -151,6 +152,16 @@ Cosmetics.Items = {
 	{ Id = "IntroComet", Kind = "Intro", Name = "COMET FALL", Style = "Comet", Color = rgb(255, 240, 180), Color2 = rgb(255, 140, 60), Source = "Intro Pack" },
 	{ Id = "IntroShadow", Kind = "Intro", Name = "SHADOW STEP", Style = "Shadow", Color = rgb(60, 40, 90), Color2 = rgb(170, 90, 255), Source = "Intro Pack" },
 	{ Id = "IntroBell", Kind = "Intro", Name = "TEMPLE BELL", Style = "Bell", Color = rgb(246, 196, 72), Color2 = rgb(255, 250, 220), Source = "Intro Pack" },
+
+	-- ROBUX EXCLUSIVES: never sold for coins. Each is its own developer product (Robux.Id, 0 = not set up: not
+	-- shown); bought again while owned (it cannot be, the shop hides BUY) the receipt pays Robux.Refund coins
+	{ Id = "TrailRoyal", Kind = "Trail", Name = "ROYAL FLAME TRAIL", Color = rgb(190, 110, 255), Source = "ROBUX STORE", Robux = { Key = "ItemTrailRoyal", Id = 0, Refund = 400 }, Desc = "Violet fire with a gold edge." },
+	{ Id = "SparkStarfall", Kind = "Spark", Name = "STARFALL SPARKS", Color = rgb(255, 236, 140), Source = "ROBUX STORE", Robux = { Key = "ItemSparkStarfall", Id = 0, Refund = 400 }, Desc = "Every hit throws tiny stars." },
+	{ Id = "UltEclipse", Kind = "UltFx", Name = "ECLIPSE", Color = rgb(30, 20, 40), Color2 = rgb(255, 200, 80), Source = "ROBUX STORE", Robux = { Key = "ItemUltEclipse", Id = 0, Refund = 600 }, Desc = "Your ultimate under a black sun." },
+	{ Id = "VictoryGoldRain", Kind = "Victory", Name = "GOLD RAIN", Style = "Fireworks", Color = rgb(255, 214, 80), Color2 = rgb(255, 250, 220), Source = "ROBUX STORE", Robux = { Key = "ItemVictoryGoldRain", Id = 0, Refund = 600 }, Desc = "The podium showered in gold." },
+	{ Id = "IntroStorm", Kind = "Intro", Name = "STORM ARRIVAL", Style = "Lightning", Color = rgb(190, 120, 255), Color2 = rgb(255, 255, 255), Source = "ROBUX STORE", Robux = { Key = "ItemIntroStorm", Id = 0, Refund = 600 }, Desc = "A violet bolt, then you." },
+	{ Id = "BorderLegend", Kind = "Border", Name = "LEGEND FRAME", Style = "Studs", Color = rgb(20, 14, 30), Color2 = rgb(255, 214, 80), Source = "ROBUX STORE", Robux = { Key = "ItemBorderLegend", Id = 0, Refund = 400 }, Desc = "Black lacquer, gold studs." },
+	{ Id = "TitleLegend", Kind = "Title", Name = "LEGEND", Source = "ROBUX STORE", Robux = { Key = "ItemTitleLegend", Id = 0, Refund = 300 } },
 
 	-- BUNDLE ITEMS (Source: only in their bundle)
 	{ Id = "BannerStormcaller", Kind = "Banner", Name = "STORMCALLER PLATE", Color = rgb(60, 80, 150), Source = "Stormcaller Bundle" },
@@ -256,6 +267,11 @@ Cosmetics.PastSeasons = {}
 ----------------------------------------------------------------------------------------------------------------
 -- RULES (pure functions: the server and the shop use the same ones)
 ----------------------------------------------------------------------------------------------------------------
+-- a Robux-only cosmetic: its developer product is set up
+function Cosmetics.RobuxOnSale(it)
+	return it ~= nil and type(it.Robux) == "table" and (tonumber(it.Robux.Id) or 0) > 0
+end
+
 -- a skin is real only once every one of its sheets is uploaded
 function Cosmetics.Uploaded(it)
 	if not it or it.Kind ~= "Skin" then

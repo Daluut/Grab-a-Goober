@@ -1425,8 +1425,10 @@ end
 function methods:JSONDecode()
 	return {}
 end
-function methods:GenerateGUID()
-	return "guid"
+local guids = 0
+function methods:GenerateGUID() -- unique each time, like Roblox
+	guids += 1
+	return string.format("guid-%08d", guids)
 end
 function methods:RegisterCollisionGroup(name)
 	if rawget(self, "__groups") == nil then
@@ -1602,13 +1604,14 @@ Cosmetics.Slots = { "Trail", "Spark", "UltFx", "Victory", "Intro", "Emote", "Bor
 -- the shop's categories, in order (Kinds: what each one lists; Featured / Bundles / Vip are built in the shop)
 Cosmetics.Categories = {
 	{ Key = "Featured", Label = "FEATURED", Icon = "Star" },
+	-- THE ROBUX STORE: everything bought with Robux in one place (coin packs, Robux-only cosmetics, bundles,
+	-- passes, the club, the season's premium track); Groups are its chips
+	{ Key = "Robux", Label = "ROBUX STORE", Icon = "Coin", Groups = { "Coins", "Exclusive", "Bundles", "Passes" } },
 	{ Key = "Skins", Label = "CHARACTER SKINS", Icon = "Fight", Kinds = { "Skin" } },
 	{ Key = "Weapon", Label = "WEAPON EFFECTS", Icon = "Fight", Kinds = { "Trail", "Spark", "UltFx" } },
 	{ Key = "Victory", Label = "VICTORY ANIMATIONS", Icon = "Medal", Kinds = { "Victory", "Intro" } },
 	{ Key = "Emotes", Label = "EMOTES", Icon = "Wave", Kinds = { "Emote" } },
 	{ Key = "Profile", Label = "PROFILE COSMETICS", Icon = "Profile", Kinds = { "Banner", "Border", "Title" } },
-	{ Key = "Bundles", Label = "BUNDLES", Icon = "Shop" },
-	{ Key = "Vip", Label = "VIP", Icon = "Coin" },
 }
 -- FEATURED: hand-picked, in this order (anything not on sale or not uploaded is skipped)
 Cosmetics.Featured = { "BundleStorm", "SkinKodi", "VictoryFireworks", "TrailComet", "UltGold", "IntroLightning", "EmoteGG", "BorderDragon", "SkinAurel", "BundleNight" }
@@ -1697,6 +1700,16 @@ Cosmetics.Items = {
 	{ Id = "IntroComet", Kind = "Intro", Name = "COMET FALL", Style = "Comet", Color = rgb(255, 240, 180), Color2 = rgb(255, 140, 60), Source = "Intro Pack" },
 	{ Id = "IntroShadow", Kind = "Intro", Name = "SHADOW STEP", Style = "Shadow", Color = rgb(60, 40, 90), Color2 = rgb(170, 90, 255), Source = "Intro Pack" },
 	{ Id = "IntroBell", Kind = "Intro", Name = "TEMPLE BELL", Style = "Bell", Color = rgb(246, 196, 72), Color2 = rgb(255, 250, 220), Source = "Intro Pack" },
+
+	-- ROBUX EXCLUSIVES: never sold for coins. Each is its own developer product (Robux.Id, 0 = not set up: not
+	-- shown); bought again while owned (it cannot be, the shop hides BUY) the receipt pays Robux.Refund coins
+	{ Id = "TrailRoyal", Kind = "Trail", Name = "ROYAL FLAME TRAIL", Color = rgb(190, 110, 255), Source = "ROBUX STORE", Robux = { Key = "ItemTrailRoyal", Id = 0, Refund = 400 }, Desc = "Violet fire with a gold edge." },
+	{ Id = "SparkStarfall", Kind = "Spark", Name = "STARFALL SPARKS", Color = rgb(255, 236, 140), Source = "ROBUX STORE", Robux = { Key = "ItemSparkStarfall", Id = 0, Refund = 400 }, Desc = "Every hit throws tiny stars." },
+	{ Id = "UltEclipse", Kind = "UltFx", Name = "ECLIPSE", Color = rgb(30, 20, 40), Color2 = rgb(255, 200, 80), Source = "ROBUX STORE", Robux = { Key = "ItemUltEclipse", Id = 0, Refund = 600 }, Desc = "Your ultimate under a black sun." },
+	{ Id = "VictoryGoldRain", Kind = "Victory", Name = "GOLD RAIN", Style = "Fireworks", Color = rgb(255, 214, 80), Color2 = rgb(255, 250, 220), Source = "ROBUX STORE", Robux = { Key = "ItemVictoryGoldRain", Id = 0, Refund = 600 }, Desc = "The podium showered in gold." },
+	{ Id = "IntroStorm", Kind = "Intro", Name = "STORM ARRIVAL", Style = "Lightning", Color = rgb(190, 120, 255), Color2 = rgb(255, 255, 255), Source = "ROBUX STORE", Robux = { Key = "ItemIntroStorm", Id = 0, Refund = 600 }, Desc = "A violet bolt, then you." },
+	{ Id = "BorderLegend", Kind = "Border", Name = "LEGEND FRAME", Style = "Studs", Color = rgb(20, 14, 30), Color2 = rgb(255, 214, 80), Source = "ROBUX STORE", Robux = { Key = "ItemBorderLegend", Id = 0, Refund = 400 }, Desc = "Black lacquer, gold studs." },
+	{ Id = "TitleLegend", Kind = "Title", Name = "LEGEND", Source = "ROBUX STORE", Robux = { Key = "ItemTitleLegend", Id = 0, Refund = 300 } },
 
 	-- BUNDLE ITEMS (Source: only in their bundle)
 	{ Id = "BannerStormcaller", Kind = "Banner", Name = "STORMCALLER PLATE", Color = rgb(60, 80, 150), Source = "Stormcaller Bundle" },
@@ -1802,6 +1815,11 @@ Cosmetics.PastSeasons = {}
 ----------------------------------------------------------------------------------------------------------------
 -- RULES (pure functions: the server and the shop use the same ones)
 ----------------------------------------------------------------------------------------------------------------
+-- a Robux-only cosmetic: its developer product is set up
+function Cosmetics.RobuxOnSale(it)
+	return it ~= nil and type(it.Robux) == "table" and (tonumber(it.Robux.Id) or 0) > 0
+end
+
 -- a skin is real only once every one of its sheets is uploaded
 function Cosmetics.Uploaded(it)
 	if not it or it.Kind ~= "Skin" then
@@ -2795,6 +2813,12 @@ DuelConfig.Knockout = {
 	Heat = { { 0, { 255, 255, 255 } }, { 60, { 255, 200, 60 } }, { 120, { 230, 50, 40 } } }, -- damage colours on the HUD
 	Camera = { Margin = 8, MinScale = 2, MaxScale = 4 }, -- whole-number zoom steps between these pixel scales
 }
+
+-- THE ADMIN PANEL (Duels.Admin): who may use it. Always: the place's owner (the user who owns it, or the owner
+-- (rank 255) of the group that owns it) and anyone in Studio. Add more by UserId here (e.g. { 12345678 }).
+-- Admin actions only ever change the admin's OWN profile; nobody else's data can be touched from the panel.
+DuelConfig.Admins = {}
+DuelConfig.AdminCoinsMax = 100000 -- the most coins one press adds or takes
 
 -- Server checks on what clients send (Duels.Security)
 DuelConfig.Security = {
@@ -5931,6 +5955,245 @@ return SpriteSet
 ]==]
 }
 DUEL_SERVER = {
+["Admin"] = [==[--[[
+	ADMIN  (ServerScriptService.Duels.Admin)   the test panel for every monetised thing
+	Who: Admin.Is(player) - anyone in Studio, the place's owner (its user, or rank 255 of its group) and the
+	UserIds in DuelConfig.Admins. Checked by the SERVER on every request (the client's ADMIN button is only a
+	convenience: a request from anyone else is refused and changes nothing). The player attribute "Admin" says
+	who may see the button.
+	What: every action changes the admin's OWN profile only, through the same code a real purchase runs:
+	  Coins n            add (or take, n < 0) Clash Coins          Give id / Take id   one cosmetic
+	  GiveAll / TakeAll  every cosmetic (TakeAll also takes off what is worn; the club's items come back with it)
+	  Product key        a TEST PURCHASE of any Robux product (coin pack, bundle, Robux exclusive, season premium,
+	                     pass, the club) by its Key: Purchases.Simulate, no Robux, no Roblox window, ids may be 0
+	  Pass key on        a game pass (or "Club") on or off
+	  SeasonTest on      STUDIO ONLY: runs the season now (for this server, in memory: DuelConfig is not changed)
+	  SeasonXp n / SeasonPremium on / SeasonReset              the admin's own season record
+	Every answer goes back as Net "AdminResult" { Ok, Text }.
+]]
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Profile = require(script.Parent:WaitForChild("Profile"))
+local Purchases = require(script.Parent:WaitForChild("Purchases"))
+local Season = require(script.Parent:WaitForChild("Season"))
+local Security = require(script.Parent:WaitForChild("Security"))
+
+local Cosmetics = DuelConfig.Cosmetics
+local Admin = {}
+local net
+local known = {} -- [player] = true / false (asked once, when they join)
+
+function Admin.IsStudio()
+	return RunService:IsStudio()
+end
+
+-- the place's owner? (a group's rank costs a web call: asked once per player)
+local function owner(player)
+	if game.CreatorType == Enum.CreatorType.User then
+		return player.UserId == game.CreatorId
+	elseif game.CreatorType == Enum.CreatorType.Group then
+		local ok, rank = pcall(function()
+			if player.GetRankInGroupAsync then
+				return player:GetRankInGroupAsync(game.CreatorId)
+			end
+			return player:GetRankInGroup(game.CreatorId)
+		end)
+		return ok and rank == 255
+	end
+	return false
+end
+
+function Admin.Check(player)
+	local yes = Admin.IsStudio() or table.find(DuelConfig.Admins or {}, player.UserId) ~= nil or owner(player)
+	known[player] = yes == true
+	player:SetAttribute("Admin", known[player] or nil)
+	return known[player]
+end
+
+function Admin.Is(player)
+	if known[player] == nil then
+		return Admin.Check(player)
+	end
+	return known[player]
+end
+
+local function reply(player, ok, text)
+	if net and player.Parent then
+		net:FireClient(player, "AdminResult", { Ok = ok == true, Text = text })
+	end
+end
+
+-- the season, run now for this server (Studio only): replicated to the clients through workspace attributes
+function Admin.SeasonTest(on)
+	local S = Cosmetics.Season
+	if on then
+		local now = os.time()
+		S.StartsAt, S.EndsAt = now - 60, now + 7 * 86400
+	else
+		S.StartsAt, S.EndsAt = 0, 0
+	end
+	workspace:SetAttribute("SeasonTestStart", S.StartsAt)
+	workspace:SetAttribute("SeasonTestEnd", S.EndsAt)
+end
+
+local V = Security.Validate
+local ACTIONS = {}
+
+function ACTIONS.Coins(player, d, n)
+	n = V.Int(n, -DuelConfig.AdminCoinsMax, DuelConfig.AdminCoinsMax)
+	if not n or n == 0 then
+		return false, "COINS: A WHOLE NUMBER"
+	end
+	n = math.max(n, -d.Coins)
+	Profile.Grant(player, n, "admin")
+	return true, (n >= 0 and "+" or "") .. n .. " COINS: YOU HAVE " .. d.Coins
+end
+
+function ACTIONS.Give(player, d, id)
+	id = V.Str(id)
+	local it = id and DuelConfig.ShopById[id]
+	if not it then
+		return false, "NO SUCH ITEM"
+	end
+	d.Owned[id] = true
+	Profile.Changed(player)
+	return true, "GIVEN: " .. it.Name
+end
+
+function ACTIONS.Take(player, d, id)
+	id = V.Str(id)
+	local it = id and DuelConfig.ShopById[id]
+	if not it then
+		return false, "NO SUCH ITEM"
+	end
+	d.Owned[id] = nil
+	d.Equipped = Profile.CleanEquipped(d.Equipped, d.Owned, d.Club.Active)
+	Profile.Changed(player)
+	return true, "TAKEN: " .. it.Name
+end
+
+function ACTIONS.GiveAll(player, d)
+	for _, it in ipairs(DuelConfig.Shop.Items) do
+		d.Owned[it.Id] = true
+	end
+	Profile.Changed(player)
+	return true, "EVERY COSMETIC GIVEN (" .. #DuelConfig.Shop.Items .. ")"
+end
+
+function ACTIONS.TakeAll(player, d)
+	table.clear(d.Owned)
+	d.Equipped = Profile.CleanEquipped(d.Equipped, d.Owned, d.Club.Active)
+	Profile.Changed(player)
+	return true, "EVERY COSMETIC TAKEN"
+end
+
+function ACTIONS.Product(player, _, key)
+	key = V.Str(key)
+	local entry, kind = Purchases.ByKey(key)
+	if not entry then
+		return false, "NO SUCH PRODUCT"
+	end
+	local res = Purchases.Simulate(player, key)
+	if res ~= "granted" then
+		return false, "TEST PURCHASE FAILED (" .. tostring(res) .. "): TRY AGAIN"
+	end
+	return true, "TEST PURCHASE GRANTED: " .. string.upper(entry.Name or entry.Key or key) .. " (" .. string.upper(kind) .. ")"
+end
+
+function ACTIONS.Pass(player, d, key, on)
+	key = V.Str(key)
+	on = on == true
+	if key == "Club" then
+		Profile.SetClub(player, on)
+		return true, "CLUB " .. (on and "ON" or "OFF")
+	end
+	local _, kind = Purchases.ByKey(key)
+	if kind ~= "pass" then
+		return false, "NO SUCH PASS"
+	end
+	Profile.SetPass(player, key, on)
+	return true, "PASS " .. key .. (on and " ON" or " OFF")
+end
+
+function ACTIONS.SeasonTest(_, _, on)
+	if not Admin.IsStudio() then
+		return false, "SEASON TEST: STUDIO ONLY (IT WOULD CHANGE THE SEASON FOR EVERYONE IN THIS SERVER)"
+	end
+	Admin.SeasonTest(on == true)
+	for _, p in ipairs(Players:GetPlayers()) do
+		Season.Ensure(p)
+		Profile.Send(p)
+	end
+	return true, on and "SEASON RUNNING FOR 7 DAYS (THIS STUDIO SESSION ONLY)" or "SEASON TEST OFF"
+end
+
+function ACTIONS.SeasonXp(player, d, n)
+	n = V.Int(n, 1, 1000000)
+	if not n then
+		return false, "SEASON XP: A WHOLE NUMBER ABOVE 0"
+	end
+	if not Cosmetics.SeasonActive(Season.Now()) then
+		return false, "NO SEASON RUNNING: PRESS SEASON TEST FIRST"
+	end
+	Season.AddXp(player, n)
+	Profile.Changed(player)
+	return true, "+" .. n .. " SEASON XP: " .. d.Season.Xp
+end
+
+function ACTIONS.SeasonPremium(player, d, on)
+	if not Cosmetics.SeasonActive(Season.Now()) then
+		return false, "NO SEASON RUNNING: PRESS SEASON TEST FIRST"
+	end
+	Season.Ensure(player)
+	d.Season.Premium = on == true
+	Profile.Changed(player)
+	return true, "SEASON PREMIUM " .. (on and "ON" or "OFF")
+end
+
+function ACTIONS.SeasonReset(player, d)
+	d.Season = Profile.CleanSeason({})
+	Season.Ensure(player)
+	Profile.Changed(player)
+	return true, "SEASON PROGRESS RESET"
+end
+
+-- one request from the panel: refused (and nothing changes) unless the sender is an admin
+function Admin.Handle(player, action, a, b)
+	if not Admin.Is(player) then
+		return false
+	end
+	local f = type(action) == "string" and ACTIONS[action]
+	local d = Profile.Get(player)
+	if not f then
+		reply(player, false, "UNKNOWN ACTION")
+		return false
+	end
+	if not d then
+		reply(player, false, "YOUR PROFILE IS STILL LOADING")
+		return false
+	end
+	local ok, text = f(player, d, a, b)
+	reply(player, ok, text)
+	return ok
+end
+
+function Admin.Init(remote)
+	net = remote
+	Players.PlayerAdded:Connect(function(player)
+		task.spawn(Admin.Check, player)
+	end)
+	for _, player in ipairs(Players:GetPlayers()) do
+		task.spawn(Admin.Check, player)
+	end
+	Players.PlayerRemoving:Connect(function(player)
+		known[player] = nil
+	end)
+end
+
+return Admin
+]==],
 ["Arena"] = [==[--[[
 	ARENA  (ServerScriptService.Duels.Arena)
 	The physical stage only: an invisible floor and two walls. Everything you see is drawn by the client
@@ -7270,6 +7533,7 @@ local Season = require(script.Parent:WaitForChild("Season"))
 local Purchases = require(script.Parent:WaitForChild("Purchases"))
 local Report = require(script.Parent:WaitForChild("Report"))
 local Party = require(script.Parent:WaitForChild("Party"))
+local Admin = require(script.Parent:WaitForChild("Admin"))
 local V = Security.Validate
 
 Players.CharacterAutoLoads = false
@@ -7291,6 +7555,7 @@ Net.Parent = RS.Duels
 Settings.Init(Net)
 Profile.Init(Net)
 Purchases.Init()
+Admin.Init(Net)
 Progress.Init(Net)
 Season.Init(Net)
 Leaderboard.Init(Net)
@@ -7506,6 +7771,11 @@ function Handlers.Buy(player, id)
 	if id then
 		Profile.Buy(player, id)
 	end
+end
+
+-- THE ADMIN PANEL: Duels.Admin checks the sender is an admin and every argument (own profile only)
+function Handlers.Admin(player, action, a, b)
+	Admin.Handle(player, action, a, b)
 end
 
 -- Equip(id): wear an owned item; Equip(kind): take that slot off; Equip("Skin", fighterName): own colours again
@@ -10515,7 +10785,8 @@ return Progress
 
 	Purchases.Init()   Purchases.CheckPasses(player)   Purchases.CheckClub(player)
 	Purchases.ProcessReceipt(receipt) -> decision   Purchases.ProductOf(productId) -> entry, kind | nil
-	  kind "coins" | "bundle" | "season"
+	  kind "coins" | "bundle" | "season" | "item" (a Robux exclusive cosmetic: Shop item with Robux = { Key, Id })
+	Purchases.ByKey(key)   Purchases.Simulate(player, key) (the admin panel's test purchase)
 ]]
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -10546,6 +10817,46 @@ function Purchases.ProductOf(productId)
 	if sp and (tonumber(sp.Id) or 0) > 0 and sp.Id == productId then
 		return sp, "season"
 	end
+	for _, it in ipairs(DuelConfig.Shop.Items) do
+		if it.Robux and (tonumber(it.Robux.Id) or 0) > 0 and it.Robux.Id == productId then
+			return it, "item"
+		end
+	end
+	return nil
+end
+
+-- every product, pass and the club by its Key (the ADMIN panel's test purchases: ids may still be 0)
+-- -> entry, kind ("coins" | "bundle" | "season" | "item" | "pass" | "club")
+function Purchases.ByKey(key)
+	if type(key) ~= "string" then
+		return nil
+	end
+	for _, c in ipairs(PRODUCTS.Coins) do
+		if c.Key == key then
+			return c, "coins"
+		end
+	end
+	for _, b in ipairs(PRODUCTS.Bundles or {}) do
+		if b.Key == key then
+			return b, "bundle"
+		end
+	end
+	if Cosmetics.Season.PremiumProduct.Key == key then
+		return Cosmetics.Season.PremiumProduct, "season"
+	end
+	for _, it in ipairs(DuelConfig.Shop.Items) do
+		if it.Robux and it.Robux.Key == key then
+			return it, "item"
+		end
+	end
+	for _, p in ipairs(PRODUCTS.Passes) do
+		if p.Key == key then
+			return p, "pass"
+		end
+	end
+	if key == "Club" then
+		return Cosmetics.Club, "club"
+	end
 	return nil
 end
 
@@ -10566,6 +10877,12 @@ local function grant(player, entry, kind, d)
 		end
 		if new == 0 and (entry.Refund or 0) > 0 then
 			assert(Profile.Grant(player, entry.Refund, "refund:" .. entry.Key))
+		end
+	elseif kind == "item" then -- a Robux exclusive: yours for good (owned already: its coins instead)
+		if d.Owned[entry.Id] then
+			assert(Profile.Grant(player, entry.Robux.Refund or 0, "refund:" .. entry.Robux.Key))
+		else
+			d.Owned[entry.Id] = true
 		end
 	elseif kind == "season" then
 		local S = Cosmetics.Season
@@ -10601,6 +10918,29 @@ function Purchases.ProcessReceipt(receipt)
 		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
 	return NOT_YET
+end
+
+-- A TEST PURCHASE (admin panel only: Duels.Admin checks who asks). Runs exactly what a real purchase runs: a
+-- product through Profile.Receipt and grant() with a "test:" receipt id, a pass through Profile.SetPass, the club
+-- through Profile.SetClub. No Robux, no Roblox window. -> "granted" | "retry" | nil (unknown key)
+function Purchases.Simulate(player, key)
+	local entry, kind = Purchases.ByKey(key)
+	if not entry then
+		return nil
+	end
+	if kind == "pass" then
+		Profile.SetPass(player, entry.Key, true)
+		return "granted"
+	elseif kind == "club" then
+		Profile.SetClub(player, true)
+		return "granted"
+	end
+	if kind == "season" then
+		Season.Ensure(player)
+	end
+	return Profile.Receipt(player, "test:" .. game:GetService("HttpService"):GenerateGUID(false), function(d)
+		grant(player, entry, kind, d)
+	end)
 end
 
 local function owns(player, id)
@@ -11218,6 +11558,7 @@ local GROUPS = {
 	TutorialDone = "Menu", TutorialSkip = "Menu", SaveLoadout = "Menu", UseLoadout = "Menu", Emote = "Menu", SeasonClaim = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", TrainSwap = "Menu", Board = "Menu", Reroll = "Menu",
 	PartyCreate = "Menu", PartyJoin = "Menu", PartyLeave = "Menu", PartyInvite = "Menu", PartyAnswer = "Menu", PartyTeam = "Menu",
 	PartyMode = "Menu", PartyFighter = "Menu", PartyKick = "Menu", PartyStart = "Menu", PartyMap = "Menu",
+	Admin = "Menu",
 }
 
 function Security.Group(msg)
@@ -11893,6 +12234,359 @@ return Sparring
 ]==]
 }
 DUEL_CLIENT = {
+["AdminPanel"] = [==[--[[
+	ADMIN PANEL  (StarterPlayerScripts.Duels.AdminPanel)   test every monetised thing without spending Robux
+	Only shown to admins (the server sets the player attribute "Admin": Duels.Admin decides who, and checks
+	again on every request, so this screen gives nobody else anything). Open it with the ADMIN button (top
+	right) or F8. Everything changes YOUR OWN profile only.
+	  COINS    add or take Clash Coins
+	  ITEMS    every cosmetic: GIVE / TAKE one, GIVE ALL, TAKE ALL (press twice)
+	  ROBUX    a TEST BUY for every Robux product (coin packs, Robux exclusives, bundles, season premium) by its
+	           Key, ids or not: the server runs the real grant (Duels.Purchases.Simulate). SHOP TEST MODE lists
+	           every product in the ROBUX STORE (id or not) and makes its BUY a test buy.
+	  PASSES   every game pass and the club: ON / OFF
+	  SEASON   SEASON TEST (Studio only: runs the season now), +SEASON XP, PREMIUM ON / OFF, RESET
+	AdminPanel.Build(playerGui, net, shop)   AdminPanel.Apply(profile)   AdminPanel.Open(on)   AdminPanel.Page(name)
+	AdminPanel.Result(t)   AdminPanel.Rows() (tests: the buttons of the open page)
+]]
+local RS = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+
+local AdminPanel = { Data = nil, Shown = false, Current = "Coins" }
+local C = Kit.C
+local COS = DuelConfig.Cosmetics
+local PRODUCTS = DuelConfig.Products
+local SLATE = Color3.fromRGB(88, 84, 122)
+local GREEN = Color3.fromRGB(64, 186, 84)
+local PURPLE = Color3.fromRGB(150, 90, 236)
+local PAGES = { "Coins", "Items", "Robux", "Passes", "Season" }
+local ui = {}
+local net, shop
+
+local function stroke(t)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual }, t)
+	return t
+end
+
+local function button(parent, name, label, props, color)
+	local b = Kit.make("TextButton", { Name = name, Text = "", BackgroundColor3 = color or SLATE, AutoButtonColor = true }, parent)
+	for k, v in pairs(props) do
+		b[k] = v
+	end
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	stroke(Kit.text(b, { Name = "Label", Text = label, Position = UDim2.fromScale(0.05, 0.15), Size = UDim2.fromScale(0.9, 0.7) }))
+	return b
+end
+
+local function send(action, a, b)
+	if net then
+		net:FireServer("Admin", action, a, b)
+	end
+	UISound.Play("Select")
+end
+
+-- every product the panel can test-buy: { Key, Name, Kind, Id }
+function AdminPanel.Products()
+	local out = {}
+	for _, c in ipairs(PRODUCTS.Coins) do
+		table.insert(out, { Key = c.Key, Name = "+" .. c.Coins .. " COINS", Kind = "COIN PACK", Id = c.Id })
+	end
+	for _, it in ipairs(DuelConfig.Shop.Items) do
+		if it.Robux then
+			table.insert(out, { Key = it.Robux.Key, Name = it.Name, Kind = "EXCLUSIVE", Id = it.Robux.Id, Item = it.Id })
+		end
+	end
+	for _, b in ipairs(PRODUCTS.Bundles or {}) do
+		table.insert(out, { Key = b.Key, Name = b.Name, Kind = "BUNDLE", Id = b.Id })
+	end
+	local sp = COS.Season.PremiumProduct
+	table.insert(out, { Key = sp.Key, Name = COS.Season.Name .. " PREMIUM", Kind = "SEASON", Id = sp.Id })
+	return out
+end
+
+-- ROWS: one line per thing on the open page (rebuilt when the page or the profile changes)
+local function clearRows()
+	for _, r in ipairs(ui.Rows) do
+		r:Destroy()
+	end
+	ui.Rows = {}
+end
+
+local function row(i, title, sub, buttons)
+	local f = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = i % 2 == 0 and C.Coal or C.Navy, Size = UDim2.new(1, -12, 0, 34), LayoutOrder = i }, ui.List)
+	stroke(Kit.text(f, { Name = "Title", Text = title, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 8, 0, 3), Size = UDim2.new(0.5, -8, 0, 16) }))
+	if sub then
+		Kit.text(f, { Name = "Sub", Text = sub, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 8, 0, 20), Size = UDim2.new(0.5, -8, 0, 11) })
+	end
+	local x = 1
+	for j = #buttons, 1, -1 do
+		local spec = buttons[j]
+		local w = spec.W or 0.14
+		x -= w + 0.01
+		local b = button(f, "Btn_" .. spec.Name, spec.Label, { Position = UDim2.new(x, 0, 0, 4), Size = UDim2.new(w, 0, 0, 26) }, spec.Color)
+		b.Activated:Connect(spec.Fn)
+	end
+	table.insert(ui.Rows, f)
+	return f
+end
+
+local armed = nil -- TAKE ALL / RESET need a second press
+local function arm(name, fn)
+	return function()
+		if armed == name then
+			armed = nil
+			fn()
+		else
+			armed = name
+			AdminPanel.Result({ Ok = false, Text = "PRESS AGAIN TO CONFIRM" })
+			AdminPanel.Refresh()
+		end
+	end
+end
+
+local BUILD = {}
+
+function BUILD.Coins(d)
+	row(1, "CLASH COINS: " .. (d and d.Coins or "..."), "ADDED TO YOUR OWN PROFILE, LOGGED AS ADMIN", {})
+	local i = 2
+	for _, n in ipairs({ 100, 1000, 10000, 100000 }) do
+		row(i, "+" .. n .. " COINS", nil, { { Name = "ADD", Label = "ADD", Color = GREEN, Fn = function()
+			send("Coins", n)
+		end } })
+		i += 1
+	end
+	row(i, "-1000 COINS", nil, { { Name = "TAKE", Label = "TAKE", Color = C.Red, Fn = function()
+		send("Coins", -1000)
+	end } })
+	row(i + 1, "COINS TO 0", "TEST WHAT A PLAYER WITH NO COINS SEES", { { Name = "ZERO", Label = "ZERO", Color = C.Red, Fn = arm("Zero", function()
+		send("Coins", -math.min((AdminPanel.Data and AdminPanel.Data.Coins) or 0, DuelConfig.AdminCoinsMax))
+	end) } })
+end
+
+function BUILD.Items(d)
+	local owned = d and d.Owned or {}
+	row(1, "EVERY COSMETIC", #DuelConfig.Shop.Items .. " ITEMS", {
+		{ Name = "GIVEALL", Label = "GIVE ALL", Color = GREEN, W = 0.16, Fn = function()
+			send("GiveAll")
+		end },
+		{ Name = "TAKEALL", Label = armed == "TakeAll" and "SURE?" or "TAKE ALL", Color = C.Red, W = 0.16, Fn = arm("TakeAll", function()
+			send("TakeAll")
+		end) },
+	})
+	for i, it in ipairs(DuelConfig.Shop.Items) do
+		local kind = COS.Kinds[it.Kind]
+		local mine = owned[it.Id] == true
+		local how = it.Robux and "ROBUX EXCLUSIVE" or it.Price and (it.Price .. " COINS") or string.upper(it.Source or "")
+		row(i + 1, it.Name, (kind and kind.Label or it.Kind) .. "  /  " .. how, {
+			mine and { Name = "TAKE", Label = "TAKE", Color = C.Red, Fn = function()
+				send("Take", it.Id)
+			end } or { Name = "GIVE", Label = "GIVE", Color = GREEN, Fn = function()
+				send("Give", it.Id)
+			end },
+		})
+	end
+end
+
+function BUILD.Robux(d)
+	local on = shop and shop.Test == true
+	row(1, "SHOP TEST MODE: " .. (on and "ON" or "OFF"), "ROBUX STORE LISTS EVERYTHING; BUY = A FREE TEST BUY", {
+		{ Name = "TESTMODE", Label = on and "TURN OFF" or "TURN ON", Color = on and C.Red or PURPLE, W = 0.18, Fn = function()
+			if shop then
+				shop.SetTest(not shop.Test)
+			end
+			UISound.Play("Select")
+			AdminPanel.Refresh()
+		end },
+	})
+	for i, p in ipairs(AdminPanel.Products()) do
+		local ready = (tonumber(p.Id) or 0) > 0
+		local mine = p.Item and d and d.Owned and d.Owned[p.Item]
+		row(i + 1, p.Name, p.Kind .. "  /  " .. (ready and ("ID " .. p.Id) or "ID 0: NOT CREATED YET") .. (mine and "  /  OWNED" or ""), {
+			{ Name = "BUY", Label = "TEST BUY", Color = PURPLE, W = 0.18, Fn = function()
+				send("Product", p.Key)
+			end },
+		})
+	end
+end
+
+function BUILD.Passes(d)
+	local passes = d and d.Passes or {}
+	local list = {}
+	for _, p in ipairs(PRODUCTS.Passes) do
+		table.insert(list, { Key = p.Key, Name = p.Name, On = passes[p.Key] == true, Id = p.Id })
+	end
+	table.insert(list, { Key = "Club", Name = COS.Club.Name, On = d and d.Club and d.Club.Active == true, Id = COS.Club.Id })
+	for i, p in ipairs(list) do
+		local id = p.Key == "Club" and (p.Id ~= "" and p.Id or "NOT CREATED YET") or ((tonumber(p.Id) or 0) > 0 and ("ID " .. p.Id) or "ID 0: NOT CREATED YET")
+		row(i, p.Name .. ": " .. (p.On and "ON" or "OFF"), (p.Key == "Club" and "SUBSCRIPTION  /  " or "GAME PASS  /  ") .. id, {
+			{ Name = "ON", Label = "ON", Color = p.On and C.Gold or GREEN, Fn = function()
+				send("Pass", p.Key, true)
+			end },
+			{ Name = "OFF", Label = "OFF", Color = p.On and C.Red or SLATE, Fn = function()
+				send("Pass", p.Key, false)
+			end },
+		})
+	end
+end
+
+function BUILD.Season(d)
+	local active = COS.SeasonActive(os.time())
+	local s = d and d.Season or {}
+	row(1, "SEASON: " .. (active and "RUNNING" or "OFF"), "SEASON TEST RUNS IT NOW (STUDIO ONLY, NOT SAVED IN THE GAME)", {
+		{ Name = "SEASONON", Label = "TEST ON", Color = GREEN, Fn = function()
+			send("SeasonTest", true)
+		end },
+		{ Name = "SEASONOFF", Label = "OFF", Color = C.Red, Fn = function()
+			send("SeasonTest", false)
+		end },
+	})
+	row(2, "SEASON XP: " .. tostring(s.Xp or 0) .. "  /  LEVEL " .. (COS.SeasonLevel(s.Xp or 0) or 0), nil, {
+		{ Name = "XP1", Label = "+1000", Color = GREEN, Fn = function()
+			send("SeasonXp", 1000)
+		end },
+		{ Name = "XP10", Label = "+10000", Color = GREEN, Fn = function()
+			send("SeasonXp", 10000)
+		end },
+	})
+	row(3, "PREMIUM TRACK: " .. (s.Premium and "ON" or "OFF"), "OR TEST-BUY IT ON THE ROBUX PAGE", {
+		{ Name = "PREMON", Label = "ON", Color = GREEN, Fn = function()
+			send("SeasonPremium", true)
+		end },
+		{ Name = "PREMOFF", Label = "OFF", Color = C.Red, Fn = function()
+			send("SeasonPremium", false)
+		end },
+	})
+	row(4, "RESET MY SEASON", "XP, CLAIMS AND PREMIUM BACK TO NOTHING", {
+		{ Name = "RESET", Label = armed == "Reset" and "SURE?" or "RESET", Color = C.Red, Fn = arm("Reset", function()
+			send("SeasonReset")
+		end) },
+	})
+end
+
+function AdminPanel.Refresh()
+	if not ui.Box then
+		return
+	end
+	for _, name in ipairs(PAGES) do
+		local b = ui.Tabs[name]
+		b.BackgroundColor3 = name == AdminPanel.Current and C.Gold or SLATE
+	end
+	clearRows()
+	BUILD[AdminPanel.Current](AdminPanel.Data)
+	ui.List.CanvasSize = UDim2.fromOffset(0, #ui.Rows * 38 + 8)
+end
+
+function AdminPanel.Page(name)
+	if BUILD[name] then
+		AdminPanel.Current = name
+		armed = nil
+		ui.List.CanvasPosition = Vector2.zero
+		AdminPanel.Refresh()
+	end
+end
+
+function AdminPanel.Rows()
+	return ui.Rows
+end
+
+function AdminPanel.Apply(t)
+	if type(t) == "table" then
+		AdminPanel.Data = t
+		if AdminPanel.Shown then
+			AdminPanel.Refresh()
+		end
+	end
+end
+
+function AdminPanel.Result(t)
+	if type(t) == "table" and ui.Note then
+		ui.Note.Text = tostring(t.Text or "")
+		ui.Note.TextColor3 = t.Ok and GREEN or C.Red
+	end
+end
+
+function AdminPanel.Open(on)
+	if on == nil then
+		on = not AdminPanel.Shown
+	end
+	AdminPanel.Shown = on and Players.LocalPlayer:GetAttribute("Admin") == true
+	if ui.Box then
+		ui.Box.Visible = AdminPanel.Shown
+		if AdminPanel.Shown then
+			AdminPanel.Refresh()
+		end
+	end
+end
+
+-- the season dates the server runs with in a SEASON TEST (workspace attributes): this client follows them
+local function followSeason()
+	local a, b = workspace:GetAttribute("SeasonTestStart"), workspace:GetAttribute("SeasonTestEnd")
+	if type(a) == "number" and type(b) == "number" then
+		COS.Season.StartsAt, COS.Season.EndsAt = a, b
+	end
+end
+
+function AdminPanel.Build(pg, remote, shopScreen)
+	net, shop = remote, shopScreen
+	followSeason()
+	workspace:GetAttributeChangedSignal("SeasonTestEnd"):Connect(function()
+		followSeason()
+		AdminPanel.Refresh()
+	end)
+	local old = pg:FindFirstChild("DuelAdmin")
+	if old then
+		old:Destroy()
+	end
+	local gui = Kit.make("ScreenGui", { Name = "DuelAdmin", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 30 }, pg)
+	ui.Gui = gui
+	local me = Players.LocalPlayer
+	ui.Open = button(gui, "Btn_ADMIN", "ADMIN", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(84, 28), Visible = false }, C.Red)
+	ui.Open.Activated:Connect(function()
+		AdminPanel.Open()
+	end)
+	local function who()
+		ui.Open.Visible = me:GetAttribute("Admin") == true
+		if not ui.Open.Visible then
+			AdminPanel.Open(false)
+		end
+	end
+	me:GetAttributeChangedSignal("Admin"):Connect(who)
+
+	local box = Kit.panel(gui, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.62, 0.8), BackgroundColor3 = C.Navy, Visible = false, ZIndex = 1 })
+	ui.Box = box
+	stroke(Kit.text(box, { Name = "Title", Text = "ADMIN TEST PANEL", TextColor3 = C.Gold, Position = UDim2.fromScale(0.03, 0.015), Size = UDim2.fromScale(0.6, 0.05), TextXAlignment = Enum.TextXAlignment.Left }))
+	Kit.text(box, { Name = "Hint", Text = "YOUR OWN PROFILE ONLY  /  F8 OPENS AND CLOSES", TextColor3 = C.Dim, Position = UDim2.fromScale(0.03, 0.068), Size = UDim2.fromScale(0.7, 0.025), TextXAlignment = Enum.TextXAlignment.Left })
+	local close = button(box, "Btn_CLOSE", "X", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0.985, 0, 0.015, 0), Size = UDim2.fromScale(0.06, 0.06) }, C.Red)
+	close.Activated:Connect(function()
+		AdminPanel.Open(false)
+	end)
+	ui.Tabs = {}
+	for i, name in ipairs(PAGES) do
+		local b = button(box, "Tab_" .. name:upper(), name:upper(), { Position = UDim2.fromScale(0.03 + (i - 1) * 0.19, 0.11), Size = UDim2.fromScale(0.18, 0.06) }, SLATE)
+		b.Activated:Connect(function()
+			AdminPanel.Page(name)
+		end)
+		ui.Tabs[name] = b
+	end
+	ui.List = Kit.make("ScrollingFrame", { Name = "List", BackgroundTransparency = 1, Position = UDim2.fromScale(0.03, 0.19), Size = UDim2.fromScale(0.94, 0.72), ScrollBarThickness = 8, CanvasSize = UDim2.fromOffset(0, 0) }, box)
+	Kit.make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, ui.List)
+	ui.Rows = {}
+	ui.Note = stroke(Kit.text(box, { Name = "Note", Text = "", TextColor3 = GREEN, Position = UDim2.fromScale(0.03, 0.93), Size = UDim2.fromScale(0.94, 0.04), TextXAlignment = Enum.TextXAlignment.Left }))
+	who()
+	UIS.InputBegan:Connect(function(io, processed)
+		if not processed and io.KeyCode == Enum.KeyCode.F8 and me:GetAttribute("Admin") == true then
+			AdminPanel.Open()
+		end
+	end)
+	return AdminPanel
+end
+
+return AdminPanel
+]==],
 ["ArenaView"] = [==[--[[
 	ARENA VIEW  (StarterPlayerScripts.Duels.ArenaView)
 	Draws a stage from its map module (ReplicatedStorage.Duels.Maps.<Id>): one atlas image on three flat
@@ -20072,6 +20766,7 @@ local TutorialPrompt = require(script.Parent:WaitForChild("TutorialPrompt"))
 local TrainingPanel = require(script.Parent:WaitForChild("TrainingPanel"))
 local DuelMusic = require(script.Parent:WaitForChild("DuelMusic"))
 local ShopScreen = require(script.Parent:WaitForChild("ShopScreen"))
+local AdminPanel = require(script.Parent:WaitForChild("AdminPanel"))
 local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local SeasonScreen = require(script.Parent:WaitForChild("SeasonScreen"))
 local MapSelect = require(script.Parent:WaitForChild("MapSelect"))
@@ -20684,6 +21379,7 @@ function Menu.Init(remote)
 	toast = Kit.text(gui, { Name = "Toast", Text = "", Visible = false, TextColor3 = C.Gold, BackgroundTransparency = 0.15, BackgroundColor3 = C.Ink, ZIndex = 40, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.5, 0.04) })
 
 	TutorialPrompt.Build(gui, Menu, net) -- the first-visit "play the tutorial?" window over the home page
+	AdminPanel.Build(pg, net, ShopScreen) -- admins only (the server decides who, and checks every request)
 
 	net.OnClientEvent:Connect(function(msg, a)
 		if msg == "Queued" then
@@ -20704,8 +21400,12 @@ function Menu.Init(remote)
 			Menu.Toast(a)
 		elseif msg == "Settings" then
 			SettingsScreen.Apply(a)
+		elseif msg == "AdminResult" and type(a) == "table" then
+			AdminPanel.Result(a)
+			Menu.Toast(tostring(a.Text or ""))
 		elseif msg == "Profile" then
 			ShopScreen.Apply(a)
+			AdminPanel.Apply(a)
 			SeasonScreen.Apply(a)
 			TutorialPrompt.Apply(a)
 			if type(a) == "table" then
@@ -24164,9 +24864,13 @@ return SettingsScreen
 ]==],
 ["ShopScreen"] = [==[--[[
 	SHOP SCREEN  (StarterPlayerScripts.Duels.ShopScreen)   - the PIXEL CLASH shop and locker
-	CATEGORIES down the left (Duels.Cosmetics.Categories): FEATURED, CHARACTER SKINS, WEAPON EFFECTS, VICTORY
-	ANIMATIONS, EMOTES, PROFILE COSMETICS, BUNDLES, VIP, then CLASH COINS and the LOCKER (everything you own,
-	with loadout presets). A category with nothing in it is not shown (a product with Id 0 is never shown).
+	CATEGORIES down the left (Duels.Cosmetics.Categories): FEATURED, the ROBUX STORE (chips: COINS / EXCLUSIVES /
+	BUNDLES / PASSES: coin packs, Robux-only cosmetics, bundles, the club, the season's premium track and the game
+	passes), CHARACTER SKINS, WEAPON EFFECTS, VICTORY ANIMATIONS, EMOTES, PROFILE COSMETICS, then the LOCKER
+	(everything you own, with loadout presets). A category with nothing in it is not shown (a product with Id 0
+	is never shown, except in TEST MODE).
+	TEST MODE (ShopScreen.SetTest, from the admin panel; the server only obeys admins): every Robux product is
+	listed, ids or not, and BUY runs the server's own grant through Duels.Admin instead of Roblox's window.
 	Across the top: your Clash Coins, a SEARCH box and the OWNED filter (ALL / OWNED / NOT OWNED); under it the
 	kind chips of the open category (e.g. TRAILS / HIT EFFECTS / ULTIMATE FX), or the loadout slots in the LOCKER.
 	A grid of cards; pressing one shows it in the PREVIEW panel on the right (animated: the trail swings, the
@@ -24178,7 +24882,7 @@ return SettingsScreen
 	shown before buying.
 	ShopScreen.Build(router, stage, net) -> screen    ShopScreen.Apply(profile)    ShopScreen.Data
 	ShopScreen.Tabs() -> the category keys shown now   ShopScreen.Entries() -> what the grid lists now
-	ShopScreen.Select(i) (tests)   ShopScreen.TierOf(item)
+	ShopScreen.Select(i) (tests)   ShopScreen.TierOf(item)   ShopScreen.SetTest(on)   ShopScreen.Test
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
@@ -24189,7 +24893,7 @@ local UISound = require(script.Parent:WaitForChild("UISound"))
 local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 
-local ShopScreen = { Data = nil, Tab = "Featured", Chip = "All", Owned = "All", Query = "", Pages = {}, Slot = 1 }
+local ShopScreen = { Data = nil, Tab = "Featured", Chip = "All", Owned = "All", Query = "", Pages = {}, Slot = 1, Test = false }
 local C = Kit.C
 local SHOP = DuelConfig.Shop
 local COS = DuelConfig.Cosmetics
@@ -24326,11 +25030,16 @@ local function listed(it)
 	return COS.ForSale(it) or owns(it)
 end
 
+-- a Robux product is listed once its id is set (or in TEST MODE, for admins)
+local function live(id)
+	return (tonumber(id) or 0) > 0 or ShopScreen.Test
+end
+
 local function bundleEntries()
 	local out = {}
 	for _, b in ipairs(PRODUCTS.Bundles or {}) do
-		if (tonumber(b.Id) or 0) > 0 then
-			table.insert(out, { Kind = "bundle", Def = b, Name = b.Name, Key = b.Key })
+		if live(b.Id) then
+			table.insert(out, { Kind = "bundle", Def = b, Name = b.Name, Key = b.Key, Group = "Bundles" })
 		end
 	end
 	return out
@@ -24339,17 +25048,17 @@ end
 local function vipEntries()
 	local out = {}
 	local d = ShopScreen.Data
-	if COS.ClubOn() then
-		table.insert(out, { Kind = "club", Def = COS.Club, Name = COS.Club.Name, Key = "Club" })
+	if COS.ClubOn() or ShopScreen.Test then
+		table.insert(out, { Kind = "club", Def = COS.Club, Name = COS.Club.Name, Key = "Club", Group = "Passes" })
 	end
 	local S = COS.Season
-	if COS.SeasonActive(os.time()) and (tonumber(S.PremiumProduct.Id) or 0) > 0 then
-		table.insert(out, { Kind = "season", Def = S, Name = S.Name .. " PREMIUM", Key = "Season" })
+	if (COS.SeasonActive(os.time()) or ShopScreen.Test) and live(S.PremiumProduct.Id) then
+		table.insert(out, { Kind = "season", Def = S, Name = S.Name .. " PREMIUM", Key = "Season", Group = "Passes" })
 	end
 	for _, p in ipairs(PRODUCTS.Passes) do
 		local mine = d and d.Passes and d.Passes[p.Key]
-		if (tonumber(p.Id) or 0) > 0 and (mine or DuelConfig.PassOnSale(p)) then
-			table.insert(out, { Kind = "pass", Def = p, Name = p.Name, Key = p.Key })
+		if live(p.Id) and (mine or DuelConfig.PassOnSale(p) or ShopScreen.Test) then
+			table.insert(out, { Kind = "pass", Def = p, Name = p.Name, Key = p.Key, Group = "Passes" })
 		end
 	end
 	return out
@@ -24358,8 +25067,21 @@ end
 local function coinEntries()
 	local out = {}
 	for _, c in ipairs(PRODUCTS.Coins) do
-		if (tonumber(c.Id) or 0) > 0 then
-			table.insert(out, { Kind = "coins", Def = c, Name = "+" .. c.Coins .. " CLASH COINS", Key = c.Key })
+		if live(c.Id) then
+			table.insert(out, { Kind = "coins", Def = c, Name = "+" .. c.Coins .. " CLASH COINS", Key = c.Key, Group = "Coins" })
+		end
+	end
+	return out
+end
+
+-- ROBUX EXCLUSIVES: cosmetics only sold for Robux (each its own developer product); owned ones stay listed
+local function exclusiveEntries()
+	local out = {}
+	for _, it in ipairs(SHOP.Items) do
+		if it.Robux and (COS.RobuxOnSale(it) or ShopScreen.Test or owns(it)) then
+			local e = itemEntry(it)
+			e.Group = "Exclusive"
+			table.insert(out, e)
 		end
 	end
 	return out
@@ -24369,15 +25091,14 @@ local CATS = {}
 for _, c in ipairs(COS.Categories) do
 	CATS[c.Key] = c
 end
-CATS.Coins = { Key = "Coins", Label = "CLASH COINS", Icon = "Coin" }
 CATS.Locker = { Key = "Locker", Label = "LOCKER", Icon = "Trophy", Kinds = { "Skin", "Trail", "Spark", "UltFx", "Victory", "Intro", "Emote", "Border", "Banner", "Title" } }
 local ORDER = {}
 for _, c in ipairs(COS.Categories) do
 	table.insert(ORDER, c.Key)
 end
-table.insert(ORDER, "Coins")
 table.insert(ORDER, "Locker")
-local SHORT = { Featured = "FEATURED", Skins = "SKINS", Weapon = "WEAPON FX", Victory = "VICTORY", Emotes = "EMOTES", Profile = "PROFILE", Bundles = "BUNDLES", Vip = "VIP", Coins = "COINS", Locker = "LOCKER" }
+local SHORT = { Featured = "FEATURED", Skins = "SKINS", Weapon = "WEAPON FX", Victory = "VICTORY", Emotes = "EMOTES", Profile = "PROFILE", Robux = "ROBUX", Locker = "LOCKER" }
+local GROUPS = { Coins = "COINS", Exclusive = "EXCLUSIVES", Bundles = "BUNDLES", Passes = "PASSES" }
 
 -- everything a category holds, before the chips, the search and the owned filter
 local function raw(key)
@@ -24399,12 +25120,12 @@ local function raw(key)
 			end
 		end
 		return out
-	elseif key == "Bundles" then
-		return bundleEntries()
-	elseif key == "Vip" then
-		return vipEntries()
-	elseif key == "Coins" then
-		return coinEntries()
+	elseif key == "Robux" then
+		local out = coinEntries()
+		for _, list in ipairs({ exclusiveEntries(), bundleEntries(), vipEntries() }) do
+			table.move(list, 1, #list, #out + 1, out)
+		end
+		return out
 	end
 	local kinds = {}
 	for _, k in ipairs(cat.Kinds or {}) do
@@ -24456,7 +25177,7 @@ function ShopScreen.Entries()
 	local out = {}
 	for _, e in ipairs(raw(ShopScreen.Tab)) do
 		local ok = true
-		if ShopScreen.Chip ~= "All" and not (e.Item and e.Item.Kind == ShopScreen.Chip) then
+		if ShopScreen.Chip ~= "All" and not (e.Group == ShopScreen.Chip or e.Group == nil and e.Item and e.Item.Kind == ShopScreen.Chip) then
 			ok = false
 		end
 		if q ~= "" and not string.find(string.lower(e.Name), q, 1, true) then
@@ -24551,6 +25272,11 @@ local function status(e)
 				return "CLUB ONLY", "CLUB ONLY", SLATE, false
 			end
 			return "OWNED", "EQUIP", C.Blue, true
+		elseif it.Robux then
+			if ShopScreen.Test then
+				return "TEST: FREE", "TEST BUY", PURPLE, true
+			end
+			return price(it.Robux.Id, "product") or "...", "BUY", PURPLE, true
 		elseif it.Price then
 			local can = d and d.Coins >= it.Price
 			return tostring(it.Price), "BUY", can and GREEN or SLATE, true
@@ -24559,6 +25285,9 @@ local function status(e)
 	end
 	local mine = entryOwned(e)
 	local id = e.Def.Id
+	if ShopScreen.Test and not mine then -- an admin's test purchase: no Robux, no Roblox window
+		return "TEST: FREE", "TEST BUY", e.Kind == "coins" and GREEN or PURPLE, true
+	end
 	if e.Kind == "club" then
 		local r = price(id, "sub")
 		if mine then
@@ -24620,7 +25349,9 @@ local function describe(e)
 		if it.Club then
 			table.insert(lines, "WORKS WHILE YOU ARE IN THE CLUB")
 		end
-		if not it.Price and it.Source then
+		if it.Robux then
+			table.insert(lines, "ROBUX EXCLUSIVE: NEVER SOLD FOR COINS")
+		elseif not it.Price and it.Source then
 			table.insert(lines, "FROM: " .. string.upper(it.Source))
 		end
 		return (kind and kind.Label or it.Kind), lines
@@ -24674,6 +25405,13 @@ local function act(e)
 			end
 			net:FireServer("Equip", it.Id)
 			UISound.Play("Select")
+		elseif it.Robux then
+			UISound.Play("Select")
+			if ShopScreen.Test then
+				net:FireServer("Admin", "Product", it.Robux.Key)
+			else
+				MarketplaceService:PromptProductPurchase(lp, it.Robux.Id)
+			end
 		elseif it.Price then
 			if d.Coins < it.Price then
 				UISound.Play("Locked")
@@ -24692,6 +25430,11 @@ local function act(e)
 		return
 	end
 	UISound.Play("Select")
+	if ShopScreen.Test then -- the server checks the sender is an admin, then runs the real grant
+		local key = e.Kind == "club" and "Club" or e.Kind == "season" and e.Def.PremiumProduct.Key or e.Def.Key
+		net:FireServer("Admin", "Product", key)
+		return
+	end
 	-- Roblox's own purchase window is the confirmation; the server grants after Roblox says it is paid
 	if e.Kind == "club" then
 		MarketplaceService:PromptSubscriptionPurchase(lp, e.Def.Id)
@@ -24735,7 +25478,7 @@ refresh = function()
 		local on = key == ShopScreen.Tab
 		b.Visible = true
 		b.Position = UDim2.fromScale(0.02, 0.09 + (i - 1) * 0.083)
-		b.BackgroundColor3 = on and (key == "Vip" and PURPLE or key == "Locker" and C.Blue or C.Gold) or SLATE
+		b.BackgroundColor3 = on and (key == "Robux" and PURPLE or key == "Locker" and C.Blue or C.Gold) or SLATE
 		b.Label.TextColor3 = on and C.Paper or MUTED
 		Kit.tint(b.Icon, on and C.Paper or MUTED)
 	end
@@ -24749,7 +25492,8 @@ refresh = function()
 	end
 	-- chips: the kinds in the open category (or the loadout slots in the LOCKER)
 	local cat = CATS[ShopScreen.Tab]
-	local kinds = (cat and cat.Kinds and #cat.Kinds > 1) and cat.Kinds or nil
+	local list = cat and (cat.Groups or cat.Kinds)
+	local kinds = (list and #list > 1) and list or nil
 	local locker = ShopScreen.Tab == "Locker"
 	if not kinds or not table.find(kinds, ShopScreen.Chip) then
 		ShopScreen.Chip = "All"
@@ -24766,6 +25510,7 @@ refresh = function()
 			b.BackgroundColor3 = key == ShopScreen.Chip and C.Gold or SLATE
 		end
 	end
+	ui.TestTag.Visible = ShopScreen.Test
 	-- loadouts (LOCKER only): pick a slot, then WEAR it or SAVE what you have on into it
 	local slots = d and d.LoadoutSlots or COS.Loadouts.Base
 	ShopScreen.Slot = math.clamp(ShopScreen.Slot, 1, slots)
@@ -24827,7 +25572,7 @@ refresh = function()
 	local sel = ui.Selected
 	if sel then
 		local still = false
-		for _, e in ipairs(raw(ShopScreen.Tab)) do
+		for _, e in ipairs(entries) do -- still in the open category and its chip
 			if e.Key == sel.Key and e.Kind == sel.Kind then
 				still = true
 			end
@@ -24867,6 +25612,13 @@ end
 function ShopScreen.Apply(t)
 	if type(t) == "table" then
 		ShopScreen.Data = t
+		refresh()
+	end
+end
+
+function ShopScreen.SetTest(on)
+	ShopScreen.Test = on == true
+	if ui.Box then
 		refresh()
 	end
 end
@@ -24940,8 +25692,8 @@ function ShopScreen.Build(r, stage, remote)
 	end)
 	-- CHIPS: the kinds in the open category
 	ui.Chips = {}
-	for _, key in ipairs({ "All", "Skin", "Trail", "Spark", "UltFx", "Victory", "Intro", "Emote", "Border", "Banner", "Title" }) do
-		local label = key == "All" and "ALL" or COS.Kinds[key].Plural
+	for _, key in ipairs({ "All", "Skin", "Trail", "Spark", "UltFx", "Victory", "Intro", "Emote", "Border", "Banner", "Title", "Coins", "Exclusive", "Bundles", "Passes" }) do
+		local label = key == "All" and "ALL" or GROUPS[key] or COS.Kinds[key].Plural
 		local b = button(box, "Chip_" .. key:upper(), label, { Size = UDim2.fromScale(0.083, 0.05), Visible = false }, SLATE)
 		b.Activated:Connect(function()
 			ShopScreen.Chip = key
@@ -24950,6 +25702,8 @@ function ShopScreen.Build(r, stage, remote)
 		end)
 		ui.Chips[key] = b
 	end
+	-- TEST MODE tag (admins only: see AdminPanel)
+	ui.TestTag = stroke(Kit.text(box, { Name = "TestTag", Text = "TEST MODE: ROBUX BUYS ARE FREE (ADMIN)", TextColor3 = Color3.fromRGB(255, 110, 110), Position = UDim2.fromScale(0.19, 0.245), Size = UDim2.fromScale(0.5, 0.03), TextXAlignment = Enum.TextXAlignment.Left, Visible = false }))
 	-- LOADOUTS (LOCKER): slots, WEAR, SAVE, and a kind cycle for the owned list
 	ui.Loads = {}
 	for i = 1, COS.Loadouts.Base + COS.Loadouts.Extra do
@@ -28182,7 +28936,7 @@ local function shopIds()
 	return t
 end
 check(gui.Shop.Visible and shop.TopBar.Purse.Coins.Text == tostring(START) and shop.TopBar.Purse.CoinName.Text == "CLASH COINS", "SHOP opens with your CLASH COINS")
-check(not shop.Tab_BUNDLES.Visible and not shop.Tab_VIP.Visible and not shop.Tab_COINS.Visible, "no Robux product set up: no BUNDLES / VIP / COINS (nothing fake)")
+check(not shop.Tab_ROBUX.Visible and not shop:FindFirstChild("Tab_VIP") and not shop:FindFirstChild("Tab_COINS"), "no Robux product set up: no ROBUX STORE (nothing fake)")
 check(shop.Tab_SKINS.Visible, "the skin art is uploaded: CHARACTER SKINS are in the shop")
 check(shop.Tab_FEATURED.Visible and shop.Tab_WEAPON.Visible and shop.Tab_VICTORY.Visible and shop.Tab_EMOTES.Visible and shop.Tab_PROFILE.Visible and shop.Tab_LOCKER.Visible, "the cosmetic categories and the LOCKER")
 check(ShopScreen.Tab == "Featured" and #ShopScreen.Entries() > 0 and shop.Card1.Visible, "FEATURED opens first, with cards")
@@ -31041,12 +31795,15 @@ do
 	-- the shop: categories appear once a product is set up, with the live price from Roblox
 	local ShopC = env.require(cfolder.ShopScreen)
 	local tabs = table.concat(ShopC.Tabs(), ",")
-	check(tabs:find("Coins", 1, true) and tabs:find("Vip", 1, true), "CLASH COINS and VIP appear when products exist (" .. tabs .. ")")
+	check(tabs:find("Robux", 1, true) and tabs:find("Robux", 1, true) == tabs:find(",", 1, true) + 1, "the ROBUX STORE appears (second) when products exist (" .. tabs .. ")")
 	local MenuC = env.require(cfolder.Menu)
 	MenuC.Go("Shop")
 	E.__STEP(1)
 	local shop = p1.PlayerGui.DuelMenu.Shop.Stage.Box
-	click(shop.Tab_COINS)
+	click(shop.Tab_ROBUX)
+	E.__STEP(0.2)
+	check(shop.Chip_COINS.Visible and shop.Chip_EXCLUSIVE.Visible and shop.Chip_BUNDLES.Visible and shop.Chip_PASSES.Visible and not shop.Chip_TRAIL.Visible, "the ROBUX STORE's chips: COINS / EXCLUSIVES / BUNDLES / PASSES")
+	click(shop.Chip_COINS)
 	E.__STEP(0.2)
 	check(shop.Card1.Visible and shop.Card1.ItemName.Text == "+500 CLASH COINS" and shop.Card1.PriceBox.Price.Text == "R$ 10" and not shop.Card2.Visible, "a coin pack card with the price Roblox gives (mock: 10)")
 	click(shop.Card1)
@@ -31058,18 +31815,18 @@ do
 		prompted = prompted or E.__shared.LOG[i]:find("PromptProductPurchase", 1, true) ~= nil and E.__shared.LOG[i]:find("1111", 1, true) ~= nil
 	end
 	check(prompted, "BUY opens Roblox's own purchase window for that product (no coins from the client)")
-	click(shop.Tab_VIP)
+	click(shop.Chip_PASSES)
 	E.__STEP(0.2)
 	check(ShopC.Entries()[1] and ShopC.Entries()[1].Kind == "pass" and shop.Panel.Btn_ACTION.Label.Text == "BUY", "VIP: the pass with its live price and BUY")
 	-- a bundle: its contents listed before buying; the club: the local price and period from Roblox
 	DuelConfig.Cosmetics.Bundles[1].Id = 3333
 	DuelConfig.Cosmetics.Club.Id = "EXP-SHOP"
-	click(shop.Tab_BUNDLES)
+	click(shop.Chip_BUNDLES)
 	E.__STEP(0.2)
 	click(shop.Card1)
 	E.__STEP(0.2)
 	check(shop.Panel.Desc.Text:find(DuelConfig.ShopById[DuelConfig.Cosmetics.Bundles[1].Grants[1]].Name, 1, true) and shop.Panel.Kind.Text == "BUNDLE" and shop.Card1.PriceBox.Price.Text == "R$ 10", "BUNDLES: every item inside is listed, with the live price")
-	click(shop.Tab_VIP)
+	click(shop.Chip_PASSES)
 	E.__STEP(0.3)
 	check(ShopC.Entries()[1].Kind == "club" and shop.Card1.PriceBox.Price.Text == "$4.99 /MONTH" and shop.Panel.Desc.Text:find("CANCEL ANY TIME", 1, true), "the CLUB shows the price and period Roblox gives, and that it can be cancelled")
 	DuelConfig.Cosmetics.Bundles[1].Id = 0
@@ -31079,11 +31836,201 @@ do
 	E.__STEP(1)
 	PR.Coins[1].Id, PR.Passes[1].Id = 0, 0
 	local after = table.concat(ShopC.Tabs(), ",")
-	check(not after:find("Coins", 1, true) and not after:find("Vip", 1, true), "ids back to 0: hidden again")
+	check(not after:find("Robux", 1, true), "ids back to 0: hidden again")
+	-- a ROBUX EXCLUSIVE: listed once its product exists, live price, Roblox's window, granted by the receipt
+	local royal = DuelConfig.ShopById.TrailRoyal
+	check(royal.Robux and royal.Price == nil and not DuelConfig.Cosmetics.ForSale(royal), "a Robux exclusive is never sold for coins")
+	royal.Robux.Id = 4444
+	MenuC.Go("Shop")
+	E.__STEP(1)
+	click(shop.Tab_ROBUX)
+	click(shop.Chip_EXCLUSIVE)
+	E.__STEP(0.2)
+	check(#ShopC.Entries() == 1 and ShopC.Entries()[1].Item == royal and shop.Card1.PriceBox.Price.Text == "R$ 10" and shop.Panel.Desc.Text:find("NEVER SOLD FOR COINS", 1, true), "EXCLUSIVES: the item with its live price")
+	click(shop.Card1)
+	logN = #E.__shared.LOG
+	click(shop.Panel.Btn_ACTION)
+	E.__STEP(0.1)
+	prompted = false
+	for i = logN + 1, #E.__shared.LOG do
+		prompted = prompted or E.__shared.LOG[i]:find("PromptProductPurchase", 1, true) ~= nil and E.__shared.LOG[i]:find("4444", 1, true) ~= nil
+	end
+	check(prompted, "BUY on an exclusive opens Roblox's window for its own product")
+	local cB = ProfileM.Get(buyer).Coins
+	check(receipt("r-x1", 4444) == Dec.PurchaseGranted and ProfileM.Get(buyer).Owned.TrailRoyal and ProfileM.Get(buyer).Coins == cB, "its receipt: the item is yours")
+	check(receipt("r-x2", 4444) == Dec.PurchaseGranted and ProfileM.Get(buyer).Coins == cB + royal.Robux.Refund, "bought again while owned: its refund in coins, never nothing")
+	royal.Robux.Id = 0
+	click(shop.Tab_FEATURED)
+	MenuC.Go("Main")
+	E.__STEP(1)
 	Players.PlayerRemoving:Fire(buyer)
 	Players.PlayerRemoving:Fire(fresh)
 	E.__STEP(0.5)
 	errors("purchases")
+end
+
+-- THE ADMIN PANEL: only admins, own profile only, every action, a TEST BUY of every product through the real grant
+do
+	local AdminS = env.require(sfolder.Admin)
+	local ProfileM = env.require(sfolder.Profile)
+	local Purch = env.require(sfolder.Purchases)
+	local SeasonM = env.require(sfolder.Season)
+	local Sec = env.require(sfolder.Security)
+	local C = DuelConfig.Cosmetics
+	local PR = DuelConfig.Products
+	check(Sec.Group("Admin") == "Menu", "admin requests are rate-limited like the menu")
+	local studio = AdminS.IsStudio
+	AdminS.IsStudio = function()
+		return false
+	end
+	check(AdminS.Check(p1) and p1:GetAttribute("Admin") == true, "the place's owner is an admin (outside Studio too)")
+	local nobody = addPlayer("Nobody", 961)
+	E.__STEP(0.6)
+	check(not AdminS.Check(nobody) and nobody:GetAttribute("Admin") == nil, "anyone else is not")
+	local d2 = ProfileM.Get(nobody)
+	local c2 = d2.Coins
+	send(nobody, "Admin", "Coins", 100000)
+	send(nobody, "Admin", "GiveAll")
+	send(nobody, "Admin", "Product", "Coins500")
+	send(nobody, "Admin", "Pass", "Vip", true)
+	check(d2.Coins == c2 and not d2.Owned.TrailRoyal and not d2.Passes.Vip and not AdminS.Handle(nobody, "Coins", 5), "a non-admin's admin requests change nothing")
+	Players.PlayerRemoving:Fire(nobody)
+	-- a tester by UserId (their own fresh profile, so nothing else is touched)
+	table.insert(DuelConfig.Admins, 960)
+	local adm = addPlayer("Tester", 960)
+	E.__STEP(0.6)
+	check(AdminS.Is(adm) and adm:GetAttribute("Admin") == true, "a UserId in DuelConfig.Admins is an admin")
+	local d = ProfileM.Get(adm)
+	local function H(...) -- like a request: in its own thread (a test purchase saves, which waits)
+		local args = table.pack(...)
+		local out
+		E.task.spawn(function()
+			out = AdminS.Handle(adm, table.unpack(args, 1, args.n))
+		end)
+		E.__STEP(0.3)
+		return out
+	end
+	local c0 = d.Coins
+	check(H("Coins", 1000) and d.Coins == c0 + 1000 and d.Log[#d.Log].R == "admin", "COINS: added and logged as admin")
+	check(not H("Coins", 10 ^ 9) and not H("Coins", "lots") and d.Coins == c0 + 1000, "COINS: out of range or not a number: refused")
+	check(H("Coins", -DuelConfig.AdminCoinsMax) and d.Coins == 0, "COINS: taking more than you have stops at 0")
+	H("Coins", c0)
+	check(H("Give", "TrailRoyal") and d.Owned.TrailRoyal and not H("Give", "Nope"), "GIVE one item (a made-up id is refused)")
+	ProfileM.Equip(adm, "TrailRoyal")
+	check(d.Equipped.Trail == "TrailRoyal", "a given item can be worn")
+	check(H("Take", "TrailRoyal") and not d.Owned.TrailRoyal and d.Equipped.Trail ~= "TrailRoyal", "TAKE: gone, and taken off")
+	check(H("GiveAll"), "GIVE ALL")
+	local all = true
+	for _, it in ipairs(DuelConfig.Shop.Items) do
+		all = all and d.Owned[it.Id] == true
+	end
+	check(all, "GIVE ALL: every cosmetic owned")
+	check(H("TakeAll") and next(d.Owned) == nil, "TAKE ALL: nothing owned")
+	-- a TEST BUY of every product, ids still 0, through Purchases' own grant
+	local kinds = {}
+	for _, c in ipairs(PR.Coins) do
+		local before = d.Coins
+		check(H("Product", c.Key) and d.Coins == before + c.Coins, "TEST BUY " .. c.Key .. ": +" .. c.Coins)
+		kinds.coins = true
+	end
+	for _, it in ipairs(DuelConfig.Shop.Items) do
+		if it.Robux then
+			local before = d.Coins
+			check(H("Product", it.Robux.Key) and d.Owned[it.Id] and d.Coins == before, "TEST BUY " .. it.Robux.Key .. ": owned")
+			check(H("Product", it.Robux.Key) and d.Coins == before + it.Robux.Refund, "TEST BUY " .. it.Robux.Key .. " again: its refund")
+			kinds.item = true
+		end
+	end
+	for _, b in ipairs(PR.Bundles) do
+		local before = d.Coins
+		check(H("Product", b.Key), "TEST BUY " .. b.Key)
+		local got = true
+		for _, id in ipairs(b.Grants) do
+			got = got and d.Owned[id] == true
+		end
+		check(got and d.Coins == before + (b.Coins or 0), b.Key .. ": every item inside, and its coins")
+		kinds.bundle = true
+	end
+	local before = d.Coins
+	check(H("Product", C.Season.PremiumProduct.Key) and d.Coins == before + Purch.SeasonRefund and not d.Season.Premium, "TEST BUY season premium with no season running: its refund (as a real purchase would)")
+	for _, pass in ipairs(PR.Passes) do
+		check(H("Product", pass.Key) and d.Passes[pass.Key], "TEST BUY pass " .. pass.Key)
+		check(H("Pass", pass.Key, false) and not d.Passes[pass.Key], "pass " .. pass.Key .. " OFF")
+	end
+	check(H("Product", "Club") and d.Club.Active and adm:GetAttribute("Club") == true, "TEST BUY the club: on, with its monthly coins and items")
+	check(H("Pass", "Club", false) and not d.Club.Active, "the club OFF")
+	check(not H("Product", "NoSuchThing") and not H("Pass", "Nope", true) and not H("Dance"), "unknown product, pass or action: refused")
+	check(kinds.coins and kinds.item and kinds.bundle, "every kind of product was test-bought")
+	-- THE SEASON: a test season (Studio only), XP, premium, reset
+	check(not H("SeasonTest", true) and not C.SeasonActive(E.os.time()), "SEASON TEST outside Studio: refused (it would change the season for the whole server)")
+	check(not H("SeasonXp", 1000), "SEASON XP with no season: refused")
+	AdminS.IsStudio = studio
+	check(H("SeasonTest", true) and C.SeasonActive(E.os.time()) and E.workspace:GetAttribute("SeasonTestEnd") == C.Season.EndsAt, "SEASON TEST in Studio: the season runs, and clients are told the dates")
+	check(H("SeasonXp", 2500) and d.Season.Id == C.Season.Id and d.Season.Xp == 2500, "+SEASON XP")
+	check(H("SeasonPremium", true) and d.Season.Premium, "PREMIUM ON")
+	before = d.Coins
+	check(H("Product", C.Season.PremiumProduct.Key) and d.Coins == before + Purch.SeasonRefund, "season premium bought while premium: its refund")
+	check(H("SeasonReset") and d.Season.Xp == 0 and not d.Season.Premium, "RESET MY SEASON")
+	check(H("Product", C.Season.PremiumProduct.Key) and d.Season.Premium, "TEST BUY season premium while a season runs: the premium track")
+	check(H("SeasonTest", false) and not C.SeasonActive(E.os.time()), "SEASON TEST off")
+	-- THE PANEL (client, p1 is an admin in Studio): the button, the pages, SHOP TEST MODE
+	local pg = p1.PlayerGui
+	local ag = pg:FindFirstChild("DuelAdmin")
+	local AdminC = env.require(cfolder.AdminPanel)
+	local ShopC = env.require(cfolder.ShopScreen)
+	check(ag and ag.Btn_ADMIN.Visible and not ag.Box.Visible, "ADMIN button shown to an admin, the panel closed")
+	click(ag.Btn_ADMIN)
+	check(ag.Box.Visible and #AdminC.Rows() > 0, "ADMIN opens the panel on COINS")
+	click(ag.Box.Tab_ITEMS)
+	check(#AdminC.Rows() == #DuelConfig.Shop.Items + 1, "ITEMS: GIVE ALL / TAKE ALL and a line per cosmetic")
+	click(ag.Box.Tab_PASSES)
+	check(#AdminC.Rows() == #PR.Passes + 1, "PASSES: every pass and the club")
+	click(ag.Box.Tab_SEASON)
+	check(#AdminC.Rows() == 4, "SEASON: test, XP, premium, reset")
+	click(ag.Box.Tab_ROBUX)
+	check(#AdminC.Rows() == #AdminC.Products() + 1, "ROBUX: test mode and a TEST BUY per product")
+	local logN = #E.__shared.LOG
+	click(AdminC.Rows()[2].Btn_BUY)
+	local fired = false
+	for i = logN + 1, #E.__shared.LOG do
+		fired = fired or E.__shared.LOG[i]:find("FireServer", 1, true) ~= nil and E.__shared.LOG[i]:find("Admin", 1, true) ~= nil and E.__shared.LOG[i]:find(PR.Coins[1].Key, 1, true) ~= nil
+	end
+	check(fired, "TEST BUY asks the server (which checks the sender is an admin)")
+	click(AdminC.Rows()[1].Btn_TESTMODE)
+	check(ShopC.Test, "SHOP TEST MODE on")
+	local MenuC = env.require(cfolder.Menu)
+	MenuC.Go("Shop")
+	E.__STEP(1)
+	local shop = pg.DuelMenu.Shop.Stage.Box
+	check(shop.Tab_ROBUX.Visible and shop.TestTag.Visible, "test mode: the ROBUX STORE is listed with ids at 0, marked TEST MODE")
+	click(shop.Tab_ROBUX)
+	click(shop.Chip_EXCLUSIVE)
+	E.__STEP(0.2)
+	local nEx = 0
+	for _, it in ipairs(DuelConfig.Shop.Items) do
+		nEx += it.Robux and 1 or 0
+	end
+	check(#ShopC.Entries() == nEx and nEx >= 5, "EXCLUSIVES: every Robux exclusive (" .. nEx .. ")")
+	click(shop.Card1)
+	check(shop.Panel.Btn_ACTION.Label.Text == "TEST BUY", "the button says TEST BUY")
+	logN = #E.__shared.LOG
+	click(shop.Panel.Btn_ACTION)
+	local tested, prompted = false, false
+	for i = logN + 1, #E.__shared.LOG do
+		tested = tested or E.__shared.LOG[i]:find("Admin", 1, true) ~= nil and E.__shared.LOG[i]:find(ShopC.Entries()[1].Item.Robux.Key, 1, true) ~= nil
+		prompted = prompted or E.__shared.LOG[i]:find("Prompt", 1, true) ~= nil
+	end
+	check(tested and not prompted, "test mode BUY: the admin test buy, never Roblox's purchase window")
+	ShopC.SetTest(false)
+	check(not shop.Tab_ROBUX.Visible and not shop.TestTag.Visible, "test mode off: back to only what is really on sale")
+	click(shop.Tab_FEATURED)
+	MenuC.Go("Main")
+	click(ag.Box.Btn_CLOSE)
+	check(not ag.Box.Visible, "the panel closes")
+	table.remove(DuelConfig.Admins)
+	Players.PlayerRemoving:Fire(adm)
+	E.__STEP(0.5)
+	errors("admin")
 end
 
 -- COSMETICS, BUNDLES, THE SEASON, THE CLUB (monetisation phases 1-8): every flow, with ids still 0

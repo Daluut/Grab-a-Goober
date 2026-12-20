@@ -455,3 +455,33 @@ scene("ultimates", function()
 		E.__STEP(2)
 	end
 end)
+
+scene("admin", function()
+	local ShopS = env.require(cfolder.ShopScreen)
+	local AdminP = env.require(cfolder.AdminPanel)
+	local ag = p1.PlayerGui.DuelAdmin
+	go("Main")
+	ShopS.SetTest(true)
+	go("Shop")
+	local box = p1.PlayerGui.DuelMenu.Shop.Stage.Box
+	box.Tab_ROBUX.Activated:Fire()
+	E.__STEP(0.6)
+	shot("96_robux_all")
+	box.Chip_EXCLUSIVE.Activated:Fire()
+	E.__STEP(0.6)
+	box.Card2.Activated:Fire()
+	E.__STEP(0.8)
+	shot("96_robux_exclusive")
+	box.Chip_PASSES.Activated:Fire()
+	E.__STEP(0.6)
+	shot("96_robux_passes")
+	ShopS.SetTest(false)
+	go("Main")
+	AdminP.Open(true)
+	for _, page in ipairs({ "Coins", "Items", "Robux", "Passes", "Season" }) do
+		AdminP.Page(page)
+		E.__STEP(0.3)
+		shot("97_admin_" .. page:lower())
+	end
+	AdminP.Open(false)
+end)

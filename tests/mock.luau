@@ -1425,8 +1425,10 @@ end
 function methods:JSONDecode()
 	return {}
 end
-function methods:GenerateGUID()
-	return "guid"
+local guids = 0
+function methods:GenerateGUID() -- unique each time, like Roblox
+	guids += 1
+	return string.format("guid-%08d", guids)
 end
 function methods:RegisterCollisionGroup(name)
 	if rawget(self, "__groups") == nil then

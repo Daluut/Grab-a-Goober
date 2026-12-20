@@ -21,7 +21,8 @@
 
 	Purchases.Init()   Purchases.CheckPasses(player)   Purchases.CheckClub(player)
 	Purchases.ProcessReceipt(receipt) -> decision   Purchases.ProductOf(productId) -> entry, kind | nil
-	  kind "coins" | "bundle" | "season"
+	  kind "coins" | "bundle" | "season" | "item" (a Robux exclusive cosmetic: Shop item with Robux = { Key, Id })
+	Purchases.ByKey(key)   Purchases.Simulate(player, key) (the admin panel's test purchase)
 ]]
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -52,6 +53,46 @@ function Purchases.ProductOf(productId)
 	if sp and (tonumber(sp.Id) or 0) > 0 and sp.Id == productId then
 		return sp, "season"
 	end
+	for _, it in ipairs(DuelConfig.Shop.Items) do
+		if it.Robux and (tonumber(it.Robux.Id) or 0) > 0 and it.Robux.Id == productId then
+			return it, "item"
+		end
+	end
+	return nil
+end
+
+-- every product, pass and the club by its Key (the ADMIN panel's test purchases: ids may still be 0)
+-- -> entry, kind ("coins" | "bundle" | "season" | "item" | "pass" | "club")
+function Purchases.ByKey(key)
+	if type(key) ~= "string" then
+		return nil
+	end
+	for _, c in ipairs(PRODUCTS.Coins) do
+		if c.Key == key then
+			return c, "coins"
+		end
+	end
+	for _, b in ipairs(PRODUCTS.Bundles or {}) do
+		if b.Key == key then
+			return b, "bundle"
+		end
+	end
+	if Cosmetics.Season.PremiumProduct.Key == key then
+		return Cosmetics.Season.PremiumProduct, "season"
+	end
+	for _, it in ipairs(DuelConfig.Shop.Items) do
+		if it.Robux and it.Robux.Key == key then
+			return it, "item"
+		end
+	end
+	for _, p in ipairs(PRODUCTS.Passes) do
+		if p.Key == key then
+			return p, "pass"
+		end
+	end
+	if key == "Club" then
+		return Cosmetics.Club, "club"
+	end
 	return nil
 end
 
@@ -72,6 +113,12 @@ local function grant(player, entry, kind, d)
 		end
 		if new == 0 and (entry.Refund or 0) > 0 then
 			assert(Profile.Grant(player, entry.Refund, "refund:" .. entry.Key))
+		end
+	elseif kind == "item" then -- a Robux exclusive: yours for good (owned already: its coins instead)
+		if d.Owned[entry.Id] then
+			assert(Profile.Grant(player, entry.Robux.Refund or 0, "refund:" .. entry.Robux.Key))
+		else
+			d.Owned[entry.Id] = true
 		end
 	elseif kind == "season" then
 		local S = Cosmetics.Season
@@ -107,6 +154,29 @@ function Purchases.ProcessReceipt(receipt)
 		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
 	return NOT_YET
+end
+
+-- A TEST PURCHASE (admin panel only: Duels.Admin checks who asks). Runs exactly what a real purchase runs: a
+-- product through Profile.Receipt and grant() with a "test:" receipt id, a pass through Profile.SetPass, the club
+-- through Profile.SetClub. No Robux, no Roblox window. -> "granted" | "retry" | nil (unknown key)
+function Purchases.Simulate(player, key)
+	local entry, kind = Purchases.ByKey(key)
+	if not entry then
+		return nil
+	end
+	if kind == "pass" then
+		Profile.SetPass(player, entry.Key, true)
+		return "granted"
+	elseif kind == "club" then
+		Profile.SetClub(player, true)
+		return "granted"
+	end
+	if kind == "season" then
+		Season.Ensure(player)
+	end
+	return Profile.Receipt(player, "test:" .. game:GetService("HttpService"):GenerateGUID(false), function(d)
+		grant(player, entry, kind, d)
+	end)
 end
 
 local function owns(player, id)
