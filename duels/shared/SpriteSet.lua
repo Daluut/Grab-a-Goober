@@ -121,8 +121,10 @@ function SpriteSet.For(n, skinId)
 		end
 		-- the EXTRA sheet (frames drawn only for the ultimate): used once uploaded; until then each of those
 		-- frames shows its Stand pose from sheet 1 (DuelSheet2 names one for every such frame)
+		-- (a skin brings its own recoloured copy, UltSheet; without it, the stand-ins in the skin's colours)
 		local anims = entry.Anims
-		local extraId = entry.Extra and tonumber(ids.Sheets[entry.Extra]) or 0
+		local skinItem = skin and DuelConfig.ShopById[skinId]
+		local extraId = entry.Extra and tonumber(skin and (skinItem and skinItem.UltSheet) or ids.Sheets[entry.Extra]) or 0
 		if entry.Extra and extraId > 0 then
 			sheets[entry.Extra] = "rbxassetid://" .. tostring(extraId)
 		elseif entry.Extra then

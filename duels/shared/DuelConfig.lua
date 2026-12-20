@@ -26,8 +26,8 @@ DuelConfig.Art = {
 	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red; KAZE himself left the roster in C55).
 	V2 = {
 		-- slot 1 is KODI (C58), uploaded.
-		[1] = { Sheets = { 76844485777091, 0 } }, -- fighter_01_1.png + fighter_01_2.png (ultimate frames, 0 = not uploaded: stand-in poses)
-		[2] = { Sheets = { 105449250556869, 0 } }, -- fighter_02_1.png + fighter_02_2.png (ultimate frames, 0 = not uploaded: stand-in poses)
+		[1] = { Sheets = { 76844485777091, 71761141481388 } }, -- fighter_01_1.png + fighter_01_2.png (ultimate frames)
+		[2] = { Sheets = { 105449250556869, 119415549717442 } }, -- fighter_02_1.png + fighter_02_2.png (ultimate frames)
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
 		[4] = { Sheets = { 124042136783064 } }, -- fighter_04_1.png
 		[5] = { Sheets = { 100542242083890 } }, -- fighter_05_1.png
@@ -36,7 +36,7 @@ DuelConfig.Art = {
 		[8] = { Sheets = { 85091594022058 } }, -- fighter_08_1.png
 		-- slot 9 is RIME (C58), uploaded (HAYATE's upload is kept in Reserve).
 		[9] = { Sheets = { 138261259817625 } }, -- fighter_09_1.png
-		[10] = { Sheets = { 116575304696422, 0 } }, -- fighter_10_1.png + fighter_10_2.png (ultimate frames, 0 = not uploaded: stand-in poses)
+		[10] = { Sheets = { 116575304696422, 119046454614669 } }, -- fighter_10_1.png + fighter_10_2.png (ultimate frames)
 		[11] = { Sheets = { 116809687355873 } }, -- fighter_11_1.png
 		[12] = { Sheets = { 115538975421698 } }, -- fighter_12_1.png
 		[13] = { Sheets = { 108785176330268 } }, -- fighter_13_1.png
@@ -48,7 +48,7 @@ DuelConfig.Art = {
 	UseV2 = true,
 	-- effect images drawn for the ultimates (tools/ult_art.py), 0 = not uploaded: the effect is left out
 	Fx = {
-		AurelWings = 0, -- assets/duels/v2/fx/aurel_wings.png (3 frames of 128 x 128: folded, half open, spread)
+		AurelWings = 120091473499052, -- assets/duels/v2/fx/aurel_wings.png (3 frames of 128 x 128: folded, half open, spread)
 	},
 	-- the PIXEL CLASH logo (assets/duels/ui/logo_pixelclash.png from tools/pixel_logo.py): 0 = not uploaded
 	-- yet, the menus then draw the same logo in type. (This is the redrawn one with the brush stroke behind

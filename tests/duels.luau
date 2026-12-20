@@ -808,7 +808,7 @@ local function shopIds()
 end
 check(gui.Shop.Visible and shop.TopBar.Purse.Coins.Text == tostring(START) and shop.TopBar.Purse.CoinName.Text == "CLASH COINS", "SHOP opens with your CLASH COINS")
 check(not shop.Tab_BUNDLES.Visible and not shop.Tab_VIP.Visible and not shop.Tab_COINS.Visible, "no Robux product set up: no BUNDLES / VIP / COINS (nothing fake)")
-check(not shop.Tab_SKINS.Visible, "no skin art uploaded yet: no CHARACTER SKINS (nothing fake)")
+check(shop.Tab_SKINS.Visible, "the skin art is uploaded: CHARACTER SKINS are in the shop")
 check(shop.Tab_FEATURED.Visible and shop.Tab_WEAPON.Visible and shop.Tab_VICTORY.Visible and shop.Tab_EMOTES.Visible and shop.Tab_PROFILE.Visible and shop.Tab_LOCKER.Visible, "the cosmetic categories and the LOCKER")
 check(ShopScreen.Tab == "Featured" and #ShopScreen.Entries() > 0 and shop.Card1.Visible, "FEATURED opens first, with cards")
 for _, e in ipairs(ShopScreen.Entries()) do
@@ -1883,7 +1883,16 @@ do
 			end
 			check(any, shape .. ": the pixel effect draws something")
 		end
-		check(FxM.Wings(fighter) == nil, "AUREL's wings wait for their upload (id 0): none are drawn meanwhile")
+		if fighter then -- AUREL's wings: drawn behind the fighter once uploaded, for the cue's time; id 0 = none
+			local keep = DuelConfig.Art.Fx.AurelWings
+			DuelConfig.Art.Fx.AurelWings = 0
+			check(FxM.Wings(fighter) == nil, "AUREL's wings with no upload (id 0): none are drawn")
+			DuelConfig.Art.Fx.AurelWings = keep
+			local w = keep > 0 and FxM.Wings(fighter, 0.3)
+			check(keep == 0 or (w and w.Parent ~= nil and w:FindFirstChildWhichIsA("ImageLabel").Image:find(tostring(keep), 1, true) ~= nil), "AUREL's wings: the uploaded art, behind the fighter")
+			E.__STEP(0.5)
+			check(keep == 0 or (w and w.Parent == nil), "and gone when the cue ends")
+		end
 	end
 	local mf = UltMotifs.Build(E.__inst("Frame"), "Bell", E.Color3.new(1, 0, 0), E.Color3.new(0, 0, 1))
 	check(#mf:GetChildren() == #UltMotifs.Runs("Bell") + 1, "an emblem is one frame per run of pixels (plus its square constraint)")
@@ -2443,6 +2452,12 @@ do
 			-- the ultimate-only sheet: until it is uploaded those frames show stand-in poses from sheet 1
 			local set = SpriteSet.For(n)
 			check(set.V == 2 and (ids[f.Extra] > 0) == (set.Extra == true), DuelConfig.Roster[n].Name .. ": the ultimate's own frames wait for their sheet (stand-in poses meanwhile)")
+			for _, it in ipairs(env.require(RS.Duels.Cosmetics).Items) do
+				if it.Kind == "Skin" and it.Fighter == n and (tonumber(it.Sheets[1]) or 0) > 0 then
+					local ss = SpriteSet.For(n, it.Id)
+					check(ss.Sheets[1]:find(tostring(it.Sheets[1]), 1, true) ~= nil and ss.Extra == ((it.UltSheet or 0) > 0), it.Id .. ": the skin's colours in the ultimate too (its own ultimate sheet, else stand-ins from its own sheet)")
+				end
+			end
 		end
 		if waiting then
 			-- a re-packed sheet waiting for its upload: the fighter keeps the old art until the new id is in
@@ -3749,7 +3764,7 @@ do
 	for _, it in ipairs(C.Items) do
 		if it.Kind == "Skin" then
 			skins += 1
-			check(DuelConfig.Roster[it.Fighter] and not C.ForSale(it), it.Id .. ": a skin for a real fighter, not on sale before its art is uploaded")
+			check(DuelConfig.Roster[it.Fighter] and C.ForSale(it) == C.Uploaded(it), it.Id .. ": a skin for a real fighter, on sale exactly when its art is uploaded")
 		end
 	end
 	check(skins == #DuelConfig.Roster, "one skin for each of the " .. #DuelConfig.Roster .. " fighters")
@@ -3782,9 +3797,11 @@ do
 		end
 	end
 	local fname = DuelConfig.Roster[skin.Fighter].Name
+	local realSheets = skin.Sheets
+	skin.Sheets = { 0 }
 	send(u, "Buy", skin.Id)
 	check(not d.Owned[skin.Id], "a skin without art cannot be bought")
-	skin.Sheets = { 4242 }
+	skin.Sheets = realSheets
 	send(u, "Buy", skin.Id)
 	check(d.Owned[skin.Id] and d.Equipped.Skins[fname] == skin.Id and ProfileM.SkinOf(u, fname) == skin.Id, "art uploaded: the skin is sold and worn by " .. fname)
 	send(u, "Train", skin.Fighter)

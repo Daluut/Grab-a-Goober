@@ -1569,6 +1569,8 @@ DUEL_SHARED = {
 	  Color2, Style (Trail / Victory / Intro / Border look), Sticker (Emote), Fighter + Sheets + Recolor (Skin),
 	  Club = true (usable only while subscribed to the PIXEL CLASH CLUB), Season = "S1" (from that season) }
 	A Skin with an image id of 0 is not uploaded yet: not sold, not shown (DuelConfig.Products' rule for ids).
+	UltSheet (KODI, VOLT, LIN): the skin's copy of the fighter's ultimate-only sheet (<SkinId>_2.png); 0 = the
+	skin is still sold and shown, its ultimate uses stand-in poses from its own first sheet meanwhile.
 
 	IDS YOU CREATE ON THE CREATOR HUB (all 0 / "" here until then; a 0 product is never shown or prompted):
 	  Passes   (Monetization > Passes):             Products.Passes in DuelConfig + Cosmetics.Passes below
@@ -1619,23 +1621,23 @@ Cosmetics.EmoteTime = 1.8 -- how long the bubble stays up
 
 Cosmetics.Items = {
 	-- CHARACTER SKINS: one costume per fighter (Recolor = { hue turn in degrees, saturation x, brightness x [, grey tint hue, grey tint amount] })
-	{ Id = "SkinKodi", Kind = "Skin", Fighter = 1, Name = "KODI: GLACIER HIDE", Price = 1000, Sheets = { 0 }, Recolor = { 200, 0.95, 0.95 }, Desc = "A pelt bleached by the long winter." },
-	{ Id = "SkinVolt", Kind = "Skin", Fighter = 2, Name = "VOLT: RED ALERT", Price = 1000, Sheets = { 0 }, Recolor = { 150, 1.8, 0.9 }, Desc = "Armour painted for the emergency shift." },
-	{ Id = "SkinGanto", Kind = "Skin", Fighter = 3, Name = "GANTO: JADE VOW", Price = 1000, Sheets = { 0 }, Recolor = { 110, 0.9, 0.95 }, Desc = "The robes of the inner temple." },
-	{ Id = "SkinOdo", Kind = "Skin", Fighter = 4, Name = "ODO: AUTUMN WARDEN", Price = 1000, Sheets = { 0 }, Recolor = { -20, 1.2, 1 }, Desc = "The forest's colours after the first frost." },
-	{ Id = "SkinBrakka", Kind = "Skin", Fighter = 5, Name = "BRAKKA: BLUE IRON", Price = 1000, Sheets = { 0 }, Recolor = { 190, 0.9, 0.95 }, Desc = "Furs from the northern ridge, iron to match." },
-	{ Id = "SkinSeiryu", Kind = "Skin", Fighter = 6, Name = "SEIRYU: AMETHYST SAGE", Price = 1000, Sheets = { 0 }, Recolor = { 60, 2.2, 1 }, Desc = "Robes dyed in the old capital." },
-	{ Id = "SkinMarlo", Kind = "Skin", Fighter = 7, Name = "MARLO: SODIUM NIGHTS", Price = 1000, Sheets = { 0 }, Recolor = { 170, 1.05, 1 }, Desc = "Under the orange street lamps." },
-	{ Id = "SkinNyx", Kind = "Skin", Fighter = 8, Name = "NYX: GREEN SIGNAL", Price = 1000, Sheets = { 0 }, Recolor = { -120, 1.1, 1 }, Desc = "Every light on the board says go." },
-	{ Id = "SkinRime", Kind = "Skin", Fighter = 9, Name = "RIME: BLOOD MOON", Price = 1000, Sheets = { 0 }, Recolor = { 150, 1.1, 0.9 }, Desc = "Ice that froze under a red sky." },
-	{ Id = "SkinLin", Kind = "Skin", Fighter = 10, Name = "LIN: PLUM BLOSSOM", Price = 1000, Sheets = { 0 }, Recolor = { 170, 0.9, 1.05 }, Desc = "Charms tied for the spring festival." },
-	{ Id = "SkinTink", Kind = "Skin", Fighter = 11, Name = "TINK: COBALT COIL", Price = 1000, Sheets = { 0 }, Recolor = { 180, 1, 1 }, Desc = "Painted in the workshop's spare blue." },
-	{ Id = "SkinAurel", Kind = "Skin", Fighter = 12, Name = "AUREL: VERDIGRIS", Price = 1000, Sheets = { 0 }, Recolor = { 150, 1, 1, 30, 0.2 }, Desc = "Bronze armour gone green with age." },
-	{ Id = "SkinPip", Kind = "Skin", Fighter = 13, Name = "PIP: MIDNIGHT INK", Price = 1000, Sheets = { 0 }, Recolor = { 200, 1, 0.9 }, Desc = "Read by lantern after lights out." },
-	{ Id = "SkinGrimhold", Kind = "Skin", Fighter = 14, Name = "GRIMHOLD: FORGE-BORN", Price = 1000, Sheets = { 0 }, Recolor = { 0, 1, 1, 10, 0.45 }, Desc = "Still glowing from the foundry." },
-	{ Id = "SkinTesshin", Kind = "Skin", Fighter = 15, Name = "TESSHIN: INDIGO THREAD", Price = 1000, Sheets = { 0 }, Recolor = { 220, 0.9, 1 }, Desc = "The thread dyed the colour of deep water." },
-	{ Id = "SkinKage", Kind = "Skin", Fighter = 16, Name = "KAGE: CRIMSON SHADE", Price = 1000, Sheets = { 0 }, Recolor = { 140, 2.4, 1.15 }, Desc = "A shadow cast by a red lantern." },
-	{ Id = "SkinVesper", Kind = "Skin", Fighter = 17, Name = "VESPER: RED VELVET", Price = 1000, Sheets = { 0 }, Recolor = { 70, 1.8, 1.2 }, Desc = "Dressed for the high-stakes table." },
+	{ Id = "SkinKodi", Kind = "Skin", Fighter = 1, Name = "KODI: GLACIER HIDE", Price = 1000, Sheets = { 110095831571087 }, UltSheet = 0, Recolor = { 200, 0.95, 0.95 }, Desc = "A pelt bleached by the long winter." },
+	{ Id = "SkinVolt", Kind = "Skin", Fighter = 2, Name = "VOLT: RED ALERT", Price = 1000, Sheets = { 121586626515025 }, UltSheet = 0, Recolor = { 150, 1.8, 0.9 }, Desc = "Armour painted for the emergency shift." },
+	{ Id = "SkinGanto", Kind = "Skin", Fighter = 3, Name = "GANTO: JADE VOW", Price = 1000, Sheets = { 105524284339611 }, Recolor = { 110, 0.9, 0.95 }, Desc = "The robes of the inner temple." },
+	{ Id = "SkinOdo", Kind = "Skin", Fighter = 4, Name = "ODO: AUTUMN WARDEN", Price = 1000, Sheets = { 116618246360355 }, Recolor = { -20, 1.2, 1 }, Desc = "The forest's colours after the first frost." },
+	{ Id = "SkinBrakka", Kind = "Skin", Fighter = 5, Name = "BRAKKA: BLUE IRON", Price = 1000, Sheets = { 119638078438083 }, Recolor = { 190, 0.9, 0.95 }, Desc = "Furs from the northern ridge, iron to match." },
+	{ Id = "SkinSeiryu", Kind = "Skin", Fighter = 6, Name = "SEIRYU: AMETHYST SAGE", Price = 1000, Sheets = { 77878248115741 }, Recolor = { 60, 2.2, 1 }, Desc = "Robes dyed in the old capital." },
+	{ Id = "SkinMarlo", Kind = "Skin", Fighter = 7, Name = "MARLO: SODIUM NIGHTS", Price = 1000, Sheets = { 98802221281874 }, Recolor = { 170, 1.05, 1 }, Desc = "Under the orange street lamps." },
+	{ Id = "SkinNyx", Kind = "Skin", Fighter = 8, Name = "NYX: GREEN SIGNAL", Price = 1000, Sheets = { 96007657421089 }, Recolor = { -120, 1.1, 1 }, Desc = "Every light on the board says go." },
+	{ Id = "SkinRime", Kind = "Skin", Fighter = 9, Name = "RIME: BLOOD MOON", Price = 1000, Sheets = { 95388820603340 }, Recolor = { 150, 1.1, 0.9 }, Desc = "Ice that froze under a red sky." },
+	{ Id = "SkinLin", Kind = "Skin", Fighter = 10, Name = "LIN: PLUM BLOSSOM", Price = 1000, Sheets = { 112105636078334 }, UltSheet = 0, Recolor = { 170, 0.9, 1.05 }, Desc = "Charms tied for the spring festival." },
+	{ Id = "SkinTink", Kind = "Skin", Fighter = 11, Name = "TINK: COBALT COIL", Price = 1000, Sheets = { 115833843406134 }, Recolor = { 180, 1, 1 }, Desc = "Painted in the workshop's spare blue." },
+	{ Id = "SkinAurel", Kind = "Skin", Fighter = 12, Name = "AUREL: VERDIGRIS", Price = 1000, Sheets = { 117548310103494 }, Recolor = { 150, 1, 1, 30, 0.2 }, Desc = "Bronze armour gone green with age." },
+	{ Id = "SkinPip", Kind = "Skin", Fighter = 13, Name = "PIP: MIDNIGHT INK", Price = 1000, Sheets = { 88440087120885 }, Recolor = { 200, 1, 0.9 }, Desc = "Read by lantern after lights out." },
+	{ Id = "SkinGrimhold", Kind = "Skin", Fighter = 14, Name = "GRIMHOLD: FORGE-BORN", Price = 1000, Sheets = { 139703191627971 }, Recolor = { 0, 1, 1, 10, 0.45 }, Desc = "Still glowing from the foundry." },
+	{ Id = "SkinTesshin", Kind = "Skin", Fighter = 15, Name = "TESSHIN: INDIGO THREAD", Price = 1000, Sheets = { 116899999001113 }, Recolor = { 220, 0.9, 1 }, Desc = "The thread dyed the colour of deep water." },
+	{ Id = "SkinKage", Kind = "Skin", Fighter = 16, Name = "KAGE: CRIMSON SHADE", Price = 1000, Sheets = { 105748904670102 }, Recolor = { 140, 2.4, 1.15 }, Desc = "A shadow cast by a red lantern." },
+	{ Id = "SkinVesper", Kind = "Skin", Fighter = 17, Name = "VESPER: RED VELVET", Price = 1000, Sheets = { 94296577974578 }, Recolor = { 70, 1.8, 1.2 }, Desc = "Dressed for the high-stakes table." },
 
 	-- ATTACK TRAILS: the swing smear's colour
 	{ Id = "TrailEmber", Kind = "Trail", Name = "EMBER TRAIL", Price = 200, Color = rgb(255, 120, 40), Desc = "Every swing leaves a line of coals." },
@@ -1960,8 +1962,8 @@ DuelConfig.Art = {
 	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red; KAZE himself left the roster in C55).
 	V2 = {
 		-- slot 1 is KODI (C58), uploaded.
-		[1] = { Sheets = { 76844485777091, 0 } }, -- fighter_01_1.png + fighter_01_2.png (ultimate frames, 0 = not uploaded: stand-in poses)
-		[2] = { Sheets = { 105449250556869, 0 } }, -- fighter_02_1.png + fighter_02_2.png (ultimate frames, 0 = not uploaded: stand-in poses)
+		[1] = { Sheets = { 76844485777091, 71761141481388 } }, -- fighter_01_1.png + fighter_01_2.png (ultimate frames)
+		[2] = { Sheets = { 105449250556869, 119415549717442 } }, -- fighter_02_1.png + fighter_02_2.png (ultimate frames)
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
 		[4] = { Sheets = { 124042136783064 } }, -- fighter_04_1.png
 		[5] = { Sheets = { 100542242083890 } }, -- fighter_05_1.png
@@ -1970,7 +1972,7 @@ DuelConfig.Art = {
 		[8] = { Sheets = { 85091594022058 } }, -- fighter_08_1.png
 		-- slot 9 is RIME (C58), uploaded (HAYATE's upload is kept in Reserve).
 		[9] = { Sheets = { 138261259817625 } }, -- fighter_09_1.png
-		[10] = { Sheets = { 116575304696422, 0 } }, -- fighter_10_1.png + fighter_10_2.png (ultimate frames, 0 = not uploaded: stand-in poses)
+		[10] = { Sheets = { 116575304696422, 119046454614669 } }, -- fighter_10_1.png + fighter_10_2.png (ultimate frames)
 		[11] = { Sheets = { 116809687355873 } }, -- fighter_11_1.png
 		[12] = { Sheets = { 115538975421698 } }, -- fighter_12_1.png
 		[13] = { Sheets = { 108785176330268 } }, -- fighter_13_1.png
@@ -1982,7 +1984,7 @@ DuelConfig.Art = {
 	UseV2 = true,
 	-- effect images drawn for the ultimates (tools/ult_art.py), 0 = not uploaded: the effect is left out
 	Fx = {
-		AurelWings = 0, -- assets/duels/v2/fx/aurel_wings.png (3 frames of 128 x 128: folded, half open, spread)
+		AurelWings = 120091473499052, -- assets/duels/v2/fx/aurel_wings.png (3 frames of 128 x 128: folded, half open, spread)
 	},
 	-- the PIXEL CLASH logo (assets/duels/ui/logo_pixelclash.png from tools/pixel_logo.py): 0 = not uploaded
 	-- yet, the menus then draw the same logo in type. (This is the redrawn one with the brush stroke behind
@@ -5603,8 +5605,10 @@ function SpriteSet.For(n, skinId)
 		end
 		-- the EXTRA sheet (frames drawn only for the ultimate): used once uploaded; until then each of those
 		-- frames shows its Stand pose from sheet 1 (DuelSheet2 names one for every such frame)
+		-- (a skin brings its own recoloured copy, UltSheet; without it, the stand-ins in the skin's colours)
 		local anims = entry.Anims
-		local extraId = entry.Extra and tonumber(ids.Sheets[entry.Extra]) or 0
+		local skinItem = skin and DuelConfig.ShopById[skinId]
+		local extraId = entry.Extra and tonumber(skin and (skinItem and skinItem.UltSheet) or ids.Sheets[entry.Extra]) or 0
 		if entry.Extra and extraId > 0 then
 			sheets[entry.Extra] = "rbxassetid://" .. tostring(extraId)
 		elseif entry.Extra then
@@ -28179,7 +28183,7 @@ local function shopIds()
 end
 check(gui.Shop.Visible and shop.TopBar.Purse.Coins.Text == tostring(START) and shop.TopBar.Purse.CoinName.Text == "CLASH COINS", "SHOP opens with your CLASH COINS")
 check(not shop.Tab_BUNDLES.Visible and not shop.Tab_VIP.Visible and not shop.Tab_COINS.Visible, "no Robux product set up: no BUNDLES / VIP / COINS (nothing fake)")
-check(not shop.Tab_SKINS.Visible, "no skin art uploaded yet: no CHARACTER SKINS (nothing fake)")
+check(shop.Tab_SKINS.Visible, "the skin art is uploaded: CHARACTER SKINS are in the shop")
 check(shop.Tab_FEATURED.Visible and shop.Tab_WEAPON.Visible and shop.Tab_VICTORY.Visible and shop.Tab_EMOTES.Visible and shop.Tab_PROFILE.Visible and shop.Tab_LOCKER.Visible, "the cosmetic categories and the LOCKER")
 check(ShopScreen.Tab == "Featured" and #ShopScreen.Entries() > 0 and shop.Card1.Visible, "FEATURED opens first, with cards")
 for _, e in ipairs(ShopScreen.Entries()) do
@@ -29254,7 +29258,16 @@ do
 			end
 			check(any, shape .. ": the pixel effect draws something")
 		end
-		check(FxM.Wings(fighter) == nil, "AUREL's wings wait for their upload (id 0): none are drawn meanwhile")
+		if fighter then -- AUREL's wings: drawn behind the fighter once uploaded, for the cue's time; id 0 = none
+			local keep = DuelConfig.Art.Fx.AurelWings
+			DuelConfig.Art.Fx.AurelWings = 0
+			check(FxM.Wings(fighter) == nil, "AUREL's wings with no upload (id 0): none are drawn")
+			DuelConfig.Art.Fx.AurelWings = keep
+			local w = keep > 0 and FxM.Wings(fighter, 0.3)
+			check(keep == 0 or (w and w.Parent ~= nil and w:FindFirstChildWhichIsA("ImageLabel").Image:find(tostring(keep), 1, true) ~= nil), "AUREL's wings: the uploaded art, behind the fighter")
+			E.__STEP(0.5)
+			check(keep == 0 or (w and w.Parent == nil), "and gone when the cue ends")
+		end
 	end
 	local mf = UltMotifs.Build(E.__inst("Frame"), "Bell", E.Color3.new(1, 0, 0), E.Color3.new(0, 0, 1))
 	check(#mf:GetChildren() == #UltMotifs.Runs("Bell") + 1, "an emblem is one frame per run of pixels (plus its square constraint)")
@@ -29814,6 +29827,12 @@ do
 			-- the ultimate-only sheet: until it is uploaded those frames show stand-in poses from sheet 1
 			local set = SpriteSet.For(n)
 			check(set.V == 2 and (ids[f.Extra] > 0) == (set.Extra == true), DuelConfig.Roster[n].Name .. ": the ultimate's own frames wait for their sheet (stand-in poses meanwhile)")
+			for _, it in ipairs(env.require(RS.Duels.Cosmetics).Items) do
+				if it.Kind == "Skin" and it.Fighter == n and (tonumber(it.Sheets[1]) or 0) > 0 then
+					local ss = SpriteSet.For(n, it.Id)
+					check(ss.Sheets[1]:find(tostring(it.Sheets[1]), 1, true) ~= nil and ss.Extra == ((it.UltSheet or 0) > 0), it.Id .. ": the skin's colours in the ultimate too (its own ultimate sheet, else stand-ins from its own sheet)")
+				end
+			end
 		end
 		if waiting then
 			-- a re-packed sheet waiting for its upload: the fighter keeps the old art until the new id is in
@@ -31120,7 +31139,7 @@ do
 	for _, it in ipairs(C.Items) do
 		if it.Kind == "Skin" then
 			skins += 1
-			check(DuelConfig.Roster[it.Fighter] and not C.ForSale(it), it.Id .. ": a skin for a real fighter, not on sale before its art is uploaded")
+			check(DuelConfig.Roster[it.Fighter] and C.ForSale(it) == C.Uploaded(it), it.Id .. ": a skin for a real fighter, on sale exactly when its art is uploaded")
 		end
 	end
 	check(skins == #DuelConfig.Roster, "one skin for each of the " .. #DuelConfig.Roster .. " fighters")
@@ -31153,9 +31172,11 @@ do
 		end
 	end
 	local fname = DuelConfig.Roster[skin.Fighter].Name
+	local realSheets = skin.Sheets
+	skin.Sheets = { 0 }
 	send(u, "Buy", skin.Id)
 	check(not d.Owned[skin.Id], "a skin without art cannot be bought")
-	skin.Sheets = { 4242 }
+	skin.Sheets = realSheets
 	send(u, "Buy", skin.Id)
 	check(d.Owned[skin.Id] and d.Equipped.Skins[fname] == skin.Id and ProfileM.SkinOf(u, fname) == skin.Id, "art uploaded: the skin is sold and worn by " .. fname)
 	send(u, "Train", skin.Fighter)
