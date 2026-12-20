@@ -376,6 +376,8 @@ def build(src, out, lua, check_only):
         for a in order:
             for fr in f["anims"][a]:
                 key = fr.tobytes()  # a frame used twice (or borrowed) is packed once and shared
+                if a == "idleA":  # ...except in the idle: it keeps its own cells, so a held, breathing idle
+                    key = (a, len(cells))  # (tools/classic_v2.py IDLE_FROM) leaves the sheet's layout as it was
                 if key not in seen:
                     s, c = packed // PER_SHEET, packed % PER_SHEET
                     if s == len(sheets):

@@ -60,10 +60,11 @@ VICTORY = {
     "01_kodi": (4, 3, 2, 1, 0),
     "09_rime": (1, 2, 3, 0),
 }
-# fighters whose idle is made from one side-on ready stance (sheet row, column) instead of their idle row. Empty:
-# KAZE used to breathe by sinking his upper body a pixel over still legs, which split him at the waist; he now uses
-# his own six drawn idle frames like everyone else, so the whole body moves together.
-IDLE_FROM = {}
+# fighters whose idle is made from one ready stance (sheet row, column) instead of their idle row. KODI's and RIME's
+# sheets draw row 0 as a slow step (the legs change every frame), so in a fight they looked like they were walking
+# by themselves. They hold their ready stance and breathe instead. (KAZE once breathed by sliding his whole upper body
+# down over still legs, which split him at the waist; breathing now drops the least visible rows instead, see breathe.)
+IDLE_FROM = {"01_kodi": (0, 0), "09_rime": (0, 0)}
 BREATH = [0, 0, 1, 2, 1, 0]
 
 # despeckle: a pixel that none of its 4 neighbours shares (the soft source drawings leave single-pixel grain after
@@ -100,6 +101,32 @@ def despeckle(f, passes=SPECKLE_PASSES, lum=SPECKLE_LUM):
                 g[y, x, :3] = c
     return g
 
+def breathe(f, d):
+    """The breath of a held idle: the drawing sinks d px with the soles planted. The d rows dropped are the ones
+    most like the rows above and below them (in the chest and belly, between the shoulders and the knees), so no
+    seam shows; the head and shoulders move down together and the legs do not move."""
+    f = f.copy()
+    ys = np.where(f[..., 3].any(1))[0]
+    top, h = ys.min(), ys.max() - ys.min()
+    lo, hi = top + int(h * 0.3), top + int(h * 0.65)  # below the head and shoulders, above the knees
+    rows = f.astype(np.int32)
+    cost = {}
+    for r in range(lo, hi):
+        cost[r] = int(np.abs(rows[r - 1] - rows[r + 1]).sum() + np.abs(rows[r] - rows[r - 1]).sum())
+    drop = []
+    for r in sorted(cost, key=cost.get):
+        if all(abs(r - q) > 3 for q in drop):  # spread out: no two dropped rows side by side
+            drop.append(r)
+        if len(drop) == d:
+            break
+    keep = [r for r in range(f.shape[0]) if r not in drop]
+    body = f[keep[:ys.max() + 1 - len(drop)]]  # every row down to the soles, minus the dropped ones
+    out = np.zeros_like(f)
+    out[d:ys.max() + 1] = body[:ys.max() + 1 - d]
+    out[ys.max() + 1:] = f[ys.max() + 1:]
+    return out
+
+
 # timing (fps and impact) so each hit of the string reads differently: J1 fast, J2 normal, J3 heavy with a hold
 TIMING = {
     "J1": {"durations": [0.04, 0.05, 0.07, 0.07], "impact": 2},
@@ -132,12 +159,7 @@ def convert(folder):
         for i, c in enumerate(cols):
             f = clean[(r, c)]
             if breath and breath[i]:
-                f = f.copy()
-                ys = np.where(f[..., 3].any(1))[0]
-                waist = ys.min() + int((ys.max() - ys.min()) * 0.55)  # legs stay planted, the rest sinks
-                d = breath[i]
-                f[ys.min() + d:waist + 1] = f[ys.min():waist + 1 - d].copy()
-                f[ys.min():ys.min() + d] = 0
+                f = breathe(f, breath[i])
             ys = np.where(f[..., 3].any(1))[0]
             dy = FOOT - (ys.max() if snap else base)
             canvas = np.zeros((FH, FW, 4), np.uint8)
