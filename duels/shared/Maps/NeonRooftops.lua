@@ -3,7 +3,7 @@ return {
 	Id = "NeonRooftops",
 	Name = "NEON DOWNPOUR",
 	Tagline = "Rain on the signs, and nobody sleeps",
-	Order = 3,
+	Order = 2,
 	Home = { "VOLT", "NYX", "TINK" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture

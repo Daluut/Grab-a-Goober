@@ -3,8 +3,8 @@ return {
 	Id = "GreatForge",
 	Name = "HEARTFIRE FOUNDRY",
 	Tagline = "Where the lava never cools",
-	Order = 6,
-	Home = { "BRAKKA" }, -- arcade: these fighters' home stage
+	Order = 4,
+	Home = { "BRAKKA", "GRIMHOLD" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
 		Atlas = 97890803089959, -- assets/duels/maps/GreatForge.png

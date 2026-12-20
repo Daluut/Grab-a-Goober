@@ -2396,8 +2396,8 @@ do
 	local MapsS = env.require(RS.Duels.Maps)
 	local AVk = env.require(cfolder.ArenaView)
 	local list = MapsS.List()
-	check(#list == 12 and list[1].Id == "LanternShrine" and list[12].Id == "ShatteredRealm", "twelve fight stages, the Moonlit Shrine first, the Shattered Realm last (" .. #list .. ")")
-	check(#MapsS.List({ Training = true }) == 13 and MapsS.Get("PracticeHall").Training, "the practice hall is listed only for training")
+	check(#list == 8 and list[1].Id == "LanternShrine" and list[8].Id == "ShatteredRealm", "eight fight stages, the Moonlit Shrine first, the Shattered Realm last (" .. #list .. ")")
+	check(#MapsS.List({ Training = true }) == 9 and MapsS.Get("PracticeHall").Training, "the practice hall is listed only for training")
 	local ids, everyHome = {}, true
 	for _, m in ipairs(MapsS.List({ Training = true })) do
 		local ok = type(m.Name) == "string" and m.Art and #m.Art.Sky == 4 and #m.Palette.Sky >= 2 and #m.Palette.Floor == 3
@@ -2525,10 +2525,10 @@ do
 			AV.Build("NeonRooftops")
 		end
 		do -- with no atlas there is no foreground (the strip lives in the atlas)
-			local art = MapsS.Get("CrimsonBattlefield").Art
+			local art = MapsS.Get("PracticeHall").Art
 			local saved = art.Atlas
 			art.Atlas = 0
-			AV.Build("CrimsonBattlefield")
+			AV.Build("PracticeHall")
 			check(E.workspace:FindFirstChild("ArenaView"):FindFirstChild("Fore") == nil, "no atlas: no foreground layer")
 			art.Atlas = saved
 		end
@@ -2566,7 +2566,7 @@ do
 	MenuC.Picked(6, "cpuvs")
 	E.__STEP(1)
 	local ms = MenuC.Screens.MapSelect
-	check(MenuC.Current == "MapSelect" and ms.Intent == "cpuvs" and #ms.Entries == 13, "after the opponent: CHOOSE A STAGE (12 stages + RANDOM)")
+	check(MenuC.Current == "MapSelect" and ms.Intent == "cpuvs" and #ms.Entries == 9, "after the opponent: CHOOSE A STAGE (8 stages + RANDOM)")
 	check(ms.Entries[#ms.Entries].Id == "Random", "RANDOM is offered")
 	local mgui = p1.PlayerGui.DuelMenu.MapSelect.Stage.Box
 	check(mgui.Preview.ArtNote.Text:find("ART IN PROGRESS", 1, true) ~= nil or ms.Entries[ms.Cursor].Id == "LanternShrine", "a stage without art says so")
@@ -2583,7 +2583,7 @@ check(mgui.Grid:FindFirstChild("Thumb", true) ~= nil or mgui.Grid:FindFirstChild
 	E.__STEP(1)
 	MenuC.Picked(6, "trainvs")
 	E.__STEP(1)
-	check(MenuC.Current == "MapSelect" and ms.Entries[1].Id == "PracticeHall" and #ms.Entries == 14, "TRAINING offers the practice hall first")
+	check(MenuC.Current == "MapSelect" and ms.Entries[1].Id == "PracticeHall" and #ms.Entries == 10, "TRAINING offers the practice hall first")
 	ms:OnKey(E.Enum.KeyCode.Escape)
 	E.__STEP(1)
 	check(MenuC.Current == "Select" and MenuC.Screens.Select.Intent == "trainvs", "BACK returns to the opponent pick")
@@ -2961,16 +2961,16 @@ do
 		Net.OnServerEvent:Fire(p, "Leave")
 	end
 	E.__STEP(0.6)
-	send(p1, "Train", 1, 2, "Easy", "MountainPass")
+	send(p1, "Train", 1, 2, "Easy", "OldWood")
 	send(p1, "PartnerMode", "stand")
 	E.__STEP(1)
 	local MapsM = env.require(RS.Duels.Maps)
-	local realMusic = MapsM.Get("MountainPass").Music
-	MapsM.Get("MountainPass").Music = 0
+	local realMusic = MapsM.Get("OldWood").Music
+	MapsM.Get("OldWood").Music = 0
 	check(DuelMusicC.Want("Game") == "Battle", "a stage without its own track plays BATTLE")
-	MapsM.Get("MountainPass").Music = 12345
-	check(DuelMusicC.Want("Game") == "Map:MountainPass", "a stage with its own track plays it")
-	MapsM.Get("MountainPass").Music = realMusic
+	MapsM.Get("OldWood").Music = 12345
+	check(DuelMusicC.Want("Game") == "Map:OldWood", "a stage with its own track plays it")
+	MapsM.Get("OldWood").Music = realMusic
 	local me, dummy = p1.Character, MM.Cpu(MM.Of(p1))
 	dummy:SetAttribute("Action", "attack")
 	dummy:SetAttribute("Move", "Ult")
@@ -2985,14 +2985,14 @@ do
 	DuelMusicC.Step("Game", 0.1)
 	check(not DuelMusicC.Danger, "healthy again: no heartbeat")
 	-- stage ambience: the stage's loop under the music in the arena, none on the menus
-	local realAmb = MapsM.Get("MountainPass").Ambience
-	MapsM.Get("MountainPass").Ambience = 4242
+	local realAmb = MapsM.Get("OldWood").Ambience
+	MapsM.Get("OldWood").Ambience = 4242
 	DuelMusicC.Step("Game", 0.1)
-	local ambS = E.game:GetService("SoundService"):FindFirstChild("Ambience_MountainPass")
-	check(DuelMusicC.Ambience == "Amb:MountainPass" and ambS ~= nil and (ambS.SoundId == "rbxassetid://4242" or ambS.SoundId == "rbxassetid://" .. tostring(realAmb)), "in the arena: the stage's ambience loop plays")
+	local ambS = E.game:GetService("SoundService"):FindFirstChild("Ambience_OldWood")
+	check(DuelMusicC.Ambience == "Amb:OldWood" and ambS ~= nil and (ambS.SoundId == "rbxassetid://4242" or ambS.SoundId == "rbxassetid://" .. tostring(realAmb)), "in the arena: the stage's ambience loop plays")
 	DuelMusicC.Step("Menu", 0.1)
 	check(DuelMusicC.Ambience == nil, "on the menus: no stage ambience")
-	MapsM.Get("MountainPass").Ambience = realAmb
+	MapsM.Get("OldWood").Ambience = realAmb
 	-- defence moments play their sound
 	dummy:SetAttribute("ParryAt", DuelConfig.Now())
 	E.__STEP(0.1)
@@ -3320,7 +3320,7 @@ do
 			end
 			return n
 		end
-		AVl.Build("CrimsonBattlefield")
+		AVl.Build("SunkenTemple")
 		local full = frames()
 		click(box.Access.Btn_LiteFx)
 		check(KitC.LiteFx and box.Access.Btn_LiteFx.Label.Text == "LITE" and AVl.Lite, "EFFECTS: LITE")

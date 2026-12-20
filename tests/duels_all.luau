@@ -3658,8 +3658,8 @@ return {
 	Id = "BloodmoonThrone",
 	Name = "BLOODMOON THRONE",
 	Tagline = "The throne is empty. Take it.",
-	Order = 10,
-	Home = {}, -- arcade: these fighters' home stage
+	Order = 6,
+	Home = { "VESPER" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
 		Atlas = 130806295904691, -- assets/duels/maps/BloodmoonThrone.png
@@ -3679,7 +3679,7 @@ return {
 		Underfloor = { 20, 16, 20 },
 	},
 	Preview = { Thumb = 117528615662352 }, -- assets/duels/maps/BloodmoonThrone_thumb.png
-	Music = 133545357700305, -- the Crimson Battlefield track for now (an uploaded track of this game)
+	Music = 133545357700305, -- an uploaded track of this game (the retired Crimson Battlefield's theme)
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 13, Platforms = { { X = -7, Y = 4.5, W = 6 }, { X = 7, Y = 4.5, W = 6 }, { X = 0, Y = 9, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
@@ -3699,68 +3699,13 @@ return {
 	Hazards = {},
 }
 ]=],
-["CrimsonBattlefield"] = [=[-- CRIMSON BATTLEFIELD (atlas: assets/duels/maps/CrimsonBattlefield.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
-return {
-	Id = "CrimsonBattlefield",
-	Name = "CRIMSON BATTLEFIELD",
-	Tagline = "The war ended here. The duel did not.",
-	Order = 9,
-	Home = {}, -- arcade: these fighters' home stage
-	Rulesets = { Duel = true, Knockout = true },
-	Art = {
-		Atlas = 71469578112151, -- assets/duels/maps/CrimsonBattlefield.png
-		Sky = { 0, 0, 576, 256 },
-		Mid = { 0, 256, 576, 192 },
-		Floor = { 0, 448, 576, 64 },
-		Cloud = { 576, 0, 448, 40 },
-		Fog = { 576, 40, 448, 24 },
-		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
-		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
-		FeetRow = 9, -- the floor image row feet stand on
-		SkyTop = 195, -- sky image rows above the floor image's top edge
-	},
-	Palette = {
-		Sky = { { 20, 3, 6 }, { 58, 8, 14 }, { 116, 22, 18 }, { 184, 50, 24 }, { 232, 116, 46 }, { 30, 6, 8 } },
-		Mid = { 46, 26, 30 },
-		Floor = { { 74, 42, 38 }, { 232, 116, 46 }, { 50, 26, 22 } },
-		Accent = { 255, 120, 60 },
-		Backdrop = { 20, 3, 6 },
-		Underfloor = { 14, 6, 6 },
-	},
-	Preview = { Thumb = 89202770977651 }, -- assets/duels/maps/CrimsonBattlefield_thumb.png
-	Music = 133545357700305, -- assets/duels/audio/music/stage_CrimsonBattlefield.ogg
-	Ambience = 104682167436312, -- amb_CrimsonBattlefield.ogg
-	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
-	Knockout = { HalfWidth = 13, Platforms = { { X = -6, Y = 4.5, W = 6 }, { X = 6, Y = 4.5, W = 6 }, { X = 0, Y = 9, W = 5 } } }, -- platforms { X, Y, W } (Duels.Knockout)
-	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
-		{ Kind = "Disc", Layer = "Sky", X = 372, Y = 176, R = 46, Color = { 255, 196, 110 }, Halo = { 216, 90, 38 } },
-		{ Kind = "Band", Layer = "Sky", Y = 150, H = 2, Color = { 90, 20, 16 } },
-		{ Kind = "Band", Layer = "Sky", Y = 186, H = 2, Color = { 90, 20, 16 } },
-		{ Kind = "Blocks", Layer = "Sky", Min = 30, Max = 80, MinW = 14, MaxW = 26, Gap = { 20, 90 }, Color = { 42, 8, 12 }, Seed = 9, Z = 1 },
-		{ Kind = "Ridge", Layer = "Sky", Base = 222, Height = 8, Freq = 0.05, Seed = 4, Color = { 30, 6, 8 }, Z = 2 },
-		{ Kind = "Blocks", Layer = "Mid", Min = 60, Max = 140, MinW = 20, MaxW = 44, Gap = { 60, 140 }, Color = { 46, 26, 30 }, Seed = 3 },
-	},
-	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
-		{ Kind = "Banners", At = { { 32, 37 } }, H = 28, W = 8, Color = { 168, 38, 44 }, Trim = { 40, 20, 24 } },
-		{ Kind = "Glow", Size = 12, Strength = 1, At = { { 214, 177 } }, Color = { 255, 110, 40 } },
-		{ Kind = "Glint", At = { { 335, 60 } }, Color = { 255, 236, 200 } },
-		{ Kind = "Glow", Size = 9, Strength = 0.9, At = { { 560, 181 } }, Color = { 255, 110, 40 } },
-		{ Kind = "Smoke", From = { { 214, 159 }, { 560, 167 } }, Count = 14, Color = { 60, 30, 34 } },
-		{ Kind = "Embers", Count = 18 },
-		{ Kind = "Snow", Count = 26, Color = { 120, 100, 100 } },
-		{ Kind = "Mist", Count = 3, Color = { 120, 30, 30 }, Y = 26, Speed = 7 },
-		{ Kind = "Flash", Every = 9, Color = { 255, 120, 80 } },
-	},
-	Hazards = {},
-}
-]=],
 ["GreatForge"] = [=[-- HEARTFIRE FOUNDRY (was THE GREAT FORGE): painted stage, the user's painting (tools/painted_maps.py); Scenery is the stand-in while Atlas is 0
 return {
 	Id = "GreatForge",
 	Name = "HEARTFIRE FOUNDRY",
 	Tagline = "Where the lava never cools",
-	Order = 6,
-	Home = { "BRAKKA" }, -- arcade: these fighters' home stage
+	Order = 4,
+	Home = { "BRAKKA", "GRIMHOLD" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
 		Atlas = 97890803089959, -- assets/duels/maps/GreatForge.png
@@ -3891,62 +3836,12 @@ return {
 	Hazards = {},
 }
 ]=],
-["MountainPass"] = [=[-- MOUNTAIN PASS (atlas: assets/duels/maps/MountainPass.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
-return {
-	Id = "MountainPass",
-	Name = "MOUNTAIN PASS",
-	Tagline = "Cold dawn over the rope bridge",
-	Order = 2,
-	Home = { "RIME", "KAGE" }, -- arcade: these fighters' home stage
-	Rulesets = { Duel = true, Knockout = true },
-	Art = {
-		Atlas = 80820872054415,
-		Sky = { 0, 0, 576, 256 },
-		Mid = { 0, 256, 576, 192 },
-		Floor = { 0, 448, 576, 64 },
-		Cloud = { 576, 0, 448, 40 },
-		Fog = { 576, 40, 448, 24 },
-		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
-		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
-		FeetRow = 9, -- the floor image row feet stand on
-		SkyTop = 195, -- sky image rows above the floor image's top edge
-	},
-	Palette = {
-		Sky = { { 40, 52, 92 }, { 78, 96, 148 }, { 150, 160, 196 }, { 226, 196, 186 }, { 244, 222, 200 }, { 60, 66, 96 } },
-		Mid = { 52, 60, 90 },
-		Floor = { { 120, 96, 72 }, { 176, 150, 112 }, { 64, 52, 44 } },
-		Accent = { 220, 70, 60 },
-		Backdrop = { 40, 52, 92 },
-		Underfloor = { 30, 32, 48 },
-	},
-	Preview = { Thumb = 71975687896063 },
-	Music = 78527075277000,
-	Ambience = 95175069991354, -- amb_MountainPass.ogg
-	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
-	Knockout = { HalfWidth = 15, Platforms = { { X = -6, Y = 5, W = 8 }, { X = 9, Y = 7.5, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
-	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
-		{ Kind = "Disc", Layer = "Sky", X = 390, Y = 150, R = 20, Color = { 255, 238, 214 }, Halo = { 250, 200, 170 } },
-		{ Kind = "Clouds", Layer = "Sky", Base = 118, Count = 5, R = 14, Color = { 246, 226, 214 }, T = 0.4 },
-		{ Kind = "Ridge", Layer = "Sky", Height = 112, Freq = 0.018, Seed = 2, Color = { 104, 112, 156 }, Cap = { 232, 230, 242 } },
-		{ Kind = "Ridge", Layer = "Sky", Height = 70, Freq = 0.03, Seed = 7, Color = { 76, 84, 124 }, Cap = { 196, 200, 222 }, Z = 2 },
-		{ Kind = "Ridge", Layer = "Mid", Height = 46, Freq = 0.025, Seed = 4, Color = { 52, 60, 90 } },
-		{ Kind = "Trees", Layer = "Mid", Base = 188, Every = 34, H = 56, Color = { 34, 42, 64 }, Seed = 3 },
-	},
-	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
-		{ Kind = "Banners", At = { { 198, 99 }, { 374, 99 } }, H = 34, W = 7, Color = { 216, 74, 58 }, Trim = { 246, 226, 200 } },
-		{ Kind = "Glow", Size = 6, Strength = 0.8, At = { { 514, 30 } } },
-		{ Kind = "Snow", Count = 50 },
-		{ Kind = "Mist", Count = 2, Color = { 220, 228, 246 }, Y = 22, Speed = 5 },
-	},
-	Hazards = {},
-}
-]=],
 ["NeonRooftops"] = [=[-- NEON DOWNPOUR (was NEON ROOFTOPS): painted stage, the user's painting (tools/painted_maps.py); Scenery is the stand-in while Atlas is 0
 return {
 	Id = "NeonRooftops",
 	Name = "NEON DOWNPOUR",
 	Tagline = "Rain on the signs, and nobody sleeps",
-	Order = 3,
+	Order = 2,
 	Home = { "VOLT", "NYX", "TINK" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
@@ -4022,8 +3917,8 @@ return {
 	Id = "OldWood",
 	Name = "THE VERDANT RUINS",
 	Tagline = "The forest took the temple back",
-	Order = 4,
-	Home = { "ODO", "LIN" }, -- arcade: these fighters' home stage
+	Order = 3,
+	Home = { "ODO", "LIN", "GANTO" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
 		Atlas = 131528220955077, -- assets/duels/maps/OldWood.png
@@ -4138,8 +4033,8 @@ return {
 	Id = "ShatteredRealm",
 	Name = "THE SHATTERED REALM",
 	Tagline = "Where the sky broke apart",
-	Order = 12,
-	Home = {}, -- arcade: these fighters' home stage
+	Order = 8,
+	Home = { "RIME", "KAGE" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
 		Atlas = 94226346846195, -- assets/duels/maps/ShatteredRealm.png
@@ -4159,7 +4054,7 @@ return {
 		Underfloor = { 18, 12, 30 },
 	},
 	Preview = { Thumb = 134140042802223 }, -- assets/duels/maps/ShatteredRealm_thumb.png
-	Music = 133545357700305, -- the Crimson Battlefield track for now (an uploaded track of this game)
+	Music = 133545357700305, -- an uploaded track of this game (the retired Crimson Battlefield's theme)
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 13, Platforms = { { X = -8, Y = 4.5, W = 5 }, { X = 8, Y = 4.5, W = 5 }, { X = 0, Y = 9.5, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
@@ -4184,8 +4079,8 @@ return {
 	Id = "SunkenTemple",
 	Name = "THE SUNKEN TEMPLE",
 	Tagline = "Something old still circles below",
-	Order = 11,
-	Home = {}, -- arcade: these fighters' home stage
+	Order = 7,
+	Home = { "MARLO" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
 		Atlas = 132592216942746, -- assets/duels/maps/SunkenTemple.png
@@ -4205,7 +4100,7 @@ return {
 		Underfloor = { 10, 24, 36 },
 	},
 	Preview = { Thumb = 123265536918481 }, -- assets/duels/maps/SunkenTemple_thumb.png
-	Music = 135875507885396, -- the Undershrine track for now (an uploaded track of this game)
+	Music = 135875507885396, -- an uploaded track of this game (the retired Undershrine's theme)
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 12, Platforms = { { X = -7, Y = 4, W = 5 }, { X = 7, Y = 4, W = 5 }, { X = 0, Y = 8.5, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
@@ -4229,7 +4124,7 @@ return {
 	Id = "SunwingKeep",
 	Name = "SUNWING SANCTUM",
 	Tagline = "Palaces adrift above the clouds",
-	Order = 8,
+	Order = 5,
 	Home = { "AUREL", "SEIRYU", "PIP" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
@@ -4289,105 +4184,6 @@ return {
 			{ Kind = "Petals", Tree = { 288, 10, 280 }, Count = 10, Colours = { { 255, 255, 255 }, { 246, 220, 140 } } },
 		},
 		Thumb = 72834918869320,
-	},
-	Hazards = {},
-}
-]=],
-["TempleGate"] = [=[-- BROKEN TEMPLE GATE (atlas: assets/duels/maps/TempleGate.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
-return {
-	Id = "TempleGate",
-	Name = "BROKEN TEMPLE GATE",
-	Tagline = "The bells still ring at sunset",
-	Order = 5,
-	Home = { "GANTO", "GRIMHOLD" }, -- arcade: these fighters' home stage
-	Rulesets = { Duel = true, Knockout = true },
-	Art = {
-		Atlas = 115412114216085,
-		Sky = { 0, 0, 576, 256 },
-		Mid = { 0, 256, 576, 192 },
-		Floor = { 0, 448, 576, 64 },
-		Cloud = { 576, 0, 448, 40 },
-		Fog = { 576, 40, 448, 24 },
-		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
-		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
-		FeetRow = 9, -- the floor image row feet stand on
-		SkyTop = 195, -- sky image rows above the floor image's top edge
-	},
-	Palette = {
-		Sky = { { 60, 30, 50 }, { 140, 60, 60 }, { 214, 110, 60 }, { 246, 170, 80 }, { 250, 210, 120 }, { 70, 40, 40 } },
-		Mid = { 90, 44, 44 },
-		Floor = { { 150, 110, 80 }, { 230, 190, 120 }, { 80, 56, 44 } },
-		Accent = { 246, 196, 72 },
-		Backdrop = { 60, 30, 50 },
-		Underfloor = { 40, 24, 24 },
-	},
-	Preview = { Thumb = 84481008528493 },
-	Music = 78792701159558,
-	Ambience = 107625291864855, -- amb_TempleGate.ogg
-	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
-	Knockout = { HalfWidth = 13, Platforms = { { X = 0, Y = 5, W = 10 } } }, -- platforms { X, Y, W } (Duels.Knockout)
-	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
-		{ Kind = "Disc", Layer = "Sky", X = 288, Y = 150, R = 36, Color = { 255, 226, 140 }, Halo = { 250, 170, 90 } },
-		{ Kind = "Ridge", Layer = "Sky", Height = 62, Freq = 0.02, Seed = 5, Color = { 122, 58, 66 } },
-		{ Kind = "Ridge", Layer = "Sky", Height = 36, Freq = 0.035, Seed = 9, Color = { 92, 42, 52 }, Z = 2 },
-		{ Kind = "Trees", Layer = "Mid", Every = 90, H = 60, Shape = "Round", Color = { 62, 30, 34 }, Seed = 3 },
-		{ Kind = "Pagoda", Layer = "Mid", X = 96, W = 84, Tiers = 4, Color = { 72, 34, 36 }, Roof = { 48, 22, 26 }, Window = { 246, 196, 72 } },
-		{ Kind = "Gate", Layer = "Mid", X = 430, W = 110, H = 118, Color = { 112, 40, 36 }, Roof = { 60, 26, 26 } },
-	},
-	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
-		{ Kind = "Glint", At = { { 478, 96 } }, Color = { 255, 236, 170 } },
-		{ Kind = "Petals", Tree = { 56, 52, 34 }, Count = 12, Colours = { { 232, 90, 42 }, { 252, 160, 74 }, { 168, 42, 30 } } },
-		{ Kind = "Glow", Size = 8, Strength = 1, At = { { 140, 158 } } },
-		{ Kind = "Embers", Count = 10 },
-		{ Kind = "Mist", Count = 2, Color = { 240, 210, 190 }, Y = 18, Speed = 5 },
-	},
-	Hazards = {},
-}
-]=],
-["Undershrine"] = [=[-- THE UNDERSHRINE (atlas: assets/duels/maps/Undershrine.png from tools/map_art.py; Scenery below is the stand-in if Atlas is 0)
-return {
-	Id = "Undershrine",
-	Name = "THE UNDERSHRINE",
-	Tagline = "Every lantern hides a wager",
-	Order = 7,
-	Home = { "VESPER", "MARLO" }, -- arcade: these fighters' home stage
-	Rulesets = { Duel = true, Knockout = true },
-	Art = {
-		Atlas = 130551239968170,
-		Sky = { 0, 0, 576, 256 },
-		Mid = { 0, 256, 576, 192 },
-		Floor = { 0, 448, 576, 64 },
-		Cloud = { 576, 0, 448, 40 },
-		Fog = { 576, 40, 448, 24 },
-		Fore = { 576, 64, 448, 64 }, -- the foreground strip in front of the fighters (tools/fore_art.py)
-		ForeTop = 16, -- floor image rows from its top edge to the strip's top (feet stand on FeetRow)
-		FeetRow = 9, -- the floor image row feet stand on
-		SkyTop = 195, -- sky image rows above the floor image's top edge
-	},
-	Palette = {
-		Sky = { { 16, 10, 18 }, { 36, 20, 34 }, { 60, 30, 48 }, { 96, 44, 56 }, { 140, 70, 56 }, { 24, 14, 22 } },
-		Mid = { 40, 24, 36 },
-		Floor = { { 80, 46, 40 }, { 200, 150, 80 }, { 40, 24, 24 } },
-		Accent = { 240, 180, 80 },
-		Backdrop = { 16, 10, 18 },
-		Underfloor = { 18, 10, 14 },
-	},
-	Preview = { Thumb = 137355867406578 },
-	Music = 135875507885396,
-	Ambience = 98780672376514, -- amb_Undershrine.ogg
-	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
-	Knockout = { HalfWidth = 12, Platforms = { { X = -7, Y = 4, W = 5 }, { X = 7, Y = 4, W = 5 }, { X = -3, Y = 8.5, W = 4 }, { X = 3, Y = 8.5, W = 4 } } }, -- platforms { X, Y, W } (Duels.Knockout)
-	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
-		{ Kind = "Ridge", Layer = "Sky", Height = 50, Freq = 0.04, Seed = 6, Color = { 46, 26, 40 } },
-		{ Kind = "Ridge", Layer = "Sky", Down = true, Height = 70, Freq = 0.07, Seed = 2, Color = { 20, 12, 20 }, Z = 2 },
-		{ Kind = "Panels", Layer = "Mid", Every = 144, W = 14, Color = { 48, 28, 38 } },
-		{ Kind = "Lanterns", Layer = "Mid", At = { { 100, 60 }, { 200, 50 }, { 288, 44 }, { 376, 50 }, { 476, 60 } }, Color = { 170, 70, 50 }, Rope = { 60, 34, 30 } },
-	},
-	Effects = { -- written by tools/map_art.py (positions are MID or SKY art pixels)
-		{ Kind = "Glint", At = { { 472, 86 } }, Color = { 255, 250, 220 } },
-		{ Kind = "Glow", Size = 6, Strength = 0.9, At = { { 181, 93 }, { 233, 103 }, { 287, 106 }, { 338, 102 }, { 390, 91 }, { 193, 128 }, { 255, 132 }, { 316, 132 }, { 378, 127 } } },
-		{ Kind = "Fireflies", Count = 12 },
-		{ Kind = "Mist", Count = 3, Color = { 140, 110, 190 }, Y = 16, Speed = 4 },
 	},
 	Hazards = {},
 }
@@ -26899,8 +26695,8 @@ do
 	local MapsS = env.require(RS.Duels.Maps)
 	local AVk = env.require(cfolder.ArenaView)
 	local list = MapsS.List()
-	check(#list == 12 and list[1].Id == "LanternShrine" and list[12].Id == "ShatteredRealm", "twelve fight stages, the Moonlit Shrine first, the Shattered Realm last (" .. #list .. ")")
-	check(#MapsS.List({ Training = true }) == 13 and MapsS.Get("PracticeHall").Training, "the practice hall is listed only for training")
+	check(#list == 8 and list[1].Id == "LanternShrine" and list[8].Id == "ShatteredRealm", "eight fight stages, the Moonlit Shrine first, the Shattered Realm last (" .. #list .. ")")
+	check(#MapsS.List({ Training = true }) == 9 and MapsS.Get("PracticeHall").Training, "the practice hall is listed only for training")
 	local ids, everyHome = {}, true
 	for _, m in ipairs(MapsS.List({ Training = true })) do
 		local ok = type(m.Name) == "string" and m.Art and #m.Art.Sky == 4 and #m.Palette.Sky >= 2 and #m.Palette.Floor == 3
@@ -27028,10 +26824,10 @@ do
 			AV.Build("NeonRooftops")
 		end
 		do -- with no atlas there is no foreground (the strip lives in the atlas)
-			local art = MapsS.Get("CrimsonBattlefield").Art
+			local art = MapsS.Get("PracticeHall").Art
 			local saved = art.Atlas
 			art.Atlas = 0
-			AV.Build("CrimsonBattlefield")
+			AV.Build("PracticeHall")
 			check(E.workspace:FindFirstChild("ArenaView"):FindFirstChild("Fore") == nil, "no atlas: no foreground layer")
 			art.Atlas = saved
 		end
@@ -27069,7 +26865,7 @@ do
 	MenuC.Picked(6, "cpuvs")
 	E.__STEP(1)
 	local ms = MenuC.Screens.MapSelect
-	check(MenuC.Current == "MapSelect" and ms.Intent == "cpuvs" and #ms.Entries == 13, "after the opponent: CHOOSE A STAGE (12 stages + RANDOM)")
+	check(MenuC.Current == "MapSelect" and ms.Intent == "cpuvs" and #ms.Entries == 9, "after the opponent: CHOOSE A STAGE (8 stages + RANDOM)")
 	check(ms.Entries[#ms.Entries].Id == "Random", "RANDOM is offered")
 	local mgui = p1.PlayerGui.DuelMenu.MapSelect.Stage.Box
 	check(mgui.Preview.ArtNote.Text:find("ART IN PROGRESS", 1, true) ~= nil or ms.Entries[ms.Cursor].Id == "LanternShrine", "a stage without art says so")
@@ -27086,7 +26882,7 @@ check(mgui.Grid:FindFirstChild("Thumb", true) ~= nil or mgui.Grid:FindFirstChild
 	E.__STEP(1)
 	MenuC.Picked(6, "trainvs")
 	E.__STEP(1)
-	check(MenuC.Current == "MapSelect" and ms.Entries[1].Id == "PracticeHall" and #ms.Entries == 14, "TRAINING offers the practice hall first")
+	check(MenuC.Current == "MapSelect" and ms.Entries[1].Id == "PracticeHall" and #ms.Entries == 10, "TRAINING offers the practice hall first")
 	ms:OnKey(E.Enum.KeyCode.Escape)
 	E.__STEP(1)
 	check(MenuC.Current == "Select" and MenuC.Screens.Select.Intent == "trainvs", "BACK returns to the opponent pick")
@@ -27464,16 +27260,16 @@ do
 		Net.OnServerEvent:Fire(p, "Leave")
 	end
 	E.__STEP(0.6)
-	send(p1, "Train", 1, 2, "Easy", "MountainPass")
+	send(p1, "Train", 1, 2, "Easy", "OldWood")
 	send(p1, "PartnerMode", "stand")
 	E.__STEP(1)
 	local MapsM = env.require(RS.Duels.Maps)
-	local realMusic = MapsM.Get("MountainPass").Music
-	MapsM.Get("MountainPass").Music = 0
+	local realMusic = MapsM.Get("OldWood").Music
+	MapsM.Get("OldWood").Music = 0
 	check(DuelMusicC.Want("Game") == "Battle", "a stage without its own track plays BATTLE")
-	MapsM.Get("MountainPass").Music = 12345
-	check(DuelMusicC.Want("Game") == "Map:MountainPass", "a stage with its own track plays it")
-	MapsM.Get("MountainPass").Music = realMusic
+	MapsM.Get("OldWood").Music = 12345
+	check(DuelMusicC.Want("Game") == "Map:OldWood", "a stage with its own track plays it")
+	MapsM.Get("OldWood").Music = realMusic
 	local me, dummy = p1.Character, MM.Cpu(MM.Of(p1))
 	dummy:SetAttribute("Action", "attack")
 	dummy:SetAttribute("Move", "Ult")
@@ -27488,14 +27284,14 @@ do
 	DuelMusicC.Step("Game", 0.1)
 	check(not DuelMusicC.Danger, "healthy again: no heartbeat")
 	-- stage ambience: the stage's loop under the music in the arena, none on the menus
-	local realAmb = MapsM.Get("MountainPass").Ambience
-	MapsM.Get("MountainPass").Ambience = 4242
+	local realAmb = MapsM.Get("OldWood").Ambience
+	MapsM.Get("OldWood").Ambience = 4242
 	DuelMusicC.Step("Game", 0.1)
-	local ambS = E.game:GetService("SoundService"):FindFirstChild("Ambience_MountainPass")
-	check(DuelMusicC.Ambience == "Amb:MountainPass" and ambS ~= nil and (ambS.SoundId == "rbxassetid://4242" or ambS.SoundId == "rbxassetid://" .. tostring(realAmb)), "in the arena: the stage's ambience loop plays")
+	local ambS = E.game:GetService("SoundService"):FindFirstChild("Ambience_OldWood")
+	check(DuelMusicC.Ambience == "Amb:OldWood" and ambS ~= nil and (ambS.SoundId == "rbxassetid://4242" or ambS.SoundId == "rbxassetid://" .. tostring(realAmb)), "in the arena: the stage's ambience loop plays")
 	DuelMusicC.Step("Menu", 0.1)
 	check(DuelMusicC.Ambience == nil, "on the menus: no stage ambience")
-	MapsM.Get("MountainPass").Ambience = realAmb
+	MapsM.Get("OldWood").Ambience = realAmb
 	-- defence moments play their sound
 	dummy:SetAttribute("ParryAt", DuelConfig.Now())
 	E.__STEP(0.1)
@@ -27823,7 +27619,7 @@ do
 			end
 			return n
 		end
-		AVl.Build("CrimsonBattlefield")
+		AVl.Build("SunkenTemple")
 		local full = frames()
 		click(box.Access.Btn_LiteFx)
 		check(KitC.LiteFx and box.Access.Btn_LiteFx.Label.Text == "LITE" and AVl.Lite, "EFFECTS: LITE")

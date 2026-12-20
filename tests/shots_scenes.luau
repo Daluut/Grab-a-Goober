@@ -151,7 +151,7 @@ scene("knockout", function()
 	shot("30_knockout")
 end)
 -- every fight stage (Scenery stand-ins until the atlases are uploaded), with both fighters on it
-for i, id in ipairs({ "LanternShrine", "MountainPass", "NeonRooftops", "OldWood", "TempleGate", "GreatForge", "Undershrine", "SunwingKeep", "CrimsonBattlefield", "BloodmoonThrone", "SunkenTemple", "ShatteredRealm" }) do
+for i, id in ipairs({ "LanternShrine", "NeonRooftops", "OldWood", "GreatForge", "SunwingKeep", "BloodmoonThrone", "SunkenTemple", "ShatteredRealm" }) do
 	scene("map_" .. id, function()
 		for _, p in ipairs(Players:GetPlayers()) do
 			Net.OnServerEvent:Fire(p, "Leave")
@@ -185,7 +185,7 @@ scene("stagecard", function()
 		Net.OnServerEvent:Fire(p, "Leave")
 	end
 	E.__STEP(DuelConfig.PickCooldown + 1)
-	send(p1, "VsCpu", 3, "Easy", 7, "TempleGate")
+	send(p1, "VsCpu", 3, "Easy", 7, "SunkenTemple")
 	E.__STEP(DuelConfig.Rounds.VersusTime + 0.45)
 	shot("49_stage_card")
 end)
@@ -212,7 +212,7 @@ scene("phone", function()
 	end
 	go("Main")
 	E.__STEP(DuelConfig.PickCooldown + 0.2)
-	send(p1, "VsCpu", 1, "Normal", 5, "MountainPass")
+	send(p1, "VsCpu", 1, "Normal", 5, "SunwingKeep")
 	E.__STEP(6)
 	local touch = p1.PlayerGui.DuelHud:FindFirstChild("Touch", true)
 	if touch then

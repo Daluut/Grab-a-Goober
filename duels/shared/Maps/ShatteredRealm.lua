@@ -3,8 +3,8 @@ return {
 	Id = "ShatteredRealm",
 	Name = "THE SHATTERED REALM",
 	Tagline = "Where the sky broke apart",
-	Order = 12,
-	Home = {}, -- arcade: these fighters' home stage
+	Order = 8,
+	Home = { "RIME", "KAGE" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
 		Atlas = 94226346846195, -- assets/duels/maps/ShatteredRealm.png
@@ -24,7 +24,7 @@ return {
 		Underfloor = { 18, 12, 30 },
 	},
 	Preview = { Thumb = 134140042802223 }, -- assets/duels/maps/ShatteredRealm_thumb.png
-	Music = 133545357700305, -- the Crimson Battlefield track for now (an uploaded track of this game)
+	Music = 133545357700305, -- an uploaded track of this game (the retired Crimson Battlefield's theme)
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 13, Platforms = { { X = -8, Y = 4.5, W = 5 }, { X = 8, Y = 4.5, W = 5 }, { X = 0, Y = 9.5, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)

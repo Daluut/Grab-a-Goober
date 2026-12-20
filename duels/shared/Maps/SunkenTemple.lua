@@ -3,8 +3,8 @@ return {
 	Id = "SunkenTemple",
 	Name = "THE SUNKEN TEMPLE",
 	Tagline = "Something old still circles below",
-	Order = 11,
-	Home = {}, -- arcade: these fighters' home stage
+	Order = 7,
+	Home = { "MARLO" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
 		Atlas = 132592216942746, -- assets/duels/maps/SunkenTemple.png
@@ -24,7 +24,7 @@ return {
 		Underfloor = { 10, 24, 36 },
 	},
 	Preview = { Thumb = 123265536918481 }, -- assets/duels/maps/SunkenTemple_thumb.png
-	Music = 135875507885396, -- the Undershrine track for now (an uploaded track of this game)
+	Music = 135875507885396, -- an uploaded track of this game (the retired Undershrine's theme)
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 12, Platforms = { { X = -7, Y = 4, W = 5 }, { X = 7, Y = 4, W = 5 }, { X = 0, Y = 8.5, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)

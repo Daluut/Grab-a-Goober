@@ -3,8 +3,8 @@ return {
 	Id = "BloodmoonThrone",
 	Name = "BLOODMOON THRONE",
 	Tagline = "The throne is empty. Take it.",
-	Order = 10,
-	Home = {}, -- arcade: these fighters' home stage
+	Order = 6,
+	Home = { "VESPER" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
 		Atlas = 130806295904691, -- assets/duels/maps/BloodmoonThrone.png
@@ -24,7 +24,7 @@ return {
 		Underfloor = { 20, 16, 20 },
 	},
 	Preview = { Thumb = 117528615662352 }, -- assets/duels/maps/BloodmoonThrone_thumb.png
-	Music = 133545357700305, -- the Crimson Battlefield track for now (an uploaded track of this game)
+	Music = 133545357700305, -- an uploaded track of this game (the retired Crimson Battlefield's theme)
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 13, Platforms = { { X = -7, Y = 4.5, W = 6 }, { X = 7, Y = 4.5, W = 6 }, { X = 0, Y = 9, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)

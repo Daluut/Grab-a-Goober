@@ -20,7 +20,7 @@ OUT = os.path.join(ROOT, "shots")
 FONT = os.path.join(ROOT, "tools", "fonts", "PressStart2P-Regular.ttf")
 
 
-STAGES = ("LanternShrine", "MountainPass", "NeonRooftops", "OldWood", "TempleGate", "GreatForge", "Undershrine", "SunwingKeep", "CrimsonBattlefield", "BloodmoonThrone", "SunkenTemple", "ShatteredRealm")  # = shots_scenes.luau
+STAGES = ("LanternShrine", "NeonRooftops", "OldWood", "GreatForge", "SunwingKeep", "BloodmoonThrone", "SunkenTemple", "ShatteredRealm")  # = shots_scenes.luau
 
 def asset_map():
     """image id -> local png, from DuelConfig and the map modules"""

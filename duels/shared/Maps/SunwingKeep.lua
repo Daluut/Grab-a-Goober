@@ -3,7 +3,7 @@ return {
 	Id = "SunwingKeep",
 	Name = "SUNWING SANCTUM",
 	Tagline = "Palaces adrift above the clouds",
-	Order = 8,
+	Order = 5,
 	Home = { "AUREL", "SEIRYU", "PIP" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
