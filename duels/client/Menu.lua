@@ -602,6 +602,7 @@ end
 
 function Menu.Init(remote)
 	net = remote
+	Menu.Net = remote -- the character select wears skins with it ("Equip")
 	Menu.Screens, Menu.Current, Menu.Busy = {}, nil, false
 	local pg = player:WaitForChild("PlayerGui")
 	for _, n in ipairs({ "DuelMenu", "DuelHud" }) do
@@ -653,7 +654,7 @@ function Menu.Init(remote)
 	TutorialPrompt.Build(gui, Menu, net) -- the first-visit "play the tutorial?" window over the home page
 	AdminPanel.Build(pg, net, ShopScreen) -- admins only (the server decides who, and checks every request)
 
-	net.OnClientEvent:Connect(function(msg, a)
+	net.OnClientEvent:Connect(function(msg, a, b)
 		if msg == "Queued" then
 			waitLine.Text = "In line: #" .. tostring(a)
 			Menu.Go("Waiting")
@@ -678,6 +679,9 @@ function Menu.Init(remote)
 		elseif msg == "Profile" then
 			ShopScreen.Apply(a)
 			AdminPanel.Apply(a)
+			if Menu.Screens.Select and Menu.Screens.Select.ShowSkins then
+				Menu.Screens.Select:ShowSkins() -- the SKINS strip and the roster follow what you own and wear
+			end
 			SeasonScreen.Apply(a)
 			TutorialPrompt.Apply(a)
 			if type(a) == "table" then
@@ -691,6 +695,8 @@ function Menu.Init(remote)
 			if type(a) == "table" and a.Kind == "Ending" then
 				EndingScreen.Show(a.Fighter) -- the arcade ending plays over the results
 			end
+		elseif msg == "Coins" and type(a) == "number" and a > 0 and b == "IntroRefund" then
+			Menu.Toast("EVERY FIGHTER HAS THEIR OWN ENTRANCE NOW: YOUR INTROS ARE REFUNDED, +" .. a .. " COINS")
 		elseif msg == "Coins" and type(a) == "number" and a > 0 then
 			Menu.Toast("+" .. a .. " COINS")
 		elseif msg == "Busy" then -- every match instance on this server is in use

@@ -278,7 +278,21 @@ function Color3.Lerp(a, b, t)
 	return Color3.new(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t)
 end
 function Color3.ToHSV(c)
-	return 0, 0, math.max(c.R, c.G, c.B)
+	local r, g, b = c.R, c.G, c.B
+	local mx, mn = math.max(r, g, b), math.min(r, g, b)
+	local d = mx - mn
+	local h = 0
+	if d > 0 then
+		if mx == r then
+			h = ((g - b) / d) % 6
+		elseif mx == g then
+			h = (b - r) / d + 2
+		else
+			h = (r - g) / d + 4
+		end
+		h /= 6
+	end
+	return h, mx > 0 and d / mx or 0, mx
 end
 Color3.__eq = function(a, b)
 	return a.R == b.R and a.G == b.G and a.B == b.B

@@ -491,20 +491,16 @@ end
 
 -- the damage-state faces (DuelConfig.Art.Portraits), once uploaded. With a fighter: nil if the uploaded sheet
 -- is older than that fighter (Portraits.Stale), so a new fighter shows their own art, never the old face.
-local function portraitArt(n)
+-- (skin: the skin the body wears; its faces come from Portraits.SkinId)
+local function portraitArt(n, skin)
 	local P = DuelConfig.Art.Portraits
-	if not (P and (tonumber(P.Id) or 0) > 0) then
-		return nil
-	end
-	if n and P.Stale and P.Stale[n] then
-		return nil
-	end
-	return P
+	local id = DuelConfig.PortraitSheet(n, skin)
+	return id and P or nil, id
 end
 CombatHud.PortraitArt = portraitArt
 
 local function showFace(s, state)
-	local P = portraitArt(s.Fighter)
+	local P = portraitArt(s.Fighter, s.Skin)
 	if not (P and s.Face) then
 		return
 	end
@@ -523,15 +519,15 @@ local function showFace(s, state)
 	s.FaceState = state
 end
 
-local function setFighter(s, n)
-	s.Fighter = n
-	local P = portraitArt(n)
+local function setFighter(s, n, skin)
+	s.Fighter, s.Skin = n, skin
+	local P, sheet = portraitArt(n, skin)
 	if P then
 		if not s.Face then
-			s.Face = Kit.make("ImageLabel", { Name = "DrawnFace", BackgroundTransparency = 1, ResampleMode = Enum.ResamplerMode.Pixelated, Image = "rbxassetid://" .. tostring(P.Id), Size = UDim2.fromScale(1, 1), ZIndex = 2 }, s.Port)
+			s.Face = Kit.make("ImageLabel", { Name = "DrawnFace", BackgroundTransparency = 1, ResampleMode = Enum.ResamplerMode.Pixelated, Image = "rbxassetid://" .. tostring(sheet), Size = UDim2.fromScale(1, 1), ZIndex = 2 }, s.Port)
 		end
 		s.Face.Visible = true
-		s.Face.Image = "rbxassetid://" .. tostring(P.Id)
+		s.Face.Image = "rbxassetid://" .. tostring(sheet)
 		showFace(s, s.State or 1)
 		if s.Art then
 			s.Art.Label.Visible = false
@@ -542,9 +538,10 @@ local function setFighter(s, n)
 	if P then
 		-- the drawn faces replace the bust
 	elseif s.Art then
-		FighterArt.Set(s.Art, n)
+		FighterArt.Set(s.Art, n, skin)
 	else
 		s.Art = FighterArt.Sprite(s.Port, n, { Name = "Face", ZIndex = 2, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1) }, "bust", false)
+		FighterArt.Set(s.Art, n, skin) -- (in their skin's colours)
 	end
 	if s.Art and not P then
 		s.Art.Label.Visible = true
@@ -583,8 +580,10 @@ local CALLS = CombatHud.Calls
 
 local function stepSide(s, m, now, dt, tnow)
 	local n = m:GetAttribute("FighterId") or 1
-	if s.Fighter ~= n then
-		setFighter(s, n)
+	local skin = m:GetAttribute("Skin")
+	skin = (skin ~= nil and skin ~= "") and skin or nil
+	if s.Fighter ~= n or s.Skin ~= skin then
+		setFighter(s, n, skin) -- the fighter, in the skin they wear
 	end
 	local r = DuelConfig.Roster[n]
 	s.Name.Text = r and r.Name or "?"
@@ -642,7 +641,7 @@ local function stepSide(s, m, now, dt, tnow)
 		s.StateTag.TextColor3 = state >= 3 and C.Red or C.Gold
 		-- (no size pop: a scaled portrait would draw its art pixels at uneven widths)
 	end
-	local drawn = portraitArt(n) ~= nil -- the faces have their damage drawn in: no overlay marks or label
+	local drawn = portraitArt(n, s.Skin) ~= nil -- the faces have their damage drawn in: no overlay marks or label
 	s.StateTag.Visible = not drawn
 	if drawn then
 		showFace(s, state) -- every frame: also re-placed on whole pixels when the screen changes

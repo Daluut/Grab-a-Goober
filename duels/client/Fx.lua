@@ -399,9 +399,10 @@ end
 
 -- the cut-in face from the portrait sheet (DuelConfig.Art.Portraits, the HUD's faces): the steady face,
 -- turned towards the middle of the screen, and a strip of it around the eyes; nil until that art is uploaded
-function Fx.CutInFace(n, side)
+function Fx.CutInFace(n, side, skin)
 	local A = DuelConfig.Art.Portraits
-	if not (A and (tonumber(A.Id) or 0) > 0) then
+	local sheet = DuelConfig.PortraitSheet(n, skin) -- (the skin's faces when worn)
+	if not sheet then
 		return nil
 	end
 	local i = (n or 1) - 1
@@ -410,7 +411,7 @@ function Fx.CutInFace(n, side)
 	local top, rows = math.floor(cell * 0.46), math.floor(cell * 0.2) -- the eyes' rows (measured on the portrait sheet)
 	local flip = side > 0 -- on the right: mirrored, so it looks into the screen
 	return {
-		Image = "rbxassetid://" .. tostring(A.Id),
+		Image = "rbxassetid://" .. tostring(sheet),
 		Offset = flip and off + Vector2.new(cell, 0) or off,
 		Size = Vector2.new(flip and -cell or cell, cell),
 		EyesOffset = (flip and off + Vector2.new(cell, 0) or off) + Vector2.new(0, top),
@@ -484,7 +485,9 @@ function Fx.Ultimate(model)
 	-- the sharp in-game art (v2): the fighter, full body at a whole-number scale, striking their ultimate's
 	-- pose, the same pixels as the fight instead of a blown-up portrait
 	local body = FighterArt.V2(n) ~= nil
-	local face = not body and Fx.CutInFace(n, side) or nil
+	local skin = model:GetAttribute("Skin")
+	skin = (skin ~= nil and skin ~= "") and skin or nil
+	local face = not body and Fx.CutInFace(n, side, skin) or nil
 	cut.Body = body
 	cut.Face.Visible = face ~= nil
 	cut.Eyes.Visible = face ~= nil
@@ -503,11 +506,12 @@ function Fx.Ultimate(model)
 		end
 		if cut.Art then
 			cut.Art.Mirrored = side > 0
-			FighterArt.Set(cut.Art, n)
+			FighterArt.Set(cut.Art, n, skin)
 			cut.Art.Label.Visible = true
 		else
 			cut.Art = FighterArt.Sprite(cut.FaceBox, n, { Name = body and "Body" or "Bust", ZIndex = 18, Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0.5, 1) }, kind, side > 0)
 			cut.ArtKind = kind or "body"
+			FighterArt.Set(cut.Art, n, skin) -- (in their skin's colours)
 		end
 		if body then
 			FighterArt.Play(cut.Art, "victory")

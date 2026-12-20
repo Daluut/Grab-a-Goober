@@ -14,13 +14,14 @@
 	  Spark    the colour of the sparks your hits throw (Fx hits)
 	  UltFx    your ultimate cut-in's two colours (Fx.Ultimate)
 	  Victory  a celebration around you on the results podium when you win (CosmeticFx.Victory)
-	  Intro    an entrance effect on your fighter as round 1 starts (CosmeticFx.Intro)
+	  (Intro: retired in C74. Every fighter now has their own entrance for free, DuelConfig.Entrances; the intro
+	  items that were owned are refunded in coins once, Profile SchemaVersion 6, Cosmetics.Retired)
 	  Emote    a pixel sticker bubble over your fighter on the EMOTE key (CosmeticFx.Emote; server rate-limited)
 	  Border   the frame round your portrait on the versus, results and profile screens
 	  Banner   your NAMEPLATE colour on the versus and results screens
 	  Title    the line under your name there
 	An item: { Id, Kind, Name, Desc, Price (coins) | Source (where it comes from: never sold for coins), Color,
-	  Color2, Style (Trail / Victory / Intro / Border look), Sticker (Emote), Fighter + Sheets + Recolor (Skin),
+	  Color2, Style (Trail / Victory / Border look), Sticker (Emote), Fighter + Sheets + Recolor (Skin),
 	  Club = true (usable only while subscribed to the PIXEL CLASH CLUB), Season = "S1" (from that season) }
 	A Skin with an image id of 0 is not uploaded yet: not sold, not shown (DuelConfig.Products' rule for ids).
 	UltSheet (KODI, VOLT, LIN): the skin's copy of the fighter's ultimate-only sheet (<SkinId>_2.png); 0 = the
@@ -44,14 +45,13 @@ Cosmetics.Kinds = {
 	Spark = { Label = "HIT EFFECT", Plural = "HIT EFFECTS" },
 	UltFx = { Label = "ULTIMATE EFFECT", Plural = "ULTIMATE FX" },
 	Victory = { Label = "VICTORY ANIMATION", Plural = "VICTORY" },
-	Intro = { Label = "INTRO ANIMATION", Plural = "INTROS" },
 	Emote = { Label = "EMOTE", Plural = "EMOTES" },
 	Border = { Label = "PROFILE BORDER", Plural = "BORDERS" },
 	Banner = { Label = "NAMEPLATE", Plural = "NAMEPLATES" },
 	Title = { Label = "PLAYER TITLE", Plural = "TITLES" },
 }
 -- the order slots are listed, saved and sent in (Skin is per fighter: Equipped.Skins[fighterName])
-Cosmetics.Slots = { "Trail", "Spark", "UltFx", "Victory", "Intro", "Emote", "Border", "Banner", "Title" }
+Cosmetics.Slots = { "Trail", "Spark", "UltFx", "Victory", "Emote", "Border", "Banner", "Title" }
 
 -- the shop's categories, in order (Kinds: what each one lists; Featured / Bundles / Vip are built in the shop)
 Cosmetics.Categories = {
@@ -61,12 +61,12 @@ Cosmetics.Categories = {
 	{ Key = "Robux", Label = "ROBUX STORE", Icon = "Coin", Groups = { "Coins", "Exclusive", "Bundles", "Passes" } },
 	{ Key = "Skins", Label = "CHARACTER SKINS", Icon = "Fight", Kinds = { "Skin" } },
 	{ Key = "Weapon", Label = "WEAPON EFFECTS", Icon = "Fight", Kinds = { "Trail", "Spark", "UltFx" } },
-	{ Key = "Victory", Label = "VICTORY ANIMATIONS", Icon = "Medal", Kinds = { "Victory", "Intro" } },
+	{ Key = "Victory", Label = "VICTORY ANIMATIONS", Icon = "Medal", Kinds = { "Victory" } },
 	{ Key = "Emotes", Label = "EMOTES", Icon = "Wave", Kinds = { "Emote" } },
 	{ Key = "Profile", Label = "PROFILE COSMETICS", Icon = "Profile", Kinds = { "Banner", "Border", "Title" } },
 }
 -- FEATURED: hand-picked, in this order (anything not on sale or not uploaded is skipped)
-Cosmetics.Featured = { "BundleStorm", "SkinKodi", "VictoryFireworks", "TrailComet", "UltGold", "IntroLightning", "EmoteGG", "BorderDragon", "SkinAurel", "BundleNight" }
+Cosmetics.Featured = { "BundleStorm", "SkinKodi", "VictoryFireworks", "TrailComet", "UltGold", "VictoryLanterns", "EmoteGG", "BorderDragon", "SkinAurel", "BundleNight" }
 
 -- loadout presets (save everything equipped, put it back in one press); the Loadouts pass adds Extra
 Cosmetics.Loadouts = { Base = 2, Extra = 3, NameMax = 16 }
@@ -116,10 +116,6 @@ Cosmetics.Items = {
 	{ Id = "VictoryFireworks", Kind = "Victory", Name = "PIXEL FIREWORKS", Price = 900, Style = "Fireworks", Color = rgb(255, 90, 110), Color2 = rgb(255, 220, 90), Desc = "Bursts of pixels over the podium." },
 
 	-- INTRO ANIMATIONS: on your fighter as round 1 starts
-	{ Id = "IntroLightning", Kind = "Intro", Name = "LIGHTNING DROP", Price = 700, Style = "Lightning", Color = rgb(140, 220, 255), Color2 = rgb(255, 255, 255), Desc = "Arrive on a bolt from a clear sky." },
-	{ Id = "IntroSmoke", Kind = "Intro", Name = "SMOKE BOMB", Price = 500, Style = "Smoke", Color = rgb(150, 145, 170), Color2 = rgb(220, 216, 232) },
-	{ Id = "IntroPetals", Kind = "Intro", Name = "PETAL GUST", Price = 600, Style = "Petals", Color = rgb(255, 150, 200), Color2 = rgb(255, 230, 240) },
-	{ Id = "IntroFlame", Kind = "Intro", Name = "FLAME PILLAR", Price = 750, Style = "Flame", Color = rgb(255, 110, 40), Color2 = rgb(255, 220, 90) },
 
 	-- EMOTES: a pixel sticker in a bubble over your fighter
 	{ Id = "EmoteGG", Kind = "Emote", Name = "GG", Price = 150, Sticker = "GG" },
@@ -149,9 +145,6 @@ Cosmetics.Items = {
 	{ Id = "EmoteRage", Kind = "Emote", Name = "FURIOUS", Sticker = "Rage", Source = "Emote Pack" },
 	{ Id = "EmoteBow", Kind = "Emote", Name = "A BOW", Sticker = "Bow", Source = "Emote Pack" },
 	{ Id = "EmoteZzz", Kind = "Emote", Name = "TOO EASY", Sticker = "Zzz", Source = "Emote Pack" },
-	{ Id = "IntroComet", Kind = "Intro", Name = "COMET FALL", Style = "Comet", Color = rgb(255, 240, 180), Color2 = rgb(255, 140, 60), Source = "Intro Pack" },
-	{ Id = "IntroShadow", Kind = "Intro", Name = "SHADOW STEP", Style = "Shadow", Color = rgb(60, 40, 90), Color2 = rgb(170, 90, 255), Source = "Intro Pack" },
-	{ Id = "IntroBell", Kind = "Intro", Name = "TEMPLE BELL", Style = "Bell", Color = rgb(246, 196, 72), Color2 = rgb(255, 250, 220), Source = "Intro Pack" },
 
 	-- ROBUX EXCLUSIVES: never sold for coins. Each is its own developer product (Robux.Id, 0 = not set up: not
 	-- shown); bought again while owned (it cannot be, the shop hides BUY) the receipt pays Robux.Refund coins
@@ -159,7 +152,6 @@ Cosmetics.Items = {
 	{ Id = "SparkStarfall", Kind = "Spark", Name = "STARFALL SPARKS", Color = rgb(255, 236, 140), Source = "ROBUX STORE", Robux = { Key = "ItemSparkStarfall", Id = 0, Refund = 400 }, Desc = "Every hit throws tiny stars." },
 	{ Id = "UltEclipse", Kind = "UltFx", Name = "ECLIPSE", Color = rgb(30, 20, 40), Color2 = rgb(255, 200, 80), Source = "ROBUX STORE", Robux = { Key = "ItemUltEclipse", Id = 0, Refund = 600 }, Desc = "Your ultimate under a black sun." },
 	{ Id = "VictoryGoldRain", Kind = "Victory", Name = "GOLD RAIN", Style = "Fireworks", Color = rgb(255, 214, 80), Color2 = rgb(255, 250, 220), Source = "ROBUX STORE", Robux = { Key = "ItemVictoryGoldRain", Id = 0, Refund = 600 }, Desc = "The podium showered in gold." },
-	{ Id = "IntroStorm", Kind = "Intro", Name = "STORM ARRIVAL", Style = "Lightning", Color = rgb(190, 120, 255), Color2 = rgb(255, 255, 255), Source = "ROBUX STORE", Robux = { Key = "ItemIntroStorm", Id = 0, Refund = 600 }, Desc = "A violet bolt, then you." },
 	{ Id = "BorderLegend", Kind = "Border", Name = "LEGEND FRAME", Style = "Studs", Color = rgb(20, 14, 30), Color2 = rgb(255, 214, 80), Source = "ROBUX STORE", Robux = { Key = "ItemBorderLegend", Id = 0, Refund = 400 }, Desc = "Black lacquer, gold studs." },
 	{ Id = "TitleLegend", Kind = "Title", Name = "LEGEND", Source = "ROBUX STORE", Robux = { Key = "ItemTitleLegend", Id = 0, Refund = 300 } },
 
@@ -189,9 +181,17 @@ Cosmetics.Items = {
 	{ Id = "TrailS1", Kind = "Trail", Name = "DAYBREAK TRAIL", Color = rgb(255, 200, 120), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "SparkS1", Kind = "Spark", Name = "DAYBREAK SPARKS", Color = rgb(255, 230, 160), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "UltS1", Kind = "UltFx", Name = "FIRST LIGHT", Color = rgb(255, 170, 90), Color2 = rgb(255, 245, 220), Season = "S1", Source = "Season 1 premium track" },
-	{ Id = "IntroS1", Kind = "Intro", Name = "SUNRISE", Style = "Flame", Color = rgb(255, 190, 90), Color2 = rgb(255, 250, 220), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "VictoryS1", Kind = "Victory", Name = "DAYBREAK", Style = "Lanterns", Color = rgb(255, 190, 90), Color2 = rgb(255, 245, 220), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "TitleS1Plus", Kind = "Title", Name = "DAWNBRINGER", Season = "S1", Source = "Season 1 premium track" },
+}
+
+-- RETIRED items (no longer in the catalogue): { [id] = coins refunded to anyone who owned it }. Profile's
+-- SchemaVersion 6 pays it once and removes the item, so nothing anyone had is simply lost. Keep this list.
+Cosmetics.Retired = {
+	IntroLightning = 700, IntroSmoke = 500, IntroPetals = 600, IntroFlame = 750, -- (sold for coins: the price)
+	IntroComet = 500, IntroShadow = 500, IntroBell = 500, -- (the INTRO PACK pass)
+	IntroStorm = 600, -- (the ROBUX STORE exclusive: its Refund)
+	IntroS1 = 250, -- (season 1 premium, level 18: what that level pays now)
 }
 
 -- GAME PASSES added to DuelConfig.Products.Passes (VIP, FIGHTER PASS and FOUNDER PACK are there already).
@@ -200,14 +200,13 @@ Cosmetics.Passes = {
 	{ Key = "Supporter", Id = 0, Name = "SUPPORTER PACK", Lines = { "SUPPORTER TITLE, PLATE AND FRAME", "THANK YOU EMOTE" }, Grants = { "TitleSupporter", "BannerSupporter", "BorderSupporter", "EmoteThanks" } },
 	{ Key = "Loadouts", Id = 0, Name = "EXTRA LOADOUT SLOTS", Lines = { "+3 COSMETIC LOADOUT SLOTS" } },
 	{ Key = "EmotePack", Id = 0, Name = "EMOTE PACK", Lines = { "4 EXCLUSIVE EMOTES" }, Grants = { "EmoteStar", "EmoteRage", "EmoteBow", "EmoteZzz" } },
-	{ Key = "IntroPack", Id = 0, Name = "CUSTOM INTRO PACK", Lines = { "3 EXCLUSIVE INTRO ANIMATIONS" }, Grants = { "IntroComet", "IntroShadow", "IntroBell" } },
 }
 
 -- BUNDLES: developer products (bought again only if something in them is not owned yet). Grants are items;
 -- Coins come with it; if every item is owned already when the receipt arrives, Refund coins are given instead
 -- so nothing paid for is ever lost.
 Cosmetics.Bundles = {
-	{ Key = "BundleStorm", Id = 0, Name = "STORMCALLER BUNDLE", Grants = { "BannerStormcaller", "BorderStormcaller", "TitleStormcaller", "TrailFrost", "IntroLightning" }, Coins = 0, Refund = 1200 },
+	{ Key = "BundleStorm", Id = 0, Name = "STORMCALLER BUNDLE", Grants = { "BannerStormcaller", "BorderStormcaller", "TitleStormcaller", "TrailFrost" }, Coins = 0, Refund = 1200 },
 	{ Key = "BundleNight", Id = 0, Name = "NIGHTFALL BUNDLE", Grants = { "BannerNightfall", "BorderNightfall", "TitleNightfall", "TrailVoid", "UltVoid" }, Coins = 0, Refund = 1200 },
 	{ Key = "BundleStarter", Id = 0, Name = "STARTER BUNDLE", Grants = { "TrailEmber", "SparkEmber", "EmoteGG", "BorderBronze" }, Coins = 500, Refund = 500, Desc = "Four cosmetics and 500 Clash Coins." },
 }
@@ -254,7 +253,7 @@ Cosmetics.Season = {
 	},
 	Premium = {
 		[1] = { Item = "BorderS1" }, [2] = { Coins = 100 }, [4] = { Coins = 100 }, [6] = { Item = "TrailS1" }, [8] = { Coins = 150 },
-		[10] = { Coins = 150 }, [12] = { Item = "SparkS1" }, [14] = { Coins = 150 }, [16] = { Coins = 200 }, [18] = { Item = "IntroS1" },
+		[10] = { Coins = 150 }, [12] = { Item = "SparkS1" }, [14] = { Coins = 150 }, [16] = { Coins = 200 }, [18] = { Coins = 250 },
 		[20] = { Coins = 200 }, [22] = { Item = "UltS1" }, [24] = { Coins = 250 }, [26] = { Item = "VictoryS1" }, [28] = { Coins = 300 },
 		[30] = { Item = "TitleS1Plus" },
 	},

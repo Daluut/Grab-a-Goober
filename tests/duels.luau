@@ -793,6 +793,72 @@ local Profile = env.require(sfolder.Profile)
 local ShopScreen = env.require(cfolder.ShopScreen)
 -- a new profile starts with StartCoins, plus the first login gift (and any mission finished in the fights above)
 local START = Profile.Get(p1) and Profile.Get(p1).Coins or -1
+do -- INTROS RETIRED (SchemaVersion 6): each one owned is paid back in coins once, and logged; nothing else moves
+	local Cm = DuelConfig.Cosmetics
+	local old = { SchemaVersion = 5, Coins = 100, Owned = { IntroSmoke = true, IntroStorm = true, TrailEmber = true }, Log = {} }
+	local t = Profile.Migrate(old)
+	check(t.SchemaVersion == 6 and t.Coins == 100 + Cm.Retired.IntroSmoke + Cm.Retired.IntroStorm and t.IntroRefund == Cm.Retired.IntroSmoke + Cm.Retired.IntroStorm, "v6: owned intros become their coins")
+	check(t.Owned.IntroSmoke == nil and t.Owned.TrailEmber == true and t.Log[#t.Log].R == "Intro refund", "v6: only the intros go, and the refund is logged")
+	local again = Profile.Migrate(t)
+	check(again.Coins == t.Coins, "the refund is paid once")
+	local none = Profile.Migrate({ SchemaVersion = 5, Coins = 40, Owned = { TrailEmber = true } })
+	check(none.Coins == 40 and none.IntroRefund == nil, "no intros owned: nothing changes")
+	local intro = false
+	for _, it in ipairs(DuelConfig.Shop.Items) do
+		intro = intro or it.Kind == "Intro" or Cm.Retired[it.Id] ~= nil
+	end
+	for _, b in ipairs(DuelConfig.Products.Bundles) do
+		for _, g in ipairs(b.Grants or {}) do
+			intro = intro or Cm.Retired[g] ~= nil
+		end
+	end
+	for _, ps in ipairs(DuelConfig.Products.Passes) do
+		intro = intro or ps.Key == "IntroPack"
+	end
+	check(not intro and not table.find(Cm.Slots, "Intro"), "no intro is sold, granted or worn any more")
+end
+do -- ENTRANCES: every fighter has their own, built from their own animations, short enough for the intro
+	local EntranceM = env.require(cfolder.Entrance)
+	local SpriteSetM = env.require(RS.Duels.SpriteSet)
+	local R = DuelConfig.Rounds
+	local seen, ok, okAnims, okLen, bad = {}, true, true, true, ""
+	for n, r in ipairs(DuelConfig.Roster) do
+		local e = DuelConfig.Entrances[r.Name]
+		if not (e and e.Steps and #e.Steps >= 2 and e.Say) then
+			ok, bad = false, bad .. r.Name .. " "
+		else
+			local sig = {}
+			for _, st in ipairs(e.Steps) do
+				table.insert(sig, st.Anim)
+				local set = SpriteSetM.For(n)
+				local _, got = SpriteSetM.Def(set, st.Anim)
+				if set.V == 2 and got ~= st.Anim then
+					okAnims, bad = false, bad .. r.Name .. ":" .. st.Anim .. " "
+				end
+			end
+			local key = table.concat(sig, ",")
+			ok = ok and not seen[key] and not seen[e.Say]
+			seen[key], seen[e.Say] = true, true
+			okLen = okLen and EntranceM.Length(r.Name) <= R.EntranceTime - DuelConfig.Entrances.Stagger + 1e-6
+		end
+	end
+	check(ok, "17 different entrances, one per fighter " .. bad)
+	check(okAnims, "every entrance uses animations the fighter has " .. bad)
+	check(okLen, "every entrance ends before ROUND 1 (the second fighter starts a beat later)")
+	local p0 = EntranceM.Pose("VOLT", -1)
+	check(p0 and p0.Y > 10 and p0.Anim == "fall", "before it starts, VOLT waits up in the sky (not standing on the mark)")
+	local pd = EntranceM.Pose("VOLT", 0.5)
+	check(pd and math.abs(pd.Y) < 1e-6, "VOLT lands on the mark")
+	check(EntranceM.Pose("VOLT", EntranceM.Length("VOLT") + 0.01) == nil, "after the entrance: the fighter as normal")
+	local door = EntranceM.Pose("SEIRYU", 0.1)
+	check(door and door.W > 0 and door.W < 0.5, "SEIRYU steps out of an unseen door (the frame opens from the middle)")
+	local seen1 = 0
+	for i = 0, 20 do
+		local q = EntranceM.Pose("NYX", i * 0.04)
+		seen1 += q.Shown and 1 or 0
+	end
+	check(seen1 > 3 and seen1 < 21, "NYX flickers in")
+end
 check(START >= DuelConfig.Shop.StartCoins + DuelConfig.Progression.Login[1] and p1:GetAttribute("Coins") == START and Profile.Get(p1).Prog.LoginStep == 1, "a new profile starts with coins (and the first login gift)")
 Menu.Go("Main")
 settle()
@@ -905,7 +971,7 @@ E.__STEP(0.1)
 check(Profile.Get(p1).Equipped.Banner == first.Id, "WEAR: the loadout goes back on")
 click(shop.Btn_KIND)
 check(ShopScreen.Chip == "Skin" and shop.Btn_KIND.Text:find("SKINS", 1, true), "the LOCKER's kind button cycles through the kinds")
-for _ = 1, 10 do
+for _ = 1, 9 do -- (ALL + 9 kinds: the intros were retired in C74)
 	click(shop.Btn_KIND)
 end
 check(ShopScreen.Chip == "All", "and back to ALL")
@@ -1067,6 +1133,65 @@ settle()
 local sel = Menu.Screens.Select
 local ss = gui.Select.Stage
 check(gui.Select.Visible and Menu.Current == "Select", "CHARACTER SELECT opens")
+do -- SKINS on CHARACTERS: the palette strip shows the fighter's skin, previews it on the fighter in the middle
+	-- and wears it when it is yours (Net "Equip"); the roster tile wears it too
+	local CSm = env.require(cfolder.CharacterSelect)
+	local skin
+	for _, it in ipairs(DuelConfig.Shop.Items) do
+		if it.Kind == "Skin" and DuelConfig.Cosmetics.Uploaded(it) then
+			skin = it
+			break
+		end
+	end
+	check(skin ~= nil, "a skin with its art uploaded to test with")
+	local n, fname = skin.Fighter, DuelConfig.Roster[skin.Fighter].Name
+	local pd = Profile.Get(p1)
+	local hadOwn, hadWorn = pd.Owned[skin.Id], pd.Equipped.Skins[fname]
+	pd.Owned[skin.Id], pd.Equipped.Skins[fname] = nil, nil
+	send(p1, "GetProfile")
+	E.__STEP(0.1)
+	sel:SetCursor(n)
+	E.__STEP(0.6)
+	local strip = ss.Skins
+	check(CSm.SkinFor(n) == skin and strip.Swatch1.Visible and strip.Swatch2.Visible and strip.Swatch2.Lock.Visible, "SKINS: DEFAULT and the fighter's skin, locked while not owned")
+	check(strip.Note.Text == "DEFAULT" and strip.Hint.Text == "WEARING" and strip.Swatch1.On.Visible, "SKINS: the default palette is worn")
+	click(strip.Swatch2)
+	check(sel.Fighter.Skin == skin.Id and strip.Note.Text ~= "DEFAULT" and strip.Hint.Text:find("COINS", 1, true) ~= nil, "a skin not owned: previewed on the fighter in the middle, with its price")
+	check(pd.Equipped.Skins[fname] == nil, "a skin not owned is never worn")
+	click(strip.Swatch1)
+	check(sel.Fighter.Skin == nil, "DEFAULT: the fighter in their own colours again")
+	pd.Owned[skin.Id] = true
+	send(p1, "GetProfile")
+	E.__STEP(0.1)
+	check(not strip.Swatch2.Lock.Visible, "an owned skin is unlocked")
+	click(strip.Swatch2)
+	E.__STEP(0.2)
+	check(pd.Equipped.Skins[fname] == skin.Id and sel.Fighter.Skin == skin.Id, "pressing an owned skin wears it (the server equips it)")
+	check(strip.Hint.Text == "WEARING" and strip.Swatch2.On.Visible and not strip.Swatch1.On.Visible, "the worn palette is marked")
+	check(sel.Tiles[n].Face.Skin == skin.Id, "the roster tile wears the skin too")
+	check(strip.Swatch2.C1.BackgroundColor3 ~= strip.Swatch1.C1.BackgroundColor3, "the skin's palette is in its own colours")
+	sel:SetCursor(n == 1 and 2 or 1)
+	E.__STEP(0.3)
+	sel:SetCursor(n)
+	E.__STEP(0.6)
+	check(sel.Fighter.Skin == skin.Id, "coming back to the fighter: shown in the skin they wear")
+	click(strip.Swatch1)
+	E.__STEP(0.2)
+	check(pd.Equipped.Skins[fname] == nil and sel.Fighter.Skin == nil, "DEFAULT takes the skin off")
+	-- the HUD and the cut-in: the skin's damage faces once that sheet is uploaded, else the skin-coloured bust
+	local P = DuelConfig.Art.Portraits
+	local savedSkinId = P.SkinId
+	P.SkinId = 0
+	check(DuelConfig.PortraitSheet(n, skin.Id) == nil and DuelConfig.PortraitSheet(n, nil) == P.Id, "no skin faces uploaded: a skin wearer gets the skin-coloured bust, never the default faces")
+	P.SkinId = 4242
+	check(DuelConfig.PortraitSheet(n, skin.Id) == 4242 and DuelConfig.PortraitSheet(n == 1 and 2 or 1, skin.Id) == P.Id, "skin faces uploaded: the skin's sheet, only for its own fighter")
+	P.SkinId = savedSkinId
+	pd.Owned[skin.Id], pd.Equipped.Skins[fname] = hadOwn, hadWorn
+	send(p1, "GetProfile")
+	E.__STEP(0.1)
+	sel:SetCursor(1)
+	E.__STEP(0.3)
+end
 -- SHARP PIXELS in the menus: the showcase art, roster faces and the exhibition bout draw at a whole-number
 -- scale with their corners on whole screen pixels, at every screen size
 do
@@ -1152,7 +1277,11 @@ do -- the hovered tile lifts its stripe: the name must come up with it (it was h
 	check(acc.NameTag.ZIndex > acc.ZIndex, "the pointed-at fighter's name stays on top of its stripe")
 end
 check(ss.Grid.Tile18.Q.Text == "?" and ss.Mastery.Level.Text:find("LV", 1, true) and ss.Mastery.Track.Fill.Shine and ss.Mastery.NextBox.Next.Text ~= "", "the \"?\" tile, and a slim mastery bar (XP bar with a shine, the next reward) under the grid")
-check(ss.Skins.Swatch1.C1.BackgroundColor3 == DuelConfig.Roster[sel.Cursor].Accent and ss.Skins.Swatch2:FindFirstChild("Lock") and ss.Skins.Note.Text:find("NOT MADE YET", 1, true), "SKINS: the default palette; the other two slots shown locked, not faked")
+do -- SKINS: the default palette first; the skin's palette only when that fighter has a skin with its art uploaded
+	local CSm = env.require(cfolder.CharacterSelect)
+	local has = CSm.SkinFor(sel.Cursor) ~= nil
+	check(ss.Skins.Swatch1.C1.BackgroundColor3 == DuelConfig.Roster[sel.Cursor].Accent and ss.Skins.Swatch2.Visible == has and ss.Skins:FindFirstChild("Swatch3") == nil, "SKINS: the default palette, and the skin's only when it exists (nothing faked)")
+end
 check(ss.Info.FighterTitle.Position.Y.Scale + ss.Info.FighterTitle.Size.Y.Scale <= ss.Info.StyleKey.Position.Y.Scale + 1e-6, "fighter title sits above STYLE / DIFFICULTY")
 check(ss.Grid.Tile18:FindFirstChild("Q") ~= nil and ss.Grid.Tile17:FindFirstChild("Face") ~= nil and ss.Grid.Tile17.Diff.Pip1 ~= nil, "drawn fighters have faces and a difficulty pip, the spare slot is a \"?\" tile")
 check(ss.Grid.Tile1.Face.ImageRectSize.X == math.floor((DuelConfig.Art.Showcase > 0 and Sheet.Fighters[1].Show.Head.Size or Sheet.Fighters[1].Head.Size) * 1.15), "roster portraits crop the head (a little wider)")
@@ -1422,7 +1551,7 @@ local RD = DuelConfig.Rounds
 check(mattr("DuelPhase") == "intro" and mattr("DuelRound") == 1, "a new pairing starts a match: intro, round 1")
 send(p1, "Attack", 1)
 check((c1:GetAttribute("Action") or "") == "", "no attacks during the intro")
-E.__STEP(RD.VersusTime + RD.IntroTime)
+E.__STEP(RD.VersusTime + RD.EntranceTime + RD.IntroTime)
 check(mattr("DuelPhase") == "fight" and (mattr("DuelRoundEnd") or 0) > DuelConfig.Now(), "FIGHT: the round clock runs")
 local function settleCombat()
 	E.__STEP(0.9)
@@ -2020,6 +2149,15 @@ MatchScreens.Skip()
 E.__STEP(0.05)
 check(not ms.Versus.Visible, "any key skips the versus screen")
 E.__STEP(RD.VersusTime)
+do -- ENTRANCES: after the versus screen each fighter arrives their own way, on the sprite only, before ROUND 1
+	local EntranceM = env.require(cfolder.Entrance)
+	local b1 = env.require(cfolder.MatchLink).Fighter(1)
+	check(b1 ~= nil and EntranceM.Clock(b1) ~= nil and EntranceM.Clock(b1) >= 0, "round 1: the entrances play after the versus screen")
+	check(not ms.Banner.Visible or (ms.Banner.Text ~= "ROUND 1" and ms.Banner.Text ~= "FIGHT!"), "no ROUND 1 banner over the entrances")
+	check(wsa("DuelPhase") == "intro", "the fight waits for the entrances")
+	E.__STEP(RD.EntranceTime)
+	check(EntranceM.Clock(b1) == nil and EntranceM.For(b1) == nil, "the entrance is over when ROUND 1 opens")
+end
 check(ms.Banner.Visible and (ms.Banner.Text == "ROUND 1" or ms.Banner.Text == "FIGHT!"), "ROUND 1 / FIGHT! banner")
 do
 	local mapNow = env.require(RS.Duels.Maps).Get(wsa("MapId"))
@@ -2239,7 +2377,7 @@ do
 	check(kinds[1] and kinds[3] and kinds[4] and kinds[5] and kinds[6], "instance kinds")
 	local st3 = mfolder(many[3]).DuelArena
 	check(st3 and math.abs(st3.Floor.Position.X - many[3]:GetAttribute("MatchX")) < 1e-6, "a private instance builds its own stage at its origin")
-	E.__STEP(RD.VersusTime + RD.IntroTime + 0.5)
+	E.__STEP(RD.VersusTime + RD.EntranceTime + RD.IntroTime + 0.5)
 	check(mfolder(many[1]):GetAttribute("DuelPhase") == "fight" and mfolder(many[3]):GetAttribute("DuelPhase") == "fight" and mfolder(many[5]):GetAttribute("DuelPhase") == "training", "each instance runs its own rounds")
 	-- a hit in one match never lands in another, even from the same spot on its own stage
 	local a, b = many[1].Character, many[2].Character
@@ -4142,7 +4280,7 @@ do
 	send(u, "Equip", "BannerClub")
 	check(d.Equipped.Banner == nil, "and cannot be worn until the club is back")
 	C.Club.Id = ""
-	skin.Sheets = { 0 }
+	skin.Sheets = realSheets -- (put back as it was)
 	Players.PlayerRemoving:Fire(u)
 	E.__STEP(0.5)
 	-- THE SEASON SCREEN (client): no button while no season runs; then the track, CLAIM, the missions
@@ -4935,7 +5073,7 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 	local inst = MM.Of(pa[1])
 	check(inst and inst.Kind == "party" and inst.Size == 2 and MM.Of(pa[2]) == inst and pa[1]:GetAttribute("Slot") == 1 and pa[2]:GetAttribute("Slot") == 2
 		and pa[1]:GetAttribute("Fighter") == 3 and pt.InMatch, "1V1: both in one party match, each on their side with their fighter")
-	E.__STEP(DuelConfig.Rounds.VersusTime + DuelConfig.Rounds.IntroTime + 0.2)
+	E.__STEP(DuelConfig.Rounds.VersusTime + DuelConfig.Rounds.EntranceTime + DuelConfig.Rounds.IntroTime + 0.2)
 	check(inst.Folder:GetAttribute("DuelPhase") == "fight", "the party match plays the full rounds")
 	send(pa[2], "Leave")
 	check(MM.Of(pa[1]) == nil and pa[1]:GetAttribute("MatchId") == 0 and not pt.InMatch and PartyS.Of(pa[1]) == pt, "a friend leaves the match: everyone is back in the party lobby")
@@ -4963,7 +5101,7 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 	local b1, b2, b3 = pa[1].Character, pa[2].Character, pa[3].Character
 	local foes = MM.Foes(b1)
 	check(#foes == 2 and (foes[1] == b2 or foes[1] == cpu) and foes[1] ~= b3 and foes[2] ~= b3, "teammates are never targets: only the other team")
-	E.__STEP(DuelConfig.Rounds.VersusTime + DuelConfig.Rounds.IntroTime + 0.2)
+	E.__STEP(DuelConfig.Rounds.VersusTime + DuelConfig.Rounds.EntranceTime + DuelConfig.Rounds.IntroTime + 0.2)
 	check(inst.Folder:GetAttribute("DuelPhase") == "fight", "2V2 round starts")
 	SparringS.SetMode(cpu, "stand")
 	E.__STEP(1) -- (anything the CPU was doing ends)

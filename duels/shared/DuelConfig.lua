@@ -17,7 +17,10 @@ DuelConfig.Art = {
 	Showcase = 74786327962889,
 	-- the HUD's damage-state faces (tools/duel_portraits.py -> assets/duels/portraits.png). Id 0 = not
 	-- uploaded. Stale = { [n] = true }: fighters newer than the uploaded sheet show their own art until it is.
-	Portraits = { Id = 126868111938464, Cell = 64, PerRow = 2 },
+	-- SkinId: the same faces in each fighter's skin colours (tools/duel_portraits.py --skins ->
+	-- assets/duels/portraits_skins.png, the same layout). 0 = not uploaded: a fighter wearing a skin then shows
+	-- their drawn bust in the skin's colours instead (never the default face over a skin).
+	Portraits = { Id = 126868111938464, Cell = 64, PerRow = 2, SkinId = 0 },
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
 	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded
 	-- (not 0); until then the old sheets above are used. UseV2 = false turns the new art off everywhere.
@@ -705,6 +708,20 @@ DuelConfig.ShopById = {}
 for _, it in ipairs(DuelConfig.Shop.Items) do
 	DuelConfig.ShopById[it.Id] = it
 end
+-- the damage-state face sheet for fighter n wearing skin (an id or nil): the image id, or nil when there is
+-- no drawn face for that look (not uploaded, a fighter newer than the sheet, or a skin without its sheet)
+function DuelConfig.PortraitSheet(n, skin)
+	local P = DuelConfig.Art.Portraits
+	if not (P and (tonumber(P.Id) or 0) > 0) or (n and P.Stale and P.Stale[n]) then
+		return nil
+	end
+	local it = skin and DuelConfig.ShopById[skin]
+	if it and it.Kind == "Skin" and it.Fighter == n and Cosmetics.Uploaded(it) then
+		local sid = tonumber(P.SkinId) or 0
+		return sid > 0 and sid or nil
+	end
+	return P.Id
+end
 -- ARCADE: one fighter against a ladder of CPU opponents (all different, never yourself), each a full
 -- best-of-three; a win moves you up, a loss lets you CONTINUE that stage. Clearing it pays Shop.Rewards.Arcade.
 DuelConfig.Arcade = { Stages = 6, Levels = { "Easy", "Easy", "Normal", "Normal", "Hard", "Hard" } }
@@ -797,6 +814,112 @@ DuelConfig.Rounds = {
 	VersusTime = 2.4, -- the versus screen before round 1
 	IntroTime = 1.8, -- "ROUND n" ... "FIGHT!"
 	KoTime = 3.2, -- the round's end: K.O. / TIME, the winner's pose
+	EntranceTime = 2.4, -- round 1: after the versus screen, each fighter makes their entrance (Entrances below)
+}
+
+-- ENTRANCES: how each fighter arrives as a match opens (round 1, after the versus screen, before ROUND 1).
+-- Told with the fighter's own animations and moves only: no effects laid over them. Every fighter has one,
+-- free; nothing to buy. Drawn by the client (Duels.Entrance plays it on the fighter's sprite: the body
+-- itself already stands on its mark, so the fight is never affected).
+-- Steps play in order, then the fighter idles. Each step: Anim (a v2 animation), Dur (seconds), Rate (the
+-- animation's speed, default 1), Ease ("In" | "Out" | "InOut" | "Linear"), Arc (studs of hop added over the
+-- step), Flicker (the sprite blinks in and out, more present as the step goes on), and To = the channels at
+-- the step's end (From = the step's start; each step starts where the last ended):
+--   X  studs BEHIND the mark (away from the opponent)     Y  studs above the floor
+--   A  transparency (1 = unseen)                          W, H  width / height (H grows up from the feet)
+--   Dark  0..1 the sprite drawn darker (a shadow, 1 = black)
+-- Before the first step the fighter is held at its From (off stage, unseen ...), so the versus screen never
+-- hides a half-played entrance. Slot 2 (and 4) start Stagger seconds after slot 1 (and 3).
+DuelConfig.Entrances = {
+	Stagger = 0.4,
+	Start = { X = 0, Y = 0, A = 0, W = 1, H = 1, Dark = 0 },
+	KODI = { Say = "Prowls in low, then rears up", Steps = {
+		{ Anim = "crouch_idle", Dur = 0.85, From = { X = 11 }, To = { X = 0 }, Ease = "Out" },
+		{ Anim = "victory", Dur = 1.05 },
+	} },
+	VOLT = { Say = "Drops from the sky like a crashing mech", Steps = {
+		{ Anim = "fall", Dur = 0.5, From = { Y = 22 }, To = { Y = 0 }, Ease = "In" },
+		{ Anim = "land", Dur = 0.45, Rate = 0.6 },
+		{ Anim = "block_hold", Dur = 0.55 },
+	} },
+	GANTO = { Say = "Fades in at prayer, then rises to guard", Steps = {
+		{ Anim = "crouch_idle", Dur = 0.8, From = { A = 1 }, To = { A = 0 }, Ease = "Out" },
+		{ Anim = "getup", Dur = 0.45 },
+		{ Anim = "block_hold", Dur = 0.55 },
+	} },
+	ODO = { Say = "Vaults in on the staff", Steps = {
+		{ Anim = "rise", Dur = 0.4, From = { X = 12 }, To = { X = 5, Y = 6 }, Ease = "Out" },
+		{ Anim = "fall", Dur = 0.35, To = { X = 0, Y = 0 }, Ease = "In" },
+		{ Anim = "land", Dur = 0.3 },
+		{ Anim = "special1", Dur = 0.7 },
+	} },
+	BRAKKA = { Say = "Leaps in, cleaver first", Steps = {
+		{ Anim = "jump_start", Dur = 0.2, From = { X = 13 } },
+		{ Anim = "Air", Dur = 0.55, To = { X = 0 }, Arc = 7, Ease = "Linear" },
+		{ Anim = "Spike", Dur = 0.55 },
+		{ Anim = "crouch_idle", Dur = 0.35 },
+	} },
+	SEIRYU = { Say = "Steps out through an unseen door", Steps = {
+		{ Anim = "idleA", Dur = 0.7, From = { X = 1.6, W = 0, A = 0.3 }, To = { W = 1, A = 0 }, Ease = "InOut" },
+		{ Anim = "walkA", Dur = 0.5, To = { X = 0 }, Rate = 0.8 },
+		{ Anim = "special2", Dur = 0.7 },
+	} },
+	MARLO = { Say = "Sprints in and skids to a stop", Steps = {
+		{ Anim = "walkA", Dur = 0.55, From = { X = 16 }, To = { X = 1.2 }, Rate = 2.2, Ease = "Linear" },
+		{ Anim = "dodge_back", Dur = 0.3, To = { X = 0 }, Ease = "Out" },
+		{ Anim = "victory", Dur = 0.95 },
+	} },
+	NYX = { Say = "Glitches in like a bad signal", Steps = {
+		{ Anim = "idleA", Dur = 0.9, From = { X = 0.6 }, To = { X = 0 }, Flicker = 14 },
+		{ Anim = "special1", Dur = 0.75 },
+	} },
+	RIME = { Say = "Glides in on a sheet of ice", Steps = {
+		{ Anim = "dodge_forward", Dur = 0.75, From = { X = 14 }, To = { X = 0 }, Ease = "Out", Rate = 0.4 },
+		{ Anim = "block_hold", Dur = 0.4 },
+		{ Anim = "idleA", Dur = 0.4 },
+	} },
+	LIN = { Say = "Floats down softly", Steps = {
+		{ Anim = "fall", Dur = 1.1, From = { Y = 9, A = 0.6 }, To = { Y = 0, A = 0 }, Ease = "Out", Rate = 0.4 },
+		{ Anim = "land", Dur = 0.3, Rate = 0.8 },
+		{ Anim = "special2", Dur = 0.55 },
+	} },
+	TINK = { Say = "Bounces in, three hops", Steps = {
+		{ Anim = "rise", Dur = 0.32, From = { X = 12 }, To = { X = 7 }, Arc = 3.2, Ease = "Linear" },
+		{ Anim = "rise", Dur = 0.28, To = { X = 3 }, Arc = 2.2, Ease = "Linear" },
+		{ Anim = "rise", Dur = 0.24, To = { X = 0 }, Arc = 1.2, Ease = "Linear" },
+		{ Anim = "land", Dur = 0.25 },
+		{ Anim = "victory", Dur = 0.7 },
+	} },
+	AUREL = { Say = "Swoops down from the sun", Steps = {
+		{ Anim = "dodge_forward", Dur = 0.75, From = { X = 12, Y = 14 }, To = { X = 0, Y = 0 }, Ease = "Out", Rate = 0.35 },
+		{ Anim = "land", Dur = 0.35 },
+		{ Anim = "victory", Dur = 0.85 },
+	} },
+	PIP = { Say = "Rises up out of the ink", Steps = {
+		{ Anim = "crouch_idle", Dur = 0.7, From = { H = 0, Dark = 1 }, To = { H = 1, Dark = 0.6 }, Ease = "Out" },
+		{ Anim = "getup", Dur = 0.45, To = { Dark = 0 } },
+		{ Anim = "special1", Dur = 0.6 },
+	} },
+	GRIMHOLD = { Say = "Marches in and lifts the hammer", Steps = {
+		{ Anim = "walkA", Dur = 1.0, From = { X = 9 }, To = { X = 0 }, Rate = 0.7, Ease = "Linear" },
+		{ Anim = "Launch", Dur = 0.8, Rate = 0.8 },
+	} },
+	TESSHIN = { Say = "A blur, then perfectly still", Steps = {
+		{ Anim = "idleA", Dur = 0.35, From = { X = 16, A = 1 }, To = { X = 16, A = 1 } },
+		{ Anim = "dodge_forward", Dur = 0.16, From = { X = 16, A = 0 }, To = { X = 0 }, Ease = "Out" },
+		{ Anim = "crouch_idle", Dur = 0.75 },
+		{ Anim = "getup", Dur = 0.4 },
+	} },
+	KAGE = { Say = "Steps out of their own shadow", Steps = {
+		{ Anim = "crouch_idle", Dur = 0.8, From = { A = 1, Dark = 1 }, To = { A = 0, Dark = 1 }, Ease = "Out" },
+		{ Anim = "getup", Dur = 0.45, To = { Dark = 0 } },
+		{ Anim = "special2", Dur = 0.55 },
+	} },
+	VESPER = { Say = "Flips in over the top", Steps = {
+		{ Anim = "Air2", Dur = 0.6, From = { X = 10, Y = 10 }, To = { X = 0, Y = 0 }, Arc = 3, Ease = "Linear" },
+		{ Anim = "crouch_idle", Dur = 0.3 },
+		{ Anim = "victory", Dur = 0.9 },
+	} },
 }
 
 DuelConfig.PickCooldown = 0.4 -- seconds between fighter picks a player may send

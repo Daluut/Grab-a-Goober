@@ -1,7 +1,7 @@
 --[[
 	COSMETIC FX  (StarterPlayerScripts.Duels.CosmeticFx)   how every cosmetic LOOKS, drawn in pixels (no uploads)
 	One place for all of them, so the shop preview is exactly what the fight shows:
-	  Effects   Trail / Spark / UltFx previews and every Victory / Intro style: a pool of square pixels whose
+	  Effects   Trail / Spark / UltFx previews and every Victory style: a pool of square pixels whose
 	            places are worked out from the time each frame (no physics, cheap on phones)
 	  Emotes    a pixel sticker in a speech bubble (CosmeticFx.Sticker); over a fighter: CosmeticFx.Emote
 	  Borders   the frame round a portrait (CosmeticFx.Border): Solid, Double, Studs, Rainbow
@@ -11,9 +11,8 @@
 	    DestroyHost (remove the host when it ends), ZIndex, Still (one frame, not animated; At = share of the loop)
 	CosmeticFx.Stop(fx)    CosmeticFx.Step(now, views?)   (views: the fighters, for emotes over their heads)
 	CosmeticFx.Sticker(parent, sticker, props) -> frame     CosmeticFx.Border(frame, item | nil)
-	CosmeticFx.Intro(model)     the body's equipped INTRO on it (round 1)
 	CosmeticFx.Emote(model, id) the emote bubble over a body (the server sets EmoteId / EmoteN on it)
-	CosmeticFx.Styles     the style names every Victory / Intro item may use
+	CosmeticFx.Styles     the style names every Victory item may use
 	CosmeticFx.HideEmotes = true hides other players' emotes (SETTINGS)
 ]]
 local RS = game:GetService("ReplicatedStorage")
@@ -388,20 +387,6 @@ end
 local function worn(model, kind)
 	local it = DuelConfig.ShopById[model:GetAttribute(kind) or ""]
 	return it and it.Kind == kind and it or nil
-end
-
--- the INTRO cosmetic, played once on the fighter as round 1 opens
-function CosmeticFx.Intro(model)
-	local it = model and worn(model, "Intro")
-	if not it then
-		return nil
-	end
-	local bb = billboard(model, "CosIntro", UDim2.new(7, 0, 9, 0), Vector3.new(0, 2.4, 0))
-	if not bb then
-		return nil
-	end
-	bb.AlwaysOnTop = false
-	return CosmeticFx.Play(bb, it, { Loop = false, Duration = 1.6, DestroyHost = true })
 end
 
 local emoteGui = {} -- [model] = { Gui, Until }

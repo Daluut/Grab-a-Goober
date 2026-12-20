@@ -27,7 +27,7 @@ local C = DuelConfig.Ui
 local R = DuelConfig.Rounds
 local ui = {}
 local router, net
-local shownMatch, skipVs = -1, false
+local shownMatch, skipVs = "", false
 
 -- our match instance's attributes (DuelPhase, DuelRound, ...) and bodies
 local wsa = MatchLink.Get
@@ -232,13 +232,18 @@ function MatchScreens.Build(hud, r, remote)
 	return root
 end
 
-local function setArt(box, key, n, mirrored)
-	if ui[key] then
-		FighterArt.Set(ui[key], n)
-	else
+-- the skin a body wears (an id, or nil for the fighter's own colours)
+local function skinOf(m)
+	local s = m and m:GetAttribute("Skin")
+	return (s ~= nil and s ~= "") and s or nil
+end
+
+local function setArt(box, key, n, mirrored, skin)
+	if not ui[key] then
 		-- one above its box: with Global sorting (Studio) a lower ZIndex would draw under the dark results sheet
 		ui[key] = FighterArt.Sprite(box, n, { Name = "Art", ZIndex = box.ZIndex + 1, Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromScale(1, 1) }, nil, mirrored)
 	end
+	FighterArt.Set(ui[key], n, skin) -- in the skin they wear
 end
 
 function MatchScreens.Skip()
@@ -270,8 +275,10 @@ function MatchScreens.Step(now)
 	-- VERSUS (round 1 of a new match)
 	local round = wsa("DuelRound", 1)
 	local showVs = active and phase == "intro" and round == 1 and t < R.VersusTime and not skipVs
-	if phase == "intro" and round == 1 and matchId ~= shownMatch then
-		shownMatch = matchId
+	-- (a new match: its number and the moment its intro began; a match instance used again counts from 1 again)
+	local vsKey = MatchLink.Id() .. ":" .. matchId .. ":" .. at
+	if phase == "intro" and round == 1 and vsKey ~= shownMatch then
+		shownMatch = vsKey
 		skipVs = false
 		showVs = t < R.VersusTime
 		for slot = 1, 2 do
@@ -288,7 +295,7 @@ function MatchScreens.Step(now)
 			h.Title.Text = title and title.Name or rr.Title:upper()
 			h.Edge.BackgroundColor3 = rr.Accent
 			CosmeticFx.Border(h.Plate, m and DuelConfig.ShopById[m:GetAttribute("Border") or ""])
-			setArt(h.ArtBox, "VsArt" .. slot, n, slot == 2)
+			setArt(h.ArtBox, "VsArt" .. slot, n, slot == 2, skinOf(m))
 		end
 		UISound.Play("Confirm")
 	end
@@ -326,7 +333,7 @@ function MatchScreens.Step(now)
 		end
 	end
 	if phase == "intro" then
-		local roundStart = round == 1 and R.VersusTime or 0
+		local roundStart = round == 1 and (R.VersusTime + (R.EntranceTime or 0)) or 0 -- (after the entrances)
 		local into = t - roundStart
 		if into >= 0 then
 			local need = wsa("DuelRoundsToWin", 2)
@@ -336,11 +343,6 @@ function MatchScreens.Step(now)
 				if ui.Banner.Text ~= text or not ui.Banner.Visible then
 					banner(text, C.Paper)
 					UISound.Play("Round")
-					if round == 1 then -- each fighter's INTRO cosmetic as the first round opens
-						for slot = 1, MatchLink.Get("Size", 2) or 2 do
-							CosmeticFx.Intro(bodyIn(slot))
-						end
-					end
 				end
 			elseif ui.Banner.Text ~= "FIGHT!" then
 				banner("FIGHT!", C.Gold)
@@ -349,7 +351,7 @@ function MatchScreens.Step(now)
 		end
 	end
 	-- the stage card: slides in as round 1 opens, holds, then slides back out before FIGHT!
-	local into1 = t - R.VersusTime
+	local into1 = t - R.VersusTime - (R.EntranceTime or 0)
 	local cardOn = phase == "intro" and round == 1 and into1 >= 0 and into1 < R.IntroTime - 0.5
 	ui.StageCard.Visible = cardOn
 	if cardOn then
@@ -400,7 +402,7 @@ function MatchScreens.Step(now)
 		for i, mark in ipairs(ui.ResRows) do
 			mark.Visible = i == w
 		end
-		setArt(ui.ResArt, "ResArtRec", n, false)
+		setArt(ui.ResArt, "ResArtRec", n, false, skinOf(wm))
 		-- the winning pose, held on its last drawing (no drop back into the idle, which steps like a walk)
 		ui.ResArtRec.NoSettle = true
 		FighterArt.PlayHold(ui.ResArtRec, "victory", math.huge)
@@ -416,13 +418,12 @@ function MatchScreens.Step(now)
 			ui.ResDmgBar[slot].BackgroundColor3 = fid and DuelConfig.Roster[fid].Accent or C.Gold
 			if fid then
 				local key = "ResFace" .. slot
-				if ui[key] then
-					FighterArt.Set(ui[key], fid)
-				else
+				if not ui[key] then
 					local box = ui.ResFaceBox[slot]
 					ui[key] = FighterArt.Sprite(box, fid, { Name = "Art", ZIndex = box.ZIndex + 1, Size = UDim2.fromScale(1, 1) }, "face", false)
 					ui[key].Fill, ui[key].Still = true, true -- the same head-and-shoulders framing as the roster tiles
 				end
+				FighterArt.Set(ui[key], fid, skinOf(m)) -- in the skin they wore
 			end
 		end
 		ui.Rematch.Label.Text = "REMATCH"

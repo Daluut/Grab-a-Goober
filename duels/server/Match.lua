@@ -125,7 +125,8 @@ local function startRound(self)
 		hooks.Reset(m, slot, st.Round > 1)
 	end
 	phase(self, "intro")
-	st.IntroLen = st.Round == 1 and (R.VersusTime + R.IntroTime) or R.IntroTime
+	-- round 1: the versus screen, each fighter's entrance (DuelConfig.Entrances), then ROUND 1 ... FIGHT!
+	st.IntroLen = st.Round == 1 and (R.VersusTime + (R.EntranceTime or 0) + R.IntroTime) or R.IntroTime
 end
 
 local function newMatch(self, pair)

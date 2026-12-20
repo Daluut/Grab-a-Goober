@@ -25,6 +25,7 @@ local Moves = require(RS.Duels:WaitForChild("Moves"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local Entrance = require(script.Parent:WaitForChild("Entrance"))
 local DEPTH = 0.6 -- studs in front of the stage (so the sprite draws over the floor)
 
 local FighterView = {}
@@ -258,7 +259,16 @@ function FighterView:Update(now, opponentX)
 	local st = self.State
 	local act, age = self:Action()
 	local def, f, v2def, v2i
-	if self.Set.V == 2 then
+	-- ENTRANCE (round 1, as the match opens): the fighter's own arrival, played on the sprite only
+	local ent = self.Set.V == 2 and not act and Entrance.For(self.Model) or nil
+	if ent then
+		if opponentX then
+			self.Face = opponentX >= pos.X and 1 or -1
+		end
+		v2def = SpriteSet.Def(self.Set, ent.Anim)
+		v2i = SpriteSet.Index(v2def, ent.T)
+		self.EvKey = nil -- (no frame events: an entrance swings at no one)
+	elseif self.Set.V == 2 then
 		v2def, v2i = self:FrameV2(act, age, st, grounded, now, pos, opponentX)
 	else
 		if act then
@@ -312,6 +322,13 @@ function FighterView:Update(now, opponentX)
 		self.LastV2 = { v2def, v2i }
 		self.LastI = key
 		local image, off, size = SpriteSet.Rect(self.Set, v2def, v2i, self.Face < 0)
+		if ent and ent.W < 1 then -- an unseen door opening: the middle of the frame first
+			off = off + Vector2.new(size.X * (1 - ent.W) / 2, 0)
+			size = Vector2.new(size.X * ent.W, size.Y)
+		end
+		if ent and ent.H < 1 then -- rising out of the floor: the top of the frame first
+			size = Vector2.new(size.X, size.Y * ent.H)
+		end
 		self.Image.Image = image
 		self.Image.ImageRectOffset = off
 		self.Image.ImageRectSize = size
@@ -350,12 +367,30 @@ function FighterView:Update(now, opponentX)
 		cy = v.CenterY + (cy - v.CenterY) * k
 		shudder = 0
 	end
-	if self.K ~= k then
-		self.K = k
-		self.Gui.Size = UDim2.new(set.FrameW * SP * k, 0, set.FrameH * SP * k, 0)
+	local ew, eh = 1, 1
+	if ent then
+		ew, eh = math.max(ent.W, 0), math.clamp(ent.H, 0, 1)
+		cx -= self.Face * ent.X * k -- X studs behind the mark, away from the opponent
+		cy += ent.Y * k
+		cy -= (1 - eh) * set.FrameH * SP * k / 2 -- (cut from the top: the bottom edge stays on the floor)
+		self.Image.ImageTransparency = ent.Shown and math.clamp(ent.A, 0, 1) or 1
+		local d = math.clamp(ent.Dark, 0, 1)
+		self.Image.ImageColor3 = self.Image.ImageColor3:Lerp(Color3.new(0, 0, 0), d * 0.92)
+		self.Entering = true
+	elseif self.Entering then
+		self.Entering = nil
+		self.Image.ImageTransparency = 0
+	end
+	local sizeKey = k * 1e6 + ew * 1e3 + eh
+	if self.K ~= sizeKey then
+		self.K = sizeKey
+		self.Gui.Size = UDim2.new(set.FrameW * SP * k * ew, 0, set.FrameH * SP * k * eh, 0)
 	end
 	self.Gui.StudsOffsetWorldSpace = Vector3.new(cx - pos.X + shudder, cy - pos.Y, DEPTH)
 	self:Tag()
+	if self.TagLabel then
+		self.TagLabel.Visible = not ent or (ew >= 1 and eh >= 1 and ent.Shown and ent.A < 0.5) -- (no tag floating alone)
+	end
 	return act or st.Name
 end
 

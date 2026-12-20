@@ -14,6 +14,7 @@ Output: assets/duels/portraits.png   PER_ROW fighters per row, each fighter = 4 
 in DuelConfig.Art.Portraits.Id; CombatHud picks the cell for the fighter's health.
 Also assets/duels/portraits_preview.png (2x, every fighter's four states).
 Run: python tools/duel_portraits.py      (needs numpy, pillow, scipy)
+     python tools/duel_portraits.py --skins   -> assets/duels/portraits_skins.png (every fighter in their skin)
 """
 import os
 import sys
@@ -149,13 +150,16 @@ def damage(img, head, state, seed):
 	return img
 
 
-def build(path, n):
+def build(path, n, rc=None):
 	rows = cells(path)
 	out = []
 	head0 = None
 	for state, (r, c) in enumerate(STATES, start=1):
 		cell = rows[r][c] if c < len(rows[r]) and bbox(rows[r][c]) else rows[0][0]
 		img = scale_rgba(cell, 1, sharpen=70)
+		if rc:  # a SKIN: the same recolour as its fight sheets, before the damage is painted (blood stays red)
+			from skin_sheets import recolor
+			img = recolor(img, *rc)
 		out.append(crop(img))
 	pal = palettize([o[0] for o in out], 40)
 	res = []
@@ -164,7 +168,15 @@ def build(path, n):
 	return res
 
 
-def main():
+def main(skins=False):
+	"""skins=True: assets/duels/portraits_skins.png, the same layout with every fighter in their SKIN's colours
+	(Cosmetics.lua: the one Skin per fighter and its Recolor). Upload it and put the id in
+	DuelConfig.Art.Portraits.SkinId: the HUD shows it while that skin is worn."""
+	recolors = {}
+	if skins:
+		from skin_sheets import skins as skin_list
+		for sid, fighter, *rc in skin_list():
+			recolors[fighter] = rc
 	# the roster's own folders, in slot order (the sheets folder also keeps retired fighters: 01_kaze, 09_hayate)
 	from duel_fighters_v2 import FOLDERS
 	files = [f + ".webp" for f in FOLDERS]
@@ -173,16 +185,19 @@ def main():
 	sheet = Image.new("RGBA", (PER_ROW * 4 * CELL, rows * CELL), (0, 0, 0, 0))
 	prev = Image.new("RGBA", (4 * CELL, count * CELL), (24, 22, 44, 255))
 	for i, f in enumerate(files):
-		cellsN = build(os.path.join(SRC, f), i + 1)
+		if skins and (i + 1) not in recolors:
+			continue
+		cellsN = build(os.path.join(SRC, f), i + 1, recolors.get(i + 1) if skins else None)
 		for s, img in enumerate(cellsN):
 			im = Image.fromarray(img, "RGBA")
 			sheet.paste(im, (((i % PER_ROW) * 4 + s) * CELL, (i // PER_ROW) * CELL))
 			prev.alpha_composite(im, (s * CELL, i * CELL))
 		print(f, "4 states")
-	sheet.save(os.path.join(OUT, "portraits.png"))
-	prev.resize((prev.width * 2, prev.height * 2), Image.NEAREST).save(os.path.join(OUT, "portraits_preview.png"))
-	print("portraits.png", sheet.size)
+	name = "portraits_skins" if skins else "portraits"
+	sheet.save(os.path.join(OUT, name + ".png"))
+	prev.resize((prev.width * 2, prev.height * 2), Image.NEAREST).save(os.path.join(OUT, name + "_preview.png"))
+	print(name + ".png", sheet.size)
 
 
 if __name__ == "__main__":
-	main()
+	main(skins="--skins" in sys.argv)

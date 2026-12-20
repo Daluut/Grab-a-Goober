@@ -31,6 +31,7 @@
 	  Profile.Equip(player, itemId)   Profile.Unequip(player, kind, fighterName)   Profile.Buy(player, itemId)
 	  Profile.SaveLoadout(player, slot, name)   Profile.UseLoadout(player, slot)   Profile.SetClub(player, active)
 	  Profile.Own(player, itemId)   (grants an item for good: passes, bundles, seasons, the club's monthly gift)
+	SchemaVersion 6 retires the INTRO cosmetics: each one owned becomes its coins (Cosmetics.Retired), logged.
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
@@ -38,7 +39,7 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local SafeStore = require(script.Parent:WaitForChild("SafeStore"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 
-local Profile = { SaveGap = 8, AutoSave = 60, Version = 5, MaxReceipts = 200, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
+local Profile = { SaveGap = 8, AutoSave = 60, Version = 6, MaxReceipts = 200, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
 local SHOP = DuelConfig.Shop
 local Cosmetics = DuelConfig.Cosmetics
 local SLOTS = Cosmetics.Slots
@@ -67,8 +68,29 @@ local function migrate(t)
 		t.Club = type(t.Club) == "table" and t.Club or {}
 		t.SchemaVersion = 5
 	end
+	if (tonumber(t.SchemaVersion) or 1) < 6 then
+		-- v6: the INTRO cosmetics are retired (every fighter has their own entrance now). Each one owned is paid
+		-- back in coins (Cosmetics.Retired) and logged, once; nothing else changes.
+		local paid = 0
+		if type(t.Owned) == "table" then
+			for id, coins in pairs(Cosmetics.Retired) do
+				if t.Owned[id] == true then
+					t.Owned[id] = nil
+					paid += coins
+				end
+			end
+		end
+		if paid > 0 then
+			t.Coins = (tonumber(t.Coins) or SHOP.StartCoins) + paid
+			t.Log = type(t.Log) == "table" and t.Log or {}
+			table.insert(t.Log, { R = "Intro refund", N = paid, T = os.time() })
+			t.IntroRefund = paid -- (told to the player once: Net "Coins")
+		end
+		t.SchemaVersion = 6
+	end
 	return t
 end
+Profile.Migrate = migrate -- (tests)
 local store = SafeStore.new("DuelProfile_v1", { Version = Profile.Version, Migrate = migrate })
 Profile.Store = store
 
@@ -368,6 +390,11 @@ function Profile.Load(player)
 		net:FireClient(player, "DataWarning", "DATA NOT LOADED: PROGRESS WILL NOT SAVE THIS SESSION")
 	end
 	publish(player)
+	if ok and type(saved) == "table" and (tonumber(saved.IntroRefund) or 0) > 0 then
+		-- (SchemaVersion 6) the retired intros were paid back: say so, and save the change soon
+		net:FireClient(player, "Coins", saved.IntroRefund, "IntroRefund")
+		changed(player)
+	end
 	return data[player]
 end
 

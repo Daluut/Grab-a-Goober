@@ -68,6 +68,36 @@ local function moving()
 	return not Kit.StillMenus
 end
 
+-- SKINS (Duels.Cosmetics, Kind "Skin"): the profile is the shop's copy (ShopScreen.Data)
+local function profile()
+	local ok, Shop = pcall(require, script.Parent:WaitForChild("ShopScreen"))
+	return ok and Shop.Data or nil
+end
+-- the skin of fighter n, once its art is uploaded (nil: none yet)
+function CharacterSelect.SkinFor(n)
+	for _, it in ipairs(DuelConfig.Shop.Items) do
+		if it.Kind == "Skin" and it.Fighter == n and DuelConfig.Cosmetics.Uploaded(it) then
+			return it
+		end
+	end
+	return nil
+end
+function CharacterSelect.WornSkin(name)
+	local d = profile()
+	local id = d and d.Equipped and d.Equipped.Skins and d.Equipped.Skins[name]
+	return (id and id ~= "" and DuelConfig.ShopById[id]) and id or nil
+end
+function CharacterSelect.OwnsSkin(id)
+	local d = profile()
+	return d ~= nil and d.Owned ~= nil and d.Owned[id] == true
+end
+-- a palette colour for a skin: the fighter's colour turned the way the skin's Recolor turns the art
+function CharacterSelect.SkinColor(accent, it)
+	local rc = it.Recolor or { 0, 1, 1 }
+	local h, sat, v = accent:ToHSV()
+	return Color3.fromHSV((h + (rc[1] or 0) / 360) % 1, math.clamp(sat * (rc[2] or 1), 0, 1), math.clamp(v * (rc[3] or 1), 0, 1))
+end
+
 function CharacterSelect.Build(router, stage)
 	local Roster = DuelConfig.Roster
 	local slots = DuelConfig.RosterSlots
@@ -279,23 +309,28 @@ function CharacterSelect.Build(router, stage)
 	self.MasteryIcon = Kit.icon(nxt, "Coin", C.Gold, { Name = "NextIcon", Position = UDim2.fromScale(0.04, 0.12), Size = UDim2.fromScale(0.2, 0.76) })
 	self.MasteryNextBox = nxt
 	self.MasteryNext = Kit.text(nxt, { Name = "Next", Text = "", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.3, 0.26), Size = UDim2.fromScale(0.66, 0.48) })
-	-- SKINS: the fighter's palette, and two more slots that are not made yet (shown locked, not faked)
+	-- SKINS: the fighter's colours (DEFAULT) and their skin, as palettes. Pressing one shows it on the fighter
+	-- in the middle; an owned one is worn at once (the server checks you own it); one not owned says where
+	-- to get it. Only skins whose art is uploaded are shown (nothing faked).
 	local skins = Kit.panel(stage, { Name = "Skins", Position = UDim2.fromScale(0.035, 0.82), Size = UDim2.fromScale(0.42, 0.07) })
 	Kit.text(skins, { Name = "Head", Text = "SKINS", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.025, 0.3), Size = UDim2.fromScale(0.12, 0.4) })
 	self.Swatches = {}
-	for i = 1, 3 do
-		local sw = Kit.make("Frame", { Name = "Swatch" .. i, BackgroundColor3 = C.Ink, BorderSizePixel = 0, Position = UDim2.fromScale(0.16 + (i - 1) * 0.105, 0.14), Size = UDim2.fromScale(0.09, 0.72) }, skins)
-		Kit.make("UIStroke", { Name = "Edge", Color = i == 1 and C.Paper or C.Plum, Thickness = 2 }, sw)
+	for i = 1, 2 do
+		local sw = Kit.make("TextButton", { Name = "Swatch" .. i, Text = "", AutoButtonColor = false, BackgroundColor3 = C.Ink, BorderSizePixel = 0, Position = UDim2.fromScale(0.16 + (i - 1) * 0.105, 0.14), Size = UDim2.fromScale(0.09, 0.72) }, skins)
+		local edge = Kit.make("UIStroke", { Name = "Edge", Color = C.Plum, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, sw)
 		local cells = {}
 		for k = 1, 3 do
 			cells[k] = Kit.make("Frame", { Name = "C" .. k, BackgroundColor3 = C.Coal, BorderSizePixel = 0, Position = UDim2.fromScale((k - 1) / 3, 0), Size = UDim2.fromScale(1 / 3 + 0.001, 1) }, sw)
 		end
-		if i > 1 then
-			Kit.icon(sw, "Lock", C.Dim, { Name = "Lock", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.6) })
-		end
-		self.Swatches[i] = { Frame = sw, Cells = cells }
+		local lock = Kit.icon(sw, "Lock", C.Paper, { Name = "Lock", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.55, 0.55), Visible = false })
+		local on = Kit.make("Frame", { Name = "On", BackgroundColor3 = C.Gold, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1.08), Size = UDim2.fromScale(0.6, 0.1), Visible = false }, sw)
+		self.Swatches[i] = { Frame = sw, Cells = cells, Edge = edge, Lock = lock, On = on }
+		sw.Activated:Connect(function()
+			self:PickSkin(i)
+		end)
 	end
-	self.SkinNote = Kit.text(skins, { Name = "Note", Text = "DEFAULT   MORE PALETTES: NOT MADE YET", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.49, 0.34), Size = UDim2.fromScale(0.49, 0.32) })
+	self.SkinNote = Kit.text(skins, { Name = "Note", Text = "DEFAULT", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.39, 0.16), Size = UDim2.fromScale(0.59, 0.32) })
+	self.SkinHint = Kit.text(skins, { Name = "Hint", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.39, 0.54), Size = UDim2.fromScale(0.59, 0.28) })
 
 	-- RIGHT: information panel -------------------------------------------------------------------------------
 	local info = Kit.panel(stage, { Name = "Info", Position = UDim2.fromScale(0.7, 0.12), Size = UDim2.fromScale(0.27, 0.76), ClipsDescendants = true })
@@ -470,7 +505,7 @@ function CharacterSelect.Build(router, stage)
 	-- the small things the screen animates: the slide, the colour, the bars, the lore, the flash and sparks
 	local function slideIn(n)
 		local tok = self.SlideTok
-		FighterArt.Set(self.Fighter, n)
+		FighterArt.Set(self.Fighter, n, self.SkinView)
 		FighterArt.PlayHold(self.Fighter, "victory", poseHold(n, POSE_HOLD)) -- their intro pose, held a moment, then idle
 		self.TauntAt = os.clock() + CharacterSelect.TauntEvery
 		self.Fighter.Label.ImageTransparency = 0
@@ -540,12 +575,8 @@ function CharacterSelect.Build(router, stage)
 				edge.Color = i == 3 and C.Gold or C.Plum
 			end
 		end
-		for k, sw in ipairs(self.Swatches) do -- the default palette: the fighter's colour, their dark and light
-			local cols = k == 1 and r and { accent, accent:Lerp(Color3.new(0, 0, 0), 0.55), accent:Lerp(Color3.new(1, 1, 1), 0.55) } or { C.Coal, C.Coal, C.Coal }
-			for j, cell in ipairs(sw.Cells) do
-				cell.BackgroundColor3 = cols[j]
-			end
-		end
+		self.SkinView = r and CharacterSelect.WornSkin(r.Name) or nil -- the fighter in the middle wears what you wear
+		self:ShowSkins()
 		self.PreviewAt, self.PreviewSlot = os.clock(), 0
 		-- the diagonal wipe across the panel
 		if not instant and moving() then
@@ -761,6 +792,87 @@ function CharacterSelect.Build(router, stage)
 				router.Picked(n, self.Intent)
 			end
 		end)
+	end
+
+	-- SKINS: what the strip shows for the fighter under the cursor, and the fighter in the middle in it
+	function self:ShowSkins()
+		local r = Roster[self.Cursor]
+		local skin = r and CharacterSelect.SkinFor(self.Cursor)
+		local worn = r and CharacterSelect.WornSkin(r.Name)
+		local accent = r and r.Accent or C.Coal
+		for k, sw in ipairs(self.Swatches) do
+			local it = k == 2 and skin or nil -- (1: DEFAULT, 2: the skin)
+			sw.Frame.Visible = r ~= nil and (k == 1 or it ~= nil)
+			local base = (k == 2 and it) and CharacterSelect.SkinColor(accent, it) or accent
+			local cols = { base, base:Lerp(Color3.new(0, 0, 0), 0.55), base:Lerp(Color3.new(1, 1, 1), 0.55) }
+			for j, cell in ipairs(sw.Cells) do
+				cell.BackgroundColor3 = cols[j]
+			end
+			local id = it and it.Id or nil
+			local shown = (self.SkinView or nil) == id
+			sw.Edge.Color = shown and C.Paper or C.Plum
+			sw.Edge.Thickness = shown and 3 or 2
+			sw.On.Visible = (worn or nil) == id
+			sw.Lock.Visible = it ~= nil and not CharacterSelect.OwnsSkin(it.Id)
+		end
+		local it = self.SkinView and DuelConfig.ShopById[self.SkinView]
+		if not r then
+			self.SkinNote.Text, self.SkinHint.Text = "", ""
+		elseif not it then
+			self.SkinNote.Text = "DEFAULT"
+			self.SkinHint.Text = worn == nil and "WEARING" or (skin and "PRESS TO WEAR" or "NO SKINS YET")
+		else
+			local name = it.Name:match(":%s*(.+)$") or it.Name
+			self.SkinNote.Text = name
+			if worn == it.Id then
+				self.SkinHint.Text = "WEARING"
+			elseif CharacterSelect.OwnsSkin(it.Id) then
+				self.SkinHint.Text = "PRESS TO WEAR"
+			else
+				self.SkinHint.Text = it.Price and ("SHOP: " .. it.Price .. " COINS") or ("FROM: " .. string.upper(it.Source or "THE SHOP"))
+			end
+		end
+		self.SkinHint.TextColor3 = (it and not CharacterSelect.OwnsSkin(it.Id)) and C.Gold or C.Dim
+		if r and self.Fighter.Skin ~= self.SkinView then
+			self.Fighter.Skin = self.SkinView
+		end
+		-- the roster tiles wear what you wear
+		for n, t in pairs(self.Tiles) do
+			local rr = Roster[n]
+			if t.Face and rr then
+				t.Face.Skin = CharacterSelect.WornSkin(rr.Name)
+			end
+		end
+	end
+
+	-- a palette pressed: shown on the fighter; worn if it is yours
+	function self:PickSkin(i)
+		local r = Roster[self.Cursor]
+		if not r then
+			return
+		end
+		local it = i == 2 and CharacterSelect.SkinFor(self.Cursor) or nil
+		if i == 2 and not it then
+			return
+		end
+		self.SkinView = it and it.Id or nil
+		local worn = CharacterSelect.WornSkin(r.Name)
+		local net = router.Net
+		if it and CharacterSelect.OwnsSkin(it.Id) then
+			if worn ~= it.Id and net then
+				net:FireServer("Equip", it.Id)
+			end
+			UISound.Play("Confirm")
+		elseif not it then
+			if worn and net then
+				net:FireServer("Equip", "Skin", r.Name) -- back to their own colours
+			end
+			UISound.Play("Confirm")
+		else
+			UISound.Play("Move") -- not yours: a look only
+		end
+		self.FxAt = moving() and os.clock() or self.FxAt -- the accent flash on the fighter
+		self:ShowSkins()
 	end
 
 	function self:ShowMastery(r)

@@ -39,6 +39,16 @@ def asset_map():
     for n, ids in re.findall(r"\[(\d+)\] = \{ Sheets = \{ ([\d, ]+) \} \}", cfg):
         for k, sid in enumerate(ids.split(","), start=1):
             m[sid.strip()] = os.path.join(ROOT, "assets", "duels", "v2", f"fighter_{int(n):02d}_{k}.png")
+    # skins (tools/skin_sheets.py -> assets/duels/v2/skins/<Id>_<k>.png) and their HUD faces
+    cos = open(os.path.join(ROOT, "duels", "shared", "Cosmetics.lua"), encoding="utf-8").read()
+    for sid, ids in re.findall(r'Id = "(Skin\w+)", Kind = "Skin".*?Sheets = \{ ([\d, ]+) \}', cos):
+        for k, iid in enumerate(ids.split(","), start=1):
+            m[iid.strip()] = os.path.join(ROOT, "assets", "duels", "v2", "skins", f"{sid}_{k}.png")
+    for sid, iid in re.findall(r'Id = "(Skin\w+)", Kind = "Skin".*?UltSheet = (\d+)', cos):
+        m[iid] = os.path.join(ROOT, "assets", "duels", "v2", "skins", f"{sid}_2.png")
+    psk = re.search(r"SkinId = (\d+)", cfg)
+    if psk and psk.group(1) != "0":
+        m[psk.group(1)] = os.path.join(ROOT, "assets", "duels", "portraits_skins.png")
     for name in os.listdir(os.path.join(ROOT, "duels", "shared", "Maps")):
         mid = name[:-4]
         if mid == "init":

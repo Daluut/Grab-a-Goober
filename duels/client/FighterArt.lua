@@ -10,7 +10,7 @@
 	and then fall back to idle (used for the pick intro).
 
 	FighterArt.Sprite(parent, n, props, kind, mirrored) -> rec
-	FighterArt.Set(rec, n)            FighterArt.Play(rec, "jump", "land")  (one-shots in order, then idle)    FighterArt.Step(now)
+	FighterArt.Set(rec, n, skin?)     FighterArt.Play(rec, "jump", "land")  (one-shots in order, then idle)    FighterArt.Step(now)
 	FighterArt.Preload()              loads both sheets up front so switching fighters never flashes empty
 	FighterArt.MoveTo(rec, udim2)     moves a picture (it is re-placed on whole pixels every frame)
 	Every picture is drawn at a whole-number scale (the biggest that fits the Size it was given) with its
@@ -239,8 +239,9 @@ function FighterArt.Sprite(parent, n, props, kind, mirrored)
 	return rec
 end
 
-function FighterArt.Set(rec, n)
+function FighterArt.Set(rec, n, skin)
 	rec.Fighter = n
+	rec.Skin = (skin ~= nil and skin ~= "") and skin or nil -- a skin's id: drawn in its colours (uploaded skins)
 	rec.Anim, rec.Queue = "idle", nil
 	rec.T0 = os.clock()
 	rec.Label.Image = FighterArt.ImageOf(n)

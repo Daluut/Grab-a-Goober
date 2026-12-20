@@ -186,7 +186,7 @@ scene("stagecard", function()
 	end
 	E.__STEP(DuelConfig.PickCooldown + 1)
 	send(p1, "VsCpu", 3, "Easy", 7, "SunkenTemple")
-	E.__STEP(DuelConfig.Rounds.VersusTime + 0.45)
+	E.__STEP(DuelConfig.Rounds.VersusTime + DuelConfig.Rounds.EntranceTime + 0.45)
 	shot("49_stage_card")
 end)
 scene("tablet", function()
@@ -484,4 +484,67 @@ scene("admin", function()
 		shot("97_admin_" .. page:lower())
 	end
 	AdminP.Open(false)
+end)
+scene("skins", function()
+	local ProfileS = env.require(sfolder.Profile)
+	local pd = ProfileS.Get(p1)
+	go("Main")
+	go("Select")
+	local selS = MenuS.Screens.Select
+	local strip = p1.PlayerGui.DuelMenu.Select.Stage.Skins
+	for _, n in ipairs({ 1, 12 }) do
+		local CSs = env.require(cfolder.CharacterSelect)
+		local skin = CSs.SkinFor(n)
+		if not skin then
+			print("DEBUG no uploaded skin for fighter " .. n)
+		end
+		if skin then
+			pd.Owned[skin.Id] = true
+			send(p1, "GetProfile")
+			selS:SetCursor(n)
+			E.__STEP(4)
+			shot("82_skins_" .. DuelConfig.Roster[n].Name:lower() .. "_default")
+			strip.Swatch2.Activated:Fire()
+			E.__STEP(1.5)
+			shot("82_skins_" .. DuelConfig.Roster[n].Name:lower() .. "_worn")
+		end
+	end
+	-- the match: the worn skin on the versus screen, the HUD's portrait and the results
+	go("Main")
+	E.__STEP(DuelConfig.PickCooldown + 0.2)
+	send(p1, "VsCpu", 1, "Easy", 12, "LanternShrine")
+	E.__STEP(1.2)
+	shot("82_skins_versus")
+	for _ = 1, 80 do
+		if mattr("DuelPhase") == "fight" then
+			break
+		end
+		E.__STEP(0.1)
+	end
+	E.__STEP(0.5)
+	shot("82_skins_hud")
+	send(p1, "Leave")
+	E.__STEP(DuelConfig.PickCooldown + 1)
+end)
+scene("entrances", function()
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(DuelConfig.PickCooldown + 1)
+	go("Main")
+	local R = DuelConfig.Rounds
+	for _, pair in ipairs({ { 1, 2 }, { 3, 4 }, { 5, 6 }, { 7, 8 }, { 9, 10 }, { 11, 12 }, { 13, 14 }, { 15, 16 }, { 17, 1 } }) do
+		E.__STEP(DuelConfig.PickCooldown + 0.2)
+		send(p1, "VsCpu", pair[1], "Easy", pair[2], "LanternShrine")
+		env.require(cfolder.MatchScreens).Skip()
+		local elapsed = 0.1 -- (send steps 0.1 s)
+		local tag = string.format("83_entrance_%s_%s", DuelConfig.Roster[pair[1]].Name:lower(), DuelConfig.Roster[pair[2]].Name:lower())
+		for k, at in ipairs({ 0.25, 0.6, 1.0, 1.5, 2.3 }) do
+			E.__STEP(R.VersusTime + at - elapsed)
+			elapsed = R.VersusTime + at
+			shot(tag .. "_" .. k)
+		end
+		send(p1, "Leave")
+		E.__STEP(DuelConfig.PickCooldown + 1)
+	end
 end)

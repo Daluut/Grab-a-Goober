@@ -278,7 +278,21 @@ function Color3.Lerp(a, b, t)
 	return Color3.new(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t)
 end
 function Color3.ToHSV(c)
-	return 0, 0, math.max(c.R, c.G, c.B)
+	local r, g, b = c.R, c.G, c.B
+	local mx, mn = math.max(r, g, b), math.min(r, g, b)
+	local d = mx - mn
+	local h = 0
+	if d > 0 then
+		if mx == r then
+			h = ((g - b) / d) % 6
+		elseif mx == g then
+			h = (b - r) / d + 2
+		else
+			h = (r - g) / d + 4
+		end
+		h /= 6
+	end
+	return h, mx > 0 and d / mx or 0, mx
 end
 Color3.__eq = function(a, b)
 	return a.R == b.R and a.G == b.G and a.B == b.B
@@ -1562,13 +1576,14 @@ DUEL_SHARED = {
 	  Spark    the colour of the sparks your hits throw (Fx hits)
 	  UltFx    your ultimate cut-in's two colours (Fx.Ultimate)
 	  Victory  a celebration around you on the results podium when you win (CosmeticFx.Victory)
-	  Intro    an entrance effect on your fighter as round 1 starts (CosmeticFx.Intro)
+	  (Intro: retired in C74. Every fighter now has their own entrance for free, DuelConfig.Entrances; the intro
+	  items that were owned are refunded in coins once, Profile SchemaVersion 6, Cosmetics.Retired)
 	  Emote    a pixel sticker bubble over your fighter on the EMOTE key (CosmeticFx.Emote; server rate-limited)
 	  Border   the frame round your portrait on the versus, results and profile screens
 	  Banner   your NAMEPLATE colour on the versus and results screens
 	  Title    the line under your name there
 	An item: { Id, Kind, Name, Desc, Price (coins) | Source (where it comes from: never sold for coins), Color,
-	  Color2, Style (Trail / Victory / Intro / Border look), Sticker (Emote), Fighter + Sheets + Recolor (Skin),
+	  Color2, Style (Trail / Victory / Border look), Sticker (Emote), Fighter + Sheets + Recolor (Skin),
 	  Club = true (usable only while subscribed to the PIXEL CLASH CLUB), Season = "S1" (from that season) }
 	A Skin with an image id of 0 is not uploaded yet: not sold, not shown (DuelConfig.Products' rule for ids).
 	UltSheet (KODI, VOLT, LIN): the skin's copy of the fighter's ultimate-only sheet (<SkinId>_2.png); 0 = the
@@ -1592,14 +1607,13 @@ Cosmetics.Kinds = {
 	Spark = { Label = "HIT EFFECT", Plural = "HIT EFFECTS" },
 	UltFx = { Label = "ULTIMATE EFFECT", Plural = "ULTIMATE FX" },
 	Victory = { Label = "VICTORY ANIMATION", Plural = "VICTORY" },
-	Intro = { Label = "INTRO ANIMATION", Plural = "INTROS" },
 	Emote = { Label = "EMOTE", Plural = "EMOTES" },
 	Border = { Label = "PROFILE BORDER", Plural = "BORDERS" },
 	Banner = { Label = "NAMEPLATE", Plural = "NAMEPLATES" },
 	Title = { Label = "PLAYER TITLE", Plural = "TITLES" },
 }
 -- the order slots are listed, saved and sent in (Skin is per fighter: Equipped.Skins[fighterName])
-Cosmetics.Slots = { "Trail", "Spark", "UltFx", "Victory", "Intro", "Emote", "Border", "Banner", "Title" }
+Cosmetics.Slots = { "Trail", "Spark", "UltFx", "Victory", "Emote", "Border", "Banner", "Title" }
 
 -- the shop's categories, in order (Kinds: what each one lists; Featured / Bundles / Vip are built in the shop)
 Cosmetics.Categories = {
@@ -1609,12 +1623,12 @@ Cosmetics.Categories = {
 	{ Key = "Robux", Label = "ROBUX STORE", Icon = "Coin", Groups = { "Coins", "Exclusive", "Bundles", "Passes" } },
 	{ Key = "Skins", Label = "CHARACTER SKINS", Icon = "Fight", Kinds = { "Skin" } },
 	{ Key = "Weapon", Label = "WEAPON EFFECTS", Icon = "Fight", Kinds = { "Trail", "Spark", "UltFx" } },
-	{ Key = "Victory", Label = "VICTORY ANIMATIONS", Icon = "Medal", Kinds = { "Victory", "Intro" } },
+	{ Key = "Victory", Label = "VICTORY ANIMATIONS", Icon = "Medal", Kinds = { "Victory" } },
 	{ Key = "Emotes", Label = "EMOTES", Icon = "Wave", Kinds = { "Emote" } },
 	{ Key = "Profile", Label = "PROFILE COSMETICS", Icon = "Profile", Kinds = { "Banner", "Border", "Title" } },
 }
 -- FEATURED: hand-picked, in this order (anything not on sale or not uploaded is skipped)
-Cosmetics.Featured = { "BundleStorm", "SkinKodi", "VictoryFireworks", "TrailComet", "UltGold", "IntroLightning", "EmoteGG", "BorderDragon", "SkinAurel", "BundleNight" }
+Cosmetics.Featured = { "BundleStorm", "SkinKodi", "VictoryFireworks", "TrailComet", "UltGold", "VictoryLanterns", "EmoteGG", "BorderDragon", "SkinAurel", "BundleNight" }
 
 -- loadout presets (save everything equipped, put it back in one press); the Loadouts pass adds Extra
 Cosmetics.Loadouts = { Base = 2, Extra = 3, NameMax = 16 }
@@ -1664,10 +1678,6 @@ Cosmetics.Items = {
 	{ Id = "VictoryFireworks", Kind = "Victory", Name = "PIXEL FIREWORKS", Price = 900, Style = "Fireworks", Color = rgb(255, 90, 110), Color2 = rgb(255, 220, 90), Desc = "Bursts of pixels over the podium." },
 
 	-- INTRO ANIMATIONS: on your fighter as round 1 starts
-	{ Id = "IntroLightning", Kind = "Intro", Name = "LIGHTNING DROP", Price = 700, Style = "Lightning", Color = rgb(140, 220, 255), Color2 = rgb(255, 255, 255), Desc = "Arrive on a bolt from a clear sky." },
-	{ Id = "IntroSmoke", Kind = "Intro", Name = "SMOKE BOMB", Price = 500, Style = "Smoke", Color = rgb(150, 145, 170), Color2 = rgb(220, 216, 232) },
-	{ Id = "IntroPetals", Kind = "Intro", Name = "PETAL GUST", Price = 600, Style = "Petals", Color = rgb(255, 150, 200), Color2 = rgb(255, 230, 240) },
-	{ Id = "IntroFlame", Kind = "Intro", Name = "FLAME PILLAR", Price = 750, Style = "Flame", Color = rgb(255, 110, 40), Color2 = rgb(255, 220, 90) },
 
 	-- EMOTES: a pixel sticker in a bubble over your fighter
 	{ Id = "EmoteGG", Kind = "Emote", Name = "GG", Price = 150, Sticker = "GG" },
@@ -1697,9 +1707,6 @@ Cosmetics.Items = {
 	{ Id = "EmoteRage", Kind = "Emote", Name = "FURIOUS", Sticker = "Rage", Source = "Emote Pack" },
 	{ Id = "EmoteBow", Kind = "Emote", Name = "A BOW", Sticker = "Bow", Source = "Emote Pack" },
 	{ Id = "EmoteZzz", Kind = "Emote", Name = "TOO EASY", Sticker = "Zzz", Source = "Emote Pack" },
-	{ Id = "IntroComet", Kind = "Intro", Name = "COMET FALL", Style = "Comet", Color = rgb(255, 240, 180), Color2 = rgb(255, 140, 60), Source = "Intro Pack" },
-	{ Id = "IntroShadow", Kind = "Intro", Name = "SHADOW STEP", Style = "Shadow", Color = rgb(60, 40, 90), Color2 = rgb(170, 90, 255), Source = "Intro Pack" },
-	{ Id = "IntroBell", Kind = "Intro", Name = "TEMPLE BELL", Style = "Bell", Color = rgb(246, 196, 72), Color2 = rgb(255, 250, 220), Source = "Intro Pack" },
 
 	-- ROBUX EXCLUSIVES: never sold for coins. Each is its own developer product (Robux.Id, 0 = not set up: not
 	-- shown); bought again while owned (it cannot be, the shop hides BUY) the receipt pays Robux.Refund coins
@@ -1707,7 +1714,6 @@ Cosmetics.Items = {
 	{ Id = "SparkStarfall", Kind = "Spark", Name = "STARFALL SPARKS", Color = rgb(255, 236, 140), Source = "ROBUX STORE", Robux = { Key = "ItemSparkStarfall", Id = 0, Refund = 400 }, Desc = "Every hit throws tiny stars." },
 	{ Id = "UltEclipse", Kind = "UltFx", Name = "ECLIPSE", Color = rgb(30, 20, 40), Color2 = rgb(255, 200, 80), Source = "ROBUX STORE", Robux = { Key = "ItemUltEclipse", Id = 0, Refund = 600 }, Desc = "Your ultimate under a black sun." },
 	{ Id = "VictoryGoldRain", Kind = "Victory", Name = "GOLD RAIN", Style = "Fireworks", Color = rgb(255, 214, 80), Color2 = rgb(255, 250, 220), Source = "ROBUX STORE", Robux = { Key = "ItemVictoryGoldRain", Id = 0, Refund = 600 }, Desc = "The podium showered in gold." },
-	{ Id = "IntroStorm", Kind = "Intro", Name = "STORM ARRIVAL", Style = "Lightning", Color = rgb(190, 120, 255), Color2 = rgb(255, 255, 255), Source = "ROBUX STORE", Robux = { Key = "ItemIntroStorm", Id = 0, Refund = 600 }, Desc = "A violet bolt, then you." },
 	{ Id = "BorderLegend", Kind = "Border", Name = "LEGEND FRAME", Style = "Studs", Color = rgb(20, 14, 30), Color2 = rgb(255, 214, 80), Source = "ROBUX STORE", Robux = { Key = "ItemBorderLegend", Id = 0, Refund = 400 }, Desc = "Black lacquer, gold studs." },
 	{ Id = "TitleLegend", Kind = "Title", Name = "LEGEND", Source = "ROBUX STORE", Robux = { Key = "ItemTitleLegend", Id = 0, Refund = 300 } },
 
@@ -1737,9 +1743,17 @@ Cosmetics.Items = {
 	{ Id = "TrailS1", Kind = "Trail", Name = "DAYBREAK TRAIL", Color = rgb(255, 200, 120), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "SparkS1", Kind = "Spark", Name = "DAYBREAK SPARKS", Color = rgb(255, 230, 160), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "UltS1", Kind = "UltFx", Name = "FIRST LIGHT", Color = rgb(255, 170, 90), Color2 = rgb(255, 245, 220), Season = "S1", Source = "Season 1 premium track" },
-	{ Id = "IntroS1", Kind = "Intro", Name = "SUNRISE", Style = "Flame", Color = rgb(255, 190, 90), Color2 = rgb(255, 250, 220), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "VictoryS1", Kind = "Victory", Name = "DAYBREAK", Style = "Lanterns", Color = rgb(255, 190, 90), Color2 = rgb(255, 245, 220), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "TitleS1Plus", Kind = "Title", Name = "DAWNBRINGER", Season = "S1", Source = "Season 1 premium track" },
+}
+
+-- RETIRED items (no longer in the catalogue): { [id] = coins refunded to anyone who owned it }. Profile's
+-- SchemaVersion 6 pays it once and removes the item, so nothing anyone had is simply lost. Keep this list.
+Cosmetics.Retired = {
+	IntroLightning = 700, IntroSmoke = 500, IntroPetals = 600, IntroFlame = 750, -- (sold for coins: the price)
+	IntroComet = 500, IntroShadow = 500, IntroBell = 500, -- (the INTRO PACK pass)
+	IntroStorm = 600, -- (the ROBUX STORE exclusive: its Refund)
+	IntroS1 = 250, -- (season 1 premium, level 18: what that level pays now)
 }
 
 -- GAME PASSES added to DuelConfig.Products.Passes (VIP, FIGHTER PASS and FOUNDER PACK are there already).
@@ -1748,14 +1762,13 @@ Cosmetics.Passes = {
 	{ Key = "Supporter", Id = 0, Name = "SUPPORTER PACK", Lines = { "SUPPORTER TITLE, PLATE AND FRAME", "THANK YOU EMOTE" }, Grants = { "TitleSupporter", "BannerSupporter", "BorderSupporter", "EmoteThanks" } },
 	{ Key = "Loadouts", Id = 0, Name = "EXTRA LOADOUT SLOTS", Lines = { "+3 COSMETIC LOADOUT SLOTS" } },
 	{ Key = "EmotePack", Id = 0, Name = "EMOTE PACK", Lines = { "4 EXCLUSIVE EMOTES" }, Grants = { "EmoteStar", "EmoteRage", "EmoteBow", "EmoteZzz" } },
-	{ Key = "IntroPack", Id = 0, Name = "CUSTOM INTRO PACK", Lines = { "3 EXCLUSIVE INTRO ANIMATIONS" }, Grants = { "IntroComet", "IntroShadow", "IntroBell" } },
 }
 
 -- BUNDLES: developer products (bought again only if something in them is not owned yet). Grants are items;
 -- Coins come with it; if every item is owned already when the receipt arrives, Refund coins are given instead
 -- so nothing paid for is ever lost.
 Cosmetics.Bundles = {
-	{ Key = "BundleStorm", Id = 0, Name = "STORMCALLER BUNDLE", Grants = { "BannerStormcaller", "BorderStormcaller", "TitleStormcaller", "TrailFrost", "IntroLightning" }, Coins = 0, Refund = 1200 },
+	{ Key = "BundleStorm", Id = 0, Name = "STORMCALLER BUNDLE", Grants = { "BannerStormcaller", "BorderStormcaller", "TitleStormcaller", "TrailFrost" }, Coins = 0, Refund = 1200 },
 	{ Key = "BundleNight", Id = 0, Name = "NIGHTFALL BUNDLE", Grants = { "BannerNightfall", "BorderNightfall", "TitleNightfall", "TrailVoid", "UltVoid" }, Coins = 0, Refund = 1200 },
 	{ Key = "BundleStarter", Id = 0, Name = "STARTER BUNDLE", Grants = { "TrailEmber", "SparkEmber", "EmoteGG", "BorderBronze" }, Coins = 500, Refund = 500, Desc = "Four cosmetics and 500 Clash Coins." },
 }
@@ -1802,7 +1815,7 @@ Cosmetics.Season = {
 	},
 	Premium = {
 		[1] = { Item = "BorderS1" }, [2] = { Coins = 100 }, [4] = { Coins = 100 }, [6] = { Item = "TrailS1" }, [8] = { Coins = 150 },
-		[10] = { Coins = 150 }, [12] = { Item = "SparkS1" }, [14] = { Coins = 150 }, [16] = { Coins = 200 }, [18] = { Item = "IntroS1" },
+		[10] = { Coins = 150 }, [12] = { Item = "SparkS1" }, [14] = { Coins = 150 }, [16] = { Coins = 200 }, [18] = { Coins = 250 },
 		[20] = { Coins = 200 }, [22] = { Item = "UltS1" }, [24] = { Coins = 250 }, [26] = { Item = "VictoryS1" }, [28] = { Coins = 300 },
 		[30] = { Item = "TitleS1Plus" },
 	},
@@ -1971,7 +1984,10 @@ DuelConfig.Art = {
 	Showcase = 74786327962889,
 	-- the HUD's damage-state faces (tools/duel_portraits.py -> assets/duels/portraits.png). Id 0 = not
 	-- uploaded. Stale = { [n] = true }: fighters newer than the uploaded sheet show their own art until it is.
-	Portraits = { Id = 126868111938464, Cell = 64, PerRow = 2 },
+	-- SkinId: the same faces in each fighter's skin colours (tools/duel_portraits.py --skins ->
+	-- assets/duels/portraits_skins.png, the same layout). 0 = not uploaded: a fighter wearing a skin then shows
+	-- their drawn bust in the skin's colours instead (never the default face over a skin).
+	Portraits = { Id = 126868111938464, Cell = 64, PerRow = 2, SkinId = 0 },
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
 	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded
 	-- (not 0); until then the old sheets above are used. UseV2 = false turns the new art off everywhere.
@@ -2659,6 +2675,20 @@ DuelConfig.ShopById = {}
 for _, it in ipairs(DuelConfig.Shop.Items) do
 	DuelConfig.ShopById[it.Id] = it
 end
+-- the damage-state face sheet for fighter n wearing skin (an id or nil): the image id, or nil when there is
+-- no drawn face for that look (not uploaded, a fighter newer than the sheet, or a skin without its sheet)
+function DuelConfig.PortraitSheet(n, skin)
+	local P = DuelConfig.Art.Portraits
+	if not (P and (tonumber(P.Id) or 0) > 0) or (n and P.Stale and P.Stale[n]) then
+		return nil
+	end
+	local it = skin and DuelConfig.ShopById[skin]
+	if it and it.Kind == "Skin" and it.Fighter == n and Cosmetics.Uploaded(it) then
+		local sid = tonumber(P.SkinId) or 0
+		return sid > 0 and sid or nil
+	end
+	return P.Id
+end
 -- ARCADE: one fighter against a ladder of CPU opponents (all different, never yourself), each a full
 -- best-of-three; a win moves you up, a loss lets you CONTINUE that stage. Clearing it pays Shop.Rewards.Arcade.
 DuelConfig.Arcade = { Stages = 6, Levels = { "Easy", "Easy", "Normal", "Normal", "Hard", "Hard" } }
@@ -2751,6 +2781,112 @@ DuelConfig.Rounds = {
 	VersusTime = 2.4, -- the versus screen before round 1
 	IntroTime = 1.8, -- "ROUND n" ... "FIGHT!"
 	KoTime = 3.2, -- the round's end: K.O. / TIME, the winner's pose
+	EntranceTime = 2.4, -- round 1: after the versus screen, each fighter makes their entrance (Entrances below)
+}
+
+-- ENTRANCES: how each fighter arrives as a match opens (round 1, after the versus screen, before ROUND 1).
+-- Told with the fighter's own animations and moves only: no effects laid over them. Every fighter has one,
+-- free; nothing to buy. Drawn by the client (Duels.Entrance plays it on the fighter's sprite: the body
+-- itself already stands on its mark, so the fight is never affected).
+-- Steps play in order, then the fighter idles. Each step: Anim (a v2 animation), Dur (seconds), Rate (the
+-- animation's speed, default 1), Ease ("In" | "Out" | "InOut" | "Linear"), Arc (studs of hop added over the
+-- step), Flicker (the sprite blinks in and out, more present as the step goes on), and To = the channels at
+-- the step's end (From = the step's start; each step starts where the last ended):
+--   X  studs BEHIND the mark (away from the opponent)     Y  studs above the floor
+--   A  transparency (1 = unseen)                          W, H  width / height (H grows up from the feet)
+--   Dark  0..1 the sprite drawn darker (a shadow, 1 = black)
+-- Before the first step the fighter is held at its From (off stage, unseen ...), so the versus screen never
+-- hides a half-played entrance. Slot 2 (and 4) start Stagger seconds after slot 1 (and 3).
+DuelConfig.Entrances = {
+	Stagger = 0.4,
+	Start = { X = 0, Y = 0, A = 0, W = 1, H = 1, Dark = 0 },
+	KODI = { Say = "Prowls in low, then rears up", Steps = {
+		{ Anim = "crouch_idle", Dur = 0.85, From = { X = 11 }, To = { X = 0 }, Ease = "Out" },
+		{ Anim = "victory", Dur = 1.05 },
+	} },
+	VOLT = { Say = "Drops from the sky like a crashing mech", Steps = {
+		{ Anim = "fall", Dur = 0.5, From = { Y = 22 }, To = { Y = 0 }, Ease = "In" },
+		{ Anim = "land", Dur = 0.45, Rate = 0.6 },
+		{ Anim = "block_hold", Dur = 0.55 },
+	} },
+	GANTO = { Say = "Fades in at prayer, then rises to guard", Steps = {
+		{ Anim = "crouch_idle", Dur = 0.8, From = { A = 1 }, To = { A = 0 }, Ease = "Out" },
+		{ Anim = "getup", Dur = 0.45 },
+		{ Anim = "block_hold", Dur = 0.55 },
+	} },
+	ODO = { Say = "Vaults in on the staff", Steps = {
+		{ Anim = "rise", Dur = 0.4, From = { X = 12 }, To = { X = 5, Y = 6 }, Ease = "Out" },
+		{ Anim = "fall", Dur = 0.35, To = { X = 0, Y = 0 }, Ease = "In" },
+		{ Anim = "land", Dur = 0.3 },
+		{ Anim = "special1", Dur = 0.7 },
+	} },
+	BRAKKA = { Say = "Leaps in, cleaver first", Steps = {
+		{ Anim = "jump_start", Dur = 0.2, From = { X = 13 } },
+		{ Anim = "Air", Dur = 0.55, To = { X = 0 }, Arc = 7, Ease = "Linear" },
+		{ Anim = "Spike", Dur = 0.55 },
+		{ Anim = "crouch_idle", Dur = 0.35 },
+	} },
+	SEIRYU = { Say = "Steps out through an unseen door", Steps = {
+		{ Anim = "idleA", Dur = 0.7, From = { X = 1.6, W = 0, A = 0.3 }, To = { W = 1, A = 0 }, Ease = "InOut" },
+		{ Anim = "walkA", Dur = 0.5, To = { X = 0 }, Rate = 0.8 },
+		{ Anim = "special2", Dur = 0.7 },
+	} },
+	MARLO = { Say = "Sprints in and skids to a stop", Steps = {
+		{ Anim = "walkA", Dur = 0.55, From = { X = 16 }, To = { X = 1.2 }, Rate = 2.2, Ease = "Linear" },
+		{ Anim = "dodge_back", Dur = 0.3, To = { X = 0 }, Ease = "Out" },
+		{ Anim = "victory", Dur = 0.95 },
+	} },
+	NYX = { Say = "Glitches in like a bad signal", Steps = {
+		{ Anim = "idleA", Dur = 0.9, From = { X = 0.6 }, To = { X = 0 }, Flicker = 14 },
+		{ Anim = "special1", Dur = 0.75 },
+	} },
+	RIME = { Say = "Glides in on a sheet of ice", Steps = {
+		{ Anim = "dodge_forward", Dur = 0.75, From = { X = 14 }, To = { X = 0 }, Ease = "Out", Rate = 0.4 },
+		{ Anim = "block_hold", Dur = 0.4 },
+		{ Anim = "idleA", Dur = 0.4 },
+	} },
+	LIN = { Say = "Floats down softly", Steps = {
+		{ Anim = "fall", Dur = 1.1, From = { Y = 9, A = 0.6 }, To = { Y = 0, A = 0 }, Ease = "Out", Rate = 0.4 },
+		{ Anim = "land", Dur = 0.3, Rate = 0.8 },
+		{ Anim = "special2", Dur = 0.55 },
+	} },
+	TINK = { Say = "Bounces in, three hops", Steps = {
+		{ Anim = "rise", Dur = 0.32, From = { X = 12 }, To = { X = 7 }, Arc = 3.2, Ease = "Linear" },
+		{ Anim = "rise", Dur = 0.28, To = { X = 3 }, Arc = 2.2, Ease = "Linear" },
+		{ Anim = "rise", Dur = 0.24, To = { X = 0 }, Arc = 1.2, Ease = "Linear" },
+		{ Anim = "land", Dur = 0.25 },
+		{ Anim = "victory", Dur = 0.7 },
+	} },
+	AUREL = { Say = "Swoops down from the sun", Steps = {
+		{ Anim = "dodge_forward", Dur = 0.75, From = { X = 12, Y = 14 }, To = { X = 0, Y = 0 }, Ease = "Out", Rate = 0.35 },
+		{ Anim = "land", Dur = 0.35 },
+		{ Anim = "victory", Dur = 0.85 },
+	} },
+	PIP = { Say = "Rises up out of the ink", Steps = {
+		{ Anim = "crouch_idle", Dur = 0.7, From = { H = 0, Dark = 1 }, To = { H = 1, Dark = 0.6 }, Ease = "Out" },
+		{ Anim = "getup", Dur = 0.45, To = { Dark = 0 } },
+		{ Anim = "special1", Dur = 0.6 },
+	} },
+	GRIMHOLD = { Say = "Marches in and lifts the hammer", Steps = {
+		{ Anim = "walkA", Dur = 1.0, From = { X = 9 }, To = { X = 0 }, Rate = 0.7, Ease = "Linear" },
+		{ Anim = "Launch", Dur = 0.8, Rate = 0.8 },
+	} },
+	TESSHIN = { Say = "A blur, then perfectly still", Steps = {
+		{ Anim = "idleA", Dur = 0.35, From = { X = 16, A = 1 }, To = { X = 16, A = 1 } },
+		{ Anim = "dodge_forward", Dur = 0.16, From = { X = 16, A = 0 }, To = { X = 0 }, Ease = "Out" },
+		{ Anim = "crouch_idle", Dur = 0.75 },
+		{ Anim = "getup", Dur = 0.4 },
+	} },
+	KAGE = { Say = "Steps out of their own shadow", Steps = {
+		{ Anim = "crouch_idle", Dur = 0.8, From = { A = 1, Dark = 1 }, To = { A = 0, Dark = 1 }, Ease = "Out" },
+		{ Anim = "getup", Dur = 0.45, To = { Dark = 0 } },
+		{ Anim = "special2", Dur = 0.55 },
+	} },
+	VESPER = { Say = "Flips in over the top", Steps = {
+		{ Anim = "Air2", Dur = 0.6, From = { X = 10, Y = 10 }, To = { X = 0, Y = 0 }, Arc = 3, Ease = "Linear" },
+		{ Anim = "crouch_idle", Dur = 0.3 },
+		{ Anim = "victory", Dur = 0.9 },
+	} },
 }
 
 DuelConfig.PickCooldown = 0.4 -- seconds between fighter picks a player may send
@@ -8366,7 +8502,8 @@ local function startRound(self)
 		hooks.Reset(m, slot, st.Round > 1)
 	end
 	phase(self, "intro")
-	st.IntroLen = st.Round == 1 and (R.VersusTime + R.IntroTime) or R.IntroTime
+	-- round 1: the versus screen, each fighter's entrance (DuelConfig.Entrances), then ROUND 1 ... FIGHT!
+	st.IntroLen = st.Round == 1 and (R.VersusTime + (R.EntranceTime or 0) + R.IntroTime) or R.IntroTime
 end
 
 local function newMatch(self, pair)
@@ -9786,6 +9923,7 @@ return Party
 	  Profile.Equip(player, itemId)   Profile.Unequip(player, kind, fighterName)   Profile.Buy(player, itemId)
 	  Profile.SaveLoadout(player, slot, name)   Profile.UseLoadout(player, slot)   Profile.SetClub(player, active)
 	  Profile.Own(player, itemId)   (grants an item for good: passes, bundles, seasons, the club's monthly gift)
+	SchemaVersion 6 retires the INTRO cosmetics: each one owned becomes its coins (Cosmetics.Retired), logged.
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
@@ -9793,7 +9931,7 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local SafeStore = require(script.Parent:WaitForChild("SafeStore"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 
-local Profile = { SaveGap = 8, AutoSave = 60, Version = 5, MaxReceipts = 200, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
+local Profile = { SaveGap = 8, AutoSave = 60, Version = 6, MaxReceipts = 200, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
 local SHOP = DuelConfig.Shop
 local Cosmetics = DuelConfig.Cosmetics
 local SLOTS = Cosmetics.Slots
@@ -9822,8 +9960,29 @@ local function migrate(t)
 		t.Club = type(t.Club) == "table" and t.Club or {}
 		t.SchemaVersion = 5
 	end
+	if (tonumber(t.SchemaVersion) or 1) < 6 then
+		-- v6: the INTRO cosmetics are retired (every fighter has their own entrance now). Each one owned is paid
+		-- back in coins (Cosmetics.Retired) and logged, once; nothing else changes.
+		local paid = 0
+		if type(t.Owned) == "table" then
+			for id, coins in pairs(Cosmetics.Retired) do
+				if t.Owned[id] == true then
+					t.Owned[id] = nil
+					paid += coins
+				end
+			end
+		end
+		if paid > 0 then
+			t.Coins = (tonumber(t.Coins) or SHOP.StartCoins) + paid
+			t.Log = type(t.Log) == "table" and t.Log or {}
+			table.insert(t.Log, { R = "Intro refund", N = paid, T = os.time() })
+			t.IntroRefund = paid -- (told to the player once: Net "Coins")
+		end
+		t.SchemaVersion = 6
+	end
 	return t
 end
+Profile.Migrate = migrate -- (tests)
 local store = SafeStore.new("DuelProfile_v1", { Version = Profile.Version, Migrate = migrate })
 Profile.Store = store
 
@@ -10123,6 +10282,11 @@ function Profile.Load(player)
 		net:FireClient(player, "DataWarning", "DATA NOT LOADED: PROGRESS WILL NOT SAVE THIS SESSION")
 	end
 	publish(player)
+	if ok and type(saved) == "table" and (tonumber(saved.IntroRefund) or 0) > 0 then
+		-- (SchemaVersion 6) the retired intros were paid back: say so, and save the change soon
+		net:FireClient(player, "Coins", saved.IntroRefund, "IntroRefund")
+		changed(player)
+	end
 	return data[player]
 end
 
@@ -13789,6 +13953,36 @@ local function moving()
 	return not Kit.StillMenus
 end
 
+-- SKINS (Duels.Cosmetics, Kind "Skin"): the profile is the shop's copy (ShopScreen.Data)
+local function profile()
+	local ok, Shop = pcall(require, script.Parent:WaitForChild("ShopScreen"))
+	return ok and Shop.Data or nil
+end
+-- the skin of fighter n, once its art is uploaded (nil: none yet)
+function CharacterSelect.SkinFor(n)
+	for _, it in ipairs(DuelConfig.Shop.Items) do
+		if it.Kind == "Skin" and it.Fighter == n and DuelConfig.Cosmetics.Uploaded(it) then
+			return it
+		end
+	end
+	return nil
+end
+function CharacterSelect.WornSkin(name)
+	local d = profile()
+	local id = d and d.Equipped and d.Equipped.Skins and d.Equipped.Skins[name]
+	return (id and id ~= "" and DuelConfig.ShopById[id]) and id or nil
+end
+function CharacterSelect.OwnsSkin(id)
+	local d = profile()
+	return d ~= nil and d.Owned ~= nil and d.Owned[id] == true
+end
+-- a palette colour for a skin: the fighter's colour turned the way the skin's Recolor turns the art
+function CharacterSelect.SkinColor(accent, it)
+	local rc = it.Recolor or { 0, 1, 1 }
+	local h, sat, v = accent:ToHSV()
+	return Color3.fromHSV((h + (rc[1] or 0) / 360) % 1, math.clamp(sat * (rc[2] or 1), 0, 1), math.clamp(v * (rc[3] or 1), 0, 1))
+end
+
 function CharacterSelect.Build(router, stage)
 	local Roster = DuelConfig.Roster
 	local slots = DuelConfig.RosterSlots
@@ -14000,23 +14194,28 @@ function CharacterSelect.Build(router, stage)
 	self.MasteryIcon = Kit.icon(nxt, "Coin", C.Gold, { Name = "NextIcon", Position = UDim2.fromScale(0.04, 0.12), Size = UDim2.fromScale(0.2, 0.76) })
 	self.MasteryNextBox = nxt
 	self.MasteryNext = Kit.text(nxt, { Name = "Next", Text = "", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.3, 0.26), Size = UDim2.fromScale(0.66, 0.48) })
-	-- SKINS: the fighter's palette, and two more slots that are not made yet (shown locked, not faked)
+	-- SKINS: the fighter's colours (DEFAULT) and their skin, as palettes. Pressing one shows it on the fighter
+	-- in the middle; an owned one is worn at once (the server checks you own it); one not owned says where
+	-- to get it. Only skins whose art is uploaded are shown (nothing faked).
 	local skins = Kit.panel(stage, { Name = "Skins", Position = UDim2.fromScale(0.035, 0.82), Size = UDim2.fromScale(0.42, 0.07) })
 	Kit.text(skins, { Name = "Head", Text = "SKINS", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.025, 0.3), Size = UDim2.fromScale(0.12, 0.4) })
 	self.Swatches = {}
-	for i = 1, 3 do
-		local sw = Kit.make("Frame", { Name = "Swatch" .. i, BackgroundColor3 = C.Ink, BorderSizePixel = 0, Position = UDim2.fromScale(0.16 + (i - 1) * 0.105, 0.14), Size = UDim2.fromScale(0.09, 0.72) }, skins)
-		Kit.make("UIStroke", { Name = "Edge", Color = i == 1 and C.Paper or C.Plum, Thickness = 2 }, sw)
+	for i = 1, 2 do
+		local sw = Kit.make("TextButton", { Name = "Swatch" .. i, Text = "", AutoButtonColor = false, BackgroundColor3 = C.Ink, BorderSizePixel = 0, Position = UDim2.fromScale(0.16 + (i - 1) * 0.105, 0.14), Size = UDim2.fromScale(0.09, 0.72) }, skins)
+		local edge = Kit.make("UIStroke", { Name = "Edge", Color = C.Plum, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, sw)
 		local cells = {}
 		for k = 1, 3 do
 			cells[k] = Kit.make("Frame", { Name = "C" .. k, BackgroundColor3 = C.Coal, BorderSizePixel = 0, Position = UDim2.fromScale((k - 1) / 3, 0), Size = UDim2.fromScale(1 / 3 + 0.001, 1) }, sw)
 		end
-		if i > 1 then
-			Kit.icon(sw, "Lock", C.Dim, { Name = "Lock", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.6) })
-		end
-		self.Swatches[i] = { Frame = sw, Cells = cells }
+		local lock = Kit.icon(sw, "Lock", C.Paper, { Name = "Lock", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.55, 0.55), Visible = false })
+		local on = Kit.make("Frame", { Name = "On", BackgroundColor3 = C.Gold, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1.08), Size = UDim2.fromScale(0.6, 0.1), Visible = false }, sw)
+		self.Swatches[i] = { Frame = sw, Cells = cells, Edge = edge, Lock = lock, On = on }
+		sw.Activated:Connect(function()
+			self:PickSkin(i)
+		end)
 	end
-	self.SkinNote = Kit.text(skins, { Name = "Note", Text = "DEFAULT   MORE PALETTES: NOT MADE YET", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.49, 0.34), Size = UDim2.fromScale(0.49, 0.32) })
+	self.SkinNote = Kit.text(skins, { Name = "Note", Text = "DEFAULT", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.39, 0.16), Size = UDim2.fromScale(0.59, 0.32) })
+	self.SkinHint = Kit.text(skins, { Name = "Hint", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.39, 0.54), Size = UDim2.fromScale(0.59, 0.28) })
 
 	-- RIGHT: information panel -------------------------------------------------------------------------------
 	local info = Kit.panel(stage, { Name = "Info", Position = UDim2.fromScale(0.7, 0.12), Size = UDim2.fromScale(0.27, 0.76), ClipsDescendants = true })
@@ -14191,7 +14390,7 @@ function CharacterSelect.Build(router, stage)
 	-- the small things the screen animates: the slide, the colour, the bars, the lore, the flash and sparks
 	local function slideIn(n)
 		local tok = self.SlideTok
-		FighterArt.Set(self.Fighter, n)
+		FighterArt.Set(self.Fighter, n, self.SkinView)
 		FighterArt.PlayHold(self.Fighter, "victory", poseHold(n, POSE_HOLD)) -- their intro pose, held a moment, then idle
 		self.TauntAt = os.clock() + CharacterSelect.TauntEvery
 		self.Fighter.Label.ImageTransparency = 0
@@ -14261,12 +14460,8 @@ function CharacterSelect.Build(router, stage)
 				edge.Color = i == 3 and C.Gold or C.Plum
 			end
 		end
-		for k, sw in ipairs(self.Swatches) do -- the default palette: the fighter's colour, their dark and light
-			local cols = k == 1 and r and { accent, accent:Lerp(Color3.new(0, 0, 0), 0.55), accent:Lerp(Color3.new(1, 1, 1), 0.55) } or { C.Coal, C.Coal, C.Coal }
-			for j, cell in ipairs(sw.Cells) do
-				cell.BackgroundColor3 = cols[j]
-			end
-		end
+		self.SkinView = r and CharacterSelect.WornSkin(r.Name) or nil -- the fighter in the middle wears what you wear
+		self:ShowSkins()
 		self.PreviewAt, self.PreviewSlot = os.clock(), 0
 		-- the diagonal wipe across the panel
 		if not instant and moving() then
@@ -14482,6 +14677,87 @@ function CharacterSelect.Build(router, stage)
 				router.Picked(n, self.Intent)
 			end
 		end)
+	end
+
+	-- SKINS: what the strip shows for the fighter under the cursor, and the fighter in the middle in it
+	function self:ShowSkins()
+		local r = Roster[self.Cursor]
+		local skin = r and CharacterSelect.SkinFor(self.Cursor)
+		local worn = r and CharacterSelect.WornSkin(r.Name)
+		local accent = r and r.Accent or C.Coal
+		for k, sw in ipairs(self.Swatches) do
+			local it = k == 2 and skin or nil -- (1: DEFAULT, 2: the skin)
+			sw.Frame.Visible = r ~= nil and (k == 1 or it ~= nil)
+			local base = (k == 2 and it) and CharacterSelect.SkinColor(accent, it) or accent
+			local cols = { base, base:Lerp(Color3.new(0, 0, 0), 0.55), base:Lerp(Color3.new(1, 1, 1), 0.55) }
+			for j, cell in ipairs(sw.Cells) do
+				cell.BackgroundColor3 = cols[j]
+			end
+			local id = it and it.Id or nil
+			local shown = (self.SkinView or nil) == id
+			sw.Edge.Color = shown and C.Paper or C.Plum
+			sw.Edge.Thickness = shown and 3 or 2
+			sw.On.Visible = (worn or nil) == id
+			sw.Lock.Visible = it ~= nil and not CharacterSelect.OwnsSkin(it.Id)
+		end
+		local it = self.SkinView and DuelConfig.ShopById[self.SkinView]
+		if not r then
+			self.SkinNote.Text, self.SkinHint.Text = "", ""
+		elseif not it then
+			self.SkinNote.Text = "DEFAULT"
+			self.SkinHint.Text = worn == nil and "WEARING" or (skin and "PRESS TO WEAR" or "NO SKINS YET")
+		else
+			local name = it.Name:match(":%s*(.+)$") or it.Name
+			self.SkinNote.Text = name
+			if worn == it.Id then
+				self.SkinHint.Text = "WEARING"
+			elseif CharacterSelect.OwnsSkin(it.Id) then
+				self.SkinHint.Text = "PRESS TO WEAR"
+			else
+				self.SkinHint.Text = it.Price and ("SHOP: " .. it.Price .. " COINS") or ("FROM: " .. string.upper(it.Source or "THE SHOP"))
+			end
+		end
+		self.SkinHint.TextColor3 = (it and not CharacterSelect.OwnsSkin(it.Id)) and C.Gold or C.Dim
+		if r and self.Fighter.Skin ~= self.SkinView then
+			self.Fighter.Skin = self.SkinView
+		end
+		-- the roster tiles wear what you wear
+		for n, t in pairs(self.Tiles) do
+			local rr = Roster[n]
+			if t.Face and rr then
+				t.Face.Skin = CharacterSelect.WornSkin(rr.Name)
+			end
+		end
+	end
+
+	-- a palette pressed: shown on the fighter; worn if it is yours
+	function self:PickSkin(i)
+		local r = Roster[self.Cursor]
+		if not r then
+			return
+		end
+		local it = i == 2 and CharacterSelect.SkinFor(self.Cursor) or nil
+		if i == 2 and not it then
+			return
+		end
+		self.SkinView = it and it.Id or nil
+		local worn = CharacterSelect.WornSkin(r.Name)
+		local net = router.Net
+		if it and CharacterSelect.OwnsSkin(it.Id) then
+			if worn ~= it.Id and net then
+				net:FireServer("Equip", it.Id)
+			end
+			UISound.Play("Confirm")
+		elseif not it then
+			if worn and net then
+				net:FireServer("Equip", "Skin", r.Name) -- back to their own colours
+			end
+			UISound.Play("Confirm")
+		else
+			UISound.Play("Move") -- not yours: a look only
+		end
+		self.FxAt = moving() and os.clock() or self.FxAt -- the accent flash on the fighter
+		self:ShowSkins()
 	end
 
 	function self:ShowMastery(r)
@@ -15308,20 +15584,16 @@ end
 
 -- the damage-state faces (DuelConfig.Art.Portraits), once uploaded. With a fighter: nil if the uploaded sheet
 -- is older than that fighter (Portraits.Stale), so a new fighter shows their own art, never the old face.
-local function portraitArt(n)
+-- (skin: the skin the body wears; its faces come from Portraits.SkinId)
+local function portraitArt(n, skin)
 	local P = DuelConfig.Art.Portraits
-	if not (P and (tonumber(P.Id) or 0) > 0) then
-		return nil
-	end
-	if n and P.Stale and P.Stale[n] then
-		return nil
-	end
-	return P
+	local id = DuelConfig.PortraitSheet(n, skin)
+	return id and P or nil, id
 end
 CombatHud.PortraitArt = portraitArt
 
 local function showFace(s, state)
-	local P = portraitArt(s.Fighter)
+	local P = portraitArt(s.Fighter, s.Skin)
 	if not (P and s.Face) then
 		return
 	end
@@ -15340,15 +15612,15 @@ local function showFace(s, state)
 	s.FaceState = state
 end
 
-local function setFighter(s, n)
-	s.Fighter = n
-	local P = portraitArt(n)
+local function setFighter(s, n, skin)
+	s.Fighter, s.Skin = n, skin
+	local P, sheet = portraitArt(n, skin)
 	if P then
 		if not s.Face then
-			s.Face = Kit.make("ImageLabel", { Name = "DrawnFace", BackgroundTransparency = 1, ResampleMode = Enum.ResamplerMode.Pixelated, Image = "rbxassetid://" .. tostring(P.Id), Size = UDim2.fromScale(1, 1), ZIndex = 2 }, s.Port)
+			s.Face = Kit.make("ImageLabel", { Name = "DrawnFace", BackgroundTransparency = 1, ResampleMode = Enum.ResamplerMode.Pixelated, Image = "rbxassetid://" .. tostring(sheet), Size = UDim2.fromScale(1, 1), ZIndex = 2 }, s.Port)
 		end
 		s.Face.Visible = true
-		s.Face.Image = "rbxassetid://" .. tostring(P.Id)
+		s.Face.Image = "rbxassetid://" .. tostring(sheet)
 		showFace(s, s.State or 1)
 		if s.Art then
 			s.Art.Label.Visible = false
@@ -15359,9 +15631,10 @@ local function setFighter(s, n)
 	if P then
 		-- the drawn faces replace the bust
 	elseif s.Art then
-		FighterArt.Set(s.Art, n)
+		FighterArt.Set(s.Art, n, skin)
 	else
 		s.Art = FighterArt.Sprite(s.Port, n, { Name = "Face", ZIndex = 2, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1) }, "bust", false)
+		FighterArt.Set(s.Art, n, skin) -- (in their skin's colours)
 	end
 	if s.Art and not P then
 		s.Art.Label.Visible = true
@@ -15400,8 +15673,10 @@ local CALLS = CombatHud.Calls
 
 local function stepSide(s, m, now, dt, tnow)
 	local n = m:GetAttribute("FighterId") or 1
-	if s.Fighter ~= n then
-		setFighter(s, n)
+	local skin = m:GetAttribute("Skin")
+	skin = (skin ~= nil and skin ~= "") and skin or nil
+	if s.Fighter ~= n or s.Skin ~= skin then
+		setFighter(s, n, skin) -- the fighter, in the skin they wear
 	end
 	local r = DuelConfig.Roster[n]
 	s.Name.Text = r and r.Name or "?"
@@ -15459,7 +15734,7 @@ local function stepSide(s, m, now, dt, tnow)
 		s.StateTag.TextColor3 = state >= 3 and C.Red or C.Gold
 		-- (no size pop: a scaled portrait would draw its art pixels at uneven widths)
 	end
-	local drawn = portraitArt(n) ~= nil -- the faces have their damage drawn in: no overlay marks or label
+	local drawn = portraitArt(n, s.Skin) ~= nil -- the faces have their damage drawn in: no overlay marks or label
 	s.StateTag.Visible = not drawn
 	if drawn then
 		showFace(s, state) -- every frame: also re-placed on whole pixels when the screen changes
@@ -15651,7 +15926,7 @@ return CombatHud
 ["CosmeticFx"] = [==[--[[
 	COSMETIC FX  (StarterPlayerScripts.Duels.CosmeticFx)   how every cosmetic LOOKS, drawn in pixels (no uploads)
 	One place for all of them, so the shop preview is exactly what the fight shows:
-	  Effects   Trail / Spark / UltFx previews and every Victory / Intro style: a pool of square pixels whose
+	  Effects   Trail / Spark / UltFx previews and every Victory style: a pool of square pixels whose
 	            places are worked out from the time each frame (no physics, cheap on phones)
 	  Emotes    a pixel sticker in a speech bubble (CosmeticFx.Sticker); over a fighter: CosmeticFx.Emote
 	  Borders   the frame round a portrait (CosmeticFx.Border): Solid, Double, Studs, Rainbow
@@ -15661,9 +15936,8 @@ return CombatHud
 	    DestroyHost (remove the host when it ends), ZIndex, Still (one frame, not animated; At = share of the loop)
 	CosmeticFx.Stop(fx)    CosmeticFx.Step(now, views?)   (views: the fighters, for emotes over their heads)
 	CosmeticFx.Sticker(parent, sticker, props) -> frame     CosmeticFx.Border(frame, item | nil)
-	CosmeticFx.Intro(model)     the body's equipped INTRO on it (round 1)
 	CosmeticFx.Emote(model, id) the emote bubble over a body (the server sets EmoteId / EmoteN on it)
-	CosmeticFx.Styles     the style names every Victory / Intro item may use
+	CosmeticFx.Styles     the style names every Victory item may use
 	CosmeticFx.HideEmotes = true hides other players' emotes (SETTINGS)
 ]]
 local RS = game:GetService("ReplicatedStorage")
@@ -16040,20 +16314,6 @@ local function worn(model, kind)
 	return it and it.Kind == kind and it or nil
 end
 
--- the INTRO cosmetic, played once on the fighter as round 1 opens
-function CosmeticFx.Intro(model)
-	local it = model and worn(model, "Intro")
-	if not it then
-		return nil
-	end
-	local bb = billboard(model, "CosIntro", UDim2.new(7, 0, 9, 0), Vector3.new(0, 2.4, 0))
-	if not bb then
-		return nil
-	end
-	bb.AlwaysOnTop = false
-	return CosmeticFx.Play(bb, it, { Loop = false, Duration = 1.6, DestroyHost = true })
-end
-
 local emoteGui = {} -- [model] = { Gui, Until }
 function CosmeticFx.Emote(model, id)
 	local it = DuelConfig.ShopById[id or ""]
@@ -16388,6 +16648,126 @@ end
 
 return EndingScreen
 ]==],
+["Entrance"] = [==[--[[
+	ENTRANCE  (StarterPlayerScripts.Duels.Entrance)
+	Each fighter's arrival as a match opens (DuelConfig.Entrances: a drop from the sky, a step through an unseen
+	door, a sprint and a skid ...), told with their own animations on their sprite. Only the drawing moves: the
+	body already stands on its mark, so nothing about the fight changes. FighterView asks every frame:
+
+	local pose = Entrance.For(model)   nil, or { Anim, T, X, Y, A, W, H, Dark, Shown }
+	Entrance.Pose(name, t)             the same for a fighter name at t seconds into their entrance (tests, menus)
+	Entrance.Length(name)              how long a fighter's entrance runs
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
+
+local Entrance = {}
+local E = DuelConfig.Entrances
+local CHANNELS = { "X", "Y", "A", "W", "H", "Dark" }
+
+local EASE = {
+	Linear = function(p)
+		return p
+	end,
+	In = function(p)
+		return p * p
+	end,
+	Out = function(p)
+		return 1 - (1 - p) * (1 - p)
+	end,
+	InOut = function(p)
+		return p < 0.5 and 2 * p * p or 1 - 2 * (1 - p) * (1 - p)
+	end,
+}
+
+function Entrance.Of(name)
+	return E[name]
+end
+
+function Entrance.Length(name)
+	local e = E[name]
+	local len = 0
+	for _, st in ipairs(e and e.Steps or {}) do
+		len += st.Dur
+	end
+	return len
+end
+
+-- the pose t seconds into a fighter's entrance: before it starts, held at its first step's start (unseen, off
+-- stage ...); nil once it is over (the fighter fights as normal)
+function Entrance.Pose(name, t)
+	local e = E[name]
+	if not e or not e.Steps or #e.Steps == 0 then
+		return nil
+	end
+	local cur = table.clone(E.Start)
+	t = math.max(t, 0)
+	local at = 0
+	for _, st in ipairs(e.Steps) do
+		for _, c in ipairs(CHANNELS) do -- a step starts where the last ended (or at its own From)
+			if st.From and st.From[c] ~= nil then
+				cur[c] = st.From[c]
+			end
+		end
+		if t < at + st.Dur then
+			local p = st.Dur > 0 and (t - at) / st.Dur or 1
+			local k = (EASE[st.Ease or "Linear"] or EASE.Linear)(p)
+			local pose = { Anim = st.Anim, T = (t - at) * (st.Rate or 1) }
+			for _, c in ipairs(CHANNELS) do
+				local to = st.To and st.To[c]
+				pose[c] = to ~= nil and cur[c] + (to - cur[c]) * k or cur[c]
+			end
+			if st.Arc then -- a hop over the step (the steps' own Y still applies)
+				pose.Y += 4 * st.Arc * p * (1 - p)
+			end
+			pose.Shown = true
+			if st.Flicker then -- blinks in: more often there as the step goes on (a broken signal)
+				local n = math.floor((t - at) * st.Flicker)
+				pose.Shown = ((n * 7919) % 10) / 10 < 0.2 + 0.8 * p
+			end
+			return pose
+		end
+		for _, c in ipairs(CHANNELS) do
+			if st.To and st.To[c] ~= nil then
+				cur[c] = st.To[c]
+			end
+		end
+		at += st.Dur
+	end
+	return nil
+end
+
+-- seconds into a body's entrance in our match: round 1's intro, after the versus screen (slot 2 and 4 a beat
+-- after 1 and 3); nil outside it
+function Entrance.Clock(model)
+	if not MatchLink.Mine(model) then
+		return nil
+	end
+	local f = MatchLink.Folder()
+	if not f or f:GetAttribute("DuelPhase") ~= "intro" or (f:GetAttribute("DuelRound") or 1) ~= 1 then
+		return nil
+	end
+	local R = DuelConfig.Rounds
+	local t = DuelConfig.Now() - (f:GetAttribute("DuelPhaseAt") or 0) - R.VersusTime
+	if t >= R.EntranceTime then
+		return nil
+	end
+	local slot = model:GetAttribute("Slot") or 1
+	return t - (slot % 2 == 0 and (E.Stagger or 0) or 0)
+end
+
+function Entrance.For(model)
+	local t = Entrance.Clock(model)
+	if not t then
+		return nil
+	end
+	local r = DuelConfig.Roster[model:GetAttribute("FighterId") or 0]
+	return r and Entrance.Pose(r.Name, t) or nil
+end
+
+return Entrance
+]==],
 ["FighterArt"] = [==[--[[
 	FIGHTER ART  (StarterPlayerScripts.Duels.FighterArt)   - CharacterPortraits + CharacterAnimationController
 	Animated fighter pictures for the menus. They come from the detailed showcase art (assets/duels/showcase.png,
@@ -16400,7 +16780,7 @@ return EndingScreen
 	and then fall back to idle (used for the pick intro).
 
 	FighterArt.Sprite(parent, n, props, kind, mirrored) -> rec
-	FighterArt.Set(rec, n)            FighterArt.Play(rec, "jump", "land")  (one-shots in order, then idle)    FighterArt.Step(now)
+	FighterArt.Set(rec, n, skin?)     FighterArt.Play(rec, "jump", "land")  (one-shots in order, then idle)    FighterArt.Step(now)
 	FighterArt.Preload()              loads both sheets up front so switching fighters never flashes empty
 	FighterArt.MoveTo(rec, udim2)     moves a picture (it is re-placed on whole pixels every frame)
 	Every picture is drawn at a whole-number scale (the biggest that fits the Size it was given) with its
@@ -16629,8 +17009,9 @@ function FighterArt.Sprite(parent, n, props, kind, mirrored)
 	return rec
 end
 
-function FighterArt.Set(rec, n)
+function FighterArt.Set(rec, n, skin)
 	rec.Fighter = n
+	rec.Skin = (skin ~= nil and skin ~= "") and skin or nil -- a skin's id: drawn in its colours (uploaded skins)
 	rec.Anim, rec.Queue = "idle", nil
 	rec.T0 = os.clock()
 	rec.Label.Image = FighterArt.ImageOf(n)
@@ -16752,6 +17133,7 @@ local Moves = require(RS.Duels:WaitForChild("Moves"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local Entrance = require(script.Parent:WaitForChild("Entrance"))
 local DEPTH = 0.6 -- studs in front of the stage (so the sprite draws over the floor)
 
 local FighterView = {}
@@ -16985,7 +17367,16 @@ function FighterView:Update(now, opponentX)
 	local st = self.State
 	local act, age = self:Action()
 	local def, f, v2def, v2i
-	if self.Set.V == 2 then
+	-- ENTRANCE (round 1, as the match opens): the fighter's own arrival, played on the sprite only
+	local ent = self.Set.V == 2 and not act and Entrance.For(self.Model) or nil
+	if ent then
+		if opponentX then
+			self.Face = opponentX >= pos.X and 1 or -1
+		end
+		v2def = SpriteSet.Def(self.Set, ent.Anim)
+		v2i = SpriteSet.Index(v2def, ent.T)
+		self.EvKey = nil -- (no frame events: an entrance swings at no one)
+	elseif self.Set.V == 2 then
 		v2def, v2i = self:FrameV2(act, age, st, grounded, now, pos, opponentX)
 	else
 		if act then
@@ -17039,6 +17430,13 @@ function FighterView:Update(now, opponentX)
 		self.LastV2 = { v2def, v2i }
 		self.LastI = key
 		local image, off, size = SpriteSet.Rect(self.Set, v2def, v2i, self.Face < 0)
+		if ent and ent.W < 1 then -- an unseen door opening: the middle of the frame first
+			off = off + Vector2.new(size.X * (1 - ent.W) / 2, 0)
+			size = Vector2.new(size.X * ent.W, size.Y)
+		end
+		if ent and ent.H < 1 then -- rising out of the floor: the top of the frame first
+			size = Vector2.new(size.X, size.Y * ent.H)
+		end
 		self.Image.Image = image
 		self.Image.ImageRectOffset = off
 		self.Image.ImageRectSize = size
@@ -17077,12 +17475,30 @@ function FighterView:Update(now, opponentX)
 		cy = v.CenterY + (cy - v.CenterY) * k
 		shudder = 0
 	end
-	if self.K ~= k then
-		self.K = k
-		self.Gui.Size = UDim2.new(set.FrameW * SP * k, 0, set.FrameH * SP * k, 0)
+	local ew, eh = 1, 1
+	if ent then
+		ew, eh = math.max(ent.W, 0), math.clamp(ent.H, 0, 1)
+		cx -= self.Face * ent.X * k -- X studs behind the mark, away from the opponent
+		cy += ent.Y * k
+		cy -= (1 - eh) * set.FrameH * SP * k / 2 -- (cut from the top: the bottom edge stays on the floor)
+		self.Image.ImageTransparency = ent.Shown and math.clamp(ent.A, 0, 1) or 1
+		local d = math.clamp(ent.Dark, 0, 1)
+		self.Image.ImageColor3 = self.Image.ImageColor3:Lerp(Color3.new(0, 0, 0), d * 0.92)
+		self.Entering = true
+	elseif self.Entering then
+		self.Entering = nil
+		self.Image.ImageTransparency = 0
+	end
+	local sizeKey = k * 1e6 + ew * 1e3 + eh
+	if self.K ~= sizeKey then
+		self.K = sizeKey
+		self.Gui.Size = UDim2.new(set.FrameW * SP * k * ew, 0, set.FrameH * SP * k * eh, 0)
 	end
 	self.Gui.StudsOffsetWorldSpace = Vector3.new(cx - pos.X + shudder, cy - pos.Y, DEPTH)
 	self:Tag()
+	if self.TagLabel then
+		self.TagLabel.Visible = not ent or (ew >= 1 and eh >= 1 and ent.Shown and ent.A < 0.5) -- (no tag floating alone)
+	end
 	return act or st.Name
 end
 
@@ -17521,9 +17937,10 @@ end
 
 -- the cut-in face from the portrait sheet (DuelConfig.Art.Portraits, the HUD's faces): the steady face,
 -- turned towards the middle of the screen, and a strip of it around the eyes; nil until that art is uploaded
-function Fx.CutInFace(n, side)
+function Fx.CutInFace(n, side, skin)
 	local A = DuelConfig.Art.Portraits
-	if not (A and (tonumber(A.Id) or 0) > 0) then
+	local sheet = DuelConfig.PortraitSheet(n, skin) -- (the skin's faces when worn)
+	if not sheet then
 		return nil
 	end
 	local i = (n or 1) - 1
@@ -17532,7 +17949,7 @@ function Fx.CutInFace(n, side)
 	local top, rows = math.floor(cell * 0.46), math.floor(cell * 0.2) -- the eyes' rows (measured on the portrait sheet)
 	local flip = side > 0 -- on the right: mirrored, so it looks into the screen
 	return {
-		Image = "rbxassetid://" .. tostring(A.Id),
+		Image = "rbxassetid://" .. tostring(sheet),
 		Offset = flip and off + Vector2.new(cell, 0) or off,
 		Size = Vector2.new(flip and -cell or cell, cell),
 		EyesOffset = (flip and off + Vector2.new(cell, 0) or off) + Vector2.new(0, top),
@@ -17606,7 +18023,9 @@ function Fx.Ultimate(model)
 	-- the sharp in-game art (v2): the fighter, full body at a whole-number scale, striking their ultimate's
 	-- pose, the same pixels as the fight instead of a blown-up portrait
 	local body = FighterArt.V2(n) ~= nil
-	local face = not body and Fx.CutInFace(n, side) or nil
+	local skin = model:GetAttribute("Skin")
+	skin = (skin ~= nil and skin ~= "") and skin or nil
+	local face = not body and Fx.CutInFace(n, side, skin) or nil
 	cut.Body = body
 	cut.Face.Visible = face ~= nil
 	cut.Eyes.Visible = face ~= nil
@@ -17625,11 +18044,12 @@ function Fx.Ultimate(model)
 		end
 		if cut.Art then
 			cut.Art.Mirrored = side > 0
-			FighterArt.Set(cut.Art, n)
+			FighterArt.Set(cut.Art, n, skin)
 			cut.Art.Label.Visible = true
 		else
 			cut.Art = FighterArt.Sprite(cut.FaceBox, n, { Name = body and "Body" or "Bust", ZIndex = 18, Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0.5, 1) }, kind, side > 0)
 			cut.ArtKind = kind or "body"
+			FighterArt.Set(cut.Art, n, skin) -- (in their skin's colours)
 		end
 		if body then
 			FighterArt.Play(cut.Art, "victory")
@@ -20238,7 +20658,7 @@ local C = DuelConfig.Ui
 local R = DuelConfig.Rounds
 local ui = {}
 local router, net
-local shownMatch, skipVs = -1, false
+local shownMatch, skipVs = "", false
 
 -- our match instance's attributes (DuelPhase, DuelRound, ...) and bodies
 local wsa = MatchLink.Get
@@ -20443,13 +20863,18 @@ function MatchScreens.Build(hud, r, remote)
 	return root
 end
 
-local function setArt(box, key, n, mirrored)
-	if ui[key] then
-		FighterArt.Set(ui[key], n)
-	else
+-- the skin a body wears (an id, or nil for the fighter's own colours)
+local function skinOf(m)
+	local s = m and m:GetAttribute("Skin")
+	return (s ~= nil and s ~= "") and s or nil
+end
+
+local function setArt(box, key, n, mirrored, skin)
+	if not ui[key] then
 		-- one above its box: with Global sorting (Studio) a lower ZIndex would draw under the dark results sheet
 		ui[key] = FighterArt.Sprite(box, n, { Name = "Art", ZIndex = box.ZIndex + 1, Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromScale(1, 1) }, nil, mirrored)
 	end
+	FighterArt.Set(ui[key], n, skin) -- in the skin they wear
 end
 
 function MatchScreens.Skip()
@@ -20481,8 +20906,10 @@ function MatchScreens.Step(now)
 	-- VERSUS (round 1 of a new match)
 	local round = wsa("DuelRound", 1)
 	local showVs = active and phase == "intro" and round == 1 and t < R.VersusTime and not skipVs
-	if phase == "intro" and round == 1 and matchId ~= shownMatch then
-		shownMatch = matchId
+	-- (a new match: its number and the moment its intro began; a match instance used again counts from 1 again)
+	local vsKey = MatchLink.Id() .. ":" .. matchId .. ":" .. at
+	if phase == "intro" and round == 1 and vsKey ~= shownMatch then
+		shownMatch = vsKey
 		skipVs = false
 		showVs = t < R.VersusTime
 		for slot = 1, 2 do
@@ -20499,7 +20926,7 @@ function MatchScreens.Step(now)
 			h.Title.Text = title and title.Name or rr.Title:upper()
 			h.Edge.BackgroundColor3 = rr.Accent
 			CosmeticFx.Border(h.Plate, m and DuelConfig.ShopById[m:GetAttribute("Border") or ""])
-			setArt(h.ArtBox, "VsArt" .. slot, n, slot == 2)
+			setArt(h.ArtBox, "VsArt" .. slot, n, slot == 2, skinOf(m))
 		end
 		UISound.Play("Confirm")
 	end
@@ -20537,7 +20964,7 @@ function MatchScreens.Step(now)
 		end
 	end
 	if phase == "intro" then
-		local roundStart = round == 1 and R.VersusTime or 0
+		local roundStart = round == 1 and (R.VersusTime + (R.EntranceTime or 0)) or 0 -- (after the entrances)
 		local into = t - roundStart
 		if into >= 0 then
 			local need = wsa("DuelRoundsToWin", 2)
@@ -20547,11 +20974,6 @@ function MatchScreens.Step(now)
 				if ui.Banner.Text ~= text or not ui.Banner.Visible then
 					banner(text, C.Paper)
 					UISound.Play("Round")
-					if round == 1 then -- each fighter's INTRO cosmetic as the first round opens
-						for slot = 1, MatchLink.Get("Size", 2) or 2 do
-							CosmeticFx.Intro(bodyIn(slot))
-						end
-					end
 				end
 			elseif ui.Banner.Text ~= "FIGHT!" then
 				banner("FIGHT!", C.Gold)
@@ -20560,7 +20982,7 @@ function MatchScreens.Step(now)
 		end
 	end
 	-- the stage card: slides in as round 1 opens, holds, then slides back out before FIGHT!
-	local into1 = t - R.VersusTime
+	local into1 = t - R.VersusTime - (R.EntranceTime or 0)
 	local cardOn = phase == "intro" and round == 1 and into1 >= 0 and into1 < R.IntroTime - 0.5
 	ui.StageCard.Visible = cardOn
 	if cardOn then
@@ -20611,7 +21033,7 @@ function MatchScreens.Step(now)
 		for i, mark in ipairs(ui.ResRows) do
 			mark.Visible = i == w
 		end
-		setArt(ui.ResArt, "ResArtRec", n, false)
+		setArt(ui.ResArt, "ResArtRec", n, false, skinOf(wm))
 		-- the winning pose, held on its last drawing (no drop back into the idle, which steps like a walk)
 		ui.ResArtRec.NoSettle = true
 		FighterArt.PlayHold(ui.ResArtRec, "victory", math.huge)
@@ -20627,13 +21049,12 @@ function MatchScreens.Step(now)
 			ui.ResDmgBar[slot].BackgroundColor3 = fid and DuelConfig.Roster[fid].Accent or C.Gold
 			if fid then
 				local key = "ResFace" .. slot
-				if ui[key] then
-					FighterArt.Set(ui[key], fid)
-				else
+				if not ui[key] then
 					local box = ui.ResFaceBox[slot]
 					ui[key] = FighterArt.Sprite(box, fid, { Name = "Art", ZIndex = box.ZIndex + 1, Size = UDim2.fromScale(1, 1) }, "face", false)
 					ui[key].Fill, ui[key].Still = true, true -- the same head-and-shoulders framing as the roster tiles
 				end
+				FighterArt.Set(ui[key], fid, skinOf(m)) -- in the skin they wore
 			end
 		end
 		ui.Rematch.Label.Text = "REMATCH"
@@ -21334,6 +21755,7 @@ end
 
 function Menu.Init(remote)
 	net = remote
+	Menu.Net = remote -- the character select wears skins with it ("Equip")
 	Menu.Screens, Menu.Current, Menu.Busy = {}, nil, false
 	local pg = player:WaitForChild("PlayerGui")
 	for _, n in ipairs({ "DuelMenu", "DuelHud" }) do
@@ -21385,7 +21807,7 @@ function Menu.Init(remote)
 	TutorialPrompt.Build(gui, Menu, net) -- the first-visit "play the tutorial?" window over the home page
 	AdminPanel.Build(pg, net, ShopScreen) -- admins only (the server decides who, and checks every request)
 
-	net.OnClientEvent:Connect(function(msg, a)
+	net.OnClientEvent:Connect(function(msg, a, b)
 		if msg == "Queued" then
 			waitLine.Text = "In line: #" .. tostring(a)
 			Menu.Go("Waiting")
@@ -21410,6 +21832,9 @@ function Menu.Init(remote)
 		elseif msg == "Profile" then
 			ShopScreen.Apply(a)
 			AdminPanel.Apply(a)
+			if Menu.Screens.Select and Menu.Screens.Select.ShowSkins then
+				Menu.Screens.Select:ShowSkins() -- the SKINS strip and the roster follow what you own and wear
+			end
 			SeasonScreen.Apply(a)
 			TutorialPrompt.Apply(a)
 			if type(a) == "table" then
@@ -21423,6 +21848,8 @@ function Menu.Init(remote)
 			if type(a) == "table" and a.Kind == "Ending" then
 				EndingScreen.Show(a.Fighter) -- the arcade ending plays over the results
 			end
+		elseif msg == "Coins" and type(a) == "number" and a > 0 and b == "IntroRefund" then
+			Menu.Toast("EVERY FIGHTER HAS THEIR OWN ENTRANCE NOW: YOUR INTROS ARE REFUNDED, +" .. a .. " COINS")
 		elseif msg == "Coins" and type(a) == "number" and a > 0 then
 			Menu.Toast("+" .. a .. " COINS")
 		elseif msg == "Busy" then -- every match instance on this server is in use
@@ -25095,7 +25522,7 @@ local CATS = {}
 for _, c in ipairs(COS.Categories) do
 	CATS[c.Key] = c
 end
-CATS.Locker = { Key = "Locker", Label = "LOCKER", Icon = "Trophy", Kinds = { "Skin", "Trail", "Spark", "UltFx", "Victory", "Intro", "Emote", "Border", "Banner", "Title" } }
+CATS.Locker = { Key = "Locker", Label = "LOCKER", Icon = "Trophy", Kinds = { "Skin", "Trail", "Spark", "UltFx", "Victory", "Emote", "Border", "Banner", "Title" } }
 local ORDER = {}
 for _, c in ipairs(COS.Categories) do
 	table.insert(ORDER, c.Key)
@@ -25343,8 +25770,6 @@ local function describe(e)
 			table.insert(lines, "YOUR ULTIMATE CUT-IN IN THESE COLOURS")
 		elseif it.Kind == "Victory" then
 			table.insert(lines, "PLAYS ROUND YOU ON THE PODIUM WHEN YOU WIN")
-		elseif it.Kind == "Intro" then
-			table.insert(lines, "PLAYS ON YOUR FIGHTER AS ROUND 1 STARTS")
 		elseif it.Kind == "Emote" then
 			table.insert(lines, "PRESS " .. "EMOTE IN A MATCH TO SHOW IT")
 		elseif it.Kind == "Border" then
@@ -25696,7 +26121,7 @@ function ShopScreen.Build(r, stage, remote)
 	end)
 	-- CHIPS: the kinds in the open category
 	ui.Chips = {}
-	for _, key in ipairs({ "All", "Skin", "Trail", "Spark", "UltFx", "Victory", "Intro", "Emote", "Border", "Banner", "Title", "Coins", "Exclusive", "Bundles", "Passes" }) do
+	for _, key in ipairs({ "All", "Skin", "Trail", "Spark", "UltFx", "Victory", "Emote", "Border", "Banner", "Title", "Coins", "Exclusive", "Bundles", "Passes" }) do
 		local label = key == "All" and "ALL" or GROUPS[key] or COS.Kinds[key].Plural
 		local b = button(box, "Chip_" .. key:upper(), label, { Size = UDim2.fromScale(0.083, 0.05), Visible = false }, SLATE)
 		b.Activated:Connect(function()
@@ -25742,7 +26167,7 @@ function ShopScreen.Build(r, stage, remote)
 	ui.LoadKinds.TextScaled = true
 	ui.LoadKinds.TextColor3 = C.Paper
 	ui.LoadKinds.Activated:Connect(function()
-		local list = { "All", "Skin", "Trail", "Spark", "UltFx", "Victory", "Intro", "Emote", "Border", "Banner", "Title" }
+		local list = { "All", "Skin", "Trail", "Spark", "UltFx", "Victory", "Emote", "Border", "Banner", "Title" }
 		local i = table.find(list, ShopScreen.Chip) or 1
 		ShopScreen.Chip = list[i % #list + 1]
 		UISound.Play("Move")
@@ -28926,6 +29351,72 @@ local Profile = env.require(sfolder.Profile)
 local ShopScreen = env.require(cfolder.ShopScreen)
 -- a new profile starts with StartCoins, plus the first login gift (and any mission finished in the fights above)
 local START = Profile.Get(p1) and Profile.Get(p1).Coins or -1
+do -- INTROS RETIRED (SchemaVersion 6): each one owned is paid back in coins once, and logged; nothing else moves
+	local Cm = DuelConfig.Cosmetics
+	local old = { SchemaVersion = 5, Coins = 100, Owned = { IntroSmoke = true, IntroStorm = true, TrailEmber = true }, Log = {} }
+	local t = Profile.Migrate(old)
+	check(t.SchemaVersion == 6 and t.Coins == 100 + Cm.Retired.IntroSmoke + Cm.Retired.IntroStorm and t.IntroRefund == Cm.Retired.IntroSmoke + Cm.Retired.IntroStorm, "v6: owned intros become their coins")
+	check(t.Owned.IntroSmoke == nil and t.Owned.TrailEmber == true and t.Log[#t.Log].R == "Intro refund", "v6: only the intros go, and the refund is logged")
+	local again = Profile.Migrate(t)
+	check(again.Coins == t.Coins, "the refund is paid once")
+	local none = Profile.Migrate({ SchemaVersion = 5, Coins = 40, Owned = { TrailEmber = true } })
+	check(none.Coins == 40 and none.IntroRefund == nil, "no intros owned: nothing changes")
+	local intro = false
+	for _, it in ipairs(DuelConfig.Shop.Items) do
+		intro = intro or it.Kind == "Intro" or Cm.Retired[it.Id] ~= nil
+	end
+	for _, b in ipairs(DuelConfig.Products.Bundles) do
+		for _, g in ipairs(b.Grants or {}) do
+			intro = intro or Cm.Retired[g] ~= nil
+		end
+	end
+	for _, ps in ipairs(DuelConfig.Products.Passes) do
+		intro = intro or ps.Key == "IntroPack"
+	end
+	check(not intro and not table.find(Cm.Slots, "Intro"), "no intro is sold, granted or worn any more")
+end
+do -- ENTRANCES: every fighter has their own, built from their own animations, short enough for the intro
+	local EntranceM = env.require(cfolder.Entrance)
+	local SpriteSetM = env.require(RS.Duels.SpriteSet)
+	local R = DuelConfig.Rounds
+	local seen, ok, okAnims, okLen, bad = {}, true, true, true, ""
+	for n, r in ipairs(DuelConfig.Roster) do
+		local e = DuelConfig.Entrances[r.Name]
+		if not (e and e.Steps and #e.Steps >= 2 and e.Say) then
+			ok, bad = false, bad .. r.Name .. " "
+		else
+			local sig = {}
+			for _, st in ipairs(e.Steps) do
+				table.insert(sig, st.Anim)
+				local set = SpriteSetM.For(n)
+				local _, got = SpriteSetM.Def(set, st.Anim)
+				if set.V == 2 and got ~= st.Anim then
+					okAnims, bad = false, bad .. r.Name .. ":" .. st.Anim .. " "
+				end
+			end
+			local key = table.concat(sig, ",")
+			ok = ok and not seen[key] and not seen[e.Say]
+			seen[key], seen[e.Say] = true, true
+			okLen = okLen and EntranceM.Length(r.Name) <= R.EntranceTime - DuelConfig.Entrances.Stagger + 1e-6
+		end
+	end
+	check(ok, "17 different entrances, one per fighter " .. bad)
+	check(okAnims, "every entrance uses animations the fighter has " .. bad)
+	check(okLen, "every entrance ends before ROUND 1 (the second fighter starts a beat later)")
+	local p0 = EntranceM.Pose("VOLT", -1)
+	check(p0 and p0.Y > 10 and p0.Anim == "fall", "before it starts, VOLT waits up in the sky (not standing on the mark)")
+	local pd = EntranceM.Pose("VOLT", 0.5)
+	check(pd and math.abs(pd.Y) < 1e-6, "VOLT lands on the mark")
+	check(EntranceM.Pose("VOLT", EntranceM.Length("VOLT") + 0.01) == nil, "after the entrance: the fighter as normal")
+	local door = EntranceM.Pose("SEIRYU", 0.1)
+	check(door and door.W > 0 and door.W < 0.5, "SEIRYU steps out of an unseen door (the frame opens from the middle)")
+	local seen1 = 0
+	for i = 0, 20 do
+		local q = EntranceM.Pose("NYX", i * 0.04)
+		seen1 += q.Shown and 1 or 0
+	end
+	check(seen1 > 3 and seen1 < 21, "NYX flickers in")
+end
 check(START >= DuelConfig.Shop.StartCoins + DuelConfig.Progression.Login[1] and p1:GetAttribute("Coins") == START and Profile.Get(p1).Prog.LoginStep == 1, "a new profile starts with coins (and the first login gift)")
 Menu.Go("Main")
 settle()
@@ -29038,7 +29529,7 @@ E.__STEP(0.1)
 check(Profile.Get(p1).Equipped.Banner == first.Id, "WEAR: the loadout goes back on")
 click(shop.Btn_KIND)
 check(ShopScreen.Chip == "Skin" and shop.Btn_KIND.Text:find("SKINS", 1, true), "the LOCKER's kind button cycles through the kinds")
-for _ = 1, 10 do
+for _ = 1, 9 do -- (ALL + 9 kinds: the intros were retired in C74)
 	click(shop.Btn_KIND)
 end
 check(ShopScreen.Chip == "All", "and back to ALL")
@@ -29200,6 +29691,65 @@ settle()
 local sel = Menu.Screens.Select
 local ss = gui.Select.Stage
 check(gui.Select.Visible and Menu.Current == "Select", "CHARACTER SELECT opens")
+do -- SKINS on CHARACTERS: the palette strip shows the fighter's skin, previews it on the fighter in the middle
+	-- and wears it when it is yours (Net "Equip"); the roster tile wears it too
+	local CSm = env.require(cfolder.CharacterSelect)
+	local skin
+	for _, it in ipairs(DuelConfig.Shop.Items) do
+		if it.Kind == "Skin" and DuelConfig.Cosmetics.Uploaded(it) then
+			skin = it
+			break
+		end
+	end
+	check(skin ~= nil, "a skin with its art uploaded to test with")
+	local n, fname = skin.Fighter, DuelConfig.Roster[skin.Fighter].Name
+	local pd = Profile.Get(p1)
+	local hadOwn, hadWorn = pd.Owned[skin.Id], pd.Equipped.Skins[fname]
+	pd.Owned[skin.Id], pd.Equipped.Skins[fname] = nil, nil
+	send(p1, "GetProfile")
+	E.__STEP(0.1)
+	sel:SetCursor(n)
+	E.__STEP(0.6)
+	local strip = ss.Skins
+	check(CSm.SkinFor(n) == skin and strip.Swatch1.Visible and strip.Swatch2.Visible and strip.Swatch2.Lock.Visible, "SKINS: DEFAULT and the fighter's skin, locked while not owned")
+	check(strip.Note.Text == "DEFAULT" and strip.Hint.Text == "WEARING" and strip.Swatch1.On.Visible, "SKINS: the default palette is worn")
+	click(strip.Swatch2)
+	check(sel.Fighter.Skin == skin.Id and strip.Note.Text ~= "DEFAULT" and strip.Hint.Text:find("COINS", 1, true) ~= nil, "a skin not owned: previewed on the fighter in the middle, with its price")
+	check(pd.Equipped.Skins[fname] == nil, "a skin not owned is never worn")
+	click(strip.Swatch1)
+	check(sel.Fighter.Skin == nil, "DEFAULT: the fighter in their own colours again")
+	pd.Owned[skin.Id] = true
+	send(p1, "GetProfile")
+	E.__STEP(0.1)
+	check(not strip.Swatch2.Lock.Visible, "an owned skin is unlocked")
+	click(strip.Swatch2)
+	E.__STEP(0.2)
+	check(pd.Equipped.Skins[fname] == skin.Id and sel.Fighter.Skin == skin.Id, "pressing an owned skin wears it (the server equips it)")
+	check(strip.Hint.Text == "WEARING" and strip.Swatch2.On.Visible and not strip.Swatch1.On.Visible, "the worn palette is marked")
+	check(sel.Tiles[n].Face.Skin == skin.Id, "the roster tile wears the skin too")
+	check(strip.Swatch2.C1.BackgroundColor3 ~= strip.Swatch1.C1.BackgroundColor3, "the skin's palette is in its own colours")
+	sel:SetCursor(n == 1 and 2 or 1)
+	E.__STEP(0.3)
+	sel:SetCursor(n)
+	E.__STEP(0.6)
+	check(sel.Fighter.Skin == skin.Id, "coming back to the fighter: shown in the skin they wear")
+	click(strip.Swatch1)
+	E.__STEP(0.2)
+	check(pd.Equipped.Skins[fname] == nil and sel.Fighter.Skin == nil, "DEFAULT takes the skin off")
+	-- the HUD and the cut-in: the skin's damage faces once that sheet is uploaded, else the skin-coloured bust
+	local P = DuelConfig.Art.Portraits
+	local savedSkinId = P.SkinId
+	P.SkinId = 0
+	check(DuelConfig.PortraitSheet(n, skin.Id) == nil and DuelConfig.PortraitSheet(n, nil) == P.Id, "no skin faces uploaded: a skin wearer gets the skin-coloured bust, never the default faces")
+	P.SkinId = 4242
+	check(DuelConfig.PortraitSheet(n, skin.Id) == 4242 and DuelConfig.PortraitSheet(n == 1 and 2 or 1, skin.Id) == P.Id, "skin faces uploaded: the skin's sheet, only for its own fighter")
+	P.SkinId = savedSkinId
+	pd.Owned[skin.Id], pd.Equipped.Skins[fname] = hadOwn, hadWorn
+	send(p1, "GetProfile")
+	E.__STEP(0.1)
+	sel:SetCursor(1)
+	E.__STEP(0.3)
+end
 -- SHARP PIXELS in the menus: the showcase art, roster faces and the exhibition bout draw at a whole-number
 -- scale with their corners on whole screen pixels, at every screen size
 do
@@ -29285,7 +29835,11 @@ do -- the hovered tile lifts its stripe: the name must come up with it (it was h
 	check(acc.NameTag.ZIndex > acc.ZIndex, "the pointed-at fighter's name stays on top of its stripe")
 end
 check(ss.Grid.Tile18.Q.Text == "?" and ss.Mastery.Level.Text:find("LV", 1, true) and ss.Mastery.Track.Fill.Shine and ss.Mastery.NextBox.Next.Text ~= "", "the \"?\" tile, and a slim mastery bar (XP bar with a shine, the next reward) under the grid")
-check(ss.Skins.Swatch1.C1.BackgroundColor3 == DuelConfig.Roster[sel.Cursor].Accent and ss.Skins.Swatch2:FindFirstChild("Lock") and ss.Skins.Note.Text:find("NOT MADE YET", 1, true), "SKINS: the default palette; the other two slots shown locked, not faked")
+do -- SKINS: the default palette first; the skin's palette only when that fighter has a skin with its art uploaded
+	local CSm = env.require(cfolder.CharacterSelect)
+	local has = CSm.SkinFor(sel.Cursor) ~= nil
+	check(ss.Skins.Swatch1.C1.BackgroundColor3 == DuelConfig.Roster[sel.Cursor].Accent and ss.Skins.Swatch2.Visible == has and ss.Skins:FindFirstChild("Swatch3") == nil, "SKINS: the default palette, and the skin's only when it exists (nothing faked)")
+end
 check(ss.Info.FighterTitle.Position.Y.Scale + ss.Info.FighterTitle.Size.Y.Scale <= ss.Info.StyleKey.Position.Y.Scale + 1e-6, "fighter title sits above STYLE / DIFFICULTY")
 check(ss.Grid.Tile18:FindFirstChild("Q") ~= nil and ss.Grid.Tile17:FindFirstChild("Face") ~= nil and ss.Grid.Tile17.Diff.Pip1 ~= nil, "drawn fighters have faces and a difficulty pip, the spare slot is a \"?\" tile")
 check(ss.Grid.Tile1.Face.ImageRectSize.X == math.floor((DuelConfig.Art.Showcase > 0 and Sheet.Fighters[1].Show.Head.Size or Sheet.Fighters[1].Head.Size) * 1.15), "roster portraits crop the head (a little wider)")
@@ -29555,7 +30109,7 @@ local RD = DuelConfig.Rounds
 check(mattr("DuelPhase") == "intro" and mattr("DuelRound") == 1, "a new pairing starts a match: intro, round 1")
 send(p1, "Attack", 1)
 check((c1:GetAttribute("Action") or "") == "", "no attacks during the intro")
-E.__STEP(RD.VersusTime + RD.IntroTime)
+E.__STEP(RD.VersusTime + RD.EntranceTime + RD.IntroTime)
 check(mattr("DuelPhase") == "fight" and (mattr("DuelRoundEnd") or 0) > DuelConfig.Now(), "FIGHT: the round clock runs")
 local function settleCombat()
 	E.__STEP(0.9)
@@ -30153,6 +30707,15 @@ MatchScreens.Skip()
 E.__STEP(0.05)
 check(not ms.Versus.Visible, "any key skips the versus screen")
 E.__STEP(RD.VersusTime)
+do -- ENTRANCES: after the versus screen each fighter arrives their own way, on the sprite only, before ROUND 1
+	local EntranceM = env.require(cfolder.Entrance)
+	local b1 = env.require(cfolder.MatchLink).Fighter(1)
+	check(b1 ~= nil and EntranceM.Clock(b1) ~= nil and EntranceM.Clock(b1) >= 0, "round 1: the entrances play after the versus screen")
+	check(not ms.Banner.Visible or (ms.Banner.Text ~= "ROUND 1" and ms.Banner.Text ~= "FIGHT!"), "no ROUND 1 banner over the entrances")
+	check(wsa("DuelPhase") == "intro", "the fight waits for the entrances")
+	E.__STEP(RD.EntranceTime)
+	check(EntranceM.Clock(b1) == nil and EntranceM.For(b1) == nil, "the entrance is over when ROUND 1 opens")
+end
 check(ms.Banner.Visible and (ms.Banner.Text == "ROUND 1" or ms.Banner.Text == "FIGHT!"), "ROUND 1 / FIGHT! banner")
 do
 	local mapNow = env.require(RS.Duels.Maps).Get(wsa("MapId"))
@@ -30372,7 +30935,7 @@ do
 	check(kinds[1] and kinds[3] and kinds[4] and kinds[5] and kinds[6], "instance kinds")
 	local st3 = mfolder(many[3]).DuelArena
 	check(st3 and math.abs(st3.Floor.Position.X - many[3]:GetAttribute("MatchX")) < 1e-6, "a private instance builds its own stage at its origin")
-	E.__STEP(RD.VersusTime + RD.IntroTime + 0.5)
+	E.__STEP(RD.VersusTime + RD.EntranceTime + RD.IntroTime + 0.5)
 	check(mfolder(many[1]):GetAttribute("DuelPhase") == "fight" and mfolder(many[3]):GetAttribute("DuelPhase") == "fight" and mfolder(many[5]):GetAttribute("DuelPhase") == "training", "each instance runs its own rounds")
 	-- a hit in one match never lands in another, even from the same spot on its own stage
 	local a, b = many[1].Character, many[2].Character
@@ -32275,7 +32838,7 @@ do
 	send(u, "Equip", "BannerClub")
 	check(d.Equipped.Banner == nil, "and cannot be worn until the club is back")
 	C.Club.Id = ""
-	skin.Sheets = { 0 }
+	skin.Sheets = realSheets -- (put back as it was)
 	Players.PlayerRemoving:Fire(u)
 	E.__STEP(0.5)
 	-- THE SEASON SCREEN (client): no button while no season runs; then the track, CLAIM, the missions
@@ -33068,7 +33631,7 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 	local inst = MM.Of(pa[1])
 	check(inst and inst.Kind == "party" and inst.Size == 2 and MM.Of(pa[2]) == inst and pa[1]:GetAttribute("Slot") == 1 and pa[2]:GetAttribute("Slot") == 2
 		and pa[1]:GetAttribute("Fighter") == 3 and pt.InMatch, "1V1: both in one party match, each on their side with their fighter")
-	E.__STEP(DuelConfig.Rounds.VersusTime + DuelConfig.Rounds.IntroTime + 0.2)
+	E.__STEP(DuelConfig.Rounds.VersusTime + DuelConfig.Rounds.EntranceTime + DuelConfig.Rounds.IntroTime + 0.2)
 	check(inst.Folder:GetAttribute("DuelPhase") == "fight", "the party match plays the full rounds")
 	send(pa[2], "Leave")
 	check(MM.Of(pa[1]) == nil and pa[1]:GetAttribute("MatchId") == 0 and not pt.InMatch and PartyS.Of(pa[1]) == pt, "a friend leaves the match: everyone is back in the party lobby")
@@ -33096,7 +33659,7 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 	local b1, b2, b3 = pa[1].Character, pa[2].Character, pa[3].Character
 	local foes = MM.Foes(b1)
 	check(#foes == 2 and (foes[1] == b2 or foes[1] == cpu) and foes[1] ~= b3 and foes[2] ~= b3, "teammates are never targets: only the other team")
-	E.__STEP(DuelConfig.Rounds.VersusTime + DuelConfig.Rounds.IntroTime + 0.2)
+	E.__STEP(DuelConfig.Rounds.VersusTime + DuelConfig.Rounds.EntranceTime + DuelConfig.Rounds.IntroTime + 0.2)
 	check(inst.Folder:GetAttribute("DuelPhase") == "fight", "2V2 round starts")
 	SparringS.SetMode(cpu, "stand")
 	E.__STEP(1) -- (anything the CPU was doing ends)
