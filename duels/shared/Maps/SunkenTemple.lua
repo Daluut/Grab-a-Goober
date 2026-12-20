@@ -7,7 +7,7 @@ return {
 	Home = {}, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
-		Atlas = 0, -- assets/duels/maps/SunkenTemple.png (upload, then paste the id here)
+		Atlas = 132592216942746, -- assets/duels/maps/SunkenTemple.png
 		Painted = true,
 		Sky = { 0, 0, 640, 360 }, -- the whole painting (far back); Effects are pinned to its pixels
 		Mid = { 0, 0, 640, 360 }, -- (painted: the middle layer is the effects canvas, no image)
@@ -23,7 +23,7 @@ return {
 		Backdrop = { 8, 30, 52 },
 		Underfloor = { 10, 24, 36 },
 	},
-	Preview = { Thumb = 0 }, -- assets/duels/maps/SunkenTemple_thumb.png (upload, then paste the id here)
+	Preview = { Thumb = 123265536918481 }, -- assets/duels/maps/SunkenTemple_thumb.png
 	Music = 135875507885396, -- the Undershrine track for now (an uploaded track of this game)
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },

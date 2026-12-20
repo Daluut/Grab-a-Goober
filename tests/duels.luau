@@ -262,7 +262,8 @@ for _, n in ipairs({ "Sky", "Middle", "Platform" }) do
 	local gui = part:FindFirstChild("Canvas")
 	local wpx = part.Size.X * gui.PixelsPerStud
 	local ArenaViewM = env.require(cfolder.ArenaView)
-	check(math.abs(wpx - 576 * ArenaViewM.Scale()) < 1e-3, n .. ": the canvas draws each art pixel at the screen scale (" .. wpx .. ")")
+	local W0 = Maps.Layout(Maps.Get(view:GetAttribute("MapId"))).Sky[3] -- the stage's width in art pixels
+	check(math.abs(wpx - W0 * ArenaViewM.Scale()) < 1e-3, n .. ": the canvas draws each art pixel at the screen scale (" .. wpx .. ")")
 	check(part.Position.Z < 0, n .. " sits behind the fighters")
 end
 check(view.Sky.Position.Z < view.Middle.Position.Z and view.Middle.Position.Z < view.Platform.Position.Z, "layers ordered sky, middle, platform")
@@ -367,7 +368,8 @@ local function sharpAt(w, h, tag)
 	local plat = av.Platform
 	local lx, ly, k = project(plat.Position.X - plat.Size.X / 2, plat.Position.Y + plat.Size.Y / 2, plat.Position.Z)
 	local lw = plat.Size.X * k
-	check(math.abs(lw - Maps.Layout(Maps.Get("LanternShrine")).Floor[3] * sc) < 1e-3 and whole(lx) and whole(ly), tag .. ": arena art pixels match the fighters' (" .. lw .. ")")
+	local shown = Maps.Get(av:GetAttribute("MapId"))
+	check(math.abs(lw - Maps.Layout(shown).Floor[3] * sc) < 1e-3 and whole(lx) and whole(ly), tag .. ": arena art pixels match the fighters' (" .. lw .. ")")
 	check(whole((x - lx) / sc), tag .. ": fighter and arena share one pixel grid")
 end
 sharpAt(1920, 1080, "1920x1080")
@@ -397,7 +399,7 @@ for _ = 1, 40 do
 	E.__STEP(0.05)
 end
 check(cam.CFrame.Position.X < -1, "the camera pans toward the fighters when the stage is wider than the screen")
-check(cam.CFrame.Position.X >= -(576 - 1366 / CameraRig.Scale()) / 2 * P - 1e-6, "the pan stops at the stage's edge")
+check(cam.CFrame.Position.X >= -((CameraRig.StageWidth or 576) - 1366 / CameraRig.Scale()) / 2 * P - 1e-6, "the pan stops at the stage's edge")
 E.__VIEWPORT(1920, 1080)
 E.__STEP(0.1)
 -- facing: slot 1 is left of the opponent -> faces right -> unmirrored frames
@@ -2497,14 +2499,19 @@ do
 		check(maxStage > 0, "performance: the busiest stage is " .. maxStage .. " instances (budget 700)")
 		check(foreOk, "every stage has a foreground layer in front of the fighters that never covers their feet")
 		do -- PAINTED stages: before the upload, the previous art; after, the painting with the effects canvas over it
-			local shrine = MapsS.Get("LanternShrine")
+			local shrine, temple = MapsS.Get("LanternShrine"), MapsS.Get("SunkenTemple")
+			local upShrine, upTemple = shrine.Art.Atlas, temple.Art.Atlas
+			local upThumb = shrine.Preview.Thumb
+			shrine.Art.Atlas, temple.Art.Atlas, shrine.Preview.Thumb = 0, 0, 0 -- as they were before their upload
 			check(shrine.Art.Painted and MapsS.Layout(shrine) == shrine.Before.Art and MapsS.ThumbOf(shrine) == shrine.Before.Thumb, "a painted stage waiting for its upload keeps its previous art and thumbnail")
 			check(MapsS.Layout(MapsS.Get("SunkenTemple")) == MapsS.StandIn and #MapsS.EffectsOf(MapsS.Get("SunkenTemple")) == 0, "a new painted stage waits with its stand-in scenery and no pinned effects")
 			AV.Build("LanternShrine")
 			local v0 = E.workspace:FindFirstChild("ArenaView")
 			local img = v0.Sky.Canvas:FindFirstChildOfClass("ImageLabel")
 			check(img and img.Image == "rbxassetid://" .. shrine.Before.Art.Atlas, "before the upload: the shrine's old uploaded art")
-			local saved = shrine.Art.Atlas
+			temple.Art.Atlas, shrine.Preview.Thumb = upTemple, upThumb
+			check(MapsS.ThumbOf(shrine) == upThumb, "uploaded: the painting's own thumbnail")
+			local saved = upShrine
 			shrine.Art.Atlas = 4242
 			AV.Build("LanternShrine")
 			local v1 = E.workspace:FindFirstChild("ArenaView")

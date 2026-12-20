@@ -3662,7 +3662,7 @@ return {
 	Home = {}, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
-		Atlas = 0, -- assets/duels/maps/BloodmoonThrone.png (upload, then paste the id here)
+		Atlas = 117528615662352, -- assets/duels/maps/BloodmoonThrone.png
 		Painted = true,
 		Sky = { 0, 0, 640, 360 }, -- the whole painting (far back); Effects are pinned to its pixels
 		Mid = { 0, 0, 640, 360 }, -- (painted: the middle layer is the effects canvas, no image)
@@ -3678,7 +3678,7 @@ return {
 		Backdrop = { 18, 8, 12 },
 		Underfloor = { 20, 16, 20 },
 	},
-	Preview = { Thumb = 0 }, -- assets/duels/maps/BloodmoonThrone_thumb.png (upload, then paste the id here)
+	Preview = { Thumb = 130806295904691 }, -- assets/duels/maps/BloodmoonThrone_thumb.png
 	Music = 133545357700305, -- the Crimson Battlefield track for now (an uploaded track of this game)
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -3763,7 +3763,7 @@ return {
 	Home = { "BRAKKA" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
-		Atlas = 0, -- assets/duels/maps/GreatForge.png (upload, then paste the id here)
+		Atlas = 97890803089959, -- assets/duels/maps/GreatForge.png
 		Painted = true,
 		Sky = { 0, 0, 640, 360 }, -- the whole painting (far back); Effects are pinned to its pixels
 		Mid = { 0, 0, 640, 360 }, -- (painted: the middle layer is the effects canvas, no image)
@@ -3779,7 +3779,7 @@ return {
 		Backdrop = { 20, 12, 12 },
 		Underfloor = { 24, 14, 12 },
 	},
-	Preview = { Thumb = 0 }, -- assets/duels/maps/GreatForge_thumb.png (upload, then paste the id here)
+	Preview = { Thumb = 130377929049970 }, -- assets/duels/maps/GreatForge_thumb.png
 	Music = 86806746392993,
 	Ambience = 100687324949280, -- amb_GreatForge.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -3834,7 +3834,7 @@ return {
 	Home = { "KODI", "TESSHIN" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
-		Atlas = 0, -- assets/duels/maps/LanternShrine.png (upload, then paste the id here)
+		Atlas = 77261583366800, -- assets/duels/maps/LanternShrine.png
 		Painted = true,
 		Sky = { 0, 0, 640, 360 }, -- the whole painting (far back); Effects are pinned to its pixels
 		Mid = { 0, 0, 640, 360 }, -- (painted: the middle layer is the effects canvas, no image)
@@ -3850,7 +3850,7 @@ return {
 		Backdrop = { 11, 10, 30 },
 		Underfloor = { 23, 14, 44 },
 	},
-	Preview = { Thumb = 0 }, -- assets/duels/maps/LanternShrine_thumb.png (upload, then paste the id here)
+	Preview = { Thumb = 80431826881278 }, -- assets/duels/maps/LanternShrine_thumb.png
 	Music = 139816729769965,
 	Ambience = 94912477006491, -- amb_LanternShrine.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -3950,7 +3950,7 @@ return {
 	Home = { "VOLT", "NYX", "TINK" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
-		Atlas = 0, -- assets/duels/maps/NeonRooftops.png (upload, then paste the id here)
+		Atlas = 73958755351267, -- assets/duels/maps/NeonRooftops.png
 		Painted = true,
 		Sky = { 0, 0, 640, 360 }, -- the whole painting (far back); Effects are pinned to its pixels
 		Mid = { 0, 0, 640, 360 }, -- (painted: the middle layer is the effects canvas, no image)
@@ -3966,7 +3966,7 @@ return {
 		Backdrop = { 10, 12, 28 },
 		Underfloor = { 14, 14, 24 },
 	},
-	Preview = { Thumb = 0 }, -- assets/duels/maps/NeonRooftops_thumb.png (upload, then paste the id here)
+	Preview = { Thumb = 118730392257212 }, -- assets/duels/maps/NeonRooftops_thumb.png
 	Music = 90465598985187,
 	Ambience = 128784774243365, -- amb_NeonRooftops.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -4026,7 +4026,7 @@ return {
 	Home = { "ODO", "LIN" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
-		Atlas = 0, -- assets/duels/maps/OldWood.png (upload, then paste the id here)
+		Atlas = 131528220955077, -- assets/duels/maps/OldWood.png
 		Painted = true,
 		Sky = { 0, 0, 640, 360 }, -- the whole painting (far back); Effects are pinned to its pixels
 		Mid = { 0, 0, 640, 360 }, -- (painted: the middle layer is the effects canvas, no image)
@@ -4042,7 +4042,7 @@ return {
 		Backdrop = { 10, 24, 20 },
 		Underfloor = { 20, 16, 12 },
 	},
-	Preview = { Thumb = 0 }, -- assets/duels/maps/OldWood_thumb.png (upload, then paste the id here)
+	Preview = { Thumb = 116204467043769 }, -- assets/duels/maps/OldWood_thumb.png
 	Music = 135677487604263,
 	Ambience = 96318573653839, -- amb_OldWood.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -4142,7 +4142,7 @@ return {
 	Home = {}, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
-		Atlas = 0, -- assets/duels/maps/ShatteredRealm.png (upload, then paste the id here)
+		Atlas = 94226346846195, -- assets/duels/maps/ShatteredRealm.png
 		Painted = true,
 		Sky = { 0, 0, 640, 360 }, -- the whole painting (far back); Effects are pinned to its pixels
 		Mid = { 0, 0, 640, 360 }, -- (painted: the middle layer is the effects canvas, no image)
@@ -4158,7 +4158,7 @@ return {
 		Backdrop = { 14, 8, 30 },
 		Underfloor = { 18, 12, 30 },
 	},
-	Preview = { Thumb = 0 }, -- assets/duels/maps/ShatteredRealm_thumb.png (upload, then paste the id here)
+	Preview = { Thumb = 134140042802223 }, -- assets/duels/maps/ShatteredRealm_thumb.png
 	Music = 133545357700305, -- the Crimson Battlefield track for now (an uploaded track of this game)
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -4188,7 +4188,7 @@ return {
 	Home = {}, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
-		Atlas = 0, -- assets/duels/maps/SunkenTemple.png (upload, then paste the id here)
+		Atlas = 132592216942746, -- assets/duels/maps/SunkenTemple.png
 		Painted = true,
 		Sky = { 0, 0, 640, 360 }, -- the whole painting (far back); Effects are pinned to its pixels
 		Mid = { 0, 0, 640, 360 }, -- (painted: the middle layer is the effects canvas, no image)
@@ -4204,7 +4204,7 @@ return {
 		Backdrop = { 8, 30, 52 },
 		Underfloor = { 10, 24, 36 },
 	},
-	Preview = { Thumb = 0 }, -- assets/duels/maps/SunkenTemple_thumb.png (upload, then paste the id here)
+	Preview = { Thumb = 123265536918481 }, -- assets/duels/maps/SunkenTemple_thumb.png
 	Music = 135875507885396, -- the Undershrine track for now (an uploaded track of this game)
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -4233,7 +4233,7 @@ return {
 	Home = { "AUREL", "SEIRYU", "PIP" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
-		Atlas = 0, -- assets/duels/maps/SunwingKeep.png (upload, then paste the id here)
+		Atlas = 102176444705762, -- assets/duels/maps/SunwingKeep.png
 		Painted = true,
 		Sky = { 0, 0, 640, 360 }, -- the whole painting (far back); Effects are pinned to its pixels
 		Mid = { 0, 0, 640, 360 }, -- (painted: the middle layer is the effects canvas, no image)
@@ -4249,7 +4249,7 @@ return {
 		Backdrop = { 120, 170, 230 },
 		Underfloor = { 110, 120, 140 },
 	},
-	Preview = { Thumb = 0 }, -- assets/duels/maps/SunwingKeep_thumb.png (upload, then paste the id here)
+	Preview = { Thumb = 84940295078081 }, -- assets/duels/maps/SunwingKeep_thumb.png
 	Music = 73572192808928,
 	Ambience = 102639741977655, -- amb_SunwingKeep.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
@@ -24765,7 +24765,8 @@ for _, n in ipairs({ "Sky", "Middle", "Platform" }) do
 	local gui = part:FindFirstChild("Canvas")
 	local wpx = part.Size.X * gui.PixelsPerStud
 	local ArenaViewM = env.require(cfolder.ArenaView)
-	check(math.abs(wpx - 576 * ArenaViewM.Scale()) < 1e-3, n .. ": the canvas draws each art pixel at the screen scale (" .. wpx .. ")")
+	local W0 = Maps.Layout(Maps.Get(view:GetAttribute("MapId"))).Sky[3] -- the stage's width in art pixels
+	check(math.abs(wpx - W0 * ArenaViewM.Scale()) < 1e-3, n .. ": the canvas draws each art pixel at the screen scale (" .. wpx .. ")")
 	check(part.Position.Z < 0, n .. " sits behind the fighters")
 end
 check(view.Sky.Position.Z < view.Middle.Position.Z and view.Middle.Position.Z < view.Platform.Position.Z, "layers ordered sky, middle, platform")
@@ -24870,7 +24871,8 @@ local function sharpAt(w, h, tag)
 	local plat = av.Platform
 	local lx, ly, k = project(plat.Position.X - plat.Size.X / 2, plat.Position.Y + plat.Size.Y / 2, plat.Position.Z)
 	local lw = plat.Size.X * k
-	check(math.abs(lw - Maps.Layout(Maps.Get("LanternShrine")).Floor[3] * sc) < 1e-3 and whole(lx) and whole(ly), tag .. ": arena art pixels match the fighters' (" .. lw .. ")")
+	local shown = Maps.Get(av:GetAttribute("MapId"))
+	check(math.abs(lw - Maps.Layout(shown).Floor[3] * sc) < 1e-3 and whole(lx) and whole(ly), tag .. ": arena art pixels match the fighters' (" .. lw .. ")")
 	check(whole((x - lx) / sc), tag .. ": fighter and arena share one pixel grid")
 end
 sharpAt(1920, 1080, "1920x1080")
@@ -24900,7 +24902,7 @@ for _ = 1, 40 do
 	E.__STEP(0.05)
 end
 check(cam.CFrame.Position.X < -1, "the camera pans toward the fighters when the stage is wider than the screen")
-check(cam.CFrame.Position.X >= -(576 - 1366 / CameraRig.Scale()) / 2 * P - 1e-6, "the pan stops at the stage's edge")
+check(cam.CFrame.Position.X >= -((CameraRig.StageWidth or 576) - 1366 / CameraRig.Scale()) / 2 * P - 1e-6, "the pan stops at the stage's edge")
 E.__VIEWPORT(1920, 1080)
 E.__STEP(0.1)
 -- facing: slot 1 is left of the opponent -> faces right -> unmirrored frames
@@ -27000,14 +27002,19 @@ do
 		check(maxStage > 0, "performance: the busiest stage is " .. maxStage .. " instances (budget 700)")
 		check(foreOk, "every stage has a foreground layer in front of the fighters that never covers their feet")
 		do -- PAINTED stages: before the upload, the previous art; after, the painting with the effects canvas over it
-			local shrine = MapsS.Get("LanternShrine")
+			local shrine, temple = MapsS.Get("LanternShrine"), MapsS.Get("SunkenTemple")
+			local upShrine, upTemple = shrine.Art.Atlas, temple.Art.Atlas
+			local upThumb = shrine.Preview.Thumb
+			shrine.Art.Atlas, temple.Art.Atlas, shrine.Preview.Thumb = 0, 0, 0 -- as they were before their upload
 			check(shrine.Art.Painted and MapsS.Layout(shrine) == shrine.Before.Art and MapsS.ThumbOf(shrine) == shrine.Before.Thumb, "a painted stage waiting for its upload keeps its previous art and thumbnail")
 			check(MapsS.Layout(MapsS.Get("SunkenTemple")) == MapsS.StandIn and #MapsS.EffectsOf(MapsS.Get("SunkenTemple")) == 0, "a new painted stage waits with its stand-in scenery and no pinned effects")
 			AV.Build("LanternShrine")
 			local v0 = E.workspace:FindFirstChild("ArenaView")
 			local img = v0.Sky.Canvas:FindFirstChildOfClass("ImageLabel")
 			check(img and img.Image == "rbxassetid://" .. shrine.Before.Art.Atlas, "before the upload: the shrine's old uploaded art")
-			local saved = shrine.Art.Atlas
+			temple.Art.Atlas, shrine.Preview.Thumb = upTemple, upThumb
+			check(MapsS.ThumbOf(shrine) == upThumb, "uploaded: the painting's own thumbnail")
+			local saved = upShrine
 			shrine.Art.Atlas = 4242
 			AV.Build("LanternShrine")
 			local v1 = E.workspace:FindFirstChild("ArenaView")

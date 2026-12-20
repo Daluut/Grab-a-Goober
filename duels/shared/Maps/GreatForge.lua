@@ -7,7 +7,7 @@ return {
 	Home = { "BRAKKA" }, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
-		Atlas = 0, -- assets/duels/maps/GreatForge.png (upload, then paste the id here)
+		Atlas = 97890803089959, -- assets/duels/maps/GreatForge.png
 		Painted = true,
 		Sky = { 0, 0, 640, 360 }, -- the whole painting (far back); Effects are pinned to its pixels
 		Mid = { 0, 0, 640, 360 }, -- (painted: the middle layer is the effects canvas, no image)
@@ -23,7 +23,7 @@ return {
 		Backdrop = { 20, 12, 12 },
 		Underfloor = { 24, 14, 12 },
 	},
-	Preview = { Thumb = 0 }, -- assets/duels/maps/GreatForge_thumb.png (upload, then paste the id here)
+	Preview = { Thumb = 130377929049970 }, -- assets/duels/maps/GreatForge_thumb.png
 	Music = 86806746392993,
 	Ambience = 100687324949280, -- amb_GreatForge.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
