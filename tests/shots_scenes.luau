@@ -407,3 +407,51 @@ scene("boot wipe", function()
 	end
 	Boot.Skip()
 end)
+
+-- EVERY ULTIMATE: each fighter against a CPU that stands still, shot as its first blow lands and as its
+-- last one does (filter: python tests/shots.py 95_ult)
+scene("ultimates", function()
+	for id, r in ipairs(DuelConfig.Roster) do
+		for _, p in ipairs(Players:GetPlayers()) do
+			Net.OnServerEvent:Fire(p, "Leave")
+		end
+		go("Main")
+		E.__STEP(DuelConfig.PickCooldown)
+		send(p1, "VsCpu", id, "Normal", id == 1 and 2 or 1, "LanternShrine")
+		for _ = 1, 120 do
+			if mattr("DuelPhase") == "fight" then
+				break
+			end
+			E.__STEP(0.1)
+		end
+		E.__STEP(0.3)
+		local me = p1.Character
+		local inst = MMs.Of(p1)
+		local cpu = inst and MMs.Cpu(inst)
+		local r0, rc = me and me:FindFirstChild("HumanoidRootPart"), cpu and cpu:FindFirstChild("HumanoidRootPart")
+		if r0 and rc then
+			rc.CFrame = r0.CFrame + E.Vector3.new(3, 0, 0)
+			cpu:SetAttribute("FrozenUntil", DuelConfig.Now() + 1.5)
+		end
+		me:SetAttribute("Meter", DuelConfig.Combat.MeterMax)
+		local m = DuelConfig.Moves["Ult_" .. r.Name]
+		InputS.Press("Ultimate")
+		E.__STEP(1 / 60)
+		InputS.Release("Ultimate")
+		local t0 = DuelConfig.Now()
+		local marks = { { m.Steps[1].At + 0.06, "a" }, { m.Steps[#m.Steps].At + 0.1, "b" } }
+		if #m.Steps == 1 then
+			marks = { { m.Startup * 0.6, "a" }, { m.Steps[1].At + 0.1, "b" } }
+		end
+		for _, mk in ipairs(marks) do
+			for _ = 1, 200 do
+				if DuelConfig.Now() - t0 >= mk[1] then
+					break
+				end
+				E.__STEP(1 / 60)
+			end
+			shot(string.format("95_ult_%02d_%s_%s", id, r.Name:lower(), mk[2]))
+		end
+		E.__STEP(2)
+	end
+end)

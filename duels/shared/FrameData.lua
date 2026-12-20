@@ -28,9 +28,16 @@ function FrameData.Of(name)
 	if m.Hits then
 		damage = m.Damage * (m.Hits - 1) + (m.FinalDamage or m.Damage)
 	end
+	local shot, startup = m.Shot ~= nil, m.Startup
+	if m.Steps then -- an ultimate: its first blow (or shot / cast) is its startup; Damage already adds them up
+		startup = m.Steps[1].At
+		for _, step in ipairs(m.Steps) do
+			shot = shot or step.Shot ~= nil
+		end
+	end
 	return {
 		Name = name,
-		Startup = f(m.Startup),
+		Startup = f(startup),
 		Active = f(m.Active),
 		Recovery = f(m.Recovery),
 		Total = f(m.Startup) + f(m.Active) + f(m.Recovery),
@@ -38,7 +45,7 @@ function FrameData.Of(name)
 		OnBlock = f(DuelConfig.Combat.Block.Stun) - f(left),
 		Damage = damage,
 		Reach = m.Reach,
-		Projectile = m.Shot ~= nil,
+		Projectile = shot,
 	}
 end
 

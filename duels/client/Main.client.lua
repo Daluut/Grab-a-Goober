@@ -339,8 +339,9 @@ local function fight(char, root, hum, now, grounded)
 	-- the next attack press, whichever kind (buffered a little so presses during a swing chain cleanly)
 	local function tryAttacks()
 		if Input.Take("Ultimate", 0.15) then
-			if (char:GetAttribute("Meter") or 0) >= CB.MeterMax and canStart(char, "Ult", now) then
-				startMove(char, "Ult", mv ~= 0 and mv or face, "Ultimate", mv ~= 0 and mv or face)
+			local ult = Moves.Ult(char:GetAttribute("FighterId") or 1)
+			if (char:GetAttribute("Meter") or 0) >= CB.MeterMax and canStart(char, ult, now) then
+				startMove(char, ult, mv ~= 0 and mv or face, "Ultimate", mv ~= 0 and mv or face)
 				return true
 			end
 		end

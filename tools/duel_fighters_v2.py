@@ -99,6 +99,90 @@ BORROW = {
     "knockdown": ["defeat", "hurt_heavy", "hurt_light"], "getup": ["knockdown:rev", "land", "crouch_idle"],
     "defeat": ["knockdown", "hurt_heavy"], "victory": ["ult_start", "idleA"],
 }
+# THE ULTIMATES (DuelConfig.Ultimates holds their timing and hits; tests check the two agree): every fighter's
+# ult_start / ult_loop / ult_end are put together here, frame by frame, from their own drawn poses:
+#   (strip, frame index from 0, seconds[, "hit"])   "hit" marks the frame a blow / shot / cast happens on.
+# ult_start plays across the move's Startup, ult_loop across Active (its seconds add up to Active exactly),
+# ult_end across Recovery. ULT_ART strips are drawn just for an ultimate: their frames go on an EXTRA sheet
+# (fighter_NN_2.png) so sheet 1, already uploaded, stays exactly as it is; until the extra sheet is uploaded each
+# such frame shows the STAND_IN pose named for it (SpriteSet picks; tools/ult_art.py makes those strips).
+ULT_ART = {"ult_power", "ult_claws", "ult_palm"}
+STAND_IN = {
+    "02_volt": {("ult_power", 0): ("J3", 0), ("ult_power", 1): ("block_hold", 0)},
+    "01_kodi": {("ult_claws", 0): ("J2", 0), ("ult_claws", 1): ("J2", 3)},
+    "10_lin": {("ult_palm", 0): ("J2", 0), ("ult_palm", 1): ("dodge_forward", 3), ("ult_palm", 2): ("J3", 6)},
+}
+ULT = {
+    "01_kodi": {  # WINTER BEAR: feral crouch, double-claw swipe, upward claw, overhead claw
+        "ult_start": [("crouch_idle", 0, .2), ("ult_claws", 0, .25)],
+        "ult_loop": [("ult_claws", 1, .3, "hit"), ("J1", 1, .3, "hit"), ("J1", 2, .6, "hit")],
+        "ult_end": [("J1", 3, .3), ("J2", 5, .3)]},
+    "02_volt": {  # FULL DISCHARGE: power up, lunge, one electrified punch
+        "ult_start": [("ult_power", 0, .3), ("ult_power", 1, .4)],
+        "ult_loop": [("dodge_forward", 1, .12), ("dodge_forward", 2, .14), ("J3", 3, .24, "hit")],
+        "ult_end": [("J3", 4, .25), ("J3", 5, .25), ("J3", 6, .3)]},
+    "03_ganto": {  # HUNDRED PALM SUTRA: Iron Prayer, three fast palms, the big palm
+        "ult_start": [("victory", 2, .25), ("victory", 3, .3)],
+        "ult_loop": [("J1", 0, .05), ("J1", 1, .11, "hit"), ("J2", 1, .05), ("J2", 2, .11, "hit"), ("J1", 0, .05),
+                     ("J1", 1, .11, "hit"), ("J3", 2, .06), ("J3", 3, .31, "hit")],
+        "ult_end": [("J3", 4, .2), ("J3", 5, .2), ("J3", 6, .2)]},
+    "04_odo": {  # FOREST'S WRATH: the staff swings down into the ground, roots rise under the foe
+        "ult_start": [("J3", 0, .3), ("J3", 1, .3)],
+        "ult_loop": [("J3", 2, .08), ("J3", 3, .08), ("J1", 3, .54, "hit")],
+        "ult_end": [("J1", 3, .35), ("J3", 6, .35)]},
+    "05_brakka": {  # GRANDMOTHER'S FURY: cleaver overhead, one enormous chop
+        "ult_start": [("J2", 0, .25), ("J1", 0, .25)],
+        "ult_loop": [("J2", 2, .1), ("J2", 3, .35, "hit")],
+        "ult_end": [("J2", 4, .3), ("J2", 5, .25)]},
+    "06_seiryu": {  # SILVER SUTRA STORM: the scroll opens, three seals
+        "ult_start": [("J1", 0, .2), ("J1", 1, .3)],
+        "ult_loop": [("J1", 1, .1), ("J3", 3, .15, "hit"), ("J1", 1, .1), ("J3", 3, .15, "hit"), ("J1", 1, .1), ("J3", 3, .3, "hit")],
+        "ult_end": [("J3", 5, .3), ("J3", 6, .3)]},
+    "07_marlo": {  # LIGHTS OUT: lantern swing, a punch, the lantern strike
+        "ult_start": [("J1", 0, .45)],
+        "ult_loop": [("J1", 1, .06), ("J1", 2, .18, "hit"), ("J2", 4, .2, "hit"), ("J3", 2, .06), ("J3", 3, .45, "hit")],
+        "ult_end": [("J3", 4, .2), ("J3", 5, .2), ("J3", 6, .2)]},
+    "08_nyx": {  # FEEDBACK LOOP: the glove charges, one electric blast
+        "ult_start": [("block_hold", 0, .55)],
+        "ult_loop": [("J3", 2, .08), ("J3", 3, .32, "hit")],
+        "ult_end": [("J3", 4, .3), ("J3", 5, .25)]},
+    "09_rime": {  # WHITE SILENCE: sword raised, one fast horizontal cut, an ice wave
+        "ult_start": [("J1", 0, .6)],
+        "ult_loop": [("J2", 0, .5, "hit")],
+        "ult_end": [("J2", 4, .3), ("J2", 5, .4)]},
+    "10_lin": {  # RINGING BELLS: the charm on its cord, then the palm
+        "ult_start": [("J1", 0, .4)],
+        "ult_loop": [("J1", 1, .1), ("J1", 2, .3, "hit"), ("ult_palm", 0, .2), ("ult_palm", 1, .4, "hit")],
+        "ult_end": [("ult_palm", 2, .6)]},
+    "11_tink": {  # GEAR GRINDER: two piston punches, the big punch
+        "ult_start": [("J1", 0, .5)],
+        "ult_loop": [("J1", 1, .05), ("J1", 2, .15, "hit"), ("J2", 1, .05), ("J2", 2, .15, "hit"), ("J3", 2, .06), ("J3", 3, .44, "hit")],
+        "ult_end": [("J3", 4, .2), ("J3", 5, .2), ("J3", 6, .2)]},
+    "12_aurel": {  # DAWNBREAKER: wings open, a short leap, one golden downward slash
+        "ult_start": [("J1", 0, .2), ("J2", 2, .3)],
+        "ult_loop": [("rise", 0, .1), ("rise", 1, .18), ("J2", 3, .07), ("J2", 4, .4, "hit")],
+        "ult_end": [("J2", 5, .35), ("J3", 6, .4)]},
+    "13_pip": {  # THE FINAL CHAPTER: the book opens, one ink shot (the ink hand strikes where it lands)
+        "ult_start": [("victory", 0, .2), ("victory", 2, .3)],
+        "ult_loop": [("J1", 1, .08), ("J1", 2, .62, "hit")],
+        "ult_end": [("J1", 3, .4), ("J3", 6, .4)]},
+    "14_grimhold": {  # FORGE QUAKE: hammer up, into the ground, one shockwave
+        "ult_start": [("rise", 0, .45)],
+        "ult_loop": [("J3", 2, .08), ("victory", 2, .37, "hit")],
+        "ult_end": [("victory", 3, .3), ("J3", 6, .3)]},
+    "15_tesshin": {  # ONE BREATH: hand on the hilt, a pause, one draw cut
+        "ult_start": [("J2", 0, .25), ("J2", 1, .35)],
+        "ult_loop": [("J3", 2, .05), ("J3", 3, .3, "hit")],
+        "ult_end": [("J3", 5, .25), ("J3", 6, .3)]},
+    "16_kage": {  # NIGHT WITHOUT MOON: shadow crouch, lunge, one crossing cut
+        "ult_start": [("crouch_idle", 0, .4)],
+        "ult_loop": [("dodge_forward", 1, .08), ("dodge_forward", 2, .08), ("J3", 2, .06), ("J3", 3, .28, "hit")],
+        "ult_end": [("J3", 5, .3), ("J3", 6, .3)]},
+    "17_vesper": {  # LAST CALL: knives fanned, three quick throws, one hard throw
+        "ult_start": [("J1", 0, .4)],
+        "ult_loop": [("J1", 1, .1), ("J1", 2, .15, "hit"), ("J2", 2, .15, "hit"), ("J1", 2, .25, "hit"), ("J3", 2, .1), ("J3", 3, .25, "hit")],
+        "ult_end": [("J3", 5, .3), ("J3", 6, .3)]},
+}
 EXTRAS = {"projectile", "portrait", "select", "ending"}  # other files in the folder, packed by other tools
 STEP = {"walkA", "walkB", "walkbackA", "walkbackB", "run"}
 EVENTS = {"hit", "step", "swing", "trail_on", "trail_off"}
@@ -295,12 +379,17 @@ def build(src, out, lua, check_only):
                 override = json.load(open(jpath, encoding="utf-8"))
             except ValueError as e:
                 rep.err(f"{folder}/anims.json", f"is not valid JSON ({e})")
-        anims = {}
+        anims, ult_art = {}, {}
         for fname in sorted(os.listdir(d)):
             base, ext = os.path.splitext(fname)
             if ext.lower() != ".png":
                 continue
             if base in EXTRAS:
+                continue
+            if base in ULT_ART:  # drawn only for an ultimate (see ULT): kept aside, used by the recipe
+                frs = frames_of(os.path.join(d, fname), rep, f"{folder}/{fname}")
+                if frs:
+                    ult_art[base] = frs
                 continue
             if base not in ANIMS:
                 close = [a for a in ANIMS if a.lower() == base.lower()] or sorted(a for a in ANIMS if a.lower().startswith(base.lower())) or difflib.get_close_matches(base, list(ANIMS), 1, 0.6)
@@ -348,8 +437,31 @@ def build(src, out, lua, check_only):
                             break
             if borrowed:
                 rep.warn(folder, "not drawn yet, borrowing: " + ", ".join(f"{k} <- {v}" for k, v in borrowed.items()))
+        ult, layout = {}, {}
+        if folder in ULT and "idleA" in anims:
+            for name, steps in ULT[folder].items():
+                frs, durs, hits, stand = [], [], [], []
+                for k, step in enumerate(steps):
+                    strip, i, sec = step[0], step[1], step[2]
+                    pool = ult_art if strip in ULT_ART else anims
+                    if strip not in pool or not 0 <= i < len(pool[strip]):
+                        rep.err(folder, f"ULT {name} step {k + 1}: {strip} frame {i} is not drawn")
+                        continue
+                    frs.append(pool[strip][i])
+                    durs.append(sec)
+                    if len(step) > 3 and step[3] == "hit":
+                        hits.append(k + 1)
+                    if strip in ULT_ART:
+                        alt = STAND_IN.get(folder, {}).get((strip, i))
+                        if not alt or alt[0] not in anims:
+                            rep.err(folder, f"ULT {name}: {strip} frame {i} needs a STAND_IN pose")
+                            continue
+                        stand.append((k + 1, anims[alt[0]][alt[1]]))
+                layout[name] = anims.get(name, [])  # what it borrowed before: packed first, so no cell moves
+                anims[name] = frs
+                ult[name] = {"durations": durs, "hits": hits, "stand": stand, "extra": [k + 1 for k, st in enumerate(steps) if st[0] in ULT_ART]}
         missing = [a for a in MUST if a not in anims]
-        fighters[idx] = {"folder": folder, "anims": anims, "missing": missing, "override": override}
+        fighters[idx] = {"folder": folder, "anims": anims, "missing": missing, "override": override, "ult": ult, "layout": layout}
 
     for msg in rep.warnings:
         print(msg)
@@ -373,11 +485,28 @@ def build(src, out, lua, check_only):
         order = [a for a in ANIMS if a in f["anims"]]
         cells, sheets, seen = [], [], {}
         packed = 0
+        later = []  # (index in cells, frame): ultimate-only frames, packed after everything on their own sheet
+        def place(fr):
+            nonlocal packed
+            s, c = packed // PER_SHEET, packed % PER_SHEET
+            if s == len(sheets):
+                sheets.append(Image.new("RGBA", (COLS * FW, COLS * FH), (0, 0, 0, 0)))
+            sheets[s].paste(fr, ((c % COLS) * FW, (c // COLS) * FH))
+            packed += 1
+            return (s + 1, c)
         for a in order:
-            for fr in f["anims"][a]:
+            for fr in f["layout"].get(a, []):  # (the uploaded sheet keeps every cell where it was)
+                if fr.tobytes() not in seen:
+                    seen[fr.tobytes()] = place(fr)
+            extra = set(f["ult"].get(a, {}).get("extra", []))
+            for n_, fr in enumerate(f["anims"][a], start=1):
                 key = fr.tobytes()  # a frame used twice (or borrowed) is packed once and shared
                 if a == "idleA":  # ...except in the idle: it keeps its own cells, so a held, breathing idle
                     key = (a, len(cells))  # (tools/classic_v2.py IDLE_FROM) leaves the sheet's layout as it was
+                if n_ in extra and key not in seen:
+                    later.append((len(cells), key, fr))
+                    cells.append(None)
+                    continue
                 if key not in seen:
                     s, c = packed // PER_SHEET, packed % PER_SHEET
                     if s == len(sheets):
@@ -386,6 +515,20 @@ def build(src, out, lua, check_only):
                     seen[key] = (s + 1, c)
                     packed += 1
                 cells.append(seen[key])
+        base_sheets = len(sheets)
+        stand_cells = {}  # STAND_IN poses are drawn frames already on sheet 1
+        for a, u in f["ult"].items():
+            for k, fr in u["stand"]:
+                stand_cells[(a, k)] = seen.get(fr.tobytes())
+        if later:
+            sheets.append(Image.new("RGBA", (COLS * FW, COLS * FH), (0, 0, 0, 0)))
+            c = 0
+            for at, key, fr in later:
+                if key not in seen:
+                    sheets[-1].paste(fr, ((c % COLS) * FW, (c // COLS) * FH))
+                    seen[key] = (len(sheets), c)
+                    c += 1
+                cells[at] = seen[key]
         for s, img in enumerate(sheets, start=1):
             name = f"fighter_{f['folder'][:2]}_{s}.png"
             img.save(os.path.join(out, name))
@@ -408,15 +551,20 @@ def build(src, out, lua, check_only):
         idle_box = f["anims"]["idleA"][0].getbbox()
         scale = round(min(1.6, max(0.8, STAND_H / max(1, idle_box[3] - idle_box[1]))), 3) if idle_box else 1
         lines = [f"\t\t[{idx}] = {{ -- {f['folder']}",
-                 f"\t\t\tSheets = {len(sheets)},",
+                 f"\t\t\tSheets = {base_sheets},"
+                 + (f" Extra = {len(sheets)}, -- fighter_{f['folder'][:2]}_{len(sheets)}.png: frames drawn only for the ultimate" if later else ""),
                  f"\t\t\tScale = {scale}, -- drawn this much larger so the idle stands {STAND_H} px tall like everyone",
                  f"\t\t\tHead = {{ X = {bbox[0]}, Y = {top}, Size = {size} }},",
                  "\t\t\tAnims = {"]
         k = 0
         for a in order:
             n = len(f["anims"][a])
+            u = f["ult"].get(a)
             try:
                 durations, loop, impact, events = timing(a, n, f["override"].get(a))
+                if u:  # the ultimate's recipe times its own frames (a one-shot, its blows marked "hit")
+                    durations, loop, impact = [round(x, 4) for x in u["durations"]], False, (u["hits"][-1] if u["hits"] else None)
+                    events = {k: ["hit"] for k in u["hits"]}
             except ValueError as e:
                 print(f"ERROR  {f['folder']}/anims.json {a}: {e}")
                 return 1
@@ -426,6 +574,9 @@ def build(src, out, lua, check_only):
                      f"Durations = {lua_list([repr(x) for x in durations])}"]
             if impact:
                 parts.insert(1, f"Impact = {impact}")
+            if u and u["stand"]:
+                st_ = ", ".join(f"[{k}] = {{ {stand_cells[(a, k)][0]}, {stand_cells[(a, k)][1]} }}" for k, _ in u["stand"])
+                parts.append(f"Stand = {{ {st_} }}")
             if events:
                 ev = ", ".join(f"[{i}] = {lua_list(['\"%s\"' % e for e in names])}" for i, names in sorted(events.items()))
                 parts.append(f"Events = {{ {ev} }}")
@@ -439,6 +590,8 @@ def build(src, out, lua, check_only):
 	row FootY, body on column CenterX, Ratio fighter pixels per arena pixel. No mirrored copies (SpriteSet flips).
 	Fighters[n] = {{ Sheets = count, Scale (drawn size: the idle stands as tall as everyone), Head, Anims = {{ name -> {{ Loop, Impact?, Frames = {{ {{ sheet, cell }} }},
 	Durations = {{ seconds per frame }}, Events? = {{ [frame] = {{ "hit" | "step" | "swing" | "trail_on" | "trail_off" }} }} }} }} }}
+	Extra = the sheet holding frames drawn only for the ultimate (ULT_ART); Stand = {{ [frame] = {{ sheet, cell }} }}: the
+	pose an Extra frame shows while that sheet is not uploaded. ult_* are put together by the ULT recipes.
 	Only fighters with the whole must-have list are here; the rest keep the old art. ]]
 return {{
 	FrameW = {FW},

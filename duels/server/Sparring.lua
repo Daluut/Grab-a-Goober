@@ -308,11 +308,11 @@ function Sparring.Step(model, opponent, dt)
 		return
 	end
 	-- defend: react to a swing (or a projectile on its way) in reach
-	local threat = (oAct == "attack" and dist < 6) or (oAct == "attack" and (opponent:GetAttribute("Move") == "Ult"))
+	local threat = (oAct == "attack" and dist < 6) or (oAct == "attack" and Moves.IsUlt(opponent:GetAttribute("Move")))
 	if threat and now >= b.Next - 0.2 then
 		b.Next = now + L.React
 		local roll = rng:NextNumber()
-		if opponent:GetAttribute("Move") == "Ult" then
+		if Moves.IsUlt(opponent:GetAttribute("Move")) then
 			if roll < L.Guard then
 				Combat.Dodge(model, -face)
 				return

@@ -21,6 +21,7 @@ local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Maps = require(RS.Duels:WaitForChild("Maps"))
+local Moves = require(RS.Duels:WaitForChild("Moves"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
@@ -91,7 +92,7 @@ local function scene(screen)
 	end
 	local me = Players.LocalPlayer and Players.LocalPlayer.Character
 	for _, m in ipairs(MatchLink.Fighters()) do
-		if m:GetAttribute("Action") == "attack" and m:GetAttribute("Move") == "Ult" then
+		if m:GetAttribute("Action") == "attack" and Moves.IsUlt(m:GetAttribute("Move")) then
 			duck = true
 		end
 		if m == me then

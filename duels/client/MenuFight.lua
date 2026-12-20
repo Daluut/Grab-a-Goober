@@ -78,7 +78,7 @@ end
 
 function Sim:act(f, act, move)
 	f.Act, f.At, f.Move, f.Hits = act, self.T, move, 0
-	self:use(move or act)
+	self:use(move and Moves.IsUlt(move) and "Ult" or move or act)
 end
 
 function Sim:attack(f, move)
@@ -118,7 +118,7 @@ function Sim:land(att, def, m, dmg, final)
 		return -- the anti-infinite rule: too many air hits and they drop out of it
 	end
 	local dir = att.X <= def.X and 1 or -1
-	if def.Act == "block" and not m.Ultimate and dir == -def.Face then
+	if def.Act == "block" and dir == -def.Face then
 		def.Hp = math.max(1, def.Hp - dmg * 0.12)
 		def.Vx = dir * 6
 		def.FlashAt, def.Guarded = self.T, true
@@ -199,23 +199,31 @@ function Sim:runMove(f, o)
 				f.Hits = 1
 				table.insert(self.Shots, { X = f.X + f.Face * 1.2, Y = f.Y + 3.4, Vx = f.Face * m.Shot.Speed, From = f.X, Owner = f.Side, Move = f.Move })
 			end
-		elseif m.Ultimate then
-			local due = math.min(math.floor((age - m.Startup) / (m.Active / m.Hits)) + 1, m.Hits)
-			if f.Hits < due then
-				f.Hits += 1
-				if self:inReach(f, o, m) then
-					self:land(f, o, m, m.Damage)
-				end
-			end
-			if age >= m.Startup + m.Active - 0.03 and not f.Final then
-				f.Final = true
-				if self:inReach(f, o, m) then
-					self:land(f, o, m, m.FinalDamage, true)
-				end
-			end
+		elseif m.Steps then
+			-- (handled below: an ultimate's steps run on their own clock)
 		elseif f.Hits == 0 and self:inReach(f, o, m) then
 			f.Hits = 1
 			self:land(f, o, m, m.Damage)
+		end
+	end
+	-- the ULTIMATE's steps (DuelConfig.Ultimates), the same shapes as in a real fight
+	if m.Steps then
+		while f.Hits < #m.Steps and age >= m.Steps[f.Hits + 1].At do
+			f.Hits += 1
+			local step = m.Steps[f.Hits]
+			if step.Hit then
+				if self:inReach(f, o, step.Hit) then
+					self:land(f, o, step.Hit, step.Hit.Damage, step.Hit.Final)
+				end
+			elseif step.Shot then
+				local y = step.Shot.Ground and f.Y + 0.6 or f.Y + 3.4
+				table.insert(self.Shots, { X = f.X + f.Face * 1.2, Y = y, Vx = f.Face * step.Shot.Speed, From = f.X, Owner = f.Side, Move = f.Move, Info = step.Shot })
+			elseif step.Roots then
+				local dx = (o.X - f.X) * f.Face
+				if dx >= -0.5 and dx <= step.Roots.Range and grounded(o) then
+					self:land(f, o, step.Roots, step.Roots.Damage, true)
+				end
+			end
 		end
 	end
 	if age > m.Startup + m.Active + m.Recovery then
@@ -236,7 +244,7 @@ function Sim:think(f, o)
 		local age = self.T - o.At
 		if m and age < m.Startup and (dist < (m.Reach or 3) + 2.5 or m.Shot or (m.Lunge and m.Lunge > 5) or m.Ultimate) then
 			f.Read = o.At
-			if not m.Ultimate and chance(self, 0.15 + 0.6 * s) then
+			if chance(self, 0.15 + 0.6 * s) then
 				f.Face = toward
 				self:act(f, "block")
 				f.BlockUntil = self.T + m.Startup + m.Active + 0.12
@@ -291,7 +299,7 @@ function Sim:think(f, o)
 		return
 	end
 	if f.Meter >= CB.MeterMax and dist < 8 and chance(self, 0.75) then
-		self:attack(f, "Ult")
+		self:attack(f, Moves.Ult(f.N))
 		return
 	end
 	local s1, s2 = Moves.Special(f.N, 1), Moves.Special(f.N, 2)
@@ -403,9 +411,12 @@ function Sim:Update(dt)
 		local s = self.Shots[i]
 		s.X += s.Vx * dt
 		local tgt = self.F[3 - s.Owner]
-		local m = Moves.Get(s.Move)
+		local m = s.Info or Moves.Get(s.Move) -- (an ultimate's shot carries its own blow)
 		if not self.Winner and math.abs(tgt.X - s.X) < m.Shot.Radius + 0.6 and math.abs(tgt.Y + 3.4 - s.Y) < 3 then
-			self:land(self.F[s.Owner], tgt, m, m.Damage)
+			self:land(self.F[s.Owner], tgt, m, m.Damage, m.Final)
+			if m.Then and tgt.Act == "hurt" then
+				self:land(self.F[s.Owner], tgt, m.Then, m.Then.Damage, m.Then.Final)
+			end
 			table.remove(self.Shots, i)
 		elseif math.abs(s.X - s.From) > m.Shot.Range or math.abs(s.X) > WIDE / 2 + 1 then
 			table.remove(self.Shots, i)

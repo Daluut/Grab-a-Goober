@@ -1427,6 +1427,36 @@ check(mattr("DuelPhase") == "fight" and (mattr("DuelRoundEnd") or 0) > DuelConfi
 local function settleCombat()
 	E.__STEP(0.9)
 end
+-- one ultimate, start to finish: the damage it did, how many separate hits landed, the frame-by-frame
+-- health of anyone who must not be touched, and whether the attacker is free again at the end
+local function runUlt(att, vic, sendIt, keep)
+	local m = MV[env.require(RS.Duels.Moves).Ult(att:GetAttribute("FighterId"))]
+	att:SetAttribute("Meter", CB.MeterMax)
+	local hp0, last, hits = vic:GetAttribute("Health"), vic:GetAttribute("Health"), 0
+	local keep0 = keep and keep:GetAttribute("Health")
+	sendIt()
+	local fired = att:GetAttribute("Move") == m.Key
+	local t = 0
+	while t < m.Startup + m.Active + m.Recovery + 0.5 do
+		E.__STEP(1 / 30)
+		t += 1 / 30
+		local h = vic:GetAttribute("Health")
+		if h < last then
+			hits += 1
+		end
+		last = h
+	end
+	local free = att:GetAttribute("Action") ~= "attack"
+	return { Move = m, Fired = fired, Damage = hp0 - last, Hits = hits, Free = free, Kept = keep == nil or keep:GetAttribute("Health") == keep0 }
+end
+local function ultHits(m)
+	local n = 0
+	for _, step in ipairs(m.Steps) do
+		local info = step.Hit or step.Shot or step.Roots
+		n += 1 + (info.Then and 1 or 0)
+	end
+	return n
+end
 placeAt(r1, 0)
 placeAt(r4, 2)
 check(c1:GetAttribute("Health") == CB.MaxHealth and c4:GetAttribute("Health") == CB.MaxHealth, "both start at full health")
@@ -1506,40 +1536,87 @@ local shots = E.workspace:FindFirstChild("DuelShots")
 check(shots and (#shots:GetChildren() == 1 or c4:GetAttribute("Health") < hpS), "the projectile is out")
 E.__STEP(0.4)
 check(c4:GetAttribute("Health") < hpS and #shots:GetChildren() == 0, "it flies, hits from range and is gone")
--- ultimate: needs a full meter, locks on, unblockable flurry, empties the meter
+-- ultimate: needs a full meter, plays the fighter's own ultimate, can be guarded (chip only), empties the meter
 settleCombat()
 placeAt(r1, 0)
 placeAt(r4, 3)
 c1:SetAttribute("Meter", CB.MeterMax)
 local hpU = c4:GetAttribute("Health")
+local ULT = env.require(RS.Duels.Moves).Ult(c1:GetAttribute("FighterId"))
 send(p4, "Block", true)
 send(p1, "Ultimate", 1)
-check(c1:GetAttribute("Move") == "Ult" and c1:GetAttribute("Meter") == 0, "ULTIMATE: fires on a full meter and spends it")
-check((c4:GetAttribute("FrozenUntil") or 0) > E.workspace:GetServerTimeNow(), "SUPER FLASH: the other fighter is held while the cut-in plays")
+check(c1:GetAttribute("Move") == ULT and c1:GetAttribute("Meter") == 0, "ULTIMATE: fires the fighter's own ultimate (" .. ULT .. ") on a full meter and spends it")
+check((c4:GetAttribute("FrozenUntil") or 0) > E.workspace:GetServerTimeNow(), "SUPER FLASH: the other fighter is held for a moment")
 send(p4, "Dodge", 1)
 check(c4:GetAttribute("Action") ~= "dodge", "held: no dodging out of the flash")
-E.__STEP(MV.Ult.Startup + MV.Ult.Active + 0.1)
-check(hpU - c4:GetAttribute("Health") >= MV.Ult.FinalDamage, "the ultimate goes through a guard (" .. tostring(hpU - c4:GetAttribute("Health")) .. " damage)")
-check(c1:GetAttribute("UltHitAt") ~= nil, "the cinematic's impact moment is announced")
-do -- the last part of the wind-up is free: a dodge on reaction slips it
-	E.__STEP(CB.KoTime) -- (up from the launch)
+E.__STEP(MV[ULT].Startup + MV[ULT].Active + 0.6)
+local lostU = hpU - c4:GetAttribute("Health")
+check(lostU > 0 and lostU < MV[ULT].Damage * 0.5, "a guard takes the ultimate as chip damage only (" .. tostring(lostU) .. " of " .. MV[ULT].Damage .. ")")
+do -- the wind-up after the flash is free: a dodge timed to the blow slips it
+	E.__STEP(CB.KoTime)
 	send(p4, "Block", false)
 	c4:SetAttribute("Health", CB.MaxHealth)
 	placeAt(r1, 0)
 	placeAt(r4, 3)
 	c1:SetAttribute("Meter", CB.MeterMax)
 	send(p1, "Ultimate", 1)
+	local t0U = c1:GetAttribute("ActionAt") or DuelConfig.Now() -- (when the ultimate started on the server)
 	for _ = 1, 60 do -- frame by frame until the flash lets go
 		if (c4:GetAttribute("FrozenUntil") or 0) <= E.workspace:GetServerTimeNow() then
 			break
 		end
 		E.__STEP(1 / 60)
 	end
+	check(DuelConfig.Now() - t0U < MV[ULT].Steps[1].At - 0.12, "the flash lets go well before the first blow")
+	for _ = 1, 200 do -- then wait for the blow, and dodge just before it lands
+		if DuelConfig.Now() - t0U >= MV[ULT].Steps[1].At - 0.12 then
+			break
+		end
+		E.__STEP(1 / 60)
+	end
 	send(p4, "Dodge", 1)
-	check(c4:GetAttribute("Action") == "dodge", "after the flash a dodge comes out")
-	E.__STEP(MV.Ult.Startup + MV.Ult.Active)
-	check(c4:GetAttribute("Health") == CB.MaxHealth, "a dodge on reaction slips the ultimate")
-	send(p4, "Block", true)
+	check(c4:GetAttribute("Action") == "dodge", "after the flash a dodge comes out (" .. tostring(c4:GetAttribute("Action")) .. ", " .. ULT .. string.format(" at %.2f s", MV[ULT].Steps[1].At - 0.12) .. ")")
+	E.__STEP(MV[ULT].Startup + MV[ULT].Active)
+	check(c4:GetAttribute("Health") == CB.MaxHealth, "a dodge timed to the blow slips the ultimate")
+	E.__STEP(CB.KoTime)
+	c4:SetAttribute("Health", CB.MaxHealth)
+	placeAt(r1, 0)
+	placeAt(r4, 3)
+	c1:SetAttribute("Meter", CB.MeterMax)
+	send(p1, "Ultimate", 1)
+	E.__STEP(MV[ULT].Startup + MV[ULT].Active + 0.6)
+	check(CB.MaxHealth - c4:GetAttribute("Health") >= MV[ULT].Damage * 0.5 and c1:GetAttribute("UltHitAt") ~= nil, "unguarded, the ultimate lands in full and its impact is announced (" .. tostring(CB.MaxHealth - c4:GetAttribute("Health")) .. ")")
+end
+-- EVERY FIGHTER'S ULTIMATE, 1V1: it fires, every hit of it lands (the right count), the damage adds up,
+-- and the fighter is free again once it is over (no endless stun: the victim gets up)
+do
+	local fid0 = c1:GetAttribute("FighterId")
+	local bad = {}
+	for id, r in ipairs(DuelConfig.Roster) do
+		E.__STEP(CB.KoTime)
+		local inst1 = env.require(sfolder.MatchManager).Of(p1)
+		if inst1 and inst1.Match.st.RoundEnd then -- (a long test: the round clock is held back)
+			inst1.Match.st.RoundEnd = DuelConfig.Now() + 60
+		end
+		c1:SetAttribute("FighterId", id)
+		c4:SetAttribute("Health", CB.MaxHealth)
+		c1:SetAttribute("Health", CB.MaxHealth)
+		placeAt(r1, 0)
+		placeAt(r4, 3)
+		E.__STEP(0.05)
+		local res = runUlt(c1, c4, function()
+			send(p1, "Ultimate", 1)
+		end)
+		local want = ultHits(res.Move)
+		if not (res.Fired and res.Hits == want and res.Damage >= res.Move.Damage * 0.5 and res.Free) then
+			table.insert(bad, string.format("%s fired=%s hits=%d/%d dmg=%d/%d free=%s", r.Name, tostring(res.Fired), res.Hits, want, res.Damage, res.Move.Damage, tostring(res.Free)))
+		end
+	end
+	check(#bad == 0, "1V1: all " .. #DuelConfig.Roster .. " ultimates land every hit and end cleanly " .. table.concat(bad, "; "))
+	E.__STEP(CB.KoTime)
+	check(c4:GetAttribute("Action") ~= "hurt" and c4:GetAttribute("Action") ~= "down", "the victim of the last one is back up: no stun outlasts the ultimate")
+	c1:SetAttribute("FighterId", fid0)
+	c4:SetAttribute("Health", CB.MaxHealth)
 end
 settleCombat()
 send(p4, "Block", false)
@@ -1710,14 +1787,14 @@ Input.Press("Ultimate")
 E.__STEP(1 / 60)
 Input.Release("Ultimate")
 E.__STEP(0.1)
-check(c1:GetAttribute("Move") == "Ult" and hud.Fx.Band.Visible and hud.Fx.Band.Words.UltName.Text == DuelConfig.Roster[c1:GetAttribute("FighterId")].Kit.Ult, "the ultimate cut-in plays with its name")
+check(env.require(RS.Duels.Moves).IsUlt(c1:GetAttribute("Move") or "") and hud.Fx.Band.Visible and hud.Fx.Band.Words.UltName.Text == DuelConfig.Roster[c1:GetAttribute("FighterId")].Kit.Ult, "the ultimate cut-in plays with its name")
 do -- the face, huge, on the attacker's side (P1 stands left of the other fighter here) from the portrait art
 	local band = hud.Fx.Band
 	local onLeft = band.Panel.Position.X.Scale < 0 and band.Panel.Position.X.Scale + band.Panel.Size.X.Scale <= 0.6
 	check(onLeft and band.Panel.Face.Visible and band.Panel.Face.Image:find(tostring(DuelConfig.Art.Portraits.Id), 1, true) ~= nil and band.Panel.Face.Size.Y.Scale >= 1, "the cut-in: the fighter's face fills their own side (left) of the screen")
 	check(band.Eyes.Visible and band.Eyes.EyesImg.ImageRectSize.Y < band.Panel.Face.ImageRectSize.Y and band.Words.Position.X.Scale > 0.5, "an eye close-up strip, and the ultimate's name on the other side")
 end
-E.__STEP(MV.Ult.Startup + MV.Ult.Active + 1.6)
+E.__STEP(4)
 check(not hud.Fx.Band.Visible and hud.Fx.BarTop.Size.Y.Scale == 0, "and returns to the fight")
 -- PIXEL-ART EFFECTS: every shape has every frame drawn inside its grid in the four shades; every swing
 -- smear is a real shape for a real move; the ultimate's pieces are stepped onto the pixel grid
@@ -1780,18 +1857,33 @@ do
 		nk += 1
 	end
 	check(okMotifs and nk == #DuelConfig.Roster, "every fighter's ultimate fills the cut-in with its own pixel emblem (" .. nk .. " kinds)")
-	do -- the same fighter's ultimate twice: its emblems are built once and reused
+	do -- the cut-in is a short name card now: no emblem rain over the fight (the blows draw their own looks)
 		local fighter = nil
 		for _, m in ipairs(env.require(cfolder.MatchLink).Fighters()) do
 			fighter = fighter or m
 		end
 		if fighter then
 			FxM.Ultimate(fighter)
-			local first = hud.Fx.Pattern:GetChildren()[1]
-			local count = #hud.Fx.Pattern:GetChildren()
-			FxM.Ultimate(fighter)
-			check(first.Parent ~= nil and #hud.Fx.Pattern:GetChildren() == count, "a second ultimate by the same fighter reuses its emblems (" .. count .. ")")
+			check(#hud.Fx.Pattern:GetChildren() == 0, "the ultimate's cut-in adds no emblems over the fight")
 		end
+		for name, u in pairs(DuelConfig.Ultimates) do
+			for _, step in ipairs(u.Steps) do
+				local info = step.Hit or step.Shot or step.Roots
+				check(FxM.UltLooks[info.Look] ~= nil and (not step.Shot or FxM.UltShots[info.Look] ~= nil) and (not info.Then or FxM.UltLooks[info.Then.Look] ~= nil), name .. ": every blow has its own pixel look (" .. tostring(info.Look) .. ")")
+			end
+			for _, cue in ipairs(u.Cues or {}) do
+				check(cue.Fx ~= nil, name .. ": cue " .. tostring(cue.Fx))
+			end
+		end
+		for shape in pairs(env.require(cfolder.PixelFx).Shapes) do
+			local PX = env.require(cfolder.PixelFx)
+			local any = false
+			for f = 1, PX.Frames(shape) do
+				any = any or #PX.Runs(shape, f) > 0
+			end
+			check(any, shape .. ": the pixel effect draws something")
+		end
+		check(FxM.Wings(fighter) == nil, "AUREL's wings wait for their upload (id 0): none are drawn meanwhile")
 	end
 	local mf = UltMotifs.Build(E.__inst("Frame"), "Bell", E.Color3.new(1, 0, 0), E.Color3.new(0, 0, 1))
 	check(#mf:GetChildren() == #UltMotifs.Runs("Bell") + 1, "an emblem is one frame per run of pixels (plus its square constraint)")
@@ -2344,8 +2436,14 @@ do
 	SpriteSet.Reset()
 	for n, f in pairs(SpriteSet.Sheet2.Fighters) do
 		local ids = REAL_V2[n] and REAL_V2[n].Sheets or {}
-		check(#ids == f.Sheets, DuelConfig.Roster[n].Name .. ": " .. f.Sheets .. " new-art sheet(s) packed, " .. #ids .. " id(s) in DuelConfig.Art.V2")
-		local waiting = table.find(ids, 0) ~= nil
+		local packed = f.Extra and f.Extra or f.Sheets
+		check(#ids == packed, DuelConfig.Roster[n].Name .. ": " .. packed .. " new-art sheet(s) packed, " .. #ids .. " id(s) in DuelConfig.Art.V2")
+		local waiting = table.find(ids, 0) ~= nil and table.find(ids, 0) <= f.Sheets
+		if f.Extra then
+			-- the ultimate-only sheet: until it is uploaded those frames show stand-in poses from sheet 1
+			local set = SpriteSet.For(n)
+			check(set.V == 2 and (ids[f.Extra] > 0) == (set.Extra == true), DuelConfig.Roster[n].Name .. ": the ultimate's own frames wait for their sheet (stand-in poses meanwhile)")
+		end
 		if waiting then
 			-- a re-packed sheet waiting for its upload: the fighter keeps the old art until the new id is in
 			check(SpriteSet.For(n).V ~= 2, DuelConfig.Roster[n].Name .. " waits for a sheet upload (id 0) and keeps the old art meanwhile")
@@ -3079,7 +3177,7 @@ do
 	MapsM.Get("OldWood").Music = realMusic
 	local me, dummy = p1.Character, MM.Cpu(MM.Of(p1))
 	dummy:SetAttribute("Action", "attack")
-	dummy:SetAttribute("Move", "Ult")
+	dummy:SetAttribute("Move", "Ult_VOLT")
 	DuelMusicC.Step("Game", 0.1)
 	check(DuelMusicC.Ducked, "the music dips while an ultimate plays")
 	dummy:SetAttribute("Action", "")
@@ -3117,7 +3215,7 @@ do
 	local j1 = FD.Of("J1")
 	check(j1 and j1.Startup == 5 and j1.Active == 4 and j1.Recovery == 10 and j1.Total == 19, "J1 frame data comes from the move numbers (5 / 4 / 10)")
 	check(j1.OnHit == 11 and j1.OnBlock == -3, "J1 advantage: +11 on hit, -3 on block (" .. tostring(j1.OnHit) .. " / " .. tostring(j1.OnBlock) .. ")")
-	check(FD.Of("Ult").Damage == 4 * 6 + 12 and FD.Of("Wave").Projectile, "multi-hit damage adds up; projectiles are marked")
+	check(FD.Of("Ult_GANTO").Damage == 3 * 6 + 16 and FD.Of("Ult_SEIRYU").Projectile and FD.Of("Wave").Projectile, "multi-hit damage adds up; projectiles are marked")
 	check(FD.Of("Nope") == nil and FD.Text("Nope") == "" and FD.Sign(3) == "+3" and FD.Sign(-2) == "-2", "unknown moves show nothing; signs read +3 / -2")
 	for name in pairs(DuelConfig.Moves) do
 		local d = FD.Of(name)
@@ -3291,7 +3389,11 @@ do
 		check(adv > -0.12, n .. " on block: at most a little unsafe" .. string.format(" (%.2f s)", adv))
 	end
 	-- the super flash plus what is left of the wind-up still beats the stun of a J2 it cancels from
-	check(CB.UltFreeze < MV.Ult.Startup and MV.Ult.Startup - CB.UltFreeze <= CB.Dodge.Invuln, "the flash leaves a dodge-sized window before the ultimate lands")
+	for name, _ in pairs(DuelConfig.Ultimates) do
+		local m = MV["Ult_" .. name]
+		local first = m.Steps[1].At
+		check(first - CB.UltFreeze >= CB.UltReact, name .. ": the first threat comes at least a reaction after the flash")
+	end
 	for _, p in ipairs(Players:GetPlayers()) do
 		Net.OnServerEvent:Fire(p, "Leave")
 	end
@@ -4647,6 +4749,35 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 	send(pa[1], "Attack", 1)
 	E.__STEP(0.9)
 	check(cpu:GetAttribute("Health") < hp and b2:GetAttribute("Health") == CB.MaxHealth, "a swing hits the enemy in reach (the nearer one), not the far one")
+	do -- EVERY ULTIMATE IN 2V2: it hits the enemy, never the teammate standing right next to that enemy
+		local fid0 = b1:GetAttribute("FighterId")
+		local bad = {}
+		for id, r in ipairs(DuelConfig.Roster) do
+			E.__STEP(CB.KoTime)
+			inst.Match.st.RoundEnd = DuelConfig.Now() + 60 -- (a long test: the round clock is held back)
+			b1:SetAttribute("FighterId", id)
+			for _, b in ipairs({ b1, b2, b3, cpu }) do
+				b:SetAttribute("Health", CB.MaxHealth)
+			end
+			placeAt(r1, ox)
+			placeAt(rc, ox + 3)
+			placeAt(r3, ox + 2.2) -- the teammate, in the way
+			placeAt(r2, ox + 30)
+			E.__STEP(0.05)
+			local res = runUlt(b1, cpu, function()
+				send(pa[1], "Ultimate", 1)
+			end, b3)
+			if not (res.Fired and res.Hits == ultHits(res.Move) and res.Kept and res.Free) then
+				table.insert(bad, string.format("%s fired=%s hits=%d/%d teammate=%s free=%s", r.Name, tostring(res.Fired), res.Hits, ultHits(res.Move), tostring(res.Kept), tostring(res.Free)))
+			end
+		end
+		check(#bad == 0, "2V2: all ultimates hit the enemy, every hit, and never the teammate " .. table.concat(bad, "; "))
+		b1:SetAttribute("FighterId", fid0)
+		E.__STEP(CB.KoTime)
+		for _, b in ipairs({ b1, b2, b3, cpu }) do
+			b:SetAttribute("Health", CB.MaxHealth)
+		end
+	end
 	-- one of a team down: the round goes on; the whole team down: the round is won
 	cpu:SetAttribute("Health", 0)
 	MM.Combat.Ko(cpu, b1)

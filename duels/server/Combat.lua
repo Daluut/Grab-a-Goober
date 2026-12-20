@@ -5,7 +5,8 @@
 	                       when low (crouching) (Moves.NextLight)
 	  "Heavy" face         heavy attack: a launcher on the ground (free to jump after it lands), a spike in the air
 	  "Special" slot face  the fighter's special 1 or 2 (a Dash, Wave or Rise move, see their Kit); cooldowns
-	  "Ultimate" face      needs a full meter: a lock-on flurry that ends in a big launch
+	  "Ultimate" face      needs a full meter: the fighter's own ultimate (DuelConfig.Ultimates: timed blows,
+	                       projectiles, roots; each blockable, dodgeable, and the meter is spent either way)
 	  "Block" on           hold the guard (chip damage only; the ultimate goes through)
 	  "Dodge" dir          dash with invulnerable frames
 	  "Stance"             switch between the fighter's two stances (DuelConfig.Stances): on the ground,
@@ -373,7 +374,7 @@ local function land(attacker, victim, face, info)
 			end
 		end
 		local SD = C.StunDecay
-		if SD and as.Combo >= SD.After then
+		if SD and as.Combo >= SD.After and not info.UltStep then -- (an ultimate's own blows keep their stun: they are one move)
 			stunMul *= SD.Rate ^ (as.Combo - SD.After + 1)
 		end
 		stunMul = math.max(SD and SD.Min or 0.55, stunMul)
@@ -501,9 +502,16 @@ local function fireShot(attacker, face, token, m)
 	p.CanTouch = false
 	p.Transparency = 1
 	p.Size = Vector3.new(0.4, 0.4, 0.4)
-	p.CFrame = CFrame.new(ra.Position.X + face * 1.4, ra.Position.Y + 0.4, 0)
+	local y = ra.Position.Y + 0.4
+	if m.Shot.Ground then -- runs along the floor (a jump clears it)
+		y = DuelConfig.Arena.FloorY + DuelConfig.RootHeight()
+	end
+	p.CFrame = CFrame.new(ra.Position.X + face * 1.4, y, 0)
 	local r = DuelConfig.Roster[attacker:GetAttribute("FighterId") or 1]
 	p:SetAttribute("Color", r and r.Accent or Color3.new(1, 1, 1))
+	if m.Shot.Look then
+		p:SetAttribute("Look", m.Shot.Look) -- (an ultimate's projectile: drawn its own way, Fx)
+	end
 	p:SetAttribute("Face", face)
 	p:SetAttribute("Radius", m.Shot.Radius)
 	p:SetAttribute("MatchId", attacker:GetAttribute("MatchId") or 0)
@@ -525,9 +533,14 @@ local function stepShots(dt)
 			p.CFrame = CFrame.new(x, p.Position.Y, 0)
 			for _, victim in ipairs(foes(sh.Owner)) do
 				local rv = rootOf(victim)
-				if rv and alive(victim) and math.abs(rv.Position.X - x) <= sh.M.Shot.Radius + 0.6 and math.abs(rv.Position.Y - p.Position.Y) <= 2.6 then
+				local tall = sh.M.Shot.Ground and 1.2 or 2.6
+				if rv and alive(victim) and math.abs(rv.Position.X - x) <= sh.M.Shot.Radius + 0.6 and math.abs(rv.Position.Y - p.Position.Y) <= tall then
 					if not untouchable(victim) then
-						land(sh.Owner, victim, sh.Face, sh.M)
+						if sh.M.UltStep then
+							Combat.UltHit(sh.Owner, victim, sh.Face, sh.M)
+						else
+							land(sh.Owner, victim, sh.Face, sh.M)
+						end
 						done = true
 						break
 					end
@@ -541,40 +554,111 @@ local function stepShots(dt)
 	end
 end
 
-local function ultimate(attacker, face, token, m)
+-- an ULTIMATE's blow lands (or is blocked): the hit, its look, and what a clean hit does next
+-- (Pull: drawn in on the charm's cord; Freeze: held in ice; Then: a second blow a moment later)
+function Combat.UltHit(attacker, victim, face, info)
+	land(attacker, victim, face, info)
+	local now = DuelConfig.Now()
+	if (attacker:GetAttribute("UltHitAt") or 0) < (attacker:GetAttribute("ActionAt") or 0) then
+		attacker:SetAttribute("UltHitAt", now) -- (the first blow of this ultimate that connected)
+	end
+	victim:SetAttribute("UltLook", info.Look or "")
+	victim:SetAttribute("UltLookAt", now)
+	if victim:GetAttribute("Action") ~= "hurt" then
+		return -- blocked, parried or knocked out: nothing follows
+	end
+	if info.Freeze then
+		victim:SetAttribute("IcedUntil", now + info.Freeze)
+	end
+	if info.Pull then
+		local ra, rv = rootOf(attacker), rootOf(victim)
+		if ra and rv then
+			local gap = (rv.Position.X - ra.Position.X) * face - info.Pull
+			if gap > 0 then
+				knock(victim, -face * gap / 0.2, 0, 0.2)
+			end
+		end
+	end
+	if info.Then then
+		local t = info.Then
+		local token = st(attacker).Token
+		task.delay(t.Delay or 0.2, function()
+			if st(attacker).Token == token and alive(attacker) and alive(victim) and victim:GetAttribute("Action") == "hurt" then
+				Combat.UltHit(attacker, victim, face, t)
+			end
+		end)
+	end
+end
+
+-- ROOTS (Odo): cast at the nearest foe in front, marked on the floor, then up they come
+local function roots(attacker, face, token, info)
 	local s = st(attacker)
 	if s.Token ~= token or not alive(attacker) then
 		return
 	end
-	local victim
+	local ra = rootOf(attacker)
+	if not ra then
+		return
+	end
+	local spot, best = ra.Position.X + face * info.Range / 2, math.huge
 	for _, v in ipairs(foes(attacker)) do
-		if alive(v) and not untouchable(v) and inBox(attacker, v, face, m) then
-			victim = v
-			break
+		local rv = rootOf(v)
+		local dx = rv and (rv.Position.X - ra.Position.X) * face
+		if rv and alive(v) and dx >= -0.5 and dx <= info.Range and dx < best then
+			best, spot = dx, rv.Position.X
 		end
 	end
-	if not victim then
-		return -- dodged or out of range: the meter is spent anyway
-	end
-	-- locked in: the flurry, then the launch
-	st(victim).Busy = os.clock() + m.Active + 0.4
-	attacker:SetAttribute("UltHitAt", DuelConfig.Now())
-	local gap = m.Active / m.Hits
-	for i = 1, m.Hits do
-		task.delay((i - 1) * gap, function()
-			if s.Token ~= token or not alive(attacker) or not alive(victim) then
+	attacker:SetAttribute("UltSpot", spot)
+	attacker:SetAttribute("UltSpotAt", DuelConfig.Now())
+	task.delay(info.Delay, function()
+		if s.Token ~= token or not alive(attacker) then
+			return
+		end
+		local floor = DuelConfig.Arena.FloorY + DuelConfig.RootHeight()
+		for _, v in ipairs(foes(attacker)) do
+			local rv = rootOf(v)
+			if rv and alive(v) and not untouchable(v) and math.abs(rv.Position.X - spot) <= info.Width and rv.Position.Y - floor <= 2.2 then
+				Combat.UltHit(attacker, v, face, info)
+				return -- (one foe: the nearest)
+			end
+		end
+	end)
+end
+
+-- a blow tested over its window until it connects
+local function ultStrike(attacker, face, token, step)
+	local s = st(attacker)
+	local info, done = step.Hit, false
+	local checks = math.max(2, math.ceil((step.Window or 0.08) / (C.HitEvery or 0.03)))
+	for i = 0, checks do
+		task.delay((step.Window or 0.08) * i / checks, function()
+			if done or s.Token ~= token or not alive(attacker) or attacker:GetAttribute("Action") ~= "attack" then
 				return
 			end
-			local final = i == m.Hits
-			land(attacker, victim, face, {
-				Damage = final and m.FinalDamage or m.Damage,
-				Knock = final and m.FinalKnock or m.Knock,
-				KnockUp = final and m.FinalKnockUp or 0,
-				HitStun = final and 0.8 or gap + 0.25,
-				Unblockable = true,
-				Meter = 0,
-				Ultimate = final or nil, -- counted once, on the last hit (missions)
-			})
+			for _, victim in ipairs(foes(attacker)) do
+				if alive(victim) and not untouchable(victim) and inBox(attacker, victim, face, info) then
+					done = true
+					Combat.UltHit(attacker, victim, face, info)
+					return
+				end
+			end
+		end)
+	end
+end
+
+local function ultimate(attacker, face, token, m)
+	for _, step in ipairs(m.Steps) do
+		task.delay(step.At, function()
+			if st(attacker).Token ~= token or not alive(attacker) then
+				return -- interrupted (hit, parried, knocked out)
+			end
+			if step.Hit then
+				ultStrike(attacker, face, token, step)
+			elseif step.Shot then
+				fireShot(attacker, face, token, step.Shot)
+			elseif step.Roots then
+				roots(attacker, face, token, step.Roots)
+			end
 		end)
 	end
 end
@@ -635,7 +719,7 @@ local function use(model, name, face)
 				victim:SetAttribute("FrozenUntil", DuelConfig.Now() + hold)
 			end
 		end
-		task.delay(m.Startup, ultimate, model, face, token, m)
+		ultimate(model, face, token, m) -- every step on its own clock from now
 	elseif m.Shot then
 		task.delay(m.Startup, fireShot, model, face, token, m)
 	elseif m.Sweep then
@@ -686,7 +770,7 @@ function Combat.Ultimate(model, face)
 	if (model:GetAttribute("Meter") or 0) < C.MeterMax then
 		return false
 	end
-	return use(model, "Ult", face)
+	return use(model, Moves.Ult(model:GetAttribute("FighterId") or 1), face)
 end
 
 function Combat.Block(model, on, parry)

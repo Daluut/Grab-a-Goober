@@ -1960,8 +1960,8 @@ DuelConfig.Art = {
 	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red; KAZE himself left the roster in C55).
 	V2 = {
 		-- slot 1 is KODI (C58), uploaded.
-		[1] = { Sheets = { 76844485777091 } }, -- fighter_01_1.png
-		[2] = { Sheets = { 105449250556869 } }, -- fighter_02_1.png
+		[1] = { Sheets = { 76844485777091, 0 } }, -- fighter_01_1.png + fighter_01_2.png (ultimate frames, 0 = not uploaded: stand-in poses)
+		[2] = { Sheets = { 105449250556869, 0 } }, -- fighter_02_1.png + fighter_02_2.png (ultimate frames, 0 = not uploaded: stand-in poses)
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
 		[4] = { Sheets = { 124042136783064 } }, -- fighter_04_1.png
 		[5] = { Sheets = { 100542242083890 } }, -- fighter_05_1.png
@@ -1970,7 +1970,7 @@ DuelConfig.Art = {
 		[8] = { Sheets = { 85091594022058 } }, -- fighter_08_1.png
 		-- slot 9 is RIME (C58), uploaded (HAYATE's upload is kept in Reserve).
 		[9] = { Sheets = { 138261259817625 } }, -- fighter_09_1.png
-		[10] = { Sheets = { 116575304696422 } }, -- fighter_10_1.png
+		[10] = { Sheets = { 116575304696422, 0 } }, -- fighter_10_1.png + fighter_10_2.png (ultimate frames, 0 = not uploaded: stand-in poses)
 		[11] = { Sheets = { 116809687355873 } }, -- fighter_11_1.png
 		[12] = { Sheets = { 115538975421698 } }, -- fighter_12_1.png
 		[13] = { Sheets = { 108785176330268 } }, -- fighter_13_1.png
@@ -1980,6 +1980,10 @@ DuelConfig.Art = {
 		[17] = { Sheets = { 110622931817872 } }, -- fighter_17_1.png
 	},
 	UseV2 = true,
+	-- effect images drawn for the ultimates (tools/ult_art.py), 0 = not uploaded: the effect is left out
+	Fx = {
+		AurelWings = 0, -- assets/duels/v2/fx/aurel_wings.png (3 frames of 128 x 128: folded, half open, spread)
+	},
 	-- the PIXEL CLASH logo (assets/duels/ui/logo_pixelclash.png from tools/pixel_logo.py): 0 = not uploaded
 	-- yet, the menus then draw the same logo in type. (This is the redrawn one with the brush stroke behind
 	-- the letters; the old 80183543789430 had the slash across them.)
@@ -2090,9 +2094,11 @@ DuelConfig.Combat = {
 	Burst = { Meter = 50, Push = 24, PushUp = 10, Stun = 0.45, Invuln = 0.45 },
 	-- KNOCKDOWN: after a finisher sends you down, you are untouchable for this long once you get up
 	GetupInvuln = 0.3,
-	-- SUPER FLASH: when an ultimate starts, the other fighter is held this long (of its 0.6 s wind-up), so it
-	-- cannot be walked away from while the cut-in plays; what is left of the wind-up is the window to dodge it
-	UltFreeze = 0.45,
+	-- SUPER FLASH: when an ultimate starts, the other side is held this long (a short arcade freeze while its
+	-- name flashes up); the rest of the wind-up is theirs to block, jump or dodge it (every ultimate's first
+	-- threat comes at least UltReact after the flash ends: tests check)
+	UltFreeze = 0.25,
+	UltReact = 0.15,
 }
 function DuelConfig.AttackTime()
 	local A = DuelConfig.Combat.Attack
@@ -2138,8 +2144,7 @@ DuelConfig.Moves = {
 		Pre = { { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 }, { "attack", 5 } } },
 	Rise = { Special = true, Damage = 11, Startup = 0.08, Active = 0.16, Recovery = 0.34, Reach = 3.2, Height = 5, Knock = 4, KnockUp = 30, HitStun = 0.7, Jump = 22, Sweep = true, Cooldown = 3.5, Meter = 8,
 		Pre = { { "jump", 1 } }, Hit = { { "attack", 3 }, { "jump", 3 } }, Post = { { "jump", 4 }, { "fall", 1 } } },
-	Ult = { Ultimate = true, Damage = 4, Hits = 7, FinalDamage = 12, Startup = 0.6, Active = 1.05, Recovery = 0.35, Reach = 9, Height = 5, Knock = 1, FinalKnock = 22, FinalKnockUp = 20, HitStun = 0.5,
-		Pre = { { "victory", 2 }, { "victory", 3 } }, Hit = { { "attack", 2 }, { "attack", 3 }, { "attack", 4 }, { "dodge", 3 } }, Post = { { "attack", 6 } } },
+	-- (each fighter's ULTIMATE is its own move, Ult_<NAME>, built from DuelConfig.Ultimates below)
 }
 
 -- Camera: fixed side view showing the whole stage, the floor 22 % up from the bottom of the screen.
@@ -2246,6 +2251,148 @@ local ULT = {
 for _, r in ipairs(DuelConfig.Roster) do
 	local u = ULT[r.Name]
 	r.Kit.UltFx, r.Kit.UltColor, r.Kit.UltColor2 = u[1], u[2], u[3]
+end
+
+-- THE ULTIMATES: quick arcade supers, one per fighter, each its own shape (a punch, a palm combo, roots, seals,
+-- knives...). Times are seconds from the press: Startup = the wind-up (the SUPER FLASH holds the other side for
+-- Combat.UltFreeze of it, the rest is theirs to react in), Active = the attack, Recovery = the follow-through
+-- (sprites: ult_start / ult_loop / ult_end, put together in tools/duel_fighters_v2.py ULT; tests check every
+-- step lands on a frame marked "hit"). Every blow can be blocked (chip), parried (a parried swing ends the
+-- ultimate) or dodged; the meter is spent either way.
+-- Steps (each At = seconds from the press):
+--   Hit   = a blow in front: tested over Window (default 0.08) until it connects; Reach / Height like any move
+--   Shot  = a projectile: Speed, Range, Radius; Ground = it runs along the floor (jump it); Look = how it is drawn
+--   Roots = cast at the nearest foe in front within Range (else Range / 2 ahead): the spot is marked, and Delay
+--           later whoever stands within Width of it on the ground is hit
+-- and on a clean hit: Pull = drawn to this far in front of the attacker (Lin's charm on its cord), Freeze = held
+-- in ice this long (Rime), Then = a second blow Delay later (Pip's ink hand). Final = knocked down (they get up
+-- with a moment untouchable), so no ultimate can chain into a loop.
+-- Drive = { { from, to, studs } }: the attacker moves forward this far over that span; Jump = an upward kick
+-- at Startup. Cues = { { At, Fx, Time } }: effects the clients draw on the attacker (Fx.UltCue).
+DuelConfig.Ultimates = {
+	KODI = { Startup = 0.45, Active = 1.2, Recovery = 0.6, Drive = { { 0.45, 0.75, 3 } },
+		Cues = { { At = 0, Fx = "IceClaws", Time = 0.45 } },
+		Steps = {
+			{ At = 0.45, Hit = { Reach = 3.6, Height = 3.6, Damage = 10, Knock = 3, HitStun = 0.5, Look = "Claw" } },
+			{ At = 0.75, Hit = { Reach = 3.6, Height = 4, Damage = 8, Knock = 2, KnockUp = 10, HitStun = 0.55, Look = "Claw" } },
+			{ At = 1.05, Hit = { Reach = 3.8, Height = 4.5, Damage = 16, Knock = 16, KnockUp = 8, HitStun = 0.75, Final = true, Look = "ClawBig" } },
+		} },
+	VOLT = { Startup = 0.7, Active = 0.5, Recovery = 0.8, Drive = { { 0.7, 0.96, 6 } },
+		Cues = { { At = 0, Fx = "Charge", Time = 0.7 } },
+		Steps = {
+			{ At = 0.96, Window = 0.1, Hit = { Reach = 3.6, Height = 3.6, Damage = 30, Knock = 18, KnockUp = 12, HitStun = 0.75, Final = true, Look = "Shock" } },
+		} },
+	GANTO = { Startup = 0.55, Active = 0.85, Recovery = 0.6, Drive = { { 0.55, 1.09, 2 } },
+		Cues = { { At = 0, Fx = "Prayer", Time = 0.55 } },
+		Steps = {
+			{ At = 0.6, Hit = { Reach = 3.4, Height = 3.6, Damage = 6, Knock = 2, HitStun = 0.38, Look = "Palm" } },
+			{ At = 0.76, Hit = { Reach = 3.4, Height = 3.6, Damage = 6, Knock = 2, HitStun = 0.38, Look = "Palm" } },
+			{ At = 0.92, Hit = { Reach = 3.4, Height = 3.6, Damage = 6, Knock = 2, HitStun = 0.38, Look = "Palm" } },
+			{ At = 1.09, Hit = { Reach = 3.6, Height = 3.6, Damage = 16, Knock = 20, KnockUp = 10, HitStun = 0.75, Final = true, Look = "PalmBig" } },
+		} },
+	ODO = { Startup = 0.6, Active = 0.7, Recovery = 0.7,
+		Steps = {
+			{ At = 0.76, Roots = { Range = 12, Delay = 0.2, Width = 1.8, Damage = 28, Knock = 3, KnockUp = 26, HitStun = 0.8, Final = true, Look = "Roots" } },
+		} },
+	BRAKKA = { Startup = 0.5, Active = 0.45, Recovery = 0.55, Drive = { { 0.5, 0.6, 1.5 } },
+		Cues = { { At = 0.6, Fx = "Crack", Time = 0.45, Ahead = 3.4 } },
+		Steps = {
+			{ At = 0.6, Window = 0.12, Hit = { Reach = 4.4, Height = 4, Damage = 32, Knock = 12, KnockUp = 6, HitStun = 0.8, Final = true, Look = "Chop" } },
+		} },
+	SEIRYU = { Startup = 0.5, Active = 0.9, Recovery = 0.6,
+		Steps = {
+			{ At = 0.6, Shot = { Speed = 34, Range = 18, Radius = 1, Damage = 8, Knock = 2, HitStun = 0.45, Look = "Seal" } },
+			{ At = 0.85, Shot = { Speed = 34, Range = 18, Radius = 1, Damage = 8, Knock = 2, HitStun = 0.45, Look = "Seal" } },
+			{ At = 1.1, Shot = { Speed = 34, Range = 18, Radius = 1.2, Damage = 14, Knock = 16, KnockUp = 10, HitStun = 0.75, Final = true, Look = "SealBig" } },
+		} },
+	MARLO = { Startup = 0.45, Active = 0.95, Recovery = 0.6, Drive = { { 0.45, 1.4, 2.5 } },
+		Steps = {
+			{ At = 0.51, Hit = { Reach = 3.6, Height = 3.6, Damage = 8, Knock = 2, HitStun = 0.45, Look = "Lantern" } },
+			{ At = 0.69, Hit = { Reach = 3.4, Height = 3.6, Damage = 8, Knock = 2, HitStun = 0.5, Look = "Punch" } },
+			{ At = 0.95, Hit = { Reach = 3.8, Height = 3.6, Damage = 18, Knock = 20, KnockUp = 10, HitStun = 0.75, Final = true, Look = "LanternBig" } },
+		} },
+	NYX = { Startup = 0.55, Active = 0.4, Recovery = 0.55,
+		Cues = { { At = 0, Fx = "GloveCharge", Time = 0.55 } },
+		Steps = {
+			{ At = 0.63, Shot = { Speed = 40, Range = 11, Radius = 1.3, Damage = 28, Knock = 16, KnockUp = 8, HitStun = 0.7, Final = true, Look = "Blast" } },
+		} },
+	RIME = { Startup = 0.6, Active = 0.5, Recovery = 0.7,
+		Cues = { { At = 0, Fx = "IceGlow", Time = 0.6 } },
+		Steps = {
+			{ At = 0.6, Shot = { Speed = 30, Range = 14, Radius = 1.1, Damage = 22, Knock = 0, HitStun = 0.7, Freeze = 0.7, Last = true, Look = "IceWave" } },
+		} },
+	LIN = { Startup = 0.4, Active = 1.0, Recovery = 0.6,
+		Steps = {
+			{ At = 0.5, Shot = { Speed = 36, Range = 10, Radius = 1, Damage = 8, Knock = 0, HitStun = 0.75, Pull = 2.4, Look = "Charm" } },
+			{ At = 1.0, Window = 0.1, Hit = { Reach = 3.6, Height = 3.6, Damage = 22, Knock = 20, KnockUp = 10, HitStun = 0.75, Final = true, Look = "Bell" } },
+		} },
+	TINK = { Startup = 0.5, Active = 0.9, Recovery = 0.6, Drive = { { 0.5, 1.4, 2 } },
+		Cues = { { At = 0, Fx = "Spark", Time = 0.5 } },
+		Steps = {
+			{ At = 0.55, Hit = { Reach = 3.4, Height = 3.6, Damage = 8, Knock = 2, HitStun = 0.42, Look = "Piston" } },
+			{ At = 0.75, Hit = { Reach = 3.4, Height = 3.6, Damage = 8, Knock = 2, HitStun = 0.42, Look = "Piston" } },
+			{ At = 0.96, Hit = { Reach = 3.6, Height = 3.6, Damage = 18, Knock = 20, KnockUp = 10, HitStun = 0.75, Final = true, Look = "PistonBig" } },
+		} },
+	AUREL = { Startup = 0.5, Active = 0.75, Recovery = 0.75, Jump = 38, Drive = { { 0.5, 0.85, 6 } },
+		Cues = { { At = 0, Fx = "Wings", Time = 1.25 } },
+		Steps = {
+			{ At = 0.85, Window = 0.12, Hit = { Reach = 4.2, Height = 5, Damage = 30, Knock = 16, KnockUp = 12, HitStun = 0.75, Final = true, Look = "GoldSlash" } },
+		} },
+	PIP = { Startup = 0.5, Active = 0.7, Recovery = 0.8,
+		Steps = {
+			{ At = 0.58, Shot = { Speed = 30, Range = 16, Radius = 1, Damage = 10, Knock = 0, HitStun = 0.8, Look = "Ink",
+				Then = { Delay = 0.25, Damage = 20, Knock = 18, KnockUp = 12, HitStun = 0.75, Final = true, Look = "InkHand" } } },
+		} },
+	GRIMHOLD = { Startup = 0.45, Active = 0.45, Recovery = 0.6,
+		Cues = { { At = 0.53, Fx = "Crack", Time = 0.45, Ahead = 2.6 } },
+		Steps = {
+			{ At = 0.53, Shot = { Speed = 26, Range = 14, Radius = 1.2, Ground = true, Damage = 28, Knock = 14, KnockUp = 18, HitStun = 0.75, Final = true, Look = "Quake" } },
+		} },
+	TESSHIN = { Startup = 0.6, Active = 0.35, Recovery = 0.55, Drive = { { 0.6, 0.68, 5 } },
+		Cues = { { At = 0.65, Fx = "RedLine", Time = 0.35 } },
+		Steps = {
+			{ At = 0.65, Hit = { Reach = 4.6, Height = 3.6, Damage = 30, Knock = 14, KnockUp = 6, HitStun = 0.7, Final = true, Look = "RedSlash" } },
+		} },
+	KAGE = { Startup = 0.4, Active = 0.5, Recovery = 0.6, Drive = { { 0.4, 0.62, 6 } },
+		Cues = { { At = 0.4, Fx = "Afterimage", Time = 0.45 } },
+		Steps = {
+			{ At = 0.62, Hit = { Reach = 3.8, Height = 3.6, Damage = 30, Knock = 16, KnockUp = 8, HitStun = 0.72, Final = true, Look = "XSlash" } },
+		} },
+	VESPER = { Startup = 0.4, Active = 1.0, Recovery = 0.6,
+		Steps = {
+			{ At = 0.5, Shot = { Speed = 44, Range = 18, Radius = 0.8, Damage = 6, Knock = 1, HitStun = 0.45, Look = "Knife" } },
+			{ At = 0.65, Shot = { Speed = 44, Range = 18, Radius = 0.8, Damage = 6, Knock = 1, HitStun = 0.45, Look = "Knife" } },
+			{ At = 0.8, Shot = { Speed = 44, Range = 18, Radius = 0.8, Damage = 6, Knock = 1, HitStun = 0.45, Look = "Knife" } },
+			{ At = 1.15, Shot = { Speed = 50, Range = 18, Radius = 1, Damage = 16, Knock = 16, KnockUp = 8, HitStun = 0.7, Final = true, Look = "KnifeBig" } },
+		} },
+}
+-- each becomes a move (Moves.Ult(fighterId) names it): its blows carry their own key (so the stale-move count
+-- never shrinks the second palm of one ultimate) and give no meter; the last blow is the ULTIMATE hit (missions,
+-- the big hit-stop)
+for name, u in pairs(DuelConfig.Ultimates) do
+	local m = { Ultimate = true, Startup = u.Startup, Active = u.Active, Recovery = u.Recovery, Drive = u.Drive, Jump = u.Jump,
+		Steps = u.Steps, Cues = u.Cues or {}, Damage = 0, HitStun = 0, Key = "Ult_" .. name,
+		-- (old-art frames: only used if the v2 art is turned off)
+		Pre = { { "victory", 2 }, { "victory", 3 } }, Hit = { { "attack", 2 }, { "attack", 3 }, { "attack", 4 }, { "dodge", 3 } }, Post = { { "attack", 6 } } }
+	for i, step in ipairs(u.Steps) do
+		local info = step.Hit or step.Shot or step.Roots
+		info.Key = m.Key .. ":" .. i
+		info.Meter = 0
+		info.UltStep = true
+		info.Ultimate = (info.Final or info.Last) and not info.Then or nil
+		if step.Shot then
+			info.Shot = { Speed = info.Speed, Range = info.Range, Radius = info.Radius, Ground = info.Ground, Look = info.Look }
+		end
+		m.Damage += info.Damage
+		m.HitStun = info.HitStun
+		if info.Then then
+			local t = info.Then
+			t.Key, t.Meter, t.UltStep, t.Ultimate = m.Key .. ":" .. i .. "b", 0, true, true
+			m.Damage += t.Damage
+			m.HitStun = t.HitStun
+		end
+	end
+	DuelConfig.Moves[m.Key] = m
 end
 
 -- the line under each fighter's name on the select screen
@@ -3072,6 +3219,8 @@ return {
 	row FootY, body on column CenterX, Ratio fighter pixels per arena pixel. No mirrored copies (SpriteSet flips).
 	Fighters[n] = { Sheets = count, Scale (drawn size: the idle stands as tall as everyone), Head, Anims = { name -> { Loop, Impact?, Frames = { { sheet, cell } },
 	Durations = { seconds per frame }, Events? = { [frame] = { "hit" | "step" | "swing" | "trail_on" | "trail_off" } } } } }
+	Extra = the sheet holding frames drawn only for the ultimate (ULT_ART); Stand = { [frame] = { sheet, cell } }: the
+	pose an Extra frame shows while that sheet is not uploaded. ult_* are put together by the ULT recipes.
 	Only fighters with the whole must-have list are here; the rest keep the old art. ]]
 return {
 	FrameW = 128,
@@ -3082,7 +3231,7 @@ return {
 	Ratio = 2,
 	Fighters = {
 		[1] = { -- 01_kodi
-			Sheets = 1,
+			Sheets = 1, Extra = 2, -- fighter_01_2.png: frames drawn only for the ultimate
 			Scale = 1.105, -- drawn this much larger so the idle stands 126 px tall like everyone
 			Head = { X = 40, Y = 5, Size = 45 },
 			Anims = {
@@ -3105,9 +3254,9 @@ return {
 				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1 } },
-				ult_loop = { Loop = true, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
-				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				ult_start = { Loop = false, Frames = { { 1, 14 }, { 2, 0 } }, Durations = { 0.2, 0.25 }, Stand = { [2] = { 1, 30 } } },
+				ult_loop = { Loop = false, Impact = 3, Frames = { { 2, 1 }, { 1, 27 }, { 1, 28 } }, Durations = { 0.3, 0.3, 0.6 }, Stand = { [1] = { 1, 28 } }, Events = { [1] = { "hit" }, [2] = { "hit" }, [3] = { "hit" } } },
+				ult_end = { Loop = false, Frames = { { 1, 29 }, { 1, 29 } }, Durations = { 0.3, 0.3 } },
 				block_hold = { Loop = true, Frames = { { 1, 37 } }, Durations = { 0.125 } },
 				block_hit = { Loop = false, Frames = { { 1, 38 }, { 1, 37 } }, Durations = { 0.0714, 0.0714 } },
 				hurt_light = { Loop = false, Frames = { { 1, 39 }, { 1, 40 } }, Durations = { 0.0833, 0.0833 } },
@@ -3120,7 +3269,7 @@ return {
 			},
 		},
 		[2] = { -- 02_volt
-			Sheets = 1,
+			Sheets = 1, Extra = 2, -- fighter_02_2.png: frames drawn only for the ultimate
 			Scale = 1.077, -- drawn this much larger so the idle stands 126 px tall like everyone
 			Head = { X = 40, Y = 2, Size = 46 },
 			Anims = {
@@ -3143,9 +3292,9 @@ return {
 				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
-				ult_loop = { Loop = true, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
-				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				ult_start = { Loop = false, Frames = { { 2, 0 }, { 2, 1 } }, Durations = { 0.3, 0.4 }, Stand = { [1] = { 1, 30 }, [2] = { 1, 38 } } },
+				ult_loop = { Loop = false, Impact = 3, Frames = { { 1, 23 }, { 1, 24 }, { 1, 27 } }, Durations = { 0.12, 0.14, 0.24 }, Events = { [3] = { "hit" } } },
+				ult_end = { Loop = false, Frames = { { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.25, 0.25, 0.3 } },
 				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
 				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
 				hurt_light = { Loop = false, Frames = { { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833 } },
@@ -3181,9 +3330,9 @@ return {
 				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
-				ult_loop = { Loop = true, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
-				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				ult_start = { Loop = false, Frames = { { 1, 34 }, { 1, 35 } }, Durations = { 0.25, 0.3 } },
+				ult_loop = { Loop = false, Impact = 8, Frames = { { 1, 26 }, { 1, 27 }, { 1, 26 }, { 1, 27 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 27 } }, Durations = { 0.05, 0.11, 0.05, 0.11, 0.05, 0.11, 0.06, 0.31 }, Events = { [2] = { "hit" }, [4] = { "hit" }, [6] = { "hit" }, [8] = { "hit" } } },
+				ult_end = { Loop = false, Frames = { { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.2, 0.2, 0.2 } },
 				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
 				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
 				hurt_light = { Loop = false, Frames = { { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833 } },
@@ -3219,9 +3368,9 @@ return {
 				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
-				ult_loop = { Loop = true, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
-				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				ult_start = { Loop = false, Frames = { { 1, 30 }, { 1, 26 } }, Durations = { 0.3, 0.3 } },
+				ult_loop = { Loop = false, Impact = 3, Frames = { { 1, 27 }, { 1, 27 }, { 1, 29 } }, Durations = { 0.08, 0.08, 0.54 }, Events = { [3] = { "hit" } } },
+				ult_end = { Loop = false, Frames = { { 1, 29 }, { 1, 29 } }, Durations = { 0.35, 0.35 } },
 				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
 				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
 				hurt_light = { Loop = false, Frames = { { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833 } },
@@ -3257,9 +3406,9 @@ return {
 				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
-				ult_loop = { Loop = true, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
-				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				ult_start = { Loop = false, Frames = { { 1, 30 }, { 1, 26 } }, Durations = { 0.25, 0.25 } },
+				ult_loop = { Loop = false, Impact = 2, Frames = { { 1, 27 }, { 1, 28 } }, Durations = { 0.1, 0.35 }, Events = { [2] = { "hit" } } },
+				ult_end = { Loop = false, Frames = { { 1, 31 }, { 1, 29 } }, Durations = { 0.3, 0.25 } },
 				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
 				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
 				hurt_light = { Loop = false, Frames = { { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833 } },
@@ -3295,9 +3444,9 @@ return {
 				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
-				ult_loop = { Loop = true, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
-				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				ult_start = { Loop = false, Frames = { { 1, 26 }, { 1, 27 } }, Durations = { 0.2, 0.3 } },
+				ult_loop = { Loop = false, Impact = 6, Frames = { { 1, 27 }, { 1, 27 }, { 1, 27 }, { 1, 27 }, { 1, 27 }, { 1, 27 } }, Durations = { 0.1, 0.15, 0.1, 0.15, 0.1, 0.3 }, Events = { [2] = { "hit" }, [4] = { "hit" }, [6] = { "hit" } } },
+				ult_end = { Loop = false, Frames = { { 1, 31 }, { 1, 29 } }, Durations = { 0.3, 0.3 } },
 				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
 				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
 				hurt_light = { Loop = false, Frames = { { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833 } },
@@ -3333,9 +3482,9 @@ return {
 				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
-				ult_loop = { Loop = true, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
-				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				ult_start = { Loop = false, Frames = { { 1, 26 } }, Durations = { 0.45 } },
+				ult_loop = { Loop = false, Impact = 5, Frames = { { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 27 }, { 1, 27 } }, Durations = { 0.06, 0.18, 0.2, 0.06, 0.45 }, Events = { [2] = { "hit" }, [3] = { "hit" }, [5] = { "hit" } } },
+				ult_end = { Loop = false, Frames = { { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.2, 0.2, 0.2 } },
 				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
 				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
 				hurt_light = { Loop = false, Frames = { { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833 } },
@@ -3371,9 +3520,9 @@ return {
 				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
-				ult_loop = { Loop = true, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
-				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				ult_start = { Loop = false, Frames = { { 1, 38 } }, Durations = { 0.55 } },
+				ult_loop = { Loop = false, Impact = 2, Frames = { { 1, 27 }, { 1, 27 } }, Durations = { 0.08, 0.32 }, Events = { [2] = { "hit" } } },
+				ult_end = { Loop = false, Frames = { { 1, 28 }, { 1, 31 } }, Durations = { 0.3, 0.25 } },
 				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
 				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
 				hurt_light = { Loop = false, Frames = { { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833 } },
@@ -3409,9 +3558,9 @@ return {
 				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
-				ult_loop = { Loop = true, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
-				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				ult_start = { Loop = false, Frames = { { 1, 26 } }, Durations = { 0.6 } },
+				ult_loop = { Loop = false, Impact = 1, Frames = { { 1, 30 } }, Durations = { 0.5 }, Events = { [1] = { "hit" } } },
+				ult_end = { Loop = false, Frames = { { 1, 31 }, { 1, 29 } }, Durations = { 0.3, 0.4 } },
 				block_hold = { Loop = true, Frames = { { 1, 36 } }, Durations = { 0.125 } },
 				block_hit = { Loop = false, Frames = { { 1, 37 }, { 1, 36 } }, Durations = { 0.0714, 0.0714 } },
 				hurt_light = { Loop = false, Frames = { { 1, 38 }, { 1, 39 } }, Durations = { 0.0833, 0.0833 } },
@@ -3424,7 +3573,7 @@ return {
 			},
 		},
 		[10] = { -- 10_lin
-			Sheets = 1,
+			Sheets = 1, Extra = 2, -- fighter_10_2.png: frames drawn only for the ultimate
 			Scale = 1.156, -- drawn this much larger so the idle stands 126 px tall like everyone
 			Head = { X = 42, Y = 10, Size = 43 },
 			Anims = {
@@ -3447,9 +3596,9 @@ return {
 				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
-				ult_loop = { Loop = true, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
-				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				ult_start = { Loop = false, Frames = { { 1, 26 } }, Durations = { 0.4 } },
+				ult_loop = { Loop = false, Impact = 4, Frames = { { 1, 27 }, { 1, 28 }, { 2, 0 }, { 2, 1 } }, Durations = { 0.1, 0.3, 0.2, 0.4 }, Stand = { [3] = { 1, 30 }, [4] = { 1, 25 } }, Events = { [2] = { "hit" }, [4] = { "hit" } } },
+				ult_end = { Loop = false, Frames = { { 2, 2 } }, Durations = { 0.6 }, Stand = { [1] = { 1, 29 } } },
 				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
 				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
 				hurt_light = { Loop = false, Frames = { { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833 } },
@@ -3485,9 +3634,9 @@ return {
 				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
-				ult_loop = { Loop = true, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
-				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				ult_start = { Loop = false, Frames = { { 1, 26 } }, Durations = { 0.5 } },
+				ult_loop = { Loop = false, Impact = 6, Frames = { { 1, 27 }, { 1, 28 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 27 } }, Durations = { 0.05, 0.15, 0.05, 0.15, 0.06, 0.44 }, Events = { [2] = { "hit" }, [4] = { "hit" }, [6] = { "hit" } } },
+				ult_end = { Loop = false, Frames = { { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.2, 0.2, 0.2 } },
 				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
 				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
 				hurt_light = { Loop = false, Frames = { { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833 } },
@@ -3523,9 +3672,9 @@ return {
 				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
-				ult_loop = { Loop = true, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
-				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				ult_start = { Loop = false, Frames = { { 1, 26 }, { 1, 27 } }, Durations = { 0.2, 0.3 } },
+				ult_loop = { Loop = false, Impact = 4, Frames = { { 1, 16 }, { 1, 17 }, { 1, 28 }, { 1, 31 } }, Durations = { 0.1, 0.18, 0.07, 0.4 }, Events = { [4] = { "hit" } } },
+				ult_end = { Loop = false, Frames = { { 1, 29 }, { 1, 29 } }, Durations = { 0.35, 0.4 } },
 				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
 				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
 				hurt_light = { Loop = false, Frames = { { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833 } },
@@ -3561,9 +3710,9 @@ return {
 				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
-				ult_loop = { Loop = true, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
-				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 34 } }, Durations = { 0.2, 0.3 } },
+				ult_loop = { Loop = false, Impact = 2, Frames = { { 1, 27 }, { 1, 28 } }, Durations = { 0.08, 0.62 }, Events = { [2] = { "hit" } } },
+				ult_end = { Loop = false, Frames = { { 1, 29 }, { 1, 29 } }, Durations = { 0.4, 0.4 } },
 				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
 				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
 				hurt_light = { Loop = false, Frames = { { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833 } },
@@ -3599,9 +3748,9 @@ return {
 				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
-				ult_loop = { Loop = true, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
-				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				ult_start = { Loop = false, Frames = { { 1, 16 } }, Durations = { 0.45 } },
+				ult_loop = { Loop = false, Impact = 2, Frames = { { 1, 27 }, { 1, 34 } }, Durations = { 0.08, 0.37 }, Events = { [2] = { "hit" } } },
+				ult_end = { Loop = false, Frames = { { 1, 35 }, { 1, 29 } }, Durations = { 0.3, 0.3 } },
 				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
 				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
 				hurt_light = { Loop = false, Frames = { { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833 } },
@@ -3637,9 +3786,9 @@ return {
 				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
-				ult_loop = { Loop = true, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
-				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				ult_start = { Loop = false, Frames = { { 1, 30 }, { 1, 26 } }, Durations = { 0.25, 0.35 } },
+				ult_loop = { Loop = false, Impact = 2, Frames = { { 1, 27 }, { 1, 27 } }, Durations = { 0.05, 0.3 }, Events = { [2] = { "hit" } } },
+				ult_end = { Loop = false, Frames = { { 1, 31 }, { 1, 29 } }, Durations = { 0.25, 0.3 } },
 				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
 				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
 				hurt_light = { Loop = false, Frames = { { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833 } },
@@ -3675,9 +3824,9 @@ return {
 				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
-				ult_loop = { Loop = true, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
-				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				ult_start = { Loop = false, Frames = { { 1, 14 } }, Durations = { 0.4 } },
+				ult_loop = { Loop = false, Impact = 4, Frames = { { 1, 23 }, { 1, 24 }, { 1, 27 }, { 1, 27 } }, Durations = { 0.08, 0.08, 0.06, 0.28 }, Events = { [4] = { "hit" } } },
+				ult_end = { Loop = false, Frames = { { 1, 31 }, { 1, 29 } }, Durations = { 0.3, 0.3 } },
 				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
 				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
 				hurt_light = { Loop = false, Frames = { { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833 } },
@@ -3713,9 +3862,9 @@ return {
 				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
-				ult_loop = { Loop = true, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625 } },
-				ult_end = { Loop = false, Impact = 2, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				ult_start = { Loop = false, Frames = { { 1, 26 } }, Durations = { 0.4 } },
+				ult_loop = { Loop = false, Impact = 6, Frames = { { 1, 27 }, { 1, 28 }, { 1, 27 }, { 1, 28 }, { 1, 27 }, { 1, 27 } }, Durations = { 0.1, 0.15, 0.15, 0.25, 0.1, 0.25 }, Events = { [2] = { "hit" }, [3] = { "hit" }, [4] = { "hit" }, [6] = { "hit" } } },
+				ult_end = { Loop = false, Frames = { { 1, 31 }, { 1, 29 } }, Durations = { 0.3, 0.3 } },
 				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
 				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
 				hurt_light = { Loop = false, Frames = { { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833 } },
@@ -3856,9 +4005,16 @@ function FrameData.Of(name)
 	if m.Hits then
 		damage = m.Damage * (m.Hits - 1) + (m.FinalDamage or m.Damage)
 	end
+	local shot, startup = m.Shot ~= nil, m.Startup
+	if m.Steps then -- an ultimate: its first blow (or shot / cast) is its startup; Damage already adds them up
+		startup = m.Steps[1].At
+		for _, step in ipairs(m.Steps) do
+			shot = shot or step.Shot ~= nil
+		end
+	end
 	return {
 		Name = name,
-		Startup = f(m.Startup),
+		Startup = f(startup),
 		Active = f(m.Active),
 		Recovery = f(m.Recovery),
 		Total = f(m.Startup) + f(m.Active) + f(m.Recovery),
@@ -3866,7 +4022,7 @@ function FrameData.Of(name)
 		OnBlock = f(DuelConfig.Combat.Block.Stun) - f(left),
 		Damage = damage,
 		Reach = m.Reach,
-		Projectile = m.Shot ~= nil,
+		Projectile = shot,
 	}
 end
 
@@ -4715,6 +4871,7 @@ return Motion
 	Moves.Heavy(airborne) -> "Launch" (ground launcher) | "Spike" (air slam)
 	Moves.CanCancel(prevMove, sincePrev, newMove) -> bool   (a light attack's follow-through can be cut short)
 	Moves.Frame(anims, name, age) -> sheet frame number
+	Moves.Ult(fighterId) -> that fighter's ultimate move name ("Ult_VOLT")   Moves.IsUlt(name) -> bool
 	Moves.Drive(name, age) -> forward speed (studs/s) the attacker moves at, and an upward kick (once, at Startup)
 ]]
 local DuelConfig = require(script.Parent:WaitForChild("DuelConfig"))
@@ -4725,6 +4882,18 @@ local CB = DuelConfig.Combat
 
 function Moves.Get(name)
 	return M[name]
+end
+
+-- the fighter's own ultimate (DuelConfig.Ultimates): its move name
+function Moves.Ult(fighterId)
+	local r = DuelConfig.Roster[fighterId] or DuelConfig.Roster[1]
+	return "Ult_" .. r.Name
+end
+
+-- is this move name an ultimate?
+function Moves.IsUlt(name)
+	local m = type(name) == "string" and M[name]
+	return m ~= nil and m.Ultimate == true
 end
 
 function Moves.Special(fighterId, slot)
@@ -4808,6 +4977,14 @@ function Moves.Drive(name, age)
 		return 0, 0
 	end
 	local speed = 0
+	if m.Drive then -- (ultimates) forward over each { from, to, studs } span
+		for _, d in ipairs(m.Drive) do
+			if age >= d[1] and age < d[2] then
+				speed = d[3] / (d[2] - d[1])
+			end
+		end
+		return speed, m.Jump or 0
+	end
 	if m.Lunge and age < m.Startup + m.Active then
 		local dur = m.Sweep and m.Active or (m.Startup + m.Active)
 		local from = m.Sweep and m.Startup or 0
@@ -5424,9 +5601,29 @@ function SpriteSet.For(n, skinId)
 		for i = 1, entry.Sheets do
 			sheets[i] = "rbxassetid://" .. tostring((skin or ids.Sheets)[i])
 		end
+		-- the EXTRA sheet (frames drawn only for the ultimate): used once uploaded; until then each of those
+		-- frames shows its Stand pose from sheet 1 (DuelSheet2 names one for every such frame)
+		local anims = entry.Anims
+		local extraId = entry.Extra and tonumber(ids.Sheets[entry.Extra]) or 0
+		if entry.Extra and extraId > 0 then
+			sheets[entry.Extra] = "rbxassetid://" .. tostring(extraId)
+		elseif entry.Extra then
+			anims = table.clone(entry.Anims)
+			for name, def in pairs(entry.Anims) do
+				if def.Stand then
+					local d = table.clone(def)
+					d.Frames = table.clone(def.Frames)
+					for k, cell in pairs(def.Stand) do
+						d.Frames[k] = cell
+					end
+					anims[name] = d
+				end
+			end
+		end
 		set = {
 			V = 2, Id = n, FrameW = Sheet2.FrameW, FrameH = Sheet2.FrameH, FootY = Sheet2.FootY, CenterX = Sheet2.CenterX,
-			Cols = Sheet2.Cols, Pixel = P, Ratio = Sheet2.Ratio or 2, Anims = entry.Anims, Sheets = sheets, Head = entry.Head,
+			Cols = Sheet2.Cols, Pixel = P, Ratio = Sheet2.Ratio or 2, Anims = anims, Sheets = sheets, Head = entry.Head,
+			Extra = entry.Extra and extraId > 0 or false,
 		}
 	else
 		local ch = Sheet.Fighters[n]
@@ -5589,12 +5786,29 @@ function SpriteSet.MoveFrame(set, name, age, stance)
 			phase, p = "ult_end", (age - m.Startup - m.Active) / m.Recovery
 		end
 		local def = SpriteSet.Def(set, phase)
-		if t then
+		if t and def.Loop ~= false then -- (an old-style flurry loop)
 			local loop = table.clone(def)
 			loop.Loop = true
 			return def, SpriteSet.Index(loop, t)
 		end
-		return def, spanFrame(1, #def.Frames, p)
+		-- each phase's own frame timing (the ULT recipe), stretched to the phase: ult_start over Startup,
+		-- ult_loop over Active (whose seconds already match it), ult_end over Recovery
+		p = p or t / m.Active
+		local total = 0
+		for _, d in ipairs(def.Durations or {}) do
+			total += d
+		end
+		if total <= 0 then
+			return def, spanFrame(1, #def.Frames, p)
+		end
+		local at, acc = math.clamp(p, 0, 0.9999) * total, 0
+		for i, d in ipairs(def.Durations) do
+			acc += d
+			if at < acc then
+				return def, i
+			end
+		end
+		return def, #def.Frames
 	end
 	local def = SpriteSet.Def(set, SpriteSet.MoveAnim(set, name, stance))
 	local n = #def.Frames
@@ -5797,7 +6011,8 @@ return Arena
 	                       when low (crouching) (Moves.NextLight)
 	  "Heavy" face         heavy attack: a launcher on the ground (free to jump after it lands), a spike in the air
 	  "Special" slot face  the fighter's special 1 or 2 (a Dash, Wave or Rise move, see their Kit); cooldowns
-	  "Ultimate" face      needs a full meter: a lock-on flurry that ends in a big launch
+	  "Ultimate" face      needs a full meter: the fighter's own ultimate (DuelConfig.Ultimates: timed blows,
+	                       projectiles, roots; each blockable, dodgeable, and the meter is spent either way)
 	  "Block" on           hold the guard (chip damage only; the ultimate goes through)
 	  "Dodge" dir          dash with invulnerable frames
 	  "Stance"             switch between the fighter's two stances (DuelConfig.Stances): on the ground,
@@ -6165,7 +6380,7 @@ local function land(attacker, victim, face, info)
 			end
 		end
 		local SD = C.StunDecay
-		if SD and as.Combo >= SD.After then
+		if SD and as.Combo >= SD.After and not info.UltStep then -- (an ultimate's own blows keep their stun: they are one move)
 			stunMul *= SD.Rate ^ (as.Combo - SD.After + 1)
 		end
 		stunMul = math.max(SD and SD.Min or 0.55, stunMul)
@@ -6293,9 +6508,16 @@ local function fireShot(attacker, face, token, m)
 	p.CanTouch = false
 	p.Transparency = 1
 	p.Size = Vector3.new(0.4, 0.4, 0.4)
-	p.CFrame = CFrame.new(ra.Position.X + face * 1.4, ra.Position.Y + 0.4, 0)
+	local y = ra.Position.Y + 0.4
+	if m.Shot.Ground then -- runs along the floor (a jump clears it)
+		y = DuelConfig.Arena.FloorY + DuelConfig.RootHeight()
+	end
+	p.CFrame = CFrame.new(ra.Position.X + face * 1.4, y, 0)
 	local r = DuelConfig.Roster[attacker:GetAttribute("FighterId") or 1]
 	p:SetAttribute("Color", r and r.Accent or Color3.new(1, 1, 1))
+	if m.Shot.Look then
+		p:SetAttribute("Look", m.Shot.Look) -- (an ultimate's projectile: drawn its own way, Fx)
+	end
 	p:SetAttribute("Face", face)
 	p:SetAttribute("Radius", m.Shot.Radius)
 	p:SetAttribute("MatchId", attacker:GetAttribute("MatchId") or 0)
@@ -6317,9 +6539,14 @@ local function stepShots(dt)
 			p.CFrame = CFrame.new(x, p.Position.Y, 0)
 			for _, victim in ipairs(foes(sh.Owner)) do
 				local rv = rootOf(victim)
-				if rv and alive(victim) and math.abs(rv.Position.X - x) <= sh.M.Shot.Radius + 0.6 and math.abs(rv.Position.Y - p.Position.Y) <= 2.6 then
+				local tall = sh.M.Shot.Ground and 1.2 or 2.6
+				if rv and alive(victim) and math.abs(rv.Position.X - x) <= sh.M.Shot.Radius + 0.6 and math.abs(rv.Position.Y - p.Position.Y) <= tall then
 					if not untouchable(victim) then
-						land(sh.Owner, victim, sh.Face, sh.M)
+						if sh.M.UltStep then
+							Combat.UltHit(sh.Owner, victim, sh.Face, sh.M)
+						else
+							land(sh.Owner, victim, sh.Face, sh.M)
+						end
 						done = true
 						break
 					end
@@ -6333,40 +6560,111 @@ local function stepShots(dt)
 	end
 end
 
-local function ultimate(attacker, face, token, m)
+-- an ULTIMATE's blow lands (or is blocked): the hit, its look, and what a clean hit does next
+-- (Pull: drawn in on the charm's cord; Freeze: held in ice; Then: a second blow a moment later)
+function Combat.UltHit(attacker, victim, face, info)
+	land(attacker, victim, face, info)
+	local now = DuelConfig.Now()
+	if (attacker:GetAttribute("UltHitAt") or 0) < (attacker:GetAttribute("ActionAt") or 0) then
+		attacker:SetAttribute("UltHitAt", now) -- (the first blow of this ultimate that connected)
+	end
+	victim:SetAttribute("UltLook", info.Look or "")
+	victim:SetAttribute("UltLookAt", now)
+	if victim:GetAttribute("Action") ~= "hurt" then
+		return -- blocked, parried or knocked out: nothing follows
+	end
+	if info.Freeze then
+		victim:SetAttribute("IcedUntil", now + info.Freeze)
+	end
+	if info.Pull then
+		local ra, rv = rootOf(attacker), rootOf(victim)
+		if ra and rv then
+			local gap = (rv.Position.X - ra.Position.X) * face - info.Pull
+			if gap > 0 then
+				knock(victim, -face * gap / 0.2, 0, 0.2)
+			end
+		end
+	end
+	if info.Then then
+		local t = info.Then
+		local token = st(attacker).Token
+		task.delay(t.Delay or 0.2, function()
+			if st(attacker).Token == token and alive(attacker) and alive(victim) and victim:GetAttribute("Action") == "hurt" then
+				Combat.UltHit(attacker, victim, face, t)
+			end
+		end)
+	end
+end
+
+-- ROOTS (Odo): cast at the nearest foe in front, marked on the floor, then up they come
+local function roots(attacker, face, token, info)
 	local s = st(attacker)
 	if s.Token ~= token or not alive(attacker) then
 		return
 	end
-	local victim
+	local ra = rootOf(attacker)
+	if not ra then
+		return
+	end
+	local spot, best = ra.Position.X + face * info.Range / 2, math.huge
 	for _, v in ipairs(foes(attacker)) do
-		if alive(v) and not untouchable(v) and inBox(attacker, v, face, m) then
-			victim = v
-			break
+		local rv = rootOf(v)
+		local dx = rv and (rv.Position.X - ra.Position.X) * face
+		if rv and alive(v) and dx >= -0.5 and dx <= info.Range and dx < best then
+			best, spot = dx, rv.Position.X
 		end
 	end
-	if not victim then
-		return -- dodged or out of range: the meter is spent anyway
-	end
-	-- locked in: the flurry, then the launch
-	st(victim).Busy = os.clock() + m.Active + 0.4
-	attacker:SetAttribute("UltHitAt", DuelConfig.Now())
-	local gap = m.Active / m.Hits
-	for i = 1, m.Hits do
-		task.delay((i - 1) * gap, function()
-			if s.Token ~= token or not alive(attacker) or not alive(victim) then
+	attacker:SetAttribute("UltSpot", spot)
+	attacker:SetAttribute("UltSpotAt", DuelConfig.Now())
+	task.delay(info.Delay, function()
+		if s.Token ~= token or not alive(attacker) then
+			return
+		end
+		local floor = DuelConfig.Arena.FloorY + DuelConfig.RootHeight()
+		for _, v in ipairs(foes(attacker)) do
+			local rv = rootOf(v)
+			if rv and alive(v) and not untouchable(v) and math.abs(rv.Position.X - spot) <= info.Width and rv.Position.Y - floor <= 2.2 then
+				Combat.UltHit(attacker, v, face, info)
+				return -- (one foe: the nearest)
+			end
+		end
+	end)
+end
+
+-- a blow tested over its window until it connects
+local function ultStrike(attacker, face, token, step)
+	local s = st(attacker)
+	local info, done = step.Hit, false
+	local checks = math.max(2, math.ceil((step.Window or 0.08) / (C.HitEvery or 0.03)))
+	for i = 0, checks do
+		task.delay((step.Window or 0.08) * i / checks, function()
+			if done or s.Token ~= token or not alive(attacker) or attacker:GetAttribute("Action") ~= "attack" then
 				return
 			end
-			local final = i == m.Hits
-			land(attacker, victim, face, {
-				Damage = final and m.FinalDamage or m.Damage,
-				Knock = final and m.FinalKnock or m.Knock,
-				KnockUp = final and m.FinalKnockUp or 0,
-				HitStun = final and 0.8 or gap + 0.25,
-				Unblockable = true,
-				Meter = 0,
-				Ultimate = final or nil, -- counted once, on the last hit (missions)
-			})
+			for _, victim in ipairs(foes(attacker)) do
+				if alive(victim) and not untouchable(victim) and inBox(attacker, victim, face, info) then
+					done = true
+					Combat.UltHit(attacker, victim, face, info)
+					return
+				end
+			end
+		end)
+	end
+end
+
+local function ultimate(attacker, face, token, m)
+	for _, step in ipairs(m.Steps) do
+		task.delay(step.At, function()
+			if st(attacker).Token ~= token or not alive(attacker) then
+				return -- interrupted (hit, parried, knocked out)
+			end
+			if step.Hit then
+				ultStrike(attacker, face, token, step)
+			elseif step.Shot then
+				fireShot(attacker, face, token, step.Shot)
+			elseif step.Roots then
+				roots(attacker, face, token, step.Roots)
+			end
 		end)
 	end
 end
@@ -6427,7 +6725,7 @@ local function use(model, name, face)
 				victim:SetAttribute("FrozenUntil", DuelConfig.Now() + hold)
 			end
 		end
-		task.delay(m.Startup, ultimate, model, face, token, m)
+		ultimate(model, face, token, m) -- every step on its own clock from now
 	elseif m.Shot then
 		task.delay(m.Startup, fireShot, model, face, token, m)
 	elseif m.Sweep then
@@ -6478,7 +6776,7 @@ function Combat.Ultimate(model, face)
 	if (model:GetAttribute("Meter") or 0) < C.MeterMax then
 		return false
 	end
-	return use(model, "Ult", face)
+	return use(model, Moves.Ult(model:GetAttribute("FighterId") or 1), face)
 end
 
 function Combat.Block(model, on, parry)
@@ -11509,11 +11807,11 @@ function Sparring.Step(model, opponent, dt)
 		return
 	end
 	-- defend: react to a swing (or a projectile on its way) in reach
-	local threat = (oAct == "attack" and dist < 6) or (oAct == "attack" and (opponent:GetAttribute("Move") == "Ult"))
+	local threat = (oAct == "attack" and dist < 6) or (oAct == "attack" and Moves.IsUlt(opponent:GetAttribute("Move")))
 	if threat and now >= b.Next - 0.2 then
 		b.Next = now + L.React
 		local roll = rng:NextNumber()
-		if opponent:GetAttribute("Move") == "Ult" then
+		if Moves.IsUlt(opponent:GetAttribute("Move")) then
 			if roll < L.Guard then
 				Combat.Dodge(model, -face)
 				return
@@ -15149,6 +15447,7 @@ local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Maps = require(RS.Duels:WaitForChild("Maps"))
+local Moves = require(RS.Duels:WaitForChild("Moves"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
@@ -15219,7 +15518,7 @@ local function scene(screen)
 	end
 	local me = Players.LocalPlayer and Players.LocalPlayer.Character
 	for _, m in ipairs(MatchLink.Fighters()) do
-		if m:GetAttribute("Action") == "attack" and m:GetAttribute("Move") == "Ult" then
+		if m:GetAttribute("Action") == "attack" and Moves.IsUlt(m:GetAttribute("Move")) then
 			duck = true
 		end
 		if m == me then
@@ -16126,7 +16425,7 @@ return FighterView
 	  HitAt changes      a burst of pixel sparks at the victim in the attacker's colour, a floating damage
 	                     number (LastDamage) and a camera shake that grows with the damage
 	  BlockedAt changes  a small blue spark and a clink of shake
-	  Move = "Ult"       the ULTIMATE cinematic: letterbox bars close in, the screen dims, the fighter's face fills
+	  Move = "Ult_*"     the ULTIMATE cinematic: letterbox bars close in, the screen dims, the fighter's face fills
 	                     their side of the screen in a slanted panel of their colour (the HUD portrait art, huge),
 	                     a strip across the top shows their eyes, the ultimate's name slams in on the other side,
 	                     and their own pattern fills the screen
@@ -16155,6 +16454,7 @@ local UISound = require(script.Parent:WaitForChild("UISound"))
 local PixelFx = require(script.Parent:WaitForChild("PixelFx"))
 local UltMotifs = require(script.Parent:WaitForChild("UltMotifs"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
+local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 
 local Fx = {}
 local C = DuelConfig.Ui
@@ -16559,9 +16859,10 @@ function Fx.Ultimate(model)
 		r = setmetatable({ Kit = setmetatable({ UltColor = ultFx.Color, UltColor2 = ultFx.Color2 or ultFx.Color }, { __index = base.Kit }) }, { __index = base })
 	end
 	local kind = r.Kit.UltFx
-	local mo = UltMotifs.Grids[kind] and Fx.UltMotion[kind]
-	local pat = not mo and (PATTERNS[kind] or PATTERNS.Gust) or nil
-	local count = mo and (Kit.LiteFx and math.ceil(mo[2] / 2) or mo[2]) or pat[1]
+	-- the ultimate itself carries its effects now (UltLooks, cues): the cut-in is just the short name card,
+	-- no emblem rain across the screen (UltMotifs / PATTERNS stay for the menus that show them)
+	local mo, pat = nil, nil
+	local count = 0
 	-- the same fighter's ultimate again (rounds, rematches): reuse the emblems already built instead of making
 	-- a few hundred frames again; anything else is cleared first
 	local key = n .. ":" .. count .. ":" .. (ultFx and ultFx.Id or "")
@@ -16648,10 +16949,10 @@ function Fx.Ultimate(model)
 	cut.Name.TextColor3 = r.Kit.UltColor2
 	cut.Who.Text = r.Name
 	cut.Active = { Model = model, T0 = os.clock(), Pat = pat, Motif = mo, C1 = r.Kit.UltColor, C2 = r.Kit.UltColor2, Dir = model:GetAttribute("Face") or 1, Side = side, Impact = nil }
-	Fx.Shake(0.15, 0.6)
+	Fx.Shake(0.08, 0.25)
 end
 
-local CUT_IN = 0.6 -- = the ultimate's startup: the cut-in plays while it winds up
+local CUT_IN = 0.4 -- short: the name card shows while the ultimate winds up, then the fight is back in view
 
 -- the cut-in at t seconds on side (-1 left, 1 right): the panel slides in from its edge and back out, the face
 -- pushes in slowly, the eye strip slides across, the name slams in on the other side
@@ -16716,20 +17017,10 @@ local function stepCut(now)
 	local hitAt = a.Model.Parent and a.Model:GetAttribute("UltHitAt")
 	if hitAt and not a.Impact and hitAt >= (a.Model:GetAttribute("ActionAt") or 0) - 0.05 then
 		a.Impact = now
-		cut.Flash.BackgroundTransparency = Kit.flash(0) -- (REDUCE FLASHES: a soft one)
-		-- the finishing blow in pixel art: a giant arc, an impact star and a shockwave at the one it hit
-		for _, other in ipairs(MatchLink.Fighters()) do
-			local r = other ~= a.Model and other:FindFirstChild("HumanoidRootPart")
-			if r then
-				local at = r.Position + Vector3.new(0, 0.6, 0)
-				Fx.Pixel(at, "SlashBig", a.C2, a.Dir < 0, 2, 16)
-				Fx.Pixel(at, "Burst", a.C1, false, 2, 14)
-				Fx.Pixel(at, "Ring", a.C2, false, 2, 12)
-			end
-		end
-		Fx.Shake(0.5, 0.5)
+		cut.Flash.BackgroundTransparency = Kit.flash(0.5) -- a short, soft flash (each blow draws its own look)
+		Fx.Shake(0.2, 0.2)
 	end
-	local total = a.Impact and (a.Impact - a.T0 + 1.4) or (CUT_IN + 1.1)
+	local total = a.Impact and (a.Impact - a.T0 + 0.5) or (CUT_IN + 0.9)
 	if t > total or not a.Model.Parent then
 		cut.Active = nil
 		cut.Band.Visible = false
@@ -16770,7 +17061,7 @@ local function stepCut(now)
 		cut.Flash.BackgroundTransparency = math.min(1, cut.Flash.BackgroundTransparency + 0.06)
 		return
 	end
-	for i, p in ipairs(cut.Pieces) do
+	for i, p in ipairs(a.Pat and cut.Pieces or {}) do
 		p.Visible = true
 		-- pixel-art timing and shapes: stepped at 12 frames a second, turned only in 45-degree steps,
 		-- placed and sized on a coarse screen grid so the pieces read as chunky pixels, never smooth slivers
@@ -16781,6 +17072,137 @@ local function stepCut(now)
 		end
 	end
 	cut.Flash.BackgroundTransparency = math.min(1, cut.Flash.BackgroundTransparency + 0.06)
+end
+
+
+-- THE ULTIMATES' OWN EFFECTS (DuelConfig.Ultimates): small pixel effects, one look per blow, no screen-filling
+-- extras. UltLooks[look] = { { shape, colour, ahead (studs, toward the attacker's facing), up, scale, fps }, ... }
+local UC = {
+	Ice = Color3.fromRGB(150, 222, 255), Gold = Color3.fromRGB(246, 196, 72), Red = Color3.fromRGB(226, 48, 60),
+	Ink = Color3.fromRGB(96, 62, 150), Silver = Color3.fromRGB(214, 222, 236), Green = Color3.fromRGB(112, 196, 84),
+	Elec = Color3.fromRGB(110, 226, 255), Lamp = Color3.fromRGB(255, 168, 62), Earth = Color3.fromRGB(176, 120, 70),
+	Steam = Color3.fromRGB(246, 136, 58), Shadow = Color3.fromRGB(132, 72, 196), Pink = Color3.fromRGB(246, 132, 178),
+}
+Fx.UltColors = UC
+Fx.UltLooks = {
+	Claw = { { "Claw", UC.Ice, 0, 0.6, 1, 22 } },
+	ClawBig = { { "Claw", UC.Ice, 0, 0.8, 2, 18 }, { "Spikes", UC.Ice, 0, -0.6, 1, 16 } },
+	Punch = { { "Burst", UC.Gold, 0, 0.6, 1, 22 } },
+	Shock = { { "Bolt", UC.Elec, 0, 0.6, 2, 18 }, { "Burst", UC.Elec, 0, 0.6, 1, 18 } },
+	Palm = { { "Burst", UC.Gold, 0, 0.6, 1, 24 } },
+	PalmBig = { { "Hand", UC.Gold, 0, 0.6, 2, 14 }, { "Ring", UC.Gold, 0, 0.6, 1, 18 } },
+	Roots = { { "Spikes", UC.Green, 0, 0, 2, 14 } },
+	Chop = { { "SlashDown", UC.Silver, 0, 0.6, 2, 18 } },
+	Seal = { { "Seal", UC.Silver, 0, 0.6, 1, 18 } },
+	SealBig = { { "Seal", UC.Silver, 0, 0.6, 2, 14 }, { "Ring", UC.Silver, 0, 0.6, 1, 18 } },
+	Lantern = { { "Burst", UC.Lamp, 0, 0.6, 1, 22 } },
+	LanternBig = { { "Burst", UC.Lamp, 0, 0.6, 2, 18 }, { "Ring", UC.Lamp, 0, 0.6, 1, 18 } },
+	Blast = { { "Bolt", UC.Elec, 0, 0.6, 2, 18 }, { "Ring", UC.Elec, 0, 0.6, 1, 18 } },
+	IceWave = { { "Spikes", UC.Ice, 0, -0.2, 1, 14 } },
+	Charm = { { "Ring", UC.Pink, 0, 0.6, 1, 22 } },
+	Bell = { { "Ring", UC.Gold, 0, 0.6, 2, 14 }, { "Burst", UC.Gold, 0, 0.6, 1, 20 } },
+	Piston = { { "Burst", UC.Steam, 0, 0.6, 1, 22 } },
+	PistonBig = { { "Burst", UC.Steam, 0, 0.6, 2, 18 }, { "Puff", UC.Silver, 0, 0.2, 1, 14 } },
+	GoldSlash = { { "SlashDown", UC.Gold, 0, 0.8, 2, 18 } },
+	Ink = { { "Puff", UC.Ink, 0, 0.6, 1, 16 } },
+	InkHand = { { "Hand", UC.Ink, 0, 0.8, 2, 14 } },
+	Quake = { { "Crack", UC.Earth, 0, -0.4, 2, 16 }, { "Puff", UC.Earth, 0, 0, 1, 14 } },
+	RedSlash = { { "Streak", UC.Red, 0, 0.6, 1, 24 }, { "Slash", UC.Red, 0, 0.6, 1, 22 } },
+	XSlash = { { "XSlash", UC.Shadow, 0, 0.6, 2, 18 } },
+	Knife = { { "Burst", UC.Silver, 0, 0.6, 1, 24 } },
+	KnifeBig = { { "Burst", UC.Silver, 0, 0.6, 2, 18 }, { "Streak", UC.Silver, 0, 0.6, 1, 22 } },
+}
+-- how an ultimate's projectile looks in flight: { shape, colour, scale (arena pixels per art pixel), fps, on the floor }
+Fx.UltShots = {
+	Seal = { "Seal", UC.Silver, 2, 16 }, SealBig = { "Seal", UC.Silver, 3, 14 },
+	Knife = { "Streak", UC.Silver, 1, 20 }, KnifeBig = { "Streak", UC.Silver, 2, 20 },
+	Ink = { "Orb", UC.Ink, 2, 14 }, Blast = { "Bolt", UC.Elec, 2, 20 }, Charm = { "Orb", UC.Pink, 2, 14 },
+	IceWave = { "Spikes", UC.Ice, 1, 14, true }, Quake = { "Crack", UC.Earth, 2, 14, true },
+}
+-- the wind-up and follow-through cues (DuelConfig.Ultimates[..].Cues): { At, Fx, Time[, Ahead] } on the attacker.
+-- Each is drawn every Every seconds while it lasts (Once: just at its start)
+local function cueAt(model, pos, face, cue)
+	local ahead = (cue.Ahead or 0) * face
+	local at = pos + Vector3.new(ahead, 0, 0)
+	local f = cue.Fx
+	if f == "Charge" or f == "GloveCharge" then
+		Fx.Spark(at + Vector3.new(face * 0.8, 0.4, 0), UC.Elec, 2, 6)
+	elseif f == "IceClaws" or f == "IceGlow" then
+		Fx.Spark(at + Vector3.new(face * 0.9, 0.5, 0), UC.Ice, 2, 4)
+	elseif f == "Prayer" then
+		Fx.Spark(at + Vector3.new(0, 1.2, 0), UC.Gold, 1, 3)
+	elseif f == "Spark" then
+		Fx.Spark(at + Vector3.new(face * 0.6, 0.6, 0), UC.Steam, 2, 7)
+	elseif f == "RedLine" then
+		Fx.Pixel(at + Vector3.new(face * 2.5, 0.6, 0), "Streak", UC.Red, face < 0, 1, 24)
+	elseif f == "Afterimage" then
+		Fx.Pixel(pos + Vector3.new(-face * 1.2, 0.4, 0), "Streak", UC.Shadow, face < 0, 1, 22)
+		Fx.Pixel(pos + Vector3.new(-face * 0.6, 0.2, 0), "Puff", UC.Shadow, false, 1, 16)
+	elseif f == "Crack" then
+		Fx.Pixel(Vector3.new(at.X, DuelConfig.Arena.FloorY + 0.6, 0), "Crack", UC.Earth, face < 0, 2, 16)
+		Fx.Dust(Vector3.new(at.X, DuelConfig.Arena.FloorY + 0.15, 0), face)
+	elseif f == "Wings" then
+		Fx.Wings(model, cue.Time)
+	end
+end
+local ONCE = { RedLine = true, Afterimage = true, Crack = true, Wings = true }
+Fx.CueOnce = ONCE
+
+-- AUREL's wings: their own pixel art (DuelConfig.Art.Fx.AurelWings), folded, half open, spread, behind the
+-- body. Not uploaded yet (id 0): no wings are drawn (the rest of the ultimate plays as normal)
+local wings = {}
+function Fx.Wings(model, time)
+	local id = tonumber(DuelConfig.Art.Fx and DuelConfig.Art.Fx.AurelWings) or 0
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if id <= 0 or not root then
+		return nil
+	end
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "UltWings"
+	bb.LightInfluence = 0
+	bb.Adornee = root
+	-- the same art-pixel size as the fighter it is drawn behind (its frames are 128 cells, like the fighters')
+	local set = SpriteSet.For(model:GetAttribute("FighterId") or 1)
+	local px = set and set.V == 2 and set.Pixel or P / 2
+	bb.Size = UDim2.new(128 * px, 0, 128 * px, 0)
+	bb.StudsOffsetWorldSpace = Vector3.new(0, 0.4, -0.05)
+	local img = Instance.new("ImageLabel")
+	img.BackgroundTransparency = 1
+	img.Size = UDim2.fromScale(1, 1)
+	img.Image = "rbxassetid://" .. tostring(id)
+	img.ImageRectSize = Vector2.new(128, 128)
+	img.ResampleMode = Enum.ResamplerMode.Pixelated
+	img.Parent = bb
+	bb.Parent = getAnchor()
+	table.insert(wings, { Gui = bb, Img = img, T0 = os.clock(), Time = time or 1, Model = model })
+	return bb
+end
+local function stepWings(now)
+	for i = #wings, 1, -1 do
+		local w = wings[i]
+		local t = now - w.T0
+		if t > w.Time or not w.Model.Parent then
+			w.Gui:Destroy()
+			table.remove(wings, i)
+		else
+			local f = math.min(2, math.floor(t / 0.12)) -- folded, half open, spread (then held)
+			local face = w.Model:GetAttribute("Face") or 1
+			w.Img.ImageRectOffset = Vector2.new(f * 128 + (face < 0 and 128 or 0), 0)
+			w.Img.ImageRectSize = Vector2.new(face < 0 and -128 or 128, 128)
+		end
+	end
+end
+
+-- one blow of an ultimate lands on a fighter: its own look
+function Fx.UltLook(pos, look, face)
+	local list = Fx.UltLooks[look]
+	if not list then
+		return false
+	end
+	for _, e in ipairs(list) do
+		Fx.Pixel(pos + Vector3.new(e[3] * face, e[4], 0), e[1], e[2], face < 0, e[5], e[6])
+	end
+	return true
 end
 
 local function rootPos(model)
@@ -16892,13 +17314,65 @@ function Fx.Step(now, dt, views)
 				end
 			end
 			-- the ultimate starts
-			if model:GetAttribute("Action") == "attack" and model:GetAttribute("Move") == "Ult" then
+			if model:GetAttribute("Action") == "attack" and Moves.IsUlt(model:GetAttribute("Move")) then
 				local at = model:GetAttribute("ActionAt") or 0
 				if at > s.Ult + 0.5 then
 					s.Ult = at
 					Fx.Ultimate(model)
 					UISound.Play("Ult")
+					local mv = Moves.Get(model:GetAttribute("Move"))
+					s.Cues = {}
+					for _, cue in ipairs(mv and mv.Cues or {}) do
+						table.insert(s.Cues, { Cue = cue, From = at + cue.At, To = at + cue.At + (cue.Time or 0.3), Next = 0 })
+					end
 				end
+			end
+			-- its wind-up / follow-through cues, while the ultimate lasts
+			if s.Cues then
+				local tnow = DuelConfig.Now()
+				local going = model:GetAttribute("Action") == "attack" and Moves.IsUlt(model:GetAttribute("Move") or "")
+				for i = #s.Cues, 1, -1 do
+					local c = s.Cues[i]
+					if not going or tnow > c.To then
+						table.remove(s.Cues, i)
+					elseif tnow >= c.From and tnow >= c.Next then
+						cueAt(model, pos, model:GetAttribute("Face") or 1, c.Cue)
+						if ONCE[c.Cue.Fx] then
+							table.remove(s.Cues, i)
+						else
+							c.Next = tnow + 0.12
+						end
+					end
+				end
+			end
+			-- a blow of an ultimate landed on this fighter: that blow's own look (from the one who threw it)
+			local lookAt = model:GetAttribute("UltLookAt") or 0
+			if lookAt > (s.Look or 0) then
+				s.Look = lookAt
+				local face = 1
+				for m in pairs(views) do
+					local rp = m ~= model and rootPos(m)
+					if rp then
+						face = pos.X >= rp.X and 1 or -1
+					end
+				end
+				if Fx.UltLook(pos, model:GetAttribute("UltLook") or "", face) then
+					Fx.Shake(0.12, 0.12)
+				end
+			end
+			-- frozen in ice (RIME): ice spikes close round them for as long as it holds
+			local iced = model:GetAttribute("IcedUntil") or 0
+			if iced > (s.Iced or 0) then
+				s.Iced = iced
+				Fx.Pixel(Vector3.new(pos.X, DuelConfig.Arena.FloorY + 1.2, 0), "Spikes", UC.Ice, false, 2, math.max(4, 5 / math.max(iced - DuelConfig.Now(), 0.2)))
+			end
+			-- ODO's roots: the spot on the floor is marked before they come up
+			local spotAt = model:GetAttribute("UltSpotAt") or 0
+			if spotAt > (s.Spot or 0) then
+				s.Spot = spotAt
+				local x = model:GetAttribute("UltSpot") or pos.X
+				Fx.Pixel(Vector3.new(x, DuelConfig.Arena.FloorY + 0.3, 0), "Puff", UC.Green, false, 1, 12)
+				Fx.Dust(Vector3.new(x, DuelConfig.Arena.FloorY + 0.15, 0))
 			end
 			-- dust on landing
 			local v = model:FindFirstChild("HumanoidRootPart").AssemblyLinearVelocity
@@ -16948,11 +17422,17 @@ function Fx.Step(now, dt, views)
 				bb.AlwaysOnTop = true
 				bb.Adornee = shot
 				local col = shot:GetAttribute("Color") or C.Gold
-				-- a spinning pixel-art orb, two arena pixels per orb pixel so it reads at a glance
-				local N = PixelFx.Shapes.Orb.N
-				bb.Size = UDim2.new(N * P * 2, 0, N * P * 2, 0)
+				-- a spinning pixel-art orb, two arena pixels per orb pixel so it reads at a glance; an
+				-- ultimate's projectile in its own shape (a seal, a knife, a bolt, a wave along the floor)
+				local look = Fx.UltShots[shot:GetAttribute("Look") or ""]
+				local shape, scale, fps = "Orb", 2, 14
+				if look then
+					shape, col, scale, fps = look[1], look[2], look[3], look[4]
+				end
+				local N = PixelFx.Shapes[shape].N
+				bb.Size = UDim2.new(N * P * scale, 0, N * P * scale, 0)
 				bb.Parent = shot
-				local orbFx = PixelFx.Play(bb, "Orb", col, { Loop = true, Fps = 14, Mirror = (shot.AssemblyLinearVelocity.X < 0) })
+				local orbFx = PixelFx.Play(bb, shape, col, { Loop = true, Fps = fps, Mirror = (shot.AssemblyLinearVelocity.X < 0) })
 				shotGuis[shot] = { Gui = bb, Color = col, Fx = orbFx }
 			end
 			local g = shotGuis[shot] -- shots of other matches on the server are not ours to draw
@@ -16977,6 +17457,7 @@ function Fx.Step(now, dt, views)
 		end
 	end
 	stepCut(now)
+	stepWings(now)
 	PixelFx.Step(now)
 	-- camera shake
 	local left = shake.Until - now
@@ -17929,8 +18410,9 @@ local function fight(char, root, hum, now, grounded)
 	-- the next attack press, whichever kind (buffered a little so presses during a swing chain cleanly)
 	local function tryAttacks()
 		if Input.Take("Ultimate", 0.15) then
-			if (char:GetAttribute("Meter") or 0) >= CB.MeterMax and canStart(char, "Ult", now) then
-				startMove(char, "Ult", mv ~= 0 and mv or face, "Ultimate", mv ~= 0 and mv or face)
+			local ult = Moves.Ult(char:GetAttribute("FighterId") or 1)
+			if (char:GetAttribute("Meter") or 0) >= CB.MeterMax and canStart(char, ult, now) then
+				startMove(char, ult, mv ~= 0 and mv or face, "Ultimate", mv ~= 0 and mv or face)
 				return true
 			end
 		end
@@ -20393,7 +20875,7 @@ end
 
 function Sim:act(f, act, move)
 	f.Act, f.At, f.Move, f.Hits = act, self.T, move, 0
-	self:use(move or act)
+	self:use(move and Moves.IsUlt(move) and "Ult" or move or act)
 end
 
 function Sim:attack(f, move)
@@ -20433,7 +20915,7 @@ function Sim:land(att, def, m, dmg, final)
 		return -- the anti-infinite rule: too many air hits and they drop out of it
 	end
 	local dir = att.X <= def.X and 1 or -1
-	if def.Act == "block" and not m.Ultimate and dir == -def.Face then
+	if def.Act == "block" and dir == -def.Face then
 		def.Hp = math.max(1, def.Hp - dmg * 0.12)
 		def.Vx = dir * 6
 		def.FlashAt, def.Guarded = self.T, true
@@ -20514,23 +20996,31 @@ function Sim:runMove(f, o)
 				f.Hits = 1
 				table.insert(self.Shots, { X = f.X + f.Face * 1.2, Y = f.Y + 3.4, Vx = f.Face * m.Shot.Speed, From = f.X, Owner = f.Side, Move = f.Move })
 			end
-		elseif m.Ultimate then
-			local due = math.min(math.floor((age - m.Startup) / (m.Active / m.Hits)) + 1, m.Hits)
-			if f.Hits < due then
-				f.Hits += 1
-				if self:inReach(f, o, m) then
-					self:land(f, o, m, m.Damage)
-				end
-			end
-			if age >= m.Startup + m.Active - 0.03 and not f.Final then
-				f.Final = true
-				if self:inReach(f, o, m) then
-					self:land(f, o, m, m.FinalDamage, true)
-				end
-			end
+		elseif m.Steps then
+			-- (handled below: an ultimate's steps run on their own clock)
 		elseif f.Hits == 0 and self:inReach(f, o, m) then
 			f.Hits = 1
 			self:land(f, o, m, m.Damage)
+		end
+	end
+	-- the ULTIMATE's steps (DuelConfig.Ultimates), the same shapes as in a real fight
+	if m.Steps then
+		while f.Hits < #m.Steps and age >= m.Steps[f.Hits + 1].At do
+			f.Hits += 1
+			local step = m.Steps[f.Hits]
+			if step.Hit then
+				if self:inReach(f, o, step.Hit) then
+					self:land(f, o, step.Hit, step.Hit.Damage, step.Hit.Final)
+				end
+			elseif step.Shot then
+				local y = step.Shot.Ground and f.Y + 0.6 or f.Y + 3.4
+				table.insert(self.Shots, { X = f.X + f.Face * 1.2, Y = y, Vx = f.Face * step.Shot.Speed, From = f.X, Owner = f.Side, Move = f.Move, Info = step.Shot })
+			elseif step.Roots then
+				local dx = (o.X - f.X) * f.Face
+				if dx >= -0.5 and dx <= step.Roots.Range and grounded(o) then
+					self:land(f, o, step.Roots, step.Roots.Damage, true)
+				end
+			end
 		end
 	end
 	if age > m.Startup + m.Active + m.Recovery then
@@ -20551,7 +21041,7 @@ function Sim:think(f, o)
 		local age = self.T - o.At
 		if m and age < m.Startup and (dist < (m.Reach or 3) + 2.5 or m.Shot or (m.Lunge and m.Lunge > 5) or m.Ultimate) then
 			f.Read = o.At
-			if not m.Ultimate and chance(self, 0.15 + 0.6 * s) then
+			if chance(self, 0.15 + 0.6 * s) then
 				f.Face = toward
 				self:act(f, "block")
 				f.BlockUntil = self.T + m.Startup + m.Active + 0.12
@@ -20606,7 +21096,7 @@ function Sim:think(f, o)
 		return
 	end
 	if f.Meter >= CB.MeterMax and dist < 8 and chance(self, 0.75) then
-		self:attack(f, "Ult")
+		self:attack(f, Moves.Ult(f.N))
 		return
 	end
 	local s1, s2 = Moves.Special(f.N, 1), Moves.Special(f.N, 2)
@@ -20718,9 +21208,12 @@ function Sim:Update(dt)
 		local s = self.Shots[i]
 		s.X += s.Vx * dt
 		local tgt = self.F[3 - s.Owner]
-		local m = Moves.Get(s.Move)
+		local m = s.Info or Moves.Get(s.Move) -- (an ultimate's shot carries its own blow)
 		if not self.Winner and math.abs(tgt.X - s.X) < m.Shot.Radius + 0.6 and math.abs(tgt.Y + 3.4 - s.Y) < 3 then
-			self:land(self.F[s.Owner], tgt, m, m.Damage)
+			self:land(self.F[s.Owner], tgt, m, m.Damage, m.Final)
+			if m.Then and tgt.Act == "hurt" then
+				self:land(self.F[s.Owner], tgt, m.Then, m.Then.Damage, m.Then.Final)
+			end
 			table.remove(self.Shots, i)
 		elseif math.abs(s.X - s.From) > m.Shot.Range or math.abs(s.X) > WIDE / 2 + 1 then
 			table.remove(self.Shots, i)
@@ -21537,6 +22030,8 @@ return PartyScreen
 	Shapes (PixelFx.Shapes): Slash (a crescent sword arc sweeping down), SlashUp (rising arc), SlashDown
 	(diving arc), Sweep (a flat arc low to the floor), Burst (an 8-point impact star), Ring (a shockwave),
 	Orb (a looping energy ball for projectiles), Streak (dash speed lines), Puff (a dust cloud).
+	For the ultimates: Claw (three rakes), XSlash, Seal (a square stamp), Bolt (zigzag lightning), Spikes (rising
+	from the floor: ice or roots), Crack (a floor crack with chips), Hand (an open hand).
 
 	PixelFx.Play(host, shape, color, opts) -> fx   host = a GuiObject or BillboardGui the effect fills
 	    opts: Mirror (face left), Fps (default 20), Loop, DestroyHost (remove the host when it ends)
@@ -21710,6 +22205,143 @@ local function puff(u, v, f)
 	return best
 end
 
+
+-- three parallel claw rakes, drawn on diagonally (top-left to bottom-right) and torn apart
+local function claw(u, v, f, x, y)
+	local grow = math.min(f, 3) / 3
+	for k = -1, 1 do
+		local d = (u - v) / 1.414 - k * 4 -- distance across the rake
+		local along = (u + v) / 1.414 -- along it, -10 .. 10
+		local half = 10 * (1 - math.abs(k) * 0.15)
+		local w = 1.3 * (1 - (along / half) ^ 2) + 0.3
+		if math.abs(d) <= w and along >= -half and along <= -half + 2 * half * grow then
+			if f >= 4 and along < -half + (f - 3) * 7 then
+				return 0
+			end
+			if f == 5 and (x + y) % 2 == 0 then
+				return 0
+			end
+			return math.abs(d) < 0.6 and 4 or math.abs(d) < w - 0.5 and 3 or 2
+		end
+	end
+	return 0
+end
+
+-- an X: two crossing cuts, the second a frame behind the first
+local function xslash(u, v, f, x, y)
+	local best = 0
+	for k, sgn in ipairs({ 1, -1 }) do
+		local ff = f - (k - 1)
+		if ff >= 1 then
+			local d = (u - sgn * v) / 1.414
+			local along = (u + sgn * v) / 1.414 * sgn
+			local half = 12
+			local grow = math.min(ff, 2) / 2
+			local w = 1.6 * (1 - (along / half) ^ 2) + 0.2
+			if math.abs(d) <= w and along >= -half and along <= -half + 2 * half * grow and not (ff >= 4 and (x + y) % 2 == 0) then
+				best = math.max(best, ff >= 4 and 2 or math.abs(d) < 0.7 and 4 or 3)
+			end
+		end
+	end
+	return best
+end
+
+-- a square seal: a ring of square edges with a mark in the middle, that stamps in and fades
+local function seal(u, v, f, x, y)
+	local R = ({ 4, 7, 8, 8, 8.5 })[f]
+	local m = math.max(math.abs(u), math.abs(v))
+	local d = R - m
+	if f >= 4 and (x + y) % 2 == 0 then
+		return 0
+	end
+	if d >= 0 and d < 1.6 then
+		return d < 0.8 and 4 or 3
+	end
+	if f >= 2 and f <= 4 and math.abs(u) < 1 and math.abs(v) < R * 0.55 or (f >= 2 and f <= 4 and math.abs(v) < 1 and math.abs(u) < R * 0.55) then
+		return 2
+	end
+	return 0
+end
+
+-- a zigzag lightning bolt across, flickering
+local function bolt(u, v, f, x)
+	if f == 5 and x % 2 == 0 then
+		return 0
+	end
+	local seg = math.floor((u + 12) / 4)
+	local t = ((u + 12) % 4) / 4
+	local y0 = (seg % 2 == 0) and (-3 + 6 * t) or (3 - 6 * t)
+	y0 += (f % 2 == 0) and 1 or 0
+	local d = math.abs(v - y0)
+	if u < -12 or u > 12 then
+		return 0
+	end
+	return d < 0.7 and 4 or d < 1.5 and 3 or d < 2.2 and (f <= 3 and 2 or 0) or 0
+end
+
+-- spikes rising out of the floor (ice, roots): v grows downward, the floor is the bottom row
+local function spikes(u, v, f, x, y)
+	local h = ({ 4, 10, 13, 12, 8 })[f]
+	local floor = 11
+	for _, c in ipairs({ { -7, 0.7 }, { -2, 1 }, { 3, 0.85 }, { 8, 0.6 } }) do
+		local top = floor - h * c[2]
+		if v >= top and v <= floor then
+			local w = 2.2 * (v - top) / math.max(h * c[2], 1) + 0.3
+			local d = math.abs(u - c[1])
+			if d <= w then
+				if f == 5 and (x + y) % 2 == 0 then
+					return 0
+				end
+				return d < w * 0.35 and 4 or d < w * 0.75 and 3 or 2
+			end
+		end
+	end
+	return 0
+end
+
+-- a crack running along the floor with chips flying up
+local function crack(u, v, f, x, y)
+	local len = ({ 4, 9, 13, 13, 13 })[f]
+	if math.abs(u) <= len then
+		local y0 = 8 + ((math.floor(u / 2) % 2 == 0) and 0 or 1)
+		if math.abs(v - y0) < 0.8 then
+			return f >= 4 and 2 or 3
+		end
+	end
+	if f >= 2 and f <= 4 then
+		for _, c in ipairs({ { -6, 3 }, { -1, 5 }, { 5, 4 }, { 9, 2 } }) do
+			local cx, cy = c[1] * (1 + f * 0.1), 8 - c[2] * (f - 1) * 0.7
+			if math.abs(u - cx) < 1 and math.abs(v - cy) < 1 then
+				return 2
+			end
+		end
+	end
+	return 0
+end
+
+-- an open hand (the ink hand): a palm and four fingers, swelling in and splashing
+local function hand(u, v, f, x, y)
+	local s = ({ 0.5, 0.85, 1, 1, 1.05 })[f]
+	u, v = u / s, v / s
+	if f == 5 and (x + y) % 2 == 0 then
+		return 0
+	end
+	local palm = math.abs(u) <= 5 and v >= -1 and v <= 7
+	local thumb = u >= 4 and u <= 8 and v >= 1 and v <= 4
+	local finger = false
+	for i = 0, 3 do
+		local cx = -4.5 + i * 3
+		if math.abs(u - cx) <= 1.1 and v >= -9 + math.abs(i - 1.5) and v < -1 then
+			finger = true
+		end
+	end
+	if not (palm or thumb or finger) then
+		return 0
+	end
+	local edge = math.abs(u) > 4 or v > 6
+	return edge and 1 or (u + v) % 6 < 1 and 3 or 2
+end
+
 -- N: grid size (art pixels); Zoom: how much bigger than the rule's own units; Frames; Rule(u, v, f, x, y) -> shade 0..4 (u, v from the middle, v down);
 -- Rot: degrees the rule is turned; SY: squash (a flat arc)
 PixelFx.Shapes = {
@@ -21723,6 +22355,14 @@ PixelFx.Shapes = {
 	Orb = { N = 11, Frames = 4, Rule = orb },
 	Streak = { N = 34, Zoom = 1.4, Frames = 5, Rule = streak },
 	Puff = { N = 18, Zoom = 1.3, Frames = 4, Rule = puff },
+	-- the ultimates' own marks
+	Claw = { N = 30, Zoom = 1.3, Frames = 5, Rule = claw },
+	XSlash = { N = 32, Zoom = 1.3, Frames = 5, Rule = xslash },
+	Seal = { N = 20, Zoom = 1.1, Frames = 5, Rule = seal },
+	Bolt = { N = 28, Zoom = 1.1, Frames = 5, Rule = bolt },
+	Spikes = { N = 26, Zoom = 1.1, Frames = 5, Rule = spikes },
+	Crack = { N = 30, Zoom = 1.1, Frames = 5, Rule = crack },
+	Hand = { N = 24, Zoom = 1.1, Frames = 5, Rule = hand },
 }
 
 local cache = {}
@@ -28158,6 +28798,36 @@ check(mattr("DuelPhase") == "fight" and (mattr("DuelRoundEnd") or 0) > DuelConfi
 local function settleCombat()
 	E.__STEP(0.9)
 end
+-- one ultimate, start to finish: the damage it did, how many separate hits landed, the frame-by-frame
+-- health of anyone who must not be touched, and whether the attacker is free again at the end
+local function runUlt(att, vic, sendIt, keep)
+	local m = MV[env.require(RS.Duels.Moves).Ult(att:GetAttribute("FighterId"))]
+	att:SetAttribute("Meter", CB.MeterMax)
+	local hp0, last, hits = vic:GetAttribute("Health"), vic:GetAttribute("Health"), 0
+	local keep0 = keep and keep:GetAttribute("Health")
+	sendIt()
+	local fired = att:GetAttribute("Move") == m.Key
+	local t = 0
+	while t < m.Startup + m.Active + m.Recovery + 0.5 do
+		E.__STEP(1 / 30)
+		t += 1 / 30
+		local h = vic:GetAttribute("Health")
+		if h < last then
+			hits += 1
+		end
+		last = h
+	end
+	local free = att:GetAttribute("Action") ~= "attack"
+	return { Move = m, Fired = fired, Damage = hp0 - last, Hits = hits, Free = free, Kept = keep == nil or keep:GetAttribute("Health") == keep0 }
+end
+local function ultHits(m)
+	local n = 0
+	for _, step in ipairs(m.Steps) do
+		local info = step.Hit or step.Shot or step.Roots
+		n += 1 + (info.Then and 1 or 0)
+	end
+	return n
+end
 placeAt(r1, 0)
 placeAt(r4, 2)
 check(c1:GetAttribute("Health") == CB.MaxHealth and c4:GetAttribute("Health") == CB.MaxHealth, "both start at full health")
@@ -28237,40 +28907,87 @@ local shots = E.workspace:FindFirstChild("DuelShots")
 check(shots and (#shots:GetChildren() == 1 or c4:GetAttribute("Health") < hpS), "the projectile is out")
 E.__STEP(0.4)
 check(c4:GetAttribute("Health") < hpS and #shots:GetChildren() == 0, "it flies, hits from range and is gone")
--- ultimate: needs a full meter, locks on, unblockable flurry, empties the meter
+-- ultimate: needs a full meter, plays the fighter's own ultimate, can be guarded (chip only), empties the meter
 settleCombat()
 placeAt(r1, 0)
 placeAt(r4, 3)
 c1:SetAttribute("Meter", CB.MeterMax)
 local hpU = c4:GetAttribute("Health")
+local ULT = env.require(RS.Duels.Moves).Ult(c1:GetAttribute("FighterId"))
 send(p4, "Block", true)
 send(p1, "Ultimate", 1)
-check(c1:GetAttribute("Move") == "Ult" and c1:GetAttribute("Meter") == 0, "ULTIMATE: fires on a full meter and spends it")
-check((c4:GetAttribute("FrozenUntil") or 0) > E.workspace:GetServerTimeNow(), "SUPER FLASH: the other fighter is held while the cut-in plays")
+check(c1:GetAttribute("Move") == ULT and c1:GetAttribute("Meter") == 0, "ULTIMATE: fires the fighter's own ultimate (" .. ULT .. ") on a full meter and spends it")
+check((c4:GetAttribute("FrozenUntil") or 0) > E.workspace:GetServerTimeNow(), "SUPER FLASH: the other fighter is held for a moment")
 send(p4, "Dodge", 1)
 check(c4:GetAttribute("Action") ~= "dodge", "held: no dodging out of the flash")
-E.__STEP(MV.Ult.Startup + MV.Ult.Active + 0.1)
-check(hpU - c4:GetAttribute("Health") >= MV.Ult.FinalDamage, "the ultimate goes through a guard (" .. tostring(hpU - c4:GetAttribute("Health")) .. " damage)")
-check(c1:GetAttribute("UltHitAt") ~= nil, "the cinematic's impact moment is announced")
-do -- the last part of the wind-up is free: a dodge on reaction slips it
-	E.__STEP(CB.KoTime) -- (up from the launch)
+E.__STEP(MV[ULT].Startup + MV[ULT].Active + 0.6)
+local lostU = hpU - c4:GetAttribute("Health")
+check(lostU > 0 and lostU < MV[ULT].Damage * 0.5, "a guard takes the ultimate as chip damage only (" .. tostring(lostU) .. " of " .. MV[ULT].Damage .. ")")
+do -- the wind-up after the flash is free: a dodge timed to the blow slips it
+	E.__STEP(CB.KoTime)
 	send(p4, "Block", false)
 	c4:SetAttribute("Health", CB.MaxHealth)
 	placeAt(r1, 0)
 	placeAt(r4, 3)
 	c1:SetAttribute("Meter", CB.MeterMax)
 	send(p1, "Ultimate", 1)
+	local t0U = c1:GetAttribute("ActionAt") or DuelConfig.Now() -- (when the ultimate started on the server)
 	for _ = 1, 60 do -- frame by frame until the flash lets go
 		if (c4:GetAttribute("FrozenUntil") or 0) <= E.workspace:GetServerTimeNow() then
 			break
 		end
 		E.__STEP(1 / 60)
 	end
+	check(DuelConfig.Now() - t0U < MV[ULT].Steps[1].At - 0.12, "the flash lets go well before the first blow")
+	for _ = 1, 200 do -- then wait for the blow, and dodge just before it lands
+		if DuelConfig.Now() - t0U >= MV[ULT].Steps[1].At - 0.12 then
+			break
+		end
+		E.__STEP(1 / 60)
+	end
 	send(p4, "Dodge", 1)
-	check(c4:GetAttribute("Action") == "dodge", "after the flash a dodge comes out")
-	E.__STEP(MV.Ult.Startup + MV.Ult.Active)
-	check(c4:GetAttribute("Health") == CB.MaxHealth, "a dodge on reaction slips the ultimate")
-	send(p4, "Block", true)
+	check(c4:GetAttribute("Action") == "dodge", "after the flash a dodge comes out (" .. tostring(c4:GetAttribute("Action")) .. ", " .. ULT .. string.format(" at %.2f s", MV[ULT].Steps[1].At - 0.12) .. ")")
+	E.__STEP(MV[ULT].Startup + MV[ULT].Active)
+	check(c4:GetAttribute("Health") == CB.MaxHealth, "a dodge timed to the blow slips the ultimate")
+	E.__STEP(CB.KoTime)
+	c4:SetAttribute("Health", CB.MaxHealth)
+	placeAt(r1, 0)
+	placeAt(r4, 3)
+	c1:SetAttribute("Meter", CB.MeterMax)
+	send(p1, "Ultimate", 1)
+	E.__STEP(MV[ULT].Startup + MV[ULT].Active + 0.6)
+	check(CB.MaxHealth - c4:GetAttribute("Health") >= MV[ULT].Damage * 0.5 and c1:GetAttribute("UltHitAt") ~= nil, "unguarded, the ultimate lands in full and its impact is announced (" .. tostring(CB.MaxHealth - c4:GetAttribute("Health")) .. ")")
+end
+-- EVERY FIGHTER'S ULTIMATE, 1V1: it fires, every hit of it lands (the right count), the damage adds up,
+-- and the fighter is free again once it is over (no endless stun: the victim gets up)
+do
+	local fid0 = c1:GetAttribute("FighterId")
+	local bad = {}
+	for id, r in ipairs(DuelConfig.Roster) do
+		E.__STEP(CB.KoTime)
+		local inst1 = env.require(sfolder.MatchManager).Of(p1)
+		if inst1 and inst1.Match.st.RoundEnd then -- (a long test: the round clock is held back)
+			inst1.Match.st.RoundEnd = DuelConfig.Now() + 60
+		end
+		c1:SetAttribute("FighterId", id)
+		c4:SetAttribute("Health", CB.MaxHealth)
+		c1:SetAttribute("Health", CB.MaxHealth)
+		placeAt(r1, 0)
+		placeAt(r4, 3)
+		E.__STEP(0.05)
+		local res = runUlt(c1, c4, function()
+			send(p1, "Ultimate", 1)
+		end)
+		local want = ultHits(res.Move)
+		if not (res.Fired and res.Hits == want and res.Damage >= res.Move.Damage * 0.5 and res.Free) then
+			table.insert(bad, string.format("%s fired=%s hits=%d/%d dmg=%d/%d free=%s", r.Name, tostring(res.Fired), res.Hits, want, res.Damage, res.Move.Damage, tostring(res.Free)))
+		end
+	end
+	check(#bad == 0, "1V1: all " .. #DuelConfig.Roster .. " ultimates land every hit and end cleanly " .. table.concat(bad, "; "))
+	E.__STEP(CB.KoTime)
+	check(c4:GetAttribute("Action") ~= "hurt" and c4:GetAttribute("Action") ~= "down", "the victim of the last one is back up: no stun outlasts the ultimate")
+	c1:SetAttribute("FighterId", fid0)
+	c4:SetAttribute("Health", CB.MaxHealth)
 end
 settleCombat()
 send(p4, "Block", false)
@@ -28441,14 +29158,14 @@ Input.Press("Ultimate")
 E.__STEP(1 / 60)
 Input.Release("Ultimate")
 E.__STEP(0.1)
-check(c1:GetAttribute("Move") == "Ult" and hud.Fx.Band.Visible and hud.Fx.Band.Words.UltName.Text == DuelConfig.Roster[c1:GetAttribute("FighterId")].Kit.Ult, "the ultimate cut-in plays with its name")
+check(env.require(RS.Duels.Moves).IsUlt(c1:GetAttribute("Move") or "") and hud.Fx.Band.Visible and hud.Fx.Band.Words.UltName.Text == DuelConfig.Roster[c1:GetAttribute("FighterId")].Kit.Ult, "the ultimate cut-in plays with its name")
 do -- the face, huge, on the attacker's side (P1 stands left of the other fighter here) from the portrait art
 	local band = hud.Fx.Band
 	local onLeft = band.Panel.Position.X.Scale < 0 and band.Panel.Position.X.Scale + band.Panel.Size.X.Scale <= 0.6
 	check(onLeft and band.Panel.Face.Visible and band.Panel.Face.Image:find(tostring(DuelConfig.Art.Portraits.Id), 1, true) ~= nil and band.Panel.Face.Size.Y.Scale >= 1, "the cut-in: the fighter's face fills their own side (left) of the screen")
 	check(band.Eyes.Visible and band.Eyes.EyesImg.ImageRectSize.Y < band.Panel.Face.ImageRectSize.Y and band.Words.Position.X.Scale > 0.5, "an eye close-up strip, and the ultimate's name on the other side")
 end
-E.__STEP(MV.Ult.Startup + MV.Ult.Active + 1.6)
+E.__STEP(4)
 check(not hud.Fx.Band.Visible and hud.Fx.BarTop.Size.Y.Scale == 0, "and returns to the fight")
 -- PIXEL-ART EFFECTS: every shape has every frame drawn inside its grid in the four shades; every swing
 -- smear is a real shape for a real move; the ultimate's pieces are stepped onto the pixel grid
@@ -28511,18 +29228,33 @@ do
 		nk += 1
 	end
 	check(okMotifs and nk == #DuelConfig.Roster, "every fighter's ultimate fills the cut-in with its own pixel emblem (" .. nk .. " kinds)")
-	do -- the same fighter's ultimate twice: its emblems are built once and reused
+	do -- the cut-in is a short name card now: no emblem rain over the fight (the blows draw their own looks)
 		local fighter = nil
 		for _, m in ipairs(env.require(cfolder.MatchLink).Fighters()) do
 			fighter = fighter or m
 		end
 		if fighter then
 			FxM.Ultimate(fighter)
-			local first = hud.Fx.Pattern:GetChildren()[1]
-			local count = #hud.Fx.Pattern:GetChildren()
-			FxM.Ultimate(fighter)
-			check(first.Parent ~= nil and #hud.Fx.Pattern:GetChildren() == count, "a second ultimate by the same fighter reuses its emblems (" .. count .. ")")
+			check(#hud.Fx.Pattern:GetChildren() == 0, "the ultimate's cut-in adds no emblems over the fight")
 		end
+		for name, u in pairs(DuelConfig.Ultimates) do
+			for _, step in ipairs(u.Steps) do
+				local info = step.Hit or step.Shot or step.Roots
+				check(FxM.UltLooks[info.Look] ~= nil and (not step.Shot or FxM.UltShots[info.Look] ~= nil) and (not info.Then or FxM.UltLooks[info.Then.Look] ~= nil), name .. ": every blow has its own pixel look (" .. tostring(info.Look) .. ")")
+			end
+			for _, cue in ipairs(u.Cues or {}) do
+				check(cue.Fx ~= nil, name .. ": cue " .. tostring(cue.Fx))
+			end
+		end
+		for shape in pairs(env.require(cfolder.PixelFx).Shapes) do
+			local PX = env.require(cfolder.PixelFx)
+			local any = false
+			for f = 1, PX.Frames(shape) do
+				any = any or #PX.Runs(shape, f) > 0
+			end
+			check(any, shape .. ": the pixel effect draws something")
+		end
+		check(FxM.Wings(fighter) == nil, "AUREL's wings wait for their upload (id 0): none are drawn meanwhile")
 	end
 	local mf = UltMotifs.Build(E.__inst("Frame"), "Bell", E.Color3.new(1, 0, 0), E.Color3.new(0, 0, 1))
 	check(#mf:GetChildren() == #UltMotifs.Runs("Bell") + 1, "an emblem is one frame per run of pixels (plus its square constraint)")
@@ -29075,8 +29807,14 @@ do
 	SpriteSet.Reset()
 	for n, f in pairs(SpriteSet.Sheet2.Fighters) do
 		local ids = REAL_V2[n] and REAL_V2[n].Sheets or {}
-		check(#ids == f.Sheets, DuelConfig.Roster[n].Name .. ": " .. f.Sheets .. " new-art sheet(s) packed, " .. #ids .. " id(s) in DuelConfig.Art.V2")
-		local waiting = table.find(ids, 0) ~= nil
+		local packed = f.Extra and f.Extra or f.Sheets
+		check(#ids == packed, DuelConfig.Roster[n].Name .. ": " .. packed .. " new-art sheet(s) packed, " .. #ids .. " id(s) in DuelConfig.Art.V2")
+		local waiting = table.find(ids, 0) ~= nil and table.find(ids, 0) <= f.Sheets
+		if f.Extra then
+			-- the ultimate-only sheet: until it is uploaded those frames show stand-in poses from sheet 1
+			local set = SpriteSet.For(n)
+			check(set.V == 2 and (ids[f.Extra] > 0) == (set.Extra == true), DuelConfig.Roster[n].Name .. ": the ultimate's own frames wait for their sheet (stand-in poses meanwhile)")
+		end
 		if waiting then
 			-- a re-packed sheet waiting for its upload: the fighter keeps the old art until the new id is in
 			check(SpriteSet.For(n).V ~= 2, DuelConfig.Roster[n].Name .. " waits for a sheet upload (id 0) and keeps the old art meanwhile")
@@ -29810,7 +30548,7 @@ do
 	MapsM.Get("OldWood").Music = realMusic
 	local me, dummy = p1.Character, MM.Cpu(MM.Of(p1))
 	dummy:SetAttribute("Action", "attack")
-	dummy:SetAttribute("Move", "Ult")
+	dummy:SetAttribute("Move", "Ult_VOLT")
 	DuelMusicC.Step("Game", 0.1)
 	check(DuelMusicC.Ducked, "the music dips while an ultimate plays")
 	dummy:SetAttribute("Action", "")
@@ -29848,7 +30586,7 @@ do
 	local j1 = FD.Of("J1")
 	check(j1 and j1.Startup == 5 and j1.Active == 4 and j1.Recovery == 10 and j1.Total == 19, "J1 frame data comes from the move numbers (5 / 4 / 10)")
 	check(j1.OnHit == 11 and j1.OnBlock == -3, "J1 advantage: +11 on hit, -3 on block (" .. tostring(j1.OnHit) .. " / " .. tostring(j1.OnBlock) .. ")")
-	check(FD.Of("Ult").Damage == 4 * 6 + 12 and FD.Of("Wave").Projectile, "multi-hit damage adds up; projectiles are marked")
+	check(FD.Of("Ult_GANTO").Damage == 3 * 6 + 16 and FD.Of("Ult_SEIRYU").Projectile and FD.Of("Wave").Projectile, "multi-hit damage adds up; projectiles are marked")
 	check(FD.Of("Nope") == nil and FD.Text("Nope") == "" and FD.Sign(3) == "+3" and FD.Sign(-2) == "-2", "unknown moves show nothing; signs read +3 / -2")
 	for name in pairs(DuelConfig.Moves) do
 		local d = FD.Of(name)
@@ -30022,7 +30760,11 @@ do
 		check(adv > -0.12, n .. " on block: at most a little unsafe" .. string.format(" (%.2f s)", adv))
 	end
 	-- the super flash plus what is left of the wind-up still beats the stun of a J2 it cancels from
-	check(CB.UltFreeze < MV.Ult.Startup and MV.Ult.Startup - CB.UltFreeze <= CB.Dodge.Invuln, "the flash leaves a dodge-sized window before the ultimate lands")
+	for name, _ in pairs(DuelConfig.Ultimates) do
+		local m = MV["Ult_" .. name]
+		local first = m.Steps[1].At
+		check(first - CB.UltFreeze >= CB.UltReact, name .. ": the first threat comes at least a reaction after the flash")
+	end
 	for _, p in ipairs(Players:GetPlayers()) do
 		Net.OnServerEvent:Fire(p, "Leave")
 	end
@@ -31378,6 +32120,35 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 	send(pa[1], "Attack", 1)
 	E.__STEP(0.9)
 	check(cpu:GetAttribute("Health") < hp and b2:GetAttribute("Health") == CB.MaxHealth, "a swing hits the enemy in reach (the nearer one), not the far one")
+	do -- EVERY ULTIMATE IN 2V2: it hits the enemy, never the teammate standing right next to that enemy
+		local fid0 = b1:GetAttribute("FighterId")
+		local bad = {}
+		for id, r in ipairs(DuelConfig.Roster) do
+			E.__STEP(CB.KoTime)
+			inst.Match.st.RoundEnd = DuelConfig.Now() + 60 -- (a long test: the round clock is held back)
+			b1:SetAttribute("FighterId", id)
+			for _, b in ipairs({ b1, b2, b3, cpu }) do
+				b:SetAttribute("Health", CB.MaxHealth)
+			end
+			placeAt(r1, ox)
+			placeAt(rc, ox + 3)
+			placeAt(r3, ox + 2.2) -- the teammate, in the way
+			placeAt(r2, ox + 30)
+			E.__STEP(0.05)
+			local res = runUlt(b1, cpu, function()
+				send(pa[1], "Ultimate", 1)
+			end, b3)
+			if not (res.Fired and res.Hits == ultHits(res.Move) and res.Kept and res.Free) then
+				table.insert(bad, string.format("%s fired=%s hits=%d/%d teammate=%s free=%s", r.Name, tostring(res.Fired), res.Hits, ultHits(res.Move), tostring(res.Kept), tostring(res.Free)))
+			end
+		end
+		check(#bad == 0, "2V2: all ultimates hit the enemy, every hit, and never the teammate " .. table.concat(bad, "; "))
+		b1:SetAttribute("FighterId", fid0)
+		E.__STEP(CB.KoTime)
+		for _, b in ipairs({ b1, b2, b3, cpu }) do
+			b:SetAttribute("Health", CB.MaxHealth)
+		end
+	end
 	-- one of a team down: the round goes on; the whole team down: the round is won
 	cpu:SetAttribute("Health", 0)
 	MM.Combat.Ko(cpu, b1)

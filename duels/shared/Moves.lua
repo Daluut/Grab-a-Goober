@@ -11,6 +11,7 @@
 	Moves.Heavy(airborne) -> "Launch" (ground launcher) | "Spike" (air slam)
 	Moves.CanCancel(prevMove, sincePrev, newMove) -> bool   (a light attack's follow-through can be cut short)
 	Moves.Frame(anims, name, age) -> sheet frame number
+	Moves.Ult(fighterId) -> that fighter's ultimate move name ("Ult_VOLT")   Moves.IsUlt(name) -> bool
 	Moves.Drive(name, age) -> forward speed (studs/s) the attacker moves at, and an upward kick (once, at Startup)
 ]]
 local DuelConfig = require(script.Parent:WaitForChild("DuelConfig"))
@@ -21,6 +22,18 @@ local CB = DuelConfig.Combat
 
 function Moves.Get(name)
 	return M[name]
+end
+
+-- the fighter's own ultimate (DuelConfig.Ultimates): its move name
+function Moves.Ult(fighterId)
+	local r = DuelConfig.Roster[fighterId] or DuelConfig.Roster[1]
+	return "Ult_" .. r.Name
+end
+
+-- is this move name an ultimate?
+function Moves.IsUlt(name)
+	local m = type(name) == "string" and M[name]
+	return m ~= nil and m.Ultimate == true
 end
 
 function Moves.Special(fighterId, slot)
@@ -104,6 +117,14 @@ function Moves.Drive(name, age)
 		return 0, 0
 	end
 	local speed = 0
+	if m.Drive then -- (ultimates) forward over each { from, to, studs } span
+		for _, d in ipairs(m.Drive) do
+			if age >= d[1] and age < d[2] then
+				speed = d[3] / (d[2] - d[1])
+			end
+		end
+		return speed, m.Jump or 0
+	end
 	if m.Lunge and age < m.Startup + m.Active then
 		local dur = m.Sweep and m.Active or (m.Startup + m.Active)
 		local from = m.Sweep and m.Startup or 0

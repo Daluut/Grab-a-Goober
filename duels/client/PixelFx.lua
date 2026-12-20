@@ -9,6 +9,8 @@
 	Shapes (PixelFx.Shapes): Slash (a crescent sword arc sweeping down), SlashUp (rising arc), SlashDown
 	(diving arc), Sweep (a flat arc low to the floor), Burst (an 8-point impact star), Ring (a shockwave),
 	Orb (a looping energy ball for projectiles), Streak (dash speed lines), Puff (a dust cloud).
+	For the ultimates: Claw (three rakes), XSlash, Seal (a square stamp), Bolt (zigzag lightning), Spikes (rising
+	from the floor: ice or roots), Crack (a floor crack with chips), Hand (an open hand).
 
 	PixelFx.Play(host, shape, color, opts) -> fx   host = a GuiObject or BillboardGui the effect fills
 	    opts: Mirror (face left), Fps (default 20), Loop, DestroyHost (remove the host when it ends)
@@ -182,6 +184,143 @@ local function puff(u, v, f)
 	return best
 end
 
+
+-- three parallel claw rakes, drawn on diagonally (top-left to bottom-right) and torn apart
+local function claw(u, v, f, x, y)
+	local grow = math.min(f, 3) / 3
+	for k = -1, 1 do
+		local d = (u - v) / 1.414 - k * 4 -- distance across the rake
+		local along = (u + v) / 1.414 -- along it, -10 .. 10
+		local half = 10 * (1 - math.abs(k) * 0.15)
+		local w = 1.3 * (1 - (along / half) ^ 2) + 0.3
+		if math.abs(d) <= w and along >= -half and along <= -half + 2 * half * grow then
+			if f >= 4 and along < -half + (f - 3) * 7 then
+				return 0
+			end
+			if f == 5 and (x + y) % 2 == 0 then
+				return 0
+			end
+			return math.abs(d) < 0.6 and 4 or math.abs(d) < w - 0.5 and 3 or 2
+		end
+	end
+	return 0
+end
+
+-- an X: two crossing cuts, the second a frame behind the first
+local function xslash(u, v, f, x, y)
+	local best = 0
+	for k, sgn in ipairs({ 1, -1 }) do
+		local ff = f - (k - 1)
+		if ff >= 1 then
+			local d = (u - sgn * v) / 1.414
+			local along = (u + sgn * v) / 1.414 * sgn
+			local half = 12
+			local grow = math.min(ff, 2) / 2
+			local w = 1.6 * (1 - (along / half) ^ 2) + 0.2
+			if math.abs(d) <= w and along >= -half and along <= -half + 2 * half * grow and not (ff >= 4 and (x + y) % 2 == 0) then
+				best = math.max(best, ff >= 4 and 2 or math.abs(d) < 0.7 and 4 or 3)
+			end
+		end
+	end
+	return best
+end
+
+-- a square seal: a ring of square edges with a mark in the middle, that stamps in and fades
+local function seal(u, v, f, x, y)
+	local R = ({ 4, 7, 8, 8, 8.5 })[f]
+	local m = math.max(math.abs(u), math.abs(v))
+	local d = R - m
+	if f >= 4 and (x + y) % 2 == 0 then
+		return 0
+	end
+	if d >= 0 and d < 1.6 then
+		return d < 0.8 and 4 or 3
+	end
+	if f >= 2 and f <= 4 and math.abs(u) < 1 and math.abs(v) < R * 0.55 or (f >= 2 and f <= 4 and math.abs(v) < 1 and math.abs(u) < R * 0.55) then
+		return 2
+	end
+	return 0
+end
+
+-- a zigzag lightning bolt across, flickering
+local function bolt(u, v, f, x)
+	if f == 5 and x % 2 == 0 then
+		return 0
+	end
+	local seg = math.floor((u + 12) / 4)
+	local t = ((u + 12) % 4) / 4
+	local y0 = (seg % 2 == 0) and (-3 + 6 * t) or (3 - 6 * t)
+	y0 += (f % 2 == 0) and 1 or 0
+	local d = math.abs(v - y0)
+	if u < -12 or u > 12 then
+		return 0
+	end
+	return d < 0.7 and 4 or d < 1.5 and 3 or d < 2.2 and (f <= 3 and 2 or 0) or 0
+end
+
+-- spikes rising out of the floor (ice, roots): v grows downward, the floor is the bottom row
+local function spikes(u, v, f, x, y)
+	local h = ({ 4, 10, 13, 12, 8 })[f]
+	local floor = 11
+	for _, c in ipairs({ { -7, 0.7 }, { -2, 1 }, { 3, 0.85 }, { 8, 0.6 } }) do
+		local top = floor - h * c[2]
+		if v >= top and v <= floor then
+			local w = 2.2 * (v - top) / math.max(h * c[2], 1) + 0.3
+			local d = math.abs(u - c[1])
+			if d <= w then
+				if f == 5 and (x + y) % 2 == 0 then
+					return 0
+				end
+				return d < w * 0.35 and 4 or d < w * 0.75 and 3 or 2
+			end
+		end
+	end
+	return 0
+end
+
+-- a crack running along the floor with chips flying up
+local function crack(u, v, f, x, y)
+	local len = ({ 4, 9, 13, 13, 13 })[f]
+	if math.abs(u) <= len then
+		local y0 = 8 + ((math.floor(u / 2) % 2 == 0) and 0 or 1)
+		if math.abs(v - y0) < 0.8 then
+			return f >= 4 and 2 or 3
+		end
+	end
+	if f >= 2 and f <= 4 then
+		for _, c in ipairs({ { -6, 3 }, { -1, 5 }, { 5, 4 }, { 9, 2 } }) do
+			local cx, cy = c[1] * (1 + f * 0.1), 8 - c[2] * (f - 1) * 0.7
+			if math.abs(u - cx) < 1 and math.abs(v - cy) < 1 then
+				return 2
+			end
+		end
+	end
+	return 0
+end
+
+-- an open hand (the ink hand): a palm and four fingers, swelling in and splashing
+local function hand(u, v, f, x, y)
+	local s = ({ 0.5, 0.85, 1, 1, 1.05 })[f]
+	u, v = u / s, v / s
+	if f == 5 and (x + y) % 2 == 0 then
+		return 0
+	end
+	local palm = math.abs(u) <= 5 and v >= -1 and v <= 7
+	local thumb = u >= 4 and u <= 8 and v >= 1 and v <= 4
+	local finger = false
+	for i = 0, 3 do
+		local cx = -4.5 + i * 3
+		if math.abs(u - cx) <= 1.1 and v >= -9 + math.abs(i - 1.5) and v < -1 then
+			finger = true
+		end
+	end
+	if not (palm or thumb or finger) then
+		return 0
+	end
+	local edge = math.abs(u) > 4 or v > 6
+	return edge and 1 or (u + v) % 6 < 1 and 3 or 2
+end
+
 -- N: grid size (art pixels); Zoom: how much bigger than the rule's own units; Frames; Rule(u, v, f, x, y) -> shade 0..4 (u, v from the middle, v down);
 -- Rot: degrees the rule is turned; SY: squash (a flat arc)
 PixelFx.Shapes = {
@@ -195,6 +334,14 @@ PixelFx.Shapes = {
 	Orb = { N = 11, Frames = 4, Rule = orb },
 	Streak = { N = 34, Zoom = 1.4, Frames = 5, Rule = streak },
 	Puff = { N = 18, Zoom = 1.3, Frames = 4, Rule = puff },
+	-- the ultimates' own marks
+	Claw = { N = 30, Zoom = 1.3, Frames = 5, Rule = claw },
+	XSlash = { N = 32, Zoom = 1.3, Frames = 5, Rule = xslash },
+	Seal = { N = 20, Zoom = 1.1, Frames = 5, Rule = seal },
+	Bolt = { N = 28, Zoom = 1.1, Frames = 5, Rule = bolt },
+	Spikes = { N = 26, Zoom = 1.1, Frames = 5, Rule = spikes },
+	Crack = { N = 30, Zoom = 1.1, Frames = 5, Rule = crack },
+	Hand = { N = 24, Zoom = 1.1, Frames = 5, Rule = hand },
 }
 
 local cache = {}

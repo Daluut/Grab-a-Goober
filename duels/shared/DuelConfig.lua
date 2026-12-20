@@ -26,8 +26,8 @@ DuelConfig.Art = {
 	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red; KAZE himself left the roster in C55).
 	V2 = {
 		-- slot 1 is KODI (C58), uploaded.
-		[1] = { Sheets = { 76844485777091 } }, -- fighter_01_1.png
-		[2] = { Sheets = { 105449250556869 } }, -- fighter_02_1.png
+		[1] = { Sheets = { 76844485777091, 0 } }, -- fighter_01_1.png + fighter_01_2.png (ultimate frames, 0 = not uploaded: stand-in poses)
+		[2] = { Sheets = { 105449250556869, 0 } }, -- fighter_02_1.png + fighter_02_2.png (ultimate frames, 0 = not uploaded: stand-in poses)
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
 		[4] = { Sheets = { 124042136783064 } }, -- fighter_04_1.png
 		[5] = { Sheets = { 100542242083890 } }, -- fighter_05_1.png
@@ -36,7 +36,7 @@ DuelConfig.Art = {
 		[8] = { Sheets = { 85091594022058 } }, -- fighter_08_1.png
 		-- slot 9 is RIME (C58), uploaded (HAYATE's upload is kept in Reserve).
 		[9] = { Sheets = { 138261259817625 } }, -- fighter_09_1.png
-		[10] = { Sheets = { 116575304696422 } }, -- fighter_10_1.png
+		[10] = { Sheets = { 116575304696422, 0 } }, -- fighter_10_1.png + fighter_10_2.png (ultimate frames, 0 = not uploaded: stand-in poses)
 		[11] = { Sheets = { 116809687355873 } }, -- fighter_11_1.png
 		[12] = { Sheets = { 115538975421698 } }, -- fighter_12_1.png
 		[13] = { Sheets = { 108785176330268 } }, -- fighter_13_1.png
@@ -46,6 +46,10 @@ DuelConfig.Art = {
 		[17] = { Sheets = { 110622931817872 } }, -- fighter_17_1.png
 	},
 	UseV2 = true,
+	-- effect images drawn for the ultimates (tools/ult_art.py), 0 = not uploaded: the effect is left out
+	Fx = {
+		AurelWings = 0, -- assets/duels/v2/fx/aurel_wings.png (3 frames of 128 x 128: folded, half open, spread)
+	},
 	-- the PIXEL CLASH logo (assets/duels/ui/logo_pixelclash.png from tools/pixel_logo.py): 0 = not uploaded
 	-- yet, the menus then draw the same logo in type. (This is the redrawn one with the brush stroke behind
 	-- the letters; the old 80183543789430 had the slash across them.)
@@ -156,9 +160,11 @@ DuelConfig.Combat = {
 	Burst = { Meter = 50, Push = 24, PushUp = 10, Stun = 0.45, Invuln = 0.45 },
 	-- KNOCKDOWN: after a finisher sends you down, you are untouchable for this long once you get up
 	GetupInvuln = 0.3,
-	-- SUPER FLASH: when an ultimate starts, the other fighter is held this long (of its 0.6 s wind-up), so it
-	-- cannot be walked away from while the cut-in plays; what is left of the wind-up is the window to dodge it
-	UltFreeze = 0.45,
+	-- SUPER FLASH: when an ultimate starts, the other side is held this long (a short arcade freeze while its
+	-- name flashes up); the rest of the wind-up is theirs to block, jump or dodge it (every ultimate's first
+	-- threat comes at least UltReact after the flash ends: tests check)
+	UltFreeze = 0.25,
+	UltReact = 0.15,
 }
 function DuelConfig.AttackTime()
 	local A = DuelConfig.Combat.Attack
@@ -204,8 +210,7 @@ DuelConfig.Moves = {
 		Pre = { { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 }, { "attack", 5 } } },
 	Rise = { Special = true, Damage = 11, Startup = 0.08, Active = 0.16, Recovery = 0.34, Reach = 3.2, Height = 5, Knock = 4, KnockUp = 30, HitStun = 0.7, Jump = 22, Sweep = true, Cooldown = 3.5, Meter = 8,
 		Pre = { { "jump", 1 } }, Hit = { { "attack", 3 }, { "jump", 3 } }, Post = { { "jump", 4 }, { "fall", 1 } } },
-	Ult = { Ultimate = true, Damage = 4, Hits = 7, FinalDamage = 12, Startup = 0.6, Active = 1.05, Recovery = 0.35, Reach = 9, Height = 5, Knock = 1, FinalKnock = 22, FinalKnockUp = 20, HitStun = 0.5,
-		Pre = { { "victory", 2 }, { "victory", 3 } }, Hit = { { "attack", 2 }, { "attack", 3 }, { "attack", 4 }, { "dodge", 3 } }, Post = { { "attack", 6 } } },
+	-- (each fighter's ULTIMATE is its own move, Ult_<NAME>, built from DuelConfig.Ultimates below)
 }
 
 -- Camera: fixed side view showing the whole stage, the floor 22 % up from the bottom of the screen.
@@ -312,6 +317,148 @@ local ULT = {
 for _, r in ipairs(DuelConfig.Roster) do
 	local u = ULT[r.Name]
 	r.Kit.UltFx, r.Kit.UltColor, r.Kit.UltColor2 = u[1], u[2], u[3]
+end
+
+-- THE ULTIMATES: quick arcade supers, one per fighter, each its own shape (a punch, a palm combo, roots, seals,
+-- knives...). Times are seconds from the press: Startup = the wind-up (the SUPER FLASH holds the other side for
+-- Combat.UltFreeze of it, the rest is theirs to react in), Active = the attack, Recovery = the follow-through
+-- (sprites: ult_start / ult_loop / ult_end, put together in tools/duel_fighters_v2.py ULT; tests check every
+-- step lands on a frame marked "hit"). Every blow can be blocked (chip), parried (a parried swing ends the
+-- ultimate) or dodged; the meter is spent either way.
+-- Steps (each At = seconds from the press):
+--   Hit   = a blow in front: tested over Window (default 0.08) until it connects; Reach / Height like any move
+--   Shot  = a projectile: Speed, Range, Radius; Ground = it runs along the floor (jump it); Look = how it is drawn
+--   Roots = cast at the nearest foe in front within Range (else Range / 2 ahead): the spot is marked, and Delay
+--           later whoever stands within Width of it on the ground is hit
+-- and on a clean hit: Pull = drawn to this far in front of the attacker (Lin's charm on its cord), Freeze = held
+-- in ice this long (Rime), Then = a second blow Delay later (Pip's ink hand). Final = knocked down (they get up
+-- with a moment untouchable), so no ultimate can chain into a loop.
+-- Drive = { { from, to, studs } }: the attacker moves forward this far over that span; Jump = an upward kick
+-- at Startup. Cues = { { At, Fx, Time } }: effects the clients draw on the attacker (Fx.UltCue).
+DuelConfig.Ultimates = {
+	KODI = { Startup = 0.45, Active = 1.2, Recovery = 0.6, Drive = { { 0.45, 0.75, 3 } },
+		Cues = { { At = 0, Fx = "IceClaws", Time = 0.45 } },
+		Steps = {
+			{ At = 0.45, Hit = { Reach = 3.6, Height = 3.6, Damage = 10, Knock = 3, HitStun = 0.5, Look = "Claw" } },
+			{ At = 0.75, Hit = { Reach = 3.6, Height = 4, Damage = 8, Knock = 2, KnockUp = 10, HitStun = 0.55, Look = "Claw" } },
+			{ At = 1.05, Hit = { Reach = 3.8, Height = 4.5, Damage = 16, Knock = 16, KnockUp = 8, HitStun = 0.75, Final = true, Look = "ClawBig" } },
+		} },
+	VOLT = { Startup = 0.7, Active = 0.5, Recovery = 0.8, Drive = { { 0.7, 0.96, 6 } },
+		Cues = { { At = 0, Fx = "Charge", Time = 0.7 } },
+		Steps = {
+			{ At = 0.96, Window = 0.1, Hit = { Reach = 3.6, Height = 3.6, Damage = 30, Knock = 18, KnockUp = 12, HitStun = 0.75, Final = true, Look = "Shock" } },
+		} },
+	GANTO = { Startup = 0.55, Active = 0.85, Recovery = 0.6, Drive = { { 0.55, 1.09, 2 } },
+		Cues = { { At = 0, Fx = "Prayer", Time = 0.55 } },
+		Steps = {
+			{ At = 0.6, Hit = { Reach = 3.4, Height = 3.6, Damage = 6, Knock = 2, HitStun = 0.38, Look = "Palm" } },
+			{ At = 0.76, Hit = { Reach = 3.4, Height = 3.6, Damage = 6, Knock = 2, HitStun = 0.38, Look = "Palm" } },
+			{ At = 0.92, Hit = { Reach = 3.4, Height = 3.6, Damage = 6, Knock = 2, HitStun = 0.38, Look = "Palm" } },
+			{ At = 1.09, Hit = { Reach = 3.6, Height = 3.6, Damage = 16, Knock = 20, KnockUp = 10, HitStun = 0.75, Final = true, Look = "PalmBig" } },
+		} },
+	ODO = { Startup = 0.6, Active = 0.7, Recovery = 0.7,
+		Steps = {
+			{ At = 0.76, Roots = { Range = 12, Delay = 0.2, Width = 1.8, Damage = 28, Knock = 3, KnockUp = 26, HitStun = 0.8, Final = true, Look = "Roots" } },
+		} },
+	BRAKKA = { Startup = 0.5, Active = 0.45, Recovery = 0.55, Drive = { { 0.5, 0.6, 1.5 } },
+		Cues = { { At = 0.6, Fx = "Crack", Time = 0.45, Ahead = 3.4 } },
+		Steps = {
+			{ At = 0.6, Window = 0.12, Hit = { Reach = 4.4, Height = 4, Damage = 32, Knock = 12, KnockUp = 6, HitStun = 0.8, Final = true, Look = "Chop" } },
+		} },
+	SEIRYU = { Startup = 0.5, Active = 0.9, Recovery = 0.6,
+		Steps = {
+			{ At = 0.6, Shot = { Speed = 34, Range = 18, Radius = 1, Damage = 8, Knock = 2, HitStun = 0.45, Look = "Seal" } },
+			{ At = 0.85, Shot = { Speed = 34, Range = 18, Radius = 1, Damage = 8, Knock = 2, HitStun = 0.45, Look = "Seal" } },
+			{ At = 1.1, Shot = { Speed = 34, Range = 18, Radius = 1.2, Damage = 14, Knock = 16, KnockUp = 10, HitStun = 0.75, Final = true, Look = "SealBig" } },
+		} },
+	MARLO = { Startup = 0.45, Active = 0.95, Recovery = 0.6, Drive = { { 0.45, 1.4, 2.5 } },
+		Steps = {
+			{ At = 0.51, Hit = { Reach = 3.6, Height = 3.6, Damage = 8, Knock = 2, HitStun = 0.45, Look = "Lantern" } },
+			{ At = 0.69, Hit = { Reach = 3.4, Height = 3.6, Damage = 8, Knock = 2, HitStun = 0.5, Look = "Punch" } },
+			{ At = 0.95, Hit = { Reach = 3.8, Height = 3.6, Damage = 18, Knock = 20, KnockUp = 10, HitStun = 0.75, Final = true, Look = "LanternBig" } },
+		} },
+	NYX = { Startup = 0.55, Active = 0.4, Recovery = 0.55,
+		Cues = { { At = 0, Fx = "GloveCharge", Time = 0.55 } },
+		Steps = {
+			{ At = 0.63, Shot = { Speed = 40, Range = 11, Radius = 1.3, Damage = 28, Knock = 16, KnockUp = 8, HitStun = 0.7, Final = true, Look = "Blast" } },
+		} },
+	RIME = { Startup = 0.6, Active = 0.5, Recovery = 0.7,
+		Cues = { { At = 0, Fx = "IceGlow", Time = 0.6 } },
+		Steps = {
+			{ At = 0.6, Shot = { Speed = 30, Range = 14, Radius = 1.1, Damage = 22, Knock = 0, HitStun = 0.7, Freeze = 0.7, Last = true, Look = "IceWave" } },
+		} },
+	LIN = { Startup = 0.4, Active = 1.0, Recovery = 0.6,
+		Steps = {
+			{ At = 0.5, Shot = { Speed = 36, Range = 10, Radius = 1, Damage = 8, Knock = 0, HitStun = 0.75, Pull = 2.4, Look = "Charm" } },
+			{ At = 1.0, Window = 0.1, Hit = { Reach = 3.6, Height = 3.6, Damage = 22, Knock = 20, KnockUp = 10, HitStun = 0.75, Final = true, Look = "Bell" } },
+		} },
+	TINK = { Startup = 0.5, Active = 0.9, Recovery = 0.6, Drive = { { 0.5, 1.4, 2 } },
+		Cues = { { At = 0, Fx = "Spark", Time = 0.5 } },
+		Steps = {
+			{ At = 0.55, Hit = { Reach = 3.4, Height = 3.6, Damage = 8, Knock = 2, HitStun = 0.42, Look = "Piston" } },
+			{ At = 0.75, Hit = { Reach = 3.4, Height = 3.6, Damage = 8, Knock = 2, HitStun = 0.42, Look = "Piston" } },
+			{ At = 0.96, Hit = { Reach = 3.6, Height = 3.6, Damage = 18, Knock = 20, KnockUp = 10, HitStun = 0.75, Final = true, Look = "PistonBig" } },
+		} },
+	AUREL = { Startup = 0.5, Active = 0.75, Recovery = 0.75, Jump = 38, Drive = { { 0.5, 0.85, 6 } },
+		Cues = { { At = 0, Fx = "Wings", Time = 1.25 } },
+		Steps = {
+			{ At = 0.85, Window = 0.12, Hit = { Reach = 4.2, Height = 5, Damage = 30, Knock = 16, KnockUp = 12, HitStun = 0.75, Final = true, Look = "GoldSlash" } },
+		} },
+	PIP = { Startup = 0.5, Active = 0.7, Recovery = 0.8,
+		Steps = {
+			{ At = 0.58, Shot = { Speed = 30, Range = 16, Radius = 1, Damage = 10, Knock = 0, HitStun = 0.8, Look = "Ink",
+				Then = { Delay = 0.25, Damage = 20, Knock = 18, KnockUp = 12, HitStun = 0.75, Final = true, Look = "InkHand" } } },
+		} },
+	GRIMHOLD = { Startup = 0.45, Active = 0.45, Recovery = 0.6,
+		Cues = { { At = 0.53, Fx = "Crack", Time = 0.45, Ahead = 2.6 } },
+		Steps = {
+			{ At = 0.53, Shot = { Speed = 26, Range = 14, Radius = 1.2, Ground = true, Damage = 28, Knock = 14, KnockUp = 18, HitStun = 0.75, Final = true, Look = "Quake" } },
+		} },
+	TESSHIN = { Startup = 0.6, Active = 0.35, Recovery = 0.55, Drive = { { 0.6, 0.68, 5 } },
+		Cues = { { At = 0.65, Fx = "RedLine", Time = 0.35 } },
+		Steps = {
+			{ At = 0.65, Hit = { Reach = 4.6, Height = 3.6, Damage = 30, Knock = 14, KnockUp = 6, HitStun = 0.7, Final = true, Look = "RedSlash" } },
+		} },
+	KAGE = { Startup = 0.4, Active = 0.5, Recovery = 0.6, Drive = { { 0.4, 0.62, 6 } },
+		Cues = { { At = 0.4, Fx = "Afterimage", Time = 0.45 } },
+		Steps = {
+			{ At = 0.62, Hit = { Reach = 3.8, Height = 3.6, Damage = 30, Knock = 16, KnockUp = 8, HitStun = 0.72, Final = true, Look = "XSlash" } },
+		} },
+	VESPER = { Startup = 0.4, Active = 1.0, Recovery = 0.6,
+		Steps = {
+			{ At = 0.5, Shot = { Speed = 44, Range = 18, Radius = 0.8, Damage = 6, Knock = 1, HitStun = 0.45, Look = "Knife" } },
+			{ At = 0.65, Shot = { Speed = 44, Range = 18, Radius = 0.8, Damage = 6, Knock = 1, HitStun = 0.45, Look = "Knife" } },
+			{ At = 0.8, Shot = { Speed = 44, Range = 18, Radius = 0.8, Damage = 6, Knock = 1, HitStun = 0.45, Look = "Knife" } },
+			{ At = 1.15, Shot = { Speed = 50, Range = 18, Radius = 1, Damage = 16, Knock = 16, KnockUp = 8, HitStun = 0.7, Final = true, Look = "KnifeBig" } },
+		} },
+}
+-- each becomes a move (Moves.Ult(fighterId) names it): its blows carry their own key (so the stale-move count
+-- never shrinks the second palm of one ultimate) and give no meter; the last blow is the ULTIMATE hit (missions,
+-- the big hit-stop)
+for name, u in pairs(DuelConfig.Ultimates) do
+	local m = { Ultimate = true, Startup = u.Startup, Active = u.Active, Recovery = u.Recovery, Drive = u.Drive, Jump = u.Jump,
+		Steps = u.Steps, Cues = u.Cues or {}, Damage = 0, HitStun = 0, Key = "Ult_" .. name,
+		-- (old-art frames: only used if the v2 art is turned off)
+		Pre = { { "victory", 2 }, { "victory", 3 } }, Hit = { { "attack", 2 }, { "attack", 3 }, { "attack", 4 }, { "dodge", 3 } }, Post = { { "attack", 6 } } }
+	for i, step in ipairs(u.Steps) do
+		local info = step.Hit or step.Shot or step.Roots
+		info.Key = m.Key .. ":" .. i
+		info.Meter = 0
+		info.UltStep = true
+		info.Ultimate = (info.Final or info.Last) and not info.Then or nil
+		if step.Shot then
+			info.Shot = { Speed = info.Speed, Range = info.Range, Radius = info.Radius, Ground = info.Ground, Look = info.Look }
+		end
+		m.Damage += info.Damage
+		m.HitStun = info.HitStun
+		if info.Then then
+			local t = info.Then
+			t.Key, t.Meter, t.UltStep, t.Ultimate = m.Key .. ":" .. i .. "b", 0, true, true
+			m.Damage += t.Damage
+			m.HitStun = t.HitStun
+		end
+	end
+	DuelConfig.Moves[m.Key] = m
 end
 
 -- the line under each fighter's name on the select screen

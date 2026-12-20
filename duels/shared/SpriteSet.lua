@@ -119,9 +119,29 @@ function SpriteSet.For(n, skinId)
 		for i = 1, entry.Sheets do
 			sheets[i] = "rbxassetid://" .. tostring((skin or ids.Sheets)[i])
 		end
+		-- the EXTRA sheet (frames drawn only for the ultimate): used once uploaded; until then each of those
+		-- frames shows its Stand pose from sheet 1 (DuelSheet2 names one for every such frame)
+		local anims = entry.Anims
+		local extraId = entry.Extra and tonumber(ids.Sheets[entry.Extra]) or 0
+		if entry.Extra and extraId > 0 then
+			sheets[entry.Extra] = "rbxassetid://" .. tostring(extraId)
+		elseif entry.Extra then
+			anims = table.clone(entry.Anims)
+			for name, def in pairs(entry.Anims) do
+				if def.Stand then
+					local d = table.clone(def)
+					d.Frames = table.clone(def.Frames)
+					for k, cell in pairs(def.Stand) do
+						d.Frames[k] = cell
+					end
+					anims[name] = d
+				end
+			end
+		end
 		set = {
 			V = 2, Id = n, FrameW = Sheet2.FrameW, FrameH = Sheet2.FrameH, FootY = Sheet2.FootY, CenterX = Sheet2.CenterX,
-			Cols = Sheet2.Cols, Pixel = P, Ratio = Sheet2.Ratio or 2, Anims = entry.Anims, Sheets = sheets, Head = entry.Head,
+			Cols = Sheet2.Cols, Pixel = P, Ratio = Sheet2.Ratio or 2, Anims = anims, Sheets = sheets, Head = entry.Head,
+			Extra = entry.Extra and extraId > 0 or false,
 		}
 	else
 		local ch = Sheet.Fighters[n]
@@ -284,12 +304,29 @@ function SpriteSet.MoveFrame(set, name, age, stance)
 			phase, p = "ult_end", (age - m.Startup - m.Active) / m.Recovery
 		end
 		local def = SpriteSet.Def(set, phase)
-		if t then
+		if t and def.Loop ~= false then -- (an old-style flurry loop)
 			local loop = table.clone(def)
 			loop.Loop = true
 			return def, SpriteSet.Index(loop, t)
 		end
-		return def, spanFrame(1, #def.Frames, p)
+		-- each phase's own frame timing (the ULT recipe), stretched to the phase: ult_start over Startup,
+		-- ult_loop over Active (whose seconds already match it), ult_end over Recovery
+		p = p or t / m.Active
+		local total = 0
+		for _, d in ipairs(def.Durations or {}) do
+			total += d
+		end
+		if total <= 0 then
+			return def, spanFrame(1, #def.Frames, p)
+		end
+		local at, acc = math.clamp(p, 0, 0.9999) * total, 0
+		for i, d in ipairs(def.Durations) do
+			acc += d
+			if at < acc then
+				return def, i
+			end
+		end
+		return def, #def.Frames
 	end
 	local def = SpriteSet.Def(set, SpriteSet.MoveAnim(set, name, stance))
 	local n = #def.Frames
