@@ -620,16 +620,16 @@ DuelConfig.Shop = {
 -- No paid random items, ever. Nothing sold changes damage, health, speed, meter or matchmaking.
 DuelConfig.Products = {
 	Passes = {
-		{ Key = "Vip", Id = 0, Name = "VIP", Lines = { "+50% CLASH COINS FROM MATCHES", "VIP TITLE, NAMEPLATE AND FRAME" }, Grants = { "TitleVip", "BannerVip", "BorderVip" } },
-		{ Key = "FighterPass", Id = 0, Name = "FIGHTER PASS", Lines = { "EVERY FUTURE FIGHTER", "ON RELEASE DAY", "(ALL 17 FIGHTERS STAY FREE)" } },
+		{ Key = "Vip", Id = 2132447048, Name = "VIP", Lines = { "+50% CLASH COINS FROM MATCHES", "VIP TITLE, NAMEPLATE AND FRAME" }, Grants = { "TitleVip", "BannerVip", "BorderVip" } },
+		{ Key = "FighterPass", Id = 2128727186, Name = "FIGHTER PASS", Lines = { "EVERY FUTURE FIGHTER", "ON RELEASE DAY", "(ALL 17 FIGHTERS STAY FREE)" } },
 		-- RetireAt: os.time() after which it is no longer sold (owners keep it). 0 = no date set: not sold
-		{ Key = "Founder", Id = 0, Name = "FOUNDER PACK", RetireAt = 0, Lines = { "FOUNDER TITLE AND NAMEPLATE" }, Grants = { "TitleFounder", "BannerFounder" } },
+		{ Key = "Founder", Id = 2130491225, Name = "FOUNDER PACK", RetireAt = 0, Lines = { "FOUNDER TITLE AND NAMEPLATE" }, Grants = { "TitleFounder", "BannerFounder" } },
 	},
 	Coins = {
-		{ Key = "Coins500", Id = 0, Coins = 500 },
-		{ Key = "Coins1400", Id = 0, Coins = 1400 },
-		{ Key = "Coins3200", Id = 0, Coins = 3200 },
-		{ Key = "Coins7000", Id = 0, Coins = 7000 },
+		{ Key = "Coins500", Id = 3748900090, Coins = 500 },
+		{ Key = "Coins1400", Id = 3748900193, Coins = 1400 },
+		{ Key = "Coins3200", Id = 3748900256, Coins = 3200 },
+		{ Key = "Coins7000", Id = 3748900332, Coins = 7000 },
 	},
 }
 -- is a pass on sale right now? (an id, and for a retiring one a date in the future)

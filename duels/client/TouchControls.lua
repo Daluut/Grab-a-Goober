@@ -253,11 +253,11 @@ function TouchControls.Step(model, now)
 			end
 		end
 	end
-	-- EMOTE: only with an emote equipped
+	-- EMOTE: opens the emote wheel (shown while there is anything on it)
 	local em = TouchControls.Buttons.Emote
 	if em then
 		local lp = game:GetService("Players").LocalPlayer
-		em.B.Visible = lp ~= nil and (lp:GetAttribute("Emote") or "") ~= ""
+		em.B.Visible = lp ~= nil and (lp:GetAttribute("EmoteWheel") or "") ~= ""
 	end
 	-- ULT: the empty part of the meter darkens it; full, the ring pulses gold to red and the disc lights up
 	local u = TouchControls.Buttons.Ultimate

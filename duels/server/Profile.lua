@@ -32,6 +32,9 @@
 	  Profile.SaveLoadout(player, slot, name)   Profile.UseLoadout(player, slot)   Profile.SetClub(player, active)
 	  Profile.Own(player, itemId)   (grants an item for good: passes, bundles, seasons, the club's monthly gift)
 	SchemaVersion 6 retires the INTRO cosmetics: each one owned becomes its coins (Cosmetics.Retired), logged.
+	SchemaVersion 7: the free emotes (Cosmetics.FreeEmotes) are owned by everyone; their old price is paid back
+	once to anyone who bought one (Cosmetics.MadeFree). Equipped.Wheel = the emote wheel (a list, nil = default).
+	  Profile.Unequip(player, "Wheel", emoteId)   takes one emote off the wheel; Equip(emoteId) puts it on
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
@@ -39,7 +42,7 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local SafeStore = require(script.Parent:WaitForChild("SafeStore"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 
-local Profile = { SaveGap = 8, AutoSave = 60, Version = 6, MaxReceipts = 200, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
+local Profile = { SaveGap = 8, AutoSave = 60, Version = 7, MaxReceipts = 200, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
 local SHOP = DuelConfig.Shop
 local Cosmetics = DuelConfig.Cosmetics
 local SLOTS = Cosmetics.Slots
@@ -87,6 +90,25 @@ local function migrate(t)
 			t.IntroRefund = paid -- (told to the player once: Net "Coins")
 		end
 		t.SchemaVersion = 6
+	end
+	if (tonumber(t.SchemaVersion) or 1) < 7 then
+		-- v7: GG, WOW! and HMM? are free for everyone now (the emote wheel). Whoever bought one gets its coins
+		-- back, once, logged; they keep the emote (everyone owns it now). Nothing else changes.
+		local paid = 0
+		if type(t.Owned) == "table" then
+			for id, coins in pairs(Cosmetics.MadeFree) do
+				if t.Owned[id] == true then
+					paid += coins
+				end
+			end
+		end
+		if paid > 0 then
+			t.Coins = (tonumber(t.Coins) or SHOP.StartCoins) + paid
+			t.Log = type(t.Log) == "table" and t.Log or {}
+			table.insert(t.Log, { R = "Free emotes refund", N = paid, T = os.time() })
+			t.EmoteRefund = paid
+		end
+		t.SchemaVersion = 7
 	end
 	return t
 end
@@ -152,6 +174,11 @@ function Profile.Clean(t)
 			end
 		end
 	end
+	for _, id in ipairs(Cosmetics.FreeEmotes) do -- everyone has the free emotes
+		if DuelConfig.ShopById[id] then
+			out.Owned[id] = true
+		end
+	end
 	out.Equipped = Profile.CleanEquipped(t.Equipped, out.Owned, out.Club.Active)
 	if type(t.Loadouts) == "table" then
 		for i = 1, Cosmetics.Loadouts.Base + Cosmetics.Loadouts.Extra do
@@ -177,6 +204,9 @@ function Profile.CleanEquipped(e, owned, clubActive)
 		if it and it.Kind == kind and owned[id] and Cosmetics.Usable(it, clubActive) then
 			out[kind] = id
 		end
+	end
+	if type(e.Wheel) == "table" then
+		out.Wheel = Cosmetics.Wheel(e, owned, clubActive)
 	end
 	if type(e.Skins) == "table" then
 		for _, r in ipairs(DuelConfig.Roster) do
@@ -264,6 +294,8 @@ local function publish(player)
 		return
 	end
 	player:SetAttribute("Coins", d.Coins)
+	-- the emote wheel, for the in-match wheel (ids, comma separated)
+	player:SetAttribute("EmoteWheel", table.concat(Cosmetics.Wheel(d.Equipped, d.Owned, d.Club.Active), ","))
 	for _, kind in ipairs(SLOTS) do -- every equipped cosmetic rides on the player (and onto the body at spawn)
 		player:SetAttribute(kind, d.Equipped[kind] or "")
 	end
@@ -337,6 +369,7 @@ function Profile.SetPass(player, key, owns)
 		for _, id in ipairs(pass.Grants or {}) do
 			if DuelConfig.ShopById[id] then
 				d.Owned[id] = true -- kept even if the pass is ever lost: never take back what players have
+				Profile.ToWheel(d, id, false) -- (an emote: on the wheel if there is room)
 			end
 		end
 	else
@@ -390,6 +423,10 @@ function Profile.Load(player)
 		net:FireClient(player, "DataWarning", "DATA NOT LOADED: PROGRESS WILL NOT SAVE THIS SESSION")
 	end
 	publish(player)
+	if ok and type(saved) == "table" and (tonumber(saved.EmoteRefund) or 0) > 0 then
+		net:FireClient(player, "Coins", saved.EmoteRefund, "EmoteRefund")
+		changed(player)
+	end
 	if ok and type(saved) == "table" and (tonumber(saved.IntroRefund) or 0) > 0 then
 		-- (SchemaVersion 6) the retired intros were paid back: say so, and save the change soon
 		net:FireClient(player, "Coins", saved.IntroRefund, "IntroRefund")
@@ -517,6 +554,7 @@ function Profile.Buy(player, id)
 		return false
 	end
 	d.Owned[id] = true
+	Profile.ToWheel(d, id, false) -- (an emote: on the wheel if there is room)
 	Profile.Equip(player, id) -- bought: worn at once
 	changed(player)
 	return true
@@ -529,7 +567,35 @@ function Profile.Own(player, id)
 		return false
 	end
 	d.Owned[id] = true
+	Profile.ToWheel(d, id, false)
 	changed(player)
+	return true
+end
+
+-- a new emote goes on the wheel: always when asked (replacing the last one if it is full), else only if there
+-- is room. A wheel never saved stays the default (which has every owned emote, up to its size, already).
+function Profile.ToWheel(d, id, force)
+	local it = DuelConfig.ShopById[id]
+	if not (it and it.Kind == "Emote") then
+		return false
+	end
+	if d.Equipped.Wheel == nil and not force then
+		return true
+	end
+	local wheel = Cosmetics.Wheel(d.Equipped, d.Owned, d.Club.Active)
+	if table.find(wheel, id) then
+		d.Equipped.Wheel = wheel
+		return true
+	end
+	if #wheel >= Cosmetics.WheelSize then
+		if not force then
+			return false
+		end
+		wheel[#wheel] = id
+	else
+		table.insert(wheel, id)
+	end
+	d.Equipped.Wheel = wheel
 	return true
 end
 
@@ -551,6 +617,9 @@ function Profile.Equip(player, id)
 			return false
 		end
 		d.Equipped.Skins[r.Name] = id
+	elseif it.Kind == "Emote" then
+		d.Equipped.Emote = id
+		Profile.ToWheel(d, id, true) -- (on the wheel)
 	elseif SLOT[it.Kind] then
 		d.Equipped[it.Kind] = id
 	else
@@ -571,6 +640,17 @@ function Profile.Unequip(player, kind, fighter)
 			return false
 		end
 		d.Equipped.Skins[fighter] = nil
+	elseif kind == "Wheel" then -- one emote off the wheel
+		local wheel = Cosmetics.Wheel(d.Equipped, d.Owned, d.Club.Active)
+		local i = table.find(wheel, fighter)
+		if not i then
+			return false
+		end
+		table.remove(wheel, i)
+		d.Equipped.Wheel = wheel
+		if d.Equipped.Emote == fighter then
+			d.Equipped.Emote = nil
+		end
 	elseif SLOT[kind] then
 		d.Equipped[kind] = nil
 	else
@@ -637,11 +717,13 @@ function Profile.SetClub(player, active, now)
 			if gift and DuelConfig.ShopById[gift] and not d.Club.Gifts[month] then
 				d.Club.Gifts[month] = true
 				d.Owned[gift] = true
+				Profile.ToWheel(d, gift, false) -- (an emote: on the wheel if there is room)
 			end
 		end
 		for _, it in ipairs(DuelConfig.Shop.Items) do -- the club's own items
 			if it.Club then
 				d.Owned[it.Id] = true
+				Profile.ToWheel(d, it.Id, false) -- (an emote: on the wheel if there is room)
 			end
 		end
 	end

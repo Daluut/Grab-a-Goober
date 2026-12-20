@@ -59,6 +59,7 @@ local function pay(player, d, def, level, track)
 		Profile.Grant(player, reward.Coins, "season:" .. def.Id .. ":" .. track .. ":" .. level)
 	elseif reward.Item and DuelConfig.ShopById[reward.Item] then
 		d.Owned[reward.Item] = true
+		Profile.ToWheel(d, reward.Item, false) -- (an emote: on the wheel if there is room)
 	end
 	return true
 end

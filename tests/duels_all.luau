@@ -1635,6 +1635,13 @@ Cosmetics.Loadouts = { Base = 2, Extra = 3, NameMax = 16 }
 -- emotes: one per this many seconds, and never during the ultimate cut-in
 Cosmetics.EmoteGap = 3
 Cosmetics.EmoteTime = 1.8 -- how long the bubble stays up
+-- THE EMOTE WHEEL: one button opens it, up to WheelSize emotes on it. FreeEmotes everyone owns from the start
+-- (on the wheel already); the others (coins, the Emote Pack, the Supporter Pack, the season) go on it when
+-- bought, or from SHOP > EMOTES (ADD TO WHEEL / TAKE OFF). Saved as Equipped.Wheel (nil: the default wheel).
+Cosmetics.WheelSize = 8
+Cosmetics.FreeEmotes = { "EmoteGG", "EmoteWow", "EmoteHmm" }
+-- emotes that used to cost coins and are free now: what each one cost (paid back once, Profile SchemaVersion 7)
+Cosmetics.MadeFree = { EmoteGG = 150, EmoteWow = 150, EmoteHmm = 150 }
 
 Cosmetics.Items = {
 	-- CHARACTER SKINS: one costume per fighter (Recolor = { hue turn in degrees, saturation x, brightness x [, grey tint hue, grey tint amount] })
@@ -1680,9 +1687,9 @@ Cosmetics.Items = {
 	-- INTRO ANIMATIONS: on your fighter as round 1 starts
 
 	-- EMOTES: a pixel sticker in a bubble over your fighter
-	{ Id = "EmoteGG", Kind = "Emote", Name = "GG", Price = 150, Sticker = "GG" },
-	{ Id = "EmoteWow", Kind = "Emote", Name = "WOW!", Price = 150, Sticker = "Bang" },
-	{ Id = "EmoteHmm", Kind = "Emote", Name = "HMM?", Price = 150, Sticker = "Ask" },
+	{ Id = "EmoteGG", Kind = "Emote", Name = "GG", Sticker = "GG", Free = true, Source = "Free for everyone" },
+	{ Id = "EmoteWow", Kind = "Emote", Name = "WOW!", Sticker = "Bang", Free = true, Source = "Free for everyone" },
+	{ Id = "EmoteHmm", Kind = "Emote", Name = "HMM?", Sticker = "Ask", Free = true, Source = "Free for everyone" },
 	{ Id = "EmoteHeart", Kind = "Emote", Name = "RESPECT", Price = 200, Sticker = "Heart" },
 	{ Id = "EmoteHaha", Kind = "Emote", Name = "HAHA", Price = 200, Sticker = "Haha" },
 	{ Id = "EmoteSweat", Kind = "Emote", Name = "CLOSE ONE", Price = 200, Sticker = "Sweat" },
@@ -1710,12 +1717,12 @@ Cosmetics.Items = {
 
 	-- ROBUX EXCLUSIVES: never sold for coins. Each is its own developer product (Robux.Id, 0 = not set up: not
 	-- shown); bought again while owned (it cannot be, the shop hides BUY) the receipt pays Robux.Refund coins
-	{ Id = "TrailRoyal", Kind = "Trail", Name = "ROYAL FLAME TRAIL", Color = rgb(190, 110, 255), Source = "ROBUX STORE", Robux = { Key = "ItemTrailRoyal", Id = 0, Refund = 400 }, Desc = "Violet fire with a gold edge." },
-	{ Id = "SparkStarfall", Kind = "Spark", Name = "STARFALL SPARKS", Color = rgb(255, 236, 140), Source = "ROBUX STORE", Robux = { Key = "ItemSparkStarfall", Id = 0, Refund = 400 }, Desc = "Every hit throws tiny stars." },
-	{ Id = "UltEclipse", Kind = "UltFx", Name = "ECLIPSE", Color = rgb(30, 20, 40), Color2 = rgb(255, 200, 80), Source = "ROBUX STORE", Robux = { Key = "ItemUltEclipse", Id = 0, Refund = 600 }, Desc = "Your ultimate under a black sun." },
-	{ Id = "VictoryGoldRain", Kind = "Victory", Name = "GOLD RAIN", Style = "Fireworks", Color = rgb(255, 214, 80), Color2 = rgb(255, 250, 220), Source = "ROBUX STORE", Robux = { Key = "ItemVictoryGoldRain", Id = 0, Refund = 600 }, Desc = "The podium showered in gold." },
-	{ Id = "BorderLegend", Kind = "Border", Name = "LEGEND FRAME", Style = "Studs", Color = rgb(20, 14, 30), Color2 = rgb(255, 214, 80), Source = "ROBUX STORE", Robux = { Key = "ItemBorderLegend", Id = 0, Refund = 400 }, Desc = "Black lacquer, gold studs." },
-	{ Id = "TitleLegend", Kind = "Title", Name = "LEGEND", Source = "ROBUX STORE", Robux = { Key = "ItemTitleLegend", Id = 0, Refund = 300 } },
+	{ Id = "TrailRoyal", Kind = "Trail", Name = "ROYAL FLAME TRAIL", Color = rgb(190, 110, 255), Source = "ROBUX STORE", Robux = { Key = "ItemTrailRoyal", Id = 3748900878, Refund = 400 }, Desc = "Violet fire with a gold edge." },
+	{ Id = "SparkStarfall", Kind = "Spark", Name = "STARFALL SPARKS", Color = rgb(255, 236, 140), Source = "ROBUX STORE", Robux = { Key = "ItemSparkStarfall", Id = 3748900968, Refund = 400 }, Desc = "Every hit throws tiny stars." },
+	{ Id = "UltEclipse", Kind = "UltFx", Name = "ECLIPSE", Color = rgb(30, 20, 40), Color2 = rgb(255, 200, 80), Source = "ROBUX STORE", Robux = { Key = "ItemUltEclipse", Id = 3748901037, Refund = 600 }, Desc = "Your ultimate under a black sun." },
+	{ Id = "VictoryGoldRain", Kind = "Victory", Name = "GOLD RAIN", Style = "Fireworks", Color = rgb(255, 214, 80), Color2 = rgb(255, 250, 220), Source = "ROBUX STORE", Robux = { Key = "ItemVictoryGoldRain", Id = 3748901093, Refund = 600 }, Desc = "The podium showered in gold." },
+	{ Id = "BorderLegend", Kind = "Border", Name = "LEGEND FRAME", Style = "Studs", Color = rgb(20, 14, 30), Color2 = rgb(255, 214, 80), Source = "ROBUX STORE", Robux = { Key = "ItemBorderLegend", Id = 3748901163, Refund = 400 }, Desc = "Black lacquer, gold studs." },
+	{ Id = "TitleLegend", Kind = "Title", Name = "LEGEND", Source = "ROBUX STORE", Robux = { Key = "ItemTitleLegend", Id = 3748901231, Refund = 300 } },
 
 	-- BUNDLE ITEMS (Source: only in their bundle)
 	{ Id = "BannerStormcaller", Kind = "Banner", Name = "STORMCALLER PLATE", Color = rgb(60, 80, 150), Source = "Stormcaller Bundle" },
@@ -1746,6 +1753,10 @@ Cosmetics.Items = {
 	{ Id = "VictoryS1", Kind = "Victory", Name = "DAYBREAK", Style = "Lanterns", Color = rgb(255, 190, 90), Color2 = rgb(255, 245, 220), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "TitleS1Plus", Kind = "Title", Name = "DAWNBRINGER", Season = "S1", Source = "Season 1 premium track" },
 }
+Cosmetics.ById = {}
+for _, it in ipairs(Cosmetics.Items) do
+	Cosmetics.ById[it.Id] = it
+end
 
 -- RETIRED items (no longer in the catalogue): { [id] = coins refunded to anyone who owned it }. Profile's
 -- SchemaVersion 6 pays it once and removes the item, so nothing anyone had is simply lost. Keep this list.
@@ -1759,18 +1770,18 @@ Cosmetics.Retired = {
 -- GAME PASSES added to DuelConfig.Products.Passes (VIP, FIGHTER PASS and FOUNDER PACK are there already).
 -- Every perk is cosmetic or a convenience; Grants are kept for good.
 Cosmetics.Passes = {
-	{ Key = "Supporter", Id = 0, Name = "SUPPORTER PACK", Lines = { "SUPPORTER TITLE, PLATE AND FRAME", "THANK YOU EMOTE" }, Grants = { "TitleSupporter", "BannerSupporter", "BorderSupporter", "EmoteThanks" } },
-	{ Key = "Loadouts", Id = 0, Name = "EXTRA LOADOUT SLOTS", Lines = { "+3 COSMETIC LOADOUT SLOTS" } },
-	{ Key = "EmotePack", Id = 0, Name = "EMOTE PACK", Lines = { "4 EXCLUSIVE EMOTES" }, Grants = { "EmoteStar", "EmoteRage", "EmoteBow", "EmoteZzz" } },
+	{ Key = "Supporter", Id = 2128763176, Name = "SUPPORTER PACK", Lines = { "SUPPORTER TITLE, PLATE AND FRAME", "THANK YOU EMOTE" }, Grants = { "TitleSupporter", "BannerSupporter", "BorderSupporter", "EmoteThanks" } },
+	{ Key = "Loadouts", Id = 2131451119, Name = "EXTRA LOADOUT SLOTS", Lines = { "+3 COSMETIC LOADOUT SLOTS" } },
+	{ Key = "EmotePack", Id = 2129885265, Name = "EMOTE PACK", Lines = { "4 EXCLUSIVE EMOTES" }, Grants = { "EmoteStar", "EmoteRage", "EmoteBow", "EmoteZzz" } },
 }
 
 -- BUNDLES: developer products (bought again only if something in them is not owned yet). Grants are items;
 -- Coins come with it; if every item is owned already when the receipt arrives, Refund coins are given instead
 -- so nothing paid for is ever lost.
 Cosmetics.Bundles = {
-	{ Key = "BundleStorm", Id = 0, Name = "STORMCALLER BUNDLE", Grants = { "BannerStormcaller", "BorderStormcaller", "TitleStormcaller", "TrailFrost" }, Coins = 0, Refund = 1200 },
-	{ Key = "BundleNight", Id = 0, Name = "NIGHTFALL BUNDLE", Grants = { "BannerNightfall", "BorderNightfall", "TitleNightfall", "TrailVoid", "UltVoid" }, Coins = 0, Refund = 1200 },
-	{ Key = "BundleStarter", Id = 0, Name = "STARTER BUNDLE", Grants = { "TrailEmber", "SparkEmber", "EmoteGG", "BorderBronze" }, Coins = 500, Refund = 500, Desc = "Four cosmetics and 500 Clash Coins." },
+	{ Key = "BundleStorm", Id = 3748901309, Name = "STORMCALLER BUNDLE", Grants = { "BannerStormcaller", "BorderStormcaller", "TitleStormcaller", "TrailFrost" }, Coins = 0, Refund = 1200 },
+	{ Key = "BundleNight", Id = 3748901385, Name = "NIGHTFALL BUNDLE", Grants = { "BannerNightfall", "BorderNightfall", "TitleNightfall", "TrailVoid", "UltVoid" }, Coins = 0, Refund = 1200 },
+	{ Key = "BundleStarter", Id = 3748901448, Name = "STARTER BUNDLE", Grants = { "TrailEmber", "SparkEmber", "EmoteHaha", "BorderBronze" }, Coins = 500, Refund = 500, Desc = "Four cosmetics and 500 Clash Coins." },
 }
 
 -- PIXEL CLASH CLUB: a Roblox subscription (Id = "EXP-..." from the Creator Hub; "" = not set up: never shown).
@@ -1797,7 +1808,7 @@ Cosmetics.Season = {
 	EndsAt = 0,
 	Levels = 30,
 	XpPerLevel = 1000,
-	PremiumProduct = { Key = "SeasonPremiumS1", Id = 0 },
+	PremiumProduct = { Key = "SeasonPremiumS1", Id = 3748901503 },
 	-- season missions: counted over the whole season (the same stats as the daily missions)
 	Missions = {
 		{ Id = "S_Play50", Text = "PLAY 50 MATCHES", Stat = "Matches", Goal = 50, Xp = 2000 },
@@ -1878,6 +1889,33 @@ function Cosmetics.Usable(it, clubActive)
 		return false
 	end
 	return Cosmetics.Uploaded(it)
+end
+
+-- THE EMOTE WHEEL for a profile: the saved one (only emotes owned and usable, no repeats, at most WheelSize),
+-- or with none saved the free emotes and then every other owned emote in catalogue order
+function Cosmetics.Wheel(equipped, owned, clubActive)
+	local out, seen = {}, {}
+	local function add(id)
+		local it = Cosmetics.ById[id]
+		if #out < Cosmetics.WheelSize and not seen[id] and it and it.Kind == "Emote" and owned and owned[id] and Cosmetics.Usable(it, clubActive) then
+			seen[id] = true
+			table.insert(out, id)
+		end
+	end
+	local saved = type(equipped) == "table" and equipped.Wheel
+	if type(saved) == "table" then
+		for _, id in ipairs(saved) do
+			add(id)
+		end
+		return out
+	end
+	for _, id in ipairs(Cosmetics.FreeEmotes) do
+		add(id)
+	end
+	for _, it in ipairs(Cosmetics.Items) do
+		add(it.Id)
+	end
+	return out
 end
 
 -- SEASON
@@ -1987,7 +2025,7 @@ DuelConfig.Art = {
 	-- SkinId: the same faces in each fighter's skin colours (tools/duel_portraits.py --skins ->
 	-- assets/duels/portraits_skins.png, the same layout). 0 = not uploaded: a fighter wearing a skin then shows
 	-- their drawn bust in the skin's colours instead (never the default face over a skin).
-	Portraits = { Id = 126868111938464, Cell = 64, PerRow = 2, SkinId = 0 },
+	Portraits = { Id = 126868111938464, Cell = 64, PerRow = 2, SkinId = 130298653323365 },
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
 	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded
 	-- (not 0); until then the old sheets above are used. UseV2 = false turns the new art off everywhere.
@@ -2587,16 +2625,16 @@ DuelConfig.Shop = {
 -- No paid random items, ever. Nothing sold changes damage, health, speed, meter or matchmaking.
 DuelConfig.Products = {
 	Passes = {
-		{ Key = "Vip", Id = 0, Name = "VIP", Lines = { "+50% CLASH COINS FROM MATCHES", "VIP TITLE, NAMEPLATE AND FRAME" }, Grants = { "TitleVip", "BannerVip", "BorderVip" } },
-		{ Key = "FighterPass", Id = 0, Name = "FIGHTER PASS", Lines = { "EVERY FUTURE FIGHTER", "ON RELEASE DAY", "(ALL 17 FIGHTERS STAY FREE)" } },
+		{ Key = "Vip", Id = 2132447048, Name = "VIP", Lines = { "+50% CLASH COINS FROM MATCHES", "VIP TITLE, NAMEPLATE AND FRAME" }, Grants = { "TitleVip", "BannerVip", "BorderVip" } },
+		{ Key = "FighterPass", Id = 2128727186, Name = "FIGHTER PASS", Lines = { "EVERY FUTURE FIGHTER", "ON RELEASE DAY", "(ALL 17 FIGHTERS STAY FREE)" } },
 		-- RetireAt: os.time() after which it is no longer sold (owners keep it). 0 = no date set: not sold
-		{ Key = "Founder", Id = 0, Name = "FOUNDER PACK", RetireAt = 0, Lines = { "FOUNDER TITLE AND NAMEPLATE" }, Grants = { "TitleFounder", "BannerFounder" } },
+		{ Key = "Founder", Id = 2130491225, Name = "FOUNDER PACK", RetireAt = 0, Lines = { "FOUNDER TITLE AND NAMEPLATE" }, Grants = { "TitleFounder", "BannerFounder" } },
 	},
 	Coins = {
-		{ Key = "Coins500", Id = 0, Coins = 500 },
-		{ Key = "Coins1400", Id = 0, Coins = 1400 },
-		{ Key = "Coins3200", Id = 0, Coins = 3200 },
-		{ Key = "Coins7000", Id = 0, Coins = 7000 },
+		{ Key = "Coins500", Id = 3748900090, Coins = 500 },
+		{ Key = "Coins1400", Id = 3748900193, Coins = 1400 },
+		{ Key = "Coins3200", Id = 3748900256, Coins = 3200 },
+		{ Key = "Coins7000", Id = 3748900332, Coins = 7000 },
 	},
 }
 -- is a pass on sale right now? (an id, and for a retiring one a date in the future)
@@ -6197,6 +6235,7 @@ function ACTIONS.Give(player, d, id)
 		return false, "NO SUCH ITEM"
 	end
 	d.Owned[id] = true
+	Profile.ToWheel(d, id, false) -- (an emote: on the wheel if there is room)
 	Profile.Changed(player)
 	return true, "GIVEN: " .. it.Name
 end
@@ -7924,6 +7963,11 @@ function Handlers.Equip(player, id, fighter)
 		fighter = V.Str(fighter, 24)
 		if fighter then
 			Profile.Unequip(player, "Skin", fighter)
+		end
+	elseif id == "Wheel" then -- ("Wheel", emoteId): that emote off the emote wheel
+		fighter = V.Str(fighter, 40)
+		if fighter then
+			Profile.Unequip(player, "Wheel", fighter)
 		end
 	elseif id then
 		Profile.Equip(player, id)
@@ -9924,6 +9968,9 @@ return Party
 	  Profile.SaveLoadout(player, slot, name)   Profile.UseLoadout(player, slot)   Profile.SetClub(player, active)
 	  Profile.Own(player, itemId)   (grants an item for good: passes, bundles, seasons, the club's monthly gift)
 	SchemaVersion 6 retires the INTRO cosmetics: each one owned becomes its coins (Cosmetics.Retired), logged.
+	SchemaVersion 7: the free emotes (Cosmetics.FreeEmotes) are owned by everyone; their old price is paid back
+	once to anyone who bought one (Cosmetics.MadeFree). Equipped.Wheel = the emote wheel (a list, nil = default).
+	  Profile.Unequip(player, "Wheel", emoteId)   takes one emote off the wheel; Equip(emoteId) puts it on
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
@@ -9931,7 +9978,7 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local SafeStore = require(script.Parent:WaitForChild("SafeStore"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 
-local Profile = { SaveGap = 8, AutoSave = 60, Version = 6, MaxReceipts = 200, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
+local Profile = { SaveGap = 8, AutoSave = 60, Version = 7, MaxReceipts = 200, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
 local SHOP = DuelConfig.Shop
 local Cosmetics = DuelConfig.Cosmetics
 local SLOTS = Cosmetics.Slots
@@ -9979,6 +10026,25 @@ local function migrate(t)
 			t.IntroRefund = paid -- (told to the player once: Net "Coins")
 		end
 		t.SchemaVersion = 6
+	end
+	if (tonumber(t.SchemaVersion) or 1) < 7 then
+		-- v7: GG, WOW! and HMM? are free for everyone now (the emote wheel). Whoever bought one gets its coins
+		-- back, once, logged; they keep the emote (everyone owns it now). Nothing else changes.
+		local paid = 0
+		if type(t.Owned) == "table" then
+			for id, coins in pairs(Cosmetics.MadeFree) do
+				if t.Owned[id] == true then
+					paid += coins
+				end
+			end
+		end
+		if paid > 0 then
+			t.Coins = (tonumber(t.Coins) or SHOP.StartCoins) + paid
+			t.Log = type(t.Log) == "table" and t.Log or {}
+			table.insert(t.Log, { R = "Free emotes refund", N = paid, T = os.time() })
+			t.EmoteRefund = paid
+		end
+		t.SchemaVersion = 7
 	end
 	return t
 end
@@ -10044,6 +10110,11 @@ function Profile.Clean(t)
 			end
 		end
 	end
+	for _, id in ipairs(Cosmetics.FreeEmotes) do -- everyone has the free emotes
+		if DuelConfig.ShopById[id] then
+			out.Owned[id] = true
+		end
+	end
 	out.Equipped = Profile.CleanEquipped(t.Equipped, out.Owned, out.Club.Active)
 	if type(t.Loadouts) == "table" then
 		for i = 1, Cosmetics.Loadouts.Base + Cosmetics.Loadouts.Extra do
@@ -10069,6 +10140,9 @@ function Profile.CleanEquipped(e, owned, clubActive)
 		if it and it.Kind == kind and owned[id] and Cosmetics.Usable(it, clubActive) then
 			out[kind] = id
 		end
+	end
+	if type(e.Wheel) == "table" then
+		out.Wheel = Cosmetics.Wheel(e, owned, clubActive)
 	end
 	if type(e.Skins) == "table" then
 		for _, r in ipairs(DuelConfig.Roster) do
@@ -10156,6 +10230,8 @@ local function publish(player)
 		return
 	end
 	player:SetAttribute("Coins", d.Coins)
+	-- the emote wheel, for the in-match wheel (ids, comma separated)
+	player:SetAttribute("EmoteWheel", table.concat(Cosmetics.Wheel(d.Equipped, d.Owned, d.Club.Active), ","))
 	for _, kind in ipairs(SLOTS) do -- every equipped cosmetic rides on the player (and onto the body at spawn)
 		player:SetAttribute(kind, d.Equipped[kind] or "")
 	end
@@ -10229,6 +10305,7 @@ function Profile.SetPass(player, key, owns)
 		for _, id in ipairs(pass.Grants or {}) do
 			if DuelConfig.ShopById[id] then
 				d.Owned[id] = true -- kept even if the pass is ever lost: never take back what players have
+				Profile.ToWheel(d, id, false) -- (an emote: on the wheel if there is room)
 			end
 		end
 	else
@@ -10282,6 +10359,10 @@ function Profile.Load(player)
 		net:FireClient(player, "DataWarning", "DATA NOT LOADED: PROGRESS WILL NOT SAVE THIS SESSION")
 	end
 	publish(player)
+	if ok and type(saved) == "table" and (tonumber(saved.EmoteRefund) or 0) > 0 then
+		net:FireClient(player, "Coins", saved.EmoteRefund, "EmoteRefund")
+		changed(player)
+	end
 	if ok and type(saved) == "table" and (tonumber(saved.IntroRefund) or 0) > 0 then
 		-- (SchemaVersion 6) the retired intros were paid back: say so, and save the change soon
 		net:FireClient(player, "Coins", saved.IntroRefund, "IntroRefund")
@@ -10409,6 +10490,7 @@ function Profile.Buy(player, id)
 		return false
 	end
 	d.Owned[id] = true
+	Profile.ToWheel(d, id, false) -- (an emote: on the wheel if there is room)
 	Profile.Equip(player, id) -- bought: worn at once
 	changed(player)
 	return true
@@ -10421,7 +10503,35 @@ function Profile.Own(player, id)
 		return false
 	end
 	d.Owned[id] = true
+	Profile.ToWheel(d, id, false)
 	changed(player)
+	return true
+end
+
+-- a new emote goes on the wheel: always when asked (replacing the last one if it is full), else only if there
+-- is room. A wheel never saved stays the default (which has every owned emote, up to its size, already).
+function Profile.ToWheel(d, id, force)
+	local it = DuelConfig.ShopById[id]
+	if not (it and it.Kind == "Emote") then
+		return false
+	end
+	if d.Equipped.Wheel == nil and not force then
+		return true
+	end
+	local wheel = Cosmetics.Wheel(d.Equipped, d.Owned, d.Club.Active)
+	if table.find(wheel, id) then
+		d.Equipped.Wheel = wheel
+		return true
+	end
+	if #wheel >= Cosmetics.WheelSize then
+		if not force then
+			return false
+		end
+		wheel[#wheel] = id
+	else
+		table.insert(wheel, id)
+	end
+	d.Equipped.Wheel = wheel
 	return true
 end
 
@@ -10443,6 +10553,9 @@ function Profile.Equip(player, id)
 			return false
 		end
 		d.Equipped.Skins[r.Name] = id
+	elseif it.Kind == "Emote" then
+		d.Equipped.Emote = id
+		Profile.ToWheel(d, id, true) -- (on the wheel)
 	elseif SLOT[it.Kind] then
 		d.Equipped[it.Kind] = id
 	else
@@ -10463,6 +10576,17 @@ function Profile.Unequip(player, kind, fighter)
 			return false
 		end
 		d.Equipped.Skins[fighter] = nil
+	elseif kind == "Wheel" then -- one emote off the wheel
+		local wheel = Cosmetics.Wheel(d.Equipped, d.Owned, d.Club.Active)
+		local i = table.find(wheel, fighter)
+		if not i then
+			return false
+		end
+		table.remove(wheel, i)
+		d.Equipped.Wheel = wheel
+		if d.Equipped.Emote == fighter then
+			d.Equipped.Emote = nil
+		end
 	elseif SLOT[kind] then
 		d.Equipped[kind] = nil
 	else
@@ -10529,11 +10653,13 @@ function Profile.SetClub(player, active, now)
 			if gift and DuelConfig.ShopById[gift] and not d.Club.Gifts[month] then
 				d.Club.Gifts[month] = true
 				d.Owned[gift] = true
+				Profile.ToWheel(d, gift, false) -- (an emote: on the wheel if there is room)
 			end
 		end
 		for _, it in ipairs(DuelConfig.Shop.Items) do -- the club's own items
 			if it.Club then
 				d.Owned[it.Id] = true
+				Profile.ToWheel(d, it.Id, false) -- (an emote: on the wheel if there is room)
 			end
 		end
 	end
@@ -11036,6 +11162,7 @@ local function grant(player, entry, kind, d)
 		for _, id in ipairs(entry.Grants or {}) do
 			if DuelConfig.ShopById[id] and not d.Owned[id] then
 				d.Owned[id] = true
+				Profile.ToWheel(d, id, false) -- (an emote: on the wheel if there is room)
 				new += 1
 			end
 		end
@@ -11050,6 +11177,7 @@ local function grant(player, entry, kind, d)
 			assert(Profile.Grant(player, entry.Robux.Refund or 0, "refund:" .. entry.Robux.Key))
 		else
 			d.Owned[entry.Id] = true
+			Profile.ToWheel(d, entry.Id, false) -- (an emote: on the wheel if there is room)
 		end
 	elseif kind == "season" then
 		local S = Cosmetics.Season
@@ -11562,6 +11690,7 @@ local function pay(player, d, def, level, track)
 		Profile.Grant(player, reward.Coins, "season:" .. def.Id .. ":" .. track .. ":" .. level)
 	elseif reward.Item and DuelConfig.ShopById[reward.Item] then
 		d.Owned[reward.Item] = true
+		Profile.ToWheel(d, reward.Item, false) -- (an emote: on the wheel if there is room)
 	end
 	return true
 end
@@ -16536,6 +16665,257 @@ end
 
 return DuelMusic
 ]==],
+["EmoteWheel"] = [==[--[[
+	EMOTE WHEEL  (StarterPlayerScripts.Duels.EmoteWheel)
+	One button (the EMOTE key, T by default; D-UP on a pad; the EMOTE touch button) opens a wheel of up to
+	Cosmetics.WheelSize emotes round the middle of the screen. The three free emotes are on it from the start;
+	bought ones join it (SHOP > EMOTES: ADD TO WHEEL / TAKE OFF). The server sends the list as the player's
+	EmoteWheel attribute and checks every emote sent (owned, how often).
+
+	Pick one: point at it with the mouse (or scroll the mouse wheel round it) and click, press the EMOTE key
+	again, or hold the key, point and let go. Touch: tap the button, then tap an emote. Empty places say where
+	more emotes come from. Pausing or leaving the match closes it.
+
+	EmoteWheel.Build(playerGui, net)    EmoteWheel.Step(now, inMatch)   every frame
+	EmoteWheel.Press()                  the EMOTE key / button went down
+	EmoteWheel.Open() / Close() / IsOpen() / List() / Pick(i) / Highlight(i)
+]]
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
+local Input = require(script.Parent:WaitForChild("Input"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+
+local EmoteWheel = {}
+local C = Kit.C
+local Cos = DuelConfig.Cosmetics
+local ui = {}
+local net
+local state = { Open = false, At = 0, Holding = false, Hi = nil, Key = "" }
+local HOLD = 0.3 -- held at least this long and let go: sends what is pointed at
+
+-- the emotes on the wheel (ids, in order)
+function EmoteWheel.List()
+	local lp = Players.LocalPlayer
+	local out = {}
+	for id in string.gmatch(lp and lp:GetAttribute("EmoteWheel") or "", "[^,]+") do
+		if DuelConfig.ShopById[id] then
+			table.insert(out, id)
+		end
+	end
+	return out
+end
+
+-- where slot i sits: the first at the top, then clockwise
+local function slotAngle(i)
+	return math.rad(-90 + (i - 1) * 360 / Cos.WheelSize)
+end
+
+function EmoteWheel.Build(pg, remote)
+	net = remote
+	local old = pg:FindFirstChild("DuelEmoteWheel")
+	if old then
+		old:Destroy()
+	end
+	ui.Gui = Kit.make("ScreenGui", { Name = "DuelEmoteWheel", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 25, Enabled = false }, pg)
+	ui.Root = Kit.make("Frame", { Name = "Wheel", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromScale(0.56, 0.56), SizeConstraint = Enum.SizeConstraint.RelativeYY }, ui.Gui)
+	ui.Disc = Kit.make("Frame", { Name = "Disc", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1) }, ui.Root)
+	Kit.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, ui.Disc)
+	Kit.make("UIStroke", { Color = C.Gold, Thickness = 3 }, ui.Disc)
+	ui.Hub = Kit.make("Frame", { Name = "Hub", BackgroundColor3 = C.Coal, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.36, 0.36) }, ui.Root)
+	Kit.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, ui.Hub)
+	Kit.make("UIStroke", { Color = C.Plum, Thickness = 2 }, ui.Hub)
+	ui.Name = Kit.text(ui.Hub, { Name = "EmoteName", Text = "EMOTES", TextColor3 = C.Gold, Position = UDim2.fromScale(0.08, 0.3), Size = UDim2.fromScale(0.84, 0.2) })
+	ui.Hint = Kit.text(ui.Hub, { Name = "Hint", Text = "", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.55), Size = UDim2.fromScale(0.8, 0.13) })
+	ui.Slots = {}
+	for i = 1, Cos.WheelSize do
+		local a = slotAngle(i)
+		local b = Kit.make("TextButton", {
+			Name = "Slot" .. i, Text = "", AutoButtonColor = false, BackgroundColor3 = C.Coal, BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + math.cos(a) * 0.37, 0.5 + math.sin(a) * 0.37), Size = UDim2.fromScale(0.2, 0.2), ZIndex = 2,
+		}, ui.Root)
+		Kit.make("UICorner", { CornerRadius = UDim.new(0.2, 0) }, b)
+		local edge = Kit.make("UIStroke", { Name = "Edge", Color = C.Plum, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+		local empty = Kit.text(b, { Name = "Empty", Text = "+", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.1), Size = UDim2.fromScale(0.8, 0.5), ZIndex = 3 })
+		local shop = Kit.text(b, { Name = "Shop", Text = "SHOP", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.62), Size = UDim2.fromScale(0.8, 0.22), ZIndex = 3 })
+		local free = Kit.text(b, { Name = "Free", Text = "FREE", TextColor3 = C.Cyan, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1.02), Size = UDim2.fromScale(0.9, 0.2), ZIndex = 3, Visible = false })
+		ui.Slots[i] = { B = b, Edge = edge, Empty = empty, Shop = shop, Free = free, Id = nil }
+		b.Activated:Connect(function()
+			EmoteWheel.Pick(i)
+		end)
+		b.MouseEnter:Connect(function()
+			if ui.Slots[i].Id then
+				EmoteWheel.Highlight(i)
+			end
+		end)
+	end
+	-- the mouse wheel goes round the filled places
+	UIS.InputChanged:Connect(function(io)
+		if state.Open and io.UserInputType == Enum.UserInputType.MouseWheel then
+			EmoteWheel.Scroll(io.Position.Z > 0 and -1 or 1)
+		end
+	end)
+	return ui.Gui
+end
+
+-- fill the places from the list (only when it changed)
+local function fill()
+	local list = EmoteWheel.List()
+	local key = table.concat(list, ",")
+	if key == state.Key then
+		return list
+	end
+	state.Key = key
+	local freeSet = {}
+	for _, id in ipairs(Cos.FreeEmotes) do
+		freeSet[id] = true
+	end
+	for i, s in ipairs(ui.Slots) do
+		local id = list[i]
+		s.Id = id
+		if s.Bubble then
+			s.Bubble:Destroy()
+			s.Bubble = nil
+		end
+		local it = id and DuelConfig.ShopById[id]
+		s.Empty.Visible, s.Shop.Visible = it == nil, it == nil
+		s.Free.Visible = it ~= nil and freeSet[id] == true
+		s.B.BackgroundTransparency = it and 0 or 0.4
+		if it then
+			s.Bubble = CosmeticFx.Bubble(s.B, it.Sticker, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.78, 0.7), ZIndex = 3 })
+		end
+	end
+	return list
+end
+
+function EmoteWheel.IsOpen()
+	return state.Open
+end
+
+function EmoteWheel.Highlight(i)
+	local s = ui.Slots and ui.Slots[i]
+	if i ~= nil and not (s and s.Id) then
+		return
+	end
+	if state.Hi ~= i and i ~= nil then
+		UISound.Play("Move")
+	end
+	state.Hi = i
+	for k, sl in ipairs(ui.Slots or {}) do
+		local on = k == i
+		sl.Edge.Color = on and C.Gold or C.Plum
+		sl.Edge.Thickness = on and 4 or 2
+		sl.B.BackgroundColor3 = on and C.Plum or C.Coal
+	end
+	local it = s and DuelConfig.ShopById[s.Id]
+	ui.Name.Text = it and it.Name or "EMOTES"
+end
+
+function EmoteWheel.Scroll(dir)
+	local list = EmoteWheel.List()
+	if #list == 0 then
+		return
+	end
+	local i = state.Hi or (dir > 0 and 0 or 1)
+	i = (i - 1 + dir) % #list + 1
+	EmoteWheel.Highlight(i)
+end
+
+function EmoteWheel.Open()
+	if not ui.Gui then
+		return
+	end
+	local list = fill()
+	state.Open, state.At, state.Hi = true, os.clock(), nil
+	ui.Gui.Enabled = true
+	EmoteWheel.Highlight(nil)
+	ui.Hint.Text = #list > 0 and (UIS.TouchEnabled and "TAP ONE TO SEND" or "POINT + CLICK, OR SCROLL") or "NO EMOTES YET"
+	UISound.Play("Select")
+end
+
+function EmoteWheel.Close()
+	if ui.Gui then
+		ui.Gui.Enabled = false
+	end
+	state.Open, state.Holding, state.Hi = false, false, nil
+end
+
+-- send emote i (it closes the wheel either way)
+function EmoteWheel.Pick(i)
+	local s = ui.Slots and ui.Slots[i]
+	if not state.Open then
+		return
+	end
+	if s and s.Id and net then
+		net:FireServer("Emote", s.Id)
+		UISound.Play("Confirm")
+	end
+	EmoteWheel.Close()
+end
+
+-- the EMOTE key / button: opens the wheel; pressed again, sends what is pointed at (or closes it)
+function EmoteWheel.Press()
+	if state.Open then
+		if state.Hi then
+			EmoteWheel.Pick(state.Hi)
+		else
+			EmoteWheel.Close()
+		end
+		return
+	end
+	EmoteWheel.Open()
+	state.Holding = true
+end
+
+-- the mouse points at a place (outside the hub)
+local function pointAt()
+	if UIS.TouchEnabled then
+		return
+	end
+	local ok, m = pcall(function()
+		return UIS:GetMouseLocation()
+	end)
+	local root = ui.Root
+	if not (ok and m and root and root.AbsoluteSize.X > 0) then
+		return
+	end
+	local c = root.AbsolutePosition + root.AbsoluteSize / 2
+	local d = Vector2.new(m.X, m.Y) - c
+	if d.Magnitude < root.AbsoluteSize.X * 0.2 or d.Magnitude > root.AbsoluteSize.X * 0.75 then
+		return
+	end
+	local deg = (math.deg(math.atan2(d.Y, d.X)) + 90) % 360 -- 0 = the top, clockwise
+	local i = math.floor(deg / (360 / Cos.WheelSize) + 0.5) % Cos.WheelSize + 1
+	if ui.Slots[i].Id and i ~= state.Hi then
+		EmoteWheel.Highlight(i)
+	end
+end
+EmoteWheel.PointAt = pointAt
+
+-- every frame: out of a match it closes; a long hold let go sends what is pointed at
+function EmoteWheel.Step(now, inMatch)
+	if not state.Open then
+		return
+	end
+	if not inMatch then
+		EmoteWheel.Close()
+		return
+	end
+	fill()
+	pointAt()
+	if state.Holding and not Input.Held("Emote") then
+		state.Holding = false
+		if os.clock() - state.At >= HOLD and state.Hi then
+			EmoteWheel.Pick(state.Hi)
+		end
+	end
+end
+
+return EmoteWheel
+]==],
 ["EndingScreen"] = [==[--[[
 	ENDING SCREEN  (StarterPlayerScripts.Duels.EndingScreen)   an ARCADE ending, over everything
 	After an arcade clear the server sends Net "Progress" { Kind = "Ending", Fighter }: the fighter's ending
@@ -19220,6 +19600,7 @@ local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
+local EmoteWheel = require(script.Parent:WaitForChild("EmoteWheel"))
 
 local player = Players.LocalPlayer
 local M = DuelConfig.Move
@@ -19227,6 +19608,7 @@ local CB = DuelConfig.Combat
 local Net = RS.Duels:WaitForChild("Net")
 local KnockoutPlay = require(script.Parent:WaitForChild("KnockoutPlay"))
 KnockoutPlay.SetNet(Net)
+EmoteWheel.Build(player:WaitForChild("PlayerGui"), Net)
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 
 -- Roblox's own walk controls would also move the body (and in 3D); the duel reads its own keys instead.
@@ -19483,12 +19865,9 @@ local function fight(char, root, hum, now, grounded)
 	if Input.Take("Burst", 0.12) and act == "hurt" then
 		Net:FireServer("Burst")
 	end
-	-- EMOTE: the equipped one over your fighter (the server checks you own it and how often)
+	-- EMOTE: the key opens the EMOTE WHEEL; the server checks you own what is sent and how often
 	if Input.Take("Emote", 0.12) then
-		local id = Players.LocalPlayer:GetAttribute("Emote") or ""
-		if id ~= "" then
-			Net:FireServer("Emote", id)
-		end
+		EmoteWheel.Press()
 	end
 	if act == "thrown" and (Input.TakeAttack(0.12) or Input.Take("Block", 0.12)) then
 		Net:FireServer("Throw", char:GetAttribute("Face") or 1)
@@ -19660,6 +20039,7 @@ local function control(now)
 	end
 	-- a menu covers the fight: the body stands still and no key reaches it
 	local playing = Menu.Current == "Game" and not Menu.Paused
+	EmoteWheel.Step(now, playing)
 	if Input.Enabled() ~= playing then
 		Input.SetEnabled(playing)
 		if not playing then
@@ -21850,6 +22230,8 @@ function Menu.Init(remote)
 			end
 		elseif msg == "Coins" and type(a) == "number" and a > 0 and b == "IntroRefund" then
 			Menu.Toast("EVERY FIGHTER HAS THEIR OWN ENTRANCE NOW: YOUR INTROS ARE REFUNDED, +" .. a .. " COINS")
+		elseif msg == "Coins" and type(a) == "number" and a > 0 and b == "EmoteRefund" then
+			Menu.Toast("GG, WOW! AND HMM? ARE FREE FOR EVERYONE NOW: YOUR COINS ARE BACK, +" .. a .. " COINS")
 		elseif msg == "Coins" and type(a) == "number" and a > 0 then
 			Menu.Toast("+" .. a .. " COINS")
 		elseif msg == "Busy" then -- every match instance on this server is in use
@@ -25443,6 +25825,10 @@ local function equipped(it)
 	if it.Kind == "Skin" then
 		return (d.Equipped.Skins or {})[fighterName(it) or ""] == it.Id
 	end
+	if it.Kind == "Emote" then -- emotes: on the EMOTE WHEEL (up to Cosmetics.WheelSize of them)
+		local club = d.Club ~= nil and d.Club.Active == true
+		return table.find(DuelConfig.Cosmetics.Wheel(d.Equipped, d.Owned, club), it.Id) ~= nil
+	end
 	return d.Equipped[it.Kind] == it.Id
 end
 
@@ -25697,10 +26083,16 @@ local function status(e)
 	if e.Kind == "item" then
 		local it = e.Item
 		if equipped(it) then
+			if it.Kind == "Emote" then
+				return "ON WHEEL", "TAKE OFF", C.Gold, true
+			end
 			return "EQUIPPED", "UNEQUIP", C.Gold, true
 		elseif owns(it) then
 			if it.Club and not clubOn() then
 				return "CLUB ONLY", "CLUB ONLY", SLATE, false
+			end
+			if it.Kind == "Emote" then
+				return "OWNED", "ADD TO WHEEL", C.Blue, true
 			end
 			return "OWNED", "EQUIP", C.Blue, true
 		elseif it.Robux then
@@ -25823,6 +26215,8 @@ local function act(e)
 		if equipped(it) then
 			if it.Kind == "Skin" then
 				net:FireServer("Equip", "Skin", fighterName(it))
+			elseif it.Kind == "Emote" then
+				net:FireServer("Equip", "Wheel", it.Id)
 			else
 				net:FireServer("Equip", it.Kind)
 			end
@@ -26596,11 +26990,11 @@ function TouchControls.Step(model, now)
 			end
 		end
 	end
-	-- EMOTE: only with an emote equipped
+	-- EMOTE: opens the emote wheel (shown while there is anything on it)
 	local em = TouchControls.Buttons.Emote
 	if em then
 		local lp = game:GetService("Players").LocalPlayer
-		em.B.Visible = lp ~= nil and (lp:GetAttribute("Emote") or "") ~= ""
+		em.B.Visible = lp ~= nil and (lp:GetAttribute("EmoteWheel") or "") ~= ""
 	end
 	-- ULT: the empty part of the meter darkens it; full, the ring pulses gold to red and the disc lights up
 	local u = TouchControls.Buttons.Ultimate
@@ -28650,6 +29044,39 @@ local DuelConfig = env.require(RS.Duels.DuelConfig)
 -- here and checked on their own in the NEW SPRITE FORMAT block
 local REAL_V2 = DuelConfig.Art.V2
 DuelConfig.Art.V2 = {}
+-- ROBUX IDS: the real ones the owner created are whole numbers, and nothing has a price written in code (Roblox
+-- gives it). The rest of the run is about what the game does before and after an id is set up, so (test only)
+-- every id is put back to 0 here, as on a place with nothing created yet, and the store checks below set the
+-- ones they need.
+do
+	local Cm = DuelConfig.Cosmetics
+	local all, bad = {}, {}
+	local function look(t, key)
+		if type(t) == "table" and t.Id ~= nil then
+			table.insert(all, { t, key })
+			local id = t.Id
+			if not (type(id) == "number" and id >= 0 and id % 1 == 0) or t.Price ~= nil then
+				table.insert(bad, tostring(key))
+			end
+		end
+	end
+	for _, c in ipairs(DuelConfig.Products.Coins) do look(c, c.Key) end
+	for _, pass in ipairs(DuelConfig.Products.Passes) do look(pass, pass.Key) end
+	for _, b in ipairs(Cm.Bundles) do look(b, b.Key) end
+	for _, it in ipairs(Cm.Items) do
+		if it.Robux then look(it.Robux, it.Id) end
+	end
+	look(Cm.Season.PremiumProduct, "SeasonPremium")
+	local real = 0
+	for _, e in ipairs(all) do
+		real += e[1].Id > 0 and 1 or 0
+	end
+	check(#bad == 0, "every Robux id is a whole number and no pass or product has a written price (" .. table.concat(bad, ",") .. ")")
+	print("  (" .. real .. " Robux ids set up; this run zeroes them to test both ways)")
+	for _, e in ipairs(all) do
+		e[1].Id = 0
+	end
+end
 local Maps = env.require(RS.Duels.Maps)
 local Motion = env.require(RS.Duels.Motion)
 local Sheet = env.require(RS.Duels.DuelSheet)
@@ -29355,10 +29782,13 @@ do -- INTROS RETIRED (SchemaVersion 6): each one owned is paid back in coins onc
 	local Cm = DuelConfig.Cosmetics
 	local old = { SchemaVersion = 5, Coins = 100, Owned = { IntroSmoke = true, IntroStorm = true, TrailEmber = true }, Log = {} }
 	local t = Profile.Migrate(old)
-	check(t.SchemaVersion == 6 and t.Coins == 100 + Cm.Retired.IntroSmoke + Cm.Retired.IntroStorm and t.IntroRefund == Cm.Retired.IntroSmoke + Cm.Retired.IntroStorm, "v6: owned intros become their coins")
+	check(t.SchemaVersion >= 6 and t.Coins == 100 + Cm.Retired.IntroSmoke + Cm.Retired.IntroStorm and t.IntroRefund == Cm.Retired.IntroSmoke + Cm.Retired.IntroStorm, "v6: owned intros become their coins")
 	check(t.Owned.IntroSmoke == nil and t.Owned.TrailEmber == true and t.Log[#t.Log].R == "Intro refund", "v6: only the intros go, and the refund is logged")
 	local again = Profile.Migrate(t)
 	check(again.Coins == t.Coins, "the refund is paid once")
+	local e = Profile.Migrate({ SchemaVersion = 6, Coins = 10, Owned = { EmoteGG = true, EmoteHaha = true }, Log = {} })
+	check(e.SchemaVersion == 7 and e.Coins == 10 + Cm.MadeFree.EmoteGG and e.EmoteRefund == Cm.MadeFree.EmoteGG and e.Log[#e.Log].R == "Free emotes refund", "v7: a bought GG is paid back (it is free now)")
+	check(Profile.Migrate(e).Coins == e.Coins, "v7: paid once")
 	local none = Profile.Migrate({ SchemaVersion = 5, Coins = 40, Owned = { TrailEmber = true } })
 	check(none.Coins == 40 and none.IntroRefund == nil, "no intros owned: nothing changes")
 	local intro = false
@@ -32719,8 +33149,6 @@ do
 	check(d.Equipped.Skins[fname] == nil and u.Character:GetAttribute("Skin") == "", "Equip(Skin, fighter): own colours again, the body too")
 	send(u, "Equip", skin.Id)
 	-- emotes: owned, in a match, not too often
-	send(u, "Emote", "EmoteGG")
-	check(u.Character:GetAttribute("EmoteN") == nil, "an emote you do not own does nothing")
 	local emote
 	for _, it in ipairs(C.Items) do
 		if it.Kind == "Emote" and (it.Price or 0) > 0 then
@@ -32728,7 +33156,41 @@ do
 			break
 		end
 	end
+	send(u, "Emote", emote.Id)
+	check(u.Character:GetAttribute("EmoteN") == nil, "an emote you do not own does nothing")
+	-- the EMOTE WHEEL: the 3 free emotes are everyone's and start on it; a bought one joins it
+	for _, id in ipairs(C.FreeEmotes) do
+		check(d.Owned[id] == true and C.ById[id].Price == nil, "free for everyone: " .. id)
+	end
+	check(#C.FreeEmotes == 3 and u:GetAttribute("EmoteWheel") == table.concat(C.FreeEmotes, ","), "a new player's wheel: the 3 free emotes")
 	send(u, "Buy", emote.Id)
+	check(string.find(u:GetAttribute("EmoteWheel"), emote.Id, 1, true) ~= nil, "a bought emote goes on the wheel")
+	send(u, "Equip", "Wheel", emote.Id)
+	check(string.find(u:GetAttribute("EmoteWheel"), emote.Id, 1, true) == nil and d.Owned[emote.Id], "TAKE OFF: off the wheel, still owned")
+	send(u, "Equip", "Wheel", 12345)
+	check(u:GetAttribute("EmoteWheel") == table.concat(C.FreeEmotes, ","), "a bad id changes nothing")
+	local many = {}
+	for _, it in ipairs(C.Items) do
+		if it.Kind == "Emote" and not it.Club and not it.Season then
+			d.Owned[it.Id] = true
+			table.insert(many, it.Id)
+		end
+	end
+	check(#many > C.WheelSize, "(more emotes than places to test the cap)")
+	for _, id in ipairs(many) do
+		send(u, "Equip", id)
+		E.__STEP(0.5) -- (under the server's request limit)
+	end
+	local list = string.split(u:GetAttribute("EmoteWheel"), ",")
+	check(#list == C.WheelSize and list[#list] == many[#many], "at most " .. C.WheelSize .. " on the wheel; a new one takes the last place")
+	for _, id in ipairs(many) do
+		if not table.find(C.FreeEmotes, id) and id ~= emote.Id then
+			d.Owned[id] = nil
+		end
+	end
+	d.Equipped.Wheel = nil
+	E.__STEP(2)
+	send(u, "Equip", emote.Id)
 	send(u, "Emote", emote.Id)
 	check(u.Character:GetAttribute("EmoteId") == emote.Id and u.Character:GetAttribute("EmoteN") == 1, "an owned emote shows over the fighter")
 	send(u, "Emote", emote.Id)
@@ -32742,6 +33204,35 @@ do
 	send(u, "Equip", "Skin", fname)
 	send(u, "UseLoadout", 1)
 	check(d.Loadouts[1].Name == "MAIN" and d.Equipped.Emote == emote.Id and d.Equipped.Skins[fname] == skin.Id, "a saved loadout puts every slot and skin back")
+	do -- the EMOTE WHEEL on screen: one key opens it, 8 places, a pick sends that emote and closes it
+		local EW = env.require(cfolder.EmoteWheel)
+		local pg = p1.PlayerGui
+		local sent = {}
+		local fake = { FireServer = function(_, ...) table.insert(sent, { ... }) end }
+		local had = p1:GetAttribute("EmoteWheel")
+		p1:SetAttribute("EmoteWheel", "EmoteGG,EmoteWow,EmoteHmm," .. emote.Id)
+		local g = EW.Build(pg, fake)
+		check(g.Name == "DuelEmoteWheel" and not g.Enabled and #g.Wheel:GetChildren() >= C.WheelSize, "the wheel is built (" .. C.WheelSize .. " places) and hidden")
+		EW.Press()
+		check(EW.IsOpen() and g.Enabled and EW.List()[4] == emote.Id, "the EMOTE key opens it with the player's emotes")
+		check(g.Wheel.Slot1.Free.Visible and not g.Wheel.Slot4.Free.Visible and g.Wheel.Slot5.Empty.Visible, "free ones are marked FREE; empty places say where more come from")
+		EW.Scroll(1)
+		EW.Scroll(1)
+		check(g.Wheel.Hub.EmoteName.Text == C.ById.EmoteWow.Name, "the mouse wheel goes round the filled places")
+		EW.Press()
+		check(not EW.IsOpen() and sent[1] and sent[1][1] == "Emote" and sent[1][2] == "EmoteWow", "pressing again sends the one picked and closes")
+		EW.Press()
+		click(g.Wheel.Slot4)
+		check(sent[2] and sent[2][2] == emote.Id and not EW.IsOpen(), "clicking a place sends it")
+		EW.Press()
+		click(g.Wheel.Slot7)
+		check(#sent == 2 and not EW.IsOpen(), "an empty place sends nothing")
+		EW.Press()
+		EW.Step(0, false)
+		check(not EW.IsOpen(), "out of the match (menu or pause) it closes")
+		p1:SetAttribute("EmoteWheel", had)
+		EW.Build(pg, Net)
+	end
 	send(u, "SaveLoadout", 3, "X")
 	check(d.Loadouts[3] == nil, "slot 3 needs the loadout pass")
 	ProfileM.SetPass(u, "Loadouts", true)

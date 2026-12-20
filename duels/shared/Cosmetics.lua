@@ -73,6 +73,13 @@ Cosmetics.Loadouts = { Base = 2, Extra = 3, NameMax = 16 }
 -- emotes: one per this many seconds, and never during the ultimate cut-in
 Cosmetics.EmoteGap = 3
 Cosmetics.EmoteTime = 1.8 -- how long the bubble stays up
+-- THE EMOTE WHEEL: one button opens it, up to WheelSize emotes on it. FreeEmotes everyone owns from the start
+-- (on the wheel already); the others (coins, the Emote Pack, the Supporter Pack, the season) go on it when
+-- bought, or from SHOP > EMOTES (ADD TO WHEEL / TAKE OFF). Saved as Equipped.Wheel (nil: the default wheel).
+Cosmetics.WheelSize = 8
+Cosmetics.FreeEmotes = { "EmoteGG", "EmoteWow", "EmoteHmm" }
+-- emotes that used to cost coins and are free now: what each one cost (paid back once, Profile SchemaVersion 7)
+Cosmetics.MadeFree = { EmoteGG = 150, EmoteWow = 150, EmoteHmm = 150 }
 
 Cosmetics.Items = {
 	-- CHARACTER SKINS: one costume per fighter (Recolor = { hue turn in degrees, saturation x, brightness x [, grey tint hue, grey tint amount] })
@@ -118,9 +125,9 @@ Cosmetics.Items = {
 	-- INTRO ANIMATIONS: on your fighter as round 1 starts
 
 	-- EMOTES: a pixel sticker in a bubble over your fighter
-	{ Id = "EmoteGG", Kind = "Emote", Name = "GG", Price = 150, Sticker = "GG" },
-	{ Id = "EmoteWow", Kind = "Emote", Name = "WOW!", Price = 150, Sticker = "Bang" },
-	{ Id = "EmoteHmm", Kind = "Emote", Name = "HMM?", Price = 150, Sticker = "Ask" },
+	{ Id = "EmoteGG", Kind = "Emote", Name = "GG", Sticker = "GG", Free = true, Source = "Free for everyone" },
+	{ Id = "EmoteWow", Kind = "Emote", Name = "WOW!", Sticker = "Bang", Free = true, Source = "Free for everyone" },
+	{ Id = "EmoteHmm", Kind = "Emote", Name = "HMM?", Sticker = "Ask", Free = true, Source = "Free for everyone" },
 	{ Id = "EmoteHeart", Kind = "Emote", Name = "RESPECT", Price = 200, Sticker = "Heart" },
 	{ Id = "EmoteHaha", Kind = "Emote", Name = "HAHA", Price = 200, Sticker = "Haha" },
 	{ Id = "EmoteSweat", Kind = "Emote", Name = "CLOSE ONE", Price = 200, Sticker = "Sweat" },
@@ -148,12 +155,12 @@ Cosmetics.Items = {
 
 	-- ROBUX EXCLUSIVES: never sold for coins. Each is its own developer product (Robux.Id, 0 = not set up: not
 	-- shown); bought again while owned (it cannot be, the shop hides BUY) the receipt pays Robux.Refund coins
-	{ Id = "TrailRoyal", Kind = "Trail", Name = "ROYAL FLAME TRAIL", Color = rgb(190, 110, 255), Source = "ROBUX STORE", Robux = { Key = "ItemTrailRoyal", Id = 0, Refund = 400 }, Desc = "Violet fire with a gold edge." },
-	{ Id = "SparkStarfall", Kind = "Spark", Name = "STARFALL SPARKS", Color = rgb(255, 236, 140), Source = "ROBUX STORE", Robux = { Key = "ItemSparkStarfall", Id = 0, Refund = 400 }, Desc = "Every hit throws tiny stars." },
-	{ Id = "UltEclipse", Kind = "UltFx", Name = "ECLIPSE", Color = rgb(30, 20, 40), Color2 = rgb(255, 200, 80), Source = "ROBUX STORE", Robux = { Key = "ItemUltEclipse", Id = 0, Refund = 600 }, Desc = "Your ultimate under a black sun." },
-	{ Id = "VictoryGoldRain", Kind = "Victory", Name = "GOLD RAIN", Style = "Fireworks", Color = rgb(255, 214, 80), Color2 = rgb(255, 250, 220), Source = "ROBUX STORE", Robux = { Key = "ItemVictoryGoldRain", Id = 0, Refund = 600 }, Desc = "The podium showered in gold." },
-	{ Id = "BorderLegend", Kind = "Border", Name = "LEGEND FRAME", Style = "Studs", Color = rgb(20, 14, 30), Color2 = rgb(255, 214, 80), Source = "ROBUX STORE", Robux = { Key = "ItemBorderLegend", Id = 0, Refund = 400 }, Desc = "Black lacquer, gold studs." },
-	{ Id = "TitleLegend", Kind = "Title", Name = "LEGEND", Source = "ROBUX STORE", Robux = { Key = "ItemTitleLegend", Id = 0, Refund = 300 } },
+	{ Id = "TrailRoyal", Kind = "Trail", Name = "ROYAL FLAME TRAIL", Color = rgb(190, 110, 255), Source = "ROBUX STORE", Robux = { Key = "ItemTrailRoyal", Id = 3748900878, Refund = 400 }, Desc = "Violet fire with a gold edge." },
+	{ Id = "SparkStarfall", Kind = "Spark", Name = "STARFALL SPARKS", Color = rgb(255, 236, 140), Source = "ROBUX STORE", Robux = { Key = "ItemSparkStarfall", Id = 3748900968, Refund = 400 }, Desc = "Every hit throws tiny stars." },
+	{ Id = "UltEclipse", Kind = "UltFx", Name = "ECLIPSE", Color = rgb(30, 20, 40), Color2 = rgb(255, 200, 80), Source = "ROBUX STORE", Robux = { Key = "ItemUltEclipse", Id = 3748901037, Refund = 600 }, Desc = "Your ultimate under a black sun." },
+	{ Id = "VictoryGoldRain", Kind = "Victory", Name = "GOLD RAIN", Style = "Fireworks", Color = rgb(255, 214, 80), Color2 = rgb(255, 250, 220), Source = "ROBUX STORE", Robux = { Key = "ItemVictoryGoldRain", Id = 3748901093, Refund = 600 }, Desc = "The podium showered in gold." },
+	{ Id = "BorderLegend", Kind = "Border", Name = "LEGEND FRAME", Style = "Studs", Color = rgb(20, 14, 30), Color2 = rgb(255, 214, 80), Source = "ROBUX STORE", Robux = { Key = "ItemBorderLegend", Id = 3748901163, Refund = 400 }, Desc = "Black lacquer, gold studs." },
+	{ Id = "TitleLegend", Kind = "Title", Name = "LEGEND", Source = "ROBUX STORE", Robux = { Key = "ItemTitleLegend", Id = 3748901231, Refund = 300 } },
 
 	-- BUNDLE ITEMS (Source: only in their bundle)
 	{ Id = "BannerStormcaller", Kind = "Banner", Name = "STORMCALLER PLATE", Color = rgb(60, 80, 150), Source = "Stormcaller Bundle" },
@@ -184,6 +191,10 @@ Cosmetics.Items = {
 	{ Id = "VictoryS1", Kind = "Victory", Name = "DAYBREAK", Style = "Lanterns", Color = rgb(255, 190, 90), Color2 = rgb(255, 245, 220), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "TitleS1Plus", Kind = "Title", Name = "DAWNBRINGER", Season = "S1", Source = "Season 1 premium track" },
 }
+Cosmetics.ById = {}
+for _, it in ipairs(Cosmetics.Items) do
+	Cosmetics.ById[it.Id] = it
+end
 
 -- RETIRED items (no longer in the catalogue): { [id] = coins refunded to anyone who owned it }. Profile's
 -- SchemaVersion 6 pays it once and removes the item, so nothing anyone had is simply lost. Keep this list.
@@ -197,18 +208,18 @@ Cosmetics.Retired = {
 -- GAME PASSES added to DuelConfig.Products.Passes (VIP, FIGHTER PASS and FOUNDER PACK are there already).
 -- Every perk is cosmetic or a convenience; Grants are kept for good.
 Cosmetics.Passes = {
-	{ Key = "Supporter", Id = 0, Name = "SUPPORTER PACK", Lines = { "SUPPORTER TITLE, PLATE AND FRAME", "THANK YOU EMOTE" }, Grants = { "TitleSupporter", "BannerSupporter", "BorderSupporter", "EmoteThanks" } },
-	{ Key = "Loadouts", Id = 0, Name = "EXTRA LOADOUT SLOTS", Lines = { "+3 COSMETIC LOADOUT SLOTS" } },
-	{ Key = "EmotePack", Id = 0, Name = "EMOTE PACK", Lines = { "4 EXCLUSIVE EMOTES" }, Grants = { "EmoteStar", "EmoteRage", "EmoteBow", "EmoteZzz" } },
+	{ Key = "Supporter", Id = 2128763176, Name = "SUPPORTER PACK", Lines = { "SUPPORTER TITLE, PLATE AND FRAME", "THANK YOU EMOTE" }, Grants = { "TitleSupporter", "BannerSupporter", "BorderSupporter", "EmoteThanks" } },
+	{ Key = "Loadouts", Id = 2131451119, Name = "EXTRA LOADOUT SLOTS", Lines = { "+3 COSMETIC LOADOUT SLOTS" } },
+	{ Key = "EmotePack", Id = 2129885265, Name = "EMOTE PACK", Lines = { "4 EXCLUSIVE EMOTES" }, Grants = { "EmoteStar", "EmoteRage", "EmoteBow", "EmoteZzz" } },
 }
 
 -- BUNDLES: developer products (bought again only if something in them is not owned yet). Grants are items;
 -- Coins come with it; if every item is owned already when the receipt arrives, Refund coins are given instead
 -- so nothing paid for is ever lost.
 Cosmetics.Bundles = {
-	{ Key = "BundleStorm", Id = 0, Name = "STORMCALLER BUNDLE", Grants = { "BannerStormcaller", "BorderStormcaller", "TitleStormcaller", "TrailFrost" }, Coins = 0, Refund = 1200 },
-	{ Key = "BundleNight", Id = 0, Name = "NIGHTFALL BUNDLE", Grants = { "BannerNightfall", "BorderNightfall", "TitleNightfall", "TrailVoid", "UltVoid" }, Coins = 0, Refund = 1200 },
-	{ Key = "BundleStarter", Id = 0, Name = "STARTER BUNDLE", Grants = { "TrailEmber", "SparkEmber", "EmoteGG", "BorderBronze" }, Coins = 500, Refund = 500, Desc = "Four cosmetics and 500 Clash Coins." },
+	{ Key = "BundleStorm", Id = 3748901309, Name = "STORMCALLER BUNDLE", Grants = { "BannerStormcaller", "BorderStormcaller", "TitleStormcaller", "TrailFrost" }, Coins = 0, Refund = 1200 },
+	{ Key = "BundleNight", Id = 3748901385, Name = "NIGHTFALL BUNDLE", Grants = { "BannerNightfall", "BorderNightfall", "TitleNightfall", "TrailVoid", "UltVoid" }, Coins = 0, Refund = 1200 },
+	{ Key = "BundleStarter", Id = 3748901448, Name = "STARTER BUNDLE", Grants = { "TrailEmber", "SparkEmber", "EmoteHaha", "BorderBronze" }, Coins = 500, Refund = 500, Desc = "Four cosmetics and 500 Clash Coins." },
 }
 
 -- PIXEL CLASH CLUB: a Roblox subscription (Id = "EXP-..." from the Creator Hub; "" = not set up: never shown).
@@ -235,7 +246,7 @@ Cosmetics.Season = {
 	EndsAt = 0,
 	Levels = 30,
 	XpPerLevel = 1000,
-	PremiumProduct = { Key = "SeasonPremiumS1", Id = 0 },
+	PremiumProduct = { Key = "SeasonPremiumS1", Id = 3748901503 },
 	-- season missions: counted over the whole season (the same stats as the daily missions)
 	Missions = {
 		{ Id = "S_Play50", Text = "PLAY 50 MATCHES", Stat = "Matches", Goal = 50, Xp = 2000 },
@@ -316,6 +327,33 @@ function Cosmetics.Usable(it, clubActive)
 		return false
 	end
 	return Cosmetics.Uploaded(it)
+end
+
+-- THE EMOTE WHEEL for a profile: the saved one (only emotes owned and usable, no repeats, at most WheelSize),
+-- or with none saved the free emotes and then every other owned emote in catalogue order
+function Cosmetics.Wheel(equipped, owned, clubActive)
+	local out, seen = {}, {}
+	local function add(id)
+		local it = Cosmetics.ById[id]
+		if #out < Cosmetics.WheelSize and not seen[id] and it and it.Kind == "Emote" and owned and owned[id] and Cosmetics.Usable(it, clubActive) then
+			seen[id] = true
+			table.insert(out, id)
+		end
+	end
+	local saved = type(equipped) == "table" and equipped.Wheel
+	if type(saved) == "table" then
+		for _, id in ipairs(saved) do
+			add(id)
+		end
+		return out
+	end
+	for _, id in ipairs(Cosmetics.FreeEmotes) do
+		add(id)
+	end
+	for _, it in ipairs(Cosmetics.Items) do
+		add(it.Id)
+	end
+	return out
 end
 
 -- SEASON

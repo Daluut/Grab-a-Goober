@@ -101,6 +101,7 @@ function ACTIONS.Give(player, d, id)
 		return false, "NO SUCH ITEM"
 	end
 	d.Owned[id] = true
+	Profile.ToWheel(d, id, false) -- (an emote: on the wheel if there is room)
 	Profile.Changed(player)
 	return true, "GIVEN: " .. it.Name
 end

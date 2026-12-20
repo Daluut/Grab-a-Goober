@@ -292,6 +292,11 @@ function Handlers.Equip(player, id, fighter)
 		if fighter then
 			Profile.Unequip(player, "Skin", fighter)
 		end
+	elseif id == "Wheel" then -- ("Wheel", emoteId): that emote off the emote wheel
+		fighter = V.Str(fighter, 40)
+		if fighter then
+			Profile.Unequip(player, "Wheel", fighter)
+		end
 	elseif id then
 		Profile.Equip(player, id)
 	end

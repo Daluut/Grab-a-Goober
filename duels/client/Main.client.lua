@@ -27,6 +27,7 @@ local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
+local EmoteWheel = require(script.Parent:WaitForChild("EmoteWheel"))
 
 local player = Players.LocalPlayer
 local M = DuelConfig.Move
@@ -34,6 +35,7 @@ local CB = DuelConfig.Combat
 local Net = RS.Duels:WaitForChild("Net")
 local KnockoutPlay = require(script.Parent:WaitForChild("KnockoutPlay"))
 KnockoutPlay.SetNet(Net)
+EmoteWheel.Build(player:WaitForChild("PlayerGui"), Net)
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 
 -- Roblox's own walk controls would also move the body (and in 3D); the duel reads its own keys instead.
@@ -290,12 +292,9 @@ local function fight(char, root, hum, now, grounded)
 	if Input.Take("Burst", 0.12) and act == "hurt" then
 		Net:FireServer("Burst")
 	end
-	-- EMOTE: the equipped one over your fighter (the server checks you own it and how often)
+	-- EMOTE: the key opens the EMOTE WHEEL; the server checks you own what is sent and how often
 	if Input.Take("Emote", 0.12) then
-		local id = Players.LocalPlayer:GetAttribute("Emote") or ""
-		if id ~= "" then
-			Net:FireServer("Emote", id)
-		end
+		EmoteWheel.Press()
 	end
 	if act == "thrown" and (Input.TakeAttack(0.12) or Input.Take("Block", 0.12)) then
 		Net:FireServer("Throw", char:GetAttribute("Face") or 1)
@@ -467,6 +466,7 @@ local function control(now)
 	end
 	-- a menu covers the fight: the body stands still and no key reaches it
 	local playing = Menu.Current == "Game" and not Menu.Paused
+	EmoteWheel.Step(now, playing)
 	if Input.Enabled() ~= playing then
 		Input.SetEnabled(playing)
 		if not playing then

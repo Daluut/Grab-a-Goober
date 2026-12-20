@@ -526,6 +526,31 @@ scene("skins", function()
 	send(p1, "Leave")
 	E.__STEP(DuelConfig.PickCooldown + 1)
 end)
+scene("emote wheel", function()
+	local ProfileS = env.require(sfolder.Profile)
+	local pd = ProfileS.Get(p1)
+	pd.Owned.EmoteHeart, pd.Owned.EmoteFire, pd.Owned.EmoteStar = true, true, true
+	pd.Equipped.Wheel = nil
+	send(p1, "GetProfile")
+	go("Main")
+	E.__STEP(DuelConfig.PickCooldown + 0.2)
+	send(p1, "VsCpu", 1, "Easy", 3, "LanternShrine")
+	for _ = 1, 120 do
+		if mattr("DuelPhase") == "fight" then
+			break
+		end
+		E.__STEP(0.1)
+	end
+	local EW = env.require(cfolder.EmoteWheel)
+	EW.Press()
+	EW.Scroll(1)
+	EW.Scroll(1)
+	E.__STEP(0.2)
+	shot("83_emote_wheel")
+	EW.Close()
+	send(p1, "Leave")
+	E.__STEP(DuelConfig.PickCooldown + 1)
+end)
 scene("entrances", function()
 	for _, p in ipairs(Players:GetPlayers()) do
 		Net.OnServerEvent:Fire(p, "Leave")

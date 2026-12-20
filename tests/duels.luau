@@ -92,6 +92,39 @@ local DuelConfig = env.require(RS.Duels.DuelConfig)
 -- here and checked on their own in the NEW SPRITE FORMAT block
 local REAL_V2 = DuelConfig.Art.V2
 DuelConfig.Art.V2 = {}
+-- ROBUX IDS: the real ones the owner created are whole numbers, and nothing has a price written in code (Roblox
+-- gives it). The rest of the run is about what the game does before and after an id is set up, so (test only)
+-- every id is put back to 0 here, as on a place with nothing created yet, and the store checks below set the
+-- ones they need.
+do
+	local Cm = DuelConfig.Cosmetics
+	local all, bad = {}, {}
+	local function look(t, key)
+		if type(t) == "table" and t.Id ~= nil then
+			table.insert(all, { t, key })
+			local id = t.Id
+			if not (type(id) == "number" and id >= 0 and id % 1 == 0) or t.Price ~= nil then
+				table.insert(bad, tostring(key))
+			end
+		end
+	end
+	for _, c in ipairs(DuelConfig.Products.Coins) do look(c, c.Key) end
+	for _, pass in ipairs(DuelConfig.Products.Passes) do look(pass, pass.Key) end
+	for _, b in ipairs(Cm.Bundles) do look(b, b.Key) end
+	for _, it in ipairs(Cm.Items) do
+		if it.Robux then look(it.Robux, it.Id) end
+	end
+	look(Cm.Season.PremiumProduct, "SeasonPremium")
+	local real = 0
+	for _, e in ipairs(all) do
+		real += e[1].Id > 0 and 1 or 0
+	end
+	check(#bad == 0, "every Robux id is a whole number and no pass or product has a written price (" .. table.concat(bad, ",") .. ")")
+	print("  (" .. real .. " Robux ids set up; this run zeroes them to test both ways)")
+	for _, e in ipairs(all) do
+		e[1].Id = 0
+	end
+end
 local Maps = env.require(RS.Duels.Maps)
 local Motion = env.require(RS.Duels.Motion)
 local Sheet = env.require(RS.Duels.DuelSheet)
@@ -797,10 +830,13 @@ do -- INTROS RETIRED (SchemaVersion 6): each one owned is paid back in coins onc
 	local Cm = DuelConfig.Cosmetics
 	local old = { SchemaVersion = 5, Coins = 100, Owned = { IntroSmoke = true, IntroStorm = true, TrailEmber = true }, Log = {} }
 	local t = Profile.Migrate(old)
-	check(t.SchemaVersion == 6 and t.Coins == 100 + Cm.Retired.IntroSmoke + Cm.Retired.IntroStorm and t.IntroRefund == Cm.Retired.IntroSmoke + Cm.Retired.IntroStorm, "v6: owned intros become their coins")
+	check(t.SchemaVersion >= 6 and t.Coins == 100 + Cm.Retired.IntroSmoke + Cm.Retired.IntroStorm and t.IntroRefund == Cm.Retired.IntroSmoke + Cm.Retired.IntroStorm, "v6: owned intros become their coins")
 	check(t.Owned.IntroSmoke == nil and t.Owned.TrailEmber == true and t.Log[#t.Log].R == "Intro refund", "v6: only the intros go, and the refund is logged")
 	local again = Profile.Migrate(t)
 	check(again.Coins == t.Coins, "the refund is paid once")
+	local e = Profile.Migrate({ SchemaVersion = 6, Coins = 10, Owned = { EmoteGG = true, EmoteHaha = true }, Log = {} })
+	check(e.SchemaVersion == 7 and e.Coins == 10 + Cm.MadeFree.EmoteGG and e.EmoteRefund == Cm.MadeFree.EmoteGG and e.Log[#e.Log].R == "Free emotes refund", "v7: a bought GG is paid back (it is free now)")
+	check(Profile.Migrate(e).Coins == e.Coins, "v7: paid once")
 	local none = Profile.Migrate({ SchemaVersion = 5, Coins = 40, Owned = { TrailEmber = true } })
 	check(none.Coins == 40 and none.IntroRefund == nil, "no intros owned: nothing changes")
 	local intro = false
@@ -4161,8 +4197,6 @@ do
 	check(d.Equipped.Skins[fname] == nil and u.Character:GetAttribute("Skin") == "", "Equip(Skin, fighter): own colours again, the body too")
 	send(u, "Equip", skin.Id)
 	-- emotes: owned, in a match, not too often
-	send(u, "Emote", "EmoteGG")
-	check(u.Character:GetAttribute("EmoteN") == nil, "an emote you do not own does nothing")
 	local emote
 	for _, it in ipairs(C.Items) do
 		if it.Kind == "Emote" and (it.Price or 0) > 0 then
@@ -4170,7 +4204,41 @@ do
 			break
 		end
 	end
+	send(u, "Emote", emote.Id)
+	check(u.Character:GetAttribute("EmoteN") == nil, "an emote you do not own does nothing")
+	-- the EMOTE WHEEL: the 3 free emotes are everyone's and start on it; a bought one joins it
+	for _, id in ipairs(C.FreeEmotes) do
+		check(d.Owned[id] == true and C.ById[id].Price == nil, "free for everyone: " .. id)
+	end
+	check(#C.FreeEmotes == 3 and u:GetAttribute("EmoteWheel") == table.concat(C.FreeEmotes, ","), "a new player's wheel: the 3 free emotes")
 	send(u, "Buy", emote.Id)
+	check(string.find(u:GetAttribute("EmoteWheel"), emote.Id, 1, true) ~= nil, "a bought emote goes on the wheel")
+	send(u, "Equip", "Wheel", emote.Id)
+	check(string.find(u:GetAttribute("EmoteWheel"), emote.Id, 1, true) == nil and d.Owned[emote.Id], "TAKE OFF: off the wheel, still owned")
+	send(u, "Equip", "Wheel", 12345)
+	check(u:GetAttribute("EmoteWheel") == table.concat(C.FreeEmotes, ","), "a bad id changes nothing")
+	local many = {}
+	for _, it in ipairs(C.Items) do
+		if it.Kind == "Emote" and not it.Club and not it.Season then
+			d.Owned[it.Id] = true
+			table.insert(many, it.Id)
+		end
+	end
+	check(#many > C.WheelSize, "(more emotes than places to test the cap)")
+	for _, id in ipairs(many) do
+		send(u, "Equip", id)
+		E.__STEP(0.5) -- (under the server's request limit)
+	end
+	local list = string.split(u:GetAttribute("EmoteWheel"), ",")
+	check(#list == C.WheelSize and list[#list] == many[#many], "at most " .. C.WheelSize .. " on the wheel; a new one takes the last place")
+	for _, id in ipairs(many) do
+		if not table.find(C.FreeEmotes, id) and id ~= emote.Id then
+			d.Owned[id] = nil
+		end
+	end
+	d.Equipped.Wheel = nil
+	E.__STEP(2)
+	send(u, "Equip", emote.Id)
 	send(u, "Emote", emote.Id)
 	check(u.Character:GetAttribute("EmoteId") == emote.Id and u.Character:GetAttribute("EmoteN") == 1, "an owned emote shows over the fighter")
 	send(u, "Emote", emote.Id)
@@ -4184,6 +4252,35 @@ do
 	send(u, "Equip", "Skin", fname)
 	send(u, "UseLoadout", 1)
 	check(d.Loadouts[1].Name == "MAIN" and d.Equipped.Emote == emote.Id and d.Equipped.Skins[fname] == skin.Id, "a saved loadout puts every slot and skin back")
+	do -- the EMOTE WHEEL on screen: one key opens it, 8 places, a pick sends that emote and closes it
+		local EW = env.require(cfolder.EmoteWheel)
+		local pg = p1.PlayerGui
+		local sent = {}
+		local fake = { FireServer = function(_, ...) table.insert(sent, { ... }) end }
+		local had = p1:GetAttribute("EmoteWheel")
+		p1:SetAttribute("EmoteWheel", "EmoteGG,EmoteWow,EmoteHmm," .. emote.Id)
+		local g = EW.Build(pg, fake)
+		check(g.Name == "DuelEmoteWheel" and not g.Enabled and #g.Wheel:GetChildren() >= C.WheelSize, "the wheel is built (" .. C.WheelSize .. " places) and hidden")
+		EW.Press()
+		check(EW.IsOpen() and g.Enabled and EW.List()[4] == emote.Id, "the EMOTE key opens it with the player's emotes")
+		check(g.Wheel.Slot1.Free.Visible and not g.Wheel.Slot4.Free.Visible and g.Wheel.Slot5.Empty.Visible, "free ones are marked FREE; empty places say where more come from")
+		EW.Scroll(1)
+		EW.Scroll(1)
+		check(g.Wheel.Hub.EmoteName.Text == C.ById.EmoteWow.Name, "the mouse wheel goes round the filled places")
+		EW.Press()
+		check(not EW.IsOpen() and sent[1] and sent[1][1] == "Emote" and sent[1][2] == "EmoteWow", "pressing again sends the one picked and closes")
+		EW.Press()
+		click(g.Wheel.Slot4)
+		check(sent[2] and sent[2][2] == emote.Id and not EW.IsOpen(), "clicking a place sends it")
+		EW.Press()
+		click(g.Wheel.Slot7)
+		check(#sent == 2 and not EW.IsOpen(), "an empty place sends nothing")
+		EW.Press()
+		EW.Step(0, false)
+		check(not EW.IsOpen(), "out of the match (menu or pause) it closes")
+		p1:SetAttribute("EmoteWheel", had)
+		EW.Build(pg, Net)
+	end
 	send(u, "SaveLoadout", 3, "X")
 	check(d.Loadouts[3] == nil, "slot 3 needs the loadout pass")
 	ProfileM.SetPass(u, "Loadouts", true)

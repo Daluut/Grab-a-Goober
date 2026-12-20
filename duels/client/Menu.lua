@@ -697,6 +697,8 @@ function Menu.Init(remote)
 			end
 		elseif msg == "Coins" and type(a) == "number" and a > 0 and b == "IntroRefund" then
 			Menu.Toast("EVERY FIGHTER HAS THEIR OWN ENTRANCE NOW: YOUR INTROS ARE REFUNDED, +" .. a .. " COINS")
+		elseif msg == "Coins" and type(a) == "number" and a > 0 and b == "EmoteRefund" then
+			Menu.Toast("GG, WOW! AND HMM? ARE FREE FOR EVERYONE NOW: YOUR COINS ARE BACK, +" .. a .. " COINS")
 		elseif msg == "Coins" and type(a) == "number" and a > 0 then
 			Menu.Toast("+" .. a .. " COINS")
 		elseif msg == "Busy" then -- every match instance on this server is in use

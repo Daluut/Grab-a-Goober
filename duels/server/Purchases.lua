@@ -105,6 +105,7 @@ local function grant(player, entry, kind, d)
 		for _, id in ipairs(entry.Grants or {}) do
 			if DuelConfig.ShopById[id] and not d.Owned[id] then
 				d.Owned[id] = true
+				Profile.ToWheel(d, id, false) -- (an emote: on the wheel if there is room)
 				new += 1
 			end
 		end
@@ -119,6 +120,7 @@ local function grant(player, entry, kind, d)
 			assert(Profile.Grant(player, entry.Robux.Refund or 0, "refund:" .. entry.Robux.Key))
 		else
 			d.Owned[entry.Id] = true
+			Profile.ToWheel(d, entry.Id, false) -- (an emote: on the wheel if there is room)
 		end
 	elseif kind == "season" then
 		local S = Cosmetics.Season

@@ -148,6 +148,10 @@ local function equipped(it)
 	if it.Kind == "Skin" then
 		return (d.Equipped.Skins or {})[fighterName(it) or ""] == it.Id
 	end
+	if it.Kind == "Emote" then -- emotes: on the EMOTE WHEEL (up to Cosmetics.WheelSize of them)
+		local club = d.Club ~= nil and d.Club.Active == true
+		return table.find(DuelConfig.Cosmetics.Wheel(d.Equipped, d.Owned, club), it.Id) ~= nil
+	end
 	return d.Equipped[it.Kind] == it.Id
 end
 
@@ -402,10 +406,16 @@ local function status(e)
 	if e.Kind == "item" then
 		local it = e.Item
 		if equipped(it) then
+			if it.Kind == "Emote" then
+				return "ON WHEEL", "TAKE OFF", C.Gold, true
+			end
 			return "EQUIPPED", "UNEQUIP", C.Gold, true
 		elseif owns(it) then
 			if it.Club and not clubOn() then
 				return "CLUB ONLY", "CLUB ONLY", SLATE, false
+			end
+			if it.Kind == "Emote" then
+				return "OWNED", "ADD TO WHEEL", C.Blue, true
 			end
 			return "OWNED", "EQUIP", C.Blue, true
 		elseif it.Robux then
@@ -528,6 +538,8 @@ local function act(e)
 		if equipped(it) then
 			if it.Kind == "Skin" then
 				net:FireServer("Equip", "Skin", fighterName(it))
+			elseif it.Kind == "Emote" then
+				net:FireServer("Equip", "Wheel", it.Id)
 			else
 				net:FireServer("Equip", it.Kind)
 			end
