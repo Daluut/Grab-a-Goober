@@ -23,6 +23,14 @@
 	missions and login gifts. SchemaVersion 4 adds it (older records start from Progression.Blank(); nothing
 	they had changes meaning).
 	TutorialSkipped (a new field, false when missing): SKIP on the first-visit tutorial prompt; Profile.SkipTutorial.
+	COSMETICS (Duels.Cosmetics says what exists). SchemaVersion 5 adds, without changing any old field:
+	  Equipped[slot] for every Cosmetics.Slots kind (Banner, Title and Spark keep their meaning) and
+	  Equipped.Skins = { [fighterName] = skinId }; Loadouts = { { Name, Equipped } } (presets); Season =
+	  { Id, Xp, Premium, Free = { [level] = true }, Prem = { [level] = true }, Stats = {}, Done = { [missionId] = true } };
+	  Club = { Active, Month (last month paid), Gifts = { [month] = true } }.
+	  Profile.Equip(player, itemId)   Profile.Unequip(player, kind, fighterName)   Profile.Buy(player, itemId)
+	  Profile.SaveLoadout(player, slot, name)   Profile.UseLoadout(player, slot)   Profile.SetClub(player, active)
+	  Profile.Own(player, itemId)   (grants an item for good: passes, bundles, seasons, the club's monthly gift)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
@@ -30,8 +38,14 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local SafeStore = require(script.Parent:WaitForChild("SafeStore"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 
-local Profile = { SaveGap = 8, AutoSave = 60, Version = 4, MaxReceipts = 200, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
+local Profile = { SaveGap = 8, AutoSave = 60, Version = 5, MaxReceipts = 200, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
 local SHOP = DuelConfig.Shop
+local Cosmetics = DuelConfig.Cosmetics
+local SLOTS = Cosmetics.Slots
+local SLOT = {}
+for _, k in ipairs(SLOTS) do
+	SLOT[k] = true
+end
 local net
 local data, dirty, lastWrite, loaded, farm = {}, {}, {}, {}, {}
 
@@ -46,6 +60,12 @@ local function migrate(t)
 	if (tonumber(t.SchemaVersion) or 1) < 4 then
 		t.Prog = type(t.Prog) == "table" and t.Prog or Progression.Blank()
 		t.SchemaVersion = 4
+	end
+	if (tonumber(t.SchemaVersion) or 1) < 5 then
+		-- v5: cosmetics. New fields only; Owned / Equipped Banner, Title, Spark mean what they meant.
+		t.Loadouts = type(t.Loadouts) == "table" and t.Loadouts or {}
+		t.Club = type(t.Club) == "table" and t.Club or {}
+		t.SchemaVersion = 5
 	end
 	return t
 end
@@ -70,6 +90,9 @@ function Profile.Clean(t)
 		Passes = {},
 		Receipts = {},
 		Prog = Progression.Clean(t.Prog),
+		Loadouts = {},
+		Season = Profile.CleanSeason(t.Season),
+		Club = Profile.CleanClub(t.Club),
 	}
 	if type(t.Passes) == "table" then
 		for _, pass in ipairs(DuelConfig.Products.Passes) do
@@ -107,12 +130,105 @@ function Profile.Clean(t)
 			end
 		end
 	end
-	if type(t.Equipped) == "table" then
-		for _, kind in ipairs({ "Banner", "Title", "Spark" }) do
-			local id = t.Equipped[kind]
+	out.Equipped = Profile.CleanEquipped(t.Equipped, out.Owned, out.Club.Active)
+	if type(t.Loadouts) == "table" then
+		for i = 1, Cosmetics.Loadouts.Base + Cosmetics.Loadouts.Extra do
+			local l = t.Loadouts[i]
+			if type(l) == "table" then
+				out.Loadouts[i] = { Name = Profile.LoadoutName(l.Name, i), Equipped = Profile.CleanEquipped(l.Equipped, out.Owned, true) }
+			end
+		end
+	end
+	return out
+end
+
+-- what may be equipped: owned, the right kind, uploaded, and (club items) only while the club is active.
+-- Skins: one per fighter, for that fighter only.
+function Profile.CleanEquipped(e, owned, clubActive)
+	local out = { Skins = {} }
+	if type(e) ~= "table" then
+		return out
+	end
+	for _, kind in ipairs(SLOTS) do
+		local id = e[kind]
+		local it = DuelConfig.ShopById[id]
+		if it and it.Kind == kind and owned[id] and Cosmetics.Usable(it, clubActive) then
+			out[kind] = id
+		end
+	end
+	if type(e.Skins) == "table" then
+		for _, r in ipairs(DuelConfig.Roster) do
+			local id = e.Skins[r.Name]
 			local it = DuelConfig.ShopById[id]
-			if it and it.Kind == kind and out.Owned[id] then
-				out.Equipped[kind] = id
+			if it and it.Kind == "Skin" and DuelConfig.Roster[it.Fighter] == r and owned[id] and Cosmetics.Usable(it, clubActive) then
+				out.Skins[r.Name] = id
+			end
+		end
+	end
+	return out
+end
+
+function Profile.LoadoutName(name, i)
+	if type(name) == "string" then
+		name = name:upper():gsub("[^%w ]", ""):sub(1, Cosmetics.Loadouts.NameMax)
+		if name:match("%w") then
+			return name
+		end
+	end
+	return "LOADOUT " .. i
+end
+
+local function flags(t, max)
+	local out = {}
+	if type(t) == "table" then
+		for k, v in pairs(t) do
+			if v == true and type(k) == "number" and k >= 1 and k <= max and k % 1 == 0 then
+				out[k] = true
+			end
+		end
+	end
+	return out
+end
+
+function Profile.CleanSeason(t)
+	t = type(t) == "table" and t or {}
+	local def = Cosmetics.SeasonDef(t.Id)
+	local levels = def and def.Levels or 0
+	local out = { Id = def and t.Id or nil, Xp = int(t.Xp, 0), Premium = def ~= nil and t.Premium == true, Free = flags(t.Free, levels), Prem = flags(t.Prem, levels), Stats = {}, Done = {} }
+	if type(t.Stats) == "table" then
+		for k, v in pairs(t.Stats) do
+			if type(k) == "string" and #k <= 24 then
+				if type(v) == "number" then
+					out.Stats[k] = int(v, 0)
+				elseif type(v) == "table" then -- a set (different fighters played)
+					local set = {}
+					for name, on in pairs(v) do
+						if type(name) == "string" and #name <= 24 and on == true then
+							set[name] = true
+						end
+					end
+					out.Stats[k] = set
+				end
+			end
+		end
+	end
+	if type(t.Done) == "table" and def then
+		for _, m in ipairs(def.Missions or {}) do
+			if t.Done[m.Id] == true then
+				out.Done[m.Id] = true
+			end
+		end
+	end
+	return out
+end
+
+function Profile.CleanClub(t)
+	t = type(t) == "table" and t or {}
+	local out = { Active = t.Active == true, Month = type(t.Month) == "string" and #t.Month <= 8 and t.Month or nil, Gifts = {} }
+	if type(t.Gifts) == "table" then
+		for k, v in pairs(t.Gifts) do
+			if type(k) == "string" and #k <= 8 and v == true then
+				out.Gifts[k] = true
 			end
 		end
 	end
@@ -125,13 +241,15 @@ local function publish(player)
 		return
 	end
 	player:SetAttribute("Coins", d.Coins)
-	player:SetAttribute("Banner", d.Equipped.Banner or "")
-	player:SetAttribute("Title", d.Equipped.Title or "")
-	player:SetAttribute("Spark", d.Equipped.Spark or "")
+	for _, kind in ipairs(SLOTS) do -- every equipped cosmetic rides on the player (and onto the body at spawn)
+		player:SetAttribute(kind, d.Equipped[kind] or "")
+	end
 	d.Vip = d.Passes.Vip == true
 	player:SetAttribute("Vip", d.Vip)
+	player:SetAttribute("Club", d.Club.Active == true)
 	player:SetAttribute("DataLoaded", loaded[player] == true)
-	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, Passes = d.Passes, Prog = d.Prog, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, DataLoaded = loaded[player] == true })
+	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, Passes = d.Passes, Prog = d.Prog, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, DataLoaded = loaded[player] == true,
+		Loadouts = d.Loadouts, LoadoutSlots = Cosmetics.LoadoutSlots(d.Passes), Season = d.Season, Club = { Active = d.Club.Active == true, Month = d.Club.Month } })
 	if Profile.OnChanged then
 		Profile.OnChanged(player)
 	end
@@ -144,7 +262,8 @@ local function write(player, release)
 		return false -- never write a profile that did not load: the real one stays safe
 	end
 	lastWrite[player] = os.clock()
-	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, Log = d.Log, Passes = d.Passes, Receipts = d.Receipts, Prog = d.Prog }
+	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, Log = d.Log, Passes = d.Passes, Receipts = d.Receipts, Prog = d.Prog,
+		Loadouts = d.Loadouts, Season = d.Season, Club = d.Club }
 	if release then
 		-- the last save of this session: nothing after it may write (a queued save would take the lock back)
 		loaded[player] = nil
@@ -217,14 +336,14 @@ function Profile.Receipt(player, purchaseId, apply)
 	if d.Receipts[purchaseId] then
 		return "granted"
 	end
-	local before = { Coins = d.Coins, Owned = table.clone(d.Owned), Log = table.clone(d.Log) }
+	local before = { Coins = d.Coins, Owned = table.clone(d.Owned), Log = table.clone(d.Log), Season = Profile.CleanSeason(d.Season) }
 	local ok = pcall(apply, d)
 	if ok then
 		d.Receipts[purchaseId] = os.time()
 		ok = write(player) == true
 	end
 	if not ok then
-		d.Coins, d.Owned, d.Log = before.Coins, before.Owned, before.Log
+		d.Coins, d.Owned, d.Log, d.Season = before.Coins, before.Owned, before.Log, before.Season
 		d.Receipts[purchaseId] = nil
 		publish(player)
 		return "retry"
@@ -361,14 +480,27 @@ end
 function Profile.Buy(player, id)
 	local d = data[player]
 	local it = DuelConfig.ShopById[id]
-	if not (d and it) or not it.Price or not loaded[player] or d.Owned[id] or d.Coins < it.Price then
-		return false -- purchases are off while the profile is not loaded; Source items are not for coins
+	-- purchases are off while the profile is not loaded; Source items (passes, bundles, season, club) are never
+	-- sold for coins; a skin whose art is not uploaded is not on sale
+	if not (d and it) or not Cosmetics.ForSale(it) or not loaded[player] or d.Owned[id] or d.Coins < it.Price then
+		return false
 	end
 	if not Profile.Grant(player, -it.Price, "buy:" .. id) then
 		return false
 	end
 	d.Owned[id] = true
-	d.Equipped[it.Kind] = id
+	Profile.Equip(player, id) -- bought: worn at once
+	changed(player)
+	return true
+end
+
+-- give an item for good (passes, bundles, the season track, the club's monthly gift): true if it was new
+function Profile.Own(player, id)
+	local d = data[player]
+	if not d or not DuelConfig.ShopById[id] or d.Owned[id] then
+		return false
+	end
+	d.Owned[id] = true
 	changed(player)
 	return true
 end
@@ -378,17 +510,120 @@ function Profile.Equip(player, id)
 	if not d then
 		return false
 	end
-	if id == "Banner" or id == "Title" or id == "Spark" then
-		d.Equipped[id] = nil
-	else
-		local it = DuelConfig.ShopById[id]
-		if not (it and d.Owned[id]) then
+	if SLOT[id] then -- a kind: take it off (the old protocol)
+		return Profile.Unequip(player, id)
+	end
+	local it = DuelConfig.ShopById[id]
+	if not (it and d.Owned[id] and Cosmetics.Usable(it, d.Club.Active)) then
+		return false
+	end
+	if it.Kind == "Skin" then
+		local r = DuelConfig.Roster[it.Fighter]
+		if not r then
 			return false
 		end
+		d.Equipped.Skins[r.Name] = id
+	elseif SLOT[it.Kind] then
 		d.Equipped[it.Kind] = id
+	else
+		return false
 	end
 	changed(player)
 	return true
+end
+
+-- take off what is in a slot (Skin: that fighter's skin -> their own colours)
+function Profile.Unequip(player, kind, fighter)
+	local d = data[player]
+	if not d then
+		return false
+	end
+	if kind == "Skin" then
+		if type(fighter) ~= "string" or d.Equipped.Skins[fighter] == nil then
+			return false
+		end
+		d.Equipped.Skins[fighter] = nil
+	elseif SLOT[kind] then
+		d.Equipped[kind] = nil
+	else
+		return false
+	end
+	changed(player)
+	return true
+end
+
+-- the skin a fighter wears for this player ("" = their own colours)
+function Profile.SkinOf(player, fighterName)
+	local d = data[player]
+	local id = d and d.Equipped.Skins[fighterName]
+	local it = DuelConfig.ShopById[id or ""]
+	if it and d.Owned[id] and Cosmetics.Usable(it, d.Club.Active) then
+		return id
+	end
+	return ""
+end
+
+-- LOADOUTS: save everything equipped into a slot, or put a slot back on
+function Profile.SaveLoadout(player, slot, name)
+	local d = data[player]
+	if not d or type(slot) ~= "number" or slot % 1 ~= 0 or slot < 1 or slot > Cosmetics.LoadoutSlots(d.Passes) then
+		return false
+	end
+	d.Loadouts[slot] = { Name = Profile.LoadoutName(name or (d.Loadouts[slot] and d.Loadouts[slot].Name), slot), Equipped = Profile.CleanEquipped(d.Equipped, d.Owned, true) }
+	changed(player)
+	return true
+end
+
+function Profile.UseLoadout(player, slot)
+	local d = data[player]
+	if not d or type(slot) ~= "number" or slot % 1 ~= 0 or slot < 1 or slot > Cosmetics.LoadoutSlots(d.Passes) then
+		return false
+	end
+	local l = d.Loadouts[slot]
+	if not l then
+		return false
+	end
+	-- re-checked now: something no longer usable (a club item after the club ended) is simply left off
+	d.Equipped = Profile.CleanEquipped(l.Equipped, d.Owned, d.Club.Active)
+	changed(player)
+	return true
+end
+
+-- THE CLUB (Duels.Purchases asks Roblox): while active, Club items work, MonthlyCoins are paid once a month and
+-- that month's gift is kept for good. When it ends, club items come off (they stay owned for a return).
+function Profile.SetClub(player, active, now)
+	local d = data[player]
+	if not d then
+		return
+	end
+	d.Club.Active = active == true
+	if d.Club.Active and loaded[player] then
+		local month = Cosmetics.Month(now)
+		if d.Club.Month ~= month then
+			d.Club.Month = month
+			local coins = math.max(0, math.floor(tonumber(Cosmetics.Club.MonthlyCoins) or 0))
+			if coins > 0 then
+				Profile.Grant(player, coins, "club:" .. month)
+			end
+			local gift = Cosmetics.Club.Monthly[month]
+			if gift and DuelConfig.ShopById[gift] and not d.Club.Gifts[month] then
+				d.Club.Gifts[month] = true
+				d.Owned[gift] = true
+			end
+		end
+		for _, it in ipairs(DuelConfig.Shop.Items) do -- the club's own items
+			if it.Club then
+				d.Owned[it.Id] = true
+			end
+		end
+	end
+	d.Equipped = Profile.CleanEquipped(d.Equipped, d.Owned, d.Club.Active)
+	changed(player)
+end
+
+function Profile.ClubActive(player)
+	local d = data[player]
+	return d ~= nil and d.Club.Active == true
 end
 
 function Profile.Init(remote)

@@ -428,21 +428,21 @@ DuelConfig.Shop = {
 	},
 	Special = { Name = "SPECIAL", Color = rgb(214, 52, 64) },
 	Items = {
-		{ Id = "BannerEmber", Kind = "Banner", Name = "EMBER BANNER", Price = 120, Color = rgb(226, 92, 40) },
-		{ Id = "BannerTide", Kind = "Banner", Name = "TIDE BANNER", Price = 120, Color = rgb(40, 130, 210) },
-		{ Id = "BannerJade", Kind = "Banner", Name = "JADE BANNER", Price = 160, Color = rgb(60, 170, 110) },
-		{ Id = "BannerDusk", Kind = "Banner", Name = "DUSK BANNER", Price = 200, Color = rgb(130, 70, 200) },
-		{ Id = "BannerGold", Kind = "Banner", Name = "GOLD BANNER", Price = 400, Color = rgb(236, 188, 60) },
-		{ Id = "BannerNight", Kind = "Banner", Name = "MIDNIGHT BANNER", Price = 300, Color = rgb(30, 34, 70) },
+		{ Id = "BannerEmber", Kind = "Banner", Name = "EMBER PLATE", Price = 120, Color = rgb(226, 92, 40) },
+		{ Id = "BannerTide", Kind = "Banner", Name = "TIDE PLATE", Price = 120, Color = rgb(40, 130, 210) },
+		{ Id = "BannerJade", Kind = "Banner", Name = "JADE PLATE", Price = 160, Color = rgb(60, 170, 110) },
+		{ Id = "BannerDusk", Kind = "Banner", Name = "DUSK PLATE", Price = 200, Color = rgb(130, 70, 200) },
+		{ Id = "BannerGold", Kind = "Banner", Name = "GOLD PLATE", Price = 400, Color = rgb(236, 188, 60) },
+		{ Id = "BannerNight", Kind = "Banner", Name = "MIDNIGHT PLATE", Price = 300, Color = rgb(30, 34, 70) },
 		{ Id = "TitleRookie", Kind = "Title", Name = "SHRINE ROOKIE", Price = 60 },
 		{ Id = "TitleLantern", Kind = "Title", Name = "LANTERN BEARER", Price = 150 },
 		{ Id = "TitleStorm", Kind = "Title", Name = "EYE OF THE STORM", Price = 250 },
 		{ Id = "TitleUnbroken", Kind = "Title", Name = "THE UNBROKEN", Price = 350 },
 		{ Id = "TitleLast", Kind = "Title", Name = "LAST LANTERN", Price = 600 },
-		{ Id = "BannerSakura", Kind = "Banner", Name = "SAKURA BANNER", Price = 180, Color = rgb(240, 132, 172) },
-		{ Id = "BannerStorm", Kind = "Banner", Name = "STORM BANNER", Price = 220, Color = rgb(70, 92, 130) },
-		{ Id = "BannerForge", Kind = "Banner", Name = "FORGE BANNER", Price = 260, Color = rgb(190, 70, 30) },
-		{ Id = "BannerFrost", Kind = "Banner", Name = "FROST BANNER", Price = 320, Color = rgb(150, 214, 236) },
+		{ Id = "BannerSakura", Kind = "Banner", Name = "SAKURA PLATE", Price = 180, Color = rgb(240, 132, 172) },
+		{ Id = "BannerStorm", Kind = "Banner", Name = "STORM PLATE", Price = 220, Color = rgb(70, 92, 130) },
+		{ Id = "BannerForge", Kind = "Banner", Name = "FORGE PLATE", Price = 260, Color = rgb(190, 70, 30) },
+		{ Id = "BannerFrost", Kind = "Banner", Name = "FROST PLATE", Price = 320, Color = rgb(150, 214, 236) },
 		{ Id = "TitleBlade", Kind = "Title", Name = "BLADE OF DAWN", Price = 120 },
 		{ Id = "TitleWander", Kind = "Title", Name = "WANDERING FIST", Price = 180 },
 		{ Id = "TitleNeon", Kind = "Title", Name = "NEON RONIN", Price = 220 },
@@ -457,9 +457,9 @@ DuelConfig.Shop = {
 		{ Id = "SparkGold", Kind = "Spark", Name = "GOLDEN SPARKS", Price = 500, Color = rgb(255, 214, 80) },
 		-- not for coins: Source says where they come from (shown in the shop once owned)
 		{ Id = "TitleVip", Kind = "Title", Name = "VIP", Source = "VIP pass" },
-		{ Id = "BannerVip", Kind = "Banner", Name = "VIP BANNER", Color = rgb(246, 196, 72), Source = "VIP pass" },
+		{ Id = "BannerVip", Kind = "Banner", Name = "VIP PLATE", Color = rgb(246, 196, 72), Source = "VIP pass" },
 		{ Id = "TitleFounder", Kind = "Title", Name = "FOUNDER", Source = "Founder Pack" },
-		{ Id = "BannerFounder", Kind = "Banner", Name = "FOUNDER BANNER", Color = rgb(214, 52, 64), Source = "Founder Pack" },
+		{ Id = "BannerFounder", Kind = "Banner", Name = "FOUNDER PLATE", Color = rgb(214, 52, 64), Source = "Founder Pack" },
 	},
 }
 
@@ -470,10 +470,10 @@ DuelConfig.Shop = {
 -- No paid random items, ever. Nothing sold changes damage, health, speed, meter or matchmaking.
 DuelConfig.Products = {
 	Passes = {
-		{ Key = "Vip", Id = 0, Name = "VIP", Lines = { "+50% COINS FROM EVERY MATCH", "VIP TITLE AND BANNER" }, Grants = { "TitleVip", "BannerVip" } },
+		{ Key = "Vip", Id = 0, Name = "VIP", Lines = { "+50% CLASH COINS FROM MATCHES", "VIP TITLE, NAMEPLATE AND FRAME" }, Grants = { "TitleVip", "BannerVip", "BorderVip" } },
 		{ Key = "FighterPass", Id = 0, Name = "FIGHTER PASS", Lines = { "EVERY FUTURE FIGHTER", "ON RELEASE DAY", "(ALL 17 FIGHTERS STAY FREE)" } },
 		-- RetireAt: os.time() after which it is no longer sold (owners keep it). 0 = no date set: not sold
-		{ Key = "Founder", Id = 0, Name = "FOUNDER PACK", RetireAt = 0, Lines = { "FOUNDER TITLE AND BANNER" }, Grants = { "TitleFounder", "BannerFounder" } },
+		{ Key = "Founder", Id = 0, Name = "FOUNDER PACK", RetireAt = 0, Lines = { "FOUNDER TITLE AND NAMEPLATE" }, Grants = { "TitleFounder", "BannerFounder" } },
 	},
 	Coins = {
 		{ Key = "Coins500", Id = 0, Coins = 500 },
@@ -542,6 +542,17 @@ table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel50", Kind = "Title", Name 
 for _, r in ipairs(DuelConfig.Roster) do
 	table.insert(DuelConfig.Shop.Items, { Id = "TitleMastery_" .. r.Name, Kind = "Title", Name = r.Name .. " MASTER", Source = r.Name .. " mastery 20" })
 end
+
+-- THE COSMETIC CATALOGUE (Duels.Cosmetics): skins, trails, effects, emotes, frames, bundles, passes, club, season
+local Cosmetics = require(script.Parent:WaitForChild("Cosmetics"))
+DuelConfig.Cosmetics = Cosmetics
+for _, it in ipairs(Cosmetics.Items) do
+	table.insert(DuelConfig.Shop.Items, it)
+end
+for _, p in ipairs(Cosmetics.Passes) do
+	table.insert(DuelConfig.Products.Passes, p)
+end
+DuelConfig.Products.Bundles = Cosmetics.Bundles
 
 DuelConfig.ShopById = {}
 for _, it in ipairs(DuelConfig.Shop.Items) do
@@ -725,19 +736,20 @@ DuelConfig.LandTime = 0.1 -- how long the landing squat holds (DuelSheet's "land
 -- well (0 = not created yet: the achievement still counts in game, no badge is given). Stat:
 --   Wins (all match wins)  BestCombo  BestStreak (real matches won in a row)  Endings (arcade endings seen)
 --   Played (different fighters used in real matches)  Mastered (highest mastery level)  Level  Tutorial (0 / 1)
+-- Coins: CLASH COINS paid once when it is earned (Progress.Achievements)
 DuelConfig.Achievements = {
-	{ Id = "FirstWin", Name = "FIRST LIGHT", Text = "Win a match", Stat = "Wins", Goal = 1, Badge = 0 },
-	{ Id = "Wins10", Name = "TEN LANTERNS", Text = "Win 10 matches", Stat = "Wins", Goal = 10, Badge = 0 },
-	{ Id = "Wins50", Name = "FIFTY LANTERNS", Text = "Win 50 matches", Stat = "Wins", Goal = 50, Badge = 0 },
-	{ Id = "Combo10", Name = "TEN-HIT STRING", Text = "Land a 10-hit combo", Stat = "BestCombo", Goal = 10, Badge = 0 },
-	{ Id = "Streak5", Name = "ON A ROLL", Text = "Win 5 matches in a row", Stat = "BestStreak", Goal = 5, Badge = 0 },
-	{ Id = "Arcade1", Name = "FIRST ENDING", Text = "Clear ARCADE once", Stat = "Endings", Goal = 1, Badge = 0 },
-	{ Id = "ArcadeAll", Name = "EVERY STORY TOLD", Text = "See every fighter's ending", Stat = "Endings", Goal = #DuelConfig.Roster, Badge = 0 },
-	{ Id = "Played", Name = "WELL TRAVELLED", Text = "Play a match with every fighter", Stat = "Played", Goal = #DuelConfig.Roster, Badge = 0 },
-	{ Id = "Master", Name = "TRUE MASTER", Text = "Reach mastery " .. DuelConfig.Progression.Mastery.Max .. " with a fighter", Stat = "Mastered", Goal = DuelConfig.Progression.Mastery.Max, Badge = 0 },
-	{ Id = "Level10", Name = "RISING FLAME", Text = "Reach level 10", Stat = "Level", Goal = 10, Badge = 0 },
-	{ Id = "Level50", Name = "ETERNAL FLAME", Text = "Reach level 50", Stat = "Level", Goal = 50, Badge = 0 },
-	{ Id = "Student", Name = "GOOD STUDENT", Text = "Finish the TUTORIAL", Stat = "Tutorial", Goal = 1, Badge = 0 },
+	{ Id = "FirstWin", Name = "FIRST LIGHT", Text = "Win a match", Stat = "Wins", Goal = 1, Badge = 0, Coins = 50 },
+	{ Id = "Wins10", Name = "TEN LANTERNS", Text = "Win 10 matches", Stat = "Wins", Goal = 10, Badge = 0, Coins = 100 },
+	{ Id = "Wins50", Name = "FIFTY LANTERNS", Text = "Win 50 matches", Stat = "Wins", Goal = 50, Badge = 0, Coins = 300 },
+	{ Id = "Combo10", Name = "TEN-HIT STRING", Text = "Land a 10-hit combo", Stat = "BestCombo", Goal = 10, Badge = 0, Coins = 150 },
+	{ Id = "Streak5", Name = "ON A ROLL", Text = "Win 5 matches in a row", Stat = "BestStreak", Goal = 5, Badge = 0, Coins = 150 },
+	{ Id = "Arcade1", Name = "FIRST ENDING", Text = "Clear ARCADE once", Stat = "Endings", Goal = 1, Badge = 0, Coins = 150 },
+	{ Id = "ArcadeAll", Name = "EVERY STORY TOLD", Text = "See every fighter's ending", Stat = "Endings", Goal = #DuelConfig.Roster, Badge = 0, Coins = 500 },
+	{ Id = "Played", Name = "WELL TRAVELLED", Text = "Play a match with every fighter", Stat = "Played", Goal = #DuelConfig.Roster, Badge = 0, Coins = 300 },
+	{ Id = "Master", Name = "TRUE MASTER", Text = "Reach mastery " .. DuelConfig.Progression.Mastery.Max .. " with a fighter", Stat = "Mastered", Goal = DuelConfig.Progression.Mastery.Max, Badge = 0, Coins = 400 },
+	{ Id = "Level10", Name = "RISING FLAME", Text = "Reach level 10", Stat = "Level", Goal = 10, Badge = 0, Coins = 150 },
+	{ Id = "Level50", Name = "ETERNAL FLAME", Text = "Reach level 50", Stat = "Level", Goal = 50, Badge = 0, Coins = 500 },
+	{ Id = "Student", Name = "GOOD STUDENT", Text = "Finish the TUTORIAL", Stat = "Tutorial", Goal = 1, Badge = 0, Coins = 0 },
 }
 
 -- RESERVE: fighters who left the roster but may come back as a new release. Not shown or playable anywhere;

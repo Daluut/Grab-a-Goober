@@ -81,6 +81,7 @@ local function join(player)
 		Progress.Join(player)
 		boards(player)
 		Purchases.CheckPasses(player)
+		Purchases.CheckClub(player)
 	end
 end
 

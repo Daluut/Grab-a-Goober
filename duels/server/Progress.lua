@@ -144,7 +144,11 @@ local function achievements(player, g)
 		if not g.Ach[a.Id] and Progression.AchValue(a.Stat, g, d.Wins, d.TutorialDone == true) >= a.Goal then
 			g.Ach[a.Id] = true
 			new += 1
-			send(player, { Kind = "Achievement", Id = a.Id, Name = a.Name, Text = a.Text })
+			local coins = math.max(0, math.floor(tonumber(a.Coins) or 0))
+			if coins > 0 then
+				Profile.Grant(player, coins, "achievement:" .. a.Id) -- once: g.Ach[a.Id] is saved with the coins
+			end
+			send(player, { Kind = "Achievement", Id = a.Id, Name = a.Name, Text = a.Text, Coins = coins })
 			if (tonumber(a.Badge) or 0) > 0 then
 				award(player, a)
 			end

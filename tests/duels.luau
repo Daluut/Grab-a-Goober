@@ -2364,6 +2364,7 @@ do
 	local store = E.__shared.STORES["DuelProfile_v1"]
 	local item = DuelConfig.Shop.Items[1]
 	local G = DuelConfig.Progression.Login[1] -- every join on a new day gives the next login gift
+	G += DuelConfig.Achievements[1].Coins -- 4 old wins earn FIRST LIGHT (and its coins) on the first join
 	local function v1(coins)
 		return { Coins = coins, Wins = 4, Losses = 2, Owned = { [item.Id] = true }, Equipped = { [item.Kind] = item.Id }, TutorialDone = true }
 	end
@@ -3605,7 +3606,7 @@ do
 	local store = E.__shared.STORES["DuelProfile_v1"]
 	ProfileM.Leave(pp)
 	E.__STEP(0.3)
-	check(store.data["u1801"].Prog and store.data["u1801"].Prog.Xp == g.Xp and store.data["u1801"].SchemaVersion == 4, "progression is saved in the profile (schema 4)")
+	check(store.data["u1801"].Prog and store.data["u1801"].Prog.Xp == g.Xp and store.data["u1801"].SchemaVersion == ProfileM.Version, "progression is saved in the profile (current schema)")
 	-- the PROGRESS screen (the local player's own profile, on the real clock)
 	Prog.Now = realNow
 	local MenuC = env.require(cfolder.Menu)

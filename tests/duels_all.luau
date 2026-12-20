@@ -1529,6 +1529,339 @@ end
 return env
 ]==]
 DUEL_SHARED = {
+["Cosmetics"] = [==[--[[
+	COSMETICS  (ReplicatedStorage.Duels.Cosmetics)   the PIXEL CLASH cosmetic catalogue (data, and the few
+	pure rules the server and the shop share, at the end of the file)
+	DuelConfig merges Items into DuelConfig.Shop.Items (so DuelConfig.ShopById finds every item), Passes into
+	DuelConfig.Products.Passes and Bundles into DuelConfig.Products.Bundles. Nothing here changes a fight: every
+	item only changes how a fighter, an effect or a name LOOKS. No random rewards anywhere: every price and every
+	bundle's contents are shown before buying.
+
+	KINDS (what an item is, and the slot it goes in when equipped):
+	  Skin     a fighter's costume colours (palette swap of their own sheets, tools/skin_sheets.py); one per fighter.
+	           Weapons are drawn into the fighter sprites, so a skin recolours the weapon with the costume (there is
+	           no separate weapon skin: that needs weapon art drawn apart from the bodies).
+	  Trail    the colour of the pixel smear every swing draws (Fx swings)
+	  Spark    the colour of the sparks your hits throw (Fx hits)
+	  UltFx    your ultimate cut-in's two colours (Fx.Ultimate)
+	  Victory  a celebration around you on the results podium when you win (CosmeticFx.Victory)
+	  Intro    an entrance effect on your fighter as round 1 starts (CosmeticFx.Intro)
+	  Emote    a pixel sticker bubble over your fighter on the EMOTE key (CosmeticFx.Emote; server rate-limited)
+	  Border   the frame round your portrait on the versus, results and profile screens
+	  Banner   your NAMEPLATE colour on the versus and results screens
+	  Title    the line under your name there
+	An item: { Id, Kind, Name, Desc, Price (coins) | Source (where it comes from: never sold for coins), Color,
+	  Color2, Style (Trail / Victory / Intro / Border look), Sticker (Emote), Fighter + Sheets + Recolor (Skin),
+	  Club = true (usable only while subscribed to the PIXEL CLASH CLUB), Season = "S1" (from that season) }
+	A Skin with an image id of 0 is not uploaded yet: not sold, not shown (DuelConfig.Products' rule for ids).
+
+	IDS YOU CREATE ON THE CREATOR HUB (all 0 / "" here until then; a 0 product is never shown or prompted):
+	  Passes   (Monetization > Passes):             Products.Passes in DuelConfig + Cosmetics.Passes below
+	  Products (Monetization > Developer Products):  coin packs in DuelConfig.Products.Coins, Cosmetics.Bundles,
+	                                                 Cosmetics.Season.PremiumProduct
+	  Subscription (Monetization > Subscriptions):   Cosmetics.Club.Id ("EXP-...")
+	  Skin art (Creator Hub > Development Items > Decals, the image id):  each skin's Sheets
+]]
+local Cosmetics = {}
+local function rgb(r, g, b)
+	return Color3.fromRGB(r, g, b)
+end
+
+Cosmetics.Kinds = {
+	Skin = { Label = "CHARACTER SKIN", Plural = "SKINS", PerFighter = true },
+	Trail = { Label = "ATTACK TRAIL", Plural = "TRAILS" },
+	Spark = { Label = "HIT EFFECT", Plural = "HIT EFFECTS" },
+	UltFx = { Label = "ULTIMATE EFFECT", Plural = "ULTIMATE FX" },
+	Victory = { Label = "VICTORY ANIMATION", Plural = "VICTORY" },
+	Intro = { Label = "INTRO ANIMATION", Plural = "INTROS" },
+	Emote = { Label = "EMOTE", Plural = "EMOTES" },
+	Border = { Label = "PROFILE BORDER", Plural = "BORDERS" },
+	Banner = { Label = "NAMEPLATE", Plural = "NAMEPLATES" },
+	Title = { Label = "PLAYER TITLE", Plural = "TITLES" },
+}
+-- the order slots are listed, saved and sent in (Skin is per fighter: Equipped.Skins[fighterName])
+Cosmetics.Slots = { "Trail", "Spark", "UltFx", "Victory", "Intro", "Emote", "Border", "Banner", "Title" }
+
+-- the shop's categories, in order (Kinds: what each one lists; Featured / Bundles / Vip are built in the shop)
+Cosmetics.Categories = {
+	{ Key = "Featured", Label = "FEATURED", Icon = "Star" },
+	{ Key = "Skins", Label = "CHARACTER SKINS", Icon = "Fight", Kinds = { "Skin" } },
+	{ Key = "Weapon", Label = "WEAPON EFFECTS", Icon = "Fight", Kinds = { "Trail", "Spark", "UltFx" } },
+	{ Key = "Victory", Label = "VICTORY ANIMATIONS", Icon = "Medal", Kinds = { "Victory", "Intro" } },
+	{ Key = "Emotes", Label = "EMOTES", Icon = "Chat", Kinds = { "Emote" } },
+	{ Key = "Profile", Label = "PROFILE COSMETICS", Icon = "Profile", Kinds = { "Banner", "Border", "Title" } },
+	{ Key = "Bundles", Label = "BUNDLES", Icon = "Shop" },
+	{ Key = "Vip", Label = "VIP", Icon = "Coin" },
+}
+-- FEATURED: hand-picked, in this order (anything not on sale or not uploaded is skipped)
+Cosmetics.Featured = { "BundleStorm", "SkinKodi", "VictoryFireworks", "TrailComet", "UltGold", "IntroLightning", "EmoteGG", "BorderDragon", "SkinAurel", "BundleNight" }
+
+-- loadout presets (save everything equipped, put it back in one press); the Loadouts pass adds Extra
+Cosmetics.Loadouts = { Base = 2, Extra = 3, NameMax = 16 }
+-- emotes: one per this many seconds, and never during the ultimate cut-in
+Cosmetics.EmoteGap = 3
+Cosmetics.EmoteTime = 1.8 -- how long the bubble stays up
+
+Cosmetics.Items = {
+	-- CHARACTER SKINS: one costume per fighter (Recolor = { hue turn in degrees, saturation x, brightness x [, grey tint hue, grey tint amount] })
+	{ Id = "SkinKodi", Kind = "Skin", Fighter = 1, Name = "KODI: GLACIER HIDE", Price = 1000, Sheets = { 0 }, Recolor = { 200, 0.95, 0.95 }, Desc = "A pelt bleached by the long winter." },
+	{ Id = "SkinVolt", Kind = "Skin", Fighter = 2, Name = "VOLT: RED ALERT", Price = 1000, Sheets = { 0 }, Recolor = { 150, 1.8, 0.9 }, Desc = "Armour painted for the emergency shift." },
+	{ Id = "SkinGanto", Kind = "Skin", Fighter = 3, Name = "GANTO: JADE VOW", Price = 1000, Sheets = { 0 }, Recolor = { 110, 0.9, 0.95 }, Desc = "The robes of the inner temple." },
+	{ Id = "SkinOdo", Kind = "Skin", Fighter = 4, Name = "ODO: AUTUMN WARDEN", Price = 1000, Sheets = { 0 }, Recolor = { -20, 1.2, 1 }, Desc = "The forest's colours after the first frost." },
+	{ Id = "SkinBrakka", Kind = "Skin", Fighter = 5, Name = "BRAKKA: BLUE IRON", Price = 1000, Sheets = { 0 }, Recolor = { 190, 0.9, 0.95 }, Desc = "Furs from the northern ridge, iron to match." },
+	{ Id = "SkinSeiryu", Kind = "Skin", Fighter = 6, Name = "SEIRYU: AMETHYST SAGE", Price = 1000, Sheets = { 0 }, Recolor = { 60, 2.2, 1 }, Desc = "Robes dyed in the old capital." },
+	{ Id = "SkinMarlo", Kind = "Skin", Fighter = 7, Name = "MARLO: SODIUM NIGHTS", Price = 1000, Sheets = { 0 }, Recolor = { 170, 1.05, 1 }, Desc = "Under the orange street lamps." },
+	{ Id = "SkinNyx", Kind = "Skin", Fighter = 8, Name = "NYX: GREEN SIGNAL", Price = 1000, Sheets = { 0 }, Recolor = { -120, 1.1, 1 }, Desc = "Every light on the board says go." },
+	{ Id = "SkinRime", Kind = "Skin", Fighter = 9, Name = "RIME: BLOOD MOON", Price = 1000, Sheets = { 0 }, Recolor = { 150, 1.1, 0.9 }, Desc = "Ice that froze under a red sky." },
+	{ Id = "SkinLin", Kind = "Skin", Fighter = 10, Name = "LIN: PLUM BLOSSOM", Price = 1000, Sheets = { 0 }, Recolor = { 170, 0.9, 1.05 }, Desc = "Charms tied for the spring festival." },
+	{ Id = "SkinTink", Kind = "Skin", Fighter = 11, Name = "TINK: COBALT COIL", Price = 1000, Sheets = { 0 }, Recolor = { 180, 1, 1 }, Desc = "Painted in the workshop's spare blue." },
+	{ Id = "SkinAurel", Kind = "Skin", Fighter = 12, Name = "AUREL: VERDIGRIS", Price = 1000, Sheets = { 0 }, Recolor = { 150, 1, 1, 30, 0.2 }, Desc = "Bronze armour gone green with age." },
+	{ Id = "SkinPip", Kind = "Skin", Fighter = 13, Name = "PIP: MIDNIGHT INK", Price = 1000, Sheets = { 0 }, Recolor = { 200, 1, 0.9 }, Desc = "Read by lantern after lights out." },
+	{ Id = "SkinGrimhold", Kind = "Skin", Fighter = 14, Name = "GRIMHOLD: FORGE-BORN", Price = 1000, Sheets = { 0 }, Recolor = { 0, 1, 1, 10, 0.45 }, Desc = "Still glowing from the foundry." },
+	{ Id = "SkinTesshin", Kind = "Skin", Fighter = 15, Name = "TESSHIN: INDIGO THREAD", Price = 1000, Sheets = { 0 }, Recolor = { 220, 0.9, 1 }, Desc = "The thread dyed the colour of deep water." },
+	{ Id = "SkinKage", Kind = "Skin", Fighter = 16, Name = "KAGE: CRIMSON SHADE", Price = 1000, Sheets = { 0 }, Recolor = { 140, 2.4, 1.15 }, Desc = "A shadow cast by a red lantern." },
+	{ Id = "SkinVesper", Kind = "Skin", Fighter = 17, Name = "VESPER: RED VELVET", Price = 1000, Sheets = { 0 }, Recolor = { 70, 1.8, 1.2 }, Desc = "Dressed for the high-stakes table." },
+
+	-- ATTACK TRAILS: the swing smear's colour
+	{ Id = "TrailEmber", Kind = "Trail", Name = "EMBER TRAIL", Price = 200, Color = rgb(255, 120, 40), Desc = "Every swing leaves a line of coals." },
+	{ Id = "TrailFrost", Kind = "Trail", Name = "FROST TRAIL", Price = 200, Color = rgb(150, 220, 255), Desc = "Cold enough to see your breath." },
+	{ Id = "TrailJade", Kind = "Trail", Name = "JADE TRAIL", Price = 250, Color = rgb(90, 230, 140) },
+	{ Id = "TrailSakura", Kind = "Trail", Name = "SAKURA TRAIL", Price = 250, Color = rgb(255, 150, 200) },
+	{ Id = "TrailComet", Kind = "Trail", Name = "COMET TRAIL", Price = 450, Color = rgb(255, 246, 200), Desc = "White-hot, like a falling star." },
+	{ Id = "TrailVoid", Kind = "Trail", Name = "VOID TRAIL", Price = 450, Color = rgb(150, 80, 255) },
+
+	-- ULTIMATE EFFECTS: the cut-in's two colours (your fighter's own emblem, recoloured)
+	{ Id = "UltGold", Kind = "UltFx", Name = "GOLDEN HOUR", Price = 700, Color = rgb(255, 214, 80), Color2 = rgb(255, 250, 220), Desc = "Your ultimate, cast in gold." },
+	{ Id = "UltVoid", Kind = "UltFx", Name = "VOIDLIGHT", Price = 700, Color = rgb(150, 70, 255), Color2 = rgb(30, 10, 60) },
+	{ Id = "UltSakura", Kind = "UltFx", Name = "PETAL STORM", Price = 600, Color = rgb(255, 140, 190), Color2 = rgb(255, 236, 244) },
+	{ Id = "UltFrost", Kind = "UltFx", Name = "WHITEOUT", Price = 600, Color = rgb(170, 230, 255), Color2 = rgb(255, 255, 255) },
+
+	-- VICTORY ANIMATIONS: around you on the results podium
+	{ Id = "VictoryConfetti", Kind = "Victory", Name = "CONFETTI STORM", Price = 500, Style = "Confetti", Color = rgb(255, 214, 80), Color2 = rgb(90, 200, 255) },
+	{ Id = "VictoryLanterns", Kind = "Victory", Name = "LANTERN RISE", Price = 650, Style = "Lanterns", Color = rgb(255, 150, 60), Color2 = rgb(255, 230, 150), Desc = "Paper lanterns drift up behind the champion." },
+	{ Id = "VictoryThunder", Kind = "Victory", Name = "THUNDER CROWN", Price = 800, Style = "Thunder", Color = rgb(120, 220, 255), Color2 = rgb(255, 255, 255) },
+	{ Id = "VictoryPetals", Kind = "Victory", Name = "PETAL FALL", Price = 650, Style = "Petals", Color = rgb(255, 150, 200), Color2 = rgb(255, 230, 240) },
+	{ Id = "VictoryFireworks", Kind = "Victory", Name = "PIXEL FIREWORKS", Price = 900, Style = "Fireworks", Color = rgb(255, 90, 110), Color2 = rgb(255, 220, 90), Desc = "Bursts of pixels over the podium." },
+
+	-- INTRO ANIMATIONS: on your fighter as round 1 starts
+	{ Id = "IntroLightning", Kind = "Intro", Name = "LIGHTNING DROP", Price = 700, Style = "Lightning", Color = rgb(140, 220, 255), Color2 = rgb(255, 255, 255), Desc = "Arrive on a bolt from a clear sky." },
+	{ Id = "IntroSmoke", Kind = "Intro", Name = "SMOKE BOMB", Price = 500, Style = "Smoke", Color = rgb(150, 145, 170), Color2 = rgb(220, 216, 232) },
+	{ Id = "IntroPetals", Kind = "Intro", Name = "PETAL GUST", Price = 600, Style = "Petals", Color = rgb(255, 150, 200), Color2 = rgb(255, 230, 240) },
+	{ Id = "IntroFlame", Kind = "Intro", Name = "FLAME PILLAR", Price = 750, Style = "Flame", Color = rgb(255, 110, 40), Color2 = rgb(255, 220, 90) },
+
+	-- EMOTES: a pixel sticker in a bubble over your fighter
+	{ Id = "EmoteGG", Kind = "Emote", Name = "GG", Price = 150, Sticker = "GG" },
+	{ Id = "EmoteWow", Kind = "Emote", Name = "WOW!", Price = 150, Sticker = "Bang" },
+	{ Id = "EmoteHmm", Kind = "Emote", Name = "HMM?", Price = 150, Sticker = "Ask" },
+	{ Id = "EmoteHeart", Kind = "Emote", Name = "RESPECT", Price = 200, Sticker = "Heart" },
+	{ Id = "EmoteHaha", Kind = "Emote", Name = "HAHA", Price = 200, Sticker = "Haha" },
+	{ Id = "EmoteSweat", Kind = "Emote", Name = "CLOSE ONE", Price = 200, Sticker = "Sweat" },
+	{ Id = "EmoteSkull", Kind = "Emote", Name = "K.O.'D", Price = 300, Sticker = "Skull" },
+	{ Id = "EmoteFire", Kind = "Emote", Name = "ON FIRE", Price = 300, Sticker = "Fire" },
+
+	-- PROFILE BORDERS: the frame round your portrait
+	{ Id = "BorderBronze", Kind = "Border", Name = "BRONZE FRAME", Price = 150, Style = "Solid", Color = rgb(196, 128, 70) },
+	{ Id = "BorderSilver", Kind = "Border", Name = "SILVER FRAME", Price = 250, Style = "Double", Color = rgb(210, 214, 226), Color2 = rgb(120, 124, 140) },
+	{ Id = "BorderGold", Kind = "Border", Name = "GOLD FRAME", Price = 400, Style = "Studs", Color = rgb(246, 196, 72), Color2 = rgb(150, 104, 24) },
+	{ Id = "BorderSakura", Kind = "Border", Name = "SAKURA FRAME", Price = 300, Style = "Double", Color = rgb(255, 150, 200), Color2 = rgb(170, 60, 110) },
+	{ Id = "BorderDragon", Kind = "Border", Name = "DRAGON FRAME", Price = 600, Style = "Studs", Color = rgb(214, 52, 64), Color2 = rgb(246, 196, 72), Desc = "Red lacquer with gold studs." },
+	{ Id = "BorderPrism", Kind = "Border", Name = "PRISM FRAME", Price = 800, Style = "Rainbow", Color = rgb(255, 255, 255) },
+
+	-- PASS ITEMS (Source: never sold for coins; the pass grants them for good)
+	{ Id = "BorderVip", Kind = "Border", Name = "VIP FRAME", Style = "Studs", Color = rgb(246, 196, 72), Color2 = rgb(30, 20, 50), Source = "VIP pass" },
+	{ Id = "TitleSupporter", Kind = "Title", Name = "SUPPORTER", Source = "Supporter Pack" },
+	{ Id = "BannerSupporter", Kind = "Banner", Name = "SUPPORTER PLATE", Color = rgb(64, 186, 84), Source = "Supporter Pack" },
+	{ Id = "BorderSupporter", Kind = "Border", Name = "SUPPORTER FRAME", Style = "Double", Color = rgb(64, 186, 84), Color2 = rgb(20, 70, 30), Source = "Supporter Pack" },
+	{ Id = "EmoteThanks", Kind = "Emote", Name = "THANK YOU", Sticker = "Thanks", Source = "Supporter Pack" },
+	{ Id = "EmoteStar", Kind = "Emote", Name = "STAR EYES", Sticker = "Star", Source = "Emote Pack" },
+	{ Id = "EmoteRage", Kind = "Emote", Name = "FURIOUS", Sticker = "Rage", Source = "Emote Pack" },
+	{ Id = "EmoteBow", Kind = "Emote", Name = "A BOW", Sticker = "Bow", Source = "Emote Pack" },
+	{ Id = "EmoteZzz", Kind = "Emote", Name = "TOO EASY", Sticker = "Zzz", Source = "Emote Pack" },
+	{ Id = "IntroComet", Kind = "Intro", Name = "COMET FALL", Style = "Comet", Color = rgb(255, 240, 180), Color2 = rgb(255, 140, 60), Source = "Intro Pack" },
+	{ Id = "IntroShadow", Kind = "Intro", Name = "SHADOW STEP", Style = "Shadow", Color = rgb(60, 40, 90), Color2 = rgb(170, 90, 255), Source = "Intro Pack" },
+	{ Id = "IntroBell", Kind = "Intro", Name = "TEMPLE BELL", Style = "Bell", Color = rgb(246, 196, 72), Color2 = rgb(255, 250, 220), Source = "Intro Pack" },
+
+	-- BUNDLE ITEMS (Source: only in their bundle)
+	{ Id = "BannerStormcaller", Kind = "Banner", Name = "STORMCALLER PLATE", Color = rgb(60, 80, 150), Source = "Stormcaller Bundle" },
+	{ Id = "BorderStormcaller", Kind = "Border", Name = "STORMCALLER FRAME", Style = "Studs", Color = rgb(120, 220, 255), Color2 = rgb(40, 50, 100), Source = "Stormcaller Bundle" },
+	{ Id = "TitleStormcaller", Kind = "Title", Name = "STORMCALLER", Source = "Stormcaller Bundle" },
+	{ Id = "BannerNightfall", Kind = "Banner", Name = "NIGHTFALL PLATE", Color = rgb(40, 24, 70), Source = "Nightfall Bundle" },
+	{ Id = "BorderNightfall", Kind = "Border", Name = "NIGHTFALL FRAME", Style = "Double", Color = rgb(170, 90, 255), Color2 = rgb(20, 10, 40), Source = "Nightfall Bundle" },
+	{ Id = "TitleNightfall", Kind = "Title", Name = "NIGHTFALL", Source = "Nightfall Bundle" },
+
+	-- PIXEL CLASH CLUB (Club = true: usable while subscribed; kept in your inventory, greyed out after)
+	{ Id = "BannerClub", Kind = "Banner", Name = "CLUB PLATE", Color = rgb(246, 196, 72), Club = true, Source = "PIXEL CLASH CLUB" },
+	{ Id = "BorderClub", Kind = "Border", Name = "CLUB FRAME", Style = "Rainbow", Color = rgb(246, 196, 72), Club = true, Source = "PIXEL CLASH CLUB" },
+	{ Id = "EmoteClubWave", Kind = "Emote", Name = "CLUB WAVE", Sticker = "Wave", Club = true, Source = "PIXEL CLASH CLUB" },
+	{ Id = "EmoteClubCrown", Kind = "Emote", Name = "CLUB CROWN", Sticker = "Crown", Club = true, Source = "PIXEL CLASH CLUB" },
+	-- monthly club cosmetics: given to subscribers during their month and KEPT for good (Club.Monthly)
+	{ Id = "TrailClubAurora", Kind = "Trail", Name = "AURORA TRAIL", Color = rgb(120, 255, 200), Source = "PIXEL CLASH CLUB monthly" },
+	{ Id = "SparkClubPrism", Kind = "Spark", Name = "PRISM SPARKS", Color = rgb(255, 255, 255), Source = "PIXEL CLASH CLUB monthly" },
+	{ Id = "VictoryClubCrown", Kind = "Victory", Name = "CLUB CROWN", Style = "Thunder", Color = rgb(246, 196, 72), Color2 = rgb(255, 250, 220), Source = "PIXEL CLASH CLUB monthly" },
+
+	-- SEASON 1 rewards (Season = "S1": from the season track only)
+	{ Id = "TitleS1", Kind = "Title", Name = "FIRST LIGHT", Season = "S1", Source = "Season 1 free track" },
+	{ Id = "BannerS1", Kind = "Banner", Name = "FIRST LIGHT PLATE", Color = rgb(255, 170, 90), Season = "S1", Source = "Season 1 free track" },
+	{ Id = "EmoteS1", Kind = "Emote", Name = "DAWN SALUTE", Sticker = "Sun", Season = "S1", Source = "Season 1 free track" },
+	{ Id = "BorderS1", Kind = "Border", Name = "FIRST LIGHT FRAME", Style = "Studs", Color = rgb(255, 170, 90), Color2 = rgb(120, 50, 30), Season = "S1", Source = "Season 1 premium track" },
+	{ Id = "TrailS1", Kind = "Trail", Name = "DAYBREAK TRAIL", Color = rgb(255, 200, 120), Season = "S1", Source = "Season 1 premium track" },
+	{ Id = "SparkS1", Kind = "Spark", Name = "DAYBREAK SPARKS", Color = rgb(255, 230, 160), Season = "S1", Source = "Season 1 premium track" },
+	{ Id = "UltS1", Kind = "UltFx", Name = "FIRST LIGHT", Color = rgb(255, 170, 90), Color2 = rgb(255, 245, 220), Season = "S1", Source = "Season 1 premium track" },
+	{ Id = "IntroS1", Kind = "Intro", Name = "SUNRISE", Style = "Flame", Color = rgb(255, 190, 90), Color2 = rgb(255, 250, 220), Season = "S1", Source = "Season 1 premium track" },
+	{ Id = "VictoryS1", Kind = "Victory", Name = "DAYBREAK", Style = "Lanterns", Color = rgb(255, 190, 90), Color2 = rgb(255, 245, 220), Season = "S1", Source = "Season 1 premium track" },
+	{ Id = "TitleS1Plus", Kind = "Title", Name = "DAWNBRINGER", Season = "S1", Source = "Season 1 premium track" },
+}
+
+-- GAME PASSES added to DuelConfig.Products.Passes (VIP, FIGHTER PASS and FOUNDER PACK are there already).
+-- Every perk is cosmetic or a convenience; Grants are kept for good.
+Cosmetics.Passes = {
+	{ Key = "Supporter", Id = 0, Name = "SUPPORTER PACK", Lines = { "SUPPORTER TITLE, PLATE AND FRAME", "THANK YOU EMOTE" }, Grants = { "TitleSupporter", "BannerSupporter", "BorderSupporter", "EmoteThanks" } },
+	{ Key = "Loadouts", Id = 0, Name = "EXTRA LOADOUT SLOTS", Lines = { "+3 COSMETIC LOADOUT SLOTS" } },
+	{ Key = "EmotePack", Id = 0, Name = "EMOTE PACK", Lines = { "4 EXCLUSIVE EMOTES" }, Grants = { "EmoteStar", "EmoteRage", "EmoteBow", "EmoteZzz" } },
+	{ Key = "IntroPack", Id = 0, Name = "CUSTOM INTRO PACK", Lines = { "3 EXCLUSIVE INTRO ANIMATIONS" }, Grants = { "IntroComet", "IntroShadow", "IntroBell" } },
+}
+
+-- BUNDLES: developer products (bought again only if something in them is not owned yet). Grants are items;
+-- Coins come with it; if every item is owned already when the receipt arrives, Refund coins are given instead
+-- so nothing paid for is ever lost.
+Cosmetics.Bundles = {
+	{ Key = "BundleStorm", Id = 0, Name = "STORMCALLER BUNDLE", Grants = { "BannerStormcaller", "BorderStormcaller", "TitleStormcaller", "TrailFrost", "IntroLightning" }, Coins = 0, Refund = 1200 },
+	{ Key = "BundleNight", Id = 0, Name = "NIGHTFALL BUNDLE", Grants = { "BannerNightfall", "BorderNightfall", "TitleNightfall", "TrailVoid", "UltVoid" }, Coins = 0, Refund = 1200 },
+	{ Key = "BundleStarter", Id = 0, Name = "STARTER BUNDLE", Grants = { "TrailEmber", "SparkEmber", "EmoteGG", "BorderBronze" }, Coins = 500, Refund = 500, Desc = "Four cosmetics and 500 Clash Coins." },
+}
+
+-- PIXEL CLASH CLUB: a Roblox subscription (Id = "EXP-..." from the Creator Hub; "" = not set up: never shown).
+-- While subscribed: Club items usable, MonthlyCoins once per calendar month (UTC), the month's Monthly item kept
+-- for good, a club ribbon and lanterns on your home page. Checked on join and when Roblox reports a change.
+Cosmetics.Club = {
+	Id = "",
+	Name = "PIXEL CLASH CLUB",
+	MonthlyCoins = 500,
+	Lines = { "500 CLASH COINS EVERY MONTH", "A NEW EXCLUSIVE COSMETIC EVERY MONTH", "CLUB NAMEPLATE, FRAME AND 2 EMOTES", "CLUB LANTERNS ON YOUR HOME PAGE" },
+	-- the monthly cosmetic, by "YYYY-MM" (UTC). Add a line per month; a month with none gives coins only.
+	Monthly = { ["2027-01"] = "TrailClubAurora", ["2027-02"] = "SparkClubPrism", ["2027-03"] = "VictoryClubCrown" },
+}
+
+-- SEASON (battle pass framework). Not shown anywhere until StartsAt and EndsAt are real times (os.time, UTC)
+-- AND now is between them: no half-made pass is ever on screen. Season XP comes from the same finished matches
+-- as account XP, plus each season mission once. Free track: everyone. Premium track: the PremiumProduct
+-- developer product for this season (Id 0 = premium not on sale yet: the premium track shows as locked).
+-- When a season ends, rewards you reached but did not claim are given to you at your next visit.
+Cosmetics.Season = {
+	Id = "S1",
+	Name = "SEASON 1: FIRST LIGHT",
+	StartsAt = 0,
+	EndsAt = 0,
+	Levels = 30,
+	XpPerLevel = 1000,
+	PremiumProduct = { Key = "SeasonPremiumS1", Id = 0 },
+	-- season missions: counted over the whole season (the same stats as the daily missions)
+	Missions = {
+		{ Id = "S_Play50", Text = "PLAY 50 MATCHES", Stat = "Matches", Goal = 50, Xp = 2000 },
+		{ Id = "S_Win25", Text = "WIN 25 MATCHES", Stat = "Wins", Goal = 25, Xp = 2500 },
+		{ Id = "S_Hits1500", Text = "LAND 1500 HITS", Stat = "Hits", Goal = 1500, Xp = 2000 },
+		{ Id = "S_Ult30", Text = "LAND 30 ULTIMATES", Stat = "Ults", Goal = 30, Xp = 2000 },
+		{ Id = "S_Fighters8", Text = "PLAY 8 DIFFERENT FIGHTERS", Stat = "Fighters", Goal = 8, Xp = 1500 },
+		{ Id = "S_Arcade3", Text = "CLEAR ARCADE 3 TIMES", Stat = "ArcadeClears", Goal = 3, Xp = 2000 },
+	},
+	-- level -> reward: { Coins = n } or { Item = id }
+	Free = {
+		[1] = { Coins = 50 }, [3] = { Coins = 50 }, [5] = { Item = "TitleS1" }, [7] = { Coins = 75 }, [10] = { Item = "EmoteS1" },
+		[13] = { Coins = 75 }, [15] = { Coins = 100 }, [18] = { Coins = 100 }, [20] = { Item = "BannerS1" }, [23] = { Coins = 100 },
+		[25] = { Coins = 150 }, [28] = { Coins = 150 }, [30] = { Coins = 250 },
+	},
+	Premium = {
+		[1] = { Item = "BorderS1" }, [2] = { Coins = 100 }, [4] = { Coins = 100 }, [6] = { Item = "TrailS1" }, [8] = { Coins = 150 },
+		[10] = { Coins = 150 }, [12] = { Item = "SparkS1" }, [14] = { Coins = 150 }, [16] = { Coins = 200 }, [18] = { Item = "IntroS1" },
+		[20] = { Coins = 200 }, [22] = { Item = "UltS1" }, [24] = { Coins = 250 }, [26] = { Item = "VictoryS1" }, [28] = { Coins = 300 },
+		[30] = { Item = "TitleS1Plus" },
+	},
+}
+
+-- seasons that have ended, by Id, so rewards reached but not claimed can still be paid at the next visit after a
+-- new season starts. When Season 2 begins, move Season 1's table (as it is above) in here: PastSeasons.S1 = {...}
+Cosmetics.PastSeasons = {}
+
+----------------------------------------------------------------------------------------------------------------
+-- RULES (pure functions: the server and the shop use the same ones)
+----------------------------------------------------------------------------------------------------------------
+-- a skin is real only once every one of its sheets is uploaded
+function Cosmetics.Uploaded(it)
+	if not it or it.Kind ~= "Skin" then
+		return it ~= nil
+	end
+	if type(it.Sheets) ~= "table" or #it.Sheets == 0 then
+		return false
+	end
+	for _, id in ipairs(it.Sheets) do
+		if (tonumber(id) or 0) <= 0 then
+			return false
+		end
+	end
+	return true
+end
+
+-- can it be bought for coins right now?
+function Cosmetics.ForSale(it)
+	return it ~= nil and type(it.Price) == "number" and it.Price > 0 and Cosmetics.Uploaded(it)
+end
+
+-- how many loadout slots a profile has (the Loadouts pass adds Extra)
+function Cosmetics.LoadoutSlots(passes)
+	local L = Cosmetics.Loadouts
+	return L.Base + ((type(passes) == "table" and passes.Loadouts) and L.Extra or 0)
+end
+
+-- the club month key ("2027-01", UTC)
+function Cosmetics.Month(t)
+	return os.date("!%Y-%m", t or os.time())
+end
+
+function Cosmetics.ClubOn()
+	return type(Cosmetics.Club.Id) == "string" and Cosmetics.Club.Id ~= ""
+end
+
+-- may this item be equipped by someone who owns it? (club items: only while subscribed)
+function Cosmetics.Usable(it, clubActive)
+	if not it then
+		return false
+	end
+	if it.Club and not clubActive then
+		return false
+	end
+	return Cosmetics.Uploaded(it)
+end
+
+-- SEASON
+function Cosmetics.SeasonDef(id)
+	if id == Cosmetics.Season.Id then
+		return Cosmetics.Season
+	end
+	return Cosmetics.PastSeasons[id]
+end
+
+-- is a season running now? (both times set, now between them)
+function Cosmetics.SeasonActive(now, season)
+	season = season or Cosmetics.Season
+	local a, b = tonumber(season.StartsAt) or 0, tonumber(season.EndsAt) or 0
+	now = now or os.time()
+	return a > 0 and b > a and now >= a and now < b
+end
+
+-- has it ended? (it ran, and its end is past)
+function Cosmetics.SeasonEnded(now, season)
+	season = season or Cosmetics.Season
+	local a, b = tonumber(season.StartsAt) or 0, tonumber(season.EndsAt) or 0
+	return a > 0 and b > a and (now or os.time()) >= b
+end
+
+function Cosmetics.SeasonLevel(xp, season)
+	season = season or Cosmetics.Season
+	return math.clamp(math.floor((tonumber(xp) or 0) / season.XpPerLevel), 0, season.Levels)
+end
+
+return Cosmetics
+]==],
 ["Credits"] = [==[--[[
 	CREDITS  (ReplicatedStorage.Duels.Credits)   the end-credits reel, as data (Menu.lua's CREDITS screen rolls it)
 	Each entry is one block of the reel, top to bottom:
@@ -2014,21 +2347,21 @@ DuelConfig.Shop = {
 	},
 	Special = { Name = "SPECIAL", Color = rgb(214, 52, 64) },
 	Items = {
-		{ Id = "BannerEmber", Kind = "Banner", Name = "EMBER BANNER", Price = 120, Color = rgb(226, 92, 40) },
-		{ Id = "BannerTide", Kind = "Banner", Name = "TIDE BANNER", Price = 120, Color = rgb(40, 130, 210) },
-		{ Id = "BannerJade", Kind = "Banner", Name = "JADE BANNER", Price = 160, Color = rgb(60, 170, 110) },
-		{ Id = "BannerDusk", Kind = "Banner", Name = "DUSK BANNER", Price = 200, Color = rgb(130, 70, 200) },
-		{ Id = "BannerGold", Kind = "Banner", Name = "GOLD BANNER", Price = 400, Color = rgb(236, 188, 60) },
-		{ Id = "BannerNight", Kind = "Banner", Name = "MIDNIGHT BANNER", Price = 300, Color = rgb(30, 34, 70) },
+		{ Id = "BannerEmber", Kind = "Banner", Name = "EMBER PLATE", Price = 120, Color = rgb(226, 92, 40) },
+		{ Id = "BannerTide", Kind = "Banner", Name = "TIDE PLATE", Price = 120, Color = rgb(40, 130, 210) },
+		{ Id = "BannerJade", Kind = "Banner", Name = "JADE PLATE", Price = 160, Color = rgb(60, 170, 110) },
+		{ Id = "BannerDusk", Kind = "Banner", Name = "DUSK PLATE", Price = 200, Color = rgb(130, 70, 200) },
+		{ Id = "BannerGold", Kind = "Banner", Name = "GOLD PLATE", Price = 400, Color = rgb(236, 188, 60) },
+		{ Id = "BannerNight", Kind = "Banner", Name = "MIDNIGHT PLATE", Price = 300, Color = rgb(30, 34, 70) },
 		{ Id = "TitleRookie", Kind = "Title", Name = "SHRINE ROOKIE", Price = 60 },
 		{ Id = "TitleLantern", Kind = "Title", Name = "LANTERN BEARER", Price = 150 },
 		{ Id = "TitleStorm", Kind = "Title", Name = "EYE OF THE STORM", Price = 250 },
 		{ Id = "TitleUnbroken", Kind = "Title", Name = "THE UNBROKEN", Price = 350 },
 		{ Id = "TitleLast", Kind = "Title", Name = "LAST LANTERN", Price = 600 },
-		{ Id = "BannerSakura", Kind = "Banner", Name = "SAKURA BANNER", Price = 180, Color = rgb(240, 132, 172) },
-		{ Id = "BannerStorm", Kind = "Banner", Name = "STORM BANNER", Price = 220, Color = rgb(70, 92, 130) },
-		{ Id = "BannerForge", Kind = "Banner", Name = "FORGE BANNER", Price = 260, Color = rgb(190, 70, 30) },
-		{ Id = "BannerFrost", Kind = "Banner", Name = "FROST BANNER", Price = 320, Color = rgb(150, 214, 236) },
+		{ Id = "BannerSakura", Kind = "Banner", Name = "SAKURA PLATE", Price = 180, Color = rgb(240, 132, 172) },
+		{ Id = "BannerStorm", Kind = "Banner", Name = "STORM PLATE", Price = 220, Color = rgb(70, 92, 130) },
+		{ Id = "BannerForge", Kind = "Banner", Name = "FORGE PLATE", Price = 260, Color = rgb(190, 70, 30) },
+		{ Id = "BannerFrost", Kind = "Banner", Name = "FROST PLATE", Price = 320, Color = rgb(150, 214, 236) },
 		{ Id = "TitleBlade", Kind = "Title", Name = "BLADE OF DAWN", Price = 120 },
 		{ Id = "TitleWander", Kind = "Title", Name = "WANDERING FIST", Price = 180 },
 		{ Id = "TitleNeon", Kind = "Title", Name = "NEON RONIN", Price = 220 },
@@ -2043,9 +2376,9 @@ DuelConfig.Shop = {
 		{ Id = "SparkGold", Kind = "Spark", Name = "GOLDEN SPARKS", Price = 500, Color = rgb(255, 214, 80) },
 		-- not for coins: Source says where they come from (shown in the shop once owned)
 		{ Id = "TitleVip", Kind = "Title", Name = "VIP", Source = "VIP pass" },
-		{ Id = "BannerVip", Kind = "Banner", Name = "VIP BANNER", Color = rgb(246, 196, 72), Source = "VIP pass" },
+		{ Id = "BannerVip", Kind = "Banner", Name = "VIP PLATE", Color = rgb(246, 196, 72), Source = "VIP pass" },
 		{ Id = "TitleFounder", Kind = "Title", Name = "FOUNDER", Source = "Founder Pack" },
-		{ Id = "BannerFounder", Kind = "Banner", Name = "FOUNDER BANNER", Color = rgb(214, 52, 64), Source = "Founder Pack" },
+		{ Id = "BannerFounder", Kind = "Banner", Name = "FOUNDER PLATE", Color = rgb(214, 52, 64), Source = "Founder Pack" },
 	},
 }
 
@@ -2056,10 +2389,10 @@ DuelConfig.Shop = {
 -- No paid random items, ever. Nothing sold changes damage, health, speed, meter or matchmaking.
 DuelConfig.Products = {
 	Passes = {
-		{ Key = "Vip", Id = 0, Name = "VIP", Lines = { "+50% COINS FROM EVERY MATCH", "VIP TITLE AND BANNER" }, Grants = { "TitleVip", "BannerVip" } },
+		{ Key = "Vip", Id = 0, Name = "VIP", Lines = { "+50% CLASH COINS FROM MATCHES", "VIP TITLE, NAMEPLATE AND FRAME" }, Grants = { "TitleVip", "BannerVip", "BorderVip" } },
 		{ Key = "FighterPass", Id = 0, Name = "FIGHTER PASS", Lines = { "EVERY FUTURE FIGHTER", "ON RELEASE DAY", "(ALL 17 FIGHTERS STAY FREE)" } },
 		-- RetireAt: os.time() after which it is no longer sold (owners keep it). 0 = no date set: not sold
-		{ Key = "Founder", Id = 0, Name = "FOUNDER PACK", RetireAt = 0, Lines = { "FOUNDER TITLE AND BANNER" }, Grants = { "TitleFounder", "BannerFounder" } },
+		{ Key = "Founder", Id = 0, Name = "FOUNDER PACK", RetireAt = 0, Lines = { "FOUNDER TITLE AND NAMEPLATE" }, Grants = { "TitleFounder", "BannerFounder" } },
 	},
 	Coins = {
 		{ Key = "Coins500", Id = 0, Coins = 500 },
@@ -2128,6 +2461,17 @@ table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel50", Kind = "Title", Name 
 for _, r in ipairs(DuelConfig.Roster) do
 	table.insert(DuelConfig.Shop.Items, { Id = "TitleMastery_" .. r.Name, Kind = "Title", Name = r.Name .. " MASTER", Source = r.Name .. " mastery 20" })
 end
+
+-- THE COSMETIC CATALOGUE (Duels.Cosmetics): skins, trails, effects, emotes, frames, bundles, passes, club, season
+local Cosmetics = require(script.Parent:WaitForChild("Cosmetics"))
+DuelConfig.Cosmetics = Cosmetics
+for _, it in ipairs(Cosmetics.Items) do
+	table.insert(DuelConfig.Shop.Items, it)
+end
+for _, p in ipairs(Cosmetics.Passes) do
+	table.insert(DuelConfig.Products.Passes, p)
+end
+DuelConfig.Products.Bundles = Cosmetics.Bundles
 
 DuelConfig.ShopById = {}
 for _, it in ipairs(DuelConfig.Shop.Items) do
@@ -2311,19 +2655,20 @@ DuelConfig.LandTime = 0.1 -- how long the landing squat holds (DuelSheet's "land
 -- well (0 = not created yet: the achievement still counts in game, no badge is given). Stat:
 --   Wins (all match wins)  BestCombo  BestStreak (real matches won in a row)  Endings (arcade endings seen)
 --   Played (different fighters used in real matches)  Mastered (highest mastery level)  Level  Tutorial (0 / 1)
+-- Coins: CLASH COINS paid once when it is earned (Progress.Achievements)
 DuelConfig.Achievements = {
-	{ Id = "FirstWin", Name = "FIRST LIGHT", Text = "Win a match", Stat = "Wins", Goal = 1, Badge = 0 },
-	{ Id = "Wins10", Name = "TEN LANTERNS", Text = "Win 10 matches", Stat = "Wins", Goal = 10, Badge = 0 },
-	{ Id = "Wins50", Name = "FIFTY LANTERNS", Text = "Win 50 matches", Stat = "Wins", Goal = 50, Badge = 0 },
-	{ Id = "Combo10", Name = "TEN-HIT STRING", Text = "Land a 10-hit combo", Stat = "BestCombo", Goal = 10, Badge = 0 },
-	{ Id = "Streak5", Name = "ON A ROLL", Text = "Win 5 matches in a row", Stat = "BestStreak", Goal = 5, Badge = 0 },
-	{ Id = "Arcade1", Name = "FIRST ENDING", Text = "Clear ARCADE once", Stat = "Endings", Goal = 1, Badge = 0 },
-	{ Id = "ArcadeAll", Name = "EVERY STORY TOLD", Text = "See every fighter's ending", Stat = "Endings", Goal = #DuelConfig.Roster, Badge = 0 },
-	{ Id = "Played", Name = "WELL TRAVELLED", Text = "Play a match with every fighter", Stat = "Played", Goal = #DuelConfig.Roster, Badge = 0 },
-	{ Id = "Master", Name = "TRUE MASTER", Text = "Reach mastery " .. DuelConfig.Progression.Mastery.Max .. " with a fighter", Stat = "Mastered", Goal = DuelConfig.Progression.Mastery.Max, Badge = 0 },
-	{ Id = "Level10", Name = "RISING FLAME", Text = "Reach level 10", Stat = "Level", Goal = 10, Badge = 0 },
-	{ Id = "Level50", Name = "ETERNAL FLAME", Text = "Reach level 50", Stat = "Level", Goal = 50, Badge = 0 },
-	{ Id = "Student", Name = "GOOD STUDENT", Text = "Finish the TUTORIAL", Stat = "Tutorial", Goal = 1, Badge = 0 },
+	{ Id = "FirstWin", Name = "FIRST LIGHT", Text = "Win a match", Stat = "Wins", Goal = 1, Badge = 0, Coins = 50 },
+	{ Id = "Wins10", Name = "TEN LANTERNS", Text = "Win 10 matches", Stat = "Wins", Goal = 10, Badge = 0, Coins = 100 },
+	{ Id = "Wins50", Name = "FIFTY LANTERNS", Text = "Win 50 matches", Stat = "Wins", Goal = 50, Badge = 0, Coins = 300 },
+	{ Id = "Combo10", Name = "TEN-HIT STRING", Text = "Land a 10-hit combo", Stat = "BestCombo", Goal = 10, Badge = 0, Coins = 150 },
+	{ Id = "Streak5", Name = "ON A ROLL", Text = "Win 5 matches in a row", Stat = "BestStreak", Goal = 5, Badge = 0, Coins = 150 },
+	{ Id = "Arcade1", Name = "FIRST ENDING", Text = "Clear ARCADE once", Stat = "Endings", Goal = 1, Badge = 0, Coins = 150 },
+	{ Id = "ArcadeAll", Name = "EVERY STORY TOLD", Text = "See every fighter's ending", Stat = "Endings", Goal = #DuelConfig.Roster, Badge = 0, Coins = 500 },
+	{ Id = "Played", Name = "WELL TRAVELLED", Text = "Play a match with every fighter", Stat = "Played", Goal = #DuelConfig.Roster, Badge = 0, Coins = 300 },
+	{ Id = "Master", Name = "TRUE MASTER", Text = "Reach mastery " .. DuelConfig.Progression.Mastery.Max .. " with a fighter", Stat = "Mastered", Goal = DuelConfig.Progression.Mastery.Max, Badge = 0, Coins = 400 },
+	{ Id = "Level10", Name = "RISING FLAME", Text = "Reach level 10", Stat = "Level", Goal = 10, Badge = 0, Coins = 150 },
+	{ Id = "Level50", Name = "ETERNAL FLAME", Text = "Reach level 50", Stat = "Level", Goal = 50, Badge = 0, Coins = 500 },
+	{ Id = "Student", Name = "GOOD STUDENT", Text = "Finish the TUTORIAL", Stat = "Tutorial", Goal = 1, Badge = 0, Coins = 0 },
 }
 
 -- RESERVE: fighters who left the roster but may come back as a new release. Not shown or playable anywhere;
@@ -6635,6 +6980,7 @@ local function join(player)
 		Progress.Join(player)
 		boards(player)
 		Purchases.CheckPasses(player)
+		Purchases.CheckClub(player)
 	end
 end
 
@@ -8768,6 +9114,14 @@ return Party
 	missions and login gifts. SchemaVersion 4 adds it (older records start from Progression.Blank(); nothing
 	they had changes meaning).
 	TutorialSkipped (a new field, false when missing): SKIP on the first-visit tutorial prompt; Profile.SkipTutorial.
+	COSMETICS (Duels.Cosmetics says what exists). SchemaVersion 5 adds, without changing any old field:
+	  Equipped[slot] for every Cosmetics.Slots kind (Banner, Title and Spark keep their meaning) and
+	  Equipped.Skins = { [fighterName] = skinId }; Loadouts = { { Name, Equipped } } (presets); Season =
+	  { Id, Xp, Premium, Free = { [level] = true }, Prem = { [level] = true }, Stats = {}, Done = { [missionId] = true } };
+	  Club = { Active, Month (last month paid), Gifts = { [month] = true } }.
+	  Profile.Equip(player, itemId)   Profile.Unequip(player, kind, fighterName)   Profile.Buy(player, itemId)
+	  Profile.SaveLoadout(player, slot, name)   Profile.UseLoadout(player, slot)   Profile.SetClub(player, active)
+	  Profile.Own(player, itemId)   (grants an item for good: passes, bundles, seasons, the club's monthly gift)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
@@ -8775,8 +9129,14 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local SafeStore = require(script.Parent:WaitForChild("SafeStore"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 
-local Profile = { SaveGap = 8, AutoSave = 60, Version = 4, MaxReceipts = 200, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
+local Profile = { SaveGap = 8, AutoSave = 60, Version = 5, MaxReceipts = 200, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
 local SHOP = DuelConfig.Shop
+local Cosmetics = DuelConfig.Cosmetics
+local SLOTS = Cosmetics.Slots
+local SLOT = {}
+for _, k in ipairs(SLOTS) do
+	SLOT[k] = true
+end
 local net
 local data, dirty, lastWrite, loaded, farm = {}, {}, {}, {}, {}
 
@@ -8791,6 +9151,12 @@ local function migrate(t)
 	if (tonumber(t.SchemaVersion) or 1) < 4 then
 		t.Prog = type(t.Prog) == "table" and t.Prog or Progression.Blank()
 		t.SchemaVersion = 4
+	end
+	if (tonumber(t.SchemaVersion) or 1) < 5 then
+		-- v5: cosmetics. New fields only; Owned / Equipped Banner, Title, Spark mean what they meant.
+		t.Loadouts = type(t.Loadouts) == "table" and t.Loadouts or {}
+		t.Club = type(t.Club) == "table" and t.Club or {}
+		t.SchemaVersion = 5
 	end
 	return t
 end
@@ -8815,6 +9181,9 @@ function Profile.Clean(t)
 		Passes = {},
 		Receipts = {},
 		Prog = Progression.Clean(t.Prog),
+		Loadouts = {},
+		Season = Profile.CleanSeason(t.Season),
+		Club = Profile.CleanClub(t.Club),
 	}
 	if type(t.Passes) == "table" then
 		for _, pass in ipairs(DuelConfig.Products.Passes) do
@@ -8852,12 +9221,105 @@ function Profile.Clean(t)
 			end
 		end
 	end
-	if type(t.Equipped) == "table" then
-		for _, kind in ipairs({ "Banner", "Title", "Spark" }) do
-			local id = t.Equipped[kind]
+	out.Equipped = Profile.CleanEquipped(t.Equipped, out.Owned, out.Club.Active)
+	if type(t.Loadouts) == "table" then
+		for i = 1, Cosmetics.Loadouts.Base + Cosmetics.Loadouts.Extra do
+			local l = t.Loadouts[i]
+			if type(l) == "table" then
+				out.Loadouts[i] = { Name = Profile.LoadoutName(l.Name, i), Equipped = Profile.CleanEquipped(l.Equipped, out.Owned, true) }
+			end
+		end
+	end
+	return out
+end
+
+-- what may be equipped: owned, the right kind, uploaded, and (club items) only while the club is active.
+-- Skins: one per fighter, for that fighter only.
+function Profile.CleanEquipped(e, owned, clubActive)
+	local out = { Skins = {} }
+	if type(e) ~= "table" then
+		return out
+	end
+	for _, kind in ipairs(SLOTS) do
+		local id = e[kind]
+		local it = DuelConfig.ShopById[id]
+		if it and it.Kind == kind and owned[id] and Cosmetics.Usable(it, clubActive) then
+			out[kind] = id
+		end
+	end
+	if type(e.Skins) == "table" then
+		for _, r in ipairs(DuelConfig.Roster) do
+			local id = e.Skins[r.Name]
 			local it = DuelConfig.ShopById[id]
-			if it and it.Kind == kind and out.Owned[id] then
-				out.Equipped[kind] = id
+			if it and it.Kind == "Skin" and DuelConfig.Roster[it.Fighter] == r and owned[id] and Cosmetics.Usable(it, clubActive) then
+				out.Skins[r.Name] = id
+			end
+		end
+	end
+	return out
+end
+
+function Profile.LoadoutName(name, i)
+	if type(name) == "string" then
+		name = name:upper():gsub("[^%w ]", ""):sub(1, Cosmetics.Loadouts.NameMax)
+		if name:match("%w") then
+			return name
+		end
+	end
+	return "LOADOUT " .. i
+end
+
+local function flags(t, max)
+	local out = {}
+	if type(t) == "table" then
+		for k, v in pairs(t) do
+			if v == true and type(k) == "number" and k >= 1 and k <= max and k % 1 == 0 then
+				out[k] = true
+			end
+		end
+	end
+	return out
+end
+
+function Profile.CleanSeason(t)
+	t = type(t) == "table" and t or {}
+	local def = Cosmetics.SeasonDef(t.Id)
+	local levels = def and def.Levels or 0
+	local out = { Id = def and t.Id or nil, Xp = int(t.Xp, 0), Premium = def ~= nil and t.Premium == true, Free = flags(t.Free, levels), Prem = flags(t.Prem, levels), Stats = {}, Done = {} }
+	if type(t.Stats) == "table" then
+		for k, v in pairs(t.Stats) do
+			if type(k) == "string" and #k <= 24 then
+				if type(v) == "number" then
+					out.Stats[k] = int(v, 0)
+				elseif type(v) == "table" then -- a set (different fighters played)
+					local set = {}
+					for name, on in pairs(v) do
+						if type(name) == "string" and #name <= 24 and on == true then
+							set[name] = true
+						end
+					end
+					out.Stats[k] = set
+				end
+			end
+		end
+	end
+	if type(t.Done) == "table" and def then
+		for _, m in ipairs(def.Missions or {}) do
+			if t.Done[m.Id] == true then
+				out.Done[m.Id] = true
+			end
+		end
+	end
+	return out
+end
+
+function Profile.CleanClub(t)
+	t = type(t) == "table" and t or {}
+	local out = { Active = t.Active == true, Month = type(t.Month) == "string" and #t.Month <= 8 and t.Month or nil, Gifts = {} }
+	if type(t.Gifts) == "table" then
+		for k, v in pairs(t.Gifts) do
+			if type(k) == "string" and #k <= 8 and v == true then
+				out.Gifts[k] = true
 			end
 		end
 	end
@@ -8870,13 +9332,15 @@ local function publish(player)
 		return
 	end
 	player:SetAttribute("Coins", d.Coins)
-	player:SetAttribute("Banner", d.Equipped.Banner or "")
-	player:SetAttribute("Title", d.Equipped.Title or "")
-	player:SetAttribute("Spark", d.Equipped.Spark or "")
+	for _, kind in ipairs(SLOTS) do -- every equipped cosmetic rides on the player (and onto the body at spawn)
+		player:SetAttribute(kind, d.Equipped[kind] or "")
+	end
 	d.Vip = d.Passes.Vip == true
 	player:SetAttribute("Vip", d.Vip)
+	player:SetAttribute("Club", d.Club.Active == true)
 	player:SetAttribute("DataLoaded", loaded[player] == true)
-	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, Passes = d.Passes, Prog = d.Prog, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, DataLoaded = loaded[player] == true })
+	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, Passes = d.Passes, Prog = d.Prog, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, DataLoaded = loaded[player] == true,
+		Loadouts = d.Loadouts, LoadoutSlots = Cosmetics.LoadoutSlots(d.Passes), Season = d.Season, Club = { Active = d.Club.Active == true, Month = d.Club.Month } })
 	if Profile.OnChanged then
 		Profile.OnChanged(player)
 	end
@@ -8889,7 +9353,8 @@ local function write(player, release)
 		return false -- never write a profile that did not load: the real one stays safe
 	end
 	lastWrite[player] = os.clock()
-	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, Log = d.Log, Passes = d.Passes, Receipts = d.Receipts, Prog = d.Prog }
+	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, Log = d.Log, Passes = d.Passes, Receipts = d.Receipts, Prog = d.Prog,
+		Loadouts = d.Loadouts, Season = d.Season, Club = d.Club }
 	if release then
 		-- the last save of this session: nothing after it may write (a queued save would take the lock back)
 		loaded[player] = nil
@@ -8962,14 +9427,14 @@ function Profile.Receipt(player, purchaseId, apply)
 	if d.Receipts[purchaseId] then
 		return "granted"
 	end
-	local before = { Coins = d.Coins, Owned = table.clone(d.Owned), Log = table.clone(d.Log) }
+	local before = { Coins = d.Coins, Owned = table.clone(d.Owned), Log = table.clone(d.Log), Season = Profile.CleanSeason(d.Season) }
 	local ok = pcall(apply, d)
 	if ok then
 		d.Receipts[purchaseId] = os.time()
 		ok = write(player) == true
 	end
 	if not ok then
-		d.Coins, d.Owned, d.Log = before.Coins, before.Owned, before.Log
+		d.Coins, d.Owned, d.Log, d.Season = before.Coins, before.Owned, before.Log, before.Season
 		d.Receipts[purchaseId] = nil
 		publish(player)
 		return "retry"
@@ -9106,14 +9571,27 @@ end
 function Profile.Buy(player, id)
 	local d = data[player]
 	local it = DuelConfig.ShopById[id]
-	if not (d and it) or not it.Price or not loaded[player] or d.Owned[id] or d.Coins < it.Price then
-		return false -- purchases are off while the profile is not loaded; Source items are not for coins
+	-- purchases are off while the profile is not loaded; Source items (passes, bundles, season, club) are never
+	-- sold for coins; a skin whose art is not uploaded is not on sale
+	if not (d and it) or not Cosmetics.ForSale(it) or not loaded[player] or d.Owned[id] or d.Coins < it.Price then
+		return false
 	end
 	if not Profile.Grant(player, -it.Price, "buy:" .. id) then
 		return false
 	end
 	d.Owned[id] = true
-	d.Equipped[it.Kind] = id
+	Profile.Equip(player, id) -- bought: worn at once
+	changed(player)
+	return true
+end
+
+-- give an item for good (passes, bundles, the season track, the club's monthly gift): true if it was new
+function Profile.Own(player, id)
+	local d = data[player]
+	if not d or not DuelConfig.ShopById[id] or d.Owned[id] then
+		return false
+	end
+	d.Owned[id] = true
 	changed(player)
 	return true
 end
@@ -9123,17 +9601,120 @@ function Profile.Equip(player, id)
 	if not d then
 		return false
 	end
-	if id == "Banner" or id == "Title" or id == "Spark" then
-		d.Equipped[id] = nil
-	else
-		local it = DuelConfig.ShopById[id]
-		if not (it and d.Owned[id]) then
+	if SLOT[id] then -- a kind: take it off (the old protocol)
+		return Profile.Unequip(player, id)
+	end
+	local it = DuelConfig.ShopById[id]
+	if not (it and d.Owned[id] and Cosmetics.Usable(it, d.Club.Active)) then
+		return false
+	end
+	if it.Kind == "Skin" then
+		local r = DuelConfig.Roster[it.Fighter]
+		if not r then
 			return false
 		end
+		d.Equipped.Skins[r.Name] = id
+	elseif SLOT[it.Kind] then
 		d.Equipped[it.Kind] = id
+	else
+		return false
 	end
 	changed(player)
 	return true
+end
+
+-- take off what is in a slot (Skin: that fighter's skin -> their own colours)
+function Profile.Unequip(player, kind, fighter)
+	local d = data[player]
+	if not d then
+		return false
+	end
+	if kind == "Skin" then
+		if type(fighter) ~= "string" or d.Equipped.Skins[fighter] == nil then
+			return false
+		end
+		d.Equipped.Skins[fighter] = nil
+	elseif SLOT[kind] then
+		d.Equipped[kind] = nil
+	else
+		return false
+	end
+	changed(player)
+	return true
+end
+
+-- the skin a fighter wears for this player ("" = their own colours)
+function Profile.SkinOf(player, fighterName)
+	local d = data[player]
+	local id = d and d.Equipped.Skins[fighterName]
+	local it = DuelConfig.ShopById[id or ""]
+	if it and d.Owned[id] and Cosmetics.Usable(it, d.Club.Active) then
+		return id
+	end
+	return ""
+end
+
+-- LOADOUTS: save everything equipped into a slot, or put a slot back on
+function Profile.SaveLoadout(player, slot, name)
+	local d = data[player]
+	if not d or type(slot) ~= "number" or slot % 1 ~= 0 or slot < 1 or slot > Cosmetics.LoadoutSlots(d.Passes) then
+		return false
+	end
+	d.Loadouts[slot] = { Name = Profile.LoadoutName(name or (d.Loadouts[slot] and d.Loadouts[slot].Name), slot), Equipped = Profile.CleanEquipped(d.Equipped, d.Owned, true) }
+	changed(player)
+	return true
+end
+
+function Profile.UseLoadout(player, slot)
+	local d = data[player]
+	if not d or type(slot) ~= "number" or slot % 1 ~= 0 or slot < 1 or slot > Cosmetics.LoadoutSlots(d.Passes) then
+		return false
+	end
+	local l = d.Loadouts[slot]
+	if not l then
+		return false
+	end
+	-- re-checked now: something no longer usable (a club item after the club ended) is simply left off
+	d.Equipped = Profile.CleanEquipped(l.Equipped, d.Owned, d.Club.Active)
+	changed(player)
+	return true
+end
+
+-- THE CLUB (Duels.Purchases asks Roblox): while active, Club items work, MonthlyCoins are paid once a month and
+-- that month's gift is kept for good. When it ends, club items come off (they stay owned for a return).
+function Profile.SetClub(player, active, now)
+	local d = data[player]
+	if not d then
+		return
+	end
+	d.Club.Active = active == true
+	if d.Club.Active and loaded[player] then
+		local month = Cosmetics.Month(now)
+		if d.Club.Month ~= month then
+			d.Club.Month = month
+			local coins = math.max(0, math.floor(tonumber(Cosmetics.Club.MonthlyCoins) or 0))
+			if coins > 0 then
+				Profile.Grant(player, coins, "club:" .. month)
+			end
+			local gift = Cosmetics.Club.Monthly[month]
+			if gift and DuelConfig.ShopById[gift] and not d.Club.Gifts[month] then
+				d.Club.Gifts[month] = true
+				d.Owned[gift] = true
+			end
+		end
+		for _, it in ipairs(DuelConfig.Shop.Items) do -- the club's own items
+			if it.Club then
+				d.Owned[it.Id] = true
+			end
+		end
+	end
+	d.Equipped = Profile.CleanEquipped(d.Equipped, d.Owned, d.Club.Active)
+	changed(player)
+end
+
+function Profile.ClubActive(player)
+	local d = data[player]
+	return d ~= nil and d.Club.Active == true
 end
 
 function Profile.Init(remote)
@@ -9320,7 +9901,11 @@ local function achievements(player, g)
 		if not g.Ach[a.Id] and Progression.AchValue(a.Stat, g, d.Wins, d.TutorialDone == true) >= a.Goal then
 			g.Ach[a.Id] = true
 			new += 1
-			send(player, { Kind = "Achievement", Id = a.Id, Name = a.Name, Text = a.Text })
+			local coins = math.max(0, math.floor(tonumber(a.Coins) or 0))
+			if coins > 0 then
+				Profile.Grant(player, coins, "achievement:" .. a.Id) -- once: g.Ach[a.Id] is saved with the coins
+			end
+			send(player, { Kind = "Achievement", Id = a.Id, Name = a.Name, Text = a.Text, Coins = coins })
 			if (tonumber(a.Badge) or 0) > 0 then
 				award(player, a)
 			end
@@ -9523,11 +10108,18 @@ return Progress
 	                   finished pass purchase.
 	                   A check that keeps failing changes nothing: the last known ownership (saved in the
 	                   profile) stays, so a Roblox outage never takes a perk away.
+	  Bundles          (Cosmetics.Bundles) developer products: every item in it is granted for good with its Coins;
+	                   if every item was already owned, Refund coins instead (nothing paid for is ever lost).
+	  Season premium   (Cosmetics.Season.PremiumProduct) unlocks the premium track of the CURRENT season; bought
+	                   again (or after the season), Refund coins instead.
+	  The club         (Cosmetics.Club.Id, a Roblox subscription "EXP-..."): checked on join with retries and
+	                   whenever Players.UserSubscriptionStatusChanged fires; a check that fails changes nothing.
 	Prices are never stored or shown from here: the shop asks MarketplaceService for each player's live price.
 	There are no paid random items. If any are ever added they must use PolicyService and show exact odds.
 
-	Purchases.Init()   Purchases.CheckPasses(player)   Purchases.ProcessReceipt(receipt) -> decision
-	Purchases.ProductOf(productId) -> coin pack entry | nil
+	Purchases.Init()   Purchases.CheckPasses(player)   Purchases.CheckClub(player)
+	Purchases.ProcessReceipt(receipt) -> decision   Purchases.ProductOf(productId) -> entry, kind | nil
+	  kind "coins" | "bundle" | "season"
 ]]
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -9535,8 +10127,9 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
 
-local Purchases = { Retries = 3, Backoff = 2 }
+local Purchases = { Retries = 3, Backoff = 2, SeasonRefund = 800 }
 local PRODUCTS = DuelConfig.Products
+local Cosmetics = DuelConfig.Cosmetics
 
 function Purchases.ProductOf(productId)
 	if type(productId) ~= "number" or productId <= 0 then
@@ -9544,10 +10137,47 @@ function Purchases.ProductOf(productId)
 	end
 	for _, c in ipairs(PRODUCTS.Coins) do
 		if c.Id == productId then
-			return c
+			return c, "coins"
 		end
 	end
+	for _, b in ipairs(PRODUCTS.Bundles or {}) do
+		if b.Id == productId then
+			return b, "bundle"
+		end
+	end
+	local sp = Cosmetics.Season.PremiumProduct
+	if sp and (tonumber(sp.Id) or 0) > 0 and sp.Id == productId then
+		return sp, "season"
+	end
 	return nil
+end
+
+-- what a receipt grants (runs inside Profile.Receipt: saved together with the receipt id, rolled back on failure)
+local function grant(player, entry, kind, d)
+	if kind == "coins" then
+		assert(Profile.Grant(player, entry.Coins, "robux:" .. entry.Key))
+	elseif kind == "bundle" then
+		local new = 0
+		for _, id in ipairs(entry.Grants or {}) do
+			if DuelConfig.ShopById[id] and not d.Owned[id] then
+				d.Owned[id] = true
+				new += 1
+			end
+		end
+		if (entry.Coins or 0) > 0 then
+			assert(Profile.Grant(player, entry.Coins, "robux:" .. entry.Key))
+		end
+		if new == 0 and (entry.Refund or 0) > 0 then
+			assert(Profile.Grant(player, entry.Refund, "refund:" .. entry.Key))
+		end
+	elseif kind == "season" then
+		local S = Cosmetics.Season
+		if Cosmetics.SeasonActive(os.time()) and d.Season.Id == S.Id and not d.Season.Premium then
+			d.Season.Premium = true
+		else -- already premium, or no season running: the Robux still buys something
+			assert(Profile.Grant(player, Purchases.SeasonRefund, "refund:" .. entry.Key))
+		end
+	end
 end
 
 function Purchases.ProcessReceipt(receipt)
@@ -9559,13 +10189,16 @@ function Purchases.ProcessReceipt(receipt)
 	if not player then
 		return NOT_YET -- left mid-purchase: granted on their next visit
 	end
-	local pack = Purchases.ProductOf(receipt.ProductId)
-	if not pack then
+	local entry, kind = Purchases.ProductOf(receipt.ProductId)
+	if not entry then
 		warn("[Duels] receipt for unknown product " .. tostring(receipt.ProductId) .. ": kept for later")
 		return NOT_YET
 	end
-	local res = Profile.Receipt(player, tostring(receipt.PurchaseId), function()
-		assert(Profile.Grant(player, pack.Coins, "robux:" .. pack.Key))
+	if kind == "season" and Purchases.EnsureSeason then
+		Purchases.EnsureSeason(player) -- the profile is on this season before premium is set
+	end
+	local res = Profile.Receipt(player, tostring(receipt.PurchaseId), function(d)
+		grant(player, entry, kind, d)
 	end)
 	if res == "granted" then
 		return Enum.ProductPurchaseDecision.PurchaseGranted
@@ -9605,8 +10238,40 @@ function Purchases.CheckPasses(player, onlyId)
 	end
 end
 
+-- THE CLUB: is this player subscribed? (retries; a failure keeps what the profile says)
+function Purchases.CheckClub(player)
+	if not Cosmetics.ClubOn() or not player.Parent then
+		return
+	end
+	local wait = Purchases.Backoff
+	for attempt = 1, Purchases.Retries do
+		local ok, res = pcall(function()
+			return MarketplaceService:GetUserSubscriptionStatusAsync(player, Cosmetics.Club.Id)
+		end)
+		if ok and type(res) == "table" then
+			if player.Parent then
+				Profile.SetClub(player, res.IsSubscribed == true)
+			end
+			return
+		end
+		if attempt < Purchases.Retries then
+			task.wait(wait)
+			wait *= 2
+		end
+	end
+	warn("[Duels] could not check the club for " .. player.UserId .. ": keeping what the profile says")
+end
+
 function Purchases.Init()
 	MarketplaceService.ProcessReceipt = Purchases.ProcessReceipt
+	-- the club: Roblox says a subscription changed (bought, renewed, cancelled, expired): ask again
+	pcall(function()
+		Players.UserSubscriptionStatusChanged:Connect(function(player, subscriptionId)
+			if subscriptionId == Cosmetics.Club.Id then
+				task.spawn(Purchases.CheckClub, player)
+			end
+		end)
+	end)
 	-- bought: Roblox's own server-side event says so, so grant now (an ownership check right after a purchase
 	-- can still answer from an old cache)
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, bought)
@@ -26833,6 +27498,7 @@ do
 	local store = E.__shared.STORES["DuelProfile_v1"]
 	local item = DuelConfig.Shop.Items[1]
 	local G = DuelConfig.Progression.Login[1] -- every join on a new day gives the next login gift
+	G += DuelConfig.Achievements[1].Coins -- 4 old wins earn FIRST LIGHT (and its coins) on the first join
 	local function v1(coins)
 		return { Coins = coins, Wins = 4, Losses = 2, Owned = { [item.Id] = true }, Equipped = { [item.Kind] = item.Id }, TutorialDone = true }
 	end
@@ -28074,7 +28740,7 @@ do
 	local store = E.__shared.STORES["DuelProfile_v1"]
 	ProfileM.Leave(pp)
 	E.__STEP(0.3)
-	check(store.data["u1801"].Prog and store.data["u1801"].Prog.Xp == g.Xp and store.data["u1801"].SchemaVersion == 4, "progression is saved in the profile (schema 4)")
+	check(store.data["u1801"].Prog and store.data["u1801"].Prog.Xp == g.Xp and store.data["u1801"].SchemaVersion == ProfileM.Version, "progression is saved in the profile (current schema)")
 	-- the PROGRESS screen (the local player's own profile, on the real clock)
 	Prog.Now = realNow
 	local MenuC = env.require(cfolder.Menu)
