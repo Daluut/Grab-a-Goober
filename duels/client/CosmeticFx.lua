@@ -8,7 +8,7 @@
 
 	CosmeticFx.Play(host, item, opts) -> fx    host = a GuiObject the effect fills; item = a cosmetic (or any table
 	    with Style / Kind, Color, Color2). opts: Loop (default true), Duration (seconds when not looping),
-	    DestroyHost (remove the host when it ends), ZIndex
+	    DestroyHost (remove the host when it ends), ZIndex, Still (one frame, not animated; At = share of the loop)
 	CosmeticFx.Stop(fx)    CosmeticFx.Step(now, views?)   (views: the fighters, for emotes over their heads)
 	CosmeticFx.Sticker(parent, sticker, props) -> frame     CosmeticFx.Border(frame, item | nil)
 	CosmeticFx.Intro(model)     the body's equipped INTRO on it (round 1)
@@ -216,6 +216,10 @@ function CosmeticFx.Play(host, item, opts)
 		px[i] = f
 	end
 	local fx = { Host = host, Box = box, Px = px, Style = st, Item = item, T0 = os.clock(), Loop = opts.Loop ~= false, Duration = opts.Duration or st.Period, DestroyHost = opts.DestroyHost }
+	if opts.Still then -- one frame, never animated (shop cards)
+		CosmeticFx.Draw(fx, st.Period * (opts.At or 0.35))
+		return fx
+	end
 	table.insert(live, fx)
 	CosmeticFx.Draw(fx, 0)
 	return fx

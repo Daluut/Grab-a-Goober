@@ -1399,6 +1399,9 @@ function methods:GetUserSubscriptionStatusAsync(p, id)
 	local on = (SHARED.SUBS or {})[tostring(p.UserId) .. ":" .. tostring(id)] == true
 	return { IsSubscribed = on, IsRenewing = on }
 end
+function methods:GetSubscriptionProductInfoAsync()
+	return { Name = "x", DisplayPrice = "$4.99", DisplaySubscriptionPeriod = "/month", IsForSale = true }
+end
 function methods:PromptSubscriptionPurchase(p, id)
 	log("PromptSubscriptionPurchase", p.Name, id)
 end

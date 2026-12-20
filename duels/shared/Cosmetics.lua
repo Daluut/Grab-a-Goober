@@ -57,7 +57,7 @@ Cosmetics.Categories = {
 	{ Key = "Skins", Label = "CHARACTER SKINS", Icon = "Fight", Kinds = { "Skin" } },
 	{ Key = "Weapon", Label = "WEAPON EFFECTS", Icon = "Fight", Kinds = { "Trail", "Spark", "UltFx" } },
 	{ Key = "Victory", Label = "VICTORY ANIMATIONS", Icon = "Medal", Kinds = { "Victory", "Intro" } },
-	{ Key = "Emotes", Label = "EMOTES", Icon = "Chat", Kinds = { "Emote" } },
+	{ Key = "Emotes", Label = "EMOTES", Icon = "Wave", Kinds = { "Emote" } },
 	{ Key = "Profile", Label = "PROFILE COSMETICS", Icon = "Profile", Kinds = { "Banner", "Border", "Title" } },
 	{ Key = "Bundles", Label = "BUNDLES", Icon = "Shop" },
 	{ Key = "Vip", Label = "VIP", Icon = "Coin" },

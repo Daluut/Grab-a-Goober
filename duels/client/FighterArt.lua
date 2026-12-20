@@ -27,8 +27,8 @@ local FighterArt = {}
 local recs = {}
 
 -- the sharp in-game art (v2) once it is uploaded for this fighter: the same frames the fight uses
-local function v2(n)
-	local set = SpriteSet.For(n)
+local function v2(n, skin)
+	local set = SpriteSet.For(n, skin)
 	return set.V == 2 and set or nil
 end
 FighterArt.V2 = v2
@@ -158,7 +158,7 @@ end
 
 local function apply(rec, now)
 	local ch = Sheet.Fighters[rec.Fighter]
-	local set = v2(rec.Fighter)
+	local set = v2(rec.Fighter, rec.Skin) -- (rec.Skin: a skin's id, shown once its sheets are uploaded)
 	if set then
 		return applyV2(rec, set, now)
 	end

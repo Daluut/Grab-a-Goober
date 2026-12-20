@@ -799,22 +799,42 @@ settle()
 click(ms.Nav.Opt_Shop)
 settle()
 local shop = gui.Shop.Stage.Box
-check(gui.Shop.Visible and shop.Purse.Coins.Text == tostring(START), "SHOP opens with your coins")
-check(shop:FindFirstChild("VipCard") == nil and not shop.Tab_COINS.Visible and not shop.Tab_PASSES.Visible and #ShopScreen.Tabs() == 3, "no Robux product set up: none shown (no COMING SOON)")
-do -- HIT SPARKS: a third cosmetic tab; more banners than cards turn into pages
-	check(shop.Tab_SPARK.Visible and shop.Tab_SPARK.Label.Text == "HIT SPARKS", "SHOP has a HIT SPARKS tab")
-	click(shop.Tab_BANNER)
-	check(shop.Btn_NEXT.Visible and shop.Page.Text == "1 / 2", "more banners than fit: pages")
-	click(shop.Btn_NEXT)
-	check(shop.Page.Text == "2 / 2" and shop.Card1.Visible, "the next page shows the rest")
-	click(shop.Btn_PREV)
-	check(shop.Page.Text == "1 / 2", "and back")
+local function shopIds()
+	local t = {}
+	for _, e in ipairs(ShopScreen.Entries()) do
+		table.insert(t, e.Item and e.Item.Id or e.Key)
+	end
+	return t
 end
+check(gui.Shop.Visible and shop.TopBar.Purse.Coins.Text == tostring(START) and shop.TopBar.Purse.CoinName.Text == "CLASH COINS", "SHOP opens with your CLASH COINS")
+check(not shop.Tab_BUNDLES.Visible and not shop.Tab_VIP.Visible and not shop.Tab_COINS.Visible, "no Robux product set up: no BUNDLES / VIP / COINS (nothing fake)")
+check(not shop.Tab_SKINS.Visible, "no skin art uploaded yet: no CHARACTER SKINS (nothing fake)")
+check(shop.Tab_FEATURED.Visible and shop.Tab_WEAPON.Visible and shop.Tab_VICTORY.Visible and shop.Tab_EMOTES.Visible and shop.Tab_PROFILE.Visible and shop.Tab_LOCKER.Visible, "the cosmetic categories and the LOCKER")
+check(ShopScreen.Tab == "Featured" and #ShopScreen.Entries() > 0 and shop.Card1.Visible, "FEATURED opens first, with cards")
+for _, e in ipairs(ShopScreen.Entries()) do
+	check(e.Item and DuelConfig.Cosmetics.ForSale(e.Item), "featured: only what is really on sale (" .. tostring(e.Key) .. ")")
+end
+-- PROFILE COSMETICS: kind chips, pages
+click(shop.Tab_PROFILE)
+check(shop.Chip_ALL.Visible and shop.Chip_BANNER.Visible and shop.Chip_BORDER.Visible and shop.Chip_TITLE.Visible and not shop.Chip_TRAIL.Visible, "PROFILE: chips for its kinds (NAMEPLATES / BORDERS / TITLES)")
+check(shop.Chip_BANNER.Label.Text == "NAMEPLATES", "banners are called NAMEPLATES")
+click(shop.Chip_BANNER)
+local allBanner = true
+for _, e in ipairs(ShopScreen.Entries()) do
+	allBanner = allBanner and e.Item.Kind == "Banner"
+end
+check(allBanner and shop.Btn_NEXT.Visible and shop.Page.Text:match("^1 / %d") ~= nil, "a chip filters the kind; more than fit: pages")
+click(shop.Btn_NEXT)
+check(shop.Page.Text:match("^2 / ") ~= nil and shop.Card1.Visible, "the next page shows the rest")
+click(shop.Btn_PREV)
 local first = DuelConfig.Shop.Items[1]
-check(shop.Card1.ItemName.Text == first.Name and shop.Card1.Btn_ITEM.Label.Text == "BUY " .. first.Price, "cards show name and price")
-click(shop.Card1.Btn_ITEM)
+check(ShopScreen.Entries()[1].Item == first and shop.Card1.ItemName.Text == first.Name and shop.Card1.PriceBox.Price.Text == tostring(first.Price) and shop.Card1.PriceBox.Coin.Visible, "cards show name and coin price")
+click(shop.Card1)
+check(shop.Panel.ItemName.Text == first.Name and shop.Panel.Btn_ACTION.Label.Text == "BUY " .. first.Price and shop.Panel.Kind.Text:find("NAMEPLATE", 1, true), "pressing a card shows it in the PREVIEW with BUY")
+check(shop.Panel.Well:FindFirstChild("Plate") and shop.Panel.Well.Plate.BackgroundColor3 == first.Color, "a nameplate preview in its colour")
+click(shop.Panel.Btn_ACTION)
 E.__STEP(0.1)
-check(not Profile.Get(p1).Owned[first.Id] and Profile.Get(p1).Coins == START, "not enough coins: nothing bought")
+check(not shop.Modal.Visible and not Profile.Get(p1).Owned[first.Id] and Profile.Get(p1).Coins == START, "not enough coins: nothing bought, no window")
 send(p1, "Buy", "NoSuchItem")
 send(p1, "Equip", first.Id)
 check(Profile.Get(p1).Equipped.Banner == nil, "bad requests change nothing")
@@ -822,43 +842,93 @@ Profile.Reward(p1, "Win", "Hard")
 Profile.Reward(p1, "Loss")
 E.__STEP(0.1)
 check(Profile.Get(p1).Coins == START + DuelConfig.Shop.Rewards.Cpu.Hard + DuelConfig.Shop.Rewards.Loss and Profile.Get(p1).Wins == 1 and Profile.Get(p1).Losses == 1, "wins and losses pay coins")
-check(shop.Record.Text == "WINS 1   LOSSES 1", "the record")
 Profile.Reward(p1, "Win")
-click(shop.Card1.Btn_ITEM)
 E.__STEP(0.1)
-check(not Profile.Get(p1).Owned[first.Id] and shop.Card1.Btn_ITEM.Label.Text == "CONFIRM " .. first.Price .. "?", "a coin purchase asks to confirm first")
-click(shop.Card1.Btn_ITEM)
+click(shop.Panel.Btn_ACTION)
+check(shop.Modal.Visible and shop.Modal.Window.Question.Text == "BUY " .. first.Name .. "?" and shop.Modal.Window.PriceLine.Price.Text == first.Price .. " CLASH COINS", "a coin purchase opens a confirmation window with the price")
+check(shop.Modal.Window.After.Text:find("AFTER: " .. (Profile.Get(p1).Coins - first.Price), 1, true), "it says what you will have left")
+click(shop.Modal.Window.Btn_NO)
 E.__STEP(0.1)
-check(Profile.Get(p1).Owned[first.Id] and Profile.Get(p1).Equipped.Banner == first.Id and p1:GetAttribute("Banner") == first.Id, "bought and equipped")
-check(shop.Card1.Btn_ITEM.Label.Text == "EQUIPPED" and shop.Purse.Coins.Text == tostring(Profile.Get(p1).Coins), "the shop redraws from the server")
-click(shop.Card1.Btn_ITEM)
+check(not shop.Modal.Visible and not Profile.Get(p1).Owned[first.Id], "CANCEL: nothing bought")
+click(shop.Panel.Btn_ACTION)
+click(shop.Modal.Window.Btn_YES)
 E.__STEP(0.1)
-check(Profile.Get(p1).Equipped.Banner == nil and shop.Card1.Btn_ITEM.Label.Text == "EQUIP", "press again to take it off")
+check(Profile.Get(p1).Owned[first.Id] and Profile.Get(p1).Equipped.Banner == first.Id and p1:GetAttribute("Banner") == first.Id, "BUY: bought and equipped")
+check(shop.Panel.Btn_ACTION.Label.Text == "UNEQUIP" and shop.Card1.PriceBox.Price.Text == "EQUIPPED" and shop.Card1.Ribbon.Visible and shop.TopBar.Purse.Coins.Text == tostring(Profile.Get(p1).Coins), "the shop redraws from the server (EQUIPPED, coins)")
+click(shop.Panel.Btn_ACTION)
+E.__STEP(0.1)
+check(Profile.Get(p1).Equipped.Banner == nil and shop.Panel.Btn_ACTION.Label.Text == "EQUIP", "UNEQUIP takes it off; EQUIP puts it back")
 send(p1, "Equip", first.Id)
-click(shop.Tab_TITLE)
-check(shop.Card1.ItemName.Text == DuelConfig.Shop.Items[7].Name and shop.Card1.Swatch.TitleText.Visible and shop.Card1.Swatch.TitleText.Text == DuelConfig.Shop.Items[7].Name, "TITLES tab: the preview plate shows the title")
-check(shop.Card1.Swatch.BackgroundColor3 == first.Color, "a title preview uses your equipped banner")
-check(shop.Card1.Tier.Text == "COMMON" and shop.Card3.Tier.Text == "RARE" and shop.Card5.Tier.Text == "EPIC", "tier labels by price")
-click(shop.Tab_BANNER)
-check(shop.Card1.Ribbon.Visible and not shop.Card2.Ribbon.Visible and shop.Card2.Swatch.BackgroundColor3 == DuelConfig.Shop.Items[2].Color, "banner previews: the equipped one is marked")
-check(shop.Card2.Btn_ITEM.Coin.Visible and not shop.Card1.Btn_ITEM.Coin.Visible, "a coin on the BUY button only")
-do -- the framed window: BACK is the red X on the top corner, clear of the tabs and cards; a gold title banner
+click(shop.Chip_TITLE)
+check(shop.Card1.Well.Plate.TitleText.Text == ShopScreen.Entries()[1].Name and shop.Card1.Well.Plate.BackgroundColor3 == first.Color, "TITLES: the preview plate shows the title on your equipped nameplate")
+check(ShopScreen.TierOf({ Price = 60 }).Name == "COMMON" and ShopScreen.TierOf({}).Name == DuelConfig.Shop.Special.Name, "tier labels by price")
+-- search and the owned filter
+click(shop.Chip_ALL)
+shop.TopBar.Search.Text = "ember"
+E.__STEP(0.1)
+local found = ShopScreen.Entries()
+check(#found >= 1 and found[1].Name:lower():find("ember", 1, true), "SEARCH filters by name")
+shop.TopBar.Search.Text = "zzzznothing"
+E.__STEP(0.1)
+check(shop.Empty.Visible and shop.Empty.Text == "NOTHING MATCHES YOUR SEARCH", "a search with no results says so")
+shop.TopBar.Search.Text = ""
+click(shop.Chip_ALL)
+click(shop.TopBar.Btn_OWNED)
+check(shop.TopBar.Btn_OWNED.Label.Text == "SHOW: OWNED" and #ShopScreen.Entries() >= 1 and ShopScreen.Entries()[1].Item.Id == first.Id, "SHOW: OWNED lists what you have")
+click(shop.TopBar.Btn_OWNED)
+local notOwned = true
+for _, e in ipairs(ShopScreen.Entries()) do
+	notOwned = notOwned and not Profile.Get(p1).Owned[e.Item.Id]
+end
+check(notOwned and shop.TopBar.Btn_OWNED.Label.Text == "SHOW: NOT OWNED", "SHOW: NOT OWNED")
+click(shop.TopBar.Btn_OWNED)
+-- effects and emotes preview as they play in the fight
+click(shop.Tab_WEAPON)
+check(shop.Chip_TRAIL.Visible and shop.Chip_SPARK.Visible and shop.Chip_ULTFX.Visible, "WEAPON EFFECTS: TRAILS / HIT EFFECTS / ULTIMATE FX")
+click(shop.Card1)
+check(shop.Panel.Well:FindFirstChild("CosFx") ~= nil and #shop.Panel.Well.CosFx:GetChildren() > 4, "an effect is previewed in pixels in the panel")
+click(shop.Tab_EMOTES)
+check(shop.Card1.Well:FindFirstChild("Bubble") ~= nil, "emote cards show the sticker bubble")
+click(shop.Tab_VICTORY)
+click(shop.Card1)
+E.__STEP(0.3)
+check(shop.Panel.Well:FindFirstChild("CosFx") ~= nil, "a victory animation plays in the preview")
+-- the LOCKER: everything owned, loadout presets
+click(shop.Tab_LOCKER)
+check(ShopScreen.Tab == "Locker" and shop.Card1.ItemName.Text == first.Name and shop.Load1.Visible and shop.Load2.Visible and not shop.Load3.Visible, "LOCKER: what you own, " .. DuelConfig.Cosmetics.Loadouts.Base .. " loadout slots")
+click(shop.Btn_SAVE)
+E.__STEP(0.1)
+check(Profile.Get(p1).Loadouts[1] and Profile.Get(p1).Loadouts[1].Equipped.Banner == first.Id and shop.Load1.Label.Text ~= "", "SAVE: loadout 1 holds what you have on")
+send(p1, "Equip", "Banner")
+click(shop.Btn_WEAR)
+E.__STEP(0.1)
+check(Profile.Get(p1).Equipped.Banner == first.Id, "WEAR: the loadout goes back on")
+click(shop.Btn_KIND)
+check(ShopScreen.Chip == "Skin" and shop.Btn_KIND.Text:find("SKINS", 1, true), "the LOCKER's kind button cycles through the kinds")
+for _ = 1, 10 do
+	click(shop.Btn_KIND)
+end
+check(ShopScreen.Chip == "All", "and back to ALL")
+do -- the framed window: BACK is the red X on the top corner, clear of the cards; a gold title banner
 	local back = shop.Btn_BACK
 	local bb = back.Position.Y.Scale + back.Size.Y.Scale / 2
-	local top = 1
-	for i = 1, 8 do
-		top = math.min(top, shop["Card" .. i].Position.Y.Scale)
-	end
-	check(bb < top and back.Position.X.Scale > 0.95 and back:FindFirstChild("Cross") ~= nil and back.Cross.ZIndex > back.ZIndex and back.Label.ZIndex > back.ZIndex, "the close X sits on the top-right corner, above the cards")
-	check(shop.TitleBanner.Title.Text == "SHOP" and shop.InfoBar and shop.Card1.Btn_ITEM.Label:FindFirstChildOfClass("UIStroke") ~= nil, "SHOP: a title banner, an info strip, white text with a black outline")
-	local low = 0
-	for i = 1, 8 do
+	local top, low = 1, 0
+	for i = 1, 6 do
 		local c = shop["Card" .. i]
+		top = math.min(top, c.Position.Y.Scale)
 		low = math.max(low, c.Position.Y.Scale + c.Size.Y.Scale)
 	end
-	check(low < 0.95, "the cards end inside the window (" .. low .. ")")
+	check(bb < top and back.Position.X.Scale > 0.95 and back:FindFirstChild("Cross") ~= nil and back.Cross.ZIndex > back.ZIndex and back.Label.ZIndex > back.ZIndex, "the close X sits on the top-right corner, above the cards")
+	check(shop.TitleBanner.Title.Text == "SHOP" and shop.TopBar and shop.Card1.ItemName:FindFirstChildOfClass("UIStroke") ~= nil, "SHOP: a title banner, a top bar, white text with a black outline")
+	check(low < 0.95 and shop.Panel.Position.X.Scale + shop.Panel.Size.X.Scale < 0.99, "the cards and the preview end inside the window (" .. low .. ")")
+	for _, d in ipairs(shop.Modal:GetDescendants()) do
+		if d:IsA("GuiObject") and d.ZIndex < shop.Modal.ZIndex then
+			check(false, "the confirmation window sits above the shop (" .. d.Name .. ")")
+			break
+		end
+	end
 end
-click(shop.Tab_TITLE)
+click(shop.Tab_PROFILE)
 Profile.Reward(p1, "Tutorial")
 local c0 = Profile.Get(p1).Coins
 send(p1, "TutorialDone")
@@ -3476,24 +3546,48 @@ do
 	check(not ProfileM.Get(fresh).Vip, "a cancelled pass purchase changes nothing")
 	MPS.PromptGamePassPurchaseFinished:Fire(fresh, 2222, true)
 	check(ProfileM.Get(fresh).Vip and fresh:GetAttribute("Vip"), "a finished pass purchase is granted at once")
-	-- the shop: tabs appear once a product is set up, with the live price from Roblox
+	-- the shop: categories appear once a product is set up, with the live price from Roblox
 	local ShopC = env.require(cfolder.ShopScreen)
 	local tabs = table.concat(ShopC.Tabs(), ",")
-	check(tabs:find("Coins", 1, true) and tabs:find("Passes", 1, true), "COINS and PASSES tabs appear when products exist (" .. tabs .. ")")
+	check(tabs:find("Coins", 1, true) and tabs:find("Vip", 1, true), "CLASH COINS and VIP appear when products exist (" .. tabs .. ")")
 	local MenuC = env.require(cfolder.Menu)
 	MenuC.Go("Shop")
 	E.__STEP(1)
 	local shop = p1.PlayerGui.DuelMenu.Shop.Stage.Box
 	click(shop.Tab_COINS)
 	E.__STEP(0.2)
-	check(shop.Card1.Visible and shop.Card1.Big.Text == "+500" and shop.Card1.Btn_ITEM.Label.Text == "R$ 10" and not shop.Card2.Visible, "a coin pack card with the price Roblox gives (mock: 10)")
-	click(shop.Card1.Btn_ITEM)
+	check(shop.Card1.Visible and shop.Card1.ItemName.Text == "+500 CLASH COINS" and shop.Card1.PriceBox.Price.Text == "R$ 10" and not shop.Card2.Visible, "a coin pack card with the price Roblox gives (mock: 10)")
+	click(shop.Card1)
+	local logN = #E.__shared.LOG
+	click(shop.Panel.Btn_ACTION)
 	E.__STEP(0.1)
-	click(shop.Tab_BANNER)
+	local prompted = false
+	for i = logN + 1, #E.__shared.LOG do
+		prompted = prompted or E.__shared.LOG[i]:find("PromptProductPurchase", 1, true) ~= nil and E.__shared.LOG[i]:find("1111", 1, true) ~= nil
+	end
+	check(prompted, "BUY opens Roblox's own purchase window for that product (no coins from the client)")
+	click(shop.Tab_VIP)
+	E.__STEP(0.2)
+	check(ShopC.Entries()[1] and ShopC.Entries()[1].Kind == "pass" and shop.Panel.Btn_ACTION.Label.Text == "BUY", "VIP: the pass with its live price and BUY")
+	-- a bundle: its contents listed before buying; the club: the local price and period from Roblox
+	DuelConfig.Cosmetics.Bundles[1].Id = 3333
+	DuelConfig.Cosmetics.Club.Id = "EXP-SHOP"
+	click(shop.Tab_BUNDLES)
+	E.__STEP(0.2)
+	click(shop.Card1)
+	E.__STEP(0.2)
+	check(shop.Panel.Desc.Text:find(DuelConfig.ShopById[DuelConfig.Cosmetics.Bundles[1].Grants[1]].Name, 1, true) and shop.Panel.Kind.Text == "BUNDLE" and shop.Card1.PriceBox.Price.Text == "R$ 10", "BUNDLES: every item inside is listed, with the live price")
+	click(shop.Tab_VIP)
+	E.__STEP(0.3)
+	check(ShopC.Entries()[1].Kind == "club" and shop.Card1.PriceBox.Price.Text == "$4.99 /MONTH" and shop.Panel.Desc.Text:find("CANCEL ANY TIME", 1, true), "the CLUB shows the price and period Roblox gives, and that it can be cancelled")
+	DuelConfig.Cosmetics.Bundles[1].Id = 0
+	DuelConfig.Cosmetics.Club.Id = ""
+	click(shop.Tab_FEATURED)
 	MenuC.Go("Main")
 	E.__STEP(1)
 	PR.Coins[1].Id, PR.Passes[1].Id = 0, 0
-	check(#ShopC.Tabs() == 3, "ids back to 0: hidden again")
+	local after = table.concat(ShopC.Tabs(), ",")
+	check(not after:find("Coins", 1, true) and not after:find("Vip", 1, true), "ids back to 0: hidden again")
 	Players.PlayerRemoving:Fire(buyer)
 	Players.PlayerRemoving:Fire(fresh)
 	E.__STEP(0.5)

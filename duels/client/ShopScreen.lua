@@ -1,14 +1,20 @@
 --[[
-	SHOP SCREEN  (StarterPlayerScripts.Duels.ShopScreen)   - ShopController
-	Coins (earned in matches, saved on the server) buy BANNERS (your colour on the versus and results screens)
-	and TITLES (a line under your name there). Each card: BUY <price> (press again to CONFIRM) / EQUIP /
-	EQUIPPED (press again to take it off). Items that are not for coins show where they come from, once owned.
-	ROBUX (DuelConfig.Products): a COINS tab and a PASSES tab appear only when at least one product in them has
-	an id; a product with Id 0 is never shown. Robux prices are read live from Roblox for this player (never
-	written in the game) and buying uses Roblox's own prompt; the server grants (Duels.Purchases).
-	The server decides everything (Net "Buy" / "Equip"); the screen redraws from Net "Profile".
-	ShopScreen.Build(router, stage, net) -> screen object    ShopScreen.Apply(profile)    ShopScreen.Data
-	ShopScreen.Tabs() -> the tab keys shown now
+	SHOP SCREEN  (StarterPlayerScripts.Duels.ShopScreen)   - the PIXEL CLASH shop and locker
+	CATEGORIES down the left (Duels.Cosmetics.Categories): FEATURED, CHARACTER SKINS, WEAPON EFFECTS, VICTORY
+	ANIMATIONS, EMOTES, PROFILE COSMETICS, BUNDLES, VIP, then CLASH COINS and the LOCKER (everything you own,
+	with loadout presets). A category with nothing in it is not shown (a product with Id 0 is never shown).
+	Across the top: your Clash Coins, a SEARCH box and the OWNED filter (ALL / OWNED / NOT OWNED); under it the
+	kind chips of the open category (e.g. TRAILS / HIT EFFECTS / ULTIMATE FX), or the loadout slots in the LOCKER.
+	A grid of cards; pressing one shows it in the PREVIEW panel on the right (animated: the trail swings, the
+	victory plays, the emote pops) with what it is, where it comes from and one button:
+	  BUY (coins) -> a confirmation window with the price and your coins after; EQUIP / UNEQUIP once owned;
+	  Robux items (bundles, passes, coin packs, the club, the season's premium track) show their live price from
+	  Roblox and open Roblox's own purchase window. The server grants everything (Duels.Purchases, Duels.Profile).
+	Nothing here changes a fight, and there are no random rewards: every price and every bundle's contents are
+	shown before buying.
+	ShopScreen.Build(router, stage, net) -> screen    ShopScreen.Apply(profile)    ShopScreen.Data
+	ShopScreen.Tabs() -> the category keys shown now   ShopScreen.Entries() -> what the grid lists now
+	ShopScreen.Select(i) (tests)   ShopScreen.TierOf(item)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
@@ -16,40 +22,45 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
+local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 
-local ShopScreen = { Data = nil, Tab = "Banner" }
+local ShopScreen = { Data = nil, Tab = "Featured", Chip = "All", Owned = "All", Query = "", Pages = {}, Slot = 1 }
 local C = Kit.C
--- THE LOOK: a framed pixel window (indigo fill, a gold frame with studs on its corners), a gold title banner
--- across the top edge, a red X to close, chunky tabs with a darker lip, an info strip, and cards framed in their
--- tier's colour with a big green buy button. All text is white with a black outline.
-local WIN = Color3.fromRGB(44, 36, 92) -- the window
-local WIN_DARK = Color3.fromRGB(26, 20, 54) -- the info strip and card wells
-local CARD = Color3.fromRGB(40, 24, 50) -- a card
-local SLATE = Color3.fromRGB(88, 84, 122) -- a tab or button that is off
-local GREEN = Color3.fromRGB(64, 186, 84) -- buy
+local SHOP = DuelConfig.Shop
+local COS = DuelConfig.Cosmetics
+local PRODUCTS = DuelConfig.Products
+local byId = DuelConfig.ShopById
+
+-- THE LOOK: a framed pixel window (indigo, a gold frame with corner studs), a gold title banner, a red X,
+-- chunky buttons with a light top line and a dark lip. All text white with a black outline.
+local WIN = Color3.fromRGB(44, 36, 92)
+local WIN_DARK = Color3.fromRGB(26, 20, 54)
+local CARD = Color3.fromRGB(40, 24, 50)
+local SLATE = Color3.fromRGB(88, 84, 122)
+local GREEN = Color3.fromRGB(64, 186, 84)
+local PURPLE = Color3.fromRGB(150, 90, 236)
 local DEEP_GOLD = Color3.fromRGB(150, 104, 24)
-local TAB_COLOR = { Banner = C.Gold, Title = C.Blue, Spark = Color3.fromRGB(232, 84, 160), Coins = C.Gold, Passes = Color3.fromRGB(150, 90, 236) }
+local MUTED = Color3.fromRGB(184, 180, 208)
+
+local ui = {}
+local router, net
 
 local function stroke(t, px)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = px or 2 }, t)
 	return t
 end
 
--- chunky button face: a light line along the top, a dark lip along the bottom (recoloured with the face)
 local function lips(b)
-	Kit.make("Frame", { Name = "Shine", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.7, Size = UDim2.new(1, 0, 0, 3) }, b)
-	Kit.make("Frame", { Name = "Lip", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.55, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 4) }, b)
+	Kit.make("Frame", { Name = "Shine", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.7, Size = UDim2.new(1, 0, 0, 3), ZIndex = b.ZIndex }, b)
+	Kit.make("Frame", { Name = "Lip", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.55, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 4), ZIndex = b.ZIndex }, b)
 end
 
--- little light squares on the four corners of a frame (the window and every card)
 local function studs(f, color, px)
 	for _, a in ipairs({ { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }) do
-		Kit.make("Frame", { Name = "Stud", BackgroundColor3 = color, AnchorPoint = Vector2.new(a[1], a[2]), Position = UDim2.new(a[1], a[1] == 0 and 3 or -3, a[2], a[2] == 0 and 3 or -3), Size = UDim2.fromOffset(px or 4, px or 4), ZIndex = 3 }, f)
+		Kit.make("Frame", { Name = "Stud", BackgroundColor3 = color, AnchorPoint = Vector2.new(a[1], a[2]), Position = UDim2.new(a[1], a[1] == 0 and 3 or -3, a[2], a[2] == 0 and 3 or -3), Size = UDim2.fromOffset(px or 4, px or 4), ZIndex = f.ZIndex + 2 }, f)
 	end
 end
-local SHOP = DuelConfig.Shop
-local ui = {}
-local router, net
 
 local function button(parent, name, label, props, color)
 	local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = true, BackgroundColor3 = color or C.Coal }, parent)
@@ -58,28 +69,37 @@ local function button(parent, name, label, props, color)
 	end
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
 	lips(b)
-	stroke(Kit.text(b, { Name = "Label", Text = label, ZIndex = 2, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) }))
+	stroke(Kit.text(b, { Name = "Label", Text = label, ZIndex = b.ZIndex + 1, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) }))
 	return b
 end
 
-local PRODUCTS = DuelConfig.Products
-local prices = {} -- [id] = robux, read live from Roblox (nil while asking or when it failed)
-local asked = {}
-
--- the live price of a product or pass, for this player (asks once; the screen redraws when it arrives)
+-- LIVE PRICES: asked from Roblox once per product for this player (never written in the game): "R$ 99", or
+-- for the club subscription the local price and period Roblox gives ("$4.99 /MONTH")
+local prices, asked = {}, {}
 local function price(id, kind)
 	if prices[id] == nil and not asked[id] then
 		asked[id] = true
 		task.spawn(function()
 			local ok, info = pcall(function()
+				if kind == "sub" then -- a subscription is priced in the player's own money ("$4.99" "/month")
+					return MarketplaceService:GetSubscriptionProductInfoAsync(id)
+				end
 				return MarketplaceService:GetProductInfo(id, kind == "pass" and Enum.InfoType.GamePass or Enum.InfoType.Product)
 			end)
-			if ok and type(info) == "table" and type(info.PriceInRobux) == "number" then
-				prices[id] = info.PriceInRobux
-			else
-				asked[id] = nil -- ask again next time the screen opens
+			local shown
+			if ok and type(info) == "table" then
+				if kind == "sub" and type(info.DisplayPrice) == "string" then
+					shown = info.DisplayPrice .. " " .. string.upper(tostring(info.DisplaySubscriptionPeriod or ""))
+				elseif type(info.PriceInRobux) == "number" then
+					shown = "R$ " .. info.PriceInRobux
+				end
 			end
-			if ui.Coins then
+			if shown then
+				prices[id] = shown
+			else
+				asked[id] = nil -- ask again next time
+			end
+			if ui.Box then
 				ShopScreen.Refresh()
 			end
 		end)
@@ -87,44 +107,7 @@ local function price(id, kind)
 	return prices[id]
 end
 
-local function coinPacks()
-	local out = {}
-	for _, c in ipairs(PRODUCTS.Coins) do
-		if (tonumber(c.Id) or 0) > 0 then
-			table.insert(out, { Product = "coins", Pack = c })
-		end
-	end
-	return out
-end
-
-local function passes()
-	local d = ShopScreen.Data
-	local out = {}
-	for _, p in ipairs(PRODUCTS.Passes) do
-		local owned = d and d.Passes and d.Passes[p.Key]
-		if (tonumber(p.Id) or 0) > 0 and (owned or DuelConfig.PassOnSale(p)) then
-			table.insert(out, { Product = "pass", Pass = p })
-		end
-	end
-	return out
-end
-
--- the tabs: cosmetics always; COINS and PASSES only when something in them is set up
-function ShopScreen.Tabs()
-	local t = { "Banner", "Title", "Spark" }
-	if #coinPacks() > 0 then
-		table.insert(t, "Coins")
-	end
-	if #passes() > 0 then
-		table.insert(t, "Passes")
-	end
-	return t
-end
-
-local TAB_LABEL = { Banner = "BANNERS", Title = "TITLES", Spark = "HIT SPARKS", Coins = "COINS", Passes = "PASSES" }
-local TAB_ICON = { Banner = "Star", Title = "Medal", Spark = "Fight", Coins = "Coin", Passes = "Shop" }
-
--- the tier label of an item (DuelConfig.Shop.Tiers: by price; no price = Special)
+-- the tier label of an item (DuelConfig.Shop.Tiers by price; no price = Special)
 function ShopScreen.TierOf(it)
 	if not it.Price then
 		return SHOP.Special
@@ -142,41 +125,444 @@ local function myName()
 	return string.upper(lp and lp.DisplayName or "PLAYER")
 end
 
--- the preview nameplate: what your name looks like with this banner or title on the versus screen
-local function drawPlate(card, it, d)
-	local equippedBanner = d and DuelConfig.ShopById[d.Equipped.Banner or ""]
-	local equippedTitle = d and DuelConfig.ShopById[d.Equipped.Title or ""]
-	local banner = it.Kind == "Banner" and it or equippedBanner
-	local title = it.Kind == "Title" and it or equippedTitle
-	card.Swatch.BackgroundColor3 = banner and banner.Color or C.Plum
-	card.PlateName.Text = myName()
-	card.TitleText.Text = title and title.Name or "FIGHTER"
-	card.TitleText.TextColor3 = it.Kind == "Title" and C.Gold or C.Paper
-	card.TitleText.TextTransparency = (it.Kind == "Title" or title) and 0 or 0.4
-	if it.Kind == "Spark" then -- the plate shows the spark colour as a burst of pixels
-		card.Swatch.BackgroundColor3 = it.Color
-		card.TitleText.Text = "YOUR HITS SPARK " .. it.Name:gsub(" SPARKS", "")
-		card.TitleText.TextColor3 = it.Color
+local function fighterName(it)
+	local r = it.Fighter and DuelConfig.Roster[it.Fighter]
+	return r and r.Name
+end
+
+-- OWNERSHIP AND EQUIPPED (from the profile the server sent)
+local function owns(it)
+	local d = ShopScreen.Data
+	return d ~= nil and d.Owned[it.Id] == true
+end
+
+local function equipped(it)
+	local d = ShopScreen.Data
+	if not d then
+		return false
+	end
+	if it.Kind == "Skin" then
+		return (d.Equipped.Skins or {})[fighterName(it) or ""] == it.Id
+	end
+	return d.Equipped[it.Kind] == it.Id
+end
+
+local function clubOn()
+	local d = ShopScreen.Data
+	return d ~= nil and d.Club ~= nil and d.Club.Active == true
+end
+
+-- ENTRIES: what a category lists. { Kind = "item" | "bundle" | "pass" | "coins" | "club" | "season", Item, Def, Name }
+local function itemEntry(it)
+	return { Kind = "item", Item = it, Name = it.Name, Key = it.Id }
+end
+
+local function listed(it)
+	-- coin items that are really on sale (skins: once their art is uploaded); anything else once you own it
+	return COS.ForSale(it) or owns(it)
+end
+
+local function bundleEntries()
+	local out = {}
+	for _, b in ipairs(PRODUCTS.Bundles or {}) do
+		if (tonumber(b.Id) or 0) > 0 then
+			table.insert(out, { Kind = "bundle", Def = b, Name = b.Name, Key = b.Key })
+		end
+	end
+	return out
+end
+
+local function vipEntries()
+	local out = {}
+	local d = ShopScreen.Data
+	if COS.ClubOn() then
+		table.insert(out, { Kind = "club", Def = COS.Club, Name = COS.Club.Name, Key = "Club" })
+	end
+	local S = COS.Season
+	if COS.SeasonActive(os.time()) and (tonumber(S.PremiumProduct.Id) or 0) > 0 then
+		table.insert(out, { Kind = "season", Def = S, Name = S.Name .. " PREMIUM", Key = "Season" })
+	end
+	for _, p in ipairs(PRODUCTS.Passes) do
+		local mine = d and d.Passes and d.Passes[p.Key]
+		if (tonumber(p.Id) or 0) > 0 and (mine or DuelConfig.PassOnSale(p)) then
+			table.insert(out, { Kind = "pass", Def = p, Name = p.Name, Key = p.Key })
+		end
+	end
+	return out
+end
+
+local function coinEntries()
+	local out = {}
+	for _, c in ipairs(PRODUCTS.Coins) do
+		if (tonumber(c.Id) or 0) > 0 then
+			table.insert(out, { Kind = "coins", Def = c, Name = "+" .. c.Coins .. " CLASH COINS", Key = c.Key })
+		end
+	end
+	return out
+end
+
+local CATS = {}
+for _, c in ipairs(COS.Categories) do
+	CATS[c.Key] = c
+end
+CATS.Coins = { Key = "Coins", Label = "CLASH COINS", Icon = "Coin" }
+CATS.Locker = { Key = "Locker", Label = "LOCKER", Icon = "Trophy", Kinds = { "Skin", "Trail", "Spark", "UltFx", "Victory", "Intro", "Emote", "Border", "Banner", "Title" } }
+local ORDER = {}
+for _, c in ipairs(COS.Categories) do
+	table.insert(ORDER, c.Key)
+end
+table.insert(ORDER, "Coins")
+table.insert(ORDER, "Locker")
+local SHORT = { Featured = "FEATURED", Skins = "SKINS", Weapon = "WEAPON FX", Victory = "VICTORY", Emotes = "EMOTES", Profile = "PROFILE", Bundles = "BUNDLES", Vip = "VIP", Coins = "COINS", Locker = "LOCKER" }
+
+-- everything a category holds, before the chips, the search and the owned filter
+local function raw(key)
+	local cat = CATS[key]
+	if key == "Featured" then
+		local out = {}
+		for _, id in ipairs(COS.Featured) do
+			local it = byId[id]
+			if it then
+				if COS.ForSale(it) then
+					table.insert(out, itemEntry(it))
+				end
+			else
+				for _, b in ipairs(bundleEntries()) do
+					if b.Def.Key == id then
+						table.insert(out, b)
+					end
+				end
+			end
+		end
+		return out
+	elseif key == "Bundles" then
+		return bundleEntries()
+	elseif key == "Vip" then
+		return vipEntries()
+	elseif key == "Coins" then
+		return coinEntries()
+	end
+	local kinds = {}
+	for _, k in ipairs(cat.Kinds or {}) do
+		kinds[k] = true
+	end
+	local out = {}
+	for _, it in ipairs(SHOP.Items) do
+		if kinds[it.Kind] and (key == "Locker" and owns(it) or key ~= "Locker" and listed(it)) then
+			table.insert(out, itemEntry(it))
+		end
+	end
+	return out
+end
+
+function ShopScreen.Tabs()
+	local t = {}
+	for _, key in ipairs(ORDER) do
+		if key == "Locker" or #raw(key) > 0 then
+			table.insert(t, key)
+		end
+	end
+	return t
+end
+
+local function entryOwned(e)
+	if e.Kind == "item" then
+		return owns(e.Item)
+	elseif e.Kind == "pass" then
+		local d = ShopScreen.Data
+		return d and d.Passes and d.Passes[e.Def.Key] == true or false
+	elseif e.Kind == "bundle" then
+		for _, id in ipairs(e.Def.Grants or {}) do
+			if not (byId[id] and owns(byId[id])) then
+				return false
+			end
+		end
+		return true
+	elseif e.Kind == "club" then
+		return clubOn()
+	elseif e.Kind == "season" then
+		local d = ShopScreen.Data
+		return d and d.Season and d.Season.Premium == true or false
+	end
+	return false
+end
+
+function ShopScreen.Entries()
+	local q = string.lower(ShopScreen.Query or "")
+	local out = {}
+	for _, e in ipairs(raw(ShopScreen.Tab)) do
+		local ok = true
+		if ShopScreen.Chip ~= "All" and not (e.Item and e.Item.Kind == ShopScreen.Chip) then
+			ok = false
+		end
+		if q ~= "" and not string.find(string.lower(e.Name), q, 1, true) then
+			ok = false
+		end
+		local mine = entryOwned(e)
+		if ShopScreen.Owned == "Owned" and not mine or ShopScreen.Owned == "New" and mine then
+			ok = false
+		end
+		if ok then
+			table.insert(out, e)
+		end
+	end
+	return out
+end
+
+-- PREVIEW CONTENT for a card or the big panel (rebuilt only when the entry changes)
+local function clear(well)
+	for _, c in ipairs(well:GetChildren()) do
+		if c:IsA("GuiObject") then
+			c:Destroy()
+		end
 	end
 end
 
-local function setButton(card, label, color)
-	card.Btn.Label.Text = label
-	card.Btn.BackgroundColor3 = color
-	card.Btn.Label.TextColor3 = C.Paper -- white with a black outline on every colour
+local function plate(well, banner, title, z)
+	local p = Kit.make("Frame", { Name = "Plate", BackgroundColor3 = banner and banner.Color or C.Plum, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.88, 0.46), ZIndex = z }, well)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, p)
+	Kit.make("Frame", { Name = "Accent", BackgroundColor3 = C.Paper, BackgroundTransparency = 0.3, Size = UDim2.fromScale(0.03, 1), ZIndex = z }, p)
+	Kit.text(p, { Name = "PlateName", Text = myName(), ZIndex = z + 1, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.08, 0.14), Size = UDim2.fromScale(0.86, 0.36), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	Kit.text(p, { Name = "TitleText", Text = title and title.Name or "FIGHTER", TextColor3 = title and C.Gold or C.Paper, TextTransparency = title and 0 or 0.4, ZIndex = z + 1, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.08, 0.58), Size = UDim2.fromScale(0.86, 0.26), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	return p
 end
 
--- a card's frame: its tier's colour; EPIC and pass cards get a rainbow frame, the equipped one a white frame
-local function frameCard(card, color, rainbow)
-	card.Edge.Color = rainbow and Color3.new(1, 1, 1) or color
-	card.Rainbow.Enabled = rainbow == true
-	card.NameColor = color
+local function draw(well, e, live)
+	CosmeticFx.Stop(ui.LiveFx[well])
+	ui.LiveFx[well] = nil
+	clear(well)
+	if not e then
+		return
+	end
+	local z = well.ZIndex + 1
+	local d = ShopScreen.Data
+	if e.Kind == "item" then
+		local it = e.Item
+		if it.Kind == "Banner" or it.Kind == "Title" then
+			local banner = it.Kind == "Banner" and it or (d and byId[d.Equipped.Banner or ""])
+			local title = it.Kind == "Title" and it or (d and byId[d.Equipped.Title or ""])
+			plate(well, banner, title, z)
+		elseif it.Kind == "Border" then
+			local sq = Kit.make("Frame", { Name = "Portrait", BackgroundColor3 = WIN_DARK, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.62, 0.62), ZIndex = z }, well)
+			Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, sq)
+			Kit.icon(sq, "Profile", MUTED, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.6), ZIndex = z })
+			CosmeticFx.Border(sq, it)
+		elseif it.Kind == "Emote" then
+			CosmeticFx.Bubble(well, it.Sticker, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.5, 0.62), ZIndex = z })
+			Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, well:FindFirstChild("Bubble"))
+		elseif it.Kind == "Skin" then
+			local rec = FighterArt.Sprite(well, it.Fighter, { Name = "SkinArt", Size = UDim2.fromScale(0.9, 0.96), ZIndex = z }, live and nil or "bust")
+			rec.Skin = it.Id
+			rec.Still = not live
+		else
+			ui.LiveFx[well] = CosmeticFx.Play(well, it, { ZIndex = z, Still = not live, Clip = true })
+		end
+	elseif e.Kind == "coins" then
+		Kit.icon(well, "Coin", C.Gold, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.5, 0.5), ZIndex = z })
+		stroke(Kit.text(well, { Name = "Big", Text = "+" .. e.Def.Coins, TextColor3 = C.Gold, ZIndex = z, Position = UDim2.fromScale(0.05, 0.74), Size = UDim2.fromScale(0.9, 0.2) }))
+	elseif e.Kind == "club" then
+		CosmeticFx.Sticker(well, "Crown", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.5, 0.6), ZIndex = z })
+		if live then
+			ui.LiveFx[well] = CosmeticFx.Play(well, { Style = "Lanterns", Color = C.Gold, Color2 = Color3.fromRGB(255, 240, 200) }, { ZIndex = z, Clip = true })
+		end
+	else -- bundles, passes, the season: the items inside, as little sticker icons
+		local icon = e.Kind == "season" and "Star" or e.Kind == "pass" and "Medal" or "Shop"
+		Kit.icon(well, icon, e.Kind == "pass" and PURPLE or C.Gold, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.46, 0.46), ZIndex = z })
+		local n = #(e.Def.Grants or {})
+		if n > 0 then
+			stroke(Kit.text(well, { Name = "Count", Text = n .. " ITEMS", TextColor3 = C.Paper, ZIndex = z, Position = UDim2.fromScale(0.05, 0.78), Size = UDim2.fromScale(0.9, 0.16) }))
+		end
+	end
 end
 
-local function refresh()
+-- what one card or the panel says about an entry: price line, button label, button colour, enabled
+local function status(e)
+	local d = ShopScreen.Data
+	if e.Kind == "item" then
+		local it = e.Item
+		if equipped(it) then
+			return "EQUIPPED", "UNEQUIP", C.Gold, true
+		elseif owns(it) then
+			if it.Club and not clubOn() then
+				return "CLUB ONLY", "CLUB ONLY", SLATE, false
+			end
+			return "OWNED", "EQUIP", C.Blue, true
+		elseif it.Price then
+			local can = d and d.Coins >= it.Price
+			return tostring(it.Price), "BUY", can and GREEN or SLATE, true
+		end
+		return "FROM: " .. string.upper(it.Source or "?"), "NOT FOR SALE", SLATE, false
+	end
+	local mine = entryOwned(e)
+	local id = e.Def.Id
+	if e.Kind == "club" then
+		local r = price(id, "sub")
+		if mine then
+			return "SUBSCRIBED", "SUBSCRIBED", C.Gold, false
+		end
+		return r or "...", "SUBSCRIBE", PURPLE, true
+	elseif e.Kind == "season" then
+		local pid = e.Def.PremiumProduct.Id
+		local r = price(pid, "product")
+		if mine then
+			return "UNLOCKED", "UNLOCKED", C.Gold, false
+		end
+		return r or "...", "UNLOCK", PURPLE, true
+	elseif e.Kind == "pass" then
+		local r = price(id, "pass")
+		if mine then
+			return "OWNED", "OWNED", C.Gold, false
+		end
+		return r or "...", "BUY", PURPLE, true
+	elseif e.Kind == "bundle" then
+		local r = price(id, "product")
+		if mine then -- every item owned already: it would only refund coins, so it is not offered
+			return "ALL OWNED", "ALL OWNED", C.Gold, false
+		end
+		return r or "...", "BUY", PURPLE, true
+	elseif e.Kind == "coins" then
+		local r = price(id, "product")
+		return r or "...", "BUY", GREEN, true
+	end
+	return "", "", SLATE, false
+end
+
+-- the panel's description lines
+local function describe(e)
+	if e.Kind == "item" then
+		local it = e.Item
+		local kind = COS.Kinds[it.Kind]
+		local lines = {}
+		if it.Desc then
+			table.insert(lines, string.upper(it.Desc))
+		end
+		if it.Kind == "Skin" then
+			table.insert(lines, "COSTUME COLOURS FOR " .. (fighterName(it) or "?") .. " (WEAPON INCLUDED)")
+		elseif it.Kind == "Trail" then
+			table.insert(lines, "THE COLOUR OF EVERY SWING YOU MAKE")
+		elseif it.Kind == "Spark" then
+			table.insert(lines, "THE SPARKS YOUR HITS THROW")
+		elseif it.Kind == "UltFx" then
+			table.insert(lines, "YOUR ULTIMATE CUT-IN IN THESE COLOURS")
+		elseif it.Kind == "Victory" then
+			table.insert(lines, "PLAYS ROUND YOU ON THE PODIUM WHEN YOU WIN")
+		elseif it.Kind == "Intro" then
+			table.insert(lines, "PLAYS ON YOUR FIGHTER AS ROUND 1 STARTS")
+		elseif it.Kind == "Emote" then
+			table.insert(lines, "PRESS " .. "EMOTE IN A MATCH TO SHOW IT")
+		elseif it.Kind == "Border" then
+			table.insert(lines, "FRAMES YOUR NAME ON THE VERSUS SCREEN")
+		end
+		if it.Club then
+			table.insert(lines, "WORKS WHILE YOU ARE IN THE CLUB")
+		end
+		if not it.Price and it.Source then
+			table.insert(lines, "FROM: " .. string.upper(it.Source))
+		end
+		return (kind and kind.Label or it.Kind), lines
+	elseif e.Kind == "bundle" then
+		local lines = {}
+		for _, id in ipairs(e.Def.Grants or {}) do
+			local it = byId[id]
+			if it then
+				table.insert(lines, (owns(it) and "OWNED: " or "") .. it.Name)
+			end
+		end
+		if (e.Def.Coins or 0) > 0 then
+			table.insert(lines, "+" .. e.Def.Coins .. " CLASH COINS")
+		end
+		return "BUNDLE", lines
+	elseif e.Kind == "pass" then
+		return "GAME PASS (FOR GOOD)", e.Def.Lines or {}
+	elseif e.Kind == "club" then
+		local lines = table.clone(COS.Club.Lines or {})
+		table.insert(lines, "A MONTHLY SUBSCRIPTION: CANCEL ANY TIME")
+		return "SUBSCRIPTION", lines
+	elseif e.Kind == "season" then
+		return "SEASON PREMIUM TRACK", { "UNLOCKS THE PREMIUM REWARDS OF THIS SEASON", "REWARDS YOU REACHED ALREADY CAN BE CLAIMED AT ONCE", "COSMETICS AND COINS ONLY" }
+	elseif e.Kind == "coins" then
+		return "CLASH COINS", { "SPEND THEM ON ANY COSMETIC IN THE SHOP", "COINS ARE ALSO EARNED BY PLAYING" }
+	end
+	return "", {}
+end
+
+local refresh
+
+local function act(e)
+	local d = ShopScreen.Data
+	if not (e and d) then
+		return
+	end
+	local lp = Players.LocalPlayer
+	if e.Kind == "item" then
+		local it = e.Item
+		if equipped(it) then
+			if it.Kind == "Skin" then
+				net:FireServer("Equip", "Skin", fighterName(it))
+			else
+				net:FireServer("Equip", it.Kind)
+			end
+			UISound.Play("Back")
+		elseif owns(it) then
+			if it.Club and not clubOn() then
+				UISound.Play("Locked")
+				return
+			end
+			net:FireServer("Equip", it.Id)
+			UISound.Play("Select")
+		elseif it.Price then
+			if d.Coins < it.Price then
+				UISound.Play("Locked")
+				router.Toast("NOT ENOUGH CLASH COINS: PLAY MATCHES AND MISSIONS TO EARN MORE")
+			else
+				ShopScreen.Confirm(it)
+			end
+		else
+			UISound.Play("Locked")
+		end
+		return
+	end
+	local _, _, _, on = status(e)
+	if not on then
+		UISound.Play("Locked")
+		return
+	end
+	UISound.Play("Select")
+	-- Roblox's own purchase window is the confirmation; the server grants after Roblox says it is paid
+	if e.Kind == "club" then
+		MarketplaceService:PromptSubscriptionPurchase(lp, e.Def.Id)
+	elseif e.Kind == "pass" then
+		MarketplaceService:PromptGamePassPurchase(lp, e.Def.Id)
+	elseif e.Kind == "season" then
+		MarketplaceService:PromptProductPurchase(lp, e.Def.PremiumProduct.Id)
+	else
+		MarketplaceService:PromptProductPurchase(lp, e.Def.Id)
+	end
+end
+
+-- THE CONFIRMATION WINDOW for a coin purchase
+function ShopScreen.Confirm(it)
+	local d = ShopScreen.Data
+	ui.Pending = it
+	ui.Modal.Visible = true
+	ui.ModalText.Text = "BUY " .. it.Name .. "?"
+	ui.ModalPrice.Text = it.Price .. " CLASH COINS"
+	ui.ModalAfter.Text = d and ("YOU HAVE " .. d.Coins .. ", AFTER: " .. (d.Coins - it.Price)) or ""
+	UISound.Play("Select")
+end
+
+local function closeModal()
+	ui.Pending = nil
+	ui.Modal.Visible = false
+end
+
+refresh = function()
+	if not ui.Box then
+		return
+	end
 	local d = ShopScreen.Data
 	ui.Coins.Text = d and tostring(d.Coins) or "..."
-	ui.Record.Text = d and ("WINS " .. d.Wins .. "   LOSSES " .. d.Losses) or ""
+	-- categories
 	local tabs = ShopScreen.Tabs()
 	local shown = {}
 	for i, key in ipairs(tabs) do
@@ -184,13 +570,10 @@ local function refresh()
 		local b = ui.Tabs[key]
 		local on = key == ShopScreen.Tab
 		b.Visible = true
-		local w = (0.93 - 0.015 * (#tabs - 1)) / #tabs -- the tabs share the full width
-		b.Position = UDim2.fromScale(0.035 + (i - 1) * (w + 0.015), 0.085)
-		b.Size = UDim2.fromScale(w, 0.085)
-		b.BackgroundColor3 = on and TAB_COLOR[key] or SLATE
-		b.Label.TextColor3 = on and C.Paper or Color3.fromRGB(184, 180, 208)
-		Kit.tint(b.Icon, on and C.Paper or Color3.fromRGB(184, 180, 208))
-		b.Under.Visible = on
+		b.Position = UDim2.fromScale(0.02, 0.09 + (i - 1) * 0.083)
+		b.BackgroundColor3 = on and (key == "Vip" and PURPLE or key == "Locker" and C.Blue or C.Gold) or SLATE
+		b.Label.TextColor3 = on and C.Paper or MUTED
+		Kit.tint(b.Icon, on and C.Paper or MUTED)
 	end
 	for key, b in pairs(ui.Tabs) do
 		if not shown[key] then
@@ -198,99 +581,119 @@ local function refresh()
 		end
 	end
 	if not shown[ShopScreen.Tab] then
-		ShopScreen.Tab = "Banner"
+		ShopScreen.Tab = tabs[1]
 	end
-	local entries = {}
-	if ShopScreen.Tab == "Coins" then
-		entries = coinPacks()
-	elseif ShopScreen.Tab == "Passes" then
-		entries = passes()
-	else
-		for _, it in ipairs(SHOP.Items) do
-			-- coin items always; items that come from elsewhere only once you have them
-			if it.Kind == ShopScreen.Tab and (it.Price or (d and d.Owned[it.Id])) then
-				table.insert(entries, { Item = it })
-			end
+	-- chips: the kinds in the open category (or the loadout slots in the LOCKER)
+	local cat = CATS[ShopScreen.Tab]
+	local kinds = (cat and cat.Kinds and #cat.Kinds > 1) and cat.Kinds or nil
+	local locker = ShopScreen.Tab == "Locker"
+	if not kinds or not table.find(kinds, ShopScreen.Chip) then
+		ShopScreen.Chip = "All"
+	end
+	local chipList = { "All" }
+	for _, k in ipairs(kinds or {}) do
+		table.insert(chipList, k)
+	end
+	for key, b in pairs(ui.Chips) do
+		local i = table.find(chipList, key)
+		b.Visible = kinds ~= nil and i ~= nil and not locker
+		if b.Visible then
+			b.Position = UDim2.fromScale(0.19 + (i - 1) * 0.088, 0.185)
+			b.BackgroundColor3 = key == ShopScreen.Chip and C.Gold or SLATE
 		end
 	end
+	-- loadouts (LOCKER only): pick a slot, then WEAR it or SAVE what you have on into it
+	local slots = d and d.LoadoutSlots or COS.Loadouts.Base
+	ShopScreen.Slot = math.clamp(ShopScreen.Slot, 1, slots)
+	for i, b in ipairs(ui.Loads) do
+		b.Visible = locker and i <= slots
+		local l = d and d.Loadouts and d.Loadouts[i]
+		b.Label.Text = l and l.Name or ("SLOT " .. i)
+		b.BackgroundColor3 = i == ShopScreen.Slot and C.Blue or SLATE
+	end
+	ui.LoadWear.Visible = locker
+	ui.LoadSave.Visible = locker
+	ui.LoadKinds.Visible = locker
+	if locker then
+		ui.LoadKinds.Text = "KIND: " .. (ShopScreen.Chip == "All" and "ALL" or COS.Kinds[ShopScreen.Chip].Plural)
+	end
+	ui.OwnedBtn.Label.Text = ({ All = "SHOW: ALL", Owned = "SHOW: OWNED", New = "SHOW: NOT OWNED" })[ShopScreen.Owned]
+	ui.OwnedBtn.Visible = not locker
+	-- the grid, in pages
+	local entries = ShopScreen.Entries()
 	ui.Empty.Visible = #entries == 0
-	-- PAGES: more items than cards: < and > turn the page (kept per tab)
+	ui.Empty.Text = ShopScreen.Query ~= "" and "NOTHING MATCHES YOUR SEARCH" or (locker and "NOTHING OWNED HERE YET" or "NOTHING HERE YET")
 	local per = #ui.Cards
 	local pages = math.max(1, math.ceil(#entries / per))
-	ShopScreen.Pages = ShopScreen.Pages or {}
-	local page = math.clamp(ShopScreen.Pages[ShopScreen.Tab] or 1, 1, pages)
-	ShopScreen.Pages[ShopScreen.Tab] = page
-	if ui.PageText then
-		ui.PageText.Text = page .. " / " .. pages
-		ui.PageText.Visible = pages > 1
-		ui.Prev.Visible = pages > 1
-		ui.Next.Visible = pages > 1
-	end
+	local pk = ShopScreen.Tab .. ":" .. ShopScreen.Chip
+	local page = math.clamp(ShopScreen.Pages[pk] or 1, 1, pages)
+	ShopScreen.Pages[pk] = page
+	ui.PageText.Text = page .. " / " .. pages
+	ui.PageText.Visible = pages > 1
+	ui.Prev.Visible = pages > 1
+	ui.Next.Visible = pages > 1
 	for i, card in ipairs(ui.Cards) do
 		local e = entries[(page - 1) * per + i]
 		card.Frame.Visible = e ~= nil
 		card.Entry = e
-		if card.Item ~= (e and (e.Item or e.Pack or e.Pass)) then
-			card.Confirm = nil
-		end
-		card.Item = e and (e.Item or e.Pack or e.Pass)
-		card.Ribbon.Visible = false
-		frameCard(card, C.Dim)
-		if e and e.Item then
-			local it = e.Item
-			local tier = ShopScreen.TierOf(it)
-			card.Name.Text = it.Name
-			card.Swatch.Visible = true
-			card.TitleText.Visible = true
-			card.Big.Visible = false
-			drawPlate(card, it, d)
-			card.Tier.Text = tier.Name
-			card.Tier.TextColor3 = tier.Color
-			card.TierBar.BackgroundColor3 = tier.Color
-			card.Source.Text = it.Price and "" or ("FROM: " .. string.upper(it.Source or ""))
-			local owned = d and d.Owned[it.Id]
-			local equipped = d and d.Equipped[it.Kind] == it.Id
-			card.Ribbon.Visible = equipped == true
-			frameCard(card, equipped and C.Paper or tier.Color, not equipped and tier == SHOP.Tiers[1] and it.Price ~= nil)
-			card.Name.TextColor3 = tier.Color
-			if equipped then
-				setButton(card, "EQUIPPED", C.Gold)
-			elseif owned then
-				setButton(card, "EQUIP", C.Blue)
-			elseif card.Confirm and os.clock() < card.Confirm then
-				setButton(card, "CONFIRM " .. it.Price .. "?", C.Gold)
-			else
-				setButton(card, "BUY " .. it.Price, (d and d.Coins >= it.Price) and GREEN or SLATE)
+		if e then
+			local key = e.Kind .. ":" .. e.Key .. (d and (d.Equipped.Banner or "") .. (d.Equipped.Title or "") or "")
+			if card.Shown ~= key then
+				card.Shown = key
+				draw(card.Well, e, false)
 			end
-			card.BtnCoin.Visible = not owned and it.Price ~= nil
-			card.Btn.Label.Position = UDim2.fromScale(card.BtnCoin.Visible and 0.2 or 0.08, 0.24)
-			card.Btn.Label.Size = UDim2.fromScale(card.BtnCoin.Visible and 0.76 or 0.84, 0.52)
-		elseif e then
-			local pack, pass = e.Pack, e.Pass
-			local owned = pass and d and d.Passes and d.Passes[pass.Key]
-			card.Swatch.Visible = false
-			card.Big.Visible = true
-			card.Big.Text = pack and ("+" .. pack.Coins) or pass.Name
-			card.TitleText.Visible = false
-			card.Name.Text = pass and table.concat(pass.Lines or {}, " ") or "ADDED TO YOUR COINS"
-			card.Name.TextColor3 = C.Paper
-			frameCard(card, C.Gold, pass ~= nil)
-			card.Tier.Text = pack and "COINS" or "PASS"
-			card.Tier.TextColor3 = C.Gold
-			card.TierBar.BackgroundColor3 = C.Gold
-			card.Source.Text = ""
-			card.BtnCoin.Visible = false
-			card.Btn.Label.Position = UDim2.fromScale(0.08, 0.24)
-			card.Btn.Label.Size = UDim2.fromScale(0.84, 0.52)
-			local r = price(pack and pack.Id or pass.Id, pass and "pass" or "product")
-			if owned then
-				card.Ribbon.Visible = true
-				frameCard(card, C.Paper)
-				setButton(card, "OWNED", C.Gold)
-			else
-				setButton(card, r and ("R$ " .. r) or "...", GREEN)
+			local line, _, color = status(e)
+			local tier = e.Item and ShopScreen.TierOf(e.Item)
+			card.Name.Text = e.Name
+			card.Name.TextColor3 = tier and tier.Color or C.Paper
+			card.Kind.Text = e.Item and COS.Kinds[e.Item.Kind].Label or (e.Kind == "pass" and "GAME PASS" or e.Kind == "club" and "SUBSCRIPTION" or e.Kind == "season" and "SEASON" or e.Kind == "coins" and "CLASH COINS" or "BUNDLE")
+			card.Price.Text = line
+			card.PriceCoin.Visible = e.Item ~= nil and e.Item.Price ~= nil and not owns(e.Item)
+			card.Price.TextColor3 = (line == "EQUIPPED" or line == "OWNED") and C.Gold or C.Paper
+			card.Ribbon.Visible = line == "EQUIPPED" or line == "OWNED" or line == "SUBSCRIBED" or line == "UNLOCKED"
+			card.Ribbon.Label.Text = line == "EQUIPPED" and "ON" or "OWNED"
+			local sel = ui.Selected and ui.Selected.Key == e.Key and ui.Selected.Kind == e.Kind
+			card.Edge.Color = sel and C.Paper or (tier and tier.Color or color)
+			card.Edge.Thickness = sel and 5 or 3
+		else
+			card.Shown = nil
+		end
+	end
+	-- the preview panel
+	local sel = ui.Selected
+	if sel then
+		local still = false
+		for _, e in ipairs(raw(ShopScreen.Tab)) do
+			if e.Key == sel.Key and e.Kind == sel.Kind then
+				still = true
 			end
 		end
+		if not still and not (sel.Kind == "item" and owns(sel.Item)) then
+			sel = nil
+		end
+	end
+	if not sel then
+		sel = entries[1]
+	end
+	if ui.PanelShown ~= (sel and (sel.Kind .. sel.Key) or "") then
+		ui.PanelShown = sel and (sel.Kind .. sel.Key) or ""
+		draw(ui.PanelWell, sel, true)
+	end
+	ui.Selected = sel
+	ui.Panel.Visible = sel ~= nil
+	if sel then
+		local kindLabel, lines = describe(sel)
+		local line, label, color, on = status(sel)
+		local tier = sel.Item and ShopScreen.TierOf(sel.Item)
+		ui.PanelName.Text = sel.Name
+		ui.PanelKind.Text = kindLabel .. (tier and ("  /  " .. tier.Name) or "")
+		ui.PanelKind.TextColor3 = tier and tier.Color or C.Gold
+		ui.PanelDesc.Text = table.concat(lines, "\n")
+		ui.PanelPrice.Text = line
+		ui.PanelCoin.Visible = sel.Item ~= nil and sel.Item.Price ~= nil and not owns(sel.Item)
+		ui.Action.Label.Text = label == "BUY" and sel.Item and sel.Item.Price and ("BUY " .. sel.Item.Price) or label
+		ui.Action.BackgroundColor3 = color
+		ui.Action.AutoButtonColor = on
 	end
 end
 ShopScreen.Refresh = function()
@@ -300,207 +703,266 @@ end
 function ShopScreen.Apply(t)
 	if type(t) == "table" then
 		ShopScreen.Data = t
-		if ui.Coins then
-			refresh()
-		end
+		refresh()
 	end
 end
 
--- a small hover lift for any button or card
-local function lift(target, scaleObj)
-	target.MouseEnter:Connect(function()
-		UISound.Play("Hover")
-		Kit.anim(0.1, function(t)
-			scaleObj.Scale = 1 + 0.035 * t
-		end)
-	end)
-	target.MouseLeave:Connect(function()
-		local from = scaleObj.Scale
-		Kit.anim(0.1, function(t)
-			scaleObj.Scale = from + (1 - from) * t
-		end)
-	end)
+function ShopScreen.Select(i)
+	local card = ui.Cards[i]
+	if card and card.Entry then
+		ui.Selected = card.Entry
+		UISound.Play("Move")
+		refresh()
+	end
 end
 
-local COLS, ROWS = 4, 2
 function ShopScreen.Build(r, stage, remote)
 	router, net = r, remote
-	-- THE WINDOW: indigo, a thick gold frame with an inner dark-gold line and light studs on the corners
-	local box = Kit.make("Frame", { Name = "Box", BackgroundColor3 = WIN, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.535), Size = UDim2.fromScale(0.86, 0.84) }, stage)
+	ui.LiveFx = {}
+	-- THE WINDOW
+	local box = Kit.make("Frame", { Name = "Box", BackgroundColor3 = WIN, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.535), Size = UDim2.fromScale(0.9, 0.86) }, stage)
+	ui.Box = box
 	Kit.make("UIStroke", { Name = "Edge", Color = C.Gold, Thickness = 5 }, box)
 	local trim = Kit.make("Frame", { Name = "Trim", BackgroundTransparency = 1, Position = UDim2.fromOffset(5, 5), Size = UDim2.new(1, -10, 1, -10) }, box)
 	Kit.make("UIStroke", { Color = DEEP_GOLD, Thickness = 2 }, trim)
 	Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(176, 170, 200)) }, box)
 	studs(box, C.Paper, 5)
-	-- the title banner across the top edge: a gold slab with dark-gold end caps on a gold rail
-	Kit.make("Frame", { Name = "Rail", BackgroundColor3 = C.Gold, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, -0.005), Size = UDim2.new(0.62, 0, 0, 5) }, box)
-	local banner = Kit.make("Frame", { Name = "TitleBanner", BackgroundColor3 = C.Gold, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, -0.01), Size = UDim2.fromScale(0.36, 0.1), ZIndex = 4 }, box)
+	local banner = Kit.make("Frame", { Name = "TitleBanner", BackgroundColor3 = C.Gold, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, -0.01), Size = UDim2.fromScale(0.3, 0.09), ZIndex = 4 }, box)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, banner)
 	lips(banner)
-	for _, side in ipairs({ 0, 1 }) do
-		local cap = Kit.make("Frame", { Name = "Cap", BackgroundColor3 = DEEP_GOLD, AnchorPoint = Vector2.new(1 - side, 0.5), Position = UDim2.fromScale(side, 0.5), Size = UDim2.fromScale(0.06, 1.25), ZIndex = 3 }, banner)
-		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, cap)
-	end
 	stroke(Kit.text(banner, { Name = "Title", Text = "SHOP", ZIndex = 5, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromScale(0.8, 0.62) }), 3)
-	-- tabs: one row across the full width (COINS / PASSES only show when something in them is set up)
+	-- CATEGORIES down the left
 	ui.Tabs = {}
-	for _, kind in ipairs({ "Banner", "Title", "Spark", "Coins", "Passes" }) do
-		local b = Kit.make("TextButton", { Name = "Tab_" .. kind:upper(), Text = "", AutoButtonColor = true, BackgroundColor3 = SLATE, Size = UDim2.fromScale(0.18, 0.085) }, box)
+	for _, key in ipairs(ORDER) do
+		local cat = CATS[key]
+		local b = Kit.make("TextButton", { Name = "Tab_" .. key:upper(), Text = "", AutoButtonColor = true, BackgroundColor3 = SLATE, Size = UDim2.fromScale(0.15, 0.07), Visible = false }, box)
 		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
 		lips(b)
-		b:SetAttribute("Icon", true)
-		local ic = Kit.icon(b, TAB_ICON[kind], C.Paper, { Name = "Icon", Position = UDim2.fromScale(0.08, 0.2), Size = UDim2.fromScale(0.18, 0.58) })
+		local ic = Kit.icon(b, cat.Icon or "Star", C.Paper, { Name = "Icon", Position = UDim2.fromScale(0.05, 0.2), Size = UDim2.fromScale(0.2, 0.6) })
 		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, ic)
-		stroke(Kit.text(b, { Name = "Label", Text = TAB_LABEL[kind], Position = UDim2.fromScale(0.3, 0.24), Size = UDim2.fromScale(0.64, 0.5), TextXAlignment = Enum.TextXAlignment.Left }))
-		-- the open tab: a small gold diamond under it
-		local under = Kit.make("Frame", { Name = "Under", BackgroundColor3 = C.Gold, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(9, 9), Rotation = 45, Visible = false, ZIndex = 3 }, b)
-		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, under)
+		stroke(Kit.text(b, { Name = "Label", Text = SHORT[key] or cat.Label, Position = UDim2.fromScale(0.3, 0.24), Size = UDim2.fromScale(0.66, 0.5), TextXAlignment = Enum.TextXAlignment.Left }))
 		b.Activated:Connect(function()
-			ShopScreen.Tab = kind
+			if ShopScreen.Tab ~= key then
+				ShopScreen.Tab = key
+				ShopScreen.Chip = "All"
+				ui.Selected = nil
+			end
 			UISound.Play("Move")
 			refresh()
 		end)
-		ui.Tabs[kind] = b
+		ui.Tabs[key] = b
 	end
-	-- THE INFO STRIP: your coins, what the shop is, your record and the page buttons
-	local info = Kit.make("Frame", { Name = "InfoBar", BackgroundColor3 = WIN_DARK, Position = UDim2.fromScale(0.035, 0.195), Size = UDim2.fromScale(0.93, 0.08) }, box)
-	Kit.make("UIStroke", { Color = C.Gold, Thickness = 3 }, info)
-	Kit.make("Frame", { Name = "Split", BackgroundColor3 = DEEP_GOLD, Position = UDim2.fromScale(0.215, 0.12), Size = UDim2.new(0, 3, 0.76, 0) }, info)
-	local purse = Kit.make("Frame", { Name = "Purse", BackgroundTransparency = 1, Position = UDim2.fromScale(0.045, 0.205), Size = UDim2.fromScale(0.18, 0.064), ZIndex = 2 }, box)
-	local coin = Kit.icon(purse, "Coin", C.Gold, { Position = UDim2.fromScale(0.02, 0.1), Size = UDim2.fromScale(0.2, 0.8) })
+	-- THE TOP BAR: your coins, search, the owned filter
+	local bar = Kit.make("Frame", { Name = "TopBar", BackgroundColor3 = WIN_DARK, Position = UDim2.fromScale(0.19, 0.09), Size = UDim2.fromScale(0.79, 0.075) }, box)
+	Kit.make("UIStroke", { Color = C.Gold, Thickness = 3 }, bar)
+	local purse = Kit.make("Frame", { Name = "Purse", BackgroundTransparency = 1, Position = UDim2.fromScale(0.01, 0.1), Size = UDim2.fromScale(0.25, 0.8) }, bar)
+	local coin = Kit.icon(purse, "Coin", C.Gold, { Position = UDim2.fromScale(0, 0.1), Size = UDim2.fromScale(0.2, 0.8) })
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, coin)
-	ui.Coins = stroke(Kit.text(purse, { Name = "Coins", Text = "...", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.28, 0.14), Size = UDim2.fromScale(0.7, 0.72) }))
-	stroke(Kit.text(info, { Name = "Tag", Text = "COSMETICS ONLY", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.24, 0.16), Size = UDim2.fromScale(0.36, 0.36) }))
-	Kit.text(info, { Name = "Sub", Text = "NOTHING HERE CHANGES A FIGHT", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.24, 0.58), Size = UDim2.fromScale(0.36, 0.26) })
-	ui.Record = Kit.text(box, { Name = "Record", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.6, 0.222), Size = UDim2.fromScale(0.15, 0.026), ZIndex = 2 })
-	ui.Empty = Kit.text(box, { Name = "Empty", Text = "NOTHING HERE YET", Visible = false, TextColor3 = C.Dim, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.6), Size = UDim2.fromScale(0.4, 0.04) })
-	-- cards: 4 x 2, each a nameplate preview, a tier, a name and one button
-	ui.Cards = {}
-	local cw, ch, gx, gy, x0, y0 = 0.217, 0.3, 0.021, 0.025, 0.035, 0.3
-	for i = 1, COLS * ROWS do
-		local col, row = (i - 1) % COLS, math.floor((i - 1) / COLS)
-		local f = Kit.make("Frame", { Name = "Card" .. i, BackgroundColor3 = CARD, Position = UDim2.fromScale(x0 + col * (cw + gx), y0 + row * (ch + gy)), Size = UDim2.fromScale(cw, ch) }, box)
-		local edge = Kit.make("UIStroke", { Name = "Edge", Color = C.Dim, Thickness = 4 }, f)
-		-- the rainbow frame (EPIC and pass cards)
-		local rainbow = Kit.make("UIGradient", { Name = "Rainbow", Enabled = false, Rotation = 30, Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 90)), ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 200, 60)),
-			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(90, 230, 120)), ColorSequenceKeypoint.new(0.75, Color3.fromRGB(80, 170, 255)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(200, 90, 255)) }) }, edge)
-		local scale = Kit.make("UIScale", { Scale = 1 }, f)
-		Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 140, 175)) }, f)
-		studs(f, C.Paper, 3)
-		-- a thin strip along the top in the tier's colour, and the tier in small letters under the name
-		local tierBar = Kit.make("Frame", { Name = "TierBar", BackgroundColor3 = C.Dim, BackgroundTransparency = 0.4, Size = UDim2.fromScale(1, 0.02) }, f)
-		local tier = Kit.text(f, { Name = "Tier", Text = "", TextColor3 = C.Dim, Position = UDim2.fromScale(0.2, 0.62), Size = UDim2.fromScale(0.6, 0.05) })
-		-- the preview: a nameplate in the banner's colour with your name and a title line
-		local sw = Kit.make("Frame", { Name = "Swatch", BackgroundColor3 = C.Plum, ClipsDescendants = true, Position = UDim2.fromScale(0.08, 0.08), Size = UDim2.fromScale(0.84, 0.38) }, f)
-		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, sw)
-		Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(110, 105, 130)) }, sw)
-		for k = 0, 3 do
-			Kit.make("Frame", { Name = "Stripe", BackgroundColor3 = C.Paper, BackgroundTransparency = 0.86, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.55 + k * 0.13, 0.5), Size = UDim2.fromScale(0.05, 1.8), Rotation = 20 }, sw)
-		end
-		Kit.make("Frame", { Name = "Accent", BackgroundColor3 = C.Paper, BackgroundTransparency = 0.3, Size = UDim2.fromScale(0.03, 1) }, sw)
-		local plateName = Kit.text(sw, { Name = "PlateName", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.08, 0.16), Size = UDim2.fromScale(0.86, 0.34), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-		local tt = Kit.text(sw, { Name = "TitleText", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.08, 0.58), Size = UDim2.fromScale(0.86, 0.24), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-		-- the coin and pass cards: one big line instead of the plate
-		local big = Kit.text(f, { Name = "Big", Text = "", Visible = false, TextColor3 = C.Gold, TextWrapped = true, Position = UDim2.fromScale(0.07, 0.12), Size = UDim2.fromScale(0.86, 0.3), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-		-- the name in the tier's colour
-		local name = stroke(Kit.text(f, { Name = "ItemName", Text = "", TextWrapped = true, Position = UDim2.fromScale(0.06, 0.5), Size = UDim2.fromScale(0.88, 0.11) }))
-		local src = Kit.text(f, { Name = "Source", Text = "", TextColor3 = C.Dim, Position = UDim2.fromScale(0.07, 0.68), Size = UDim2.fromScale(0.86, 0.045) })
-		-- the EQUIPPED ribbon across the top-right corner
-		local ribbon = Kit.make("Frame", { Name = "Ribbon", BackgroundColor3 = C.Gold, Visible = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.96, 0.04), Size = UDim2.fromScale(0.42, 0.085), ZIndex = 4 }, f)
-		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, ribbon)
-		stroke(Kit.text(ribbon, { Name = "Label", Text = "EQUIPPED", ZIndex = 5, Position = UDim2.fromScale(0.08, 0.15), Size = UDim2.fromScale(0.84, 0.7) }))
-		local card = { Home = f.Position, Frame = f, Edge = edge, Rainbow = rainbow, Swatch = sw, PlateName = plateName, TitleText = tt, Big = big, Name = name, Source = src, Tier = tier, TierBar = tierBar, Ribbon = ribbon }
-		card.Btn = button(f, "Btn_ITEM", "", { Position = UDim2.fromScale(0.07, 0.75), Size = UDim2.fromScale(0.86, 0.19) }, GREEN)
-		card.Btn.Label.Position = UDim2.fromScale(0.08, 0.24)
-		card.Btn.Label.Size = UDim2.fromScale(0.84, 0.52)
-		card.BtnCoin = Kit.icon(card.Btn, "Coin", C.Gold, { Name = "Coin", Position = UDim2.fromScale(0.04, 0.2), Size = UDim2.fromScale(0.14, 0.6), Visible = false })
-		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, card.BtnCoin)
-		lift(card.Btn, scale)
-		card.Btn.Activated:Connect(function()
-			local e, d = card.Entry, ShopScreen.Data
-			if not (e and d) then
-				return
-			end
-			if e.Pack then
-				UISound.Play("Select")
-				MarketplaceService:PromptProductPurchase(Players.LocalPlayer, e.Pack.Id) -- Roblox's own confirm
-				return
-			elseif e.Pass then
-				if not (d.Passes and d.Passes[e.Pass.Key]) then
-					UISound.Play("Select")
-					MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer, e.Pass.Id)
-				end
-				return
-			end
-			local it = e.Item
-			if d.Equipped[it.Kind] == it.Id then
-				net:FireServer("Equip", it.Kind) -- take it off
-				UISound.Play("Back")
-			elseif d.Owned[it.Id] then
-				net:FireServer("Equip", it.Id)
-				UISound.Play("Select")
-			elseif not it.Price then
-				UISound.Play("Locked")
-			elseif d.Coins < it.Price then
-				UISound.Play("Locked")
-				router.Toast("NOT ENOUGH COINS: WIN MATCHES TO EARN MORE")
-			elseif card.Confirm and os.clock() < card.Confirm then
-				card.Confirm = nil
-				net:FireServer("Buy", it.Id)
-				UISound.Play("Confirm")
-			else
-				card.Confirm = os.clock() + 3 -- a coin purchase needs a second press
-				UISound.Play("Select")
-				refresh()
-				task.delay(3.05, refresh)
-			end
+	ui.Coins = stroke(Kit.text(purse, { Name = "Coins", Text = "...", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.2, 0.08), Size = UDim2.fromScale(0.45, 0.6) }))
+	Kit.text(purse, { Name = "CoinName", Text = "CLASH COINS", TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.2, 0.66), Size = UDim2.fromScale(0.6, 0.3) })
+	ui.Search = Kit.make("TextBox", { Name = "Search", Text = "", PlaceholderText = "SEARCH...", ClearTextOnFocus = false, Font = Enum.Font.Arcade, TextScaled = true, TextColor3 = C.Paper, PlaceholderColor3 = MUTED, BackgroundColor3 = CARD, Position = UDim2.fromScale(0.3, 0.16), Size = UDim2.fromScale(0.4, 0.68), TextXAlignment = Enum.TextXAlignment.Left }, bar)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, ui.Search)
+	Kit.make("UIPadding", { PaddingLeft = UDim.new(0.03, 0), PaddingTop = UDim.new(0.15, 0), PaddingBottom = UDim.new(0.15, 0) }, ui.Search)
+	ui.Search:GetPropertyChangedSignal("Text"):Connect(function()
+		ShopScreen.Query = string.sub(ui.Search.Text, 1, 30)
+		ui.Selected = nil
+		refresh()
+	end)
+	ui.OwnedBtn = button(bar, "Btn_OWNED", "SHOW: ALL", { Position = UDim2.fromScale(0.73, 0.12), Size = UDim2.fromScale(0.26, 0.76) }, SLATE)
+	ui.OwnedBtn.Activated:Connect(function()
+		ShopScreen.Owned = ({ All = "Owned", Owned = "New", New = "All" })[ShopScreen.Owned]
+		UISound.Play("Move")
+		refresh()
+	end)
+	-- CHIPS: the kinds in the open category
+	ui.Chips = {}
+	for _, key in ipairs({ "All", "Skin", "Trail", "Spark", "UltFx", "Victory", "Intro", "Emote", "Border", "Banner", "Title" }) do
+		local label = key == "All" and "ALL" or COS.Kinds[key].Plural
+		local b = button(box, "Chip_" .. key:upper(), label, { Size = UDim2.fromScale(0.083, 0.05), Visible = false }, SLATE)
+		b.Activated:Connect(function()
+			ShopScreen.Chip = key
+			UISound.Play("Move")
+			refresh()
 		end)
-		ui.Cards[i] = card
+		ui.Chips[key] = b
 	end
-	local function turn(d)
-		ShopScreen.Pages = ShopScreen.Pages or {}
-		ShopScreen.Pages[ShopScreen.Tab] = (ShopScreen.Pages[ShopScreen.Tab] or 1) + d
+	-- LOADOUTS (LOCKER): slots, WEAR, SAVE, and a kind cycle for the owned list
+	ui.Loads = {}
+	for i = 1, COS.Loadouts.Base + COS.Loadouts.Extra do
+		local b = button(box, "Load" .. i, "SLOT " .. i, { Position = UDim2.fromScale(0.19 + (i - 1) * 0.068, 0.185), Size = UDim2.fromScale(0.064, 0.05), Visible = false }, SLATE)
+		b.Activated:Connect(function()
+			ShopScreen.Slot = i
+			UISound.Play("Move")
+			refresh()
+		end)
+		ui.Loads[i] = b
+	end
+	ui.LoadWear = button(box, "Btn_WEAR", "WEAR", { Position = UDim2.fromScale(0.535, 0.185), Size = UDim2.fromScale(0.06, 0.05), Visible = false }, C.Blue)
+	ui.LoadSave = button(box, "Btn_SAVE", "SAVE", { Position = UDim2.fromScale(0.6, 0.185), Size = UDim2.fromScale(0.055, 0.05), Visible = false }, GREEN)
+	ui.LoadWear.Activated:Connect(function()
+		local d = ShopScreen.Data
+		if d and d.Loadouts and d.Loadouts[ShopScreen.Slot] then
+			net:FireServer("UseLoadout", ShopScreen.Slot)
+			UISound.Play("Confirm")
+		else
+			UISound.Play("Locked")
+			router.Toast("NOTHING SAVED IN THIS SLOT: PRESS SAVE FIRST")
+		end
+	end)
+	ui.LoadSave.Activated:Connect(function()
+		net:FireServer("SaveLoadout", ShopScreen.Slot)
+		UISound.Play("Confirm")
+		router.Toast("LOADOUT " .. ShopScreen.Slot .. " SAVED: EVERYTHING YOU HAVE ON")
+	end)
+	ui.LoadKinds = Kit.make("TextButton", { Name = "Btn_KIND", Text = "", BackgroundColor3 = SLATE, Position = UDim2.fromScale(0.665, 0.185), Size = UDim2.fromScale(0.16, 0.05), Visible = false }, box)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, ui.LoadKinds)
+	ui.LoadKinds.Font = Enum.Font.Arcade
+	ui.LoadKinds.TextScaled = true
+	ui.LoadKinds.TextColor3 = C.Paper
+	ui.LoadKinds.Activated:Connect(function()
+		local list = { "All", "Skin", "Trail", "Spark", "UltFx", "Victory", "Intro", "Emote", "Border", "Banner", "Title" }
+		local i = table.find(list, ShopScreen.Chip) or 1
+		ShopScreen.Chip = list[i % #list + 1]
+		UISound.Play("Move")
+		refresh()
+	end)
+	-- PAGES
+	local function turn(dir)
+		local pk = ShopScreen.Tab .. ":" .. ShopScreen.Chip
+		ShopScreen.Pages[pk] = (ShopScreen.Pages[pk] or 1) + dir
 		UISound.Play("Move")
 		refresh()
 	end
-	ui.Prev = button(box, "Btn_PREV", "<", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.8, 0.235), Size = UDim2.fromScale(0.05, 0.058), Visible = false, ZIndex = 2 }, SLATE)
-	ui.Next = button(box, "Btn_NEXT", ">", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.93, 0.235), Size = UDim2.fromScale(0.05, 0.058), Visible = false, ZIndex = 2 }, SLATE)
-	ui.PageText = stroke(Kit.text(box, { Name = "Page", Text = "", Visible = false, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.865, 0.235), Size = UDim2.fromScale(0.07, 0.03), ZIndex = 2 }))
-	Kit.text(box, { Name = "Foot", Text = "COINS COME FROM MATCHES  /  PRESS BUY TWICE TO CONFIRM", TextColor3 = C.Paper, Position = UDim2.fromScale(0.15, 0.948), Size = UDim2.fromScale(0.7, 0.028) })
+	ui.Prev = button(box, "Btn_PREV", "<", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.85, 0.21), Size = UDim2.fromScale(0.035, 0.05), Visible = false }, SLATE)
+	ui.Next = button(box, "Btn_NEXT", ">", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.96, 0.21), Size = UDim2.fromScale(0.035, 0.05), Visible = false }, SLATE)
+	ui.PageText = stroke(Kit.text(box, { Name = "Page", Text = "", Visible = false, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.905, 0.21), Size = UDim2.fromScale(0.07, 0.03) }))
 	ui.Prev.Activated:Connect(function()
 		turn(-1)
 	end)
 	ui.Next.Activated:Connect(function()
 		turn(1)
 	end)
-	-- CLOSE: the red X on the top-right corner of the frame (Backspace / B too; Esc is Roblox's own menu)
+	-- THE GRID: 3 x 2 cards
+	ui.Empty = Kit.text(box, { Name = "Empty", Text = "NOTHING HERE YET", Visible = false, TextColor3 = MUTED, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.42, 0.55), Size = UDim2.fromScale(0.4, 0.04) })
+	ui.Cards = {}
+	local cw, ch, gx, gy, x0, y0 = 0.148, 0.325, 0.012, 0.02, 0.19, 0.255
+	for i = 1, 6 do
+		local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
+		local f = Kit.make("TextButton", { Name = "Card" .. i, Text = "", AutoButtonColor = false, BackgroundColor3 = CARD, Position = UDim2.fromScale(x0 + col * (cw + gx), y0 + row * (ch + gy)), Size = UDim2.fromScale(cw, ch) }, box)
+		local edge = Kit.make("UIStroke", { Name = "Edge", Color = C.Dim, Thickness = 3 }, f)
+		Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 140, 175)) }, f)
+		studs(f, C.Paper, 3)
+		local well = Kit.make("Frame", { Name = "Well", BackgroundColor3 = WIN_DARK, ClipsDescendants = true, Position = UDim2.fromScale(0.06, 0.05), Size = UDim2.fromScale(0.88, 0.52), ZIndex = 2 }, f)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, well)
+		local name = stroke(Kit.text(f, { Name = "ItemName", Text = "", TextWrapped = true, Position = UDim2.fromScale(0.05, 0.6), Size = UDim2.fromScale(0.9, 0.12) }))
+		local kind = Kit.text(f, { Name = "Kind", Text = "", TextColor3 = MUTED, Position = UDim2.fromScale(0.05, 0.73), Size = UDim2.fromScale(0.9, 0.06) })
+		local priceBox = Kit.make("Frame", { Name = "PriceBox", BackgroundColor3 = WIN_DARK, Position = UDim2.fromScale(0.06, 0.82), Size = UDim2.fromScale(0.88, 0.13) }, f)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, priceBox)
+		local pc = Kit.icon(priceBox, "Coin", C.Gold, { Name = "Coin", Position = UDim2.fromScale(0.04, 0.12), Size = UDim2.fromScale(0.2, 0.76), Visible = false })
+		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, pc)
+		local pr = stroke(Kit.text(priceBox, { Name = "Price", Text = "", Position = UDim2.fromScale(0.08, 0.16), Size = UDim2.fromScale(0.84, 0.68) }))
+		local ribbon = Kit.make("Frame", { Name = "Ribbon", BackgroundColor3 = C.Gold, Visible = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.97, 0.03), Size = UDim2.fromScale(0.42, 0.09), ZIndex = 6 }, f)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, ribbon)
+		stroke(Kit.text(ribbon, { Name = "Label", Text = "OWNED", ZIndex = 7, Position = UDim2.fromScale(0.08, 0.15), Size = UDim2.fromScale(0.84, 0.7) }))
+		local scale = Kit.make("UIScale", { Scale = 1 }, f)
+		f.MouseEnter:Connect(function()
+			UISound.Play("Hover")
+			Kit.anim(0.1, function(t)
+				scale.Scale = 1 + 0.03 * t
+			end)
+		end)
+		f.MouseLeave:Connect(function()
+			local from = scale.Scale
+			Kit.anim(0.1, function(t)
+				scale.Scale = from + (1 - from) * t
+			end)
+		end)
+		local card = { Frame = f, Home = f.Position, Edge = edge, Well = well, Name = name, Kind = kind, Price = pr, PriceCoin = pc, Ribbon = ribbon }
+		f.Activated:Connect(function()
+			ShopScreen.Select(i)
+		end)
+		ui.Cards[i] = card
+	end
+	-- THE PREVIEW PANEL
+	local panel = Kit.make("Frame", { Name = "Panel", BackgroundColor3 = WIN_DARK, Position = UDim2.fromScale(0.665, 0.255), Size = UDim2.fromScale(0.315, 0.67) }, box)
+	ui.Panel = panel
+	Kit.make("UIStroke", { Color = C.Gold, Thickness = 3 }, panel)
+	studs(panel, C.Gold, 4)
+	ui.PanelWell = Kit.make("Frame", { Name = "Well", BackgroundColor3 = Color3.fromRGB(18, 14, 36), ClipsDescendants = true, Position = UDim2.fromScale(0.05, 0.04), Size = UDim2.fromScale(0.9, 0.44), ZIndex = 2 }, panel)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, ui.PanelWell)
+	ui.PanelName = stroke(Kit.text(panel, { Name = "ItemName", Text = "", TextWrapped = true, Position = UDim2.fromScale(0.05, 0.5), Size = UDim2.fromScale(0.9, 0.07) }))
+	ui.PanelKind = Kit.text(panel, { Name = "Kind", Text = "", TextColor3 = C.Gold, Position = UDim2.fromScale(0.05, 0.575), Size = UDim2.fromScale(0.9, 0.04) })
+	ui.PanelDesc = Kit.text(panel, { Name = "Desc", Text = "", TextColor3 = C.Paper, TextWrapped = true, TextScaled = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromScale(0.06, 0.625), Size = UDim2.fromScale(0.88, 0.15) })
+	local pp = Kit.make("Frame", { Name = "PriceLine", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.795), Size = UDim2.fromScale(0.9, 0.05) }, panel)
+	ui.PanelCoin = Kit.icon(pp, "Coin", C.Gold, { Name = "Coin", Position = UDim2.fromScale(0.28, 0), Size = UDim2.fromScale(0.1, 1), Visible = false })
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, ui.PanelCoin)
+	ui.PanelPrice = stroke(Kit.text(pp, { Name = "Price", Text = "", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0), Size = UDim2.fromScale(0.8, 1) }))
+	ui.Action = button(panel, "Btn_ACTION", "", { Position = UDim2.fromScale(0.08, 0.86), Size = UDim2.fromScale(0.84, 0.11) }, GREEN)
+	ui.Action.Activated:Connect(function()
+		act(ui.Selected)
+	end)
+	Kit.text(box, { Name = "Foot", Text = "COSMETICS ONLY: NOTHING HERE CHANGES A FIGHT  /  NO RANDOM REWARDS  /  BKSP TO CLOSE", TextColor3 = MUTED, Position = UDim2.fromScale(0.19, 0.95), Size = UDim2.fromScale(0.79, 0.026) })
+	-- CLOSE: the red X on the top-right corner (Backspace / B too; Esc is Roblox's own menu)
 	local back = button(box, "Btn_BACK", "X", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.985, -0.005), Size = UDim2.fromScale(0.058, 0.1), ZIndex = 6 }, C.Red)
-	-- Studio sorts ZIndex across the whole screen: everything inside the button must sit above its red face
-	for _, d in ipairs(back:GetDescendants()) do
+	for _, d in ipairs(back:GetDescendants()) do -- Studio sorts ZIndex across the screen: all above the red face
 		if d:IsA("GuiObject") then
 			d.ZIndex = 7
 		end
 	end
 	back.Label.ZIndex = 8
 	back.Label.Text = ""
-	-- the X: two thick pixel bars crossed (a font X can drop out at small sizes)
-	for _, rot in ipairs({ 45, -45 }) do
-		local bar = Kit.make("Frame", { Name = "Cross", BackgroundColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.47), Size = UDim2.fromScale(0.62, 0.16), Rotation = rot, ZIndex = 8 }, back)
-		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, bar)
+	for _, rot in ipairs({ 45, -45 }) do -- the X: two thick pixel bars crossed
+		local x = Kit.make("Frame", { Name = "Cross", BackgroundColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.47), Size = UDim2.fromScale(0.62, 0.16), Rotation = rot, ZIndex = 8 }, back)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, x)
 	end
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, back)
 	back.Activated:Connect(function()
 		UISound.Play("Back")
 		router.Go("Main")
 	end)
+	-- THE CONFIRMATION WINDOW (coins): over everything in the shop
+	local modal = Kit.make("TextButton", { Name = "Modal", Text = "", AutoButtonColor = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.35, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 20 }, box)
+	ui.Modal = modal
+	local mb = Kit.make("Frame", { Name = "Window", BackgroundColor3 = WIN, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.44, 0.42), ZIndex = 21 }, modal)
+	Kit.make("UIStroke", { Color = C.Gold, Thickness = 5 }, mb)
+	studs(mb, C.Paper, 5)
+	ui.ModalText = stroke(Kit.text(mb, { Name = "Question", Text = "", TextWrapped = true, ZIndex = 22, Position = UDim2.fromScale(0.06, 0.1), Size = UDim2.fromScale(0.88, 0.2) }))
+	local mp = Kit.make("Frame", { Name = "PriceLine", BackgroundTransparency = 1, Position = UDim2.fromScale(0.1, 0.36), Size = UDim2.fromScale(0.8, 0.14), ZIndex = 22 }, mb)
+	local mc = Kit.icon(mp, "Coin", C.Gold, { Position = UDim2.fromScale(0.02, 0), Size = UDim2.fromScale(0.15, 1), ZIndex = 22 })
+	for _, px in ipairs(mc:GetChildren()) do
+		if px:IsA("GuiObject") then
+			px.ZIndex = 22
+		end
+	end
+	ui.ModalPrice = stroke(Kit.text(mp, { Name = "Price", Text = "", TextColor3 = C.Gold, ZIndex = 22, Position = UDim2.fromScale(0.15, 0), Size = UDim2.fromScale(0.85, 1) }))
+	ui.ModalAfter = Kit.text(mb, { Name = "After", Text = "", TextColor3 = MUTED, ZIndex = 22, Position = UDim2.fromScale(0.06, 0.53), Size = UDim2.fromScale(0.88, 0.08) })
+	local yes = button(mb, "Btn_YES", "BUY", { Position = UDim2.fromScale(0.08, 0.7), Size = UDim2.fromScale(0.38, 0.2), ZIndex = 22 }, GREEN)
+	local no = button(mb, "Btn_NO", "CANCEL", { Position = UDim2.fromScale(0.54, 0.7), Size = UDim2.fromScale(0.38, 0.2), ZIndex = 22 }, SLATE)
+	for _, b in ipairs({ yes, no }) do
+		for _, d in ipairs(b:GetDescendants()) do
+			if d:IsA("GuiObject") then
+				d.ZIndex = 23
+			end
+		end
+	end
+	yes.Activated:Connect(function()
+		local it = ui.Pending
+		closeModal()
+		if it then
+			net:FireServer("Buy", it.Id)
+			UISound.Play("Confirm")
+		end
+	end)
+	no.Activated:Connect(function()
+		closeModal()
+		UISound.Play("Back")
+	end)
 	refresh()
 	return {
 		OnShow = function()
+			closeModal()
 			refresh()
-			-- the cards rise in one after another
-			for i, card in ipairs(ui.Cards) do
+			for i, card in ipairs(ui.Cards) do -- the cards rise in one after another
 				local home = card.Home
 				Kit.anim(0.18 + i * 0.03, function(t)
 					card.Frame.Position = home + UDim2.fromScale(0, 0.04 * (1 - t))
@@ -511,7 +973,20 @@ function ShopScreen.Build(r, stage, remote)
 		end,
 		OnKey = function(_, k)
 			if k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
-				router.Go("Main")
+				if ui.Search:IsFocused() then
+					return
+				end
+				if ui.Modal.Visible then
+					closeModal()
+					UISound.Play("Back")
+				else
+					router.Go("Main")
+				end
+			elseif (k == Enum.KeyCode.Return or k == Enum.KeyCode.ButtonA) and ui.Modal.Visible and ui.Pending then
+				local it = ui.Pending
+				closeModal()
+				net:FireServer("Buy", it.Id)
+				UISound.Play("Confirm")
 			end
 		end,
 	}
