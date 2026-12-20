@@ -3662,7 +3662,7 @@ return {
 	Home = {}, -- arcade: these fighters' home stage
 	Rulesets = { Duel = true, Knockout = true },
 	Art = { -- PAINTED (tools/painted_maps.py): the user's painting 640 x 360 art pixels, one picture
-		Atlas = 117528615662352, -- assets/duels/maps/BloodmoonThrone.png
+		Atlas = 130806295904691, -- assets/duels/maps/BloodmoonThrone.png
 		Painted = true,
 		Sky = { 0, 0, 640, 360 }, -- the whole painting (far back); Effects are pinned to its pixels
 		Mid = { 0, 0, 640, 360 }, -- (painted: the middle layer is the effects canvas, no image)
@@ -3678,7 +3678,7 @@ return {
 		Backdrop = { 18, 8, 12 },
 		Underfloor = { 20, 16, 20 },
 	},
-	Preview = { Thumb = 130806295904691 }, -- assets/duels/maps/BloodmoonThrone_thumb.png
+	Preview = { Thumb = 117528615662352 }, -- assets/duels/maps/BloodmoonThrone_thumb.png
 	Music = 133545357700305, -- the Crimson Battlefield track for now (an uploaded track of this game)
 	Ambience = 0,
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
