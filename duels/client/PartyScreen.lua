@@ -426,7 +426,7 @@ function PartyScreen.Build(r, stage, remote)
 		end
 	end
 	function self:OnKey(k)
-		if k == Enum.KeyCode.Escape or k == Enum.KeyCode.ButtonB then
+		if k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
 			router.Go("Play")
 		end
 	end

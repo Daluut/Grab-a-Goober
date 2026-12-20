@@ -394,7 +394,7 @@ function CharacterSelect.Build(router, stage)
 		Kit.text(kc, { Name = "K", Text = key, ZIndex = 8, Position = UDim2.fromScale(0.1, 0.18), Size = UDim2.fromScale(0.8, 0.64) })
 		return b, plate
 	end
-	local backBtn = btn("BACK", "BACK", "ESC", 0.43, 0.13, C.Coal, "Back")
+	local backBtn = btn("BACK", "BACK", "BKSP", 0.43, 0.13, C.Coal, "Back")
 	backBtn.Activated:Connect(function()
 		self:Back()
 	end)
@@ -416,8 +416,8 @@ function CharacterSelect.Build(router, stage)
 	local hints = Kit.make("Frame", { Name = "Hint", BackgroundTransparency = 1, Position = UDim2.fromScale(0.035, 0.918), Size = UDim2.fromScale(0.3, 0.034) }, stage)
 	self.HintText = hints
 	self.HintSets = {
-		pick = { { "ARROWS", "MOVE" }, { "ENTER", "PICK" }, { "R", "RANDOM" }, { "ESC", "BACK" } },
-		browse = { { "ARROWS", "BROWSE" }, { "ENTER", "STAR" }, { "ESC", "BACK" } },
+		pick = { { "ARROWS", "MOVE" }, { "ENTER", "PICK" }, { "R", "RANDOM" }, { "BKSP", "BACK" } },
+		browse = { { "ARROWS", "BROWSE" }, { "ENTER", "STAR" }, { "BKSP", "BACK" } },
 	}
 	function self:SetHints(set)
 		for _, c in ipairs(hints:GetChildren()) do
@@ -862,7 +862,7 @@ function CharacterSelect.Build(router, stage)
 			self:Move(0, 1)
 		elseif k == K.Return or k == K.Z or k == K.ButtonA or k == K.KeypadEnter then
 			self:Confirm()
-		elseif k == K.Escape or k == K.Backspace or k == K.ButtonB then
+		elseif k == K.Backspace or k == K.ButtonB then
 			self:Back()
 		elseif k == K.R or k == K.ButtonY then
 			self:Random()

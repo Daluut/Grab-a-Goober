@@ -34,6 +34,7 @@ local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local BootTransition = require(script.Parent:WaitForChild("BootTransition"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
+local TutorialPrompt = require(script.Parent:WaitForChild("TutorialPrompt"))
 local TrainingPanel = require(script.Parent:WaitForChild("TrainingPanel"))
 local DuelMusic = require(script.Parent:WaitForChild("DuelMusic"))
 local ShopScreen = require(script.Parent:WaitForChild("ShopScreen"))
@@ -277,7 +278,7 @@ local function buildCredits()
 			strip.Position = UDim2.fromScale(math.floor(x * 400) / 400, 0)
 		end,
 		OnKey = function(self, k)
-			if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+			if k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
 				Menu.Go("Main")
 			elseif k == Enum.KeyCode.Space or k == Enum.KeyCode.ButtonA then
 				self.Fast = not self.Fast -- (a toggle: menus get key presses only)
@@ -641,6 +642,8 @@ function Menu.Init(remote)
 	end
 	toast = Kit.text(gui, { Name = "Toast", Text = "", Visible = false, TextColor3 = C.Gold, BackgroundTransparency = 0.15, BackgroundColor3 = C.Ink, ZIndex = 40, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.5, 0.04) })
 
+	TutorialPrompt.Build(gui, Menu, net) -- the first-visit "play the tutorial?" window over the home page
+
 	net.OnClientEvent:Connect(function(msg, a)
 		if msg == "Queued" then
 			waitLine.Text = "In line: #" .. tostring(a)
@@ -662,6 +665,7 @@ function Menu.Init(remote)
 			SettingsScreen.Apply(a)
 		elseif msg == "Profile" then
 			ShopScreen.Apply(a)
+			TutorialPrompt.Apply(a)
 			if type(a) == "table" then
 				ProgressScreen.Apply(a.Prog)
 				ProfileScreen.Apply(a)
@@ -712,6 +716,9 @@ function Menu.Init(remote)
 			end
 			return
 		end
+		if TutorialPrompt.OnKey(io.KeyCode) then -- the window takes the keys while it is open
+			return
+		end
 		local sc = Menu.Screens[Menu.Current]
 		if sc and sc.OnKey and not Menu.Busy then
 			sc:OnKey(io.KeyCode)
@@ -727,6 +734,7 @@ function Menu.Init(remote)
 			OnlineWait.Step(now)
 			Tutorial.Step(now, now - (Menu.LastStep or now))
 		end
+		TutorialPrompt.Step(now, Menu.Current == "Main" and not Menu.Busy and not BootTransition.Playing)
 		DuelMusic.Volume = SettingsScreen.Music
 		DuelMusic.Step(Menu.Current, now - (Menu.LastStep or now))
 		Menu.LastStep = now

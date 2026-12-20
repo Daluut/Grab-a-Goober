@@ -353,11 +353,11 @@ function SettingsScreen.Build(router, stage, remote)
 		end)
 	end
 
-	-- the next key arrived (Esc cancels; Roblox's own keys are refused)
+	-- the next key arrived (Backspace or Esc cancels; Roblox's own keys are refused)
 	function self:Assign(a, keyName)
 		self.Waiting = nil
 		self.AssignedAt = os.clock() -- the same key press must not also reach OnKey (Esc would leave the screen)
-		if keyName == "Escape" then
+		if keyName == "Escape" or keyName == "Backspace" then
 			refresh()
 			return
 		end
@@ -421,7 +421,7 @@ function SettingsScreen.Build(router, stage, remote)
 		if self.Waiting or os.clock() - (self.AssignedAt or -1) < 0.1 then
 			return -- the capture takes this key
 		end
-		if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+		if k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
 			leave()
 		end
 	end

@@ -475,10 +475,22 @@ function ShopScreen.Build(r, stage, remote)
 	ui.Next.Activated:Connect(function()
 		turn(1)
 	end)
-	-- CLOSE: the red X on the top-right corner of the frame (Esc / Backspace / B too)
+	-- CLOSE: the red X on the top-right corner of the frame (Backspace / B too; Esc is Roblox's own menu)
 	local back = button(box, "Btn_BACK", "X", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.985, -0.005), Size = UDim2.fromScale(0.058, 0.1), ZIndex = 6 }, C.Red)
-	back.Label.Position = UDim2.fromScale(0.18, 0.16)
-	back.Label.Size = UDim2.fromScale(0.64, 0.64)
+	-- Studio sorts ZIndex across the whole screen: everything inside the button must sit above its red face
+	for _, d in ipairs(back:GetDescendants()) do
+		if d:IsA("GuiObject") then
+			d.ZIndex = 7
+		end
+	end
+	back.Label.ZIndex = 8
+	back.Label.Text = ""
+	-- the X: two thick pixel bars crossed (a font X can drop out at small sizes)
+	for _, rot in ipairs({ 45, -45 }) do
+		local bar = Kit.make("Frame", { Name = "Cross", BackgroundColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.47), Size = UDim2.fromScale(0.62, 0.16), Rotation = rot, ZIndex = 8 }, back)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, bar)
+	end
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, back)
 	back.Activated:Connect(function()
 		UISound.Play("Back")
 		router.Go("Main")
@@ -498,7 +510,7 @@ function ShopScreen.Build(r, stage, remote)
 			end
 		end,
 		OnKey = function(_, k)
-			if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+			if k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
 				router.Go("Main")
 			end
 		end,

@@ -7,7 +7,7 @@
 	TRAINING / TUTORIAL). The tile under the cursor rises, gets a white edge and a glow; the others dim.
 	The mode you played last wears a gold LAST PLAYED tag.
 	Bottom: CPU LEVEL (EASY / NORMAL / HARD, lit for the modes that use it), BACK, and keycap hints.
-	Arrows / d-pad move, ENTER / A starts, L / Y changes the CPU level, ESC / B goes back.
+	Arrows / d-pad move, ENTER / A starts, L / Y changes the CPU level, BACKSPACE / B goes back (Esc is Roblox's own menu).
 	Load-in: the panel slides in from the left, the tiles from the right 40 ms apart. MENU MOTION STILL
 	(Kit.StillMenus) and REDUCE FLASHES (Kit.ReduceMotion) draw it settled.
 
@@ -214,7 +214,7 @@ function PlayScreen.Build(router, stage)
 	lvl.Activated:Connect(function()
 		self:CycleLevel()
 	end)
-	local back = btn("BACK", "BACK", "ESC", 0.885, 0.13, C.Coal)
+	local back = btn("BACK", "BACK", "BKSP", 0.885, 0.13, C.Coal)
 	back.Activated:Connect(function()
 		UISound.Play("Back")
 		router.Go("Main")
@@ -222,7 +222,7 @@ function PlayScreen.Build(router, stage)
 	self.BackBtn = back
 	local hints = Kit.make("Frame", { Name = "Hint", BackgroundTransparency = 1, Position = UDim2.fromScale(0.035, 0.913), Size = UDim2.fromScale(0.45, 0.034) }, box)
 	local x = 0
-	for i, h in ipairs({ { "ARROWS", "CHOOSE" }, { "ENTER", "PLAY" }, { "L", "CPU LEVEL" }, { "ESC", "BACK" } }) do
+	for i, h in ipairs({ { "ARROWS", "CHOOSE" }, { "ENTER", "PLAY" }, { "L", "CPU LEVEL" }, { "BKSP", "BACK" } }) do
 		local kw = 0.025 + #h[1] * 0.012
 		local cap = Kit.make("Frame", { Name = "Cap" .. i, BackgroundColor3 = C.Coal, Position = UDim2.fromScale(x, 0.05), Size = UDim2.fromScale(kw, 0.9) }, hints)
 		Kit.make("UIStroke", { Color = C.Paper, Thickness = 2 }, cap)
@@ -378,7 +378,7 @@ function PlayScreen.Build(router, stage)
 
 	function self:OnKey(k)
 		local K = Enum.KeyCode
-		if k == K.Escape or k == K.Backspace or k == K.ButtonB then
+		if k == K.Backspace or k == K.ButtonB then
 			UISound.Play("Back")
 			router.Go("Main")
 		elseif k == K.Left or k == K.A or k == K.DPadLeft then

@@ -79,7 +79,7 @@ function MapSelect.Build(router, stage, net)
 	local nameL = Kit.text(side, { Name = "MapName", Text = "", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.6), Size = UDim2.fromScale(1, 0.09) })
 	local tagL = Kit.text(side, { Name = "Tagline", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.71), Size = UDim2.fromScale(1, 0.06) })
 	local noteL = Kit.text(side, { Name = "ArtNote", Text = "", TextColor3 = C.Gold, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.8), Size = UDim2.fromScale(1, 0.12) })
-	local hint = Kit.text(box, { Name = "Hint", Text = "ENTER  CONFIRM     ESC  BACK", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.9), Size = UDim2.fromScale(0.4, 0.045) })
+	local hint = Kit.text(box, { Name = "Hint", Text = "ENTER  CONFIRM     BKSP  BACK", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.9), Size = UDim2.fromScale(0.4, 0.045) })
 	Kit.cap(tagL, 20)
 	Kit.cap(noteL, 18)
 	Kit.cap(hint, 20)
@@ -228,7 +228,7 @@ function MapSelect.Build(router, stage, net)
 			self:Move(0, 1)
 		elseif k == K.Return or k == K.Z or k == K.ButtonA or k == K.KeypadEnter then
 			self:Confirm()
-		elseif k == K.Escape or k == K.Backspace or k == K.ButtonB then
+		elseif k == K.Backspace or k == K.ButtonB then
 			self:Back()
 		end
 	end

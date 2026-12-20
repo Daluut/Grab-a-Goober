@@ -1612,7 +1612,7 @@ DuelConfig.Art = {
 	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red; KAZE himself left the roster in C55).
 	V2 = {
 		-- slot 1 is KODI (C58), uploaded.
-		[1] = { Sheets = { 83367951388625 } }, -- fighter_01_1.png
+		[1] = { Sheets = { 76844485777091 } }, -- fighter_01_1.png
 		[2] = { Sheets = { 105449250556869 } }, -- fighter_02_1.png
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
 		[4] = { Sheets = { 124042136783064 } }, -- fighter_04_1.png
@@ -1621,7 +1621,7 @@ DuelConfig.Art = {
 		[7] = { Sheets = { 107212846302209 } }, -- fighter_07_1.png
 		[8] = { Sheets = { 85091594022058 } }, -- fighter_08_1.png
 		-- slot 9 is RIME (C58), uploaded (HAYATE's upload is kept in Reserve).
-		[9] = { Sheets = { 131828566556991 } }, -- fighter_09_1.png
+		[9] = { Sheets = { 138261259817625 } }, -- fighter_09_1.png
 		[10] = { Sheets = { 116575304696422 } }, -- fighter_10_1.png
 		[11] = { Sheets = { 116809687355873 } }, -- fighter_11_1.png
 		[12] = { Sheets = { 115538975421698 } }, -- fighter_12_1.png
@@ -2214,8 +2214,8 @@ DuelConfig.Controls = {
 	-- SETTINGS > ACCESS > ONE-HANDED KEYS: everything under the left hand (the gamepad is unchanged)
 	OneHanded = { Left = "A", Right = "D", Jump = "W", Down = "S", Light = "F", Heavy = "R", Block = "LeftShift", Dodge = "Space",
 		Ability1 = "One", Ability2 = "Two", Ultimate = "Three", Stance = "Q", Burst = "G", Interact = "E", Pause = "T" },
-	-- keys nobody may bind (Roblox uses them)
-	Reserved = { Escape = true, F9 = true, F10 = true, F11 = true, F12 = true, Slash = true, Backquote = true, Tab = true },
+	-- keys nobody may bind (Roblox uses them; Backspace is BACK on every menu)
+	Reserved = { Escape = true, Backspace = true, F9 = true, F10 = true, F11 = true, F12 = true, Slash = true, Backquote = true, Tab = true },
 }
 
 -- Match flow (online duels and VS CPU; TRAINING has no rounds). Seconds.
@@ -6562,6 +6562,7 @@ return Leaderboard
 	  "Train" n [opp] [level]   TRAINING: a private instance, practice against the fighter you chose (no rounds)
 	  "VsCpu" n level [opp]     VS CPU: a private instance, full match rules
 	  "Arcade" n, "ArcadeNext"  ARCADE: a ladder of CPU opponents, harder each stage
+	  "TutorialSkip"               SKIP on the first-visit tutorial prompt (saved, never asked again)
 	  "Tutorial" n, "TutorialDone"   the tutorial (its reward needs real time and real hits, checked here)
 	  "Leave"             back to the home menu (the instance closes when its last player leaves)
 	  Combat: "Attack" face low, "Heavy" face, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir
@@ -6803,6 +6804,11 @@ function Handlers.TutorialDone(player)
 			Progress.Tutorial(player)
 		end
 	end
+end
+
+-- the first-visit prompt on the home page: SKIP (remembered; the tutorial stays on the menu)
+function Handlers.TutorialSkip(player)
+	Profile.SkipTutorial(player)
 end
 
 -- SHOP
@@ -8761,6 +8767,7 @@ return Party
 	PROGRESSION (Duels.Progress changes it, Duels.Progression says what is valid): Prog = levels, mastery,
 	missions and login gifts. SchemaVersion 4 adds it (older records start from Progression.Blank(); nothing
 	they had changes meaning).
+	TutorialSkipped (a new field, false when missing): SKIP on the first-visit tutorial prompt; Profile.SkipTutorial.
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
@@ -8803,6 +8810,7 @@ function Profile.Clean(t)
 		Owned = {},
 		Equipped = {},
 		TutorialDone = t.TutorialDone == true,
+		TutorialSkipped = t.TutorialSkipped == true, -- said SKIP to the first-visit tutorial prompt (never asked again)
 		Log = {},
 		Passes = {},
 		Receipts = {},
@@ -8868,7 +8876,7 @@ local function publish(player)
 	d.Vip = d.Passes.Vip == true
 	player:SetAttribute("Vip", d.Vip)
 	player:SetAttribute("DataLoaded", loaded[player] == true)
-	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, Passes = d.Passes, Prog = d.Prog, TutorialDone = d.TutorialDone, DataLoaded = loaded[player] == true })
+	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, Passes = d.Passes, Prog = d.Prog, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, DataLoaded = loaded[player] == true })
 	if Profile.OnChanged then
 		Profile.OnChanged(player)
 	end
@@ -8881,7 +8889,7 @@ local function write(player, release)
 		return false -- never write a profile that did not load: the real one stays safe
 	end
 	lastWrite[player] = os.clock()
-	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, Log = d.Log, Passes = d.Passes, Receipts = d.Receipts, Prog = d.Prog }
+	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, Log = d.Log, Passes = d.Passes, Receipts = d.Receipts, Prog = d.Prog }
 	if release then
 		-- the last save of this session: nothing after it may write (a queued save would take the lock back)
 		loaded[player] = nil
@@ -9082,6 +9090,17 @@ function Profile.Reward(player, kind, cpuLevel, opts)
 	end
 	net:FireClient(player, "Coins", coins, kind)
 	return coins, rate
+end
+
+-- the first-visit prompt: SKIP is remembered, so it is never asked again (the tutorial stays on the menu)
+function Profile.SkipTutorial(player)
+	local d = data[player]
+	if not d or d.TutorialDone or d.TutorialSkipped then
+		return false
+	end
+	d.TutorialSkipped = true
+	changed(player)
+	return true
 end
 
 function Profile.Buy(player, id)
@@ -9941,7 +9960,7 @@ local GROUPS = {
 	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Block = "Combat", Dodge = "Combat", Stance = "Combat", Throw = "Combat", Burst = "Combat", Recover = "Combat",
 	Pick = "Menu", Train = "Menu", VsCpu = "Menu", Arcade = "Menu", ArcadeNext = "Menu", Tutorial = "Menu",
 	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu",
-	TutorialDone = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", TrainSwap = "Menu", Board = "Menu", Reroll = "Menu",
+	TutorialDone = "Menu", TutorialSkip = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", TrainSwap = "Menu", Board = "Menu", Reroll = "Menu",
 	PartyCreate = "Menu", PartyJoin = "Menu", PartyLeave = "Menu", PartyInvite = "Menu", PartyAnswer = "Menu", PartyTeam = "Menu",
 	PartyMode = "Menu", PartyFighter = "Menu", PartyKick = "Menu", PartyStart = "Menu", PartyMap = "Menu",
 }
@@ -11482,7 +11501,7 @@ function BoardScreen.Build(r, stage, remote)
 		ask(BoardScreen.Tab)
 	end
 	function self:OnKey(k)
-		if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+		if k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
 			router.Go("Profile")
 		end
 	end
@@ -12144,7 +12163,7 @@ function CharacterSelect.Build(router, stage)
 		Kit.text(kc, { Name = "K", Text = key, ZIndex = 8, Position = UDim2.fromScale(0.1, 0.18), Size = UDim2.fromScale(0.8, 0.64) })
 		return b, plate
 	end
-	local backBtn = btn("BACK", "BACK", "ESC", 0.43, 0.13, C.Coal, "Back")
+	local backBtn = btn("BACK", "BACK", "BKSP", 0.43, 0.13, C.Coal, "Back")
 	backBtn.Activated:Connect(function()
 		self:Back()
 	end)
@@ -12166,8 +12185,8 @@ function CharacterSelect.Build(router, stage)
 	local hints = Kit.make("Frame", { Name = "Hint", BackgroundTransparency = 1, Position = UDim2.fromScale(0.035, 0.918), Size = UDim2.fromScale(0.3, 0.034) }, stage)
 	self.HintText = hints
 	self.HintSets = {
-		pick = { { "ARROWS", "MOVE" }, { "ENTER", "PICK" }, { "R", "RANDOM" }, { "ESC", "BACK" } },
-		browse = { { "ARROWS", "BROWSE" }, { "ENTER", "STAR" }, { "ESC", "BACK" } },
+		pick = { { "ARROWS", "MOVE" }, { "ENTER", "PICK" }, { "R", "RANDOM" }, { "BKSP", "BACK" } },
+		browse = { { "ARROWS", "BROWSE" }, { "ENTER", "STAR" }, { "BKSP", "BACK" } },
 	}
 	function self:SetHints(set)
 		for _, c in ipairs(hints:GetChildren()) do
@@ -12612,7 +12631,7 @@ function CharacterSelect.Build(router, stage)
 			self:Move(0, 1)
 		elseif k == K.Return or k == K.Z or k == K.ButtonA or k == K.KeypadEnter then
 			self:Confirm()
-		elseif k == K.Escape or k == K.Backspace or k == K.ButtonB then
+		elseif k == K.Backspace or k == K.ButtonB then
 			self:Back()
 		elseif k == K.R or k == K.ButtonY then
 			self:Random()
@@ -17298,7 +17317,7 @@ function MapSelect.Build(router, stage, net)
 	local nameL = Kit.text(side, { Name = "MapName", Text = "", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.6), Size = UDim2.fromScale(1, 0.09) })
 	local tagL = Kit.text(side, { Name = "Tagline", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.71), Size = UDim2.fromScale(1, 0.06) })
 	local noteL = Kit.text(side, { Name = "ArtNote", Text = "", TextColor3 = C.Gold, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.8), Size = UDim2.fromScale(1, 0.12) })
-	local hint = Kit.text(box, { Name = "Hint", Text = "ENTER  CONFIRM     ESC  BACK", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.9), Size = UDim2.fromScale(0.4, 0.045) })
+	local hint = Kit.text(box, { Name = "Hint", Text = "ENTER  CONFIRM     BKSP  BACK", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.9), Size = UDim2.fromScale(0.4, 0.045) })
 	Kit.cap(tagL, 20)
 	Kit.cap(noteL, 18)
 	Kit.cap(hint, 20)
@@ -17447,7 +17466,7 @@ function MapSelect.Build(router, stage, net)
 			self:Move(0, 1)
 		elseif k == K.Return or k == K.Z or k == K.ButtonA or k == K.KeypadEnter then
 			self:Confirm()
-		elseif k == K.Escape or k == K.Backspace or k == K.ButtonB then
+		elseif k == K.Backspace or k == K.ButtonB then
 			self:Back()
 		end
 	end
@@ -18087,6 +18106,7 @@ local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local BootTransition = require(script.Parent:WaitForChild("BootTransition"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
+local TutorialPrompt = require(script.Parent:WaitForChild("TutorialPrompt"))
 local TrainingPanel = require(script.Parent:WaitForChild("TrainingPanel"))
 local DuelMusic = require(script.Parent:WaitForChild("DuelMusic"))
 local ShopScreen = require(script.Parent:WaitForChild("ShopScreen"))
@@ -18330,7 +18350,7 @@ local function buildCredits()
 			strip.Position = UDim2.fromScale(math.floor(x * 400) / 400, 0)
 		end,
 		OnKey = function(self, k)
-			if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+			if k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
 				Menu.Go("Main")
 			elseif k == Enum.KeyCode.Space or k == Enum.KeyCode.ButtonA then
 				self.Fast = not self.Fast -- (a toggle: menus get key presses only)
@@ -18694,6 +18714,8 @@ function Menu.Init(remote)
 	end
 	toast = Kit.text(gui, { Name = "Toast", Text = "", Visible = false, TextColor3 = C.Gold, BackgroundTransparency = 0.15, BackgroundColor3 = C.Ink, ZIndex = 40, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.5, 0.04) })
 
+	TutorialPrompt.Build(gui, Menu, net) -- the first-visit "play the tutorial?" window over the home page
+
 	net.OnClientEvent:Connect(function(msg, a)
 		if msg == "Queued" then
 			waitLine.Text = "In line: #" .. tostring(a)
@@ -18715,6 +18737,7 @@ function Menu.Init(remote)
 			SettingsScreen.Apply(a)
 		elseif msg == "Profile" then
 			ShopScreen.Apply(a)
+			TutorialPrompt.Apply(a)
 			if type(a) == "table" then
 				ProgressScreen.Apply(a.Prog)
 				ProfileScreen.Apply(a)
@@ -18765,6 +18788,9 @@ function Menu.Init(remote)
 			end
 			return
 		end
+		if TutorialPrompt.OnKey(io.KeyCode) then -- the window takes the keys while it is open
+			return
+		end
 		local sc = Menu.Screens[Menu.Current]
 		if sc and sc.OnKey and not Menu.Busy then
 			sc:OnKey(io.KeyCode)
@@ -18780,6 +18806,7 @@ function Menu.Init(remote)
 			OnlineWait.Step(now)
 			Tutorial.Step(now, now - (Menu.LastStep or now))
 		end
+		TutorialPrompt.Step(now, Menu.Current == "Main" and not Menu.Busy and not BootTransition.Playing)
 		DuelMusic.Volume = SettingsScreen.Music
 		DuelMusic.Step(Menu.Current, now - (Menu.LastStep or now))
 		Menu.LastStep = now
@@ -20005,7 +20032,7 @@ function PartyScreen.Build(r, stage, remote)
 		end
 	end
 	function self:OnKey(k)
-		if k == Enum.KeyCode.Escape or k == Enum.KeyCode.ButtonB then
+		if k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
 			router.Go("Play")
 		end
 	end
@@ -20370,7 +20397,7 @@ return PixelFx
 	TRAINING / TUTORIAL). The tile under the cursor rises, gets a white edge and a glow; the others dim.
 	The mode you played last wears a gold LAST PLAYED tag.
 	Bottom: CPU LEVEL (EASY / NORMAL / HARD, lit for the modes that use it), BACK, and keycap hints.
-	Arrows / d-pad move, ENTER / A starts, L / Y changes the CPU level, ESC / B goes back.
+	Arrows / d-pad move, ENTER / A starts, L / Y changes the CPU level, BACKSPACE / B goes back (Esc is Roblox's own menu).
 	Load-in: the panel slides in from the left, the tiles from the right 40 ms apart. MENU MOTION STILL
 	(Kit.StillMenus) and REDUCE FLASHES (Kit.ReduceMotion) draw it settled.
 
@@ -20577,7 +20604,7 @@ function PlayScreen.Build(router, stage)
 	lvl.Activated:Connect(function()
 		self:CycleLevel()
 	end)
-	local back = btn("BACK", "BACK", "ESC", 0.885, 0.13, C.Coal)
+	local back = btn("BACK", "BACK", "BKSP", 0.885, 0.13, C.Coal)
 	back.Activated:Connect(function()
 		UISound.Play("Back")
 		router.Go("Main")
@@ -20585,7 +20612,7 @@ function PlayScreen.Build(router, stage)
 	self.BackBtn = back
 	local hints = Kit.make("Frame", { Name = "Hint", BackgroundTransparency = 1, Position = UDim2.fromScale(0.035, 0.913), Size = UDim2.fromScale(0.45, 0.034) }, box)
 	local x = 0
-	for i, h in ipairs({ { "ARROWS", "CHOOSE" }, { "ENTER", "PLAY" }, { "L", "CPU LEVEL" }, { "ESC", "BACK" } }) do
+	for i, h in ipairs({ { "ARROWS", "CHOOSE" }, { "ENTER", "PLAY" }, { "L", "CPU LEVEL" }, { "BKSP", "BACK" } }) do
 		local kw = 0.025 + #h[1] * 0.012
 		local cap = Kit.make("Frame", { Name = "Cap" .. i, BackgroundColor3 = C.Coal, Position = UDim2.fromScale(x, 0.05), Size = UDim2.fromScale(kw, 0.9) }, hints)
 		Kit.make("UIStroke", { Color = C.Paper, Thickness = 2 }, cap)
@@ -20741,7 +20768,7 @@ function PlayScreen.Build(router, stage)
 
 	function self:OnKey(k)
 		local K = Enum.KeyCode
-		if k == K.Escape or k == K.Backspace or k == K.ButtonB then
+		if k == K.Backspace or k == K.ButtonB then
 			UISound.Play("Back")
 			router.Go("Main")
 		elseif k == K.Left or k == K.A or k == K.DPadLeft then
@@ -21031,7 +21058,7 @@ function ProfileScreen.Build(r, stage)
 		refresh()
 	end
 	function self:OnKey(k)
-		if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+		if k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
 			router.Go("Main")
 		end
 	end
@@ -21270,7 +21297,7 @@ function ProgressScreen.Build(r, stage, remote)
 		refresh()
 	end
 	function self:OnKey(k)
-		if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+		if k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
 			router.Go("Main")
 		end
 	end
@@ -21634,11 +21661,11 @@ function SettingsScreen.Build(router, stage, remote)
 		end)
 	end
 
-	-- the next key arrived (Esc cancels; Roblox's own keys are refused)
+	-- the next key arrived (Backspace or Esc cancels; Roblox's own keys are refused)
 	function self:Assign(a, keyName)
 		self.Waiting = nil
 		self.AssignedAt = os.clock() -- the same key press must not also reach OnKey (Esc would leave the screen)
-		if keyName == "Escape" then
+		if keyName == "Escape" or keyName == "Backspace" then
 			refresh()
 			return
 		end
@@ -21702,7 +21729,7 @@ function SettingsScreen.Build(router, stage, remote)
 		if self.Waiting or os.clock() - (self.AssignedAt or -1) < 0.1 then
 			return -- the capture takes this key
 		end
-		if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+		if k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
 			leave()
 		end
 	end
@@ -22189,10 +22216,22 @@ function ShopScreen.Build(r, stage, remote)
 	ui.Next.Activated:Connect(function()
 		turn(1)
 	end)
-	-- CLOSE: the red X on the top-right corner of the frame (Esc / Backspace / B too)
+	-- CLOSE: the red X on the top-right corner of the frame (Backspace / B too; Esc is Roblox's own menu)
 	local back = button(box, "Btn_BACK", "X", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.985, -0.005), Size = UDim2.fromScale(0.058, 0.1), ZIndex = 6 }, C.Red)
-	back.Label.Position = UDim2.fromScale(0.18, 0.16)
-	back.Label.Size = UDim2.fromScale(0.64, 0.64)
+	-- Studio sorts ZIndex across the whole screen: everything inside the button must sit above its red face
+	for _, d in ipairs(back:GetDescendants()) do
+		if d:IsA("GuiObject") then
+			d.ZIndex = 7
+		end
+	end
+	back.Label.ZIndex = 8
+	back.Label.Text = ""
+	-- the X: two thick pixel bars crossed (a font X can drop out at small sizes)
+	for _, rot in ipairs({ 45, -45 }) do
+		local bar = Kit.make("Frame", { Name = "Cross", BackgroundColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.47), Size = UDim2.fromScale(0.62, 0.16), Rotation = rot, ZIndex = 8 }, back)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, bar)
+	end
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, back)
 	back.Activated:Connect(function()
 		UISound.Play("Back")
 		router.Go("Main")
@@ -22212,7 +22251,7 @@ function ShopScreen.Build(r, stage, remote)
 			end
 		end,
 		OnKey = function(_, k)
-			if k == Enum.KeyCode.Escape or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+			if k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
 				router.Go("Main")
 			end
 		end,
@@ -23049,6 +23088,137 @@ function Tutorial.Step(now, dt)
 end
 
 return Tutorial
+]==],
+["TutorialPrompt"] = [==[--[[
+	TUTORIAL PROMPT  (StarterPlayerScripts.Duels.TutorialPrompt)   the first-visit question on the home page
+	A new player lands on the home page first; once the boot wipe is over a window asks:
+	  NEW TO PIXEL CLASH?   PLAY TUTORIAL (ENTER / A)   SKIP (BACKSPACE / B)
+	Shown only while the saved profile says the tutorial is not done and was never skipped (Net "Profile":
+	TutorialDone, TutorialSkipped), only on the home page, at most once a session, and never while the profile
+	did not load. SKIP is saved on the server (Net "TutorialSkip"), so it is never asked again; the TUTORIAL tile
+	on the home page and the PLAY screen still start it any time.
+	TutorialPrompt.Build(gui, router, net)   TutorialPrompt.Apply(profile)   TutorialPrompt.Step(now)
+	TutorialPrompt.OnKey(keyCode) -> true when the window took the key   TutorialPrompt.Visible
+	TutorialPrompt.Delay  seconds on the home page before it opens
+]]
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+
+local TutorialPrompt = { Visible = false, Delay = 0.9, Asked = false, Data = nil }
+local C = Kit.C
+local ui = {}
+local router, net
+local since
+
+function TutorialPrompt.Wanted()
+	local d = TutorialPrompt.Data
+	return type(d) == "table" and d.DataLoaded == true and d.TutorialDone ~= true and d.TutorialSkipped ~= true and not TutorialPrompt.Asked
+end
+
+local function hide()
+	TutorialPrompt.Visible = false
+	if ui.Veil then
+		ui.Veil.Visible = false
+	end
+end
+
+function TutorialPrompt.Play()
+	if not TutorialPrompt.Visible then
+		return
+	end
+	UISound.Play("Confirm")
+	hide()
+	router.StartTutorial()
+end
+
+function TutorialPrompt.Skip()
+	if not TutorialPrompt.Visible then
+		return
+	end
+	UISound.Play("Back")
+	hide()
+	net:FireServer("TutorialSkip")
+	router.Toast("THE TUTORIAL IS ALWAYS ON THE HOME PAGE", 3)
+end
+
+function TutorialPrompt.Show()
+	TutorialPrompt.Asked = true
+	TutorialPrompt.Visible = true
+	ui.Veil.Visible = true
+	UISound.Play("Select")
+	Kit.enter(ui.Box)
+end
+
+function TutorialPrompt.Apply(t)
+	if type(t) == "table" then
+		TutorialPrompt.Data = t
+		if TutorialPrompt.Visible and (t.TutorialDone or t.TutorialSkipped) then
+			hide()
+		end
+	end
+end
+
+-- called every frame by the menu: opens once the home page has been on screen for Delay seconds
+function TutorialPrompt.Step(now, onHome)
+	if TutorialPrompt.Visible or not onHome or not TutorialPrompt.Wanted() then
+		since = nil
+		return
+	end
+	since = since or now
+	if now - since >= TutorialPrompt.Delay then
+		TutorialPrompt.Show()
+	end
+end
+
+function TutorialPrompt.OnKey(k)
+	if not TutorialPrompt.Visible then
+		return false
+	end
+	if k == Enum.KeyCode.Return or k == Enum.KeyCode.KeypadEnter or k == Enum.KeyCode.ButtonA then
+		TutorialPrompt.Play()
+	elseif k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+		TutorialPrompt.Skip()
+	end
+	return true -- the home page behind it gets no keys while it is open
+end
+
+local function button(parent, name, label, key, color, x)
+	local b = Kit.make("TextButton", { Name = "Btn_" .. name, Text = "", AutoButtonColor = true, BackgroundColor3 = color, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, 0.8), Size = UDim2.fromScale(0.4, 0.2), ZIndex = 33 }, parent)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
+	Kit.make("Frame", { Name = "Lip", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.55, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 4), ZIndex = 34 }, b)
+	Kit.text(b, { Name = "Label", Text = label, ZIndex = 34, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, 0.24), Size = UDim2.fromScale(0.6, 0.52), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	if not Kit.TouchOnly() then
+		local kc = Kit.make("Frame", { Name = "KeyCap", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.2, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.95, 0.5), Size = UDim2.fromScale(0.24, 0.6), ZIndex = 34 }, b)
+		Kit.make("UIStroke", { Color = C.Paper, Thickness = 2 }, kc)
+		Kit.text(kc, { Name = "K", Text = key, ZIndex = 35, Position = UDim2.fromScale(0.1, 0.18), Size = UDim2.fromScale(0.8, 0.64) })
+	end
+	return b
+end
+
+function TutorialPrompt.Build(gui, r, remote)
+	router, net = r, remote
+	ui.Veil = Kit.make("TextButton", { Name = "TutorialPrompt", Text = "", AutoButtonColor = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.35, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 30 }, gui)
+	local box = Kit.panel(ui.Veil, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.46, 0.36), ZIndex = 31 })
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 2.1 }, box)
+	for _, d in ipairs(box:GetDescendants()) do
+		if d:IsA("GuiObject") then
+			d.ZIndex = math.max(d.ZIndex, 32) -- Studio sorts ZIndex across the screen: all of it above the veil
+		end
+	end
+	ui.Box = box
+	local band = Kit.make("Frame", { Name = "Band", BackgroundColor3 = C.Gold, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(1, 0.2), ZIndex = 32 }, box)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, band)
+	Kit.text(band, { Name = "Title", Text = "NEW TO PIXEL CLASH?", ZIndex = 33, Position = UDim2.fromScale(0.05, 0.16), Size = UDim2.fromScale(0.9, 0.68), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	Kit.text(box, { Name = "Line", Text = "LEARN TO MOVE, ATTACK, BLOCK AND USE YOUR ULTIMATE", TextWrapped = true, ZIndex = 32, Position = UDim2.fromScale(0.07, 0.29), Size = UDim2.fromScale(0.86, 0.14) })
+	Kit.text(box, { Name = "Line2", Text = "ABOUT TWO MINUTES  /  YOU CAN PLAY IT LATER FROM THE HOME PAGE", TextWrapped = true, TextColor3 = C.Dim, ZIndex = 32, Position = UDim2.fromScale(0.07, 0.48), Size = UDim2.fromScale(0.86, 0.1) })
+	ui.Play = button(box, "PLAYTUTORIAL", "PLAY TUTORIAL", "ENTER", Color3.fromRGB(64, 186, 84), 0.27)
+	ui.Skip = button(box, "SKIP", "SKIP", "BKSP", C.Coal, 0.73)
+	ui.Play.Activated:Connect(TutorialPrompt.Play)
+	ui.Skip.Activated:Connect(TutorialPrompt.Skip)
+	return ui.Veil
+end
+
+return TutorialPrompt
 ]==],
 ["UIKit"] = [==[--[[
 	UI KIT  (StarterPlayerScripts.Duels.UIKit)   - the shared look of every duel screen (UIEffects)
@@ -24759,6 +24929,7 @@ check(not okK and clashA == "Heavy" and Input.Key("Light") == "E", "a key in use
 okK = Input.SetKey("Light", "R", true)
 check(okK and Input.Key("Light") == "R" and Input.Key("Heavy") == "E", "SWAP: the two actions trade keys")
 check(not Input.SetKey("Light", "Escape", true), "Roblox's own keys cannot be bound")
+check(not Input.SetKey("Light", "Backspace", true), "Backspace (BACK on every menu) cannot be bound")
 Input.ResetBinds()
 check(Input.Key("Light") == "E" and Input.Key("Heavy") == "R", "reset puts every key back")
 Input.LoadBinds({ KeysVersion = 2, Keys = { Light = "H", Heavy = "H", Jump = "Nope!" } })
@@ -25147,7 +25318,7 @@ do -- the framed window: BACK is the red X on the top corner, clear of the tabs 
 	for i = 1, 8 do
 		top = math.min(top, shop["Card" .. i].Position.Y.Scale)
 	end
-	check(bb < top and back.Position.X.Scale > 0.95 and back.Label.Text == "X", "the close X sits on the top-right corner, above the cards")
+	check(bb < top and back.Position.X.Scale > 0.95 and back:FindFirstChild("Cross") ~= nil and back.Cross.ZIndex > back.ZIndex and back.Label.ZIndex > back.ZIndex, "the close X sits on the top-right corner, above the cards")
 	check(shop.TitleBanner.Title.Text == "SHOP" and shop.InfoBar and shop.Card1.Btn_ITEM.Label:FindFirstChildOfClass("UIStroke") ~= nil, "SHOP: a title banner, an info strip, white text with a black outline")
 	local low = 0
 	for i = 1, 8 do
@@ -25253,8 +25424,42 @@ do
 	check(cb:FindFirstChild("EnterScale") ~= nil and math.abs(cb.Position.Y.Scale - 0.5) < 1e-3, "panels rise into place and settle")
 end
 Menu.Screens.Credits:OnKey(E.Enum.KeyCode.Escape)
+check(Menu.Current == "Credits", "Esc is Roblox's own menu: it does not leave a screen (Backspace does)")
+Menu.Screens.Credits:OnKey(E.Enum.KeyCode.Backspace)
 settle()
-check(main.Visible, "Esc returns to the main menu")
+check(main.Visible, "Backspace returns to the main menu")
+do -- FIRST VISIT: on the home page a window offers the tutorial; SKIP is saved and never asked again
+	local TP = env.require(cfolder.TutorialPrompt)
+	local pd = Profile.Get(p1)
+	local savedDone, savedSkip = pd.TutorialDone, pd.TutorialSkipped
+	pd.TutorialDone, pd.TutorialSkipped = false, false
+	TP.Asked = false
+	TP.Apply({ DataLoaded = false, TutorialDone = false })
+	E.__STEP(1.5)
+	check(not TP.Visible, "no tutorial window while the profile did not load")
+	TP.Apply({ DataLoaded = true, TutorialDone = true })
+	E.__STEP(1.5)
+	check(not TP.Visible, "no tutorial window once the tutorial is done")
+	TP.Apply({ DataLoaded = true, TutorialDone = false, TutorialSkipped = false })
+	E.__STEP(0.3)
+	check(not TP.Visible, "the home page shows first: the window waits a moment")
+	E.__STEP(1.2)
+	local veil = gui:FindFirstChild("TutorialPrompt")
+	check(TP.Visible and veil and veil.Visible and veil.Box.Btn_PLAYTUTORIAL and veil.Box.Btn_SKIP, "a new player on the home page: PLAY TUTORIAL or SKIP")
+	check(veil.Box.Btn_SKIP.Label.ZIndex > veil.ZIndex and veil.Box.ZIndex > veil.ZIndex, "the window draws above its dimmed backdrop")
+	local cur = Menu.Current
+	check(TP.OnKey(E.Enum.KeyCode.Down) and Menu.Current == cur, "while it is open the home page gets no keys")
+	TP.OnKey(E.Enum.KeyCode.Backspace)
+	check(not TP.Visible and pd.TutorialSkipped == true, "SKIP (Backspace) closes it and the server saves it")
+	TP.Apply({ DataLoaded = true, TutorialDone = false, TutorialSkipped = true })
+	TP.Asked = false
+	E.__STEP(1.5)
+	check(not TP.Visible, "skipped once: never asked again")
+	Net.OnServerEvent:Fire(p1, "TutorialSkip", { "junk" })
+	check(Profile.SkipTutorial(p1) == false, "a second skip changes nothing")
+	pd.TutorialDone, pd.TutorialSkipped = savedDone, savedSkip
+	TP.Asked = true
+end
 -- character select
 click(ms.Nav.Opt_Select)
 settle()
@@ -25541,7 +25746,7 @@ do
 		check(Menu.PlayModes[ps.Cursor].Row == 3, "down moves to the bottom row")
 		ps:OnKey(E.Enum.KeyCode.Right)
 		ps:SetCursor(3)
-		check(box:FindFirstChild("Hint") and box.Hint.Cap1.K.Text == "ARROWS" and box.Btn_BACK.KeyCap.K.Text == "ESC", "PLAY: keycap hints and a BACK button")
+		check(box:FindFirstChild("Hint") and box.Hint.Cap1.K.Text == "ARROWS" and box.Btn_BACK.KeyCap.K.Text == "BKSP", "PLAY: keycap hints and a BACK button")
 		E.__VIEWPORT(844, 390)
 		E.__STEP(0.1)
 		check(not pb.Btn_ARCADE.Desc.Visible and pb.Btn_ARCADE.Label.Visible, "PLAY on a phone: the tiles keep just their names")
@@ -26883,7 +27088,7 @@ check(mgui.Grid:FindFirstChild("Thumb", true) ~= nil or mgui.Grid:FindFirstChild
 	MenuC.Picked(6, "trainvs")
 	E.__STEP(1)
 	check(MenuC.Current == "MapSelect" and ms.Entries[1].Id == "PracticeHall" and #ms.Entries == 10, "TRAINING offers the practice hall first")
-	ms:OnKey(E.Enum.KeyCode.Escape)
+	ms:OnKey(E.Enum.KeyCode.Backspace)
 	E.__STEP(1)
 	check(MenuC.Current == "Select" and MenuC.Screens.Select.Intent == "trainvs", "BACK returns to the opponent pick")
 	MenuC.Go("Main")

@@ -8,6 +8,7 @@
 	  "Train" n [opp] [level]   TRAINING: a private instance, practice against the fighter you chose (no rounds)
 	  "VsCpu" n level [opp]     VS CPU: a private instance, full match rules
 	  "Arcade" n, "ArcadeNext"  ARCADE: a ladder of CPU opponents, harder each stage
+	  "TutorialSkip"               SKIP on the first-visit tutorial prompt (saved, never asked again)
 	  "Tutorial" n, "TutorialDone"   the tutorial (its reward needs real time and real hits, checked here)
 	  "Leave"             back to the home menu (the instance closes when its last player leaves)
 	  Combat: "Attack" face low, "Heavy" face, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir
@@ -249,6 +250,11 @@ function Handlers.TutorialDone(player)
 			Progress.Tutorial(player)
 		end
 	end
+end
+
+-- the first-visit prompt on the home page: SKIP (remembered; the tutorial stays on the menu)
+function Handlers.TutorialSkip(player)
+	Profile.SkipTutorial(player)
 end
 
 -- SHOP

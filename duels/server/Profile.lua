@@ -22,6 +22,7 @@
 	PROGRESSION (Duels.Progress changes it, Duels.Progression says what is valid): Prog = levels, mastery,
 	missions and login gifts. SchemaVersion 4 adds it (older records start from Progression.Blank(); nothing
 	they had changes meaning).
+	TutorialSkipped (a new field, false when missing): SKIP on the first-visit tutorial prompt; Profile.SkipTutorial.
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
@@ -64,6 +65,7 @@ function Profile.Clean(t)
 		Owned = {},
 		Equipped = {},
 		TutorialDone = t.TutorialDone == true,
+		TutorialSkipped = t.TutorialSkipped == true, -- said SKIP to the first-visit tutorial prompt (never asked again)
 		Log = {},
 		Passes = {},
 		Receipts = {},
@@ -129,7 +131,7 @@ local function publish(player)
 	d.Vip = d.Passes.Vip == true
 	player:SetAttribute("Vip", d.Vip)
 	player:SetAttribute("DataLoaded", loaded[player] == true)
-	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, Passes = d.Passes, Prog = d.Prog, TutorialDone = d.TutorialDone, DataLoaded = loaded[player] == true })
+	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, Passes = d.Passes, Prog = d.Prog, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, DataLoaded = loaded[player] == true })
 	if Profile.OnChanged then
 		Profile.OnChanged(player)
 	end
@@ -142,7 +144,7 @@ local function write(player, release)
 		return false -- never write a profile that did not load: the real one stays safe
 	end
 	lastWrite[player] = os.clock()
-	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, Log = d.Log, Passes = d.Passes, Receipts = d.Receipts, Prog = d.Prog }
+	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, Log = d.Log, Passes = d.Passes, Receipts = d.Receipts, Prog = d.Prog }
 	if release then
 		-- the last save of this session: nothing after it may write (a queued save would take the lock back)
 		loaded[player] = nil
@@ -343,6 +345,17 @@ function Profile.Reward(player, kind, cpuLevel, opts)
 	end
 	net:FireClient(player, "Coins", coins, kind)
 	return coins, rate
+end
+
+-- the first-visit prompt: SKIP is remembered, so it is never asked again (the tutorial stays on the menu)
+function Profile.SkipTutorial(player)
+	local d = data[player]
+	if not d or d.TutorialDone or d.TutorialSkipped then
+		return false
+	end
+	d.TutorialSkipped = true
+	changed(player)
+	return true
 end
 
 function Profile.Buy(player, id)

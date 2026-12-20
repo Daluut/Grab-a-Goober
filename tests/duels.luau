@@ -460,6 +460,7 @@ check(not okK and clashA == "Heavy" and Input.Key("Light") == "E", "a key in use
 okK = Input.SetKey("Light", "R", true)
 check(okK and Input.Key("Light") == "R" and Input.Key("Heavy") == "E", "SWAP: the two actions trade keys")
 check(not Input.SetKey("Light", "Escape", true), "Roblox's own keys cannot be bound")
+check(not Input.SetKey("Light", "Backspace", true), "Backspace (BACK on every menu) cannot be bound")
 Input.ResetBinds()
 check(Input.Key("Light") == "E" and Input.Key("Heavy") == "R", "reset puts every key back")
 Input.LoadBinds({ KeysVersion = 2, Keys = { Light = "H", Heavy = "H", Jump = "Nope!" } })
@@ -848,7 +849,7 @@ do -- the framed window: BACK is the red X on the top corner, clear of the tabs 
 	for i = 1, 8 do
 		top = math.min(top, shop["Card" .. i].Position.Y.Scale)
 	end
-	check(bb < top and back.Position.X.Scale > 0.95 and back.Label.Text == "X", "the close X sits on the top-right corner, above the cards")
+	check(bb < top and back.Position.X.Scale > 0.95 and back:FindFirstChild("Cross") ~= nil and back.Cross.ZIndex > back.ZIndex and back.Label.ZIndex > back.ZIndex, "the close X sits on the top-right corner, above the cards")
 	check(shop.TitleBanner.Title.Text == "SHOP" and shop.InfoBar and shop.Card1.Btn_ITEM.Label:FindFirstChildOfClass("UIStroke") ~= nil, "SHOP: a title banner, an info strip, white text with a black outline")
 	local low = 0
 	for i = 1, 8 do
@@ -954,8 +955,42 @@ do
 	check(cb:FindFirstChild("EnterScale") ~= nil and math.abs(cb.Position.Y.Scale - 0.5) < 1e-3, "panels rise into place and settle")
 end
 Menu.Screens.Credits:OnKey(E.Enum.KeyCode.Escape)
+check(Menu.Current == "Credits", "Esc is Roblox's own menu: it does not leave a screen (Backspace does)")
+Menu.Screens.Credits:OnKey(E.Enum.KeyCode.Backspace)
 settle()
-check(main.Visible, "Esc returns to the main menu")
+check(main.Visible, "Backspace returns to the main menu")
+do -- FIRST VISIT: on the home page a window offers the tutorial; SKIP is saved and never asked again
+	local TP = env.require(cfolder.TutorialPrompt)
+	local pd = Profile.Get(p1)
+	local savedDone, savedSkip = pd.TutorialDone, pd.TutorialSkipped
+	pd.TutorialDone, pd.TutorialSkipped = false, false
+	TP.Asked = false
+	TP.Apply({ DataLoaded = false, TutorialDone = false })
+	E.__STEP(1.5)
+	check(not TP.Visible, "no tutorial window while the profile did not load")
+	TP.Apply({ DataLoaded = true, TutorialDone = true })
+	E.__STEP(1.5)
+	check(not TP.Visible, "no tutorial window once the tutorial is done")
+	TP.Apply({ DataLoaded = true, TutorialDone = false, TutorialSkipped = false })
+	E.__STEP(0.3)
+	check(not TP.Visible, "the home page shows first: the window waits a moment")
+	E.__STEP(1.2)
+	local veil = gui:FindFirstChild("TutorialPrompt")
+	check(TP.Visible and veil and veil.Visible and veil.Box.Btn_PLAYTUTORIAL and veil.Box.Btn_SKIP, "a new player on the home page: PLAY TUTORIAL or SKIP")
+	check(veil.Box.Btn_SKIP.Label.ZIndex > veil.ZIndex and veil.Box.ZIndex > veil.ZIndex, "the window draws above its dimmed backdrop")
+	local cur = Menu.Current
+	check(TP.OnKey(E.Enum.KeyCode.Down) and Menu.Current == cur, "while it is open the home page gets no keys")
+	TP.OnKey(E.Enum.KeyCode.Backspace)
+	check(not TP.Visible and pd.TutorialSkipped == true, "SKIP (Backspace) closes it and the server saves it")
+	TP.Apply({ DataLoaded = true, TutorialDone = false, TutorialSkipped = true })
+	TP.Asked = false
+	E.__STEP(1.5)
+	check(not TP.Visible, "skipped once: never asked again")
+	Net.OnServerEvent:Fire(p1, "TutorialSkip", { "junk" })
+	check(Profile.SkipTutorial(p1) == false, "a second skip changes nothing")
+	pd.TutorialDone, pd.TutorialSkipped = savedDone, savedSkip
+	TP.Asked = true
+end
 -- character select
 click(ms.Nav.Opt_Select)
 settle()
@@ -1242,7 +1277,7 @@ do
 		check(Menu.PlayModes[ps.Cursor].Row == 3, "down moves to the bottom row")
 		ps:OnKey(E.Enum.KeyCode.Right)
 		ps:SetCursor(3)
-		check(box:FindFirstChild("Hint") and box.Hint.Cap1.K.Text == "ARROWS" and box.Btn_BACK.KeyCap.K.Text == "ESC", "PLAY: keycap hints and a BACK button")
+		check(box:FindFirstChild("Hint") and box.Hint.Cap1.K.Text == "ARROWS" and box.Btn_BACK.KeyCap.K.Text == "BKSP", "PLAY: keycap hints and a BACK button")
 		E.__VIEWPORT(844, 390)
 		E.__STEP(0.1)
 		check(not pb.Btn_ARCADE.Desc.Visible and pb.Btn_ARCADE.Label.Visible, "PLAY on a phone: the tiles keep just their names")
@@ -2584,7 +2619,7 @@ check(mgui.Grid:FindFirstChild("Thumb", true) ~= nil or mgui.Grid:FindFirstChild
 	MenuC.Picked(6, "trainvs")
 	E.__STEP(1)
 	check(MenuC.Current == "MapSelect" and ms.Entries[1].Id == "PracticeHall" and #ms.Entries == 10, "TRAINING offers the practice hall first")
-	ms:OnKey(E.Enum.KeyCode.Escape)
+	ms:OnKey(E.Enum.KeyCode.Backspace)
 	E.__STEP(1)
 	check(MenuC.Current == "Select" and MenuC.Screens.Select.Intent == "trainvs", "BACK returns to the opponent pick")
 	MenuC.Go("Main")
