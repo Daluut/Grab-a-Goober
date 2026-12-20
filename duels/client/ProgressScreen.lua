@@ -155,6 +155,12 @@ function ProgressScreen.Event(t)
 		msg = "ACHIEVEMENT: " .. tostring(t.Name)
 	elseif t.Kind == "Ending" and t.First then
 		msg = "NEW ENDING IN YOUR PROFILE: " .. tostring(t.Fighter)
+	elseif t.Kind == "Season" then
+		msg = "SEASON LEVEL " .. tostring(t.Level) .. "!  A REWARD IS WAITING"
+	elseif t.Kind == "SeasonMission" then
+		msg = "SEASON MISSION DONE: " .. tostring(t.Text) .. "  +" .. tostring(t.Xp) .. " SEASON XP"
+	elseif t.Kind == "SeasonPaid" then
+		msg = "LAST SEASON'S UNCLAIMED REWARDS ARE YOURS (" .. tostring(t.Count) .. ")"
 	elseif t.Kind == "Mastery" then
 		msg = tostring(t.Fighter) .. " MASTERY " .. tostring(t.Level) .. (t.Coins and ("  +" .. t.Coins .. " COINS") or "")
 	end
@@ -222,9 +228,17 @@ function ProgressScreen.Build(r, stage, remote)
 		UISound.Play("Back")
 		router.Go("Main")
 	end)
+	-- THE SEASON: its button only while a season runs (no half-made pass on screen)
+	ui.Season = button(box, "Btn_SEASON", "SEASON", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.96, 0.03), Size = UDim2.fromScale(0.18, 0.06), Visible = false }, C.Gold)
+	ui.Season.Label.TextColor3 = C.Ink
+	ui.Season.Activated:Connect(function()
+		UISound.Play("Select")
+		router.Go("Season")
+	end)
 	refresh()
 	local self = {}
 	function self:OnShow()
+		ui.Season.Visible = DuelConfig.Cosmetics.SeasonActive(os.time())
 		refresh()
 	end
 	function self:OnKey(k)

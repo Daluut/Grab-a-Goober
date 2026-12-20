@@ -3814,6 +3814,54 @@ do
 	skin.Sheets = { 0 }
 	Players.PlayerRemoving:Fire(u)
 	E.__STEP(0.5)
+	-- THE SEASON SCREEN (client): no button while no season runs; then the track, CLAIM, the missions
+	local MenuC = env.require(cfolder.Menu)
+	MenuC.Go("Progress")
+	E.__STEP(1.2)
+	local pbox = p1.PlayerGui.DuelMenu.Progress.Stage.Box
+	check(not pbox.Btn_SEASON.Visible, "no season dated: no SEASON button (no half-made pass on screen)")
+	local t0 = E.os.time()
+	S.StartsAt, S.EndsAt = t0 - 100, t0 + 3 * 86400 + 3600
+	SeasonM.Now = E.os.time
+	SeasonM.Ensure(p1)
+	ProfileM.Get(p1).Season.Xp = 2 * S.XpPerLevel + 10
+	ProfileM.Send(p1)
+	E.__STEP(0.2)
+	MenuC.Go("Main")
+	E.__STEP(1.2)
+	MenuC.Go("Progress")
+	E.__STEP(1.2)
+	check(pbox.Btn_SEASON.Visible, "a season running: the SEASON button shows")
+	click(pbox.Btn_SEASON)
+	E.__STEP(1.2)
+	local sbox = p1.PlayerGui.DuelMenu.Season.Stage.Box
+	check(MenuC.Current == "Season" and sbox.Title.Text == S.Name and sbox.Left.Text:find("ENDS IN 3D", 1, true) and sbox.Level.Text == "SEASON LEVEL 2 / " .. S.Levels, "SEASON: name, time left, level")
+	check(sbox.Free1.Btn_CLAIM.Visible and not sbox.Free2.Btn_CLAIM.Visible and sbox.Free3.Lock.Visible and sbox.Premium1.Lock.Visible, "reached rewards can be claimed; premium locked without the track; later levels locked")
+	check(sbox.PremiumNote.Text == "PREMIUM TRACK: NOT ON SALE" and not sbox.Btn_PREMIUM.Visible, "premium product id 0: said so, no button")
+	if not ProfileM.Loaded(p1) then
+		local c0 = ProfileM.Get(p1).Coins
+		click(sbox.Free1.Btn_CLAIM)
+		E.__STEP(0.3)
+		check(ProfileM.Get(p1).Coins == c0 and not sbox.Free1.Done.Visible, "CLAIM on a profile that did not load: refused (nothing paid that cannot be saved)")
+		ProfileM.Load(p1)
+		SeasonM.Ensure(p1)
+		ProfileM.Get(p1).Season.Xp = 2 * S.XpPerLevel + 10
+		ProfileM.Send(p1)
+		E.__STEP(0.3)
+	end
+	local c1 = ProfileM.Get(p1).Coins
+	click(sbox.Free1.Btn_CLAIM)
+	E.__STEP(0.3)
+	check(ProfileM.Get(p1).Coins == c1 + S.Free[1].Coins and sbox.Free1.Done.Visible and not sbox.Free1.Btn_CLAIM.Visible, "CLAIM: paid by the server, shown CLAIMED")
+	check(sbox.Mission1.Desc.Text == S.Missions[1].Text and sbox.Mission1.Count.Text:find("/ " .. S.Missions[1].Goal, 1, true), "the season missions with their progress")
+	click(sbox.Btn_NEXT)
+	check(sbox.Lv1.Text == "11", "the next ten levels")
+	click(sbox.Btn_BACK)
+	E.__STEP(1.2)
+	check(MenuC.Current == "Progress", "BACK returns to PROGRESS")
+	S.StartsAt, S.EndsAt = 0, 0
+	MenuC.Go("Main")
+	E.__STEP(1.2)
 	errors("cosmetics")
 end
 
