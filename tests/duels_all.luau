@@ -2552,24 +2552,24 @@ DuelConfig.Ai = {
 -- Controls: default bindings for every action (players rebind them in SETTINGS > CONTROLS; saved per player).
 -- Each action has a keyboard key and a gamepad button. Order = the list shown in the controls screen.
 DuelConfig.Controls = {
-	Order = { "Left", "Right", "Jump", "Down", "Light", "Heavy", "Block", "Dodge", "Ability1", "Ability2", "Ultimate", "Stance", "Burst", "Interact", "Pause" },
+	Order = { "Left", "Right", "Jump", "Down", "Light", "Heavy", "Block", "Dodge", "Ability1", "Ability2", "Ultimate", "Stance", "Burst", "Emote", "Interact", "Pause" },
 	Names = { Left = "MOVE LEFT", Right = "MOVE RIGHT", Jump = "JUMP", Down = "CROUCH", Light = "LIGHT ATTACK", Heavy = "HEAVY ATTACK",
-		Block = "BLOCK", Dodge = "DASH / DODGE", Ability1 = "ABILITY 1", Ability2 = "ABILITY 2", Ultimate = "ULTIMATE", Stance = "SWITCH STANCE", Burst = "BURST (ESCAPE A COMBO)", Interact = "INTERACT", Pause = "PAUSE" },
+		Block = "BLOCK", Dodge = "DASH / DODGE", Ability1 = "ABILITY 1", Ability2 = "ABILITY 2", Ultimate = "ULTIMATE", Stance = "SWITCH STANCE", Burst = "BURST (ESCAPE A COMBO)", Emote = "EMOTE", Interact = "INTERACT", Pause = "PAUSE" },
 	-- the layout Roblox battlegrounds players already know: CLICK to attack (left click = light, right click =
 	-- heavy, always on top of the keys below), F block, Q dash, 1 / 2 skills, G ultimate. W also jumps while
 	-- nothing else is bound to it.
 	Keys = { Left = "A", Right = "D", Jump = "Space", Down = "S", Light = "E", Heavy = "R", Block = "F", Dodge = "Q",
-		Ability1 = "One", Ability2 = "Two", Ultimate = "G", Stance = "Z", Burst = "X", Interact = "V", Pause = "P" },
+		Ability1 = "One", Ability2 = "Two", Ultimate = "G", Stance = "Z", Burst = "X", Emote = "T", Interact = "V", Pause = "P" },
 	KeysVersion = 2,
 	-- the first defaults (KeysVersion 1): a saved layout still exactly on these moves to the new defaults once;
 	-- a layout the player changed is kept as it is
 	OldKeys = { Left = "A", Right = "D", Jump = "Space", Down = "S", Light = "J", Heavy = "K", Block = "L", Dodge = "LeftShift",
 		Ability1 = "U", Ability2 = "I", Ultimate = "O", Stance = "Q", Burst = "G", Interact = "E", Pause = "P" },
 	Pad = { Left = "DPadLeft", Right = "DPadRight", Jump = "ButtonA", Down = "DPadDown", Light = "ButtonX", Heavy = "ButtonY",
-		Block = "ButtonL2", Dodge = "ButtonB", Ability1 = "ButtonR1", Ability2 = "ButtonL1", Ultimate = "ButtonR2", Stance = "ButtonL3", Burst = "ButtonR3", Interact = "ButtonSelect", Pause = "ButtonStart" },
+		Block = "ButtonL2", Dodge = "ButtonB", Ability1 = "ButtonR1", Ability2 = "ButtonL1", Ultimate = "ButtonR2", Stance = "ButtonL3", Burst = "ButtonR3", Emote = "DPadUp", Interact = "ButtonSelect", Pause = "ButtonStart" },
 	-- SETTINGS > ACCESS > ONE-HANDED KEYS: everything under the left hand (the gamepad is unchanged)
 	OneHanded = { Left = "A", Right = "D", Jump = "W", Down = "S", Light = "F", Heavy = "R", Block = "LeftShift", Dodge = "Space",
-		Ability1 = "One", Ability2 = "Two", Ultimate = "Three", Stance = "Q", Burst = "G", Interact = "E", Pause = "T" },
+		Ability1 = "One", Ability2 = "Two", Ultimate = "Three", Stance = "Q", Burst = "G", Emote = "C", Interact = "E", Pause = "T" },
 	-- keys nobody may bind (Roblox uses them; Backspace is BACK on every menu)
 	Reserved = { Escape = true, Backspace = true, F9 = true, F10 = true, F11 = true, F12 = true, Slash = true, Backquote = true, Tab = true },
 }
@@ -5312,7 +5312,7 @@ return Scenery
 	A fighter uses v2 once DuelSheet2 has them AND every one of their sheet ids in DuelConfig.Art.V2[n] is
 	uploaded (not 0) AND DuelConfig.Art.UseV2 is not false. Otherwise v1, exactly as before.
 
-	SpriteSet.For(fighterId) -> set   { V = 1 | 2, Id, FrameW, FrameH, FootY, CenterX, Pixel (studs per art
+	SpriteSet.For(fighterId, skinId?) -> set (skinId: that skin's sheets once all are uploaded)   { V = 1 | 2, Id, FrameW, FrameH, FootY, CenterX, Pixel (studs per art
 	  pixel), Ratio (arena pixels per art pixel... 1 for v1), Anims, Sheets (image ids) }
 	SpriteSet.Def(set, name) -> def, resolvedName   the animation, or the closest one it has (FALLBACK chain)
 	SpriteSet.Index(def, t) -> i   frame i (1-based) t seconds in: loops wrap, one-shots hold their last frame
@@ -5392,19 +5392,34 @@ local function v2Ready(n)
 	return entry, ids
 end
 
-function SpriteSet.For(n)
+-- a skin's own sheets (the same layout, recoloured by tools/skin_sheets.py) when every one is uploaded
+local function skinSheets(n, skinId, count)
+	local it = type(skinId) == "string" and skinId ~= "" and DuelConfig.ShopById and DuelConfig.ShopById[skinId]
+	if not (it and it.Kind == "Skin" and it.Fighter == n and type(it.Sheets) == "table" and #it.Sheets >= count) then
+		return nil
+	end
+	for i = 1, count do
+		if (tonumber(it.Sheets[i]) or 0) <= 0 then
+			return nil
+		end
+	end
+	return it.Sheets
+end
+
+function SpriteSet.For(n, skinId)
 	n = (type(n) == "number" and Sheet.Fighters[n]) and n or 1
-	local key = n .. ":" .. tostring(DuelConfig.Art.UseV2)
+	local entry, ids = v2Ready(n)
+	local skin = entry and skinSheets(n, skinId, entry.Sheets)
+	local key = n .. ":" .. tostring(DuelConfig.Art.UseV2) .. (skin and (":" .. skinId) or "")
 	local set = cache[key]
 	if set then
 		return set
 	end
-	local entry, ids = v2Ready(n)
 	if entry then
 		local P = DuelConfig.Pixel / (Sheet2.Ratio or 2) * (entry.Scale or 1) -- (Scale: as tall as everyone)
 		local sheets = {}
 		for i = 1, entry.Sheets do
-			sheets[i] = "rbxassetid://" .. tostring(ids.Sheets[i])
+			sheets[i] = "rbxassetid://" .. tostring((skin or ids.Sheets)[i])
 		end
 		set = {
 			V = 2, Id = n, FrameW = Sheet2.FrameW, FrameH = Sheet2.FrameH, FootY = Sheet2.FootY, CenterX = Sheet2.CenterX,
@@ -14631,6 +14646,479 @@ end
 
 return CombatHud
 ]==],
+["CosmeticFx"] = [==[--[[
+	COSMETIC FX  (StarterPlayerScripts.Duels.CosmeticFx)   how every cosmetic LOOKS, drawn in pixels (no uploads)
+	One place for all of them, so the shop preview is exactly what the fight shows:
+	  Effects   Trail / Spark / UltFx previews and every Victory / Intro style: a pool of square pixels whose
+	            places are worked out from the time each frame (no physics, cheap on phones)
+	  Emotes    a pixel sticker in a speech bubble (CosmeticFx.Sticker); over a fighter: CosmeticFx.Emote
+	  Borders   the frame round a portrait (CosmeticFx.Border): Solid, Double, Studs, Rainbow
+
+	CosmeticFx.Play(host, item, opts) -> fx    host = a GuiObject the effect fills; item = a cosmetic (or any table
+	    with Style / Kind, Color, Color2). opts: Loop (default true), Duration (seconds when not looping),
+	    DestroyHost (remove the host when it ends), ZIndex
+	CosmeticFx.Stop(fx)    CosmeticFx.Step(now, views?)   (views: the fighters, for emotes over their heads)
+	CosmeticFx.Sticker(parent, sticker, props) -> frame     CosmeticFx.Border(frame, item | nil)
+	CosmeticFx.Intro(model)     the body's equipped INTRO on it (round 1)
+	CosmeticFx.Emote(model, id) the emote bubble over a body (the server sets EmoteId / EmoteN on it)
+	CosmeticFx.Styles     the style names every Victory / Intro item may use
+	CosmeticFx.HideEmotes = true hides other players' emotes (SETTINGS)
+]]
+local RS = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+
+local CosmeticFx = { HideEmotes = false }
+local C = Kit.C
+local live = {}
+local borders = {}
+local TAU = math.pi * 2
+
+-- a steady pseudo-random number in 0..1 for particle i (so every frame agrees where it is)
+local function h(i, salt)
+	local x = math.sin(i * 12.9898 + (salt or 0) * 78.233) * 43758.5453
+	return x - math.floor(x)
+end
+
+local function mix(a, b, t)
+	return a:Lerp(b, math.clamp(t, 0, 1))
+end
+
+-- STYLES: N pixels; Fn(i, t, c1, c2) -> x, y (0..1 in the host), size (share of the host's height), colour,
+-- transparency (nil = hidden this frame). Period: one loop, in seconds.
+local STYLES = {}
+CosmeticFx.Styles = STYLES
+
+STYLES.Confetti = { N = 28, Period = 3, Fn = function(i, t, c1, c2)
+	local y = (t * 0.38 + h(i)) % 1.15 - 0.08
+	local x = h(i, 1) + math.sin(t * 4 + i) * 0.03
+	local colors = { c1, c2, C.Paper, mix(c1, c2, 0.5) }
+	return x, y, 0.035 + 0.015 * h(i, 2), colors[i % 4 + 1], 0
+end }
+
+STYLES.Petals = { N = 22, Period = 4, Fn = function(i, t, c1, c2)
+	local p = (t * 0.22 + h(i)) % 1
+	local x = (h(i, 1) - 0.2 + p * 0.4 + math.sin(t * 2 + i) * 0.04) % 1
+	return x, p * 1.15 - 0.08, 0.03, i % 3 == 0 and c2 or c1, 0
+end }
+
+STYLES.Lanterns = { N = 9, Period = 6, Fn = function(i, t, c1, c2)
+	local p = (t * 0.14 + h(i)) % 1
+	local x = 0.08 + 0.84 * h(i, 1) + math.sin(t * 1.3 + i) * 0.02
+	local flick = 0.1 * math.sin(t * 9 + i * 3)
+	return x, 1.08 - p * 1.25, 0.07, mix(c1, c2, 0.3 + flick), p > 0.85 and (p - 0.85) / 0.15 or 0
+end }
+
+STYLES.Fireworks = { N = 36, Period = 1.7, Fn = function(i, t, c1, c2)
+	local k, j = math.floor(i / 12), i % 12
+	local p = (t * 0.6 + k / 3) % 1
+	local cx, cy = 0.2 + 0.6 * h(k + math.floor(t * 0.6 + k / 3) * 3, 3), 0.22 + 0.3 * h(k, 4)
+	local a = TAU * j / 12
+	local r = 0.28 * math.sqrt(p)
+	return cx + math.cos(a) * r * 0.6, cy + math.sin(a) * r + p * p * 0.1, 0.03, j % 2 == 0 and c1 or c2, p
+end }
+
+-- a zigzag bolt down the middle that flashes on and off
+local function bolt(i, n, seed)
+	local y = i / (n - 1)
+	local x = 0.5 + (h(i, seed) - 0.5) * 0.22 * (i % 2 == 0 and 1 or -1)
+	return x, y
+end
+
+STYLES.Thunder = { N = 18, Period = 1.4, Fn = function(i, t, c1, c2)
+	local cycle = t % 1.4
+	if i < 14 then
+		if cycle > 0.32 or (cycle > 0.12 and cycle < 0.18) then
+			return nil
+		end
+		local x, y = bolt(i, 14, math.floor(t / 1.4))
+		return x, y * 0.85, 0.05, i % 3 == 0 and c2 or c1, 0
+	end
+	-- the crown: four sparks circling the top
+	local a = TAU * (i - 14) / 4 + t * 3
+	return 0.5 + math.cos(a) * 0.2, 0.12 + math.sin(a) * 0.05, 0.04, c2, 0.2
+end }
+
+STYLES.Lightning = { N = 26, Period = 1.6, Fn = function(i, t, c1, c2)
+	if i < 14 then -- the bolt falls in the first 0.25 s and flickers out
+		local x, y = bolt(i, 14, 7)
+		if y > t / 0.25 or t > 0.7 or (t > 0.35 and t < 0.42) then
+			return nil
+		end
+		return x, y * 0.95, 0.055, i % 3 == 0 and c2 or c1, 0
+	end
+	local p = math.clamp((t - 0.2) / 0.8, 0, 1) -- sparks thrown from the feet
+	if p <= 0 or p >= 1 then
+		return nil
+	end
+	local a = math.pi + math.pi * (i - 14) / 11
+	return 0.5 + math.cos(a) * 0.35 * p, 0.95 + math.sin(a) * 0.4 * p + p * p * 0.3, 0.035, c2, p
+end }
+
+STYLES.Smoke = { N = 18, Period = 1.8, Fn = function(i, t, c1, c2)
+	local p = math.clamp(t / 1.2 - h(i) * 0.25, 0, 1)
+	if p <= 0 or p >= 1 then
+		return nil
+	end
+	local a = TAU * h(i, 1)
+	local r = 0.36 * math.sqrt(p)
+	return 0.5 + math.cos(a) * r, 0.72 + math.sin(a) * r * 0.6 - p * 0.2, 0.08 + 0.1 * p, i % 2 == 0 and c1 or c2, p * 0.9
+end }
+
+STYLES.Flame = { N = 22, Period = 1, Fn = function(i, t, c1, c2)
+	local p = (t * 1.1 + h(i)) % 1
+	local spread = 0.22 * (1 - p)
+	local x = 0.5 + (h(i, 1) - 0.5) * 2 * spread + math.sin(t * 12 + i) * 0.015
+	return x, 1 - p * 0.95, 0.07 * (1 - p * 0.6), mix(c1, c2, p), p > 0.7 and (p - 0.7) / 0.3 or 0
+end }
+
+STYLES.Comet = { N = 24, Period = 1.6, Fn = function(i, t, c1, c2)
+	local head = math.clamp(t / 0.5, 0, 1)
+	if i < 12 then -- the streak from the top corner to the feet, its tail behind it
+		local p = head - i * 0.04
+		if p <= 0 or t > 0.65 then
+			return nil
+		end
+		return 0.9 - 0.4 * p, -0.05 + 1.0 * p, 0.06 - i * 0.003, i < 3 and c1 or c2, i / 14
+	end
+	local q = math.clamp((t - 0.5) / 0.7, 0, 1)
+	if q <= 0 or q >= 1 then
+		return nil
+	end
+	local a = TAU * (i - 12) / 12
+	return 0.5 + math.cos(a) * 0.4 * q, 0.92 + math.sin(a) * 0.15 * q, 0.04, c2, q
+end }
+
+STYLES.Shadow = { N = 18, Period = 1.6, Fn = function(i, t, c1, c2)
+	local a = TAU * i / 18 + h(i)
+	local p = t < 0.6 and (1 - t / 0.6) or math.clamp((t - 0.6) / 0.6, 0, 1) -- in, then out again
+	local r = 0.45 * p
+	if t > 1.2 then
+		return nil
+	end
+	return 0.5 + math.cos(a) * r * 0.7, 0.55 + math.sin(a) * r, 0.06, i % 3 == 0 and c2 or c1, t > 0.6 and p or 0
+end }
+
+STYLES.Bell = { N = 36, Period = 1.5, Fn = function(i, t, c1, c2)
+	local k, j = math.floor(i / 12), i % 12
+	local p = (t / 1.5 + k / 3) % 1
+	local a = TAU * j / 12
+	return 0.5 + math.cos(a) * 0.42 * p, 0.5 + math.sin(a) * 0.42 * p, 0.03, k % 2 == 0 and c1 or c2, p
+end }
+
+-- the shop previews of the effect kinds that live in the fight
+STYLES.Trail = { N = 14, Period = 0.9, Fn = function(i, t, c1, c2)
+	local head = (t / 0.6) * 1.4
+	local p = head - i * 0.06
+	if p < 0 or p > 1 then
+		return nil
+	end
+	local a = math.rad(-150 + 120 * p)
+	return 0.5 + math.cos(a) * 0.34, 0.68 + math.sin(a) * 0.4, 0.07 - i * 0.003, i < 2 and C.Paper or c1, i / 16
+end }
+
+STYLES.Spark = { N = 16, Period = 0.8, Fn = function(i, t, c1, c2)
+	local p = math.clamp(t / 0.45, 0, 1)
+	if p >= 1 then
+		return nil
+	end
+	local a = TAU * i / 16 + h(i) * 0.4
+	local r = 0.36 * p * (0.6 + 0.4 * h(i, 2))
+	return 0.5 + math.cos(a) * r, 0.5 + math.sin(a) * r, 0.045 * (1 - p * 0.5), i % 4 == 0 and C.Paper or c1, p * 0.8
+end }
+
+STYLES.UltFx = { N = 24, Period = 2, Fn = function(i, t, c1, c2)
+	local ring = i < 12 and 0.36 or 0.2
+	local a = TAU * (i % 12) / 12 + (i < 12 and t or -t * 1.6)
+	local pulse = 1 + 0.08 * math.sin(t * 6)
+	return 0.5 + math.cos(a) * ring * pulse, 0.5 + math.sin(a) * ring * pulse, i < 12 and 0.05 or 0.04, i < 12 and c1 or c2, 0
+end }
+
+STYLES.Victory, STYLES.Intro = STYLES.Confetti, STYLES.Lightning
+
+local function styleOf(item)
+	return STYLES[item.Style or ""] or STYLES[item.Kind or ""] or STYLES.Spark
+end
+
+function CosmeticFx.Play(host, item, opts)
+	opts = opts or {}
+	local st = styleOf(item)
+	local box = Instance.new("Frame")
+	box.Name = "CosFx"
+	box.BackgroundTransparency = 1
+	box.Size = UDim2.fromScale(1, 1)
+	box.ClipsDescendants = opts.Clip == true
+	box.ZIndex = opts.ZIndex or 1
+	box.Parent = host
+	local px = {}
+	for i = 1, st.N do
+		local f = Instance.new("Frame")
+		f.Name = "Px"
+		f.BorderSizePixel = 0
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.ZIndex = box.ZIndex
+		f.Visible = false
+		f.Parent = box
+		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, f)
+		px[i] = f
+	end
+	local fx = { Host = host, Box = box, Px = px, Style = st, Item = item, T0 = os.clock(), Loop = opts.Loop ~= false, Duration = opts.Duration or st.Period, DestroyHost = opts.DestroyHost }
+	table.insert(live, fx)
+	CosmeticFx.Draw(fx, 0)
+	return fx
+end
+
+function CosmeticFx.Draw(fx, t)
+	local st, it = fx.Style, fx.Item
+	local c1 = it.Color or C.Gold
+	local c2 = it.Color2 or c1:Lerp(C.Paper, 0.5)
+	local lt = fx.Loop and (t % st.Period) or t
+	if Kit.StillMenus and Kit.InMenu then
+		lt = st.Period * 0.3 -- MENU MOTION STILL: a frozen frame
+	end
+	for i, f in ipairs(fx.Px) do
+		local x, y, size, color, tr = st.Fn(i - 1, lt, c1, c2)
+		if x then
+			f.Visible = true
+			f.Position = UDim2.fromScale(x, y)
+			f.Size = UDim2.fromScale(size, size)
+			f.BackgroundColor3 = color
+			f.BackgroundTransparency = math.clamp(tr or 0, 0, 1)
+		else
+			f.Visible = false
+		end
+	end
+end
+
+function CosmeticFx.Stop(fx)
+	if not fx or fx.Dead then
+		return
+	end
+	fx.Dead = true
+	if fx.DestroyHost and fx.Host then
+		fx.Host:Destroy()
+	elseif fx.Box then
+		fx.Box:Destroy()
+	end
+end
+
+-- STICKERS: 9 x 9 pixel art ("#" ink, "o" the colour, "w" white, "y" gold, "r" red, "b" blue); or a word
+local STICKERS = {
+	Heart = { C = Color3.fromRGB(240, 70, 110), Px = { ".##...##.", "#oo#.#oo#", "#owoooo o#", "#ooooooo#", ".#ooooo#.", "..#ooo#..", "...#o#...", "....#....", "........." } },
+	Bang = { C = Color3.fromRGB(255, 214, 80), Px = { "...###...", "...#o#...", "...#o#...", "...#o#...", "...#o#...", "...###...", ".........", "...#o#...", "...###..." } },
+	Ask = { C = Color3.fromRGB(110, 190, 255), Px = { "..#####..", ".#ooooo#.", ".#o###o#.", ".....#o#.", "....#o#..", "...#o#...", "...###...", "...#o#...", "...###..." } },
+	Sweat = { C = Color3.fromRGB(110, 190, 255), Px = { "....#....", "...#o#...", "...#o#...", "..#ooo#..", ".#oowoo#.", ".#owooo#.", ".#ooooo#.", "..#ooo#..", "...###..." } },
+	Skull = { C = Color3.fromRGB(235, 230, 220), Px = { "..#####..", ".#ooooo#.", "#ooooooo#", "#o##o##o#", "#o##o##o#", "#ooo#ooo#", ".#ooooo#.", "..#o#o#..", "..#####.." } },
+	Fire = { C = Color3.fromRGB(255, 120, 40), Px = { "....#....", "...#o#...", "..#oo#...", "..#ooo#..", ".#ooyoo#.", ".#oyyyo#.", "#ooywyoo#", ".#oyyyo#.", "..#####.." } },
+	Star = { C = Color3.fromRGB(255, 214, 80), Px = { "....#....", "...#o#...", "####o####", "#ooowooo#", ".#ooooo#.", "..#ooo#..", ".#oo#oo#.", ".#o#.#o#.", ".##...##." } },
+	Rage = { C = Color3.fromRGB(230, 50, 60), Px = { ".##...##.", "#oo#.#oo#", "#o#...#o#", ".#.....#.", ".........", ".#.....#.", "#o#...#o#", "#oo#.#oo#", ".##...##." } },
+	Crown = { C = Color3.fromRGB(255, 214, 80), Px = { ".........", "#...#...#", "#o.#o#.o#", "#oo#o#oo#", "#ooooooo#", "#ororoor#", "#ooooooo#", "#########", "........." } },
+	Sun = { C = Color3.fromRGB(255, 170, 90), Px = { "#...#...#", ".#..o..#.", "...###...", "..#ooo#..", "#o#oyo#o#", "..#ooo#..", "...###...", ".#..o..#.", "#...#...#" } },
+	Wave = { C = Color3.fromRGB(255, 200, 150), Px = { ".#.#.#...", "#o#o#o#..", "#o#o#o#.#", "#o#o#o##o", "#oooooo#.", "#oooooo#.", ".#ooooo#.", "..#ooo#..", "...###..." } },
+	GG = { Word = "GG", C = Color3.fromRGB(255, 214, 80) },
+	Haha = { Word = "HAHA", C = Color3.fromRGB(255, 214, 80) },
+	Thanks = { Word = "THX!", C = Color3.fromRGB(90, 220, 120) },
+	Zzz = { Word = "ZZZ", C = Color3.fromRGB(150, 170, 255) },
+	Bow = { Word = "BOW", C = Color3.fromRGB(246, 196, 72) },
+}
+CosmeticFx.Stickers = STICKERS
+
+local TONES = { w = Color3.new(1, 1, 1), y = Color3.fromRGB(255, 214, 80), r = Color3.fromRGB(214, 52, 64), b = Color3.fromRGB(80, 170, 255) }
+
+-- the sticker on its own (no bubble), filling a square
+function CosmeticFx.Sticker(parent, sticker, props)
+	local def = STICKERS[sticker] or STICKERS.Bang
+	local box = Kit.make("Frame", { Name = "Sticker", BackgroundTransparency = 1 }, parent)
+	for k, v in pairs(props or {}) do
+		box[k] = v
+	end
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, box)
+	local z = box.ZIndex
+	if def.Word then
+		local t = Kit.text(box, { Name = "Word", Text = def.Word, TextColor3 = def.C, ZIndex = z, Position = UDim2.fromScale(0, 0.18), Size = UDim2.fromScale(1, 0.64) })
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, t)
+		return box
+	end
+	local rows = def.Px
+	local n = #rows
+	for y, row in ipairs(rows) do
+		row = row:gsub(" ", "")
+		for x = 1, math.min(#row, n) do
+			local ch = row:sub(x, x)
+			if ch ~= "." then
+				Kit.make("Frame", { Name = "Px", BorderSizePixel = 0, ZIndex = z, BackgroundColor3 = ch == "#" and C.Ink or ch == "o" and def.C or TONES[ch] or def.C, Position = UDim2.fromScale((x - 1) / n, (y - 1) / n), Size = UDim2.fromScale(1 / n + 0.004, 1 / n + 0.004) }, box)
+			end
+		end
+	end
+	return box
+end
+
+-- a speech bubble with the sticker inside (white, ink edge, a little tail at the bottom)
+function CosmeticFx.Bubble(parent, sticker, props)
+	local b = Kit.make("Frame", { Name = "Bubble", BackgroundColor3 = C.Paper }, parent)
+	for k, v in pairs(props or {}) do
+		b[k] = v
+	end
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
+	local tail = Kit.make("Frame", { Name = "Tail", BackgroundColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.94), Size = UDim2.fromScale(0.16, 0.16), Rotation = 45, ZIndex = b.ZIndex }, b)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, tail)
+	CosmeticFx.Sticker(b, sticker, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.78), ZIndex = b.ZIndex + 1 })
+	return b
+end
+
+-- BORDERS round a portrait frame (nil item: take it off)
+local RAINBOW = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 70, 90)), ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 200, 60)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(90, 230, 120)), ColorSequenceKeypoint.new(0.75, Color3.fromRGB(80, 170, 255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(200, 90, 255)),
+})
+function CosmeticFx.Border(frame, item)
+	local old = frame:FindFirstChild("CosBorder")
+	if old then
+		old:Destroy()
+	end
+	if not (item and item.Kind == "Border") then
+		return nil
+	end
+	local z = frame.ZIndex + 2
+	local b = Kit.make("Frame", { Name = "CosBorder", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = z }, frame)
+	local s = Kit.make("UIStroke", { Name = "Edge", Color = item.Color or C.Gold, Thickness = 5 }, b)
+	local style = item.Style or "Solid"
+	if style == "Double" or style == "Studs" then
+		local inner = Kit.make("Frame", { Name = "Inner", BackgroundTransparency = 1, Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -8), ZIndex = z }, b)
+		Kit.make("UIStroke", { Color = item.Color2 or C.Ink, Thickness = 2 }, inner)
+	end
+	if style == "Studs" then
+		for _, a in ipairs({ { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }) do
+			local st = Kit.make("Frame", { Name = "Stud", BackgroundColor3 = item.Color2 or C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(a[1], a[2]), Size = UDim2.fromOffset(10, 10), ZIndex = z + 1 }, b)
+			Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, st)
+		end
+	end
+	if style == "Rainbow" then
+		s.Color = Color3.new(1, 1, 1)
+		local g = Kit.make("UIGradient", { Name = "Rainbow", Color = RAINBOW }, s)
+		borders[g] = true
+	end
+	return b
+end
+
+-- IN THE FIGHT -------------------------------------------------------------------------------------------
+local function root(model)
+	return model and (model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart)
+end
+
+local function billboard(model, name, size, offset)
+	local r = root(model)
+	if not r then
+		return nil
+	end
+	local old = model:FindFirstChild(name)
+	if old then
+		old:Destroy()
+	end
+	local bb = Instance.new("BillboardGui")
+	bb.Name = name
+	bb.Adornee = r
+	bb.Size = size
+	bb.StudsOffset = offset
+	bb.LightInfluence = 0
+	bb.AlwaysOnTop = true
+	bb.ResetOnSpawn = false
+	bb.Parent = model
+	return bb
+end
+
+local function worn(model, kind)
+	local it = DuelConfig.ShopById[model:GetAttribute(kind) or ""]
+	return it and it.Kind == kind and it or nil
+end
+
+-- the INTRO cosmetic, played once on the fighter as round 1 opens
+function CosmeticFx.Intro(model)
+	local it = model and worn(model, "Intro")
+	if not it then
+		return nil
+	end
+	local bb = billboard(model, "CosIntro", UDim2.new(7, 0, 9, 0), Vector3.new(0, 2.4, 0))
+	if not bb then
+		return nil
+	end
+	bb.AlwaysOnTop = false
+	return CosmeticFx.Play(bb, it, { Loop = false, Duration = 1.6, DestroyHost = true })
+end
+
+local emoteGui = {} -- [model] = { Gui, Until }
+function CosmeticFx.Emote(model, id)
+	local it = DuelConfig.ShopById[id or ""]
+	if not (it and it.Kind == "Emote") then
+		return nil
+	end
+	local bb = billboard(model, "CosEmote", UDim2.new(2.6, 0, 2.6, 0), Vector3.new(0, 6.2, 0))
+	if not bb then
+		return nil
+	end
+	local b = CosmeticFx.Bubble(bb, it.Sticker, { Size = UDim2.fromScale(0.9, 0.82), Position = UDim2.fromScale(0.05, 0) })
+	emoteGui[model] = { Gui = bb, Bubble = b, T0 = os.clock(), Until = os.clock() + (DuelConfig.Cosmetics.EmoteTime or 1.8) }
+	return bb
+end
+
+local seenEmote = {}
+function CosmeticFx.Step(now, views)
+	for i = #live, 1, -1 do
+		local fx = live[i]
+		local t = now - fx.T0
+		if fx.Dead or not fx.Box.Parent then
+			table.remove(live, i)
+		elseif not fx.Loop and t >= fx.Duration then
+			CosmeticFx.Stop(fx)
+			table.remove(live, i)
+		else
+			CosmeticFx.Draw(fx, t)
+		end
+	end
+	for g in pairs(borders) do
+		if g.Parent then
+			g.Rotation = (now * 90) % 360
+		else
+			borders[g] = nil
+		end
+	end
+	-- emotes: a new EmoteN on a body shows its bubble (a pop in, a bob, then gone)
+	local me = Players.LocalPlayer
+	for model in pairs(views or {}) do
+		local n = model:GetAttribute("EmoteN") or 0
+		local was = seenEmote[model]
+		if was == nil then
+			seenEmote[model] = n
+		elseif n > was then
+			seenEmote[model] = n
+			local mine = me and model:GetAttribute("UserId") == me.UserId
+			if mine or not CosmeticFx.HideEmotes or model:GetAttribute("Cpu") then
+				CosmeticFx.Emote(model, model:GetAttribute("EmoteId"))
+			end
+		end
+	end
+	for model, e in pairs(emoteGui) do
+		if now >= e.Until or not e.Gui.Parent then
+			e.Gui:Destroy()
+			emoteGui[model] = nil
+		else
+			local t = now - e.T0
+			local pop = math.min(t / 0.12, 1)
+			e.Bubble.Size = UDim2.fromScale(0.9 * pop, 0.82 * pop)
+			e.Bubble.Position = UDim2.fromScale(0.5 - 0.45 * pop, 0.05 * math.sin(t * 6))
+		end
+	end
+	for model in pairs(seenEmote) do
+		if not model.Parent then
+			seenEmote[model] = nil
+		end
+	end
+end
+
+return CosmeticFx
+]==],
 ["DuelMusic"] = [==[--[[
 	DUEL MUSIC  (StarterPlayerScripts.Duels.DuelMusic)   - MusicController
 	Picks the track for what is on screen and crossfades to it:
@@ -15347,7 +15835,14 @@ function FighterView.new(model)
 	self.Model = model
 	self.Root = model:WaitForChild("HumanoidRootPart")
 	self.Char = Sheet.Fighters[model:GetAttribute("FighterId") or 1] or Sheet.Fighters[1]
-	self.Set = SpriteSet.For(model:GetAttribute("FighterId") or 1)
+	self.Set = SpriteSet.For(model:GetAttribute("FighterId") or 1, model:GetAttribute("Skin"))
+	-- a skin is only other sheets with the same layout: swapping it mid-fight just swaps the images
+	model:GetAttributeChangedSignal("Skin"):Connect(function()
+		local set = SpriteSet.For(model:GetAttribute("FighterId") or 1, model:GetAttribute("Skin"))
+		if set.V == self.Set.V then
+			self.Set = set
+		end
+	end)
 	local id = tonumber(DuelConfig.Art.Sheets[self.Char.Sheet]) or 0
 	if id <= 0 and self.Set.V == 1 then
 		warn("[Duels] DuelConfig.Art.Sheets[" .. self.Char.Sheet .. "] is 0: upload assets/duels/fighters_" .. self.Char.Sheet .. ".png and paste its id")
@@ -16037,20 +16532,32 @@ function Fx.CutInFace(n, side)
 	}
 end
 
+-- a cosmetic the body carries (the server copies the owner's equipped items onto it), when it is that kind
+local function worn(model, kind)
+	local it = DuelConfig.ShopById[model:GetAttribute(kind) or ""]
+	return it and it.Kind == kind and it or nil
+end
+Fx.Worn = worn
+
 -- start the cinematic for a fighter's ultimate
 function Fx.Ultimate(model)
 	if not cut then
 		return
 	end
 	local n = model:GetAttribute("FighterId") or 1
-	local r = DuelConfig.Roster[n] or DuelConfig.Roster[1]
+	local base = DuelConfig.Roster[n] or DuelConfig.Roster[1]
+	local r = base
+	local ultFx = worn(model, "UltFx")
+	if ultFx then -- an ULTIMATE EFFECT cosmetic: the same cinematic in its two colours
+		r = setmetatable({ Kit = setmetatable({ UltColor = ultFx.Color, UltColor2 = ultFx.Color2 or ultFx.Color }, { __index = base.Kit }) }, { __index = base })
+	end
 	local kind = r.Kit.UltFx
 	local mo = UltMotifs.Grids[kind] and Fx.UltMotion[kind]
 	local pat = not mo and (PATTERNS[kind] or PATTERNS.Gust) or nil
 	local count = mo and (Kit.LiteFx and math.ceil(mo[2] / 2) or mo[2]) or pat[1]
 	-- the same fighter's ultimate again (rounds, rematches): reuse the emblems already built instead of making
 	-- a few hundred frames again; anything else is cleared first
-	local key = n .. ":" .. count
+	local key = n .. ":" .. count .. ":" .. (ultFx and ultFx.Id or "")
 	for _, p in ipairs(cut.Pieces) do
 		if cut.PiecesKey == key then
 			p.Visible = false
@@ -16372,7 +16879,8 @@ function Fx.Step(now, dt, views)
 				if model:GetAttribute("Action") == "attack" then
 					local face = model:GetAttribute("Face") or 1
 					local r = DuelConfig.Roster[model:GetAttribute("FighterId") or 1]
-					Fx.Pixel(pos + Vector3.new(face * sw[2], sw[3], 0), sw[1], r and r.Accent or C.Paper, face < 0, 1, 24)
+					local trail = worn(model, "Trail") -- an ATTACK TRAIL cosmetic recolours the swing smear
+					Fx.Pixel(pos + Vector3.new(face * sw[2], sw[3], 0), sw[1], trail and trail.Color or (r and r.Accent) or C.Paper, face < 0, 1, 24)
 					UISound.Play("Swing")
 				end
 			end
@@ -17098,6 +17606,7 @@ local CombatHud = require(script.Parent:WaitForChild("CombatHud"))
 local TrainingPanel = require(script.Parent:WaitForChild("TrainingPanel"))
 local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
+local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
@@ -17364,6 +17873,13 @@ local function fight(char, root, hum, now, grounded)
 	if Input.Take("Burst", 0.12) and act == "hurt" then
 		Net:FireServer("Burst")
 	end
+	-- EMOTE: the equipped one over your fighter (the server checks you own it and how often)
+	if Input.Take("Emote", 0.12) then
+		local id = Players.LocalPlayer:GetAttribute("Emote") or ""
+		if id ~= "" then
+			Net:FireServer("Emote", id)
+		end
+	end
 	if act == "thrown" and (Input.TakeAttack(0.12) or Input.Take("Block", 0.12)) then
 		Net:FireServer("Throw", char:GetAttribute("Face") or 1)
 	end
@@ -17621,6 +18137,7 @@ RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, fu
 		ArenaView.Build(nil, "Duel") -- back on the menu: the plain stage
 	end
 	local view = CameraRig.Apply(Menu.CameraOffset(now) + Fx.Step(now, dt, views))
+	CosmeticFx.Views = views -- (emotes over the fighters: drawn by the menu loop's CosmeticFx.Step)
 	ArenaView.Follow(view)
 	for model, v in pairs(views) do
 		v:Update(now, opponentOf(model))
@@ -18521,6 +19038,7 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local Maps = require(RS.Duels:WaitForChild("Maps"))
 
@@ -18572,7 +19090,9 @@ function MatchScreens.Build(hud, r, remote)
 		local art = Kit.make("Frame", { Name = "ArtBox", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(right and 0.78 or 0.22, 0.95), Size = UDim2.fromScale(0.42, 0.85), ZIndex = 26 }, vs)
 		local name = bigText(vs, { Name = "Name" .. slot, Text = "", TextColor3 = C.Paper, ZIndex = 28, AnchorPoint = Vector2.new(right and 1 or 0, 0), Position = UDim2.fromScale(right and 0.96 or 0.04, 0.08), Size = UDim2.fromScale(0.4, 0.1), TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left })
 		local title = Kit.text(vs, { Name = "Title" .. slot, Text = "", TextColor3 = C.Gold, ZIndex = 28, AnchorPoint = Vector2.new(right and 1 or 0, 0), Position = UDim2.fromScale(right and 0.96 or 0.04, 0.19), Size = UDim2.fromScale(0.36, 0.04), TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-		ui.VsHalf[slot] = { Half = half, Edge = edge, ArtBox = art, Name = name, Title = title }
+		-- the PROFILE BORDER cosmetic frames the name and title
+		local plate = Kit.make("Frame", { Name = "Plate" .. slot, BackgroundTransparency = 1, AnchorPoint = Vector2.new(right and 1 or 0, 0), Position = UDim2.fromScale(right and 0.97 or 0.03, 0.065), Size = UDim2.fromScale(0.42, 0.175), ZIndex = 27 }, vs)
+		ui.VsHalf[slot] = { Half = half, Edge = edge, ArtBox = art, Name = name, Title = title, Plate = plate }
 	end
 	ui.VsMark = bigText(vs, { Name = "VS", Text = "VS", TextColor3 = C.Gold, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.2, 0.2) })
 	ui.VsStage = Kit.text(vs, { Name = "Stage", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.06), Size = UDim2.fromScale(0.4, 0.05), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
@@ -18628,6 +19148,8 @@ function MatchScreens.Build(hud, r, remote)
 		Kit.make("Frame", { Name = "Lip", BackgroundColor3 = PX.White, BackgroundTransparency = i == 1 and 0 or 0.7, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 3), ZIndex = 39 }, blk)
 		ui.ResPodium[i] = blk
 	end
+	-- the winner's VICTORY ANIMATION cosmetic plays behind them
+	ui.ResVictory = Kit.make("Frame", { Name = "VictoryFx", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.27, 0.9), Size = UDim2.fromScale(0.5, 0.72), ZIndex = 41 }, res)
 	ui.ResArt = Kit.make("Frame", { Name = "ArtBox", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.27, 0.875), Size = UDim2.fromScale(0.34, 0.56), ZIndex = 40 }, res)
 	-- twinkles round the winner: little pixel crosses that blink
 	ui.Twinkles = {}
@@ -18785,6 +19307,7 @@ function MatchScreens.Step(now)
 			h.Half.BackgroundColor3 = banner and banner.Color or (slot == 2 and C.Navy or C.Plum)
 			h.Title.Text = title and title.Name or rr.Title:upper()
 			h.Edge.BackgroundColor3 = rr.Accent
+			CosmeticFx.Border(h.Plate, m and DuelConfig.ShopById[m:GetAttribute("Border") or ""])
 			setArt(h.ArtBox, "VsArt" .. slot, n, slot == 2)
 		end
 		UISound.Play("Confirm")
@@ -18833,6 +19356,11 @@ function MatchScreens.Step(now)
 				if ui.Banner.Text ~= text or not ui.Banner.Visible then
 					banner(text, C.Paper)
 					UISound.Play("Round")
+					if round == 1 then -- each fighter's INTRO cosmetic as the first round opens
+						for slot = 1, MatchLink.Get("Size", 2) or 2 do
+							CosmeticFx.Intro(bodyIn(slot))
+						end
+					end
 				end
 			elseif ui.Banner.Text ~= "FIGHT!" then
 				banner("FIGHT!", C.Gold)
@@ -18876,7 +19404,11 @@ function MatchScreens.Step(now)
 		for _, b in ipairs(ui.ResBeam) do
 			b.BackgroundColor3 = rr.Accent
 		end
-		ui.ResTitle.Text = teams and "" or string.upper(rr.Title or "")
+		local title = wm and DuelConfig.ShopById[wm:GetAttribute("Title") or ""]
+		ui.ResTitle.Text = teams and "" or (title and title.Name or string.upper(rr.Title or ""))
+		CosmeticFx.Stop(ui.VictoryFx)
+		local victory = wm and DuelConfig.ShopById[wm:GetAttribute("Victory") or ""]
+		ui.VictoryFx = victory and victory.Kind == "Victory" and CosmeticFx.Play(ui.ResVictory, victory, { ZIndex = 41 }) or nil
 		ui.ResPodium[1].BackgroundColor3 = rr.Accent
 		for _, rg in ipairs(ui.ResRings) do
 			rg.Color = rr.Accent
@@ -18941,6 +19473,8 @@ function MatchScreens.Step(now)
 		UISound.Play("Confirm")
 	end
 	if ui.Res.Visible and not over then -- results closed: the HUD comes back
+		CosmeticFx.Stop(ui.VictoryFx)
+		ui.VictoryFx = nil
 		local top = ui.Hud and ui.Hud:FindFirstChild("Top")
 		if top then
 			top.Visible = true
@@ -19045,6 +19579,7 @@ local TutorialPrompt = require(script.Parent:WaitForChild("TutorialPrompt"))
 local TrainingPanel = require(script.Parent:WaitForChild("TrainingPanel"))
 local DuelMusic = require(script.Parent:WaitForChild("DuelMusic"))
 local ShopScreen = require(script.Parent:WaitForChild("ShopScreen"))
+local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local MapSelect = require(script.Parent:WaitForChild("MapSelect"))
 local ProgressScreen = require(script.Parent:WaitForChild("ProgressScreen"))
 local ProfileScreen = require(script.Parent:WaitForChild("ProfileScreen"))
@@ -19736,6 +20271,7 @@ function Menu.Init(remote)
 		Kit.InMenu = Menu.Current ~= "Game" and Menu.Current ~= nil
 		Kit.step(now)
 		FighterArt.Step(now)
+		CosmeticFx.Step(now, Menu.Current == "Game" and CosmeticFx.Views or nil)
 		if Menu.Current == "Game" then
 			MatchScreens.Step(now)
 			OnlineWait.Step(now)
@@ -23232,6 +23768,8 @@ TouchControls.MoveLayout = {
 	{ "Right", "", 0.63, 0.70, 0.28 },
 	{ "Down", "", 0.40, 0.90, 0.16 },
 	{ "Jump", "JUMP", 0.40, 0.26, 0.28, "Cyan" },
+	-- shown only while an emote is equipped (SHOP > EMOTES)
+	{ "Emote", "EMOTE", 0.12, 0.24, 0.16, "Gold", true },
 }
 TouchControls.ActLayout = {
 	{ "Light", "LIGHT", 0.76, 0.68, 0.30, "Red" },
@@ -23248,7 +23786,7 @@ TouchControls.ActLayout = {
 TouchControls.Icons = {
 	Left = "Left", Right = "Arrow", Down = "Down", Jump = "Up",
 	Light = "Fist", Heavy = "Heavy", Block = "Shield", Dodge = "Dash",
-	Ability1 = "Dash", Ability2 = "Wave", Ultimate = "Star", Stance = "Stance", Burst = "Burst",
+	Ability1 = "Dash", Ability2 = "Wave", Ultimate = "Star", Stance = "Stance", Burst = "Burst", Emote = "Wave",
 }
 local MOVE = { Left = true, Right = true, Down = true }
 
@@ -23447,6 +23985,12 @@ function TouchControls.Step(model, now)
 				letGo(bu, io)
 			end
 		end
+	end
+	-- EMOTE: only with an emote equipped
+	local em = TouchControls.Buttons.Emote
+	if em then
+		local lp = game:GetService("Players").LocalPlayer
+		em.B.Visible = lp ~= nil and (lp:GetAttribute("Emote") or "") ~= ""
 	end
 	-- ULT: the empty part of the meter darkens it; full, the ring pulses gold to red and the disc lights up
 	local u = TouchControls.Buttons.Ultimate

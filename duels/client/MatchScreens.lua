@@ -18,6 +18,7 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local Maps = require(RS.Duels:WaitForChild("Maps"))
 
@@ -69,7 +70,9 @@ function MatchScreens.Build(hud, r, remote)
 		local art = Kit.make("Frame", { Name = "ArtBox", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(right and 0.78 or 0.22, 0.95), Size = UDim2.fromScale(0.42, 0.85), ZIndex = 26 }, vs)
 		local name = bigText(vs, { Name = "Name" .. slot, Text = "", TextColor3 = C.Paper, ZIndex = 28, AnchorPoint = Vector2.new(right and 1 or 0, 0), Position = UDim2.fromScale(right and 0.96 or 0.04, 0.08), Size = UDim2.fromScale(0.4, 0.1), TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left })
 		local title = Kit.text(vs, { Name = "Title" .. slot, Text = "", TextColor3 = C.Gold, ZIndex = 28, AnchorPoint = Vector2.new(right and 1 or 0, 0), Position = UDim2.fromScale(right and 0.96 or 0.04, 0.19), Size = UDim2.fromScale(0.36, 0.04), TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-		ui.VsHalf[slot] = { Half = half, Edge = edge, ArtBox = art, Name = name, Title = title }
+		-- the PROFILE BORDER cosmetic frames the name and title
+		local plate = Kit.make("Frame", { Name = "Plate" .. slot, BackgroundTransparency = 1, AnchorPoint = Vector2.new(right and 1 or 0, 0), Position = UDim2.fromScale(right and 0.97 or 0.03, 0.065), Size = UDim2.fromScale(0.42, 0.175), ZIndex = 27 }, vs)
+		ui.VsHalf[slot] = { Half = half, Edge = edge, ArtBox = art, Name = name, Title = title, Plate = plate }
 	end
 	ui.VsMark = bigText(vs, { Name = "VS", Text = "VS", TextColor3 = C.Gold, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.2, 0.2) })
 	ui.VsStage = Kit.text(vs, { Name = "Stage", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.06), Size = UDim2.fromScale(0.4, 0.05), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
@@ -125,6 +128,8 @@ function MatchScreens.Build(hud, r, remote)
 		Kit.make("Frame", { Name = "Lip", BackgroundColor3 = PX.White, BackgroundTransparency = i == 1 and 0 or 0.7, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 3), ZIndex = 39 }, blk)
 		ui.ResPodium[i] = blk
 	end
+	-- the winner's VICTORY ANIMATION cosmetic plays behind them
+	ui.ResVictory = Kit.make("Frame", { Name = "VictoryFx", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.27, 0.9), Size = UDim2.fromScale(0.5, 0.72), ZIndex = 41 }, res)
 	ui.ResArt = Kit.make("Frame", { Name = "ArtBox", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.27, 0.875), Size = UDim2.fromScale(0.34, 0.56), ZIndex = 40 }, res)
 	-- twinkles round the winner: little pixel crosses that blink
 	ui.Twinkles = {}
@@ -282,6 +287,7 @@ function MatchScreens.Step(now)
 			h.Half.BackgroundColor3 = banner and banner.Color or (slot == 2 and C.Navy or C.Plum)
 			h.Title.Text = title and title.Name or rr.Title:upper()
 			h.Edge.BackgroundColor3 = rr.Accent
+			CosmeticFx.Border(h.Plate, m and DuelConfig.ShopById[m:GetAttribute("Border") or ""])
 			setArt(h.ArtBox, "VsArt" .. slot, n, slot == 2)
 		end
 		UISound.Play("Confirm")
@@ -330,6 +336,11 @@ function MatchScreens.Step(now)
 				if ui.Banner.Text ~= text or not ui.Banner.Visible then
 					banner(text, C.Paper)
 					UISound.Play("Round")
+					if round == 1 then -- each fighter's INTRO cosmetic as the first round opens
+						for slot = 1, MatchLink.Get("Size", 2) or 2 do
+							CosmeticFx.Intro(bodyIn(slot))
+						end
+					end
 				end
 			elseif ui.Banner.Text ~= "FIGHT!" then
 				banner("FIGHT!", C.Gold)
@@ -373,7 +384,11 @@ function MatchScreens.Step(now)
 		for _, b in ipairs(ui.ResBeam) do
 			b.BackgroundColor3 = rr.Accent
 		end
-		ui.ResTitle.Text = teams and "" or string.upper(rr.Title or "")
+		local title = wm and DuelConfig.ShopById[wm:GetAttribute("Title") or ""]
+		ui.ResTitle.Text = teams and "" or (title and title.Name or string.upper(rr.Title or ""))
+		CosmeticFx.Stop(ui.VictoryFx)
+		local victory = wm and DuelConfig.ShopById[wm:GetAttribute("Victory") or ""]
+		ui.VictoryFx = victory and victory.Kind == "Victory" and CosmeticFx.Play(ui.ResVictory, victory, { ZIndex = 41 }) or nil
 		ui.ResPodium[1].BackgroundColor3 = rr.Accent
 		for _, rg in ipairs(ui.ResRings) do
 			rg.Color = rr.Accent
@@ -438,6 +453,8 @@ function MatchScreens.Step(now)
 		UISound.Play("Confirm")
 	end
 	if ui.Res.Visible and not over then -- results closed: the HUD comes back
+		CosmeticFx.Stop(ui.VictoryFx)
+		ui.VictoryFx = nil
 		local top = ui.Hud and ui.Hud:FindFirstChild("Top")
 		if top then
 			top.Visible = true

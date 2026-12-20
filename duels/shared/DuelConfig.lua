@@ -621,24 +621,24 @@ DuelConfig.Ai = {
 -- Controls: default bindings for every action (players rebind them in SETTINGS > CONTROLS; saved per player).
 -- Each action has a keyboard key and a gamepad button. Order = the list shown in the controls screen.
 DuelConfig.Controls = {
-	Order = { "Left", "Right", "Jump", "Down", "Light", "Heavy", "Block", "Dodge", "Ability1", "Ability2", "Ultimate", "Stance", "Burst", "Interact", "Pause" },
+	Order = { "Left", "Right", "Jump", "Down", "Light", "Heavy", "Block", "Dodge", "Ability1", "Ability2", "Ultimate", "Stance", "Burst", "Emote", "Interact", "Pause" },
 	Names = { Left = "MOVE LEFT", Right = "MOVE RIGHT", Jump = "JUMP", Down = "CROUCH", Light = "LIGHT ATTACK", Heavy = "HEAVY ATTACK",
-		Block = "BLOCK", Dodge = "DASH / DODGE", Ability1 = "ABILITY 1", Ability2 = "ABILITY 2", Ultimate = "ULTIMATE", Stance = "SWITCH STANCE", Burst = "BURST (ESCAPE A COMBO)", Interact = "INTERACT", Pause = "PAUSE" },
+		Block = "BLOCK", Dodge = "DASH / DODGE", Ability1 = "ABILITY 1", Ability2 = "ABILITY 2", Ultimate = "ULTIMATE", Stance = "SWITCH STANCE", Burst = "BURST (ESCAPE A COMBO)", Emote = "EMOTE", Interact = "INTERACT", Pause = "PAUSE" },
 	-- the layout Roblox battlegrounds players already know: CLICK to attack (left click = light, right click =
 	-- heavy, always on top of the keys below), F block, Q dash, 1 / 2 skills, G ultimate. W also jumps while
 	-- nothing else is bound to it.
 	Keys = { Left = "A", Right = "D", Jump = "Space", Down = "S", Light = "E", Heavy = "R", Block = "F", Dodge = "Q",
-		Ability1 = "One", Ability2 = "Two", Ultimate = "G", Stance = "Z", Burst = "X", Interact = "V", Pause = "P" },
+		Ability1 = "One", Ability2 = "Two", Ultimate = "G", Stance = "Z", Burst = "X", Emote = "T", Interact = "V", Pause = "P" },
 	KeysVersion = 2,
 	-- the first defaults (KeysVersion 1): a saved layout still exactly on these moves to the new defaults once;
 	-- a layout the player changed is kept as it is
 	OldKeys = { Left = "A", Right = "D", Jump = "Space", Down = "S", Light = "J", Heavy = "K", Block = "L", Dodge = "LeftShift",
 		Ability1 = "U", Ability2 = "I", Ultimate = "O", Stance = "Q", Burst = "G", Interact = "E", Pause = "P" },
 	Pad = { Left = "DPadLeft", Right = "DPadRight", Jump = "ButtonA", Down = "DPadDown", Light = "ButtonX", Heavy = "ButtonY",
-		Block = "ButtonL2", Dodge = "ButtonB", Ability1 = "ButtonR1", Ability2 = "ButtonL1", Ultimate = "ButtonR2", Stance = "ButtonL3", Burst = "ButtonR3", Interact = "ButtonSelect", Pause = "ButtonStart" },
+		Block = "ButtonL2", Dodge = "ButtonB", Ability1 = "ButtonR1", Ability2 = "ButtonL1", Ultimate = "ButtonR2", Stance = "ButtonL3", Burst = "ButtonR3", Emote = "DPadUp", Interact = "ButtonSelect", Pause = "ButtonStart" },
 	-- SETTINGS > ACCESS > ONE-HANDED KEYS: everything under the left hand (the gamepad is unchanged)
 	OneHanded = { Left = "A", Right = "D", Jump = "W", Down = "S", Light = "F", Heavy = "R", Block = "LeftShift", Dodge = "Space",
-		Ability1 = "One", Ability2 = "Two", Ultimate = "Three", Stance = "Q", Burst = "G", Interact = "E", Pause = "T" },
+		Ability1 = "One", Ability2 = "Two", Ultimate = "Three", Stance = "Q", Burst = "G", Emote = "C", Interact = "E", Pause = "T" },
 	-- keys nobody may bind (Roblox uses them; Backspace is BACK on every menu)
 	Reserved = { Escape = true, Backspace = true, F9 = true, F10 = true, F11 = true, F12 = true, Slash = true, Backquote = true, Tab = true },
 }

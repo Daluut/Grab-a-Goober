@@ -115,7 +115,14 @@ function FighterView.new(model)
 	self.Model = model
 	self.Root = model:WaitForChild("HumanoidRootPart")
 	self.Char = Sheet.Fighters[model:GetAttribute("FighterId") or 1] or Sheet.Fighters[1]
-	self.Set = SpriteSet.For(model:GetAttribute("FighterId") or 1)
+	self.Set = SpriteSet.For(model:GetAttribute("FighterId") or 1, model:GetAttribute("Skin"))
+	-- a skin is only other sheets with the same layout: swapping it mid-fight just swaps the images
+	model:GetAttributeChangedSignal("Skin"):Connect(function()
+		local set = SpriteSet.For(model:GetAttribute("FighterId") or 1, model:GetAttribute("Skin"))
+		if set.V == self.Set.V then
+			self.Set = set
+		end
+	end)
 	local id = tonumber(DuelConfig.Art.Sheets[self.Char.Sheet]) or 0
 	if id <= 0 and self.Set.V == 1 then
 		warn("[Duels] DuelConfig.Art.Sheets[" .. self.Char.Sheet .. "] is 0: upload assets/duels/fighters_" .. self.Char.Sheet .. ".png and paste its id")

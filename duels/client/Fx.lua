@@ -417,20 +417,32 @@ function Fx.CutInFace(n, side)
 	}
 end
 
+-- a cosmetic the body carries (the server copies the owner's equipped items onto it), when it is that kind
+local function worn(model, kind)
+	local it = DuelConfig.ShopById[model:GetAttribute(kind) or ""]
+	return it and it.Kind == kind and it or nil
+end
+Fx.Worn = worn
+
 -- start the cinematic for a fighter's ultimate
 function Fx.Ultimate(model)
 	if not cut then
 		return
 	end
 	local n = model:GetAttribute("FighterId") or 1
-	local r = DuelConfig.Roster[n] or DuelConfig.Roster[1]
+	local base = DuelConfig.Roster[n] or DuelConfig.Roster[1]
+	local r = base
+	local ultFx = worn(model, "UltFx")
+	if ultFx then -- an ULTIMATE EFFECT cosmetic: the same cinematic in its two colours
+		r = setmetatable({ Kit = setmetatable({ UltColor = ultFx.Color, UltColor2 = ultFx.Color2 or ultFx.Color }, { __index = base.Kit }) }, { __index = base })
+	end
 	local kind = r.Kit.UltFx
 	local mo = UltMotifs.Grids[kind] and Fx.UltMotion[kind]
 	local pat = not mo and (PATTERNS[kind] or PATTERNS.Gust) or nil
 	local count = mo and (Kit.LiteFx and math.ceil(mo[2] / 2) or mo[2]) or pat[1]
 	-- the same fighter's ultimate again (rounds, rematches): reuse the emblems already built instead of making
 	-- a few hundred frames again; anything else is cleared first
-	local key = n .. ":" .. count
+	local key = n .. ":" .. count .. ":" .. (ultFx and ultFx.Id or "")
 	for _, p in ipairs(cut.Pieces) do
 		if cut.PiecesKey == key then
 			p.Visible = false
@@ -752,7 +764,8 @@ function Fx.Step(now, dt, views)
 				if model:GetAttribute("Action") == "attack" then
 					local face = model:GetAttribute("Face") or 1
 					local r = DuelConfig.Roster[model:GetAttribute("FighterId") or 1]
-					Fx.Pixel(pos + Vector3.new(face * sw[2], sw[3], 0), sw[1], r and r.Accent or C.Paper, face < 0, 1, 24)
+					local trail = worn(model, "Trail") -- an ATTACK TRAIL cosmetic recolours the swing smear
+					Fx.Pixel(pos + Vector3.new(face * sw[2], sw[3], 0), sw[1], trail and trail.Color or (r and r.Accent) or C.Paper, face < 0, 1, 24)
 					UISound.Play("Swing")
 				end
 			end

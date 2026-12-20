@@ -35,6 +35,8 @@ TouchControls.MoveLayout = {
 	{ "Right", "", 0.63, 0.70, 0.28 },
 	{ "Down", "", 0.40, 0.90, 0.16 },
 	{ "Jump", "JUMP", 0.40, 0.26, 0.28, "Cyan" },
+	-- shown only while an emote is equipped (SHOP > EMOTES)
+	{ "Emote", "EMOTE", 0.12, 0.24, 0.16, "Gold", true },
 }
 TouchControls.ActLayout = {
 	{ "Light", "LIGHT", 0.76, 0.68, 0.30, "Red" },
@@ -51,7 +53,7 @@ TouchControls.ActLayout = {
 TouchControls.Icons = {
 	Left = "Left", Right = "Arrow", Down = "Down", Jump = "Up",
 	Light = "Fist", Heavy = "Heavy", Block = "Shield", Dodge = "Dash",
-	Ability1 = "Dash", Ability2 = "Wave", Ultimate = "Star", Stance = "Stance", Burst = "Burst",
+	Ability1 = "Dash", Ability2 = "Wave", Ultimate = "Star", Stance = "Stance", Burst = "Burst", Emote = "Wave",
 }
 local MOVE = { Left = true, Right = true, Down = true }
 
@@ -250,6 +252,12 @@ function TouchControls.Step(model, now)
 				letGo(bu, io)
 			end
 		end
+	end
+	-- EMOTE: only with an emote equipped
+	local em = TouchControls.Buttons.Emote
+	if em then
+		local lp = game:GetService("Players").LocalPlayer
+		em.B.Visible = lp ~= nil and (lp:GetAttribute("Emote") or "") ~= ""
 	end
 	-- ULT: the empty part of the meter darkens it; full, the ring pulses gold to red and the disc lights up
 	local u = TouchControls.Buttons.Ultimate

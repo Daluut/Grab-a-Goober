@@ -23,6 +23,7 @@ local CombatHud = require(script.Parent:WaitForChild("CombatHud"))
 local TrainingPanel = require(script.Parent:WaitForChild("TrainingPanel"))
 local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
+local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
@@ -289,6 +290,13 @@ local function fight(char, root, hum, now, grounded)
 	if Input.Take("Burst", 0.12) and act == "hurt" then
 		Net:FireServer("Burst")
 	end
+	-- EMOTE: the equipped one over your fighter (the server checks you own it and how often)
+	if Input.Take("Emote", 0.12) then
+		local id = Players.LocalPlayer:GetAttribute("Emote") or ""
+		if id ~= "" then
+			Net:FireServer("Emote", id)
+		end
+	end
 	if act == "thrown" and (Input.TakeAttack(0.12) or Input.Take("Block", 0.12)) then
 		Net:FireServer("Throw", char:GetAttribute("Face") or 1)
 	end
@@ -546,6 +554,7 @@ RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, fu
 		ArenaView.Build(nil, "Duel") -- back on the menu: the plain stage
 	end
 	local view = CameraRig.Apply(Menu.CameraOffset(now) + Fx.Step(now, dt, views))
+	CosmeticFx.Views = views -- (emotes over the fighters: drawn by the menu loop's CosmeticFx.Step)
 	ArenaView.Follow(view)
 	for model, v in pairs(views) do
 		v:Update(now, opponentOf(model))

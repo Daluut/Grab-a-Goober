@@ -10,7 +10,7 @@
 	A fighter uses v2 once DuelSheet2 has them AND every one of their sheet ids in DuelConfig.Art.V2[n] is
 	uploaded (not 0) AND DuelConfig.Art.UseV2 is not false. Otherwise v1, exactly as before.
 
-	SpriteSet.For(fighterId) -> set   { V = 1 | 2, Id, FrameW, FrameH, FootY, CenterX, Pixel (studs per art
+	SpriteSet.For(fighterId, skinId?) -> set (skinId: that skin's sheets once all are uploaded)   { V = 1 | 2, Id, FrameW, FrameH, FootY, CenterX, Pixel (studs per art
 	  pixel), Ratio (arena pixels per art pixel... 1 for v1), Anims, Sheets (image ids) }
 	SpriteSet.Def(set, name) -> def, resolvedName   the animation, or the closest one it has (FALLBACK chain)
 	SpriteSet.Index(def, t) -> i   frame i (1-based) t seconds in: loops wrap, one-shots hold their last frame
@@ -90,19 +90,34 @@ local function v2Ready(n)
 	return entry, ids
 end
 
-function SpriteSet.For(n)
+-- a skin's own sheets (the same layout, recoloured by tools/skin_sheets.py) when every one is uploaded
+local function skinSheets(n, skinId, count)
+	local it = type(skinId) == "string" and skinId ~= "" and DuelConfig.ShopById and DuelConfig.ShopById[skinId]
+	if not (it and it.Kind == "Skin" and it.Fighter == n and type(it.Sheets) == "table" and #it.Sheets >= count) then
+		return nil
+	end
+	for i = 1, count do
+		if (tonumber(it.Sheets[i]) or 0) <= 0 then
+			return nil
+		end
+	end
+	return it.Sheets
+end
+
+function SpriteSet.For(n, skinId)
 	n = (type(n) == "number" and Sheet.Fighters[n]) and n or 1
-	local key = n .. ":" .. tostring(DuelConfig.Art.UseV2)
+	local entry, ids = v2Ready(n)
+	local skin = entry and skinSheets(n, skinId, entry.Sheets)
+	local key = n .. ":" .. tostring(DuelConfig.Art.UseV2) .. (skin and (":" .. skinId) or "")
 	local set = cache[key]
 	if set then
 		return set
 	end
-	local entry, ids = v2Ready(n)
 	if entry then
 		local P = DuelConfig.Pixel / (Sheet2.Ratio or 2) * (entry.Scale or 1) -- (Scale: as tall as everyone)
 		local sheets = {}
 		for i = 1, entry.Sheets do
-			sheets[i] = "rbxassetid://" .. tostring(ids.Sheets[i])
+			sheets[i] = "rbxassetid://" .. tostring((skin or ids.Sheets)[i])
 		end
 		set = {
 			V = 2, Id = n, FrameW = Sheet2.FrameW, FrameH = Sheet2.FrameH, FootY = Sheet2.FootY, CenterX = Sheet2.CenterX,
