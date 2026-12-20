@@ -21,6 +21,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
+local Season = require(script.Parent:WaitForChild("Season"))
 
 local BadgeService = game:GetService("BadgeService")
 
@@ -44,6 +45,7 @@ local function addXp(player, g, xp)
 	if xp <= 0 then
 		return
 	end
+	Season.AddXp(player, xp) -- while a season runs, account XP counts for the season too
 	local before = Progression.LevelOf(g.Xp)
 	g.Xp += math.floor(xp)
 	local after = Progression.LevelOf(g.Xp)
@@ -84,6 +86,7 @@ end
 local function count(player, g, stat, amount, fighter)
 	mission(player, g, g.Daily, stat, amount, fighter)
 	mission(player, g, g.Weekly, stat, amount, fighter)
+	Season.Count(player, stat, amount, fighter)
 end
 
 -- a new UTC day or week: new missions; a new day: the next login gift (the cycle never resets)
@@ -169,6 +172,7 @@ function Progress.Join(player)
 	if not g then
 		return
 	end
+	Season.Ensure(player) -- onto the current season (pays a finished one)
 	local fresh = refresh(player, g)
 	if achievements(player, g) > 0 or fresh then -- (catches up on anything earned before achievements existed)
 		Profile.Changed(player)

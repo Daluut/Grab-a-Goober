@@ -35,6 +35,7 @@ local Security = require(script.Parent:WaitForChild("Security"))
 local MatchManager = require(script.Parent:WaitForChild("MatchManager"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
 local Leaderboard = require(script.Parent:WaitForChild("Leaderboard"))
+local Season = require(script.Parent:WaitForChild("Season"))
 local Purchases = require(script.Parent:WaitForChild("Purchases"))
 local Report = require(script.Parent:WaitForChild("Report"))
 local Party = require(script.Parent:WaitForChild("Party"))
@@ -60,6 +61,7 @@ Settings.Init(Net)
 Profile.Init(Net)
 Purchases.Init()
 Progress.Init(Net)
+Season.Init(Net)
 Leaderboard.Init(Net)
 -- LEADERBOARDS: your saved online numbers go up to the boards; a board is sent when asked for
 local function boards(player)
@@ -86,6 +88,15 @@ local function join(player)
 end
 
 local lastPick = {}
+
+-- the player's cosmetics ride on the body (every client draws them): each slot, plus the fighter's skin
+local function dress(player, m)
+	for _, slot in ipairs(DuelConfig.Cosmetics.Slots) do
+		m:SetAttribute(slot, player:GetAttribute(slot) or "")
+	end
+	local r = DuelConfig.Roster[player:GetAttribute("Fighter") or 0]
+	m:SetAttribute("Skin", r and Profile.SkinOf(player, r.Name) or "")
+end
 local arcade = {} -- player -> { Fighter, Ladder = { fighter ids }, Stage }
 local tutorial = {} -- player -> { Start = os.clock(), Hits = 0 } while they are in the tutorial
 
@@ -266,10 +277,59 @@ function Handlers.Buy(player, id)
 	end
 end
 
-function Handlers.Equip(player, id)
-	id = V.Str(id)
-	if id then
+-- Equip(id): wear an owned item; Equip(kind): take that slot off; Equip("Skin", fighterName): own colours again
+function Handlers.Equip(player, id, fighter)
+	id = V.Str(id, 40)
+	if id == "Skin" then
+		fighter = V.Str(fighter, 24)
+		if fighter then
+			Profile.Unequip(player, "Skin", fighter)
+		end
+	elseif id then
 		Profile.Equip(player, id)
+	end
+end
+
+-- LOADOUTS (presets of everything equipped)
+function Handlers.SaveLoadout(player, slot, name)
+	if V.Int(slot, 1, 16) then
+		Profile.SaveLoadout(player, slot, V.Str(name, 40))
+	end
+end
+
+function Handlers.UseLoadout(player, slot)
+	if V.Int(slot, 1, 16) then
+		Profile.UseLoadout(player, slot)
+	end
+end
+
+-- EMOTES: in a match, an owned emote over your fighter (one every Cosmetics.EmoteGap seconds). Shown by every
+-- client from the body's EmoteId / EmoteN attributes; a player can hide others' emotes in SETTINGS.
+local lastEmote = {}
+function Handlers.Emote(player, id)
+	id = V.Str(id, 40)
+	local it = id and DuelConfig.ShopById[id]
+	local d = Profile.Get(player)
+	local m = slotOf(player) and player.Character
+	if not (it and it.Kind == "Emote" and d and d.Owned[id] and m) then
+		return
+	end
+	if not DuelConfig.Cosmetics.Usable(it, d.Club.Active) then
+		return
+	end
+	local now = os.clock()
+	if lastEmote[player] and now - lastEmote[player] < DuelConfig.Cosmetics.EmoteGap then
+		return
+	end
+	lastEmote[player] = now
+	m:SetAttribute("EmoteId", id)
+	m:SetAttribute("EmoteN", (m:GetAttribute("EmoteN") or 0) + 1)
+end
+
+-- THE SEASON: claim one reward the player has reached
+function Handlers.SeasonClaim(player, level, track)
+	if V.Int(level, 1, 100) and V.OneOf(track, { Free = true, Premium = true }) then
+		Season.Claim(player, level, track)
 	end
 end
 
@@ -535,8 +595,7 @@ MatchManager.Init(Net, {
 	end,
 	-- the player's cosmetics ride on the body, for the versus and results screens
 	Spawned = function(player, _, _, m)
-		m:SetAttribute("Banner", player:GetAttribute("Banner") or "")
-		m:SetAttribute("Title", player:GetAttribute("Title") or "")
+		dress(player, m)
 	end,
 	MatchOver = function(inst, champ, seconds)
 		if inst.Kind == "party" then
@@ -653,6 +712,7 @@ Players.PlayerRemoving:Connect(function(player)
 	Profile.Leave(player)
 	Security.Forget(player)
 	lastPick[player] = nil
+	lastEmote[player] = nil
 end)
 for _, p in ipairs(Players:GetPlayers()) do
 	p:SetAttribute("Slot", 0)
@@ -664,8 +724,7 @@ end
 Profile.OnChanged = function(player)
 	local m = slotOf(player) and player.Character
 	if m then
-		m:SetAttribute("Banner", player:GetAttribute("Banner") or "")
-		m:SetAttribute("Title", player:GetAttribute("Title") or "")
+		dress(player, m)
 	end
 end
 

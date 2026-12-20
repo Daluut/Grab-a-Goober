@@ -3500,6 +3500,229 @@ do
 	errors("purchases")
 end
 
+-- COSMETICS, BUNDLES, THE SEASON, THE CLUB (monetisation phases 1-8): every flow, with ids still 0
+do
+	local Purch = env.require(sfolder.Purchases)
+	local ProfileM = env.require(sfolder.Profile)
+	local SeasonM = env.require(sfolder.Season)
+	local ProgM = env.require(sfolder.Progress)
+	local C = DuelConfig.Cosmetics
+	local Dec = E.Enum.ProductPurchaseDecision
+	local store = E.__shared.STORES["DuelProfile_v1"]
+	local MPS = E.game:GetService("MarketplaceService")
+	local byId = DuelConfig.ShopById
+	-- the catalogue: every item real, every grant and reward points at a real item, nothing paid is random
+	local kinds, bad = {}, {}
+	for k in pairs(C.Kinds) do
+		kinds[k] = true
+	end
+	for _, it in ipairs(C.Items) do
+		if not kinds[it.Kind] or byId[it.Id] ~= it then
+			table.insert(bad, it.Id)
+		end
+	end
+	local function real(list, where)
+		for _, id in ipairs(list or {}) do
+			if not byId[id] then
+				table.insert(bad, where .. ":" .. id)
+			end
+		end
+	end
+	for _, pass in ipairs(C.Passes) do
+		real(pass.Grants, pass.Key)
+		check(pass.Id == 0, pass.Key .. ": no made-up pass id")
+	end
+	for _, b in ipairs(C.Bundles) do
+		real(b.Grants, b.Key)
+		check(b.Id == 0, b.Key .. ": no made-up product id")
+	end
+	for _, id in pairs(C.Club.Monthly) do
+		real({ id }, "club")
+	end
+	for _, track in ipairs({ "Free", "Premium" }) do
+		for level, r in pairs(C.Season[track]) do
+			if r.Item then
+				real({ r.Item }, "season" .. track .. level)
+			end
+			check(level >= 1 and level <= C.Season.Levels and (r.Item or (r.Coins or 0) > 0), "season " .. track .. " " .. level .. ": a real reward")
+		end
+	end
+	check(#bad == 0, "every cosmetic, grant and reward is a real item (" .. table.concat(bad, ",") .. ")")
+	check(C.Club.Id == "" and C.Season.PremiumProduct.Id == 0 and C.Season.StartsAt == 0, "no made-up subscription or season product, and the season is off until you date it")
+	local skins = 0
+	for _, it in ipairs(C.Items) do
+		if it.Kind == "Skin" then
+			skins += 1
+			check(DuelConfig.Roster[it.Fighter] and not C.ForSale(it), it.Id .. ": a skin for a real fighter, not on sale before its art is uploaded")
+		end
+	end
+	check(skins == #DuelConfig.Roster, "one skin for each of the " .. #DuelConfig.Roster .. " fighters")
+	-- buying, equipping and taking off; club and pass items are never sold for coins
+	local u = addPlayer("Collector", 951)
+	E.__STEP(0.6)
+	local d = ProfileM.Get(u)
+	ProfileM.Grant(u, 20000, "test")
+	local trail = byId.TrailEmber or C.Items[1]
+	for _, it in ipairs(C.Items) do
+		if it.Kind == "Trail" and (it.Price or 0) > 0 then
+			trail = it
+			break
+		end
+	end
+	send(u, "Buy", trail.Id)
+	check(d.Owned[trail.Id] and d.Equipped.Trail == trail.Id and u:GetAttribute("Trail") == trail.Id, "a trail: bought for coins, worn at once, on the player")
+	send(u, "Equip", "Trail")
+	check(d.Equipped.Trail == nil and u:GetAttribute("Trail") == "", "Equip(kind) takes it off")
+	local c0 = d.Coins
+	send(u, "Buy", "BannerClub")
+	send(u, "Buy", "EmoteThanks")
+	check(d.Coins == c0 and not d.Owned.BannerClub and not d.Owned.EmoteThanks, "club and pass items are never sold for coins")
+	-- a skin, once its art is uploaded
+	local skin
+	for _, it in ipairs(C.Items) do
+		if it.Kind == "Skin" then
+			skin = it
+			break
+		end
+	end
+	local fname = DuelConfig.Roster[skin.Fighter].Name
+	send(u, "Buy", skin.Id)
+	check(not d.Owned[skin.Id], "a skin without art cannot be bought")
+	skin.Sheets = { 4242 }
+	send(u, "Buy", skin.Id)
+	check(d.Owned[skin.Id] and d.Equipped.Skins[fname] == skin.Id and ProfileM.SkinOf(u, fname) == skin.Id, "art uploaded: the skin is sold and worn by " .. fname)
+	send(u, "Train", skin.Fighter)
+	E.__STEP(0.5)
+	check(u.Character and u.Character:GetAttribute("Skin") == skin.Id, "the fighter's body carries the skin for every client")
+	send(u, "Equip", "Skin", fname)
+	check(d.Equipped.Skins[fname] == nil and u.Character:GetAttribute("Skin") == "", "Equip(Skin, fighter): own colours again, the body too")
+	send(u, "Equip", skin.Id)
+	-- emotes: owned, in a match, not too often
+	send(u, "Emote", "EmoteGG")
+	check(u.Character:GetAttribute("EmoteN") == nil, "an emote you do not own does nothing")
+	local emote
+	for _, it in ipairs(C.Items) do
+		if it.Kind == "Emote" and (it.Price or 0) > 0 then
+			emote = it
+			break
+		end
+	end
+	send(u, "Buy", emote.Id)
+	send(u, "Emote", emote.Id)
+	check(u.Character:GetAttribute("EmoteId") == emote.Id and u.Character:GetAttribute("EmoteN") == 1, "an owned emote shows over the fighter")
+	send(u, "Emote", emote.Id)
+	check(u.Character:GetAttribute("EmoteN") == 1, "not again before " .. C.EmoteGap .. "s")
+	E.__STEP(C.EmoteGap)
+	send(u, "Emote", emote.Id)
+	check(u.Character:GetAttribute("EmoteN") == 2, "and again after")
+	-- loadouts: 2 slots, 5 with the pass; a preset puts everything back
+	send(u, "SaveLoadout", 1, "MAIN")
+	send(u, "Equip", emote.Kind)
+	send(u, "Equip", "Skin", fname)
+	send(u, "UseLoadout", 1)
+	check(d.Loadouts[1].Name == "MAIN" and d.Equipped.Emote == emote.Id and d.Equipped.Skins[fname] == skin.Id, "a saved loadout puts every slot and skin back")
+	send(u, "SaveLoadout", 3, "X")
+	check(d.Loadouts[3] == nil, "slot 3 needs the loadout pass")
+	ProfileM.SetPass(u, "Loadouts", true)
+	send(u, "SaveLoadout", 3, "X")
+	check(d.Loadouts[3] and d.Loadouts[3].Name == "X", "with the pass: " .. C.LoadoutSlots(d.Passes) .. " slots")
+	-- bundles: the items for good, plus coins; all owned already: the refund instead
+	local B = C.Bundles[1]
+	B.Id = 7001
+	local function receipt(id, product)
+		local out
+		E.task.spawn(function()
+			out = Purch.ProcessReceipt({ PlayerId = 951, ProductId = product, PurchaseId = id, CurrencySpent = 1 })
+		end)
+		E.__STEP(1)
+		return out
+	end
+	c0 = d.Coins
+	check(receipt("b-1", 7001) == Dec.PurchaseGranted, "a bundle receipt: granted")
+	local all = true
+	for _, id in ipairs(B.Grants) do
+		all = all and d.Owned[id] == true
+	end
+	check(all and d.Coins == c0 + (B.Coins or 0) and store.data["u951"].Receipts["b-1"], "every bundle item owned, its coins paid, saved with the receipt")
+	check(receipt("b-1", 7001) == Dec.PurchaseGranted and d.Coins == c0 + (B.Coins or 0), "the same receipt twice: nothing twice")
+	check(receipt("b-2", 7001) == Dec.PurchaseGranted and d.Coins == c0 + 2 * (B.Coins or 0) + (B.Refund or 0), "bought again with everything owned: the refund in coins, nothing lost")
+	B.Id = 0
+	-- THE SEASON: off until dated; then XP, missions, claims, premium, and the end pays what was left
+	local S = C.Season
+	local now = 1700000000 + 100
+	SeasonM.Now = function()
+		return now
+	end
+	check(SeasonM.Ensure(u).Id == nil, "no season dated: nothing runs")
+	S.StartsAt, S.EndsAt = 1700000000, 1700000000 + 30 * 86400
+	S.PremiumProduct.Id = 7002
+	local s = SeasonM.Ensure(u)
+	check(s.Id == S.Id and s.Xp == 0, "the season starts: the profile joins it")
+	check(receipt("sp-0", 7002) == Dec.PurchaseGranted and d.Season.Premium, "the premium track: bought (a receipt, saved)")
+	c0 = d.Coins
+	check(receipt("sp-1", 7002) == Dec.PurchaseGranted and d.Coins == c0 + Purch.SeasonRefund, "premium again: refunded in coins")
+	ProgM.Match(u, { Won = true, Cpu = "Normal", Fighter = fname, Rate = 1 })
+	check(d.Season.Xp > 0, "a match's XP counts for the season (" .. d.Season.Xp .. ")")
+	SeasonM.Count(u, "ArcadeClears", 3)
+	check(d.Season.Done.S_Arcade3 == true, "a season mission completes and pays season XP")
+	send(u, "SeasonClaim", S.Levels, "Free")
+	check(not d.Season.Free[tostring(S.Levels)], "a level not reached cannot be claimed")
+	d.Season.Xp = 5 * S.XpPerLevel
+	c0 = d.Coins
+	send(u, "SeasonClaim", 1, "Free")
+	check(d.Season.Free["1"] and d.Coins == c0 + S.Free[1].Coins, "level 1 free: claimed, coins paid")
+	send(u, "SeasonClaim", 1, "Free")
+	check(d.Coins == c0 + S.Free[1].Coins, "claimed twice: paid once")
+	send(u, "SeasonClaim", 1, "Premium")
+	check(d.Season.Prem["1"] and d.Owned[S.Premium[1].Item], "level 1 premium: its item owned")
+	send(u, "SeasonClaim", 2, "Free")
+	check(not d.Season.Free["2"], "a level with no reward on that track: nothing")
+	ProfileM.Leave(u)
+	E.__STEP(0.5)
+	check(store.data["u951"].Season.Free["1"] == true and store.data["u951"].Season.Premium == true, "the season saves (string keys: a DataStore cannot hold gaps)")
+	u = addPlayer("Collector", 951)
+	E.__STEP(0.6)
+	d = ProfileM.Get(u)
+	check(d.Season.Id == S.Id and d.Season.Premium and d.Season.Free["1"] and d.Season.Xp == 5 * S.XpPerLevel, "and loads back the same")
+	now = S.EndsAt + 10
+	c0 = d.Coins
+	SeasonM.Ensure(u)
+	check(d.Season.Free["5"] and d.Owned[S.Free[5].Item] and d.Season.Prem["4"] and d.Coins == c0 + S.Free[3].Coins + S.Premium[2].Coins + S.Premium[4].Coins, "the season ended: everything reached and not claimed is paid")
+	ProgM.Match(u, { Won = true, Cpu = "Normal", Fighter = fname, Rate = 1 })
+	check(d.Season.Xp == 5 * S.XpPerLevel, "after the end: no more season XP")
+	S.StartsAt, S.EndsAt, S.PremiumProduct.Id = 0, 0, 0
+	SeasonM.Now = os.time
+	-- THE CLUB: subscription checked with retries; coins once a month, the month's gift kept, club items only while on
+	C.Club.Id = "EXP-TEST"
+	E.__shared.SUBS = { ["951:EXP-TEST"] = true }
+	c0 = d.Coins
+	Purch.CheckClub(u)
+	local month = C.Month()
+	check(d.Club.Active and u:GetAttribute("Club") and d.Owned.BannerClub and d.Coins == c0 + C.Club.MonthlyCoins and d.Club.Month == month, "subscribed: club on, its items, the month's coins")
+	Purch.CheckClub(u)
+	check(d.Coins == c0 + C.Club.MonthlyCoins, "checked again the same month: coins once")
+	send(u, "Equip", "BannerClub")
+	check(d.Equipped.Banner == "BannerClub", "club nameplate worn")
+	E.__shared.SUB_FAIL = 99
+	Purch.Backoff = 0.05
+	E.task.spawn(Purch.CheckClub, u)
+	E.__STEP(1)
+	E.__shared.SUB_FAIL = 0
+	check(d.Club.Active, "a failed check takes nothing away")
+	E.__shared.SUBS = {}
+	MPS.Parent = MPS.Parent
+	Players.UserSubscriptionStatusChanged:Fire(u, "EXP-TEST")
+	E.__STEP(0.5)
+	check(not d.Club.Active and d.Equipped.Banner == nil and d.Owned.BannerClub, "the subscription ended (Roblox says so): club items come off, still owned for a return")
+	send(u, "Equip", "BannerClub")
+	check(d.Equipped.Banner == nil, "and cannot be worn until the club is back")
+	C.Club.Id = ""
+	skin.Sheets = { 0 }
+	Players.PlayerRemoving:Fire(u)
+	E.__STEP(0.5)
+	errors("cosmetics")
+end
+
 -- PROGRESSION (master plan phase 9): levels, mastery, missions, login gifts; all in the profile, schema 4
 do
 	local ProfileM = env.require(sfolder.Profile)

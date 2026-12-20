@@ -32,6 +32,7 @@ local Profile = require(script.Parent:WaitForChild("Profile"))
 local Purchases = { Retries = 3, Backoff = 2, SeasonRefund = 800 }
 local PRODUCTS = DuelConfig.Products
 local Cosmetics = DuelConfig.Cosmetics
+local Season = require(script.Parent:WaitForChild("Season"))
 
 function Purchases.ProductOf(productId)
 	if type(productId) ~= "number" or productId <= 0 then
@@ -96,8 +97,8 @@ function Purchases.ProcessReceipt(receipt)
 		warn("[Duels] receipt for unknown product " .. tostring(receipt.ProductId) .. ": kept for later")
 		return NOT_YET
 	end
-	if kind == "season" and Purchases.EnsureSeason then
-		Purchases.EnsureSeason(player) -- the profile is on this season before premium is set
+	if kind == "season" then
+		Season.Ensure(player) -- the profile is on this season before premium is set
 	end
 	local res = Profile.Receipt(player, tostring(receipt.PurchaseId), function(d)
 		grant(player, entry, kind, d)

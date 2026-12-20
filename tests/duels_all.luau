@@ -542,7 +542,7 @@ local EVENTS = {
 	Chatted = true, Equipped = true, Unequipped = true, FocusLost = true, MoveToFinished = true, Ended = true, Completed = true,
 	OnServerInvoke = false, AttributeChanged = true, Seated = true, Jumping = true, Died2 = true, CharacterAppearanceLoaded = true,
 	Idled = true, InputBegan = true, DidLoop = true, Played = true, Stopped = true, Loaded = true,
-	PromptGamePassPurchaseFinished = true,
+	PromptGamePassPurchaseFinished = true, UserSubscriptionStatusChanged = true,
 }
 local DEFAULTS = {
 	BasePart = function(o)
@@ -1389,6 +1389,18 @@ function methods:PromptGamePassPurchase(p, id)
 end
 function methods:PromptProductPurchase(p, id)
 	log("PromptProductPurchase", p.Name, id)
+end
+-- tests: SHARED.SUBS["userId:EXP-id"] = true is subscribed; SHARED.SUB_FAIL = n makes the next n checks error
+function methods:GetUserSubscriptionStatusAsync(p, id)
+	if (SHARED.SUB_FAIL or 0) > 0 then
+		SHARED.SUB_FAIL -= 1
+		error("HTTP 500 (mock)")
+	end
+	local on = (SHARED.SUBS or {})[tostring(p.UserId) .. ":" .. tostring(id)] == true
+	return { IsSubscribed = on, IsRenewing = on }
+end
+function methods:PromptSubscriptionPurchase(p, id)
+	log("PromptSubscriptionPurchase", p.Name, id)
 end
 
 -- misc services
@@ -6934,6 +6946,7 @@ local Security = require(script.Parent:WaitForChild("Security"))
 local MatchManager = require(script.Parent:WaitForChild("MatchManager"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
 local Leaderboard = require(script.Parent:WaitForChild("Leaderboard"))
+local Season = require(script.Parent:WaitForChild("Season"))
 local Purchases = require(script.Parent:WaitForChild("Purchases"))
 local Report = require(script.Parent:WaitForChild("Report"))
 local Party = require(script.Parent:WaitForChild("Party"))
@@ -6959,6 +6972,7 @@ Settings.Init(Net)
 Profile.Init(Net)
 Purchases.Init()
 Progress.Init(Net)
+Season.Init(Net)
 Leaderboard.Init(Net)
 -- LEADERBOARDS: your saved online numbers go up to the boards; a board is sent when asked for
 local function boards(player)
@@ -6985,6 +6999,15 @@ local function join(player)
 end
 
 local lastPick = {}
+
+-- the player's cosmetics ride on the body (every client draws them): each slot, plus the fighter's skin
+local function dress(player, m)
+	for _, slot in ipairs(DuelConfig.Cosmetics.Slots) do
+		m:SetAttribute(slot, player:GetAttribute(slot) or "")
+	end
+	local r = DuelConfig.Roster[player:GetAttribute("Fighter") or 0]
+	m:SetAttribute("Skin", r and Profile.SkinOf(player, r.Name) or "")
+end
 local arcade = {} -- player -> { Fighter, Ladder = { fighter ids }, Stage }
 local tutorial = {} -- player -> { Start = os.clock(), Hits = 0 } while they are in the tutorial
 
@@ -7165,10 +7188,59 @@ function Handlers.Buy(player, id)
 	end
 end
 
-function Handlers.Equip(player, id)
-	id = V.Str(id)
-	if id then
+-- Equip(id): wear an owned item; Equip(kind): take that slot off; Equip("Skin", fighterName): own colours again
+function Handlers.Equip(player, id, fighter)
+	id = V.Str(id, 40)
+	if id == "Skin" then
+		fighter = V.Str(fighter, 24)
+		if fighter then
+			Profile.Unequip(player, "Skin", fighter)
+		end
+	elseif id then
 		Profile.Equip(player, id)
+	end
+end
+
+-- LOADOUTS (presets of everything equipped)
+function Handlers.SaveLoadout(player, slot, name)
+	if V.Int(slot, 1, 16) then
+		Profile.SaveLoadout(player, slot, V.Str(name, 40))
+	end
+end
+
+function Handlers.UseLoadout(player, slot)
+	if V.Int(slot, 1, 16) then
+		Profile.UseLoadout(player, slot)
+	end
+end
+
+-- EMOTES: in a match, an owned emote over your fighter (one every Cosmetics.EmoteGap seconds). Shown by every
+-- client from the body's EmoteId / EmoteN attributes; a player can hide others' emotes in SETTINGS.
+local lastEmote = {}
+function Handlers.Emote(player, id)
+	id = V.Str(id, 40)
+	local it = id and DuelConfig.ShopById[id]
+	local d = Profile.Get(player)
+	local m = slotOf(player) and player.Character
+	if not (it and it.Kind == "Emote" and d and d.Owned[id] and m) then
+		return
+	end
+	if not DuelConfig.Cosmetics.Usable(it, d.Club.Active) then
+		return
+	end
+	local now = os.clock()
+	if lastEmote[player] and now - lastEmote[player] < DuelConfig.Cosmetics.EmoteGap then
+		return
+	end
+	lastEmote[player] = now
+	m:SetAttribute("EmoteId", id)
+	m:SetAttribute("EmoteN", (m:GetAttribute("EmoteN") or 0) + 1)
+end
+
+-- THE SEASON: claim one reward the player has reached
+function Handlers.SeasonClaim(player, level, track)
+	if V.Int(level, 1, 100) and V.OneOf(track, { Free = true, Premium = true }) then
+		Season.Claim(player, level, track)
 	end
 end
 
@@ -7434,8 +7506,7 @@ MatchManager.Init(Net, {
 	end,
 	-- the player's cosmetics ride on the body, for the versus and results screens
 	Spawned = function(player, _, _, m)
-		m:SetAttribute("Banner", player:GetAttribute("Banner") or "")
-		m:SetAttribute("Title", player:GetAttribute("Title") or "")
+		dress(player, m)
 	end,
 	MatchOver = function(inst, champ, seconds)
 		if inst.Kind == "party" then
@@ -7552,6 +7623,7 @@ Players.PlayerRemoving:Connect(function(player)
 	Profile.Leave(player)
 	Security.Forget(player)
 	lastPick[player] = nil
+	lastEmote[player] = nil
 end)
 for _, p in ipairs(Players:GetPlayers()) do
 	p:SetAttribute("Slot", 0)
@@ -7563,8 +7635,7 @@ end
 Profile.OnChanged = function(player)
 	local m = slotOf(player) and player.Character
 	if m then
-		m:SetAttribute("Banner", player:GetAttribute("Banner") or "")
-		m:SetAttribute("Title", player:GetAttribute("Title") or "")
+		dress(player, m)
 	end
 end
 
@@ -9272,9 +9343,10 @@ end
 local function flags(t, max)
 	local out = {}
 	if type(t) == "table" then
-		for k, v in pairs(t) do
-			if v == true and type(k) == "number" and k >= 1 and k <= max and k % 1 == 0 then
-				out[k] = true
+		for k, v in pairs(t) do -- string keys ("3"): a DataStore cannot save a table with gaps in its number keys
+			local n = tonumber(k)
+			if v == true and n and n >= 1 and n <= max and n % 1 == 0 then
+				out[tostring(n)] = true
 			end
 		end
 	end
@@ -9778,6 +9850,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
+local Season = require(script.Parent:WaitForChild("Season"))
 
 local BadgeService = game:GetService("BadgeService")
 
@@ -9801,6 +9874,7 @@ local function addXp(player, g, xp)
 	if xp <= 0 then
 		return
 	end
+	Season.AddXp(player, xp) -- while a season runs, account XP counts for the season too
 	local before = Progression.LevelOf(g.Xp)
 	g.Xp += math.floor(xp)
 	local after = Progression.LevelOf(g.Xp)
@@ -9841,6 +9915,7 @@ end
 local function count(player, g, stat, amount, fighter)
 	mission(player, g, g.Daily, stat, amount, fighter)
 	mission(player, g, g.Weekly, stat, amount, fighter)
+	Season.Count(player, stat, amount, fighter)
 end
 
 -- a new UTC day or week: new missions; a new day: the next login gift (the cycle never resets)
@@ -9926,6 +10001,7 @@ function Progress.Join(player)
 	if not g then
 		return
 	end
+	Season.Ensure(player) -- onto the current season (pays a finished one)
 	local fresh = refresh(player, g)
 	if achievements(player, g) > 0 or fresh then -- (catches up on anything earned before achievements existed)
 		Profile.Changed(player)
@@ -10130,6 +10206,7 @@ local Profile = require(script.Parent:WaitForChild("Profile"))
 local Purchases = { Retries = 3, Backoff = 2, SeasonRefund = 800 }
 local PRODUCTS = DuelConfig.Products
 local Cosmetics = DuelConfig.Cosmetics
+local Season = require(script.Parent:WaitForChild("Season"))
 
 function Purchases.ProductOf(productId)
 	if type(productId) ~= "number" or productId <= 0 then
@@ -10194,8 +10271,8 @@ function Purchases.ProcessReceipt(receipt)
 		warn("[Duels] receipt for unknown product " .. tostring(receipt.ProductId) .. ": kept for later")
 		return NOT_YET
 	end
-	if kind == "season" and Purchases.EnsureSeason then
-		Purchases.EnsureSeason(player) -- the profile is on this season before premium is set
+	if kind == "season" then
+		Season.Ensure(player) -- the profile is on this season before premium is set
 	end
 	local res = Profile.Receipt(player, tostring(receipt.PurchaseId), function(d)
 		grant(player, entry, kind, d)
@@ -10597,6 +10674,199 @@ end
 
 return SafeStore
 ]==],
+["Season"] = [==[--[[
+	SEASON  (ServerScriptService.Duels.Season)   the season track: levels, season missions, rewards
+	Everything about a season is data in Duels.Cosmetics.Season (levels, XP per level, missions, both tracks).
+	The season is OFF until Cosmetics.Season.StartsAt and EndsAt are both set: nothing is shown and nothing is
+	sold before then (no fake or empty pass). The data lives in the profile (Profile.Season) so it saves, locks
+	and migrates with everything else.
+
+	  XP       every point of account XP a player earns while the season runs also counts for the season, plus
+	           the season missions' own XP (Season.AddXp is called by Progress).
+	  Tracks   FREE: everyone. PREMIUM: bought with the SeasonPremium developer product (Purchases), for THIS
+	           season only. Neither gives anything that changes a fight: titles, plates, frames, emotes, effects
+	           and Clash Coins.
+	  Claim    rewards are claimed one by one (Season.Claim). Nothing reached is ever lost: when a season ends,
+	           everything reached and not claimed is paid at the player's next visit (Season.Ensure).
+
+	  Season.Ensure(player) -> record | nil    keeps the profile on the current season (pays a finished one)
+	  Season.AddXp(player, xp)                  season XP (only while a season runs)
+	  Season.Count(player, stat, amount, fighter)   season missions (Progress passes on what it counts)
+	  Season.Claim(player, level, track) -> ok, reason      track "Free" | "Premium"
+	  Season.Reached(record) -> level
+	To the client: the profile's Season (Net "Profile") and Net "Progress" { Kind = "Season" | "SeasonMission" }.
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Profile = require(script.Parent:WaitForChild("Profile"))
+
+local Cosmetics = DuelConfig.Cosmetics
+local Season = { Now = os.time }
+local net
+
+local function send(player, t)
+	if net and player.Parent then
+		net:FireClient(player, "Progress", t)
+	end
+end
+
+local function key(track)
+	return track == "Premium" and "Prem" or "Free"
+end
+
+function Season.Reached(s)
+	local def = s and Cosmetics.SeasonDef(s.Id)
+	return def and Cosmetics.SeasonLevel(s.Xp, def) or 0
+end
+
+-- pay one reward of a season (marks it claimed); false if there is nothing to pay
+local function pay(player, d, def, level, track)
+	local s = d.Season
+	local reward = def[track] and def[track][level]
+	local flag = tostring(level)
+	if not reward or s[key(track)][flag] then
+		return false
+	end
+	if track == "Premium" and not s.Premium then
+		return false
+	end
+	s[key(track)][flag] = true
+	if reward.Coins then
+		Profile.Grant(player, reward.Coins, "season:" .. def.Id .. ":" .. track .. ":" .. level)
+	elseif reward.Item and DuelConfig.ShopById[reward.Item] then
+		d.Owned[reward.Item] = true
+	end
+	return true
+end
+
+-- everything reached and not claimed (used when a season is over)
+local function payAll(player, d, def)
+	local reached = Cosmetics.SeasonLevel(d.Season.Xp, def)
+	local paid = 0
+	for level = 1, reached do
+		for _, track in ipairs({ "Free", "Premium" }) do
+			if pay(player, d, def, level, track) then
+				paid += 1
+			end
+		end
+	end
+	return paid
+end
+
+function Season.Ensure(player)
+	local d = Profile.Get(player)
+	if not d then
+		return nil
+	end
+	local now = Season.Now()
+	local S = Cosmetics.Season
+	local s = d.Season
+	local old = s.Id and Cosmetics.SeasonDef(s.Id)
+	-- a finished season (an older one, or this one after its end): pay what was reached, once
+	if old and (s.Id ~= S.Id or Cosmetics.SeasonEnded(now, old)) then
+		local paid = payAll(player, d, old)
+		if paid > 0 then
+			send(player, { Kind = "SeasonPaid", Id = s.Id, Count = paid })
+			Profile.Changed(player)
+		end
+	end
+	if Cosmetics.SeasonActive(now, S) and s.Id ~= S.Id then
+		d.Season = Profile.CleanSeason({ Id = S.Id })
+		Profile.Changed(player)
+	end
+	return d.Season
+end
+
+local function current(player)
+	if not Cosmetics.SeasonActive(Season.Now()) then
+		return nil
+	end
+	local s = Season.Ensure(player)
+	return s and s.Id == Cosmetics.Season.Id and s or nil
+end
+
+function Season.AddXp(player, xp)
+	xp = math.floor(tonumber(xp) or 0)
+	local s = xp > 0 and current(player)
+	if not s then
+		return
+	end
+	local S = Cosmetics.Season
+	local before = Cosmetics.SeasonLevel(s.Xp, S)
+	s.Xp = math.min(s.Xp + xp, S.Levels * S.XpPerLevel)
+	local after = Cosmetics.SeasonLevel(s.Xp, S)
+	if after > before then
+		send(player, { Kind = "Season", Level = after, Before = before })
+	end
+end
+
+function Season.Count(player, stat, amount, fighter)
+	local s = current(player)
+	if not s then
+		return
+	end
+	for _, m in ipairs(Cosmetics.Season.Missions) do
+		if m.Stat == stat and not s.Done[m.Id] then
+			local n
+			if stat == "Fighters" then
+				local set = type(s.Stats[stat]) == "table" and s.Stats[stat] or {}
+				s.Stats[stat] = set
+				if type(fighter) == "string" then
+					set[fighter] = true
+				end
+				n = 0
+				for _ in pairs(set) do
+					n += 1
+				end
+			else
+				s.Stats[stat] = (tonumber(s.Stats[stat]) or 0) + (amount or 1)
+				n = s.Stats[stat]
+			end
+			if n >= m.Goal then
+				s.Done[m.Id] = true
+				send(player, { Kind = "SeasonMission", Id = m.Id, Text = m.Text, Xp = m.Xp })
+				Season.AddXp(player, m.Xp)
+			end
+		end
+	end
+end
+
+function Season.Claim(player, level, track)
+	if type(level) ~= "number" or level % 1 ~= 0 or (track ~= "Free" and track ~= "Premium") then
+		return false, "bad"
+	end
+	local d = Profile.Get(player)
+	if not d or not Profile.Loaded(player) then
+		return false, "data"
+	end
+	local s = Season.Ensure(player)
+	local def = s and s.Id and Cosmetics.SeasonDef(s.Id)
+	if not def or level < 1 or level > def.Levels then
+		return false, "season"
+	end
+	if not (def[track] and def[track][level]) then
+		return false, "none"
+	end
+	if level > Cosmetics.SeasonLevel(s.Xp, def) then
+		return false, "level"
+	end
+	if track == "Premium" and not s.Premium then
+		return false, "premium"
+	end
+	if s[key(track)][tostring(level)] then
+		return false, "claimed"
+	end
+	pay(player, d, def, level, track)
+	Profile.Changed(player)
+	return true
+end
+
+function Season.Init(remote)
+	net = remote
+end
+
+return Season
+]==],
 ["Security"] = [==[--[[
 	SECURITY  (ServerScriptService.Duels.Security)   what the server checks before it believes a client
 	SERVER AUTHORITY (who decides what):
@@ -10625,7 +10895,7 @@ local GROUPS = {
 	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Block = "Combat", Dodge = "Combat", Stance = "Combat", Throw = "Combat", Burst = "Combat", Recover = "Combat",
 	Pick = "Menu", Train = "Menu", VsCpu = "Menu", Arcade = "Menu", ArcadeNext = "Menu", Tutorial = "Menu",
 	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu",
-	TutorialDone = "Menu", TutorialSkip = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", TrainSwap = "Menu", Board = "Menu", Reroll = "Menu",
+	TutorialDone = "Menu", TutorialSkip = "Menu", SaveLoadout = "Menu", UseLoadout = "Menu", Emote = "Menu", SeasonClaim = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", TrainSwap = "Menu", Board = "Menu", Reroll = "Menu",
 	PartyCreate = "Menu", PartyJoin = "Menu", PartyLeave = "Menu", PartyInvite = "Menu", PartyAnswer = "Menu", PartyTeam = "Menu",
 	PartyMode = "Menu", PartyFighter = "Menu", PartyKick = "Menu", PartyStart = "Menu", PartyMap = "Menu",
 }
@@ -28632,6 +28902,229 @@ do
 	Players.PlayerRemoving:Fire(fresh)
 	E.__STEP(0.5)
 	errors("purchases")
+end
+
+-- COSMETICS, BUNDLES, THE SEASON, THE CLUB (monetisation phases 1-8): every flow, with ids still 0
+do
+	local Purch = env.require(sfolder.Purchases)
+	local ProfileM = env.require(sfolder.Profile)
+	local SeasonM = env.require(sfolder.Season)
+	local ProgM = env.require(sfolder.Progress)
+	local C = DuelConfig.Cosmetics
+	local Dec = E.Enum.ProductPurchaseDecision
+	local store = E.__shared.STORES["DuelProfile_v1"]
+	local MPS = E.game:GetService("MarketplaceService")
+	local byId = DuelConfig.ShopById
+	-- the catalogue: every item real, every grant and reward points at a real item, nothing paid is random
+	local kinds, bad = {}, {}
+	for k in pairs(C.Kinds) do
+		kinds[k] = true
+	end
+	for _, it in ipairs(C.Items) do
+		if not kinds[it.Kind] or byId[it.Id] ~= it then
+			table.insert(bad, it.Id)
+		end
+	end
+	local function real(list, where)
+		for _, id in ipairs(list or {}) do
+			if not byId[id] then
+				table.insert(bad, where .. ":" .. id)
+			end
+		end
+	end
+	for _, pass in ipairs(C.Passes) do
+		real(pass.Grants, pass.Key)
+		check(pass.Id == 0, pass.Key .. ": no made-up pass id")
+	end
+	for _, b in ipairs(C.Bundles) do
+		real(b.Grants, b.Key)
+		check(b.Id == 0, b.Key .. ": no made-up product id")
+	end
+	for _, id in pairs(C.Club.Monthly) do
+		real({ id }, "club")
+	end
+	for _, track in ipairs({ "Free", "Premium" }) do
+		for level, r in pairs(C.Season[track]) do
+			if r.Item then
+				real({ r.Item }, "season" .. track .. level)
+			end
+			check(level >= 1 and level <= C.Season.Levels and (r.Item or (r.Coins or 0) > 0), "season " .. track .. " " .. level .. ": a real reward")
+		end
+	end
+	check(#bad == 0, "every cosmetic, grant and reward is a real item (" .. table.concat(bad, ",") .. ")")
+	check(C.Club.Id == "" and C.Season.PremiumProduct.Id == 0 and C.Season.StartsAt == 0, "no made-up subscription or season product, and the season is off until you date it")
+	local skins = 0
+	for _, it in ipairs(C.Items) do
+		if it.Kind == "Skin" then
+			skins += 1
+			check(DuelConfig.Roster[it.Fighter] and not C.ForSale(it), it.Id .. ": a skin for a real fighter, not on sale before its art is uploaded")
+		end
+	end
+	check(skins == #DuelConfig.Roster, "one skin for each of the " .. #DuelConfig.Roster .. " fighters")
+	-- buying, equipping and taking off; club and pass items are never sold for coins
+	local u = addPlayer("Collector", 951)
+	E.__STEP(0.6)
+	local d = ProfileM.Get(u)
+	ProfileM.Grant(u, 20000, "test")
+	local trail = byId.TrailEmber or C.Items[1]
+	for _, it in ipairs(C.Items) do
+		if it.Kind == "Trail" and (it.Price or 0) > 0 then
+			trail = it
+			break
+		end
+	end
+	send(u, "Buy", trail.Id)
+	check(d.Owned[trail.Id] and d.Equipped.Trail == trail.Id and u:GetAttribute("Trail") == trail.Id, "a trail: bought for coins, worn at once, on the player")
+	send(u, "Equip", "Trail")
+	check(d.Equipped.Trail == nil and u:GetAttribute("Trail") == "", "Equip(kind) takes it off")
+	local c0 = d.Coins
+	send(u, "Buy", "BannerClub")
+	send(u, "Buy", "EmoteThanks")
+	check(d.Coins == c0 and not d.Owned.BannerClub and not d.Owned.EmoteThanks, "club and pass items are never sold for coins")
+	-- a skin, once its art is uploaded
+	local skin
+	for _, it in ipairs(C.Items) do
+		if it.Kind == "Skin" then
+			skin = it
+			break
+		end
+	end
+	local fname = DuelConfig.Roster[skin.Fighter].Name
+	send(u, "Buy", skin.Id)
+	check(not d.Owned[skin.Id], "a skin without art cannot be bought")
+	skin.Sheets = { 4242 }
+	send(u, "Buy", skin.Id)
+	check(d.Owned[skin.Id] and d.Equipped.Skins[fname] == skin.Id and ProfileM.SkinOf(u, fname) == skin.Id, "art uploaded: the skin is sold and worn by " .. fname)
+	send(u, "Train", skin.Fighter)
+	E.__STEP(0.5)
+	check(u.Character and u.Character:GetAttribute("Skin") == skin.Id, "the fighter's body carries the skin for every client")
+	send(u, "Equip", "Skin", fname)
+	check(d.Equipped.Skins[fname] == nil and u.Character:GetAttribute("Skin") == "", "Equip(Skin, fighter): own colours again, the body too")
+	send(u, "Equip", skin.Id)
+	-- emotes: owned, in a match, not too often
+	send(u, "Emote", "EmoteGG")
+	check(u.Character:GetAttribute("EmoteN") == nil, "an emote you do not own does nothing")
+	local emote
+	for _, it in ipairs(C.Items) do
+		if it.Kind == "Emote" and (it.Price or 0) > 0 then
+			emote = it
+			break
+		end
+	end
+	send(u, "Buy", emote.Id)
+	send(u, "Emote", emote.Id)
+	check(u.Character:GetAttribute("EmoteId") == emote.Id and u.Character:GetAttribute("EmoteN") == 1, "an owned emote shows over the fighter")
+	send(u, "Emote", emote.Id)
+	check(u.Character:GetAttribute("EmoteN") == 1, "not again before " .. C.EmoteGap .. "s")
+	E.__STEP(C.EmoteGap)
+	send(u, "Emote", emote.Id)
+	check(u.Character:GetAttribute("EmoteN") == 2, "and again after")
+	-- loadouts: 2 slots, 5 with the pass; a preset puts everything back
+	send(u, "SaveLoadout", 1, "MAIN")
+	send(u, "Equip", emote.Kind)
+	send(u, "Equip", "Skin", fname)
+	send(u, "UseLoadout", 1)
+	check(d.Loadouts[1].Name == "MAIN" and d.Equipped.Emote == emote.Id and d.Equipped.Skins[fname] == skin.Id, "a saved loadout puts every slot and skin back")
+	send(u, "SaveLoadout", 3, "X")
+	check(d.Loadouts[3] == nil, "slot 3 needs the loadout pass")
+	ProfileM.SetPass(u, "Loadouts", true)
+	send(u, "SaveLoadout", 3, "X")
+	check(d.Loadouts[3] and d.Loadouts[3].Name == "X", "with the pass: " .. C.LoadoutSlots(d.Passes) .. " slots")
+	-- bundles: the items for good, plus coins; all owned already: the refund instead
+	local B = C.Bundles[1]
+	B.Id = 7001
+	local function receipt(id, product)
+		local out
+		E.task.spawn(function()
+			out = Purch.ProcessReceipt({ PlayerId = 951, ProductId = product, PurchaseId = id, CurrencySpent = 1 })
+		end)
+		E.__STEP(1)
+		return out
+	end
+	c0 = d.Coins
+	check(receipt("b-1", 7001) == Dec.PurchaseGranted, "a bundle receipt: granted")
+	local all = true
+	for _, id in ipairs(B.Grants) do
+		all = all and d.Owned[id] == true
+	end
+	check(all and d.Coins == c0 + (B.Coins or 0) and store.data["u951"].Receipts["b-1"], "every bundle item owned, its coins paid, saved with the receipt")
+	check(receipt("b-1", 7001) == Dec.PurchaseGranted and d.Coins == c0 + (B.Coins or 0), "the same receipt twice: nothing twice")
+	check(receipt("b-2", 7001) == Dec.PurchaseGranted and d.Coins == c0 + 2 * (B.Coins or 0) + (B.Refund or 0), "bought again with everything owned: the refund in coins, nothing lost")
+	B.Id = 0
+	-- THE SEASON: off until dated; then XP, missions, claims, premium, and the end pays what was left
+	local S = C.Season
+	local now = 1700000000 + 100
+	SeasonM.Now = function()
+		return now
+	end
+	check(SeasonM.Ensure(u).Id == nil, "no season dated: nothing runs")
+	S.StartsAt, S.EndsAt = 1700000000, 1700000000 + 30 * 86400
+	S.PremiumProduct.Id = 7002
+	local s = SeasonM.Ensure(u)
+	check(s.Id == S.Id and s.Xp == 0, "the season starts: the profile joins it")
+	check(receipt("sp-0", 7002) == Dec.PurchaseGranted and d.Season.Premium, "the premium track: bought (a receipt, saved)")
+	c0 = d.Coins
+	check(receipt("sp-1", 7002) == Dec.PurchaseGranted and d.Coins == c0 + Purch.SeasonRefund, "premium again: refunded in coins")
+	ProgM.Match(u, { Won = true, Cpu = "Normal", Fighter = fname, Rate = 1 })
+	check(d.Season.Xp > 0, "a match's XP counts for the season (" .. d.Season.Xp .. ")")
+	SeasonM.Count(u, "ArcadeClears", 3)
+	check(d.Season.Done.S_Arcade3 == true, "a season mission completes and pays season XP")
+	send(u, "SeasonClaim", S.Levels, "Free")
+	check(not d.Season.Free[tostring(S.Levels)], "a level not reached cannot be claimed")
+	d.Season.Xp = 5 * S.XpPerLevel
+	c0 = d.Coins
+	send(u, "SeasonClaim", 1, "Free")
+	check(d.Season.Free["1"] and d.Coins == c0 + S.Free[1].Coins, "level 1 free: claimed, coins paid")
+	send(u, "SeasonClaim", 1, "Free")
+	check(d.Coins == c0 + S.Free[1].Coins, "claimed twice: paid once")
+	send(u, "SeasonClaim", 1, "Premium")
+	check(d.Season.Prem["1"] and d.Owned[S.Premium[1].Item], "level 1 premium: its item owned")
+	send(u, "SeasonClaim", 2, "Free")
+	check(not d.Season.Free["2"], "a level with no reward on that track: nothing")
+	ProfileM.Leave(u)
+	E.__STEP(0.5)
+	check(store.data["u951"].Season.Free["1"] == true and store.data["u951"].Season.Premium == true, "the season saves (string keys: a DataStore cannot hold gaps)")
+	u = addPlayer("Collector", 951)
+	E.__STEP(0.6)
+	d = ProfileM.Get(u)
+	check(d.Season.Id == S.Id and d.Season.Premium and d.Season.Free["1"] and d.Season.Xp == 5 * S.XpPerLevel, "and loads back the same")
+	now = S.EndsAt + 10
+	c0 = d.Coins
+	SeasonM.Ensure(u)
+	check(d.Season.Free["5"] and d.Owned[S.Free[5].Item] and d.Season.Prem["4"] and d.Coins == c0 + S.Free[3].Coins + S.Premium[2].Coins + S.Premium[4].Coins, "the season ended: everything reached and not claimed is paid")
+	ProgM.Match(u, { Won = true, Cpu = "Normal", Fighter = fname, Rate = 1 })
+	check(d.Season.Xp == 5 * S.XpPerLevel, "after the end: no more season XP")
+	S.StartsAt, S.EndsAt, S.PremiumProduct.Id = 0, 0, 0
+	SeasonM.Now = os.time
+	-- THE CLUB: subscription checked with retries; coins once a month, the month's gift kept, club items only while on
+	C.Club.Id = "EXP-TEST"
+	E.__shared.SUBS = { ["951:EXP-TEST"] = true }
+	c0 = d.Coins
+	Purch.CheckClub(u)
+	local month = C.Month()
+	check(d.Club.Active and u:GetAttribute("Club") and d.Owned.BannerClub and d.Coins == c0 + C.Club.MonthlyCoins and d.Club.Month == month, "subscribed: club on, its items, the month's coins")
+	Purch.CheckClub(u)
+	check(d.Coins == c0 + C.Club.MonthlyCoins, "checked again the same month: coins once")
+	send(u, "Equip", "BannerClub")
+	check(d.Equipped.Banner == "BannerClub", "club nameplate worn")
+	E.__shared.SUB_FAIL = 99
+	Purch.Backoff = 0.05
+	E.task.spawn(Purch.CheckClub, u)
+	E.__STEP(1)
+	E.__shared.SUB_FAIL = 0
+	check(d.Club.Active, "a failed check takes nothing away")
+	E.__shared.SUBS = {}
+	MPS.Parent = MPS.Parent
+	Players.UserSubscriptionStatusChanged:Fire(u, "EXP-TEST")
+	E.__STEP(0.5)
+	check(not d.Club.Active and d.Equipped.Banner == nil and d.Owned.BannerClub, "the subscription ended (Roblox says so): club items come off, still owned for a return")
+	send(u, "Equip", "BannerClub")
+	check(d.Equipped.Banner == nil, "and cannot be worn until the club is back")
+	C.Club.Id = ""
+	skin.Sheets = { 0 }
+	Players.PlayerRemoving:Fire(u)
+	E.__STEP(0.5)
+	errors("cosmetics")
 end
 
 -- PROGRESSION (master plan phase 9): levels, mastery, missions, login gifts; all in the profile, schema 4

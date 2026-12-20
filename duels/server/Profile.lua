@@ -181,9 +181,10 @@ end
 local function flags(t, max)
 	local out = {}
 	if type(t) == "table" then
-		for k, v in pairs(t) do
-			if v == true and type(k) == "number" and k >= 1 and k <= max and k % 1 == 0 then
-				out[k] = true
+		for k, v in pairs(t) do -- string keys ("3"): a DataStore cannot save a table with gaps in its number keys
+			local n = tonumber(k)
+			if v == true and n and n >= 1 and n <= max and n % 1 == 0 then
+				out[tostring(n)] = true
 			end
 		end
 	end

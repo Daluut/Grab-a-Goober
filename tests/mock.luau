@@ -542,7 +542,7 @@ local EVENTS = {
 	Chatted = true, Equipped = true, Unequipped = true, FocusLost = true, MoveToFinished = true, Ended = true, Completed = true,
 	OnServerInvoke = false, AttributeChanged = true, Seated = true, Jumping = true, Died2 = true, CharacterAppearanceLoaded = true,
 	Idled = true, InputBegan = true, DidLoop = true, Played = true, Stopped = true, Loaded = true,
-	PromptGamePassPurchaseFinished = true,
+	PromptGamePassPurchaseFinished = true, UserSubscriptionStatusChanged = true,
 }
 local DEFAULTS = {
 	BasePart = function(o)
@@ -1389,6 +1389,18 @@ function methods:PromptGamePassPurchase(p, id)
 end
 function methods:PromptProductPurchase(p, id)
 	log("PromptProductPurchase", p.Name, id)
+end
+-- tests: SHARED.SUBS["userId:EXP-id"] = true is subscribed; SHARED.SUB_FAIL = n makes the next n checks error
+function methods:GetUserSubscriptionStatusAsync(p, id)
+	if (SHARED.SUB_FAIL or 0) > 0 then
+		SHARED.SUB_FAIL -= 1
+		error("HTTP 500 (mock)")
+	end
+	local on = (SHARED.SUBS or {})[tostring(p.UserId) .. ":" .. tostring(id)] == true
+	return { IsSubscribed = on, IsRenewing = on }
+end
+function methods:PromptSubscriptionPurchase(p, id)
+	log("PromptSubscriptionPurchase", p.Name, id)
 end
 
 -- misc services
