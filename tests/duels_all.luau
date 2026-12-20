@@ -1621,8 +1621,8 @@ Cosmetics.EmoteTime = 1.8 -- how long the bubble stays up
 
 Cosmetics.Items = {
 	-- CHARACTER SKINS: one costume per fighter (Recolor = { hue turn in degrees, saturation x, brightness x [, grey tint hue, grey tint amount] })
-	{ Id = "SkinKodi", Kind = "Skin", Fighter = 1, Name = "KODI: GLACIER HIDE", Price = 1000, Sheets = { 110095831571087 }, UltSheet = 0, Recolor = { 200, 0.95, 0.95 }, Desc = "A pelt bleached by the long winter." },
-	{ Id = "SkinVolt", Kind = "Skin", Fighter = 2, Name = "VOLT: RED ALERT", Price = 1000, Sheets = { 121586626515025 }, UltSheet = 0, Recolor = { 150, 1.8, 0.9 }, Desc = "Armour painted for the emergency shift." },
+	{ Id = "SkinKodi", Kind = "Skin", Fighter = 1, Name = "KODI: GLACIER HIDE", Price = 1000, Sheets = { 110095831571087 }, UltSheet = 130186663325756, Recolor = { 200, 0.95, 0.95 }, Desc = "A pelt bleached by the long winter." },
+	{ Id = "SkinVolt", Kind = "Skin", Fighter = 2, Name = "VOLT: RED ALERT", Price = 1000, Sheets = { 121586626515025 }, UltSheet = 78377795563414, Recolor = { 150, 1.8, 0.9 }, Desc = "Armour painted for the emergency shift." },
 	{ Id = "SkinGanto", Kind = "Skin", Fighter = 3, Name = "GANTO: JADE VOW", Price = 1000, Sheets = { 105524284339611 }, Recolor = { 110, 0.9, 0.95 }, Desc = "The robes of the inner temple." },
 	{ Id = "SkinOdo", Kind = "Skin", Fighter = 4, Name = "ODO: AUTUMN WARDEN", Price = 1000, Sheets = { 116618246360355 }, Recolor = { -20, 1.2, 1 }, Desc = "The forest's colours after the first frost." },
 	{ Id = "SkinBrakka", Kind = "Skin", Fighter = 5, Name = "BRAKKA: BLUE IRON", Price = 1000, Sheets = { 119638078438083 }, Recolor = { 190, 0.9, 0.95 }, Desc = "Furs from the northern ridge, iron to match." },
@@ -1630,7 +1630,7 @@ Cosmetics.Items = {
 	{ Id = "SkinMarlo", Kind = "Skin", Fighter = 7, Name = "MARLO: SODIUM NIGHTS", Price = 1000, Sheets = { 98802221281874 }, Recolor = { 170, 1.05, 1 }, Desc = "Under the orange street lamps." },
 	{ Id = "SkinNyx", Kind = "Skin", Fighter = 8, Name = "NYX: GREEN SIGNAL", Price = 1000, Sheets = { 96007657421089 }, Recolor = { -120, 1.1, 1 }, Desc = "Every light on the board says go." },
 	{ Id = "SkinRime", Kind = "Skin", Fighter = 9, Name = "RIME: BLOOD MOON", Price = 1000, Sheets = { 95388820603340 }, Recolor = { 150, 1.1, 0.9 }, Desc = "Ice that froze under a red sky." },
-	{ Id = "SkinLin", Kind = "Skin", Fighter = 10, Name = "LIN: PLUM BLOSSOM", Price = 1000, Sheets = { 112105636078334 }, UltSheet = 0, Recolor = { 170, 0.9, 1.05 }, Desc = "Charms tied for the spring festival." },
+	{ Id = "SkinLin", Kind = "Skin", Fighter = 10, Name = "LIN: PLUM BLOSSOM", Price = 1000, Sheets = { 112105636078334 }, UltSheet = 81129244207229, Recolor = { 170, 0.9, 1.05 }, Desc = "Charms tied for the spring festival." },
 	{ Id = "SkinTink", Kind = "Skin", Fighter = 11, Name = "TINK: COBALT COIL", Price = 1000, Sheets = { 115833843406134 }, Recolor = { 180, 1, 1 }, Desc = "Painted in the workshop's spare blue." },
 	{ Id = "SkinAurel", Kind = "Skin", Fighter = 12, Name = "AUREL: VERDIGRIS", Price = 1000, Sheets = { 117548310103494 }, Recolor = { 150, 1, 1, 30, 0.2 }, Desc = "Bronze armour gone green with age." },
 	{ Id = "SkinPip", Kind = "Skin", Fighter = 13, Name = "PIP: MIDNIGHT INK", Price = 1000, Sheets = { 88440087120885 }, Recolor = { 200, 1, 0.9 }, Desc = "Read by lantern after lights out." },
