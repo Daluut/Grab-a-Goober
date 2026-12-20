@@ -596,7 +596,7 @@ local function stepCut(now)
 	local hitAt = a.Model.Parent and a.Model:GetAttribute("UltHitAt")
 	if hitAt and not a.Impact and hitAt >= (a.Model:GetAttribute("ActionAt") or 0) - 0.05 then
 		a.Impact = now
-		cut.Flash.BackgroundTransparency = Kit.flash(0.5) -- a short, soft flash (each blow draws its own look)
+		cut.Flash.BackgroundTransparency = Kit.flash(0.85) -- a short, faint flash (each blow draws its own look)
 		Fx.Shake(0.2, 0.2)
 	end
 	local total = a.Impact and (a.Impact - a.T0 + 0.5) or (CUT_IN + 0.9)
