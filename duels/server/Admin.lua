@@ -140,7 +140,7 @@ function ACTIONS.Product(player, _, key)
 	end
 	local res = Purchases.Simulate(player, key)
 	if res ~= "granted" then
-		return false, "TEST PURCHASE FAILED (" .. tostring(res) .. "): TRY AGAIN"
+		return false, "TEST PURCHASE NOT SAVED (" .. string.upper(tostring(res)) .. "): IS YOUR PROFILE LOADED? TRY AGAIN"
 	end
 	return true, "TEST PURCHASE GRANTED: " .. string.upper(entry.Name or entry.Key or key) .. " (" .. string.upper(kind) .. ")"
 end

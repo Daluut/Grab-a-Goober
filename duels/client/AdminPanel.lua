@@ -81,7 +81,7 @@ local function clearRows()
 end
 
 local function row(i, title, sub, buttons)
-	local f = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = i % 2 == 0 and C.Coal or C.Navy, Size = UDim2.new(1, -12, 0, 34), LayoutOrder = i }, ui.List)
+	local f = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = i % 2 == 0 and C.Coal or C.Navy, Position = UDim2.fromOffset(0, (i - 1) * 38), Size = UDim2.new(1, -12, 0, 34) }, ui.List)
 	stroke(Kit.text(f, { Name = "Title", Text = title, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 8, 0, 3), Size = UDim2.new(0.5, -8, 0, 16) }))
 	if sub then
 		Kit.text(f, { Name = "Sub", Text = sub, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 8, 0, 20), Size = UDim2.new(0.5, -8, 0, 11) })
@@ -268,7 +268,7 @@ end
 
 function AdminPanel.Result(t)
 	if type(t) == "table" and ui.Note then
-		ui.Note.Text = tostring(t.Text or "")
+		ui.Note.Text = string.upper(tostring(t.Text or ""))
 		ui.Note.TextColor3 = t.Ok and GREEN or C.Red
 	end
 end
@@ -281,6 +281,7 @@ function AdminPanel.Open(on)
 	if ui.Box then
 		ui.Box.Visible = AdminPanel.Shown
 		if AdminPanel.Shown then
+			ui.Note.Text = ""
 			AdminPanel.Refresh()
 		end
 	end
@@ -337,7 +338,6 @@ function AdminPanel.Build(pg, remote, shopScreen)
 		ui.Tabs[name] = b
 	end
 	ui.List = Kit.make("ScrollingFrame", { Name = "List", BackgroundTransparency = 1, Position = UDim2.fromScale(0.03, 0.19), Size = UDim2.fromScale(0.94, 0.72), ScrollBarThickness = 8, CanvasSize = UDim2.fromOffset(0, 0) }, box)
-	Kit.make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, ui.List)
 	ui.Rows = {}
 	ui.Note = stroke(Kit.text(box, { Name = "Note", Text = "", TextColor3 = GREEN, Position = UDim2.fromScale(0.03, 0.93), Size = UDim2.fromScale(0.94, 0.04), TextXAlignment = Enum.TextXAlignment.Left }))
 	who()

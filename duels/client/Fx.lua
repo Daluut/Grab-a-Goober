@@ -730,6 +730,7 @@ Fx.CueOnce = ONCE
 -- AUREL's wings: their own pixel art (DuelConfig.Art.Fx.AurelWings), folded, half open, spread, behind the
 -- body. Not uploaded yet (id 0): no wings are drawn (the rest of the ultimate plays as normal)
 local wings = {}
+Fx.WingsLift = 0.2 -- how far above the middle of the body the wings sit (share of the 128-cell frame)
 function Fx.Wings(model, time)
 	local id = tonumber(DuelConfig.Art.Fx and DuelConfig.Art.Fx.AurelWings) or 0
 	local root = model:FindFirstChild("HumanoidRootPart")
@@ -744,7 +745,7 @@ function Fx.Wings(model, time)
 	local set = SpriteSet.For(model:GetAttribute("FighterId") or 1)
 	local px = set and set.V == 2 and set.Pixel or P / 2
 	bb.Size = UDim2.new(128 * px, 0, 128 * px, 0)
-	bb.StudsOffsetWorldSpace = Vector3.new(0, 0.4, -0.05)
+	bb.StudsOffsetWorldSpace = Vector3.new(0, 0.4 + 128 * px * Fx.WingsLift, -0.05) -- up behind the shoulders
 	local img = Instance.new("ImageLabel")
 	img.BackgroundTransparency = 1
 	img.Size = UDim2.fromScale(1, 1)

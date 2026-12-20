@@ -3904,6 +3904,25 @@ do
 	errors("admin")
 end
 
+-- BRAKKA's block frames are drawn facing left: played flipped, so he guards towards his opponent; AUREL's
+-- ultimate is a dash along the ground (no jump)
+do
+	local SS = env.require(RS.Duels.SpriteSet)
+	local sheet2 = env.require(RS.Duels.DuelSheet2)
+	local bdef = sheet2.Fighters[5] and sheet2.Fighters[5].Anims.block_hold
+	check(bdef and bdef.Flip == true and sheet2.Fighters[5].Anims.block_hit.Flip == true and not sheet2.Fighters[5].Anims.idleA.Flip, "BRAKKA: only his block frames are marked as drawn facing left")
+	local set = { V = 2, FrameW = 128, FrameH = 128, Cols = 8, Sheets = { "a" } }
+	local _, _, right = SS.Rect(set, bdef, 1, false)
+	local _, _, left = SS.Rect(set, bdef, 1, true)
+	local _, _, idle = SS.Rect(set, sheet2.Fighters[5].Anims.idleA, 1, false)
+	check(right.X < 0 and left.X > 0 and idle.X > 0, "a Flip animation is mirrored when facing right (and drawn as is facing left)")
+	local u = DuelConfig.Ultimates.AUREL
+	check((u.Jump or 0) == 0 and u.Drive[1][3] >= 6, "AUREL's ultimate: a dash along the ground, no jump")
+	local loop = sheet2.Fighters[12] and sheet2.Fighters[12].Anims.ult_loop
+	local dodge = sheet2.Fighters[12].Anims.dodge_forward
+	check(loop and loop.Frames[1][2] == dodge.Frames[2][2], "AUREL's ultimate dashes with his dash frames (not the jump's)")
+end
+
 -- COSMETICS, BUNDLES, THE SEASON, THE CLUB (monetisation phases 1-8): every flow, with ids still 0
 do
 	local Purch = env.require(sfolder.Purchases)

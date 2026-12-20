@@ -399,7 +399,7 @@ DuelConfig.Ultimates = {
 			{ At = 0.75, Hit = { Reach = 3.4, Height = 3.6, Damage = 8, Knock = 2, HitStun = 0.42, Look = "Piston" } },
 			{ At = 0.96, Hit = { Reach = 3.6, Height = 3.6, Damage = 18, Knock = 20, KnockUp = 10, HitStun = 0.75, Final = true, Look = "PistonBig" } },
 		} },
-	AUREL = { Startup = 0.5, Active = 0.75, Recovery = 0.75, Jump = 38, Drive = { { 0.5, 0.85, 6 } },
+	AUREL = { Startup = 0.5, Active = 0.75, Recovery = 0.75, Drive = { { 0.5, 0.85, 7.5 } }, -- a dash along the ground
 		Cues = { { At = 0, Fx = "Wings", Time = 1.25 } },
 		Steps = {
 			{ At = 0.85, Window = 0.12, Hit = { Reach = 4.2, Height = 5, Damage = 30, Knock = 16, KnockUp = 12, HitStun = 0.75, Final = true, Look = "GoldSlash" } },

@@ -350,6 +350,9 @@ function SpriteSet.Rect(set, def, i, mirrored)
 		local k = ch.Start + f - 1 + (mirrored and ch.Count or 0) -- v1 stores mirrored copies after the originals
 		return set.Sheets[1], Vector2.new((k % set.Cols) * fw, math.floor(k / set.Cols) * fh), Vector2.new(fw, fh)
 	end
+	if def.Flip then -- drawn facing left in the source art
+		mirrored = not mirrored
+	end
 	local cell = def.Frames[math.clamp(i, 1, #def.Frames)] -- { sheet, cell }
 	local off = Vector2.new((cell[2] % set.Cols) * fw, math.floor(cell[2] / set.Cols) * fh)
 	if mirrored then
