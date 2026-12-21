@@ -2623,9 +2623,12 @@ DuelConfig.Shop = {
 -- "coming soon". Prices are never written here: the shop reads each player's live price from Roblox.
 -- The server grants everything (ServerScriptService.Duels.Purchases: one ProcessReceipt, never twice).
 -- No paid random items, ever. Nothing sold changes damage, health, speed, meter or matchmaking.
--- the game's Roblox group: players not in it are asked once per visit, a little after they join (0 = never ask)
+-- the game's Roblox group: players not in it get Roblox's join window after GroupPromptAfter seconds of play
+-- (between fights) and just after the tutorial reward; each once a visit, never two within GroupPromptGap
+-- seconds (0 = never ask)
 DuelConfig.GroupId = 1078713185
-DuelConfig.GroupPromptDelay = 20
+DuelConfig.GroupPromptAfter = 420
+DuelConfig.GroupPromptGap = 180
 
 DuelConfig.Products = {
 	Passes = {
@@ -18976,6 +18979,70 @@ end
 
 return Fx
 ]==],
+["GroupPrompt"] = [==[--[[
+	JOIN GROUP PROMPT  (StarterPlayerScripts.Duels.GroupPrompt)
+	Roblox's own join-group window for DuelConfig.GroupId, at two moments only, and never to someone already in
+	the group:
+	  * after DuelConfig.GroupPromptAfter seconds of play (asked between fights, never in the middle of one)
+	  * just after the tutorial reward (GroupPrompt.Want("Tutorial"))
+	Each moment at most once a visit, and never two within DuelConfig.GroupPromptGap seconds of each other.
+
+	GroupPrompt.Step(now, fighting)   every frame (Main)
+	GroupPrompt.Want(reason)          a moment happened ("Tutorial")
+]]
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+
+local GroupPrompt = { Done = {}, Last = -math.huge, Start = os.clock(), Pending = nil, PendingAt = 0 }
+
+function GroupPrompt.Clock()
+	return os.clock()
+end
+
+local function show()
+	local id = DuelConfig.GroupId or 0
+	local lp = Players.LocalPlayer
+	if id <= 0 or not lp then
+		return
+	end
+	GroupPrompt.Last = os.clock()
+	task.spawn(function()
+		pcall(function()
+			if not lp:IsInGroup(id) then
+				game:GetService("GroupService"):PromptJoinAsync(id)
+			end
+		end)
+	end)
+end
+
+function GroupPrompt.Want(reason)
+	if not GroupPrompt.Done[reason] then
+		GroupPrompt.Done[reason] = true
+		GroupPrompt.Pending, GroupPrompt.PendingAt = reason, os.clock() + 3 -- (after the reward has shown)
+	end
+end
+
+function GroupPrompt.Step(_, fighting)
+	local t = os.clock()
+	if not GroupPrompt.Done.Playtime and t - GroupPrompt.Start >= (DuelConfig.GroupPromptAfter or 420) and not fighting then
+		GroupPrompt.Done.Playtime = true
+		GroupPrompt.Pending, GroupPrompt.PendingAt = "Playtime", t
+	end
+	if GroupPrompt.Pending and t >= GroupPrompt.PendingAt then
+		local reason = GroupPrompt.Pending
+		GroupPrompt.Pending = nil
+		if t - GroupPrompt.Last >= (DuelConfig.GroupPromptGap or 180) then
+			show()
+		elseif reason == "Playtime" then
+			GroupPrompt.Done.Playtime = false -- too soon after the last one: ask later instead
+			GroupPrompt.Start = GroupPrompt.Last
+		end
+	end
+end
+
+return GroupPrompt
+]==],
 ["Input"] = [==[--[[
 	INPUT  (StarterPlayerScripts.Duels.Input)   the keybind controller
 	Turns keys, buttons and the stick into actions the game reads each frame. Every binding comes from the
@@ -19613,16 +19680,7 @@ local Net = RS.Duels:WaitForChild("Net")
 local KnockoutPlay = require(script.Parent:WaitForChild("KnockoutPlay"))
 KnockoutPlay.SetNet(Net)
 EmoteWheel.Build(player:WaitForChild("PlayerGui"), Net)
--- JOIN GROUP: Roblox's own prompt, once, a little after joining, only for players not in the group yet
-if (DuelConfig.GroupId or 0) > 0 then
-	task.delay(DuelConfig.GroupPromptDelay or 20, function()
-		pcall(function()
-			if not player:IsInGroup(DuelConfig.GroupId) then
-				game:GetService("GroupService"):PromptJoinAsync(DuelConfig.GroupId)
-			end
-		end)
-	end)
-end
+local GroupPrompt = require(script.Parent:WaitForChild("GroupPrompt"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 
 -- Roblox's own walk controls would also move the body (and in 3D); the duel reads its own keys instead.
@@ -20054,6 +20112,7 @@ local function control(now)
 	-- a menu covers the fight: the body stands still and no key reaches it
 	local playing = Menu.Current == "Game" and not Menu.Paused
 	EmoteWheel.Step(now, playing)
+	GroupPrompt.Step(now, playing) -- (the playtime one waits until a menu is up)
 	if Input.Enabled() ~= playing then
 		Input.SetEnabled(playing)
 		if not playing then
@@ -27415,6 +27474,7 @@ end
 
 function Tutorial.Finish()
 	net:FireServer("TutorialDone") -- the server pays the tutorial reward once
+	require(script.Parent:WaitForChild("GroupPrompt")).Want("Tutorial") -- then Roblox's join-group window
 	pop("TUTORIAL COMPLETE!", C.Gold)
 	UISound.Play("Confirm")
 	ui.Head.Text = "TUTORIAL COMPLETE"
@@ -29787,6 +29847,31 @@ click(sbox.Audio.Btn_Sfx)
 click(sbox.Audio.Btn_Sfx)
 check(UISound.Volume == 0, "sound level cycles (MID -> HIGH -> OFF)")
 click(sbox.Audio.Btn_Sfx)
+do -- JOIN GROUP: Roblox's window only after the playtime (between fights) or the tutorial reward; never twice close together
+	local GP = env.require(cfolder.GroupPrompt)
+	local asked = 0
+	local GS = E.game:GetService("GroupService")
+	GS.PromptJoinAsync = function() asked += 1 end
+	GP.Start, GP.Last, GP.Done, GP.Pending = GP.Clock(), -math.huge, {}, nil
+	GP.Step(0, false)
+	check(asked == 0, "join group: not asked straight away")
+	GP.Start = GP.Clock() - DuelConfig.GroupPromptAfter
+	GP.Step(0, true)
+	check(asked == 0, "join group: not in the middle of a fight")
+	GP.Step(0, false)
+	check(asked == 1, "join group: after " .. DuelConfig.GroupPromptAfter .. "s of play, on a menu")
+	GP.Want("Tutorial")
+	GP.PendingAt = 0
+	GP.Step(0, false)
+	check(asked == 1, "join group: never two within " .. DuelConfig.GroupPromptGap .. "s")
+	GP.Done, GP.Last = {}, -math.huge
+	GP.Done.Playtime = true
+	GP.Want("Tutorial")
+	GP.Want("Tutorial")
+	GP.PendingAt = 0
+	GP.Step(0, true)
+	check(asked == 2, "join group: right after the tutorial reward, once")
+end
 -- SHOP: coins from the server, buy (with a confirm press) / equip; Robux products with id 0 are not shown
 local Profile = env.require(sfolder.Profile)
 local ShopScreen = env.require(cfolder.ShopScreen)

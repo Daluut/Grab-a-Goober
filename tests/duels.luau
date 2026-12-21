@@ -821,6 +821,31 @@ click(sbox.Audio.Btn_Sfx)
 click(sbox.Audio.Btn_Sfx)
 check(UISound.Volume == 0, "sound level cycles (MID -> HIGH -> OFF)")
 click(sbox.Audio.Btn_Sfx)
+do -- JOIN GROUP: Roblox's window only after the playtime (between fights) or the tutorial reward; never twice close together
+	local GP = env.require(cfolder.GroupPrompt)
+	local asked = 0
+	local GS = E.game:GetService("GroupService")
+	GS.PromptJoinAsync = function() asked += 1 end
+	GP.Start, GP.Last, GP.Done, GP.Pending = GP.Clock(), -math.huge, {}, nil
+	GP.Step(0, false)
+	check(asked == 0, "join group: not asked straight away")
+	GP.Start = GP.Clock() - DuelConfig.GroupPromptAfter
+	GP.Step(0, true)
+	check(asked == 0, "join group: not in the middle of a fight")
+	GP.Step(0, false)
+	check(asked == 1, "join group: after " .. DuelConfig.GroupPromptAfter .. "s of play, on a menu")
+	GP.Want("Tutorial")
+	GP.PendingAt = 0
+	GP.Step(0, false)
+	check(asked == 1, "join group: never two within " .. DuelConfig.GroupPromptGap .. "s")
+	GP.Done, GP.Last = {}, -math.huge
+	GP.Done.Playtime = true
+	GP.Want("Tutorial")
+	GP.Want("Tutorial")
+	GP.PendingAt = 0
+	GP.Step(0, true)
+	check(asked == 2, "join group: right after the tutorial reward, once")
+end
 -- SHOP: coins from the server, buy (with a confirm press) / equip; Robux products with id 0 are not shown
 local Profile = env.require(sfolder.Profile)
 local ShopScreen = env.require(cfolder.ShopScreen)

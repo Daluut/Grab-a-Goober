@@ -186,6 +186,7 @@ end
 
 function Tutorial.Finish()
 	net:FireServer("TutorialDone") -- the server pays the tutorial reward once
+	require(script.Parent:WaitForChild("GroupPrompt")).Want("Tutorial") -- then Roblox's join-group window
 	pop("TUTORIAL COMPLETE!", C.Gold)
 	UISound.Play("Confirm")
 	ui.Head.Text = "TUTORIAL COMPLETE"

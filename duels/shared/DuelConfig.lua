@@ -618,9 +618,12 @@ DuelConfig.Shop = {
 -- "coming soon". Prices are never written here: the shop reads each player's live price from Roblox.
 -- The server grants everything (ServerScriptService.Duels.Purchases: one ProcessReceipt, never twice).
 -- No paid random items, ever. Nothing sold changes damage, health, speed, meter or matchmaking.
--- the game's Roblox group: players not in it are asked once per visit, a little after they join (0 = never ask)
+-- the game's Roblox group: players not in it get Roblox's join window after GroupPromptAfter seconds of play
+-- (between fights) and just after the tutorial reward; each once a visit, never two within GroupPromptGap
+-- seconds (0 = never ask)
 DuelConfig.GroupId = 1078713185
-DuelConfig.GroupPromptDelay = 20
+DuelConfig.GroupPromptAfter = 420
+DuelConfig.GroupPromptGap = 180
 
 DuelConfig.Products = {
 	Passes = {
