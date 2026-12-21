@@ -36,6 +36,16 @@ local Net = RS.Duels:WaitForChild("Net")
 local KnockoutPlay = require(script.Parent:WaitForChild("KnockoutPlay"))
 KnockoutPlay.SetNet(Net)
 EmoteWheel.Build(player:WaitForChild("PlayerGui"), Net)
+-- JOIN GROUP: Roblox's own prompt, once, a little after joining, only for players not in the group yet
+if (DuelConfig.GroupId or 0) > 0 then
+	task.delay(DuelConfig.GroupPromptDelay or 20, function()
+		pcall(function()
+			if not player:IsInGroup(DuelConfig.GroupId) then
+				game:GetService("GroupService"):PromptJoinAsync(DuelConfig.GroupId)
+			end
+		end)
+	end)
+end
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 
 -- Roblox's own walk controls would also move the body (and in 3D); the duel reads its own keys instead.

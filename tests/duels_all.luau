@@ -2623,6 +2623,10 @@ DuelConfig.Shop = {
 -- "coming soon". Prices are never written here: the shop reads each player's live price from Roblox.
 -- The server grants everything (ServerScriptService.Duels.Purchases: one ProcessReceipt, never twice).
 -- No paid random items, ever. Nothing sold changes damage, health, speed, meter or matchmaking.
+-- the game's Roblox group: players not in it are asked once per visit, a little after they join (0 = never ask)
+DuelConfig.GroupId = 1078713185
+DuelConfig.GroupPromptDelay = 20
+
 DuelConfig.Products = {
 	Passes = {
 		{ Key = "Vip", Id = 2132447048, Name = "VIP", Lines = { "+50% CLASH COINS FROM MATCHES", "VIP TITLE, NAMEPLATE AND FRAME" }, Grants = { "TitleVip", "BannerVip", "BorderVip" } },
@@ -19609,6 +19613,16 @@ local Net = RS.Duels:WaitForChild("Net")
 local KnockoutPlay = require(script.Parent:WaitForChild("KnockoutPlay"))
 KnockoutPlay.SetNet(Net)
 EmoteWheel.Build(player:WaitForChild("PlayerGui"), Net)
+-- JOIN GROUP: Roblox's own prompt, once, a little after joining, only for players not in the group yet
+if (DuelConfig.GroupId or 0) > 0 then
+	task.delay(DuelConfig.GroupPromptDelay or 20, function()
+		pcall(function()
+			if not player:IsInGroup(DuelConfig.GroupId) then
+				game:GetService("GroupService"):PromptJoinAsync(DuelConfig.GroupId)
+			end
+		end)
+	end)
+end
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 
 -- Roblox's own walk controls would also move the body (and in 3D); the duel reads its own keys instead.
