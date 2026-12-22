@@ -28,5 +28,9 @@ out = 'SRC_MOCK = ' + lit(os.path.join(HERE, 'mock.luau')) + '\n'
 for key, rel in (('DUEL_SHARED', 'duels/shared'), ('DUEL_SERVER', 'duels/server'), ('DUEL_CLIENT', 'duels/client')):
     out += key + ' = ' + folder(rel) + '\n'
 out += open(os.path.join(HERE, 'duels.luau'), encoding='utf-8').read()
-open(os.path.join(HERE, 'duels_all.luau'), 'w', encoding='utf-8', newline='\n').write(out)
+# written aside, then swapped in: runs side by side never read half a file
+_part = os.path.join(HERE, 'duels_all.%d.tmp' % os.getpid())
+with open(_part, 'w', encoding='utf-8', newline='\n') as _f:
+    _f.write(out)
+os.replace(_part, os.path.join(HERE, 'duels_all.luau'))
 print('built tests/duels_all.luau')

@@ -22,7 +22,7 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - [x] 16 Progression: missions, mastery, account level
 - [x] 17 Audio
 - [x] 18 Remaining fighters' art and skins (waits for the owner's art; the code side is ready)
-- [ ] 19 Full regression testing, final missing-art report
+- [x] 19 Full regression testing, final missing-art report
 - [x] 20 Trailer and TikTok content
 
 ## How to run things

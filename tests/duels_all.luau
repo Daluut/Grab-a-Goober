@@ -8246,7 +8246,7 @@ local T = {
 		Ultimate = { Side = "R", X = 0.1, Y = 0.635, D = 0.18, Text = "R", Icon = "Star", Color = "Gold" },
 		Burst = { Side = "R", X = 0.7, Y = 0.4, D = 0.16, Text = "BURST", Icon = "Burst", Color = "Red", Hidden = true }, -- (only while it can be used)
 	},
-	Text = 0.045, -- the names, share of a unit (never under MinText pixels)
+	Text = 0.036, -- the names, share of a unit (never under MinText pixels)
 	MinText = 14,
 
 	-- THE PAD: drag from its middle. Shares of its radius
@@ -28650,7 +28650,7 @@ local function refresh()
 		row.Level.TextColor3 = need == 0 and C.Gold or C.Paper
 		row.Fill.Size = UDim2.fromScale(need > 0 and math.clamp(into / need, 0, 1) or 1, 1)
 		local l, coins, title = MasteryScreen.Next(level)
-		row.Gift.Text = not l and "MASTERED" or "LV " .. l .. ": +" .. coins .. (title and " & TITLE" or "")
+		row.Gift.Text = not l and "MASTERED" or "LV " .. l .. ": +" .. coins .. (Kit.Compact() and "" or " COINS") .. (title and " & TITLE" or "")
 		row.Gift.TextColor3 = l and C.Dim or C.Gold
 	end
 	ui.Total.Text = "TOTAL " .. total .. " / " .. #DuelConfig.Roster * M.Max
@@ -39162,7 +39162,7 @@ local function make(root, id)
 		-- the dark sweep that covers a cooling-down ability (or the empty part of the R meter), from the top
 		local sweep = Kit.make("Frame", { Name = "Sweep", BackgroundTransparency = 1, Position = UDim2.fromScale(0.09, 0.09), Size = UDim2.fromScale(0.82, 0.82), ZIndex = 5 }, b)
 		btn.Shade = Kit.make("Frame", { Name = "Shade", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, Size = UDim2.fromScale(1, 0), ZIndex = 5 }, sweep)
-		btn.Label = Kit.text(b, { Name = "Label", Text = e.Text, TextScaled = false, TextWrapped = false, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.62), Size = UDim2.fromScale(1.4, 0.26), ZIndex = 6, TextStrokeTransparency = 0.3, TextStrokeColor3 = C.Ink })
+		btn.Label = Kit.prose(b, { TextXAlignment = Enum.TextXAlignment.Center, Name = "Label", Text = e.Text, TextScaled = false, TextWrapped = false, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.62), Size = UDim2.fromScale(0.98, 0.26), ZIndex = 6, TextStrokeTransparency = 0.3, TextStrokeColor3 = C.Ink })
 		btn.Count = Kit.text(b, { Name = "Count", Text = "", TextScaled = false, TextWrapped = false, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.5), ZIndex = 7, TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 		setIcon(btn, e.Icon)
 	end
@@ -47578,7 +47578,7 @@ do
 		local mbox = p1.PlayerGui.DuelMenu.Mastery.Stage.Box
 		check(Menu.Current == "Mastery" and #MSc.Data.Mastery == 0 and mbox.List["Row" .. #DuelConfig.Roster].Visible, "ALL MASTERY lists every fighter")
 		MSc.Apply({ Mastery = { KODI = 1e9 } })
-		check(mbox.List.Row1.Gift.Text == "MASTERED" and mbox.List.Row2.Gift.Text == "LV 5: +50", "a mastered fighter, and the next reward of the rest")
+		check(mbox.List.Row1.Gift.Text == "MASTERED" and mbox.List.Row2.Gift.Text == "LV 5: +50 COINS", "a mastered fighter, and the next reward of the rest")
 		check(select(3, MSc.Next(15)) == true and MSc.Next(20) == nil, "the last level gives the title, then nothing more")
 		mbox.Btn_BACK.Activated:Fire()
 		E.__STEP(1)
@@ -49034,6 +49034,11 @@ do
 	look(at .. "Round 1")
 	E.__STEP(3.5)
 	check(Menu.Current == "Game" and pg.DuelHud.Enabled, "a phone in a fight")
+	for id, b in pairs(env.require(cfolder.TouchControls).Buttons) do -- (bold Gotham capitals are about 0.75 of their size wide)
+		if b.Label then
+			check(b.Label:GetAttribute("Prose") == true and b.Label.Size.X.Scale <= 1 and #b.Label.Text * 0.75 * b.Label.TextSize <= b.Px, id .. ": its name fits on the touch button")
+		end
+	end
 	look(at .. "Fight")
 	-- nothing of the HUD under Roblox's own buttons (top left), and neither side's strip under a touch button
 	local under, strip = 0, pg.DuelHud.Top

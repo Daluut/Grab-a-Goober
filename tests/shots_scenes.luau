@@ -150,6 +150,11 @@ scene("fight", function()
 	end
 	E.__STEP(1)
 	shot("26_results")
+	local RB = env.require(cfolder.RewardBox)
+	RB.Rank({ Ladder = "One", Won = true, From = 1046, To = 1068, Delta = 22, Tier = 4, Div = 2 })
+	RB.Set({ Mode = "Ranked1", Coins = 230, Xp = 150, Lines = { { Text = "MATCH WON", Coins = 80, Xp = 150 }, { Text = "FIRST WIN TODAY", Coins = 150, Xp = 0 } } })
+	E.__STEP(3)
+	shot("26_results_ranked")
 end)
 scene("knockout", function()
 	for _, p in ipairs(Players:GetPlayers()) do

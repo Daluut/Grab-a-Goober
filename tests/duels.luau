@@ -5860,7 +5860,7 @@ do
 		local mbox = p1.PlayerGui.DuelMenu.Mastery.Stage.Box
 		check(Menu.Current == "Mastery" and #MSc.Data.Mastery == 0 and mbox.List["Row" .. #DuelConfig.Roster].Visible, "ALL MASTERY lists every fighter")
 		MSc.Apply({ Mastery = { KODI = 1e9 } })
-		check(mbox.List.Row1.Gift.Text == "MASTERED" and mbox.List.Row2.Gift.Text == "LV 5: +50", "a mastered fighter, and the next reward of the rest")
+		check(mbox.List.Row1.Gift.Text == "MASTERED" and mbox.List.Row2.Gift.Text == "LV 5: +50 COINS", "a mastered fighter, and the next reward of the rest")
 		check(select(3, MSc.Next(15)) == true and MSc.Next(20) == nil, "the last level gives the title, then nothing more")
 		mbox.Btn_BACK.Activated:Fire()
 		E.__STEP(1)
@@ -7316,6 +7316,11 @@ do
 	look(at .. "Round 1")
 	E.__STEP(3.5)
 	check(Menu.Current == "Game" and pg.DuelHud.Enabled, "a phone in a fight")
+	for id, b in pairs(env.require(cfolder.TouchControls).Buttons) do -- (bold Gotham capitals are about 0.75 of their size wide)
+		if b.Label then
+			check(b.Label:GetAttribute("Prose") == true and b.Label.Size.X.Scale <= 1 and #b.Label.Text * 0.75 * b.Label.TextSize <= b.Px, id .. ": its name fits on the touch button")
+		end
+	end
 	look(at .. "Fight")
 	-- nothing of the HUD under Roblox's own buttons (top left), and neither side's strip under a touch button
 	local under, strip = 0, pg.DuelHud.Top

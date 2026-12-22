@@ -41,7 +41,7 @@ local function refresh()
 		row.Level.TextColor3 = need == 0 and C.Gold or C.Paper
 		row.Fill.Size = UDim2.fromScale(need > 0 and math.clamp(into / need, 0, 1) or 1, 1)
 		local l, coins, title = MasteryScreen.Next(level)
-		row.Gift.Text = not l and "MASTERED" or "LV " .. l .. ": +" .. coins .. (title and " & TITLE" or "")
+		row.Gift.Text = not l and "MASTERED" or "LV " .. l .. ": +" .. coins .. (Kit.Compact() and "" or " COINS") .. (title and " & TITLE" or "")
 		row.Gift.TextColor3 = l and C.Dim or C.Gold
 	end
 	ui.Total.Text = "TOTAL " .. total .. " / " .. #DuelConfig.Roster * M.Max

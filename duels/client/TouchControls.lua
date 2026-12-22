@@ -231,7 +231,7 @@ local function make(root, id)
 		-- the dark sweep that covers a cooling-down ability (or the empty part of the R meter), from the top
 		local sweep = Kit.make("Frame", { Name = "Sweep", BackgroundTransparency = 1, Position = UDim2.fromScale(0.09, 0.09), Size = UDim2.fromScale(0.82, 0.82), ZIndex = 5 }, b)
 		btn.Shade = Kit.make("Frame", { Name = "Shade", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, Size = UDim2.fromScale(1, 0), ZIndex = 5 }, sweep)
-		btn.Label = Kit.text(b, { Name = "Label", Text = e.Text, TextScaled = false, TextWrapped = false, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.62), Size = UDim2.fromScale(1.4, 0.26), ZIndex = 6, TextStrokeTransparency = 0.3, TextStrokeColor3 = C.Ink })
+		btn.Label = Kit.prose(b, { TextXAlignment = Enum.TextXAlignment.Center, Name = "Label", Text = e.Text, TextScaled = false, TextWrapped = false, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.62), Size = UDim2.fromScale(0.98, 0.26), ZIndex = 6, TextStrokeTransparency = 0.3, TextStrokeColor3 = C.Ink })
 		btn.Count = Kit.text(b, { Name = "Count", Text = "", TextScaled = false, TextWrapped = false, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.5), ZIndex = 7, TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 		setIcon(btn, e.Icon)
 	end

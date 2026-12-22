@@ -25,7 +25,7 @@ local T = {
 		Ultimate = { Side = "R", X = 0.1, Y = 0.635, D = 0.18, Text = "R", Icon = "Star", Color = "Gold" },
 		Burst = { Side = "R", X = 0.7, Y = 0.4, D = 0.16, Text = "BURST", Icon = "Burst", Color = "Red", Hidden = true }, -- (only while it can be used)
 	},
-	Text = 0.045, -- the names, share of a unit (never under MinText pixels)
+	Text = 0.036, -- the names, share of a unit (never under MinText pixels)
 	MinText = 14,
 
 	-- THE PAD: drag from its middle. Shares of its radius
