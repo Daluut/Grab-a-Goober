@@ -67,6 +67,8 @@ local function preview(parent, map, name, detail)
 	return box
 end
 
+MapSelect.Thumb = preview -- (parent, map, name, detail) -> the picture; the PLAY screen's snippets stand on it
+
 function MapSelect.Build(router, stage, net)
 	local self = { Cursor = 1, Intent = "cpuvs", Tiles = {}, Entries = {}, Locked = false }
 	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.86) })

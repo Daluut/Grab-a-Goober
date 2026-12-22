@@ -145,6 +145,8 @@ function DuelMusic.Step(screen, dt)
 		s.Volume += (target - s.Volume) * math.min(1, k * 4)
 		if target == 0 and s.Volume < 0.01 and s.IsPlaying then
 			s:Stop()
+		elseif target > 0 and s.Looped and not s.IsPlaying then
+			s:Play() -- (turned off in SETTINGS it was stopped; turned up again, it starts again)
 		end
 	end
 end

@@ -411,6 +411,18 @@ scene("play screen", function()
 	ps:SetCursor(1)
 	E.__STEP(0.6)
 	shot("83_play_online")
+	for i, name in ipairs({ "1v1", "2v2", "r1", "r2", "arcade", "cpu", "party", "train", "tutorial" }) do
+		ps:SetCursor(i)
+		E.__STEP(3.2)
+		shot("83_play_s_" .. name)
+	end
+	ps:SetCursor(2)
+	for i = 1, 6 do
+		E.__STEP(1.3)
+		shot("83_play_team" .. i)
+	end
+	ps:SetCursor(1)
+	E.__STEP(0.6)
 	Net.OnServerEvent:Fire(p1, "Queue", "Casual1", 9)
 	E.__STEP(32)
 	shot("83_queue_offer")

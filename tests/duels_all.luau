@@ -883,8 +883,16 @@ function methods:LoadAnimation()
 	return { Play = function() end, Stop = function() end, AdjustSpeed = function() end }
 end
 -- sounds / fx / tweens
-function methods:Play() end
-function methods:Stop() end
+function methods:Play()
+	if self.ClassName == "Sound" then
+		self.IsPlaying = true
+	end
+end
+function methods:Stop()
+	if self.ClassName == "Sound" then
+		self.IsPlaying = false
+	end
+end
 function methods:Pause() end
 function methods:Resume() end
 function methods:Cancel() end
@@ -23683,6 +23691,8 @@ function DuelMusic.Step(screen, dt)
 		s.Volume += (target - s.Volume) * math.min(1, k * 4)
 		if target == 0 and s.Volume < 0.01 and s.IsPlaying then
 			s:Stop()
+		elseif target > 0 and s.Looped and not s.IsPlaying then
+			s:Play() -- (turned off in SETTINGS it was stopped; turned up again, it starts again)
 		end
 	end
 end
@@ -28553,6 +28563,8 @@ local function preview(parent, map, name, detail)
 	return box
 end
 
+MapSelect.Thumb = preview -- (parent, map, name, detail) -> the picture; the PLAY screen's snippets stand on it
+
 function MapSelect.Build(router, stage, net)
 	local self = { Cursor = 1, Intent = "cpuvs", Tiles = {}, Entries = {}, Locked = false }
 	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.86) })
@@ -30532,6 +30544,7 @@ local WIDE, TALL = 17.2, 8.4
 local WALL = WIDE / 2 - 1
 local G, JUMP, WALK = 70, 25, 7
 local MAXHP, TIMEOUT = 100, 40
+local TEAM_WIDE = 1.45 -- a 2V2 bout's floor is this much wider
 local H = 8.2 / TALL -- fighter height as a share of the scene (big: the bout is the front page's centrepiece)
 local CB = DuelConfig.Combat
 
@@ -30542,7 +30555,10 @@ local Sim = {}
 Sim.__index = Sim
 MenuFight.Sim = Sim
 
-function Sim.new(a, b, oddsA, seed)
+-- opts (optional): Partners = { c, d } (2V2: c fights beside a, d beside b), Hp, Timeout (a short bout), Dummy (the
+-- other side only stands there and never falls), Inset (studs the walls come in), Room (how close two foes may stand)
+function Sim.new(a, b, oddsA, seed, opts)
+	opts = opts or {}
 	local self = setmetatable({}, Sim)
 	self.Rng = Random.new(seed or math.floor(os.clock() * 1000))
 	self.T = 0
@@ -30550,17 +30566,69 @@ function Sim.new(a, b, oddsA, seed)
 	self.Shots = {}
 	self.Events = {}
 	self.Used = {}
-	for i, n in ipairs({ a, b }) do
+	self.MaxHp, self.Timeout, self.Dummy = opts.Hp or MAXHP, opts.Timeout or TIMEOUT, opts.Dummy or false
+	local c = opts.Partners
+	self.Span = c and WIDE * TEAM_WIDE or WIDE
+	self.Wall = (c and WALL * TEAM_WIDE or WALL) - (opts.Inset or 0)
+	self.Room = opts.Room or 1.4
+	for i, n in ipairs(c and { a, b, c[1], c[2] } or { a, b }) do
+		local left = i % 2 == 1
 		self.F[i] = {
-			Side = i, N = n, X = i == 1 and -5 or 5, Y = 0, Vx = 0, Vy = 0, Hp = MAXHP, Meter = 0,
-			Face = i == 1 and 1 or -1, Act = "idle", At = 0, Move = nil, Hits = 0, Stun = 0, Cd = { 0, 0 },
+			Side = i, Team = left and 1 or 2, N = n, X = c and (i - 2.5) * 5.6 or left and -math.min(5, self.Wall) or math.min(5, self.Wall), Y = 0, Vx = 0, Vy = 0, Hp = self.MaxHp, Meter = 0,
+			Face = left and 1 or -1, Act = "idle", At = 0, Move = nil, Hits = 0, Stun = 0, Cd = { 0, 0 },
 			-- the odds tilt a bout, they do not decide it: skill is squeezed toward even, and each fighter
 			-- brings a hidden form on the day
-			Skill = 0.5 + ((i == 1 and oddsA or (1 - oddsA)) - 0.5) * 0.6, Form = self.Rng:NextNumber(0.85, 1.2), Rage = false, Combo = 0, Juggle = 0, Think = 0.6 + i * 0.1, Read = -1,
+			Skill = 0.5 + ((left and oddsA or (1 - oddsA)) - 0.5) * 0.6, Form = self.Rng:NextNumber(0.85, 1.2), Rage = false, Combo = 0, Juggle = 0, Think = 0.6 + i * 0.1, Read = -1,
 			FlashAt = -1, Guarded = false, LastHit = -1,
 		}
 	end
 	return self
+end
+
+-- 2V2: each pair has its own half of the floor while both of it stand, so all four are seen; then it is open
+function Sim:lane(f)
+	if #self.F == 2 then
+		return -self.Wall, self.Wall
+	end
+	local mate = self.F[f.Side % 2 == 1 and f.Side + 1 or f.Side - 1]
+	if self.Winner or f.Act == "ko" or mate.Act == "ko" then
+		return -self.Wall, self.Wall
+	end
+	return f.Side <= 2 and -self.Wall or 1.2, f.Side <= 2 and -1.2 or self.Wall
+end
+
+-- who f is fighting: the nearest of the other side still standing (kept while a blow of theirs is under way)
+function Sim:foe(f)
+	if #self.F == 2 then
+		return self.F[3 - f.Side]
+	end
+	local o = f.Foe
+	if o and o.Act ~= "ko" and (f.Act == "attack" or o.Act == "hurt" and self.T - f.LastHit < 0.6) then
+		return o
+	end
+	local mate = self.F[f.Side % 2 == 1 and f.Side + 1 or f.Side - 1]
+	if mate.Act ~= "ko" then
+		f.Foe = mate
+		return mate
+	end
+	local best
+	for _, e in ipairs(self.F) do
+		if e.Team ~= f.Team and (not best or (e.Act ~= "ko" and best.Act == "ko") or ((e.Act == "ko") == (best.Act == "ko") and math.abs(e.X - f.X) < math.abs(best.X - f.X))) then
+			best = e
+		end
+	end
+	f.Foe = best
+	return best
+end
+
+-- is anyone of this side still standing?
+function Sim:standing(team)
+	for _, f in ipairs(self.F) do
+		if f.Team == team and f.Act ~= "ko" then
+			return true
+		end
+	end
+	return false
 end
 
 function Sim:use(tag)
@@ -30638,13 +30706,13 @@ function Sim:land(att, def, m, dmg, final)
 		k *= 1.45
 		self:event({ Kind = "counter", Side = att.Side, X = def.X, Y = def.Y + 4.6 })
 	end
-	def.Hp = math.max(0, def.Hp - dmg * k * 0.95)
+	def.Hp = math.max(self.Dummy and def.Team == 2 and self.MaxHp or 0, def.Hp - dmg * k * 0.95)
 	att.Combo += 1
 	att.LastHit = self.T
 	att.Meter = math.min(CB.MeterMax, att.Meter + (m.Meter or 4) * 2.2)
 	def.Meter = math.min(CB.MeterMax, def.Meter + 4.5)
 	-- on the ropes: a chance to get FIRED UP (more likely for the underdog): a full meter and heavier blows
-	if not def.Rage and not def.RageTried and def.Hp > 0 and def.Hp < 32 then
+	if not def.Rage and not def.RageTried and def.Hp > 0 and def.Hp < self.MaxHp * 0.32 then
 		def.RageTried = true
 		if chance(self, 0.3 + 0.45 * (1 - def.Skill)) then
 			def.Rage, def.Meter = true, CB.MeterMax
@@ -30668,8 +30736,10 @@ function Sim:land(att, def, m, dmg, final)
 	if def.Hp <= 0 and not self.Winner then -- (only the first K.O. counts: a late hit never restarts the ending)
 		def.Act, def.At = "ko", self.T
 		def.Vx, def.Vy = dir * 16, math.max(def.Vy, 18)
-		self.Winner = att.Side
-		self.EndAt = self.T
+		if not self:standing(def.Team) then
+			self.Winner = att.Team
+			self.EndAt = self.T
+		end
 		self:event({ Kind = "ko", Side = def.Side })
 	end
 end
@@ -30864,9 +30934,9 @@ end
 function Sim:Update(dt)
 	self.T += dt
 	local T = self.T
-	for i, f in ipairs(self.F) do
-		local o = self.F[3 - i]
-		if not self.Winner then
+	for _, f in ipairs(self.F) do
+		local o = self:foe(f)
+		if not self.Winner and f.Act ~= "ko" and not (self.Dummy and f.Team == 2) then
 			self:think(f, o)
 		end
 		-- the action in progress
@@ -30911,21 +30981,35 @@ function Sim:Update(dt)
 		if f.Act == "land" and T - f.At > 0.12 then
 			f.Act, f.At = "idle", T
 		end
-		f.X = math.clamp(f.X + f.Vx * dt, -WALL, WALL)
+		if self.Dummy and f.Team == 2 and f.Act == "idle" and math.abs(f.X) > 3 then
+			f.X -= math.sign(f.X) * WALK * dt -- (the dummy comes back to the middle)
+		end
+		local lo, hi = self:lane(f)
+		if f.X < lo or f.X > hi then -- (walking back out of a pair's half: no jump)
+			f.X += math.clamp(math.clamp(f.X, lo, hi) - f.X, -20 * dt, 20 * dt)
+			f.Vx = 0
+		else
+			f.X = math.clamp(f.X + f.Vx * dt, lo, hi)
+		end
 	end
 	-- they never stand inside each other
-	local a, b = self.F[1], self.F[2]
-	local gap = b.X - a.X
-	if math.abs(gap) < 1.4 and math.abs(a.Y - b.Y) < 3 then
-		local push = (1.4 - math.abs(gap)) / 2 * (gap >= 0 and 1 or -1)
-		a.X = math.clamp(a.X - push, -WALL, WALL)
-		b.X = math.clamp(b.X + push, -WALL, WALL)
+	for i = 1, #self.F - 1 do
+		for j = i + 1, #self.F do
+			local a, b = self.F[i], self.F[j]
+			local gap = b.X - a.X
+			local room = a.Team == b.Team and 2.6 or self.Room -- (partners keep a little further apart, so both are seen)
+			if math.abs(gap) < room and math.abs(a.Y - b.Y) < 3 and (#self.F == 2 or a.Act ~= "ko" and b.Act ~= "ko") then
+				local push = (room - math.abs(gap)) / 2 * (gap >= 0 and 1 or -1) * (a.Team == b.Team and math.min(1, 8 * dt) or 1)
+				a.X = math.clamp(a.X - push, -self.Wall, self.Wall)
+				b.X = math.clamp(b.X + push, -self.Wall, self.Wall)
+			end
+		end
 	end
 	-- shots fly
 	for i = #self.Shots, 1, -1 do
 		local s = self.Shots[i]
 		s.X += s.Vx * dt
-		local tgt = self.F[3 - s.Owner]
+		local tgt = self:foe(self.F[s.Owner])
 		local m = s.Info or Moves.Get(s.Move) -- (an ultimate's shot carries its own blow)
 		if not self.Winner and math.abs(tgt.X - s.X) < m.Shot.Radius + 0.6 and math.abs(tgt.Y + 3.4 - s.Y) < 3 then
 			local b = m.Shot.Burst and m.Shot.Burst.Hit or m -- (a lantern hurts by its burst)
@@ -30934,22 +31018,30 @@ function Sim:Update(dt)
 				self:land(self.F[s.Owner], tgt, m.Then, m.Then.Damage, m.Then.Final)
 			end
 			table.remove(self.Shots, i)
-		elseif math.abs(s.X - s.From) > m.Shot.Range or math.abs(s.X) > WIDE / 2 + 1 then
+		elseif math.abs(s.X - s.From) > m.Shot.Range or math.abs(s.X) > self.Wall + 2 then
 			table.remove(self.Shots, i)
 		end
 	end
 	-- the clock: the most health left wins
-	if not self.Winner and T > TIMEOUT then
-		self.Winner = a.Hp >= b.Hp and 1 or 2
+	if not self.Winner and T > self.Timeout then
+		local hp = { 0, 0 }
+		for _, f in ipairs(self.F) do
+			hp[f.Team] += f.Hp
+		end
+		self.Winner = hp[1] >= hp[2] and 1 or 2
 		self.EndAt = T
-		local loser = self.F[3 - self.Winner]
-		loser.Act, loser.At, loser.Move = "ko", T, nil
-		self:event({ Kind = "ko", Side = loser.Side, Time = true })
+		for _, f in ipairs(self.F) do
+			if f.Team ~= self.Winner and f.Act ~= "ko" and not self.Dummy then
+				f.Act, f.At, f.Move = "ko", T, nil
+				self:event({ Kind = "ko", Side = f.Side, Time = true })
+			end
+		end
 	end
 	if self.Winner then
-		local w = self.F[self.Winner]
-		if w.Act ~= "victory" and T - self.EndAt > 0.9 and grounded(w) then
-			w.Act, w.At, w.Vx, w.Move = "victory", T, 0, nil
+		for _, w in ipairs(self.F) do
+			if w.Team == self.Winner and w.Act ~= "ko" and w.Act ~= "victory" and T - self.EndAt > 0.9 and grounded(w) then
+				w.Act, w.At, w.Vx, w.Move = "victory", T, 0, nil
+			end
 		end
 	end
 end
@@ -30967,23 +31059,20 @@ local function frameOf(ch, anim, t)
 	return def.Frames[i]
 end
 
-local function sx(x)
-	return (x + WIDE / 2) / WIDE
-end
 
-local function sy(y)
-	return 1 - y / TALL
-end
-
+-- opts: Plain, Bars; Calls (with Plain: K.O. is still called); Rate (how fast it plays), Hold (seconds between the K.O.
+-- and the next bout); Pick() -> a, b, opts for Sim.new (who fights next); Four (made for 2V2 as well); Lift (0..1: jumps drawn this much of their height, for a low window); Z (added to ZIndex)
 function MenuFight.new(parent, opts)
 	local self = setmetatable({}, MenuFight)
+	self.Lift = opts and opts.Lift or 1
+	self.Rate, self.Hold, self.Pick, self.Calls = opts and opts.Rate or 1, opts and opts.Hold or 4, opts and opts.Pick, opts and opts.Calls or false
 	self.Plain = opts and opts.Plain or false -- just the fight: no health bars, odds, combo counts or call-outs
 	self.Bars = opts and opts.Bars or false -- (with Plain) health bars after all, each on a dark plate
 	local C = Kit.C
 	self.Frame = Kit.make("Frame", { Name = "Bout", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, parent)
 	self.Labels = {}
-	for i, name in ipairs({ "Fighter", "Rival" }) do
-		local left = i == 1
+	for i, name in ipairs(opts and opts.Four and { "Fighter", "Rival", "Fighter2", "Rival2" } or { "Fighter", "Rival" }) do
+		local left = i % 2 == 1
 		local sh = Kit.make("Frame", { Name = name .. "Shadow", BackgroundColor3 = DuelConfig.Ui.Ink, BackgroundTransparency = 0.45, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.13, 0.022), ZIndex = 2 }, self.Frame)
 		local img = Kit.make("ImageLabel", {
 			Name = name,
@@ -30992,7 +31081,7 @@ function MenuFight.new(parent, opts)
 			AnchorPoint = Vector2.new(0.5, 1),
 			Size = UDim2.fromScale(1, H),
 			ImageRectSize = Vector2.new(Sheet.FrameW, Sheet.FrameH),
-			ZIndex = 3 + i,
+			ZIndex = i > 2 and 3 or 3 + i, -- (the partners stand behind)
 		}, self.Frame)
 		-- health bar over the scene (filling toward the centre), the meter under it
 		local ax = Vector2.new(left and 0 or 1, 0)
@@ -31003,7 +31092,7 @@ function MenuFight.new(parent, opts)
 		local fill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(px, 0), Size = UDim2.fromScale(1, 1), ZIndex = 7 }, bar)
 		local meter = Kit.make("Frame", { Name = "Meter", BackgroundColor3 = C.Cyan, BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(px, 1.35), Size = UDim2.fromScale(0, 0.35), Visible = false, ZIndex = 7 }, bar) -- hidden: the menu bout shows health only
 		local combo = Kit.text(self.Frame, { Name = "Combo" .. i, Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 9, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.2, 0.06), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-		bar.Visible = not self.Plain or self.Bars
+		bar.Visible = i <= 2 and (not self.Plain or self.Bars)
 		if self.Bars then -- a dark plate behind the bar, a little bigger than it
 			local plate = Kit.make("Frame", { Name = "HpPlate" .. i, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, AnchorPoint = ax, Position = UDim2.fromScale(left and 0.025 or 0.975, -0.125), Size = UDim2.fromScale(0.41, 0.085), ZIndex = 5 }, self.Frame)
 			Kit.make("UIStroke", { Color = C.Plum, Thickness = 2 }, plate)
@@ -31022,11 +31111,23 @@ function MenuFight.new(parent, opts)
 	self.ShotImgs = {}
 	self.Flash = Kit.make("Frame", { Name = "Flash", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1.2), Position = UDim2.fromScale(0, -0.2), ZIndex = 9 }, self.Frame)
 	self.Call = Kit.text(self.Frame, { Name = "Call", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 10, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromScale(0.8, 0.1), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	self.Z = opts and opts.Z or 0 -- (over a picture: everything this much higher)
+	if self.Z > 0 then
+		for _, d in ipairs(self.Frame:GetDescendants()) do
+			if d:IsA("GuiObject") then
+				d.ZIndex += self.Z
+			end
+		end
+	end
 	self:Start()
 	return self
 end
 
 function MenuFight:Start(a, b)
+	local how
+	if not a and self.Pick then
+		a, b, how = self.Pick()
+	end
 	local n = #DuelConfig.Roster
 	a = a or rng:NextInteger(1, n)
 	if not b then
@@ -31038,7 +31139,8 @@ function MenuFight:Start(a, b)
 	self.A, self.B = a, b
 	local pa = rng:NextInteger(15, 85)
 	self.Odds = { pa, 100 - pa }
-	self.Sim = Sim.new(a, b, pa / 100, rng:NextInteger(1, 2 ^ 30))
+	self.Sim = Sim.new(a, b, pa / 100, rng:NextInteger(1, 2 ^ 30), how)
+	self.Wide = self.Sim.Span
 	self.Seen, self.Last = 0, nil
 	self.FlashAt, self.CallAt, self.Named = -9, -9, false
 	-- the bout clock starts again at 0: old sparks must not come back (a negative age grew them to fill the screen)
@@ -31046,9 +31148,17 @@ function MenuFight:Start(a, b)
 		sp.At = -9
 		sp.F.Visible = false
 	end
-	for i, n2 in ipairs({ a, b }) do
+	for i, L in ipairs(self.Labels) do
+		local here = self.Sim.F[i]
+		L.Img.Visible, L.Shadow.Visible = here ~= nil, here ~= nil
+		if not here then
+			continue
+		end
+		local n2 = here.N
 		local ch = Sheet.Fighters[n2]
-		local L = self.Labels[i]
+		-- (2V2: the shadow says whose side they are on)
+		L.Shadow.BackgroundColor3 = #self.Sim.F > 2 and DuelConfig.PlayerColors[Kit.SafeColors and "Safe" or "Standard"][here.Team] or DuelConfig.Ui.Ink
+		L.Shadow.Size = UDim2.fromScale(0.13 * WIDE / self.Wide, #self.Sim.F > 2 and 0.032 or 0.022)
 		L.Ch, L.Shown, L.ComboAt = ch, 1, -9
 		L.Set = SpriteSet.For(n2) -- the sharp in-game frames once they are uploaded
 		L.Img.Image = L.Set.V == 2 and L.Set.Sheets[1] or "rbxassetid://" .. tostring(DuelConfig.Art.Sheets[ch.Sheet] or 0)
@@ -31079,7 +31189,7 @@ function MenuFight:react()
 		if e.Kind == "hit" then
 			self:spark(e.X, e.Y, e.Heavy and 0.12 or 0.08, Color3.fromRGB(255, 236, 150))
 			if e.Combo >= 2 then
-				local L = self.Labels[3 - e.Side]
+				local L = self.Labels[e.Side <= 2 and 3 - e.Side or e.Side == 3 and 2 or 1]
 				L.Combo.Text = e.Combo .. " HITS"
 				L.ComboAt = sim.T
 			end
@@ -31110,33 +31220,41 @@ function MenuFight:react()
 end
 
 function MenuFight:Step(now)
-	local dt = math.clamp(now - (self.Last or now), 0, 1 / 20) -- back from another menu: it carries on, no jump
+	local dt = math.clamp((now - (self.Last or now)) * self.Rate, 0, 1 / 20 * self.Rate) -- back from another menu: it carries on, no jump
 	self.Last = now
 	local sim = self.Sim
+	local WIDE = self.Wide
+	local function sx(x)
+		return (x + WIDE / 2) / WIDE
+	end
+	local lift = self.Lift
+	local function sy(y, body) -- (chest height and below as it is; what is above it comes down with the lift)
+		return 1 - (body and y * lift or y > 3.4 and 3.4 + (y - 3.4) * lift or y) / TALL
+	end
 	sim:Update(dt)
 	self:react()
 	local T = sim.T
 	-- after the K.O.: the winner is named, then a new pair
-	if sim.Winner and T - sim.EndAt > 1.6 and not self.Named then
+	if sim.Winner and T - sim.EndAt > 1.6 and not self.Named and not self.Calls then
 		self.Named = true
 		local rr = DuelConfig.Roster[sim.F[sim.Winner].N]
 		self.Call.Text = rr.Name .. " WINS"
 		self.Call.TextColor3 = rr.Accent
 	end
-	local fade = sim.Winner and math.clamp((T - sim.EndAt - 3.6) / 0.4, 0, 1) or 0
+	local fade = sim.Winner and math.clamp((T - sim.EndAt - (self.Hold - 0.4)) / 0.4, 0, 1) or 0
 	if fade >= 1 then
 		self:Start()
 		return
 	end
-	self.Call.Visible = not self.Plain and (T - self.CallAt < 1.2 or self.Named)
+	self.Call.Visible = self.Calls and sim.Winner ~= nil and T - sim.EndAt < 1.4 or not self.Plain and (T - self.CallAt < 1.2 or self.Named)
 	-- the flash only inside a framed bout: behind the main menu its box edge would show as a white slab
 	self.Flash.Visible = not self.Plain
 	self.Flash.BackgroundTransparency = 1 - 0.6 * math.max(0, 1 - (T - self.FlashAt) / 0.25)
 	-- the biggest whole-number scale that keeps a fighter within its share of the scene's height
 	local pxScale = math.max(1, math.floor(self.Frame.AbsoluteSize.Y * H / Sheet.FrameH + 1e-6))
 	self.PxScale = pxScale
-	for side = 1, 2 do
-		local L, f = self.Labels[side], sim.F[side]
+	for side, f in ipairs(sim.F) do
+		local L = self.Labels[side]
 		local ch = L.Ch
 		local age = T - f.At
 		local fr
@@ -31176,7 +31294,7 @@ function MenuFight:Step(now)
 			L.Img.ImageRectOffset, L.Img.ImageRectSize = off, size
 			local raw = self.Frame.AbsoluteSize.Y * H / math.abs(size.Y)
 			local sc = raw >= 1 and math.floor(raw + 1e-6) or (raw >= 0.5 and 0.5 or 0.25)
-			Kit.pixelPlace(L.Img, math.abs(size.X), size.Y, { Scale = sc, Pos = UDim2.fromScale(sx(f.X), sy(f.Y)), Anchor = Vector2.new(0.5, 1) })
+			Kit.pixelPlace(L.Img, math.abs(size.X), size.Y, { Scale = sc, Pos = UDim2.fromScale(sx(f.X), sy(f.Y, true)), Anchor = Vector2.new(0.5, 1) })
 		else
 			local i = ch.Start + fr - 1 + (f.Face < 0 and ch.Count or 0)
 			-- the old frame size every time: a sharp (v2) fighter in the last bout left its bigger rect here,
@@ -31184,7 +31302,7 @@ function MenuFight:Step(now)
 			L.Img.ImageRectSize = Vector2.new(Sheet.FrameW, Sheet.FrameH)
 			L.Img.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
 			-- whole-number scale, whole-pixel position: every art pixel the same width
-			Kit.pixelPlace(L.Img, Sheet.FrameW, Sheet.FrameH, { Scale = pxScale, Pos = UDim2.fromScale(sx(f.X), sy(f.Y)), Anchor = Vector2.new(0.5, 1) })
+			Kit.pixelPlace(L.Img, Sheet.FrameW, Sheet.FrameH, { Scale = pxScale, Pos = UDim2.fromScale(sx(f.X), sy(f.Y, true)), Anchor = Vector2.new(0.5, 1) })
 		end
 		L.Img.ImageTransparency = fade
 		L.Shadow.Position = UDim2.fromScale(sx(f.X), 0.995)
@@ -31195,14 +31313,14 @@ function MenuFight:Step(now)
 			L.Img.ImageColor3 = Color3.new(1, 1, 1)
 		end
 		-- health with a trailing chunk; the meter under it
-		local hp = f.Hp / MAXHP
+		local hp = f.Hp / sim.MaxHp
 		L.Fill.Size = UDim2.fromScale(hp, 1)
 		L.Shown = math.max(hp, L.Shown - dt * 0.5)
 		L.Drain.Size = UDim2.fromScale(L.Shown, 1)
 		L.Fill.BackgroundColor3 = hp < 0.25 and Kit.C.Red or Kit.C.Gold
 		L.Meter.Size = UDim2.fromScale(f.Meter / CB.MeterMax, 0.35)
 		L.Combo.Visible = not self.Plain and T - L.ComboAt < 0.9
-		L.Combo.Position = UDim2.fromScale(sx(f.X), sy(f.Y) - H - 0.05)
+		L.Combo.Position = UDim2.fromScale(sx(f.X), sy(f.Y, true) - H - 0.05)
 	end
 	for _, s in ipairs(self.Sparks) do
 		local k = (T - s.At) / 0.14
@@ -31218,7 +31336,7 @@ function MenuFight:Step(now)
 	for i, s in ipairs(sim.Shots) do
 		local img = self.ShotImgs[i]
 		if not img then
-			img = Kit.make("Frame", { Name = "Shot" .. i, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.05, 0.05), Rotation = 45, ZIndex = 8 }, self.Frame)
+			img = Kit.make("Frame", { Name = "Shot" .. i, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.05, 0.05), Rotation = 45, ZIndex = 8 + self.Z }, self.Frame)
 			Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, img)
 			self.ShotImgs[i] = img
 		end
@@ -33480,8 +33598,10 @@ return PixelFx
 ["PlayScreen"] = [==[--[[
 	PLAY SCREEN  (StarterPlayerScripts.Duels.PlayScreen)   choose a mode
 	Left: the FEATURE panel for the mode under the cursor. Its colour on a slanted banner, what it is, two
-	true lines about it, its tags (SOLO / CPU / ONLINE / FRIENDS), its big icon with an aura, your main
-	fighter (a quick attack when you change mode), and a big START.
+	true lines about it, its tags (SOLO / CPU / ONLINE / FRIENDS), its icon, a big START, and THE SNIPPET: a short, fast
+	bout on a stage that shows what the mode is (MenuFight): 1V1, 2V2 with four fighters (their shadows in the
+	side's colour), your own fighter against a CPU, or your fighter practising on a dummy. MENU MOTION STILL: a
+	still picture of it.
 	Right: the modes as tiles with slanted light stripes: the four online ones, then ARCADE / VS CPU / PRIVATE MATCH,
 	then TRAINING / TUTORIAL. A ranked mode that is still closed says why. The tile under the cursor rises, gets a white edge and a glow; the others dim.
 	The mode you played last wears a gold LAST PLAYED tag.
@@ -33500,6 +33620,9 @@ local UISound = require(script.Parent:WaitForChild("UISound"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
 local RankScreen = require(script.Parent:WaitForChild("RankScreen"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local MenuFight = require(script.Parent:WaitForChild("MenuFight"))
+local MapSelect = require(script.Parent:WaitForChild("MapSelect"))
+local Maps = require(RS.Duels:WaitForChild("Maps"))
 
 local C = Kit.C
 local PlayScreen = {}
@@ -33507,7 +33630,7 @@ local PlayScreen = {}
 -- Row = which tile row; Level = uses the CPU level
 PlayScreen.Modes = {
 	{ Id = "Casual1", Face = 9, Label = "CASUAL 1V1", Icon = "Fight", Accent = Color3.fromRGB(92, 232, 246), Row = 1, Queue = true,
-		Text = "A QUICK MATCH, ONE ON ONE",
+		Text = "ONE AGAINST ONE",
 		Info = { "BEST OF 3 AGAINST A REAL PLAYER", "NO RANK ON THE LINE" }, Tags = { "ONLINE", "1V1" } },
 	{ Id = "Casual2", Face = 10, Label = "CASUAL 2V2", Icon = "Select", Accent = Color3.fromRGB(96, 214, 110), Row = 1, Queue = true,
 		Text = "TWO AGAINST TWO",
@@ -33534,6 +33657,12 @@ PlayScreen.Modes = {
 		Text = "LEARN TO PLAY",
 		Info = { "EVERY BUTTON, ONE STEP AT A TIME", "START HERE IF YOU ARE NEW" }, Tags = { "SOLO", "GUIDE" } },
 }
+
+-- THE SNIPPET of each mode: Kind "1v1" | "2v2" | "you" (your fighter against someone) | "dummy"; Rate = speed, Hp and
+-- Timeout keep it short, Hold = seconds from the K.O. to the next one
+PlayScreen.Snippet = { Rate = 1.5, Hp = 55, Timeout = 14, Hold = 1.7, Pause = 0.35, Lift = 0.5, Inset = 1.6, Room = 3 }
+PlayScreen.Shows = { Casual1 = "1v1", Casual2 = "2v2", Ranked1 = "1v1", Ranked2 = "2v2", Arcade = "you", Cpu = "you", Party = "1v1", Train = "dummy", Tutorial = "dummy" }
+local rng = Random.new()
 
 local ROW_H = { 0.36, 0.29, 0.21 } -- shares of the grid's height
 local ROW_GAP, COL_GAP = 0.05, 0.035
@@ -33595,24 +33724,49 @@ function PlayScreen.Build(router, stage)
 		local t = Kit.text(chip, { Name = "T", Text = "", TextColor3 = C.Paper, Position = UDim2.fromScale(0.08, 0.2), Size = UDim2.fromScale(0.84, 0.6) })
 		self.Chips[i] = { F = chip, T = t }
 	end
-	-- the mode's big icon over a soft glow, with motes rising
-	local art = Kit.make("Frame", { Name = "ArtBox", BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, 0.47), Size = UDim2.fromScale(0.44, 0.36) }, feat)
-	self.ArtGlow = Kit.make("Frame", { Name = "Glow", BackgroundColor3 = C.Red, BackgroundTransparency = 0.8, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.8, 0.8) }, art)
-	Kit.make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }, self.ArtGlow)
-	self.Aura = Kit.aura(art, C.Red, 16)
+	-- the mode's icon, beside its name
+	local art = Kit.make("Frame", { Name = "ArtBox", BackgroundTransparency = 1, Position = UDim2.fromScale(0.835, 0.045), Size = UDim2.fromScale(0.13, 0.13) }, feat)
 	self.ArtIcons = {}
 	for _, m in ipairs(modes) do
-		self.ArtIcons[m.Id] = Kit.icon(art, m.Icon, m.Accent, { Name = "Art_" .. m.Id, Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.62, 0.62), ZIndex = 3 })
+		self.ArtIcons[m.Id] = Kit.icon(art, m.Icon, m.Accent, { Name = "Art_" .. m.Id, Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.9), ZIndex = 3 })
 	end
 	self.ArtBox = art
-	-- your main fighter, on a small platform
-	local floor = Kit.make("Frame", { Name = "Floor", BackgroundColor3 = C.Red, BackgroundTransparency = 0.6, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.74, 0.835), Size = UDim2.fromScale(0.42, 0.018) }, feat)
-	self.Floor = floor
-	Kit.make("Frame", { Name = "FloorLine", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.2, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.74, 0.844), Size = UDim2.fromScale(0.36, 0.008) }, feat)
-	self.Hero = FighterArt.Sprite(feat, router.Chosen or 1, { Name = "Hero", Position = UDim2.fromScale(0.74, 0.835), Size = UDim2.fromScale(0.5, 0.42), ZIndex = 4 }, nil, false)
-	self.Hero.NoSettle = true
+	-- THE SNIPPET: a window onto a stage, and a short fast bout in it
+	local view = Kit.make("Frame", { Name = "Snippet", BackgroundColor3 = C.Ink, ClipsDescendants = true, Position = UDim2.fromScale(0.045, 0.465), Size = UDim2.fromScale(0.91, 0.39), ZIndex = 2 }, feat)
+	self.ViewEdge = Kit.make("UIStroke", { Color = C.Red, Thickness = 3 }, view)
+	local set = Kit.make("Frame", { Name = "Stage", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2 }, view)
+	local veil = Kit.make("Frame", { Name = "Veil", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.45, Size = UDim2.fromScale(1, 1), ZIndex = 14 }, view)
+	Kit.make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.55, 0), NumberSequenceKeypoint.new(1, 0.4) }) }, veil)
+	local ring = Kit.make("Frame", { Name = "Ring", BackgroundTransparency = 1, Position = UDim2.fromScale(0.02, 0.03), Size = UDim2.fromScale(0.96, 0.92), ZIndex = 15 }, view)
+	local SN = PlayScreen.Snippet
+	self.Bout = MenuFight.new(ring, { Plain = true, Four = true, Z = 15, Lift = SN.Lift, Calls = true, Rate = SN.Rate, Hold = SN.Hold, Pick = function()
+		local kind = PlayScreen.Shows[modes[self.Cursor].Id]
+		local n = #DuelConfig.Roster
+		local a = (kind == "you" or kind == "dummy") and router.Chosen or rng:NextInteger(1, n)
+		local all = { a }
+		while #all < 4 do -- (four different fighters)
+			local x = rng:NextInteger(1, n)
+			if not table.find(all, x) then
+				table.insert(all, x)
+			end
+		end
+		return a, all[2], { Partners = kind == "2v2" and { all[3], all[4] } or nil, Dummy = kind == "dummy", Hp = SN.Hp, Timeout = SN.Timeout, Inset = SN.Inset, Room = SN.Room }
+	end })
+	local demo = Kit.slant(view, { Name = "Demo", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.15, Position = UDim2.fromScale(0.02, 0.035), Size = UDim2.fromScale(0.2, 0.095), ZIndex = 30 }, LEAN, 3)
+	Kit.text(demo, { Name = "T", Text = "CPU DEMO", TextColor3 = C.Paper, ZIndex = 31, Position = UDim2.fromScale(0.1, 0.22), Size = UDim2.fromScale(0.8, 0.56) })
+	self.Demo, self.View = demo, view
+	-- the stage behind it: each mode has its own (made the first time it is shown)
+	local sets, stages = {}, Maps.List()
+	function self:SetStage(i)
+		if not sets[i] then
+			sets[i] = MapSelect.Thumb(set, stages[(i - 1) % #stages + 1], "Set" .. i, 2)
+		end
+		for k, s in pairs(sets) do
+			s.Visible = k == i
+		end
+	end
 	-- RANKED only: the ladder and its rewards
-	self.LadderBtn = Kit.make("TextButton", { Name = "Btn_LADDER", Text = "", AutoButtonColor = true, Visible = false, BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.07, 0.775), Size = UDim2.fromScale(0.38, 0.085), ZIndex = 5 }, feat)
+	self.LadderBtn = Kit.make("TextButton", { Name = "Btn_LADDER", Text = "", AutoButtonColor = true, Visible = false, BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.65, 0.885), Size = UDim2.fromScale(0.28, 0.075), ZIndex = 5 }, feat)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, self.LadderBtn)
 	Kit.text(self.LadderBtn, { Name = "Label", Text = "REWARDS", ZIndex = 6, Position = UDim2.fromScale(0.08, 0.26), Size = UDim2.fromScale(0.84, 0.48) })
 	self.LadderBtn.Activated:Connect(function()
@@ -33742,9 +33896,7 @@ function PlayScreen.Build(router, stage)
 		self.BandEdge.BackgroundColor3 = c
 		self.Rule.BackgroundColor3 = c
 		self.FeatEdge.BackgroundColor3 = c
-		self.ArtGlow.BackgroundColor3 = c
-		self.Floor.BackgroundColor3 = c
-		self.Aura:SetColor(c)
+		self.ViewEdge.Color = c
 		Kit.slantColor(self.Banner, c)
 		Kit.slantColor(self.StartPlate, c)
 	end
@@ -33802,6 +33954,17 @@ function PlayScreen.Build(router, stage)
 			self.InfoLines[1].Text = "YOUR RANK: " .. RankView.Text(r and r[m.Id == "Ranked1" and "One" or "Two"])
 		end
 		self.LadderBtn.Visible = m.Ranked == true
+		local wide = m.Ranked and 0.54 or 0.86 -- (a ranked mode has REWARDS beside START)
+		if self.Start.Size.X.Scale ~= wide then
+			self.Start.Size = UDim2.fromScale(wide, 0.095)
+			Kit.slantFit(self.StartPlate, LEAN, 4)
+		end
+		if was ~= i or not self.BoutFor then
+			self.BoutFor, self.BoutAt = i, os.clock() + PlayScreen.Snippet.Pause
+			self:SetStage(i)
+			self.Bout:Start()
+			self.BoutDrawn = false
+		end
 		self.StartLabel.Text = lock and "LOCKED" or "START"
 		for k, chip in ipairs(self.Chips) do
 			local t = m.Tags[k] or (k == #m.Tags + 1 and m.Level and "CPU: " .. string.upper(router.CpuLevel)) or nil
@@ -33879,14 +34042,13 @@ function PlayScreen.Build(router, stage)
 	end
 
 	function self:OnShow()
-		FighterArt.Set(self.Hero, router.Chosen or 1)
 		local at = 1
 		for i, m in ipairs(modes) do
 			if m.Id == router.LastMode then
 				at = i
 			end
 		end
-		self.ColorNow = nil
+		self.ColorNow, self.BoutFor = nil, nil -- (a new snippet, with the fighter picked now)
 		self:SetCursor(at, true)
 		self.Enter = true
 		self:Layout(true)
@@ -33937,17 +34099,20 @@ function PlayScreen.Build(router, stage)
 		-- the icon pops on a switch
 		local sk = settled() and 1 or outBack((now - (self.SwitchAt or 0)) / 0.22)
 		local ic = self.ArtIcons[modes[self.Cursor].Id]
-		ic.Size = UDim2.fromScale(0.62 * (0.7 + 0.3 * sk), 0.62 * (0.7 + 0.3 * sk))
+		ic.Size = UDim2.fromScale(0.9 * (0.7 + 0.3 * sk), 0.9 * (0.7 + 0.3 * sk))
+		-- the snippet: a still picture first, then it goes (reduced motion keeps the picture)
+		if self.Feature.Visible and (not self.BoutDrawn or not settled() and now >= self.BoutAt) then
+			self.BoutDrawn = true
+			self.Bout:Step(now)
+		end
 		if settled() then
 			return
 		end
 		-- moving: the light along the rule, the motes, the cursor tile's glow and icon bob
 		self.Runner.Position = UDim2.fromScale(((now * 0.35) % 1.1) - 0.06, 0)
-		self.Aura:Step(now)
 		local t = self.Tiles[self.Cursor]
 		t.Glow.BackgroundTransparency = 0.5 + 0.2 * math.sin(now * 5)
 		t.Icon.Position = t.IconHome + UDim2.fromOffset(0, math.floor(math.sin(now * 4) * 2 + 0.5))
-		self.ArtGlow.BackgroundTransparency = 0.78 + 0.08 * math.sin(now * 2.2)
 	end
 
 	-- slanted plates refit to their height on screen
@@ -33961,6 +34126,7 @@ function PlayScreen.Build(router, stage)
 		Kit.slantFit(self.Banner, LEAN, 4)
 		Kit.slantFit(self.StartPlate, LEAN, 4)
 		Kit.slantFit(self.LevelPlate, LEAN, 4)
+		Kit.slantFit(self.Demo, LEAN, 3)
 		for _, c in ipairs(self.Chips) do
 			Kit.slantFit(c.F, LEAN, 3)
 		end
@@ -34002,8 +34168,7 @@ function PlayScreen.Build(router, stage)
 			b.KeyCap.Visible = not Kit.TouchOnly() and not compact
 			Kit.slantFit(b.Plate, LEAN, 4)
 		end
-		self.Aura:SetPixel(math.max(2, math.floor(st.Y / 270)))
-		self.Hints.Visible = not Kit.TouchOnly()
+		self.Hints.Visible = not Kit.TouchOnly() and not compact
 	end
 	stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		self:Layout()
@@ -42811,6 +42976,38 @@ print("menu bouts: favourite won " .. favWins .. "/" .. N .. ", K.O.s " .. kos .
 check(favWins >= N * 0.45 and favWins <= N * 0.85, "the odds tilt bouts but do not decide them (favourite " .. favWins .. "/" .. N .. ")")
 check(counters > 0 and rages > 0, "wild swings: COUNTER hits and FIRED UP comebacks happen")
 check(kos >= N * 0.8 and longest <= 41, "bouts end in a K.O. (or on the clock)")
+do -- the PLAY screen's snippets: short bouts, 2V2 with four fighters, the dummy
+	local ends, slow, moved, downs = 0, 0, true, true
+	for seed = 1, 24 do
+		local sim = MenuFight.Sim.new(1, 2, 0.5, seed, { Partners = { 3, 4 }, Hp = 55, Timeout = 14, Inset = 1.6, Room = 3 })
+		local start = { sim.F[1].X, sim.F[2].X, sim.F[3].X, sim.F[4].X }
+		for _ = 1, 20 * 60 do
+			sim:Update(1 / 60)
+			for i, f in ipairs(sim.F) do
+				moved = moved and f.X == f.X and math.abs(f.X) <= sim.Span / 2
+			end
+			if sim.Winner and sim.T - sim.EndAt > 1.5 then
+				break
+			end
+		end
+		ends += sim.Winner and 1 or 0
+		slow = math.max(slow, sim.EndAt or 99)
+		for _, f in ipairs(sim.F) do
+			downs = downs and (f.Team == sim.Winner or f.Act == "ko")
+		end
+		check(#start == 4 and sim.F[1].Team == 1 and sim.F[3].Team == 1 and sim.F[2].Team == 2 and sim.F[4].Team == 2, "2V2 snippet: two against two")
+	end
+	check(ends == 24 and slow <= 14.1, "2V2 snippets all end, the longest after " .. math.floor(slow) .. " s")
+	check(moved, "2V2 snippet: nobody leaves the floor")
+	check(downs, "2V2 snippet: the whole losing side is down")
+	local dummy = MenuFight.Sim.new(1, 2, 0.5, 5, { Dummy = true, Hp = 55, Timeout = 14 })
+	local swung = false
+	for _ = 1, 10 * 60 do
+		dummy:Update(1 / 60)
+		swung = swung or dummy.F[2].Act == "attack"
+	end
+	check(not swung and dummy.F[2].Hp > 0 and dummy.F[2].Act ~= "ko", "training snippet: the dummy never hits back and never falls")
+end
 local missing = {}
 for _, k in ipairs({ "J1", "J2", "J3", "Launch", "Air", "jump", "land", "walk", "block", "guarded", "dodge", "Ability1", "Ability2", "Ult" }) do
 	if not used[k] then
@@ -43602,6 +43799,42 @@ do
 		check(pb.Btn_TRAINING.EdgeTop.Visible and pb.Btn_TRAINING.Veil.BackgroundTransparency == 1 and pb.Btn_ARCADE.Veil.BackgroundTransparency > 0.3, "the cursor tile has a white edge, the others dim")
 		check(pb.Btn_TRAINING.Position.Y.Offset == -4, "the cursor tile rises 4 px")
 		check(box.Feature.Info1.Text ~= "" and box.Feature.Tags.Chip1.T.Text == "SOLO" and box.Feature.ArtBox.Art_Train.Visible, "the feature panel shows the mode's lines, tags and icon")
+		do -- the snippet window
+			local PlayS = env.require(cfolder.PlayScreen)
+			local function kind(id)
+				for i, m in ipairs(Menu.PlayModes) do
+					if m.Id == id then
+						ps:SetCursor(i)
+						return #ps.Bout.Sim.F, ps.Bout.Sim
+					end
+				end
+			end
+			for _, m in ipairs(Menu.PlayModes) do
+				check(PlayS.Shows[m.Id] ~= nil, "every mode has a snippet: " .. m.Id)
+			end
+			check(kind("Casual1") == 2 and kind("Ranked1") == 2, "1V1 modes show a 1V1 bout")
+			check(kind("Casual2") == 4 and kind("Ranked2") == 4, "2V2 modes show four fighters")
+			local _, sim = kind("Casual2")
+			E.__STEP(PlayS.Snippet.Pause + 0.3)
+			local t0 = sim.T
+			for _ = 1, 30 do
+				E.__STEP(1 / 30)
+			end
+			check(math.abs((sim.T - t0) / PlayS.Snippet.Rate - 1) < 0.15, "the snippet plays faster than the home screen's bout")
+			check(box.Feature.Snippet.Ring.Bout.Rival2.Visible, "the partners are drawn")
+			local _, tr = kind("Train")
+			check(tr.Dummy and tr.F[1].N == (ps.Router and ps.Router.Chosen or tr.F[1].N) and not box.Feature.Snippet.Ring.Bout.Rival2.Visible, "TRAINING shows a fighter and a dummy")
+			local KitS = env.require(cfolder.UIKit)
+			KitS.StillMenus = true
+			local _, still = kind("Casual1")
+			E.__STEP(PlayS.Snippet.Pause + 0.3)
+			local s0 = still.T
+			E.__STEP(0.5)
+			check(still.T == s0, "MENU MOTION STILL: the snippet is a still picture")
+			KitS.StillMenus = false
+			kind("Train")
+			E.__STEP(0.1)
+		end
 		check(box.Btn_LEVEL.Label.TextTransparency == 0, "CPU LEVEL is lit for a mode that uses it")
 		ps:OnKey(E.Enum.KeyCode.Up)
 		check(Menu.PlayModes[ps.Cursor].Row == 2, "up moves a row up")
@@ -46193,6 +46426,36 @@ do
 	DuelMusicC.Step("Game", 0.1)
 	local ambS = E.game:GetService("SoundService"):FindFirstChild("Ambience_OldWood")
 	check(DuelMusicC.Ambience == "Amb:OldWood" and ambS ~= nil and (ambS.SoundId == "rbxassetid://4242" or ambS.SoundId == "rbxassetid://" .. tostring(realAmb)), "in the arena: the stage's ambience loop plays")
+	do -- turned off in SETTINGS and on again: both must come back (the bug: silent for the rest of the visit)
+		local UISoundM = env.require(cfolder.UISound)
+		local v0, s0 = DuelMusicC.Volume, UISoundM.Volume
+		local function loops()
+			local on = 0
+			for _, s in ipairs(E.game:GetDescendants()) do
+				if s.ClassName == "Sound" and s.Looped and s.IsPlaying then
+					on += 1
+				end
+			end
+			return on
+		end
+		DuelMusicC.Volume, UISoundM.Volume = math.max(v0, 0.5), math.max(s0, 0.5)
+		for _ = 1, 40 do
+			DuelMusicC.Step("Game", 0.1)
+		end
+		local before = loops()
+		DuelMusicC.Volume, UISoundM.Volume = 0, 0
+		for _ = 1, 80 do
+			DuelMusicC.Step("Game", 0.1)
+		end
+		local off = loops()
+		DuelMusicC.Volume, UISoundM.Volume = 0.5, 0.5
+		for _ = 1, 40 do
+			DuelMusicC.Step("Game", 0.1)
+		end
+		check(before >= 2 and off < before and loops() == before, "sound off and on again: music and stage ambience come back (" .. before .. " > " .. off .. " > " .. loops() .. ")")
+		DuelMusicC.Volume, UISoundM.Volume = v0, s0
+		DuelMusicC.Step("Game", 0.1)
+	end
 	DuelMusicC.Step("Menu", 0.1)
 	check(DuelMusicC.Ambience == nil, "on the menus: no stage ambience")
 	MapsM.Get("OldWood").Ambience = realAmb

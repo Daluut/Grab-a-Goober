@@ -951,6 +951,38 @@ print("menu bouts: favourite won " .. favWins .. "/" .. N .. ", K.O.s " .. kos .
 check(favWins >= N * 0.45 and favWins <= N * 0.85, "the odds tilt bouts but do not decide them (favourite " .. favWins .. "/" .. N .. ")")
 check(counters > 0 and rages > 0, "wild swings: COUNTER hits and FIRED UP comebacks happen")
 check(kos >= N * 0.8 and longest <= 41, "bouts end in a K.O. (or on the clock)")
+do -- the PLAY screen's snippets: short bouts, 2V2 with four fighters, the dummy
+	local ends, slow, moved, downs = 0, 0, true, true
+	for seed = 1, 24 do
+		local sim = MenuFight.Sim.new(1, 2, 0.5, seed, { Partners = { 3, 4 }, Hp = 55, Timeout = 14, Inset = 1.6, Room = 3 })
+		local start = { sim.F[1].X, sim.F[2].X, sim.F[3].X, sim.F[4].X }
+		for _ = 1, 20 * 60 do
+			sim:Update(1 / 60)
+			for i, f in ipairs(sim.F) do
+				moved = moved and f.X == f.X and math.abs(f.X) <= sim.Span / 2
+			end
+			if sim.Winner and sim.T - sim.EndAt > 1.5 then
+				break
+			end
+		end
+		ends += sim.Winner and 1 or 0
+		slow = math.max(slow, sim.EndAt or 99)
+		for _, f in ipairs(sim.F) do
+			downs = downs and (f.Team == sim.Winner or f.Act == "ko")
+		end
+		check(#start == 4 and sim.F[1].Team == 1 and sim.F[3].Team == 1 and sim.F[2].Team == 2 and sim.F[4].Team == 2, "2V2 snippet: two against two")
+	end
+	check(ends == 24 and slow <= 14.1, "2V2 snippets all end, the longest after " .. math.floor(slow) .. " s")
+	check(moved, "2V2 snippet: nobody leaves the floor")
+	check(downs, "2V2 snippet: the whole losing side is down")
+	local dummy = MenuFight.Sim.new(1, 2, 0.5, 5, { Dummy = true, Hp = 55, Timeout = 14 })
+	local swung = false
+	for _ = 1, 10 * 60 do
+		dummy:Update(1 / 60)
+		swung = swung or dummy.F[2].Act == "attack"
+	end
+	check(not swung and dummy.F[2].Hp > 0 and dummy.F[2].Act ~= "ko", "training snippet: the dummy never hits back and never falls")
+end
 local missing = {}
 for _, k in ipairs({ "J1", "J2", "J3", "Launch", "Air", "jump", "land", "walk", "block", "guarded", "dodge", "Ability1", "Ability2", "Ult" }) do
 	if not used[k] then
@@ -1742,6 +1774,42 @@ do
 		check(pb.Btn_TRAINING.EdgeTop.Visible and pb.Btn_TRAINING.Veil.BackgroundTransparency == 1 and pb.Btn_ARCADE.Veil.BackgroundTransparency > 0.3, "the cursor tile has a white edge, the others dim")
 		check(pb.Btn_TRAINING.Position.Y.Offset == -4, "the cursor tile rises 4 px")
 		check(box.Feature.Info1.Text ~= "" and box.Feature.Tags.Chip1.T.Text == "SOLO" and box.Feature.ArtBox.Art_Train.Visible, "the feature panel shows the mode's lines, tags and icon")
+		do -- the snippet window
+			local PlayS = env.require(cfolder.PlayScreen)
+			local function kind(id)
+				for i, m in ipairs(Menu.PlayModes) do
+					if m.Id == id then
+						ps:SetCursor(i)
+						return #ps.Bout.Sim.F, ps.Bout.Sim
+					end
+				end
+			end
+			for _, m in ipairs(Menu.PlayModes) do
+				check(PlayS.Shows[m.Id] ~= nil, "every mode has a snippet: " .. m.Id)
+			end
+			check(kind("Casual1") == 2 and kind("Ranked1") == 2, "1V1 modes show a 1V1 bout")
+			check(kind("Casual2") == 4 and kind("Ranked2") == 4, "2V2 modes show four fighters")
+			local _, sim = kind("Casual2")
+			E.__STEP(PlayS.Snippet.Pause + 0.3)
+			local t0 = sim.T
+			for _ = 1, 30 do
+				E.__STEP(1 / 30)
+			end
+			check(math.abs((sim.T - t0) / PlayS.Snippet.Rate - 1) < 0.15, "the snippet plays faster than the home screen's bout")
+			check(box.Feature.Snippet.Ring.Bout.Rival2.Visible, "the partners are drawn")
+			local _, tr = kind("Train")
+			check(tr.Dummy and tr.F[1].N == (ps.Router and ps.Router.Chosen or tr.F[1].N) and not box.Feature.Snippet.Ring.Bout.Rival2.Visible, "TRAINING shows a fighter and a dummy")
+			local KitS = env.require(cfolder.UIKit)
+			KitS.StillMenus = true
+			local _, still = kind("Casual1")
+			E.__STEP(PlayS.Snippet.Pause + 0.3)
+			local s0 = still.T
+			E.__STEP(0.5)
+			check(still.T == s0, "MENU MOTION STILL: the snippet is a still picture")
+			KitS.StillMenus = false
+			kind("Train")
+			E.__STEP(0.1)
+		end
 		check(box.Btn_LEVEL.Label.TextTransparency == 0, "CPU LEVEL is lit for a mode that uses it")
 		ps:OnKey(E.Enum.KeyCode.Up)
 		check(Menu.PlayModes[ps.Cursor].Row == 2, "up moves a row up")
@@ -4333,6 +4401,36 @@ do
 	DuelMusicC.Step("Game", 0.1)
 	local ambS = E.game:GetService("SoundService"):FindFirstChild("Ambience_OldWood")
 	check(DuelMusicC.Ambience == "Amb:OldWood" and ambS ~= nil and (ambS.SoundId == "rbxassetid://4242" or ambS.SoundId == "rbxassetid://" .. tostring(realAmb)), "in the arena: the stage's ambience loop plays")
+	do -- turned off in SETTINGS and on again: both must come back (the bug: silent for the rest of the visit)
+		local UISoundM = env.require(cfolder.UISound)
+		local v0, s0 = DuelMusicC.Volume, UISoundM.Volume
+		local function loops()
+			local on = 0
+			for _, s in ipairs(E.game:GetDescendants()) do
+				if s.ClassName == "Sound" and s.Looped and s.IsPlaying then
+					on += 1
+				end
+			end
+			return on
+		end
+		DuelMusicC.Volume, UISoundM.Volume = math.max(v0, 0.5), math.max(s0, 0.5)
+		for _ = 1, 40 do
+			DuelMusicC.Step("Game", 0.1)
+		end
+		local before = loops()
+		DuelMusicC.Volume, UISoundM.Volume = 0, 0
+		for _ = 1, 80 do
+			DuelMusicC.Step("Game", 0.1)
+		end
+		local off = loops()
+		DuelMusicC.Volume, UISoundM.Volume = 0.5, 0.5
+		for _ = 1, 40 do
+			DuelMusicC.Step("Game", 0.1)
+		end
+		check(before >= 2 and off < before and loops() == before, "sound off and on again: music and stage ambience come back (" .. before .. " > " .. off .. " > " .. loops() .. ")")
+		DuelMusicC.Volume, UISoundM.Volume = v0, s0
+		DuelMusicC.Step("Game", 0.1)
+	end
 	DuelMusicC.Step("Menu", 0.1)
 	check(DuelMusicC.Ambience == nil, "on the menus: no stage ambience")
 	MapsM.Get("OldWood").Ambience = realAmb

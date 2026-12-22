@@ -1,8 +1,10 @@
 --[[
 	PLAY SCREEN  (StarterPlayerScripts.Duels.PlayScreen)   choose a mode
 	Left: the FEATURE panel for the mode under the cursor. Its colour on a slanted banner, what it is, two
-	true lines about it, its tags (SOLO / CPU / ONLINE / FRIENDS), its big icon with an aura, your main
-	fighter (a quick attack when you change mode), and a big START.
+	true lines about it, its tags (SOLO / CPU / ONLINE / FRIENDS), its icon, a big START, and THE SNIPPET: a short, fast
+	bout on a stage that shows what the mode is (MenuFight): 1V1, 2V2 with four fighters (their shadows in the
+	side's colour), your own fighter against a CPU, or your fighter practising on a dummy. MENU MOTION STILL: a
+	still picture of it.
 	Right: the modes as tiles with slanted light stripes: the four online ones, then ARCADE / VS CPU / PRIVATE MATCH,
 	then TRAINING / TUTORIAL. A ranked mode that is still closed says why. The tile under the cursor rises, gets a white edge and a glow; the others dim.
 	The mode you played last wears a gold LAST PLAYED tag.
@@ -21,6 +23,9 @@ local UISound = require(script.Parent:WaitForChild("UISound"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
 local RankScreen = require(script.Parent:WaitForChild("RankScreen"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local MenuFight = require(script.Parent:WaitForChild("MenuFight"))
+local MapSelect = require(script.Parent:WaitForChild("MapSelect"))
+local Maps = require(RS.Duels:WaitForChild("Maps"))
 
 local C = Kit.C
 local PlayScreen = {}
@@ -28,7 +33,7 @@ local PlayScreen = {}
 -- Row = which tile row; Level = uses the CPU level
 PlayScreen.Modes = {
 	{ Id = "Casual1", Face = 9, Label = "CASUAL 1V1", Icon = "Fight", Accent = Color3.fromRGB(92, 232, 246), Row = 1, Queue = true,
-		Text = "A QUICK MATCH, ONE ON ONE",
+		Text = "ONE AGAINST ONE",
 		Info = { "BEST OF 3 AGAINST A REAL PLAYER", "NO RANK ON THE LINE" }, Tags = { "ONLINE", "1V1" } },
 	{ Id = "Casual2", Face = 10, Label = "CASUAL 2V2", Icon = "Select", Accent = Color3.fromRGB(96, 214, 110), Row = 1, Queue = true,
 		Text = "TWO AGAINST TWO",
@@ -55,6 +60,12 @@ PlayScreen.Modes = {
 		Text = "LEARN TO PLAY",
 		Info = { "EVERY BUTTON, ONE STEP AT A TIME", "START HERE IF YOU ARE NEW" }, Tags = { "SOLO", "GUIDE" } },
 }
+
+-- THE SNIPPET of each mode: Kind "1v1" | "2v2" | "you" (your fighter against someone) | "dummy"; Rate = speed, Hp and
+-- Timeout keep it short, Hold = seconds from the K.O. to the next one
+PlayScreen.Snippet = { Rate = 1.5, Hp = 55, Timeout = 14, Hold = 1.7, Pause = 0.35, Lift = 0.5, Inset = 1.6, Room = 3 }
+PlayScreen.Shows = { Casual1 = "1v1", Casual2 = "2v2", Ranked1 = "1v1", Ranked2 = "2v2", Arcade = "you", Cpu = "you", Party = "1v1", Train = "dummy", Tutorial = "dummy" }
+local rng = Random.new()
 
 local ROW_H = { 0.36, 0.29, 0.21 } -- shares of the grid's height
 local ROW_GAP, COL_GAP = 0.05, 0.035
@@ -116,24 +127,49 @@ function PlayScreen.Build(router, stage)
 		local t = Kit.text(chip, { Name = "T", Text = "", TextColor3 = C.Paper, Position = UDim2.fromScale(0.08, 0.2), Size = UDim2.fromScale(0.84, 0.6) })
 		self.Chips[i] = { F = chip, T = t }
 	end
-	-- the mode's big icon over a soft glow, with motes rising
-	local art = Kit.make("Frame", { Name = "ArtBox", BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, 0.47), Size = UDim2.fromScale(0.44, 0.36) }, feat)
-	self.ArtGlow = Kit.make("Frame", { Name = "Glow", BackgroundColor3 = C.Red, BackgroundTransparency = 0.8, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.8, 0.8) }, art)
-	Kit.make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }, self.ArtGlow)
-	self.Aura = Kit.aura(art, C.Red, 16)
+	-- the mode's icon, beside its name
+	local art = Kit.make("Frame", { Name = "ArtBox", BackgroundTransparency = 1, Position = UDim2.fromScale(0.835, 0.045), Size = UDim2.fromScale(0.13, 0.13) }, feat)
 	self.ArtIcons = {}
 	for _, m in ipairs(modes) do
-		self.ArtIcons[m.Id] = Kit.icon(art, m.Icon, m.Accent, { Name = "Art_" .. m.Id, Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.62, 0.62), ZIndex = 3 })
+		self.ArtIcons[m.Id] = Kit.icon(art, m.Icon, m.Accent, { Name = "Art_" .. m.Id, Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.9), ZIndex = 3 })
 	end
 	self.ArtBox = art
-	-- your main fighter, on a small platform
-	local floor = Kit.make("Frame", { Name = "Floor", BackgroundColor3 = C.Red, BackgroundTransparency = 0.6, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.74, 0.835), Size = UDim2.fromScale(0.42, 0.018) }, feat)
-	self.Floor = floor
-	Kit.make("Frame", { Name = "FloorLine", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.2, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.74, 0.844), Size = UDim2.fromScale(0.36, 0.008) }, feat)
-	self.Hero = FighterArt.Sprite(feat, router.Chosen or 1, { Name = "Hero", Position = UDim2.fromScale(0.74, 0.835), Size = UDim2.fromScale(0.5, 0.42), ZIndex = 4 }, nil, false)
-	self.Hero.NoSettle = true
+	-- THE SNIPPET: a window onto a stage, and a short fast bout in it
+	local view = Kit.make("Frame", { Name = "Snippet", BackgroundColor3 = C.Ink, ClipsDescendants = true, Position = UDim2.fromScale(0.045, 0.465), Size = UDim2.fromScale(0.91, 0.39), ZIndex = 2 }, feat)
+	self.ViewEdge = Kit.make("UIStroke", { Color = C.Red, Thickness = 3 }, view)
+	local set = Kit.make("Frame", { Name = "Stage", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2 }, view)
+	local veil = Kit.make("Frame", { Name = "Veil", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.45, Size = UDim2.fromScale(1, 1), ZIndex = 14 }, view)
+	Kit.make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(0.55, 0), NumberSequenceKeypoint.new(1, 0.4) }) }, veil)
+	local ring = Kit.make("Frame", { Name = "Ring", BackgroundTransparency = 1, Position = UDim2.fromScale(0.02, 0.03), Size = UDim2.fromScale(0.96, 0.92), ZIndex = 15 }, view)
+	local SN = PlayScreen.Snippet
+	self.Bout = MenuFight.new(ring, { Plain = true, Four = true, Z = 15, Lift = SN.Lift, Calls = true, Rate = SN.Rate, Hold = SN.Hold, Pick = function()
+		local kind = PlayScreen.Shows[modes[self.Cursor].Id]
+		local n = #DuelConfig.Roster
+		local a = (kind == "you" or kind == "dummy") and router.Chosen or rng:NextInteger(1, n)
+		local all = { a }
+		while #all < 4 do -- (four different fighters)
+			local x = rng:NextInteger(1, n)
+			if not table.find(all, x) then
+				table.insert(all, x)
+			end
+		end
+		return a, all[2], { Partners = kind == "2v2" and { all[3], all[4] } or nil, Dummy = kind == "dummy", Hp = SN.Hp, Timeout = SN.Timeout, Inset = SN.Inset, Room = SN.Room }
+	end })
+	local demo = Kit.slant(view, { Name = "Demo", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.15, Position = UDim2.fromScale(0.02, 0.035), Size = UDim2.fromScale(0.2, 0.095), ZIndex = 30 }, LEAN, 3)
+	Kit.text(demo, { Name = "T", Text = "CPU DEMO", TextColor3 = C.Paper, ZIndex = 31, Position = UDim2.fromScale(0.1, 0.22), Size = UDim2.fromScale(0.8, 0.56) })
+	self.Demo, self.View = demo, view
+	-- the stage behind it: each mode has its own (made the first time it is shown)
+	local sets, stages = {}, Maps.List()
+	function self:SetStage(i)
+		if not sets[i] then
+			sets[i] = MapSelect.Thumb(set, stages[(i - 1) % #stages + 1], "Set" .. i, 2)
+		end
+		for k, s in pairs(sets) do
+			s.Visible = k == i
+		end
+	end
 	-- RANKED only: the ladder and its rewards
-	self.LadderBtn = Kit.make("TextButton", { Name = "Btn_LADDER", Text = "", AutoButtonColor = true, Visible = false, BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.07, 0.775), Size = UDim2.fromScale(0.38, 0.085), ZIndex = 5 }, feat)
+	self.LadderBtn = Kit.make("TextButton", { Name = "Btn_LADDER", Text = "", AutoButtonColor = true, Visible = false, BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.65, 0.885), Size = UDim2.fromScale(0.28, 0.075), ZIndex = 5 }, feat)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, self.LadderBtn)
 	Kit.text(self.LadderBtn, { Name = "Label", Text = "REWARDS", ZIndex = 6, Position = UDim2.fromScale(0.08, 0.26), Size = UDim2.fromScale(0.84, 0.48) })
 	self.LadderBtn.Activated:Connect(function()
@@ -263,9 +299,7 @@ function PlayScreen.Build(router, stage)
 		self.BandEdge.BackgroundColor3 = c
 		self.Rule.BackgroundColor3 = c
 		self.FeatEdge.BackgroundColor3 = c
-		self.ArtGlow.BackgroundColor3 = c
-		self.Floor.BackgroundColor3 = c
-		self.Aura:SetColor(c)
+		self.ViewEdge.Color = c
 		Kit.slantColor(self.Banner, c)
 		Kit.slantColor(self.StartPlate, c)
 	end
@@ -323,6 +357,17 @@ function PlayScreen.Build(router, stage)
 			self.InfoLines[1].Text = "YOUR RANK: " .. RankView.Text(r and r[m.Id == "Ranked1" and "One" or "Two"])
 		end
 		self.LadderBtn.Visible = m.Ranked == true
+		local wide = m.Ranked and 0.54 or 0.86 -- (a ranked mode has REWARDS beside START)
+		if self.Start.Size.X.Scale ~= wide then
+			self.Start.Size = UDim2.fromScale(wide, 0.095)
+			Kit.slantFit(self.StartPlate, LEAN, 4)
+		end
+		if was ~= i or not self.BoutFor then
+			self.BoutFor, self.BoutAt = i, os.clock() + PlayScreen.Snippet.Pause
+			self:SetStage(i)
+			self.Bout:Start()
+			self.BoutDrawn = false
+		end
 		self.StartLabel.Text = lock and "LOCKED" or "START"
 		for k, chip in ipairs(self.Chips) do
 			local t = m.Tags[k] or (k == #m.Tags + 1 and m.Level and "CPU: " .. string.upper(router.CpuLevel)) or nil
@@ -400,14 +445,13 @@ function PlayScreen.Build(router, stage)
 	end
 
 	function self:OnShow()
-		FighterArt.Set(self.Hero, router.Chosen or 1)
 		local at = 1
 		for i, m in ipairs(modes) do
 			if m.Id == router.LastMode then
 				at = i
 			end
 		end
-		self.ColorNow = nil
+		self.ColorNow, self.BoutFor = nil, nil -- (a new snippet, with the fighter picked now)
 		self:SetCursor(at, true)
 		self.Enter = true
 		self:Layout(true)
@@ -458,17 +502,20 @@ function PlayScreen.Build(router, stage)
 		-- the icon pops on a switch
 		local sk = settled() and 1 or outBack((now - (self.SwitchAt or 0)) / 0.22)
 		local ic = self.ArtIcons[modes[self.Cursor].Id]
-		ic.Size = UDim2.fromScale(0.62 * (0.7 + 0.3 * sk), 0.62 * (0.7 + 0.3 * sk))
+		ic.Size = UDim2.fromScale(0.9 * (0.7 + 0.3 * sk), 0.9 * (0.7 + 0.3 * sk))
+		-- the snippet: a still picture first, then it goes (reduced motion keeps the picture)
+		if self.Feature.Visible and (not self.BoutDrawn or not settled() and now >= self.BoutAt) then
+			self.BoutDrawn = true
+			self.Bout:Step(now)
+		end
 		if settled() then
 			return
 		end
 		-- moving: the light along the rule, the motes, the cursor tile's glow and icon bob
 		self.Runner.Position = UDim2.fromScale(((now * 0.35) % 1.1) - 0.06, 0)
-		self.Aura:Step(now)
 		local t = self.Tiles[self.Cursor]
 		t.Glow.BackgroundTransparency = 0.5 + 0.2 * math.sin(now * 5)
 		t.Icon.Position = t.IconHome + UDim2.fromOffset(0, math.floor(math.sin(now * 4) * 2 + 0.5))
-		self.ArtGlow.BackgroundTransparency = 0.78 + 0.08 * math.sin(now * 2.2)
 	end
 
 	-- slanted plates refit to their height on screen
@@ -482,6 +529,7 @@ function PlayScreen.Build(router, stage)
 		Kit.slantFit(self.Banner, LEAN, 4)
 		Kit.slantFit(self.StartPlate, LEAN, 4)
 		Kit.slantFit(self.LevelPlate, LEAN, 4)
+		Kit.slantFit(self.Demo, LEAN, 3)
 		for _, c in ipairs(self.Chips) do
 			Kit.slantFit(c.F, LEAN, 3)
 		end
@@ -523,8 +571,7 @@ function PlayScreen.Build(router, stage)
 			b.KeyCap.Visible = not Kit.TouchOnly() and not compact
 			Kit.slantFit(b.Plate, LEAN, 4)
 		end
-		self.Aura:SetPixel(math.max(2, math.floor(st.Y / 270)))
-		self.Hints.Visible = not Kit.TouchOnly()
+		self.Hints.Visible = not Kit.TouchOnly() and not compact
 	end
 	stage:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		self:Layout()

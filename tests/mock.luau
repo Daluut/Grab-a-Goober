@@ -883,8 +883,16 @@ function methods:LoadAnimation()
 	return { Play = function() end, Stop = function() end, AdjustSpeed = function() end }
 end
 -- sounds / fx / tweens
-function methods:Play() end
-function methods:Stop() end
+function methods:Play()
+	if self.ClassName == "Sound" then
+		self.IsPlaying = true
+	end
+end
+function methods:Stop()
+	if self.ClassName == "Sound" then
+		self.IsPlaying = false
+	end
+end
 function methods:Pause() end
 function methods:Resume() end
 function methods:Cancel() end
