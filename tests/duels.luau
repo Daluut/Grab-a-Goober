@@ -3126,6 +3126,25 @@ do
 	local realThree = SpriteSet.Sheet2.Fighters[3]
 	SpriteSet.Sheet2.Fighters[3] = fake
 	SpriteSet.Reset()
+	do -- art drawn later sits on a sheet of its own: nothing changes until its id is set
+		local MovesK = env.require(RS.Duels.Moves)
+		local V2, key = { Sheets = REAL_V2[16].Sheets }, SpriteSet.Sheet2.Fighters[16]
+		DuelConfig.Art.V2[16] = V2
+		V2.New = { 0 }
+		SpriteSet.Reset()
+		local set = SpriteSet.For(16)
+		check(set.V == 2 and not set.New and not set.Anims.run and select(2, SpriteSet.Def(set, "heavy")) == "J3", "KAGE's new sheet not uploaded: the stand-ins, on the old sheet")
+		V2.New = { 555 }
+		SpriteSet.Reset()
+		set = SpriteSet.For(16)
+		check(set.New and #set.Anims.run.Frames == 8 and #set.Anims.grab_throw.Frames == 8 and set.Anims.heavy.Impact == 5 and set.Anims.heavy.Hit ~= nil and set.Sheets[key.New] == "rbxassetid://555", "uploaded: KAGE runs, hits and grabs with his own drawings")
+		check(set.Hurt[key.New] and next(set.Hurt[key.New]) ~= nil, "the new frames have body boxes")
+		check(key.Anims.run == nil, "the shared data is not changed by it")
+		local impact = SpriteSet.MoveFrame(set, "Heavy", MovesK.Get("Heavy").Startup + 0.001)
+		check(impact == set.Anims.heavy and select(2, SpriteSet.MoveFrame(set, "Heavy", MovesK.Get("Heavy").Startup + 0.001)) == 5, "HEAVY's biggest pose is on screen the moment it hits")
+		DuelConfig.Art.V2[16] = nil
+		SpriteSet.Reset()
+	end
 	check(SpriteSet.For(3).V == 1, "new art without uploaded sheets keeps the old art")
 	DuelConfig.Art.V2[3] = { Sheets = { 111, 0 } }
 	SpriteSet.Reset()

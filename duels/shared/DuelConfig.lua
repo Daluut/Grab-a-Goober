@@ -23,6 +23,7 @@ DuelConfig.Art = {
 	Portraits = { Id = 126868111938464, Cell = 64, PerRow = 2, SkinId = 130298653323365 },
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
 	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded
+	-- (New = art drawn later, on sheets of its own: 0 = the stand-ins show until it is uploaded)
 	-- (not 0); until then the old sheets above are used. UseV2 = false turns the new art off everywhere.
 	-- the CLASSIC art, sharp: tools/classic_v2.py rebuilds every fighter from their original sheet at full size
 	-- (the old frames were shrunk to 62 px, which made them soft). One image each: assets/duels/v2/fighter_NN_1.png
@@ -45,7 +46,7 @@ DuelConfig.Art = {
 		[13] = { Sheets = { 108785176330268 } }, -- fighter_13_1.png
 		[14] = { Sheets = { 132551208351972 } }, -- fighter_14_1.png
 		[15] = { Sheets = { 137678630625668 } }, -- fighter_15_1.png
-		[16] = { Sheets = { 113173769286093 } }, -- fighter_16_1.png
+		[16] = { Sheets = { 113173769286093 }, New = { 0 } }, -- fighter_16_1.png; New: fighter_16_new_1.png (run, heavy, grabs)
 		[17] = { Sheets = { 110622931817872 } }, -- fighter_17_1.png
 	},
 	UseV2 = true,

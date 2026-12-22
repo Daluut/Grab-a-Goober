@@ -141,10 +141,26 @@ function SpriteSet.For(n, skinId)
 				end
 			end
 		end
+		-- art drawn after that sheet was uploaded (NewAnims, on sheets of its own): in use once every New id is set.
+		-- (a skin keeps the stand-ins until it has its own copy, so nobody changes clothes in the middle of a move)
+		local newIds = entry.New and (skin and (skinItem and skinItem.NewSheets) or not skin and ids.New) or nil
+		local fresh = type(newIds) == "table"
+		for i = 1, entry.NewSheets or 0 do
+			fresh = fresh and (tonumber(newIds[i]) or 0) > 0
+		end
+		if fresh then
+			for i = 1, entry.NewSheets do
+				sheets[entry.New + i - 1] = "rbxassetid://" .. tostring(newIds[i])
+			end
+			anims = table.clone(anims)
+			for name, def in pairs(entry.NewAnims) do
+				anims[name] = def
+			end
+		end
 		set = {
 			V = 2, Id = n, FrameW = Sheet2.FrameW, FrameH = Sheet2.FrameH, FootY = Sheet2.FootY, CenterX = Sheet2.CenterX,
 			Cols = Sheet2.Cols, Pixel = P, Ratio = Sheet2.Ratio or 2, Anims = anims, Sheets = sheets, Head = entry.Head, Hurt = entry.Hurt,
-			Extra = entry.Extra and extraId > 0 or false,
+			Extra = entry.Extra and extraId > 0 or false, New = fresh,
 		}
 	else
 		local ch = Sheet.Fighters[n]

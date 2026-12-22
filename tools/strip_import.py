@@ -1,0 +1,96 @@
+"""STRIP IMPORT: turns strips as they arrive (any size, e.g. 1449 x 182, soft edges, thousands of colours) into the
+game's format: assets/fighters/<name>/<name>_<animation>.png, 128 x 128 a frame, feet on row 120, the fighter's own
+palette, hard edges. Source: assets/duels/source/user/<name>/<name>_<animation>.png (kept as it came).
+Run: python3 tools/strip_import.py kage            then python3 tools/duel_fighters_v2.py"""
+import json, os, sys
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from duel_fighters_v2 import BRIEF, FOLDERS, FOOT, FW, ROOT
+FRAMES = {"run": 8, "turn": 2, "apex": 2, "crouch_down": 2, "crouch_block": 2, "hurt_low": 3, "getup": 4, "heavy": 8,
+          "grab_start": 4, "grab_miss": 4, "grab_connect": 3, "grab_throw": 8, "grabbed": 3, "thrown": 5, "run_stop": 2,
+          "hurt_air": 4, "knockback": 4, "launcher": 7, "low": 5, "sweep": 7, "air_light": 5, "air_heavy": 6, "dash_attack": 6,
+          "ability_1": 8, "ability_2": 8, "ult_start": 6, "ult_loop": 8, "ult_end": 6, "intro": 8, "taunt": 6, "timeover": 4}
+
+
+def palette(name):
+    """the colours of the art the fighter already has"""
+    d = os.path.join(ROOT, "assets", "duels", "source", "v2", next(f for f in FOLDERS if f.endswith("_" + name)))
+    seen = set()
+    for f in sorted(os.listdir(d)):
+        if f.endswith(".png") and os.path.splitext(f)[0] in BRIEF.values():
+            a = np.array(Image.open(os.path.join(d, f)).convert("RGBA"))
+            seen |= {tuple(c[:3]) for c in np.unique(a[a[..., 3] > 0], axis=0).tolist()}
+    return np.array(sorted(seen), float)
+
+
+def cut(path, n, pal):
+    im = Image.open(path).convert("RGBA")
+    a = np.array(im).astype(float)
+    pitch = a.shape[1] / n
+    k = pitch / FW
+    solid = a[..., 3] > 127
+    # every blob goes whole to the frame its middle is in (a blade may cross the line between two frames)
+    lab, m = ndimage.label(ndimage.binary_dilation(solid, iterations=2))
+    owner = np.zeros(m + 1, int) - 1
+    for j, (sy, sx) in enumerate(ndimage.find_objects(lab), 1):
+        if (lab[sy, sx] == j).sum() > 30:
+            owner[j] = min(n - 1, int((sx.start + sx.stop) / 2 / pitch))
+    frame = owner[lab]
+    low = [np.flatnonzero((solid & (frame == i)).any(1)).max() + 1 for i in range(n)]
+    ground = np.median(sorted(low)[-max(1, n // 2):])
+    out = []
+    for i in range(n):
+        level = low[i] if abs(low[i] - ground) <= 3.2 * k else ground  # (a pixel or two off the floor: set down)
+        mask = solid & (frame == i)
+        fr = np.zeros((FW, FW, 4), np.uint8)
+        for y in range(FW):
+            y0 = level + (y - FOOT - 1) * k
+            for x in range(FW):
+                x0 = i * pitch + x * k
+                ys = slice(max(0, int(round(y0))), max(0, int(round(y0 + k))))
+                xs = slice(max(0, int(round(x0))), max(0, int(round(x0 + k))))
+                w = mask[ys, xs]
+                if not w.size or w.mean() < 0.5:
+                    continue
+                px = a[ys, xs][w][:, :3]
+                # the colour most of the block has, not a blend: hard pixels
+                near = ((px[:, None] - pal[None]) ** 2 * np.array([0.3, 0.59, 0.11])).sum(2).argmin(1)
+                ids, ct = np.unique(near, return_counts=True)
+                best = ids[ct == ct.max()]
+                if len(best) > 1:
+                    best = [((px.mean(0) - pal[best]) ** 2).sum(1).argmin()] and [best[((px.mean(0) - pal[best]) ** 2).sum(1).argmin()]]
+                fr[y, x] = (*pal[best[0]].astype(int), 255)
+        # (rounding: the soles exactly on the row the game stands on)
+        b = np.flatnonzero(fr[..., 3].any(1)).max()
+        if 0 < abs(b - FOOT) <= 2:
+            fr = np.roll(fr, FOOT - b, 0)
+        out.append(Image.fromarray(fr, "RGBA"))
+    return out
+
+
+def main(name):
+    src = os.path.join(ROOT, "assets", "duels", "source", "user", name)
+    out = os.path.join(ROOT, "assets", "fighters", name)
+    os.makedirs(out, exist_ok=True)
+    fix = {}
+    if os.path.exists(os.path.join(src, "import.json")):
+        fix = json.load(open(os.path.join(src, "import.json")))
+    pal = palette(name)
+    for f in sorted(os.listdir(src)):
+        anim = os.path.splitext(f)[0][len(name) + 1:]
+        if not f.endswith(".png") or anim not in FRAMES:
+            continue
+        frs = cut(os.path.join(src, f), FRAMES[anim], pal)
+        strip = Image.new("RGBA", (FW * len(frs), FW), (0, 0, 0, 0))
+        for i, fr in enumerate(frs):
+            dx = fix.get(anim, {}).get("shift", [0] * len(frs))[i]
+            strip.paste(fr, (i * FW + dx, 0))
+        strip.save(os.path.join(out, f))
+        print(f"{f}: {len(frs)} frames, boxes", [fr.getbbox() for fr in frs])
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

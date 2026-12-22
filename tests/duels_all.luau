@@ -2763,6 +2763,7 @@ DuelConfig.Art = {
 	Portraits = { Id = 126868111938464, Cell = 64, PerRow = 2, SkinId = 130298653323365 },
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
 	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded
+	-- (New = art drawn later, on sheets of its own: 0 = the stand-ins show until it is uploaded)
 	-- (not 0); until then the old sheets above are used. UseV2 = false turns the new art off everywhere.
 	-- the CLASSIC art, sharp: tools/classic_v2.py rebuilds every fighter from their original sheet at full size
 	-- (the old frames were shrunk to 62 px, which made them soft). One image each: assets/duels/v2/fighter_NN_1.png
@@ -2785,7 +2786,7 @@ DuelConfig.Art = {
 		[13] = { Sheets = { 108785176330268 } }, -- fighter_13_1.png
 		[14] = { Sheets = { 132551208351972 } }, -- fighter_14_1.png
 		[15] = { Sheets = { 137678630625668 } }, -- fighter_15_1.png
-		[16] = { Sheets = { 113173769286093 } }, -- fighter_16_1.png
+		[16] = { Sheets = { 113173769286093 }, New = { 0 } }, -- fighter_16_1.png; New: fighter_16_new_1.png (run, heavy, grabs)
 		[17] = { Sheets = { 110622931817872 } }, -- fighter_17_1.png
 	},
 	UseV2 = true,
@@ -4268,7 +4269,8 @@ return {
 	Durations = { seconds per frame }, Events? = { [frame] = { "hit" | "step" | "swing" | "trail_on" | "trail_off" ... } }, Hit? = { x0, y0, x1, y1 } the impact frame's hitbox } } }
 	Boxes are in frame pixels from the frame's top left, facing right (Boxes.lua flips and places them).
 	Extra = the sheet holding frames drawn only for the ultimate (ULT_ART); Stand = { [frame] = { sheet, cell } }: the
-	pose an Extra frame shows while that sheet is not uploaded. ult_* are put together by the ULT recipes.
+	pose an Extra frame shows while that sheet is not uploaded. New = the first sheet of art drawn later (NewSheets of
+	them) and NewAnims = its animations: they take the place of Anims once those sheets are uploaded. ult_* are put together by the ULT recipes.
 	Only fighters with the whole must-have list are here; the rest keep the old art. ]]
 return {
 	FrameW = 128,
@@ -4913,6 +4915,7 @@ return {
 		},
 		[16] = { -- 16_kage
 			Sheets = 1,
+			New = 2, NewSheets = 1, -- fighter_16_new_K.png: art drawn later (NewAnims), used once uploaded
 			Scale = 1, -- always whole pixels
 			Stride = 110, -- pixels one walk cycle covers (Locomotion: feet that do not slide)
 			Head = { X = 42, Y = 7, Size = 44 },
@@ -4949,8 +4952,17 @@ return {
 				victory = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				defeat = { Loop = false, Frames = { { 1, 47 }, { 1, 48 }, { 1, 49 }, { 1, 50 } }, Durations = { 0.125, 0.125, 0.125, 0.125 } },
 			},
+			NewAnims = {
+				run = { Loop = true, Frames = { { 2, 0 }, { 2, 1 }, { 2, 2 }, { 2, 3 }, { 2, 4 }, { 2, 5 }, { 2, 6 }, { 2, 7 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [1] = { "step" }, [5] = { "step" } } },
+				grab_start = { Loop = false, Frames = { { 2, 8 }, { 2, 9 }, { 2, 10 }, { 2, 11 } }, Durations = { 0.0417, 0.0417, 0.0417, 0.0417 } },
+				grab_miss = { Loop = false, Frames = { { 2, 12 }, { 2, 13 }, { 2, 14 }, { 2, 15 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				grab_connect = { Loop = false, Frames = { { 2, 16 }, { 2, 17 }, { 2, 18 } }, Durations = { 0.017, 0.065, 0.068 } },
+				grab_throw = { Loop = false, Impact = 5, Frames = { { 2, 19 }, { 2, 20 }, { 2, 21 }, { 2, 22 }, { 2, 23 }, { 2, 24 }, { 2, 25 }, { 2, 26 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 58, 52, 109, 96 }, Events = { [4] = { "swing", "trail_on" }, [5] = { "hit" }, [6] = { "trail_off" } } },
+				heavy = { Loop = false, Impact = 5, Frames = { { 2, 27 }, { 2, 28 }, { 2, 29 }, { 2, 30 }, { 2, 31 }, { 2, 32 }, { 2, 33 }, { 2, 34 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 55, 36, 124, 120 }, Events = { [4] = { "swing", "trail_on" }, [5] = { "hit" }, [6] = { "trail_off" } } },
+			},
 			Hurt = {
 				{ [0] = { 31, 9, 90, 121 }, [1] = { 31, 9, 89, 121 }, [2] = { 31, 9, 89, 121 }, [3] = { 30, 9, 89, 121 }, [4] = { 30, 9, 89, 121 }, [5] = { 31, 9, 89, 121 }, [6] = { 32, 9, 91, 121 }, [7] = { 32, 10, 92, 121 }, [8] = { 34, 10, 91, 121 }, [9] = { 33, 10, 91, 121 }, [10] = { 34, 11, 92, 121 }, [11] = { 33, 11, 94, 121 }, [12] = { 34, 11, 94, 121 }, [13] = { 33, 10, 93, 121 }, [14] = { 33, 29, 94, 121 }, [15] = { 33, 14, 95, 121 }, [16] = { 36, 5, 94, 119 }, [17] = { 41, 4, 94, 110 }, [18] = { 43, 8, 92, 122 }, [19] = { 42, 11, 94, 120 }, [20] = { 32, 30, 93, 121 }, [21] = { 31, 10, 90, 121 }, [22] = { 26, 25, 107, 121 }, [23] = { 30, 19, 106, 121 }, [24] = { 26, 23, 106, 121 }, [25] = { 23, 25, 104, 121 }, [26] = { 20, 12, 90, 121 }, [27] = { 27, 12, 94, 121 }, [28] = { 30, 12, 95, 121 }, [29] = { 30, 10, 90, 121 }, [30] = { 21, 12, 91, 121 }, [31] = { 31, 12, 95, 121 }, [32] = { 32, 7, 90, 121 }, [33] = { 26, 7, 93, 121 }, [34] = { 30, 7, 89, 121 }, [35] = { 36, 7, 88, 121 }, [36] = { 36, 7, 88, 121 }, [37] = { 37, 7, 88, 121 }, [38] = { 32, 21, 93, 121 }, [39] = { 32, 21, 93, 121 }, [40] = { 30, 12, 91, 121 }, [41] = { 24, 8, 93, 121 }, [42] = { 21, 6, 95, 121 }, [43] = { 18, 12, 93, 117 }, [44] = { 19, 28, 97, 120 }, [45] = { 16, 38, 117, 119 }, [46] = { 31, 24, 103, 120 }, [47] = { 33, 8, 94, 118 }, [48] = { 29, 28, 99, 116 }, [49] = { 25, 44, 115, 120 }, [50] = { 13, 62, 121, 121 } },
+				{ [0] = { 27, 18, 98, 121 }, [1] = { 32, 17, 97, 121 }, [2] = { 28, 17, 97, 121 }, [3] = { 32, 8, 97, 114 }, [4] = { 34, 17, 96, 121 }, [5] = { 33, 17, 97, 121 }, [6] = { 28, 18, 97, 121 }, [7] = { 30, 8, 98, 115 }, [8] = { 27, 10, 86, 121 }, [9] = { 23, 12, 91, 121 }, [10] = { 25, 12, 89, 121 }, [11] = { 25, 12, 89, 121 }, [12] = { 30, 11, 87, 121 }, [13] = { 41, 11, 89, 121 }, [14] = { 27, 19, 95, 121 }, [15] = { 27, 11, 86, 121 }, [16] = { 28, 7, 89, 121 }, [17] = { 28, 8, 92, 121 }, [18] = { 29, 7, 93, 121 }, [19] = { 32, 22, 99, 121 }, [20] = { 27, 19, 94, 121 }, [21] = { 23, 15, 90, 121 }, [22] = { 28, 16, 91, 121 }, [23] = { 29, 11, 88, 121 }, [24] = { 29, 11, 90, 121 }, [25] = { 31, 11, 89, 121 }, [26] = { 32, 11, 90, 121 }, [27] = { 31, 28, 91, 121 }, [28] = { 21, 25, 90, 121 }, [29] = { 24, 18, 88, 121 }, [30] = { 20, 16, 95, 121 }, [31] = { 19, 13, 92, 121 }, [32] = { 29, 14, 92, 121 }, [33] = { 25, 13, 87, 121 }, [34] = { 28, 13, 87, 121 } },
 			},
 		},
 		[17] = { -- 17_vesper
@@ -7848,10 +7860,26 @@ function SpriteSet.For(n, skinId)
 				end
 			end
 		end
+		-- art drawn after that sheet was uploaded (NewAnims, on sheets of its own): in use once every New id is set.
+		-- (a skin keeps the stand-ins until it has its own copy, so nobody changes clothes in the middle of a move)
+		local newIds = entry.New and (skin and (skinItem and skinItem.NewSheets) or not skin and ids.New) or nil
+		local fresh = type(newIds) == "table"
+		for i = 1, entry.NewSheets or 0 do
+			fresh = fresh and (tonumber(newIds[i]) or 0) > 0
+		end
+		if fresh then
+			for i = 1, entry.NewSheets do
+				sheets[entry.New + i - 1] = "rbxassetid://" .. tostring(newIds[i])
+			end
+			anims = table.clone(anims)
+			for name, def in pairs(entry.NewAnims) do
+				anims[name] = def
+			end
+		end
 		set = {
 			V = 2, Id = n, FrameW = Sheet2.FrameW, FrameH = Sheet2.FrameH, FootY = Sheet2.FootY, CenterX = Sheet2.CenterX,
 			Cols = Sheet2.Cols, Pixel = P, Ratio = Sheet2.Ratio or 2, Anims = anims, Sheets = sheets, Head = entry.Head, Hurt = entry.Hurt,
-			Extra = entry.Extra and extraId > 0 or false,
+			Extra = entry.Extra and extraId > 0 or false, New = fresh,
 		}
 	else
 		local ch = Sheet.Fighters[n]
@@ -24973,7 +25001,7 @@ function FighterView:Update(now, opponentX)
 	local cy = (not grounded and math.abs(vel.Y) > CB.GlideSpeed) and feetOnFloor or math.floor(feetOnFloor / SP + 0.5) * SP
 	cy += (set.FrameH / 2 - (set.FrameH - set.FootY)) * SP
 	-- a one-pixel step bob in time with the feet, for walks drawn without one (every fighter still on stand-ins)
-	if not act and grounded and (st.Name == "walk" or st.Name == "run") then
+	if not act and grounded and (st.Name == "walk" or st.Name == "run" and not set.Anims.run) then
 		local q = math.floor(st.Phase % 1 * 4)
 		cy += (q == 1 or q == 3) and P or 0 -- one ARENA pixel (two v2 pixels)
 	end
@@ -45244,6 +45272,25 @@ do
 	local realThree = SpriteSet.Sheet2.Fighters[3]
 	SpriteSet.Sheet2.Fighters[3] = fake
 	SpriteSet.Reset()
+	do -- art drawn later sits on a sheet of its own: nothing changes until its id is set
+		local MovesK = env.require(RS.Duels.Moves)
+		local V2, key = { Sheets = REAL_V2[16].Sheets }, SpriteSet.Sheet2.Fighters[16]
+		DuelConfig.Art.V2[16] = V2
+		V2.New = { 0 }
+		SpriteSet.Reset()
+		local set = SpriteSet.For(16)
+		check(set.V == 2 and not set.New and not set.Anims.run and select(2, SpriteSet.Def(set, "heavy")) == "J3", "KAGE's new sheet not uploaded: the stand-ins, on the old sheet")
+		V2.New = { 555 }
+		SpriteSet.Reset()
+		set = SpriteSet.For(16)
+		check(set.New and #set.Anims.run.Frames == 8 and #set.Anims.grab_throw.Frames == 8 and set.Anims.heavy.Impact == 5 and set.Anims.heavy.Hit ~= nil and set.Sheets[key.New] == "rbxassetid://555", "uploaded: KAGE runs, hits and grabs with his own drawings")
+		check(set.Hurt[key.New] and next(set.Hurt[key.New]) ~= nil, "the new frames have body boxes")
+		check(key.Anims.run == nil, "the shared data is not changed by it")
+		local impact = SpriteSet.MoveFrame(set, "Heavy", MovesK.Get("Heavy").Startup + 0.001)
+		check(impact == set.Anims.heavy and select(2, SpriteSet.MoveFrame(set, "Heavy", MovesK.Get("Heavy").Startup + 0.001)) == 5, "HEAVY's biggest pose is on screen the moment it hits")
+		DuelConfig.Art.V2[16] = nil
+		SpriteSet.Reset()
+	end
 	check(SpriteSet.For(3).V == 1, "new art without uploaded sheets keeps the old art")
 	DuelConfig.Art.V2[3] = { Sheets = { 111, 0 } }
 	SpriteSet.Reset()

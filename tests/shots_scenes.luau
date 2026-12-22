@@ -540,6 +540,66 @@ scene("admin", function()
 	end
 	AdminP.Open(false)
 end)
+-- KAGE's art drawn later (its own sheet, put in here as if it were uploaded): run, heavy, grab
+scene("new art", function()
+	local V2 = DuelConfig.Art.V2[16]
+	local was = V2.New
+	V2.New = { 980016 }
+	env.require(RS.Duels.SpriteSet).Reset()
+	go("Main")
+	E.__STEP(DuelConfig.PickCooldown)
+	send(p1, "VsCpu", 16, "Normal", 1, "LanternShrine")
+	for _ = 1, 120 do
+		if mattr("DuelPhase") == "fight" then
+			break
+		end
+		E.__STEP(0.1)
+	end
+	E.__STEP(0.3)
+	local me = p1.Character
+	local inst = MMs.Of(p1)
+	local cpu = inst and MMs.Cpu(inst)
+	local r0, rc = me.HumanoidRootPart, cpu.HumanoidRootPart
+	local function put(gap, vx)
+		cpu:SetAttribute("FrozenUntil", DuelConfig.Now() + 5)
+		rc.CFrame = r0.CFrame + E.Vector3.new(gap, 0, 0)
+		r0.AssemblyLinearVelocity = E.Vector3.new(vx or 0, 0, 0)
+	end
+	put(9)
+	E.__STEP(0.3)
+	InputS.Press("Right")
+	InputS.Release("Right")
+	InputS.Press("Right")
+	for k = 1, 4 do
+		for _ = 1, 5 do
+			r0.AssemblyLinearVelocity = E.Vector3.new(DuelConfig.Combat.RunSpeed or 20, 0, 0)
+			E.__STEP(1 / 60)
+		end
+		shot("99_kage_run_" .. k)
+	end
+	InputS.Release("Right")
+	put(3)
+	E.__STEP(0.5)
+	InputS.Press("Heavy")
+	E.__STEP(1 / 60)
+	InputS.Release("Heavy")
+	E.__STEP(DuelConfig.Moves.Heavy.Startup * 0.6)
+	shot("99_kage_heavy_1")
+	E.__STEP(DuelConfig.Moves.Heavy.Startup * 0.4 + 0.03)
+	shot("99_kage_heavy_2")
+	E.__STEP(1.5)
+	put(1.6)
+	E.__STEP(0.3)
+	put(1.6)
+	env.require(sfolder.Combat).Throw(me, 1)
+	for k = 1, 8 do
+		E.__STEP(k == 1 and 0.05 or 0.08)
+		shot("99_kage_grab_" .. k)
+	end
+	V2.New = was
+	env.require(RS.Duels.SpriteSet).Reset()
+	E.__STEP(2)
+end)
 scene("skins", function()
 	local ProfileS = env.require(sfolder.Profile)
 	local pd = ProfileS.Get(p1)

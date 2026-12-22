@@ -121,6 +121,7 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - `docs/trailer/README.md`: clips to film, F6 = clean picture (`client/RecordMode.lua`), `tools/trailer.py` cuts and zips. No footage exists yet.
 
 ## YOU MUST UPLOAD / CREATE (running list)
+- **KAGE's new moves** (run, heavy, grab x4): `assets/duels/v2/fighter_16_new_1.png` -> `DuelConfig.Art.V2[16].New = { id }`. Until then the stand-ins show. Later KAGE art goes on the same sheet (upload it again, new id); `fighter_16_1.png` never changes. Strips that arrive at any size: put them in `assets/duels/source/user/<name>/`, run `tools/strip_import.py <name>`, then `tools/duel_fighters_v2.py`. KAGE's skins keep the stand-ins until they get their own copy of this sheet.
 - Every sound and its key: `docs/AUDIO_LIST.md`. Every file is made; the ones marked **needs an id** only have to be uploaded.
 - `assets/ui/rank_emblems.png` -> `RankConfig.EmblemSheet` (optional: drawn by the game until then).
 - `assets/ui/shop_art.png` -> `DuelConfig.Shop.ArtSheet` (optional: one image instead of small rectangles; the game draws

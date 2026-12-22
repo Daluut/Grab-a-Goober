@@ -36,9 +36,12 @@ def asset_map():
     por = re.search(r"Portraits = \{ Id = (\d+)", cfg)
     if por:
         m[por.group(1)] = os.path.join(ROOT, "assets", "duels", "portraits.png")
-    for n, ids in re.findall(r"\[(\d+)\] = \{ Sheets = \{ ([\d, ]+) \} \}", cfg):
+    for n, ids in re.findall(r"\[(\d+)\] = \{ Sheets = \{ ([\d, ]+) \}(?:, New = \{ [\d, ]+ \})? \}", cfg):
         for k, sid in enumerate(ids.split(","), start=1):
             m[sid.strip()] = os.path.join(ROOT, "assets", "duels", "v2", f"fighter_{int(n):02d}_{k}.png")
+    for n, ids in re.findall(r"\[(\d+)\] = \{ Sheets = \{ [\d, ]+ \}, New = \{ ([\d, ]+) \} \}", cfg):
+        for k, sid in enumerate(ids.split(","), start=1):  # (not uploaded yet: the scenes put 980000 + n there)
+            m[sid.strip() if sid.strip() != "0" else str(980000 + int(n))] = os.path.join(ROOT, "assets", "duels", "v2", f"fighter_{int(n):02d}_new_{k}.png")
     # skins (tools/skin_sheets.py -> assets/duels/v2/skins/<Id>_<k>.png) and their HUD faces
     cos = open(os.path.join(ROOT, "duels", "shared", "Cosmetics.lua"), encoding="utf-8").read()
     for sid, ids in re.findall(r'Id = "(Skin\w+)", Kind = "Skin".*?Sheets = \{ ([\d, ]+) \}', cos):

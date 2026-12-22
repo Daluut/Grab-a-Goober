@@ -450,7 +450,7 @@ function FighterView:Update(now, opponentX)
 	local cy = (not grounded and math.abs(vel.Y) > CB.GlideSpeed) and feetOnFloor or math.floor(feetOnFloor / SP + 0.5) * SP
 	cy += (set.FrameH / 2 - (set.FrameH - set.FootY)) * SP
 	-- a one-pixel step bob in time with the feet, for walks drawn without one (every fighter still on stand-ins)
-	if not act and grounded and (st.Name == "walk" or st.Name == "run") then
+	if not act and grounded and (st.Name == "walk" or st.Name == "run" and not set.Anims.run) then
 		local q = math.floor(st.Phase % 1 * 4)
 		cy += (q == 1 or q == 3) and P or 0 -- one ARENA pixel (two v2 pixels)
 	end

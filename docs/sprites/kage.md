@@ -5,14 +5,6 @@ Save each one as `assets/fighters/kage/kage_<animation>.png` (one horizontal str
 
 ## Essentials first
 
-### kage_run.png
-
-8 frames, 1024 x 128. Used for: running (double-tap). Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: run, 8 frames. Poses: as walk with a deep forward lean, both feet off the floor on frames 4 and 8, cloth streaming back. Hair and cloth trail the movement.
-```
-
 ### kage_turn.png
 
 2 frames, 256 x 128. Used for: turning round. Victim sprite: -. Effect sheet: -.
@@ -59,46 +51,6 @@ Pixel art sprite strip of this exact character for a 2D fighting game. Same face
 
 ```text
 Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: getup, 4 frames. Poses: 1 rolling onto a hand; 2 on one knee; 3 rising; 4 back in guard. Hair and cloth trail the movement.
-```
-
-### kage_heavy.png
-
-8 frames, 1024 x 128. Used for: HEAVY. Victim sprite: -. Effect sheet: slash or impact.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: heavy, 8 frames. Poses: 1 to 3 wind-up: a deep crouch into a wide double X-slash; 4 smear; 5 IMPACT, the biggest pose of the set, held; 6 follow-through; 7 off balance; 8 back in guard. Wind-up, one exaggerated impact pose, follow-through; hair and cloth trail the movement.
-```
-
-### kage_grab_start.png
-
-4 frames, 512 x 128. Used for: GRAB: reaching. Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: grab_start, 4 frames. Poses: 1 arm drawn back, hand open; 2 lunging, both feet down; 3 arm fully out, hand open; 4 hand closing. Hair and cloth trail the movement.
-```
-
-### kage_grab_miss.png
-
-4 frames, 512 x 128. Used for: GRAB: missed (long and open). Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: grab_miss, 4 frames. Poses: 1 hand closes on air; 2 stumbles forward; 3 off balance, arm down; 4 gathering himself. Hair and cloth trail the movement.
-```
-
-### kage_grab_connect.png
-
-3 frames, 384 x 128. Used for: GRAB: caught (the freeze). Victim sprite: the victim plays grabbed. Effect sheet: flash.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: grab_connect, 3 frames. Poses: 1 slips in and hooks the victim's collar; 2 pulls them close; 3 set, ready to throw. Draw ONLY this fighter: the game puts the victim in their hands. Hair and cloth trail the movement.
-```
-
-### kage_grab_throw.png
-
-8 frames, 1024 x 128. Used for: GRAB: the throw. Victim sprite: the victim plays grabbed, then thrown. Effect sheet: impact.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: grab_throw, 8 frames. Poses: 1 to 4: swaps to the far side and slashes them away; 5 IMPACT, the moment of letting go; 6 follow-through; 7 settling; 8 back in guard. Only this fighter. Wind-up, one exaggerated impact pose, follow-through; hair and cloth trail the movement.
 ```
 
 ### kage_grabbed.png

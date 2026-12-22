@@ -195,8 +195,11 @@ with tempfile.TemporaryDirectory() as tmp:
 
     code, text = brief()
     lua_text = open(lua).read()
-    walk = next(l for l in lua_text.splitlines() if l.strip().startswith("walkA ="))
-    check(code == 0 and "grab_throw = {" in lua_text and walk.count("0.0833") == 7, "the brief's file names go in, and replace the old strip")
+    walks = [l for l in lua_text.splitlines() if l.strip().startswith("walkA =")]
+    check(code == 0 and "grab_throw = {" in lua_text and len(walks) == 2 and walks[1].count("0.0833") == 7, "the brief's file names go in, as NewAnims beside the old strip")
+    one = open(os.path.join(out, "fighter_16_1.png"), "rb").read()
+    V.build(src, out, lua, False, None)
+    check(one == open(os.path.join(out, "fighter_16_1.png"), "rb").read() and os.path.exists(os.path.join(out, "fighter_16_new_1.png")), "new art never changes the sheet that is already uploaded")
     strip(2).save(os.path.join(new, "kage", "kage_lite_1.png"))
     code, text = brief()
     check(code == 1 and "did you mean 'kage_light_1.png'" in text, "a misnamed brief file gets a hint")

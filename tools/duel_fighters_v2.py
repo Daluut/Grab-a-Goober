@@ -18,6 +18,8 @@ Output: assets/duels/v2/fighter_NN_K.png   1024 x 1024 sheets, 8 x 8 frames (no 
                                             animation not drawn yet borrows another's frames: see BORROW)
 Also:   assets/fighters/<name>/<name>_<anim>.png  the same strips under the names in BRIEF (idle, walk, light_1,
         grab_throw ...); these win over the folder above, so new art can arrive one file at a time.
+        They go on sheets of their own (fighter_NN_new_K.png, DuelConfig.Art.V2[n].New), so a sheet that is already
+        uploaded never changes; until New has its id the fighter keeps what it showed before.
         For every frame the body box (Hurt) and for impact frames the Hit box are measured and written out.
 Checks (a clear message and exit code 1 on any error): frame size, empty frames, half-transparent pixels,
 colour count, the sole baseline on ground frames, the body roughly centred, unknown file names.
@@ -71,7 +73,7 @@ MUST = {
 }
 SECOND = {
     "idle_bored": (8, False, None, True), "idle_lowhp": (6, True, None, True),
-    "idle_charged": (8, True, None, True), "run": (14, True, None, True), "run_stop": (14, False, None, True),
+    "idle_charged": (8, True, None, True), "run": (14, True, None, None), "run_stop": (14, False, None, True),
     "turn": (14, False, None, True), "crouch_down": (16, False, None, True), "apex": (10, False, None, False),
     "doublejump": (14, False, None, False), "fastfall": (10, True, None, False), "air_dodge": (14, False, None, False),
     "crouch_light": (14, False, 2, True), "forward_light": (14, False, 3, True), "up_light": (14, False, 3, True),
@@ -85,7 +87,7 @@ SECOND = {
 THIRD = {
     "grab_start": (24, False, None, True), "grab_miss": (10, False, None, True), "grab_connect": (16, False, None, True),
     "grab_throw": (14, False, 5, True), "grabbed": (10, True, None, None), "crouch_up": (16, False, None, True),
-    "crouch_block": (8, True, None, True), "heavy": (14, False, 4, True), "dash_attack": (16, False, 3, True),
+    "crouch_block": (8, True, None, True), "heavy": (14, False, 5, True), "dash_attack": (16, False, 3, True),
     "knockback": (12, False, None, None),
 }
 ANIMS = dict(MUST, **SECOND, **THIRD)
@@ -446,7 +448,7 @@ def build(src, out, lua, check_only, new=None):
                 override = json.load(open(jpath, encoding="utf-8"))
             except ValueError as e:
                 rep.err(f"{folder}/anims.json", f"is not valid JSON ({e})")
-        anims, ult_art = {}, {}
+        anims, ult_art, fresh = {}, {}, {}
         for fname in sorted(os.listdir(d)) if os.path.isdir(d) else []:
             base, ext = os.path.splitext(fname)
             if ext.lower() != ".png":
@@ -490,7 +492,7 @@ def build(src, out, lua, check_only, new=None):
                 b = frs[0].getbbox()
                 if abs(b[3] - b[1] - STAND_H) > STAND_SLACK:
                     rep.warn(where, f"stands {b[3] - b[1]} px tall; about {STAND_H} matches the others")
-            anims[slot] = frs
+            (fresh if os.path.isdir(d) else anims)[slot] = frs
         newj = os.path.join(newd, "anims.json") if newd else ""
         if newj and os.path.exists(newj):
             try:
@@ -502,7 +504,7 @@ def build(src, out, lua, check_only, new=None):
             continue
         specs = override.get("_clean") or []
         if specs:
-            n = sum(clean(fr, specs) for frs in anims.values() for fr in frs)
+            n = sum(clean(fr, specs) for frs in [*anims.values(), *fresh.values()] for fr in frs)
             print(f"{folder}: cleared {n} px of leftover background")
         if "idleA" in anims:  # in-place animations keep their feet on the idle's column (see STEADY)
             anims["idleA"], drift = steady(anims["idleA"], CENTER)
@@ -514,7 +516,9 @@ def build(src, out, lua, check_only, new=None):
                     anims[name], drift = steady(anims[name], base)
                     if drift:
                         print(f"{folder}/{name}: feet slid {drift:.0f} px through the loop, re-anchored")
-        cs = colours([f for frs in anims.values() for f in frs])
+                if name in fresh and base is not None:
+                    fresh[name], _ = steady(fresh[name], base)
+        cs = colours([f for frs in [*anims.values(), *fresh.values()] for f in frs])
         if len(cs) > MAX_COLOURS:
             rep.err(folder, f"uses {len(cs)} colours; the limit is {MAX_COLOURS} per fighter (3 shades per material)")
         if "idleA" in anims:  # borrow stand-ins until every must-have animation has frames (see BORROW)
@@ -556,7 +560,7 @@ def build(src, out, lua, check_only, new=None):
                 anims[name] = frs
                 ult[name] = {"durations": durs, "hits": hits, "stand": stand, "extra": [k + 1 for k, st in enumerate(steps) if st[0] in ULT_ART]}
         missing = [a for a in MUST if a not in anims]
-        fighters[idx] = {"folder": folder, "anims": anims, "missing": missing, "override": override, "ult": ult, "layout": layout}
+        fighters[idx] = {"folder": folder, "anims": anims, "missing": missing, "override": override, "ult": ult, "layout": layout, "fresh": fresh}
 
     for msg in rep.warnings:
         print(msg)
@@ -624,6 +628,22 @@ def build(src, out, lua, check_only, new=None):
                     seen[key] = (len(sheets), c)
                     c += 1
                 cells[at] = seen[key]
+        first_new, new_seen, new_cells = len(sheets) + 1, {}, {}
+        news = []
+        for a in [a for a in ANIMS if a in f["fresh"]]:
+            for fr in f["fresh"][a]:
+                key = fr.tobytes()
+                if key not in new_seen:
+                    c = len(new_seen)
+                    if c // PER_SHEET == len(news):
+                        news.append(Image.new("RGBA", (COLS * FW, COLS * FH), (0, 0, 0, 0)))
+                    news[-1].paste(fr, ((c % COLS) * FW, (c % PER_SHEET // COLS) * FH))
+                    new_seen[key] = (first_new + c // PER_SHEET, c % PER_SHEET)
+                new_cells.setdefault(a, []).append(new_seen[key])
+        for s, img in enumerate(news, start=1):
+            name = f"fighter_{f['folder'][:2]}_new_{s}.png"
+            img.save(os.path.join(out, name))
+            uploads.append(f"DuelConfig.Art.V2[{idx}].New[{s}] = <image id of assets/duels/v2/{name}>")
         for s, img in enumerate(sheets, start=1):
             name = f"fighter_{f['folder'][:2]}_{s}.png"
             img.save(os.path.join(out, name))
@@ -643,37 +663,42 @@ def build(src, out, lua, check_only, new=None):
         size = max(16, round(side / 1.15))
         bbox = (round(cx - size / 2), 0)
         top = max(0, top - 2 - int(size * 0.02))
-        hurts = [{} for _ in sheets]  # per sheet: cell -> the body box of the frame there
+        hurts = [{} for _ in [*sheets, *news]]  # per sheet: cell -> the body box of the frame there
         # one walk cycle covers two steps: twice how far the feet spread at their widest beyond standing together
         spread = [b[2] - b[0] for b in (fr.crop((0, FOOT - 6, FW, FOOT + 1)).getbbox() for fr in f["anims"]["walkA"]) if b]
         stride = 2 * (max(spread) - min(spread) // 2) if spread else 0
         lines = [f"\t\t[{idx}] = {{ -- {f['folder']}",
                  f"\t\t\tSheets = {base_sheets},"
                  + (f" Extra = {len(sheets)}, -- fighter_{f['folder'][:2]}_{len(sheets)}.png: frames drawn only for the ultimate" if later else ""),
+                 *([f"\t\t\tNew = {first_new}, NewSheets = {len(news)}, -- fighter_{f['folder'][:2]}_new_K.png: art drawn later (NewAnims), used once uploaded"] if news else []),
                  "\t\t\tScale = 1, -- always whole pixels",
                  f"\t\t\tStride = {stride}, -- pixels one walk cycle covers (Locomotion: feet that do not slide)",
                  f"\t\t\tHead = {{ X = {bbox[0]}, Y = {top}, Size = {size} }},",
                  "\t\t\tAnims = {"]
         k = 0
-        for a in order:
-            n = len(f["anims"][a])
-            u = f["ult"].get(a)
+        for a, old in [(a, True) for a in order] + [(a, False) for a in ANIMS if a in f["fresh"]]:
+            if not old and "\t\t\tNewAnims = {" not in lines:
+                lines += ["\t\t\t},", "\t\t\tNewAnims = {"]
+            pics = f["anims"][a] if old else f["fresh"][a]
+            at = cells[k:k + len(pics)] if old else new_cells[a]
+            k += len(pics) if old else 0
+            n = len(pics)
+            u = f["ult"].get(a) if old else None
             try:
-                durations, loop, impact, events = timing(a, n, f["override"].get(a))
+                durations, loop, impact, events = timing(a, n, None if old and a in f["fresh"] else f["override"].get(a))
                 if u:  # the ultimate's recipe times its own frames (a one-shot, its blows marked "hit")
                     durations, loop, impact = [round(x, 4) for x in u["durations"]], False, (u["hits"][-1] if u["hits"] else None)
                     events = {k: ["hit"] for k in u["hits"]}
             except ValueError as e:
                 print(f"ERROR  {f['folder']}/anims.json {a}: {e}")
                 return 1
-            frames = lua_list(["{ %d, %d }" % cells[k + i] for i in range(n)])
+            frames = lua_list(["{ %d, %d }" % at[i] for i in range(n)])
             hitbox = None
             for i in range(n):
-                hu, hi = boxes(f["anims"][a][i], impact == i + 1)
+                hu, hi = boxes(pics[i], impact == i + 1)
                 if hu:
-                    hurts[cells[k + i][0] - 1][cells[k + i][1]] = hu
+                    hurts[at[i][0] - 1][at[i][1]] = hu
                 hitbox = hi or hitbox
-            k += n
             parts = [f"Loop = {'true' if loop else 'false'}", f"Frames = {frames}",
                      f"Durations = {lua_list([repr(x) for x in durations])}"]
             if impact:
@@ -704,7 +729,8 @@ def build(src, out, lua, check_only, new=None):
 	Durations = {{ seconds per frame }}, Events? = {{ [frame] = {{ "hit" | "step" | "swing" | "trail_on" | "trail_off" ... }} }}, Hit? = {{ x0, y0, x1, y1 }} the impact frame's hitbox }} }} }}
 	Boxes are in frame pixels from the frame's top left, facing right (Boxes.lua flips and places them).
 	Extra = the sheet holding frames drawn only for the ultimate (ULT_ART); Stand = {{ [frame] = {{ sheet, cell }} }}: the
-	pose an Extra frame shows while that sheet is not uploaded. ult_* are put together by the ULT recipes.
+	pose an Extra frame shows while that sheet is not uploaded. New = the first sheet of art drawn later (NewSheets of
+	them) and NewAnims = its animations: they take the place of Anims once those sheets are uploaded. ult_* are put together by the ULT recipes.
 	Only fighters with the whole must-have list are here; the rest keep the old art. ]]
 return {{
 	FrameW = {FW},
