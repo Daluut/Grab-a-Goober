@@ -75,5 +75,16 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
   and a half zoom would smear the pixel art.
 - Stand-ins: the bust and eyes are the 64 px HUD portraits, enlarged. A drawn 256 px bust per fighter would replace them (see the art report).
 
+## Effects (Phase 13)
+- All looks and numbers: `duels/shared/FxConfig.lua`. `HitFx` (six kinds of hit), `MoveFx` (dash, jump, landing, afterimages, 17 weapon trails), `Fx`
+  (abilities, ultimates, projectiles, shake), all drawn from `FxPool`, which is made while the menus are up: the test plays a round and
+  counts what is created in the client (0). The server still makes one Part per projectile or trap (they have to replicate).
+- Effects stand behind the fighters. One exception: a hit has a small core in front at the point of contact, inside the bodies; behind only, a
+  hit at close range could not be seen.
+- `ArenaView.React`: lights swing, petals are blown loose, embers rise in an ultimate. The lanterns are painted into the stage pictures, so it is their
+  light that sways, not the lantern; swaying lanterns need them as separate sprites.
+- Not measured here: frame time in Studio (MicroProfiler).
+
 ## YOU MUST UPLOAD / CREATE (running list)
 - 22 ability sounds, `assets/duels/audio/sfx/`: claw roar zap beam palm seed cleave seal lantern punch blink ice bell piston charge spring wing ink quake blade shadow knife (.ogg) -> `DuelConfig.Sfx` keys of the same names. Until then an uploaded sound stands in (`DuelConfig.SfxStandIn`).
+- 3 effect sounds, same folder: counter_hit -> `CounterHit`, land_heavy -> `LandHeavy`, combo -> `Combo`.
