@@ -90,7 +90,7 @@ function PlayScreen.Build(router, stage)
 	local tag = Kit.slant(box, { Name = "TitleTag", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.035, 0.04), Size = UDim2.fromScale(0.13, 0.075) }, LEAN, 4)
 	Kit.icon(tag, "Fight", C.Gold, { Name = "Icon", Position = UDim2.fromScale(0.06, 0.18), Size = UDim2.fromScale(0.2, 0.64) })
 	Kit.text(tag, { Name = "Title", Text = "PLAY", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.32, 0.18), Size = UDim2.fromScale(0.64, 0.64) })
-	Kit.text(box, { Name = "Sub", Text = "CHOOSE A MODE", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.185, 0.062), Size = UDim2.fromScale(0.3, 0.032) })
+	self.Sub = Kit.text(box, { Name = "Sub", Text = "CHOOSE A MODE", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.185, 0.062), Size = UDim2.fromScale(0.3, 0.032) })
 	self.Rule = Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Red, BackgroundTransparency = 0.3, Position = UDim2.fromScale(0.035, 0.135), Size = UDim2.fromScale(0.93, 0.004) }, box)
 	self.Runner = Kit.make("Frame", { Name = "Runner", BackgroundColor3 = C.Paper, Size = UDim2.fromScale(0.06, 1) }, self.Rule)
 	self.TitleTag = tag
@@ -196,7 +196,7 @@ function PlayScreen.Build(router, stage)
 			-- LAST PLAYED: a gold tag on the corner
 			local last = Kit.slant(b, { Name = "Last", BackgroundColor3 = C.Gold, Visible = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 6), Size = UDim2.fromScale(big and 0.4 or 0.6, big and 0.12 or 0.15), ZIndex = 4 }, LEAN, 3)
 			Kit.text(last, { Name = "T", Text = "LAST PLAYED", TextColor3 = C.Ink, ZIndex = 4, Position = UDim2.fromScale(0.08, 0.2), Size = UDim2.fromScale(0.84, 0.6) })
-			local tile = { B = b, I = i, Home = b.Position, Glow = glow, Plate = plate, Icon = icon, IconHome = icon.Position, Label = label, Desc = desc, EdgeT = edgeT, EdgeB = edgeB, Veil = veil, Last = last }
+			local tile = { B = b, I = i, Home = b.Position, Band = band, IconSize = icon.Size, IconWide = icon.Position, Glow = glow, Plate = plate, Icon = icon, IconHome = icon.Position, Label = label, Desc = desc, EdgeT = edgeT, EdgeB = edgeB, Veil = veil, Last = last }
 			self.Tiles[i] = tile
 			b.MouseEnter:Connect(function()
 				if router.Current == "Play" and self.Cursor ~= i then
@@ -227,7 +227,7 @@ function PlayScreen.Build(router, stage)
 	for i = 1, #DuelConfig.Ai.Order do
 		self.Pips[i] = Kit.make("Frame", { Name = "Pip" .. i, BackgroundColor3 = C.Gold, Position = UDim2.fromScale(0.6 + (i - 1) * 0.05, 0.36), Size = UDim2.fromScale(0.035, 0.28), ZIndex = 7 }, lvl)
 	end
-	self.LevelBtn, self.LevelPlate = lvl, lvlPlate
+	self.LevelBtn, self.LevelPlate, self.LevelLabel = lvl, lvlPlate, lvlLabel
 	lvl.Activated:Connect(function()
 		self:CycleLevel()
 	end)
@@ -361,7 +361,7 @@ function PlayScreen.Build(router, stage)
 			router.QueueMode = m.Id
 			router.Go("Select", "queue")
 		elseif m.Id == "Party" then
-			router.Go("Party")
+			router.Go("Party", "Private")
 		elseif m.Id == "Train" then
 			router.Go("Select", "train")
 		else
@@ -486,9 +486,34 @@ function PlayScreen.Build(router, stage)
 		local compact = Kit.Compact()
 		for i, t in ipairs(self.Tiles) do
 			local big = modes[i].Row == 1
+			t.Wide = t.Wide or { t.Home, t.B.Size }
 			t.Desc.Visible = not compact
-			t.Label.Position = UDim2.fromScale(0.07, compact and 0.66 or 0.63)
-			t.Label.Size = UDim2.fromScale(0.86, compact and 0.24 or (big and 0.17 or 0.15))
+			t.Label.TextWrapped = compact and modes[i].Label:find(" ") ~= nil and modes[i].Id ~= "Cpu"
+			t.Label.Position = UDim2.fromScale(compact and 0.3 or 0.07, compact and 0.2 or 0.63)
+			t.Label.Size = UDim2.fromScale(compact and 0.67 or 0.86, compact and 0.6 or (big and 0.17 or 0.15))
+			-- a phone: nine tiles, three by three, over the whole width; one tap plays
+			t.Home = compact and UDim2.fromScale(((i - 1) % 3) * 0.336, math.floor((i - 1) / 3) * 0.34) or t.Wide[1]
+			t.B.Size = compact and UDim2.fromScale(0.328, 0.315) or t.Wide[2]
+			t.B.Position = t.Home
+			t.Band.Size = UDim2.fromScale(compact and 0.27 or 1, compact and 1 or 0.58)
+			t.Icon.Size = compact and UDim2.fromScale(0.8, 0.8) or t.IconSize
+			t.IconHome = compact and UDim2.fromScale(0.5, 0.5) or t.IconWide
+			t.Icon.Position = t.IconHome
+		end
+		self.Feature.Visible = not compact
+		self.Rule.Visible = not compact
+		self.TitleTag.Position, self.TitleTag.Size = UDim2.fromScale(compact and 0.24 or 0.035, compact and 0.025 or 0.04), UDim2.fromScale(compact and 0.2 or 0.13, compact and 0.11 or 0.075)
+		self.Sub.Visible = not compact
+		self.Grid.Position, self.Grid.Size = compact and UDim2.fromScale(0.0125, 0.165) or UDim2.fromScale(0.43, 0.165), compact and UDim2.fromScale(0.975, 0.665) or UDim2.fromScale(0.535, 0.69)
+		self.LevelBtn.Position, self.LevelBtn.Size = compact and UDim2.fromScale(0.32, 0.92) or UDim2.fromScale(0.64, 0.93), compact and UDim2.fromScale(0.6, 0.135) or UDim2.fromScale(0.25, 0.072)
+		self.LevelLabel.Size = UDim2.fromScale(compact and 0.72 or 0.5, compact and 0.36 or 0.48)
+		for i, p in ipairs(self.Pips) do
+			p.Position = UDim2.fromScale((compact and 0.82 or 0.6) + (i - 1) * 0.05, 0.36)
+		end
+		self.BackBtn.Position, self.BackBtn.Size = compact and UDim2.fromScale(0.885, 0.078) or UDim2.fromScale(0.885, 0.93), compact and UDim2.fromScale(0.19, 0.135) or UDim2.fromScale(0.13, 0.072)
+		for _, b in ipairs({ self.LevelBtn, self.BackBtn }) do
+			b.KeyCap.Visible = not Kit.TouchOnly() and not compact
+			Kit.slantFit(b.Plate, LEAN, 4)
 		end
 		self.Aura:SetPixel(math.max(2, math.floor(st.Y / 270)))
 		self.Hints.Visible = not Kit.TouchOnly()

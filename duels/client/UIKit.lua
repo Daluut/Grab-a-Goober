@@ -32,8 +32,8 @@ function Kit.make(class, props, parent)
 end
 
 function Kit.text(parent, props)
-	local t = Kit.make("TextLabel", { BackgroundTransparency = 1, TextColor3 = C.Paper, TextScaled = true, Font = Enum.Font.Arcade }, parent)
-	if okFace and PIXEL then
+	local t = Kit.make("TextLabel", { BackgroundTransparency = 1, TextColor3 = C.Paper, TextScaled = true, Font = Kit.PlainFont and Enum.Font.GothamBold or Enum.Font.Arcade }, parent)
+	if okFace and PIXEL and not Kit.PlainFont then
 		pcall(function()
 			t.FontFace = PIXEL
 		end)
@@ -579,7 +579,7 @@ local function sizeText(t)
 		end
 		local low = large and Kit.MinText or 1
 		c.MinTextSize = low
-		c.MaxTextSize = cap and math.max(math.floor(cap * Kit.ViewScale + 0.5), low) or 100
+		c.MaxTextSize = cap and math.max(math.floor(cap * Kit.ViewScale + 0.5), low, Kit.Compact() and 15 or 1) or 100
 	elseif c then
 		c:Destroy()
 	end
@@ -625,6 +625,50 @@ local function watchView()
 end
 pcall(watchView)
 Kit.sizeText = sizeText
+
+-- FONT CHECK: the pixel font ships with Roblox, but if a device cannot load it every word would be invisible.
+-- Kit.CheckFont loads it once at the start; if that fails, every text (made already or later) uses a plain font
+-- that is always there.
+function Kit.CheckFont(root)
+	local bad = false
+	local probe = Instance.new("TextLabel")
+	probe.Text = "A"
+	pcall(function()
+		probe.FontFace = PIXEL
+	end)
+	pcall(function()
+		game:GetService("ContentProvider"):PreloadAsync({ probe }, function(_, status)
+			if status == Enum.AssetFetchStatus.Failure then
+				bad = true
+			end
+		end)
+	end)
+	probe:Destroy()
+	if bad or not okFace then
+		Kit.UsePlainFont(root)
+	end
+	return not bad
+end
+function Kit.UsePlainFont(root)
+	Kit.PlainFont = true
+	for _, t in ipairs(root:GetDescendants()) do
+		if t:IsA("TextLabel") or t:IsA("TextButton") or t:IsA("TextBox") then
+			t.Font = Enum.Font.GothamBold
+		end
+	end
+end
+
+-- everything under a raised window has to be raised with it: every ScreenGui here sorts by ZIndex over the whole
+-- screen, so a child left at ZIndex 1 is drawn BEHIND a panel at 40 (the empty JOIN button)
+function Kit.raise(root, z)
+	root.ZIndex = z
+	for _, c in ipairs(root:GetChildren()) do
+		if c:IsA("GuiObject") then
+			Kit.raise(c, z + 1)
+		end
+	end
+	return root
+end
 
 -- PHONE LAYOUT: a short screen (a phone held sideways) gets bigger menu rows, room for Roblox's buttons in
 -- the top-left corner, and no keyboard hints when there is no keyboard

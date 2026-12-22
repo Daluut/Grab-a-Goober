@@ -217,6 +217,35 @@ function MainMenu.Build(router, stage)
 	self.CardCoins = Kit.text(card, { Name = "Coins", Text = "...", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.4, 0.79), Size = UDim2.fromScale(0.24, 0.13) })
 	Kit.icon(card, "Trophy", C.Cyan, { Name = "RankIcon", Position = UDim2.fromScale(0.66, 0.78), Size = UDim2.fromScale(0.06, 0.15) })
 	self.CardWins = Kit.text(card, { Name = "Wins", Text = "...", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.73, 0.79), Size = UDim2.fromScale(0.24, 0.13) })
+	-- THE PARTY PANEL, under the card: who is with you and what for, or the way to bring a friend
+	local party = Kit.make("TextButton", { Name = "Btn_PARTY", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Coal, BackgroundTransparency = 0.12, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.975, 0.185), Size = UDim2.fromScale(0.27, 0.085) }, right)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, party)
+	Kit.make("Frame", { Name = "Edge", BackgroundColor3 = C.Gold, BorderSizePixel = 0, Size = UDim2.fromScale(0.018, 1) }, party)
+	Kit.icon(party, "Select", C.Gold, { Name = "Icon", Position = UDim2.fromScale(0.045, 0.2), Size = UDim2.fromScale(0.13, 0.6) })
+	self.PartyHead = Kit.text(party, { Name = "Head", Text = "PLAY WITH FRIENDS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.21, 0.14), Size = UDim2.fromScale(0.75, 0.34) })
+	self.PartyLine = Kit.text(party, { Name = "Line", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.21, 0.56), Size = UDim2.fromScale(0.75, 0.28) })
+	self.PartyBox = party
+	party.Activated:Connect(function()
+		if router.Current == "Main" then
+			UISound.Play("Select")
+			router.Go("Party")
+		end
+	end)
+	-- snap: the party as the server sent it (PartyScreen.Apply), or nil
+	function self:ShowParty(snap)
+		if not snap then
+			self.PartyHead.Text, self.PartyLine.Text = "PLAY WITH FRIENDS", "MAKE A PARTY"
+			return
+		end
+		local names = {}
+		for _, m in ipairs(snap.Members) do
+			table.insert(names, string.upper(tostring(m.Name)))
+		end
+		self.PartyHead.Text = "PARTY " .. #snap.Members .. "/" .. (snap.Plan == "Private" and DuelConfig.Party.Max or 2) .. ": " .. (DuelConfig.Party.Plans[snap.Plan] or "")
+		self.PartyLine.Text = #names > 1 and table.concat(names, ", ") or "INVITE A FRIEND"
+	end
+	self:ShowParty(nil)
+
 	card.Activated:Connect(function()
 		if router.Current == "Main" then
 			UISound.Play("Select")
@@ -428,11 +457,11 @@ function MainMenu.Build(router, stage)
 		-- options slide in 40 ms apart
 		for i, it in ipairs(self.Items) do
 			local rt = ease((e - 0.3 - (i - 1) * 0.04) / 0.28)
-			it.Row.Position = UDim2.fromScale(-0.4 * (1 - rt), it.Y)
+			it.Row.Position = UDim2.fromScale((it.X or 0) - 0.4 * (1 - rt), it.Y)
 		end
 		-- the card drops in
 		local ct = ease((e - 0.55) / 0.35)
-		self.Card.Position = UDim2.fromScale(0.975, 0.03 - 0.2 * (1 - ct))
+		self.Card.Position = UDim2.fromScale(self.CardAt[1], self.CardAt[2] - 0.25 * (1 - ct))
 		-- the news banner: in at 1 s, then the next line every 8 s (it slides out and the next slides in)
 		if e >= 1 and not self.NewsAt then
 			self.NewsAt = now
@@ -495,21 +524,57 @@ function MainMenu.Build(router, stage)
 		end
 		self.CompactShown, self.LaidFor = compact, st
 		local L = {}
-		if compact and Kit.SafeInsets then
-			-- a phone with the menu in the safe area: Roblox's buttons are above the stage already, so the logo
-			-- goes back to the top and the menu rows get the room
-			L.LogoPos, L.LogoSize = UDim2.fromScale(0.045, 0.03), UDim2.fromScale(0.34, 0.2)
-			self.Tag.Position = UDim2.fromScale(0.05, 0.225)
-			nav.Position, nav.Size = UDim2.fromScale(0.045, 0.28), UDim2.fromScale(0.4, 0.66)
-		elseif compact then
-			L.LogoPos, L.LogoSize = UDim2.fromScale(0.045, 0.12), UDim2.fromScale(0.34, 0.2)
-			self.Tag.Position = UDim2.fromScale(0.05, 0.315)
-			nav.Position, nav.Size = UDim2.fromScale(0.045, 0.37), UDim2.fromScale(0.4, 0.6)
+		if compact then
+			-- a phone: the logo between Roblox's corner buttons and the card, PLAY big under it, the other eight
+			-- options in two columns of buttons a thumb can hit (48 of 360)
+			L.LogoPos, L.LogoSize = UDim2.fromScale(0.2, 0.01), UDim2.fromScale(0.3, 0.18)
+			nav.Position, nav.Size = UDim2.fromScale(0.02, 0.2), UDim2.fromScale(0.62, 0.79)
 		else
 			L.LogoPos, L.LogoSize = LOGO_POS, LOGO_SIZE
 			self.Tag.Position = UDim2.fromScale(0.052, 0.296)
 			nav.Position, nav.Size = UDim2.fromScale(0.045, 0.35), UDim2.fromScale(0.32, 0.55)
 		end
+		self.Tag.Visible = not compact
+		for i, it in ipairs(self.Items) do
+			local big = it.Opt.Size == 1
+			local r, c = math.floor((i - 2) / 2), (i - 2) % 2
+			it.X = compact and not big and c * 0.5 or 0
+			it.Y = compact and (big and 0 or 0.265 + r * 0.185) or ys[i]
+			it.Row.Position = UDim2.fromScale(it.X, it.Y)
+			it.Row.Size = compact and UDim2.fromScale(big and 0.98 or 0.48, big and 0.235 or 0.172) or UDim2.fromScale(big and 0.86 or 0.9, ROW_H[it.Opt.Size] * 0.9)
+			-- (a phone shows them as buttons: there is no pointer to light them up)
+			it.Row.BackgroundColor3 = C.Coal
+			it.Row.BackgroundTransparency = compact and not big and 0.2 or 1
+			it.Icon.Size = UDim2.fromScale(big and 0.11 or (compact and 0.13 or 0.075), 0.6)
+			it.Label.Position = compact and not big and UDim2.fromScale(0.19, 0.32) or UDim2.fromScale(big and 0.15 or 0.12, big and 0.16 or 0.2)
+			it.Label.Size = compact and not big and UDim2.fromScale(0.79, 0.36) or UDim2.fromScale(0.82, big and 0.68 or 0.6)
+		end
+		for i = 1, 3 do
+			local s = nav:FindFirstChild("Sep" .. i)
+			if s then
+				s.Visible = not compact
+			end
+		end
+		-- the card: bigger, its words readable
+		self.CardAt = compact and { 0.985, 0.015 } or { 0.975, 0.03 }
+		self.Card.Size = compact and UDim2.fromScale(0.44, 0.23) or UDim2.fromScale(0.27, 0.14)
+		self.CardMain.Visible = not compact
+		self.PartyBox.Position = UDim2.fromScale(self.CardAt[1], compact and 0.27 or 0.185)
+		self.PartyBox.Size = compact and UDim2.fromScale(0.335, 0.16) or UDim2.fromScale(0.27, 0.085)
+		self.PartyHead.TextWrapped = false
+		show.Position, show.Size = UDim2.fromScale(compact and 0.82 or 0.72, compact and 0.82 or 0.82), compact and UDim2.fromScale(0.34, 0.33) or UDim2.fromScale(0.38, 0.33)
+		self.CardName.Size = UDim2.fromScale(0.62, compact and 0.24 or 0.22)
+		lvl.Position, lvl.Size = UDim2.fromScale(0.33, compact and 0.36 or 0.57), UDim2.fromScale(compact and 0.24 or 0.16, compact and 0.25 or 0.17)
+		xpTrack.Position, xpTrack.Size = UDim2.fromScale(compact and 0.61 or 0.52, compact and 0.44 or 0.61), UDim2.fromScale(compact and 0.35 or 0.43, 0.09)
+		for _, t in ipairs({ self.CardCoins, self.CardWins }) do
+			t.Position = UDim2.fromScale(t == self.CardCoins and 0.4 or 0.73, compact and 0.71 or 0.79)
+			t.Size = UDim2.fromScale(0.24, compact and 0.19 or 0.13)
+		end
+		news.Visible = true
+		news.Position, news.Size = UDim2.fromScale(compact and 0.65 or 0.49, compact and 0.85 or 0.885), UDim2.fromScale(compact and 0.35 or 0.4, compact and 0.14 or 0.06)
+		self.NewsTagPlate.Visible = not compact
+		self.NewsText.TextWrapped = compact
+		self.NewsText.Position, self.NewsText.Size = UDim2.fromScale(compact and 0.05 or 0.28, compact and 0.08 or 0.24), UDim2.fromScale(compact and 0.93 or 0.7, compact and 0.86 or 0.52)
 		sparkBox.Position, sparkBox.Size = L.LogoPos, L.LogoSize
 		logo.Size = L.LogoSize
 		self.LayoutNow = L

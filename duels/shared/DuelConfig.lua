@@ -950,6 +950,9 @@ DuelConfig.Party = {
 	CodeChars = "ACDEFHJKLMNPRTVWXY3479", -- no look-alikes (0/O, 1/I, 5/S ...)
 	InviteTime = 30, -- seconds an invite can be accepted
 	Modes = { "1v1", "2v2" },
+	-- what a party is for, in the order of the lobby's tabs, and the words an invite uses
+	PlanOrder = { "Casual2", "Ranked2", "Private" },
+	Plans = { Casual2 = "CASUAL 2V2", Ranked2 = "RANKED 2V2", Private = "PRIVATE MATCH" },
 	CpuLevel = "Normal", -- the CPU fighters that fill empty 2v2 seats
 	MinPlayers = 2,
 }

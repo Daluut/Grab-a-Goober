@@ -391,7 +391,7 @@ scene("play screen", function()
 	go("Play")
 	for i = 1, 24 do
 		E.__STEP(1 / 15)
-		shot(string.format("92_playvid_%03d", i))
+		shot(string.format("90_playvid_%03d", i))
 	end
 end)
 
@@ -641,4 +641,32 @@ scene("tutorial", function()
 	E.__STEP(1.4)
 	shot("86_tut_done")
 	TT.Stop()
+end)
+
+-- PHONES (brief v3 Part 19): every screen on the smallest phone we support, 640 x 360
+scene("small phone", function()
+	local KitP = env.require(cfolder.UIKit)
+	KitP.SafeInsets = true
+	KitP.TouchOnly = function() return true end
+	E.__VIEWPORT(640, 360)
+	E.workspace.CurrentCamera.ViewportSize = E.Vector2.new(640, 360)
+	env.require(sfolder.Profile).Get(p1).TutorialDone = true
+	env.require(sfolder.Profile).Changed(p1)
+	E.__STEP(0.3)
+	for _, name in ipairs({ "Main", "Play", "Select", "MapSelect", "Shop", "Season", "Progress", "Profile", "Settings", "Boards", "Rank", "Credits", "Party" }) do
+		go(name)
+		E.__STEP(0.8)
+		shot("92_" .. name:lower())
+	end
+	send(p1, "PartyCreate")
+	E.__STEP(0.4)
+	shot("92_partyin")
+	env.require(cfolder.PartyScreen).Invite(p1.PlayerGui.DuelOver, { Code = "ABCD", From = "Saiyanbossman", Plan = "Ranked2" })
+	E.__STEP(0.1)
+	shot("92_partyinvite")
+	env.require(cfolder.PartyScreen).Asking.Box:Destroy()
+	env.require(cfolder.PartyScreen).Asking = nil
+	send(p1, "PartyLeave")
+	E.__VIEWPORT(1600, 900)
+	KitP.SafeInsets = nil
 end)

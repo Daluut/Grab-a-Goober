@@ -518,7 +518,10 @@ local ISA = {
 		return GUIOBJ[c]
 	end,
 	GuiBase2d = function(c)
-		return GUIOBJ[c]
+		return GUIOBJ[c] or c == "ScreenGui"
+	end,
+	GuiButton = function(c)
+		return c == "TextButton" or c == "ImageButton"
 	end,
 	LayerCollector = function(c)
 		return c == "ScreenGui" or c == "BillboardGui" or c == "SurfaceGui"
@@ -3243,6 +3246,9 @@ DuelConfig.Party = {
 	CodeChars = "ACDEFHJKLMNPRTVWXY3479", -- no look-alikes (0/O, 1/I, 5/S ...)
 	InviteTime = 30, -- seconds an invite can be accepted
 	Modes = { "1v1", "2v2" },
+	-- what a party is for, in the order of the lobby's tabs, and the words an invite uses
+	PlanOrder = { "Casual2", "Ranked2", "Private" },
+	Plans = { Casual2 = "CASUAL 2V2", Ranked2 = "RANKED 2V2", Private = "PRIVATE MATCH" },
 	CpuLevel = "Normal", -- the CPU fighters that fill empty 2v2 seats
 	MinPlayers = 2,
 }
@@ -10071,7 +10077,7 @@ return Lessons
 	  "Board" boardId   a leaderboard (Duels.Leaderboard), answered with Net "Board"
 	  "Rematch" (results screen), shop "Buy" id / "Equip" id, "GetProfile", "SaveSettings" t
 	  PARTY (Duels.Party): "PartyCreate", "PartyJoin" code, "PartyLeave", "PartyInvite" userId,
-	  "PartyAnswer" code yes, "PartyTeam" 1|2, "PartyMode" "1v1"|"2v2"|"ko", "PartyMap" mapId, "PartyFighter" n,
+	  "PartyAnswer" code yes, "PartyTeam" 1|2, "PartyPlan" "Casual2"|"Ranked2"|"Private", "PartyMode" "1v1"|"2v2"|"ko", "PartyMap" mapId, "PartyFighter" n,
 	  "PartyKick" userId, "PartyStart"
 	Server -> client "Busy": every instance is in use (a private mode could not start).
 	  "Report" t   a player from your last match (Duels.Reports)
@@ -10583,9 +10589,9 @@ function Handlers.TrainSwap(player, n)
 end
 
 -- PARTY
-function Handlers.PartyCreate(player)
+function Handlers.PartyCreate(player, plan)
 	if not Party.Of(player) then
-		Party.Create(player)
+		Party.Create(player, V.OneOf(plan, DuelConfig.Party.Plans))
 	end
 end
 
@@ -10620,6 +10626,12 @@ end
 function Handlers.PartyTeam(player, team)
 	if V.Int(team, 1, 2) then
 		Party.SetTeam(player, team)
+	end
+end
+
+function Handlers.PartyPlan(player, plan)
+	if V.OneOf(plan, DuelConfig.Party.Plans) then
+		Party.SetPlan(player, plan)
 	end
 end
 
@@ -12615,15 +12627,16 @@ return Matchmaker
 	  server (Party.Arrived: on another server the friend is sent here first).
 	Each member has a side (Team 1 left, 2 right) and a fighter. The host picks the mode ("1v1" | "2v2") and
 	the stage, then starts: 1V1 needs exactly two members, one a side; 2V2 two a side at most, empty seats
-	are CPU fighters (always shown as CPU). The match is a "party" match instance (MatchManager.Party);
+	are CPU fighters (always shown as CPU). What the party is FOR is its plan: "Casual2" | "Ranked2" (one or two
+	friends go online together, Party.Queue) or "Private" (the match described here, Party.Start). The match is a "party" match instance (MatchManager.Party);
 	when anyone leaves it, everyone is back in the party lobby.
-	Server -> client Net: "Party" snapshot | false (not in a party), "PartyInvite" { Code, From },
+	Server -> client Net: "Party" snapshot | false (not in a party), "PartyInvite" { Code, From, Plan, Mode },
 	  "PartyNote" text (someone joined / left, why a start was refused)
-	Snapshot: { Code, Mode, MapId, InMatch, Host = userId, Members = { { UserId, Name, Team, Fighter, Host } } }
+	Snapshot: { Code, Plan, Mode, MapId, InMatch, Host = userId, Members = { { UserId, Name, Team, Fighter, Host } } }
 
 	Party.Init(net, MatchManager)   Party.Create(p)   Party.Join(p, code) -> ok, why   Party.Leave(p)
 	Party.Invite(p, userId)   Party.Answer(p, code, yes)   Party.SetTeam(p, team)   Party.SetMode(p, mode)
-	Party.SetMap(p, mapId)   Party.SetFighter(p, n)   Party.Kick(p, userId)   Party.Start(p) -> ok, why
+	Party.SetPlan(p, plan)   Party.SetMap(p, mapId)   Party.SetFighter(p, n)   Party.Kick(p, userId)   Party.Start(p) -> ok, why
 	Party.Of(p) -> party   Party.Seats(party) -> seats | nil, why   Party.MatchEnded(inst, leaver)
 	Party.Arrived(p, launchData)   Party.Code() -> a new unused code
 ]]
@@ -12647,7 +12660,7 @@ local function snapshot(pt)
 	for _, p in ipairs(members(pt)) do
 		table.insert(list, { UserId = p.UserId, Name = p.DisplayName, Team = pt.Team[p], Fighter = pt.Fighter[p], Host = p == pt.Host })
 	end
-	return { Code = pt.Code, Mode = pt.Mode, Rules = pt.Rules, MapId = pt.MapId, InMatch = pt.InMatch == true, Host = pt.Host.UserId, Members = list }
+	return { Code = pt.Code, Plan = pt.Plan, Mode = pt.Mode, Rules = pt.Rules, MapId = pt.MapId, InMatch = pt.InMatch == true, Host = pt.Host.UserId, Members = list }
 end
 
 local function send(pt)
@@ -12706,13 +12719,13 @@ function Party.Of(p)
 	return of[p]
 end
 
-function Party.Create(p)
+function Party.Create(p, plan)
 	Party.Leave(p)
 	local code = Party.Code()
 	if not code then
 		return nil
 	end
-	local pt = { Code = code, Host = p, Members = {}, Team = {}, Fighter = {}, Mode = "1v1", Rules = "Duel", MapId = "Random", InMatch = false }
+	local pt = { Code = code, Host = p, Members = {}, Team = {}, Fighter = {}, Plan = DuelConfig.Party.Plans[plan] and plan or "Casual2", Mode = "1v1", Rules = "Duel", MapId = "Random", InMatch = false }
 	parties[code] = pt
 	add(pt, p)
 	send(pt)
@@ -12782,7 +12795,7 @@ function Party.Invite(p, userId)
 	end
 	invites[target] = invites[target] or {}
 	invites[target][pt.Code] = os.clock() + P.InviteTime
-	net:FireClient(target, "PartyInvite", { Code = pt.Code, From = p.DisplayName })
+	net:FireClient(target, "PartyInvite", { Code = pt.Code, From = p.DisplayName, Plan = pt.Plan, Mode = pt.Mode })
 	net:FireClient(p, "PartyNote", "INVITE SENT TO " .. target.DisplayName:upper())
 	return true
 end
@@ -12811,6 +12824,15 @@ function Party.SetTeam(p, team)
 	end
 	pt.Team[p] = team
 	send(pt)
+end
+
+-- what the party is for (DuelConfig.Party.Plans): the host decides
+function Party.SetPlan(p, plan)
+	local pt = of[p]
+	if pt and pt.Host == p and not pt.InMatch and type(plan) == "string" and DuelConfig.Party.Plans[plan] and pt.Plan ~= plan then
+		pt.Plan = plan
+		send(pt)
+	end
 end
 
 function Party.SetMode(p, mode)
@@ -12899,6 +12921,12 @@ function Party.Start(p, mapId)
 	if not seats then
 		net:FireClient(p, "PartyNote", why)
 		return false, why
+	end
+	for _, q in ipairs(members(pt)) do
+		if MM.Mid(q) then
+			net:FireClient(p, "PartyNote", q.DisplayName:upper() .. " IS STILL IN A MATCH")
+			return false, "mid"
+		end
 	end
 	pt.InMatch = true
 	local inst = MM.Party(p, seats, pt.Mode, mapId, pt.Rules)
@@ -15524,7 +15552,7 @@ local GROUPS = {
 	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu",
 	TutorialSkip = "Menu", SaveLoadout = "Menu", UseLoadout = "Menu", Emote = "Menu", SeasonClaim = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", TrainSwap = "Menu", Board = "Menu", BoardHide = "Menu", Reroll = "Menu",
 	PartyCreate = "Menu", PartyJoin = "Menu", PartyLeave = "Menu", PartyInvite = "Menu", PartyAnswer = "Menu", PartyTeam = "Menu",
-	PartyMode = "Menu", PartyFighter = "Menu", PartyKick = "Menu", PartyStart = "Menu", PartyMap = "Menu",
+	PartyMode = "Menu", PartyPlan = "Menu", PartyFighter = "Menu", PartyKick = "Menu", PartyStart = "Menu", PartyMap = "Menu",
 	Admin = "Menu", Report = "Menu",
 }
 
@@ -16589,6 +16617,16 @@ function AdminPanel.Build(pg, remote, shopScreen)
 	ui.Open.Activated:Connect(function()
 		AdminPanel.Open()
 	end)
+	-- a phone's corner holds BACK: the admin button sits in the middle of the bottom edge there, big enough to tap
+	local function seat()
+		local phone = Kit.Compact()
+		ui.Open.AnchorPoint = phone and Vector2.new(0.5, 1) or Vector2.new(1, 0)
+		ui.Open.Position = phone and UDim2.new(0.5, 0, 1, 0) or UDim2.new(1, -8, 0, 8)
+		ui.Open.Size = phone and UDim2.fromOffset(84, 48) or UDim2.fromOffset(84, 28)
+		ui.Open.BackgroundTransparency = phone and 0.35 or 0
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(seat)
+	seat()
 	local function who()
 		ui.Open.Visible = me:GetAttribute("Admin") == true
 		if not ui.Open.Visible then
@@ -24561,6 +24599,35 @@ function MainMenu.Build(router, stage)
 	self.CardCoins = Kit.text(card, { Name = "Coins", Text = "...", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.4, 0.79), Size = UDim2.fromScale(0.24, 0.13) })
 	Kit.icon(card, "Trophy", C.Cyan, { Name = "RankIcon", Position = UDim2.fromScale(0.66, 0.78), Size = UDim2.fromScale(0.06, 0.15) })
 	self.CardWins = Kit.text(card, { Name = "Wins", Text = "...", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.73, 0.79), Size = UDim2.fromScale(0.24, 0.13) })
+	-- THE PARTY PANEL, under the card: who is with you and what for, or the way to bring a friend
+	local party = Kit.make("TextButton", { Name = "Btn_PARTY", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Coal, BackgroundTransparency = 0.12, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.975, 0.185), Size = UDim2.fromScale(0.27, 0.085) }, right)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, party)
+	Kit.make("Frame", { Name = "Edge", BackgroundColor3 = C.Gold, BorderSizePixel = 0, Size = UDim2.fromScale(0.018, 1) }, party)
+	Kit.icon(party, "Select", C.Gold, { Name = "Icon", Position = UDim2.fromScale(0.045, 0.2), Size = UDim2.fromScale(0.13, 0.6) })
+	self.PartyHead = Kit.text(party, { Name = "Head", Text = "PLAY WITH FRIENDS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.21, 0.14), Size = UDim2.fromScale(0.75, 0.34) })
+	self.PartyLine = Kit.text(party, { Name = "Line", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.21, 0.56), Size = UDim2.fromScale(0.75, 0.28) })
+	self.PartyBox = party
+	party.Activated:Connect(function()
+		if router.Current == "Main" then
+			UISound.Play("Select")
+			router.Go("Party")
+		end
+	end)
+	-- snap: the party as the server sent it (PartyScreen.Apply), or nil
+	function self:ShowParty(snap)
+		if not snap then
+			self.PartyHead.Text, self.PartyLine.Text = "PLAY WITH FRIENDS", "MAKE A PARTY"
+			return
+		end
+		local names = {}
+		for _, m in ipairs(snap.Members) do
+			table.insert(names, string.upper(tostring(m.Name)))
+		end
+		self.PartyHead.Text = "PARTY " .. #snap.Members .. "/" .. (snap.Plan == "Private" and DuelConfig.Party.Max or 2) .. ": " .. (DuelConfig.Party.Plans[snap.Plan] or "")
+		self.PartyLine.Text = #names > 1 and table.concat(names, ", ") or "INVITE A FRIEND"
+	end
+	self:ShowParty(nil)
+
 	card.Activated:Connect(function()
 		if router.Current == "Main" then
 			UISound.Play("Select")
@@ -24772,11 +24839,11 @@ function MainMenu.Build(router, stage)
 		-- options slide in 40 ms apart
 		for i, it in ipairs(self.Items) do
 			local rt = ease((e - 0.3 - (i - 1) * 0.04) / 0.28)
-			it.Row.Position = UDim2.fromScale(-0.4 * (1 - rt), it.Y)
+			it.Row.Position = UDim2.fromScale((it.X or 0) - 0.4 * (1 - rt), it.Y)
 		end
 		-- the card drops in
 		local ct = ease((e - 0.55) / 0.35)
-		self.Card.Position = UDim2.fromScale(0.975, 0.03 - 0.2 * (1 - ct))
+		self.Card.Position = UDim2.fromScale(self.CardAt[1], self.CardAt[2] - 0.25 * (1 - ct))
 		-- the news banner: in at 1 s, then the next line every 8 s (it slides out and the next slides in)
 		if e >= 1 and not self.NewsAt then
 			self.NewsAt = now
@@ -24839,21 +24906,57 @@ function MainMenu.Build(router, stage)
 		end
 		self.CompactShown, self.LaidFor = compact, st
 		local L = {}
-		if compact and Kit.SafeInsets then
-			-- a phone with the menu in the safe area: Roblox's buttons are above the stage already, so the logo
-			-- goes back to the top and the menu rows get the room
-			L.LogoPos, L.LogoSize = UDim2.fromScale(0.045, 0.03), UDim2.fromScale(0.34, 0.2)
-			self.Tag.Position = UDim2.fromScale(0.05, 0.225)
-			nav.Position, nav.Size = UDim2.fromScale(0.045, 0.28), UDim2.fromScale(0.4, 0.66)
-		elseif compact then
-			L.LogoPos, L.LogoSize = UDim2.fromScale(0.045, 0.12), UDim2.fromScale(0.34, 0.2)
-			self.Tag.Position = UDim2.fromScale(0.05, 0.315)
-			nav.Position, nav.Size = UDim2.fromScale(0.045, 0.37), UDim2.fromScale(0.4, 0.6)
+		if compact then
+			-- a phone: the logo between Roblox's corner buttons and the card, PLAY big under it, the other eight
+			-- options in two columns of buttons a thumb can hit (48 of 360)
+			L.LogoPos, L.LogoSize = UDim2.fromScale(0.2, 0.01), UDim2.fromScale(0.3, 0.18)
+			nav.Position, nav.Size = UDim2.fromScale(0.02, 0.2), UDim2.fromScale(0.62, 0.79)
 		else
 			L.LogoPos, L.LogoSize = LOGO_POS, LOGO_SIZE
 			self.Tag.Position = UDim2.fromScale(0.052, 0.296)
 			nav.Position, nav.Size = UDim2.fromScale(0.045, 0.35), UDim2.fromScale(0.32, 0.55)
 		end
+		self.Tag.Visible = not compact
+		for i, it in ipairs(self.Items) do
+			local big = it.Opt.Size == 1
+			local r, c = math.floor((i - 2) / 2), (i - 2) % 2
+			it.X = compact and not big and c * 0.5 or 0
+			it.Y = compact and (big and 0 or 0.265 + r * 0.185) or ys[i]
+			it.Row.Position = UDim2.fromScale(it.X, it.Y)
+			it.Row.Size = compact and UDim2.fromScale(big and 0.98 or 0.48, big and 0.235 or 0.172) or UDim2.fromScale(big and 0.86 or 0.9, ROW_H[it.Opt.Size] * 0.9)
+			-- (a phone shows them as buttons: there is no pointer to light them up)
+			it.Row.BackgroundColor3 = C.Coal
+			it.Row.BackgroundTransparency = compact and not big and 0.2 or 1
+			it.Icon.Size = UDim2.fromScale(big and 0.11 or (compact and 0.13 or 0.075), 0.6)
+			it.Label.Position = compact and not big and UDim2.fromScale(0.19, 0.32) or UDim2.fromScale(big and 0.15 or 0.12, big and 0.16 or 0.2)
+			it.Label.Size = compact and not big and UDim2.fromScale(0.79, 0.36) or UDim2.fromScale(0.82, big and 0.68 or 0.6)
+		end
+		for i = 1, 3 do
+			local s = nav:FindFirstChild("Sep" .. i)
+			if s then
+				s.Visible = not compact
+			end
+		end
+		-- the card: bigger, its words readable
+		self.CardAt = compact and { 0.985, 0.015 } or { 0.975, 0.03 }
+		self.Card.Size = compact and UDim2.fromScale(0.44, 0.23) or UDim2.fromScale(0.27, 0.14)
+		self.CardMain.Visible = not compact
+		self.PartyBox.Position = UDim2.fromScale(self.CardAt[1], compact and 0.27 or 0.185)
+		self.PartyBox.Size = compact and UDim2.fromScale(0.335, 0.16) or UDim2.fromScale(0.27, 0.085)
+		self.PartyHead.TextWrapped = false
+		show.Position, show.Size = UDim2.fromScale(compact and 0.82 or 0.72, compact and 0.82 or 0.82), compact and UDim2.fromScale(0.34, 0.33) or UDim2.fromScale(0.38, 0.33)
+		self.CardName.Size = UDim2.fromScale(0.62, compact and 0.24 or 0.22)
+		lvl.Position, lvl.Size = UDim2.fromScale(0.33, compact and 0.36 or 0.57), UDim2.fromScale(compact and 0.24 or 0.16, compact and 0.25 or 0.17)
+		xpTrack.Position, xpTrack.Size = UDim2.fromScale(compact and 0.61 or 0.52, compact and 0.44 or 0.61), UDim2.fromScale(compact and 0.35 or 0.43, 0.09)
+		for _, t in ipairs({ self.CardCoins, self.CardWins }) do
+			t.Position = UDim2.fromScale(t == self.CardCoins and 0.4 or 0.73, compact and 0.71 or 0.79)
+			t.Size = UDim2.fromScale(0.24, compact and 0.19 or 0.13)
+		end
+		news.Visible = true
+		news.Position, news.Size = UDim2.fromScale(compact and 0.65 or 0.49, compact and 0.85 or 0.885), UDim2.fromScale(compact and 0.35 or 0.4, compact and 0.14 or 0.06)
+		self.NewsTagPlate.Visible = not compact
+		self.NewsText.TextWrapped = compact
+		self.NewsText.Position, self.NewsText.Size = UDim2.fromScale(compact and 0.05 or 0.28, compact and 0.08 or 0.24), UDim2.fromScale(compact and 0.93 or 0.7, compact and 0.86 or 0.52)
 		sparkBox.Position, sparkBox.Size = L.LogoPos, L.LogoSize
 		logo.Size = L.LogoSize
 		self.LayoutNow = L
@@ -25807,6 +25910,7 @@ local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local BootTransition = require(script.Parent:WaitForChild("BootTransition"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
+local Phone = require(script.Parent:WaitForChild("Phone"))
 local TutorialPrompt = require(script.Parent:WaitForChild("TutorialPrompt"))
 local TrainingPanel = require(script.Parent:WaitForChild("TrainingPanel"))
 local DuelMusic = require(script.Parent:WaitForChild("DuelMusic"))
@@ -26241,6 +26345,7 @@ local function swap(name, arg)
 	if box then
 		Kit.enter(box)
 	end
+	Phone.Apply(name, s and s.Frame)
 end
 
 function Menu.Go(name, arg)
@@ -26379,6 +26484,16 @@ end
 
 -- the online results: straight back in line for the same mode with the same fighter
 function Menu.NextMatch(modeId)
+	-- a party looks for its next match together: the leader asks for both
+	local pt = PartyScreen.State
+	if pt and #pt.Members > 1 and Modes.Get(modeId) and Modes.Get(modeId).Size == 4 then
+		if pt.Host == game:GetService("Players").LocalPlayer.UserId then
+			net:FireServer("PartyQueue", modeId)
+		else
+			Menu.Toast("THE PARTY LEADER STARTS THE NEXT MATCH", 3)
+		end
+		return
+	end
 	Menu.QueueMode = modeId
 	net:FireServer("Queue", modeId, Menu.Chosen)
 end
@@ -26434,7 +26549,8 @@ function Menu.Init(remote)
 	if UIS.TouchEnabled then
 		gui.IgnoreGuiInset = false
 		pcall(function()
-			gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+			-- (a phone has no height to spare: its screens keep clear of Roblox's corner buttons themselves, Phone.lua)
+			gui.ScreenInsets = Kit.Compact() and Enum.ScreenInsets.DeviceSafeInsets or Enum.ScreenInsets.CoreUISafeInsets
 		end)
 		Kit.SafeInsets = true
 	end
@@ -26483,7 +26599,7 @@ function Menu.Init(remote)
 		elseif msg == "Party" then
 			PartyScreen.Apply(a)
 		elseif msg == "PartyInvite" then
-			PartyScreen.Invite(gui, a)
+			PartyScreen.Invite(over, a)
 		elseif msg == "PartyNote" and type(a) == "string" then
 			Menu.Toast(a, 3)
 		elseif msg == "Rewards" then
@@ -26563,7 +26679,7 @@ function Menu.Init(remote)
 		if processed then
 			return
 		end
-		if Confirm.OnKey(io.KeyCode) or RankView.OnKey(io.KeyCode) or ReportScreen.OnKey(io.KeyCode) then -- (a window over everything takes the keys)
+		if Confirm.OnKey(io.KeyCode) or PartyScreen.OnKey(io.KeyCode) or RankView.OnKey(io.KeyCode) or ReportScreen.OnKey(io.KeyCode) then -- (a window over everything takes the keys)
 			return
 		end
 		if Menu.Current == "Game" then
@@ -26605,6 +26721,12 @@ function Menu.Init(remote)
 			sc:Step(now)
 		end
 		Menu.Letterbox(sc and sc.Frame)
+		if now >= (Menu.NextPhone or 0) then
+			Menu.NextPhone = now + 0.25
+			if sc and sc.Frame then
+				Phone.Apply(Menu.Current, sc.Frame)
+			end
+		end
 	end)
 	Menu.Go("Main")
 	-- the 8-bit wipe into the menu; the menu's entrance (the logo slam) starts again as the wipe begins
@@ -27342,12 +27464,12 @@ return MenuFight
 	PARTY SCREEN  (StarterPlayerScripts.Duels.PartyScreen)   play with friends: 1V1 or 2V2  (PLAY > PARTY)
 	Not in a party: CREATE PARTY, or type a friend's code and JOIN.
 	In a party: the CODE to share, INVITE FRIENDS (Roblox's own invite prompt, when this player may send one;
-	its launch data brings the friend to this server and party), the two sides (LEFT cyan, RIGHT pink) with two
-	seats each, the players on this server with an INVITE button, and the host's MODE / STAGE / START. In 2V2
-	an empty seat is a CPU fighter, and says CPU. One or two friends can also go online together (CASUAL 2V2,
-	RANKED 2V2). Everything here is a request: the server (Duels.Party)
+	its launch data brings the friend to this server and party), the two sides with two
+	seats each, the players on this server with an INVITE button, and what the party is for: CASUAL 2V2, RANKED 2V2 (one or two friends
+	go online together, FIND MATCH) or PRIVATE MATCH (the leader's MODE / STAGE / START; an empty 2V2 seat is a CPU
+	fighter, and says CPU). Everything here is a request: the server (Duels.Party)
 	decides and sends the party back (Net "Party" snapshot | false), and "PartyNote" lines become toasts.
-	A friend's invite (Net "PartyInvite") pops up over any menu with ACCEPT / DECLINE (PartyScreen.Invite).
+	A friend's invite (Net "PartyInvite") pops up over menus and fights with JOIN / DECLINE (PartyScreen.Invite).
 
 	PartyScreen.Build(router, stage, net) -> screen    PartyScreen.Apply(snapshot | false)
 	PartyScreen.Invite(gui, t)   PartyScreen.State -> the snapshot (nil: not in a party)
@@ -27357,7 +27479,6 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Maps = require(RS.Duels:WaitForChild("Maps"))
-local Modes = require(RS.Duels:WaitForChild("Modes"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
@@ -27402,6 +27523,9 @@ function PartyScreen.Problem(snap)
 	if not snap then
 		return "NOT IN A PARTY"
 	end
+	if snap.Plan ~= "Private" then
+		return #snap.Members > 2 and "ONLINE 2V2: TWO FRIENDS AT MOST" or nil
+	end
 	local n1, n2 = count(snap, 1), count(snap, 2)
 	if #snap.Members < DuelConfig.Party.MinPlayers then
 		return "INVITE A FRIEND FIRST"
@@ -27438,7 +27562,7 @@ local function makeSeat(parent, team, i)
 	local rec = FighterArt.Sprite(faceBox, 1, { Name = "Face", Size = UDim2.fromScale(1, 1) }, "face", team == 2)
 	local who = Kit.text(s, { Name = "Who", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.36, 0.16), Size = UDim2.fromScale(0.6, 0.26) })
 	local fighter = Kit.text(s, { Name = "Fighter", Text = "", TextColor3 = SIDE[team], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.36, 0.52), Size = UDim2.fromScale(0.42, 0.2) })
-	local host = Kit.text(s, { Name = "Host", Text = "HOST", Visible = false, TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.7, 0.06), Size = UDim2.fromScale(0.26, 0.16) })
+	local host = Kit.text(s, { Name = "Host", Text = "LEADER", Visible = false, TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.7, 0.06), Size = UDim2.fromScale(0.26, 0.16) })
 	local kick = button(s, "KICK", "REMOVE", UDim2.fromScale(0.72, 0.56), UDim2.fromScale(0.25, 0.3), Color3.fromRGB(70, 20, 40))
 	kick.Visible = false
 	return { Frame = s, Face = rec, FaceBox = faceBox, Who = who, Fighter = fighter, Host = host, Kick = kick }
@@ -27456,17 +27580,26 @@ local function refresh()
 	end
 	local host = isHost(snap)
 	ui.Code.Text = snap.Code
-	-- the sides
+	local online = snap.Plan ~= "Private"
+	ui.Title1.Text = online and "YOUR TEAM" or "RED SIDE"
+	ui.Title2.Text = online and "THEIR TEAM" or "BLUE SIDE"
+	for id, b in pairs(ui.Plans) do
+		b.BackgroundColor3 = id == snap.Plan and C.Red or BLACK
+		b.Label.TextColor3 = id == snap.Plan and C.Gold or (host and C.Paper or C.Dim)
+	end
+	-- the sides (online: the party is one team and the other one is found)
 	local seated = { {}, {} }
 	for _, m in ipairs(snap.Members) do
-		if m.Team == 1 or m.Team == 2 then
+		if online then
+			table.insert(seated[#seated[1] < 2 and 1 or 2], m)
+		elseif m.Team == 1 or m.Team == 2 then
 			table.insert(seated[m.Team], m)
 		end
 	end
 	for team = 1, 2 do
 		for i, seat in ipairs(ui.Seats[team]) do
 			local m = seated[team][i]
-			local shown = m ~= nil or snap.Mode == "2v2" or i == 1
+			local shown = m ~= nil or online or snap.Mode == "2v2" or i == 1
 			seat.Frame.Visible = shown
 			seat.FaceBox.Visible = m ~= nil or snap.Mode == "2v2"
 			seat.Host.Visible = m ~= nil and m.Host == true
@@ -27478,6 +27611,11 @@ local function refresh()
 				seat.Who.Text = string.upper(tostring(m.Name))
 				seat.Who.TextColor3 = (me() and m.UserId == me().UserId) and C.Gold or C.Paper
 				seat.Fighter.Text = f and f.Name or ""
+			elseif online then
+				seat.Who.Text = team == 1 and "OPEN" or "RIVAL " .. i
+				seat.Who.TextColor3 = C.Dim
+				seat.Fighter.Text = team == 1 and "INVITE A FRIEND, OR WE FIND ONE" or "FOUND ONLINE"
+				seat.FaceBox.Visible = false
 			elseif snap.Mode == "2v2" then
 				seat.Who.Text = "CPU"
 				seat.Who.TextColor3 = C.Dim
@@ -27490,18 +27628,17 @@ local function refresh()
 			end
 		end
 	end
-	ui.ModeTag.Text = snap.Mode == "2v2" and "2V2" or "1V1"
+	ui.ModeTag.Text = (online or snap.Mode == "2v2") and "2V2" or "1V1"
 	ui.Mode.Label.Text = "MODE: " .. (snap.Rules == "Knockout" and "KNOCKOUT" or ui.ModeTag.Text)
-	for _, b in ipairs(ui.Online) do
-		b.Visible = host and #snap.Members <= 2 and not snap.InMatch
-	end
+	ui.Start.Label.Text = online and "FIND MATCH" or "START MATCH"
 	ui.Map.Label.Text = "STAGE: " .. mapName(snap.MapId)
-	ui.Mode.Visible, ui.Map.Visible, ui.Start.Visible = host, host, host
+	ui.Mode.Visible, ui.Map.Visible, ui.Start.Visible = host and not online, host and not online, host
+	ui.Side.Visible = not online
 	local why = PartyScreen.Problem(snap)
 	ui.Start.BackgroundColor3 = why and Color3.fromRGB(40, 36, 52) or Color3.fromRGB(150, 30, 60)
-	ui.Status.Text = snap.InMatch and "THE PARTY IS IN A MATCH" or (why or (host and "READY: PRESS START" or "WAITING FOR THE HOST TO START"))
+	ui.Status.Text = snap.InMatch and "THE PARTY IS IN A MATCH" or (why or (host and (online and "READY: PRESS FIND MATCH" or "READY: PRESS START") or "WAITING FOR THE LEADER"))
 	ui.Status.TextColor3 = why and C.Dim or C.Gold
-	if snap.Mode == "2v2" and not why then
+	if not online and snap.Mode == "2v2" and not why and not snap.InMatch then
 		ui.Status.Text ..= "  (EMPTY SEATS: CPU)"
 	end
 	PartyScreen.RefreshList()
@@ -27541,6 +27678,10 @@ function PartyScreen.Apply(snap)
 	local was = PartyScreen.State
 	PartyScreen.State = type(snap) == "table" and snap or nil
 	refresh()
+	local main = router and router.Screens and router.Screens.Main
+	if main and main.ShowParty then
+		main:ShowParty(PartyScreen.State)
+	end
 	-- the party match ended (someone left it): back to the lobby
 	if router and was and was.InMatch and PartyScreen.State and not PartyScreen.State.InMatch and router.Current == "Game" and (me():GetAttribute("MatchId") or 0) == 0 then
 		router.Go("Party")
@@ -27569,51 +27710,90 @@ local function promptInvite()
 	end)
 end
 
--- an invite from a player on this server: over any menu, ACCEPT / DECLINE, gone after InviteTime
+-- an invite from a player on this server: over any menu and over a fight, JOIN / DECLINE, gone after InviteTime.
+-- Keys: Y / N, and on a gamepad in the menus the Y / B buttons. (gui is the DuelOver layer, so nothing covers it.)
+function PartyScreen.InviteText(t)
+	local plan = DuelConfig.Party.Plans[t.Plan] or "A PARTY"
+	return string.upper(tostring(t.From or "A PLAYER")):sub(1, 24) .. " INVITED YOU TO " .. (t.Plan == "Private" and "A " or "") .. plan
+end
+
 function PartyScreen.Invite(gui, t)
 	if type(t) ~= "table" or type(t.Code) ~= "string" or not gui then
 		return
 	end
-	local old = gui:FindFirstChild("PartyInvite")
-	if old then
-		old:Destroy()
+	if PartyScreen.Asking then
+		PartyScreen.Asking.Box:Destroy()
 	end
-	local box = Kit.make("Frame", { Name = "PartyInvite", BackgroundColor3 = BLACK, BackgroundTransparency = 0.05, ZIndex = 40, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.98, 0.14), Size = UDim2.fromScale(0.26, 0.15) }, gui)
-	Kit.make("UIStroke", { Color = VIOLET, Thickness = 2 }, box)
-	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = SIDE[1], BorderSizePixel = 0, ZIndex = 41, Size = UDim2.fromScale(1, 0.04) }, box)
-	Kit.text(box, { Name = "Line", ZIndex = 41, Text = string.upper(tostring(t.From or "A PLAYER")) .. " INVITES YOU TO A PARTY", TextWrapped = true, Position = UDim2.fromScale(0.06, 0.12), Size = UDim2.fromScale(0.88, 0.36) })
-	local yes = button(box, "ACCEPT", "ACCEPT", UDim2.fromScale(0.06, 0.58), UDim2.fromScale(0.42, 0.3), Color3.fromRGB(20, 90, 110))
-	local no = button(box, "DECLINE", "DECLINE", UDim2.fromScale(0.52, 0.58), UDim2.fromScale(0.42, 0.3))
-	yes.ZIndex, no.ZIndex = 41, 41
+	local phone = Kit.Compact()
+	local box = Kit.make("Frame", { Name = "PartyInvite", BackgroundColor3 = BLACK, BackgroundTransparency = 0.05,
+		AnchorPoint = Vector2.new(phone and 0.5 or 1, 0), Position = phone and UDim2.new(0.5, 0, 0, 6) or UDim2.fromScale(0.98, 0.14),
+		Size = phone and UDim2.new(0, 372, 0, 122) or UDim2.fromScale(0.3, 0.17) }, gui)
+	Kit.make("UIStroke", { Color = C.Gold, Thickness = 3 }, box)
+	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Red, BorderSizePixel = 0, Size = UDim2.fromScale(1, 0.05) }, box)
+	Kit.icon(box, "Select", C.Gold, { Name = "Icon", Position = UDim2.fromScale(0.03, 0.17), Size = UDim2.fromScale(0.11, 0.3) })
+	Kit.text(box, { Name = "Line", Text = PartyScreen.InviteText(t), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.17, 0.13), Size = UDim2.fromScale(0.79, 0.38) })
+	local yes = button(box, "JOIN", "JOIN", UDim2.fromScale(0.04, 0.56), UDim2.fromScale(0.45, 0.4), Color3.fromRGB(24, 120, 70))
+	local no = button(box, "DECLINE", "DECLINE", UDim2.fromScale(0.51, 0.56), UDim2.fromScale(0.45, 0.4), Color3.fromRGB(120, 30, 50))
+	if not phone and not Kit.TouchOnly() then
+		yes.Label.Text, no.Label.Text = "JOIN  [Y]", "DECLINE  [N]"
+	end
+	Kit.raise(box, 60) -- the words with it: a label left at 1 is drawn behind its own button
 	UISound.Play("Select")
-	local function answer(ok)
-		send("PartyAnswer", t.Code, ok)
+	local ask = { Box = box, Code = t.Code }
+	PartyScreen.Asking = ask
+	local function shut()
+		if PartyScreen.Asking == ask then
+			PartyScreen.Asking = nil
+		end
 		if box.Parent then
 			box:Destroy()
 		end
+	end
+	function ask.Answer(ok)
+		if PartyScreen.Asking ~= ask then
+			return
+		end
+		send("PartyAnswer", t.Code, ok)
+		shut()
+		UISound.Play(ok and "Confirm" or "Back")
 		if ok and router and router.Current ~= "Game" then
 			router.Go("Party")
+		elseif ok and router then
+			router.Toast("JOINED. YOU MEET IN THE PARTY AFTER THIS MATCH", 4)
 		end
 	end
 	yes.Activated:Connect(function()
-		answer(true)
+		ask.Answer(true)
 	end)
 	no.Activated:Connect(function()
-		answer(false)
+		ask.Answer(false)
 	end)
-	task.delay(DuelConfig.Party.InviteTime, function()
-		if box.Parent then
-			box:Destroy()
-		end
-	end)
+	task.delay(DuelConfig.Party.InviteTime, shut)
 	return box
+end
+
+-- Y / N on the keyboard; the pad's Y / B only in the menus (in a fight they are moves)
+function PartyScreen.OnKey(k)
+	local ask = PartyScreen.Asking
+	if not ask then
+		return false
+	end
+	local menus = router and router.Current ~= "Game"
+	if k == Enum.KeyCode.Y or (menus and k == Enum.KeyCode.ButtonY) then
+		ask.Answer(true)
+		return true
+	elseif k == Enum.KeyCode.N or (menus and k == Enum.KeyCode.ButtonB) then
+		ask.Answer(false)
+		return true
+	end
+	return false
 end
 
 function PartyScreen.Build(r, stage, remote)
 	router, net = r, remote
 	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.86, 0.86) })
 	ui.Box = box
-	Kit.header(box, { Title = "PARTY", Icon = "Select", Sub = "PRIVATE MATCHES, OR ONLINE 2V2 TOGETHER", Aspect = (0.86 * 16) / (0.86 * 9) })
+	Kit.header(box, { Title = "PARTY", Icon = "Select", Sub = "ONLINE 2V2 TOGETHER, OR A PRIVATE MATCH", Aspect = (0.86 * 16) / (0.86 * 9) })
 
 	-- NOT IN A PARTY: create, or join with a code
 	local out = Kit.make("Frame", { Name = "Out", BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, 0.17), Size = UDim2.fromScale(0.92, 0.7) }, box)
@@ -27628,7 +27808,7 @@ function PartyScreen.Build(r, stage, remote)
 	Kit.text(out, { Name = "Rules", Text = "PLAY EACH OTHER, OR GO ONLINE TOGETHER IN CASUAL AND RANKED 2V2.  A PRIVATE MATCH IS FOR FUN: EMPTY 2V2 SEATS ARE CPU FIGHTERS, AND THERE ARE NO REWARDS.", TextColor3 = C.Dim, TextWrapped = true, Position = UDim2.fromScale(0.08, 0.62), Size = UDim2.fromScale(0.84, 0.12) })
 	create.Activated:Connect(function()
 		UISound.Play("Confirm")
-		send("PartyCreate")
+		send("PartyCreate", PartyScreen.Want)
 	end)
 	local function doJoin()
 		local code = (field.Text or ""):upper():gsub("[^%w]", "")
@@ -27663,7 +27843,7 @@ function PartyScreen.Build(r, stage, remote)
 	for team = 1, 2 do
 		local col = Kit.make("Frame", { Name = "Side" .. team, BackgroundColor3 = BLACK, BackgroundTransparency = 0.35, Position = UDim2.fromScale((team - 1) * 0.33, 0.15), Size = UDim2.fromScale(0.31, 0.62) }, inn)
 		Kit.make("UIStroke", { Color = SIDE[team], Thickness = 1, Transparency = 0.5 }, col)
-		Kit.text(col, { Name = "Title", Text = team == 1 and "LEFT SIDE" or "RIGHT SIDE", TextColor3 = SIDE[team], Position = UDim2.fromScale(0.04, 0.04), Size = UDim2.fromScale(0.92, 0.1) })
+		ui["Title" .. team] = Kit.text(col, { Name = "Title", Text = "", TextColor3 = SIDE[team], Position = UDim2.fromScale(0.04, 0.04), Size = UDim2.fromScale(0.92, 0.1) })
 		ui.Seats[team] = { makeSeat(col, team, 1), makeSeat(col, team, 2) }
 		for _, seat in ipairs(ui.Seats[team]) do
 			seat.Kick.Activated:Connect(function()
@@ -27675,9 +27855,10 @@ function PartyScreen.Build(r, stage, remote)
 		end
 	end
 	-- your own buttons
-	local side = button(inn, "SIDE", "SWITCH SIDE", UDim2.fromScale(0, 0.8), UDim2.fromScale(0.2, 0.08))
-	local fighter = button(inn, "FIGHTER", "CHANGE FIGHTER", UDim2.fromScale(0.21, 0.8), UDim2.fromScale(0.22, 0.08))
-	local leave = button(inn, "LEAVE", "LEAVE PARTY", UDim2.fromScale(0.44, 0.8), UDim2.fromScale(0.2, 0.08), Color3.fromRGB(70, 20, 40))
+	local side = button(inn, "SIDE", "SWITCH SIDE", UDim2.fromScale(0.44, 0.8), UDim2.fromScale(0.2, 0.08))
+	ui.Side = side
+	local fighter = button(inn, "FIGHTER", "CHANGE FIGHTER", UDim2.fromScale(0, 0.8), UDim2.fromScale(0.22, 0.08))
+	local leave = button(inn, "LEAVE", "LEAVE PARTY", UDim2.fromScale(0.23, 0.8), UDim2.fromScale(0.2, 0.08), Color3.fromRGB(70, 20, 40))
 	side.Activated:Connect(function()
 		local snap = PartyScreen.State
 		for _, m in ipairs(snap and snap.Members or {}) do
@@ -27696,20 +27877,24 @@ function PartyScreen.Build(r, stage, remote)
 		send("PartyLeave")
 	end)
 	-- the host
-	ui.Mode = button(inn, "MODE", "MODE: 1V1", UDim2.fromScale(0, 0.905), UDim2.fromScale(0.2, 0.08))
-	ui.Map = button(inn, "MAP", "STAGE: RANDOM", UDim2.fromScale(0.21, 0.905), UDim2.fromScale(0.43, 0.08))
-	ui.Start = button(inn, "START", "START PRIVATE MATCH", UDim2.fromScale(0.68, 0.9), UDim2.fromScale(0.32, 0.095), Color3.fromRGB(150, 30, 60))
+	ui.Mode = button(inn, "MODE", "MODE: 1V1", UDim2.fromScale(0.68, 0.79), UDim2.fromScale(0.155, 0.09))
+	ui.Map = button(inn, "MAP", "STAGE: RANDOM", UDim2.fromScale(0.845, 0.79), UDim2.fromScale(0.155, 0.09))
+	ui.Start = button(inn, "START", "FIND MATCH", UDim2.fromScale(0.68, 0.9), UDim2.fromScale(0.32, 0.095), Color3.fromRGB(150, 30, 60))
 	ui.Status = Kit.text(inn, { Name = "Status", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.68, 0.72), Size = UDim2.fromScale(0.32, 0.045) })
-	-- the party goes online together (one or two players; the server finds the rest)
-	ui.Online = {}
-	for i, id in ipairs({ "Casual2", "Ranked2" }) do
-		local mode = Modes.Get(id)
-		local b = button(inn, id:upper(), mode.Name, UDim2.fromScale(0.68 + (i - 1) * 0.165, 0.79), UDim2.fromScale(0.155, 0.09), i == 1 and Color3.fromRGB(20, 90, 110) or Color3.fromRGB(120, 84, 20))
+	-- what the party is for: two online modes, or a private match
+	ui.Plans = {}
+	for i, id in ipairs(DuelConfig.Party.PlanOrder) do
+		local b = button(inn, "PLAN" .. id:upper(), DuelConfig.Party.Plans[id], UDim2.fromScale((i - 1) * 0.2167, 0.905), UDim2.fromScale(0.2067, 0.085))
 		b.Activated:Connect(function()
-			UISound.Play("Confirm")
-			send("PartyQueue", id)
+			if isHost(PartyScreen.State) then
+				UISound.Play("Select")
+				send("PartyPlan", id)
+			else
+				UISound.Play("Locked")
+				router.Toast("THE LEADER PICKS THE MODE")
+			end
 		end)
-		ui.Online[i] = b
+		ui.Plans[id] = b
 	end
 	ui.Mode.Activated:Connect(function()
 		local snap = PartyScreen.State
@@ -27736,7 +27921,11 @@ function PartyScreen.Build(r, stage, remote)
 			return
 		end
 		UISound.Play("Confirm")
-		send("PartyStart")
+		if snap.Plan == "Private" then
+			send("PartyStart")
+		else
+			send("PartyQueue", snap.Plan)
+		end
 	end)
 	-- players on this server
 	local list = Kit.make("Frame", { Name = "Server", BackgroundColor3 = BLACK, BackgroundTransparency = 0.35, Position = UDim2.fromScale(0.68, 0.15), Size = UDim2.fromScale(0.32, 0.55) }, inn)
@@ -27769,7 +27958,8 @@ function PartyScreen.Build(r, stage, remote)
 	refresh()
 
 	local self = { Ui = ui, NextList = 0 }
-	function self:OnShow()
+	function self:OnShow(plan)
+		PartyScreen.Want = plan == "Private" and plan or nil -- (the PRIVATE MATCH tile: a party made now is for that)
 		ui.Back.Visible = true
 		refresh()
 		task.spawn(function()
@@ -27791,6 +27981,467 @@ function PartyScreen.Build(r, stage, remote)
 end
 
 return PartyScreen
+]==],
+["Phone"] = [==[--[[
+	PHONE LAYOUTS  (StarterPlayerScripts.Duels.Phone)   every menu screen on a small phone
+	A short screen (Kit.Compact) shows each menu in its own layout: the panel fills the screen, a header row as tall
+	as Roblox's top bar (the title starts to the right of Roblox's buttons, BACK sits on the right), and under it
+	stacked panels that scroll. Everything is placed on a canvas 640 wide and 360 high and scaled as one piece, so a
+	word is never under 14 px and a button never under 48 (checked at 640x360, 667x375, 932x430 by the tests).
+	The screens themselves do not know: this puts their own parts in new places, and puts them back on a big screen.
+
+	Phone.Specs[screen] = {
+	  Box = "Stage.Box",                       the panel that becomes the whole screen
+	  Pages = { Name = { x, y, w, h, tall } }  scrolling areas; tall = height of what is inside (number or fn(box))
+	  Put = { { "Path", x, y, w, h, In = "Page", Wrap = true, Left = true, Kids = { Name = { x, y, w, h } } } }
+	          "Row#" = Row1, Row2 ... ("Map_*" = every Map_ in order): x, y, w, h may come from At = fn(i)
+	          a button's Label fills it unless Kids says otherwise
+	  Away = { "Path" }                        not shown on a phone
+	}
+	Phone.Apply(name, frame)   lay a screen out for the size it has now (cheap when nothing changed)
+	Phone.On() -> bool         Phone.HeadX() -> where the header may start (canvas units)
+]]
+local GuiService = game:GetService("GuiService")
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+
+local Phone = { W = 640, H = 360 }
+
+function Phone.On()
+	return Kit.Compact()
+end
+
+-- the width Roblox's own buttons take in the top-left corner, in canvas units
+function Phone.HeadX(k)
+	local ok, inset = pcall(function()
+		return GuiService.TopbarInset
+	end)
+	local x = ok and typeof(inset) == "Rect" and inset.Min.X or 0
+	return math.clamp(x / (k or 1) + 8, 116, 240)
+end
+
+local HEAD = { 0, 4, 0, 48 }
+local function back(name)
+	return { name or "Btn_BACK", 520, HEAD[2], 112, HEAD[4] }
+end
+local function title(name, w)
+	return { name or "Title", 124, 14, w or 270, 28, Left = true, Head = true }
+end
+local MISSION = {
+	Accent = { 0, 0, 4, 60 }, Star = { 12, 18, 24, 24 }, Desc = { 46, 4, 350, 34, Wrap = true, Left = true },
+	Reward = { 46, 40, 350, 16, Left = true }, Count = { 404, 10, 116, 16 }, Bar = { 404, 36, 116, 6 }, Btn_REROLL = { 528, 6, 94, 48 },
+}
+local function rows(x, y, w, h, gap)
+	return function(i)
+		return x, y + (i - 1) * (h + gap), w, h
+	end
+end
+local function cells(x, y, w, h, gap, cols)
+	return function(i)
+		return x + ((i - 1) % cols) * (w + gap), y + math.floor((i - 1) / cols) * (h + gap), w, h
+	end
+end
+-- SETTINGS: a page of "words, button" rows
+local function pairsOf(list)
+	local out = {}
+	for i, k in ipairs(list) do
+		out[k .. "Key"] = { 4, (i - 1) * 54 + 16, 330, 16, Left = true }
+		out["Btn_" .. k] = { 344, (i - 1) * 54 + 2, 270, 48 }
+	end
+	return out
+end
+local AUDIO, ACCESS = pairsOf({ "Music", "Sfx", "Voice", "Ui", "Shake" }), pairsOf({ "ReduceFlash", "BlockToggle", "LargeText", "SafeColors", "LiteFx", "StillMenus", "OneHanded" })
+AUDIO.AudioNote = { 4, 276, 610, 52, Wrap = true, Left = true }
+ACCESS.OneHandedNote = { 4, 384, 610, 72, Wrap = true, Left = true }
+
+Phone.Specs = {
+	Progress = {
+		Box = "Stage.Box",
+		Pages = { Body = { 8, 58, 624, 298, 652 } },
+		Away = { "HeadIcon" },
+		Put = {
+			title(), back(), { "Btn_SEASON", 400, 4, 112, 48 },
+			{ "Level", 0, 2, 150, 20, In = "Body", Left = true }, { "XpBar", 160, 6, 270, 12, In = "Body" }, { "Xp", 440, 4, 180, 16, In = "Body" }, { "Next", 0, 28, 620, 16, In = "Body", Left = true },
+			{ "DailyHead", 0, 54, 620, 16, In = "Body", Left = true },
+			{ "Daily", 0, 76, 624, 192, In = "Body" }, { "Daily.Mission#", At = rows(0, 0, 624, 60, 6), Kids = MISSION },
+			{ "WeeklyHead", 0, 278, 620, 16, In = "Body", Left = true },
+			{ "Weekly", 0, 300, 624, 192, In = "Body" }, { "Weekly.Mission#", At = rows(0, 0, 624, 60, 6), Kids = MISSION },
+			{ "GiftHead", 0, 504, 620, 16, In = "Body", Left = true },
+			{ "Gift#", At = cells(0, 526, 82, 28, 8, 7), In = "Body", Kids = { Amount = { 4, 5, 74, 18 } } },
+			{ "GiftNext", 0, 560, 620, 34, In = "Body", Wrap = true, Left = true },
+			{ "Mastery", 0, 604, 620, 16, In = "Body", Left = true }, { "MasteryBar", 0, 628, 620, 10, In = "Body" },
+		},
+	},
+	Profile = {
+		Box = "Stage.Box",
+		Pages = { Body = { 8, 58, 624, 298, 1316 } },
+		Away = { "HeadIcon" },
+		Put = {
+			title("Head"), back(),
+			{ "Btn_BOARDS", 0, 0, 240, 48, In = "Body", Kids = { Icon = { 10, 12, 24, 24 }, Label = { 42, 14, 190, 20 } } }, { "Btn_REPORT", 248, 0, 184, 48, In = "Body" }, { "Btn_RANK", 440, 0, 184, 48, In = "Body" },
+			{ "Card", 0, 58, 624, 440, In = "Body" },
+			{ "Card.Plate", 8, 8, 608, 70, Kids = { PlateName = { 16, 8, 470, 28, Left = true }, PlateTitle = { 16, 44, 470, 18, Left = true }, LevelBadge = { 526, 7, 72, 56 } } },
+			{ "Card.Rows", 8, 86, 608, 346 },
+			{ "Card.Rows.*", At = rows(0, 0, 608, 26, 0.6), Kids = { Key = { 8, 5, 190, 16, Left = true }, Value = { 204, 5, 396, 16 } } },
+			{ "AchHead", 0, 510, 620, 18, In = "Body", Left = true },
+			{ "Achievements", 0, 534, 624, 552, In = "Body" },
+			{ "Achievements.*", At = rows(0, 0, 624, 42, 4), Kids = { Medal = { 6, 11, 20, 20 }, Name_ = { 36, 3, 440, 17, Left = true }, Desc = { 36, 23, 440, 16, Left = true }, State = { 484, 13, 132, 16 } } },
+			{ "EndHead", 0, 1092, 620, 18, In = "Body", Left = true },
+			{ "Endings", 0, 1114, 624, 200, In = "Body" }, { "Endings.*", At = cells(0, 0, 98, 48, 7, 6) },
+		},
+	},
+	Settings = {
+		Box = "Stage.Box",
+		Pages = { Body = { 8, 112, 624, 244, function(box)
+			local c, a = box:FindFirstChild("Controls", true), box:FindFirstChild("Access", true)
+			return c and c.Visible and 1000 or (a and a.Visible and 470 or 330)
+		end } },
+		Away = { "HeadIcon", "Hint", "Audio.Level#", "Audio.Stripe#", "Access.Stripe#", "Controls.Stripe" },
+		Put = {
+			title("Title", 150), back(), { "Btn_RESET", 290, 4, 222, 48 },
+			{ "Tab_AUDIO", 8, 58, 202, 48 }, { "Tab_ACCESS", 219, 58, 202, 48 }, { "Tab_CONTROLS", 430, 58, 202, 48 },
+			{ "Audio", 0, 0, 624, 330, In = "Body", Kids = AUDIO },
+			{ "Access", 0, 0, 624, 470, In = "Body", Kids = ACCESS },
+			{ "Controls", 0, 0, 624, 1000, In = "Body", Kids = { HeadAction = { 4, 2, 280, 16, Left = true }, HeadKey = { 300, 2, 150, 16 }, HeadPad = { 460, 2, 160, 16 } } },
+			{ "Controls.Name_*", At = rows(4, 42, 290, 16, 36), Left = true }, { "Controls.Key_*", At = rows(300, 26, 150, 48, 4) }, { "Controls.Pad_*", At = rows(460, 42, 160, 16, 36) },
+			{ "Clash", 8, 298, 624, 58, Kids = { Text = { 10, 4, 330, 50, Wrap = true, Left = true }, Btn_SWAP = { 350, 5, 130, 48 }, Btn_CANCEL = { 486, 5, 130, 48 } } },
+		},
+	},
+	Boards = {
+		Box = "Stage.Box",
+		Pages = { Body = { 8, 162, 624, 140, 232 } },
+		Put = {
+			{ "Tab_Ranked1", 8, 58, 120, 48, Wrap = true }, { "Tab_Ranked2", 134, 58, 120, 48, Wrap = true }, { "Tab_Casual", 260, 58, 120, 48, Wrap = true }, { "Tab_Arcade", 386, 58, 120, 48, Wrap = true }, { "Tab_Streak", 512, 58, 120, 48, Wrap = true },
+			{ "Btn_RANKED", 124, 4, 180, 48 }, { "Btn_HIDE", 312, 4, 200, 48 }, back(),
+			{ "Btn_WORLD", 8, 110, 120, 48 }, { "Btn_FRIENDS", 134, 110, 130, 48 }, { "Mine", 274, 114, 358, 40, Wrap = true },
+			{ "Cols", 0, 0, 624, 18, In = "Body", Kids = { Rank = { 0, 1, 74, 16, Left = true }, Who = { 108, 1, 230, 16, Left = true }, Value = { 372, 1, 66, 16, Left = true }, Rate = { 442, 1, 60, 16, Left = true }, Main = { 508, 1, 116, 16, Left = true } } },
+			{ "List", 0, 20, 624, 210, In = "Body" },
+			{ "List.Row#", At = rows(0, 0, 624, 28, 2), Kids = { Chip = { 2, 3, 62, 22 }, Rank = { 4, 6, 58, 16 }, Face = { 72, 1, 26, 26 }, Who = { 108, 6, 230, 16, Left = true }, Emblem = { 342, 2, 24, 24 }, Value = { 372, 6, 66, 16, Left = true }, Rate = { 442, 6, 60, 16, Left = true }, Main = { 508, 6, 116, 16, Left = true } } },
+			{ "Empty", 40, 200, 560, 40, Wrap = true },
+			{ "Btn_PREV", 200, 306, 80, 48 }, { "Page", 286, 322, 70, 16 }, { "Btn_NEXT", 362, 306, 80, 48 },
+		},
+	},
+	Rank = {
+		Box = "Stage.Box",
+		Pages = { Steps = { 206, 58, 196, 298, 468 }, Gifts = { 408, 58, 226, 298, 554 } },
+		Away = { "Rules", "You.Ends" },
+		Put = {
+			{ "Tab_One", 124, 4, 190, 48 }, { "Tab_Two", 322, 4, 190, 48 }, back(),
+			{ "You", 6, 58, 194, 246, Kids = { Emblem = { 61, 4, 72, 72 }, NoRank = { 75, 20, 44, 44 }, RankName = { 5, 80, 184, 18, Wrap = false }, Points = { 5, 98, 184, 46, Wrap = true }, BarBack = { 12, 146, 170, 6 }, Record = { 5, 156, 184, 15 }, Best = { 5, 174, 184, 46, Wrap = true }, Shield = { 5, 222, 184, 16 } } },
+			{ "Btn_BOARDS", 6, 308, 194, 48 },
+			{ "Ladder", 0, 0, 190, 468, In = "Steps" },
+			{ "Ladder.Tier_*", At = function(i)
+				return 0, (9 - i) * 52, 190, 48
+			end, Kids = { Strip = { 0, 0, 4, 48 }, Emblem = { 8, 10, 28, 28 }, Label = { 42, 6, 104, 36, Wrap = true, Left = true }, You = { 146, 17, 42, 14 } } },
+			{ "Info", 0, 0, 220, 554, In = "Gifts", Kids = { TierName = { 4, 4, 212, 20 }, Need = { 4, 28, 212, 16 }, NoGifts = { 4, 70, 212, 50, Wrap = true } } },
+			{ "Info.Gift#", At = rows(4, 52, 212, 78, 4), Kids = { What = { 6, 4, 202, 50, Wrap = true, Left = true }, State = { 6, 58, 202, 15, Left = true } } },
+		},
+	},
+	MapSelect = {
+		Box = "Stage.Box",
+		Pages = { Maps = { 8, 58, 380, 298, 560 } },
+		Away = { "HeadIcon", "Hint", "Rule", "Preview.ArtNote" },
+		Put = {
+			title(), back(), { "Btn_CONFIRM", 396, 306, 236, 50 },
+			{ "Grid", 0, 0, 380, 560, In = "Maps" },
+			{ "Grid.Map_*", At = cells(2, 2, 184, 104, 6, 2), Kids = { Pic = { 0, 0, 184, 66 }, Label = { 2, 68, 180, 34, Wrap = true } } },
+			{ "Preview", 396, 58, 236, 240, Kids = { Big = { 0, 0, 236, 118 }, MapName = { 0, 124, 236, 36, Left = true, Wrap = true }, Tagline = { 0, 168, 236, 70, Wrap = true, Left = true } } },
+		},
+	},
+	Party = {
+		Box = "Stage.Box",
+		Pages = { Lobby = { 8, 58, 624, 298, function(box)
+			local i = box:FindFirstChild("In", true)
+			return i and i.Visible and 850 or 298
+		end } },
+		Away = { "HeadIcon", "Note" },
+		Put = {
+			title("Title", 200), back(),
+			{ "Out", 0, 0, 624, 298, In = "Lobby", Kids = {
+				CreateHelp = { 10, 76, 290, 40, Wrap = true }, JoinTitle = { 324, 0, 290, 18 }, CodeBox = { 324, 24, 160, 48 }, Rules = { 10, 140, 604, 100, Wrap = true } } },
+			{ "Out.Btn_CREATE", 10, 16, 290, 56 }, { "Out.Btn_JOIN", 494, 24, 120, 48 },
+			{ "In", 0, 0, 624, 850, In = "Lobby" },
+			{ "In.CodeBar", 0, 0, 400, 56, Kids = { CodeKey = { 8, 20, 50, 16, Left = true }, Code = { 62, 12, 100, 32, Left = true }, ModeTag = { 166, 16, 54, 24 } } }, { "In.CodeBar.Btn_INVITEFRIENDS", 226, 4, 170, 48 },
+			{ "In.Btn_START", 410, 0, 210, 56 }, { "In.Status", 0, 64, 616, 16, Left = true },
+			{ "In.Btn_PLAN*", At = cells(0, 86, 201, 48, 8, 3) },
+			{ "In.Side1", 0, 142, 306, 210, Kids = { Title = { 8, 4, 290, 18 } } }, { "In.Side2", 314, 142, 306, 210, Kids = { Title = { 8, 4, 290, 18 } } },
+			{ "In.Side1.Seat#", At = rows(4, 28, 298, 86, 6), Kids = { FaceBox = { 14, 10, 66, 66 }, Who = { 88, 8, 120, 18, Left = true }, Host = { 212, 8, 82, 15 }, Fighter = { 88, 34, 120, 44, Wrap = true, Left = true }, Btn_KICK = { 212, 32, 82, 48 } } },
+			{ "In.Side2.Seat#", At = rows(4, 28, 298, 86, 6), Kids = { FaceBox = { 14, 10, 66, 66 }, Who = { 88, 8, 120, 18, Left = true }, Host = { 212, 8, 82, 15 }, Fighter = { 88, 34, 120, 44, Wrap = true, Left = true }, Btn_KICK = { 212, 32, 82, 48 } } },
+			{ "In.Btn_FIGHTER", 0, 360, 201, 48 }, { "In.Btn_LEAVE", 209, 360, 201, 48 }, { "In.Btn_SIDE", 418, 360, 201, 48 },
+			{ "In.Btn_MODE", 0, 414, 201, 48 }, { "In.Btn_MAP", 209, 414, 410, 48 },
+			{ "In.Server", 0, 470, 620, 372, Kids = { Title = { 8, 8, 600, 18 }, NoOne = { 30, 70, 560, 60, Wrap = true } } },
+			{ "In.Server.Row#", At = rows(6, 34, 608, 52, 4), Kids = { Who = { 12, 17, 400, 18, Left = true }, Btn_INVITE = { 446, 2, 156, 48 } } },
+		},
+	},
+	Credits = {
+		Box = "Stage.Box",
+		Pages = { Body = { 8, 58, 624, 298, 520 } },
+		Away = { "HeadIcon", "Hint", "Roster" },
+		Put = { title(), back(), { "Roll", 0, 0, 624, 480, In = "Body" }, { "Thanks", 0, 492, 624, 18, In = "Body" } },
+	},
+}
+
+-- FINDING THE PARTS ----------------------------------------------------------------------------------------
+local found = setmetatable({}, { __mode = "k" }) -- [frame] = { Parts, Pages, On, ... }
+
+local function child(o, name)
+	return o:FindFirstChild(name)
+end
+
+-- "A.B#" -> every part it names, in order
+local function resolve(box, path)
+	local list = { box }
+	for seg in string.gmatch(path, "[^%.]+") do
+		local nxt = {}
+		for _, o in ipairs(list) do
+			if seg:sub(-1) == "#" then
+				local i = 1
+				while child(o, seg:sub(1, -2) .. i) do
+					table.insert(nxt, child(o, seg:sub(1, -2) .. i))
+					i += 1
+				end
+				-- (several with the same name and number: take them all)
+				if #nxt > 0 then
+					local seen = {}
+					for _, x in ipairs(nxt) do
+						seen[x] = true
+					end
+					for _, x in ipairs(o:GetChildren()) do
+						if x:IsA("GuiObject") and not seen[x] and x.Name:match("^" .. seg:sub(1, -2) .. "%d+$") then
+							table.insert(nxt, x)
+						end
+					end
+				end
+			elseif seg:sub(-1) == "*" then
+				for _, x in ipairs(o:GetChildren()) do
+					if x:IsA("GuiObject") and x.Name:sub(1, #seg - 1) == seg:sub(1, -2) then
+						table.insert(nxt, x)
+					end
+				end
+			else
+				for _, x in ipairs(o:GetChildren()) do
+					if x.Name == seg and x:IsA("GuiObject") then
+						table.insert(nxt, x)
+					end
+				end
+			end
+		end
+		list = nxt
+	end
+	return list
+end
+
+local function props(o)
+	local isText = o:IsA("TextLabel") or o:IsA("TextButton")
+	return { Parent = o.Parent, Position = o.Position, Size = o.Size, AnchorPoint = o.AnchorPoint, TextWrapped = isText and o.TextWrapped or nil, TextXAlignment = isText and o.TextXAlignment or nil }
+end
+
+local function build(name, frame)
+	local spec = Phone.Specs[name]
+	local box = frame
+	for seg in string.gmatch(spec.Box, "[^%.]+") do
+		box = box and child(box, seg)
+	end
+	if not box then
+		return nil
+	end
+	local S = { Box = box, Spec = spec, Was = {}, Order = {}, Pages = {}, Holders = {} }
+	local function keep(o)
+		if not S.Was[o] then
+			S.Was[o] = props(o)
+			table.insert(S.Order, o)
+		end
+	end
+	keep(box)
+	S.Aspect = box:FindFirstChildOfClass("UIAspectRatioConstraint")
+	for id in pairs(spec.Pages or {}) do
+		local page = Kit.make("ScrollingFrame", { Name = "Phone" .. id, BackgroundTransparency = 1, Visible = false, ScrollBarThickness = 6, ScrollBarImageColor3 = Kit.C.Gold, CanvasSize = UDim2.new(), ClipsDescendants = true, ZIndex = box.ZIndex + 1 }, box)
+		pcall(function()
+			page.ScrollingDirection = Enum.ScrollingDirection.Y
+			page.ElasticBehavior = Enum.ElasticBehavior.WhenScrollable
+		end)
+		S.Pages[id] = page
+		S.Holders[id] = Kit.make("Frame", { Name = "All", BackgroundTransparency = 1 }, page)
+	end
+	S.Aside = Kit.make("Frame", { Name = "PhoneAside", Visible = false, BackgroundTransparency = 1 }, box)
+	-- one flat list of { Object, x, y, w, h (canvas units), parent's size }
+	S.Items, S.Away = {}, {}
+	for _, path in ipairs(spec.Away or {}) do
+		for _, o in ipairs(resolve(box, path)) do
+			keep(o)
+			table.insert(S.Away, o)
+		end
+	end
+	local size = { [box] = { Phone.W, Phone.H } }
+	local function put(o, e, x, y, w, h, within)
+		keep(o)
+		size[o] = { w, h }
+		table.insert(S.Items, { O = o, X = x, Y = y, W = w, H = h, E = e, In = within, Up = not within and o.Parent or nil })
+		for k, kid in pairs(e.Kids or {}) do
+			for _, c in ipairs(resolve(o, k)) do
+				put(c, kid, kid[1], kid[2], kid[3], kid[4])
+			end
+		end
+		local label = o:IsA("GuiButton") and child(o, "Label")
+		if label and not (e.Kids and e.Kids.Label) then
+			put(label, { Wrap = e.Wrap }, w * 0.04, h * (e.Wrap and 0.12 or 0.3), w * 0.92, h * (e.Wrap and 0.76 or 0.4))
+		end
+	end
+	for _, e in ipairs(spec.Put) do
+		for i, o in ipairs(resolve(box, e[1])) do
+			local x, y, w, h = e[2], e[3], e[4], e[5]
+			if e.At then
+				x, y, w, h = e.At(i)
+			end
+			put(o, e, x, y, w, h, e.In)
+		end
+	end
+	for _, it in ipairs(S.Items) do
+		it.Of = it.Up and size[it.Up]
+	end
+	return S
+end
+
+local function same(a, b)
+	return a.X.Scale == b.X.Scale and a.X.Offset == b.X.Offset and a.Y.Scale == b.Y.Scale and a.Y.Offset == b.Y.Offset
+end
+local function place(o, pos, size)
+	if o.AnchorPoint ~= Vector2.zero then
+		o.AnchorPoint = Vector2.zero
+	end
+	if not same(o.Position, pos) then
+		o.Position = pos
+	end
+	if not same(o.Size, size) then
+		o.Size = size
+	end
+end
+
+local function lay(S)
+	local box, spec = S.Box, S.Spec
+	if not S.On then
+		S.On = true
+		for _, o in ipairs(S.Away) do
+			o.Parent = S.Aside
+		end
+	end
+	box.AnchorPoint = Vector2.new(0.5, 0.5)
+	if not same(box.Size, UDim2.fromScale(1, 1)) then
+		box.Size = UDim2.fromScale(1, 1)
+	end
+	if not box:GetAttribute("Entering") then
+		box.Position = UDim2.fromScale(0.5, 0.5)
+	end
+	local a = box.AbsoluteSize
+	local k = math.min(a.X / Phone.W, a.Y / Phone.H)
+	if k <= 0 then
+		return
+	end
+	local ox, oy = (a.X - Phone.W * k) / 2, (a.Y - Phone.H * k) / 2
+	for id, page in pairs(S.Pages) do
+		local p = spec.Pages[id]
+		local tall = type(p[5]) == "function" and p[5](box) or p[5]
+		page.Visible = true
+		place(page, UDim2.fromOffset(ox + p[1] * k, oy + p[2] * k), UDim2.fromOffset(p[3] * k, p[4] * k))
+		place(S.Holders[id], UDim2.new(), UDim2.fromOffset((p[3] - 8) * k, tall * k))
+		local canvas = UDim2.fromOffset(0, tall * k)
+		if not same(page.CanvasSize, canvas) then
+			page.CanvasSize = canvas
+		end
+	end
+	local headX = Phone.HeadX(k)
+	for _, it in ipairs(S.Items) do
+		local o = it.O
+		if it.In then
+			local p, holder = spec.Pages[it.In], S.Holders[it.In]
+			if o.Parent ~= holder then
+				o.Parent = holder
+			end
+			local squeeze = (p[3] - 8) / p[3]
+			place(o, UDim2.fromOffset(it.X * k * squeeze, it.Y * k), UDim2.fromOffset(it.W * k * squeeze, it.H * k))
+		elseif it.Up == box then
+			local x, w = it.X, it.W
+			if it.E.Head and x < headX then
+				w -= headX - x
+				x = headX
+			end
+			place(o, UDim2.fromOffset(ox + x * k, oy + it.Y * k), UDim2.fromOffset(w * k, it.H * k))
+		elseif it.Of then
+			place(o, UDim2.fromScale(it.X / it.Of[1], it.Y / it.Of[2]), UDim2.fromScale(it.W / it.Of[1], it.H / it.Of[2]))
+		end
+		if it.E.Wrap ~= nil and o.TextWrapped ~= it.E.Wrap then
+			o.TextWrapped = it.E.Wrap
+		end
+		if it.E.Left and o.TextXAlignment ~= Enum.TextXAlignment.Left then
+			o.TextXAlignment = Enum.TextXAlignment.Left
+		end
+	end
+end
+
+local function undo(S)
+	S.On = false
+	for _, o in ipairs(S.Order) do
+		if o.Parent ~= nil then
+			for key, v in pairs(S.Was[o]) do
+				o[key] = v
+			end
+		end
+	end
+	for _, page in pairs(S.Pages) do
+		page.Visible = false
+	end
+end
+
+-- lay the screen out for the size it has now. Called when a screen opens and a few times a second: parts a screen
+-- moves by itself while it is open go back to their phone place
+function Phone.Apply(name, frame)
+	local spec = Phone.Specs[name]
+	if not (spec and frame) then
+		return false
+	end
+	local S = found[frame]
+	if not Phone.On() then
+		if S and S.On then
+			undo(S)
+			found[frame] = nil
+			for _, page in pairs(S.Pages) do
+				page:Destroy()
+			end
+			S.Aside:Destroy()
+		end
+		return false
+	end
+	if S then
+		for _, it in ipairs(S.Items) do
+			if it.O.Parent == nil then -- the screen rebuilt some of its parts: find them again
+				Phone.Again(name, frame)
+				return true
+			end
+		end
+	end
+	S = S or build(name, frame)
+	if not S then
+		return false
+	end
+	found[frame] = S
+	lay(S)
+	return true
+end
+
+-- the screen made new parts (a rebuilt grid): look them up again
+function Phone.Again(name, frame)
+	local S = frame and found[frame]
+	if S and S.On then
+		undo(S)
+		for _, page in pairs(S.Pages) do
+			page:Destroy()
+		end
+		S.Aside:Destroy()
+		found[frame] = nil
+		Phone.Apply(name, frame)
+	end
+end
+
+return Phone
 ]==],
 ["PixelFx"] = [==[--[[
 	PIXEL FX  (StarterPlayerScripts.Duels.PixelFx)   hand-made pixel-art effects, no uploads needed
@@ -28378,7 +29029,7 @@ function PlayScreen.Build(router, stage)
 	local tag = Kit.slant(box, { Name = "TitleTag", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.035, 0.04), Size = UDim2.fromScale(0.13, 0.075) }, LEAN, 4)
 	Kit.icon(tag, "Fight", C.Gold, { Name = "Icon", Position = UDim2.fromScale(0.06, 0.18), Size = UDim2.fromScale(0.2, 0.64) })
 	Kit.text(tag, { Name = "Title", Text = "PLAY", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.32, 0.18), Size = UDim2.fromScale(0.64, 0.64) })
-	Kit.text(box, { Name = "Sub", Text = "CHOOSE A MODE", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.185, 0.062), Size = UDim2.fromScale(0.3, 0.032) })
+	self.Sub = Kit.text(box, { Name = "Sub", Text = "CHOOSE A MODE", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.185, 0.062), Size = UDim2.fromScale(0.3, 0.032) })
 	self.Rule = Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Red, BackgroundTransparency = 0.3, Position = UDim2.fromScale(0.035, 0.135), Size = UDim2.fromScale(0.93, 0.004) }, box)
 	self.Runner = Kit.make("Frame", { Name = "Runner", BackgroundColor3 = C.Paper, Size = UDim2.fromScale(0.06, 1) }, self.Rule)
 	self.TitleTag = tag
@@ -28484,7 +29135,7 @@ function PlayScreen.Build(router, stage)
 			-- LAST PLAYED: a gold tag on the corner
 			local last = Kit.slant(b, { Name = "Last", BackgroundColor3 = C.Gold, Visible = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 6), Size = UDim2.fromScale(big and 0.4 or 0.6, big and 0.12 or 0.15), ZIndex = 4 }, LEAN, 3)
 			Kit.text(last, { Name = "T", Text = "LAST PLAYED", TextColor3 = C.Ink, ZIndex = 4, Position = UDim2.fromScale(0.08, 0.2), Size = UDim2.fromScale(0.84, 0.6) })
-			local tile = { B = b, I = i, Home = b.Position, Glow = glow, Plate = plate, Icon = icon, IconHome = icon.Position, Label = label, Desc = desc, EdgeT = edgeT, EdgeB = edgeB, Veil = veil, Last = last }
+			local tile = { B = b, I = i, Home = b.Position, Band = band, IconSize = icon.Size, IconWide = icon.Position, Glow = glow, Plate = plate, Icon = icon, IconHome = icon.Position, Label = label, Desc = desc, EdgeT = edgeT, EdgeB = edgeB, Veil = veil, Last = last }
 			self.Tiles[i] = tile
 			b.MouseEnter:Connect(function()
 				if router.Current == "Play" and self.Cursor ~= i then
@@ -28515,7 +29166,7 @@ function PlayScreen.Build(router, stage)
 	for i = 1, #DuelConfig.Ai.Order do
 		self.Pips[i] = Kit.make("Frame", { Name = "Pip" .. i, BackgroundColor3 = C.Gold, Position = UDim2.fromScale(0.6 + (i - 1) * 0.05, 0.36), Size = UDim2.fromScale(0.035, 0.28), ZIndex = 7 }, lvl)
 	end
-	self.LevelBtn, self.LevelPlate = lvl, lvlPlate
+	self.LevelBtn, self.LevelPlate, self.LevelLabel = lvl, lvlPlate, lvlLabel
 	lvl.Activated:Connect(function()
 		self:CycleLevel()
 	end)
@@ -28649,7 +29300,7 @@ function PlayScreen.Build(router, stage)
 			router.QueueMode = m.Id
 			router.Go("Select", "queue")
 		elseif m.Id == "Party" then
-			router.Go("Party")
+			router.Go("Party", "Private")
 		elseif m.Id == "Train" then
 			router.Go("Select", "train")
 		else
@@ -28774,9 +29425,34 @@ function PlayScreen.Build(router, stage)
 		local compact = Kit.Compact()
 		for i, t in ipairs(self.Tiles) do
 			local big = modes[i].Row == 1
+			t.Wide = t.Wide or { t.Home, t.B.Size }
 			t.Desc.Visible = not compact
-			t.Label.Position = UDim2.fromScale(0.07, compact and 0.66 or 0.63)
-			t.Label.Size = UDim2.fromScale(0.86, compact and 0.24 or (big and 0.17 or 0.15))
+			t.Label.TextWrapped = compact and modes[i].Label:find(" ") ~= nil and modes[i].Id ~= "Cpu"
+			t.Label.Position = UDim2.fromScale(compact and 0.3 or 0.07, compact and 0.2 or 0.63)
+			t.Label.Size = UDim2.fromScale(compact and 0.67 or 0.86, compact and 0.6 or (big and 0.17 or 0.15))
+			-- a phone: nine tiles, three by three, over the whole width; one tap plays
+			t.Home = compact and UDim2.fromScale(((i - 1) % 3) * 0.336, math.floor((i - 1) / 3) * 0.34) or t.Wide[1]
+			t.B.Size = compact and UDim2.fromScale(0.328, 0.315) or t.Wide[2]
+			t.B.Position = t.Home
+			t.Band.Size = UDim2.fromScale(compact and 0.27 or 1, compact and 1 or 0.58)
+			t.Icon.Size = compact and UDim2.fromScale(0.8, 0.8) or t.IconSize
+			t.IconHome = compact and UDim2.fromScale(0.5, 0.5) or t.IconWide
+			t.Icon.Position = t.IconHome
+		end
+		self.Feature.Visible = not compact
+		self.Rule.Visible = not compact
+		self.TitleTag.Position, self.TitleTag.Size = UDim2.fromScale(compact and 0.24 or 0.035, compact and 0.025 or 0.04), UDim2.fromScale(compact and 0.2 or 0.13, compact and 0.11 or 0.075)
+		self.Sub.Visible = not compact
+		self.Grid.Position, self.Grid.Size = compact and UDim2.fromScale(0.0125, 0.165) or UDim2.fromScale(0.43, 0.165), compact and UDim2.fromScale(0.975, 0.665) or UDim2.fromScale(0.535, 0.69)
+		self.LevelBtn.Position, self.LevelBtn.Size = compact and UDim2.fromScale(0.32, 0.92) or UDim2.fromScale(0.64, 0.93), compact and UDim2.fromScale(0.6, 0.135) or UDim2.fromScale(0.25, 0.072)
+		self.LevelLabel.Size = UDim2.fromScale(compact and 0.72 or 0.5, compact and 0.36 or 0.48)
+		for i, p in ipairs(self.Pips) do
+			p.Position = UDim2.fromScale((compact and 0.82 or 0.6) + (i - 1) * 0.05, 0.36)
+		end
+		self.BackBtn.Position, self.BackBtn.Size = compact and UDim2.fromScale(0.885, 0.078) or UDim2.fromScale(0.885, 0.93), compact and UDim2.fromScale(0.19, 0.135) or UDim2.fromScale(0.13, 0.072)
+		for _, b in ipairs({ self.LevelBtn, self.BackBtn }) do
+			b.KeyCap.Visible = not Kit.TouchOnly() and not compact
+			Kit.slantFit(b.Plate, LEAN, 4)
 		end
 		self.Aura:SetPixel(math.max(2, math.floor(st.Y / 270)))
 		self.Hints.Visible = not Kit.TouchOnly()
@@ -33021,8 +33697,8 @@ function Kit.make(class, props, parent)
 end
 
 function Kit.text(parent, props)
-	local t = Kit.make("TextLabel", { BackgroundTransparency = 1, TextColor3 = C.Paper, TextScaled = true, Font = Enum.Font.Arcade }, parent)
-	if okFace and PIXEL then
+	local t = Kit.make("TextLabel", { BackgroundTransparency = 1, TextColor3 = C.Paper, TextScaled = true, Font = Kit.PlainFont and Enum.Font.GothamBold or Enum.Font.Arcade }, parent)
+	if okFace and PIXEL and not Kit.PlainFont then
 		pcall(function()
 			t.FontFace = PIXEL
 		end)
@@ -33568,7 +34244,7 @@ local function sizeText(t)
 		end
 		local low = large and Kit.MinText or 1
 		c.MinTextSize = low
-		c.MaxTextSize = cap and math.max(math.floor(cap * Kit.ViewScale + 0.5), low) or 100
+		c.MaxTextSize = cap and math.max(math.floor(cap * Kit.ViewScale + 0.5), low, Kit.Compact() and 15 or 1) or 100
 	elseif c then
 		c:Destroy()
 	end
@@ -33614,6 +34290,50 @@ local function watchView()
 end
 pcall(watchView)
 Kit.sizeText = sizeText
+
+-- FONT CHECK: the pixel font ships with Roblox, but if a device cannot load it every word would be invisible.
+-- Kit.CheckFont loads it once at the start; if that fails, every text (made already or later) uses a plain font
+-- that is always there.
+function Kit.CheckFont(root)
+	local bad = false
+	local probe = Instance.new("TextLabel")
+	probe.Text = "A"
+	pcall(function()
+		probe.FontFace = PIXEL
+	end)
+	pcall(function()
+		game:GetService("ContentProvider"):PreloadAsync({ probe }, function(_, status)
+			if status == Enum.AssetFetchStatus.Failure then
+				bad = true
+			end
+		end)
+	end)
+	probe:Destroy()
+	if bad or not okFace then
+		Kit.UsePlainFont(root)
+	end
+	return not bad
+end
+function Kit.UsePlainFont(root)
+	Kit.PlainFont = true
+	for _, t in ipairs(root:GetDescendants()) do
+		if t:IsA("TextLabel") or t:IsA("TextButton") or t:IsA("TextBox") then
+			t.Font = Enum.Font.GothamBold
+		end
+	end
+end
+
+-- everything under a raised window has to be raised with it: every ScreenGui here sorts by ZIndex over the whole
+-- screen, so a child left at ZIndex 1 is drawn BEHIND a panel at 40 (the empty JOIN button)
+function Kit.raise(root, z)
+	root.ZIndex = z
+	for _, c in ipairs(root:GetChildren()) do
+		if c:IsA("GuiObject") then
+			Kit.raise(c, z + 1)
+		end
+	end
+	return root
+end
 
 -- PHONE LAYOUT: a short screen (a phone held sideways) gets bigger menu rows, room for Roblox's buttons in
 -- the top-left corner, and no keyboard hints when there is no keyboard
@@ -33845,6 +34565,179 @@ function UISound.Play(name, pitch)
 end
 
 return UISound
+]==],
+["UiCheck"] = [==[--[[
+	UI CHECK  (StarterPlayerScripts.Duels.UiCheck)   finds buttons nobody can read or press
+	Looks at what is on screen now, the way Roblox draws it (every ScreenGui here sorts by ZIndex over the whole
+	screen, so a child with a lower ZIndex than the solid panel it sits in is drawn behind it and never seen).
+	  BLANK      a button with no readable word and no icon
+	  HIDDEN     words or an icon drawn behind the button or panel they sit in
+	  FAINT      words the same colour as what is behind them
+	  SMALL TEXT / SMALL BUTTON     under opts.Text / opts.Touch pixels (phones: 14 and 48)
+	  OFF SCREEN a button that reaches past the edge
+	UiCheck.Scan(root, opts) -> { { Kind, Path, Info } }    opts = { Text = n, Touch = n, Max = n }
+	UiCheck.Report(playerGui, opts) prints them. In Studio's command bar, while playing:
+	  require(game.Players.LocalPlayer.PlayerScripts.Duels.UiCheck).Report()
+]]
+local UiCheck = {}
+
+local function shown(o)
+	return o:IsA("GuiObject") and o.Visible
+end
+
+local function luma(c)
+	return 0.299 * c.R + 0.587 * c.G + 0.114 * c.B
+end
+
+-- how tall the letters really are: the pixel font is one em wide per letter
+function UiCheck.TextPixels(t)
+	local w, h = t.AbsoluteSize.X, t.AbsoluteSize.Y
+	local n = utf8.len(t.Text) or #t.Text
+	if not t.TextScaled then
+		return t.TextSize or 14
+	end
+	local cap = 100
+	local c = t:FindFirstChildOfClass("UITextSizeConstraint")
+	if c then
+		cap = c.MaxTextSize
+	end
+	local size = math.min(h, cap, 100)
+	if not t.TextWrapped then
+		for line in string.gmatch(t.Text, "[^\n]+") do
+			size = math.min(size, w / math.max(utf8.len(line) or #line, 1))
+		end
+		return size
+	end
+	while size > 1 do
+		local lines, at = 1, 0
+		local fits = true
+		for word in string.gmatch(t.Text, "%S+") do
+			local len = (utf8.len(word) or #word) * size
+			if len > w + 0.5 then
+				fits = false
+			end
+			if at > 0 and at + size + len > w then
+				lines += 1
+				at = len
+			else
+				at += (at > 0 and size or 0) + len
+			end
+		end
+		if fits and lines * size <= h + 0.5 then
+			return size
+		end
+		size -= 0.5
+	end
+	return n > 0 and size or 0
+end
+
+local function pathOf(o, root)
+	local parts = {}
+	while o and o ~= root do
+		table.insert(parts, 1, o.Name)
+		o = o.Parent
+	end
+	return table.concat(parts, ".")
+end
+
+function UiCheck.Scan(root, opts)
+	opts = opts or {}
+	local out = {}
+	local function add(kind, o, info)
+		if #out < (opts.Max or 400) then
+			table.insert(out, { Kind = kind, Path = pathOf(o, root), Info = info or "" })
+		end
+	end
+	local view = root.AbsoluteSize
+	-- walk with the solid things we are inside; returns what readable things were found
+	local function walk(o, solids, back, rolls)
+		local seen = { Words = 0, Icon = 0, Hidden = 0 }
+		if not shown(o) then
+			return seen
+		end
+		local z = o.ZIndex
+		local over
+		for _, s in ipairs(solids) do
+			if s.ZIndex > z then
+				over = s
+			end
+		end
+		local solid = (o.BackgroundTransparency or 0) < 0.6
+		local isText = (o:IsA("TextLabel") or o:IsA("TextButton")) and #o.Text > 0 and (o.TextTransparency or 0) < 0.9
+		local isImage = (o:IsA("ImageLabel") or o:IsA("ImageButton")) and o.Image ~= "" and o.Image ~= "rbxassetid://0" and (o.ImageTransparency or 0) < 0.9
+		if isText then
+			if over then
+				seen.Hidden += 1
+				add("HIDDEN", o, "'" .. o.Text .. "' is behind " .. over.Name)
+			else
+				seen.Words += 1
+				local ground = solid and o.BackgroundColor3 or back
+				if ground and math.abs(luma(ground) - luma(o.TextColor3)) < 0.1 and (o.TextStrokeTransparency or 1) > 0.5 and not o:FindFirstChildOfClass("UIStroke") then
+					add("FAINT", o, "'" .. o.Text .. "'")
+				end
+				local px = opts.Text and UiCheck.TextPixels(o)
+				if px and px < opts.Text - 0.5 then
+					add("SMALL TEXT", o, string.format("%.0fpx '%s'", px, o.Text:sub(1, 40)))
+				end
+			end
+		elseif (isImage or (solid and not o:IsA("GuiButton"))) and not over then
+			seen.Icon += 1 -- (a drawn icon is made of little solid frames)
+		elseif (isImage or solid) and over and not o:IsA("GuiButton") then
+			seen.Hidden += 1
+		end
+		if solid then
+			solids = table.clone(solids)
+			table.insert(solids, o)
+			back = o.BackgroundColor3
+		end
+		for _, c in ipairs(o:GetChildren()) do
+			if c:IsA("GuiObject") then
+				local s = walk(c, solids, back, rolls or o:IsA("ScrollingFrame"))
+				seen.Words += s.Words
+				seen.Icon += s.Icon
+				seen.Hidden += s.Hidden
+			end
+		end
+		if o:IsA("GuiButton") and o.Active ~= false then
+			local a, p = o.AbsoluteSize, o.AbsolutePosition
+			if seen.Words == 0 and seen.Icon == 0 and not o:GetAttribute("Cover") then
+				add("BLANK", o, seen.Hidden > 0 and "its words are hidden" or "nothing on it")
+			end
+			if not o:GetAttribute("Cover") then
+				if opts.Touch and math.min(a.X, a.Y) < opts.Touch - 0.5 then
+					add("SMALL BUTTON", o, string.format("%.0f x %.0f", a.X, a.Y))
+				end
+				if not rolls and view.X > 0 and (p.X < root.AbsolutePosition.X - 2 or p.Y < root.AbsolutePosition.Y - 2 or p.X + a.X > root.AbsolutePosition.X + view.X + 2 or p.Y + a.Y > root.AbsolutePosition.Y + view.Y + 2) then
+					add("OFF SCREEN", o, "")
+				end
+			end
+		end
+		return seen
+	end
+	for _, c in ipairs(root:GetChildren()) do
+		if c:IsA("GuiObject") then
+			walk(c, {}, nil)
+		end
+	end
+	return out
+end
+
+function UiCheck.Report(pg, opts)
+	pg = pg or game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
+	local n = 0
+	for _, g in ipairs(pg:GetChildren()) do
+		if g:IsA("ScreenGui") and g.Enabled then
+			for _, p in ipairs(UiCheck.Scan(g, opts)) do
+				n += 1
+				print(string.format("[UI CHECK] %-12s %s.%s  %s", p.Kind, g.Name, p.Path, p.Info))
+			end
+		end
+	end
+	print("[UI CHECK] " .. n .. " problem(s) on this screen")
+	return n
+end
+
+return UiCheck
 ]==],
 ["UltMotifs"] = [==[--[[
 	ULT MOTIFS  (StarterPlayerScripts.Duels.UltMotifs)   GENERATED by tools/ult_motifs.py - change that, not this
@@ -40343,6 +41236,7 @@ do -- PARTY on screen: PLAY > PARTY, create, a friend joins, 2V2 with a CPU seat
 	settle()
 	local pb = gui:FindFirstChild("Party").Stage.Box
 	check(Menu.Current == "Party" and pb.Out.Visible and not pb.In.Visible, "PARTY: not in one yet, CREATE or JOIN WITH A CODE")
+	check(PartyC.Want == "Private", "the PRIVATE MATCH tile makes a party for that")
 	click(pb.Out.Btn_CREATE)
 	E.__STEP(0.2)
 	local snap = PartyC.State
@@ -40462,15 +41356,84 @@ do -- PARTY on screen: PLAY > PARTY, create, a friend joins, 2V2 with a CPU seat
 	E.__STEP(0.2)
 	check(PartyC.State == nil and pb.Out.Visible and PartyS.Of(p1) == nil, "LEAVE PARTY")
 	Net.OnServerEvent:Fire(friend, "PartyLeave")
-	-- an invite pops up over the menus
+	-- the home screen's party panel, and what a party is for
+	local MainC = Menu.Screens.Main
+	check(MainC.PartyHead.Text == "PLAY WITH FRIENDS", "home: no party, PLAY WITH FRIENDS")
+	send(p1, "PartyCreate", "Nonsense")
+	E.__STEP(0.2)
+	check(PartyC.State.Plan == "Casual2" and pb.In.Btn_START.Label.Text == "FIND MATCH" and not pb.In.Btn_MODE.Visible and pb.In.Side2.Seat1.Who.Text == "RIVAL 1", "a new party is for CASUAL 2V2: one button, FIND MATCH")
+	check(MainC.PartyHead.Text == "PARTY 1/2: CASUAL 2V2", "home: the panel shows the party (" .. MainC.PartyHead.Text .. ")")
+	click(pb.In.Btn_PLANRANKED2)
+	E.__STEP(0.2)
+	check(PartyC.State.Plan == "Ranked2", "RANKED 2V2 tab")
+	send(p1, "PartyPlan", "Cheats")
+	send(p1, "PartyPlan", 5)
+	E.__STEP(0.2)
+	check(PartyC.State.Plan == "Ranked2", "an unknown plan changes nothing")
+	send(p1, "PartyLeave")
+	E.__STEP(0.2)
+	-- an invite pops up over the menus and over a fight, on a computer and on a phone, for every mode: its words can be
+	-- read and its buttons pressed
+	local over = p1.PlayerGui:FindFirstChild("DuelOver")
+	local UiCheck = env.require(cfolder.UiCheck)
+	local WORDS = { Casual2 = "INVITED YOU TO CASUAL 2V2", Ranked2 = "INVITED YOU TO RANKED 2V2", Private = "INVITED YOU TO A PRIVATE MATCH" }
+	send(friend, "PartyCreate")
+	local fcode = PartyS.Of(friend).Code
+	for _, where in ipairs({ "Main", "Game" }) do
+		if where == "Game" then
+			E.__STEP(DuelConfig.PickCooldown)
+			send(p1, "Train", 1)
+			E.__STEP(1)
+		else
+			Menu.Go("Main")
+			settle()
+		end
+		for _, size in ipairs({ { 1920, 1080 }, { 640, 360 } }) do
+			E.__VIEWPORT(size[1], size[2])
+			E.workspace.CurrentCamera.ViewportSize = E.Vector2.new(size[1], size[2])
+			E.__STEP(0.4)
+			for _, plan in ipairs(DuelConfig.Party.PlanOrder) do
+				send(friend, "PartyPlan", plan)
+				E.__STEP(0.3)
+				send(friend, "PartyInvite", p1.UserId)
+				E.__STEP(0.2)
+				local w = over:FindFirstChild("PartyInvite")
+				check(w and w.Line.Text:find(WORDS[plan], 1, true) and w.Btn_JOIN.Label.Text:find("JOIN", 1, true), where .. " " .. size[2] .. "p: " .. plan .. " invite names the player and the mode")
+				local bad = w and UiCheck.Scan(w, size[2] < 500 and { Text = 14, Touch = 48 } or {}) or {}
+				check(#bad == 0, "  its text shows and its buttons can be pressed" .. (bad[1] and (": " .. bad[1].Kind .. " " .. bad[1].Path .. " " .. bad[1].Info) or ""))
+				if plan == "Ranked2" then
+					send(friend, "PartyLeave") -- (the code dies: joining is refused, and the window still closes)
+					PartyC.OnKey(E.Enum.KeyCode.N)
+					send(friend, "PartyCreate")
+				elseif w then
+					click(plan == "Casual2" and w.Btn_JOIN or w.Btn_DECLINE)
+					E.__STEP(0.2)
+					check((PartyS.Of(p1) ~= nil) == (plan == "Casual2") and over:FindFirstChild("PartyInvite") == nil and (Menu.Current == "Game") == (where == "Game"), "  the answer counts, and " .. (where == "Game" and "the fight goes on" or "JOIN opens the party"))
+					send(p1, "PartyLeave")
+					if where == "Main" then
+						settle()
+						Menu.Go("Main")
+						settle()
+					end
+				end
+				E.__STEP(0.3)
+			end
+		end
+		E.__VIEWPORT(1920, 1080)
+		E.workspace.CurrentCamera.ViewportSize = E.Vector2.new(1920, 1080)
+	end
+	send(p1, "Leave")
+	Net.OnServerEvent:Fire(friend, "PartyLeave")
+	E.__STEP(0.3)
+	-- DECLINE
 	send(friend, "PartyCreate")
 	send(friend, "PartyInvite", p1.UserId)
 	E.__STEP(0.1)
-	local pop = gui:FindFirstChild("PartyInvite")
-	check(pop ~= nil and pop.Line.Text:find("INVITES YOU", 1, true) ~= nil, "a friend's invite pops up with ACCEPT / DECLINE")
+	local pop = over:FindFirstChild("PartyInvite")
+	check(pop ~= nil and pop.Line.Text:find("INVITED YOU", 1, true) ~= nil, "a friend's invite pops up with JOIN / DECLINE")
 	click(pop.Btn_DECLINE)
 	E.__STEP(0.1)
-	check(gui:FindFirstChild("PartyInvite") == nil and PartyS.Of(p1) == nil, "DECLINE: not in the party")
+	check(over:FindFirstChild("PartyInvite") == nil and PartyS.Of(p1) == nil, "DECLINE: not in the party")
 	Net.OnServerEvent:Fire(friend, "PartyLeave")
 	Menu.Go("Main")
 	settle()

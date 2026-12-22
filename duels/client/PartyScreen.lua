@@ -2,12 +2,12 @@
 	PARTY SCREEN  (StarterPlayerScripts.Duels.PartyScreen)   play with friends: 1V1 or 2V2  (PLAY > PARTY)
 	Not in a party: CREATE PARTY, or type a friend's code and JOIN.
 	In a party: the CODE to share, INVITE FRIENDS (Roblox's own invite prompt, when this player may send one;
-	its launch data brings the friend to this server and party), the two sides (LEFT cyan, RIGHT pink) with two
-	seats each, the players on this server with an INVITE button, and the host's MODE / STAGE / START. In 2V2
-	an empty seat is a CPU fighter, and says CPU. One or two friends can also go online together (CASUAL 2V2,
-	RANKED 2V2). Everything here is a request: the server (Duels.Party)
+	its launch data brings the friend to this server and party), the two sides with two
+	seats each, the players on this server with an INVITE button, and what the party is for: CASUAL 2V2, RANKED 2V2 (one or two friends
+	go online together, FIND MATCH) or PRIVATE MATCH (the leader's MODE / STAGE / START; an empty 2V2 seat is a CPU
+	fighter, and says CPU). Everything here is a request: the server (Duels.Party)
 	decides and sends the party back (Net "Party" snapshot | false), and "PartyNote" lines become toasts.
-	A friend's invite (Net "PartyInvite") pops up over any menu with ACCEPT / DECLINE (PartyScreen.Invite).
+	A friend's invite (Net "PartyInvite") pops up over menus and fights with JOIN / DECLINE (PartyScreen.Invite).
 
 	PartyScreen.Build(router, stage, net) -> screen    PartyScreen.Apply(snapshot | false)
 	PartyScreen.Invite(gui, t)   PartyScreen.State -> the snapshot (nil: not in a party)
@@ -17,7 +17,6 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Maps = require(RS.Duels:WaitForChild("Maps"))
-local Modes = require(RS.Duels:WaitForChild("Modes"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
@@ -62,6 +61,9 @@ function PartyScreen.Problem(snap)
 	if not snap then
 		return "NOT IN A PARTY"
 	end
+	if snap.Plan ~= "Private" then
+		return #snap.Members > 2 and "ONLINE 2V2: TWO FRIENDS AT MOST" or nil
+	end
 	local n1, n2 = count(snap, 1), count(snap, 2)
 	if #snap.Members < DuelConfig.Party.MinPlayers then
 		return "INVITE A FRIEND FIRST"
@@ -98,7 +100,7 @@ local function makeSeat(parent, team, i)
 	local rec = FighterArt.Sprite(faceBox, 1, { Name = "Face", Size = UDim2.fromScale(1, 1) }, "face", team == 2)
 	local who = Kit.text(s, { Name = "Who", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.36, 0.16), Size = UDim2.fromScale(0.6, 0.26) })
 	local fighter = Kit.text(s, { Name = "Fighter", Text = "", TextColor3 = SIDE[team], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.36, 0.52), Size = UDim2.fromScale(0.42, 0.2) })
-	local host = Kit.text(s, { Name = "Host", Text = "HOST", Visible = false, TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.7, 0.06), Size = UDim2.fromScale(0.26, 0.16) })
+	local host = Kit.text(s, { Name = "Host", Text = "LEADER", Visible = false, TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.7, 0.06), Size = UDim2.fromScale(0.26, 0.16) })
 	local kick = button(s, "KICK", "REMOVE", UDim2.fromScale(0.72, 0.56), UDim2.fromScale(0.25, 0.3), Color3.fromRGB(70, 20, 40))
 	kick.Visible = false
 	return { Frame = s, Face = rec, FaceBox = faceBox, Who = who, Fighter = fighter, Host = host, Kick = kick }
@@ -116,17 +118,26 @@ local function refresh()
 	end
 	local host = isHost(snap)
 	ui.Code.Text = snap.Code
-	-- the sides
+	local online = snap.Plan ~= "Private"
+	ui.Title1.Text = online and "YOUR TEAM" or "RED SIDE"
+	ui.Title2.Text = online and "THEIR TEAM" or "BLUE SIDE"
+	for id, b in pairs(ui.Plans) do
+		b.BackgroundColor3 = id == snap.Plan and C.Red or BLACK
+		b.Label.TextColor3 = id == snap.Plan and C.Gold or (host and C.Paper or C.Dim)
+	end
+	-- the sides (online: the party is one team and the other one is found)
 	local seated = { {}, {} }
 	for _, m in ipairs(snap.Members) do
-		if m.Team == 1 or m.Team == 2 then
+		if online then
+			table.insert(seated[#seated[1] < 2 and 1 or 2], m)
+		elseif m.Team == 1 or m.Team == 2 then
 			table.insert(seated[m.Team], m)
 		end
 	end
 	for team = 1, 2 do
 		for i, seat in ipairs(ui.Seats[team]) do
 			local m = seated[team][i]
-			local shown = m ~= nil or snap.Mode == "2v2" or i == 1
+			local shown = m ~= nil or online or snap.Mode == "2v2" or i == 1
 			seat.Frame.Visible = shown
 			seat.FaceBox.Visible = m ~= nil or snap.Mode == "2v2"
 			seat.Host.Visible = m ~= nil and m.Host == true
@@ -138,6 +149,11 @@ local function refresh()
 				seat.Who.Text = string.upper(tostring(m.Name))
 				seat.Who.TextColor3 = (me() and m.UserId == me().UserId) and C.Gold or C.Paper
 				seat.Fighter.Text = f and f.Name or ""
+			elseif online then
+				seat.Who.Text = team == 1 and "OPEN" or "RIVAL " .. i
+				seat.Who.TextColor3 = C.Dim
+				seat.Fighter.Text = team == 1 and "INVITE A FRIEND, OR WE FIND ONE" or "FOUND ONLINE"
+				seat.FaceBox.Visible = false
 			elseif snap.Mode == "2v2" then
 				seat.Who.Text = "CPU"
 				seat.Who.TextColor3 = C.Dim
@@ -150,18 +166,17 @@ local function refresh()
 			end
 		end
 	end
-	ui.ModeTag.Text = snap.Mode == "2v2" and "2V2" or "1V1"
+	ui.ModeTag.Text = (online or snap.Mode == "2v2") and "2V2" or "1V1"
 	ui.Mode.Label.Text = "MODE: " .. (snap.Rules == "Knockout" and "KNOCKOUT" or ui.ModeTag.Text)
-	for _, b in ipairs(ui.Online) do
-		b.Visible = host and #snap.Members <= 2 and not snap.InMatch
-	end
+	ui.Start.Label.Text = online and "FIND MATCH" or "START MATCH"
 	ui.Map.Label.Text = "STAGE: " .. mapName(snap.MapId)
-	ui.Mode.Visible, ui.Map.Visible, ui.Start.Visible = host, host, host
+	ui.Mode.Visible, ui.Map.Visible, ui.Start.Visible = host and not online, host and not online, host
+	ui.Side.Visible = not online
 	local why = PartyScreen.Problem(snap)
 	ui.Start.BackgroundColor3 = why and Color3.fromRGB(40, 36, 52) or Color3.fromRGB(150, 30, 60)
-	ui.Status.Text = snap.InMatch and "THE PARTY IS IN A MATCH" or (why or (host and "READY: PRESS START" or "WAITING FOR THE HOST TO START"))
+	ui.Status.Text = snap.InMatch and "THE PARTY IS IN A MATCH" or (why or (host and (online and "READY: PRESS FIND MATCH" or "READY: PRESS START") or "WAITING FOR THE LEADER"))
 	ui.Status.TextColor3 = why and C.Dim or C.Gold
-	if snap.Mode == "2v2" and not why then
+	if not online and snap.Mode == "2v2" and not why and not snap.InMatch then
 		ui.Status.Text ..= "  (EMPTY SEATS: CPU)"
 	end
 	PartyScreen.RefreshList()
@@ -201,6 +216,10 @@ function PartyScreen.Apply(snap)
 	local was = PartyScreen.State
 	PartyScreen.State = type(snap) == "table" and snap or nil
 	refresh()
+	local main = router and router.Screens and router.Screens.Main
+	if main and main.ShowParty then
+		main:ShowParty(PartyScreen.State)
+	end
 	-- the party match ended (someone left it): back to the lobby
 	if router and was and was.InMatch and PartyScreen.State and not PartyScreen.State.InMatch and router.Current == "Game" and (me():GetAttribute("MatchId") or 0) == 0 then
 		router.Go("Party")
@@ -229,51 +248,90 @@ local function promptInvite()
 	end)
 end
 
--- an invite from a player on this server: over any menu, ACCEPT / DECLINE, gone after InviteTime
+-- an invite from a player on this server: over any menu and over a fight, JOIN / DECLINE, gone after InviteTime.
+-- Keys: Y / N, and on a gamepad in the menus the Y / B buttons. (gui is the DuelOver layer, so nothing covers it.)
+function PartyScreen.InviteText(t)
+	local plan = DuelConfig.Party.Plans[t.Plan] or "A PARTY"
+	return string.upper(tostring(t.From or "A PLAYER")):sub(1, 24) .. " INVITED YOU TO " .. (t.Plan == "Private" and "A " or "") .. plan
+end
+
 function PartyScreen.Invite(gui, t)
 	if type(t) ~= "table" or type(t.Code) ~= "string" or not gui then
 		return
 	end
-	local old = gui:FindFirstChild("PartyInvite")
-	if old then
-		old:Destroy()
+	if PartyScreen.Asking then
+		PartyScreen.Asking.Box:Destroy()
 	end
-	local box = Kit.make("Frame", { Name = "PartyInvite", BackgroundColor3 = BLACK, BackgroundTransparency = 0.05, ZIndex = 40, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.98, 0.14), Size = UDim2.fromScale(0.26, 0.15) }, gui)
-	Kit.make("UIStroke", { Color = VIOLET, Thickness = 2 }, box)
-	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = SIDE[1], BorderSizePixel = 0, ZIndex = 41, Size = UDim2.fromScale(1, 0.04) }, box)
-	Kit.text(box, { Name = "Line", ZIndex = 41, Text = string.upper(tostring(t.From or "A PLAYER")) .. " INVITES YOU TO A PARTY", TextWrapped = true, Position = UDim2.fromScale(0.06, 0.12), Size = UDim2.fromScale(0.88, 0.36) })
-	local yes = button(box, "ACCEPT", "ACCEPT", UDim2.fromScale(0.06, 0.58), UDim2.fromScale(0.42, 0.3), Color3.fromRGB(20, 90, 110))
-	local no = button(box, "DECLINE", "DECLINE", UDim2.fromScale(0.52, 0.58), UDim2.fromScale(0.42, 0.3))
-	yes.ZIndex, no.ZIndex = 41, 41
+	local phone = Kit.Compact()
+	local box = Kit.make("Frame", { Name = "PartyInvite", BackgroundColor3 = BLACK, BackgroundTransparency = 0.05,
+		AnchorPoint = Vector2.new(phone and 0.5 or 1, 0), Position = phone and UDim2.new(0.5, 0, 0, 6) or UDim2.fromScale(0.98, 0.14),
+		Size = phone and UDim2.new(0, 372, 0, 122) or UDim2.fromScale(0.3, 0.17) }, gui)
+	Kit.make("UIStroke", { Color = C.Gold, Thickness = 3 }, box)
+	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Red, BorderSizePixel = 0, Size = UDim2.fromScale(1, 0.05) }, box)
+	Kit.icon(box, "Select", C.Gold, { Name = "Icon", Position = UDim2.fromScale(0.03, 0.17), Size = UDim2.fromScale(0.11, 0.3) })
+	Kit.text(box, { Name = "Line", Text = PartyScreen.InviteText(t), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.17, 0.13), Size = UDim2.fromScale(0.79, 0.38) })
+	local yes = button(box, "JOIN", "JOIN", UDim2.fromScale(0.04, 0.56), UDim2.fromScale(0.45, 0.4), Color3.fromRGB(24, 120, 70))
+	local no = button(box, "DECLINE", "DECLINE", UDim2.fromScale(0.51, 0.56), UDim2.fromScale(0.45, 0.4), Color3.fromRGB(120, 30, 50))
+	if not phone and not Kit.TouchOnly() then
+		yes.Label.Text, no.Label.Text = "JOIN  [Y]", "DECLINE  [N]"
+	end
+	Kit.raise(box, 60) -- the words with it: a label left at 1 is drawn behind its own button
 	UISound.Play("Select")
-	local function answer(ok)
-		send("PartyAnswer", t.Code, ok)
+	local ask = { Box = box, Code = t.Code }
+	PartyScreen.Asking = ask
+	local function shut()
+		if PartyScreen.Asking == ask then
+			PartyScreen.Asking = nil
+		end
 		if box.Parent then
 			box:Destroy()
 		end
+	end
+	function ask.Answer(ok)
+		if PartyScreen.Asking ~= ask then
+			return
+		end
+		send("PartyAnswer", t.Code, ok)
+		shut()
+		UISound.Play(ok and "Confirm" or "Back")
 		if ok and router and router.Current ~= "Game" then
 			router.Go("Party")
+		elseif ok and router then
+			router.Toast("JOINED. YOU MEET IN THE PARTY AFTER THIS MATCH", 4)
 		end
 	end
 	yes.Activated:Connect(function()
-		answer(true)
+		ask.Answer(true)
 	end)
 	no.Activated:Connect(function()
-		answer(false)
+		ask.Answer(false)
 	end)
-	task.delay(DuelConfig.Party.InviteTime, function()
-		if box.Parent then
-			box:Destroy()
-		end
-	end)
+	task.delay(DuelConfig.Party.InviteTime, shut)
 	return box
+end
+
+-- Y / N on the keyboard; the pad's Y / B only in the menus (in a fight they are moves)
+function PartyScreen.OnKey(k)
+	local ask = PartyScreen.Asking
+	if not ask then
+		return false
+	end
+	local menus = router and router.Current ~= "Game"
+	if k == Enum.KeyCode.Y or (menus and k == Enum.KeyCode.ButtonY) then
+		ask.Answer(true)
+		return true
+	elseif k == Enum.KeyCode.N or (menus and k == Enum.KeyCode.ButtonB) then
+		ask.Answer(false)
+		return true
+	end
+	return false
 end
 
 function PartyScreen.Build(r, stage, remote)
 	router, net = r, remote
 	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.86, 0.86) })
 	ui.Box = box
-	Kit.header(box, { Title = "PARTY", Icon = "Select", Sub = "PRIVATE MATCHES, OR ONLINE 2V2 TOGETHER", Aspect = (0.86 * 16) / (0.86 * 9) })
+	Kit.header(box, { Title = "PARTY", Icon = "Select", Sub = "ONLINE 2V2 TOGETHER, OR A PRIVATE MATCH", Aspect = (0.86 * 16) / (0.86 * 9) })
 
 	-- NOT IN A PARTY: create, or join with a code
 	local out = Kit.make("Frame", { Name = "Out", BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, 0.17), Size = UDim2.fromScale(0.92, 0.7) }, box)
@@ -288,7 +346,7 @@ function PartyScreen.Build(r, stage, remote)
 	Kit.text(out, { Name = "Rules", Text = "PLAY EACH OTHER, OR GO ONLINE TOGETHER IN CASUAL AND RANKED 2V2.  A PRIVATE MATCH IS FOR FUN: EMPTY 2V2 SEATS ARE CPU FIGHTERS, AND THERE ARE NO REWARDS.", TextColor3 = C.Dim, TextWrapped = true, Position = UDim2.fromScale(0.08, 0.62), Size = UDim2.fromScale(0.84, 0.12) })
 	create.Activated:Connect(function()
 		UISound.Play("Confirm")
-		send("PartyCreate")
+		send("PartyCreate", PartyScreen.Want)
 	end)
 	local function doJoin()
 		local code = (field.Text or ""):upper():gsub("[^%w]", "")
@@ -323,7 +381,7 @@ function PartyScreen.Build(r, stage, remote)
 	for team = 1, 2 do
 		local col = Kit.make("Frame", { Name = "Side" .. team, BackgroundColor3 = BLACK, BackgroundTransparency = 0.35, Position = UDim2.fromScale((team - 1) * 0.33, 0.15), Size = UDim2.fromScale(0.31, 0.62) }, inn)
 		Kit.make("UIStroke", { Color = SIDE[team], Thickness = 1, Transparency = 0.5 }, col)
-		Kit.text(col, { Name = "Title", Text = team == 1 and "LEFT SIDE" or "RIGHT SIDE", TextColor3 = SIDE[team], Position = UDim2.fromScale(0.04, 0.04), Size = UDim2.fromScale(0.92, 0.1) })
+		ui["Title" .. team] = Kit.text(col, { Name = "Title", Text = "", TextColor3 = SIDE[team], Position = UDim2.fromScale(0.04, 0.04), Size = UDim2.fromScale(0.92, 0.1) })
 		ui.Seats[team] = { makeSeat(col, team, 1), makeSeat(col, team, 2) }
 		for _, seat in ipairs(ui.Seats[team]) do
 			seat.Kick.Activated:Connect(function()
@@ -335,9 +393,10 @@ function PartyScreen.Build(r, stage, remote)
 		end
 	end
 	-- your own buttons
-	local side = button(inn, "SIDE", "SWITCH SIDE", UDim2.fromScale(0, 0.8), UDim2.fromScale(0.2, 0.08))
-	local fighter = button(inn, "FIGHTER", "CHANGE FIGHTER", UDim2.fromScale(0.21, 0.8), UDim2.fromScale(0.22, 0.08))
-	local leave = button(inn, "LEAVE", "LEAVE PARTY", UDim2.fromScale(0.44, 0.8), UDim2.fromScale(0.2, 0.08), Color3.fromRGB(70, 20, 40))
+	local side = button(inn, "SIDE", "SWITCH SIDE", UDim2.fromScale(0.44, 0.8), UDim2.fromScale(0.2, 0.08))
+	ui.Side = side
+	local fighter = button(inn, "FIGHTER", "CHANGE FIGHTER", UDim2.fromScale(0, 0.8), UDim2.fromScale(0.22, 0.08))
+	local leave = button(inn, "LEAVE", "LEAVE PARTY", UDim2.fromScale(0.23, 0.8), UDim2.fromScale(0.2, 0.08), Color3.fromRGB(70, 20, 40))
 	side.Activated:Connect(function()
 		local snap = PartyScreen.State
 		for _, m in ipairs(snap and snap.Members or {}) do
@@ -356,20 +415,24 @@ function PartyScreen.Build(r, stage, remote)
 		send("PartyLeave")
 	end)
 	-- the host
-	ui.Mode = button(inn, "MODE", "MODE: 1V1", UDim2.fromScale(0, 0.905), UDim2.fromScale(0.2, 0.08))
-	ui.Map = button(inn, "MAP", "STAGE: RANDOM", UDim2.fromScale(0.21, 0.905), UDim2.fromScale(0.43, 0.08))
-	ui.Start = button(inn, "START", "START PRIVATE MATCH", UDim2.fromScale(0.68, 0.9), UDim2.fromScale(0.32, 0.095), Color3.fromRGB(150, 30, 60))
+	ui.Mode = button(inn, "MODE", "MODE: 1V1", UDim2.fromScale(0.68, 0.79), UDim2.fromScale(0.155, 0.09))
+	ui.Map = button(inn, "MAP", "STAGE: RANDOM", UDim2.fromScale(0.845, 0.79), UDim2.fromScale(0.155, 0.09))
+	ui.Start = button(inn, "START", "FIND MATCH", UDim2.fromScale(0.68, 0.9), UDim2.fromScale(0.32, 0.095), Color3.fromRGB(150, 30, 60))
 	ui.Status = Kit.text(inn, { Name = "Status", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.68, 0.72), Size = UDim2.fromScale(0.32, 0.045) })
-	-- the party goes online together (one or two players; the server finds the rest)
-	ui.Online = {}
-	for i, id in ipairs({ "Casual2", "Ranked2" }) do
-		local mode = Modes.Get(id)
-		local b = button(inn, id:upper(), mode.Name, UDim2.fromScale(0.68 + (i - 1) * 0.165, 0.79), UDim2.fromScale(0.155, 0.09), i == 1 and Color3.fromRGB(20, 90, 110) or Color3.fromRGB(120, 84, 20))
+	-- what the party is for: two online modes, or a private match
+	ui.Plans = {}
+	for i, id in ipairs(DuelConfig.Party.PlanOrder) do
+		local b = button(inn, "PLAN" .. id:upper(), DuelConfig.Party.Plans[id], UDim2.fromScale((i - 1) * 0.2167, 0.905), UDim2.fromScale(0.2067, 0.085))
 		b.Activated:Connect(function()
-			UISound.Play("Confirm")
-			send("PartyQueue", id)
+			if isHost(PartyScreen.State) then
+				UISound.Play("Select")
+				send("PartyPlan", id)
+			else
+				UISound.Play("Locked")
+				router.Toast("THE LEADER PICKS THE MODE")
+			end
 		end)
-		ui.Online[i] = b
+		ui.Plans[id] = b
 	end
 	ui.Mode.Activated:Connect(function()
 		local snap = PartyScreen.State
@@ -396,7 +459,11 @@ function PartyScreen.Build(r, stage, remote)
 			return
 		end
 		UISound.Play("Confirm")
-		send("PartyStart")
+		if snap.Plan == "Private" then
+			send("PartyStart")
+		else
+			send("PartyQueue", snap.Plan)
+		end
 	end)
 	-- players on this server
 	local list = Kit.make("Frame", { Name = "Server", BackgroundColor3 = BLACK, BackgroundTransparency = 0.35, Position = UDim2.fromScale(0.68, 0.15), Size = UDim2.fromScale(0.32, 0.55) }, inn)
@@ -429,7 +496,8 @@ function PartyScreen.Build(r, stage, remote)
 	refresh()
 
 	local self = { Ui = ui, NextList = 0 }
-	function self:OnShow()
+	function self:OnShow(plan)
+		PartyScreen.Want = plan == "Private" and plan or nil -- (the PRIVATE MATCH tile: a party made now is for that)
 		ui.Back.Visible = true
 		refresh()
 		task.spawn(function()

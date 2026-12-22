@@ -1,0 +1,460 @@
+--[[
+	PHONE LAYOUTS  (StarterPlayerScripts.Duels.Phone)   every menu screen on a small phone
+	A short screen (Kit.Compact) shows each menu in its own layout: the panel fills the screen, a header row as tall
+	as Roblox's top bar (the title starts to the right of Roblox's buttons, BACK sits on the right), and under it
+	stacked panels that scroll. Everything is placed on a canvas 640 wide and 360 high and scaled as one piece, so a
+	word is never under 14 px and a button never under 48 (checked at 640x360, 667x375, 932x430 by the tests).
+	The screens themselves do not know: this puts their own parts in new places, and puts them back on a big screen.
+
+	Phone.Specs[screen] = {
+	  Box = "Stage.Box",                       the panel that becomes the whole screen
+	  Pages = { Name = { x, y, w, h, tall } }  scrolling areas; tall = height of what is inside (number or fn(box))
+	  Put = { { "Path", x, y, w, h, In = "Page", Wrap = true, Left = true, Kids = { Name = { x, y, w, h } } } }
+	          "Row#" = Row1, Row2 ... ("Map_*" = every Map_ in order): x, y, w, h may come from At = fn(i)
+	          a button's Label fills it unless Kids says otherwise
+	  Away = { "Path" }                        not shown on a phone
+	}
+	Phone.Apply(name, frame)   lay a screen out for the size it has now (cheap when nothing changed)
+	Phone.On() -> bool         Phone.HeadX() -> where the header may start (canvas units)
+]]
+local GuiService = game:GetService("GuiService")
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+
+local Phone = { W = 640, H = 360 }
+
+function Phone.On()
+	return Kit.Compact()
+end
+
+-- the width Roblox's own buttons take in the top-left corner, in canvas units
+function Phone.HeadX(k)
+	local ok, inset = pcall(function()
+		return GuiService.TopbarInset
+	end)
+	local x = ok and typeof(inset) == "Rect" and inset.Min.X or 0
+	return math.clamp(x / (k or 1) + 8, 116, 240)
+end
+
+local HEAD = { 0, 4, 0, 48 }
+local function back(name)
+	return { name or "Btn_BACK", 520, HEAD[2], 112, HEAD[4] }
+end
+local function title(name, w)
+	return { name or "Title", 124, 14, w or 270, 28, Left = true, Head = true }
+end
+local MISSION = {
+	Accent = { 0, 0, 4, 60 }, Star = { 12, 18, 24, 24 }, Desc = { 46, 4, 350, 34, Wrap = true, Left = true },
+	Reward = { 46, 40, 350, 16, Left = true }, Count = { 404, 10, 116, 16 }, Bar = { 404, 36, 116, 6 }, Btn_REROLL = { 528, 6, 94, 48 },
+}
+local function rows(x, y, w, h, gap)
+	return function(i)
+		return x, y + (i - 1) * (h + gap), w, h
+	end
+end
+local function cells(x, y, w, h, gap, cols)
+	return function(i)
+		return x + ((i - 1) % cols) * (w + gap), y + math.floor((i - 1) / cols) * (h + gap), w, h
+	end
+end
+-- SETTINGS: a page of "words, button" rows
+local function pairsOf(list)
+	local out = {}
+	for i, k in ipairs(list) do
+		out[k .. "Key"] = { 4, (i - 1) * 54 + 16, 330, 16, Left = true }
+		out["Btn_" .. k] = { 344, (i - 1) * 54 + 2, 270, 48 }
+	end
+	return out
+end
+local AUDIO, ACCESS = pairsOf({ "Music", "Sfx", "Voice", "Ui", "Shake" }), pairsOf({ "ReduceFlash", "BlockToggle", "LargeText", "SafeColors", "LiteFx", "StillMenus", "OneHanded" })
+AUDIO.AudioNote = { 4, 276, 610, 52, Wrap = true, Left = true }
+ACCESS.OneHandedNote = { 4, 384, 610, 72, Wrap = true, Left = true }
+
+Phone.Specs = {
+	Progress = {
+		Box = "Stage.Box",
+		Pages = { Body = { 8, 58, 624, 298, 652 } },
+		Away = { "HeadIcon" },
+		Put = {
+			title(), back(), { "Btn_SEASON", 400, 4, 112, 48 },
+			{ "Level", 0, 2, 150, 20, In = "Body", Left = true }, { "XpBar", 160, 6, 270, 12, In = "Body" }, { "Xp", 440, 4, 180, 16, In = "Body" }, { "Next", 0, 28, 620, 16, In = "Body", Left = true },
+			{ "DailyHead", 0, 54, 620, 16, In = "Body", Left = true },
+			{ "Daily", 0, 76, 624, 192, In = "Body" }, { "Daily.Mission#", At = rows(0, 0, 624, 60, 6), Kids = MISSION },
+			{ "WeeklyHead", 0, 278, 620, 16, In = "Body", Left = true },
+			{ "Weekly", 0, 300, 624, 192, In = "Body" }, { "Weekly.Mission#", At = rows(0, 0, 624, 60, 6), Kids = MISSION },
+			{ "GiftHead", 0, 504, 620, 16, In = "Body", Left = true },
+			{ "Gift#", At = cells(0, 526, 82, 28, 8, 7), In = "Body", Kids = { Amount = { 4, 5, 74, 18 } } },
+			{ "GiftNext", 0, 560, 620, 34, In = "Body", Wrap = true, Left = true },
+			{ "Mastery", 0, 604, 620, 16, In = "Body", Left = true }, { "MasteryBar", 0, 628, 620, 10, In = "Body" },
+		},
+	},
+	Profile = {
+		Box = "Stage.Box",
+		Pages = { Body = { 8, 58, 624, 298, 1316 } },
+		Away = { "HeadIcon" },
+		Put = {
+			title("Head"), back(),
+			{ "Btn_BOARDS", 0, 0, 240, 48, In = "Body", Kids = { Icon = { 10, 12, 24, 24 }, Label = { 42, 14, 190, 20 } } }, { "Btn_REPORT", 248, 0, 184, 48, In = "Body" }, { "Btn_RANK", 440, 0, 184, 48, In = "Body" },
+			{ "Card", 0, 58, 624, 440, In = "Body" },
+			{ "Card.Plate", 8, 8, 608, 70, Kids = { PlateName = { 16, 8, 470, 28, Left = true }, PlateTitle = { 16, 44, 470, 18, Left = true }, LevelBadge = { 526, 7, 72, 56 } } },
+			{ "Card.Rows", 8, 86, 608, 346 },
+			{ "Card.Rows.*", At = rows(0, 0, 608, 26, 0.6), Kids = { Key = { 8, 5, 190, 16, Left = true }, Value = { 204, 5, 396, 16 } } },
+			{ "AchHead", 0, 510, 620, 18, In = "Body", Left = true },
+			{ "Achievements", 0, 534, 624, 552, In = "Body" },
+			{ "Achievements.*", At = rows(0, 0, 624, 42, 4), Kids = { Medal = { 6, 11, 20, 20 }, Name_ = { 36, 3, 440, 17, Left = true }, Desc = { 36, 23, 440, 16, Left = true }, State = { 484, 13, 132, 16 } } },
+			{ "EndHead", 0, 1092, 620, 18, In = "Body", Left = true },
+			{ "Endings", 0, 1114, 624, 200, In = "Body" }, { "Endings.*", At = cells(0, 0, 98, 48, 7, 6) },
+		},
+	},
+	Settings = {
+		Box = "Stage.Box",
+		Pages = { Body = { 8, 112, 624, 244, function(box)
+			local c, a = box:FindFirstChild("Controls", true), box:FindFirstChild("Access", true)
+			return c and c.Visible and 1000 or (a and a.Visible and 470 or 330)
+		end } },
+		Away = { "HeadIcon", "Hint", "Audio.Level#", "Audio.Stripe#", "Access.Stripe#", "Controls.Stripe" },
+		Put = {
+			title("Title", 150), back(), { "Btn_RESET", 290, 4, 222, 48 },
+			{ "Tab_AUDIO", 8, 58, 202, 48 }, { "Tab_ACCESS", 219, 58, 202, 48 }, { "Tab_CONTROLS", 430, 58, 202, 48 },
+			{ "Audio", 0, 0, 624, 330, In = "Body", Kids = AUDIO },
+			{ "Access", 0, 0, 624, 470, In = "Body", Kids = ACCESS },
+			{ "Controls", 0, 0, 624, 1000, In = "Body", Kids = { HeadAction = { 4, 2, 280, 16, Left = true }, HeadKey = { 300, 2, 150, 16 }, HeadPad = { 460, 2, 160, 16 } } },
+			{ "Controls.Name_*", At = rows(4, 42, 290, 16, 36), Left = true }, { "Controls.Key_*", At = rows(300, 26, 150, 48, 4) }, { "Controls.Pad_*", At = rows(460, 42, 160, 16, 36) },
+			{ "Clash", 8, 298, 624, 58, Kids = { Text = { 10, 4, 330, 50, Wrap = true, Left = true }, Btn_SWAP = { 350, 5, 130, 48 }, Btn_CANCEL = { 486, 5, 130, 48 } } },
+		},
+	},
+	Boards = {
+		Box = "Stage.Box",
+		Pages = { Body = { 8, 162, 624, 140, 232 } },
+		Put = {
+			{ "Tab_Ranked1", 8, 58, 120, 48, Wrap = true }, { "Tab_Ranked2", 134, 58, 120, 48, Wrap = true }, { "Tab_Casual", 260, 58, 120, 48, Wrap = true }, { "Tab_Arcade", 386, 58, 120, 48, Wrap = true }, { "Tab_Streak", 512, 58, 120, 48, Wrap = true },
+			{ "Btn_RANKED", 124, 4, 180, 48 }, { "Btn_HIDE", 312, 4, 200, 48 }, back(),
+			{ "Btn_WORLD", 8, 110, 120, 48 }, { "Btn_FRIENDS", 134, 110, 130, 48 }, { "Mine", 274, 114, 358, 40, Wrap = true },
+			{ "Cols", 0, 0, 624, 18, In = "Body", Kids = { Rank = { 0, 1, 74, 16, Left = true }, Who = { 108, 1, 230, 16, Left = true }, Value = { 372, 1, 66, 16, Left = true }, Rate = { 442, 1, 60, 16, Left = true }, Main = { 508, 1, 116, 16, Left = true } } },
+			{ "List", 0, 20, 624, 210, In = "Body" },
+			{ "List.Row#", At = rows(0, 0, 624, 28, 2), Kids = { Chip = { 2, 3, 62, 22 }, Rank = { 4, 6, 58, 16 }, Face = { 72, 1, 26, 26 }, Who = { 108, 6, 230, 16, Left = true }, Emblem = { 342, 2, 24, 24 }, Value = { 372, 6, 66, 16, Left = true }, Rate = { 442, 6, 60, 16, Left = true }, Main = { 508, 6, 116, 16, Left = true } } },
+			{ "Empty", 40, 200, 560, 40, Wrap = true },
+			{ "Btn_PREV", 200, 306, 80, 48 }, { "Page", 286, 322, 70, 16 }, { "Btn_NEXT", 362, 306, 80, 48 },
+		},
+	},
+	Rank = {
+		Box = "Stage.Box",
+		Pages = { Steps = { 206, 58, 196, 298, 468 }, Gifts = { 408, 58, 226, 298, 554 } },
+		Away = { "Rules", "You.Ends" },
+		Put = {
+			{ "Tab_One", 124, 4, 190, 48 }, { "Tab_Two", 322, 4, 190, 48 }, back(),
+			{ "You", 6, 58, 194, 246, Kids = { Emblem = { 61, 4, 72, 72 }, NoRank = { 75, 20, 44, 44 }, RankName = { 5, 80, 184, 18, Wrap = false }, Points = { 5, 98, 184, 46, Wrap = true }, BarBack = { 12, 146, 170, 6 }, Record = { 5, 156, 184, 15 }, Best = { 5, 174, 184, 46, Wrap = true }, Shield = { 5, 222, 184, 16 } } },
+			{ "Btn_BOARDS", 6, 308, 194, 48 },
+			{ "Ladder", 0, 0, 190, 468, In = "Steps" },
+			{ "Ladder.Tier_*", At = function(i)
+				return 0, (9 - i) * 52, 190, 48
+			end, Kids = { Strip = { 0, 0, 4, 48 }, Emblem = { 8, 10, 28, 28 }, Label = { 42, 6, 104, 36, Wrap = true, Left = true }, You = { 146, 17, 42, 14 } } },
+			{ "Info", 0, 0, 220, 554, In = "Gifts", Kids = { TierName = { 4, 4, 212, 20 }, Need = { 4, 28, 212, 16 }, NoGifts = { 4, 70, 212, 50, Wrap = true } } },
+			{ "Info.Gift#", At = rows(4, 52, 212, 78, 4), Kids = { What = { 6, 4, 202, 50, Wrap = true, Left = true }, State = { 6, 58, 202, 15, Left = true } } },
+		},
+	},
+	MapSelect = {
+		Box = "Stage.Box",
+		Pages = { Maps = { 8, 58, 380, 298, 560 } },
+		Away = { "HeadIcon", "Hint", "Rule", "Preview.ArtNote" },
+		Put = {
+			title(), back(), { "Btn_CONFIRM", 396, 306, 236, 50 },
+			{ "Grid", 0, 0, 380, 560, In = "Maps" },
+			{ "Grid.Map_*", At = cells(2, 2, 184, 104, 6, 2), Kids = { Pic = { 0, 0, 184, 66 }, Label = { 2, 68, 180, 34, Wrap = true } } },
+			{ "Preview", 396, 58, 236, 240, Kids = { Big = { 0, 0, 236, 118 }, MapName = { 0, 124, 236, 36, Left = true, Wrap = true }, Tagline = { 0, 168, 236, 70, Wrap = true, Left = true } } },
+		},
+	},
+	Party = {
+		Box = "Stage.Box",
+		Pages = { Lobby = { 8, 58, 624, 298, function(box)
+			local i = box:FindFirstChild("In", true)
+			return i and i.Visible and 850 or 298
+		end } },
+		Away = { "HeadIcon", "Note" },
+		Put = {
+			title("Title", 200), back(),
+			{ "Out", 0, 0, 624, 298, In = "Lobby", Kids = {
+				CreateHelp = { 10, 76, 290, 40, Wrap = true }, JoinTitle = { 324, 0, 290, 18 }, CodeBox = { 324, 24, 160, 48 }, Rules = { 10, 140, 604, 100, Wrap = true } } },
+			{ "Out.Btn_CREATE", 10, 16, 290, 56 }, { "Out.Btn_JOIN", 494, 24, 120, 48 },
+			{ "In", 0, 0, 624, 850, In = "Lobby" },
+			{ "In.CodeBar", 0, 0, 400, 56, Kids = { CodeKey = { 8, 20, 50, 16, Left = true }, Code = { 62, 12, 100, 32, Left = true }, ModeTag = { 166, 16, 54, 24 } } }, { "In.CodeBar.Btn_INVITEFRIENDS", 226, 4, 170, 48 },
+			{ "In.Btn_START", 410, 0, 210, 56 }, { "In.Status", 0, 64, 616, 16, Left = true },
+			{ "In.Btn_PLAN*", At = cells(0, 86, 201, 48, 8, 3) },
+			{ "In.Side1", 0, 142, 306, 210, Kids = { Title = { 8, 4, 290, 18 } } }, { "In.Side2", 314, 142, 306, 210, Kids = { Title = { 8, 4, 290, 18 } } },
+			{ "In.Side1.Seat#", At = rows(4, 28, 298, 86, 6), Kids = { FaceBox = { 14, 10, 66, 66 }, Who = { 88, 8, 120, 18, Left = true }, Host = { 212, 8, 82, 15 }, Fighter = { 88, 34, 120, 44, Wrap = true, Left = true }, Btn_KICK = { 212, 32, 82, 48 } } },
+			{ "In.Side2.Seat#", At = rows(4, 28, 298, 86, 6), Kids = { FaceBox = { 14, 10, 66, 66 }, Who = { 88, 8, 120, 18, Left = true }, Host = { 212, 8, 82, 15 }, Fighter = { 88, 34, 120, 44, Wrap = true, Left = true }, Btn_KICK = { 212, 32, 82, 48 } } },
+			{ "In.Btn_FIGHTER", 0, 360, 201, 48 }, { "In.Btn_LEAVE", 209, 360, 201, 48 }, { "In.Btn_SIDE", 418, 360, 201, 48 },
+			{ "In.Btn_MODE", 0, 414, 201, 48 }, { "In.Btn_MAP", 209, 414, 410, 48 },
+			{ "In.Server", 0, 470, 620, 372, Kids = { Title = { 8, 8, 600, 18 }, NoOne = { 30, 70, 560, 60, Wrap = true } } },
+			{ "In.Server.Row#", At = rows(6, 34, 608, 52, 4), Kids = { Who = { 12, 17, 400, 18, Left = true }, Btn_INVITE = { 446, 2, 156, 48 } } },
+		},
+	},
+	Credits = {
+		Box = "Stage.Box",
+		Pages = { Body = { 8, 58, 624, 298, 520 } },
+		Away = { "HeadIcon", "Hint", "Roster" },
+		Put = { title(), back(), { "Roll", 0, 0, 624, 480, In = "Body" }, { "Thanks", 0, 492, 624, 18, In = "Body" } },
+	},
+}
+
+-- FINDING THE PARTS ----------------------------------------------------------------------------------------
+local found = setmetatable({}, { __mode = "k" }) -- [frame] = { Parts, Pages, On, ... }
+
+local function child(o, name)
+	return o:FindFirstChild(name)
+end
+
+-- "A.B#" -> every part it names, in order
+local function resolve(box, path)
+	local list = { box }
+	for seg in string.gmatch(path, "[^%.]+") do
+		local nxt = {}
+		for _, o in ipairs(list) do
+			if seg:sub(-1) == "#" then
+				local i = 1
+				while child(o, seg:sub(1, -2) .. i) do
+					table.insert(nxt, child(o, seg:sub(1, -2) .. i))
+					i += 1
+				end
+				-- (several with the same name and number: take them all)
+				if #nxt > 0 then
+					local seen = {}
+					for _, x in ipairs(nxt) do
+						seen[x] = true
+					end
+					for _, x in ipairs(o:GetChildren()) do
+						if x:IsA("GuiObject") and not seen[x] and x.Name:match("^" .. seg:sub(1, -2) .. "%d+$") then
+							table.insert(nxt, x)
+						end
+					end
+				end
+			elseif seg:sub(-1) == "*" then
+				for _, x in ipairs(o:GetChildren()) do
+					if x:IsA("GuiObject") and x.Name:sub(1, #seg - 1) == seg:sub(1, -2) then
+						table.insert(nxt, x)
+					end
+				end
+			else
+				for _, x in ipairs(o:GetChildren()) do
+					if x.Name == seg and x:IsA("GuiObject") then
+						table.insert(nxt, x)
+					end
+				end
+			end
+		end
+		list = nxt
+	end
+	return list
+end
+
+local function props(o)
+	local isText = o:IsA("TextLabel") or o:IsA("TextButton")
+	return { Parent = o.Parent, Position = o.Position, Size = o.Size, AnchorPoint = o.AnchorPoint, TextWrapped = isText and o.TextWrapped or nil, TextXAlignment = isText and o.TextXAlignment or nil }
+end
+
+local function build(name, frame)
+	local spec = Phone.Specs[name]
+	local box = frame
+	for seg in string.gmatch(spec.Box, "[^%.]+") do
+		box = box and child(box, seg)
+	end
+	if not box then
+		return nil
+	end
+	local S = { Box = box, Spec = spec, Was = {}, Order = {}, Pages = {}, Holders = {} }
+	local function keep(o)
+		if not S.Was[o] then
+			S.Was[o] = props(o)
+			table.insert(S.Order, o)
+		end
+	end
+	keep(box)
+	S.Aspect = box:FindFirstChildOfClass("UIAspectRatioConstraint")
+	for id in pairs(spec.Pages or {}) do
+		local page = Kit.make("ScrollingFrame", { Name = "Phone" .. id, BackgroundTransparency = 1, Visible = false, ScrollBarThickness = 6, ScrollBarImageColor3 = Kit.C.Gold, CanvasSize = UDim2.new(), ClipsDescendants = true, ZIndex = box.ZIndex + 1 }, box)
+		pcall(function()
+			page.ScrollingDirection = Enum.ScrollingDirection.Y
+			page.ElasticBehavior = Enum.ElasticBehavior.WhenScrollable
+		end)
+		S.Pages[id] = page
+		S.Holders[id] = Kit.make("Frame", { Name = "All", BackgroundTransparency = 1 }, page)
+	end
+	S.Aside = Kit.make("Frame", { Name = "PhoneAside", Visible = false, BackgroundTransparency = 1 }, box)
+	-- one flat list of { Object, x, y, w, h (canvas units), parent's size }
+	S.Items, S.Away = {}, {}
+	for _, path in ipairs(spec.Away or {}) do
+		for _, o in ipairs(resolve(box, path)) do
+			keep(o)
+			table.insert(S.Away, o)
+		end
+	end
+	local size = { [box] = { Phone.W, Phone.H } }
+	local function put(o, e, x, y, w, h, within)
+		keep(o)
+		size[o] = { w, h }
+		table.insert(S.Items, { O = o, X = x, Y = y, W = w, H = h, E = e, In = within, Up = not within and o.Parent or nil })
+		for k, kid in pairs(e.Kids or {}) do
+			for _, c in ipairs(resolve(o, k)) do
+				put(c, kid, kid[1], kid[2], kid[3], kid[4])
+			end
+		end
+		local label = o:IsA("GuiButton") and child(o, "Label")
+		if label and not (e.Kids and e.Kids.Label) then
+			put(label, { Wrap = e.Wrap }, w * 0.04, h * (e.Wrap and 0.12 or 0.3), w * 0.92, h * (e.Wrap and 0.76 or 0.4))
+		end
+	end
+	for _, e in ipairs(spec.Put) do
+		for i, o in ipairs(resolve(box, e[1])) do
+			local x, y, w, h = e[2], e[3], e[4], e[5]
+			if e.At then
+				x, y, w, h = e.At(i)
+			end
+			put(o, e, x, y, w, h, e.In)
+		end
+	end
+	for _, it in ipairs(S.Items) do
+		it.Of = it.Up and size[it.Up]
+	end
+	return S
+end
+
+local function same(a, b)
+	return a.X.Scale == b.X.Scale and a.X.Offset == b.X.Offset and a.Y.Scale == b.Y.Scale and a.Y.Offset == b.Y.Offset
+end
+local function place(o, pos, size)
+	if o.AnchorPoint ~= Vector2.zero then
+		o.AnchorPoint = Vector2.zero
+	end
+	if not same(o.Position, pos) then
+		o.Position = pos
+	end
+	if not same(o.Size, size) then
+		o.Size = size
+	end
+end
+
+local function lay(S)
+	local box, spec = S.Box, S.Spec
+	if not S.On then
+		S.On = true
+		for _, o in ipairs(S.Away) do
+			o.Parent = S.Aside
+		end
+	end
+	box.AnchorPoint = Vector2.new(0.5, 0.5)
+	if not same(box.Size, UDim2.fromScale(1, 1)) then
+		box.Size = UDim2.fromScale(1, 1)
+	end
+	if not box:GetAttribute("Entering") then
+		box.Position = UDim2.fromScale(0.5, 0.5)
+	end
+	local a = box.AbsoluteSize
+	local k = math.min(a.X / Phone.W, a.Y / Phone.H)
+	if k <= 0 then
+		return
+	end
+	local ox, oy = (a.X - Phone.W * k) / 2, (a.Y - Phone.H * k) / 2
+	for id, page in pairs(S.Pages) do
+		local p = spec.Pages[id]
+		local tall = type(p[5]) == "function" and p[5](box) or p[5]
+		page.Visible = true
+		place(page, UDim2.fromOffset(ox + p[1] * k, oy + p[2] * k), UDim2.fromOffset(p[3] * k, p[4] * k))
+		place(S.Holders[id], UDim2.new(), UDim2.fromOffset((p[3] - 8) * k, tall * k))
+		local canvas = UDim2.fromOffset(0, tall * k)
+		if not same(page.CanvasSize, canvas) then
+			page.CanvasSize = canvas
+		end
+	end
+	local headX = Phone.HeadX(k)
+	for _, it in ipairs(S.Items) do
+		local o = it.O
+		if it.In then
+			local p, holder = spec.Pages[it.In], S.Holders[it.In]
+			if o.Parent ~= holder then
+				o.Parent = holder
+			end
+			local squeeze = (p[3] - 8) / p[3]
+			place(o, UDim2.fromOffset(it.X * k * squeeze, it.Y * k), UDim2.fromOffset(it.W * k * squeeze, it.H * k))
+		elseif it.Up == box then
+			local x, w = it.X, it.W
+			if it.E.Head and x < headX then
+				w -= headX - x
+				x = headX
+			end
+			place(o, UDim2.fromOffset(ox + x * k, oy + it.Y * k), UDim2.fromOffset(w * k, it.H * k))
+		elseif it.Of then
+			place(o, UDim2.fromScale(it.X / it.Of[1], it.Y / it.Of[2]), UDim2.fromScale(it.W / it.Of[1], it.H / it.Of[2]))
+		end
+		if it.E.Wrap ~= nil and o.TextWrapped ~= it.E.Wrap then
+			o.TextWrapped = it.E.Wrap
+		end
+		if it.E.Left and o.TextXAlignment ~= Enum.TextXAlignment.Left then
+			o.TextXAlignment = Enum.TextXAlignment.Left
+		end
+	end
+end
+
+local function undo(S)
+	S.On = false
+	for _, o in ipairs(S.Order) do
+		if o.Parent ~= nil then
+			for key, v in pairs(S.Was[o]) do
+				o[key] = v
+			end
+		end
+	end
+	for _, page in pairs(S.Pages) do
+		page.Visible = false
+	end
+end
+
+-- lay the screen out for the size it has now. Called when a screen opens and a few times a second: parts a screen
+-- moves by itself while it is open go back to their phone place
+function Phone.Apply(name, frame)
+	local spec = Phone.Specs[name]
+	if not (spec and frame) then
+		return false
+	end
+	local S = found[frame]
+	if not Phone.On() then
+		if S and S.On then
+			undo(S)
+			found[frame] = nil
+			for _, page in pairs(S.Pages) do
+				page:Destroy()
+			end
+			S.Aside:Destroy()
+		end
+		return false
+	end
+	if S then
+		for _, it in ipairs(S.Items) do
+			if it.O.Parent == nil then -- the screen rebuilt some of its parts: find them again
+				Phone.Again(name, frame)
+				return true
+			end
+		end
+	end
+	S = S or build(name, frame)
+	if not S then
+		return false
+	end
+	found[frame] = S
+	lay(S)
+	return true
+end
+
+-- the screen made new parts (a rebuilt grid): look them up again
+function Phone.Again(name, frame)
+	local S = frame and found[frame]
+	if S and S.On then
+		undo(S)
+		for _, page in pairs(S.Pages) do
+			page:Destroy()
+		end
+		S.Aside:Destroy()
+		found[frame] = nil
+		Phone.Apply(name, frame)
+	end
+end
+
+return Phone

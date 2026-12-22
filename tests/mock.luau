@@ -518,7 +518,10 @@ local ISA = {
 		return GUIOBJ[c]
 	end,
 	GuiBase2d = function(c)
-		return GUIOBJ[c]
+		return GUIOBJ[c] or c == "ScreenGui"
+	end,
+	GuiButton = function(c)
+		return c == "TextButton" or c == "ImageButton"
 	end,
 	LayerCollector = function(c)
 		return c == "ScreenGui" or c == "BillboardGui" or c == "SurfaceGui"

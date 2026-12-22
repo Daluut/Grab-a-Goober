@@ -18,7 +18,7 @@
 	  "Board" boardId   a leaderboard (Duels.Leaderboard), answered with Net "Board"
 	  "Rematch" (results screen), shop "Buy" id / "Equip" id, "GetProfile", "SaveSettings" t
 	  PARTY (Duels.Party): "PartyCreate", "PartyJoin" code, "PartyLeave", "PartyInvite" userId,
-	  "PartyAnswer" code yes, "PartyTeam" 1|2, "PartyMode" "1v1"|"2v2"|"ko", "PartyMap" mapId, "PartyFighter" n,
+	  "PartyAnswer" code yes, "PartyTeam" 1|2, "PartyPlan" "Casual2"|"Ranked2"|"Private", "PartyMode" "1v1"|"2v2"|"ko", "PartyMap" mapId, "PartyFighter" n,
 	  "PartyKick" userId, "PartyStart"
 	Server -> client "Busy": every instance is in use (a private mode could not start).
 	  "Report" t   a player from your last match (Duels.Reports)
@@ -530,9 +530,9 @@ function Handlers.TrainSwap(player, n)
 end
 
 -- PARTY
-function Handlers.PartyCreate(player)
+function Handlers.PartyCreate(player, plan)
 	if not Party.Of(player) then
-		Party.Create(player)
+		Party.Create(player, V.OneOf(plan, DuelConfig.Party.Plans))
 	end
 end
 
@@ -567,6 +567,12 @@ end
 function Handlers.PartyTeam(player, team)
 	if V.Int(team, 1, 2) then
 		Party.SetTeam(player, team)
+	end
+end
+
+function Handlers.PartyPlan(player, plan)
+	if V.OneOf(plan, DuelConfig.Party.Plans) then
+		Party.SetPlan(player, plan)
 	end
 end
 

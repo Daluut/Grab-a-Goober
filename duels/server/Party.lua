@@ -6,15 +6,16 @@
 	  server (Party.Arrived: on another server the friend is sent here first).
 	Each member has a side (Team 1 left, 2 right) and a fighter. The host picks the mode ("1v1" | "2v2") and
 	the stage, then starts: 1V1 needs exactly two members, one a side; 2V2 two a side at most, empty seats
-	are CPU fighters (always shown as CPU). The match is a "party" match instance (MatchManager.Party);
+	are CPU fighters (always shown as CPU). What the party is FOR is its plan: "Casual2" | "Ranked2" (one or two
+	friends go online together, Party.Queue) or "Private" (the match described here, Party.Start). The match is a "party" match instance (MatchManager.Party);
 	when anyone leaves it, everyone is back in the party lobby.
-	Server -> client Net: "Party" snapshot | false (not in a party), "PartyInvite" { Code, From },
+	Server -> client Net: "Party" snapshot | false (not in a party), "PartyInvite" { Code, From, Plan, Mode },
 	  "PartyNote" text (someone joined / left, why a start was refused)
-	Snapshot: { Code, Mode, MapId, InMatch, Host = userId, Members = { { UserId, Name, Team, Fighter, Host } } }
+	Snapshot: { Code, Plan, Mode, MapId, InMatch, Host = userId, Members = { { UserId, Name, Team, Fighter, Host } } }
 
 	Party.Init(net, MatchManager)   Party.Create(p)   Party.Join(p, code) -> ok, why   Party.Leave(p)
 	Party.Invite(p, userId)   Party.Answer(p, code, yes)   Party.SetTeam(p, team)   Party.SetMode(p, mode)
-	Party.SetMap(p, mapId)   Party.SetFighter(p, n)   Party.Kick(p, userId)   Party.Start(p) -> ok, why
+	Party.SetPlan(p, plan)   Party.SetMap(p, mapId)   Party.SetFighter(p, n)   Party.Kick(p, userId)   Party.Start(p) -> ok, why
 	Party.Of(p) -> party   Party.Seats(party) -> seats | nil, why   Party.MatchEnded(inst, leaver)
 	Party.Arrived(p, launchData)   Party.Code() -> a new unused code
 ]]
@@ -38,7 +39,7 @@ local function snapshot(pt)
 	for _, p in ipairs(members(pt)) do
 		table.insert(list, { UserId = p.UserId, Name = p.DisplayName, Team = pt.Team[p], Fighter = pt.Fighter[p], Host = p == pt.Host })
 	end
-	return { Code = pt.Code, Mode = pt.Mode, Rules = pt.Rules, MapId = pt.MapId, InMatch = pt.InMatch == true, Host = pt.Host.UserId, Members = list }
+	return { Code = pt.Code, Plan = pt.Plan, Mode = pt.Mode, Rules = pt.Rules, MapId = pt.MapId, InMatch = pt.InMatch == true, Host = pt.Host.UserId, Members = list }
 end
 
 local function send(pt)
@@ -97,13 +98,13 @@ function Party.Of(p)
 	return of[p]
 end
 
-function Party.Create(p)
+function Party.Create(p, plan)
 	Party.Leave(p)
 	local code = Party.Code()
 	if not code then
 		return nil
 	end
-	local pt = { Code = code, Host = p, Members = {}, Team = {}, Fighter = {}, Mode = "1v1", Rules = "Duel", MapId = "Random", InMatch = false }
+	local pt = { Code = code, Host = p, Members = {}, Team = {}, Fighter = {}, Plan = DuelConfig.Party.Plans[plan] and plan or "Casual2", Mode = "1v1", Rules = "Duel", MapId = "Random", InMatch = false }
 	parties[code] = pt
 	add(pt, p)
 	send(pt)
@@ -173,7 +174,7 @@ function Party.Invite(p, userId)
 	end
 	invites[target] = invites[target] or {}
 	invites[target][pt.Code] = os.clock() + P.InviteTime
-	net:FireClient(target, "PartyInvite", { Code = pt.Code, From = p.DisplayName })
+	net:FireClient(target, "PartyInvite", { Code = pt.Code, From = p.DisplayName, Plan = pt.Plan, Mode = pt.Mode })
 	net:FireClient(p, "PartyNote", "INVITE SENT TO " .. target.DisplayName:upper())
 	return true
 end
@@ -202,6 +203,15 @@ function Party.SetTeam(p, team)
 	end
 	pt.Team[p] = team
 	send(pt)
+end
+
+-- what the party is for (DuelConfig.Party.Plans): the host decides
+function Party.SetPlan(p, plan)
+	local pt = of[p]
+	if pt and pt.Host == p and not pt.InMatch and type(plan) == "string" and DuelConfig.Party.Plans[plan] and pt.Plan ~= plan then
+		pt.Plan = plan
+		send(pt)
+	end
 end
 
 function Party.SetMode(p, mode)
@@ -290,6 +300,12 @@ function Party.Start(p, mapId)
 	if not seats then
 		net:FireClient(p, "PartyNote", why)
 		return false, why
+	end
+	for _, q in ipairs(members(pt)) do
+		if MM.Mid(q) then
+			net:FireClient(p, "PartyNote", q.DisplayName:upper() .. " IS STILL IN A MATCH")
+			return false, "mid"
+		end
 	end
 	pt.InMatch = true
 	local inst = MM.Party(p, seats, pt.Mode, mapId, pt.Rules)

@@ -366,6 +366,16 @@ function AdminPanel.Build(pg, remote, shopScreen)
 	ui.Open.Activated:Connect(function()
 		AdminPanel.Open()
 	end)
+	-- a phone's corner holds BACK: the admin button sits in the middle of the bottom edge there, big enough to tap
+	local function seat()
+		local phone = Kit.Compact()
+		ui.Open.AnchorPoint = phone and Vector2.new(0.5, 1) or Vector2.new(1, 0)
+		ui.Open.Position = phone and UDim2.new(0.5, 0, 1, 0) or UDim2.new(1, -8, 0, 8)
+		ui.Open.Size = phone and UDim2.fromOffset(84, 48) or UDim2.fromOffset(84, 28)
+		ui.Open.BackgroundTransparency = phone and 0.35 or 0
+	end
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(seat)
+	seat()
 	local function who()
 		ui.Open.Visible = me:GetAttribute("Admin") == true
 		if not ui.Open.Visible then

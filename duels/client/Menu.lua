@@ -33,6 +33,7 @@ local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local BootTransition = require(script.Parent:WaitForChild("BootTransition"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
+local Phone = require(script.Parent:WaitForChild("Phone"))
 local TutorialPrompt = require(script.Parent:WaitForChild("TutorialPrompt"))
 local TrainingPanel = require(script.Parent:WaitForChild("TrainingPanel"))
 local DuelMusic = require(script.Parent:WaitForChild("DuelMusic"))
@@ -467,6 +468,7 @@ local function swap(name, arg)
 	if box then
 		Kit.enter(box)
 	end
+	Phone.Apply(name, s and s.Frame)
 end
 
 function Menu.Go(name, arg)
@@ -605,6 +607,16 @@ end
 
 -- the online results: straight back in line for the same mode with the same fighter
 function Menu.NextMatch(modeId)
+	-- a party looks for its next match together: the leader asks for both
+	local pt = PartyScreen.State
+	if pt and #pt.Members > 1 and Modes.Get(modeId) and Modes.Get(modeId).Size == 4 then
+		if pt.Host == game:GetService("Players").LocalPlayer.UserId then
+			net:FireServer("PartyQueue", modeId)
+		else
+			Menu.Toast("THE PARTY LEADER STARTS THE NEXT MATCH", 3)
+		end
+		return
+	end
 	Menu.QueueMode = modeId
 	net:FireServer("Queue", modeId, Menu.Chosen)
 end
@@ -660,7 +672,8 @@ function Menu.Init(remote)
 	if UIS.TouchEnabled then
 		gui.IgnoreGuiInset = false
 		pcall(function()
-			gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+			-- (a phone has no height to spare: its screens keep clear of Roblox's corner buttons themselves, Phone.lua)
+			gui.ScreenInsets = Kit.Compact() and Enum.ScreenInsets.DeviceSafeInsets or Enum.ScreenInsets.CoreUISafeInsets
 		end)
 		Kit.SafeInsets = true
 	end
@@ -709,7 +722,7 @@ function Menu.Init(remote)
 		elseif msg == "Party" then
 			PartyScreen.Apply(a)
 		elseif msg == "PartyInvite" then
-			PartyScreen.Invite(gui, a)
+			PartyScreen.Invite(over, a)
 		elseif msg == "PartyNote" and type(a) == "string" then
 			Menu.Toast(a, 3)
 		elseif msg == "Rewards" then
@@ -789,7 +802,7 @@ function Menu.Init(remote)
 		if processed then
 			return
 		end
-		if Confirm.OnKey(io.KeyCode) or RankView.OnKey(io.KeyCode) or ReportScreen.OnKey(io.KeyCode) then -- (a window over everything takes the keys)
+		if Confirm.OnKey(io.KeyCode) or PartyScreen.OnKey(io.KeyCode) or RankView.OnKey(io.KeyCode) or ReportScreen.OnKey(io.KeyCode) then -- (a window over everything takes the keys)
 			return
 		end
 		if Menu.Current == "Game" then
@@ -831,6 +844,12 @@ function Menu.Init(remote)
 			sc:Step(now)
 		end
 		Menu.Letterbox(sc and sc.Frame)
+		if now >= (Menu.NextPhone or 0) then
+			Menu.NextPhone = now + 0.25
+			if sc and sc.Frame then
+				Phone.Apply(Menu.Current, sc.Frame)
+			end
+		end
 	end)
 	Menu.Go("Main")
 	-- the 8-bit wipe into the menu; the menu's entrance (the logo slam) starts again as the wipe begins

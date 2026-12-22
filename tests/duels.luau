@@ -6107,6 +6107,7 @@ do -- PARTY on screen: PLAY > PARTY, create, a friend joins, 2V2 with a CPU seat
 	settle()
 	local pb = gui:FindFirstChild("Party").Stage.Box
 	check(Menu.Current == "Party" and pb.Out.Visible and not pb.In.Visible, "PARTY: not in one yet, CREATE or JOIN WITH A CODE")
+	check(PartyC.Want == "Private", "the PRIVATE MATCH tile makes a party for that")
 	click(pb.Out.Btn_CREATE)
 	E.__STEP(0.2)
 	local snap = PartyC.State
@@ -6226,15 +6227,84 @@ do -- PARTY on screen: PLAY > PARTY, create, a friend joins, 2V2 with a CPU seat
 	E.__STEP(0.2)
 	check(PartyC.State == nil and pb.Out.Visible and PartyS.Of(p1) == nil, "LEAVE PARTY")
 	Net.OnServerEvent:Fire(friend, "PartyLeave")
-	-- an invite pops up over the menus
+	-- the home screen's party panel, and what a party is for
+	local MainC = Menu.Screens.Main
+	check(MainC.PartyHead.Text == "PLAY WITH FRIENDS", "home: no party, PLAY WITH FRIENDS")
+	send(p1, "PartyCreate", "Nonsense")
+	E.__STEP(0.2)
+	check(PartyC.State.Plan == "Casual2" and pb.In.Btn_START.Label.Text == "FIND MATCH" and not pb.In.Btn_MODE.Visible and pb.In.Side2.Seat1.Who.Text == "RIVAL 1", "a new party is for CASUAL 2V2: one button, FIND MATCH")
+	check(MainC.PartyHead.Text == "PARTY 1/2: CASUAL 2V2", "home: the panel shows the party (" .. MainC.PartyHead.Text .. ")")
+	click(pb.In.Btn_PLANRANKED2)
+	E.__STEP(0.2)
+	check(PartyC.State.Plan == "Ranked2", "RANKED 2V2 tab")
+	send(p1, "PartyPlan", "Cheats")
+	send(p1, "PartyPlan", 5)
+	E.__STEP(0.2)
+	check(PartyC.State.Plan == "Ranked2", "an unknown plan changes nothing")
+	send(p1, "PartyLeave")
+	E.__STEP(0.2)
+	-- an invite pops up over the menus and over a fight, on a computer and on a phone, for every mode: its words can be
+	-- read and its buttons pressed
+	local over = p1.PlayerGui:FindFirstChild("DuelOver")
+	local UiCheck = env.require(cfolder.UiCheck)
+	local WORDS = { Casual2 = "INVITED YOU TO CASUAL 2V2", Ranked2 = "INVITED YOU TO RANKED 2V2", Private = "INVITED YOU TO A PRIVATE MATCH" }
+	send(friend, "PartyCreate")
+	local fcode = PartyS.Of(friend).Code
+	for _, where in ipairs({ "Main", "Game" }) do
+		if where == "Game" then
+			E.__STEP(DuelConfig.PickCooldown)
+			send(p1, "Train", 1)
+			E.__STEP(1)
+		else
+			Menu.Go("Main")
+			settle()
+		end
+		for _, size in ipairs({ { 1920, 1080 }, { 640, 360 } }) do
+			E.__VIEWPORT(size[1], size[2])
+			E.workspace.CurrentCamera.ViewportSize = E.Vector2.new(size[1], size[2])
+			E.__STEP(0.4)
+			for _, plan in ipairs(DuelConfig.Party.PlanOrder) do
+				send(friend, "PartyPlan", plan)
+				E.__STEP(0.3)
+				send(friend, "PartyInvite", p1.UserId)
+				E.__STEP(0.2)
+				local w = over:FindFirstChild("PartyInvite")
+				check(w and w.Line.Text:find(WORDS[plan], 1, true) and w.Btn_JOIN.Label.Text:find("JOIN", 1, true), where .. " " .. size[2] .. "p: " .. plan .. " invite names the player and the mode")
+				local bad = w and UiCheck.Scan(w, size[2] < 500 and { Text = 14, Touch = 48 } or {}) or {}
+				check(#bad == 0, "  its text shows and its buttons can be pressed" .. (bad[1] and (": " .. bad[1].Kind .. " " .. bad[1].Path .. " " .. bad[1].Info) or ""))
+				if plan == "Ranked2" then
+					send(friend, "PartyLeave") -- (the code dies: joining is refused, and the window still closes)
+					PartyC.OnKey(E.Enum.KeyCode.N)
+					send(friend, "PartyCreate")
+				elseif w then
+					click(plan == "Casual2" and w.Btn_JOIN or w.Btn_DECLINE)
+					E.__STEP(0.2)
+					check((PartyS.Of(p1) ~= nil) == (plan == "Casual2") and over:FindFirstChild("PartyInvite") == nil and (Menu.Current == "Game") == (where == "Game"), "  the answer counts, and " .. (where == "Game" and "the fight goes on" or "JOIN opens the party"))
+					send(p1, "PartyLeave")
+					if where == "Main" then
+						settle()
+						Menu.Go("Main")
+						settle()
+					end
+				end
+				E.__STEP(0.3)
+			end
+		end
+		E.__VIEWPORT(1920, 1080)
+		E.workspace.CurrentCamera.ViewportSize = E.Vector2.new(1920, 1080)
+	end
+	send(p1, "Leave")
+	Net.OnServerEvent:Fire(friend, "PartyLeave")
+	E.__STEP(0.3)
+	-- DECLINE
 	send(friend, "PartyCreate")
 	send(friend, "PartyInvite", p1.UserId)
 	E.__STEP(0.1)
-	local pop = gui:FindFirstChild("PartyInvite")
-	check(pop ~= nil and pop.Line.Text:find("INVITES YOU", 1, true) ~= nil, "a friend's invite pops up with ACCEPT / DECLINE")
+	local pop = over:FindFirstChild("PartyInvite")
+	check(pop ~= nil and pop.Line.Text:find("INVITED YOU", 1, true) ~= nil, "a friend's invite pops up with JOIN / DECLINE")
 	click(pop.Btn_DECLINE)
 	E.__STEP(0.1)
-	check(gui:FindFirstChild("PartyInvite") == nil and PartyS.Of(p1) == nil, "DECLINE: not in the party")
+	check(over:FindFirstChild("PartyInvite") == nil and PartyS.Of(p1) == nil, "DECLINE: not in the party")
 	Net.OnServerEvent:Fire(friend, "PartyLeave")
 	Menu.Go("Main")
 	settle()
