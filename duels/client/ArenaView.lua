@@ -28,10 +28,12 @@ ArenaView.EffectKinds = { Stars = true, Glow = true, Petals = true, Embers = tru
 	Grid = true, Banners = true, Train = true, Blink = true, Pulse = true, Flow = true, Glint = true,
 	Smoke = true, Mist = true, Splash = true, Flash = true, Bubbles = true, Bolt = true, School = true }
 ArenaView.ForeZ = 0.8 -- the foreground layer's depth (in front of the fighters at z = 0)
+local FxConfig = require(RS.Duels:WaitForChild("FxConfig"))
 local A, P = DuelConfig.Arena, DuelConfig.Pixel
 local folder, conn
 local S = 1 -- screen pixels per art pixel (CameraRig's whole-number scale): the canvases draw at screen size
 local layers = {}
+local react = { At = -math.huge, Power = 0, Side = 1, Embers = -math.huge } -- how the stage answers the fight (ArenaView.React)
 
 -- a position or size in art pixels, drawn S screen pixels each
 local function px(x, y)
@@ -288,7 +290,12 @@ function ArenaView.Build(mapId, rules)
 			end
 		end
 	end
-	function K.Glow(e) -- lanterns, windows: warm squares in two rings that breathe and flicker
+	-- the stage answers the fight (ArenaView.React): how far a lantern's light swings, how hard the wind blows
+	local function gust()
+		local age = os.clock() - react.At
+		return age < FxConfig.Arena.Sway and react.Power * (1 - age / FxConfig.Arena.Sway) or 0, age
+	end
+	function K.Glow(e) -- lanterns, windows: warm squares in two rings that breathe and flicker, and swing when the floor shakes
 		local list = {}
 		local size, k = e.Size or 6, e.Strength or 1
 		local c1, c2 = e.Color and col(e.Color) or rgb(255, 150, 60), e.Core and col(e.Core) or rgb(255, 214, 130)
@@ -302,8 +309,11 @@ function ArenaView.Build(mapId, rules)
 				local n = math.sin(t * 2.1 + g.seed) * 0.5 + math.sin(t * 11.3 + g.seed * 3) * 0.25 + (math.sin(t * 23 + g.seed) > 0.93 and 0.4 or 0)
 				g.outer.BackgroundTransparency = math.clamp(0.9 - n * 0.04 * k, 0.82, 0.96)
 				g.inner.BackgroundTransparency = math.clamp(0.8 - n * 0.08 * k, 0.66, 0.92)
-				local grow = n > 0.45 and 1 or 0 -- the flame swells by one pixel now and then
-				g.outer.Position = px(g.x - size - grow, g.y - size - grow)
+				local power, age = gust()
+				local grow = (n > 0.45 and 1 or 0) + (power > 0.5 and 1 or 0) -- the flame swells by one pixel now and then
+				local sway = math.floor(math.sin(age * 9 + g.seed) * power * FxConfig.Arena.SwayPx + 0.5)
+				g.outer.Position = px(g.x - size - grow + sway, g.y - size - grow)
+				g.inner.Position = px(g.x - size // 2 + sway, g.y - size // 2)
 				g.outer.Size = px((size + grow) * 2, (size + grow) * 2)
 			end
 		end
@@ -323,10 +333,18 @@ function ArenaView.Build(mapId, rules)
 			reset(p, true)
 			list[i] = p
 		end
+		local burst = 0
 		return function(t, dt)
+			local power = gust()
+			if power > 0 and react.At ~= burst then -- shaken loose: half of them start again at the crown
+				burst = react.At
+				for i = 1, #list // 2 do
+					reset(list[i], false)
+				end
+			end
 			for _, p in ipairs(list) do
-				p.x += (p.vx + math.sin(t * 2 + p.ph) * 6) * dt
-				p.y += p.vy * dt
+				p.x += (p.vx + math.sin(t * 2 + p.ph) * 6 + react.Side * 70 * power) * dt
+				p.y += (p.vy - 26 * power * math.sin(p.ph)) * dt
 				if p.y > MH - 2 or p.x < -2 then
 					reset(p, false)
 				end
@@ -704,6 +722,30 @@ function ArenaView.Build(mapId, rules)
 			end
 		end
 	end
+	do -- EMBERS OF AN ULTIMATE: they rise from the whole floor while one is on, on every stage, in its colour
+		local list = {}
+		for i = 1, lite and FxConfig.Arena.UltEmbers // 2 or FxConfig.Arena.UltEmbers do
+			local e = { f = frame(mid, 0, 0, i % 3 == 0 and 2 or 1, i % 3 == 0 and 2 or 1, accent, 0, 5), ph = rng:NextNumber(0, 1), x = rng:NextInteger(0, W - 1), v = rng:NextNumber(40, 90), s = rng:NextNumber(0, 6) }
+			e.f.Visible = false
+			list[i] = e
+		end
+		local on = false
+		table.insert(tickers, function(t)
+			local want = os.clock() < react.Embers
+			if want or on then
+				for i, e in ipairs(list) do
+					local h = (t * e.v / 100 + e.ph) % 1 -- 0 at the floor .. 1 gone
+					e.f.Visible = want and h < 0.9
+					if want then
+						e.f.BackgroundColor3 = i % 4 == 0 and Color3.new(1, 1, 1) or react.Color or accent
+						e.f.Position = px(math.floor(e.x + math.sin(t * 3 + e.s) * 3), math.floor(MH - 2 - h * 110))
+						e.f.BackgroundTransparency = h > 0.65 and 0.5 or 0
+					end
+				end
+				on = want
+			end
+		end)
+	end
 	folder.Parent = workspace
 
 	local t = 0
@@ -727,6 +769,19 @@ function ArenaView.Build(mapId, rules)
 		end
 	end)
 	return folder
+end
+
+-- the stage answers a heavy hit ("Heavy", x), a K.O. ("Ko", x) or an ultimate ("Ult", x, its colour): lanterns swing, petals
+-- come loose, embers rise
+function ArenaView.React(kind, x, color)
+	if Kit.ReduceMotion then
+		return
+	end
+	react.At, react.Power = os.clock(), FxConfig.Arena[kind] or 0.5
+	react.Side = math.random() < 0.5 and -1 or 1
+	if kind == "Ult" then
+		react.Embers, react.Color = os.clock() + FxConfig.Arena.EmberTime, color
+	end
 end
 
 -- darken the stage behind the fighters: a colour and how clear it stays (1 = off)

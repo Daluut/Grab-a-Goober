@@ -613,10 +613,13 @@ DuelConfig.Sfx = { Hover = 128062630497183, Move = 108561024002096, Select = 136
 	-- 0 = not uploaded yet: SfxStandIn plays instead
 	Claw = 0, Roar = 0, Zap = 0, Beam = 0, Palm = 0, Seed = 0, Cleave = 0, Seal = 0, Lantern = 0, Punch = 0, Blink = 0, Ice = 0,
 	Bell = 0, Piston = 0, Charge = 0, Spring = 0, Wing = 0, Ink = 0, Quake = 0, Blade = 0, Shadow = 0, Knife = 0,
+	-- a counter hit, a heavy fighter landing, the combo callouts at 5 / 10 / 15 / 20 (tools/duel_audio.py --effects)
+	CounterHit = 0, LandHeavy = 0, Combo = 0,
 	-- defence: parry.ogg, guard_break.ogg, throw.ogg, tech.ogg, burst.ogg
 	Parry = 100051021613100, GuardBreak = 88364589662137, Throw = 108940262905337, Tech = 98767070257446, Burst = 103323818067255 }
 -- a sound with no id yet plays one of the uploaded ones, at its own pitch: { name, pitch }
 DuelConfig.SfxStandIn = {
+	CounterHit = { "HitHeavy", 1.3 }, LandHeavy = { "Land", 0.6 }, Combo = { "Confirm", 1.1 },
 	Claw = { "Swing", 1.15 }, Roar = { "Burst", 0.7 }, Zap = { "Shot", 1.35 }, Beam = { "Shot", 0.8 }, Palm = { "Swing", 0.9 }, Seed = { "Jump", 0.8 },
 	Cleave = { "Swing", 0.7 }, Seal = { "Tech", 0.8 }, Lantern = { "Throw", 1.1 }, Punch = { "Dash", 0.95 }, Blink = { "Tech", 1.3 }, Ice = { "Parry", 0.75 },
 	Bell = { "Parry", 0.95 }, Piston = { "Dash", 0.8 }, Charge = { "Tech", 0.6 }, Spring = { "Jump", 1.2 }, Wing = { "Dash", 1.15 }, Ink = { "Land", 0.8 },

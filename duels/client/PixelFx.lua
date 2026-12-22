@@ -14,19 +14,29 @@
 	For the ultimates: Claw (three rakes), XSlash, Seal (a square stamp), Bolt (zigzag lightning), Spikes (rising
 	from the floor: ice or roots), Crack (a floor crack with chips), Hand (an open hand).
 
+	Hits, one shape each: HitLight, HitHeavy, HitCounter, HitBlock, HitPerfect, HitGrab. On the floor: DashDust, JumpDust, LandRing.
+	PixelFx.Trail(shape, style) -> the name of that swing in a weapon's own look (FxConfig.Trails)
+
 	PixelFx.Play(host, shape, color, opts) -> fx   host = a GuiObject or BillboardGui the effect fills
-	    opts: Mirror (face left), Fps (default 20), Loop, DestroyHost (remove the host when it ends)
+	    opts: Mirror (face left), Fps (default 20), Loop, DestroyHost (remove the host when it ends),
+	    Canvas (a canvas that stays with its host: FxPool), Done (called when it ends)
+	PixelFx.Canvas(cells) -> a canvas with its pixels made ahead of time; every other effect borrows one from a shelf and
+	    gives it back, so nothing is created in a fight
+	PixelFx.Print(canvas, text) -> w, h   a number in outlined pixel digits
 	PixelFx.Runs(shape, frame) -> { { X, Y, Len, Shade } }   PixelFx.Frames(shape) -> count
 	PixelFx.Step(now)   advance every effect; call every frame
 	PixelFx.Stop(fx)
 ]]
+local FxConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Duels"):WaitForChild("FxConfig"))
+
 local PixelFx = {}
 
 local WHITE = Color3.new(1, 1, 1)
 local INK = Color3.fromRGB(20, 13, 28)
-local MAX_LIVE = 10 -- effects at once (the oldest is dropped), so a flurry stays cheap on phones
+local MAX_LIVE = 14 -- effects at once (the oldest is dropped), so a flurry stays cheap on phones
 
-local function slashRule(span, rOut, cx, thick)
+local function slashRule(span, rOut, cx, thick, look)
+	thick *= look and look.Thick or 1
 	return function(u, v, f, x, y)
 		local du = u - cx
 		local r = math.sqrt(du * du + v * v)
@@ -41,13 +51,28 @@ local function slashRule(span, rOut, cx, thick)
 		end
 		local t = thick * (1 - (math.abs(a) / span) ^ 2) * (f == 1 and 0.6 or f == 4 and 0.75 or f == 5 and 0.45 or 1)
 		local d = rOut - r
+		if look and f < 5 then -- (the last frame is nearly gone as it is)
+			local arc = a + span -- degrees from the top of the arc
+			if look.Wave then
+				d += math.abs((arc / 7) % 2 - 1) * look.Wave - look.Wave
+			end
+			if look.Dash and arc % look.Dash[1] > look.Dash[1] * look.Dash[2] then
+				return 0
+			end
+			if look.Bands and d % look.Bands[1] > look.Bands[1] - look.Bands[2] then
+				return 0
+			end
+			if look.Rag and d > t * 0.45 and (x * 7 + y * 13 + (x * y) % 5) % 4 < 2 then
+				return 0
+			end
+		end
 		if d < 0 or d > t then
 			return 0
 		end
-		if f >= 4 and d > 1 and (x + y) % 2 == 0 then
+		if f >= 4 and d > 1 and y % 2 == 0 then -- (it goes in lines, not in a checkerboard: a fifth of the pieces to draw)
 			return 0
 		end
-		if f == 5 and (x + y) % 3 ~= 0 then
+		if f == 5 and y % 4 ~= 1 then
 			return 0
 		end
 		if d < 1 then
@@ -55,7 +80,7 @@ local function slashRule(span, rOut, cx, thick)
 		elseif d < 2 then
 			return 3
 		elseif d < t - 0.8 then
-			return 2
+			return look and look.Pale and 3 or 2
 		end
 		return 1
 	end
@@ -473,6 +498,128 @@ local function gone(u, v, f, x, y)
 	return math.abs(du) < w * 0.35 and 3 or 2
 end
 
+-- THE HITS, each its own shape (FxConfig.Hits)
+local function hitLight(u, v, f, x, y) -- a small four-point glint
+	local a, b = math.abs(u), math.abs(v)
+	local R = ({ 3, 7, 9, 10 })[f]
+	local inner = ({ 0, 0, 2.5, 6 })[f]
+	local far = math.max(a, b)
+	if far > R or far < inner or math.min(a, b) > math.max(0.6, (R - far) * 0.28) then
+		return 0
+	end
+	return f <= 2 and (far < R * 0.5 and 4 or 3) or (far > R - 2 and 2 or 3)
+end
+local function hitHeavy(u, v, f, x, y) -- a thick, uneven eight-point blast with a hot core
+	local r, a = math.sqrt(u * u + v * v), math.deg(math.atan2(v, u))
+	local k = (a + 360 + 11) % 45 / 45 -- 0..1 inside one point
+	local n = math.floor(((a + 371) % 360) / 45)
+	local reach = ({ 6, 13, 16, 17, 18 })[f] * (n % 2 == 0 and 1 or 0.62)
+	local edge = reach * (1 - math.abs(k * 2 - 1)) ^ 0.7 + ({ 3, 5, 3, 0, 0 })[f]
+	local hole = ({ 0, 0, 4, 9, 13 })[f]
+	if r > edge or r < hole then
+		return 0
+	end
+	if f == 5 and y % 3 ~= 0 then
+		return 0
+	end
+	local q = r / math.max(edge, 1)
+	return q < 0.45 and 4 or q < 0.7 and 3 or q < 0.9 and 2 or 1
+end
+local function hitCounter(u, v, f, x, y) -- a broken red cross in a cracked ring
+	local r = math.sqrt(u * u + v * v)
+	local d1, d2 = math.abs(u - v) * 0.707, math.abs(u + v) * 0.707
+	local R = ({ 5, 12, 15, 17, 18 })[f]
+	local w = ({ 2.4, 2.2, 1.6, 1.1, 0.7 })[f]
+	if r <= R and r >= ({ 0, 0, 3, 8, 13 })[f] and math.min(d1, d2) <= w * (1 - r / (R + 4)) + 0.4 then
+		return math.min(d1, d2) < w * 0.4 and 4 or 3
+	end
+	local ringAt = ({ 0, 8, 12, 14, 15.5 })[f]
+	local seg = math.floor((math.deg(math.atan2(v, u)) + 360) / 30) % 2
+	if f >= 2 and math.abs(r - ringAt) < (f >= 4 and 0.6 or 1.1) and seg == 0 then
+		return f >= 4 and 1 or 2
+	end
+	return 0
+end
+local function hitBlock(u, v, f, x, y) -- a curved guard plate, breaking into chips
+	local cx = -9
+	local r = math.sqrt((u - cx) ^ 2 + v * v)
+	local a = math.deg(math.atan2(v, u - cx))
+	local R = ({ 11, 12, 13, 14 })[f]
+	local d = R - r
+	if math.abs(a) > ({ 34, 44, 46, 46 })[f] or d < 0 or d > ({ 3.4, 2.8, 2, 1.2 })[f] then
+		return 0
+	end
+	if f >= 3 and math.floor((a + 50) / 12) % 2 == 0 then
+		return 0
+	end
+	return d < 1 and 4 or d < 2 and 3 or 2
+end
+local function hitPerfect(u, v, f, x, y) -- a hard diamond with a second one opening inside it
+	local m = math.abs(u) * 1.15 + math.abs(v)
+	local R = ({ 5, 11, 15, 17, 18 })[f]
+	if m > R then
+		return 0
+	end
+	if m > R - ({ 5, 2.6, 2, 1.4, 1 })[f] then
+		return f <= 3 and 4 or 3
+	end
+	local R2 = R - ({ 9, 5, 5, 5, 5 })[f]
+	if m < R2 and m > R2 - 1.5 and f < 5 then
+		return 2
+	end
+	return (math.abs(u) < 0.6 or math.abs(v) < 0.6) and f <= 3 and 3 or 0
+end
+local function hitGrab(u, v, f, x, y) -- four corners snapping shut
+	local a, b = math.abs(u), math.abs(v)
+	local R = ({ 13, 9, 7, 7, 8 })[f]
+	local arm = ({ 5, 5, 6, 4, 2 })[f]
+	local onX, onY = a <= R and a > R - 2, b <= R and b > R - 2
+	if (onX and b <= R and b > R - arm) or (onY and a <= R and a > R - arm) then
+		return f == 3 and 4 or f <= 3 and 3 or 2
+	end
+	return 0
+end
+-- ON THE FLOOR (the middle of the bottom row is the feet)
+local function blob(u, v, cx, cy, r)
+	local d = math.sqrt((u - cx) ^ 2 + (v - cy) ^ 2)
+	return d <= r and (d < r * 0.5 and v < cy and 3 or d < r * 0.82 and 2 or 1) or 0
+end
+local function firstOf(...)
+	for i = 1, select("#", ...) do
+		local s = select(i, ...)
+		if s > 0 then
+			return s
+		end
+	end
+	return 0
+end
+local function dashDust(u, v, f, x, y) -- kicked up behind a dash (it runs to the left)
+	local t = f / 5
+	if f == 5 and (x + y) % 2 == 0 then
+		return 0
+	end
+	return firstOf(blob(u, v, 6 - 9 * t, 11.5 - 1 * t, 3.4 * (1.1 - t * 0.7)), blob(u, v, 7 - 15 * t, 11.5 - 3 * t, 3 * (1.15 - t * 0.7)),
+		blob(u, v, 8 - 21 * t, 12.4 - 2 * t, 2.3 * (1.2 - t * 0.7)), (f <= 3 and math.abs(v - 9) < 0.6 and u < 6 - 6 * t and u > 0 - 16 * t) and 2 or 0)
+end
+local function jumpDust(u, v, f, x, y) -- pushed out to both sides
+	local t = f / 4
+	if f == 4 and (x + y) % 2 == 0 then
+		return 0
+	end
+	local s = math.abs(u)
+	return firstOf(blob(s, v, 2 + 9 * t, 10.2 - 1.5 * t, 3.1 * (1.1 - t * 0.65)), blob(s, v, 1 + 5 * t, 11.4, 2.4 * (1.1 - t * 0.6)))
+end
+local function landRing(u, v, f, x, y) -- a flat ring opening along the floor, with a puff at each end
+	local R = ({ 4, 8, 12, 15, 17 })[f]
+	local fv = (v - 8.5) * 3.2
+	local r = math.sqrt(u * u + fv * fv)
+	local d = R - r
+	if v > 5.5 and v < 11.6 and d >= 0 and d < ({ 3.4, 3, 2.4, 1.8, 1.2 })[f] and not (f >= 4 and (x + y) % 2 == 0) then
+		return d < 1.2 and 3 or 2
+	end
+	return f < 5 and blob(math.abs(u), v, R, 8.5 - f * 0.7, 2.6 - f * 0.4) or 0
+end
+
 -- N: grid size (art pixels); Zoom: how much bigger than the rule's own units; Frames; Rule(u, v, f, x, y) -> shade 0..4 (u, v from the middle, v down);
 -- Rot: degrees the rule is turned; SY: squash (a flat arc)
 PixelFx.Shapes = {
@@ -506,7 +653,51 @@ PixelFx.Shapes = {
 	Knife = { N = 16, Frames = 1, Rule = knife },
 	Lotus = { N = 30, Zoom = 1.2, Frames = 5, Rule = lotus },
 	Gone = { N = 28, Frames = 5, Rule = gone },
+	-- the hits and the floor (big: they stand BEHIND the fighters, so what reads is what flares out round them). Foot: how
+	-- far under the middle the floor is, in the rule's own units
+	RingBig = { N = 80, Zoom = 3.3, Frames = 5, Rule = function(u, v, f, x, y) -- (thins out in lines)
+		if f >= 4 and y % 3 ~= 0 then
+			return 0
+		end
+		return ring(u, v, f, 1, 0)
+	end },
+	HitLight = { N = 56, Zoom = 2.7, Frames = 4, Rule = hitLight },
+	HitHeavy = { N = 84, Zoom = 2.2, Frames = 5, Rule = function(u, v, f, x, y) -- (big, so in two shades: half the pieces)
+		local s = hitHeavy(u, v, f, x, y)
+		return s >= 3 and 4 or s > 0 and 2 or 0
+	end },
+	HitCounter = { N = 86, Zoom = 2.3, Frames = 5, Rule = hitCounter },
+	HitBlock = { N = 64, Zoom = 2.9, Frames = 4, Rule = hitBlock },
+	HitPerfect = { N = 80, Zoom = 2.1, Frames = 5, Rule = hitPerfect },
+	HitGrab = { N = 62, Zoom = 2.3, Frames = 5, Rule = hitGrab },
+	DashDust = { N = 42, Zoom = 1.5, Foot = 13, Frames = 5, Rule = dashDust },
+	JumpDust = { N = 40, Zoom = 1.5, Foot = 12.4, Frames = 4, Rule = jumpDust },
+	LandRing = { N = 54, Zoom = 1.5, Foot = 9.2, Frames = 5, Rule = landRing },
 }
+-- every swing in every weapon's own look: "Slash:Claw"
+do
+	local SWINGS = { Slash = { 52, 14.5, -4.5, 4.6 }, SlashUp = { 52, 14.5, -4.5, 4.6 }, SlashDown = { 52, 14.5, -4.5, 4.6 }, SlashBig = { 56, 20, -6, 6 }, Sweep = { 60, 17, -5, 4.2 } }
+	for name, a in pairs(SWINGS) do
+		for style, look in pairs(FxConfig.Trails) do
+			local s = table.clone(PixelFx.Shapes[name])
+			s.Rule = slashRule(a[1], a[2], a[3], a[4], look)
+			s.N, s.Zoom = math.floor(s.N * 0.7) * 2, s.Zoom * 1.4
+			PixelFx.Shapes[name .. ":" .. style] = s
+		end
+	end
+end
+-- the hits' cores: the same shapes small, drawn in front, where the blow lands
+for name, n in pairs({ HitLight = 22, HitHeavy = 34, HitCounter = 36, HitBlock = 28, HitPerfect = 32, HitGrab = 28 }) do
+	local s = table.clone(PixelFx.Shapes[name])
+	s.Zoom = s.Zoom * n / s.N
+	s.N = n
+	s.Rule = name == "HitHeavy" and hitHeavy or s.Rule
+	PixelFx.Shapes[name .. "Core"] = s
+end
+function PixelFx.Trail(shape, style)
+	local name = shape .. ":" .. tostring(style)
+	return PixelFx.Shapes[name] and name or shape
+end
 
 local cache = {}
 
@@ -566,6 +757,54 @@ function PixelFx.Shade(color, shade)
 end
 
 local live = {}
+local shelf = {} -- canvases waiting for the next effect
+
+local function cell(canvas)
+	local p = Instance.new("Frame")
+	p.BorderSizePixel = 0
+	p.ZIndex = canvas.Box.ZIndex
+	p.Visible = false
+	p.Parent = canvas.Box
+	table.insert(canvas.Pool, p)
+	return p
+end
+function PixelFx.Canvas(cells)
+	local box = Instance.new("Frame")
+	box.Name = "PixelFx"
+	box.BackgroundTransparency = 1
+	box.Size = UDim2.fromScale(1, 1)
+	local canvas = { Box = box, Pool = {} }
+	for _ = 1, cells or 0 do
+		cell(canvas)
+	end
+	return canvas
+end
+PixelFx.Cell = cell
+local function lend(z, need) -- the canvas with the closest number of pixels to what is wanted
+	local best
+	for i, c in ipairs(shelf) do
+		local off = math.abs(#c.Pool - need)
+		if not best or off < best[2] then
+			best = { i, off }
+		end
+	end
+	local canvas = best and table.remove(shelf, best[1]) or PixelFx.Canvas(0)
+	if canvas.Box.ZIndex ~= z then
+		canvas.Box.ZIndex = z
+		for _, p in ipairs(canvas.Pool) do
+			p.ZIndex = z
+		end
+	end
+	return canvas
+end
+local function giveBack(canvas)
+	for _, p in ipairs(canvas.Pool) do
+		p.Visible = false
+	end
+	canvas.Box.Parent = nil
+	canvas.Box.Size, canvas.Box.Position, canvas.Box.AnchorPoint = UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), Vector2.new(0, 0)
+	table.insert(shelf, canvas)
+end
 
 local function draw(fx, f)
 	local s = PixelFx.Shapes[fx.Shape]
@@ -574,11 +813,7 @@ local function draw(fx, f)
 	for i, r in ipairs(runs) do
 		local p = fx.Pool[i]
 		if not p then
-			p = Instance.new("Frame")
-			p.BorderSizePixel = 0
-			p.ZIndex = fx.ZIndex
-			p.Parent = fx.Box
-			fx.Pool[i] = p
+			p = cell(fx.Canvas)
 		end
 		local x = fx.Mirror and (N - r.X - r.Len) or r.X
 		p.Position = UDim2.fromScale(x / N, r.Y / N)
@@ -597,16 +832,22 @@ function PixelFx.Stop(fx)
 		return
 	end
 	fx.Dead = true
+	if fx.Kept then
+		fx.Box.Visible = false
+	elseif fx.Box.Parent then
+		giveBack(fx.Canvas)
+	end
 	if fx.DestroyHost and fx.Host then
 		fx.Host:Destroy()
-	elseif fx.Box then
-		fx.Box:Destroy()
 	end
 	for i, other in ipairs(live) do
 		if other == fx then
 			table.remove(live, i)
 			break
 		end
+	end
+	if fx.Done then
+		fx.Done(fx)
 	end
 end
 
@@ -620,15 +861,15 @@ function PixelFx.Play(host, shape, color, opts)
 			end
 		end
 	end
-	local box = Instance.new("Frame")
-	box.Name = "PixelFx_" .. shape
-	box.BackgroundTransparency = 1
-	box.Size = UDim2.fromScale(1, 1)
-	box.ZIndex = opts.ZIndex or 1
-	box.Parent = host
+	local canvas = opts.Canvas or lend(opts.ZIndex or 1, #PixelFx.Runs(shape, math.min(2, PixelFx.Shapes[shape].Frames)))
+	local box = canvas.Box
+	if not opts.Canvas then
+		box.Parent = host
+	end
+	box.Visible = true
 	local fx = {
-		Host = host, Box = box, Shape = shape, Color = color or WHITE, Mirror = opts.Mirror, Fps = opts.Fps or 20,
-		Loop = opts.Loop, DestroyHost = opts.DestroyHost, T0 = os.clock(), Pool = {}, ZIndex = opts.ZIndex or 1,
+		Host = host, Box = box, Canvas = canvas, Kept = opts.Canvas ~= nil, Shape = shape, Color = color or WHITE, Mirror = opts.Mirror, Fps = opts.Fps or 20,
+		Loop = opts.Loop, DestroyHost = opts.DestroyHost, T0 = os.clock(), Pool = canvas.Pool, ZIndex = opts.ZIndex or 1, Done = opts.Done,
 	}
 	table.insert(live, fx)
 	draw(fx, 1)
@@ -653,6 +894,71 @@ function PixelFx.Step(now)
 			end
 		end
 	end
+end
+
+-- NUMBERS in 5 x 7 pixel digits, two pixels thick strokes, with a dark outline
+local FONT = {
+	["0"] = "01110 11011 11011 11011 11011 11011 01110", ["1"] = "00110 01110 00110 00110 00110 00110 01111", ["2"] = "01110 11011 00011 00110 01100 11000 11111",
+	["3"] = "11110 00011 00011 01110 00011 00011 11110", ["4"] = "00011 00111 01111 11011 11111 00011 00011", ["5"] = "11111 11000 11110 00011 00011 11011 01110",
+	["6"] = "01110 11000 11110 11011 11011 11011 01110", ["7"] = "11111 00011 00110 00110 01100 01100 01100", ["8"] = "01110 11011 11011 01110 11011 11011 01110",
+	["9"] = "01110 11011 11011 11011 01111 00011 01110", ["%"] = "11001 11011 00010 00100 01000 11011 10011",
+}
+local printed = {}
+local function textRuns(text)
+	if printed[text] then
+		return printed[text]
+	end
+	local W, H = #text * 6 + 1, 9
+	local on = {}
+	for i = 1, #text do
+		local rows = string.split(FONT[string.sub(text, i, i)] or FONT["0"], " ")
+		for y = 1, 7 do
+			for x = 1, 5 do
+				if string.sub(rows[y], x, x) == "1" then
+					on[y * 1000 + (i - 1) * 6 + x] = true
+				end
+			end
+		end
+	end
+	local runs = { W = W, H = H }
+	for y = 0, H - 1 do
+		local cur, start = 0, 0
+		for x = 0, W do
+			local s = 0
+			if x < W then
+				if on[y * 1000 + x] then
+					s = y <= 3 and 3 or 2
+				else
+					for dy = -1, 1 do
+						for dx = -1, 1 do
+							s = on[(y + dy) * 1000 + x + dx] and x + dx >= 1 and 5 or s
+						end
+					end
+				end
+			end
+			if s ~= cur then
+				if cur > 0 then
+					table.insert(runs, { X = start, Y = y, Len = x - start, Shade = cur })
+				end
+				cur, start = s, x
+			end
+		end
+	end
+	printed[text] = runs
+	return runs
+end
+function PixelFx.Print(canvas, text, color)
+	local runs = textRuns(text)
+	for i, r in ipairs(runs) do
+		local p = canvas.Pool[i] or cell(canvas)
+		p.Position, p.Size = UDim2.fromScale(r.X / runs.W, r.Y / runs.H), UDim2.fromScale(r.Len / runs.W, 1 / runs.H)
+		p.BackgroundColor3 = r.Shade == 5 and INK or PixelFx.Shade(color, r.Shade)
+		p.Visible = true
+	end
+	for i = #runs + 1, #canvas.Pool do
+		canvas.Pool[i].Visible = false
+	end
+	return runs.W, runs.H
 end
 
 function PixelFx.Live()

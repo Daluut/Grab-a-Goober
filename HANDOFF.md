@@ -16,7 +16,7 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - [x] 10 Mobile fit and smoothness, invite button, button scan
 - [x] 11 Abilities and ultimates
 - [x] 12 Cutscenes
-- [ ] 13 Effects
+- [x] 13 Effects
 - [ ] 14 UI redesign (Figma first, the owner looks before it is built)
 - [ ] 15 Battle pass and shop
 

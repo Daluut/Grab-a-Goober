@@ -2267,6 +2267,7 @@ do
 			local runs = PixelFx.Runs(name, f)
 			if #runs == 0 then
 				okShapes = false
+				print("  nothing drawn: " .. name .. " frame " .. f)
 			end
 			for _, r in ipairs(runs) do
 				if r.X < 0 or r.X + r.Len > sh.N or r.Y < 0 or r.Y >= sh.N or r.Shade < 1 or r.Shade > 4 then
@@ -7129,6 +7130,164 @@ do
 	check(math.abs(pg.DuelHud.Top.Portrait1.Position.X.Scale) < 1e-6 and pg.DuelHud.Top.Ability1_1.Parent == pg.DuelHud.Top and pg.DuelHud.Top:FindFirstChildOfClass("UIAspectRatioConstraint") ~= nil, "back on a big screen the fight HUD has its own layout again")
 	Menu.Busy = false
 	Menu.Go("Main")
+	E.__STEP(1)
+end
+
+-- THE FIGHT'S EFFECTS: a look per kind of hit, a trail per fighter, all behind the fighters, all from the pool
+do
+	local FxC = env.require(RS.Duels.FxConfig)
+	local PixelFx, FxPool, HitFx = env.require(cfolder.PixelFx), env.require(cfolder.FxPool), env.require(cfolder.HitFx)
+	local AV = env.require(cfolder.ArenaView)
+	-- the data
+	local first, okData = {}, true
+	for _, kind in ipairs({ "Light", "Heavy", "Counter", "Block", "Perfect", "Grab" }) do
+		local d = FxC.Hits[kind]
+		okData = okData and d ~= nil and first[d.Layers[1][1]] == nil and (DuelConfig.Sfx[d.Sound] ~= nil) and #d.Layers > 0
+		if d then
+			first[d.Layers[1][1]] = true
+			for _, l in ipairs(d.Layers) do
+				okData = okData and PixelFx.Shapes[l[1]] ~= nil
+			end
+		end
+	end
+	check(okData, "effects: six kinds of hit, each its own shape and a sound")
+	local okTrails, used = true, {}
+	for _, r in ipairs(DuelConfig.Roster) do
+		local f = FxC.Fighters[r.Name]
+		okTrails = okTrails and f ~= nil and FxC.Trails[f.Trail] ~= nil and not used[f.Trail] and PixelFx.Trail("Slash", f.Trail) == "Slash:" .. f.Trail
+		used[f and f.Trail or ""] = true
+	end
+	check(okTrails, "effects: every fighter has a weapon trail nobody else has")
+	local okSound = true
+	for key, v in pairs(DuelConfig.Sfx) do
+		okSound = okSound and (v ~= 0 or DuelConfig.SfxStandIn[key] ~= nil)
+	end
+	check(okSound, "effects: a sound without an id has a stand-in")
+	-- a real fight
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(DuelConfig.PickCooldown + 1)
+	send(p1, "VsCpu", 5, "Easy", 14, "LanternShrine")
+	E.__STEP(RD.VersusTime + RD.EntranceTime + RD.IntroTime + 0.4)
+	check(mattr("DuelPhase") == "fight" and FxPool.Ready(), "effects: the pool is made before the fight starts")
+	local inst = MM.Of(p1)
+	local cpu, me = MM.Cpu(inst), p1.Character
+	Sparring.SetMode(cpu, "stand")
+	local function near(gap)
+		me.HumanoidRootPart.CFrame = E.CFrame.new(inst.OriginX, DuelConfig.Arena.FloorY + DuelConfig.RootHeight(), 0)
+		cpu.HumanoidRootPart.CFrame = E.CFrame.new(inst.OriginX + gap, DuelConfig.Arena.FloorY + DuelConfig.RootHeight(), 0)
+		E.__STEP(0.05)
+	end
+	local anchor = E.workspace.FxAnchor
+	local function showing()
+		local list = {}
+		for _, g in ipairs(anchor:GetChildren()) do
+			if g.Enabled and g.Name ~= "Bit" then
+				list[g.Name] = (list[g.Name] or 0) + 1
+			end
+		end
+		return list
+	end
+	local drawn = {}
+	local draw0 = HitFx.Draw
+	HitFx.Draw = function(kind, ...)
+		drawn[kind] = (drawn[kind] or 0) + 1
+		return draw0(kind, ...)
+	end
+	-- warm-up: one round of everything, then nothing more may be made
+	local function round()
+		for _ = 1, 3 do
+			near(1.8)
+			send(p1, "Attack", 1)
+			E.__STEP(0.25)
+		end
+		E.__STEP(0.8)
+		near(1.8)
+		send(p1, "Dodge", -1)
+		E.__STEP(0.7)
+		near(1.8)
+		send(p1, "Special", 1, 1)
+		E.__STEP(1.6)
+		near(1.8)
+		send(p1, "Special", 2, 1)
+		E.__STEP(1.6)
+		near(1.4)
+		send(p1, "Throw", 1)
+		E.__STEP(2)
+		cpu:SetAttribute("Health", CB.MaxHealth)
+	end
+	round()
+	local made, who = 0, {}
+	E.__MADE.Trace = function(class)
+		local at = debug.traceback()
+		if at:find("FxPool", 1, true) or at:find("PixelFx", 1, true) or at:find("HitFx", 1, true) or at:find("MoveFx", 1, true) or at:find("client.Fx", 1, true) or at:find("UISound", 1, true)
+			or class == "Frame" or class == "ImageLabel" or class == "TextLabel" or class == "BillboardGui" or class == "Sound" then
+			made += 1
+			table.insert(who, class .. " " .. at:gsub("\n", " < "))
+		end
+	end
+	round()
+	E.__MADE.Trace = nil
+	for i = 1, math.min(#who, 4) do
+		print("  made in a fight: " .. string.sub(who[i], 1, 400))
+	end
+	check(made == 0, "effects: no picture, pixel or sound is created during a fight (" .. made .. ")")
+	check((drawn.Light or 0) + (drawn.Heavy or 0) > 0, "effects: hits draw their look")
+	-- a counter hit, a block, a perfect block and a grab each draw their own
+	table.clear(drawn)
+	me:SetAttribute("CounterAt", DuelConfig.Now())
+	cpu:SetAttribute("LastDamage", 6)
+	cpu:SetAttribute("HitAt", DuelConfig.Now())
+	E.__STEP(1 / 60)
+	local on = showing()
+	check(drawn.Counter == 1 and not drawn.Light and (on.Number or 0) >= 1 and (on.PixelFx or 0) >= 2, "a counter hit has its own look and a damage number")
+	for a, kind in pairs({ BlockedAt = "Block", ParryAt = "Perfect", GrabbedAt = "Grab" }) do
+		table.clear(drawn)
+		cpu:SetAttribute(a, DuelConfig.Now())
+		E.__STEP(1 / 60)
+		check(drawn[kind] == 1, "a " .. string.lower(kind) .. " has its own look")
+	end
+	local behind = true
+	for _, g in ipairs(anchor:GetChildren()) do
+		if g.Name ~= "Number" and g.ClassName == "BillboardGui" and (g.AlwaysOnTop or g.StudsOffsetWorldSpace.Z >= 0.6) and g.Size.X.Scale > 3.7 then
+			behind = false
+		end
+	end
+	check(behind, "effects stand behind the fighters; only a hit's small core is in front")
+	E.__STEP(2)
+	on = showing()
+	check(not on.Number and not on.PixelFx and not on.Ghost, "and all are put back when they end")
+	-- a dodge leaves afterimages
+	send(p1, "Dodge", 1)
+	E.__STEP(0.12)
+	check((showing().Ghost or 0) >= 1, "a dodge leaves afterimages")
+	-- the shake moves in whole art pixels, grows with the damage, and respects REDUCE MOTION
+	local FxM = env.require(cfolder.Fx)
+	E.__STEP(1)
+	local Kf = env.require(cfolder.UIKit)
+	local scale0, still0 = Kf.ShakeScale, Kf.ReduceMotion
+	Kf.ShakeScale, Kf.ReduceMotion = 1, false
+	FxM.Shake(0.4, 1)
+	local okShake, moved = true, false
+	for _ = 1, 20 do
+		local o = FxM.Step(E.os.clock(), 0, {})
+		moved = moved or o.X ~= 0 or o.Y ~= 0
+		local q = o.X / DuelConfig.Pixel
+		okShake = okShake and math.abs(q - math.floor(q + 0.5)) < 1e-4
+	end
+	check(okShake and moved, "the camera shake moves in whole art pixels")
+	Kf.ReduceMotion = true
+	local o = FxM.Step(E.os.clock(), 0, {})
+	check(o.X == 0 and o.Y == 0, "REDUCE MOTION: no shake")
+	Kf.ShakeScale, Kf.ReduceMotion = scale0, still0
+	HitFx.Draw = draw0
+	-- the stage answers on every map without an error
+	for _, k in ipairs({ "Heavy", "Ko", "Ult" }) do
+		AV.React(k, 0, DuelConfig.Ui.Gold)
+		E.__STEP(0.2)
+	end
+	send(p1, "Leave")
 	E.__STEP(1)
 end
 

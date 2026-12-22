@@ -296,6 +296,17 @@ def ability_sfx():
         save("sfx/" + k, v, vol=0.7)
 
 
+def effect_sfx():
+    """the fight effects' own (FxConfig): a counter hit, a heavy landing, a combo callout"""
+    out = {
+        "counter_hit": mix(sweep(1900, 240, 0.09, duty=0.25, vol=0.4, decay=2), noise_burst(0.2, 3, 0.55, 5), late(sweep(130, 45, 0.24, kind="tri", vol=0.6, decay=3), 0.03), late(sweep(1568, 1568, 0.16, duty=0.125, vol=0.16, decay=5), 0.05)),
+        "land_heavy": mix(noise_burst(0.26, 7, 0.55, 4), sweep(110, 36, 0.3, kind="tri", vol=0.65, decay=3), late(noise_burst(0.12, 2, 0.18, 5), 0.08)),
+        "combo": seq(sweep(784, 784, 0.05, duty=0.25, vol=0.28, decay=1), sweep(1175, 1175, 0.05, duty=0.25, vol=0.28, decay=1), sweep(1568, 1568, 0.18, duty=0.25, vol=0.28, decay=4)),
+    }
+    for k, v in out.items():
+        save("sfx/" + k, v, vol=0.7)
+
+
 def danger():
     """a heartbeat: two soft thumps a beat, 8 bars at 76 bpm (loops)"""
     beat = 60 / 76
@@ -307,7 +318,10 @@ def danger():
     return np.tile(bar, 8)
 
 
-def main(new_only=False, abilities=False):
+def main(new_only=False, abilities=False, effects=False):
+    if effects:
+        effect_sfx()
+        return
     if abilities:
         ability_sfx()
         return
@@ -321,8 +335,9 @@ def main(new_only=False, abilities=False):
     sfx()
     save("music/danger", danger(), vol=0.6)
     ability_sfx()
+    effect_sfx()
 
 
 if __name__ == "__main__":
     import sys
-    main(new_only="--new" in sys.argv, abilities="--abilities" in sys.argv)
+    main(new_only="--new" in sys.argv, abilities="--abilities" in sys.argv, effects="--effects" in sys.argv)

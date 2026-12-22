@@ -28,6 +28,31 @@ local function volumeOf(name)
 	return UISound.Volumes[g] or UISound.Volume
 end
 
+local function sound(name, id)
+	local s = cache[name]
+	if not s then
+		s = Instance.new("Sound")
+		s.Name = "Ui" .. name
+		s.SoundId = "rbxassetid://" .. id
+		s.Parent = SoundService
+		cache[name] = s
+	end
+	return s
+end
+-- make every sound's player ahead of time (none is created in a fight)
+function UISound.Warm()
+	for name in pairs(DuelConfig.Sfx) do
+		local id = tonumber(DuelConfig.Sfx[name]) or 0
+		local other = DuelConfig.SfxStandIn[name]
+		if id <= 0 and other then
+			id = tonumber(DuelConfig.Sfx[other[1]]) or 0
+		end
+		if id > 0 then
+			sound(name, id)
+		end
+	end
+end
+
 function UISound.Play(name, pitch)
 	UISound.Last, UISound.LastPitch = name, pitch or 1
 	local id = tonumber(DuelConfig.Sfx[name]) or 0
@@ -39,14 +64,7 @@ function UISound.Play(name, pitch)
 	if id <= 0 or vol <= 0 then
 		return
 	end
-	local s = cache[name]
-	if not s then
-		s = Instance.new("Sound")
-		s.Name = "Ui" .. name
-		s.SoundId = "rbxassetid://" .. id
-		s.Parent = SoundService
-		cache[name] = s
-	end
+	local s = sound(name, id)
 	s.Volume = vol
 	s.PlaybackSpeed = pitch or 1
 	s:Play()

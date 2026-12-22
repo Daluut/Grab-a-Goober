@@ -216,8 +216,20 @@ function SHOT(tag, E, player)
 		end
 	end
 	-- billboards (fighters, shots), drawn over the stage
-	for _, bb in ipairs(E.workspace:GetDescendants()) do
+	local boards = {}
+	local v2 = E.UDim2.new(0, 0, 0, 0)
+	for i, bb in ipairs(E.workspace:GetDescendants()) do
 		if bb.ClassName == "BillboardGui" and bb.Enabled ~= false and bb.Adornee then
+			table.insert(boards, { bb, i, (bb.AlwaysOnTop and 100 or 0) + bb.Adornee.Position.Z + (bb.StudsOffsetWorldSpace or E.Vector3.new(0, 0, 0)).Z })
+		end
+	end
+	table.sort(boards, function(a, b) -- far to near
+		return a[3] == b[3] and a[2] < b[2] or a[3] ~= b[3] and a[3] < b[3]
+	end)
+	for _, entry in ipairs(boards) do
+		local bb = entry[1]
+		bb.Size = bb.Size or v2
+		do
 			local a = bb.Adornee
 			local o = bb.StudsOffsetWorldSpace or E.Vector3.new(0, 0, 0)
 			local x, y, k = project(a.Position.X + o.X, a.Position.Y + o.Y, a.Position.Z + o.Z)

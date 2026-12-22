@@ -32,6 +32,7 @@ local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local Cutscene = require(script.Parent:WaitForChild("Cutscene"))
+local FxPool = require(script.Parent:WaitForChild("FxPool"))
 local TitleScreen = require(script.Parent:WaitForChild("TitleScreen"))
 local BootTransition = require(script.Parent:WaitForChild("BootTransition"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
@@ -872,6 +873,9 @@ function Menu.Init(remote)
 		end
 		Cutscene.Gui().Enabled = Menu.Current == "Game"
 		QueueBox.Step()
+		if not FxPool.Ready() then -- the fight's effects are made while the menus are up, a few a frame
+			FxPool.Warm()
+		end
 		TutorialPrompt.Step(now, Menu.Current == "Main" and not Menu.Busy and not BootTransition.Playing and not TitleScreen.Playing)
 		DuelMusic.Volume = SettingsScreen.Music
 		DuelMusic.Step(Menu.Current, now - (Menu.LastStep or now))

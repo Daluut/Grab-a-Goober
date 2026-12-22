@@ -1159,7 +1159,13 @@ end
 InstMT.__tostring = function(o)
 	return o.Name
 end
+local MADE = {} -- [class] = how many a script made (tests read E.__MADE)
 function Instance.new(class, parent)
+	MADE[class] = (MADE[class] or 0) + 1
+	MADE.All = (MADE.All or 0) + 1
+	if MADE.Trace then
+		MADE.Trace(class)
+	end
 	local o = inst(class)
 	if parent then
 		o.Parent = parent
@@ -1618,6 +1624,7 @@ local env = {
 	NumberSequenceKeypoint = NumberSequenceKeypoint, ColorSequenceKeypoint = ColorSequenceKeypoint,
 	TweenInfo = TweenInfo, PhysicalProperties = PhysicalProperties, Rect = Rect, Ray = Ray, Region3 = Region3,
 	OverlapParams = OverlapParams, RaycastParams = RaycastParams, Font = Font, BrickColor = { new = function() return {} end, Random = function() return {} end },
+	__MADE = MADE,
 	Enum = Enum, Random = Random, Instance = Instance, game = game, workspace = Workspace, task = task, wait = wait, delay = delay, spawn = spawn,
 	tick = function() return now end, time = function() return now end, os = setmetatable({ clock = function() return now end, time = function() return 1700000000 + math.floor(now) end }, { __index = os }),
 	warn = function(...) log("WARN", ...) end, print = function(...) log("PRINT", ...) end,

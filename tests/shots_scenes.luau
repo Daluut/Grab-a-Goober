@@ -677,6 +677,51 @@ scene("cutscenes", function()
 	end
 end)
 
+scene("effects", function()
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(DuelConfig.PickCooldown + 1)
+	send(p1, "VsCpu", 14, "Easy", 9, "LanternShrine")
+	E.__STEP(DuelConfig.Rounds.VersusTime + DuelConfig.Rounds.EntranceTime + DuelConfig.Rounds.IntroTime + 0.8)
+	local H, FP, PF, FC = env.require(cfolder.HitFx), env.require(cfolder.FxPool), env.require(cfolder.PixelFx), env.require(RS.Duels.FxConfig)
+	local inst = env.require(sfolder.MatchManager).Of(p1)
+	local me, cpu = p1.Character, env.require(sfolder.MatchManager).Cpu(inst)
+	Sparring.SetMode(cpu, "stand")
+	local y = DuelConfig.RootHeight()
+	me.HumanoidRootPart.CFrame = E.CFrame.new(inst.OriginX - 1.2, y, 0)
+	cpu.HumanoidRootPart.CFrame = E.CFrame.new(inst.OriginX + 1.2, y, 0)
+	E.__STEP(0.2)
+	for i, k in ipairs({ "Light", "Heavy", "Counter", "Block", "Perfect", "Grab" }) do
+		H.Draw(k, cpu.HumanoidRootPart.Position + E.Vector3.new(-0.9, 0.6, 0), -1, E.Color3.fromRGB(255, 168, 62), ({ 4, 13, 18, 1, 0, 0 })[i])
+		E.__STEP(0.09)
+		shot("94_hit_" .. k)
+		E.__STEP(0.9)
+	end
+	-- every trail at once, over the stage
+	for i, r in ipairs(DuelConfig.Roster) do
+		local x = inst.OriginX - 9 + ((i - 1) % 6) * 3.6
+		FP.Play(E.Vector3.new(x, y + 5.5 - math.floor((i - 1) / 6) * 3.2, 0), PF.Trail("Slash", FC.Fighters[r.Name].Trail), r.Accent, { Fps = 24 })
+		if i % 6 == 0 or i == 17 then
+			E.__STEP(0.1)
+			shot("94_trails_" .. math.floor((i - 1) / 6))
+			E.__STEP(0.4)
+		end
+	end
+	send(p1, "Dodge", -1)
+	E.__STEP(0.17)
+	shot("94_dash")
+	E.__STEP(0.8)
+	local MF = env.require(cfolder.MoveFx)
+	MF.Floor(inst.OriginX - 5, 0, FC.Move.HardLand)
+	MF.Crack(inst.OriginX - 5, 0)
+	MF.Floor(inst.OriginX, 0, FC.Move.Jump)
+	MF.Floor(inst.OriginX + 5, 0, FC.Move.Dash)
+	env.require(cfolder.ArenaView).React("Ult", 0, E.Color3.fromRGB(255, 168, 62))
+	E.__STEP(0.13)
+	shot("94_floor")
+end)
+
 scene("fair play windows", function()
 	local RB = env.require(cfolder.RewardBox)
 	local RP = env.require(cfolder.ReportScreen)
