@@ -1,1 +1,27 @@
-{ "apex": { "zoom": 1.21 }, "thrown": { "zoom": 1.14 } }
+{
+ "apex": {
+  "zoom": 1.21
+ },
+ "thrown": {
+  "zoom": 1.14
+ },
+ "air_heavy": {
+  "zoom": 1.06
+ },
+ "launcher": {
+  "swap": {
+   "7": [
+    "sweep",
+    7
+   ]
+  }
+ },
+ "dash_attack": {
+  "swap": {
+   "6": [
+    "sweep",
+    7
+   ]
+  }
+ }
+}

@@ -46,7 +46,7 @@ DuelConfig.Art = {
 		[13] = { Sheets = { 108785176330268 } }, -- fighter_13_1.png
 		[14] = { Sheets = { 132551208351972 } }, -- fighter_14_1.png
 		[15] = { Sheets = { 137678630625668 } }, -- fighter_15_1.png
-		[16] = { Sheets = { 113173769286093 }, New = { 0 } }, -- fighter_16_1.png; New: fighter_16_new_1.png (run, heavy, grabs)
+		[16] = { Sheets = { 113173769286093 }, New = { 0, 0 } }, -- fighter_16_1.png; New: fighter_16_new_1.png, fighter_16_new_2.png
 		[17] = { Sheets = { 110622931817872 } }, -- fighter_17_1.png
 	},
 	UseV2 = true,

@@ -3134,7 +3134,10 @@ do
 		SpriteSet.Reset()
 		local set = SpriteSet.For(16)
 		check(set.V == 2 and not set.New and not set.Anims.run and select(2, SpriteSet.Def(set, "heavy")) == "J3", "KAGE's new sheet not uploaded: the stand-ins, on the old sheet")
-		V2.New = { 555 }
+		V2.New = { 555, 0 }
+		SpriteSet.Reset()
+		check(not SpriteSet.For(16).New, "only one of KAGE's two new sheets uploaded: still the stand-ins, never a hole")
+		V2.New = { 555, 556 }
 		SpriteSet.Reset()
 		set = SpriteSet.For(16)
 		check(set.New and #set.Anims.run.Frames == 8 and #set.Anims.grab_throw.Frames == 8 and #set.Anims.thrown.Frames == 5 and set.Anims.apex and set.Anims.crouch_block and set.Anims.heavy.Impact == 5 and set.Anims.heavy.Hit ~= nil and set.Sheets[key.New] == "rbxassetid://555", "uploaded: KAGE runs, hits and grabs with his own drawings")
@@ -3142,6 +3145,11 @@ do
 		check(key.Anims.run == nil, "the shared data is not changed by it")
 		local impact = SpriteSet.MoveFrame(set, "Heavy", MovesK.Get("Heavy").Startup + 0.001)
 		check(impact == set.Anims.heavy and select(2, SpriteSet.MoveFrame(set, "Heavy", MovesK.Get("Heavy").Startup + 0.001)) == 5, "HEAVY's biggest pose is on screen the moment it hits")
+		for _, move in ipairs({ "Low", "Sweep", "Launch", "DashHit", "Air", "Air2", "Spike" }) do
+			local M = MovesK.Get(move)
+			local def, i = SpriteSet.MoveFrame(set, move, M.Startup + 0.001)
+			check(def and def.Frames[i][1] >= key.New and i == def.Impact, "KAGE's own drawing for " .. move .. ", its impact pose as it hits (" .. tostring(i) .. ")")
+		end
 		do -- the thrown strip: held, upside down, falling, flat, rolling up; breaking free or a later hit ends it
 			local FV = env.require(cfolder.FighterView)
 			local body = { GetAttribute = function() return nil end }
@@ -4822,6 +4830,39 @@ do
 	local function call()
 		CombatHudC.Step(os.clock(), 1 / 60)
 		return hudF.Top["Call" .. (me:GetAttribute("Slot") or 1)].Text
+	end
+	do -- the hit-stop holds the blow, not the picture before it
+		fresh()
+		E.__STEP(0.3)
+		local FV = env.require(cfolder.FighterView)
+		local view = FV.Of(dummy)
+		local before, was = view and view.LastI, dummy:GetAttribute("HitAt")
+		local light = HS.Light
+		HS.Light = 0.2 -- (longer than the test's own steps)
+		send(p1, "Attack", 1)
+		for _ = 1, 30 do
+			E.__STEP(1 / 60)
+			if dummy:GetAttribute("HitAt") ~= was then
+				break
+			end
+		end
+		E.__STEP(1 / 60)
+		local first = view and view.LastI
+		local hurt = false
+		for _, f in ipairs(view and view.Char.Anims.hurt.Frames or {}) do
+			hurt = hurt or first == view.Char.Start + f - 1 or first == view.Char.Start + f - 1 + view.Char.Count
+		end
+		check(view and dummy:GetAttribute("HitAt") ~= was and hurt, "the moment a blow lands the victim is seen hurt, not standing (" .. tostring(before) .. " -> " .. tostring(first) .. ")")
+		local held = true
+		for _ = 1, 4 do
+			E.__STEP(1 / 60)
+			if DuelConfig.Now() - (dummy:GetAttribute("HitAt") or 0) < 0.19 then
+				held = held and view and view.LastI == first
+			end
+		end
+		HS.Light = light
+		check(held, "...and that picture is held through the hit-stop")
+		E.__STEP(1)
 	end
 	-- FIRST HIT, then never again that round
 	fresh()

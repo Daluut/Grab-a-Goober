@@ -97,11 +97,18 @@ def main(name):
     if os.path.exists(os.path.join(src, "import.json")):
         fix = json.load(open(os.path.join(src, "import.json")))
     pal = palette(name)
+    done = {}
     for f in sorted(os.listdir(src)):
         anim = os.path.splitext(f)[0][len(name) + 1:]
         if not f.endswith(".png") or anim not in FRAMES:
             continue
-        frs = cut(os.path.join(src, f), FRAMES[anim], pal, fix.get(anim, {}).get("zoom", 1))
+        done[anim] = cut(os.path.join(src, f), FRAMES[anim], pal, fix.get(anim, {}).get("zoom", 1))
+    for anim, frs in done.items():
+        # (a frame that came out wrong can borrow the same pose from another strip: "swap": { "7": ["sweep", 7] })
+        frs = list(frs)
+        for at, (other, k) in fix.get(anim, {}).get("swap", {}).items():
+            frs[int(at) - 1] = done[other][k - 1]
+        f = f"{name}_{anim}.png"
         strip = Image.new("RGBA", (FW * len(frs), FW), (0, 0, 0, 0))
         for i, fr in enumerate(frs):
             dx = fix.get(anim, {}).get("shift", [0] * len(frs))[i]

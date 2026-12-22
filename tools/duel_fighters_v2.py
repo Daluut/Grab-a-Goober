@@ -106,6 +106,12 @@ BRIEF = {
     "ult_end": "ult_end", "intro": "intro", "taunt": "taunt", "victory": "victory", "defeat": "defeat",
     "timeover": "timeover",
 }
+# the order NEW art is packed in, the order it is asked for: each batch lands after the last one, so a sheet that is
+# full never changes again and is uploaded once (new frames only fill the last sheet, or start another)
+NEW_ORDER = ["run", "heavy", "grab_start", "grab_miss", "grab_connect", "grab_throw", "turn", "apex", "crouch_down",
+             "crouch_block", "hurt_low", "getup", "grabbed", "thrown", "Launch", "crouch_light", "sweep", "Air", "Air2",
+             "Spike", "dash_attack", "special1", "special2", "ult_start", "ult_loop", "ult_end", "run_stop", "hurt_air",
+             "knockback", "intro", "taunt", "timeover"]
 CUTSCENE = {"portrait_full", "portrait_hurt", "bust_ult", "eyes_closeup", "name_card"}  # packed by other tools
 # A must-have animation that is not drawn yet BORROWS the frames of the first one in its list that is
 # (":rev" plays them backwards). So a fighter can go in with a small set of drawings; every animation drawn
@@ -383,6 +389,10 @@ def timing(name, n, override):
     fps, loop, impact, _ = ANIMS[name]
     durations = [round(1 / fps, 4)] * n
     events = {}
+    if override and "impact" in override:
+        impact = int(override["impact"])
+        if not 1 <= impact <= n:
+            raise ValueError(f"impact must be a frame from 1 to {n}")
     if impact:
         impact = min(impact, n)
         events.setdefault(impact, []).append("hit")
@@ -401,10 +411,6 @@ def timing(name, n, override):
             durations = [round(float(x), 4) for x in d]
         if "loop" in override:
             loop = bool(override["loop"])
-        if "impact" in override:
-            impact = int(override["impact"])
-            if not 1 <= impact <= n:
-                raise ValueError(f"impact must be a frame from 1 to {n}")
         if "events" in override:
             events = {}
             for k, names in override["events"].items():
@@ -429,6 +435,10 @@ def brief_files(new, folder):
     if not d or not os.path.isdir(d):
         return name, d, []
     return name, d, sorted(f for f in os.listdir(d) if f.lower().endswith(".png"))
+
+
+def new_order(fresh):
+    return [a for a in NEW_ORDER if a in fresh] + [a for a in ANIMS if a in fresh and a not in NEW_ORDER]
 
 
 def build(src, out, lua, check_only, new=None):
@@ -493,6 +503,8 @@ def build(src, out, lua, check_only, new=None):
                 if abs(b[3] - b[1] - STAND_H) > STAND_SLACK:
                     rep.warn(where, f"stands {b[3] - b[1]} px tall; about {STAND_H} matches the others")
             (fresh if os.path.isdir(d) else anims)[slot] = frs
+        if "Air" in fresh and "Air2" not in anims:  # the second hit in the air: the same drawing until it has its own
+            fresh["Air2"] = list(fresh["Air"])
         newj = os.path.join(newd, "anims.json") if newd else ""
         if newj and os.path.exists(newj):
             try:
@@ -630,7 +642,7 @@ def build(src, out, lua, check_only, new=None):
                 cells[at] = seen[key]
         first_new, new_seen, new_cells = len(sheets) + 1, {}, {}
         news = []
-        for a in [a for a in ANIMS if a in f["fresh"]]:
+        for a in new_order(f["fresh"]):
             for fr in f["fresh"][a]:
                 key = fr.tobytes()
                 if key not in new_seen:
@@ -676,7 +688,7 @@ def build(src, out, lua, check_only, new=None):
                  f"\t\t\tHead = {{ X = {bbox[0]}, Y = {top}, Size = {size} }},",
                  "\t\t\tAnims = {"]
         k = 0
-        for a, old in [(a, True) for a in order] + [(a, False) for a in ANIMS if a in f["fresh"]]:
+        for a, old in [(a, True) for a in order] + [(a, False) for a in new_order(f["fresh"])]:
             if not old and "\t\t\tNewAnims = {" not in lines:
                 lines += ["\t\t\t},", "\t\t\tNewAnims = {"]
             pics = f["anims"][a] if old else f["fresh"][a]

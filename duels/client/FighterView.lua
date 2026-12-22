@@ -438,10 +438,14 @@ function FighterView:Update(now, opponentX)
 	-- one who was hit shudders; it sells the impact without slowing the game
 	local stopAge = math.min(hitAge, tnow - (self.Model:GetAttribute("HitConfirmAt") or -math.huge))
 	local stopLen = self.Model:GetAttribute("HitStop") or CB.HitStop
-	local stopping = stopAge >= 0 and stopAge < stopLen and self.LastI ~= nil
+	local stopping = stopAge >= 0 and stopAge < stopLen
+	-- (the first picture of the stop is the blow itself: the impact pose, the hurt pose. That one is held)
+	local stopAt = stopping and tnow - stopAge or nil
+	local held = stopping and self.StopAt ~= nil and math.abs(stopAt - self.StopAt) < 1e-3 and self.LastI ~= nil
+	self.StopAt = stopAt
 	if self.Set.V == 2 then
 		local key = v2i * 1000 + (self.Face < 0 and 1 or 0)
-		if stopping and self.LastV2 then
+		if held and self.LastV2 then
 			v2def, v2i = self.LastV2[1], self.LastV2[2]
 		end
 		self.LastV2 = { v2def, v2i }
@@ -459,7 +463,7 @@ function FighterView:Update(now, opponentX)
 		self.Image.ImageRectSize = size
 	else
 		local i = self.Char.Start + f - 1 + (self.Face < 0 and self.Char.Count or 0) -- mirrored copies follow the originals
-		if stopping then
+		if held then
 			i = self.LastI
 		end
 		self.LastI = i

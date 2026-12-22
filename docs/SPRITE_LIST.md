@@ -1,7 +1,7 @@
 # SPRITE LIST
 
 Made by `tools/sprite_list.py` from the art folders: run it again after adding strips and it updates itself.
-**Missing in all: 2628 frames, 154 for each fighter.** Art that is not a fighter strip is at the end (OTHER ART).
+**Missing in all: 2592 frames, 152 for each fighter.** Art that is not a fighter strip is at the end (OTHER ART).
 Every frame is 128 x 128, facing right, feet on row 120, body centred on column 64, about 112 px tall, at most 32 colours.
 Files go in `assets/fighters/<name>/<name>_<animation>.png`, one horizontal strip each. No mirrored copies.
 
@@ -9,7 +9,7 @@ Until a strip is drawn the game shows the closest one the fighter has (a labelle
 
 | Fighter | Strips drawn | Essentials missing | Later missing | Frames missing | Cutscene pictures missing |
 |---|---|---|---|---|---|
-| KAGE | 30 of 47 | 0 strips, 0 frames | 17 strips, 100 frames | 100 | 5 |
+| KAGE | 36 of 47 | 0 strips, 0 frames | 11 strips, 64 frames | 64 | 5 |
 | KODI | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | VOLT | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | GANTO | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
@@ -29,7 +29,7 @@ Until a strip is drawn the game shows the closest one the fighter has (a labelle
 
 ## KAGE
 
-Drawn: idle, walk, run, turn, jump_start, rise, apex, fall, land, crouch_down, crouch_idle, block, crouch_block, hurt_high, hurt_low, knockdown, getup, light_1, light_2, light_3, heavy, grab_start, grab_miss, grab_connect, grab_throw, grabbed, thrown, dash, victory, defeat.
+Drawn: idle, walk, run, turn, jump_start, rise, apex, fall, land, crouch_down, crouch_idle, block, crouch_block, hurt_high, hurt_low, knockdown, getup, light_1, light_2, light_3, heavy, grab_start, grab_miss, grab_connect, grab_throw, grabbed, thrown, dash, launcher, low, sweep, air_light, air_heavy, dash_attack, victory, defeat.
 Prompts: `docs/sprites/kage.md`
 
 | Animation | Frames | Tier | Poses | File | Victim sprite | Effect sheet | Used for |
@@ -37,12 +37,6 @@ Prompts: `docs/sprites/kage.md`
 | run_stop | 2 | later | 1 heels dug in, leaning back; 2 half back to guard | `kage_run_stop.png` (256 x 128) | - | dust | skidding to a stop |
 | hurt_air | 4 | later | 1 bent in half; 2 spinning; 3 upside down; 4 dropping back first | `kage_hurt_air.png` (512 x 128) | - | - | hit in the air |
 | knockback | 4 | later | 1 lifted off the heels; 2 flung back, arms ahead; 3 sliding on one foot; 4 catching balance | `kage_knockback.png` (512 x 128) | - | - | a heavy hit |
-| launcher | 7 | later | 1, 2 dropping low; 3 smear upward; 4 IMPACT: strike at full reach straight up; 5 up on the toes; 6 dropping back; 7 guard | `kage_launcher.png` (896 x 128) | - | slash up | W + HEAVY |
-| low | 5 | later | 1 down in a crouch; 2 smear; 3 IMPACT: a poke at the shins; 4 pulling back; 5 low guard | `kage_low.png` (640 x 128) | - | impact | S + LIGHT |
-| sweep | 7 | later | 1, 2 spinning down low; 3 smear along the floor; 4 IMPACT: leg or weapon fully out at ankle height; 5 through; 6 rising; 7 guard | `kage_sweep.png` (896 x 128) | - | slash low | S + HEAVY |
-| air_light | 5 | later | 1 tucked; 2 smear; 3 IMPACT: a short right-blade cut across, aimed down and forward; 4 back in; 5 falling pose | `kage_air_light.png` (640 x 128) | - | slash | LIGHT in the air |
-| air_heavy | 6 | later | 1 arched back, weapon overhead; 2 top; 3 smear; 4 IMPACT: driven straight down; 5 body follows; 6 falling pose | `kage_air_heavy.png` (768 x 128) | - | slash down | HEAVY in the air |
-| dash_attack | 6 | later | 1 low sprint; 2 shoulder drops; 3 IMPACT: full-stretch strike on the move; 4 held, sliding; 5 braking; 6 guard | `kage_dash_attack.png` (768 x 128) | - | trail | DASH + LIGHT |
 | ability_1 | 8 | later | 1 to 3 wind-up; 4 IMPACT; 5, 6 follow-through; 7, 8 recovering. The move: sinks into his own shadow, gone, then rises blades out | `kage_ability_1.png` (1024 x 128) | - | yes, its own | ability 1 |
 | ability_2 | 8 | later | 1 to 3 wind-up; 4 IMPACT; 5, 6 follow-through; 7, 8 recovering. The move: leaps spinning with both blades rising | `kage_ability_2.png` (1024 x 128) | - | yes, its own | ability 2 |
 | ult_start | 6 | later | power gathering, ending in the pose just before: vanishes into darkness, a storm of blade lines, lands sheathing | `kage_ult_start.png` (768 x 128) | - | yes, its own | ultimate: start |

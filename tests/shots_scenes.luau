@@ -544,7 +544,7 @@ end)
 scene("new art", function()
 	local V2 = DuelConfig.Art.V2[16]
 	local was = V2.New
-	V2.New = { 980016 }
+	V2.New = { 980016, 980116 }
 	env.require(RS.Duels.SpriteSet).Reset()
 	go("Main")
 	E.__STEP(DuelConfig.PickCooldown)
@@ -606,6 +606,50 @@ scene("new art", function()
 	for k = 1, 14 do
 		E.__STEP(k == 1 and 0.16 or 0.08)
 		shot(string.format("99_kage_thrown_%02d", k))
+	end
+	E.__STEP(1.5)
+	-- (each attack on a stand-in opponent's side of the screen: the CPU is KAGE here, so no key prediction gets in the way)
+	send(p1, "Leave")
+	E.__STEP(1)
+	go("Main")
+	E.__STEP(DuelConfig.PickCooldown)
+	send(p1, "VsCpu", 1, "Normal", 16, "LanternShrine")
+	for _ = 1, 120 do
+		if mattr("DuelPhase") == "fight" then
+			break
+		end
+		E.__STEP(0.1)
+	end
+	E.__STEP(0.3)
+	me, cpu = p1.Character, MMs.Cpu(MMs.Of(p1))
+	r0, rc = me.HumanoidRootPart, cpu.HumanoidRootPart
+	for _, move in ipairs({ "Low", "Sweep", "Launch", "DashHit", "Air", "Spike" }) do
+		put(3.4)
+		E.__STEP(0.3)
+		local Cb = env.require(sfolder.Combat)
+		local air = move == "Air" or move == "Spike"
+		put(2.6)
+		if air then
+			rc.CFrame = rc.CFrame + E.Vector3.new(0, 4, 0)
+			cpu.Humanoid.FloorMaterial = E.Enum.Material.Air
+		end
+		cpu:SetAttribute("FrozenUntil", 0)
+		if move == "Sweep" or move == "Launch" or move == "Spike" then
+			Cb.Heavy(cpu, -1, move == "Sweep" and "Down" or move == "Launch" and "Up" or nil)
+		else
+			if move == "DashHit" then
+				Cb.Dodge(cpu, -1)
+				E.__STEP(DuelConfig.Combat.DashCancel + 0.02)
+			end
+			Cb.Attack(cpu, -1, move == "Low", move == "DashHit")
+		end
+		cpu:SetAttribute("FrozenUntil", DuelConfig.Now() + 5)
+		print("DEBUG", move, cpu:GetAttribute("Move"), cpu:GetAttribute("Action"))
+		E.__STEP(DuelConfig.Moves[move].Startup + 0.02)
+		shot("99_kage_move_" .. move)
+		cpu.Humanoid.FloorMaterial = E.Enum.Material.Wood
+		me:SetAttribute("Health", me:GetAttribute("MaxHealth"))
+		E.__STEP(1.2)
 	end
 	V2.New = was
 	env.require(RS.Duels.SpriteSet).Reset()
