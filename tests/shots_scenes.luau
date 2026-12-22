@@ -636,6 +636,31 @@ scene("new art", function()
 		shot("99_kage_shadow_" .. k)
 	end
 	E.__STEP(1.5)
+	put(2.4)
+	E.__STEP(0.3)
+	put(2.4)
+	cpu:SetAttribute("FrozenUntil", 0)
+	env.require(sfolder.Combat).Special(cpu, 2, -1)
+	cpu:SetAttribute("FrozenUntil", DuelConfig.Now() + 5)
+	for k = 1, 6 do
+		E.__STEP(k == 1 and 0.03 or 0.09)
+		shot("99_kage_rise_" .. k)
+	end
+	E.__STEP(1.5)
+	put(2.6)
+	me:SetAttribute("Health", me:GetAttribute("MaxHealth"))
+	cpu:SetAttribute("Meter", DuelConfig.Combat.MeterMax)
+	E.__STEP(0.3)
+	put(2.6)
+	cpu:SetAttribute("FrozenUntil", 0)
+	env.require(sfolder.Combat).Ultimate(cpu, -1)
+	for k = 1, 24 do
+		E.__STEP(k == 1 and 0.2 or (k < 8 and 0.25 or 0.1))
+		if k ~= 5 and k ~= 6 then
+			shot(string.format("99_kage_ult_%02d", k))
+		end
+	end
+	E.__STEP(2.5)
 	for _, move in ipairs({ "Low", "Sweep", "Launch", "DashHit", "Air", "Spike" }) do
 		put(3.4)
 		E.__STEP(0.3)

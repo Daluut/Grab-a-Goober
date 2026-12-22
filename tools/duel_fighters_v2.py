@@ -717,6 +717,11 @@ def build(src, out, lua, check_only, new=None):
                 parts.insert(1, f"Impact = {impact}")
             if hitbox:
                 parts.append("Hit = { %d, %d, %d, %d }" % tuple(hitbox))
+            more = (f["override"].get(a) or {}) if not old else {}
+            if more.get("timed"):  # an ability whose drawings follow its own clock (two blows in one strip)
+                parts.append("Timed = true")
+            if more.get("flurry"):  # ult_loop: the frame each beat of the ultimate's scene shows
+                parts.append(f"Flurry = {lua_list([str(int(x)) for x in more['flurry']])}")
             if a in FACES_LEFT.get(f["folder"], ()):
                 parts.append("Flip = true")
             if u and u["stand"]:

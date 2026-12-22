@@ -1,7 +1,7 @@
 # SPRITE LIST
 
 Made by `tools/sprite_list.py` from the art folders: run it again after adding strips and it updates itself.
-**Missing in all: 2584 frames, 152 for each fighter.** Art that is not a fighter strip is at the end (OTHER ART).
+**Missing in all: 2556 frames, 150 for each fighter.** Art that is not a fighter strip is at the end (OTHER ART).
 Every frame is 128 x 128, facing right, feet on row 120, body centred on column 64, about 112 px tall, at most 32 colours.
 Files go in `assets/fighters/<name>/<name>_<animation>.png`, one horizontal strip each. No mirrored copies.
 
@@ -9,7 +9,7 @@ Until a strip is drawn the game shows the closest one the fighter has (a labelle
 
 | Fighter | Strips drawn | Essentials missing | Later missing | Frames missing | Cutscene pictures missing |
 |---|---|---|---|---|---|
-| KAGE | 37 of 47 | 0 strips, 0 frames | 10 strips, 56 frames | 56 | 5 |
+| KAGE | 41 of 47 | 0 strips, 0 frames | 6 strips, 28 frames | 28 | 5 |
 | KODI | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | VOLT | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | GANTO | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
@@ -29,7 +29,7 @@ Until a strip is drawn the game shows the closest one the fighter has (a labelle
 
 ## KAGE
 
-Drawn: idle, walk, run, turn, jump_start, rise, apex, fall, land, crouch_down, crouch_idle, block, crouch_block, hurt_high, hurt_low, knockdown, getup, light_1, light_2, light_3, heavy, grab_start, grab_miss, grab_connect, grab_throw, grabbed, thrown, dash, launcher, low, sweep, air_light, air_heavy, dash_attack, ability_1, victory, defeat.
+Drawn: idle, walk, run, turn, jump_start, rise, apex, fall, land, crouch_down, crouch_idle, block, crouch_block, hurt_high, hurt_low, knockdown, getup, light_1, light_2, light_3, heavy, grab_start, grab_miss, grab_connect, grab_throw, grabbed, thrown, dash, launcher, low, sweep, air_light, air_heavy, dash_attack, ability_1, ability_2, ult_start, ult_loop, ult_end, victory, defeat.
 Prompts: `docs/sprites/kage.md`
 
 | Animation | Frames | Tier | Poses | File | Victim sprite | Effect sheet | Used for |
@@ -37,10 +37,6 @@ Prompts: `docs/sprites/kage.md`
 | run_stop | 2 | later | 1 heels dug in, leaning back; 2 half back to guard | `kage_run_stop.png` (256 x 128) | - | dust | skidding to a stop |
 | hurt_air | 4 | later | 1 bent in half; 2 spinning; 3 upside down; 4 dropping back first | `kage_hurt_air.png` (512 x 128) | - | - | hit in the air |
 | knockback | 4 | later | 1 lifted off the heels; 2 flung back, arms ahead; 3 sliding on one foot; 4 catching balance | `kage_knockback.png` (512 x 128) | - | - | a heavy hit |
-| ability_2 | 8 | later | 1 to 3 wind-up; 4 IMPACT; 5, 6 follow-through; 7, 8 recovering. The move: leaps spinning with both blades rising | `kage_ability_2.png` (1024 x 128) | - | yes, its own | ability 2 |
-| ult_start | 6 | later | power gathering, ending in the pose just before: vanishes into darkness, a storm of blade lines, lands sheathing | `kage_ult_start.png` (768 x 128) | - | yes, its own | ultimate: start |
-| ult_loop | 8 | later | the middle of: vanishes into darkness, a storm of blade lines, lands sheathing | `kage_ult_loop.png` (1024 x 128) | - | yes, its own | ultimate: the hits (loops) |
-| ult_end | 6 | later | the last moment of: vanishes into darkness, a storm of blade lines, lands sheathing. Frame 2 is the impact | `kage_ult_end.png` (768 x 128) | - | yes, its own | ultimate: last blow and hold |
 | intro | 8 | later | arrives in character, ends in the first idle frame | `kage_intro.png` (1024 x 128) | - | - | before round 1 |
 | taunt | 6 | later | a short teasing gesture in character | `kage_taunt.png` (768 x 128) | - | - | taunt |
 | timeover | 4 | later | looks up at the clock, shoulders drop | `kage_timeover.png` (512 x 128) | - | - | losing on time |

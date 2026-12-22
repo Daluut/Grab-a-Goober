@@ -141,20 +141,26 @@ function SpriteSet.For(n, skinId)
 				end
 			end
 		end
-		-- art drawn after that sheet was uploaded (NewAnims, on sheets of its own): in use once every New id is set.
+		-- art drawn after that sheet was uploaded (NewAnims, on sheets of its own): each animation is in use once
+		-- every sheet it is on has its id, so a sheet still to be uploaded never holds back the others.
 		-- (a skin keeps the stand-ins until it has its own copy, so nobody changes clothes in the middle of a move)
 		local newIds = entry.New and (skin and (skinItem and skinItem.NewSheets) or not skin and ids.New) or nil
-		local fresh = type(newIds) == "table"
-		for i = 1, entry.NewSheets or 0 do
-			fresh = fresh and (tonumber(newIds[i]) or 0) > 0
-		end
-		if fresh then
+		local fresh = false
+		if type(newIds) == "table" then
 			for i = 1, entry.NewSheets do
-				sheets[entry.New + i - 1] = "rbxassetid://" .. tostring(newIds[i])
+				if (tonumber(newIds[i]) or 0) > 0 then
+					sheets[entry.New + i - 1] = "rbxassetid://" .. tostring(newIds[i])
+				end
 			end
 			anims = table.clone(anims)
 			for name, def in pairs(entry.NewAnims) do
-				anims[name] = def
+				local ready = true
+				for _, cell in ipairs(def.Frames) do
+					ready = ready and sheets[cell[1]] ~= nil
+				end
+				if ready then
+					anims[name], fresh = def, true
+				end
 			end
 		end
 		set = {
@@ -298,6 +304,40 @@ local function spanFrame(a, b, p)
 	return math.clamp(a + math.floor(math.clamp(p, 0, 0.9999) * (b - a + 1)), a, b)
 end
 
+-- THE ULTIMATE'S SCENE, t seconds in (Moves.Cine): a fighter with a drawn flurry shows a different cut on every beat,
+-- winds up, then the last blow and its pose. Everyone else: the ultimate's own frames, blow by blow (Moves.CineAge)
+function SpriteSet.CineFrame(set, name, t)
+	local line, loop, fin = Moves.Cine(name), set.Anims.ult_loop, set.Anims.ult_end
+	local cut = DuelConfig.UltCine.Cut
+	if not (line and loop and loop.Flurry and fin and #fin.Frames > 2) or t < cut then
+		return SpriteSet.MoveFrame(set, name, Moves.CineAge(name, t))
+	end
+	if t >= line.FinalAt then
+		local total, past = 0, (t - line.FinalAt) / DuelConfig.UltCine.Pose
+		for i = 2, #fin.Frames do
+			total += fin.Durations[i]
+		end
+		past *= total
+		for i = 2, #fin.Frames do
+			past -= fin.Durations[i]
+			if past < 0 then
+				return fin, i
+			end
+		end
+		return fin, #fin.Frames
+	end
+	local k = 0
+	for i, at in ipairs(line.Beats) do
+		if t - cut >= at then
+			k = i
+		end
+	end
+	if k == #line.Beats and t > line.FinalAt - DuelConfig.UltCine.Wind * 0.6 then
+		return fin, 1
+	end
+	return loop, k == 0 and math.max(loop.Flurry[1] - 1, 1) or loop.Flurry[(k - 1) % #loop.Flurry + 1]
+end
+
 function SpriteSet.MoveFrame(set, name, age)
 	local m = Moves.Get(name)
 	if set.V == 1 or not m then
@@ -337,6 +377,10 @@ function SpriteSet.MoveFrame(set, name, age)
 			end
 		end
 		return def, #def.Frames
+	end
+	local own = m.Ability and m.Slot and set.Anims["special" .. m.Slot]
+	if own and own.Timed then -- drawn for this very move, blow by blow: its own clock
+		return own, SpriteSet.Index(own, age)
 	end
 	if m.Show then -- an ability drawn from several animations, each over its own stretch of the move
 		local k = #m.Show

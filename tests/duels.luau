@@ -3136,7 +3136,14 @@ do
 		check(set.V == 2 and not set.New and not set.Anims.run and select(2, SpriteSet.Def(set, "heavy")) == "J3", "KAGE's new sheet not uploaded: the stand-ins, on the old sheet")
 		V2.New = { 555, 0 }
 		SpriteSet.Reset()
-		check(not SpriteSet.For(16).New, "only one of KAGE's two new sheets uploaded: still the stand-ins, never a hole")
+		set = SpriteSet.For(16)
+		local hole = false
+		for _, d in pairs(set.Anims) do
+			for _, cell in ipairs(d.Frames) do
+				hole = hole or not set.Sheets[cell[1]]
+			end
+		end
+		check(set.New and set.Anims.run and set.Anims.special2 == SpriteSet.Sheet2.Fighters[16].Anims.special2 and not hole, "one of KAGE's two new sheets uploaded: its moves are in, the rest keep their stand-ins, never a hole")
 		V2.New = { 555, 556 }
 		SpriteSet.Reset()
 		set = SpriteSet.For(16)
@@ -3149,6 +3156,29 @@ do
 			local M = MovesK.Get(move)
 			local def, i = SpriteSet.MoveFrame(set, move, M.Startup + 0.001)
 			check(def and def.Frames[i][1] >= key.New and i == def.Impact, "KAGE's own drawing for " .. move .. ", its impact pose as it hits (" .. tostring(i) .. ")")
+		end
+		do -- TWIN RISE: each blow on its own drawing. The ultimate: a new cut on every beat, then the last blow
+			local E_ = MovesK.Get("E_KAGE")
+			local seen = {}
+			for _, st in ipairs(E_.Steps) do
+				local d, i = SpriteSet.MoveFrame(set, "E_KAGE", st.At + 0.001)
+				seen[#seen + 1] = d == set.Anims.special2 and i or 0
+			end
+			check(table.concat(seen, " ") == "2 5", "TWIN RISE: the two cuts are frames 2 and 5 (" .. table.concat(seen, " ") .. ")")
+			local U_ = MovesK.Get("Ult_KAGE")
+			local d, i = SpriteSet.MoveFrame(set, "Ult_KAGE", U_.Steps[1].At + 0.001)
+			check(d == set.Anims.ult_loop and i == 4 and #d.Frames == 8, "NIGHT WITHOUT MOON opens with the crossing cut (" .. i .. ")")
+			local line, got, same = MovesK.Cine("Ult_KAGE"), {}, false
+			for k, at in ipairs(line.Beats) do
+				local dd, ii = SpriteSet.CineFrame(set, "Ult_KAGE", DuelConfig.UltCine.Cut + at + 0.001)
+				same = same or dd ~= set.Anims.ult_loop or got[k - 1] == ii
+				got[k] = ii
+			end
+			check(not same, "every beat of its flurry is a different cut from the one before (" .. table.concat(got, " ") .. ")")
+			local w, wi = SpriteSet.CineFrame(set, "Ult_KAGE", line.FinalAt - 0.05)
+			local f, fi = SpriteSet.CineFrame(set, "Ult_KAGE", line.FinalAt + 0.001)
+			local z, zi = SpriteSet.CineFrame(set, "Ult_KAGE", line.Len)
+			check(w == set.Anims.ult_end and wi == 1 and f == w and fi == 2 and z == w and zi == 6, "blades up, the last blow, then the quiet pose")
 		end
 		do -- the thrown strip: held, upside down, falling, flat, rolling up; breaking free or a later hit ends it
 			local FV = env.require(cfolder.FighterView)

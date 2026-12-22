@@ -27,7 +27,7 @@ def palette(name):
     return np.array(sorted(seen), float)
 
 
-def cut(path, n, pal, zoom=1, feet=None):
+def cut(path, n, pal, zoom=1, feet=None, ice=None):
     im = Image.open(path).convert("RGBA")
     a = np.array(im).astype(float)
     if (a[..., 3] == 255).all():
@@ -77,6 +77,11 @@ def cut(path, n, pal, zoom=1, feet=None):
                     continue
                 px = a[ys, xs][w][:, :3]
                 # the colour most of the block has, not a blend: hard pixels
+                if ice is not None:  # a blue-white slash trail keeps its own colours (the fighter has no blue)
+                    blue = (px[:, 2] - px[:, 0] > 14) & (px[:, 2] > 135)
+                    if blue.mean() > 0.5:
+                        fr[y, x] = (*ice[((px[blue].mean(0) - ice) ** 2).sum(1).argmin()].astype(int), 255)
+                        continue
                 near = ((px[:, None] - pal[None]) ** 2 * np.array([0.3, 0.59, 0.11])).sum(2).argmin(1)
                 ids, ct = np.unique(near, return_counts=True)
                 best = ids[ct == ct.max()]
@@ -104,7 +109,8 @@ def main(name):
         anim = os.path.splitext(f)[0][len(name) + 1:]
         if not f.endswith(".png") or anim not in FRAMES:
             continue
-        done[anim] = cut(os.path.join(src, f), FRAMES[anim], pal, fix.get(anim, {}).get("zoom", 1), fix.get(anim, {}).get("feet"))
+        done[anim] = cut(os.path.join(src, f), FRAMES[anim], pal, fix.get(anim, {}).get("zoom", 1), fix.get(anim, {}).get("feet"),
+                         np.array(fix[anim]["ice"], float) if "ice" in fix.get(anim, {}) else None)
     for anim, frs in done.items():
         # (a frame that came out wrong can borrow the same pose from another strip: "swap": { "7": ["sweep", 7] })
         frs = list(frs)

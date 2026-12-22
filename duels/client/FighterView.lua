@@ -273,8 +273,7 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 			end
 		elseif act == "cine" then -- the ultimate scene: its own animation, in time with the scene's blows
 			local ult = m:GetAttribute("CineOf") or ""
-			local at = Moves.CineAge(ult, tnow - (m:GetAttribute("CineAt") or tnow))
-			def, i = SpriteSet.MoveFrame(set, ult, at)
+			def, i = SpriteSet.CineFrame(set, ult, tnow - (m:GetAttribute("CineAt") or tnow))
 			return def, i
 		elseif act == "thrown" then
 			name, t = age < CB.Throw.Tech and "grabbed" or "thrown", age
