@@ -33,6 +33,7 @@
 	SchemaVersion 6 retires the INTRO cosmetics: each one owned becomes its coins (Cosmetics.Retired), logged.
 	SchemaVersion 7: the free emotes (Cosmetics.FreeEmotes) are owned by everyone; their old price is paid back
 	once to anyone who bought one (Cosmetics.MadeFree). Equipped.Wheel = the emote wheel (a list, nil = default).
+	SchemaVersion 9: Rank (RankConfig: two ladders, season, first-time rewards) and Week (casual wins this week).
 	  Profile.Unequip(player, "Wheel", emoteId)   takes one emote off the wheel; Equip(emoteId) puts it on
 ]]
 local RS = game:GetService("ReplicatedStorage")
@@ -41,8 +42,9 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local SafeStore = require(script.Parent:WaitForChild("SafeStore"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
+local RankConfig = require(RS.Duels:WaitForChild("RankConfig"))
 
-local Profile = { SaveGap = 8, AutoSave = 60, Version = 8, MaxReceipts = 200 }
+local Profile = { SaveGap = 8, AutoSave = 60, Version = 9, MaxReceipts = 200 }
 local SHOP = DuelConfig.Shop
 local Cosmetics = DuelConfig.Cosmetics
 local SLOTS = Cosmetics.Slots
@@ -120,6 +122,9 @@ local function migrate(t)
 		end
 		t.SchemaVersion = 8
 	end
+	if (tonumber(t.SchemaVersion) or 1) < 9 then
+		t.SchemaVersion = 9 -- v9: Rank and Week, new fields only (Clean starts them)
+	end
 	return t
 end
 Profile.Migrate = migrate -- (tests)
@@ -151,7 +156,12 @@ function Profile.Clean(t)
 		Day = { D = 0, Coins = 0, Won = false },
 		Same = { Key = "", N = 0 },
 		Clears = {},
+		Rank = RankConfig.Clean(t.Rank),
+		Week = { W = 0, N = 0 },
 	}
+	if type(t.Week) == "table" then
+		out.Week = { W = int(t.Week.W, 0), N = int(t.Week.N, 0) }
+	end
 	if type(t.Day) == "table" then
 		out.Day = { D = int(t.Day.D, 0), Coins = int(t.Day.Coins, 0), Won = t.Day.Won == true }
 	end
@@ -330,7 +340,7 @@ local function publish(player)
 	player:SetAttribute("DataLoaded", loaded[player] == true)
 	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, Passes = d.Passes, Prog = d.Prog, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, DataLoaded = loaded[player] == true,
 		Loadouts = d.Loadouts, LoadoutSlots = Cosmetics.LoadoutSlots(d.Passes), Season = d.Season, Club = { Active = d.Club.Active == true, Month = d.Club.Month },
-		Fair = { Score = d.Fair.Score, Leaves = d.Fair.Leaves, Until = d.Fair.Until } })
+		Rank = Profile.RankOf and Profile.RankOf(player) or nil, Fair = { Score = d.Fair.Score, Leaves = d.Fair.Leaves, Until = d.Fair.Until } })
 	if Profile.OnChanged then
 		Profile.OnChanged(player)
 	end
@@ -344,7 +354,7 @@ local function write(player, release)
 	end
 	lastWrite[player] = os.clock()
 	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, Log = d.Log, Passes = d.Passes, Receipts = d.Receipts, Prog = d.Prog,
-		Loadouts = d.Loadouts, Season = d.Season, Club = d.Club, Fair = d.Fair, Day = d.Day, Same = d.Same, Clears = d.Clears }
+		Loadouts = d.Loadouts, Season = d.Season, Club = d.Club, Fair = d.Fair, Day = d.Day, Same = d.Same, Clears = d.Clears, Rank = d.Rank, Week = d.Week }
 	if release then
 		-- the last save of this session: nothing after it may write (a queued save would take the lock back)
 		loaded[player] = nil

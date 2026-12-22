@@ -18,6 +18,8 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local RankView = require(script.Parent:WaitForChild("RankView"))
+local RankScreen = require(script.Parent:WaitForChild("RankScreen"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 
 local C = Kit.C
@@ -129,6 +131,15 @@ function PlayScreen.Build(router, stage)
 	Kit.make("Frame", { Name = "FloorLine", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.2, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.74, 0.844), Size = UDim2.fromScale(0.36, 0.008) }, feat)
 	self.Hero = FighterArt.Sprite(feat, router.Chosen or 1, { Name = "Hero", Position = UDim2.fromScale(0.74, 0.835), Size = UDim2.fromScale(0.5, 0.42), ZIndex = 4 }, nil, false)
 	self.Hero.NoSettle = true
+	-- RANKED only: the ladder and its rewards
+	self.LadderBtn = Kit.make("TextButton", { Name = "Btn_LADDER", Text = "", AutoButtonColor = true, Visible = false, BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.07, 0.775), Size = UDim2.fromScale(0.38, 0.085), ZIndex = 5 }, feat)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, self.LadderBtn)
+	Kit.text(self.LadderBtn, { Name = "Label", Text = "REWARDS", ZIndex = 6, Position = UDim2.fromScale(0.08, 0.26), Size = UDim2.fromScale(0.84, 0.48) })
+	self.LadderBtn.Activated:Connect(function()
+		UISound.Play("Select")
+		RankScreen.Ladder = modes[self.Cursor].Id == "Ranked2" and "Two" or "One"
+		router.Go("Rank", "Play")
+	end)
 	-- START: the big button
 	local start = Kit.make("TextButton", { Name = "Btn_START", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromScale(0.07, 0.875), Size = UDim2.fromScale(0.86, 0.095), ZIndex = 5 }, feat)
 	self.StartPlate = Kit.slant(start, { Name = "Plate", BackgroundColor3 = C.Red, Size = UDim2.fromScale(1, 1), ZIndex = 5 }, LEAN, 4)
@@ -301,6 +312,11 @@ function PlayScreen.Build(router, stage)
 		for k, l in ipairs(self.InfoLines) do
 			l.Text = k == 2 and lock or m.Info[k] or ""
 		end
+		if m.Ranked then -- (your rank there, and the way to the ladder)
+			local r = router.Data and router.Data.Rank
+			self.InfoLines[1].Text = "YOUR RANK: " .. RankView.Text(r and r[m.Id == "Ranked1" and "One" or "Two"])
+		end
+		self.LadderBtn.Visible = m.Ranked == true
 		self.StartLabel.Text = lock and "LOCKED" or "START"
 		for k, chip in ipairs(self.Chips) do
 			local t = m.Tags[k] or (k == #m.Tags + 1 and m.Level and "CPU: " .. string.upper(router.CpuLevel)) or nil

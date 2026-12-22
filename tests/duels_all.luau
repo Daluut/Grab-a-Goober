@@ -1252,6 +1252,27 @@ function methods:FilterStringAsync(text, from) -- TextService: "badword" stands 
 		return (text:gsub("badword", "#######"))
 	end }
 end
+SHARED.FRIENDS = {} -- [userId] = { friend ids }
+local function onePage(list)
+	return { IsFinished = true, AdvanceToNextPageAsync = function() end, GetCurrentPage = function()
+		return list
+	end }
+end
+function methods:GetFriendsAsync(id)
+	local out = {}
+	for _, f in ipairs(SHARED.FRIENDS[id] or {}) do
+		table.insert(out, { Id = f, Username = "Friend" .. f, DisplayName = "Friend" .. f })
+	end
+	return onePage(out)
+end
+function methods:GetUserInfosByUserIdsAsync(ids)
+	assert(#ids <= 200, "GetUserInfosByUserIdsAsync: too many")
+	local out = {}
+	for _, id in ipairs(ids) do
+		table.insert(out, { Id = id, Username = "User" .. id, DisplayName = "User" .. id, HasVerifiedBadge = false })
+	end
+	return out
+end
 function methods:GetNameFromUserIdAsync(id)
 	return "User" .. id
 end
@@ -1843,12 +1864,13 @@ Cosmetics.Kinds = {
 	UltFx = { Label = "ULTIMATE EFFECT", Plural = "ULTIMATE FX" },
 	Victory = { Label = "VICTORY ANIMATION", Plural = "VICTORY" },
 	Emote = { Label = "EMOTE", Plural = "EMOTES" },
+	Ko = { Label = "K.O. EFFECT", Plural = "K.O. EFFECTS" }, -- over whoever your team knocks out
 	Border = { Label = "PROFILE BORDER", Plural = "BORDERS" },
 	Banner = { Label = "NAMEPLATE", Plural = "NAMEPLATES" },
 	Title = { Label = "PLAYER TITLE", Plural = "TITLES" },
 }
 -- the order slots are listed, saved and sent in (Skin is per fighter: Equipped.Skins[fighterName])
-Cosmetics.Slots = { "Trail", "Spark", "UltFx", "Victory", "Emote", "Border", "Banner", "Title" }
+Cosmetics.Slots = { "Trail", "Spark", "UltFx", "Victory", "Ko", "Emote", "Border", "Banner", "Title" }
 
 -- the shop's categories, in order (Kinds: what each one lists; Featured / Bundles / Vip are built in the shop)
 Cosmetics.Categories = {
@@ -1857,7 +1879,7 @@ Cosmetics.Categories = {
 	-- passes, the club, the season's premium track); Groups are its chips
 	{ Key = "Robux", Label = "ROBUX STORE", Icon = "Coin", Groups = { "Coins", "Exclusive", "Bundles", "Passes" } },
 	{ Key = "Skins", Label = "CHARACTER SKINS", Icon = "Fight", Kinds = { "Skin" } },
-	{ Key = "Weapon", Label = "WEAPON EFFECTS", Icon = "Fight", Kinds = { "Trail", "Spark", "UltFx" } },
+	{ Key = "Weapon", Label = "WEAPON EFFECTS", Icon = "Fight", Kinds = { "Trail", "Spark", "UltFx", "Ko" } },
 	{ Key = "Victory", Label = "VICTORY ANIMATIONS", Icon = "Medal", Kinds = { "Victory" } },
 	{ Key = "Emotes", Label = "EMOTES", Icon = "Wave", Kinds = { "Emote" } },
 	{ Key = "Profile", Label = "PROFILE COSMETICS", Icon = "Profile", Kinds = { "Banner", "Border", "Title" } },
@@ -1987,6 +2009,37 @@ Cosmetics.Items = {
 	{ Id = "UltS1", Kind = "UltFx", Name = "FIRST LIGHT", Color = rgb(255, 170, 90), Color2 = rgb(255, 245, 220), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "VictoryS1", Kind = "Victory", Name = "DAYBREAK", Style = "Lanterns", Color = rgb(255, 190, 90), Color2 = rgb(255, 245, 220), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "TitleS1Plus", Kind = "Title", Name = "DAWNBRINGER", Season = "S1", Source = "Season 1 premium track" },
+
+	-- RANKED (Source: earned, never sold). The frame: the first time you ever reach that tier. The rest: at the end
+	-- of season 1, for the best tier you reached (RankConfig.SeasonSets)
+	{ Id = "BorderRankBronze", Kind = "Border", Name = "BRONZE RANK FRAME", Style = "Solid", Color = rgb(206, 132, 76), Color2 = rgb(104, 56, 34), Source = "Ranked: reach BRONZE" },
+	{ Id = "BannerR1Bronze", Kind = "Banner", Name = "SEASON 1 BRONZE PLATE", Color = rgb(206, 132, 76), Source = "Ranked season 1: BRONZE" },
+	{ Id = "TitleR1Bronze", Kind = "Title", Name = "BRONZE CHALLENGER", Source = "Ranked season 1: BRONZE" },
+	{ Id = "BorderRankSilver", Kind = "Border", Name = "SILVER RANK FRAME", Style = "Double", Color = rgb(206, 214, 230), Color2 = rgb(98, 106, 132), Source = "Ranked: reach SILVER" },
+	{ Id = "BannerR1Silver", Kind = "Banner", Name = "SEASON 1 SILVER PLATE", Color = rgb(206, 214, 230), Source = "Ranked season 1: SILVER" },
+	{ Id = "TitleR1Silver", Kind = "Title", Name = "SILVER STRIKER", Source = "Ranked season 1: SILVER" },
+	{ Id = "BorderRankGold", Kind = "Border", Name = "GOLD RANK FRAME", Style = "Studs", Color = rgb(246, 196, 72), Color2 = rgb(140, 88, 24), Source = "Ranked: reach GOLD" },
+	{ Id = "BannerR1Gold", Kind = "Banner", Name = "SEASON 1 GOLD PLATE", Color = rgb(246, 196, 72), Source = "Ranked season 1: GOLD" },
+	{ Id = "TitleR1Gold", Kind = "Title", Name = "GOLD CONTENDER", Source = "Ranked season 1: GOLD" },
+	{ Id = "KoR1Gold", Kind = "Ko", Name = "GOLD K.O.", Style = "Fireworks", Color = rgb(246, 196, 72), Color2 = rgb(140, 88, 24), Source = "Ranked season 1: GOLD" },
+	{ Id = "BorderRankJade", Kind = "Border", Name = "JADE RANK FRAME", Style = "Studs", Color = rgb(84, 210, 140), Color2 = rgb(20, 92, 72), Source = "Ranked: reach JADE" },
+	{ Id = "BannerR1Jade", Kind = "Banner", Name = "SEASON 1 JADE PLATE", Color = rgb(84, 210, 140), Source = "Ranked season 1: JADE" },
+	{ Id = "TitleR1Jade", Kind = "Title", Name = "JADE WARRIOR", Source = "Ranked season 1: JADE" },
+	{ Id = "KoR1Jade", Kind = "Ko", Name = "JADE K.O.", Style = "Petals", Color = rgb(84, 210, 140), Color2 = rgb(20, 92, 72), Source = "Ranked season 1: JADE" },
+	{ Id = "BorderRankLantern", Kind = "Border", Name = "LANTERN RANK FRAME", Style = "Studs", Color = rgb(255, 120, 70), Color2 = rgb(140, 32, 36), Source = "Ranked: reach LANTERN" },
+	{ Id = "BannerR1Lantern", Kind = "Banner", Name = "SEASON 1 LANTERN PLATE", Color = rgb(255, 120, 70), Source = "Ranked season 1: LANTERN" },
+	{ Id = "TitleR1Lantern", Kind = "Title", Name = "LANTERN BEARER", Source = "Ranked season 1: LANTERN" },
+	{ Id = "KoR1Lantern", Kind = "Ko", Name = "LANTERN K.O.", Style = "Lanterns", Color = rgb(255, 120, 70), Color2 = rgb(140, 32, 36), Source = "Ranked season 1: LANTERN" },
+	{ Id = "BorderRankMaster", Kind = "Border", Name = "LANTERN MASTER RANK FRAME", Style = "Studs", Color = rgb(255, 86, 120), Color2 = rgb(110, 20, 80), Source = "Ranked: reach LANTERN MASTER" },
+	{ Id = "BannerR1Master", Kind = "Banner", Name = "SEASON 1 LANTERN MASTER PLATE", Color = rgb(255, 86, 120), Source = "Ranked season 1: LANTERN MASTER" },
+	{ Id = "TitleR1Master", Kind = "Title", Name = "LANTERN MASTER", Source = "Ranked season 1: LANTERN MASTER" },
+	{ Id = "KoR1Master", Kind = "Ko", Name = "LANTERN MASTER K.O.", Style = "Flame", Color = rgb(255, 86, 120), Color2 = rgb(110, 20, 80), Source = "Ranked season 1: LANTERN MASTER" },
+	{ Id = "UltR1Master", Kind = "UltFx", Name = "LANTERN MASTER SKY", Color = rgb(255, 86, 120), Color2 = rgb(110, 20, 80), Source = "Ranked season 1: LANTERN MASTER" },
+	{ Id = "BorderRankLast", Kind = "Border", Name = "LAST LANTERN RANK FRAME", Style = "Rainbow", Color = rgb(255, 236, 150), Color2 = rgb(150, 60, 200), Source = "Ranked: reach LAST LANTERN" },
+	{ Id = "BannerR1Last", Kind = "Banner", Name = "SEASON 1 LAST LANTERN PLATE", Color = rgb(255, 236, 150), Source = "Ranked season 1: LAST LANTERN" },
+	{ Id = "TitleR1Last", Kind = "Title", Name = "THE LAST LANTERN", Source = "Ranked season 1: LAST LANTERN" },
+	{ Id = "KoR1Last", Kind = "Ko", Name = "LAST LANTERN K.O.", Style = "Thunder", Color = rgb(255, 236, 150), Color2 = rgb(150, 60, 200), Source = "Ranked season 1: LAST LANTERN" },
+	{ Id = "UltR1Last", Kind = "UltFx", Name = "LAST LANTERN SKY", Color = rgb(255, 236, 150), Color2 = rgb(150, 60, 200), Source = "Ranked season 1: LAST LANTERN" },
 }
 Cosmetics.ById = {}
 for _, it in ipairs(Cosmetics.Items) do
@@ -3209,9 +3262,19 @@ end
 -- ONLINE: waiting alone for an opponent, after this many seconds you are offered a CPU match instead
 -- (always shown as a CPU). LEADERBOARDS: online wins and the best online win streak (Duels.Leaderboard)
 DuelConfig.Online = {
-	Boards = { { Id = "Wins", Name = "ONLINE WINS", Store = "DuelBoardWins_v1" }, { Id = "Streak", Name = "BEST WIN STREAK", Store = "DuelBoardStreak_v1" } },
-	BoardSize = 50, -- rows shown
-	BoardRefresh = 120, -- seconds a fetched board is kept before asking the DataStore again
+	-- Per: a new store every ranked season / week. Packed: the value carries win rate and main fighter too.
+	-- (DuelBoardWins_v1, the old all-time wins board, is no longer shown; its data is left as it is)
+	Boards = {
+		{ Id = "Ranked1", Name = "RANKED 1V1", Unit = "RP", Ladder = "One", Store = "DuelRankOne_S", Per = "Season", Packed = true, Depth = 500 },
+		{ Id = "Ranked2", Name = "RANKED 2V2", Unit = "RP", Ladder = "Two", Store = "DuelRankTwo_S", Per = "Season", Packed = true, Depth = 500 },
+		{ Id = "Casual", Name = "CASUAL WINS", Unit = "WINS THIS WEEK", Store = "DuelCasualWeek_", Per = "Week", Packed = true },
+		{ Id = "Arcade", Name = "ARCADE CLEARS", Unit = "CLEARS", Store = "DuelBoardArcade_v1", Packed = true },
+		{ Id = "Streak", Name = "WIN STREAK", Unit = "WINS IN A ROW", Store = "DuelBoardStreak_v1" },
+	},
+	BoardSize = 100, -- rows shown
+	FriendsRefresh = 300, -- seconds a player's friends list is kept
+	FriendsAsk = 25, -- friends outside the top looked up one by one, at most
+	BoardRefresh = 60, -- seconds a fetched board is kept before asking the DataStore again
 	BoardWriteGap = 60, -- seconds between one player's leaderboard writes (the last value always goes out)
 }
 
@@ -6086,7 +6149,7 @@ end
 
 function Progression.Blank()
 	return { Xp = 0, Mastery = {}, Day = -1, Daily = {}, Week = -1, Weekly = {}, Rerolls = 0, LoginDay = -1, LoginStep = 0,
-		Stats = { Played = {}, BestCombo = 0, Streak = 0, BestStreak = 0, OnlineWins = 0, OnlineStreak = 0, OnlineBest = 0 }, Endings = {}, Ach = {} }
+		Stats = { Played = {}, BestCombo = 0, Streak = 0, BestStreak = 0, OnlineWins = 0, OnlineStreak = 0, OnlineBest = 0, Clears = 0 }, Endings = {}, Ach = {} }
 end
 
 local achById = {}
@@ -6199,6 +6262,7 @@ function Progression.Clean(t)
 	out.Stats.Streak = int(s.Streak, 0, BIG, 0)
 	out.Stats.BestStreak = math.max(int(s.BestStreak, 0, BIG, 0), out.Stats.Streak)
 	out.Stats.OnlineWins = int(s.OnlineWins, 0, BIG, 0)
+	out.Stats.Clears = int(s.Clears, 0, BIG, size(out.Endings)) -- arcade clears (older records: one per ending seen)
 	out.Stats.OnlineStreak = int(s.OnlineStreak, 0, BIG, 0)
 	out.Stats.OnlineBest = math.max(int(s.OnlineBest, 0, BIG, 0), out.Stats.OnlineStreak)
 	if type(s.Played) == "table" then
@@ -6223,6 +6287,230 @@ function Progression.Clean(t)
 end
 
 return Progression
+]==],
+["RankConfig"] = [==[--[[
+	RANK CONFIG  (ReplicatedStorage.Duels.RankConfig)   every ranked number, and the maths (pure functions)
+	Two ladders that never mix: "One" (RANKED 1V1) and "Two" (RANKED 2V2). On each a player has
+	  Mmr    their skill (Elo, starts at 1000). HIDDEN: it only finds fair matches and sizes the RP change
+	  Rp     rank points, what everyone sees. 100 per division: PAPER III, II, I, WOOD III ... LANTERN I
+	Past LANTERN I (2100 RP) the points keep counting: the top 500 are LANTERN MASTER, the top 10 LAST LANTERN.
+	Everything a rank gives is cosmetic, or coins.
+
+	Rank.Clean(t) -> record      Rank.Blank() -> { Mmr, Rp, Placed, Games, Wins, Losses, Best, Shield, Season... }
+	Rank.Place(rp) -> tier, division (3 = III, 1 = I), points inside the division
+	Rank.Tier(ladder, position) -> tier, division, points (0 = still in the placement matches)
+	Rank.Name(tier, division) -> "GOLD II"
+	Rank.Apply(ladder, r) -> new ladder, change     r = { Won, Opp, Team, Left, Saved }
+	Rank.SeasonAt(now) -> number, ends at (nil = no end date set)     Rank.Reset(ladder) -> the next season's
+]]
+local Rank = {}
+
+local function rgb(r, g, b)
+	return Color3.fromRGB(r, g, b)
+end
+
+Rank.Tiers = {
+	{ Id = "Paper", Name = "PAPER", Color = rgb(226, 216, 190), Dark = rgb(120, 108, 88) },
+	{ Id = "Wood", Name = "WOOD", Color = rgb(170, 112, 64), Dark = rgb(82, 48, 28) },
+	{ Id = "Bronze", Name = "BRONZE", Color = rgb(206, 132, 76), Dark = rgb(104, 56, 34), First = 200 },
+	{ Id = "Silver", Name = "SILVER", Color = rgb(206, 214, 230), Dark = rgb(98, 106, 132), First = 400 },
+	{ Id = "Gold", Name = "GOLD", Color = rgb(246, 196, 72), Dark = rgb(140, 88, 24), First = 700 },
+	{ Id = "Jade", Name = "JADE", Color = rgb(84, 210, 140), Dark = rgb(20, 92, 72), First = 1000 },
+	{ Id = "Lantern", Name = "LANTERN", Color = rgb(255, 120, 70), Dark = rgb(140, 32, 36), First = 1500 },
+	{ Id = "Master", Name = "LANTERN MASTER", Color = rgb(255, 86, 120), Dark = rgb(110, 20, 80), First = 2500 },
+	{ Id = "Last", Name = "LAST LANTERN", Color = rgb(255, 236, 150), Dark = rgb(150, 60, 200) },
+}
+Rank.Ladders = { One = "RANKED 1V1", Two = "RANKED 2V2" }
+
+Rank.EmblemSheet = 0 -- assets/ui/rank_emblems.png once uploaded (0 = drawn from RankArt, the same pixels)
+Rank.PerDivision = 100
+Rank.TopRp = 2100 -- past LANTERN I
+Rank.MasterPlace, Rank.LastPlace = 500, 10
+Rank.Placements = 5 -- matches each season before a rank is shown
+Rank.PlaceMax = 1200 -- the best start out of placements: GOLD III
+Rank.StartMmr = 1000
+Rank.K, Rank.KNew, Rank.NewGames = 28, 48, 10 -- how fast the hidden number moves (faster for the first matches)
+Rank.Win, Rank.Loss = 20, 15 -- the usual RP change
+Rank.Least, Rank.Most = 10, 35 -- never less, never more
+Rank.PerMmr = 25 -- one RP more or less for each this much difference in skill
+Rank.Pull = 100 -- and one for each this many RP between your rank and your skill
+Rank.LeaveExtra = 10 -- on top of the loss, for leaving
+Rank.ShieldGames = 3 -- after a promotion: this many matches cannot drop you back
+Rank.SoftReset = 0.5 -- a new season keeps this share of the distance from StartMmr
+
+-- SEASONS: set SeasonStart to the first season's start (os.time, UTC seconds) and seasons follow each other
+-- every SeasonDays from then on. 0 = SEASON 1 is open with no end date (nothing resets, nothing is paid out).
+Rank.SeasonStart = 0
+Rank.SeasonDays = 56
+
+-- END OF SEASON: given for the best tier reached on either ladder. Cosmetic only (items are in Cosmetics.lua,
+-- made for this season; a season without its own set gives the last one, and Again coins for what is owned)
+Rank.Again = 150
+Rank.SeasonSets = {
+	{ Bronze = { "BannerR1Bronze", "TitleR1Bronze" }, Silver = { "BannerR1Silver", "TitleR1Silver" }, Gold = { "BannerR1Gold", "TitleR1Gold", "KoR1Gold" },
+		Jade = { "BannerR1Jade", "TitleR1Jade", "KoR1Jade" }, Lantern = { "BannerR1Lantern", "TitleR1Lantern", "KoR1Lantern" },
+		Master = { "BannerR1Master", "TitleR1Master", "KoR1Master", "UltR1Master" }, Last = { "BannerR1Last", "TitleR1Last", "KoR1Last", "UltR1Last" } },
+}
+
+local index = {}
+for i, t in ipairs(Rank.Tiers) do
+	index[t.Id] = i
+end
+Rank.Index = index
+local DIV = { "I", "II", "III" }
+
+local function num(v, lo, hi, default)
+	if type(v) ~= "number" or v ~= v then
+		return default
+	end
+	return math.clamp(v, lo, hi)
+end
+
+function Rank.Blank()
+	return { Mmr = Rank.StartMmr, Rp = 0, Placed = Rank.Placements, Games = 0, Wins = 0, Losses = 0, Best = 0, Shield = 0 }
+end
+
+function Rank.CleanLadder(t)
+	t = type(t) == "table" and t or {}
+	return {
+		Mmr = num(t.Mmr, 0, 5000, Rank.StartMmr),
+		Rp = math.floor(num(t.Rp, 0, 90000, 0)),
+		Placed = math.floor(num(t.Placed, 0, Rank.Placements, Rank.Placements)), -- placement matches still to play
+		Games = math.floor(num(t.Games, 0, 1e6, 0)),
+		Wins = math.floor(num(t.Wins, 0, 1e6, 0)),
+		Losses = math.floor(num(t.Losses, 0, 1e6, 0)),
+		Best = math.floor(num(t.Best, 0, #Rank.Tiers, 0)), -- the best tier this season
+		Shield = math.floor(num(t.Shield, 0, Rank.ShieldGames, 0)),
+	}
+end
+
+function Rank.Clean(t)
+	t = type(t) == "table" and t or {}
+	local out = { Season = math.floor(num(t.Season, 0, 1e5, 0)), One = Rank.CleanLadder(t.One), Two = Rank.CleanLadder(t.Two), First = {}, Hide = t.Hide == true, Peak = math.floor(num(t.Peak, 0, #Rank.Tiers, 0)) }
+	if type(t.First) == "table" then
+		for _, tier in ipairs(Rank.Tiers) do
+			out.First[tier.Id] = t.First[tier.Id] == true or nil -- first-time rewards already given
+		end
+	end
+	return out
+end
+
+function Rank.Place(rp)
+	if rp >= Rank.TopRp then
+		return index.Lantern, 1, rp - Rank.TopRp + Rank.PerDivision
+	end
+	local d = rp // Rank.PerDivision
+	return d // 3 + 1, 3 - d % 3, rp % Rank.PerDivision
+end
+
+function Rank.Tier(l, position)
+	if l.Placed > 0 then
+		return 0, 0, 0
+	end
+	if l.Rp >= Rank.TopRp and position then
+		if position <= Rank.LastPlace then
+			return index.Last, 0, l.Rp - Rank.TopRp
+		elseif position <= Rank.MasterPlace then
+			return index.Master, 0, l.Rp - Rank.TopRp
+		end
+	end
+	return Rank.Place(l.Rp)
+end
+
+function Rank.Name(tier, division)
+	local t = Rank.Tiers[tier or 0]
+	if not t then
+		return "UNRANKED"
+	end
+	return t.Name .. ((division or 0) > 0 and " " .. DIV[division] or "")
+end
+
+local function round(x)
+	return math.floor(x + 0.5)
+end
+
+-- the rank a skill belongs to (where placements start you, and what RP drifts towards)
+function Rank.RpFor(mmr)
+	return math.max(0, round((mmr - 700) * 1.6))
+end
+
+function Rank.Expected(mine, theirs)
+	return 1 / (1 + 10 ^ ((theirs - mine) / 400))
+end
+
+-- one finished (or left) match. Opp / Team = the average skill of each side before it. Saved = a teammate left:
+-- a loss then costs nothing at all
+function Rank.Apply(l, r)
+	local n = table.clone(l)
+	local change = { Won = r.Won == true, From = l.Rp, To = l.Rp, Delta = 0, Placed = l.Placed }
+	if r.Saved and not r.Won then
+		change.Saved = true
+		return n, change
+	end
+	local team, opp = r.Team or l.Mmr, r.Opp or l.Mmr
+	local k = l.Games < Rank.NewGames and Rank.KNew or Rank.K
+	n.Mmr = math.clamp(l.Mmr + k * ((r.Won and 1 or 0) - Rank.Expected(team, opp)), 0, 5000)
+	n.Games += 1
+	if r.Won then
+		n.Wins += 1
+	else
+		n.Losses += 1
+	end
+	if l.Placed > 0 then
+		n.Placed -= 1
+		change.Placed = n.Placed
+		if n.Placed == 0 then
+			n.Rp = math.min(Rank.PlaceMax, Rank.RpFor(n.Mmr))
+			change.Revealed = true
+			change.From, change.To = 0, n.Rp
+		end
+		return n, change
+	end
+	local tilt = (opp - team) / Rank.PerMmr + (Rank.RpFor(l.Mmr) - l.Rp) / Rank.Pull
+	local before = l.Rp // Rank.PerDivision
+	if r.Won then
+		n.Rp = l.Rp + math.clamp(round(Rank.Win + tilt), Rank.Least, Rank.Most)
+	else
+		local cost = math.clamp(round(Rank.Loss - tilt), Rank.Least, Rank.Most) + (r.Left and Rank.LeaveExtra or 0)
+		n.Rp = math.max(0, l.Rp - cost)
+		if l.Shield > 0 and not r.Left and n.Rp < before * Rank.PerDivision then
+			n.Rp = before * Rank.PerDivision
+			change.Kept = true -- (just promoted: this loss could not drop them)
+		end
+	end
+	n.Shield = math.max(0, l.Shield - 1)
+	local top = Rank.TopRp // Rank.PerDivision
+	local a, b = math.min(before, top), math.min(n.Rp // Rank.PerDivision, top)
+	change.Up, change.Down = b > a, b < a
+	if change.Up then
+		n.Shield = Rank.ShieldGames
+	end
+	change.To, change.Delta = n.Rp, n.Rp - l.Rp
+	return n, change
+end
+
+function Rank.SeasonAt(now)
+	if Rank.SeasonStart <= 0 then
+		return 1, nil
+	end
+	local len = Rank.SeasonDays * 86400
+	local n = math.max(0, (now - Rank.SeasonStart) // len)
+	return n + 1, Rank.SeasonStart + (n + 1) * len
+end
+
+function Rank.Reset(l)
+	local n = Rank.Blank()
+	n.Mmr = Rank.StartMmr + (l.Mmr - Rank.StartMmr) * Rank.SoftReset
+	return n
+end
+
+function Rank.SeasonItems(season, tier)
+	local set = Rank.SeasonSets[math.min(season, #Rank.SeasonSets)]
+	local t = Rank.Tiers[tier or 0]
+	return t and set and set[t.Id] or {}
+end
+
+return Rank
 ]==],
 ["RewardConfig"] = [==[--[[
 	REWARD CONFIG  (ReplicatedStorage.Duels.RewardConfig)   what every match pays: all the numbers, one place
@@ -8952,7 +9240,7 @@ return Cross
 	Fair.Left(player, mode, why, undo)   why "leave" | "afk"     Fair.Returned(player)     Fair.Join(player)
 	Fair.Dodged(player, mode)     Fair.Finished(player)     Fair.Input(player)
 	Fair.Start(inst)  Fair.Step(dt, instances)  Fair.Log(userId) -> their last match's short log (for reports)
-	Init(net, { Kick(player), Lost(player, mode) })
+	Init(net, { Kick(player), Lost(player, mode), Snapshot(player, mode), Restore(player, snap) })   (the last three: Duels.Ranks)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
@@ -9213,58 +9501,102 @@ return Fair
 ]==],
 ["Leaderboard"] = [==[--[[
 	LEADERBOARD  (ServerScriptService.Duels.Leaderboard)   global boards, kept in OrderedDataStores
-	Boards (DuelConfig.Online.Boards): ONLINE WINS and BEST WIN STREAK (online matches against real players
-	only, so a CPU can never be farmed onto a board). The key is the player's UserId (as a string) and the value
-	their number; nothing else about them is stored.
+	Boards (DuelConfig.Online.Boards): RANKED 1V1 and 2V2 (rank points, a new store each season), CASUAL WINS (a
+	new store each week), ARCADE CLEARS and BEST WIN STREAK. The key is the player's UserId (as a string); nothing
+	else about them is stored. A Packed board's value also carries the win rate and the main fighter in its last
+	six digits (points * 1000000 + rate * 1000 + fighter), so a row never needs a second read.
 	Writes are gentle: a new value waits in Pending and goes out at most every BoardWriteGap seconds per
-	player, and always when they leave. Reads are cached for BoardRefresh seconds per board, with names looked
-	up once and remembered. Every DataStore call is wrapped: a failure keeps the last good board and is
-	tried again later; it never stops a match.
-	  Leaderboard.Submit(player, boardId, value)    a new value (only ever goes up: best streak, total wins)
-	  Leaderboard.Flush(player)                     write now (leaving)       Leaderboard.Step()   every Heartbeat
-	  Leaderboard.Get(boardId) -> rows { { Rank, UserId, Name, Value } } (cached; fetches when stale)
-	  Leaderboard.Send(player, boardId, own) -> Net "Board" { Id, Name, Rows, Mine = own (your saved value) }
-	A friends board is not built yet (it needs the friends list from Players:GetFriendsAsync): master plan 8.
+	player, and always when they leave. Reads are cached for BoardRefresh seconds per board (the board's Depth:
+	the first 500 on the ranked ones, for LANTERN MASTER). Every DataStore call is wrapped: a failure keeps the
+	last good board and is tried again later; it never stops a match.
+	Never shown: players on the review list (Leaderboard.Flagged) and players who chose to hide.
+	  Leaderboard.Submit(player, boardId, value, { Rate = 0..1, Fighter = name })
+	  Leaderboard.Flush(player)  write now (leaving)    Leaderboard.Remove(userId)    Leaderboard.Step()
+	  Leaderboard.Get(boardId) -> rows { { Rank, UserId, Value, Rate, Fighter } }   (cached; fetches when stale)
+	  Leaderboard.Position(boardId, userId) -> place | nil   (from the cache, never fetches)
+	  Leaderboard.Send(player, boardId, own, friends) -> Net "Board" { Id, Name, Friends, Rows, Mine, MyRank, Depth }
 ]]
 local Players = game:GetService("Players")
 local DataStoreService = game:GetService("DataStoreService")
+local UserService = game:GetService("UserService")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local RankConfig = require(RS.Duels:WaitForChild("RankConfig"))
 
-local Leaderboard = { Pending = {}, Writes = 0 }
+local Leaderboard = { Pending = {}, Writes = 0, Now = os.time, Flagged = nil }
 local O = DuelConfig.Online
-local boards, stores, cache, names, lastWrite, mine = {}, {}, {}, {}, {}, {}
+local PACK = 1000000
+local boards, stores, cache, names, lastWrite, sent, friendCache = {}, {}, {}, {}, {}, {}, {}
 for _, b in ipairs(O.Boards) do
 	boards[b.Id] = b
 end
+local fighterId = {}
+for i, r in ipairs(DuelConfig.Roster) do
+	fighterId[r.Name] = i
+end
 local net
 
-local function store(id)
-	local b = boards[id]
-	if not b then
-		return nil
-	end
-	if not stores[id] then
-		local ok, s = pcall(function()
-			return DataStoreService:GetOrderedDataStore(b.Store)
-		end)
-		stores[id] = ok and s or nil
-	end
-	return stores[id]
+-- weeks start on Monday, 00:00 UTC
+function Leaderboard.Week()
+	return (Leaderboard.Now() + 3 * 86400) // (7 * 86400)
 end
 
-function Leaderboard.Submit(player, id, value)
-	if not boards[id] or type(value) ~= "number" or value ~= value then
+-- which store a board uses right now
+function Leaderboard.StoreName(id)
+	local b = boards[id]
+	if b.Per == "Season" then
+		return b.Store .. RankConfig.SeasonAt(Leaderboard.Now())
+	elseif b.Per == "Week" then
+		return b.Store .. Leaderboard.Week()
+	end
+	return b.Store
+end
+
+local function store(id)
+	if not boards[id] then
+		return nil
+	end
+	local name = Leaderboard.StoreName(id)
+	if not stores[name] then
+		local ok, s = pcall(function()
+			return DataStoreService:GetOrderedDataStore(name)
+		end)
+		stores[name] = ok and s or nil
+	end
+	return stores[name], name
+end
+
+local function pack(b, value, extra)
+	if not b.Packed then
+		return value
+	end
+	extra = extra or {}
+	return value * PACK + math.clamp(math.floor((extra.Rate or 0) * 100 + 0.5), 0, 100) * 1000 + (fighterId[extra.Fighter] or 0)
+end
+
+local function unpackRow(b, v)
+	v = tonumber(v) or 0
+	if not b.Packed then
+		return v
+	end
+	local r = DuelConfig.Roster[v % 1000]
+	return v // PACK, v % PACK // 1000, r and r.Name
+end
+
+function Leaderboard.Submit(player, id, value, extra)
+	local b = boards[id]
+	if not b or type(value) ~= "number" or value ~= value then
 		return
 	end
-	value = math.max(0, math.floor(value))
-	mine[player] = mine[player] or {}
-	if (mine[player][id] or -1) >= value then
+	local v = pack(b, math.max(0, math.floor(value)), extra)
+	local _, name = store(id)
+	sent[player] = sent[player] or {}
+	if name and sent[player][name] == v then
 		return
 	end
-	mine[player][id] = value
+	sent[player][name or id] = v
 	Leaderboard.Pending[player] = Leaderboard.Pending[player] or {}
-	Leaderboard.Pending[player][id] = value
+	Leaderboard.Pending[player][id] = v
 end
 
 local function write(player)
@@ -9293,7 +9625,30 @@ end
 
 function Leaderboard.Flush(player)
 	write(player)
-	lastWrite[player], mine[player] = nil, nil
+	lastWrite[player], sent[player], friendCache[player] = nil, nil, nil
+end
+
+-- off every board that is running now (hidden by choice, or banned)
+function Leaderboard.Remove(userId)
+	for player in pairs(sent) do
+		if player.UserId == userId then
+			sent[player], Leaderboard.Pending[player] = nil, nil
+		end
+	end
+	for id in pairs(boards) do
+		local s = store(id)
+		if s then
+			task.spawn(function()
+				local ok, err = pcall(function()
+					s:RemoveAsync(tostring(userId))
+				end)
+				if not ok then
+					warn("[Duels] leaderboard " .. id .. " remove failed: " .. tostring(err))
+				end
+			end)
+		end
+		cache[id] = nil
+	end
 end
 
 function Leaderboard.Step()
@@ -9307,58 +9662,154 @@ function Leaderboard.Step()
 	end
 end
 
-local function nameOf(userId)
-	if names[userId] then
-		return names[userId]
+-- names for a page of rows, asked for all together
+local function nameRows(rows)
+	local ask = {}
+	for _, r in ipairs(rows) do
+		if not names[r.UserId] then
+			local p = Players:GetPlayerByUserId(r.UserId)
+			if p then
+				names[r.UserId] = p.DisplayName
+			else
+				table.insert(ask, r.UserId)
+			end
+		end
 	end
-	local p = Players:GetPlayerByUserId(userId)
-	local name = p and p.Name
-	if not name then
-		local ok, n = pcall(function()
-			return Players:GetNameFromUserIdAsync(userId)
+	if #ask > 0 then
+		local ok, list = pcall(function()
+			return UserService:GetUserInfosByUserIdsAsync(ask)
 		end)
-		name = ok and n or nil
+		for _, u in ipairs(ok and type(list) == "table" and list or {}) do
+			names[u.Id] = u.DisplayName
+		end
 	end
-	if name then
-		names[userId] = name
+	for _, r in ipairs(rows) do
+		r.Name = names[r.UserId] or "PLAYER"
 	end
-	return name or "?"
+	return rows
 end
 
 function Leaderboard.Get(id)
+	local b = boards[id]
+	local s, name = store(id)
 	local c = cache[id]
+	if c and c.Store ~= name then
+		c = nil -- (a new week or season)
+	end
 	if c and os.clock() - c.At < O.BoardRefresh then
 		return c.Rows
 	end
-	local s = store(id)
-	if not s then
+	if not (b and s) then
 		return c and c.Rows or {}
 	end
-	local ok, page = pcall(function()
-		return s:GetSortedAsync(false, O.BoardSize):GetCurrentPage()
+	if c then
+		c.At = os.clock() -- (one reader at a time: the others keep the last board while this one asks)
+	end
+	local rows, place = {}, {}
+	local hidden = Leaderboard.Flagged and Leaderboard.Flagged() or {}
+	local ok = pcall(function()
+		local depth = b.Depth or O.BoardSize
+		local pages = s:GetSortedAsync(false, 100)
+		while true do
+			for _, e in ipairs(pages:GetCurrentPage()) do
+				local uid = tonumber(e.key)
+				if uid and not hidden[uid] and #rows < depth then
+					local value, rate, fighter = unpackRow(b, e.value)
+					table.insert(rows, { Rank = #rows + 1, UserId = uid, Value = value, Rate = rate, Fighter = fighter })
+					place[uid] = #rows
+				end
+			end
+			if pages.IsFinished or #rows >= depth then
+				break
+			end
+			pages:AdvanceToNextPageAsync()
+		end
 	end)
-	if not ok or type(page) ~= "table" then
+	if not ok then
 		return c and c.Rows or {} -- keep the last good board; try again next time
 	end
-	local rows = {}
-	for i, e in ipairs(page) do
-		local uid = tonumber(e.key)
-		if uid then
-			table.insert(rows, { Rank = i, UserId = uid, Name = nameOf(uid), Value = tonumber(e.value) or 0 })
+	cache[id] = { At = os.clock(), Rows = rows, Place = place, Store = name }
+	return rows
+end
+
+function Leaderboard.Position(id, userId)
+	local c = cache[id]
+	return c and c.Place[userId] or nil
+end
+
+-- the friends of a player who are on this board (their friends list is asked for once every few minutes)
+local function friendRows(player, id)
+	local b = boards[id]
+	local f = friendCache[player]
+	if not f or os.clock() - f.At > O.FriendsRefresh then
+		f = { At = os.clock(), Ids = {}, Rows = {} }
+		friendCache[player] = f
+		pcall(function()
+			local pages = Players:GetFriendsAsync(player.UserId)
+			while true do
+				for _, e in ipairs(pages:GetCurrentPage()) do
+					table.insert(f.Ids, e.Id)
+					names[e.Id] = names[e.Id] or e.DisplayName
+				end
+				if pages.IsFinished or #f.Ids >= 200 then
+					break
+				end
+				pages:AdvanceToNextPageAsync()
+			end
+		end)
+	end
+	if f.Rows[id] then
+		return f.Rows[id]
+	end
+	local all = Leaderboard.Get(id)
+	local hidden = Leaderboard.Flagged and Leaderboard.Flagged() or {}
+	local rows, asked = {}, 0
+	local s = store(id)
+	local ids = table.clone(f.Ids)
+	table.insert(ids, 1, player.UserId)
+	for _, uid in ipairs(ids) do
+		local at = Leaderboard.Position(id, uid)
+		if at then
+			table.insert(rows, table.clone(all[at]))
+		elseif s and asked < O.FriendsAsk and not hidden[uid] then
+			asked += 1
+			local ok, v = pcall(function()
+				return s:GetAsync(tostring(uid))
+			end)
+			if ok and type(v) == "number" then
+				local value, rate, fighter = unpackRow(b, v)
+				table.insert(rows, { UserId = uid, Value = value, Rate = rate, Fighter = fighter })
+			end
 		end
 	end
-	cache[id] = { At = os.clock(), Rows = rows }
+	table.sort(rows, function(a, c)
+		if a.Value ~= c.Value then
+			return a.Value > c.Value
+		end
+		return a.UserId < c.UserId
+	end)
+	for i, r in ipairs(rows) do
+		r.Rank = i
+	end
+	f.Rows[id] = rows
 	return rows
 end
 
 -- the client's request: one board, with your own value
-function Leaderboard.Send(player, id, own)
+function Leaderboard.Send(player, id, own, friends)
 	local b = boards[id]
 	if not b or not net then
 		return false
 	end
-	local rows = Leaderboard.Get(id)
-	net:FireClient(player, "Board", { Id = id, Name = b.Name, Rows = rows, Mine = own })
+	local rows = friends and friendRows(player, id) or Leaderboard.Get(id)
+	local out = {}
+	for i = 1, math.min(#rows, O.BoardSize) do
+		out[i] = rows[i]
+	end
+	nameRows(out)
+	if player.Parent then
+		net:FireClient(player, "Board", { Id = id, Name = b.Name, Friends = friends == true, Rows = out, Mine = own, MyRank = Leaderboard.Position(id, player.UserId), Depth = b.Depth or O.BoardSize })
+	end
 	return true
 end
 
@@ -9408,6 +9859,7 @@ local Security = require(script.Parent:WaitForChild("Security"))
 local MatchManager = require(script.Parent:WaitForChild("MatchManager"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
 local Leaderboard = require(script.Parent:WaitForChild("Leaderboard"))
+local Ranks = require(script.Parent:WaitForChild("Ranks"))
 local Season = require(script.Parent:WaitForChild("Season"))
 local Purchases = require(script.Parent:WaitForChild("Purchases"))
 local Report = require(script.Parent:WaitForChild("Report"))
@@ -9448,24 +9900,34 @@ Season.Init(Net)
 Rewards.Init(Net)
 Reports.Init(Net)
 Leaderboard.Init(Net)
+Leaderboard.Flagged = Reports.Flagged
+Ranks.Init(Net, Leaderboard)
+Profile.RankOf = Ranks.Public
 -- LEADERBOARDS: your saved online numbers go up to the boards; a board is sent when asked for
 local function boards(player)
 	local d = Profile.Get(player)
 	local st = d and d.Prog and d.Prog.Stats
-	if st then
-		if st.OnlineWins > 0 then
-			Leaderboard.Submit(player, "Wins", st.OnlineWins)
-		end
-		if st.OnlineBest > 0 then
-			Leaderboard.Submit(player, "Streak", st.OnlineBest)
-		end
+	if not st or d.Rank.Hide then
+		return
 	end
+	local extra = { Rate = d.Wins / math.max(1, d.Wins + d.Losses), Fighter = Progression.Favourite(d.Prog) }
+	if st.OnlineBest > 0 then
+		Leaderboard.Submit(player, "Streak", st.OnlineBest)
+	end
+	if st.Clears > 0 then
+		Leaderboard.Submit(player, "Arcade", st.Clears, extra)
+	end
+	if d.Week.N > 0 and d.Week.W == Leaderboard.Week() then
+		Leaderboard.Submit(player, "Casual", d.Week.N, extra)
+	end
+	Ranks.Submit(player)
 end
 
 -- load the profile, then ask Roblox which passes they own (a failed check keeps what the profile says)
 local function join(player)
 	if Profile.Load(player) and player.Parent then
 		Fair.Join(player)
+		Ranks.Join(player)
 		Progress.Join(player)
 		boards(player)
 		Purchases.CheckPasses(player)
@@ -9970,11 +10432,21 @@ function Handlers.PartyStart(player)
 	Party.Start(player, V.Map(pt.MapId, false))
 end
 
-function Handlers.Board(player, id)
+function Handlers.Board(player, id, friends)
 	local d = Profile.Get(player)
-	local st = d and d.Prog and d.Prog.Stats
-	if type(id) == "string" and #id <= 12 then
-		Leaderboard.Send(player, id, st and (id == "Wins" and st.OnlineWins or id == "Streak" and st.OnlineBest) or nil)
+	if not (d and type(id) == "string" and #id <= 12) then
+		return
+	end
+	local st = d.Prog.Stats
+	local own = ({ Ranked1 = d.Rank.One.Rp, Ranked2 = d.Rank.Two.Rp, Streak = st.OnlineBest, Arcade = st.Clears, Casual = d.Week.W == Leaderboard.Week() and d.Week.N or 0 })[id]
+	Leaderboard.Send(player, id, own, friends == true)
+end
+
+-- my own entry on the boards: shown or not
+function Handlers.BoardHide(player, on)
+	Ranks.Hide(player, on)
+	if on == false then
+		boards(player)
 	end
 end
 
@@ -10065,6 +10537,7 @@ local function startOnline(mode, seats)
 end
 Matchmaker.Init(Net, {
 	Allow = allowed,
+	Skill = Ranks.Skill,
 	Start = startOnline,
 	Cross = CrossServer,
 	Dodged = function(player, mode)
@@ -10087,6 +10560,9 @@ Fair.Init(Net, {
 		Net:FireClient(player, "Removed", "YOU WERE AWAY, SO THE MATCH WENT ON WITHOUT YOU. ONLINE OPENS AGAIN IN " .. wait)
 		CrossServer.Home(player)
 	end,
+	Lost = Ranks.Lost,
+	Snapshot = Ranks.Snapshot,
+	Restore = Ranks.Restore,
 })
 CrossServer.Init(Net, Matchmaker, { Start = startOnline })
 MatchManager.Init(Net, {
@@ -10100,6 +10576,7 @@ MatchManager.Init(Net, {
 	Started = function(inst)
 		if inst.Kind == "online" then
 			Fair.Start(inst)
+			Ranks.Start(inst)
 		end
 	end,
 	-- out of a running online match (never counted while the whole server is closing)
@@ -10116,7 +10593,12 @@ MatchManager.Init(Net, {
 			Fair.Left(player, inst.Mode, why[player] or "leave", hold ~= nil)
 		end
 	end,
-	Returned = function(_, player)
+	Returned = function(inst, player)
+		for _, row in ipairs(inst.Log and inst.Log.Players or {}) do
+			if row.Id == player.UserId then
+				row.Left = false
+			end
+		end
 		Fair.Returned(player)
 	end,
 	MatchOver = function(inst, champ, seconds, forfeit)
@@ -10146,6 +10628,13 @@ MatchManager.Init(Net, {
 						c.Mode, c.Cpu = "Cpu", "Normal" -- a casual match filled up with CPUs pays like one
 					end
 					Fair.Finished(o)
+					if inst.Ranked and champ ~= 0 then
+						local alone = false -- a teammate who left costs you no points
+						for _, row in ipairs(inst.Log and inst.Log.Players or {}) do
+							alone = alone or row.Left and row.Side == side and row.Id ~= o.UserId
+						end
+						Ranks.Result(o, inst.Mode, won, alone)
+					end
 				else
 					local cpu = MatchManager.Cpu(inst)
 					c.Mode, c.Cpu = inst.Kind == "arcade" and "Arcade" or "Cpu", cpu and cpu:GetAttribute("CpuLevel")
@@ -10244,6 +10733,7 @@ Players.PlayerRemoving:Connect(function(player)
 	Profile.Leave(player)
 	Security.Forget(player)
 	Fair.Forget(player)
+	Ranks.Forget(player)
 	Reports.Forget(player)
 	lastPick[player] = nil
 	lastEmote[player] = nil
@@ -10269,6 +10759,7 @@ RunService.Heartbeat:Connect(function(dt)
 	Report.Run("matchmaking", Matchmaker.Step)
 	Report.Run("fair play", Fair.Step, dt, MatchManager.Of)
 	Report.Run("leaderboard step", Leaderboard.Step)
+	Report.Run("ranks step", Ranks.Step, Players:GetPlayers())
 end)
 ]==],
 ["Match"] = [==[--[[
@@ -12306,6 +12797,7 @@ return Party
 	SchemaVersion 6 retires the INTRO cosmetics: each one owned becomes its coins (Cosmetics.Retired), logged.
 	SchemaVersion 7: the free emotes (Cosmetics.FreeEmotes) are owned by everyone; their old price is paid back
 	once to anyone who bought one (Cosmetics.MadeFree). Equipped.Wheel = the emote wheel (a list, nil = default).
+	SchemaVersion 9: Rank (RankConfig: two ladders, season, first-time rewards) and Week (casual wins this week).
 	  Profile.Unequip(player, "Wheel", emoteId)   takes one emote off the wheel; Equip(emoteId) puts it on
 ]]
 local RS = game:GetService("ReplicatedStorage")
@@ -12314,8 +12806,9 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local SafeStore = require(script.Parent:WaitForChild("SafeStore"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
+local RankConfig = require(RS.Duels:WaitForChild("RankConfig"))
 
-local Profile = { SaveGap = 8, AutoSave = 60, Version = 8, MaxReceipts = 200 }
+local Profile = { SaveGap = 8, AutoSave = 60, Version = 9, MaxReceipts = 200 }
 local SHOP = DuelConfig.Shop
 local Cosmetics = DuelConfig.Cosmetics
 local SLOTS = Cosmetics.Slots
@@ -12393,6 +12886,9 @@ local function migrate(t)
 		end
 		t.SchemaVersion = 8
 	end
+	if (tonumber(t.SchemaVersion) or 1) < 9 then
+		t.SchemaVersion = 9 -- v9: Rank and Week, new fields only (Clean starts them)
+	end
 	return t
 end
 Profile.Migrate = migrate -- (tests)
@@ -12424,7 +12920,12 @@ function Profile.Clean(t)
 		Day = { D = 0, Coins = 0, Won = false },
 		Same = { Key = "", N = 0 },
 		Clears = {},
+		Rank = RankConfig.Clean(t.Rank),
+		Week = { W = 0, N = 0 },
 	}
+	if type(t.Week) == "table" then
+		out.Week = { W = int(t.Week.W, 0), N = int(t.Week.N, 0) }
+	end
 	if type(t.Day) == "table" then
 		out.Day = { D = int(t.Day.D, 0), Coins = int(t.Day.Coins, 0), Won = t.Day.Won == true }
 	end
@@ -12603,7 +13104,7 @@ local function publish(player)
 	player:SetAttribute("DataLoaded", loaded[player] == true)
 	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, Passes = d.Passes, Prog = d.Prog, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, DataLoaded = loaded[player] == true,
 		Loadouts = d.Loadouts, LoadoutSlots = Cosmetics.LoadoutSlots(d.Passes), Season = d.Season, Club = { Active = d.Club.Active == true, Month = d.Club.Month },
-		Fair = { Score = d.Fair.Score, Leaves = d.Fair.Leaves, Until = d.Fair.Until } })
+		Rank = Profile.RankOf and Profile.RankOf(player) or nil, Fair = { Score = d.Fair.Score, Leaves = d.Fair.Leaves, Until = d.Fair.Until } })
 	if Profile.OnChanged then
 		Profile.OnChanged(player)
 	end
@@ -12617,7 +13118,7 @@ local function write(player, release)
 	end
 	lastWrite[player] = os.clock()
 	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, Log = d.Log, Passes = d.Passes, Receipts = d.Receipts, Prog = d.Prog,
-		Loadouts = d.Loadouts, Season = d.Season, Club = d.Club, Fair = d.Fair, Day = d.Day, Same = d.Same, Clears = d.Clears }
+		Loadouts = d.Loadouts, Season = d.Season, Club = d.Club, Fair = d.Fair, Day = d.Day, Same = d.Same, Clears = d.Clears, Rank = d.Rank, Week = d.Week }
 	if release then
 		-- the last save of this session: nothing after it may write (a queued save would take the lock back)
 		loaded[player] = nil
@@ -13292,6 +13793,7 @@ function Progress.Arcade(player, fighter)
 	if not g then
 		return
 	end
+	g.Stats.Clears += 1
 	count(player, g, "ArcadeClears", 1)
 	local known = false
 	for _, r in ipairs(DuelConfig.Roster) do
@@ -13611,6 +14113,259 @@ end
 
 return Purchases
 ]==],
+["Ranks"] = [==[--[[
+	RANKS  (ServerScriptService.Duels.Ranks)   the two ranked ladders: skill, rank points, seasons, rewards
+	Numbers and maths: Duels.RankConfig. The hidden skill never leaves the server.
+	  Ranks.Skill(player, mode)     the number the matchmaker pairs by (casual too)
+	  Ranks.Start(inst)             a ranked match begins: both sides' average skill is noted
+	  Ranks.Result(player, mode, won, saved)     finished: skill and RP move, promotions, first-time rewards;
+	                                Net "Rank" { Ladder, Won, From, To, Delta, Placed, Up, Down, Kept, Saved, Revealed, Tier, Div, First }
+	  Ranks.Lost(player, mode)      left: the loss, and more      Ranks.Snapshot / Restore   a disconnect undone
+	  Ranks.Join(player)            their profile loaded: a season that ended is paid out and the new one begins
+	  Ranks.Public(d) -> what the player's own screens show       Ranks.Submit(player)   their RP to the boards
+	  Ranks.Step()   notices players who climbed into the top 500 / top 10
+	Init(net, leaderboard)
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Rank = require(RS.Duels:WaitForChild("RankConfig"))
+local Progression = require(RS.Duels:WaitForChild("Progression"))
+local Profile = require(script.Parent:WaitForChild("Profile"))
+
+local Ranks = { Now = os.time }
+local net, boards
+local live = {} -- [userId] = { Ladder, Team, Opp } for the ranked match they are in
+local BOARD = { One = "Ranked1", Two = "Ranked2" }
+
+local function tierOf(player, d, ladder)
+	return Rank.Tier(d.Rank[ladder], boards and boards.Position(BOARD[ladder], player.UserId) or nil)
+end
+
+function Ranks.Skill(player, mode)
+	local d = Profile.Get(player)
+	return d and d.Rank[mode.Ladder].Mmr or Rank.StartMmr
+end
+
+function Ranks.Public(player)
+	local d = Profile.Get(player)
+	if not d then
+		return nil
+	end
+	local season, ends = Rank.SeasonAt(Ranks.Now())
+	local out = { Season = season, Ends = ends, First = d.Rank.First, Hide = d.Rank.Hide, Peak = d.Rank.Peak }
+	for ladder in pairs(Rank.Ladders) do
+		local l = d.Rank[ladder]
+		local tier, div, points = tierOf(player, d, ladder)
+		out[ladder] = { Tier = tier, Div = div, In = points, Rp = l.Rp, Placed = l.Placed, Wins = l.Wins, Losses = l.Losses, Best = l.Best, Shield = l.Shield }
+		-- the emblem others see (tier * 10 + division; 0 = none yet)
+		player:SetAttribute("Rank" .. ladder, tier * 10 + div)
+	end
+	return out
+end
+
+-- the first time a tier is reached, ever: its coins and its profile frame
+local function first(player, d, ladder)
+	local tier = tierOf(player, d, ladder)
+	local l = d.Rank[ladder]
+	l.Best = math.max(l.Best, tier)
+	d.Rank.Peak = math.max(d.Rank.Peak, tier)
+	local coins, items = 0, {}
+	for i = 1, tier do
+		local t = Rank.Tiers[i]
+		if t.First and not d.Rank.First[t.Id] then
+			d.Rank.First[t.Id] = true
+			coins += t.First
+			Profile.Grant(player, t.First, "rank:" .. t.Id)
+			local item = "BorderRank" .. t.Id
+			if DuelConfig.ShopById[item] then
+				Profile.Own(player, item)
+				table.insert(items, item)
+			end
+		end
+	end
+	return coins > 0 and { Coins = coins, Items = items } or nil
+end
+
+function Ranks.Submit(player)
+	local d = Profile.Get(player)
+	if not (d and boards) then
+		return
+	end
+	local fav = Progression.Favourite(d.Prog)
+	for ladder in pairs(Rank.Ladders) do
+		local l = d.Rank[ladder]
+		if l.Placed == 0 and l.Games > 0 and not d.Rank.Hide then
+			boards.Submit(player, BOARD[ladder], l.Rp, { Rate = l.Wins / math.max(1, l.Wins + l.Losses), Fighter = fav })
+		end
+	end
+end
+
+local function apply(player, ladder, r)
+	local d = Profile.Get(player)
+	if not d then
+		return nil
+	end
+	local n, change = Rank.Apply(d.Rank[ladder], r)
+	d.Rank[ladder] = n
+	change.Ladder = ladder
+	change.First = first(player, d, ladder)
+	change.Tier, change.Div, change.In = tierOf(player, d, ladder)
+	Profile.Changed(player)
+	Ranks.Submit(player)
+	return change
+end
+
+function Ranks.Start(inst)
+	if not inst.Ranked then
+		return
+	end
+	local sum, n = { 0, 0 }, { 0, 0 }
+	for slot = 1, inst.Size do
+		local p = inst.Slots[slot]
+		if p and typeof(p) ~= "table" then
+			local side = DuelConfig.TeamOf(slot)
+			sum[side] += Ranks.Skill(p, inst.Mode)
+			n[side] += 1
+		end
+	end
+	for slot = 1, inst.Size do
+		local p = inst.Slots[slot]
+		if p and typeof(p) ~= "table" then
+			local side = DuelConfig.TeamOf(slot)
+			live[p.UserId] = { Team = sum[side] / math.max(1, n[side]), Opp = n[3 - side] > 0 and sum[3 - side] / n[3 - side] or Rank.StartMmr }
+		end
+	end
+end
+
+function Ranks.Result(player, mode, won, saved)
+	if not mode.Ranked then
+		return nil
+	end
+	local m = live[player.UserId] or {}
+	live[player.UserId] = nil
+	local change = apply(player, mode.Ladder, { Won = won, Opp = m.Opp, Team = m.Team, Saved = saved })
+	if change and net and player.Parent then
+		net:FireClient(player, "Rank", change)
+	end
+	return change
+end
+
+function Ranks.Snapshot(player, mode)
+	local d = mode.Ranked and Profile.Get(player)
+	return d and { Ladder = mode.Ladder, Data = table.clone(d.Rank[mode.Ladder]) } or nil
+end
+
+function Ranks.Lost(player, mode)
+	if mode.Ranked then
+		local m = live[player.UserId] or {}
+		apply(player, mode.Ladder, { Won = false, Left = true, Opp = m.Opp, Team = m.Team })
+	end
+end
+
+function Ranks.Restore(player, snap)
+	local d = Profile.Get(player)
+	if d and type(snap) == "table" and Rank.Ladders[snap.Ladder] then
+		d.Rank[snap.Ladder] = Rank.CleanLadder(snap.Data)
+	end
+end
+
+-- a season that ended while they were away (or just now)
+function Ranks.Join(player)
+	local d = Profile.Get(player)
+	if not d then
+		return
+	end
+	local season = Rank.SeasonAt(Ranks.Now())
+	local was = d.Rank.Season
+	if was == season then
+		return
+	end
+	d.Rank.Season = season
+	if was > 0 and season > was then
+		local best = 0
+		for ladder in pairs(Rank.Ladders) do
+			local l = d.Rank[ladder]
+			if l.Placed == 0 then
+				best = math.max(best, l.Best)
+			end
+			d.Rank[ladder] = Rank.Reset(l)
+		end
+		local items, coins = {}, 0
+		for _, id in ipairs(Rank.SeasonItems(was, best)) do
+			if d.Owned[id] then
+				coins += Rank.Again
+			elseif DuelConfig.ShopById[id] then
+				Profile.Own(player, id)
+				table.insert(items, id)
+			end
+		end
+		if coins > 0 then
+			Profile.Grant(player, coins, "rank season")
+		end
+		if net then
+			net:FireClient(player, "RankSeason", { Season = season, Was = was, Tier = best, Items = items, Coins = coins })
+		end
+	end
+	Profile.Changed(player)
+end
+
+function Ranks.Hide(player, on)
+	local d = Profile.Get(player)
+	if not d or type(on) ~= "boolean" or d.Rank.Hide == on then
+		return
+	end
+	d.Rank.Hide = on
+	Profile.Changed(player)
+	if boards then
+		if on then
+			boards.Remove(player.UserId)
+		else
+			Ranks.Submit(player)
+		end
+	end
+end
+
+local at = 0
+function Ranks.Step(players)
+	if os.clock() < at then
+		return
+	end
+	at = os.clock() + 60
+	for _, player in ipairs(players) do
+		local d = Profile.Get(player)
+		if d and d.Rank.Season ~= (Rank.SeasonAt(Ranks.Now())) and not live[player.UserId] then
+			Ranks.Join(player)
+		end
+		for ladder in pairs(Rank.Ladders) do
+			if d and d.Rank[ladder].Rp >= Rank.TopRp and d.Rank[ladder].Placed == 0 then
+				task.spawn(function()
+					boards.Get(BOARD[ladder])
+					local got = player.Parent and first(player, d, ladder)
+					if got then
+						Profile.Changed(player)
+						net:FireClient(player, "Rank", { Ladder = ladder, Up = true, First = got, Tier = (tierOf(player, d, ladder)), Div = 0, Delta = 0, From = d.Rank[ladder].Rp, To = d.Rank[ladder].Rp })
+					end
+				end)
+			end
+		end
+	end
+end
+
+function Ranks.Forget(player)
+	-- (live is kept by UserId: a ranked disconnect may come back)
+	task.delay(180, function()
+		if not game:GetService("Players"):GetPlayerByUserId(player.UserId) then
+			live[player.UserId] = nil
+		end
+	end)
+end
+
+function Ranks.Init(remote, leaderboard)
+	net, boards = remote, leaderboard
+end
+
+return Ranks
+]==],
 ["Report"] = [==[--[[
 	REPORT  (ServerScriptService.Duels.Report)   a server error, said once where you can see it
 	Report.Run(where, fn, ...) -> ok   runs fn; on an error it warns "[Duels] <where> failed: ..." with the
@@ -13678,6 +14433,7 @@ local RS = game:GetService("ReplicatedStorage")
 local F = require(RS:WaitForChild("Duels"):WaitForChild("FairConfig"))
 local Fair = require(script.Parent:WaitForChild("Fair"))
 local Admin = require(script.Parent:WaitForChild("Admin"))
+local Leaderboard = require(script.Parent:WaitForChild("Leaderboard"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
 
 local Reports = {}
@@ -13845,6 +14601,25 @@ local function openCase(player, who)
 	return true, "REPORTS OF " .. tostring(case.Name or who)
 end
 
+-- players on the review list (kept a few minutes): they are left off the leaderboards until looked at
+local flagged, flaggedAt = {}, -math.huge
+function Reports.Flagged()
+	if os.clock() - flaggedAt > 300 then
+		flaggedAt = os.clock()
+		local _, r = stores()
+		if r then
+			try("flagged", function()
+				local set = {}
+				for _, e in ipairs(r:GetSortedAsync(false, 100):GetCurrentPage()) do
+					set[tonumber(e.key) or 0] = true
+				end
+				flagged = set
+			end)
+		end
+	end
+	return flagged
+end
+
 local A = {}
 function A.ReviewList(player)
 	local _, r = stores()
@@ -13907,6 +14682,9 @@ function A.ReviewBan(player, _, who, days)
 	local ok = try("ban", function()
 		Players:BanAsync({ UserIds = { who }, Duration = days == -1 and -1 or days * 86400, DisplayReason = "Unfair play in online matches.", PrivateReason = "Reviewed by the owner in the admin panel", ApplyToUniverse = true })
 	end)
+	if ok then
+		Leaderboard.Remove(who)
+	end
 	return ok, ok and ("BANNED " .. (days == -1 and "FOR GOOD" or "FOR " .. days .. (days == 1 and " DAY" or " DAYS"))) or "THE BAN DID NOT GO THROUGH: TRY AGAIN"
 end
 
@@ -13945,6 +14723,7 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local RewardConfig = require(RS.Duels:WaitForChild("RewardConfig"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
+local Leaderboard = require(script.Parent:WaitForChild("Leaderboard"))
 
 local Rewards = { Now = os.time }
 local net
@@ -13979,6 +14758,11 @@ function Rewards.Match(player, c)
 	calc.Vip = d.Passes.Vip == true
 	calc.FirstClear = c.Clear and c.Fighter ~= nil and not d.Clears[c.Fighter]
 	local r = RewardConfig.Lines(calc)
+	if c.Won and c.Online and c.Mode:sub(1, 6) == "Casual" then -- (the weekly casual board)
+		local week = Leaderboard.Week()
+		d.Week = d.Week.W == week and d.Week or { W = week, N = 0 }
+		d.Week.N += 1
+	end
 	if c.Won then
 		d.Wins += 1
 	else
@@ -14513,7 +15297,7 @@ local GROUPS = {
 	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Block = "Combat", Dodge = "Combat", Throw = "Combat", Burst = "Combat", Recover = "Combat", Crouch = "Combat",
 	Queue = "Menu", QueueCpu = "Menu", PartyQueue = "Menu", Train = "Menu", VsCpu = "Menu", Arcade = "Menu", ArcadeNext = "Menu", Tutorial = "Menu",
 	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu",
-	TutorialDone = "Menu", TutorialSkip = "Menu", SaveLoadout = "Menu", UseLoadout = "Menu", Emote = "Menu", SeasonClaim = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", TrainSwap = "Menu", Board = "Menu", Reroll = "Menu",
+	TutorialDone = "Menu", TutorialSkip = "Menu", SaveLoadout = "Menu", UseLoadout = "Menu", Emote = "Menu", SeasonClaim = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", TrainSwap = "Menu", Board = "Menu", BoardHide = "Menu", Reroll = "Menu",
 	PartyCreate = "Menu", PartyJoin = "Menu", PartyLeave = "Menu", PartyInvite = "Menu", PartyAnswer = "Menu", PartyTeam = "Menu",
 	PartyMode = "Menu", PartyFighter = "Menu", PartyKick = "Menu", PartyStart = "Menu", PartyMap = "Menu",
 	Admin = "Menu", Report = "Menu",
@@ -16365,124 +17149,203 @@ end
 return ArenaView
 ]==],
 ["BoardScreen"] = [==[--[[
-	BOARD SCREEN  (StarterPlayerScripts.Duels.BoardScreen)   the global LEADERBOARDS (opened from PROFILE)
-	One tab per board in DuelConfig.Online.Boards (ONLINE WINS, BEST WIN STREAK). Opening a tab asks the
-	server (Net "Board" id); the answer (Net "Board" { Id, Name, Rows, Mine }) fills the top rows and your
-	own number. Boards count online matches against real players only. Boards refresh every couple of
-	minutes on the server, so a new win can take a moment to show.
+	BOARD SCREEN  (StarterPlayerScripts.Duels.BoardScreen)   the global LEADERBOARDS (from PROFILE and RANKED)
+	One tab per board in DuelConfig.Online.Boards. WORLD shows the top 100, FRIENDS the friends who are on it.
+	Each row: place, portrait, name, rank emblem (ranked boards), the number, win rate, main fighter.
+	Opening a tab asks the server (Net "Board" id, friends), which answers from a copy it refreshes every minute.
+	SHOW ME / HIDE ME takes your own entry off every board (Net "BoardHide").
 	BoardScreen.Build(router, stage, net) -> screen object    BoardScreen.Apply(t)    BoardScreen.Tab
 ]]
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Rank = require(RS.Duels:WaitForChild("RankConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local RankView = require(script.Parent:WaitForChild("RankView"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
-local BoardScreen = { Tab = DuelConfig.Online.Boards[1].Id, Data = {} }
+local BoardScreen = { Tab = DuelConfig.Online.Boards[1].Id, Friends = false, Page = 1, Data = {} }
 local C = Kit.C
-local ROWS = 12
+local ROWS = 7
 local MEDALS = { C.Gold, Color3.fromRGB(196, 204, 220), Color3.fromRGB(205, 127, 70) } -- first, second, third
 local ui = {}
 local router, net
+
+local function board()
+	for _, b in ipairs(DuelConfig.Online.Boards) do
+		if b.Id == BoardScreen.Tab then
+			return b
+		end
+	end
+end
 
 local function refresh()
 	if not ui.Rows then
 		return
 	end
-	local t = BoardScreen.Data[BoardScreen.Tab]
-	for id, b in pairs(ui.Tabs) do
-		b.BackgroundColor3 = id == BoardScreen.Tab and C.Red or C.Navy
+	local b = board()
+	local t = BoardScreen.Data[b.Id .. (BoardScreen.Friends and "/F" or "")]
+	local rows = t and t.Rows or {}
+	local pages = math.max(1, math.ceil(#rows / ROWS))
+	BoardScreen.Page = math.clamp(BoardScreen.Page, 1, pages)
+	for id, tab in pairs(ui.Tabs) do
+		tab.BackgroundColor3 = id == b.Id and C.Red or C.Navy
 	end
+	ui.World.BackgroundColor3 = BoardScreen.Friends and C.Navy or C.Red
+	ui.Mates.BackgroundColor3 = BoardScreen.Friends and C.Red or C.Navy
 	local me = Players.LocalPlayer
 	for i, row in ipairs(ui.Rows) do
-		local e = t and t.Rows and t.Rows[i]
-		row.Visible = e ~= nil
+		local e = rows[(BoardScreen.Page - 1) * ROWS + i]
+		row.F.Visible = e ~= nil
 		if e then
 			row.Rank.Text = "#" .. tostring(e.Rank)
 			row.Who.Text = tostring(e.Name)
 			row.Value.Text = tostring(e.Value)
+			row.Rate.Text = e.Rate and e.Rate .. "%" or "-"
+			row.Main.Text = e.Fighter or "-"
 			local you = me and e.UserId == me.UserId
 			row.Who.TextColor3 = you and C.Gold or C.Paper
 			row.You.Visible = you == true
 			local medal = MEDALS[e.Rank]
 			row.Chip.BackgroundColor3 = medal or C.Coal
 			row.Rank.TextColor3 = medal and C.Ink or C.Dim
+			local face = e.UserId > 0 and "rbxthumb://type=AvatarHeadShot&id=" .. e.UserId .. "&w=48&h=48" or ""
+			if row.Face.Image ~= face then
+				row.Face.Image = face
+			end
+			RankView.Set(row.Emblem, b.Ladder and Rank.Tier({ Placed = 0, Rp = e.Value }, not BoardScreen.Friends and e.Rank or nil) or 0)
 		end
 	end
-	for _, b in ipairs(DuelConfig.Online.Boards) do
-		if b.Id == BoardScreen.Tab then
-			ui.ValueHead.Text = b.Name
-		end
-	end
-	ui.Empty.Visible = not (t and t.Rows and #t.Rows > 0)
-	ui.Empty.Text = t and "NO ONE ON THIS BOARD YET. WIN AN ONLINE DUEL TO BE THE FIRST." or "LOADING..."
-	ui.Mine.Text = t and ("YOU: " .. tostring(t.Mine or 0)) or ""
+	ui.ValueHead.Text = b.Unit
+	ui.PageText.Text = BoardScreen.Page .. " / " .. pages
+	ui.Empty.Visible = #rows == 0
+	ui.Empty.Text = not t and "LOADING..." or (BoardScreen.Friends and "NONE OF YOUR FRIENDS IS ON THIS BOARD YET" or "NOBODY IS ON THIS BOARD YET. BE THE FIRST")
+	local hide = BoardScreen.Hidden
+	ui.Mine.Text = not t and "" or (hide and "YOU ARE HIDDEN" or "YOU: " .. tostring(t.Mine or 0) .. " " .. b.Unit .. "   " .. (t.MyRank and "PLACE #" .. t.MyRank or "NOT IN THE TOP " .. tostring(t.Depth or 100)))
+	ui.Hide.Label.Text = hide and "SHOW ME" or "HIDE ME"
 end
 
 function BoardScreen.Apply(t)
 	if type(t) == "table" and type(t.Id) == "string" then
-		BoardScreen.Data[t.Id] = t
+		BoardScreen.Data[t.Id .. (t.Friends and "/F" or "")] = t
 		refresh()
 	end
 end
 
-local function ask(id)
-	BoardScreen.Tab = id
+function BoardScreen.Profile(d)
+	BoardScreen.Hidden = type(d) == "table" and type(d.Rank) == "table" and d.Rank.Hide == true
+	refresh()
+end
+
+local function ask(id, friends)
+	BoardScreen.Tab, BoardScreen.Friends, BoardScreen.Page = id, friends, 1
 	refresh()
 	if net then
-		net:FireServer("Board", id)
+		net:FireServer("Board", id, friends)
 	end
+end
+
+local function turn(by)
+	BoardScreen.Page += by
+	UISound.Play("Hover")
+	refresh()
 end
 
 function BoardScreen.Build(r, stage, remote)
 	router, net = r, remote
-	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.86) })
-	Kit.header(box, { Title = "LEADERBOARDS", Icon = "Trophy", Sub = "ONLINE DUELS AGAINST PLAYERS ONLY", Aspect = (0.5 * 16) / (0.86 * 9) })
-	ui.Tabs = {}
-	for i, b in ipairs(DuelConfig.Online.Boards) do
-		local t = Kit.make("TextButton", { Name = "Tab_" .. b.Id, Text = "", AutoButtonColor = true, BackgroundColor3 = C.Navy, Position = UDim2.fromScale(0.05 + (i - 1) * 0.46, 0.175), Size = UDim2.fromScale(0.44, 0.055) }, box)
-		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, t)
-		Kit.text(t, { Name = "Label", Text = b.Name, Position = UDim2.fromScale(0.06, 0.2), Size = UDim2.fromScale(0.88, 0.6) })
-		t.Activated:Connect(function()
-			UISound.Play("Select")
-			ask(b.Id)
-		end)
-		ui.Tabs[b.Id] = t
+	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.92) })
+	local function button(name, label, x, y, w, h, color, fn)
+		local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = true, BackgroundColor3 = color, Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(w, h) }, box)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+		Kit.cap(Kit.text(b, { Name = "Label", Text = label, Position = UDim2.fromScale(0.06, 0.27), Size = UDim2.fromScale(0.88, 0.46) }), 22)
+		b.Activated:Connect(fn)
+		return b
 	end
-	local cols = Kit.make("Frame", { Name = "Cols", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.25), Size = UDim2.fromScale(0.9, 0.03) }, box)
-	Kit.text(cols, { Name = "Rank", Text = "RANK", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.02, 0), Size = UDim2.fromScale(0.14, 1) })
-	Kit.text(cols, { Name = "Who", Text = "PLAYER", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.19, 0), Size = UDim2.fromScale(0.4, 1) })
-	ui.ValueHead = Kit.text(cols, { Name = "Value", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.6, 0), Size = UDim2.fromScale(0.38, 1) })
-	local list = Kit.make("Frame", { Name = "List", BackgroundTransparency = 1, Position = UDim2.fromScale(0.05, 0.29), Size = UDim2.fromScale(0.9, 0.54) }, box)
+	ui.Tabs = {}
+	local n = #DuelConfig.Online.Boards
+	for i, b in ipairs(DuelConfig.Online.Boards) do
+		ui.Tabs[b.Id] = button("Tab_" .. b.Id, b.Name, 0.025 + (i - 1) * 0.95 / n, 0.03, 0.95 / n - 0.008, 0.105, C.Navy, function()
+			UISound.Play("Select")
+			ask(b.Id, BoardScreen.Friends)
+		end)
+	end
+	ui.World = button("Btn_WORLD", "WORLD", 0.025, 0.155, 0.16, 0.1, C.Red, function()
+		UISound.Play("Select")
+		ask(BoardScreen.Tab, false)
+	end)
+	ui.Mates = button("Btn_FRIENDS", "FRIENDS", 0.193, 0.155, 0.16, 0.1, C.Navy, function()
+		UISound.Play("Select")
+		ask(BoardScreen.Tab, true)
+	end)
+	ui.Hide = button("Btn_HIDE", "HIDE ME", 0.815, 0.155, 0.16, 0.1, C.Coal, function()
+		UISound.Play("Select")
+		net:FireServer("BoardHide", not BoardScreen.Hidden)
+	end)
+	ui.Mine = Kit.text(box, { Name = "Mine", Text = "", TextColor3 = C.Gold, Position = UDim2.fromScale(0.365, 0.185), Size = UDim2.fromScale(0.44, 0.04) })
+	-- the columns: where each one starts and how wide it is
+	local COL = { Rank = { 0.01, 0.075 }, Who = { 0.15, 0.27 }, Emblem = { 0.43, 0.06 }, Value = { 0.5, 0.16 }, Rate = { 0.68, 0.1 }, Main = { 0.8, 0.185 } }
+	local cols = Kit.make("Frame", { Name = "Cols", BackgroundTransparency = 1, Position = UDim2.fromScale(0.025, 0.275), Size = UDim2.fromScale(0.95, 0.03) }, box)
+	for k, label in pairs({ Rank = "PLACE", Who = "PLAYER", Value = "", Rate = "WINS", Main = "FIGHTER" }) do
+		local t = Kit.text(cols, { Name = k, Text = label, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(COL[k][1], 0), Size = UDim2.fromScale(COL[k][2], 1) })
+		if k == "Value" then
+			ui.ValueHead = t
+		end
+	end
+	local list = Kit.make("Frame", { Name = "List", BackgroundTransparency = 1, Position = UDim2.fromScale(0.025, 0.315), Size = UDim2.fromScale(0.95, 0.525) }, box)
 	ui.Rows = {}
 	for i = 1, ROWS do
-		local row = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = C.Ink, BackgroundTransparency = i % 2 == 0 and 0.75 or 0.45, Position = UDim2.fromScale(0, (i - 1) / ROWS), Size = UDim2.fromScale(1, 0.92 / ROWS), Visible = false }, list)
-		Kit.make("Frame", { Name = "Chip", BackgroundColor3 = C.Coal, Position = UDim2.fromScale(0.01, 0.1), Size = UDim2.fromScale(0.14, 0.8) }, row)
-		Kit.text(row, { Name = "Rank", Text = "", Position = UDim2.fromScale(0.02, 0.2), Size = UDim2.fromScale(0.12, 0.6) })
-		Kit.make("Frame", { Name = "You", BackgroundColor3 = C.Gold, Visible = false, Size = UDim2.fromScale(0.008, 1) }, row)
-		Kit.text(row, { Name = "Who", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.19, 0.2), Size = UDim2.fromScale(0.55, 0.6) })
-		Kit.text(row, { Name = "Value", Text = "", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.78, 0.2), Size = UDim2.fromScale(0.2, 0.6) })
+		local f = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = C.Ink, BackgroundTransparency = i % 2 == 0 and 0.75 or 0.45, Position = UDim2.fromScale(0, (i - 1) / ROWS), Size = UDim2.fromScale(1, 0.94 / ROWS), Visible = false }, list)
+		local row = { F = f }
+		row.Chip = Kit.make("Frame", { Name = "Chip", BackgroundColor3 = C.Coal, Position = UDim2.fromScale(0.008, 0.14), Size = UDim2.fromScale(0.08, 0.72) }, f)
+		row.Face = Kit.make("ImageLabel", { Name = "Face", BackgroundColor3 = C.Coal, Image = "", Position = UDim2.fromScale(0.097, 0.08), Size = UDim2.fromScale(0.1, 0.84) }, f)
+		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, row.Face)
+		row.You = Kit.make("Frame", { Name = "You", BackgroundColor3 = C.Gold, Visible = false, Size = UDim2.fromScale(0.005, 1) }, f)
+		for _, k in ipairs({ "Rank", "Who", "Value", "Rate", "Main" }) do
+			local t = Kit.text(f, { Name = k, Text = "", TextXAlignment = k == "Rank" and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left, Position = UDim2.fromScale(COL[k][1], 0.3), Size = UDim2.fromScale(COL[k][2], 0.4) })
+			Kit.cap(t, 22)
+			row[k] = t
+		end
+		row.Emblem = RankView.Emblem(f, 0, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(COL.Emblem[1], 0.5), Size = UDim2.fromScale(COL.Emblem[2], 0.95) })
 		ui.Rows[i] = row
 	end
-	ui.Empty = Kit.text(box, { Name = "Empty", Text = "", TextColor3 = C.Dim, TextWrapped = true, Position = UDim2.fromScale(0.1, 0.4), Size = UDim2.fromScale(0.8, 0.1) })
-	local mine = Kit.make("Frame", { Name = "MineBar", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.3, Position = UDim2.fromScale(0.05, 0.85), Size = UDim2.fromScale(0.62, 0.065) }, box)
-	Kit.make("Frame", { Name = "Edge", BackgroundColor3 = C.Gold, Size = UDim2.fromScale(0.012, 1) }, mine)
-	ui.Mine = Kit.text(box, { Name = "Mine", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.08, 0.865), Size = UDim2.fromScale(0.55, 0.035) })
-	local back = Kit.make("TextButton", { Name = "Btn_BACK", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.95, 0.915), Size = UDim2.fromScale(0.24, 0.065) }, box)
-	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, back)
-	Kit.text(back, { Name = "Label", Text = "BACK", Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
-	back.Activated:Connect(function()
+	ui.Empty = Kit.text(box, { Name = "Empty", Text = "", TextColor3 = C.Dim, TextWrapped = true, Position = UDim2.fromScale(0.15, 0.5), Size = UDim2.fromScale(0.7, 0.08) })
+	button("Btn_PREV", "<", 0.025, 0.86, 0.1, 0.115, C.Navy, function()
+		turn(-1)
+	end)
+	ui.PageText = Kit.text(box, { Name = "Page", Text = "", Position = UDim2.fromScale(0.13, 0.9), Size = UDim2.fromScale(0.1, 0.04) })
+	button("Btn_NEXT", ">", 0.235, 0.86, 0.1, 0.115, C.Navy, function()
+		turn(1)
+	end)
+	button("Btn_RANKED", "RANKED", 0.5, 0.86, 0.23, 0.115, C.Plum, function()
+		UISound.Play("Select")
+		router.Go("Rank", "Boards")
+	end)
+	button("Btn_BACK", "BACK", 0.745, 0.86, 0.23, 0.115, C.Coal, function()
 		UISound.Play("Back")
 		router.Go("Profile")
 	end)
 	refresh()
 	local self = {}
 	function self:OnShow()
-		ask(BoardScreen.Tab)
+		ask(BoardScreen.Tab, BoardScreen.Friends)
 	end
 	function self:OnKey(k)
 		if k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+			UISound.Play("Back")
 			router.Go("Profile")
+		elseif k == Enum.KeyCode.Down or k == Enum.KeyCode.S or k == Enum.KeyCode.DPadDown then
+			turn(1)
+		elseif k == Enum.KeyCode.Up or k == Enum.KeyCode.W or k == Enum.KeyCode.DPadUp then
+			turn(-1)
+		elseif k == Enum.KeyCode.Left or k == Enum.KeyCode.Right or k == Enum.KeyCode.A or k == Enum.KeyCode.D or k == Enum.KeyCode.DPadLeft or k == Enum.KeyCode.DPadRight then
+			local by = (k == Enum.KeyCode.Left or k == Enum.KeyCode.A or k == Enum.KeyCode.DPadLeft) and -1 or 1
+			for i, b in ipairs(DuelConfig.Online.Boards) do
+				if b.Id == BoardScreen.Tab then
+					ask(DuelConfig.Online.Boards[(i - 1 + by) % n + 1].Id, BoardScreen.Friends)
+					break
+				end
+			end
+			UISound.Play("Select")
 		end
 	end
 	return self
@@ -18876,6 +19739,7 @@ return Confirm
 	CosmeticFx.Stop(fx)    CosmeticFx.Step(now, views?)   (views: the fighters, for emotes over their heads)
 	CosmeticFx.Sticker(parent, sticker, props) -> frame     CosmeticFx.Border(frame, item | nil)
 	CosmeticFx.Emote(model, id) the emote bubble over a body (the server sets EmoteId / EmoteN on it)
+	CosmeticFx.Ko(model, item) a K.O. effect over a body that went down (its style: any Victory style)
 	CosmeticFx.Styles     the style names every Victory item may use
 	CosmeticFx.HideEmotes = true hides other players' emotes (SETTINGS)
 ]]
@@ -19268,7 +20132,12 @@ function CosmeticFx.Emote(model, id)
 	return bb
 end
 
-local seenEmote = {}
+local seenEmote, standing = {}, {}
+function CosmeticFx.Ko(model, item)
+	local bb = billboard(model, "CosKo", UDim2.new(9, 0, 9, 0), Vector3.new(0, 2.4, 0))
+	return bb and CosmeticFx.Play(bb, item, { Loop = false, Duration = 1.6, DestroyHost = true })
+end
+
 function CosmeticFx.Step(now, views)
 	for i = #live, 1, -1 do
 		local fx = live[i]
@@ -19302,6 +20171,28 @@ function CosmeticFx.Step(now, views)
 			if mine or not CosmeticFx.HideEmotes or model:GetAttribute("Cpu") then
 				CosmeticFx.Emote(model, model:GetAttribute("EmoteId"))
 			end
+		end
+	end
+	-- K.O. EFFECTS: a body that has just gone down gets the winning side's effect over it
+	for model in pairs(views or {}) do
+		local hp = model:GetAttribute("Health") or 0
+		if hp > 0 then
+			standing[model] = true
+		elseif standing[model] then
+			standing[model] = nil
+			local side = model:GetAttribute("Side")
+			for other in pairs(views) do
+				local it = side and other:GetAttribute("Side") ~= side and worn(other, "Ko")
+				if it then
+					CosmeticFx.Ko(model, it)
+					break
+				end
+			end
+		end
+	end
+	for model in pairs(standing) do
+		if not model.Parent then
+			standing[model] = nil
 		end
 	end
 	for model, e in pairs(emoteGui) do
@@ -24708,6 +25599,8 @@ local Progression = require(RS.Duels:WaitForChild("Progression"))
 local BoardScreen = require(script.Parent:WaitForChild("BoardScreen"))
 local PartyScreen = require(script.Parent:WaitForChild("PartyScreen"))
 local Confirm = require(script.Parent:WaitForChild("Confirm"))
+local RankView = require(script.Parent:WaitForChild("RankView"))
+local RankScreen = require(script.Parent:WaitForChild("RankScreen"))
 local ReportScreen = require(script.Parent:WaitForChild("ReportScreen"))
 local RewardBox = require(script.Parent:WaitForChild("RewardBox"))
 local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
@@ -24783,6 +25676,11 @@ end
 local function buildBoards()
 	local f, st = screen("Boards", 0.4)
 	return f, BoardScreen.Build(Menu, st, net)
+end
+
+local function buildRank()
+	local f, st = screen("Rank", 0.4)
+	return f, RankScreen.Build(Menu, st)
 end
 
 local function buildMaps()
@@ -25334,7 +26232,7 @@ function Menu.Init(remote)
 	local s = CharacterSelect.Build(Menu, st)
 	s.Frame = f
 	Menu.Screens.Select = s
-	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Play = buildPlay, Shop = buildShop, Season = buildSeason, MapSelect = buildMaps, Progress = buildProgress, Profile = buildProfile, Boards = buildBoards, Party = buildParty }) do
+	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Play = buildPlay, Shop = buildShop, Season = buildSeason, MapSelect = buildMaps, Progress = buildProgress, Profile = buildProfile, Boards = buildBoards, Rank = buildRank, Party = buildParty }) do
 		local fr, obj = build()
 		obj.Frame = fr
 		Menu.Screens[name] = obj
@@ -25350,6 +26248,7 @@ function Menu.Init(remote)
 	local over = Kit.make("ScreenGui", { Name = "DuelOver", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 20 }, pg)
 	QueueBox.Build(over, Menu, net)
 	ReportScreen.Build(over, net)
+	RankView.Build(over)
 	Confirm.Build(over)
 	toast = Kit.text(over, { Name = "Toast", Text = "", Visible = false, TextColor3 = C.Gold, BackgroundTransparency = 0.15, BackgroundColor3 = C.Ink, ZIndex = 40, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.5, 0.04) })
 
@@ -25372,6 +26271,11 @@ function Menu.Init(remote)
 			Menu.Toast(a, 3)
 		elseif msg == "Rewards" then
 			RewardBox.Set(a)
+		elseif msg == "Rank" then
+			RewardBox.Rank(a)
+			RankView.Show(a)
+		elseif msg == "RankSeason" then
+			RankView.Season(a)
 		elseif msg == "People" or msg == "ReportResult" then
 			ReportScreen.Net(msg, a)
 		elseif msg == "Review" then
@@ -25396,6 +26300,8 @@ function Menu.Init(remote)
 			if type(a) == "table" then
 				ProgressScreen.Apply(a.Prog)
 				ProfileScreen.Apply(a)
+				RankScreen.Apply(a)
+				BoardScreen.Profile(a)
 			end
 		elseif msg == "Board" then
 			BoardScreen.Apply(a)
@@ -25437,7 +26343,7 @@ function Menu.Init(remote)
 		if processed then
 			return
 		end
-		if Confirm.OnKey(io.KeyCode) or ReportScreen.OnKey(io.KeyCode) then -- (a window over everything takes the keys)
+		if Confirm.OnKey(io.KeyCode) or RankView.OnKey(io.KeyCode) or ReportScreen.OnKey(io.KeyCode) then -- (a window over everything takes the keys)
 			return
 		end
 		if Menu.Current == "Game" then
@@ -25462,6 +26368,7 @@ function Menu.Init(remote)
 		local now = os.clock()
 		Kit.InMenu = Menu.Current ~= "Game" and Menu.Current ~= nil
 		Kit.step(now)
+		RankView.Step(os.clock())
 		FighterArt.Step(now)
 		CosmeticFx.Step(now, Menu.Current == "Game" and CosmeticFx.Views or nil)
 		if Menu.Current == "Game" then
@@ -27179,6 +28086,8 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local RankView = require(script.Parent:WaitForChild("RankView"))
+local RankScreen = require(script.Parent:WaitForChild("RankScreen"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 
 local C = Kit.C
@@ -27290,6 +28199,15 @@ function PlayScreen.Build(router, stage)
 	Kit.make("Frame", { Name = "FloorLine", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.2, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.74, 0.844), Size = UDim2.fromScale(0.36, 0.008) }, feat)
 	self.Hero = FighterArt.Sprite(feat, router.Chosen or 1, { Name = "Hero", Position = UDim2.fromScale(0.74, 0.835), Size = UDim2.fromScale(0.5, 0.42), ZIndex = 4 }, nil, false)
 	self.Hero.NoSettle = true
+	-- RANKED only: the ladder and its rewards
+	self.LadderBtn = Kit.make("TextButton", { Name = "Btn_LADDER", Text = "", AutoButtonColor = true, Visible = false, BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.07, 0.775), Size = UDim2.fromScale(0.38, 0.085), ZIndex = 5 }, feat)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, self.LadderBtn)
+	Kit.text(self.LadderBtn, { Name = "Label", Text = "REWARDS", ZIndex = 6, Position = UDim2.fromScale(0.08, 0.26), Size = UDim2.fromScale(0.84, 0.48) })
+	self.LadderBtn.Activated:Connect(function()
+		UISound.Play("Select")
+		RankScreen.Ladder = modes[self.Cursor].Id == "Ranked2" and "Two" or "One"
+		router.Go("Rank", "Play")
+	end)
 	-- START: the big button
 	local start = Kit.make("TextButton", { Name = "Btn_START", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromScale(0.07, 0.875), Size = UDim2.fromScale(0.86, 0.095), ZIndex = 5 }, feat)
 	self.StartPlate = Kit.slant(start, { Name = "Plate", BackgroundColor3 = C.Red, Size = UDim2.fromScale(1, 1), ZIndex = 5 }, LEAN, 4)
@@ -27462,6 +28380,11 @@ function PlayScreen.Build(router, stage)
 		for k, l in ipairs(self.InfoLines) do
 			l.Text = k == 2 and lock or m.Info[k] or ""
 		end
+		if m.Ranked then -- (your rank there, and the way to the ladder)
+			local r = router.Data and router.Data.Rank
+			self.InfoLines[1].Text = "YOUR RANK: " .. RankView.Text(r and r[m.Id == "Ranked1" and "One" or "Two"])
+		end
+		self.LadderBtn.Visible = m.Ranked == true
 		self.StartLabel.Text = lock and "LOCKED" or "START"
 		for k, chip in ipairs(self.Chips) do
 			local t = m.Tags[k] or (k == #m.Tags + 1 and m.Level and "CPU: " .. string.upper(router.CpuLevel)) or nil
@@ -27657,7 +28580,7 @@ return PlayScreen
 	  ACHIEVEMENTS  every one in DuelConfig.Achievements: done, or how far along (x / goal)
 	  ENDINGS       the gallery: one tile per fighter; an ending you have seen plays again (EndingScreen)
 	Everything comes from the server (Net "Profile": Wins, Losses, Equipped, TutorialDone, Prog); this screen
-	asks for nothing. LEADERBOARDS opens the global boards (BoardScreen). There is no rank yet: RANKED arrives with online matchmaking (master plan 8).
+	asks for nothing. LEADERBOARDS opens the global boards (BoardScreen). RANKED the ladder (RankScreen).
 	ProfileScreen.Build(router, stage) -> screen object    ProfileScreen.Apply(profile)
 ]]
 local RS = game:GetService("ReplicatedStorage")
@@ -27669,15 +28592,16 @@ local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local EndingScreen = require(script.Parent:WaitForChild("EndingScreen"))
 local ReportScreen = require(script.Parent:WaitForChild("ReportScreen"))
+local RankView = require(script.Parent:WaitForChild("RankView"))
 
 local ProfileScreen = { Data = nil }
 local C = Kit.C
 local ui = {}
 local router
 
-local LABEL = { Behaviour = "BEHAVIOUR", WinRate = "WIN RATE", BestCombo = "BEST COMBO", Streak = "WIN STREAK" }
+local LABEL = { RankOne = "RANK 1V1", RankTwo = "RANK 2V2", Behaviour = "BEHAVIOUR", WinRate = "WIN RATE", BestCombo = "BEST COMBO", Streak = "WIN STREAK" }
 local function line(parent, name, y)
-	local row = Kit.make("Frame", { Name = name, BackgroundTransparency = 1, Position = UDim2.fromScale(0, y), Size = UDim2.fromScale(1, 0.09) }, parent)
+	local row = Kit.make("Frame", { Name = name, BackgroundTransparency = 1, Position = UDim2.fromScale(0, y), Size = UDim2.fromScale(1, 0.076) }, parent)
 	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Plum, BackgroundTransparency = 0.4, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 1) }, row)
 	local key = Kit.text(row, { Name = "Key", Text = LABEL[name] or string.upper(name), TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.2), Size = UDim2.fromScale(0.42, 0.6) })
 	local value = Kit.text(row, { Name = "Value", Text = "-", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.44, 0.2), Size = UDim2.fromScale(0.56, 0.6) })
@@ -27726,6 +28650,9 @@ local function refresh()
 	local score = type(d.Fair) == "table" and tonumber(d.Fair.Score) or FairConfig.Start
 	ui.Card.Behaviour.Text = score .. (score < FairConfig.Start and "  (+1 PER FINISHED MATCH)" or " / " .. FairConfig.Start)
 	ui.Card.Behaviour.TextColor3 = score < FairConfig.RankedScore and C.Red or C.Paper
+	for _, id in ipairs({ "One", "Two" }) do
+		ui.Card["Rank" .. id].Text = RankView.Text(type(d.Rank) == "table" and d.Rank[id])
+	end
 	local seen = 0
 	for _ in pairs(g.Endings or {}) do
 		seen += 1
@@ -27786,8 +28713,8 @@ function ProfileScreen.Build(r, stage)
 	ui.PlateLevel = Kit.text(badge, { Name = "Level", Text = "1", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0.4), Size = UDim2.fromScale(0.8, 0.52) })
 	local inner = Kit.make("Frame", { Name = "Rows", BackgroundTransparency = 1, Position = UDim2.fromScale(0.06, 0.25), Size = UDim2.fromScale(0.88, 0.73) }, card)
 	ui.Card = {}
-	for i, k in ipairs({ "Level", "Title", "Banner", "Favourite", "Record", "WinRate", "BestCombo", "Streak", "Endings", "Achievements", "Behaviour" }) do
-		ui.Card[k] = line(inner, k, (i - 1) * 0.091)
+	for i, k in ipairs({ "Level", "Title", "Banner", "Favourite", "Record", "WinRate", "BestCombo", "Streak", "Endings", "Achievements", "RankOne", "RankTwo", "Behaviour" }) do
+		ui.Card[k] = line(inner, k, (i - 1) * 0.077)
 	end
 	ui.Card.Level.TextColor3 = C.Gold
 	-- achievements
@@ -27840,6 +28767,13 @@ function ProfileScreen.Build(r, stage)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, rp)
 	Kit.text(rp, { Name = "Label", Text = "REPORT", Position = UDim2.fromScale(0.08, 0.24), Size = UDim2.fromScale(0.84, 0.52) })
 	rp.Activated:Connect(ReportScreen.Show)
+	local rk = Kit.make("TextButton", { Name = "Btn_RANK", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Red, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.46, 0.97), Size = UDim2.fromScale(0.18, 0.06) }, box)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, rk)
+	Kit.text(rk, { Name = "Label", Text = "RANKED", Position = UDim2.fromScale(0.08, 0.24), Size = UDim2.fromScale(0.84, 0.52) })
+	rk.Activated:Connect(function()
+		UISound.Play("Select")
+		router.Go("Rank", "Profile")
+	end)
 	local back = Kit.make("TextButton", { Name = "Btn_BACK", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.96, 0.97), Size = UDim2.fromScale(0.14, 0.06) }, box)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, back)
 	Kit.icon(back, "Back", C.Paper, { Name = "Icon", Position = UDim2.fromScale(0.06, 0.18), Size = UDim2.fromScale(0.14, 0.64) })
@@ -28205,6 +29139,442 @@ end
 
 return QueueBox
 ]==],
+["RankArt"] = [==[--[[
+	RANK ART  (StarterPlayerScripts.Duels.RankArt)   GENERATED by tools/rank_emblems.py: change that, not this
+	The nine rank emblems as pixel rectangles { x, y, w, h, colour }, on a 24 x 24 grid.
+]]
+return {
+	Size = 24,
+	Paper = { { 6, 2, 8, 1, 0x140E1A }, { 5, 3, 1, 18, 0x140E1A }, { 6, 3, 7, 1, 0xF6EED8 }, { 13, 3, 1, 1, 0xB09C7A }, { 14, 3, 1, 1, 0x140E1A }, { 6, 4, 1, 16, 0xF6EED8 }, { 7, 4, 7, 6, 0xDED0B0 }, { 14, 4, 1, 4, 0xB09C7A }, { 15, 4, 1, 1, 0x140E1A }, { 15, 5, 1, 1, 0xB09C7A }, { 16, 5, 1, 1, 0x140E1A }, { 15, 6, 1, 1, 0xDED0B0 }, { 16, 6, 1, 2, 0xB09C7A }, { 17, 6, 1, 1, 0x140E1A }, { 15, 7, 1, 1, 0xB09C7A }, { 17, 7, 1, 14, 0xB09C7A }, { 18, 7, 1, 14, 0x140E1A }, { 14, 8, 3, 2, 0xDED0B0 }, { 7, 10, 1, 10, 0xDED0B0 }, { 8, 10, 4, 1, 0xCA3230 }, { 12, 10, 4, 1, 0xB09C7A }, { 16, 10, 1, 10, 0xDED0B0 }, { 8, 11, 8, 2, 0xDED0B0 }, { 8, 13, 8, 1, 0xB09C7A }, { 8, 14, 8, 2, 0xDED0B0 }, { 8, 16, 8, 1, 0xB09C7A }, { 8, 17, 8, 3, 0xDED0B0 }, { 6, 20, 11, 1, 0xB09C7A }, { 6, 21, 12, 1, 0x140E1A } },
+	Wood = { { 8, 2, 8, 1, 0x140E1A }, { 7, 3, 1, 3, 0x140E1A }, { 8, 3, 1, 3, 0x683E26 }, { 9, 3, 6, 1, 0x945E36 }, { 15, 3, 1, 3, 0x683E26 }, { 16, 3, 1, 3, 0x140E1A }, { 9, 4, 6, 2, 0x140E1A }, { 4, 5, 3, 1, 0x140E1A }, { 17, 5, 3, 1, 0x140E1A }, { 3, 6, 1, 13, 0x140E1A }, { 4, 6, 16, 1, 0xBA804C }, { 20, 6, 1, 13, 0x140E1A }, { 4, 7, 1, 3, 0x945E36 }, { 5, 7, 1, 1, 0xA2AEC8 }, { 6, 7, 12, 1, 0x945E36 }, { 18, 7, 1, 1, 0xA2AEC8 }, { 19, 7, 1, 4, 0x683E26 }, { 5, 8, 2, 2, 0x945E36 }, { 7, 8, 3, 1, 0x683E26 }, { 10, 8, 9, 1, 0x945E36 }, { 7, 9, 6, 1, 0x945E36 }, { 13, 9, 3, 2, 0x683E26 }, { 16, 9, 3, 1, 0x945E36 }, { 4, 10, 9, 1, 0x683E26 }, { 16, 10, 3, 1, 0x683E26 }, { 4, 11, 16, 1, 0xBA804C }, { 4, 12, 15, 1, 0x945E36 }, { 19, 12, 1, 7, 0x683E26 }, { 4, 13, 4, 2, 0x945E36 }, { 8, 13, 3, 1, 0x683E26 }, { 11, 13, 4, 2, 0x945E36 }, { 15, 13, 3, 1, 0x683E26 }, { 18, 13, 1, 2, 0x945E36 }, { 8, 14, 3, 1, 0x945E36 }, { 15, 14, 3, 1, 0x945E36 }, { 4, 15, 15, 1, 0x683E26 }, { 4, 16, 15, 1, 0x945E36 }, { 4, 17, 1, 1, 0x945E36 }, { 5, 17, 1, 1, 0xA2AEC8 }, { 6, 17, 5, 1, 0x945E36 }, { 11, 17, 3, 2, 0x683E26 }, { 14, 17, 4, 1, 0x945E36 }, { 18, 17, 1, 1, 0xA2AEC8 }, { 4, 18, 7, 1, 0x683E26 }, { 14, 18, 5, 1, 0x683E26 }, { 4, 19, 16, 1, 0x140E1A } },
+	Bronze = { { 4, 3, 16, 1, 0x140E1A }, { 3, 4, 1, 12, 0x140E1A }, { 4, 4, 15, 1, 0xDE965A }, { 19, 4, 1, 12, 0x84462A }, { 20, 4, 1, 12, 0x140E1A }, { 4, 5, 1, 10, 0xDE965A }, { 5, 5, 14, 1, 0xB86C3C }, { 5, 6, 1, 10, 0xB86C3C }, { 6, 6, 6, 3, 0xDE965A }, { 12, 6, 6, 5, 0x84462A }, { 18, 6, 1, 10, 0xB86C3C }, { 6, 9, 6, 2, 0xB86C3C }, { 6, 11, 2, 7, 0xB86C3C }, { 8, 11, 8, 2, 0xFAC88C }, { 16, 11, 2, 4, 0x84462A }, { 8, 13, 8, 1, 0x84462A }, { 8, 14, 4, 6, 0xB86C3C }, { 12, 14, 4, 4, 0x84462A }, { 4, 15, 1, 1, 0x84462A }, { 16, 15, 1, 2, 0x84462A }, { 17, 15, 1, 3, 0xB86C3C }, { 4, 16, 1, 2, 0x140E1A }, { 5, 16, 1, 1, 0xDE965A }, { 18, 16, 1, 2, 0x84462A }, { 19, 16, 1, 2, 0x140E1A }, { 5, 17, 1, 1, 0x84462A }, { 16, 17, 1, 2, 0xB86C3C }, { 5, 18, 1, 1, 0x140E1A }, { 6, 18, 1, 1, 0x84462A }, { 7, 18, 1, 1, 0xB86C3C }, { 12, 18, 2, 1, 0x84462A }, { 14, 18, 2, 2, 0xB86C3C }, { 17, 18, 1, 1, 0x84462A }, { 18, 18, 1, 1, 0x140E1A }, { 6, 19, 1, 1, 0x140E1A }, { 7, 19, 1, 1, 0x84462A }, { 12, 19, 2, 2, 0xB86C3C }, { 16, 19, 1, 1, 0x84462A }, { 17, 19, 1, 1, 0x140E1A }, { 7, 20, 1, 1, 0x140E1A }, { 8, 20, 1, 1, 0x84462A }, { 9, 20, 3, 1, 0xB86C3C }, { 14, 20, 1, 1, 0xB86C3C }, { 15, 20, 1, 1, 0x84462A }, { 16, 20, 1, 1, 0x140E1A }, { 8, 21, 1, 1, 0x140E1A }, { 9, 21, 6, 1, 0x84462A }, { 15, 21, 1, 1, 0x140E1A }, { 9, 22, 6, 1, 0x140E1A } },
+	Silver = { { 4, 3, 16, 1, 0x140E1A }, { 3, 4, 1, 4, 0x140E1A }, { 4, 4, 15, 1, 0xD0DAEA }, { 19, 4, 1, 12, 0x6E7898 }, { 20, 4, 1, 4, 0x140E1A }, { 4, 5, 1, 10, 0xD0DAEA }, { 5, 5, 14, 1, 0xA2AEC8 }, { 5, 6, 1, 10, 0xA2AEC8 }, { 6, 6, 6, 3, 0xD0DAEA }, { 12, 6, 6, 3, 0x6E7898 }, { 18, 6, 1, 10, 0xA2AEC8 }, { 1, 7, 2, 1, 0x140E1A }, { 21, 7, 2, 1, 0x140E1A }, { 0, 8, 1, 8, 0x140E1A }, { 1, 8, 3, 1, 0xA2AEC8 }, { 20, 8, 3, 1, 0xA2AEC8 }, { 23, 8, 1, 8, 0x140E1A }, { 1, 9, 3, 1, 0x6E7898 }, { 6, 9, 6, 2, 0xA2AEC8 }, { 12, 9, 1, 3, 0xFAFCFF }, { 13, 9, 5, 2, 0x6E7898 }, { 20, 9, 3, 1, 0x6E7898 }, { 1, 10, 3, 1, 0xA2AEC8 }, { 20, 10, 3, 1, 0xA2AEC8 }, { 1, 11, 3, 1, 0x6E7898 }, { 6, 11, 4, 7, 0xA2AEC8 }, { 10, 11, 2, 1, 0xFAFCFF }, { 13, 11, 2, 1, 0xFAFCFF }, { 15, 11, 3, 4, 0x6E7898 }, { 20, 11, 3, 1, 0x6E7898 }, { 1, 12, 3, 1, 0xA2AEC8 }, { 10, 12, 1, 1, 0xA2AEC8 }, { 11, 12, 3, 1, 0xD0DAEA }, { 14, 12, 1, 1, 0x6E7898 }, { 20, 12, 3, 1, 0xA2AEC8 }, { 1, 13, 3, 1, 0x6E7898 }, { 10, 13, 2, 1, 0xD0DAEA }, { 12, 13, 1, 6, 0x6E7898 }, { 13, 13, 2, 1, 0xD0DAEA }, { 20, 13, 3, 1, 0x6E7898 }, { 1, 14, 3, 1, 0xA2AEC8 }, { 10, 14, 2, 7, 0xA2AEC8 }, { 13, 14, 2, 4, 0x6E7898 }, { 20, 14, 3, 1, 0xA2AEC8 }, { 1, 15, 4, 1, 0x6E7898 }, { 15, 15, 2, 2, 0x6E7898 }, { 17, 15, 1, 3, 0xA2AEC8 }, { 20, 15, 3, 1, 0x6E7898 }, { 1, 16, 1, 2, 0x140E1A }, { 2, 16, 2, 1, 0xA2AEC8 }, { 4, 16, 1, 2, 0x140E1A }, { 5, 16, 1, 1, 0xD0DAEA }, { 18, 16, 1, 2, 0x6E7898 }, { 19, 16, 1, 2, 0x140E1A }, { 20, 16, 2, 1, 0xA2AEC8 }, { 22, 16, 1, 2, 0x140E1A }, { 2, 17, 2, 1, 0x6E7898 }, { 5, 17, 1, 1, 0x6E7898 }, { 15, 17, 1, 1, 0x6E7898 }, { 16, 17, 1, 2, 0xA2AEC8 }, { 20, 17, 2, 1, 0x6E7898 }, { 2, 18, 2, 1, 0x140E1A }, { 5, 18, 1, 1, 0x140E1A }, { 6, 18, 1, 1, 0x6E7898 }, { 7, 18, 3, 1, 0xA2AEC8 }, { 13, 18, 1, 1, 0x6E7898 }, { 14, 18, 2, 2, 0xA2AEC8 }, { 17, 18, 1, 1, 0x6E7898 }, { 18, 18, 1, 1, 0x140E1A }, { 20, 18, 2, 1, 0x140E1A }, { 6, 19, 1, 1, 0x140E1A }, { 7, 19, 1, 1, 0x6E7898 }, { 8, 19, 2, 1, 0xA2AEC8 }, { 12, 19, 2, 2, 0xA2AEC8 }, { 16, 19, 1, 1, 0x6E7898 }, { 17, 19, 1, 1, 0x140E1A }, { 7, 20, 1, 1, 0x140E1A }, { 8, 20, 1, 1, 0x6E7898 }, { 9, 20, 1, 1, 0xA2AEC8 }, { 14, 20, 1, 1, 0xA2AEC8 }, { 15, 20, 1, 1, 0x6E7898 }, { 16, 20, 1, 1, 0x140E1A }, { 8, 21, 1, 1, 0x140E1A }, { 9, 21, 6, 1, 0x6E7898 }, { 15, 21, 1, 1, 0x140E1A }, { 9, 22, 6, 1, 0x140E1A } },
+	Gold = { { 11, 0, 2, 1, 0x140E1A }, { 6, 1, 2, 1, 0x140E1A }, { 10, 1, 1, 1, 0x140E1A }, { 11, 1, 2, 1, 0xFFF4B4 }, { 13, 1, 1, 1, 0x140E1A }, { 16, 1, 2, 1, 0x140E1A }, { 5, 2, 1, 2, 0x140E1A }, { 6, 2, 2, 3, 0xFCD660 }, { 8, 2, 2, 1, 0x140E1A }, { 10, 2, 4, 3, 0xFCD660 }, { 14, 2, 2, 1, 0x140E1A }, { 16, 2, 2, 3, 0xFCD660 }, { 18, 2, 1, 2, 0x140E1A }, { 4, 3, 1, 1, 0x140E1A }, { 8, 3, 2, 2, 0xFCD660 }, { 14, 3, 2, 2, 0xFCD660 }, { 19, 3, 1, 1, 0x140E1A }, { 3, 4, 1, 4, 0x140E1A }, { 4, 4, 2, 1, 0xFCD660 }, { 18, 4, 1, 1, 0xFCD660 }, { 19, 4, 1, 12, 0xB0701E }, { 20, 4, 1, 4, 0x140E1A }, { 4, 5, 1, 10, 0xFCD660 }, { 5, 5, 14, 1, 0xE8AC34 }, { 5, 6, 1, 10, 0xE8AC34 }, { 6, 6, 6, 3, 0xFCD660 }, { 12, 6, 6, 3, 0xB0701E }, { 18, 6, 1, 10, 0xE8AC34 }, { 1, 7, 2, 1, 0x140E1A }, { 21, 7, 2, 1, 0x140E1A }, { 0, 8, 1, 8, 0x140E1A }, { 1, 8, 3, 1, 0xE8AC34 }, { 20, 8, 3, 1, 0xE8AC34 }, { 23, 8, 1, 8, 0x140E1A }, { 1, 9, 3, 1, 0xB0701E }, { 6, 9, 6, 2, 0xE8AC34 }, { 12, 9, 1, 3, 0xFFF4B4 }, { 13, 9, 5, 2, 0xB0701E }, { 20, 9, 3, 1, 0xB0701E }, { 1, 10, 3, 1, 0xE8AC34 }, { 20, 10, 3, 1, 0xE8AC34 }, { 1, 11, 3, 1, 0xB0701E }, { 6, 11, 4, 7, 0xE8AC34 }, { 10, 11, 2, 1, 0xFFF4B4 }, { 13, 11, 2, 1, 0xFFF4B4 }, { 15, 11, 3, 4, 0xB0701E }, { 20, 11, 3, 1, 0xB0701E }, { 1, 12, 3, 1, 0xE8AC34 }, { 10, 12, 1, 1, 0xE8AC34 }, { 11, 12, 3, 1, 0xFCD660 }, { 14, 12, 1, 1, 0xB0701E }, { 20, 12, 3, 1, 0xE8AC34 }, { 1, 13, 3, 1, 0xB0701E }, { 10, 13, 2, 1, 0xFCD660 }, { 12, 13, 1, 2, 0xB0701E }, { 13, 13, 2, 1, 0xFCD660 }, { 20, 13, 3, 1, 0xB0701E }, { 1, 14, 3, 1, 0xE8AC34 }, { 10, 14, 2, 1, 0xE8AC34 }, { 13, 14, 2, 1, 0xB0701E }, { 20, 14, 3, 1, 0xE8AC34 }, { 1, 15, 4, 1, 0xB0701E }, { 10, 15, 4, 1, 0xFFF4B4 }, { 14, 15, 3, 2, 0xB0701E }, { 17, 15, 1, 3, 0xE8AC34 }, { 20, 15, 3, 1, 0xB0701E }, { 1, 16, 1, 2, 0x140E1A }, { 2, 16, 2, 1, 0xE8AC34 }, { 4, 16, 1, 2, 0x140E1A }, { 5, 16, 1, 1, 0xFCD660 }, { 10, 16, 2, 5, 0xE8AC34 }, { 12, 16, 2, 3, 0xB0701E }, { 18, 16, 1, 2, 0xB0701E }, { 19, 16, 1, 2, 0x140E1A }, { 20, 16, 2, 1, 0xE8AC34 }, { 22, 16, 1, 2, 0x140E1A }, { 2, 17, 2, 1, 0xB0701E }, { 5, 17, 1, 1, 0xB0701E }, { 14, 17, 2, 1, 0xB0701E }, { 16, 17, 1, 2, 0xE8AC34 }, { 20, 17, 2, 1, 0xB0701E }, { 2, 18, 2, 1, 0x140E1A }, { 5, 18, 1, 1, 0x140E1A }, { 6, 18, 1, 1, 0xB0701E }, { 7, 18, 3, 1, 0xE8AC34 }, { 14, 18, 2, 2, 0xE8AC34 }, { 17, 18, 1, 1, 0xB0701E }, { 18, 18, 1, 1, 0x140E1A }, { 20, 18, 2, 1, 0x140E1A }, { 6, 19, 1, 1, 0x140E1A }, { 7, 19, 1, 1, 0xB0701E }, { 8, 19, 2, 1, 0xE8AC34 }, { 12, 19, 2, 2, 0xE8AC34 }, { 16, 19, 1, 1, 0xB0701E }, { 17, 19, 1, 1, 0x140E1A }, { 7, 20, 1, 1, 0x140E1A }, { 8, 20, 1, 1, 0xB0701E }, { 9, 20, 1, 1, 0xE8AC34 }, { 14, 20, 1, 1, 0xE8AC34 }, { 15, 20, 1, 1, 0xB0701E }, { 16, 20, 1, 1, 0x140E1A }, { 8, 21, 1, 1, 0x140E1A }, { 9, 21, 6, 1, 0xB0701E }, { 15, 21, 1, 1, 0x140E1A }, { 9, 22, 6, 1, 0x140E1A } },
+	Jade = { { 2, 2, 1, 1, 0x140E1A }, { 1, 3, 1, 1, 0x140E1A }, { 2, 3, 1, 2, 0xC8FFD6 }, { 3, 3, 1, 1, 0x140E1A }, { 7, 3, 10, 1, 0x140E1A }, { 21, 3, 1, 1, 0x140E1A }, { 0, 4, 1, 1, 0x140E1A }, { 1, 4, 1, 1, 0xC8FFD6 }, { 3, 4, 1, 1, 0xC8FFD6 }, { 4, 4, 3, 1, 0x140E1A }, { 7, 4, 2, 2, 0xC8FFD6 }, { 9, 4, 6, 5, 0x68DA94 }, { 15, 4, 2, 5, 0x30A06E }, { 17, 4, 2, 1, 0x140E1A }, { 20, 4, 1, 1, 0x140E1A }, { 21, 4, 1, 2, 0xC8FFD6 }, { 22, 4, 1, 1, 0x140E1A }, { 1, 5, 1, 1, 0x140E1A }, { 2, 5, 1, 1, 0x68DA94 }, { 3, 5, 2, 1, 0x140E1A }, { 5, 5, 2, 1, 0xC8FFD6 }, { 17, 5, 2, 4, 0x30A06E }, { 19, 5, 1, 1, 0x140E1A }, { 20, 5, 1, 1, 0xC8FFD6 }, { 22, 5, 1, 1, 0xC8FFD6 }, { 23, 5, 1, 1, 0x140E1A }, { 2, 6, 2, 1, 0x140E1A }, { 4, 6, 2, 3, 0xC8FFD6 }, { 6, 6, 2, 1, 0xFFFFFF }, { 8, 6, 1, 3, 0xC8FFD6 }, { 19, 6, 1, 3, 0x30A06E }, { 20, 6, 1, 1, 0x140E1A }, { 21, 6, 1, 1, 0x68DA94 }, { 22, 6, 1, 1, 0x140E1A }, { 2, 7, 1, 5, 0x140E1A }, { 3, 7, 1, 2, 0xC8FFD6 }, { 6, 7, 1, 1, 0xFFFFFF }, { 7, 7, 1, 2, 0xC8FFD6 }, { 20, 7, 1, 2, 0x30A06E }, { 21, 7, 1, 5, 0x140E1A }, { 6, 8, 1, 1, 0xC8FFD6 }, { 3, 9, 18, 1, 0x166854 }, { 3, 10, 5, 2, 0x68DA94 }, { 8, 10, 1, 3, 0x166854 }, { 9, 10, 5, 3, 0x30A06E }, { 14, 10, 1, 3, 0x166854 }, { 15, 10, 1, 3, 0x0C3E3E }, { 16, 10, 5, 2, 0x166854 }, { 3, 12, 1, 1, 0x140E1A }, { 4, 12, 4, 1, 0x68DA94 }, { 16, 12, 4, 1, 0x166854 }, { 20, 12, 1, 1, 0x140E1A }, { 4, 13, 1, 1, 0x140E1A }, { 5, 13, 4, 1, 0x68DA94 }, { 9, 13, 1, 3, 0x166854 }, { 10, 13, 4, 3, 0x30A06E }, { 14, 13, 1, 3, 0x0C3E3E }, { 15, 13, 4, 1, 0x166854 }, { 19, 13, 1, 1, 0x140E1A }, { 5, 14, 1, 1, 0x140E1A }, { 6, 14, 3, 1, 0x68DA94 }, { 15, 14, 3, 1, 0x166854 }, { 18, 14, 1, 1, 0x140E1A }, { 20, 14, 1, 1, 0x140E1A }, { 6, 15, 1, 1, 0x140E1A }, { 7, 15, 2, 1, 0x68DA94 }, { 15, 15, 2, 1, 0x166854 }, { 17, 15, 1, 1, 0x140E1A }, { 19, 15, 1, 1, 0x140E1A }, { 20, 15, 1, 2, 0xC8FFD6 }, { 21, 15, 1, 1, 0x140E1A }, { 7, 16, 1, 2, 0x140E1A }, { 8, 16, 1, 2, 0x68DA94 }, { 9, 16, 1, 3, 0x30A06E }, { 10, 16, 1, 3, 0x166854 }, { 11, 16, 2, 3, 0x30A06E }, { 13, 16, 1, 3, 0x0C3E3E }, { 14, 16, 2, 2, 0x166854 }, { 16, 16, 1, 2, 0x140E1A }, { 18, 16, 1, 1, 0x140E1A }, { 19, 16, 1, 1, 0xC8FFD6 }, { 21, 16, 1, 1, 0xC8FFD6 }, { 22, 16, 1, 1, 0x140E1A }, { 19, 17, 1, 1, 0x140E1A }, { 20, 17, 1, 1, 0x68DA94 }, { 21, 17, 1, 1, 0x140E1A }, { 8, 18, 1, 1, 0x140E1A }, { 14, 18, 1, 1, 0x166854 }, { 15, 18, 1, 1, 0x140E1A }, { 20, 18, 1, 1, 0x140E1A }, { 9, 19, 1, 1, 0x140E1A }, { 10, 19, 1, 1, 0x30A06E }, { 11, 19, 1, 1, 0x166854 }, { 12, 19, 1, 1, 0x0C3E3E }, { 13, 19, 1, 1, 0x30A06E }, { 14, 19, 1, 1, 0x140E1A }, { 10, 20, 1, 1, 0x140E1A }, { 11, 20, 2, 1, 0x30A06E }, { 13, 20, 1, 1, 0x140E1A }, { 11, 21, 2, 1, 0x140E1A } },
+	Lantern = { { 11, 2, 2, 1, 0x140E1A }, { 8, 3, 3, 1, 0x140E1A }, { 11, 3, 2, 1, 0xE8AC34 }, { 13, 3, 3, 1, 0x140E1A }, { 7, 4, 1, 1, 0x140E1A }, { 8, 4, 8, 1, 0xFCD660 }, { 16, 4, 1, 1, 0x140E1A }, { 6, 5, 1, 2, 0x140E1A }, { 7, 5, 1, 2, 0x8C1C28 }, { 8, 5, 8, 1, 0xE8AC34 }, { 16, 5, 1, 2, 0x8C1C28 }, { 17, 5, 1, 2, 0x140E1A }, { 8, 6, 2, 2, 0x8C1C28 }, { 10, 6, 4, 1, 0xCA3230 }, { 14, 6, 2, 2, 0x8C1C28 }, { 5, 7, 1, 2, 0x140E1A }, { 6, 7, 2, 1, 0x541020 }, { 10, 7, 4, 1, 0x8C1C28 }, { 16, 7, 2, 1, 0x541020 }, { 18, 7, 1, 2, 0x140E1A }, { 6, 8, 1, 1, 0x8C1C28 }, { 7, 8, 4, 1, 0xCA3230 }, { 11, 8, 2, 1, 0xF06042 }, { 13, 8, 4, 1, 0xCA3230 }, { 17, 8, 1, 1, 0x8C1C28 }, { 4, 9, 1, 7, 0x140E1A }, { 5, 9, 1, 1, 0x8C1C28 }, { 6, 9, 3, 1, 0xCA3230 }, { 9, 9, 2, 1, 0xF06042 }, { 11, 9, 1, 1, 0xFFEE9C }, { 12, 9, 3, 1, 0xF06042 }, { 15, 9, 3, 1, 0xCA3230 }, { 18, 9, 1, 1, 0x8C1C28 }, { 19, 9, 1, 7, 0x140E1A }, { 5, 10, 1, 1, 0x541020 }, { 6, 10, 2, 1, 0x8C1C28 }, { 8, 10, 2, 1, 0xCA3230 }, { 10, 10, 1, 2, 0xFFEE9C }, { 11, 10, 2, 5, 0xFFFEE8 }, { 13, 10, 3, 1, 0xCA3230 }, { 16, 10, 2, 1, 0x8C1C28 }, { 18, 10, 1, 1, 0x541020 }, { 5, 11, 1, 2, 0x8C1C28 }, { 6, 11, 2, 2, 0xCA3230 }, { 8, 11, 2, 1, 0xF06042 }, { 13, 11, 3, 1, 0xF06042 }, { 16, 11, 2, 2, 0xCA3230 }, { 18, 11, 1, 2, 0x8C1C28 }, { 8, 12, 1, 1, 0xF06042 }, { 9, 12, 1, 2, 0xFFEE9C }, { 10, 12, 1, 2, 0xFFFEE8 }, { 13, 12, 1, 2, 0xFFFEE8 }, { 14, 12, 2, 1, 0xF06042 }, { 5, 13, 1, 1, 0x541020 }, { 6, 13, 2, 1, 0x8C1C28 }, { 8, 13, 1, 1, 0xCA3230 }, { 14, 13, 2, 1, 0xCA3230 }, { 16, 13, 2, 1, 0x8C1C28 }, { 18, 13, 1, 1, 0x541020 }, { 5, 14, 1, 2, 0x8C1C28 }, { 6, 14, 2, 2, 0xCA3230 }, { 8, 14, 2, 1, 0xF06042 }, { 10, 14, 1, 1, 0xFFEE9C }, { 13, 14, 3, 1, 0xF06042 }, { 16, 14, 2, 2, 0xCA3230 }, { 18, 14, 1, 2, 0x8C1C28 }, { 8, 15, 1, 1, 0xCA3230 }, { 9, 15, 6, 1, 0xF06042 }, { 15, 15, 1, 1, 0xCA3230 }, { 5, 16, 1, 2, 0x140E1A }, { 6, 16, 1, 1, 0x541020 }, { 7, 16, 4, 1, 0x8C1C28 }, { 11, 16, 2, 3, 0xCA3230 }, { 13, 16, 4, 1, 0x8C1C28 }, { 17, 16, 1, 1, 0x541020 }, { 18, 16, 1, 2, 0x140E1A }, { 6, 17, 2, 1, 0x8C1C28 }, { 8, 17, 3, 1, 0xCA3230 }, { 13, 17, 3, 1, 0xCA3230 }, { 16, 17, 2, 1, 0x8C1C28 }, { 6, 18, 1, 2, 0x140E1A }, { 7, 18, 3, 1, 0x8C1C28 }, { 10, 18, 1, 1, 0xCA3230 }, { 13, 18, 1, 1, 0xCA3230 }, { 14, 18, 3, 1, 0x8C1C28 }, { 17, 18, 1, 2, 0x140E1A }, { 7, 19, 1, 1, 0x541020 }, { 8, 19, 8, 2, 0xB0701E }, { 16, 19, 1, 1, 0x541020 }, { 7, 20, 1, 1, 0x140E1A }, { 16, 20, 1, 1, 0x140E1A }, { 8, 21, 3, 1, 0x140E1A }, { 11, 21, 2, 2, 0xE8AC34 }, { 13, 21, 3, 1, 0x140E1A }, { 10, 22, 1, 1, 0x140E1A }, { 13, 22, 1, 1, 0x140E1A }, { 11, 23, 2, 1, 0x140E1A } },
+	Master = { { 6, 0, 1, 1, 0x140E1A }, { 10, 0, 1, 3, 0x140E1A }, { 11, 0, 2, 1, 0xFFF4B4 }, { 13, 0, 1, 3, 0x140E1A }, { 17, 0, 1, 1, 0x140E1A }, { 5, 1, 1, 4, 0x140E1A }, { 6, 1, 1, 1, 0xFFF4B4 }, { 7, 1, 1, 1, 0x140E1A }, { 11, 1, 2, 2, 0xFCD660 }, { 16, 1, 1, 1, 0x140E1A }, { 17, 1, 1, 1, 0xFFF4B4 }, { 18, 1, 1, 4, 0x140E1A }, { 6, 2, 2, 1, 0xFCD660 }, { 8, 2, 2, 1, 0x140E1A }, { 14, 2, 2, 1, 0x140E1A }, { 16, 2, 2, 1, 0xFCD660 }, { 6, 3, 12, 1, 0xFFF4B4 }, { 6, 4, 12, 1, 0xE8AC34 }, { 6, 5, 5, 1, 0x140E1A }, { 11, 5, 2, 1, 0xE8AC34 }, { 13, 5, 5, 1, 0x140E1A }, { 7, 6, 1, 1, 0x140E1A }, { 8, 6, 8, 1, 0xFCD660 }, { 16, 6, 1, 1, 0x140E1A }, { 6, 7, 1, 1, 0x140E1A }, { 7, 7, 1, 2, 0x7E1654 }, { 8, 7, 8, 1, 0xE8AC34 }, { 16, 7, 1, 2, 0x7E1654 }, { 17, 7, 1, 1, 0x140E1A }, { 2, 8, 2, 1, 0x140E1A }, { 5, 8, 1, 2, 0x140E1A }, { 6, 8, 1, 1, 0x7E1654 }, { 8, 8, 2, 2, 0x7E1654 }, { 10, 8, 4, 1, 0xC42C68 }, { 14, 8, 2, 2, 0x7E1654 }, { 17, 8, 1, 1, 0x7E1654 }, { 18, 8, 1, 2, 0x140E1A }, { 20, 8, 2, 1, 0x140E1A }, { 1, 9, 1, 1, 0x140E1A }, { 2, 9, 2, 1, 0xFCD660 }, { 4, 9, 1, 8, 0x140E1A }, { 6, 9, 2, 1, 0x460C40 }, { 10, 9, 4, 1, 0x7E1654 }, { 16, 9, 2, 1, 0x460C40 }, { 19, 9, 1, 8, 0x140E1A }, { 20, 9, 2, 1, 0xFCD660 }, { 22, 9, 1, 1, 0x140E1A }, { 2, 10, 2, 2, 0x140E1A }, { 5, 10, 2, 1, 0x7E1654 }, { 7, 10, 3, 1, 0xC42C68 }, { 10, 10, 1, 1, 0xF65C80 }, { 11, 10, 1, 1, 0xFFEE9C }, { 12, 10, 2, 1, 0xF65C80 }, { 14, 10, 3, 1, 0xC42C68 }, { 17, 10, 2, 1, 0x7E1654 }, { 20, 10, 2, 2, 0x140E1A }, { 5, 11, 1, 1, 0x7E1654 }, { 6, 11, 3, 1, 0xC42C68 }, { 9, 11, 1, 1, 0xF65C80 }, { 10, 11, 1, 2, 0xFFEE9C }, { 11, 11, 2, 5, 0xFFFEE8 }, { 13, 11, 2, 1, 0xF65C80 }, { 15, 11, 3, 1, 0xC42C68 }, { 18, 11, 1, 1, 0x7E1654 }, { 1, 12, 1, 2, 0x140E1A }, { 2, 12, 2, 2, 0xE8AC34 }, { 5, 12, 1, 1, 0x460C40 }, { 6, 12, 2, 1, 0x7E1654 }, { 8, 12, 2, 1, 0xC42C68 }, { 13, 12, 3, 1, 0xC42C68 }, { 16, 12, 2, 1, 0x7E1654 }, { 18, 12, 1, 1, 0x460C40 }, { 20, 12, 2, 2, 0xE8AC34 }, { 22, 12, 1, 2, 0x140E1A }, { 5, 13, 1, 2, 0x7E1654 }, { 6, 13, 2, 2, 0xC42C68 }, { 8, 13, 1, 2, 0xF65C80 }, { 9, 13, 1, 2, 0xFFEE9C }, { 10, 13, 1, 2, 0xFFFEE8 }, { 13, 13, 1, 2, 0xFFFEE8 }, { 14, 13, 2, 2, 0xF65C80 }, { 16, 13, 2, 2, 0xC42C68 }, { 18, 13, 1, 2, 0x7E1654 }, { 2, 14, 2, 2, 0x140E1A }, { 20, 14, 2, 2, 0x140E1A }, { 5, 15, 1, 1, 0x460C40 }, { 6, 15, 3, 1, 0x7E1654 }, { 9, 15, 1, 3, 0xC42C68 }, { 10, 15, 1, 1, 0xFFEE9C }, { 13, 15, 2, 1, 0xC42C68 }, { 15, 15, 3, 1, 0x7E1654 }, { 18, 15, 1, 1, 0x460C40 }, { 1, 16, 1, 1, 0x140E1A }, { 2, 16, 2, 1, 0xFCD660 }, { 5, 16, 2, 1, 0x7E1654 }, { 7, 16, 2, 1, 0xC42C68 }, { 10, 16, 4, 1, 0xF65C80 }, { 14, 16, 3, 1, 0xC42C68 }, { 17, 16, 2, 1, 0x7E1654 }, { 20, 16, 2, 1, 0xFCD660 }, { 22, 16, 1, 1, 0x140E1A }, { 2, 17, 2, 1, 0x140E1A }, { 5, 17, 1, 2, 0x140E1A }, { 6, 17, 2, 1, 0x7E1654 }, { 8, 17, 1, 1, 0xC42C68 }, { 10, 17, 6, 1, 0xC42C68 }, { 16, 17, 2, 1, 0x7E1654 }, { 18, 17, 1, 2, 0x140E1A }, { 20, 17, 2, 1, 0x140E1A }, { 6, 18, 4, 1, 0x460C40 }, { 10, 18, 4, 1, 0x7E1654 }, { 14, 18, 4, 1, 0x460C40 }, { 6, 19, 1, 1, 0x140E1A }, { 7, 19, 1, 1, 0x7E1654 }, { 8, 19, 8, 2, 0xB0701E }, { 16, 19, 1, 1, 0x7E1654 }, { 17, 19, 1, 1, 0x140E1A }, { 7, 20, 1, 1, 0x140E1A }, { 16, 20, 1, 1, 0x140E1A }, { 8, 21, 3, 1, 0x140E1A }, { 11, 21, 2, 2, 0xE8AC34 }, { 13, 21, 3, 1, 0x140E1A }, { 10, 22, 1, 1, 0x140E1A }, { 13, 22, 1, 1, 0x140E1A }, { 11, 23, 2, 1, 0x140E1A } },
+	Last = { { 11, 0, 1, 1, 0x140E1A }, { 10, 1, 1, 3, 0x140E1A }, { 11, 1, 1, 2, 0xFFCC56 }, { 12, 1, 1, 2, 0x140E1A }, { 4, 3, 1, 1, 0x140E1A }, { 8, 3, 2, 1, 0x140E1A }, { 11, 3, 2, 1, 0xE8AC34 }, { 13, 3, 3, 1, 0x140E1A }, { 19, 3, 1, 1, 0x140E1A }, { 3, 4, 1, 2, 0x140E1A }, { 4, 4, 1, 2, 0xFFCC56 }, { 5, 4, 1, 2, 0x140E1A }, { 7, 4, 1, 1, 0x140E1A }, { 8, 4, 8, 2, 0xFFEE9C }, { 16, 4, 1, 1, 0x140E1A }, { 18, 4, 1, 2, 0x140E1A }, { 19, 4, 1, 2, 0xFFCC56 }, { 20, 4, 1, 2, 0x140E1A }, { 6, 5, 1, 1, 0x140E1A }, { 7, 5, 1, 2, 0x4E248E }, { 16, 5, 1, 2, 0x4E248E }, { 17, 5, 1, 1, 0x140E1A }, { 4, 6, 1, 1, 0x140E1A }, { 5, 6, 2, 1, 0xFFEE9C }, { 8, 6, 2, 2, 0x4E248E }, { 10, 6, 4, 1, 0x7E44C8 }, { 14, 6, 2, 2, 0x4E248E }, { 17, 6, 2, 1, 0xFFEE9C }, { 19, 6, 1, 1, 0x140E1A }, { 5, 7, 1, 2, 0x140E1A }, { 6, 7, 2, 1, 0x2C125A }, { 10, 7, 4, 1, 0x4E248E }, { 16, 7, 2, 1, 0x2C125A }, { 18, 7, 1, 2, 0x140E1A }, { 3, 8, 2, 1, 0x140E1A }, { 6, 8, 1, 1, 0x4E248E }, { 7, 8, 3, 1, 0x7E44C8 }, { 10, 8, 1, 1, 0xB27AF4 }, { 11, 8, 1, 1, 0xFFEE9C }, { 12, 8, 2, 1, 0xB27AF4 }, { 14, 8, 3, 1, 0x7E44C8 }, { 17, 8, 1, 1, 0x4E248E }, { 19, 8, 2, 1, 0x140E1A }, { 2, 9, 1, 1, 0x140E1A }, { 3, 9, 2, 1, 0xFFEE9C }, { 5, 9, 1, 1, 0x4E248E }, { 6, 9, 3, 1, 0x7E44C8 }, { 9, 9, 1, 1, 0xB27AF4 }, { 10, 9, 1, 2, 0xFFEE9C }, { 11, 9, 2, 5, 0xFFFEE8 }, { 13, 9, 2, 1, 0xB27AF4 }, { 15, 9, 3, 1, 0x7E44C8 }, { 18, 9, 1, 1, 0x4E248E }, { 19, 9, 2, 1, 0xFFEE9C }, { 21, 9, 1, 1, 0x140E1A }, { 3, 10, 2, 1, 0x140E1A }, { 5, 10, 1, 1, 0x2C125A }, { 6, 10, 2, 1, 0x4E248E }, { 8, 10, 2, 1, 0x7E44C8 }, { 13, 10, 3, 1, 0x7E44C8 }, { 16, 10, 2, 1, 0x4E248E }, { 18, 10, 1, 1, 0x2C125A }, { 19, 10, 2, 2, 0x140E1A }, { 0, 11, 1, 1, 0x140E1A }, { 2, 11, 1, 1, 0x140E1A }, { 4, 11, 1, 1, 0x140E1A }, { 5, 11, 1, 2, 0x4E248E }, { 6, 11, 2, 2, 0x7E44C8 }, { 8, 11, 1, 2, 0xB27AF4 }, { 9, 11, 1, 2, 0xFFEE9C }, { 10, 11, 1, 2, 0xFFFEE8 }, { 13, 11, 1, 2, 0xFFFEE8 }, { 14, 11, 2, 2, 0xB27AF4 }, { 16, 11, 2, 2, 0x7E44C8 }, { 18, 11, 1, 2, 0x4E248E }, { 22, 11, 1, 1, 0x140E1A }, { 0, 12, 1, 1, 0xFFCC56 }, { 1, 12, 1, 1, 0x140E1A }, { 2, 12, 1, 1, 0xFFCC56 }, { 3, 12, 1, 1, 0x140E1A }, { 4, 12, 1, 1, 0xFFEE9C }, { 19, 12, 1, 3, 0x140E1A }, { 20, 12, 1, 1, 0xFFEE9C }, { 21, 12, 1, 1, 0x140E1A }, { 22, 12, 1, 1, 0xFFCC56 }, { 23, 12, 1, 1, 0x140E1A }, { 0, 13, 1, 1, 0x140E1A }, { 2, 13, 1, 1, 0x140E1A }, { 4, 13, 1, 2, 0x140E1A }, { 5, 13, 1, 1, 0x2C125A }, { 6, 13, 2, 1, 0x4E248E }, { 8, 13, 2, 1, 0x7E44C8 }, { 10, 13, 1, 1, 0xFFEE9C }, { 13, 13, 3, 1, 0x7E44C8 }, { 16, 13, 2, 1, 0x4E248E }, { 18, 13, 1, 1, 0x2C125A }, { 20, 13, 1, 2, 0x140E1A }, { 22, 13, 1, 1, 0x140E1A }, { 3, 14, 1, 1, 0x140E1A }, { 5, 14, 1, 1, 0x4E248E }, { 6, 14, 3, 1, 0x7E44C8 }, { 9, 14, 6, 1, 0xB27AF4 }, { 15, 14, 3, 1, 0x7E44C8 }, { 18, 14, 1, 1, 0x4E248E }, { 2, 15, 1, 1, 0x140E1A }, { 3, 15, 2, 1, 0xFFEE9C }, { 5, 15, 1, 3, 0x140E1A }, { 6, 15, 1, 1, 0x4E248E }, { 7, 15, 3, 1, 0x7E44C8 }, { 10, 15, 4, 1, 0xB27AF4 }, { 14, 15, 3, 1, 0x7E44C8 }, { 17, 15, 1, 1, 0x4E248E }, { 18, 15, 1, 3, 0x140E1A }, { 19, 15, 2, 1, 0xFFEE9C }, { 21, 15, 1, 1, 0x140E1A }, { 3, 16, 2, 1, 0x140E1A }, { 6, 16, 2, 1, 0x2C125A }, { 8, 16, 8, 1, 0x4E248E }, { 16, 16, 2, 1, 0x2C125A }, { 19, 16, 2, 1, 0x140E1A }, { 6, 17, 1, 1, 0x140E1A }, { 7, 17, 3, 1, 0x4E248E }, { 10, 17, 4, 1, 0x7E44C8 }, { 14, 17, 3, 1, 0x4E248E }, { 17, 17, 1, 1, 0x140E1A }, { 4, 18, 1, 1, 0x140E1A }, { 5, 18, 2, 1, 0xFFEE9C }, { 7, 18, 1, 1, 0x4E248E }, { 8, 18, 8, 2, 0xFFCC56 }, { 16, 18, 1, 1, 0x4E248E }, { 17, 18, 2, 1, 0xFFEE9C }, { 19, 18, 1, 1, 0x140E1A }, { 3, 19, 1, 2, 0x140E1A }, { 4, 19, 1, 2, 0xFFCC56 }, { 5, 19, 3, 1, 0x140E1A }, { 16, 19, 3, 1, 0x140E1A }, { 19, 19, 1, 2, 0xFFCC56 }, { 20, 19, 1, 2, 0x140E1A }, { 5, 20, 1, 1, 0x140E1A }, { 7, 20, 1, 1, 0x140E1A }, { 8, 20, 1, 1, 0xFFEE9C }, { 9, 20, 2, 1, 0x140E1A }, { 11, 20, 2, 2, 0xE8AC34 }, { 13, 20, 2, 1, 0x140E1A }, { 15, 20, 1, 1, 0xFFEE9C }, { 16, 20, 1, 1, 0x140E1A }, { 18, 20, 1, 1, 0x140E1A }, { 4, 21, 1, 1, 0x140E1A }, { 8, 21, 1, 1, 0x140E1A }, { 10, 21, 1, 1, 0x140E1A }, { 13, 21, 1, 3, 0x140E1A }, { 15, 21, 1, 1, 0x140E1A }, { 19, 21, 1, 1, 0x140E1A }, { 11, 22, 1, 2, 0x140E1A }, { 12, 22, 1, 2, 0xFFCC56 } },
+}
+]==],
+["RankScreen"] = [==[--[[
+	RANK SCREEN  (StarterPlayerScripts.Duels.RankScreen)   the ranked ladder
+	Left: your rank on the ladder picked (1V1 or 2V2): emblem, points, record, best this season, season end.
+	Middle: all nine ranks from LAST LANTERN down to PAPER, yours marked.
+	Right: what the rank under the cursor gives: the first time (coins and a frame) and at the season's end,
+	each OWNED, NEXT or still LOCKED. Everything comes from Net "Profile" (Rank); nothing here is a request.
+	RankScreen.Build(router, stage) -> screen object    RankScreen.Apply(profile)
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Rank = require(RS.Duels:WaitForChild("RankConfig"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local RankView = require(script.Parent:WaitForChild("RankView"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+
+local RankScreen = { Ladder = "One", Cursor = 3 }
+local C = Kit.C
+local ui = {}
+local router
+local N = #Rank.Tiers
+
+local function left(s)
+	if s >= 86400 then
+		return math.floor(s / 86400) .. " DAYS"
+	end
+	return math.max(1, math.ceil(s / 3600)) .. " HOURS"
+end
+
+local function refresh()
+	local d = RankScreen.Data
+	if not (ui.Rows and d) then
+		return
+	end
+	local r = d.Rank or {}
+	local l = r[RankScreen.Ladder] or { Tier = 0, Div = 0, In = 0, Rp = 0, Placed = Rank.Placements, Wins = 0, Losses = 0, Best = 0 }
+	for id, b in pairs(ui.Tabs) do
+		b.BackgroundColor3 = id == RankScreen.Ladder and C.Red or C.Navy
+	end
+	RankView.Set(ui.Emblem, l.Tier)
+	ui.NoRank.Visible = l.Tier == 0
+	local t = Rank.Tiers[l.Tier]
+	ui.Name.Text = l.Tier > 0 and Rank.Name(l.Tier, l.Div) or "UNRANKED"
+	ui.Name.TextColor3 = t and t.Color or C.Paper
+	local placing = l.Placed > 0
+	local top = l.Rp >= Rank.TopRp
+	ui.Points.Text = placing and (Rank.Placements - l.Placed) .. " OF " .. Rank.Placements .. " PLACEMENT MATCHES" or (top and l.Rp .. " RP" or l.In .. " / " .. Rank.PerDivision .. " RP")
+	ui.Bar.Size = UDim2.fromScale(placing and (Rank.Placements - l.Placed) / Rank.Placements or (top and 1 or l.In / Rank.PerDivision), 1)
+	ui.Bar.BackgroundColor3 = t and t.Color or C.Gold
+	local games = l.Wins + l.Losses
+	ui.Record.Text = l.Wins .. " W  /  " .. l.Losses .. " L" .. (games > 0 and "   " .. math.floor(l.Wins / games * 100 + 0.5) .. "%" or "")
+	ui.Best.Text = "BEST THIS SEASON: " .. (l.Best > 0 and Rank.Name(l.Best, 0) or "-")
+	ui.Ends.Text = r.Ends and "SEASON " .. r.Season .. " ENDS IN " .. left(math.max(0, r.Ends - os.time())) or "SEASON " .. tostring(r.Season or 1)
+	ui.Shield.Text = (l.Shield or 0) > 0 and "PROTECTED: " .. l.Shield .. (l.Shield == 1 and " MATCH" or " MATCHES") or ""
+	for i, row in ipairs(ui.Rows) do
+		local mine = i == l.Tier
+		row.B.BackgroundColor3 = mine and C.Plum or C.Coal
+		row.Edge.Color = i == RankScreen.Cursor and C.Paper or (mine and Rank.Tiers[i].Color or C.Ink)
+		row.Edge.Thickness = i == RankScreen.Cursor and 3 or 2
+		row.You.Visible = mine
+		row.Label.TextTransparency = (l.Best or 0) >= i and 0 or 0.35
+	end
+	-- the rewards of the rank under the cursor
+	local i = RankScreen.Cursor
+	local def = Rank.Tiers[i]
+	ui.InfoName.Text, ui.InfoName.TextColor3 = def.Name, def.Color
+	ui.InfoNeed.Text = i == Rank.Index.Last and "TOP " .. Rank.LastPlace .. " PLAYERS" or i == Rank.Index.Master and "TOP " .. Rank.MasterPlace .. " PLAYERS" or "FROM " .. (i - 1) * 3 * Rank.PerDivision .. " RP"
+	local list = {}
+	local best = math.max(d.Rank and d.Rank.One and d.Rank.One.Best or 0, d.Rank and d.Rank.Two and d.Rank.Two.Best or 0)
+	local owned = d.Owned or {}
+	if def.First then
+		local got = r.First and r.First[def.Id] == true
+		table.insert(list, { "FIRST TIME: " .. def.First .. " COINS", got and "OWNED" })
+		local frame = DuelConfig.ShopById["BorderRank" .. def.Id]
+		if frame then
+			table.insert(list, { "FIRST TIME: " .. frame.Name, owned[frame.Id] and "OWNED" })
+		end
+	end
+	for _, id in ipairs(Rank.SeasonItems(r.Season or 1, i)) do
+		local it = DuelConfig.ShopById[id]
+		if it then
+			table.insert(list, { "SEASON END: " .. it.Name, owned[id] and "OWNED" or (best == i and "NEXT") })
+		end
+	end
+	for k, g in ipairs(ui.Gifts) do
+		local e = list[k]
+		g.F.Visible = e ~= nil
+		if e then
+			g.What.Text = e[1]
+			g.State.Text = e[2] or "LOCKED"
+			g.State.TextColor3 = e[2] == "OWNED" and C.Gold or (e[2] == "NEXT" and C.Cyan or C.Dim)
+		end
+	end
+	ui.NoGifts.Visible = #list == 0
+end
+
+function RankScreen.Apply(d)
+	if type(d) == "table" then
+		RankScreen.Data = d
+		refresh()
+	end
+end
+
+function RankScreen.Build(r, stage)
+	router = r
+	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.92) })
+	local function text(parent, name, label, x, y, w, h, color, align)
+		return Kit.text(parent, { Name = name, Text = label, TextColor3 = color or C.Paper, TextXAlignment = align or Enum.TextXAlignment.Center, Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(w, h) })
+	end
+	local function button(name, label, x, y, w, h, color, fn)
+		local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = true, BackgroundColor3 = color, Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(w, h) }, box)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+		Kit.cap(text(b, "Label", label, 0.06, 0.25, 0.88, 0.5), 24)
+		b.Activated:Connect(fn)
+		return b
+	end
+	-- left: you
+	ui.Tabs = {}
+	for i, id in ipairs({ "One", "Two" }) do
+		ui.Tabs[id] = button("Tab_" .. id, Rank.Ladders[id], 0.025 + (i - 1) * 0.165, 0.035, 0.158, 0.11, C.Navy, function()
+			RankScreen.Ladder = id
+			UISound.Play("Select")
+			refresh()
+		end)
+	end
+	local you = Kit.make("Frame", { Name = "You", BackgroundColor3 = C.Coal, BackgroundTransparency = 0.2, Position = UDim2.fromScale(0.025, 0.175), Size = UDim2.fromScale(0.323, 0.655) }, box)
+	Kit.make("UIStroke", { Color = C.Gold, Thickness = 2 }, you)
+	ui.Emblem = RankView.Emblem(you, 0, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.03), Size = UDim2.fromScale(0.9, 0.42) })
+	ui.NoRank = text(you, "NoRank", "?", 0.3, 0.1, 0.4, 0.26, C.Plum)
+	ui.Name = text(you, "RankName", "", 0.05, 0.47, 0.9, 0.09)
+	ui.Points = text(you, "Points", "", 0.05, 0.585, 0.9, 0.045)
+	local bar = Kit.make("Frame", { Name = "BarBack", BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.08, 0.65), Size = UDim2.fromScale(0.84, 0.03) }, you)
+	ui.Bar = Kit.make("Frame", { Name = "Bar", BackgroundColor3 = C.Gold, Size = UDim2.fromScale(0, 1) }, bar)
+	ui.Record = text(you, "Record", "", 0.05, 0.715, 0.9, 0.045)
+	ui.Best = text(you, "Best", "", 0.05, 0.785, 0.9, 0.04, C.Dim)
+	ui.Shield = text(you, "Shield", "", 0.05, 0.85, 0.9, 0.04, C.Cyan)
+	ui.Ends = text(you, "Ends", "", 0.05, 0.915, 0.9, 0.045, C.Gold)
+	-- middle: the ladder, the top rank at the top
+	ui.Rows = {}
+	local ladder = Kit.make("Frame", { Name = "Ladder", BackgroundTransparency = 1, Position = UDim2.fromScale(0.365, 0.035), Size = UDim2.fromScale(0.285, 0.795) }, box)
+	for i, t in ipairs(Rank.Tiers) do
+		local b = Kit.make("TextButton", { Name = "Tier_" .. t.Id, Text = "", AutoButtonColor = false, BackgroundColor3 = C.Coal, Position = UDim2.fromScale(0, (N - i) / N), Size = UDim2.fromScale(1, 0.9 / N) }, ladder)
+		local edge = Kit.make("UIStroke", { Color = C.Ink, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+		Kit.make("Frame", { Name = "Strip", BackgroundColor3 = t.Color, Size = UDim2.fromScale(0.02, 1) }, b)
+		RankView.Emblem(b, i, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.045, 0.5), Size = UDim2.fromScale(0.2, 0.92) })
+		local label = text(b, "Label", t.Name, 0.27, 0.32, 0.55, 0.36, t.Color, Enum.TextXAlignment.Left)
+		Kit.cap(label, 20)
+		local mine = text(b, "You", "YOU", 0.84, 0.34, 0.13, 0.32, C.Gold)
+		mine.Visible = false
+		b.Activated:Connect(function()
+			RankScreen.Cursor = i
+			UISound.Play("Hover")
+			refresh()
+		end)
+		ui.Rows[i] = { B = b, Edge = edge, Label = label, You = mine }
+	end
+	-- right: what a rank gives
+	local info = Kit.make("Frame", { Name = "Info", BackgroundColor3 = C.Coal, BackgroundTransparency = 0.2, Position = UDim2.fromScale(0.667, 0.035), Size = UDim2.fromScale(0.308, 0.795) }, box)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, info)
+	ui.InfoName = text(info, "TierName", "", 0.05, 0.04, 0.9, 0.07)
+	ui.InfoNeed = text(info, "Need", "", 0.05, 0.13, 0.9, 0.04, C.Dim)
+	ui.Gifts = {}
+	for k = 1, 6 do
+		local f = Kit.make("Frame", { Name = "Gift" .. k, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.4, Position = UDim2.fromScale(0.04, 0.21 + (k - 1) * 0.128), Size = UDim2.fromScale(0.92, 0.115) }, info)
+		local what = Kit.text(f, { Name = "What", Text = "", TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.12), Size = UDim2.fromScale(0.92, 0.42) })
+		local state = text(f, "State", "", 0.04, 0.62, 0.92, 0.28, C.Dim, Enum.TextXAlignment.Left)
+		Kit.cap(what, 17)
+		Kit.cap(state, 14)
+		ui.Gifts[k] = { F = f, What = what, State = state }
+	end
+	ui.NoGifts = Kit.text(info, { Name = "NoGifts", Text = "REWARDS START AT BRONZE", TextColor3 = C.Dim, TextWrapped = true, Position = UDim2.fromScale(0.1, 0.4), Size = UDim2.fromScale(0.8, 0.1) })
+	-- bottom
+	text(box, "Rules", "WIN: ABOUT +" .. Rank.Win .. " RP   LOSS: ABOUT -" .. Rank.Loss .. "   LEAVING: " .. Rank.LeaveExtra .. " MORE", 0.36, 0.89, 0.4, 0.035, C.Dim)
+	button("Btn_BOARDS", "LEADERBOARDS", 0.025, 0.855, 0.3, 0.115, C.Plum, function()
+		UISound.Play("Select")
+		router.Go("Boards")
+	end)
+	button("Btn_BACK", "BACK", 0.785, 0.855, 0.19, 0.115, C.Coal, function()
+		UISound.Play("Back")
+		router.Go(RankScreen.From or "Play")
+	end)
+	refresh()
+	local self = {}
+	function self:OnShow(from)
+		RankScreen.From = type(from) == "string" and from or RankScreen.From
+		local d = RankScreen.Data
+		local l = d and d.Rank and d.Rank[RankScreen.Ladder]
+		RankScreen.Cursor = math.clamp(l and l.Tier + 1 or 3, 3, N)
+		refresh()
+	end
+	function self:OnKey(k)
+		if k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+			UISound.Play("Back")
+			router.Go(RankScreen.From or "Play")
+		elseif k == Enum.KeyCode.Up or k == Enum.KeyCode.W or k == Enum.KeyCode.DPadUp then
+			RankScreen.Cursor = math.min(N, RankScreen.Cursor + 1)
+			UISound.Play("Hover")
+		elseif k == Enum.KeyCode.Down or k == Enum.KeyCode.S or k == Enum.KeyCode.DPadDown then
+			RankScreen.Cursor = math.max(1, RankScreen.Cursor - 1)
+			UISound.Play("Hover")
+		elseif k == Enum.KeyCode.Left or k == Enum.KeyCode.Right or k == Enum.KeyCode.A or k == Enum.KeyCode.D or k == Enum.KeyCode.DPadLeft or k == Enum.KeyCode.DPadRight then
+			RankScreen.Ladder = RankScreen.Ladder == "One" and "Two" or "One"
+			UISound.Play("Select")
+		end
+		refresh()
+	end
+	return self
+end
+
+return RankScreen
+]==],
+["RankView"] = [==[--[[
+	RANK VIEW  (StarterPlayerScripts.Duels.RankView)   how a rank looks: its emblem, and the promotion screen
+	  RankView.Emblem(parent, tier, props) -> frame    tier 1..9 (RankConfig.Tiers); 0 = nothing to show yet
+	  RankView.Set(frame, tier)                        change it (does nothing when it is the same)
+	  RankView.Decode(attribute) -> tier, division     the player attributes RankOne / RankTwo
+	  RankView.Text(ladder) -> "GOLD II  40 / 100"     ladder = Net "Profile" Rank.One / Rank.Two
+	  RankView.Build(gui, router)   RankView.Show(change)   RankView.Season(t)   RankView.OnKey(k)   RankView.Step(now)
+	Show: a promotion, a drop, or the end of the placements, over the results (Net "Rank"). PRESS to close it.
+	The emblems are drawn from RankArt; once RankConfig.EmblemSheet has an id, the uploaded sheet is used instead.
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Rank = require(RS.Duels:WaitForChild("RankConfig"))
+local RankArt = require(script.Parent:WaitForChild("RankArt"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+
+local RankView = { Open = false, Queue = {} }
+local C = Kit.C
+local ui = {}
+
+function RankView.Decode(v)
+	v = tonumber(v) or 0
+	return v // 10, v % 10
+end
+
+function RankView.Set(box, tier)
+	local def = Rank.Tiers[tier or 0]
+	if box:GetAttribute("Tier") == (def and tier or 0) then
+		return
+	end
+	box:SetAttribute("Tier", def and tier or 0)
+	for _, c in ipairs(box:GetChildren()) do
+		if c.Name == "Px" then
+			c:Destroy()
+		end
+	end
+	if not def then
+		return
+	end
+	if (Rank.EmblemSheet or 0) > 0 then
+		local n = RankArt.Size
+		Kit.make("ImageLabel", { Name = "Px", BackgroundTransparency = 1, Image = "rbxassetid://" .. Rank.EmblemSheet, ResampleMode = Enum.ResamplerMode.Pixelated, ImageRectSize = Vector2.new(n, n), ImageRectOffset = Vector2.new((tier - 1) * n, 0), Size = UDim2.fromScale(1, 1), ZIndex = box.ZIndex }, box)
+		return
+	end
+	local n = RankArt.Size
+	for _, r in ipairs(RankArt[def.Id]) do
+		local c = r[5]
+		Kit.make("Frame", { Name = "Px", ZIndex = box.ZIndex, BackgroundColor3 = Color3.fromRGB(c // 65536, c // 256 % 256, c % 256), Position = UDim2.fromScale(r[1] / n, r[2] / n), Size = UDim2.fromScale(r[3] / n + 0.003, r[4] / n + 0.003) }, box)
+	end
+end
+
+function RankView.Emblem(parent, tier, props)
+	local box = Kit.make("Frame", { Name = "Emblem", BackgroundTransparency = 1 }, parent)
+	for k, v in pairs(props or {}) do
+		box[k] = v
+	end
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, box)
+	RankView.Set(box, tier)
+	return box
+end
+
+function RankView.Text(l)
+	if type(l) ~= "table" then
+		return "UNRANKED"
+	end
+	if (l.Placed or 0) > 0 then
+		return "PLACEMENTS: " .. l.Placed .. " TO GO"
+	end
+	return Rank.Name(l.Tier, l.Div) .. "  " .. (l.Div == 0 and l.Rp .. " RP" or l.In .. (l.Rp < Rank.TopRp and " / " .. Rank.PerDivision or "") .. " RP")
+end
+
+local function itemName(id)
+	local it = DuelConfig.ShopById[id]
+	return it and it.Name or id
+end
+
+function RankView.Build(gui)
+	ui.Veil = Kit.make("TextButton", { Name = "RankUp", Text = "", AutoButtonColor = false, Visible = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.12, Size = UDim2.fromScale(1, 1), ZIndex = 54 }, gui)
+	ui.Rays = {}
+	ui.RayBox = Kit.make("Frame", { Name = "Rays", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.9, 0.9), ZIndex = 54 }, ui.Veil)
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, ui.RayBox)
+	for i = 1, 8 do
+		ui.Rays[i] = Kit.make("Frame", { Name = "Ray" .. i, BackgroundTransparency = 0.8, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.05, 1.1), Rotation = i * 22.5, ZIndex = 54 }, ui.RayBox)
+	end
+	ui.Head = Kit.text(ui.Veil, { Name = "Head", Text = "", ZIndex = 57, Position = UDim2.fromScale(0.1, 0.05), Size = UDim2.fromScale(0.8, 0.09), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	ui.Emblem = RankView.Emblem(ui.Veil, 0, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.46, 0.46), ZIndex = 56 })
+	ui.EmblemScale = Kit.make("UIScale", { Scale = 1 }, ui.Emblem)
+	ui.Name = Kit.text(ui.Veil, { Name = "Rank", Text = "", ZIndex = 57, Position = UDim2.fromScale(0.1, 0.68), Size = UDim2.fromScale(0.8, 0.085), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	ui.Sub = Kit.text(ui.Veil, { Name = "Sub", Text = "", ZIndex = 57, Position = UDim2.fromScale(0.1, 0.785), Size = UDim2.fromScale(0.8, 0.045) })
+	ui.Gift = Kit.text(ui.Veil, { Name = "Gift", Text = "", TextColor3 = C.Gold, ZIndex = 57, Position = UDim2.fromScale(0.05, 0.845), Size = UDim2.fromScale(0.9, 0.042) })
+	ui.Hint = Kit.text(ui.Veil, { Name = "Hint", Text = "PRESS TO CONTINUE", TextColor3 = C.Dim, ZIndex = 57, Position = UDim2.fromScale(0.2, 0.93), Size = UDim2.fromScale(0.6, 0.032) })
+	ui.Flash = Kit.make("Frame", { Name = "Flash", BackgroundColor3 = C.Paper, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 58 }, ui.Veil)
+	ui.Veil.Activated:Connect(function()
+		RankView.Close()
+	end)
+end
+
+local function present(p)
+	RankView.Open, RankView.Item, RankView.At = true, p, os.clock()
+	RankView.Boom = false
+	local t = Rank.Tiers[p.Tier]
+	local color = t and t.Color or C.Paper
+	ui.Head.Text, ui.Head.TextColor3 = p.Head, p.Down and C.Dim or C.Gold
+	ui.Name.Text, ui.Name.TextColor3 = p.Name, color
+	ui.Sub.Text, ui.Gift.Text = p.Sub or "", p.Gift or ""
+	RankView.Set(ui.Emblem, p.From or p.Tier)
+	for _, r in ipairs(ui.Rays) do
+		r.BackgroundColor3 = color
+	end
+	ui.RayBox.Visible = not p.Down
+	ui.Veil.Visible = true
+end
+
+local function push(p)
+	if RankView.Open then
+		table.insert(RankView.Queue, p)
+	else
+		present(p)
+	end
+end
+
+function RankView.Close()
+	if not RankView.Open or os.clock() - RankView.At < 0.6 then
+		return
+	end
+	local nextOne = table.remove(RankView.Queue, 1)
+	if nextOne then
+		present(nextOne)
+	else
+		RankView.Open = false
+		ui.Veil.Visible = false
+	end
+end
+
+-- Net "Rank": only a change of rank gets this screen; a few points up or down are a line on the results
+function RankView.Show(c)
+	if type(c) ~= "table" or not ui.Veil or not (c.Up or c.Down or c.Revealed) then
+		return
+	end
+	local gift
+	if c.First then
+		gift = "FIRST TIME HERE: +" .. c.First.Coins .. " COINS"
+		if c.First.Items and c.First.Items[1] then
+			gift ..= "  AND  " .. itemName(c.First.Items[#c.First.Items])
+		end
+	end
+	local from = Rank.Place(c.From or 0)
+	push({
+		Tier = c.Tier, From = c.Up and not c.Revealed and from or c.Tier, Down = c.Down,
+		Head = c.Revealed and "YOUR RANK" or (c.Up and "PROMOTED!" or "YOU DROPPED A DIVISION"),
+		Name = Rank.Name(c.Tier, c.Div), Sub = c.Down and "WIN TO CLIMB BACK" or (c.Up and "YOU CANNOT DROP FOR " .. Rank.ShieldGames .. " MATCHES" or "FROM HERE EVERY WIN COUNTS"), Gift = gift,
+	})
+end
+
+function RankView.Season(t)
+	if type(t) ~= "table" or not ui.Veil then
+		return
+	end
+	local names = {}
+	for _, id in ipairs(t.Items or {}) do
+		table.insert(names, itemName(id))
+	end
+	if (t.Coins or 0) > 0 then
+		table.insert(names, t.Coins .. " COINS")
+	end
+	push({ Tier = t.Tier, Head = "SEASON " .. tostring(t.Was) .. " IS OVER", Name = t.Tier > 0 and "BEST: " .. Rank.Name(t.Tier, 0) or "SEASON " .. tostring(t.Season) .. " BEGINS", Sub = "A NEW SEASON: PLAY " .. Rank.Placements .. " PLACEMENT MATCHES", Gift = table.concat(names, "  +  ") })
+end
+
+function RankView.OnKey(k)
+	if not RankView.Open then
+		return false
+	end
+	if k == Enum.KeyCode.Return or k == Enum.KeyCode.Space or k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonA or k == Enum.KeyCode.ButtonB then
+		RankView.Close()
+	end
+	return true
+end
+
+-- 0 the old emblem shakes, 0.7 it bursts into the new one, then it settles; a drop just sinks in
+function RankView.Step(now)
+	if not RankView.Open then
+		return
+	end
+	local p, t = RankView.Item, now - RankView.At
+	local still = Kit.ReduceMotion
+	local burst = (p.Down or still) and 0 or 0.7
+	if t >= burst and not RankView.Boom then
+		RankView.Boom = true
+		RankView.Set(ui.Emblem, p.Tier)
+		UISound.Play(p.Down and "Back" or "Confirm")
+	end
+	local after = t - burst
+	local jump = p.Down and 1 - 0.06 * math.clamp(after / 0.4, 0, 1) or 1 + 0.5 * math.max(0, 1 - after / 0.25) ^ 2
+	ui.EmblemScale.Scale = after < 0 and 0.8 + 0.05 * math.sin(t * 60) or (still and 1 or jump)
+	ui.Emblem.Position = UDim2.fromScale(0.5 + (after < 0 and math.sin(t * 47) * 0.004 or 0), 0.42 + (p.Down and not still and 0.02 * math.clamp(after / 0.4, 0, 1) or 0))
+	ui.Flash.BackgroundTransparency = (after >= 0 and after < 0.35 and not p.Down and not still) and Kit.flash(after / 0.35) or 1
+	for i, r in ipairs(ui.Rays) do
+		r.Rotation = i * 22.5 + (still and 0 or t * 14)
+		r.BackgroundTransparency = after < 0 and 1 or 0.84
+	end
+	local show = after > 0.25
+	ui.Name.Visible = after >= 0
+	ui.Sub.Visible, ui.Gift.Visible = show, show
+	ui.Hint.Visible = after > 0.7
+end
+
+return RankView
+]==],
 ["ReportScreen"] = [==[--[[
 	REPORT SCREEN  (StarterPlayerScripts.Duels.ReportScreen)   report a player from your last online match
 	Opened from the results, the pause menu of an online match and your profile. Pick who, pick why, add a short
@@ -28380,8 +29750,10 @@ return ReportScreen
 	The server's lines (Net "Rewards", worked out with RewardConfig) come in one after another, each with a tick,
 	while the totals count up. MENU MOTION: REDUCED shows them all at once.
 	RewardBox.Build(parent)   RewardBox.Set(result | nil)   RewardBox.Step(now, showing)   RewardBox.Note(text)
+	RewardBox.Rank(change)   ranked: the points won or lost (Net "Rank"), always the first line
 ]]
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local Rank = require(game:GetService("ReplicatedStorage"):WaitForChild("Duels"):WaitForChild("RankConfig"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local RewardBox = { Data = nil, Shown = 0 }
@@ -28416,6 +29788,30 @@ function RewardBox.Set(t)
 	RewardBox.Data = type(t) == "table" and type(t.Lines) == "table" and t or nil
 	RewardBox.Shown, startAt = 0, nil
 	note = nil
+	if t == nil then
+		RewardBox.Ranked = nil
+	end
+	local c = RewardBox.Ranked
+	if RewardBox.Data and c and c.Won ~= nil then
+		local l = { Text = "RANK: " .. Rank.Name(c.Tier, c.Div), Coins = 0, Xp = 0, Amount = string.format("%+d RP", c.Delta or 0) }
+		if c.Saved then
+			l.Text, l.Amount = "YOUR TEAMMATE LEFT", "NO RP LOST"
+		elseif c.Kept then
+			l.Text = "RANK PROTECTED"
+		elseif c.Revealed then
+			l.Amount = c.To .. " RP"
+		elseif (c.Placed or 0) > 0 then
+			l.Text, l.Amount = "PLACEMENT MATCH", c.Placed .. " TO GO"
+		end
+		local copy = table.clone(RewardBox.Data)
+		copy.Lines = table.clone(copy.Lines)
+		table.insert(copy.Lines, 1, l)
+		RewardBox.Data = copy
+	end
+end
+
+function RewardBox.Rank(c)
+	RewardBox.Ranked = type(c) == "table" and c or nil
 end
 
 function RewardBox.Note(text)
@@ -28423,6 +29819,9 @@ function RewardBox.Note(text)
 end
 
 local function amount(l)
+	if l.Amount then
+		return l.Amount
+	end
 	local s = (l.Coins or 0) ~= 0 and string.format("%+d", l.Coins) or ""
 	if (l.Xp or 0) ~= 0 then
 		s ..= (s ~= "" and "  " or "") .. string.format("%+d XP", l.Xp)
@@ -29424,7 +30823,7 @@ local CATS = {}
 for _, c in ipairs(COS.Categories) do
 	CATS[c.Key] = c
 end
-CATS.Locker = { Key = "Locker", Label = "LOCKER", Icon = "Trophy", Kinds = { "Skin", "Trail", "Spark", "UltFx", "Victory", "Emote", "Border", "Banner", "Title" } }
+CATS.Locker = { Key = "Locker", Label = "LOCKER", Icon = "Trophy", Kinds = { "Skin", "Trail", "Spark", "UltFx", "Victory", "Ko", "Emote", "Border", "Banner", "Title" } }
 local ORDER = {}
 for _, c in ipairs(COS.Categories) do
 	table.insert(ORDER, c.Key)
@@ -29678,6 +31077,8 @@ local function describe(e)
 			table.insert(lines, "YOUR ULTIMATE CUT-IN IN THESE COLOURS")
 		elseif it.Kind == "Victory" then
 			table.insert(lines, "PLAYS ROUND YOU ON THE PODIUM WHEN YOU WIN")
+		elseif it.Kind == "Ko" then
+			table.insert(lines, "PLAYS OVER ANYONE YOUR TEAM KNOCKS OUT")
 		elseif it.Kind == "Emote" then
 			table.insert(lines, "PRESS " .. "EMOTE IN A MATCH TO SHOW IT")
 		elseif it.Kind == "Border" then
@@ -30031,7 +31432,7 @@ function ShopScreen.Build(r, stage, remote)
 	end)
 	-- CHIPS: the kinds in the open category
 	ui.Chips = {}
-	for _, key in ipairs({ "All", "Skin", "Trail", "Spark", "UltFx", "Victory", "Emote", "Border", "Banner", "Title", "Coins", "Exclusive", "Bundles", "Passes" }) do
+	for _, key in ipairs({ "All", "Skin", "Trail", "Spark", "UltFx", "Victory", "Ko", "Emote", "Border", "Banner", "Title", "Coins", "Exclusive", "Bundles", "Passes" }) do
 		local label = key == "All" and "ALL" or GROUPS[key] or COS.Kinds[key].Plural
 		local b = button(box, "Chip_" .. key:upper(), label, { Size = UDim2.fromScale(0.083, 0.05), Visible = false }, SLATE)
 		b.Activated:Connect(function()
@@ -30077,7 +31478,7 @@ function ShopScreen.Build(r, stage, remote)
 	ui.LoadKinds.TextScaled = true
 	ui.LoadKinds.TextColor3 = C.Paper
 	ui.LoadKinds.Activated:Connect(function()
-		local list = { "All", "Skin", "Trail", "Spark", "UltFx", "Victory", "Emote", "Border", "Banner", "Title" }
+		local list = { "All", "Skin", "Trail", "Spark", "UltFx", "Victory", "Ko", "Emote", "Border", "Banner", "Title" }
 		local i = table.find(list, ShopScreen.Chip) or 1
 		ShopScreen.Chip = list[i % #list + 1]
 		UISound.Play("Move")
@@ -33844,7 +35245,7 @@ E.__STEP(0.1)
 check(Profile.Get(p1).Equipped.Banner == first.Id, "WEAR: the loadout goes back on")
 click(shop.Btn_KIND)
 check(ShopScreen.Chip == "Skin" and shop.Btn_KIND.Text:find("SKINS", 1, true), "the LOCKER's kind button cycles through the kinds")
-for _ = 1, 9 do -- (ALL + 9 kinds: the intros were retired in C74)
+for _ = 1, 10 do -- (ALL + 10 kinds: the intros were retired in C74)
 	click(shop.Btn_KIND)
 end
 check(ShopScreen.Chip == "All", "and back to ALL")
@@ -36698,7 +38099,7 @@ do
 end
 
 -- ACCESSIBILITY (master plan 11): reduce flashes, block toggle, large text, colour-safe P1 / P2 tags,
--- one-handed keys; all saved with the settings
+-- one-handed keys; all saved with the settings (NEEDS THE SECTION ABOVE: a client that has fought)
 do
 	local SettingsC = env.require(cfolder.SettingsScreen)
 	local SettingsS = env.require(sfolder.Settings)
@@ -37790,36 +39191,36 @@ do
 	Prog.Match(pp, { Won = false, Fighter = "KODI", Rate = 1, Online = true, Xp = 90 })
 	check(st.OnlineWins == 2 and st.OnlineStreak == 0 and st.OnlineBest == 2, "online wins and the best online streak")
 	-- writes: the first goes out at once, later ones wait out the gap, lower values are ignored
-	LB.Submit(pp, "Wins", 2)
+	LB.Submit(pp, "Streak", 2)
 	LB.Step()
 	E.__STEP(0.05)
-	local wins = E.__shared.STORES[DuelConfig.Online.Boards[1].Store]
+	local wins = E.__shared.STORES["DuelBoardStreak_v1"]
 	check(wins and wins.data["2001"] == 2, "a board value is written under the UserId")
-	LB.Submit(pp, "Wins", 1)
-	check(LB.Pending[pp] == nil, "a lower value is never sent")
-	LB.Submit(pp, "Wins", 3)
+	LB.Submit(pp, "Streak", 2)
+	check(LB.Pending[pp] == nil, "the same value is never sent twice")
+	LB.Submit(pp, "Streak", 3)
 	LB.Step()
 	E.__STEP(0.05)
-	check(wins.data["2001"] == 2 and LB.Pending[pp] and LB.Pending[pp].Wins == 3, "the next write waits for the gap")
+	check(wins.data["2001"] == 2 and LB.Pending[pp] and LB.Pending[pp].Streak == 3, "the next write waits for the gap")
 	E.__STEP(DuelConfig.Online.BoardWriteGap)
 	LB.Step()
 	E.__STEP(0.05)
 	check(wins.data["2001"] == 3, "and then goes out")
-	LB.Submit(pp, "Wins", 4)
+	LB.Submit(pp, "Streak", 4)
 	LB.Flush(pp)
 	E.__STEP(0.05)
 	check(wins.data["2001"] == 4, "leaving sends the last value straight away")
 	LB.Submit(pp, "Nope", 9)
-	LB.Submit(pp, "Wins", 0 / 0)
+	LB.Submit(pp, "Streak", 0 / 0)
 	check(LB.Pending[pp] == nil, "unknown boards and bad numbers are ignored")
 	-- reads: sorted, ranked, named, cached
 	wins.data["9001"], wins.data["9002"] = 10, 1
-	local rows = LB.Get("Wins")
-	check(#rows >= 3 and rows[1].UserId == 9001 and rows[1].Rank == 1 and rows[1].Name == "User9001" and rows[2].UserId == 2001, "a board is sorted, ranked and named")
+	local rows = LB.Get("Streak")
+	check(#rows >= 3 and rows[1].UserId == 9001 and rows[1].Rank == 1 and rows[2].UserId == 2001, "a board is sorted and ranked")
 	wins.data["9003"] = 99
-	check(LB.Get("Wins")[1].UserId == 9001, "boards are cached between refreshes")
+	check(LB.Get("Streak")[1].UserId == 9001, "boards are cached between refreshes")
 	E.__STEP(DuelConfig.Online.BoardRefresh + 1)
-	check(LB.Get("Wins")[1].UserId == 9003, "and fetched again when stale")
+	check(LB.Get("Streak")[1].UserId == 9003, "and fetched again when stale")
 	ProfileM.Leave(pp)
 	E.__STEP(0.3)
 	-- the screen
@@ -37830,10 +39231,22 @@ do
 	click(p1.PlayerGui.DuelMenu.Profile.Stage.Box.Btn_BOARDS)
 	E.__STEP(1)
 	local bbox = p1.PlayerGui.DuelMenu.Boards.Stage.Box
-	check(Menu.Current == "Boards" and BS.Data.Wins and bbox.List.Row1.Visible and bbox.List.Row1.Who.Text == "User9003" and bbox.List.Row1.Rank.Text == "#1", "LEADERBOARDS shows the top of the board")
+	check(Menu.Current == "Boards" and BS.Tab == "Ranked1" and BS.Data.Ranked1, "LEADERBOARDS opens on RANKED 1V1")
+	click(bbox.Tab_Streak)
+	E.__STEP(0.5)
+	check(bbox.List.Row1.Visible and bbox.List.Row1.Who.Text == "User9003" and bbox.List.Row1.Rank.Text == "#1", "the top of the board, with names")
 	check(bbox.Mine.Text:find("YOU: ", 1, true), "and your own number")
 	check(bbox.List.Row1.Chip.BackgroundColor3 == DuelConfig.Ui.Gold and bbox.Cols.Value.Text ~= "", "the top three get medal chips; the value column says what it counts")
-	click(bbox.Tab_Streak)
+	click(bbox.Btn_FRIENDS)
+	E.__STEP(0.5)
+	check(BS.Friends and BS.Data["Streak/F"], "FRIENDS")
+	click(bbox.Btn_WORLD)
+	click(bbox.Btn_RANKED)
+	E.__STEP(0.5)
+	local ladder = p1.PlayerGui.DuelMenu.Rank.Stage.Box
+	click(ladder.Ladder.Tier_Gold)
+	check(Menu.Current == "Rank" and ladder.Info.TierName.Text == "GOLD" and ladder.Info.Gift1.What.Text:find("700 COINS", 1, true) and ladder.Info.Gift1.State.Text == "LOCKED" and ladder.You.NoRank.Visible, "the rank ladder: nine ranks, and what each one gives")
+	click(ladder.Btn_BACK)
 	E.__STEP(0.5)
 	check(BS.Tab == "Streak" and BS.Data.Streak ~= nil and bbox.Empty.Visible == (#BS.Data.Streak.Rows == 0), "the streak board (an empty board says so)")
 	click(bbox.Btn_BACK)
@@ -38044,6 +39457,136 @@ do
 	check(MM.Of(q[3]) and MM.Of(q[3]) == MM.Of(q[4]), "shared lists down: this server still pairs its own players")
 	E.__shared.MEM_FAIL = 0
 	Cross.On = realOn
+	-- RANKED: the maths, then real matches through the server
+	do
+		local RK, RanksS, LB2 = env.require(RS.Duels.RankConfig), env.require(sfolder.Ranks), env.require(sfolder.Leaderboard)
+		local tier, div, inside = RK.Place(0)
+		check(tier == 1 and div == 3 and inside == 0 and RK.Name(tier, div) == "PAPER III", "0 RP: PAPER III")
+		tier, div, inside = RK.Place(1240)
+		check(RK.Name(tier, div) == "GOLD III" and inside == 40, "1240 RP: GOLD III, 40")
+		tier, div = RK.Place(2099)
+		check(RK.Name(tier, div) == "LANTERN I", "2099 RP: LANTERN I")
+		local top = { Placed = 0, Rp = 2300 }
+		check((RK.Tier(top, 10)) == RK.Index.Last and (RK.Tier(top, 11)) == RK.Index.Master and (RK.Tier(top, 500)) == RK.Index.Master and (RK.Tier(top, 501)) == RK.Index.Lantern and (RK.Tier(top)) == RK.Index.Lantern, "past LANTERN I: the top 10 and the top 500")
+		check((RK.Tier({ Placed = 2, Rp = 0 })) == 0 and (RK.Tier({ Placed = 0, Rp = 50 }, 1)) == 1, "no rank in placements; first place at 50 RP is still PAPER")
+		local l = RK.Blank()
+		l.Placed, l.Games, l.Rp = 0, 20, 480
+		local n, c = RK.Apply(l, { Won = true, Opp = 1000, Team = 1000 })
+		check(c.Delta == 20 and n.Rp == 500 and c.Up and n.Shield == RK.ShieldGames and n.Mmr > 1000, "an even win: +20, and into BRONZE's next division")
+		local _, c2 = RK.Apply(l, { Won = false, Opp = 1000, Team = 1000 })
+		check(c2.Delta == -15 and not c2.Down, "an even loss: -15")
+		local _, big = RK.Apply(l, { Won = true, Opp = 2500, Team = 1000 })
+		local _, small = RK.Apply(l, { Won = true, Opp = 200, Team = 1000 })
+		check(big.Delta == 35 and small.Delta == 10, "a win is always between +10 and +35")
+		local n3, c3 = RK.Apply(n, { Won = false, Opp = 1000, Team = 1000 })
+		check(n3.Rp == 500 and c3.Kept and not c3.Down and n3.Shield == 2, "just promoted: a loss cannot drop them")
+		local n4, c4 = RK.Apply(n, { Won = false, Left = true, Opp = 1000, Team = 1000 })
+		check(c4.Down and n4.Rp == 475, "leaving is not protected: 15 and 10 more")
+		local _, c5 = RK.Apply(l, { Won = false, Saved = true, Opp = 1000 })
+		check(c5.Delta == 0 and c5.Saved, "a teammate left: no points lost")
+		local p = RK.Blank()
+		for i = 1, 5 do
+			p, c = RK.Apply(p, { Won = i > 1, Opp = 1000, Team = p.Mmr })
+		end
+		check(c.Revealed and p.Placed == 0 and p.Rp > 480 and p.Rp <= RK.PlaceMax, "five placement matches, then a rank (" .. p.Rp .. ")")
+		local rs = RK.Reset({ Mmr = 1600 })
+		check(rs.Mmr == 1300 and rs.Placed == 5 and rs.Rp == 0, "a new season: halfway back to 1000, placements again")
+		-- the climb is honest: 400 matches at an even 55% end up near the skill that says so
+		local rng, sim = E.Random.new(5), RK.Blank()
+		for _ = 1, 400 do
+			sim = RK.Apply(sim, { Won = rng:NextNumber() < RK.Expected(1300, sim.Mmr), Opp = sim.Mmr, Team = sim.Mmr })
+		end
+		check(math.abs(sim.Mmr - 1300) < 200, "the hidden number finds a 1300 player (" .. math.floor(sim.Mmr) .. ")")
+
+		-- through the server
+		local function ready(p2, rp, mmr)
+			local d = ProfileM.Get(p2)
+			d.TutorialDone, d.Prog.Xp = true, 100000
+			d.Rank.One = RK.CleanLadder({ Rp = rp, Mmr = mmr, Placed = 0, Games = 20, Best = 1 })
+			d.Rank.First = {}
+			return d
+		end
+		local function play(a, b)
+			send(a, "Leave")
+			send(b, "Leave")
+			E.__STEP(0.6)
+			forgive()
+			send(a, "Queue", "Ranked1", 1)
+			send(b, "Queue", "Ranked1", 2)
+			E.__STEP(Md.Tick + Md.FoundTime + 0.4)
+			return MM.Of(a)
+		end
+		local da, db = ready(q[1], 595, 1050), ready(q[4], 640, 1050)
+		local coins = da.Coins
+		check(RanksS.Skill(q[1], Md.Get("Casual1")) == 1050 and RanksS.Skill(q[1], Md.Get("Casual2")) == da.Rank.Two.Mmr, "matches are found by the hidden skill, one for 1V1 and one for 2V2")
+		local inst = play(q[1], q[4])
+		check(inst and inst.Ranked and MM.Of(q[4]) == inst, "a ranked match")
+		E.__STEP(RD.VersusTime + RD.EntranceTime + RD.IntroTime + 0.2)
+		send(q[4], "Leave")
+		E.__STEP(0.3)
+		check(db.Rank.One.Rp < 640 - 20 and db.Rank.One.Losses == 1, "left: the loss and more (" .. db.Rank.One.Rp - 640 .. ")")
+		check(da.Rank.One.Rp >= 605 and da.Rank.One.Wins == 1 and da.Rank.First.Bronze and da.Coins >= coins + 200 and da.Owned.BorderRankBronze, "the other one climbs into BRONZE: 200 coins and the frame, the first time")
+		check(q[1]:GetAttribute("RankOne") == RK.Index.Bronze * 10 + 3, "others can see the emblem")
+		local pub = RanksS.Public(q[1])
+		check(pub.One.Mmr == nil and pub.One.Tier == 3 and pub.One.In == da.Rank.One.Rp - 600, "the hidden number is never sent")
+		-- a disconnect that comes back: every point is put back
+		local snap = RanksS.Snapshot(q[1], Md.Get("Ranked1"))
+		local before = da.Rank.One.Rp
+		RanksS.Lost(q[1], Md.Get("Ranked1"))
+		check(da.Rank.One.Rp < before, "disconnected: charged")
+		RanksS.Restore(q[1], snap)
+		check(da.Rank.One.Rp == before and da.Rank.One.Losses == 0, "back in time: as if nothing happened")
+		-- the season ends
+		RK.SeasonStart = RanksS.Now() - RK.SeasonDays * 86400 - 10
+		check((RK.SeasonAt(RanksS.Now())) == 2, "season 2 has begun")
+		da.Rank.One.Best, da.Rank.Season = RK.Index.Gold, 1
+		RanksS.Join(q[1])
+		check(da.Rank.Season == 2 and da.Rank.One.Placed == 5 and da.Rank.One.Rp == 0 and da.Owned.BannerR1Gold and da.Owned.TitleR1Gold and da.Owned.KoR1Gold and not da.Owned.KoR1Jade, "season over: GOLD's plate, title and K.O. effect; placements again")
+		check(da.Rank.First.Bronze == true, "first-time rewards are never paid twice")
+		RK.SeasonStart = 0
+		da.Rank.Season = 1
+		-- the boards
+		da.Rank.One = RK.CleanLadder({ Rp = 777, Placed = 0, Games = 9, Wins = 3, Losses = 1 })
+		RanksS.Submit(q[1])
+		LB2.Flush(q[1])
+		E.__STEP(0.1)
+		local dso = E.game:GetService("DataStoreService"):GetOrderedDataStore("DuelRankOne_S1")
+		dso.data["5001"] = 2400 * 1000000 + 61 * 1000 + 2
+		dso.data["5002"] = 900 * 1000000 + 100 * 1000 + 16
+		E.__STEP(61)
+		local rows = LB2.Get("Ranked1")
+		check(rows[1].UserId == 5001 and rows[1].Value == 2400 and rows[1].Rate == 61 and rows[1].Fighter == DuelConfig.Roster[2].Name and rows[2].Rate == 100, "a row carries points, win rate and main fighter")
+		local mineAt = LB2.Position("Ranked1", q[1].UserId)
+		check(mineAt and rows[mineAt].Value == 777 and rows[mineAt].Rate == 75, "and your own place is known")
+		E.__shared.FRIENDS[q[1].UserId] = { 5002, 5009 }
+		local got
+		LB2.Init({ FireClient = function(_, _, _, t)
+			got = t
+		end })
+		LB2.Send(q[1], "Ranked1", 777, true)
+		check(got and #got.Rows == 2 and got.Rows[1].UserId == 5002 and got.Rows[1].Name == "Friend5002" and got.Rows[2].UserId == q[1].UserId, "FRIENDS: only you and the friends on the board")
+		LB2.Init(Net)
+		-- hidden: by choice, or while under review
+		send(q[1], "BoardHide", true)
+		E.__STEP(0.1)
+		check(dso.data[tostring(q[1].UserId)] == nil and da.Rank.Hide, "HIDE ME: off the boards")
+		RanksS.Submit(q[1])
+		LB2.Flush(q[1])
+		check(dso.data[tostring(q[1].UserId)] == nil, "and stays off")
+		send(q[1], "BoardHide", false)
+		LB2.Flush(q[1])
+		check(dso.data[tostring(q[1].UserId)] ~= nil, "SHOW ME: back on")
+		local flaggedWas = LB2.Flagged
+		LB2.Flagged = function()
+			return { [5001] = true }
+		end
+		E.__STEP(61)
+		check(LB2.Get("Ranked1")[1].UserId ~= 5001, "a player under review is not shown")
+		LB2.Flagged = flaggedWas
+		send(q[1], "Leave")
+		send(q[4], "Leave")
+		E.__STEP(0.6)
+	end
 	-- FAIR PLAY: leaving, dodging and being away cost what FairConfig says; a returning player gets it all back
 	do
 		local FC, FairS, Rep = env.require(RS.Duels.FairConfig), env.require(sfolder.Fair), env.require(sfolder.Reports)

@@ -281,6 +281,7 @@ function Progress.Arcade(player, fighter)
 	if not g then
 		return
 	end
+	g.Stats.Clears += 1
 	count(player, g, "ArcadeClears", 1)
 	local known = false
 	for _, r in ipairs(DuelConfig.Roster) do

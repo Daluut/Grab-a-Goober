@@ -1252,6 +1252,27 @@ function methods:FilterStringAsync(text, from) -- TextService: "badword" stands 
 		return (text:gsub("badword", "#######"))
 	end }
 end
+SHARED.FRIENDS = {} -- [userId] = { friend ids }
+local function onePage(list)
+	return { IsFinished = true, AdvanceToNextPageAsync = function() end, GetCurrentPage = function()
+		return list
+	end }
+end
+function methods:GetFriendsAsync(id)
+	local out = {}
+	for _, f in ipairs(SHARED.FRIENDS[id] or {}) do
+		table.insert(out, { Id = f, Username = "Friend" .. f, DisplayName = "Friend" .. f })
+	end
+	return onePage(out)
+end
+function methods:GetUserInfosByUserIdsAsync(ids)
+	assert(#ids <= 200, "GetUserInfosByUserIdsAsync: too many")
+	local out = {}
+	for _, id in ipairs(ids) do
+		table.insert(out, { Id = id, Username = "User" .. id, DisplayName = "User" .. id, HasVerifiedBadge = false })
+	end
+	return out
+end
 function methods:GetNameFromUserIdAsync(id)
 	return "User" .. id
 end

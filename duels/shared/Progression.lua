@@ -97,7 +97,7 @@ end
 
 function Progression.Blank()
 	return { Xp = 0, Mastery = {}, Day = -1, Daily = {}, Week = -1, Weekly = {}, Rerolls = 0, LoginDay = -1, LoginStep = 0,
-		Stats = { Played = {}, BestCombo = 0, Streak = 0, BestStreak = 0, OnlineWins = 0, OnlineStreak = 0, OnlineBest = 0 }, Endings = {}, Ach = {} }
+		Stats = { Played = {}, BestCombo = 0, Streak = 0, BestStreak = 0, OnlineWins = 0, OnlineStreak = 0, OnlineBest = 0, Clears = 0 }, Endings = {}, Ach = {} }
 end
 
 local achById = {}
@@ -210,6 +210,7 @@ function Progression.Clean(t)
 	out.Stats.Streak = int(s.Streak, 0, BIG, 0)
 	out.Stats.BestStreak = math.max(int(s.BestStreak, 0, BIG, 0), out.Stats.Streak)
 	out.Stats.OnlineWins = int(s.OnlineWins, 0, BIG, 0)
+	out.Stats.Clears = int(s.Clears, 0, BIG, size(out.Endings)) -- arcade clears (older records: one per ending seen)
 	out.Stats.OnlineStreak = int(s.OnlineStreak, 0, BIG, 0)
 	out.Stats.OnlineBest = math.max(int(s.OnlineBest, 0, BIG, 0), out.Stats.OnlineStreak)
 	if type(s.Played) == "table" then

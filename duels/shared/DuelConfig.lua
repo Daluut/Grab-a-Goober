@@ -969,9 +969,19 @@ end
 -- ONLINE: waiting alone for an opponent, after this many seconds you are offered a CPU match instead
 -- (always shown as a CPU). LEADERBOARDS: online wins and the best online win streak (Duels.Leaderboard)
 DuelConfig.Online = {
-	Boards = { { Id = "Wins", Name = "ONLINE WINS", Store = "DuelBoardWins_v1" }, { Id = "Streak", Name = "BEST WIN STREAK", Store = "DuelBoardStreak_v1" } },
-	BoardSize = 50, -- rows shown
-	BoardRefresh = 120, -- seconds a fetched board is kept before asking the DataStore again
+	-- Per: a new store every ranked season / week. Packed: the value carries win rate and main fighter too.
+	-- (DuelBoardWins_v1, the old all-time wins board, is no longer shown; its data is left as it is)
+	Boards = {
+		{ Id = "Ranked1", Name = "RANKED 1V1", Unit = "RP", Ladder = "One", Store = "DuelRankOne_S", Per = "Season", Packed = true, Depth = 500 },
+		{ Id = "Ranked2", Name = "RANKED 2V2", Unit = "RP", Ladder = "Two", Store = "DuelRankTwo_S", Per = "Season", Packed = true, Depth = 500 },
+		{ Id = "Casual", Name = "CASUAL WINS", Unit = "WINS THIS WEEK", Store = "DuelCasualWeek_", Per = "Week", Packed = true },
+		{ Id = "Arcade", Name = "ARCADE CLEARS", Unit = "CLEARS", Store = "DuelBoardArcade_v1", Packed = true },
+		{ Id = "Streak", Name = "WIN STREAK", Unit = "WINS IN A ROW", Store = "DuelBoardStreak_v1" },
+	},
+	BoardSize = 100, -- rows shown
+	FriendsRefresh = 300, -- seconds a player's friends list is kept
+	FriendsAsk = 25, -- friends outside the top looked up one by one, at most
+	BoardRefresh = 60, -- seconds a fetched board is kept before asking the DataStore again
 	BoardWriteGap = 60, -- seconds between one player's leaderboard writes (the last value always goes out)
 }
 

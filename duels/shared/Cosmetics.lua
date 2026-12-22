@@ -46,12 +46,13 @@ Cosmetics.Kinds = {
 	UltFx = { Label = "ULTIMATE EFFECT", Plural = "ULTIMATE FX" },
 	Victory = { Label = "VICTORY ANIMATION", Plural = "VICTORY" },
 	Emote = { Label = "EMOTE", Plural = "EMOTES" },
+	Ko = { Label = "K.O. EFFECT", Plural = "K.O. EFFECTS" }, -- over whoever your team knocks out
 	Border = { Label = "PROFILE BORDER", Plural = "BORDERS" },
 	Banner = { Label = "NAMEPLATE", Plural = "NAMEPLATES" },
 	Title = { Label = "PLAYER TITLE", Plural = "TITLES" },
 }
 -- the order slots are listed, saved and sent in (Skin is per fighter: Equipped.Skins[fighterName])
-Cosmetics.Slots = { "Trail", "Spark", "UltFx", "Victory", "Emote", "Border", "Banner", "Title" }
+Cosmetics.Slots = { "Trail", "Spark", "UltFx", "Victory", "Ko", "Emote", "Border", "Banner", "Title" }
 
 -- the shop's categories, in order (Kinds: what each one lists; Featured / Bundles / Vip are built in the shop)
 Cosmetics.Categories = {
@@ -60,7 +61,7 @@ Cosmetics.Categories = {
 	-- passes, the club, the season's premium track); Groups are its chips
 	{ Key = "Robux", Label = "ROBUX STORE", Icon = "Coin", Groups = { "Coins", "Exclusive", "Bundles", "Passes" } },
 	{ Key = "Skins", Label = "CHARACTER SKINS", Icon = "Fight", Kinds = { "Skin" } },
-	{ Key = "Weapon", Label = "WEAPON EFFECTS", Icon = "Fight", Kinds = { "Trail", "Spark", "UltFx" } },
+	{ Key = "Weapon", Label = "WEAPON EFFECTS", Icon = "Fight", Kinds = { "Trail", "Spark", "UltFx", "Ko" } },
 	{ Key = "Victory", Label = "VICTORY ANIMATIONS", Icon = "Medal", Kinds = { "Victory" } },
 	{ Key = "Emotes", Label = "EMOTES", Icon = "Wave", Kinds = { "Emote" } },
 	{ Key = "Profile", Label = "PROFILE COSMETICS", Icon = "Profile", Kinds = { "Banner", "Border", "Title" } },
@@ -190,6 +191,37 @@ Cosmetics.Items = {
 	{ Id = "UltS1", Kind = "UltFx", Name = "FIRST LIGHT", Color = rgb(255, 170, 90), Color2 = rgb(255, 245, 220), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "VictoryS1", Kind = "Victory", Name = "DAYBREAK", Style = "Lanterns", Color = rgb(255, 190, 90), Color2 = rgb(255, 245, 220), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "TitleS1Plus", Kind = "Title", Name = "DAWNBRINGER", Season = "S1", Source = "Season 1 premium track" },
+
+	-- RANKED (Source: earned, never sold). The frame: the first time you ever reach that tier. The rest: at the end
+	-- of season 1, for the best tier you reached (RankConfig.SeasonSets)
+	{ Id = "BorderRankBronze", Kind = "Border", Name = "BRONZE RANK FRAME", Style = "Solid", Color = rgb(206, 132, 76), Color2 = rgb(104, 56, 34), Source = "Ranked: reach BRONZE" },
+	{ Id = "BannerR1Bronze", Kind = "Banner", Name = "SEASON 1 BRONZE PLATE", Color = rgb(206, 132, 76), Source = "Ranked season 1: BRONZE" },
+	{ Id = "TitleR1Bronze", Kind = "Title", Name = "BRONZE CHALLENGER", Source = "Ranked season 1: BRONZE" },
+	{ Id = "BorderRankSilver", Kind = "Border", Name = "SILVER RANK FRAME", Style = "Double", Color = rgb(206, 214, 230), Color2 = rgb(98, 106, 132), Source = "Ranked: reach SILVER" },
+	{ Id = "BannerR1Silver", Kind = "Banner", Name = "SEASON 1 SILVER PLATE", Color = rgb(206, 214, 230), Source = "Ranked season 1: SILVER" },
+	{ Id = "TitleR1Silver", Kind = "Title", Name = "SILVER STRIKER", Source = "Ranked season 1: SILVER" },
+	{ Id = "BorderRankGold", Kind = "Border", Name = "GOLD RANK FRAME", Style = "Studs", Color = rgb(246, 196, 72), Color2 = rgb(140, 88, 24), Source = "Ranked: reach GOLD" },
+	{ Id = "BannerR1Gold", Kind = "Banner", Name = "SEASON 1 GOLD PLATE", Color = rgb(246, 196, 72), Source = "Ranked season 1: GOLD" },
+	{ Id = "TitleR1Gold", Kind = "Title", Name = "GOLD CONTENDER", Source = "Ranked season 1: GOLD" },
+	{ Id = "KoR1Gold", Kind = "Ko", Name = "GOLD K.O.", Style = "Fireworks", Color = rgb(246, 196, 72), Color2 = rgb(140, 88, 24), Source = "Ranked season 1: GOLD" },
+	{ Id = "BorderRankJade", Kind = "Border", Name = "JADE RANK FRAME", Style = "Studs", Color = rgb(84, 210, 140), Color2 = rgb(20, 92, 72), Source = "Ranked: reach JADE" },
+	{ Id = "BannerR1Jade", Kind = "Banner", Name = "SEASON 1 JADE PLATE", Color = rgb(84, 210, 140), Source = "Ranked season 1: JADE" },
+	{ Id = "TitleR1Jade", Kind = "Title", Name = "JADE WARRIOR", Source = "Ranked season 1: JADE" },
+	{ Id = "KoR1Jade", Kind = "Ko", Name = "JADE K.O.", Style = "Petals", Color = rgb(84, 210, 140), Color2 = rgb(20, 92, 72), Source = "Ranked season 1: JADE" },
+	{ Id = "BorderRankLantern", Kind = "Border", Name = "LANTERN RANK FRAME", Style = "Studs", Color = rgb(255, 120, 70), Color2 = rgb(140, 32, 36), Source = "Ranked: reach LANTERN" },
+	{ Id = "BannerR1Lantern", Kind = "Banner", Name = "SEASON 1 LANTERN PLATE", Color = rgb(255, 120, 70), Source = "Ranked season 1: LANTERN" },
+	{ Id = "TitleR1Lantern", Kind = "Title", Name = "LANTERN BEARER", Source = "Ranked season 1: LANTERN" },
+	{ Id = "KoR1Lantern", Kind = "Ko", Name = "LANTERN K.O.", Style = "Lanterns", Color = rgb(255, 120, 70), Color2 = rgb(140, 32, 36), Source = "Ranked season 1: LANTERN" },
+	{ Id = "BorderRankMaster", Kind = "Border", Name = "LANTERN MASTER RANK FRAME", Style = "Studs", Color = rgb(255, 86, 120), Color2 = rgb(110, 20, 80), Source = "Ranked: reach LANTERN MASTER" },
+	{ Id = "BannerR1Master", Kind = "Banner", Name = "SEASON 1 LANTERN MASTER PLATE", Color = rgb(255, 86, 120), Source = "Ranked season 1: LANTERN MASTER" },
+	{ Id = "TitleR1Master", Kind = "Title", Name = "LANTERN MASTER", Source = "Ranked season 1: LANTERN MASTER" },
+	{ Id = "KoR1Master", Kind = "Ko", Name = "LANTERN MASTER K.O.", Style = "Flame", Color = rgb(255, 86, 120), Color2 = rgb(110, 20, 80), Source = "Ranked season 1: LANTERN MASTER" },
+	{ Id = "UltR1Master", Kind = "UltFx", Name = "LANTERN MASTER SKY", Color = rgb(255, 86, 120), Color2 = rgb(110, 20, 80), Source = "Ranked season 1: LANTERN MASTER" },
+	{ Id = "BorderRankLast", Kind = "Border", Name = "LAST LANTERN RANK FRAME", Style = "Rainbow", Color = rgb(255, 236, 150), Color2 = rgb(150, 60, 200), Source = "Ranked: reach LAST LANTERN" },
+	{ Id = "BannerR1Last", Kind = "Banner", Name = "SEASON 1 LAST LANTERN PLATE", Color = rgb(255, 236, 150), Source = "Ranked season 1: LAST LANTERN" },
+	{ Id = "TitleR1Last", Kind = "Title", Name = "THE LAST LANTERN", Source = "Ranked season 1: LAST LANTERN" },
+	{ Id = "KoR1Last", Kind = "Ko", Name = "LAST LANTERN K.O.", Style = "Thunder", Color = rgb(255, 236, 150), Color2 = rgb(150, 60, 200), Source = "Ranked season 1: LAST LANTERN" },
+	{ Id = "UltR1Last", Kind = "UltFx", Name = "LAST LANTERN SKY", Color = rgb(255, 236, 150), Color2 = rgb(150, 60, 200), Source = "Ranked season 1: LAST LANTERN" },
 }
 Cosmetics.ById = {}
 for _, it in ipairs(Cosmetics.Items) do

@@ -38,6 +38,7 @@ local Security = require(script.Parent:WaitForChild("Security"))
 local MatchManager = require(script.Parent:WaitForChild("MatchManager"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
 local Leaderboard = require(script.Parent:WaitForChild("Leaderboard"))
+local Ranks = require(script.Parent:WaitForChild("Ranks"))
 local Season = require(script.Parent:WaitForChild("Season"))
 local Purchases = require(script.Parent:WaitForChild("Purchases"))
 local Report = require(script.Parent:WaitForChild("Report"))
@@ -78,24 +79,34 @@ Season.Init(Net)
 Rewards.Init(Net)
 Reports.Init(Net)
 Leaderboard.Init(Net)
+Leaderboard.Flagged = Reports.Flagged
+Ranks.Init(Net, Leaderboard)
+Profile.RankOf = Ranks.Public
 -- LEADERBOARDS: your saved online numbers go up to the boards; a board is sent when asked for
 local function boards(player)
 	local d = Profile.Get(player)
 	local st = d and d.Prog and d.Prog.Stats
-	if st then
-		if st.OnlineWins > 0 then
-			Leaderboard.Submit(player, "Wins", st.OnlineWins)
-		end
-		if st.OnlineBest > 0 then
-			Leaderboard.Submit(player, "Streak", st.OnlineBest)
-		end
+	if not st or d.Rank.Hide then
+		return
 	end
+	local extra = { Rate = d.Wins / math.max(1, d.Wins + d.Losses), Fighter = Progression.Favourite(d.Prog) }
+	if st.OnlineBest > 0 then
+		Leaderboard.Submit(player, "Streak", st.OnlineBest)
+	end
+	if st.Clears > 0 then
+		Leaderboard.Submit(player, "Arcade", st.Clears, extra)
+	end
+	if d.Week.N > 0 and d.Week.W == Leaderboard.Week() then
+		Leaderboard.Submit(player, "Casual", d.Week.N, extra)
+	end
+	Ranks.Submit(player)
 end
 
 -- load the profile, then ask Roblox which passes they own (a failed check keeps what the profile says)
 local function join(player)
 	if Profile.Load(player) and player.Parent then
 		Fair.Join(player)
+		Ranks.Join(player)
 		Progress.Join(player)
 		boards(player)
 		Purchases.CheckPasses(player)
@@ -600,11 +611,21 @@ function Handlers.PartyStart(player)
 	Party.Start(player, V.Map(pt.MapId, false))
 end
 
-function Handlers.Board(player, id)
+function Handlers.Board(player, id, friends)
 	local d = Profile.Get(player)
-	local st = d and d.Prog and d.Prog.Stats
-	if type(id) == "string" and #id <= 12 then
-		Leaderboard.Send(player, id, st and (id == "Wins" and st.OnlineWins or id == "Streak" and st.OnlineBest) or nil)
+	if not (d and type(id) == "string" and #id <= 12) then
+		return
+	end
+	local st = d.Prog.Stats
+	local own = ({ Ranked1 = d.Rank.One.Rp, Ranked2 = d.Rank.Two.Rp, Streak = st.OnlineBest, Arcade = st.Clears, Casual = d.Week.W == Leaderboard.Week() and d.Week.N or 0 })[id]
+	Leaderboard.Send(player, id, own, friends == true)
+end
+
+-- my own entry on the boards: shown or not
+function Handlers.BoardHide(player, on)
+	Ranks.Hide(player, on)
+	if on == false then
+		boards(player)
 	end
 end
 
@@ -695,6 +716,7 @@ local function startOnline(mode, seats)
 end
 Matchmaker.Init(Net, {
 	Allow = allowed,
+	Skill = Ranks.Skill,
 	Start = startOnline,
 	Cross = CrossServer,
 	Dodged = function(player, mode)
@@ -717,6 +739,9 @@ Fair.Init(Net, {
 		Net:FireClient(player, "Removed", "YOU WERE AWAY, SO THE MATCH WENT ON WITHOUT YOU. ONLINE OPENS AGAIN IN " .. wait)
 		CrossServer.Home(player)
 	end,
+	Lost = Ranks.Lost,
+	Snapshot = Ranks.Snapshot,
+	Restore = Ranks.Restore,
 })
 CrossServer.Init(Net, Matchmaker, { Start = startOnline })
 MatchManager.Init(Net, {
@@ -730,6 +755,7 @@ MatchManager.Init(Net, {
 	Started = function(inst)
 		if inst.Kind == "online" then
 			Fair.Start(inst)
+			Ranks.Start(inst)
 		end
 	end,
 	-- out of a running online match (never counted while the whole server is closing)
@@ -746,7 +772,12 @@ MatchManager.Init(Net, {
 			Fair.Left(player, inst.Mode, why[player] or "leave", hold ~= nil)
 		end
 	end,
-	Returned = function(_, player)
+	Returned = function(inst, player)
+		for _, row in ipairs(inst.Log and inst.Log.Players or {}) do
+			if row.Id == player.UserId then
+				row.Left = false
+			end
+		end
 		Fair.Returned(player)
 	end,
 	MatchOver = function(inst, champ, seconds, forfeit)
@@ -776,6 +807,13 @@ MatchManager.Init(Net, {
 						c.Mode, c.Cpu = "Cpu", "Normal" -- a casual match filled up with CPUs pays like one
 					end
 					Fair.Finished(o)
+					if inst.Ranked and champ ~= 0 then
+						local alone = false -- a teammate who left costs you no points
+						for _, row in ipairs(inst.Log and inst.Log.Players or {}) do
+							alone = alone or row.Left and row.Side == side and row.Id ~= o.UserId
+						end
+						Ranks.Result(o, inst.Mode, won, alone)
+					end
 				else
 					local cpu = MatchManager.Cpu(inst)
 					c.Mode, c.Cpu = inst.Kind == "arcade" and "Arcade" or "Cpu", cpu and cpu:GetAttribute("CpuLevel")
@@ -874,6 +912,7 @@ Players.PlayerRemoving:Connect(function(player)
 	Profile.Leave(player)
 	Security.Forget(player)
 	Fair.Forget(player)
+	Ranks.Forget(player)
 	Reports.Forget(player)
 	lastPick[player] = nil
 	lastEmote[player] = nil
@@ -899,4 +938,5 @@ RunService.Heartbeat:Connect(function(dt)
 	Report.Run("matchmaking", Matchmaker.Step)
 	Report.Run("fair play", Fair.Step, dt, MatchManager.Of)
 	Report.Run("leaderboard step", Leaderboard.Step)
+	Report.Run("ranks step", Ranks.Step, Players:GetPlayers())
 end)

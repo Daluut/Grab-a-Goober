@@ -3,8 +3,10 @@
 	The server's lines (Net "Rewards", worked out with RewardConfig) come in one after another, each with a tick,
 	while the totals count up. MENU MOTION: REDUCED shows them all at once.
 	RewardBox.Build(parent)   RewardBox.Set(result | nil)   RewardBox.Step(now, showing)   RewardBox.Note(text)
+	RewardBox.Rank(change)   ranked: the points won or lost (Net "Rank"), always the first line
 ]]
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local Rank = require(game:GetService("ReplicatedStorage"):WaitForChild("Duels"):WaitForChild("RankConfig"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local RewardBox = { Data = nil, Shown = 0 }
@@ -39,6 +41,30 @@ function RewardBox.Set(t)
 	RewardBox.Data = type(t) == "table" and type(t.Lines) == "table" and t or nil
 	RewardBox.Shown, startAt = 0, nil
 	note = nil
+	if t == nil then
+		RewardBox.Ranked = nil
+	end
+	local c = RewardBox.Ranked
+	if RewardBox.Data and c and c.Won ~= nil then
+		local l = { Text = "RANK: " .. Rank.Name(c.Tier, c.Div), Coins = 0, Xp = 0, Amount = string.format("%+d RP", c.Delta or 0) }
+		if c.Saved then
+			l.Text, l.Amount = "YOUR TEAMMATE LEFT", "NO RP LOST"
+		elseif c.Kept then
+			l.Text = "RANK PROTECTED"
+		elseif c.Revealed then
+			l.Amount = c.To .. " RP"
+		elseif (c.Placed or 0) > 0 then
+			l.Text, l.Amount = "PLACEMENT MATCH", c.Placed .. " TO GO"
+		end
+		local copy = table.clone(RewardBox.Data)
+		copy.Lines = table.clone(copy.Lines)
+		table.insert(copy.Lines, 1, l)
+		RewardBox.Data = copy
+	end
+end
+
+function RewardBox.Rank(c)
+	RewardBox.Ranked = type(c) == "table" and c or nil
 end
 
 function RewardBox.Note(text)
@@ -46,6 +72,9 @@ function RewardBox.Note(text)
 end
 
 local function amount(l)
+	if l.Amount then
+		return l.Amount
+	end
 	local s = (l.Coins or 0) ~= 0 and string.format("%+d", l.Coins) or ""
 	if (l.Xp or 0) ~= 0 then
 		s ..= (s ~= "" and "  " or "") .. string.format("%+d XP", l.Xp)

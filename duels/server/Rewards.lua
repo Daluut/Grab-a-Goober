@@ -13,6 +13,7 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local RewardConfig = require(RS.Duels:WaitForChild("RewardConfig"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
+local Leaderboard = require(script.Parent:WaitForChild("Leaderboard"))
 
 local Rewards = { Now = os.time }
 local net
@@ -47,6 +48,11 @@ function Rewards.Match(player, c)
 	calc.Vip = d.Passes.Vip == true
 	calc.FirstClear = c.Clear and c.Fighter ~= nil and not d.Clears[c.Fighter]
 	local r = RewardConfig.Lines(calc)
+	if c.Won and c.Online and c.Mode:sub(1, 6) == "Casual" then -- (the weekly casual board)
+		local week = Leaderboard.Week()
+		d.Week = d.Week.W == week and d.Week or { W = week, N = 0 }
+		d.Week.N += 1
+	end
 	if c.Won then
 		d.Wins += 1
 	else

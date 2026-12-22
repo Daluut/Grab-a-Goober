@@ -1097,7 +1097,7 @@ E.__STEP(0.1)
 check(Profile.Get(p1).Equipped.Banner == first.Id, "WEAR: the loadout goes back on")
 click(shop.Btn_KIND)
 check(ShopScreen.Chip == "Skin" and shop.Btn_KIND.Text:find("SKINS", 1, true), "the LOCKER's kind button cycles through the kinds")
-for _ = 1, 9 do -- (ALL + 9 kinds: the intros were retired in C74)
+for _ = 1, 10 do -- (ALL + 10 kinds: the intros were retired in C74)
 	click(shop.Btn_KIND)
 end
 check(ShopScreen.Chip == "All", "and back to ALL")
@@ -3951,7 +3951,7 @@ do
 end
 
 -- ACCESSIBILITY (master plan 11): reduce flashes, block toggle, large text, colour-safe P1 / P2 tags,
--- one-handed keys; all saved with the settings
+-- one-handed keys; all saved with the settings (NEEDS THE SECTION ABOVE: a client that has fought)
 do
 	local SettingsC = env.require(cfolder.SettingsScreen)
 	local SettingsS = env.require(sfolder.Settings)
@@ -5043,36 +5043,36 @@ do
 	Prog.Match(pp, { Won = false, Fighter = "KODI", Rate = 1, Online = true, Xp = 90 })
 	check(st.OnlineWins == 2 and st.OnlineStreak == 0 and st.OnlineBest == 2, "online wins and the best online streak")
 	-- writes: the first goes out at once, later ones wait out the gap, lower values are ignored
-	LB.Submit(pp, "Wins", 2)
+	LB.Submit(pp, "Streak", 2)
 	LB.Step()
 	E.__STEP(0.05)
-	local wins = E.__shared.STORES[DuelConfig.Online.Boards[1].Store]
+	local wins = E.__shared.STORES["DuelBoardStreak_v1"]
 	check(wins and wins.data["2001"] == 2, "a board value is written under the UserId")
-	LB.Submit(pp, "Wins", 1)
-	check(LB.Pending[pp] == nil, "a lower value is never sent")
-	LB.Submit(pp, "Wins", 3)
+	LB.Submit(pp, "Streak", 2)
+	check(LB.Pending[pp] == nil, "the same value is never sent twice")
+	LB.Submit(pp, "Streak", 3)
 	LB.Step()
 	E.__STEP(0.05)
-	check(wins.data["2001"] == 2 and LB.Pending[pp] and LB.Pending[pp].Wins == 3, "the next write waits for the gap")
+	check(wins.data["2001"] == 2 and LB.Pending[pp] and LB.Pending[pp].Streak == 3, "the next write waits for the gap")
 	E.__STEP(DuelConfig.Online.BoardWriteGap)
 	LB.Step()
 	E.__STEP(0.05)
 	check(wins.data["2001"] == 3, "and then goes out")
-	LB.Submit(pp, "Wins", 4)
+	LB.Submit(pp, "Streak", 4)
 	LB.Flush(pp)
 	E.__STEP(0.05)
 	check(wins.data["2001"] == 4, "leaving sends the last value straight away")
 	LB.Submit(pp, "Nope", 9)
-	LB.Submit(pp, "Wins", 0 / 0)
+	LB.Submit(pp, "Streak", 0 / 0)
 	check(LB.Pending[pp] == nil, "unknown boards and bad numbers are ignored")
 	-- reads: sorted, ranked, named, cached
 	wins.data["9001"], wins.data["9002"] = 10, 1
-	local rows = LB.Get("Wins")
-	check(#rows >= 3 and rows[1].UserId == 9001 and rows[1].Rank == 1 and rows[1].Name == "User9001" and rows[2].UserId == 2001, "a board is sorted, ranked and named")
+	local rows = LB.Get("Streak")
+	check(#rows >= 3 and rows[1].UserId == 9001 and rows[1].Rank == 1 and rows[2].UserId == 2001, "a board is sorted and ranked")
 	wins.data["9003"] = 99
-	check(LB.Get("Wins")[1].UserId == 9001, "boards are cached between refreshes")
+	check(LB.Get("Streak")[1].UserId == 9001, "boards are cached between refreshes")
 	E.__STEP(DuelConfig.Online.BoardRefresh + 1)
-	check(LB.Get("Wins")[1].UserId == 9003, "and fetched again when stale")
+	check(LB.Get("Streak")[1].UserId == 9003, "and fetched again when stale")
 	ProfileM.Leave(pp)
 	E.__STEP(0.3)
 	-- the screen
@@ -5083,10 +5083,22 @@ do
 	click(p1.PlayerGui.DuelMenu.Profile.Stage.Box.Btn_BOARDS)
 	E.__STEP(1)
 	local bbox = p1.PlayerGui.DuelMenu.Boards.Stage.Box
-	check(Menu.Current == "Boards" and BS.Data.Wins and bbox.List.Row1.Visible and bbox.List.Row1.Who.Text == "User9003" and bbox.List.Row1.Rank.Text == "#1", "LEADERBOARDS shows the top of the board")
+	check(Menu.Current == "Boards" and BS.Tab == "Ranked1" and BS.Data.Ranked1, "LEADERBOARDS opens on RANKED 1V1")
+	click(bbox.Tab_Streak)
+	E.__STEP(0.5)
+	check(bbox.List.Row1.Visible and bbox.List.Row1.Who.Text == "User9003" and bbox.List.Row1.Rank.Text == "#1", "the top of the board, with names")
 	check(bbox.Mine.Text:find("YOU: ", 1, true), "and your own number")
 	check(bbox.List.Row1.Chip.BackgroundColor3 == DuelConfig.Ui.Gold and bbox.Cols.Value.Text ~= "", "the top three get medal chips; the value column says what it counts")
-	click(bbox.Tab_Streak)
+	click(bbox.Btn_FRIENDS)
+	E.__STEP(0.5)
+	check(BS.Friends and BS.Data["Streak/F"], "FRIENDS")
+	click(bbox.Btn_WORLD)
+	click(bbox.Btn_RANKED)
+	E.__STEP(0.5)
+	local ladder = p1.PlayerGui.DuelMenu.Rank.Stage.Box
+	click(ladder.Ladder.Tier_Gold)
+	check(Menu.Current == "Rank" and ladder.Info.TierName.Text == "GOLD" and ladder.Info.Gift1.What.Text:find("700 COINS", 1, true) and ladder.Info.Gift1.State.Text == "LOCKED" and ladder.You.NoRank.Visible, "the rank ladder: nine ranks, and what each one gives")
+	click(ladder.Btn_BACK)
 	E.__STEP(0.5)
 	check(BS.Tab == "Streak" and BS.Data.Streak ~= nil and bbox.Empty.Visible == (#BS.Data.Streak.Rows == 0), "the streak board (an empty board says so)")
 	click(bbox.Btn_BACK)
@@ -5297,6 +5309,136 @@ do
 	check(MM.Of(q[3]) and MM.Of(q[3]) == MM.Of(q[4]), "shared lists down: this server still pairs its own players")
 	E.__shared.MEM_FAIL = 0
 	Cross.On = realOn
+	-- RANKED: the maths, then real matches through the server
+	do
+		local RK, RanksS, LB2 = env.require(RS.Duels.RankConfig), env.require(sfolder.Ranks), env.require(sfolder.Leaderboard)
+		local tier, div, inside = RK.Place(0)
+		check(tier == 1 and div == 3 and inside == 0 and RK.Name(tier, div) == "PAPER III", "0 RP: PAPER III")
+		tier, div, inside = RK.Place(1240)
+		check(RK.Name(tier, div) == "GOLD III" and inside == 40, "1240 RP: GOLD III, 40")
+		tier, div = RK.Place(2099)
+		check(RK.Name(tier, div) == "LANTERN I", "2099 RP: LANTERN I")
+		local top = { Placed = 0, Rp = 2300 }
+		check((RK.Tier(top, 10)) == RK.Index.Last and (RK.Tier(top, 11)) == RK.Index.Master and (RK.Tier(top, 500)) == RK.Index.Master and (RK.Tier(top, 501)) == RK.Index.Lantern and (RK.Tier(top)) == RK.Index.Lantern, "past LANTERN I: the top 10 and the top 500")
+		check((RK.Tier({ Placed = 2, Rp = 0 })) == 0 and (RK.Tier({ Placed = 0, Rp = 50 }, 1)) == 1, "no rank in placements; first place at 50 RP is still PAPER")
+		local l = RK.Blank()
+		l.Placed, l.Games, l.Rp = 0, 20, 480
+		local n, c = RK.Apply(l, { Won = true, Opp = 1000, Team = 1000 })
+		check(c.Delta == 20 and n.Rp == 500 and c.Up and n.Shield == RK.ShieldGames and n.Mmr > 1000, "an even win: +20, and into BRONZE's next division")
+		local _, c2 = RK.Apply(l, { Won = false, Opp = 1000, Team = 1000 })
+		check(c2.Delta == -15 and not c2.Down, "an even loss: -15")
+		local _, big = RK.Apply(l, { Won = true, Opp = 2500, Team = 1000 })
+		local _, small = RK.Apply(l, { Won = true, Opp = 200, Team = 1000 })
+		check(big.Delta == 35 and small.Delta == 10, "a win is always between +10 and +35")
+		local n3, c3 = RK.Apply(n, { Won = false, Opp = 1000, Team = 1000 })
+		check(n3.Rp == 500 and c3.Kept and not c3.Down and n3.Shield == 2, "just promoted: a loss cannot drop them")
+		local n4, c4 = RK.Apply(n, { Won = false, Left = true, Opp = 1000, Team = 1000 })
+		check(c4.Down and n4.Rp == 475, "leaving is not protected: 15 and 10 more")
+		local _, c5 = RK.Apply(l, { Won = false, Saved = true, Opp = 1000 })
+		check(c5.Delta == 0 and c5.Saved, "a teammate left: no points lost")
+		local p = RK.Blank()
+		for i = 1, 5 do
+			p, c = RK.Apply(p, { Won = i > 1, Opp = 1000, Team = p.Mmr })
+		end
+		check(c.Revealed and p.Placed == 0 and p.Rp > 480 and p.Rp <= RK.PlaceMax, "five placement matches, then a rank (" .. p.Rp .. ")")
+		local rs = RK.Reset({ Mmr = 1600 })
+		check(rs.Mmr == 1300 and rs.Placed == 5 and rs.Rp == 0, "a new season: halfway back to 1000, placements again")
+		-- the climb is honest: 400 matches at an even 55% end up near the skill that says so
+		local rng, sim = E.Random.new(5), RK.Blank()
+		for _ = 1, 400 do
+			sim = RK.Apply(sim, { Won = rng:NextNumber() < RK.Expected(1300, sim.Mmr), Opp = sim.Mmr, Team = sim.Mmr })
+		end
+		check(math.abs(sim.Mmr - 1300) < 200, "the hidden number finds a 1300 player (" .. math.floor(sim.Mmr) .. ")")
+
+		-- through the server
+		local function ready(p2, rp, mmr)
+			local d = ProfileM.Get(p2)
+			d.TutorialDone, d.Prog.Xp = true, 100000
+			d.Rank.One = RK.CleanLadder({ Rp = rp, Mmr = mmr, Placed = 0, Games = 20, Best = 1 })
+			d.Rank.First = {}
+			return d
+		end
+		local function play(a, b)
+			send(a, "Leave")
+			send(b, "Leave")
+			E.__STEP(0.6)
+			forgive()
+			send(a, "Queue", "Ranked1", 1)
+			send(b, "Queue", "Ranked1", 2)
+			E.__STEP(Md.Tick + Md.FoundTime + 0.4)
+			return MM.Of(a)
+		end
+		local da, db = ready(q[1], 595, 1050), ready(q[4], 640, 1050)
+		local coins = da.Coins
+		check(RanksS.Skill(q[1], Md.Get("Casual1")) == 1050 and RanksS.Skill(q[1], Md.Get("Casual2")) == da.Rank.Two.Mmr, "matches are found by the hidden skill, one for 1V1 and one for 2V2")
+		local inst = play(q[1], q[4])
+		check(inst and inst.Ranked and MM.Of(q[4]) == inst, "a ranked match")
+		E.__STEP(RD.VersusTime + RD.EntranceTime + RD.IntroTime + 0.2)
+		send(q[4], "Leave")
+		E.__STEP(0.3)
+		check(db.Rank.One.Rp < 640 - 20 and db.Rank.One.Losses == 1, "left: the loss and more (" .. db.Rank.One.Rp - 640 .. ")")
+		check(da.Rank.One.Rp >= 605 and da.Rank.One.Wins == 1 and da.Rank.First.Bronze and da.Coins >= coins + 200 and da.Owned.BorderRankBronze, "the other one climbs into BRONZE: 200 coins and the frame, the first time")
+		check(q[1]:GetAttribute("RankOne") == RK.Index.Bronze * 10 + 3, "others can see the emblem")
+		local pub = RanksS.Public(q[1])
+		check(pub.One.Mmr == nil and pub.One.Tier == 3 and pub.One.In == da.Rank.One.Rp - 600, "the hidden number is never sent")
+		-- a disconnect that comes back: every point is put back
+		local snap = RanksS.Snapshot(q[1], Md.Get("Ranked1"))
+		local before = da.Rank.One.Rp
+		RanksS.Lost(q[1], Md.Get("Ranked1"))
+		check(da.Rank.One.Rp < before, "disconnected: charged")
+		RanksS.Restore(q[1], snap)
+		check(da.Rank.One.Rp == before and da.Rank.One.Losses == 0, "back in time: as if nothing happened")
+		-- the season ends
+		RK.SeasonStart = RanksS.Now() - RK.SeasonDays * 86400 - 10
+		check((RK.SeasonAt(RanksS.Now())) == 2, "season 2 has begun")
+		da.Rank.One.Best, da.Rank.Season = RK.Index.Gold, 1
+		RanksS.Join(q[1])
+		check(da.Rank.Season == 2 and da.Rank.One.Placed == 5 and da.Rank.One.Rp == 0 and da.Owned.BannerR1Gold and da.Owned.TitleR1Gold and da.Owned.KoR1Gold and not da.Owned.KoR1Jade, "season over: GOLD's plate, title and K.O. effect; placements again")
+		check(da.Rank.First.Bronze == true, "first-time rewards are never paid twice")
+		RK.SeasonStart = 0
+		da.Rank.Season = 1
+		-- the boards
+		da.Rank.One = RK.CleanLadder({ Rp = 777, Placed = 0, Games = 9, Wins = 3, Losses = 1 })
+		RanksS.Submit(q[1])
+		LB2.Flush(q[1])
+		E.__STEP(0.1)
+		local dso = E.game:GetService("DataStoreService"):GetOrderedDataStore("DuelRankOne_S1")
+		dso.data["5001"] = 2400 * 1000000 + 61 * 1000 + 2
+		dso.data["5002"] = 900 * 1000000 + 100 * 1000 + 16
+		E.__STEP(61)
+		local rows = LB2.Get("Ranked1")
+		check(rows[1].UserId == 5001 and rows[1].Value == 2400 and rows[1].Rate == 61 and rows[1].Fighter == DuelConfig.Roster[2].Name and rows[2].Rate == 100, "a row carries points, win rate and main fighter")
+		local mineAt = LB2.Position("Ranked1", q[1].UserId)
+		check(mineAt and rows[mineAt].Value == 777 and rows[mineAt].Rate == 75, "and your own place is known")
+		E.__shared.FRIENDS[q[1].UserId] = { 5002, 5009 }
+		local got
+		LB2.Init({ FireClient = function(_, _, _, t)
+			got = t
+		end })
+		LB2.Send(q[1], "Ranked1", 777, true)
+		check(got and #got.Rows == 2 and got.Rows[1].UserId == 5002 and got.Rows[1].Name == "Friend5002" and got.Rows[2].UserId == q[1].UserId, "FRIENDS: only you and the friends on the board")
+		LB2.Init(Net)
+		-- hidden: by choice, or while under review
+		send(q[1], "BoardHide", true)
+		E.__STEP(0.1)
+		check(dso.data[tostring(q[1].UserId)] == nil and da.Rank.Hide, "HIDE ME: off the boards")
+		RanksS.Submit(q[1])
+		LB2.Flush(q[1])
+		check(dso.data[tostring(q[1].UserId)] == nil, "and stays off")
+		send(q[1], "BoardHide", false)
+		LB2.Flush(q[1])
+		check(dso.data[tostring(q[1].UserId)] ~= nil, "SHOW ME: back on")
+		local flaggedWas = LB2.Flagged
+		LB2.Flagged = function()
+			return { [5001] = true }
+		end
+		E.__STEP(61)
+		check(LB2.Get("Ranked1")[1].UserId ~= 5001, "a player under review is not shown")
+		LB2.Flagged = flaggedWas
+		send(q[1], "Leave")
+		send(q[4], "Leave")
+		E.__STEP(0.6)
+	end
 	-- FAIR PLAY: leaving, dodging and being away cost what FairConfig says; a returning player gets it all back
 	do
 		local FC, FairS, Rep = env.require(RS.Duels.FairConfig), env.require(sfolder.Fair), env.require(sfolder.Reports)

@@ -50,6 +50,8 @@ local Progression = require(RS.Duels:WaitForChild("Progression"))
 local BoardScreen = require(script.Parent:WaitForChild("BoardScreen"))
 local PartyScreen = require(script.Parent:WaitForChild("PartyScreen"))
 local Confirm = require(script.Parent:WaitForChild("Confirm"))
+local RankView = require(script.Parent:WaitForChild("RankView"))
+local RankScreen = require(script.Parent:WaitForChild("RankScreen"))
 local ReportScreen = require(script.Parent:WaitForChild("ReportScreen"))
 local RewardBox = require(script.Parent:WaitForChild("RewardBox"))
 local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
@@ -125,6 +127,11 @@ end
 local function buildBoards()
 	local f, st = screen("Boards", 0.4)
 	return f, BoardScreen.Build(Menu, st, net)
+end
+
+local function buildRank()
+	local f, st = screen("Rank", 0.4)
+	return f, RankScreen.Build(Menu, st)
 end
 
 local function buildMaps()
@@ -676,7 +683,7 @@ function Menu.Init(remote)
 	local s = CharacterSelect.Build(Menu, st)
 	s.Frame = f
 	Menu.Screens.Select = s
-	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Play = buildPlay, Shop = buildShop, Season = buildSeason, MapSelect = buildMaps, Progress = buildProgress, Profile = buildProfile, Boards = buildBoards, Party = buildParty }) do
+	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Play = buildPlay, Shop = buildShop, Season = buildSeason, MapSelect = buildMaps, Progress = buildProgress, Profile = buildProfile, Boards = buildBoards, Rank = buildRank, Party = buildParty }) do
 		local fr, obj = build()
 		obj.Frame = fr
 		Menu.Screens[name] = obj
@@ -692,6 +699,7 @@ function Menu.Init(remote)
 	local over = Kit.make("ScreenGui", { Name = "DuelOver", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 20 }, pg)
 	QueueBox.Build(over, Menu, net)
 	ReportScreen.Build(over, net)
+	RankView.Build(over)
 	Confirm.Build(over)
 	toast = Kit.text(over, { Name = "Toast", Text = "", Visible = false, TextColor3 = C.Gold, BackgroundTransparency = 0.15, BackgroundColor3 = C.Ink, ZIndex = 40, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.5, 0.04) })
 
@@ -714,6 +722,11 @@ function Menu.Init(remote)
 			Menu.Toast(a, 3)
 		elseif msg == "Rewards" then
 			RewardBox.Set(a)
+		elseif msg == "Rank" then
+			RewardBox.Rank(a)
+			RankView.Show(a)
+		elseif msg == "RankSeason" then
+			RankView.Season(a)
 		elseif msg == "People" or msg == "ReportResult" then
 			ReportScreen.Net(msg, a)
 		elseif msg == "Review" then
@@ -738,6 +751,8 @@ function Menu.Init(remote)
 			if type(a) == "table" then
 				ProgressScreen.Apply(a.Prog)
 				ProfileScreen.Apply(a)
+				RankScreen.Apply(a)
+				BoardScreen.Profile(a)
 			end
 		elseif msg == "Board" then
 			BoardScreen.Apply(a)
@@ -779,7 +794,7 @@ function Menu.Init(remote)
 		if processed then
 			return
 		end
-		if Confirm.OnKey(io.KeyCode) or ReportScreen.OnKey(io.KeyCode) then -- (a window over everything takes the keys)
+		if Confirm.OnKey(io.KeyCode) or RankView.OnKey(io.KeyCode) or ReportScreen.OnKey(io.KeyCode) then -- (a window over everything takes the keys)
 			return
 		end
 		if Menu.Current == "Game" then
@@ -804,6 +819,7 @@ function Menu.Init(remote)
 		local now = os.clock()
 		Kit.InMenu = Menu.Current ~= "Game" and Menu.Current ~= nil
 		Kit.step(now)
+		RankView.Step(os.clock())
 		FighterArt.Step(now)
 		CosmeticFx.Step(now, Menu.Current == "Game" and CosmeticFx.Views or nil)
 		if Menu.Current == "Game" then

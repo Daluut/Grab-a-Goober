@@ -6,7 +6,7 @@
 	  ACHIEVEMENTS  every one in DuelConfig.Achievements: done, or how far along (x / goal)
 	  ENDINGS       the gallery: one tile per fighter; an ending you have seen plays again (EndingScreen)
 	Everything comes from the server (Net "Profile": Wins, Losses, Equipped, TutorialDone, Prog); this screen
-	asks for nothing. LEADERBOARDS opens the global boards (BoardScreen). There is no rank yet: RANKED arrives with online matchmaking (master plan 8).
+	asks for nothing. LEADERBOARDS opens the global boards (BoardScreen). RANKED the ladder (RankScreen).
 	ProfileScreen.Build(router, stage) -> screen object    ProfileScreen.Apply(profile)
 ]]
 local RS = game:GetService("ReplicatedStorage")
@@ -18,15 +18,16 @@ local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local EndingScreen = require(script.Parent:WaitForChild("EndingScreen"))
 local ReportScreen = require(script.Parent:WaitForChild("ReportScreen"))
+local RankView = require(script.Parent:WaitForChild("RankView"))
 
 local ProfileScreen = { Data = nil }
 local C = Kit.C
 local ui = {}
 local router
 
-local LABEL = { Behaviour = "BEHAVIOUR", WinRate = "WIN RATE", BestCombo = "BEST COMBO", Streak = "WIN STREAK" }
+local LABEL = { RankOne = "RANK 1V1", RankTwo = "RANK 2V2", Behaviour = "BEHAVIOUR", WinRate = "WIN RATE", BestCombo = "BEST COMBO", Streak = "WIN STREAK" }
 local function line(parent, name, y)
-	local row = Kit.make("Frame", { Name = name, BackgroundTransparency = 1, Position = UDim2.fromScale(0, y), Size = UDim2.fromScale(1, 0.09) }, parent)
+	local row = Kit.make("Frame", { Name = name, BackgroundTransparency = 1, Position = UDim2.fromScale(0, y), Size = UDim2.fromScale(1, 0.076) }, parent)
 	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Plum, BackgroundTransparency = 0.4, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 1) }, row)
 	local key = Kit.text(row, { Name = "Key", Text = LABEL[name] or string.upper(name), TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.2), Size = UDim2.fromScale(0.42, 0.6) })
 	local value = Kit.text(row, { Name = "Value", Text = "-", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.44, 0.2), Size = UDim2.fromScale(0.56, 0.6) })
@@ -75,6 +76,9 @@ local function refresh()
 	local score = type(d.Fair) == "table" and tonumber(d.Fair.Score) or FairConfig.Start
 	ui.Card.Behaviour.Text = score .. (score < FairConfig.Start and "  (+1 PER FINISHED MATCH)" or " / " .. FairConfig.Start)
 	ui.Card.Behaviour.TextColor3 = score < FairConfig.RankedScore and C.Red or C.Paper
+	for _, id in ipairs({ "One", "Two" }) do
+		ui.Card["Rank" .. id].Text = RankView.Text(type(d.Rank) == "table" and d.Rank[id])
+	end
 	local seen = 0
 	for _ in pairs(g.Endings or {}) do
 		seen += 1
@@ -135,8 +139,8 @@ function ProfileScreen.Build(r, stage)
 	ui.PlateLevel = Kit.text(badge, { Name = "Level", Text = "1", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0.4), Size = UDim2.fromScale(0.8, 0.52) })
 	local inner = Kit.make("Frame", { Name = "Rows", BackgroundTransparency = 1, Position = UDim2.fromScale(0.06, 0.25), Size = UDim2.fromScale(0.88, 0.73) }, card)
 	ui.Card = {}
-	for i, k in ipairs({ "Level", "Title", "Banner", "Favourite", "Record", "WinRate", "BestCombo", "Streak", "Endings", "Achievements", "Behaviour" }) do
-		ui.Card[k] = line(inner, k, (i - 1) * 0.091)
+	for i, k in ipairs({ "Level", "Title", "Banner", "Favourite", "Record", "WinRate", "BestCombo", "Streak", "Endings", "Achievements", "RankOne", "RankTwo", "Behaviour" }) do
+		ui.Card[k] = line(inner, k, (i - 1) * 0.077)
 	end
 	ui.Card.Level.TextColor3 = C.Gold
 	-- achievements
@@ -189,6 +193,13 @@ function ProfileScreen.Build(r, stage)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, rp)
 	Kit.text(rp, { Name = "Label", Text = "REPORT", Position = UDim2.fromScale(0.08, 0.24), Size = UDim2.fromScale(0.84, 0.52) })
 	rp.Activated:Connect(ReportScreen.Show)
+	local rk = Kit.make("TextButton", { Name = "Btn_RANK", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Red, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.46, 0.97), Size = UDim2.fromScale(0.18, 0.06) }, box)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, rk)
+	Kit.text(rk, { Name = "Label", Text = "RANKED", Position = UDim2.fromScale(0.08, 0.24), Size = UDim2.fromScale(0.84, 0.52) })
+	rk.Activated:Connect(function()
+		UISound.Play("Select")
+		router.Go("Rank", "Profile")
+	end)
 	local back = Kit.make("TextButton", { Name = "Btn_BACK", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.96, 0.97), Size = UDim2.fromScale(0.14, 0.06) }, box)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, back)
 	Kit.icon(back, "Back", C.Paper, { Name = "Icon", Position = UDim2.fromScale(0.06, 0.18), Size = UDim2.fromScale(0.14, 0.64) })

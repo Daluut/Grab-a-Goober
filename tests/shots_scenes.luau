@@ -594,3 +594,34 @@ scene("fair play windows", function()
 	shot("84_confirm")
 	CF.Close()
 end)
+
+scene("ranked", function()
+	env.require(sfolder.Profile).Get(p1).TutorialDone = true
+	env.require(sfolder.Profile).Changed(p1)
+	E.__STEP(0.2)
+	local RS2 = env.require(cfolder.RankScreen)
+	local RV = env.require(cfolder.RankView)
+	local BS = env.require(cfolder.BoardScreen)
+	local Fd = { Season = 1, First = { Bronze = true, Silver = true }, One = { Tier = 4, Div = 2, In = 46, Rp = 1046, Placed = 0, Wins = 31, Losses = 22, Best = 5, Shield = 2 }, Two = { Tier = 0, Div = 0, In = 0, Rp = 0, Placed = 3, Wins = 1, Losses = 1, Best = 0, Shield = 0 } }
+	Menu.Go("Rank", "Play")
+	RS2.Apply({ Rank = Fd, Owned = { BorderRankBronze = true, BorderRankSilver = true } })
+	RS2.Cursor = 5
+	E.__STEP(0.6)
+	RS2.Apply(RS2.Data)
+	E.__STEP(0.1)
+	shot("85_rank")
+	Menu.Go("Boards")
+	E.__STEP(0.6)
+	local rows = {}
+	for i = 1, 24 do
+		rows[i] = { Rank = i, UserId = 5000 + i, Name = ({ "Saiyanbossman", "PixelKid99", "LongNamedPlayer_20", "Mira" })[i % 4 + 1], Value = 2600 - i * 97, Rate = 71 - i, Fighter = DuelConfig.Roster[i % 17 + 1].Name }
+	end
+	BS.Apply({ Id = "Ranked1", Rows = rows, Mine = 1046, MyRank = 212, Depth = 500 })
+	E.__STEP(0.1)
+	shot("85_boards")
+	Menu.Go("Main")
+	RV.Show({ Ladder = "One", Up = true, Won = true, From = 1190, To = 1212, Delta = 22, Tier = 5, Div = 3, First = { Coins = 700, Items = { "BorderRankGold" } } })
+	E.__STEP(1.6)
+	shot("85_rankup")
+	RV.Close()
+end)

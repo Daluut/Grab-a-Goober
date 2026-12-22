@@ -12,6 +12,7 @@
 	CosmeticFx.Stop(fx)    CosmeticFx.Step(now, views?)   (views: the fighters, for emotes over their heads)
 	CosmeticFx.Sticker(parent, sticker, props) -> frame     CosmeticFx.Border(frame, item | nil)
 	CosmeticFx.Emote(model, id) the emote bubble over a body (the server sets EmoteId / EmoteN on it)
+	CosmeticFx.Ko(model, item) a K.O. effect over a body that went down (its style: any Victory style)
 	CosmeticFx.Styles     the style names every Victory item may use
 	CosmeticFx.HideEmotes = true hides other players' emotes (SETTINGS)
 ]]
@@ -404,7 +405,12 @@ function CosmeticFx.Emote(model, id)
 	return bb
 end
 
-local seenEmote = {}
+local seenEmote, standing = {}, {}
+function CosmeticFx.Ko(model, item)
+	local bb = billboard(model, "CosKo", UDim2.new(9, 0, 9, 0), Vector3.new(0, 2.4, 0))
+	return bb and CosmeticFx.Play(bb, item, { Loop = false, Duration = 1.6, DestroyHost = true })
+end
+
 function CosmeticFx.Step(now, views)
 	for i = #live, 1, -1 do
 		local fx = live[i]
@@ -438,6 +444,28 @@ function CosmeticFx.Step(now, views)
 			if mine or not CosmeticFx.HideEmotes or model:GetAttribute("Cpu") then
 				CosmeticFx.Emote(model, model:GetAttribute("EmoteId"))
 			end
+		end
+	end
+	-- K.O. EFFECTS: a body that has just gone down gets the winning side's effect over it
+	for model in pairs(views or {}) do
+		local hp = model:GetAttribute("Health") or 0
+		if hp > 0 then
+			standing[model] = true
+		elseif standing[model] then
+			standing[model] = nil
+			local side = model:GetAttribute("Side")
+			for other in pairs(views) do
+				local it = side and other:GetAttribute("Side") ~= side and worn(other, "Ko")
+				if it then
+					CosmeticFx.Ko(model, it)
+					break
+				end
+			end
+		end
+	end
+	for model in pairs(standing) do
+		if not model.Parent then
+			standing[model] = nil
 		end
 	end
 	for model, e in pairs(emoteGui) do

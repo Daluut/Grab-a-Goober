@@ -13,7 +13,7 @@
 	Fair.Left(player, mode, why, undo)   why "leave" | "afk"     Fair.Returned(player)     Fair.Join(player)
 	Fair.Dodged(player, mode)     Fair.Finished(player)     Fair.Input(player)
 	Fair.Start(inst)  Fair.Step(dt, instances)  Fair.Log(userId) -> their last match's short log (for reports)
-	Init(net, { Kick(player), Lost(player, mode) })
+	Init(net, { Kick(player), Lost(player, mode), Snapshot(player, mode), Restore(player, snap) })   (the last three: Duels.Ranks)
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))

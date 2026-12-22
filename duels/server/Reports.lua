@@ -21,6 +21,7 @@ local RS = game:GetService("ReplicatedStorage")
 local F = require(RS:WaitForChild("Duels"):WaitForChild("FairConfig"))
 local Fair = require(script.Parent:WaitForChild("Fair"))
 local Admin = require(script.Parent:WaitForChild("Admin"))
+local Leaderboard = require(script.Parent:WaitForChild("Leaderboard"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
 
 local Reports = {}
@@ -188,6 +189,25 @@ local function openCase(player, who)
 	return true, "REPORTS OF " .. tostring(case.Name or who)
 end
 
+-- players on the review list (kept a few minutes): they are left off the leaderboards until looked at
+local flagged, flaggedAt = {}, -math.huge
+function Reports.Flagged()
+	if os.clock() - flaggedAt > 300 then
+		flaggedAt = os.clock()
+		local _, r = stores()
+		if r then
+			try("flagged", function()
+				local set = {}
+				for _, e in ipairs(r:GetSortedAsync(false, 100):GetCurrentPage()) do
+					set[tonumber(e.key) or 0] = true
+				end
+				flagged = set
+			end)
+		end
+	end
+	return flagged
+end
+
 local A = {}
 function A.ReviewList(player)
 	local _, r = stores()
@@ -250,6 +270,9 @@ function A.ReviewBan(player, _, who, days)
 	local ok = try("ban", function()
 		Players:BanAsync({ UserIds = { who }, Duration = days == -1 and -1 or days * 86400, DisplayReason = "Unfair play in online matches.", PrivateReason = "Reviewed by the owner in the admin panel", ApplyToUniverse = true })
 	end)
+	if ok then
+		Leaderboard.Remove(who)
+	end
 	return ok, ok and ("BANNED " .. (days == -1 and "FOR GOOD" or "FOR " .. days .. (days == 1 and " DAY" or " DAYS"))) or "THE BAN DID NOT GO THROUGH: TRY AGAIN"
 end
 

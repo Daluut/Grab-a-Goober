@@ -231,7 +231,7 @@ local CATS = {}
 for _, c in ipairs(COS.Categories) do
 	CATS[c.Key] = c
 end
-CATS.Locker = { Key = "Locker", Label = "LOCKER", Icon = "Trophy", Kinds = { "Skin", "Trail", "Spark", "UltFx", "Victory", "Emote", "Border", "Banner", "Title" } }
+CATS.Locker = { Key = "Locker", Label = "LOCKER", Icon = "Trophy", Kinds = { "Skin", "Trail", "Spark", "UltFx", "Victory", "Ko", "Emote", "Border", "Banner", "Title" } }
 local ORDER = {}
 for _, c in ipairs(COS.Categories) do
 	table.insert(ORDER, c.Key)
@@ -485,6 +485,8 @@ local function describe(e)
 			table.insert(lines, "YOUR ULTIMATE CUT-IN IN THESE COLOURS")
 		elseif it.Kind == "Victory" then
 			table.insert(lines, "PLAYS ROUND YOU ON THE PODIUM WHEN YOU WIN")
+		elseif it.Kind == "Ko" then
+			table.insert(lines, "PLAYS OVER ANYONE YOUR TEAM KNOCKS OUT")
 		elseif it.Kind == "Emote" then
 			table.insert(lines, "PRESS " .. "EMOTE IN A MATCH TO SHOW IT")
 		elseif it.Kind == "Border" then
@@ -838,7 +840,7 @@ function ShopScreen.Build(r, stage, remote)
 	end)
 	-- CHIPS: the kinds in the open category
 	ui.Chips = {}
-	for _, key in ipairs({ "All", "Skin", "Trail", "Spark", "UltFx", "Victory", "Emote", "Border", "Banner", "Title", "Coins", "Exclusive", "Bundles", "Passes" }) do
+	for _, key in ipairs({ "All", "Skin", "Trail", "Spark", "UltFx", "Victory", "Ko", "Emote", "Border", "Banner", "Title", "Coins", "Exclusive", "Bundles", "Passes" }) do
 		local label = key == "All" and "ALL" or GROUPS[key] or COS.Kinds[key].Plural
 		local b = button(box, "Chip_" .. key:upper(), label, { Size = UDim2.fromScale(0.083, 0.05), Visible = false }, SLATE)
 		b.Activated:Connect(function()
@@ -884,7 +886,7 @@ function ShopScreen.Build(r, stage, remote)
 	ui.LoadKinds.TextScaled = true
 	ui.LoadKinds.TextColor3 = C.Paper
 	ui.LoadKinds.Activated:Connect(function()
-		local list = { "All", "Skin", "Trail", "Spark", "UltFx", "Victory", "Emote", "Border", "Banner", "Title" }
+		local list = { "All", "Skin", "Trail", "Spark", "UltFx", "Victory", "Ko", "Emote", "Border", "Banner", "Title" }
 		local i = table.find(list, ShopScreen.Chip) or 1
 		ShopScreen.Chip = list[i % #list + 1]
 		UISound.Play("Move")
