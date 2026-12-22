@@ -72,14 +72,25 @@ local function profile()
 	local ok, Shop = pcall(require, script.Parent:WaitForChild("ShopScreen"))
 	return ok and Shop.Data or nil
 end
--- the skin of fighter n, once its art is uploaded (nil: none yet)
-function CharacterSelect.SkinFor(n)
+-- the skins of fighter n whose art is uploaded; a season skin only once it is yours or its season is running
+function CharacterSelect.SkinsFor(n)
+	local list = {}
 	for _, it in ipairs(DuelConfig.Shop.Items) do
-		if it.Kind == "Skin" and it.Fighter == n and DuelConfig.Cosmetics.Uploaded(it) then
+		if it.Kind == "Skin" and it.Fighter == n and DuelConfig.Cosmetics.Uploaded(it) and (not it.Season or CharacterSelect.OwnsSkin(it.Id) or DuelConfig.Cosmetics.SeasonActive(os.time())) then
+			table.insert(list, it)
+		end
+	end
+	return list
+end
+-- the one the second swatch holds: the skin being looked at or worn, else the first (nil: none yet)
+function CharacterSelect.SkinFor(n, view)
+	local list = CharacterSelect.SkinsFor(n)
+	for _, it in ipairs(list) do
+		if it.Id == view then
 			return it
 		end
 	end
-	return nil
+	return list[1]
 end
 function CharacterSelect.WornSkin(name)
 	local d = profile()
@@ -92,6 +103,9 @@ function CharacterSelect.OwnsSkin(id)
 end
 -- a palette colour for a skin: the fighter's colour turned the way the skin's Recolor turns the art
 function CharacterSelect.SkinColor(accent, it)
+	if it.Swatch then
+		return it.Swatch
+	end
 	local rc = it.Recolor or { 0, 1, 1 }
 	local h, sat, v = accent:ToHSV()
 	return Color3.fromHSV((h + (rc[1] or 0) / 360) % 1, math.clamp(sat * (rc[2] or 1), 0, 1), math.clamp(v * (rc[3] or 1), 0, 1))
@@ -806,8 +820,8 @@ function CharacterSelect.Build(router, stage)
 	-- SKINS: what the strip shows for the fighter under the cursor, and the fighter in the middle in it
 	function self:ShowSkins()
 		local r = Roster[self.Cursor]
-		local skin = r and CharacterSelect.SkinFor(self.Cursor)
 		local worn = r and CharacterSelect.WornSkin(r.Name)
+		local skin = r and CharacterSelect.SkinFor(self.Cursor, self.SkinView or worn)
 		local accent = r and r.Accent or C.Coal
 		for k, sw in ipairs(self.Swatches) do
 			local it = k == 2 and skin or nil -- (1: DEFAULT, 2: the skin)
@@ -860,7 +874,11 @@ function CharacterSelect.Build(router, stage)
 		if not r then
 			return
 		end
-		local it = i == 2 and CharacterSelect.SkinFor(self.Cursor) or nil
+		local it = i == 2 and CharacterSelect.SkinFor(self.Cursor, self.SkinView or CharacterSelect.WornSkin(r.Name)) or nil
+		if it and self.SkinView == it.Id then -- pressed again: the fighter's next skin
+			local list = CharacterSelect.SkinsFor(self.Cursor)
+			it = list[(table.find(list, it) or 0) % #list + 1]
+		end
 		if i == 2 and not it then
 			return
 		end

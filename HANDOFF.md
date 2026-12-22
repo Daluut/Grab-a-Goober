@@ -18,7 +18,7 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - [x] 12 Cutscenes
 - [x] 13 Effects
 - [ ] 14 UI redesign (Figma first, the owner looks before it is built)
-- [ ] 15 Battle pass and shop
+- [x] 15 Battle pass and shop
 
 ## How to run things
 - All checks (about 20 s): `python3 tests/run_duels.py <luau>`   Art pipeline: `python3 tests/test_duels_v2_pipeline.py`
@@ -85,6 +85,18 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
   light that sways, not the lantern; swaying lanterns need them as separate sprites.
 - Not measured here: frame time in Studio (MicroProfiler).
 
+## Battle pass and shop (Phase 15)
+- Season 1 "THE FIRST LANTERN" is data in `Cosmetics.Season`: 8 weeks, 50 tiers, 1000 XP each. It is OFF until you put its start (os.time seconds) in `StartsAt`; the end is worked out from `Weeks`.
+- The pace is added up in the tests: about 40 matches a week (3.5 hours) with most missions finishes it in 6 to 7 of the 8 weeks.
+- PREMIUM is not offered until its product id is set AND the three premium skins are uploaded (`Cosmetics.PremiumOnSale`). The product id you gave earlier is in place.
+- Premium bought late pays every reached premium tier inside the purchase itself. A tier skip exists but stays hidden while `Season.TierSkip.Id` is 0.
+- The four season skins are dyed copies of the fighters' own frames (`tools/skin_sheets.py`, the `Dye` line in Cosmetics): same silhouette, new colours, not new drawings.
+- Season skins use the fighter's normal face in portraits that need the face sheet: they have no face sheet of their own.
+- Private servers cannot be sold from inside the game: turn them on in the Creator Hub (Experience > Access).
+- Test it in Studio: ADMIN > SEASON > TEST ON, then +10000 XP and PREMIUM ON.
+
 ## YOU MUST UPLOAD / CREATE (running list)
 - 22 ability sounds, `assets/duels/audio/sfx/`: claw roar zap beam palm seed cleave seal lantern punch blink ice bell piston charge spring wing ink quake blade shadow knife (.ogg) -> `DuelConfig.Sfx` keys of the same names. Until then an uploaded sound stands in (`DuelConfig.SfxStandIn`).
 - 3 effect sounds, same folder: counter_hit -> `CounterHit`, land_heavy -> `LandHeavy`, combo -> `Combo`.
+- 4 season skins, `assets/duels/v2/skins/SkinS1Kage_1.png`, `SkinS1Tesshin_1.png`, `SkinS1Aurel_1.png`, `SkinS1Pip_1.png`: each id into that skin's `Sheets = { 0 }` in `duels/shared/Cosmetics.lua`.
+- Season start: `Cosmetics.Season.StartsAt`. Optional tier skip: a developer product, its id into `Cosmetics.Season.TierSkip.Id`.

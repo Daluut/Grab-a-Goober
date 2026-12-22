@@ -22,7 +22,8 @@
 	  Title    the line under your name there
 	An item: { Id, Kind, Name, Desc, Price (coins) | Source (where it comes from: never sold for coins), Color,
 	  Color2, Style (Trail / Victory / Border look), Sticker (Emote), Fighter + Sheets + Recolor (Skin),
-	  Club = true (usable only while subscribed to the PIXEL CLASH CLUB), Season = "S1" (from that season) }
+	  Anim = "Embers" | "Shine" (a Banner that moves: CosmeticFx.Banner), Dye (Skin: named dyes instead of a hue turn),
+	  Swatch (Skin: its colour chip), Club = true (usable only while subscribed to the PIXEL CLASH CLUB), Season = "S1" (from that season) }
 	A Skin with an image id of 0 is not uploaded yet: not sold, not shown (DuelConfig.Products' rule for ids).
 	UltSheet (KODI, VOLT, LIN): the skin's copy of the fighter's ultimate-only sheet (<SkinId>_2.png); 0 = the
 	skin is still sold and shown, its ultimate uses stand-in poses from its own first sheet meanwhile.
@@ -181,15 +182,31 @@ Cosmetics.Items = {
 	{ Id = "SparkClubPrism", Kind = "Spark", Name = "PRISM SPARKS", Color = rgb(255, 255, 255), Source = "PIXEL CLASH CLUB monthly" },
 	{ Id = "VictoryClubCrown", Kind = "Victory", Name = "CLUB CROWN", Style = "Thunder", Color = rgb(246, 196, 72), Color2 = rgb(255, 250, 220), Source = "PIXEL CLASH CLUB monthly" },
 
-	-- SEASON 1 rewards (Season = "S1": from the season track only)
+	-- SEASON 1 "THE FIRST LANTERN" (Season = "S1": from the battle pass only). The four skins are dyed copies of the
+	-- fighters' own frames (assets/duels/v2/skins/SkinS1*_1.png): 0 until uploaded, and the premium track is not
+	-- sold before every skin on it is
+	{ Id = "SkinS1Kage", Kind = "Skin", Fighter = 16, Name = "KAGE: LAST EMBER", Season = "S1", Source = "Season 1 premium track", Sheets = { 0 }, Swatch = rgb(255, 154, 60), Dye = "180-300:3A2830:1.9,grey:FF9A3C:1.1,0-180:C8402A:1.6,300-360:C8402A:1.6", Desc = "Blades still glowing from the last lit lamp." },
+	{ Id = "SkinS1Tesshin", Kind = "Skin", Fighter = 15, Name = "TESSHIN: FESTIVAL WHITE", Season = "S1", Source = "Season 1 premium track", Sheets = { 0 }, Swatch = rgb(240, 226, 192), Dye = "330-20:F0E2C0:1.6,20-330:C8402A:1.3,grey:C8402A:1.3", Desc = "Paper white and lamp red, for the first night." },
+	{ Id = "SkinS1Aurel", Kind = "Skin", Fighter = 12, Name = "AUREL: THE FIRST FLAME", Season = "S1", Source = "Season 1 premium track", Sheets = { 0 }, Swatch = rgb(216, 58, 42), Dye = "180-300:D83A2A:1.7,grey:F0B84A:0.95,20-60:F0E8D8:1.1,300-20:C83020:1.2", Desc = "Gilded armour, and the cape that lit the road." },
+	{ Id = "SkinS1Pip", Kind = "Skin", Fighter = 13, Name = "PIP: PAPER LANTERN", Season = "S1", Source = "Season 1 free track", Sheets = { 0 }, Swatch = rgb(240, 220, 176), Dye = "20-50:F0DCB0:1.1,0-20:C8402A:1.3,50-180:C8402A:1.4", Desc = "Folded, inked and lit from inside." },
 	{ Id = "TitleS1", Kind = "Title", Name = "FIRST LIGHT", Season = "S1", Source = "Season 1 free track" },
+	{ Id = "TitleS1Keeper", Kind = "Title", Name = "LAMPLIGHTER", Season = "S1", Source = "Season 1 free track" },
 	{ Id = "BannerS1", Kind = "Banner", Name = "FIRST LIGHT PLATE", Color = rgb(255, 170, 90), Season = "S1", Source = "Season 1 free track" },
 	{ Id = "EmoteS1", Kind = "Emote", Name = "DAWN SALUTE", Sticker = "Sun", Season = "S1", Source = "Season 1 free track" },
+	{ Id = "EmoteS1Lantern", Kind = "Emote", Name = "LANTERN", Sticker = "Lantern", Season = "S1", Source = "Season 1 free track" },
+	{ Id = "BorderS1Paper", Kind = "Border", Name = "PAPER FRAME", Style = "Double", Color = rgb(240, 220, 176), Color2 = rgb(200, 64, 42), Season = "S1", Source = "Season 1 free track" },
+	{ Id = "TrailS1Ash", Kind = "Trail", Name = "ASH TRAIL", Color = rgb(214, 200, 186), Season = "S1", Source = "Season 1 free track" },
 	{ Id = "BorderS1", Kind = "Border", Name = "FIRST LIGHT FRAME", Style = "Studs", Color = rgb(255, 170, 90), Color2 = rgb(120, 50, 30), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "TrailS1", Kind = "Trail", Name = "DAYBREAK TRAIL", Color = rgb(255, 200, 120), Season = "S1", Source = "Season 1 premium track" },
+	{ Id = "TrailS1Lamp", Kind = "Trail", Name = "LAMPLIGHT TRAIL", Color = rgb(255, 130, 60), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "SparkS1", Kind = "Spark", Name = "DAYBREAK SPARKS", Color = rgb(255, 230, 160), Season = "S1", Source = "Season 1 premium track" },
+	{ Id = "KoS1", Kind = "Ko", Name = "LANTERNS OUT", Style = "Lanterns", Color = rgb(255, 154, 60), Color2 = rgb(255, 236, 190), Season = "S1", Source = "Season 1 premium track" },
+	{ Id = "KoS1Flame", Kind = "Ko", Name = "SNUFFED", Style = "Flame", Color = rgb(255, 130, 60), Color2 = rgb(90, 40, 40), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "UltS1", Kind = "UltFx", Name = "FIRST LIGHT", Color = rgb(255, 170, 90), Color2 = rgb(255, 245, 220), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "VictoryS1", Kind = "Victory", Name = "DAYBREAK", Style = "Lanterns", Color = rgb(255, 190, 90), Color2 = rgb(255, 245, 220), Season = "S1", Source = "Season 1 premium track" },
+	{ Id = "VictoryS1Fire", Kind = "Victory", Name = "FESTIVAL NIGHT", Style = "Fireworks", Color = rgb(255, 150, 60), Color2 = rgb(255, 240, 190), Season = "S1", Source = "Season 1 premium track" },
+	{ Id = "BannerS1Embers", Kind = "Banner", Name = "EMBER PLATE", Anim = "Embers", Color = rgb(120, 42, 34), Color2 = rgb(255, 170, 80), Season = "S1", Source = "Season 1 premium track" },
+	{ Id = "BannerS1Shine", Kind = "Banner", Name = "GILDED PLATE", Anim = "Shine", Color = rgb(180, 122, 36), Color2 = rgb(255, 236, 170), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "TitleS1Plus", Kind = "Title", Name = "DAWNBRINGER", Season = "S1", Source = "Season 1 premium track" },
 
 	-- RANKED (Source: earned, never sold). The frame: the first time you ever reach that tier. The rest: at the end
@@ -266,19 +283,25 @@ Cosmetics.Club = {
 	Monthly = { ["2027-01"] = "TrailClubAurora", ["2027-02"] = "SparkClubPrism", ["2027-03"] = "VictoryClubCrown" },
 }
 
--- SEASON (battle pass framework). Not shown anywhere until StartsAt and EndsAt are real times (os.time, UTC)
--- AND now is between them: no half-made pass is ever on screen. Season XP comes from the same finished matches
--- as account XP, plus each season mission once. Free track: everyone. Premium track: the PremiumProduct
--- developer product for this season (Id 0 = premium not on sale yet: the premium track shows as locked).
--- When a season ends, rewards you reached but did not claim are given to you at your next visit.
+-- SEASON (the battle pass). TO START IT: put the start in StartsAt (os.time seconds, UTC); it runs for Weeks weeks
+-- (EndsAt = 0) or until EndsAt. Until then it is shown nowhere and sold nowhere.
+-- Season XP: account XP from every finished match (wins pay more), the daily and weekly missions, and each season
+-- mission once. Pace: about 3.5 hours a week (some 40 matches, most missions) is about 7000 XP a week, so the
+-- 50 tiers take about seven of the eight weeks (tests/duels.luau adds it up).
+-- Free track: everyone, something at tier 1 and at every second tier. Premium: this season's PremiumProduct (sold
+-- only while its Id is set AND every skin on the track is uploaded: Cosmetics.PremiumOnSale); buying it pays every
+-- premium tier already reached at once. TierSkip: optional, one tier per purchase (Id 0 = never shown).
+-- When a season ends, everything reached and not claimed is given at the player's next visit.
 Cosmetics.Season = {
 	Id = "S1",
-	Name = "SEASON 1: FIRST LIGHT",
+	Name = "SEASON 1: THE FIRST LANTERN",
 	StartsAt = 0,
 	EndsAt = 0,
-	Levels = 30,
+	Weeks = 8,
+	Levels = 50,
 	XpPerLevel = 1000,
 	PremiumProduct = { Key = "SeasonPremiumS1", Id = 3748901503 },
+	TierSkip = { Key = "SeasonSkipS1", Id = 0, Refund = 100 },
 	-- season missions: counted over the whole season (the same stats as the daily missions)
 	Missions = {
 		{ Id = "S_Play50", Text = "PLAY 50 MATCHES", Stat = "Matches", Goal = 50, Xp = 2000 },
@@ -288,17 +311,21 @@ Cosmetics.Season = {
 		{ Id = "S_Fighters8", Text = "PLAY 8 DIFFERENT FIGHTERS", Stat = "Fighters", Goal = 8, Xp = 1500 },
 		{ Id = "S_Arcade3", Text = "CLEAR ARCADE 3 TIMES", Stat = "ArcadeClears", Goal = 3, Xp = 2000 },
 	},
-	-- level -> reward: { Coins = n } or { Item = id }
+	-- tier -> reward: { Coins = n } or { Item = id }
 	Free = {
-		[1] = { Coins = 50 }, [3] = { Coins = 50 }, [5] = { Item = "TitleS1" }, [7] = { Coins = 75 }, [10] = { Item = "EmoteS1" },
-		[13] = { Coins = 75 }, [15] = { Coins = 100 }, [18] = { Coins = 100 }, [20] = { Item = "BannerS1" }, [23] = { Coins = 100 },
-		[25] = { Coins = 150 }, [28] = { Coins = 150 }, [30] = { Coins = 250 },
+		[1] = { Coins = 50 }, [2] = { Coins = 50 }, [4] = { Item = "TitleS1" }, [6] = { Coins = 50 }, [8] = { Coins = 50 }, [10] = { Item = "EmoteS1" },
+		[12] = { Coins = 75 }, [14] = { Coins = 75 }, [16] = { Item = "BannerS1" }, [18] = { Coins = 75 }, [20] = { Coins = 100 },
+		[22] = { Item = "TrailS1Ash" }, [24] = { Coins = 75 }, [26] = { Coins = 75 }, [28] = { Item = "EmoteS1Lantern" }, [30] = { Coins = 100 },
+		[32] = { Coins = 100 }, [34] = { Item = "BorderS1Paper" }, [36] = { Coins = 100 }, [38] = { Coins = 100 }, [40] = { Item = "SkinS1Pip" },
+		[42] = { Coins = 100 }, [44] = { Coins = 100 }, [46] = { Coins = 150 }, [48] = { Coins = 150 }, [50] = { Item = "TitleS1Keeper" },
 	},
 	Premium = {
-		[1] = { Item = "BorderS1" }, [2] = { Coins = 100 }, [4] = { Coins = 100 }, [6] = { Item = "TrailS1" }, [8] = { Coins = 150 },
-		[10] = { Coins = 150 }, [12] = { Item = "SparkS1" }, [14] = { Coins = 150 }, [16] = { Coins = 200 }, [18] = { Coins = 250 },
-		[20] = { Coins = 200 }, [22] = { Item = "UltS1" }, [24] = { Coins = 250 }, [26] = { Item = "VictoryS1" }, [28] = { Coins = 300 },
-		[30] = { Item = "TitleS1Plus" },
+		[1] = { Item = "SkinS1Kage" }, [2] = { Coins = 50 }, [3] = { Item = "BorderS1" }, [5] = { Coins = 75 }, [6] = { Item = "TrailS1" }, [8] = { Coins = 75 },
+		[9] = { Item = "KoS1" }, [11] = { Coins = 100 }, [13] = { Item = "VictoryS1" }, [15] = { Coins = 100 }, [17] = { Item = "BannerS1Embers" },
+		[19] = { Coins = 100 }, [21] = { Item = "SparkS1" }, [23] = { Coins = 100 }, [25] = { Item = "SkinS1Tesshin" }, [27] = { Coins = 100 },
+		[29] = { Item = "UltS1" }, [31] = { Coins = 100 }, [33] = { Item = "TrailS1Lamp" }, [35] = { Coins = 150 }, [37] = { Item = "KoS1Flame" },
+		[39] = { Coins = 150 }, [41] = { Item = "VictoryS1Fire" }, [43] = { Coins = 150 }, [45] = { Item = "BannerS1Shine" }, [47] = { Coins = 200 },
+		[49] = { Item = "TitleS1Plus" }, [50] = { Item = "SkinS1Aurel" },
 	},
 }
 
@@ -396,10 +423,17 @@ function Cosmetics.SeasonDef(id)
 	return Cosmetics.PastSeasons[id]
 end
 
--- is a season running now? (both times set, now between them)
-function Cosmetics.SeasonActive(now, season)
+-- when a season ends (0: not dated): EndsAt, or Weeks after StartsAt
+function Cosmetics.SeasonEnds(season)
 	season = season or Cosmetics.Season
 	local a, b = tonumber(season.StartsAt) or 0, tonumber(season.EndsAt) or 0
+	return a <= 0 and 0 or b > 0 and b or a + (season.Weeks or 8) * 7 * 86400
+end
+
+-- is a season running now? (dated, and now is inside it)
+function Cosmetics.SeasonActive(now, season)
+	season = season or Cosmetics.Season
+	local a, b = tonumber(season.StartsAt) or 0, Cosmetics.SeasonEnds(season)
 	now = now or os.time()
 	return a > 0 and b > a and now >= a and now < b
 end
@@ -407,8 +441,22 @@ end
 -- has it ended? (it ran, and its end is past)
 function Cosmetics.SeasonEnded(now, season)
 	season = season or Cosmetics.Season
-	local a, b = tonumber(season.StartsAt) or 0, tonumber(season.EndsAt) or 0
+	local a, b = tonumber(season.StartsAt) or 0, Cosmetics.SeasonEnds(season)
 	return a > 0 and b > a and (now or os.time()) >= b
+end
+
+-- may the premium track be sold? Its product is set up and nothing on it is still waiting for its art
+function Cosmetics.PremiumOnSale(season)
+	season = season or Cosmetics.Season
+	if (tonumber(season.PremiumProduct.Id) or 0) <= 0 then
+		return false
+	end
+	for _, r in pairs(season.Premium) do
+		if r.Item and not Cosmetics.Uploaded(Cosmetics.ById[r.Item]) then
+			return false
+		end
+	end
+	return true
 end
 
 function Cosmetics.SeasonLevel(xp, season)

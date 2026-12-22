@@ -26,6 +26,19 @@ local function go(name, arg)
 	MenuS.Go(name, arg)
 	E.__STEP(0.8)
 end
+env.require(cfolder.TitleScreen).Close() -- (every part of the scenes begins with a fresh client on its title)
+-- the battle pass: a season running, some tiers reached, premium owned or not
+local function seasonOn(xp, premium)
+	local S = DuelConfig.Cosmetics.Season
+	S.StartsAt, S.EndsAt = E.os.time() - 20 * 86400, 0
+	local SeasonS = env.require(sfolder.Season)
+	SeasonS.Now = E.os.time
+	SeasonS.Ensure(p1)
+	local s = env.require(sfolder.Profile).Get(p1).Season
+	s.Xp, s.Premium = xp, premium
+	env.require(sfolder.Profile).Changed(p1)
+	E.__STEP(0.3)
+end
 scene("menus", function()
 	go("Main")
 	E.__STEP(1.5)
@@ -787,7 +800,33 @@ scene("tutorial", function()
 end)
 
 -- PHONES (brief v3 Part 19): every screen on the smallest phone we support, 640 x 360
+scene("season", function()
+	env.require(cfolder.RankView).Close()
+	for _, it in ipairs(DuelConfig.Cosmetics.Items) do -- (the skins as they look once uploaded: ids of tests/shots.py)
+		if it.Kind == "Skin" and it.Season then
+			it.Sheets = { 990000 + it.Fighter }
+		end
+	end
+	seasonOn(6400, false)
+	go("Season")
+	E.__STEP(0.8)
+	shot("98_season")
+	local SeasonC = env.require(cfolder.SeasonScreen)
+	for name, at in pairs({ ko = { 9, "Premium" }, plate = { 17, "Premium" }, skin25 = { 25, "Premium" }, emote = { 28, "Free" }, skin50 = { 50, "Premium" }, pose = { 13, "Premium" } }) do
+		SeasonC.Select(at[1], at[2], true)
+		SeasonC.ScrollTo(at[1], true)
+		E.__STEP(0.7)
+		shot("98_season_" .. name)
+	end
+	seasonOn(26400, true)
+	SeasonC.ScrollTo(24, true)
+	SeasonC.Refresh()
+	shot("98_season_premium")
+	go("Main")
+end)
 scene("small phone", function()
+	seasonOn(6400, false)
+	env.require(cfolder.RankView).Close()
 	local KitP = env.require(cfolder.UIKit)
 	KitP.SafeInsets = true
 	KitP.TouchOnly = function() return true end

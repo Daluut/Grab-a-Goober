@@ -729,7 +729,7 @@ DuelConfig.Progression = {
 	-- missions count in real matches (online, VS CPU, arcade); never "lose" or "buy"
 	Missions = {
 		Daily = 3,
-		Weekly = 3,
+		Weekly = 5,
 		Rerolls = 1, -- free rerolls per day (daily missions only)
 		Pool = {
 			{ Id = "D_Play3", Every = "Daily", Text = "PLAY 3 MATCHES", Stat = "Matches", Goal = 3, Coins = 30, Xp = 100 },
@@ -783,7 +783,9 @@ function DuelConfig.PortraitSheet(n, skin)
 		return nil
 	end
 	local it = skin and DuelConfig.ShopById[skin]
-	if it and it.Kind == "Skin" and it.Fighter == n and Cosmetics.Uploaded(it) then
+	if it and it.Kind == "Skin" and it.Fighter == n and it.Season and Cosmetics.Uploaded(it) then
+		return nil -- (a season skin has no face sheet: the portrait comes from its own frames)
+	elseif it and it.Kind == "Skin" and it.Fighter == n and Cosmetics.Uploaded(it) then
 		local sid = tonumber(P.SkinId) or 0
 		return sid > 0 and sid or nil
 	end

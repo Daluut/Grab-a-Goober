@@ -2205,7 +2205,8 @@ return Boxes
 	  Title    the line under your name there
 	An item: { Id, Kind, Name, Desc, Price (coins) | Source (where it comes from: never sold for coins), Color,
 	  Color2, Style (Trail / Victory / Border look), Sticker (Emote), Fighter + Sheets + Recolor (Skin),
-	  Club = true (usable only while subscribed to the PIXEL CLASH CLUB), Season = "S1" (from that season) }
+	  Anim = "Embers" | "Shine" (a Banner that moves: CosmeticFx.Banner), Dye (Skin: named dyes instead of a hue turn),
+	  Swatch (Skin: its colour chip), Club = true (usable only while subscribed to the PIXEL CLASH CLUB), Season = "S1" (from that season) }
 	A Skin with an image id of 0 is not uploaded yet: not sold, not shown (DuelConfig.Products' rule for ids).
 	UltSheet (KODI, VOLT, LIN): the skin's copy of the fighter's ultimate-only sheet (<SkinId>_2.png); 0 = the
 	skin is still sold and shown, its ultimate uses stand-in poses from its own first sheet meanwhile.
@@ -2364,15 +2365,31 @@ Cosmetics.Items = {
 	{ Id = "SparkClubPrism", Kind = "Spark", Name = "PRISM SPARKS", Color = rgb(255, 255, 255), Source = "PIXEL CLASH CLUB monthly" },
 	{ Id = "VictoryClubCrown", Kind = "Victory", Name = "CLUB CROWN", Style = "Thunder", Color = rgb(246, 196, 72), Color2 = rgb(255, 250, 220), Source = "PIXEL CLASH CLUB monthly" },
 
-	-- SEASON 1 rewards (Season = "S1": from the season track only)
+	-- SEASON 1 "THE FIRST LANTERN" (Season = "S1": from the battle pass only). The four skins are dyed copies of the
+	-- fighters' own frames (assets/duels/v2/skins/SkinS1*_1.png): 0 until uploaded, and the premium track is not
+	-- sold before every skin on it is
+	{ Id = "SkinS1Kage", Kind = "Skin", Fighter = 16, Name = "KAGE: LAST EMBER", Season = "S1", Source = "Season 1 premium track", Sheets = { 0 }, Swatch = rgb(255, 154, 60), Dye = "180-300:3A2830:1.9,grey:FF9A3C:1.1,0-180:C8402A:1.6,300-360:C8402A:1.6", Desc = "Blades still glowing from the last lit lamp." },
+	{ Id = "SkinS1Tesshin", Kind = "Skin", Fighter = 15, Name = "TESSHIN: FESTIVAL WHITE", Season = "S1", Source = "Season 1 premium track", Sheets = { 0 }, Swatch = rgb(240, 226, 192), Dye = "330-20:F0E2C0:1.6,20-330:C8402A:1.3,grey:C8402A:1.3", Desc = "Paper white and lamp red, for the first night." },
+	{ Id = "SkinS1Aurel", Kind = "Skin", Fighter = 12, Name = "AUREL: THE FIRST FLAME", Season = "S1", Source = "Season 1 premium track", Sheets = { 0 }, Swatch = rgb(216, 58, 42), Dye = "180-300:D83A2A:1.7,grey:F0B84A:0.95,20-60:F0E8D8:1.1,300-20:C83020:1.2", Desc = "Gilded armour, and the cape that lit the road." },
+	{ Id = "SkinS1Pip", Kind = "Skin", Fighter = 13, Name = "PIP: PAPER LANTERN", Season = "S1", Source = "Season 1 free track", Sheets = { 0 }, Swatch = rgb(240, 220, 176), Dye = "20-50:F0DCB0:1.1,0-20:C8402A:1.3,50-180:C8402A:1.4", Desc = "Folded, inked and lit from inside." },
 	{ Id = "TitleS1", Kind = "Title", Name = "FIRST LIGHT", Season = "S1", Source = "Season 1 free track" },
+	{ Id = "TitleS1Keeper", Kind = "Title", Name = "LAMPLIGHTER", Season = "S1", Source = "Season 1 free track" },
 	{ Id = "BannerS1", Kind = "Banner", Name = "FIRST LIGHT PLATE", Color = rgb(255, 170, 90), Season = "S1", Source = "Season 1 free track" },
 	{ Id = "EmoteS1", Kind = "Emote", Name = "DAWN SALUTE", Sticker = "Sun", Season = "S1", Source = "Season 1 free track" },
+	{ Id = "EmoteS1Lantern", Kind = "Emote", Name = "LANTERN", Sticker = "Lantern", Season = "S1", Source = "Season 1 free track" },
+	{ Id = "BorderS1Paper", Kind = "Border", Name = "PAPER FRAME", Style = "Double", Color = rgb(240, 220, 176), Color2 = rgb(200, 64, 42), Season = "S1", Source = "Season 1 free track" },
+	{ Id = "TrailS1Ash", Kind = "Trail", Name = "ASH TRAIL", Color = rgb(214, 200, 186), Season = "S1", Source = "Season 1 free track" },
 	{ Id = "BorderS1", Kind = "Border", Name = "FIRST LIGHT FRAME", Style = "Studs", Color = rgb(255, 170, 90), Color2 = rgb(120, 50, 30), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "TrailS1", Kind = "Trail", Name = "DAYBREAK TRAIL", Color = rgb(255, 200, 120), Season = "S1", Source = "Season 1 premium track" },
+	{ Id = "TrailS1Lamp", Kind = "Trail", Name = "LAMPLIGHT TRAIL", Color = rgb(255, 130, 60), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "SparkS1", Kind = "Spark", Name = "DAYBREAK SPARKS", Color = rgb(255, 230, 160), Season = "S1", Source = "Season 1 premium track" },
+	{ Id = "KoS1", Kind = "Ko", Name = "LANTERNS OUT", Style = "Lanterns", Color = rgb(255, 154, 60), Color2 = rgb(255, 236, 190), Season = "S1", Source = "Season 1 premium track" },
+	{ Id = "KoS1Flame", Kind = "Ko", Name = "SNUFFED", Style = "Flame", Color = rgb(255, 130, 60), Color2 = rgb(90, 40, 40), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "UltS1", Kind = "UltFx", Name = "FIRST LIGHT", Color = rgb(255, 170, 90), Color2 = rgb(255, 245, 220), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "VictoryS1", Kind = "Victory", Name = "DAYBREAK", Style = "Lanterns", Color = rgb(255, 190, 90), Color2 = rgb(255, 245, 220), Season = "S1", Source = "Season 1 premium track" },
+	{ Id = "VictoryS1Fire", Kind = "Victory", Name = "FESTIVAL NIGHT", Style = "Fireworks", Color = rgb(255, 150, 60), Color2 = rgb(255, 240, 190), Season = "S1", Source = "Season 1 premium track" },
+	{ Id = "BannerS1Embers", Kind = "Banner", Name = "EMBER PLATE", Anim = "Embers", Color = rgb(120, 42, 34), Color2 = rgb(255, 170, 80), Season = "S1", Source = "Season 1 premium track" },
+	{ Id = "BannerS1Shine", Kind = "Banner", Name = "GILDED PLATE", Anim = "Shine", Color = rgb(180, 122, 36), Color2 = rgb(255, 236, 170), Season = "S1", Source = "Season 1 premium track" },
 	{ Id = "TitleS1Plus", Kind = "Title", Name = "DAWNBRINGER", Season = "S1", Source = "Season 1 premium track" },
 
 	-- RANKED (Source: earned, never sold). The frame: the first time you ever reach that tier. The rest: at the end
@@ -2449,19 +2466,25 @@ Cosmetics.Club = {
 	Monthly = { ["2027-01"] = "TrailClubAurora", ["2027-02"] = "SparkClubPrism", ["2027-03"] = "VictoryClubCrown" },
 }
 
--- SEASON (battle pass framework). Not shown anywhere until StartsAt and EndsAt are real times (os.time, UTC)
--- AND now is between them: no half-made pass is ever on screen. Season XP comes from the same finished matches
--- as account XP, plus each season mission once. Free track: everyone. Premium track: the PremiumProduct
--- developer product for this season (Id 0 = premium not on sale yet: the premium track shows as locked).
--- When a season ends, rewards you reached but did not claim are given to you at your next visit.
+-- SEASON (the battle pass). TO START IT: put the start in StartsAt (os.time seconds, UTC); it runs for Weeks weeks
+-- (EndsAt = 0) or until EndsAt. Until then it is shown nowhere and sold nowhere.
+-- Season XP: account XP from every finished match (wins pay more), the daily and weekly missions, and each season
+-- mission once. Pace: about 3.5 hours a week (some 40 matches, most missions) is about 7000 XP a week, so the
+-- 50 tiers take about seven of the eight weeks (tests/duels.luau adds it up).
+-- Free track: everyone, something at tier 1 and at every second tier. Premium: this season's PremiumProduct (sold
+-- only while its Id is set AND every skin on the track is uploaded: Cosmetics.PremiumOnSale); buying it pays every
+-- premium tier already reached at once. TierSkip: optional, one tier per purchase (Id 0 = never shown).
+-- When a season ends, everything reached and not claimed is given at the player's next visit.
 Cosmetics.Season = {
 	Id = "S1",
-	Name = "SEASON 1: FIRST LIGHT",
+	Name = "SEASON 1: THE FIRST LANTERN",
 	StartsAt = 0,
 	EndsAt = 0,
-	Levels = 30,
+	Weeks = 8,
+	Levels = 50,
 	XpPerLevel = 1000,
 	PremiumProduct = { Key = "SeasonPremiumS1", Id = 3748901503 },
+	TierSkip = { Key = "SeasonSkipS1", Id = 0, Refund = 100 },
 	-- season missions: counted over the whole season (the same stats as the daily missions)
 	Missions = {
 		{ Id = "S_Play50", Text = "PLAY 50 MATCHES", Stat = "Matches", Goal = 50, Xp = 2000 },
@@ -2471,17 +2494,21 @@ Cosmetics.Season = {
 		{ Id = "S_Fighters8", Text = "PLAY 8 DIFFERENT FIGHTERS", Stat = "Fighters", Goal = 8, Xp = 1500 },
 		{ Id = "S_Arcade3", Text = "CLEAR ARCADE 3 TIMES", Stat = "ArcadeClears", Goal = 3, Xp = 2000 },
 	},
-	-- level -> reward: { Coins = n } or { Item = id }
+	-- tier -> reward: { Coins = n } or { Item = id }
 	Free = {
-		[1] = { Coins = 50 }, [3] = { Coins = 50 }, [5] = { Item = "TitleS1" }, [7] = { Coins = 75 }, [10] = { Item = "EmoteS1" },
-		[13] = { Coins = 75 }, [15] = { Coins = 100 }, [18] = { Coins = 100 }, [20] = { Item = "BannerS1" }, [23] = { Coins = 100 },
-		[25] = { Coins = 150 }, [28] = { Coins = 150 }, [30] = { Coins = 250 },
+		[1] = { Coins = 50 }, [2] = { Coins = 50 }, [4] = { Item = "TitleS1" }, [6] = { Coins = 50 }, [8] = { Coins = 50 }, [10] = { Item = "EmoteS1" },
+		[12] = { Coins = 75 }, [14] = { Coins = 75 }, [16] = { Item = "BannerS1" }, [18] = { Coins = 75 }, [20] = { Coins = 100 },
+		[22] = { Item = "TrailS1Ash" }, [24] = { Coins = 75 }, [26] = { Coins = 75 }, [28] = { Item = "EmoteS1Lantern" }, [30] = { Coins = 100 },
+		[32] = { Coins = 100 }, [34] = { Item = "BorderS1Paper" }, [36] = { Coins = 100 }, [38] = { Coins = 100 }, [40] = { Item = "SkinS1Pip" },
+		[42] = { Coins = 100 }, [44] = { Coins = 100 }, [46] = { Coins = 150 }, [48] = { Coins = 150 }, [50] = { Item = "TitleS1Keeper" },
 	},
 	Premium = {
-		[1] = { Item = "BorderS1" }, [2] = { Coins = 100 }, [4] = { Coins = 100 }, [6] = { Item = "TrailS1" }, [8] = { Coins = 150 },
-		[10] = { Coins = 150 }, [12] = { Item = "SparkS1" }, [14] = { Coins = 150 }, [16] = { Coins = 200 }, [18] = { Coins = 250 },
-		[20] = { Coins = 200 }, [22] = { Item = "UltS1" }, [24] = { Coins = 250 }, [26] = { Item = "VictoryS1" }, [28] = { Coins = 300 },
-		[30] = { Item = "TitleS1Plus" },
+		[1] = { Item = "SkinS1Kage" }, [2] = { Coins = 50 }, [3] = { Item = "BorderS1" }, [5] = { Coins = 75 }, [6] = { Item = "TrailS1" }, [8] = { Coins = 75 },
+		[9] = { Item = "KoS1" }, [11] = { Coins = 100 }, [13] = { Item = "VictoryS1" }, [15] = { Coins = 100 }, [17] = { Item = "BannerS1Embers" },
+		[19] = { Coins = 100 }, [21] = { Item = "SparkS1" }, [23] = { Coins = 100 }, [25] = { Item = "SkinS1Tesshin" }, [27] = { Coins = 100 },
+		[29] = { Item = "UltS1" }, [31] = { Coins = 100 }, [33] = { Item = "TrailS1Lamp" }, [35] = { Coins = 150 }, [37] = { Item = "KoS1Flame" },
+		[39] = { Coins = 150 }, [41] = { Item = "VictoryS1Fire" }, [43] = { Coins = 150 }, [45] = { Item = "BannerS1Shine" }, [47] = { Coins = 200 },
+		[49] = { Item = "TitleS1Plus" }, [50] = { Item = "SkinS1Aurel" },
 	},
 }
 
@@ -2579,10 +2606,17 @@ function Cosmetics.SeasonDef(id)
 	return Cosmetics.PastSeasons[id]
 end
 
--- is a season running now? (both times set, now between them)
-function Cosmetics.SeasonActive(now, season)
+-- when a season ends (0: not dated): EndsAt, or Weeks after StartsAt
+function Cosmetics.SeasonEnds(season)
 	season = season or Cosmetics.Season
 	local a, b = tonumber(season.StartsAt) or 0, tonumber(season.EndsAt) or 0
+	return a <= 0 and 0 or b > 0 and b or a + (season.Weeks or 8) * 7 * 86400
+end
+
+-- is a season running now? (dated, and now is inside it)
+function Cosmetics.SeasonActive(now, season)
+	season = season or Cosmetics.Season
+	local a, b = tonumber(season.StartsAt) or 0, Cosmetics.SeasonEnds(season)
 	now = now or os.time()
 	return a > 0 and b > a and now >= a and now < b
 end
@@ -2590,8 +2624,22 @@ end
 -- has it ended? (it ran, and its end is past)
 function Cosmetics.SeasonEnded(now, season)
 	season = season or Cosmetics.Season
-	local a, b = tonumber(season.StartsAt) or 0, tonumber(season.EndsAt) or 0
+	local a, b = tonumber(season.StartsAt) or 0, Cosmetics.SeasonEnds(season)
 	return a > 0 and b > a and (now or os.time()) >= b
+end
+
+-- may the premium track be sold? Its product is set up and nothing on it is still waiting for its art
+function Cosmetics.PremiumOnSale(season)
+	season = season or Cosmetics.Season
+	if (tonumber(season.PremiumProduct.Id) or 0) <= 0 then
+		return false
+	end
+	for _, r in pairs(season.Premium) do
+		if r.Item and not Cosmetics.Uploaded(Cosmetics.ById[r.Item]) then
+			return false
+		end
+	end
+	return true
 end
 
 function Cosmetics.SeasonLevel(xp, season)
@@ -3387,7 +3435,7 @@ DuelConfig.Progression = {
 	-- missions count in real matches (online, VS CPU, arcade); never "lose" or "buy"
 	Missions = {
 		Daily = 3,
-		Weekly = 3,
+		Weekly = 5,
 		Rerolls = 1, -- free rerolls per day (daily missions only)
 		Pool = {
 			{ Id = "D_Play3", Every = "Daily", Text = "PLAY 3 MATCHES", Stat = "Matches", Goal = 3, Coins = 30, Xp = 100 },
@@ -3441,7 +3489,9 @@ function DuelConfig.PortraitSheet(n, skin)
 		return nil
 	end
 	local it = skin and DuelConfig.ShopById[skin]
-	if it and it.Kind == "Skin" and it.Fighter == n and Cosmetics.Uploaded(it) then
+	if it and it.Kind == "Skin" and it.Fighter == n and it.Season and Cosmetics.Uploaded(it) then
+		return nil -- (a season skin has no face sheet: the portrait comes from its own frames)
+	elseif it and it.Kind == "Skin" and it.Fighter == n and Cosmetics.Uploaded(it) then
 		local sid = tonumber(P.SkinId) or 0
 		return sid > 0 and sid or nil
 	end
@@ -11797,7 +11847,11 @@ function Handlers.Emote(player, id)
 	m:SetAttribute("EmoteN", (m:GetAttribute("EmoteN") or 0) + 1)
 end
 
--- THE SEASON: claim one reward the player has reached
+-- THE SEASON: claim one reward the player has reached, or all of them
+function Handlers.SeasonClaimAll(player)
+	Season.ClaimAll(player)
+end
+
 function Handlers.SeasonClaim(player, level, track)
 	if V.Int(level, 1, 100) and V.OneOf(track, { Free = true, Premium = true }) then
 		Season.Claim(player, level, track)
@@ -15576,8 +15630,10 @@ return Progress
 	                   profile) stays, so a Roblox outage never takes a perk away.
 	  Bundles          (Cosmetics.Bundles) developer products: every item in it is granted for good with its Coins;
 	                   if every item was already owned, Refund coins instead (nothing paid for is ever lost).
-	  Season premium   (Cosmetics.Season.PremiumProduct) unlocks the premium track of the CURRENT season; bought
-	                   again (or after the season), Refund coins instead.
+	  Season premium   (Cosmetics.Season.PremiumProduct) unlocks the premium track of the CURRENT season and pays
+	                   every premium tier already reached; bought again (or after the season), Refund coins instead.
+	  Tier skip        (Cosmetics.Season.TierSkip) one tier of the current season; at the top or with no season
+	                   running, its Refund coins instead.
 	  The club         (Cosmetics.Club.Id, a Roblox subscription "EXP-..."): checked on join with retries and
 	                   whenever Players.UserSubscriptionStatusChanged fires; a check that fails changes nothing.
 	Prices are never stored or shown from here: the shop asks MarketplaceService for each player's live price.
@@ -15585,7 +15641,7 @@ return Progress
 
 	Purchases.Init()   Purchases.CheckPasses(player)   Purchases.CheckClub(player)
 	Purchases.ProcessReceipt(receipt) -> decision   Purchases.ProductOf(productId) -> entry, kind | nil
-	  kind "coins" | "bundle" | "season" | "item" (a Robux exclusive cosmetic: Shop item with Robux = { Key, Id })
+	  kind "coins" | "bundle" | "season" | "skip" | "item" (a Robux exclusive cosmetic: Shop item with Robux = { Key, Id })
 	Purchases.ByKey(key)   Purchases.Simulate(player, key) (the admin panel's test purchase)
 ]]
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -15617,6 +15673,10 @@ function Purchases.ProductOf(productId)
 	if sp and (tonumber(sp.Id) or 0) > 0 and sp.Id == productId then
 		return sp, "season"
 	end
+	local sk = Cosmetics.Season.TierSkip
+	if sk and (tonumber(sk.Id) or 0) > 0 and sk.Id == productId then
+		return sk, "skip"
+	end
 	for _, it in ipairs(DuelConfig.Shop.Items) do
 		if it.Robux and (tonumber(it.Robux.Id) or 0) > 0 and it.Robux.Id == productId then
 			return it, "item"
@@ -15643,6 +15703,9 @@ function Purchases.ByKey(key)
 	end
 	if Cosmetics.Season.PremiumProduct.Key == key then
 		return Cosmetics.Season.PremiumProduct, "season"
+	end
+	if Cosmetics.Season.TierSkip and Cosmetics.Season.TierSkip.Key == key then
+		return Cosmetics.Season.TierSkip, "skip"
 	end
 	for _, it in ipairs(DuelConfig.Shop.Items) do
 		if it.Robux and it.Robux.Key == key then
@@ -15687,11 +15750,12 @@ local function grant(player, entry, kind, d)
 			Profile.ToWheel(d, entry.Id, false) -- (an emote: on the wheel if there is room)
 		end
 	elseif kind == "season" then
-		local S = Cosmetics.Season
-		if Cosmetics.SeasonActive(os.time()) and d.Season.Id == S.Id and not d.Season.Premium then
-			d.Season.Premium = true
-		else -- already premium, or no season running: the Robux still buys something
+		if not Season.Unlock(player, d) then -- already premium, or no season running: the Robux still buys something
 			assert(Profile.Grant(player, Purchases.SeasonRefund, "refund:" .. entry.Key))
+		end
+	elseif kind == "skip" then
+		if not Season.Skip(player, d) then
+			assert(Profile.Grant(player, entry.Refund or 0, "refund:" .. entry.Key))
 		end
 	end
 end
@@ -15710,7 +15774,7 @@ function Purchases.ProcessReceipt(receipt)
 		warn("[Duels] receipt for unknown product " .. tostring(receipt.ProductId) .. ": kept for later")
 		return NOT_YET
 	end
-	if kind == "season" then
+	if kind == "season" or kind == "skip" then
 		Season.Ensure(player) -- the profile is on this season before premium is set
 	end
 	local res = Profile.Receipt(player, tostring(receipt.PurchaseId), function(d)
@@ -15737,7 +15801,7 @@ function Purchases.Simulate(player, key)
 		Profile.SetClub(player, true)
 		return "granted"
 	end
-	if kind == "season" then
+	if kind == "season" or kind == "skip" then
 		Season.Ensure(player)
 	end
 	return Profile.Receipt(player, "test:" .. game:GetService("HttpService"):GenerateGUID(false), function(d)
@@ -16809,6 +16873,8 @@ return SafeStore
 	  Season.AddXp(player, xp)                  season XP (only while a season runs)
 	  Season.Count(player, stat, amount, fighter)   season missions (Progress passes on what it counts)
 	  Season.Claim(player, level, track) -> ok, reason      track "Free" | "Premium"
+	  Season.ClaimAll(player) -> count          every reward reached
+	  Season.Unlock(player, d) / Season.Skip(player, d) -> bool   what the two season products grant (Purchases)
 	  Season.Reached(record) -> level
 	To the client: the profile's Season (Net "Profile") and Net "Progress" { Kind = "Season" | "SeasonMission" }.
 ]]
@@ -16978,6 +17044,47 @@ function Season.Claim(player, level, track)
 	return true
 end
 
+-- CLAIM ALL: everything reached on the tracks this player has -> how many
+function Season.ClaimAll(player)
+	local d = Profile.Get(player)
+	if not d or not Profile.Loaded(player) then
+		return 0
+	end
+	local s = Season.Ensure(player)
+	local def = s and s.Id and Cosmetics.SeasonDef(s.Id)
+	local paid = def and payAll(player, d, def) or 0
+	if paid > 0 then
+		Profile.Changed(player)
+	end
+	return paid
+end
+
+-- THE PREMIUM TRACK BOUGHT (inside Profile.Receipt, so it is saved with the receipt or not at all): premium on, and
+-- every premium tier already reached is paid at once. false: no season running, or bought already
+function Season.Unlock(player, d)
+	local S = Cosmetics.Season
+	local s = d.Season
+	if not Cosmetics.SeasonActive(Season.Now()) or s.Id ~= S.Id or s.Premium then
+		return false
+	end
+	s.Premium = true
+	for level = 1, Cosmetics.SeasonLevel(s.Xp, S) do
+		pay(player, d, S, level, "Premium")
+	end
+	return true
+end
+
+-- A TIER SKIP BOUGHT (inside Profile.Receipt): one whole tier. false: no season running, or already at the top
+function Season.Skip(_, d)
+	local S = Cosmetics.Season
+	local s = d.Season
+	if not Cosmetics.SeasonActive(Season.Now()) or s.Id ~= S.Id or Cosmetics.SeasonLevel(s.Xp, S) >= S.Levels then
+		return false
+	end
+	s.Xp = math.min(s.Xp + S.XpPerLevel, S.Levels * S.XpPerLevel)
+	return true
+end
+
 function Season.Init(remote)
 	net = remote
 end
@@ -17012,7 +17119,7 @@ local GROUPS = {
 	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Release = "Combat", Block = "Combat", Dodge = "Combat", Throw = "Combat", Burst = "Combat", Recover = "Combat", Crouch = "Combat",
 	Queue = "Menu", QueueCpu = "Menu", PartyQueue = "Menu", Train = "Menu", VsCpu = "Menu", Arcade = "Menu", ArcadeNext = "Menu", Tutorial = "Menu",
 	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu", Skip = "Menu", SeenTitle = "Menu",
-	TutorialSkip = "Menu", SaveLoadout = "Menu", UseLoadout = "Menu", Emote = "Menu", SeasonClaim = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", TrainSwap = "Menu", Board = "Menu", BoardHide = "Menu", Reroll = "Menu",
+	TutorialSkip = "Menu", SaveLoadout = "Menu", UseLoadout = "Menu", Emote = "Menu", SeasonClaim = "Menu", SeasonClaimAll = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", TrainSwap = "Menu", Board = "Menu", BoardHide = "Menu", Reroll = "Menu",
 	PartyCreate = "Menu", PartyJoin = "Menu", PartyLeave = "Menu", PartyInvite = "Menu", PartyAnswer = "Menu", PartyTeam = "Menu",
 	PartyMode = "Menu", PartyPlan = "Menu", PartyFighter = "Menu", PartyKick = "Menu", PartyStart = "Menu", PartyMap = "Menu",
 	Admin = "Menu", Report = "Menu",
@@ -19791,14 +19898,25 @@ local function profile()
 	local ok, Shop = pcall(require, script.Parent:WaitForChild("ShopScreen"))
 	return ok and Shop.Data or nil
 end
--- the skin of fighter n, once its art is uploaded (nil: none yet)
-function CharacterSelect.SkinFor(n)
+-- the skins of fighter n whose art is uploaded; a season skin only once it is yours or its season is running
+function CharacterSelect.SkinsFor(n)
+	local list = {}
 	for _, it in ipairs(DuelConfig.Shop.Items) do
-		if it.Kind == "Skin" and it.Fighter == n and DuelConfig.Cosmetics.Uploaded(it) then
+		if it.Kind == "Skin" and it.Fighter == n and DuelConfig.Cosmetics.Uploaded(it) and (not it.Season or CharacterSelect.OwnsSkin(it.Id) or DuelConfig.Cosmetics.SeasonActive(os.time())) then
+			table.insert(list, it)
+		end
+	end
+	return list
+end
+-- the one the second swatch holds: the skin being looked at or worn, else the first (nil: none yet)
+function CharacterSelect.SkinFor(n, view)
+	local list = CharacterSelect.SkinsFor(n)
+	for _, it in ipairs(list) do
+		if it.Id == view then
 			return it
 		end
 	end
-	return nil
+	return list[1]
 end
 function CharacterSelect.WornSkin(name)
 	local d = profile()
@@ -19811,6 +19929,9 @@ function CharacterSelect.OwnsSkin(id)
 end
 -- a palette colour for a skin: the fighter's colour turned the way the skin's Recolor turns the art
 function CharacterSelect.SkinColor(accent, it)
+	if it.Swatch then
+		return it.Swatch
+	end
 	local rc = it.Recolor or { 0, 1, 1 }
 	local h, sat, v = accent:ToHSV()
 	return Color3.fromHSV((h + (rc[1] or 0) / 360) % 1, math.clamp(sat * (rc[2] or 1), 0, 1), math.clamp(v * (rc[3] or 1), 0, 1))
@@ -20525,8 +20646,8 @@ function CharacterSelect.Build(router, stage)
 	-- SKINS: what the strip shows for the fighter under the cursor, and the fighter in the middle in it
 	function self:ShowSkins()
 		local r = Roster[self.Cursor]
-		local skin = r and CharacterSelect.SkinFor(self.Cursor)
 		local worn = r and CharacterSelect.WornSkin(r.Name)
+		local skin = r and CharacterSelect.SkinFor(self.Cursor, self.SkinView or worn)
 		local accent = r and r.Accent or C.Coal
 		for k, sw in ipairs(self.Swatches) do
 			local it = k == 2 and skin or nil -- (1: DEFAULT, 2: the skin)
@@ -20579,7 +20700,11 @@ function CharacterSelect.Build(router, stage)
 		if not r then
 			return
 		end
-		local it = i == 2 and CharacterSelect.SkinFor(self.Cursor) or nil
+		local it = i == 2 and CharacterSelect.SkinFor(self.Cursor, self.SkinView or CharacterSelect.WornSkin(r.Name)) or nil
+		if it and self.SkinView == it.Id then -- pressed again: the fighter's next skin
+			local list = CharacterSelect.SkinsFor(self.Cursor)
+			it = list[(table.find(list, it) or 0) % #list + 1]
+		end
 		if i == 2 and not it then
 			return
 		end
@@ -21907,6 +22032,7 @@ return Confirm
 	    DestroyHost (remove the host when it ends), ZIndex, Still (one frame, not animated; At = share of the loop)
 	CosmeticFx.Stop(fx)    CosmeticFx.Step(now, views?)   (views: the fighters, for emotes over their heads)
 	CosmeticFx.Sticker(parent, sticker, props) -> frame     CosmeticFx.Border(frame, item | nil)
+	CosmeticFx.Banner(plate, item | nil)   a nameplate that moves (a Banner with Anim)
 	CosmeticFx.Emote(model, id) the emote bubble over a body (the server sets EmoteId / EmoteN on it)
 	CosmeticFx.Ko(model, item) a K.O. effect over a body that went down (its style: any Victory style)
 	CosmeticFx.Styles     the style names every Victory item may use
@@ -22167,6 +22293,7 @@ local STICKERS = {
 	Rage = { C = Color3.fromRGB(230, 50, 60), Px = { ".##...##.", "#oo#.#oo#", "#o#...#o#", ".#.....#.", ".........", ".#.....#.", "#o#...#o#", "#oo#.#oo#", ".##...##." } },
 	Crown = { C = Color3.fromRGB(255, 214, 80), Px = { ".........", "#...#...#", "#o.#o#.o#", "#oo#o#oo#", "#ooooooo#", "#ororoor#", "#ooooooo#", "#########", "........." } },
 	Sun = { C = Color3.fromRGB(255, 170, 90), Px = { "#...#...#", ".#..o..#.", "...###...", "..#ooo#..", "#o#oyo#o#", "..#ooo#..", "...###...", ".#..o..#.", "#...#...#" } },
+	Lantern = { C = Color3.fromRGB(255, 130, 60), Px = { "...###...", "..#yyy#..", ".#ooooo#.", "#ooyyyoo#", "#oywwwyo#", "#ooyyyoo#", ".#ooooo#.", "..#yyy#..", "...#r#..." } },
 	Wave = { C = Color3.fromRGB(255, 200, 150), Px = { ".#.#.#...", "#o#o#o#..", "#o#o#o#.#", "#o#o#o##o", "#oooooo#.", "#oooooo#.", ".#ooooo#.", "..#ooo#..", "...###..." } },
 	GG = { Word = "GG", C = Color3.fromRGB(255, 214, 80) },
 	Haha = { Word = "HAHA", C = Color3.fromRGB(255, 214, 80) },
@@ -22255,6 +22382,47 @@ function CosmeticFx.Border(frame, item)
 	return b
 end
 
+-- A NAMEPLATE'S MOVEMENT (a Banner with Anim): embers drifting up it, or a stepped shine crossing it. plate = the
+-- coloured frame; nil or a still banner takes it off. Drawn over the colour and under the words (ZIndex of the plate)
+local plates = {} -- [holder] = { Item, Px }
+function CosmeticFx.Banner(plate, item)
+	local old = plate:FindFirstChild("CosPlate")
+	if old and plates[old] and plates[old].Item == item then
+		return old
+	end
+	if old then
+		plates[old] = nil
+		old:Destroy()
+	end
+	if not (item and item.Kind == "Banner" and item.Anim) then
+		return nil
+	end
+	local z = plate.ZIndex
+	local box = Kit.make("Frame", { Name = "CosPlate", BackgroundTransparency = 1, ClipsDescendants = true, Size = UDim2.fromScale(1, 1), ZIndex = z }, plate)
+	local px = {}
+	for i = 1, item.Anim == "Shine" and 3 or 14 do
+		px[i] = Kit.make("Frame", { Name = "Px", BorderSizePixel = 0, BackgroundColor3 = item.Color2 or C.Gold, ZIndex = z }, box)
+	end
+	plates[box] = { Item = item, Px = px }
+	CosmeticFx.DrawBanner(box, 0.4)
+	return box
+end
+function CosmeticFx.DrawBanner(box, t)
+	local p = plates[box]
+	for i, px in ipairs(p.Px) do
+		if p.Item.Anim == "Shine" then -- three bars, one step apart, once every 2.4 seconds
+			local x = (t % 2.4) / 0.9 * 1.4 - 0.2 - i * 0.05
+			px.Position, px.Size = UDim2.fromScale(math.floor(x * 40) / 40, 0), UDim2.fromScale(0.035, 1)
+			px.BackgroundTransparency = 0.35 + i * 0.15
+		else
+			local life = (t * (0.18 + 0.16 * h(i)) + h(i, 1)) % 1
+			px.Position = UDim2.fromScale(h(i, 2) + math.sin(t * 2 + i) * 0.015, 1 - life * 1.1)
+			px.Size = UDim2.fromScale(0.012, 0.09)
+			px.BackgroundTransparency = math.floor(life * 4) / 4
+		end
+	end
+end
+
 -- IN THE FIGHT -------------------------------------------------------------------------------------------
 local function root(model)
 	return model and (model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart)
@@ -22325,6 +22493,13 @@ function CosmeticFx.Step(now, views)
 			g.Rotation = (now * 90) % 360
 		else
 			borders[g] = nil
+		end
+	end
+	for box in pairs(plates) do
+		if not box.Parent then
+			plates[box] = nil
+		elseif not (Kit.StillMenus or Kit.ReduceMotion) then
+			CosmeticFx.DrawBanner(box, now)
 		end
 	end
 	-- emotes: a new EmoteN on a body shows its bubble (a pop in, a bob, then gone)
@@ -28575,6 +28750,7 @@ function MatchScreens.Step(now)
 		ui.ResOutcome.TextColor3 = not mine and C.Paper or (me == w and C.Gold or C.Red)
 		local banner = wm and DuelConfig.ShopById[wm:GetAttribute("Banner") or ""]
 		ui.ResBand.BackgroundColor3 = banner and banner.Color or rr.Accent
+		CosmeticFx.Banner(ui.ResBand, banner)
 		for _, b in ipairs(ui.ResBeam) do
 			b.BackgroundColor3 = rr.Accent
 		end
@@ -31049,7 +31225,7 @@ return PartyScreen
 	Phone.Specs[screen] = {
 	  Box = "Stage.Box",                       the panel that becomes the whole screen
 	  Pages = { Name = { x, y, w, h, tall } }  scrolling areas; tall = height of what is inside (number or fn(box))
-	  Put = { { "Path", x, y, w, h, In = "Page", Wrap = true, Left = true, Fit = true (refit a slanted Plate), Kids = { Name = { x, y, w, h } } } }
+	  Put = { { "Path", x, y, w, h, In = "Page", Wrap = true, Left = true, Flow = true (hidden ones leave no gap; needs At), Fit = true (refit a slanted Plate), Kids = { Name = { x, y, w, h } } } }
 	          "Row#" = Row1, Row2 ... ("Map_*" = every Map_ in order): x, y, w, h may come from At = fn(i)
 	          a button's Label fills it unless Kids says otherwise
 	  Away = { "Path" }                        not shown on a phone
@@ -31184,7 +31360,7 @@ Phone.Specs = {
 	},
 	Progress = {
 		Box = "Stage.Box",
-		Pages = { Body = { 8, 58, 624, 298, 652 } },
+		Pages = { Body = { 8, 58, 624, 298, 784 } },
 		Away = { "HeadIcon" },
 		Put = {
 			title(), back(), { "Btn_SEASON", 400, 4, 112, 48 },
@@ -31192,11 +31368,26 @@ Phone.Specs = {
 			{ "DailyHead", 0, 54, 620, 16, In = "Body", Left = true },
 			{ "Daily", 0, 76, 624, 192, In = "Body" }, { "Daily.Mission#", At = rows(0, 0, 624, 60, 6), Kids = MISSION },
 			{ "WeeklyHead", 0, 278, 620, 16, In = "Body", Left = true },
-			{ "Weekly", 0, 300, 624, 192, In = "Body" }, { "Weekly.Mission#", At = rows(0, 0, 624, 60, 6), Kids = MISSION },
-			{ "GiftHead", 0, 504, 620, 16, In = "Body", Left = true },
-			{ "Gift#", At = cells(0, 526, 82, 28, 8, 7), In = "Body", Kids = { Amount = { 4, 5, 74, 18 } } },
-			{ "GiftNext", 0, 560, 620, 34, In = "Body", Wrap = true, Left = true },
-			{ "Mastery", 0, 604, 620, 16, In = "Body", Left = true }, { "MasteryBar", 0, 628, 620, 10, In = "Body" },
+			{ "Weekly", 0, 300, 624, 324, In = "Body" }, { "Weekly.Mission#", At = rows(0, 0, 624, 60, 6), Kids = MISSION },
+			{ "GiftHead", 0, 636, 620, 16, In = "Body", Left = true },
+			{ "Gift#", At = cells(0, 658, 82, 28, 8, 7), In = "Body", Kids = { Amount = { 4, 5, 74, 18 } } },
+			{ "GiftNext", 0, 692, 620, 34, In = "Body", Wrap = true, Left = true },
+			{ "Mastery", 0, 736, 620, 16, In = "Body", Left = true }, { "MasteryBar", 0, 760, 620, 10, In = "Body" },
+		},
+	},
+	Season = {
+		Box = "Stage.Box",
+		Pages = { Body = { 8, 58, 624, 298, 882 } },
+		Away = { "HeadIcon", "Season", "Btn_PREV", "Btn_NEXT", "Foot", "MissionNote" }, -- (the row is dragged)
+		Put = {
+			title("Title", 388), back(),
+			{ "Preview", 2, 2, 212, 218, In = "Body", Kids = { Well = { 6, 6, 200, 106 }, ItemName = { 6, 116, 200, 34, Wrap = true }, Kind = { 4, 151, 204, 30, Wrap = true }, State = { 6, 182, 200, 32, Wrap = true } } },
+			{ "Level", 224, 2, 190, 20, In = "Body", Left = true }, { "Xp", 420, 4, 202, 16, In = "Body" }, { "XpBar", 224, 28, 398, 10, In = "Body" },
+			{ "Btn_CLAIMALL", 226, 48, 190, 52, In = "Body", Wrap = true }, { "Btn_PREMIUM", 428, 48, 192, 52, In = "Body", Wrap = true }, { "PremiumNote", 428, 52, 192, 44, In = "Body", Wrap = true },
+			{ "Btn_SKIP", 226, 110, 190, 50, In = "Body", Wrap = true }, { "Left", 224, 172, 398, 16, In = "Body", Left = true },
+			{ "FreeHead", 0, 228, 300, 16, In = "Body", Left = true }, { "Track", 0, 248, 624, 166, In = "Body" }, { "PremHead", 0, 418, 300, 16, In = "Body", Left = true },
+			{ "Tab_DAY", 2, 442, 200, 48, In = "Body" }, { "Tab_WEEK", 210, 442, 202, 48, In = "Body" }, { "Tab_SEASON", 420, 442, 202, 48, In = "Body" },
+			{ "Mission#", At = rows(0, 498, 624, 58, 6), In = "Body", Kids = { Accent = { 0, 0, 4, 58 }, Desc = { 14, 6, 430, 20, Left = true }, Reward = { 14, 34, 430, 16, Left = true }, Count = { 460, 8, 154, 16 }, Bar = { 460, 36, 154, 8 } } },
 		},
 	},
 	Profile = {
@@ -31215,6 +31406,22 @@ Phone.Specs = {
 			{ "Achievements.*", At = rows(0, 0, 624, 42, 4), Kids = { Medal = { 6, 11, 20, 20 }, Name_ = { 36, 3, 440, 17, Left = true }, Desc = { 36, 23, 440, 16, Left = true }, State = { 484, 13, 132, 16 } } },
 			{ "EndHead", 0, 1092, 620, 18, In = "Body", Left = true },
 			{ "Endings", 0, 1114, 624, 200, In = "Body" }, { "Endings.*", At = cells(0, 0, 98, 48, 7, 6) },
+		},
+	},
+	Shop = {
+		Box = "Stage.Box",
+		Pages = { Tabs = { 4, 58, 146, 246, 648 }, List = { 152, 110, 280, 246, 552 } },
+		Away = { "TitleBanner", "Trim", "Stud", "Foot", "TestTag", "TopBar.Purse.CoinName", "Tab_*.Icon", "Card#.Stud", "Card#.Kind", "Panel.Stud", "Panel.Desc", "Chip_*" }, -- (KIND turns through the kinds)
+		Put = {
+			{ "Btn_BACK", 584, 4, 48, 48, Kids = { Label = { 8, 14, 32, 20 } } },
+			{ "TopBar", 124, 4, 452, 48, Kids = { Purse = { 4, 4, 150, 40, Kids = { Coins = { 32, 11, 114, 18, Left = true } } }, Search = { 160, 0, 288, 48 }, Btn_OWNED = { 28, 54, 420, 48 } } },
+			{ "Tab_*", At = rows(0, 0, 144, 48, 6), In = "Tabs", Flow = true, Kids = { Label = { 2, 16, 140, 16 } } },
+			{ "Load#", At = cells(152, 58, 62, 48, 4, 5), Wrap = true },
+			{ "Btn_WEAR", 486, 58, 72, 48 }, { "Btn_SAVE", 562, 58, 72, 48 }, { "Btn_KIND", 4, 308, 146, 48, Wrap = true },
+			{ "Card#", At = cells(0, 2, 136, 158, 6, 2), In = "List", Kids = { Well = { 5, 5, 126, 74 }, ItemName = { 2, 82, 132, 48, Wrap = true }, PriceBox = { 4, 134, 128, 20, Kids = { Price = { 1, 2, 126, 16 } } }, Ribbon = { 54, 2, 80, 18, Kids = { Label = { 3, 2, 74, 14 } } } } },
+			{ "Btn_PREV", 0, 498, 80, 48, In = "List" }, { "Page", 84, 514, 108, 16, In = "List" }, { "Btn_NEXT", 196, 498, 80, 48, In = "List" }, { "Empty", 152, 200, 250, 34, Wrap = true },
+			{ "Panel", 436, 110, 200, 246, Kids = { Well = { 6, 6, 188, 92 }, ItemName = { 4, 102, 192, 34, Wrap = true }, Kind = { 4, 138, 192, 30, Wrap = true }, PriceLine = { 4, 171, 192, 18, Kids = { Coin = { 26, 0, 18, 18 } } }, Btn_ACTION = { 6, 193, 188, 48 } } },
+			{ "Modal.Window", 100, 70, 440, 220, Kids = { Question = { 12, 14, 416, 44, Wrap = true }, PriceLine = { 60, 66, 320, 26 }, After = { 12, 104, 416, 18 }, Btn_YES = { 16, 150, 196, 54 }, Btn_NO = { 228, 150, 196, 54 } } },
 		},
 	},
 	Settings = {
@@ -31517,6 +31724,13 @@ local function lay(S)
 		end
 	end
 	local headX = Phone.HeadX(k)
+	local flow = {} -- Flow = true: only the parts that show take a place in the row
+	for _, it in ipairs(S.Items) do
+		if it.E.Flow and it.O.Visible then
+			flow[it.E] = (flow[it.E] or 0) + 1
+			it.X, it.Y = it.E.At(flow[it.E])
+		end
+	end
 	for _, it in ipairs(S.Items) do
 		local o = it.O
 		if it.In then
@@ -33160,6 +33374,7 @@ local Progression = require(RS.Duels:WaitForChild("Progression"))
 local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
 local Endings = require(RS.Duels:WaitForChild("Endings"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local EndingScreen = require(script.Parent:WaitForChild("EndingScreen"))
 local ReportScreen = require(script.Parent:WaitForChild("ReportScreen"))
@@ -33206,6 +33421,7 @@ local function refresh()
 	local banner = DuelConfig.ShopById[eq.Banner or ""]
 	local title = DuelConfig.ShopById[eq.Title or ""]
 	ui.Plate.BackgroundColor3 = banner and banner.Color or C.Plum
+	CosmeticFx.Banner(ui.Plate, banner)
 	ui.PlateName.Text = myName()
 	ui.PlateTitle.Text = title and title.Name or "NO TITLE YET"
 	ui.PlateTitle.TextColor3 = title and C.Gold or C.Paper
@@ -33524,7 +33740,7 @@ function ProgressScreen.Event(t)
 	elseif t.Kind == "Ending" and t.First then
 		msg = "NEW ENDING IN YOUR PROFILE: " .. tostring(t.Fighter)
 	elseif t.Kind == "Season" then
-		msg = "SEASON LEVEL " .. tostring(t.Level) .. "!  A REWARD IS WAITING"
+		msg = "SEASON TIER " .. tostring(t.Level) .. " REACHED"
 	elseif t.Kind == "SeasonMission" then
 		msg = "SEASON MISSION DONE: " .. tostring(t.Text) .. "  +" .. tostring(t.Xp) .. " SEASON XP"
 	elseif t.Kind == "SeasonPaid" then
@@ -33564,10 +33780,18 @@ function ProgressScreen.Build(r, stage, remote)
 	end
 	-- weekly missions
 	Kit.text(box, { Name = "WeeklyHead", Text = "WEEKLY MISSIONS     NEW EVERY MONDAY", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.53), Size = UDim2.fromScale(0.6, 0.04) })
-	local weekly = Kit.make("Frame", { Name = "Weekly", BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, 0.58), Size = UDim2.fromScale(0.92, 0.2) }, box)
+	local weekly = Kit.make("Frame", { Name = "Weekly", BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, 0.575), Size = UDim2.fromScale(0.92, 0.22) }, box)
 	ui.Weekly = {}
 	for i = 1, P.Missions.Weekly do
-		ui.Weekly[i] = missionRow(weekly, "Mission" .. i, (i - 1) * 0.34, C.Plum)
+		local r = missionRow(weekly, "Mission" .. i, math.floor((i - 1) / 2) * 0.34, C.Plum) -- (two columns)
+		r.Position = UDim2.fromScale((i - 1) % 2 * 0.505, r.Position.Y.Scale)
+		r.Size = UDim2.fromScale(0.495, 0.29)
+		r.Star.Size, r.Star.Position = UDim2.fromScale(0.07, 0.64), UDim2.fromScale(0.02, 0.18)
+		r.Desc.Position, r.Desc.Size = UDim2.fromScale(0.1, 0.1), UDim2.fromScale(0.62, 0.42)
+		r.Reward.Position, r.Reward.Size = UDim2.fromScale(0.1, 0.58), UDim2.fromScale(0.62, 0.32)
+		r.Count.Position, r.Count.Size = UDim2.fromScale(0.74, 0.15), UDim2.fromScale(0.23, 0.4)
+		r.Bar.Position, r.Bar.Size = UDim2.fromScale(0.74, 0.64), UDim2.fromScale(0.23, 0.16)
+		ui.Weekly[i] = r
 	end
 	-- login gifts
 	Kit.text(box, { Name = "GiftHead", Text = "LOGIN GIFTS", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.8), Size = UDim2.fromScale(0.2, 0.035) })
@@ -34924,44 +35148,63 @@ title(Scenes.TitleShort, false)
 return Scenes
 ]==],
 ["SeasonScreen"] = [==[--[[
-	SEASON SCREEN  (StarterPlayerScripts.Duels.SeasonScreen)   the season track
-	Only reachable while a season runs (Duels.Cosmetics.SeasonActive: both dates set, now between them): the
-	PROGRESS screen shows its SEASON button only then, so a half-made pass is never on screen.
-	Shows: the season's name and the time left, your season level and XP, the FREE and PREMIUM rewards ten
-	levels at a time (locked / CLAIM / CLAIMED), the season missions with their progress, and the premium track's
-	state (UNLOCK with its live price from Roblox when the product is set up; "NOT ON SALE" while its id is 0).
-	Everything comes from the server (the profile's Season); the only requests are Net "SeasonClaim" level,
-	track and Roblox's own purchase window for the premium track.
+	SEASON SCREEN  (StarterPlayerScripts.Duels.SeasonScreen)   the battle pass
+	Only reachable while a season runs (Duels.Cosmetics.SeasonActive): the PROGRESS screen shows its SEASON button
+	only then, so a half-made pass is never on screen.
+	  The track     every tier in one row you drag, wheel or arrow along: FREE above, PREMIUM below, your progress in
+	                between. A padlock = premium not bought or tier not reached; a gold edge = press to claim; CLAIMED.
+	  The preview   whatever tier you point at, playing on a fighter: skins on their own fighter, effects, poses and
+	                emotes on the one you picked, plates and frames as they look. Everything is shown before buying.
+	  CLAIM ALL, UNLOCK PREMIUM (its live price from Roblox; not offered before the product exists and every skin on
+	  the track is uploaded), SKIP A TIER (optional; hidden while its product id is 0).
+	  Missions      TODAY and THIS WEEK (the account's own missions: their XP counts here) and THE SEASON's.
+	Only 11 columns exist; they are moved and refilled as the row scrolls.
+	Everything comes from the server (the profile). Requests: Net "SeasonClaim" tier, track; Net "SeasonClaimAll";
+	and Roblox's own purchase window.
 	SeasonScreen.Build(router, stage, net) -> screen    SeasonScreen.Apply(profile)    SeasonScreen.Data
 	SeasonScreen.Available() -> bool    SeasonScreen.Left(now) -> "12D 4H" | "3H 20M"
+	SeasonScreen.Select(tier, track, quiet)    SeasonScreen.ScrollTo(tier, now)    SeasonScreen.Cell(tier, track) -> cell | nil
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Progression = require(RS.Duels:WaitForChild("Progression"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
+local ShopScreen = require(script.Parent:WaitForChild("ShopScreen"))
 
-local SeasonScreen = { Data = nil, Page = 1 }
+local SeasonScreen = { Data = nil, X = 0, Tier = 1, Track = "Free", Tab = "Day" }
 local C = Kit.C
 local COS = DuelConfig.Cosmetics
 local S = COS.Season
-local PER = 10
+local POOL = 11
+local GREEN, PURPLE = Color3.fromRGB(64, 186, 84), Color3.fromRGB(150, 90, 236)
+local TRACKS = { "Free", "Premium" }
+local ICON = { Trail = "Dash", Spark = "Burst", UltFx = "Beam", Victory = "Trophy", Ko = "Slam", Title = "Medal", Banner = "Profile" }
 local ui = {}
 local router, net
-local premiumPrice
+local prices, asked = {}, {}
+local drag
 
 function SeasonScreen.Available(now)
 	return COS.SeasonActive(now or os.time())
 end
 
 function SeasonScreen.Left(now)
-	local s = math.max(0, (tonumber(S.EndsAt) or 0) - (now or os.time()))
+	local s = math.max(0, COS.SeasonEnds(S) - (now or os.time()))
 	local d, h, m = math.floor(s / 86400), math.floor(s % 86400 / 3600), math.floor(s % 3600 / 60)
 	if d > 0 then
 		return d .. "D " .. h .. "H"
 	end
 	return h .. "H " .. m .. "M"
+end
+
+local function leftText()
+	return "ENDS IN " .. SeasonScreen.Left() .. "  (" .. string.upper(os.date("!%d %b", COS.SeasonEnds(S))) .. ")"
 end
 
 local function button(parent, name, label, props, color)
@@ -34970,30 +35213,278 @@ local function button(parent, name, label, props, color)
 		b[k] = v
 	end
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
-	Kit.cap(Kit.text(b, { Name = "Label", Text = label, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) }), 22)
+	Kit.cap(Kit.text(b, { Name = "Label", Text = label, TextWrapped = true, Position = UDim2.fromScale(0.05, 0.2), Size = UDim2.fromScale(0.9, 0.6) }), 20)
 	return b
 end
 
-local function rewardText(r)
-	if not r then
-		return ""
-	end
-	if r.Coins then
-		return r.Coins .. " COINS"
-	end
-	local it = DuelConfig.ShopById[r.Item or ""]
-	return it and it.Name or "?"
-end
-
-local function rewardKind(r)
-	local it = r and r.Item and DuelConfig.ShopById[r.Item]
-	return it and COS.Kinds[it.Kind] and COS.Kinds[it.Kind].Label or (r and r.Coins and "CLASH COINS" or "")
+-- how many tiers are in view (a phone's row is narrower)
+local function seen()
+	return Kit.Compact() and 6 or 9
 end
 
 local function season()
 	local d = SeasonScreen.Data
 	local s = d and d.Season
 	return s and s.Id == S.Id and s or nil
+end
+
+-- what a tier's reward is for this player: "none" | "claimed" | "claim" | "tier" (not reached) | "premium"
+local function stateOf(lv, track)
+	local s = season()
+	if not S[track][lv] then
+		return "none"
+	end
+	if s and s[track == "Premium" and "Prem" or "Free"][tostring(lv)] then
+		return "claimed"
+	end
+	if track == "Premium" and not (s and s.Premium) then
+		return "premium"
+	end
+	return s and lv <= COS.SeasonLevel(s.Xp, S) and "claim" or "tier"
+end
+
+local function itemOf(r)
+	return r and r.Item and DuelConfig.ShopById[r.Item] or nil
+end
+
+-- a live price from Roblox, asked once: "R$ 99" or nil
+local function price(id)
+	if prices[id] == nil and not asked[id] then
+		asked[id] = true
+		task.spawn(function()
+			local ok, info = pcall(function()
+				return MarketplaceService:GetProductInfo(id, Enum.InfoType.Product)
+			end)
+			if ok and type(info) == "table" and type(info.PriceInRobux) == "number" then
+				prices[id] = "R$ " .. info.PriceInRobux
+				SeasonScreen.Refresh()
+			else
+				asked[id] = nil -- (asked again next time the screen opens)
+			end
+		end)
+	end
+	return prices[id]
+end
+
+-- THE PREVIEW: the reward playing on a fighter -----------------------------------------------------------
+local function clearWell()
+	CosmeticFx.Stop(ui.Fx)
+	ui.Fx, ui.Actor = nil, nil
+	for _, c in ipairs(ui.Well:GetChildren()) do
+		if c:IsA("GuiObject") and c.Name ~= "Glow" and c.Name ~= "Floor" then
+			c:Destroy()
+		end
+	end
+end
+
+local function preview()
+	local lv, track = SeasonScreen.Tier, SeasonScreen.Track
+	local r = S[track][lv]
+	local it = itemOf(r)
+	local key = tostring(r and (r.Item or r.Coins)) .. ":" .. tostring(router and router.Chosen)
+	if ui.Shown ~= key then
+		ui.Shown = key
+		clearWell()
+		local well = ui.Well
+		local z = well.ZIndex + 2
+		if r and r.Coins then
+			Kit.icon(well, "Coin", C.Gold, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.5, 0.5), ZIndex = z })
+		elseif it then
+			local kind = it.Kind
+			local n = kind == "Skin" and it.Fighter or router and router.Chosen or 1
+			local flat = kind == "Border" or kind == "Banner" or kind == "Title"
+			if flat then
+				ShopScreen.DrawItem(Kit.make("Frame", { Name = "Item", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = z }, well), it, true)
+			else
+				local rec = FighterArt.Sprite(well, n, { Name = "Actor", Size = UDim2.fromScale(0.94, 0.92), Position = UDim2.fromScale(0.5, 0.96), ZIndex = z })
+				rec.Skin = kind == "Skin" and it.Id or nil
+				ui.Actor = { Rec = rec, Kind = kind, Next = 0 }
+				if kind == "Emote" then
+					CosmeticFx.Bubble(well, it.Sticker, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.78, 0.05), Size = UDim2.fromScale(0.26, 0.3), ZIndex = z + 1 })
+				elseif kind ~= "Skin" then
+					ui.Fx = CosmeticFx.Play(well, it, { ZIndex = z + 1, Clip = true })
+				end
+			end
+		end
+	end
+	ui.ItemName.Text = not r and "NO REWARD HERE" or it and it.Name or (r.Coins .. " CLASH COINS")
+	local kind = it and COS.Kinds[it.Kind]
+	ui.Kind.Text = "TIER " .. lv .. "  /  " .. (track == "Premium" and "PREMIUM" or "FREE") .. (kind and "  /  " .. kind.Label or "")
+	ui.Kind.TextColor3 = track == "Premium" and C.Gold or C.Cyan
+	local st = stateOf(lv, track)
+	ui.State.Text = it and not COS.Uploaded(it) and "ITS COLOURS ARE NOT UPLOADED YET: SHOWN IN THE FIGHTER'S OWN"
+		or st == "claimed" and "YOURS" or st == "claim" and "PRESS IT TO CLAIM" or st == "premium" and "ON THE PREMIUM TRACK" or st == "tier" and "REACH TIER " .. lv .. " TO CLAIM IT" or ""
+	ui.State.TextColor3 = st == "claim" and C.Gold or C.Dim
+end
+
+-- the fighter acts the reward out again every few seconds: a swing for trails and hit effects, a win, a fall
+local ACT = { Trail = { "J1", 1 }, Spark = { "J1", 1 }, UltFx = { "special1", 2.4 }, Victory = { "victory", 4 }, Ko = { "knockdown", 2 }, Skin = { "J3", 3 } }
+local function act(now)
+	local a = ui.Actor
+	local move = a and ACT[a.Kind]
+	if move and now >= a.Next and not Kit.StillMenus then
+		a.Next = now + move[2]
+		FighterArt.PlayHold(a.Rec, move[1], move[2] * 0.5)
+	end
+end
+
+-- THE ROW ------------------------------------------------------------------------------------------------
+local function fill(cell, lv, track)
+	local r = S[track][lv]
+	local key = lv .. track
+	if cell.Key ~= key then
+		cell.Key = key
+		for _, c in ipairs(cell.Pic:GetChildren()) do
+			if c:IsA("GuiObject") then
+				c:Destroy()
+			end
+		end
+		local it = itemOf(r)
+		local z = cell.Pic.ZIndex + 1
+		local mid = { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.9), ZIndex = z }
+		if it and it.Kind == "Skin" then
+			local rec = FighterArt.Sprite(cell.Pic, it.Fighter, { Name = "Bust", Size = UDim2.fromScale(1, 1), ZIndex = z }, "face")
+			rec.Skin, rec.Still = it.Id, true
+		elseif it and it.Kind == "Emote" then
+			CosmeticFx.Sticker(cell.Pic, it.Sticker, mid)
+		elseif it and it.Kind == "Border" then
+			local sq = Kit.make("Frame", { Name = "Square", BackgroundColor3 = C.Navy, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.7, 0.7), ZIndex = z }, cell.Pic)
+			Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, sq)
+			CosmeticFx.Border(sq, it)
+		elseif r then
+			local ic = Kit.icon(cell.Pic, it and ICON[it.Kind] or "Coin", it and it.Color or C.Gold, mid)
+			Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, ic)
+		end
+		local short = { UltFx = "ULTIMATE", Spark = "SPARKS", Banner = "PLATE", Border = "FRAME", Ko = "K.O.", Victory = "POSE" }
+		cell.Amount.Text = r and (it and (short[it.Kind] or it.Kind:upper()) or tostring(r.Coins)) or "-"
+	end
+	local st = stateOf(lv, track)
+	cell.Tier, cell.Track = lv, track
+	cell.Frame.BackgroundTransparency = r and 0 or 0.75
+	cell.Frame.BackgroundColor3 = st == "claimed" and C.Navy or st == "claim" and C.Plum or C.Coal
+	cell.Pic.Visible = r ~= nil
+	cell.Shade.Visible = st == "tier" or st == "premium"
+	cell.Lock.Visible = st == "premium"
+	cell.Done.Visible = st == "claimed"
+	cell.Amount.Visible = st ~= "claimed"
+	cell.Amount.TextColor3 = st == "claim" and C.Gold or C.Paper
+	local on = SeasonScreen.Tier == lv and SeasonScreen.Track == track
+	cell.Edge.Color = on and C.Paper or st == "claim" and C.Gold or C.Ink
+	cell.Edge.Thickness = on and 4 or 3
+end
+
+local function row()
+	local V = seen()
+	local max = math.max(0, S.Levels - V)
+	SeasonScreen.X = math.clamp(SeasonScreen.X, 0, max)
+	local s = season()
+	local level = s and COS.SeasonLevel(s.Xp, S) or 0
+	ui.Rail.Size = UDim2.fromScale(S.Levels / V, 1)
+	ui.Rail.Position = UDim2.fromScale(-SeasonScreen.X / V, 0)
+	local part = s and level < S.Levels and (s.Xp % S.XpPerLevel) / S.XpPerLevel or 0
+	ui.Line.Fill.Size = UDim2.fromScale(math.clamp((level - 0.5 + part) / S.Levels, 0, 1), 1)
+	local first = math.floor(SeasonScreen.X)
+	for i = 0, POOL - 1 do -- column i holds the tier that is i modulo POOL, so scrolling refills only the ones that left
+		local lv = first + (i - first) % POOL + 1
+		local col = ui.Cols[i + 1]
+		col.Frame.Visible = lv <= S.Levels and lv <= first + V + 1
+		if col.Frame.Visible then
+			col.Frame.Position = UDim2.fromScale((lv - 1) / S.Levels, 0)
+			col.Frame.Size = UDim2.fromScale(1 / S.Levels, 1)
+			col.Num.Text = tostring(lv)
+			col.Num.TextColor3 = lv <= level and C.Ink or C.Dim
+			col.Num.BackgroundColor3 = lv <= level and C.Gold or C.Ink
+			for _, track in ipairs(TRACKS) do
+				fill(col[track], lv, track)
+			end
+		end
+	end
+	ui.Prev.Visible, ui.Next.Visible = SeasonScreen.X > 0, SeasonScreen.X < max
+end
+
+function SeasonScreen.Cell(lv, track)
+	for _, col in ipairs(ui.Cols or {}) do
+		local c = col[track]
+		if c.Tier == lv and col.Frame.Visible then
+			return c
+		end
+	end
+	return nil
+end
+
+function SeasonScreen.ScrollTo(lv, now)
+	local V = seen()
+	local to = math.clamp(lv - 0.5 - V / 2, 0, math.max(0, S.Levels - V))
+	ui.Going = nil
+	if now or Kit.StillMenus or Kit.ReduceMotion then
+		SeasonScreen.X = to
+		row()
+	else
+		ui.Going = to
+	end
+end
+
+function SeasonScreen.Select(lv, track, quiet)
+	SeasonScreen.Tier, SeasonScreen.Track = math.clamp(lv, 1, S.Levels), track
+	if not quiet then
+		UISound.Play("Move")
+	end
+	local V = seen()
+	if lv - 1 < SeasonScreen.X or lv > SeasonScreen.X + V then
+		SeasonScreen.ScrollTo(lv)
+	end
+	row()
+	preview()
+end
+
+local function claim(lv, track)
+	if stateOf(lv, track) == "claim" then
+		UISound.Play("Confirm")
+		net:FireServer("SeasonClaim", lv, track)
+	end
+end
+
+-- MISSIONS -----------------------------------------------------------------------------------------------
+local function missions()
+	local list = {} -- { Text, N, Goal, Xp }
+	local d, s = SeasonScreen.Data, season()
+	if SeasonScreen.Tab == "Season" then
+		for _, m in ipairs(S.Missions) do
+			local n = s and s.Stats[m.Stat]
+			if type(n) == "table" then -- (a set: different fighters)
+				local c = 0
+				for _ in pairs(n) do
+					c += 1
+				end
+				n = c
+			end
+			table.insert(list, { m.Text, s and s.Done[m.Id] and m.Goal or tonumber(n) or 0, m.Goal, m.Xp })
+		end
+	else
+		local g = d and d.Prog
+		for _, e in ipairs(g and (SeasonScreen.Tab == "Day" and g.Daily or g.Weekly) or {}) do
+			local m = Progression.Mission(e.Id)
+			if m then
+				table.insert(list, { m.Text, e.N, m.Goal, m.Xp })
+			end
+		end
+	end
+	for k, b in pairs(ui.Tabs) do
+		b.BackgroundColor3 = k == SeasonScreen.Tab and C.Red or C.Navy
+	end
+	for i, r in ipairs(ui.Missions) do
+		local m = list[i]
+		r.Visible = m ~= nil
+		if m then
+			local done = m[2] >= m[3]
+			r.Desc.Text = m[1]
+			r.Desc.TextColor3 = done and C.Dim or C.Paper
+			r.Reward.Text = "+" .. m[4] .. " SEASON XP"
+			r.Count.Text = done and "DONE" or (math.min(m[2], m[3]) .. " / " .. m[3])
+			r.Count.TextColor3 = done and C.Gold or C.Paper
+			r.Bar.Fill.Size = UDim2.fromScale(math.clamp(m[2] / m[3], 0, 1), 1)
+		end
+	end
 end
 
 local function refresh()
@@ -35004,77 +35495,41 @@ local function refresh()
 	local xp = s and s.Xp or 0
 	local level = COS.SeasonLevel(xp, S)
 	local into = level >= S.Levels and S.XpPerLevel or xp - level * S.XpPerLevel
-	ui.Title.Text = S.Name
-	ui.Left.Text = "ENDS IN " .. SeasonScreen.Left()
-	ui.Level.Text = "SEASON LEVEL " .. level .. " / " .. S.Levels
-	ui.Xp.Text = level >= S.Levels and "MAX" or (into .. " / " .. S.XpPerLevel .. " XP")
+	ui.Left.Text = leftText()
+	ui.Level.Text = "TIER " .. level .. " / " .. S.Levels
+	ui.Xp.Text = level >= S.Levels and "ALL TIERS REACHED" or (into .. " / " .. S.XpPerLevel .. " XP")
 	ui.XpBar.Fill.Size = UDim2.fromScale(math.clamp(into / S.XpPerLevel, 0, 1), 1)
-	-- the premium track
+	-- CLAIM ALL
+	local waiting = 0
+	for lv = 1, level do
+		for _, track in ipairs(TRACKS) do
+			waiting += stateOf(lv, track) == "claim" and 1 or 0
+		end
+	end
+	ui.ClaimAll.Label.Text = waiting > 0 and "CLAIM ALL (" .. waiting .. ")" or "NOTHING TO CLAIM"
+	ui.ClaimAll.BackgroundColor3 = waiting > 0 and GREEN or C.Coal
+	ui.ClaimAll.AutoButtonColor = waiting > 0
+	ui.Waiting = waiting
+	-- the premium track and the tier skip
 	local premium = s and s.Premium
-	local pid = tonumber(S.PremiumProduct.Id) or 0
-	ui.Premium.Visible = not premium and pid > 0
-	ui.PremiumNote.Text = premium and "PREMIUM TRACK UNLOCKED" or (pid > 0 and "" or "PREMIUM TRACK: NOT ON SALE")
+	local sale = COS.PremiumOnSale(S)
+	ui.Premium.Visible = not premium and sale
+	ui.PremiumNote.Visible = not ui.Premium.Visible
+	ui.PremiumNote.Text = premium and "PREMIUM TRACK UNLOCKED" or "PREMIUM TRACK: NOT ON SALE YET"
 	ui.PremiumNote.TextColor3 = premium and C.Gold or C.Dim
-	if pid > 0 and not premium then
-		if premiumPrice == nil then
-			premiumPrice = false
-			task.spawn(function()
-				local ok, info = pcall(function()
-					return MarketplaceService:GetProductInfo(pid, Enum.InfoType.Product)
-				end)
-				premiumPrice = ok and type(info) == "table" and type(info.PriceInRobux) == "number" and info.PriceInRobux or nil
-				refresh()
-			end)
-		end
-		ui.Premium.Label.Text = premiumPrice and ("UNLOCK PREMIUM  R$ " .. premiumPrice) or "UNLOCK PREMIUM"
+	if ui.Premium.Visible then
+		local p = price(S.PremiumProduct.Id)
+		ui.Premium.Label.Text = p and ("UNLOCK PREMIUM  " .. p) or "UNLOCK PREMIUM"
 	end
-	-- the track, ten levels a page
-	local pages = math.ceil(S.Levels / PER)
-	SeasonScreen.Page = math.clamp(SeasonScreen.Page, 1, pages)
-	ui.Page.Text = SeasonScreen.Page .. " / " .. pages
-	for i, col in ipairs(ui.Cols) do
-		local lv = (SeasonScreen.Page - 1) * PER + i
-		col.Num.Text = tostring(lv)
-		col.Num.TextColor3 = lv <= level and C.Gold or C.Dim
-		for _, track in ipairs({ "Free", "Premium" }) do
-			local cell = col[track]
-			local r = S[track][lv]
-			local claimed = s and s[track == "Premium" and "Prem" or "Free"][tostring(lv)]
-			local reached = lv <= level
-			local open = reached and (track == "Free" or premium)
-			cell.Reward.Text = rewardText(r)
-			cell.Kind.Text = rewardKind(r)
-			cell.Reward.TextTransparency = r and (reached and 0 or 0.35) or 1
-			cell.Frame.BackgroundColor3 = not r and C.Ink or (claimed and C.Navy or (open and C.Plum or C.Coal))
-			cell.Edge.Color = r and open and not claimed and C.Gold or C.Ink
-			cell.Claim.Visible = r ~= nil and open and not claimed
-			cell.Done.Visible = r ~= nil and claimed == true
-			cell.Lock.Visible = r ~= nil and not open and not claimed
-			cell.Entry = r and open and not claimed and { lv, track } or nil
-		end
+	local skip = S.TierSkip and tonumber(S.TierSkip.Id) or 0
+	ui.Skip.Visible = skip > 0 and level < S.Levels
+	if ui.Skip.Visible then
+		local p = price(skip)
+		ui.Skip.Label.Text = p and ("SKIP A TIER  " .. p) or "SKIP A TIER"
 	end
-	-- season missions
-	for i, row in ipairs(ui.Missions) do
-		local m = S.Missions[i]
-		row.Visible = m ~= nil
-		if m then
-			local n = s and s.Stats[m.Stat]
-			if type(n) == "table" then
-				local c = 0
-				for _ in pairs(n) do
-					c += 1
-				end
-				n = c
-			end
-			n = math.min(tonumber(n) or 0, m.Goal)
-			local done = s and s.Done[m.Id]
-			row.Desc.Text = m.Text
-			row.Count.Text = done and "DONE" or (n .. " / " .. m.Goal)
-			row.Count.TextColor3 = done and C.Gold or C.Paper
-			row.Reward.Text = "+" .. m.Xp .. " SEASON XP"
-			row.Bar.Fill.Size = UDim2.fromScale(done and 1 or n / m.Goal, 1)
-		end
-	end
+	row()
+	missions()
+	preview()
 end
 SeasonScreen.Refresh = refresh
 
@@ -35087,86 +35542,161 @@ end
 
 function SeasonScreen.Build(r, stage, remote)
 	router, net = r, remote
-	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.86, 0.86) })
+	local L, R = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
+	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.9) })
 	ui.Box = box
-	local head = Kit.header(box, { Title = S.Name, Icon = "Star", X = 0.03, Y = 0.03, Height = 0.06, Width = 0.6, NoRule = true, Aspect = (0.86 * 16) / (0.86 * 9) })
-	ui.Title = head.Title
-	ui.Left = Kit.text(box, { Name = "Left", Text = "", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.62, 0.04), Size = UDim2.fromScale(0.35, 0.04) })
-	ui.Level = Kit.text(box, { Name = "Level", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.115), Size = UDim2.fromScale(0.3, 0.04) })
-	local bar = Kit.make("Frame", { Name = "XpBar", BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.33, 0.125), Size = UDim2.fromScale(0.3, 0.025) }, box)
-	Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, Size = UDim2.fromScale(0, 1) }, bar)
-	ui.XpBar = bar
-	ui.Xp = Kit.text(box, { Name = "Xp", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.64, 0.12), Size = UDim2.fromScale(0.14, 0.035) })
-	ui.PremiumNote = Kit.text(box, { Name = "PremiumNote", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.62, 0.17), Size = UDim2.fromScale(0.35, 0.03) })
-	ui.Premium = button(box, "Btn_PREMIUM", "UNLOCK PREMIUM", { Position = UDim2.fromScale(0.75, 0.105), Size = UDim2.fromScale(0.22, 0.06), Visible = false }, Color3.fromRGB(150, 90, 236))
-	ui.Premium.Activated:Connect(function()
-		local pid = tonumber(S.PremiumProduct.Id) or 0
-		if pid > 0 then
-			UISound.Play("Select")
-			MarketplaceService:PromptProductPurchase(Players.LocalPlayer, pid) -- Roblox's own confirm; the server grants
+	Kit.header(box, { Title = S.Name:match(":%s*(.+)$") or S.Name, Icon = "Star", X = 0.03, Y = 0.03, Height = 0.06, Width = 0.5, NoRule = true, Aspect = 16 / 9 })
+	Kit.text(box, { Name = "Season", Text = S.Name:match("^(.-):") or "", TextColor3 = C.Dim, TextXAlignment = R, Position = UDim2.fromScale(0.62, 0.03), Size = UDim2.fromScale(0.35, 0.026) })
+	ui.Left = Kit.text(box, { Name = "Left", Text = "", TextColor3 = C.Cyan, TextXAlignment = R, Position = UDim2.fromScale(0.62, 0.062), Size = UDim2.fromScale(0.35, 0.028) })
+	-- the preview
+	local pv = Kit.make("Frame", { Name = "Preview", BackgroundColor3 = C.Navy, Position = UDim2.fromScale(0.03, 0.12), Size = UDim2.fromScale(0.26, 0.47) }, box)
+	Kit.make("UIStroke", { Color = C.Gold, Thickness = 3 }, pv)
+	ui.Well = Kit.make("Frame", { Name = "Well", BackgroundColor3 = C.Ink, ClipsDescendants = true, Position = UDim2.fromScale(0.03, 0.03), Size = UDim2.fromScale(0.94, 0.68), ZIndex = 2 }, pv)
+	for i = 1, 3 do -- a stepped glow behind and the boards under the fighter
+		Kit.make("Frame", { Name = "Glow", BackgroundColor3 = C.Gold, BackgroundTransparency = 0.95 - i * 0.03, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromScale(1.05 - i * 0.24, 0.98 - i * 0.2), ZIndex = 2 }, ui.Well)
+	end
+	Kit.make("Frame", { Name = "Floor", BackgroundColor3 = Kit.Wood, Position = UDim2.fromScale(0, 0.9), Size = UDim2.fromScale(1, 0.1), ZIndex = 2 }, ui.Well)
+	Kit.make("Frame", { Name = "Floor", BackgroundColor3 = Kit.Brass, Position = UDim2.fromScale(0, 0.89), Size = UDim2.fromScale(1, 0.012), ZIndex = 2 }, ui.Well)
+	ui.ItemName = Kit.text(pv, { Name = "ItemName", Text = "", TextWrapped = true, Position = UDim2.fromScale(0.04, 0.73), Size = UDim2.fromScale(0.92, 0.1) })
+	ui.Kind = Kit.text(pv, { Name = "Kind", Text = "", Position = UDim2.fromScale(0.03, 0.845), Size = UDim2.fromScale(0.94, 0.045) })
+	ui.State = Kit.text(pv, { Name = "State", Text = "", TextWrapped = true, Position = UDim2.fromScale(0.03, 0.905), Size = UDim2.fromScale(0.94, 0.07) })
+	-- your progress and the buttons
+	ui.Level = Kit.text(box, { Name = "Level", Text = "", TextXAlignment = L, Position = UDim2.fromScale(0.32, 0.12), Size = UDim2.fromScale(0.25, 0.045) })
+	ui.Xp = Kit.text(box, { Name = "Xp", Text = "", TextColor3 = C.Dim, TextXAlignment = R, Position = UDim2.fromScale(0.72, 0.13), Size = UDim2.fromScale(0.25, 0.03) })
+	ui.XpBar = Kit.make("Frame", { Name = "XpBar", BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.32, 0.175), Size = UDim2.fromScale(0.65, 0.02) }, box)
+	Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, Size = UDim2.fromScale(0, 1) }, ui.XpBar)
+	ui.ClaimAll = button(box, "Btn_CLAIMALL", "CLAIM ALL", { Position = UDim2.fromScale(0.32, 0.215), Size = UDim2.fromScale(0.2, 0.065) }, GREEN)
+	ui.ClaimAll.Activated:Connect(function()
+		if (ui.Waiting or 0) > 0 then
+			UISound.Play("Confirm")
+			net:FireServer("SeasonClaimAll")
+		else
+			UISound.Play("Locked")
 		end
 	end)
-	-- the track: level numbers, then FREE and PREMIUM rows
-	Kit.text(box, { Name = "FreeHead", Text = "FREE", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.31), Size = UDim2.fromScale(0.08, 0.035) })
-	Kit.text(box, { Name = "PremHead", Text = "PREMIUM", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.5), Size = UDim2.fromScale(0.08, 0.035) })
+	ui.Premium = button(box, "Btn_PREMIUM", "UNLOCK PREMIUM", { Position = UDim2.fromScale(0.73, 0.215), Size = UDim2.fromScale(0.24, 0.065), Visible = false }, PURPLE)
+	ui.Premium.Activated:Connect(function()
+		if COS.PremiumOnSale(S) then
+			UISound.Play("Select")
+			MarketplaceService:PromptProductPurchase(Players.LocalPlayer, S.PremiumProduct.Id) -- Roblox's own confirm; the server grants
+		end
+	end)
+	ui.PremiumNote = Kit.text(box, { Name = "PremiumNote", Text = "", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = R, Position = UDim2.fromScale(0.73, 0.235), Size = UDim2.fromScale(0.24, 0.025) })
+	ui.Skip = button(box, "Btn_SKIP", "SKIP A TIER", { Position = UDim2.fromScale(0.535, 0.215), Size = UDim2.fromScale(0.18, 0.065), Visible = false }, C.Navy)
+	ui.Skip.Activated:Connect(function()
+		local id = tonumber(S.TierSkip.Id) or 0
+		if id > 0 then
+			UISound.Play("Select")
+			MarketplaceService:PromptProductPurchase(Players.LocalPlayer, id)
+		end
+	end)
+	-- missions
+	ui.Tabs = {}
+	for i, t in ipairs({ { "Day", "TODAY" }, { "Week", "THIS WEEK" }, { "Season", "THE SEASON" } }) do
+		local b = button(box, "Tab_" .. t[1]:upper(), t[2], { Position = UDim2.fromScale(0.32 + (i - 1) * 0.135, 0.305), Size = UDim2.fromScale(0.128, 0.045) }, C.Navy)
+		b.Activated:Connect(function()
+			SeasonScreen.Tab = t[1]
+			UISound.Play("Move")
+			missions()
+		end)
+		ui.Tabs[t[1]] = b
+	end
+	Kit.text(box, { Name = "MissionNote", Text = "EVERY MATCH GIVES XP, A WIN MORE", TextColor3 = C.Dim, TextXAlignment = R, Position = UDim2.fromScale(0.735, 0.316), Size = UDim2.fromScale(0.235, 0.022) })
+	ui.Missions = {}
+	for i = 1, 6 do
+		local col, n = (i - 1) % 2, math.floor((i - 1) / 2)
+		local m = Kit.make("Frame", { Name = "Mission" .. i, BackgroundColor3 = C.Coal, BackgroundTransparency = 0.2, Position = UDim2.fromScale(0.32 + col * 0.328, 0.362 + n * 0.077), Size = UDim2.fromScale(0.322, 0.068) }, box)
+		Kit.make("Frame", { Name = "Accent", BackgroundColor3 = C.Gold, Size = UDim2.fromScale(0.012, 1) }, m)
+		Kit.cap(Kit.text(m, { Name = "Desc", Text = "", TextXAlignment = L, Position = UDim2.fromScale(0.04, 0.12), Size = UDim2.fromScale(0.64, 0.42) }), 18)
+		Kit.cap(Kit.text(m, { Name = "Reward", Text = "", TextColor3 = C.Gold, TextXAlignment = L, Position = UDim2.fromScale(0.04, 0.6), Size = UDim2.fromScale(0.62, 0.3) }), 14)
+		Kit.cap(Kit.text(m, { Name = "Count", Text = "", TextXAlignment = R, Position = UDim2.fromScale(0.7, 0.14), Size = UDim2.fromScale(0.27, 0.36) }), 16)
+		local b = Kit.make("Frame", { Name = "Bar", BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.7, 0.64), Size = UDim2.fromScale(0.27, 0.2) }, m)
+		Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, Size = UDim2.fromScale(0, 1) }, b)
+		ui.Missions[i] = m
+	end
+	-- the row of tiers
+	Kit.text(box, { Name = "FreeHead", Text = "FREE", TextColor3 = C.Cyan, TextXAlignment = L, Position = UDim2.fromScale(0.03, 0.675), Size = UDim2.fromScale(0.08, 0.03) })
+	Kit.text(box, { Name = "PremHead", Text = "PREMIUM", TextColor3 = C.Gold, TextXAlignment = L, Position = UDim2.fromScale(0.03, 0.835), Size = UDim2.fromScale(0.08, 0.03) })
+	local track = Kit.make("Frame", { Name = "Track", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.4, ClipsDescendants = true, Active = true, Position = UDim2.fromScale(0.12, 0.615), Size = UDim2.fromScale(0.85, 0.295) }, box)
+	ui.Track = track
+	ui.Rail = Kit.make("Frame", { Name = "Rail", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, track)
+	ui.Line = Kit.make("Frame", { Name = "Line", BackgroundColor3 = C.Coal, Position = UDim2.fromScale(0, 0.485), Size = UDim2.fromScale(1, 0.03) }, ui.Rail)
+	Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, Size = UDim2.fromScale(0, 1) }, ui.Line)
+	local function grab(io) -- a finger or the mouse button on the row: it follows until let go
+		if io.UserInputType == Enum.UserInputType.MouseButton1 or io.UserInputType == Enum.UserInputType.Touch then
+			drag = { Io = io, X = io.Position.X, From = SeasonScreen.X, Moved = false }
+			ui.Going = nil
+		end
+	end
+	track.InputBegan:Connect(grab)
 	ui.Cols = {}
-	local x0, cw = 0.115, 0.083
-	for i = 1, PER do
-		local x = x0 + (i - 1) * cw
-		local col = {}
-		col.Num = Kit.text(box, { Name = "Lv" .. i, Text = "", Position = UDim2.fromScale(x, 0.215), Size = UDim2.fromScale(cw - 0.008, 0.035) })
-		for t, track in ipairs({ "Free", "Premium" }) do
-			local y = t == 1 and 0.26 or 0.45
-			local cell = Kit.make("TextButton", { Name = track .. i, Text = "", AutoButtonColor = false, BackgroundColor3 = C.Coal, Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(cw - 0.008, 0.17) }, box)
+	for i = 1, POOL do
+		local f = Kit.make("Frame", { Name = "Col" .. i, BackgroundTransparency = 1 }, ui.Rail)
+		local col = { Frame = f }
+		col.Num = Kit.text(f, { Name = "Num", Text = "", BackgroundTransparency = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.44, 0.1), ZIndex = 3 })
+		for t, name in ipairs(TRACKS) do
+			local cell = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = false, BackgroundColor3 = C.Coal, Position = UDim2.fromScale(0.05, t == 1 and 0.02 or 0.57), Size = UDim2.fromScale(0.9, 0.41) }, f)
 			local edge = Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, cell)
-			local rw = Kit.text(cell, { Name = "Reward", Text = "", TextWrapped = true, Position = UDim2.fromScale(0.06, 0.08), Size = UDim2.fromScale(0.88, 0.4) })
-			local kd = Kit.text(cell, { Name = "Kind", Text = "", TextColor3 = C.Dim, TextWrapped = true, Position = UDim2.fromScale(0.06, 0.5), Size = UDim2.fromScale(0.88, 0.16) })
-			local claim = button(cell, "Btn_CLAIM", "CLAIM", { Position = UDim2.fromScale(0.08, 0.7), Size = UDim2.fromScale(0.84, 0.24), Visible = false }, Color3.fromRGB(64, 186, 84))
-			local done = Kit.text(cell, { Name = "Done", Text = "CLAIMED", TextColor3 = C.Gold, Visible = false, Position = UDim2.fromScale(0.06, 0.72), Size = UDim2.fromScale(0.88, 0.2) })
-			local lock = Kit.icon(cell, "Lock", C.Dim, { Name = "Lock", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.7), Size = UDim2.fromScale(0.3, 0.24), Visible = false })
-			local c = { Frame = cell, Edge = edge, Reward = rw, Kind = kd, Claim = claim, Done = done, Lock = lock }
-			local function go()
-				local e = c.Entry
-				if e then
-					UISound.Play("Confirm")
-					net:FireServer("SeasonClaim", e[1], e[2])
+			local pic = Kit.make("Frame", { Name = "Pic", BackgroundTransparency = 1, Position = UDim2.fromScale(0.1, 0.05), Size = UDim2.fromScale(0.8, 0.62), ZIndex = 2 }, cell)
+			local shade = Kit.make("Frame", { Name = "Shade", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.55, Size = UDim2.fromScale(1, 1), ZIndex = 5 }, cell)
+			local amount = Kit.text(cell, { Name = "Amount", Text = "", Position = UDim2.fromScale(0.04, 0.71), Size = UDim2.fromScale(0.92, 0.24), ZIndex = 6 })
+			local done = Kit.text(cell, { Name = "Done", Text = "CLAIMED", TextColor3 = C.Gold, Visible = false, Position = UDim2.fromScale(0.04, 0.71), Size = UDim2.fromScale(0.92, 0.24), ZIndex = 6 })
+			local lock = Kit.icon(cell, "Lock", C.Paper, { Name = "Lock", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.97, 0.04), Size = UDim2.fromScale(0.22, 0.28), Visible = false, ZIndex = 6 })
+			Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, lock)
+			local c = { Frame = cell, Edge = edge, Pic = pic, Shade = shade, Amount = amount, Done = done, Lock = lock }
+			cell.InputBegan:Connect(grab)
+			cell.Activated:Connect(function()
+				if drag and drag.Moved or not c.Tier then
+					return -- (it was a drag, not a press)
 				end
-			end
-			claim.Activated:Connect(go)
-			cell.Activated:Connect(go)
-			col[track] = c
+				SeasonScreen.Select(c.Tier, c.Track)
+				claim(c.Tier, c.Track)
+			end)
+			col[name] = c
 		end
 		ui.Cols[i] = col
 	end
-	ui.Prev = button(box, "Btn_PREV", "<", { Position = UDim2.fromScale(0.75, 0.635), Size = UDim2.fromScale(0.05, 0.055) }, C.Navy)
-	ui.Next = button(box, "Btn_NEXT", ">", { Position = UDim2.fromScale(0.91, 0.635), Size = UDim2.fromScale(0.05, 0.055) }, C.Navy)
-	ui.Page = Kit.text(box, { Name = "Page", Text = "", Position = UDim2.fromScale(0.8, 0.645), Size = UDim2.fromScale(0.11, 0.035) })
-	ui.Prev.Activated:Connect(function()
-		SeasonScreen.Page -= 1
-		UISound.Play("Move")
-		refresh()
+	UIS.InputChanged:Connect(function(io)
+		if not (ui.Open and ui.Box) then
+			return
+		end
+		if drag and (io == drag.Io or drag.Io.UserInputType == Enum.UserInputType.MouseButton1 and io.UserInputType == Enum.UserInputType.MouseMovement) then
+			local w = math.max(1, track.AbsoluteSize.X)
+			local dx = io.Position.X - drag.X
+			drag.Moved = drag.Moved or math.abs(dx) > 8
+			if drag.Moved then
+				SeasonScreen.X = drag.From - dx / w * seen()
+				row()
+			end
+		elseif io.UserInputType == Enum.UserInputType.MouseWheel then
+			local p, a, z = io.Position, track.AbsolutePosition, track.AbsoluteSize
+			if p.X >= a.X and p.X <= a.X + z.X and p.Y >= a.Y and p.Y <= a.Y + z.Y then
+				ui.Going = nil
+				SeasonScreen.X -= p.Z * 2
+				row()
+			end
+		end
 	end)
-	ui.Next.Activated:Connect(function()
-		SeasonScreen.Page += 1
-		UISound.Play("Move")
-		refresh()
+	UIS.InputEnded:Connect(function(io)
+		if drag and (io == drag.Io or io.UserInputType == Enum.UserInputType.MouseButton1) then
+			local was = drag
+			task.defer(function() -- (after the button's own Activated has looked at it)
+				if drag == was then
+					drag = nil
+				end
+			end)
+		end
 	end)
-	-- season missions: 2 columns of 3
-	Kit.text(box, { Name = "MissionHead", Text = "SEASON MISSIONS", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.645), Size = UDim2.fromScale(0.3, 0.035) })
-	ui.Missions = {}
-	for i = 1, 6 do
-		local col, rowN = (i - 1) % 2, math.floor((i - 1) / 2)
-		local row = Kit.make("Frame", { Name = "Mission" .. i, BackgroundColor3 = C.Coal, BackgroundTransparency = 0.2, Position = UDim2.fromScale(0.03 + col * 0.47, 0.7 + rowN * 0.075), Size = UDim2.fromScale(0.45, 0.065) }, box)
-		Kit.make("Frame", { Name = "Accent", BackgroundColor3 = C.Gold, Size = UDim2.fromScale(0.01, 1) }, row)
-		Kit.cap(Kit.text(row, { Name = "Desc", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.08), Size = UDim2.fromScale(0.62, 0.48) }), 18)
-		Kit.cap(Kit.text(row, { Name = "Reward", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.6), Size = UDim2.fromScale(0.62, 0.32) }), 14)
-		Kit.cap(Kit.text(row, { Name = "Count", Text = "", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.68, 0.1), Size = UDim2.fromScale(0.29, 0.45) }), 16)
-		local b = Kit.make("Frame", { Name = "Bar", BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.68, 0.64), Size = UDim2.fromScale(0.29, 0.2) }, row)
-		Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, Size = UDim2.fromScale(0, 1) }, b)
-		ui.Missions[i] = row
+	ui.Prev = button(box, "Btn_PREV", "<", { Position = UDim2.fromScale(0.12, 0.925), Size = UDim2.fromScale(0.05, 0.05) }, C.Navy)
+	ui.Next = button(box, "Btn_NEXT", ">", { Position = UDim2.fromScale(0.18, 0.925), Size = UDim2.fromScale(0.05, 0.05) }, C.Navy)
+	for b, dir in pairs({ [ui.Prev] = -1, [ui.Next] = 1 }) do
+		b.Activated:Connect(function()
+			UISound.Play("Move")
+			SeasonScreen.ScrollTo(SeasonScreen.X + 0.5 + seen() / 2 + dir * (seen() - 1))
+		end)
 	end
-	Kit.text(box, { Name = "Foot", Text = "SEASON XP COMES FROM EVERY MATCH AND THE SEASON MISSIONS  /  REWARDS REACHED ARE NEVER LOST", TextColor3 = C.Dim, Position = UDim2.fromScale(0.03, 0.935), Size = UDim2.fromScale(0.75, 0.025) })
-	local back = button(box, "Btn_BACK", "BACK", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.97, 0.975), Size = UDim2.fromScale(0.14, 0.06) })
+	Kit.text(box, { Name = "Foot", Text = "COSMETICS AND COINS ONLY  /  NOTHING RANDOM  /  REWARDS YOU REACHED ARE NEVER LOST", TextColor3 = C.Dim, Position = UDim2.fromScale(0.25, 0.94), Size = UDim2.fromScale(0.54, 0.022) })
+	local back = button(box, "Btn_BACK", "BACK", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.97, 0.977), Size = UDim2.fromScale(0.14, 0.05) })
 	back.Activated:Connect(function()
 		UISound.Play("Back")
 		router.Go("Progress")
@@ -35174,28 +35704,56 @@ function SeasonScreen.Build(r, stage, remote)
 	refresh()
 	local self = {}
 	function self:OnShow()
-		premiumPrice = nil
-		-- open on the page with the first reward you can claim, else the page you are on
+		ui.Open = true
+		ui.Shown = nil
+		-- open on the first reward waiting, else on the next one to reach
 		local s = season()
 		local level = s and COS.SeasonLevel(s.Xp, S) or 0
-		SeasonScreen.Page = math.max(1, math.ceil(math.max(level, 1) / PER))
+		local tier, side = math.clamp(level + 1, 1, S.Levels), S.Free[level + 1] and "Free" or "Premium"
+		for lv = level, 1, -1 do
+			for _, tr in ipairs(TRACKS) do
+				if stateOf(lv, tr) == "claim" then
+					tier, side = lv, tr
+				end
+			end
+		end
+		SeasonScreen.Tier, SeasonScreen.Track = tier, side
+		SeasonScreen.ScrollTo(tier, true)
 		refresh()
 	end
+	function self:OnHide()
+		ui.Open, drag = false, nil
+	end
 	function self:Step(now)
-		if ui.Box.Parent and math.floor(now) ~= ui.LastTick then
+		if router.Current ~= "Season" then
+			ui.Open = false
+			return
+		end
+		act(os.clock())
+		if ui.Going then -- glide to where it was sent
+			local d = ui.Going - SeasonScreen.X
+			SeasonScreen.X = math.abs(d) < 0.03 and ui.Going or SeasonScreen.X + d * 0.25
+			if SeasonScreen.X == ui.Going then
+				ui.Going = nil
+			end
+			row()
+		end
+		if math.floor(now) ~= ui.LastTick then
 			ui.LastTick = math.floor(now)
-			ui.Left.Text = "ENDS IN " .. SeasonScreen.Left()
+			ui.Left.Text = leftText()
 		end
 	end
 	function self:OnKey(k)
-		if k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+		local K = Enum.KeyCode
+		local tier, side = SeasonScreen.Tier, SeasonScreen.Track
+		if k == K.Backspace or k == K.ButtonB then
 			router.Go("Progress")
-		elseif k == Enum.KeyCode.Right or k == Enum.KeyCode.DPadRight then
-			SeasonScreen.Page += 1
-			refresh()
-		elseif k == Enum.KeyCode.Left or k == Enum.KeyCode.DPadLeft then
-			SeasonScreen.Page -= 1
-			refresh()
+		elseif k == K.Right or k == K.DPadRight or k == K.Left or k == K.DPadLeft then
+			SeasonScreen.Select(tier + ((k == K.Right or k == K.DPadRight) and 1 or -1), side)
+		elseif k == K.Up or k == K.Down or k == K.DPadUp or k == K.DPadDown then
+			SeasonScreen.Select(tier, (k == K.Up or k == K.DPadUp) and "Free" or "Premium")
+		elseif k == K.Return or k == K.ButtonA then
+			claim(tier, side)
 		end
 	end
 	return self
@@ -35897,7 +36455,7 @@ local function vipEntries()
 		table.insert(out, { Kind = "club", Def = COS.Club, Name = COS.Club.Name, Key = "Club", Group = "Passes" })
 	end
 	local S = COS.Season
-	if (COS.SeasonActive(os.time()) or ShopScreen.Test) and live(S.PremiumProduct.Id) then
+	if ShopScreen.Test or COS.SeasonActive(os.time()) and COS.PremiumOnSale(S) then
 		table.insert(out, { Kind = "season", Def = S, Name = S.Name .. " PREMIUM", Key = "Season", Group = "Passes" })
 	end
 	for _, p in ipairs(PRODUCTS.Passes) do
@@ -36051,6 +36609,7 @@ end
 local function plate(well, banner, title, z)
 	local p = Kit.make("Frame", { Name = "Plate", BackgroundColor3 = banner and banner.Color or C.Plum, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.88, 0.46), ZIndex = z }, well)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, p)
+	CosmeticFx.Banner(p, banner)
 	Kit.make("Frame", { Name = "Accent", BackgroundColor3 = C.Paper, BackgroundTransparency = 0.3, Size = UDim2.fromScale(0.03, 1), ZIndex = z }, p)
 	Kit.text(p, { Name = "PlateName", Text = myName(), ZIndex = z + 1, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.08, 0.14), Size = UDim2.fromScale(0.86, 0.36), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	Kit.text(p, { Name = "TitleText", Text = title and title.Name or "FIGHTER", TextColor3 = title and C.Gold or C.Paper, TextTransparency = title and 0 or 0.4, ZIndex = z + 1, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.08, 0.58), Size = UDim2.fromScale(0.86, 0.26), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
@@ -36103,6 +36662,12 @@ local function draw(well, e, live)
 			stroke(Kit.text(well, { Name = "Count", Text = n .. " ITEMS", TextColor3 = C.Paper, ZIndex = z, Position = UDim2.fromScale(0.05, 0.78), Size = UDim2.fromScale(0.9, 0.16) }))
 		end
 	end
+end
+
+-- a cosmetic's picture on another screen (the battle pass): the same drawing as here
+function ShopScreen.DrawItem(well, it, alive)
+	ui.LiveFx = ui.LiveFx or {}
+	draw(well, it and itemEntry(it), alive)
 end
 
 -- what one card or the panel says about an entry: price line, button label, button colour, enabled
@@ -36225,7 +36790,7 @@ local function describe(e)
 		table.insert(lines, "A MONTHLY SUBSCRIPTION: CANCEL ANY TIME")
 		return "SUBSCRIPTION", lines
 	elseif e.Kind == "season" then
-		return "SEASON PREMIUM TRACK", { "UNLOCKS THE PREMIUM REWARDS OF THIS SEASON", "REWARDS YOU REACHED ALREADY CAN BE CLAIMED AT ONCE", "COSMETICS AND COINS ONLY" }
+		return "SEASON PREMIUM TRACK", { "UNLOCKS THE PREMIUM REWARDS OF THIS SEASON", "SEE EVERY REWARD FIRST: PROGRESS > SEASON", "TIERS YOU REACHED ALREADY ARE GIVEN AT ONCE", "COSMETICS AND COINS ONLY" }
 	elseif e.Kind == "coins" then
 		return "CLASH COINS", { "SPEND THEM ON ANY COSMETIC IN THE SHOP", "COINS ARE ALSO EARNED BY PLAYING" }
 	end
@@ -36330,7 +36895,9 @@ refresh = function()
 		local b = ui.Tabs[key]
 		local on = key == ShopScreen.Tab
 		b.Visible = true
-		b.Position = UDim2.fromScale(0.02, 0.09 + (i - 1) * 0.083)
+		if not Kit.Compact() then -- (a phone's places: Duels.Phone)
+			b.Position = UDim2.fromScale(0.02, 0.09 + (i - 1) * 0.083)
+		end
 		b.BackgroundColor3 = on and (key == "Robux" and PURPLE or key == "Locker" and C.Blue or C.Gold) or SLATE
 		b.Label.TextColor3 = on and C.Paper or MUTED
 		Kit.tint(b.Icon, on and C.Paper or MUTED)
@@ -36355,6 +36922,7 @@ refresh = function()
 	for _, k in ipairs(kinds or {}) do
 		table.insert(chipList, k)
 	end
+	ui.ChipList = kinds and chipList or nil
 	for key, b in pairs(ui.Chips) do
 		local i = table.find(chipList, key)
 		b.Visible = kinds ~= nil and i ~= nil and not locker
@@ -36375,9 +36943,10 @@ refresh = function()
 	end
 	ui.LoadWear.Visible = locker
 	ui.LoadSave.Visible = locker
-	ui.LoadKinds.Visible = locker
-	if locker then
-		ui.LoadKinds.Text = "KIND: " .. (ShopScreen.Chip == "All" and "ALL" or COS.Kinds[ShopScreen.Chip].Plural)
+	local phone = Kit.Compact() -- a phone has no room for the chips: the KIND button turns through them
+	ui.LoadKinds.Visible = locker or phone and kinds ~= nil
+	if ui.LoadKinds.Visible then
+		ui.LoadKinds.Text = (phone and "" or "KIND: ") .. (ShopScreen.Chip == "All" and (phone and "ALL KINDS" or "ALL") or GROUPS[ShopScreen.Chip] or COS.Kinds[ShopScreen.Chip].Plural)
 	end
 	ui.OwnedBtn.Label.Text = ({ All = "SHOW: ALL", Owned = "SHOW: OWNED", New = "SHOW: NOT OWNED" })[ShopScreen.Owned]
 	ui.OwnedBtn.Visible = not locker
@@ -36487,7 +37056,7 @@ end
 
 function ShopScreen.Build(r, stage, remote)
 	router, net = r, remote
-	ui.LiveFx = {}
+	ui.LiveFx = ui.LiveFx or {}
 	-- THE WINDOW
 	local box = Kit.make("Frame", { Name = "Box", BackgroundColor3 = WIN, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.535), Size = UDim2.fromScale(0.9, 0.86) }, stage)
 	ui.Box = box
@@ -36592,6 +37161,9 @@ function ShopScreen.Build(r, stage, remote)
 	ui.LoadKinds.TextColor3 = C.Paper
 	ui.LoadKinds.Activated:Connect(function()
 		local list = { "All", "Skin", "Trail", "Spark", "UltFx", "Victory", "Ko", "Emote", "Border", "Banner", "Title" }
+		if ShopScreen.Tab ~= "Locker" then
+			list = ui.ChipList or { "All" }
+		end
 		local i = table.find(list, ShopScreen.Chip) or 1
 		ShopScreen.Chip = list[i % #list + 1]
 		UISound.Play("Move")
@@ -36603,6 +37175,10 @@ function ShopScreen.Build(r, stage, remote)
 		ShopScreen.Pages[pk] = (ShopScreen.Pages[pk] or 1) + dir
 		UISound.Play("Move")
 		refresh()
+		local page = ui.Cards[1].Frame:FindFirstAncestorWhichIsA("ScrollingFrame")
+		if page then -- (a phone: the new page starts at its top)
+			page.CanvasPosition = Vector2.zero
+		end
 	end
 	ui.Prev = button(box, "Btn_PREV", "<", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.85, 0.21), Size = UDim2.fromScale(0.035, 0.05), Visible = false }, SLATE)
 	ui.Next = button(box, "Btn_NEXT", ">", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.96, 0.21), Size = UDim2.fromScale(0.035, 0.05), Visible = false }, SLATE)
@@ -40040,6 +40616,7 @@ do
 		if it.Robux then look(it.Robux, it.Id) end
 	end
 	look(Cm.Season.PremiumProduct, "SeasonPremium")
+	look(Cm.Season.TierSkip, "SeasonSkip")
 	local real = 0
 	for _, e in ipairs(all) do
 		real += e[1].Id > 0 and 1 or 0
@@ -45041,12 +45618,64 @@ do
 	check(C.Club.Id == "" and C.Season.PremiumProduct.Id == 0 and C.Season.StartsAt == 0, "no made-up subscription or season product, and the season is off until you date it")
 	local skins = 0
 	for _, it in ipairs(C.Items) do
-		if it.Kind == "Skin" then
+		if it.Kind == "Skin" and it.Season then
+			check(DuelConfig.Roster[it.Fighter] and not C.ForSale(it) and DuelConfig.PortraitSheet, it.Id .. ": a season skin, never sold on its own")
+		elseif it.Kind == "Skin" then
 			skins += 1
 			check(DuelConfig.Roster[it.Fighter] and C.ForSale(it) == C.Uploaded(it), it.Id .. ": a skin for a real fighter, on sale exactly when its art is uploaded")
 		end
 	end
-	check(skins == #DuelConfig.Roster, "one skin for each of the " .. #DuelConfig.Roster .. " fighters")
+	check(skins == #DuelConfig.Roster, "one shop skin for each of the " .. #DuelConfig.Roster .. " fighters")
+	-- THE BATTLE PASS (Part 17): 8 weeks, 50 tiers; free pays at tier 1 and every second tier, premium has skins at 1, 25
+	-- and 50 and every kind it promises; a normal player finishes it in 3 to 4 hours a week without buying tiers
+	do
+		local S = C.Season
+		check(S.Weeks == 8 and S.Levels == 50, "the season: 8 weeks, 50 tiers")
+		local gap = 0
+		for lv = 2, S.Levels, 2 do
+			gap += S.Free[lv] and 0 or 1
+		end
+		check(S.Free[1] and gap == 0, "the free track gives something at tier 1 and at least every second tier")
+		local function kind(track, lv)
+			local r = S[track][lv]
+			return r and r.Item and C.ById[r.Item].Kind
+		end
+		check(kind("Premium", 1) == "Skin" and kind("Premium", 25) == "Skin" and kind("Premium", 50) == "Skin", "premium: a skin at 1, 25 and 50")
+		local has, moving, freeHas = {}, 0, {}
+		for lv, r in pairs(S.Premium) do
+			has[kind("Premium", lv) or "Coins"] = true
+			moving += r.Item and C.ById[r.Item].Anim and 1 or 0
+			check(not r.Item or C.ById[r.Item].Season == S.Id, "premium " .. lv .. ": a season item")
+		end
+		for lv in pairs(S.Free) do
+			freeHas[kind("Free", lv) or "Coins"] = true
+		end
+		check(has.Ko and has.Trail and has.Victory and has.Banner and has.Border and moving >= 1, "premium: K.O. effects, trails, victory poses, animated banners and frames")
+		check(freeHas.Coins and freeHas.Banner and freeHas.Title and freeHas.Emote and freeHas.Skin, "free: coins, a banner, titles, emotes and a palette")
+		-- the pace: 40 matches a week (half won, about 5 minutes each with queues), four days of dailies, most weeklies
+		local M, RC = DuelConfig.Progression.Missions, env.require(RS.Duels.RewardConfig)
+		local function mean(list)
+			local n = 0
+			for _, m in ipairs(list) do
+				n += m.Xp
+			end
+			return n / #list
+		end
+		local daily, weekly = {}, {}
+		for _, m in ipairs(M.Pool) do
+			table.insert(m.Every == "Weekly" and weekly or daily, m)
+		end
+		check(M.Daily == 3 and M.Weekly == 5, "3 daily and 5 weekly missions")
+		local once = 0
+		for _, m in ipairs(S.Missions) do
+			once += m.Xp
+		end
+		local casual = RC.Modes.Casual1
+		check(casual.Win[2] > casual.Loss[2] and casual.Loss[2] > 0, "every match gives season XP, a win more")
+		local week = 40 * (casual.Win[2] + casual.Loss[2]) / 2 + 4 * M.Daily * mean(daily) + 0.8 * M.Weekly * mean(weekly) + once / S.Weeks
+		local weeks = S.Levels * S.XpPerLevel / week
+		check(weeks > 5.5 and weeks < S.Weeks, string.format("the pace: about 3.5 hours a week finishes the track in %.1f of %d weeks", weeks, S.Weeks))
+	end
 	-- buying, equipping and taking off; club and pass items are never sold for coins
 	local u = addPlayer("Collector", 951)
 	E.__STEP(0.6)
@@ -45211,38 +45840,61 @@ do
 	S.PremiumProduct.Id = 7002
 	local s = SeasonM.Ensure(u)
 	check(s.Id == S.Id and s.Xp == 0, "the season starts: the profile joins it")
-	check(receipt("sp-0", 7002) == Dec.PurchaseGranted and d.Season.Premium, "the premium track: bought (a receipt, saved)")
-	c0 = d.Coins
-	check(receipt("sp-1", 7002) == Dec.PurchaseGranted and d.Coins == c0 + Purch.SeasonRefund, "premium again: refunded in coins")
+	do -- dated by its start alone: eight weeks later it is over
+		local def = { StartsAt = 1000, EndsAt = 0, Weeks = 8 }
+		check(C.SeasonEnds(def) == 1000 + 56 * 86400 and C.SeasonActive(1000 + 55 * 86400, def) and C.SeasonEnded(1000 + 56 * 86400, def) and not C.SeasonActive(5, { StartsAt = 0, EndsAt = 0 }), "StartsAt alone dates the season: 8 weeks")
+	end
 	ProgM.Match(u, { Won = true, Cpu = "Normal", Fighter = fname, Rate = 1, Xp = 90 })
 	check(d.Season.Xp > 0, "a match's XP counts for the season (" .. d.Season.Xp .. ")")
 	SeasonM.Count(u, "ArcadeClears", 3)
 	check(d.Season.Done.S_Arcade3 == true, "a season mission completes and pays season XP")
 	send(u, "SeasonClaim", S.Levels, "Free")
-	check(not d.Season.Free[tostring(S.Levels)], "a level not reached cannot be claimed")
+	check(not d.Season.Free[tostring(S.Levels)], "a tier not reached cannot be claimed")
 	d.Season.Xp = 5 * S.XpPerLevel
 	c0 = d.Coins
 	send(u, "SeasonClaim", 1, "Free")
-	check(d.Season.Free["1"] and d.Coins == c0 + S.Free[1].Coins, "level 1 free: claimed, coins paid")
+	check(d.Season.Free["1"] and d.Coins == c0 + S.Free[1].Coins, "tier 1 free: claimed, coins paid")
 	send(u, "SeasonClaim", 1, "Free")
 	check(d.Coins == c0 + S.Free[1].Coins, "claimed twice: paid once")
 	send(u, "SeasonClaim", 1, "Premium")
-	check(d.Season.Prem["1"] and d.Owned[S.Premium[1].Item], "level 1 premium: its item owned")
-	send(u, "SeasonClaim", 2, "Free")
-	check(not d.Season.Free["2"], "a level with no reward on that track: nothing")
+	check(not d.Season.Prem["1"] and not d.Owned[S.Premium[1].Item], "premium not bought: its tiers pay nothing")
+	send(u, "SeasonClaim", 3, "Free")
+	check(not d.Season.Free["3"], "a tier with no reward on that track: nothing")
+	-- premium bought late: every premium tier reached is granted inside the purchase itself
+	c0 = d.Coins
+	check(receipt("sp-0", 7002) == Dec.PurchaseGranted and d.Season.Premium, "the premium track: bought (a receipt, saved)")
+	check(d.Owned[S.Premium[1].Item] and d.Owned[S.Premium[3].Item] and d.Season.Prem["5"] and not d.Season.Prem["6"] and d.Coins == c0 + S.Premium[2].Coins + S.Premium[5].Coins, "premium bought at tier 5: tiers 1 to 5 granted at once, tier 6 not")
+	c0 = d.Coins
+	check(receipt("sp-0", 7002) == Dec.PurchaseGranted and d.Coins == c0, "the same receipt again: nothing twice")
+	check(receipt("sp-1", 7002) == Dec.PurchaseGranted and d.Coins == c0 + Purch.SeasonRefund, "premium again: refunded in coins")
+	-- CLAIM ALL: what is left on both tracks, once
+	c0 = d.Coins
+	send(u, "SeasonClaimAll")
+	check(d.Season.Free["2"] and d.Owned[S.Free[4].Item] and d.Coins == c0 + S.Free[2].Coins, "CLAIM ALL: everything reached and waiting")
+	send(u, "SeasonClaimAll")
+	check(d.Coins == c0 + S.Free[2].Coins, "CLAIM ALL again: nothing twice")
+	-- TIER SKIP: one tier a purchase, optional; at the top it is paid back in coins
+	S.TierSkip.Id = 7003
+	check(receipt("sk-0", 7003) == Dec.PurchaseGranted and d.Season.Xp == 6 * S.XpPerLevel, "a tier skip: exactly one tier")
+	check(receipt("sk-0", 7003) == Dec.PurchaseGranted and d.Season.Xp == 6 * S.XpPerLevel, "the same skip receipt again: nothing")
+	d.Season.Xp = S.Levels * S.XpPerLevel
+	c0 = d.Coins
+	check(receipt("sk-1", 7003) == Dec.PurchaseGranted and d.Season.Xp == S.Levels * S.XpPerLevel and d.Coins == c0 + S.TierSkip.Refund, "a skip at the last tier: coins instead")
+	d.Season.Xp = 6 * S.XpPerLevel
+	S.TierSkip.Id = 0
 	ProfileM.Leave(u)
 	E.__STEP(0.5)
 	check(store.data["u951"].Season.Free["1"] == true and store.data["u951"].Season.Premium == true, "the season saves (string keys: a DataStore cannot hold gaps)")
 	u = addPlayer("Collector", 951)
 	E.__STEP(0.6)
 	d = ProfileM.Get(u)
-	check(d.Season.Id == S.Id and d.Season.Premium and d.Season.Free["1"] and d.Season.Xp == 5 * S.XpPerLevel, "and loads back the same")
+	check(d.Season.Id == S.Id and d.Season.Premium and d.Season.Free["1"] and d.Season.Xp == 6 * S.XpPerLevel, "and loads back the same")
 	now = S.EndsAt + 10
 	c0 = d.Coins
 	SeasonM.Ensure(u)
-	check(d.Season.Free["5"] and d.Owned[S.Free[5].Item] and d.Season.Prem["4"] and d.Coins == c0 + S.Free[3].Coins + S.Premium[2].Coins + S.Premium[4].Coins, "the season ended: everything reached and not claimed is paid")
+	check(d.Season.Free["6"] and d.Season.Prem["6"] and d.Owned[S.Premium[6].Item] and d.Coins == c0 + S.Free[6].Coins, "the season ended: everything reached and not claimed is paid")
 	ProgM.Match(u, { Won = true, Cpu = "Normal", Fighter = fname, Rate = 1, Xp = 90 })
-	check(d.Season.Xp == 5 * S.XpPerLevel, "after the end: no more season XP")
+	check(d.Season.Xp == 6 * S.XpPerLevel, "after the end: no more season XP")
 	S.StartsAt, S.EndsAt, S.PremiumProduct.Id = 0, 0, 0
 	SeasonM.Now = os.time
 	-- THE CLUB: subscription checked with retries; coins once a month, the month's gift kept, club items only while on
@@ -45294,14 +45946,40 @@ do
 	click(pbox.Btn_SEASON)
 	E.__STEP(1.2)
 	local sbox = p1.PlayerGui.DuelMenu.Season.Stage.Box
-	check(MenuC.Current == "Season" and sbox.Title.Text == S.Name and sbox.Left.Text:find("ENDS IN 3D", 1, true) and sbox.Level.Text == "SEASON LEVEL 2 / " .. S.Levels, "SEASON: name, time left, level")
-	check(sbox.Free1.Btn_CLAIM.Visible and not sbox.Free2.Btn_CLAIM.Visible and sbox.Free3.Lock.Visible and sbox.Premium1.Lock.Visible, "reached rewards can be claimed; premium locked without the track; later levels locked")
-	check(sbox.PremiumNote.Text == "PREMIUM TRACK: NOT ON SALE" and not sbox.Btn_PREMIUM.Visible, "premium product id 0: said so, no button")
+	local SeasonC = env.require(cfolder.SeasonScreen)
+	local function cell(lv, track)
+		return SeasonC.Cell(lv, track)
+	end
+	check(MenuC.Current == "Season" and S.Name:find(sbox.Title.Text, 1, true) and sbox.Left.Text:find("ENDS IN 3D", 1, true) and sbox.Left.Text:find("%d%d %u%u%u") and sbox.Level.Text == "TIER 2 / " .. S.Levels, "SEASON: name, time left and the end date, tier")
+	check(cell(1, "Free").Edge.Color ~= cell(4, "Free").Edge.Color and not cell(1, "Free").Shade.Visible and cell(4, "Free").Shade.Visible and cell(1, "Premium").Lock.Visible, "reached rewards can be claimed; premium shows its lock; later tiers are dimmed")
+	check(sbox.PremiumNote.Text == "PREMIUM TRACK: NOT ON SALE YET" and not sbox.Btn_PREMIUM.Visible and not sbox.Btn_SKIP.Visible, "premium and tier skip with product id 0: said so, no buttons")
+	S.PremiumProduct.Id = 7002
+	SeasonC.Refresh()
+	check(not C.PremiumOnSale(S) and not sbox.Btn_PREMIUM.Visible, "a product but skins not uploaded yet: still not sold")
+	do -- every premium skin uploaded: sold, with Roblox's own price
+		local was = {}
+		for _, r in pairs(S.Premium) do
+			local it = r.Item and C.ById[r.Item]
+			if it and it.Kind == "Skin" then
+				was[it] = it.Sheets
+				it.Sheets = { 5 }
+			end
+		end
+		SeasonC.Refresh()
+		E.__STEP(0.3)
+		SeasonC.Refresh()
+		check(C.PremiumOnSale(S) and sbox.Btn_PREMIUM.Visible and not sbox.PremiumNote.Visible, "every skin uploaded and a product: UNLOCK PREMIUM shows (" .. sbox.Btn_PREMIUM.Label.Text .. ")")
+		for it, sheets in pairs(was) do
+			it.Sheets = sheets
+		end
+	end
+	S.PremiumProduct.Id = 0
+	SeasonC.Refresh()
 	if not ProfileM.Loaded(p1) then
 		local c0 = ProfileM.Get(p1).Coins
-		click(sbox.Free1.Btn_CLAIM)
+		click(cell(1, "Free").Frame)
 		E.__STEP(0.3)
-		check(ProfileM.Get(p1).Coins == c0 and not sbox.Free1.Done.Visible, "CLAIM on a profile that did not load: refused (nothing paid that cannot be saved)")
+		check(ProfileM.Get(p1).Coins == c0 and not cell(1, "Free").Done.Visible, "a claim on a profile that did not load: refused (nothing paid that cannot be saved)")
 		ProfileM.Load(p1)
 		SeasonM.Ensure(p1)
 		ProfileM.Get(p1).Season.Xp = 2 * S.XpPerLevel + 10
@@ -45309,12 +45987,42 @@ do
 		E.__STEP(0.3)
 	end
 	local c1 = ProfileM.Get(p1).Coins
-	click(sbox.Free1.Btn_CLAIM)
+	click(cell(1, "Free").Frame)
 	E.__STEP(0.3)
-	check(ProfileM.Get(p1).Coins == c1 + S.Free[1].Coins and sbox.Free1.Done.Visible and not sbox.Free1.Btn_CLAIM.Visible, "CLAIM: paid by the server, shown CLAIMED")
-	check(sbox.Mission1.Desc.Text == S.Missions[1].Text and sbox.Mission1.Count.Text:find("/ " .. S.Missions[1].Goal, 1, true), "the season missions with their progress")
-	click(sbox.Btn_NEXT)
-	check(sbox.Lv1.Text == "11", "the next ten levels")
+	check(ProfileM.Get(p1).Coins == c1 + S.Free[1].Coins and cell(1, "Free").Done.Visible, "a waiting tier pressed: paid by the server, shown CLAIMED")
+	check(sbox.Btn_CLAIMALL.Label.Text == "CLAIM ALL (1)", "CLAIM ALL counts what is waiting")
+	click(sbox.Btn_CLAIMALL)
+	E.__STEP(0.3)
+	check(ProfileM.Get(p1).Coins == c1 + S.Free[1].Coins + S.Free[2].Coins and sbox.Btn_CLAIMALL.Label.Text == "NOTHING TO CLAIM", "CLAIM ALL: all paid")
+	-- missions: today, this week, the season
+	check(sbox.Mission3.Visible and not sbox.Mission4.Visible, "TODAY: three daily missions")
+	click(sbox.Tab_WEEK)
+	check(sbox.Mission5.Visible and not sbox.Mission6.Visible, "THIS WEEK: five weekly missions")
+	click(sbox.Tab_SEASON)
+	check(sbox.Mission1.Desc.Text == S.Missions[1].Text and sbox.Mission1.Count.Text:find("/ " .. S.Missions[1].Goal, 1, true), "THE SEASON: its missions with their progress")
+	-- every reward can be seen before buying: each tier of both tracks previews without an error
+	local names, bare = 0, {}
+	for lv = 1, S.Levels do
+		for _, track in ipairs({ "Free", "Premium" }) do
+			if S[track][lv] then
+				SeasonC.Select(lv, track, true)
+				SeasonC.ScrollTo(lv, true)
+				E.__STEP(0.04)
+				local it = S[track][lv].Item and C.ById[S[track][lv].Item]
+				names += sbox.Preview.ItemName.Text == (it and it.Name or S[track][lv].Coins .. " CLASH COINS") and 1 or 0
+				if #sbox.Preview.Well:GetChildren() < 6 or not cell(lv, track) or not cell(lv, track).Pic.Visible then
+					table.insert(bare, track .. lv)
+				end
+			else
+				names += 1
+			end
+		end
+	end
+	check(names == 2 * S.Levels and #bare == 0, "every tier of both tracks has its picture and a live preview (" .. table.concat(bare, ",") .. ")")
+	check(cell(S.Levels, "Premium") ~= nil and not sbox.Btn_NEXT.Visible, "the row scrolls to tier " .. S.Levels)
+	click(sbox.Btn_PREV)
+	E.__STEP(1)
+	check(sbox.Btn_NEXT.Visible, "< goes back along the row")
 	click(sbox.Btn_BACK)
 	E.__STEP(1.2)
 	check(MenuC.Current == "Progress", "BACK returns to PROGRESS")
@@ -46925,7 +47633,6 @@ end
 
 -- EVERY SCREEN ON EVERY PHONE (brief part 16): no words under 14 px, no button under 48 px, blank, hidden behind its
 -- panel or off the screen, on the phones and tablets Roblox players hold; the fight and every window over it too.
--- (SHOP and SEASON are rebuilt later and join the list then)
 do
 	local UC, K, pg = env.require(cfolder.UiCheck), env.require(cfolder.UIKit), p1.PlayerGui
 	local TCp, ConfirmP, ReportP, TutP, RankP = env.require(cfolder.TouchControls), env.require(cfolder.Confirm), env.require(cfolder.ReportScreen), env.require(cfolder.TutorialPrompt), env.require(cfolder.RankView)
@@ -46958,7 +47665,7 @@ do
 	for _, v in ipairs({ { 640, 360 }, { 667, 375 }, { 932, 430 }, { 1024, 768 } }) do
 		local at = view(v[1], v[2])
 		local small = v[2] < 500
-		for _, name in ipairs({ "Main", "Play", "Select", "MapSelect", "Progress", "Profile", "Settings", "Boards", "Rank", "Party" }) do
+		for _, name in ipairs({ "Main", "Play", "Select", "MapSelect", "Progress", "Profile", "Settings", "Boards", "Rank", "Party", "Shop", "Season" }) do
 			Menu.Busy = false
 			Menu.Go(name)
 			E.__STEP(1.2)

@@ -15,6 +15,7 @@ local Progression = require(RS.Duels:WaitForChild("Progression"))
 local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
 local Endings = require(RS.Duels:WaitForChild("Endings"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local EndingScreen = require(script.Parent:WaitForChild("EndingScreen"))
 local ReportScreen = require(script.Parent:WaitForChild("ReportScreen"))
@@ -61,6 +62,7 @@ local function refresh()
 	local banner = DuelConfig.ShopById[eq.Banner or ""]
 	local title = DuelConfig.ShopById[eq.Title or ""]
 	ui.Plate.BackgroundColor3 = banner and banner.Color or C.Plum
+	CosmeticFx.Banner(ui.Plate, banner)
 	ui.PlateName.Text = myName()
 	ui.PlateTitle.Text = title and title.Name or "NO TITLE YET"
 	ui.PlateTitle.TextColor3 = title and C.Gold or C.Paper

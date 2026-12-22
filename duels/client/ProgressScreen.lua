@@ -154,7 +154,7 @@ function ProgressScreen.Event(t)
 	elseif t.Kind == "Ending" and t.First then
 		msg = "NEW ENDING IN YOUR PROFILE: " .. tostring(t.Fighter)
 	elseif t.Kind == "Season" then
-		msg = "SEASON LEVEL " .. tostring(t.Level) .. "!  A REWARD IS WAITING"
+		msg = "SEASON TIER " .. tostring(t.Level) .. " REACHED"
 	elseif t.Kind == "SeasonMission" then
 		msg = "SEASON MISSION DONE: " .. tostring(t.Text) .. "  +" .. tostring(t.Xp) .. " SEASON XP"
 	elseif t.Kind == "SeasonPaid" then
@@ -194,10 +194,18 @@ function ProgressScreen.Build(r, stage, remote)
 	end
 	-- weekly missions
 	Kit.text(box, { Name = "WeeklyHead", Text = "WEEKLY MISSIONS     NEW EVERY MONDAY", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.53), Size = UDim2.fromScale(0.6, 0.04) })
-	local weekly = Kit.make("Frame", { Name = "Weekly", BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, 0.58), Size = UDim2.fromScale(0.92, 0.2) }, box)
+	local weekly = Kit.make("Frame", { Name = "Weekly", BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, 0.575), Size = UDim2.fromScale(0.92, 0.22) }, box)
 	ui.Weekly = {}
 	for i = 1, P.Missions.Weekly do
-		ui.Weekly[i] = missionRow(weekly, "Mission" .. i, (i - 1) * 0.34, C.Plum)
+		local r = missionRow(weekly, "Mission" .. i, math.floor((i - 1) / 2) * 0.34, C.Plum) -- (two columns)
+		r.Position = UDim2.fromScale((i - 1) % 2 * 0.505, r.Position.Y.Scale)
+		r.Size = UDim2.fromScale(0.495, 0.29)
+		r.Star.Size, r.Star.Position = UDim2.fromScale(0.07, 0.64), UDim2.fromScale(0.02, 0.18)
+		r.Desc.Position, r.Desc.Size = UDim2.fromScale(0.1, 0.1), UDim2.fromScale(0.62, 0.42)
+		r.Reward.Position, r.Reward.Size = UDim2.fromScale(0.1, 0.58), UDim2.fromScale(0.62, 0.32)
+		r.Count.Position, r.Count.Size = UDim2.fromScale(0.74, 0.15), UDim2.fromScale(0.23, 0.4)
+		r.Bar.Position, r.Bar.Size = UDim2.fromScale(0.74, 0.64), UDim2.fromScale(0.23, 0.16)
+		ui.Weekly[i] = r
 	end
 	-- login gifts
 	Kit.text(box, { Name = "GiftHead", Text = "LOGIN GIFTS", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.8), Size = UDim2.fromScale(0.2, 0.035) })

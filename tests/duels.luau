@@ -115,6 +115,7 @@ do
 		if it.Robux then look(it.Robux, it.Id) end
 	end
 	look(Cm.Season.PremiumProduct, "SeasonPremium")
+	look(Cm.Season.TierSkip, "SeasonSkip")
 	local real = 0
 	for _, e in ipairs(all) do
 		real += e[1].Id > 0 and 1 or 0
@@ -5116,12 +5117,64 @@ do
 	check(C.Club.Id == "" and C.Season.PremiumProduct.Id == 0 and C.Season.StartsAt == 0, "no made-up subscription or season product, and the season is off until you date it")
 	local skins = 0
 	for _, it in ipairs(C.Items) do
-		if it.Kind == "Skin" then
+		if it.Kind == "Skin" and it.Season then
+			check(DuelConfig.Roster[it.Fighter] and not C.ForSale(it) and DuelConfig.PortraitSheet, it.Id .. ": a season skin, never sold on its own")
+		elseif it.Kind == "Skin" then
 			skins += 1
 			check(DuelConfig.Roster[it.Fighter] and C.ForSale(it) == C.Uploaded(it), it.Id .. ": a skin for a real fighter, on sale exactly when its art is uploaded")
 		end
 	end
-	check(skins == #DuelConfig.Roster, "one skin for each of the " .. #DuelConfig.Roster .. " fighters")
+	check(skins == #DuelConfig.Roster, "one shop skin for each of the " .. #DuelConfig.Roster .. " fighters")
+	-- THE BATTLE PASS (Part 17): 8 weeks, 50 tiers; free pays at tier 1 and every second tier, premium has skins at 1, 25
+	-- and 50 and every kind it promises; a normal player finishes it in 3 to 4 hours a week without buying tiers
+	do
+		local S = C.Season
+		check(S.Weeks == 8 and S.Levels == 50, "the season: 8 weeks, 50 tiers")
+		local gap = 0
+		for lv = 2, S.Levels, 2 do
+			gap += S.Free[lv] and 0 or 1
+		end
+		check(S.Free[1] and gap == 0, "the free track gives something at tier 1 and at least every second tier")
+		local function kind(track, lv)
+			local r = S[track][lv]
+			return r and r.Item and C.ById[r.Item].Kind
+		end
+		check(kind("Premium", 1) == "Skin" and kind("Premium", 25) == "Skin" and kind("Premium", 50) == "Skin", "premium: a skin at 1, 25 and 50")
+		local has, moving, freeHas = {}, 0, {}
+		for lv, r in pairs(S.Premium) do
+			has[kind("Premium", lv) or "Coins"] = true
+			moving += r.Item and C.ById[r.Item].Anim and 1 or 0
+			check(not r.Item or C.ById[r.Item].Season == S.Id, "premium " .. lv .. ": a season item")
+		end
+		for lv in pairs(S.Free) do
+			freeHas[kind("Free", lv) or "Coins"] = true
+		end
+		check(has.Ko and has.Trail and has.Victory and has.Banner and has.Border and moving >= 1, "premium: K.O. effects, trails, victory poses, animated banners and frames")
+		check(freeHas.Coins and freeHas.Banner and freeHas.Title and freeHas.Emote and freeHas.Skin, "free: coins, a banner, titles, emotes and a palette")
+		-- the pace: 40 matches a week (half won, about 5 minutes each with queues), four days of dailies, most weeklies
+		local M, RC = DuelConfig.Progression.Missions, env.require(RS.Duels.RewardConfig)
+		local function mean(list)
+			local n = 0
+			for _, m in ipairs(list) do
+				n += m.Xp
+			end
+			return n / #list
+		end
+		local daily, weekly = {}, {}
+		for _, m in ipairs(M.Pool) do
+			table.insert(m.Every == "Weekly" and weekly or daily, m)
+		end
+		check(M.Daily == 3 and M.Weekly == 5, "3 daily and 5 weekly missions")
+		local once = 0
+		for _, m in ipairs(S.Missions) do
+			once += m.Xp
+		end
+		local casual = RC.Modes.Casual1
+		check(casual.Win[2] > casual.Loss[2] and casual.Loss[2] > 0, "every match gives season XP, a win more")
+		local week = 40 * (casual.Win[2] + casual.Loss[2]) / 2 + 4 * M.Daily * mean(daily) + 0.8 * M.Weekly * mean(weekly) + once / S.Weeks
+		local weeks = S.Levels * S.XpPerLevel / week
+		check(weeks > 5.5 and weeks < S.Weeks, string.format("the pace: about 3.5 hours a week finishes the track in %.1f of %d weeks", weeks, S.Weeks))
+	end
 	-- buying, equipping and taking off; club and pass items are never sold for coins
 	local u = addPlayer("Collector", 951)
 	E.__STEP(0.6)
@@ -5286,38 +5339,61 @@ do
 	S.PremiumProduct.Id = 7002
 	local s = SeasonM.Ensure(u)
 	check(s.Id == S.Id and s.Xp == 0, "the season starts: the profile joins it")
-	check(receipt("sp-0", 7002) == Dec.PurchaseGranted and d.Season.Premium, "the premium track: bought (a receipt, saved)")
-	c0 = d.Coins
-	check(receipt("sp-1", 7002) == Dec.PurchaseGranted and d.Coins == c0 + Purch.SeasonRefund, "premium again: refunded in coins")
+	do -- dated by its start alone: eight weeks later it is over
+		local def = { StartsAt = 1000, EndsAt = 0, Weeks = 8 }
+		check(C.SeasonEnds(def) == 1000 + 56 * 86400 and C.SeasonActive(1000 + 55 * 86400, def) and C.SeasonEnded(1000 + 56 * 86400, def) and not C.SeasonActive(5, { StartsAt = 0, EndsAt = 0 }), "StartsAt alone dates the season: 8 weeks")
+	end
 	ProgM.Match(u, { Won = true, Cpu = "Normal", Fighter = fname, Rate = 1, Xp = 90 })
 	check(d.Season.Xp > 0, "a match's XP counts for the season (" .. d.Season.Xp .. ")")
 	SeasonM.Count(u, "ArcadeClears", 3)
 	check(d.Season.Done.S_Arcade3 == true, "a season mission completes and pays season XP")
 	send(u, "SeasonClaim", S.Levels, "Free")
-	check(not d.Season.Free[tostring(S.Levels)], "a level not reached cannot be claimed")
+	check(not d.Season.Free[tostring(S.Levels)], "a tier not reached cannot be claimed")
 	d.Season.Xp = 5 * S.XpPerLevel
 	c0 = d.Coins
 	send(u, "SeasonClaim", 1, "Free")
-	check(d.Season.Free["1"] and d.Coins == c0 + S.Free[1].Coins, "level 1 free: claimed, coins paid")
+	check(d.Season.Free["1"] and d.Coins == c0 + S.Free[1].Coins, "tier 1 free: claimed, coins paid")
 	send(u, "SeasonClaim", 1, "Free")
 	check(d.Coins == c0 + S.Free[1].Coins, "claimed twice: paid once")
 	send(u, "SeasonClaim", 1, "Premium")
-	check(d.Season.Prem["1"] and d.Owned[S.Premium[1].Item], "level 1 premium: its item owned")
-	send(u, "SeasonClaim", 2, "Free")
-	check(not d.Season.Free["2"], "a level with no reward on that track: nothing")
+	check(not d.Season.Prem["1"] and not d.Owned[S.Premium[1].Item], "premium not bought: its tiers pay nothing")
+	send(u, "SeasonClaim", 3, "Free")
+	check(not d.Season.Free["3"], "a tier with no reward on that track: nothing")
+	-- premium bought late: every premium tier reached is granted inside the purchase itself
+	c0 = d.Coins
+	check(receipt("sp-0", 7002) == Dec.PurchaseGranted and d.Season.Premium, "the premium track: bought (a receipt, saved)")
+	check(d.Owned[S.Premium[1].Item] and d.Owned[S.Premium[3].Item] and d.Season.Prem["5"] and not d.Season.Prem["6"] and d.Coins == c0 + S.Premium[2].Coins + S.Premium[5].Coins, "premium bought at tier 5: tiers 1 to 5 granted at once, tier 6 not")
+	c0 = d.Coins
+	check(receipt("sp-0", 7002) == Dec.PurchaseGranted and d.Coins == c0, "the same receipt again: nothing twice")
+	check(receipt("sp-1", 7002) == Dec.PurchaseGranted and d.Coins == c0 + Purch.SeasonRefund, "premium again: refunded in coins")
+	-- CLAIM ALL: what is left on both tracks, once
+	c0 = d.Coins
+	send(u, "SeasonClaimAll")
+	check(d.Season.Free["2"] and d.Owned[S.Free[4].Item] and d.Coins == c0 + S.Free[2].Coins, "CLAIM ALL: everything reached and waiting")
+	send(u, "SeasonClaimAll")
+	check(d.Coins == c0 + S.Free[2].Coins, "CLAIM ALL again: nothing twice")
+	-- TIER SKIP: one tier a purchase, optional; at the top it is paid back in coins
+	S.TierSkip.Id = 7003
+	check(receipt("sk-0", 7003) == Dec.PurchaseGranted and d.Season.Xp == 6 * S.XpPerLevel, "a tier skip: exactly one tier")
+	check(receipt("sk-0", 7003) == Dec.PurchaseGranted and d.Season.Xp == 6 * S.XpPerLevel, "the same skip receipt again: nothing")
+	d.Season.Xp = S.Levels * S.XpPerLevel
+	c0 = d.Coins
+	check(receipt("sk-1", 7003) == Dec.PurchaseGranted and d.Season.Xp == S.Levels * S.XpPerLevel and d.Coins == c0 + S.TierSkip.Refund, "a skip at the last tier: coins instead")
+	d.Season.Xp = 6 * S.XpPerLevel
+	S.TierSkip.Id = 0
 	ProfileM.Leave(u)
 	E.__STEP(0.5)
 	check(store.data["u951"].Season.Free["1"] == true and store.data["u951"].Season.Premium == true, "the season saves (string keys: a DataStore cannot hold gaps)")
 	u = addPlayer("Collector", 951)
 	E.__STEP(0.6)
 	d = ProfileM.Get(u)
-	check(d.Season.Id == S.Id and d.Season.Premium and d.Season.Free["1"] and d.Season.Xp == 5 * S.XpPerLevel, "and loads back the same")
+	check(d.Season.Id == S.Id and d.Season.Premium and d.Season.Free["1"] and d.Season.Xp == 6 * S.XpPerLevel, "and loads back the same")
 	now = S.EndsAt + 10
 	c0 = d.Coins
 	SeasonM.Ensure(u)
-	check(d.Season.Free["5"] and d.Owned[S.Free[5].Item] and d.Season.Prem["4"] and d.Coins == c0 + S.Free[3].Coins + S.Premium[2].Coins + S.Premium[4].Coins, "the season ended: everything reached and not claimed is paid")
+	check(d.Season.Free["6"] and d.Season.Prem["6"] and d.Owned[S.Premium[6].Item] and d.Coins == c0 + S.Free[6].Coins, "the season ended: everything reached and not claimed is paid")
 	ProgM.Match(u, { Won = true, Cpu = "Normal", Fighter = fname, Rate = 1, Xp = 90 })
-	check(d.Season.Xp == 5 * S.XpPerLevel, "after the end: no more season XP")
+	check(d.Season.Xp == 6 * S.XpPerLevel, "after the end: no more season XP")
 	S.StartsAt, S.EndsAt, S.PremiumProduct.Id = 0, 0, 0
 	SeasonM.Now = os.time
 	-- THE CLUB: subscription checked with retries; coins once a month, the month's gift kept, club items only while on
@@ -5369,14 +5445,40 @@ do
 	click(pbox.Btn_SEASON)
 	E.__STEP(1.2)
 	local sbox = p1.PlayerGui.DuelMenu.Season.Stage.Box
-	check(MenuC.Current == "Season" and sbox.Title.Text == S.Name and sbox.Left.Text:find("ENDS IN 3D", 1, true) and sbox.Level.Text == "SEASON LEVEL 2 / " .. S.Levels, "SEASON: name, time left, level")
-	check(sbox.Free1.Btn_CLAIM.Visible and not sbox.Free2.Btn_CLAIM.Visible and sbox.Free3.Lock.Visible and sbox.Premium1.Lock.Visible, "reached rewards can be claimed; premium locked without the track; later levels locked")
-	check(sbox.PremiumNote.Text == "PREMIUM TRACK: NOT ON SALE" and not sbox.Btn_PREMIUM.Visible, "premium product id 0: said so, no button")
+	local SeasonC = env.require(cfolder.SeasonScreen)
+	local function cell(lv, track)
+		return SeasonC.Cell(lv, track)
+	end
+	check(MenuC.Current == "Season" and S.Name:find(sbox.Title.Text, 1, true) and sbox.Left.Text:find("ENDS IN 3D", 1, true) and sbox.Left.Text:find("%d%d %u%u%u") and sbox.Level.Text == "TIER 2 / " .. S.Levels, "SEASON: name, time left and the end date, tier")
+	check(cell(1, "Free").Edge.Color ~= cell(4, "Free").Edge.Color and not cell(1, "Free").Shade.Visible and cell(4, "Free").Shade.Visible and cell(1, "Premium").Lock.Visible, "reached rewards can be claimed; premium shows its lock; later tiers are dimmed")
+	check(sbox.PremiumNote.Text == "PREMIUM TRACK: NOT ON SALE YET" and not sbox.Btn_PREMIUM.Visible and not sbox.Btn_SKIP.Visible, "premium and tier skip with product id 0: said so, no buttons")
+	S.PremiumProduct.Id = 7002
+	SeasonC.Refresh()
+	check(not C.PremiumOnSale(S) and not sbox.Btn_PREMIUM.Visible, "a product but skins not uploaded yet: still not sold")
+	do -- every premium skin uploaded: sold, with Roblox's own price
+		local was = {}
+		for _, r in pairs(S.Premium) do
+			local it = r.Item and C.ById[r.Item]
+			if it and it.Kind == "Skin" then
+				was[it] = it.Sheets
+				it.Sheets = { 5 }
+			end
+		end
+		SeasonC.Refresh()
+		E.__STEP(0.3)
+		SeasonC.Refresh()
+		check(C.PremiumOnSale(S) and sbox.Btn_PREMIUM.Visible and not sbox.PremiumNote.Visible, "every skin uploaded and a product: UNLOCK PREMIUM shows (" .. sbox.Btn_PREMIUM.Label.Text .. ")")
+		for it, sheets in pairs(was) do
+			it.Sheets = sheets
+		end
+	end
+	S.PremiumProduct.Id = 0
+	SeasonC.Refresh()
 	if not ProfileM.Loaded(p1) then
 		local c0 = ProfileM.Get(p1).Coins
-		click(sbox.Free1.Btn_CLAIM)
+		click(cell(1, "Free").Frame)
 		E.__STEP(0.3)
-		check(ProfileM.Get(p1).Coins == c0 and not sbox.Free1.Done.Visible, "CLAIM on a profile that did not load: refused (nothing paid that cannot be saved)")
+		check(ProfileM.Get(p1).Coins == c0 and not cell(1, "Free").Done.Visible, "a claim on a profile that did not load: refused (nothing paid that cannot be saved)")
 		ProfileM.Load(p1)
 		SeasonM.Ensure(p1)
 		ProfileM.Get(p1).Season.Xp = 2 * S.XpPerLevel + 10
@@ -5384,12 +5486,42 @@ do
 		E.__STEP(0.3)
 	end
 	local c1 = ProfileM.Get(p1).Coins
-	click(sbox.Free1.Btn_CLAIM)
+	click(cell(1, "Free").Frame)
 	E.__STEP(0.3)
-	check(ProfileM.Get(p1).Coins == c1 + S.Free[1].Coins and sbox.Free1.Done.Visible and not sbox.Free1.Btn_CLAIM.Visible, "CLAIM: paid by the server, shown CLAIMED")
-	check(sbox.Mission1.Desc.Text == S.Missions[1].Text and sbox.Mission1.Count.Text:find("/ " .. S.Missions[1].Goal, 1, true), "the season missions with their progress")
-	click(sbox.Btn_NEXT)
-	check(sbox.Lv1.Text == "11", "the next ten levels")
+	check(ProfileM.Get(p1).Coins == c1 + S.Free[1].Coins and cell(1, "Free").Done.Visible, "a waiting tier pressed: paid by the server, shown CLAIMED")
+	check(sbox.Btn_CLAIMALL.Label.Text == "CLAIM ALL (1)", "CLAIM ALL counts what is waiting")
+	click(sbox.Btn_CLAIMALL)
+	E.__STEP(0.3)
+	check(ProfileM.Get(p1).Coins == c1 + S.Free[1].Coins + S.Free[2].Coins and sbox.Btn_CLAIMALL.Label.Text == "NOTHING TO CLAIM", "CLAIM ALL: all paid")
+	-- missions: today, this week, the season
+	check(sbox.Mission3.Visible and not sbox.Mission4.Visible, "TODAY: three daily missions")
+	click(sbox.Tab_WEEK)
+	check(sbox.Mission5.Visible and not sbox.Mission6.Visible, "THIS WEEK: five weekly missions")
+	click(sbox.Tab_SEASON)
+	check(sbox.Mission1.Desc.Text == S.Missions[1].Text and sbox.Mission1.Count.Text:find("/ " .. S.Missions[1].Goal, 1, true), "THE SEASON: its missions with their progress")
+	-- every reward can be seen before buying: each tier of both tracks previews without an error
+	local names, bare = 0, {}
+	for lv = 1, S.Levels do
+		for _, track in ipairs({ "Free", "Premium" }) do
+			if S[track][lv] then
+				SeasonC.Select(lv, track, true)
+				SeasonC.ScrollTo(lv, true)
+				E.__STEP(0.04)
+				local it = S[track][lv].Item and C.ById[S[track][lv].Item]
+				names += sbox.Preview.ItemName.Text == (it and it.Name or S[track][lv].Coins .. " CLASH COINS") and 1 or 0
+				if #sbox.Preview.Well:GetChildren() < 6 or not cell(lv, track) or not cell(lv, track).Pic.Visible then
+					table.insert(bare, track .. lv)
+				end
+			else
+				names += 1
+			end
+		end
+	end
+	check(names == 2 * S.Levels and #bare == 0, "every tier of both tracks has its picture and a live preview (" .. table.concat(bare, ",") .. ")")
+	check(cell(S.Levels, "Premium") ~= nil and not sbox.Btn_NEXT.Visible, "the row scrolls to tier " .. S.Levels)
+	click(sbox.Btn_PREV)
+	E.__STEP(1)
+	check(sbox.Btn_NEXT.Visible, "< goes back along the row")
 	click(sbox.Btn_BACK)
 	E.__STEP(1.2)
 	check(MenuC.Current == "Progress", "BACK returns to PROGRESS")
@@ -7000,7 +7132,6 @@ end
 
 -- EVERY SCREEN ON EVERY PHONE (brief part 16): no words under 14 px, no button under 48 px, blank, hidden behind its
 -- panel or off the screen, on the phones and tablets Roblox players hold; the fight and every window over it too.
--- (SHOP and SEASON are rebuilt later and join the list then)
 do
 	local UC, K, pg = env.require(cfolder.UiCheck), env.require(cfolder.UIKit), p1.PlayerGui
 	local TCp, ConfirmP, ReportP, TutP, RankP = env.require(cfolder.TouchControls), env.require(cfolder.Confirm), env.require(cfolder.ReportScreen), env.require(cfolder.TutorialPrompt), env.require(cfolder.RankView)
@@ -7033,7 +7164,7 @@ do
 	for _, v in ipairs({ { 640, 360 }, { 667, 375 }, { 932, 430 }, { 1024, 768 } }) do
 		local at = view(v[1], v[2])
 		local small = v[2] < 500
-		for _, name in ipairs({ "Main", "Play", "Select", "MapSelect", "Progress", "Profile", "Settings", "Boards", "Rank", "Party" }) do
+		for _, name in ipairs({ "Main", "Play", "Select", "MapSelect", "Progress", "Profile", "Settings", "Boards", "Rank", "Party", "Shop", "Season" }) do
 			Menu.Busy = false
 			Menu.Go(name)
 			E.__STEP(1.2)

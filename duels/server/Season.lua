@@ -17,6 +17,8 @@
 	  Season.AddXp(player, xp)                  season XP (only while a season runs)
 	  Season.Count(player, stat, amount, fighter)   season missions (Progress passes on what it counts)
 	  Season.Claim(player, level, track) -> ok, reason      track "Free" | "Premium"
+	  Season.ClaimAll(player) -> count          every reward reached
+	  Season.Unlock(player, d) / Season.Skip(player, d) -> bool   what the two season products grant (Purchases)
 	  Season.Reached(record) -> level
 	To the client: the profile's Season (Net "Profile") and Net "Progress" { Kind = "Season" | "SeasonMission" }.
 ]]
@@ -183,6 +185,47 @@ function Season.Claim(player, level, track)
 	end
 	pay(player, d, def, level, track)
 	Profile.Changed(player)
+	return true
+end
+
+-- CLAIM ALL: everything reached on the tracks this player has -> how many
+function Season.ClaimAll(player)
+	local d = Profile.Get(player)
+	if not d or not Profile.Loaded(player) then
+		return 0
+	end
+	local s = Season.Ensure(player)
+	local def = s and s.Id and Cosmetics.SeasonDef(s.Id)
+	local paid = def and payAll(player, d, def) or 0
+	if paid > 0 then
+		Profile.Changed(player)
+	end
+	return paid
+end
+
+-- THE PREMIUM TRACK BOUGHT (inside Profile.Receipt, so it is saved with the receipt or not at all): premium on, and
+-- every premium tier already reached is paid at once. false: no season running, or bought already
+function Season.Unlock(player, d)
+	local S = Cosmetics.Season
+	local s = d.Season
+	if not Cosmetics.SeasonActive(Season.Now()) or s.Id ~= S.Id or s.Premium then
+		return false
+	end
+	s.Premium = true
+	for level = 1, Cosmetics.SeasonLevel(s.Xp, S) do
+		pay(player, d, S, level, "Premium")
+	end
+	return true
+end
+
+-- A TIER SKIP BOUGHT (inside Profile.Receipt): one whole tier. false: no season running, or already at the top
+function Season.Skip(_, d)
+	local S = Cosmetics.Season
+	local s = d.Season
+	if not Cosmetics.SeasonActive(Season.Now()) or s.Id ~= S.Id or Cosmetics.SeasonLevel(s.Xp, S) >= S.Levels then
+		return false
+	end
+	s.Xp = math.min(s.Xp + S.XpPerLevel, S.Levels * S.XpPerLevel)
 	return true
 end
 

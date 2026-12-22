@@ -12,8 +12,10 @@
 	                   profile) stays, so a Roblox outage never takes a perk away.
 	  Bundles          (Cosmetics.Bundles) developer products: every item in it is granted for good with its Coins;
 	                   if every item was already owned, Refund coins instead (nothing paid for is ever lost).
-	  Season premium   (Cosmetics.Season.PremiumProduct) unlocks the premium track of the CURRENT season; bought
-	                   again (or after the season), Refund coins instead.
+	  Season premium   (Cosmetics.Season.PremiumProduct) unlocks the premium track of the CURRENT season and pays
+	                   every premium tier already reached; bought again (or after the season), Refund coins instead.
+	  Tier skip        (Cosmetics.Season.TierSkip) one tier of the current season; at the top or with no season
+	                   running, its Refund coins instead.
 	  The club         (Cosmetics.Club.Id, a Roblox subscription "EXP-..."): checked on join with retries and
 	                   whenever Players.UserSubscriptionStatusChanged fires; a check that fails changes nothing.
 	Prices are never stored or shown from here: the shop asks MarketplaceService for each player's live price.
@@ -21,7 +23,7 @@
 
 	Purchases.Init()   Purchases.CheckPasses(player)   Purchases.CheckClub(player)
 	Purchases.ProcessReceipt(receipt) -> decision   Purchases.ProductOf(productId) -> entry, kind | nil
-	  kind "coins" | "bundle" | "season" | "item" (a Robux exclusive cosmetic: Shop item with Robux = { Key, Id })
+	  kind "coins" | "bundle" | "season" | "skip" | "item" (a Robux exclusive cosmetic: Shop item with Robux = { Key, Id })
 	Purchases.ByKey(key)   Purchases.Simulate(player, key) (the admin panel's test purchase)
 ]]
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -53,6 +55,10 @@ function Purchases.ProductOf(productId)
 	if sp and (tonumber(sp.Id) or 0) > 0 and sp.Id == productId then
 		return sp, "season"
 	end
+	local sk = Cosmetics.Season.TierSkip
+	if sk and (tonumber(sk.Id) or 0) > 0 and sk.Id == productId then
+		return sk, "skip"
+	end
 	for _, it in ipairs(DuelConfig.Shop.Items) do
 		if it.Robux and (tonumber(it.Robux.Id) or 0) > 0 and it.Robux.Id == productId then
 			return it, "item"
@@ -79,6 +85,9 @@ function Purchases.ByKey(key)
 	end
 	if Cosmetics.Season.PremiumProduct.Key == key then
 		return Cosmetics.Season.PremiumProduct, "season"
+	end
+	if Cosmetics.Season.TierSkip and Cosmetics.Season.TierSkip.Key == key then
+		return Cosmetics.Season.TierSkip, "skip"
 	end
 	for _, it in ipairs(DuelConfig.Shop.Items) do
 		if it.Robux and it.Robux.Key == key then
@@ -123,11 +132,12 @@ local function grant(player, entry, kind, d)
 			Profile.ToWheel(d, entry.Id, false) -- (an emote: on the wheel if there is room)
 		end
 	elseif kind == "season" then
-		local S = Cosmetics.Season
-		if Cosmetics.SeasonActive(os.time()) and d.Season.Id == S.Id and not d.Season.Premium then
-			d.Season.Premium = true
-		else -- already premium, or no season running: the Robux still buys something
+		if not Season.Unlock(player, d) then -- already premium, or no season running: the Robux still buys something
 			assert(Profile.Grant(player, Purchases.SeasonRefund, "refund:" .. entry.Key))
+		end
+	elseif kind == "skip" then
+		if not Season.Skip(player, d) then
+			assert(Profile.Grant(player, entry.Refund or 0, "refund:" .. entry.Key))
 		end
 	end
 end
@@ -146,7 +156,7 @@ function Purchases.ProcessReceipt(receipt)
 		warn("[Duels] receipt for unknown product " .. tostring(receipt.ProductId) .. ": kept for later")
 		return NOT_YET
 	end
-	if kind == "season" then
+	if kind == "season" or kind == "skip" then
 		Season.Ensure(player) -- the profile is on this season before premium is set
 	end
 	local res = Profile.Receipt(player, tostring(receipt.PurchaseId), function(d)
@@ -173,7 +183,7 @@ function Purchases.Simulate(player, key)
 		Profile.SetClub(player, true)
 		return "granted"
 	end
-	if kind == "season" then
+	if kind == "season" or kind == "skip" then
 		Season.Ensure(player)
 	end
 	return Profile.Receipt(player, "test:" .. game:GetService("HttpService"):GenerateGUID(false), function(d)

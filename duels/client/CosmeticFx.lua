@@ -11,6 +11,7 @@
 	    DestroyHost (remove the host when it ends), ZIndex, Still (one frame, not animated; At = share of the loop)
 	CosmeticFx.Stop(fx)    CosmeticFx.Step(now, views?)   (views: the fighters, for emotes over their heads)
 	CosmeticFx.Sticker(parent, sticker, props) -> frame     CosmeticFx.Border(frame, item | nil)
+	CosmeticFx.Banner(plate, item | nil)   a nameplate that moves (a Banner with Anim)
 	CosmeticFx.Emote(model, id) the emote bubble over a body (the server sets EmoteId / EmoteN on it)
 	CosmeticFx.Ko(model, item) a K.O. effect over a body that went down (its style: any Victory style)
 	CosmeticFx.Styles     the style names every Victory item may use
@@ -271,6 +272,7 @@ local STICKERS = {
 	Rage = { C = Color3.fromRGB(230, 50, 60), Px = { ".##...##.", "#oo#.#oo#", "#o#...#o#", ".#.....#.", ".........", ".#.....#.", "#o#...#o#", "#oo#.#oo#", ".##...##." } },
 	Crown = { C = Color3.fromRGB(255, 214, 80), Px = { ".........", "#...#...#", "#o.#o#.o#", "#oo#o#oo#", "#ooooooo#", "#ororoor#", "#ooooooo#", "#########", "........." } },
 	Sun = { C = Color3.fromRGB(255, 170, 90), Px = { "#...#...#", ".#..o..#.", "...###...", "..#ooo#..", "#o#oyo#o#", "..#ooo#..", "...###...", ".#..o..#.", "#...#...#" } },
+	Lantern = { C = Color3.fromRGB(255, 130, 60), Px = { "...###...", "..#yyy#..", ".#ooooo#.", "#ooyyyoo#", "#oywwwyo#", "#ooyyyoo#", ".#ooooo#.", "..#yyy#..", "...#r#..." } },
 	Wave = { C = Color3.fromRGB(255, 200, 150), Px = { ".#.#.#...", "#o#o#o#..", "#o#o#o#.#", "#o#o#o##o", "#oooooo#.", "#oooooo#.", ".#ooooo#.", "..#ooo#..", "...###..." } },
 	GG = { Word = "GG", C = Color3.fromRGB(255, 214, 80) },
 	Haha = { Word = "HAHA", C = Color3.fromRGB(255, 214, 80) },
@@ -359,6 +361,47 @@ function CosmeticFx.Border(frame, item)
 	return b
 end
 
+-- A NAMEPLATE'S MOVEMENT (a Banner with Anim): embers drifting up it, or a stepped shine crossing it. plate = the
+-- coloured frame; nil or a still banner takes it off. Drawn over the colour and under the words (ZIndex of the plate)
+local plates = {} -- [holder] = { Item, Px }
+function CosmeticFx.Banner(plate, item)
+	local old = plate:FindFirstChild("CosPlate")
+	if old and plates[old] and plates[old].Item == item then
+		return old
+	end
+	if old then
+		plates[old] = nil
+		old:Destroy()
+	end
+	if not (item and item.Kind == "Banner" and item.Anim) then
+		return nil
+	end
+	local z = plate.ZIndex
+	local box = Kit.make("Frame", { Name = "CosPlate", BackgroundTransparency = 1, ClipsDescendants = true, Size = UDim2.fromScale(1, 1), ZIndex = z }, plate)
+	local px = {}
+	for i = 1, item.Anim == "Shine" and 3 or 14 do
+		px[i] = Kit.make("Frame", { Name = "Px", BorderSizePixel = 0, BackgroundColor3 = item.Color2 or C.Gold, ZIndex = z }, box)
+	end
+	plates[box] = { Item = item, Px = px }
+	CosmeticFx.DrawBanner(box, 0.4)
+	return box
+end
+function CosmeticFx.DrawBanner(box, t)
+	local p = plates[box]
+	for i, px in ipairs(p.Px) do
+		if p.Item.Anim == "Shine" then -- three bars, one step apart, once every 2.4 seconds
+			local x = (t % 2.4) / 0.9 * 1.4 - 0.2 - i * 0.05
+			px.Position, px.Size = UDim2.fromScale(math.floor(x * 40) / 40, 0), UDim2.fromScale(0.035, 1)
+			px.BackgroundTransparency = 0.35 + i * 0.15
+		else
+			local life = (t * (0.18 + 0.16 * h(i)) + h(i, 1)) % 1
+			px.Position = UDim2.fromScale(h(i, 2) + math.sin(t * 2 + i) * 0.015, 1 - life * 1.1)
+			px.Size = UDim2.fromScale(0.012, 0.09)
+			px.BackgroundTransparency = math.floor(life * 4) / 4
+		end
+	end
+end
+
 -- IN THE FIGHT -------------------------------------------------------------------------------------------
 local function root(model)
 	return model and (model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart)
@@ -429,6 +472,13 @@ function CosmeticFx.Step(now, views)
 			g.Rotation = (now * 90) % 360
 		else
 			borders[g] = nil
+		end
+	end
+	for box in pairs(plates) do
+		if not box.Parent then
+			plates[box] = nil
+		elseif not (Kit.StillMenus or Kit.ReduceMotion) then
+			CosmeticFx.DrawBanner(box, now)
 		end
 	end
 	-- emotes: a new EmoteN on a body shows its bubble (a pop in, a bob, then gone)

@@ -192,7 +192,7 @@ local function vipEntries()
 		table.insert(out, { Kind = "club", Def = COS.Club, Name = COS.Club.Name, Key = "Club", Group = "Passes" })
 	end
 	local S = COS.Season
-	if (COS.SeasonActive(os.time()) or ShopScreen.Test) and live(S.PremiumProduct.Id) then
+	if ShopScreen.Test or COS.SeasonActive(os.time()) and COS.PremiumOnSale(S) then
 		table.insert(out, { Kind = "season", Def = S, Name = S.Name .. " PREMIUM", Key = "Season", Group = "Passes" })
 	end
 	for _, p in ipairs(PRODUCTS.Passes) do
@@ -346,6 +346,7 @@ end
 local function plate(well, banner, title, z)
 	local p = Kit.make("Frame", { Name = "Plate", BackgroundColor3 = banner and banner.Color or C.Plum, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.88, 0.46), ZIndex = z }, well)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, p)
+	CosmeticFx.Banner(p, banner)
 	Kit.make("Frame", { Name = "Accent", BackgroundColor3 = C.Paper, BackgroundTransparency = 0.3, Size = UDim2.fromScale(0.03, 1), ZIndex = z }, p)
 	Kit.text(p, { Name = "PlateName", Text = myName(), ZIndex = z + 1, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.08, 0.14), Size = UDim2.fromScale(0.86, 0.36), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	Kit.text(p, { Name = "TitleText", Text = title and title.Name or "FIGHTER", TextColor3 = title and C.Gold or C.Paper, TextTransparency = title and 0 or 0.4, ZIndex = z + 1, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.08, 0.58), Size = UDim2.fromScale(0.86, 0.26), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
@@ -398,6 +399,12 @@ local function draw(well, e, live)
 			stroke(Kit.text(well, { Name = "Count", Text = n .. " ITEMS", TextColor3 = C.Paper, ZIndex = z, Position = UDim2.fromScale(0.05, 0.78), Size = UDim2.fromScale(0.9, 0.16) }))
 		end
 	end
+end
+
+-- a cosmetic's picture on another screen (the battle pass): the same drawing as here
+function ShopScreen.DrawItem(well, it, alive)
+	ui.LiveFx = ui.LiveFx or {}
+	draw(well, it and itemEntry(it), alive)
 end
 
 -- what one card or the panel says about an entry: price line, button label, button colour, enabled
@@ -520,7 +527,7 @@ local function describe(e)
 		table.insert(lines, "A MONTHLY SUBSCRIPTION: CANCEL ANY TIME")
 		return "SUBSCRIPTION", lines
 	elseif e.Kind == "season" then
-		return "SEASON PREMIUM TRACK", { "UNLOCKS THE PREMIUM REWARDS OF THIS SEASON", "REWARDS YOU REACHED ALREADY CAN BE CLAIMED AT ONCE", "COSMETICS AND COINS ONLY" }
+		return "SEASON PREMIUM TRACK", { "UNLOCKS THE PREMIUM REWARDS OF THIS SEASON", "SEE EVERY REWARD FIRST: PROGRESS > SEASON", "TIERS YOU REACHED ALREADY ARE GIVEN AT ONCE", "COSMETICS AND COINS ONLY" }
 	elseif e.Kind == "coins" then
 		return "CLASH COINS", { "SPEND THEM ON ANY COSMETIC IN THE SHOP", "COINS ARE ALSO EARNED BY PLAYING" }
 	end
@@ -625,7 +632,9 @@ refresh = function()
 		local b = ui.Tabs[key]
 		local on = key == ShopScreen.Tab
 		b.Visible = true
-		b.Position = UDim2.fromScale(0.02, 0.09 + (i - 1) * 0.083)
+		if not Kit.Compact() then -- (a phone's places: Duels.Phone)
+			b.Position = UDim2.fromScale(0.02, 0.09 + (i - 1) * 0.083)
+		end
 		b.BackgroundColor3 = on and (key == "Robux" and PURPLE or key == "Locker" and C.Blue or C.Gold) or SLATE
 		b.Label.TextColor3 = on and C.Paper or MUTED
 		Kit.tint(b.Icon, on and C.Paper or MUTED)
@@ -650,6 +659,7 @@ refresh = function()
 	for _, k in ipairs(kinds or {}) do
 		table.insert(chipList, k)
 	end
+	ui.ChipList = kinds and chipList or nil
 	for key, b in pairs(ui.Chips) do
 		local i = table.find(chipList, key)
 		b.Visible = kinds ~= nil and i ~= nil and not locker
@@ -670,9 +680,10 @@ refresh = function()
 	end
 	ui.LoadWear.Visible = locker
 	ui.LoadSave.Visible = locker
-	ui.LoadKinds.Visible = locker
-	if locker then
-		ui.LoadKinds.Text = "KIND: " .. (ShopScreen.Chip == "All" and "ALL" or COS.Kinds[ShopScreen.Chip].Plural)
+	local phone = Kit.Compact() -- a phone has no room for the chips: the KIND button turns through them
+	ui.LoadKinds.Visible = locker or phone and kinds ~= nil
+	if ui.LoadKinds.Visible then
+		ui.LoadKinds.Text = (phone and "" or "KIND: ") .. (ShopScreen.Chip == "All" and (phone and "ALL KINDS" or "ALL") or GROUPS[ShopScreen.Chip] or COS.Kinds[ShopScreen.Chip].Plural)
 	end
 	ui.OwnedBtn.Label.Text = ({ All = "SHOW: ALL", Owned = "SHOW: OWNED", New = "SHOW: NOT OWNED" })[ShopScreen.Owned]
 	ui.OwnedBtn.Visible = not locker
@@ -782,7 +793,7 @@ end
 
 function ShopScreen.Build(r, stage, remote)
 	router, net = r, remote
-	ui.LiveFx = {}
+	ui.LiveFx = ui.LiveFx or {}
 	-- THE WINDOW
 	local box = Kit.make("Frame", { Name = "Box", BackgroundColor3 = WIN, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.535), Size = UDim2.fromScale(0.9, 0.86) }, stage)
 	ui.Box = box
@@ -887,6 +898,9 @@ function ShopScreen.Build(r, stage, remote)
 	ui.LoadKinds.TextColor3 = C.Paper
 	ui.LoadKinds.Activated:Connect(function()
 		local list = { "All", "Skin", "Trail", "Spark", "UltFx", "Victory", "Ko", "Emote", "Border", "Banner", "Title" }
+		if ShopScreen.Tab ~= "Locker" then
+			list = ui.ChipList or { "All" }
+		end
 		local i = table.find(list, ShopScreen.Chip) or 1
 		ShopScreen.Chip = list[i % #list + 1]
 		UISound.Play("Move")
@@ -898,6 +912,10 @@ function ShopScreen.Build(r, stage, remote)
 		ShopScreen.Pages[pk] = (ShopScreen.Pages[pk] or 1) + dir
 		UISound.Play("Move")
 		refresh()
+		local page = ui.Cards[1].Frame:FindFirstAncestorWhichIsA("ScrollingFrame")
+		if page then -- (a phone: the new page starts at its top)
+			page.CanvasPosition = Vector2.zero
+		end
 	end
 	ui.Prev = button(box, "Btn_PREV", "<", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.85, 0.21), Size = UDim2.fromScale(0.035, 0.05), Visible = false }, SLATE)
 	ui.Next = button(box, "Btn_NEXT", ">", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.96, 0.21), Size = UDim2.fromScale(0.035, 0.05), Visible = false }, SLATE)

@@ -406,7 +406,11 @@ function Handlers.Emote(player, id)
 	m:SetAttribute("EmoteN", (m:GetAttribute("EmoteN") or 0) + 1)
 end
 
--- THE SEASON: claim one reward the player has reached
+-- THE SEASON: claim one reward the player has reached, or all of them
+function Handlers.SeasonClaimAll(player)
+	Season.ClaimAll(player)
+end
+
 function Handlers.SeasonClaim(player, level, track)
 	if V.Int(level, 1, 100) and V.OneOf(track, { Free = true, Premium = true }) then
 		Season.Claim(player, level, track)

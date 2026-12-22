@@ -9,7 +9,7 @@
 	Phone.Specs[screen] = {
 	  Box = "Stage.Box",                       the panel that becomes the whole screen
 	  Pages = { Name = { x, y, w, h, tall } }  scrolling areas; tall = height of what is inside (number or fn(box))
-	  Put = { { "Path", x, y, w, h, In = "Page", Wrap = true, Left = true, Fit = true (refit a slanted Plate), Kids = { Name = { x, y, w, h } } } }
+	  Put = { { "Path", x, y, w, h, In = "Page", Wrap = true, Left = true, Flow = true (hidden ones leave no gap; needs At), Fit = true (refit a slanted Plate), Kids = { Name = { x, y, w, h } } } }
 	          "Row#" = Row1, Row2 ... ("Map_*" = every Map_ in order): x, y, w, h may come from At = fn(i)
 	          a button's Label fills it unless Kids says otherwise
 	  Away = { "Path" }                        not shown on a phone
@@ -144,7 +144,7 @@ Phone.Specs = {
 	},
 	Progress = {
 		Box = "Stage.Box",
-		Pages = { Body = { 8, 58, 624, 298, 652 } },
+		Pages = { Body = { 8, 58, 624, 298, 784 } },
 		Away = { "HeadIcon" },
 		Put = {
 			title(), back(), { "Btn_SEASON", 400, 4, 112, 48 },
@@ -152,11 +152,26 @@ Phone.Specs = {
 			{ "DailyHead", 0, 54, 620, 16, In = "Body", Left = true },
 			{ "Daily", 0, 76, 624, 192, In = "Body" }, { "Daily.Mission#", At = rows(0, 0, 624, 60, 6), Kids = MISSION },
 			{ "WeeklyHead", 0, 278, 620, 16, In = "Body", Left = true },
-			{ "Weekly", 0, 300, 624, 192, In = "Body" }, { "Weekly.Mission#", At = rows(0, 0, 624, 60, 6), Kids = MISSION },
-			{ "GiftHead", 0, 504, 620, 16, In = "Body", Left = true },
-			{ "Gift#", At = cells(0, 526, 82, 28, 8, 7), In = "Body", Kids = { Amount = { 4, 5, 74, 18 } } },
-			{ "GiftNext", 0, 560, 620, 34, In = "Body", Wrap = true, Left = true },
-			{ "Mastery", 0, 604, 620, 16, In = "Body", Left = true }, { "MasteryBar", 0, 628, 620, 10, In = "Body" },
+			{ "Weekly", 0, 300, 624, 324, In = "Body" }, { "Weekly.Mission#", At = rows(0, 0, 624, 60, 6), Kids = MISSION },
+			{ "GiftHead", 0, 636, 620, 16, In = "Body", Left = true },
+			{ "Gift#", At = cells(0, 658, 82, 28, 8, 7), In = "Body", Kids = { Amount = { 4, 5, 74, 18 } } },
+			{ "GiftNext", 0, 692, 620, 34, In = "Body", Wrap = true, Left = true },
+			{ "Mastery", 0, 736, 620, 16, In = "Body", Left = true }, { "MasteryBar", 0, 760, 620, 10, In = "Body" },
+		},
+	},
+	Season = {
+		Box = "Stage.Box",
+		Pages = { Body = { 8, 58, 624, 298, 882 } },
+		Away = { "HeadIcon", "Season", "Btn_PREV", "Btn_NEXT", "Foot", "MissionNote" }, -- (the row is dragged)
+		Put = {
+			title("Title", 388), back(),
+			{ "Preview", 2, 2, 212, 218, In = "Body", Kids = { Well = { 6, 6, 200, 106 }, ItemName = { 6, 116, 200, 34, Wrap = true }, Kind = { 4, 151, 204, 30, Wrap = true }, State = { 6, 182, 200, 32, Wrap = true } } },
+			{ "Level", 224, 2, 190, 20, In = "Body", Left = true }, { "Xp", 420, 4, 202, 16, In = "Body" }, { "XpBar", 224, 28, 398, 10, In = "Body" },
+			{ "Btn_CLAIMALL", 226, 48, 190, 52, In = "Body", Wrap = true }, { "Btn_PREMIUM", 428, 48, 192, 52, In = "Body", Wrap = true }, { "PremiumNote", 428, 52, 192, 44, In = "Body", Wrap = true },
+			{ "Btn_SKIP", 226, 110, 190, 50, In = "Body", Wrap = true }, { "Left", 224, 172, 398, 16, In = "Body", Left = true },
+			{ "FreeHead", 0, 228, 300, 16, In = "Body", Left = true }, { "Track", 0, 248, 624, 166, In = "Body" }, { "PremHead", 0, 418, 300, 16, In = "Body", Left = true },
+			{ "Tab_DAY", 2, 442, 200, 48, In = "Body" }, { "Tab_WEEK", 210, 442, 202, 48, In = "Body" }, { "Tab_SEASON", 420, 442, 202, 48, In = "Body" },
+			{ "Mission#", At = rows(0, 498, 624, 58, 6), In = "Body", Kids = { Accent = { 0, 0, 4, 58 }, Desc = { 14, 6, 430, 20, Left = true }, Reward = { 14, 34, 430, 16, Left = true }, Count = { 460, 8, 154, 16 }, Bar = { 460, 36, 154, 8 } } },
 		},
 	},
 	Profile = {
@@ -175,6 +190,22 @@ Phone.Specs = {
 			{ "Achievements.*", At = rows(0, 0, 624, 42, 4), Kids = { Medal = { 6, 11, 20, 20 }, Name_ = { 36, 3, 440, 17, Left = true }, Desc = { 36, 23, 440, 16, Left = true }, State = { 484, 13, 132, 16 } } },
 			{ "EndHead", 0, 1092, 620, 18, In = "Body", Left = true },
 			{ "Endings", 0, 1114, 624, 200, In = "Body" }, { "Endings.*", At = cells(0, 0, 98, 48, 7, 6) },
+		},
+	},
+	Shop = {
+		Box = "Stage.Box",
+		Pages = { Tabs = { 4, 58, 146, 246, 648 }, List = { 152, 110, 280, 246, 552 } },
+		Away = { "TitleBanner", "Trim", "Stud", "Foot", "TestTag", "TopBar.Purse.CoinName", "Tab_*.Icon", "Card#.Stud", "Card#.Kind", "Panel.Stud", "Panel.Desc", "Chip_*" }, -- (KIND turns through the kinds)
+		Put = {
+			{ "Btn_BACK", 584, 4, 48, 48, Kids = { Label = { 8, 14, 32, 20 } } },
+			{ "TopBar", 124, 4, 452, 48, Kids = { Purse = { 4, 4, 150, 40, Kids = { Coins = { 32, 11, 114, 18, Left = true } } }, Search = { 160, 0, 288, 48 }, Btn_OWNED = { 28, 54, 420, 48 } } },
+			{ "Tab_*", At = rows(0, 0, 144, 48, 6), In = "Tabs", Flow = true, Kids = { Label = { 2, 16, 140, 16 } } },
+			{ "Load#", At = cells(152, 58, 62, 48, 4, 5), Wrap = true },
+			{ "Btn_WEAR", 486, 58, 72, 48 }, { "Btn_SAVE", 562, 58, 72, 48 }, { "Btn_KIND", 4, 308, 146, 48, Wrap = true },
+			{ "Card#", At = cells(0, 2, 136, 158, 6, 2), In = "List", Kids = { Well = { 5, 5, 126, 74 }, ItemName = { 2, 82, 132, 48, Wrap = true }, PriceBox = { 4, 134, 128, 20, Kids = { Price = { 1, 2, 126, 16 } } }, Ribbon = { 54, 2, 80, 18, Kids = { Label = { 3, 2, 74, 14 } } } } },
+			{ "Btn_PREV", 0, 498, 80, 48, In = "List" }, { "Page", 84, 514, 108, 16, In = "List" }, { "Btn_NEXT", 196, 498, 80, 48, In = "List" }, { "Empty", 152, 200, 250, 34, Wrap = true },
+			{ "Panel", 436, 110, 200, 246, Kids = { Well = { 6, 6, 188, 92 }, ItemName = { 4, 102, 192, 34, Wrap = true }, Kind = { 4, 138, 192, 30, Wrap = true }, PriceLine = { 4, 171, 192, 18, Kids = { Coin = { 26, 0, 18, 18 } } }, Btn_ACTION = { 6, 193, 188, 48 } } },
+			{ "Modal.Window", 100, 70, 440, 220, Kids = { Question = { 12, 14, 416, 44, Wrap = true }, PriceLine = { 60, 66, 320, 26 }, After = { 12, 104, 416, 18 }, Btn_YES = { 16, 150, 196, 54 }, Btn_NO = { 228, 150, 196, 54 } } },
 		},
 	},
 	Settings = {
@@ -477,6 +508,13 @@ local function lay(S)
 		end
 	end
 	local headX = Phone.HeadX(k)
+	local flow = {} -- Flow = true: only the parts that show take a place in the row
+	for _, it in ipairs(S.Items) do
+		if it.E.Flow and it.O.Visible then
+			flow[it.E] = (flow[it.E] or 0) + 1
+			it.X, it.Y = it.E.At(flow[it.E])
+		end
+	end
 	for _, it in ipairs(S.Items) do
 		local o = it.O
 		if it.In then

@@ -37,7 +37,8 @@ def skins():
         sid = re.search(r'Id = "(\w+)"', line).group(1)
         fighter = int(re.search(r"Fighter = (\d+)", line).group(1))
         rc = re.search(r"Recolor = \{ ([-\d., ]+) \}", line)
-        nums = [float(x) for x in rc.group(1).split(",")]
+        dyes = re.search(r'Dye = "([^"]+)"', line)
+        nums = [dyes.group(1)] if dyes else [float(x) for x in rc.group(1).split(",")]
         out.append((sid, fighter, *nums))
     return out
 
@@ -84,6 +85,37 @@ def recolor(arr, hue, sat=1.0, val=1.0, tint_hue=0.0, tint=0.0):
     return out
 
 
+def dye(arr, rules):
+    """Two or three clean dyes instead of a hue turn (the season skins). rules: "210-270:C22F3C:1.4, grey:3A3440:1.1":
+    every pixel whose own hue (0-360, or grey) is in the range takes that colour, keeping its own light and dark."""
+    a = arr.astype(np.float32) / 255
+    mx, mn = a[..., :3].max(-1), a[..., :3].min(-1)
+    d = mx - mn
+    s = np.where(mx > 0, d / np.maximum(mx, 1e-6), 0)
+    safe = np.maximum(d, 1e-6)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    h = np.where(r == mx, (g - b) / safe, np.where(g == mx, 2 + (b - r) / safe, 4 + (r - g) / safe)) * 60 % 360
+    face = (((h > 8) & (h < 48)) | (h > 335) | (h <= 8)) & (s > 0.06) & (s < 0.62) & (mx > 0.55) & ~((s > 0.35) & ((h > 335) | (h <= 8)))
+    free = (arr[..., 3] > 0) & (mx >= 0.13)
+    out = arr.copy()
+    for rule in rules.split(","):
+        span, col, gain = rule.strip().split(":")
+        keep_face = not span.endswith("!")  # "20-50!" dyes skin-like tones too (blond hair, tan cloth)
+        span = span.rstrip("!")
+        if span == "grey":
+            m = free & (s < 0.14)
+        else:
+            lo, hi = (float(x) for x in span.split("-"))
+            m = free & (s >= 0.14) & ((h >= lo) & (h < hi) if lo < hi else (h >= lo) | (h < hi))
+        if keep_face:
+            m &= ~face
+        c = np.array([int(col[i:i + 2], 16) for i in (0, 2, 4)], np.float32) / 255
+        v = np.clip(mx * float(gain), 0, 1.35)[..., None]
+        new = np.where(v <= 0.8, c * v / 0.8, c + (1 - c) * np.clip((v - 0.8) / 0.55, 0, 1) * 0.6)
+        out[..., :3] = np.where(m[..., None], (np.clip(new, 0, 1) * 255 + 0.5).astype(np.uint8), out[..., :3])
+    return out
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     rows = []
@@ -95,7 +127,7 @@ def main():
             if not os.path.exists(src):
                 break
             sheet = np.array(Image.open(src).convert("RGBA"))
-            done = recolor(sheet, *rc)
+            done = dye(sheet, rc[0]) if isinstance(rc[0], str) else recolor(sheet, *rc)
             Image.fromarray(done).save(os.path.join(OUT, f"{sid}_{k}.png"))
             if first is None:
                 first = (sheet[:FW, :FW], done[:FW, :FW])
