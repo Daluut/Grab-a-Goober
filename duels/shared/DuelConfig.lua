@@ -104,7 +104,7 @@ DuelConfig.Combat = {
 		Knock = 9, -- knockback speed, studs/s
 		KoKnock = 16, -- the finishing hit sends them flying
 	},
-	Block = {
+	Block = { -- F blocks high and mid; crouching + F blocks low and mid; grabs go through
 		Chip = 0.2, -- blocked hits still do this share of the damage
 		Stun = 0.16,
 		Push = 5,
@@ -118,9 +118,9 @@ DuelConfig.Combat = {
 	KoTime = 3.2, -- the loser stays down this long, then both are set back up (round flow arrives in phase D)
 	VictoryDelay = 0.6, -- the winner celebrates this long after the KO
 	Lag = 0.25, -- how old a client's timestamp may be (network delay) before the server uses its own time
-	ChainWindow = 0.24, -- after a light attack's impact, the next press within its follow-through + this chains
-	ComboScale = 0.87, -- each extra hit in a combo does this much of the one before (never below MinScale)
-	MinScale = 0.45,
+	ChainWindow = 0.32, -- after a light attack's impact, the next press within its follow-through + this chains
+	ComboScale = 0.9, -- each extra hit in a combo does this much of the one before (never below MinScale)
+	MinScale = 0.5,
 	-- ANTI-SPAM. STALE: each time the same move is already among your last Size hits that landed (in the last
 	-- Memory seconds), it does Step less damage, hitstun and meter (never below Min), so mixing moves pays more
 	-- than repeating one.
@@ -142,23 +142,32 @@ DuelConfig.Combat = {
 	AirJuggle = 6, -- after this many hits in the air in one combo the victim drops out (no infinite juggles)
 	HitStop = 0.06, -- both fighters freeze this long on a clean hit (the default; HitStops by kind)
 	-- HIT-STOP by kind of hit (seconds both fighters hold their frame): the bigger the blow, the longer
-	HitStops = { Light = 0.05, Air = 0.05, Heavy = 0.09, Special = 0.08, Shot = 0.06, UltFinal = 0.14, Final = 0.1, Throw = 0.1, Ko = 0.2 },
+	HitStops = { Light = 0.05, Air = 0.05, Heavy = 0.09, Special = 0.08, Shot = 0.06, UltFinal = 0.2, Final = 0.09, Throw = 0.12, Ko = 0.2 },
 	-- COUNTER: hit them while they are still winding up an attack: a longer stagger and a longer stop.
 	-- PUNISH: hit them in an attack's follow-through. FIRST HIT: the round's first clean hit. All three are
 	-- called out on the HUD (attributes CounterAt, PunishAt, FirstHitAt on the one who hit)
-	Counter = { HitStun = 0.12, Stop = 0.04 },
+	Counter = { HitStun = 0.12, Stop = 0.04, Damage = 1.25 },
 	RunSpeed = 19, -- double-tap a direction to run
 	RunTap = 0.25,
 	-- DEFENCE DEPTH (master plan 3.4). New mechanics only: no old move value changed.
 	-- GUARD: blocking costs guard (per point of the blocked hit's damage, and per second held); it comes back
 	-- once you stop blocking. Empty: the guard breaks and you cannot act for BreakTime.
 	Guard = { Max = 100, PerDamage = 2.2, PerSecond = 6, Regen = 30, RegenDelay = 0.8, BreakTime = 0.8, Refill = 60 },
-	-- PARRY: a block pressed at most Window before the hit lands: no damage, Meter for you, the attacker reels
-	-- for Stun. Tapping block (let go within Tap) without parrying leaves you unable to block for Whiff.
-	Parry = { Window = 0.1, Meter = 8, Stun = 0.3, Tap = 0.2, Whiff = 0.25 },
-	-- THROW: Light while holding Block, on the ground, at close range. Beats block, loses to an attack (or a
-	-- dodge); the victim escapes by pressing Light or Block within Tech.
-	Throw = { Range = 2.6, Startup = 0.1, Recovery = 0.4, Tech = 0.15, Damage = 12, Knock = 16, KnockUp = 14, HitStun = 0.6, Meter = 6, TechPush = 12 },
+	-- PERFECT BLOCK: a block pressed at most Window before the hit lands: no chip damage, no guard lost, a little
+	-- Meter for you (Stun > 0 would also make the attacker reel). Tapping block (let go within Tap) without parrying leaves you unable to block for Whiff.
+	Parry = { Window = 0.1, Meter = 8, Stun = 0, Tap = 0.2, Whiff = 0.25 },
+	-- GRAB (G): the hand comes out after Startup and can catch someone for Active seconds, Range studs in front
+	-- of the grabber (to the edge of the other body). Beats a block or standing still, loses to any attack, a
+	-- dodge or a jump; a miss costs Recovery. Once caught: Freeze (both hold, "GRAB!"), and the victim may
+	-- press GRAB within Tech to break free. Then the fighter's own throw plays (DuelConfig.Grabs) and at its
+	-- Release the victim flies. Nobody else can hit either of them meanwhile.
+	Throw = { Range = 1.8, Startup = 0.1, Active = 0.06, Recovery = 0.45, Freeze = 0.12, Tech = 0.15, After = 0.2, Damage = 14, Knock = 16, KnockUp = 14, HitStun = 0.6, Meter = 6, TechPush = 12 },
+	-- FAIR ONLINE: hits are tested against where the victim was on the attacker's screen: up to Rewind seconds
+	-- back, never more. Two attacks landing in the same instant both count (a trade). Bodies closer than Push
+	-- studs ease apart on the ground, so nobody stands inside anybody
+	Rewind = 0.25,
+	Push = 1.7, PushSpeed = 7,
+	DashCancel = 0.06, -- a dash can turn into the dash attack after this long
 	-- BURST: once per match, while being hit, spend Meter to throw the attacker off.
 	Burst = { Meter = 50, Push = 24, PushUp = 10, Stun = 0.45, Invuln = 0.45 },
 	-- KNOCKDOWN: after a finisher sends you down, you are untouchable for this long once you get up
@@ -169,6 +178,53 @@ DuelConfig.Combat = {
 	UltFreeze = 0.25,
 	UltReact = 0.15,
 }
+-- HITBOXES (Boxes.lua): the drawn frame decides, within limits so a stand-in frame stays fair. Studs.
+DuelConfig.Boxes = {
+	Default = { 1.2, 5.2 }, -- half width and height of a body whose art has no measured boxes (the old sheets)
+	MinHalf = 0.8, MaxHalf = 1.5, -- a body box reaches at least / at most this far each side of the centre
+	CrouchTop = 3.6, -- crouching ducks under anything higher
+	Body = 1.3, -- how much of a move's Reach (centre to centre) is the other fighter's body
+	Give = 0.45, -- the drawn weapon may reach this much further or shorter than the move's number
+	Back = 0, -- a hitbox starts this far behind the attacker's centre
+	HitRows = { 1.6, 4 }, -- every standing attack covers at least these heights
+}
+-- MOVEMENT ANIMATION (Locomotion.lua)
+DuelConfig.Locomotion = {
+	WalkAt = 0.6, RunAt = 15.5, -- studs/s: slower than WalkAt is standing; from RunAt it is a run
+	ApexSpeed = 9, -- rising or falling slower than this shows the top-of-the-jump pose
+	JumpStart = 0.06, LeanTime = 0.05, TurnTime = 0.09, StopTime = 0.14, CrouchTime = 0.07,
+	-- landing: seconds of squash; Medium and Heavy from { fall speed, seconds }
+	Land = { Light = 0.07, Medium = { 30, 0.1 }, Heavy = { 56, 0.18 } },
+	-- studs one walk cycle covers when the art does not say (DuelSheet2 measures it); a run covers Run times more
+	Stride = { Walk = 4.4, Run = 1.6, Min = 3.2, Max = 6.5 },
+}
+-- GRABS: how each fighter holds and throws. Hold / Lift = where the victim is held ({ forward, up } studs), from
+-- the catch to the moment of the throw; Release = seconds after the escape window until they are let go;
+-- Knock / Up = the throw's push; Back = thrown behind (the two change sides); Look = the effect (Fx)
+DuelConfig.Grabs = {
+	Default = { Hold = { 1.9, 0 }, Lift = { 2.1, 1 }, Release = 0.3, Knock = 16, Up = 14, Look = "Toss" },
+	KODI = { Hold = { 1.8, 0.4 }, Lift = { 1.4, 2.4 }, Release = 0.42, Knock = 10, Up = -20, Look = "Slam" },
+	VOLT = { Hold = { 1.9, 0 }, Lift = { 2, 0.8 }, Release = 0.32, Knock = 20, Up = 10, Look = "Shock" },
+	GANTO = { Hold = { 1.8, 0 }, Lift = { 2.2, 0.4 }, Release = 0.3, Knock = 24, Up = 8, Look = "Palm" },
+	ODO = { Hold = { 2.2, 0 }, Lift = { -1.8, 2.6 }, Release = 0.38, Knock = 14, Up = 16, Back = true, Look = "Toss" },
+	BRAKKA = { Hold = { 1.6, 0.8 }, Lift = { 0.6, 3.6 }, Release = 0.5, Knock = 8, Up = -30, Look = "Slam" },
+	SEIRYU = { Hold = { 2.2, 0.4 }, Lift = { 2.6, 2.2 }, Release = 0.36, Knock = 18, Up = 12, Look = "Seal" },
+	MARLO = { Hold = { 1.8, 0 }, Lift = { -1.6, 1.6 }, Release = 0.28, Knock = 16, Up = 14, Back = true, Look = "Toss" },
+	NYX = { Hold = { 2, 0 }, Lift = { 2.2, 0.8 }, Release = 0.3, Knock = 20, Up = 12, Look = "Shock" },
+	RIME = { Hold = { 2, 0 }, Lift = { 2, 0 }, Release = 0.46, Knock = 20, Up = 10, Look = "Shatter" },
+	LIN = { Hold = { 1.8, 0 }, Lift = { -1.8, 1.4 }, Release = 0.32, Knock = 14, Up = 18, Back = true, Look = "Palm" },
+	TINK = { Hold = { 1.8, 0 }, Lift = { 1.8, 0.4 }, Release = 0.4, Knock = 6, Up = 34, Look = "Piston" },
+	AUREL = { Hold = { 1.9, 0 }, Lift = { 2.2, 1.2 }, Release = 0.34, Knock = 20, Up = 12, Look = "Cut" },
+	PIP = { Hold = { 1.8, 0 }, Lift = { 2.4, 0.6 }, Release = 0.26, Knock = 18, Up = 12, Look = "Ink" },
+	GRIMHOLD = { Hold = { 1.7, 0.6 }, Lift = { 1, 3 }, Release = 0.48, Knock = 10, Up = -28, Look = "Slam" },
+	TESSHIN = { Hold = { 1.9, 0 }, Lift = { 2, 0 }, Release = 0.3, Knock = 18, Up = 12, Look = "Cut" },
+	KAGE = { Hold = { 1.6, 0 }, Lift = { -1.8, 0 }, Release = 0.28, Knock = 16, Up = 12, Back = true, Look = "Cut" },
+	VESPER = { Hold = { 1.8, 0 }, Lift = { -1.8, 1.2 }, Release = 0.3, Knock = 16, Up = 14, Back = true, Look = "Cards" },
+}
+function DuelConfig.GrabOf(fighterId)
+	local r = DuelConfig.Roster[fighterId or 0]
+	return r and DuelConfig.Grabs[r.Name] or DuelConfig.Grabs.Default
+end
 function DuelConfig.AttackTime()
 	local A = DuelConfig.Combat.Attack
 	return A.Startup + A.Active + A.Recovery
@@ -186,26 +242,32 @@ end
 -- ({ animation, frame number }). Light attacks chain J1 -> J2 -> J3 when the next press comes after the
 -- impact and before the chain window closes. Specials and the ultimate cancel a light attack after its impact.
 DuelConfig.Moves = {
-	J1 = { Light = true, Damage = 5, Startup = 0.09, Active = 0.06, Recovery = 0.16, Reach = 3.4, Height = 3.4, Knock = 3, HitStun = 0.4, Lunge = 1.5, Meter = 6,
+	J1 = { Light = true, Damage = 5, Startup = 0.08, Active = 0.05, Recovery = 0.14, Reach = 3.4, Height = 3.4, Knock = 3, HitStun = 0.38, Lunge = 1.5, Meter = 6,
 		Pre = { { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 } } },
-	J2 = { Light = true, Damage = 6, Startup = 0.08, Active = 0.06, Recovery = 0.18, Reach = 3.5, Height = 3.4, Knock = 4, HitStun = 0.42, Lunge = 2, Meter = 6,
+	J2 = { Light = true, Damage = 6, Startup = 0.08, Active = 0.05, Recovery = 0.14, Reach = 3.5, Height = 3.4, Knock = 4, HitStun = 0.4, Lunge = 2, Meter = 6,
 		Pre = { { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 5 }, { "attack", 6 } } },
-	J3 = { Light = true, Final = true, Damage = 10, Startup = 0.14, Active = 0.08, Recovery = 0.42, Reach = 3.8, Height = 3.6, Knock = 15, KnockUp = 16, HitStun = 0.6, Lunge = 4, Meter = 10,
+	J3 = { Light = true, Final = true, Damage = 9, Startup = 0.12, Active = 0.07, Recovery = 0.28, Reach = 3.8, Height = 3.6, Knock = 15, KnockUp = 16, HitStun = 0.6, Lunge = 4, Meter = 10,
 		Pre = { { "dodge", 1 }, { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 }, { "attack", 5 }, { "attack", 6 } } },
-	-- CROUCH + LIGHT: a low sweep that knocks down. Starts a string or ends one early (in place of J2 / J3);
-	-- longer reach near the floor, slower to recover than a jab, so it is a choice, not a button to mash
-	Low = { Light = true, Final = true, Low = true, Damage = 7, Startup = 0.13, Active = 0.08, Recovery = 0.38, Reach = 4, Height = 2.4, Knock = 5, KnockUp = 10, HitStun = 0.55, Lunge = 1, Meter = 8,
+	-- CROUCH + LIGHT: a quick poke at the feet; must be blocked crouching. Rows = the heights it covers (studs)
+	Low = { Light = true, Low = true, Rows = { 0, 1.5 }, Damage = 6, Startup = 0.1, Active = 0.05, Recovery = 0.18, Reach = 3.9, Height = 2.4, Knock = 3, HitStun = 0.4, Lunge = 1, Meter = 6,
 		Pre = { { "land", 1 } }, Hit = { { "dodge", 3 }, { "attack", 3 } }, Post = { { "land", 1 }, { "attack", 6 } } },
 	Air = { Light = true, Air = true, Damage = 7, Startup = 0.08, Active = 0.1, Recovery = 0.2, Reach = 3.4, Height = 4.5, Knock = 6, KnockUp = 4, HitStun = 0.45, Meter = 6,
 		Pre = { { "jump", 3 } }, Hit = { { "attack", 3 } }, Post = { { "fall", 1 } } },
 	Air2 = { Light = true, Air = true, Damage = 6, Startup = 0.07, Active = 0.08, Recovery = 0.2, Reach = 3.4, Height = 4.5, Knock = 5, KnockUp = 7, HitStun = 0.45, Meter = 6,
 		Pre = { { "jump", 4 } }, Hit = { { "attack", 4 } }, Post = { { "fall", 2 } } },
-	-- heavies (K): slower, harder. On the ground a LAUNCHER (jump straight after it hits to follow them up);
-	-- in the air a SPIKE that slams them down. A light string can be cancelled into either.
-	Launch = { Heavy = true, Damage = 9, Startup = 0.16, Active = 0.1, Recovery = 0.32, Reach = 3.6, Height = 4, Knock = 2, KnockUp = 31, HitStun = 0.75, Lunge = 1.2, Meter = 10, Launcher = true,
+	-- HEAVIES: one big hit that knocks down; with UP held a LAUNCHER (jump straight after it hits to follow
+	-- them up); with DOWN held a SWEEP; in the air a SLAM. A light string can be cancelled into any of them
+	Heavy = { Heavy = true, Final = true, Damage = 13, Startup = 0.22, Active = 0.08, Recovery = 0.38, Reach = 4, Height = 3.8, Knock = 18, KnockUp = 10, HitStun = 0.62, Lunge = 2.5, Meter = 10,
+		Pre = { { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 }, { "attack", 5 }, { "attack", 6 } } },
+	Launch = { Heavy = true, Damage = 10, Startup = 0.18, Active = 0.08, Recovery = 0.34, Reach = 3.6, Height = 4, Rows = { 0.5, 7 }, Knock = 2, KnockUp = 31, HitStun = 0.75, Lunge = 1.2, Meter = 10, Launcher = true,
 		Pre = { { "land", 1 }, { "attack", 1 } }, Hit = { { "jump", 2 }, { "attack", 3 } }, Post = { { "jump", 3 }, { "attack", 6 } } },
+	Sweep = { Heavy = true, Final = true, Low = true, Rows = { 0, 1.5 }, Damage = 10, Startup = 0.2, Active = 0.08, Recovery = 0.4, Reach = 4.2, Height = 2.4, Knock = 5, KnockUp = 12, HitStun = 0.6, Lunge = 1.5, Meter = 9,
+		Pre = { { "land", 1 } }, Hit = { { "dodge", 3 }, { "attack", 3 } }, Post = { { "land", 1 }, { "attack", 6 } } },
 	Spike = { Heavy = true, Air = true, Damage = 10, Startup = 0.12, Active = 0.1, Recovery = 0.28, Reach = 3.6, Height = 5, Knock = 9, KnockUp = -26, HitStun = 0.6, Meter = 10,
 		Pre = { { "jump", 4 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 5 }, { "fall", 1 } } },
+	-- DASH ATTACK: LIGHT during a dash; tested all along its path
+	DashHit = { Heavy = true, Dashing = true, Damage = 11, Startup = 0.1, Active = 0.16, Recovery = 0.3, Reach = 3.4, Height = 3.4, Knock = 14, KnockUp = 8, HitStun = 0.5, Lunge = 6, Meter = 8,
+		Pre = { { "dodge", 1 }, { "dodge", 2 } }, Hit = { { "dodge", 3 }, { "attack", 3 } }, Post = { { "attack", 5 }, { "attack", 6 } } },
 	Dash = { Special = true, Damage = 12, Startup = 0.12, Active = 0.22, Recovery = 0.28, Reach = 2.8, Height = 3.4, Knock = 14, KnockUp = 8, HitStun = 0.55, Lunge = 11, Sweep = true, Cooldown = 2.5, Meter = 8,
 		Pre = { { "dodge", 1 }, { "dodge", 2 } }, Hit = { { "dodge", 3 }, { "attack", 3 } }, Post = { { "attack", 5 }, { "attack", 6 } } },
 	Wave = { Special = true, Damage = 10, Startup = 0.14, Active = 0.06, Recovery = 0.3, Knock = 10, KnockUp = 6, HitStun = 0.5, Cooldown = 3, Meter = 8,
@@ -724,9 +786,9 @@ DuelConfig.Ai = {
 	Levels = {
 		-- Throw: chance to grab you when you sit in your guard at close range; Parry: share of its blocks that may
 		-- parry (if the timing is right); Tech: chance to escape a throw; Burst: chance to burst out of a long combo
-		Easy = { React = 0.6, Guard = 0.15, Evade = 0.05, Think = { 0.7, 1.4 }, Finish = 0.55, Plans = 3, Ult = 0.3, Throw = 0.15, Parry = 0, Tech = 0.1, Burst = 0 },
-		Normal = { React = 0.4, Guard = 0.35, Evade = 0.12, Think = { 0.35, 0.9 }, Finish = 0.8, Plans = 6, Ult = 0.6, Throw = 0.45, Parry = 0.15, Tech = 0.3, Burst = 0.35 },
-		Hard = { React = 0.22, Guard = 0.55, Evade = 0.2, Think = { 0.15, 0.5 }, Finish = 0.95, Plans = 8, Ult = 0.9, Throw = 0.75, Parry = 0.3, Tech = 0.55, Burst = 0.7 },
+		Easy = { React = 0.6, Guard = 0.15, Evade = 0.05, Think = { 0.7, 1.4 }, Finish = 0.55, Plans = 4, LowGuard = 0.25, Ult = 0.3, Throw = 0.15, Parry = 0, Tech = 0.1, Burst = 0 },
+		Normal = { React = 0.4, Guard = 0.35, Evade = 0.12, Think = { 0.35, 0.9 }, Finish = 0.8, Plans = 7, LowGuard = 0.6, Ult = 0.6, Throw = 0.45, Parry = 0.15, Tech = 0.3, Burst = 0.35 },
+		Hard = { React = 0.22, Guard = 0.55, Evade = 0.2, Think = { 0.15, 0.5 }, Finish = 0.95, Plans = 10, LowGuard = 0.85, Ult = 0.9, Throw = 0.75, Parry = 0.3, Tech = 0.55, Burst = 0.7 },
 	},
 }
 
@@ -957,7 +1019,6 @@ DuelConfig.Security = {
 	TutorialMinHits = 8,
 }
 
-DuelConfig.LandTime = 0.1 -- how long the landing squat holds (DuelSheet's "land" animation)
 
 -- ACHIEVEMENTS (PROFILE). Earned in the game from the saved numbers; Badge is the Roblox badge to award as
 -- well (0 = not created yet: the achievement still counts in game, no badge is given). Stat:

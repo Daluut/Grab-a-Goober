@@ -16,6 +16,7 @@
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
+local PixelScale = require(RS.Duels:WaitForChild("PixelScale"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 
 local CameraRig = {}
@@ -43,14 +44,7 @@ CameraRig.Grid = 1
 
 function CameraRig.Scale(vp)
 	vp = vp or viewport()
-	local byHeight = math.floor(vp.Y / Cam.MinRows)
-	local byWidth = math.floor(vp.X / CameraRig.SpanCols())
-	local s = math.max(1, math.min(byHeight, byWidth))
-	local g = CameraRig.Grid or 1
-	if g > 1 then
-		s = math.max(g, math.floor(s / g) * g)
-	end
-	return s
+	return PixelScale.Stage(vp, Cam.MinRows, CameraRig.SpanCols(), CameraRig.Grid)
 end
 
 local function snap(v, step, half)

@@ -11,7 +11,7 @@
 	  "TutorialSkip"               SKIP on the first-visit tutorial prompt (saved, never asked again)
 	  "Tutorial" n, "TutorialDone"   the tutorial (its reward needs real time and real hits, checked here)
 	  "Leave"             back to the home menu (the instance closes when its last player leaves)
-	  Combat: "Attack" face low, "Heavy" face, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir
+	  Combat: "Attack" face low dash, "Heavy" face dir, "Crouch" on, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir
 	  Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset", "TrainingOption" name, on
 	  "Board" boardId   a leaderboard (Duels.Leaderboard), answered with Net "Board"
 	  "Rematch" (results screen), shop "Buy" id / "Equip" id, "GetProfile", "SaveSettings" t
@@ -371,17 +371,25 @@ local function myBody(player)
 	return player.Character
 end
 
-function Handlers.Attack(player, face, low)
+function Handlers.Attack(player, face, low, dashing)
 	local m = myBody(player)
-	if m and V.Dir(face) and (low == nil or type(low) == "boolean") then
-		Combat.Attack(m, face, low)
+	if m and V.Dir(face) and (low == nil or type(low) == "boolean") and (dashing == nil or type(dashing) == "boolean") then
+		Combat.Attack(m, face, low, dashing)
 	end
 end
 
-function Handlers.Heavy(player, face)
+local HEAVY_DIRS = { Up = true, Down = true }
+function Handlers.Heavy(player, face, dir)
 	local m = myBody(player)
-	if m and V.Dir(face) then
-		Combat.Heavy(m, face)
+	if m and V.Dir(face) and (dir == nil or V.OneOf(dir, HEAVY_DIRS)) then
+		Combat.Heavy(m, face, dir)
+	end
+end
+
+function Handlers.Crouch(player, on)
+	local m = myBody(player)
+	if m and type(on) == "boolean" then
+		Combat.Crouch(m, on)
 	end
 end
 

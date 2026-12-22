@@ -254,20 +254,37 @@ check(math.abs(p3.Character.HumanoidRootPart.Position.X - DuelConfig.Arena.Spawn
 errors("server")
 
 -- MOTION RULES
-local s = Motion.State(nil, true, 0, 0, 0)
-check(s.Name == "idle", "standing still = idle")
-s = Motion.State(s, true, 5, 0, 0.1)
-check(s.Name == "walk", "moving = walk")
-s = Motion.State(s, false, 5, 20, 0.2)
-check(s.Name == "jump", "rising = jump")
-s = Motion.State(s, false, 5, -1, 0.3)
-check(s.Name == "jump", "jump pose held through the apex")
-s = Motion.State(s, false, 5, -10, 0.4)
-check(s.Name == "fall", "dropping = fall")
-s = Motion.State(s, true, 0, 0, 0.5)
-check(s.Name == "land", "touching down = land")
-check(Motion.State(s, true, 0, 0, 0.55).Name == "land", "land holds for LandTime")
-check(Motion.State(s, true, 0, 0, 0.5 + DuelConfig.LandTime + 0.01).Name == "idle", "then idle")
+local Loco = env.require(RS.Duels.Locomotion)
+do
+	local LC = DuelConfig.Locomotion
+	local t, st = 0, nil
+	local function go(dt, g, vx, vy, crouch, face)
+		t += dt
+		st = Loco.Step(st, t, { Grounded = g, Vx = vx, Vy = vy, Crouch = crouch, Face = face or 1, Fighter = 1 })
+		return st.Name
+	end
+	check(go(0, true, 0, 0) == "idle", "standing still: idle")
+	check(go(0.02, true, 12, 0) == "lean" and go(LC.LeanTime + 0.01, true, 12, 0) == "walk", "setting off: a one-frame lean, then the walk")
+	check(go(0.02, true, 19, 0) == "run" and go(0.02, true, 0, 0) == "run_stop" and go(LC.StopTime + 0.01, true, 0, 0) == "idle", "a run stops with a skid")
+	check(go(0.02, true, 0, 0, false, -1) == "turn" and go(LC.TurnTime + 0.01, true, 0, 0, false, -1) == "idle", "changing sides: a turn")
+	check(go(0.02, false, 0, 47, false, -1) == "jump_start" and go(LC.JumpStart + 0.01, false, 0, 30, false, -1) == "rise", "a jump gathers, then rises")
+	check(go(0.02, false, 0, 3, false, -1) == "apex" and go(0.02, false, 0, -20, false, -1) == "fall", "the top is held, then the fall")
+	go(0.02, false, 0, -45, false, -1)
+	check(go(0.02, true, 0, 0, false, -1) == "land" and st.Weight == "medium" and go(0.02, true, 0, 0, false, -1) == "land", "a full jump lands with a medium squash")
+	go(0.3, true, 0, 0, false, -1)
+	check(go(0.02, true, 0, 0, true, -1) == "crouch_down" and go(LC.CrouchTime + 0.01, true, 0, 0, true, -1) == "crouch_idle" and go(0.02, true, 0, 0, false, -1) == "crouch_up", "crouching goes down, holds, and comes up")
+	-- feet: one cycle per stride of ground covered, at any speed
+	st, t = nil, 0
+	go(0, true, 0, 0)
+	go(0.02, true, 6, 0)
+	go(0.1, true, 6, 0)
+	local p0, d = st.Phase, 0
+	for i = 1, 60 do
+		go(1 / 60, true, 4 + i / 10, 0)
+		d += (4 + i / 10) / 60
+	end
+	check(math.abs((st.Phase - p0) * Loco.Stride(1, "walk") - d) < 0.01, "walk frames follow the ground covered: feet do not slide")
+end
 check(Motion.Facing(0, -5, 4, 1) == -1, "moving away from the opponent: faces the way it moves")
 check(Motion.Facing(0, 0, 4, -1) == 1, "standing still: turns to the opponent")
 check(Motion.Facing(0, -5, nil, 1) == -1, "alone: faces the way it moves")
@@ -1715,8 +1732,8 @@ check(c1:GetAttribute("Combo") == 0, "the combo ends after a quiet moment")
 placeAt(r1, 0)
 placeAt(r4, 2)
 local launchedHp = c4:GetAttribute("Health")
-send(p1, "Heavy", 1)
-check(c1:GetAttribute("Move") == "Launch", "heavy on the ground is the launcher")
+send(p1, "Heavy", 1, "Up")
+check(c1:GetAttribute("Move") == "Launch", "UP + heavy on the ground is the launcher")
 E.__STEP(MV.Launch.Startup + 0.04)
 check(launchedHp - c4:GetAttribute("Health") == MV.Launch.Damage and c4:GetAttribute("Action") == "hurt", "the launcher lands (the knock-up goes to the victim's own machine)")
 E.__STEP(0.14)
@@ -1986,7 +2003,7 @@ Input.Press("Heavy")
 E.__STEP(1 / 60)
 Input.Release("Heavy")
 E.__STEP(1 / 60)
-check(c1:GetAttribute("Move") == "Launch", "a light string cancels into the heavy launcher")
+check(c1:GetAttribute("Move") == "Heavy", "a light string cancels into the heavy")
 settleCombat()
 c1:SetAttribute("Meter", CB.MeterMax)
 E.__STEP(0.05)
@@ -2594,6 +2611,7 @@ do
 		fake.Anims[name] = { Loop = name == "idleA" or name == "walkA", Frames = frames, Durations = durs, Impact = (name:match("^J") or name == "Launch") and 3 or nil,
 			Events = name == "walkA" and { [1] = { "step" }, [3] = { "step" } } or nil }
 	end
+	local realThree = SpriteSet.Sheet2.Fighters[3]
 	SpriteSet.Sheet2.Fighters[3] = fake
 	SpriteSet.Reset()
 	check(SpriteSet.For(3).V == 1, "new art without uploaded sheets keeps the old art")
@@ -2656,7 +2674,7 @@ do
 	send(p1, "Leave")
 	E.__STEP(0.3)
 	DuelConfig.Art.V2[3] = nil
-	SpriteSet.Sheet2.Fighters[3] = nil
+	SpriteSet.Sheet2.Fighters[3] = realThree
 	SpriteSet.Reset()
 	-- the REAL new art in this build: every fighter with sheets in DuelSheet2 and uploaded ids switches over
 	DuelConfig.Art.V2 = REAL_V2
@@ -3061,13 +3079,13 @@ do
 		local J1 = DuelConfig.Moves.J1
 		local after = J1.Startup + J1.Active + 0.01
 		check(MovesS.CanCancel("J1", after, "Low") and not MovesS.CanCancel("J1", 0.02, "Low") and not MovesS.CanCancel("Low", 0.2, "J1"), "a jab chains into the sweep after its impact; the sweep ends the string")
-		check(DuelConfig.Moves.Low.Final and DuelConfig.Moves.Low.Recovery > J1.Recovery * 2, "the sweep knocks down and is slow to recover")
+		check(not DuelConfig.Moves.Low.Final and DuelConfig.Moves.Sweep.Final and DuelConfig.Moves.Sweep.Recovery > J1.Recovery * 2, "the low is a quick poke; the sweep knocks down and is slow to recover")
 		E.__STEP(3)
 		local function launchHit()
 			at(rme, -2)
 			at(rdu, 0.5)
 			E.__STEP(0.05)
-			send(p1, "Heavy", 1)
+			send(p1, "Heavy", 1, "Up")
 			E.__STEP(0.3)
 			local d = dummy:GetAttribute("LastDamage")
 			E.__STEP(1.1)
@@ -3153,10 +3171,10 @@ do
 	calm()
 	local hp = me:GetAttribute("Health")
 	CombatS.Attack(dummy, -1)
-	E.__STEP(0.04)
+	E.__STEP(1 / 60)
 	InputC.Press("Block")
 	E.__STEP(0.15)
-	check(me:GetAttribute("ParryAt") ~= nil and me:GetAttribute("Health") == hp and dummy:GetAttribute("Action") == "hurt", "PARRY: no damage and the attacker reels")
+	check(me:GetAttribute("ParryAt") ~= nil and me:GetAttribute("Health") == hp and dummy:GetAttribute("Action") ~= "hurt", "PERFECT BLOCK: no chip damage, and the attacker is not stunned")
 	local hud = p1.PlayerGui:FindFirstChild("DuelHud")
 	E.__STEP(0.05)
 	local call = hud and hud:FindFirstChild("Call1", true)
@@ -3200,7 +3218,8 @@ do
 	check(me:GetAttribute("Action") == "throw", "THROW starts")
 	E.__STEP(CB.Throw.Startup + 0.03)
 	check(dummy:GetAttribute("Action") == "thrown" and me:GetAttribute("ThrowAt") ~= nil, "a blocking opponent is grabbed")
-	E.__STEP(CB.Throw.Tech + 0.05)
+	check(CombatS.Untouchable(dummy) and CombatS.Untouchable(me), "nobody else can hit either of them during the grab")
+	E.__STEP(CB.Throw.Tech + DuelConfig.GrabOf(1).Release + 0.05)
 	local thrownFor = dhp - dummy:GetAttribute("Health")
 	check(thrownFor >= CB.Throw.Damage - 2 and thrownFor <= CB.Throw.Damage + 2 and dummy:GetAttribute("Action") == "hurt", "the throw lands (" .. thrownFor .. " damage)")
 	-- getting up: a moment untouchable once the knockdown ends
@@ -3258,6 +3277,176 @@ do
 	Net.OnServerEvent:Fire(p1, "Leave")
 	E.__STEP(0.6)
 	errors("defence")
+end
+
+-- COMBAT CORE (brief v3 Part 5): drawn hitboxes, nothing slips through, high / low, grabs, the dash attack, trades
+do
+	local CombatS = env.require(sfolder.Combat)
+	local Boxes = env.require(RS.Duels.Boxes)
+	local MovesS = env.require(RS.Duels.Moves)
+	local T = CB.Throw
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	DuelConfig.Security.MaxSpeed = 1e9
+	send(p1, "Train", 16, 5, "Easy", "PracticeHall")
+	send(p1, "PartnerMode", "stand")
+	E.__STEP(0.6)
+	local me, dummy = p1.Character, MM.Cpu(MM.Of(p1))
+	local ox = p1:GetAttribute("MatchX")
+	local rme, rdu = me.HumanoidRootPart, dummy.HumanoidRootPart
+	local function at(r, x, y)
+		r.CFrame = E.CFrame.new(ox + x, DuelConfig.RootHeight() + (y or 0), 0)
+		r.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
+	end
+	local function calm(gap)
+		CombatS.Block(dummy, false)
+		CombatS.Block(me, false)
+		CombatS.Crouch(dummy, false)
+		CombatS.Crouch(me, false)
+		E.__STEP(3)
+		at(rme, -1)
+		at(rdu, -1 + (gap or 2))
+		E.__STEP(0.1)
+	end
+	-- the timings of the brief, in order: startup, active, recovery, damage
+	for name, w in pairs({ J1 = { 0.08, 0.05, 0.14, 5 }, J2 = { 0.08, 0.05, 0.14, 6 }, J3 = { 0.12, 0.07, 0.28, 9 }, Heavy = { 0.22, 0.08, 0.38, 13 }, Launch = { 0.18, 0.08, 0.34, 10 }, Low = { 0.1, 0.05, 0.18, 6 }, Sweep = { 0.2, 0.08, 0.4, 10 }, DashHit = { 0.1, 0.16, 0.3, 11 } }) do
+		local m = DuelConfig.Moves[name]
+		check(m.Startup == w[1] and m.Active == w[2] and m.Recovery == w[3] and m.Damage == w[4], name .. ": the brief's timing and damage")
+	end
+	-- boxes come from the drawings, flip with Face, and stay fair for all 17
+	do
+		local fair, narrow = true, true
+		for n = 1, #DuelConfig.Roster do
+			local h = Boxes.Hit(n, "J1", 1)
+			local want = DuelConfig.Moves.J1.Reach - DuelConfig.Boxes.Body
+			fair = fair and math.abs(h.R - want) <= DuelConfig.Boxes.Give + 1e-6
+			local f = Boxes.Hit(n, "J1", -1)
+			fair = fair and math.abs(f.L + h.R) < 1e-6
+			dummy:SetAttribute("FighterId", n)
+			local b = Boxes.Hurt(dummy, false)
+			narrow = narrow and b.R - b.L <= 2 * DuelConfig.Boxes.MaxHalf + 1e-6 and b.T > 3.5 and b.B < 0.2
+		end
+		dummy:SetAttribute("FighterId", 5)
+		check(fair, "every fighter's jab reaches as far as drawn, within the fair limit, and flips with Face")
+		check(narrow, "every body box stands on the floor, at a fair width")
+		local hit = Boxes.Hit(16, "J1", 1)
+		local body = { L = -1, R = 1, B = 0, T = 5 }
+		check(not Boxes.Swept(hit, body, 0, 0, 0, 0, 9, 0, 9, 0, 0) and not Boxes.Swept(hit, body, 0, 0, 0, 0, -9, 0, -9, 0, 0), "out of reach either side: no hit")
+		check(Boxes.Swept(hit, body, 0, 0, 0, 0, 9, 0, -9, 0, 0), "a body that flew past between two checks is still hit")
+	end
+	-- a dash special from one side of the foe to the other in one step still connects
+	calm(3.6)
+	local hp = dummy:GetAttribute("Health")
+	CombatS.Special(me, 1, 1)
+	E.__STEP(DuelConfig.Moves.Dash.Startup)
+	at(rme, 4.9)
+	E.__STEP(0.1)
+	check(dummy:GetAttribute("Health") < hp, "DASH-THROUGH fixed: the strike lands even when the body jumps past in one step")
+	-- HIGH and LOW
+	local function guarded(move, crouch)
+		calm(move == "Air" and 1.6 or 2)
+		local b0 = dummy:GetAttribute("BlockedAt")
+		CombatS.Crouch(dummy, crouch)
+		CombatS.Block(dummy, true)
+		if move == "Low" then
+			CombatS.Attack(me, 1, true)
+		elseif move == "Sweep" then
+			CombatS.Heavy(me, 1, "Down")
+		elseif move == "Air" then
+			at(rme, -1, 1.6)
+			CombatS.Attack(me, 1)
+		else
+			CombatS.Attack(me, 1)
+		end
+		local h0 = dummy:GetAttribute("Health")
+		E.__STEP(0.3)
+		return dummy:GetAttribute("BlockedAt") ~= b0, dummy:GetAttribute("Health") < h0
+	end
+	check(guarded("J1", false) and guarded("J1", true), "a jab is blocked standing and crouching")
+	check(not guarded("Low", false) and guarded("Low", true), "a low goes through a standing guard; a crouching guard stops it")
+	check(not guarded("Sweep", false) and guarded("Sweep", true), "so does the sweep")
+	check(guarded("Air", false) and not guarded("Air", true), "a jump attack is blocked standing, and hits a crouching guard")
+	-- GRAB: reach, misses, what beats it, and breaking free
+	local function grab(gap, before)
+		calm(gap)
+		if before then
+			before()
+		end
+		CombatS.Throw(me, 1)
+		E.__STEP(T.Startup + 0.05)
+		return dummy:GetAttribute("Action") == "thrown"
+	end
+	check(grab(2.6), "a standing opponent in reach is grabbed")
+	E.__STEP(0.2)
+	local dx = (rdu.Position.X - rme.Position.X) * me:GetAttribute("Face")
+	local wx = MovesS.HeldAt(16, DuelConfig.Now() - dummy:GetAttribute("ActionAt"))
+	check(math.abs(dx - wx) < 0.6, "the victim is held where this fighter's throw puts them")
+	E.__STEP(0.6)
+	check(rdu.Position.X < rme.Position.X or rdu.AssemblyLinearVelocity.X <= 0, "KAGE's throw swaps sides")
+	check(not grab(T.Range + DuelConfig.Boxes.MaxHalf + 0.6), "out of reach: a miss")
+	check(CombatS.Busy(me), "a missed grab leaves you open")
+	E.__STEP(T.Recovery - 0.15)
+	check(CombatS.Busy(me), "for its whole recovery")
+	check(not grab(2, function()
+		at(rdu, 1, 2)
+	end), "jumping avoids a grab")
+	calm(2)
+	hp = me:GetAttribute("Health")
+	CombatS.Attack(dummy, -1)
+	CombatS.Throw(me, 1)
+	E.__STEP(0.2)
+	check(dummy:GetAttribute("Action") ~= "thrown" and me:GetAttribute("Health") < hp, "an attack beats a grab")
+	check(grab(2), "grabbed again")
+	hp = dummy:GetAttribute("Health")
+	check(CombatS.Throw(dummy, -1) and (dummy:GetAttribute("TechAt") or 0) > 0, "pressing G in time breaks free (BREAK!)")
+	E.__STEP(0.8)
+	check(dummy:GetAttribute("Health") == hp and dummy:GetAttribute("GrabBy") == 0, "no damage, and both are free")
+	grab(2)
+	E.__STEP(T.Tech + 0.05)
+	check(not CombatS.Throw(dummy, -1), "too late: no escape")
+	for _, r in ipairs(DuelConfig.Roster) do
+		check(DuelConfig.Grabs[r.Name] ~= nil, r.Name .. " has a throw of their own")
+	end
+	-- DASH ATTACK
+	calm(6)
+	hp = dummy:GetAttribute("Health")
+	CombatS.Dodge(me, 1)
+	check(not CombatS.Attack(me, 1, false, true), "not in the dash's first instant")
+	E.__STEP(CB.DashCancel + 0.03)
+	check(CombatS.Attack(me, 1, false, true) and me:GetAttribute("Move") == "DashHit", "LIGHT during a dash: the dash attack")
+	at(rme, 2.6)
+	E.__STEP(0.3)
+	check(hp - dummy:GetAttribute("Health") >= DuelConfig.Moves.DashHit.Damage - 2, "and it hits")
+	calm(2)
+	CombatS.Attack(me, 1, false, true)
+	check(me:GetAttribute("Move") == "J1", "without a dash it is just a jab")
+	-- TRADE and COUNTER
+	calm(2)
+	local h1, h2 = me:GetAttribute("Health"), dummy:GetAttribute("Health")
+	CombatS.Attack(me, 1)
+	CombatS.Attack(dummy, -1)
+	E.__STEP(0.2)
+	check(me:GetAttribute("Health") < h1 and dummy:GetAttribute("Health") < h2, "two jabs in the same instant: both hit (a trade)")
+	calm(2)
+	h2 = dummy:GetAttribute("Health")
+	CombatS.Heavy(dummy, -1)
+	E.__STEP(0.03)
+	CombatS.Attack(me, 1)
+	E.__STEP(0.13)
+	local plain = DuelConfig.Moves.J1.Damage * DuelConfig.StatMul(16, "Power") / DuelConfig.StatMul(5, "Defence")
+	check(h2 - dummy:GetAttribute("Health") == math.floor(plain * CB.Counter.Damage + 0.5), "a counter-hit does 25% more")
+	-- LAG: the victim is taken where the attacker saw them, never more than Rewind back
+	calm(2)
+	at(rdu, 9)
+	E.__STEP(0.1)
+	local x = CombatS.PlaceAt(dummy, 0.14)
+	check(math.abs(x - ox - 1) < 0.2 and math.abs(CombatS.PlaceAt(dummy, 0) - ox - 9) < 0.01, "the server remembers where a body was a moment ago")
+	check(CB.Rewind <= 0.25, "and never looks back more than a quarter of a second")
+	Net.OnServerEvent:Fire(p1, "Leave")
+	E.__STEP(0.6)
+	errors("combat core")
 end
 
 -- AUDIO (master plan 11): volume groups, old settings keep their level, stage tracks, ducking, danger layer,
@@ -3335,6 +3524,66 @@ do
 	errors("audio")
 end
 
+-- SPRITE VIEWER (brief v3 7.4): Studio only; every fighter and animation, stepping, guides, the walk lane
+do
+	local SV = env.require(cfolder.SpriteViewer)
+	local oldV2 = DuelConfig.Art.V2
+	DuelConfig.Art.V2 = table.clone(REAL_V2)
+	DuelConfig.Art.V2[16] = { Sheets = table.clone(REAL_V2[16].Sheets) }
+	env.require(RS.Duels.SpriteSet).Reset()
+	SV.Open(true)
+	local g = p1.PlayerGui:FindFirstChild("SpriteViewer")
+	check(g ~= nil and g.Enabled and SV.State.Fighter == 16, "F7 opens the SPRITE VIEWER on KAGE")
+	local s = SV.State
+	SV.Pick(16, "J1")
+	s.Playing = false
+	s.Frame = 1
+	SV.Step(0)
+	local n = #SV.Def().Frames
+	SV.StepFrame(1)
+	check(s.Frame == 2, "STEP goes one frame on")
+	SV.StepFrame(-2)
+	check(s.Frame == n, "and wraps round backwards")
+	SV.Step(0)
+	local art = g.Panel.Stage.Art
+	check(art.Size.X.Offset % 128 == 0 and art.Size.X.Offset == art.Size.Y.Offset, "drawn at a whole-number scale (" .. art.Size.X.Offset / 128 .. "x)")
+	check(math.abs((g.Panel.Stage.Baseline.Position.Y.Offset - art.Position.Y.Offset) - art.Size.Y.Offset * 121 / 128) < 1.01, "the baseline guide sits just under row 120")
+	s.Onion = true
+	SV.Step(0)
+	check(g.Panel.Stage.Onion.Visible, "ONION SKIN shows the frame before")
+	local seen = true
+	for f = 1, #DuelConfig.Roster do
+		SV.Pick(f)
+		for _, name in ipairs(SV.Names()) do
+			SV.Pick(f, name)
+			for _ = 1, #SV.Def().Frames do
+				SV.StepFrame(1)
+				SV.Step(0)
+			end
+			if art.ImageRectSize.Y ~= 128 then
+				seen = false
+				print("  viewer: " .. f .. " " .. name .. " " .. tostring(art.ImageRectSize))
+			end
+		end
+	end
+	check(seen, "every animation of all 17 fighters steps through")
+	SV.Pick(16, "walkA")
+	s.Playing, s.Walk = true, true
+	local x0 = s.Lane
+	for _ = 1, 30 do
+		SV.Step(1 / 60)
+	end
+	check(math.abs(s.Lane - x0 - s.Speed / 2) < 0.02, "WALK TEST: the floor passes at the real walking speed")
+	SV.SheetId(16, 1, "12345")
+	check(DuelConfig.Art.V2[16].Sheets[1] == 12345, "a new sheet id can be tried without restarting")
+	SV.Reload()
+	SV.Open(false)
+	DuelConfig.Art.V2 = oldV2
+	env.require(RS.Duels.SpriteSet).Reset()
+	check(not g.Enabled, "and closes")
+	errors("sprite viewer")
+end
+
 -- TRAINING TOOLS (master plan 3.6): partner guard settings, infinite meter, input history, frame data, hitboxes
 do
 	local FD = env.require(RS.Duels.FrameData)
@@ -3342,8 +3591,8 @@ do
 	local InputC = env.require(cfolder.Input)
 	local Spar = env.require(sfolder.Sparring)
 	local j1 = FD.Of("J1")
-	check(j1 and j1.Startup == 5 and j1.Active == 4 and j1.Recovery == 10 and j1.Total == 19, "J1 frame data comes from the move numbers (5 / 4 / 10)")
-	check(j1.OnHit == 11 and j1.OnBlock == -3, "J1 advantage: +11 on hit, -3 on block (" .. tostring(j1.OnHit) .. " / " .. tostring(j1.OnBlock) .. ")")
+	check(j1 and j1.Startup == 5 and j1.Active == 3 and j1.Recovery == 8 and j1.Total == 16, "J1 frame data comes from the move numbers (5 / 3 / 8)")
+	check(j1.OnHit == 12 and j1.OnBlock == -1, "J1 advantage: +12 on hit, -1 on block (" .. tostring(j1.OnHit) .. " / " .. tostring(j1.OnBlock) .. ")")
 	check(FD.Of("Ult_GANTO").Damage == 3 * 6 + 16 and FD.Of("Ult_SEIRYU").Projectile and FD.Of("Wave").Projectile, "multi-hit damage adds up; projectiles are marked")
 	check(FD.Of("Nope") == nil and FD.Text("Nope") == "" and FD.Sign(3) == "+3" and FD.Sign(-2) == "-2", "unknown moves show nothing; signs read +3 / -2")
 	for name in pairs(DuelConfig.Moves) do
@@ -3426,7 +3675,7 @@ do
 	TP.Step(os.clock())
 	local panel = hud.TrainingPanel
 	check(panel.Visible and string.find(panel.Inputs.Line1.Text, "DASH") and string.find(panel.Inputs.Line2.Text, "LIGHT"), "INPUTS: newest press on top (" .. panel.Inputs.Line1.Text .. ")")
-	check(string.find(panel.Frames.Body.Text, "STARTUP 5") and string.find(panel.Frames.Body.Text, "ON BLOCK %-3"), "FRAME DATA shows the move you used (" .. panel.Frames.Body.Text .. ")")
+	check(string.find(panel.Frames.Body.Text, "STARTUP 5") and string.find(panel.Frames.Body.Text, "ON BLOCK %-1"), "FRAME DATA shows the move you used (" .. panel.Frames.Body.Text .. ")")
 	dummy:SetAttribute("BlockedAt", DuelConfig.Now() + 0.01)
 	TP.Step(os.clock())
 	check(panel.Frames.Result.Text == "BLOCKED", "and how it ended: BLOCKED (" .. panel.Frames.Result.Text .. ")")
@@ -3440,12 +3689,21 @@ do
 			boxPart = c
 		end
 	end
-	local reach = DuelConfig.Moves.J1.Reach
-	check(boxPart and math.abs(boxPart.Size.X - (reach + 0.6)) < 1e-6 and math.abs(boxPart.Size.Y - DuelConfig.Moves.J1.Height * 2) < 1e-6, "HITBOXES: the server's reach box over the swing")
+	local want = env.require(RS.Duels.Boxes).Hit(me:GetAttribute("FighterId"), "J1", me:GetAttribute("Face"), me:GetAttribute("Skin"))
+	check(boxPart and math.abs(boxPart.Size.X - (want.R - want.L)) < 1e-6 and math.abs(boxPart.Size.Y - (want.T - want.B)) < 1e-6, "HITBOXES: the server's own box over the swing")
+	local bodies = 0
+	for _, c in ipairs(E.workspace:GetChildren()) do
+		bodies += c.Name == "Hurtbox" and c.Transparency < 1 and 1 or 0
+	end
+	check(bodies == 2, "and a body box on each fighter")
 	me:SetAttribute("Action", "")
 	me:SetAttribute("Move", "")
 	TP.Step(os.clock())
-	check(boxPart and boxPart.Transparency == 1, "the box goes when the swing ends")
+	local live = 0
+	for _, c in ipairs(E.workspace:GetChildren()) do
+		live += c.Name == "Hitbox" and c.Transparency < 1 and 1 or 0
+	end
+	check(live == 0, "the box goes when the swing ends")
 	TP.Hitboxes = false
 	-- the pause menu fits the training rows
 	Menu.LayoutPause(true)
@@ -3498,7 +3756,7 @@ do
 	local MV = DuelConfig.Moves
 	check(CombatS.HitStopOf(MV.J1) == HS.Light and CombatS.HitStopOf(MV.Launch) == HS.Heavy and CombatS.HitStopOf(MV.Dash) == HS.Special, "hit-stop: light < special < heavy")
 	check(CombatS.HitStopOf(MV.Wave) == HS.Shot and CombatS.HitStopOf(MV.J3) == HS.Final and CombatS.HitStopOf({ Throw = true }) == HS.Throw and CombatS.HitStopOf({ Ultimate = true }) == HS.UltFinal, "shots, finishers, throws and the ultimate's last blow each have their own")
-	check(HS.Light < HS.Heavy and HS.Heavy < HS.UltFinal and HS.UltFinal < HS.Ko, "the bigger the blow, the longer the stop")
+	check(HS.Light < HS.Heavy and HS.Heavy < HS.UltFinal and HS.UltFinal <= HS.Ko, "the bigger the blow, the longer the stop")
 	-- FRAME DATA AUDIT: every chain and cancel is a TRUE combo (the next blow lands before the stun from the
 	-- last one ends), even pressed 0.15 s late; light hits are only a little unsafe
 	-- on block, never so much that a blocked jab loses to everything
@@ -3853,6 +4111,7 @@ do
 	E.__STEP(0.5)
 	errors("purchases")
 end
+-- (NEEDS THE SECTION ABOVE: tests/run_duels.py keeps the two in one part)
 
 -- THE ADMIN PANEL: only admins, own profile only, every action, a TEST BUY of every product through the real grant
 do
@@ -4006,6 +4265,12 @@ do
 		prompted = prompted or E.__shared.LOG[i]:find("Prompt", 1, true) ~= nil
 	end
 	check(tested and not prompted, "test mode BUY: the admin test buy, never Roblox's purchase window")
+	for _, it in ipairs(DuelConfig.Shop.Items) do -- (they were all test-bought above, and what you own stays listed)
+		if it.Robux then
+			AdminS.Handle(p1, "Take", it.Id)
+		end
+	end
+	E.__STEP(0.1)
 	ShopC.SetTest(false)
 	check(not shop.Tab_ROBUX.Visible and not shop.TestTag.Visible, "test mode off: back to only what is really on sale")
 	click(shop.Tab_FEATURED)

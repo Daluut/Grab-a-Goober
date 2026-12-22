@@ -2,6 +2,8 @@
 	FIGHTER VIEW  (StarterPlayerScripts.Duels.FighterView)
 	Draws one fighter as an animated pixel sprite on a billboard at its body, from DuelSheet frames
 	(the user's own drawings, animated by tools/duel_fighters.py).
+	Movement comes from Locomotion (idle, walk, run, turn, jump, landings, crouch), attacks from the move's own
+	timing. Our own fighter answers on the next frame; the others' bodies are eased, so network jitter does not show.
 	The sprite is snapped to the art-pixel grid so it lines up with the arena's pixels, and its feet sit
 	exactly on the floor row. Fighters face the way they move, and turn to the opponent when they stop.
 	Combat (phase B): the model's Action / ActionAt attributes (set by the server) pick the attack, block,
@@ -20,6 +22,7 @@
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Motion = require(RS.Duels:WaitForChild("Motion"))
+local Locomotion = require(RS.Duels:WaitForChild("Locomotion"))
 local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
@@ -42,12 +45,14 @@ local TIMED = {
 	attack = 2, -- moves end by their own timing (Moves); this is only a safety net
 	dodge = CB.Dodge.Time,
 	hurt = 1.5, -- hit stun differs per move: the server clears it
-	throw = CB.Throw.Startup + CB.Throw.Tech + CB.Throw.Recovery,
-	thrown = CB.Throw.Tech + 0.6,
+	throw = 1.4, -- a catch lasts as long as the fighter's own throw: the server ends it
+	thrown = 1.4,
 	guardbreak = CB.Guard.BreakTime,
 	burst = 0.4,
 }
 -- old (v1) art has none of the defence animations: the closest it has
+-- old art: the movement states it can show
+local V1_MOVE = { lean = "walk", run = "walk", run_stop = "land", turn = "idle", jump_start = "jump", rise = "jump", apex = "jump", crouch_down = "land", crouch_idle = "land", crouch_up = "land" }
 local V1_ACT = { throw = "attack", thrown = "hurt", guardbreak = "hurt", burst = "dodge" }
 
 -- the attack's frames follow the real timings: wind-up frames over Startup, the impact frame for Active,
@@ -148,6 +153,7 @@ function FighterView.new(model)
 	img.Parent = bb
 	bb.Parent = self.Root
 	self.Gui, self.Image = bb, img
+	self.Own = model == game:GetService("Players").LocalPlayer.Character
 	return self
 end
 
@@ -175,6 +181,8 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 				name, t = "parry", parried
 			elseif since >= 0 and since < 0.25 and set.Anims.block_hit then
 				name, t = "block_hit", since
+			elseif m:GetAttribute("Crouch") then
+				name, t = "crouch_block", age
 			else
 				name, t = "block_hold", age
 			end
@@ -182,7 +190,8 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 			local dir = m:GetAttribute("ActionDir") or self.Face
 			name, t = (dir == self.Face) and "dodge_forward" or "dodge_back", age
 		elseif act == "hurt" then
-			name, t = grounded and "hurt_light" or "hurt_air", age
+			-- (hit while crouching or by a low attack: the low reaction)
+			name, t = grounded and (m:GetAttribute("HitLow") and "hurt_low" or "hurt_light") or "hurt_air", age
 		elseif act == "knockback" then
 			name, t = "hurt_heavy", age
 		elseif act == "defeat" then
@@ -190,17 +199,33 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 		elseif act == "guardbreak" then
 			name, t = "guard_break", age
 		elseif act == "throw" then
-			-- the grab whiffs unless it caught someone (ThrowAt is set when it does)
-			local caught = (m:GetAttribute("ThrowAt") or -math.huge) >= (m:GetAttribute("ActionAt") or 0) - 0.05
-			name, t = (caught or age < CB.Throw.Startup) and "throw" or "throw_whiff", age
+			-- reach out, then either a miss or the catch and the fighter's own throw
+			local T = CB.Throw
+			local since = tnow - (m:GetAttribute("ThrowAt") or -math.huge)
+			if since >= 0 and since <= age + 0.05 then
+				if since < T.Tech then
+					name, t = "grab_connect", since
+				else
+					name = "grab_throw"
+					local d = SpriteSet.Def(set, name)
+					-- its impact frame lands on the release, whatever its own timing
+					local rel = DuelConfig.GrabOf(m:GetAttribute("FighterId")).Release
+					local p = (since - T.Tech) / rel
+					local n, imp = #d.Frames, d.Impact or #d.Frames
+					i = p < 1 and math.clamp(1 + math.floor(p * (imp - 1)), 1, n) or math.min(n, imp + math.floor((p - 1) * rel / T.After * (n - imp + 1)))
+				end
+			elseif age < T.Startup + T.Active then
+				name, t = "grab_start", age
+			else
+				name, t = "grab_miss", age - T.Startup - T.Active
+			end
+		elseif act == "thrown" then
+			name, t = age < CB.Throw.Tech and "grabbed" or "thrown", age
 		elseif act then
 			name, t = act, age
-		elseif grounded and m:GetAttribute("Crouch") then
-			name, t = "crouch_idle", now - st.Since
 		else
-			self.Face = Motion.Facing(pos.X, self.Root.AssemblyLinearVelocity.X, opponentX, self.Face)
 			local s = st.Name
-			t = now - st.Since
+			name = s
 			if s == "idle" then
 				local hp, mx = m:GetAttribute("Health") or 1, m:GetAttribute("MaxHealth") or 1
 				if hp / mx < 0.25 and set.Anims.idle_lowhp then
@@ -210,28 +235,20 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 				else
 					name = "idleA"
 				end
-			elseif s == "walk" then
+			elseif s == "walk" or s == "lean" then
 				name = "walkA"
-			elseif s == "walkback" then
-				name = "walkbackA"
-			elseif s == "jump" then
-				local js = SpriteSet.Def(set, "jump_start")
-				local len = SpriteSet.Length(js)
-				if t < len then
-					name = "jump_start"
-				else
-					name, t = "rise", t - len
-				end
-			else
-				name = s -- fall, land, run ...
 			end
+			t = s == "lean" and 0 or Locomotion.Time(st, now, SpriteSet.Length(SpriteSet.Def(set, name)))
 		end
 		def = SpriteSet.Def(set, name)
 		key = "anim:" .. name
-		i = SpriteSet.Index(def, t)
+		i = i or SpriteSet.Index(def, t)
 	end
 	-- frame events: those on frames started since last frame, in the same animation
 	if FighterView.OnEvent and t then
+		if self.EvKey == key and self.EvT and t < self.EvT and def.Loop then
+			self.EvT = -1e-3 -- the cycle came round
+		end
 		if self.EvKey == key and self.EvT and t > self.EvT then
 			for _, e in ipairs(SpriteSet.Events(def, self.EvT, t)) do
 				FighterView.OnEvent(m, e)
@@ -250,10 +267,17 @@ function FighterView:Update(now, opponentX)
 	local pos = root.Position
 	local vel = root.AssemblyLinearVelocity
 	local feetY = pos.Y - DuelConfig.RootHeight()
-	local grounded = Motion.Grounded(feetY, vel.Y)
-	self.State = Motion.State(self.State, grounded, vel.X, vel.Y, now)
-	local st = self.State
+	local floorY = self.Model:GetAttribute("FloorY") or DuelConfig.Arena.FloorY
+	local grounded = Motion.Grounded(feetY, vel.Y, floorY)
 	local act, age = self:Action()
+	if not act then
+		self.Face = Motion.Facing(pos.X, vel.X, opponentX, self.Face)
+	end
+	self.State = Locomotion.Step(self.State, now, {
+		Grounded = grounded, Vx = vel.X, Vy = vel.Y, Face = self.Face, Fighter = self.Model:GetAttribute("FighterId"),
+		Crouch = self.Model:GetAttribute("Crouch") == true and (not act or act == "block"),
+	})
+	local st = self.State
 	local def, f, v2def, v2i
 	-- ENTRANCE (round 1, as the match opens): the fighter's own arrival, played on the sprite only
 	local ent = self.Set.V == 2 and not act and Entrance.For(self.Model) or nil
@@ -281,13 +305,10 @@ function FighterView:Update(now, opponentX)
 				def = animDef(self.Char, a1)
 				f = a1 == "attack" and FighterView.AttackFrame(def, age) or FighterView.FrameAt(def, age, false)
 			end
-		elseif grounded and self.Model:GetAttribute("Crouch") then
-			def = animDef(self.Char, "land")
-			f = def.Frames[1] -- the landing squat doubles as the crouch
 		else
-			self.Face = Motion.Facing(pos.X, vel.X, opponentX, self.Face)
-			def = animDef(self.Char, st.Name)
-			f = FighterView.FrameAt(def, now - st.Since, false)
+			def = animDef(self.Char, V1_MOVE[st.Name] or st.Name)
+			local len = #def.Frames / def.Fps
+			f = st.Name:find("crouch") and def.Frames[1] or FighterView.FrameAt(def, Locomotion.Time(st, now, len), false)
 		end
 	end
 	self.Action_ = act
@@ -336,17 +357,23 @@ function FighterView:Update(now, opponentX)
 	-- place the frame so its foot row is on the feet, snapped to the art-pixel grid
 	local set = self.Set
 	local SP = set.Pixel -- the fighter's own pixel (v2: half an arena pixel)
-	local feetOnFloor = grounded and DuelConfig.Arena.FloorY or feetY
+	local feetOnFloor = grounded and floorY or feetY
 	-- standing still it sits exactly on the pixel grid; on the move it glides (sub-pixel), so walks, dashes,
 	-- knockbacks and jumps look smooth instead of stepping a pixel at a time
 	local moving = math.abs(vel.X) > CB.GlideSpeed
-	local cx = moving and pos.X or math.floor(pos.X / SP + 0.5) * SP
+	-- other players' bodies are eased toward where the network says they are; ours is exact
+	local px = pos.X
+	if not self.Own and self.Sx and math.abs(px - self.Sx) < 3 and now > (self.SAt or 0) then
+		px = self.Sx + (px - self.Sx) * math.clamp((now - self.SAt) * 28, 0, 1)
+	end
+	self.Sx, self.SAt = px, now
+	local cx = moving and px or math.floor(px / SP + 0.5) * SP
 	local cy = (not grounded and math.abs(vel.Y) > CB.GlideSpeed) and feetOnFloor or math.floor(feetOnFloor / SP + 0.5) * SP
 	cy += (set.FrameH / 2 - (set.FrameH - set.FootY)) * SP
-	-- a one-pixel step bob while walking or running (every fighter, so a stiff walk cycle still reads as steps)
-	if not act and st.Name == "walk" and grounded then
-		local phase = math.floor((now - st.Since) * 12 * math.clamp(math.abs(vel.X) / DuelConfig.Move.WalkSpeed, 0.6, 1.8))
-		cy += (phase % 4 == 1 or phase % 4 == 3) and P or 0 -- one ARENA pixel (two v2 pixels)
+	-- a one-pixel step bob in time with the feet, for walks drawn without one (every fighter still on stand-ins)
+	if not act and grounded and (st.Name == "walk" or st.Name == "run") then
+		local q = math.floor(st.Phase % 1 * 4)
+		cy += (q == 1 or q == 3) and P or 0 -- one ARENA pixel (two v2 pixels)
 	end
 	local shudder = (hitAge >= 0 and hitAge < stopLen * 1.5) and ((math.floor(hitAge * 60) % 2 == 0) and P or -P) or 0
 	-- the billboard sits DEPTH in front of the stage, which would draw it a little bigger than the stage's

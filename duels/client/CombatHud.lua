@@ -558,7 +558,7 @@ end
 -- callouts by the attribute that marks the moment; when two land together the earlier one in the list wins
 CombatHud.Calls = {
 	{ "BurstAt", "BURST!" }, { "GuardBreakAt", "GUARD BREAK!" }, { "ParryAt", "PARRY!" }, { "CounterAt", "COUNTER!" },
-	{ "PunishAt", "PUNISH!" }, { "ThrowAt", "THROW!" }, { "TechAt", "ESCAPED!" }, { "FirstHitAt", "FIRST HIT!" },
+	{ "PunishAt", "PUNISH!" }, { "ThrowAt", "GRAB!" }, { "TechAt", "BREAK!" }, { "FirstHitAt", "FIRST HIT!" },
 }
 local CALLS = CombatHud.Calls
 

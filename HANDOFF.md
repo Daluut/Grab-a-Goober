@@ -1,0 +1,53 @@
+# PIXEL CLASH: HANDOFF
+
+Working through the COMPLETE OVERHAUL BRIEF (v3), Phases 1 to 15, then stop for the owner's feedback (report = brief Part 26).
+Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duels.project.json`). `src/` is another, parked game.
+
+## Checklist
+- [x] 1 Audit, save safety, security, match instances (most existed already; see the audit)
+- [x] 2 Stances and old fighters out, new controls
+- [x] 3 Sprite pipeline, whole-pixel display, movement state machine, Sprite Viewer, sprite list
+- [x] 4 Combat core: drawn hitboxes, swept hits, light / heavy, grab, block
+- [ ] 5 KAGE duplicate and full 2v2
+- [ ] 6 Modes, matchmaking, parties
+- [ ] 7 Rewards, penalties, Behaviour Score, reports, admin review
+- [ ] 8 Ranked
+- [ ] 9 Short tutorial with instant ultimate
+- [ ] 10 Mobile fit and smoothness, invite button, button scan
+- [ ] 11 Abilities and ultimates
+- [ ] 12 Cutscenes
+- [ ] 13 Effects
+- [ ] 14 UI redesign (Figma first, the owner looks before it is built)
+- [ ] 15 Battle pass and shop
+
+## How to run things
+- All checks (about 20 s): `python3 tests/run_duels.py <luau>`   Art pipeline: `python3 tests/test_duels_v2_pipeline.py`
+- Pictures without Studio: `LUAU=<luau> python3 tests/shots.py [part of a name]` -> `shots/`
+- Sheets after new art: `python3 tools/duel_fighters_v2.py`; list of missing art: `python3 tools/sprite_list.py`
+- These are a simulated Roblox (tests/mock.luau). Nothing here has been run in Roblox Studio: that is the owner's test checklist.
+
+## Audit: the brief's list of known problems (17 Dec)
+| # | Problem | Found | Now |
+|---|---|---|---|
+| 1 | All attacks reuse one row | partly true: LIGHT 1, 2, 3 have their own strips; heavy, launcher, lows, grabs, abilities borrow | stand-ins until drawn (docs/SPRITE_LIST.md) |
+| 2 | Crouch is a landing frame | true | own crouch states; crouch_idle has 1 drawn frame, 4 wanted |
+| 3 | Hits measured from the body's centre | true | fixed: drawn boxes |
+| 4 | Dash-through misses | true | fixed: swept tests |
+| 5 | Specials are three shared types | true | Phase 11 |
+| 6 | E bound to Interact | already fixed | |
+| 7 | Tutorial completion claimed by the client | mostly fixed (time and hits checked) | every step checked in Phase 9 |
+| 8 | Failed load can wipe a save | already fixed (SafeStore: UpdateAsync, session lock, retries, BindToClose) | |
+| 9 | One match per server | already fixed (MatchManager) | |
+| 10 | Sound ids 0 | already fixed; 4 ambience loops still 0 | |
+| 11 | Blurry, uneven scaling | true (1.06 to 1.13) | fixed: whole pixels |
+| 12 | One global floor | true | fixed: each match's own FloorY and HalfWidth |
+| 13 | Thin cutscenes | true | Phase 12 |
+
+## Decisions and disagreements with the brief (tell the owner)
+- KODI and RIME already have a name, title, lore, stats and ultimate.
+- KAZE and HAYATE are kept only in `Progression.Renamed` (moves old saves over) and `DuelConfig.Reserve`; nothing shows them.
+- In the game but not in the brief, kept: Knockout mode, burst, guard meter, stale moves, emotes.
+- Gamepad "B + direction = grab": the same press is a directional dash, so it grabs only with a foe in reach; L3 always grabs.
+- Roblox's Input Action System is not used: the game's own controller already does rebinding, swapping, buffers and touch.
+- Fighters are drawn at their natural height (112 to 119 px) instead of stretched to equal height (that caused the blur).
+- Colour limit raised from 24 to 32, as the brief says. Both art folder layouts work.

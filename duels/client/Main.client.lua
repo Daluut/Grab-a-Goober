@@ -3,8 +3,9 @@
 	The fixed duel camera, the animated arena, the menus (home, controls, character select), pixel sprites
 	for every fighter and responsive movement for your own fighter once you have picked one:
 	  (default keys; players rebind them in SETTINGS > CONTROLS, and everything reads Input's bindings)
-	  A / D move (double-tap: run)   Space or W jump (hold for full height)   S crouch (S + light: low sweep)   CLICK or E light
-	  RIGHT-CLICK or R heavy   F (hold) block   Q dash   1 / 2 abilities   G ultimate (full meter)   P pause
+	  A / D move (double-tap: run)   Space jump (hold for full height)   S crouch   J or left mouse light
+	  K or right mouse heavy (W + heavy: launcher, S + heavy: sweep, S + light: low)   Q / E abilities   R ultimate
+	  F (hold) block (S + F: low guard)   G grab   Shift dash (Shift + light: dash attack)   P pause
 	Your body is simulated on your machine (no input lag); the server keeps it on the 2D plane and in bounds.
 	Combat requests go to the server, which decides them; the action shows here at once (the same attribute
 	the server then confirms), and knockback the server sends ("Knock") is applied to our own body.
@@ -297,8 +298,20 @@ local function fight(char, root, hum, now, grounded)
 	if Input.Take("Emote", 0.12) then
 		EmoteWheel.Press()
 	end
-	if act == "thrown" and Input.Take("Grab", CB.Throw.Tech) then
-		Net:FireServer("Throw", char:GetAttribute("Face") or 1)
+	if act == "thrown" then -- held: G breaks free; until then our body stays in the grabber's hands
+		if Input.Take("Grab", CB.Throw.Tech) then
+			Net:FireServer("Throw", char:GetAttribute("Face") or 1)
+		end
+		local by = char:GetAttribute("GrabBy") or 0
+		for model, v in pairs(views) do
+			if by > 0 and model:GetAttribute("Slot") == by and v.Root.Parent then
+				local dx, dy = Moves.HeldAt(char:GetAttribute("GrabKind"), age)
+				local f = model:GetAttribute("Face") or 1
+				root.CFrame = CFrame.new(v.Root.Position.X + f * dx, (char:GetAttribute("FloorY") or DuelConfig.Arena.FloorY) + DuelConfig.RootHeight() + dy, 0)
+				root.AssemblyLinearVelocity = Vector3.zero
+				return true
+			end
+		end
 	end
 	-- the other fighter's ULTIMATE FLASH holds us still (the server refuses every action until it ends)
 	if (char:GetAttribute("FrozenUntil") or 0) > DuelConfig.Now() then
@@ -317,12 +330,25 @@ local function fight(char, root, hum, now, grounded)
 		return true
 	end
 	if act == "dodge" and age < CB.Dodge.Time then
+		-- LIGHT during a dash: the dash attack
+		if grounded and age >= CB.DashCancel and Input.Take("Light", 0.15) then
+			local f = char:GetAttribute("ActionDir") or 1
+			startMove(char, "DashHit", f, "Attack", f, false, true)
+			return true
+		end
 		drive(hum, root, (char:GetAttribute("ActionDir") or 1) * CB.Dodge.Speed)
 		return true
 	end
 	if (act == "hurt" or act == "throw" or act == "thrown" or act == "guardbreak" or act == "burst") and age < 1.5 then
 		hum:Move(Vector3.zero, false)
 		return true
+	end
+	-- crouching: down held on the ground, also while guarding (the low guard). The server is told, since it
+	-- decides what a crouch ducks under
+	local crouch = grounded and Input.Held("Down") and (act == "" or act == "block")
+	if (char:GetAttribute("Crouch") == true) ~= crouch then
+		char:SetAttribute("Crouch", crouch)
+		Net:FireServer("Crouch", crouch)
 	end
 	local view = views[char]
 	local face = view and view.Face or char:GetAttribute("Face") or 1
@@ -358,14 +384,15 @@ local function fight(char, root, hum, now, grounded)
 			return mv ~= 0 and mv or face
 		end
 		if Input.Take("Heavy", 0.15) then
-			local name = Moves.Heavy(airborne)
+			local dir = Input.Held("Up") and "Up" or (Input.Held("Down") and "Down" or nil)
+			local name = Moves.Heavy(airborne, dir)
 			if canStart(char, name, now) then
 				local f = aim()
-				startMove(char, name, f, "Heavy", f)
+				startMove(char, name, f, "Heavy", f, dir)
 				return true
 			end
 		end
-		local low = grounded and Input.Held("Down") -- crouching: the low sweep
+		local low = grounded and Input.Held("Down") -- crouching: the poke at the feet
 		local name = Moves.NextLight(mine.Move, now - mine.At, airborne, low)
 		if canStart(char, name, now) and Input.TakeAttack(0.15) then
 			local f = aim()
@@ -404,7 +431,7 @@ local function fight(char, root, hum, now, grounded)
 		end
 	end
 	-- GRAB: its own key; on a gamepad also DASH pushed towards a fighter within arm's reach
-	local reach = CB.Throw.Range + 0.6
+	local reach = CB.Throw.Range + DuelConfig.Boxes.Body + 0.3
 	local ox = opponentOf(char)
 	local close = ox and mv ~= 0 and math.abs(ox - root.Position.X) <= reach and (ox > root.Position.X) == (mv > 0)
 	if grounded and (Input.Take("Grab", 0.12) or (close and Input.Device == "Pad" and Input.TakeDodge(0.12))) then
@@ -438,12 +465,7 @@ local function fight(char, root, hum, now, grounded)
 	if tryAttacks() then
 		return true
 	end
-	-- crouch: hold down on the ground (you stop walking)
-	local crouch = grounded and Input.Held("Down")
-	if char:GetAttribute("Crouch") ~= crouch then
-		char:SetAttribute("Crouch", crouch)
-	end
-	if crouch then
+	if crouch then -- (you stop walking)
 		hum:Move(Vector3.zero, false)
 		return true
 	end
@@ -493,6 +515,21 @@ local function control(now)
 	end
 	hum:Move(Vector3.new(Input.Move(), 0, 0), false)
 	local vel = root.AssemblyLinearVelocity
+	-- SOFT PUSH: standing inside another fighter, we ease apart (each machine moves its own body)
+	if grounded then
+		for model, v in pairs(views) do
+			if model ~= char and v.Root.Parent and (model:GetAttribute("Health") or 1) > 0 then
+				local dx = p.X - v.Root.Position.X
+				if math.abs(dx) < CB.Push and math.abs(p.Y - v.Root.Position.Y) < 1.5 then
+					local side = dx ~= 0 and (dx > 0 and 1 or -1) or ((char:GetAttribute("Slot") or 1) % 2 == 1 and -1 or 1)
+					if Input.Move() ~= side then
+						root.AssemblyLinearVelocity = Vector3.new(side * CB.PushSpeed * (1 - math.abs(dx) / CB.Push), vel.Y, 0)
+						vel = root.AssemblyLinearVelocity
+					end
+				end
+			end
+		end
+	end
 	-- a press up to JumpBuffer before landing still counts; so does one just after walking off an edge
 	local coyote = not grounded and now - lastGrounded <= M.CoyoteTime and vel.Y <= 0
 	if (grounded or coyote) and Input.TakeJump(M.JumpBuffer) then
@@ -521,6 +558,13 @@ RunService:BindToRenderStep("DuelControl", Enum.RenderPriority.Input.Value + 1, 
 	control(os.clock())
 end)
 local lastView = os.clock()
+-- STUDIO ONLY: the sprite viewer (F7)
+if RunService:IsStudio() then
+	local viewer = require(script.Parent:WaitForChild("SpriteViewer"))
+	viewer.Build(player:WaitForChild("PlayerGui"))
+	RunService.RenderStepped:Connect(viewer.Step)
+end
+
 RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, function()
 	local now = os.clock()
 	local dt = now - lastView

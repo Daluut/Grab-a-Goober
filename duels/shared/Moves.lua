@@ -6,9 +6,13 @@
 
 	Moves.Get(name) -> move def (DuelConfig.Moves)
 	Moves.Special(fighterId, slot) -> move name ("Dash" | "Wave" | "Rise"), display name
-	Moves.NextLight(prevMove, sincePrev, airborne, low) -> "J1" | "J2" | "J3" | "Low" | "Air" | "Air2"
-	  (low = crouching on the ground: the sweep, as an opener or in place of the next chain hit)
-	Moves.Heavy(airborne) -> "Launch" (ground launcher) | "Spike" (air slam)
+	Moves.NextLight(prevMove, sincePrev, airborne, low, dashing) -> "J1" | "J2" | "J3" | "Low" | "Air" | "Air2" | "DashHit"
+	  (low = crouching on the ground: the poke at the feet, as an opener or in place of the next chain hit;
+	  dashing = pressed during a dash on the ground: the dash attack)
+	Moves.Heavy(airborne, dir) -> "Heavy" | "Launch" (dir "Up") | "Sweep" (dir "Down") | "Spike" (in the air)
+	Moves.Level(move) -> "Low" | "High" | "Mid": how it must be blocked (Low: crouching, High: standing)
+	Moves.HeldAt(fighterId, age) -> dx, dy   where a grabbed fighter is held, seconds after the catch
+	Moves.GrabTime(fighterId) -> seconds from the catch to the release
 	Moves.CanCancel(prevMove, sincePrev, newMove) -> bool   (a light attack's follow-through can be cut short)
 	Moves.Frame(anims, name, age) -> sheet frame number
 	Moves.Ult(fighterId) -> that fighter's ultimate move name ("Ult_VOLT")   Moves.IsUlt(name) -> bool
@@ -51,7 +55,10 @@ local function chainOpen(m, since)
 		and since >= m.Startup + m.Active - 0.02 and since <= DuelConfig.MoveTime(m) + CB.ChainWindow
 end
 
-function Moves.NextLight(prev, since, airborne, low)
+function Moves.NextLight(prev, since, airborne, low, dashing)
+	if dashing and not airborne then
+		return "DashHit"
+	end
 	local m = prev and M[prev]
 	local chained = chainOpen(m, since)
 	if low and not airborne then
@@ -61,13 +68,34 @@ function Moves.NextLight(prev, since, airborne, low)
 		return (chained and prev == "Air") and "Air2" or "Air"
 	end
 	if chained and not m.Air then
-		return prev == "J1" and "J2" or "J3"
+		return (prev == "J1" or prev == "Low") and "J2" or "J3"
 	end
 	return "J1"
 end
 
-function Moves.Heavy(airborne)
-	return airborne and "Spike" or "Launch"
+function Moves.Heavy(airborne, dir)
+	if airborne then
+		return "Spike"
+	end
+	return dir == "Up" and "Launch" or (dir == "Down" and "Sweep" or "Heavy")
+end
+
+function Moves.Level(m)
+	if m.Level then
+		return m.Level
+	end
+	return m.Low and "Low" or ((m.Air and not m.Special and not m.Ultimate) and "High" or "Mid")
+end
+
+function Moves.GrabTime(fighterId)
+	return CB.Throw.Tech + DuelConfig.GrabOf(fighterId).Release
+end
+
+function Moves.HeldAt(fighterId, age)
+	local g = DuelConfig.GrabOf(fighterId)
+	local t = math.clamp((age - CB.Throw.Tech) / g.Release, 0, 1)
+	t = t * t * (3 - 2 * t) -- eases in and out
+	return g.Hold[1] + (g.Lift[1] - g.Hold[1]) * t, g.Hold[2] + (g.Lift[2] - g.Hold[2]) * t
 end
 
 -- may newMove start while prevMove is still going? Light chains, and specials / the ultimate out of a light
@@ -85,9 +113,12 @@ function Moves.CanCancel(prev, since, new)
 	end
 	if n.Light then
 		if new == "Low" then
-			return not m.Air and chainOpen(m, since) or false
+			return prev ~= "Low" and not m.Air and chainOpen(m, since) or false
 		end
 		return (new == "J2" or new == "J3" or new == "Air2") and Moves.NextLight(prev, since, m.Air) == new
+	end
+	if n.Dashing then
+		return false
 	end
 	return n.Heavy or n.Special or n.Ultimate or false
 end

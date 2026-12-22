@@ -59,18 +59,27 @@ function Sparring.SetLevel(model, level)
 end
 
 -- a combo plan: a list of steps, each one request ("L" light, "H" heavy, "S1" / "S2" special, "J" jump)
--- L light, LL low sweep (crouch + light), H heavy, AH air heavy, J jump, S1 / S2 specials. Easier levels know
+-- L light, LL low poke (crouch + light), H heavy, U launcher, SW sweep, AH air slam, J jump, S1 / S2 specials. Easier levels know
 -- only the first few; it never picks the same route twice in a row, and sometimes cuts in with a lone poke
 local PLANS = {
 	{ "L", "L", "L" },
 	{ "L", "LL" },
-	{ "L", "L", "H", "J", "L", "L", "AH" },
+	{ "H" },
+	{ "L", "L", "U", "J", "L", "L", "AH" },
 	{ "L", "L", "S1" },
-	{ "LL" },
-	{ "L", "H", "J", "L", "L" },
+	{ "LL", "SW" },
+	{ "L", "U", "J", "L", "L" },
 	{ "L", "L", "S2" },
-	{ "H", "J", "L", "L", "AH" },
+	{ "U", "J", "L", "L", "AH" },
+	{ "L", "L", "H" },
 }
+
+-- guard at the right height: crouch for a low attack (known = the chance it reads it right)
+local function guardLevel(model, opponent, known)
+	local m = opponent and opponent:GetAttribute("Action") == "attack" and Moves.Get(opponent:GetAttribute("Move") or "")
+	local low = m and Moves.Level(m) == "Low"
+	Combat.Crouch(model, (low and rng:NextNumber() < known) or false)
+end
 
 function Sparring.Step(model, opponent, dt)
 	local root = model:FindFirstChild("HumanoidRootPart")
@@ -114,6 +123,22 @@ function Sparring.Step(model, opponent, dt)
 	end
 	if act == "hurt" then
 		b.HurtAt = now -- (seen even while knocked back: BLOCK AFTER HIT keys off it)
+	end
+	if act == "thrown" and opponent then -- held by whoever caught it
+		local by = opponent
+		for _, f in ipairs(Combat.Foes(model)) do
+			if f:GetAttribute("Slot") == model:GetAttribute("GrabBy") then
+				by = f
+			end
+		end
+		local rb = by:FindFirstChild("HumanoidRootPart")
+		if rb then
+			local dx, dy = Moves.HeldAt(model:GetAttribute("GrabKind"), DuelConfig.Now() - (model:GetAttribute("ActionAt") or 0))
+			local floor = model:GetAttribute("FloorY") or DuelConfig.Arena.FloorY
+			root.CFrame = CFrame.new(rb.Position.X + (by:GetAttribute("Face") or 1) * dx, floor + DuelConfig.RootHeight() + dy, 0)
+			root.AssemblyLinearVelocity = Vector3.zero
+		end
+		return
 	end
 	if push then
 		drive(push)
@@ -198,6 +223,7 @@ function Sparring.Step(model, opponent, dt)
 		return
 	elseif b.Mode == "block" then
 		hum:Move(Vector3.zero, false)
+		guardLevel(model, opponent, 1)
 		if act ~= "block" and not Combat.Busy(model) then
 			Combat.Block(model, true)
 		end
@@ -220,6 +246,9 @@ function Sparring.Step(model, opponent, dt)
 			end
 		end
 		local want = now < (b.GuardUntil or 0)
+		if want then
+			guardLevel(model, opponent, 1)
+		end
 		if want and act ~= "block" and not Combat.Busy(model) then
 			model:SetAttribute("Face", face)
 			Combat.Block(model, true)
@@ -245,6 +274,9 @@ function Sparring.Step(model, opponent, dt)
 		end
 		return
 	end
+	if act ~= "block" and model:GetAttribute("Crouch") then
+		Combat.Crouch(model, false)
+	end
 	if act == "block" then
 		hum:Move(Vector3.zero, false)
 		if now >= b.BlockUntil then
@@ -266,8 +298,8 @@ function Sparring.Step(model, opponent, dt)
 			local ok
 			if step == "L" or step == "LL" then
 				ok = Combat.Attack(model, face, step == "LL")
-			elseif step == "H" or step == "AH" then
-				ok = (step ~= "AH" or Combat.Airborne(model)) and Combat.Heavy(model, face)
+			elseif step == "H" or step == "AH" or step == "U" or step == "SW" then
+				ok = (step ~= "AH" or Combat.Airborne(model)) and Combat.Heavy(model, face, step == "U" and "Up" or (step == "SW" and "Down" or nil))
 			else
 				ok = Combat.Special(model, step == "S1" and 1 or 2, face)
 				if not ok and (model:GetAttribute("Cd" .. (step == "S1" and 1 or 2)) or 0) > DuelConfig.Now() then
@@ -306,6 +338,7 @@ function Sparring.Step(model, opponent, dt)
 			end
 		elseif roll < L.Guard then
 			b.BlockUntil = now + 0.4
+			guardLevel(model, opponent, L.LowGuard or 0.5)
 			Combat.Block(model, true, rng:NextNumber() < (L.Parry or 0))
 			return
 		elseif roll < L.Guard + L.Evade then
@@ -326,7 +359,7 @@ function Sparring.Step(model, opponent, dt)
 	b.Next = now + rng:NextNumber(L.Think[1], L.Think[2])
 	model:SetAttribute("Face", face)
 	-- you are sitting in your guard up close: grab you
-	if oAct == "block" and dist <= DuelConfig.Combat.Throw.Range and rng:NextNumber() < (L.Throw or 0) then
+	if oAct == "block" and dist <= DuelConfig.Combat.Throw.Range + 1 and rng:NextNumber() < (L.Throw or 0) then
 		if Combat.Throw(model, face) then
 			hum:Move(Vector3.zero, false)
 			return

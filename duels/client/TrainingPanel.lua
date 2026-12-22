@@ -3,8 +3,8 @@
 	  INPUTS   your last presses, newest on top, with the frames since the press before it (60 per second)
 	  FRAMES   the frame data of the move you last used (shared FrameData: startup, active, recovery,
 	           advantage on hit and on block, damage), and how your last attack ended: HIT, BLOCKED, PARRIED
-	  HITBOXES (off by default) a box over each fighter's attack reach while they swing: yellow during
-	           the wind-up, red while it can land. Same box the server tests (Combat inBox).
+	  HITBOXES (off by default) the very boxes the server tests (Boxes.lua): blue = the body that can be hit,
+	           yellow = an attack winding up, red = it can land now, purple = a grab's reach
 	Toggles live in the pause menu (TRAINING DATA, HITBOXES). They are this machine's view only; the
 	infinite meter is the server's (Net "TrainingOption").
 	TrainingPanel.Build(hud)   TrainingPanel.Step(now)   TrainingPanel.Data / TrainingPanel.Hitboxes (bools)
@@ -15,6 +15,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local FrameData = require(RS.Duels:WaitForChild("FrameData"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
+local Boxes = require(RS.Duels:WaitForChild("Boxes"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Input = require(script.Parent:WaitForChild("Input"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
@@ -29,7 +30,8 @@ local SHORT = {
 }
 local root, inputs, frames, result
 local lastMove, lastResult = nil, ""
-local boxes = {}
+local pool, used = {}, 0 -- box parts, reused
+local HURT, WINDUP, LIVE, GRAB = Color3.fromRGB(80, 170, 255), Color3.fromRGB(255, 210, 60), Color3.fromRGB(255, 60, 60), Color3.fromRGB(190, 90, 255)
 
 function TrainingPanel.Build(hud)
 	root = Kit.make("Frame", { Name = "TrainingPanel", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false }, hud)
@@ -109,61 +111,61 @@ local function stepResult(me, opp)
 	result.TextColor3 = lastResult == "HIT" and C.Gold or (lastResult == "" and C.Paper or C.Cyan)
 end
 
-local function box(m)
-	local b = boxes[m]
-	if not b or not b.Parent then
-		b = Kit.make("Part", {
-			Name = "Hitbox",
-			Anchored = true,
-			CanCollide = false,
-			CanQuery = false,
-			CanTouch = false,
-			CastShadow = false,
+-- draw one box (studs from the feet) as a flat see-through part
+local function draw(name, b, x, y, color, z)
+	used += 1
+	local p = pool[used]
+	if not p or not p.Parent then
+		p = Kit.make("Part", {
+			Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false,
 			Material = Enum.Material.SmoothPlastic,
-			Transparency = 0.6,
-			Size = Vector3.new(1, 1, 0.2),
 		}, workspace)
-		boxes[m] = b
+		pool[used] = p
 	end
-	return b
+	p.Name = name
+	p.Size = Vector3.new(math.max(b.R - b.L, 0.05), math.max(b.T - b.B, 0.05), 0.2)
+	p.CFrame = CFrame.new(x + (b.L + b.R) / 2, y + (b.B + b.T) / 2, z)
+	p.Color = color
+	p.Transparency = 0.6
 end
 
 local function hideBoxes()
-	for m, b in pairs(boxes) do
-		b.Transparency = 1
-		if not m.Parent then
-			b:Destroy()
-			boxes[m] = nil
-		end
+	for i = used + 1, #pool do
+		pool[i].Transparency = 1
 	end
+	used = 0
 end
 
--- the reach box of a swing in progress (the server's inBox: -0.6 behind to Reach in front; a ground move
--- reaches Height above and below, an air move from 1.5 above down to Height below)
 local function stepBoxes(fighters)
-	hideBoxes()
+	used = 0
 	for _, m in ipairs(fighters) do
 		local r = m:FindFirstChild("HumanoidRootPart")
-		local mv = Moves.Get(m:GetAttribute("Move") or "")
-		if r and mv and mv.Reach and m:GetAttribute("Action") == "attack" then
+		if r then
+			local x, y = r.Position.X, r.Position.Y - DuelConfig.RootHeight()
+			local floor = m:GetAttribute("FloorY") or DuelConfig.Arena.FloorY
+			local id, skin, face = m:GetAttribute("FighterId") or 1, m:GetAttribute("Skin"), m:GetAttribute("Face") or 1
+			draw("Hurtbox", Boxes.Hurt(m, y > floor + 0.6), x, y, HURT, 1)
+			local act = m:GetAttribute("Action")
 			local age = DuelConfig.Now() - (m:GetAttribute("ActionAt") or 0)
-			if age < mv.Startup + mv.Active then
-				local face = m:GetAttribute("Face") or 1
-				local reach = mv.Reach
-				local top, bottom = mv.Height, -mv.Height
-				if mv.Air then
-					top, bottom = 1.5, -mv.Height
+			local name = m:GetAttribute("Move") or ""
+			local mv = act == "attack" and Moves.Get(name)
+			if mv and mv.Steps then -- an ultimate: each blow while it lasts
+				for _, step in ipairs(mv.Steps) do
+					if step.Hit and age >= step.At and age < step.At + (step.Window or 0.08) then
+						draw("Hitbox", Boxes.Hit(id, step.Hit, face, skin), x, y, LIVE, 1.2)
+					end
 				end
-				local w = reach + 0.6
-				local cx = r.Position.X + face * (reach - 0.6) / 2
-				local b = box(m)
-				b.Size = Vector3.new(w, top - bottom, 0.2)
-				b.CFrame = CFrame.new(cx, r.Position.Y + (top + bottom) / 2, 1)
-				b.Color = age >= mv.Startup and Color3.fromRGB(255, 60, 60) or Color3.fromRGB(255, 210, 60)
-				b.Transparency = 0.55
+			elseif mv and mv.Reach and not mv.Shot and age < mv.Startup + mv.Active then
+				draw("Hitbox", Boxes.Hit(id, name, face, skin), x, y, age >= mv.Startup and LIVE or WINDUP, 1.2)
+			elseif act == "throw" and age < DuelConfig.Combat.Throw.Startup + DuelConfig.Combat.Throw.Active then
+				local w = DuelConfig.Combat.Throw.Range
+				draw("Hitbox", { L = face > 0 and 0 or -w, R = face > 0 and w or 0, B = 1.5, T = 4 }, x, y, GRAB, 1.2)
 			end
 		end
 	end
+	local n = used
+	hideBoxes()
+	used = n
 end
 
 function TrainingPanel.Step(now)
@@ -173,6 +175,7 @@ function TrainingPanel.Step(now)
 	local on = TrainingPanel.Active()
 	root.Visible = on and TrainingPanel.Data
 	if not on then
+		used = 0
 		hideBoxes()
 		return
 	end
@@ -191,6 +194,7 @@ function TrainingPanel.Step(now)
 	if TrainingPanel.Hitboxes then
 		stepBoxes(fighters)
 	else
+		used = 0
 		hideBoxes()
 	end
 end

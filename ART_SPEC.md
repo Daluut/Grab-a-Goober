@@ -84,7 +84,7 @@ block_hold, hurt_light, knockdown, victory (one frame each unless noted).
 
 | File | Frames | Notes |
 |---|---|---|
-| idleA | 6 | stance A, looping breathing |
+| idleA | 6 | looping breathing |
 | walkA | 8 | forward walk loop |
 | walkbackA | 8 | backing away, still facing right, guard up |
 | jump_start | 2 | crouch and push off |
@@ -120,8 +120,6 @@ block_hold, hurt_light, knockdown, victory (one frame each unless noted).
 
 | File | Frames | Notes |
 |---|---|---|
-| idleB, walkB, walkbackB | 6, 8, 8 | stance B versions (stance list in 1.4) |
-| switch | 4 | changing stance A -> B (the game plays it reversed for B -> A) |
 | idle_bored | 8 | after 5 s standing still |
 | idle_lowhp | 6 | under 25% health: hunched, panting |
 | idle_charged | 6 | full meter: glowing, eager |
@@ -154,29 +152,9 @@ block_hold, hurt_light, knockdown, victory (one frame each unless noted).
 
 **Story stills (optional, later):** `ending.png` 256 x 144, one per fighter, for their arcade ending.
 
-### 1.4 Stances (for idleB / walkB / walkbackB and the B-version J3 + one special)
-| Fighter | Stance A | Stance B |
-|---|---|---|
-| KAZE | Flowing Staff: long pokes | Broken Wind: staff held short |
-| VOLT | Guard Protocol: steady | Overload: sparking, aggressive |
-| GANTO | Open Palm: balanced | Iron Prayer: heavy, rooted |
-| ODO | Rooted: planted staff | Vine Step: light on the feet |
-| BRAKKA | Cleaver Low | Cleaver High: overhead |
-| SEIRYU | Closed Scroll | Open Scroll |
-| MARLO | Street Guard | Lantern Swing |
-| NYX | Signal: ranged | Static: crackling, close |
-| HAYATE | Pass Guard: long grip | Half-Grip: short grip |
-| LIN | Still Bell | Ringing Bell |
-| TINK | Workshop | Pistons Hot |
-| AUREL | Knight's Guard | Sunwing: wings spread |
-| PIP | Note-taking | Final Draft |
-| GRIMHOLD | Anvil: shield-like | Forge: hammer raised |
-| TESSHIN | Sheathed: hand on hilt | Drawn: blade out |
-| KAGE | Twin Guard | Shadow: low, coiled |
-| VESPER | Dealer: knives fanned | All In: knives close |
-
-Stance B files that differ from A: `J3_B.png` (7) and `special1_B.png` or `special2_B.png` (8, whichever
-special the stance changes; I will tell you which per fighter once the moveset is built).
+### 1.4 New strips (128 px brief)
+What each fighter still needs, frame by frame, with a ready prompt per strip: `docs/SPRITE_LIST.md` and `docs/sprites/`.
+New files go in `assets/fighters/<name>/<name>_<animation>.png`; the generator reads both folders. (Stances were removed.)
 
 ### 1.5 Specials (what to draw for special1 / special2)
 Each fighter has two specials built on one of three base types. Draw the fighter's own version:
@@ -208,8 +186,7 @@ draws the mask one pixel out in the player's colour behind the fighter.
 ### 1.8 Order to work in (most visible first)
 1. KAZE complete must-have list (proves the pipeline end to end)
 2. The must-have list for everyone else
-3. Stance B files
-4. Second-wave files
+3. Second-wave files
 
 ---
 
@@ -265,7 +242,6 @@ pixels) in that map's `Glow` effect `At` list; the falling-petal tree goes in `P
 | Rank badges | 32 x 32 each, strip `ranks.png` | Paper, Wood, Bronze, Silver, Gold, Jade, Lantern Master |
 | Mode panels | 256 x 128 each | RANKED, CASUAL, ARCADE, VS CPU, KNOCKOUT, PRIVATE MATCH (illustration only, no text) |
 | Round lantern | 16 x 24, 2 frames (unlit, lit) | HUD round wins |
-| Stance icons | 16 x 16, A and B per fighter (34) | or one generic A / B pair to start |
 | Poster textures (optional) | 64 x 64 tiles | torn-paper edge, brush stroke, red seal stamp |
 
 ## 4. EFFECTS

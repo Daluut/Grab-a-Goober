@@ -17,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SPLIT = "-- PART SPLIT"
 BOOT = 'errors("input")\n'  # the boot every part shares ends here
 CLOSE = "do -- the whole run:"
-PARTS = 2  # after the first
+PARTS = 3  # after the first
 
 # what the later sections use from the skipped middle
 PRELUDE = '''
@@ -44,25 +44,33 @@ local Tutorial = env.require(cfolder.Tutorial)
 '''
 
 
+def boot(src):
+    """the boot every part shares, with the helpers and names later sections use (tests/shots.py starts here too)"""
+    head = src.split(SPLIT, 1)[0]
+    b = head[: head.index(BOOT) + len(BOOT)]
+    # the helper functions the skipped middle defines (they only define, so they can go in as they are)
+    return b + PRELUDE + "".join(re.findall(r"^local function .*?^end\n", head[len(b):], re.M | re.S)) + "E.__STEP(4)\n"
+
+
 def cut(src):
     """-> [the source of each part]"""
     head, rest = src.split(SPLIT, 1)
-    boot = head[: head.index(BOOT) + len(BOOT)]
     body, close = rest[: rest.index(CLOSE)], rest[rest.index(CLOSE):]
     body = body[body.index("\n") + 1:]
     first = body.index("\ndo\n") + 1
-    # the helper functions the skipped middle defines (they only define, so they can go in as they are)
-    helpers = "".join(re.findall(r"^local function .*?^end\n", head[len(boot):], re.M | re.S)) + "E.__STEP(4)\n"
     shared, body = body[:first], body[first:]
     # top-level blocks: "do" ... "end" at the left margin, each with the comment lines above the next one
     blocks = [b for b in re.split(r"(?<=\nend\n)", body) if b.strip()]
     # neighbours stay together, in order: a few sections lean on what the one before them left behind
     share, total, sofar = [[] for _ in range(PARTS)], sum(map(len, blocks)), 0
+    k = 0
     for b in blocks:
-        share[min(PARTS - 1, sofar * PARTS // total)].append(b)
+        if "NEEDS THE SECTION ABOVE" not in b:
+            k = min(PARTS - 1, sofar * PARTS // total)
+        share[k].append(b)
         sofar += len(b)
     assert sum(map(len, share)) == len(blocks)
-    return [head + close] + [boot + PRELUDE + helpers + shared + "".join(s) + close for s in share]
+    return [head + close] + [boot(src) + shared + "".join(s) + close for s in share]
 
 
 def main():
@@ -82,18 +90,23 @@ def main():
         log = open(path[:-5] + ".log", "w")
         runs.append((log, subprocess.Popen([luau, "--codegen", "-O2", path], stdout=log, stderr=subprocess.STDOUT)))
     bad, passed = 0, 0
+    took = {}
+    while len(took) < len(runs):  # how long each part ran, so an uneven split shows
+        for i, (_, proc) in enumerate(runs):
+            if i not in took and proc.poll() is not None:
+                took[i] = time.time() - t0
+        time.sleep(0.05)
     for i, (log, proc) in enumerate(runs):
-        proc.wait()
         log.close()
         text = open(log.name, encoding="utf-8", errors="replace").read()
         passed += len(re.findall(r"^PASS", text, re.M))
         fails = re.findall(r"^FAIL.*", text, re.M) + [m for m in re.findall(r"^---- .*", text, re.M) if not m.endswith(": 0 errors")]
         if "DUELS:" not in text:
-            fails.append("part stopped early: " + text.strip()[-600:])
+            fails.append("part stopped early: " + "\n".join(re.findall(r"^\[string.*$|^\./tests.*$", text, re.M)[:6]))
         for f in fails:
             print(f"[part {i + 1}] {f}")
         bad += len(fails)
-    print(f"DUELS: {'ALL CHECKS PASSED' if not bad else str(bad) + ' PROBLEM(S)'} ({passed} passed, {len(parts)} parts, {time.time() - t0:.0f} s)")
+    print(f"DUELS: {'ALL CHECKS PASSED' if not bad else str(bad) + ' PROBLEM(S)'} ({passed} passed, parts of {' + '.join(f'{took[i]:.0f}' for i in sorted(took))} s)")
     sys.exit(1 if bad else 0)
 
 

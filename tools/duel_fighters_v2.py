@@ -16,6 +16,9 @@ Source: assets/duels/source/v2/NN_name/<anim>.png   one horizontal strip per ani
 Output: assets/duels/v2/fighter_NN_K.png   1024 x 1024 sheets, 8 x 8 frames (no mirrored copies)
         duels/shared/DuelSheet2.lua         (generated; only fighters with the full must-have list, where an
                                             animation not drawn yet borrows another's frames: see BORROW)
+Also:   assets/fighters/<name>/<name>_<anim>.png  the same strips under the names in BRIEF (idle, walk, light_1,
+        grab_throw ...); these win over the folder above, so new art can arrive one file at a time.
+        For every frame the body box (Hurt) and for impact frames the Hit box are measured and written out.
 Checks (a clear message and exit code 1 on any error): frame size, empty frames, half-transparent pixels,
 colour count, the sole baseline on ground frames, the body roughly centred, unknown file names.
 Fixes: an in-place animation (STEADY) whose feet slide one way through the loop is re-anchored so the
@@ -40,10 +43,12 @@ CENTER = 64           # the body's centre column
 CENTER_SLACK = 14     # how far the idle body's centre may drift from CENTER (warning only)
 COLS = 8              # 8 x 8 frames of 128 = one 1024 x 1024 sheet
 PER_SHEET = COLS * COLS
-MAX_COLOURS = 24
+MAX_COLOURS = 32
 RATIO = 2             # fighter pixels per arena pixel (the body keeps its size in studs)
-STAND_H = 126         # every fighter stands this tall in fighter pixels (= the old art's 63 arena pixels):
-                      # Scale = STAND_H / idle height, so art drawn smaller or larger still matches the rest
+STAND_H = 112         # how tall new art should stand (about; the checks warn when an idle is far from it).
+                      # Every fighter is drawn at scale 1, never stretched to match: a stretch such as 1.105
+                      # makes some pixels wider than others, which is what looked blurry
+STAND_SLACK = 16
 
 FOLDERS = ["01_kodi", "02_volt", "03_ganto", "04_odo", "05_brakka", "06_seiryu", "07_marlo", "08_nyx",
            "09_rime", "10_lin", "11_tink", "12_aurel", "13_pip", "14_grimhold", "15_tesshin", "16_kage",
@@ -76,7 +81,30 @@ SECOND = {
     "hurt_low": (12, False, None, True), "getup_roll": (12, False, None, True), "intro": (8, False, None, True),
     "taunt": (8, False, None, True), "timeover": (8, False, None, True),
 }
-ANIMS = dict(MUST, **SECOND)
+# added with the 128 px brief (HANDOFF.md): packed after everything above, so no uploaded cell ever moves
+THIRD = {
+    "grab_start": (24, False, None, True), "grab_miss": (10, False, None, True), "grab_connect": (16, False, None, True),
+    "grab_throw": (14, False, 5, True), "grabbed": (10, True, None, None), "crouch_up": (16, False, None, True),
+    "crouch_block": (8, True, None, True), "heavy": (14, False, 4, True), "dash_attack": (16, False, 3, True),
+    "knockback": (12, False, None, None),
+}
+ANIMS = dict(MUST, **SECOND, **THIRD)
+# The brief's own file names (assets/fighters/<name>/<name>_<anim>.png) -> the animation each one is.
+# A file there replaces the frames of the same animation from assets/duels/source/v2.
+BRIEF = {
+    "idle": "idleA", "walk": "walkA", "run": "run", "run_stop": "run_stop", "turn": "turn", "jump_start": "jump_start",
+    "rise": "rise", "apex": "apex", "fall": "fall", "land": "land", "crouch_down": "crouch_down",
+    "crouch_idle": "crouch_idle", "crouch_up": "crouch_up", "block": "block_hold", "crouch_block": "crouch_block",
+    "hurt_high": "hurt_light", "hurt_low": "hurt_low", "hurt_air": "hurt_air", "knockback": "knockback",
+    "knockdown": "knockdown", "getup": "getup", "light_1": "J1", "light_2": "J2", "light_3": "J3", "heavy": "heavy",
+    "launcher": "Launch", "low": "crouch_light", "sweep": "sweep", "air_light": "Air", "air_heavy": "Spike",
+    "dash": "dodge_forward", "dash_attack": "dash_attack", "grab_start": "grab_start", "grab_miss": "grab_miss",
+    "grab_connect": "grab_connect", "grab_throw": "grab_throw", "grabbed": "grabbed", "thrown": "thrown",
+    "ability_1": "special1", "ability_2": "special2", "ult_start": "ult_start", "ult_loop": "ult_loop",
+    "ult_end": "ult_end", "intro": "intro", "taunt": "taunt", "victory": "victory", "defeat": "defeat",
+    "timeover": "timeover",
+}
+CUTSCENE = {"portrait_full", "portrait_hurt", "bust_ult", "eyes_closeup", "name_card"}  # packed by other tools
 # A must-have animation that is not drawn yet BORROWS the frames of the first one in its list that is
 # (":rev" plays them backwards). So a fighter can go in with a small set of drawings; every animation drawn
 # later simply replaces its borrowed stand-in. Only idleA can never be borrowed.
@@ -183,7 +211,7 @@ ULT = {
 }
 EXTRAS = {"projectile", "portrait", "select", "ending"}  # other files in the folder, packed by other tools
 STEP = {"walkA", "walkbackA", "run"}
-EVENTS = {"hit", "step", "swing", "trail_on", "trail_off"}
+EVENTS = {"hit", "step", "swing", "whoosh", "trail_on", "trail_off", "grab_attach", "shake", "flash"}
 STEADY = {"idleA", "victory", "crouch_idle", "block_hold", "taunt", "idle_lowhp", "idle_charged"}
 # animations drawn facing LEFT in the source art (every other frame faces right): played flipped (Flip = true),
 # so the sheets stay as uploaded
@@ -272,6 +300,34 @@ def steady(frames, target):
         g.paste(f, (dx, 0))
         out.append(g)
     return out, abs(xs[-1] - xs[0])
+
+
+def boxes(fr, impact):
+    """The frame's hurtbox [x0, y0, x1, y1] in frame pixels, and for an impact frame its hitbox.
+    HURT is the body, not the weapon: the block of columns around the body's centre that are at least a
+    third as full as the fullest one. HIT is what reaches past the front of the body on this frame."""
+    a = fr.getchannel("A").load()
+    count = [sum(1 for y in range(FH) if a[x, y] > 127) for x in range(FW)]
+    if not any(count):
+        return None, None
+    lo_, hi_ = max(0, CENTER - 24), min(FW, CENTER + 24)
+    peak = max(range(lo_, hi_), key=lambda x: count[x]) if any(count[lo_:hi_]) else max(range(FW), key=lambda x: count[x])
+    need = count[peak] / 3
+    x0 = x1 = peak
+    while x0 > 0 and count[x0 - 1] >= need:
+        x0 -= 1
+    while x1 < FW - 1 and count[x1 + 1] >= need:
+        x1 += 1
+    rows = [y for y in range(FH) if any(a[x, y] > 127 for x in range(x0, x1 + 1))]
+    hurt = [x0, rows[0], x1 + 1, rows[-1] + 1]
+    if not impact:
+        return hurt, None
+    front = [(x, y) for x in range(x1 + 1, FW) for y in range(FH) if a[x, y] > 127]
+    if len(front) < 12:  # nothing sticks out (a stand-in frame): the front half of the chest
+        h = hurt[3] - hurt[1]
+        return hurt, [(x0 + x1) // 2, hurt[1] + h // 5, x1 + 1, hurt[1] + h * 3 // 5]
+    xs, ys = [p[0] for p in front], [p[1] for p in front]
+    return hurt, [(x0 + x1) // 2, min(ys), max(xs) + 1, max(ys) + 1]
 
 
 def lum(c):
@@ -364,14 +420,24 @@ def lua_list(xs):
     return "{ " + ", ".join(xs) + " }"
 
 
-def build(src, out, lua, check_only):
+def brief_files(new, folder):
+    """{ animation: path } of the files under assets/fighters/<name>/ (names checked by build)"""
+    name = folder.split("_", 1)[1]
+    d = os.path.join(new, name) if new else ""
+    if not d or not os.path.isdir(d):
+        return name, d, []
+    return name, d, sorted(f for f in os.listdir(d) if f.lower().endswith(".png"))
+
+
+def build(src, out, lua, check_only, new=None):
     rep = Report()
     fighters = {}
     if not os.path.isdir(src):
         print(f"no v2 art yet ({src} does not exist): writing an empty DuelSheet2")
     for idx, folder in enumerate(FOLDERS, start=1):
         d = os.path.join(src, folder)
-        if not os.path.isdir(d):
+        who, newd, newfiles = brief_files(new, folder)
+        if not os.path.isdir(d) and not newfiles:
             continue
         override = {}
         jpath = os.path.join(d, "anims.json")
@@ -381,7 +447,7 @@ def build(src, out, lua, check_only):
             except ValueError as e:
                 rep.err(f"{folder}/anims.json", f"is not valid JSON ({e})")
         anims, ult_art = {}, {}
-        for fname in sorted(os.listdir(d)):
+        for fname in sorted(os.listdir(d)) if os.path.isdir(d) else []:
             base, ext = os.path.splitext(fname)
             if ext.lower() != ".png":
                 continue
@@ -404,6 +470,34 @@ def build(src, out, lua, check_only):
             for i, fr in enumerate(frs, start=1):
                 check_frame(fr, rep, f"{folder}/{fname} frame {i}", ground is True, base == "idleA")
             anims[base] = frs
+        for fname in newfiles:  # the brief's folder: <name>_<anim>.png
+            where = f"fighters/{who}/{fname}"
+            base = os.path.splitext(fname)[0]
+            short = base[len(who) + 1:] if base.startswith(who + "_") else None
+            if short in CUTSCENE:
+                continue
+            if short not in BRIEF:
+                close = difflib.get_close_matches(short or base, list(BRIEF), 1, 0.5)
+                rep.err(where, f"should be called {who}_<animation>.png" + (f" (did you mean '{who}_{close[0]}.png'?)" if close else ""))
+                continue
+            frs = frames_of(os.path.join(newd, fname), rep, where)
+            if not frs:
+                continue
+            slot = BRIEF[short]
+            for i, fr in enumerate(frs, start=1):
+                check_frame(fr, rep, f"{where} frame {i}", ANIMS[slot][3] is True, short == "idle")
+            if short == "idle" and frs[0].getbbox():
+                b = frs[0].getbbox()
+                if abs(b[3] - b[1] - STAND_H) > STAND_SLACK:
+                    rep.warn(where, f"stands {b[3] - b[1]} px tall; about {STAND_H} matches the others")
+            anims[slot] = frs
+        newj = os.path.join(newd, "anims.json") if newd else ""
+        if newj and os.path.exists(newj):
+            try:
+                for k, v in json.load(open(newj, encoding="utf-8")).items():
+                    override[BRIEF.get(k, k)] = v
+            except ValueError as e:
+                rep.err(f"fighters/{who}/anims.json", f"is not valid JSON ({e})")
         if not anims:
             continue
         specs = override.get("_clean") or []
@@ -549,12 +643,15 @@ def build(src, out, lua, check_only):
         size = max(16, round(side / 1.15))
         bbox = (round(cx - size / 2), 0)
         top = max(0, top - 2 - int(size * 0.02))
-        idle_box = f["anims"]["idleA"][0].getbbox()
-        scale = round(min(1.6, max(0.8, STAND_H / max(1, idle_box[3] - idle_box[1]))), 3) if idle_box else 1
+        hurts = [{} for _ in sheets]  # per sheet: cell -> the body box of the frame there
+        # one walk cycle covers two steps: twice how far the feet spread at their widest beyond standing together
+        spread = [b[2] - b[0] for b in (fr.crop((0, FOOT - 6, FW, FOOT + 1)).getbbox() for fr in f["anims"]["walkA"]) if b]
+        stride = 2 * (max(spread) - min(spread) // 2) if spread else 0
         lines = [f"\t\t[{idx}] = {{ -- {f['folder']}",
                  f"\t\t\tSheets = {base_sheets},"
                  + (f" Extra = {len(sheets)}, -- fighter_{f['folder'][:2]}_{len(sheets)}.png: frames drawn only for the ultimate" if later else ""),
-                 f"\t\t\tScale = {scale}, -- drawn this much larger so the idle stands {STAND_H} px tall like everyone",
+                 "\t\t\tScale = 1, -- always whole pixels",
+                 f"\t\t\tStride = {stride}, -- pixels one walk cycle covers (Locomotion: feet that do not slide)",
                  f"\t\t\tHead = {{ X = {bbox[0]}, Y = {top}, Size = {size} }},",
                  "\t\t\tAnims = {"]
         k = 0
@@ -570,11 +667,19 @@ def build(src, out, lua, check_only):
                 print(f"ERROR  {f['folder']}/anims.json {a}: {e}")
                 return 1
             frames = lua_list(["{ %d, %d }" % cells[k + i] for i in range(n)])
+            hitbox = None
+            for i in range(n):
+                hu, hi = boxes(f["anims"][a][i], impact == i + 1)
+                if hu:
+                    hurts[cells[k + i][0] - 1][cells[k + i][1]] = hu
+                hitbox = hi or hitbox
             k += n
             parts = [f"Loop = {'true' if loop else 'false'}", f"Frames = {frames}",
                      f"Durations = {lua_list([repr(x) for x in durations])}"]
             if impact:
                 parts.insert(1, f"Impact = {impact}")
+            if hitbox:
+                parts.append("Hit = { %d, %d, %d, %d }" % tuple(hitbox))
             if a in FACES_LEFT.get(f["folder"], ()):
                 parts.append("Flip = true")
             if u and u["stand"]:
@@ -584,6 +689,10 @@ def build(src, out, lua, check_only):
                 ev = ", ".join(f"[{i}] = {lua_list(['\"%s\"' % e for e in names])}" for i, names in sorted(events.items()))
                 parts.append(f"Events = {{ {ev} }}")
             lines.append(f"\t\t\t\t{a} = {{ {', '.join(parts)} }},")
+        lines.append("\t\t\t},")
+        lines.append("\t\t\tHurt = {")
+        for hs in hurts:
+            lines.append("\t\t\t\t{ " + ", ".join("[%d] = { %d, %d, %d, %d }" % (c, *hs[c]) for c in sorted(hs)) + " },")
         lines += ["\t\t\t},", "\t\t},"]
         entries.append("\n".join(lines))
 
@@ -591,8 +700,9 @@ def build(src, out, lua, check_only):
     text = f"""--[[ GENERATED by tools/duel_fighters_v2.py from assets/duels/source/v2 (ART_SPEC.md): do not edit by hand.
 	v2 fighter art: FrameW x FrameH frames, Cols x Cols per 1024 sheet (assets/duels/v2/fighter_NN_K.png), soles on
 	row FootY, body on column CenterX, Ratio fighter pixels per arena pixel. No mirrored copies (SpriteSet flips).
-	Fighters[n] = {{ Sheets = count, Scale (drawn size: the idle stands as tall as everyone), Head, Anims = {{ name -> {{ Loop, Impact?, Flip? (drawn facing left: played mirrored), Frames = {{ {{ sheet, cell }} }},
-	Durations = {{ seconds per frame }}, Events? = {{ [frame] = {{ "hit" | "step" | "swing" | "trail_on" | "trail_off" }} }} }} }} }}
+	Fighters[n] = {{ Sheets = count, Scale (always 1: whole pixels), Head, Hurt = {{ per sheet: [cell] = {{ x0, y0, x1, y1 }} the body box }}, Anims = {{ name -> {{ Loop, Impact?, Flip? (drawn facing left: played mirrored), Frames = {{ {{ sheet, cell }} }},
+	Durations = {{ seconds per frame }}, Events? = {{ [frame] = {{ "hit" | "step" | "swing" | "trail_on" | "trail_off" ... }} }}, Hit? = {{ x0, y0, x1, y1 }} the impact frame's hitbox }} }} }}
+	Boxes are in frame pixels from the frame's top left, facing right (Boxes.lua flips and places them).
 	Extra = the sheet holding frames drawn only for the ultimate (ULT_ART); Stand = {{ [frame] = {{ sheet, cell }} }}: the
 	pose an Extra frame shows while that sheet is not uploaded. ult_* are put together by the ULT recipes.
 	Only fighters with the whole must-have list are here; the rest keep the old art. ]]
@@ -623,9 +733,10 @@ def main():
     ap.add_argument("--src", default=os.path.join(ROOT, "assets", "duels", "source", "v2"))
     ap.add_argument("--out", default=os.path.join(ROOT, "assets", "duels", "v2"))
     ap.add_argument("--lua", default=os.path.join(ROOT, "duels", "shared", "DuelSheet2.lua"))
+    ap.add_argument("--new", default=os.path.join(ROOT, "assets", "fighters"))
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
-    sys.exit(build(a.src, a.out, a.lua, a.check))
+    sys.exit(build(a.src, a.out, a.lua, a.check, a.new))
 
 
 if __name__ == "__main__":

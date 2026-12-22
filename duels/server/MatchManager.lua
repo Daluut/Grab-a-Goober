@@ -177,9 +177,25 @@ local function randomMap()
 	return list[math.random(1, #list)].Id
 end
 
+-- a body carries its match's floor and walls, so nothing ever asks one global stage
+local function measure(inst, m)
+	m:SetAttribute("FloorY", inst.FloorY)
+	m:SetAttribute("HalfWidth", inst.HalfWidth)
+end
+
 function MM.SetMap(inst, mapId)
 	inst.MapId = Maps.Valid(mapId) and mapId or Maps.Default
 	inst.Folder:SetAttribute("MapId", inst.MapId)
+	-- this match's own floor, walls and marks (from the stage; the shared numbers fill any gap)
+	local duel = Maps.Get(inst.MapId).Duel or {}
+	inst.FloorY, inst.HalfWidth = duel.FloorY or A.FloorY, duel.HalfWidth or A.HalfWidth
+	inst.Folder:SetAttribute("FloorY", inst.FloorY)
+	for i = 1, inst.Size or 2 do
+		local m = inst.Slots[i] and inst.Slots[i].Character
+		if m then
+			measure(inst, m)
+		end
+	end
 	if inst.Rules == "Knockout" then -- every Knockout stage has its own floor and platforms
 		inst.Stage = Knockout.Stage(inst.MapId)
 		Arena.Build(inst.Folder, inst.OriginX, inst.Stage)
@@ -294,6 +310,7 @@ local function enter(inst, player, slot, fighter)
 	player:SetAttribute("Fighter", fighter)
 	local m = Rig.Spawn(player, slot, fighter, inst.OriginX, inst.Id)
 	m:SetAttribute("Rules", inst.Rules)
+	measure(inst, m)
 	m:SetAttribute("Side", DuelConfig.TeamOf(slot))
 	Combat.Setup(m)
 	Security.Mover.Watch(m)
@@ -434,6 +451,7 @@ function MM.AddCpu(inst, owner, mine, level, opponent, atSlot)
 	end
 	local m = Rig.SpawnPartner(slot, n, inst.OriginX, inst.Id)
 	m:SetAttribute("Rules", inst.Rules)
+	measure(inst, m)
 	m:SetAttribute("Side", DuelConfig.TeamOf(slot))
 	Combat.Setup(m)
 	inst.Slots[slot] = { Partner = true, Character = m, Owner = owner, Cpu = level ~= nil }
@@ -635,11 +653,11 @@ local function keepHonest(inst)
 			local pos = r.Position
 			local lx = pos.X - inst.OriginX
 			if pos.Y < A.KillY then
-				r.CFrame = CFrame.new(inst.OriginX + A.Spawns[slot], A.FloorY + DuelConfig.RootHeight(), 0)
+				r.CFrame = CFrame.new(inst.OriginX + A.Spawns[slot], inst.FloorY + DuelConfig.RootHeight(), 0)
 				r.AssemblyLinearVelocity = Vector3.zero
 				Security.Mover.Trust(m)
-			elseif math.abs(pos.Z) > 0.5 or math.abs(lx) > A.HalfWidth + 0.5 then
-				r.CFrame = CFrame.new(inst.OriginX + math.clamp(lx, -A.HalfWidth, A.HalfWidth), pos.Y, 0)
+			elseif math.abs(pos.Z) > 0.5 or math.abs(lx) > inst.HalfWidth + 0.5 then
+				r.CFrame = CFrame.new(inst.OriginX + math.clamp(lx, -inst.HalfWidth, inst.HalfWidth), pos.Y, 0)
 				Security.Mover.Trust(m)
 			end
 		end

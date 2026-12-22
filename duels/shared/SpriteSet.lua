@@ -55,19 +55,21 @@ SpriteSet.FALLBACK = {
 	walkA = "walk", walkbackA = "walkback", walkback = "walk",
 	run = "walkA", run_stop = "land", turn = "idleA",
 	jump_start = "jump", rise = "jump", apex = "rise", doublejump = "rise", fall = "fall", fastfall = "fall",
-	land = "land", crouch_idle = "land", crouch_down = "crouch_idle",
+	land = "land", crouch_idle = "land", crouch_down = "crouch_idle", crouch_up = "crouch_idle", lean = "walkA",
 	dodge_forward = "dodge", dodge_back = "dodge_forward", air_dodge = "dodge_forward",
 	block_hold = "block", block_start = "block_hold", block_hit = "block_hold", parry = "block_hit",
 	guard_break = "hurt_heavy",
 	hurt_light = "hurt", hurt_heavy = "knockback", hurt_air = "hurt_heavy", hurt_low = "hurt_light",
-	knockdown = "knockback", getup = "land", getup_roll = "getup", thrown = "hurt_air",
+	knockback = "hurt_heavy", knockdown = "knockback", getup = "land", getup_roll = "getup", thrown = "hurt_air",
 	J1 = "attack", J2 = "J1", J3 = "J1", Air = "attack", Air2 = "Air", Launch = "attack",
 	Spike = "Air", special1 = "attack", special2 = "special1",
 	ult_start = "special1", ult_loop = "ult_start", ult_end = "ult_start",
-	crouch_light = "J1", forward_light = "J1", up_light = "J1", forward_heavy = "Launch", sweep = "Launch",
-	air_up = "Air", throw = "J1", throw_whiff = "throw", burst = "ult_start",
+	heavy = "J3", crouch_light = "J1", forward_light = "J1", up_light = "J1", forward_heavy = "heavy", sweep = "J2",
+	dash_attack = "J2", crouch_block = "block_hold", air_up = "Air",
+	throw = "J1", throw_whiff = "throw", grab_start = "throw", grab_miss = "throw_whiff", grab_connect = "grab_start",
+	grab_throw = "J3", grabbed = "hurt_light", burst = "ult_start",
 	intro = "idleA", taunt = "victory", timeover = "defeat", victory = "victory", defeat = "defeat",
-	hurt = "idle", knockback = "hurt", block = "idle", dodge = "idle", attack = "idle", jump = "idle", idle = "idleA",
+	hurt = "idle", block = "idle", dodge = "idle", attack = "idle", jump = "idle", idle = "idleA",
 }
 
 local cache = {}
@@ -141,7 +143,7 @@ function SpriteSet.For(n, skinId)
 		end
 		set = {
 			V = 2, Id = n, FrameW = Sheet2.FrameW, FrameH = Sheet2.FrameH, FootY = Sheet2.FootY, CenterX = Sheet2.CenterX,
-			Cols = Sheet2.Cols, Pixel = P, Ratio = Sheet2.Ratio or 2, Anims = anims, Sheets = sheets, Head = entry.Head,
+			Cols = Sheet2.Cols, Pixel = P, Ratio = Sheet2.Ratio or 2, Anims = anims, Sheets = sheets, Head = entry.Head, Hurt = entry.Hurt,
 			Extra = entry.Extra and extraId > 0 or false,
 		}
 	else
@@ -253,6 +255,8 @@ function SpriteSet.Events(def, t0, t1)
 	return out
 end
 
+-- moves whose animation has another name
+SpriteSet.MOVE_ANIM = { Heavy = "heavy", Low = "crouch_light", Sweep = "sweep", DashHit = "dash_attack" }
 function SpriteSet.MoveAnim(set, name)
 	local m = Moves.Get(name)
 	if not m then
@@ -269,7 +273,7 @@ function SpriteSet.MoveAnim(set, name)
 	if m.Ultimate then
 		return "ult_start" -- with ult_loop and ult_end (MoveFrame picks by phase)
 	end
-	return name -- J1 J2 J3 Air Air2 Launch Spike
+	return SpriteSet.MOVE_ANIM[name] or name -- J1 J2 J3 Air Air2 Launch Spike
 end
 
 -- the frame of a one-shot animation at fraction p of a span, the span covering frames a..b

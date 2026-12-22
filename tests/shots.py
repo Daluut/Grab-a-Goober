@@ -276,37 +276,67 @@ def render(shot, assets):
     return canvas.convert("RGB")
 
 
+_tagged = None
+
+
+def draw(line):
+    """one SHOT line -> its png (runs in a worker process)"""
+    global _tagged
+    _tagged = _tagged or asset_map()
+    shot = json.loads(line[5:])
+    render(shot, _tagged).save(os.path.join(OUT, shot["tag"] + ".png"))
+
+
 def main():
+    """The scenes start from the suite's boot (tests/run_duels.py cut), not the whole suite, and run in a few
+    processes side by side. A filter runs only the scenes that make a matching shot."""
+    sys.path.insert(0, HERE)
+    import run_duels
+    from concurrent.futures import ProcessPoolExecutor
+
     luau = os.environ.get("LUAU", "luau")
     subprocess.run([sys.executable, os.path.join(HERE, "build_duels.py")], check=True, stdout=subprocess.DEVNULL)
-    bundle = open(os.path.join(HERE, "duels_all.luau"), encoding="utf-8").read()
-    driver = open(os.path.join(HERE, "shots_driver.luau"), encoding="utf-8").read()
-    scenes = open(os.path.join(HERE, "shots_scenes.luau"), encoding="utf-8").read()
-    # the scenes run after the tests, in the same chunk (they see its locals): wrapped so the tests' own
-    # locals plus the scene's stay under Luau's limit
-    src = driver + "\n" + bundle + "\ndo\n" + scenes + "\nend\n"
-    tmp = os.path.join(HERE, "_shots_run.luau")
-    open(tmp, "w", encoding="utf-8", newline="\n").write(src)
-    try:
-        res = subprocess.run([luau, tmp], capture_output=True, text=True, timeout=600)
-    finally:
-        os.remove(tmp)
+
+    def read(name):
+        return open(os.path.join(HERE, name), encoding="utf-8").read()
+
+    src = read("duels.luau")
+    whole = read("duels_all.luau")
+    boot = run_duels.boot(src)
+    head, *scenes = re.split(r"(?m)^(?=scene\()", read("shots_scenes.luau"))
     want = sys.argv[1] if len(sys.argv) > 1 else ""
+    if want:
+        # tags built at run time ("%02d_%s") cannot be matched here, so those scenes always stay in
+        scenes = [s for s in scenes if any(want in tag or tag == "" for tag in re.findall(r'shot\((?:"([^"]*)"\))?', s))]
+    jobs = min(4, max(1, (os.cpu_count() or 2)), max(1, len(scenes)))
+    groups = [[] for _ in range(jobs)]
+    for s in sorted(scenes, key=len, reverse=True):  # biggest first, each to the lightest group
+        min(groups, key=lambda g: sum(map(len, g))).append(s)
+    tmp, runs = os.path.join(HERE, "parts"), []
+    os.makedirs(tmp, exist_ok=True)
     os.makedirs(OUT, exist_ok=True)
-    assets = asset_map()
-    n = 0
-    for line in res.stdout.splitlines():
-        if line.startswith("SHOT|"):
-            shot = json.loads(line[5:])
-            if want and want not in shot["tag"]:
-                continue
-            render(shot, assets).save(os.path.join(OUT, shot["tag"] + ".png"))
-            n += 1
-        elif line.startswith("SCENE-FAIL") or line.startswith("ERR") or line.startswith("DEBUG"):
-            print(line[:400])
-    print(f"{n} screenshot(s) in shots/")
-    if n == 0:
-        print(res.stdout[-3000:], res.stderr[-3000:])
+    for i, g in enumerate(groups):
+        path = os.path.join(tmp, f"shots_{i + 1}.luau")
+        code = read("shots_driver.luau") + "\n" + whole[: len(whole) - len(src)] + boot + "\ndo\n" + head + "".join(g) + "\nend\n"
+        open(path, "w", encoding="utf-8", newline="\n").write(code)
+        log = open(path[:-5] + ".log", "w")
+        runs.append((log, subprocess.Popen([luau, "--codegen", "-O2", path], stdout=log, stderr=subprocess.STDOUT)))
+    lines = []
+    for log, proc in runs:
+        code = proc.wait(timeout=600)
+        log.close()
+        text = open(log.name, encoding="utf-8", errors="replace").read()
+        for line in text.splitlines():
+            if line.startswith("SHOT|"):
+                if want in json.loads(line[5:])["tag"]:
+                    lines.append(line)
+            elif line.startswith(("SCENE-FAIL", "ERR", "DEBUG")):
+                print(line[:400])
+        if code:
+            print("a group stopped early:", "\n".join(re.findall(r"^\[string.*$|^\./.*$", text, re.M)[:6]))
+    with ProcessPoolExecutor(jobs) as pool:
+        list(pool.map(draw, lines))
+    print(f"{len(lines)} screenshot(s) in shots/")
 
 
 if __name__ == "__main__":
