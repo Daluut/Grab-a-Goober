@@ -22,7 +22,8 @@
 	Attributes: DuelRules, DuelLives1/2, DuelSudden, DuelRingOutAt, DuelRingOutSlot; each body's Percent.
 
 	Match.new(folder, hooks) -> match   hooks: Body(slot) -> model, Training() -> bool, Reset(model, slot),
-	  IsCpu(slot) -> bool, MatchOver(champ, seconds)
+	  IsCpu(slot) -> bool, MatchOver(champ, seconds, forfeit), Started() a new match begins
+	match:Feats(team) -> perfect rounds, came back from nearly out
 	match:Step()   match:OnKo(loser, winner) -> true if the match handled it   match:CanAct() -> bool
 	match:Pause(untilTime | nil)   match:Forfeit(winningTeam)   match:Replace(slot, model)   match:Rematch(slot)   match:Phase() -> name   match:RingOut(model, slot) -> true if the match took the life
 	more hooks: Rules() -> "Duel" | "Knockout", Respawn(model, slot), Count() -> slots (2, or 4 for 2V2)
@@ -38,6 +39,7 @@ local Match = {}
 Match.__index = Match
 local R = DuelConfig.Rounds
 local K = DuelConfig.Knockout
+local Reward = require(RS.Duels:WaitForChild("RewardConfig"))
 local KnockoutLeader = require(RS.Duels:WaitForChild("Knockout")).Leader
 
 local function now()
@@ -121,6 +123,7 @@ local function startRound(self)
 	set(self, "DuelRoundEnd", 0)
 	set(self, "DuelRoundWinner", -1)
 	set(self, "DuelResult", "")
+	st.Low = { false, false } -- (was a side nearly out, and behind, this round? a comeback if they win the match)
 	for slot, m in pairs(all(self)) do
 		hooks.Reset(m, slot, st.Round > 1)
 	end
@@ -145,6 +148,7 @@ local function newMatch(self, pair)
 	st.Knockout = ko
 	set(self, "DuelRules", ko and "Knockout" or "Duel")
 	set(self, "DuelRoundsToWin", ko and 1 or R.ToWin)
+	st.Perfects, st.Low = { 0, 0 }, { false, false }
 	st.Lives, st.Sudden = {}, false
 	set(self, "DuelSudden", false)
 	set(self, "DuelRingOutSlot", 0)
@@ -161,6 +165,9 @@ local function newMatch(self, pair)
 		set(self, "DuelDamage" .. i, 0)
 	end
 	startRound(self)
+	if self.hooks.Started then
+		self.hooks.Started()
+	end
 end
 
 local function endRound(self, winnerSlot, result)
@@ -170,6 +177,7 @@ local function endRound(self, winnerSlot, result)
 	set(self, "DuelResult", result)
 	if winnerSlot > 0 then
 		st.Wins[winnerSlot] += 1
+		st.Perfects[winnerSlot] += result == "PERFECT" and 1 or 0
 		set(self, "DuelWins" .. winnerSlot, st.Wins[winnerSlot])
 	end
 	phase(self, "ko")
@@ -254,6 +262,11 @@ function Match:Forfeit(winner)
 		self.hooks.MatchOver(winner, now() - (st.StartedAt or now()), true)
 	end
 	return true
+end
+
+-- what a side did, for its rewards
+function Match:Feats(team)
+	return self.st.Perfects[team], self.st.Low[team]
 end
 
 function Match:Rematch(slot)
@@ -348,6 +361,11 @@ function Match:Step()
 		end
 	elseif st.Phase == "fight" then
 		track(self)
+		if not st.Knockout then
+			local s1, s2 = teamShare(self, 1), teamShare(self, 2)
+			st.Low[1] = st.Low[1] or (s1 < Reward.ComebackBelow and s2 > s1)
+			st.Low[2] = st.Low[2] or (s2 < Reward.ComebackBelow and s1 > s2)
+		end
 		if st.Knockout then
 			if now() >= st.RoundEnd then
 				self:KnockoutTime(a, b)

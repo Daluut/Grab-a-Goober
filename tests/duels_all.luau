@@ -1235,6 +1235,23 @@ function methods:GetPlayerFromCharacter(c)
 		end
 	end
 end
+SHARED.BANS = {}
+function methods:BanAsync(c)
+	for _, id in ipairs(c.UserIds) do
+		SHARED.BANS[id] = c
+	end
+end
+function methods:UnbanAsync(c)
+	for _, id in ipairs(c.UserIds) do
+		SHARED.BANS[id] = nil
+	end
+end
+function methods:FilterStringAsync(text, from) -- TextService: "badword" stands for anything Roblox would hide
+	assert(type(text) == "string" and type(from) == "number", "FilterStringAsync: bad arguments")
+	return { GetNonChatStringForBroadcastAsync = function()
+		return (text:gsub("badword", "#######"))
+	end }
+end
 function methods:GetNameFromUserIdAsync(id)
 	return "User" .. id
 end
@@ -1565,11 +1582,6 @@ end
 function methods:AwardBadge() end
 function methods:LoadAsset()
 	return inst("Model")
-end
-function methods:FilterStringAsync(s)
-	return { GetNonChatStringForBroadcastAsync = function()
-		return s
-	end }
 end
 function methods:DisplaySystemMessage() end
 function methods:GetAsync()
@@ -2798,9 +2810,7 @@ DuelConfig.Sfx = { Hover = 128062630497183, Move = 108561024002096, Select = 136
 -- cosmetics everyone sees: a BANNER (your colour on the versus and results screens) or a TITLE (a line under
 -- your name there). Robux products are in DuelConfig.Products below.
 DuelConfig.Shop = {
-	VipBonus = 1.5, -- VIP: coins from matches x1.5
 	StartCoins = 50,
-	Rewards = { Win = 60, Loss = 15, Cpu = { Easy = 20, Normal = 35, Hard = 55 }, CpuLoss = 5, Tutorial = 100, Arcade = 300 },
 	-- the label and colour on a shop card, by price (the first tier whose Min the price reaches). Items with no
 	-- price (from a pass or a level) show Special. Only a label: every item is a cosmetic, none is random.
 	Tiers = {
@@ -2886,8 +2896,7 @@ end
 -- from the three daily missions and 20-150 from the login gift: a 120-coin banner every session or so, the
 -- dearest items over a week. Account level 2 needs one session; level 10 about two weeks of play.
 DuelConfig.Progression = {
-	-- account XP per finished match (no XP for a match under Profile.MinRewardSeconds, like coins)
-	Xp = { Win = 120, Loss = 60, Cpu = { Easy = 60, Normal = 90, Hard = 120 }, CpuLoss = 30, ArcadeClear = 250, Tutorial = 150 },
+	-- (account XP per match: RewardConfig)
 	-- XP from level L to L+1 = LevelBase + (L - 1) * LevelStep
 	LevelBase = 300,
 	LevelStep = 60,
@@ -2962,7 +2971,7 @@ function DuelConfig.PortraitSheet(n, skin)
 	return P.Id
 end
 -- ARCADE: one fighter against a ladder of CPU opponents (all different, never yourself), each a full
--- best-of-three; a win moves you up, a loss lets you CONTINUE that stage. Clearing it pays Shop.Rewards.Arcade.
+-- best-of-three; a win moves you up, a loss lets you CONTINUE that stage. What it pays: RewardConfig.
 DuelConfig.Arcade = { Stages = 6, Levels = { "Easy", "Easy", "Normal", "Normal", "Hard", "Hard" } }
 
 -- 8-bit music: assets/duels/audio/music/*.ogg from tools/duel_audio.py; 0 = not uploaded yet (silent)
@@ -4485,6 +4494,146 @@ return {
 	} },
 }
 ]==],
+["FairConfig"] = [==[--[[
+	FAIR CONFIG  (ReplicatedStorage.Duels.FairConfig)   fair play in the four online modes: every number, and the
+	pure rules the server applies (Duels.Fair) and the client uses to warn you BEFORE you leave
+
+	BEHAVIOUR SCORE  0 to 100, starts at 100. Finish a match +1. Leave -10, away from the keys -8, dodge -5
+	COOLDOWNS        each leave (or being away) inside a day makes the next one longer, per group of modes
+	A server that closes or crashes never counts as leaving.
+
+	Fair.Blank() -> record     Fair.Clean(t) -> record    the saved part: { Score, Leaves = { { T, G } }, Dodges = { t },
+	                           Until = { Casual, Ranked }, Reports = { t }, Undo }
+	Fair.Group(mode) -> "Casual" | "Ranked"
+	Fair.Cooldown(rec, group, now) -> seconds the next leave would cost
+	Fair.Wait(rec, group, now) -> seconds still to wait     Fair.Block(rec, mode, now) -> nil | why you may not queue
+	Fair.LeaveText(rec, mode, now) -> the question asked before you leave a running match
+]]
+local Fair = {}
+
+Fair.Start = 100
+Fair.Finish = 1
+Fair.Leave = -10
+Fair.Afk = -8
+Fair.Dodge = -5
+Fair.RankedScore = 70 -- below this: no ranked
+Fair.LowScore = 50 -- below this: casual only, with other players below it
+
+Fair.Day = 86400
+Fair.Steps = { Casual = { 60, 180, 600 }, Ranked = { 300, 900, 3600, 86400 } } -- the last one repeats
+Fair.DodgeWindow, Fair.DodgeMax = 1800, 3 -- this many dodges in this time counts as leaving
+
+Fair.AfkWarn = 20 -- seconds with no input in a round
+Fair.AfkKick = 40
+Fair.StillRound = 8 -- a round this long without one input is a round stood still
+Fair.StillMax = 2 -- this many in one match counts as being away
+
+Fair.Categories = {
+	{ Id = "Leaving", Name = "LEAVING OR AWAY" },
+	{ Id = "Trolling", Name = "TROLLING" },
+	{ Id = "Cheating", Name = "CHEATING OR EXPLOITS" },
+	{ Id = "Name", Name = "BAD NAME OR CHAT" },
+	{ Id = "Other", Name = "SOMETHING ELSE" },
+}
+Fair.NoteMax = 120
+Fair.ReportsPerHour = 5
+Fair.ReviewDays = 30 -- reports count for a review this long
+Fair.ReviewFrom = 4 -- different players reporting someone raise a review flag (never a punishment)
+Fair.SlowFrom = 6 -- with a behaviour score under SlowScore as well: a little later in the queue
+Fair.SlowScore = 85
+Fair.SlowSeconds = 15
+Fair.BanDays = { 1, 7, 30, -1 } -- the admin panel's bans (-1 = for good)
+
+local function int(v, lo, hi, default)
+	if type(v) ~= "number" or v ~= v then
+		return default
+	end
+	return math.clamp(math.floor(v), lo, hi)
+end
+
+local function times(t, max)
+	local out = {}
+	if type(t) == "table" then
+		for i = math.max(1, #t - max + 1), #t do
+			if type(t[i]) == "number" and t[i] == t[i] then
+				table.insert(out, t[i])
+			end
+		end
+	end
+	return out
+end
+
+function Fair.Clean(t)
+	t = type(t) == "table" and t or {}
+	local u = type(t.Until) == "table" and t.Until or {}
+	local out = { Score = int(t.Score, 0, 100, Fair.Start), Leaves = {}, Dodges = times(t.Dodges, 10), Reports = times(t.Reports, 10), Until = { Casual = int(u.Casual, 0, 2 ^ 40, 0), Ranked = int(u.Ranked, 0, 2 ^ 40, 0) } }
+	if type(t.Leaves) == "table" then
+		for i = math.max(1, #t.Leaves - 11), #t.Leaves do
+			local l = t.Leaves[i]
+			if type(l) == "table" and type(l.T) == "number" and (l.G == "Casual" or l.G == "Ranked") then
+				table.insert(out.Leaves, { T = l.T, G = l.G })
+			end
+		end
+	end
+	if type(t.Undo) == "table" and type(t.Undo.At) == "number" then
+		out.Undo = t.Undo -- (what a disconnect cost, until it is known whether they came back)
+	end
+	return out
+end
+
+function Fair.Blank()
+	return Fair.Clean({})
+end
+
+function Fair.Group(mode)
+	return mode.Ranked and "Ranked" or "Casual"
+end
+
+function Fair.Cooldown(rec, group, now)
+	local n = 0
+	for _, l in ipairs(rec.Leaves) do
+		if l.G == group and now - l.T < Fair.Day then
+			n += 1
+		end
+	end
+	local s = Fair.Steps[group]
+	return s[math.min(#s, n + 1)]
+end
+
+function Fair.Wait(rec, group, now)
+	return math.max(0, (rec.Until[group] or 0) - now)
+end
+
+function Fair.Time(s)
+	s = math.max(0, math.ceil(s))
+	if s >= 3600 then
+		return string.format("%d H %02d MIN", s // 3600, s % 3600 // 60)
+	end
+	return string.format("%d:%02d", s // 60, s % 60)
+end
+
+function Fair.Block(rec, mode, now)
+	local g = Fair.Group(mode)
+	if mode.Ranked and rec.Score < Fair.RankedScore then
+		return "RANKED NEEDS A BEHAVIOUR SCORE OF " .. Fair.RankedScore .. ". YOURS: " .. rec.Score
+	end
+	local wait = Fair.Wait(rec, g, now)
+	if wait > 0 then
+		return "YOU LEFT A MATCH: WAIT " .. Fair.Time(wait)
+	end
+	return nil
+end
+
+local function length(s)
+	return s >= 3600 and (s // 3600) .. "-HOUR" or (s // 60) .. "-MINUTE"
+end
+
+function Fair.LeaveText(rec, mode, now)
+	return "LEAVING NOW COUNTS AS A LOSS AND GIVES A " .. length(Fair.Cooldown(rec, Fair.Group(mode), now)) .. " COOLDOWN. LEAVE?"
+end
+
+return Fair
+]==],
 ["FrameData"] = [==[--[[
 	FRAME DATA  (ReplicatedStorage.Duels.FrameData)   the numbers TRAINING shows for each move
 	Worked out from DuelConfig.Moves (never typed in by hand), in frames at 60 per second:
@@ -5476,6 +5625,7 @@ Modes.Search = {
 	Casual = { Start = 500, Grow = 50, Max = 100000 },
 	Ranked = { Start = 100, Grow = 8, Max = 600 },
 }
+Modes.Pools = { "", "Low" } -- players with a low behaviour score only meet each other (FairConfig.LowScore)
 Modes.DuoBonus = 25 -- friends queueing together count this much stronger than their average
 Modes.RankedLevel = 5 -- account level needed for ranked (and the tutorial done)
 Modes.CpuAfter = 30 -- casual: offer CPU fighters (always labelled CPU) after this many seconds; ranked never
@@ -6073,6 +6223,118 @@ function Progression.Clean(t)
 end
 
 return Progression
+]==],
+["RewardConfig"] = [==[--[[
+	REWARD CONFIG  (ReplicatedStorage.Duels.RewardConfig)   what every match pays: all the numbers, one place
+	The server works a match out with Reward.Lines and pays exactly that (Duels.Rewards); the results screen
+	shows the same lines. A client never sends an amount. Training and private matches pay nothing.
+	Amounts are { coins, account XP }; account XP also counts for the season.
+
+	Reward.Lines(c) -> { Lines = { { Id, Text, Coins, Xp } }, Coins, Xp, Rate }      the lines add up to the total
+	  c = { Mode = "Casual1" | ... | "Cpu" | "Arcade", Won, Cpu = CPU level,
+	        Forfeit (the match ended because someone left), Seconds,
+	        Streak = wins in a row with this one, FirstWin = first win today, Perfects = perfect rounds won,
+	        Comeback, Same = matches in a row against this same opponent (this one counted), Today = coins from
+	        matches so far today, Vip, Clear = the arcade ladder is done, FirstClear = first time with this fighter }
+]]
+local Reward = {}
+
+Reward.Modes = {
+	Casual1 = { Win = { 50, 100 }, Loss = { 15, 40 } },
+	Casual2 = { Win = { 50, 100 }, Loss = { 15, 40 } },
+	Ranked1 = { Win = { 80, 150 }, Loss = { 20, 50 } },
+	Ranked2 = { Win = { 80, 150 }, Loss = { 20, 50 } },
+}
+Reward.Cpu = { Easy = { 20, 60 }, Normal = { 35, 90 }, Hard = { 60, 120 }, Loss = { 5, 30 } }
+Reward.Arcade = { Stage = { 30, 60 }, Loss = { 0, 30 }, Clear = { 300, 250 }, FirstClear = { 500, 0 } }
+Reward.Tutorial = { 100, 150 }
+
+Reward.FirstWin = 150 -- the first win of the day (UTC)
+Reward.StreakStep = 0.1 -- each win in a row after the first: +10% of the win's coins
+Reward.StreakMax = 0.5
+Reward.Perfect = 20 -- each perfect round won
+Reward.Comeback = 25 -- won the match after being this low, and behind, in its last round:
+Reward.ComebackBelow = 0.2
+Reward.Vip = 1.5
+
+-- against farming
+Reward.SameFree = 5 -- matches in a row against one opponent at the full rate
+Reward.SameStep = 0.25 -- then this much less each time, down to SameMin
+Reward.SameMin = 0.25
+Reward.ShortSeconds = 30 -- a match shorter than this that ended because someone left pays nothing
+Reward.DailyCap = 3000 -- coins from matches in a day; after that OverCap of the coins (XP never slows)
+Reward.OverCap = 0.25
+
+local function round(x)
+	return math.floor(x + 0.5)
+end
+
+function Reward.SameRate(n)
+	return math.max(Reward.SameMin, 1 - Reward.SameStep * math.max(0, (n or 1) - Reward.SameFree))
+end
+
+local function base(c)
+	if c.Mode == "Cpu" then
+		return c.Won and (Reward.Cpu[c.Cpu or ""] or Reward.Cpu.Normal) or Reward.Cpu.Loss
+	elseif c.Mode == "Arcade" then
+		return c.Won and Reward.Arcade.Stage or Reward.Arcade.Loss
+	end
+	local m = Reward.Modes[c.Mode]
+	return m and (c.Won and m.Win or m.Loss)
+end
+
+function Reward.Lines(c)
+	local out = { Lines = {}, Coins = 0, Xp = 0, Rate = 0 }
+	local function add(id, text, coins, xp)
+		table.insert(out.Lines, { Id = id, Text = text, Coins = coins, Xp = xp or 0 })
+		out.Coins += coins
+		out.Xp += xp or 0
+	end
+	local b = base(c)
+	if not b then
+		return out
+	end
+	if c.Forfeit and (c.Seconds or 0) < Reward.ShortSeconds then
+		add("Short", "ENDED TOO SOON: NO REWARD", 0, 0)
+		return out
+	end
+	out.Rate = Reward.SameRate(c.Same)
+	add(c.Won and "Win" or "Loss", c.Won and (c.Mode == "Arcade" and "STAGE CLEARED" or "MATCH WON") or "MATCH PLAYED", b[1], b[2])
+	if c.Won then
+		local pct = math.min(Reward.StreakMax, Reward.StreakStep * math.max(0, (c.Streak or 1) - 1))
+		if pct > 0 then
+			add("Streak", "WIN STREAK x" .. c.Streak, round(b[1] * pct))
+		end
+		if (c.Perfects or 0) > 0 then
+			add("Perfect", c.Perfects > 1 and ("PERFECT ROUNDS x" .. c.Perfects) or "PERFECT ROUND", Reward.Perfect * c.Perfects)
+		end
+		if c.Comeback then
+			add("Comeback", "COMEBACK", Reward.Comeback)
+		end
+	end
+	if c.Clear then
+		add("Clear", "ARCADE CLEAR", Reward.Arcade.Clear[1], Reward.Arcade.Clear[2])
+		if c.FirstClear then
+			add("FirstClear", "FIRST CLEAR WITH THIS FIGHTER", Reward.Arcade.FirstClear[1], Reward.Arcade.FirstClear[2])
+		end
+	end
+	if c.Vip and out.Coins > 0 then
+		add("Vip", "VIP +" .. round((Reward.Vip - 1) * 100) .. "%", round(out.Coins * (Reward.Vip - 1)))
+	end
+	if out.Rate < 1 then
+		add("Same", "SAME OPPONENT AGAIN: LESS", round(out.Coins * out.Rate) - out.Coins, round(out.Xp * out.Rate) - out.Xp)
+	end
+	if c.Won and c.FirstWin then
+		add("FirstWin", "FIRST WIN TODAY", Reward.FirstWin)
+	end
+	local room = math.max(0, Reward.DailyCap - (c.Today or 0))
+	if out.Coins > room then
+		add("Cap", "DAILY COIN LIMIT: LESS UNTIL TOMORROW", room + math.floor((out.Coins - room) * Reward.OverCap) - out.Coins)
+	end
+	return out
+end
+
+return Reward
 ]==],
 ["Scenery"] = [==[--[[
 	SCENERY  (ReplicatedStorage.Duels.Scenery)   a stage drawn from shapes, for maps whose atlas is not uploaded
@@ -6780,6 +7042,7 @@ DUEL_SERVER = {
 	  Pass key on        a game pass (or "Club") on or off
 	  SeasonTest on      STUDIO ONLY: runs the season now (for this server, in memory: DuelConfig is not changed)
 	  SeasonXp n / SeasonPremium on / SeasonReset              the admin's own season record
+	  ReviewList / ReviewOpen / ReviewClear / ReviewBan / ReviewUnban   reported players (added by Duels.Reports)
 	Every answer goes back as Net "AdminResult" { Ok, Text }.
 ]]
 local Players = game:GetService("Players")
@@ -6969,6 +7232,11 @@ function ACTIONS.SeasonReset(player, d)
 	Season.Ensure(player)
 	Profile.Changed(player)
 	return true, "SEASON PROGRESS RESET"
+end
+
+-- another module's actions (Duels.Reports): fn(player, profile, a, b) -> ok, text
+function Admin.Add(name, fn)
+	ACTIONS[name] = fn
 end
 
 -- one request from the panel: refused (and nothing changes) unless the sender is an admin
@@ -7494,7 +7762,7 @@ local function land(attacker, victim, face, info)
 			as.Busy = math.min(as.Busy, now + 0.12) -- free to jump after them
 		end
 		if hooks.OnDamage then
-			hooks.OnDamage(attacker, victim, info, as.Combo)
+			hooks.OnDamage(attacker, victim, info, as.Combo, dmg)
 		end
 	end
 	if hp <= 0 then
@@ -8335,7 +8603,7 @@ local function post(l, t, wall)
 	local ok = try("post", function()
 		l:UpdateAsync(t.Id, function(old)
 			local v = type(old) == "table" and old or {}
-			v.U, v.F, v.S, v.T, v.J = ids, fs, t.Skill, t.Wall, game.JobId
+			v.U, v.F, v.S, v.T, v.J, v.P = ids, fs, t.Skill, t.Wall, game.JobId, t.Pool ~= "" and t.Pool or nil
 			return v, math.floor(t.Skill)
 		end, X.Expire)
 	end)
@@ -8404,7 +8672,7 @@ local function poll(mode, mine)
 				if own[r.key] then
 					task.spawn(follow, own[r.key], v.C)
 				end
-			else
+			elseif (v.P or "") == anchor.Pool then
 				table.insert(open, { Id = r.key, Players = v.U, Fighters = v.F, Skill = tonumber(v.S) or Modes.StartSkill, At = tonumber(v.T) or wall })
 			end
 		end
@@ -8497,22 +8765,25 @@ function Cross.Step(at)
 		return
 	end
 	for _, mode in ipairs(Modes.List) do
-		if at >= (nextPoll[mode.Id] or 0) and not Cross.Busy[mode.Id] then
-			local mine = {}
-			for _, t in ipairs(MMk.Tickets(mode.Id)) do
-				if not t.Found and not t.Away and at - t.At >= X.After then
-					table.insert(mine, t)
+		for _, pool in ipairs(Modes.Pools) do
+			local key = mode.Id .. pool
+			if at >= (nextPoll[key] or 0) and not Cross.Busy[key] then
+				local mine = {}
+				for _, t in ipairs(MMk.Tickets(mode.Id)) do
+					if not t.Found and not t.Away and t.Pool == pool and at - t.At >= math.max(X.After, t.Delay) then
+						table.insert(mine, t)
+					end
 				end
-			end
-			if #mine > 0 then
-				nextPoll[mode.Id] = at + X.Poll + math.random() -- (servers drift apart, so they rarely claim together)
-				Cross.Busy[mode.Id] = true
-				task.spawn(function()
-					try("poll", function()
-						poll(mode, mine)
+				if #mine > 0 then
+					nextPoll[key] = at + X.Poll + math.random() -- (servers drift apart, so they rarely claim together)
+					Cross.Busy[key] = true
+					task.spawn(function()
+						try("poll", function()
+							poll(mode, mine)
+						end)
+						Cross.Busy[key] = nil
 					end)
-					Cross.Busy[mode.Id] = nil
-				end)
+				end
 			end
 		end
 	end
@@ -8665,6 +8936,280 @@ function Cross.Init(remote, matchmaker, h)
 end
 
 return Cross
+]==],
+["Fair"] = [==[--[[
+	FAIR  (ServerScriptService.Duels.Fair)   leaving, being away and dodging in the four online modes
+	Rules and numbers: Duels.FairConfig. Only things the server can measure count, and only in online matches.
+	  LEAVE   out of a running match: a loss, no rewards, -10, and a queue cooldown that grows inside a day. A
+	          ranked disconnect costs the same, but it is all given back if they return in time (Undo)
+	  AWAY    20 s without any input in a round: a warning. 40 s: taken out (-8, the same loss and cooldown).
+	          Two whole rounds without one input: the same
+	  DODGE   leaving a match that was just found (or its versus screen, casual): -5; the third in 30 minutes
+	          counts as leaving
+	Nothing is ever charged when the server itself is closing.
+
+	Fair.Of(player) -> record | nil     Fair.Block(player, mode) -> nil | why     Fair.Pool(player) -> "" | "Low"
+	Fair.Left(player, mode, why, undo)   why "leave" | "afk"     Fair.Returned(player)     Fair.Join(player)
+	Fair.Dodged(player, mode)     Fair.Finished(player)     Fair.Input(player)
+	Fair.Start(inst)  Fair.Step(dt, instances)  Fair.Log(userId) -> their last match's short log (for reports)
+	Init(net, { Kick(player), Lost(player, mode) })
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local F = require(RS.Duels:WaitForChild("FairConfig"))
+local Profile = require(script.Parent:WaitForChild("Profile"))
+
+local Fair = { Now = os.time }
+local net, hooks
+local track = {} -- [player] = { Idle, Acted, Still, X, Warned, Row }
+local logs = {} -- [userId] = the last match they were in
+local back = {} -- players who came back before their profile had loaded
+
+function Fair.Of(player)
+	local d = Profile.Get(player)
+	return d and d.Fair
+end
+
+function Fair.Block(player, mode)
+	local rec = Fair.Of(player)
+	return rec and F.Block(rec, mode, Fair.Now()) or nil
+end
+
+function Fair.Pool(player)
+	local rec = Fair.Of(player)
+	return rec and rec.Score < F.LowScore and "Low" or ""
+end
+
+local function score(rec, by)
+	rec.Score = math.clamp(rec.Score + by, 0, 100)
+end
+
+local function charge(rec, mode)
+	local now, g = Fair.Now(), F.Group(mode)
+	local wait = F.Cooldown(rec, g, now)
+	rec.Until[g] = math.max(rec.Until[g], now + wait)
+	table.insert(rec.Leaves, { T = now, G = g })
+	while #rec.Leaves > 12 do
+		table.remove(rec.Leaves, 1)
+	end
+	return wait
+end
+
+-- a running match left. undo: a ranked disconnect that may still come back (everything is put back then)
+function Fair.Left(player, mode, why, undo)
+	local d = Profile.Get(player)
+	if not d then
+		return 0
+	end
+	local rec = d.Fair
+	local st = d.Prog.Stats
+	if undo then
+		rec.Undo = nil
+		rec.Undo = { At = Fair.Now(), Fair = F.Clean(rec), Losses = d.Losses, Streak = st.Streak, OnlineStreak = st.OnlineStreak, Rank = hooks.Snapshot and hooks.Snapshot(player, mode) or nil }
+	end
+	score(rec, why == "afk" and F.Afk or F.Leave)
+	local wait = charge(rec, mode)
+	d.Losses += 1
+	st.Streak, st.OnlineStreak = 0, 0
+	if hooks.Lost then
+		hooks.Lost(player, mode)
+	end
+	Profile.Changed(player)
+	return wait
+end
+
+local function giveBack(player)
+	local d = Profile.Get(player)
+	local u = d and d.Fair.Undo
+	if not u then
+		return
+	end
+	d.Fair = F.Clean(u.Fair)
+	d.Losses = tonumber(u.Losses) or d.Losses
+	d.Prog.Stats.Streak = tonumber(u.Streak) or 0
+	d.Prog.Stats.OnlineStreak = tonumber(u.OnlineStreak) or 0
+	if u.Rank and hooks.Restore then
+		hooks.Restore(player, u.Rank)
+	end
+	Profile.Changed(player)
+end
+
+-- back in their seat in time: as if nothing had happened
+function Fair.Returned(player)
+	if Profile.Get(player) then
+		giveBack(player)
+	else
+		back[player] = true
+	end
+end
+
+-- their profile has loaded
+function Fair.Join(player)
+	if back[player] then
+		back[player] = nil
+		giveBack(player)
+	else
+		local rec = Fair.Of(player)
+		if rec and rec.Undo and Fair.Now() - rec.Undo.At > 600 then
+			rec.Undo = nil -- long over: it stands
+		end
+	end
+end
+
+function Fair.Dodged(player, mode)
+	local rec = Fair.Of(player)
+	if not rec then
+		return
+	end
+	local now = Fair.Now()
+	score(rec, F.Dodge)
+	table.insert(rec.Dodges, now)
+	local n = 0
+	for _, t in ipairs(rec.Dodges) do
+		n += now - t < F.DodgeWindow and 1 or 0
+	end
+	if n >= F.DodgeMax then
+		charge(rec, mode)
+	end
+	rec.Dodges = F.Clean(rec).Dodges
+	Profile.Changed(player)
+end
+
+function Fair.Finished(player)
+	local rec = Fair.Of(player)
+	if rec then
+		score(rec, F.Finish)
+		rec.Undo = nil
+		Profile.Changed(player)
+	end
+end
+
+-- ===== the match: input, warnings and the short log =====
+function Fair.Input(player)
+	local t = track[player]
+	if t then
+		t.Idle, t.Acted = 0, true
+		t.Row.Inputs += 1
+		if t.Warned then
+			t.Warned = false
+			player:SetAttribute("AfkAt", 0)
+		end
+	end
+end
+
+function Fair.Forget(player)
+	track[player], back[player] = nil, nil
+	player:SetAttribute("AfkAt", 0)
+end
+
+-- an online match begins: who is in it (also what the REPORT window lists)
+function Fair.Start(inst)
+	local log = { Id = game.JobId .. "/" .. inst.Id, Mode = inst.Mode and inst.Mode.Id or inst.Kind, At = Fair.Now(), Players = {} }
+	inst.Log = log
+	local people = {}
+	for slot = 1, inst.Size or 2 do
+		local p = inst.Slots[slot]
+		if p and typeof(p) ~= "table" then
+			local row = { Id = p.UserId, Name = p.DisplayName, Side = DuelConfig.TeamOf(slot), Inputs = 0, Seconds = 0, Afk = 0, Still = 0, Damage = 0, Left = false }
+			table.insert(log.Players, row)
+			table.insert(people, { Id = p.UserId, Name = p.DisplayName, Side = row.Side })
+			logs[p.UserId] = log
+			track[p] = { Idle = 0, Acted = false, Row = row, Seconds = 0, Still = 0 }
+			p:SetAttribute("AfkAt", 0)
+		end
+	end
+	for p, t in pairs(track) do
+		if logs[p.UserId] == log and t.Row then
+			net:FireClient(p, "People", { Match = log.Id, List = people })
+		end
+	end
+end
+
+function Fair.Log(userId)
+	return logs[userId]
+end
+
+function Fair.Hit(player, amount)
+	local t = track[player]
+	if t and type(amount) == "number" then
+		t.Row.Damage += math.floor(amount)
+	end
+end
+
+local function away(player, inst)
+	local t = track[player]
+	t.Row.Afk += 1
+	hooks.Kick(player, inst)
+end
+
+local function one(player, t, inst, dt)
+	local m = player.Character
+	local r = m and m:FindFirstChild("HumanoidRootPart")
+	local phase = inst.Match:Phase()
+	if phase ~= "fight" then
+		if t.Fighting and phase == "ko" then -- the round is over: did they do anything in it?
+			if not t.Acted and t.Seconds >= F.StillRound then
+				t.Still += 1
+				t.Row.Still = t.Still
+				if t.Still >= F.StillMax then
+					away(player, inst)
+					return
+				end
+			end
+		end
+		t.Fighting, t.Acted, t.Idle, t.Seconds = false, false, 0, 0
+		if t.Warned then
+			t.Warned = false
+			player:SetAttribute("AfkAt", 0)
+		end
+		return
+	end
+	t.Fighting = true
+	if not (r and inst.Match:CanAct()) or (m:GetAttribute("Health") or 0) <= 0 then
+		return -- held, or down while a teammate fights on
+	end
+	t.Seconds += dt
+	t.Row.Seconds += dt
+	-- walking and jumping are not messages: a body that moves on its own is input too
+	local x, y, act = r.Position.X, r.Position.Y, m:GetAttribute("Action") or ""
+	if t.X and act ~= "hurt" and act ~= "thrown" and act ~= "ko" and (math.abs(x - t.X) > 0.4 or math.abs(y - t.Y) > 0.4) and not t.Pushed then
+		Fair.Input(player)
+	end
+	t.Pushed = act == "hurt" or act == "thrown"
+	t.X, t.Y = x, y
+	t.Idle += dt
+	if t.Idle >= F.AfkKick then
+		away(player, inst)
+	elseif t.Idle >= F.AfkWarn and not t.Warned then
+		t.Warned = true
+		t.Row.Afk += 1
+		player:SetAttribute("AfkAt", DuelConfig.Now() + F.AfkKick - t.Idle)
+	end
+end
+
+local acc = 0
+function Fair.Step(dt, of)
+	acc += dt
+	if acc < 0.25 then
+		return
+	end
+	dt, acc = acc, 0
+	for player, t in pairs(table.clone(track)) do
+		local inst = of(player)
+		if inst and inst.Log and player.Parent then
+			one(player, t, inst, dt)
+		elseif not inst then
+			track[player] = nil
+			player:SetAttribute("AfkAt", 0)
+		end
+	end
+end
+
+function Fair.Init(remote, h)
+	net, hooks = remote, h or {}
+end
+
+return Fair
 ]==],
 ["Leaderboard"] = [==[--[[
 	LEADERBOARD  (ServerScriptService.Duels.Leaderboard)   global boards, kept in OrderedDataStores
@@ -8846,7 +9391,8 @@ return Leaderboard
 	  "PartyAnswer" code yes, "PartyTeam" 1|2, "PartyMode" "1v1"|"2v2"|"ko", "PartyMap" mapId, "PartyFighter" n,
 	  "PartyKick" userId, "PartyStart"
 	Server -> client "Busy": every instance is in use (a private mode could not start).
-	Results pay coins through Profile.Reward with the match length and the opponent (anti-farming).
+	  "Report" t   a player from your last match (Duels.Reports)
+	Results are paid by Duels.Rewards; leaving, being away and dodging are Duels.Fair.
 ]]
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -8870,7 +9416,11 @@ local Matchmaker = require(script.Parent:WaitForChild("Matchmaker"))
 local CrossServer = require(script.Parent:WaitForChild("CrossServer"))
 local Modes = require(RS.Duels:WaitForChild("Modes"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
+local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
 local Admin = require(script.Parent:WaitForChild("Admin"))
+local Rewards = require(script.Parent:WaitForChild("Rewards"))
+local Fair = require(script.Parent:WaitForChild("Fair"))
+local Reports = require(script.Parent:WaitForChild("Reports"))
 local V = Security.Validate
 
 Players.CharacterAutoLoads = false
@@ -8895,6 +9445,8 @@ Purchases.Init()
 Admin.Init(Net)
 Progress.Init(Net)
 Season.Init(Net)
+Rewards.Init(Net)
+Reports.Init(Net)
 Leaderboard.Init(Net)
 -- LEADERBOARDS: your saved online numbers go up to the boards; a board is sent when asked for
 local function boards(player)
@@ -8913,10 +9465,12 @@ end
 -- load the profile, then ask Roblox which passes they own (a failed check keeps what the profile says)
 local function join(player)
 	if Profile.Load(player) and player.Parent then
+		Fair.Join(player)
 		Progress.Join(player)
 		boards(player)
 		Purchases.CheckPasses(player)
 		Purchases.CheckClub(player)
+		Reports.Join(player)
 	end
 end
 
@@ -9136,9 +9690,7 @@ function Handlers.TutorialDone(player)
 	local t = tutorial[player]
 	local S = DuelConfig.Security
 	if t and os.clock() - t.Start >= S.TutorialMinSeconds and t.Hits >= S.TutorialMinHits then
-		if Profile.Reward(player, "Tutorial") > 0 then
-			Progress.Tutorial(player)
-		end
+		Rewards.Tutorial(player)
 	end
 end
 
@@ -9379,7 +9931,7 @@ function Handlers.PartyTeam(player, team)
 end
 
 function Handlers.PartyMode(player, mode)
-	if V.OneOf(mode, { ["1v1"] = true, ["2v2"] = true }) then
+	if V.OneOf(mode, { ["1v1"] = true, ["2v2"] = true, ko = true }) then
 		Party.SetMode(player, mode)
 	end
 end
@@ -9469,9 +10021,18 @@ function Handlers.Recover(player, face)
 	end
 end
 
+-- REPORT: { Target = userId, Category, Note } about someone from their last match
+function Handlers.Report(player, t)
+	local ok, text = Reports.Send(player, t)
+	Net:FireClient(player, "ReportResult", { Ok = ok, Text = text })
+end
+
 Net.OnServerEvent:Connect(function(player, msg, ...)
 	local h = type(msg) == "string" and Handlers[msg]
 	if h and Security.Allow(player, msg) then
+		if Security.Group(msg) == "Combat" then
+			Fair.Input(player)
+		end
 		-- one failing request never stops the others; the reason goes to Output so it can be fixed
 		Report.Run("request " .. msg .. " from " .. player.Name, h, player, ...)
 	end
@@ -9496,13 +10057,37 @@ local function allowed(player, mode)
 			return "RANKED OPENS AT LEVEL " .. Modes.RankedLevel
 		end
 	end
-	return nil
+	return Fair.Block(player, mode)
 end
 
 local function startOnline(mode, seats)
 	return MatchManager.Group("online", nil, seats, mode.Size, { Mode = mode, Level = "Normal" }) ~= nil
 end
-Matchmaker.Init(Net, { Allow = allowed, Start = startOnline, Cross = CrossServer })
+Matchmaker.Init(Net, {
+	Allow = allowed,
+	Start = startOnline,
+	Cross = CrossServer,
+	Dodged = function(player, mode)
+		if not closing then
+			Fair.Dodged(player, mode)
+		end
+	end,
+	Pool = Fair.Pool,
+	Delay = function(player)
+		return Reports.Slow(player) and FairConfig.SlowSeconds or 0
+	end,
+})
+local why = {} -- [player] = "afk" while they are being taken out for it
+Fair.Init(Net, {
+	Kick = function(player, inst)
+		why[player] = "afk"
+		local wait = FairConfig.Time(FairConfig.Cooldown(Fair.Of(player) or FairConfig.Blank(), FairConfig.Group(inst.Mode), Fair.Now()))
+		leave(player)
+		why[player] = nil
+		Net:FireClient(player, "Removed", "YOU WERE AWAY, SO THE MATCH WENT ON WITHOUT YOU. ONLINE OPENS AGAIN IN " .. wait)
+		CrossServer.Home(player)
+	end,
+})
 CrossServer.Init(Net, Matchmaker, { Start = startOnline })
 MatchManager.Init(Net, {
 	PartyLeft = function(inst, player)
@@ -9512,62 +10097,68 @@ MatchManager.Init(Net, {
 	Spawned = function(player, _, _, m)
 		dress(player, m)
 	end,
+	Started = function(inst)
+		if inst.Kind == "online" then
+			Fair.Start(inst)
+		end
+	end,
+	-- out of a running online match (never counted while the whole server is closing)
+	Left = function(inst, player, _, phase, hold)
+		for _, row in ipairs(inst.Log and inst.Log.Players or {}) do
+			row.Left = row.Left or row.Id == player.UserId
+		end
+		if closing then
+			return
+		end
+		if not inst.Ranked and phase == "intro" and inst.Match.st.Round == 1 and not why[player] then
+			Fair.Dodged(player, inst.Mode) -- (casual: gone before the first bell)
+		else
+			Fair.Left(player, inst.Mode, why[player] or "leave", hold ~= nil)
+		end
+	end,
+	Returned = function(_, player)
+		Fair.Returned(player)
+	end,
 	MatchOver = function(inst, champ, seconds, forfeit)
 		if inst.Kind == "party" then
-			-- friendly: the usual coins (anti-farming: the same friend again pays less), no ranked stats
-			for slot = 1, inst.Size or 2 do
-				local o = inst.Slots[slot]
-				if o and not MatchManager.IsCpu(o) then
-					local won = DuelConfig.TeamOf(slot) == champ
-					local opp, cpu
-					for s2 = 1, inst.Size or 2 do
-						local f = inst.Slots[s2]
-						if f and DuelConfig.TeamOf(s2) ~= DuelConfig.TeamOf(slot) then
-							if MatchManager.IsCpu(f) then
-								cpu = cpu or (f.Character and f.Character:GetAttribute("CpuLevel"))
-							else
-								opp = opp or f.UserId
-							end
-						end
-					end
-					Profile.Reward(o, won and "Win" or "Loss", (not opp) and cpu or nil, { Seconds = seconds, Opponent = opp })
-				end
-			end
-			return
+			return -- (friends: no rewards, nothing recorded)
 		end
 		for slot = 1, inst.Size or 2 do
 			local o = inst.Slots[slot]
 			if o and not MatchManager.IsCpu(o) then
-				local won = DuelConfig.TeamOf(slot) == champ
-				local cpu, opp -- the first enemy who is a player, else the CPU's level
-				for s2 = 1, inst.Size or 2 do
-					local f = inst.Slots[s2]
-					if f and DuelConfig.TeamOf(s2) ~= DuelConfig.TeamOf(slot) then
-						if MatchManager.IsCpu(f) then
-							cpu = cpu or (f.Cpu and f.Character:GetAttribute("CpuLevel")) or nil
-						else
-							opp = opp or f.UserId
+				local side = DuelConfig.TeamOf(slot)
+				local won = side == champ
+				local f = DuelConfig.Roster[o:GetAttribute("Fighter") or 0]
+				local perfects, low = inst.Match:Feats(side)
+				local c = { Won = won, Seconds = seconds, Forfeit = forfeit, Fighter = f and f.Name, Perfects = perfects, Comeback = won and low }
+				if inst.Kind == "online" then
+					-- the players who started on the other side (also the ones who left since)
+					local foes = {}
+					for _, row in ipairs(inst.Log and inst.Log.Players or {}) do
+						if row.Side ~= side then
+							table.insert(foes, row.Id)
 						end
 					end
-				end
-				if opp or forfeit then
-					cpu = nil
-				end
-				local _, rate = Profile.Reward(o, won and "Win" or "Loss", cpu, { Seconds = seconds, Opponent = opp })
-				local f = DuelConfig.Roster[o:GetAttribute("Fighter") or 0] -- (the arcade clear below needs it too)
-				if Progress.Real[inst.Kind] then
-					Progress.Match(o, { Won = won, Cpu = cpu, Fighter = f and f.Name, Rate = rate, Online = inst.Kind == "online" and not cpu })
-					boards(o)
+					table.sort(foes)
+					if #foes > 0 then
+						c.Mode, c.Online, c.Opponent = inst.Mode.Id, true, table.concat(foes, "+")
+					else
+						c.Mode, c.Cpu = "Cpu", "Normal" -- a casual match filled up with CPUs pays like one
+					end
+					Fair.Finished(o)
+				else
+					local cpu = MatchManager.Cpu(inst)
+					c.Mode, c.Cpu = inst.Kind == "arcade" and "Arcade" or "Cpu", cpu and cpu:GetAttribute("CpuLevel")
 				end
 				local a = arcade[o]
+				c.Clear = a ~= nil and won and a.Stage >= #a.Ladder
 				if a then
-					if won and a.Stage >= #a.Ladder then
-						setArcade(o, a.Stage, #a.Ladder, "clear")
-						Profile.Reward(o, "Arcade")
-						Progress.Arcade(o, f and f.Name)
-					else
-						setArcade(o, a.Stage, #a.Ladder, won and "won" or "lost")
-					end
+					setArcade(o, a.Stage, #a.Ladder, c.Clear and "clear" or (won and "won" or "lost"))
+				end
+				Rewards.Match(o, c)
+				boards(o)
+				if c.Clear then
+					Progress.Arcade(o, c.Fighter)
 				end
 			end
 		end
@@ -9584,11 +10175,12 @@ combatHooks.OnHit = function(attacker, victim)
 	end
 end
 -- missions count damaging hits in real matches (not training, not the tutorial)
-combatHooks.OnDamage = function(attacker, _, info, combo)
+combatHooks.OnDamage = function(attacker, _, info, combo, amount)
 	local p = MatchManager.Combat.PlayerOf(attacker)
 	local inst = p and MatchManager.Of(p)
 	if inst and Progress.Real[inst.Kind] then
 		Progress.Hit(p, info, combo, attacker)
+		Fair.Hit(p, amount)
 	end
 end
 Combat.Init(Net, combatHooks)
@@ -9651,6 +10243,8 @@ Players.PlayerRemoving:Connect(function(player)
 	Leaderboard.Flush(player)
 	Profile.Leave(player)
 	Security.Forget(player)
+	Fair.Forget(player)
+	Reports.Forget(player)
 	lastPick[player] = nil
 	lastEmote[player] = nil
 end)
@@ -9673,6 +10267,7 @@ RunService.Heartbeat:Connect(function(dt)
 	Report.Run("combat step", Combat.Step, dt)
 	Report.Run("match step", MatchManager.Step, dt)
 	Report.Run("matchmaking", Matchmaker.Step)
+	Report.Run("fair play", Fair.Step, dt, MatchManager.Of)
 	Report.Run("leaderboard step", Leaderboard.Step)
 end)
 ]==],
@@ -9700,7 +10295,8 @@ end)
 	Attributes: DuelRules, DuelLives1/2, DuelSudden, DuelRingOutAt, DuelRingOutSlot; each body's Percent.
 
 	Match.new(folder, hooks) -> match   hooks: Body(slot) -> model, Training() -> bool, Reset(model, slot),
-	  IsCpu(slot) -> bool, MatchOver(champ, seconds)
+	  IsCpu(slot) -> bool, MatchOver(champ, seconds, forfeit), Started() a new match begins
+	match:Feats(team) -> perfect rounds, came back from nearly out
 	match:Step()   match:OnKo(loser, winner) -> true if the match handled it   match:CanAct() -> bool
 	match:Pause(untilTime | nil)   match:Forfeit(winningTeam)   match:Replace(slot, model)   match:Rematch(slot)   match:Phase() -> name   match:RingOut(model, slot) -> true if the match took the life
 	more hooks: Rules() -> "Duel" | "Knockout", Respawn(model, slot), Count() -> slots (2, or 4 for 2V2)
@@ -9716,6 +10312,7 @@ local Match = {}
 Match.__index = Match
 local R = DuelConfig.Rounds
 local K = DuelConfig.Knockout
+local Reward = require(RS.Duels:WaitForChild("RewardConfig"))
 local KnockoutLeader = require(RS.Duels:WaitForChild("Knockout")).Leader
 
 local function now()
@@ -9799,6 +10396,7 @@ local function startRound(self)
 	set(self, "DuelRoundEnd", 0)
 	set(self, "DuelRoundWinner", -1)
 	set(self, "DuelResult", "")
+	st.Low = { false, false } -- (was a side nearly out, and behind, this round? a comeback if they win the match)
 	for slot, m in pairs(all(self)) do
 		hooks.Reset(m, slot, st.Round > 1)
 	end
@@ -9823,6 +10421,7 @@ local function newMatch(self, pair)
 	st.Knockout = ko
 	set(self, "DuelRules", ko and "Knockout" or "Duel")
 	set(self, "DuelRoundsToWin", ko and 1 or R.ToWin)
+	st.Perfects, st.Low = { 0, 0 }, { false, false }
 	st.Lives, st.Sudden = {}, false
 	set(self, "DuelSudden", false)
 	set(self, "DuelRingOutSlot", 0)
@@ -9839,6 +10438,9 @@ local function newMatch(self, pair)
 		set(self, "DuelDamage" .. i, 0)
 	end
 	startRound(self)
+	if self.hooks.Started then
+		self.hooks.Started()
+	end
 end
 
 local function endRound(self, winnerSlot, result)
@@ -9848,6 +10450,7 @@ local function endRound(self, winnerSlot, result)
 	set(self, "DuelResult", result)
 	if winnerSlot > 0 then
 		st.Wins[winnerSlot] += 1
+		st.Perfects[winnerSlot] += result == "PERFECT" and 1 or 0
 		set(self, "DuelWins" .. winnerSlot, st.Wins[winnerSlot])
 	end
 	phase(self, "ko")
@@ -9932,6 +10535,11 @@ function Match:Forfeit(winner)
 		self.hooks.MatchOver(winner, now() - (st.StartedAt or now()), true)
 	end
 	return true
+end
+
+-- what a side did, for its rewards
+function Match:Feats(team)
+	return self.st.Perfects[team], self.st.Low[team]
 end
 
 function Match:Rematch(slot)
@@ -10026,6 +10634,11 @@ function Match:Step()
 		end
 	elseif st.Phase == "fight" then
 		track(self)
+		if not st.Knockout then
+			local s1, s2 = teamShare(self, 1), teamShare(self, 2)
+			st.Low[1] = st.Low[1] or (s1 < Reward.ComebackBelow and s2 > s1)
+			st.Low[2] = st.Low[2] or (s2 < Reward.ComebackBelow and s1 > s2)
+		end
 		if st.Knockout then
 			if now() >= st.RoundEnd then
 				self:KnockoutTime(a, b)
@@ -10153,6 +10766,7 @@ return Match
 	(1V1: the match pauses, folder DuelPausedUntil) and Return(player) puts them back as they were.
 
 	MatchManager.Init(net, hooks)   hooks: MatchOver(inst, champ, seconds, forfeit), Spawned(player, inst, slot),
+	  Started(inst) a match (or rematch) begins,
 	  Left(inst, player, slot, phase, hold), Returned(inst, player), HoldOver(userId, inst), PartyLeft(inst, player)
 	MatchManager.Group(kind, owner, seats, count, opts) -> inst | nil   several players at once (online, party)
 	MatchManager.Mid(player) -> inst | nil   in the middle of a match with other players
@@ -10405,6 +11019,11 @@ local function create(kind, owner, mapId, rules)
 		end,
 		Respawn = function(m, slot)
 			respawn(inst, m, slot)
+		end,
+		Started = function()
+			if hooks.Started then
+				hooks.Started(inst)
+			end
 		end,
 		MatchOver = function(champ, seconds, forfeit)
 			if hooks.MatchOver then
@@ -11033,6 +11652,7 @@ return MM
 	Matchmaker.Join(players, modeId, fighters) -> ok, why   Matchmaker.Leave(player, why)   Matchmaker.Of(player)
 	Matchmaker.FillCpu(player)   Matchmaker.Step()   Matchmaker.Tickets(modeId) -> list
 	Init(net, matchManager, hooks): Skill(player, mode) -> number, Allow(player, mode) -> nil | why not,
+	Pool(player) -> "" | "Low" (only meet inside their pool), Delay(player) -> seconds before they are paired,
 	Start(mode, seats) -> true when the match started, Dodged(player, mode), Cross (Duels.CrossServer, optional)
 ]]
 local Players = game:GetService("Players")
@@ -11099,10 +11719,14 @@ function Matchmaker.Join(players, modeId, fighters)
 		Matchmaker.Leave(p)
 		skills[i] = hooks.Skill and hooks.Skill(p, mode) or Modes.StartSkill
 	end
-	local t = { Id = HttpService:GenerateGUID(false), Mode = mode, Players = table.clone(players), Fighters = {}, Skill = Modes.Strength(skills), At = now() }
+	local t = { Id = HttpService:GenerateGUID(false), Mode = mode, Players = table.clone(players), Fighters = {}, Skill = Modes.Strength(skills), At = now(), Pool = "", Delay = 0 }
 	for i, p in ipairs(players) do
 		t.Fighters[p] = fighters[i]
 		of[p] = t
+		if hooks.Pool and hooks.Pool(p) ~= "" then
+			t.Pool = hooks.Pool(p)
+		end
+		t.Delay = math.max(t.Delay, hooks.Delay and hooks.Delay(p) or 0)
 	end
 	table.insert(queues[mode.Id], t)
 	show(t, true)
@@ -11237,18 +11861,20 @@ function Matchmaker.Step()
 	end
 	nextTick = at + Modes.Tick
 	for _, mode in ipairs(Modes.List) do
-		for _ = 1, 20 do
-			local free = {}
-			for _, t in ipairs(queues[mode.Id]) do
-				if not t.Found and not t.Away then
-					table.insert(free, t)
+		for _, pool in ipairs(Modes.Pools) do
+			for _ = 1, 20 do
+				local free = {}
+				for _, t in ipairs(queues[mode.Id]) do
+					if not t.Found and not t.Away and t.Pool == pool and at - t.At >= t.Delay then
+						table.insert(free, t)
+					end
 				end
+				local teams = #free > 1 and Modes.Group(free, mode, at)
+				if not teams then
+					break
+				end
+				announce(teams)
 			end
-			local teams = #free > 1 and Modes.Group(free, mode, at)
-			if not teams then
-				break
-			end
-			announce(teams)
 		end
 	end
 	if hooks.Cross then
@@ -11649,7 +12275,6 @@ return Party
 	PROFILE  (ServerScriptService.Duels.Profile)   coins, record and cosmetics, saved per player
 	DataStore "DuelProfile_v1": { Coins, Wins, Losses, Owned = { itemId = true }, Equipped = { Banner, Title },
 	TutorialDone }. The server is the only one that changes it:
-	  Profile.Reward(player, kind, cpuLevel)   kind "Win" | "Loss" | "Tutorial" (once); VIP earns x VipBonus
 	  Profile.Buy(player, itemId)               enough coins, not owned yet -> owned (and equipped)
 	  Profile.Equip(player, itemId | kind)      an owned item, or a kind ("Banner" / "Title") to take it off
 	  Profile.Grant(player, coins, reason)      THE one way coins change (rewards, buys, later Robux): logged
@@ -11660,8 +12285,8 @@ return Party
 	IF THE LOAD FAILS the player plays on a blank profile that is NEVER saved (so their real data is safe),
 	purchases are off, and the client is told (attribute DataLoaded = false, Net "DataWarning").
 	SchemaVersion 2 (v1 = the old record without it; every field carries over unchanged).
-	REWARD FARMING: a match shorter than MinRewardSeconds pays nothing; the same real opponent again and again
-	on one server pays less each time (FarmFree matches a day at full rate, then -FarmStep each, down to FarmMin).
+	WHAT MATCHES PAY is worked out by Duels.Rewards (numbers in RewardConfig). SchemaVersion 8 adds what it and
+	Duels.Fair remember: Day, Same, Clears and Fair (see FairConfig). Older records start with them empty.
 	PASSES and RECEIPTS (Duels.Purchases asks; this module keeps them): Passes = { key = true } is the last
 	known ownership (a failed check never takes a perk away); Receipts = { purchaseId = time } so a repeated
 	receipt never grants twice. SchemaVersion 3 adds both (older records load with them empty).
@@ -11688,8 +12313,9 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
 local SafeStore = require(script.Parent:WaitForChild("SafeStore"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
+local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
 
-local Profile = { SaveGap = 8, AutoSave = 60, Version = 7, MaxReceipts = 200, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
+local Profile = { SaveGap = 8, AutoSave = 60, Version = 8, MaxReceipts = 200 }
 local SHOP = DuelConfig.Shop
 local Cosmetics = DuelConfig.Cosmetics
 local SLOTS = Cosmetics.Slots
@@ -11698,7 +12324,7 @@ for _, k in ipairs(SLOTS) do
 	SLOT[k] = true
 end
 local net
-local data, dirty, lastWrite, loaded, farm = {}, {}, {}, {}, {}
+local data, dirty, lastWrite, loaded = {}, {}, {}, {}
 
 -- v1 records had no SchemaVersion; every field is kept as it was. v3 adds Passes and Receipts (empty).
 local function migrate(t)
@@ -11757,6 +12383,16 @@ local function migrate(t)
 		end
 		t.SchemaVersion = 7
 	end
+	if (tonumber(t.SchemaVersion) or 1) < 8 then
+		-- v8: new fields only (Day, Same, Clears, Fair). An ending already seen = that fighter's first clear is behind them
+		t.Clears = {}
+		if type(t.Prog) == "table" and type(t.Prog.Endings) == "table" then
+			for name, on in pairs(t.Prog.Endings) do
+				t.Clears[name] = on == true or nil
+			end
+		end
+		t.SchemaVersion = 8
+	end
 	return t
 end
 Profile.Migrate = migrate -- (tests)
@@ -11784,7 +12420,22 @@ function Profile.Clean(t)
 		Loadouts = {},
 		Season = Profile.CleanSeason(t.Season),
 		Club = Profile.CleanClub(t.Club),
+		Fair = FairConfig.Clean(t.Fair),
+		Day = { D = 0, Coins = 0, Won = false },
+		Same = { Key = "", N = 0 },
+		Clears = {},
 	}
+	if type(t.Day) == "table" then
+		out.Day = { D = int(t.Day.D, 0), Coins = int(t.Day.Coins, 0), Won = t.Day.Won == true }
+	end
+	if type(t.Same) == "table" and type(t.Same.Key) == "string" and #t.Same.Key <= 64 then
+		out.Same = { Key = t.Same.Key, N = int(t.Same.N, 0) }
+	end
+	if type(t.Clears) == "table" then
+		for _, r in ipairs(DuelConfig.Roster) do
+			out.Clears[r.Name] = t.Clears[r.Name] == true or nil
+		end
+	end
 	if type(t.Passes) == "table" then
 		for _, pass in ipairs(DuelConfig.Products.Passes) do
 			if t.Passes[pass.Key] == true then
@@ -11951,7 +12602,8 @@ local function publish(player)
 	player:SetAttribute("Club", d.Club.Active == true)
 	player:SetAttribute("DataLoaded", loaded[player] == true)
 	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, Passes = d.Passes, Prog = d.Prog, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, DataLoaded = loaded[player] == true,
-		Loadouts = d.Loadouts, LoadoutSlots = Cosmetics.LoadoutSlots(d.Passes), Season = d.Season, Club = { Active = d.Club.Active == true, Month = d.Club.Month } })
+		Loadouts = d.Loadouts, LoadoutSlots = Cosmetics.LoadoutSlots(d.Passes), Season = d.Season, Club = { Active = d.Club.Active == true, Month = d.Club.Month },
+		Fair = { Score = d.Fair.Score, Leaves = d.Fair.Leaves, Until = d.Fair.Until } })
 	if Profile.OnChanged then
 		Profile.OnChanged(player)
 	end
@@ -11965,7 +12617,7 @@ local function write(player, release)
 	end
 	lastWrite[player] = os.clock()
 	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, Log = d.Log, Passes = d.Passes, Receipts = d.Receipts, Prog = d.Prog,
-		Loadouts = d.Loadouts, Season = d.Season, Club = d.Club }
+		Loadouts = d.Loadouts, Season = d.Season, Club = d.Club, Fair = d.Fair, Day = d.Day, Same = d.Same, Clears = d.Clears }
 	if release then
 		-- the last save of this session: nothing after it may write (a queued save would take the lock back)
 		loaded[player] = nil
@@ -12105,25 +12757,6 @@ function Profile.Grant(player, coins, reason)
 	return true
 end
 
--- the farming rate against one real opponent: full for FarmFree matches a day, then less each time
-function Profile.FarmRate(player, opponentId)
-	if not opponentId then
-		return 1
-	end
-	local day = math.floor(os.time() / 86400)
-	farm[player] = farm[player] or {}
-	local f = farm[player][opponentId]
-	if not f or f.Day ~= day then
-		f = { Day = day, N = 0 }
-		farm[player][opponentId] = f
-	end
-	f.N += 1
-	if f.N <= Profile.FarmFree then
-		return 1
-	end
-	return math.max(Profile.FarmMin, 1 - Profile.FarmStep * (f.N - Profile.FarmFree))
-end
-
 -- the client asks once its screens are ready (the copy sent at join may arrive before anyone listens)
 function Profile.Send(player)
 	publish(player)
@@ -12131,51 +12764,6 @@ end
 
 function Profile.Get(player)
 	return data[player]
-end
-
--- opts (match results): { Seconds = match length, Opponent = userId of a real opponent }
-function Profile.Reward(player, kind, cpuLevel, opts)
-	local d = data[player]
-	if not d then
-		return 0
-	end
-	opts = opts or {}
-	local rate = 1
-	if (kind == "Win" or kind == "Loss") then
-		if opts.Seconds and opts.Seconds < Profile.MinRewardSeconds then
-			rate = 0 -- an instant forfeit or a walkover pays nothing (the record still counts)
-		elseif opts.Opponent then
-			rate = Profile.FarmRate(player, opts.Opponent)
-		end
-	end
-	local R = SHOP.Rewards
-	local coins = 0
-	if kind == "Win" then
-		coins = cpuLevel and (R.Cpu[cpuLevel] or R.Cpu.Normal) or R.Win
-		d.Wins += 1
-	elseif kind == "Loss" then
-		coins = cpuLevel and R.CpuLoss or R.Loss
-		d.Losses += 1
-	elseif kind == "Arcade" then
-		coins = R.Arcade
-	elseif kind == "Tutorial" then
-		if d.TutorialDone then
-			return 0
-		end
-		d.TutorialDone = true
-		coins = R.Tutorial
-	end
-	if d.Vip and kind ~= "Tutorial" then
-		coins = math.floor(coins * SHOP.VipBonus + 0.5)
-	end
-	coins = math.floor(coins * rate + 0.5)
-	if coins > 0 then
-		Profile.Grant(player, coins, "reward:" .. kind)
-	else
-		changed(player)
-	end
-	net:FireClient(player, "Coins", coins, kind)
-	return coins, rate
 end
 
 -- the first-visit prompt: SKIP is remembered, so it is never asked again (the tutorial stays on the menu)
@@ -12416,7 +13004,7 @@ function Profile.Leave(player)
 	if data[player] then
 		write(player, true) -- always on leave: also gives the session lock back
 	end
-	data[player], dirty[player], lastWrite[player], loaded[player], farm[player] = nil, nil, nil, nil, nil
+	data[player], dirty[player], lastWrite[player], loaded[player] = nil, nil, nil, nil
 end
 
 return Profile
@@ -12425,14 +13013,14 @@ return Profile
 	PROGRESS  (ServerScriptService.Duels.Progress)   account level, fighter mastery, missions, login gifts
 	Rules in Duels.Progression, numbers in DuelConfig.Progression; the data lives in the profile (Prog) so it
 	saves, locks and migrates with everything else. Only real matches count (online, VS CPU, arcade), and a
-	match that paid no coins (too short, see Profile.MinRewardSeconds) pays no XP either.
+	match that paid nothing (over too soon, see RewardConfig) does not count either.
 	Nothing here can be bought, and nothing counts losing: missions are about playing.
 
 	  Progress.Join(player)                         new day / week: fresh missions, a login gift
-	  Progress.Match(player, { Won, Cpu, Fighter, Rate, Online })   after each finished match (Online: vs a player)
+	  Progress.Match(player, { Won, Fighter, Rate, Online, Xp })   after each finished match (called by Duels.Rewards)
 	  Progress.Hit(player, info, combo, model)      a hit that did damage (not blocked)
-	  Progress.Arcade(player, fighterName)          an ARCADE clear: XP, and that fighter's ending for the gallery
-	  Progress.Tutorial(player)
+	  Progress.Arcade(player, fighterName)          an ARCADE clear: that fighter's ending for the gallery
+	  Progress.Tutorial(player, xp)
 	  Progress.Reroll(player, i)                    swap daily mission i (not finished) for another, free once a day
 	  Progress.Achievements(player)                 award whatever has been earned (after every change above);
 	                                                a Roblox badge too when DuelConfig.Achievements[i].Badge > 0
@@ -12616,14 +13204,7 @@ function Progress.Match(player, r)
 		Profile.Changed(player)
 		return nil -- too short to count (the coins said the same)
 	end
-	local X = P.Xp
-	local xp
-	if r.Cpu then
-		xp = r.Won and (X.Cpu[r.Cpu] or X.Cpu.Normal) or X.CpuLoss
-	else
-		xp = r.Won and X.Win or X.Loss
-	end
-	xp = math.floor(xp * rate + 0.5)
+	local xp = math.max(0, math.floor(tonumber(r.Xp) or 0))
 	local before = g.Xp
 	addXp(player, g, xp)
 	local out = { Kind = "Match", Xp = xp, Total = g.Xp, Before = before }
@@ -12711,7 +13292,6 @@ function Progress.Arcade(player, fighter)
 	if not g then
 		return
 	end
-	addXp(player, g, P.Xp.ArcadeClear)
 	count(player, g, "ArcadeClears", 1)
 	local known = false
 	for _, r in ipairs(DuelConfig.Roster) do
@@ -12726,10 +13306,10 @@ function Progress.Arcade(player, fighter)
 	Profile.Changed(player)
 end
 
-function Progress.Tutorial(player)
+function Progress.Tutorial(player, xp)
 	local g = prog(player)
 	if g then
-		addXp(player, g, P.Xp.Tutorial)
+		addXp(player, g, xp)
 		achievements(player, g)
 		Profile.Changed(player)
 	end
@@ -13074,6 +13654,375 @@ function Report.Run(where, fn, ...)
 end
 
 return Report
+]==],
+["Reports"] = [==[--[[
+	REPORTS  (ServerScriptService.Duels.Reports)   the REPORT button, and the review list for the owner
+	A report NEVER punishes anyone by itself. It saves who, whom, why, the match and its short log (inputs, times
+	away, damage); reports from FairConfig.ReviewFrom different players put someone on the review list, where
+	the owner decides. Many different reporters AND a low behaviour score move them a little later in the queue.
+	Limits: ReportsPerHour, one per player per match, only people from your last match. The optional note goes
+	through Roblox's text filter before it is stored or shown to anyone.
+	The reporter always gets the same answer and never learns what came of it.
+	DataStores: "DuelReports_v1" key "r<userId>" = { List = { { By, Cat, Note, Match, Mode, T, Log } }, Name }
+	            "DuelReview_v1" (ordered) key "<userId>" = how many different players reported them
+	Only user ids, the name they were seen with and match numbers are kept: nothing personal.
+
+	Reports.Send(player, { Target, Category, Note }) -> ok, text     Reports.Slow(player) -> bool   Reports.Join(player)
+	Admin actions (Duels.Admin, the owner only): ReviewList, ReviewOpen id, ReviewClear id, ReviewBan id days,
+	ReviewUnban id; answered with Net "Review" { List = ... } or { Case = ... }
+]]
+local Players = game:GetService("Players")
+local DataStoreService = game:GetService("DataStoreService")
+local TextService = game:GetService("TextService")
+local RS = game:GetService("ReplicatedStorage")
+local F = require(RS:WaitForChild("Duels"):WaitForChild("FairConfig"))
+local Fair = require(script.Parent:WaitForChild("Fair"))
+local Admin = require(script.Parent:WaitForChild("Admin"))
+local Profile = require(script.Parent:WaitForChild("Profile"))
+
+local Reports = {}
+local net
+local sent = {} -- ["reporter/match/target"] = true
+local slow = {}
+local THANKS = "THANKS, WE'VE RECEIVED YOUR REPORT"
+
+local function try(what, fn)
+	local ok, a = pcall(fn)
+	if not ok then
+		warn("[Duels] reports, " .. what .. ": " .. tostring(a))
+	end
+	return ok, a
+end
+
+local cases, review
+local function stores()
+	if not cases then
+		try("open", function()
+			cases = DataStoreService:GetDataStore("DuelReports_v1")
+			review = DataStoreService:GetOrderedDataStore("DuelReview_v1")
+		end)
+	end
+	return cases, review
+end
+
+local function reporters(case, now)
+	local seen, n = {}, 0
+	for _, r in ipairs(case.List or {}) do
+		if now - (r.T or 0) < F.ReviewDays * 86400 and not seen[r.By] then
+			seen[r.By] = true
+			n += 1
+		end
+	end
+	return n
+end
+
+local function filtered(player, note)
+	if type(note) ~= "string" then
+		return ""
+	end
+	note = note:sub(1, F.NoteMax):gsub("%c", " ")
+	if not note:match("%S") then
+		return ""
+	end
+	local ok, text = pcall(function()
+		return TextService:FilterStringAsync(note, player.UserId):GetNonChatStringForBroadcastAsync()
+	end)
+	return ok and type(text) == "string" and text or "" -- (the filter did not answer: the note is dropped)
+end
+
+function Reports.Send(player, t)
+	if type(t) ~= "table" or type(t.Target) ~= "number" or t.Target == player.UserId then
+		return false, "PICK A PLAYER"
+	end
+	local cat
+	for _, c in ipairs(F.Categories) do
+		cat = cat or (c.Id == t.Category and c.Id) or nil
+	end
+	if not cat then
+		return false, "PICK A REASON"
+	end
+	local log = Fair.Log(player.UserId)
+	local row
+	for _, p in ipairs(log and log.Players or {}) do
+		row = p.Id == t.Target and p or row
+	end
+	if not row then
+		return false, "ONLY PLAYERS FROM YOUR LAST MATCH"
+	end
+	local key = player.UserId .. "/" .. log.Id .. "/" .. t.Target
+	if sent[key] then
+		return false, "YOU ALREADY REPORTED THEM FOR THIS MATCH"
+	end
+	local rec, now = Fair.Of(player), Fair.Now()
+	if not rec then
+		return false, "STILL LOADING YOUR DATA"
+	end
+	local recent = {}
+	for _, at in ipairs(rec.Reports) do
+		if now - at < 3600 then
+			table.insert(recent, at)
+		end
+	end
+	if #recent >= F.ReportsPerHour then
+		return false, "THAT IS ENOUGH REPORTS FOR THIS HOUR"
+	end
+	sent[key] = true
+	table.insert(recent, now)
+	rec.Reports = recent
+	Profile.Dirty(player)
+	local note = filtered(player, t.Note)
+	local seconds = math.max(1, row.Seconds)
+	local entry = { By = player.UserId, Cat = cat, Note = note, Match = log.Id, Mode = log.Mode, T = now,
+		Log = { PerSecond = math.floor(row.Inputs / seconds * 10) / 10, Seconds = math.floor(row.Seconds), Afk = row.Afk, Still = row.Still, Damage = row.Damage, Left = row.Left == true } }
+	local c, r = stores()
+	if c then
+		local ok, case = try("save", function()
+			return c:UpdateAsync("r" .. t.Target, function(old)
+				local v = type(old) == "table" and old or { List = {} }
+				v.List = type(v.List) == "table" and v.List or {}
+				v.Name = row.Name
+				table.insert(v.List, entry)
+				while #v.List > 40 do
+					table.remove(v.List, 1)
+				end
+				return v
+			end)
+		end)
+		if ok and type(case) == "table" and r then
+			local n = reporters(case, now)
+			if n >= F.ReviewFrom then
+				try("flag", function()
+					r:SetAsync(tostring(t.Target), n)
+				end)
+			end
+		end
+	end
+	return true, THANKS
+end
+
+-- many different reporters and a low score of their own making: a little later in the queue
+function Reports.Slow(player)
+	local rec = Fair.Of(player)
+	return slow[player] == true and rec ~= nil and rec.Score < F.SlowScore
+end
+
+function Reports.Join(player)
+	local rec = Fair.Of(player)
+	local c = rec and rec.Score < F.SlowScore and stores()
+	if c then
+		local ok, case = try("look", function()
+			return c:GetAsync("r" .. player.UserId)
+		end)
+		slow[player] = ok and type(case) == "table" and reporters(case, Fair.Now()) >= F.SlowFrom or nil
+	end
+end
+
+function Reports.Forget(player)
+	slow[player] = nil
+end
+
+-- ===== the owner's review =====
+local function id(v)
+	return type(v) == "number" and v % 1 == 0 and v > 0 and v < 2 ^ 53 and v or nil
+end
+
+local function answer(player, t)
+	if net and player.Parent then
+		net:FireClient(player, "Review", t)
+	end
+end
+
+local function openCase(player, who)
+	local c = stores()
+	local ok, case = try("open case", function()
+		return c:GetAsync("r" .. who)
+	end)
+	if not ok then
+		return false, "COULD NOT READ THE REPORTS: TRY AGAIN"
+	end
+	case = type(case) == "table" and case or { List = {} }
+	answer(player, { Case = { Id = who, Name = case.Name or tostring(who), List = case.List, Reporters = reporters(case, Fair.Now()) } })
+	return true, "REPORTS OF " .. tostring(case.Name or who)
+end
+
+local A = {}
+function A.ReviewList(player)
+	local _, r = stores()
+	local c = cases
+	if not r then
+		return false, "NO DATASTORE HERE (STUDIO: TURN ON API ACCESS)"
+	end
+	local list = {}
+	local ok = try("list", function()
+		for _, e in ipairs(r:GetSortedAsync(false, 50):GetCurrentPage()) do
+			table.insert(list, { Id = tonumber(e.key), Count = e.value })
+		end
+	end)
+	for i = 1, math.min(#list, 20) do
+		local okN, case = pcall(function()
+			return c:GetAsync("r" .. list[i].Id)
+		end)
+		list[i].Name = okN and type(case) == "table" and case.Name or tostring(list[i].Id)
+	end
+	answer(player, { List = list })
+	return ok, ok and (#list == 0 and "NOBODY TO REVIEW" or #list .. " TO REVIEW") or "COULD NOT READ THE LIST: TRY AGAIN"
+end
+
+function A.ReviewOpen(player, _, who)
+	who = id(who)
+	if not who then
+		return false, "NO SUCH PLAYER"
+	end
+	return openCase(player, who)
+end
+
+function A.ReviewClear(player, _, who)
+	who = id(who)
+	local _, r = stores()
+	if not (who and r) then
+		return false, "NO SUCH PLAYER"
+	end
+	local ok = try("clear", function()
+		r:RemoveAsync(tostring(who))
+		cases:UpdateAsync("r" .. who, function(old)
+			local v = type(old) == "table" and old or {}
+			v.List = {} -- (looked at: only new reports count from here)
+			return v
+		end)
+	end)
+	if ok then
+		A.ReviewList(player)
+	end
+	return ok, ok and "REVIEWED: TAKEN OFF THE LIST" or "NOT SAVED: TRY AGAIN"
+end
+
+function A.ReviewBan(player, _, who, days)
+	who = id(who)
+	if not who or not table.find(F.BanDays, days) then
+		return false, "NO SUCH PLAYER"
+	end
+	if who == player.UserId then
+		return false, "THAT IS YOU"
+	end
+	local ok = try("ban", function()
+		Players:BanAsync({ UserIds = { who }, Duration = days == -1 and -1 or days * 86400, DisplayReason = "Unfair play in online matches.", PrivateReason = "Reviewed by the owner in the admin panel", ApplyToUniverse = true })
+	end)
+	return ok, ok and ("BANNED " .. (days == -1 and "FOR GOOD" or "FOR " .. days .. (days == 1 and " DAY" or " DAYS"))) or "THE BAN DID NOT GO THROUGH: TRY AGAIN"
+end
+
+function A.ReviewUnban(_, _, who)
+	who = id(who)
+	if not who then
+		return false, "NO SUCH PLAYER"
+	end
+	local ok = try("unban", function()
+		Players:UnbanAsync({ UserIds = { who }, ApplyToUniverse = true })
+	end)
+	return ok, ok and "BAN LIFTED" or "THE BAN WAS NOT LIFTED: TRY AGAIN"
+end
+
+function Reports.Init(remote)
+	net = remote
+	for name, fn in pairs(A) do
+		Admin.Add(name, fn)
+	end
+end
+
+return Reports
+]==],
+["Rewards"] = [==[--[[
+	REWARDS  (ServerScriptService.Duels.Rewards)   pays a finished match (RewardConfig has every number)
+	Rewards.Match(player, c) -> result     c = RewardConfig's fields that belong to the match (Mode, Won, Cpu, Forfeit,
+	  Seconds, Perfects, Comeback, Clear) plus Fighter (name), Online and Opponent (a text naming who they
+	  fought: the same text again and again pays less). The rest (streak, first win today, coins today, VIP) is
+	  read from the player's own profile.
+	Rewards.Tutorial(player) -> coins      once per profile
+	The client gets Net "Rewards" { Lines, Coins, Xp, Won } for the results screen.
+	Saved in the profile: Day = { D (UTC day), Coins, Won }, Same = { Key, N }, Clears = { [fighter] = true }.
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local RewardConfig = require(RS.Duels:WaitForChild("RewardConfig"))
+local Profile = require(script.Parent:WaitForChild("Profile"))
+local Progress = require(script.Parent:WaitForChild("Progress"))
+
+local Rewards = { Now = os.time }
+local net
+
+local function today(d)
+	local day = math.floor(Rewards.Now() / 86400)
+	if d.Day.D ~= day then
+		d.Day = { D = day, Coins = 0, Won = false }
+	end
+	return d.Day
+end
+
+function Rewards.Match(player, c)
+	local d = Profile.Get(player)
+	if not d then
+		return nil
+	end
+	local day = today(d)
+	local st = d.Prog.Stats
+	if c.Opponent then
+		if d.Same.Key == c.Opponent then
+			d.Same.N += 1
+		else
+			d.Same = { Key = c.Opponent, N = 1 }
+		end
+	end
+	local calc = table.clone(c)
+	calc.Streak = c.Won and st.Streak + 1 or 0
+	calc.FirstWin = c.Won and not day.Won
+	calc.Same = c.Opponent and d.Same.N or 1
+	calc.Today = day.Coins
+	calc.Vip = d.Passes.Vip == true
+	calc.FirstClear = c.Clear and c.Fighter ~= nil and not d.Clears[c.Fighter]
+	local r = RewardConfig.Lines(calc)
+	if c.Won then
+		d.Wins += 1
+	else
+		d.Losses += 1
+	end
+	if r.Rate > 0 then
+		day.Won = day.Won or c.Won == true
+		if calc.FirstClear then
+			d.Clears[c.Fighter] = true
+		end
+	end
+	day.Coins += r.Coins
+	if r.Coins > 0 then
+		Profile.Grant(player, r.Coins, "match:" .. tostring(c.Mode))
+	end
+	Progress.Match(player, { Won = c.Won, Fighter = c.Fighter, Rate = r.Rate, Online = c.Online, Xp = r.Xp })
+	Profile.Changed(player)
+	r.Won = c.Won == true
+	if net and player.Parent then
+		net:FireClient(player, "Rewards", r)
+	end
+	return r
+end
+
+function Rewards.Tutorial(player)
+	local d = Profile.Get(player)
+	if not d or d.TutorialDone then
+		return 0
+	end
+	d.TutorialDone = true
+	local coins = RewardConfig.Tutorial[1]
+	Profile.Grant(player, coins, "tutorial")
+	if net then
+		net:FireClient(player, "Coins", coins, "Tutorial")
+	end
+	Progress.Tutorial(player, RewardConfig.Tutorial[2])
+	return coins
+end
+
+function Rewards.Init(remote)
+	net = remote
+end
+
+return Rewards
 ]==],
 ["Rig"] = [==[--[[
 	RIG  (ServerScriptService.Duels.Rig)
@@ -13567,7 +14516,7 @@ local GROUPS = {
 	TutorialDone = "Menu", TutorialSkip = "Menu", SaveLoadout = "Menu", UseLoadout = "Menu", Emote = "Menu", SeasonClaim = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", TrainSwap = "Menu", Board = "Menu", Reroll = "Menu",
 	PartyCreate = "Menu", PartyJoin = "Menu", PartyLeave = "Menu", PartyInvite = "Menu", PartyAnswer = "Menu", PartyTeam = "Menu",
 	PartyMode = "Menu", PartyFighter = "Menu", PartyKick = "Menu", PartyStart = "Menu", PartyMap = "Menu",
-	Admin = "Menu",
+	Admin = "Menu", Report = "Menu",
 }
 
 function Security.Group(msg)
@@ -14275,6 +15224,7 @@ DUEL_CLIENT = {
 	           every product in the ROBUX STORE (id or not) and makes its BUY a test buy.
 	  PASSES   every game pass and the club: ON / OFF
 	  SEASON   SEASON TEST (Studio only: runs the season now), +SEASON XP, PREMIUM ON / OFF, RESET
+	  REVIEW   players several others reported: read the reports and each match's short log, then clear them or ban
 	AdminPanel.Build(playerGui, net, shop)   AdminPanel.Apply(profile)   AdminPanel.Open(on)   AdminPanel.Page(name)
 	AdminPanel.Result(t)   AdminPanel.Rows() (tests: the buttons of the open page)
 ]]
@@ -14292,7 +15242,7 @@ local PRODUCTS = DuelConfig.Products
 local SLATE = Color3.fromRGB(88, 84, 122)
 local GREEN = Color3.fromRGB(64, 186, 84)
 local PURPLE = Color3.fromRGB(150, 90, 236)
-local PAGES = { "Coins", "Items", "Robux", "Passes", "Season" }
+local PAGES = { "Coins", "Items", "Robux", "Passes", "Season", "Review" }
 local ui = {}
 local net, shop
 
@@ -14496,6 +15446,58 @@ function BUILD.Season(d)
 	})
 end
 
+-- REVIEW: { List } or { Case } from the server (Duels.Reports)
+local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
+function BUILD.Review()
+	local r = AdminPanel.Reviews or {}
+	if not r.Case then
+		row(1, "REPORTED PLAYERS: " .. (r.List and #r.List or "-"), FairConfig.ReviewFrom .. " DIFFERENT PLAYERS REPORTED THEM. NOTHING HAPPENS UNTIL YOU DECIDE", { { Name = "LOAD", Label = "LOAD", Color = GREEN, Fn = function()
+			send("ReviewList")
+		end } })
+		for i, e in ipairs(r.List or {}) do
+			row(i + 1, tostring(e.Name), "REPORTED BY " .. tostring(e.Count) .. " PLAYERS  /  ID " .. tostring(e.Id), { { Name = "OPEN", Label = "OPEN", Color = PURPLE, Fn = function()
+				send("ReviewOpen", e.Id)
+			end } })
+		end
+		return
+	end
+	local c = r.Case
+	row(1, tostring(c.Name) .. "  /  ID " .. tostring(c.Id), tostring(c.Reporters) .. " DIFFERENT PLAYERS, " .. #c.List .. " REPORTS", {
+		{ Name = "BACK", Label = "BACK", Fn = function()
+			AdminPanel.Reviews = { List = AdminPanel.Reviews.List }
+			AdminPanel.Refresh()
+		end },
+		{ Name = "CLEAR", Label = "NOTHING WRONG", Color = GREEN, W = 0.22, Fn = function()
+			send("ReviewClear", c.Id)
+		end },
+	})
+	local bans = {}
+	for _, days in ipairs(FairConfig.BanDays) do
+		local key = "Ban" .. days
+		table.insert(bans, { Name = "BAN" .. (days == -1 and "ALWAYS" or days), Label = armed == key and "SURE?" or (days == -1 and "FOR GOOD" or days .. (days == 1 and " DAY" or " DAYS")), Color = C.Red, W = 0.11, Fn = arm(key, function()
+			send("ReviewBan", c.Id, days)
+		end) })
+	end
+	table.insert(bans, { Name = "UNBAN", Label = "LIFT BAN", Color = GREEN, W = 0.11, Fn = function()
+		send("ReviewUnban", c.Id)
+	end })
+	row(2, "BAN", "THEY SEE: UNFAIR PLAY IN ONLINE MATCHES", bans)
+	for i = #c.List, 1, -1 do
+		local e = c.List[i]
+		local l = type(e.Log) == "table" and e.Log or {}
+		row(#ui.Rows + 1, string.upper(tostring(e.Cat)) .. "  " .. tostring(e.Mode) .. (e.Note ~= "" and ("  \"" .. tostring(e.Note) .. "\"") or ""), string.format("INPUTS/S %s   AWAY %s   STILL ROUNDS %s   DAMAGE %s   FOUGHT %s S%s", tostring(l.PerSecond), tostring(l.Afk), tostring(l.Still), tostring(l.Damage), tostring(l.Seconds), l.Left and "   LEFT" or ""), {})
+	end
+end
+
+function AdminPanel.Review(t)
+	if type(t) == "table" then
+		AdminPanel.Reviews = { List = t.List or (AdminPanel.Reviews and AdminPanel.Reviews.List), Case = t.Case }
+		if AdminPanel.Current == "Review" then
+			AdminPanel.Refresh()
+		end
+	end
+end
+
 function AdminPanel.Refresh()
 	if not ui.Box then
 		return
@@ -14596,7 +15598,7 @@ function AdminPanel.Build(pg, remote, shopScreen)
 	end)
 	ui.Tabs = {}
 	for i, name in ipairs(PAGES) do
-		local b = button(box, "Tab_" .. name:upper(), name:upper(), { Position = UDim2.fromScale(0.03 + (i - 1) * 0.19, 0.11), Size = UDim2.fromScale(0.18, 0.06) }, SLATE)
+		local b = button(box, "Tab_" .. name:upper(), name:upper(), { Position = UDim2.fromScale(0.03 + (i - 1) * 0.158, 0.11), Size = UDim2.fromScale(0.15, 0.06) }, SLATE)
 		b.Activated:Connect(function()
 			AdminPanel.Page(name)
 		end)
@@ -17770,6 +18772,95 @@ function CombatHud.Step(now, dt)
 end
 
 return CombatHud
+]==],
+["Confirm"] = [==[--[[
+	CONFIRM  (StarterPlayerScripts.Duels.Confirm)   one window that asks before something that cannot be undone
+	Over the menus and the fight (ScreenGui "DuelOver"). ENTER / A = yes, BACKSPACE / B = no.
+	Confirm.Build(gui)   Confirm.Ask({ Title, Text, Yes, No, Color }, fn)   No = false: only one button (a notice)
+	Confirm.Open -> bool   Confirm.OnKey(keyCode) -> true when it took the key   Confirm.Close()
+]]
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+
+local Confirm = { Open = false }
+local C = Kit.C
+local ui = {}
+local onYes
+
+local function button(name, x, color, fn)
+	local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = true, BackgroundColor3 = color, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(x, 0.93), Size = UDim2.fromScale(0.42, 0.3), ZIndex = 62 }, ui.Box)
+	Kit.make("UIStroke", { Color = C.Paper, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	Kit.text(b, { Name = "Label", Text = "", ZIndex = 63, Position = UDim2.fromScale(0.06, 0.28), Size = UDim2.fromScale(0.88, 0.44), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	b.Activated:Connect(fn)
+	return b
+end
+
+function Confirm.Close()
+	Confirm.Open = false
+	onYes = nil
+	if ui.Veil then
+		ui.Veil.Visible = false
+	end
+end
+
+function Confirm.Build(gui)
+	-- the veil takes every press, so nothing behind the window can be hit
+	ui.Veil = Kit.make("TextButton", { Name = "Confirm", Text = "", AutoButtonColor = false, Visible = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.4, Size = UDim2.fromScale(1, 1), ZIndex = 60 }, gui)
+	ui.Box = Kit.panel(ui.Veil, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.46), ZIndex = 61 })
+	ui.Box.BackgroundTransparency = 0
+	Kit.make("UISizeConstraint", { MaxSize = Vector2.new(860, 380) }, ui.Box)
+	ui.Title = Kit.text(ui.Box, { Name = "Title", Text = "", TextColor3 = C.Gold, ZIndex = 62, Position = UDim2.fromScale(0.05, 0.08), Size = UDim2.fromScale(0.9, 0.13) })
+	ui.Text = Kit.text(ui.Box, { Name = "Body", Text = "", TextWrapped = true, ZIndex = 62, Position = UDim2.fromScale(0.06, 0.26), Size = UDim2.fromScale(0.88, 0.32) })
+	Kit.cap(ui.Text, 24)
+	ui.Yes = button("Btn_YES", 0.27, C.Red, function()
+		local fn = onYes
+		UISound.Play("Confirm")
+		Confirm.Close()
+		if fn then
+			fn()
+		end
+	end)
+	ui.No = button("Btn_NO", 0.73, C.Plum, function()
+		UISound.Play("Back")
+		Confirm.Close()
+	end)
+end
+
+function Confirm.Ask(t, fn)
+	if not ui.Veil then
+		return
+	end
+	ui.Title.Text = t.Title or "ARE YOU SURE?"
+	ui.Text.Text = t.Text or ""
+	ui.Yes.Label.Text = t.Yes or "YES"
+	ui.Yes.BackgroundColor3 = t.Color or C.Red
+	ui.No.Visible = t.No ~= false
+	ui.No.Label.Text = t.No or "NO"
+	ui.Yes.Position = UDim2.fromScale(t.No == false and 0.5 or 0.27, 0.93)
+	onYes = fn
+	Confirm.Open = true
+	ui.Veil.Visible = true
+	UISound.Play("Confirm")
+end
+
+function Confirm.OnKey(k)
+	if not Confirm.Open then
+		return false
+	end
+	if k == Enum.KeyCode.Return or k == Enum.KeyCode.ButtonA then
+		local fn = onYes
+		Confirm.Close()
+		if fn then
+			fn()
+		end
+	elseif k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+		UISound.Play("Back")
+		Confirm.Close()
+	end
+	return true
+end
+
+return Confirm
 ]==],
 ["CosmeticFx"] = [==[--[[
 	COSMETIC FX  (StarterPlayerScripts.Duels.CosmeticFx)   how every cosmetic LOOKS, drawn in pixels (no uploads)
@@ -23018,7 +24109,8 @@ return MatchLink
 	  ROUND    "ROUND 2" / "FINAL ROUND" drops in, then "FIGHT!" flashes as control is handed over
 	  ROUND END "K.O." / "PERFECT" / "TIME" / "DRAW", and who took the round
 	  RESULTS  the winner's art in their victory pose, "<NAME> WINS", both players' max combo and damage,
-	           and REMATCH / CHARACTERS / MAIN MENU (online, the rematch waits for both players)
+	           what the match paid, line by line (RewardBox), and along the bottom REMATCH / CHARACTERS / MAIN MENU
+	           and, online, REPORT (the rematch waits for both players)
 
 	MatchScreens.Build(hud, router, net)   MatchScreens.Step(now)
 	MatchScreens.Locked() -> true while the fighters may not move (intro, round end, results)
@@ -23032,6 +24124,8 @@ local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local Maps = require(RS.Duels:WaitForChild("Maps"))
+local RewardBox = require(script.Parent:WaitForChild("RewardBox"))
+local ReportScreen = require(script.Parent:WaitForChild("ReportScreen"))
 
 local MatchScreens = {}
 local C = DuelConfig.Ui
@@ -23133,15 +24227,15 @@ function MatchScreens.Build(hud, r, remote)
 	-- the podium: three stepped blocks, the top one in the winner's colour with a white lip
 	ui.ResPodium = {}
 	for i, d in ipairs({ { 0.2, 0.035 }, { 0.26, 0.035 }, { 0.32, 0.04 } }) do
-		local y = 0.865 + (i - 1) * 0.035
+		local y = 0.775 + (i - 1) * 0.03
 		local blk = Kit.make("Frame", { Name = "Step" .. i, BackgroundColor3 = i == 1 and C.Red or (i == 2 and PX.Panel or PX.Night), BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.27, y), Size = UDim2.fromScale(d[1], d[2] + 0.002), ZIndex = 35 + (4 - i) }, res)
 		Kit.make("UIStroke", { Color = PX.Black, Thickness = 3 }, blk)
 		Kit.make("Frame", { Name = "Lip", BackgroundColor3 = PX.White, BackgroundTransparency = i == 1 and 0 or 0.7, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 3), ZIndex = 39 }, blk)
 		ui.ResPodium[i] = blk
 	end
 	-- the winner's VICTORY ANIMATION cosmetic plays behind them
-	ui.ResVictory = Kit.make("Frame", { Name = "VictoryFx", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.27, 0.9), Size = UDim2.fromScale(0.5, 0.72), ZIndex = 41 }, res)
-	ui.ResArt = Kit.make("Frame", { Name = "ArtBox", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.27, 0.875), Size = UDim2.fromScale(0.34, 0.56), ZIndex = 40 }, res)
+	ui.ResVictory = Kit.make("Frame", { Name = "VictoryFx", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.27, 0.81), Size = UDim2.fromScale(0.5, 0.66), ZIndex = 41 }, res)
+	ui.ResArt = Kit.make("Frame", { Name = "ArtBox", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.27, 0.785), Size = UDim2.fromScale(0.34, 0.5), ZIndex = 40 }, res)
 	-- twinkles round the winner: little pixel crosses that blink
 	ui.Twinkles = {}
 	for i, pos in ipairs({ { 0.12, 0.42 }, { 0.42, 0.38 }, { 0.09, 0.66 }, { 0.45, 0.6 }, { 0.17, 0.33 }, { 0.38, 0.75 } }) do
@@ -23163,7 +24257,7 @@ function MatchScreens.Build(hud, r, remote)
 	ui.ResWinner = bigText(res, { Name = "Winner", Text = "", TextColor3 = C.Paper, ZIndex = 46, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.185), Size = UDim2.fromScale(0.7, 0.09), Rotation = -4 })
 	ui.ResTitle = Kit.text(res, { Name = "WinnerTitle", Text = "", TextColor3 = C.Gold, ZIndex = 46, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.258), Size = UDim2.fromScale(0.4, 0.035), Rotation = -4, TextStrokeTransparency = 0, TextStrokeColor3 = PX.Black })
 	-- MATCH STATS: an 8-bit framed table, each row with the fighter's face and a bar for their share of damage
-	local stats = Kit.make("Frame", { Name = "Stats", BackgroundColor3 = PX.Panel, BorderSizePixel = 0, Position = UDim2.fromScale(0.52, 0.35), Size = UDim2.fromScale(0.4, 0.29), ZIndex = 44 }, res)
+	local stats = Kit.make("Frame", { Name = "Stats", BackgroundColor3 = PX.Panel, BorderSizePixel = 0, Position = UDim2.fromScale(0.52, 0.325), Size = UDim2.fromScale(0.4, 0.23), ZIndex = 44 }, res)
 	Kit.make("UIStroke", { Name = "Edge", Color = PX.Black, Thickness = 3 }, stats)
 	local line = Kit.make("Frame", { Name = "Line", BackgroundTransparency = 1, Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6), ZIndex = 45 }, stats)
 	Kit.make("UIStroke", { Color = PX.White, Thickness = 2 }, line)
@@ -23195,15 +24289,18 @@ function MatchScreens.Build(hud, r, remote)
 	ui.Stats[11].Text = "FIGHTER"
 	ui.Stats[12].Text = "MAX COMBO"
 	ui.Stats[13].Text = "DAMAGE"
+	RewardBox.Build(res)
+	-- the buttons: one row along the bottom, each big enough for a thumb
 	ui.ResButtons = {}
-	local function button(label, y, fn, primary)
+	local function button(label, i, fn, primary)
+		local x = 0.04 + (i - 1) * 0.232
 		local base = primary and C.Red or PX.Panel
-		local b = Kit.make("TextButton", { Name = "Btn_" .. label:gsub("%W", ""), Text = "", AutoButtonColor = false, BackgroundColor3 = base, BorderSizePixel = 0, Position = UDim2.fromScale(0.52, y), Size = UDim2.fromScale(0.4, 0.068), ZIndex = 44 }, res)
+		local b = Kit.make("TextButton", { Name = "Btn_" .. label:gsub("%W", ""), Text = "", AutoButtonColor = false, BackgroundColor3 = base, BorderSizePixel = 0, Position = UDim2.fromScale(x, 0.85), Size = UDim2.fromScale(0.222, 0.135), ZIndex = 44 }, res)
 		Kit.make("UIStroke", { Name = "Edge", Color = PX.Black, Thickness = 3 }, b)
 		local lineF = Kit.make("Frame", { Name = "Line", BackgroundTransparency = 1, Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6), ZIndex = 45 }, b)
 		local ls = Kit.make("UIStroke", { Color = primary and PX.White or PX.Grey, Thickness = 2 }, lineF)
 		Kit.make("Frame", { Name = "Shade", BackgroundColor3 = PX.Black, BackgroundTransparency = 0.6, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 5), ZIndex = 45 }, b)
-		local l = Kit.text(b, { Name = "Label", Text = label, ZIndex = 46, Position = UDim2.fromScale(0.06, 0.24), Size = UDim2.fromScale(0.88, 0.5), TextStrokeTransparency = 0, TextStrokeColor3 = PX.Black })
+		local l = Kit.text(b, { Name = "Label", Text = label, ZIndex = 46, Position = UDim2.fromScale(0.06, 0.3), Size = UDim2.fromScale(0.88, 0.4), TextStrokeTransparency = 0, TextStrokeColor3 = PX.Black })
 		b.MouseEnter:Connect(function()
 			ls.Color = C.Gold
 			UISound.Play("Hover")
@@ -23215,10 +24312,10 @@ function MatchScreens.Build(hud, r, remote)
 			UISound.Play("Select")
 			fn(b, l)
 		end)
-		table.insert(ui.ResButtons, { B = b, Y = y })
+		table.insert(ui.ResButtons, { B = b, X = x })
 		return b
 	end
-	ui.Rematch = button("REMATCH", 0.68, function(_, l)
+	ui.Rematch = button("REMATCH", 1, function(_, l)
 		if l.Text == "NEXT MATCH" then
 			router.NextMatch(wsa("Mode", "Casual1"))
 			return
@@ -23233,7 +24330,7 @@ function MatchScreens.Build(hud, r, remote)
 		end
 	end, true)
 	ui.ArcadeLine = Kit.text(res, { Name = "ArcadeLine", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 46, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromScale(0.6, 0.04), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-	ui.Second = button("CHARACTERS", 0.76, function(_, l)
+	ui.Second = button("CHARACTERS", 2, function(_, l)
 		if l.Text == "NEXT MATCH" then
 			router.NextMatch(wsa("Mode", "Casual1"))
 			return
@@ -23245,8 +24342,11 @@ function MatchScreens.Build(hud, r, remote)
 		end
 		router.Go("Select", router.LastIntent or "queue")
 	end)
-	button("MAIN MENU", 0.84, function()
+	button("MAIN MENU", 3, function()
 		router.ToHome()
+	end)
+	ui.ReportBtn = button("REPORT", 4, function()
+		ReportScreen.Show()
 	end)
 	return root
 end
@@ -23446,18 +24546,18 @@ function MatchScreens.Step(now)
 			end
 		end
 		ui.Rematch.Label.Text = "REMATCH"
-		-- entrance: the band sweeps across, the outcome drops in, the stats and buttons slide in from the right
+		-- entrance: the band sweeps across, the outcome drops in, the stats slide in from the right, the buttons from below
 		local quick = Kit.ReduceMotion
 		Kit.anim(quick and 0.01 or 0.4, function(k)
 			ui.ResBand.Size = UDim2.fromScale(1.2 * k, 0.16)
 			ui.ResBandEdge.Size = UDim2.fromScale(1.2 * k, 0.012)
 			ui.ResOutcome.Position = UDim2.fromScale(0.5, 0.075 - 0.06 * (1 - k))
-			ui.ResStats.Position = UDim2.fromScale(0.52 + 0.5 * (1 - k), 0.35)
+			ui.ResStats.Position = UDim2.fromScale(0.52 + 0.5 * (1 - k), 0.325)
 		end)
 		for i, rb in ipairs(ui.ResButtons) do
 			Kit.anim(quick and 0.01 or (0.35 + i * 0.08), function(k)
 				local kk = math.clamp(k * (1 + i * 0.25) - i * 0.25, 0, 1)
-				rb.B.Position = UDim2.fromScale(0.52 + 0.5 * (1 - kk), rb.Y)
+				rb.B.Position = UDim2.fromScale(rb.X, 0.85 + 0.2 * (1 - kk))
 			end)
 		end
 		-- the fight HUD and the touch buttons step aside for the results
@@ -23485,6 +24585,10 @@ function MatchScreens.Step(now)
 		end
 	end
 	ui.Res.Visible = over
+	RewardBox.Step(os.clock(), over)
+	if phase == "intro" or phase == "fight" then
+		RewardBox.Set(nil)
+	end
 	if over and ui.ResAt then
 		-- the celebration: rings pulse out, twinkles blink, confetti falls (all still with REDUCE MOTION)
 		local still = Kit.ReduceMotion
@@ -23524,7 +24628,7 @@ function MatchScreens.Step(now)
 				ui.Rematch.Label.Text = "CONTINUE"
 			end
 		elseif res == "clear" then
-			ui.ArcadeLine.Text = "ARCADE CLEAR!  +" .. DuelConfig.Shop.Rewards.Arcade .. " COINS"
+			ui.ArcadeLine.Text = "ARCADE CLEAR!"
 			ui.Rematch.Label.Text = "ARCADE CLEAR!"
 		end
 	end
@@ -23534,6 +24638,10 @@ function MatchScreens.Step(now)
 		local alone = online and wsa("NoRematch", false)
 		if alone then
 			ui.Rematch.Label.Text = "NEXT MATCH"
+		end
+		ui.ReportBtn.Visible = online and ReportScreen.Any()
+		if wsa("Kind", "") == "party" then
+			RewardBox.Note("PRIVATE MATCH: NO REWARDS")
 		end
 		ui.Second.Label.Text = online and not alone and "NEXT MATCH" or "CHARACTERS"
 	end
@@ -23599,6 +24707,10 @@ local Modes = require(RS.Duels:WaitForChild("Modes"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 local BoardScreen = require(script.Parent:WaitForChild("BoardScreen"))
 local PartyScreen = require(script.Parent:WaitForChild("PartyScreen"))
+local Confirm = require(script.Parent:WaitForChild("Confirm"))
+local ReportScreen = require(script.Parent:WaitForChild("ReportScreen"))
+local RewardBox = require(script.Parent:WaitForChild("RewardBox"))
+local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
 local PlayScreen = require(script.Parent:WaitForChild("PlayScreen"))
 
 local Input = require(script.Parent:WaitForChild("Input"))
@@ -23956,6 +25068,10 @@ local function buildGame()
 		Menu.Pause(false, true)
 		Menu.Go("Settings", "controls")
 	end)
+	row("REPORT A PLAYER", function()
+		Menu.Pause(false, true)
+		ReportScreen.Show()
+	end, "online").Name = "Btn_REPORT"
 	row("LEAVE TUTORIAL", function()
 		Menu.Pause(false)
 		Menu.ToHome()
@@ -23969,7 +25085,7 @@ local function buildGame()
 		local tut = Tutorial.Active
 		local shown = {}
 		for _, r in ipairs(rows) do
-			local show = r.Only == nil or (r.Only == "tutorial" and tut) or (r.Only == "training" and training)
+			local show = r.Only == nil or (r.Only == "online" and MatchLink.Get("Kind", "") == "online" and ReportScreen.Any()) or (r.Only == "tutorial" and tut) or (r.Only == "training" and training)
 				or (r.Only == "partner" and training and not tut)
 			if r.B.Name == "Btn_QUITTOMENU" and tut then
 				show = false
@@ -24126,7 +25242,24 @@ function Menu.RankedLock()
 	if d.Prog and Progression.LevelOf(d.Prog.Xp) < Modes.RankedLevel then
 		return "OPENS AT LEVEL " .. Modes.RankedLevel
 	end
+	if type(d.Fair) == "table" then
+		return FairConfig.Block(FairConfig.Clean(d.Fair), Modes.Get("Ranked1"), os.time())
+	end
 	return nil
+end
+
+-- what leaving right now would cost (nil = nothing): a running online match with players still in it
+function Menu.LeaveCost()
+	local phase = MatchLink.Get("DuelPhase", "none")
+	local mode = Modes.Get(MatchLink.Get("Mode", ""))
+	if not mode or MatchLink.Get("Kind", "") ~= "online" or MatchLink.Get("DuelPausedUntil", 0) > 0 or not (phase == "intro" or phase == "fight" or phase == "ko") then
+		return nil
+	end
+	local rec = FairConfig.Clean(Menu.Data and Menu.Data.Fair)
+	if phase == "intro" and not mode.Ranked and MatchLink.Get("DuelRound", 1) == 1 then
+		return "LEAVING A MATCH YOU JUST FOUND LOWERS YOUR BEHAVIOUR SCORE. LEAVE?"
+	end
+	return FairConfig.LeaveText(rec, mode, os.time())
 end
 
 -- the online results: straight back in line for the same mode with the same fighter
@@ -24135,7 +25268,14 @@ function Menu.NextMatch(modeId)
 	net:FireServer("Queue", modeId, Menu.Chosen)
 end
 
-function Menu.ToHome()
+function Menu.ToHome(sure)
+	local cost = not sure and Menu.LeaveCost()
+	if cost then
+		Confirm.Ask({ Title = "LEAVE THE MATCH?", Text = cost, Yes = "LEAVE", No = "KEEP FIGHTING" }, function()
+			Menu.ToHome(true)
+		end)
+		return
+	end
 	Tutorial.Stop()
 	net:FireServer("Leave")
 	UISound.Play("Back")
@@ -24209,6 +25349,8 @@ function Menu.Init(remote)
 	-- over the menus AND the fight: the online queue and the short notes
 	local over = Kit.make("ScreenGui", { Name = "DuelOver", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 20 }, pg)
 	QueueBox.Build(over, Menu, net)
+	ReportScreen.Build(over, net)
+	Confirm.Build(over)
 	toast = Kit.text(over, { Name = "Toast", Text = "", Visible = false, TextColor3 = C.Gold, BackgroundTransparency = 0.15, BackgroundColor3 = C.Ink, ZIndex = 40, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.5, 0.04) })
 
 	TutorialPrompt.Build(gui, Menu, net) -- the first-visit "play the tutorial?" window over the home page
@@ -24228,6 +25370,15 @@ function Menu.Init(remote)
 			PartyScreen.Invite(gui, a)
 		elseif msg == "PartyNote" and type(a) == "string" then
 			Menu.Toast(a, 3)
+		elseif msg == "Rewards" then
+			RewardBox.Set(a)
+		elseif msg == "People" or msg == "ReportResult" then
+			ReportScreen.Net(msg, a)
+		elseif msg == "Review" then
+			AdminPanel.Review(a)
+		elseif msg == "Removed" and type(a) == "string" then -- taken out of a match for being away
+			Menu.Go("Main")
+			Confirm.Ask({ Title = "YOU WERE AWAY", Text = a, Yes = "OK", No = false })
 		elseif msg == "Settings" then
 			SettingsScreen.Apply(a)
 		elseif msg == "AdminResult" and type(a) == "table" then
@@ -24284,6 +25435,9 @@ function Menu.Init(remote)
 			return
 		end
 		if processed then
+			return
+		end
+		if Confirm.OnKey(io.KeyCode) or ReportScreen.OnKey(io.KeyCode) then -- (a window over everything takes the keys)
 			return
 		end
 		if Menu.Current == "Game" then
@@ -26498,7 +27652,8 @@ return PlayScreen
 ["ProfileScreen"] = [==[--[[
 	PROFILE SCREEN  (StarterPlayerScripts.Duels.ProfileScreen)
 	  CARD          level, equipped title and banner, favourite fighter, wins / losses / win rate, best combo,
-	                best win streak, endings seen, achievements earned
+	                best win streak, endings seen, achievements earned, BEHAVIOUR score
+	  REPORT        report someone from your last online match (ReportScreen)
 	  ACHIEVEMENTS  every one in DuelConfig.Achievements: done, or how far along (x / goal)
 	  ENDINGS       the gallery: one tile per fighter; an ending you have seen plays again (EndingScreen)
 	Everything comes from the server (Net "Profile": Wins, Losses, Equipped, TutorialDone, Prog); this screen
@@ -26508,17 +27663,19 @@ return PlayScreen
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
+local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
 local Endings = require(RS.Duels:WaitForChild("Endings"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local EndingScreen = require(script.Parent:WaitForChild("EndingScreen"))
+local ReportScreen = require(script.Parent:WaitForChild("ReportScreen"))
 
 local ProfileScreen = { Data = nil }
 local C = Kit.C
 local ui = {}
 local router
 
-local LABEL = { WinRate = "WIN RATE", BestCombo = "BEST COMBO", Streak = "WIN STREAK" }
+local LABEL = { Behaviour = "BEHAVIOUR", WinRate = "WIN RATE", BestCombo = "BEST COMBO", Streak = "WIN STREAK" }
 local function line(parent, name, y)
 	local row = Kit.make("Frame", { Name = name, BackgroundTransparency = 1, Position = UDim2.fromScale(0, y), Size = UDim2.fromScale(1, 0.09) }, parent)
 	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Plum, BackgroundTransparency = 0.4, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 1) }, row)
@@ -26566,6 +27723,9 @@ local function refresh()
 	ui.Card.WinRate.Text = (wins + losses) > 0 and (math.floor(wins / (wins + losses) * 100 + 0.5) .. "%") or "-"
 	ui.Card.BestCombo.Text = (st.BestCombo or 0) > 0 and (st.BestCombo .. " HITS") or "-"
 	ui.Card.Streak.Text = (st.Streak or 0) .. "  (BEST " .. (st.BestStreak or 0) .. ")"
+	local score = type(d.Fair) == "table" and tonumber(d.Fair.Score) or FairConfig.Start
+	ui.Card.Behaviour.Text = score .. (score < FairConfig.Start and "  (+1 PER FINISHED MATCH)" or " / " .. FairConfig.Start)
+	ui.Card.Behaviour.TextColor3 = score < FairConfig.RankedScore and C.Red or C.Paper
 	local seen = 0
 	for _ in pairs(g.Endings or {}) do
 		seen += 1
@@ -26626,8 +27786,8 @@ function ProfileScreen.Build(r, stage)
 	ui.PlateLevel = Kit.text(badge, { Name = "Level", Text = "1", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0.4), Size = UDim2.fromScale(0.8, 0.52) })
 	local inner = Kit.make("Frame", { Name = "Rows", BackgroundTransparency = 1, Position = UDim2.fromScale(0.06, 0.25), Size = UDim2.fromScale(0.88, 0.73) }, card)
 	ui.Card = {}
-	for i, k in ipairs({ "Level", "Title", "Banner", "Favourite", "Record", "WinRate", "BestCombo", "Streak", "Endings", "Achievements" }) do
-		ui.Card[k] = line(inner, k, (i - 1) * 0.1)
+	for i, k in ipairs({ "Level", "Title", "Banner", "Favourite", "Record", "WinRate", "BestCombo", "Streak", "Endings", "Achievements", "Behaviour" }) do
+		ui.Card[k] = line(inner, k, (i - 1) * 0.091)
 	end
 	ui.Card.Level.TextColor3 = C.Gold
 	-- achievements
@@ -26676,6 +27836,10 @@ function ProfileScreen.Build(r, stage)
 		UISound.Play("Select")
 		router.Go("Boards")
 	end)
+	local rp = Kit.make("TextButton", { Name = "Btn_REPORT", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Plum, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.26, 0.97), Size = UDim2.fromScale(0.18, 0.06) }, box)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, rp)
+	Kit.text(rp, { Name = "Label", Text = "REPORT", Position = UDim2.fromScale(0.08, 0.24), Size = UDim2.fromScale(0.84, 0.52) })
+	rp.Activated:Connect(ReportScreen.Show)
 	local back = Kit.make("TextButton", { Name = "Btn_BACK", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.96, 0.97), Size = UDim2.fromScale(0.14, 0.06) }, box)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, back)
 	Kit.icon(back, "Back", C.Paper, { Name = "Icon", Position = UDim2.fromScale(0.06, 0.18), Size = UDim2.fromScale(0.14, 0.64) })
@@ -26843,9 +28007,7 @@ function ProgressScreen.Event(t)
 		return
 	end
 	local msg
-	if t.Kind == "Match" and type(t.Xp) == "number" and t.Xp > 0 then
-		msg = "+" .. t.Xp .. " XP"
-	elseif t.Kind == "Level" then
+	if t.Kind == "Level" then -- (a match's own XP is on the results screen: RewardBox)
 		local it = t.Title and DuelConfig.ShopById[t.Title]
 		msg = "LEVEL " .. tostring(t.Level) .. "!  +" .. tostring(t.Coins) .. " COINS" .. (it and ("  TITLE: " .. it.Name) or "")
 	elseif t.Kind == "Mission" then
@@ -26959,7 +28121,8 @@ return ProgressScreen
 	  CASUAL    after Modes.CpuAfter seconds also PLAY WITH CPUS (they are always labelled CPU). Ranked never
 	  FOUND     "MATCH FOUND!" until the match starts
 	  HELD      a ranked opponent lost connection: how long they still have to come back (DuelPausedUntil)
-	QueueBox.Build(gui, router, net)   QueueBox.Step()   QueueBox.State -> "" | "looking" | "found" | "held"
+	AWAY      online, no input for a while: press anything before the time runs out (player attribute AfkAt)
+	QueueBox.Build(gui, router, net)   QueueBox.Step()   QueueBox.State -> "" | "looking" | "found" | "held" | "away"
 ]]
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -27024,6 +28187,10 @@ function QueueBox.Step()
 		QueueBox.State = "held"
 		line.Text = "OPPONENT LOST CONNECTION"
 		hint.Text = "THEY HAVE " .. clock(held - now) .. " TO COME BACK"
+	elseif (me:GetAttribute("AfkAt") or 0) > now then
+		QueueBox.State = "away"
+		line.Text = "ARE YOU THERE?"
+		hint.Text = "PRESS ANYTHING. OUT OF THE MATCH IN " .. clock(me:GetAttribute("AfkAt") - now)
 	else
 		QueueBox.State = ""
 	end
@@ -27031,12 +28198,285 @@ function QueueBox.Step()
 	cancel.Visible = QueueBox.State == "looking"
 	cpu.Visible = offer
 	cancel.Position = offer and BOTH or ONE
-	if QueueBox.State ~= was and QueueBox.State == "found" then
+	if QueueBox.State ~= was and (QueueBox.State == "found" or QueueBox.State == "away") then
 		UISound.Play("Confirm")
 	end
 end
 
 return QueueBox
+]==],
+["ReportScreen"] = [==[--[[
+	REPORT SCREEN  (StarterPlayerScripts.Duels.ReportScreen)   report a player from your last online match
+	Opened from the results, the pause menu of an online match and your profile. Pick who, pick why, add a short
+	note if you like, SEND. The server checks everything again (Duels.Reports), filters the note, and always
+	answers the same way: you are never told what came of it. Roblox's own report (bad chat, names, anything
+	against the Roblox rules) is in Roblox's menu; games cannot open it themselves, so the window says where.
+	ReportScreen.Build(gui, net)   ReportScreen.Show()   ReportScreen.Close()   ReportScreen.Any() -> bool
+	ReportScreen.Net(msg, t)   messages "People" { List = { { Id, Name } } } and "ReportResult" { Ok, Text }
+	ReportScreen.OnKey(keyCode) -> true when it took the key
+]]
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local FairConfig = require(RS:WaitForChild("Duels"):WaitForChild("FairConfig"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+
+local ReportScreen = { Open = false, People = {}, Target = nil, Category = nil }
+local C = Kit.C
+local ui = { Who = {}, Why = {} }
+local net
+
+local function button(parent, name, label, pos, size, color, fn)
+	local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = true, BackgroundColor3 = color, Position = pos, Size = size, ZIndex = 52 }, parent)
+	Kit.make("UIStroke", { Name = "Edge", Color = C.Ink, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	local l = Kit.text(b, { Name = "Label", Text = label, ZIndex = 53, Position = UDim2.fromScale(0.05, 0.26), Size = UDim2.fromScale(0.9, 0.48) })
+	Kit.cap(l, 22)
+	b.Activated:Connect(fn)
+	return b
+end
+
+local function mark()
+	for _, w in ipairs(ui.Who) do
+		w.B.Visible = w.Id ~= nil
+		w.B.BackgroundColor3 = w.Id ~= nil and w.Id == ReportScreen.Target and C.Red or C.Plum
+	end
+	for id, b in pairs(ui.Why) do
+		b.BackgroundColor3 = id == ReportScreen.Category and C.Red or C.Plum
+	end
+	local ready = ReportScreen.Target ~= nil and ReportScreen.Category ~= nil and not ReportScreen.Sent
+	ui.Send.BackgroundColor3 = ready and C.Red or C.Coal
+	ui.Send.Label.TextTransparency = ready and 0 or 0.5
+end
+
+function ReportScreen.Any()
+	return #ReportScreen.People > 0
+end
+
+function ReportScreen.Close()
+	ReportScreen.Open = false
+	if ui.Veil then
+		ui.Veil.Visible = false
+	end
+end
+
+function ReportScreen.Show()
+	if not ui.Veil then
+		return
+	end
+	ReportScreen.Open, ReportScreen.Sent = true, false
+	ReportScreen.Target, ReportScreen.Category = nil, nil
+	for i, w in ipairs(ui.Who) do
+		local p = ReportScreen.People[i]
+		w.Id = p and p.Id
+		w.B.Label.Text = p and p.Name:upper() or ""
+	end
+	if #ReportScreen.People == 1 then
+		ReportScreen.Target = ReportScreen.People[1].Id
+	end
+	ui.Note.Text = ""
+	ui.Answer.Text = #ReportScreen.People == 0 and "PLAY AN ONLINE MATCH FIRST" or ""
+	mark()
+	ui.Veil.Visible = true
+	UISound.Play("Confirm")
+end
+
+function ReportScreen.Submit()
+	if ReportScreen.Sent or not (ReportScreen.Target and ReportScreen.Category) then
+		UISound.Play("Back")
+		ui.Answer.Text = not ReportScreen.Target and "WHO WAS IT?" or (not ReportScreen.Category and "WHAT HAPPENED?" or ui.Answer.Text)
+		return
+	end
+	ReportScreen.Sent = true
+	ui.Answer.Text = "SENDING..."
+	net:FireServer("Report", { Target = ReportScreen.Target, Category = ReportScreen.Category, Note = ui.Note.Text:sub(1, FairConfig.NoteMax) })
+	mark()
+end
+
+function ReportScreen.Net(msg, t)
+	if type(t) ~= "table" then
+		return
+	end
+	if msg == "People" and type(t.List) == "table" then
+		ReportScreen.People = {}
+		for _, p in ipairs(t.List) do
+			if p.Id ~= Players.LocalPlayer.UserId then
+				table.insert(ReportScreen.People, p)
+			end
+		end
+	elseif msg == "ReportResult" and ui.Answer then
+		ui.Answer.Text = tostring(t.Text or "")
+		ui.Answer.TextColor3 = t.Ok and C.Gold or C.Paper
+		ReportScreen.Sent = t.Ok == true
+		mark()
+	end
+end
+
+function ReportScreen.OnKey(k)
+	if not ReportScreen.Open then
+		return false
+	end
+	if k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+		UISound.Play("Back")
+		ReportScreen.Close()
+	elseif k == Enum.KeyCode.Return or k == Enum.KeyCode.ButtonStart then
+		ReportScreen.Submit()
+	end
+	return true
+end
+
+function ReportScreen.Build(gui, remote)
+	net = remote
+	ui.Veil = Kit.make("TextButton", { Name = "Report", Text = "", AutoButtonColor = false, Visible = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.35, Size = UDim2.fromScale(1, 1), ZIndex = 50 }, gui)
+	local box = Kit.panel(ui.Veil, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.72, 0.94), ZIndex = 51 })
+	box.BackgroundTransparency = 0
+	local function text(name, label, y, h, color, x)
+		local t = Kit.text(box, { Name = name, Text = label, TextColor3 = color or C.Paper, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 52, Position = UDim2.fromScale(x or 0.04, y), Size = UDim2.fromScale(0.92, h) })
+		return t
+	end
+	text("Title", "REPORT A PLAYER", 0.03, 0.055, C.Gold)
+	text("Who", "WHO?", 0.115, 0.035, C.Cyan)
+	ui.Who, ui.Why = {}, {}
+	for i = 1, 3 do
+		local w = {}
+		w.B = button(box, "Btn_WHO" .. i, "", UDim2.fromScale(0.04 + (i - 1) * 0.31, 0.16), UDim2.fromScale(0.3, 0.13), C.Plum, function()
+			ReportScreen.Target = w.Id
+			UISound.Play("Select")
+			mark()
+		end)
+		ui.Who[i] = w
+	end
+	text("Why", "WHY?", 0.315, 0.035, C.Cyan)
+	for i, c in ipairs(FairConfig.Categories) do
+		local col, row = (i - 1) % 3, (i - 1) // 3
+		ui.Why[c.Id] = button(box, "Btn_" .. c.Id, c.Name, UDim2.fromScale(0.04 + col * 0.31, 0.36 + row * 0.145), UDim2.fromScale(0.3, 0.13), C.Plum, function()
+			ReportScreen.Category = c.Id
+			UISound.Play("Select")
+			mark()
+		end)
+	end
+	ui.Note = Kit.make("TextBox", { Name = "Note", Text = "", PlaceholderText = "ADD A SHORT NOTE (OPTIONAL)", ClearTextOnFocus = false, TextWrapped = true, TextSize = 16, Font = Enum.Font.Arcade, TextColor3 = C.Paper, PlaceholderColor3 = C.Dim, BackgroundColor3 = C.Ink, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.665), Size = UDim2.fromScale(0.92, 0.1), ZIndex = 52 }, box)
+	Kit.make("UIStroke", { Color = C.Plum, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, ui.Note)
+	Kit.make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, ui.Note)
+	ui.Note:GetPropertyChangedSignal("Text"):Connect(function()
+		if #ui.Note.Text > FairConfig.NoteMax then
+			ui.Note.Text = ui.Note.Text:sub(1, FairConfig.NoteMax)
+		end
+	end)
+	ui.Answer = text("Answer", "", 0.785, 0.035, C.Paper)
+	button(box, "Btn_CLOSE", "CLOSE", UDim2.fromScale(0.04, 0.83), UDim2.fromScale(0.3, 0.13), C.Coal, function()
+		UISound.Play("Back")
+		ReportScreen.Close()
+	end)
+	ui.Send = button(box, "Btn_SEND", "SEND REPORT", UDim2.fromScale(0.66, 0.83), UDim2.fromScale(0.3, 0.13), C.Red, ReportScreen.Submit)
+	local also = Kit.text(box, { Name = "Roblox", Text = "BAD CHAT OR A BAD NAME? ALSO USE THE ROBLOX MENU: REPORT", TextWrapped = true, TextColor3 = C.Dim, ZIndex = 52, Position = UDim2.fromScale(0.355, 0.845), Size = UDim2.fromScale(0.29, 0.1) })
+	Kit.cap(also, 14)
+	mark()
+end
+
+return ReportScreen
+]==],
+["RewardBox"] = [==[--[[
+	REWARD BOX  (StarterPlayerScripts.Duels.RewardBox)   what the match paid, on the results screen
+	The server's lines (Net "Rewards", worked out with RewardConfig) come in one after another, each with a tick,
+	while the totals count up. MENU MOTION: REDUCED shows them all at once.
+	RewardBox.Build(parent)   RewardBox.Set(result | nil)   RewardBox.Step(now, showing)   RewardBox.Note(text)
+]]
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+
+local RewardBox = { Data = nil, Shown = 0 }
+local C = Kit.C
+local ui = {}
+local GAP = 0.32 -- seconds between lines
+local ROWS = 10
+local startAt, note
+
+function RewardBox.Build(parent)
+	local box = Kit.make("Frame", { Name = "Rewards", BackgroundColor3 = Color3.fromRGB(30, 26, 44), BorderSizePixel = 0, Position = UDim2.fromScale(0.52, 0.575), Size = UDim2.fromScale(0.4, 0.25), ZIndex = 44 }, parent)
+	Kit.make("UIStroke", { Color = Color3.fromRGB(8, 8, 14), Thickness = 3 }, box)
+	local head = Kit.make("Frame", { Name = "Head", BackgroundColor3 = Color3.fromRGB(8, 8, 14), BorderSizePixel = 0, Size = UDim2.fromScale(1, 0.2), ZIndex = 45 }, box)
+	Kit.text(head, { Name = "Title", Text = "REWARDS", TextColor3 = C.Gold, ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.2), Size = UDim2.fromScale(0.36, 0.6) })
+	ui.Total = Kit.text(head, { Name = "Total", Text = "", ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.4, 0.2), Size = UDim2.fromScale(0.56, 0.6) })
+	ui.List = Kit.make("Frame", { Name = "List", BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, 0.25), Size = UDim2.fromScale(0.92, 0.72), ZIndex = 45 }, box)
+	ui.Rows = {}
+	for i = 1, ROWS do
+		local r = Kit.make("Frame", { Name = "Row" .. i, BackgroundTransparency = 1, Visible = false, ZIndex = 45 }, ui.List)
+		local a = Kit.text(r, { Name = "What", Text = "", ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.12), Size = UDim2.fromScale(0.64, 0.7) })
+		local b = Kit.text(r, { Name = "Amount", Text = "", ZIndex = 46, TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.65, 0.12), Size = UDim2.fromScale(0.35, 0.7) })
+		Kit.cap(a, 24)
+		Kit.cap(b, 24)
+		ui.Rows[i] = { F = r, What = a, Amount = b }
+	end
+	ui.Box = box
+	return box
+end
+
+-- nil = a new match: nothing to show yet
+function RewardBox.Set(t)
+	RewardBox.Data = type(t) == "table" and type(t.Lines) == "table" and t or nil
+	RewardBox.Shown, startAt = 0, nil
+	note = nil
+end
+
+function RewardBox.Note(text)
+	note = text
+end
+
+local function amount(l)
+	local s = (l.Coins or 0) ~= 0 and string.format("%+d", l.Coins) or ""
+	if (l.Xp or 0) ~= 0 then
+		s ..= (s ~= "" and "  " or "") .. string.format("%+d XP", l.Xp)
+	end
+	return s
+end
+
+function RewardBox.Step(now, showing)
+	if not ui.Box then
+		return
+	end
+	local d = RewardBox.Data
+	ui.Box.Visible = showing and (d ~= nil or note ~= nil)
+	if not showing then
+		return
+	end
+	if not d then
+		for i, r in ipairs(ui.Rows) do
+			r.F.Visible = i == 1 and note ~= nil
+		end
+		if note then
+			ui.Rows[1].F.Size = UDim2.fromScale(1, 0.25)
+			ui.Rows[1].What.Text, ui.Rows[1].Amount.Text = note, ""
+			ui.Total.Text = ""
+		end
+		return
+	end
+	startAt = startAt or now
+	local n = math.min(#d.Lines, ROWS)
+	local at = Kit.ReduceMotion and math.huge or (now - startAt - 0.5) / GAP
+	local shown = math.clamp(math.floor(at) + 1, 0, n)
+	if shown > RewardBox.Shown then
+		UISound.Play("Hover")
+	end
+	RewardBox.Shown = shown
+	local h = 1 / math.max(5, n)
+	local coins, xp = 0, 0
+	for i, r in ipairs(ui.Rows) do
+		local l = d.Lines[i]
+		r.F.Visible = i <= shown and l ~= nil
+		if r.F.Visible then
+			r.F.Position, r.F.Size = UDim2.fromScale(0, (i - 1) * h), UDim2.fromScale(1, h)
+			r.What.Text, r.Amount.Text = l.Text, amount(l)
+			r.What.TextColor3 = (l.Coins or 0) < 0 and C.Dim or C.Paper
+			-- the newest line counts up into the totals
+			local k = i == shown and math.clamp(at - (i - 1), 0, 1) or 1
+			coins += math.floor((l.Coins or 0) * k + 0.5)
+			xp += math.floor((l.Xp or 0) * k + 0.5)
+		end
+	end
+	ui.Total.Text = coins .. " COINS  " .. xp .. " XP"
+end
+
+return RewardBox
 ]==],
 ["SeasonScreen"] = [==[--[[
 	SEASON SCREEN  (StarterPlayerScripts.Duels.SeasonScreen)   the season track
@@ -31503,7 +32943,21 @@ local function send(p, ...)
 end
 -- two players queue for CASUAL 1V1 and the match starts (MATCH FOUND included)
 local ModesM = env.require(RS.Duels.Modes)
+-- (the tests stand still for minutes: being away is off, except where it is tested)
+local FairC = env.require(RS.Duels.FairConfig)
+local AWAY = { FairC.AfkWarn, FairC.AfkKick, FairC.StillRound }
+FairC.AfkWarn, FairC.AfkKick, FairC.StillRound = 1e9, 1e9, 1e9
+-- (tests leave matches all the time: wipe what it cost them)
+local function forgive()
+	for _, p in ipairs(E.game:GetService("Players"):GetPlayers()) do
+		local d = env.require(sfolder.Profile).Get(p)
+		if d then
+			d.Fair = env.require(RS.Duels.FairConfig).Blank()
+		end
+	end
+end
 local function pair(a, na, b, nb, mode)
+	forgive()
 	send(a, "Queue", mode or "Casual1", na)
 	send(b, "Queue", mode or "Casual1", nb)
 	E.__STEP(ModesM.Tick + ModesM.FoundTime + 0.2)
@@ -32214,7 +33668,7 @@ do -- INTROS RETIRED (SchemaVersion 6): each one owned is paid back in coins onc
 	local again = Profile.Migrate(t)
 	check(again.Coins == t.Coins, "the refund is paid once")
 	local e = Profile.Migrate({ SchemaVersion = 6, Coins = 10, Owned = { EmoteGG = true, EmoteHaha = true }, Log = {} })
-	check(e.SchemaVersion == 7 and e.Coins == 10 + Cm.MadeFree.EmoteGG and e.EmoteRefund == Cm.MadeFree.EmoteGG and e.Log[#e.Log].R == "Free emotes refund", "v7: a bought GG is paid back (it is free now)")
+	check(e.SchemaVersion == Profile.Version and e.Coins == 10 + Cm.MadeFree.EmoteGG and e.EmoteRefund == Cm.MadeFree.EmoteGG and e.Log[#e.Log].R == "Free emotes refund", "v7: a bought GG is paid back (it is free now)")
 	check(Profile.Migrate(e).Coins == e.Coins, "v7: paid once")
 	local none = Profile.Migrate({ SchemaVersion = 5, Coins = 40, Owned = { TrailEmber = true } })
 	check(none.Coins == 40 and none.IntroRefund == nil, "no intros owned: nothing changes")
@@ -32320,11 +33774,14 @@ send(p1, "Buy", "NoSuchItem")
 send(p1, "Equip", first.Id)
 check(Profile.Get(p1).Equipped.Banner == nil, "bad requests change nothing")
 local W0, L0 = Profile.Get(p1).Wins, Profile.Get(p1).Losses
-Profile.Reward(p1, "Win", "Hard")
-Profile.Reward(p1, "Loss")
+local RewardsM, RC = env.require(sfolder.Rewards), env.require(RS.Duels.RewardConfig)
+Profile.Get(p1).Prog.Stats.Streak = 0
+Profile.Get(p1).Day = { D = math.floor(RewardsM.Now() / 86400), Coins = 0, Won = true }
+local won = RewardsM.Match(p1, { Mode = "Cpu", Won = true, Cpu = "Hard", Seconds = 90 })
+local lost = RewardsM.Match(p1, { Mode = "Cpu", Won = false, Cpu = "Hard", Seconds = 90 })
 E.__STEP(0.1)
-check(Profile.Get(p1).Coins == START + DuelConfig.Shop.Rewards.Cpu.Hard + DuelConfig.Shop.Rewards.Loss and Profile.Get(p1).Wins == W0 + 1 and Profile.Get(p1).Losses == L0 + 1, "wins and losses pay coins")
-Profile.Reward(p1, "Win")
+check(won.Coins == RC.Cpu.Hard[1] and lost.Coins == RC.Cpu.Loss[1] and Profile.Get(p1).Coins >= START + won.Coins + lost.Coins and Profile.Get(p1).Wins == W0 + 1 and Profile.Get(p1).Losses == L0 + 1, "wins and losses pay coins")
+Profile.Grant(p1, 60, "test")
 E.__STEP(0.1)
 click(shop.Panel.Btn_ACTION)
 check(shop.Modal.Visible and shop.Modal.Window.Question.Text == "BUY " .. first.Name .. "?" and shop.Modal.Window.PriceLine.Price.Text == first.Price .. " CLASH COINS", "a coin purchase opens a confirmation window with the price")
@@ -32411,7 +33868,7 @@ do -- the framed window: BACK is the red X on the top corner, clear of the cards
 	end
 end
 click(shop.Tab_PROFILE)
-Profile.Reward(p1, "Tutorial")
+env.require(sfolder.Rewards).Tutorial(p1)
 local c0 = Profile.Get(p1).Coins
 send(p1, "TutorialDone")
 check(Profile.Get(p1).Coins == c0 and Profile.Get(p1).TutorialDone, "the tutorial pays once")
@@ -32829,6 +34286,15 @@ check(Menu.Current == "Main" and Menu.Chosen == 4, "the menu keeps the fighter y
 check(Menu.Screens.Main.Bout.A ~= nil, "the menu bout stays random after picking")
 -- FIGHT: leave the arena first, then pick through FIGHT
 Menu.ToHome()
+do -- in the middle of an online match: it asks first, and says what leaving costs
+	local ask = p1.PlayerGui.DuelOver.Confirm
+	check(ask.Visible and ask.Box.Body.Text:find("1-MINUTE COOLDOWN", 1, true) and p1.Character ~= nil, "leaving a match asks first: " .. ask.Box.Body.Text)
+	click(ask.Box.Btn_NO)
+	check(not ask.Visible and p1.Character ~= nil, "KEEP FIGHTING: still in it")
+	Menu.ToHome()
+	click(ask.Box.Btn_YES)
+	forgive()
+end
 settle()
 check(p1.Character == nil and p1:GetAttribute("Slot") == 0, "leaving the arena despawns")
 do -- back to the menu from a VS CPU match: both bodies go (the CPU too), nothing left standing behind the menu
@@ -33497,6 +34963,23 @@ E.__STEP(RD.KoTime + 0.1)
 check(wsa("DuelPhase") == "over" and wsa("DuelWinner") == 1 and wsa("DuelWins1") == 2, "two rounds: P1 takes the match")
 check(Profile2.Get(p1).Wins == W1 + 1 and Profile2.Get(p4).Losses == L1 + 1, "the match result pays both players and counts in their record")
 E.__STEP(0.1)
+do -- what it paid: line by line, counting up to the total; the buttons are thumb-sized
+	local rb = ms.Results.Rewards
+	local KitR = env.require(cfolder.UIKit)
+	local still = KitR.ReduceMotion
+	KitR.ReduceMotion = false
+	local RBX = env.require(cfolder.RewardBox)
+	RBX.Set(RBX.Data) -- (from its start)
+	E.__STEP(0.05)
+	check(rb.Visible and not rb.List.Row1.Visible, "results: the rewards box waits a beat")
+	E.__STEP(0.6)
+	check(rb.List.Row1.Visible and not rb.List.Row2.Visible and rb.List.Row1.What.Text == "MATCH WON", "results: the first line")
+	E.__STEP(4)
+	KitR.ReduceMotion = still
+	local RB = env.require(cfolder.RewardBox)
+	check(rb.List["Row" .. #RB.Data.Lines].Visible and rb.Head.Total.Text == RB.Data.Coins .. " COINS  " .. RB.Data.Xp .. " XP", "results: every line, and the total: " .. rb.Head.Total.Text)
+	check(ms.Results.Btn_REPORT.Visible and ms.Results.Btn_MAINMENU.Size.Y.Scale * 360 >= 48, "results: REPORT after an online match; 48 px buttons on a small phone")
+end
 local winName = DuelConfig.Roster[c1:GetAttribute("FighterId")].Name
 check(ms.Results.Visible and ms.Results.Winner.Text:find(winName, 1, true) ~= nil, "results: the winner's name")
 local DuelMusic = env.require(cfolder.DuelMusic)
@@ -33688,7 +35171,7 @@ check(wsa("DuelPhase") == "intro" and wsa("DuelWins1") == 0, "stage 2 is a fresh
 winArcade(a2)
 check(wsa("DuelPhase") == "over" and p1:GetAttribute("ArcadeResult") == "clear", "ARCADE CLEAR")
 check(Profile.Get(p1).Prog.Endings[DuelConfig.Roster[4].Name] == true, "ARCADE CLEAR: your fighter's ending is kept (" .. DuelConfig.Roster[4].Name .. ")")
-check(Profile2.Get(p1).Coins >= coinsBefore + DuelConfig.Shop.Rewards.Arcade, "clearing the arcade pays the bonus")
+check(Profile2.Get(p1).Coins >= coinsBefore + 830 and Profile2.Get(p1).Clears[DuelConfig.Roster[4].Name], "clearing the arcade pays the bonus, and the first clear with that fighter")
 E.__STEP(0.1)
 check(ms.Results.Btn_REMATCH.Label.Text == "ARCADE CLEAR!", "results: ARCADE CLEAR!")
 send(p1, "ArcadeNext")
@@ -33904,7 +35387,7 @@ do
 	end
 	E.__STEP(DuelConfig.Security.TutorialMinSeconds)
 	send(pt, "TutorialDone")
-	check(hits >= DuelConfig.Security.TutorialMinHits and ProfileM.Get(pt).Coins >= t0 + DuelConfig.Shop.Rewards.Tutorial, "a tutorial really played pays its reward (" .. hits .. " hits)")
+	check(hits >= DuelConfig.Security.TutorialMinHits and ProfileM.Get(pt).Coins >= t0 + env.require(RS.Duels.RewardConfig).Tutorial[1], "a tutorial really played pays its reward (" .. hits .. " hits)")
 	errors("security")
 end
 -- PART SPLIT (tests/run_duels.py): from here on every section starts afresh and may run in its own process
@@ -34145,15 +35628,56 @@ do
 	end
 	E.__STEP(1)
 	check(store.data["u704"].Coins == 100 + G and store.data["u704"]._Lock == nil, "server shutdown saves and releases every profile")
-	-- reward farming: an instant match pays nothing; the same real opponent pays less after a few matches
-	local before = ProfileM.Get(pd).Coins
-	ProfileM.Reward(pd, "Win", nil, { Seconds = 3 })
-	check(ProfileM.Get(pd).Coins == before and ProfileM.Get(pd).Wins == 5, "an instant win pays no coins (still counted)")
-	local paid = {}
-	for i = 1, 6 do
-		paid[i] = ProfileM.Reward(pd, "Win", nil, { Seconds = 90, Opponent = 9999 })
+	-- WHAT A MATCH PAYS (RewardConfig): every bonus is its own line, and the lines add up to what is paid
+	local RC, Rw = env.require(RS.Duels.RewardConfig), env.require(sfolder.Rewards)
+	local function sum(r)
+		local c, x = 0, 0
+		for _, l in ipairs(r.Lines) do
+			c += l.Coins
+			x += l.Xp
+		end
+		return c == r.Coins and x == r.Xp
 	end
-	check(paid[1] == paid[3] and paid[4] < paid[3] and paid[6] < paid[4] and paid[6] > 0, "the same opponent again and again pays less (" .. table.concat(paid, ",") .. ")")
+	local function has(r, id)
+		for _, l in ipairs(r.Lines) do
+			if l.Id == id then
+				return l
+			end
+		end
+	end
+	local r = RC.Lines({ Mode = "Ranked1", Won = true, Seconds = 90, Streak = 4, FirstWin = true, Perfects = 2, Comeback = true, Same = 1, Today = 0 })
+	check(r.Coins == 80 + 24 + 40 + 25 + 150 and r.Xp == 150 and sum(r) and #r.Lines == 5, "a ranked win: base, streak +30%, two perfect rounds, comeback, first win (" .. r.Coins .. ")")
+	r = RC.Lines({ Mode = "Casual1", Won = true, Seconds = 90, Streak = 30 })
+	check(r.Coins == 75 and r.Xp == 100, "the streak bonus stops at +50%")
+	r = RC.Lines({ Mode = "Casual2", Won = false, Seconds = 90 })
+	check(r.Coins == 15 and r.Xp == 40, "a casual loss pays 15 / 40")
+	r = RC.Lines({ Mode = "Casual1", Won = true, Seconds = 12, Forfeit = true, FirstWin = true })
+	check(r.Coins == 0 and r.Xp == 0 and has(r, "Short"), "over in seconds because someone left: nothing, and it says so")
+	r = RC.Lines({ Mode = "Casual1", Won = true, Seconds = 60, Forfeit = true })
+	check(r.Coins == 50, "someone left a real match: the winner is paid in full")
+	r = RC.Lines({ Mode = "Casual1", Won = true, Seconds = 90, Same = 7 })
+	check(r.Coins == 25 and r.Xp == 50 and sum(r) and has(r, "Same"), "the seventh match in a row against one opponent pays half")
+	r = RC.Lines({ Mode = "Ranked1", Won = true, Seconds = 90, Today = RC.DailyCap - 20 })
+	check(r.Coins == 20 + 15 and has(r, "Cap") and sum(r) and r.Xp == 150, "past the daily limit: a quarter of the coins, all of the XP, and it says why")
+	r = RC.Lines({ Mode = "Arcade", Won = true, Seconds = 90, Clear = true, FirstClear = true, Vip = true })
+	check(r.Coins == 830 * 1.5 and sum(r), "arcade: stage, clear, first clear; VIP half more")
+	check(#RC.Lines({ Mode = "party", Won = true }).Lines == 0, "a mode that is not in the table pays nothing")
+	local paid = {}
+	for i = 1, 8 do
+		local before = ProfileM.Get(pd).Coins
+		local res = Rw.Match(pd, { Mode = "Casual1", Won = false, Seconds = 90, Opponent = "9999", Online = true })
+		paid[i] = res.Coins
+	end
+	check(paid[1] == 15 and paid[5] == 15 and paid[6] < 15 and paid[8] < paid[6] and paid[8] > 0, "the same opponent again and again pays less (" .. table.concat(paid, ",") .. ")")
+	check(Rw.Match(pd, { Mode = "Casual1", Won = false, Seconds = 90, Opponent = "8888", Online = true }).Coins == 15, "a new opponent: full pay again")
+	local w1 = Rw.Match(pd, { Mode = "Casual1", Won = true, Seconds = 90, Opponent = "8888", Online = true })
+	local w2 = Rw.Match(pd, { Mode = "Casual1", Won = true, Seconds = 90, Opponent = "8888", Online = true })
+	check(has(w1, "FirstWin") and not has(w2, "FirstWin") and has(w2, "Streak"), "the first win of the day once; then a streak")
+	Rw.Now = function()
+		return os.time() + 86400
+	end
+	check(has(Rw.Match(pd, { Mode = "Casual1", Won = true, Seconds = 90 }), "FirstWin"), "and again tomorrow")
+	Rw.Now = os.time
 	Players.PlayerRemoving:Fire(pd)
 	E.__STEP(0.3)
 	errors("data safety")
@@ -35340,8 +36864,8 @@ do
 	E.__STEP(2)
 	E.__shared.PASS_FAIL = 0
 	check(ProfileM.Get(buyer).Vip, "the pass check failed every retry: VIP is NOT taken away")
-	local w = ProfileM.Reward(buyer, "Win", nil, { Seconds = 90 })
-	check(w == math.floor(DuelConfig.Shop.Rewards.Win * DuelConfig.Shop.VipBonus + 0.5), "VIP earns the bonus (" .. w .. ")")
+	local w = env.require(sfolder.Rewards).Match(buyer, { Mode = "Casual1", Won = true, Seconds = 90 }).Coins
+	check(w == 75 + 150, "VIP earns the bonus (" .. w .. ")")
 	local fresh = addPlayer("Fresh", 903)
 	E.__STEP(0.6)
 	check(not ProfileM.Get(fresh).Vip, "no pass: no VIP")
@@ -35840,7 +37364,7 @@ do
 	check(receipt("sp-0", 7002) == Dec.PurchaseGranted and d.Season.Premium, "the premium track: bought (a receipt, saved)")
 	c0 = d.Coins
 	check(receipt("sp-1", 7002) == Dec.PurchaseGranted and d.Coins == c0 + Purch.SeasonRefund, "premium again: refunded in coins")
-	ProgM.Match(u, { Won = true, Cpu = "Normal", Fighter = fname, Rate = 1 })
+	ProgM.Match(u, { Won = true, Cpu = "Normal", Fighter = fname, Rate = 1, Xp = 90 })
 	check(d.Season.Xp > 0, "a match's XP counts for the season (" .. d.Season.Xp .. ")")
 	SeasonM.Count(u, "ArcadeClears", 3)
 	check(d.Season.Done.S_Arcade3 == true, "a season mission completes and pays season XP")
@@ -35867,7 +37391,7 @@ do
 	c0 = d.Coins
 	SeasonM.Ensure(u)
 	check(d.Season.Free["5"] and d.Owned[S.Free[5].Item] and d.Season.Prem["4"] and d.Coins == c0 + S.Free[3].Coins + S.Premium[2].Coins + S.Premium[4].Coins, "the season ended: everything reached and not claimed is paid")
-	ProgM.Match(u, { Won = true, Cpu = "Normal", Fighter = fname, Rate = 1 })
+	ProgM.Match(u, { Won = true, Cpu = "Normal", Fighter = fname, Rate = 1, Xp = 90 })
 	check(d.Season.Xp == 5 * S.XpPerLevel, "after the end: no more season XP")
 	S.StartsAt, S.EndsAt, S.PremiumProduct.Id = 0, 0, 0
 	SeasonM.Now = os.time
@@ -35989,13 +37513,13 @@ do
 		g.Daily[i] = { Id = ({ "D_Play3", "D_Combo5", "D_Fighters2" })[i], N = 0 }
 	end
 	local c0 = d.Coins
-	local out = Prog.Match(pp, { Won = true, Cpu = "Hard", Fighter = "KODI", Rate = 1 })
-	check(out and out.Xp == PC.Xp.Cpu.Hard and g.Xp >= PC.Xp.Cpu.Hard and g.Mastery.KODI == PC.Mastery.Win, "a CPU win pays XP and fighter mastery")
+	local out = Prog.Match(pp, { Won = true, Cpu = "Hard", Fighter = "KODI", Rate = 1, Xp = 120 })
+	check(out and out.Xp == 120 and g.Xp >= 120 and g.Mastery.KODI == PC.Mastery.Win, "a CPU win pays XP and fighter mastery")
 	check(g.Daily[1].N == 1 and g.Daily[3].N == 1, "missions count the match and the fighter")
-	Prog.Match(pp, { Won = false, Fighter = "KODI", Rate = 1 })
+	Prog.Match(pp, { Won = false, Fighter = "KODI", Rate = 1, Xp = 90 })
 	check(g.Daily[3].N == 1, "the same fighter twice is still one fighter")
-	check(Prog.Match(pp, { Won = true, Fighter = "VOLT", Rate = 0 }) == nil and g.Daily[1].N == 2, "a match too short to pay coins pays no XP and counts for nothing")
-	Prog.Match(pp, { Won = false, Fighter = "VOLT", Rate = 1 })
+	check(Prog.Match(pp, { Won = true, Fighter = "VOLT", Rate = 0, Xp = 90 }) == nil and g.Daily[1].N == 2, "a match too short to pay coins pays no XP and counts for nothing")
+	Prog.Match(pp, { Won = false, Fighter = "VOLT", Rate = 1, Xp = 90 })
 	check(g.Daily[1].N == 3 and g.Daily[3].N == 2, "missions finish")
 	check(d.Coins >= c0 + PG.Mission("D_Play3").Coins + PG.Mission("D_Fighters2").Coins, "finished missions pay their coins")
 	-- hits: counted in the profile, a 5-hit combo finishes its mission
@@ -36006,7 +37530,7 @@ do
 	-- levels pay coins and the milestone titles
 	local lv = PG.LevelOf(g.Xp)
 	local c1 = d.Coins
-	Prog.Tutorial(pp)
+	Prog.Tutorial(pp, 150)
 	check(g.Xp > 0 and (PG.LevelOf(g.Xp) == lv or d.Coins > c1), "a level up pays coins")
 	g.Xp = 0
 	local need = 0
@@ -36015,7 +37539,7 @@ do
 	end
 	Prog.Arcade(pp)
 	g.Xp = need - 1
-	Prog.Tutorial(pp)
+	Prog.Tutorial(pp, 150)
 	check(PG.LevelOf(g.Xp) >= 10 and d.Owned.TitleLevel10 == true, "level 10 gives its title (not sold for coins)")
 	check(not ProfileM.Buy(pp, "TitleLevel10") and DuelConfig.ShopById.TitleLevel10.Price == nil, "progression titles have no price")
 	-- reroll: once a day, only an unfinished daily
@@ -36140,14 +37664,14 @@ do
 	local g = d.Prog
 	check(g.Stats and g.Endings and g.Ach and next(g.Ach) == nil, "a new player starts with an empty card")
 	for _ = 1, 5 do
-		Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "KODI", Rate = 1 })
+		Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "KODI", Rate = 1, Xp = 90 })
 	end
-	Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "VOLT", Rate = 1 })
+	Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "VOLT", Rate = 1, Xp = 90 })
 	check(g.Stats.Played.KODI == 5 and g.Stats.Played.VOLT == 1 and PG.Favourite(g) == "KODI", "fighters played are counted; the favourite is the most played")
 	check(g.Stats.Streak == 6 and g.Stats.BestStreak == 6 and g.Ach.Streak5, "the win streak, and ON A ROLL at 5")
-	Prog.Match(pp, { Won = false, Cpu = "Easy", Fighter = "VOLT", Rate = 1 })
+	Prog.Match(pp, { Won = false, Cpu = "Easy", Fighter = "VOLT", Rate = 1, Xp = 90 })
 	check(g.Stats.Streak == 0 and g.Stats.BestStreak == 6, "a loss ends the streak; the best stays")
-	Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "KODI", Rate = 0 })
+	Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "KODI", Rate = 0, Xp = 90 })
 	check(g.Stats.Played.KODI == 5, "a match too short to pay does not count on the card either")
 	check(not g.Ach.FirstWin, "FIRST LIGHT waits for a real win on the record")
 	d.Wins = 1
@@ -36222,6 +37746,7 @@ do
 	end
 	E.__STEP(0.6)
 	-- in line: the box over the game says what is going on
+	forgive()
 	send(p1, "Queue", "Casual1", 3)
 	E.__STEP(0.6)
 	local wbox = p1.PlayerGui.DuelOver:FindFirstChild("QueueBox")
@@ -36258,11 +37783,11 @@ do
 	local pp = addPlayer("Boarder", 2001)
 	E.__STEP(0.5)
 	local st = ProfileM.Get(pp).Prog.Stats
-	Prog.Match(pp, { Won = true, Cpu = "Hard", Fighter = "KODI", Rate = 1 })
+	Prog.Match(pp, { Won = true, Cpu = "Hard", Fighter = "KODI", Rate = 1, Xp = 120 })
 	check(st.OnlineWins == 0, "a CPU win never reaches the online numbers")
-	Prog.Match(pp, { Won = true, Fighter = "KODI", Rate = 1, Online = true })
-	Prog.Match(pp, { Won = true, Fighter = "KODI", Rate = 1, Online = true })
-	Prog.Match(pp, { Won = false, Fighter = "KODI", Rate = 1, Online = true })
+	Prog.Match(pp, { Won = true, Fighter = "KODI", Rate = 1, Online = true, Xp = 90 })
+	Prog.Match(pp, { Won = true, Fighter = "KODI", Rate = 1, Online = true, Xp = 90 })
+	Prog.Match(pp, { Won = false, Fighter = "KODI", Rate = 1, Online = true, Xp = 90 })
 	check(st.OnlineWins == 2 and st.OnlineStreak == 0 and st.OnlineBest == 2, "online wins and the best online streak")
 	-- writes: the first goes out at once, later ones wait out the gap, lower values are ignored
 	LB.Submit(pp, "Wins", 2)
@@ -36383,6 +37908,7 @@ do
 	Net.OnServerEvent:Fire(q[2], "PartyLeave")
 	Net.OnServerEvent:Fire(q[1], "PartyLeave")
 	E.__STEP(0.6)
+	forgive()
 	-- MATCH FOUND, then someone cancels: the other goes back in line with the time they had
 	send(q[1], "Queue", "Casual1", 1)
 	local at0 = q[1]:GetAttribute("QueueAt")
@@ -36394,6 +37920,7 @@ do
 	check(q[1]:GetAttribute("QueueFound") == false and q[1]:GetAttribute("Queue") == "Casual1" and q[1]:GetAttribute("QueueAt") == at0 and q[2]:GetAttribute("Queue") == "", "someone cancels a found match: the other keeps their place in line")
 	send(q[1], "Leave")
 	E.__STEP(0.6)
+	forgive()
 	-- RANKED: closed until the tutorial is done and level 5
 	send(q[1], "Queue", "Ranked1", 1)
 	check(q[1]:GetAttribute("Queue") == "", "ranked is closed without the tutorial")
@@ -36437,10 +37964,12 @@ do
 	local back = addPlayer("Queuer2", 3102)
 	E.__STEP(0.2)
 	local bb = back.Character
+	check(ProfileM.Get(back).Fair.Score == 100 and #ProfileM.Get(back).Fair.Leaves == 0, "back in time: the leave is taken back whole")
 	check(MM.Of(back) == inst and back:GetAttribute("Slot") == s2 and bb and bb:GetAttribute("Health") == 44 and bb:GetAttribute("Meter") == 30 and not bb:GetAttribute("Partner"), "back in time: the same seat, health and meter")
 	check(inst.Match:CanAct() and inst.Folder:GetAttribute("DuelPausedUntil") == 0 and math.abs((inst.Match.st.RoundEnd - DuelConfig.Now()) - leftClock) < 0.6, "and the clock goes on where it stopped")
 	drop(back)
 	E.__STEP(Md.Hold + 0.5)
+	check(E.game:GetService("DataStoreService"):GetDataStore("DuelProfile_v1").data.u3102.Fair.Score == 90, "a ranked disconnect that never came back: -10, saved")
 	check(inst.Folder:GetAttribute("DuelPhase") == "over" and inst.Folder:GetAttribute("DuelWinner") == q[1]:GetAttribute("Side"), "not back in time: the match is the other player's")
 	send(q[1], "Rematch")
 	check(inst.Folder:GetAttribute("DuelPhase") == "over", "no rematches in ranked")
@@ -36515,6 +38044,130 @@ do
 	check(MM.Of(q[3]) and MM.Of(q[3]) == MM.Of(q[4]), "shared lists down: this server still pairs its own players")
 	E.__shared.MEM_FAIL = 0
 	Cross.On = realOn
+	-- FAIR PLAY: leaving, dodging and being away cost what FairConfig says; a returning player gets it all back
+	do
+		local FC, FairS, Rep = env.require(RS.Duels.FairConfig), env.require(sfolder.Fair), env.require(sfolder.Reports)
+		local rec = FC.Blank()
+		check(rec.Score == 100 and FC.Cooldown(rec, "Casual", 0) == 60 and FC.Cooldown(rec, "Ranked", 0) == 300, "the first leave: 1 minute casual, 5 ranked")
+		for i = 1, 3 do
+			table.insert(rec.Leaves, { T = 100, G = "Ranked" })
+		end
+		check(FC.Cooldown(rec, "Ranked", 200) == 86400 and FC.Cooldown(rec, "Casual", 200) == 60 and FC.Cooldown(rec, "Ranked", 90000) == 300, "ranked: 5, 15, 60 minutes, then a day; forgotten after a day; casual counts apart")
+		check(FC.LeaveText(FC.Blank(), Md.Get("Ranked1"), 0) == "LEAVING NOW COUNTS AS A LOSS AND GIVES A 5-MINUTE COOLDOWN. LEAVE?", "the warning says exactly what leaving costs")
+		local function duel(a, b, mode)
+			for _, p in ipairs({ a, b }) do
+				send(p, "Leave")
+				local d = ProfileM.Get(p)
+				d.Fair = FC.Blank()
+				d.TutorialDone, d.Prog.Xp = true, 100000
+			end
+			E.__STEP(0.6)
+			send(a, "Queue", mode, 1)
+			send(b, "Queue", mode, 2)
+			E.__STEP(Md.Tick + Md.FoundTime + 0.4)
+			return MM.Of(a)
+		end
+		local function toBell()
+			E.__STEP(RD.VersusTime + RD.EntranceTime + RD.IntroTime + 0.2)
+		end
+		-- casual: gone on the versus screen = a dodge, not a leave
+		local i1 = duel(q[1], q[4], "Casual1")
+		check(i1 and MM.Of(q[4]) == i1, "a casual match")
+		send(q[4], "Leave")
+		local f4 = ProfileM.Get(q[4]).Fair
+		check(f4.Score == 95 and #f4.Leaves == 0 and #f4.Dodges == 1, "gone on the versus screen: a dodge, -5")
+		-- casual: a real leave
+		duel(q[1], q[4], "Casual1")
+		toBell()
+		E.__STEP(31)
+		local d1, d4 = ProfileM.Get(q[1]), ProfileM.Get(q[4])
+		local l4, w1, c4b, c1b = d4.Losses, d1.Wins, d4.Coins, d1.Coins
+		FairS.Input(q[1])
+		send(q[4], "Leave")
+		E.__STEP(0.1)
+		check(d4.Fair.Score == 90 and d4.Losses == l4 + 1 and d4.Coins == c4b and d1.Wins == w1 + 1 and d1.Coins >= c1b + 50 and d1.Fair.Score == 100, "leaving: a loss, no coins, -10; the one who stayed wins and is paid")
+		E.__STEP(0.6)
+		send(q[4], "Queue", "Casual1", 2)
+		check(q[4]:GetAttribute("Queue") == "", "and the queue is closed to them for a while")
+		check(FairS.Block(q[4], C1):find("WAIT", 1, true) ~= nil and FairS.Block(q[4], R1) == nil, "casual only: " .. tostring(FairS.Block(q[4], C1)))
+		-- the log and the report
+		local log = FairS.Log(q[1].UserId)
+		check(log and #log.Players == 2 and log.Players[2].Left == true, "the match's short log remembers who left")
+		local ds = E.game:GetService("DataStoreService")
+		local store = ds:GetDataStore("DuelReports_v1")
+		local ok, text = Rep.Send(q[1], { Target = q[4].UserId, Category = "Leaving", Note = "he is a badword" })
+		local case = store.data["r" .. q[4].UserId]
+		check(ok and text == "THANKS, WE'VE RECEIVED YOUR REPORT" and case.List[1].By == q[1].UserId and case.List[1].Note == "he is a #######" and case.List[1].Log.Left == true, "a report saves who, why, the filtered note and the log")
+		check(not Rep.Send(q[1], { Target = q[4].UserId, Category = "Other" }), "one report per player per match")
+		check(not Rep.Send(q[1], { Target = 1, Category = "Other" }) and not Rep.Send(q[1], { Target = q[4].UserId, Category = "Nonsense" }) and not Rep.Send(q[1], 5) and not Rep.Send(q[1], { Target = q[1].UserId, Category = "Other" }), "only players from your last match, only real reasons, never yourself")
+		local review = ds:GetOrderedDataStore("DuelReview_v1")
+		check(review.data[tostring(q[4].UserId)] == nil and d4.Fair.Score == 90, "one report raises no flag and changes nothing for them")
+		for k = 1, FC.ReviewFrom - 1 do
+			table.insert(case.List, { By = 5000 + k, Cat = "Other", Note = "", Match = "x", Mode = "Casual1", T = os.time(), Log = {} })
+		end
+		d1.Fair.Reports = {}
+		log.Id = "another-match"
+		Rep.Send(q[1], { Target = q[4].UserId, Category = "Leaving" })
+		check(review.data[tostring(q[4].UserId)] == FC.ReviewFrom, "reports from " .. FC.ReviewFrom .. " different players: on the review list")
+		d1.Fair.Reports = { os.time(), os.time(), os.time(), os.time(), os.time() }
+		log.Id = "a-third-match"
+		check(not Rep.Send(q[1], { Target = q[4].UserId, Category = "Leaving" }), "five reports an hour at most")
+		-- the owner's review
+		local AdminS = env.require(sfolder.Admin)
+		check(AdminS.Handle(q[1], "ReviewList") and AdminS.Handle(q[1], "ReviewOpen", q[4].UserId), "the review list opens")
+		check(AdminS.Handle(q[1], "ReviewBan", q[4].UserId, 7) and E.__shared.BANS[q[4].UserId].Duration == 7 * 86400 and not AdminS.Handle(q[1], "ReviewBan", q[4].UserId, 9999) and not AdminS.Handle(q[1], "ReviewBan", q[1].UserId, 7), "a ban only for the lengths offered, never yourself")
+		AdminS.Handle(q[1], "ReviewUnban", q[4].UserId)
+		AdminS.Handle(q[1], "ReviewClear", q[4].UserId)
+		check(E.__shared.BANS[q[4].UserId] == nil and review.data[tostring(q[4].UserId)] == nil and #store.data["r" .. q[4].UserId].List == 0, "the ban lifted, the case cleared")
+		local isAdmin = AdminS.Is
+		AdminS.Is = function()
+			return false
+		end
+		check(not AdminS.Handle(q[4], "ReviewBan", q[1].UserId, 7) and E.__shared.BANS[q[1].UserId] == nil, "nobody but an admin")
+		AdminS.Is = isAdmin
+		-- away: a warning at 20 s, out at 40 s
+		FairC.AfkWarn, FairC.AfkKick, FairC.StillRound = AWAY[1], AWAY[2], AWAY[3]
+		local i2 = duel(q[1], q[4], "Casual1")
+		toBell()
+		E.__STEP(FC.AfkWarn - 5)
+		FairS.Input(q[1])
+		check((q[4]:GetAttribute("AfkAt") or 0) == 0, "no warning yet")
+		E.__STEP(6)
+		check(q[4]:GetAttribute("AfkAt") > DuelConfig.Now() + 15 and (q[1]:GetAttribute("AfkAt") or 0) == 0, "20 s without input: a warning, only for who is away")
+		Net.OnServerEvent:Fire(q[4], "Block", false)
+		check(q[4]:GetAttribute("AfkAt") == 0, "any input takes it back")
+		i2.Match.st.RoundEnd += 60 -- (a longer round, so it is not the bell that saves them)
+		for _ = 1, 9 do
+			FairS.Input(q[1])
+			E.__STEP(5)
+		end
+		check(MM.Of(q[4]) == nil and ProfileM.Get(q[4]).Fair.Score == 92 and i2.Folder:GetAttribute("DuelPhase") == "over", "40 s away: out of the match, -8, and the other player wins")
+		FairC.AfkWarn, FairC.AfkKick, FairC.StillRound = 1e9, 1e9, 1e9
+		-- low behaviour: no ranked, and only each other
+		ProfileM.Get(q[4]).Fair = FC.Clean({ Score = 60 })
+		send(q[4], "Queue", "Ranked1", 1)
+		check(q[4]:GetAttribute("Queue") == "" and FairS.Pool(q[4]) == "", "under 70: no ranked")
+		ProfileM.Get(q[4]).Fair = FC.Clean({ Score = 40 })
+		send(q[1], "Leave")
+		E.__STEP(0.6)
+		send(q[4], "Queue", "Casual1", 1)
+		send(q[1], "Queue", "Casual1", 2)
+		E.__STEP(3)
+		check(q[4]:GetAttribute("Queue") == "Casual1" and q[1]:GetAttribute("Queue") == "Casual1", "under 50: never put with everyone else")
+		send(q[1], "Leave")
+		E.__STEP(0.6)
+		ProfileM.Get(q[3]).Fair = FC.Clean({ Score = 30 })
+		send(q[3], "Leave")
+		E.__STEP(0.6)
+		send(q[3], "Queue", "Casual1", 2)
+		E.__STEP(3.2)
+		check(MM.Of(q[3]) and MM.Of(q[3]) == MM.Of(q[4]), "but with each other")
+		-- a server going down: nobody left
+		local before = ProfileM.Get(q[4]).Fair.Score
+		check(before == 40, "nothing changed yet")
+		send(q[3], "Leave")
+		send(q[4], "Leave")
+	end
 	for i = 1, 6 do
 		if q[i].Parent then
 			Net.OnServerEvent:Fire(q[i], "Leave")

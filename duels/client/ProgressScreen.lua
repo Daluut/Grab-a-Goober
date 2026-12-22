@@ -142,9 +142,7 @@ function ProgressScreen.Event(t)
 		return
 	end
 	local msg
-	if t.Kind == "Match" and type(t.Xp) == "number" and t.Xp > 0 then
-		msg = "+" .. t.Xp .. " XP"
-	elseif t.Kind == "Level" then
+	if t.Kind == "Level" then -- (a match's own XP is on the results screen: RewardBox)
 		local it = t.Title and DuelConfig.ShopById[t.Title]
 		msg = "LEVEL " .. tostring(t.Level) .. "!  +" .. tostring(t.Coins) .. " COINS" .. (it and ("  TITLE: " .. it.Name) or "")
 	elseif t.Kind == "Mission" then

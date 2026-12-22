@@ -2,14 +2,14 @@
 	PROGRESS  (ServerScriptService.Duels.Progress)   account level, fighter mastery, missions, login gifts
 	Rules in Duels.Progression, numbers in DuelConfig.Progression; the data lives in the profile (Prog) so it
 	saves, locks and migrates with everything else. Only real matches count (online, VS CPU, arcade), and a
-	match that paid no coins (too short, see Profile.MinRewardSeconds) pays no XP either.
+	match that paid nothing (over too soon, see RewardConfig) does not count either.
 	Nothing here can be bought, and nothing counts losing: missions are about playing.
 
 	  Progress.Join(player)                         new day / week: fresh missions, a login gift
-	  Progress.Match(player, { Won, Cpu, Fighter, Rate, Online })   after each finished match (Online: vs a player)
+	  Progress.Match(player, { Won, Fighter, Rate, Online, Xp })   after each finished match (called by Duels.Rewards)
 	  Progress.Hit(player, info, combo, model)      a hit that did damage (not blocked)
-	  Progress.Arcade(player, fighterName)          an ARCADE clear: XP, and that fighter's ending for the gallery
-	  Progress.Tutorial(player)
+	  Progress.Arcade(player, fighterName)          an ARCADE clear: that fighter's ending for the gallery
+	  Progress.Tutorial(player, xp)
 	  Progress.Reroll(player, i)                    swap daily mission i (not finished) for another, free once a day
 	  Progress.Achievements(player)                 award whatever has been earned (after every change above);
 	                                                a Roblox badge too when DuelConfig.Achievements[i].Badge > 0
@@ -193,14 +193,7 @@ function Progress.Match(player, r)
 		Profile.Changed(player)
 		return nil -- too short to count (the coins said the same)
 	end
-	local X = P.Xp
-	local xp
-	if r.Cpu then
-		xp = r.Won and (X.Cpu[r.Cpu] or X.Cpu.Normal) or X.CpuLoss
-	else
-		xp = r.Won and X.Win or X.Loss
-	end
-	xp = math.floor(xp * rate + 0.5)
+	local xp = math.max(0, math.floor(tonumber(r.Xp) or 0))
 	local before = g.Xp
 	addXp(player, g, xp)
 	local out = { Kind = "Match", Xp = xp, Total = g.Xp, Before = before }
@@ -288,7 +281,6 @@ function Progress.Arcade(player, fighter)
 	if not g then
 		return
 	end
-	addXp(player, g, P.Xp.ArcadeClear)
 	count(player, g, "ArcadeClears", 1)
 	local known = false
 	for _, r in ipairs(DuelConfig.Roster) do
@@ -303,10 +295,10 @@ function Progress.Arcade(player, fighter)
 	Profile.Changed(player)
 end
 
-function Progress.Tutorial(player)
+function Progress.Tutorial(player, xp)
 	local g = prog(player)
 	if g then
-		addXp(player, g, P.Xp.Tutorial)
+		addXp(player, g, xp)
 		achievements(player, g)
 		Profile.Changed(player)
 	end

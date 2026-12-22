@@ -5,7 +5,8 @@
 	  CASUAL    after Modes.CpuAfter seconds also PLAY WITH CPUS (they are always labelled CPU). Ranked never
 	  FOUND     "MATCH FOUND!" until the match starts
 	  HELD      a ranked opponent lost connection: how long they still have to come back (DuelPausedUntil)
-	QueueBox.Build(gui, router, net)   QueueBox.Step()   QueueBox.State -> "" | "looking" | "found" | "held"
+	AWAY      online, no input for a while: press anything before the time runs out (player attribute AfkAt)
+	QueueBox.Build(gui, router, net)   QueueBox.Step()   QueueBox.State -> "" | "looking" | "found" | "held" | "away"
 ]]
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
@@ -70,6 +71,10 @@ function QueueBox.Step()
 		QueueBox.State = "held"
 		line.Text = "OPPONENT LOST CONNECTION"
 		hint.Text = "THEY HAVE " .. clock(held - now) .. " TO COME BACK"
+	elseif (me:GetAttribute("AfkAt") or 0) > now then
+		QueueBox.State = "away"
+		line.Text = "ARE YOU THERE?"
+		hint.Text = "PRESS ANYTHING. OUT OF THE MATCH IN " .. clock(me:GetAttribute("AfkAt") - now)
 	else
 		QueueBox.State = ""
 	end
@@ -77,7 +82,7 @@ function QueueBox.Step()
 	cancel.Visible = QueueBox.State == "looking"
 	cpu.Visible = offer
 	cancel.Position = offer and BOTH or ONE
-	if QueueBox.State ~= was and QueueBox.State == "found" then
+	if QueueBox.State ~= was and (QueueBox.State == "found" or QueueBox.State == "away") then
 		UISound.Play("Confirm")
 	end
 end

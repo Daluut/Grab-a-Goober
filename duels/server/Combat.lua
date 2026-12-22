@@ -409,7 +409,7 @@ local function land(attacker, victim, face, info)
 			as.Busy = math.min(as.Busy, now + 0.12) -- free to jump after them
 		end
 		if hooks.OnDamage then
-			hooks.OnDamage(attacker, victim, info, as.Combo)
+			hooks.OnDamage(attacker, victim, info, as.Combo, dmg)
 		end
 	end
 	if hp <= 0 then

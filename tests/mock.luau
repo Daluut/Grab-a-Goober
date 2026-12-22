@@ -1235,6 +1235,23 @@ function methods:GetPlayerFromCharacter(c)
 		end
 	end
 end
+SHARED.BANS = {}
+function methods:BanAsync(c)
+	for _, id in ipairs(c.UserIds) do
+		SHARED.BANS[id] = c
+	end
+end
+function methods:UnbanAsync(c)
+	for _, id in ipairs(c.UserIds) do
+		SHARED.BANS[id] = nil
+	end
+end
+function methods:FilterStringAsync(text, from) -- TextService: "badword" stands for anything Roblox would hide
+	assert(type(text) == "string" and type(from) == "number", "FilterStringAsync: bad arguments")
+	return { GetNonChatStringForBroadcastAsync = function()
+		return (text:gsub("badword", "#######"))
+	end }
+end
 function methods:GetNameFromUserIdAsync(id)
 	return "User" .. id
 end
@@ -1565,11 +1582,6 @@ end
 function methods:AwardBadge() end
 function methods:LoadAsset()
 	return inst("Model")
-end
-function methods:FilterStringAsync(s)
-	return { GetNonChatStringForBroadcastAsync = function()
-		return s
-	end }
 end
 function methods:DisplaySystemMessage() end
 function methods:GetAsync()

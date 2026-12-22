@@ -106,7 +106,7 @@ local function post(l, t, wall)
 	local ok = try("post", function()
 		l:UpdateAsync(t.Id, function(old)
 			local v = type(old) == "table" and old or {}
-			v.U, v.F, v.S, v.T, v.J = ids, fs, t.Skill, t.Wall, game.JobId
+			v.U, v.F, v.S, v.T, v.J, v.P = ids, fs, t.Skill, t.Wall, game.JobId, t.Pool ~= "" and t.Pool or nil
 			return v, math.floor(t.Skill)
 		end, X.Expire)
 	end)
@@ -175,7 +175,7 @@ local function poll(mode, mine)
 				if own[r.key] then
 					task.spawn(follow, own[r.key], v.C)
 				end
-			else
+			elseif (v.P or "") == anchor.Pool then
 				table.insert(open, { Id = r.key, Players = v.U, Fighters = v.F, Skill = tonumber(v.S) or Modes.StartSkill, At = tonumber(v.T) or wall })
 			end
 		end
@@ -268,22 +268,25 @@ function Cross.Step(at)
 		return
 	end
 	for _, mode in ipairs(Modes.List) do
-		if at >= (nextPoll[mode.Id] or 0) and not Cross.Busy[mode.Id] then
-			local mine = {}
-			for _, t in ipairs(MMk.Tickets(mode.Id)) do
-				if not t.Found and not t.Away and at - t.At >= X.After then
-					table.insert(mine, t)
+		for _, pool in ipairs(Modes.Pools) do
+			local key = mode.Id .. pool
+			if at >= (nextPoll[key] or 0) and not Cross.Busy[key] then
+				local mine = {}
+				for _, t in ipairs(MMk.Tickets(mode.Id)) do
+					if not t.Found and not t.Away and t.Pool == pool and at - t.At >= math.max(X.After, t.Delay) then
+						table.insert(mine, t)
+					end
 				end
-			end
-			if #mine > 0 then
-				nextPoll[mode.Id] = at + X.Poll + math.random() -- (servers drift apart, so they rarely claim together)
-				Cross.Busy[mode.Id] = true
-				task.spawn(function()
-					try("poll", function()
-						poll(mode, mine)
+				if #mine > 0 then
+					nextPoll[key] = at + X.Poll + math.random() -- (servers drift apart, so they rarely claim together)
+					Cross.Busy[key] = true
+					task.spawn(function()
+						try("poll", function()
+							poll(mode, mine)
+						end)
+						Cross.Busy[key] = nil
 					end)
-					Cross.Busy[mode.Id] = nil
-				end)
+				end
 			end
 		end
 	end

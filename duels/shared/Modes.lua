@@ -24,6 +24,7 @@ Modes.Search = {
 	Casual = { Start = 500, Grow = 50, Max = 100000 },
 	Ranked = { Start = 100, Grow = 8, Max = 600 },
 }
+Modes.Pools = { "", "Low" } -- players with a low behaviour score only meet each other (FairConfig.LowScore)
 Modes.DuoBonus = 25 -- friends queueing together count this much stronger than their average
 Modes.RankedLevel = 5 -- account level needed for ranked (and the tutorial done)
 Modes.CpuAfter = 30 -- casual: offer CPU fighters (always labelled CPU) after this many seconds; ranked never

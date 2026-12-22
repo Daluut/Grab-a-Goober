@@ -21,7 +21,8 @@
 	  "PartyAnswer" code yes, "PartyTeam" 1|2, "PartyMode" "1v1"|"2v2"|"ko", "PartyMap" mapId, "PartyFighter" n,
 	  "PartyKick" userId, "PartyStart"
 	Server -> client "Busy": every instance is in use (a private mode could not start).
-	Results pay coins through Profile.Reward with the match length and the opponent (anti-farming).
+	  "Report" t   a player from your last match (Duels.Reports)
+	Results are paid by Duels.Rewards; leaving, being away and dodging are Duels.Fair.
 ]]
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -45,7 +46,11 @@ local Matchmaker = require(script.Parent:WaitForChild("Matchmaker"))
 local CrossServer = require(script.Parent:WaitForChild("CrossServer"))
 local Modes = require(RS.Duels:WaitForChild("Modes"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
+local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
 local Admin = require(script.Parent:WaitForChild("Admin"))
+local Rewards = require(script.Parent:WaitForChild("Rewards"))
+local Fair = require(script.Parent:WaitForChild("Fair"))
+local Reports = require(script.Parent:WaitForChild("Reports"))
 local V = Security.Validate
 
 Players.CharacterAutoLoads = false
@@ -70,6 +75,8 @@ Purchases.Init()
 Admin.Init(Net)
 Progress.Init(Net)
 Season.Init(Net)
+Rewards.Init(Net)
+Reports.Init(Net)
 Leaderboard.Init(Net)
 -- LEADERBOARDS: your saved online numbers go up to the boards; a board is sent when asked for
 local function boards(player)
@@ -88,10 +95,12 @@ end
 -- load the profile, then ask Roblox which passes they own (a failed check keeps what the profile says)
 local function join(player)
 	if Profile.Load(player) and player.Parent then
+		Fair.Join(player)
 		Progress.Join(player)
 		boards(player)
 		Purchases.CheckPasses(player)
 		Purchases.CheckClub(player)
+		Reports.Join(player)
 	end
 end
 
@@ -311,9 +320,7 @@ function Handlers.TutorialDone(player)
 	local t = tutorial[player]
 	local S = DuelConfig.Security
 	if t and os.clock() - t.Start >= S.TutorialMinSeconds and t.Hits >= S.TutorialMinHits then
-		if Profile.Reward(player, "Tutorial") > 0 then
-			Progress.Tutorial(player)
-		end
+		Rewards.Tutorial(player)
 	end
 end
 
@@ -554,7 +561,7 @@ function Handlers.PartyTeam(player, team)
 end
 
 function Handlers.PartyMode(player, mode)
-	if V.OneOf(mode, { ["1v1"] = true, ["2v2"] = true }) then
+	if V.OneOf(mode, { ["1v1"] = true, ["2v2"] = true, ko = true }) then
 		Party.SetMode(player, mode)
 	end
 end
@@ -644,9 +651,18 @@ function Handlers.Recover(player, face)
 	end
 end
 
+-- REPORT: { Target = userId, Category, Note } about someone from their last match
+function Handlers.Report(player, t)
+	local ok, text = Reports.Send(player, t)
+	Net:FireClient(player, "ReportResult", { Ok = ok, Text = text })
+end
+
 Net.OnServerEvent:Connect(function(player, msg, ...)
 	local h = type(msg) == "string" and Handlers[msg]
 	if h and Security.Allow(player, msg) then
+		if Security.Group(msg) == "Combat" then
+			Fair.Input(player)
+		end
 		-- one failing request never stops the others; the reason goes to Output so it can be fixed
 		Report.Run("request " .. msg .. " from " .. player.Name, h, player, ...)
 	end
@@ -671,13 +687,37 @@ local function allowed(player, mode)
 			return "RANKED OPENS AT LEVEL " .. Modes.RankedLevel
 		end
 	end
-	return nil
+	return Fair.Block(player, mode)
 end
 
 local function startOnline(mode, seats)
 	return MatchManager.Group("online", nil, seats, mode.Size, { Mode = mode, Level = "Normal" }) ~= nil
 end
-Matchmaker.Init(Net, { Allow = allowed, Start = startOnline, Cross = CrossServer })
+Matchmaker.Init(Net, {
+	Allow = allowed,
+	Start = startOnline,
+	Cross = CrossServer,
+	Dodged = function(player, mode)
+		if not closing then
+			Fair.Dodged(player, mode)
+		end
+	end,
+	Pool = Fair.Pool,
+	Delay = function(player)
+		return Reports.Slow(player) and FairConfig.SlowSeconds or 0
+	end,
+})
+local why = {} -- [player] = "afk" while they are being taken out for it
+Fair.Init(Net, {
+	Kick = function(player, inst)
+		why[player] = "afk"
+		local wait = FairConfig.Time(FairConfig.Cooldown(Fair.Of(player) or FairConfig.Blank(), FairConfig.Group(inst.Mode), Fair.Now()))
+		leave(player)
+		why[player] = nil
+		Net:FireClient(player, "Removed", "YOU WERE AWAY, SO THE MATCH WENT ON WITHOUT YOU. ONLINE OPENS AGAIN IN " .. wait)
+		CrossServer.Home(player)
+	end,
+})
 CrossServer.Init(Net, Matchmaker, { Start = startOnline })
 MatchManager.Init(Net, {
 	PartyLeft = function(inst, player)
@@ -687,62 +727,68 @@ MatchManager.Init(Net, {
 	Spawned = function(player, _, _, m)
 		dress(player, m)
 	end,
+	Started = function(inst)
+		if inst.Kind == "online" then
+			Fair.Start(inst)
+		end
+	end,
+	-- out of a running online match (never counted while the whole server is closing)
+	Left = function(inst, player, _, phase, hold)
+		for _, row in ipairs(inst.Log and inst.Log.Players or {}) do
+			row.Left = row.Left or row.Id == player.UserId
+		end
+		if closing then
+			return
+		end
+		if not inst.Ranked and phase == "intro" and inst.Match.st.Round == 1 and not why[player] then
+			Fair.Dodged(player, inst.Mode) -- (casual: gone before the first bell)
+		else
+			Fair.Left(player, inst.Mode, why[player] or "leave", hold ~= nil)
+		end
+	end,
+	Returned = function(_, player)
+		Fair.Returned(player)
+	end,
 	MatchOver = function(inst, champ, seconds, forfeit)
 		if inst.Kind == "party" then
-			-- friendly: the usual coins (anti-farming: the same friend again pays less), no ranked stats
-			for slot = 1, inst.Size or 2 do
-				local o = inst.Slots[slot]
-				if o and not MatchManager.IsCpu(o) then
-					local won = DuelConfig.TeamOf(slot) == champ
-					local opp, cpu
-					for s2 = 1, inst.Size or 2 do
-						local f = inst.Slots[s2]
-						if f and DuelConfig.TeamOf(s2) ~= DuelConfig.TeamOf(slot) then
-							if MatchManager.IsCpu(f) then
-								cpu = cpu or (f.Character and f.Character:GetAttribute("CpuLevel"))
-							else
-								opp = opp or f.UserId
-							end
-						end
-					end
-					Profile.Reward(o, won and "Win" or "Loss", (not opp) and cpu or nil, { Seconds = seconds, Opponent = opp })
-				end
-			end
-			return
+			return -- (friends: no rewards, nothing recorded)
 		end
 		for slot = 1, inst.Size or 2 do
 			local o = inst.Slots[slot]
 			if o and not MatchManager.IsCpu(o) then
-				local won = DuelConfig.TeamOf(slot) == champ
-				local cpu, opp -- the first enemy who is a player, else the CPU's level
-				for s2 = 1, inst.Size or 2 do
-					local f = inst.Slots[s2]
-					if f and DuelConfig.TeamOf(s2) ~= DuelConfig.TeamOf(slot) then
-						if MatchManager.IsCpu(f) then
-							cpu = cpu or (f.Cpu and f.Character:GetAttribute("CpuLevel")) or nil
-						else
-							opp = opp or f.UserId
+				local side = DuelConfig.TeamOf(slot)
+				local won = side == champ
+				local f = DuelConfig.Roster[o:GetAttribute("Fighter") or 0]
+				local perfects, low = inst.Match:Feats(side)
+				local c = { Won = won, Seconds = seconds, Forfeit = forfeit, Fighter = f and f.Name, Perfects = perfects, Comeback = won and low }
+				if inst.Kind == "online" then
+					-- the players who started on the other side (also the ones who left since)
+					local foes = {}
+					for _, row in ipairs(inst.Log and inst.Log.Players or {}) do
+						if row.Side ~= side then
+							table.insert(foes, row.Id)
 						end
 					end
-				end
-				if opp or forfeit then
-					cpu = nil
-				end
-				local _, rate = Profile.Reward(o, won and "Win" or "Loss", cpu, { Seconds = seconds, Opponent = opp })
-				local f = DuelConfig.Roster[o:GetAttribute("Fighter") or 0] -- (the arcade clear below needs it too)
-				if Progress.Real[inst.Kind] then
-					Progress.Match(o, { Won = won, Cpu = cpu, Fighter = f and f.Name, Rate = rate, Online = inst.Kind == "online" and not cpu })
-					boards(o)
+					table.sort(foes)
+					if #foes > 0 then
+						c.Mode, c.Online, c.Opponent = inst.Mode.Id, true, table.concat(foes, "+")
+					else
+						c.Mode, c.Cpu = "Cpu", "Normal" -- a casual match filled up with CPUs pays like one
+					end
+					Fair.Finished(o)
+				else
+					local cpu = MatchManager.Cpu(inst)
+					c.Mode, c.Cpu = inst.Kind == "arcade" and "Arcade" or "Cpu", cpu and cpu:GetAttribute("CpuLevel")
 				end
 				local a = arcade[o]
+				c.Clear = a ~= nil and won and a.Stage >= #a.Ladder
 				if a then
-					if won and a.Stage >= #a.Ladder then
-						setArcade(o, a.Stage, #a.Ladder, "clear")
-						Profile.Reward(o, "Arcade")
-						Progress.Arcade(o, f and f.Name)
-					else
-						setArcade(o, a.Stage, #a.Ladder, won and "won" or "lost")
-					end
+					setArcade(o, a.Stage, #a.Ladder, c.Clear and "clear" or (won and "won" or "lost"))
+				end
+				Rewards.Match(o, c)
+				boards(o)
+				if c.Clear then
+					Progress.Arcade(o, c.Fighter)
 				end
 			end
 		end
@@ -759,11 +805,12 @@ combatHooks.OnHit = function(attacker, victim)
 	end
 end
 -- missions count damaging hits in real matches (not training, not the tutorial)
-combatHooks.OnDamage = function(attacker, _, info, combo)
+combatHooks.OnDamage = function(attacker, _, info, combo, amount)
 	local p = MatchManager.Combat.PlayerOf(attacker)
 	local inst = p and MatchManager.Of(p)
 	if inst and Progress.Real[inst.Kind] then
 		Progress.Hit(p, info, combo, attacker)
+		Fair.Hit(p, amount)
 	end
 end
 Combat.Init(Net, combatHooks)
@@ -826,6 +873,8 @@ Players.PlayerRemoving:Connect(function(player)
 	Leaderboard.Flush(player)
 	Profile.Leave(player)
 	Security.Forget(player)
+	Fair.Forget(player)
+	Reports.Forget(player)
 	lastPick[player] = nil
 	lastEmote[player] = nil
 end)
@@ -848,5 +897,6 @@ RunService.Heartbeat:Connect(function(dt)
 	Report.Run("combat step", Combat.Step, dt)
 	Report.Run("match step", MatchManager.Step, dt)
 	Report.Run("matchmaking", Matchmaker.Step)
+	Report.Run("fair play", Fair.Step, dt, MatchManager.Of)
 	Report.Run("leaderboard step", Leaderboard.Step)
 end)

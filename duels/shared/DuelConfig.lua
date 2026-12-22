@@ -570,9 +570,7 @@ DuelConfig.Sfx = { Hover = 128062630497183, Move = 108561024002096, Select = 136
 -- cosmetics everyone sees: a BANNER (your colour on the versus and results screens) or a TITLE (a line under
 -- your name there). Robux products are in DuelConfig.Products below.
 DuelConfig.Shop = {
-	VipBonus = 1.5, -- VIP: coins from matches x1.5
 	StartCoins = 50,
-	Rewards = { Win = 60, Loss = 15, Cpu = { Easy = 20, Normal = 35, Hard = 55 }, CpuLoss = 5, Tutorial = 100, Arcade = 300 },
 	-- the label and colour on a shop card, by price (the first tier whose Min the price reaches). Items with no
 	-- price (from a pass or a level) show Special. Only a label: every item is a cosmetic, none is random.
 	Tiers = {
@@ -658,8 +656,7 @@ end
 -- from the three daily missions and 20-150 from the login gift: a 120-coin banner every session or so, the
 -- dearest items over a week. Account level 2 needs one session; level 10 about two weeks of play.
 DuelConfig.Progression = {
-	-- account XP per finished match (no XP for a match under Profile.MinRewardSeconds, like coins)
-	Xp = { Win = 120, Loss = 60, Cpu = { Easy = 60, Normal = 90, Hard = 120 }, CpuLoss = 30, ArcadeClear = 250, Tutorial = 150 },
+	-- (account XP per match: RewardConfig)
 	-- XP from level L to L+1 = LevelBase + (L - 1) * LevelStep
 	LevelBase = 300,
 	LevelStep = 60,
@@ -734,7 +731,7 @@ function DuelConfig.PortraitSheet(n, skin)
 	return P.Id
 end
 -- ARCADE: one fighter against a ladder of CPU opponents (all different, never yourself), each a full
--- best-of-three; a win moves you up, a loss lets you CONTINUE that stage. Clearing it pays Shop.Rewards.Arcade.
+-- best-of-three; a win moves you up, a loss lets you CONTINUE that stage. What it pays: RewardConfig.
 DuelConfig.Arcade = { Stages = 6, Levels = { "Easy", "Easy", "Normal", "Normal", "Hard", "Hard" } }
 
 -- 8-bit music: assets/duels/audio/music/*.ogg from tools/duel_audio.py; 0 = not uploaded yet (silent)

@@ -10,6 +10,7 @@
 	           every product in the ROBUX STORE (id or not) and makes its BUY a test buy.
 	  PASSES   every game pass and the club: ON / OFF
 	  SEASON   SEASON TEST (Studio only: runs the season now), +SEASON XP, PREMIUM ON / OFF, RESET
+	  REVIEW   players several others reported: read the reports and each match's short log, then clear them or ban
 	AdminPanel.Build(playerGui, net, shop)   AdminPanel.Apply(profile)   AdminPanel.Open(on)   AdminPanel.Page(name)
 	AdminPanel.Result(t)   AdminPanel.Rows() (tests: the buttons of the open page)
 ]]
@@ -27,7 +28,7 @@ local PRODUCTS = DuelConfig.Products
 local SLATE = Color3.fromRGB(88, 84, 122)
 local GREEN = Color3.fromRGB(64, 186, 84)
 local PURPLE = Color3.fromRGB(150, 90, 236)
-local PAGES = { "Coins", "Items", "Robux", "Passes", "Season" }
+local PAGES = { "Coins", "Items", "Robux", "Passes", "Season", "Review" }
 local ui = {}
 local net, shop
 
@@ -231,6 +232,58 @@ function BUILD.Season(d)
 	})
 end
 
+-- REVIEW: { List } or { Case } from the server (Duels.Reports)
+local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
+function BUILD.Review()
+	local r = AdminPanel.Reviews or {}
+	if not r.Case then
+		row(1, "REPORTED PLAYERS: " .. (r.List and #r.List or "-"), FairConfig.ReviewFrom .. " DIFFERENT PLAYERS REPORTED THEM. NOTHING HAPPENS UNTIL YOU DECIDE", { { Name = "LOAD", Label = "LOAD", Color = GREEN, Fn = function()
+			send("ReviewList")
+		end } })
+		for i, e in ipairs(r.List or {}) do
+			row(i + 1, tostring(e.Name), "REPORTED BY " .. tostring(e.Count) .. " PLAYERS  /  ID " .. tostring(e.Id), { { Name = "OPEN", Label = "OPEN", Color = PURPLE, Fn = function()
+				send("ReviewOpen", e.Id)
+			end } })
+		end
+		return
+	end
+	local c = r.Case
+	row(1, tostring(c.Name) .. "  /  ID " .. tostring(c.Id), tostring(c.Reporters) .. " DIFFERENT PLAYERS, " .. #c.List .. " REPORTS", {
+		{ Name = "BACK", Label = "BACK", Fn = function()
+			AdminPanel.Reviews = { List = AdminPanel.Reviews.List }
+			AdminPanel.Refresh()
+		end },
+		{ Name = "CLEAR", Label = "NOTHING WRONG", Color = GREEN, W = 0.22, Fn = function()
+			send("ReviewClear", c.Id)
+		end },
+	})
+	local bans = {}
+	for _, days in ipairs(FairConfig.BanDays) do
+		local key = "Ban" .. days
+		table.insert(bans, { Name = "BAN" .. (days == -1 and "ALWAYS" or days), Label = armed == key and "SURE?" or (days == -1 and "FOR GOOD" or days .. (days == 1 and " DAY" or " DAYS")), Color = C.Red, W = 0.11, Fn = arm(key, function()
+			send("ReviewBan", c.Id, days)
+		end) })
+	end
+	table.insert(bans, { Name = "UNBAN", Label = "LIFT BAN", Color = GREEN, W = 0.11, Fn = function()
+		send("ReviewUnban", c.Id)
+	end })
+	row(2, "BAN", "THEY SEE: UNFAIR PLAY IN ONLINE MATCHES", bans)
+	for i = #c.List, 1, -1 do
+		local e = c.List[i]
+		local l = type(e.Log) == "table" and e.Log or {}
+		row(#ui.Rows + 1, string.upper(tostring(e.Cat)) .. "  " .. tostring(e.Mode) .. (e.Note ~= "" and ("  \"" .. tostring(e.Note) .. "\"") or ""), string.format("INPUTS/S %s   AWAY %s   STILL ROUNDS %s   DAMAGE %s   FOUGHT %s S%s", tostring(l.PerSecond), tostring(l.Afk), tostring(l.Still), tostring(l.Damage), tostring(l.Seconds), l.Left and "   LEFT" or ""), {})
+	end
+end
+
+function AdminPanel.Review(t)
+	if type(t) == "table" then
+		AdminPanel.Reviews = { List = t.List or (AdminPanel.Reviews and AdminPanel.Reviews.List), Case = t.Case }
+		if AdminPanel.Current == "Review" then
+			AdminPanel.Refresh()
+		end
+	end
+end
+
 function AdminPanel.Refresh()
 	if not ui.Box then
 		return
@@ -331,7 +384,7 @@ function AdminPanel.Build(pg, remote, shopScreen)
 	end)
 	ui.Tabs = {}
 	for i, name in ipairs(PAGES) do
-		local b = button(box, "Tab_" .. name:upper(), name:upper(), { Position = UDim2.fromScale(0.03 + (i - 1) * 0.19, 0.11), Size = UDim2.fromScale(0.18, 0.06) }, SLATE)
+		local b = button(box, "Tab_" .. name:upper(), name:upper(), { Position = UDim2.fromScale(0.03 + (i - 1) * 0.158, 0.11), Size = UDim2.fromScale(0.15, 0.06) }, SLATE)
 		b.Activated:Connect(function()
 			AdminPanel.Page(name)
 		end)

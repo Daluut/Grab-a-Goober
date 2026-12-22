@@ -15,6 +15,7 @@
 	Matchmaker.Join(players, modeId, fighters) -> ok, why   Matchmaker.Leave(player, why)   Matchmaker.Of(player)
 	Matchmaker.FillCpu(player)   Matchmaker.Step()   Matchmaker.Tickets(modeId) -> list
 	Init(net, matchManager, hooks): Skill(player, mode) -> number, Allow(player, mode) -> nil | why not,
+	Pool(player) -> "" | "Low" (only meet inside their pool), Delay(player) -> seconds before they are paired,
 	Start(mode, seats) -> true when the match started, Dodged(player, mode), Cross (Duels.CrossServer, optional)
 ]]
 local Players = game:GetService("Players")
@@ -81,10 +82,14 @@ function Matchmaker.Join(players, modeId, fighters)
 		Matchmaker.Leave(p)
 		skills[i] = hooks.Skill and hooks.Skill(p, mode) or Modes.StartSkill
 	end
-	local t = { Id = HttpService:GenerateGUID(false), Mode = mode, Players = table.clone(players), Fighters = {}, Skill = Modes.Strength(skills), At = now() }
+	local t = { Id = HttpService:GenerateGUID(false), Mode = mode, Players = table.clone(players), Fighters = {}, Skill = Modes.Strength(skills), At = now(), Pool = "", Delay = 0 }
 	for i, p in ipairs(players) do
 		t.Fighters[p] = fighters[i]
 		of[p] = t
+		if hooks.Pool and hooks.Pool(p) ~= "" then
+			t.Pool = hooks.Pool(p)
+		end
+		t.Delay = math.max(t.Delay, hooks.Delay and hooks.Delay(p) or 0)
 	end
 	table.insert(queues[mode.Id], t)
 	show(t, true)
@@ -219,18 +224,20 @@ function Matchmaker.Step()
 	end
 	nextTick = at + Modes.Tick
 	for _, mode in ipairs(Modes.List) do
-		for _ = 1, 20 do
-			local free = {}
-			for _, t in ipairs(queues[mode.Id]) do
-				if not t.Found and not t.Away then
-					table.insert(free, t)
+		for _, pool in ipairs(Modes.Pools) do
+			for _ = 1, 20 do
+				local free = {}
+				for _, t in ipairs(queues[mode.Id]) do
+					if not t.Found and not t.Away and t.Pool == pool and at - t.At >= t.Delay then
+						table.insert(free, t)
+					end
 				end
+				local teams = #free > 1 and Modes.Group(free, mode, at)
+				if not teams then
+					break
+				end
+				announce(teams)
 			end
-			local teams = #free > 1 and Modes.Group(free, mode, at)
-			if not teams then
-				break
-			end
-			announce(teams)
 		end
 	end
 	if hooks.Cross then

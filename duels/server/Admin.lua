@@ -12,6 +12,7 @@
 	  Pass key on        a game pass (or "Club") on or off
 	  SeasonTest on      STUDIO ONLY: runs the season now (for this server, in memory: DuelConfig is not changed)
 	  SeasonXp n / SeasonPremium on / SeasonReset              the admin's own season record
+	  ReviewList / ReviewOpen / ReviewClear / ReviewBan / ReviewUnban   reported players (added by Duels.Reports)
 	Every answer goes back as Net "AdminResult" { Ok, Text }.
 ]]
 local Players = game:GetService("Players")
@@ -201,6 +202,11 @@ function ACTIONS.SeasonReset(player, d)
 	Season.Ensure(player)
 	Profile.Changed(player)
 	return true, "SEASON PROGRESS RESET"
+end
+
+-- another module's actions (Duels.Reports): fn(player, profile, a, b) -> ok, text
+function Admin.Add(name, fn)
+	ACTIONS[name] = fn
 end
 
 -- one request from the panel: refused (and nothing changes) unless the sender is an admin

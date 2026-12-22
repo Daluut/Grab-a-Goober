@@ -49,6 +49,10 @@ local Modes = require(RS.Duels:WaitForChild("Modes"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 local BoardScreen = require(script.Parent:WaitForChild("BoardScreen"))
 local PartyScreen = require(script.Parent:WaitForChild("PartyScreen"))
+local Confirm = require(script.Parent:WaitForChild("Confirm"))
+local ReportScreen = require(script.Parent:WaitForChild("ReportScreen"))
+local RewardBox = require(script.Parent:WaitForChild("RewardBox"))
+local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
 local PlayScreen = require(script.Parent:WaitForChild("PlayScreen"))
 
 local Input = require(script.Parent:WaitForChild("Input"))
@@ -406,6 +410,10 @@ local function buildGame()
 		Menu.Pause(false, true)
 		Menu.Go("Settings", "controls")
 	end)
+	row("REPORT A PLAYER", function()
+		Menu.Pause(false, true)
+		ReportScreen.Show()
+	end, "online").Name = "Btn_REPORT"
 	row("LEAVE TUTORIAL", function()
 		Menu.Pause(false)
 		Menu.ToHome()
@@ -419,7 +427,7 @@ local function buildGame()
 		local tut = Tutorial.Active
 		local shown = {}
 		for _, r in ipairs(rows) do
-			local show = r.Only == nil or (r.Only == "tutorial" and tut) or (r.Only == "training" and training)
+			local show = r.Only == nil or (r.Only == "online" and MatchLink.Get("Kind", "") == "online" and ReportScreen.Any()) or (r.Only == "tutorial" and tut) or (r.Only == "training" and training)
 				or (r.Only == "partner" and training and not tut)
 			if r.B.Name == "Btn_QUITTOMENU" and tut then
 				show = false
@@ -576,7 +584,24 @@ function Menu.RankedLock()
 	if d.Prog and Progression.LevelOf(d.Prog.Xp) < Modes.RankedLevel then
 		return "OPENS AT LEVEL " .. Modes.RankedLevel
 	end
+	if type(d.Fair) == "table" then
+		return FairConfig.Block(FairConfig.Clean(d.Fair), Modes.Get("Ranked1"), os.time())
+	end
 	return nil
+end
+
+-- what leaving right now would cost (nil = nothing): a running online match with players still in it
+function Menu.LeaveCost()
+	local phase = MatchLink.Get("DuelPhase", "none")
+	local mode = Modes.Get(MatchLink.Get("Mode", ""))
+	if not mode or MatchLink.Get("Kind", "") ~= "online" or MatchLink.Get("DuelPausedUntil", 0) > 0 or not (phase == "intro" or phase == "fight" or phase == "ko") then
+		return nil
+	end
+	local rec = FairConfig.Clean(Menu.Data and Menu.Data.Fair)
+	if phase == "intro" and not mode.Ranked and MatchLink.Get("DuelRound", 1) == 1 then
+		return "LEAVING A MATCH YOU JUST FOUND LOWERS YOUR BEHAVIOUR SCORE. LEAVE?"
+	end
+	return FairConfig.LeaveText(rec, mode, os.time())
 end
 
 -- the online results: straight back in line for the same mode with the same fighter
@@ -585,7 +610,14 @@ function Menu.NextMatch(modeId)
 	net:FireServer("Queue", modeId, Menu.Chosen)
 end
 
-function Menu.ToHome()
+function Menu.ToHome(sure)
+	local cost = not sure and Menu.LeaveCost()
+	if cost then
+		Confirm.Ask({ Title = "LEAVE THE MATCH?", Text = cost, Yes = "LEAVE", No = "KEEP FIGHTING" }, function()
+			Menu.ToHome(true)
+		end)
+		return
+	end
 	Tutorial.Stop()
 	net:FireServer("Leave")
 	UISound.Play("Back")
@@ -659,6 +691,8 @@ function Menu.Init(remote)
 	-- over the menus AND the fight: the online queue and the short notes
 	local over = Kit.make("ScreenGui", { Name = "DuelOver", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 20 }, pg)
 	QueueBox.Build(over, Menu, net)
+	ReportScreen.Build(over, net)
+	Confirm.Build(over)
 	toast = Kit.text(over, { Name = "Toast", Text = "", Visible = false, TextColor3 = C.Gold, BackgroundTransparency = 0.15, BackgroundColor3 = C.Ink, ZIndex = 40, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.5, 0.04) })
 
 	TutorialPrompt.Build(gui, Menu, net) -- the first-visit "play the tutorial?" window over the home page
@@ -678,6 +712,15 @@ function Menu.Init(remote)
 			PartyScreen.Invite(gui, a)
 		elseif msg == "PartyNote" and type(a) == "string" then
 			Menu.Toast(a, 3)
+		elseif msg == "Rewards" then
+			RewardBox.Set(a)
+		elseif msg == "People" or msg == "ReportResult" then
+			ReportScreen.Net(msg, a)
+		elseif msg == "Review" then
+			AdminPanel.Review(a)
+		elseif msg == "Removed" and type(a) == "string" then -- taken out of a match for being away
+			Menu.Go("Main")
+			Confirm.Ask({ Title = "YOU WERE AWAY", Text = a, Yes = "OK", No = false })
 		elseif msg == "Settings" then
 			SettingsScreen.Apply(a)
 		elseif msg == "AdminResult" and type(a) == "table" then
@@ -734,6 +777,9 @@ function Menu.Init(remote)
 			return
 		end
 		if processed then
+			return
+		end
+		if Confirm.OnKey(io.KeyCode) or ReportScreen.OnKey(io.KeyCode) then -- (a window over everything takes the keys)
 			return
 		end
 		if Menu.Current == "Game" then

@@ -196,7 +196,21 @@ local function send(p, ...)
 end
 -- two players queue for CASUAL 1V1 and the match starts (MATCH FOUND included)
 local ModesM = env.require(RS.Duels.Modes)
+-- (the tests stand still for minutes: being away is off, except where it is tested)
+local FairC = env.require(RS.Duels.FairConfig)
+local AWAY = { FairC.AfkWarn, FairC.AfkKick, FairC.StillRound }
+FairC.AfkWarn, FairC.AfkKick, FairC.StillRound = 1e9, 1e9, 1e9
+-- (tests leave matches all the time: wipe what it cost them)
+local function forgive()
+	for _, p in ipairs(E.game:GetService("Players"):GetPlayers()) do
+		local d = env.require(sfolder.Profile).Get(p)
+		if d then
+			d.Fair = env.require(RS.Duels.FairConfig).Blank()
+		end
+	end
+end
 local function pair(a, na, b, nb, mode)
+	forgive()
 	send(a, "Queue", mode or "Casual1", na)
 	send(b, "Queue", mode or "Casual1", nb)
 	E.__STEP(ModesM.Tick + ModesM.FoundTime + 0.2)
@@ -907,7 +921,7 @@ do -- INTROS RETIRED (SchemaVersion 6): each one owned is paid back in coins onc
 	local again = Profile.Migrate(t)
 	check(again.Coins == t.Coins, "the refund is paid once")
 	local e = Profile.Migrate({ SchemaVersion = 6, Coins = 10, Owned = { EmoteGG = true, EmoteHaha = true }, Log = {} })
-	check(e.SchemaVersion == 7 and e.Coins == 10 + Cm.MadeFree.EmoteGG and e.EmoteRefund == Cm.MadeFree.EmoteGG and e.Log[#e.Log].R == "Free emotes refund", "v7: a bought GG is paid back (it is free now)")
+	check(e.SchemaVersion == Profile.Version and e.Coins == 10 + Cm.MadeFree.EmoteGG and e.EmoteRefund == Cm.MadeFree.EmoteGG and e.Log[#e.Log].R == "Free emotes refund", "v7: a bought GG is paid back (it is free now)")
 	check(Profile.Migrate(e).Coins == e.Coins, "v7: paid once")
 	local none = Profile.Migrate({ SchemaVersion = 5, Coins = 40, Owned = { TrailEmber = true } })
 	check(none.Coins == 40 and none.IntroRefund == nil, "no intros owned: nothing changes")
@@ -1013,11 +1027,14 @@ send(p1, "Buy", "NoSuchItem")
 send(p1, "Equip", first.Id)
 check(Profile.Get(p1).Equipped.Banner == nil, "bad requests change nothing")
 local W0, L0 = Profile.Get(p1).Wins, Profile.Get(p1).Losses
-Profile.Reward(p1, "Win", "Hard")
-Profile.Reward(p1, "Loss")
+local RewardsM, RC = env.require(sfolder.Rewards), env.require(RS.Duels.RewardConfig)
+Profile.Get(p1).Prog.Stats.Streak = 0
+Profile.Get(p1).Day = { D = math.floor(RewardsM.Now() / 86400), Coins = 0, Won = true }
+local won = RewardsM.Match(p1, { Mode = "Cpu", Won = true, Cpu = "Hard", Seconds = 90 })
+local lost = RewardsM.Match(p1, { Mode = "Cpu", Won = false, Cpu = "Hard", Seconds = 90 })
 E.__STEP(0.1)
-check(Profile.Get(p1).Coins == START + DuelConfig.Shop.Rewards.Cpu.Hard + DuelConfig.Shop.Rewards.Loss and Profile.Get(p1).Wins == W0 + 1 and Profile.Get(p1).Losses == L0 + 1, "wins and losses pay coins")
-Profile.Reward(p1, "Win")
+check(won.Coins == RC.Cpu.Hard[1] and lost.Coins == RC.Cpu.Loss[1] and Profile.Get(p1).Coins >= START + won.Coins + lost.Coins and Profile.Get(p1).Wins == W0 + 1 and Profile.Get(p1).Losses == L0 + 1, "wins and losses pay coins")
+Profile.Grant(p1, 60, "test")
 E.__STEP(0.1)
 click(shop.Panel.Btn_ACTION)
 check(shop.Modal.Visible and shop.Modal.Window.Question.Text == "BUY " .. first.Name .. "?" and shop.Modal.Window.PriceLine.Price.Text == first.Price .. " CLASH COINS", "a coin purchase opens a confirmation window with the price")
@@ -1104,7 +1121,7 @@ do -- the framed window: BACK is the red X on the top corner, clear of the cards
 	end
 end
 click(shop.Tab_PROFILE)
-Profile.Reward(p1, "Tutorial")
+env.require(sfolder.Rewards).Tutorial(p1)
 local c0 = Profile.Get(p1).Coins
 send(p1, "TutorialDone")
 check(Profile.Get(p1).Coins == c0 and Profile.Get(p1).TutorialDone, "the tutorial pays once")
@@ -1522,6 +1539,15 @@ check(Menu.Current == "Main" and Menu.Chosen == 4, "the menu keeps the fighter y
 check(Menu.Screens.Main.Bout.A ~= nil, "the menu bout stays random after picking")
 -- FIGHT: leave the arena first, then pick through FIGHT
 Menu.ToHome()
+do -- in the middle of an online match: it asks first, and says what leaving costs
+	local ask = p1.PlayerGui.DuelOver.Confirm
+	check(ask.Visible and ask.Box.Body.Text:find("1-MINUTE COOLDOWN", 1, true) and p1.Character ~= nil, "leaving a match asks first: " .. ask.Box.Body.Text)
+	click(ask.Box.Btn_NO)
+	check(not ask.Visible and p1.Character ~= nil, "KEEP FIGHTING: still in it")
+	Menu.ToHome()
+	click(ask.Box.Btn_YES)
+	forgive()
+end
 settle()
 check(p1.Character == nil and p1:GetAttribute("Slot") == 0, "leaving the arena despawns")
 do -- back to the menu from a VS CPU match: both bodies go (the CPU too), nothing left standing behind the menu
@@ -2190,6 +2216,23 @@ E.__STEP(RD.KoTime + 0.1)
 check(wsa("DuelPhase") == "over" and wsa("DuelWinner") == 1 and wsa("DuelWins1") == 2, "two rounds: P1 takes the match")
 check(Profile2.Get(p1).Wins == W1 + 1 and Profile2.Get(p4).Losses == L1 + 1, "the match result pays both players and counts in their record")
 E.__STEP(0.1)
+do -- what it paid: line by line, counting up to the total; the buttons are thumb-sized
+	local rb = ms.Results.Rewards
+	local KitR = env.require(cfolder.UIKit)
+	local still = KitR.ReduceMotion
+	KitR.ReduceMotion = false
+	local RBX = env.require(cfolder.RewardBox)
+	RBX.Set(RBX.Data) -- (from its start)
+	E.__STEP(0.05)
+	check(rb.Visible and not rb.List.Row1.Visible, "results: the rewards box waits a beat")
+	E.__STEP(0.6)
+	check(rb.List.Row1.Visible and not rb.List.Row2.Visible and rb.List.Row1.What.Text == "MATCH WON", "results: the first line")
+	E.__STEP(4)
+	KitR.ReduceMotion = still
+	local RB = env.require(cfolder.RewardBox)
+	check(rb.List["Row" .. #RB.Data.Lines].Visible and rb.Head.Total.Text == RB.Data.Coins .. " COINS  " .. RB.Data.Xp .. " XP", "results: every line, and the total: " .. rb.Head.Total.Text)
+	check(ms.Results.Btn_REPORT.Visible and ms.Results.Btn_MAINMENU.Size.Y.Scale * 360 >= 48, "results: REPORT after an online match; 48 px buttons on a small phone")
+end
 local winName = DuelConfig.Roster[c1:GetAttribute("FighterId")].Name
 check(ms.Results.Visible and ms.Results.Winner.Text:find(winName, 1, true) ~= nil, "results: the winner's name")
 local DuelMusic = env.require(cfolder.DuelMusic)
@@ -2381,7 +2424,7 @@ check(wsa("DuelPhase") == "intro" and wsa("DuelWins1") == 0, "stage 2 is a fresh
 winArcade(a2)
 check(wsa("DuelPhase") == "over" and p1:GetAttribute("ArcadeResult") == "clear", "ARCADE CLEAR")
 check(Profile.Get(p1).Prog.Endings[DuelConfig.Roster[4].Name] == true, "ARCADE CLEAR: your fighter's ending is kept (" .. DuelConfig.Roster[4].Name .. ")")
-check(Profile2.Get(p1).Coins >= coinsBefore + DuelConfig.Shop.Rewards.Arcade, "clearing the arcade pays the bonus")
+check(Profile2.Get(p1).Coins >= coinsBefore + 830 and Profile2.Get(p1).Clears[DuelConfig.Roster[4].Name], "clearing the arcade pays the bonus, and the first clear with that fighter")
 E.__STEP(0.1)
 check(ms.Results.Btn_REMATCH.Label.Text == "ARCADE CLEAR!", "results: ARCADE CLEAR!")
 send(p1, "ArcadeNext")
@@ -2597,7 +2640,7 @@ do
 	end
 	E.__STEP(DuelConfig.Security.TutorialMinSeconds)
 	send(pt, "TutorialDone")
-	check(hits >= DuelConfig.Security.TutorialMinHits and ProfileM.Get(pt).Coins >= t0 + DuelConfig.Shop.Rewards.Tutorial, "a tutorial really played pays its reward (" .. hits .. " hits)")
+	check(hits >= DuelConfig.Security.TutorialMinHits and ProfileM.Get(pt).Coins >= t0 + env.require(RS.Duels.RewardConfig).Tutorial[1], "a tutorial really played pays its reward (" .. hits .. " hits)")
 	errors("security")
 end
 -- PART SPLIT (tests/run_duels.py): from here on every section starts afresh and may run in its own process
@@ -2838,15 +2881,56 @@ do
 	end
 	E.__STEP(1)
 	check(store.data["u704"].Coins == 100 + G and store.data["u704"]._Lock == nil, "server shutdown saves and releases every profile")
-	-- reward farming: an instant match pays nothing; the same real opponent pays less after a few matches
-	local before = ProfileM.Get(pd).Coins
-	ProfileM.Reward(pd, "Win", nil, { Seconds = 3 })
-	check(ProfileM.Get(pd).Coins == before and ProfileM.Get(pd).Wins == 5, "an instant win pays no coins (still counted)")
-	local paid = {}
-	for i = 1, 6 do
-		paid[i] = ProfileM.Reward(pd, "Win", nil, { Seconds = 90, Opponent = 9999 })
+	-- WHAT A MATCH PAYS (RewardConfig): every bonus is its own line, and the lines add up to what is paid
+	local RC, Rw = env.require(RS.Duels.RewardConfig), env.require(sfolder.Rewards)
+	local function sum(r)
+		local c, x = 0, 0
+		for _, l in ipairs(r.Lines) do
+			c += l.Coins
+			x += l.Xp
+		end
+		return c == r.Coins and x == r.Xp
 	end
-	check(paid[1] == paid[3] and paid[4] < paid[3] and paid[6] < paid[4] and paid[6] > 0, "the same opponent again and again pays less (" .. table.concat(paid, ",") .. ")")
+	local function has(r, id)
+		for _, l in ipairs(r.Lines) do
+			if l.Id == id then
+				return l
+			end
+		end
+	end
+	local r = RC.Lines({ Mode = "Ranked1", Won = true, Seconds = 90, Streak = 4, FirstWin = true, Perfects = 2, Comeback = true, Same = 1, Today = 0 })
+	check(r.Coins == 80 + 24 + 40 + 25 + 150 and r.Xp == 150 and sum(r) and #r.Lines == 5, "a ranked win: base, streak +30%, two perfect rounds, comeback, first win (" .. r.Coins .. ")")
+	r = RC.Lines({ Mode = "Casual1", Won = true, Seconds = 90, Streak = 30 })
+	check(r.Coins == 75 and r.Xp == 100, "the streak bonus stops at +50%")
+	r = RC.Lines({ Mode = "Casual2", Won = false, Seconds = 90 })
+	check(r.Coins == 15 and r.Xp == 40, "a casual loss pays 15 / 40")
+	r = RC.Lines({ Mode = "Casual1", Won = true, Seconds = 12, Forfeit = true, FirstWin = true })
+	check(r.Coins == 0 and r.Xp == 0 and has(r, "Short"), "over in seconds because someone left: nothing, and it says so")
+	r = RC.Lines({ Mode = "Casual1", Won = true, Seconds = 60, Forfeit = true })
+	check(r.Coins == 50, "someone left a real match: the winner is paid in full")
+	r = RC.Lines({ Mode = "Casual1", Won = true, Seconds = 90, Same = 7 })
+	check(r.Coins == 25 and r.Xp == 50 and sum(r) and has(r, "Same"), "the seventh match in a row against one opponent pays half")
+	r = RC.Lines({ Mode = "Ranked1", Won = true, Seconds = 90, Today = RC.DailyCap - 20 })
+	check(r.Coins == 20 + 15 and has(r, "Cap") and sum(r) and r.Xp == 150, "past the daily limit: a quarter of the coins, all of the XP, and it says why")
+	r = RC.Lines({ Mode = "Arcade", Won = true, Seconds = 90, Clear = true, FirstClear = true, Vip = true })
+	check(r.Coins == 830 * 1.5 and sum(r), "arcade: stage, clear, first clear; VIP half more")
+	check(#RC.Lines({ Mode = "party", Won = true }).Lines == 0, "a mode that is not in the table pays nothing")
+	local paid = {}
+	for i = 1, 8 do
+		local before = ProfileM.Get(pd).Coins
+		local res = Rw.Match(pd, { Mode = "Casual1", Won = false, Seconds = 90, Opponent = "9999", Online = true })
+		paid[i] = res.Coins
+	end
+	check(paid[1] == 15 and paid[5] == 15 and paid[6] < 15 and paid[8] < paid[6] and paid[8] > 0, "the same opponent again and again pays less (" .. table.concat(paid, ",") .. ")")
+	check(Rw.Match(pd, { Mode = "Casual1", Won = false, Seconds = 90, Opponent = "8888", Online = true }).Coins == 15, "a new opponent: full pay again")
+	local w1 = Rw.Match(pd, { Mode = "Casual1", Won = true, Seconds = 90, Opponent = "8888", Online = true })
+	local w2 = Rw.Match(pd, { Mode = "Casual1", Won = true, Seconds = 90, Opponent = "8888", Online = true })
+	check(has(w1, "FirstWin") and not has(w2, "FirstWin") and has(w2, "Streak"), "the first win of the day once; then a streak")
+	Rw.Now = function()
+		return os.time() + 86400
+	end
+	check(has(Rw.Match(pd, { Mode = "Casual1", Won = true, Seconds = 90 }), "FirstWin"), "and again tomorrow")
+	Rw.Now = os.time
 	Players.PlayerRemoving:Fire(pd)
 	E.__STEP(0.3)
 	errors("data safety")
@@ -4033,8 +4117,8 @@ do
 	E.__STEP(2)
 	E.__shared.PASS_FAIL = 0
 	check(ProfileM.Get(buyer).Vip, "the pass check failed every retry: VIP is NOT taken away")
-	local w = ProfileM.Reward(buyer, "Win", nil, { Seconds = 90 })
-	check(w == math.floor(DuelConfig.Shop.Rewards.Win * DuelConfig.Shop.VipBonus + 0.5), "VIP earns the bonus (" .. w .. ")")
+	local w = env.require(sfolder.Rewards).Match(buyer, { Mode = "Casual1", Won = true, Seconds = 90 }).Coins
+	check(w == 75 + 150, "VIP earns the bonus (" .. w .. ")")
 	local fresh = addPlayer("Fresh", 903)
 	E.__STEP(0.6)
 	check(not ProfileM.Get(fresh).Vip, "no pass: no VIP")
@@ -4533,7 +4617,7 @@ do
 	check(receipt("sp-0", 7002) == Dec.PurchaseGranted and d.Season.Premium, "the premium track: bought (a receipt, saved)")
 	c0 = d.Coins
 	check(receipt("sp-1", 7002) == Dec.PurchaseGranted and d.Coins == c0 + Purch.SeasonRefund, "premium again: refunded in coins")
-	ProgM.Match(u, { Won = true, Cpu = "Normal", Fighter = fname, Rate = 1 })
+	ProgM.Match(u, { Won = true, Cpu = "Normal", Fighter = fname, Rate = 1, Xp = 90 })
 	check(d.Season.Xp > 0, "a match's XP counts for the season (" .. d.Season.Xp .. ")")
 	SeasonM.Count(u, "ArcadeClears", 3)
 	check(d.Season.Done.S_Arcade3 == true, "a season mission completes and pays season XP")
@@ -4560,7 +4644,7 @@ do
 	c0 = d.Coins
 	SeasonM.Ensure(u)
 	check(d.Season.Free["5"] and d.Owned[S.Free[5].Item] and d.Season.Prem["4"] and d.Coins == c0 + S.Free[3].Coins + S.Premium[2].Coins + S.Premium[4].Coins, "the season ended: everything reached and not claimed is paid")
-	ProgM.Match(u, { Won = true, Cpu = "Normal", Fighter = fname, Rate = 1 })
+	ProgM.Match(u, { Won = true, Cpu = "Normal", Fighter = fname, Rate = 1, Xp = 90 })
 	check(d.Season.Xp == 5 * S.XpPerLevel, "after the end: no more season XP")
 	S.StartsAt, S.EndsAt, S.PremiumProduct.Id = 0, 0, 0
 	SeasonM.Now = os.time
@@ -4682,13 +4766,13 @@ do
 		g.Daily[i] = { Id = ({ "D_Play3", "D_Combo5", "D_Fighters2" })[i], N = 0 }
 	end
 	local c0 = d.Coins
-	local out = Prog.Match(pp, { Won = true, Cpu = "Hard", Fighter = "KODI", Rate = 1 })
-	check(out and out.Xp == PC.Xp.Cpu.Hard and g.Xp >= PC.Xp.Cpu.Hard and g.Mastery.KODI == PC.Mastery.Win, "a CPU win pays XP and fighter mastery")
+	local out = Prog.Match(pp, { Won = true, Cpu = "Hard", Fighter = "KODI", Rate = 1, Xp = 120 })
+	check(out and out.Xp == 120 and g.Xp >= 120 and g.Mastery.KODI == PC.Mastery.Win, "a CPU win pays XP and fighter mastery")
 	check(g.Daily[1].N == 1 and g.Daily[3].N == 1, "missions count the match and the fighter")
-	Prog.Match(pp, { Won = false, Fighter = "KODI", Rate = 1 })
+	Prog.Match(pp, { Won = false, Fighter = "KODI", Rate = 1, Xp = 90 })
 	check(g.Daily[3].N == 1, "the same fighter twice is still one fighter")
-	check(Prog.Match(pp, { Won = true, Fighter = "VOLT", Rate = 0 }) == nil and g.Daily[1].N == 2, "a match too short to pay coins pays no XP and counts for nothing")
-	Prog.Match(pp, { Won = false, Fighter = "VOLT", Rate = 1 })
+	check(Prog.Match(pp, { Won = true, Fighter = "VOLT", Rate = 0, Xp = 90 }) == nil and g.Daily[1].N == 2, "a match too short to pay coins pays no XP and counts for nothing")
+	Prog.Match(pp, { Won = false, Fighter = "VOLT", Rate = 1, Xp = 90 })
 	check(g.Daily[1].N == 3 and g.Daily[3].N == 2, "missions finish")
 	check(d.Coins >= c0 + PG.Mission("D_Play3").Coins + PG.Mission("D_Fighters2").Coins, "finished missions pay their coins")
 	-- hits: counted in the profile, a 5-hit combo finishes its mission
@@ -4699,7 +4783,7 @@ do
 	-- levels pay coins and the milestone titles
 	local lv = PG.LevelOf(g.Xp)
 	local c1 = d.Coins
-	Prog.Tutorial(pp)
+	Prog.Tutorial(pp, 150)
 	check(g.Xp > 0 and (PG.LevelOf(g.Xp) == lv or d.Coins > c1), "a level up pays coins")
 	g.Xp = 0
 	local need = 0
@@ -4708,7 +4792,7 @@ do
 	end
 	Prog.Arcade(pp)
 	g.Xp = need - 1
-	Prog.Tutorial(pp)
+	Prog.Tutorial(pp, 150)
 	check(PG.LevelOf(g.Xp) >= 10 and d.Owned.TitleLevel10 == true, "level 10 gives its title (not sold for coins)")
 	check(not ProfileM.Buy(pp, "TitleLevel10") and DuelConfig.ShopById.TitleLevel10.Price == nil, "progression titles have no price")
 	-- reroll: once a day, only an unfinished daily
@@ -4833,14 +4917,14 @@ do
 	local g = d.Prog
 	check(g.Stats and g.Endings and g.Ach and next(g.Ach) == nil, "a new player starts with an empty card")
 	for _ = 1, 5 do
-		Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "KODI", Rate = 1 })
+		Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "KODI", Rate = 1, Xp = 90 })
 	end
-	Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "VOLT", Rate = 1 })
+	Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "VOLT", Rate = 1, Xp = 90 })
 	check(g.Stats.Played.KODI == 5 and g.Stats.Played.VOLT == 1 and PG.Favourite(g) == "KODI", "fighters played are counted; the favourite is the most played")
 	check(g.Stats.Streak == 6 and g.Stats.BestStreak == 6 and g.Ach.Streak5, "the win streak, and ON A ROLL at 5")
-	Prog.Match(pp, { Won = false, Cpu = "Easy", Fighter = "VOLT", Rate = 1 })
+	Prog.Match(pp, { Won = false, Cpu = "Easy", Fighter = "VOLT", Rate = 1, Xp = 90 })
 	check(g.Stats.Streak == 0 and g.Stats.BestStreak == 6, "a loss ends the streak; the best stays")
-	Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "KODI", Rate = 0 })
+	Prog.Match(pp, { Won = true, Cpu = "Easy", Fighter = "KODI", Rate = 0, Xp = 90 })
 	check(g.Stats.Played.KODI == 5, "a match too short to pay does not count on the card either")
 	check(not g.Ach.FirstWin, "FIRST LIGHT waits for a real win on the record")
 	d.Wins = 1
@@ -4915,6 +4999,7 @@ do
 	end
 	E.__STEP(0.6)
 	-- in line: the box over the game says what is going on
+	forgive()
 	send(p1, "Queue", "Casual1", 3)
 	E.__STEP(0.6)
 	local wbox = p1.PlayerGui.DuelOver:FindFirstChild("QueueBox")
@@ -4951,11 +5036,11 @@ do
 	local pp = addPlayer("Boarder", 2001)
 	E.__STEP(0.5)
 	local st = ProfileM.Get(pp).Prog.Stats
-	Prog.Match(pp, { Won = true, Cpu = "Hard", Fighter = "KODI", Rate = 1 })
+	Prog.Match(pp, { Won = true, Cpu = "Hard", Fighter = "KODI", Rate = 1, Xp = 120 })
 	check(st.OnlineWins == 0, "a CPU win never reaches the online numbers")
-	Prog.Match(pp, { Won = true, Fighter = "KODI", Rate = 1, Online = true })
-	Prog.Match(pp, { Won = true, Fighter = "KODI", Rate = 1, Online = true })
-	Prog.Match(pp, { Won = false, Fighter = "KODI", Rate = 1, Online = true })
+	Prog.Match(pp, { Won = true, Fighter = "KODI", Rate = 1, Online = true, Xp = 90 })
+	Prog.Match(pp, { Won = true, Fighter = "KODI", Rate = 1, Online = true, Xp = 90 })
+	Prog.Match(pp, { Won = false, Fighter = "KODI", Rate = 1, Online = true, Xp = 90 })
 	check(st.OnlineWins == 2 and st.OnlineStreak == 0 and st.OnlineBest == 2, "online wins and the best online streak")
 	-- writes: the first goes out at once, later ones wait out the gap, lower values are ignored
 	LB.Submit(pp, "Wins", 2)
@@ -5076,6 +5161,7 @@ do
 	Net.OnServerEvent:Fire(q[2], "PartyLeave")
 	Net.OnServerEvent:Fire(q[1], "PartyLeave")
 	E.__STEP(0.6)
+	forgive()
 	-- MATCH FOUND, then someone cancels: the other goes back in line with the time they had
 	send(q[1], "Queue", "Casual1", 1)
 	local at0 = q[1]:GetAttribute("QueueAt")
@@ -5087,6 +5173,7 @@ do
 	check(q[1]:GetAttribute("QueueFound") == false and q[1]:GetAttribute("Queue") == "Casual1" and q[1]:GetAttribute("QueueAt") == at0 and q[2]:GetAttribute("Queue") == "", "someone cancels a found match: the other keeps their place in line")
 	send(q[1], "Leave")
 	E.__STEP(0.6)
+	forgive()
 	-- RANKED: closed until the tutorial is done and level 5
 	send(q[1], "Queue", "Ranked1", 1)
 	check(q[1]:GetAttribute("Queue") == "", "ranked is closed without the tutorial")
@@ -5130,10 +5217,12 @@ do
 	local back = addPlayer("Queuer2", 3102)
 	E.__STEP(0.2)
 	local bb = back.Character
+	check(ProfileM.Get(back).Fair.Score == 100 and #ProfileM.Get(back).Fair.Leaves == 0, "back in time: the leave is taken back whole")
 	check(MM.Of(back) == inst and back:GetAttribute("Slot") == s2 and bb and bb:GetAttribute("Health") == 44 and bb:GetAttribute("Meter") == 30 and not bb:GetAttribute("Partner"), "back in time: the same seat, health and meter")
 	check(inst.Match:CanAct() and inst.Folder:GetAttribute("DuelPausedUntil") == 0 and math.abs((inst.Match.st.RoundEnd - DuelConfig.Now()) - leftClock) < 0.6, "and the clock goes on where it stopped")
 	drop(back)
 	E.__STEP(Md.Hold + 0.5)
+	check(E.game:GetService("DataStoreService"):GetDataStore("DuelProfile_v1").data.u3102.Fair.Score == 90, "a ranked disconnect that never came back: -10, saved")
 	check(inst.Folder:GetAttribute("DuelPhase") == "over" and inst.Folder:GetAttribute("DuelWinner") == q[1]:GetAttribute("Side"), "not back in time: the match is the other player's")
 	send(q[1], "Rematch")
 	check(inst.Folder:GetAttribute("DuelPhase") == "over", "no rematches in ranked")
@@ -5208,6 +5297,130 @@ do
 	check(MM.Of(q[3]) and MM.Of(q[3]) == MM.Of(q[4]), "shared lists down: this server still pairs its own players")
 	E.__shared.MEM_FAIL = 0
 	Cross.On = realOn
+	-- FAIR PLAY: leaving, dodging and being away cost what FairConfig says; a returning player gets it all back
+	do
+		local FC, FairS, Rep = env.require(RS.Duels.FairConfig), env.require(sfolder.Fair), env.require(sfolder.Reports)
+		local rec = FC.Blank()
+		check(rec.Score == 100 and FC.Cooldown(rec, "Casual", 0) == 60 and FC.Cooldown(rec, "Ranked", 0) == 300, "the first leave: 1 minute casual, 5 ranked")
+		for i = 1, 3 do
+			table.insert(rec.Leaves, { T = 100, G = "Ranked" })
+		end
+		check(FC.Cooldown(rec, "Ranked", 200) == 86400 and FC.Cooldown(rec, "Casual", 200) == 60 and FC.Cooldown(rec, "Ranked", 90000) == 300, "ranked: 5, 15, 60 minutes, then a day; forgotten after a day; casual counts apart")
+		check(FC.LeaveText(FC.Blank(), Md.Get("Ranked1"), 0) == "LEAVING NOW COUNTS AS A LOSS AND GIVES A 5-MINUTE COOLDOWN. LEAVE?", "the warning says exactly what leaving costs")
+		local function duel(a, b, mode)
+			for _, p in ipairs({ a, b }) do
+				send(p, "Leave")
+				local d = ProfileM.Get(p)
+				d.Fair = FC.Blank()
+				d.TutorialDone, d.Prog.Xp = true, 100000
+			end
+			E.__STEP(0.6)
+			send(a, "Queue", mode, 1)
+			send(b, "Queue", mode, 2)
+			E.__STEP(Md.Tick + Md.FoundTime + 0.4)
+			return MM.Of(a)
+		end
+		local function toBell()
+			E.__STEP(RD.VersusTime + RD.EntranceTime + RD.IntroTime + 0.2)
+		end
+		-- casual: gone on the versus screen = a dodge, not a leave
+		local i1 = duel(q[1], q[4], "Casual1")
+		check(i1 and MM.Of(q[4]) == i1, "a casual match")
+		send(q[4], "Leave")
+		local f4 = ProfileM.Get(q[4]).Fair
+		check(f4.Score == 95 and #f4.Leaves == 0 and #f4.Dodges == 1, "gone on the versus screen: a dodge, -5")
+		-- casual: a real leave
+		duel(q[1], q[4], "Casual1")
+		toBell()
+		E.__STEP(31)
+		local d1, d4 = ProfileM.Get(q[1]), ProfileM.Get(q[4])
+		local l4, w1, c4b, c1b = d4.Losses, d1.Wins, d4.Coins, d1.Coins
+		FairS.Input(q[1])
+		send(q[4], "Leave")
+		E.__STEP(0.1)
+		check(d4.Fair.Score == 90 and d4.Losses == l4 + 1 and d4.Coins == c4b and d1.Wins == w1 + 1 and d1.Coins >= c1b + 50 and d1.Fair.Score == 100, "leaving: a loss, no coins, -10; the one who stayed wins and is paid")
+		E.__STEP(0.6)
+		send(q[4], "Queue", "Casual1", 2)
+		check(q[4]:GetAttribute("Queue") == "", "and the queue is closed to them for a while")
+		check(FairS.Block(q[4], C1):find("WAIT", 1, true) ~= nil and FairS.Block(q[4], R1) == nil, "casual only: " .. tostring(FairS.Block(q[4], C1)))
+		-- the log and the report
+		local log = FairS.Log(q[1].UserId)
+		check(log and #log.Players == 2 and log.Players[2].Left == true, "the match's short log remembers who left")
+		local ds = E.game:GetService("DataStoreService")
+		local store = ds:GetDataStore("DuelReports_v1")
+		local ok, text = Rep.Send(q[1], { Target = q[4].UserId, Category = "Leaving", Note = "he is a badword" })
+		local case = store.data["r" .. q[4].UserId]
+		check(ok and text == "THANKS, WE'VE RECEIVED YOUR REPORT" and case.List[1].By == q[1].UserId and case.List[1].Note == "he is a #######" and case.List[1].Log.Left == true, "a report saves who, why, the filtered note and the log")
+		check(not Rep.Send(q[1], { Target = q[4].UserId, Category = "Other" }), "one report per player per match")
+		check(not Rep.Send(q[1], { Target = 1, Category = "Other" }) and not Rep.Send(q[1], { Target = q[4].UserId, Category = "Nonsense" }) and not Rep.Send(q[1], 5) and not Rep.Send(q[1], { Target = q[1].UserId, Category = "Other" }), "only players from your last match, only real reasons, never yourself")
+		local review = ds:GetOrderedDataStore("DuelReview_v1")
+		check(review.data[tostring(q[4].UserId)] == nil and d4.Fair.Score == 90, "one report raises no flag and changes nothing for them")
+		for k = 1, FC.ReviewFrom - 1 do
+			table.insert(case.List, { By = 5000 + k, Cat = "Other", Note = "", Match = "x", Mode = "Casual1", T = os.time(), Log = {} })
+		end
+		d1.Fair.Reports = {}
+		log.Id = "another-match"
+		Rep.Send(q[1], { Target = q[4].UserId, Category = "Leaving" })
+		check(review.data[tostring(q[4].UserId)] == FC.ReviewFrom, "reports from " .. FC.ReviewFrom .. " different players: on the review list")
+		d1.Fair.Reports = { os.time(), os.time(), os.time(), os.time(), os.time() }
+		log.Id = "a-third-match"
+		check(not Rep.Send(q[1], { Target = q[4].UserId, Category = "Leaving" }), "five reports an hour at most")
+		-- the owner's review
+		local AdminS = env.require(sfolder.Admin)
+		check(AdminS.Handle(q[1], "ReviewList") and AdminS.Handle(q[1], "ReviewOpen", q[4].UserId), "the review list opens")
+		check(AdminS.Handle(q[1], "ReviewBan", q[4].UserId, 7) and E.__shared.BANS[q[4].UserId].Duration == 7 * 86400 and not AdminS.Handle(q[1], "ReviewBan", q[4].UserId, 9999) and not AdminS.Handle(q[1], "ReviewBan", q[1].UserId, 7), "a ban only for the lengths offered, never yourself")
+		AdminS.Handle(q[1], "ReviewUnban", q[4].UserId)
+		AdminS.Handle(q[1], "ReviewClear", q[4].UserId)
+		check(E.__shared.BANS[q[4].UserId] == nil and review.data[tostring(q[4].UserId)] == nil and #store.data["r" .. q[4].UserId].List == 0, "the ban lifted, the case cleared")
+		local isAdmin = AdminS.Is
+		AdminS.Is = function()
+			return false
+		end
+		check(not AdminS.Handle(q[4], "ReviewBan", q[1].UserId, 7) and E.__shared.BANS[q[1].UserId] == nil, "nobody but an admin")
+		AdminS.Is = isAdmin
+		-- away: a warning at 20 s, out at 40 s
+		FairC.AfkWarn, FairC.AfkKick, FairC.StillRound = AWAY[1], AWAY[2], AWAY[3]
+		local i2 = duel(q[1], q[4], "Casual1")
+		toBell()
+		E.__STEP(FC.AfkWarn - 5)
+		FairS.Input(q[1])
+		check((q[4]:GetAttribute("AfkAt") or 0) == 0, "no warning yet")
+		E.__STEP(6)
+		check(q[4]:GetAttribute("AfkAt") > DuelConfig.Now() + 15 and (q[1]:GetAttribute("AfkAt") or 0) == 0, "20 s without input: a warning, only for who is away")
+		Net.OnServerEvent:Fire(q[4], "Block", false)
+		check(q[4]:GetAttribute("AfkAt") == 0, "any input takes it back")
+		i2.Match.st.RoundEnd += 60 -- (a longer round, so it is not the bell that saves them)
+		for _ = 1, 9 do
+			FairS.Input(q[1])
+			E.__STEP(5)
+		end
+		check(MM.Of(q[4]) == nil and ProfileM.Get(q[4]).Fair.Score == 92 and i2.Folder:GetAttribute("DuelPhase") == "over", "40 s away: out of the match, -8, and the other player wins")
+		FairC.AfkWarn, FairC.AfkKick, FairC.StillRound = 1e9, 1e9, 1e9
+		-- low behaviour: no ranked, and only each other
+		ProfileM.Get(q[4]).Fair = FC.Clean({ Score = 60 })
+		send(q[4], "Queue", "Ranked1", 1)
+		check(q[4]:GetAttribute("Queue") == "" and FairS.Pool(q[4]) == "", "under 70: no ranked")
+		ProfileM.Get(q[4]).Fair = FC.Clean({ Score = 40 })
+		send(q[1], "Leave")
+		E.__STEP(0.6)
+		send(q[4], "Queue", "Casual1", 1)
+		send(q[1], "Queue", "Casual1", 2)
+		E.__STEP(3)
+		check(q[4]:GetAttribute("Queue") == "Casual1" and q[1]:GetAttribute("Queue") == "Casual1", "under 50: never put with everyone else")
+		send(q[1], "Leave")
+		E.__STEP(0.6)
+		ProfileM.Get(q[3]).Fair = FC.Clean({ Score = 30 })
+		send(q[3], "Leave")
+		E.__STEP(0.6)
+		send(q[3], "Queue", "Casual1", 2)
+		E.__STEP(3.2)
+		check(MM.Of(q[3]) and MM.Of(q[3]) == MM.Of(q[4]), "but with each other")
+		-- a server going down: nobody left
+		local before = ProfileM.Get(q[4]).Fair.Score
+		check(before == 40, "nothing changed yet")
+		send(q[3], "Leave")
+		send(q[4], "Leave")
+	end
 	for i = 1, 6 do
 		if q[i].Parent then
 			Net.OnServerEvent:Fire(q[i], "Leave")

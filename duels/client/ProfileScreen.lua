@@ -1,7 +1,8 @@
 --[[
 	PROFILE SCREEN  (StarterPlayerScripts.Duels.ProfileScreen)
 	  CARD          level, equipped title and banner, favourite fighter, wins / losses / win rate, best combo,
-	                best win streak, endings seen, achievements earned
+	                best win streak, endings seen, achievements earned, BEHAVIOUR score
+	  REPORT        report someone from your last online match (ReportScreen)
 	  ACHIEVEMENTS  every one in DuelConfig.Achievements: done, or how far along (x / goal)
 	  ENDINGS       the gallery: one tile per fighter; an ending you have seen plays again (EndingScreen)
 	Everything comes from the server (Net "Profile": Wins, Losses, Equipped, TutorialDone, Prog); this screen
@@ -11,17 +12,19 @@
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
+local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
 local Endings = require(RS.Duels:WaitForChild("Endings"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local EndingScreen = require(script.Parent:WaitForChild("EndingScreen"))
+local ReportScreen = require(script.Parent:WaitForChild("ReportScreen"))
 
 local ProfileScreen = { Data = nil }
 local C = Kit.C
 local ui = {}
 local router
 
-local LABEL = { WinRate = "WIN RATE", BestCombo = "BEST COMBO", Streak = "WIN STREAK" }
+local LABEL = { Behaviour = "BEHAVIOUR", WinRate = "WIN RATE", BestCombo = "BEST COMBO", Streak = "WIN STREAK" }
 local function line(parent, name, y)
 	local row = Kit.make("Frame", { Name = name, BackgroundTransparency = 1, Position = UDim2.fromScale(0, y), Size = UDim2.fromScale(1, 0.09) }, parent)
 	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Plum, BackgroundTransparency = 0.4, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 1) }, row)
@@ -69,6 +72,9 @@ local function refresh()
 	ui.Card.WinRate.Text = (wins + losses) > 0 and (math.floor(wins / (wins + losses) * 100 + 0.5) .. "%") or "-"
 	ui.Card.BestCombo.Text = (st.BestCombo or 0) > 0 and (st.BestCombo .. " HITS") or "-"
 	ui.Card.Streak.Text = (st.Streak or 0) .. "  (BEST " .. (st.BestStreak or 0) .. ")"
+	local score = type(d.Fair) == "table" and tonumber(d.Fair.Score) or FairConfig.Start
+	ui.Card.Behaviour.Text = score .. (score < FairConfig.Start and "  (+1 PER FINISHED MATCH)" or " / " .. FairConfig.Start)
+	ui.Card.Behaviour.TextColor3 = score < FairConfig.RankedScore and C.Red or C.Paper
 	local seen = 0
 	for _ in pairs(g.Endings or {}) do
 		seen += 1
@@ -129,8 +135,8 @@ function ProfileScreen.Build(r, stage)
 	ui.PlateLevel = Kit.text(badge, { Name = "Level", Text = "1", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0.4), Size = UDim2.fromScale(0.8, 0.52) })
 	local inner = Kit.make("Frame", { Name = "Rows", BackgroundTransparency = 1, Position = UDim2.fromScale(0.06, 0.25), Size = UDim2.fromScale(0.88, 0.73) }, card)
 	ui.Card = {}
-	for i, k in ipairs({ "Level", "Title", "Banner", "Favourite", "Record", "WinRate", "BestCombo", "Streak", "Endings", "Achievements" }) do
-		ui.Card[k] = line(inner, k, (i - 1) * 0.1)
+	for i, k in ipairs({ "Level", "Title", "Banner", "Favourite", "Record", "WinRate", "BestCombo", "Streak", "Endings", "Achievements", "Behaviour" }) do
+		ui.Card[k] = line(inner, k, (i - 1) * 0.091)
 	end
 	ui.Card.Level.TextColor3 = C.Gold
 	-- achievements
@@ -179,6 +185,10 @@ function ProfileScreen.Build(r, stage)
 		UISound.Play("Select")
 		router.Go("Boards")
 	end)
+	local rp = Kit.make("TextButton", { Name = "Btn_REPORT", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Plum, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.26, 0.97), Size = UDim2.fromScale(0.18, 0.06) }, box)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, rp)
+	Kit.text(rp, { Name = "Label", Text = "REPORT", Position = UDim2.fromScale(0.08, 0.24), Size = UDim2.fromScale(0.84, 0.52) })
+	rp.Activated:Connect(ReportScreen.Show)
 	local back = Kit.make("TextButton", { Name = "Btn_BACK", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0.96, 0.97), Size = UDim2.fromScale(0.14, 0.06) }, box)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, back)
 	Kit.icon(back, "Back", C.Paper, { Name = "Icon", Position = UDim2.fromScale(0.06, 0.18), Size = UDim2.fromScale(0.14, 0.64) })

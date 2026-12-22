@@ -17,6 +17,7 @@
 	(1V1: the match pauses, folder DuelPausedUntil) and Return(player) puts them back as they were.
 
 	MatchManager.Init(net, hooks)   hooks: MatchOver(inst, champ, seconds, forfeit), Spawned(player, inst, slot),
+	  Started(inst) a match (or rematch) begins,
 	  Left(inst, player, slot, phase, hold), Returned(inst, player), HoldOver(userId, inst), PartyLeft(inst, player)
 	MatchManager.Group(kind, owner, seats, count, opts) -> inst | nil   several players at once (online, party)
 	MatchManager.Mid(player) -> inst | nil   in the middle of a match with other players
@@ -269,6 +270,11 @@ local function create(kind, owner, mapId, rules)
 		end,
 		Respawn = function(m, slot)
 			respawn(inst, m, slot)
+		end,
+		Started = function()
+			if hooks.Started then
+				hooks.Started(inst)
+			end
 		end,
 		MatchOver = function(champ, seconds, forfeit)
 			if hooks.MatchOver then

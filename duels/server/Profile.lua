@@ -2,7 +2,6 @@
 	PROFILE  (ServerScriptService.Duels.Profile)   coins, record and cosmetics, saved per player
 	DataStore "DuelProfile_v1": { Coins, Wins, Losses, Owned = { itemId = true }, Equipped = { Banner, Title },
 	TutorialDone }. The server is the only one that changes it:
-	  Profile.Reward(player, kind, cpuLevel)   kind "Win" | "Loss" | "Tutorial" (once); VIP earns x VipBonus
 	  Profile.Buy(player, itemId)               enough coins, not owned yet -> owned (and equipped)
 	  Profile.Equip(player, itemId | kind)      an owned item, or a kind ("Banner" / "Title") to take it off
 	  Profile.Grant(player, coins, reason)      THE one way coins change (rewards, buys, later Robux): logged
@@ -13,8 +12,8 @@
 	IF THE LOAD FAILS the player plays on a blank profile that is NEVER saved (so their real data is safe),
 	purchases are off, and the client is told (attribute DataLoaded = false, Net "DataWarning").
 	SchemaVersion 2 (v1 = the old record without it; every field carries over unchanged).
-	REWARD FARMING: a match shorter than MinRewardSeconds pays nothing; the same real opponent again and again
-	on one server pays less each time (FarmFree matches a day at full rate, then -FarmStep each, down to FarmMin).
+	WHAT MATCHES PAY is worked out by Duels.Rewards (numbers in RewardConfig). SchemaVersion 8 adds what it and
+	Duels.Fair remember: Day, Same, Clears and Fair (see FairConfig). Older records start with them empty.
 	PASSES and RECEIPTS (Duels.Purchases asks; this module keeps them): Passes = { key = true } is the last
 	known ownership (a failed check never takes a perk away); Receipts = { purchaseId = time } so a repeated
 	receipt never grants twice. SchemaVersion 3 adds both (older records load with them empty).
@@ -41,8 +40,9 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
 local SafeStore = require(script.Parent:WaitForChild("SafeStore"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
+local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
 
-local Profile = { SaveGap = 8, AutoSave = 60, Version = 7, MaxReceipts = 200, MinRewardSeconds = 20, FarmFree = 3, FarmStep = 0.25, FarmMin = 0.25 }
+local Profile = { SaveGap = 8, AutoSave = 60, Version = 8, MaxReceipts = 200 }
 local SHOP = DuelConfig.Shop
 local Cosmetics = DuelConfig.Cosmetics
 local SLOTS = Cosmetics.Slots
@@ -51,7 +51,7 @@ for _, k in ipairs(SLOTS) do
 	SLOT[k] = true
 end
 local net
-local data, dirty, lastWrite, loaded, farm = {}, {}, {}, {}, {}
+local data, dirty, lastWrite, loaded = {}, {}, {}, {}
 
 -- v1 records had no SchemaVersion; every field is kept as it was. v3 adds Passes and Receipts (empty).
 local function migrate(t)
@@ -110,6 +110,16 @@ local function migrate(t)
 		end
 		t.SchemaVersion = 7
 	end
+	if (tonumber(t.SchemaVersion) or 1) < 8 then
+		-- v8: new fields only (Day, Same, Clears, Fair). An ending already seen = that fighter's first clear is behind them
+		t.Clears = {}
+		if type(t.Prog) == "table" and type(t.Prog.Endings) == "table" then
+			for name, on in pairs(t.Prog.Endings) do
+				t.Clears[name] = on == true or nil
+			end
+		end
+		t.SchemaVersion = 8
+	end
 	return t
 end
 Profile.Migrate = migrate -- (tests)
@@ -137,7 +147,22 @@ function Profile.Clean(t)
 		Loadouts = {},
 		Season = Profile.CleanSeason(t.Season),
 		Club = Profile.CleanClub(t.Club),
+		Fair = FairConfig.Clean(t.Fair),
+		Day = { D = 0, Coins = 0, Won = false },
+		Same = { Key = "", N = 0 },
+		Clears = {},
 	}
+	if type(t.Day) == "table" then
+		out.Day = { D = int(t.Day.D, 0), Coins = int(t.Day.Coins, 0), Won = t.Day.Won == true }
+	end
+	if type(t.Same) == "table" and type(t.Same.Key) == "string" and #t.Same.Key <= 64 then
+		out.Same = { Key = t.Same.Key, N = int(t.Same.N, 0) }
+	end
+	if type(t.Clears) == "table" then
+		for _, r in ipairs(DuelConfig.Roster) do
+			out.Clears[r.Name] = t.Clears[r.Name] == true or nil
+		end
+	end
 	if type(t.Passes) == "table" then
 		for _, pass in ipairs(DuelConfig.Products.Passes) do
 			if t.Passes[pass.Key] == true then
@@ -304,7 +329,8 @@ local function publish(player)
 	player:SetAttribute("Club", d.Club.Active == true)
 	player:SetAttribute("DataLoaded", loaded[player] == true)
 	net:FireClient(player, "Profile", { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, Vip = d.Vip == true, Passes = d.Passes, Prog = d.Prog, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, DataLoaded = loaded[player] == true,
-		Loadouts = d.Loadouts, LoadoutSlots = Cosmetics.LoadoutSlots(d.Passes), Season = d.Season, Club = { Active = d.Club.Active == true, Month = d.Club.Month } })
+		Loadouts = d.Loadouts, LoadoutSlots = Cosmetics.LoadoutSlots(d.Passes), Season = d.Season, Club = { Active = d.Club.Active == true, Month = d.Club.Month },
+		Fair = { Score = d.Fair.Score, Leaves = d.Fair.Leaves, Until = d.Fair.Until } })
 	if Profile.OnChanged then
 		Profile.OnChanged(player)
 	end
@@ -318,7 +344,7 @@ local function write(player, release)
 	end
 	lastWrite[player] = os.clock()
 	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, Log = d.Log, Passes = d.Passes, Receipts = d.Receipts, Prog = d.Prog,
-		Loadouts = d.Loadouts, Season = d.Season, Club = d.Club }
+		Loadouts = d.Loadouts, Season = d.Season, Club = d.Club, Fair = d.Fair, Day = d.Day, Same = d.Same, Clears = d.Clears }
 	if release then
 		-- the last save of this session: nothing after it may write (a queued save would take the lock back)
 		loaded[player] = nil
@@ -458,25 +484,6 @@ function Profile.Grant(player, coins, reason)
 	return true
 end
 
--- the farming rate against one real opponent: full for FarmFree matches a day, then less each time
-function Profile.FarmRate(player, opponentId)
-	if not opponentId then
-		return 1
-	end
-	local day = math.floor(os.time() / 86400)
-	farm[player] = farm[player] or {}
-	local f = farm[player][opponentId]
-	if not f or f.Day ~= day then
-		f = { Day = day, N = 0 }
-		farm[player][opponentId] = f
-	end
-	f.N += 1
-	if f.N <= Profile.FarmFree then
-		return 1
-	end
-	return math.max(Profile.FarmMin, 1 - Profile.FarmStep * (f.N - Profile.FarmFree))
-end
-
 -- the client asks once its screens are ready (the copy sent at join may arrive before anyone listens)
 function Profile.Send(player)
 	publish(player)
@@ -484,51 +491,6 @@ end
 
 function Profile.Get(player)
 	return data[player]
-end
-
--- opts (match results): { Seconds = match length, Opponent = userId of a real opponent }
-function Profile.Reward(player, kind, cpuLevel, opts)
-	local d = data[player]
-	if not d then
-		return 0
-	end
-	opts = opts or {}
-	local rate = 1
-	if (kind == "Win" or kind == "Loss") then
-		if opts.Seconds and opts.Seconds < Profile.MinRewardSeconds then
-			rate = 0 -- an instant forfeit or a walkover pays nothing (the record still counts)
-		elseif opts.Opponent then
-			rate = Profile.FarmRate(player, opts.Opponent)
-		end
-	end
-	local R = SHOP.Rewards
-	local coins = 0
-	if kind == "Win" then
-		coins = cpuLevel and (R.Cpu[cpuLevel] or R.Cpu.Normal) or R.Win
-		d.Wins += 1
-	elseif kind == "Loss" then
-		coins = cpuLevel and R.CpuLoss or R.Loss
-		d.Losses += 1
-	elseif kind == "Arcade" then
-		coins = R.Arcade
-	elseif kind == "Tutorial" then
-		if d.TutorialDone then
-			return 0
-		end
-		d.TutorialDone = true
-		coins = R.Tutorial
-	end
-	if d.Vip and kind ~= "Tutorial" then
-		coins = math.floor(coins * SHOP.VipBonus + 0.5)
-	end
-	coins = math.floor(coins * rate + 0.5)
-	if coins > 0 then
-		Profile.Grant(player, coins, "reward:" .. kind)
-	else
-		changed(player)
-	end
-	net:FireClient(player, "Coins", coins, kind)
-	return coins, rate
 end
 
 -- the first-visit prompt: SKIP is remembered, so it is never asked again (the tutorial stays on the menu)
@@ -769,7 +731,7 @@ function Profile.Leave(player)
 	if data[player] then
 		write(player, true) -- always on leave: also gives the session lock back
 	end
-	data[player], dirty[player], lastWrite[player], loaded[player], farm[player] = nil, nil, nil, nil, nil
+	data[player], dirty[player], lastWrite[player], loaded[player] = nil, nil, nil, nil
 end
 
 return Profile
