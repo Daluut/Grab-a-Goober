@@ -67,7 +67,8 @@ DuelConfig.Art = {
 DuelConfig.Arena = {
 	HalfWidth = 19, -- invisible walls at x = +-HalfWidth (fighters' centres stop this far from them)
 	FloorY = 0, -- feet stand on y = 0
-	Spawns = { -7, 7, -11, 11 }, -- x for slot 1 (left) and slot 2 (right); 2v2: slot 3 (left team) and 4 (right team)
+	Spawns = { -7, 7 }, -- 1V1: x for slot 1 (left) and slot 2 (right)
+	TeamSpawns = { -5, 5, -9, 9 }, -- 2V2: slots 1 and 3 on the left (RED), 2 and 4 on the right (BLUE)
 	KillY = -20, -- fell out somehow: put back on a spawn
 }
 
@@ -957,6 +958,10 @@ DuelConfig.Party = {
 }
 
 -- the side a slot fights for: 1 and 3 left, 2 and 4 right
+function DuelConfig.MarkOf(slot, size)
+	return ((size or 2) > 2 and DuelConfig.Arena.TeamSpawns or DuelConfig.Arena.Spawns)[slot] or 0
+end
+
 function DuelConfig.TeamOf(slot)
 	if type(slot) ~= "number" or slot < 1 then
 		return 0

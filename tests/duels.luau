@@ -5458,7 +5458,10 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 	check(inst.Folder:GetAttribute("DuelPhase") == "intro" and b2:GetAttribute("Health") == CB.MaxHealth and cpu:GetAttribute("Health") == CB.MaxHealth, "next round: everyone back up")
 	-- kick and host hand-over (back in the lobby)
 	send(pa[1], "PartyLeave")
-	check(PartyS.Of(pa[1]) == nil and MM.Of(pa[2]) == nil and pt.Host ~= pa[1] and not pt.InMatch and MM.Count() == 0, "the host leaves the party mid-match: the match ends, the host passes on, the CPU goes")
+	check(PartyS.Of(pa[1]) == nil and pt.Host ~= pa[1] and MM.Of(pa[2]) == inst and inst.Owner ~= pa[1] and inst.Slots[1].Character:GetAttribute("Cpu"), "the host leaves mid-match: the host passes on, a CPU plays for them, the others fight on")
+	send(pa[2], "Leave")
+	send(pa[3], "Leave")
+	check(not pt.InMatch and MM.Count() == 0, "everyone gone: the match closes and the party is free again")
 	local host = pt.Host
 	local other = host == pa[2] and pa[3] or pa[2]
 	send(host, "PartyKick", other.UserId)
@@ -5518,9 +5521,92 @@ do -- PARTY on screen: PLAY > PARTY, create, a friend joins, 2V2 with a CPU seat
 	local p3, p4 = top and top:FindFirstChild("Partner3"), top and top:FindFirstChild("Partner4")
 	check(p3 and p4 and p3.Visible and p4.Visible and p3.Who.Text:find("CPU", 1, true) ~= nil and p4.Who.Text:find("CPU", 1, true) ~= nil, "2V2 HUD: each side's second fighter has a slim bar (CPU seats say CPU)")
 	check(DuelConfig.TeamOf(3) == 1 and DuelConfig.TeamOf(4) == 2 and DuelConfig.TeamOf(0) == 0 and DuelConfig.TeamOf(nil) == 0, "sides: slots 1 and 3 left, 2 and 4 right, no slot no side")
+	check(p3.Face:FindFirstChild("Art") and p4.Face:FindFirstChild("Art"), "with a face each: four portraits")
+	do -- ONE SPRITE PER BODY (the KAGE who appeared twice), with four KAGEs, and every fighter in turn
+		local FV = env.require(cfolder.FighterView)
+		local inst = MM.Of(p1)
+		local function sprites(m)
+			local n = 0
+			for _, d in ipairs(m:GetDescendants()) do
+				n += d.Name == "Sprite" and 1 or 0
+			end
+			return n
+		end
+		local marks, rings, tags = {}, 0, {}
+		for i = 1, 4 do
+			local m = inst.Slots[i].Character
+			marks[i] = m:GetAttribute("Mark")
+			local g = m.HumanoidRootPart.Sprite
+			rings += g:FindFirstChild("TeamRing") and g.TeamRing.Visible and 1 or 0
+			tags[i] = g.Tag.Text
+		end
+		check(marks[1] == -5 and marks[3] == -9 and marks[2] == 5 and marks[4] == 9, "2V2 marks: -9, -5 and 5, 9")
+		check(rings == 4 and tags[1] == "YOU" and tags[3] == "CPU ALLY" and tags[2] == "P2" and tags[4] == "CPU", "a team ring under everyone, and a tag that says who is on your side")
+		local bad, d0 = {}, FV.Doubles
+		for id, r in ipairs(DuelConfig.Roster) do
+			for slot = 1, 4 do -- the same fighter four times: respawned in place, as a fighter change or a rematch does
+				local o = inst.Slots[slot]
+				local old = o.Character
+				old:SetAttribute("FighterId", id)
+			end
+			-- a body that arrives before its root part, scanned again and again while it waits
+			local late = E.Instance.new("Model")
+			late.Name = "Late"
+			late:SetAttribute("Fighter", true)
+			late:SetAttribute("FighterId", id)
+			late:SetAttribute("MatchId", inst.Id)
+			late.Parent = E.workspace
+			E.__STEP(0.2)
+			local root = E.Instance.new("Part")
+			root.Name = "HumanoidRootPart"
+			root.Position = E.Vector3.new(inst.OriginX, 3, 0)
+			root.Parent = late
+			E.__STEP(0.2)
+			if sprites(late) ~= 1 then
+				table.insert(bad, r.Name .. " late " .. sprites(late))
+			end
+			late:Destroy()
+			for slot = 1, 4 do
+				if sprites(inst.Slots[slot].Character) ~= 1 then
+					table.insert(bad, r.Name .. " slot " .. slot)
+				end
+			end
+		end
+		check(#bad == 0 and FV.Doubles == d0, "all 17 fighters, four of a kind, bodies arriving in pieces: exactly one sprite each " .. table.concat(bad, "; "))
+		-- a CPU in slot 4 comes as KAGE against your KAGE: the later one is drawn a shade cooler
+		inst.Slots[1].Character:SetAttribute("FighterId", 16)
+		inst.Slots[2].Character:SetAttribute("FighterId", 16)
+		E.__STEP(0.7)
+		check(not FV.Of(inst.Slots[1].Character):Mirror() and FV.Of(inst.Slots[2].Character):Mirror(), "KAGE against KAGE: the second is tinted")
+		local v = FV.Of(p1.Character)
+		local gui0 = p1.Character.HumanoidRootPart.Sprite
+		local again = FV.new(p1.Character)
+		check(FV.Doubles == d0 + 1 and again.Id ~= v.Id and sprites(p1.Character) == 1 and gui0.Parent == nil, "a second view on one body replaces the first, with a warning")
+	end
+	-- the friend drops out mid-match: a CPU takes the body over, and the match goes on
+	for _ = 1, 100 do
+		if mattr("DuelPhase") == "fight" then
+			break
+		end
+		E.__STEP(0.1)
+	end
+	local inst = MM.Of(p1)
+	local round, left = mattr("DuelMatchId"), friend.Character
+	left:SetAttribute("Health", 61)
+	left:SetAttribute("Meter", 40)
+	local lx = left.HumanoidRootPart.Position.X
 	send(friend, "Leave")
+	local sub = inst.Slots[2] and inst.Slots[2].Character
+	check(sub and sub ~= left and sub:GetAttribute("Cpu") and sub:GetAttribute("Partner") and sub:GetAttribute("Health") == 61 and sub:GetAttribute("Meter") == 40
+		and math.abs(sub.HumanoidRootPart.Position.X - lx) < 1, "2V2: a player who leaves is replaced by a CPU as they stood (health, meter, place)")
 	E.__STEP(0.3)
-	check(Menu.Current == "Party" and not PartyC.State.InMatch, "a friend leaves the match: you are back in the party lobby")
+	check(Menu.Current == "Game" and MM.Of(p1) == inst and mattr("DuelPhase") == "fight" and mattr("DuelMatchId") == round, "the same match goes on, and says CPU")
+	check(MM.Of(friend) == nil and friend:GetAttribute("MatchId") == 0, "the one who left is out")
+	send(p1, "Leave")
+	E.__STEP(0.5)
+	Menu.Go("Party") -- (QUIT in the pause menu goes there by itself)
+	settle()
+	check(not PartyC.State.InMatch and MM.Count() == 0, "the last player leaves: the match closes and the party is free again")
 	click(pb.In.Btn_LEAVE)
 	E.__STEP(0.2)
 	check(PartyC.State == nil and pb.Out.Visible and PartyS.Of(p1) == nil, "LEAVE PARTY")

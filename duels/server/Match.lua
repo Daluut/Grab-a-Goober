@@ -24,7 +24,7 @@
 	Match.new(folder, hooks) -> match   hooks: Body(slot) -> model, Training() -> bool, Reset(model, slot),
 	  IsCpu(slot) -> bool, MatchOver(champ, seconds)
 	match:Step()   match:OnKo(loser, winner) -> true if the match handled it   match:CanAct() -> bool
-	match:Rematch(slot)   match:Phase() -> name   match:RingOut(model, slot) -> true if the match took the life
+	match:Replace(slot, model)   match:Rematch(slot)   match:Phase() -> name   match:RingOut(model, slot) -> true if the match took the life
 	more hooks: Rules() -> "Duel" | "Knockout", Respawn(model, slot), Count() -> slots (2, or 4 for 2V2)
 	2V2 (Count() == 4): slots 1 and 3 are team 1, 2 and 4 team 2 (DuelConfig.TeamOf). Wins, damage, max combo
 	and rematch votes are per team (attributes ...1 / ...2 are the teams). A K.O.'d fighter stays down while a
@@ -204,6 +204,13 @@ function Match:OnKo(loser, winner)
 	local hp = winner and (winner:GetAttribute("Health") or 0) or 0
 	endRound(self, ws, hp >= (winner and winner:GetAttribute("MaxHealth") or DuelConfig.Combat.MaxHealth) and "PERFECT" or "KO")
 	return true
+end
+
+-- another body took over a slot (2V2: a CPU for a player who left): the same match goes on
+function Match:Replace(slot, model)
+	if self.st.Pair then
+		self.st.Pair[slot] = model
+	end
 end
 
 function Match:Rematch(slot)

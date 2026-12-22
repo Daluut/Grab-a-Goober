@@ -277,8 +277,8 @@ function CombatHud.Build(hud)
 	for slot = 3, 4 do
 		local right = slot == 4
 		local f = Kit.make("Frame", { Name = "Partner" .. slot, Visible = false, BackgroundColor3 = Color3.fromRGB(10, 8, 16), BackgroundTransparency = 0.15, AnchorPoint = Vector2.new(right and 1 or 0, 0),
-			Position = UDim2.fromScale(right and 0.895 or 0.105, 1.04), Size = UDim2.fromScale(0.26, 0.24) }, top)
-		local neon = slot == 3 and Color3.fromRGB(64, 232, 255) or Color3.fromRGB(255, 64, 160)
+			Position = UDim2.fromScale(right and 0.895 or 0.105, 1.04), Size = UDim2.fromScale(0.26, 0.36) }, top)
+		local neon = Kit.playerColor(DuelConfig.TeamOf(slot))
 		Kit.make("Frame", { Name = "Rule", BackgroundColor3 = neon, BorderSizePixel = 0, AnchorPoint = Vector2.new(right and 1 or 0, 0), Position = UDim2.fromScale(right and 1 or 0, 0), Size = UDim2.fromScale(0.012, 1) }, f)
 		local name = Kit.text(f, { Name = "Who", Text = "", TextColor3 = neon, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.08), Size = UDim2.fromScale(0.92, 0.38), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 		local back = Kit.make("Frame", { Name = "Back", BackgroundColor3 = Color3.fromRGB(30, 24, 44), BorderSizePixel = 0, Position = UDim2.fromScale(0.04, 0.56), Size = UDim2.fromScale(0.92, 0.3) }, f)
@@ -286,7 +286,10 @@ function CombatHud.Build(hud)
 		for k = 1, 9 do -- battery cells, as on the big bars
 			Kit.make("Frame", { Name = "Cell" .. k, BackgroundColor3 = Color3.fromRGB(10, 8, 16), BorderSizePixel = 0, Position = UDim2.fromScale(k / 10, 0), Size = UDim2.new(0, 2, 1, 0), ZIndex = 3 }, back)
 		end
-		CombatHud.Partners[slot] = { Frame = f, Who = name, Fill = fill, Neon = neon }
+		local face = Kit.make("Frame", { Name = "Face", BackgroundColor3 = Color3.fromRGB(44, 28, 52), ClipsDescendants = true, AnchorPoint = Vector2.new(right and 0 or 1, 0), Position = UDim2.fromScale(right and 1.02 or -0.02, 0), Size = UDim2.fromScale(0.3, 1) }, f)
+		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, face)
+		Kit.make("UIStroke", { Color = neon, Thickness = 2 }, face)
+		CombatHud.Partners[slot] = { Frame = f, Who = name, Fill = fill, Neon = neon, Face = face, Right = right }
 	end
 	-- centre: timer, round pips, pause
 	-- the clock is a paper lantern: lacquer body, brass cap and base, ink ribs
@@ -572,7 +575,7 @@ local function stepSide(s, m, now, dt, tnow)
 	local r = DuelConfig.Roster[n]
 	s.Name.Text = r and r.Name or "?"
 	s.CpuTag.Visible = m:GetAttribute("Partner") == true
-	s.Name.TextColor3 = PX.Side[s.Slot] or C.Paper
+	s.Name.TextColor3 = Kit.playerColor(s.Slot) -- (the same colour as the tag and the ring under them)
 	local max = m:GetAttribute("MaxHealth") or CB.MaxHealth
 	local k = math.clamp((m:GetAttribute("Health") or max) / max, 0, 1)
 	local isKo = MatchLink.Get("DuelRules") == "Knockout"
@@ -743,14 +746,33 @@ function CombatHud.Step(now, dt)
 			refreshKeys()
 		end
 	end
+	-- 2V2: on your own side the big bar is always you, and the slim one your teammate
+	local mySlot = lp and lp:GetAttribute("Slot") or 0
+	local function shown(slot)
+		if mySlot > 2 and DuelConfig.TeamOf(slot) == DuelConfig.TeamOf(mySlot) then
+			return slot > 2 and slot - 2 or slot + 2
+		end
+		return slot
+	end
 	for slot, pr in pairs(CombatHud.Partners or {}) do
-		local m = bodyIn(slot)
+		local m = bodyIn(shown(slot))
 		pr.Frame.Visible = m ~= nil
 		if m then
 			local f = DuelConfig.Roster[m:GetAttribute("FighterId") or 1]
 			local hp, max = math.max(0, m:GetAttribute("Health") or 0), m:GetAttribute("MaxHealth") or DuelConfig.Combat.MaxHealth
 			local share = max > 0 and hp / max or 0
 			local down = hp <= 0
+			local id, skin = m:GetAttribute("FighterId") or 1, m:GetAttribute("Skin")
+			if not pr.Art then
+				pr.Art = FighterArt.Sprite(pr.Face, id, { Name = "Art", Size = UDim2.fromScale(1, 1) }, "face", false)
+			end
+			if pr.Id ~= id or pr.Skin ~= skin then
+				pr.Id, pr.Skin = id, skin
+				FighterArt.Set(pr.Art, id, skin)
+				pr.Art.Flip = pr.Right
+			end
+			pr.Art.Label.ImageColor3 = down and Color3.fromRGB(90, 80, 100) or Color3.new(1, 1, 1)
+			pr.Neon = Kit.playerColor(DuelConfig.TeamOf(slot))
 			pr.Who.Text = (f and f.Name or "") .. (m:GetAttribute("Partner") and "  CPU" or "") .. (down and "  DOWN" or "")
 			pr.Fill.Size = UDim2.fromScale(math.ceil(share * 10) / 10, 1) -- whole cells
 			pr.Fill.BackgroundColor3 = share > 0.5 and pr.Neon or (share > 0.15 and Color3.fromRGB(255, 190, 60) or Color3.fromRGB(255, 50, 60))
@@ -758,7 +780,7 @@ function CombatHud.Step(now, dt)
 	end
 	local partner = false
 	for slot, s in ipairs(sides) do
-		local m = bodyIn(slot)
+		local m = bodyIn(shown(slot))
 		for _, o in ipairs({ s.Port, s.Bar, s.MeterBox, s.Name, s.Slots[1].Box, s.Slots[2].Box, s.Slots[3].Box }) do
 			o.Visible = m ~= nil
 		end

@@ -8,7 +8,7 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - [x] 2 Stances and old fighters out, new controls
 - [x] 3 Sprite pipeline, whole-pixel display, movement state machine, Sprite Viewer, sprite list
 - [x] 4 Combat core: drawn hitboxes, swept hits, light / heavy, grab, block
-- [ ] 5 KAGE duplicate and full 2v2
+- [x] 5 KAGE duplicate and full 2v2
 - [ ] 6 Modes, matchmaking, parties
 - [ ] 7 Rewards, penalties, Behaviour Score, reports, admin review
 - [ ] 8 Ranked
@@ -42,6 +42,11 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 | 11 | Blurry, uneven scaling | true (1.06 to 1.13) | fixed: whole pixels |
 | 12 | One global floor | true | fixed: each match's own FloorY and HalfWidth |
 | 13 | Thin cutscenes | true | Phase 12 |
+
+## KAGE appearing twice: which cause was true
+- Shadow clone in the drawings: no (every frame of every fighter checked, tests/test_one_body.py). Wrong Start / Count / mirror: no (same test).
+- Two views on one body: YES, a race while the body loads in. Fixed at the root, with a warning if it ever happens again.
+- Views left behind after a respawn or rematch, or effect afterimages left over: not found.
 
 ## Decisions and disagreements with the brief (tell the owner)
 - KODI and RIME already have a name, title, lore, stats and ultimate.

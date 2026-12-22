@@ -29,7 +29,8 @@
 	MatchManager.Step(dt)   MatchManager.Combat   the hooks Combat.Init takes (every one answers per body):
 	  Opponent(model) is the nearest standing fighter of the other team, Opponents(model) all of them
 	MatchManager.Party(host, seats, mode, mapId) -> inst | nil   seats = { { Player = p | nil, Slot, Fighter } };
-	  a seat with no player is a CPU fighter (DuelConfig.Party.CpuLevel). hooks.PartyLeft(inst, player) runs
+	  a seat with no player is a CPU fighter (DuelConfig.Party.CpuLevel); a player who leaves a 2V2 mid-match is
+	  replaced by one, labelled CPU. hooks.PartyLeft(inst, player) runs
 	  when a player leaves a party match (the others are sent back to their party)
 ]]
 local RS = game:GetService("ReplicatedStorage")
@@ -134,7 +135,7 @@ end
 local function place(inst, slot, x, y)
 	local o = inst.Slots[slot]
 	if o and not isCpu(o) then
-		net:FireClient(o, "Place", x or inst.OriginX + A.Spawns[slot], y) -- the player's machine owns its body
+		net:FireClient(o, "Place", x or inst.OriginX + DuelConfig.MarkOf(slot, size(inst)), y) -- the player's machine owns its body
 	end
 end
 
@@ -308,7 +309,7 @@ local function enter(inst, player, slot, fighter)
 	player:SetAttribute("Slot", slot)
 	player:SetAttribute("Side", DuelConfig.TeamOf(slot))
 	player:SetAttribute("Fighter", fighter)
-	local m = Rig.Spawn(player, slot, fighter, inst.OriginX, inst.Id)
+	local m = Rig.Spawn(player, slot, fighter, inst.OriginX, inst.Id, size(inst))
 	m:SetAttribute("Rules", inst.Rules)
 	measure(inst, m)
 	m:SetAttribute("Side", DuelConfig.TeamOf(slot))
@@ -320,6 +321,44 @@ local function enter(inst, player, slot, fighter)
 	net:FireClient(player, "Entered", slot)
 end
 
+-- 2V2: someone left mid-match. A CPU fighter (labelled CPU) takes over their body as it stands: same fighter,
+-- place, health, meter and guard. The rounds go on
+local KEEP = { "Health", "MaxHealth", "Meter", "Guard", "Skin", "Face", "Action", "ActionAt" }
+local function substitute(inst, slot, player)
+	local old = player.Character
+	local was = {}
+	for _, k in ipairs(KEEP) do
+		was[k] = old:GetAttribute(k)
+	end
+	local cf = old:FindFirstChild("HumanoidRootPart") and old.HumanoidRootPart.CFrame
+	local fighter = old:GetAttribute("FighterId")
+	inst.Slots[slot] = nil
+	local owner
+	for i = 1, size(inst) do
+		local o = inst.Slots[i]
+		owner = owner or (o and not isCpu(o) and o) or nil
+	end
+	inst.Owner = owner -- (the match belongs to whoever is still in it)
+	local m = MM.AddCpu(inst, owner, 0, DuelConfig.Party.CpuLevel, fighter, slot)
+	for k, v in pairs(was) do
+		m:SetAttribute(k, v)
+	end
+	if (was.Health or 0) > 0 then
+		m:SetAttribute("Action", "") -- (someone down stays down)
+	end
+	if cf then
+		m.HumanoidRootPart.CFrame = cf
+	end
+	inst.Match:Replace(slot, m)
+	local name = DuelConfig.Roster[fighter].Name
+	for i = 1, size(inst) do
+		local o = inst.Slots[i]
+		if o and not isCpu(o) then
+			net:FireClient(o, "PartyNote", player.DisplayName:upper() .. " LEFT. " .. name .. " IS NOW A CPU")
+		end
+	end
+end
+
 -- take a player out of their instance (the instance closes when no player is left in it)
 local function unseat(player)
 	local inst = playerInst[player]
@@ -328,7 +367,12 @@ local function unseat(player)
 		return
 	end
 	local slot = slotOf(inst, player)
-	if inst.Owner == player then
+	local ph = inst.Match:Phase()
+	local handOver = slot and size(inst) > 2 and humans(inst) > 1 and player.Character ~= nil and (ph == "intro" or ph == "fight" or ph == "ko")
+	if handOver then
+		substitute(inst, slot, player)
+		slot = nil
+	elseif inst.Owner == player then
 		MM.RemoveCpu(inst) -- a private match is over when its player leaves
 	end
 	if slot then
@@ -339,8 +383,8 @@ local function unseat(player)
 		player.Character:Destroy()
 	end
 	player.Character = nil
-	if inst.Kind == "party" and not inst.Ending then
-		-- a party match needs everyone: when one leaves, the others go back to their party
+	if inst.Kind == "party" and not handOver and not inst.Ending then
+		-- 1V1, or the results are up: when one leaves, the others go back to their party
 		inst.Ending = true
 		MM.RemoveCpu(inst)
 		for i = 1, size(inst) do
@@ -449,7 +493,7 @@ function MM.AddCpu(inst, owner, mine, level, opponent, atSlot)
 			n += 1
 		end
 	end
-	local m = Rig.SpawnPartner(slot, n, inst.OriginX, inst.Id)
+	local m = Rig.SpawnPartner(slot, n, inst.OriginX, inst.Id, size(inst))
 	m:SetAttribute("Rules", inst.Rules)
 	measure(inst, m)
 	m:SetAttribute("Side", DuelConfig.TeamOf(slot))
@@ -653,7 +697,7 @@ local function keepHonest(inst)
 			local pos = r.Position
 			local lx = pos.X - inst.OriginX
 			if pos.Y < A.KillY then
-				r.CFrame = CFrame.new(inst.OriginX + A.Spawns[slot], inst.FloorY + DuelConfig.RootHeight(), 0)
+				r.CFrame = CFrame.new(inst.OriginX + DuelConfig.MarkOf(slot, size(inst)), inst.FloorY + DuelConfig.RootHeight(), 0)
 				r.AssemblyLinearVelocity = Vector3.zero
 				Security.Mover.Trust(m)
 			elseif math.abs(pos.Z) > 0.5 or math.abs(lx) > inst.HalfWidth + 0.5 then

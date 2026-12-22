@@ -3,10 +3,10 @@
 	Every fighter gets the same invisible body, whatever their Roblox avatar: one root part and a Humanoid,
 	so jump height, speed and foot position are identical for everyone. The client draws the pixel sprite.
 
-	Rig.Spawn(player, slot, fighter, ox) -> model   (slot 1 stands left facing right, slot 2 right facing left;
+	Rig.Spawn(player, slot, fighter, ox, id, size) -> model   (slot 1 stands left facing right, slot 2 right facing left;
 	fighter = DuelConfig.Roster index, which drawing the clients show; ox = the match instance's origin X,
 	kept on the body as attribute OriginX; id = its MatchId attribute)
-	Rig.SpawnPartner(slot, fighter, ox) -> model    the server-run CPU fighter
+	Rig.SpawnPartner(slot, fighter, ox, id, size) -> model    the server-run CPU fighter
 	Rig.Reset(model, slot, x, y)                    back on its mark (or on world x, feet at y)
 ]]
 local RS = game:GetService("ReplicatedStorage")
@@ -37,10 +37,11 @@ function Rig.Init()
 	end)
 end
 
-local function build(name, slot, fighter, ox, id)
+local function build(name, slot, fighter, ox, id, size)
 	local M = DuelConfig.Move
 	ox = ox or 0
-	local x = ox + (DuelConfig.Arena.Spawns[slot] or 0)
+	local mark = DuelConfig.MarkOf(slot, size)
+	local x = ox + mark
 	local model = Instance.new("Model")
 	model.Name = name
 	local root = Instance.new("Part")
@@ -75,15 +76,16 @@ local function build(name, slot, fighter, ox, id)
 	model:SetAttribute("FighterId", fighter or 1)
 	model:SetAttribute("Face", DuelConfig.TeamOf(slot) == 2 and -1 or 1)
 	model:SetAttribute("OriginX", ox)
+	model:SetAttribute("Mark", mark) -- where it starts each round, from the stage's middle
 	model:SetAttribute("MatchId", id or 0)
 	return model, root
 end
 
-function Rig.Spawn(player, slot, fighter, ox, id)
+function Rig.Spawn(player, slot, fighter, ox, id, size)
 	if player.Character then
 		player.Character:Destroy()
 	end
-	local model, root = build(player.Name, slot, fighter, ox, id)
+	local model, root = build(player.Name, slot, fighter, ox, id, size)
 	model:SetAttribute("UserId", player.UserId)
 	model.Parent = workspace
 	player.Character = model
@@ -94,8 +96,8 @@ function Rig.Spawn(player, slot, fighter, ox, id)
 end
 
 -- the TRAINING partner: the same body, run by the server
-function Rig.SpawnPartner(slot, fighter, ox, id)
-	local model, root = build("Sparring Partner", slot, fighter, ox, id)
+function Rig.SpawnPartner(slot, fighter, ox, id, size)
+	local model, root = build("Sparring Partner", slot, fighter, ox, id, size)
 	-- (its own group only if the server registered it; otherwise it stays with the fighters)
 	local okGroup, registered = pcall(function()
 		return PhysicsService:IsCollisionGroupRegistered(CPU)
@@ -116,8 +118,8 @@ end
 function Rig.Reset(model, slot, x, y)
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if root then
-		x = x or (model:GetAttribute("OriginX") or 0) + (DuelConfig.Arena.Spawns[slot] or 0)
-		y = y or DuelConfig.Arena.FloorY
+		x = x or (model:GetAttribute("OriginX") or 0) + (model:GetAttribute("Mark") or DuelConfig.MarkOf(slot))
+		y = y or model:GetAttribute("FloorY") or DuelConfig.Arena.FloorY
 		root.CFrame = CFrame.new(x, y + DuelConfig.RootHeight(), 0)
 		root.AssemblyLinearVelocity = Vector3.zero
 	end

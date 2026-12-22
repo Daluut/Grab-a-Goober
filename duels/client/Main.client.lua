@@ -121,9 +121,11 @@ end
 -- sprites for the fighters in OUR match instance (ours and the opponent's); other matches on the server
 -- are far away along X and never drawn here
 local views = {}
+local waiting = false -- a body is here but its root part is not yet: look again next frame
 local function track(model)
-	if model:IsA("Model") and model:GetAttribute("Fighter") and not views[model] and MatchLink.Mine(model) then
+	if model:IsA("Model") and model.Parent == workspace and model:GetAttribute("Fighter") and not views[model] and MatchLink.Mine(model) then
 		views[model] = FighterView.new(model)
+		waiting = waiting or views[model] == nil
 	end
 end
 local function untrack(model)
@@ -167,10 +169,10 @@ end
 local seenMatch, nextScan = nil, 0
 local function syncViews(now)
 	local id = MatchLink.Id()
-	if id == seenMatch and now < nextScan then
+	if id == seenMatch and now < nextScan and not waiting then
 		return
 	end
-	seenMatch, nextScan = id, now + 0.5
+	seenMatch, nextScan, waiting = id, now + 0.5, false
 	for model in pairs(views) do
 		if not (model.Parent and MatchLink.Mine(model)) then
 			untrack(model)

@@ -2199,7 +2199,8 @@ DuelConfig.Art = {
 DuelConfig.Arena = {
 	HalfWidth = 19, -- invisible walls at x = +-HalfWidth (fighters' centres stop this far from them)
 	FloorY = 0, -- feet stand on y = 0
-	Spawns = { -7, 7, -11, 11 }, -- x for slot 1 (left) and slot 2 (right); 2v2: slot 3 (left team) and 4 (right team)
+	Spawns = { -7, 7 }, -- 1V1: x for slot 1 (left) and slot 2 (right)
+	TeamSpawns = { -5, 5, -9, 9 }, -- 2V2: slots 1 and 3 on the left (RED), 2 and 4 on the right (BLUE)
 	KillY = -20, -- fell out somehow: put back on a spawn
 }
 
@@ -3089,6 +3090,10 @@ DuelConfig.Party = {
 }
 
 -- the side a slot fights for: 1 and 3 left, 2 and 4 right
+function DuelConfig.MarkOf(slot, size)
+	return ((size or 2) > 2 and DuelConfig.Arena.TeamSpawns or DuelConfig.Arena.Spawns)[slot] or 0
+end
+
 function DuelConfig.TeamOf(slot)
 	if type(slot) ~= "number" or slot < 1 then
 		return 0
@@ -8924,7 +8929,7 @@ end)
 	Match.new(folder, hooks) -> match   hooks: Body(slot) -> model, Training() -> bool, Reset(model, slot),
 	  IsCpu(slot) -> bool, MatchOver(champ, seconds)
 	match:Step()   match:OnKo(loser, winner) -> true if the match handled it   match:CanAct() -> bool
-	match:Rematch(slot)   match:Phase() -> name   match:RingOut(model, slot) -> true if the match took the life
+	match:Replace(slot, model)   match:Rematch(slot)   match:Phase() -> name   match:RingOut(model, slot) -> true if the match took the life
 	more hooks: Rules() -> "Duel" | "Knockout", Respawn(model, slot), Count() -> slots (2, or 4 for 2V2)
 	2V2 (Count() == 4): slots 1 and 3 are team 1, 2 and 4 team 2 (DuelConfig.TeamOf). Wins, damage, max combo
 	and rematch votes are per team (attributes ...1 / ...2 are the teams). A K.O.'d fighter stays down while a
@@ -9104,6 +9109,13 @@ function Match:OnKo(loser, winner)
 	local hp = winner and (winner:GetAttribute("Health") or 0) or 0
 	endRound(self, ws, hp >= (winner and winner:GetAttribute("MaxHealth") or DuelConfig.Combat.MaxHealth) and "PERFECT" or "KO")
 	return true
+end
+
+-- another body took over a slot (2V2: a CPU for a player who left): the same match goes on
+function Match:Replace(slot, model)
+	if self.st.Pair then
+		self.st.Pair[slot] = model
+	end
 end
 
 function Match:Rematch(slot)
@@ -9331,7 +9343,8 @@ return Match
 	MatchManager.Step(dt)   MatchManager.Combat   the hooks Combat.Init takes (every one answers per body):
 	  Opponent(model) is the nearest standing fighter of the other team, Opponents(model) all of them
 	MatchManager.Party(host, seats, mode, mapId) -> inst | nil   seats = { { Player = p | nil, Slot, Fighter } };
-	  a seat with no player is a CPU fighter (DuelConfig.Party.CpuLevel). hooks.PartyLeft(inst, player) runs
+	  a seat with no player is a CPU fighter (DuelConfig.Party.CpuLevel); a player who leaves a 2V2 mid-match is
+	  replaced by one, labelled CPU. hooks.PartyLeft(inst, player) runs
 	  when a player leaves a party match (the others are sent back to their party)
 ]]
 local RS = game:GetService("ReplicatedStorage")
@@ -9436,7 +9449,7 @@ end
 local function place(inst, slot, x, y)
 	local o = inst.Slots[slot]
 	if o and not isCpu(o) then
-		net:FireClient(o, "Place", x or inst.OriginX + A.Spawns[slot], y) -- the player's machine owns its body
+		net:FireClient(o, "Place", x or inst.OriginX + DuelConfig.MarkOf(slot, size(inst)), y) -- the player's machine owns its body
 	end
 end
 
@@ -9610,7 +9623,7 @@ local function enter(inst, player, slot, fighter)
 	player:SetAttribute("Slot", slot)
 	player:SetAttribute("Side", DuelConfig.TeamOf(slot))
 	player:SetAttribute("Fighter", fighter)
-	local m = Rig.Spawn(player, slot, fighter, inst.OriginX, inst.Id)
+	local m = Rig.Spawn(player, slot, fighter, inst.OriginX, inst.Id, size(inst))
 	m:SetAttribute("Rules", inst.Rules)
 	measure(inst, m)
 	m:SetAttribute("Side", DuelConfig.TeamOf(slot))
@@ -9622,6 +9635,44 @@ local function enter(inst, player, slot, fighter)
 	net:FireClient(player, "Entered", slot)
 end
 
+-- 2V2: someone left mid-match. A CPU fighter (labelled CPU) takes over their body as it stands: same fighter,
+-- place, health, meter and guard. The rounds go on
+local KEEP = { "Health", "MaxHealth", "Meter", "Guard", "Skin", "Face", "Action", "ActionAt" }
+local function substitute(inst, slot, player)
+	local old = player.Character
+	local was = {}
+	for _, k in ipairs(KEEP) do
+		was[k] = old:GetAttribute(k)
+	end
+	local cf = old:FindFirstChild("HumanoidRootPart") and old.HumanoidRootPart.CFrame
+	local fighter = old:GetAttribute("FighterId")
+	inst.Slots[slot] = nil
+	local owner
+	for i = 1, size(inst) do
+		local o = inst.Slots[i]
+		owner = owner or (o and not isCpu(o) and o) or nil
+	end
+	inst.Owner = owner -- (the match belongs to whoever is still in it)
+	local m = MM.AddCpu(inst, owner, 0, DuelConfig.Party.CpuLevel, fighter, slot)
+	for k, v in pairs(was) do
+		m:SetAttribute(k, v)
+	end
+	if (was.Health or 0) > 0 then
+		m:SetAttribute("Action", "") -- (someone down stays down)
+	end
+	if cf then
+		m.HumanoidRootPart.CFrame = cf
+	end
+	inst.Match:Replace(slot, m)
+	local name = DuelConfig.Roster[fighter].Name
+	for i = 1, size(inst) do
+		local o = inst.Slots[i]
+		if o and not isCpu(o) then
+			net:FireClient(o, "PartyNote", player.DisplayName:upper() .. " LEFT. " .. name .. " IS NOW A CPU")
+		end
+	end
+end
+
 -- take a player out of their instance (the instance closes when no player is left in it)
 local function unseat(player)
 	local inst = playerInst[player]
@@ -9630,7 +9681,12 @@ local function unseat(player)
 		return
 	end
 	local slot = slotOf(inst, player)
-	if inst.Owner == player then
+	local ph = inst.Match:Phase()
+	local handOver = slot and size(inst) > 2 and humans(inst) > 1 and player.Character ~= nil and (ph == "intro" or ph == "fight" or ph == "ko")
+	if handOver then
+		substitute(inst, slot, player)
+		slot = nil
+	elseif inst.Owner == player then
 		MM.RemoveCpu(inst) -- a private match is over when its player leaves
 	end
 	if slot then
@@ -9641,8 +9697,8 @@ local function unseat(player)
 		player.Character:Destroy()
 	end
 	player.Character = nil
-	if inst.Kind == "party" and not inst.Ending then
-		-- a party match needs everyone: when one leaves, the others go back to their party
+	if inst.Kind == "party" and not handOver and not inst.Ending then
+		-- 1V1, or the results are up: when one leaves, the others go back to their party
 		inst.Ending = true
 		MM.RemoveCpu(inst)
 		for i = 1, size(inst) do
@@ -9751,7 +9807,7 @@ function MM.AddCpu(inst, owner, mine, level, opponent, atSlot)
 			n += 1
 		end
 	end
-	local m = Rig.SpawnPartner(slot, n, inst.OriginX, inst.Id)
+	local m = Rig.SpawnPartner(slot, n, inst.OriginX, inst.Id, size(inst))
 	m:SetAttribute("Rules", inst.Rules)
 	measure(inst, m)
 	m:SetAttribute("Side", DuelConfig.TeamOf(slot))
@@ -9955,7 +10011,7 @@ local function keepHonest(inst)
 			local pos = r.Position
 			local lx = pos.X - inst.OriginX
 			if pos.Y < A.KillY then
-				r.CFrame = CFrame.new(inst.OriginX + A.Spawns[slot], inst.FloorY + DuelConfig.RootHeight(), 0)
+				r.CFrame = CFrame.new(inst.OriginX + DuelConfig.MarkOf(slot, size(inst)), inst.FloorY + DuelConfig.RootHeight(), 0)
 				r.AssemblyLinearVelocity = Vector3.zero
 				Security.Mover.Trust(m)
 			elseif math.abs(pos.Z) > 0.5 or math.abs(lx) > inst.HalfWidth + 0.5 then
@@ -11866,10 +11922,10 @@ return Report
 	Every fighter gets the same invisible body, whatever their Roblox avatar: one root part and a Humanoid,
 	so jump height, speed and foot position are identical for everyone. The client draws the pixel sprite.
 
-	Rig.Spawn(player, slot, fighter, ox) -> model   (slot 1 stands left facing right, slot 2 right facing left;
+	Rig.Spawn(player, slot, fighter, ox, id, size) -> model   (slot 1 stands left facing right, slot 2 right facing left;
 	fighter = DuelConfig.Roster index, which drawing the clients show; ox = the match instance's origin X,
 	kept on the body as attribute OriginX; id = its MatchId attribute)
-	Rig.SpawnPartner(slot, fighter, ox) -> model    the server-run CPU fighter
+	Rig.SpawnPartner(slot, fighter, ox, id, size) -> model    the server-run CPU fighter
 	Rig.Reset(model, slot, x, y)                    back on its mark (or on world x, feet at y)
 ]]
 local RS = game:GetService("ReplicatedStorage")
@@ -11900,10 +11956,11 @@ function Rig.Init()
 	end)
 end
 
-local function build(name, slot, fighter, ox, id)
+local function build(name, slot, fighter, ox, id, size)
 	local M = DuelConfig.Move
 	ox = ox or 0
-	local x = ox + (DuelConfig.Arena.Spawns[slot] or 0)
+	local mark = DuelConfig.MarkOf(slot, size)
+	local x = ox + mark
 	local model = Instance.new("Model")
 	model.Name = name
 	local root = Instance.new("Part")
@@ -11938,15 +11995,16 @@ local function build(name, slot, fighter, ox, id)
 	model:SetAttribute("FighterId", fighter or 1)
 	model:SetAttribute("Face", DuelConfig.TeamOf(slot) == 2 and -1 or 1)
 	model:SetAttribute("OriginX", ox)
+	model:SetAttribute("Mark", mark) -- where it starts each round, from the stage's middle
 	model:SetAttribute("MatchId", id or 0)
 	return model, root
 end
 
-function Rig.Spawn(player, slot, fighter, ox, id)
+function Rig.Spawn(player, slot, fighter, ox, id, size)
 	if player.Character then
 		player.Character:Destroy()
 	end
-	local model, root = build(player.Name, slot, fighter, ox, id)
+	local model, root = build(player.Name, slot, fighter, ox, id, size)
 	model:SetAttribute("UserId", player.UserId)
 	model.Parent = workspace
 	player.Character = model
@@ -11957,8 +12015,8 @@ function Rig.Spawn(player, slot, fighter, ox, id)
 end
 
 -- the TRAINING partner: the same body, run by the server
-function Rig.SpawnPartner(slot, fighter, ox, id)
-	local model, root = build("Sparring Partner", slot, fighter, ox, id)
+function Rig.SpawnPartner(slot, fighter, ox, id, size)
+	local model, root = build("Sparring Partner", slot, fighter, ox, id, size)
 	-- (its own group only if the server registered it; otherwise it stays with the fighters)
 	local okGroup, registered = pcall(function()
 		return PhysicsService:IsCollisionGroupRegistered(CPU)
@@ -11979,8 +12037,8 @@ end
 function Rig.Reset(model, slot, x, y)
 	local root = model:FindFirstChild("HumanoidRootPart")
 	if root then
-		x = x or (model:GetAttribute("OriginX") or 0) + (DuelConfig.Arena.Spawns[slot] or 0)
-		y = y or DuelConfig.Arena.FloorY
+		x = x or (model:GetAttribute("OriginX") or 0) + (model:GetAttribute("Mark") or DuelConfig.MarkOf(slot))
+		y = y or model:GetAttribute("FloorY") or DuelConfig.Arena.FloorY
 		root.CFrame = CFrame.new(x, y + DuelConfig.RootHeight(), 0)
 		root.AssemblyLinearVelocity = Vector3.zero
 	end
@@ -16010,8 +16068,8 @@ function CombatHud.Build(hud)
 	for slot = 3, 4 do
 		local right = slot == 4
 		local f = Kit.make("Frame", { Name = "Partner" .. slot, Visible = false, BackgroundColor3 = Color3.fromRGB(10, 8, 16), BackgroundTransparency = 0.15, AnchorPoint = Vector2.new(right and 1 or 0, 0),
-			Position = UDim2.fromScale(right and 0.895 or 0.105, 1.04), Size = UDim2.fromScale(0.26, 0.24) }, top)
-		local neon = slot == 3 and Color3.fromRGB(64, 232, 255) or Color3.fromRGB(255, 64, 160)
+			Position = UDim2.fromScale(right and 0.895 or 0.105, 1.04), Size = UDim2.fromScale(0.26, 0.36) }, top)
+		local neon = Kit.playerColor(DuelConfig.TeamOf(slot))
 		Kit.make("Frame", { Name = "Rule", BackgroundColor3 = neon, BorderSizePixel = 0, AnchorPoint = Vector2.new(right and 1 or 0, 0), Position = UDim2.fromScale(right and 1 or 0, 0), Size = UDim2.fromScale(0.012, 1) }, f)
 		local name = Kit.text(f, { Name = "Who", Text = "", TextColor3 = neon, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.08), Size = UDim2.fromScale(0.92, 0.38), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 		local back = Kit.make("Frame", { Name = "Back", BackgroundColor3 = Color3.fromRGB(30, 24, 44), BorderSizePixel = 0, Position = UDim2.fromScale(0.04, 0.56), Size = UDim2.fromScale(0.92, 0.3) }, f)
@@ -16019,7 +16077,10 @@ function CombatHud.Build(hud)
 		for k = 1, 9 do -- battery cells, as on the big bars
 			Kit.make("Frame", { Name = "Cell" .. k, BackgroundColor3 = Color3.fromRGB(10, 8, 16), BorderSizePixel = 0, Position = UDim2.fromScale(k / 10, 0), Size = UDim2.new(0, 2, 1, 0), ZIndex = 3 }, back)
 		end
-		CombatHud.Partners[slot] = { Frame = f, Who = name, Fill = fill, Neon = neon }
+		local face = Kit.make("Frame", { Name = "Face", BackgroundColor3 = Color3.fromRGB(44, 28, 52), ClipsDescendants = true, AnchorPoint = Vector2.new(right and 0 or 1, 0), Position = UDim2.fromScale(right and 1.02 or -0.02, 0), Size = UDim2.fromScale(0.3, 1) }, f)
+		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, face)
+		Kit.make("UIStroke", { Color = neon, Thickness = 2 }, face)
+		CombatHud.Partners[slot] = { Frame = f, Who = name, Fill = fill, Neon = neon, Face = face, Right = right }
 	end
 	-- centre: timer, round pips, pause
 	-- the clock is a paper lantern: lacquer body, brass cap and base, ink ribs
@@ -16305,7 +16366,7 @@ local function stepSide(s, m, now, dt, tnow)
 	local r = DuelConfig.Roster[n]
 	s.Name.Text = r and r.Name or "?"
 	s.CpuTag.Visible = m:GetAttribute("Partner") == true
-	s.Name.TextColor3 = PX.Side[s.Slot] or C.Paper
+	s.Name.TextColor3 = Kit.playerColor(s.Slot) -- (the same colour as the tag and the ring under them)
 	local max = m:GetAttribute("MaxHealth") or CB.MaxHealth
 	local k = math.clamp((m:GetAttribute("Health") or max) / max, 0, 1)
 	local isKo = MatchLink.Get("DuelRules") == "Knockout"
@@ -16476,14 +16537,33 @@ function CombatHud.Step(now, dt)
 			refreshKeys()
 		end
 	end
+	-- 2V2: on your own side the big bar is always you, and the slim one your teammate
+	local mySlot = lp and lp:GetAttribute("Slot") or 0
+	local function shown(slot)
+		if mySlot > 2 and DuelConfig.TeamOf(slot) == DuelConfig.TeamOf(mySlot) then
+			return slot > 2 and slot - 2 or slot + 2
+		end
+		return slot
+	end
 	for slot, pr in pairs(CombatHud.Partners or {}) do
-		local m = bodyIn(slot)
+		local m = bodyIn(shown(slot))
 		pr.Frame.Visible = m ~= nil
 		if m then
 			local f = DuelConfig.Roster[m:GetAttribute("FighterId") or 1]
 			local hp, max = math.max(0, m:GetAttribute("Health") or 0), m:GetAttribute("MaxHealth") or DuelConfig.Combat.MaxHealth
 			local share = max > 0 and hp / max or 0
 			local down = hp <= 0
+			local id, skin = m:GetAttribute("FighterId") or 1, m:GetAttribute("Skin")
+			if not pr.Art then
+				pr.Art = FighterArt.Sprite(pr.Face, id, { Name = "Art", Size = UDim2.fromScale(1, 1) }, "face", false)
+			end
+			if pr.Id ~= id or pr.Skin ~= skin then
+				pr.Id, pr.Skin = id, skin
+				FighterArt.Set(pr.Art, id, skin)
+				pr.Art.Flip = pr.Right
+			end
+			pr.Art.Label.ImageColor3 = down and Color3.fromRGB(90, 80, 100) or Color3.new(1, 1, 1)
+			pr.Neon = Kit.playerColor(DuelConfig.TeamOf(slot))
 			pr.Who.Text = (f and f.Name or "") .. (m:GetAttribute("Partner") and "  CPU" or "") .. (down and "  DOWN" or "")
 			pr.Fill.Size = UDim2.fromScale(math.ceil(share * 10) / 10, 1) -- whole cells
 			pr.Fill.BackgroundColor3 = share > 0.5 and pr.Neon or (share > 0.15 and Color3.fromRGB(255, 190, 60) or Color3.fromRGB(255, 50, 60))
@@ -16491,7 +16571,7 @@ function CombatHud.Step(now, dt)
 	end
 	local partner = false
 	for slot, s in ipairs(sides) do
-		local m = bodyIn(slot)
+		local m = bodyIn(shown(slot))
 		for _, o in ipairs({ s.Port, s.Bar, s.MeterBox, s.Name, s.Slots[1].Box, s.Slots[2].Box, s.Slots[3].Box }) do
 			o.Visible = m ~= nil
 		end
@@ -17999,6 +18079,7 @@ local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Entrance = require(script.Parent:WaitForChild("Entrance"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local DEPTH = 0.6 -- studs in front of the stage (so the sprite draws over the floor)
 
 local FighterView = {}
@@ -18085,14 +18166,37 @@ function FighterView.FrameAt(def, t, reverse)
 	return def.Frames[i]
 end
 
+-- ONE SPRITE PER BODY. Views are kept here by body, each with its own id. Never wait in here: a body can arrive
+-- before its root part, and while an earlier version waited for it, the next scan made a second view on the same
+-- body (that was the KAGE who appeared twice). A second view now replaces the first, and says so.
+local live = setmetatable({}, { __mode = "k" })
+local nextId = 0
+FighterView.Doubles = 0
+function FighterView.Of(model)
+	return live[model]
+end
+
+-- nil if the body has not fully arrived yet: ask again next frame
 function FighterView.new(model)
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return nil
+	end
+	if live[model] then
+		FighterView.Doubles += 1
+		warn("[Duels] " .. model.Name .. " already had a sprite (view " .. live[model].Id .. "): replaced")
+		live[model]:Destroy()
+	end
 	local self = setmetatable({}, FighterView)
+	nextId += 1
+	self.Id = nextId
 	self.Model = model
-	self.Root = model:WaitForChild("HumanoidRootPart")
+	self.Root = root
+	live[model] = self
 	self.Char = Sheet.Fighters[model:GetAttribute("FighterId") or 1] or Sheet.Fighters[1]
 	self.Set = SpriteSet.For(model:GetAttribute("FighterId") or 1, model:GetAttribute("Skin"))
 	-- a skin is only other sheets with the same layout: swapping it mid-fight just swaps the images
-	model:GetAttributeChangedSignal("Skin"):Connect(function()
+	self.SkinConn = model:GetAttributeChangedSignal("Skin"):Connect(function()
 		local set = SpriteSet.For(model:GetAttribute("FighterId") or 1, model:GetAttribute("Skin"))
 		if set.V == self.Set.V then
 			self.Set = set
@@ -18291,7 +18395,7 @@ function FighterView:Update(now, opponentX)
 	elseif blockAge >= 0 and blockAge < 0.1 then
 		self.Image.ImageColor3 = Color3.fromRGB(150, 200, 255)
 	else
-		self.Image.ImageColor3 = Color3.new(1, 1, 1)
+		self.Image.ImageColor3 = self:Mirror() and Color3.fromRGB(196, 210, 255) or Color3.new(1, 1, 1)
 	end
 	-- HIT-STOP: on a clean hit both fighters hold their frame for a beat (heavier hits hold longer) and the
 	-- one who was hit shudders; it sells the impact without slowing the game
@@ -18378,10 +18482,29 @@ function FighterView:Update(now, opponentX)
 	end
 	self.Gui.StudsOffsetWorldSpace = Vector3.new(cx - pos.X + shudder, cy - pos.Y, DEPTH)
 	self:Tag()
+	self:Ring(math.max(0, feetOnFloor - floorY))
 	if self.TagLabel then
 		self.TagLabel.Visible = not ent or (ew >= 1 and eh >= 1 and ent.Shown and ent.A < 0.5) -- (no tag floating alone)
 	end
 	return act or st.Name
+end
+
+-- the same fighter in the same clothes twice (a mirror match): the later slot is drawn a shade cooler, so the two
+-- can be told apart. Looked up twice a second
+function FighterView:Mirror()
+	local now = os.clock()
+	if now >= (self.MirrorAt or 0) then
+		self.MirrorAt = now + 0.5
+		self.IsMirror = false
+		local m = self.Model
+		for _, o in ipairs(MatchLink.Fighters()) do
+			if o ~= m and o:GetAttribute("FighterId") == m:GetAttribute("FighterId") and (o:GetAttribute("Skin") or "") == (m:GetAttribute("Skin") or "")
+				and (o:GetAttribute("Slot") or 0) < (m:GetAttribute("Slot") or 0) then
+				self.IsMirror = true
+			end
+		end
+	end
+	return self.IsMirror
 end
 
 -- who is who: "P1" / "P2" (or "CPU") under the feet in the player's colour. The words say it, so colour is
@@ -18406,14 +18529,67 @@ function FighterView:Tag()
 		self.TagLabel = tag
 	end
 	-- 2V2: the side's colour (slots 3 and 4 fight with 1 and 2); a CPU always says CPU
-	tag.Text = (m:GetAttribute("Partner") and "CPU") or ("P" .. slot)
+	-- (in 2V2 the words say the side too, so colour is never the only cue)
+	local cpu = m:GetAttribute("Partner")
+	if MatchLink.Get("Size", 2) > 2 then
+		local me = game:GetService("Players").LocalPlayer
+		local ally = DuelConfig.TeamOf(slot) == (me:GetAttribute("Side") or 0)
+		tag.Text = self.Own and "YOU" or ((cpu and "CPU" or "") .. (ally and (cpu and " ALLY" or "ALLY") or (cpu and "" or "P" .. slot)))
+	else
+		tag.Text = (cpu and "CPU") or ("P" .. slot)
+	end
 	tag.TextColor3 = Kit.playerColor(DuelConfig.TeamOf(slot))
 end
 
 function FighterView:Destroy()
+	if live[self.Model] == self then
+		live[self.Model] = nil
+	end
+	if self.SkinConn then
+		self.SkinConn:Disconnect()
+		self.SkinConn = nil
+	end
 	if self.Gui then
 		self.Gui:Destroy()
+		self.Gui = nil
 	end
+end
+
+-- 2V2: a pixel ring on the floor in the team's colour, under everyone (it stays on the floor in a jump)
+function FighterView:Ring(lift)
+	local ring = self.RingBox
+	local on = MatchLink.Get("Size", 2) > 2 and (self.Model:GetAttribute("Health") or 0) > 0
+	if not ring then
+		if not on then
+			return
+		end
+		local set = self.Set
+		ring = Instance.new("Frame")
+		ring.Name = "TeamRing"
+		ring.BackgroundTransparency = 1
+		ring.AnchorPoint = Vector2.new(0.5, 0.5)
+		ring.Size = UDim2.fromScale(56 * (set.Ratio / 2) / set.FrameW, 10 * (set.Ratio / 2) / set.FrameH)
+		for i, r in ipairs({ { 0.15, 0, 0.7, 0.2 }, { 0.15, 0.8, 0.7, 0.2 }, { 0.04, 0.2, 0.11, 0.2 }, { 0.85, 0.2, 0.11, 0.2 }, { 0.04, 0.6, 0.11, 0.2 }, { 0.85, 0.6, 0.11, 0.2 }, { 0, 0.4, 0.05, 0.2 }, { 0.95, 0.4, 0.05, 0.2 } }) do
+			local f = Instance.new("Frame")
+			f.Name = "Px" .. i
+			f.BorderSizePixel = 0
+			f.Position, f.Size = UDim2.fromScale(r[1], r[2]), UDim2.fromScale(r[3], r[4])
+			f.ZIndex = 0
+			f.Parent = ring
+		end
+		ring.ZIndex = 0
+		ring.Parent = self.Gui
+		self.RingBox = ring
+	end
+	ring.Visible = on
+	local color = Kit.playerColor(DuelConfig.TeamOf(self.Model:GetAttribute("Slot") or 1))
+	if self.RingColor ~= color then
+		self.RingColor = color
+		for _, f in ipairs(ring:GetChildren()) do
+			f.BackgroundColor3 = color
+		end
+	end
+	ring.Position = UDim2.fromScale(self.Set.CenterX / self.Set.FrameW, (self.Set.FootY + 1 + lift / self.Set.Pixel) / self.Set.FrameH)
 end
 
 return FighterView
@@ -20315,9 +20491,11 @@ end
 -- sprites for the fighters in OUR match instance (ours and the opponent's); other matches on the server
 -- are far away along X and never drawn here
 local views = {}
+local waiting = false -- a body is here but its root part is not yet: look again next frame
 local function track(model)
-	if model:IsA("Model") and model:GetAttribute("Fighter") and not views[model] and MatchLink.Mine(model) then
+	if model:IsA("Model") and model.Parent == workspace and model:GetAttribute("Fighter") and not views[model] and MatchLink.Mine(model) then
 		views[model] = FighterView.new(model)
+		waiting = waiting or views[model] == nil
 	end
 end
 local function untrack(model)
@@ -20361,10 +20539,10 @@ end
 local seenMatch, nextScan = nil, 0
 local function syncViews(now)
 	local id = MatchLink.Id()
-	if id == seenMatch and now < nextScan then
+	if id == seenMatch and now < nextScan and not waiting then
 		return
 	end
-	seenMatch, nextScan = id, now + 0.5
+	seenMatch, nextScan, waiting = id, now + 0.5, false
 	for model in pairs(views) do
 		if not (model.Parent and MatchLink.Mine(model)) then
 			untrack(model)
@@ -35354,7 +35532,10 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 	check(inst.Folder:GetAttribute("DuelPhase") == "intro" and b2:GetAttribute("Health") == CB.MaxHealth and cpu:GetAttribute("Health") == CB.MaxHealth, "next round: everyone back up")
 	-- kick and host hand-over (back in the lobby)
 	send(pa[1], "PartyLeave")
-	check(PartyS.Of(pa[1]) == nil and MM.Of(pa[2]) == nil and pt.Host ~= pa[1] and not pt.InMatch and MM.Count() == 0, "the host leaves the party mid-match: the match ends, the host passes on, the CPU goes")
+	check(PartyS.Of(pa[1]) == nil and pt.Host ~= pa[1] and MM.Of(pa[2]) == inst and inst.Owner ~= pa[1] and inst.Slots[1].Character:GetAttribute("Cpu"), "the host leaves mid-match: the host passes on, a CPU plays for them, the others fight on")
+	send(pa[2], "Leave")
+	send(pa[3], "Leave")
+	check(not pt.InMatch and MM.Count() == 0, "everyone gone: the match closes and the party is free again")
 	local host = pt.Host
 	local other = host == pa[2] and pa[3] or pa[2]
 	send(host, "PartyKick", other.UserId)
@@ -35414,9 +35595,92 @@ do -- PARTY on screen: PLAY > PARTY, create, a friend joins, 2V2 with a CPU seat
 	local p3, p4 = top and top:FindFirstChild("Partner3"), top and top:FindFirstChild("Partner4")
 	check(p3 and p4 and p3.Visible and p4.Visible and p3.Who.Text:find("CPU", 1, true) ~= nil and p4.Who.Text:find("CPU", 1, true) ~= nil, "2V2 HUD: each side's second fighter has a slim bar (CPU seats say CPU)")
 	check(DuelConfig.TeamOf(3) == 1 and DuelConfig.TeamOf(4) == 2 and DuelConfig.TeamOf(0) == 0 and DuelConfig.TeamOf(nil) == 0, "sides: slots 1 and 3 left, 2 and 4 right, no slot no side")
+	check(p3.Face:FindFirstChild("Art") and p4.Face:FindFirstChild("Art"), "with a face each: four portraits")
+	do -- ONE SPRITE PER BODY (the KAGE who appeared twice), with four KAGEs, and every fighter in turn
+		local FV = env.require(cfolder.FighterView)
+		local inst = MM.Of(p1)
+		local function sprites(m)
+			local n = 0
+			for _, d in ipairs(m:GetDescendants()) do
+				n += d.Name == "Sprite" and 1 or 0
+			end
+			return n
+		end
+		local marks, rings, tags = {}, 0, {}
+		for i = 1, 4 do
+			local m = inst.Slots[i].Character
+			marks[i] = m:GetAttribute("Mark")
+			local g = m.HumanoidRootPart.Sprite
+			rings += g:FindFirstChild("TeamRing") and g.TeamRing.Visible and 1 or 0
+			tags[i] = g.Tag.Text
+		end
+		check(marks[1] == -5 and marks[3] == -9 and marks[2] == 5 and marks[4] == 9, "2V2 marks: -9, -5 and 5, 9")
+		check(rings == 4 and tags[1] == "YOU" and tags[3] == "CPU ALLY" and tags[2] == "P2" and tags[4] == "CPU", "a team ring under everyone, and a tag that says who is on your side")
+		local bad, d0 = {}, FV.Doubles
+		for id, r in ipairs(DuelConfig.Roster) do
+			for slot = 1, 4 do -- the same fighter four times: respawned in place, as a fighter change or a rematch does
+				local o = inst.Slots[slot]
+				local old = o.Character
+				old:SetAttribute("FighterId", id)
+			end
+			-- a body that arrives before its root part, scanned again and again while it waits
+			local late = E.Instance.new("Model")
+			late.Name = "Late"
+			late:SetAttribute("Fighter", true)
+			late:SetAttribute("FighterId", id)
+			late:SetAttribute("MatchId", inst.Id)
+			late.Parent = E.workspace
+			E.__STEP(0.2)
+			local root = E.Instance.new("Part")
+			root.Name = "HumanoidRootPart"
+			root.Position = E.Vector3.new(inst.OriginX, 3, 0)
+			root.Parent = late
+			E.__STEP(0.2)
+			if sprites(late) ~= 1 then
+				table.insert(bad, r.Name .. " late " .. sprites(late))
+			end
+			late:Destroy()
+			for slot = 1, 4 do
+				if sprites(inst.Slots[slot].Character) ~= 1 then
+					table.insert(bad, r.Name .. " slot " .. slot)
+				end
+			end
+		end
+		check(#bad == 0 and FV.Doubles == d0, "all 17 fighters, four of a kind, bodies arriving in pieces: exactly one sprite each " .. table.concat(bad, "; "))
+		-- a CPU in slot 4 comes as KAGE against your KAGE: the later one is drawn a shade cooler
+		inst.Slots[1].Character:SetAttribute("FighterId", 16)
+		inst.Slots[2].Character:SetAttribute("FighterId", 16)
+		E.__STEP(0.7)
+		check(not FV.Of(inst.Slots[1].Character):Mirror() and FV.Of(inst.Slots[2].Character):Mirror(), "KAGE against KAGE: the second is tinted")
+		local v = FV.Of(p1.Character)
+		local gui0 = p1.Character.HumanoidRootPart.Sprite
+		local again = FV.new(p1.Character)
+		check(FV.Doubles == d0 + 1 and again.Id ~= v.Id and sprites(p1.Character) == 1 and gui0.Parent == nil, "a second view on one body replaces the first, with a warning")
+	end
+	-- the friend drops out mid-match: a CPU takes the body over, and the match goes on
+	for _ = 1, 100 do
+		if mattr("DuelPhase") == "fight" then
+			break
+		end
+		E.__STEP(0.1)
+	end
+	local inst = MM.Of(p1)
+	local round, left = mattr("DuelMatchId"), friend.Character
+	left:SetAttribute("Health", 61)
+	left:SetAttribute("Meter", 40)
+	local lx = left.HumanoidRootPart.Position.X
 	send(friend, "Leave")
+	local sub = inst.Slots[2] and inst.Slots[2].Character
+	check(sub and sub ~= left and sub:GetAttribute("Cpu") and sub:GetAttribute("Partner") and sub:GetAttribute("Health") == 61 and sub:GetAttribute("Meter") == 40
+		and math.abs(sub.HumanoidRootPart.Position.X - lx) < 1, "2V2: a player who leaves is replaced by a CPU as they stood (health, meter, place)")
 	E.__STEP(0.3)
-	check(Menu.Current == "Party" and not PartyC.State.InMatch, "a friend leaves the match: you are back in the party lobby")
+	check(Menu.Current == "Game" and MM.Of(p1) == inst and mattr("DuelPhase") == "fight" and mattr("DuelMatchId") == round, "the same match goes on, and says CPU")
+	check(MM.Of(friend) == nil and friend:GetAttribute("MatchId") == 0, "the one who left is out")
+	send(p1, "Leave")
+	E.__STEP(0.5)
+	Menu.Go("Party") -- (QUIT in the pause menu goes there by itself)
+	settle()
+	check(not PartyC.State.InMatch and MM.Count() == 0, "the last player leaves: the match closes and the party is free again")
 	click(pb.In.Btn_LEAVE)
 	E.__STEP(0.2)
 	check(PartyC.State == nil and pb.Out.Visible and PartyS.Of(p1) == nil, "LEAVE PARTY")

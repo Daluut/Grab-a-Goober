@@ -29,6 +29,7 @@ local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Entrance = require(script.Parent:WaitForChild("Entrance"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local DEPTH = 0.6 -- studs in front of the stage (so the sprite draws over the floor)
 
 local FighterView = {}
@@ -115,14 +116,37 @@ function FighterView.FrameAt(def, t, reverse)
 	return def.Frames[i]
 end
 
+-- ONE SPRITE PER BODY. Views are kept here by body, each with its own id. Never wait in here: a body can arrive
+-- before its root part, and while an earlier version waited for it, the next scan made a second view on the same
+-- body (that was the KAGE who appeared twice). A second view now replaces the first, and says so.
+local live = setmetatable({}, { __mode = "k" })
+local nextId = 0
+FighterView.Doubles = 0
+function FighterView.Of(model)
+	return live[model]
+end
+
+-- nil if the body has not fully arrived yet: ask again next frame
 function FighterView.new(model)
+	local root = model:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return nil
+	end
+	if live[model] then
+		FighterView.Doubles += 1
+		warn("[Duels] " .. model.Name .. " already had a sprite (view " .. live[model].Id .. "): replaced")
+		live[model]:Destroy()
+	end
 	local self = setmetatable({}, FighterView)
+	nextId += 1
+	self.Id = nextId
 	self.Model = model
-	self.Root = model:WaitForChild("HumanoidRootPart")
+	self.Root = root
+	live[model] = self
 	self.Char = Sheet.Fighters[model:GetAttribute("FighterId") or 1] or Sheet.Fighters[1]
 	self.Set = SpriteSet.For(model:GetAttribute("FighterId") or 1, model:GetAttribute("Skin"))
 	-- a skin is only other sheets with the same layout: swapping it mid-fight just swaps the images
-	model:GetAttributeChangedSignal("Skin"):Connect(function()
+	self.SkinConn = model:GetAttributeChangedSignal("Skin"):Connect(function()
 		local set = SpriteSet.For(model:GetAttribute("FighterId") or 1, model:GetAttribute("Skin"))
 		if set.V == self.Set.V then
 			self.Set = set
@@ -321,7 +345,7 @@ function FighterView:Update(now, opponentX)
 	elseif blockAge >= 0 and blockAge < 0.1 then
 		self.Image.ImageColor3 = Color3.fromRGB(150, 200, 255)
 	else
-		self.Image.ImageColor3 = Color3.new(1, 1, 1)
+		self.Image.ImageColor3 = self:Mirror() and Color3.fromRGB(196, 210, 255) or Color3.new(1, 1, 1)
 	end
 	-- HIT-STOP: on a clean hit both fighters hold their frame for a beat (heavier hits hold longer) and the
 	-- one who was hit shudders; it sells the impact without slowing the game
@@ -408,10 +432,29 @@ function FighterView:Update(now, opponentX)
 	end
 	self.Gui.StudsOffsetWorldSpace = Vector3.new(cx - pos.X + shudder, cy - pos.Y, DEPTH)
 	self:Tag()
+	self:Ring(math.max(0, feetOnFloor - floorY))
 	if self.TagLabel then
 		self.TagLabel.Visible = not ent or (ew >= 1 and eh >= 1 and ent.Shown and ent.A < 0.5) -- (no tag floating alone)
 	end
 	return act or st.Name
+end
+
+-- the same fighter in the same clothes twice (a mirror match): the later slot is drawn a shade cooler, so the two
+-- can be told apart. Looked up twice a second
+function FighterView:Mirror()
+	local now = os.clock()
+	if now >= (self.MirrorAt or 0) then
+		self.MirrorAt = now + 0.5
+		self.IsMirror = false
+		local m = self.Model
+		for _, o in ipairs(MatchLink.Fighters()) do
+			if o ~= m and o:GetAttribute("FighterId") == m:GetAttribute("FighterId") and (o:GetAttribute("Skin") or "") == (m:GetAttribute("Skin") or "")
+				and (o:GetAttribute("Slot") or 0) < (m:GetAttribute("Slot") or 0) then
+				self.IsMirror = true
+			end
+		end
+	end
+	return self.IsMirror
 end
 
 -- who is who: "P1" / "P2" (or "CPU") under the feet in the player's colour. The words say it, so colour is
@@ -436,14 +479,67 @@ function FighterView:Tag()
 		self.TagLabel = tag
 	end
 	-- 2V2: the side's colour (slots 3 and 4 fight with 1 and 2); a CPU always says CPU
-	tag.Text = (m:GetAttribute("Partner") and "CPU") or ("P" .. slot)
+	-- (in 2V2 the words say the side too, so colour is never the only cue)
+	local cpu = m:GetAttribute("Partner")
+	if MatchLink.Get("Size", 2) > 2 then
+		local me = game:GetService("Players").LocalPlayer
+		local ally = DuelConfig.TeamOf(slot) == (me:GetAttribute("Side") or 0)
+		tag.Text = self.Own and "YOU" or ((cpu and "CPU" or "") .. (ally and (cpu and " ALLY" or "ALLY") or (cpu and "" or "P" .. slot)))
+	else
+		tag.Text = (cpu and "CPU") or ("P" .. slot)
+	end
 	tag.TextColor3 = Kit.playerColor(DuelConfig.TeamOf(slot))
 end
 
 function FighterView:Destroy()
+	if live[self.Model] == self then
+		live[self.Model] = nil
+	end
+	if self.SkinConn then
+		self.SkinConn:Disconnect()
+		self.SkinConn = nil
+	end
 	if self.Gui then
 		self.Gui:Destroy()
+		self.Gui = nil
 	end
+end
+
+-- 2V2: a pixel ring on the floor in the team's colour, under everyone (it stays on the floor in a jump)
+function FighterView:Ring(lift)
+	local ring = self.RingBox
+	local on = MatchLink.Get("Size", 2) > 2 and (self.Model:GetAttribute("Health") or 0) > 0
+	if not ring then
+		if not on then
+			return
+		end
+		local set = self.Set
+		ring = Instance.new("Frame")
+		ring.Name = "TeamRing"
+		ring.BackgroundTransparency = 1
+		ring.AnchorPoint = Vector2.new(0.5, 0.5)
+		ring.Size = UDim2.fromScale(56 * (set.Ratio / 2) / set.FrameW, 10 * (set.Ratio / 2) / set.FrameH)
+		for i, r in ipairs({ { 0.15, 0, 0.7, 0.2 }, { 0.15, 0.8, 0.7, 0.2 }, { 0.04, 0.2, 0.11, 0.2 }, { 0.85, 0.2, 0.11, 0.2 }, { 0.04, 0.6, 0.11, 0.2 }, { 0.85, 0.6, 0.11, 0.2 }, { 0, 0.4, 0.05, 0.2 }, { 0.95, 0.4, 0.05, 0.2 } }) do
+			local f = Instance.new("Frame")
+			f.Name = "Px" .. i
+			f.BorderSizePixel = 0
+			f.Position, f.Size = UDim2.fromScale(r[1], r[2]), UDim2.fromScale(r[3], r[4])
+			f.ZIndex = 0
+			f.Parent = ring
+		end
+		ring.ZIndex = 0
+		ring.Parent = self.Gui
+		self.RingBox = ring
+	end
+	ring.Visible = on
+	local color = Kit.playerColor(DuelConfig.TeamOf(self.Model:GetAttribute("Slot") or 1))
+	if self.RingColor ~= color then
+		self.RingColor = color
+		for _, f in ipairs(ring:GetChildren()) do
+			f.BackgroundColor3 = color
+		end
+	end
+	ring.Position = UDim2.fromScale(self.Set.CenterX / self.Set.FrameW, (self.Set.FootY + 1 + lift / self.Set.Pixel) / self.Set.FrameH)
 end
 
 return FighterView
