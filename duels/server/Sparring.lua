@@ -7,8 +7,7 @@
 	and blocks or dodges your swings. It throws you when you sit in your guard up close, sometimes parries,
 	may escape your throws and may burst out of a long combo (all by level, never by reading your input:
 	it only sees what your fighter is already doing). Difficulty (DuelConfig.Ai) sets how fast it reacts, how often it
-	guards and how far its combos go. On Normal and Hard it also switches stance now and then, from a
-	distance and never mid-combo (DuelConfig.Stances.CpuEvery).
+	guards and how far its combos go.
 	Modes (TRAINING, set by the player with Net "PartnerMode"):
 	  fight  plays normally        stand  a dummy that just stands there
 	  block  stands and blocks everything        jump  keeps jumping (practise anti-airs and air combos)
@@ -121,7 +120,7 @@ function Sparring.Step(model, opponent, dt)
 		return
 	end
 	if act == "dodge" then
-		drive((model:GetAttribute("ActionDir") or 1) * DuelConfig.Combat.Dodge.Speed * DuelConfig.StanceMod(model:GetAttribute("FighterId"), model:GetAttribute("Stance"), "Dodge"))
+		drive((model:GetAttribute("ActionDir") or 1) * DuelConfig.Combat.Dodge.Speed)
 		return
 	end
 	-- an attack carries the body (dash strikes, rising uppercut)
@@ -145,7 +144,7 @@ function Sparring.Step(model, opponent, dt)
 		b.Rose = false
 	end
 	local fid = model:GetAttribute("FighterId")
-	hum.WalkSpeed = DuelConfig.Move.WalkSpeed * DuelConfig.StatMul(fid, "Speed") * DuelConfig.StanceMod(fid, model:GetAttribute("Stance"), "Speed")
+	hum.WalkSpeed = DuelConfig.Move.WalkSpeed * DuelConfig.StatMul(fid, "Speed")
 	if (model:GetAttribute("FrozenUntil") or 0) > DuelConfig.Now() then
 		hum:Move(Vector3.zero, false) -- held by the player's ultimate flash
 		return
@@ -252,18 +251,6 @@ function Sparring.Step(model, opponent, dt)
 			Combat.Block(model, false)
 		end
 		return
-	end
-	-- stances (Normal and Hard): a switch now and then, from a safe distance, never mid-plan
-	local every = DuelConfig.Stances.CpuEvery[b.LevelName or ""]
-	if every and not b.Plan then
-		b.StanceAt = b.StanceAt or (now + every * rng:NextNumber(0.5, 1.5))
-		if now >= b.StanceAt and dist > 6 and not Combat.Busy(model) then
-			b.StanceAt = now + every * rng:NextNumber(0.6, 1.4)
-			if Combat.Stance(model) then
-				hum:Move(Vector3.zero, false)
-				return
-			end
-		end
 	end
 	-- mid-plan: keep pressing as each step allows (Combat refuses until the chain window opens)
 	if b.Plan then

@@ -44,8 +44,8 @@ function CombatHud.KeysText(fighterId)
 	local kit = f and f.Kit
 	local abilities = kit and string.format("%s %s   %s %s   %s ULT: %s", L("Ability1"), kit.S1Name, L("Ability2"), kit.S2Name, L("Ultimate"), kit.Ult)
 		or string.format("%s %s ABILITIES   %s ULT", L("Ability1"), L("Ability2"), L("Ultimate"))
-	return string.format("%s %s MOVE   %s JUMP   CLICK / %s LIGHT   R-CLICK / %s HEAVY   %s BLOCK   %s DASH   %s   %s STANCE",
-		L("Left"), L("Right"), L("Jump"), L("Light"), L("Heavy"), L("Block"), L("Dodge"), abilities, L("Stance"))
+	return string.format("%s %s MOVE   %s JUMP   %s LIGHT   %s HEAVY   %s BLOCK   %s GRAB   %s DASH   %s",
+		L("Left"), L("Right"), L("Jump"), L("Light"), L("Heavy"), L("Block"), L("Grab"), L("Dodge"), abilities)
 end
 
 local function bodyIn(slot)
@@ -154,22 +154,7 @@ local function buildSide(top, slot)
 		TextStrokeTransparency = 0,
 		TextStrokeColor3 = C.Ink,
 	})
-	-- stance badge beside the name: [A] / [B] and the stance's name; flashes the fighter's accent on a switch
-	s.Stance = Kit.text(top, {
-		Name = "Stance" .. slot,
-		Text = "",
-		TextColor3 = C.Paper,
-		TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left,
-		BackgroundColor3 = C.Ink,
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(ax, 0),
-		Position = UDim2.fromScale(right and 1 - barX - 0.095 or barX + 0.095, 0.66),
-		Size = UDim2.fromScale(0.125, 0.13), -- (ends before the ability icons at barX + 0.228)
-		TextStrokeTransparency = 0,
-		TextStrokeColor3 = C.Ink,
-	})
-	s.StanceSeen = 0
-	-- defence callouts (PARRY! / GUARD BREAK! / THROW! / ESCAPED! / BURST!), under the stance badge
+	-- defence callouts (PARRY! / GUARD BREAK! / THROW! / ESCAPED! / BURST!), beside the name
 	s.Call = Kit.text(top, {
 		Name = "Call" .. slot,
 		Text = "",
@@ -460,7 +445,6 @@ function CombatHud.Restyle(top)
 			pxFrame(sl.Box, PX.Panel)
 		end
 		s.Guard.BackgroundColor3 = PX.Black
-		s.Stance.TextColor3 = PX.Grey
 	end
 	-- the clock: a black box, white frame and digits; the round under it; square round pips
 	local clock = top:FindFirstChild("Clock")
@@ -685,19 +669,6 @@ local function stepSide(s, m, now, dt, tnow)
 	s.MeterText.TextColor3 = blink and PX.Yellow or PX.White
 	s.MeterFill.BackgroundColor3 = ready and (blink and PX.Yellow or PX.White) or PX.Ult
 	s.MeterLine.Color = ready and PX.Yellow or PX.White
-	-- stance
-	local sd = DuelConfig.StanceOf(n)
-	local stance = m:GetAttribute("Stance") or "A"
-	s.Stance.Text = sd and string.format("[%s] %s", stance, sd[stance]) or ""
-	local sAt = m:GetAttribute("StanceAt") or 0
-	if sAt > s.StanceSeen then
-		s.StanceSeen = sAt
-		local r = DuelConfig.Roster[n]
-		s.Stance.BackgroundColor3 = r and r.Accent or PX.Ult
-		s.Stance.BackgroundTransparency = 0.1
-	end
-	s.Stance.BackgroundTransparency = math.min(1, s.Stance.BackgroundTransparency + dt * 4)
-	s.Stance.TextColor3 = stance == "B" and PX.Yellow or PX.Grey
 	-- guard
 	local gmax = CB.Guard.Max
 	local gk = math.clamp((m:GetAttribute("Guard") or gmax) / gmax, 0, 1)
@@ -788,7 +759,7 @@ function CombatHud.Step(now, dt)
 	local partner = false
 	for slot, s in ipairs(sides) do
 		local m = bodyIn(slot)
-		for _, o in ipairs({ s.Port, s.Bar, s.MeterBox, s.Name, s.Stance, s.Slots[1].Box, s.Slots[2].Box, s.Slots[3].Box }) do
+		for _, o in ipairs({ s.Port, s.Bar, s.MeterBox, s.Name, s.Slots[1].Box, s.Slots[2].Box, s.Slots[3].Box }) do
 			o.Visible = m ~= nil
 		end
 		if m then

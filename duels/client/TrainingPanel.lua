@@ -25,7 +25,7 @@ local C = DuelConfig.Ui
 local LINES = 10
 local SHORT = {
 	Left = "<", Right = ">", Jump = "^", Down = "v", Light = "LIGHT", Heavy = "HEAVY", Block = "BLOCK", Dodge = "DASH",
-	Ability1 = "SKILL 1", Ability2 = "SKILL 2", Ultimate = "ULT", Stance = "STANCE", Burst = "BURST", Pause = "PAUSE",
+	Ability1 = "SKILL 1", Ability2 = "SKILL 2", Ultimate = "ULT", Grab = "GRAB", Up = "UP", Burst = "BURST", Pause = "PAUSE",
 }
 local root, inputs, frames, result
 local lastMove, lastResult = nil, ""
@@ -149,7 +149,7 @@ local function stepBoxes(fighters)
 			local age = DuelConfig.Now() - (m:GetAttribute("ActionAt") or 0)
 			if age < mv.Startup + mv.Active then
 				local face = m:GetAttribute("Face") or 1
-				local reach = mv.Reach * DuelConfig.StanceMod(m:GetAttribute("FighterId"), m:GetAttribute("Stance"), "Reach")
+				local reach = mv.Reach
 				local top, bottom = mv.Height, -mv.Height
 				if mv.Air then
 					top, bottom = 1.5, -mv.Height

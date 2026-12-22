@@ -297,7 +297,7 @@ local function fight(char, root, hum, now, grounded)
 	if Input.Take("Emote", 0.12) then
 		EmoteWheel.Press()
 	end
-	if act == "thrown" and (Input.TakeAttack(0.12) or Input.Take("Block", 0.12)) then
+	if act == "thrown" and Input.Take("Grab", CB.Throw.Tech) then
 		Net:FireServer("Throw", char:GetAttribute("Face") or 1)
 	end
 	-- the other fighter's ULTIMATE FLASH holds us still (the server refuses every action until it ends)
@@ -309,23 +309,15 @@ local function fight(char, root, hum, now, grounded)
 		drive(hum, root, knock.Vx * (knock.Until - now) / knock.Stun)
 		return true
 	end
-	local fid, stance = char:GetAttribute("FighterId"), char:GetAttribute("Stance")
-	hum.WalkSpeed = M.WalkSpeed * DuelConfig.StatMul(fid, "Speed") * DuelConfig.StanceMod(fid, stance, "Speed")
+	local fid = char:GetAttribute("FighterId")
+	hum.WalkSpeed = M.WalkSpeed * DuelConfig.StatMul(fid, "Speed")
 	-- the match holds everyone still for the versus screen, "ROUND n" and the results
 	if act == "ko" or act == "victory" or MatchScreens.Locked() then
 		hum:Move(Vector3.zero, false)
 		return true
 	end
 	if act == "dodge" and age < CB.Dodge.Time then
-		drive(hum, root, (char:GetAttribute("ActionDir") or 1) * CB.Dodge.Speed * DuelConfig.StanceMod(fid, stance, "Dodge"))
-		return true
-	end
-	-- STANCE: ask the server (it checks the ground, the cooldown and the cancel rule); the switch holds us still
-	if Input.Take("Stance", 0.12) and grounded then
-		Net:FireServer("Stance")
-	end
-	if act == "stance" and age < DuelConfig.Stances.SwitchTime then
-		hum:Move(Vector3.zero, false)
+		drive(hum, root, (char:GetAttribute("ActionDir") or 1) * CB.Dodge.Speed)
 		return true
 	end
 	if (act == "hurt" or act == "throw" or act == "thrown" or act == "guardbreak" or act == "burst") and age < 1.5 then
@@ -411,15 +403,21 @@ local function fight(char, root, hum, now, grounded)
 			char:SetAttribute("Move", "")
 		end
 	end
+	-- GRAB: its own key; on a gamepad also DASH pushed towards a fighter within arm's reach
+	local reach = CB.Throw.Range + 0.6
+	local ox = opponentOf(char)
+	local close = ox and mv ~= 0 and math.abs(ox - root.Position.X) <= reach and (ox > root.Position.X) == (mv > 0)
+	if grounded and (Input.Take("Grab", 0.12) or (close and Input.Device == "Pad" and Input.TakeDodge(0.12))) then
+		if act == "block" then
+			Net:FireServer("Block", false)
+		end
+		predict(char, "throw", face)
+		Net:FireServer("Throw", face)
+		return true
+	end
 	-- block: hold to keep the guard up
 	local blocking = act == "block"
 	if Input.BlockHeld() and grounded then
-		-- LIGHT while guarding: a THROW (beats a block, loses to an attack)
-		if Input.TakeAttack(0.12) then
-			predict(char, "throw", face)
-			Net:FireServer("Throw", face)
-			return true
-		end
 		if not blocking then
 			predict(char, "block", face)
 			Net:FireServer("Block", true)
@@ -440,7 +438,7 @@ local function fight(char, root, hum, now, grounded)
 	if tryAttacks() then
 		return true
 	end
-	-- crouch: hold down on the ground (a low guard stance; you stop walking)
+	-- crouch: hold down on the ground (you stop walking)
 	local crouch = grounded and Input.Held("Down")
 	if char:GetAttribute("Crouch") ~= crouch then
 		char:SetAttribute("Crouch", crouch)
@@ -450,7 +448,7 @@ local function fight(char, root, hum, now, grounded)
 		return true
 	end
 	if Input.Running() then
-		hum.WalkSpeed = CB.RunSpeed * DuelConfig.StatMul(fid, "Speed") * DuelConfig.StanceMod(fid, stance, "Speed")
+		hum.WalkSpeed = CB.RunSpeed * DuelConfig.StatMul(fid, "Speed")
 	end
 	return false
 end

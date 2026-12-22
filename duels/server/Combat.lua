@@ -9,9 +9,7 @@
 	                       projectiles, roots; each blockable, dodgeable, and the meter is spent either way)
 	  "Block" on           hold the guard (chip damage only; the ultimate goes through)
 	  "Dodge" dir          dash with invulnerable frames
-	  "Stance"             switch between the fighter's two stances (DuelConfig.Stances): on the ground,
-	                       SwitchTime long, Cooldown apart; may cut short a J1 / J2 that has hit
-	  "Throw" face         grab at close range (beats block, loses to attacks); while being thrown, escapes
+	  "Throw" face         GRAB at close range (beats block, loses to attacks); while being thrown, escapes
 	  "Burst"              once per match, while being hit: spend meter to throw the attacker off
 	DEFENCE (DuelConfig.Combat.Guard / Parry / Throw / Burst): blocking drains Guard, an empty guard breaks
 	(Action "guardbreak"); a block pressed just before the hit parries it (ParryAt); a quick block tap that
@@ -30,7 +28,6 @@
 	  LastDamage                          damage of the last hit taken (damage numbers)
 	  Combo, ComboAt, ComboDamage         the attacker's current combo: hits, when the last landed, total damage
 	  Cd1, Cd2                            when the specials are ready again (DuelConfig.Now() time)
-	  Stance "A" | "B", StanceAt          the current stance and when it changed (Action "stance" while switching)
 	  Guard (0..Max), GuardBreakAt, ParryAt, ThrowAt, TechAt, BurstAt, BurstUsed
 	  Action also: throw | thrown | guardbreak | burst
 	Knockback goes to the victim's own machine (Net "Knock", vx, vy, stun); player-less bodies are pushed here.
@@ -41,9 +38,8 @@
 	  so one Combat serves every match instance on the server.
 	Combat.Setup(model, keepMeter)  Combat.Free(model)  Combat.Busy(model)  Combat.Push(model)  Combat.Step(dt)
 	Combat.Attack(model, face)  Combat.Heavy(model, face)  Combat.Special(model, slot, face)  Combat.Ultimate(model, face)
-	Combat.Block(model, on, parry)  Combat.Dodge(model, dir)  Combat.Stance(model) -> bool
+	Combat.Block(model, on, parry)  Combat.Dodge(model, dir)
 	Combat.Throw(model, face)  Combat.Burst(model) -> bool  (parry: the CPU may parry only when it says so)
-	Combat.Mod(model, key) -> the multiplier its current stance gives (DuelConfig.StanceMod)
 	KNOCKOUT bodies (attribute Rules = "Knockout", stage from hooks.Stage(model)): hits add to Percent instead
 	of taking Health (nobody is knocked out by damage), and push harder the higher it is (Knockout.Launch).
 	In the air: one dodge and one recovery (Combat.Recover: the Rise special, or an equal updraft) per airtime.
@@ -91,11 +87,6 @@ end
 local function alive(model)
 	return model.Parent ~= nil and (model:GetAttribute("Health") or 0) > 0 and model:GetAttribute("Action") ~= "ko"
 end
-
-function Combat.Mod(model, key)
-	return DuelConfig.StanceMod(model:GetAttribute("FighterId"), model:GetAttribute("Stance"), key)
-end
-local mod = Combat.Mod
 
 local function rootOf(model)
 	return model:FindFirstChild("HumanoidRootPart")
@@ -165,9 +156,6 @@ function Combat.Setup(model, keepMeter)
 		model:SetAttribute("Percent", 0)
 	end
 	model:SetAttribute("ProtectUntil", 0)
-	if model:GetAttribute("Stance") ~= "B" then -- the stance carries over between rounds
-		model:SetAttribute("Stance", "A")
-	end
 	setAction(model, "")
 end
 
@@ -267,7 +255,6 @@ local function land(attacker, victim, face, info)
 	end
 	local vs, as = st(victim), st(attacker)
 	vs.Quiet, as.Quiet = now, now
-	local armored = false
 	local hp = victim:GetAttribute("Health") or C.MaxHealth
 	local ko = victim:GetAttribute("Rules") == "Knockout" -- damage percent, not health
 	if not info.Unblockable and victim:GetAttribute("Action") == "block" and (victim:GetAttribute("Face") or 1) ~= face then
@@ -291,7 +278,7 @@ local function land(attacker, victim, face, info)
 			breakGuard(victim)
 			return
 		end
-		local chip = math.max(1, math.floor(info.Damage * C.Block.Chip * mod(victim, "Chip") + 0.5))
+		local chip = math.max(1, math.floor(info.Damage * C.Block.Chip + 0.5))
 		if ko then
 			victim:SetAttribute("Percent", (victim:GetAttribute("Percent") or 0) + chip)
 		else
@@ -333,9 +320,6 @@ local function land(attacker, victim, face, info)
 		local stop = Combat.HitStopOf(info) + (caught == "Counter" and C.Counter.Stop or 0)
 		attacker:SetAttribute("HitStop", stop)
 		victim:SetAttribute("HitStop", stop)
-		-- stance armour: the first light hit of a combo does not stagger them
-		local f = DuelConfig.StanceOf(victim:GetAttribute("FighterId"))
-		armored = not reeling and info.Light and not info.Air and victim:GetAttribute("Stance") == "B" and f ~= nil and f.Mods.Armor == true
 		as.Combo = reeling and as.Combo + 1 or 1
 		if as.Combo == 1 then
 			as.ComboDamage, vs.AirHits = 0, 0
@@ -384,15 +368,6 @@ local function land(attacker, victim, face, info)
 			info.Meter = (info.Meter or 6) * stunMul
 		end
 		local stat = DuelConfig.StatMul(attacker:GetAttribute("FighterId"), "Power") / DuelConfig.StatMul(victim:GetAttribute("FighterId"), "Defence")
-		stat *= mod(attacker, "Power") * mod(victim, "Guard") -- stances
-		if info.Shot then
-			stat *= mod(attacker, "Shot")
-		elseif info.Air then
-			stat *= mod(attacker, "Air")
-		end
-		if info.Final then
-			stat *= mod(attacker, "Finisher")
-		end
 		local dmg = math.max(1, math.floor(info.Damage * scale * stat + 0.5))
 		if ko then
 			victim:SetAttribute("Percent", (victim:GetAttribute("Percent") or 0) + dmg)
@@ -406,7 +381,7 @@ local function land(attacker, victim, face, info)
 		attacker:SetAttribute("ComboDamage", as.ComboDamage)
 		attacker:SetAttribute("ComboAt", DuelConfig.Now())
 		attacker:SetAttribute("HitConfirmAt", DuelConfig.Now())
-		addMeter(attacker, (info.Meter or 6) * DuelConfig.StatMul(attacker:GetAttribute("FighterId"), "Technique") * mod(attacker, "Meter"))
+		addMeter(attacker, (info.Meter or 6) * DuelConfig.StatMul(attacker:GetAttribute("FighterId"), "Technique"))
 		addMeter(victim, C.MeterOnHurt)
 		if info.Launcher then
 			as.Busy = math.min(as.Busy, now + 0.12) -- free to jump after them
@@ -434,8 +409,6 @@ local function land(attacker, victim, face, info)
 			end
 		end)
 		hooks.Ko(victim, winner)
-	elseif armored then
-		victim:SetAttribute("ArmorAt", DuelConfig.Now()) -- took the damage, kept their footing
 	else
 		setAction(victim, "hurt", -face)
 		vs.Busy = now + info.HitStun
@@ -460,7 +433,7 @@ local function inBox(attacker, victim, face, m)
 	end
 	local dx = (rv.Position.X - ra.Position.X) * face
 	local dy = rv.Position.Y - ra.Position.Y
-	if dx < -(C.BackSlack or 0.6) or dx > (m.Reach or 0) * mod(attacker, "Reach") + (C.HitSlack or 0) then
+	if dx < -(C.BackSlack or 0.6) or dx > (m.Reach or 0) + (C.HitSlack or 0) then
 		return false
 	end
 	if m.Air then
@@ -681,13 +654,6 @@ local function use(model, name, face)
 		if a ~= "attack" or not Moves.CanCancel(s.Move, now - (s.MoveAt or 0), name) then
 			return false
 		end
-	end
-	-- stances may make a move a little quicker or slower to start / recover (never the ultimate)
-	local su, rc = mod(model, "Startup"), mod(model, "Recovery")
-	if (su ~= 1 or rc ~= 1) and not m.Ultimate then
-		m = table.clone(m)
-		m.Startup, m.Recovery = m.Startup * su, m.Recovery * rc
-		m.Key = name -- still the same move for the stale count
 	end
 	-- normals turn to face a close opponent (the client does the same, so the swing shows the right way)
 	if (m.Light or m.Heavy) and C.AutoFace then
@@ -940,34 +906,6 @@ function Combat.Burst(model)
 	return true
 end
 
--- switch stance: A <-> B. On the ground and free, or cutting short a light J1 / J2 that has already hit.
-function Combat.Stance(model)
-	local S = DuelConfig.Stances
-	if not DuelConfig.StanceOf(model:GetAttribute("FighterId")) or not alive(model) or not hooks.CanAct(model) or airborne(model) then
-		return false
-	end
-	local s = st(model)
-	local now = os.clock()
-	if now < (s.NextStance or 0) or now < (s.Frozen or 0) then
-		return false
-	end
-	if now < s.Busy then
-		local cancel = model:GetAttribute("Action") == "attack" and (s.Move == "J1" or s.Move == "J2") and s.Done
-		if not cancel then
-			return false
-		end
-	end
-	s.NextStance = now + S.Cooldown
-	s.Token += 1 -- a cut-short swing tests no more hits
-	s.Busy = now + S.SwitchTime
-	s.Quiet = now
-	model:SetAttribute("Move", "")
-	model:SetAttribute("Stance", model:GetAttribute("Stance") == "B" and "A" or "B")
-	model:SetAttribute("StanceAt", DuelConfig.Now())
-	setAction(model, "stance")
-	return true
-end
-
 -- every Heartbeat: projectiles, clearing finished actions, combo reset, training refills
 -- KNOCKOUT: the recovery special (up in the air, after the jumps are spent): the fighter's Rise, or an equal
 -- updraft for those without one. Once per airtime, whatever its cooldown
@@ -1017,7 +955,7 @@ function stepBody(model, s, dt)
 		s.Protect = 0
 		model:SetAttribute("ProtectUntil", 0)
 	end
-	if (a == "attack" or a == "dodge" or a == "hurt" or a == "stance" or a == "throw" or a == "thrown" or a == "guardbreak" or a == "burst") and now >= s.Busy then
+	if (a == "attack" or a == "dodge" or a == "hurt" or a == "throw" or a == "thrown" or a == "guardbreak" or a == "burst") and now >= s.Busy then
 		setAction(model, "")
 		if a == "attack" then
 			model:SetAttribute("Move", "")

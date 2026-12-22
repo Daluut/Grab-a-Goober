@@ -392,13 +392,6 @@ function Handlers.Special(player, slot, face)
 	end
 end
 
-function Handlers.Stance(player)
-	local m = myBody(player)
-	if m then
-		Combat.Stance(m)
-	end
-end
-
 function Handlers.Ultimate(player, face)
 	local m = myBody(player)
 	if m and V.Dir(face) then

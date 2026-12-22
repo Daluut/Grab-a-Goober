@@ -1,11 +1,11 @@
 --[[
 	TUTORIAL  (StarterPlayerScripts.Duels.Tutorial)   the TutorialController
-	Thirteen lessons played in the arena against a training dummy, each one: a short objective, the keys to press
+	Twelve lessons played in the arena against a training dummy, each one: a short objective, the keys to press
 	(always the player's own bindings, read from Input), a checklist that ticks as the game sees you do it,
 	"GOOD!" feedback on each tick, and "LESSON COMPLETE" before the next one. What it watches is what the
 	server decided (hits, combos, blocks, the ultimate landing), so a lesson is passed by really doing it.
 	  1 MOVEMENT   2 JUMPING   3 LIGHT AND HEAVY   4 GROUND COMBOS   5 BLOCK AND DODGE   6 LAUNCHERS AND AIR
-	  7 ABILITY 1   8 ABILITY 2   9 ULTIMATE   10 STANCES   11 THROWS   12 PARRY   13 PRACTICE FIGHT
+	  7 ABILITY 1   8 ABILITY 2   9 ULTIMATE   10 GRABS   11 PARRY   12 PRACTICE FIGHT
 	The dummy changes per lesson (stands still, swings at you, fights back) through Net "PartnerMode".
 	PAUSE offers RESTART LESSON, SKIP LESSON and LEAVE TUTORIAL.
 
@@ -83,15 +83,9 @@ Tutorial.Lessons = {
 	{ Title = "ULTIMATE", Mode = "stand", Text = function()
 		return "Hits fill the meter under your health. When it reads ULTIMATE READY, get close and press " .. key("Ultimate") .. ". (Training fills it for you after a moment.)"
 	end, Goals = { { "LAND YOUR ULTIMATE", 1, "Ults" } } },
-	{ Title = "STANCES", Mode = "stand", Text = function()
-		local me = myBody()
-		local sd = me and DuelConfig.StanceOf(me:GetAttribute("FighterId"))
-		local names = sd and (sd.A .. " and " .. sd.B) or "two stances"
-		return "Every fighter has two stances: " .. names .. ". Press " .. key("Stance") .. " on the ground to switch. Stance B trades a little of one thing for another: watch the badge by your name."
-	end, Goals = { { "SWITCH STANCE", 2, "Stances" }, { "HIT IN STANCE B", 2, "BHits" } } },
-	{ Title = "THROWS", Mode = "block", Text = function()
-		return "The dummy hides behind its guard. Walk up close and press " .. key("Light") .. " while holding " .. key("Block") .. " to THROW: it goes through any guard. (Thrown yourself? Press " .. key("Light") .. " at once to escape.)"
-	end, Goals = { { "THROW THE DUMMY", 2, "Throws" } } },
+	{ Title = "GRABS", Mode = "block", Text = function()
+		return "The dummy hides behind its guard. Walk up close and press " .. key("Grab") .. " to GRAB: it goes through any guard. (Grabbed yourself? Press " .. key("Grab") .. " at once to break free.)"
+	end, Goals = { { "GRAB THE DUMMY", 2, "Throws" } } },
 	{ Title = "PARRY", Mode = "swing", Text = function()
 		return "Press " .. key("Block") .. " just before a hit lands to PARRY it: no damage, a little meter, and the attacker reels. Tap it too early and you are open for a moment. Last: " .. key("Burst") .. " while being comboed BURSTS free, once a match, for half your meter."
 	end, Goals = { { "PARRY A HIT", 1, "Parries" } } },
@@ -278,17 +272,9 @@ local function observe(dt)
 		if move == Moves.Special(fid, 2) then
 			add("S2Hits")
 		end
-		if me:GetAttribute("Stance") == "B" then
-			add("BHits")
-		end
 		pop("GOOD!", C.Cyan)
 	end
 	w.Hit = hit
-	local sAt = me:GetAttribute("StanceAt") or 0
-	if watch and sAt > (w.StanceAt or 0) then
-		add("Stances")
-	end
-	w.StanceAt = sAt
 	if (me:GetAttribute("Combo") or 0) >= 3 then
 		ev.Combo3 = 1
 	end

@@ -4,7 +4,7 @@
 	player's own controls (DuelConfig.Controls defaults, changed in SETTINGS > CONTROLS and saved), so the
 	game, the HUD and the tutorial all read keys from here, never hard-coded.
 
-	Actions: Left Right Jump Down Light Heavy Block Dodge Ability1 Ability2 Ultimate Interact Pause
+	Actions: DuelConfig.Controls.Order (Left Right Up Down Jump Light Heavy Ability1 Ability2 Ultimate Block Grab Dodge ...)
 	Input.Move() -> -1 / 0 / 1        Input.Held(action) -> bool        Input.Running() -> bool (double-tap)
 	Input.Take(action, window) -> true once if it was pressed within `window` seconds (input buffer)
 	Input.TakeJump / TakeAttack / TakeDodge (window), Input.JumpHeld(), Input.BlockHeld()   short forms
@@ -12,7 +12,8 @@
 	Input.SetEnabled(on)   off while a menu covers the fight: every key lets go, presses are ignored
 	Input.SetBlockToggle(on) (Settings > ACCESS > BLOCK: TOGGLE): one press raises the guard, the next lowers it
 	Input.History() -> { { Action, At }, ... } the last presses, oldest first (TRAINING's input display)
-	Binding: Input.Key(action) / Input.Pad(action) -> key name   Input.Label(action) -> "J", "SPACE", "LSHIFT"
+	Binding: Input.Key(action) / Input.Pad(action) -> key name   Input.Label(action) -> "J", "SPACE", "LSHIFT";
+	  on a gamepad its button ("RB"), on a touch screen the touch button's name (Input.Device: "Keys" | "Pad" | "Touch")
 	  Input.SetKey(action, keyName, force) -> ok, conflictAction   (refuses a key another action uses, unless force:
 	  then the two swap)   Input.ResetBinds()   Input.Binds() -> { Keys, Pad }   Input.LoadBinds(t)
 	  Input.Capture(fn)   the next key pressed goes to fn(keyName) instead of the game (rebinding)
@@ -49,7 +50,7 @@ local function rebuild()
 	for a, k in pairs(binds.Pad) do
 		byKey[k] = a
 	end
-	byKey.Up = byKey.Up or "Jump" -- arrows always work too, unless rebound
+	byKey.Up = byKey.Up or "Up" -- arrows always work too, unless rebound
 	byKey.Left = byKey.Left or "Left"
 	byKey.Right = byKey.Right or "Right"
 	byKey.Down = byKey.Down or "Down"
@@ -166,7 +167,7 @@ local LABELS = { Space = "SPACE", LeftShift = "LSHIFT", RightShift = "RSHIFT", L
 	Left = "LEFT", Right = "RIGHT", One = "1", Two = "2", Three = "3", Four = "4", Five = "5", Six = "6", Seven = "7",
 	Eight = "8", Nine = "9", Zero = "0", ButtonA = "A", ButtonB = "B", ButtonX = "X", ButtonY = "Y", ButtonL1 = "LB",
 	ButtonR1 = "RB", ButtonL2 = "LT", ButtonR2 = "RT", ButtonStart = "START", ButtonSelect = "BACK", DPadLeft = "D-LEFT",
-	DPadRight = "D-RIGHT", DPadDown = "D-DOWN", DPadUp = "D-UP", MouseButton1 = "CLICK", MouseButton2 = "R-CLICK" }
+	DPadRight = "D-RIGHT", DPadDown = "D-DOWN", DPadUp = "D-UP", ButtonL3 = "L3", ButtonR3 = "R3", Thumbstick2 = "RS", MouseButton1 = "CLICK", MouseButton2 = "R-CLICK" }
 
 function Input.LabelOf(keyName)
 	return LABELS[keyName] or string.upper(tostring(keyName or "?"))
@@ -180,7 +181,24 @@ function Input.Pad(action)
 	return binds.Pad[action]
 end
 
+-- what the player is using right now; prompts follow it (Input.OnChanged fires when it changes)
+Input.Device = (UIS.TouchEnabled and not UIS.KeyboardEnabled) and "Touch" or "Keys"
+local TOUCH = { Left = "LEFT", Right = "RIGHT", Up = "SWIPE UP", Down = "DOWN", Jump = "JUMP", Light = "LIGHT", Heavy = "HEAVY", Block = "BLOCK",
+	Grab = "GRAB", Dodge = "DASH", Ability1 = "SKILL 1", Ability2 = "SKILL 2", Ultimate = "ULT", Burst = "BURST", Emote = "EMOTE", Pause = "PAUSE" }
+
+function Input.SetDevice(d)
+	if d ~= Input.Device then
+		Input.Device = d
+		fire()
+	end
+end
+
 function Input.Label(action)
+	if Input.Device == "Pad" then
+		return Input.LabelOf(binds.Pad[action])
+	elseif Input.Device == "Touch" then
+		return TOUCH[action] or string.upper(action)
+	end
 	return Input.LabelOf(binds.Keys[action])
 end
 
@@ -245,17 +263,17 @@ function Input.LoadBinds(t)
 		return
 	end
 	local fresh = { Keys = table.clone(CTRL.Keys), Pad = table.clone(CTRL.Pad) }
-	-- a layout saved before the new defaults (no KeysVersion) that the player never changed moves to them
-	if type(t.Keys) == "table" and t.KeysVersion ~= CTRL.KeysVersion and CTRL.OldKeys then
-		local untouched = true
+	-- a layout saved under older defaults: keys the player never changed move to the new ones (once: the next
+	-- save carries the new KeysVersion); keys they chose are kept
+	if t.KeysVersion ~= CTRL.KeysVersion and type(t.Keys) == "table" then
+		local old = CTRL.OldKeys[t.KeysVersion or 1] or {}
+		local keys = {}
 		for a, k in pairs(t.Keys) do
-			if CTRL.OldKeys[a] ~= nil and CTRL.OldKeys[a] ~= k then
-				untouched = false
+			if old[a] ~= k then
+				keys[a] = k
 			end
 		end
-		if untouched then
-			t = { Keys = {}, Pad = t.Pad }
-		end
+		t = { Keys = keys } -- (the gamepad could never be rebound in the menu: it takes the new layout)
 	end
 	for _, kind in ipairs({ "Keys", "Pad" }) do
 		local used = {}
@@ -264,19 +282,38 @@ function Input.LoadBinds(t)
 				local k = t[kind][a]
 				if validKey(k) and not used[k] then
 					fresh[kind][a] = k
-					used[k] = true
+					used[k] = a
 				end
 			end
 		end
-		-- a saved key may land on another action's default: then that kind goes back to its defaults
-		local seen = {}
+		-- a saved key may be another action's default: the saved one wins, and the other action takes whatever
+		-- default key that leaves free
+		local taken = {}
+		for _, a in ipairs(CTRL.Order) do
+			if used[fresh[kind][a]] == a then
+				taken[fresh[kind][a]] = true
+			end
+		end
+		local homeless = {}
 		for _, a in ipairs(CTRL.Order) do
 			local k = fresh[kind][a]
-			if seen[k] then
-				fresh[kind] = table.clone(kind == "Keys" and CTRL.Keys or CTRL.Pad)
-				break
+			if used[k] ~= a then
+				if taken[k] then
+					table.insert(homeless, a)
+				else
+					taken[k] = true
+				end
 			end
-			seen[k] = true
+		end
+		for _, a in ipairs(homeless) do
+			for _, b in ipairs(CTRL.Order) do
+				local k = (kind == "Keys" and CTRL.Keys or CTRL.Pad)[b]
+				if not taken[k] then
+					fresh[kind][a] = k
+					taken[k] = true
+					break
+				end
+			end
 		end
 	end
 	binds = fresh
@@ -298,14 +335,22 @@ local function actionOf(io)
 	elseif io.UserInputType == Enum.UserInputType.MouseButton2 then
 		return "Heavy"
 	end
-	local a = byKey[io.KeyCode.Name]
-	if not a and io.KeyCode == Enum.KeyCode.W then
-		return "Jump" -- W jumps too, unless the player bound W to something
-	end
-	return a
+	return byKey[io.KeyCode.Name]
 end
 
 function Input.Init()
+	local function deviceOf(kind)
+		if kind == Enum.UserInputType.Touch then
+			Input.SetDevice("Touch")
+		elseif kind == Enum.UserInputType.Gamepad1 then
+			Input.SetDevice("Pad")
+		elseif kind == Enum.UserInputType.Keyboard or kind == Enum.UserInputType.MouseButton1 then
+			Input.SetDevice("Keys")
+		end
+	end
+	pcall(function()
+		UIS.LastInputTypeChanged:Connect(deviceOf)
+	end)
 	UIS.InputBegan:Connect(function(io, processed)
 		if capture and io.UserInputType == Enum.UserInputType.Keyboard then
 			local fn = capture
@@ -325,9 +370,19 @@ function Input.Init()
 		end
 	end)
 	-- the left stick moves too
+	local stickHeld = {}
 	UIS.InputChanged:Connect(function(io)
 		if io.KeyCode == Enum.KeyCode.Thumbstick1 then
 			local x = io.Position.X
+			local y = io.Position.Y
+			for a, on in pairs({ Up = y > 0.6, Down = y < -0.6 }) do
+				if on then
+					Input.Press(a)
+				elseif stickHeld[a] then
+					Input.Release(a)
+				end
+				stickHeld[a] = on
+			end
 			if x < -0.5 then
 				Input.Press("Left")
 			else

@@ -16,11 +16,10 @@
 	SpriteSet.Index(def, t) -> i   frame i (1-based) t seconds in: loops wrap, one-shots hold their last frame
 	SpriteSet.Events(def, t0, t1) -> { event names }   events on frames that started in (t0, t1]
 	SpriteSet.Length(def) -> seconds
-	SpriteSet.MoveFrame(set, name, age, stance) -> def, i   an attack's frame: v2 plays the move's own animation
-	  with its impact frame on the move's Active window (the move's Startup / Active / Recovery, with the
-	  stance's small Startup / Recovery change in stance "B"); v1 = Moves.Frame
-	SpriteSet.MoveAnim(set, name, stance) -> animation name for a move (J1 ... Spike, special1 / special2,
-	  ult_*; in stance B the J3 finisher is J3_B and the stance's special specialN_B, each falling back to A)
+	SpriteSet.MoveFrame(set, name, age) -> def, i   an attack's frame: v2 plays the move's own animation
+	  with its impact frame on the move's Active window (the move's Startup / Active / Recovery); v1 = Moves.Frame
+	SpriteSet.MoveAnim(set, name) -> animation name for a move (J1 ... Spike, special1 / special2,
+	  ult_*)
 	SpriteSet.Rect(set, def, i, mirrored) -> image, offset, size   (size.X < 0 = flipped)
 	SpriteSet.Missing(n) -> { anim names } the v2 must-have list still lacks (empty = complete)
 	SpriteSet.Pose(set, anim, t, mirrored) -> image, offset, size, def, i   one frame of an animation (old
@@ -52,9 +51,9 @@ SpriteSet.MustHave = {
 -- what to show when a fighter does not have an animation: the next name in its chain (v2 names first, then
 -- the v1 name the old sheets use, so a v1 fighter asked for "hurt_air" shows its "knockback")
 SpriteSet.FALLBACK = {
-	idleA = "idle", idleB = "idleA", idle_bored = "idleA", idle_lowhp = "idleA", idle_charged = "idleA",
-	walkA = "walk", walkB = "walkA", walkbackA = "walkback", walkbackB = "walkbackA", walkback = "walk",
-	run = "walkA", run_stop = "land", turn = "idleA", switch = "idleA",
+	idleA = "idle", idle_bored = "idleA", idle_lowhp = "idleA", idle_charged = "idleA",
+	walkA = "walk", walkbackA = "walkback", walkback = "walk",
+	run = "walkA", run_stop = "land", turn = "idleA",
 	jump_start = "jump", rise = "jump", apex = "rise", doublejump = "rise", fall = "fall", fastfall = "fall",
 	land = "land", crouch_idle = "land", crouch_down = "crouch_idle",
 	dodge_forward = "dodge", dodge_back = "dodge_forward", air_dodge = "dodge_forward",
@@ -62,8 +61,8 @@ SpriteSet.FALLBACK = {
 	guard_break = "hurt_heavy",
 	hurt_light = "hurt", hurt_heavy = "knockback", hurt_air = "hurt_heavy", hurt_low = "hurt_light",
 	knockdown = "knockback", getup = "land", getup_roll = "getup", thrown = "hurt_air",
-	J1 = "attack", J2 = "J1", J3 = "J1", J3_B = "J3", Air = "attack", Air2 = "Air", Launch = "attack",
-	Spike = "Air", special1 = "attack", special2 = "special1", special1_B = "special1", special2_B = "special2",
+	J1 = "attack", J2 = "J1", J3 = "J1", Air = "attack", Air2 = "Air", Launch = "attack",
+	Spike = "Air", special1 = "attack", special2 = "special1",
 	ult_start = "special1", ult_loop = "ult_start", ult_end = "ult_start",
 	crouch_light = "J1", forward_light = "J1", up_light = "J1", forward_heavy = "Launch", sweep = "Launch",
 	air_up = "Air", throw = "J1", throw_whiff = "throw", burst = "ult_start",
@@ -254,25 +253,21 @@ function SpriteSet.Events(def, t0, t1)
 	return out
 end
 
-function SpriteSet.MoveAnim(set, name, stance)
+function SpriteSet.MoveAnim(set, name)
 	local m = Moves.Get(name)
 	if not m then
 		return nil
 	end
-	local sd = stance == "B" and DuelConfig.StanceOf(set.Id) or nil
 	if m.Special then
 		for slot = 1, 2 do
 			if Moves.Special(set.Id, slot) == name then
-				return (sd and sd.Special == slot) and ("special" .. slot .. "_B") or ("special" .. slot)
+				return "special" .. slot
 			end
 		end
 		return "special1"
 	end
 	if m.Ultimate then
 		return "ult_start" -- with ult_loop and ult_end (MoveFrame picks by phase)
-	end
-	if sd and name == "J3" then
-		return "J3_B"
 	end
 	return name -- J1 J2 J3 Air Air2 Launch Spike
 end
@@ -285,16 +280,11 @@ local function spanFrame(a, b, p)
 	return math.clamp(a + math.floor(math.clamp(p, 0, 0.9999) * (b - a + 1)), a, b)
 end
 
-function SpriteSet.MoveFrame(set, name, age, stance)
+function SpriteSet.MoveFrame(set, name, age)
 	local m = Moves.Get(name)
 	if set.V == 1 or not m then
 		local def = set.Anims.attack
 		return def, m and Moves.Frame(set.Anims, name, age) or 1, true
-	end
-	local su, rc = DuelConfig.StanceMod(set.Id, stance, "Startup"), DuelConfig.StanceMod(set.Id, stance, "Recovery")
-	if (su ~= 1 or rc ~= 1) and not m.Ultimate then -- the server times this move the same way (Combat.use)
-		m = table.clone(m)
-		m.Startup, m.Recovery = m.Startup * su, m.Recovery * rc
 	end
 	if m.Ultimate then
 		local phase, t, p
@@ -330,7 +320,7 @@ function SpriteSet.MoveFrame(set, name, age, stance)
 		end
 		return def, #def.Frames
 	end
-	local def = SpriteSet.Def(set, SpriteSet.MoveAnim(set, name, stance))
+	local def = SpriteSet.Def(set, SpriteSet.MoveAnim(set, name))
 	local n = #def.Frames
 	local impact = math.clamp(def.Impact or math.ceil(n / 2), 1, n)
 	-- wind-up frames over Startup, the impact frame on Active, the rest over Recovery

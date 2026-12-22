@@ -4,7 +4,7 @@
 	Input.Release), so every move, combo, cancel, special and the ultimate works the same on mobile.
 	  left thumb   LEFT / RIGHT (double-tap to run), DOWN (crouch), and JUMP above them. A thumb can slide
 	               from one arrow to another without lifting (like a d-pad)
-	  right thumb  a big LIGHT button with HEAVY, GUARD (hold), DASH, SKILL 1 / 2, ULT and STANCE around it
+	  right thumb  a big LIGHT button with HEAVY, GUARD (hold), DASH, SKILL 1 / 2, ULT and GRAB around it
 	Every button: a see-through disc with a ring in its colour, a pixel icon and a small name; pressed, it
 	shrinks a little and fills with its colour. SKILL buttons show your fighter's own skill icons, darken
 	while cooling down and count the seconds; the ULT ring fills with your meter and pulses when it is full.
@@ -46,14 +46,14 @@ TouchControls.ActLayout = {
 	{ "Ability1", "SKILL 1", 0.62, 0.24, 0.18, "Cyan" },
 	{ "Ability2", "SKILL 2", 0.88, 0.24, 0.18, "Cyan" },
 	{ "Ultimate", "ULT", 0.36, 0.24, 0.20, "Gold" },
-	{ "Stance", "STANCE", 0.22, 0.53, 0.16, "Dim" },
+	{ "Grab", "GRAB", 0.22, 0.53, 0.18, "Paper" },
 	-- shown only while a burst is possible (being hit, enough meter, not used this match)
 	{ "Burst", "BURST", 0.12, 0.24, 0.16, "Red", true },
 }
 TouchControls.Icons = {
 	Left = "Left", Right = "Arrow", Down = "Down", Jump = "Up",
 	Light = "Fist", Heavy = "Heavy", Block = "Shield", Dodge = "Dash",
-	Ability1 = "Dash", Ability2 = "Wave", Ultimate = "Star", Stance = "Stance", Burst = "Burst", Emote = "Wave",
+	Ability1 = "Dash", Ability2 = "Wave", Ultimate = "Star", Grab = "Grab", Burst = "Burst", Emote = "Wave",
 }
 local MOVE = { Left = true, Right = true, Down = true }
 

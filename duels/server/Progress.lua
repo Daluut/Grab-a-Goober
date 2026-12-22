@@ -277,8 +277,8 @@ function Progress.Hit(player, info, combo, model)
 	if info.Special or info.Shot then
 		count(player, g, "Specials", 1)
 	end
-	if model and model:GetAttribute("Stance") == "B" then
-		count(player, g, "StanceHits", 1)
+	if info.Throw then
+		count(player, g, "Grabs", 1)
 	end
 	Profile.Dirty(player) -- a finished mission already sent itself through Profile.Grant
 end

@@ -65,8 +65,7 @@ MUST = {
     "defeat": (8, False, None, None),
 }
 SECOND = {
-    "idleB": (8, True, None, True), "walkB": (12, True, None, True), "walkbackB": (10, True, None, True),
-    "switch": (12, False, None, True), "idle_bored": (8, False, None, True), "idle_lowhp": (6, True, None, True),
+    "idle_bored": (8, False, None, True), "idle_lowhp": (6, True, None, True),
     "idle_charged": (8, True, None, True), "run": (14, True, None, True), "run_stop": (14, False, None, True),
     "turn": (14, False, None, True), "crouch_down": (16, False, None, True), "apex": (10, False, None, False),
     "doublejump": (14, False, None, False), "fastfall": (10, True, None, False), "air_dodge": (14, False, None, False),
@@ -76,7 +75,6 @@ SECOND = {
     "block_start": (16, False, None, True), "parry": (14, False, None, True), "guard_break": (10, False, None, True),
     "hurt_low": (12, False, None, True), "getup_roll": (12, False, None, True), "intro": (8, False, None, True),
     "taunt": (8, False, None, True), "timeover": (8, False, None, True),
-    "J3_B": (14, False, 4, True), "special1_B": (14, False, 4, None), "special2_B": (14, False, 4, None),
 }
 ANIMS = dict(MUST, **SECOND)
 # A must-have animation that is not drawn yet BORROWS the frames of the first one in its list that is
@@ -184,9 +182,9 @@ ULT = {
         "ult_end": [("J3", 5, .3), ("J3", 6, .3)]},
 }
 EXTRAS = {"projectile", "portrait", "select", "ending"}  # other files in the folder, packed by other tools
-STEP = {"walkA", "walkB", "walkbackA", "walkbackB", "run"}
+STEP = {"walkA", "walkbackA", "run"}
 EVENTS = {"hit", "step", "swing", "trail_on", "trail_off"}
-STEADY = {"idleA", "idleB", "victory", "crouch_idle", "block_hold", "taunt", "idle_lowhp", "idle_charged"}
+STEADY = {"idleA", "victory", "crouch_idle", "block_hold", "taunt", "idle_lowhp", "idle_charged"}
 # animations drawn facing LEFT in the source art (every other frame faces right): played flipped (Flip = true),
 # so the sheets stay as uploaded
 FACES_LEFT = {"05_brakka": {"block_hold", "block_hit"}}

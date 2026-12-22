@@ -155,10 +155,6 @@ end
 -- tests move bodies by hand: the server's speed check (Security.Mover) is relaxed, and tested on its own
 local realMaxSpeed = DuelConfig.Security.MaxSpeed
 DuelConfig.Security.MaxSpeed = 1e9
--- the CPU's stance switches come at random moments: off, so older tests can count exact damage (the
--- STANCES block turns them back on)
-local realCpuEvery = DuelConfig.Stances.CpuEvery
-DuelConfig.Stances.CpuEvery = {}
 check(E.workspace:FindFirstChild("Baseplate") == nil, "template baseplate removed")
 check(E.workspace.Gravity == DuelConfig.Move.Gravity, "duel gravity set")
 check(E.__service("Players").CharacterAutoLoads == false, "Roblox avatars are not spawned")
@@ -487,25 +483,49 @@ Input.Press("Jump")
 check(Input.TakeJump(0.12) == true and Input.TakeJump(0.12) == false, "a jump press is used once")
 Input.Release("Jump")
 -- keybinds: the player's own keys, clashes refused unless swapped, reset
-check(Input.Key("Light") == "E" and Input.Label("Dodge") == "Q" and Input.Label("Ability1") == "1" and Input.Key("Block") == "F" and Input.Key("Ultimate") == "G", "default keys: the battlegrounds layout (F block, Q dash, 1 / 2, G)")
-local okK, clashA = Input.SetKey("Light", "R", false)
-check(not okK and clashA == "Heavy" and Input.Key("Light") == "E", "a key in use is refused and the clash named")
-okK = Input.SetKey("Light", "R", true)
-check(okK and Input.Key("Light") == "R" and Input.Key("Heavy") == "E", "SWAP: the two actions trade keys")
+do
+	local want = { Left = "A", Right = "D", Up = "W", Down = "S", Jump = "Space", Light = "J", Heavy = "K", Ability1 = "Q", Ability2 = "E", Ultimate = "R", Block = "F", Grab = "G", Dodge = "LeftShift", Pause = "P" }
+	for a, k in pairs(want) do
+		check(Input.Key(a) == k, "default key for " .. a .. " is " .. k)
+	end
+	check(Input.Key("Interact") ~= "E" and Input.Label("Dodge") == "LSHIFT", "E is an ability now, not INTERACT")
+end
+local okK, clashA = Input.SetKey("Light", "K", false)
+check(not okK and clashA == "Heavy" and Input.Key("Light") == "J", "a key in use is refused and the clash named")
+okK = Input.SetKey("Light", "K", true)
+check(okK and Input.Key("Light") == "K" and Input.Key("Heavy") == "J", "SWAP: the two actions trade keys")
 check(not Input.SetKey("Light", "Escape", true), "Roblox's own keys cannot be bound")
 check(not Input.SetKey("Light", "Backspace", true), "Backspace (BACK on every menu) cannot be bound")
 Input.ResetBinds()
-check(Input.Key("Light") == "E" and Input.Key("Heavy") == "R", "reset puts every key back")
-Input.LoadBinds({ KeysVersion = 2, Keys = { Light = "H", Heavy = "H", Jump = "Nope!" } })
-check(Input.Key("Light") == "H" and Input.Key("Heavy") == "R" and Input.Key("Jump") == "Space", "saved binds: doubles and junk keep their defaults")
-Input.LoadBinds({ Keys = table.clone(DuelConfig.Controls.OldKeys) })
-check(Input.Key("Light") == "E" and Input.Key("Dodge") == "Q", "an old save still on the first defaults moves to the new layout")
-local custom = table.clone(DuelConfig.Controls.OldKeys)
-custom.Light = "H"
-Input.LoadBinds({ Keys = custom })
-check(Input.Key("Light") == "H" and Input.Key("Dodge") == "LeftShift", "an old save the player changed is kept as it is")
+check(Input.Key("Light") == "J" and Input.Key("Heavy") == "K", "reset puts every key back")
+local function oneEach()
+	local seen = {}
+	for _, a in ipairs(DuelConfig.Controls.Order) do
+		local k = Input.Key(a)
+		if not k or seen[k] then
+			return false
+		end
+		seen[k] = true
+	end
+	return true
+end
+Input.LoadBinds({ KeysVersion = 3, Keys = { Light = "H", Heavy = "H", Jump = "Nope!" } })
+check(Input.Key("Light") == "H" and Input.Key("Heavy") == "K" and Input.Key("Jump") == "Space", "saved binds: doubles and junk keep their defaults")
+for v = 1, 2 do
+	Input.LoadBinds({ KeysVersion = v > 1 and v or nil, Keys = table.clone(DuelConfig.Controls.OldKeys[v]) })
+	check(Input.Key("Light") == "J" and Input.Key("Ability2") == "E" and Input.Key("Grab") == "G" and Input.Key("Dodge") == "LeftShift", "a save still on the version " .. v .. " defaults moves to the new layout")
+	local custom = table.clone(DuelConfig.Controls.OldKeys[v])
+	custom.Light, custom.Heavy, custom.Stance = "H", "Q", "Z"
+	Input.LoadBinds({ KeysVersion = v > 1 and v or nil, Keys = custom })
+	check(Input.Key("Light") == "H" and Input.Key("Heavy") == "Q" and Input.Key("Block") == "F" and oneEach(), "version " .. v .. ": keys the player chose stay, the rest are new, nothing doubled or unbound")
+end
 Input.ResetBinds()
-Input.ResetBinds()
+Input.SetDevice("Pad")
+check(Input.Label("Ability1") == "RB" and Input.Label("Ultimate") == "RT", "on a gamepad the prompts show its buttons")
+Input.SetDevice("Touch")
+check(Input.Label("Grab") == "GRAB", "on a touch screen the prompts name the touch buttons")
+Input.SetDevice("Keys")
+check(Input.Label("Ability1") == "Q", "back on the keyboard they show keys")
 Input.SetEnabled(false)
 Input.Press("Right")
 check(Input.Move() == 0, "with a menu up no key moves the fighter")
@@ -1070,7 +1090,7 @@ settle()
 -- CONTROLS: click a key, press the new one; a clash asks first
 click(sbox.Tab_CONTROLS)
 check(sbox.Controls.Visible and sbox.Btn_RESET.Visible, "CONTROLS tab lists the bindings")
-check(sbox.Controls.Key_Light.Label.Text == "E" and sbox.Controls.Pad_Light.Text == "X", "each action shows its key and gamepad button")
+check(sbox.Controls.Key_Light.Label.Text == "J" and sbox.Controls.Pad_Light.Text == "X", "each action shows its key and gamepad button")
 click(sbox.Controls.Key_Light)
 check(sbox.Controls.Key_Light.Label.Text == "PRESS A KEY", "waiting for the next key")
 local UIS = E.game:GetService("UserInputService")
@@ -1082,12 +1102,12 @@ end
 keyPress(E.Enum.KeyCode.H)
 check(Input.Key("Light") == "H" and sbox.Controls.Key_Light.Label.Text == "H", "the pressed key is now LIGHT ATTACK")
 click(sbox.Controls.Key_Light)
-keyPress(E.Enum.KeyCode.R)
+keyPress(E.Enum.KeyCode.K)
 check(Input.Key("Light") == "H" and sbox.Clash.Visible, "a key in use: nothing changes, the clash is shown")
 click(sbox.Clash.Btn_SWAP)
-check(Input.Key("Light") == "R" and Input.Key("Heavy") == "H" and not sbox.Clash.Visible, "SWAP resolves it")
+check(Input.Key("Light") == "K" and Input.Key("Heavy") == "H" and not sbox.Clash.Visible, "SWAP resolves it")
 click(sbox.Btn_RESET)
-check(Input.Key("Light") == "E" and Input.Key("Heavy") == "R", "RESET DEFAULTS")
+check(Input.Key("Light") == "J" and Input.Key("Heavy") == "K", "RESET DEFAULTS")
 settle()
 check(sbox.Title.Text == "SETTINGS" and sbox:FindFirstChild("HeadIcon") ~= nil, "SETTINGS uses the shared header")
 do
@@ -1378,7 +1398,7 @@ do
 	check(ok, "stat bars: filled to the stat, coloured by stat")
 end
 check(ss.Info.Ability1.MoveType.Text ~= "" and ss.Info.Ability3.MoveType.Text == "ULTIMATE", "move cards show the move type")
-check(ss.Info.Ability1.AbilityName.Text == r2.Kit.S1Name and ss.Info.Ability3.AbilityName.Text == r2.Kit.Ult and ss.Info.Ability1.Key.Label.Text == "1", "ability and ultimate previews with the player's keys")
+check(ss.Info.Ability1.AbilityName.Text == r2.Kit.S1Name and ss.Info.Ability3.AbilityName.Text == r2.Kit.Ult and ss.Info.Ability1.Key.Label.Text == "Q", "ability and ultimate previews with the player's keys")
 ss.Info.Ability2.Activated:Fire()
 E.__STEP(0.05)
 check(ss.Info.Ability2.BackgroundTransparency < 1 and sel.PreviewSlot == 2, "choosing an ability previews it")
@@ -1911,7 +1931,7 @@ E.__STEP(0.3)
 check(hud.Top.Bar2.Fill.Size.X.Scale < 1, "opponent's health bar slides down")
 check(hud.Top.Bar2.Drain.Size.X.Scale > hud.Top.Bar2.Fill.Size.X.Scale - 1e-6, "the pale damage chunk trails behind")
 check(hud.Top.FighterName1.Text == DuelConfig.Roster[c1:GetAttribute("FighterId")].Name, "HUD carries the fighters' names")
-check(hud.Top.Ability1_1.Key.Text == "1" and hud.Top.Ability3_1.Key.Text == "G", "ability slots show the player's keys")
+check(hud.Top.Ability1_1.Key.Text == "Q" and hud.Top.Ability3_1.Key.Text == "R", "ability slots show the player's keys")
 c4:SetAttribute("Health", 12)
 E.__STEP(0.1)
 check(hud.Top.Portrait2.State.Text == "CRITICAL", "portrait shows the fighter's condition")
@@ -2385,9 +2405,7 @@ check(dummyM:GetAttribute("CpuMode") == "swing", "BLOCK AND DODGE: the dummy swi
 for _ = 1, 5 do
 	Tutorial.Skip()
 end
-check(hud.Tutorial.Head.Text:find("STANCES", 1, true) ~= nil and hud.Tutorial.Objective.Text:find("switch", 1, true) ~= nil, "STANCES: a lesson of its own (" .. hud.Tutorial.Head.Text .. ")")
-Tutorial.Skip()
-check(hud.Tutorial.Head.Text:find("THROWS", 1, true) ~= nil and hud.Tutorial.Objective.Text:find("THROW", 1, true) ~= nil, "THROWS: a lesson")
+check(hud.Tutorial.Head.Text:find("GRABS", 1, true) ~= nil and hud.Tutorial.Objective.Text:find("GRAB", 1, true) ~= nil, "GRABS: a lesson")
 Tutorial.Skip()
 check(hud.Tutorial.Head.Text:find("PARRY", 1, true) ~= nil and hud.Tutorial.Objective.Text:find("BURST", 1, true) ~= nil, "PARRY (and burst): a lesson")
 for _ = 1, 2 do
@@ -2558,6 +2576,7 @@ do
 	check(hits >= DuelConfig.Security.TutorialMinHits and ProfileM.Get(pt).Coins == t0 + DuelConfig.Shop.Rewards.Tutorial, "a tutorial really played pays its reward (" .. hits .. " hits)")
 	errors("security")
 end
+-- PART SPLIT (tests/run_duels.py): from here on every section starts afresh and may run in its own process
 
 -- NEW SPRITE FORMAT (master plan phase 2.3): 128 px frames, several sheets, flipped by a negative rect, per-frame
 -- timing and events, side by side with the old art. A made-up v2 entry (test only) stands in for real art.
@@ -3010,41 +3029,20 @@ check(mgui.Grid:FindFirstChild("Thumb", true) ~= nil or mgui.Grid:FindFirstChild
 	errors("stages")
 end
 
--- STANCES (master plan 3.3): two stances per fighter, switched on the server, small equal trades
+-- NO STANCES: the system is gone everywhere (brief v3 Part 3)
 do
-	local S = DuelConfig.Stances
-	local CombatS = env.require(sfolder.Combat)
-	-- data: every fighter has both stances; every B change is within 8 % and its upsides equal its costs
-	for i, r in ipairs(DuelConfig.Roster) do
-		local f = S.Fighters[r.Name]
-		local ok, up, down = f ~= nil and type(f.A) == "string" and type(f.B) == "string" and (f.Special == 1 or f.Special == 2), 0, 0
-		for k, v in pairs(f and f.Mods or {}) do
-			if k == "Armor" then
-				up += S.Armor
-			else
-				local dir = DuelConfig.StanceGood[k]
-				ok = ok and dir ~= nil and math.abs(v - 1) <= S.MaxShift + 1e-9
-				local d = (v - 1) * (dir or 0)
-				if d > 0 then
-					up += d
-				else
-					down -= d
-				end
-			end
-		end
-		check(ok and up > 0 and math.abs(up - down) < 1e-6, r.Name .. ": stances " .. tostring(f and f.A) .. " / " .. tostring(f and f.B) .. ", trade +" .. up .. " / -" .. down)
-		check(DuelConfig.StanceMod(i, "A", "Power") == 1 and DuelConfig.StanceMod(i, "A", "Speed") == 1, r.Name .. ": stance A changes nothing")
+	check(DuelConfig.Stances == nil and DuelConfig.StanceMod == nil and DuelConfig.StanceOf == nil, "no stance data left")
+	check(DuelConfig.Controls.Keys.Stance == nil and DuelConfig.Controls.Pad.Stance == nil and table.find(DuelConfig.Controls.Order, "Stance") == nil, "no stance control left")
+	for _, m in ipairs(DuelConfig.Progression.Missions.Pool) do
+		check(m.Stat ~= "StanceHits", m.Id .. ": no stance mission")
 	end
-	check(DuelConfig.Controls.Keys.Stance == "Z" and DuelConfig.Controls.Pad.Stance == "ButtonL3", "Stance is a rebindable action (Z / L3)")
-
-	-- the server owns the switch
+	local CombatS = env.require(sfolder.Combat)
 	for _, p in ipairs(Players:GetPlayers()) do
 		Net.OnServerEvent:Fire(p, "Leave")
 	end
 	E.__STEP(0.6)
 	DuelConfig.Security.MaxSpeed = 1e9
-	local KAGE, VOLT = 16, 2
-	send(p1, "Train", KAGE, VOLT, "Easy", "PracticeHall")
+	send(p1, "Train", 16, 2, "Easy", "PracticeHall")
 	send(p1, "PartnerMode", "stand")
 	E.__STEP(0.6)
 	local me, dummy = p1.Character, MM.Cpu(MM.Of(p1))
@@ -3054,60 +3052,8 @@ do
 		r.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
 	end
 	local rme, rdu = me.HumanoidRootPart, dummy.HumanoidRootPart
-	at(rme, -2)
-	at(rdu, 0.5)
-	E.__STEP(0.2)
-	check(me:GetAttribute("Stance") == "A" and dummy:GetAttribute("Stance") == "A", "everyone starts in stance A")
 	send(p1, "Stance")
-	check(me:GetAttribute("Stance") == "B" and me:GetAttribute("Action") == "stance" and me:GetAttribute("StanceAt") ~= nil, "Stance switches to B (the switch is an action of its own)")
-	check(CombatS.Mod(me, "Power") == 0.92 and CombatS.Mod(me, "Speed") == 1.08, "KAGE's SHADOW: faster, hits a little softer")
-	E.__STEP(0.3)
-	check((me:GetAttribute("Action") or "") == "", "the switch takes " .. S.SwitchTime .. " s")
-	send(p1, "Stance")
-	check(me:GetAttribute("Stance") == "B", "a second switch inside the cooldown is refused")
-	E.__STEP(S.Cooldown)
-	rme.CFrame = E.CFrame.new(ox - 2, DuelConfig.RootHeight() + 5, 0)
-	send(p1, "Stance")
-	check(me:GetAttribute("Stance") == "B", "no switching in the air")
-	at(rme, -2)
-	E.__STEP(0.1)
-	send(p1, "Stance")
-	check(me:GetAttribute("Stance") == "A", "back to A")
-	-- a J1 that hit can be cut short by a switch; one that missed cannot
-	E.__STEP(S.Cooldown + 0.1)
-	at(rme, -2)
-	at(rdu, 0.5)
-	send(p1, "Attack", 1)
-	E.__STEP(0.1)
-	check(dummy:GetAttribute("HitAt") ~= nil and me:GetAttribute("Move") == "J1", "J1 lands")
-	send(p1, "Stance")
-	check(me:GetAttribute("Stance") == "B" and me:GetAttribute("Action") == "stance", "a J1 that hit is cut short by the switch")
-	E.__STEP(S.Cooldown + 1)
-	at(rdu, 12)
-	at(rme, -2)
-	send(p1, "Attack", 1)
-	send(p1, "Stance")
-	check(me:GetAttribute("Stance") == "B" and me:GetAttribute("Move") == "J1", "a J1 that missed cannot be cancelled into a switch")
-	E.__STEP(1)
-	-- damage: VOLT's OVERLOAD takes 8 % more (a 9-damage launcher does 10)
-	send(p1, "Stance") -- back to A for an even attacker
-	E.__STEP(S.Cooldown + 2.5)
-	local function launchDamage()
-		at(rme, -2)
-		at(rdu, 0.5)
-		E.__STEP(0.05)
-		send(p1, "Heavy", 1)
-		E.__STEP(0.3)
-		local d = dummy:GetAttribute("LastDamage")
-		E.__STEP(2.5)
-		return d
-	end
-	check(me:GetAttribute("Stance") == "A", "attacker in stance A")
-	local plain = launchDamage()
-	dummy:SetAttribute("Stance", "B")
-	local over = launchDamage()
-	check(plain == DuelConfig.Moves.Launch.Damage and over == plain + 1, "a stance that takes more damage takes it (" .. tostring(plain) .. " -> " .. tostring(over) .. ")")
-	dummy:SetAttribute("Stance", "A")
+	check(CombatS.Stance == nil and me:GetAttribute("Stance") == nil, "an old client asking for a stance gets nothing")
 	-- ANTI-SPAM: the same move again soon does less (stale); waiting resets it; the crouch sweep
 	do
 		local MovesS = env.require(RS.Duels.Moves)
@@ -3145,40 +3091,9 @@ do
 		check(me:GetAttribute("Move") ~= "J1" or (me:GetAttribute("Action") or "") ~= "attack", "a low flag that is not true/false is refused")
 		E.__STEP(2)
 	end
-	-- the HUD shows the stance by the name, and the switch key works from the client
-	local hud = p1.PlayerGui:FindFirstChild("DuelHud")
-	local badge = hud and hud:FindFirstChild("Stance1", true)
-	E.__STEP(0.1)
-	check(badge and badge.Text == "[A] TWIN GUARD", "the HUD names the stance (" .. tostring(badge and badge.Text) .. ")")
-	local InputC = env.require(cfolder.Input)
-	local hum = me:FindFirstChildOfClass("Humanoid")
-	local floorWas = hum.FloorMaterial
-	hum.FloorMaterial = E.Enum.Material.Plastic -- the mock never lands bodies on their own
-	InputC.Press("Stance")
-	E.__STEP(0.1)
-	InputC.Release("Stance")
-	E.__STEP(0.1)
-	hum.FloorMaterial = floorWas
-	check(me:GetAttribute("Stance") == "B" and badge.Text == "[B] SHADOW", "pressing Stance switches, and the HUD follows")
-	-- the CPU switches now and then on Hard, from a distance
-	DuelConfig.Stances.CpuEvery = realCpuEvery
-	send(p1, "PartnerMode", "fight")
-	send(p1, "PartnerLevel", "Hard")
-	local switched = false
-	for _ = 1, 600 do
-		at(rme, -15)
-		at(rdu, 15)
-		E.__STEP(1 / 30)
-		if dummy:GetAttribute("StanceAt") then
-			switched = true
-			break
-		end
-	end
-	check(switched, "the CPU uses stances on Hard")
-	DuelConfig.Stances.CpuEvery = {}
 	Net.OnServerEvent:Fire(p1, "Leave")
 	E.__STEP(0.6)
-	errors("stances")
+	errors("no stances")
 end
 
 -- DEFENCE (master plan 3.4): guard meter, parry, throw (and its escape), burst, getting up
@@ -3222,8 +3137,8 @@ do
 	check(dummy:GetAttribute("BlockedAt") ~= nil and g1 <= CB.Guard.Max - hitCost + 0.5 and g1 >= CB.Guard.Max - hitCost - CB.Guard.PerSecond * 0.3 - 1, "a blocked hit costs guard (" .. tostring(dummy:GetAttribute("Guard")) .. ")")
 	check(dummy:GetAttribute("ParryAt") == nil, "the CPU parries only when it means to")
 	-- holding the guard drains it; empty, it breaks
-	for _ = 1, 20 do
-		E.__STEP(1)
+	for _ = 1, 80 do -- (looked at often: the break itself lasts under a second)
+		E.__STEP(0.25)
 		if dummy:GetAttribute("Action") == "guardbreak" then
 			break
 		end
@@ -3328,14 +3243,14 @@ do
 	local m0 = dummy:GetAttribute("Meter")
 	check(CombatS.Burst(dummy) and dummy:GetAttribute("BurstAt") ~= nil and dummy:GetAttribute("Meter") == m0 - CB.Burst.Meter and me:GetAttribute("Action") == "hurt", "BURST: meter spent, the attacker thrown off")
 	check(dummy:GetAttribute("BurstUsed") == true and CombatS.Untouchable(dummy), "used (once per match), briefly untouchable")
-	-- the client: Light while holding Block is a throw
+	-- the client: GRAB has its own key, and works out of a held block
 	calm()
 	InputC.Press("Block")
 	E.__STEP(0.1)
-	InputC.Press("Light")
+	InputC.Press("Grab")
 	E.__STEP(0.05)
-	InputC.Release("Light")
-	check(me:GetAttribute("Action") == "throw", "LIGHT while holding BLOCK throws")
+	InputC.Release("Grab")
+	check(me:GetAttribute("Action") == "throw", "GRAB grabs, even from behind your guard")
 	InputC.Release("Block")
 	E.__STEP(1)
 	hum.FloorMaterial = floorWas
@@ -3525,7 +3440,7 @@ do
 			boxPart = c
 		end
 	end
-	local reach = DuelConfig.Moves.J1.Reach * DuelConfig.StanceMod(me:GetAttribute("FighterId"), me:GetAttribute("Stance"), "Reach")
+	local reach = DuelConfig.Moves.J1.Reach
 	check(boxPart and math.abs(boxPart.Size.X - (reach + 0.6)) < 1e-6 and math.abs(boxPart.Size.Y - DuelConfig.Moves.J1.Height * 2) < 1e-6, "HITBOXES: the server's reach box over the swing")
 	me:SetAttribute("Action", "")
 	me:SetAttribute("Move", "")
@@ -3585,9 +3500,9 @@ do
 	check(CombatS.HitStopOf(MV.Wave) == HS.Shot and CombatS.HitStopOf(MV.J3) == HS.Final and CombatS.HitStopOf({ Throw = true }) == HS.Throw and CombatS.HitStopOf({ Ultimate = true }) == HS.UltFinal, "shots, finishers, throws and the ultimate's last blow each have their own")
 	check(HS.Light < HS.Heavy and HS.Heavy < HS.UltFinal and HS.UltFinal < HS.Ko, "the bigger the blow, the longer the stop")
 	-- FRAME DATA AUDIT: every chain and cancel is a TRUE combo (the next blow lands before the stun from the
-	-- last one ends), even pressed 0.15 s late and in the slowest stance; light hits are only a little unsafe
+	-- last one ends), even pressed 0.15 s late; light hits are only a little unsafe
 	-- on block, never so much that a blocked jab loses to everything
-	local slow = 1 + DuelConfig.Stances.MaxShift
+	local slow = 1
 	local function stunEnd(m)
 		return m.Startup + m.HitStun + CombatS.HitStopOf(m)
 	end
@@ -3763,7 +3678,7 @@ do
 		check(not KitC.StillMenus and box.Access.Btn_StillMenus.Label.Text == "FULL", "MENU MOTION: back to FULL")
 	end
 	click(box.Access.Btn_OneHanded)
-	check(InputC.Key("Jump") == "W" and InputC.Key("Light") == "F" and InputC.Key("Block") == "LeftShift" and InputC.Key("Ultimate") == "Three", "ONE-HANDED KEYS: everything under the left hand")
+	check(InputC.Key("Jump") == "Space" and InputC.Key("Light") == "F" and InputC.Key("Block") == "LeftShift" and InputC.Key("Ultimate") == "G", "ONE-HANDED KEYS: everything under the left hand")
 	local seen, dup = {}, false
 	for _, a in ipairs(DuelConfig.Controls.Order) do
 		dup = dup or seen[InputC.Key(a)] ~= nil
@@ -4771,10 +4686,10 @@ do
 	Prog.Match(pp, { Won = false, Fighter = "KODI", Rate = 1, Online = true })
 	check(st.OnlineWins == 2 and st.OnlineStreak == 0 and st.OnlineBest == 2, "online wins and the best online streak")
 	-- writes: the first goes out at once, later ones wait out the gap, lower values are ignored
-	local wins = E.__shared.STORES[DuelConfig.Online.Boards[1].Store]
 	LB.Submit(pp, "Wins", 2)
 	LB.Step()
 	E.__STEP(0.05)
+	local wins = E.__shared.STORES[DuelConfig.Online.Boards[1].Store]
 	check(wins and wins.data["2001"] == 2, "a board value is written under the UserId")
 	LB.Submit(pp, "Wins", 1)
 	check(LB.Pending[pp] == nil, "a lower value is never sent")
@@ -5148,7 +5063,7 @@ do
 	RS.Duels:SetAttribute("ServerError", nil)
 	local inst = MM.Of(p1)
 	check(inst ~= nil and inst.Match:CanAct(), "and the fight is on")
-	-- HUD: the controls line names our fighter's moves, and the stance badge clears the ability icons
+	-- HUD: the controls line names our fighter's moves
 	E.__STEP(0.2)
 	local Hud = env.require(cfolder.CombatHud)
 	local kit = DuelConfig.Roster[1].Kit
@@ -5156,11 +5071,9 @@ do
 	check(line:find(kit.S1Name, 1, true) and line:find(kit.S2Name, 1, true) and line:find(kit.Ult, 1, true), "the controls line names your moves: " .. line)
 	check(Hud.KeysText(nil):find("ABILITIES", 1, true) ~= nil, "with no fighter it says ABILITIES")
 	local hudGui = p1.PlayerGui:FindFirstChild("DuelHud")
-	local badge = hudGui and hudGui:FindFirstChild("Stance1", true)
 	local box = hudGui and hudGui:FindFirstChild("Ability1_1", true)
 	local nameL = hudGui and hudGui:FindFirstChild("FighterName1", true)
-	check(badge and box and nameL and badge.Position.X.Scale + badge.Size.X.Scale <= box.Position.X.Scale
-		and nameL.Position.X.Scale + nameL.Size.X.Scale <= badge.Position.X.Scale + 1e-6, "name, stance badge, ability icons side by side without overlapping")
+	check(box and nameL and nameL.Position.X.Scale + nameL.Size.X.Scale <= box.Position.X.Scale, "name and ability icons side by side without overlapping")
 	table.clear(E.__shared.ERRORS)
 	E.__STEP(0.2)
 	errors("one error never freezes the matches")
