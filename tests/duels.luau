@@ -3145,7 +3145,7 @@ do
 		check(key.Anims.run == nil, "the shared data is not changed by it")
 		local impact = SpriteSet.MoveFrame(set, "Heavy", MovesK.Get("Heavy").Startup + 0.001)
 		check(impact == set.Anims.heavy and select(2, SpriteSet.MoveFrame(set, "Heavy", MovesK.Get("Heavy").Startup + 0.001)) == 5, "HEAVY's biggest pose is on screen the moment it hits")
-		for _, move in ipairs({ "Low", "Sweep", "Launch", "DashHit", "Air", "Air2", "Spike" }) do
+		for _, move in ipairs({ "Low", "Sweep", "Launch", "DashHit", "Air", "Air2", "Spike", "Q_KAGE" }) do
 			local M = MovesK.Get(move)
 			local def, i = SpriteSet.MoveFrame(set, move, M.Startup + 0.001)
 			check(def and def.Frames[i][1] >= key.New and i == def.Impact, "KAGE's own drawing for " .. move .. ", its impact pose as it hits (" .. tostring(i) .. ")")

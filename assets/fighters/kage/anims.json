@@ -24,5 +24,8 @@
  },
  "air_heavy": {
   "impact": 4
+ },
+ "ability_1": {
+  "impact": 5
  }
 }

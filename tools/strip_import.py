@@ -27,7 +27,7 @@ def palette(name):
     return np.array(sorted(seen), float)
 
 
-def cut(path, n, pal, zoom=1):
+def cut(path, n, pal, zoom=1, feet=None):
     im = Image.open(path).convert("RGBA")
     a = np.array(im).astype(float)
     if (a[..., 3] == 255).all():
@@ -55,13 +55,15 @@ def cut(path, n, pal, zoom=1):
     frame = owner[lab]
     low = [np.flatnonzero((solid & (frame == i)).any(1)).max() + 1 for i in range(n)]
     ground = np.median(sorted(low)[-max(1, n // 2):])
+    if feet:  # these frames (from 1) stand on the floor; the others may reach below it (a shadow pool)
+        ground = np.median([low[i - 1] for i in feet])
     out = []
     for i in range(n):
         left = i * pitch
         if zoom != 1:
             c = np.flatnonzero((solid & (frame == i)).any(0))
             left = (c.min() + c.max() + 1) / 2 - FW / 2 * k
-        level = low[i] if abs(low[i] - ground) <= 3.2 * k else ground  # (a pixel or two off the floor: set down)
+        level = low[i] if not feet and abs(low[i] - ground) <= 3.2 * k else ground  # (a pixel or two off the floor: set down)
         mask = solid & (frame == i)
         fr = np.zeros((FW, FW, 4), np.uint8)
         for y in range(FW):
@@ -83,7 +85,7 @@ def cut(path, n, pal, zoom=1):
                 fr[y, x] = (*pal[best[0]].astype(int), 255)
         # (rounding: the soles exactly on the row the game stands on)
         b = np.flatnonzero(fr[..., 3].any(1)).max()
-        if 0 < abs(b - FOOT) <= 2:
+        if 0 < abs(b - FOOT) <= 2 and not feet:
             fr = np.roll(fr, FOOT - b, 0)
         out.append(Image.fromarray(fr, "RGBA"))
     return out
@@ -102,7 +104,7 @@ def main(name):
         anim = os.path.splitext(f)[0][len(name) + 1:]
         if not f.endswith(".png") or anim not in FRAMES:
             continue
-        done[anim] = cut(os.path.join(src, f), FRAMES[anim], pal, fix.get(anim, {}).get("zoom", 1))
+        done[anim] = cut(os.path.join(src, f), FRAMES[anim], pal, fix.get(anim, {}).get("zoom", 1), fix.get(anim, {}).get("feet"))
     for anim, frs in done.items():
         # (a frame that came out wrong can borrow the same pose from another strip: "swap": { "7": ["sweep", 7] })
         frs = list(frs)

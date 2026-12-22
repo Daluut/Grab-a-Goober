@@ -623,6 +623,19 @@ scene("new art", function()
 	E.__STEP(0.3)
 	me, cpu = p1.Character, MMs.Cpu(MMs.Of(p1))
 	r0, rc = me.HumanoidRootPart, cpu.HumanoidRootPart
+	for k = 1, 7 do -- SHADOW STEP: down into the shadow here, up behind them
+		if k == 1 then
+			put(6)
+			E.__STEP(0.3)
+			put(6)
+			cpu:SetAttribute("FrozenUntil", 0)
+			env.require(sfolder.Combat).Special(cpu, 1, -1)
+			cpu:SetAttribute("FrozenUntil", DuelConfig.Now() + 5)
+		end
+		E.__STEP(k == 1 and 0.03 or 0.07)
+		shot("99_kage_shadow_" .. k)
+	end
+	E.__STEP(1.5)
 	for _, move in ipairs({ "Low", "Sweep", "Launch", "DashHit", "Air", "Spike" }) do
 		put(3.4)
 		E.__STEP(0.3)

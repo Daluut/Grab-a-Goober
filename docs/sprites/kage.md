@@ -31,14 +31,6 @@ Pixel art sprite strip of this exact character for a 2D fighting game. Same face
 Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: knockback, 4 frames. Poses: 1 lifted off the heels; 2 flung back, arms ahead; 3 sliding on one foot; 4 catching balance. Hair and cloth trail the movement.
 ```
 
-### kage_ability_1.png
-
-8 frames, 1024 x 128. Used for: ability 1. Victim sprite: -. Effect sheet: yes, its own.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: ability_1, 8 frames. Poses: 1 to 3 wind-up; 4 IMPACT; 5, 6 follow-through; 7, 8 recovering. The move: sinks into his own shadow, gone, then rises blades out. Wind-up, one exaggerated impact pose, follow-through; hair and cloth trail the movement.
-```
-
 ### kage_ability_2.png
 
 8 frames, 1024 x 128. Used for: ability 2. Victim sprite: -. Effect sheet: yes, its own.
