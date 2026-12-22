@@ -46,7 +46,7 @@ DuelConfig.Art = {
 		[13] = { Sheets = { 108785176330268 } }, -- fighter_13_1.png
 		[14] = { Sheets = { 132551208351972 } }, -- fighter_14_1.png
 		[15] = { Sheets = { 137678630625668 } }, -- fighter_15_1.png
-		[16] = { Sheets = { 113173769286093 }, New = { 0, 0 } }, -- fighter_16_1.png; New: fighter_16_new_1.png, fighter_16_new_2.png
+		[16] = { Sheets = { 113173769286093 }, New = { 0, 0, 0 } }, -- fighter_16_1.png; New: fighter_16_new_1.png, _2, _3
 		[17] = { Sheets = { 110622931817872 } }, -- fighter_17_1.png
 	},
 	UseV2 = true,
@@ -117,6 +117,9 @@ DuelConfig.Combat = {
 		Speed = 26,
 		Cooldown = 0.75, -- from the start of one dodge to the next
 	},
+	-- a hit that pushes a standing body this hard or more, without lifting it (Lift: studs/s up; less is only a hop of
+	-- half a stud), throws it back on its heels: the "knockback" drawings
+	HardKnock = { Push = 10, Lift = 20 },
 	KoTime = 3.2, -- the loser stays down this long, then both are set back up (round flow arrives in phase D)
 	VictoryDelay = 0.6, -- the winner celebrates this long after the KO
 	Lag = 0.25, -- how old a client's timestamp may be (network delay) before the server uses its own time

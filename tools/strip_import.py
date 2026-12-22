@@ -118,9 +118,18 @@ def main(name):
             frs[int(at) - 1] = done[other][k - 1]
         f = f"{name}_{anim}.png"
         strip = Image.new("RGBA", (FW * len(frs), FW), (0, 0, 0, 0))
+        # small repairs: "paint": [[frame, x0, y0, x1, y1, darkest, lightest, [r, g, b]]] = in that box, the pixels
+        # whose red is in the range take the colour (null: they are cleared)
+        for at, x0, y0, x1, y1, lo, hi, col in fix.get(anim, {}).get("paint", []):
+            p = np.array(frs[at - 1])
+            box = p[y0:y1 + 1, x0:x1 + 1]
+            hit = (box[..., 3] > 0) & (box[..., 0] >= lo) & (box[..., 0] <= hi)
+            box[hit] = (*col, 255) if col else (0, 0, 0, 0)
+            frs[at - 1] = Image.fromarray(p, "RGBA")
         for i, fr in enumerate(frs):
             dx = fix.get(anim, {}).get("shift", [0] * len(frs))[i]
-            strip.paste(fr, (i * FW + dx, 0))
+            dy = fix.get(anim, {}).get("drop", [0] * len(frs))[i]  # down: a puddle drawn under the soles goes below the floor line
+            strip.paste(fr, (i * FW + dx, dy))
         strip.save(os.path.join(out, f))
         print(f"{f}: {len(frs)} frames, boxes", [fr.getbbox() for fr in frs])
 

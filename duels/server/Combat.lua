@@ -447,6 +447,8 @@ local function land(attacker, victim, face, info)
 		attacker:SetAttribute("HitStop", C.HitStops.Ko)
 	end
 	victim:SetAttribute("HitLow", Moves.Level(info) == "Low" or victim:GetAttribute("Crouch") == true)
+	victim:SetAttribute("HitHard", not ko and not info.Held and (info.Knock or 0) >= C.HardKnock.Push
+		and math.abs(info.KnockUp or 0) < C.HardKnock.Lift and not airborne(victim))
 	victim:SetAttribute("HitAt", DuelConfig.Now())
 	if hp <= 0 then
 		setAction(victim, "ko", -face)

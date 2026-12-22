@@ -197,6 +197,28 @@ function FighterView:Tumbling(age, now)
 	return true
 end
 
+-- beaten by the clock: down by the rules, but with health left (a real K.O. has none)
+function FighterView:TimedOut()
+	local m = self.Model
+	return m:GetAttribute("Action") == "ko" and (m:GetAttribute("Health") or 0) > 0 and MatchLink.Get("DuelResult") == "TIME"
+end
+
+-- AN EMOTE WITH A BODY: a fighter with a drawn taunt acts it out as their emote's bubble pops up. Only the drawing:
+-- standing still and doing nothing else; any move, step or hit ends it at once. -> seconds into it, or nil
+function FighterView:Taunting(free, now)
+	local n = self.Model:GetAttribute("EmoteN") or 0
+	if self.EmoteN and n > self.EmoteN and free then
+		self.TauntAt = now
+	end
+	self.EmoteN = n
+	local d = self.Set.Anims.taunt
+	if not (free and d and self.TauntAt and now - self.TauntAt < SpriteSet.Length(d)) then
+		self.TauntAt = nil
+		return nil
+	end
+	return now - self.TauntAt
+end
+
 -- v2 art: which of the fighter's own animations, and which frame, for what the body is doing now.
 -- Fires the frame events it passes (FighterView.OnEvent).
 function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
@@ -211,6 +233,9 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 		self.ThrownFor = nil
 	end
 	local tnow = DuelConfig.Now()
+	if act then
+		self:Taunting(false, now)
+	end
 	if act == "attack" and Moves.Get(m:GetAttribute("Move") or "") then
 		local move = m:GetAttribute("Move")
 		def, i = SpriteSet.MoveFrame(set, move, age)
@@ -243,7 +268,12 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 			end
 		elseif act == "hurt" then
 			-- (hit while crouching or by a low attack: the low reaction)
-			name, t = grounded and (m:GetAttribute("HitLow") and "hurt_low" or "hurt_light") or "hurt_air", age
+			local flung = m:GetAttribute("HitHard") and set.Anims.knockback and not m:GetAttribute("HitLow")
+			-- (flung: the little hop of a heavy blow is part of it, not a hit in the air)
+			name, t = flung and "knockback" or grounded and (m:GetAttribute("HitLow") and "hurt_low" or "hurt_light") or "hurt_air", age
+		elseif grounded and set.Anims.timeover and self:TimedOut() then
+			-- lost on the clock, still standing: they look up, and the shoulders drop
+			name, t = "timeover", tnow - (m:GetAttribute("ActionAt") or tnow)
 		elseif act == "knockback" then
 			name, t = "hurt_heavy", age
 		elseif act == "defeat" then
@@ -285,7 +315,7 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 		elseif act then
 			name, t = act, age
 		else
-			local s = st.Name
+			local s, taunt = st.Name, nil
 			name = s
 			if s == "idle" then
 				local hp, mx = m:GetAttribute("Health") or 1, m:GetAttribute("MaxHealth") or 1
@@ -299,7 +329,11 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 			elseif s == "walk" or s == "lean" then
 				name = "walkA"
 			end
+			taunt = self:Taunting(s == "idle", now)
 			t = s == "lean" and 0 or Locomotion.Time(st, now, SpriteSet.Length(SpriteSet.Def(set, name)))
+			if taunt then
+				name, t = "taunt", taunt
+			end
 		end
 		def = SpriteSet.Def(set, name)
 		key = "anim:" .. name
@@ -386,7 +420,7 @@ function FighterView:Update(now, opponentX)
 	local st = self.State
 	local def, f, v2def, v2i
 	-- ENTRANCE (round 1, as the match opens): the fighter's own arrival, played on the sprite only
-	local ent = self.Set.V == 2 and not act and Entrance.For(self.Model) or nil
+	local ent = self.Set.V == 2 and not act and Entrance.For(self.Model, self.Set) or nil
 	if ent then
 		if opponentX then
 			self.Face = opponentX >= pos.X and 1 or -1

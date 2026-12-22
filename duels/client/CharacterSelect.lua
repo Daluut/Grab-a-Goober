@@ -1202,7 +1202,7 @@ function CharacterSelect.Build(router, stage)
 		if move and not self.Locked and self.TauntAt and now >= self.TauntAt and self.Fighter.Anim == "idle" and Roster[self.Cursor] then
 			self.TauntN = (self.TauntN or 0) + 1
 			if self.TauntN % 2 == 1 then
-				FighterArt.PlayHold(self.Fighter, "victory", 0.6)
+				FighterArt.Taunt(self.Fighter)
 			else
 				FighterArt.Play(self.Fighter, "attack")
 			end

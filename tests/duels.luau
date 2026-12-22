@@ -3134,7 +3134,7 @@ do
 		SpriteSet.Reset()
 		local set = SpriteSet.For(16)
 		check(set.V == 2 and not set.New and not set.Anims.run and select(2, SpriteSet.Def(set, "heavy")) == "J3", "KAGE's new sheet not uploaded: the stand-ins, on the old sheet")
-		V2.New = { 555, 0 }
+		V2.New = { 555, 0, 0 }
 		SpriteSet.Reset()
 		set = SpriteSet.For(16)
 		local hole = false
@@ -3143,8 +3143,8 @@ do
 				hole = hole or not set.Sheets[cell[1]]
 			end
 		end
-		check(set.New and set.Anims.run and set.Anims.special2 == SpriteSet.Sheet2.Fighters[16].Anims.special2 and not hole, "one of KAGE's two new sheets uploaded: its moves are in, the rest keep their stand-ins, never a hole")
-		V2.New = { 555, 556 }
+		check(set.New and set.Anims.run and set.Anims.special2 == SpriteSet.Sheet2.Fighters[16].Anims.special2 and not hole, "one of KAGE's new sheets uploaded: its moves are in, the rest keep their stand-ins, never a hole")
+		V2.New = { 555, 556, 557 }
 		SpriteSet.Reset()
 		set = SpriteSet.For(16)
 		check(set.New and #set.Anims.run.Frames == 8 and #set.Anims.grab_throw.Frames == 8 and #set.Anims.thrown.Frames == 5 and set.Anims.apex and set.Anims.crouch_block and set.Anims.heavy.Impact == 5 and set.Anims.heavy.Hit ~= nil and set.Sheets[key.New] == "rbxassetid://555", "uploaded: KAGE runs, hits and grabs with his own drawings")
@@ -3201,6 +3201,59 @@ do
 			check(got == "G G -", "breaking free of a grab is not a tumble (" .. got .. ")")
 			got = frames({ { "thrown", rel, false, 10 + rel }, { "hurt", 0.02, false, 11.02 }, { "hurt", 0.02, false, 11.4 } })
 			check(got == "T2 T2 -", "a new hit ends the tumble (" .. got .. ")")
+		end
+		do -- the last six strips: each on screen when its moment comes, and only then
+			local FV, Link, EntM = env.require(cfolder.FighterView), env.require(cfolder.MatchLink), env.require(cfolder.Entrance)
+			local names = {}
+			for name, def in pairs(set.Anims) do
+				names[def] = name
+			end
+			local at = {}
+			local body = { GetAttribute = function(_, k) return at[k] end }
+			local view = setmetatable({ Set = set, Model = body, Face = 1 }, FV)
+			local function see(act, age, grounded, now, state)
+				local def, i = view:FrameV2(act, age, { Name = state or "idle", Since = 0, At = 0, Phase = 0, T0 = 0 }, grounded, now, E.Vector3.new(0, 0, 0), 0)
+				return names[def] .. " " .. i
+			end
+			at.HitHard = true
+			check(see("hurt", 0.06, true, 20) == "knockback 2" and see("hurt", 0.06, false, 20) == "knockback 2", "a heavy hit throws him back, its little hop included")
+			at.HitHard = false
+			check(see("hurt", 0.01, false, 20) == "hurt_air 1" and see("hurt", 0.35, false, 20.3) == "hurt_air 4", "hit in the air: his own tumble")
+			at.HitLow, at.HitHard = true, true
+			check(see("hurt", 0.06, true, 21) == "hurt_low 1", "a low hit still shows the low reaction")
+			at.HitHard, at.HitLow = false, false
+			check(see("hurt", 0.06, true, 22) == "hurt_light 1", "a light hit still shows the flinch")
+			-- the clock
+			local get, result = Link.Get, "TIME"
+			Link.Get = function(k, d)
+				if k == "DuelResult" then
+					return result
+				end
+				return get(k, d)
+			end
+			at.Action, at.Health, at.ActionAt = "ko", 40, DuelConfig.Now() - 0.5
+			check(see("knockback", 0.1, true, 23) == "timeover 2" and see("defeat", 0.1, true, 23) == "timeover 2", "beaten by the clock: TIME OVER, not knocked down")
+			at.Health = 0
+			check(see("defeat", 0.1, true, 23):match("^knockdown") ~= nil, "a real K.O. still goes down")
+			at.Health, result = 40, "KO"
+			check(see("defeat", 0.1, true, 23):match("^knockdown") ~= nil, "...and so does a side that left")
+			Link.Get = get
+			-- the taunt comes with an emote
+			at.Action, at.EmoteN = nil, 0
+			local before = see(nil, nil, true, 30)
+			at.EmoteN = 1
+			local a, b = see(nil, nil, true, 30.1), see(nil, nil, true, 30.7)
+			check(before:match("^idleA") and a == "taunt 1" and b == "taunt 4", "an emote while standing: the taunt (" .. a .. ", " .. b .. ")")
+			see("hurt", 0.1, true, 30.8)
+			check(see(nil, nil, true, 30.9):match("^idleA") ~= nil, "a hit ends it for good")
+			at.EmoteN = 2
+			check(see(nil, nil, true, 31, "walk"):match("^taunt") == nil and see(nil, nil, true, 31.1):match("^idleA") ~= nil, "no taunt on the move")
+			-- the entrance
+			local p0, p1_, len = EntM.Drawn(set, -1), EntM.Drawn(set, 1), SpriteSet.Length(set.Anims.intro)
+			check(p0 and p0.Anim == "intro" and p0.T == 0 and p1_.T == 1 and p1_.A == 0 and EntM.Drawn(set, len + 0.01) == nil, "the drawn entrance plays once, on his mark")
+			check(len <= DuelConfig.Rounds.EntranceTime - DuelConfig.Entrances.Stagger + 1e-6 and SpriteSet.Index(set.Anims.intro, 1) == 5, "...and fits before ROUND 1 (" .. len .. " s)")
+			check(EntM.Drawn(SpriteSet.For(1), 0) == nil, "fighters without one keep their entrance")
+			check(math.abs(SpriteSet.Length(set.Anims.run_stop) - DuelConfig.Locomotion.StopTime) < 0.02, "the skid lasts as long as the stop")
 		end
 		DuelConfig.Art.V2[16] = nil
 		SpriteSet.Reset()
@@ -4892,7 +4945,13 @@ do
 		end
 		HS.Light = light
 		check(held, "...and that picture is held through the hit-stop")
+		local soft = dummy:GetAttribute("HitHard")
 		E.__STEP(1)
+		fresh()
+		send(p1, "Heavy", 1)
+		E.__STEP(MV.Heavy.Startup + 0.1)
+		check(soft == false and dummy:GetAttribute("HitHard") == true, "a light hit only flinches; a heavy one throws them back")
+		E.__STEP(1.2)
 	end
 	-- FIRST HIT, then never again that round
 	fresh()

@@ -2786,7 +2786,7 @@ DuelConfig.Art = {
 		[13] = { Sheets = { 108785176330268 } }, -- fighter_13_1.png
 		[14] = { Sheets = { 132551208351972 } }, -- fighter_14_1.png
 		[15] = { Sheets = { 137678630625668 } }, -- fighter_15_1.png
-		[16] = { Sheets = { 113173769286093 }, New = { 0, 0 } }, -- fighter_16_1.png; New: fighter_16_new_1.png, fighter_16_new_2.png
+		[16] = { Sheets = { 113173769286093 }, New = { 0, 0, 0 } }, -- fighter_16_1.png; New: fighter_16_new_1.png, _2, _3
 		[17] = { Sheets = { 110622931817872 } }, -- fighter_17_1.png
 	},
 	UseV2 = true,
@@ -2857,6 +2857,9 @@ DuelConfig.Combat = {
 		Speed = 26,
 		Cooldown = 0.75, -- from the start of one dodge to the next
 	},
+	-- a hit that pushes a standing body this hard or more, without lifting it (Lift: studs/s up; less is only a hop of
+	-- half a stud), throws it back on its heels: the "knockback" drawings
+	HardKnock = { Push = 10, Lift = 20 },
 	KoTime = 3.2, -- the loser stays down this long, then both are set back up (round flow arrives in phase D)
 	VictoryDelay = 0.6, -- the winner celebrates this long after the KO
 	Lag = 0.25, -- how old a client's timestamp may be (network delay) before the server uses its own time
@@ -4916,7 +4919,7 @@ return {
 		},
 		[16] = { -- 16_kage
 			Sheets = 1,
-			New = 2, NewSheets = 2, -- fighter_16_new_K.png: art drawn later (NewAnims), used once uploaded
+			New = 2, NewSheets = 3, -- fighter_16_new_K.png: art drawn later (NewAnims), used once uploaded
 			Scale = 1, -- always whole pixels
 			Stride = 110, -- pixels one walk cycle covers (Locomotion: feet that do not slide)
 			Head = { X = 42, Y = 7, Size = 44 },
@@ -4980,11 +4983,18 @@ return {
 				ult_start = { Loop = false, Frames = { { 3, 44 }, { 3, 45 }, { 3, 46 }, { 3, 47 }, { 3, 48 }, { 3, 49 } }, Durations = { 0.06, 0.06, 0.07, 0.08, 0.06, 0.07 } },
 				ult_loop = { Loop = false, Impact = 4, Frames = { { 3, 50 }, { 3, 51 }, { 3, 52 }, { 3, 53 }, { 3, 54 }, { 3, 55 }, { 3, 56 }, { 3, 57 } }, Durations = { 0.07, 0.07, 0.07, 0.11, 0.045, 0.045, 0.045, 0.045 }, Hit = { 60, 44, 124, 103 }, Flurry = { 4, 5, 6, 7, 8, 6, 7, 5 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				ult_end = { Loop = false, Impact = 2, Frames = { { 3, 58 }, { 3, 59 }, { 3, 60 }, { 3, 61 }, { 3, 62 }, { 3, 63 } }, Durations = { 0.04, 0.12, 0.12, 0.14, 0.09, 0.09 }, Hit = { 59, 43, 127, 105 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				run_stop = { Loop = false, Frames = { { 4, 0 }, { 4, 1 } }, Durations = { 0.0714, 0.0714 } },
+				hurt_air = { Loop = false, Frames = { { 4, 2 }, { 4, 3 }, { 4, 4 }, { 4, 5 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				knockback = { Loop = false, Frames = { { 4, 6 }, { 4, 7 }, { 4, 8 }, { 4, 9 } }, Durations = { 0.05, 0.14, 0.13, 0.15 } },
+				intro = { Loop = false, Frames = { { 4, 10 }, { 4, 11 }, { 4, 12 }, { 4, 13 }, { 4, 14 }, { 4, 15 }, { 4, 16 }, { 4, 17 } }, Durations = { 0.25, 0.18, 0.18, 0.22, 0.3, 0.34, 0.15, 0.36 } },
+				taunt = { Loop = false, Frames = { { 4, 18 }, { 4, 19 }, { 4, 20 }, { 4, 21 }, { 4, 22 }, { 4, 23 } }, Durations = { 0.12, 0.16, 0.22, 0.45, 0.35, 0.15 } },
+				timeover = { Loop = false, Frames = { { 4, 24 }, { 4, 25 }, { 4, 26 }, { 4, 27 } }, Durations = { 0.35, 0.3, 0.4, 0.5 } },
 			},
 			Hurt = {
 				{ [0] = { 31, 9, 90, 121 }, [1] = { 31, 9, 89, 121 }, [2] = { 31, 9, 89, 121 }, [3] = { 30, 9, 89, 121 }, [4] = { 30, 9, 89, 121 }, [5] = { 31, 9, 89, 121 }, [6] = { 32, 9, 91, 121 }, [7] = { 32, 10, 92, 121 }, [8] = { 34, 10, 91, 121 }, [9] = { 33, 10, 91, 121 }, [10] = { 34, 11, 92, 121 }, [11] = { 33, 11, 94, 121 }, [12] = { 34, 11, 94, 121 }, [13] = { 33, 10, 93, 121 }, [14] = { 33, 29, 94, 121 }, [15] = { 33, 14, 95, 121 }, [16] = { 36, 5, 94, 119 }, [17] = { 41, 4, 94, 110 }, [18] = { 43, 8, 92, 122 }, [19] = { 42, 11, 94, 120 }, [20] = { 32, 30, 93, 121 }, [21] = { 31, 10, 90, 121 }, [22] = { 26, 25, 107, 121 }, [23] = { 30, 19, 106, 121 }, [24] = { 26, 23, 106, 121 }, [25] = { 23, 25, 104, 121 }, [26] = { 20, 12, 90, 121 }, [27] = { 27, 12, 94, 121 }, [28] = { 30, 12, 95, 121 }, [29] = { 30, 10, 90, 121 }, [30] = { 21, 12, 91, 121 }, [31] = { 31, 12, 95, 121 }, [32] = { 32, 7, 90, 121 }, [33] = { 26, 7, 93, 121 }, [34] = { 30, 7, 89, 121 }, [35] = { 36, 7, 88, 121 }, [36] = { 36, 7, 88, 121 }, [37] = { 37, 7, 88, 121 }, [38] = { 32, 21, 93, 121 }, [39] = { 32, 21, 93, 121 }, [40] = { 30, 12, 91, 121 }, [41] = { 24, 8, 93, 121 }, [42] = { 21, 6, 95, 121 }, [43] = { 18, 12, 93, 117 }, [44] = { 19, 28, 97, 120 }, [45] = { 16, 38, 117, 119 }, [46] = { 31, 24, 103, 120 }, [47] = { 33, 8, 94, 118 }, [48] = { 29, 28, 99, 116 }, [49] = { 25, 44, 115, 120 }, [50] = { 13, 62, 121, 121 } },
 				{ [0] = { 27, 18, 98, 121 }, [1] = { 32, 17, 97, 121 }, [2] = { 28, 17, 97, 121 }, [3] = { 32, 8, 97, 114 }, [4] = { 34, 17, 96, 121 }, [5] = { 33, 17, 97, 121 }, [6] = { 28, 18, 97, 121 }, [7] = { 30, 8, 98, 115 }, [8] = { 31, 28, 91, 121 }, [9] = { 21, 25, 90, 121 }, [10] = { 24, 18, 88, 121 }, [11] = { 20, 16, 95, 121 }, [12] = { 19, 13, 92, 121 }, [13] = { 29, 14, 92, 121 }, [14] = { 25, 13, 87, 121 }, [15] = { 28, 13, 87, 121 }, [16] = { 27, 10, 86, 121 }, [17] = { 23, 12, 91, 121 }, [18] = { 25, 12, 89, 121 }, [19] = { 25, 12, 89, 121 }, [20] = { 30, 11, 87, 121 }, [21] = { 41, 11, 89, 121 }, [22] = { 27, 19, 95, 121 }, [23] = { 27, 11, 86, 121 }, [24] = { 28, 7, 89, 121 }, [25] = { 28, 8, 92, 121 }, [26] = { 29, 7, 93, 121 }, [27] = { 32, 22, 99, 121 }, [28] = { 27, 19, 94, 121 }, [29] = { 23, 15, 90, 121 }, [30] = { 28, 16, 91, 121 }, [31] = { 29, 11, 88, 121 }, [32] = { 29, 11, 90, 121 }, [33] = { 31, 11, 89, 121 }, [34] = { 32, 11, 90, 121 }, [35] = { 37, 10, 97, 121 }, [36] = { 30, 10, 88, 121 }, [37] = { 26, 5, 91, 109 }, [38] = { 29, 6, 92, 121 }, [39] = { 30, 10, 89, 121 }, [40] = { 31, 29, 96, 121 }, [41] = { 27, 14, 95, 121 }, [42] = { 26, 16, 96, 121 }, [43] = { 28, 31, 100, 121 }, [44] = { 32, 20, 97, 121 }, [45] = { 30, 13, 89, 121 }, [46] = { 27, 47, 116, 121 }, [47] = { 34, 26, 97, 121 }, [48] = { 30, 18, 97, 121 }, [49] = { 30, 9, 90, 121 }, [50] = { 25, 8, 88, 121 }, [51] = { 30, 12, 92, 121 }, [52] = { 30, 15, 90, 121 }, [53] = { 37, 3, 106, 107 }, [54] = { 29, 8, 102, 106 }, [55] = { 23, 27, 113, 118 }, [56] = { 13, 45, 115, 121 }, [57] = { 15, 42, 99, 121 }, [58] = { 31, 18, 88, 121 }, [59] = { 30, 26, 90, 121 }, [60] = { 31, 16, 87, 121 }, [61] = { 34, 7, 82, 121 }, [62] = { 34, 8, 79, 121 }, [63] = { 29, 19, 89, 121 } },
 				{ [0] = { 31, 14, 92, 121 }, [1] = { 31, 21, 90, 121 }, [2] = { 30, 22, 90, 121 }, [3] = { 27, 22, 89, 121 }, [4] = { 28, 21, 90, 121 }, [5] = { 31, 21, 90, 121 }, [6] = { 28, 19, 89, 121 }, [7] = { 29, 22, 95, 121 }, [8] = { 24, 20, 95, 121 }, [9] = { 21, 34, 103, 121 }, [10] = { 23, 38, 109, 121 }, [11] = { 30, 16, 94, 121 }, [12] = { 32, 20, 87, 121 }, [13] = { 30, 21, 86, 121 }, [14] = { 25, 20, 90, 117 }, [15] = { 31, 20, 87, 121 }, [16] = { 32, 15, 86, 121 }, [17] = { 45, 11, 104, 121 }, [18] = { 42, 11, 105, 121 }, [19] = { 24, 21, 91, 121 }, [20] = { 31, 18, 97, 115 }, [21] = { 25, 24, 97, 121 }, [22] = { 28, 14, 86, 121 }, [23] = { 28, 18, 102, 121 }, [24] = { 29, 21, 99, 121 }, [25] = { 20, 22, 93, 121 }, [26] = { 20, 25, 93, 121 }, [27] = { 30, 18, 93, 121 }, [28] = { 29, 36, 98, 126 }, [29] = { 38, 57, 90, 126 }, [30] = { 22, 28, 90, 127 }, [31] = { 31, 27, 100, 123 }, [32] = { 19, 23, 93, 120 }, [33] = { 21, 31, 105, 121 }, [34] = { 31, 28, 101, 121 }, [35] = { 32, 16, 92, 121 }, [36] = { 30, 40, 93, 121 }, [37] = { 28, 21, 89, 121 }, [38] = { 31, 10, 92, 121 }, [39] = { 33, 19, 89, 121 }, [40] = { 40, 4, 99, 121 }, [41] = { 27, 12, 99, 121 }, [42] = { 27, 20, 89, 115 }, [43] = { 30, 18, 91, 121 }, [44] = { 30, 20, 85, 121 }, [45] = { 26, 20, 88, 121 }, [46] = { 25, 20, 88, 121 }, [47] = { 24, 18, 98, 121 }, [48] = { 21, 26, 97, 121 }, [49] = { 31, 38, 101, 121 }, [50] = { 25, 30, 108, 121 }, [51] = { 26, 25, 103, 121 }, [52] = { 26, 22, 89, 121 }, [53] = { 27, 22, 95, 121 }, [54] = { 29, 21, 94, 121 }, [55] = { 27, 21, 90, 121 }, [56] = { 26, 21, 89, 121 }, [57] = { 25, 20, 88, 121 }, [58] = { 29, 12, 91, 121 }, [59] = { 21, 24, 98, 121 }, [60] = { 26, 32, 95, 121 }, [61] = { 33, 33, 90, 121 }, [62] = { 29, 20, 88, 121 }, [63] = { 32, 20, 89, 121 } },
+				{ [0] = { 35, 24, 101, 121 }, [1] = { 31, 20, 91, 121 }, [2] = { 26, 18, 91, 121 }, [3] = { 30, 18, 107, 113 }, [4] = { 31, 16, 102, 112 }, [5] = { 26, 33, 107, 121 }, [6] = { 29, 20, 78, 121 }, [7] = { 16, 23, 100, 121 }, [8] = { 34, 22, 94, 121 }, [9] = { 27, 22, 89, 121 }, [10] = { 29, 76, 90, 121 }, [11] = { 40, 50, 91, 121 }, [12] = { 38, 33, 89, 121 }, [13] = { 40, 17, 88, 123 }, [14] = { 37, 16, 89, 123 }, [15] = { 25, 20, 93, 123 }, [16] = { 31, 20, 91, 121 }, [17] = { 31, 20, 91, 121 }, [18] = { 30, 12, 88, 121 }, [19] = { 29, 12, 86, 121 }, [20] = { 29, 11, 83, 121 }, [21] = { 17, 11, 79, 121 }, [22] = { 24, 11, 85, 121 }, [23] = { 29, 12, 87, 121 }, [24] = { 31, 16, 88, 121 }, [25] = { 35, 12, 86, 121 }, [26] = { 35, 15, 86, 121 }, [27] = { 34, 16, 80, 121 } },
 			},
 		},
 		[17] = { -- 17_vesper
@@ -9725,6 +9735,8 @@ local function land(attacker, victim, face, info)
 		attacker:SetAttribute("HitStop", C.HitStops.Ko)
 	end
 	victim:SetAttribute("HitLow", Moves.Level(info) == "Low" or victim:GetAttribute("Crouch") == true)
+	victim:SetAttribute("HitHard", not ko and not info.Held and (info.Knock or 0) >= C.HardKnock.Push
+		and math.abs(info.KnockUp or 0) < C.HardKnock.Lift and not airborne(victim))
 	victim:SetAttribute("HitAt", DuelConfig.Now())
 	if hp <= 0 then
 		setAction(victim, "ko", -face)
@@ -21557,7 +21569,7 @@ function CharacterSelect.Build(router, stage)
 		if move and not self.Locked and self.TauntAt and now >= self.TauntAt and self.Fighter.Anim == "idle" and Roster[self.Cursor] then
 			self.TauntN = (self.TauntN or 0) + 1
 			if self.TauntN % 2 == 1 then
-				FighterArt.PlayHold(self.Fighter, "victory", 0.6)
+				FighterArt.Taunt(self.Fighter)
 			else
 				FighterArt.Play(self.Fighter, "attack")
 			end
@@ -24163,12 +24175,15 @@ return EndingScreen
 	door, a sprint and a skid ...), told with their own animations on their sprite. Only the drawing moves: the
 	body already stands on its mark, so nothing about the fight changes. FighterView asks every frame:
 
-	local pose = Entrance.For(model)   nil, or { Anim, T, X, Y, A, W, H, Dark, Shown }
+	A fighter with a drawn entrance (the "intro" animation in their own set) plays that instead, on their mark.
+
+	local pose = Entrance.For(model, set)   nil, or { Anim, T, X, Y, A, W, H, Dark, Shown }
 	Entrance.Pose(name, t)             the same for a fighter name at t seconds into their entrance (tests, menus)
 	Entrance.Length(name)              how long a fighter's entrance runs
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 
 local Entrance = {}
@@ -24266,10 +24281,24 @@ function Entrance.Clock(model)
 	return t - (slot % 2 == 0 and (E.Stagger or 0) or 0)
 end
 
-function Entrance.For(model)
+-- the drawn entrance, if this set has one (never longer than the time there is)
+function Entrance.Drawn(set, t)
+	local def = set and set.Anims.intro
+	if not def or t >= SpriteSet.Length(def) then
+		return nil
+	end
+	local pose = table.clone(E.Start)
+	pose.Anim, pose.T, pose.Shown = "intro", math.max(t, 0), true
+	return pose
+end
+
+function Entrance.For(model, set)
 	local t = Entrance.Clock(model)
 	if not t then
 		return nil
+	end
+	if set and set.Anims.intro then
+		return Entrance.Drawn(set, t)
 	end
 	local r = DuelConfig.Roster[model:GetAttribute("FighterId") or 0]
 	return r and Entrance.Pose(r.Name, t) or nil
@@ -24546,6 +24575,16 @@ function FighterArt.PlayHold(rec, anim, hold)
 	rec.HoldFor = hold
 end
 
+-- a taunt on a menu: the fighter's own, if it is drawn; else their winning pose, held a moment
+function FighterArt.Taunt(rec)
+	local set = SpriteSet.For(rec.Fighter)
+	if set.V == 2 and set.Anims.taunt then
+		FighterArt.Play(rec, "taunt")
+	else
+		FighterArt.PlayHold(rec, "victory", 0.6)
+	end
+end
+
 -- on screen? the label and every frame above it visible (a sprite on a hidden screen costs nothing per frame);
 -- the answer for each parent is remembered for the frame, so tiles sharing a screen walk up once
 local shownCache, shownAt = {}, nil
@@ -24814,6 +24853,28 @@ function FighterView:Tumbling(age, now)
 	return true
 end
 
+-- beaten by the clock: down by the rules, but with health left (a real K.O. has none)
+function FighterView:TimedOut()
+	local m = self.Model
+	return m:GetAttribute("Action") == "ko" and (m:GetAttribute("Health") or 0) > 0 and MatchLink.Get("DuelResult") == "TIME"
+end
+
+-- AN EMOTE WITH A BODY: a fighter with a drawn taunt acts it out as their emote's bubble pops up. Only the drawing:
+-- standing still and doing nothing else; any move, step or hit ends it at once. -> seconds into it, or nil
+function FighterView:Taunting(free, now)
+	local n = self.Model:GetAttribute("EmoteN") or 0
+	if self.EmoteN and n > self.EmoteN and free then
+		self.TauntAt = now
+	end
+	self.EmoteN = n
+	local d = self.Set.Anims.taunt
+	if not (free and d and self.TauntAt and now - self.TauntAt < SpriteSet.Length(d)) then
+		self.TauntAt = nil
+		return nil
+	end
+	return now - self.TauntAt
+end
+
 -- v2 art: which of the fighter's own animations, and which frame, for what the body is doing now.
 -- Fires the frame events it passes (FighterView.OnEvent).
 function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
@@ -24828,6 +24889,9 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 		self.ThrownFor = nil
 	end
 	local tnow = DuelConfig.Now()
+	if act then
+		self:Taunting(false, now)
+	end
 	if act == "attack" and Moves.Get(m:GetAttribute("Move") or "") then
 		local move = m:GetAttribute("Move")
 		def, i = SpriteSet.MoveFrame(set, move, age)
@@ -24860,7 +24924,12 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 			end
 		elseif act == "hurt" then
 			-- (hit while crouching or by a low attack: the low reaction)
-			name, t = grounded and (m:GetAttribute("HitLow") and "hurt_low" or "hurt_light") or "hurt_air", age
+			local flung = m:GetAttribute("HitHard") and set.Anims.knockback and not m:GetAttribute("HitLow")
+			-- (flung: the little hop of a heavy blow is part of it, not a hit in the air)
+			name, t = flung and "knockback" or grounded and (m:GetAttribute("HitLow") and "hurt_low" or "hurt_light") or "hurt_air", age
+		elseif grounded and set.Anims.timeover and self:TimedOut() then
+			-- lost on the clock, still standing: they look up, and the shoulders drop
+			name, t = "timeover", tnow - (m:GetAttribute("ActionAt") or tnow)
 		elseif act == "knockback" then
 			name, t = "hurt_heavy", age
 		elseif act == "defeat" then
@@ -24902,7 +24971,7 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 		elseif act then
 			name, t = act, age
 		else
-			local s = st.Name
+			local s, taunt = st.Name, nil
 			name = s
 			if s == "idle" then
 				local hp, mx = m:GetAttribute("Health") or 1, m:GetAttribute("MaxHealth") or 1
@@ -24916,7 +24985,11 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 			elseif s == "walk" or s == "lean" then
 				name = "walkA"
 			end
+			taunt = self:Taunting(s == "idle", now)
 			t = s == "lean" and 0 or Locomotion.Time(st, now, SpriteSet.Length(SpriteSet.Def(set, name)))
+			if taunt then
+				name, t = "taunt", taunt
+			end
 		end
 		def = SpriteSet.Def(set, name)
 		key = "anim:" .. name
@@ -25003,7 +25076,7 @@ function FighterView:Update(now, opponentX)
 	local st = self.State
 	local def, f, v2def, v2i
 	-- ENTRANCE (round 1, as the match opens): the fighter's own arrival, played on the sprite only
-	local ent = self.Set.V == 2 and not act and Entrance.For(self.Model) or nil
+	local ent = self.Set.V == 2 and not act and Entrance.For(self.Model, self.Set) or nil
 	if ent then
 		if opponentX then
 			self.Face = opponentX >= pos.X and 1 or -1
@@ -45381,7 +45454,7 @@ do
 		SpriteSet.Reset()
 		local set = SpriteSet.For(16)
 		check(set.V == 2 and not set.New and not set.Anims.run and select(2, SpriteSet.Def(set, "heavy")) == "J3", "KAGE's new sheet not uploaded: the stand-ins, on the old sheet")
-		V2.New = { 555, 0 }
+		V2.New = { 555, 0, 0 }
 		SpriteSet.Reset()
 		set = SpriteSet.For(16)
 		local hole = false
@@ -45390,8 +45463,8 @@ do
 				hole = hole or not set.Sheets[cell[1]]
 			end
 		end
-		check(set.New and set.Anims.run and set.Anims.special2 == SpriteSet.Sheet2.Fighters[16].Anims.special2 and not hole, "one of KAGE's two new sheets uploaded: its moves are in, the rest keep their stand-ins, never a hole")
-		V2.New = { 555, 556 }
+		check(set.New and set.Anims.run and set.Anims.special2 == SpriteSet.Sheet2.Fighters[16].Anims.special2 and not hole, "one of KAGE's new sheets uploaded: its moves are in, the rest keep their stand-ins, never a hole")
+		V2.New = { 555, 556, 557 }
 		SpriteSet.Reset()
 		set = SpriteSet.For(16)
 		check(set.New and #set.Anims.run.Frames == 8 and #set.Anims.grab_throw.Frames == 8 and #set.Anims.thrown.Frames == 5 and set.Anims.apex and set.Anims.crouch_block and set.Anims.heavy.Impact == 5 and set.Anims.heavy.Hit ~= nil and set.Sheets[key.New] == "rbxassetid://555", "uploaded: KAGE runs, hits and grabs with his own drawings")
@@ -45448,6 +45521,59 @@ do
 			check(got == "G G -", "breaking free of a grab is not a tumble (" .. got .. ")")
 			got = frames({ { "thrown", rel, false, 10 + rel }, { "hurt", 0.02, false, 11.02 }, { "hurt", 0.02, false, 11.4 } })
 			check(got == "T2 T2 -", "a new hit ends the tumble (" .. got .. ")")
+		end
+		do -- the last six strips: each on screen when its moment comes, and only then
+			local FV, Link, EntM = env.require(cfolder.FighterView), env.require(cfolder.MatchLink), env.require(cfolder.Entrance)
+			local names = {}
+			for name, def in pairs(set.Anims) do
+				names[def] = name
+			end
+			local at = {}
+			local body = { GetAttribute = function(_, k) return at[k] end }
+			local view = setmetatable({ Set = set, Model = body, Face = 1 }, FV)
+			local function see(act, age, grounded, now, state)
+				local def, i = view:FrameV2(act, age, { Name = state or "idle", Since = 0, At = 0, Phase = 0, T0 = 0 }, grounded, now, E.Vector3.new(0, 0, 0), 0)
+				return names[def] .. " " .. i
+			end
+			at.HitHard = true
+			check(see("hurt", 0.06, true, 20) == "knockback 2" and see("hurt", 0.06, false, 20) == "knockback 2", "a heavy hit throws him back, its little hop included")
+			at.HitHard = false
+			check(see("hurt", 0.01, false, 20) == "hurt_air 1" and see("hurt", 0.35, false, 20.3) == "hurt_air 4", "hit in the air: his own tumble")
+			at.HitLow, at.HitHard = true, true
+			check(see("hurt", 0.06, true, 21) == "hurt_low 1", "a low hit still shows the low reaction")
+			at.HitHard, at.HitLow = false, false
+			check(see("hurt", 0.06, true, 22) == "hurt_light 1", "a light hit still shows the flinch")
+			-- the clock
+			local get, result = Link.Get, "TIME"
+			Link.Get = function(k, d)
+				if k == "DuelResult" then
+					return result
+				end
+				return get(k, d)
+			end
+			at.Action, at.Health, at.ActionAt = "ko", 40, DuelConfig.Now() - 0.5
+			check(see("knockback", 0.1, true, 23) == "timeover 2" and see("defeat", 0.1, true, 23) == "timeover 2", "beaten by the clock: TIME OVER, not knocked down")
+			at.Health = 0
+			check(see("defeat", 0.1, true, 23):match("^knockdown") ~= nil, "a real K.O. still goes down")
+			at.Health, result = 40, "KO"
+			check(see("defeat", 0.1, true, 23):match("^knockdown") ~= nil, "...and so does a side that left")
+			Link.Get = get
+			-- the taunt comes with an emote
+			at.Action, at.EmoteN = nil, 0
+			local before = see(nil, nil, true, 30)
+			at.EmoteN = 1
+			local a, b = see(nil, nil, true, 30.1), see(nil, nil, true, 30.7)
+			check(before:match("^idleA") and a == "taunt 1" and b == "taunt 4", "an emote while standing: the taunt (" .. a .. ", " .. b .. ")")
+			see("hurt", 0.1, true, 30.8)
+			check(see(nil, nil, true, 30.9):match("^idleA") ~= nil, "a hit ends it for good")
+			at.EmoteN = 2
+			check(see(nil, nil, true, 31, "walk"):match("^taunt") == nil and see(nil, nil, true, 31.1):match("^idleA") ~= nil, "no taunt on the move")
+			-- the entrance
+			local p0, p1_, len = EntM.Drawn(set, -1), EntM.Drawn(set, 1), SpriteSet.Length(set.Anims.intro)
+			check(p0 and p0.Anim == "intro" and p0.T == 0 and p1_.T == 1 and p1_.A == 0 and EntM.Drawn(set, len + 0.01) == nil, "the drawn entrance plays once, on his mark")
+			check(len <= DuelConfig.Rounds.EntranceTime - DuelConfig.Entrances.Stagger + 1e-6 and SpriteSet.Index(set.Anims.intro, 1) == 5, "...and fits before ROUND 1 (" .. len .. " s)")
+			check(EntM.Drawn(SpriteSet.For(1), 0) == nil, "fighters without one keep their entrance")
+			check(math.abs(SpriteSet.Length(set.Anims.run_stop) - DuelConfig.Locomotion.StopTime) < 0.02, "the skid lasts as long as the stop")
 		end
 		DuelConfig.Art.V2[16] = nil
 		SpriteSet.Reset()
@@ -47139,7 +47265,13 @@ do
 		end
 		HS.Light = light
 		check(held, "...and that picture is held through the hit-stop")
+		local soft = dummy:GetAttribute("HitHard")
 		E.__STEP(1)
+		fresh()
+		send(p1, "Heavy", 1)
+		E.__STEP(MV.Heavy.Startup + 0.1)
+		check(soft == false and dummy:GetAttribute("HitHard") == true, "a light hit only flinches; a heavy one throws them back")
+		E.__STEP(1.2)
 	end
 	-- FIRST HIT, then never again that round
 	fresh()

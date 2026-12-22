@@ -541,10 +541,76 @@ scene("admin", function()
 	AdminP.Open(false)
 end)
 -- KAGE's art drawn later (its own sheet, put in here as if it were uploaded): run, heavy, grab
+scene("new art 2", function()
+	local V2 = DuelConfig.Art.V2[16]
+	local was = V2.New
+	V2.New = { 980016, 980116, 980216 }
+	env.require(RS.Duels.SpriteSet).Reset()
+	go("Main")
+	E.__STEP(DuelConfig.PickCooldown)
+	send(p1, "VsCpu", 1, "Normal", 16, "LanternShrine")
+	E.__STEP(DuelConfig.Rounds.VersusTime + DuelConfig.Entrances.Stagger)
+	for k = 1, 9 do
+		shot("99b_kage_intro_" .. k)
+		E.__STEP(0.23)
+	end
+	for _ = 1, 80 do
+		if mattr("DuelPhase") == "fight" then
+			break
+		end
+		E.__STEP(0.1)
+	end
+	E.__STEP(0.3)
+	local me = p1.Character
+	local inst = MMs.Of(p1)
+	local cpu = MMs.Cpu(inst)
+	local r0, rc = me.HumanoidRootPart, cpu.HumanoidRootPart
+	local Cb = env.require(sfolder.Combat)
+	local function put(gap)
+		cpu:SetAttribute("FrozenUntil", DuelConfig.Now() + 9)
+		rc.CFrame = r0.CFrame + E.Vector3.new(gap, 0, 0)
+		rc.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
+	end
+	put(5)
+	E.__STEP(0.5)
+	cpu:SetAttribute("EmoteId", "EmoteGG")
+	cpu:SetAttribute("EmoteN", (cpu:GetAttribute("EmoteN") or 0) + 1)
+	for k = 1, 6 do
+		E.__STEP(k == 1 and 0.05 or 0.23)
+		shot("99b_kage_taunt_" .. k)
+	end
+	E.__STEP(0.6)
+	for _, air in ipairs({ false, true }) do
+		put(2.6)
+		E.__STEP(0.2)
+		put(2.6)
+		if air then
+			rc.CFrame = rc.CFrame + E.Vector3.new(0, 3, 0)
+			cpu.Humanoid.FloorMaterial = E.Enum.Material.Air
+		end
+		Cb.Heavy(me, 1)
+		E.__STEP(DuelConfig.Moves.Heavy.Startup)
+		for k = 1, 6 do
+			E.__STEP(0.07)
+			shot("99b_kage_" .. (air and "air" or "knock") .. "_" .. k)
+		end
+		cpu.Humanoid.FloorMaterial = E.Enum.Material.Wood
+		E.__STEP(1.2)
+	end
+	put(5)
+	inst.Match.st.RoundEnd = DuelConfig.Now() + 0.05
+	for k = 1, 5 do
+		E.__STEP(0.3)
+		shot("99b_kage_time_" .. k)
+	end
+	V2.New = was
+	env.require(RS.Duels.SpriteSet).Reset()
+end)
+
 scene("new art", function()
 	local V2 = DuelConfig.Art.V2[16]
 	local was = V2.New
-	V2.New = { 980016, 980116 }
+	V2.New = { 980016, 980116, 980216 }
 	env.require(RS.Duels.SpriteSet).Reset()
 	go("Main")
 	E.__STEP(DuelConfig.PickCooldown)

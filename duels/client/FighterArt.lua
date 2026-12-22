@@ -267,6 +267,16 @@ function FighterArt.PlayHold(rec, anim, hold)
 	rec.HoldFor = hold
 end
 
+-- a taunt on a menu: the fighter's own, if it is drawn; else their winning pose, held a moment
+function FighterArt.Taunt(rec)
+	local set = SpriteSet.For(rec.Fighter)
+	if set.V == 2 and set.Anims.taunt then
+		FighterArt.Play(rec, "taunt")
+	else
+		FighterArt.PlayHold(rec, "victory", 0.6)
+	end
+end
+
 -- on screen? the label and every frame above it visible (a sprite on a hidden screen costs nothing per frame);
 -- the answer for each parent is remembered for the frame, so tiles sharing a screen walk up once
 local shownCache, shownAt = {}, nil

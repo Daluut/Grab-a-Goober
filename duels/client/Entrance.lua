@@ -4,12 +4,15 @@
 	door, a sprint and a skid ...), told with their own animations on their sprite. Only the drawing moves: the
 	body already stands on its mark, so nothing about the fight changes. FighterView asks every frame:
 
-	local pose = Entrance.For(model)   nil, or { Anim, T, X, Y, A, W, H, Dark, Shown }
+	A fighter with a drawn entrance (the "intro" animation in their own set) plays that instead, on their mark.
+
+	local pose = Entrance.For(model, set)   nil, or { Anim, T, X, Y, A, W, H, Dark, Shown }
 	Entrance.Pose(name, t)             the same for a fighter name at t seconds into their entrance (tests, menus)
 	Entrance.Length(name)              how long a fighter's entrance runs
 ]]
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 
 local Entrance = {}
@@ -107,10 +110,24 @@ function Entrance.Clock(model)
 	return t - (slot % 2 == 0 and (E.Stagger or 0) or 0)
 end
 
-function Entrance.For(model)
+-- the drawn entrance, if this set has one (never longer than the time there is)
+function Entrance.Drawn(set, t)
+	local def = set and set.Anims.intro
+	if not def or t >= SpriteSet.Length(def) then
+		return nil
+	end
+	local pose = table.clone(E.Start)
+	pose.Anim, pose.T, pose.Shown = "intro", math.max(t, 0), true
+	return pose
+end
+
+function Entrance.For(model, set)
 	local t = Entrance.Clock(model)
 	if not t then
 		return nil
+	end
+	if set and set.Anims.intro then
+		return Entrance.Drawn(set, t)
 	end
 	local r = DuelConfig.Roster[model:GetAttribute("FighterId") or 0]
 	return r and Entrance.Pose(r.Name, t) or nil

@@ -80,7 +80,7 @@ SECOND = {
     "forward_heavy": (14, False, 4, True), "sweep": (14, False, 4, True), "air_up": (14, False, 3, False),
     "throw": (12, False, 2, True), "throw_whiff": (12, False, None, True), "thrown": (10, False, None, None),
     "block_start": (16, False, None, True), "parry": (14, False, None, True), "guard_break": (10, False, None, True),
-    "hurt_low": (12, False, None, True), "getup_roll": (12, False, None, True), "intro": (8, False, None, True),
+    "hurt_low": (12, False, None, True), "getup_roll": (12, False, None, True), "intro": (8, False, None, None),
     "taunt": (8, False, None, True), "timeover": (8, False, None, True),
 }
 # added with the 128 px brief (HANDOFF.md): packed after everything above, so no uploaded cell ever moves
