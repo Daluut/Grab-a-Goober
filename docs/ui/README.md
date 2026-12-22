@@ -3,6 +3,8 @@
 **Not built yet.** The brief says the owner looks at the designs first. These pictures are that look; the game still has its
 earlier screens (plus the new shop, battle pass and mobile layouts from Phases 10 and 15).
 
+The same screens as editable layers: https://www.figma.com/design/ebFb9C1Qu5SoWYpQP6hmyG
+
 Drawn by `python3 tools/ui_design.py` (1920 x 1080 each). Names, prices and numbers on them are examples.
 
 | File | Screen |

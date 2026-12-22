@@ -63,7 +63,7 @@ Other servers (ranked rejoin on another server, cross-server matches) work only 
 | Studio, real phones, frame rate, sound by ear, real network delay, real purchases, teleports between servers, Roblox receiving analytics | - | **not tested**: needs Studio or the live game |
 
 ## 4. Known problems and unfinished work
-- **Phase 14 is not built**: it waits for your look at the designs. They are not in Figma (see `HANDOFF.md`).
+- **Phase 14 is not built**: it waits for your look at the designs. They are in `docs/ui/` and, as editable layers, in Figma: https://www.figma.com/design/ebFb9C1Qu5SoWYpQP6hmyG
 - **Animations are not finished.** 31 of 47 strips per fighter are not drawn (158 frames each, 2,686 in all). Running, turning, the grab, heavy, low, air attacks, abilities and ultimates borrow the closest pose. Each one is labelled in the Sprite Viewer.
 - The four season skins are recoloured copies, not new outfits, and use the fighter's normal face.
 - 25 new sounds are made but not uploaded; similar uploaded sounds play until then. Four stages have no background ambience.

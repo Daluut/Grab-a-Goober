@@ -97,7 +97,7 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 
 ## UI redesign (Phase 14): designed, waiting for the owner
 - The twelve designs are pictures in `docs/ui/` (principles: `docs/ui/README.md`; drawn by `tools/ui_design.py`). None is built in the game yet: the brief wants the owner's look first.
-- A Figma file exists but the designs could not be put into it: the session's network does not allow Figma's upload host.
+- The same twelve screens as editable layers in Figma: https://www.figma.com/design/ebFb9C1Qu5SoWYpQP6hmyG
 
 ## Analytics
 - `duels/server/Analytics.lua`: tutorial funnel, mode choice, queue times, leaves per mode, pick and win by fighter, battle pass tiers. Roblox's own dashboard (Creator Hub > Analytics > Funnels / Custom). No personal data; nothing sent from Studio; tested with a stand-in only, since Roblox itself is needed to see it arrive.
