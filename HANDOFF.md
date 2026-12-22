@@ -20,7 +20,7 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - [x] 14 UI redesign (Figma first, the owner looks before it is built)
 - [x] 15 Battle pass and shop
 - [x] 16 Progression: missions, mastery, account level
-- [ ] 17 Audio
+- [x] 17 Audio
 - [ ] 18 Remaining fighters' art and skins (waits for the owner's art; the code side is ready)
 - [ ] 19 Full regression testing, final missing-art report
 - [ ] 20 Trailer and TikTok content
