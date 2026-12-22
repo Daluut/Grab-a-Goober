@@ -293,6 +293,17 @@ end
 local function fight(char, root, hum, now, grounded)
 	local act = char:GetAttribute("Action") or ""
 	local age = DuelConfig.Now() - (char:GetAttribute("ActionAt") or 0)
+	-- the ULTIMATE SCENE: both fighters stand where the server put them
+	if (char:GetAttribute("HoldUntil") or 0) > DuelConfig.Now() then
+		root.CFrame = CFrame.new(char:GetAttribute("HoldX"), char:GetAttribute("HoldY"), 0)
+		root.AssemblyLinearVelocity = Vector3.zero
+		hum:Move(Vector3.zero, false)
+		knock.Until = 0
+		return true
+	elseif act == "cine" then
+		hum:Move(Vector3.zero, false) -- (the ending pose)
+		return true
+	end
 	-- BURST (while reeling) and the THROW ESCAPE (while grabbed) work even while being pushed
 	if Input.Take("Burst", 0.12) and act == "hurt" then
 		Net:FireServer("Burst")

@@ -167,7 +167,9 @@ local function one(player, s, dt)
 		w.Thrown = thrown
 	elseif id == "Ultimate" then
 		local ult = me:GetAttribute("UltHitAt")
-		if ult ~= w.Ult then
+		if act == "cine" then
+			ult = w.Ult -- (the scene plays out first)
+		elseif ult ~= w.Ult then
 			tick(player, s, "Ultimate")
 		elseif act ~= "attack" and (me:GetAttribute("Meter") or 0) < DuelConfig.Combat.MeterMax then
 			-- it missed: ready again almost at once

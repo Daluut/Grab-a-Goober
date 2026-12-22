@@ -3045,8 +3045,10 @@ end
 -- knives...). Times are seconds from the press: Startup = the wind-up (the SUPER FLASH holds the other side for
 -- Combat.UltFreeze of it, the rest is theirs to react in), Active = the attack, Recovery = the follow-through
 -- (sprites: ult_start / ult_loop / ult_end, put together in tools/duel_fighters_v2.py ULT; tests check every
--- step lands on a frame marked "hit"). Every blow can be blocked (chip), parried (a parried swing ends the
--- ultimate) or dodged; the meter is spent either way.
+-- step lands on a frame marked "hit"). In a fight only the first step is thrown for real: it is the OPENING HIT,
+-- which cannot be blocked but can be dodged, jumped or outranged. Once it connects the ultimate scene plays
+-- (DuelConfig.UltCine) with these animations, and the last step's numbers are its final blow; a miss gives half
+-- of the meter back. The other steps set the poses, and the damage of all of them is the scene's damage.
 -- Steps (each At = seconds from the press):
 --   Hit   = a blow in front: tested over Window (default 0.08) until it connects; Reach / Height like any move
 --   Shot  = a projectile: Speed, Range, Radius; Ground = it runs along the floor (jump it); Look = how it is drawn
@@ -3158,7 +3160,7 @@ DuelConfig.Ultimates = {
 -- never shrinks the second palm of one ultimate) and give no meter; the last blow is the ULTIMATE hit (missions,
 -- the big hit-stop)
 for name, u in pairs(DuelConfig.Ultimates) do
-	local m = { Ultimate = true, Startup = u.Startup, Active = u.Active, Recovery = u.Recovery, Drive = u.Drive, Jump = u.Jump,
+	local m = { Ultimate = true, Unblockable = true, Startup = u.Startup, Active = u.Active, Recovery = u.Recovery, Drive = u.Drive, Jump = u.Jump,
 		Steps = u.Steps, Cues = u.Cues or {}, Damage = 0, HitStun = 0, Key = "Ult_" .. name,
 		-- (old-art frames: only used if the v2 art is turned off)
 		Pre = { { "victory", 2 }, { "victory", 3 } }, Hit = { { "attack", 2 }, { "attack", 3 }, { "attack", 4 }, { "dodge", 3 } }, Post = { { "attack", 6 } } }
@@ -3182,6 +3184,38 @@ for name, u in pairs(DuelConfig.Ultimates) do
 	end
 	DuelConfig.Moves[m.Key] = m
 end
+
+-- THE ULTIMATE SCENE (server UltCine.lua, client Scenes.Ultimate). Only the ultimate's OPENING HIT (its first
+-- step) has to connect, and it cannot be blocked. Then: Cut seconds of full-screen cut-in, the flurry (each
+-- fighter's own Beats, seconds after the cut-in, each blow drawn as Look), Wind seconds of pulling back, the
+-- final blow (the ultimate's own last step), and Pose seconds of ending pose.
+-- Share: how the ultimate's damage is split over the opening hit and the flurry; the final blow has the rest.
+DuelConfig.UltCine = {
+	Refund = 0.5, -- of a full meter, when the opening hit misses
+	Cut = 1.5, Wind = 0.35, Pose = 0.8,
+	SkipAfter = 0.5, -- the cut-in can be skipped after this long (once every player in the match presses)
+	Gap = 2.6, -- studs between the two while it plays
+	Share = { Open = 0.2, Flurry = 0.4 },
+	Fighters = {
+		KODI = { Look = "Claw", Beats = { 0.05, 0.25, 0.45, 0.8, 0.95, 1.1 } }, -- three rakes, then three faster
+		VOLT = { Look = "Shock", Beats = { 0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95 } }, -- a steady discharge
+		GANTO = { Look = "Palm", Beats = { 0.05, 0.17, 0.29, 0.41, 0.53, 0.65, 0.77, 0.89, 1.01, 1.13 } }, -- a wall of palms
+		ODO = { Look = "Vine", Beats = { 0.1, 0.4, 0.7, 1.0 } }, -- roots, one after the other
+		BRAKKA = { Look = "Cleave", Beats = { 0.1, 0.55, 1.0 } }, -- three huge swings
+		SEIRYU = { Look = "Seal", Beats = { 0.05, 0.2, 0.35, 0.7, 0.85, 1.0 } }, -- two volleys of three
+		MARLO = { Look = "Lantern", Beats = { 0.05, 0.2, 0.5, 0.65, 0.95, 1.1 } }, -- one-two, one-two, one-two
+		NYX = { Look = "Blast", Beats = { 0.05, 0.15, 0.25, 0.6, 0.7, 0.8, 1.05 } }, -- stutters like a bad signal
+		RIME = { Look = "IceWave", Beats = { 0.1, 0.35, 0.6, 0.85, 1.1 } }, -- even, cold cuts
+		LIN = { Look = "Charm", Beats = { 0.1, 0.4, 0.7, 0.85, 1.0 } }, -- bells that quicken
+		TINK = { Look = "Piston", Beats = { 0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95, 1.1 } }, -- a machine
+		AUREL = { Look = "GoldSlash", Beats = { 0.1, 0.4, 0.7, 1.0 } }, -- four measured strokes
+		PIP = { Look = "Ink", Beats = { 0.05, 0.25, 0.4, 0.7, 0.8, 0.9, 1.0 } }, -- scribbles faster and faster
+		GRIMHOLD = { Look = "Quake", Beats = { 0.15, 0.65, 1.1 } }, -- the hammer on the anvil
+		TESSHIN = { Look = "RedSlash", Beats = { 0.5, 0.56, 0.62, 0.68, 0.74 } }, -- stillness, then all at once
+		KAGE = { Look = "ShadowSlash", Beats = { 0.05, 0.15, 0.25, 0.35, 0.6, 0.7, 0.8, 0.9 } }, -- twin blades
+		VESPER = { Look = "Knife", Beats = { 0.05, 0.13, 0.21, 0.5, 0.58, 0.66, 0.95, 1.03 } }, -- hands of cards
+	},
+}
 
 -- the line under each fighter's name on the select screen
 for _, r in ipairs(DuelConfig.Roster) do
@@ -6243,6 +6277,8 @@ return Motion
 	Moves.CanCancel(prevMove, sincePrev, newMove) -> bool   (a light attack's follow-through can be cut short)
 	Moves.Frame(anims, name, age) -> sheet frame number
 	Moves.Ult(fighterId) -> that fighter's ultimate move name ("Ult_VOLT")   Moves.IsUlt(name) -> bool
+	Moves.Cine(name) -> an ultimate's scene once it connects: { Blows = { { At, Info } }, FinalAt, Len }
+	Moves.CineAge(name, t) -> how far into the ultimate's own animation the attacker is, t seconds into the scene
 	Moves.Drive(name, age) -> forward speed (studs/s; negative = back) the attacker moves at now
 	Moves.Kicks(name) -> { { at, speed }, ... }   pushes up (+) or down (-), each given once when its time comes
 ]]
@@ -6266,6 +6302,76 @@ end
 function Moves.IsUlt(name)
 	local m = type(name) == "string" and M[name]
 	return m ~= nil and m.Ultimate == true
+end
+
+-- THE ULTIMATE SCENE (DuelConfig.UltCine) as one timeline. Its blows come out of the ultimate's own numbers
+local U = DuelConfig.UltCine
+local cines = {}
+function Moves.Cine(name)
+	if cines[name] then
+		return cines[name]
+	end
+	local m = M[name or ""]
+	local who = m and m.Ultimate and U.Fighters[(string.gsub(name, "^Ult_", ""))]
+	if not who then
+		return nil
+	end
+	local last = m.Steps[#m.Steps]
+	last = last.Hit or last.Shot or last.Roots
+	last = last.Then or last
+	local line = { Blows = {}, Beats = who.Beats }
+	local each = m.Damage * U.Share.Flurry / #who.Beats
+	for i, b in ipairs(who.Beats) do
+		table.insert(line.Blows, { At = U.Cut + b, Info = { Key = m.Key .. ":c" .. i, Look = who.Look, Damage = each, Knock = 0, HitStun = 2, NoKill = true, Held = true, UltStep = true, Unblockable = true, Meter = 0 } })
+	end
+	line.FinalAt = U.Cut + who.Beats[#who.Beats] + U.Wind
+	table.insert(line.Blows, { At = line.FinalAt, Info = { Key = m.Key .. ":final", Look = last.Look, Damage = m.Damage * (1 - U.Share.Open - U.Share.Flurry), Knock = math.max(last.Knock, 14), KnockUp = math.max(last.KnockUp or 0, 10), HitStun = last.HitStun, Final = true, Ultimate = true, UltStep = true, Unblockable = true, Meter = 0 } })
+	line.Len = line.FinalAt + U.Pose
+	cines[name] = line
+	return line
+end
+
+-- the opening hit: the first step's reach or projectile, with its share of the damage and no knock of its own
+local opens = {}
+function Moves.Opening(name)
+	local m = M[name]
+	if not opens[name] then
+		local info = table.clone(m.Steps[1].Hit or m.Steps[1].Shot or m.Steps[1].Roots)
+		info.Damage = m.Damage * U.Share.Open
+		info.Knock, info.KnockUp, info.HitStun = 0, 0, 0.5
+		info.Final, info.Last, info.Ultimate, info.Then, info.Pull, info.Freeze = nil, nil, nil, nil, nil, nil
+		info.Unblockable, info.UltOpen, info.NoKill, info.Held, info.Of = true, true, true, true, name
+		opens[name] = info
+	end
+	return opens[name]
+end
+
+function Moves.CineAge(name, t)
+	local m, line = M[name], Moves.Cine(name)
+	if not line then
+		return 0
+	end
+	local steps = m.Steps
+	if t < U.Cut then
+		return m.Startup - 0.01 -- wound up, behind the cut-in
+	elseif t >= line.FinalAt then -- the last blow, then the ending
+		return steps[#steps].At + (t - line.FinalAt) * math.min(1, (DuelConfig.MoveTime(m) - steps[#steps].At) / U.Pose)
+	elseif t > line.FinalAt - U.Wind then
+		return math.max(m.Startup, steps[#steps].At - 0.1)
+	end
+	-- the flurry: each beat shows one of the ultimate's own blows, wound up for the first half of the gap
+	local b, k = t - U.Cut, 0
+	for i, at in ipairs(line.Beats) do
+		if b >= at then
+			k = i
+		end
+	end
+	local nextAt = line.Beats[k + 1]
+	local gap = nextAt and nextAt - (line.Beats[k] or 0)
+	if nextAt and (k == 0 or b > nextAt - gap / 2) then
+		return math.max(m.Startup, steps[k % #steps + 1].At - 0.1)
+	end
+	return steps[(k - 1) % #steps + 1].At + 0.02
 end
 
 function Moves.Special(fighterId, slot)
@@ -8692,6 +8798,7 @@ local Knockout = require(RS.Duels:WaitForChild("Knockout"))
 local Boxes = require(RS.Duels:WaitForChild("Boxes"))
 local Report = require(script.Parent:WaitForChild("Report"))
 local Ability = require(script.Parent:WaitForChild("AbilityServer"))
+local UltCine = require(script.Parent:WaitForChild("UltCine"))
 
 local Combat = {}
 local C = DuelConfig.Combat
@@ -8740,7 +8847,7 @@ end
 local function untouchable(model)
 	local s = st(model)
 	local now = os.clock()
-	return now < s.Invuln or now < (s.Held or 0) or now < (s.Protect or 0) or (s.GetupFrom ~= nil and now >= s.GetupFrom and now < s.GetupTo)
+	return s.Cine ~= nil or now < s.Invuln or now < (s.Held or 0) or now < (s.Protect or 0) or (s.GetupFrom ~= nil and now >= s.GetupFrom and now < s.GetupTo)
 end
 Combat.Untouchable = untouchable
 
@@ -8782,9 +8889,11 @@ function Combat.Init(remote, h)
 	shotFolder.Name = "DuelShots"
 	shotFolder.Parent = workspace
 	Ability.Init(Combat.Api())
+	UltCine.Init(Combat.Api())
 end
 
 function Combat.Setup(model, keepMeter)
+	UltCine.Stop(model)
 	state[model] = nil
 	model:SetAttribute("Health", C.MaxHealth)
 	model:SetAttribute("MaxHealth", C.MaxHealth)
@@ -8810,6 +8919,7 @@ function Combat.Setup(model, keepMeter)
 end
 
 function Combat.Free(model)
+	UltCine.Stop(model)
 	Ability.Clear(model)
 	state[model] = nil
 	trail[model] = nil
@@ -8991,7 +9101,7 @@ local function land(attacker, victim, face, info)
 			as.ComboDamage, vs.AirHits = 0, 0
 		end
 		-- juggle limit: after AirJuggle hits in the air the victim drops out of the combo
-		if airborne(victim) then
+		if not info.Held and airborne(victim) then
 			vs.AirHits = (vs.AirHits or 0) + 1
 			if vs.AirHits > C.AirJuggle then
 				info = table.clone(info)
@@ -9002,7 +9112,7 @@ local function land(attacker, victim, face, info)
 		-- anti-spam: the same move over and over (stale), and long strings on one reeling fighter (stun decay)
 		local stunMul = 1
 		local key = info.Key or MOVE_NAME[info]
-		if key and C.Stale then
+		if key and C.Stale and not info.CineScale then
 			as.Recent = as.Recent or {}
 			for i = #as.Recent, 1, -1 do -- forget hits older than Memory
 				if now - as.Recent[i].At > C.Stale.Memory then
@@ -9028,6 +9138,11 @@ local function land(attacker, victim, face, info)
 			stunMul *= SD.Rate ^ (as.Combo - SD.After + 1)
 		end
 		stunMul = math.max(SD and SD.Min or 0.55, stunMul)
+		if info.UltOpen then
+			as.CineScale = scale -- (a combo into an ultimate: the whole scene is worth as much as its first hit)
+		elseif info.CineScale then
+			scale = info.CineScale
+		end
 		if stunMul < 1 and info.HitStun then
 			info = table.clone(info)
 			info.HitStun *= stunMul
@@ -9038,7 +9153,7 @@ local function land(attacker, victim, face, info)
 		if ko then
 			victim:SetAttribute("Percent", (victim:GetAttribute("Percent") or 0) + dmg)
 		else
-			hp = math.max(hp - dmg, 0)
+			hp = math.max(hp - dmg, info.NoKill and math.min(hp, 1) or 0) -- (an ultimate's last blow does the knocking out)
 			victim:SetAttribute("Health", hp)
 		end
 		victim:SetAttribute("LastDamage", dmg)
@@ -9088,6 +9203,9 @@ local function land(attacker, victim, face, info)
 	else
 		setAction(victim, "hurt", -face)
 		vs.Busy = now + info.HitStun
+		if info.Held then
+			return -- (held for the ultimate scene: nothing pushes them)
+		end
 		if ko then -- the higher the damage, the further they fly (the stun itself stays the move's own)
 			local vx, vy, fly = Knockout.Launch(info, victim:GetAttribute("Percent") or 0)
 			vs.Busy = now + math.max(info.HitStun, fly * 0.6)
@@ -9331,39 +9449,19 @@ function Combat.AbilityHit(attacker, victim, face, info)
 	end
 end
 
--- an ULTIMATE's blow lands (or is blocked): the hit, its look, and what a clean hit does next
--- (Pull: drawn in on the charm's cord; Freeze: held in ice; Then: a second blow a moment later)
+-- an ULTIMATE's opening hit connects: the hit, its look, and the scene begins (UltCine)
 function Combat.UltHit(attacker, victim, face, info)
-	land(attacker, victim, face, info)
-	local now = DuelConfig.Now()
-	if (attacker:GetAttribute("UltHitAt") or 0) < (attacker:GetAttribute("ActionAt") or 0) then
-		attacker:SetAttribute("UltHitAt", now) -- (the first blow of this ultimate that connected)
+	local open = st(attacker).UltOpen
+	if not open or open.Hit then
+		return
 	end
-	victim:SetAttribute("UltLook", info.Look or "")
-	victim:SetAttribute("UltLookAt", now)
-	if victim:GetAttribute("Action") ~= "hurt" then
-		return -- blocked, parried or knocked out: nothing follows
-	end
-	if info.Freeze then
-		victim:SetAttribute("IcedUntil", now + info.Freeze)
-	end
-	if info.Pull then
-		local ra, rv = rootOf(attacker), rootOf(victim)
-		if ra and rv then
-			local gap = (rv.Position.X - ra.Position.X) * face - info.Pull
-			if gap > 0 then
-				knock(victim, -face * gap / 0.2, 0, 0.2)
-			end
-		end
-	end
-	if info.Then then
-		local t = info.Then
-		local token = st(attacker).Token
-		task.delay(t.Delay or 0.2, function()
-			if st(attacker).Token == token and alive(attacker) and alive(victim) and victim:GetAttribute("Action") == "hurt" then
-				Combat.UltHit(attacker, victim, face, t)
-			end
-		end)
+	open.Hit = true
+	attacker:SetAttribute("CineTotal", 0)
+	Combat.AbilityHit(attacker, victim, face, info)
+	attacker:SetAttribute("CineTotal", victim:GetAttribute("LastDamage") or 0)
+	attacker:SetAttribute("UltHitAt", DuelConfig.Now())
+	if alive(attacker) and alive(victim) then
+		UltCine.Start(attacker, victim, face, info.Of)
 	end
 end
 
@@ -9402,23 +9500,24 @@ local function roots(attacker, face, token, info)
 	end)
 end
 
+-- an ultimate is thrown: its opening hit (the first step) has to connect for the rest to happen
 local function ultimate(attacker, face, token, m)
-	for _, step in ipairs(m.Steps) do
-		task.delay(step.At, function()
-			if st(attacker).Token ~= token or not alive(attacker) or attacker:GetAttribute("Action") ~= "attack" then
-				return -- interrupted (hit, parried, knocked out)
-			end
-			if step.Hit then
-				strike(attacker, face, nil, step.Hit, 0, step.Window or 0.08, function(victim)
-					Combat.UltHit(attacker, victim, face, step.Hit)
-				end)
-			elseif step.Shot then
-				fireShot(attacker, face, token, step.Shot)
-			elseif step.Roots then
-				roots(attacker, face, token, step.Roots)
-			end
-		end)
-	end
+	UltCine.Watch(attacker, m)
+	local step, info = m.Steps[1], Moves.Opening(m.Key)
+	task.delay(step.At, function()
+		if st(attacker).Token ~= token or not alive(attacker) or attacker:GetAttribute("Action") ~= "attack" then
+			return -- interrupted (hit, knocked out)
+		end
+		if step.Hit then
+			strike(attacker, face, nil, info, 0, step.Window or 0.08, function(victim)
+				Combat.UltHit(attacker, victim, face, info)
+			end)
+		elseif step.Shot then
+			fireShot(attacker, face, token, info)
+		elseif step.Roots then
+			roots(attacker, face, token, info)
+		end
+	end)
 end
 
 local function use(model, name, face)
@@ -9723,7 +9822,7 @@ function Combat.Burst(model)
 	local s = st(model)
 	local now = os.clock()
 	local training = hooks.Training(model)
-	if not alive(model) or not hooks.CanAct(model) or (model:GetAttribute("BurstUsed") and not training) then
+	if s.Cine or not alive(model) or not hooks.CanAct(model) or (model:GetAttribute("BurstUsed") and not training) then
 		return false
 	end
 	if model:GetAttribute("Action") ~= "hurt" or now >= s.Busy or now < (s.Frozen or 0) or (model:GetAttribute("Meter") or 0) < B.Meter then
@@ -9771,6 +9870,8 @@ function Combat.Recover(model, face)
 	return false
 end
 
+Combat.SkipCut = UltCine.SkipCut
+
 function Combat.Protect(model, seconds)
 	local s = st(model)
 	s.Protect = os.clock() + seconds
@@ -9792,6 +9893,7 @@ function Combat.Step(dt)
 	Report.Run("shots", stepShots, dt or 1 / 60)
 	Report.Run("places", Ability.Step, dt or 1 / 60)
 	Report.Run("hits", stepStrikes)
+	Report.Run("ultimate scenes", UltCine.Step)
 	for model, s in pairs(state) do
 		if not model.Parent then
 			state[model] = nil
@@ -9814,9 +9916,9 @@ function stepBody(model, s, dt)
 		s.Protect = 0
 		model:SetAttribute("ProtectUntil", 0)
 	end
-	if (a == "attack" or a == "dodge" or a == "hurt" or a == "throw" or a == "thrown" or a == "guardbreak" or a == "burst") and now >= s.Busy then
+	if (a == "attack" or a == "dodge" or a == "hurt" or a == "throw" or a == "thrown" or a == "guardbreak" or a == "burst" or a == "cine") and now >= s.Busy then
 		setAction(model, "")
-		if a == "attack" then
+		if a == "attack" or a == "cine" then
 			model:SetAttribute("Move", "")
 		elseif a == "guardbreak" then
 			setGuard(model, s, C.Guard.Refill) -- back on their feet with part of a guard
@@ -11066,7 +11168,9 @@ local function one(player, s, dt)
 		w.Thrown = thrown
 	elseif id == "Ultimate" then
 		local ult = me:GetAttribute("UltHitAt")
-		if ult ~= w.Ult then
+		if act == "cine" then
+			ult = w.Ult -- (the scene plays out first)
+		elseif ult ~= w.Ult then
 			tick(player, s, "Ultimate")
 		elseif act ~= "attack" and (me:GetAttribute("Meter") or 0) < DuelConfig.Combat.MeterMax then
 			-- it missed: ready again almost at once
@@ -11585,6 +11689,11 @@ function Handlers.Release(player)
 	if m then
 		Combat.Release(m)
 	end
+end
+
+-- skip the scene on screen (it ends once every player in the match has pressed)
+function Handlers.Skip(player)
+	MatchManager.Skip(player)
 end
 
 function Handlers.Ultimate(player, face)
@@ -12282,6 +12391,42 @@ end
 function Match:Replace(slot, model)
 	if self.st.Pair then
 		self.st.Pair[slot] = model
+	end
+end
+
+-- an ultimate scene: the round clock stands still for this long (less, when its cut-in is skipped)
+function Match:HoldClock(seconds)
+	local st = self.st
+	if st.Phase == "fight" and st.RoundEnd then
+		st.RoundEnd += seconds
+		st.HeldUntil = math.max(now(), seconds > 0 and now() + seconds or (st.HeldUntil or 0) + seconds)
+		set(self, "DuelHoldUntil", st.HeldUntil)
+		set(self, "DuelRoundEnd", st.RoundEnd)
+	end
+end
+
+-- the scene playing now, if it can be skipped: its name, seconds since it began, and the time it ends at
+function Match:Scene()
+	local st = self.st
+	local t = now() - (st.At or 0)
+	if st.PausedAt then
+		return nil
+	end
+	if st.Phase == "intro" and st.Round == 1 and t < R.VersusTime then
+		return "versus" .. st.At, t, R.VersusTime
+	elseif st.Phase == "intro" and st.Round == 1 and t < R.VersusTime + R.EntranceTime then
+		return "entrance" .. st.At, t - R.VersusTime, R.VersusTime + R.EntranceTime
+	elseif st.Phase == "ko" and t < R.KoTime then
+		return "ko" .. st.At, t, R.KoTime
+	end
+	return nil
+end
+
+function Match:SkipScene()
+	local scene, _, ends = self:Scene()
+	if scene then
+		self.st.At -= ends - (now() - self.st.At)
+		set(self, "DuelPhaseAt", self.st.At)
 	end
 end
 
@@ -13055,6 +13200,51 @@ function MM.Return(player)
 end
 
 -- in the middle of a match (leaving now would cost something)
+-- SKIP: a scene is cut short once every player in the match has asked for it (the versus screen, the entrances,
+-- the end of a round, an ultimate's cut-in), and never in its first SkipAfter seconds
+function MM.Skip(player)
+	local inst = playerInst[player]
+	local slot = inst and slotOf(inst, player)
+	if not slot then
+		return false
+	end
+	local scene, since = inst.Match:Scene()
+	local cine
+	for i = 1, size(inst) do
+		local m = bodyIn(inst, i)
+		local at = m and m:GetAttribute("CineAt") or 0
+		if at > 0 and now() - at < DuelConfig.UltCine.Cut then
+			cine, scene, since = true, "cine" .. at, now() - at
+		end
+	end
+	if not scene or since < DuelConfig.UltCine.SkipAfter then
+		return false
+	end
+	if inst.SkipScene ~= scene then
+		inst.SkipScene, inst.Skips = scene, {}
+	end
+	inst.Skips[player] = true
+	local n = 0
+	for i = 1, size(inst) do
+		local o = inst.Slots[i]
+		if o and not isCpu(o) and inst.Skips[o] then
+			n += 1
+		end
+	end
+	inst.Folder:SetAttribute("DuelSkips", n)
+	inst.Folder:SetAttribute("DuelSkipOf", humans(inst))
+	if n < humans(inst) then
+		return false
+	end
+	inst.Skips = {}
+	inst.Folder:SetAttribute("DuelSkips", 0)
+	if cine then
+		return Combat.SkipCut(inst.Folder)
+	end
+	inst.Match:SkipScene()
+	return true
+end
+
 function MM.Mid(player)
 	local inst = playerInst[player]
 	return inst ~= nil and MID[inst.Match:Phase()] == true and humans(inst) > 1 and inst or nil
@@ -13274,6 +13464,20 @@ MM.Combat = {
 			if inst.Slots[i] and not isCpu(inst.Slots[i]) and inst.Slots[i].Character == model then
 				place(inst, i, x, feet)
 			end
+		end
+	end,
+	-- every body in this one's match (the ultimate scene: everyone else stands still)
+	Everyone = function(model)
+		local inst, out = MM.OfModel(model), {}
+		for i = 1, inst and size(inst) or 0 do
+			table.insert(out, bodyIn(inst, i))
+		end
+		return out
+	end,
+	HoldClock = function(model, seconds)
+		local inst = MM.OfModel(model)
+		if inst then
+			inst.Match:HoldClock(seconds)
 		end
 	end,
 	PlayerOf = function(model)
@@ -16625,7 +16829,7 @@ local S = DuelConfig.Security
 local GROUPS = {
 	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Release = "Combat", Block = "Combat", Dodge = "Combat", Throw = "Combat", Burst = "Combat", Recover = "Combat", Crouch = "Combat",
 	Queue = "Menu", QueueCpu = "Menu", PartyQueue = "Menu", Train = "Menu", VsCpu = "Menu", Arcade = "Menu", ArcadeNext = "Menu", Tutorial = "Menu",
-	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu",
+	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu", Skip = "Menu",
 	TutorialSkip = "Menu", SaveLoadout = "Menu", UseLoadout = "Menu", Emote = "Menu", SeasonClaim = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", TrainSwap = "Menu", Board = "Menu", BoardHide = "Menu", Reroll = "Menu",
 	PartyCreate = "Menu", PartyJoin = "Menu", PartyLeave = "Menu", PartyInvite = "Menu", PartyAnswer = "Menu", PartyTeam = "Menu",
 	PartyMode = "Menu", PartyPlan = "Menu", PartyFighter = "Menu", PartyKick = "Menu", PartyStart = "Menu", PartyMap = "Menu",
@@ -17083,6 +17287,10 @@ function Sparring.Step(model, opponent, dt)
 	if act == "hurt" then
 		b.HurtAt = now -- (seen even while knocked back: BLOCK AFTER HIT keys off it)
 	end
+	if (model:GetAttribute("HoldUntil") or 0) > DuelConfig.Now() then
+		hum:Move(Vector3.zero, false)
+		return -- held for the ultimate scene (UltCine keeps us on our mark)
+	end
 	if act == "thrown" and opponent then -- held by whoever caught it
 		local by = opponent
 		for _, f in ipairs(Combat.Foes(model)) do
@@ -17388,6 +17596,238 @@ function Sparring.Free(model)
 end
 
 return Sparring
+]==],
+["UltCine"] = [==[--[[
+	ULTIMATE SCENE  (ServerScriptService.Duels.UltCine)   what happens once an ultimate's opening hit connects
+	The numbers and beats: DuelConfig.UltCine; the timeline: Moves.Cine(moveName). Combat.lua calls this.
+
+	  the opening hit lands -> UltCine.Start: both fighters are held face to face (the attacker closes in), everyone
+	  else in the match freezes, the round clock stops, and nobody can be hit by anything else
+	  0 .. Cut          the full-screen cut-in (the clients draw it: Scenes.Ultimate)
+	  Cut + Beats       the flurry: one blow per beat. None of them can knock out
+	  Cut + FinalAt     the final blow: launches, and may knock out. Then the ending pose for Pose seconds
+	The opening hit cannot be blocked, only dodged, jumped or outranged. If it never connects, Refund of the
+	meter comes back (UltCine.Watch).
+
+	UltCine.Watch(model, m)          an ultimate was thrown: give the refund if its opening hit misses
+	UltCine.Start(attacker, victim, face, m)   UltCine.Step()   UltCine.SkipCut(folder) (everyone pressed)
+	UltCine.Stop(model)              a body is reset or gone: its scene ends here
+	Attributes the clients read: on the attacker CineAt (server time, 0 = none), CineOf (the move), CineWith (the
+	victim's Slot), CineTotal (damage so far); on both HoldX, HoldY, HoldUntil (their own machine keeps them there);
+	on the match folder DuelHoldUntil (the round clock stands still until then).
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Moves = require(RS.Duels:WaitForChild("Moves"))
+
+local UltCine = {}
+local U = DuelConfig.UltCine
+local api
+local running = {} -- { A, V, Face, Move, T0, Next, Scale, Others }
+
+function UltCine.Init(a)
+	api = a
+end
+
+function UltCine.Watch(model, m)
+	local s = api.St(model)
+	local open = {}
+	s.UltOpen = open
+	local first = m.Steps[1]
+	local shot = first.Shot
+	local len = first.At + (first.Hit and (first.Window or 0.08) or shot and shot.Range / shot.Speed or first.Roots.Delay) + 0.12
+	task.delay(len, function()
+		if not open.Hit and model.Parent and api.St(model).UltOpen == open then
+			api.St(model).UltOpen = nil
+			model:SetAttribute("UltMissAt", DuelConfig.Now())
+			model:SetAttribute("Meter", math.clamp((model:GetAttribute("Meter") or 0) + DuelConfig.Combat.MeterMax * U.Refund, 0, DuelConfig.Combat.MeterMax))
+		end
+	end)
+end
+
+local function hold(model, x, y, untilT)
+	model:SetAttribute("HoldX", x)
+	model:SetAttribute("HoldY", y)
+	model:SetAttribute("HoldUntil", untilT)
+	if api.Hooks.Place then
+		api.Hooks.Place(model, x, y - DuelConfig.RootHeight())
+	end
+	api.Root(model).AssemblyLinearVelocity = Vector3.zero
+end
+
+local function free(model)
+	if model.Parent then
+		model:SetAttribute("HoldUntil", 0)
+	end
+	api.St(model).Cine = nil
+end
+
+local function clock(c, seconds)
+	if api.Hooks.HoldClock then
+		api.Hooks.HoldClock(c.A, seconds)
+	end
+end
+
+function UltCine.Start(attacker, victim, face, move)
+	local line = Moves.Cine(move)
+	local as, vs = api.St(attacker), api.St(victim)
+	if as.Cine or vs.Cine or not line then
+		return false
+	end
+	local ra, rv = api.Root(attacker), api.Root(victim)
+	if not (ra and rv) then
+		return false
+	end
+	local now, sNow = os.clock(), DuelConfig.Now()
+	local c = { A = attacker, V = victim, Face = face, Move = move, Line = line, T0 = now, Next = 1, Scale = as.CineScale or 1, Others = {} }
+	-- face to face on the victim's spot, both inside the stage
+	local ox = attacker:GetAttribute("OriginX") or 0
+	local knockout = attacker:GetAttribute("Rules") == "Knockout"
+	local half = (attacker:GetAttribute("HalfWidth") or DuelConfig.Arena.HalfWidth) - 0.5
+	local vx = rv.Position.X - ox
+	local ax = vx - face * U.Gap
+	if not knockout then
+		ax = math.clamp(ax, -half, half)
+		vx = ax + face * U.Gap
+		if math.abs(vx) > half then
+			vx = math.clamp(vx, -half, half)
+			ax = vx - face * U.Gap
+		end
+	end
+	local y = knockout and rv.Position.Y or (victim:GetAttribute("FloorY") or DuelConfig.Arena.FloorY) + DuelConfig.RootHeight()
+	for _, m in ipairs({ attacker, victim }) do
+		local s = api.St(m)
+		s.Token += 1 -- (whatever either was doing stops here)
+		s.Cine = c
+		s.Blocking, s.Grabbing, s.Hold = false, nil, nil
+		s.Busy = now + line.Len + 0.3
+	end
+	hold(attacker, ax + ox, y, sNow + line.FinalAt)
+	hold(victim, vx + ox, y, sNow + line.FinalAt)
+	attacker:SetAttribute("Move", move)
+	attacker:SetAttribute("CineOf", move)
+	attacker:SetAttribute("CineWith", victim:GetAttribute("Slot") or 0)
+	attacker:SetAttribute("CineTotal", attacker:GetAttribute("CineTotal") or 0)
+	attacker:SetAttribute("CineAt", sNow)
+	api.SetAction(attacker, "cine", face)
+	api.SetAction(victim, "hurt", -face)
+	-- 2V2: only these two; everyone else stands still
+	for _, m in ipairs(api.Hooks.Everyone and api.Hooks.Everyone(attacker) or {}) do
+		if m ~= attacker and m ~= victim and api.Alive(m) then
+			table.insert(c.Others, m)
+			api.St(m).Frozen = now + line.FinalAt
+			m:SetAttribute("FrozenUntil", sNow + line.FinalAt)
+		end
+	end
+	c.Clock = line.FinalAt
+	clock(c, line.FinalAt)
+	table.insert(running, c)
+	return true
+end
+
+-- the attacker or the victim is gone, or a new round began: everyone is let go
+local function abort(c)
+	c.Over = true
+	for _, m in ipairs({ c.A, c.V }) do
+		local s = api.St(m)
+		if s.Cine == c then
+			free(m)
+			s.Busy = 0
+		end
+	end
+	if c.A.Parent then
+		c.A:SetAttribute("CineAt", 0)
+	end
+	for _, m in ipairs(c.Others) do
+		if m.Parent then
+			api.St(m).Frozen = 0
+			m:SetAttribute("FrozenUntil", 0)
+		end
+	end
+	local left = c.T0 + c.Clock - os.clock()
+	if left > 0 and c.A.Parent then
+		clock(c, -left)
+	end
+end
+
+function UltCine.Stop(model)
+	for _, c in ipairs(running) do
+		if not c.Over and (c.A == model or c.V == model) then
+			abort(c)
+		end
+	end
+end
+
+-- every player in the match asked to skip: the cut-in ends now and the flurry begins (nothing else changes)
+function UltCine.SkipCut(folder)
+	for _, c in ipairs(running) do
+		local left = c.T0 + U.Cut - os.clock()
+		if not c.Over and left > 0 and U.Cut - left >= U.SkipAfter and c.A:GetAttribute("MatchId") == folder:GetAttribute("MatchId") then
+			c.T0 -= left
+			c.A:SetAttribute("CineAt", c.A:GetAttribute("CineAt") - left)
+			for _, m in ipairs({ c.A, c.V }) do
+				m:SetAttribute("HoldUntil", m:GetAttribute("HoldUntil") - left)
+				api.St(m).Busy -= left
+			end
+			for _, m in ipairs(c.Others) do
+				api.St(m).Frozen -= left
+				m:SetAttribute("FrozenUntil", m:GetAttribute("FrozenUntil") - left)
+			end
+			clock(c, -left)
+			return true
+		end
+	end
+	return false
+end
+
+local function step(c)
+	if not api.Alive(c.A) or not api.Alive(c.V) or not api.Root(c.A) or not api.Root(c.V) then
+		abort(c)
+		return
+	end
+	local t = os.clock() - c.T0
+	while c.Next <= #c.Line.Blows and t >= c.Line.Blows[c.Next].At do
+		local blow = c.Line.Blows[c.Next]
+		c.Next += 1
+		local info = table.clone(blow.Info)
+		info.CineScale = c.Scale
+		if info.Ultimate then -- the last one: let go, then launch them
+			c.Over = true
+			local ax = api.Root(c.A).Position.X
+			free(c.A)
+			free(c.V)
+			local s = api.St(c.A)
+			s.Busy = c.T0 + c.Line.Len
+			s.Invuln = math.max(s.Invuln, s.Busy) -- (the ending pose is safe)
+			api.Hit(c.A, c.V, c.Face, info)
+			c.A:SetAttribute("CineTotal", (c.A:GetAttribute("CineTotal") or 0) + (c.V:GetAttribute("LastDamage") or 0))
+			return
+		end
+		api.Hit(c.A, c.V, c.Face, info)
+		c.A:SetAttribute("CineTotal", (c.A:GetAttribute("CineTotal") or 0) + (c.V:GetAttribute("LastDamage") or 0))
+	end
+	-- a body the server moves (a CPU) is kept on its mark here; a player's own machine keeps theirs
+	for _, m in ipairs({ c.A, c.V }) do
+		if not api.Hooks.PlayerOf(m) then
+			local r = api.Root(m)
+			r.CFrame = CFrame.new(m:GetAttribute("HoldX"), m:GetAttribute("HoldY"), 0)
+			r.AssemblyLinearVelocity = Vector3.zero
+		end
+	end
+end
+
+function UltCine.Step()
+	for i = #running, 1, -1 do
+		if not running[i].Over then
+			step(running[i])
+		end
+		if running[i].Over then
+			table.remove(running, i)
+		end
+	end
+end
+
+return UltCine
 ]==]
 }
 DUEL_CLIENT = {
@@ -21064,7 +21504,8 @@ function CombatHud.Step(now, dt)
 	if timer then
 		local roundEnd = MatchLink.Get("DuelRoundEnd") or 0
 		if roundEnd > 0 then
-			local left = math.max(0, math.ceil(roundEnd - tnow))
+			local held = math.max(0, (MatchLink.Get("DuelHoldUntil") or 0) - tnow) -- (an ultimate scene stops the clock)
+			local left = math.max(0, math.ceil(roundEnd - tnow - held))
 			timer.Text = tostring(left)
 			timer.TextColor3 = left <= 10 and (math.floor(now * 4) % 2 == 0 and PX.Red or PX.White) or PX.White
 		else
@@ -21763,7 +22204,8 @@ local function scene(screen)
 	end
 	local me = Players.LocalPlayer and Players.LocalPlayer.Character
 	for _, m in ipairs(MatchLink.Fighters()) do
-		if m:GetAttribute("Action") == "attack" and Moves.IsUlt(m:GetAttribute("Move")) then
+		local a = m:GetAttribute("Action")
+		if (a == "attack" or a == "cine") and Moves.IsUlt(m:GetAttribute("Move")) then
 			duck = true
 		end
 		if m == me then
@@ -22886,6 +23328,11 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 			else
 				name, t = "grab_miss", age - T.Startup - T.Active
 			end
+		elseif act == "cine" then -- the ultimate scene: its own animation, in time with the scene's blows
+			local ult = m:GetAttribute("CineOf") or ""
+			local at = Moves.CineAge(ult, tnow - (m:GetAttribute("CineAt") or tnow))
+			def, i = SpriteSet.MoveFrame(set, ult, at)
+			return def, i
 		elseif act == "thrown" then
 			name, t = age < CB.Throw.Tech and "grabbed" or "thrown", age
 		elseif act then
@@ -25398,6 +25845,17 @@ end
 local function fight(char, root, hum, now, grounded)
 	local act = char:GetAttribute("Action") or ""
 	local age = DuelConfig.Now() - (char:GetAttribute("ActionAt") or 0)
+	-- the ULTIMATE SCENE: both fighters stand where the server put them
+	if (char:GetAttribute("HoldUntil") or 0) > DuelConfig.Now() then
+		root.CFrame = CFrame.new(char:GetAttribute("HoldX"), char:GetAttribute("HoldY"), 0)
+		root.AssemblyLinearVelocity = Vector3.zero
+		hum:Move(Vector3.zero, false)
+		knock.Until = 0
+		return true
+	elseif act == "cine" then
+		hum:Move(Vector3.zero, false) -- (the ending pose)
+		return true
+	end
 	-- BURST (while reeling) and the THROW ESCAPE (while grabbed) work even while being pushed
 	if Input.Take("Burst", 0.12) and act == "hurt" then
 		Net:FireServer("Burst")
@@ -39201,7 +39659,7 @@ local function runUlt(att, vic, sendIt, keep)
 	sendIt()
 	local fired = att:GetAttribute("Move") == m.Key
 	local t = 0
-	while t < m.Startup + m.Active + m.Recovery + 0.5 do
+	while t < m.Startup + m.Active + env.require(RS.Duels.Moves).Cine(m.Key).Len + 0.6 do
 		E.__STEP(1 / 30)
 		t += 1 / 30
 		local h = vic:GetAttribute("Health")
@@ -39210,16 +39668,11 @@ local function runUlt(att, vic, sendIt, keep)
 		end
 		last = h
 	end
-	local free = att:GetAttribute("Action") ~= "attack"
+	local free = att:GetAttribute("Action") ~= "attack" and att:GetAttribute("Action") ~= "cine"
 	return { Move = m, Fired = fired, Damage = hp0 - last, Hits = hits, Free = free, Kept = keep == nil or keep:GetAttribute("Health") == keep0 }
 end
-local function ultHits(m)
-	local n = 0
-	for _, step in ipairs(m.Steps) do
-		local info = step.Hit or step.Shot or step.Roots
-		n += 1 + (info.Then and 1 or 0)
-	end
-	return n
+local function ultHits(m) -- the opening hit, the flurry, the final blow
+	return 1 + #env.require(RS.Duels.Moves).Cine(m.Key).Blows
 end
 placeAt(r1, 0)
 placeAt(r4, 2)
@@ -39315,9 +39768,9 @@ check(c1:GetAttribute("Move") == ULT and c1:GetAttribute("Meter") == 0, "ULTIMAT
 check((c4:GetAttribute("FrozenUntil") or 0) > E.workspace:GetServerTimeNow(), "SUPER FLASH: the other fighter is held for a moment")
 send(p4, "Dodge", 1)
 check(c4:GetAttribute("Action") ~= "dodge", "held: no dodging out of the flash")
-E.__STEP(MV[ULT].Startup + MV[ULT].Active + 0.6)
+E.__STEP(MV[ULT].Startup + MV[ULT].Active + env.require(RS.Duels.Moves).Cine(ULT).Len + 0.6)
 local lostU = hpU - c4:GetAttribute("Health")
-check(lostU > 0 and lostU < MV[ULT].Damage * 0.5, "a guard takes the ultimate as chip damage only (" .. tostring(lostU) .. " of " .. MV[ULT].Damage .. ")")
+check(lostU >= MV[ULT].Damage * 0.7, "UNBLOCKABLE: a guard does not stop it (" .. tostring(lostU) .. " of " .. MV[ULT].Damage .. ")")
 do -- the wind-up after the flash is free: a dodge timed to the blow slips it
 	E.__STEP(CB.KoTime)
 	send(p4, "Block", false)
@@ -39344,13 +39797,14 @@ do -- the wind-up after the flash is free: a dodge timed to the blow slips it
 	check(c4:GetAttribute("Action") == "dodge", "after the flash a dodge comes out (" .. tostring(c4:GetAttribute("Action")) .. ", " .. ULT .. string.format(" at %.2f s", MV[ULT].Steps[1].At - 0.12) .. ")")
 	E.__STEP(MV[ULT].Startup + MV[ULT].Active)
 	check(c4:GetAttribute("Health") == CB.MaxHealth, "a dodge timed to the blow slips the ultimate")
+	check(c1:GetAttribute("Meter") == CB.MeterMax * DuelConfig.UltCine.Refund and (c1:GetAttribute("CineAt") or 0) < t0U, "a miss: no scene, and half of the meter comes back (" .. c1:GetAttribute("Meter") .. ")")
 	E.__STEP(CB.KoTime)
 	c4:SetAttribute("Health", CB.MaxHealth)
 	placeAt(r1, 0)
 	placeAt(r4, 3)
 	c1:SetAttribute("Meter", CB.MeterMax)
 	send(p1, "Ultimate", 1)
-	E.__STEP(MV[ULT].Startup + MV[ULT].Active + 0.6)
+	E.__STEP(MV[ULT].Startup + MV[ULT].Active + env.require(RS.Duels.Moves).Cine(ULT).Len + 0.6)
 	check(CB.MaxHealth - c4:GetAttribute("Health") >= MV[ULT].Damage * 0.5 and c1:GetAttribute("UltHitAt") ~= nil, "unguarded, the ultimate lands in full and its impact is announced (" .. tostring(CB.MaxHealth - c4:GetAttribute("Health")) .. ")")
 end
 -- EVERY FIGHTER'S ULTIMATE, 1V1: it fires, every hit of it lands (the right count), the damage adds up,

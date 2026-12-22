@@ -59,6 +59,7 @@ local Knockout = require(RS.Duels:WaitForChild("Knockout"))
 local Boxes = require(RS.Duels:WaitForChild("Boxes"))
 local Report = require(script.Parent:WaitForChild("Report"))
 local Ability = require(script.Parent:WaitForChild("AbilityServer"))
+local UltCine = require(script.Parent:WaitForChild("UltCine"))
 
 local Combat = {}
 local C = DuelConfig.Combat
@@ -107,7 +108,7 @@ end
 local function untouchable(model)
 	local s = st(model)
 	local now = os.clock()
-	return now < s.Invuln or now < (s.Held or 0) or now < (s.Protect or 0) or (s.GetupFrom ~= nil and now >= s.GetupFrom and now < s.GetupTo)
+	return s.Cine ~= nil or now < s.Invuln or now < (s.Held or 0) or now < (s.Protect or 0) or (s.GetupFrom ~= nil and now >= s.GetupFrom and now < s.GetupTo)
 end
 Combat.Untouchable = untouchable
 
@@ -149,9 +150,11 @@ function Combat.Init(remote, h)
 	shotFolder.Name = "DuelShots"
 	shotFolder.Parent = workspace
 	Ability.Init(Combat.Api())
+	UltCine.Init(Combat.Api())
 end
 
 function Combat.Setup(model, keepMeter)
+	UltCine.Stop(model)
 	state[model] = nil
 	model:SetAttribute("Health", C.MaxHealth)
 	model:SetAttribute("MaxHealth", C.MaxHealth)
@@ -177,6 +180,7 @@ function Combat.Setup(model, keepMeter)
 end
 
 function Combat.Free(model)
+	UltCine.Stop(model)
 	Ability.Clear(model)
 	state[model] = nil
 	trail[model] = nil
@@ -358,7 +362,7 @@ local function land(attacker, victim, face, info)
 			as.ComboDamage, vs.AirHits = 0, 0
 		end
 		-- juggle limit: after AirJuggle hits in the air the victim drops out of the combo
-		if airborne(victim) then
+		if not info.Held and airborne(victim) then
 			vs.AirHits = (vs.AirHits or 0) + 1
 			if vs.AirHits > C.AirJuggle then
 				info = table.clone(info)
@@ -369,7 +373,7 @@ local function land(attacker, victim, face, info)
 		-- anti-spam: the same move over and over (stale), and long strings on one reeling fighter (stun decay)
 		local stunMul = 1
 		local key = info.Key or MOVE_NAME[info]
-		if key and C.Stale then
+		if key and C.Stale and not info.CineScale then
 			as.Recent = as.Recent or {}
 			for i = #as.Recent, 1, -1 do -- forget hits older than Memory
 				if now - as.Recent[i].At > C.Stale.Memory then
@@ -395,6 +399,11 @@ local function land(attacker, victim, face, info)
 			stunMul *= SD.Rate ^ (as.Combo - SD.After + 1)
 		end
 		stunMul = math.max(SD and SD.Min or 0.55, stunMul)
+		if info.UltOpen then
+			as.CineScale = scale -- (a combo into an ultimate: the whole scene is worth as much as its first hit)
+		elseif info.CineScale then
+			scale = info.CineScale
+		end
 		if stunMul < 1 and info.HitStun then
 			info = table.clone(info)
 			info.HitStun *= stunMul
@@ -405,7 +414,7 @@ local function land(attacker, victim, face, info)
 		if ko then
 			victim:SetAttribute("Percent", (victim:GetAttribute("Percent") or 0) + dmg)
 		else
-			hp = math.max(hp - dmg, 0)
+			hp = math.max(hp - dmg, info.NoKill and math.min(hp, 1) or 0) -- (an ultimate's last blow does the knocking out)
 			victim:SetAttribute("Health", hp)
 		end
 		victim:SetAttribute("LastDamage", dmg)
@@ -455,6 +464,9 @@ local function land(attacker, victim, face, info)
 	else
 		setAction(victim, "hurt", -face)
 		vs.Busy = now + info.HitStun
+		if info.Held then
+			return -- (held for the ultimate scene: nothing pushes them)
+		end
 		if ko then -- the higher the damage, the further they fly (the stun itself stays the move's own)
 			local vx, vy, fly = Knockout.Launch(info, victim:GetAttribute("Percent") or 0)
 			vs.Busy = now + math.max(info.HitStun, fly * 0.6)
@@ -698,39 +710,19 @@ function Combat.AbilityHit(attacker, victim, face, info)
 	end
 end
 
--- an ULTIMATE's blow lands (or is blocked): the hit, its look, and what a clean hit does next
--- (Pull: drawn in on the charm's cord; Freeze: held in ice; Then: a second blow a moment later)
+-- an ULTIMATE's opening hit connects: the hit, its look, and the scene begins (UltCine)
 function Combat.UltHit(attacker, victim, face, info)
-	land(attacker, victim, face, info)
-	local now = DuelConfig.Now()
-	if (attacker:GetAttribute("UltHitAt") or 0) < (attacker:GetAttribute("ActionAt") or 0) then
-		attacker:SetAttribute("UltHitAt", now) -- (the first blow of this ultimate that connected)
+	local open = st(attacker).UltOpen
+	if not open or open.Hit then
+		return
 	end
-	victim:SetAttribute("UltLook", info.Look or "")
-	victim:SetAttribute("UltLookAt", now)
-	if victim:GetAttribute("Action") ~= "hurt" then
-		return -- blocked, parried or knocked out: nothing follows
-	end
-	if info.Freeze then
-		victim:SetAttribute("IcedUntil", now + info.Freeze)
-	end
-	if info.Pull then
-		local ra, rv = rootOf(attacker), rootOf(victim)
-		if ra and rv then
-			local gap = (rv.Position.X - ra.Position.X) * face - info.Pull
-			if gap > 0 then
-				knock(victim, -face * gap / 0.2, 0, 0.2)
-			end
-		end
-	end
-	if info.Then then
-		local t = info.Then
-		local token = st(attacker).Token
-		task.delay(t.Delay or 0.2, function()
-			if st(attacker).Token == token and alive(attacker) and alive(victim) and victim:GetAttribute("Action") == "hurt" then
-				Combat.UltHit(attacker, victim, face, t)
-			end
-		end)
+	open.Hit = true
+	attacker:SetAttribute("CineTotal", 0)
+	Combat.AbilityHit(attacker, victim, face, info)
+	attacker:SetAttribute("CineTotal", victim:GetAttribute("LastDamage") or 0)
+	attacker:SetAttribute("UltHitAt", DuelConfig.Now())
+	if alive(attacker) and alive(victim) then
+		UltCine.Start(attacker, victim, face, info.Of)
 	end
 end
 
@@ -769,23 +761,24 @@ local function roots(attacker, face, token, info)
 	end)
 end
 
+-- an ultimate is thrown: its opening hit (the first step) has to connect for the rest to happen
 local function ultimate(attacker, face, token, m)
-	for _, step in ipairs(m.Steps) do
-		task.delay(step.At, function()
-			if st(attacker).Token ~= token or not alive(attacker) or attacker:GetAttribute("Action") ~= "attack" then
-				return -- interrupted (hit, parried, knocked out)
-			end
-			if step.Hit then
-				strike(attacker, face, nil, step.Hit, 0, step.Window or 0.08, function(victim)
-					Combat.UltHit(attacker, victim, face, step.Hit)
-				end)
-			elseif step.Shot then
-				fireShot(attacker, face, token, step.Shot)
-			elseif step.Roots then
-				roots(attacker, face, token, step.Roots)
-			end
-		end)
-	end
+	UltCine.Watch(attacker, m)
+	local step, info = m.Steps[1], Moves.Opening(m.Key)
+	task.delay(step.At, function()
+		if st(attacker).Token ~= token or not alive(attacker) or attacker:GetAttribute("Action") ~= "attack" then
+			return -- interrupted (hit, knocked out)
+		end
+		if step.Hit then
+			strike(attacker, face, nil, info, 0, step.Window or 0.08, function(victim)
+				Combat.UltHit(attacker, victim, face, info)
+			end)
+		elseif step.Shot then
+			fireShot(attacker, face, token, info)
+		elseif step.Roots then
+			roots(attacker, face, token, info)
+		end
+	end)
 end
 
 local function use(model, name, face)
@@ -1090,7 +1083,7 @@ function Combat.Burst(model)
 	local s = st(model)
 	local now = os.clock()
 	local training = hooks.Training(model)
-	if not alive(model) or not hooks.CanAct(model) or (model:GetAttribute("BurstUsed") and not training) then
+	if s.Cine or not alive(model) or not hooks.CanAct(model) or (model:GetAttribute("BurstUsed") and not training) then
 		return false
 	end
 	if model:GetAttribute("Action") ~= "hurt" or now >= s.Busy or now < (s.Frozen or 0) or (model:GetAttribute("Meter") or 0) < B.Meter then
@@ -1138,6 +1131,8 @@ function Combat.Recover(model, face)
 	return false
 end
 
+Combat.SkipCut = UltCine.SkipCut
+
 function Combat.Protect(model, seconds)
 	local s = st(model)
 	s.Protect = os.clock() + seconds
@@ -1159,6 +1154,7 @@ function Combat.Step(dt)
 	Report.Run("shots", stepShots, dt or 1 / 60)
 	Report.Run("places", Ability.Step, dt or 1 / 60)
 	Report.Run("hits", stepStrikes)
+	Report.Run("ultimate scenes", UltCine.Step)
 	for model, s in pairs(state) do
 		if not model.Parent then
 			state[model] = nil
@@ -1181,9 +1177,9 @@ function stepBody(model, s, dt)
 		s.Protect = 0
 		model:SetAttribute("ProtectUntil", 0)
 	end
-	if (a == "attack" or a == "dodge" or a == "hurt" or a == "throw" or a == "thrown" or a == "guardbreak" or a == "burst") and now >= s.Busy then
+	if (a == "attack" or a == "dodge" or a == "hurt" or a == "throw" or a == "thrown" or a == "guardbreak" or a == "burst" or a == "cine") and now >= s.Busy then
 		setAction(model, "")
-		if a == "attack" then
+		if a == "attack" or a == "cine" then
 			model:SetAttribute("Move", "")
 		elseif a == "guardbreak" then
 			setGuard(model, s, C.Guard.Refill) -- back on their feet with part of a guard

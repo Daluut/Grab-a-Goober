@@ -816,7 +816,8 @@ function CombatHud.Step(now, dt)
 	if timer then
 		local roundEnd = MatchLink.Get("DuelRoundEnd") or 0
 		if roundEnd > 0 then
-			local left = math.max(0, math.ceil(roundEnd - tnow))
+			local held = math.max(0, (MatchLink.Get("DuelHoldUntil") or 0) - tnow) -- (an ultimate scene stops the clock)
+			local left = math.max(0, math.ceil(roundEnd - tnow - held))
 			timer.Text = tostring(left)
 			timer.TextColor3 = left <= 10 and (math.floor(now * 4) % 2 == 0 and PX.Red or PX.White) or PX.White
 		else

@@ -1795,7 +1795,7 @@ local function runUlt(att, vic, sendIt, keep)
 	sendIt()
 	local fired = att:GetAttribute("Move") == m.Key
 	local t = 0
-	while t < m.Startup + m.Active + m.Recovery + 0.5 do
+	while t < m.Startup + m.Active + env.require(RS.Duels.Moves).Cine(m.Key).Len + 0.6 do
 		E.__STEP(1 / 30)
 		t += 1 / 30
 		local h = vic:GetAttribute("Health")
@@ -1804,16 +1804,11 @@ local function runUlt(att, vic, sendIt, keep)
 		end
 		last = h
 	end
-	local free = att:GetAttribute("Action") ~= "attack"
+	local free = att:GetAttribute("Action") ~= "attack" and att:GetAttribute("Action") ~= "cine"
 	return { Move = m, Fired = fired, Damage = hp0 - last, Hits = hits, Free = free, Kept = keep == nil or keep:GetAttribute("Health") == keep0 }
 end
-local function ultHits(m)
-	local n = 0
-	for _, step in ipairs(m.Steps) do
-		local info = step.Hit or step.Shot or step.Roots
-		n += 1 + (info.Then and 1 or 0)
-	end
-	return n
+local function ultHits(m) -- the opening hit, the flurry, the final blow
+	return 1 + #env.require(RS.Duels.Moves).Cine(m.Key).Blows
 end
 placeAt(r1, 0)
 placeAt(r4, 2)
@@ -1909,9 +1904,9 @@ check(c1:GetAttribute("Move") == ULT and c1:GetAttribute("Meter") == 0, "ULTIMAT
 check((c4:GetAttribute("FrozenUntil") or 0) > E.workspace:GetServerTimeNow(), "SUPER FLASH: the other fighter is held for a moment")
 send(p4, "Dodge", 1)
 check(c4:GetAttribute("Action") ~= "dodge", "held: no dodging out of the flash")
-E.__STEP(MV[ULT].Startup + MV[ULT].Active + 0.6)
+E.__STEP(MV[ULT].Startup + MV[ULT].Active + env.require(RS.Duels.Moves).Cine(ULT).Len + 0.6)
 local lostU = hpU - c4:GetAttribute("Health")
-check(lostU > 0 and lostU < MV[ULT].Damage * 0.5, "a guard takes the ultimate as chip damage only (" .. tostring(lostU) .. " of " .. MV[ULT].Damage .. ")")
+check(lostU >= MV[ULT].Damage * 0.7, "UNBLOCKABLE: a guard does not stop it (" .. tostring(lostU) .. " of " .. MV[ULT].Damage .. ")")
 do -- the wind-up after the flash is free: a dodge timed to the blow slips it
 	E.__STEP(CB.KoTime)
 	send(p4, "Block", false)
@@ -1938,13 +1933,14 @@ do -- the wind-up after the flash is free: a dodge timed to the blow slips it
 	check(c4:GetAttribute("Action") == "dodge", "after the flash a dodge comes out (" .. tostring(c4:GetAttribute("Action")) .. ", " .. ULT .. string.format(" at %.2f s", MV[ULT].Steps[1].At - 0.12) .. ")")
 	E.__STEP(MV[ULT].Startup + MV[ULT].Active)
 	check(c4:GetAttribute("Health") == CB.MaxHealth, "a dodge timed to the blow slips the ultimate")
+	check(c1:GetAttribute("Meter") == CB.MeterMax * DuelConfig.UltCine.Refund and (c1:GetAttribute("CineAt") or 0) < t0U, "a miss: no scene, and half of the meter comes back (" .. c1:GetAttribute("Meter") .. ")")
 	E.__STEP(CB.KoTime)
 	c4:SetAttribute("Health", CB.MaxHealth)
 	placeAt(r1, 0)
 	placeAt(r4, 3)
 	c1:SetAttribute("Meter", CB.MeterMax)
 	send(p1, "Ultimate", 1)
-	E.__STEP(MV[ULT].Startup + MV[ULT].Active + 0.6)
+	E.__STEP(MV[ULT].Startup + MV[ULT].Active + env.require(RS.Duels.Moves).Cine(ULT).Len + 0.6)
 	check(CB.MaxHealth - c4:GetAttribute("Health") >= MV[ULT].Damage * 0.5 and c1:GetAttribute("UltHitAt") ~= nil, "unguarded, the ultimate lands in full and its impact is announced (" .. tostring(CB.MaxHealth - c4:GetAttribute("Health")) .. ")")
 end
 -- EVERY FIGHTER'S ULTIMATE, 1V1: it fires, every hit of it lands (the right count), the damage adds up,

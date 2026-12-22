@@ -92,7 +92,8 @@ local function scene(screen)
 	end
 	local me = Players.LocalPlayer and Players.LocalPlayer.Character
 	for _, m in ipairs(MatchLink.Fighters()) do
-		if m:GetAttribute("Action") == "attack" and Moves.IsUlt(m:GetAttribute("Move")) then
+		local a = m:GetAttribute("Action")
+		if (a == "attack" or a == "cine") and Moves.IsUlt(m:GetAttribute("Move")) then
 			duck = true
 		end
 		if m == me then

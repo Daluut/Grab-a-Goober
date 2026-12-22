@@ -141,6 +141,10 @@ function Sparring.Step(model, opponent, dt)
 	if act == "hurt" then
 		b.HurtAt = now -- (seen even while knocked back: BLOCK AFTER HIT keys off it)
 	end
+	if (model:GetAttribute("HoldUntil") or 0) > DuelConfig.Now() then
+		hum:Move(Vector3.zero, false)
+		return -- held for the ultimate scene (UltCine keeps us on our mark)
+	end
 	if act == "thrown" and opponent then -- held by whoever caught it
 		local by = opponent
 		for _, f in ipairs(Combat.Foes(model)) do

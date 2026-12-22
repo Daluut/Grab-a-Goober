@@ -19,6 +19,8 @@
 	Moves.CanCancel(prevMove, sincePrev, newMove) -> bool   (a light attack's follow-through can be cut short)
 	Moves.Frame(anims, name, age) -> sheet frame number
 	Moves.Ult(fighterId) -> that fighter's ultimate move name ("Ult_VOLT")   Moves.IsUlt(name) -> bool
+	Moves.Cine(name) -> an ultimate's scene once it connects: { Blows = { { At, Info } }, FinalAt, Len }
+	Moves.CineAge(name, t) -> how far into the ultimate's own animation the attacker is, t seconds into the scene
 	Moves.Drive(name, age) -> forward speed (studs/s; negative = back) the attacker moves at now
 	Moves.Kicks(name) -> { { at, speed }, ... }   pushes up (+) or down (-), each given once when its time comes
 ]]
@@ -42,6 +44,76 @@ end
 function Moves.IsUlt(name)
 	local m = type(name) == "string" and M[name]
 	return m ~= nil and m.Ultimate == true
+end
+
+-- THE ULTIMATE SCENE (DuelConfig.UltCine) as one timeline. Its blows come out of the ultimate's own numbers
+local U = DuelConfig.UltCine
+local cines = {}
+function Moves.Cine(name)
+	if cines[name] then
+		return cines[name]
+	end
+	local m = M[name or ""]
+	local who = m and m.Ultimate and U.Fighters[(string.gsub(name, "^Ult_", ""))]
+	if not who then
+		return nil
+	end
+	local last = m.Steps[#m.Steps]
+	last = last.Hit or last.Shot or last.Roots
+	last = last.Then or last
+	local line = { Blows = {}, Beats = who.Beats }
+	local each = m.Damage * U.Share.Flurry / #who.Beats
+	for i, b in ipairs(who.Beats) do
+		table.insert(line.Blows, { At = U.Cut + b, Info = { Key = m.Key .. ":c" .. i, Look = who.Look, Damage = each, Knock = 0, HitStun = 2, NoKill = true, Held = true, UltStep = true, Unblockable = true, Meter = 0 } })
+	end
+	line.FinalAt = U.Cut + who.Beats[#who.Beats] + U.Wind
+	table.insert(line.Blows, { At = line.FinalAt, Info = { Key = m.Key .. ":final", Look = last.Look, Damage = m.Damage * (1 - U.Share.Open - U.Share.Flurry), Knock = math.max(last.Knock, 14), KnockUp = math.max(last.KnockUp or 0, 10), HitStun = last.HitStun, Final = true, Ultimate = true, UltStep = true, Unblockable = true, Meter = 0 } })
+	line.Len = line.FinalAt + U.Pose
+	cines[name] = line
+	return line
+end
+
+-- the opening hit: the first step's reach or projectile, with its share of the damage and no knock of its own
+local opens = {}
+function Moves.Opening(name)
+	local m = M[name]
+	if not opens[name] then
+		local info = table.clone(m.Steps[1].Hit or m.Steps[1].Shot or m.Steps[1].Roots)
+		info.Damage = m.Damage * U.Share.Open
+		info.Knock, info.KnockUp, info.HitStun = 0, 0, 0.5
+		info.Final, info.Last, info.Ultimate, info.Then, info.Pull, info.Freeze = nil, nil, nil, nil, nil, nil
+		info.Unblockable, info.UltOpen, info.NoKill, info.Held, info.Of = true, true, true, true, name
+		opens[name] = info
+	end
+	return opens[name]
+end
+
+function Moves.CineAge(name, t)
+	local m, line = M[name], Moves.Cine(name)
+	if not line then
+		return 0
+	end
+	local steps = m.Steps
+	if t < U.Cut then
+		return m.Startup - 0.01 -- wound up, behind the cut-in
+	elseif t >= line.FinalAt then -- the last blow, then the ending
+		return steps[#steps].At + (t - line.FinalAt) * math.min(1, (DuelConfig.MoveTime(m) - steps[#steps].At) / U.Pose)
+	elseif t > line.FinalAt - U.Wind then
+		return math.max(m.Startup, steps[#steps].At - 0.1)
+	end
+	-- the flurry: each beat shows one of the ultimate's own blows, wound up for the first half of the gap
+	local b, k = t - U.Cut, 0
+	for i, at in ipairs(line.Beats) do
+		if b >= at then
+			k = i
+		end
+	end
+	local nextAt = line.Beats[k + 1]
+	local gap = nextAt and nextAt - (line.Beats[k] or 0)
+	if nextAt and (k == 0 or b > nextAt - gap / 2) then
+		return math.max(m.Startup, steps[k % #steps + 1].At - 0.1)
+	end
+	return steps[(k - 1) % #steps + 1].At + 0.02
 end
 
 function Moves.Special(fighterId, slot)

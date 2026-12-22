@@ -394,8 +394,10 @@ end
 -- knives...). Times are seconds from the press: Startup = the wind-up (the SUPER FLASH holds the other side for
 -- Combat.UltFreeze of it, the rest is theirs to react in), Active = the attack, Recovery = the follow-through
 -- (sprites: ult_start / ult_loop / ult_end, put together in tools/duel_fighters_v2.py ULT; tests check every
--- step lands on a frame marked "hit"). Every blow can be blocked (chip), parried (a parried swing ends the
--- ultimate) or dodged; the meter is spent either way.
+-- step lands on a frame marked "hit"). In a fight only the first step is thrown for real: it is the OPENING HIT,
+-- which cannot be blocked but can be dodged, jumped or outranged. Once it connects the ultimate scene plays
+-- (DuelConfig.UltCine) with these animations, and the last step's numbers are its final blow; a miss gives half
+-- of the meter back. The other steps set the poses, and the damage of all of them is the scene's damage.
 -- Steps (each At = seconds from the press):
 --   Hit   = a blow in front: tested over Window (default 0.08) until it connects; Reach / Height like any move
 --   Shot  = a projectile: Speed, Range, Radius; Ground = it runs along the floor (jump it); Look = how it is drawn
@@ -507,7 +509,7 @@ DuelConfig.Ultimates = {
 -- never shrinks the second palm of one ultimate) and give no meter; the last blow is the ULTIMATE hit (missions,
 -- the big hit-stop)
 for name, u in pairs(DuelConfig.Ultimates) do
-	local m = { Ultimate = true, Startup = u.Startup, Active = u.Active, Recovery = u.Recovery, Drive = u.Drive, Jump = u.Jump,
+	local m = { Ultimate = true, Unblockable = true, Startup = u.Startup, Active = u.Active, Recovery = u.Recovery, Drive = u.Drive, Jump = u.Jump,
 		Steps = u.Steps, Cues = u.Cues or {}, Damage = 0, HitStun = 0, Key = "Ult_" .. name,
 		-- (old-art frames: only used if the v2 art is turned off)
 		Pre = { { "victory", 2 }, { "victory", 3 } }, Hit = { { "attack", 2 }, { "attack", 3 }, { "attack", 4 }, { "dodge", 3 } }, Post = { { "attack", 6 } } }
@@ -531,6 +533,38 @@ for name, u in pairs(DuelConfig.Ultimates) do
 	end
 	DuelConfig.Moves[m.Key] = m
 end
+
+-- THE ULTIMATE SCENE (server UltCine.lua, client Scenes.Ultimate). Only the ultimate's OPENING HIT (its first
+-- step) has to connect, and it cannot be blocked. Then: Cut seconds of full-screen cut-in, the flurry (each
+-- fighter's own Beats, seconds after the cut-in, each blow drawn as Look), Wind seconds of pulling back, the
+-- final blow (the ultimate's own last step), and Pose seconds of ending pose.
+-- Share: how the ultimate's damage is split over the opening hit and the flurry; the final blow has the rest.
+DuelConfig.UltCine = {
+	Refund = 0.5, -- of a full meter, when the opening hit misses
+	Cut = 1.5, Wind = 0.35, Pose = 0.8,
+	SkipAfter = 0.5, -- the cut-in can be skipped after this long (once every player in the match presses)
+	Gap = 2.6, -- studs between the two while it plays
+	Share = { Open = 0.2, Flurry = 0.4 },
+	Fighters = {
+		KODI = { Look = "Claw", Beats = { 0.05, 0.25, 0.45, 0.8, 0.95, 1.1 } }, -- three rakes, then three faster
+		VOLT = { Look = "Shock", Beats = { 0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95 } }, -- a steady discharge
+		GANTO = { Look = "Palm", Beats = { 0.05, 0.17, 0.29, 0.41, 0.53, 0.65, 0.77, 0.89, 1.01, 1.13 } }, -- a wall of palms
+		ODO = { Look = "Vine", Beats = { 0.1, 0.4, 0.7, 1.0 } }, -- roots, one after the other
+		BRAKKA = { Look = "Cleave", Beats = { 0.1, 0.55, 1.0 } }, -- three huge swings
+		SEIRYU = { Look = "Seal", Beats = { 0.05, 0.2, 0.35, 0.7, 0.85, 1.0 } }, -- two volleys of three
+		MARLO = { Look = "Lantern", Beats = { 0.05, 0.2, 0.5, 0.65, 0.95, 1.1 } }, -- one-two, one-two, one-two
+		NYX = { Look = "Blast", Beats = { 0.05, 0.15, 0.25, 0.6, 0.7, 0.8, 1.05 } }, -- stutters like a bad signal
+		RIME = { Look = "IceWave", Beats = { 0.1, 0.35, 0.6, 0.85, 1.1 } }, -- even, cold cuts
+		LIN = { Look = "Charm", Beats = { 0.1, 0.4, 0.7, 0.85, 1.0 } }, -- bells that quicken
+		TINK = { Look = "Piston", Beats = { 0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95, 1.1 } }, -- a machine
+		AUREL = { Look = "GoldSlash", Beats = { 0.1, 0.4, 0.7, 1.0 } }, -- four measured strokes
+		PIP = { Look = "Ink", Beats = { 0.05, 0.25, 0.4, 0.7, 0.8, 0.9, 1.0 } }, -- scribbles faster and faster
+		GRIMHOLD = { Look = "Quake", Beats = { 0.15, 0.65, 1.1 } }, -- the hammer on the anvil
+		TESSHIN = { Look = "RedSlash", Beats = { 0.5, 0.56, 0.62, 0.68, 0.74 } }, -- stillness, then all at once
+		KAGE = { Look = "ShadowSlash", Beats = { 0.05, 0.15, 0.25, 0.35, 0.6, 0.7, 0.8, 0.9 } }, -- twin blades
+		VESPER = { Look = "Knife", Beats = { 0.05, 0.13, 0.21, 0.5, 0.58, 0.66, 0.95, 1.03 } }, -- hands of cards
+	},
+}
 
 -- the line under each fighter's name on the select screen
 for _, r in ipairs(DuelConfig.Roster) do
