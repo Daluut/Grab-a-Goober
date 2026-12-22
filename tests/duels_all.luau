@@ -30357,9 +30357,9 @@ local function vine(u, v, f, x, y)
 		return 0
 	end
 	local best = 0
-	for k = -1, 1 do
-		local c = math.sin(v * 0.42 + k * 2.1) * 2.6
-		local w = 1.5 * math.clamp((v - top) / 5, 0.25, 1)
+	for k = 0, 1 do
+		local c = math.sin(v * 0.36 + k * math.pi) * 3
+		local w = 1.7 * math.clamp((v - top) / 5, 0.25, 1)
 		local d = math.abs(u - c)
 		if d <= w then
 			best = math.max(best, d < w * 0.4 and 3 or d < w * 0.8 and 2 or 1)
@@ -30381,11 +30381,15 @@ local function wall(u, v, f, x, y)
 	if math.abs(u) > w - 1 or v < top + 1.3 then
 		return 4
 	end
-	local row = (y // 6)
-	if y % 6 == 0 or (x + row * 4) % 8 == 0 then
+	-- big facets, each lit from the upper left, split by a few cracks
+	local facet = (x * 2 + y + 40) % 17
+	if facet == 0 or (y - x + 60) % 19 == 0 then
 		return 1
 	end
-	return ((x + y) // 2 + f * 3) % 12 == 0 and 4 or (x + y * 2) % 9 < 3 and 3 or 2
+	if (x + y + f * 7) % 28 < 2 then
+		return 4
+	end
+	return facet < 7 and 3 or 2
 end
 
 -- a flat puddle on the floor (the bottom rows), its edge breathing

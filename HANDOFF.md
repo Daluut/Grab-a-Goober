@@ -14,7 +14,7 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - [x] 8 Ranked
 - [x] 9 Short tutorial with instant ultimate
 - [x] 10 Mobile fit and smoothness, invite button, button scan
-- [ ] 11 Abilities and ultimates
+- [x] 11 Abilities and ultimates
 - [ ] 12 Cutscenes
 - [ ] 13 Effects
 - [ ] 14 UI redesign (Figma first, the owner looks before it is built)
@@ -56,3 +56,13 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - Roblox's Input Action System is not used: the game's own controller already does rebinding, swapping, buffers and touch.
 - Fighters are drawn at their natural height (112 to 119 px) instead of stretched to equal height (that caused the blur).
 - Colour limit raised from 24 to 32, as the brief says. Both art folder layouts work.
+
+## Abilities (Phase 11)
+- All 34 are data in `duels/shared/Abilities.lua` (numbers, frames, effect, sound, hitbox, when the CPU uses them), run by `duels/server/AbilityServer.lua`.
+- Names chosen where the brief left them open: KODI MAUL RUSH (Q) and ELDER ROAR (E); RIME FROST LINE (Q) and GLACIER WALL (E).
+- GANTO and GRIMHOLD had Q and E the other way round from the brief: swapped to the brief's order. The Reserve fighter needs two abilities written before he can return.
+- Knockout's recovery jump is still the shared RISE, the same for everybody.
+- STAND-IN FRAMES: each ability plays `ability_1` / `ability_2` where they were drawn, else the closest drawn animation (listed per fighter in docs/SPRITE_LIST.md). Multi-part ones reuse others: MAUL RUSH and TEMPLE RUSH (J1, J2), SAGE ASCENT (rise, Spike, land), ANVIL DROP (rise, Spike), LOTUS PALM (block_hold), TWIN RISE (Launch), DUSK STEP (dodge_back), ELDER ROAR (ult_start).
+
+## YOU MUST UPLOAD / CREATE (running list)
+- 22 ability sounds, `assets/duels/audio/sfx/`: claw roar zap beam palm seed cleave seal lantern punch blink ice bell piston charge spring wing ink quake blade shadow knife (.ogg) -> `DuelConfig.Sfx` keys of the same names. Until then an uploaded sound stands in (`DuelConfig.SfxStandIn`).
