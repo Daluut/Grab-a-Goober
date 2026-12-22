@@ -1,126 +1,36 @@
 --[[
-	TUTORIAL  (StarterPlayerScripts.Duels.Tutorial)   the TutorialController
-	Twelve lessons played in the arena against a training dummy, each one: a short objective, the keys to press
-	(always the player's own bindings, read from Input), a checklist that ticks as the game sees you do it,
-	"GOOD!" feedback on each tick, and "LESSON COMPLETE" before the next one. What it watches is what the
-	server decided (hits, combos, blocks, the ultimate landing), so a lesson is passed by really doing it.
-	  1 MOVEMENT   2 JUMPING   3 LIGHT AND HEAVY   4 GROUND COMBOS   5 BLOCK AND DODGE   6 LAUNCHERS AND AIR
-	  7 ABILITY 1   8 ABILITY 2   9 ULTIMATE   10 GRABS   11 PARRY   12 PRACTICE FIGHT
-	The dummy changes per lesson (stands still, swings at you, fights back) through Net "PartnerMode".
-	PAUSE offers RESTART LESSON, SKIP LESSON and LEAVE TUTORIAL.
-
+	TUTORIAL  (StarterPlayerScripts.Duels.Tutorial)   what the tutorial shows (steps: TutorialConfig)
+	One big line of at most eight words, and under it the goals as keycaps: the player's own keys, pad buttons or
+	touch buttons, changing by themselves when the device does. Each goal gets a tick and "GOOD!" when the server
+	has seen it (player attributes TutStep / TutGoals: Duels.Lessons); on a touch screen the button to press
+	glows. SKIP is always there. The last page says what it paid and leads to PLAY.
 	Tutorial.Build(hud, router, net)   Tutorial.Start(fighter)   Tutorial.Stop()   Tutorial.Step(now)
-	Tutorial.Restart()   Tutorial.Skip()   Tutorial.Active -> bool   Tutorial.Lesson -> number
+	Tutorial.Active -> bool   Tutorial.Lesson -> the step on screen (0 = not started)
 ]]
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
-local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
+local T = require(RS.Duels:WaitForChild("TutorialConfig"))
+local RewardConfig = require(RS.Duels:WaitForChild("RewardConfig"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Input = require(script.Parent:WaitForChild("Input"))
+local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
-local Tutorial = { Active = false, Lesson = 1 }
+local Tutorial = { Active = false, Lesson = 0 }
 local C = DuelConfig.Ui
-local net, router, ui
-local ev -- what the player has done this lesson
-local watch -- last seen attribute values
-local doneAt -- when the lesson's goals were all met
-
-local function key(a)
-	return "[" .. Input.Label(a) .. "]"
-end
-
-local function myBody()
-	return Players.LocalPlayer.Character
-end
-
-local function dummy()
-	for _, m in ipairs(MatchLink.Fighters()) do
-		if m:GetAttribute("Partner") then
-			return m
-		end
-	end
-	return nil
-end
-
-local function specialName(slot)
-	local me = myBody()
-	local fid = me and me:GetAttribute("FighterId") or 1
-	local _, name = Moves.Special(fid, slot)
-	return name, Moves.Special(fid, slot)
-end
-
--- each goal: label, how many, and which counter in ev
-Tutorial.Lessons = {
-	{ Title = "MOVEMENT", Mode = "stand", Text = function()
-		return "Walk with " .. key("Left") .. " and " .. key("Right") .. ". Tap a direction twice to RUN. Hold " .. key("Down") .. " to crouch."
-	end, Goals = { { "WALK LEFT", 1, "WalkL" }, { "WALK RIGHT", 1, "WalkR" }, { "RUN", 1, "Run" }, { "CROUCH", 1, "Crouch" } } },
-	{ Title = "JUMPING", Mode = "stand", Text = function()
-		return "Press " .. key("Jump") .. " to jump: hold it for a full jump, tap it for a short hop. Steer in the air with " .. key("Left") .. " " .. key("Right") .. "."
-	end, Goals = { { "JUMP", 3, "Jumps" }, { "MOVE IN THE AIR", 1, "AirMove" } } },
-	{ Title = "LIGHT AND HEAVY", Mode = "stand", Text = function()
-		return key("Light") .. " is a fast light attack. " .. key("Heavy") .. " is a slower heavy hit that launches. Hit the dummy with both."
-	end, Goals = { { "LAND A LIGHT ATTACK", 2, "LightHits" }, { "LAND A HEAVY ATTACK", 1, "HeavyHits" } } },
-	{ Title = "GROUND COMBOS", Mode = "stand", Text = function()
-		return "Press " .. key("Light") .. " again as each hit lands: three lights chain into a finisher. Then end a string with " .. key("Heavy") .. ". Hold " .. key("Down") .. " and press " .. key("Light") .. " to sweep low. Mix them up: the same hit over and over does less."
-	end, Goals = { { "3-HIT COMBO", 1, "Combo3" }, { "LIGHTS INTO HEAVY", 1, "LightHeavy" } } },
-	{ Title = "BLOCK AND DODGE", Mode = "swing", Text = function()
-		return "The dummy swings now. Hold " .. key("Block") .. " to guard (you only take a scratch). Press " .. key("Dodge") .. " to dash through an attack."
-	end, Goals = { { "BLOCK A HIT", 2, "Blocks" }, { "DODGE", 2, "Dodges" } } },
-	{ Title = "LAUNCHERS AND AIR COMBOS", Mode = "stand", Text = function()
-		return "Hit with " .. key("Heavy") .. " to launch, jump straight after them with " .. key("Jump") .. ", then hit in the air with " .. key("Light") .. ". " .. key("Heavy") .. " in the air slams them down."
-	end, Goals = { { "LAUNCH THEM", 1, "Launches" }, { "HIT THEM IN THE AIR", 2, "AirHits" } } },
-	{ Title = "ABILITY 1", Mode = "stand", Text = function()
-		local name = specialName(1)
-		return "Press " .. key("Ability1") .. " for " .. name .. ". Abilities hit hard but have a cooldown (the dark cover on its HUD slot)."
-	end, Goals = { { "LAND ABILITY 1", 2, "S1Hits" } } },
-	{ Title = "ABILITY 2", Mode = "stand", Text = function()
-		local name = specialName(2)
-		return "Press " .. key("Ability2") .. " for " .. name .. ". Cancel a light string into an ability for a combo."
-	end, Goals = { { "LAND ABILITY 2", 2, "S2Hits" } } },
-	{ Title = "ULTIMATE", Mode = "stand", Text = function()
-		return "Hits fill the meter under your health. When it reads ULTIMATE READY, get close and press " .. key("Ultimate") .. ". (Training fills it for you after a moment.)"
-	end, Goals = { { "LAND YOUR ULTIMATE", 1, "Ults" } } },
-	{ Title = "GRABS", Mode = "block", Text = function()
-		return "The dummy hides behind its guard. Walk up close and press " .. key("Grab") .. " to GRAB: it goes through any guard. (Grabbed yourself? Press " .. key("Grab") .. " at once to break free.)"
-	end, Goals = { { "GRAB THE DUMMY", 2, "Throws" } } },
-	{ Title = "PARRY", Mode = "swing", Text = function()
-		return "Press " .. key("Block") .. " just before a hit lands to PARRY it: no damage, a little meter, and the attacker reels. Tap it too early and you are open for a moment. Last: " .. key("Burst") .. " while being comboed BURSTS free, once a match, for half your meter."
-	end, Goals = { { "PARRY A HIT", 1, "Parries" } } },
-	{ Title = "PRACTICE FIGHT", Mode = "fight", Text = function()
-		return "Put it all together: the dummy fights back now. Knock it out!"
-	end, Goals = { { "WIN THE FIGHT", 1, "Kos" } } },
-}
-
-function Tutorial.Build(hud, r, remote)
-	router, net = r, remote
-	ui = {}
-	local box = Kit.panel(hud, { Name = "Tutorial", Visible = false, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.24), Size = UDim2.fromScale(0.5, 0.2), ZIndex = 12 })
-	ui.Box = box
-	ui.Head = Kit.text(box, { Name = "Head", Text = "", TextColor3 = C.Gold, ZIndex = 13, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.08), Size = UDim2.fromScale(0.94, 0.14) })
-	ui.Text = Kit.text(box, { Name = "Objective", Text = "", TextScaled = true, TextWrapped = true, ZIndex = 13, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromScale(0.03, 0.28), Size = UDim2.fromScale(0.94, 0.32) })
-	ui.Goals = {}
-	for i = 1, 4 do
-		local g = Kit.text(box, { Name = "Goal" .. i, Text = "", ZIndex = 13, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03 + ((i - 1) % 2) * 0.48, 0.64 + math.floor((i - 1) / 2) * 0.16), Size = UDim2.fromScale(0.46, 0.12) })
-		ui.Goals[i] = g
-	end
-	ui.Pop = Kit.text(hud, { Name = "TutorialPop", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 14, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.09), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-	ui.PopScale = Kit.make("UIScale", { Scale = 1 }, ui.Pop)
-	Input.OnChanged(function()
-		if Tutorial.Active then
-			ui.Text.Text = Tutorial.Lessons[Tutorial.Lesson].Text()
-		end
-	end)
-end
+local CREAM = Color3.fromRGB(250, 240, 214)
+local net, router
+local ui
+local shownGoals = ""
 
 local function pop(text, color)
 	ui.Pop.Text = text
 	ui.Pop.TextColor3 = color or C.Gold
 	ui.Pop.Visible = true
-	Kit.anim(0.25, function(t)
-		ui.PopScale.Scale = 1.6 - 0.6 * t
+	Kit.anim(0.2, function(t)
+		ui.PopScale.Scale = Kit.ReduceMotion and 1 or 1.6 - 0.6 * t
 	end)
 	task.delay(0.9, function()
 		if ui.Pop.Text == text then
@@ -129,216 +39,164 @@ local function pop(text, color)
 	end)
 end
 
-local function begin(n)
-	Tutorial.Lesson = n
-	ev = {}
-	watch = nil
-	doneAt = nil
-	local L = Tutorial.Lessons[n]
-	ui.Head.Text = string.format("LESSON %d/%d  %s", n, #Tutorial.Lessons, L.Title)
-	ui.Text.Text = L.Text()
-	net:FireServer("PartnerMode", L.Mode)
-	net:FireServer("Reset")
-	pop("LESSON " .. n .. ": " .. L.Title, C.Paper)
+local function done(goals)
+	local set = {}
+	for id in string.gmatch(goals, "[^,]+") do
+		set[id] = true
+	end
+	return set
+end
+
+local function words(goal)
+	local me = Players.LocalPlayer.Character
+	if goal[1] == "Ability1" or goal[1] == "Ability2" then
+		local _, name = Moves.Special(me and me:GetAttribute("FighterId") or 1, goal[1] == "Ability1" and 1 or 2)
+		return name and string.upper(name) or goal[3]
+	end
+	return goal[3]
+end
+
+local function draw()
+	local n = Tutorial.Lesson
+	local def = T.Steps[n]
+	local over = n > #T.Steps
+	local set = done(shownGoals)
+	ui.Head.Text = def and string.format("%d / %d  %s", n, #T.Steps, def.Title) or (over and "TUTORIAL COMPLETE" or "TUTORIAL")
+	ui.Text.Text = def and def.Text or (over and "YOU ARE READY!" or "")
+	ui.SkipLabel.Text = over and "PLAY" or "SKIP"
+	ui.Skip.BackgroundColor3 = over and C.Red or C.Coal
+	local glow = {}
+	local goals = def and def.Goals or {}
+	for i, g in ipairs(ui.Goals) do
+		local goal = goals[i]
+		g.F.Visible = goal ~= nil
+		if goal then
+			local ok = set[goal[1]] == true
+			g.F.Position = UDim2.fromScale(0.5 + (i - (#goals + 1) / 2) * 0.32, 0.55)
+			g.Key.Text = ok and "OK" or Input.Label(goal[2])
+			g.Cap.BackgroundColor3 = ok and C.Gold or CREAM
+			g.What.Text = words(goal)
+			g.What.TextColor3 = ok and C.Gold or CREAM
+			glow[goal[2]] = not ok or nil
+		end
+	end
+	ui.Gift.Visible = over
+	if over then
+		ui.Gift.Text = Tutorial.Paid and "+" .. RewardConfig.Tutorial[1] .. " COINS   +" .. RewardConfig.Tutorial[2] .. " XP" or "TRY IT ON A REAL OPPONENT"
+	end
+	TouchControls.Glow = Tutorial.Active and glow or nil
+end
+
+function Tutorial.Build(hud, r, remote)
+	router, net = r, remote
+	ui = {}
+	local box = Kit.make("Frame", { Name = "Tutorial", Visible = false, BackgroundColor3 = Color3.fromRGB(12, 9, 18), BackgroundTransparency = 0.12, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(0.62, 0.27), ZIndex = 12 }, hud)
+	Kit.make("UIStroke", { Color = CREAM, Thickness = 2 }, box)
+	ui.Box = box
+	ui.Head = Kit.text(box, { Name = "Head", Text = "", TextColor3 = C.Gold, ZIndex = 13, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.025, 0.07), Size = UDim2.fromScale(0.7, 0.13) })
+	ui.Text = Kit.text(box, { Name = "Objective", Text = "", TextColor3 = CREAM, ZIndex = 13, Position = UDim2.fromScale(0.03, 0.27), Size = UDim2.fromScale(0.94, 0.21), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	ui.Gift = Kit.text(box, { Name = "Gift", Text = "", TextColor3 = C.Gold, Visible = false, ZIndex = 13, Position = UDim2.fromScale(0.1, 0.62), Size = UDim2.fromScale(0.8, 0.18) })
+	ui.Goals = {}
+	for i = 1, 3 do
+		local f = Kit.make("Frame", { Name = "Goal" .. i, BackgroundTransparency = 1, Visible = false, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromScale(0.3, 0.4), ZIndex = 13 }, box)
+		local cap = Kit.make("Frame", { Name = "KeyCap", BackgroundColor3 = CREAM, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.56, 0.6), ZIndex = 14 }, f)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, cap)
+		Kit.make("Frame", { Name = "Side", BackgroundColor3 = Color3.fromRGB(150, 132, 104), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0.14), ZIndex = 14 }, cap)
+		local k = Kit.text(cap, { Name = "K", Text = "", TextColor3 = C.Ink, ZIndex = 15, Position = UDim2.fromScale(0.06, 0.16), Size = UDim2.fromScale(0.88, 0.56) })
+		local what = Kit.text(f, { Name = "What", Text = "", TextColor3 = CREAM, ZIndex = 14, Position = UDim2.fromScale(0, 0.7), Size = UDim2.fromScale(1, 0.3) })
+		Kit.cap(what, 24)
+		ui.Goals[i] = { F = f, Cap = cap, Key = k, What = what }
+	end
+	-- the practice fight's time
+	local time = Kit.make("Frame", { Name = "Time", BackgroundColor3 = C.Ink, Visible = false, Position = UDim2.fromScale(0.1, 0.68), Size = UDim2.fromScale(0.8, 0.1), ZIndex = 13 }, box)
+	ui.Time, ui.TimeBar = time, Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, Size = UDim2.fromScale(1, 1), ZIndex = 14 }, time)
+	ui.Skip = Kit.make("TextButton", { Name = "Btn_SKIP", Text = "", AutoButtonColor = true, Visible = false, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.2), Size = UDim2.fromScale(0.14, 0.14), ZIndex = 16 }, hud)
+	Kit.make("UIStroke", { Color = CREAM, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, ui.Skip)
+	ui.SkipLabel = Kit.text(ui.Skip, { Name = "Label", Text = "SKIP", ZIndex = 17, Position = UDim2.fromScale(0.1, 0.3), Size = UDim2.fromScale(0.8, 0.4) })
+	ui.Skip.Activated:Connect(function()
+		Tutorial.Skip()
+	end)
+	ui.Pop = Kit.text(hud, { Name = "TutorialPop", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 14, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.56), Size = UDim2.fromScale(0.5, 0.1), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	ui.PopScale = Kit.make("UIScale", { Scale = 1 }, ui.Pop)
+	Input.OnChanged(function()
+		if Tutorial.Active then
+			draw()
+		end
+	end)
 end
 
 function Tutorial.Start(fighter)
-	Tutorial.Active = true
-	ui.Box.Visible = true
+	Tutorial.Active, Tutorial.Lesson, Tutorial.Paid = true, 0, false
+	shownGoals = ""
+	ui.Box.Visible, ui.Skip.Visible = true, true
+	draw()
 	net:FireServer("Tutorial", fighter or 1)
-	task.delay(0.5, function()
-		if Tutorial.Active then
-			begin(1)
-		end
-	end)
-	ev = {}
 end
 
 function Tutorial.Stop()
 	Tutorial.Active = false
+	TouchControls.Glow = nil
 	if ui then
-		ui.Box.Visible = false
-		ui.Pop.Visible = false
+		ui.Box.Visible, ui.Skip.Visible, ui.Pop.Visible = false, false, false
 	end
 end
 
-function Tutorial.Restart()
-	if Tutorial.Active then
-		begin(Tutorial.Lesson)
-	end
-end
-
+-- SKIP leaves at once (and the first-visit question is not asked again); on the last page it is PLAY
 function Tutorial.Skip()
-	if Tutorial.Active then
-		if Tutorial.Lesson < #Tutorial.Lessons then
-			begin(Tutorial.Lesson + 1)
-		else
-			Tutorial.Finish()
-		end
+	if not Tutorial.Active then
+		return
+	end
+	local over = Tutorial.Lesson > #T.Steps
+	UISound.Play(over and "Confirm" or "Back")
+	if not over then
+		net:FireServer("TutorialSkip")
+	end
+	Tutorial.Stop()
+	router.ToHome()
+	if over and router.Go then
+		task.delay(0.6, function()
+			router.Go("Play")
+		end)
 	end
 end
 
-function Tutorial.Finish()
-	net:FireServer("TutorialDone") -- the server pays the tutorial reward once
+-- Net "Coins" n "Tutorial": it was the first time
+function Tutorial.Reward()
+	Tutorial.Paid = true
 	require(script.Parent:WaitForChild("GroupPrompt")).Want("Tutorial") -- then Roblox's join-group window
-	pop("TUTORIAL COMPLETE!", C.Gold)
-	UISound.Play("Confirm")
-	ui.Head.Text = "TUTORIAL COMPLETE"
-	ui.Text.Text = "You know everything. Try VS CPU from PLAY, or keep practising here. PAUSE > LEAVE TUTORIAL to go back."
-	for _, g in ipairs(ui.Goals) do
-		g.Text = ""
+	if Tutorial.Active then
+		draw()
 	end
-	Tutorial.Lesson = #Tutorial.Lessons + 1
 end
 
-local function add(k, n)
-	ev[k] = (ev[k] or 0) + (n or 1)
-end
-
--- read what happened since the last frame
-local function observe(dt)
-	local me, dm = myBody(), dummy()
-	if not (me and dm) then
+function Tutorial.Step()
+	if not Tutorial.Active or not ui then
 		return
 	end
-	local root = me:FindFirstChild("HumanoidRootPart")
-	if not root then
-		return
-	end
-	local w = watch or {}
-	local v = root.AssemblyLinearVelocity
-	local grounded = root.Position.Y - DuelConfig.RootHeight() <= DuelConfig.Arena.FloorY + 0.2
-	local mv = Input.Move()
-	if grounded and mv < 0 and math.abs(v.X) > 2 then
-		add("WalkLT", dt)
-	end
-	if grounded and mv > 0 and math.abs(v.X) > 2 then
-		add("WalkRT", dt)
-	end
-	if (ev.WalkLT or 0) > 0.4 then
-		ev.WalkL = 1
-	end
-	if (ev.WalkRT or 0) > 0.4 then
-		ev.WalkR = 1
-	end
-	if math.abs(v.X) > DuelConfig.Move.WalkSpeed + 2 and grounded and (me:GetAttribute("Action") or "") == "" then
-		add("RunT", dt)
-		if ev.RunT > 0.3 then
-			ev.Run = 1
+	local me = Players.LocalPlayer
+	local n, goals = me:GetAttribute("TutStep") or 0, me:GetAttribute("TutGoals") or ""
+	if n ~= Tutorial.Lesson then
+		Tutorial.Lesson, shownGoals = n, goals
+		if T.Steps[n] then
+			pop(T.Steps[n].Title, CREAM)
+			UISound.Play("Select")
+		elseif n > #T.Steps then
+			pop("WELL DONE!", C.Gold)
+			UISound.Play("Confirm")
 		end
-	end
-	if me:GetAttribute("Crouch") then
-		add("CrouchT", dt)
-		if ev.CrouchT > 0.3 then
-			ev.Crouch = 1
+		draw()
+	elseif goals ~= shownGoals then
+		if #goals > #shownGoals then
+			pop("GOOD!", C.Gold)
+			UISound.Play("Confirm")
 		end
+		shownGoals = goals
+		draw()
 	end
-	if v.Y > 10 and not w.Rising then
-		add("Jumps")
-	end
-	w.Rising = v.Y > 10
-	if not grounded and math.abs(v.X) > 3 then
-		add("AirT", dt)
-		if ev.AirT > 0.25 then
-			ev.AirMove = 1
-		end
-	end
-	-- hits on the dummy, by the move we were doing
-	local hit = dm:GetAttribute("HitAt") or 0
-	if watch and hit > (w.Hit or 0) and (dm:GetAttribute("BlockedAt") or 0) < hit - 0.01 then
-		local move = me:GetAttribute("Move") or ""
-		local m = Moves.Get(move)
-		if m and m.Light then
-			add("LightHits")
-			if m.Air then
-				add("AirHits")
-			end
-		end
-		if m and m.Heavy then
-			add("HeavyHits")
-			if move == "Launch" then
-				add("Launches")
-			else
-				add("AirHits")
-			end
-			if (me:GetAttribute("Combo") or 0) >= 2 then
-				ev.LightHeavy = 1
-			end
-		end
-		local fid = me:GetAttribute("FighterId") or 1
-		if move == Moves.Special(fid, 1) then
-			add("S1Hits")
-		end
-		if move == Moves.Special(fid, 2) then
-			add("S2Hits")
-		end
-		pop("GOOD!", C.Cyan)
-	end
-	w.Hit = hit
-	if (me:GetAttribute("Combo") or 0) >= 3 then
-		ev.Combo3 = 1
-	end
-	local blocked = me:GetAttribute("BlockedAt") or 0
-	if watch and blocked > (w.Blocked or 0) then
-		add("Blocks")
-		pop("BLOCKED!", C.Cyan)
-	end
-	w.Blocked = blocked
-	local thrown = me:GetAttribute("ThrowAt") or 0
-	if watch and thrown > (w.Thrown or 0) then
-		add("Throws")
-		pop("THROW!", C.Gold)
-	end
-	w.Thrown = thrown
-	local parried = me:GetAttribute("ParryAt") or 0
-	if watch and parried > (w.Parried or 0) then
-		add("Parries")
-		pop("PARRY!", C.Gold)
-	end
-	w.Parried = parried
-	local act = me:GetAttribute("Action")
-	if act == "dodge" and w.Act ~= "dodge" then
-		add("Dodges")
-	end
-	w.Act = act
-	local ult = me:GetAttribute("UltHitAt") or 0
-	if watch and ult > (w.Ult or 0) then
-		add("Ults")
-	end
-	w.Ult = ult
-	local dact = dm:GetAttribute("Action")
-	if dact == "ko" and w.DAct ~= "ko" and watch then
-		add("Kos")
-	end
-	w.DAct = dact
-	watch = w
-end
-
-function Tutorial.Step(now, dt)
-	if not Tutorial.Active or not ui or Tutorial.Lesson > #Tutorial.Lessons or not ev then
-		return
-	end
-	observe(math.min(dt or 1 / 60, 0.1))
-	local L = Tutorial.Lessons[Tutorial.Lesson]
-	local all = true
-	for i, g in ipairs(ui.Goals) do
-		local goal = L.Goals[i]
-		if goal then
-			local have = math.min(math.floor(ev[goal[3]] or 0), goal[2])
-			local done = have >= goal[2]
-			g.Text = (done and "[X] " or "[ ] ") .. goal[1] .. (goal[2] > 1 and (" " .. have .. "/" .. goal[2]) or "")
-			g.TextColor3 = done and C.Gold or C.Paper
-			all = all and done
-		else
-			g.Text = ""
-		end
-	end
-	if all and not doneAt then
-		doneAt = now
-		pop("LESSON COMPLETE!", C.Gold)
-		UISound.Play("Confirm")
-	elseif doneAt and now - doneAt > 1.6 then
-		Tutorial.Skip()
+	local def = T.Steps[n]
+	ui.Time.Visible = def ~= nil and def.Fight ~= nil
+	if ui.Time.Visible then
+		ui.TimeBar.Size = UDim2.fromScale(math.clamp(((me:GetAttribute("TutEnds") or 0) - DuelConfig.Now()) / def.Fight, 0, 1), 1)
 	end
 end
 

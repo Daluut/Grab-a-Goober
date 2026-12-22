@@ -816,7 +816,7 @@ function CombatHud.Step(now, dt)
 		CombatHud.RoundText.Text = (roundEnd > 0 and round > 0) and ("ROUND " .. round) or ""
 	end
 	if ko then
-		tag.Visible = partner
+		tag.Visible = partner and (game:GetService("Players").LocalPlayer:GetAttribute("TutStep") or 0) == 0
 	end
 end
 

@@ -13,6 +13,7 @@
 
 	TouchControls.Build(hud, force)   shown when the device has touch (force: always, for tests)
 	TouchControls.Step(model, now)   every frame: cooldowns, meter, the BURST button, skill icons
+	TouchControls.Glow = { [action] = true } | nil   buttons the tutorial wants pressed
 	TouchControls.Buttons[action] -> { B, Ring, Icon, Shade, Count, Color, Held }
 ]]
 local UIS = game:GetService("UserInputService")
@@ -228,6 +229,15 @@ function TouchControls.Step(model, now)
 		return
 	end
 	now = now or os.clock()
+	-- the tutorial's glow: the button to press now has a thick pulsing ring
+	for action, btn in pairs(TouchControls.Buttons) do
+		local on = TouchControls.Glow ~= nil and TouchControls.Glow[action] == true
+		if on or btn.Glowing then
+			btn.Glowing = on
+			btn.Ring.Color = on and C.Paper:Lerp(C.Gold, (math.sin(now * 7) + 1) / 2) or btn.Color
+			btn.Ring.Thickness = on and 6 or 3
+		end
+	end
 	local t = DuelConfig.Now()
 	local fid = model:GetAttribute("FighterId") or 1
 	-- SKILLS: this fighter's own icons; a dark sweep and the seconds left while cooling down
@@ -268,7 +278,7 @@ function TouchControls.Step(model, now)
 		u.Ring.Color = C.Gold:Lerp(C.Red, k)
 		u.Ring.Thickness = 3 + 2 * k
 		u.Label.Text = "READY"
-	else
+	elseif not u.Glowing then
 		u.Ring.Color = u.Color
 		u.Ring.Thickness = 3
 		u.Label.Text = "ULT"

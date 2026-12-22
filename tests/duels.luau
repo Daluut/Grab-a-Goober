@@ -1123,7 +1123,7 @@ end
 click(shop.Tab_PROFILE)
 env.require(sfolder.Rewards).Tutorial(p1)
 local c0 = Profile.Get(p1).Coins
-send(p1, "TutorialDone")
+env.require(sfolder.Rewards).Tutorial(p1)
 check(Profile.Get(p1).Coins == c0 and Profile.Get(p1).TutorialDone, "the tutorial pays once")
 check(Profile.Clean({ Coins = -5, Owned = { Fake = true, [first.Id] = true }, Equipped = { Banner = "TitleRookie" } }).Coins == DuelConfig.Shop.StartCoins, "saved profiles are checked before they are kept")
 check(Profile.Clean({ Owned = { SparkJade = true }, Equipped = { Spark = "SparkJade" } }).Equipped.Spark == "SparkJade" and Profile.Clean({ Owned = {}, Equipped = { Spark = "SparkJade" } }).Equipped.Spark == nil, "HIT SPARKS: kept only when owned")
@@ -2433,57 +2433,132 @@ DuelConfig.Arcade.Stages = oldStages
 send(p1, "Leave")
 E.__STEP(0.3)
 check((p1:GetAttribute("ArcadeStage") or 0) == 0, "leaving ends the arcade run")
--- TUTORIAL: training with a still dummy; lessons detect what you do
-Menu.Go("Main")
-E.__STEP(0.6)
-local Tutorial = env.require(cfolder.Tutorial)
-Menu.Chosen = 2
-Menu.StartTutorial()
-E.__STEP(0.8)
-check(Tutorial.Active and hud.Tutorial.Visible and Tutorial.Lesson == 1, "TUTORIAL starts at lesson 1")
-check(wsa("DuelPhase") == "training", "the tutorial is training (no rounds)")
-local dummyM
-for _, m in ipairs(E.workspace:GetChildren()) do
-	if m:GetAttribute("Partner") then
-		dummyM = m
+-- TUTORIAL (brief v3 Part 15): five short steps and a practice fight, watched and moved on by the server
+do
+	Menu.Go("Main")
+	E.__STEP(0.6)
+	local Tutorial = env.require(cfolder.Tutorial)
+	local TC = env.require(RS.Duels.TutorialConfig)
+	local MM = env.require(sfolder.MatchManager)
+	local PD = Profile.Get(p1)
+	PD.TutorialDone = false
+	local coins = PD.Coins
+	for _, st in ipairs(TC.Steps) do
+		local _, n = st.Text:gsub("%S+", "")
+		check(n <= 8, "tutorial text is eight words at most: " .. st.Text)
 	end
+	Menu.Chosen = 2
+	Menu.StartTutorial()
+	Menu.Go("Game")
+	E.__STEP(0.8)
+	local box = hud.Tutorial
+	local function stepIs(id)
+		local st = TC.Steps[p1:GetAttribute("TutStep") or 0]
+		return st ~= nil and st.Id == id
+	end
+	local function got(id)
+		return ("," .. (p1:GetAttribute("TutGoals") or "") .. ","):find("," .. id .. ",", 1, true) ~= nil
+	end
+	check(Tutorial.Active and box.Visible and hud.Btn_SKIP.Visible and stepIs("Move"), "TUTORIAL starts at MOVE, with SKIP on screen")
+	check(wsa("DuelPhase") == "training", "the tutorial is training (no rounds)")
+	check(box.Goal1.KeyCap.K.Text == Input.Label("Left") and box.Goal3.KeyCap.K.Text == Input.Label("Jump"), "goals show your own keys as keycaps")
+	Input.SetDevice("Pad")
+	check(box.Goal3.KeyCap.K.Text == Input.LabelOf(Input.Pad("Jump")), "the keycaps follow a gamepad")
+	Input.SetDevice("Touch")
+	check(box.Goal3.KeyCap.K.Text == "JUMP" and env.require(cfolder.TouchControls).Glow.Jump == true, "on touch the button's name, and it glows")
+	Input.SetDevice("Keys")
+	local inst = MM.Of(p1)
+	local dm = MM.Cpu(inst)
+	local ox = p1:GetAttribute("MatchX") or 0
+	local h0 = DuelConfig.RootHeight()
+	local function at(x, y)
+		p1.Character.HumanoidRootPart.CFrame = E.CFrame.new(ox + x, h0 + (y or 0), 0)
+	end
+	local function near()
+		at(0)
+		dm.HumanoidRootPart.CFrame = E.CFrame.new(ox + 2.2, h0, 0)
+	end
+	at(0)
+	E.__STEP(0.1)
+	for i = 1, 8 do
+		at(-i * 0.5)
+		E.__STEP(1 / 30)
+	end
+	check(got("Left") and not got("Right"), "walking left ticks one goal")
+	E.__STEP(0.1)
+	check(box.Goal1.KeyCap.K.Text == "OK" and hud.TutorialPop.Text == "GOOD!", "a tick and GOOD!")
+	for i = 1, 16 do
+		at(-4 + i * 0.5)
+		E.__STEP(1 / 30)
+	end
+	at(4, 3)
+	E.__STEP(0.1)
+	check(got("Right") and got("Jump"), "walking right and jumping")
+	at(4)
+	E.__STEP(TC.Pause + 0.3)
+	check(stepIs("Attack"), "a finished step moves on by itself")
+	near()
+	send(p1, "Attack", 1)
+	E.__STEP(0.9)
+	check(got("Light"), "a light that lands")
+	for _ = 1, TC.Tries do -- never close enough: the third try still counts
+		at(-12)
+		send(p1, "Heavy", 1)
+		E.__STEP(1.3)
+	end
+	E.__STEP(TC.Pause + 0.3)
+	check(stepIs("Defend") and dm:GetAttribute("CpuMode") == "swing", "a third miss still counts; then DEFEND, the dummy swings")
+	at(-12)
+	p1.Character.Humanoid.FloorMaterial = E.Enum.Material.Plastic -- standing on the floor
+	Input.Press("Block")
+	E.__STEP(TC.BlockTime + 0.3)
+	Input.Release("Block")
+	check(got("Block") and dm:GetAttribute("CpuMode") == "stand", "holding block; the dummy then stands still for the grab")
+	E.__STEP(0.6)
+	near()
+	send(p1, "Throw", 1)
+	E.__STEP(TC.Pause + 2.2)
+	check(stepIs("Abilities"), "GRAB, then ABILITIES")
+	for slot = 1, 2 do
+		near()
+		send(p1, "Special", slot, 1)
+		E.__STEP(1.6)
+	end
+	E.__STEP(TC.Pause)
+	check(stepIs("Ultimate") and p1.Character:GetAttribute("Meter") == DuelConfig.Combat.MeterMax, "ULTIMATE: the meter is full at once")
+	at(-14)
+	send(p1, "Ultimate", 1)
+	E.__STEP(0.2)
+	check((p1.Character:GetAttribute("Meter") or 0) < DuelConfig.Combat.MeterMax, "a miss spends it")
+	local full
+	for _ = 1, 60 do
+		E.__STEP(0.1)
+		full = full or p1.Character:GetAttribute("Meter") == DuelConfig.Combat.MeterMax
+	end
+	check(full and stepIs("Ultimate"), "and it fills again by itself")
+	near()
+	send(p1, "Ultimate", 1)
+	for _ = 1, 60 do
+		if stepIs("Fight") then
+			break
+		end
+		E.__STEP(0.1)
+	end
+	check(stepIs("Fight") and dm:GetAttribute("CpuMode") == "fight" and PD.TutorialDone ~= true, "then the practice fight; nothing paid yet")
+	E.__STEP(TC.Steps[6].Fight + 0.5)
+	check((p1:GetAttribute("TutStep") or 0) > #TC.Steps and PD.TutorialDone == true and PD.Coins >= coins + env.require(RS.Duels.RewardConfig).Tutorial[1], "the time running out is enough: complete, and paid by the server")
+	check(box.Head.Text == "TUTORIAL COMPLETE" and hud.Btn_SKIP.Label.Text == "PLAY" and box.Gift.Visible, "the last page leads to PLAY")
+	Menu.ToHome()
+	E.__STEP(0.6)
+	check(not Tutorial.Active and not box.Visible and p1:GetAttribute("TutStep") == 0, "leaving stops the tutorial")
+	Menu.StartTutorial()
+	E.__STEP(0.5)
+	click(hud.Btn_SKIP)
+	E.__STEP(0.6)
+	check(not Tutorial.Active and Menu.Current == "Main", "SKIP leaves at any time")
+	check(DuelMusic.Track == "Menu", "menus: the menu theme")
+	errors("tutorial")
 end
-check(dummyM and dummyM:GetAttribute("CpuMode") == "stand", "the dummy stands still for the first lessons")
-check(hud.Tutorial.Head.Text:find("MOVEMENT", 1, true) ~= nil and hud.Tutorial.Objective.Text:find("A", 1, true) ~= nil, "lesson text names your keys")
-check(hud.Tutorial.Goal1.Text:sub(1, 3) == "[ ]", "goals start open")
-Menu.Go("Game")
-E.__STEP(0.1)
-c1, r1 = p1.Character, p1.Character.HumanoidRootPart
-c1.Humanoid.FloorMaterial = E.Enum.Material.Plastic
-placeAt(r1, 0)
-Input.Press("Down")
-E.__STEP(0.5)
-Input.Release("Down")
-E.__STEP(0.05)
-check(hud.Tutorial.Goal4.Text:sub(1, 3) == "[X]", "crouching ticks CROUCH")
-for _ = 1, 3 do
-	Tutorial.Skip()
-end
-E.__STEP(0.1)
-check(Tutorial.Lesson == 4 and hud.Tutorial.Head.Text:find("GROUND COMBOS", 1, true) ~= nil, "SKIP LESSON moves on")
-Tutorial.Skip()
-E.__STEP(0.3)
-check(dummyM:GetAttribute("CpuMode") == "swing", "BLOCK AND DODGE: the dummy swings")
-for _ = 1, 5 do
-	Tutorial.Skip()
-end
-check(hud.Tutorial.Head.Text:find("GRABS", 1, true) ~= nil and hud.Tutorial.Objective.Text:find("GRAB", 1, true) ~= nil, "GRABS: a lesson")
-Tutorial.Skip()
-check(hud.Tutorial.Head.Text:find("PARRY", 1, true) ~= nil and hud.Tutorial.Objective.Text:find("BURST", 1, true) ~= nil, "PARRY (and burst): a lesson")
-for _ = 1, 2 do
-	Tutorial.Skip()
-end
-check(Tutorial.Lesson > #Tutorial.Lessons and hud.Tutorial.Head.Text == "TUTORIAL COMPLETE", "the end of the tutorial")
-Menu.ToHome()
-E.__STEP(0.6)
-check(not Tutorial.Active and not hud.Tutorial.Visible, "leaving stops the tutorial")
-check(DuelMusic.Track == "Menu", "menus: the menu theme")
-errors("combat client")
 
 -- MATCH INSTANCES (master plan phase 1.1): many matches on one server, each with its own stage and rounds
 local MM = env.require(sfolder.MatchManager)
@@ -2614,33 +2689,6 @@ do
 	end
 	check(Sec.Mover.Flags == flags + 1 and r.Position.X > x0 + 7, "walking speed is never flagged")
 	DuelConfig.Security.MaxSpeed = 1e9
-	-- the tutorial reward: only for a tutorial really played (time in it and hits on the dummy)
-	local pt = many[8]
-	local ProfileM = env.require(sfolder.Profile)
-	local t0 = ProfileM.Get(pt).Coins
-	send(pt, "TutorialDone")
-	check(ProfileM.Get(pt).Coins == t0, "TutorialDone outside the tutorial pays nothing")
-	send(pt, "Tutorial", 2)
-	E.__STEP(0.3)
-	send(pt, "TutorialDone")
-	check(ProfileM.Get(pt).Coins == t0, "skipping straight to the end pays nothing")
-	local dummyT = MM.Cpu(MM.Of(pt))
-	local hits = 0
-	for _ = 1, 30 do
-		put = put or nil
-		local ox = pt:GetAttribute("MatchX")
-		pt.Character.HumanoidRootPart.CFrame = E.CFrame.new(ox, DuelConfig.RootHeight(), 0)
-		dummyT.HumanoidRootPart.CFrame = E.CFrame.new(ox + 2, DuelConfig.RootHeight(), 0)
-		local before = dummyT:GetAttribute("Health")
-		send(pt, "Attack", 1)
-		E.__STEP(0.6)
-		if (dummyT:GetAttribute("Health") or 0) < (before or 0) then
-			hits += 1
-		end
-	end
-	E.__STEP(DuelConfig.Security.TutorialMinSeconds)
-	send(pt, "TutorialDone")
-	check(hits >= DuelConfig.Security.TutorialMinHits and ProfileM.Get(pt).Coins >= t0 + env.require(RS.Duels.RewardConfig).Tutorial[1], "a tutorial really played pays its reward (" .. hits .. " hits)")
 	errors("security")
 end
 -- PART SPLIT (tests/run_duels.py): from here on every section starts afresh and may run in its own process

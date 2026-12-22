@@ -1025,9 +1025,6 @@ DuelConfig.Security = {
 	-- a body its owner moves faster than this (studs/s, plus Slack studs per step) is put back where it was
 	MaxSpeed = 70,
 	Slack = 2,
-	-- the tutorial pays only after this long in it with this many hits landed on the dummy
-	TutorialMinSeconds = 45,
-	TutorialMinHits = 8,
 }
 
 

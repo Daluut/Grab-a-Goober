@@ -11,7 +11,7 @@
 	  "VsCpu" n level [opp]     VS CPU: a private instance, full match rules
 	  "Arcade" n, "ArcadeNext"  ARCADE: a ladder of CPU opponents, harder each stage
 	  "TutorialSkip"               SKIP on the first-visit tutorial prompt (saved, never asked again)
-	  "Tutorial" n, "TutorialDone"   the tutorial (its reward needs real time and real hits, checked here)
+	  "Tutorial" n                 the tutorial (Duels.Lessons watches it and pays once it has seen every step)
 	  "Leave"             back to the home menu (the instance closes when its last player leaves)
 	  Combat: "Attack" face low dash, "Heavy" face dir, "Crouch" on, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir
 	  Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset", "TrainingOption" name, on
@@ -39,6 +39,7 @@ local MatchManager = require(script.Parent:WaitForChild("MatchManager"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
 local Leaderboard = require(script.Parent:WaitForChild("Leaderboard"))
 local Ranks = require(script.Parent:WaitForChild("Ranks"))
+local Lessons = require(script.Parent:WaitForChild("Lessons"))
 local Season = require(script.Parent:WaitForChild("Season"))
 local Purchases = require(script.Parent:WaitForChild("Purchases"))
 local Report = require(script.Parent:WaitForChild("Report"))
@@ -130,7 +131,6 @@ game:BindToClose(function()
 	closing = true
 end)
 local arcade = {} -- player -> { Fighter, Ladder = { fighter ids }, Stage }
-local tutorial = {} -- player -> { Start = os.clock(), Hits = 0 } while they are in the tutorial
 
 local function setArcade(player, stage, total, result)
 	player:SetAttribute("ArcadeStage", stage)
@@ -144,7 +144,7 @@ local function leave(player, hold)
 		arcade[player] = nil
 		setArcade(player, 0, 0, "")
 	end
-	tutorial[player] = nil
+	Lessons.Stop(player)
 	MatchManager.Leave(player, hold)
 end
 
@@ -312,28 +312,27 @@ function Handlers.ArcadeNext(player)
 	end
 end
 
--- TUTORIAL: training with a dummy that starts out standing still (the tutorial changes its mode per lesson)
+-- TUTORIAL: a private match with a dummy; Duels.Lessons watches the player and moves it on
 function Handlers.Tutorial(player, n)
+	Lessons.Stop(player)
 	local inst, mine = private(player, n, "tutorial")
 	if inst then
 		local m = MatchManager.AddCpu(inst, player, mine, nil, nil)
 		if m then
 			Sparring.SetMode(m, "stand")
 			Sparring.SetLevel(m, "Easy")
+			Lessons.Start(player, inst)
 		end
-		tutorial[player] = { Start = os.clock(), Hits = 0 }
 	end
 end
-
--- the tutorial's last lesson is done: pays once per profile, and only for a tutorial really played here
--- (long enough, with real hits on the dummy); skipping through it still finishes it, without the coins
-function Handlers.TutorialDone(player)
-	local t = tutorial[player]
-	local S = DuelConfig.Security
-	if t and os.clock() - t.Start >= S.TutorialMinSeconds and t.Hits >= S.TutorialMinHits then
-		Rewards.Tutorial(player)
-	end
-end
+Lessons.Init({
+	Reset = MatchManager.ResetPair,
+	SetMode = Sparring.SetMode,
+	Cpu = MatchManager.Cpu,
+	Paid = function(player)
+		Rewards.Tutorial(player) -- (once per profile)
+	end,
+})
 
 -- the first-visit prompt on the home page: SKIP (remembered; the tutorial stays on the menu)
 function Handlers.TutorialSkip(player)
@@ -480,7 +479,7 @@ end
 function Handlers.PartnerMode(player, mode)
 	local m, inst = myCpu(player)
 	mode = V.Str(mode, 12)
-	if m and mode and (inst.Kind == "training" or inst.Kind == "tutorial") then
+	if m and mode and inst.Kind == "training" then
 		Sparring.SetMode(m, mode)
 	end
 end
@@ -488,7 +487,7 @@ end
 function Handlers.PartnerLevel(player, level)
 	local m, inst = myCpu(player)
 	level = V.OneOf(level, DuelConfig.Ai.Levels)
-	if m and level and (inst.Kind == "training" or inst.Kind == "tutorial") then
+	if m and level and inst.Kind == "training" then
 		Sparring.SetLevel(m, level)
 	end
 end
@@ -603,8 +602,9 @@ function Handlers.PartyStart(player)
 	end
 	picked(player)
 	for _, p in ipairs(pt.Members) do -- nobody stays in an arcade run or the tutorial
-		if arcade[p] or tutorial[p] then
-			arcade[p], tutorial[p] = nil, nil
+		if arcade[p] or Lessons.Of(p) then
+			arcade[p] = nil
+			Lessons.Stop(p)
 			setArcade(p, 0, 0, "")
 		end
 	end
@@ -834,14 +834,6 @@ MatchManager.Init(Net, {
 })
 
 local combatHooks = table.clone(MatchManager.Combat)
--- the tutorial counts real hits on its dummy (its reward needs them)
-combatHooks.OnHit = function(attacker, victim)
-	local p = MatchManager.Combat.PlayerOf(attacker)
-	local t = p and tutorial[p]
-	if t and victim:GetAttribute("Partner") then
-		t.Hits += 1
-	end
-end
 -- missions count damaging hits in real matches (not training, not the tutorial)
 combatHooks.OnDamage = function(attacker, _, info, combo, amount)
 	local p = MatchManager.Combat.PlayerOf(attacker)
@@ -936,6 +928,7 @@ RunService.Heartbeat:Connect(function(dt)
 	Report.Run("combat step", Combat.Step, dt)
 	Report.Run("match step", MatchManager.Step, dt)
 	Report.Run("matchmaking", Matchmaker.Step)
+	Report.Run("tutorial step", Lessons.Step, dt)
 	Report.Run("fair play", Fair.Step, dt, MatchManager.Of)
 	Report.Run("leaderboard step", Leaderboard.Step)
 	Report.Run("ranks step", Ranks.Step, Players:GetPlayers())

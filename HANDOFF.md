@@ -12,7 +12,7 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - [x] 6 Modes, matchmaking, parties
 - [x] 7 Rewards, penalties, Behaviour Score, reports, admin review
 - [x] 8 Ranked
-- [ ] 9 Short tutorial with instant ultimate
+- [x] 9 Short tutorial with instant ultimate
 - [ ] 10 Mobile fit and smoothness, invite button, button scan
 - [ ] 11 Abilities and ultimates
 - [ ] 12 Cutscenes

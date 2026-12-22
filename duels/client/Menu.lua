@@ -364,14 +364,6 @@ local function buildGame()
 	row("RESUME", function()
 		Menu.Pause(false)
 	end)
-	row("RESTART LESSON", function()
-		Tutorial.Restart()
-		Menu.Pause(false)
-	end, "tutorial")
-	row("SKIP LESSON", function()
-		Tutorial.Skip()
-		Menu.Pause(false)
-	end, "tutorial")
 	row("RESET POSITIONS", function()
 		net:FireServer("Reset")
 		Menu.Pause(false)
@@ -767,6 +759,9 @@ function Menu.Init(remote)
 			Menu.Toast("GG, WOW! AND HMM? ARE FREE FOR EVERYONE NOW: YOUR COINS ARE BACK, +" .. a .. " COINS")
 		elseif msg == "Coins" and type(a) == "number" and a > 0 then
 			Menu.Toast("+" .. a .. " COINS")
+			if b == "Tutorial" then
+				Tutorial.Reward()
+			end
 		elseif msg == "Busy" then -- every match instance on this server is in use
 			Menu.Toast("ALL ARENAS ARE IN USE - TRY AGAIN IN A MOMENT")
 			if Menu.Current == "Game" then
@@ -824,7 +819,7 @@ function Menu.Init(remote)
 		CosmeticFx.Step(now, Menu.Current == "Game" and CosmeticFx.Views or nil)
 		if Menu.Current == "Game" then
 			MatchScreens.Step(now)
-			Tutorial.Step(now, now - (Menu.LastStep or now))
+			Tutorial.Step(now)
 		end
 		QueueBox.Step()
 		TutorialPrompt.Step(now, Menu.Current == "Main" and not Menu.Busy and not BootTransition.Playing)
