@@ -594,6 +594,17 @@ scene("big pictures", function()
 			at = t
 			shot("99c_" .. side .. "_ko_" .. i)
 		end
+		E.__STEP(DuelConfig.Rounds.KoTime) -- the next round goes the other way
+		for _ = 1, 100 do
+			if mattr("DuelPhase") == "fight" then
+				break
+			end
+			E.__STEP(0.1)
+		end
+		a:SetAttribute("Health", 0)
+		inst.Match:OnKo(a, b)
+		E.__STEP(1.6)
+		shot("99c_" .. side .. "_ko_lost")
 		send(p1, "Leave")
 		E.__STEP(1)
 	end

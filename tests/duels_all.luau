@@ -2766,7 +2766,7 @@ DuelConfig.Art = {
 	-- fighter who has none, or who wears a skin. Layout = x, y, w, h of what each scene shows
 	Pictures = {
 		Layout = { Bust = { 0, 0, 256, 256 }, Full = { 256, 0, 256, 256 }, Hurt = { 512, 0, 256, 256 }, Eyes = { 0, 262, 256, 48 }, Card = { 346, 257, 202, 63 } },
-		[16] = { Id = 0, Missing = { "Hurt" } }, -- pictures_16.png
+		[16] = { Id = 0 }, -- pictures_16.png
 	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
 	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded

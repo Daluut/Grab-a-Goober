@@ -206,5 +206,8 @@
     ]
    ]
   ]
+ },
+ "portrait_hurt": {
+  "flip": true
  }
 }

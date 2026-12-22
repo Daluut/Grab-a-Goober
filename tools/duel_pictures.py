@@ -3,8 +3,9 @@ size, turned into the game's format and packed on one image per fighter.
 Source: assets/duels/source/user/<name>/<name>_<picture>.png (kept as it came).
 Out: assets/fighters/<name>/<name>_<picture>.png (exact size, at most 32 colours, hard edges) and
 assets/duels/v2/pictures_NN.png (768 x 320), whose places are DuelConfig.Art.Pictures.Layout.
+Every picture looks to the right: one drawn the other way is turned by import.json beside them, { "portrait_hurt": { "flip": true } }.
 Run: python3 tools/duel_pictures.py kage"""
-import os, sys
+import json, os, sys
 import numpy as np
 from PIL import Image
 from scipy.spatial import cKDTree
@@ -83,12 +84,16 @@ def main(name):
     n = next(i for i, f in enumerate(FOLDERS, 1) if f.endswith("_" + name))
     sheet = Image.new("RGBA", (768, 320), (0, 0, 0, 0))
     missing = []
+    fix = os.path.join(src, "import.json")
+    fix = json.load(open(fix)) if os.path.exists(fix) else {}
     for pic, size in SIZE.items():
         path = os.path.join(src, f"{name}_{pic}.png")
         if not os.path.exists(path):
             missing.append(pic)
             continue
         im = convert(path, size, pic in SEE_THROUGH)
+        if fix.get(pic, {}).get("flip"):
+            im = im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         im.save(os.path.join(out, f"{name}_{pic}.png"))
         sheet.paste(im, PLACE[pic])
     sheet.save(os.path.join(ROOT, "assets", "duels", "v2", f"pictures_{n:02d}.png"))
