@@ -1692,6 +1692,361 @@ end
 return env
 ]==]
 DUEL_SHARED = {
+["Abilities"] = [==[--[[
+	ABILITIES  (ReplicatedStorage.Duels.Abilities)   every fighter's two abilities (Q and E), as data
+	Pure numbers and names: DuelConfig turns each into a move, "Q_<NAME>" and "E_<NAME>", when it loads. The
+	server runs them (AbilityServer.lua), the client predicts their movement (Moves.Drive / Moves.Kicks), the
+	sprites follow Show, Fx draws Look / Cues, UISound plays Sound. Change a number here and everything follows.
+
+	List[NAME].Q / .E = {
+	  Name, Text (the select screen's line), Kind (the icon and the word on the move card: Kinds below), Sound
+	  Cooldown (3 to 8 seconds), Startup, Active, Recovery   seconds; Startup ends when the first blow is out
+	  Drive = { { from, to, studs } }   carries the body forward (negative: back) over that span
+	  Kicks = { { at, speed } }         one push up (positive) or down (negative), studs per second
+	  Show = { { at, animation, first frame, last frame } }   what is drawn from `at` on, spread over the time to the
+	          next entry. Left out: the ability's own art (special1 for Q, special2 for E), wind-up / impact / follow-through
+	  Cues = { { At, Fx, Time, Ahead } }   effects on the attacker (Fx.CueLooks)
+	  Invuln = { from, to }             cannot be touched
+	  Armour = { from, to, Hits }       this many blows hurt but do not stop it (never a grab or an ultimate)
+	  Counter = { from, to, Hit }       a strike that lands now is turned into Hit on the one who threw it; shots are
+	                                    cut out of the air. Shots and grabs never trigger Hit
+	  Charge = { Max, Damage, Knock }   hold the button up to Max seconds; full charge multiplies by these
+	  Steps, in order, each At seconds from the press, one of:
+	    Hit   = { Reach, Height or Rows, Damage, Knock, KnockUp, HitStun, Look }, tested over Window seconds; Both = both sides
+	            Duck = passes over a crouch
+	    Land  = { Until, Hit }          waits for the feet to touch the floor, then strikes
+	    Shot  = { Speed, Range, Radius, Up, Gravity, Ground, Eats, Burst, ...a Hit's numbers }. Up + Gravity = thrown in an
+	            arc; Eats = destroys this many enemy projectiles on its way; Burst = a Zone it leaves where it ends
+	    Zone  = { Ahead, Width, Height, Arm, Time, Hit or Slow, Once, Look }   a place on the floor (Width: each side)
+	    Wall  = { Ahead, Width, Height, Time, Hp }   solid: stops bodies and enemy shots
+	    Blink = { To = "Behind" | "Above" | "Back", Range, Dist, Rise }   moves the body in an instant
+	  Slow = { Time, Mul } on a Hit or Zone: they walk and run at Mul of their speed
+	  Cpu = { Near, Far, Air, Threat }  when the CPU uses it: distance in studs; Air = the rival is in the air;
+	          Threat = in answer to an attack
+	}
+	Kinds[kind] = { Label, Icon }      Order = { "Q", "E" }
+]]
+local Abilities = {}
+
+Abilities.Order = { "Q", "E" }
+Abilities.MinCooldown, Abilities.MaxCooldown = 3, 8
+
+Abilities.Kinds = {
+	Rush = { Label = "RUSH", Icon = "Dash" },
+	Shot = { Label = "PROJECTILE", Icon = "Wave" },
+	Rise = { Label = "UPPERCUT", Icon = "Rise" },
+	Beam = { Label = "BEAM", Icon = "Beam" },
+	Trap = { Label = "TRAP", Icon = "Trap" },
+	Blink = { Label = "TELEPORT", Icon = "Blink" },
+	Counter = { Label = "COUNTER", Icon = "Shield" },
+	Slam = { Label = "LEAP SLAM", Icon = "Slam" },
+	Wall = { Label = "WALL", Icon = "Wall" },
+	Charge = { Label = "CHARGE", Icon = "Fist" },
+	Push = { Label = "PUSH", Icon = "Burst" },
+}
+
+Abilities.List = {
+	KODI = {
+		Q = { Name = "MAUL RUSH", Kind = "Rush", Text = "Three claw swipes while running in", Sound = "Claw", Cooldown = 4,
+			Startup = 0.14, Active = 0.38, Recovery = 0.3, Drive = { { 0.08, 0.48, 5.5 } },
+			Show = { { 0, "J1" }, { 0.24, "J2" }, { 0.4, "special1" } },
+			Steps = {
+				{ At = 0.14, Hit = { Reach = 3.4, Height = 3.6, Damage = 4, Knock = 3, HitStun = 0.36, Look = "Claw" } },
+				{ At = 0.29, Hit = { Reach = 3.4, Height = 3.6, Damage = 4, Knock = 3, HitStun = 0.38, Look = "Claw" } },
+				{ At = 0.46, Hit = { Reach = 3.7, Height = 4, Damage = 7, Knock = 15, KnockUp = 9, HitStun = 0.58, Look = "Claw" } },
+			}, Cpu = { Near = 0, Far = 7 } },
+		E = { Name = "ELDER ROAR", Kind = "Push", Text = "Shrugs off two hits and roars them away", Sound = "Roar", Cooldown = 6,
+			Startup = 0.28, Active = 0.14, Recovery = 0.36, Armour = { 0, 0.36, 2 },
+			Show = { { 0, "ult_start", 1, 2 }, { 0.28, "special2" } }, Cues = { { At = 0.28, Fx = "Roar", Time = 0.3, Ahead = 2 } },
+			Steps = {
+				{ At = 0.28, Window = 0.14, Hit = { Reach = 5.2, Height = 5, Damage = 7, Knock = 28, KnockUp = 6, HitStun = 0.55, Look = "Roar" } },
+			}, Cpu = { Near = 0, Far = 4.5, Threat = true } },
+	},
+	VOLT = {
+		Q = { Name = "OVERCLOCK", Kind = "Rush", Text = "A lightning-fast rushing punch", Sound = "Zap", Cooldown = 3.5,
+			Startup = 0.12, Active = 0.2, Recovery = 0.3, Drive = { { 0.08, 0.3, 9 } }, Cues = { { At = 0.08, Fx = "Volts", Time = 0.24 } },
+			Steps = {
+				{ At = 0.12, Window = 0.2, Hit = { Reach = 3.2, Height = 3.4, Damage = 13, Knock = 14, KnockUp = 8, HitStun = 0.56, Look = "Shock" } },
+			}, Cpu = { Near = 0, Far = 9.5 } },
+		E = { Name = "VISOR BEAM", Kind = "Beam", Text = "A beam at head height that slows. Duck it", Sound = "Beam", Cooldown = 5,
+			Startup = 0.24, Active = 0.12, Recovery = 0.36, Cues = { { At = 0, Fx = "Charge", Time = 0.24 }, { At = 0.24, Fx = "Beam", Time = 0.12, Ahead = 6.4 } },
+			Steps = {
+				{ At = 0.24, Window = 0.12, Hit = { Reach = 13, Rows = { 2.2, 4.6 }, Duck = true, Damage = 9, Knock = 6, HitStun = 0.42, Slow = { Time = 1.5, Mul = 0.55 }, Look = "Shock" } },
+			}, Cpu = { Near = 5, Far = 12 } },
+	},
+	GANTO = {
+		Q = { Name = "TEMPLE RUSH", Kind = "Rush", Text = "Three palms, the last one sends them back", Sound = "Palm", Cooldown = 4,
+			Startup = 0.14, Active = 0.4, Recovery = 0.32, Drive = { { 0.06, 0.5, 5 } },
+			Show = { { 0, "J1" }, { 0.24, "J2" }, { 0.4, "special1" } },
+			Steps = {
+				{ At = 0.14, Hit = { Reach = 3.4, Height = 3.6, Damage = 4, Knock = 3, HitStun = 0.38, Look = "Palm" } },
+				{ At = 0.31, Hit = { Reach = 3.4, Height = 3.6, Damage = 4, Knock = 3, HitStun = 0.4, Look = "Palm" } },
+				{ At = 0.48, Hit = { Reach = 3.7, Height = 3.8, Damage = 8, Knock = 18, KnockUp = 8, HitStun = 0.6, Look = "PalmBig" } },
+			}, Cpu = { Near = 0, Far = 7 } },
+		E = { Name = "RISING PRAYER", Kind = "Rise", Text = "An uppercut nothing can stop as it starts", Sound = "Palm", Cooldown = 6,
+			Startup = 0.1, Active = 0.16, Recovery = 0.46, Invuln = { 0, 0.26 }, Drive = { { 0.1, 0.26, 1.2 } }, Kicks = { { 0.1, 22 } },
+			Cues = { { At = 0, Fx = "Prayer", Time = 0.26 } },
+			Steps = {
+				{ At = 0.1, Window = 0.16, Hit = { Reach = 3.3, Rows = { 0.8, 7 }, Damage = 11, Knock = 4, KnockUp = 29, HitStun = 0.7, Look = "Palm" } },
+			}, Cpu = { Near = 0, Far = 3.4, Air = true, Threat = true } },
+	},
+	ODO = {
+		Q = { Name = "SEED SHOT", Kind = "Shot", Text = "A thrown seed. Roots hold whoever it finds", Sound = "Seed", Cooldown = 5,
+			Startup = 0.18, Active = 0.06, Recovery = 0.32,
+			Steps = {
+				{ At = 0.18, Shot = { Speed = 20, Range = 22, Radius = 0.9, Up = 11, Gravity = 34, Look = "Seed",
+					Burst = { Arm = 0.12, Time = 0.35, Width = 1.7, Height = 2.6, Once = true, Look = "Roots", Hit = { Damage = 12, Knock = 0, KnockUp = 0, HitStun = 0.85, Look = "Roots" } } } },
+			}, Cpu = { Near = 5, Far = 13 } },
+		E = { Name = "SPROUT UPPER", Kind = "Rise", Text = "A pillar of vines shoots up in front", Sound = "Seed", Cooldown = 5,
+			Startup = 0.16, Active = 0.18, Recovery = 0.34, Cues = { { At = 0.04, Fx = "Leaves", Time = 0.12, Ahead = 2.8 } },
+			Steps = {
+				{ At = 0.16, Zone = { Ahead = 2.8, Width = 1.3, Height = 7.5, Arm = 0, Time = 0.3, Once = true, Look = "Vine", Hit = { Damage = 11, Knock = 3, KnockUp = 28, HitStun = 0.7, Look = "Roots" } } },
+			}, Cpu = { Near = 0, Far = 4.2, Air = true } },
+	},
+	BRAKKA = {
+		Q = { Name = "CLEAVER CHARGE", Kind = "Rush", Text = "A charge that ignores one hit", Sound = "Cleave", Cooldown = 6,
+			Startup = 0.22, Active = 0.2, Recovery = 0.38, Drive = { { 0.1, 0.42, 10 } }, Armour = { 0, 0.42, 1 },
+			Steps = {
+				{ At = 0.22, Window = 0.2, Hit = { Reach = 3.6, Height = 3.8, Damage = 15, Knock = 17, KnockUp = 8, HitStun = 0.6, Look = "Chop" } },
+			}, Cpu = { Near = 0, Far = 10, Threat = true } },
+		E = { Name = "SKYWARD CHOP", Kind = "Rise", Text = "Launches them: jump after for a combo", Sound = "Cleave", Cooldown = 5,
+			Startup = 0.18, Active = 0.1, Recovery = 0.36, Drive = { { 0.06, 0.2, 1.4 } },
+			Steps = {
+				{ At = 0.18, Window = 0.1, Hit = { Reach = 3.9, Rows = { 0.5, 8 }, Damage = 12, Knock = 2, KnockUp = 32, HitStun = 0.78, Launcher = true, Look = "Chop" } },
+			}, Cpu = { Near = 0, Far = 3.8, Air = true } },
+	},
+	SEIRYU = {
+		Q = { Name = "SCROLL SEAL", Kind = "Trap", Text = "A seal that waits on the floor", Sound = "Seal", Cooldown = 6,
+			Startup = 0.2, Active = 0.06, Recovery = 0.3,
+			Steps = {
+				{ At = 0.2, Zone = { Ahead = 4.5, Width = 1.3, Height = 4, Arm = 0.3, Time = 4, Once = true, Look = "Seal", Hit = { Damage = 11, Knock = 2, KnockUp = 16, HitStun = 0.7, Look = "SealBig" } } },
+			}, Cpu = { Near = 3, Far = 10 } },
+		E = { Name = "SAGE ASCENT", Kind = "Blink", Text = "Appears above them and strikes down", Sound = "Seal", Cooldown = 6.5,
+			Startup = 0.36, Active = 0.5, Recovery = 0.34, Invuln = { 0.1, 0.32 }, Kicks = { { 0.36, -58 } },
+			Show = { { 0, "special2", 1, 2 }, { 0.16, "rise" }, { 0.36, "Spike" }, { 0.86, "land" } },
+			Steps = {
+				{ At = 0.16, Blink = { To = "Above", Range = 13, Dist = 4, Rise = 6.5 } },
+				{ At = 0.38, Land = { Until = 1.1, Hit = { Reach = 3.4, Both = true, Height = 3, Damage = 14, Knock = 9, KnockUp = 15, HitStun = 0.62, Look = "SealBig" } } },
+			}, Cpu = { Near = 4, Far = 12 } },
+	},
+	MARLO = {
+		Q = { Name = "LANTERN TOSS", Kind = "Shot", Text = "A lantern that bursts where it lands", Sound = "Lantern", Cooldown = 5,
+			Startup = 0.16, Active = 0.06, Recovery = 0.32,
+			Steps = {
+				{ At = 0.16, Shot = { Speed = 19, Range = 24, Radius = 0.9, Up = 15, Gravity = 42, Look = "Lantern",
+					Burst = { Arm = 0, Time = 0.16, Width = 2.5, Height = 3.8, Once = true, Look = "Blaze", Hit = { Damage = 13, Knock = 11, KnockUp = 14, HitStun = 0.6, Look = "LanternBig" } } } },
+			}, Cpu = { Near = 5, Far = 13 } },
+		E = { Name = "STREET RUSH", Kind = "Rush", Text = "A shoulder dash that shoves them far", Sound = "Punch", Cooldown = 4,
+			Startup = 0.1, Active = 0.22, Recovery = 0.28, Drive = { { 0.06, 0.32, 8.5 } },
+			Steps = {
+				{ At = 0.1, Window = 0.22, Hit = { Reach = 2.9, Height = 3.4, Damage = 10, Knock = 22, KnockUp = 5, HitStun = 0.55, Look = "Punch" } },
+			}, Cpu = { Near = 0, Far = 9 } },
+	},
+	NYX = {
+		Q = { Name = "SIGNAL PULSE", Kind = "Shot", Text = "The fastest shot in the tournament", Sound = "Zap", Cooldown = 3.5,
+			Startup = 0.14, Active = 0.06, Recovery = 0.28,
+			Steps = {
+				{ At = 0.14, Shot = { Speed = 54, Range = 24, Radius = 0.9, Damage = 9, Knock = 9, KnockUp = 4, HitStun = 0.46, Look = "Pulse" } },
+			}, Cpu = { Near = 5, Far = 20 } },
+		E = { Name = "STATIC HOP", Kind = "Blink", Text = "Hops back and leaves a live wire behind", Sound = "Blink", Cooldown = 7,
+			Startup = 0.12, Active = 0.06, Recovery = 0.24, Invuln = { 0.04, 0.22 },
+			Steps = {
+				{ At = 0.1, Zone = { Ahead = 0, Width = 1.3, Height = 4, Arm = 0.16, Time = 4, Once = true, Look = "Static", Hit = { Damage = 8, Knock = 0, KnockUp = 0, HitStun = 0.8, Look = "Shock" } } },
+				{ At = 0.12, Blink = { To = "Back", Dist = 5.5 } },
+			}, Cpu = { Near = 0, Far = 3.2, Threat = true } },
+	},
+	RIME = {
+		Q = { Name = "FROST LINE", Kind = "Shot", Text = "Ice races along the floor and slows. Jump it", Sound = "Ice", Cooldown = 4.5,
+			Startup = 0.18, Active = 0.06, Recovery = 0.32,
+			Steps = {
+				{ At = 0.18, Shot = { Speed = 26, Range = 17, Radius = 1, Ground = true, Damage = 10, Knock = 5, KnockUp = 9, HitStun = 0.5, Slow = { Time = 1.4, Mul = 0.55 }, Look = "IceWave" } },
+			}, Cpu = { Near = 4, Far = 14 } },
+		E = { Name = "GLACIER WALL", Kind = "Wall", Text = "A wall of ice for 2 seconds", Sound = "Ice", Cooldown = 8,
+			Startup = 0.2, Active = 0.1, Recovery = 0.26, Cues = { { At = 0, Fx = "IceClaws", Time = 0.2 } },
+			Steps = {
+				{ At = 0.2, Window = 0.1, Hit = { Reach = 4.2, Height = 4, Damage = 5, Knock = 12, KnockUp = 6, HitStun = 0.42, Look = "IceWave" } },
+				{ At = 0.22, Wall = { Ahead = 3, Width = 0.6, Height = 6, Time = 2, Hp = 3, Look = "IceWall" } },
+			}, Cpu = { Near = 0, Far = 4, Threat = true } },
+	},
+	LIN = {
+		Q = { Name = "CHARM TOSS", Kind = "Shot", Text = "Eats one enemy projectile on its way", Sound = "Bell", Cooldown = 4,
+			Startup = 0.14, Active = 0.06, Recovery = 0.3,
+			Steps = {
+				{ At = 0.14, Shot = { Speed = 28, Range = 22, Radius = 1.1, Eats = 1, Damage = 10, Knock = 9, KnockUp = 5, HitStun = 0.5, Look = "Charm" } },
+			}, Cpu = { Near = 5, Far = 18 } },
+		E = { Name = "LOTUS PALM", Kind = "Counter", Text = "Catches a strike and answers with a palm", Sound = "Bell", Cooldown = 6,
+			Startup = 0.05, Active = 0.4, Recovery = 0.32, Show = { { 0, "block_hold" }, { 0.45, "special2", 3 } }, Cues = { { At = 0, Fx = "Lotus", Time = 0.42 } },
+			Counter = { 0.03, 0.45, { Damage = 15, Knock = 18, KnockUp = 10, HitStun = 0.7, Look = "PalmPink" } },
+			Steps = {}, Cpu = { Near = 0, Far = 4, Threat = true } },
+	},
+	TINK = {
+		Q = { Name = "PISTON PUNCH", Kind = "Charge", Text = "Hold it: the longer, the harder", Sound = "Piston", Cooldown = 5,
+			Startup = 0.1, Active = 0.1, Recovery = 0.34, Drive = { { 0.04, 0.2, 4 } }, Charge = { Max = 0.8, Damage = 2.2, Knock = 1.9 },
+			Steps = {
+				{ At = 0.1, Window = 0.1, Hit = { Reach = 3.7, Height = 3.6, Damage = 9, Knock = 11, KnockUp = 6, HitStun = 0.52, Look = "Piston", ChargedLook = "PistonBig" } },
+			}, Cpu = { Near = 0, Far = 5 } },
+		E = { Name = "SPRING UPPER", Kind = "Rise", Text = "A coiled jump that carries them high", Sound = "Spring", Cooldown = 4.5,
+			Startup = 0.14, Active = 0.2, Recovery = 0.34, Drive = { { 0.14, 0.34, 2 } }, Kicks = { { 0.14, 29 } },
+			Steps = {
+				{ At = 0.14, Window = 0.2, Hit = { Reach = 3.2, Rows = { 0.6, 6 }, Damage = 11, Knock = 4, KnockUp = 30, HitStun = 0.72, Look = "Piston" } },
+			}, Cpu = { Near = 0, Far = 3.6, Air = true } },
+	},
+	AUREL = {
+		Q = { Name = "SUNWING LUNGE", Kind = "Rush", Text = "A long thrust across half the stage", Sound = "Wing", Cooldown = 4.5,
+			Startup = 0.16, Active = 0.22, Recovery = 0.34, Drive = { { 0.12, 0.38, 11.5 } },
+			Steps = {
+				{ At = 0.16, Window = 0.22, Hit = { Reach = 3.9, Height = 3.6, Damage = 13, Knock = 13, KnockUp = 8, HitStun = 0.55, Look = "GoldSlash" } },
+			}, Cpu = { Near = 2, Far = 12 } },
+		E = { Name = "RADIANT ARC", Kind = "Rise", Text = "A blade of light for anyone in the air", Sound = "Wing", Cooldown = 5,
+			Startup = 0.12, Active = 0.16, Recovery = 0.36, Cues = { { At = 0.12, Fx = "Arc", Time = 0.16, Ahead = 1.6 } },
+			Steps = {
+				{ At = 0.12, Window = 0.16, Hit = { Reach = 4.6, Rows = { 2, 10.5 }, Damage = 12, Knock = 10, KnockUp = 18, HitStun = 0.62, Look = "GoldSlash" } },
+			}, Cpu = { Near = 0, Far = 4.4, Air = true } },
+	},
+	PIP = {
+		Q = { Name = "INKBLOT", Kind = "Trap", Text = "Leaves a puddle that slows them", Sound = "Ink", Cooldown = 7,
+			Startup = 0.16, Active = 0.06, Recovery = 0.28,
+			Steps = {
+				{ At = 0.16, Shot = { Speed = 17, Range = 20, Radius = 0.9, Up = 8, Gravity = 38, Damage = 6, Knock = 3, HitStun = 0.4, Look = "Ink",
+					Burst = { Arm = 0, Time = 4, Width = 2.8, Height = 1.2, Look = "Puddle", Slow = { Time = 0.35, Mul = 0.5 } } } },
+			}, Cpu = { Near = 3, Far = 11 } },
+		E = { Name = "CHAPTER RUSH", Kind = "Rush", Text = "Dashes straight through them", Sound = "Ink", Cooldown = 5,
+			Startup = 0.1, Active = 0.24, Recovery = 0.24, Drive = { { 0.08, 0.34, 11 } }, Invuln = { 0.06, 0.32 }, Cues = { { At = 0.08, Fx = "InkTrail", Time = 0.26 } },
+			Steps = {
+				{ At = 0.1, Window = 0.22, Hit = { Reach = 2.6, Height = 3.4, Damage = 9, Knock = 2, KnockUp = 12, HitStun = 0.58, Look = "Ink" } },
+			}, Cpu = { Near = 0, Far = 8, Threat = true } },
+	},
+	GRIMHOLD = {
+		Q = { Name = "SHOCKWAVE", Kind = "Shot", Text = "The hammer sends a wave along the floor", Sound = "Quake", Cooldown = 5,
+			Startup = 0.26, Active = 0.06, Recovery = 0.38, Cues = { { At = 0.24, Fx = "Crack", Time = 0.2, Ahead = 2 } },
+			Steps = {
+				{ At = 0.26, Shot = { Speed = 23, Range = 16, Radius = 1.1, Ground = true, Damage = 12, Knock = 7, KnockUp = 18, HitStun = 0.6, Look = "Quake" } },
+			}, Cpu = { Near = 4, Far = 14 } },
+		E = { Name = "ANVIL DROP", Kind = "Slam", Text = "Leaps in and lands on both sides", Sound = "Quake", Cooldown = 7,
+			Startup = 0.16, Active = 0.66, Recovery = 0.4, Drive = { { 0.16, 0.6, 6.5 } }, Kicks = { { 0.16, 33 }, { 0.56, -62 } },
+			Show = { { 0, "crouch_idle" }, { 0.16, "rise" }, { 0.5, "Spike", 1, 3 }, { 0.78, "special2", 3 } },
+			Steps = {
+				{ At = 0.58, Land = { Until = 1.3, Hit = { Reach = 4.2, Both = true, Height = 2.6, Damage = 16, Knock = 11, KnockUp = 16, HitStun = 0.66, Look = "Quake" } } },
+			}, Cpu = { Near = 4, Far = 9 } },
+	},
+	TESSHIN = {
+		Q = { Name = "IAI FLASH", Kind = "Rush", Text = "One step, one cut, already past them", Sound = "Blade", Cooldown = 5,
+			Startup = 0.24, Active = 0.12, Recovery = 0.4, Drive = { { 0.24, 0.36, 8.5 } }, Cues = { { At = 0.24, Fx = "RedLine", Time = 0.2 } },
+			Steps = {
+				{ At = 0.24, Window = 0.12, Hit = { Reach = 3.8, Height = 3.4, Damage = 15, Knock = 7, KnockUp = 8, HitStun = 0.6, Look = "RedSlash" } },
+			}, Cpu = { Near = 1, Far = 9 } },
+		E = { Name = "THREAD CUT", Kind = "Counter", Text = "Waits. Cuts back at whoever swings", Sound = "Blade", Cooldown = 6,
+			Startup = 0.04, Active = 0.34, Recovery = 0.36, Show = { { 0, "special1", 1, 1 }, { 0.38, "special2", 3 } }, Cues = { { At = 0, Fx = "RedGlint", Time = 0.36 } },
+			Counter = { 0.02, 0.38, { Damage = 17, Knock = 12, KnockUp = 8, HitStun = 0.7, Look = "RedSlash" } },
+			Steps = {}, Cpu = { Near = 0, Far = 4, Threat = true } },
+	},
+	KAGE = {
+		Q = { Name = "SHADOW STEP", Kind = "Blink", Text = "Steps behind them and strikes", Sound = "Shadow", Cooldown = 5.5,
+			Startup = 0.34, Active = 0.08, Recovery = 0.32, Invuln = { 0.1, 0.24 }, Cues = { { At = 0, Fx = "Shadows", Time = 0.2 } },
+			Steps = {
+				{ At = 0.14, Blink = { To = "Behind", Range = 12, Dist = 2.4 } },
+				{ At = 0.34, Hit = { Reach = 3.6, Height = 3.6, Damage = 11, Knock = 9, KnockUp = 6, HitStun = 0.56, Look = "ShadowSlash" } },
+			}, Cpu = { Near = 3, Far = 11 } },
+		E = { Name = "TWIN RISE", Kind = "Rise", Text = "Two rising cuts, one after the other", Sound = "Blade", Cooldown = 5,
+			Startup = 0.1, Active = 0.3, Recovery = 0.34, Drive = { { 0.1, 0.36, 1.6 } }, Kicks = { { 0.1, 23 } },
+			Show = { { 0, "Launch" }, { 0.24, "special2" } },
+			Steps = {
+				{ At = 0.1, Hit = { Reach = 3.2, Rows = { 0.6, 6 }, Damage = 6, Knock = 2, KnockUp = 23, HitStun = 0.6, Look = "ShadowSlash" } },
+				{ At = 0.29, Window = 0.1, Hit = { Reach = 3.4, Rows = { -1, 6 }, Damage = 7, Knock = 5, KnockUp = 22, HitStun = 0.62, Look = "ShadowSlash" } },
+			}, Cpu = { Near = 0, Far = 3.4, Air = true } },
+	},
+	VESPER = {
+		Q = { Name = "KNIFE FAN", Kind = "Shot", Text = "Three knives, spread out", Sound = "Knife", Cooldown = 4,
+			Startup = 0.16, Active = 0.06, Recovery = 0.32,
+			Steps = {
+				{ At = 0.16, Shot = { Speed = 40, Range = 16, Radius = 0.7, Damage = 6, Knock = 5, HitStun = 0.42, Look = "Knife" } },
+				{ At = 0.16, Shot = { Speed = 38, Range = 16, Radius = 0.7, Up = 9, Damage = 5, Knock = 5, HitStun = 0.42, Look = "Knife" } },
+				{ At = 0.16, Shot = { Speed = 35, Range = 16, Radius = 0.7, Up = 18, Damage = 5, Knock = 5, HitStun = 0.42, Look = "Knife" } },
+			}, Cpu = { Near = 4, Far = 12 } },
+		E = { Name = "DUSK STEP", Kind = "Shot", Text = "Flips out of reach and throws a knife", Sound = "Knife", Cooldown = 5,
+			Startup = 0.3, Active = 0.06, Recovery = 0.26, Drive = { { 0.04, 0.32, -5.5 } }, Kicks = { { 0.04, 16 } }, Invuln = { 0, 0.26 },
+			Show = { { 0, "dodge_back" }, { 0.24, "special2", 2 } },
+			Steps = {
+				{ At = 0.3, Shot = { Speed = 42, Range = 16, Radius = 0.8, Up = -5, Damage = 9, Knock = 9, KnockUp = 4, HitStun = 0.48, Look = "Knife" } },
+			}, Cpu = { Near = 0, Far = 4, Threat = true } },
+	},
+}
+
+-- each becomes moves for DuelConfig.Moves: "Q_NAME" / "E_NAME", with "_HOLD" (the wind-up while a charge is held)
+-- and "_HIT" (the answer of a counter). Total damage, reach and stun of the whole move are worked out for frame data
+-- and the CPU. OLD = frames of the old art (used only if the v2 art is turned off)
+local OLD = {
+	Pre = { { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 }, { "attack", 5 }, { "attack", 6 } },
+}
+local STRIKE = { "Damage", "Knock", "KnockUp", "HitStun", "Reach", "Height", "Rows", "Both" }
+
+local function finish(info, key, first, meter)
+	info.Key, info.Special, info.Ability, info.Meter = key, true, true, info.Meter or meter
+	info.Follow = not first or nil -- (missions count one ability, not each of its blows)
+	info.Knock, info.HitStun, info.Damage = info.Knock or 0, info.HitStun or 0, info.Damage or 0
+	return info
+end
+
+function Abilities.Build(name, slot, moves)
+	local a = Abilities.List[name][slot]
+	local key = slot .. "_" .. name
+	local m = {
+		Special = true, Ability = true, Slot = slot == "Q" and 1 or 2, Fighter = name, Key = key, Title = a.Name, Kind = a.Kind, Text = a.Text,
+		Startup = a.Startup, Active = a.Active, Recovery = a.Recovery, Cooldown = a.Cooldown, Drive = a.Drive or {}, Kicks = a.Kicks or {},
+		Steps = a.Steps, Cues = a.Cues or {}, Show = a.Show, Invuln = a.Invuln, Armour = a.Armour, Counter = a.Counter, Charge = a.Charge,
+		Sound = a.Sound, Cpu = a.Cpu, Damage = 0, HitStun = 0, Knock = 0, Meter = 8, Pre = OLD.Pre, Hit = OLD.Hit, Post = OLD.Post,
+	}
+	local blows = {}
+	for _, step in ipairs(a.Steps) do
+		local info = step.Hit or step.Shot or (step.Land and step.Land.Hit) or (step.Zone and step.Zone.Hit)
+		if info then
+			table.insert(blows, info)
+			if step.Shot then
+				info.Shot = { Speed = info.Speed, Range = info.Range, Radius = info.Radius, Up = info.Up, Gravity = info.Gravity,
+					Ground = info.Ground, Eats = info.Eats, Burst = info.Burst, Look = info.Look }
+				if info.Burst and info.Burst.Hit then -- (it hurts by what it leaves, not by touching)
+					blows[#blows] = info.Burst.Hit
+				end
+				m.Shot = m.Shot or info.Shot
+			end
+		end
+		if step.Zone and step.Zone.Hit then
+			m.Reach = step.Zone.Ahead + step.Zone.Width
+		end
+	end
+	if a.Counter then
+		table.insert(blows, a.Counter[3])
+	end
+	for i, info in ipairs(blows) do
+		finish(info, key .. ":" .. i, i == 1, math.max(3, math.floor(8 / #blows + 0.5)))
+		m.Damage += info.Damage
+		m.HitStun, m.Knock, m.KnockUp = info.HitStun, info.Knock, info.KnockUp
+		if i == 1 or not m.Reach then
+			for _, k in ipairs({ "Reach", "Height", "Rows", "Both" }) do
+				m[k] = info[k] ~= nil and info[k] or m[k]
+			end
+		end
+	end
+	for _, step in ipairs(a.Steps) do
+		if step.Shot and not step.Shot.Key then
+			finish(step.Shot, key .. ":s", false, 3)
+		end
+	end
+	moves[key] = m
+	if a.Charge then
+		moves[key .. "_HOLD"] = { Special = true, Ability = true, Hold = true, Into = key, Slot = m.Slot, Fighter = name, Key = key, Startup = a.Charge.Max, Active = 0.05, Recovery = 0.05,
+			Cooldown = a.Cooldown, Drive = {}, Kicks = {}, Steps = {}, Cues = { { At = 0, Fx = "Spark", Time = a.Charge.Max } }, Sound = "Charge", Show = { { 0, slot == "Q" and "special1" or "special2", 1, 1 } },
+			Damage = 0, HitStun = 0, Knock = 0, Meter = 0, Pre = OLD.Pre, Hit = OLD.Pre, Post = OLD.Pre }
+	end
+	if a.Counter then
+		moves[key .. "_HIT"] = { Special = true, Ability = true, Answer = true, Slot = m.Slot, Fighter = name, Key = key, Startup = 0.06, Active = 0.1, Recovery = 0.26, Cooldown = a.Cooldown,
+			Drive = {}, Kicks = {}, Steps = {}, Cues = {}, Sound = a.Sound, Damage = 0, HitStun = 0, Knock = 0, Meter = 0, Pre = OLD.Pre, Hit = OLD.Hit, Post = OLD.Post }
+	end
+	return key, a
+end
+
+return Abilities
+]==],
 ["Boxes"] = [==[--[[
 	BOXES  (ReplicatedStorage.Duels.Boxes)   where a fighter can hit and be hit, taken from the drawn frame
 	tools/duel_fighters_v2.py measures every frame: Hurt (the body, not the weapon) and, on the impact frame of
@@ -1787,7 +2142,7 @@ function Boxes.Hit(fighterId, name, face, skin)
 	elseif m.Height and (m.Steps or type(name) == "table") then
 		lo, hi = 0, math.max(hi, m.Height + 1)
 	end
-	local l, r = -B.Back, math.max(reach, 0.6)
+	local l, r = m.Both and -math.max(reach, 0.6) or -B.Back, math.max(reach, 0.6) -- (Both: a landing hits either side)
 	if face < 0 then
 		l, r = -r, -l
 	end
@@ -2565,11 +2920,8 @@ DuelConfig.Moves = {
 	-- DASH ATTACK: LIGHT during a dash; tested all along its path
 	DashHit = { Heavy = true, Dashing = true, Damage = 11, Startup = 0.1, Active = 0.16, Recovery = 0.3, Reach = 3.4, Height = 3.4, Knock = 14, KnockUp = 8, HitStun = 0.5, Lunge = 6, Meter = 8,
 		Pre = { { "dodge", 1 }, { "dodge", 2 } }, Hit = { { "dodge", 3 }, { "attack", 3 } }, Post = { { "attack", 5 }, { "attack", 6 } } },
-	Dash = { Special = true, Damage = 12, Startup = 0.12, Active = 0.22, Recovery = 0.28, Reach = 2.8, Height = 3.4, Knock = 14, KnockUp = 8, HitStun = 0.55, Lunge = 11, Sweep = true, Cooldown = 2.5, Meter = 8,
-		Pre = { { "dodge", 1 }, { "dodge", 2 } }, Hit = { { "dodge", 3 }, { "attack", 3 } }, Post = { { "attack", 5 }, { "attack", 6 } } },
-	Wave = { Special = true, Damage = 10, Startup = 0.14, Active = 0.06, Recovery = 0.3, Knock = 10, KnockUp = 6, HitStun = 0.5, Cooldown = 3, Meter = 8,
-		Shot = { Speed = 30, Range = 26, Radius = 1.1 },
-		Pre = { { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 }, { "attack", 5 } } },
+	-- RISE: the shared recovery jump of KNOCKOUT (Combat.Recover), the same for every fighter. Their own two abilities
+	-- are Q_<NAME> and E_<NAME>, built from Abilities.lua below
 	Rise = { Special = true, Damage = 11, Startup = 0.08, Active = 0.16, Recovery = 0.34, Reach = 3.2, Height = 5, Knock = 4, KnockUp = 30, HitStun = 0.7, Jump = 22, Sweep = true, Cooldown = 3.5, Meter = 8,
 		Pre = { { "jump", 1 } }, Hit = { { "attack", 3 }, { "jump", 3 } }, Post = { { "jump", 4 }, { "fall", 1 } } },
 	-- (each fighter's ULTIMATE is its own move, Ult_<NAME>, built from DuelConfig.Ultimates below)
@@ -2590,8 +2942,8 @@ DuelConfig.Camera = {
 local function rgb(r, g, b)
 	return Color3.fromRGB(r, g, b)
 end
--- Kit: their two specials (U, I) and ultimate (O). Each special is one of the shared move types in
--- DuelConfig.Moves (Dash = a rushing strike, Wave = a projectile, Rise = a launching uppercut); the names are theirs.
+-- Kit: Ult = the ultimate's name. Their two abilities (Abilities.lua) are added below: S1 / S2 the move names
+-- ("Q_KODI", "E_KODI"), S1Name / S2Name what they are called.
 -- Lore: shown on the select screen. The Moonlit Shrine Tournament is held once a decade, under a full moon, on the shrine's
 -- platform; whoever lights the Last Lantern is granted one wish.
 DuelConfig.Tournament = "The Moonlit Shrine Tournament"
@@ -2599,66 +2951,74 @@ DuelConfig.Roster = {
 	-- slot 1: KODI since C58 (the user's own design). Before: KAZE (until C55; his art and files stay in assets/
 	-- and tools/), then HOKU. Progression.Renamed carries saved KAZE / HOKU progress over to KODI.
 	{ Name = "KODI", Title = "Frostclaw", HoldPose = true, Style = "Claw gauntlets", Accent = rgb(184, 122, 66),
-		Kit = { S1 = "Dash", S1Name = "MAUL RUSH", S2 = "Rise", S2Name = "HUNTER'S UPPER", Ult = "WINTER BEAR" },
+		Kit = { Ult = "WINTER BEAR" },
 		Lore = "A northern hunter in the pelt of the bear that nearly won. The claws came out of the old glacier and glow cold blue. KODI wants the Last Lantern to wake the ice, and RIME wants KODI off it." },
 	{ Name = "VOLT", Title = "Steel Visor", Style = "Armoured striking", Accent = rgb(80, 200, 240),
-		Kit = { S1 = "Dash", S1Name = "OVERCLOCK", S2 = "Wave", S2Name = "VISOR BEAM", Ult = "FULL DISCHARGE" },
+		Kit = { Ult = "FULL DISCHARGE" },
 		Lore = "A city guard whose visor was built by TINK. It predicts punches, and it also records every fight for a buyer he will not name. He entered to pay off the suit. NYX keeps hacking his feed, and he cannot prove it." },
 	{ Name = "GANTO", Title = "Iron Prayer", Style = "Temple boxing", Accent = rgb(232, 176, 60),
-		Kit = { S1 = "Rise", S1Name = "RISING PRAYER", S2 = "Dash", S2Name = "TEMPLE RUSH", Ult = "HUNDRED PALM SUTRA" },
+		Kit = { Ult = "HUNDRED PALM SUTRA" },
 		Lore = "The temple sent him to stop the wish being misused. He prays before every match and apologises after. He keeps an eye on GRIMHOLD, who broke the temple gate twenty years ago." },
 	{ Name = "ODO", Title = "Forest Warden", Style = "Hooked-staff tricks", Accent = rgb(120, 170, 70),
-		Kit = { S1 = "Wave", S1Name = "SEED SHOT", S2 = "Rise", S2Name = "SPROUT UPPER", Ult = "FOREST'S WRATH" },
+		Kit = { Ult = "FOREST'S WRATH" },
 		Lore = "Keeper of the Verdant Ruins, the temple the forest swallowed behind the shrine. Loggers are coming, and he means to wish the forest out of every map. LIN brings him charms; BRAKKA's family cut his trees for three generations." },
 	{ Name = "BRAKKA", Title = "Fur and Iron", Style = "Great cleaver", Accent = rgb(236, 112, 40),
-		Kit = { S1 = "Dash", S1Name = "CLEAVER CHARGE", S2 = "Rise", S2Name = "SKYWARD CHOP", Ult = "GRANDMOTHER'S FURY" },
+		Kit = { Ult = "GRANDMOTHER'S FURY" },
 		Lore = "Fights with the cleaver his grandmother carried to the last tournament. She lost in the final to someone in a silver robe. He thinks it was SEIRYU. SEIRYU will not say." },
 	{ Name = "SEIRYU", Title = "Silver Sage", Style = "Scroll arts", Accent = rgb(170, 160, 230),
-		Kit = { S1 = "Wave", S1Name = "SCROLL SEAL", S2 = "Rise", S2Name = "SAGE ASCENT", Ult = "SILVER SUTRA STORM" },
+		Kit = { Ult = "SILVER SUTRA STORM" },
 		Lore = "Older than anyone guesses. Has watched four tournaments and won one. This time Seiryu enters to make sure the wish is not used the way theirs was. PIP follows them around with a notebook." },
 	{ Name = "MARLO", Title = "Lantern Runner", Style = "Street scrapping", Accent = rgb(60, 130, 220),
-		Kit = { S1 = "Wave", S1Name = "LANTERN TOSS", S2 = "Dash", S2Name = "STREET RUSH", Ult = "LIGHTS OUT" },
+		Kit = { Ult = "LIGHTS OUT" },
 		Lore = "Delivered lanterns to the shrine and walked into the bracket by mistake. He is still winning. TINK fixes his lantern for free; VESPER keeps trying to buy it." },
 	{ Name = "NYX", Title = "Night Signal", Style = "Gadget glove", Accent = rgb(150, 90, 230),
-		Kit = { S1 = "Wave", S1Name = "SIGNAL PULSE", S2 = "Rise", S2Name = "STATIC HOP", Ult = "FEEDBACK LOOP" },
+		Kit = { Ult = "FEEDBACK LOOP" },
 		Lore = "A runaway who taps every signal in the city. Nyx heard VOLT's visor is sending fight data somewhere and followed the signal to the shrine, to find out who is listening." },
 	-- slot 9: RIME since C58 (the user's own design). HAYATE left the roster; his entry waits in
 	-- DuelConfig.Reserve for a future release, and Progression.Renamed carries saved HAYATE progress to RIME.
 	{ Name = "RIME", Title = "Frost Blade", HoldPose = true, Style = "Ice sword", Accent = rgb(120, 188, 236),
-		Kit = { S1 = "Dash", S1Name = "FROST LINE", S2 = "Rise", S2Name = "ICICLE RISE", Ult = "WHITE SILENCE" },
+		Kit = { Ult = "WHITE SILENCE" },
 		Lore = "Guards the frozen road to the shrine with a sword of ice that never melts. Every fighter here walked past RIME except KAGE, so RIME came down to find out how, and to keep KODI off the glacier." },
 	{ Name = "LIN", Title = "Charm Keeper", Style = "Talisman palm", Accent = rgb(80, 180, 120),
-		Kit = { S1 = "Wave", S1Name = "CHARM TOSS", S2 = "Dash", S2Name = "LOTUS PALM", Ult = "RINGING BELLS" },
+		Kit = { Ult = "RINGING BELLS" },
 		Lore = "Her charms ring before trouble arrives, and this year they have not stopped. She came to find what is coming. ODO is her oldest friend; TESSHIN's sword makes her bells go silent, which frightens her more." },
 	{ Name = "TINK", Title = "Spark Wrench", Style = "Gauntlet brawling", Accent = rgb(200, 130, 60),
-		Kit = { S1 = "Dash", S1Name = "PISTON PUNCH", S2 = "Rise", S2Name = "SPRING UPPER", Ult = "GEAR GRINDER" },
+		Kit = { Ult = "GEAR GRINDER" },
 		Lore = "Built VOLT's visor and both of his own gauntlets. Entered to show his inventions to the world, and maybe sell a few. He feels guilty about whatever that visor is doing now." },
 	{ Name = "AUREL", Title = "Sunwing Knight", Style = "Longsword", Accent = rgb(240, 200, 80),
-		Kit = { S1 = "Dash", S1Name = "SUNWING LUNGE", S2 = "Wave", S2Name = "RADIANT ARC", Ult = "DAWNBREAKER" },
+		Kit = { Ult = "DAWNBREAKER" },
 		Lore = "The kingdom's champion, sent to bring the wish home for the crown. He has never lost a duel and has never fought anyone like VESPER. GRIMHOLD trained him, and fought for the other side." },
 	{ Name = "PIP", Title = "Inkbound", Style = "Book and lantern", Accent = rgb(210, 160, 70),
-		Kit = { S1 = "Wave", S1Name = "INKBLOT", S2 = "Dash", S2Name = "CHAPTER RUSH", Ult = "THE FINAL CHAPTER" },
+		Kit = { Ult = "THE FINAL CHAPTER" },
 		Lore = "A young scribe writing the history of the tournament. SEIRYU told him the only way to write it true is to fight in it. He has three pages on each of you already." },
 	{ Name = "GRIMHOLD", Title = "The Anvil", Style = "War hammer", Accent = rgb(150, 160, 170),
-		Kit = { S1 = "Rise", S1Name = "ANVIL DROP", S2 = "Wave", S2Name = "SHOCKWAVE", Ult = "FORGE QUAKE" },
+		Kit = { Ult = "FORGE QUAKE" },
 		Lore = "An old soldier who broke the temple gate in the war and has carried it since. He wants to wish that day undone. AUREL was his student; GANTO has not forgiven him." },
 	{ Name = "TESSHIN", Title = "Red Thread", Style = "Iaido", Accent = rgb(190, 50, 60),
-		Kit = { S1 = "Dash", S1Name = "IAI FLASH", S2 = "Wave", S2Name = "THREAD CUT", Ult = "ONE BREATH" },
+		Kit = { Ult = "ONE BREATH" },
 		Lore = "Draws, strikes and sheathes in one breath. A red thread on his sword ties him to someone he lost. He is looking for KAGE, who wears the other end." },
 	{ Name = "KAGE", Title = "Twin Shadow", Style = "Dual blades", Accent = rgb(70, 110, 190),
-		Kit = { S1 = "Dash", S1Name = "SHADOW STEP", S2 = "Rise", S2Name = "TWIN RISE", Ult = "NIGHT WITHOUT MOON" },
+		Kit = { Ult = "NIGHT WITHOUT MOON" },
 		Lore = "Slipped past RIME's frozen road unseen. Nobody knows what Kage wants. TESSHIN knows who Kage was, and has not decided whether to say it out loud." },
 	{ Name = "VESPER", Title = "Dusk Dealer", Style = "Thrown knives", Accent = rgb(190, 80, 200),
-		Kit = { S1 = "Wave", S1Name = "KNIFE FAN", S2 = "Dash", S2Name = "DUSK STEP", Ult = "LAST CALL" },
+		Kit = { Ult = "LAST CALL" },
 		Lore = "Runs the betting tables under the shrine and fixes the odds by fighting in them. Vesper is the buyer of VOLT's fight data, which NYX is about to find out." },
 }
--- ULTIMATE looks: each fighter's cinematic uses one of the Fx patterns (Gust = wind streaks, Bolt = lightning,
+-- THE ABILITIES: Abilities.lua (names, numbers, timings, looks and sounds of all 34), as moves
+local Abilities = require(script.Parent:WaitForChild("Abilities"))
+DuelConfig.Abilities = Abilities
+for _, r in ipairs(DuelConfig.Roster) do
+	local q, a = Abilities.Build(r.Name, "Q", DuelConfig.Moves)
+	local e, b = Abilities.Build(r.Name, "E", DuelConfig.Moves)
+	r.Kit.S1, r.Kit.S1Name, r.Kit.S2, r.Kit.S2Name = q, a.Name, e, b.Name
+end
+-- ULTIMATE looks: each fighter's cinematic uses one of the Fx patterns (Claws = raking claws, Bolt = lightning,
 -- Palm = a wall of palm rings, Leaf = whirling leaves, Cleave = huge slash arcs, Scroll = sutra glyph rain,
--- Lantern = lantern-light rays, Glitch = signal static, Pierce = spear thrusts, Bell = ringing shockwaves,
+-- Lantern = lantern-light rays, Glitch = signal static, Frost = ice crystals, Bell = ringing shockwaves,
 -- Gear = spinning cogs, Dawn = a sunrise burst, Ink = ink splashes, Quake = cracking ground, Iai = one cut
 -- across the screen, Shadow = night closing in, Cards = a storm of knives) and two colours of their own.
 local ULT = {
-	KODI = { "Gust", rgb(170, 225, 255), rgb(184, 122, 66) }, -- a blizzard of wind streaks
+	KODI = { "Claws", rgb(170, 225, 255), rgb(184, 122, 66) }, -- bear claws raking the screen
 	VOLT = { "Bolt", rgb(120, 230, 255), rgb(255, 255, 255) },
 	GANTO = { "Palm", rgb(255, 210, 90), rgb(255, 250, 220) },
 	ODO = { "Leaf", rgb(140, 210, 80), rgb(80, 140, 50) },
@@ -2666,7 +3026,7 @@ local ULT = {
 	SEIRYU = { "Scroll", rgb(200, 190, 255), rgb(250, 245, 230) },
 	MARLO = { "Lantern", rgb(255, 200, 90), rgb(90, 150, 240) },
 	NYX = { "Glitch", rgb(170, 100, 255), rgb(90, 255, 220) },
-	RIME = { "Pierce", rgb(220, 245, 255), rgb(120, 188, 236) }, -- ice-spear thrusts
+	RIME = { "Frost", rgb(220, 245, 255), rgb(120, 188, 236) }, -- ice crystals closing in
 	LIN = { "Bell", rgb(120, 230, 160), rgb(255, 230, 140) },
 	TINK = { "Gear", rgb(230, 150, 70), rgb(255, 230, 120) },
 	AUREL = { "Dawn", rgb(255, 230, 120), rgb(255, 160, 60) },
@@ -2847,6 +3207,12 @@ for _, r in ipairs(DuelConfig.Roster) do
 	r.Difficulty = t[5]
 end
 
+-- how fast this body may walk or run now: its Speed stat, and any slow on it (attributes SlowUntil, SlowMul)
+function DuelConfig.SpeedOf(model)
+	local slow = (model:GetAttribute("SlowUntil") or 0) > DuelConfig.Now() and (model:GetAttribute("SlowMul") or 1) or 1
+	return DuelConfig.StatMul(model:GetAttribute("FighterId"), "Speed") * slow
+end
+
 -- the multiplier a fighter's stat gives (1 at 3 points)
 function DuelConfig.StatMul(fighterId, stat)
 	local r = DuelConfig.Roster[fighterId or 0]
@@ -2860,8 +3226,19 @@ DuelConfig.RosterCols = 6
 DuelConfig.Sfx = { Hover = 128062630497183, Move = 108561024002096, Select = 136438113574230, Confirm = 72437118662549, Locked = 115003738913160, Wipe = 113516481560617, Back = 107362224004426,
 	-- fight sounds: assets/duels/audio/sfx/*.ogg from tools/duel_audio.py (hit_light -> HitLight, ...)
 	HitLight = 84137447913392, HitHeavy = 111568886594647, Block = 96342804967027, Swing = 101613155750161, Step = 123016558972341, Dash = 73356776909119, Jump = 89650251440912, Land = 112334633578499, Shot = 105839099227065, Ult = 126757445128545, Ko = 91910027581226, Round = 130286986253135, Fight = 98947599524982,
+	-- the abilities' own sounds (Abilities.lua, Sound): assets/duels/audio/sfx/*.ogg, from tools/duel_audio.py --abilities.
+	-- 0 = not uploaded yet: SfxStandIn plays instead
+	Claw = 0, Roar = 0, Zap = 0, Beam = 0, Palm = 0, Seed = 0, Cleave = 0, Seal = 0, Lantern = 0, Punch = 0, Blink = 0, Ice = 0,
+	Bell = 0, Piston = 0, Charge = 0, Spring = 0, Wing = 0, Ink = 0, Quake = 0, Blade = 0, Shadow = 0, Knife = 0,
 	-- defence: parry.ogg, guard_break.ogg, throw.ogg, tech.ogg, burst.ogg
 	Parry = 100051021613100, GuardBreak = 88364589662137, Throw = 108940262905337, Tech = 98767070257446, Burst = 103323818067255 }
+-- a sound with no id yet plays one of the uploaded ones, at its own pitch: { name, pitch }
+DuelConfig.SfxStandIn = {
+	Claw = { "Swing", 1.15 }, Roar = { "Burst", 0.7 }, Zap = { "Shot", 1.35 }, Beam = { "Shot", 0.8 }, Palm = { "Swing", 0.9 }, Seed = { "Jump", 0.8 },
+	Cleave = { "Swing", 0.7 }, Seal = { "Tech", 0.8 }, Lantern = { "Throw", 1.1 }, Punch = { "Dash", 0.95 }, Blink = { "Tech", 1.3 }, Ice = { "Parry", 0.75 },
+	Bell = { "Parry", 0.95 }, Piston = { "Dash", 0.8 }, Charge = { "Tech", 0.6 }, Spring = { "Jump", 1.2 }, Wing = { "Dash", 1.15 }, Ink = { "Land", 0.8 },
+	Quake = { "GuardBreak", 0.7 }, Blade = { "Swing", 1.35 }, Shadow = { "Dash", 0.7 }, Knife = { "Swing", 1.5 },
+}
 -- SHOP: coins are earned in matches (saved per player, ServerScriptService.Duels.Profile) and spent on
 -- cosmetics everyone sees: a BANNER (your colour on the versus and results screens) or a TITLE (a line under
 -- your name there). Robux products are in DuelConfig.Products below.
@@ -3358,9 +3735,9 @@ DuelConfig.Achievements = {
 DuelConfig.Reserve = {
 	HAYATE = {
 		Entry = { Name = "HAYATE", Title = "Glaive of the Pass", Style = "Polearm", Accent = rgb(200, 200, 210),
-		Kit = { S1 = "Dash", S1Name = "PASS THRUST", S2 = "Rise", S2Name = "GLAIVE LIFT", Ult = "NO ONE PASSES" },
+		Kit = { Ult = "NO ONE PASSES" }, -- (his abilities were PASS THRUST and GLAIVE LIFT: write both in Abilities.lua if he returns)
 		Lore = "Guards the only mountain road to the shrine. Every fighter here walked past him, except KAGE, who did not. He came down to find out how." },
-		Ult = { "Pierce", rgb(230, 230, 240), rgb(140, 170, 220) },
+		Ult = { "Iai", rgb(230, 230, 240), rgb(140, 170, 220) },
 		Stats = { 4, 3, 3, 2, "Medium" },
 		Sheet = 125527862145984, -- his uploaded fighter_09_1.png
 		Ending = { Title = "THE PASS STAYS OPEN", Lines = {
@@ -4735,8 +5112,14 @@ function FrameData.Of(name)
 		damage = m.Damage * (m.Hits - 1) + (m.FinalDamage or m.Damage)
 	end
 	local shot, startup = m.Shot ~= nil, m.Startup
-	if m.Steps then -- an ultimate: its first blow (or shot / cast) is its startup; Damage already adds them up
+	if m.Steps and m.Steps[1] then -- an ability or ultimate: its first blow (or shot / cast) is its startup; Damage already adds them up
 		startup = m.Steps[1].At
+		for _, step in ipairs(m.Steps) do -- (a blink before the blow is not the blow)
+			if not step.Blink then
+				startup = step.At
+				break
+			end
+		end
 		for _, step in ipairs(m.Steps) do
 			shot = shot or step.Shot ~= nil
 		end
@@ -4862,10 +5245,10 @@ function Knockout.Recovery(fighterId)
 	local f = DuelConfig.Roster[fighterId or 0]
 	local kit = f and f.Kit
 	if kit then
-		if kit.S1 == "Rise" then
-			return kit.S1Name
-		elseif kit.S2 == "Rise" then
-			return kit.S2Name
+		for _, s in ipairs({ "S1", "S2" }) do
+			if DuelConfig.Moves[kit[s]].Kind == "Rise" then
+				return kit[s .. "Name"]
+			end
 		end
 	end
 	return K.RecoverName
@@ -5846,7 +6229,10 @@ return Motion
 	The server uses it to decide; the client uses it to show the move at once; the CPU partner uses it to play.
 
 	Moves.Get(name) -> move def (DuelConfig.Moves)
-	Moves.Special(fighterId, slot) -> move name ("Dash" | "Wave" | "Rise"), display name
+	Moves.Special(fighterId, slot) -> move name ("Q_VOLT", "E_VOLT": Abilities.lua), display name
+	Moves.SlotOf(name) -> 1 | 2 | nil    whose button an ability move belongs to (its charge and its counter too)
+	Moves.Start(name) -> the move a press begins (a charge starts with its _HOLD)
+	Moves.Icon(name) -> the Kit icon and the word for an ability's kind
 	Moves.NextLight(prevMove, sincePrev, airborne, low, dashing) -> "J1" | "J2" | "J3" | "Low" | "Air" | "Air2" | "DashHit"
 	  (low = crouching on the ground: the poke at the feet, as an opener or in place of the next chain hit;
 	  dashing = pressed during a dash on the ground: the dash attack)
@@ -5857,7 +6243,8 @@ return Motion
 	Moves.CanCancel(prevMove, sincePrev, newMove) -> bool   (a light attack's follow-through can be cut short)
 	Moves.Frame(anims, name, age) -> sheet frame number
 	Moves.Ult(fighterId) -> that fighter's ultimate move name ("Ult_VOLT")   Moves.IsUlt(name) -> bool
-	Moves.Drive(name, age) -> forward speed (studs/s) the attacker moves at, and an upward kick (once, at Startup)
+	Moves.Drive(name, age) -> forward speed (studs/s; negative = back) the attacker moves at now
+	Moves.Kicks(name) -> { { at, speed }, ... }   pushes up (+) or down (-), each given once when its time comes
 ]]
 local DuelConfig = require(script.Parent:WaitForChild("DuelConfig"))
 
@@ -5887,6 +6274,25 @@ function Moves.Special(fighterId, slot)
 		return r.Kit.S1, r.Kit.S1Name
 	end
 	return r.Kit.S2, r.Kit.S2Name
+end
+
+function Moves.SlotOf(name)
+	local m = M[name or ""]
+	return m and m.Ability and m.Slot or nil
+end
+
+function Moves.Start(name)
+	local m = M[name or ""]
+	return m and m.Charge and name .. "_HOLD" or name
+end
+
+function Moves.Icon(name)
+	local m = M[name or ""]
+	local kind = m and m.Kind and DuelConfig.Abilities.Kinds[m.Kind]
+	if kind then
+		return kind.Icon, kind.Label
+	end
+	return "Star", "ULTIMATE"
 end
 
 -- the next light attack: J2 after J1 and J3 after J2, if the press lands after the impact and before the
@@ -5986,25 +6392,35 @@ end
 function Moves.Drive(name, age)
 	local m = M[name]
 	if not m then
-		return 0, 0
+		return 0
 	end
-	local speed = 0
-	if m.Drive then -- (ultimates) forward over each { from, to, studs } span
+	if m.Drive then -- (abilities, ultimates) this many studs over each { from, to, studs } span
 		for _, d in ipairs(m.Drive) do
 			if age >= d[1] and age < d[2] then
-				speed = d[3] / (d[2] - d[1])
+				return d[3] / (d[2] - d[1])
 			end
 		end
-		return speed, m.Jump or 0
+		return 0
 	end
 	if m.Lunge and age < m.Startup + m.Active then
 		local dur = m.Sweep and m.Active or (m.Startup + m.Active)
-		local from = m.Sweep and m.Startup or 0
-		if age >= from then
-			speed = m.Lunge / dur
+		if age >= (m.Sweep and m.Startup or 0) then
+			return m.Lunge / dur
 		end
 	end
-	return speed, m.Jump or 0
+	return 0
+end
+
+local NONE = {}
+function Moves.Kicks(name)
+	local m = M[name]
+	if not m then
+		return NONE
+	end
+	if not m.Kicks then
+		m.Kicks = m.Jump and { { m.Startup, m.Jump } } or NONE
+	end
+	return m.Kicks
 end
 
 return Moves
@@ -7141,13 +7557,11 @@ function SpriteSet.MoveAnim(set, name)
 	if not m then
 		return nil
 	end
+	if m.Ability then
+		return "special" .. m.Slot -- (its own Show in Abilities.lua comes first: MoveFrame)
+	end
 	if m.Special then
-		for slot = 1, 2 do
-			if Moves.Special(set.Id, slot) == name then
-				return "special" .. slot
-			end
-		end
-		return "special1"
+		return "Launch" -- (RISE, the shared recovery jump)
 	end
 	if m.Ultimate then
 		return "ult_start" -- with ult_loop and ult_end (MoveFrame picks by phase)
@@ -7202,6 +7616,18 @@ function SpriteSet.MoveFrame(set, name, age)
 			end
 		end
 		return def, #def.Frames
+	end
+	if m.Show then -- an ability drawn from several animations, each over its own stretch of the move
+		local k = #m.Show
+		while k > 1 and age < m.Show[k][1] do
+			k -= 1
+		end
+		local s = m.Show[k]
+		local to = m.Show[k + 1] and m.Show[k + 1][1] or DuelConfig.MoveTime(m)
+		local def = SpriteSet.Def(set, s[2])
+		local n = #def.Frames
+		local a = math.clamp(s[3] or 1, 1, n)
+		return def, spanFrame(a, math.clamp(s[4] or n, a, n), (age - s[1]) / math.max(to - s[1], 0.01))
 	end
 	local def = SpriteSet.Def(set, SpriteSet.MoveAnim(set, name))
 	local n = #def.Frames
@@ -7262,7 +7688,20 @@ function SpriteSet.Settle(n, over)
 	return n - (p <= k - 1 and p or period - p)
 end
 
+-- an animation called "move:Q_KODI" plays that whole move with the frames and timing of a fight
+local moveDefs = {}
+local function movePose(set, move, t, mirrored)
+	local def, i = SpriteSet.MoveFrame(set, move, math.min(t, DuelConfig.MoveTime(Moves.Get(move)) - 0.001))
+	local img, off, size = SpriteSet.Rect(set, def, i, mirrored)
+	moveDefs[move] = moveDefs[move] or { Loop = false, Frames = { 1 }, Durations = { DuelConfig.MoveTime(Moves.Get(move)) } }
+	return img, off, Vector2.new(size.X, SpriteSet.Rows(set)), moveDefs[move], i
+end
+
 function SpriteSet.Pose(set, anim, t, mirrored, settle)
+	local move = anim:sub(1, 5) == "move:" and anim:sub(6)
+	if move and set.V == 2 and Moves.Get(move) then
+		return movePose(set, move, math.max(t or 0, 0), mirrored)
+	end
 	local name = set.V == 2 and (SpriteSet.V2Name[anim] or anim) or anim
 	local def = SpriteSet.Def(set, name)
 	local i
@@ -7413,6 +7852,462 @@ return {
 ]==]
 }
 DUEL_SERVER = {
+["AbilityServer"] = [==[--[[
+	ABILITY SERVER  (ServerScriptService.Duels.AbilityServer)   runs the fighters' abilities (Abilities.lua)
+	Combat decides whether an ability may start (cooldown, stun, cancels); this module then plays its steps: blows,
+	landings, projectiles, places on the floor (traps, puddles, vines), walls and blinks; and it answers for the
+	defensive ones (armour, counters, projectiles cut or stopped). Every hit still goes through Combat's own rules.
+
+	Ability.Init(api)                      Combat's own functions (Combat.Api)
+	Ability.Run(model, face, token, move, name)   Ability.Release(model) -> bool (lets go of a charge)
+	Ability.Zone(owner, def, x, face, key) leaves a place on the floor at x (Abilities.lua: Zone, Burst)
+	Ability.Slow(model, { Time, Mul })     attributes SlowUntil, SlowMul (DuelConfig.SpeedOf)
+	Ability.Countered(attacker, victim, face, info) -> bool   Ability.Armoured(victim, info) -> bool
+	Ability.CutsShot(victim) -> bool       Ability.StopsShot(owner, x0, x1, y) -> bool (a wall in the way)
+	Ability.StruckWall(strike)             Ability.WallBetween(a, b) -> bool     Ability.Against(a, b) -> bool
+	Ability.Step(dt)                       Ability.Clear(model) (a new round: everything of theirs is gone)
+
+	Places are parts in workspace.DuelZones the clients draw (Fx): attributes Look, Color, Face, Width, Height, Until,
+	ArmAt, MatchId, Wall. A blinking fighter gets BlinkAt, BlinkFrom (x), a counter CounterAt, a stopped shot CutAt.
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Moves = require(RS.Duels:WaitForChild("Moves"))
+local Boxes = require(RS.Duels:WaitForChild("Boxes"))
+
+local Ability = {}
+local api, folder
+local zones = {} -- { Part, Owner, Def, X, Floor, Face, From, Until, Hits, Hp }
+
+function Ability.Init(a)
+	api = a
+	folder = workspace:FindFirstChild("DuelZones") or Instance.new("Folder")
+	folder.Name = "DuelZones"
+	folder.Parent = workspace
+end
+
+local function floorOf(model)
+	return model:GetAttribute("FloorY") or DuelConfig.Arena.FloorY
+end
+
+-- are these two on opposite sides of the same match?
+function Ability.Against(a, b)
+	if a == b or not (a.Parent and b.Parent) then
+		return false
+	end
+	for _, f in ipairs(api.Foes(a)) do
+		if f == b then
+			return true
+		end
+	end
+	return false
+end
+
+function Ability.Slow(model, slow)
+	model:SetAttribute("SlowMul", slow.Mul)
+	model:SetAttribute("SlowUntil", math.max(model:GetAttribute("SlowUntil") or 0, DuelConfig.Now() + slow.Time))
+end
+
+-- PLACES ------------------------------------------------------------------------------------------------
+local function remove(z)
+	z.Gone = true
+	z.Part:Destroy()
+end
+
+local function add(owner, def, x, face, key, wall)
+	for _, z in ipairs(zones) do -- one of each at a time
+		if z.Owner == owner and z.Key == key and not z.Gone then
+			remove(z)
+		end
+	end
+	local floor = floorOf(owner)
+	local origin, half = owner:GetAttribute("OriginX") or 0, owner:GetAttribute("HalfWidth") or DuelConfig.Arena.HalfWidth
+	x = math.clamp(x, origin - half, origin + half)
+	local now = os.clock()
+	local p = Instance.new("Part")
+	p.Name = wall and "Wall" or "Zone"
+	p.Anchored = true
+	p.CanCollide = false -- (a wall turns solid once nobody stands in it)
+	p.CanQuery = false
+	p.CanTouch = false
+	p.Transparency = 1
+	p.Size = Vector3.new(def.Width * 2, def.Height, 4)
+	p.CFrame = CFrame.new(x, floor + def.Height / 2, 0)
+	local r = DuelConfig.Roster[owner:GetAttribute("FighterId") or 1]
+	p:SetAttribute("Look", def.Look or "")
+	p:SetAttribute("Color", r and r.Accent or Color3.new(1, 1, 1))
+	p:SetAttribute("Face", face)
+	p:SetAttribute("Width", def.Width)
+	p:SetAttribute("Height", def.Height)
+	p:SetAttribute("Wall", wall == true)
+	p:SetAttribute("ArmAt", DuelConfig.Now() + (def.Arm or 0))
+	p:SetAttribute("Until", DuelConfig.Now() + (def.Arm or 0) + def.Time)
+	p:SetAttribute("MatchId", owner:GetAttribute("MatchId") or 0)
+	p.Parent = folder
+	table.insert(zones, { Part = p, Owner = owner, Def = def, X = x, Floor = floor, Face = face, Key = key, Wall = wall, From = now + (def.Arm or 0), Until = now + (def.Arm or 0) + def.Time, Hit = {}, Hp = def.Hp or 0 })
+end
+
+function Ability.Zone(owner, def, x, face, key)
+	add(owner, def, x, face, key or "zone")
+end
+
+local function inside(z, victim)
+	local rv = api.Root(victim)
+	if not rv then
+		return false
+	end
+	local feet = rv.Position.Y - DuelConfig.RootHeight() - z.Floor
+	return math.abs(rv.Position.X - z.X) <= z.Def.Width + 0.5 and feet <= z.Def.Height and feet >= -1.5
+end
+
+function Ability.Step()
+	local now = os.clock()
+	for _, z in ipairs(zones) do
+		if z.Gone then
+			continue
+		end
+		if not z.Owner.Parent or now >= z.Until then
+			remove(z)
+		elseif z.Wall then
+			if not z.Part.CanCollide then
+				local clear = true
+				local all = { z.Owner }
+				for _, f in ipairs(api.Foes(z.Owner)) do
+					table.insert(all, f)
+				end
+				for _, m in ipairs(all) do
+					local r = api.Root(m)
+					clear = clear and not (r and math.abs(r.Position.X - z.X) < z.Def.Width + 1.1 and r.Position.Y - z.Floor < z.Def.Height + 2)
+				end
+				z.Part.CanCollide = clear
+			end
+		elseif now >= z.From then
+			for _, victim in ipairs(api.Foes(z.Owner)) do
+				if api.Alive(victim) and not z.Gone and not z.Hit[victim] and inside(z, victim) and not api.Untouchable(victim) then
+					if z.Def.Slow then
+						Ability.Slow(victim, z.Def.Slow)
+					end
+					if z.Def.Hit then
+						z.Hit[victim] = true
+						local ro, rv = api.Root(z.Owner), api.Root(victim)
+						local way = (ro and rv and rv.Position.X < ro.Position.X) and -1 or 1
+						z.Part:SetAttribute("SprungAt", DuelConfig.Now())
+						if z.Def.Once and z.Def.Time > 1 then -- a waiting trap is used up (a quick burst plays out)
+							remove(z)
+						end
+						api.Hit(z.Owner, victim, way, z.Def.Hit)
+					end
+				end
+			end
+		end
+	end
+	for i = #zones, 1, -1 do
+		if zones[i].Gone then
+			table.remove(zones, i)
+		end
+	end
+end
+
+function Ability.Clear(model)
+	for _, z in ipairs(zones) do
+		if z.Owner == model and not z.Gone then
+			remove(z)
+		end
+	end
+end
+
+-- WALLS -------------------------------------------------------------------------------------------------
+function Ability.StopsShot(owner, x0, x1, y)
+	for _, z in ipairs(zones) do
+		if z.Wall and not z.Gone and y - z.Floor <= z.Def.Height and math.max(x0, x1) >= z.X - z.Def.Width and math.min(x0, x1) <= z.X + z.Def.Width and Ability.Against(owner, z.Owner) then
+			z.Part:SetAttribute("SprungAt", DuelConfig.Now())
+			return true
+		end
+	end
+	return false
+end
+
+function Ability.WallBetween(a, b)
+	local ra, rb = api.Root(a), api.Root(b)
+	if not (ra and rb) then
+		return false
+	end
+	local lo, hi = math.min(ra.Position.X, rb.Position.X), math.max(ra.Position.X, rb.Position.X)
+	for _, z in ipairs(zones) do
+		if z.Wall and not z.Gone and z.Part.CanCollide and z.X > lo and z.X < hi and math.min(ra.Position.Y, rb.Position.Y) - DuelConfig.RootHeight() - z.Floor < z.Def.Height then
+			return true
+		end
+	end
+	return false
+end
+
+-- a blow of the other side chips the wall, once each; out of strength, it breaks early
+function Ability.StruckWall(sk)
+	for _, z in ipairs(zones) do
+		if z.Wall and not z.Gone and not z.Hit[sk] and Ability.Against(sk.Model, z.Owner) then
+			local r = api.Root(sk.Model)
+			if r then
+				local box = Boxes.At(sk.Box, r.Position.X, r.Position.Y - DuelConfig.RootHeight())
+				if box.L <= z.X + z.Def.Width and box.R >= z.X - z.Def.Width and box.B <= z.Floor + z.Def.Height then
+					z.Hit[sk] = true
+					z.Hp -= 1
+					z.Part:SetAttribute("SprungAt", DuelConfig.Now())
+					if z.Hp <= 0 then
+						remove(z)
+					end
+				end
+			end
+		end
+	end
+end
+
+-- DEFENCE -----------------------------------------------------------------------------------------------
+-- is this body in the counter part of its move right now?
+local function countering(model)
+	local s = api.St(model)
+	local c = s.Counter
+	if c and (c.Token ~= s.Token or not api.Alive(model) or model:GetAttribute("Action") ~= "attack") then
+		s.Counter, c = nil, nil
+	end
+	local now = os.clock()
+	return c and now >= c.From and now < c.To and c or nil
+end
+
+function Ability.Countered(attacker, victim, face, info)
+	if info.Shot or info.Throw or info.UltStep or attacker == victim then
+		return false
+	end
+	local c = countering(victim)
+	if not c then
+		return false
+	end
+	local vs, as = api.St(victim), api.St(attacker)
+	local now = os.clock()
+	vs.Counter = nil
+	-- the one who swung is held where they are; the answer is a move of its own
+	as.Token += 1
+	as.Busy = now + 0.5
+	attacker:SetAttribute("Move", "")
+	api.SetAction(attacker, "hurt")
+	local answer = c.Name .. "_HIT"
+	local m = Moves.Get(answer)
+	vs.Token += 1
+	vs.Move, vs.MoveAt = answer, now
+	vs.Busy = now + DuelConfig.MoveTime(m)
+	vs.Invuln = now + 0.3
+	victim:SetAttribute("Move", answer)
+	api.SetAction(victim, "attack", -face)
+	victim:SetAttribute("CounterAt", DuelConfig.Now())
+	local token = vs.Token
+	task.delay(m.Startup, function()
+		if vs.Token == token and api.Alive(victim) and api.Alive(attacker) then
+			api.Hit(victim, attacker, -face, c.Hit)
+		end
+	end)
+	return true
+end
+
+function Ability.CutsShot(victim)
+	if not countering(victim) then
+		return false
+	end
+	victim:SetAttribute("CutAt", DuelConfig.Now())
+	return true
+end
+
+function Ability.Armoured(victim, info)
+	local s = api.St(victim)
+	local a = s.Armour
+	local now = os.clock()
+	if not a or a.Token ~= s.Token or now < a.From or now >= a.To or a.Hits <= 0 or info.Throw or info.UltStep or victim:GetAttribute("Action") ~= "attack" then
+		return false
+	end
+	a.Hits -= 1
+	return true
+end
+
+-- RUNNING ONE -------------------------------------------------------------------------------------------
+local function going(model, token)
+	return api.St(model).Token == token and api.Alive(model) and model:GetAttribute("Action") == "attack"
+end
+
+-- the nearest foe in front within range (or anywhere near, when nobody is in front)
+local function target(model, face, range)
+	local r = api.Root(model)
+	local best, bestKey
+	for _, f in ipairs(api.Foes(model)) do
+		local rf = api.Root(f)
+		if r and rf and api.Alive(f) then
+			local d = (rf.Position.X - r.Position.X) * face
+			if math.abs(d) <= range and d >= -1.5 and (not bestKey or math.abs(d) < bestKey) then
+				best, bestKey = f, math.abs(d)
+			end
+		end
+	end
+	return best
+end
+
+local function faceOf(model)
+	return model:GetAttribute("Face") or 1
+end
+
+local function blink(model, face, b)
+	local r = api.Root(model)
+	if not r then
+		return
+	end
+	local origin, half = model:GetAttribute("OriginX") or 0, (model:GetAttribute("HalfWidth") or DuelConfig.Arena.HalfWidth) - 1
+	local x, feet = r.Position.X, r.Position.Y - DuelConfig.RootHeight()
+	local from = x
+	local foe = b.To ~= "Back" and target(model, face, b.Range)
+	local rf = foe and api.Root(foe)
+	if b.To == "Back" then
+		x -= face * b.Dist
+	elseif b.To == "Behind" then
+		if rf then -- past them, on the far side from us, then turned to face them
+			local side = rf.Position.X >= x and 1 or -1
+			x = rf.Position.X + side * b.Dist
+			if math.abs(x - origin) > half then -- (no room behind them: right in front instead)
+				x = rf.Position.X - side * b.Dist
+			end
+		else
+			x += face * b.Range * 0.5
+		end
+	elseif b.To == "Above" then
+		x = rf and rf.Position.X or x + face * b.Dist
+		feet = math.max(feet, rf and rf.Position.Y - DuelConfig.RootHeight() or feet) + b.Rise
+	end
+	x = math.clamp(x, origin - half, origin + half)
+	if rf and b.To == "Behind" then
+		model:SetAttribute("Face", rf.Position.X >= x and 1 or -1)
+	end
+	model:SetAttribute("BlinkFrom", from)
+	model:SetAttribute("BlinkAt", DuelConfig.Now())
+	if api.Hooks.Place then
+		api.Hooks.Place(model, x, feet) -- (MatchManager: the server's copy, the owner's machine, the movement check)
+	else
+		r.CFrame = CFrame.new(x, feet + DuelConfig.RootHeight(), 0)
+	end
+end
+
+local function landing(model, token, def)
+	local give = os.clock() + def.Until
+	local function look()
+		if not going(model, token) then
+			return
+		end
+		local left = give - os.clock()
+		if api.Airborne(model) and left > 0 then
+			task.delay(1 / 60, look)
+			return
+		end
+		if left <= 0 and api.Airborne(model) then
+			return -- (never came down: over a stage's edge)
+		end
+		model:SetAttribute("SlamAt", DuelConfig.Now())
+		api.Strike(model, faceOf(model), nil, def.Hit, 0, 0.1, function(victim)
+			local ra, rv = api.Root(model), api.Root(victim)
+			api.Hit(model, victim, (ra and rv and rv.Position.X < ra.Position.X) and -1 or 1, def.Hit)
+		end)
+	end
+	look()
+end
+
+local function charged(info, k, by)
+	if k <= 0 or not by then
+		return info
+	end
+	local c = table.clone(info)
+	c.Damage = info.Damage * (1 + (by.Damage - 1) * k)
+	c.Knock = info.Knock * (1 + (by.Knock - 1) * k)
+	c.Look = k >= 0.9 and info.ChargedLook or info.Look
+	return c
+end
+
+function Ability.Run(model, face, token, m, name, charge)
+	local s = api.St(model)
+	local now = os.clock()
+	s.Counter, s.Armour, s.Hold = nil, nil, nil
+	if m.Hold then -- winding up: released by the player, or by itself when it is full
+		s.Hold = { At = now, Max = m.Startup, Into = m.Into, Token = token }
+		task.delay(m.Startup, function()
+			if s.Hold and s.Hold.Token == token then
+				Ability.Release(model)
+			end
+		end)
+		return
+	end
+	if m.Counter then
+		s.Counter = { From = now + m.Counter[1], To = now + m.Counter[2], Hit = m.Counter[3], Token = token, Name = name }
+	end
+	if m.Armour then
+		s.Armour = { From = now + m.Armour[1], To = now + m.Armour[2], Hits = m.Armour[3], Token = token }
+	end
+	if m.Invuln then
+		task.delay(m.Invuln[1], function()
+			if going(model, token) then
+				s.Invuln = math.max(s.Invuln, os.clock() + m.Invuln[2] - m.Invuln[1])
+			end
+		end)
+	end
+	-- a dash faster than the movement check allows is announced first
+	for _, d in ipairs(m.Drive) do
+		local v = math.abs(d[3]) / (d[2] - d[1])
+		if v > 40 then
+			model:SetAttribute("FastSpeed", v + 12)
+			model:SetAttribute("FastUntil", DuelConfig.Now() + d[2] + 0.4)
+		end
+	end
+	for _, step in ipairs(m.Steps) do
+		task.delay(step.At, function()
+			if not going(model, token) then
+				return -- interrupted: hit, countered or knocked out
+			end
+			local f = faceOf(model) -- (a blink may have turned them round)
+			if step.Hit then
+				local info = charged(step.Hit, charge or 0, m.Charge)
+				api.Strike(model, f, nil, info, 0, step.Window or 0.08, function(victim)
+					api.Hit(model, victim, f, info)
+				end)
+			elseif step.Shot then
+				api.Shot(model, f, token, step.Shot)
+			elseif step.Land then
+				landing(model, token, step.Land)
+			elseif step.Zone or step.Wall then
+				local r = api.Root(model)
+				local def = step.Zone or step.Wall
+				if r then
+					add(model, def, r.Position.X + f * def.Ahead, f, m.Key, step.Wall ~= nil)
+				end
+			elseif step.Blink then
+				blink(model, f, step.Blink)
+			end
+		end)
+	end
+end
+
+function Ability.Release(model)
+	local s = api.St(model)
+	local h = s.Hold
+	if not h or h.Token ~= s.Token or not api.Alive(model) or model:GetAttribute("Action") ~= "attack" then
+		s.Hold = nil
+		return false
+	end
+	local now = os.clock()
+	local k = math.clamp((now - h.At) / h.Max, 0, 1)
+	local m = Moves.Get(h.Into)
+	s.Token += 1
+	s.Move, s.MoveAt = h.Into, now
+	s.Busy = now + DuelConfig.MoveTime(m)
+	model:SetAttribute("Move", h.Into)
+	model:SetAttribute("Charge", math.floor(k * 100) / 100)
+	api.SetAction(model, "attack", faceOf(model))
+	Ability.Run(model, faceOf(model), s.Token, m, h.Into, k)
+	return true
+end
+
+return Ability
+]==],
 ["Admin"] = [==[--[[
 	ADMIN  (ServerScriptService.Duels.Admin)   the test panel for every monetised thing
 	Who: Admin.Is(player) - anyone in Studio, the place's owner (its user, or rank 255 of its group) and the
@@ -7743,7 +8638,8 @@ return Arena
 	                       crouching, the dash attack during a dash (Moves.NextLight)
 	  "Heavy" face dir     one big hit; dir "Up" the launcher (free to jump after it lands), "Down" the sweep;
 	                       in the air the slam
-	  "Special" slot face  the fighter's ability 1 or 2; cooldowns
+	  "Special" slot face  the fighter's ability 1 or 2 (Abilities.lua, run by AbilityServer.lua); cooldowns
+	  "Release"            lets go of an ability held to charge
 	  "Ultimate" face      needs a full meter: the fighter's own ultimate (DuelConfig.Ultimates: timed blows,
 	                       projectiles, roots; each blockable, dodgeable, and the meter is spent either way)
 	  "Block" on           hold the guard: standing it stops high and mid hits, crouching low and mid ones
@@ -7781,7 +8677,7 @@ return Arena
 	  CanAct(model) -> bool (that fighter's match allows fighting now). Every hook is asked about one body,
 	  so one Combat serves every match instance on the server.
 	Combat.Setup(model, keepMeter)  Combat.Free(model)  Combat.Busy(model)  Combat.Push(model)  Combat.Step(dt)
-	Combat.Attack(model, face, low, dashing)  Combat.Heavy(model, face, dir)  Combat.Crouch(model, on)  Combat.Special(model, slot, face)  Combat.Ultimate(model, face)
+	Combat.Attack(model, face, low, dashing)  Combat.Heavy(model, face, dir)  Combat.Crouch(model, on)  Combat.Special(model, slot, face)  Combat.Release(model)  Combat.Ultimate(model, face)
 	Combat.Block(model, on, parry)  Combat.Dodge(model, dir)
 	Combat.Throw(model, face)  Combat.Burst(model) -> bool  (parry: the CPU may parry only when it says so)
 	KNOCKOUT bodies (attribute Rules = "Knockout", stage from hooks.Stage(model)): hits add to Percent instead
@@ -7795,6 +8691,7 @@ local Moves = require(RS.Duels:WaitForChild("Moves"))
 local Knockout = require(RS.Duels:WaitForChild("Knockout"))
 local Boxes = require(RS.Duels:WaitForChild("Boxes"))
 local Report = require(script.Parent:WaitForChild("Report"))
+local Ability = require(script.Parent:WaitForChild("AbilityServer"))
 
 local Combat = {}
 local C = DuelConfig.Combat
@@ -7884,6 +8781,7 @@ function Combat.Init(remote, h)
 	shotFolder = workspace:FindFirstChild("DuelShots") or Instance.new("Folder")
 	shotFolder.Name = "DuelShots"
 	shotFolder.Parent = workspace
+	Ability.Init(Combat.Api())
 end
 
 function Combat.Setup(model, keepMeter)
@@ -7906,10 +8804,13 @@ function Combat.Setup(model, keepMeter)
 		model:SetAttribute("Percent", 0)
 	end
 	model:SetAttribute("ProtectUntil", 0)
+	model:SetAttribute("SlowUntil", 0)
 	setAction(model, "")
+	Ability.Clear(model)
 end
 
 function Combat.Free(model)
+	Ability.Clear(model)
 	state[model] = nil
 	trail[model] = nil
 end
@@ -8014,6 +8915,9 @@ local function land(attacker, victim, face, info)
 		hooks.OnHit(attacker, victim, info)
 	end
 	local vs, as = st(victim), st(attacker)
+	if Ability.Countered(attacker, victim, face, info) then
+		return
+	end
 	vs.Quiet, as.Quiet = now, now
 	local hp = victim:GetAttribute("Health") or C.MaxHealth
 	local ko = victim:GetAttribute("Rules") == "Knockout" -- damage percent, not health
@@ -8066,6 +8970,8 @@ local function land(attacker, victim, face, info)
 				caught = age < vm.Startup + vm.Active and "Counter" or "Punish"
 			end
 		end
+		local armoured = Ability.Armoured(victim, info) -- (this blow hurts, but their move goes on)
+		caught = not armoured and caught or nil
 		if caught == "Counter" then
 			info = table.clone(info)
 			info.HitStun += C.Counter.HitStun
@@ -8148,6 +9054,15 @@ local function land(attacker, victim, face, info)
 		end
 		if hooks.OnDamage then
 			hooks.OnDamage(attacker, victim, info, as.Combo, dmg)
+		end
+		if info.Slow and hp > 0 then
+			Ability.Slow(victim, info.Slow)
+		end
+		if armoured and hp > 0 then
+			victim:SetAttribute("ArmourAt", DuelConfig.Now())
+			victim:SetAttribute("HitAt", DuelConfig.Now())
+			as.Combo = 0
+			return
 		end
 	end
 	if hp <= 0 then
@@ -8254,6 +9169,9 @@ local function touches(sk, victim)
 	if math.abs(ax - last[1]) > 6 or math.abs(vx - last[3]) > 6 then
 		last = sk.Last[victim] -- (put back on a mark, not a move)
 	end
+	if sk.Info.Duck and victim:GetAttribute("Crouch") == true and not airborne(victim) then
+		return false -- (a beam at head height: crouching goes under it)
+	end
 	local hurt = Boxes.Hurt(victim, airborne(victim))
 	return Boxes.Swept(sk.Box, hurt, last[1], last[2], ax, ay, last[3], last[4], vx, vy, C.HitSlack)
 end
@@ -8262,7 +9180,7 @@ end
 local function strike(model, face, name, info, from, len, done)
 	local now = os.clock()
 	table.insert(strikes, {
-		Model = model, Token = st(model).Token, Face = face, From = now + from, To = now + from + len, Done = done,
+		Info = info, Model = model, Token = st(model).Token, Face = face, From = now + from, To = now + from + len, Done = done,
 		Box = Boxes.Hit(model:GetAttribute("FighterId") or 1, name or info, face, model:GetAttribute("Skin")),
 		Last = {}, Delay = delayOf(model),
 	})
@@ -8279,8 +9197,9 @@ local function stepStrikes()
 		if not m.Parent or st(m).Token ~= sk.Token or not alive(m) or m:GetAttribute("Action") ~= "attack" then
 			table.remove(strikes, i) -- interrupted
 		elseif now >= sk.From then
+			Ability.StruckWall(sk)
 			for _, victim in ipairs(foes(m)) do
-				if alive(victim) and touches(sk, victim) and not untouchable(victim) then
+				if alive(victim) and touches(sk, victim) and not untouchable(victim) and not Ability.WallBetween(m, victim) then
 					table.insert(landed, { sk, victim })
 					break
 				end
@@ -8325,44 +9244,90 @@ local function fireShot(attacker, face, token, m)
 		p:SetAttribute("Look", m.Shot.Look) -- (an ultimate's projectile: drawn its own way, Fx)
 	end
 	p:SetAttribute("Face", face)
+	p:SetAttribute("Rise", m.Shot.Up or 0) -- (thrown upwards: which way a knife points)
 	p:SetAttribute("Radius", m.Shot.Radius)
 	p:SetAttribute("MatchId", attacker:GetAttribute("MatchId") or 0)
 	p.Parent = shotFolder
-	table.insert(shots, { Part = p, Owner = attacker, Face = face, M = m, Dist = 0 })
+	table.insert(shots, { Part = p, Owner = attacker, Face = face, M = m, Dist = 0, Vy = m.Shot.Up or 0, Eats = m.Shot.Eats or 0 })
+end
+
+local function dropShot(sh)
+	sh.Gone = true
+	sh.Part:Destroy()
+end
+
+-- a shot ends here: one that bursts leaves its place on the floor (AbilityServer)
+local function endShot(sh, x)
+	if sh.M.Shot.Burst and sh.Owner.Parent then
+		Ability.Zone(sh.Owner, sh.M.Shot.Burst, x, sh.Face, sh.M.Key)
+	end
+	dropShot(sh)
 end
 
 local function stepShots(dt)
-	for i = #shots, 1, -1 do
-		local sh = shots[i]
-		local p = sh.Part
-		local step = sh.M.Shot.Speed * dt
-		sh.Dist += step
-		local x = p.Position.X + sh.Face * step
-		local stage = sh.Owner.Parent and hooks.Stage and hooks.Stage(sh.Owner)
-		local edge = stage and stage.HalfWidth + DuelConfig.Knockout.Blast.Side or (sh.Owner:GetAttribute("HalfWidth") or DuelConfig.Arena.HalfWidth) + 2
-		local done = sh.Dist >= sh.M.Shot.Range or math.abs(x - (sh.Owner:GetAttribute("OriginX") or 0)) > edge or not sh.Owner.Parent
-		if not done then
-			p.CFrame = CFrame.new(x, p.Position.Y, 0)
-			for _, victim in ipairs(foes(sh.Owner)) do
-				local rv = rootOf(victim)
-				local tall = sh.M.Shot.Ground and 1.2 or 2.6
-				if rv and alive(victim) and math.abs(rv.Position.X - x) <= sh.M.Shot.Radius + 0.6 and math.abs(rv.Position.Y - p.Position.Y) <= tall then
-					if not untouchable(victim) then
-						if sh.M.UltStep then
-							Combat.UltHit(sh.Owner, victim, sh.Face, sh.M)
-						else
-							land(sh.Owner, victim, sh.Face, sh.M)
+	for _, sh in ipairs(shots) do
+		local p, S = sh.Part, sh.M.Shot
+		if not sh.Gone then
+			local step = S.Speed * dt
+			sh.Dist += step
+			sh.Vy -= (S.Gravity or 0) * dt
+			local x, y = p.Position.X + sh.Face * step, p.Position.Y + sh.Vy * dt
+			local stage = sh.Owner.Parent and hooks.Stage and hooks.Stage(sh.Owner)
+			local edge = stage and stage.HalfWidth + DuelConfig.Knockout.Blast.Side or (sh.Owner:GetAttribute("HalfWidth") or DuelConfig.Arena.HalfWidth) + 2
+			local floor = sh.Owner:GetAttribute("FloorY") or DuelConfig.Arena.FloorY
+			if not sh.Owner.Parent or math.abs(x - (sh.Owner:GetAttribute("OriginX") or 0)) > edge then
+				dropShot(sh)
+			elseif Ability.StopsShot(sh.Owner, p.Position.X, x, y) then
+				dropShot(sh) -- (broke on a wall)
+			elseif sh.Dist >= S.Range or (not S.Ground and y <= floor + 0.2 and sh.Vy < 0) then
+				endShot(sh, x)
+			else
+				p.CFrame = CFrame.new(x, y, 0)
+				-- a charm eats an enemy projectile it meets
+				if sh.Eats > 0 then
+					for _, other in ipairs(shots) do
+						if other ~= sh and not other.Gone and sh.Eats > 0 and Ability.Against(sh.Owner, other.Owner)
+							and math.abs(other.Part.Position.X - x) <= S.Radius + other.M.Shot.Radius + 0.4 and math.abs(other.Part.Position.Y - y) <= 2.6 then
+							sh.Eats -= 1
+							p:SetAttribute("AteAt", DuelConfig.Now())
+							dropShot(other)
 						end
-						done = true
+					end
+				end
+				for _, victim in ipairs(foes(sh.Owner)) do
+					local rv = rootOf(victim)
+					local tall = S.Ground and 1.2 or 2.6
+					if rv and alive(victim) and math.abs(rv.Position.X - x) <= S.Radius + 0.6 and math.abs(rv.Position.Y - y) <= tall and not untouchable(victim) then
+						if Ability.CutsShot(victim) then
+							dropShot(sh)
+						else
+							if sh.M.UltStep then
+								Combat.UltHit(sh.Owner, victim, sh.Face, sh.M)
+							elseif sh.M.Damage > 0 then
+								Combat.AbilityHit(sh.Owner, victim, sh.Face, sh.M)
+							end
+							endShot(sh, rv.Position.X)
+						end
 						break
 					end
 				end
 			end
 		end
-		if done then
-			p:Destroy()
+	end
+	for i = #shots, 1, -1 do
+		if shots[i].Gone then
 			table.remove(shots, i)
 		end
+	end
+end
+
+-- a blow of an ability: the hit, drawn its own way
+function Combat.AbilityHit(attacker, victim, face, info)
+	victim:SetAttribute("UltLook", info.Look or "")
+	victim:SetAttribute("UltLookAt", DuelConfig.Now())
+	land(attacker, victim, face, info)
+	if info.Launcher and victim:GetAttribute("Action") == "hurt" then
+		attacker:SetAttribute("LaunchedAt", DuelConfig.Now()) -- (their own machine lets them jump after it)
 	end
 end
 
@@ -8440,7 +9405,7 @@ end
 local function ultimate(attacker, face, token, m)
 	for _, step in ipairs(m.Steps) do
 		task.delay(step.At, function()
-			if st(attacker).Token ~= token or not alive(attacker) then
+			if st(attacker).Token ~= token or not alive(attacker) or attacker:GetAttribute("Action") ~= "attack" then
 				return -- interrupted (hit, parried, knocked out)
 			end
 			if step.Hit then
@@ -8508,6 +9473,8 @@ local function use(model, name, face)
 			end
 		end
 		ultimate(model, face, token, m) -- every step on its own clock from now
+	elseif m.Ability then
+		Ability.Run(model, face, token, m, name)
 	elseif m.Shot then
 		task.delay(m.Startup, fireShot, model, face, token, m)
 	else
@@ -8546,13 +9513,18 @@ function Combat.Special(model, slot, face)
 		return false
 	end
 	local name = Moves.Special(model:GetAttribute("FighterId") or 1, slot)
-	if not use(model, name, face) then
+	if not use(model, Moves.Start(name), face) then
 		return false
 	end
 	local cd = Moves.Get(name).Cooldown or 3
 	s.Cd[slot] = os.clock() + cd
 	model:SetAttribute("Cd" .. slot, DuelConfig.Now() + cd)
 	return true
+end
+
+-- let go of a charge: the blow itself, as strong as it was held for
+function Combat.Release(model)
+	return Ability.Release(model)
 end
 
 function Combat.Ultimate(model, face)
@@ -8805,11 +9777,20 @@ function Combat.Protect(model, seconds)
 	model:SetAttribute("ProtectUntil", DuelConfig.Now() + seconds)
 end
 
+-- what AbilityServer.lua works with
+function Combat.Api()
+	return {
+		St = st, Foes = foes, Alive = alive, Root = rootOf, Airborne = airborne, Untouchable = untouchable, Knock = knock, SetAction = setAction,
+		Strike = strike, Shot = fireShot, Hit = Combat.AbilityHit, Hooks = hooks,
+	}
+end
+
 local stepBody
 
 function Combat.Step(dt)
 	remember()
 	Report.Run("shots", stepShots, dt or 1 / 60)
+	Report.Run("places", Ability.Step, dt or 1 / 60)
 	Report.Run("hits", stepStrikes)
 	for model, s in pairs(state) do
 		if not model.Parent then
@@ -10143,7 +11124,7 @@ return Lessons
 	  "TutorialSkip"               SKIP on the first-visit tutorial prompt (saved, never asked again)
 	  "Tutorial" n                 the tutorial (Duels.Lessons watches it and pays once it has seen every step)
 	  "Leave"             back to the home menu (the instance closes when its last player leaves)
-	  Combat: "Attack" face low dash, "Heavy" face dir, "Crouch" on, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir
+	  Combat: "Attack" face low dash, "Heavy" face dir, "Crouch" on, "Special" slot face, "Release", "Ultimate" face, "Block" on, "Dodge" dir
 	  Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset", "TrainingOption" name, on
 	  "Board" boardId   a leaderboard (Duels.Leaderboard), answered with Net "Board"
 	  "Rematch" (results screen), shop "Buy" id / "Equip" id, "GetProfile", "SaveSettings" t
@@ -10595,6 +11576,14 @@ function Handlers.Special(player, slot, face)
 	local m = myBody(player)
 	if m and V.Int(slot, 1, 2) and V.Dir(face) then
 		Combat.Special(m, slot, face)
+	end
+end
+
+-- the button of an ability held to charge is let go
+function Handlers.Release(player)
+	local m = myBody(player)
+	if m then
+		Combat.Release(m)
 	end
 end
 
@@ -12270,6 +13259,22 @@ MM.Combat = {
 			end
 		end
 		return false
+	end,
+	-- an ability moved this body in an instant (AbilityServer: a blink): x, and the height of its feet
+	Place = function(model, x, feet)
+		local root = model:FindFirstChild("HumanoidRootPart")
+		if not root then
+			return
+		end
+		root.CFrame = CFrame.new(x, feet + DuelConfig.RootHeight(), 0)
+		root.AssemblyLinearVelocity = Vector3.zero
+		Security.Mover.Trust(model, 0.5) -- (their machine still sends the old spot until it hears)
+		local inst = MM.OfModel(model)
+		for i = 1, inst and size(inst) or 0 do
+			if inst.Slots[i] and not isCpu(inst.Slots[i]) and inst.Slots[i].Character == model then
+				place(inst, i, x, feet)
+			end
+		end
 	end,
 	PlayerOf = function(model)
 		local inst = MM.OfModel(model)
@@ -14103,7 +15108,7 @@ function Progress.Hit(player, info, combo, model)
 	if info.Ultimate then
 		count(player, g, "Ults", 1)
 	end
-	if info.Special or info.Shot then
+	if (info.Special or info.Shot) and not info.Follow then -- (one per ability used, however many blows it has)
 		count(player, g, "Specials", 1)
 	end
 	if info.Throw then
@@ -15618,7 +16623,7 @@ local Security = {}
 local S = DuelConfig.Security
 
 local GROUPS = {
-	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Block = "Combat", Dodge = "Combat", Throw = "Combat", Burst = "Combat", Recover = "Combat", Crouch = "Combat",
+	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Release = "Combat", Block = "Combat", Dodge = "Combat", Throw = "Combat", Burst = "Combat", Recover = "Combat", Crouch = "Combat",
 	Queue = "Menu", QueueCpu = "Menu", PartyQueue = "Menu", Train = "Menu", VsCpu = "Menu", Arcade = "Menu", ArcadeNext = "Menu", Tutorial = "Menu",
 	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu",
 	TutorialSkip = "Menu", SaveLoadout = "Menu", UseLoadout = "Menu", Emote = "Menu", SeasonClaim = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", TrainSwap = "Menu", Board = "Menu", BoardHide = "Menu", Reroll = "Menu",
@@ -15747,9 +16752,11 @@ function Mover.Forget(model)
 	watched[model] = nil
 end
 
-function Mover.Trust(model)
+-- grace (seconds, optional): the owner's machine still sends the old place for a moment after being moved, so
+-- any place is taken until then
+function Mover.Trust(model, grace)
 	if watched[model] ~= nil then
-		watched[model] = false
+		watched[model] = grace and { Until = os.clock() + grace } or false
 	end
 end
 
@@ -15767,7 +16774,11 @@ function Mover.Step(dt)
 			if (model:GetAttribute("FastUntil") or 0) > DuelConfig.Now() then
 				lim = math.max(limit, (model:GetAttribute("FastSpeed") or 0) * step + S.Slack)
 			end
-			if last and math.abs(pos.X - last.X) > lim then
+			if last and last.Until then
+				if os.clock() >= last.Until then
+					watched[model] = false
+				end
+			elseif last and math.abs(pos.X - last.X) > lim then
 				Mover.Flags += 1
 				root.CFrame = CFrame.new(last.X, last.Y, 0)
 				root.AssemblyLinearVelocity = Vector3.zero
@@ -16012,6 +17023,23 @@ local function guardLevel(model, opponent, known)
 	Combat.Crouch(model, (low and rng:NextNumber() < known) or false)
 end
 
+-- is this ability worth using now? (Abilities.lua, Cpu: the distance it reaches, a rival in the air, an answer
+-- to an attack)
+function Sparring.Fits(fid, slot, dist, inAir, threat)
+	local c = (Moves.Get(Moves.Special(fid, slot)) or {}).Cpu
+	if not c or dist < c.Near or dist > c.Far then
+		return false
+	end
+	if threat then
+		return c.Threat == true
+	end
+	if c.Air then
+		return inAir or dist < 3
+	end
+	local m = Moves.Get(Moves.Special(fid, slot))
+	return m.Counter == nil -- (nothing to counter: it would only stand there)
+end
+
 function Sparring.Step(model, opponent, dt)
 	local root = model:FindFirstChild("HumanoidRootPart")
 	local hum = model:FindFirstChildOfClass("Humanoid")
@@ -16083,24 +17111,29 @@ function Sparring.Step(model, opponent, dt)
 	if act == "attack" then
 		local name = model:GetAttribute("Move") or ""
 		local age = DuelConfig.Now() - (model:GetAttribute("ActionAt") or 0)
-		local speed, up = Moves.Drive(name, age)
-		local m = Moves.Get(name)
-		if m and up > 0 and age >= m.Startup and not b.Rose then
-			b.Rose = true
-			root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, up, 0)
+		local speed = Moves.Drive(name, age)
+		if b.KickFor ~= name .. (model:GetAttribute("ActionAt") or 0) then
+			b.KickFor, b.Kicked = name .. (model:GetAttribute("ActionAt") or 0), 0
+		end
+		local kick = Moves.Kicks(name)[b.Kicked + 1]
+		if kick and age >= kick[1] then
+			b.Kicked += 1
+			root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, kick[2], 0)
 			hum:ChangeState(Enum.HumanoidStateType.Freefall)
 		end
+		-- a charge: held for as long as it decided to
+		if (Moves.Get(name) or {}).Hold and now >= (b.LetGo or 0) then
+			Combat.Release(model)
+		end
 		local face = model:GetAttribute("Face") or 1
-		if speed > 0 then
+		if speed ~= 0 then
 			drive(face * speed)
 		elseif not Combat.Airborne(model) then
 			drive(0)
 		end
-	else
-		b.Rose = false
 	end
 	local fid = model:GetAttribute("FighterId")
-	hum.WalkSpeed = DuelConfig.Move.WalkSpeed * DuelConfig.StatMul(fid, "Speed")
+	hum.WalkSpeed = DuelConfig.Move.WalkSpeed * DuelConfig.SpeedOf(model)
 	if (model:GetAttribute("FrozenUntil") or 0) > DuelConfig.Now() then
 		hum:Move(Vector3.zero, false) -- held by the player's ultimate flash
 		return
@@ -16215,6 +17248,14 @@ function Sparring.Step(model, opponent, dt)
 		end
 		return
 	end
+	local function ability(slot)
+		if Combat.Special(model, slot, face) then
+			local m = Moves.Get(Moves.Special(fid, slot))
+			b.LetGo = m.Charge and now + rng:NextNumber(0.1, m.Charge.Max) or 0
+			return true
+		end
+		return false
+	end
 	-- mid-plan: keep pressing as each step allows (Combat refuses until the chain window opens)
 	if b.Plan then
 		local step = b.Plan[b.Step]
@@ -16232,9 +17273,11 @@ function Sparring.Step(model, opponent, dt)
 			elseif step == "H" or step == "AH" or step == "U" or step == "SW" then
 				ok = (step ~= "AH" or Combat.Airborne(model)) and Combat.Heavy(model, face, step == "U" and "Up" or (step == "SW" and "Down" or nil))
 			else
-				ok = Combat.Special(model, step == "S1" and 1 or 2, face)
-				if not ok and (model:GetAttribute("Cd" .. (step == "S1" and 1 or 2)) or 0) > DuelConfig.Now() then
-					b.Plan = nil -- on cooldown: drop the rest
+				local slot = step == "S1" and 1 or 2
+				if (model:GetAttribute("Cd" .. slot) or 0) > DuelConfig.Now() or not Sparring.Fits(fid, slot, dist, Combat.Airborne(opponent), false) then
+					b.Plan = nil -- on cooldown, or not a move that ends a combo: drop the rest
+				else
+					ok = ability(slot)
 				end
 			end
 			if ok then
@@ -16267,6 +17310,8 @@ function Sparring.Step(model, opponent, dt)
 				Combat.Dodge(model, -face)
 				return
 			end
+		elseif roll < L.Evade * 0.6 and (Sparring.Fits(fid, 2, dist, false, true) and ability(2) or Sparring.Fits(fid, 1, dist, false, true) and ability(1)) then
+			return -- a counter, armour or a step away, instead of the guard
 		elseif roll < L.Guard then
 			b.BlockUntil = now + 0.4
 			guardLevel(model, opponent, L.LowGuard or 0.5)
@@ -16303,13 +17348,9 @@ function Sparring.Step(model, opponent, dt)
 	end
 	-- out of reach: projectile, dash in, jump in, or walk
 	if dist > 4 then
-		local fid = model:GetAttribute("FighterId") or 1
 		for slot = 1, 2 do
-			local name = Moves.Special(fid, slot)
-			if (name == "Wave" and dist > 6) or (name == "Dash" and dist < 10 and dist > 5) then
-				if rng:NextNumber() < 0.35 and Combat.Special(model, slot, face) then
-					return
-				end
+			if Sparring.Fits(fid, slot, dist, Combat.Airborne(opponent), false) and rng:NextNumber() < 0.35 and ability(slot) then
+				return
 			end
 		end
 		if rng:NextNumber() < 0.15 then
@@ -16317,6 +17358,15 @@ function Sparring.Step(model, opponent, dt)
 		end
 		hum:Move(Vector3.new(face, 0, 0), false)
 		return
+	end
+	-- they are above us: the ability made for that
+	if Combat.Airborne(opponent) and rng:NextNumber() < L.Evade + 0.2 then
+		for slot = 1, 2 do
+			local m = Moves.Get(Moves.Special(fid, slot))
+			if m.Cpu and m.Cpu.Air and Sparring.Fits(fid, slot, dist, true, false) and ability(slot) then
+				return
+			end
+		end
 	end
 	-- in reach: start a combo plan, or back off a step
 	if rng:NextNumber() < 0.15 then
@@ -17998,6 +19048,7 @@ local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local Input = require(script.Parent:WaitForChild("Input"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
+local Moves = require(RS.Duels:WaitForChild("Moves"))
 local SettingsScreen = require(script.Parent:WaitForChild("SettingsScreen"))
 
 local CharacterSelect = {}
@@ -18016,8 +19067,6 @@ CharacterSelect.LoreCps = 60 -- characters per second the lore types in at
 CharacterSelect.Bright = 0.6 -- how bright the shrine behind the screen is
 
 local DIFF = { Easy = { 1, C.Cyan }, Normal = { 2, C.Gold }, Hard = { 3, C.Red } }
-local MOVE_TYPE = { Dash = "RUSH", Wave = "PROJECTILE", Rise = "ANTI-AIR", Ult = "ULTIMATE" }
-local MOVE_ICON = { Dash = "Dash", Wave = "Wave", Rise = "Rise", Ult = "Star" }
 
 local function outCubic(t)
 	t = math.clamp(t, 0, 1)
@@ -18526,12 +19575,14 @@ function CharacterSelect.Build(router, stage)
 		self.BarsAt = os.clock()
 		for i, row in ipairs(self.AbilityRows) do
 			row.Key.Text = Input.Label(row.Action)
-			row.Kind = r and (i == 1 and r.Kit.S1 or (i == 2 and r.Kit.S2 or "Ult")) or nil
+			row.Kind = r and (i == 1 and r.Kit.S1 or (i == 2 and r.Kit.S2 or Moves.Ult(n))) or nil
+			local mv = row.Kind and Moves.Get(row.Kind)
+			local icon, kind = Moves.Icon(row.Kind)
 			row.Name.Text = r and (i == 1 and r.Kit.S1Name or (i == 2 and r.Kit.S2Name or r.Kit.Ult)) or "-"
-			row.Type.Text = row.Kind and MOVE_TYPE[row.Kind] or ""
+			row.Type.Text = mv and (mv.Cooldown and string.format("%s  %ss", kind, tostring(mv.Cooldown)) or kind) or "" -- (what it is, and its cooldown)
 			local pos, size = row.Icon.Position, row.Icon.Size
 			row.Icon:Destroy()
-			row.Icon = Kit.icon(row.Row, MOVE_ICON[row.Kind] or "Star", i == 3 and C.Gold or C.Cyan, { Name = "Icon", Position = pos, Size = size })
+			row.Icon = Kit.icon(row.Row, icon, i == 3 and C.Gold or C.Cyan, { Name = "Icon", Position = pos, Size = size })
 			row.Row.BackgroundTransparency = 1
 			row.Plate.BackgroundTransparency = 0
 			local edge = row.Plate:FindFirstChild("Edge")
@@ -18642,7 +19693,6 @@ function CharacterSelect.Build(router, stage)
 	end
 
 	-- the showcase fighter shows a move: the card lights up and the fighter plays the move's animation
-	local PREVIEW = { Dash = { "dodge", "attack" }, Wave = { "attack" }, Rise = { "jump", "attack", "land" }, Ult = { "victory", "attack" } }
 	function self:Preview(i)
 		local row = self.AbilityRows[i]
 		if not row or not row.Kind or self.Locked then
@@ -18657,9 +19707,18 @@ function CharacterSelect.Build(router, stage)
 				e.Color = k == i and Color3.new(1, 1, 1) or (k == 3 and C.Gold or C.Plum)
 			end
 		end
-		local list = PREVIEW[row.Kind]
-		if FighterArt.V2(self.Fighter.Fighter) then -- the sharp art has each ability's own animation
-			list = row.Kind == "Ult" and { "ult_start", "ult_loop", "ult_end" } or { "special" .. i }
+		-- what it does, where the lore was, until another card or fighter is pointed at
+		local mv = Moves.Get(row.Kind)
+		if mv and mv.Text then
+			self.Bio.Text = mv.Text .. "."
+			self.LoreAt, self.Bio.MaxVisibleGraphemes = os.clock(), -1
+		end
+		local list = i == 3 and { "victory", "attack" } or { "attack" }
+		if FighterArt.V2(self.Fighter.Fighter) then -- the sharp art plays the move just as a fight does
+			list = i == 3 and { "ult_start", "ult_loop", "ult_end" } or { "move:" .. row.Kind }
+			if Moves.Start(row.Kind) ~= row.Kind then
+				table.insert(list, 1, "move:" .. Moves.Start(row.Kind))
+			end
 		end
 		FighterArt.Play(self.Fighter, table.unpack(list))
 		self.TauntAt = os.clock() + CharacterSelect.TauntEvery
@@ -19742,7 +20801,7 @@ local function setFighter(s, n, skin)
 	s.MeterFill.BackgroundColor3 = PX.Ult
 	-- ability icons for this kit
 	for i = 1, 3 do
-		local kind = i == 3 and "Star" or Moves.Special(n, i)
+		local kind = i == 3 and "Star" or (Moves.Icon((Moves.Special(n, i))))
 		local sl = s.Slots[i]
 		if sl.Kind ~= kind then
 			if sl.Icon then
@@ -22138,7 +23197,7 @@ return FighterView
 	                     their side of the screen in a slanted panel of their colour (the HUD portrait art, huge),
 	                     a strip across the top shows their eyes, the ultimate's name slams in on the other side,
 	                     and their own pattern fills the screen
-	                     (DuelConfig Kit.UltFx: Gust, Bolt, Palm, Leaf, Cleave, Scroll, Lantern, Glitch, Pierce,
+	                     (DuelConfig Kit.UltFx: Claws, Bolt, Palm, Leaf, Cleave, Scroll, Lantern, Glitch, Frost,
 	                     Bell, Gear, Dawn, Ink, Quake, Iai, Shadow, Cards), each drawn as the fighter's own pixel
 	                     emblem (UltMotifs, tools/ult_motifs.py) moving its own way; UltHitAt (the flurry connected)
 	                     brings the white impact flash and the big shake, then it all fades back to the fight
@@ -22225,8 +23284,18 @@ Fx.Swings = {
 	J1 = { "Slash", 1.1, 0.4 }, J2 = { "Slash", 1.2, 0.2 }, J3 = { "SlashBig", 1.4, 0.3 },
 	Air = { "Slash", 1.1, 0.1 }, Air2 = { "Slash", 1.1, 0.3 },
 	Low = { "Sweep", 1.2, -1.2 }, Launch = { "SlashUp", 0.9, 0.9 }, Spike = { "SlashDown", 1, -0.2 },
-	Dash = { "Streak", -0.2, 0.2 }, Rise = { "SlashUp", 0.7, 1 },
+	Rise = { "SlashUp", 0.7, 1 },
 }
+-- the abilities' swings (by what they are; one that needs none, a throw or a trap, has none)
+local KIND_SWING = { Rush = { "Streak", -0.2, 0.2 }, Rise = { "SlashUp", 0.7, 1 }, Charge = { "Streak", -0.2, 0.2 } }
+for fighter, a in pairs(DuelConfig.Abilities.List) do
+	for slot, def in pairs(a) do
+		Fx.Swings[slot .. "_" .. fighter] = KIND_SWING[def.Kind]
+		if def.Counter then
+			Fx.Swings[slot .. "_" .. fighter .. "_HIT"] = { "SlashBig", 1.2, 0.4 }
+		end
+	end
+end
 
 function Fx.Shake(amount, time)
 	if amount > shake.Amount * math.clamp((shake.Until - os.clock()) / shake.Len, 0, 1) then
@@ -22286,12 +23355,14 @@ local function piece(parent)
 end
 
 local PATTERNS = {
-	Gust = { 26, function(f, i, k, t, c1, c2, dir)
-		local x = ((k * 7.3 + t * (1.6 + k)) % 1.4) - 0.2
-		f.Position = UDim2.fromScale(dir > 0 and x or 1 - x, (k * 13.7) % 1)
-		f.Size = UDim2.fromScale(0.12 + k * 0.2, 0.006 + (i % 3) * 0.003)
-		f.BackgroundColor3 = i % 4 == 0 and c2 or c1
-		f.BackgroundTransparency = 0.2 + (i % 3) * 0.2
+	Claws = { 12, function(f, i, k, t, c1, c2, dir)
+		local g = math.clamp(t * 3 - math.floor((i - 1) / 4) * 0.7, 0, 1)
+		local rake = (i - 1) % 4
+		f.Position = UDim2.fromScale(0.5 + (rake - 1.5) * 0.13 * dir, 0.5)
+		f.Size = UDim2.fromScale(0.02, g * 1.1)
+		f.Rotation = dir * 24
+		f.BackgroundColor3 = rake % 2 == 0 and c1 or c2
+		f.BackgroundTransparency = 0.1 + (g >= 1 and 0.3 or 0)
 	end },
 	Bolt = { 30, function(f, i, k, t, c1, c2)
 		local bolt = math.floor((i - 1) / 6)
@@ -22349,13 +23420,14 @@ local PATTERNS = {
 		f.BackgroundColor3 = s % 2 == 0 and c1 or c2
 		f.BackgroundTransparency = (s % 4 == 0) and 1 or 0.2
 	end },
-	Pierce = { 12, function(f, i, k, t, c1, c2, dir)
-		local g = (t * 2.2 + k) % 1
-		local x = dir > 0 and (-0.3 + g * 1.6) or (1.3 - g * 1.6)
-		f.Position = UDim2.fromScale(x, 0.2 + k * 0.6)
-		f.Size = UDim2.fromScale(0.5, 0.012)
+	Frost = { 18, function(f, i, k, t, c1, c2)
+		local g = math.clamp(t * 1.6 - k * 0.4, 0, 1)
+		local top = i % 2 == 0
+		f.AnchorPoint = Vector2.new(0.5, top and 0 or 1)
+		f.Position = UDim2.fromScale(k, top and 0 or 1)
+		f.Size = UDim2.fromScale(0.03, g * (0.15 + (i % 4) * 0.08))
 		f.BackgroundColor3 = i % 3 == 0 and c2 or c1
-		f.BackgroundTransparency = 0.1 + g * 0.6
+		f.BackgroundTransparency = 0.15
 	end },
 	Bell = { 10, function(f, i, k, t, c1, c2)
 		local g = (t * 1.2 + k) % 1
@@ -22479,9 +23551,9 @@ local MOTION = {
 }
 -- kind -> { motion, pieces, size (share of the screen height) }
 Fx.UltMotion = {
-	Gust = { "stream", 14, 0.1 }, Bolt = { "strike", 9, 0.16 }, Palm = { "burst", 12, 0.1 }, Leaf = { "orbit", 16, 0.07 },
+	Claws = { "strike", 9, 0.16 }, Bolt = { "strike", 9, 0.16 }, Palm = { "burst", 12, 0.1 }, Leaf = { "orbit", 16, 0.07 },
 	Cleave = { "burst", 8, 0.14 }, Scroll = { "rise", 12, 0.09 }, Lantern = { "rise", 10, 0.11 }, Glitch = { "jitter", 14, 0.09 },
-	Pierce = { "fast", 10, 0.1 }, Bell = { "burst", 9, 0.12 }, Gear = { "orbit", 10, 0.11 }, Dawn = { "burst", 10, 0.12 },
+	Frost = { "close", 12, 0.11 }, Bell = { "burst", 9, 0.12 }, Gear = { "orbit", 10, 0.11 }, Dawn = { "burst", 10, 0.12 },
 	Ink = { "jitter", 12, 0.1 }, Quake = { "erupt", 12, 0.12 }, Iai = { "fast", 5, 0.18 }, Shadow = { "close", 14, 0.09 },
 	Cards = { "stream", 16, 0.08 },
 }
@@ -22824,12 +23896,17 @@ Fx.UltLooks = {
 	XSlash = { { "XSlash", UC.Shadow, 0, 0.6, 2, 18 } },
 	Knife = { { "Burst", UC.Silver, 0, 0.6, 1, 24 } },
 	KnifeBig = { { "Burst", UC.Silver, 0, 0.6, 2, 18 }, { "Streak", UC.Silver, 0, 0.6, 1, 22 } },
+	-- the abilities'
+	Roar = { { "Ring", UC.Ice, 0, 0.6, 2, 18 }, { "Puff", UC.Silver, 0, 0, 1, 16 } },
+	PalmPink = { { "Hand", UC.Pink, 0, 0.6, 2, 14 }, { "Ring", UC.Pink, 0, 0.6, 1, 18 } },
+	ShadowSlash = { { "SlashUp", UC.Shadow, 0, 0.6, 1, 22 }, { "Puff", UC.Shadow, 0, 0.2, 1, 16 } },
 }
 -- how an ultimate's projectile looks in flight: { shape, colour, scale (arena pixels per art pixel), fps, on the floor }
 Fx.UltShots = {
 	Seal = { "Seal", UC.Silver, 2, 16 }, SealBig = { "Seal", UC.Silver, 3, 14 },
-	Knife = { "Streak", UC.Silver, 1, 20 }, KnifeBig = { "Streak", UC.Silver, 2, 20 },
+	Knife = { "Knife", UC.Silver, 1, 20 }, KnifeBig = { "Knife", UC.Silver, 2, 20 },
 	Ink = { "Orb", UC.Ink, 2, 14 }, Blast = { "Bolt", UC.Elec, 2, 20 }, Charm = { "Orb", UC.Pink, 2, 14 },
+	Pulse = { "Bolt", UC.Elec, 1, 24 }, Seed = { "Seed", UC.Green, 1, 12 }, Lantern = { "Lantern", UC.Lamp, 1, 8 },
 	IceWave = { "Spikes", UC.Ice, 1, 14, true }, Quake = { "Crack", UC.Earth, 2, 14, true },
 }
 -- the wind-up and follow-through cues (DuelConfig.Ultimates[..].Cues): { At, Fx, Time[, Ahead] } on the attacker.
@@ -22856,9 +23933,23 @@ local function cueAt(model, pos, face, cue)
 		Fx.Dust(Vector3.new(at.X, DuelConfig.Arena.FloorY + 0.15, 0), face)
 	elseif f == "Wings" then
 		Fx.Wings(model, cue.Time)
+	else
+		local c = Fx.CueLooks[f]
+		if c then
+			Fx.Pixel(at + Vector3.new(0, c[3], 0), c[1], c[2], face < 0, c[4], c[5])
+		end
 	end
 end
+-- the abilities' cues: { shape, colour, up, scale, fps }, each drawn once
+Fx.CueLooks = {
+	Roar = { "Roar", UC.Ice, 0.6, 2, 16 }, Volts = { "Bolt", UC.Elec, 0.4, 1, 24 }, Beam = { "Beam", UC.Elec, 1, 2, 20 },
+	Leaves = { "Puff", UC.Green, -1.6, 1, 14 }, Arc = { "SlashUp", UC.Gold, 2.2, 2, 20 }, InkTrail = { "Streak", UC.Ink, 0, 1, 18 },
+	Lotus = { "Lotus", UC.Pink, 0.4, 2, 11 }, RedGlint = { "Burst", UC.Red, 0.6, 1, 12 }, Shadows = { "Puff", UC.Shadow, 0.2, 2, 14 },
+}
 local ONCE = { RedLine = true, Afterimage = true, Crack = true, Wings = true }
+for name in pairs(Fx.CueLooks) do
+	ONCE[name] = true
+end
 Fx.CueOnce = ONCE
 
 -- AUREL's wings: their own pixel art (DuelConfig.Art.Fx.AurelWings), folded, half open, spread, behind the
@@ -22924,6 +24015,7 @@ local function rootPos(model)
 	return r and r.Position
 end
 
+local stepZones -- (below)
 -- defence moments (attribute on the fighter it happened to / by): sound, spark colour, spark size
 Fx.Events = {
 	{ "ParryAt", "Parry", Color3.fromRGB(255, 255, 255), 10 },
@@ -22931,11 +24023,72 @@ Fx.Events = {
 	{ "ThrowAt", "Throw", Color3.fromRGB(246, 196, 72), 8 },
 	{ "TechAt", "Tech", Color3.fromRGB(92, 232, 246), 8 },
 	{ "BurstAt", "Burst", Color3.fromRGB(246, 196, 72), 18 },
+	-- the abilities': a counter answers, armour takes a hit, a projectile is cut, a leap lands
+	{ "CounterAt", "Parry", Color3.fromRGB(255, 255, 255), 14 },
+	{ "ArmourAt", "Block", Color3.fromRGB(246, 196, 72), 8 },
+	{ "CutAt", "Tech", Color3.fromRGB(255, 255, 255), 8 },
+	{ "SlamAt", "Land", Color3.fromRGB(200, 190, 175), 10 },
 }
 -- repeated hits never sound the same twice: a small random pitch, a touch higher as a combo grows
 local pitchRng = Random.new()
 function Fx.HitPitch(combo)
 	return pitchRng:NextNumber(0.94, 1.06) * (1 + math.min(combo or 0, 10) * 0.012)
+end
+
+-- the places abilities leave on the floor (workspace.DuelZones): each drawn as long as it is there.
+-- Look -> { shape, colour, fps, "tall" (as high as the place) | "wide" (as wide as it), loops }
+Fx.ZoneLooks = {
+	Seal = { "Seal", UC.Silver, 8, "wide", true }, Static = { "Static", UC.Elec, 14, "wide", true }, Puddle = { "Puddle", UC.Ink, 6, "wide", true },
+	IceWall = { "Wall", UC.Ice, 8, "tall", true }, Vine = { "Vine", UC.Green, 16, "tall" }, Roots = { "Spikes", UC.Green, 14, "wide" }, Blaze = { "Burst", UC.Lamp, 20, "wide" },
+}
+local zoneGuis = {}
+function stepZones()
+	local folder = workspace:FindFirstChild("DuelZones")
+	local t = DuelConfig.Now()
+	for _, z in ipairs(folder and folder:GetChildren() or {}) do
+		local g = zoneGuis[z]
+		if not g and MatchLink.Mine(z) then
+			local look = Fx.ZoneLooks[z:GetAttribute("Look") or ""] or Fx.ZoneLooks.Seal
+			local N = PixelFx.Shapes[look[1]].N
+			local want = look[4] == "tall" and (z:GetAttribute("Height") or 4) or (z:GetAttribute("Width") or 1) * 2
+			local scale = math.max(1, math.floor(want / (N * P) + 0.5)) -- whole art pixels, never stretched
+			local size = N * P * scale
+			local at = Vector3.new(z.Position.X, z.Position.Y - (z:GetAttribute("Height") or 4) / 2 + size / 2 - P * scale, 0)
+			local bb = pixelBoard(at, N, scale)
+			g = { Gui = bb, At = at, Look = look, Sprung = z:GetAttribute("SprungAt") or 0, Wall = z:GetAttribute("Wall") }
+			g.Fx = PixelFx.Play(bb, look[1], look[2], { Loop = look[5], Fps = look[3], Mirror = (z:GetAttribute("Face") or 1) < 0, DestroyHost = not look[5] })
+			zoneGuis[z] = g
+			UISound.Play(g.Wall and "Ice" or "Seal")
+		end
+		if g then
+			local left = (z:GetAttribute("Until") or 0) - t
+			-- not live yet, or about to go: it blinks
+			local faint = t < (z:GetAttribute("ArmAt") or 0) or (g.Look[5] and left < 0.6)
+			if g.Look[5] and g.Gui.Parent then
+				g.Gui.Enabled = not faint or math.floor(t * 12) % 2 == 0
+			end
+			local sprung = z:GetAttribute("SprungAt") or 0
+			if sprung > g.Sprung then
+				g.Sprung = sprung
+				if g.Wall then
+					Fx.Spark(g.At, g.Look[2], 6, 10)
+					UISound.Play("Block")
+				end
+			end
+		end
+	end
+	for z, g in pairs(zoneGuis) do
+		if not z.Parent then
+			zoneGuis[z] = nil
+			if g.Look[5] then
+				PixelFx.Stop(g.Fx)
+				if g.Gui.Parent then
+					g.Gui:Destroy()
+				end
+				Fx.Spark(g.At, g.Look[2], g.Wall and 12 or 5, 9)
+			end
+		end
+	end
 end
 
 function Fx.Step(now, dt, views)
@@ -23000,8 +24153,14 @@ function Fx.Step(now, dt, views)
 				if at > s.Ev[e[1]] then
 					s.Ev[e[1]] = at
 					Fx.Spark(pos + Vector3.new(0, 0.6, 0), e[3], e[4], 12)
-					if e[1] == "GuardBreakAt" or e[1] == "BurstAt" then
+					if e[1] == "GuardBreakAt" or e[1] == "BurstAt" or e[1] == "CounterAt" then
 						Fx.Shake(0.15, 0.2)
+					elseif e[1] == "SlamAt" then
+						local at2 = Vector3.new(pos.X, DuelConfig.Arena.FloorY + 0.6, 0)
+						Fx.Pixel(at2, "Crack", UC.Earth, false, 2, 16)
+						Fx.Dust(at2 - Vector3.new(0, 0.45, 0), 1)
+						Fx.Dust(at2 - Vector3.new(0, 0.45, 0), -1)
+						Fx.Shake(0.22, 0.22)
 					end
 					UISound.Play(e[2])
 				end
@@ -23027,6 +24186,17 @@ function Fx.Step(now, dt, views)
 					UISound.Play("Swing")
 				end
 			end
+			-- an ability's own cues
+			if model:GetAttribute("Action") == "attack" and actAt > (s.CueAt or 0) then
+				s.CueAt = actAt
+				local mv = Moves.Get(model:GetAttribute("Move") or "")
+				if mv and mv.Ability then
+					s.Cues = {}
+					for _, cue in ipairs(mv.Cues) do
+						table.insert(s.Cues, { Cue = cue, From = actAt + cue.At, To = actAt + cue.At + (cue.Time or 0.3), Next = 0 })
+					end
+				end
+			end
 			-- the ultimate starts
 			if model:GetAttribute("Action") == "attack" and Moves.IsUlt(model:GetAttribute("Move")) then
 				local at = model:GetAttribute("ActionAt") or 0
@@ -23044,7 +24214,7 @@ function Fx.Step(now, dt, views)
 			-- its wind-up / follow-through cues, while the ultimate lasts
 			if s.Cues then
 				local tnow = DuelConfig.Now()
-				local going = model:GetAttribute("Action") == "attack" and Moves.IsUlt(model:GetAttribute("Move") or "")
+				local going = model:GetAttribute("Action") == "attack" and (Moves.IsUlt(model:GetAttribute("Move") or "") or Moves.SlotOf(model:GetAttribute("Move")) ~= nil)
 				for i = #s.Cues, 1, -1 do
 					local c = s.Cues[i]
 					if not going or tnow > c.To then
@@ -23073,6 +24243,19 @@ function Fx.Step(now, dt, views)
 				if Fx.UltLook(pos, model:GetAttribute("UltLook") or "", face) then
 					Fx.Shake(0.12, 0.12)
 				end
+			end
+			-- a blink: their outline comes apart where they were
+			local blink = model:GetAttribute("BlinkAt") or 0
+			if blink > (s.Blink or blink - 1) then
+				local r = DuelConfig.Roster[model:GetAttribute("FighterId") or 1]
+				Fx.Pixel(Vector3.new(model:GetAttribute("BlinkFrom") or pos.X, DuelConfig.Arena.FloorY + DuelConfig.RootHeight(), 0), "Gone", r and r.Accent or C.Paper, false, 2, 16)
+				UISound.Play("Blink")
+			end
+			s.Blink = blink
+			-- slowed: drips at their feet while it lasts
+			if (model:GetAttribute("SlowUntil") or 0) > DuelConfig.Now() and now >= (s.SlowNext or 0) then
+				s.SlowNext = now + 0.16
+				Fx.Spark(pos + Vector3.new(0, -1.6, 0), C.Cyan, 1, 3)
 			end
 			-- frozen in ice (RIME): ice spikes close round them for as long as it holds
 			local iced = model:GetAttribute("IcedUntil") or 0
@@ -23146,7 +24329,7 @@ function Fx.Step(now, dt, views)
 				local N = PixelFx.Shapes[shape].N
 				bb.Size = UDim2.new(N * P * scale, 0, N * P * scale, 0)
 				bb.Parent = shot
-				local orbFx = PixelFx.Play(bb, shape, col, { Loop = true, Fps = fps, Mirror = (shot.AssemblyLinearVelocity.X < 0) })
+				local orbFx = PixelFx.Play(bb, shape, col, { Loop = true, Fps = fps, Mirror = (shot:GetAttribute("Face") or 1) < 0 })
 				shotGuis[shot] = { Gui = bb, Color = col, Fx = orbFx }
 			end
 			local g = shotGuis[shot] -- shots of other matches on the server are not ours to draw
@@ -23170,6 +24353,7 @@ function Fx.Step(now, dt, views)
 			shotGuis[shot] = nil
 		end
 	end
+	stepZones()
 	stepCut(now)
 	stepWings(now)
 	PixelFx.Step(now)
@@ -24171,7 +25355,7 @@ end
 
 local nextDodge = 0
 -- our own idea of the move we are in (mirrors the server's, so chains and cancels feel instant)
-local mine = { Move = nil, At = -math.huge, Rose = false }
+local mine = { Move = nil, At = -math.huge, Kicked = 0 }
 -- push the body sideways at vx: the Humanoid is told to walk that way at that speed (so it doesn't brake
 -- against us) and the velocity is set too, for this frame
 local function drive(hum, root, vx)
@@ -24183,9 +25367,10 @@ end
 
 -- start a move: predicted here, asked of the server
 local function startMove(char, name, face, msg, ...)
-	mine.Move, mine.At, mine.Rose = name, os.clock(), false
+	mine.Move, mine.At, mine.Kicked = name, os.clock(), 0
 	char:SetAttribute("Move", name)
-	UISound.Play(name == "Dash" and "Dash" or "Swing")
+	local m = Moves.Get(name)
+	UISound.Play(m and m.Sound or "Swing") -- (an ability has a sound of its own)
 	predict(char, "attack", face)
 	Net:FireServer(msg, ...)
 end
@@ -24201,10 +25386,10 @@ end
 
 -- the launcher landed: we may jump after them straight away
 local function launchFree(char, now)
-	if mine.Move ~= "Launch" then
+	local m = Moves.Get(mine.Move or "")
+	if mine.Move ~= "Launch" and (not (m and m.Ability) or (char:GetAttribute("LaunchedAt") or -math.huge) < (char:GetAttribute("ActionAt") or 0)) then
 		return false
 	end
-	local m = Moves.Get("Launch")
 	local hit = (char:GetAttribute("HitConfirmAt") or -math.huge) >= (char:GetAttribute("ActionAt") or 0) - 0.05
 	return hit and now - mine.At >= m.Startup + m.Active
 end
@@ -24246,7 +25431,7 @@ local function fight(char, root, hum, now, grounded)
 		return true
 	end
 	local fid = char:GetAttribute("FighterId")
-	hum.WalkSpeed = M.WalkSpeed * DuelConfig.StatMul(fid, "Speed")
+	hum.WalkSpeed = M.WalkSpeed * DuelConfig.SpeedOf(char)
 	-- the match holds everyone still for the versus screen, "ROUND n" and the results
 	if act == "ko" or act == "victory" or MatchScreens.Locked() then
 		hum:Move(Vector3.zero, false)
@@ -24301,7 +25486,8 @@ local function fight(char, root, hum, now, grounded)
 				local ready = (char:GetAttribute("Cd" .. slot) or 0) <= DuelConfig.Now()
 				if ready and canStart(char, name, now) then
 					local f = special()
-					startMove(char, name, f, "Special", slot, f)
+					mine.HoldKey = "Ability" .. slot
+					startMove(char, Moves.Start(name), f, "Special", slot, f) -- (a charge starts winding up)
 					return true
 				end
 			end
@@ -24346,16 +25532,21 @@ local function fight(char, root, hum, now, grounded)
 		local name = char:GetAttribute("Move") or mine.Move
 		local m = Moves.Get(name or "")
 		local mage = now - mine.At
+		if m and m.Hold and mine.Move == name and (mage >= m.Startup or not Input.Held(mine.HoldKey or "")) then
+			startMove(char, m.Into, char:GetAttribute("Face") or face, "Release") -- let go: the blow itself
+			return true
+		end
 		if m and mage < DuelConfig.MoveTime(m) and not launchFree(char, now) then
 			tryAttacks() -- cancels: the chain, or into a heavy / special / ultimate
-			local speed, up = Moves.Drive(name, mage)
-			if up > 0 and mage >= m.Startup and not mine.Rose then
-				mine.Rose = true
-				root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, up, 0)
+			local speed = Moves.Drive(name, mage)
+			local kick = Moves.Kicks(name)[mine.Kicked + 1]
+			if kick and mage >= kick[1] then
+				mine.Kicked += 1
+				root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, kick[2], 0)
 				hum:ChangeState(Enum.HumanoidStateType.Freefall)
 			end
 			local f = char:GetAttribute("Face") or face
-			if speed > 0 then
+			if speed ~= 0 then
 				drive(hum, root, f * speed)
 			elseif grounded then
 				hum:Move(Vector3.zero, false) -- planted swing; in the air you keep your momentum
@@ -24407,7 +25598,7 @@ local function fight(char, root, hum, now, grounded)
 		return true
 	end
 	if Input.Running() then
-		hum.WalkSpeed = CB.RunSpeed * DuelConfig.StatMul(fid, "Speed")
+		hum.WalkSpeed = CB.RunSpeed * DuelConfig.SpeedOf(char)
 	end
 	return false
 end
@@ -27023,7 +28214,7 @@ end
 
 function Sim:act(f, act, move)
 	f.Act, f.At, f.Move, f.Hits = act, self.T, move, 0
-	self:use(move and Moves.IsUlt(move) and "Ult" or move or act)
+	self:use(move and (Moves.IsUlt(move) and "Ult" or Moves.SlotOf(move) and "Ability" .. Moves.SlotOf(move)) or move or act)
 end
 
 function Sim:attack(f, move)
@@ -27031,8 +28222,8 @@ function Sim:attack(f, move)
 	if not m then
 		return false
 	end
-	if m.Special then
-		local slot = Moves.Special(f.N, 1) == move and 1 or 2
+	if m.Ability then
+		local slot = m.Slot
 		if f.Cd[slot] > self.T then
 			return false
 		end
@@ -27046,7 +28237,7 @@ function Sim:attack(f, move)
 		self:event({ Kind = "ult", Side = f.Side })
 	end
 	self:act(f, "attack", move)
-	f.Jumped, f.Final, f.Chain = false, nil, nil
+	f.Kicked, f.Final, f.Chain = 0, nil, nil
 	return true
 end
 
@@ -27128,24 +28319,25 @@ end
 function Sim:runMove(f, o)
 	local m = Moves.Get(f.Move)
 	local age = self.T - f.At
-	local speed, kick = Moves.Drive(f.Move, age)
+	local speed = Moves.Drive(f.Move, age)
+	local kick = Moves.Kicks(f.Move)[(f.Kicked or 0) + 1]
 	if speed ~= 0 then
 		f.Vx = speed * f.Face
 	elseif grounded(f) then
 		f.Vx *= 0.8
 	end
-	if kick > 0 and not f.Jumped and age >= m.Startup then
-		f.Jumped = true
-		f.Vy = kick
+	if kick and age >= kick[1] then
+		f.Kicked = (f.Kicked or 0) + 1
+		f.Vy = math.max(kick[2], -26)
 	end
 	if age >= m.Startup and age <= m.Startup + m.Active then
-		if m.Shot then
+		if m.Steps then
+			-- (handled below: abilities and ultimates run their steps on their own clock)
+		elseif m.Shot then
 			if f.Hits == 0 then
 				f.Hits = 1
 				table.insert(self.Shots, { X = f.X + f.Face * 1.2, Y = f.Y + 3.4, Vx = f.Face * m.Shot.Speed, From = f.X, Owner = f.Side, Move = f.Move })
 			end
-		elseif m.Steps then
-			-- (handled below: an ultimate's steps run on their own clock)
 		elseif f.Hits == 0 and self:inReach(f, o, m) then
 			f.Hits = 1
 			self:land(f, o, m, m.Damage)
@@ -27159,6 +28351,19 @@ function Sim:runMove(f, o)
 			if step.Hit then
 				if self:inReach(f, o, step.Hit) then
 					self:land(f, o, step.Hit, step.Hit.Damage, step.Hit.Final)
+				end
+			elseif step.Land or (step.Zone and step.Zone.Hit) then -- (a landing or a trap: near enough, it hits)
+				local info = step.Land and step.Land.Hit or step.Zone.Hit
+				if math.abs(o.X - f.X) <= (m.Reach or 3) + 0.9 then
+					self:land(f, o, info, info.Damage)
+				end
+			elseif step.Blink then
+				local side = o.X >= f.X and 1 or -1
+				f.X = step.Blink.To == "Back" and f.X - f.Face * step.Blink.Dist or step.Blink.To == "Above" and o.X or o.X + side * step.Blink.Dist
+				if step.Blink.To == "Behind" then
+					f.Face = -side
+				elseif step.Blink.To == "Above" then
+					f.Y += step.Blink.Rise
 				end
 			elseif step.Shot then
 				local y = step.Shot.Ground and f.Y + 0.6 or f.Y + 3.4
@@ -27187,7 +28392,7 @@ function Sim:think(f, o)
 	if free and grounded(f) and o.Act == "attack" and f.Read ~= o.At then
 		local m = Moves.Get(o.Move)
 		local age = self.T - o.At
-		if m and age < m.Startup and (dist < (m.Reach or 3) + 2.5 or m.Shot or (m.Lunge and m.Lunge > 5) or m.Ultimate) then
+		if m and age < m.Startup and (dist < (m.Reach or 3) + 2.5 or m.Shot or m.Drive ~= nil or m.Ultimate) then
 			f.Read = o.At
 			if chance(self, 0.15 + 0.6 * s) then
 				f.Face = toward
@@ -27251,7 +28456,8 @@ function Sim:think(f, o)
 	if dist > 4.2 then
 		local r = self.Rng:NextNumber()
 		for _, sp in ipairs({ s1, s2 }) do
-			if (sp == "Wave" or (sp == "Dash" and dist < 9)) and r < 0.35 and self:attack(f, sp) then
+			local use = Moves.Get(sp).Cpu
+			if use and not Moves.Get(sp).Counter and not use.Air and dist >= use.Near and dist <= use.Far and r < 0.35 and self:attack(f, sp) then
 				return
 			end
 		end
@@ -27358,7 +28564,8 @@ function Sim:Update(dt)
 		local tgt = self.F[3 - s.Owner]
 		local m = s.Info or Moves.Get(s.Move) -- (an ultimate's shot carries its own blow)
 		if not self.Winner and math.abs(tgt.X - s.X) < m.Shot.Radius + 0.6 and math.abs(tgt.Y + 3.4 - s.Y) < 3 then
-			self:land(self.F[s.Owner], tgt, m, m.Damage, m.Final)
+			local b = m.Shot.Burst and m.Shot.Burst.Hit or m -- (a lantern hurts by its burst)
+			self:land(self.F[s.Owner], tgt, b, b.Damage, b.Final)
 			if m.Then and tgt.Act == "hurt" then
 				self:land(self.F[s.Owner], tgt, m.Then, m.Then.Damage, m.Then.Final)
 			end
@@ -28798,6 +30005,8 @@ return Phone
 	Shapes (PixelFx.Shapes): Slash (a crescent sword arc sweeping down), SlashUp (rising arc), SlashDown
 	(diving arc), Sweep (a flat arc low to the floor), Burst (an 8-point impact star), Ring (a shockwave),
 	Orb (a looping energy ball for projectiles), Streak (dash speed lines), Puff (a dust cloud).
+	For the abilities: Beam, Roar, Vine (a pillar), Wall (ice), Puddle, Static (a live wire), Seed, Lantern, Knife, Lotus,
+	Gone (the outline a teleport leaves).
 	For the ultimates: Claw (three rakes), XSlash, Seal (a square stamp), Bolt (zigzag lightning), Spikes (rising
 	from the floor: ice or roots), Crack (a floor crack with chips), Hand (an open hand).
 
@@ -29110,6 +30319,152 @@ local function hand(u, v, f, x, y)
 	return edge and 1 or (u + v) % 6 < 1 and 3 or 2
 end
 
+-- THE ABILITIES' OWN SHAPES (Abilities.lua) ---------------------------------------------------------------
+-- a long beam from left to right that opens, burns and thins out
+local function beam(u, v, f, x, y)
+	local h = ({ 1, 3.4, 4, 2.4, 1 })[f]
+	local wob = f >= 2 and f <= 4 and ((x // 3 + f) % 2) * 0.6 or 0
+	local d = math.abs(v)
+	if d > h + wob or (f == 5 and x % 3 == 0) then
+		return 0
+	end
+	return d < h * 0.35 and 4 or d < h * 0.7 and 3 or 2
+end
+
+-- a roar: arcs opening to the right
+local function roar(u, v, f, x, y)
+	local du = u + 10
+	local r = math.sqrt(du * du + v * v)
+	if math.abs(math.atan2(v, du)) > 0.75 then
+		return 0
+	end
+	for k = 0, 2 do
+		local d = r - (f * 4.2 - k * 5)
+		if d >= 0 and d < 1.7 and f * 4.2 - k * 5 > 2 then
+			if f == 5 and (x + y) % 2 == 0 then
+				return 0
+			end
+			return k == 0 and (d < 0.8 and 4 or 3) or 2
+		end
+	end
+	return 0
+end
+
+-- a pillar of twisting vines from the floor (bottom row) up
+local function vine(u, v, f, x, y)
+	local top = ({ 6, -6, -13, -13, -8 })[f]
+	if v < top then
+		return 0
+	end
+	local best = 0
+	for k = -1, 1 do
+		local c = math.sin(v * 0.42 + k * 2.1) * 2.6
+		local w = 1.5 * math.clamp((v - top) / 5, 0.25, 1)
+		local d = math.abs(u - c)
+		if d <= w then
+			best = math.max(best, d < w * 0.4 and 3 or d < w * 0.8 and 2 or 1)
+		end
+	end
+	if best == 0 and f >= 2 and f <= 4 and (y + (x > 0 and 3 or 0)) % 7 < 2 and math.abs(u) > 2.4 and math.abs(u) < 5 then
+		best = 3 -- leaves
+	end
+	return (f == 5 and (x + y) % 2 == 0) and 0 or best
+end
+
+-- a wall of ice blocks with a crystal top; loops with a glint running over it
+local function wall(u, v, f, x, y)
+	local w = 5.5
+	local top = -13 + math.abs(u) * 0.9 + (x % 3 == 0 and 1.2 or 0)
+	if math.abs(u) > w or v < top then
+		return 0
+	end
+	if math.abs(u) > w - 1 or v < top + 1.3 then
+		return 4
+	end
+	local row = (y // 6)
+	if y % 6 == 0 or (x + row * 4) % 8 == 0 then
+		return 1
+	end
+	return ((x + y) // 2 + f * 3) % 12 == 0 and 4 or (x + y * 2) % 9 < 3 and 3 or 2
+end
+
+-- a flat puddle on the floor (the bottom rows), its edge breathing
+local function puddle(u, v, f, x, y)
+	local floor = 11
+	local w = 13 + math.sin(f * 1.6) * 0.8
+	local d = (u / w) ^ 2 + ((v - floor + 1.6) / 2) ^ 2
+	if d > 1 or v > floor then
+		return 0
+	end
+	if d > 0.72 then
+		return 1
+	end
+	return ((x + f * 3) % 11 < 2 and v < floor - 1.5) and 3 or 2
+end
+
+-- a live wire: jagged sparks jumping along the floor
+local function static(u, v, f, x, y)
+	if math.abs(u) > 11 then
+		return 0
+	end
+	local s = math.sin((x // 2) * 2.3 + f * 1.9) * 5
+	local line = 5 - math.abs(s) * (1 - math.abs(u) / 12)
+	local d = math.abs(v - line)
+	return d < 0.8 and 4 or d < 1.7 and 3 or (v > 9.5 and v < 11 and (x + f) % 2 == 0) and 2 or 0
+end
+
+-- small things that fly: a seed, a lantern, a knife
+local function seed(u, v, f)
+	if f % 2 == 0 then
+		u, v = v, u
+	end
+	local d = (u / 2.2) ^ 2 + (v / 3.4) ^ 2
+	if d > 1 then
+		return (math.abs(u - 1) < 0.7 and v < -3 and v > -5.4) and 3 or 0
+	end
+	return d < 0.2 and 4 or d < 0.6 and 2 or 1
+end
+local function lantern(u, v, f)
+	u += (f % 2 == 0) and 0.8 or -0.8
+	if math.abs(u) < 2.6 and (math.abs(v + 4.6) < 0.8 or math.abs(v - 4.6) < 0.8) then
+		return 1
+	end
+	local d = (u / 4.6) ^ 2 + (v / 4) ^ 2
+	return d > 1 and 0 or d < 0.25 and 4 or math.abs(v % 2) < 0.8 and 3 or 2
+end
+local function knife(u, v)
+	if u > -1 and math.abs(v) <= 1.5 * (1 - math.max(u, 0) / 7.5) + 0.1 and u < 7.5 then
+		return v < 0 and 4 or 3
+	end
+	if u <= -1 and u > -2 and math.abs(v) < 2.2 then
+		return 1
+	end
+	return (u <= -2 and u > -6 and math.abs(v) < 0.9) and 2 or 0
+end
+
+-- a lotus of light opening round the body
+local function lotus(u, v, f, x, y)
+	local R = ({ 5, 8, 10.5, 10.5, 11 })[f]
+	local r, a = math.sqrt(u * u + v * v), math.atan2(v, u)
+	local edge = R * (0.62 + 0.38 * math.abs(math.cos(a * 3)))
+	local d = edge - r
+	if d < 0 or d > 1.8 or (f >= 4 and (x + y) % 2 == 0) then
+		return 0
+	end
+	return d < 0.8 and 4 or 2
+end
+
+-- somebody was here a moment ago: a body's outline coming apart in rows
+local function gone(u, v, f, x, y)
+	local shift = ((y // 2) % 2 == 0 and 1 or -1) * (f - 1) * 2.6
+	local du = u - shift
+	local w = v < -7 and 2.6 or v < 3 and 3.8 or 3
+	if math.abs(du) > w * (1 - f * 0.1) or v < -12 or v > 12 or (f >= 4 and (x + y) % 2 == 0) or (f == 5 and y % 4 < 2) then
+		return 0
+	end
+	return math.abs(du) < w * 0.35 and 3 or 2
+end
+
 -- N: grid size (art pixels); Zoom: how much bigger than the rule's own units; Frames; Rule(u, v, f, x, y) -> shade 0..4 (u, v from the middle, v down);
 -- Rot: degrees the rule is turned; SY: squash (a flat arc)
 PixelFx.Shapes = {
@@ -29131,6 +30486,18 @@ PixelFx.Shapes = {
 	Spikes = { N = 26, Zoom = 1.1, Frames = 5, Rule = spikes },
 	Crack = { N = 30, Zoom = 1.1, Frames = 5, Rule = crack },
 	Hand = { N = 24, Zoom = 1.1, Frames = 5, Rule = hand },
+	-- the abilities' own
+	Beam = { N = 64, Frames = 5, Rule = beam },
+	Roar = { N = 40, Zoom = 1.5, Frames = 5, Rule = roar },
+	Vine = { N = 32, Zoom = 1.2, Frames = 5, Rule = vine },
+	Wall = { N = 28, Frames = 4, Rule = wall },
+	Puddle = { N = 28, Zoom = 1.1, Frames = 4, Rule = puddle },
+	Static = { N = 24, Frames = 4, Rule = static },
+	Seed = { N = 12, Frames = 4, Rule = seed },
+	Lantern = { N = 14, Frames = 4, Rule = lantern },
+	Knife = { N = 16, Frames = 1, Rule = knife },
+	Lotus = { N = 30, Zoom = 1.2, Frames = 5, Rule = lotus },
+	Gone = { N = 28, Frames = 5, Rule = gone },
 }
 
 local cache = {}
@@ -29238,7 +30605,12 @@ end
 function PixelFx.Play(host, shape, color, opts)
 	opts = opts or {}
 	if #live >= (PixelFx.Lite and MAX_LIVE // 2 or MAX_LIVE) then
-		PixelFx.Stop(live[1])
+		for _, old in ipairs(live) do -- (the oldest one-shot: a trap or a projectile stays drawn while it is there)
+			if not old.Loop then
+				PixelFx.Stop(old)
+				break
+			end
+		end
 	end
 	local box = Instance.new("Frame")
 	box.Name = "PixelFx_" .. shape
@@ -33717,7 +35089,7 @@ function TouchControls.Step(model, now)
 		local btn = TouchControls.Buttons["Ability" .. i]
 		local name = Moves.Special(fid, i)
 		local m = Moves.Get(name or "")
-		setIcon(btn, name or "Star")
+		setIcon(btn, (Moves.Icon(name)))
 		local left = math.max(0, (model:GetAttribute("Cd" .. i) or 0) - t)
 		local total = (m and m.Cooldown) or 3.5
 		btn.Shade.Size = UDim2.fromScale(1, math.clamp(left / total, 0, 1))
@@ -34862,6 +36234,71 @@ Kit.Icons = {
 		"...........",
 		"...........",
 	},
+	Beam = {
+		"...........",
+		"...........",
+		"##.........",
+		"#*#........",
+		"#**########",
+		"#**********",
+		"#**########",
+		"#+#........",
+		"##.........",
+		"...........",
+		"...........",
+	},
+	Trap = {
+		"...........",
+		".....#.....",
+		"....#*#....",
+		"...#*.*#...",
+		"..#*...*#..",
+		".#*..#..*#.",
+		"..#+...+#..",
+		"...#+.+#...",
+		"....#+#....",
+		"###########",
+		".+++++++++.",
+	},
+	Blink = {
+		"...##......",
+		"..#..#.....",
+		"...##...##.",
+		".#.##..#**#",
+		"..#..#..##.",
+		"......#.##.",
+		"..#..#.####",
+		".#.#..#.##.",
+		"........##.",
+		".#.#...#..#",
+		"......##..#",
+	},
+	Slam = {
+		"....###....",
+		"....#*#....",
+		"....#*#....",
+		"....#*#....",
+		"..##***##..",
+		"...#***#...",
+		"....#*#....",
+		".#...#...#.",
+		"..#.....#..",
+		"###########",
+		"+++++++++++",
+	},
+	Wall = {
+		"...........",
+		".####.####.",
+		".#*##.#*##.",
+		".####.####.",
+		"...........",
+		"####.##.###",
+		"#*##.##.#*#",
+		"####.##.###",
+		"...........",
+		".####.####.",
+		".++++.++++.",
+	},
 	Wave = {
 		"...........",
 		"...####....",
@@ -35366,6 +36803,10 @@ end
 function UISound.Play(name, pitch)
 	UISound.Last, UISound.LastPitch = name, pitch or 1
 	local id = tonumber(DuelConfig.Sfx[name]) or 0
+	local other = id <= 0 and DuelConfig.SfxStandIn[name]
+	if other then -- (its own file is not uploaded yet)
+		id, pitch = tonumber(DuelConfig.Sfx[other[1]]) or 0, (pitch or 1) * other[2]
+	end
 	local vol = volumeOf(name)
 	if id <= 0 or vol <= 0 then
 		return
@@ -35468,6 +36909,19 @@ function UiCheck.Scan(root, opts)
 		end
 	end
 	local view = root.AbsoluteSize
+	-- the solid plate next to it that it sits on (a rank number on its medal chip), if any
+	local function plate(o)
+		local at, mid = nil, o.AbsolutePosition + o.AbsoluteSize / 2
+		for _, s in ipairs(o.Parent and o.Parent:GetChildren() or {}) do
+			if s ~= o and s:IsA("Frame") and s.Visible and s.BackgroundTransparency < 0.6 and s.ZIndex <= o.ZIndex then
+				local a, b = s.AbsolutePosition, s.AbsolutePosition + s.AbsoluteSize
+				if mid.X >= a.X and mid.X <= b.X and mid.Y >= a.Y and mid.Y <= b.Y then
+					at = s.BackgroundColor3
+				end
+			end
+		end
+		return at
+	end
 	-- walk with the solid things we are inside; returns what readable things were found
 	local function walk(o, solids, back, rolls)
 		local seen = { Words = 0, Icon = 0, Hidden = 0 }
@@ -35490,7 +36944,7 @@ function UiCheck.Scan(root, opts)
 				add("HIDDEN", o, "'" .. o.Text .. "' is behind " .. over.Name)
 			else
 				seen.Words += 1
-				local ground = solid and o.BackgroundColor3 or back
+				local ground = solid and o.BackgroundColor3 or plate(o) or back
 				if ground and math.abs(luma(ground) - luma(o.TextColor3)) < 0.1 and (o.TextStrokeTransparency or 1) > 0.5 and not o:FindFirstChildOfClass("UIStroke") then
 					add("FAINT", o, "'" .. o.Text .. "'")
 				end
@@ -35571,22 +37025,22 @@ return UiCheck
 local UltMotifs = {}
 UltMotifs.Size = 16
 UltMotifs.Grids = {
-	Gust = {
+	Claws = {
+		"................",
+		"...kkkkkkkkkkkkk",
+		"...kwwkkbkkwkkbk",
+		"...kwakbbkwakkbk",
+		"...kwkkbkkwkkbbk",
+		"..kkwkkbkkwkkbkk",
+		"..kwkkkkkkwkkbk.",
+		"..kwkkbkkwkkkkk.",
+		".kkkkkbkkwkkbk..",
+		".kwk.kkkkwkkbk..",
+		".kwkkkkkkkkkkk..",
+		".kkkkbkkwkkbk...",
+		"....kkkkkkkkk...",
 		"................",
 		"................",
-		"................",
-		"kkkk.kkkkkkkk...",
-		"kwwkkkwwwwwwkk..",
-		"kwakkwaaaaaawk..",
-		"wakkwakkkkkwakk.",
-		"wakkwakkwwkkwwk.",
-		"wakkwakkwakkwak.",
-		"kwwkkwwwaakkwak.",
-		"kwakkkwaakkwakk.",
-		"kkwwwkkkkkwaak..",
-		"kkkwawwwwwaakk..",
-		"kbbbbbbbaakkk...",
-		"kkkkkkkkkkk.....",
 		"................",
 	},
 	Bolt = {
@@ -35715,23 +37169,23 @@ UltMotifs.Grids = {
 		".......kkkk.....",
 		"................",
 	},
-	Pierce = {
-		"................",
-		"................",
-		"................",
-		"........kkk.....",
-		".......kkwkk....",
-		".......kbkwkkk..",
-		"kkkkkkkkbkwwwkkk",
-		"kbbbbbbbbbaaawwk",
-		"kbbbbbbbbbaaaaak",
-		"kkkkkkkkbkwaakkk",
-		".......kkkwkkk..",
-		"........kwkk....",
-		"........kkk.....",
-		"................",
-		"................",
-		"................",
+	Frost = {
+		"......kkkk......",
+		".....kkwwkk.....",
+		"...kkkbaabkkk...",
+		".kkkbkkbbkkbkkk.",
+		".kwkbkkwakkbkwk.",
+		".kkwbkkwakkbwkk.",
+		".kbbbwwaawwbbbk.",
+		".kkkkkwwwakkkkk.",
+		".kkkkkwwwakkkkk.",
+		".kbbbwaaaawbbbk.",
+		".kkwbkkwakkbakk.",
+		".kwkbkkwakkbkwk.",
+		".kkkbkkbbkkbkkk.",
+		"...kkkbaabkkk...",
+		".....kkwakk.....",
+		"......kkkk......",
 	},
 	Bell = {
 		"......kkkk......",
@@ -35884,7 +37338,7 @@ function UltMotifs.Runs(kind)
 	if cache[kind] then
 		return cache[kind]
 	end
-	local g = UltMotifs.Grids[kind] or UltMotifs.Grids.Gust
+	local g = UltMotifs.Grids[kind] or UltMotifs.Grids.Claws
 	local runs = {}
 	for y, row in ipairs(g) do
 		local x = 1
@@ -36728,7 +38182,7 @@ do
 	dummy:SetAttribute("Meter", DuelConfig.Combat.MeterMax)
 	TC.Step(dummy, 1)
 	local s1 = TC.Buttons.Ability1
-	check(s1.Kind == env.require(RS.Duels.Moves).Special(2, 1) and s1.Count.Text == "2" and s1.Shade.Size.Y.Scale > 0 and not s1.Label.Visible, "touch: SKILL 1 shows the fighter's skill icon and the seconds left")
+	check(s1.Kind == (env.require(RS.Duels.Moves).Icon("Q_VOLT")) and s1.Count.Text == "2" and s1.Shade.Size.Y.Scale > 0 and not s1.Label.Visible, "touch: SKILL 1 shows the fighter's skill icon and the seconds left")
 	check(TC.Buttons.Ability2.Count.Text == "" and TC.Buttons.Ability2.Shade.Size.Y.Scale == 0, "touch: a ready skill is clear")
 	check(TC.Buttons.Ultimate.Label.Text == "READY" and TC.Buttons.Ultimate.Shade.Size.Y.Scale == 0, "touch: a full meter: READY")
 	dummy:SetAttribute("Meter", DuelConfig.Combat.MeterMax / 2)
@@ -36860,7 +38314,7 @@ check(favWins >= N * 0.45 and favWins <= N * 0.85, "the odds tilt bouts but do n
 check(counters > 0 and rages > 0, "wild swings: COUNTER hits and FIRED UP comebacks happen")
 check(kos >= N * 0.8 and longest <= 41, "bouts end in a K.O. (or on the clock)")
 local missing = {}
-for _, k in ipairs({ "J1", "J2", "J3", "Launch", "Air", "jump", "land", "walk", "block", "guarded", "dodge", "Dash", "Wave", "Rise", "Ult" }) do
+for _, k in ipairs({ "J1", "J2", "J3", "Launch", "Air", "jump", "land", "walk", "block", "guarded", "dodge", "Ability1", "Ability2", "Ult" }) do
 	if not used[k] then
 		table.insert(missing, k)
 	end
@@ -37830,18 +39284,20 @@ local cdAt = c1:GetAttribute("ActionAt")
 send(p1, "Special", 1, 1)
 check(c1:GetAttribute("ActionAt") == cdAt, "not again until the cooldown ends")
 E.__STEP(MV[s1].Cooldown)
--- a projectile special flies on the server (VOLT's ability 2 is a Wave)
-check(DuelConfig.Roster[c1:GetAttribute("FighterId")].Kit.S2 == "Wave", "test fighter has a projectile")
+-- a projectile ability flies on the server (NYX's SIGNAL PULSE)
+local fidWas = c1:GetAttribute("FighterId")
+c1:SetAttribute("FighterId", 8)
 settleCombat()
 placeAt(r1, 0)
 placeAt(r4, 8)
 local hpS = c4:GetAttribute("Health")
-send(p1, "Special", 2, 1)
-E.__STEP(MV.Wave.Startup + 0.02)
+send(p1, "Special", 1, 1)
+E.__STEP(MV.Q_NYX.Startup + 0.02)
 local shots = E.workspace:FindFirstChild("DuelShots")
 check(shots and (#shots:GetChildren() == 1 or c4:GetAttribute("Health") < hpS), "the projectile is out")
 E.__STEP(0.4)
 check(c4:GetAttribute("Health") < hpS and #shots:GetChildren() == 0, "it flies, hits from range and is gone")
+c1:SetAttribute("FighterId", fidWas)
 -- ultimate: needs a full meter, plays the fighter's own ultimate, can be guarded (chip only), empties the meter
 settleCombat()
 placeAt(r1, 0)
@@ -39526,7 +40982,7 @@ do
 	calm(3.6)
 	local hp = dummy:GetAttribute("Health")
 	CombatS.Special(me, 1, 1)
-	E.__STEP(DuelConfig.Moves.Dash.Startup)
+	E.__STEP(DuelConfig.Moves[(MovesS.Special(me:GetAttribute("FighterId"), 1))].Startup)
 	at(rme, 4.9)
 	E.__STEP(0.1)
 	check(dummy:GetAttribute("Health") < hp, "DASH-THROUGH fixed: the strike lands even when the body jumps past in one step")
@@ -39633,6 +41089,389 @@ do
 	Net.OnServerEvent:Fire(p1, "Leave")
 	E.__STEP(0.6)
 	errors("combat core")
+end
+
+-- ABILITIES (brief v3 Part 8): 34 moves from Abilities.lua, each run on the server the way a player asks for it
+do
+	local CombatS = env.require(sfolder.Combat)
+	local AbilityS = env.require(sfolder.AbilityServer)
+	local MovesS = env.require(RS.Duels.Moves)
+	local A = env.require(RS.Duels.Abilities)
+	local SpriteSetS = env.require(RS.Duels.SpriteSet)
+	local FxC = env.require(cfolder.Fx)
+	local PixelFxC = env.require(cfolder.PixelFx)
+	local KitC = env.require(cfolder.UIKit)
+	local SparringS = env.require(sfolder.Sparring)
+	local InputC = env.require(cfolder.Input)
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	local wasV2 = DuelConfig.Art.V2
+	DuelConfig.Art.V2 = REAL_V2 -- (the uploaded art: every animation named here must be drawn)
+	SpriteSetS.Reset()
+	-- the data: everyone has both, inside the brief's cooldowns, with a look, a sound and frames that exist
+	local names, bad = {}, {}
+	local function want(ok, text)
+		if not ok then
+			table.insert(bad, text)
+		end
+	end
+	for n, r in ipairs(DuelConfig.Roster) do
+		for _, slot in ipairs(A.Order) do
+			local a = A.List[r.Name] and A.List[r.Name][slot]
+			local key = slot .. "_" .. r.Name
+			local m = DuelConfig.Moves[key]
+			want(a and m, key .. " missing")
+			want(a.Cooldown >= 3 and a.Cooldown <= 8, key .. " cooldown " .. a.Cooldown)
+			want(A.Kinds[a.Kind] and KitC.Icons[A.Kinds[a.Kind].Icon], key .. " kind / icon")
+			want(DuelConfig.Sfx[a.Sound] ~= nil and DuelConfig.SfxStandIn[a.Sound] and (DuelConfig.Sfx[DuelConfig.SfxStandIn[a.Sound][1]] or 0) > 0, key .. " sound")
+			want(m.Damage >= 5 and m.Damage <= 17, key .. " damage " .. m.Damage)
+			want(#a.Text <= 48 and not names[a.Name], key .. " text / name")
+			names[a.Name] = true
+			local set = SpriteSetS.For(n)
+			for _, s in ipairs(a.Show or {}) do
+				local _, got = SpriteSetS.Def(set, s[2])
+				want(got == s[2], key .. " shows " .. s[2] .. ", which is not drawn")
+			end
+			for t = 0, DuelConfig.MoveTime(m), 0.03 do
+				local def, i = SpriteSetS.MoveFrame(set, key, t)
+				want(def and def.Frames[i], key .. " frame at " .. t)
+			end
+			for _, c in ipairs(a.Cues or {}) do
+				want(FxC.CueLooks[c.Fx] == nil or PixelFxC.Shapes[FxC.CueLooks[c.Fx][1]], key .. " cue " .. c.Fx)
+			end
+			for _, step in ipairs(a.Steps) do
+				want(step.At <= DuelConfig.MoveTime(m), key .. " step after its end")
+				local h = step.Hit or (step.Land and step.Land.Hit) or (step.Zone and step.Zone.Hit) or (step.Shot and step.Shot.Burst and step.Shot.Burst.Hit) or step.Shot
+				want(not h or FxC.UltLooks[h.Look] or FxC.UltShots[h.Look], key .. " look " .. tostring(h and h.Look))
+				want(not step.Shot or FxC.UltShots[step.Shot.Look], key .. " projectile look")
+				local z = step.Zone or step.Wall or (step.Shot and step.Shot.Burst)
+				want(not z or FxC.ZoneLooks[z.Look], key .. " place look")
+			end
+		end
+	end
+	check(#bad == 0, "ABILITIES: 17 fighters, two each, complete (" .. table.concat(bad, "; ") .. ")")
+	DuelConfig.Art.V2 = wasV2
+	SpriteSetS.Reset()
+	check(DuelConfig.Moves.Dash == nil and DuelConfig.Moves.Wave == nil and DuelConfig.Moves.Rise ~= nil, "the shared dash and wave are gone; RISE stays as Knockout's recovery")
+	-- the brief's names, Q then E
+	local BRIEF = { VOLT = "OVERCLOCK|VISOR BEAM", GANTO = "TEMPLE RUSH|RISING PRAYER", ODO = "SEED SHOT|SPROUT UPPER", BRAKKA = "CLEAVER CHARGE|SKYWARD CHOP", SEIRYU = "SCROLL SEAL|SAGE ASCENT",
+		MARLO = "LANTERN TOSS|STREET RUSH", NYX = "SIGNAL PULSE|STATIC HOP", LIN = "CHARM TOSS|LOTUS PALM", TINK = "PISTON PUNCH|SPRING UPPER", AUREL = "SUNWING LUNGE|RADIANT ARC", PIP = "INKBLOT|CHAPTER RUSH",
+		GRIMHOLD = "SHOCKWAVE|ANVIL DROP", TESSHIN = "IAI FLASH|THREAD CUT", KAGE = "SHADOW STEP|TWIN RISE", VESPER = "KNIFE FAN|DUSK STEP" }
+	local named = true
+	for _, r in ipairs(DuelConfig.Roster) do
+		named = named and (BRIEF[r.Name] == nil or BRIEF[r.Name] == r.Kit.S1Name .. "|" .. r.Kit.S2Name)
+	end
+	check(named, "Q and E carry the brief's names, in its order")
+	do
+		local ok = true
+		local Motifs = env.require(cfolder.UltMotifs)
+		for _, r in ipairs(DuelConfig.Roster) do
+			ok = ok and FxC.Patterns[r.Kit.UltFx] and Motifs.Grids[r.Kit.UltFx] and FxC.UltMotion[r.Kit.UltFx]
+		end
+		check(ok and DuelConfig.Roster[1].Kit.UltFx == "Claws" and DuelConfig.Roster[9].Kit.UltFx == "Frost" and not FxC.Patterns.Gust and not FxC.Patterns.Pierce and not Motifs.Grids.Gust and not Motifs.Grids.Pierce, "ultimate looks: KODI Claws, RIME Frost, no Gust or Pierce")
+	end
+
+	local keepSpeed = DuelConfig.Security.MaxSpeed
+	DuelConfig.Security.MaxSpeed = 1e9
+	send(p1, "Train", 2, 7, "Easy", "PracticeHall")
+	send(p1, "PartnerMode", "stand")
+	E.__STEP(0.6)
+	local me, foe = p1.Character, MM.Cpu(MM.Of(p1))
+	local ox = p1:GetAttribute("MatchX")
+	local rme, rfoe = me.HumanoidRootPart, foe.HumanoidRootPart
+	local ID = {}
+	for i, r in ipairs(DuelConfig.Roster) do
+		ID[r.Name] = i
+	end
+	local function at(r, x, y)
+		r.CFrame = E.CFrame.new(ox + x, DuelConfig.RootHeight() + (y or 0), 0)
+		r.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
+	end
+	local function hx(r)
+		return r.Position.X - ox
+	end
+	local function zones()
+		return E.workspace.DuelZones:GetChildren()
+	end
+	-- a fresh start: me as `name` at 0, the other fighter `gap` away
+	local function fresh(name, gap)
+		CombatS.Block(foe, false)
+		CombatS.Crouch(foe, false)
+		CombatS.Setup(me)
+		CombatS.Setup(foe)
+		me:SetAttribute("FighterId", ID[name])
+		foe:SetAttribute("FighterId", 7)
+		me:SetAttribute("Face", 1)
+		at(rme, 0)
+		at(rfoe, gap or 2.4)
+		E.__STEP(0.05)
+	end
+	local function lost()
+		return CB.MaxHealth - foe:GetAttribute("Health")
+	end
+	-- every ability does something to someone in its range (counters and walls aside), and never twice at once
+	do
+		local quiet = {}
+		for _, r in ipairs(DuelConfig.Roster) do
+			for slot = 1, 2 do
+				local m = MV[(MovesS.Special(ID[r.Name], slot))]
+				if not m.Counter then
+					local gap = ({ Q_ODO = 9, Q_MARLO = 11, Q_PIP = 9, Q_SEIRYU = 4.5, E_SEIRYU = 5, E_GRIMHOLD = 5, Q_VESPER = 7, E_VESPER = 4, Q_NYX = 8, E_VOLT = 8 })[m.Key] or 2.6
+					fresh(r.Name, gap)
+					if m.Key == "E_AUREL" then
+						at(rfoe, 2.6, 4)
+					end
+					check(CombatS.Special(me, slot, 1), m.Key .. " starts")
+					if m.Charge then
+						E.__STEP(0.3)
+						CombatS.Release(me)
+					end
+					for _ = 1, 90 do
+						-- what the owner's own machine does: carry the body along (Moves.Drive), and gravity
+						local age = DuelConfig.Now() - me:GetAttribute("ActionAt")
+						local v = me:GetAttribute("Action") == "attack" and MovesS.Drive(me:GetAttribute("Move"), age) or 0
+						local y = math.max(0, rme.Position.Y - DuelConfig.RootHeight() - 0.35)
+						at(rme, hx(rme) + v * (me:GetAttribute("Face") or 1) / 60, y)
+						if m.Key == "E_NYX" and #zones() > 0 then
+							at(rfoe, 0)
+						end
+						E.__STEP(1 / 60)
+						if lost() > 0 then
+							break
+						end
+					end
+					if lost() == 0 then
+						table.insert(quiet, m.Key)
+					end
+					check(not CombatS.Special(me, slot, 1), m.Key .. " waits for its cooldown")
+				end
+			end
+		end
+		check(#quiet == 0, "every attacking ability connects in its range (" .. table.concat(quiet, ", ") .. ")")
+	end
+	-- SLOW: the visor beam slows, and goes over a crouch
+	fresh("VOLT", 8)
+	CombatS.Special(me, 2, 1)
+	E.__STEP(0.4)
+	check(DuelConfig.SpeedOf(foe) < DuelConfig.StatMul(7, "Speed") * 0.6, "VISOR BEAM slows them")
+	E.__STEP(1.6)
+	check(math.abs(DuelConfig.SpeedOf(foe) - DuelConfig.StatMul(7, "Speed")) < 1e-6, "and it wears off")
+	fresh("VOLT", 8)
+	CombatS.Crouch(foe, true)
+	CombatS.Special(me, 2, 1)
+	E.__STEP(0.6)
+	check(lost() == 0, "crouch and the beam passes over you")
+	CombatS.Crouch(foe, false)
+	-- INVULNERABLE start
+	fresh("GANTO", 2)
+	CombatS.Attack(foe, -1)
+	E.__STEP(0.03)
+	CombatS.Special(me, 2, 1)
+	E.__STEP(0.12)
+	check(me:GetAttribute("Health") == CB.MaxHealth and me:GetAttribute("Action") == "attack", "RISING PRAYER goes through a jab untouched")
+	-- ARMOUR: one jab hurts BRAKKA but does not stop the charge; a second does
+	fresh("BRAKKA", 2)
+	CombatS.Attack(foe, -1)
+	E.__STEP(0.03)
+	CombatS.Special(me, 1, 1)
+	E.__STEP(0.1)
+	check(me:GetAttribute("Health") < CB.MaxHealth and me:GetAttribute("Action") == "attack" and (me:GetAttribute("ArmourAt") or 0) > 0, "CLEAVER CHARGE shrugs off one hit")
+	E.__STEP(0.3)
+	check(lost() > 0, "and lands")
+	-- a grab goes through armour
+	fresh("KODI", 2)
+	CombatS.Special(me, 2, 1)
+	check(AbilityS.Armoured(me, { Throw = true }) == false and AbilityS.Armoured(me, { UltStep = true }) == false and AbilityS.Armoured(me, {}) and AbilityS.Armoured(me, {}) and not AbilityS.Armoured(me, {}), "ELDER ROAR: two hits, never a grab or an ultimate")
+	-- TRAPS: the seal waits, catches once, and is gone
+	fresh("SEIRYU", 14)
+	CombatS.Special(me, 1, 1)
+	E.__STEP(1.2)
+	check(#zones() == 1 and lost() == 0 and zones()[1]:GetAttribute("Look") == "Seal", "SCROLL SEAL waits on the floor")
+	at(rfoe, 4.5)
+	E.__STEP(0.1)
+	check(lost() > 0 and #zones() == 0, "whoever walks in is caught, once")
+	fresh("SEIRYU", 14)
+	CombatS.Special(me, 1, 1)
+	E.__STEP(4.8)
+	check(#zones() == 0, "an unused seal fades")
+	-- a new round clears them
+	fresh("SEIRYU", 14)
+	CombatS.Special(me, 1, 1)
+	E.__STEP(0.4)
+	CombatS.Setup(me)
+	check(#zones() == 0, "a new round starts on a clean floor")
+	-- BLINKS
+	fresh("KAGE", 8)
+	CombatS.Special(me, 1, 1)
+	E.__STEP(0.2)
+	check(hx(rme) > hx(rfoe) and me:GetAttribute("Face") == -1, "SHADOW STEP: behind them, facing them (" .. string.format("%.1f", hx(rme)) .. ")")
+	local half = me:GetAttribute("HalfWidth") or DuelConfig.Arena.HalfWidth
+	fresh("KAGE", 8)
+	at(rme, half - 6)
+	at(rfoe, half - 0.5)
+	CombatS.Special(me, 1, 1)
+	E.__STEP(0.2)
+	check(hx(rme) <= half and hx(rme) < hx(rfoe), "nobody is ever put outside the stage: against the edge it appears in front")
+	fresh("SEIRYU", 9)
+	CombatS.Special(me, 2, 1)
+	E.__STEP(0.2)
+	check(math.abs(hx(rme) - 9) < 0.6 and rme.Position.Y - DuelConfig.RootHeight() > 4, "SAGE ASCENT: above them")
+	fresh("NYX", 2)
+	CombatS.Special(me, 2, 1)
+	E.__STEP(0.2)
+	check(hx(rme) < -5 and #zones() == 1, "STATIC HOP: back, with a live wire where NYX stood")
+	-- PROJECTILES: a charm eats one, a cut stops one, a wall breaks one
+	fresh("LIN", 12)
+	foe:SetAttribute("FighterId", ID.NYX)
+	CombatS.Special(me, 1, 1)
+	CombatS.Special(foe, 1, -1)
+	E.__STEP(0.55)
+	check(me:GetAttribute("Health") == CB.MaxHealth, "CHARM TOSS eats the shot coming the other way")
+	E.__STEP(0.4)
+	check(lost() > 0, "and flies on")
+	fresh("TESSHIN", 6)
+	foe:SetAttribute("FighterId", ID.NYX)
+	CombatS.Special(foe, 1, -1)
+	E.__STEP(0.12)
+	CombatS.Special(me, 2, 1)
+	E.__STEP(0.2)
+	check(me:GetAttribute("Health") == CB.MaxHealth and (me:GetAttribute("CutAt") or 0) > 0, "THREAD CUT cuts a projectile out of the air")
+	fresh("RIME", 12)
+	foe:SetAttribute("FighterId", ID.NYX)
+	CombatS.Special(me, 2, 1)
+	E.__STEP(0.5)
+	local w = zones()[1]
+	check(w and w:GetAttribute("Wall") and w.CanCollide, "GLACIER WALL: solid once nobody stands in it")
+	CombatS.Special(foe, 1, -1)
+	E.__STEP(0.5)
+	check(me:GetAttribute("Health") == CB.MaxHealth and #E.workspace.DuelShots:GetChildren() == 0, "a shot breaks on it")
+	at(rfoe, 4.4)
+	at(rme, 1.6)
+	CombatS.Attack(foe, -1)
+	E.__STEP(0.2)
+	check(me:GetAttribute("Health") == CB.MaxHealth, "and a strike does not reach through it")
+	E.__STEP(1.4)
+	check(#zones() == 0, "it stands for two seconds")
+	-- COUNTERS
+	for _, who in ipairs({ "LIN", "TESSHIN" }) do
+		fresh(who, 2)
+		CombatS.Attack(foe, -1)
+		E.__STEP(0.02)
+		CombatS.Special(me, 2, 1)
+		E.__STEP(0.25)
+		check(me:GetAttribute("Health") == CB.MaxHealth and lost() >= 12 and (me:GetAttribute("CounterAt") or 0) > 0, who .. "'s counter turns a jab round (" .. lost() .. ")")
+		fresh(who, 2)
+		CombatS.Special(me, 2, 1)
+		E.__STEP(0.5)
+		CombatS.Attack(foe, -1)
+		E.__STEP(0.12)
+		check(me:GetAttribute("Health") < CB.MaxHealth and lost() == 0, who .. "'s counter leaves them open when nobody swings")
+		fresh(who, 2)
+		CombatS.Special(me, 2, 1)
+		check(not AbilityS.Countered(foe, me, -1, { Throw = true }) and not AbilityS.Countered(foe, me, -1, { UltStep = true }), "grabs and ultimates are not countered")
+	end
+	-- CHARGE: longer = harder; the server times it, and lets go by itself
+	local function punch(hold)
+		fresh("TINK", 2.6)
+		CombatS.Special(me, 1, 1)
+		check(me:GetAttribute("Move") == "Q_TINK_HOLD", "PISTON PUNCH winds up while held")
+		E.__STEP(hold)
+		if hold < 0.8 then
+			CombatS.Release(me)
+		end
+		E.__STEP(0.3)
+		return lost()
+	end
+	local weak, strong = punch(0.05), punch(0.95)
+	check(strong >= weak * 1.8, "a full charge hits far harder (" .. weak .. " -> " .. strong .. ")")
+	check(not CombatS.Release(me), "letting go of nothing does nothing")
+	fresh("TINK", 2)
+	CombatS.Special(me, 1, 1)
+	E.__STEP(0.2)
+	CombatS.Attack(foe, -1)
+	E.__STEP(0.2)
+	check(me:GetAttribute("Action") == "hurt" and not CombatS.Release(me), "hit while winding up: the charge is lost")
+	-- PUDDLE
+	fresh("PIP", 14)
+	CombatS.Special(me, 1, 1)
+	E.__STEP(1.6)
+	local z = zones()[1]
+	check(z and z:GetAttribute("Look") == "Puddle", "INKBLOT leaves a puddle")
+	if z then
+		at(rfoe, z.Position.X - ox)
+		E.__STEP(0.1)
+		check(DuelConfig.SpeedOf(foe) < 0.7, "standing in it slows")
+		at(rfoe, z.Position.X - ox + 6)
+		E.__STEP(0.5)
+		check(DuelConfig.SpeedOf(foe) > 0.9, "and stepping out frees you")
+	end
+	-- KNIFE FAN: three knives at three heights, and SHOCKWAVE goes under a jump
+	fresh("VESPER", 14)
+	CombatS.Special(me, 1, 1)
+	E.__STEP(0.26)
+	local heights = {}
+	for _, s in ipairs(E.workspace.DuelShots:GetChildren()) do
+		heights[math.floor(s.Position.Y * 2)] = true
+	end
+	local n = 0
+	for _ in pairs(heights) do
+		n += 1
+	end
+	check(n == 3, "KNIFE FAN: three knives spread out (" .. n .. ")")
+	E.__STEP(1)
+	fresh("GRIMHOLD", 8)
+	at(rfoe, 8, 3)
+	CombatS.Special(me, 1, 1)
+	for _ = 1, 50 do
+		at(rfoe, 8, 3)
+		E.__STEP(1 / 60)
+	end
+	check(lost() == 0, "SHOCKWAVE runs under a jump")
+	-- one use of an ability counts once for missions, however many blows it has
+	local follow = 0
+	for _, step in ipairs(MV.Q_KODI.Steps) do
+		follow += step.Hit.Follow and 1 or 0
+	end
+	check(follow == 2, "three claws, one ability used")
+	-- MESSAGES: Release is checked like the rest
+	fresh("TINK", 2.6)
+	E.__STEP(0.3)
+	send(p1, "Special", 1, 1)
+	E.__STEP(0.1)
+	send(p1, "Release", "junk", {}, 1e9)
+	check(me:GetAttribute("Move") == "Q_TINK", "the owner's release fires the punch; extra arguments are ignored")
+	-- MOVER: a blink is not mistaken for a speed cheat
+	DuelConfig.Security.MaxSpeed = keepSpeed
+	fresh("KAGE", 9)
+	E.__STEP(0.3)
+	local flags = Sec.Mover.Flags
+	CombatS.Special(me, 1, 1)
+	E.__STEP(0.5)
+	check(Sec.Mover.Flags == flags and hx(rme) > 9, "the server's own blink never trips the movement check")
+	-- THE PLAYER'S SIDE: Q held charges, let go it fires; the slow slows the walk
+	fresh("TINK", 6)
+	E.__STEP(0.3)
+	local hum = me:FindFirstChildOfClass("Humanoid")
+	InputC.Press("Ability1")
+	E.__STEP(0.15)
+	check(me:GetAttribute("Move") == "Q_TINK_HOLD", "client: hold Q, it winds up")
+	InputC.Release("Ability1")
+	E.__STEP(0.05)
+	check(me:GetAttribute("Move") == "Q_TINK", "client: let go, it punches")
+	E.__STEP(1)
+	AbilityS.Slow(me, { Time = 1, Mul = 0.5 })
+	E.__STEP(0.05)
+	check(math.abs(hum.WalkSpeed - DuelConfig.Move.WalkSpeed * DuelConfig.StatMul(ID.TINK, "Speed") * 0.5) < 0.01, "client: slowed, you walk at half speed (" .. hum.WalkSpeed .. ")")
+	-- CPU: uses each ability where it makes sense
+	check(SparringS.Fits(ID.VOLT, 2, 8, false, false) and not SparringS.Fits(ID.VOLT, 2, 2, false, false), "CPU: the beam from afar, not up close")
+	check(not SparringS.Fits(ID.LIN, 2, 2, false, false) and SparringS.Fits(ID.LIN, 2, 2, false, true), "CPU: a counter only in answer to an attack")
+	check(SparringS.Fits(ID.AUREL, 2, 4, true, false) and not SparringS.Fits(ID.AUREL, 2, 4, false, false), "CPU: the anti-air for someone in the air")
+	Net.OnServerEvent:Fire(p1, "Leave")
+	E.__STEP(0.6)
+	DuelConfig.Security.MaxSpeed = keepSpeed
+	errors("abilities")
 end
 
 -- AUDIO (master plan 11): volume groups, old settings keep their level, stage tracks, ducking, danger layer,
@@ -39779,7 +41618,7 @@ do
 	local j1 = FD.Of("J1")
 	check(j1 and j1.Startup == 5 and j1.Active == 3 and j1.Recovery == 8 and j1.Total == 16, "J1 frame data comes from the move numbers (5 / 3 / 8)")
 	check(j1.OnHit == 12 and j1.OnBlock == -1, "J1 advantage: +12 on hit, -1 on block (" .. tostring(j1.OnHit) .. " / " .. tostring(j1.OnBlock) .. ")")
-	check(FD.Of("Ult_GANTO").Damage == 3 * 6 + 16 and FD.Of("Ult_SEIRYU").Projectile and FD.Of("Wave").Projectile, "multi-hit damage adds up; projectiles are marked")
+	check(FD.Of("Ult_GANTO").Damage == 3 * 6 + 16 and FD.Of("Ult_SEIRYU").Projectile and FD.Of("Q_NYX").Projectile, "multi-hit damage adds up; projectiles are marked")
 	check(FD.Of("Nope") == nil and FD.Text("Nope") == "" and FD.Sign(3) == "+3" and FD.Sign(-2) == "-2", "unknown moves show nothing; signs read +3 / -2")
 	for name in pairs(DuelConfig.Moves) do
 		local d = FD.Of(name)
@@ -39940,8 +41779,8 @@ do
 	local CombatS = env.require(sfolder.Combat)
 	local HS = CB.HitStops
 	local MV = DuelConfig.Moves
-	check(CombatS.HitStopOf(MV.J1) == HS.Light and CombatS.HitStopOf(MV.Launch) == HS.Heavy and CombatS.HitStopOf(MV.Dash) == HS.Special, "hit-stop: light < special < heavy")
-	check(CombatS.HitStopOf(MV.Wave) == HS.Shot and CombatS.HitStopOf(MV.J3) == HS.Final and CombatS.HitStopOf({ Throw = true }) == HS.Throw and CombatS.HitStopOf({ Ultimate = true }) == HS.UltFinal, "shots, finishers, throws and the ultimate's last blow each have their own")
+	check(CombatS.HitStopOf(MV.J1) == HS.Light and CombatS.HitStopOf(MV.Launch) == HS.Heavy and CombatS.HitStopOf(MV.Q_VOLT) == HS.Special, "hit-stop: light < special < heavy")
+	check(CombatS.HitStopOf(MV.Q_NYX.Steps[1].Shot) == HS.Shot and CombatS.HitStopOf(MV.J3) == HS.Final and CombatS.HitStopOf({ Throw = true }) == HS.Throw and CombatS.HitStopOf({ Ultimate = true }) == HS.UltFinal, "shots, finishers, throws and the ultimate's last blow each have their own")
 	check(HS.Light < HS.Heavy and HS.Heavy < HS.UltFinal and HS.UltFinal <= HS.Ko, "the bigger the blow, the longer the stop")
 	-- FRAME DATA AUDIT: every chain and cancel is a TRUE combo (the next blow lands before the stun from the
 	-- last one ends), even pressed 0.15 s late; light hits are only a little unsafe
@@ -39950,7 +41789,7 @@ do
 	local function stunEnd(m)
 		return m.Startup + m.HitStun + CombatS.HitStopOf(m)
 	end
-	for _, pair in ipairs({ { "J1", "J2" }, { "J2", "J3" }, { "J1", "Launch" }, { "J2", "Launch" }, { "J2", "Dash" }, { "J2", "Wave" }, { "J2", "Rise" }, { "Air", "Air2" }, { "Air", "Spike" }, { "Air2", "Spike" } }) do
+	for _, pair in ipairs({ { "J1", "J2" }, { "J2", "J3" }, { "J1", "Launch" }, { "J2", "Launch" }, { "J2", "Q_VOLT" }, { "J2", "Q_GANTO" }, { "J2", "E_BRAKKA" }, { "J2", "Q_NYX" }, { "J2", "E_TINK" }, { "Air", "Air2" }, { "Air", "Spike" }, { "Air2", "Spike" } }) do
 		local a, b = MV[pair[1]], MV[pair[2]]
 		local earliest = (a.Startup + a.Active - 0.02) * slow
 		local lands = earliest + 0.15 + b.Startup * slow + (b.Shot and 3 / b.Shot.Speed or 0)
@@ -41711,13 +43550,14 @@ do
 	check(KO.Leader(3, 2, 99, 0) == 1 and KO.Leader(1, 1, 10, 50) == 1 and KO.Leader(1, 1, 50, 10) == 2 and KO.Leader(2, 2, 30, 30) == 0, "at time: lives, then damage, else level")
 	local withRise, without
 	for i, f in ipairs(DuelConfig.Roster) do
-		if (f.Kit.S1 == "Rise" or f.Kit.S2 == "Rise") and not withRise then
+		local up = MV[f.Kit.S1].Kind == "Rise" or MV[f.Kit.S2].Kind == "Rise"
+		if up and not withRise then
 			withRise = i
-		elseif f.Kit.S1 ~= "Rise" and f.Kit.S2 ~= "Rise" and not without then
+		elseif not up and not without then
 			without = i
 		end
 	end
-	check(withRise and KO.Recovery(withRise) ~= K.RecoverName and without and KO.Recovery(without) == K.RecoverName, "fighters without Rise get an equal recovery (" .. K.RecoverName .. ")")
+	check(withRise and KO.Recovery(withRise) ~= K.RecoverName and without and KO.Recovery(without) == K.RecoverName, "fighters without an uppercut get an equal recovery (" .. K.RecoverName .. ")")
 	check(KO.Zoom(10, 5, 1280, 720, DuelConfig.Pixel) >= KO.Zoom(80, 5, 1280, 720, DuelConfig.Pixel) and math.floor(KO.Zoom(40, 20, 1280, 720, DuelConfig.Pixel)) == KO.Zoom(40, 20, 1280, 720, DuelConfig.Pixel), "the camera zooms in whole steps, out as they spread")
 	-- a Duel VS CPU is untouched
 	E.__STEP(DuelConfig.PickCooldown)
@@ -42027,6 +43867,7 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 	E.__STEP(0.6)
 	local PartyS = env.require(sfolder.Party)
 	local SparringS = env.require(sfolder.Sparring)
+	local InputC = env.require(cfolder.Input)
 	local pa = {}
 	for i = 1, 4 do
 		pa[i] = addPlayer("Friend" .. i, 950 + i)

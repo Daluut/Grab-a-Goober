@@ -31,6 +31,10 @@ end
 function UISound.Play(name, pitch)
 	UISound.Last, UISound.LastPitch = name, pitch or 1
 	local id = tonumber(DuelConfig.Sfx[name]) or 0
+	local other = id <= 0 and DuelConfig.SfxStandIn[name]
+	if other then -- (its own file is not uploaded yet)
+		id, pitch = tonumber(DuelConfig.Sfx[other[1]]) or 0, (pitch or 1) * other[2]
+	end
 	local vol = volumeOf(name)
 	if id <= 0 or vol <= 0 then
 		return

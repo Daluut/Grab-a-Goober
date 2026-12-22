@@ -34,6 +34,7 @@ local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local Input = require(script.Parent:WaitForChild("Input"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
+local Moves = require(RS.Duels:WaitForChild("Moves"))
 local SettingsScreen = require(script.Parent:WaitForChild("SettingsScreen"))
 
 local CharacterSelect = {}
@@ -52,8 +53,6 @@ CharacterSelect.LoreCps = 60 -- characters per second the lore types in at
 CharacterSelect.Bright = 0.6 -- how bright the shrine behind the screen is
 
 local DIFF = { Easy = { 1, C.Cyan }, Normal = { 2, C.Gold }, Hard = { 3, C.Red } }
-local MOVE_TYPE = { Dash = "RUSH", Wave = "PROJECTILE", Rise = "ANTI-AIR", Ult = "ULTIMATE" }
-local MOVE_ICON = { Dash = "Dash", Wave = "Wave", Rise = "Rise", Ult = "Star" }
 
 local function outCubic(t)
 	t = math.clamp(t, 0, 1)
@@ -562,12 +561,14 @@ function CharacterSelect.Build(router, stage)
 		self.BarsAt = os.clock()
 		for i, row in ipairs(self.AbilityRows) do
 			row.Key.Text = Input.Label(row.Action)
-			row.Kind = r and (i == 1 and r.Kit.S1 or (i == 2 and r.Kit.S2 or "Ult")) or nil
+			row.Kind = r and (i == 1 and r.Kit.S1 or (i == 2 and r.Kit.S2 or Moves.Ult(n))) or nil
+			local mv = row.Kind and Moves.Get(row.Kind)
+			local icon, kind = Moves.Icon(row.Kind)
 			row.Name.Text = r and (i == 1 and r.Kit.S1Name or (i == 2 and r.Kit.S2Name or r.Kit.Ult)) or "-"
-			row.Type.Text = row.Kind and MOVE_TYPE[row.Kind] or ""
+			row.Type.Text = mv and (mv.Cooldown and string.format("%s  %ss", kind, tostring(mv.Cooldown)) or kind) or "" -- (what it is, and its cooldown)
 			local pos, size = row.Icon.Position, row.Icon.Size
 			row.Icon:Destroy()
-			row.Icon = Kit.icon(row.Row, MOVE_ICON[row.Kind] or "Star", i == 3 and C.Gold or C.Cyan, { Name = "Icon", Position = pos, Size = size })
+			row.Icon = Kit.icon(row.Row, icon, i == 3 and C.Gold or C.Cyan, { Name = "Icon", Position = pos, Size = size })
 			row.Row.BackgroundTransparency = 1
 			row.Plate.BackgroundTransparency = 0
 			local edge = row.Plate:FindFirstChild("Edge")
@@ -678,7 +679,6 @@ function CharacterSelect.Build(router, stage)
 	end
 
 	-- the showcase fighter shows a move: the card lights up and the fighter plays the move's animation
-	local PREVIEW = { Dash = { "dodge", "attack" }, Wave = { "attack" }, Rise = { "jump", "attack", "land" }, Ult = { "victory", "attack" } }
 	function self:Preview(i)
 		local row = self.AbilityRows[i]
 		if not row or not row.Kind or self.Locked then
@@ -693,9 +693,18 @@ function CharacterSelect.Build(router, stage)
 				e.Color = k == i and Color3.new(1, 1, 1) or (k == 3 and C.Gold or C.Plum)
 			end
 		end
-		local list = PREVIEW[row.Kind]
-		if FighterArt.V2(self.Fighter.Fighter) then -- the sharp art has each ability's own animation
-			list = row.Kind == "Ult" and { "ult_start", "ult_loop", "ult_end" } or { "special" .. i }
+		-- what it does, where the lore was, until another card or fighter is pointed at
+		local mv = Moves.Get(row.Kind)
+		if mv and mv.Text then
+			self.Bio.Text = mv.Text .. "."
+			self.LoreAt, self.Bio.MaxVisibleGraphemes = os.clock(), -1
+		end
+		local list = i == 3 and { "victory", "attack" } or { "attack" }
+		if FighterArt.V2(self.Fighter.Fighter) then -- the sharp art plays the move just as a fight does
+			list = i == 3 and { "ult_start", "ult_loop", "ult_end" } or { "move:" .. row.Kind }
+			if Moves.Start(row.Kind) ~= row.Kind then
+				table.insert(list, 1, "move:" .. Moves.Start(row.Kind))
+			end
 		end
 		FighterArt.Play(self.Fighter, table.unpack(list))
 		self.TauntAt = os.clock() + CharacterSelect.TauntEvery

@@ -780,7 +780,7 @@ do
 	dummy:SetAttribute("Meter", DuelConfig.Combat.MeterMax)
 	TC.Step(dummy, 1)
 	local s1 = TC.Buttons.Ability1
-	check(s1.Kind == env.require(RS.Duels.Moves).Special(2, 1) and s1.Count.Text == "2" and s1.Shade.Size.Y.Scale > 0 and not s1.Label.Visible, "touch: SKILL 1 shows the fighter's skill icon and the seconds left")
+	check(s1.Kind == (env.require(RS.Duels.Moves).Icon("Q_VOLT")) and s1.Count.Text == "2" and s1.Shade.Size.Y.Scale > 0 and not s1.Label.Visible, "touch: SKILL 1 shows the fighter's skill icon and the seconds left")
 	check(TC.Buttons.Ability2.Count.Text == "" and TC.Buttons.Ability2.Shade.Size.Y.Scale == 0, "touch: a ready skill is clear")
 	check(TC.Buttons.Ultimate.Label.Text == "READY" and TC.Buttons.Ultimate.Shade.Size.Y.Scale == 0, "touch: a full meter: READY")
 	dummy:SetAttribute("Meter", DuelConfig.Combat.MeterMax / 2)
@@ -912,7 +912,7 @@ check(favWins >= N * 0.45 and favWins <= N * 0.85, "the odds tilt bouts but do n
 check(counters > 0 and rages > 0, "wild swings: COUNTER hits and FIRED UP comebacks happen")
 check(kos >= N * 0.8 and longest <= 41, "bouts end in a K.O. (or on the clock)")
 local missing = {}
-for _, k in ipairs({ "J1", "J2", "J3", "Launch", "Air", "jump", "land", "walk", "block", "guarded", "dodge", "Dash", "Wave", "Rise", "Ult" }) do
+for _, k in ipairs({ "J1", "J2", "J3", "Launch", "Air", "jump", "land", "walk", "block", "guarded", "dodge", "Ability1", "Ability2", "Ult" }) do
 	if not used[k] then
 		table.insert(missing, k)
 	end
@@ -1882,18 +1882,20 @@ local cdAt = c1:GetAttribute("ActionAt")
 send(p1, "Special", 1, 1)
 check(c1:GetAttribute("ActionAt") == cdAt, "not again until the cooldown ends")
 E.__STEP(MV[s1].Cooldown)
--- a projectile special flies on the server (VOLT's ability 2 is a Wave)
-check(DuelConfig.Roster[c1:GetAttribute("FighterId")].Kit.S2 == "Wave", "test fighter has a projectile")
+-- a projectile ability flies on the server (NYX's SIGNAL PULSE)
+local fidWas = c1:GetAttribute("FighterId")
+c1:SetAttribute("FighterId", 8)
 settleCombat()
 placeAt(r1, 0)
 placeAt(r4, 8)
 local hpS = c4:GetAttribute("Health")
-send(p1, "Special", 2, 1)
-E.__STEP(MV.Wave.Startup + 0.02)
+send(p1, "Special", 1, 1)
+E.__STEP(MV.Q_NYX.Startup + 0.02)
 local shots = E.workspace:FindFirstChild("DuelShots")
 check(shots and (#shots:GetChildren() == 1 or c4:GetAttribute("Health") < hpS), "the projectile is out")
 E.__STEP(0.4)
 check(c4:GetAttribute("Health") < hpS and #shots:GetChildren() == 0, "it flies, hits from range and is gone")
+c1:SetAttribute("FighterId", fidWas)
 -- ultimate: needs a full meter, plays the fighter's own ultimate, can be guarded (chip only), empties the meter
 settleCombat()
 placeAt(r1, 0)
@@ -3578,7 +3580,7 @@ do
 	calm(3.6)
 	local hp = dummy:GetAttribute("Health")
 	CombatS.Special(me, 1, 1)
-	E.__STEP(DuelConfig.Moves.Dash.Startup)
+	E.__STEP(DuelConfig.Moves[(MovesS.Special(me:GetAttribute("FighterId"), 1))].Startup)
 	at(rme, 4.9)
 	E.__STEP(0.1)
 	check(dummy:GetAttribute("Health") < hp, "DASH-THROUGH fixed: the strike lands even when the body jumps past in one step")
@@ -3685,6 +3687,389 @@ do
 	Net.OnServerEvent:Fire(p1, "Leave")
 	E.__STEP(0.6)
 	errors("combat core")
+end
+
+-- ABILITIES (brief v3 Part 8): 34 moves from Abilities.lua, each run on the server the way a player asks for it
+do
+	local CombatS = env.require(sfolder.Combat)
+	local AbilityS = env.require(sfolder.AbilityServer)
+	local MovesS = env.require(RS.Duels.Moves)
+	local A = env.require(RS.Duels.Abilities)
+	local SpriteSetS = env.require(RS.Duels.SpriteSet)
+	local FxC = env.require(cfolder.Fx)
+	local PixelFxC = env.require(cfolder.PixelFx)
+	local KitC = env.require(cfolder.UIKit)
+	local SparringS = env.require(sfolder.Sparring)
+	local InputC = env.require(cfolder.Input)
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(0.6)
+	local wasV2 = DuelConfig.Art.V2
+	DuelConfig.Art.V2 = REAL_V2 -- (the uploaded art: every animation named here must be drawn)
+	SpriteSetS.Reset()
+	-- the data: everyone has both, inside the brief's cooldowns, with a look, a sound and frames that exist
+	local names, bad = {}, {}
+	local function want(ok, text)
+		if not ok then
+			table.insert(bad, text)
+		end
+	end
+	for n, r in ipairs(DuelConfig.Roster) do
+		for _, slot in ipairs(A.Order) do
+			local a = A.List[r.Name] and A.List[r.Name][slot]
+			local key = slot .. "_" .. r.Name
+			local m = DuelConfig.Moves[key]
+			want(a and m, key .. " missing")
+			want(a.Cooldown >= 3 and a.Cooldown <= 8, key .. " cooldown " .. a.Cooldown)
+			want(A.Kinds[a.Kind] and KitC.Icons[A.Kinds[a.Kind].Icon], key .. " kind / icon")
+			want(DuelConfig.Sfx[a.Sound] ~= nil and DuelConfig.SfxStandIn[a.Sound] and (DuelConfig.Sfx[DuelConfig.SfxStandIn[a.Sound][1]] or 0) > 0, key .. " sound")
+			want(m.Damage >= 5 and m.Damage <= 17, key .. " damage " .. m.Damage)
+			want(#a.Text <= 48 and not names[a.Name], key .. " text / name")
+			names[a.Name] = true
+			local set = SpriteSetS.For(n)
+			for _, s in ipairs(a.Show or {}) do
+				local _, got = SpriteSetS.Def(set, s[2])
+				want(got == s[2], key .. " shows " .. s[2] .. ", which is not drawn")
+			end
+			for t = 0, DuelConfig.MoveTime(m), 0.03 do
+				local def, i = SpriteSetS.MoveFrame(set, key, t)
+				want(def and def.Frames[i], key .. " frame at " .. t)
+			end
+			for _, c in ipairs(a.Cues or {}) do
+				want(FxC.CueLooks[c.Fx] == nil or PixelFxC.Shapes[FxC.CueLooks[c.Fx][1]], key .. " cue " .. c.Fx)
+			end
+			for _, step in ipairs(a.Steps) do
+				want(step.At <= DuelConfig.MoveTime(m), key .. " step after its end")
+				local h = step.Hit or (step.Land and step.Land.Hit) or (step.Zone and step.Zone.Hit) or (step.Shot and step.Shot.Burst and step.Shot.Burst.Hit) or step.Shot
+				want(not h or FxC.UltLooks[h.Look] or FxC.UltShots[h.Look], key .. " look " .. tostring(h and h.Look))
+				want(not step.Shot or FxC.UltShots[step.Shot.Look], key .. " projectile look")
+				local z = step.Zone or step.Wall or (step.Shot and step.Shot.Burst)
+				want(not z or FxC.ZoneLooks[z.Look], key .. " place look")
+			end
+		end
+	end
+	check(#bad == 0, "ABILITIES: 17 fighters, two each, complete (" .. table.concat(bad, "; ") .. ")")
+	DuelConfig.Art.V2 = wasV2
+	SpriteSetS.Reset()
+	check(DuelConfig.Moves.Dash == nil and DuelConfig.Moves.Wave == nil and DuelConfig.Moves.Rise ~= nil, "the shared dash and wave are gone; RISE stays as Knockout's recovery")
+	-- the brief's names, Q then E
+	local BRIEF = { VOLT = "OVERCLOCK|VISOR BEAM", GANTO = "TEMPLE RUSH|RISING PRAYER", ODO = "SEED SHOT|SPROUT UPPER", BRAKKA = "CLEAVER CHARGE|SKYWARD CHOP", SEIRYU = "SCROLL SEAL|SAGE ASCENT",
+		MARLO = "LANTERN TOSS|STREET RUSH", NYX = "SIGNAL PULSE|STATIC HOP", LIN = "CHARM TOSS|LOTUS PALM", TINK = "PISTON PUNCH|SPRING UPPER", AUREL = "SUNWING LUNGE|RADIANT ARC", PIP = "INKBLOT|CHAPTER RUSH",
+		GRIMHOLD = "SHOCKWAVE|ANVIL DROP", TESSHIN = "IAI FLASH|THREAD CUT", KAGE = "SHADOW STEP|TWIN RISE", VESPER = "KNIFE FAN|DUSK STEP" }
+	local named = true
+	for _, r in ipairs(DuelConfig.Roster) do
+		named = named and (BRIEF[r.Name] == nil or BRIEF[r.Name] == r.Kit.S1Name .. "|" .. r.Kit.S2Name)
+	end
+	check(named, "Q and E carry the brief's names, in its order")
+	do
+		local ok = true
+		local Motifs = env.require(cfolder.UltMotifs)
+		for _, r in ipairs(DuelConfig.Roster) do
+			ok = ok and FxC.Patterns[r.Kit.UltFx] and Motifs.Grids[r.Kit.UltFx] and FxC.UltMotion[r.Kit.UltFx]
+		end
+		check(ok and DuelConfig.Roster[1].Kit.UltFx == "Claws" and DuelConfig.Roster[9].Kit.UltFx == "Frost" and not FxC.Patterns.Gust and not FxC.Patterns.Pierce and not Motifs.Grids.Gust and not Motifs.Grids.Pierce, "ultimate looks: KODI Claws, RIME Frost, no Gust or Pierce")
+	end
+
+	local keepSpeed = DuelConfig.Security.MaxSpeed
+	DuelConfig.Security.MaxSpeed = 1e9
+	send(p1, "Train", 2, 7, "Easy", "PracticeHall")
+	send(p1, "PartnerMode", "stand")
+	E.__STEP(0.6)
+	local me, foe = p1.Character, MM.Cpu(MM.Of(p1))
+	local ox = p1:GetAttribute("MatchX")
+	local rme, rfoe = me.HumanoidRootPart, foe.HumanoidRootPart
+	local ID = {}
+	for i, r in ipairs(DuelConfig.Roster) do
+		ID[r.Name] = i
+	end
+	local function at(r, x, y)
+		r.CFrame = E.CFrame.new(ox + x, DuelConfig.RootHeight() + (y or 0), 0)
+		r.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
+	end
+	local function hx(r)
+		return r.Position.X - ox
+	end
+	local function zones()
+		return E.workspace.DuelZones:GetChildren()
+	end
+	-- a fresh start: me as `name` at 0, the other fighter `gap` away
+	local function fresh(name, gap)
+		CombatS.Block(foe, false)
+		CombatS.Crouch(foe, false)
+		CombatS.Setup(me)
+		CombatS.Setup(foe)
+		me:SetAttribute("FighterId", ID[name])
+		foe:SetAttribute("FighterId", 7)
+		me:SetAttribute("Face", 1)
+		at(rme, 0)
+		at(rfoe, gap or 2.4)
+		E.__STEP(0.05)
+	end
+	local function lost()
+		return CB.MaxHealth - foe:GetAttribute("Health")
+	end
+	-- every ability does something to someone in its range (counters and walls aside), and never twice at once
+	do
+		local quiet = {}
+		for _, r in ipairs(DuelConfig.Roster) do
+			for slot = 1, 2 do
+				local m = MV[(MovesS.Special(ID[r.Name], slot))]
+				if not m.Counter then
+					local gap = ({ Q_ODO = 9, Q_MARLO = 11, Q_PIP = 9, Q_SEIRYU = 4.5, E_SEIRYU = 5, E_GRIMHOLD = 5, Q_VESPER = 7, E_VESPER = 4, Q_NYX = 8, E_VOLT = 8 })[m.Key] or 2.6
+					fresh(r.Name, gap)
+					if m.Key == "E_AUREL" then
+						at(rfoe, 2.6, 4)
+					end
+					check(CombatS.Special(me, slot, 1), m.Key .. " starts")
+					if m.Charge then
+						E.__STEP(0.3)
+						CombatS.Release(me)
+					end
+					for _ = 1, 90 do
+						-- what the owner's own machine does: carry the body along (Moves.Drive), and gravity
+						local age = DuelConfig.Now() - me:GetAttribute("ActionAt")
+						local v = me:GetAttribute("Action") == "attack" and MovesS.Drive(me:GetAttribute("Move"), age) or 0
+						local y = math.max(0, rme.Position.Y - DuelConfig.RootHeight() - 0.35)
+						at(rme, hx(rme) + v * (me:GetAttribute("Face") or 1) / 60, y)
+						if m.Key == "E_NYX" and #zones() > 0 then
+							at(rfoe, 0)
+						end
+						E.__STEP(1 / 60)
+						if lost() > 0 then
+							break
+						end
+					end
+					if lost() == 0 then
+						table.insert(quiet, m.Key)
+					end
+					check(not CombatS.Special(me, slot, 1), m.Key .. " waits for its cooldown")
+				end
+			end
+		end
+		check(#quiet == 0, "every attacking ability connects in its range (" .. table.concat(quiet, ", ") .. ")")
+	end
+	-- SLOW: the visor beam slows, and goes over a crouch
+	fresh("VOLT", 8)
+	CombatS.Special(me, 2, 1)
+	E.__STEP(0.4)
+	check(DuelConfig.SpeedOf(foe) < DuelConfig.StatMul(7, "Speed") * 0.6, "VISOR BEAM slows them")
+	E.__STEP(1.6)
+	check(math.abs(DuelConfig.SpeedOf(foe) - DuelConfig.StatMul(7, "Speed")) < 1e-6, "and it wears off")
+	fresh("VOLT", 8)
+	CombatS.Crouch(foe, true)
+	CombatS.Special(me, 2, 1)
+	E.__STEP(0.6)
+	check(lost() == 0, "crouch and the beam passes over you")
+	CombatS.Crouch(foe, false)
+	-- INVULNERABLE start
+	fresh("GANTO", 2)
+	CombatS.Attack(foe, -1)
+	E.__STEP(0.03)
+	CombatS.Special(me, 2, 1)
+	E.__STEP(0.12)
+	check(me:GetAttribute("Health") == CB.MaxHealth and me:GetAttribute("Action") == "attack", "RISING PRAYER goes through a jab untouched")
+	-- ARMOUR: one jab hurts BRAKKA but does not stop the charge; a second does
+	fresh("BRAKKA", 2)
+	CombatS.Attack(foe, -1)
+	E.__STEP(0.03)
+	CombatS.Special(me, 1, 1)
+	E.__STEP(0.1)
+	check(me:GetAttribute("Health") < CB.MaxHealth and me:GetAttribute("Action") == "attack" and (me:GetAttribute("ArmourAt") or 0) > 0, "CLEAVER CHARGE shrugs off one hit")
+	E.__STEP(0.3)
+	check(lost() > 0, "and lands")
+	-- a grab goes through armour
+	fresh("KODI", 2)
+	CombatS.Special(me, 2, 1)
+	check(AbilityS.Armoured(me, { Throw = true }) == false and AbilityS.Armoured(me, { UltStep = true }) == false and AbilityS.Armoured(me, {}) and AbilityS.Armoured(me, {}) and not AbilityS.Armoured(me, {}), "ELDER ROAR: two hits, never a grab or an ultimate")
+	-- TRAPS: the seal waits, catches once, and is gone
+	fresh("SEIRYU", 14)
+	CombatS.Special(me, 1, 1)
+	E.__STEP(1.2)
+	check(#zones() == 1 and lost() == 0 and zones()[1]:GetAttribute("Look") == "Seal", "SCROLL SEAL waits on the floor")
+	at(rfoe, 4.5)
+	E.__STEP(0.1)
+	check(lost() > 0 and #zones() == 0, "whoever walks in is caught, once")
+	fresh("SEIRYU", 14)
+	CombatS.Special(me, 1, 1)
+	E.__STEP(4.8)
+	check(#zones() == 0, "an unused seal fades")
+	-- a new round clears them
+	fresh("SEIRYU", 14)
+	CombatS.Special(me, 1, 1)
+	E.__STEP(0.4)
+	CombatS.Setup(me)
+	check(#zones() == 0, "a new round starts on a clean floor")
+	-- BLINKS
+	fresh("KAGE", 8)
+	CombatS.Special(me, 1, 1)
+	E.__STEP(0.2)
+	check(hx(rme) > hx(rfoe) and me:GetAttribute("Face") == -1, "SHADOW STEP: behind them, facing them (" .. string.format("%.1f", hx(rme)) .. ")")
+	local half = me:GetAttribute("HalfWidth") or DuelConfig.Arena.HalfWidth
+	fresh("KAGE", 8)
+	at(rme, half - 6)
+	at(rfoe, half - 0.5)
+	CombatS.Special(me, 1, 1)
+	E.__STEP(0.2)
+	check(hx(rme) <= half and hx(rme) < hx(rfoe), "nobody is ever put outside the stage: against the edge it appears in front")
+	fresh("SEIRYU", 9)
+	CombatS.Special(me, 2, 1)
+	E.__STEP(0.2)
+	check(math.abs(hx(rme) - 9) < 0.6 and rme.Position.Y - DuelConfig.RootHeight() > 4, "SAGE ASCENT: above them")
+	fresh("NYX", 2)
+	CombatS.Special(me, 2, 1)
+	E.__STEP(0.2)
+	check(hx(rme) < -5 and #zones() == 1, "STATIC HOP: back, with a live wire where NYX stood")
+	-- PROJECTILES: a charm eats one, a cut stops one, a wall breaks one
+	fresh("LIN", 12)
+	foe:SetAttribute("FighterId", ID.NYX)
+	CombatS.Special(me, 1, 1)
+	CombatS.Special(foe, 1, -1)
+	E.__STEP(0.55)
+	check(me:GetAttribute("Health") == CB.MaxHealth, "CHARM TOSS eats the shot coming the other way")
+	E.__STEP(0.4)
+	check(lost() > 0, "and flies on")
+	fresh("TESSHIN", 6)
+	foe:SetAttribute("FighterId", ID.NYX)
+	CombatS.Special(foe, 1, -1)
+	E.__STEP(0.12)
+	CombatS.Special(me, 2, 1)
+	E.__STEP(0.2)
+	check(me:GetAttribute("Health") == CB.MaxHealth and (me:GetAttribute("CutAt") or 0) > 0, "THREAD CUT cuts a projectile out of the air")
+	fresh("RIME", 12)
+	foe:SetAttribute("FighterId", ID.NYX)
+	CombatS.Special(me, 2, 1)
+	E.__STEP(0.5)
+	local w = zones()[1]
+	check(w and w:GetAttribute("Wall") and w.CanCollide, "GLACIER WALL: solid once nobody stands in it")
+	CombatS.Special(foe, 1, -1)
+	E.__STEP(0.5)
+	check(me:GetAttribute("Health") == CB.MaxHealth and #E.workspace.DuelShots:GetChildren() == 0, "a shot breaks on it")
+	at(rfoe, 4.4)
+	at(rme, 1.6)
+	CombatS.Attack(foe, -1)
+	E.__STEP(0.2)
+	check(me:GetAttribute("Health") == CB.MaxHealth, "and a strike does not reach through it")
+	E.__STEP(1.4)
+	check(#zones() == 0, "it stands for two seconds")
+	-- COUNTERS
+	for _, who in ipairs({ "LIN", "TESSHIN" }) do
+		fresh(who, 2)
+		CombatS.Attack(foe, -1)
+		E.__STEP(0.02)
+		CombatS.Special(me, 2, 1)
+		E.__STEP(0.25)
+		check(me:GetAttribute("Health") == CB.MaxHealth and lost() >= 12 and (me:GetAttribute("CounterAt") or 0) > 0, who .. "'s counter turns a jab round (" .. lost() .. ")")
+		fresh(who, 2)
+		CombatS.Special(me, 2, 1)
+		E.__STEP(0.5)
+		CombatS.Attack(foe, -1)
+		E.__STEP(0.12)
+		check(me:GetAttribute("Health") < CB.MaxHealth and lost() == 0, who .. "'s counter leaves them open when nobody swings")
+		fresh(who, 2)
+		CombatS.Special(me, 2, 1)
+		check(not AbilityS.Countered(foe, me, -1, { Throw = true }) and not AbilityS.Countered(foe, me, -1, { UltStep = true }), "grabs and ultimates are not countered")
+	end
+	-- CHARGE: longer = harder; the server times it, and lets go by itself
+	local function punch(hold)
+		fresh("TINK", 2.6)
+		CombatS.Special(me, 1, 1)
+		check(me:GetAttribute("Move") == "Q_TINK_HOLD", "PISTON PUNCH winds up while held")
+		E.__STEP(hold)
+		if hold < 0.8 then
+			CombatS.Release(me)
+		end
+		E.__STEP(0.3)
+		return lost()
+	end
+	local weak, strong = punch(0.05), punch(0.95)
+	check(strong >= weak * 1.8, "a full charge hits far harder (" .. weak .. " -> " .. strong .. ")")
+	check(not CombatS.Release(me), "letting go of nothing does nothing")
+	fresh("TINK", 2)
+	CombatS.Special(me, 1, 1)
+	E.__STEP(0.2)
+	CombatS.Attack(foe, -1)
+	E.__STEP(0.2)
+	check(me:GetAttribute("Action") == "hurt" and not CombatS.Release(me), "hit while winding up: the charge is lost")
+	-- PUDDLE
+	fresh("PIP", 14)
+	CombatS.Special(me, 1, 1)
+	E.__STEP(1.6)
+	local z = zones()[1]
+	check(z and z:GetAttribute("Look") == "Puddle", "INKBLOT leaves a puddle")
+	if z then
+		at(rfoe, z.Position.X - ox)
+		E.__STEP(0.1)
+		check(DuelConfig.SpeedOf(foe) < 0.7, "standing in it slows")
+		at(rfoe, z.Position.X - ox + 6)
+		E.__STEP(0.5)
+		check(DuelConfig.SpeedOf(foe) > 0.9, "and stepping out frees you")
+	end
+	-- KNIFE FAN: three knives at three heights, and SHOCKWAVE goes under a jump
+	fresh("VESPER", 14)
+	CombatS.Special(me, 1, 1)
+	E.__STEP(0.26)
+	local heights = {}
+	for _, s in ipairs(E.workspace.DuelShots:GetChildren()) do
+		heights[math.floor(s.Position.Y * 2)] = true
+	end
+	local n = 0
+	for _ in pairs(heights) do
+		n += 1
+	end
+	check(n == 3, "KNIFE FAN: three knives spread out (" .. n .. ")")
+	E.__STEP(1)
+	fresh("GRIMHOLD", 8)
+	at(rfoe, 8, 3)
+	CombatS.Special(me, 1, 1)
+	for _ = 1, 50 do
+		at(rfoe, 8, 3)
+		E.__STEP(1 / 60)
+	end
+	check(lost() == 0, "SHOCKWAVE runs under a jump")
+	-- one use of an ability counts once for missions, however many blows it has
+	local follow = 0
+	for _, step in ipairs(MV.Q_KODI.Steps) do
+		follow += step.Hit.Follow and 1 or 0
+	end
+	check(follow == 2, "three claws, one ability used")
+	-- MESSAGES: Release is checked like the rest
+	fresh("TINK", 2.6)
+	E.__STEP(0.3)
+	send(p1, "Special", 1, 1)
+	E.__STEP(0.1)
+	send(p1, "Release", "junk", {}, 1e9)
+	check(me:GetAttribute("Move") == "Q_TINK", "the owner's release fires the punch; extra arguments are ignored")
+	-- MOVER: a blink is not mistaken for a speed cheat
+	DuelConfig.Security.MaxSpeed = keepSpeed
+	fresh("KAGE", 9)
+	E.__STEP(0.3)
+	local flags = Sec.Mover.Flags
+	CombatS.Special(me, 1, 1)
+	E.__STEP(0.5)
+	check(Sec.Mover.Flags == flags and hx(rme) > 9, "the server's own blink never trips the movement check")
+	-- THE PLAYER'S SIDE: Q held charges, let go it fires; the slow slows the walk
+	fresh("TINK", 6)
+	E.__STEP(0.3)
+	local hum = me:FindFirstChildOfClass("Humanoid")
+	InputC.Press("Ability1")
+	E.__STEP(0.15)
+	check(me:GetAttribute("Move") == "Q_TINK_HOLD", "client: hold Q, it winds up")
+	InputC.Release("Ability1")
+	E.__STEP(0.05)
+	check(me:GetAttribute("Move") == "Q_TINK", "client: let go, it punches")
+	E.__STEP(1)
+	AbilityS.Slow(me, { Time = 1, Mul = 0.5 })
+	E.__STEP(0.05)
+	check(math.abs(hum.WalkSpeed - DuelConfig.Move.WalkSpeed * DuelConfig.StatMul(ID.TINK, "Speed") * 0.5) < 0.01, "client: slowed, you walk at half speed (" .. hum.WalkSpeed .. ")")
+	-- CPU: uses each ability where it makes sense
+	check(SparringS.Fits(ID.VOLT, 2, 8, false, false) and not SparringS.Fits(ID.VOLT, 2, 2, false, false), "CPU: the beam from afar, not up close")
+	check(not SparringS.Fits(ID.LIN, 2, 2, false, false) and SparringS.Fits(ID.LIN, 2, 2, false, true), "CPU: a counter only in answer to an attack")
+	check(SparringS.Fits(ID.AUREL, 2, 4, true, false) and not SparringS.Fits(ID.AUREL, 2, 4, false, false), "CPU: the anti-air for someone in the air")
+	Net.OnServerEvent:Fire(p1, "Leave")
+	E.__STEP(0.6)
+	DuelConfig.Security.MaxSpeed = keepSpeed
+	errors("abilities")
 end
 
 -- AUDIO (master plan 11): volume groups, old settings keep their level, stage tracks, ducking, danger layer,
@@ -3831,7 +4216,7 @@ do
 	local j1 = FD.Of("J1")
 	check(j1 and j1.Startup == 5 and j1.Active == 3 and j1.Recovery == 8 and j1.Total == 16, "J1 frame data comes from the move numbers (5 / 3 / 8)")
 	check(j1.OnHit == 12 and j1.OnBlock == -1, "J1 advantage: +12 on hit, -1 on block (" .. tostring(j1.OnHit) .. " / " .. tostring(j1.OnBlock) .. ")")
-	check(FD.Of("Ult_GANTO").Damage == 3 * 6 + 16 and FD.Of("Ult_SEIRYU").Projectile and FD.Of("Wave").Projectile, "multi-hit damage adds up; projectiles are marked")
+	check(FD.Of("Ult_GANTO").Damage == 3 * 6 + 16 and FD.Of("Ult_SEIRYU").Projectile and FD.Of("Q_NYX").Projectile, "multi-hit damage adds up; projectiles are marked")
 	check(FD.Of("Nope") == nil and FD.Text("Nope") == "" and FD.Sign(3) == "+3" and FD.Sign(-2) == "-2", "unknown moves show nothing; signs read +3 / -2")
 	for name in pairs(DuelConfig.Moves) do
 		local d = FD.Of(name)
@@ -3992,8 +4377,8 @@ do
 	local CombatS = env.require(sfolder.Combat)
 	local HS = CB.HitStops
 	local MV = DuelConfig.Moves
-	check(CombatS.HitStopOf(MV.J1) == HS.Light and CombatS.HitStopOf(MV.Launch) == HS.Heavy and CombatS.HitStopOf(MV.Dash) == HS.Special, "hit-stop: light < special < heavy")
-	check(CombatS.HitStopOf(MV.Wave) == HS.Shot and CombatS.HitStopOf(MV.J3) == HS.Final and CombatS.HitStopOf({ Throw = true }) == HS.Throw and CombatS.HitStopOf({ Ultimate = true }) == HS.UltFinal, "shots, finishers, throws and the ultimate's last blow each have their own")
+	check(CombatS.HitStopOf(MV.J1) == HS.Light and CombatS.HitStopOf(MV.Launch) == HS.Heavy and CombatS.HitStopOf(MV.Q_VOLT) == HS.Special, "hit-stop: light < special < heavy")
+	check(CombatS.HitStopOf(MV.Q_NYX.Steps[1].Shot) == HS.Shot and CombatS.HitStopOf(MV.J3) == HS.Final and CombatS.HitStopOf({ Throw = true }) == HS.Throw and CombatS.HitStopOf({ Ultimate = true }) == HS.UltFinal, "shots, finishers, throws and the ultimate's last blow each have their own")
 	check(HS.Light < HS.Heavy and HS.Heavy < HS.UltFinal and HS.UltFinal <= HS.Ko, "the bigger the blow, the longer the stop")
 	-- FRAME DATA AUDIT: every chain and cancel is a TRUE combo (the next blow lands before the stun from the
 	-- last one ends), even pressed 0.15 s late; light hits are only a little unsafe
@@ -4002,7 +4387,7 @@ do
 	local function stunEnd(m)
 		return m.Startup + m.HitStun + CombatS.HitStopOf(m)
 	end
-	for _, pair in ipairs({ { "J1", "J2" }, { "J2", "J3" }, { "J1", "Launch" }, { "J2", "Launch" }, { "J2", "Dash" }, { "J2", "Wave" }, { "J2", "Rise" }, { "Air", "Air2" }, { "Air", "Spike" }, { "Air2", "Spike" } }) do
+	for _, pair in ipairs({ { "J1", "J2" }, { "J2", "J3" }, { "J1", "Launch" }, { "J2", "Launch" }, { "J2", "Q_VOLT" }, { "J2", "Q_GANTO" }, { "J2", "E_BRAKKA" }, { "J2", "Q_NYX" }, { "J2", "E_TINK" }, { "Air", "Air2" }, { "Air", "Spike" }, { "Air2", "Spike" } }) do
 		local a, b = MV[pair[1]], MV[pair[2]]
 		local earliest = (a.Startup + a.Active - 0.02) * slow
 		local lands = earliest + 0.15 + b.Startup * slow + (b.Shot and 3 / b.Shot.Speed or 0)
@@ -5763,13 +6148,14 @@ do
 	check(KO.Leader(3, 2, 99, 0) == 1 and KO.Leader(1, 1, 10, 50) == 1 and KO.Leader(1, 1, 50, 10) == 2 and KO.Leader(2, 2, 30, 30) == 0, "at time: lives, then damage, else level")
 	local withRise, without
 	for i, f in ipairs(DuelConfig.Roster) do
-		if (f.Kit.S1 == "Rise" or f.Kit.S2 == "Rise") and not withRise then
+		local up = MV[f.Kit.S1].Kind == "Rise" or MV[f.Kit.S2].Kind == "Rise"
+		if up and not withRise then
 			withRise = i
-		elseif f.Kit.S1 ~= "Rise" and f.Kit.S2 ~= "Rise" and not without then
+		elseif not up and not without then
 			without = i
 		end
 	end
-	check(withRise and KO.Recovery(withRise) ~= K.RecoverName and without and KO.Recovery(without) == K.RecoverName, "fighters without Rise get an equal recovery (" .. K.RecoverName .. ")")
+	check(withRise and KO.Recovery(withRise) ~= K.RecoverName and without and KO.Recovery(without) == K.RecoverName, "fighters without an uppercut get an equal recovery (" .. K.RecoverName .. ")")
 	check(KO.Zoom(10, 5, 1280, 720, DuelConfig.Pixel) >= KO.Zoom(80, 5, 1280, 720, DuelConfig.Pixel) and math.floor(KO.Zoom(40, 20, 1280, 720, DuelConfig.Pixel)) == KO.Zoom(40, 20, 1280, 720, DuelConfig.Pixel), "the camera zooms in whole steps, out as they spread")
 	-- a Duel VS CPU is untouched
 	E.__STEP(DuelConfig.PickCooldown)
@@ -6079,6 +6465,7 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 	E.__STEP(0.6)
 	local PartyS = env.require(sfolder.Party)
 	local SparringS = env.require(sfolder.Sparring)
+	local InputC = env.require(cfolder.Input)
 	local pa = {}
 	for i = 1, 4 do
 		pa[i] = addPlayer("Friend" .. i, 950 + i)

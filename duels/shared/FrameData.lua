@@ -29,8 +29,14 @@ function FrameData.Of(name)
 		damage = m.Damage * (m.Hits - 1) + (m.FinalDamage or m.Damage)
 	end
 	local shot, startup = m.Shot ~= nil, m.Startup
-	if m.Steps then -- an ultimate: its first blow (or shot / cast) is its startup; Damage already adds them up
+	if m.Steps and m.Steps[1] then -- an ability or ultimate: its first blow (or shot / cast) is its startup; Damage already adds them up
 		startup = m.Steps[1].At
+		for _, step in ipairs(m.Steps) do -- (a blink before the blow is not the blow)
+			if not step.Blink then
+				startup = step.At
+				break
+			end
+		end
 		for _, step in ipairs(m.Steps) do
 			shot = shot or step.Shot ~= nil
 		end

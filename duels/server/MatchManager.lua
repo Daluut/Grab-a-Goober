@@ -723,6 +723,22 @@ MM.Combat = {
 		end
 		return false
 	end,
+	-- an ability moved this body in an instant (AbilityServer: a blink): x, and the height of its feet
+	Place = function(model, x, feet)
+		local root = model:FindFirstChild("HumanoidRootPart")
+		if not root then
+			return
+		end
+		root.CFrame = CFrame.new(x, feet + DuelConfig.RootHeight(), 0)
+		root.AssemblyLinearVelocity = Vector3.zero
+		Security.Mover.Trust(model, 0.5) -- (their machine still sends the old spot until it hears)
+		local inst = MM.OfModel(model)
+		for i = 1, inst and size(inst) or 0 do
+			if inst.Slots[i] and not isCpu(inst.Slots[i]) and inst.Slots[i].Character == model then
+				place(inst, i, x, feet)
+			end
+		end
+	end,
 	PlayerOf = function(model)
 		local inst = MM.OfModel(model)
 		if not inst then

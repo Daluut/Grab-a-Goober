@@ -13,7 +13,7 @@
 	  "TutorialSkip"               SKIP on the first-visit tutorial prompt (saved, never asked again)
 	  "Tutorial" n                 the tutorial (Duels.Lessons watches it and pays once it has seen every step)
 	  "Leave"             back to the home menu (the instance closes when its last player leaves)
-	  Combat: "Attack" face low dash, "Heavy" face dir, "Crouch" on, "Special" slot face, "Ultimate" face, "Block" on, "Dodge" dir
+	  Combat: "Attack" face low dash, "Heavy" face dir, "Crouch" on, "Special" slot face, "Release", "Ultimate" face, "Block" on, "Dodge" dir
 	  Training owner only: "PartnerMode" mode, "PartnerLevel" level, "Reset", "TrainingOption" name, on
 	  "Board" boardId   a leaderboard (Duels.Leaderboard), answered with Net "Board"
 	  "Rematch" (results screen), shop "Buy" id / "Equip" id, "GetProfile", "SaveSettings" t
@@ -465,6 +465,14 @@ function Handlers.Special(player, slot, face)
 	local m = myBody(player)
 	if m and V.Int(slot, 1, 2) and V.Dir(face) then
 		Combat.Special(m, slot, face)
+	end
+end
+
+-- the button of an ability held to charge is let go
+function Handlers.Release(player)
+	local m = myBody(player)
+	if m then
+		Combat.Release(m)
 	end
 end
 

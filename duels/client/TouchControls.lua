@@ -409,7 +409,7 @@ function TouchControls.Step(model, now)
 		local btn = TouchControls.Buttons["Ability" .. i]
 		local name = Moves.Special(fid, i)
 		local m = Moves.Get(name or "")
-		setIcon(btn, name or "Star")
+		setIcon(btn, (Moves.Icon(name)))
 		local left = math.max(0, (model:GetAttribute("Cd" .. i) or 0) - t)
 		local total = (m and m.Cooldown) or 3.5
 		btn.Shade.Size = UDim2.fromScale(1, math.clamp(left / total, 0, 1))

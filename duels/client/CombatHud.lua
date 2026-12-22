@@ -553,7 +553,7 @@ local function setFighter(s, n, skin)
 	s.MeterFill.BackgroundColor3 = PX.Ult
 	-- ability icons for this kit
 	for i = 1, 3 do
-		local kind = i == 3 and "Star" or Moves.Special(n, i)
+		local kind = i == 3 and "Star" or (Moves.Icon((Moves.Special(n, i))))
 		local sl = s.Slots[i]
 		if sl.Kind ~= kind then
 			if sl.Icon then

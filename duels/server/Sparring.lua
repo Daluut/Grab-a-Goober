@@ -81,6 +81,23 @@ local function guardLevel(model, opponent, known)
 	Combat.Crouch(model, (low and rng:NextNumber() < known) or false)
 end
 
+-- is this ability worth using now? (Abilities.lua, Cpu: the distance it reaches, a rival in the air, an answer
+-- to an attack)
+function Sparring.Fits(fid, slot, dist, inAir, threat)
+	local c = (Moves.Get(Moves.Special(fid, slot)) or {}).Cpu
+	if not c or dist < c.Near or dist > c.Far then
+		return false
+	end
+	if threat then
+		return c.Threat == true
+	end
+	if c.Air then
+		return inAir or dist < 3
+	end
+	local m = Moves.Get(Moves.Special(fid, slot))
+	return m.Counter == nil -- (nothing to counter: it would only stand there)
+end
+
 function Sparring.Step(model, opponent, dt)
 	local root = model:FindFirstChild("HumanoidRootPart")
 	local hum = model:FindFirstChildOfClass("Humanoid")
@@ -152,24 +169,29 @@ function Sparring.Step(model, opponent, dt)
 	if act == "attack" then
 		local name = model:GetAttribute("Move") or ""
 		local age = DuelConfig.Now() - (model:GetAttribute("ActionAt") or 0)
-		local speed, up = Moves.Drive(name, age)
-		local m = Moves.Get(name)
-		if m and up > 0 and age >= m.Startup and not b.Rose then
-			b.Rose = true
-			root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, up, 0)
+		local speed = Moves.Drive(name, age)
+		if b.KickFor ~= name .. (model:GetAttribute("ActionAt") or 0) then
+			b.KickFor, b.Kicked = name .. (model:GetAttribute("ActionAt") or 0), 0
+		end
+		local kick = Moves.Kicks(name)[b.Kicked + 1]
+		if kick and age >= kick[1] then
+			b.Kicked += 1
+			root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, kick[2], 0)
 			hum:ChangeState(Enum.HumanoidStateType.Freefall)
 		end
+		-- a charge: held for as long as it decided to
+		if (Moves.Get(name) or {}).Hold and now >= (b.LetGo or 0) then
+			Combat.Release(model)
+		end
 		local face = model:GetAttribute("Face") or 1
-		if speed > 0 then
+		if speed ~= 0 then
 			drive(face * speed)
 		elseif not Combat.Airborne(model) then
 			drive(0)
 		end
-	else
-		b.Rose = false
 	end
 	local fid = model:GetAttribute("FighterId")
-	hum.WalkSpeed = DuelConfig.Move.WalkSpeed * DuelConfig.StatMul(fid, "Speed")
+	hum.WalkSpeed = DuelConfig.Move.WalkSpeed * DuelConfig.SpeedOf(model)
 	if (model:GetAttribute("FrozenUntil") or 0) > DuelConfig.Now() then
 		hum:Move(Vector3.zero, false) -- held by the player's ultimate flash
 		return
@@ -284,6 +306,14 @@ function Sparring.Step(model, opponent, dt)
 		end
 		return
 	end
+	local function ability(slot)
+		if Combat.Special(model, slot, face) then
+			local m = Moves.Get(Moves.Special(fid, slot))
+			b.LetGo = m.Charge and now + rng:NextNumber(0.1, m.Charge.Max) or 0
+			return true
+		end
+		return false
+	end
 	-- mid-plan: keep pressing as each step allows (Combat refuses until the chain window opens)
 	if b.Plan then
 		local step = b.Plan[b.Step]
@@ -301,9 +331,11 @@ function Sparring.Step(model, opponent, dt)
 			elseif step == "H" or step == "AH" or step == "U" or step == "SW" then
 				ok = (step ~= "AH" or Combat.Airborne(model)) and Combat.Heavy(model, face, step == "U" and "Up" or (step == "SW" and "Down" or nil))
 			else
-				ok = Combat.Special(model, step == "S1" and 1 or 2, face)
-				if not ok and (model:GetAttribute("Cd" .. (step == "S1" and 1 or 2)) or 0) > DuelConfig.Now() then
-					b.Plan = nil -- on cooldown: drop the rest
+				local slot = step == "S1" and 1 or 2
+				if (model:GetAttribute("Cd" .. slot) or 0) > DuelConfig.Now() or not Sparring.Fits(fid, slot, dist, Combat.Airborne(opponent), false) then
+					b.Plan = nil -- on cooldown, or not a move that ends a combo: drop the rest
+				else
+					ok = ability(slot)
 				end
 			end
 			if ok then
@@ -336,6 +368,8 @@ function Sparring.Step(model, opponent, dt)
 				Combat.Dodge(model, -face)
 				return
 			end
+		elseif roll < L.Evade * 0.6 and (Sparring.Fits(fid, 2, dist, false, true) and ability(2) or Sparring.Fits(fid, 1, dist, false, true) and ability(1)) then
+			return -- a counter, armour or a step away, instead of the guard
 		elseif roll < L.Guard then
 			b.BlockUntil = now + 0.4
 			guardLevel(model, opponent, L.LowGuard or 0.5)
@@ -372,13 +406,9 @@ function Sparring.Step(model, opponent, dt)
 	end
 	-- out of reach: projectile, dash in, jump in, or walk
 	if dist > 4 then
-		local fid = model:GetAttribute("FighterId") or 1
 		for slot = 1, 2 do
-			local name = Moves.Special(fid, slot)
-			if (name == "Wave" and dist > 6) or (name == "Dash" and dist < 10 and dist > 5) then
-				if rng:NextNumber() < 0.35 and Combat.Special(model, slot, face) then
-					return
-				end
+			if Sparring.Fits(fid, slot, dist, Combat.Airborne(opponent), false) and rng:NextNumber() < 0.35 and ability(slot) then
+				return
 			end
 		end
 		if rng:NextNumber() < 0.15 then
@@ -386,6 +416,15 @@ function Sparring.Step(model, opponent, dt)
 		end
 		hum:Move(Vector3.new(face, 0, 0), false)
 		return
+	end
+	-- they are above us: the ability made for that
+	if Combat.Airborne(opponent) and rng:NextNumber() < L.Evade + 0.2 then
+		for slot = 1, 2 do
+			local m = Moves.Get(Moves.Special(fid, slot))
+			if m.Cpu and m.Cpu.Air and Sparring.Fits(fid, slot, dist, true, false) and ability(slot) then
+				return
+			end
+		end
 	end
 	-- in reach: start a combo plan, or back off a step
 	if rng:NextNumber() < 0.15 then

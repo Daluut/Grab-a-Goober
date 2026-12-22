@@ -11,22 +11,22 @@
 local UltMotifs = {}
 UltMotifs.Size = 16
 UltMotifs.Grids = {
-	Gust = {
+	Claws = {
+		"................",
+		"...kkkkkkkkkkkkk",
+		"...kwwkkbkkwkkbk",
+		"...kwakbbkwakkbk",
+		"...kwkkbkkwkkbbk",
+		"..kkwkkbkkwkkbkk",
+		"..kwkkkkkkwkkbk.",
+		"..kwkkbkkwkkkkk.",
+		".kkkkkbkkwkkbk..",
+		".kwk.kkkkwkkbk..",
+		".kwkkkkkkkkkkk..",
+		".kkkkbkkwkkbk...",
+		"....kkkkkkkkk...",
 		"................",
 		"................",
-		"................",
-		"kkkk.kkkkkkkk...",
-		"kwwkkkwwwwwwkk..",
-		"kwakkwaaaaaawk..",
-		"wakkwakkkkkwakk.",
-		"wakkwakkwwkkwwk.",
-		"wakkwakkwakkwak.",
-		"kwwkkwwwaakkwak.",
-		"kwakkkwaakkwakk.",
-		"kkwwwkkkkkwaak..",
-		"kkkwawwwwwaakk..",
-		"kbbbbbbbaakkk...",
-		"kkkkkkkkkkk.....",
 		"................",
 	},
 	Bolt = {
@@ -155,23 +155,23 @@ UltMotifs.Grids = {
 		".......kkkk.....",
 		"................",
 	},
-	Pierce = {
-		"................",
-		"................",
-		"................",
-		"........kkk.....",
-		".......kkwkk....",
-		".......kbkwkkk..",
-		"kkkkkkkkbkwwwkkk",
-		"kbbbbbbbbbaaawwk",
-		"kbbbbbbbbbaaaaak",
-		"kkkkkkkkbkwaakkk",
-		".......kkkwkkk..",
-		"........kwkk....",
-		"........kkk.....",
-		"................",
-		"................",
-		"................",
+	Frost = {
+		"......kkkk......",
+		".....kkwwkk.....",
+		"...kkkbaabkkk...",
+		".kkkbkkbbkkbkkk.",
+		".kwkbkkwakkbkwk.",
+		".kkwbkkwakkbwkk.",
+		".kbbbwwaawwbbbk.",
+		".kkkkkwwwakkkkk.",
+		".kkkkkwwwakkkkk.",
+		".kbbbwaaaawbbbk.",
+		".kkwbkkwakkbakk.",
+		".kwkbkkwakkbkwk.",
+		".kkkbkkbbkkbkkk.",
+		"...kkkbaabkkk...",
+		".....kkwakk.....",
+		"......kkkk......",
 	},
 	Bell = {
 		"......kkkk......",
@@ -324,7 +324,7 @@ function UltMotifs.Runs(kind)
 	if cache[kind] then
 		return cache[kind]
 	end
-	local g = UltMotifs.Grids[kind] or UltMotifs.Grids.Gust
+	local g = UltMotifs.Grids[kind] or UltMotifs.Grids.Claws
 	local runs = {}
 	for y, row in ipairs(g) do
 		local x = 1

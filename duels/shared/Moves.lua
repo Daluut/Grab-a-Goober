@@ -5,7 +5,10 @@
 	The server uses it to decide; the client uses it to show the move at once; the CPU partner uses it to play.
 
 	Moves.Get(name) -> move def (DuelConfig.Moves)
-	Moves.Special(fighterId, slot) -> move name ("Dash" | "Wave" | "Rise"), display name
+	Moves.Special(fighterId, slot) -> move name ("Q_VOLT", "E_VOLT": Abilities.lua), display name
+	Moves.SlotOf(name) -> 1 | 2 | nil    whose button an ability move belongs to (its charge and its counter too)
+	Moves.Start(name) -> the move a press begins (a charge starts with its _HOLD)
+	Moves.Icon(name) -> the Kit icon and the word for an ability's kind
 	Moves.NextLight(prevMove, sincePrev, airborne, low, dashing) -> "J1" | "J2" | "J3" | "Low" | "Air" | "Air2" | "DashHit"
 	  (low = crouching on the ground: the poke at the feet, as an opener or in place of the next chain hit;
 	  dashing = pressed during a dash on the ground: the dash attack)
@@ -16,7 +19,8 @@
 	Moves.CanCancel(prevMove, sincePrev, newMove) -> bool   (a light attack's follow-through can be cut short)
 	Moves.Frame(anims, name, age) -> sheet frame number
 	Moves.Ult(fighterId) -> that fighter's ultimate move name ("Ult_VOLT")   Moves.IsUlt(name) -> bool
-	Moves.Drive(name, age) -> forward speed (studs/s) the attacker moves at, and an upward kick (once, at Startup)
+	Moves.Drive(name, age) -> forward speed (studs/s; negative = back) the attacker moves at now
+	Moves.Kicks(name) -> { { at, speed }, ... }   pushes up (+) or down (-), each given once when its time comes
 ]]
 local DuelConfig = require(script.Parent:WaitForChild("DuelConfig"))
 
@@ -46,6 +50,25 @@ function Moves.Special(fighterId, slot)
 		return r.Kit.S1, r.Kit.S1Name
 	end
 	return r.Kit.S2, r.Kit.S2Name
+end
+
+function Moves.SlotOf(name)
+	local m = M[name or ""]
+	return m and m.Ability and m.Slot or nil
+end
+
+function Moves.Start(name)
+	local m = M[name or ""]
+	return m and m.Charge and name .. "_HOLD" or name
+end
+
+function Moves.Icon(name)
+	local m = M[name or ""]
+	local kind = m and m.Kind and DuelConfig.Abilities.Kinds[m.Kind]
+	if kind then
+		return kind.Icon, kind.Label
+	end
+	return "Star", "ULTIMATE"
 end
 
 -- the next light attack: J2 after J1 and J3 after J2, if the press lands after the impact and before the
@@ -145,25 +168,35 @@ end
 function Moves.Drive(name, age)
 	local m = M[name]
 	if not m then
-		return 0, 0
+		return 0
 	end
-	local speed = 0
-	if m.Drive then -- (ultimates) forward over each { from, to, studs } span
+	if m.Drive then -- (abilities, ultimates) this many studs over each { from, to, studs } span
 		for _, d in ipairs(m.Drive) do
 			if age >= d[1] and age < d[2] then
-				speed = d[3] / (d[2] - d[1])
+				return d[3] / (d[2] - d[1])
 			end
 		end
-		return speed, m.Jump or 0
+		return 0
 	end
 	if m.Lunge and age < m.Startup + m.Active then
 		local dur = m.Sweep and m.Active or (m.Startup + m.Active)
-		local from = m.Sweep and m.Startup or 0
-		if age >= from then
-			speed = m.Lunge / dur
+		if age >= (m.Sweep and m.Startup or 0) then
+			return m.Lunge / dur
 		end
 	end
-	return speed, m.Jump or 0
+	return 0
+end
+
+local NONE = {}
+function Moves.Kicks(name)
+	local m = M[name]
+	if not m then
+		return NONE
+	end
+	if not m.Kicks then
+		m.Kicks = m.Jump and { { m.Startup, m.Jump } } or NONE
+	end
+	return m.Kicks
 end
 
 return Moves

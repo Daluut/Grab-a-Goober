@@ -78,7 +78,7 @@ end
 
 function Sim:act(f, act, move)
 	f.Act, f.At, f.Move, f.Hits = act, self.T, move, 0
-	self:use(move and Moves.IsUlt(move) and "Ult" or move or act)
+	self:use(move and (Moves.IsUlt(move) and "Ult" or Moves.SlotOf(move) and "Ability" .. Moves.SlotOf(move)) or move or act)
 end
 
 function Sim:attack(f, move)
@@ -86,8 +86,8 @@ function Sim:attack(f, move)
 	if not m then
 		return false
 	end
-	if m.Special then
-		local slot = Moves.Special(f.N, 1) == move and 1 or 2
+	if m.Ability then
+		local slot = m.Slot
 		if f.Cd[slot] > self.T then
 			return false
 		end
@@ -101,7 +101,7 @@ function Sim:attack(f, move)
 		self:event({ Kind = "ult", Side = f.Side })
 	end
 	self:act(f, "attack", move)
-	f.Jumped, f.Final, f.Chain = false, nil, nil
+	f.Kicked, f.Final, f.Chain = 0, nil, nil
 	return true
 end
 
@@ -183,24 +183,25 @@ end
 function Sim:runMove(f, o)
 	local m = Moves.Get(f.Move)
 	local age = self.T - f.At
-	local speed, kick = Moves.Drive(f.Move, age)
+	local speed = Moves.Drive(f.Move, age)
+	local kick = Moves.Kicks(f.Move)[(f.Kicked or 0) + 1]
 	if speed ~= 0 then
 		f.Vx = speed * f.Face
 	elseif grounded(f) then
 		f.Vx *= 0.8
 	end
-	if kick > 0 and not f.Jumped and age >= m.Startup then
-		f.Jumped = true
-		f.Vy = kick
+	if kick and age >= kick[1] then
+		f.Kicked = (f.Kicked or 0) + 1
+		f.Vy = math.max(kick[2], -26)
 	end
 	if age >= m.Startup and age <= m.Startup + m.Active then
-		if m.Shot then
+		if m.Steps then
+			-- (handled below: abilities and ultimates run their steps on their own clock)
+		elseif m.Shot then
 			if f.Hits == 0 then
 				f.Hits = 1
 				table.insert(self.Shots, { X = f.X + f.Face * 1.2, Y = f.Y + 3.4, Vx = f.Face * m.Shot.Speed, From = f.X, Owner = f.Side, Move = f.Move })
 			end
-		elseif m.Steps then
-			-- (handled below: an ultimate's steps run on their own clock)
 		elseif f.Hits == 0 and self:inReach(f, o, m) then
 			f.Hits = 1
 			self:land(f, o, m, m.Damage)
@@ -214,6 +215,19 @@ function Sim:runMove(f, o)
 			if step.Hit then
 				if self:inReach(f, o, step.Hit) then
 					self:land(f, o, step.Hit, step.Hit.Damage, step.Hit.Final)
+				end
+			elseif step.Land or (step.Zone and step.Zone.Hit) then -- (a landing or a trap: near enough, it hits)
+				local info = step.Land and step.Land.Hit or step.Zone.Hit
+				if math.abs(o.X - f.X) <= (m.Reach or 3) + 0.9 then
+					self:land(f, o, info, info.Damage)
+				end
+			elseif step.Blink then
+				local side = o.X >= f.X and 1 or -1
+				f.X = step.Blink.To == "Back" and f.X - f.Face * step.Blink.Dist or step.Blink.To == "Above" and o.X or o.X + side * step.Blink.Dist
+				if step.Blink.To == "Behind" then
+					f.Face = -side
+				elseif step.Blink.To == "Above" then
+					f.Y += step.Blink.Rise
 				end
 			elseif step.Shot then
 				local y = step.Shot.Ground and f.Y + 0.6 or f.Y + 3.4
@@ -242,7 +256,7 @@ function Sim:think(f, o)
 	if free and grounded(f) and o.Act == "attack" and f.Read ~= o.At then
 		local m = Moves.Get(o.Move)
 		local age = self.T - o.At
-		if m and age < m.Startup and (dist < (m.Reach or 3) + 2.5 or m.Shot or (m.Lunge and m.Lunge > 5) or m.Ultimate) then
+		if m and age < m.Startup and (dist < (m.Reach or 3) + 2.5 or m.Shot or m.Drive ~= nil or m.Ultimate) then
 			f.Read = o.At
 			if chance(self, 0.15 + 0.6 * s) then
 				f.Face = toward
@@ -306,7 +320,8 @@ function Sim:think(f, o)
 	if dist > 4.2 then
 		local r = self.Rng:NextNumber()
 		for _, sp in ipairs({ s1, s2 }) do
-			if (sp == "Wave" or (sp == "Dash" and dist < 9)) and r < 0.35 and self:attack(f, sp) then
+			local use = Moves.Get(sp).Cpu
+			if use and not Moves.Get(sp).Counter and not use.Air and dist >= use.Near and dist <= use.Far and r < 0.35 and self:attack(f, sp) then
 				return
 			end
 		end
@@ -413,7 +428,8 @@ function Sim:Update(dt)
 		local tgt = self.F[3 - s.Owner]
 		local m = s.Info or Moves.Get(s.Move) -- (an ultimate's shot carries its own blow)
 		if not self.Winner and math.abs(tgt.X - s.X) < m.Shot.Radius + 0.6 and math.abs(tgt.Y + 3.4 - s.Y) < 3 then
-			self:land(self.F[s.Owner], tgt, m, m.Damage, m.Final)
+			local b = m.Shot.Burst and m.Shot.Burst.Hit or m -- (a lantern hurts by its burst)
+			self:land(self.F[s.Owner], tgt, b, b.Damage, b.Final)
 			if m.Then and tgt.Act == "hurt" then
 				self:land(self.F[s.Owner], tgt, m.Then, m.Then.Damage, m.Then.Final)
 			end

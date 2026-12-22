@@ -23,7 +23,7 @@ local Security = {}
 local S = DuelConfig.Security
 
 local GROUPS = {
-	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Block = "Combat", Dodge = "Combat", Throw = "Combat", Burst = "Combat", Recover = "Combat", Crouch = "Combat",
+	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Release = "Combat", Block = "Combat", Dodge = "Combat", Throw = "Combat", Burst = "Combat", Recover = "Combat", Crouch = "Combat",
 	Queue = "Menu", QueueCpu = "Menu", PartyQueue = "Menu", Train = "Menu", VsCpu = "Menu", Arcade = "Menu", ArcadeNext = "Menu", Tutorial = "Menu",
 	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu",
 	TutorialSkip = "Menu", SaveLoadout = "Menu", UseLoadout = "Menu", Emote = "Menu", SeasonClaim = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", TrainSwap = "Menu", Board = "Menu", BoardHide = "Menu", Reroll = "Menu",
@@ -152,9 +152,11 @@ function Mover.Forget(model)
 	watched[model] = nil
 end
 
-function Mover.Trust(model)
+-- grace (seconds, optional): the owner's machine still sends the old place for a moment after being moved, so
+-- any place is taken until then
+function Mover.Trust(model, grace)
 	if watched[model] ~= nil then
-		watched[model] = false
+		watched[model] = grace and { Until = os.clock() + grace } or false
 	end
 end
 
@@ -172,7 +174,11 @@ function Mover.Step(dt)
 			if (model:GetAttribute("FastUntil") or 0) > DuelConfig.Now() then
 				lim = math.max(limit, (model:GetAttribute("FastSpeed") or 0) * step + S.Slack)
 			end
-			if last and math.abs(pos.X - last.X) > lim then
+			if last and last.Until then
+				if os.clock() >= last.Until then
+					watched[model] = false
+				end
+			elseif last and math.abs(pos.X - last.X) > lim then
 				Mover.Flags += 1
 				root.CFrame = CFrame.new(last.X, last.Y, 0)
 				root.AssemblyLinearVelocity = Vector3.zero

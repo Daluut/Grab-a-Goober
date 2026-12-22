@@ -6,6 +6,7 @@ console sound chip. Nothing is sampled or copied.
   music/victory.ogg  RESULTS JINGLE (plays once)
   sfx/hit_light, hit_heavy, block, swing, dash, jump, land, shot, ult, ko, round, fight,
       parry, guard_break, throw, tech, burst, step
+      and one per family of ability: claw, roar, zap, beam, palm, seed, ... (python tools/duel_audio.py --abilities)
   music/danger.ogg   LOW-HEALTH LAYER (a heartbeat that loops under the battle theme)
 Run: python tools/duel_audio.py      (needs numpy; ffmpeg makes the .ogg files)
 Upload each .ogg to Roblox (Creator Hub > Audio) and paste the ids into DuelConfig.Music / DuelConfig.Sfx."""
@@ -256,6 +257,45 @@ def sfx(only=None):
             save("sfx/" + k, v, vol=0.7)
 
 
+def seq(*parts):
+    return np.concatenate(parts)
+
+
+def late(x, t):
+    """x, t seconds later"""
+    return np.concatenate([np.zeros(int(SR * t)), x])
+
+
+def ability_sfx():
+    """one sound per family of ability (Abilities.lua, Sound). Their own generator run, so the older files never change"""
+    out = {
+        "claw": seq(*[noise_burst(0.07, 1, 0.4, 5) * np.linspace(0.3, 1, int(SR * 0.07)) for _ in range(3)]),
+        "roar": mix(sweep(160, 70, 0.55, duty=0.35, vol=0.45, decay=2), sweep(113, 52, 0.55, duty=0.5, vol=0.35, decay=2), noise_burst(0.55, 7, 0.4, 2.5)),
+        "zap": mix(seq(sweep(1800, 500, 0.05, duty=0.125, vol=0.35, decay=1), sweep(2200, 300, 0.12, duty=0.125, vol=0.35, decay=4)), noise_burst(0.1, 1, 0.25, 7)),
+        "beam": mix(sweep(320, 1500, 0.16, duty=0.25, vol=0.25, decay=0.5), late(sweep(1500, 1300, 0.22, duty=0.5, vol=0.35, decay=3), 0.12), late(noise_burst(0.2, 2, 0.15, 4), 0.12)),
+        "palm": mix(sweep(240, 90, 0.12, kind="tri", vol=0.6, decay=4), noise_burst(0.05, 3, 0.35, 8), sweep(880, 880, 0.18, duty=0.25, vol=0.12, decay=5)),
+        "seed": mix(sweep(300, 620, 0.09, duty=0.5, vol=0.3, decay=2), late(noise_burst(0.2, 5, 0.3, 5), 0.1)),
+        "cleave": mix(noise_burst(0.2, 2, 0.45, 3) * np.linspace(0.2, 1, int(SR * 0.2)), late(sweep(300, 60, 0.16, vol=0.35, decay=4), 0.1)),
+        "seal": seq(sweep(659, 659, 0.06, duty=0.25, vol=0.28, decay=1), sweep(988, 988, 0.06, duty=0.25, vol=0.28, decay=1), sweep(1319, 1319, 0.2, duty=0.25, vol=0.28, decay=4)),
+        "lantern": mix(noise_burst(0.4, 4, 0.45, 4), sweep(200, 60, 0.3, kind="tri", vol=0.45, decay=3), sweep(1047, 523, 0.15, duty=0.25, vol=0.15, decay=4)),
+        "punch": mix(noise_burst(0.1, 2, 0.45, 6), sweep(260, 70, 0.14, vol=0.4, decay=4)),
+        "blink": seq(sweep(1600, 300, 0.06, duty=0.25, vol=0.3, decay=1), sweep(300, 1900, 0.09, duty=0.25, vol=0.3, decay=2)),
+        "ice": mix(sweep(2637, 2489, 0.2, duty=0.125, vol=0.22, decay=5), late(sweep(3136, 2960, 0.18, duty=0.125, vol=0.2, decay=5), 0.05), noise_burst(0.25, 1, 0.25, 6)),
+        "bell": mix(sweep(1175, 1175, 0.45, duty=0.25, vol=0.25, decay=5), sweep(1760, 1760, 0.35, kind="tri", vol=0.25, decay=6)),
+        "piston": mix(noise_burst(0.12, 1, 0.35, 4), late(sweep(180, 50, 0.14, vol=0.5, decay=4), 0.04), late(noise_burst(0.2, 1, 0.2, 5), 0.1)),
+        "charge": sweep(110, 440, 0.8, duty=0.25, vol=0.22, decay=0.2),
+        "spring": seq(sweep(300, 200, 0.05, vol=0.3, decay=1), sweep(200, 1100, 0.16, duty=0.5, vol=0.3, decay=2)),
+        "wing": mix(noise_burst(0.26, 2, 0.35, 3), sweep(523, 1568, 0.2, duty=0.25, vol=0.22, decay=2)),
+        "ink": mix(sweep(420, 120, 0.14, kind="tri", vol=0.5, decay=3), late(sweep(260, 90, 0.12, kind="tri", vol=0.4, decay=3), 0.09), noise_burst(0.1, 6, 0.2, 6)),
+        "quake": mix(noise_burst(0.5, 8, 0.55, 3), sweep(90, 35, 0.5, kind="tri", vol=0.6, decay=2)),
+        "blade": mix(sweep(2800, 1600, 0.12, duty=0.125, vol=0.22, decay=5), noise_burst(0.13, 1, 0.35, 5) * np.linspace(0.2, 1, int(SR * 0.13))),
+        "shadow": mix(sweep(500, 90, 0.24, duty=0.5, vol=0.25, decay=2), noise_burst(0.24, 3, 0.25, 3)),
+        "knife": seq(noise_burst(0.05, 1, 0.3, 4), sweep(2400, 3000, 0.06, duty=0.125, vol=0.18, decay=4)),
+    }
+    for k, v in out.items():
+        save("sfx/" + k, v, vol=0.7)
+
+
 def danger():
     """a heartbeat: two soft thumps a beat, 8 bars at 76 bpm (loops)"""
     beat = 60 / 76
@@ -267,7 +307,10 @@ def danger():
     return np.tile(bar, 8)
 
 
-def main(new_only=False):
+def main(new_only=False, abilities=False):
+    if abilities:
+        ability_sfx()
+        return
     if new_only:  # just the sounds added for the defence update
         sfx(only={"parry", "guard_break", "throw", "tech", "burst", "step"})
         save("music/danger", danger(), vol=0.6)
@@ -277,8 +320,9 @@ def main(new_only=False):
     save("music/victory", victory(), vol=0.7)
     sfx()
     save("music/danger", danger(), vol=0.6)
+    ability_sfx()
 
 
 if __name__ == "__main__":
     import sys
-    main(new_only="--new" in sys.argv)
+    main(new_only="--new" in sys.argv, abilities="--abilities" in sys.argv)

@@ -262,13 +262,11 @@ function SpriteSet.MoveAnim(set, name)
 	if not m then
 		return nil
 	end
+	if m.Ability then
+		return "special" .. m.Slot -- (its own Show in Abilities.lua comes first: MoveFrame)
+	end
 	if m.Special then
-		for slot = 1, 2 do
-			if Moves.Special(set.Id, slot) == name then
-				return "special" .. slot
-			end
-		end
-		return "special1"
+		return "Launch" -- (RISE, the shared recovery jump)
 	end
 	if m.Ultimate then
 		return "ult_start" -- with ult_loop and ult_end (MoveFrame picks by phase)
@@ -323,6 +321,18 @@ function SpriteSet.MoveFrame(set, name, age)
 			end
 		end
 		return def, #def.Frames
+	end
+	if m.Show then -- an ability drawn from several animations, each over its own stretch of the move
+		local k = #m.Show
+		while k > 1 and age < m.Show[k][1] do
+			k -= 1
+		end
+		local s = m.Show[k]
+		local to = m.Show[k + 1] and m.Show[k + 1][1] or DuelConfig.MoveTime(m)
+		local def = SpriteSet.Def(set, s[2])
+		local n = #def.Frames
+		local a = math.clamp(s[3] or 1, 1, n)
+		return def, spanFrame(a, math.clamp(s[4] or n, a, n), (age - s[1]) / math.max(to - s[1], 0.01))
 	end
 	local def = SpriteSet.Def(set, SpriteSet.MoveAnim(set, name))
 	local n = #def.Frames
@@ -383,7 +393,20 @@ function SpriteSet.Settle(n, over)
 	return n - (p <= k - 1 and p or period - p)
 end
 
+-- an animation called "move:Q_KODI" plays that whole move with the frames and timing of a fight
+local moveDefs = {}
+local function movePose(set, move, t, mirrored)
+	local def, i = SpriteSet.MoveFrame(set, move, math.min(t, DuelConfig.MoveTime(Moves.Get(move)) - 0.001))
+	local img, off, size = SpriteSet.Rect(set, def, i, mirrored)
+	moveDefs[move] = moveDefs[move] or { Loop = false, Frames = { 1 }, Durations = { DuelConfig.MoveTime(Moves.Get(move)) } }
+	return img, off, Vector2.new(size.X, SpriteSet.Rows(set)), moveDefs[move], i
+end
+
 function SpriteSet.Pose(set, anim, t, mirrored, settle)
+	local move = anim:sub(1, 5) == "move:" and anim:sub(6)
+	if move and set.V == 2 and Moves.Get(move) then
+		return movePose(set, move, math.max(t or 0, 0), mirrored)
+	end
 	local name = set.V == 2 and (SpriteSet.V2Name[anim] or anim) or anim
 	local def = SpriteSet.Def(set, name)
 	local i

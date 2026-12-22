@@ -269,11 +269,8 @@ DuelConfig.Moves = {
 	-- DASH ATTACK: LIGHT during a dash; tested all along its path
 	DashHit = { Heavy = true, Dashing = true, Damage = 11, Startup = 0.1, Active = 0.16, Recovery = 0.3, Reach = 3.4, Height = 3.4, Knock = 14, KnockUp = 8, HitStun = 0.5, Lunge = 6, Meter = 8,
 		Pre = { { "dodge", 1 }, { "dodge", 2 } }, Hit = { { "dodge", 3 }, { "attack", 3 } }, Post = { { "attack", 5 }, { "attack", 6 } } },
-	Dash = { Special = true, Damage = 12, Startup = 0.12, Active = 0.22, Recovery = 0.28, Reach = 2.8, Height = 3.4, Knock = 14, KnockUp = 8, HitStun = 0.55, Lunge = 11, Sweep = true, Cooldown = 2.5, Meter = 8,
-		Pre = { { "dodge", 1 }, { "dodge", 2 } }, Hit = { { "dodge", 3 }, { "attack", 3 } }, Post = { { "attack", 5 }, { "attack", 6 } } },
-	Wave = { Special = true, Damage = 10, Startup = 0.14, Active = 0.06, Recovery = 0.3, Knock = 10, KnockUp = 6, HitStun = 0.5, Cooldown = 3, Meter = 8,
-		Shot = { Speed = 30, Range = 26, Radius = 1.1 },
-		Pre = { { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 }, { "attack", 5 } } },
+	-- RISE: the shared recovery jump of KNOCKOUT (Combat.Recover), the same for every fighter. Their own two abilities
+	-- are Q_<NAME> and E_<NAME>, built from Abilities.lua below
 	Rise = { Special = true, Damage = 11, Startup = 0.08, Active = 0.16, Recovery = 0.34, Reach = 3.2, Height = 5, Knock = 4, KnockUp = 30, HitStun = 0.7, Jump = 22, Sweep = true, Cooldown = 3.5, Meter = 8,
 		Pre = { { "jump", 1 } }, Hit = { { "attack", 3 }, { "jump", 3 } }, Post = { { "jump", 4 }, { "fall", 1 } } },
 	-- (each fighter's ULTIMATE is its own move, Ult_<NAME>, built from DuelConfig.Ultimates below)
@@ -294,8 +291,8 @@ DuelConfig.Camera = {
 local function rgb(r, g, b)
 	return Color3.fromRGB(r, g, b)
 end
--- Kit: their two specials (U, I) and ultimate (O). Each special is one of the shared move types in
--- DuelConfig.Moves (Dash = a rushing strike, Wave = a projectile, Rise = a launching uppercut); the names are theirs.
+-- Kit: Ult = the ultimate's name. Their two abilities (Abilities.lua) are added below: S1 / S2 the move names
+-- ("Q_KODI", "E_KODI"), S1Name / S2Name what they are called.
 -- Lore: shown on the select screen. The Moonlit Shrine Tournament is held once a decade, under a full moon, on the shrine's
 -- platform; whoever lights the Last Lantern is granted one wish.
 DuelConfig.Tournament = "The Moonlit Shrine Tournament"
@@ -303,66 +300,74 @@ DuelConfig.Roster = {
 	-- slot 1: KODI since C58 (the user's own design). Before: KAZE (until C55; his art and files stay in assets/
 	-- and tools/), then HOKU. Progression.Renamed carries saved KAZE / HOKU progress over to KODI.
 	{ Name = "KODI", Title = "Frostclaw", HoldPose = true, Style = "Claw gauntlets", Accent = rgb(184, 122, 66),
-		Kit = { S1 = "Dash", S1Name = "MAUL RUSH", S2 = "Rise", S2Name = "HUNTER'S UPPER", Ult = "WINTER BEAR" },
+		Kit = { Ult = "WINTER BEAR" },
 		Lore = "A northern hunter in the pelt of the bear that nearly won. The claws came out of the old glacier and glow cold blue. KODI wants the Last Lantern to wake the ice, and RIME wants KODI off it." },
 	{ Name = "VOLT", Title = "Steel Visor", Style = "Armoured striking", Accent = rgb(80, 200, 240),
-		Kit = { S1 = "Dash", S1Name = "OVERCLOCK", S2 = "Wave", S2Name = "VISOR BEAM", Ult = "FULL DISCHARGE" },
+		Kit = { Ult = "FULL DISCHARGE" },
 		Lore = "A city guard whose visor was built by TINK. It predicts punches, and it also records every fight for a buyer he will not name. He entered to pay off the suit. NYX keeps hacking his feed, and he cannot prove it." },
 	{ Name = "GANTO", Title = "Iron Prayer", Style = "Temple boxing", Accent = rgb(232, 176, 60),
-		Kit = { S1 = "Rise", S1Name = "RISING PRAYER", S2 = "Dash", S2Name = "TEMPLE RUSH", Ult = "HUNDRED PALM SUTRA" },
+		Kit = { Ult = "HUNDRED PALM SUTRA" },
 		Lore = "The temple sent him to stop the wish being misused. He prays before every match and apologises after. He keeps an eye on GRIMHOLD, who broke the temple gate twenty years ago." },
 	{ Name = "ODO", Title = "Forest Warden", Style = "Hooked-staff tricks", Accent = rgb(120, 170, 70),
-		Kit = { S1 = "Wave", S1Name = "SEED SHOT", S2 = "Rise", S2Name = "SPROUT UPPER", Ult = "FOREST'S WRATH" },
+		Kit = { Ult = "FOREST'S WRATH" },
 		Lore = "Keeper of the Verdant Ruins, the temple the forest swallowed behind the shrine. Loggers are coming, and he means to wish the forest out of every map. LIN brings him charms; BRAKKA's family cut his trees for three generations." },
 	{ Name = "BRAKKA", Title = "Fur and Iron", Style = "Great cleaver", Accent = rgb(236, 112, 40),
-		Kit = { S1 = "Dash", S1Name = "CLEAVER CHARGE", S2 = "Rise", S2Name = "SKYWARD CHOP", Ult = "GRANDMOTHER'S FURY" },
+		Kit = { Ult = "GRANDMOTHER'S FURY" },
 		Lore = "Fights with the cleaver his grandmother carried to the last tournament. She lost in the final to someone in a silver robe. He thinks it was SEIRYU. SEIRYU will not say." },
 	{ Name = "SEIRYU", Title = "Silver Sage", Style = "Scroll arts", Accent = rgb(170, 160, 230),
-		Kit = { S1 = "Wave", S1Name = "SCROLL SEAL", S2 = "Rise", S2Name = "SAGE ASCENT", Ult = "SILVER SUTRA STORM" },
+		Kit = { Ult = "SILVER SUTRA STORM" },
 		Lore = "Older than anyone guesses. Has watched four tournaments and won one. This time Seiryu enters to make sure the wish is not used the way theirs was. PIP follows them around with a notebook." },
 	{ Name = "MARLO", Title = "Lantern Runner", Style = "Street scrapping", Accent = rgb(60, 130, 220),
-		Kit = { S1 = "Wave", S1Name = "LANTERN TOSS", S2 = "Dash", S2Name = "STREET RUSH", Ult = "LIGHTS OUT" },
+		Kit = { Ult = "LIGHTS OUT" },
 		Lore = "Delivered lanterns to the shrine and walked into the bracket by mistake. He is still winning. TINK fixes his lantern for free; VESPER keeps trying to buy it." },
 	{ Name = "NYX", Title = "Night Signal", Style = "Gadget glove", Accent = rgb(150, 90, 230),
-		Kit = { S1 = "Wave", S1Name = "SIGNAL PULSE", S2 = "Rise", S2Name = "STATIC HOP", Ult = "FEEDBACK LOOP" },
+		Kit = { Ult = "FEEDBACK LOOP" },
 		Lore = "A runaway who taps every signal in the city. Nyx heard VOLT's visor is sending fight data somewhere and followed the signal to the shrine, to find out who is listening." },
 	-- slot 9: RIME since C58 (the user's own design). HAYATE left the roster; his entry waits in
 	-- DuelConfig.Reserve for a future release, and Progression.Renamed carries saved HAYATE progress to RIME.
 	{ Name = "RIME", Title = "Frost Blade", HoldPose = true, Style = "Ice sword", Accent = rgb(120, 188, 236),
-		Kit = { S1 = "Dash", S1Name = "FROST LINE", S2 = "Rise", S2Name = "ICICLE RISE", Ult = "WHITE SILENCE" },
+		Kit = { Ult = "WHITE SILENCE" },
 		Lore = "Guards the frozen road to the shrine with a sword of ice that never melts. Every fighter here walked past RIME except KAGE, so RIME came down to find out how, and to keep KODI off the glacier." },
 	{ Name = "LIN", Title = "Charm Keeper", Style = "Talisman palm", Accent = rgb(80, 180, 120),
-		Kit = { S1 = "Wave", S1Name = "CHARM TOSS", S2 = "Dash", S2Name = "LOTUS PALM", Ult = "RINGING BELLS" },
+		Kit = { Ult = "RINGING BELLS" },
 		Lore = "Her charms ring before trouble arrives, and this year they have not stopped. She came to find what is coming. ODO is her oldest friend; TESSHIN's sword makes her bells go silent, which frightens her more." },
 	{ Name = "TINK", Title = "Spark Wrench", Style = "Gauntlet brawling", Accent = rgb(200, 130, 60),
-		Kit = { S1 = "Dash", S1Name = "PISTON PUNCH", S2 = "Rise", S2Name = "SPRING UPPER", Ult = "GEAR GRINDER" },
+		Kit = { Ult = "GEAR GRINDER" },
 		Lore = "Built VOLT's visor and both of his own gauntlets. Entered to show his inventions to the world, and maybe sell a few. He feels guilty about whatever that visor is doing now." },
 	{ Name = "AUREL", Title = "Sunwing Knight", Style = "Longsword", Accent = rgb(240, 200, 80),
-		Kit = { S1 = "Dash", S1Name = "SUNWING LUNGE", S2 = "Wave", S2Name = "RADIANT ARC", Ult = "DAWNBREAKER" },
+		Kit = { Ult = "DAWNBREAKER" },
 		Lore = "The kingdom's champion, sent to bring the wish home for the crown. He has never lost a duel and has never fought anyone like VESPER. GRIMHOLD trained him, and fought for the other side." },
 	{ Name = "PIP", Title = "Inkbound", Style = "Book and lantern", Accent = rgb(210, 160, 70),
-		Kit = { S1 = "Wave", S1Name = "INKBLOT", S2 = "Dash", S2Name = "CHAPTER RUSH", Ult = "THE FINAL CHAPTER" },
+		Kit = { Ult = "THE FINAL CHAPTER" },
 		Lore = "A young scribe writing the history of the tournament. SEIRYU told him the only way to write it true is to fight in it. He has three pages on each of you already." },
 	{ Name = "GRIMHOLD", Title = "The Anvil", Style = "War hammer", Accent = rgb(150, 160, 170),
-		Kit = { S1 = "Rise", S1Name = "ANVIL DROP", S2 = "Wave", S2Name = "SHOCKWAVE", Ult = "FORGE QUAKE" },
+		Kit = { Ult = "FORGE QUAKE" },
 		Lore = "An old soldier who broke the temple gate in the war and has carried it since. He wants to wish that day undone. AUREL was his student; GANTO has not forgiven him." },
 	{ Name = "TESSHIN", Title = "Red Thread", Style = "Iaido", Accent = rgb(190, 50, 60),
-		Kit = { S1 = "Dash", S1Name = "IAI FLASH", S2 = "Wave", S2Name = "THREAD CUT", Ult = "ONE BREATH" },
+		Kit = { Ult = "ONE BREATH" },
 		Lore = "Draws, strikes and sheathes in one breath. A red thread on his sword ties him to someone he lost. He is looking for KAGE, who wears the other end." },
 	{ Name = "KAGE", Title = "Twin Shadow", Style = "Dual blades", Accent = rgb(70, 110, 190),
-		Kit = { S1 = "Dash", S1Name = "SHADOW STEP", S2 = "Rise", S2Name = "TWIN RISE", Ult = "NIGHT WITHOUT MOON" },
+		Kit = { Ult = "NIGHT WITHOUT MOON" },
 		Lore = "Slipped past RIME's frozen road unseen. Nobody knows what Kage wants. TESSHIN knows who Kage was, and has not decided whether to say it out loud." },
 	{ Name = "VESPER", Title = "Dusk Dealer", Style = "Thrown knives", Accent = rgb(190, 80, 200),
-		Kit = { S1 = "Wave", S1Name = "KNIFE FAN", S2 = "Dash", S2Name = "DUSK STEP", Ult = "LAST CALL" },
+		Kit = { Ult = "LAST CALL" },
 		Lore = "Runs the betting tables under the shrine and fixes the odds by fighting in them. Vesper is the buyer of VOLT's fight data, which NYX is about to find out." },
 }
--- ULTIMATE looks: each fighter's cinematic uses one of the Fx patterns (Gust = wind streaks, Bolt = lightning,
+-- THE ABILITIES: Abilities.lua (names, numbers, timings, looks and sounds of all 34), as moves
+local Abilities = require(script.Parent:WaitForChild("Abilities"))
+DuelConfig.Abilities = Abilities
+for _, r in ipairs(DuelConfig.Roster) do
+	local q, a = Abilities.Build(r.Name, "Q", DuelConfig.Moves)
+	local e, b = Abilities.Build(r.Name, "E", DuelConfig.Moves)
+	r.Kit.S1, r.Kit.S1Name, r.Kit.S2, r.Kit.S2Name = q, a.Name, e, b.Name
+end
+-- ULTIMATE looks: each fighter's cinematic uses one of the Fx patterns (Claws = raking claws, Bolt = lightning,
 -- Palm = a wall of palm rings, Leaf = whirling leaves, Cleave = huge slash arcs, Scroll = sutra glyph rain,
--- Lantern = lantern-light rays, Glitch = signal static, Pierce = spear thrusts, Bell = ringing shockwaves,
+-- Lantern = lantern-light rays, Glitch = signal static, Frost = ice crystals, Bell = ringing shockwaves,
 -- Gear = spinning cogs, Dawn = a sunrise burst, Ink = ink splashes, Quake = cracking ground, Iai = one cut
 -- across the screen, Shadow = night closing in, Cards = a storm of knives) and two colours of their own.
 local ULT = {
-	KODI = { "Gust", rgb(170, 225, 255), rgb(184, 122, 66) }, -- a blizzard of wind streaks
+	KODI = { "Claws", rgb(170, 225, 255), rgb(184, 122, 66) }, -- bear claws raking the screen
 	VOLT = { "Bolt", rgb(120, 230, 255), rgb(255, 255, 255) },
 	GANTO = { "Palm", rgb(255, 210, 90), rgb(255, 250, 220) },
 	ODO = { "Leaf", rgb(140, 210, 80), rgb(80, 140, 50) },
@@ -370,7 +375,7 @@ local ULT = {
 	SEIRYU = { "Scroll", rgb(200, 190, 255), rgb(250, 245, 230) },
 	MARLO = { "Lantern", rgb(255, 200, 90), rgb(90, 150, 240) },
 	NYX = { "Glitch", rgb(170, 100, 255), rgb(90, 255, 220) },
-	RIME = { "Pierce", rgb(220, 245, 255), rgb(120, 188, 236) }, -- ice-spear thrusts
+	RIME = { "Frost", rgb(220, 245, 255), rgb(120, 188, 236) }, -- ice crystals closing in
 	LIN = { "Bell", rgb(120, 230, 160), rgb(255, 230, 140) },
 	TINK = { "Gear", rgb(230, 150, 70), rgb(255, 230, 120) },
 	AUREL = { "Dawn", rgb(255, 230, 120), rgb(255, 160, 60) },
@@ -551,6 +556,12 @@ for _, r in ipairs(DuelConfig.Roster) do
 	r.Difficulty = t[5]
 end
 
+-- how fast this body may walk or run now: its Speed stat, and any slow on it (attributes SlowUntil, SlowMul)
+function DuelConfig.SpeedOf(model)
+	local slow = (model:GetAttribute("SlowUntil") or 0) > DuelConfig.Now() and (model:GetAttribute("SlowMul") or 1) or 1
+	return DuelConfig.StatMul(model:GetAttribute("FighterId"), "Speed") * slow
+end
+
 -- the multiplier a fighter's stat gives (1 at 3 points)
 function DuelConfig.StatMul(fighterId, stat)
 	local r = DuelConfig.Roster[fighterId or 0]
@@ -564,8 +575,19 @@ DuelConfig.RosterCols = 6
 DuelConfig.Sfx = { Hover = 128062630497183, Move = 108561024002096, Select = 136438113574230, Confirm = 72437118662549, Locked = 115003738913160, Wipe = 113516481560617, Back = 107362224004426,
 	-- fight sounds: assets/duels/audio/sfx/*.ogg from tools/duel_audio.py (hit_light -> HitLight, ...)
 	HitLight = 84137447913392, HitHeavy = 111568886594647, Block = 96342804967027, Swing = 101613155750161, Step = 123016558972341, Dash = 73356776909119, Jump = 89650251440912, Land = 112334633578499, Shot = 105839099227065, Ult = 126757445128545, Ko = 91910027581226, Round = 130286986253135, Fight = 98947599524982,
+	-- the abilities' own sounds (Abilities.lua, Sound): assets/duels/audio/sfx/*.ogg, from tools/duel_audio.py --abilities.
+	-- 0 = not uploaded yet: SfxStandIn plays instead
+	Claw = 0, Roar = 0, Zap = 0, Beam = 0, Palm = 0, Seed = 0, Cleave = 0, Seal = 0, Lantern = 0, Punch = 0, Blink = 0, Ice = 0,
+	Bell = 0, Piston = 0, Charge = 0, Spring = 0, Wing = 0, Ink = 0, Quake = 0, Blade = 0, Shadow = 0, Knife = 0,
 	-- defence: parry.ogg, guard_break.ogg, throw.ogg, tech.ogg, burst.ogg
 	Parry = 100051021613100, GuardBreak = 88364589662137, Throw = 108940262905337, Tech = 98767070257446, Burst = 103323818067255 }
+-- a sound with no id yet plays one of the uploaded ones, at its own pitch: { name, pitch }
+DuelConfig.SfxStandIn = {
+	Claw = { "Swing", 1.15 }, Roar = { "Burst", 0.7 }, Zap = { "Shot", 1.35 }, Beam = { "Shot", 0.8 }, Palm = { "Swing", 0.9 }, Seed = { "Jump", 0.8 },
+	Cleave = { "Swing", 0.7 }, Seal = { "Tech", 0.8 }, Lantern = { "Throw", 1.1 }, Punch = { "Dash", 0.95 }, Blink = { "Tech", 1.3 }, Ice = { "Parry", 0.75 },
+	Bell = { "Parry", 0.95 }, Piston = { "Dash", 0.8 }, Charge = { "Tech", 0.6 }, Spring = { "Jump", 1.2 }, Wing = { "Dash", 1.15 }, Ink = { "Land", 0.8 },
+	Quake = { "GuardBreak", 0.7 }, Blade = { "Swing", 1.35 }, Shadow = { "Dash", 0.7 }, Knife = { "Swing", 1.5 },
+}
 -- SHOP: coins are earned in matches (saved per player, ServerScriptService.Duels.Profile) and spent on
 -- cosmetics everyone sees: a BANNER (your colour on the versus and results screens) or a TITLE (a line under
 -- your name there). Robux products are in DuelConfig.Products below.
@@ -1062,9 +1084,9 @@ DuelConfig.Achievements = {
 DuelConfig.Reserve = {
 	HAYATE = {
 		Entry = { Name = "HAYATE", Title = "Glaive of the Pass", Style = "Polearm", Accent = rgb(200, 200, 210),
-		Kit = { S1 = "Dash", S1Name = "PASS THRUST", S2 = "Rise", S2Name = "GLAIVE LIFT", Ult = "NO ONE PASSES" },
+		Kit = { Ult = "NO ONE PASSES" }, -- (his abilities were PASS THRUST and GLAIVE LIFT: write both in Abilities.lua if he returns)
 		Lore = "Guards the only mountain road to the shrine. Every fighter here walked past him, except KAGE, who did not. He came down to find out how." },
-		Ult = { "Pierce", rgb(230, 230, 240), rgb(140, 170, 220) },
+		Ult = { "Iai", rgb(230, 230, 240), rgb(140, 170, 220) },
 		Stats = { 4, 3, 3, 2, "Medium" },
 		Sheet = 125527862145984, -- his uploaded fighter_09_1.png
 		Ending = { Title = "THE PASS STAYS OPEN", Lines = {

@@ -9,6 +9,8 @@
 	Shapes (PixelFx.Shapes): Slash (a crescent sword arc sweeping down), SlashUp (rising arc), SlashDown
 	(diving arc), Sweep (a flat arc low to the floor), Burst (an 8-point impact star), Ring (a shockwave),
 	Orb (a looping energy ball for projectiles), Streak (dash speed lines), Puff (a dust cloud).
+	For the abilities: Beam, Roar, Vine (a pillar), Wall (ice), Puddle, Static (a live wire), Seed, Lantern, Knife, Lotus,
+	Gone (the outline a teleport leaves).
 	For the ultimates: Claw (three rakes), XSlash, Seal (a square stamp), Bolt (zigzag lightning), Spikes (rising
 	from the floor: ice or roots), Crack (a floor crack with chips), Hand (an open hand).
 
@@ -321,6 +323,152 @@ local function hand(u, v, f, x, y)
 	return edge and 1 or (u + v) % 6 < 1 and 3 or 2
 end
 
+-- THE ABILITIES' OWN SHAPES (Abilities.lua) ---------------------------------------------------------------
+-- a long beam from left to right that opens, burns and thins out
+local function beam(u, v, f, x, y)
+	local h = ({ 1, 3.4, 4, 2.4, 1 })[f]
+	local wob = f >= 2 and f <= 4 and ((x // 3 + f) % 2) * 0.6 or 0
+	local d = math.abs(v)
+	if d > h + wob or (f == 5 and x % 3 == 0) then
+		return 0
+	end
+	return d < h * 0.35 and 4 or d < h * 0.7 and 3 or 2
+end
+
+-- a roar: arcs opening to the right
+local function roar(u, v, f, x, y)
+	local du = u + 10
+	local r = math.sqrt(du * du + v * v)
+	if math.abs(math.atan2(v, du)) > 0.75 then
+		return 0
+	end
+	for k = 0, 2 do
+		local d = r - (f * 4.2 - k * 5)
+		if d >= 0 and d < 1.7 and f * 4.2 - k * 5 > 2 then
+			if f == 5 and (x + y) % 2 == 0 then
+				return 0
+			end
+			return k == 0 and (d < 0.8 and 4 or 3) or 2
+		end
+	end
+	return 0
+end
+
+-- a pillar of twisting vines from the floor (bottom row) up
+local function vine(u, v, f, x, y)
+	local top = ({ 6, -6, -13, -13, -8 })[f]
+	if v < top then
+		return 0
+	end
+	local best = 0
+	for k = -1, 1 do
+		local c = math.sin(v * 0.42 + k * 2.1) * 2.6
+		local w = 1.5 * math.clamp((v - top) / 5, 0.25, 1)
+		local d = math.abs(u - c)
+		if d <= w then
+			best = math.max(best, d < w * 0.4 and 3 or d < w * 0.8 and 2 or 1)
+		end
+	end
+	if best == 0 and f >= 2 and f <= 4 and (y + (x > 0 and 3 or 0)) % 7 < 2 and math.abs(u) > 2.4 and math.abs(u) < 5 then
+		best = 3 -- leaves
+	end
+	return (f == 5 and (x + y) % 2 == 0) and 0 or best
+end
+
+-- a wall of ice blocks with a crystal top; loops with a glint running over it
+local function wall(u, v, f, x, y)
+	local w = 5.5
+	local top = -13 + math.abs(u) * 0.9 + (x % 3 == 0 and 1.2 or 0)
+	if math.abs(u) > w or v < top then
+		return 0
+	end
+	if math.abs(u) > w - 1 or v < top + 1.3 then
+		return 4
+	end
+	local row = (y // 6)
+	if y % 6 == 0 or (x + row * 4) % 8 == 0 then
+		return 1
+	end
+	return ((x + y) // 2 + f * 3) % 12 == 0 and 4 or (x + y * 2) % 9 < 3 and 3 or 2
+end
+
+-- a flat puddle on the floor (the bottom rows), its edge breathing
+local function puddle(u, v, f, x, y)
+	local floor = 11
+	local w = 13 + math.sin(f * 1.6) * 0.8
+	local d = (u / w) ^ 2 + ((v - floor + 1.6) / 2) ^ 2
+	if d > 1 or v > floor then
+		return 0
+	end
+	if d > 0.72 then
+		return 1
+	end
+	return ((x + f * 3) % 11 < 2 and v < floor - 1.5) and 3 or 2
+end
+
+-- a live wire: jagged sparks jumping along the floor
+local function static(u, v, f, x, y)
+	if math.abs(u) > 11 then
+		return 0
+	end
+	local s = math.sin((x // 2) * 2.3 + f * 1.9) * 5
+	local line = 5 - math.abs(s) * (1 - math.abs(u) / 12)
+	local d = math.abs(v - line)
+	return d < 0.8 and 4 or d < 1.7 and 3 or (v > 9.5 and v < 11 and (x + f) % 2 == 0) and 2 or 0
+end
+
+-- small things that fly: a seed, a lantern, a knife
+local function seed(u, v, f)
+	if f % 2 == 0 then
+		u, v = v, u
+	end
+	local d = (u / 2.2) ^ 2 + (v / 3.4) ^ 2
+	if d > 1 then
+		return (math.abs(u - 1) < 0.7 and v < -3 and v > -5.4) and 3 or 0
+	end
+	return d < 0.2 and 4 or d < 0.6 and 2 or 1
+end
+local function lantern(u, v, f)
+	u += (f % 2 == 0) and 0.8 or -0.8
+	if math.abs(u) < 2.6 and (math.abs(v + 4.6) < 0.8 or math.abs(v - 4.6) < 0.8) then
+		return 1
+	end
+	local d = (u / 4.6) ^ 2 + (v / 4) ^ 2
+	return d > 1 and 0 or d < 0.25 and 4 or math.abs(v % 2) < 0.8 and 3 or 2
+end
+local function knife(u, v)
+	if u > -1 and math.abs(v) <= 1.5 * (1 - math.max(u, 0) / 7.5) + 0.1 and u < 7.5 then
+		return v < 0 and 4 or 3
+	end
+	if u <= -1 and u > -2 and math.abs(v) < 2.2 then
+		return 1
+	end
+	return (u <= -2 and u > -6 and math.abs(v) < 0.9) and 2 or 0
+end
+
+-- a lotus of light opening round the body
+local function lotus(u, v, f, x, y)
+	local R = ({ 5, 8, 10.5, 10.5, 11 })[f]
+	local r, a = math.sqrt(u * u + v * v), math.atan2(v, u)
+	local edge = R * (0.62 + 0.38 * math.abs(math.cos(a * 3)))
+	local d = edge - r
+	if d < 0 or d > 1.8 or (f >= 4 and (x + y) % 2 == 0) then
+		return 0
+	end
+	return d < 0.8 and 4 or 2
+end
+
+-- somebody was here a moment ago: a body's outline coming apart in rows
+local function gone(u, v, f, x, y)
+	local shift = ((y // 2) % 2 == 0 and 1 or -1) * (f - 1) * 2.6
+	local du = u - shift
+	local w = v < -7 and 2.6 or v < 3 and 3.8 or 3
+	if math.abs(du) > w * (1 - f * 0.1) or v < -12 or v > 12 or (f >= 4 and (x + y) % 2 == 0) or (f == 5 and y % 4 < 2) then
+		return 0
+	end
+	return math.abs(du) < w * 0.35 and 3 or 2
+end
+
 -- N: grid size (art pixels); Zoom: how much bigger than the rule's own units; Frames; Rule(u, v, f, x, y) -> shade 0..4 (u, v from the middle, v down);
 -- Rot: degrees the rule is turned; SY: squash (a flat arc)
 PixelFx.Shapes = {
@@ -342,6 +490,18 @@ PixelFx.Shapes = {
 	Spikes = { N = 26, Zoom = 1.1, Frames = 5, Rule = spikes },
 	Crack = { N = 30, Zoom = 1.1, Frames = 5, Rule = crack },
 	Hand = { N = 24, Zoom = 1.1, Frames = 5, Rule = hand },
+	-- the abilities' own
+	Beam = { N = 64, Frames = 5, Rule = beam },
+	Roar = { N = 40, Zoom = 1.5, Frames = 5, Rule = roar },
+	Vine = { N = 32, Zoom = 1.2, Frames = 5, Rule = vine },
+	Wall = { N = 28, Frames = 4, Rule = wall },
+	Puddle = { N = 28, Zoom = 1.1, Frames = 4, Rule = puddle },
+	Static = { N = 24, Frames = 4, Rule = static },
+	Seed = { N = 12, Frames = 4, Rule = seed },
+	Lantern = { N = 14, Frames = 4, Rule = lantern },
+	Knife = { N = 16, Frames = 1, Rule = knife },
+	Lotus = { N = 30, Zoom = 1.2, Frames = 5, Rule = lotus },
+	Gone = { N = 28, Frames = 5, Rule = gone },
 }
 
 local cache = {}
@@ -449,7 +609,12 @@ end
 function PixelFx.Play(host, shape, color, opts)
 	opts = opts or {}
 	if #live >= (PixelFx.Lite and MAX_LIVE // 2 or MAX_LIVE) then
-		PixelFx.Stop(live[1])
+		for _, old in ipairs(live) do -- (the oldest one-shot: a trap or a projectile stays drawn while it is there)
+			if not old.Loop then
+				PixelFx.Stop(old)
+				break
+			end
+		end
 	end
 	local box = Instance.new("Frame")
 	box.Name = "PixelFx_" .. shape

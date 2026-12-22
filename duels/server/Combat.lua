@@ -5,7 +5,8 @@
 	                       crouching, the dash attack during a dash (Moves.NextLight)
 	  "Heavy" face dir     one big hit; dir "Up" the launcher (free to jump after it lands), "Down" the sweep;
 	                       in the air the slam
-	  "Special" slot face  the fighter's ability 1 or 2; cooldowns
+	  "Special" slot face  the fighter's ability 1 or 2 (Abilities.lua, run by AbilityServer.lua); cooldowns
+	  "Release"            lets go of an ability held to charge
 	  "Ultimate" face      needs a full meter: the fighter's own ultimate (DuelConfig.Ultimates: timed blows,
 	                       projectiles, roots; each blockable, dodgeable, and the meter is spent either way)
 	  "Block" on           hold the guard: standing it stops high and mid hits, crouching low and mid ones
@@ -43,7 +44,7 @@
 	  CanAct(model) -> bool (that fighter's match allows fighting now). Every hook is asked about one body,
 	  so one Combat serves every match instance on the server.
 	Combat.Setup(model, keepMeter)  Combat.Free(model)  Combat.Busy(model)  Combat.Push(model)  Combat.Step(dt)
-	Combat.Attack(model, face, low, dashing)  Combat.Heavy(model, face, dir)  Combat.Crouch(model, on)  Combat.Special(model, slot, face)  Combat.Ultimate(model, face)
+	Combat.Attack(model, face, low, dashing)  Combat.Heavy(model, face, dir)  Combat.Crouch(model, on)  Combat.Special(model, slot, face)  Combat.Release(model)  Combat.Ultimate(model, face)
 	Combat.Block(model, on, parry)  Combat.Dodge(model, dir)
 	Combat.Throw(model, face)  Combat.Burst(model) -> bool  (parry: the CPU may parry only when it says so)
 	KNOCKOUT bodies (attribute Rules = "Knockout", stage from hooks.Stage(model)): hits add to Percent instead
@@ -57,6 +58,7 @@ local Moves = require(RS.Duels:WaitForChild("Moves"))
 local Knockout = require(RS.Duels:WaitForChild("Knockout"))
 local Boxes = require(RS.Duels:WaitForChild("Boxes"))
 local Report = require(script.Parent:WaitForChild("Report"))
+local Ability = require(script.Parent:WaitForChild("AbilityServer"))
 
 local Combat = {}
 local C = DuelConfig.Combat
@@ -146,6 +148,7 @@ function Combat.Init(remote, h)
 	shotFolder = workspace:FindFirstChild("DuelShots") or Instance.new("Folder")
 	shotFolder.Name = "DuelShots"
 	shotFolder.Parent = workspace
+	Ability.Init(Combat.Api())
 end
 
 function Combat.Setup(model, keepMeter)
@@ -168,10 +171,13 @@ function Combat.Setup(model, keepMeter)
 		model:SetAttribute("Percent", 0)
 	end
 	model:SetAttribute("ProtectUntil", 0)
+	model:SetAttribute("SlowUntil", 0)
 	setAction(model, "")
+	Ability.Clear(model)
 end
 
 function Combat.Free(model)
+	Ability.Clear(model)
 	state[model] = nil
 	trail[model] = nil
 end
@@ -276,6 +282,9 @@ local function land(attacker, victim, face, info)
 		hooks.OnHit(attacker, victim, info)
 	end
 	local vs, as = st(victim), st(attacker)
+	if Ability.Countered(attacker, victim, face, info) then
+		return
+	end
 	vs.Quiet, as.Quiet = now, now
 	local hp = victim:GetAttribute("Health") or C.MaxHealth
 	local ko = victim:GetAttribute("Rules") == "Knockout" -- damage percent, not health
@@ -328,6 +337,8 @@ local function land(attacker, victim, face, info)
 				caught = age < vm.Startup + vm.Active and "Counter" or "Punish"
 			end
 		end
+		local armoured = Ability.Armoured(victim, info) -- (this blow hurts, but their move goes on)
+		caught = not armoured and caught or nil
 		if caught == "Counter" then
 			info = table.clone(info)
 			info.HitStun += C.Counter.HitStun
@@ -410,6 +421,15 @@ local function land(attacker, victim, face, info)
 		end
 		if hooks.OnDamage then
 			hooks.OnDamage(attacker, victim, info, as.Combo, dmg)
+		end
+		if info.Slow and hp > 0 then
+			Ability.Slow(victim, info.Slow)
+		end
+		if armoured and hp > 0 then
+			victim:SetAttribute("ArmourAt", DuelConfig.Now())
+			victim:SetAttribute("HitAt", DuelConfig.Now())
+			as.Combo = 0
+			return
 		end
 	end
 	if hp <= 0 then
@@ -516,6 +536,9 @@ local function touches(sk, victim)
 	if math.abs(ax - last[1]) > 6 or math.abs(vx - last[3]) > 6 then
 		last = sk.Last[victim] -- (put back on a mark, not a move)
 	end
+	if sk.Info.Duck and victim:GetAttribute("Crouch") == true and not airborne(victim) then
+		return false -- (a beam at head height: crouching goes under it)
+	end
 	local hurt = Boxes.Hurt(victim, airborne(victim))
 	return Boxes.Swept(sk.Box, hurt, last[1], last[2], ax, ay, last[3], last[4], vx, vy, C.HitSlack)
 end
@@ -524,7 +547,7 @@ end
 local function strike(model, face, name, info, from, len, done)
 	local now = os.clock()
 	table.insert(strikes, {
-		Model = model, Token = st(model).Token, Face = face, From = now + from, To = now + from + len, Done = done,
+		Info = info, Model = model, Token = st(model).Token, Face = face, From = now + from, To = now + from + len, Done = done,
 		Box = Boxes.Hit(model:GetAttribute("FighterId") or 1, name or info, face, model:GetAttribute("Skin")),
 		Last = {}, Delay = delayOf(model),
 	})
@@ -541,8 +564,9 @@ local function stepStrikes()
 		if not m.Parent or st(m).Token ~= sk.Token or not alive(m) or m:GetAttribute("Action") ~= "attack" then
 			table.remove(strikes, i) -- interrupted
 		elseif now >= sk.From then
+			Ability.StruckWall(sk)
 			for _, victim in ipairs(foes(m)) do
-				if alive(victim) and touches(sk, victim) and not untouchable(victim) then
+				if alive(victim) and touches(sk, victim) and not untouchable(victim) and not Ability.WallBetween(m, victim) then
 					table.insert(landed, { sk, victim })
 					break
 				end
@@ -587,44 +611,90 @@ local function fireShot(attacker, face, token, m)
 		p:SetAttribute("Look", m.Shot.Look) -- (an ultimate's projectile: drawn its own way, Fx)
 	end
 	p:SetAttribute("Face", face)
+	p:SetAttribute("Rise", m.Shot.Up or 0) -- (thrown upwards: which way a knife points)
 	p:SetAttribute("Radius", m.Shot.Radius)
 	p:SetAttribute("MatchId", attacker:GetAttribute("MatchId") or 0)
 	p.Parent = shotFolder
-	table.insert(shots, { Part = p, Owner = attacker, Face = face, M = m, Dist = 0 })
+	table.insert(shots, { Part = p, Owner = attacker, Face = face, M = m, Dist = 0, Vy = m.Shot.Up or 0, Eats = m.Shot.Eats or 0 })
+end
+
+local function dropShot(sh)
+	sh.Gone = true
+	sh.Part:Destroy()
+end
+
+-- a shot ends here: one that bursts leaves its place on the floor (AbilityServer)
+local function endShot(sh, x)
+	if sh.M.Shot.Burst and sh.Owner.Parent then
+		Ability.Zone(sh.Owner, sh.M.Shot.Burst, x, sh.Face, sh.M.Key)
+	end
+	dropShot(sh)
 end
 
 local function stepShots(dt)
-	for i = #shots, 1, -1 do
-		local sh = shots[i]
-		local p = sh.Part
-		local step = sh.M.Shot.Speed * dt
-		sh.Dist += step
-		local x = p.Position.X + sh.Face * step
-		local stage = sh.Owner.Parent and hooks.Stage and hooks.Stage(sh.Owner)
-		local edge = stage and stage.HalfWidth + DuelConfig.Knockout.Blast.Side or (sh.Owner:GetAttribute("HalfWidth") or DuelConfig.Arena.HalfWidth) + 2
-		local done = sh.Dist >= sh.M.Shot.Range or math.abs(x - (sh.Owner:GetAttribute("OriginX") or 0)) > edge or not sh.Owner.Parent
-		if not done then
-			p.CFrame = CFrame.new(x, p.Position.Y, 0)
-			for _, victim in ipairs(foes(sh.Owner)) do
-				local rv = rootOf(victim)
-				local tall = sh.M.Shot.Ground and 1.2 or 2.6
-				if rv and alive(victim) and math.abs(rv.Position.X - x) <= sh.M.Shot.Radius + 0.6 and math.abs(rv.Position.Y - p.Position.Y) <= tall then
-					if not untouchable(victim) then
-						if sh.M.UltStep then
-							Combat.UltHit(sh.Owner, victim, sh.Face, sh.M)
-						else
-							land(sh.Owner, victim, sh.Face, sh.M)
+	for _, sh in ipairs(shots) do
+		local p, S = sh.Part, sh.M.Shot
+		if not sh.Gone then
+			local step = S.Speed * dt
+			sh.Dist += step
+			sh.Vy -= (S.Gravity or 0) * dt
+			local x, y = p.Position.X + sh.Face * step, p.Position.Y + sh.Vy * dt
+			local stage = sh.Owner.Parent and hooks.Stage and hooks.Stage(sh.Owner)
+			local edge = stage and stage.HalfWidth + DuelConfig.Knockout.Blast.Side or (sh.Owner:GetAttribute("HalfWidth") or DuelConfig.Arena.HalfWidth) + 2
+			local floor = sh.Owner:GetAttribute("FloorY") or DuelConfig.Arena.FloorY
+			if not sh.Owner.Parent or math.abs(x - (sh.Owner:GetAttribute("OriginX") or 0)) > edge then
+				dropShot(sh)
+			elseif Ability.StopsShot(sh.Owner, p.Position.X, x, y) then
+				dropShot(sh) -- (broke on a wall)
+			elseif sh.Dist >= S.Range or (not S.Ground and y <= floor + 0.2 and sh.Vy < 0) then
+				endShot(sh, x)
+			else
+				p.CFrame = CFrame.new(x, y, 0)
+				-- a charm eats an enemy projectile it meets
+				if sh.Eats > 0 then
+					for _, other in ipairs(shots) do
+						if other ~= sh and not other.Gone and sh.Eats > 0 and Ability.Against(sh.Owner, other.Owner)
+							and math.abs(other.Part.Position.X - x) <= S.Radius + other.M.Shot.Radius + 0.4 and math.abs(other.Part.Position.Y - y) <= 2.6 then
+							sh.Eats -= 1
+							p:SetAttribute("AteAt", DuelConfig.Now())
+							dropShot(other)
 						end
-						done = true
+					end
+				end
+				for _, victim in ipairs(foes(sh.Owner)) do
+					local rv = rootOf(victim)
+					local tall = S.Ground and 1.2 or 2.6
+					if rv and alive(victim) and math.abs(rv.Position.X - x) <= S.Radius + 0.6 and math.abs(rv.Position.Y - y) <= tall and not untouchable(victim) then
+						if Ability.CutsShot(victim) then
+							dropShot(sh)
+						else
+							if sh.M.UltStep then
+								Combat.UltHit(sh.Owner, victim, sh.Face, sh.M)
+							elseif sh.M.Damage > 0 then
+								Combat.AbilityHit(sh.Owner, victim, sh.Face, sh.M)
+							end
+							endShot(sh, rv.Position.X)
+						end
 						break
 					end
 				end
 			end
 		end
-		if done then
-			p:Destroy()
+	end
+	for i = #shots, 1, -1 do
+		if shots[i].Gone then
 			table.remove(shots, i)
 		end
+	end
+end
+
+-- a blow of an ability: the hit, drawn its own way
+function Combat.AbilityHit(attacker, victim, face, info)
+	victim:SetAttribute("UltLook", info.Look or "")
+	victim:SetAttribute("UltLookAt", DuelConfig.Now())
+	land(attacker, victim, face, info)
+	if info.Launcher and victim:GetAttribute("Action") == "hurt" then
+		attacker:SetAttribute("LaunchedAt", DuelConfig.Now()) -- (their own machine lets them jump after it)
 	end
 end
 
@@ -702,7 +772,7 @@ end
 local function ultimate(attacker, face, token, m)
 	for _, step in ipairs(m.Steps) do
 		task.delay(step.At, function()
-			if st(attacker).Token ~= token or not alive(attacker) then
+			if st(attacker).Token ~= token or not alive(attacker) or attacker:GetAttribute("Action") ~= "attack" then
 				return -- interrupted (hit, parried, knocked out)
 			end
 			if step.Hit then
@@ -770,6 +840,8 @@ local function use(model, name, face)
 			end
 		end
 		ultimate(model, face, token, m) -- every step on its own clock from now
+	elseif m.Ability then
+		Ability.Run(model, face, token, m, name)
 	elseif m.Shot then
 		task.delay(m.Startup, fireShot, model, face, token, m)
 	else
@@ -808,13 +880,18 @@ function Combat.Special(model, slot, face)
 		return false
 	end
 	local name = Moves.Special(model:GetAttribute("FighterId") or 1, slot)
-	if not use(model, name, face) then
+	if not use(model, Moves.Start(name), face) then
 		return false
 	end
 	local cd = Moves.Get(name).Cooldown or 3
 	s.Cd[slot] = os.clock() + cd
 	model:SetAttribute("Cd" .. slot, DuelConfig.Now() + cd)
 	return true
+end
+
+-- let go of a charge: the blow itself, as strong as it was held for
+function Combat.Release(model)
+	return Ability.Release(model)
 end
 
 function Combat.Ultimate(model, face)
@@ -1067,11 +1144,20 @@ function Combat.Protect(model, seconds)
 	model:SetAttribute("ProtectUntil", DuelConfig.Now() + seconds)
 end
 
+-- what AbilityServer.lua works with
+function Combat.Api()
+	return {
+		St = st, Foes = foes, Alive = alive, Root = rootOf, Airborne = airborne, Untouchable = untouchable, Knock = knock, SetAction = setAction,
+		Strike = strike, Shot = fireShot, Hit = Combat.AbilityHit, Hooks = hooks,
+	}
+end
+
 local stepBody
 
 function Combat.Step(dt)
 	remember()
 	Report.Run("shots", stepShots, dt or 1 / 60)
+	Report.Run("places", Ability.Step, dt or 1 / 60)
 	Report.Run("hits", stepStrikes)
 	for model, s in pairs(state) do
 		if not model.Parent then

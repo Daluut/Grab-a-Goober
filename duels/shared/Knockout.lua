@@ -87,10 +87,10 @@ function Knockout.Recovery(fighterId)
 	local f = DuelConfig.Roster[fighterId or 0]
 	local kit = f and f.Kit
 	if kit then
-		if kit.S1 == "Rise" then
-			return kit.S1Name
-		elseif kit.S2 == "Rise" then
-			return kit.S2Name
+		for _, s in ipairs({ "S1", "S2" }) do
+			if DuelConfig.Moves[kit[s]].Kind == "Rise" then
+				return kit[s .. "Name"]
+			end
 		end
 	end
 	return K.RecoverName

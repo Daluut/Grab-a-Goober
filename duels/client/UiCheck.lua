@@ -81,6 +81,19 @@ function UiCheck.Scan(root, opts)
 		end
 	end
 	local view = root.AbsoluteSize
+	-- the solid plate next to it that it sits on (a rank number on its medal chip), if any
+	local function plate(o)
+		local at, mid = nil, o.AbsolutePosition + o.AbsoluteSize / 2
+		for _, s in ipairs(o.Parent and o.Parent:GetChildren() or {}) do
+			if s ~= o and s:IsA("Frame") and s.Visible and s.BackgroundTransparency < 0.6 and s.ZIndex <= o.ZIndex then
+				local a, b = s.AbsolutePosition, s.AbsolutePosition + s.AbsoluteSize
+				if mid.X >= a.X and mid.X <= b.X and mid.Y >= a.Y and mid.Y <= b.Y then
+					at = s.BackgroundColor3
+				end
+			end
+		end
+		return at
+	end
 	-- walk with the solid things we are inside; returns what readable things were found
 	local function walk(o, solids, back, rolls)
 		local seen = { Words = 0, Icon = 0, Hidden = 0 }
@@ -103,7 +116,7 @@ function UiCheck.Scan(root, opts)
 				add("HIDDEN", o, "'" .. o.Text .. "' is behind " .. over.Name)
 			else
 				seen.Words += 1
-				local ground = solid and o.BackgroundColor3 or back
+				local ground = solid and o.BackgroundColor3 or plate(o) or back
 				if ground and math.abs(luma(ground) - luma(o.TextColor3)) < 0.1 and (o.TextStrokeTransparency or 1) > 0.5 and not o:FindFirstChildOfClass("UIStroke") then
 					add("FAINT", o, "'" .. o.Text .. "'")
 				end

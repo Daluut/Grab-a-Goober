@@ -93,7 +93,7 @@ function Boxes.Hit(fighterId, name, face, skin)
 	elseif m.Height and (m.Steps or type(name) == "table") then
 		lo, hi = 0, math.max(hi, m.Height + 1)
 	end
-	local l, r = -B.Back, math.max(reach, 0.6)
+	local l, r = m.Both and -math.max(reach, 0.6) or -B.Back, math.max(reach, 0.6) -- (Both: a landing hits either side)
 	if face < 0 then
 		l, r = -r, -l
 	end

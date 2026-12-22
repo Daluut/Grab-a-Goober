@@ -8,7 +8,7 @@
 	                     their side of the screen in a slanted panel of their colour (the HUD portrait art, huge),
 	                     a strip across the top shows their eyes, the ultimate's name slams in on the other side,
 	                     and their own pattern fills the screen
-	                     (DuelConfig Kit.UltFx: Gust, Bolt, Palm, Leaf, Cleave, Scroll, Lantern, Glitch, Pierce,
+	                     (DuelConfig Kit.UltFx: Claws, Bolt, Palm, Leaf, Cleave, Scroll, Lantern, Glitch, Frost,
 	                     Bell, Gear, Dawn, Ink, Quake, Iai, Shadow, Cards), each drawn as the fighter's own pixel
 	                     emblem (UltMotifs, tools/ult_motifs.py) moving its own way; UltHitAt (the flurry connected)
 	                     brings the white impact flash and the big shake, then it all fades back to the fight
@@ -95,8 +95,18 @@ Fx.Swings = {
 	J1 = { "Slash", 1.1, 0.4 }, J2 = { "Slash", 1.2, 0.2 }, J3 = { "SlashBig", 1.4, 0.3 },
 	Air = { "Slash", 1.1, 0.1 }, Air2 = { "Slash", 1.1, 0.3 },
 	Low = { "Sweep", 1.2, -1.2 }, Launch = { "SlashUp", 0.9, 0.9 }, Spike = { "SlashDown", 1, -0.2 },
-	Dash = { "Streak", -0.2, 0.2 }, Rise = { "SlashUp", 0.7, 1 },
+	Rise = { "SlashUp", 0.7, 1 },
 }
+-- the abilities' swings (by what they are; one that needs none, a throw or a trap, has none)
+local KIND_SWING = { Rush = { "Streak", -0.2, 0.2 }, Rise = { "SlashUp", 0.7, 1 }, Charge = { "Streak", -0.2, 0.2 } }
+for fighter, a in pairs(DuelConfig.Abilities.List) do
+	for slot, def in pairs(a) do
+		Fx.Swings[slot .. "_" .. fighter] = KIND_SWING[def.Kind]
+		if def.Counter then
+			Fx.Swings[slot .. "_" .. fighter .. "_HIT"] = { "SlashBig", 1.2, 0.4 }
+		end
+	end
+end
 
 function Fx.Shake(amount, time)
 	if amount > shake.Amount * math.clamp((shake.Until - os.clock()) / shake.Len, 0, 1) then
@@ -156,12 +166,14 @@ local function piece(parent)
 end
 
 local PATTERNS = {
-	Gust = { 26, function(f, i, k, t, c1, c2, dir)
-		local x = ((k * 7.3 + t * (1.6 + k)) % 1.4) - 0.2
-		f.Position = UDim2.fromScale(dir > 0 and x or 1 - x, (k * 13.7) % 1)
-		f.Size = UDim2.fromScale(0.12 + k * 0.2, 0.006 + (i % 3) * 0.003)
-		f.BackgroundColor3 = i % 4 == 0 and c2 or c1
-		f.BackgroundTransparency = 0.2 + (i % 3) * 0.2
+	Claws = { 12, function(f, i, k, t, c1, c2, dir)
+		local g = math.clamp(t * 3 - math.floor((i - 1) / 4) * 0.7, 0, 1)
+		local rake = (i - 1) % 4
+		f.Position = UDim2.fromScale(0.5 + (rake - 1.5) * 0.13 * dir, 0.5)
+		f.Size = UDim2.fromScale(0.02, g * 1.1)
+		f.Rotation = dir * 24
+		f.BackgroundColor3 = rake % 2 == 0 and c1 or c2
+		f.BackgroundTransparency = 0.1 + (g >= 1 and 0.3 or 0)
 	end },
 	Bolt = { 30, function(f, i, k, t, c1, c2)
 		local bolt = math.floor((i - 1) / 6)
@@ -219,13 +231,14 @@ local PATTERNS = {
 		f.BackgroundColor3 = s % 2 == 0 and c1 or c2
 		f.BackgroundTransparency = (s % 4 == 0) and 1 or 0.2
 	end },
-	Pierce = { 12, function(f, i, k, t, c1, c2, dir)
-		local g = (t * 2.2 + k) % 1
-		local x = dir > 0 and (-0.3 + g * 1.6) or (1.3 - g * 1.6)
-		f.Position = UDim2.fromScale(x, 0.2 + k * 0.6)
-		f.Size = UDim2.fromScale(0.5, 0.012)
+	Frost = { 18, function(f, i, k, t, c1, c2)
+		local g = math.clamp(t * 1.6 - k * 0.4, 0, 1)
+		local top = i % 2 == 0
+		f.AnchorPoint = Vector2.new(0.5, top and 0 or 1)
+		f.Position = UDim2.fromScale(k, top and 0 or 1)
+		f.Size = UDim2.fromScale(0.03, g * (0.15 + (i % 4) * 0.08))
 		f.BackgroundColor3 = i % 3 == 0 and c2 or c1
-		f.BackgroundTransparency = 0.1 + g * 0.6
+		f.BackgroundTransparency = 0.15
 	end },
 	Bell = { 10, function(f, i, k, t, c1, c2)
 		local g = (t * 1.2 + k) % 1
@@ -349,9 +362,9 @@ local MOTION = {
 }
 -- kind -> { motion, pieces, size (share of the screen height) }
 Fx.UltMotion = {
-	Gust = { "stream", 14, 0.1 }, Bolt = { "strike", 9, 0.16 }, Palm = { "burst", 12, 0.1 }, Leaf = { "orbit", 16, 0.07 },
+	Claws = { "strike", 9, 0.16 }, Bolt = { "strike", 9, 0.16 }, Palm = { "burst", 12, 0.1 }, Leaf = { "orbit", 16, 0.07 },
 	Cleave = { "burst", 8, 0.14 }, Scroll = { "rise", 12, 0.09 }, Lantern = { "rise", 10, 0.11 }, Glitch = { "jitter", 14, 0.09 },
-	Pierce = { "fast", 10, 0.1 }, Bell = { "burst", 9, 0.12 }, Gear = { "orbit", 10, 0.11 }, Dawn = { "burst", 10, 0.12 },
+	Frost = { "close", 12, 0.11 }, Bell = { "burst", 9, 0.12 }, Gear = { "orbit", 10, 0.11 }, Dawn = { "burst", 10, 0.12 },
 	Ink = { "jitter", 12, 0.1 }, Quake = { "erupt", 12, 0.12 }, Iai = { "fast", 5, 0.18 }, Shadow = { "close", 14, 0.09 },
 	Cards = { "stream", 16, 0.08 },
 }
@@ -694,12 +707,17 @@ Fx.UltLooks = {
 	XSlash = { { "XSlash", UC.Shadow, 0, 0.6, 2, 18 } },
 	Knife = { { "Burst", UC.Silver, 0, 0.6, 1, 24 } },
 	KnifeBig = { { "Burst", UC.Silver, 0, 0.6, 2, 18 }, { "Streak", UC.Silver, 0, 0.6, 1, 22 } },
+	-- the abilities'
+	Roar = { { "Ring", UC.Ice, 0, 0.6, 2, 18 }, { "Puff", UC.Silver, 0, 0, 1, 16 } },
+	PalmPink = { { "Hand", UC.Pink, 0, 0.6, 2, 14 }, { "Ring", UC.Pink, 0, 0.6, 1, 18 } },
+	ShadowSlash = { { "SlashUp", UC.Shadow, 0, 0.6, 1, 22 }, { "Puff", UC.Shadow, 0, 0.2, 1, 16 } },
 }
 -- how an ultimate's projectile looks in flight: { shape, colour, scale (arena pixels per art pixel), fps, on the floor }
 Fx.UltShots = {
 	Seal = { "Seal", UC.Silver, 2, 16 }, SealBig = { "Seal", UC.Silver, 3, 14 },
-	Knife = { "Streak", UC.Silver, 1, 20 }, KnifeBig = { "Streak", UC.Silver, 2, 20 },
+	Knife = { "Knife", UC.Silver, 1, 20 }, KnifeBig = { "Knife", UC.Silver, 2, 20 },
 	Ink = { "Orb", UC.Ink, 2, 14 }, Blast = { "Bolt", UC.Elec, 2, 20 }, Charm = { "Orb", UC.Pink, 2, 14 },
+	Pulse = { "Bolt", UC.Elec, 1, 24 }, Seed = { "Seed", UC.Green, 1, 12 }, Lantern = { "Lantern", UC.Lamp, 1, 8 },
 	IceWave = { "Spikes", UC.Ice, 1, 14, true }, Quake = { "Crack", UC.Earth, 2, 14, true },
 }
 -- the wind-up and follow-through cues (DuelConfig.Ultimates[..].Cues): { At, Fx, Time[, Ahead] } on the attacker.
@@ -726,9 +744,23 @@ local function cueAt(model, pos, face, cue)
 		Fx.Dust(Vector3.new(at.X, DuelConfig.Arena.FloorY + 0.15, 0), face)
 	elseif f == "Wings" then
 		Fx.Wings(model, cue.Time)
+	else
+		local c = Fx.CueLooks[f]
+		if c then
+			Fx.Pixel(at + Vector3.new(0, c[3], 0), c[1], c[2], face < 0, c[4], c[5])
+		end
 	end
 end
+-- the abilities' cues: { shape, colour, up, scale, fps }, each drawn once
+Fx.CueLooks = {
+	Roar = { "Roar", UC.Ice, 0.6, 2, 16 }, Volts = { "Bolt", UC.Elec, 0.4, 1, 24 }, Beam = { "Beam", UC.Elec, 1, 2, 20 },
+	Leaves = { "Puff", UC.Green, -1.6, 1, 14 }, Arc = { "SlashUp", UC.Gold, 2.2, 2, 20 }, InkTrail = { "Streak", UC.Ink, 0, 1, 18 },
+	Lotus = { "Lotus", UC.Pink, 0.4, 2, 11 }, RedGlint = { "Burst", UC.Red, 0.6, 1, 12 }, Shadows = { "Puff", UC.Shadow, 0.2, 2, 14 },
+}
 local ONCE = { RedLine = true, Afterimage = true, Crack = true, Wings = true }
+for name in pairs(Fx.CueLooks) do
+	ONCE[name] = true
+end
 Fx.CueOnce = ONCE
 
 -- AUREL's wings: their own pixel art (DuelConfig.Art.Fx.AurelWings), folded, half open, spread, behind the
@@ -794,6 +826,7 @@ local function rootPos(model)
 	return r and r.Position
 end
 
+local stepZones -- (below)
 -- defence moments (attribute on the fighter it happened to / by): sound, spark colour, spark size
 Fx.Events = {
 	{ "ParryAt", "Parry", Color3.fromRGB(255, 255, 255), 10 },
@@ -801,11 +834,72 @@ Fx.Events = {
 	{ "ThrowAt", "Throw", Color3.fromRGB(246, 196, 72), 8 },
 	{ "TechAt", "Tech", Color3.fromRGB(92, 232, 246), 8 },
 	{ "BurstAt", "Burst", Color3.fromRGB(246, 196, 72), 18 },
+	-- the abilities': a counter answers, armour takes a hit, a projectile is cut, a leap lands
+	{ "CounterAt", "Parry", Color3.fromRGB(255, 255, 255), 14 },
+	{ "ArmourAt", "Block", Color3.fromRGB(246, 196, 72), 8 },
+	{ "CutAt", "Tech", Color3.fromRGB(255, 255, 255), 8 },
+	{ "SlamAt", "Land", Color3.fromRGB(200, 190, 175), 10 },
 }
 -- repeated hits never sound the same twice: a small random pitch, a touch higher as a combo grows
 local pitchRng = Random.new()
 function Fx.HitPitch(combo)
 	return pitchRng:NextNumber(0.94, 1.06) * (1 + math.min(combo or 0, 10) * 0.012)
+end
+
+-- the places abilities leave on the floor (workspace.DuelZones): each drawn as long as it is there.
+-- Look -> { shape, colour, fps, "tall" (as high as the place) | "wide" (as wide as it), loops }
+Fx.ZoneLooks = {
+	Seal = { "Seal", UC.Silver, 8, "wide", true }, Static = { "Static", UC.Elec, 14, "wide", true }, Puddle = { "Puddle", UC.Ink, 6, "wide", true },
+	IceWall = { "Wall", UC.Ice, 8, "tall", true }, Vine = { "Vine", UC.Green, 16, "tall" }, Roots = { "Spikes", UC.Green, 14, "wide" }, Blaze = { "Burst", UC.Lamp, 20, "wide" },
+}
+local zoneGuis = {}
+function stepZones()
+	local folder = workspace:FindFirstChild("DuelZones")
+	local t = DuelConfig.Now()
+	for _, z in ipairs(folder and folder:GetChildren() or {}) do
+		local g = zoneGuis[z]
+		if not g and MatchLink.Mine(z) then
+			local look = Fx.ZoneLooks[z:GetAttribute("Look") or ""] or Fx.ZoneLooks.Seal
+			local N = PixelFx.Shapes[look[1]].N
+			local want = look[4] == "tall" and (z:GetAttribute("Height") or 4) or (z:GetAttribute("Width") or 1) * 2
+			local scale = math.max(1, math.floor(want / (N * P) + 0.5)) -- whole art pixels, never stretched
+			local size = N * P * scale
+			local at = Vector3.new(z.Position.X, z.Position.Y - (z:GetAttribute("Height") or 4) / 2 + size / 2 - P * scale, 0)
+			local bb = pixelBoard(at, N, scale)
+			g = { Gui = bb, At = at, Look = look, Sprung = z:GetAttribute("SprungAt") or 0, Wall = z:GetAttribute("Wall") }
+			g.Fx = PixelFx.Play(bb, look[1], look[2], { Loop = look[5], Fps = look[3], Mirror = (z:GetAttribute("Face") or 1) < 0, DestroyHost = not look[5] })
+			zoneGuis[z] = g
+			UISound.Play(g.Wall and "Ice" or "Seal")
+		end
+		if g then
+			local left = (z:GetAttribute("Until") or 0) - t
+			-- not live yet, or about to go: it blinks
+			local faint = t < (z:GetAttribute("ArmAt") or 0) or (g.Look[5] and left < 0.6)
+			if g.Look[5] and g.Gui.Parent then
+				g.Gui.Enabled = not faint or math.floor(t * 12) % 2 == 0
+			end
+			local sprung = z:GetAttribute("SprungAt") or 0
+			if sprung > g.Sprung then
+				g.Sprung = sprung
+				if g.Wall then
+					Fx.Spark(g.At, g.Look[2], 6, 10)
+					UISound.Play("Block")
+				end
+			end
+		end
+	end
+	for z, g in pairs(zoneGuis) do
+		if not z.Parent then
+			zoneGuis[z] = nil
+			if g.Look[5] then
+				PixelFx.Stop(g.Fx)
+				if g.Gui.Parent then
+					g.Gui:Destroy()
+				end
+				Fx.Spark(g.At, g.Look[2], g.Wall and 12 or 5, 9)
+			end
+		end
+	end
 end
 
 function Fx.Step(now, dt, views)
@@ -870,8 +964,14 @@ function Fx.Step(now, dt, views)
 				if at > s.Ev[e[1]] then
 					s.Ev[e[1]] = at
 					Fx.Spark(pos + Vector3.new(0, 0.6, 0), e[3], e[4], 12)
-					if e[1] == "GuardBreakAt" or e[1] == "BurstAt" then
+					if e[1] == "GuardBreakAt" or e[1] == "BurstAt" or e[1] == "CounterAt" then
 						Fx.Shake(0.15, 0.2)
+					elseif e[1] == "SlamAt" then
+						local at2 = Vector3.new(pos.X, DuelConfig.Arena.FloorY + 0.6, 0)
+						Fx.Pixel(at2, "Crack", UC.Earth, false, 2, 16)
+						Fx.Dust(at2 - Vector3.new(0, 0.45, 0), 1)
+						Fx.Dust(at2 - Vector3.new(0, 0.45, 0), -1)
+						Fx.Shake(0.22, 0.22)
 					end
 					UISound.Play(e[2])
 				end
@@ -897,6 +997,17 @@ function Fx.Step(now, dt, views)
 					UISound.Play("Swing")
 				end
 			end
+			-- an ability's own cues
+			if model:GetAttribute("Action") == "attack" and actAt > (s.CueAt or 0) then
+				s.CueAt = actAt
+				local mv = Moves.Get(model:GetAttribute("Move") or "")
+				if mv and mv.Ability then
+					s.Cues = {}
+					for _, cue in ipairs(mv.Cues) do
+						table.insert(s.Cues, { Cue = cue, From = actAt + cue.At, To = actAt + cue.At + (cue.Time or 0.3), Next = 0 })
+					end
+				end
+			end
 			-- the ultimate starts
 			if model:GetAttribute("Action") == "attack" and Moves.IsUlt(model:GetAttribute("Move")) then
 				local at = model:GetAttribute("ActionAt") or 0
@@ -914,7 +1025,7 @@ function Fx.Step(now, dt, views)
 			-- its wind-up / follow-through cues, while the ultimate lasts
 			if s.Cues then
 				local tnow = DuelConfig.Now()
-				local going = model:GetAttribute("Action") == "attack" and Moves.IsUlt(model:GetAttribute("Move") or "")
+				local going = model:GetAttribute("Action") == "attack" and (Moves.IsUlt(model:GetAttribute("Move") or "") or Moves.SlotOf(model:GetAttribute("Move")) ~= nil)
 				for i = #s.Cues, 1, -1 do
 					local c = s.Cues[i]
 					if not going or tnow > c.To then
@@ -943,6 +1054,19 @@ function Fx.Step(now, dt, views)
 				if Fx.UltLook(pos, model:GetAttribute("UltLook") or "", face) then
 					Fx.Shake(0.12, 0.12)
 				end
+			end
+			-- a blink: their outline comes apart where they were
+			local blink = model:GetAttribute("BlinkAt") or 0
+			if blink > (s.Blink or blink - 1) then
+				local r = DuelConfig.Roster[model:GetAttribute("FighterId") or 1]
+				Fx.Pixel(Vector3.new(model:GetAttribute("BlinkFrom") or pos.X, DuelConfig.Arena.FloorY + DuelConfig.RootHeight(), 0), "Gone", r and r.Accent or C.Paper, false, 2, 16)
+				UISound.Play("Blink")
+			end
+			s.Blink = blink
+			-- slowed: drips at their feet while it lasts
+			if (model:GetAttribute("SlowUntil") or 0) > DuelConfig.Now() and now >= (s.SlowNext or 0) then
+				s.SlowNext = now + 0.16
+				Fx.Spark(pos + Vector3.new(0, -1.6, 0), C.Cyan, 1, 3)
 			end
 			-- frozen in ice (RIME): ice spikes close round them for as long as it holds
 			local iced = model:GetAttribute("IcedUntil") or 0
@@ -1016,7 +1140,7 @@ function Fx.Step(now, dt, views)
 				local N = PixelFx.Shapes[shape].N
 				bb.Size = UDim2.new(N * P * scale, 0, N * P * scale, 0)
 				bb.Parent = shot
-				local orbFx = PixelFx.Play(bb, shape, col, { Loop = true, Fps = fps, Mirror = (shot.AssemblyLinearVelocity.X < 0) })
+				local orbFx = PixelFx.Play(bb, shape, col, { Loop = true, Fps = fps, Mirror = (shot:GetAttribute("Face") or 1) < 0 })
 				shotGuis[shot] = { Gui = bb, Color = col, Fx = orbFx }
 			end
 			local g = shotGuis[shot] -- shots of other matches on the server are not ours to draw
@@ -1040,6 +1164,7 @@ function Fx.Step(now, dt, views)
 			shotGuis[shot] = nil
 		end
 	end
+	stepZones()
 	stepCut(now)
 	stepWings(now)
 	PixelFx.Step(now)

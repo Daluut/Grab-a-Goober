@@ -250,7 +250,7 @@ end
 
 local nextDodge = 0
 -- our own idea of the move we are in (mirrors the server's, so chains and cancels feel instant)
-local mine = { Move = nil, At = -math.huge, Rose = false }
+local mine = { Move = nil, At = -math.huge, Kicked = 0 }
 -- push the body sideways at vx: the Humanoid is told to walk that way at that speed (so it doesn't brake
 -- against us) and the velocity is set too, for this frame
 local function drive(hum, root, vx)
@@ -262,9 +262,10 @@ end
 
 -- start a move: predicted here, asked of the server
 local function startMove(char, name, face, msg, ...)
-	mine.Move, mine.At, mine.Rose = name, os.clock(), false
+	mine.Move, mine.At, mine.Kicked = name, os.clock(), 0
 	char:SetAttribute("Move", name)
-	UISound.Play(name == "Dash" and "Dash" or "Swing")
+	local m = Moves.Get(name)
+	UISound.Play(m and m.Sound or "Swing") -- (an ability has a sound of its own)
 	predict(char, "attack", face)
 	Net:FireServer(msg, ...)
 end
@@ -280,10 +281,10 @@ end
 
 -- the launcher landed: we may jump after them straight away
 local function launchFree(char, now)
-	if mine.Move ~= "Launch" then
+	local m = Moves.Get(mine.Move or "")
+	if mine.Move ~= "Launch" and (not (m and m.Ability) or (char:GetAttribute("LaunchedAt") or -math.huge) < (char:GetAttribute("ActionAt") or 0)) then
 		return false
 	end
-	local m = Moves.Get("Launch")
 	local hit = (char:GetAttribute("HitConfirmAt") or -math.huge) >= (char:GetAttribute("ActionAt") or 0) - 0.05
 	return hit and now - mine.At >= m.Startup + m.Active
 end
@@ -325,7 +326,7 @@ local function fight(char, root, hum, now, grounded)
 		return true
 	end
 	local fid = char:GetAttribute("FighterId")
-	hum.WalkSpeed = M.WalkSpeed * DuelConfig.StatMul(fid, "Speed")
+	hum.WalkSpeed = M.WalkSpeed * DuelConfig.SpeedOf(char)
 	-- the match holds everyone still for the versus screen, "ROUND n" and the results
 	if act == "ko" or act == "victory" or MatchScreens.Locked() then
 		hum:Move(Vector3.zero, false)
@@ -380,7 +381,8 @@ local function fight(char, root, hum, now, grounded)
 				local ready = (char:GetAttribute("Cd" .. slot) or 0) <= DuelConfig.Now()
 				if ready and canStart(char, name, now) then
 					local f = special()
-					startMove(char, name, f, "Special", slot, f)
+					mine.HoldKey = "Ability" .. slot
+					startMove(char, Moves.Start(name), f, "Special", slot, f) -- (a charge starts winding up)
 					return true
 				end
 			end
@@ -425,16 +427,21 @@ local function fight(char, root, hum, now, grounded)
 		local name = char:GetAttribute("Move") or mine.Move
 		local m = Moves.Get(name or "")
 		local mage = now - mine.At
+		if m and m.Hold and mine.Move == name and (mage >= m.Startup or not Input.Held(mine.HoldKey or "")) then
+			startMove(char, m.Into, char:GetAttribute("Face") or face, "Release") -- let go: the blow itself
+			return true
+		end
 		if m and mage < DuelConfig.MoveTime(m) and not launchFree(char, now) then
 			tryAttacks() -- cancels: the chain, or into a heavy / special / ultimate
-			local speed, up = Moves.Drive(name, mage)
-			if up > 0 and mage >= m.Startup and not mine.Rose then
-				mine.Rose = true
-				root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, up, 0)
+			local speed = Moves.Drive(name, mage)
+			local kick = Moves.Kicks(name)[mine.Kicked + 1]
+			if kick and mage >= kick[1] then
+				mine.Kicked += 1
+				root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, kick[2], 0)
 				hum:ChangeState(Enum.HumanoidStateType.Freefall)
 			end
 			local f = char:GetAttribute("Face") or face
-			if speed > 0 then
+			if speed ~= 0 then
 				drive(hum, root, f * speed)
 			elseif grounded then
 				hum:Move(Vector3.zero, false) -- planted swing; in the air you keep your momentum
@@ -486,7 +493,7 @@ local function fight(char, root, hum, now, grounded)
 		return true
 	end
 	if Input.Running() then
-		hum.WalkSpeed = CB.RunSpeed * DuelConfig.StatMul(fid, "Speed")
+		hum.WalkSpeed = CB.RunSpeed * DuelConfig.SpeedOf(char)
 	end
 	return false
 end

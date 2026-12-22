@@ -267,7 +267,7 @@ function Progress.Hit(player, info, combo, model)
 	if info.Ultimate then
 		count(player, g, "Ults", 1)
 	end
-	if info.Special or info.Shot then
+	if (info.Special or info.Shot) and not info.Follow then -- (one per ability used, however many blows it has)
 		count(player, g, "Specials", 1)
 	end
 	if info.Throw then
