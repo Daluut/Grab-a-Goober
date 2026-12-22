@@ -541,10 +541,29 @@ scene("admin", function()
 	AdminP.Open(false)
 end)
 -- KAGE's art drawn later (its own sheet, put in here as if it were uploaded): run, heavy, grab
+scene("KAGE in the menus", function()
+	E.__VIEWPORT(1600, 900)
+	go("Main")
+	E.__STEP(1)
+	local bout = MenuS.Screens.Main.Bout
+	bout:Start(16, 1)
+	for k = 1, 9 do
+		E.__STEP(0.9)
+		shot("99d_kage_home_" .. k)
+	end
+	go("Select")
+	local sel = MenuS.Screens.Select
+	sel:SetCursor(16)
+	for k = 1, 9 do
+		E.__STEP(k < 5 and 1.4 or 0.3)
+		shot("99d_kage_select_" .. k)
+	end
+end)
+
 scene("big pictures", function()
 	local V2, Pics = DuelConfig.Art.V2[16], DuelConfig.Art.Pictures[16]
 	local was, wasId = V2.New, Pics.Id
-	V2.New, Pics.Id = { 980016, 980116, 980216 }, 985016
+	-- (the uploaded art)
 	env.require(RS.Duels.SpriteSet).Reset()
 	for _, side in ipairs({ "me", "cpu" }) do
 		go("Main")
@@ -615,7 +634,7 @@ end)
 scene("new art 2", function()
 	local V2 = DuelConfig.Art.V2[16]
 	local was = V2.New
-	V2.New = { 980016, 980116, 980216 }
+	-- (the uploaded art)
 	env.require(RS.Duels.SpriteSet).Reset()
 	go("Main")
 	E.__STEP(DuelConfig.PickCooldown)
@@ -681,7 +700,7 @@ end)
 scene("new art", function()
 	local V2 = DuelConfig.Art.V2[16]
 	local was = V2.New
-	V2.New = { 980016, 980116, 980216 }
+	-- (the uploaded art)
 	env.require(RS.Duels.SpriteSet).Reset()
 	go("Main")
 	E.__STEP(DuelConfig.PickCooldown)
