@@ -377,7 +377,7 @@ local function draw(well, e, live)
 			CosmeticFx.Bubble(well, it.Sticker, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.5, 0.62), ZIndex = z })
 			Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, well:FindFirstChild("Bubble"))
 		elseif it.Kind == "Skin" then
-			local rec = FighterArt.Sprite(well, it.Fighter, { Name = "SkinArt", Size = UDim2.fromScale(0.9, 0.96), ZIndex = z }, live and nil or "bust")
+			local rec = FighterArt.Sprite(well, it.Fighter, { Name = "SkinArt", Size = UDim2.fromScale(0.9, 0.96), ZIndex = z }, not live and "bust" or nil)
 			rec.Skin = it.Id
 			rec.Still = not live
 		else

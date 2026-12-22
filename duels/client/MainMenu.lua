@@ -67,10 +67,6 @@ local function ease(t)
 	t = math.clamp(t, 0, 1)
 	return 1 - (1 - t) ^ 3
 end
-local function outBack(t)
-	t = math.clamp(t, 0, 1)
-	return 1 + 2.7 * (t - 1) ^ 3 + 1.7 * (t - 1) ^ 2
-end
 local function moving()
 	return not Kit.StillMenus
 end

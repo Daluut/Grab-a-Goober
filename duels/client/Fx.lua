@@ -19,10 +19,8 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
-local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local PixelFx = require(script.Parent:WaitForChild("PixelFx"))
-local UltMotifs = require(script.Parent:WaitForChild("UltMotifs"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 local Cutscene = require(script.Parent:WaitForChild("Cutscene"))
@@ -37,7 +35,7 @@ local Fx = {}
 local C = DuelConfig.Ui
 local P = DuelConfig.Pixel
 local U = DuelConfig.UltCine
-local layer, cut
+local cut
 local seen = {} -- [model] = { Hit, Block, Ult }
 local shake = { Amount = 0, Until = 0, Len = 0.2 }
 local shotGuis = {}
@@ -103,14 +101,6 @@ end
 
 -- ULTIMATE CUT-IN ---------------------------------------------------------------------------------------
 -- patterns: each piece is a Frame; fn(piece, i, k, t) places it (k = piece index 0..1, t = seconds in)
-local function piece(parent)
-	local f = Instance.new("Frame")
-	f.BorderSizePixel = 0
-	f.AnchorPoint = Vector2.new(0.5, 0.5)
-	f.Parent = parent
-	return f
-end
-
 local PATTERNS = {
 	Claws = { 12, function(f, i, k, t, c1, c2, dir)
 		local g = math.clamp(t * 3 - math.floor((i - 1) / 4) * 0.7, 0, 1)
@@ -318,7 +308,7 @@ Fx.UltMotions = MOTION
 
 function Fx.Init(gui)
 	UISound.Warm()
-	layer = Kit.make("Frame", { Name = "Fx", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 15 }, gui)
+	Kit.make("Frame", { Name = "Fx", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 15 }, gui)
 	-- the ULTIMATE's scene and its ending (Scenes.lua), one of each, made once
 	cut = { Scene = Cutscene.Build(Cutscene.Gui(), Scenes.Ultimate, 10), End = Cutscene.Build(Cutscene.Gui(), Scenes.UltEnd, 30) }
 	Fx.Cut = cut

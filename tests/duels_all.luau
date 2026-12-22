@@ -2003,7 +2003,6 @@ Abilities.List = {
 local OLD = {
 	Pre = { { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 }, { "attack", 5 }, { "attack", 6 } },
 }
-local STRIKE = { "Damage", "Knock", "KnockUp", "HitStun", "Reach", "Height", "Rows", "Both" }
 
 local function finish(info, key, first, meter)
 	info.Key, info.Special, info.Ability, info.Meter = key, true, true, info.Meter or meter
@@ -16867,7 +16866,6 @@ return Reports
 	Saved in the profile: Day = { D (UTC day), Coins, Won }, Same = { Key, N }, Clears = { [fighter] = true }.
 ]]
 local RS = game:GetService("ReplicatedStorage")
-local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local RewardConfig = require(RS.Duels:WaitForChild("RewardConfig"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
 local Progress = require(script.Parent:WaitForChild("Progress"))
@@ -20383,7 +20381,7 @@ function CharacterSelect.Build(router, stage)
 
 	-- BACKDROP -------------------------------------------------------------------------------------------
 	-- the shrine at about 60% brightness (a flat black veil: no colour wash) with darker edges
-	local dim = Kit.make("Frame", { Name = "Dim", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = CharacterSelect.Bright, Size = UDim2.fromScale(1, 1) }, stage)
+	Kit.make("Frame", { Name = "Dim", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = CharacterSelect.Bright, Size = UDim2.fromScale(1, 1) }, stage)
 	local vig = Kit.make("Frame", { Name = "Vignette", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, stage)
 	for _, e in ipairs({ { "L", 0, UDim2.fromScale(0, 0), UDim2.fromScale(0.22, 1) }, { "R", 180, UDim2.fromScale(0.78, 0), UDim2.fromScale(0.22, 1) },
 		{ "T", 90, UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.25) }, { "B", 270, UDim2.fromScale(0, 0.75), UDim2.fromScale(1, 0.25) } }) do
@@ -22346,7 +22344,7 @@ function CombatHud.Step(now, dt)
 			end
 			timer.TextColor3 = left <= 10 and (math.floor(now * 4) % 2 == 0 and PX.Red or PX.White) or PX.White
 		else
-			timer.Text = partner and "--" or "--"
+			timer.Text = "--"
 			timer.TextColor3 = C.Paper
 		end
 		local need = MatchLink.Get("DuelRoundsToWin") or 2
@@ -25144,10 +25142,8 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
-local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local PixelFx = require(script.Parent:WaitForChild("PixelFx"))
-local UltMotifs = require(script.Parent:WaitForChild("UltMotifs"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 local Cutscene = require(script.Parent:WaitForChild("Cutscene"))
@@ -25162,7 +25158,7 @@ local Fx = {}
 local C = DuelConfig.Ui
 local P = DuelConfig.Pixel
 local U = DuelConfig.UltCine
-local layer, cut
+local cut
 local seen = {} -- [model] = { Hit, Block, Ult }
 local shake = { Amount = 0, Until = 0, Len = 0.2 }
 local shotGuis = {}
@@ -25228,14 +25224,6 @@ end
 
 -- ULTIMATE CUT-IN ---------------------------------------------------------------------------------------
 -- patterns: each piece is a Frame; fn(piece, i, k, t) places it (k = piece index 0..1, t = seconds in)
-local function piece(parent)
-	local f = Instance.new("Frame")
-	f.BorderSizePixel = 0
-	f.AnchorPoint = Vector2.new(0.5, 0.5)
-	f.Parent = parent
-	return f
-end
-
 local PATTERNS = {
 	Claws = { 12, function(f, i, k, t, c1, c2, dir)
 		local g = math.clamp(t * 3 - math.floor((i - 1) / 4) * 0.7, 0, 1)
@@ -25443,7 +25431,7 @@ Fx.UltMotions = MOTION
 
 function Fx.Init(gui)
 	UISound.Warm()
-	layer = Kit.make("Frame", { Name = "Fx", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 15 }, gui)
+	Kit.make("Frame", { Name = "Fx", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 15 }, gui)
 	-- the ULTIMATE's scene and its ending (Scenes.lua), one of each, made once
 	cut = { Scene = Cutscene.Build(Cutscene.Gui(), Scenes.Ultimate, 10), End = Cutscene.Build(Cutscene.Gui(), Scenes.UltEnd, 30) }
 	Fx.Cut = cut
@@ -27491,7 +27479,6 @@ local function fight(char, root, hum, now, grounded)
 		drive(hum, root, knock.Vx * (knock.Until - now) / knock.Stun)
 		return true
 	end
-	local fid = char:GetAttribute("FighterId")
 	hum.WalkSpeed = M.WalkSpeed * DuelConfig.SpeedOf(char)
 	-- the match holds everyone still for the versus screen, "ROUND n" and the results
 	if act == "ko" or act == "victory" or MatchScreens.Locked() then
@@ -27869,10 +27856,6 @@ end
 local function ease(t)
 	t = math.clamp(t, 0, 1)
 	return 1 - (1 - t) ^ 3
-end
-local function outBack(t)
-	t = math.clamp(t, 0, 1)
-	return 1 + 2.7 * (t - 1) ^ 3 + 1.7 * (t - 1) ^ 2
 end
 local function moving()
 	return not Kit.StillMenus
@@ -37448,7 +37431,7 @@ local function draw(well, e, live)
 			CosmeticFx.Bubble(well, it.Sticker, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.5, 0.62), ZIndex = z })
 			Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, well:FindFirstChild("Bubble"))
 		elseif it.Kind == "Skin" then
-			local rec = FighterArt.Sprite(well, it.Fighter, { Name = "SkinArt", Size = UDim2.fromScale(0.9, 0.96), ZIndex = z }, live and nil or "bust")
+			local rec = FighterArt.Sprite(well, it.Fighter, { Name = "SkinArt", Size = UDim2.fromScale(0.9, 0.96), ZIndex = z }, not live and "bust" or nil)
 			rec.Skin = it.Id
 			rec.Still = not live
 		else
@@ -49242,7 +49225,7 @@ do
 		E.__STEP(0.1)
 		return w .. "x" .. h .. " "
 	end
-	for _, v in ipairs({ { 640, 360 }, { 667, 375 }, { 932, 430 }, { 1024, 768 } }) do
+	for _, v in ipairs({ { 640, 360 }, { 667, 375 }, { 932, 430 }, { 1024, 768 }, { 853, 711 } }) do -- (the last: a phone that unfolds)
 		local at = view(v[1], v[2])
 		local small = v[2] < 500
 		for _, name in ipairs({ "Main", "Play", "Select", "MapSelect", "Progress", "Profile", "Settings", "Boards", "Rank", "Party", "Shop", "Season", "Mastery" }) do

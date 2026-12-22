@@ -284,7 +284,6 @@ Abilities.List = {
 local OLD = {
 	Pre = { { "attack", 1 }, { "attack", 2 } }, Hit = { { "attack", 3 } }, Post = { { "attack", 4 }, { "attack", 5 }, { "attack", 6 } },
 }
-local STRIKE = { "Damage", "Knock", "KnockUp", "HitStun", "Reach", "Height", "Rows", "Both" }
 
 local function finish(info, key, first, meter)
 	info.Key, info.Special, info.Ability, info.Meter = key, true, true, info.Meter or meter

@@ -9,7 +9,6 @@
 	Saved in the profile: Day = { D (UTC day), Coins, Won }, Same = { Key, N }, Clears = { [fighter] = true }.
 ]]
 local RS = game:GetService("ReplicatedStorage")
-local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local RewardConfig = require(RS.Duels:WaitForChild("RewardConfig"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
 local Progress = require(script.Parent:WaitForChild("Progress"))

@@ -840,7 +840,7 @@ function CombatHud.Step(now, dt)
 			end
 			timer.TextColor3 = left <= 10 and (math.floor(now * 4) % 2 == 0 and PX.Red or PX.White) or PX.White
 		else
-			timer.Text = partner and "--" or "--"
+			timer.Text = "--"
 			timer.TextColor3 = C.Paper
 		end
 		local need = MatchLink.Get("DuelRoundsToWin") or 2

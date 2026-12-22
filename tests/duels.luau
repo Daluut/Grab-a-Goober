@@ -7365,7 +7365,7 @@ do
 		E.__STEP(0.1)
 		return w .. "x" .. h .. " "
 	end
-	for _, v in ipairs({ { 640, 360 }, { 667, 375 }, { 932, 430 }, { 1024, 768 } }) do
+	for _, v in ipairs({ { 640, 360 }, { 667, 375 }, { 932, 430 }, { 1024, 768 }, { 853, 711 } }) do -- (the last: a phone that unfolds)
 		local at = view(v[1], v[2])
 		local small = v[2] < 500
 		for _, name in ipairs({ "Main", "Play", "Select", "MapSelect", "Progress", "Profile", "Settings", "Boards", "Rank", "Party", "Shop", "Season", "Mastery" }) do

@@ -129,7 +129,7 @@ function CharacterSelect.Build(router, stage)
 
 	-- BACKDROP -------------------------------------------------------------------------------------------
 	-- the shrine at about 60% brightness (a flat black veil: no colour wash) with darker edges
-	local dim = Kit.make("Frame", { Name = "Dim", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = CharacterSelect.Bright, Size = UDim2.fromScale(1, 1) }, stage)
+	Kit.make("Frame", { Name = "Dim", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = CharacterSelect.Bright, Size = UDim2.fromScale(1, 1) }, stage)
 	local vig = Kit.make("Frame", { Name = "Vignette", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, stage)
 	for _, e in ipairs({ { "L", 0, UDim2.fromScale(0, 0), UDim2.fromScale(0.22, 1) }, { "R", 180, UDim2.fromScale(0.78, 0), UDim2.fromScale(0.22, 1) },
 		{ "T", 90, UDim2.fromScale(0, 0), UDim2.fromScale(1, 0.25) }, { "B", 270, UDim2.fromScale(0, 0.75), UDim2.fromScale(1, 0.25) } }) do
