@@ -505,6 +505,11 @@ function Handlers.PartnerLevel(player, level)
 	end
 end
 
+-- they have seen the long title screen (saved with the settings: the short one next time)
+function Handlers.SeenTitle(player)
+	Settings.SeenTitle(player)
+end
+
 function Handlers.SaveSettings(player, t)
 	if type(t) == "table" then
 		Settings.Save(player, t)

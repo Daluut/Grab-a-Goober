@@ -3200,8 +3200,8 @@ DuelConfig.UltCine = {
 		KODI = { Look = "Claw", Beats = { 0.05, 0.25, 0.45, 0.8, 0.95, 1.1 } }, -- three rakes, then three faster
 		VOLT = { Look = "Shock", Beats = { 0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95 } }, -- a steady discharge
 		GANTO = { Look = "Palm", Beats = { 0.05, 0.17, 0.29, 0.41, 0.53, 0.65, 0.77, 0.89, 1.01, 1.13 } }, -- a wall of palms
-		ODO = { Look = "Vine", Beats = { 0.1, 0.4, 0.7, 1.0 } }, -- roots, one after the other
-		BRAKKA = { Look = "Cleave", Beats = { 0.1, 0.55, 1.0 } }, -- three huge swings
+		ODO = { Look = "Roots", Beats = { 0.1, 0.4, 0.7, 1.0 } }, -- roots, one after the other
+		BRAKKA = { Look = "Chop", Beats = { 0.1, 0.55, 1.0 } }, -- three huge swings
 		SEIRYU = { Look = "Seal", Beats = { 0.05, 0.2, 0.35, 0.7, 0.85, 1.0 } }, -- two volleys of three
 		MARLO = { Look = "Lantern", Beats = { 0.05, 0.2, 0.5, 0.65, 0.95, 1.1 } }, -- one-two, one-two, one-two
 		NYX = { Look = "Blast", Beats = { 0.05, 0.15, 0.25, 0.6, 0.7, 0.8, 1.05 } }, -- stutters like a bad signal
@@ -3529,9 +3529,11 @@ DuelConfig.Controls = {
 DuelConfig.Rounds = {
 	ToWin = 2, -- best of three
 	RoundTime = 60,
-	VersusTime = 2.4, -- the versus screen before round 1
-	IntroTime = 1.8, -- "ROUND n" ... "FIGHT!"
-	KoTime = 3.2, -- the round's end: K.O. / TIME, the winner's pose
+	VersusTime = 3.2, -- the versus screen before round 1 (Scenes.Versus)
+	IntroTime = 1.6, -- "ROUND n"; FIGHT! bursts on the frame control is given (Scenes.Round, Scenes.Fight)
+	KoTime = 2.5, -- the round's end: K.O. / TIME, the winner's pose (Scenes.Ko)
+	KoSlow = { For = 0.7, Rate = 0.35, Until = 1.2 }, -- the final blow in slow motion: this long, at this speed; caught up by Until
+	KoBounce = { Time = 0.32, Height = 0.8 }, -- the loser's bounce as they hit the floor (seconds, studs)
 	EntranceTime = 2.4, -- round 1: after the versus screen, each fighter makes their entrance (Entrances below)
 }
 
@@ -7866,6 +7868,83 @@ end
 
 return SpriteSet
 ]==],
+["Story"] = [==[--[[
+	STORY  (ReplicatedStorage.Duels.Story)   the words of the cutscenes (all original, from the fighters' own lore)
+	  Story.Rivals   { a, b, the line under VS, what a says after beating b, what b says after beating a }
+	  Story.Quotes   { [fighter name] = { what they say after a win, ... } }   two or more each
+	Story.Rivalry(a, b) -> line | nil                       fighter names, either way round
+	Story.Quote(winner, loser, seed) -> line, isRival       the same seed gives the same line on every screen
+]]
+local Story = {}
+
+Story.Rivals = {
+	{ "KODI", "RIME", "ONE GLACIER. TWO CLAIMS.", "THE ICE WAS NEVER YOURS TO GUARD.", "STAY OFF MY GLACIER." },
+	{ "VOLT", "NYX", "SOMEONE IS LISTENING.", "FOUND YOU. STAY OUT OF MY FEED.", "NICE VISOR. IT TOLD ME EVERYTHING." },
+	{ "VOLT", "TINK", "THE MAKER MEETS THE MACHINE.", "YOUR VISOR SAW THAT ONE COMING, TINK.", "I BUILT IT. I KNOW WHERE IT IS BLIND." },
+	{ "VOLT", "VESPER", "THE SELLER AND THE BUYER.", "OUR DEAL IS OFF.", "THANK YOU FOR THE DATA, DARLING." },
+	{ "NYX", "VESPER", "THE SIGNAL ENDS HERE.", "SO YOU ARE THE ONE LISTENING.", "CURIOUS THINGS GET CAUGHT, NYX." },
+	{ "GANTO", "GRIMHOLD", "TWENTY YEARS SINCE THE GATE.", "THE GATE IS STILL BROKEN. SO ARE YOU.", "I WOULD MEND IT IF I COULD, MONK." },
+	{ "AUREL", "GRIMHOLD", "THE STUDENT AND THE TRAITOR.", "YOU TAUGHT ME THAT SWING, OLD MAN.", "YOU STILL DROP YOUR LEFT, BOY." },
+	{ "AUREL", "VESPER", "HONOUR AGAINST THE HOUSE.", "NO TRICK BEATS A STRAIGHT BLADE.", "NEVER LOST A DUEL? WHAT ODDS I GOT." },
+	{ "BRAKKA", "SEIRYU", "WHO WORE THE SILVER ROBE?", "GRANDMOTHER SENDS HER REGARDS.", "SHE FOUGHT BETTER. ASK ME WHEN READY." },
+	{ "BRAKKA", "ODO", "THREE GENERATIONS OF STUMPS.", "TREES GROW BACK. YOU MIGHT TOO.", "THE FOREST REMEMBERS YOUR NAME." },
+	{ "ODO", "LIN", "OLD FRIENDS, ONE WISH.", "FORGIVE ME, LIN. THE TREES CANNOT WAIT.", "GO HOME AND REST, ODO. I WILL KEEP WATCH." },
+	{ "SEIRYU", "PIP", "THE LAST PAGE OF THE STORY.", "WRITE THAT DOWN.", "CHAPTER NINE: THE SAGE FALLS OVER." },
+	{ "TESSHIN", "KAGE", "TWO ENDS OF ONE RED THREAD.", "I KNOW YOUR FACE. I KNOW YOUR NAME.", "CUT THE THREAD, TESSHIN." },
+	{ "TESSHIN", "LIN", "THE SWORD THAT SILENCES BELLS.", "YOUR BELLS ARE RIGHT TO BE AFRAID.", "LISTEN. THEY ARE RINGING AGAIN." },
+	{ "RIME", "KAGE", "THE ONE WHO WALKED PAST.", "NOBODY PASSES ME TWICE.", "YOU LOOKED RIGHT AT ME ON THAT ROAD." },
+	{ "MARLO", "TINK", "THE LANTERN IS FIXED. THE FIGHT IS ON.", "NEXT REPAIR IS ON ME, TINK!", "I PUT THAT LANTERN TOGETHER. I CAN DUCK IT." },
+	{ "MARLO", "VESPER", "NOT FOR SALE.", "STILL NOT SELLING.", "FINAL OFFER: THE LANTERN FOR YOUR TEETH." },
+	{ "KODI", "GRIMHOLD", "THE BEAR AND THE ANVIL.", "I HAVE WRESTLED HEAVIER.", "STAND STILL, CUB. THIS IS HOW A HAMMER FALLS." },
+}
+
+Story.Quotes = {
+	KODI = { "THE COLD ONLY BITES THOSE WHO RUN.", "THE BEAR HIT HARDER THAN YOU.", "WAKE UP, OLD ICE. WE ARE WINNING." },
+	VOLT = { "PREDICTED. RECORDED. FINISHED.", "THAT ONE PAYS FOR THE LEFT ARM.", "YOUR NEXT MOVE WAS ALREADY ON MY VISOR." },
+	GANTO = { "FORGIVE ME. ARE YOU HURT?", "I PRAYED FOR A SHORT FIGHT. THANK YOU.", "THE FIST CLOSES. THE HAND OPENS." },
+	ODO = { "YOU STEP ON MOSS, MOSS STEPS ON YOU.", "BE STILL. LET THE ROOTS HOLD YOU.", "ONE LESS AXE IN THE WORLD." },
+	BRAKKA = { "GRANDMOTHER WOULD HAVE USED ONE HAND.", "THIS CLEAVER HAS BEEN HERE BEFORE.", "HA! AGAIN! BRING A FRIEND!" },
+	SEIRYU = { "FOUR TOURNAMENTS. YOU WERE NOT THE WORST.", "WISH FOR LESS. IT HURTS LESS.", "THE SCROLL ENDED BEFORE YOU BEGAN." },
+	MARLO = { "WAIT, I WON AGAIN? NOBODY TELL MY BOSS.", "DELIVERY FOR YOU. SIGN HERE.", "KEEP THE LIGHT ON, I WILL BE BACK." },
+	NYX = { "SIGNAL LOST.", "YOU BROADCAST EVERY PUNCH, YOU KNOW.", "DID YOU TRY TURNING YOURSELF OFF AND ON?" },
+	RIME = { "THE ROAD IS CLOSED.", "QUIET. LET IT SNOW.", "YOU MELTED. MY SWORD DID NOT." },
+	LIN = { "THE BELLS RANG FOR YOU. I AM SORRY.", "TAKE A CHARM. YOU NEED ONE.", "SOMETHING WORSE IS COMING. REST NOW." },
+	TINK = { "IT WORKS! WRITE THAT DOWN! IT WORKS!", "WARRANTY DOES NOT COVER YOUR JAW.", "A LITTLE OIL AND YOU WILL BE FINE." },
+	AUREL = { "WELL FOUGHT. THE CROWN THANKS YOU.", "STILL UNDEFEATED. PLEASE, STAND UP.", "THE SUN RISES FOR BOTH OF US." },
+	PIP = { "AND THE SCRIBE WON. NOBODY WILL BELIEVE IT.", "HOLD THAT POSE, I AM DRAWING IT.", "THREE PAGES ON YOU. NOW FOUR." },
+	GRIMHOLD = { "ENOUGH. STAY DOWN. PLEASE.", "I HAVE BROKEN BETTER GATES THAN YOU.", "THE HAMMER IS TIRED. SO AM I." },
+	TESSHIN = { "ONE BREATH. THAT WAS ALL.", "THE SWORD IS ALREADY HOME.", "YOU ARE NOT THE ONE I AM LOOKING FOR." },
+	KAGE = { "YOU WERE FIGHTING MY SHADOW.", "...", "DO NOT FOLLOW ME." },
+	VESPER = { "THE HOUSE ALWAYS WINS.", "I HAD MONEY ON THREE MOVES. YOU TOOK TWO.", "LAST CALL. DRINK UP." },
+}
+
+local function pair(a, b)
+	for _, r in ipairs(Story.Rivals) do
+		if r[1] == a and r[2] == b then
+			return r, 4
+		elseif r[1] == b and r[2] == a then
+			return r, 5
+		end
+	end
+	return nil
+end
+
+function Story.Rivalry(a, b)
+	local r = pair(a, b)
+	return r and r[3] or nil
+end
+
+function Story.Quote(winner, loser, seed)
+	local r, i = pair(winner, loser)
+	if r then
+		return r[i], true
+	end
+	local q = Story.Quotes[winner] or Story.Quotes.KODI
+	return q[math.floor(math.abs(seed or 0)) % #q + 1], false
+end
+
+return Story
+]==],
 ["TouchConfig"] = [==[--[[
 	TOUCH CONTROLS: the numbers  (ReplicatedStorage.Duels.TouchConfig)   phones and tablets
 	Every place is counted in UNITS: one unit = the height of the fight screen (never more than MaxUnit pixels, so a
@@ -11718,6 +11797,11 @@ function Handlers.PartnerLevel(player, level)
 	if m and level and inst.Kind == "training" then
 		Sparring.SetLevel(m, level)
 	end
+end
+
+-- they have seen the long title screen (saved with the settings: the short one next time)
+function Handlers.SeenTitle(player)
+	Settings.SeenTitle(player)
 end
 
 function Handlers.SaveSettings(player, t)
@@ -15692,6 +15776,7 @@ function Ranks.Public(player)
 		out[ladder] = { Tier = tier, Div = div, In = points, Rp = l.Rp, Placed = l.Placed, Wins = l.Wins, Losses = l.Losses, Best = l.Best, Shield = l.Shield }
 		-- the emblem others see (tier * 10 + division; 0 = none yet)
 		player:SetAttribute("Rank" .. ladder, tier * 10 + div)
+		player:SetAttribute("RankRp" .. ladder, (l.Placed or 0) > 0 and 0 or l.Rp) -- (the versus screen of a ranked match)
 	end
 	return out
 end
@@ -16829,7 +16914,7 @@ local S = DuelConfig.Security
 local GROUPS = {
 	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Release = "Combat", Block = "Combat", Dodge = "Combat", Throw = "Combat", Burst = "Combat", Recover = "Combat", Crouch = "Combat",
 	Queue = "Menu", QueueCpu = "Menu", PartyQueue = "Menu", Train = "Menu", VsCpu = "Menu", Arcade = "Menu", ArcadeNext = "Menu", Tutorial = "Menu",
-	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu", Skip = "Menu",
+	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu", Skip = "Menu", SeenTitle = "Menu",
 	TutorialSkip = "Menu", SaveLoadout = "Menu", UseLoadout = "Menu", Emote = "Menu", SeasonClaim = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", TrainSwap = "Menu", Board = "Menu", BoardHide = "Menu", Reroll = "Menu",
 	PartyCreate = "Menu", PartyJoin = "Menu", PartyLeave = "Menu", PartyInvite = "Menu", PartyAnswer = "Menu", PartyTeam = "Menu",
 	PartyMode = "Menu", PartyPlan = "Menu", PartyFighter = "Menu", PartyKick = "Menu", PartyStart = "Menu", PartyMap = "Menu",
@@ -17053,7 +17138,7 @@ function Settings.Clean(t)
 			out[v] = math.clamp(t[v], 0, 1)
 		end
 	end
-	for _, k in ipairs({ "ReduceMotion", "ReduceFlash", "BlockToggle", "LargeText", "SafeColors", "LiteFx", "StillMenus" }) do
+	for _, k in ipairs({ "ReduceMotion", "ReduceFlash", "BlockToggle", "LargeText", "SafeColors", "LiteFx", "StillMenus", "SeenTitle" }) do
 		if type(t[k]) == "boolean" then
 			out[k] = t[k]
 		end
@@ -17112,6 +17197,7 @@ function Settings.Save(player, t)
 	if not data then
 		return false
 	end
+	data.SeenTitle = data.SeenTitle or (cache[player] ~= nil and cache[player].SeenTitle) or nil
 	cache[player] = data
 	local first = pending[player] == nil
 	pending[player] = data
@@ -17120,6 +17206,16 @@ function Settings.Save(player, t)
 		task.delay(wait, write, player)
 	end
 	return true
+end
+
+-- they have watched the long title screen: the short one from now on
+function Settings.SeenTitle(player)
+	if loaded[player] ~= true or (cache[player] and cache[player].SeenTitle) then
+		return false
+	end
+	local t = table.clone(cache[player] or {})
+	t.SeenTitle = true
+	return Settings.Save(player, t)
 end
 
 function Settings.Get(player)
@@ -18367,6 +18463,7 @@ local Scenery = require(RS.Duels:WaitForChild("Scenery"))
 local Knockout = require(RS.Duels:WaitForChild("Knockout"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local currentId = Maps.Default
+local shade, shadeFill
 local currentRules = "Duel"
 local warned = {}
 
@@ -18490,6 +18587,11 @@ function ArenaView.Build(mapId, rules)
 	if hasArt and art.Fore then
 		fore = layer("Fore", W, art.Fore[4], left, floorTop - (art.ForeTop or 16) * P, ArenaView.ForeZ, view)
 	end
+
+	-- the dark that comes up behind the fighters in an ultimate (ArenaView.Shade): over the stage, under them
+	shade = layer("Shade", BW, BH, left - W * P, floorTop + BH / 2 * P, -0.1, view)
+	shade.Enabled = false
+	shadeFill = frame(shade, 0, 0, BW, BH, rgb(20, 13, 28), 1, 1)
 
 	local clouds, fogs, tickers = {}, {}, {}
 	local rng = Random.new(7)
@@ -18973,6 +19075,17 @@ function ArenaView.Build(mapId, rules)
 		end
 	end)
 	return folder
+end
+
+-- darken the stage behind the fighters: a colour and how clear it stays (1 = off)
+function ArenaView.Shade(color, clear)
+	if not shade or not shade.Parent then
+		return
+	end
+	shade.Enabled = clear < 1
+	if clear < 1 then
+		shadeFill.BackgroundColor3, shadeFill.BackgroundTransparency = color, clear
+	end
 end
 
 -- keep the layers lined up with the camera as it pans (call every frame with CameraRig.Apply's result)
@@ -20714,6 +20827,8 @@ local Knockout = require(RS.Duels:WaitForChild("Knockout"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local Input = require(script.Parent:WaitForChild("Input"))
+local PixelFx = require(script.Parent:WaitForChild("PixelFx"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local CombatHud = {}
 local C = DuelConfig.Ui
@@ -21517,6 +21632,11 @@ function CombatHud.Step(now, dt)
 			local wins = MatchLink.Get("DuelWins" .. slot) or 0
 			for i, p in ipairs(pips[slot]) do
 				p.Visible = i <= need
+				if i <= wins and p:GetAttribute("Lit") == false then -- the round's lantern lights
+					PixelFx.Play(p, "Lantern", PX.Yellow, { Fps = 12, ZIndex = p.ZIndex + 2 }).Box.Size = UDim2.fromScale(4, 4)
+					UISound.Play("Lantern")
+				end
+				p:SetAttribute("Lit", i <= wins)
 				p.BackgroundColor3 = i <= wins and PX.Yellow or PX.Black
 				p.Ring.Color = i <= wins and PX.White or PX.Grey
 			end
@@ -22110,6 +22230,541 @@ end
 
 return CosmeticFx
 ]==],
+["Cutscene"] = [==[--[[
+	CUTSCENE  (StarterPlayerScripts.Duels.Cutscene)   plays the scenes written as data in Scenes.lua
+	A scene is a list of tracks on one timeline. Cutscene.At(scene, t) draws it as it is t seconds in, so a scene can
+	be driven straight from the server's clock: every player sees the same moment, also when they join late.
+	Positions are on a grid of 480 x 270 cells across the screen, and everything lands on whole cells.
+
+	Cutscene.Build(parent, def, z) -> scene     its pieces, made once and used again (nothing is made during a fight)
+	Cutscene.Bind(scene, ctx)                   fill in who and what (every value may be a function of ctx)
+	Cutscene.At(scene, t) -> bool               draw it at t; false once it is over (and it is hidden)
+	Cutscene.Hide(scene)
+	Cutscene.Gui() -> ScreenGui                 where the match's scenes are drawn
+	Cutscene.Shake(now) -> Vector3              what the scenes add to the camera (Fx adds it to its own shake)
+	Cutscene.Ducked(now) -> bool                a scene wants the music low
+	Cutscene.LookAt(now) -> world x | nil       a scene wants the camera there
+	Cutscene.Portrait(n, side, skin) -> { Image, Offset, Size, EyesOffset, EyesSize } | nil
+
+	def = { Name, Length, Tracks = { track, ... } }; every track: Kind, In and Out (when it is there; default all of it),
+	If = function(ctx), Z, AX / AY (what point of it X, Y is; 0.5 = the middle), and Keys = { { t, X =, Y =, W =, H =,
+	R = turn, A = transparency, S = size, T = how much of a text is typed, E = ease }, ... }. A key only names what
+	changes; E ("Out" default, "In", "Linear", "Back" overshoots, "Hold" jumps at the end) is how it got there.
+	  Box      Color, Color2 (a gradient), Shade (0..1, darker to one end), Stroke, StrokeColor
+	  Text     Text, Color, Align ("Left" / "Right"), Stroke
+	  Art      a fighter: Fighter, Skin, Mirror, Anim, Tint
+	  Face     a fighter's portrait: Fighter, Skin, Side; Eyes = true for the strip round the eyes
+	  Emblem   Tier
+	  Pattern  Motif (UltMotifs), Color, Color2, Count, Cell (size), Move = "Scroll" | an Fx motion name, Alpha
+	  Px       a PixelFx shape played once at In: Shape, Color, Fps
+	  Lines    speed lines: Count, Color, Dir
+	  Shatter  the screen in blocks: closes over Cover seconds, then breaks away over the rest
+	  Sound    At, Name, Pitch      Shake  At, Amount, Len      Flash  At, Len, Color, Alpha
+	  Duck     In, Out              Camera At, X = function(ctx)
+	REDUCE MOTION (screen shake off): pieces jump to where they are going, nothing shakes or scrolls. REDUCE FLASHES:
+	flashes are weak, and a track marked Strobe is left out.
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local PixelFx = require(script.Parent:WaitForChild("PixelFx"))
+local UltMotifs = require(script.Parent:WaitForChild("UltMotifs"))
+local RankView = require(script.Parent:WaitForChild("RankView"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+
+local Cutscene = { GridW = 480, GridH = 270 }
+local W, H = Cutscene.GridW, Cutscene.GridH
+local C = Kit.C
+local CHANNELS = { "X", "Y", "W", "H", "R", "A", "S", "T" }
+local MOVING = { X = true, Y = true, W = true, H = true, R = true, S = true }
+local DEFAULT = { X = W / 2, Y = H / 2, W = 40, H = 40, R = 0, A = 0, S = 1, T = 1 }
+
+local EASE = {
+	Linear = function(p)
+		return p
+	end,
+	In = function(p)
+		return p * p * p
+	end,
+	Out = function(p)
+		return 1 - (1 - p) ^ 3
+	end,
+	Back = function(p) -- past the mark, then back onto it
+		local q = p - 1
+		return 1 + 2.7 * q * q * q + 1.7 * q * q
+	end,
+	Hold = function(p)
+		return p >= 1 and 1 or 0
+	end,
+}
+
+local shakes, duckUntil, look, lookUntil = {}, 0, nil, 0
+
+function Cutscene.Portrait(n, side, skin)
+	local A = DuelConfig.Art.Portraits
+	local sheet = DuelConfig.PortraitSheet(n, skin) -- (the skin's faces when worn)
+	if not sheet then
+		return nil
+	end
+	local i = (n or 1) - 1
+	local cell = A.Cell
+	local off = Vector2.new(((i % A.PerRow) * 4) * cell, math.floor(i / A.PerRow) * cell)
+	local top, rows = math.floor(cell * 0.46), math.floor(cell * 0.2) -- the eyes' rows (measured on the portrait sheet)
+	local flip = side > 0 -- on the right: mirrored, so it looks into the screen
+	local base = flip and off + Vector2.new(cell, 0) or off
+	return {
+		Image = "rbxassetid://" .. tostring(sheet),
+		Offset = base, Size = Vector2.new(flip and -cell or cell, cell),
+		EyesOffset = base + Vector2.new(0, top), EyesSize = Vector2.new(flip and -cell or cell, rows),
+	}
+end
+
+local function value(v, ctx)
+	if type(v) == "function" then
+		return v(ctx)
+	end
+	return v
+end
+
+local BUILD = {}
+local BIND = {}
+local DRAW = {}
+
+local function frame(p, name, z, class)
+	return Kit.make(class or "Frame", { Name = name, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = z }, p)
+end
+
+function BUILD.Box(p, d, z)
+	local f = frame(p, d.Id or "Box", z)
+	local e = { F = f }
+	if d.Color2 then
+		e.Grad = Kit.make("UIGradient", { Rotation = d.Turn or 0 }, f)
+	elseif d.Shade then -- (darker towards one end)
+		Kit.make("UIGradient", { Name = "Shade", Rotation = d.Turn or 0, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.new(d.Shade, d.Shade, d.Shade)) }, f)
+	end
+	if d.Stroke then
+		e.Line = Kit.make("UIStroke", { Thickness = d.Stroke, Color = C.Ink }, f)
+	end
+	return e
+end
+function BIND.Box(e, d, ctx)
+	local c = value(d.Color, ctx) or C.Ink
+	e.F.BackgroundColor3 = e.Grad and Color3.new(1, 1, 1) or c
+	if e.Grad then
+		e.Grad.Color = ColorSequence.new(c, value(d.Color2, ctx) or c)
+	end
+	if e.Line then
+		e.Line.Color = value(d.StrokeColor, ctx) or C.Ink
+	end
+end
+function DRAW.Box(e, _, v)
+	e.F.BackgroundTransparency = v.A
+	if e.Line then
+		e.Line.Transparency = v.A
+	end
+end
+
+function BUILD.Text(p, d, z)
+	local t = Kit.text(p, { Name = d.Id or "Text", Text = "", ZIndex = z, TextXAlignment = d.Align and Enum.TextXAlignment[d.Align] or Enum.TextXAlignment.Center })
+	Kit.fixed(t) -- (sized from its box: no TextScaled in a fight)
+	local e = { F = t, Line = Kit.make("UIStroke", { Color = C.Ink, Thickness = d.Stroke or 3 }, t) }
+	return e
+end
+function BIND.Text(e, d, ctx)
+	e.F.Text = tostring(value(d.Text, ctx) or "")
+	e.F.TextColor3 = value(d.Color, ctx) or C.Paper
+end
+function DRAW.Text(e, d, v, ctx)
+	if d.Live then
+		e.F.Text = tostring(d.Live(ctx) or "")
+	end
+	e.F.TextTransparency = v.A
+	e.Line.Transparency = v.A
+	e.F.MaxVisibleGraphemes = v.T >= 1 and -1 or math.floor(v.T * #e.F.Text + 0.5)
+end
+
+function BUILD.Art(p, d, z)
+	return { F = frame(p, d.Id or "Art", z) }
+end
+function BIND.Art(e, d, ctx)
+	local n = value(d.Fighter, ctx) or 1
+	local flip = value(d.Mirror, ctx) == true
+	if e.Rec and e.Rec.Mirrored ~= flip then
+		e.Rec.Label:Destroy()
+		e.Rec = nil
+	end
+	if not e.Rec then
+		e.Rec = FighterArt.Sprite(e.F, n, { Name = "Sprite", ZIndex = e.F.ZIndex, Size = UDim2.fromScale(1, 1) }, nil, flip)
+		e.Rec.NoSettle = true
+	end
+	FighterArt.Set(e.Rec, n, value(d.Skin, ctx))
+	e.Rec.Label.ImageColor3 = value(d.Tint, ctx) or Color3.new(1, 1, 1)
+	e.Shown = nil
+end
+function DRAW.Art(e, d, v, ctx, _, fresh)
+	if fresh and d.Anim then
+		FighterArt.PlayHold(e.Rec, value(d.Anim, ctx), math.huge)
+	end
+	e.Rec.Label.ImageTransparency = v.A
+end
+
+function BUILD.Face(p, d, z)
+	local f = Kit.make("ImageLabel", { Name = d.Id or "Face", BackgroundTransparency = 1, ResampleMode = Enum.ResamplerMode.Pixelated, ZIndex = z }, p)
+	return { F = f, Fit = Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, f) }
+end
+function BIND.Face(e, d, ctx)
+	local a = Cutscene.Portrait(value(d.Fighter, ctx) or 1, value(d.Side, ctx) or -1, value(d.Skin, ctx))
+	e.None = a == nil
+	if a then
+		e.F.Image = a.Image
+		e.F.ImageRectOffset = d.Eyes and a.EyesOffset or a.Offset
+		e.F.ImageRectSize = d.Eyes and a.EyesSize or a.Size
+		e.Fit.AspectRatio = math.abs(e.F.ImageRectSize.X) / e.F.ImageRectSize.Y
+	end
+end
+function DRAW.Face(e, _, v)
+	e.F.ImageTransparency = e.None and 1 or v.A
+end
+
+function BUILD.Emblem(p, d, z)
+	return { F = RankView.Emblem(p, 0, { ZIndex = z, Name = d.Id or "Emblem" }) }
+end
+function BIND.Emblem(e, d, ctx)
+	RankView.Set(e.F, value(d.Tier, ctx) or 0)
+end
+
+function BUILD.Pattern(p, d, z)
+	local f = frame(p, d.Id or "Pattern", z)
+	f.ClipsDescendants = true
+	return { F = f, Sets = {} } -- (one set of emblems per look, kept: rounds and rematches use them again)
+end
+function BIND.Pattern(e, d, ctx)
+	local kind, c1, c2 = value(d.Motif, ctx), value(d.Color, ctx), value(d.Color2, ctx)
+	local alpha = value(d.Alpha, ctx) or 0
+	local key = string.format("%s:%s:%s:%s", tostring(kind), tostring(c1), tostring(c2), tostring(alpha))
+	for k, set in pairs(e.Sets) do
+		for _, m in ipairs(set) do
+			m.Visible = k == key
+		end
+	end
+	if not e.Sets[key] then
+		local many = {}
+		for k in pairs(e.Sets) do
+			table.insert(many, k)
+		end
+		if #many >= 4 then
+			for _, m in ipairs(e.Sets[many[1]]) do
+				m:Destroy()
+			end
+			e.Sets[many[1]] = nil
+		end
+		local set = {}
+		for i = 1, d.Count or 6 do
+			set[i] = UltMotifs.Build(e.F, kind, c1, c2, { ZIndex = e.F.ZIndex })
+			UltMotifs.Fade(set[i], alpha)
+		end
+		e.Sets[key] = set
+	end
+	e.Now = e.Sets[key]
+end
+function DRAW.Pattern(e, d, _, ctx, t)
+	local st = Kit.ReduceMotion and 0 or math.floor(t * 12) / 12 -- (stepped, like hand-made effects)
+	local mv = d.Motion and d.Motion(ctx)
+	local size = d.Cell or 0.2
+	for i, m in ipairs(e.Now or {}) do
+		local x, y, k, on
+		if mv then
+			x, y, k, on = mv(i, (i - 1) / #e.Now, st, value(d.Dir, ctx) or 1)
+			if d.Band then -- (only along the top and the bottom: never over the fighters)
+				y = i % 2 == 0 and y * d.Band or 1 - y * d.Band
+			end
+		else -- rows sliding past each other
+			local row = (i - 1) % 3
+			x = ((((i - 1) // 3) * 0.42 + row * 0.2 + st * 0.22 * (row % 2 == 0 and 1 or -1)) % 1.26) - 0.13
+			y, k, on = 0.18 + row * 0.32, 1, true
+		end
+		m.Visible = on ~= false
+		m.Position = UDim2.fromScale(math.floor(x * W + 0.5) / W, math.floor(y * H + 0.5) / H)
+		m.Size = UDim2.fromScale(size * k, size * k)
+	end
+end
+
+function BUILD.Px(p, d, z)
+	return { F = frame(p, d.Id or "Px", z) }
+end
+function BIND.Px() end
+function DRAW.Px(e, d, _, ctx, _, fresh)
+	if fresh then
+		PixelFx.Play(e.F, value(d.Shape, ctx), value(d.Color, ctx), { Fps = d.Fps or 14, ZIndex = e.F.ZIndex, Mirror = d.Mirror })
+	end
+end
+
+function BUILD.Lines(p, d, z)
+	local f = frame(p, d.Id or "Lines", z)
+	f.ClipsDescendants = true
+	local e = { F = f, L = {} }
+	for i = 1, d.Count or 7 do
+		e.L[i] = frame(f, "Line" .. i, z)
+		e.L[i].BackgroundTransparency = 0.35 + (i % 3) * 0.18
+	end
+	return e
+end
+function BIND.Lines(e, d, ctx)
+	for i, l in ipairs(e.L) do
+		l.BackgroundColor3 = i % 2 == 0 and (value(d.Color2, ctx) or C.Paper) or value(d.Color, ctx) or C.Paper
+	end
+end
+function DRAW.Lines(e, d, _, ctx, t)
+	local dir = value(d.Dir, ctx) or 1
+	for i, l in ipairs(e.L) do
+		local g = Kit.ReduceMotion and (i * 0.37) % 1 or (t * (2.2 + i * 0.3) + i * 0.37) % 1
+		local len = 0.25 + (i % 3) * 0.12
+		local x = -len + math.floor(g * 60) / 60 * (1 + len)
+		l.Position = UDim2.fromScale(dir > 0 and x or 1 - x - len, (i - 0.5) / #e.L)
+		l.Size = UDim2.new(len, 0, 0, i % 2 == 0 and 3 or 6)
+	end
+end
+
+local SX, SY = 16, 9
+function BUILD.Shatter(p, d, z)
+	local f = frame(p, d.Id or "Shatter", z)
+	local e = { F = f, B = {} }
+	local rng = Random.new(5)
+	for y = 1, SY do
+		for x = 1, SX do
+			local b = Kit.make("Frame", { Name = "B", BackgroundColor3 = C.Ink, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale((x - 0.5) / SX, (y - 0.5) / SY), ZIndex = z }, f)
+			local far = math.abs((x - 0.5) / SX - 0.5) + math.abs((y - 0.5) / SY - 0.5) * 0.6
+			table.insert(e.B, { F = b, K = math.clamp(far * 0.75 + rng:NextNumber(0, 0.25), 0, 1), X = (x - 0.5) / SX, Y = (y - 0.5) / SY })
+		end
+	end
+	return e
+end
+function BIND.Shatter(e, d, ctx)
+	e.Hot = value(d.Color, ctx) or C.Gold
+end
+function DRAW.Shatter(e, d, _, _, t, _, len)
+	local cover = d.Cover or 0.12
+	for _, b in ipairs(e.B) do
+		local s
+		if t < cover then
+			s = t / cover >= 1 - b.K and 1 or 0 -- closes in from the edges
+		else -- breaks away from the middle
+			local k = (t - cover) / math.max(len - cover, 0.01) * 1.45 - b.K
+			s = 1 - math.clamp(math.floor(math.clamp(k / 0.45, 0, 1) * 4) / 4, 0, 1)
+			if s > 0 and s < 1 and not Kit.ReduceMotion then
+				b.F.Position = UDim2.fromScale(b.X + (b.X - 0.5) * (1 - s) * 0.12, b.Y + (1 - s) * (1 - s) * 0.12)
+			end
+		end
+		if s == 1 then
+			b.F.Position = UDim2.fromScale(b.X, b.Y)
+		end
+		b.F.Visible = s > 0
+		b.F.BackgroundColor3 = (s == 0.75) and e.Hot or C.Ink
+		b.F.Size = UDim2.new(s / SX, s == 1 and 1 or 0, s / SY, s == 1 and 1 or 0)
+	end
+end
+
+-- things that happen at a moment (Sound, Shake, Flash, Duck, Camera) have no piece of their own
+local MOMENT = { Sound = true, Shake = true, Duck = true, Camera = true }
+
+function Cutscene.Build(parent, def, z)
+	z = z or 25
+	local root = Kit.make("Frame", { Name = def.Name, BackgroundTransparency = 1, Visible = false, Size = UDim2.fromScale(1, 1), ZIndex = z, ClipsDescendants = true }, parent)
+	local scene = { Def = def, Root = root, Els = {}, By = {}, T = -1, Z = z }
+	for i, d in ipairs(def.Tracks) do
+		local e
+		if MOMENT[d.Kind] then
+			e = {}
+		elseif d.Kind == "Flash" then
+			e = BUILD.Box(root, { Id = "Flash" }, z + (d.Z or 9))
+			e.F.Size = UDim2.fromScale(1, 1)
+		else
+			e = BUILD[d.Kind](root, d, z + (d.Z or 1))
+			e.F.AnchorPoint = Vector2.new(d.AX or 0.5, d.AY or 0.5)
+			-- every channel's own list of keys, in time order
+			e.Keys = {}
+			for _, ch in ipairs(CHANNELS) do
+				local list = {}
+				for _, k in ipairs(d.Keys or {}) do
+					if k[ch] ~= nil then
+						table.insert(list, { k[1], k[ch], k.E or "Out" })
+					end
+				end
+				e.Keys[ch] = list
+			end
+		end
+		e.D, e.V = d, {}
+		scene.Els[i] = e
+		if d.Id and e.F then
+			scene.By[d.Id] = e.F
+		end
+	end
+	return scene
+end
+
+function Cutscene.Bind(scene, ctx)
+	scene.Ctx = ctx
+	scene.T = -1
+	for _, e in ipairs(scene.Els) do
+		local d = e.D
+		e.On = d.If == nil or d.If(ctx) == true
+		e.Live = false
+		if e.On and not MOMENT[d.Kind] then
+			if d.Kind == "Flash" then
+				e.F.BackgroundColor3 = value(d.Color, ctx) or C.Paper
+			elseif BIND[d.Kind] then
+				BIND[d.Kind](e, d, ctx)
+			end
+		end
+	end
+end
+
+local function channel(list, ch, t, ctx)
+	local n = #list
+	if n == 0 then
+		return DEFAULT[ch]
+	end
+	if t <= list[1][1] then
+		return value(list[1][2], ctx)
+	end
+	for i = 2, n do
+		local b = list[i]
+		if t < b[1] then
+			local a = list[i - 1]
+			local va, vb = value(a[2], ctx), value(b[2], ctx)
+			if va == vb then
+				return vb
+			end
+			if Kit.ReduceMotion and MOVING[ch] then
+				return vb -- (no travel: it is simply there)
+			end
+			return va + (vb - va) * EASE[b[3]]((t - a[1]) / (b[1] - a[1]))
+		end
+	end
+	return value(list[n][2], ctx)
+end
+
+function Cutscene.Hide(scene)
+	if scene.Root.Visible then
+		scene.Root.Visible = false
+	end
+	scene.T = -1
+	for _, e in ipairs(scene.Els) do
+		e.Live = false
+	end
+end
+
+local function round(v)
+	return math.floor(v + 0.5)
+end
+
+function Cutscene.At(scene, t)
+	local def, ctx = scene.Def, scene.Ctx
+	if t >= def.Length or t < 0 then
+		Cutscene.Hide(scene)
+		return false
+	end
+	local last = scene.T
+	scene.T = t
+	scene.Root.Visible = true
+	local now = os.clock()
+	for _, e in ipairs(scene.Els) do
+		local d = e.D
+		if not e.On then
+			if e.F then
+				e.F.Visible = false
+			end
+		elseif d.Kind == "Sound" then
+			-- (joined late: a sound from more than a moment ago stays unheard)
+			if t >= d.At and last < d.At and t - d.At < 0.25 then
+				UISound.Play(value(d.Name, ctx), value(d.Pitch, ctx))
+			end
+		elseif d.Kind == "Shake" then
+			if t >= d.At and last < d.At and t - d.At < 0.1 then
+				Cutscene.AddShake(d.Amount, d.Len)
+			end
+		elseif d.Kind == "Duck" then
+			if t >= (d.In or 0) and t < (d.Out or def.Length) then
+				duckUntil = now + 0.1
+			end
+		elseif d.Kind == "Camera" then
+			if t >= d.At and t < (d.Out or def.Length) then
+				look, lookUntil = d.X(ctx), now + 0.1
+			end
+		elseif d.Kind == "Flash" then
+			local k = (t - d.At) / (d.Len or 0.2)
+			e.F.Visible = k >= 0 and k < 1 and not (d.Strobe and Kit.ReduceFlash)
+			if e.F.Visible then
+				e.F.BackgroundTransparency = Kit.flash((d.Alpha or 0) + (1 - (d.Alpha or 0)) * (d.Hard and 0 or k))
+			end
+		else
+			local from, to = d.In or 0, d.Out or def.Length
+			local on = t >= from and t < to
+			e.F.Visible = on
+			local fresh = on and not e.Live
+			e.Live = on
+			if on then
+				local v = e.V
+				for _, ch in ipairs(CHANNELS) do
+					v[ch] = channel(e.Keys[ch], ch, t, ctx)
+				end
+				e.F.Position = UDim2.fromScale(round(v.X) / W, round(v.Y) / H)
+				e.F.Size = UDim2.fromScale(math.max(0, round(v.W * v.S)) / W, math.max(0, round(v.H * v.S)) / H)
+				e.F.Rotation = round(v.R)
+				local draw = DRAW[d.Kind]
+				if draw then
+					draw(e, d, v, ctx, t - from, fresh, to - from)
+				end
+			end
+		end
+	end
+	return true
+end
+
+-- one layer for every scene: over the fight's HUD, under the menus and the windows, edge to edge
+local screen
+function Cutscene.Gui()
+	if not screen or not screen.Parent then
+		screen = Kit.make("ScreenGui", { Name = "DuelScenes", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 8 }, game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui"))
+	end
+	return screen
+end
+
+function Cutscene.AddShake(amount, len)
+	if #shakes >= 6 then
+		table.remove(shakes, 1)
+	end
+	table.insert(shakes, { Amount = amount, Len = len, T0 = os.clock() })
+end
+
+function Cutscene.Shake(now)
+	local x, y = 0, 0
+	for i = #shakes, 1, -1 do
+		local s = shakes[i]
+		local k = 1 - (now - s.T0) / s.Len
+		if k <= 0 then
+			table.remove(shakes, i)
+		elseif not Kit.ReduceMotion then
+			local a = s.Amount * k * Kit.ShakeScale
+			local n = math.floor((now - s.T0) * 30) -- (a new place thirty times a second, on whole pixels: CameraRig)
+			x += (n % 2 == 0 and 1 or -1) * a
+			y += (n % 4 < 2 and 0.6 or -0.6) * a
+		end
+	end
+	return Vector3.new(x, y, 0)
+end
+
+function Cutscene.Ducked(now)
+	return now < duckUntil
+end
+
+function Cutscene.LookAt(now)
+	return now < lookUntil and look or nil
+end
+
+return Cutscene
+]==],
 ["DuelMusic"] = [==[--[[
 	DUEL MUSIC  (StarterPlayerScripts.Duels.DuelMusic)   - MusicController
 	Picks the track for what is on screen and crossfades to it:
@@ -22134,6 +22789,7 @@ local SoundService = game:GetService("SoundService")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Maps = require(RS.Duels:WaitForChild("Maps"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
+local Cutscene = require(script.Parent:WaitForChild("Cutscene"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
@@ -22213,7 +22869,7 @@ local function scene(screen)
 			danger = hp > 0 and hp / max < DuelMusic.DangerAt
 		end
 	end
-	return duck, danger and MatchLink.Get("DuelPhase") ~= "over"
+	return duck or Cutscene.Ducked(os.clock()), danger and MatchLink.Get("DuelPhase") ~= "over"
 end
 
 function DuelMusic.Step(screen, dt)
@@ -23115,6 +23771,7 @@ local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Entrance = require(script.Parent:WaitForChild("Entrance"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
+local SLOW = DuelConfig.Rounds.KoSlow
 local DEPTH = 0.6 -- studs in front of the stage (so the sprite draws over the floor)
 
 local FighterView = {}
@@ -23373,17 +24030,59 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 	return def, i
 end
 
+-- THE FINAL BLOW IN SLOW MOTION (DuelConfig.Rounds.KoSlow): the server's fight goes on at full speed; what is drawn
+-- runs behind it, then catches up. -> how many seconds behind (0 = none), and seconds since the blow
+function FighterView.KoLag()
+	if MatchLink.Get("DuelPhase") ~= "ko" then
+		return 0, 0
+	end
+	local res = MatchLink.Get("DuelResult")
+	local t = DuelConfig.Now() - (MatchLink.Get("DuelPhaseAt") or 0)
+	if (res ~= "KO" and res ~= "PERFECT") or t < 0 or t >= SLOW.Until then
+		return 0, t
+	end
+	local behind = SLOW.For * SLOW.Rate
+	local shown = t < SLOW.For and t * SLOW.Rate or behind + (t - SLOW.For) / (SLOW.Until - SLOW.For) * (SLOW.Until - behind)
+	return t - shown, t
+end
+
+-- where the body was `lag` seconds ago (its places since the blow are kept while it lasts)
+function FighterView:Past(pos, lag, t)
+	local h = self.Trail
+	if lag <= 0 then
+		self.Trail = nil
+		return pos
+	end
+	if not h then
+		h = {}
+		self.Trail = h
+	end
+	table.insert(h, { t, pos })
+	local want = t - lag
+	while #h > 1 and h[2][1] <= want do
+		table.remove(h, 1)
+	end
+	local a, b = h[1], h[2]
+	if not b or want <= a[1] then
+		return a[2]
+	end
+	return a[2]:Lerp(b[2], math.clamp((want - a[1]) / math.max(b[1] - a[1], 1e-4), 0, 1))
+end
+
 function FighterView:Update(now, opponentX)
 	local root = self.Root
 	if not root.Parent then
 		return nil
 	end
-	local pos = root.Position
+	local real = root.Position
+	local lag, koT = FighterView.KoLag()
+	local pos = self:Past(real, lag, koT)
 	local vel = root.AssemblyLinearVelocity
 	local feetY = pos.Y - DuelConfig.RootHeight()
 	local floorY = self.Model:GetAttribute("FloorY") or DuelConfig.Arena.FloorY
 	local grounded = Motion.Grounded(feetY, vel.Y, floorY)
 	local act, age = self:Action()
+	age = act and math.max(0, age - lag) or age
 	if not act then
 		self.Face = Motion.Facing(pos.X, vel.X, opponentX, self.Face)
 	end
@@ -23437,6 +24136,10 @@ function FighterView:Update(now, opponentX)
 	else
 		self.Image.ImageColor3 = self:Mirror() and Color3.fromRGB(196, 210, 255) or Color3.new(1, 1, 1)
 	end
+	-- an ultimate that is not theirs (2V2): they stand frozen, and dark
+	if (self.Model:GetAttribute("FrozenUntil") or 0) > tnow then
+		self.Image.ImageColor3 = self.Image.ImageColor3:Lerp(Color3.fromRGB(20, 13, 28), 0.7)
+	end
 	-- HIT-STOP: on a clean hit both fighters hold their frame for a beat (heavier hits hold longer) and the
 	-- one who was hit shudders; it sells the impact without slowing the game
 	local stopAge = math.min(hitAge, tnow - (self.Model:GetAttribute("HitConfirmAt") or -math.huge))
@@ -23489,6 +24192,16 @@ function FighterView:Update(now, opponentX)
 		local q = math.floor(st.Phase % 1 * 4)
 		cy += (q == 1 or q == 3) and P or 0 -- one ARENA pixel (two v2 pixels)
 	end
+	-- the loser hits the floor once more, lower
+	if act == "ko" and grounded and age > 0.15 then
+		self.KoLand = self.KoLand or now
+		local p = (now - self.KoLand) / DuelConfig.Rounds.KoBounce.Time
+		if p < 1 then
+			cy += DuelConfig.Rounds.KoBounce.Height * 4 * p * (1 - p)
+		end
+	elseif act ~= "ko" then
+		self.KoLand = nil
+	end
 	local shudder = (hitAge >= 0 and hitAge < stopLen * 1.5) and ((math.floor(hitAge * 60) % 2 == 0) and P or -P) or 0
 	-- the billboard sits DEPTH in front of the stage, which would draw it a little bigger than the stage's
 	-- pixels: shrink it and pull it toward the camera's axis by the same factor (k) so its art pixels are
@@ -23520,7 +24233,7 @@ function FighterView:Update(now, opponentX)
 		self.K = sizeKey
 		self.Gui.Size = UDim2.new(set.FrameW * SP * k * ew, 0, set.FrameH * SP * k * eh, 0)
 	end
-	self.Gui.StudsOffsetWorldSpace = Vector3.new(cx - pos.X + shudder, cy - pos.Y, DEPTH)
+	self.Gui.StudsOffsetWorldSpace = Vector3.new(cx - real.X + shudder, cy - real.Y, DEPTH)
 	self:Tag()
 	self:Ring(math.max(0, feetOnFloor - floorY))
 	if self.TagLabel then
@@ -23640,14 +24353,11 @@ return FighterView
 	  HitAt changes      a burst of pixel sparks at the victim in the attacker's colour, a floating damage
 	                     number (LastDamage) and a camera shake that grows with the damage
 	  BlockedAt changes  a small blue spark and a clink of shake
-	  Move = "Ult_*"     the ULTIMATE cinematic: letterbox bars close in, the screen dims, the fighter's face fills
-	                     their side of the screen in a slanted panel of their colour (the HUD portrait art, huge),
-	                     a strip across the top shows their eyes, the ultimate's name slams in on the other side,
-	                     and their own pattern fills the screen
-	                     (DuelConfig Kit.UltFx: Claws, Bolt, Palm, Leaf, Cleave, Scroll, Lantern, Glitch, Frost,
-	                     Bell, Gear, Dawn, Ink, Quake, Iai, Shadow, Cards), each drawn as the fighter's own pixel
-	                     emblem (UltMotifs, tools/ult_motifs.py) moving its own way; UltHitAt (the flurry connected)
-	                     brings the white impact flash and the big shake, then it all fades back to the fight
+	  Move = "Ult_*"     the ULTIMATE is thrown: a short gathering flash round the fighter
+	  CineAt (attacker)  its opening hit connected: Scenes.Ultimate (Cutscene.lua) on the server's clock: the eyes,
+	                     the bust and the name on their side of the screen, then the arena in their colour with the
+	                     stage dark behind the two of them (ArenaView.Shade), and after the final blow
+	                     Scenes.UltEnd with the damage it did. Kit.UltFx is their emblem (UltMotifs)
 	  landing / dashing  little dust puffs at the feet
 	  workspace.DuelShots   each projectile gets a glowing pixel orb and a trail in its owner's colour
 	PIXEL-ART EFFECTS (PixelFx): every swing draws its own pixel smear in the fighter's colour (Fx.Swings:
@@ -23670,10 +24380,14 @@ local PixelFx = require(script.Parent:WaitForChild("PixelFx"))
 local UltMotifs = require(script.Parent:WaitForChild("UltMotifs"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
+local Cutscene = require(script.Parent:WaitForChild("Cutscene"))
+local Scenes = require(script.Parent:WaitForChild("Scenes"))
+local ArenaView = require(script.Parent:WaitForChild("ArenaView"))
 
 local Fx = {}
 local C = DuelConfig.Ui
 local P = DuelConfig.Pixel
+local U = DuelConfig.UltCine
 local MAX_BITS = 90
 local anchor, layer, cut
 local bits = {} -- world pixels: { Gui, Vel, Born, Life, Pos, Grav }
@@ -23681,6 +24395,11 @@ local seen = {} -- [model] = { Hit, Block, Ult }
 local shake = { Amount = 0, Until = 0, Len = 0.2 }
 local shotGuis = {}
 local rng = Random.new()
+
+local function rootPos(model)
+	local r = model:FindFirstChild("HumanoidRootPart")
+	return r and r.Position
+end
 
 local function getAnchor()
 	if anchor and anchor.Parent then
@@ -24008,64 +24727,9 @@ Fx.UltMotions = MOTION
 
 function Fx.Init(gui)
 	layer = Kit.make("Frame", { Name = "Fx", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 15 }, gui)
-	cut = {}
-	cut.Dim = Kit.make("Frame", { Name = "Dim", BackgroundColor3 = C.Ink, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 15 }, layer)
-	cut.Pattern = Kit.make("Frame", { Name = "Pattern", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 16, ClipsDescendants = true }, layer)
-	cut.Top = Kit.make("Frame", { Name = "BarTop", BackgroundColor3 = Color3.new(0, 0, 0), Size = UDim2.fromScale(1, 0), ZIndex = 18 }, layer)
-	cut.Bot = Kit.make("Frame", { Name = "BarBottom", BackgroundColor3 = Color3.new(0, 0, 0), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), ZIndex = 18 }, layer)
-	-- the ULTIMATE CUT-IN: the fighter's face, huge, fills their side of the screen in a slanted panel of their
-	-- colour; a strip across the top shows a close-up of their eyes; the ultimate's name slams in on the other side
-	cut.Band = Kit.make("Frame", { Name = "Band", BackgroundTransparency = 1, Visible = false, Size = UDim2.fromScale(1, 1), ZIndex = 17 }, layer)
-	cut.Panel = Kit.make("Frame", { Name = "Panel", BackgroundColor3 = C.Ink, BorderSizePixel = 0, Size = UDim2.fromScale(0.56, 1), ZIndex = 17, ClipsDescendants = true }, cut.Band)
-	cut.Lines = {}
-	for i = 1, 7 do -- speed lines behind the face: pixel dashes that break up towards the tail, not smooth bars
-		local l = Kit.make("Frame", { Name = "Line" .. i, BorderSizePixel = 0, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 17 }, cut.Panel)
-		for d, seg in ipairs({ { 0, 0.52 }, { 0.6, 0.2 }, { 0.86, 0.08 }, { 0.98, 0.02 } }) do
-			Kit.make("Frame", { Name = "Dash" .. d, BorderSizePixel = 0, Position = UDim2.fromScale(seg[1], 0), Size = UDim2.fromScale(seg[2], 1), ZIndex = 17 }, l)
-		end
-		cut.Lines[i] = l
-	end
-	cut.Face = Kit.make("ImageLabel", { Name = "Face", BackgroundTransparency = 1, ResampleMode = Enum.ResamplerMode.Pixelated, AnchorPoint = Vector2.new(0.5, 1), ZIndex = 18 }, cut.Panel)
-	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, cut.Face)
-	cut.FaceBox = Kit.make("Frame", { Name = "FaceBox", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), ZIndex = 18 }, cut.Panel) -- (no portrait art: the drawn face goes here)
-	cut.Edge = Kit.make("Frame", { Name = "Edge", BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.035, 1.5), ZIndex = 19 }, cut.Band)
-	cut.Edge2 = Kit.make("Frame", { Name = "Edge2", BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.01, 1.5), ZIndex = 19 }, cut.Band)
-	cut.Eyes = Kit.make("Frame", { Name = "Eyes", BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(1, 0.15), ZIndex = 20, ClipsDescendants = true }, cut.Band)
-	Kit.make("UIStroke", { Name = "EyesEdge", Color = C.Paper, Thickness = 3 }, cut.Eyes)
-	cut.EyesImg = Kit.make("ImageLabel", { Name = "EyesImg", BackgroundTransparency = 1, ResampleMode = Enum.ResamplerMode.Pixelated, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), ZIndex = 20 }, cut.Eyes)
-	cut.EyesAspect = Kit.make("UIAspectRatioConstraint", { AspectRatio = 4, DominantAxis = Enum.DominantAxis.Height }, cut.EyesImg)
-	-- a slanted plate behind the words so the name reads over any stage
-	cut.Plate = Kit.make("Frame", { Name = "Plate", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.15, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Rotation = -5, ZIndex = 20 }, cut.Band)
-	cut.PlateBar = Kit.make("Frame", { Name = "Bar", BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0.06), ZIndex = 20 }, cut.Plate)
-	cut.PlateTop = Kit.make("Frame", { Name = "Top", BorderSizePixel = 0, BackgroundColor3 = C.Paper, Size = UDim2.fromScale(1, 0.02), ZIndex = 20 }, cut.Plate)
-	cut.Text = Kit.make("Frame", { Name = "Words", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.44, 0.34), Rotation = -5, ZIndex = 21 }, cut.Band)
-	cut.Who = Kit.text(cut.Text, { Name = "Who", Text = "", TextColor3 = C.Gold, ZIndex = 21, Size = UDim2.fromScale(1, 0.26), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-	cut.Name = Kit.text(cut.Text, { Name = "UltName", Text = "", TextColor3 = C.Paper, ZIndex = 21, Position = UDim2.fromScale(0, 0.3), Size = UDim2.fromScale(1, 0.55), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-	cut.Flash = Kit.make("Frame", { Name = "Flash", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 19 }, layer)
-	cut.Pieces = {}
-	cut.Active = nil
-end
-
--- the cut-in face from the portrait sheet (DuelConfig.Art.Portraits, the HUD's faces): the steady face,
--- turned towards the middle of the screen, and a strip of it around the eyes; nil until that art is uploaded
-function Fx.CutInFace(n, side, skin)
-	local A = DuelConfig.Art.Portraits
-	local sheet = DuelConfig.PortraitSheet(n, skin) -- (the skin's faces when worn)
-	if not sheet then
-		return nil
-	end
-	local i = (n or 1) - 1
-	local off = Vector2.new(((i % A.PerRow) * 4) * A.Cell, math.floor(i / A.PerRow) * A.Cell)
-	local cell = A.Cell
-	local top, rows = math.floor(cell * 0.46), math.floor(cell * 0.2) -- the eyes' rows (measured on the portrait sheet)
-	local flip = side > 0 -- on the right: mirrored, so it looks into the screen
-	return {
-		Image = "rbxassetid://" .. tostring(sheet),
-		Offset = flip and off + Vector2.new(cell, 0) or off,
-		Size = Vector2.new(flip and -cell or cell, cell),
-		EyesOffset = (flip and off + Vector2.new(cell, 0) or off) + Vector2.new(0, top),
-		EyesSize = Vector2.new(flip and -cell or cell, rows),
-	}
+	-- the ULTIMATE's scene and its ending (Scenes.lua), one of each, made once
+	cut = { Scene = Cutscene.Build(Cutscene.Gui(), Scenes.Ultimate, 10), End = Cutscene.Build(Cutscene.Gui(), Scenes.UltEnd, 30) }
+	Fx.Cut = cut
 end
 
 -- a cosmetic the body carries (the server copies the owner's equipped items onto it), when it is that kind
@@ -24075,158 +24739,87 @@ local function worn(model, kind)
 end
 Fx.Worn = worn
 
--- start the cinematic for a fighter's ultimate
+-- the two colours of a fighter's ultimate: their own, or their ULTIMATE EFFECT cosmetic's
+local function ultColors(model, r)
+	local it = worn(model, "UltFx")
+	return it and it.Color or r.Kit.UltColor, it and (it.Color2 or it.Color) or r.Kit.UltColor2
+end
+
+-- the button is pressed: a short gathering flash round the fighter, no more. The scene waits for the opening hit
 function Fx.Ultimate(model)
-	if not cut then
+	local pos = rootPos(model)
+	if not pos then
 		return
 	end
+	local r = DuelConfig.Roster[model:GetAttribute("FighterId") or 1] or DuelConfig.Roster[1]
+	local c1, c2 = ultColors(model, r)
+	Fx.Pixel(pos, "Ring", c2, false, 2, 22)
+	Fx.Spark(pos, c1, 8, 8)
+	Fx.Shake(0.08, 0.2)
+end
+
+-- the opening hit connected (CineAt on the attacker): everything the scene needs to know
+function Fx.UltContext(model)
 	local n = model:GetAttribute("FighterId") or 1
-	local base = DuelConfig.Roster[n] or DuelConfig.Roster[1]
-	local r = base
-	local ultFx = worn(model, "UltFx")
-	if ultFx then -- an ULTIMATE EFFECT cosmetic: the same cinematic in its two colours
-		r = setmetatable({ Kit = setmetatable({ UltColor = ultFx.Color, UltColor2 = ultFx.Color2 or ultFx.Color }, { __index = base.Kit }) }, { __index = base })
-	end
-	local kind = r.Kit.UltFx
-	-- the ultimate itself carries its effects now (UltLooks, cues): the cut-in is just the short name card,
-	-- no emblem rain across the screen (UltMotifs / PATTERNS stay for the menus that show them)
-	local mo, pat = nil, nil
-	local count = 0
-	-- the same fighter's ultimate again (rounds, rematches): reuse the emblems already built instead of making
-	-- a few hundred frames again; anything else is cleared first
-	local key = n .. ":" .. count .. ":" .. (ultFx and ultFx.Id or "")
-	for _, p in ipairs(cut.Pieces) do
-		if cut.PiecesKey == key then
-			p.Visible = false
-		else
-			p:Destroy()
-		end
-	end
-	if cut.PiecesKey == key and #cut.Pieces == count then
-		for _, p in ipairs(cut.Pieces) do
-			if mo then
-				UltMotifs.Fade(p, 0) -- (the last one faded them out)
-			end
-		end
-	else
-		cut.Pieces = {}
-		cut.PiecesKey = key
-	end
-	for i = #cut.Pieces + 1, count do
-		if mo then -- the fighter's own pixel emblem, in their two ult colours
-			table.insert(cut.Pieces, UltMotifs.Build(cut.Pattern, kind, r.Kit.UltColor, r.Kit.UltColor2, { ZIndex = 16, Size = UDim2.fromScale(mo[3], mo[3]) }))
-		else
-			table.insert(cut.Pieces, piece(cut.Pattern))
-		end
-	end
-	for _, p in ipairs(cut.Pieces) do
-		p.ZIndex = 16
-	end
-	-- which side of the screen is theirs: the side they stand on against the other fighter
-	local side = (model:GetAttribute("Face") or 1) > 0 and -1 or 1
-	local me = model:FindFirstChild("HumanoidRootPart")
-	for _, other in ipairs(MatchLink.Fighters()) do
-		local r2 = other ~= model and other:FindFirstChild("HumanoidRootPart")
-		if me and r2 and math.abs(r2.Position.X - me.Position.X) > 0.05 then
-			side = me.Position.X < r2.Position.X and -1 or 1
-		end
-	end
-	-- the sharp in-game art (v2): the fighter, full body at a whole-number scale, striking their ultimate's
-	-- pose, the same pixels as the fight instead of a blown-up portrait
-	local body = FighterArt.V2(n) ~= nil
+	local r = DuelConfig.Roster[n] or DuelConfig.Roster[1]
+	local c1, c2 = ultColors(model, r)
+	local victim = MatchLink.Fighter(model:GetAttribute("CineWith") or 0)
 	local skin = model:GetAttribute("Skin")
-	skin = (skin ~= nil and skin ~= "") and skin or nil
-	local face = not body and Fx.CutInFace(n, side, skin) or nil
-	cut.Body = body
-	cut.Face.Visible = face ~= nil
-	cut.Eyes.Visible = face ~= nil
-	if face then
-		cut.Face.Image, cut.Face.ImageRectOffset, cut.Face.ImageRectSize = face.Image, face.Offset, face.Size
-		cut.EyesImg.Image, cut.EyesImg.ImageRectOffset, cut.EyesImg.ImageRectSize = face.Image, face.EyesOffset, face.EyesSize
-		cut.EyesAspect.AspectRatio = math.abs(face.EyesSize.X) / face.EyesSize.Y
-		if cut.Art then
-			cut.Art.Label.Visible = false
-		end
-	else -- no portrait art uploaded: the drawn face, as big as it goes
-		local kind = (not body) and "face" or nil
-		if cut.Art and cut.ArtKind ~= (kind or "body") then
-			cut.Art.Label:Destroy()
-			cut.Art = nil
-		end
-		if cut.Art then
-			cut.Art.Mirrored = side > 0
-			FighterArt.Set(cut.Art, n, skin)
-			cut.Art.Label.Visible = true
-		else
-			cut.Art = FighterArt.Sprite(cut.FaceBox, n, { Name = body and "Body" or "Bust", ZIndex = 18, Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0.5, 1) }, kind, side > 0)
-			cut.ArtKind = kind or "body"
-			FighterArt.Set(cut.Art, n, skin) -- (in their skin's colours)
-		end
-		if body then
-			FighterArt.Play(cut.Art, "victory")
-		end
-	end
-	local dark = r.Kit.UltColor:Lerp(C.Ink, 0.4)
-	cut.Panel.BackgroundColor3 = dark
-	for i, l in ipairs(cut.Lines) do
-		for _, d in ipairs(l:GetChildren()) do
-			d.BackgroundColor3 = i % 2 == 0 and r.Kit.UltColor or r.Kit.UltColor2
-			d.BackgroundTransparency = 0.35 + (i % 3) * 0.15
-		end
-	end
-	cut.Edge.BackgroundColor3 = r.Kit.UltColor2
-	cut.Edge2.BackgroundColor3 = C.Paper
-	cut.PlateBar.BackgroundColor3 = r.Kit.UltColor2
-	cut.Name.Text = r.Kit.Ult
-	cut.Name.TextColor3 = r.Kit.UltColor2
-	cut.Who.Text = r.Name
-	cut.Active = { Model = model, T0 = os.clock(), Pat = pat, Motif = mo, C1 = r.Kit.UltColor, C2 = r.Kit.UltColor2, Dir = model:GetAttribute("Face") or 1, Side = side, Impact = nil }
-	Fx.Shake(0.08, 0.25)
+	local me, them = model:GetAttribute("HoldX") or 0, victim and victim:GetAttribute("HoldX") or nil
+	-- which side of the screen is theirs: the side they stand on against the other fighter
+	local side = (them == nil and (model:GetAttribute("Face") or 1) > 0 or them ~= nil and me <= them) and -1 or 1
+	local mo = Fx.UltMotion[r.Kit.UltFx] or Fx.UltMotion.Claws
+	return {
+		Scene = true, Id = n, Skin = (skin ~= nil and skin ~= "") and skin or nil, Side = side, Dir = -side, Name = r.Kit.Ult, Who = r.Name,
+		C1 = c1, C2 = c2, Dark = c1:Lerp(C.Ink, 0.55), Motif = r.Kit.UltFx, Motion = MOTION[mo[1]],
+		Middle = function()
+			return them and (me + them) / 2 or me
+		end,
+		Total = function()
+			return math.floor((model:GetAttribute("CineTotal") or 0) + 0.5)
+		end,
+	}
 end
 
-local CUT_IN = 0.4 -- short: the name card shows while the ultimate winds up, then the fight is back in view
-
--- the cut-in at t seconds on side (-1 left, 1 right): the panel slides in from its edge and back out, the face
--- pushes in slowly, the eye strip slides across, the name slams in on the other side
-function Fx.LayoutCut(t, side)
-	local inK = 1 - (1 - math.clamp(t / 0.14, 0, 1)) ^ 3
-	local outK = math.clamp((t - CUT_IN) / 0.15, 0, 1)
-	local k = inK * (1 - outK)
-	local w = 0.56
-	local x = side < 0 and (-w + w * k) or (1 - w * k) -- the panel's left edge
-	cut.Panel.Position = UDim2.fromScale(x, 0)
-	local edgeX = side < 0 and x + w or x
-	cut.Edge.Position = UDim2.fromScale(edgeX, 0.5)
-	cut.Edge2.Position = UDim2.fromScale(edgeX + side * 0.03, 0.5)
-	cut.Edge.Rotation, cut.Edge2.Rotation = 12 * side, 12 * side
-	local push = 1 + math.clamp(t / CUT_IN, 0, 1) * 0.06
-	cut.Face.Size = UDim2.fromScale(1, 1.25 * push)
-	cut.Face.Position = UDim2.fromScale(side < 0 and 0.46 or 0.54, 0.96) -- (its eyes land about 40 % down the screen)
-	cut.FaceBox.Size = UDim2.fromScale(0.9 * push, 1.05 * push)
-	cut.FaceBox.Position = UDim2.fromScale(0.5, 1.02)
-	if cut.Body and cut.Art then -- the full-body art: re-placed every frame (its box grows as the face pushes in)
-		FighterArt.MoveTo(cut.Art, UDim2.fromScale(0.5, 1))
+local function stepCut(now)
+	local a = cut and cut.Active
+	if not a then
+		return
 	end
-	for i, l in ipairs(cut.Lines) do
-		local g = ((t * (2.2 + i * 0.3) + i * 0.37) % 1)
-		g = math.floor(g * 40) / 40 -- moves in whole steps, like the rest of the pixel art
-		l.Position = UDim2.fromScale(side < 0 and (1.2 - g * 1.6) or (-0.2 + g * 1.6), 0.08 + (i - 1) * 0.14)
-		l.Size = UDim2.fromScale(0.5 + (i % 3) * 0.2, 0.012 + (i % 2) * 0.01)
-		l.Rotation = side < 0 and 0 or 180 -- the solid head leads, the broken tail trails
+	local m = a.Model
+	local at = m.Parent and m:GetAttribute("CineAt") or 0
+	if at > 0 then
+		a.At = at -- (skipping the cut-in moves it back)
 	end
-	local e = math.clamp((t - 0.05) / 0.5, 0, 1)
-	cut.Eyes.Size = UDim2.fromScale(1, 0.15 * math.clamp(t / 0.1, 0, 1) * (1 - outK))
-	cut.EyesImg.Position = UDim2.fromScale(0.5 + side * (0.12 - e * 0.24), 0.5)
-	local slam = math.clamp((t - 0.08) / 0.1, 0, 1)
-	cut.Text.Position = UDim2.fromScale(side < 0 and 0.75 or 0.25, 0.62)
-	cut.Text.Size = UDim2.fromScale(0.44 * (1.6 - 0.6 * slam), 0.34 * (1.6 - 0.6 * slam))
-	local wipe = math.clamp((t - 0.06) / 0.08, 0, 1) * (1 - outK) -- the plate wipes across just before the words land
-	cut.Plate.Position = UDim2.fromScale(side < 0 and 0.75 or 0.25, 0.62)
-	cut.Plate.Size = UDim2.fromScale(0.54 * wipe, 0.3)
-	cut.Plate.Visible = wipe > 0
-	cut.Name.TextTransparency, cut.Who.TextTransparency = 1 - slam * (1 - outK), 1 - slam * (1 - outK)
-	cut.Name.TextStrokeTransparency, cut.Who.TextStrokeTransparency = 1 - slam * (1 - outK), 1 - slam * (1 - outK)
+	local t = DuelConfig.Now() - a.At
+	local gone = at == 0 and t < a.FinalAt -- broken off (someone left)
+	if gone or t >= a.FinalAt then
+		Cutscene.Hide(cut.Scene)
+		ArenaView.Shade(nil, 1)
+		if gone or not Cutscene.At(cut.End, t - a.FinalAt) then
+			Cutscene.Hide(cut.End)
+			cut.Active = nil
+		end
+		return
+	end
+	Cutscene.At(cut.Scene, t)
+	-- behind the fighters the stage goes dark for the flurry
+	local k = math.clamp((t - U.Cut) / 0.1, 0, 1)
+	ArenaView.Shade(a.Ctx.Dark, t < U.Cut and 1 or 1 - 0.62 * k)
 end
+
+function Fx.UltScene(model)
+	local line = Moves.Cine(model:GetAttribute("CineOf") or "")
+	if not cut or not line then
+		return
+	end
+	local ctx = Fx.UltContext(model)
+	Cutscene.Bind(cut.Scene, ctx)
+	Cutscene.Bind(cut.End, ctx)
+	cut.Active = { Model = model, At = model:GetAttribute("CineAt"), FinalAt = line.FinalAt, Ctx = ctx }
+	stepCut(os.clock())
+end
+
 -- snap a pattern piece to the cut-in's pixel grid (GRID x GRID_Y cells across the screen)
 local GRID, GRID_Y = 240, 135
 function Fx.PixelSnap(p)
@@ -24239,73 +24832,6 @@ function Fx.PixelSnap(p)
 	p.Position = UDim2.fromScale(q(pos.X.Scale, GRID), q(pos.Y.Scale, GRID_Y))
 	p.Size = UDim2.fromScale(q(size.X.Scale, GRID, true), q(size.Y.Scale, GRID_Y, true))
 end
-
-local function stepCut(now)
-	local a = cut and cut.Active
-	if not a then
-		return
-	end
-	local t = now - a.T0
-	local hitAt = a.Model.Parent and a.Model:GetAttribute("UltHitAt")
-	if hitAt and not a.Impact and hitAt >= (a.Model:GetAttribute("ActionAt") or 0) - 0.05 then
-		a.Impact = now
-		cut.Flash.BackgroundTransparency = Kit.flash(0.85) -- a short, faint flash (each blow draws its own look)
-		Fx.Shake(0.2, 0.2)
-	end
-	local total = a.Impact and (a.Impact - a.T0 + 0.5) or (CUT_IN + 0.9)
-	if t > total or not a.Model.Parent then
-		cut.Active = nil
-		cut.Band.Visible = false
-		cut.Top.Size, cut.Bot.Size = UDim2.fromScale(1, 0), UDim2.fromScale(1, 0)
-		cut.Dim.BackgroundTransparency = 1
-		cut.Flash.BackgroundTransparency = 1
-		for _, p in ipairs(cut.Pieces) do
-			p.Visible = false
-		end
-		return
-	end
-	local into = math.clamp(t / 0.15, 0, 1)
-	local out = math.clamp((total - t) / 0.3, 0, 1)
-	local k = math.min(into, out)
-	cut.Top.Size = UDim2.fromScale(1, 0.11 * k)
-	cut.Bot.Size = UDim2.fromScale(1, 0.11 * k)
-	cut.Dim.BackgroundTransparency = 1 - 0.55 * k
-	-- the cut-in band: in during the wind-up, gone when the flurry starts
-	local band = t < CUT_IN + 0.15
-	cut.Band.Visible = band
-	if band then
-		Fx.LayoutCut(t, a.Side)
-	end
-	if a.Motif then
-		local move, size = MOTION[a.Motif[1]], a.Motif[3]
-		local st = math.floor(t * 12) / 12 -- stepped like hand-animated effects
-		for i, p in ipairs(cut.Pieces) do
-			local x, y, m, vis = move(i, (i - 1) / #cut.Pieces, st, a.Dir)
-			local sz = math.floor(size * m * GRID_Y + 0.5) / GRID_Y -- whole cells of the cut-in grid
-			p.Visible = vis
-			p.Position = UDim2.fromScale(math.floor(x * GRID + 0.5) / GRID, math.floor(y * GRID_Y + 0.5) / GRID_Y)
-			p.Size = UDim2.fromScale(sz, sz)
-			if out < 1 or a.Faded then
-				a.Faded = true
-				UltMotifs.Fade(p, 1 - out)
-			end
-		end
-		cut.Flash.BackgroundTransparency = math.min(1, cut.Flash.BackgroundTransparency + 0.06)
-		return
-	end
-	for i, p in ipairs(a.Pat and cut.Pieces or {}) do
-		p.Visible = true
-		-- pixel-art timing and shapes: stepped at 12 frames a second, turned only in 45-degree steps,
-		-- placed and sized on a coarse screen grid so the pieces read as chunky pixels, never smooth slivers
-		a.Pat[2](p, i, (i - 1) / #cut.Pieces, math.floor(t * 12) / 12, a.C1, a.C2, a.Dir)
-		Fx.PixelSnap(p)
-		if out < 1 then
-			p.BackgroundTransparency = 1 - (1 - p.BackgroundTransparency) * out
-		end
-	end
-	cut.Flash.BackgroundTransparency = math.min(1, cut.Flash.BackgroundTransparency + 0.06)
-end
-
 
 -- THE ULTIMATES' OWN EFFECTS (DuelConfig.Ultimates): small pixel effects, one look per blow, no screen-filling
 -- extras. UltLooks[look] = { { shape, colour, ahead (studs, toward the attacker's facing), up, scale, fps }, ... }
@@ -24457,10 +24983,6 @@ function Fx.UltLook(pos, look, face)
 	return true
 end
 
-local function rootPos(model)
-	local r = model:FindFirstChild("HumanoidRootPart")
-	return r and r.Position
-end
 
 local stepZones -- (below)
 -- defence moments (attribute on the fighter it happened to / by): sound, spark colour, spark size
@@ -24644,6 +25166,12 @@ function Fx.Step(now, dt, views)
 					end
 				end
 			end
+			-- an ultimate's opening hit connected: its scene
+			local cineAt = model:GetAttribute("CineAt") or 0
+			if cineAt > 0 and cineAt > (s.Cine or 0) + 1 and DuelConfig.Now() - cineAt < 6 then
+				s.Cine = cineAt
+				Fx.UltScene(model)
+			end
 			-- the ultimate starts
 			if model:GetAttribute("Action") == "attack" and Moves.IsUlt(model:GetAttribute("Move")) then
 				local at = model:GetAttribute("ActionAt") or 0
@@ -24805,12 +25333,13 @@ function Fx.Step(now, dt, views)
 	stepWings(now)
 	PixelFx.Step(now)
 	-- camera shake
+	local scenes = Cutscene.Shake(now)
 	local left = shake.Until - now
 	if left <= 0 then
-		return Vector3.zero
+		return scenes
 	end
 	local amt = shake.Amount * (left / shake.Len) * (Kit.ReduceMotion and 0 or Kit.ShakeScale) -- Settings: SCREEN SHAKE OFF
-	return Vector3.new(rng:NextNumber(-1, 1) * amt, rng:NextNumber(-1, 1) * amt, 0)
+	return scenes + Vector3.new(rng:NextNumber(-1, 1) * amt, rng:NextNumber(-1, 1) * amt, 0)
 end
 
 return Fx
@@ -25568,6 +26097,7 @@ local StarterGui = game:GetService("StarterGui")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Input = require(script.Parent:WaitForChild("Input"))
+local Cutscene = require(script.Parent:WaitForChild("Cutscene"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local ArenaView = require(script.Parent:WaitForChild("ArenaView"))
 local FighterView = require(script.Parent:WaitForChild("FighterView"))
@@ -26175,6 +26705,10 @@ RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, fu
 	local lo, hi
 	for _, x in ipairs(xs) do
 		lo, hi = math.min(lo or x, x), math.max(hi or x, x)
+	end
+	local at = lo and Cutscene.LookAt(now) -- (an ultimate: the two in it)
+	if at then
+		lo, hi = at, at
 	end
 	CameraRig.Follow(lo, hi, dt)
 	local mapId = MatchLink.Get("MapId") -- our match's stage (none: keep the last one, e.g. on the menu)
@@ -27136,11 +27670,11 @@ return MatchLink
 ["MatchScreens"] = [==[--[[
 	MATCH SCREENS  (StarterPlayerScripts.Duels.MatchScreens)   the match's cinematic moments, over the fight
 	All driven by the server's match attributes (see server Match), so both players see the same beats:
-	  VERSUS   before round 1 of a new match: the screen splits on a diagonal, both fighters' full showcase art
-	           slides in from their sides with name and title, "VS" slams down in the middle (any key skips it)
-	  STAGE    after the versus screen, the arena's name card slides in from the left (name, tagline, a red cut)
-	  ROUND    "ROUND 2" / "FINAL ROUND" drops in, then "FIGHT!" flashes as control is handed over
-	  ROUND END "K.O." / "PERFECT" / "TIME" / "DRAW", and who took the round
+	  VERSUS, ROUND n / FINAL ROUND, FIGHT!, K.O. / PERFECT / TIME / DRAW: the scenes of Scenes.lua, driven by the
+	           phase and its server time, so both players see the same frame of the same scene
+	  SKIP     after half a second: any key on the versus screen, ENTER at a K.O. or an ultimate, or the button.
+	           The server moves on once every player in the match wants it
+	  STAGE    after the entrances, the arena's name card slides in from the left (name, tagline, a red cut)
 	  RESULTS  the winner's art in their victory pose, "<NAME> WINS", both players' max combo and damage,
 	           what the match paid, line by line (RewardBox), and along the bottom REMATCH / CHARACTERS / MAIN MENU
 	           and, online, REPORT (the rematch waits for both players)
@@ -27159,13 +27693,17 @@ local UISound = require(script.Parent:WaitForChild("UISound"))
 local Maps = require(RS.Duels:WaitForChild("Maps"))
 local RewardBox = require(script.Parent:WaitForChild("RewardBox"))
 local ReportScreen = require(script.Parent:WaitForChild("ReportScreen"))
+local Cutscene = require(script.Parent:WaitForChild("Cutscene"))
+local Scenes = require(script.Parent:WaitForChild("Scenes"))
+local RankView = require(script.Parent:WaitForChild("RankView"))
+local Rank = require(RS.Duels:WaitForChild("RankConfig"))
+local Story = require(RS.Duels:WaitForChild("Story"))
 
 local MatchScreens = {}
 local C = DuelConfig.Ui
-local R = DuelConfig.Rounds
+local R, U = DuelConfig.Rounds, DuelConfig.UltCine
 local ui = {}
 local router, net
-local shownMatch, skipVs = "", false
 
 -- our match instance's attributes (DuelPhase, DuelRound, ...) and bodies
 local wsa = MatchLink.Get
@@ -27196,25 +27734,24 @@ function MatchScreens.Build(hud, r, remote)
 	ui.Hud = hud
 	local root = Kit.make("Frame", { Name = "Match", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 25 }, hud)
 	ui.Root = root
-	-- VERSUS
-	local vs = Kit.make("Frame", { Name = "Versus", BackgroundColor3 = C.Ink, Visible = false, Size = UDim2.fromScale(1, 1), ZIndex = 25, ClipsDescendants = true }, root)
-	ui.Vs = vs
-	ui.VsHalf = {}
-	for slot = 1, 2 do
-		local right = slot == 2
-		local half = Kit.make("Frame", { Name = "Half" .. slot, BackgroundColor3 = right and C.Navy or C.Plum, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(right and 0.75 or 0.25, 0.5), Size = UDim2.fromScale(0.62, 1.6), Rotation = 12, ZIndex = 25, ClipsDescendants = true }, vs)
-		Kit.make("UIGradient", { Rotation = right and 180 or 0, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(120, 110, 140)) }, half)
-		local edge = Kit.make("Frame", { Name = "Edge", BackgroundColor3 = right and C.Cyan or C.Red, AnchorPoint = Vector2.new(right and 0 or 1, 0), Position = UDim2.fromScale(right and 0 or 1, 0), Size = UDim2.fromScale(0.025, 1), ZIndex = 26 }, half)
-		local art = Kit.make("Frame", { Name = "ArtBox", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(right and 0.78 or 0.22, 0.95), Size = UDim2.fromScale(0.42, 0.85), ZIndex = 26 }, vs)
-		local name = bigText(vs, { Name = "Name" .. slot, Text = "", TextColor3 = C.Paper, ZIndex = 28, AnchorPoint = Vector2.new(right and 1 or 0, 0), Position = UDim2.fromScale(right and 0.96 or 0.04, 0.08), Size = UDim2.fromScale(0.4, 0.1), TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left })
-		local title = Kit.text(vs, { Name = "Title" .. slot, Text = "", TextColor3 = C.Gold, ZIndex = 28, AnchorPoint = Vector2.new(right and 1 or 0, 0), Position = UDim2.fromScale(right and 0.96 or 0.04, 0.19), Size = UDim2.fromScale(0.36, 0.04), TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-		-- the PROFILE BORDER cosmetic frames the name and title
-		local plate = Kit.make("Frame", { Name = "Plate" .. slot, BackgroundTransparency = 1, AnchorPoint = Vector2.new(right and 1 or 0, 0), Position = UDim2.fromScale(right and 0.97 or 0.03, 0.065), Size = UDim2.fromScale(0.42, 0.175), ZIndex = 27 }, vs)
-		ui.VsHalf[slot] = { Half = half, Edge = edge, ArtBox = art, Name = name, Title = title, Plate = plate }
+	-- the scenes (Scenes.lua, played by Cutscene.lua): versus, the rounds, the round's end
+	local over = Cutscene.Gui()
+	ui.Scenes = {}
+	for i, name in ipairs({ "Versus", "Versus4", "Round", "Final", "Fight", "Ko", "Perfect", "Time" }) do
+		ui.Scenes[name] = Cutscene.Build(over, Scenes[name], 40 + i)
 	end
-	ui.VsMark = bigText(vs, { Name = "VS", Text = "VS", TextColor3 = C.Gold, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.2, 0.2) })
-	ui.VsStage = Kit.text(vs, { Name = "Stage", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.06), Size = UDim2.fromScale(0.4, 0.05), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-	ui.VsSkip = Kit.text(vs, { Name = "Skip", Text = "ANY KEY: SKIP", TextColor3 = C.Dim, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.975), Size = UDim2.fromScale(0.3, 0.04) })
+	ui.Plates = {}
+	for slot = 1, 2 do -- the PROFILE BORDER cosmetic frames the name card
+		local right = slot == 2
+		ui.Plates[slot] = Kit.make("Frame", { Name = "Border" .. slot, BackgroundTransparency = 1, AnchorPoint = Vector2.new(right and 1 or 0, 0.5), Position = UDim2.fromScale((right and 470 or 10) / 480, 221 / 270), Size = UDim2.fromScale(196 / 480, 62 / 270), ZIndex = 52 }, ui.Scenes.Versus.Root)
+	end
+	-- how to skip, and who else still has to (every player must want it)
+	ui.Skip = Kit.make("TextButton", { Name = "Skip", Text = "", AutoButtonColor = false, Visible = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0.985, 0, 0, 62), Size = UDim2.fromOffset(190, 48), ZIndex = 80 }, over)
+	Kit.make("UIStroke", { Color = C.Dim, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, ui.Skip)
+	ui.SkipText = Kit.fixed(Kit.text(ui.Skip, { Name = "Label", Text = "SKIP", ZIndex = 81, Position = UDim2.fromScale(0.05, 0.35), Size = UDim2.fromScale(0.9, 0.3) }))
+	ui.Skip.Activated:Connect(function()
+		MatchScreens.Skip()
+	end)
 	-- STAGE CARD: the arena's name over the opening of round 1
 	local card = Kit.make("Frame", { Name = "StageCard", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.04, 0.2), Size = UDim2.fromScale(0.42, 0.13), ZIndex = 29 }, root)
 	Kit.make("Frame", { Name = "Back", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 29 }, card)
@@ -27224,12 +27761,6 @@ function MatchScreens.Build(hud, r, remote)
 	ui.StageName = bigText(card, { Name = "MapName", Text = "", TextColor3 = C.Gold, ZIndex = 31, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.22), Size = UDim2.fromScale(0.9, 0.42) })
 	ui.StageTag = Kit.text(card, { Name = "Tagline", Text = "", TextColor3 = C.Paper, ZIndex = 31, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.76), Size = UDim2.fromScale(0.9, 0.18) })
 	ui.StageCard = card
-	-- banners
-	ui.Banner = bigText(root, { Name = "Banner", Text = "", Visible = false, TextColor3 = C.Paper, ZIndex = 30, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.6, 0.13) })
-	Kit.fixed(ui.Banner)
-	ui.BannerScale = Kit.make("UIScale", { Scale = 1 }, ui.Banner)
-	ui.Sub = Kit.text(root, { Name = "Sub", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 30, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.53), Size = UDim2.fromScale(0.7, 0.042), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-	Kit.fixed(ui.Sub)
 	-- RESULTS: who won (and whether that is you), the winner in a spotlight, the match stats, what next
 	-- RESULTS (8-bit): the winner on a stepped pixel podium under a spotlight, square rings pulsing out behind
 	-- them, twinkles and pixel confetti in their colour; the name on a band with the fighter's title; a framed
@@ -27291,6 +27822,12 @@ function MatchScreens.Build(hud, r, remote)
 	ui.ResBandEdge = Kit.make("Frame", { Name = "BandEdge", BackgroundColor3 = C.Gold, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.29), Size = UDim2.fromScale(1.2, 0.012), Rotation = -4, ZIndex = 44 }, res)
 	ui.ResWinner = bigText(res, { Name = "Winner", Text = "", TextColor3 = C.Paper, ZIndex = 46, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.185), Size = UDim2.fromScale(0.7, 0.09), Rotation = -4 })
 	ui.ResTitle = Kit.text(res, { Name = "WinnerTitle", Text = "", TextColor3 = C.Gold, ZIndex = 46, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.258), Size = UDim2.fromScale(0.4, 0.035), Rotation = -4, TextStrokeTransparency = 0, TextStrokeColor3 = PX.Black })
+	-- the loser, small and dark at the podium's foot, and what the winner has to say
+	ui.ResLoser = Kit.make("Frame", { Name = "LoserBox", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.09, 0.845), Size = UDim2.fromScale(0.17, 0.26), ZIndex = 35 }, res)
+	local quote = Kit.make("Frame", { Name = "Quote", BackgroundColor3 = PX.Black, BackgroundTransparency = 0.1, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.27, 0.788), Size = UDim2.fromScale(0.46, 0.05), ZIndex = 47 }, res)
+	Kit.make("UIStroke", { Color = PX.White, Thickness = 2 }, quote)
+	ui.ResQuote = Kit.text(quote, { Name = "Line", Text = "", TextColor3 = C.Paper, ZIndex = 48, Position = UDim2.fromScale(0.03, 0.2), Size = UDim2.fromScale(0.94, 0.6) })
+	ui.ResQuoteBox = quote
 	-- MATCH STATS: an 8-bit framed table, each row with the fighter's face and a bar for their share of damage
 	local stats = Kit.make("Frame", { Name = "Stats", BackgroundColor3 = PX.Panel, BorderSizePixel = 0, Position = UDim2.fromScale(0.52, 0.325), Size = UDim2.fromScale(0.4, 0.23), ZIndex = 44 }, res)
 	Kit.make("UIStroke", { Name = "Edge", Color = PX.Black, Thickness = 3 }, stats)
@@ -27400,21 +27937,148 @@ local function setArt(box, key, n, mirrored, skin)
 	FighterArt.Set(ui[key], n, skin) -- in the skin they wear
 end
 
-function MatchScreens.Skip()
-	skipVs = true
+-- WHAT CAN BE SKIPPED NOW: "versus" (also the entrances), "ko", "cine" (an ultimate's cut-in), or nil; and since when
+local function skippable(phase, t, round)
+	if phase == "intro" and round == 1 and t < R.VersusTime + R.EntranceTime then
+		return "versus", t < R.VersusTime and t or t - R.VersusTime
+	elseif phase == "ko" and t < R.KoTime then
+		return "ko", t
+	end
+	for _, m in ipairs(MatchLink.Fighters()) do
+		local at = m:GetAttribute("CineAt") or 0
+		if at > 0 and DuelConfig.Now() - at < U.Cut then
+			return "cine", DuelConfig.Now() - at
+		end
+	end
+	return nil
 end
 
-local lastPhase, lastAt = nil, nil
-local function banner(text, color, sub)
-	ui.Banner.Text = text
-	ui.Banner.TextColor3 = color
-	ui.Banner.Visible = true
-	ui.Sub.Text = sub or ""
-	ui.Sub.Visible = sub ~= nil
-	Kit.anim(0.22, function(t)
-		ui.BannerScale.Scale = 2.2 - 1.2 * t
-		ui.Banner.TextTransparency = 1 - t
-	end)
+-- a key was pressed (nil: the SKIP button). Any key skips the versus screen and the entrances; in the middle of a
+-- fight the fingers are busy, so there it takes ENTER / BACK (or the button)
+function MatchScreens.Skip(key)
+	local phase = wsa("DuelPhase", "none")
+	local what, since = skippable(phase, DuelConfig.Now() - wsa("DuelPhaseAt", 0), wsa("DuelRound", 1))
+	if not what or since < U.SkipAfter then
+		return false
+	end
+	if key and what ~= "versus" and key ~= Enum.KeyCode.Return and key ~= Enum.KeyCode.ButtonSelect then
+		return false
+	end
+	net:FireServer("Skip") -- (the server moves everyone on together, once every player wants it)
+	return true
+end
+
+-- who stands where, for the versus screen
+local function side(slot)
+	local m = bodyIn(slot)
+	if not m then
+		return nil
+	end
+	local n = m:GetAttribute("FighterId") or 1
+	local r = DuelConfig.Roster[n]
+	local banner = DuelConfig.ShopById[m:GetAttribute("Banner") or ""]
+	local title = DuelConfig.ShopById[m:GetAttribute("Title") or ""]
+	local owner = Players:GetPlayerFromCharacter(m)
+	local out = {
+		Id = n, Name = r.Name, Title = title and title.Name or r.Title:upper(), Accent = r.Accent, Skin = skinOf(m),
+		Dark = banner and banner.Color or r.Accent:Lerp(C.Ink, 0.62), Motif = r.Kit.UltFx, C1 = r.Kit.UltColor, C2 = r.Kit.UltColor2,
+		Who = owner and owner.DisplayName or (m:GetAttribute("Partner") and "CPU" or "PLAYER " .. slot),
+	}
+	if wsa("Ranked", false) == true and owner then
+		local ladder = (wsa("Size", 2) or 2) > 2 and "Two" or "One"
+		local tier, div = RankView.Decode(owner:GetAttribute("Rank" .. ladder))
+		out.Tier = tier
+		out.RankText = tier > 0 and (Rank.Name(tier, div) .. "  " .. (owner:GetAttribute("RankRp" .. ladder) or 0) .. " RP") or "PLACEMENTS"
+	end
+	return out
+end
+
+local function play(name, ctx, t)
+	local s = ui.Scenes[name]
+	for k, o in pairs(ui.Scenes) do
+		if k ~= name then
+			Cutscene.Hide(o)
+		end
+	end
+	if ctx then
+		Cutscene.Bind(s, ctx)
+	end
+	ui.Now = name
+	return Cutscene.At(s, t)
+end
+
+local lastPhase, lastAt, bound = nil, nil, nil
+
+local function scenes(phase, at, t, round)
+	if phase ~= lastPhase or at ~= lastAt then
+		-- (skipped ahead: the same beat, further along; anything else starts its scene from the top)
+		lastPhase, lastAt = phase, at
+	end
+	local me = Players.LocalPlayer
+	local size = wsa("Size", 2) or 2
+	if phase == "intro" and round == 1 and t < R.VersusTime + 0.3 then
+		local name = size > 2 and "Versus4" or "Versus"
+		local key = "vs" .. MatchLink.Id() .. ":" .. wsa("DuelMatchId", 0)
+		-- (bound again if the bodies came in late)
+		local here = (bodyIn(1) and 1 or 0) + (bodyIn(2) and 1 or 0)
+		if here < 2 then
+			return
+		end
+		local ctx
+		if bound ~= key then
+			bound = key
+			ctx = { P = { side(1), side(2), size > 2 and side(3) or nil, size > 2 and side(4) or nil }, Map = Maps.Get(wsa("MapId", nil)).Name }
+			ctx.Rival = size == 2 and Story.Rivalry(ctx.P[1].Name, ctx.P[2].Name) or nil
+			local stage, stages = me:GetAttribute("ArcadeStage") or 0, me:GetAttribute("ArcadeStages") or 0
+			ctx.Line = stage > 0 and (stage == stages and "ARCADE  FINAL STAGE" or ("ARCADE  STAGE " .. stage .. " / " .. stages)) or nil
+			if size == 2 then
+				for slot = 1, 2 do
+					CosmeticFx.Border(ui.Plates[slot], DuelConfig.ShopById[bodyIn(slot):GetAttribute("Border") or ""])
+				end
+			end
+		end
+		play(name, ctx, t)
+		return
+	end
+	if phase == "intro" then
+		local into = t - (round == 1 and (R.VersusTime + R.EntranceTime) or 0) -- (after the entrances)
+		if into >= 0 then
+			local need = wsa("DuelRoundsToWin", 2)
+			local final = need > 1 and wsa("DuelWins1", 0) == need - 1 and wsa("DuelWins2", 0) == need - 1
+			local name = final and "Final" or "Round"
+			local key = name .. MatchLink.Id() .. ":" .. wsa("DuelMatchId", 0) .. ":" .. round
+			play(name, bound ~= key and { Text = final and "FINAL ROUND" or ("ROUND " .. round) } or nil, into)
+			bound = key
+			return
+		end
+	elseif phase == "fight" and t < Scenes.Fight.Length then
+		play("Fight", bound ~= "fight" .. at and {} or nil, t)
+		bound = "fight" .. at
+		return
+	elseif phase == "ko" then
+		local res = wsa("DuelResult", "KO")
+		local name = ({ KO = "Ko", PERFECT = "Perfect" })[res] or "Time"
+		local ctx
+		if bound ~= "ko" .. round .. ":" .. MatchLink.Id() .. ":" .. wsa("DuelMatchId", 0) then
+			bound = "ko" .. round .. ":" .. MatchLink.Id() .. ":" .. wsa("DuelMatchId", 0)
+			local w = wsa("DuelRoundWinner", 0)
+			local wm = w > 0 and bodyIn(w)
+			local who = wm and (size > 2 and (w == 1 and "RED TEAM" or "BLUE TEAM") or DuelConfig.Roster[wm:GetAttribute("FighterId") or 1].Name) or nil
+			ctx = { Text = ({ KO = "K.O.", PERFECT = "PERFECT", TIME = "TIME", DRAW = "DRAW" })[res] or res, Sub = who and (who .. " TAKES THE ROUND") or "NO ONE TAKES IT" }
+		end
+		play(name, ctx, math.max(t, 0))
+		return
+	end
+	if ui.Now then
+		for _, s in pairs(ui.Scenes) do
+			Cutscene.Hide(s)
+		end
+		ui.Now = nil
+	end
+end
+
+function MatchScreens.Playing()
+	return ui.Now, ui.Now and ui.Scenes[ui.Now] or nil
 end
 
 function MatchScreens.Step(now)
@@ -27424,103 +28088,30 @@ function MatchScreens.Step(now)
 	local phase = wsa("DuelPhase", "none")
 	local at = wsa("DuelPhaseAt", 0)
 	local t = DuelConfig.Now() - at
-	local matchId = wsa("DuelMatchId", 0)
-	local active = phase == "intro" or phase == "fight" or phase == "ko" or phase == "over"
-	-- VERSUS (round 1 of a new match)
 	local round = wsa("DuelRound", 1)
-	local showVs = active and phase == "intro" and round == 1 and t < R.VersusTime and not skipVs
-	-- (a new match: its number and the moment its intro began; a match instance used again counts from 1 again)
-	local vsKey = MatchLink.Id() .. ":" .. matchId .. ":" .. at
-	if phase == "intro" and round == 1 and vsKey ~= shownMatch then
-		shownMatch = vsKey
-		skipVs = false
-		showVs = t < R.VersusTime
-		for slot = 1, 2 do
-			local m = bodyIn(slot)
-			local n = m and m:GetAttribute("FighterId") or slot
-			local rr = DuelConfig.Roster[n]
-			local h = ui.VsHalf[slot]
-			h.Name.Text = rr.Name
-			h.Name.TextColor3 = rr.Accent
-			-- shop cosmetics: a BANNER colours their half, a TITLE replaces the fighter's line
-			local banner = m and DuelConfig.ShopById[m:GetAttribute("Banner") or ""]
-			local title = m and DuelConfig.ShopById[m:GetAttribute("Title") or ""]
-			h.Half.BackgroundColor3 = banner and banner.Color or (slot == 2 and C.Navy or C.Plum)
-			h.Title.Text = title and title.Name or rr.Title:upper()
-			h.Edge.BackgroundColor3 = rr.Accent
-			CosmeticFx.Border(h.Plate, m and DuelConfig.ShopById[m:GetAttribute("Border") or ""])
-			setArt(h.ArtBox, "VsArt" .. slot, n, slot == 2, skinOf(m))
-		end
-		UISound.Play("Confirm")
-	end
-	ui.Vs.Visible = showVs
 	local me = Players.LocalPlayer
 	local stage, stages = me:GetAttribute("ArcadeStage") or 0, me:GetAttribute("ArcadeStages") or 0
-	ui.VsStage.Visible = stage > 0
-	ui.VsStage.Text = stage > 0 and (stage == stages and "ARCADE  FINAL STAGE" or ("ARCADE  STAGE " .. stage .. " / " .. stages)) or ""
-	if showVs then
-		local k = math.clamp(t / 0.35, 0, 1)
-		local e = 1 - (1 - k) ^ 3
-		for slot = 1, 2 do
-			local h = ui.VsHalf[slot]
-			local dir = slot == 1 and -1 or 1
-			h.Half.Position = UDim2.fromScale((slot == 1 and 0.25 or 0.75) + dir * (1 - e) * 0.8, 0.5)
-			h.ArtBox.Position = UDim2.fromScale((slot == 1 and 0.22 or 0.78) + dir * (1 - e) * 0.6 + dir * t * 0.01, 0.95)
-		end
-		local slam = math.clamp((t - 0.35) / 0.15, 0, 1)
-		ui.VsMark.Visible = t > 0.35
-		ui.VsMark.Size = UDim2.fromScale(0.2 * (2.5 - 1.5 * slam), 0.2 * (2.5 - 1.5 * slam))
-		ui.VsMark.Rotation = math.sin(now * 30) * 3 * (1 - slam)
-	end
-	-- banners
-	if phase ~= lastPhase or at ~= lastAt then
-		lastPhase, lastAt = phase, at
-		ui.Banner.Visible, ui.Sub.Visible = false, false
-		if phase == "ko" then
-			local res = wsa("DuelResult", "KO")
-			local w = wsa("DuelRoundWinner", 0)
-			local wm = w > 0 and bodyIn(w)
-			local who = wm and DuelConfig.Roster[wm:GetAttribute("FighterId") or 1].Name or nil
-			local label = ({ KO = "K.O.", PERFECT = "PERFECT", TIME = "TIME", DRAW = "DRAW" })[res] or res
-			banner(label, res == "PERFECT" and C.Gold or C.Red, who and (who .. " TAKES THE ROUND") or "NO ONE TAKES IT")
-			UISound.Play((res == "KO" or res == "PERFECT") and "Ko" or "Confirm")
-		end
-	end
-	if phase == "intro" then
-		local roundStart = round == 1 and (R.VersusTime + (R.EntranceTime or 0)) or 0 -- (after the entrances)
-		local into = t - roundStart
-		if into >= 0 then
-			local need = wsa("DuelRoundsToWin", 2)
-			local final = wsa("DuelWins1", 0) == need - 1 and wsa("DuelWins2", 0) == need - 1
-			local text = final and "FINAL ROUND" or ("ROUND " .. round)
-			if into < R.IntroTime - 0.5 then
-				if ui.Banner.Text ~= text or not ui.Banner.Visible then
-					banner(text, C.Paper)
-					UISound.Play("Round")
-				end
-			elseif ui.Banner.Text ~= "FIGHT!" then
-				banner("FIGHT!", C.Gold)
-				UISound.Play("Fight")
-			end
-		end
+	scenes(phase, at, t, round)
+	-- SKIP: shown once a scene may be skipped
+	local what, since = skippable(phase, t, round)
+	local can = what ~= nil and since >= U.SkipAfter
+	ui.Skip.Visible = can
+	if can then
+		local n, of = wsa("DuelSkips", 0) or 0, wsa("DuelSkipOf", 1) or 1
+		local touch = Kit.TouchOnly()
+		ui.SkipText.Text = n > 0 and (n .. " / " .. of .. " WANT TO SKIP") or (touch and "SKIP" or (what == "versus" and "ANY KEY: SKIP" or "ENTER: SKIP"))
 	end
 	-- the stage card: slides in as round 1 opens, holds, then slides back out before FIGHT!
 	local into1 = t - R.VersusTime - (R.EntranceTime or 0)
-	local cardOn = phase == "intro" and round == 1 and into1 >= 0 and into1 < R.IntroTime - 0.5
+	local cardOn = phase == "intro" and round == 1 and into1 >= 0 and into1 < R.IntroTime
 	ui.StageCard.Visible = cardOn
 	if cardOn then
-		local mapId = wsa("MapId", nil)
-		local map = Maps.Get(mapId)
+		local map = Maps.Get(wsa("MapId", nil))
 		ui.StageName.Text = map.Name
 		ui.StageTag.Text = (map.Tagline or ""):upper()
 		local inK = 1 - (1 - math.clamp(into1 / 0.3, 0, 1)) ^ 3
-		local outK = math.clamp((into1 - (R.IntroTime - 0.8)) / 0.3, 0, 1)
+		local outK = math.clamp((into1 - (R.IntroTime - 0.3)) / 0.3, 0, 1)
 		ui.StageCard.Position = UDim2.fromScale(0.04 - (1 - inK) * 0.5 - outK * 0.5, 0.2)
-	end
-	if phase == "fight" then
-		if ui.Banner.Text == "FIGHT!" and t > 0.6 then
-			ui.Banner.Visible = false
-		end
 	end
 	-- RESULTS
 	local over = phase == "over"
@@ -27550,7 +28141,7 @@ function MatchScreens.Step(now)
 			rg.Color = rr.Accent
 		end
 		for i, c in ipairs(ui.Confetti) do
-			c.F.BackgroundColor3 = ({ rr.Accent, C.Gold, Color3.new(1, 1, 1) })[i % 3 + 1]
+			c.F.BackgroundColor3 = ({ rr.Accent, Color3.fromRGB(255, 170, 200), Color3.fromRGB(255, 222, 232) })[i % 3 + 1] -- petals, and the winner's colour
 		end
 		ui.ResAt = os.clock()
 		for i, mark in ipairs(ui.ResRows) do
@@ -27560,6 +28151,18 @@ function MatchScreens.Step(now)
 		-- the winning pose, held on its last drawing (no drop back into the idle, which steps like a walk)
 		ui.ResArtRec.NoSettle = true
 		FighterArt.PlayHold(ui.ResArtRec, "victory", math.huge)
+		local lm = bodyIn(3 - w)
+		local ln = lm and lm:GetAttribute("FighterId") or nil
+		if ln then
+			setArt(ui.ResLoser, "ResLoserRec", ln, true, skinOf(lm))
+			ui.ResLoserRec.NoSettle = true
+			FighterArt.PlayHold(ui.ResLoserRec, "defeat", math.huge)
+			ui.ResLoserRec.Label.ImageColor3 = Color3.fromRGB(84, 78, 104)
+		end
+		ui.ResLoser.Visible = ln ~= nil
+		-- (the match's own number picks the line, so every screen shows the same one)
+		ui.ResSaid, ui.ResRival = Story.Quote(rr.Name, ln and DuelConfig.Roster[ln].Name or "", wsa("DuelMatchId", 0) + MatchLink.Id() + math.floor(wsa("DuelDamage1", 0)))
+		ui.ResQuote.TextColor3 = ui.ResRival and C.Gold or C.Paper
 		local total = math.max(1, wsa("DuelDamage1", 0) + wsa("DuelDamage2", 0))
 		for slot = 1, 2 do
 			local m = bodyIn(slot)
@@ -27637,6 +28240,22 @@ function MatchScreens.Step(now)
 			rg.Parent.Size = UDim2.fromScale(sz, sz)
 			rg.Transparency = 0.25 + 0.75 * k
 		end
+		-- the numbers count up, the quote is typed out
+		local up = still and 1 or math.clamp((age - 0.35) / 0.8, 0, 1)
+		if up < 1 or ui.ResCounted ~= ui.ResAt then
+			for slot = 1, 2 do
+				local dmg = wsa("DuelDamage" .. slot, 0)
+				ui.Stats[(slot + 1) * 10 + 2].Text = tostring(math.floor(wsa("DuelMaxCombo" .. slot, 0) * up + 0.5))
+				ui.Stats[(slot + 1) * 10 + 3].Text = tostring(math.floor(dmg * up))
+				ui.ResDmgBar[slot].Size = UDim2.fromScale(math.clamp(dmg / math.max(1, wsa("DuelDamage1", 0) + wsa("DuelDamage2", 0)), 0, 1) * up, 1)
+			end
+			ui.ResCounted = up >= 1 and ui.ResAt or nil
+		end
+		local said = ui.ResSaid or ""
+		local n = still and #said or math.clamp(math.floor((age - 0.8) * 36), 0, #said)
+		ui.ResQuoteBox.Visible = n > 0
+		ui.ResQuote.Text = said
+		ui.ResQuote.MaxVisibleGraphemes = n >= #said and -1 or n
 		for i, tw in ipairs(ui.Twinkles) do
 			tw.Visible = still or math.floor(age * 3 + i * 0.7) % 3 ~= 0
 		end
@@ -27727,6 +28346,8 @@ local SettingsScreen = require(script.Parent:WaitForChild("SettingsScreen"))
 local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
+local Cutscene = require(script.Parent:WaitForChild("Cutscene"))
+local TitleScreen = require(script.Parent:WaitForChild("TitleScreen"))
 local BootTransition = require(script.Parent:WaitForChild("BootTransition"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
 local Quality = require(script.Parent:WaitForChild("Quality"))
@@ -28162,8 +28783,11 @@ local function swap(name, arg)
 	for n, s in pairs(Menu.Screens) do
 		s.Frame.Visible = n == name
 	end
+	if name == "Game" then
+		TitleScreen.Close() -- (straight into a match: no title over it)
+	end
 	hud.Enabled = name == "Game"
-	gui.Enabled = name ~= "Game"
+	gui.Enabled = name ~= "Game" and not TitleScreen.Playing
 	local s = Menu.Screens[name]
 	if s and s.OnShow then
 		s:OnShow(arg)
@@ -28464,6 +29088,7 @@ function Menu.Init(remote)
 			Confirm.Ask({ Title = "YOU WERE AWAY", Text = a, Yes = "OK", No = false })
 		elseif msg == "Settings" then
 			SettingsScreen.Apply(a)
+			TitleScreen.Seen(type(a) == "table" and a.SeenTitle == true)
 		elseif msg == "AdminResult" and type(a) == "table" then
 			AdminPanel.Result(a)
 			Menu.Toast(tostring(a.Text or ""))
@@ -28518,6 +29143,9 @@ function Menu.Init(remote)
 	dataCheck()
 	net:FireServer("GetProfile")
 	UIS.InputBegan:Connect(function(io, processed)
+		if TitleScreen.Press() then -- PRESS ANY KEY
+			return
+		end
 		if BootTransition.Playing then -- any key, click or tap skips the 8-bit wipe
 			BootTransition.Skip()
 			return
@@ -28530,7 +29158,7 @@ function Menu.Init(remote)
 		end
 		if Menu.Current == "Game" then
 			local k = io.KeyCode
-			MatchScreens.Skip() -- any key skips the versus screen
+			MatchScreens.Skip(k) -- any key skips the versus screen (ENTER a K.O. or an ultimate)
 			if k.Name == Input.Key("Pause") or k == Enum.KeyCode.ButtonStart or k == Enum.KeyCode.M then
 				Menu.Pause(not Menu.Paused)
 			elseif Menu.Paused and (k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB) then
@@ -28557,8 +29185,9 @@ function Menu.Init(remote)
 			MatchScreens.Step(now)
 			Tutorial.Step(now)
 		end
+		Cutscene.Gui().Enabled = Menu.Current == "Game"
 		QueueBox.Step()
-		TutorialPrompt.Step(now, Menu.Current == "Main" and not Menu.Busy and not BootTransition.Playing)
+		TutorialPrompt.Step(now, Menu.Current == "Main" and not Menu.Busy and not BootTransition.Playing and not TitleScreen.Playing)
 		DuelMusic.Volume = SettingsScreen.Music
 		DuelMusic.Step(Menu.Current, now - (Menu.LastStep or now))
 		Quality.Step(now - (Menu.LastStep or now), Menu.Current == "Game")
@@ -28581,12 +29210,21 @@ function Menu.Init(remote)
 		end
 	end)
 	Menu.Go("Main")
-	-- the 8-bit wipe into the menu; the menu's entrance (the logo slam) starts again as the wipe begins
-	BootTransition.Play(pg, function()
-		local m = Menu.Screens.Main
-		if Menu.Current == "Main" and m and m.OnShow then
-			m:OnShow()
+	-- the title screen over the empty shrine, then the 8-bit wipe into the menu; the menu's entrance (the logo slam)
+	-- starts again as the wipe begins
+	gui.Enabled = false
+	TitleScreen.Play(pg, function()
+		gui.Enabled = true
+		if not TitleScreen.WasSeen then -- (next time: the short one)
+			TitleScreen.Seen(true)
+			net:FireServer("SeenTitle")
 		end
+		BootTransition.Play(pg, function()
+			local m = Menu.Screens.Main
+			if Menu.Current == "Main" and m and m.OnShow then
+				m:OnShow()
+			end
+		end)
 	end)
 end
 
@@ -29959,12 +30597,13 @@ Phone.Specs = {
 	Hud = { Box = "", Away = { "Ability1_#", "Ability2_#", "Ability3_#", "Plate" }, Put = HUD },
 	TrainingPanel = { Box = "", Away = { "Inputs" }, Put = { { "Frames", 160, 84, 320, 62, Kids = { Title = { 8, 4, 150, 15 }, Result = { 160, 4, 152, 15 }, Body = { 8, 24, 304, 34, Wrap = true } } } } },
 	Pause = { Box = "", Put = { { "Title", 180, 12, 280, 26 } } }, -- (its buttons: Menu.LayoutPause)
-	Results = { Box = "", Away = { "Stats.HeadBar" }, Put = {
-		{ "Outcome", 120, 8, 400, 22 }, { "WinnerTitle", 120, 88, 400, 15 },
+	Results = { Box = "", Away = { "Stats.HeadBar", "WinnerTitle" }, Put = {
+		{ "Outcome", 120, 8, 400, 22 }, 
 		{ "Spot", -21, 108, 256, 216 }, { "Rings", 17, 126, 180, 180 }, { "ArtBox", -2, 103, 218, 180 }, { "VictoryFx", -53, 54, 320, 238 }, { "Step1", 43, 279, 128, 13 }, { "Step2", 24, 290, 166, 13 }, { "Step3", 5, 301, 205, 14 },
-		{ "Stats", 236, 112, 396, 74, Kids = { S11 = { 40, 5, 120, 15 }, S12 = { 180, 5, 90, 15 }, S13 = { 290, 5, 100, 15 }, Row2 = { 4, 22, 388, 24 }, Row3 = { 4, 48, 388, 24 },
+		{ "LoserBox", 0, 210, 70, 96 }, { "Quote", 236, 84, 396, 36, Kids = { Line = { 6, 2, 384, 32, Wrap = true } } },
+		{ "Stats", 236, 123, 396, 74, Kids = { S11 = { 40, 5, 120, 15 }, S12 = { 180, 5, 90, 15 }, S13 = { 290, 5, 100, 15 }, Row2 = { 4, 22, 388, 24 }, Row3 = { 4, 48, 388, 24 },
 			S21 = { 40, 26, 120, 16 }, S22 = { 180, 26, 90, 16 }, S23 = { 290, 26, 100, 16 }, S31 = { 40, 52, 120, 16 }, S32 = { 180, 52, 90, 16 }, S33 = { 290, 52, 100, 16 } } },
-		{ "Rewards", 236, 192, 396, 108, Kids = { Head = { 0, 0, 396, 20, Kids = { Title = { 6, 3, 104, 14 }, Total = { 116, 3, 274, 14 } } }, List = { 6, 22, 384, 84 } } },
+		{ "Rewards", 236, 200, 396, 103, Kids = { Head = { 0, 0, 396, 20, Kids = { Title = { 6, 3, 104, 14 }, Total = { 116, 3, 274, 14 } } }, List = { 6, 22, 384, 80 } } },
 		{ "Btn_REMATCH", 8, 306, 150, 50 }, { "Btn_CHARACTERS", 166, 306, 158, 50 }, { "Btn_MAINMENU", 332, 306, 150, 50 }, { "Btn_REPORT", 490, 306, 142, 50 },
 	} },
 	StageCard = { Box = "", At = { 20, 64, 600, 64 }, Away = { "Kicker" }, Put = { { "MapName", 14, 6, 570, 32 }, { "Tagline", 14, 46, 580, 15 } } },
@@ -32581,6 +33220,14 @@ function RankView.Build(gui)
 	ui.Head = Kit.text(ui.Veil, { Name = "Head", Text = "", ZIndex = 57, Position = UDim2.fromScale(0.1, 0.05), Size = UDim2.fromScale(0.8, 0.09), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	ui.Emblem = RankView.Emblem(ui.Veil, 0, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.46, 0.46), ZIndex = 56 })
 	ui.EmblemScale = Kit.make("UIScale", { Scale = 1 }, ui.Emblem)
+	-- the pieces it breaks into: 24 square shards on a 6 x 4 grid, each with its own way out
+	ui.Shards = {}
+	local rng = Random.new(11)
+	for i = 1, 24 do
+		local gx, gy = ((i - 1) % 6 - 2.5) / 6, ((i - 1) // 6 - 1.5) / 4
+		local s = 0.05 + rng:NextInteger(0, 2) * 0.0125
+		ui.Shards[i] = { I = i, X = 0.5 + gx * 0.4, Y = 0.5 + gy * 0.4, Dx = gx * 1.1 + rng:NextNumber(-0.08, 0.08), Dy = gy * 1.1 + rng:NextNumber(-0.08, 0.08), F = Kit.make("Frame", { Name = "Shard" .. i, Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(s, s), ZIndex = 56 }, ui.RayBox) }
+	end
 	ui.Name = Kit.text(ui.Veil, { Name = "Rank", Text = "", ZIndex = 57, Position = UDim2.fromScale(0.1, 0.68), Size = UDim2.fromScale(0.8, 0.085), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	ui.Sub = Kit.text(ui.Veil, { Name = "Sub", Text = "", ZIndex = 57, Position = UDim2.fromScale(0.1, 0.785), Size = UDim2.fromScale(0.8, 0.045) })
 	ui.Gift = Kit.text(ui.Veil, { Name = "Gift", Text = "", TextColor3 = C.Gold, ZIndex = 57, Position = UDim2.fromScale(0.05, 0.845), Size = UDim2.fromScale(0.9, 0.042) })
@@ -32593,7 +33240,8 @@ end
 
 local function present(p)
 	RankView.Open, RankView.Item, RankView.At = true, p, os.clock()
-	RankView.Boom = false
+	RankView.Boom, RankView.Broke = false, false
+	local old = Rank.Tiers[p.From or p.Tier]
 	local t = Rank.Tiers[p.Tier]
 	local color = t and t.Color or C.Paper
 	ui.Head.Text, ui.Head.TextColor3 = p.Head, p.Down and C.Dim or C.Gold
@@ -32603,6 +33251,7 @@ local function present(p)
 	for _, r in ipairs(ui.Rays) do
 		r.BackgroundColor3 = color
 	end
+	ui.OldColor, ui.NewColor = old and old.Color or C.Paper, color
 	ui.RayBox.Visible = not p.Down
 	ui.Veil.Visible = true
 end
@@ -32673,29 +33322,51 @@ function RankView.OnKey(k)
 end
 
 -- 0 the old emblem shakes, 0.7 it bursts into the new one, then it settles; a drop just sinks in
+-- UP: the old emblem shakes, cracks and flies apart (0.7 s), the pieces turn round and the new one is there in a burst
+-- of light with its rays. DOWN: it sinks and dims, no show.
+local BREAK, FORM = 0.45, 0.95
 function RankView.Step(now)
 	if not RankView.Open then
 		return
 	end
 	local p, t = RankView.Item, now - RankView.At
 	local still = Kit.ReduceMotion
-	local burst = (p.Down or still) and 0 or 0.7
-	if t >= burst and not RankView.Boom then
+	local quick = p.Down or still
+	local form = quick and 0 or FORM
+	if not quick and t >= BREAK and not RankView.Broke then
+		RankView.Broke = true
+		UISound.Play("GuardBreak")
+	end
+	if t >= form and not RankView.Boom then
 		RankView.Boom = true
 		RankView.Set(ui.Emblem, p.Tier)
-		UISound.Play(p.Down and "Back" or "Confirm")
+		UISound.Play(p.Down and "Back" or "Ko")
 	end
-	local after = t - burst
+	local after = t - form
+	local flying = not quick and t >= BREAK and after < 0
+	ui.Emblem.Visible = not flying
+	for _, s in ipairs(ui.Shards) do
+		s.F.Visible = flying
+		if flying then
+			-- out for the first half (still the old colour), back in for the second (already the new one)
+			local k = (t - BREAK) / (FORM - BREAK)
+			local d = k < 0.5 and 1 - (1 - k * 2) ^ 3 or 1 - ((k - 0.5) * 2) ^ 3
+			s.F.Position = UDim2.fromScale(math.floor((s.X + s.Dx * d) * 64 + 0.5) / 64, math.floor((s.Y + s.Dy * d) * 64 + 0.5) / 64)
+			s.F.BackgroundColor3 = (s.I % 4 == 0) and C.Paper or (k < 0.5 and ui.OldColor or ui.NewColor)
+		end
+	end
 	local jump = p.Down and 1 - 0.06 * math.clamp(after / 0.4, 0, 1) or 1 + 0.5 * math.max(0, 1 - after / 0.25) ^ 2
-	ui.EmblemScale.Scale = after < 0 and 0.8 + 0.05 * math.sin(t * 60) or (still and 1 or jump)
+	ui.EmblemScale.Scale = after < 0 and 0.85 + 0.05 * math.sin(t * 60) or (still and 1 or jump)
 	ui.Emblem.Position = UDim2.fromScale(0.5 + (after < 0 and math.sin(t * 47) * 0.004 or 0), 0.42 + (p.Down and not still and 0.02 * math.clamp(after / 0.4, 0, 1) or 0))
-	ui.Flash.BackgroundTransparency = (after >= 0 and after < 0.35 and not p.Down and not still) and Kit.flash(after / 0.35) or 1
+	local flash = (after >= 0 and after < 0.35) and after / 0.35 or (flying and t - BREAK < 0.1) and 0.3 + (t - BREAK) * 7 or 1
+	ui.Flash.BackgroundTransparency = quick and 1 or Kit.flash(math.min(flash, 1))
 	for i, r in ipairs(ui.Rays) do
-		r.Rotation = i * 22.5 + (still and 0 or t * 14)
+		r.Rotation = i * 22.5 + (still and 0 or math.floor(t * 14 / 3) * 3)
 		r.BackgroundTransparency = after < 0 and 1 or 0.84
 	end
 	local show = after > 0.25
 	ui.Name.Visible = after >= 0
+	ui.Name.Size = UDim2.fromScale(0.8, 0.085 * ((still or p.Down) and 1 or 1 + 0.8 * math.max(0, 1 - after / 0.16)))
 	ui.Sub.Visible, ui.Gift.Visible = show, show
 	ui.Hint.Visible = after > 0.7
 end
@@ -33009,6 +33680,392 @@ function RewardBox.Step(now, showing)
 end
 
 return RewardBox
+]==],
+["Scenes"] = [==[--[[
+	SCENES  (StarterPlayerScripts.Duels.Scenes)   every cutscene as data (played by Cutscene.lua, see its header)
+	Times are seconds from the scene's start, places are cells on a 480 x 270 grid (240, 135 = the middle).
+	  Title / TitleShort   joining: the lantern, the shrine, the logo, PRESS ANY KEY        (TitleScreen.lua)
+	  Versus / Versus4     before a match, 1V1 and 2V2                                    (MatchScreens.lua)
+	  Round, Final, Fight  the round's start; FIGHT! begins on the frame control is given (MatchScreens.lua)
+	  Ko, Perfect, Time, Draw   the round's end                                           (MatchScreens.lua)
+	  Ultimate             once an ultimate's opening hit connects                        (Fx.lua)
+	The ctx each one is given is listed above it.
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+
+local Scenes = {}
+local C = DuelConfig.Ui
+local R, U = DuelConfig.Rounds, DuelConfig.UltCine
+local WHITE, BLACK, RED = Color3.new(1, 1, 1), Color3.new(0, 0, 0), Color3.fromRGB(214, 30, 44)
+
+local function add(list, more)
+	for _, t in ipairs(more) do
+		table.insert(list, t)
+	end
+	return list
+end
+
+-- ===== VERSUS =====
+-- ctx: P = { [slot] = { Id, Name, Title, Accent, Dark, Who, Tier, RankText, Skin, Motif, C1, C2 } }, Rival, Map, Line
+local V = R.VersusTime
+local function half(side) -- one side of the split: the colour, the fighter's own emblems drifting, the hot edge
+	local dir = side == 1 and -1 or 1
+	local who = function(ctx)
+		return ctx.P[side]
+	end
+	local x = side == 1 and 98 or 382
+	return {
+		{ Kind = "Box", Id = "Half" .. side, Z = 1, In = 0.1, Turn = side == 1 and 0 or 180, Color = function(ctx)
+			return who(ctx).Dark
+		end, Shade = 0.5, Keys = { { 0.1, X = x + dir * 330, Y = 135, W = 300, H = 460, R = 12 }, { 0.36, X = x, E = "Out" }, { V, X = x } } },
+		{ Kind = "Pattern", Id = "Pattern" .. side, Z = 2, In = 0.3, Count = 6, Cell = 0.24, Alpha = 0.72, Motif = function(ctx)
+			return who(ctx).Motif
+		end, Color = function(ctx)
+			return who(ctx).C1
+		end, Color2 = function(ctx)
+			return who(ctx).C2
+		end, Keys = { { 0, X = side == 1 and 110 or 370, Y = 135, W = 220, H = 270 } } },
+		{ Kind = "Box", Id = "Edge" .. side, Z = 3, In = 0.1, Color = function(ctx)
+			return who(ctx).Accent
+		end, Keys = { { 0.1, X = 240 + dir * 330, Y = 135, W = 7, H = 460, R = 12 }, { 0.36, X = 240 + dir * 5 }, { V, X = 240 + dir * 5 } } },
+	}
+end
+
+-- one fighter on their side: art with a smear and an overshoot, rim light, and the name card
+-- o: X, Y (feet), W, H of the art; CX, CY of the card; CW its width; At = when they arrive
+local function entrant(slot, o)
+	local dir = o.X < 240 and -1 or 1
+	local at = o.At
+	local function p(key)
+		return function(ctx)
+			return ctx.P[slot] and ctx.P[slot][key]
+		end
+	end
+	local here = function(ctx)
+		return ctx.P[slot] ~= nil
+	end
+	local align = dir < 0 and "Left" or "Right"
+	local ax = dir < 0 and 0 or 1
+	local cx, cy, cw = o.CX, o.CY, o.CW
+	local small = o.Small
+	local list = {
+		-- the smear: long bars of their colour that shrink into the pose
+		{ Kind = "Box", Z = 4, If = here, In = at, Out = at + 0.2, AY = 1, Color = p("Accent"), Keys = { { at, X = o.X + dir * 120, Y = o.Y - 20, W = 200, H = o.H * 0.5, A = 0.3 }, { at + 0.2, X = o.X, W = 30, A = 0.85 } } },
+		{ Kind = "Box", Z = 4, If = here, In = at, Out = at + 0.16, AY = 1, Color = WHITE, Keys = { { at, X = o.X + dir * 140, Y = o.Y - o.H * 0.45, W = 220, H = 8, A = 0.2 }, { at + 0.16, X = o.X, W = 20, A = 0.6 } } },
+	}
+	for _, rim in ipairs({ true, false }) do -- the light behind them, then the fighter
+		table.insert(list, { Kind = "Art", Id = (rim and "Rim" or "Art") .. slot, Z = rim and 5 or 6, If = here, In = at, AY = 1, Fighter = p("Id"), Skin = p("Skin"), Anim = "block_hold", Mirror = function()
+			return dir > 0
+		end, Tint = rim and p("Accent") or nil, Keys = {
+			{ at, X = o.X + dir * 220 + (rim and dir * 3 or 0), Y = o.Y - (rim and 2 or 0), W = o.W, H = o.H },
+			{ at + 0.16, X = o.X - dir * 16 + (rim and dir * 3 or 0), E = "Out" },
+			{ at + 0.28, X = o.X + (rim and dir * 3 or 0) },
+			{ V, X = o.X + dir * 4 + (rim and dir * 3 or 0), E = "Linear" },
+		} })
+	end
+	return add(list, {
+		{ Kind = "Box", Id = "Plate" .. slot, Z = 7, If = here, In = at + 0.3, AX = ax, Color = C.Ink, Stroke = 2, StrokeColor = p("Accent"), Keys = { { at + 0.3, X = cx, Y = cy, W = cw, H = small and 40 or 62, S = 1.5 }, { at + 0.42, S = 1, E = "In" } } },
+		{ Kind = "Box", Z = 8, If = here, In = at + 0.42, AX = ax, Color = p("Accent"), Keys = { { at + 0.42, X = cx, Y = cy + (small and 18 or 29), W = 0, H = 4 }, { at + 0.6, W = cw } } },
+		{ Kind = "Text", Id = "Name" .. slot, Z = 9, If = here, In = at + 0.3, AX = ax, Align = align, Color = p("Accent"), Text = p("Name"), Keys = { { at + 0.3, X = cx - dir * 7, Y = cy - (small and 8 or 16), W = cw - 14, H = small and 16 or 22, S = 1.5 }, { at + 0.42, S = 1, E = "In" } } },
+		{ Kind = "Text", Id = "Title" .. slot, Z = 9, If = function(ctx)
+			return ctx.P[slot] ~= nil and not small
+		end, In = at + 0.45, AX = ax, Align = align, Color = C.Gold, Stroke = 2, Text = p("Title"), Keys = { { at + 0.45, X = cx - dir * 7, Y = cy + 4, W = cw - 14, H = 12, T = 0 }, { at + 0.85, T = 1, E = "Linear" } } },
+		{ Kind = "Text", Id = "Who" .. slot, Z = 9, If = here, In = at + 0.5, AX = ax, Align = align, Color = C.Paper, Stroke = 2, Text = p("Who"), Keys = { { 0, X = cx - dir * 7, Y = cy + (small and 9 or 19), W = cw - 14, H = 12 } } },
+		{ Kind = "Emblem", Id = "Emblem" .. slot, Z = 9, In = at + 0.6, If = function(ctx)
+			return ctx.P[slot] ~= nil and (ctx.P[slot].Tier or 0) > 0
+		end, Tier = p("Tier"), Keys = { { at + 0.6, X = cx - dir * (cw - 20), Y = cy - (small and 0 or 50), W = 34, H = small and 28 or 36, S = 2 }, { at + 0.72, S = 1, E = "In" } } },
+		{ Kind = "Text", Id = "Rank" .. slot, Z = 9, In = at + 0.75, If = function(ctx)
+			return ctx.P[slot] ~= nil and ctx.P[slot].RankText ~= nil and not small
+		end, Color = C.Paper, Stroke = 2, Text = p("RankText"), Keys = { { 0, X = cx - dir * (cw - 104), Y = cy - 40, W = 124, H = 12 } } },
+	})
+end
+
+local function eyes(slot, y, from)
+	local function p(key)
+		return function(ctx)
+			return ctx.P[slot][key]
+		end
+	end
+	local dir = slot == 1 and 1 or -1
+	return {
+		{ Kind = "Box", Z = 14, In = from, Out = from + 0.42, Color = BLACK, Stroke = 2, StrokeColor = p("Accent"), Keys = { { from, X = 240, Y = y, W = 490, H = 0 }, { from + 0.07, H = 58 }, { from + 0.34, H = 58 }, { from + 0.42, H = 0, E = "In" } } },
+		{ Kind = "Lines", Z = 15, In = from + 0.05, Out = from + 0.36, Count = 4, Color = p("Accent"), Dir = dir, Keys = { { 0, X = 240, Y = y, W = 480, H = 50 } } },
+		{ Kind = "Face", Id = "Eyes" .. slot, Eyes = true, Z = 16, In = from + 0.05, Out = from + 0.36, Fighter = p("Id"), Skin = p("Skin"), Side = -dir, Keys = { { from + 0.05, X = 240 - dir * 26, Y = y, W = 300, H = 54 }, { from + 0.36, X = 240 + dir * 10, E = "Linear" } } },
+	}
+end
+
+local function versus(four)
+	local t = {
+		{ Kind = "Box", Z = 0, Color = C.Ink, Out = V - 0.24, Keys = { { 0, W = 480, H = 270 } } },
+		-- the crack: a white line runs down the screen and splits it
+		{ Kind = "Box", Id = "Crack", Z = 4, Out = 0.3, Color = WHITE, Keys = { { 0, W = 3, H = 0, R = 12 }, { 0.1, H = 460, E = "In" }, { 0.16, W = 12 }, { 0.3, W = 1, A = 1 } } },
+		{ Kind = "Sound", At = 0, Name = "Swing", Pitch = 0.7 },
+		{ Kind = "Sound", At = 0.1, Name = "GuardBreak", Pitch = 0.9 },
+		{ Kind = "Shake", At = 0.1, Amount = 0.2, Len = 0.2 },
+		{ Kind = "Duck", Out = V },
+	}
+	add(t, half(1))
+	add(t, half(2))
+	if four then
+		add(t, entrant(3, { X = 62, Y = 216, W = 130, H = 150, At = 0.36, CX = 8, CY = 236, CW = 140, Small = true }))
+		add(t, entrant(1, { X = 142, Y = 190, W = 150, H = 160, At = 0.24, CX = 8, CY = 192, CW = 140, Small = true }))
+		add(t, entrant(4, { X = 418, Y = 216, W = 130, H = 150, At = 0.42, CX = 472, CY = 236, CW = 140, Small = true }))
+		add(t, entrant(2, { X = 338, Y = 190, W = 150, H = 160, At = 0.3, CX = 472, CY = 192, CW = 140, Small = true }))
+	else
+		add(t, entrant(1, { X = 108, Y = 224, W = 210, H = 196, At = 0.24, CX = 10, CY = 221, CW = 196 }))
+		add(t, entrant(2, { X = 372, Y = 224, W = 210, H = 196, At = 0.32, CX = 470, CY = 221, CW = 196 }))
+	end
+	add(t, {
+		{ Kind = "Text", Id = "VS", Z = 12, In = 0.95, Text = four and "2 VS 2" or "VS", Color = C.Gold, Stroke = 6, Keys = { { 0.95, X = 240, Y = 122, W = four and 150 or 90, H = four and 44 or 66, S = 3.2, R = -14 }, { 1.08, S = 0.9, R = 0, E = "In" }, { 1.2, S = 1 } } },
+		{ Kind = "Px", Z = 11, In = 1.07, Out = 1.6, Shape = "Burst", Color = C.Gold, Fps = 16, Keys = { { 0, X = 240, Y = 122, W = 190, H = 190 } } },
+		{ Kind = "Flash", At = 1.07, Len = 0.16, Alpha = 0.35, Z = 13 },
+		{ Kind = "Shake", At = 1.07, Amount = 0.45, Len = 0.3 },
+		{ Kind = "Sound", At = 1.07, Name = "Ko", Pitch = 1.1 },
+		{ Kind = "Sound", At = 0.28, Name = "Dash" },
+		{ Kind = "Sound", At = 0.36, Name = "Dash", Pitch = 0.9 },
+	})
+	if not four then
+		add(t, eyes(1, 74, 1.42))
+		add(t, eyes(2, 160, 1.5))
+		add(t, { { Kind = "Sound", At = 1.42, Name = "Swing", Pitch = 1.2 }, { Kind = "Flash", At = 1.42, Len = 0.1, Alpha = 0.6, Z = 13 } })
+	end
+	local rival = function(ctx)
+		return ctx.Rival ~= nil
+	end
+	add(t, {
+		{ Kind = "Box", Z = 10, In = 1.95, If = rival, Color = C.Ink, Keys = { { 1.95, X = 240, Y = 178, W = 0, H = 22, A = 0.1 }, { 2.08, W = 300 } } },
+		{ Kind = "Text", Id = "Rival", Z = 11, In = 2, If = rival, Color = C.Paper, Stroke = 2, Text = function(ctx)
+			return ctx.Rival
+		end, Keys = { { 2, X = 240, Y = 178, W = 286, H = 12, T = 0 }, { 2.4, T = 1, E = "Linear" } } },
+		{ Kind = "Box", Z = 10, In = 1.2, Color = C.Ink, Keys = { { 1.2, X = 240, Y = 284, W = 180, H = 20 }, { 1.35, Y = 260 } } },
+		{ Kind = "Text", Id = "Map", Z = 11, In = 1.3, Color = C.Gold, Stroke = 2, Text = function(ctx)
+			return ctx.Map
+		end, Keys = { { 0, X = 240, Y = 260, W = 172, H = 11 } } },
+		{ Kind = "Text", Id = "Stage", Z = 11, In = 0.6, If = function(ctx)
+			return ctx.Line ~= nil
+		end, Color = C.Gold, Stroke = 2, Text = function(ctx)
+			return ctx.Line
+		end, Keys = { { 0, X = 240, Y = 14, W = 130, H = 11 } } },
+		-- the pixels close over it all and break away into the arena
+		{ Kind = "Shatter", Id = "Shatter", Z = 17, In = V - 0.36, Cover = 0.12, Keys = { { 0, W = 480, H = 270 } } },
+		{ Kind = "Sound", At = V - 0.26, Name = "Wipe" },
+	})
+	return { Name = "Versus", Length = V + 0.3, Hold = V - 0.24, Tracks = t }
+end
+Scenes.Versus = versus(false)
+Scenes.Versus4 = versus(true)
+for _, s in ipairs({ Scenes.Versus, Scenes.Versus4 }) do -- (everything but the blocks is gone before they break away)
+	for _, t in ipairs(s.Tracks) do
+		if t.Kind ~= "Shatter" and t.Kind ~= "Sound" and t.Kind ~= "Shake" and t.Kind ~= "Flash" then
+			t.Out = math.min(t.Out or math.huge, s.Hold)
+		end
+	end
+end
+
+-- ===== THE ROUND =====
+-- ctx: Text ("ROUND 1"). Stamped over a torn band; it leaves as FIGHT! begins
+local function round(name, len, tracks)
+	return { Name = name, Length = len, Tracks = add({
+		{ Kind = "Box", Id = "Band", Z = 1, Color = C.Ink, Keys = { { 0, X = 240, Y = 112, W = 0, H = 54, A = 0.12, R = -2 }, { 0.12, W = 500 }, { len - 0.12, W = 500, H = 54 }, { len, H = 0, E = "In" } } },
+		{ Kind = "Box", Z = 2, Color = C.Red, Keys = { { 0, X = -240, Y = 137, W = 480, H = 4, R = -2 }, { 0.18, X = 240 }, { len - 0.12, X = 240 }, { len, X = 720, E = "In" } } },
+		{ Kind = "Box", Z = 2, Color = C.Gold, Keys = { { 0, X = 720, Y = 87, W = 480, H = 4, R = -2 }, { 0.18, X = 240 }, { len - 0.12, X = 240 }, { len, X = -240, E = "In" } } },
+	}, tracks) }
+end
+local roundLen = R.IntroTime
+local stamp = { Kind = "Text", Id = "Banner", Z = 4, In = 0.06, Color = C.Paper, Stroke = 5, Text = function(ctx)
+	return ctx.Text
+end, Keys = { { 0.06, X = 240, Y = 112, W = 330, H = 38, S = 2.4, A = 0.6 }, { 0.2, S = 1, A = 0, E = "In" }, { roundLen - 0.12, S = 1 }, { roundLen, S = 0.6, A = 1 } } }
+Scenes.Round = round("Round", roundLen, {
+	stamp,
+	{ Kind = "Sound", At = 0.02, Name = "Round" },
+	{ Kind = "Shake", At = 0.2, Amount = 0.15, Len = 0.15 },
+})
+local final = table.clone(stamp)
+final.Color = C.Gold
+Scenes.Final = round("Final", roundLen, {
+	final,
+	{ Kind = "Px", Z = 3, In = 0.18, Out = 0.6, Shape = "Bolt", Color = C.Cyan, Fps = 16, Keys = { { 0, X = 96, Y = 104, W = 170, H = 170 } } },
+	{ Kind = "Px", Z = 3, In = 0.42, Out = 0.9, Shape = "Bolt", Color = C.Cyan, Fps = 16, Mirror = true, Keys = { { 0, X = 384, Y = 104, W = 170, H = 170 } } },
+	{ Kind = "Flash", At = 0.18, Len = 0.12, Alpha = 0.45, Z = 0, Color = C.Cyan },
+	{ Kind = "Flash", At = 0.42, Len = 0.12, Alpha = 0.6, Z = 0, Color = C.Cyan },
+	{ Kind = "Sound", At = 0.02, Name = "Round", Pitch = 0.85 },
+	{ Kind = "Sound", At = 0.18, Name = "Shot", Pitch = 0.6 },
+	-- the heartbeat: two beats, twice (the low thud of a heavy hit, far down)
+	{ Kind = "Sound", At = 0.6, Name = "HitHeavy", Pitch = 0.4 },
+	{ Kind = "Sound", At = 0.8, Name = "HitHeavy", Pitch = 0.35 },
+	{ Kind = "Sound", At = 1.1, Name = "HitHeavy", Pitch = 0.4 },
+	{ Kind = "Sound", At = 1.3, Name = "HitHeavy", Pitch = 0.35 },
+	{ Kind = "Box", Id = "Pulse", Z = 0, In = 0.6, Color = RED, Keys = { { 0.6, W = 480, H = 270, A = 0.75 }, { 0.8, A = 1 }, { 0.81, A = 0.8 }, { 1.05, A = 1 }, { 1.1, A = 0.75 }, { 1.3, A = 1 }, { 1.31, A = 0.8 }, { 1.5, A = 1 } } },
+	{ Kind = "Shake", At = 0.2, Amount = 0.3, Len = 0.25 },
+	{ Kind = "Duck", Out = roundLen },
+})
+-- FIGHT! starts with the fight itself (its first frame is the first frame anyone can move)
+Scenes.Fight = { Name = "Fight", Length = 0.6, Tracks = {
+	{ Kind = "Px", Z = 1, Out = 0.45, Shape = "Burst", Color = C.Gold, Fps = 18, Keys = { { 0, X = 240, Y = 112, W = 230, H = 230 } } },
+	{ Kind = "Text", Id = "Banner", Z = 3, Color = C.Gold, Stroke = 6, Text = "FIGHT!", Keys = { { 0, X = 240, Y = 112, W = 290, H = 54, S = 0.5 }, { 0.1, S = 1.12 }, { 0.2, S = 1 }, { 0.4, S = 1, A = 0 }, { 0.6, S = 1.5, A = 1, E = "In" } } },
+	{ Kind = "Sound", At = 0, Name = "Fight" },
+	{ Kind = "Shake", At = 0, Amount = 0.25, Len = 0.2 },
+} }
+
+-- ===== THE ROUND'S END =====
+-- ctx: Text, Sub ("KODI TAKES THE ROUND"), Slot (the winner's side, 0 = nobody), Color
+local function ending(name, tracks)
+	return { Name = name, Length = R.KoTime, Tracks = add({
+		{ Kind = "Text", Id = "Sub", Z = 6, In = 1.05, Color = C.Paper, Stroke = 3, Text = function(ctx)
+			return ctx.Sub
+		end, Keys = { { 1.05, X = 240, Y = 156, W = 320, H = 13, T = 0 }, { 1.4, T = 1, E = "Linear" } } },
+		{ Kind = "Duck", Out = R.KoTime },
+	}, tracks) }
+end
+local function slam(at, w, h, color)
+	return { Kind = "Text", Id = "Banner", Z = 5, In = at, Color = color, Stroke = 7, Text = function(ctx)
+		return ctx.Text
+	end, Keys = { { at, X = 240, Y = 112, W = w, H = h, S = 3.4, R = -8 }, { at + 0.14, S = 0.92, R = 0, E = "In" }, { at + 0.24, S = 1 } } }
+end
+local function smash(perfect) -- black and red frames, then K.O. hits the screen and it cracks
+	local t = {
+		{ Kind = "Flash", Id = "K1", Strobe = true, Hard = true, Z = 8, At = 0, Len = 0.034, Alpha = 0.05, Color = BLACK },
+		{ Kind = "Flash", Id = "K2", Strobe = true, Hard = true, Z = 8, At = 0.034, Len = 0.034, Alpha = 0.1, Color = RED },
+		{ Kind = "Flash", Id = "K3", Strobe = true, Hard = true, Z = 8, At = 0.068, Len = 0.034, Alpha = 0.05, Color = BLACK },
+		{ Kind = "Box", Z = 0, Color = RED, Keys = { { 0, W = 480, H = 270, A = 0.7 }, { 0.6, A = 1, E = "Linear" } } },
+		slam(0.34, 250, 78, perfect and C.Gold or C.Red),
+		{ Kind = "Px", Z = 3, In = 0.48, Out = 1.6, Shape = "Crack", Color = WHITE, Fps = 7, Keys = { { 0, X = 170, Y = 118, W = 210, H = 210 } } },
+		{ Kind = "Px", Z = 3, In = 0.48, Out = 1.6, Shape = "Crack", Color = WHITE, Fps = 7, Mirror = true, Keys = { { 0, X = 318, Y = 104, W = 190, H = 190 } } },
+		{ Kind = "Flash", At = 0.48, Len = 0.14, Alpha = 0.4, Z = 7 },
+		{ Kind = "Shake", At = 0, Amount = 0.35, Len = 0.3 },
+		{ Kind = "Shake", At = 0.48, Amount = 0.7, Len = 0.4 },
+		{ Kind = "Sound", At = 0, Name = "HitHeavy", Pitch = 0.7 },
+		{ Kind = "Sound", At = 0.46, Name = "Ko" },
+	}
+	if perfect then
+		add(t, {
+			{ Kind = "Px", Z = 2, In = 0.5, Out = 1.2, Shape = "Ring", Color = C.Gold, Fps = 9, Keys = { { 0, X = 240, Y = 112, W = 330, H = 330 } } },
+			{ Kind = "Sound", At = 0.7, Name = "Confirm" },
+		})
+	end
+	return t
+end
+Scenes.Ko = ending("Ko", smash(false))
+Scenes.Perfect = ending("Perfect", smash(true))
+Scenes.Time = ending("Time", {
+	{ Kind = "Box", Z = 1, Color = C.Ink, Keys = { { 0, X = 240, Y = 112, W = 0, H = 70, A = 0.15 }, { 0.15, W = 480 } } },
+	slam(0.1, 200, 60, C.Paper),
+	{ Kind = "Shake", At = 0.24, Amount = 0.3, Len = 0.2 },
+	{ Kind = "Sound", At = 0.2, Name = "Round", Pitch = 0.8 },
+})
+Scenes.Draw = Scenes.Time
+
+-- ===== THE ULTIMATE =====
+-- ctx: Id, Skin, Side (-1 their picture is on the left), Name, Who, Accent, C1, C2, Motif, Motion, Dir, Total(), X1, X2
+-- (world places to look at), Blows (times), Final (time), Len
+local cut, name0 = U.Cut, 0.62 -- the name comes after the eyes
+local function k(key)
+	return function(ctx)
+		return ctx[key]
+	end
+end
+local function at(base, step) -- a place on their side of the screen
+	return function(ctx)
+		return 240 + ctx.Side * base + (step or 0) * ctx.Side
+	end
+end
+Scenes.Ultimate = { Name = "Ultimate", Length = 8, Tracks = {
+	-- the whole screen goes dark; two bars close in and stay until the last blow
+	{ Kind = "Box", Id = "Dim", Z = 0, Out = cut, Color = C.Ink, Keys = { { 0, W = 480, H = 270, A = 1 }, { 0.08, A = 0.06 } } },
+	{ Kind = "Box", Id = "BarTop", Z = 14, AY = 0, Color = BLACK, If = k("Scene"), Keys = { { 0, X = 240, Y = 0, W = 480, H = 0 }, { 0.12, H = 26 }, { cut, H = 26 }, { cut + 0.2, H = 18 } }, Out = 8 },
+	{ Kind = "Box", Id = "BarBottom", Z = 14, AY = 1, Color = BLACK, If = k("Scene"), Keys = { { 0, X = 240, Y = 270, W = 480, H = 0 }, { 0.12, H = 26 }, { cut, H = 26 }, { cut + 0.2, H = 18 } }, Out = 8 },
+	{ Kind = "Flash", At = 0, Len = 0.12, Alpha = 0.15, Z = 16 },
+	{ Kind = "Shake", At = 0, Amount = 0.4, Len = 0.25 },
+	{ Kind = "Sound", At = 0.02, Name = "Tech", Pitch = 0.6 },
+	-- the eyes
+	{ Kind = "Box", Id = "EyesBack", Z = 3, In = 0.1, Out = 0.66, Color = k("Dark"), Stroke = 3, StrokeColor = k("C2"), Keys = { { 0.1, X = 240, Y = 128, W = 490, H = 0 }, { 0.18, H = 92 }, { 0.58, H = 92 }, { 0.66, H = 0, E = "In" } } },
+	{ Kind = "Lines", Z = 4, In = 0.16, Out = 0.6, Count = 6, Color = k("C1"), Color2 = k("C2"), Dir = k("Dir"), Keys = { { 0, X = 240, Y = 128, W = 480, H = 86 } } },
+	{ Kind = "Face", Id = "Eyes", Eyes = true, Z = 5, In = 0.16, Out = 0.6, Fighter = k("Id"), Skin = k("Skin"), Side = k("Side"), Keys = { { 0.16, X = at(26), Y = 128, W = 440, H = 86 }, { 0.6, X = at(-10), E = "Linear" } } },
+	{ Kind = "Sound", At = 0.12, Name = "Swing", Pitch = 1.3 },
+	-- their picture on their own side, their emblems, the name on a band across the other
+	{ Kind = "Pattern", Id = "Pattern", Z = 2, In = 0.6, Out = cut, Count = 8, Cell = 0.22, Alpha = 0.55, Motif = k("Motif"), Color = k("C1"), Color2 = k("C2"), Motion = k("Motion"), Dir = k("Dir"), Keys = { { 0, W = 480, H = 270 } } },
+	{ Kind = "Box", Id = "Panel", Z = 3, In = 0.6, Out = cut, Color = k("Dark"), Keys = { { 0.6, X = at(440), Y = 135, W = 230, H = 460, R = 12 }, { 0.74, X = at(150) } } },
+	{ Kind = "Box", Id = "PanelEdge", Z = 4, In = 0.6, Out = cut, Color = k("C2"), Keys = { { 0.6, X = at(320), Y = 135, W = 8, H = 460, R = 12 }, { 0.74, X = at(36) } } },
+	{ Kind = "Face", Id = "Bust", Z = 5, In = 0.62, Out = cut, AY = 1, Fighter = k("Id"), Skin = k("Skin"), Side = k("Side"), Keys = { { 0.62, X = at(420), Y = 262, W = 240, H = 228 }, { 0.76, X = at(128), E = "Out" }, { cut, X = at(142), E = "Linear" } } },
+	{ Kind = "Box", Id = "NameBand", Z = 7, In = name0 + 0.12, Out = cut, Color = k("C1"), Keys = { { name0 + 0.12, X = 240, Y = 196, W = 0, H = 50, R = -4 }, { name0 + 0.24, W = 520 } } },
+	{ Kind = "Box", Z = 8, In = name0 + 0.16, Out = cut, Color = C.Ink, Keys = { { name0 + 0.16, X = 240, Y = 196, W = 0, H = 40, R = -4 }, { name0 + 0.28, W = 520 } } },
+	{ Kind = "Text", Id = "Who", Z = 10, In = name0 + 0.26, Out = cut, Color = C.Paper, Stroke = 3, Text = k("Who"), Keys = { { 0, X = 240, Y = 160, W = 200, H = 13, R = -4 } } },
+	{ Kind = "Text", Id = "UltName", Z = 11, In = name0 + 0.22, Out = cut, Color = k("C2"), Stroke = 5, Text = k("Name"), Keys = { { name0 + 0.22, X = 240, Y = 195, W = 400, H = 30, S = 2.2, R = -4 }, { name0 + 0.34, S = 1, E = "In" } } },
+	{ Kind = "Shake", At = name0 + 0.34, Amount = 0.5, Len = 0.25 },
+	{ Kind = "Flash", At = name0 + 0.34, Len = 0.1, Alpha = 0.55, Z = 12 },
+	{ Kind = "Sound", At = name0 + 0.32, Name = "Burst", Pitch = 0.9 },
+	{ Kind = "Flash", At = cut - 0.03, Len = 0.16, Alpha = 0.1, Z = 16 },
+	-- back in the arena: their colour over the stage, their emblems along the top and the bottom only
+	{ Kind = "Box", Id = "Tint", Z = 1, In = cut, If = k("Scene"), Color = k("C1"), Keys = { { cut, W = 480, H = 270, A = 0.84 } }, Out = 8 },
+	{ Kind = "Pattern", Id = "Edges", Z = 2, In = cut, Count = 8, Cell = 0.13, Alpha = 0.35, Band = 0.16, Motif = k("Motif"), Color = k("C1"), Color2 = k("C2"), Motion = k("Motion"), Dir = k("Dir"), Keys = { { 0, W = 480, H = 270 } } },
+	{ Kind = "Camera", At = 0, X = k("Middle") and function(ctx)
+		return ctx.Middle()
+	end },
+	{ Kind = "Duck", Out = 8 },
+} }
+
+-- the ending: how much it did (its own short scene, from the final blow). ctx: Total(), C2
+Scenes.UltEnd = { Name = "UltEnd", Length = U.Pose + 0.5, Tracks = {
+	{ Kind = "Flash", At = 0, Len = 0.2, Alpha = 0.1, Z = 8 },
+	{ Kind = "Shake", At = 0, Amount = 0.8, Len = 0.45 },
+	{ Kind = "Px", Z = 1, In = 0, Out = 0.6, Shape = "Ring", Color = k("C2"), Fps = 12, Keys = { { 0, X = 240, Y = 150, W = 300, H = 300 } } },
+	{ Kind = "Box", Z = 3, In = 0.16, Color = C.Ink, Keys = { { 0.16, X = 240, Y = 62, W = 0, H = 30, A = 0.1 }, { 0.28, W = 190 }, { U.Pose + 0.35, W = 190 }, { U.Pose + 0.5, W = 0, E = "In" } } },
+	{ Kind = "Text", Id = "Total", Z = 5, In = 0.2, Out = U.Pose + 0.4, Color = k("C2"), Stroke = 4, Text = "", Live = function(ctx)
+		return ctx.Total() .. " DAMAGE"
+	end, Keys = { { 0.2, X = 240, Y = 62, W = 170, H = 19, S = 2 }, { 0.32, S = 1, E = "In" } } },
+} }
+
+-- ===== THE TITLE =====
+-- ctx: (nothing). The menu's own stage is behind it; the logo is TitleScreen's
+Scenes.Title = { Name = "Title", Length = math.huge, Logo = 1.75, Press = 3.5, Tracks = {} }
+Scenes.TitleShort = { Name = "Title", Length = math.huge, Logo = 0.15, Press = 1, Tracks = {} }
+local function title(s, long)
+	local L = s.Logo
+	local t = s.Tracks
+	add(t, long and {
+		{ Kind = "Box", Id = "Night", Z = 0, Color = C.Ink, Keys = { { 0, W = 480, H = 270, A = 0 }, { 0.95, A = 0 }, { 1.05, A = 0.12, E = "Hold" }, { 1.2, A = 0.26, E = "Hold" }, { 1.35, A = 0.4, E = "Hold" }, { L, A = 0.45 } } },
+		-- a lantern: unlit, a spark, then its light spreading in three hard steps
+		{ Kind = "Box", Id = "Glow3", Z = 1, In = 0.62, Out = L, Color = Color3.fromRGB(110, 40, 40), Keys = { { 0.62, X = 240, Y = 120, W = 170, H = 150, A = 0.55 }, { 1.2, W = 230, H = 200, E = "Linear" }, { L, A = 1 } } },
+		{ Kind = "Box", Id = "Glow2", Z = 2, In = 0.52, Out = L, Color = Color3.fromRGB(200, 90, 40), Keys = { { 0.52, X = 240, Y = 120, W = 104, H = 96, A = 0.5 }, { L, A = 0.9 } } },
+		{ Kind = "Px", Id = "Spark", Z = 5, In = 0.3, Out = 0.9, Shape = "Burst", Color = C.Gold, Fps = 12, Keys = { { 0, X = 240, Y = 122, W = 60, H = 60 } } },
+		{ Kind = "Box", Z = 4, Out = L, Color = Color3.fromRGB(60, 44, 40), Keys = { { 0, X = 240, Y = 91, W = 26, H = 5 } } },
+		{ Kind = "Box", Z = 4, Out = L, Color = Color3.fromRGB(60, 44, 40), Keys = { { 0, X = 240, Y = 60, W = 2, H = 58 } } },
+		{ Kind = "Box", Id = "Paper", Z = 3, Out = L, Color = Color3.fromRGB(70, 30, 36), Stroke = 3, Keys = { { 0, X = 240, Y = 120, W = 40, H = 50 } } },
+		{ Kind = "Box", Id = "Lit", Z = 4, In = 0.42, Out = L, Color = C.Gold, Color2 = C.Red, Turn = 90, Keys = { { 0.42, X = 240, Y = 124, W = 8, H = 10 }, { 0.52, W = 24, H = 32, E = "Hold" }, { 0.62, W = 36, H = 46, E = "Hold" } } },
+		{ Kind = "Box", Z = 5, Out = L, Color = Color3.fromRGB(60, 44, 40), Keys = { { 0, X = 240, Y = 149, W = 26, H = 5 } } },
+		{ Kind = "Sound", At = 0.32, Name = "Lantern" },
+		{ Kind = "Sound", At = 1, Name = "Wipe", Pitch = 0.7 },
+	} or {
+		{ Kind = "Box", Id = "Night", Z = 0, Color = C.Ink, Keys = { { 0, W = 480, H = 270, A = 0.45 } } },
+	})
+	add(t, {
+		{ Kind = "Px", Id = "Dust1", Z = 8, In = L + 0.2, Out = L + 0.8, Shape = "Puff", Color = C.Paper, Fps = 10, Keys = { { 0, X = 120, Y = 178, W = 110, H = 110 } } },
+		{ Kind = "Px", Id = "Dust2", Z = 8, In = L + 0.2, Out = L + 0.8, Shape = "Puff", Color = C.Paper, Fps = 10, Mirror = true, Keys = { { 0, X = 360, Y = 178, W = 110, H = 110 } } },
+		{ Kind = "Flash", At = L + 0.2, Len = 0.14, Alpha = 0.4, Z = 9 },
+		{ Kind = "Shake", At = L + 0.2, Amount = 0.8, Len = 0.35 },
+		{ Kind = "Sound", At = L + 0.18, Name = "Ko", Pitch = 0.9 },
+	})
+	if long then -- the fighters, black against their own colour, a blink each
+		for i = 1, 4 do
+			local a = 2.35 + (i - 1) * 0.24
+			local function who(key)
+				return function(ctx)
+					return ctx.Cast[i][key]
+				end
+			end
+			add(t, {
+				{ Kind = "Box", Z = 2, In = a, Out = a + 0.22, Color = who("Accent"), Keys = { { a, X = 240, Y = 200, W = 480, H = 128, A = 0.25 }, { a + 0.22, A = 0.6, E = "Linear" } } },
+				{ Kind = "Art", Id = "Cast" .. i, Z = 3, In = a, Out = a + 0.22, AY = 1, Fighter = who("Id"), Anim = i % 2 == 0 and "J3" or "Heavy", Mirror = i % 2 == 0, Tint = BLACK, Keys = { { a, X = i % 2 == 0 and 350 or 130, Y = 262, W = 160, H = 130 }, { a + 0.22, X = i % 2 == 0 and 336 or 144, E = "Linear" } } },
+				{ Kind = "Sound", At = a, Name = "Swing", Pitch = 0.9 + i * 0.1 },
+			})
+		end
+	end
+end
+title(Scenes.Title, true)
+title(Scenes.TitleShort, false)
+
+return Scenes
 ]==],
 ["SeasonScreen"] = [==[--[[
 	SEASON SCREEN  (StarterPlayerScripts.Duels.SeasonScreen)   the season track
@@ -35139,6 +36196,136 @@ function SpriteViewer.Step(dt)
 end
 
 return SpriteViewer
+]==],
+["TitleScreen"] = [==[--[[
+	TITLE SCREEN  (StarterPlayerScripts.Duels.TitleScreen)   the first thing anyone sees
+	A lantern lights in the dark, the shrine comes up behind it, the PIXEL CLASH logo slams in with dust, a gold
+	shine crosses it, four fighters flash past as silhouettes, then PRESS ANY KEY (Scenes.Title, 3.5 s). Everyone who
+	has seen it once gets the short one (Scenes.TitleShort: the logo, 1 s): the game remembers it with the settings
+	(SeenTitle). A key does nothing for the first half second, then goes straight on, at any time.
+	With MENU MOTION: STILL it opens on its last picture.
+
+	TitleScreen.Play(playerGui, done) -> bool     done() runs as it closes (the wipe into the menu)
+	TitleScreen.Press() -> bool                   any key, click or tap; true while the title takes it
+	TitleScreen.Seen(yes)                         from the saved settings: seen before, so the short one
+	TitleScreen.Playing, TitleScreen.WasSeen
+]]
+local RS = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local Logo = require(script.Parent:WaitForChild("Logo"))
+local Cutscene = require(script.Parent:WaitForChild("Cutscene"))
+local Scenes = require(script.Parent:WaitForChild("Scenes"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+
+local TitleScreen = { Playing = false, WasSeen = false }
+local C = Kit.C
+local ui, conn, after = nil, nil, nil
+
+local function use(name, now)
+	local first = ui.Scene
+	if first then
+		first.Root:Destroy()
+	end
+	ui.Def = Scenes[name]
+	ui.Scene = Cutscene.Build(ui.Gui, ui.Def, 10)
+	local cast = {}
+	for i = 1, 4 do -- four different fighters
+		local r = DuelConfig.Roster[(ui.Pick + i * 5 - 1) % #DuelConfig.Roster + 1]
+		cast[i] = { Id = (ui.Pick + i * 5 - 1) % #DuelConfig.Roster + 1, Accent = r.Accent }
+	end
+	Cutscene.Bind(ui.Scene, { Cast = cast })
+	ui.T0 = now
+end
+
+local function close()
+	TitleScreen.Playing = false
+	if conn then
+		conn:Disconnect()
+		conn = nil
+	end
+	if ui then
+		ui.Gui:Destroy()
+		ui = nil
+	end
+	local f = after
+	after = nil
+	if f then
+		f()
+	end
+end
+
+function TitleScreen.Step(now)
+	if not ui then
+		return
+	end
+	local t = now - ui.T0
+	Cutscene.At(ui.Scene, t)
+	-- the logo: from far too big down onto the screen, then the gold shine
+	local k = math.clamp((t - ui.Def.Logo) / 0.2, 0, 1)
+	ui.Logo.Visible = t >= ui.Def.Logo
+	local s = Kit.ReduceMotion and 1 or 2.6 - 1.6 * k * k * k
+	ui.Logo.Size = UDim2.fromScale(0.62 * s, 0.42 * s)
+	Logo.Step(ui.Logo, math.max(0, t - ui.Def.Logo - 0.35))
+	ui.Press.Visible = t >= ui.Def.Press and (Kit.StillMenus or math.floor((t - ui.Def.Press) * 1.6) % 2 == 0)
+	Kit.MenuShake = t < ui.Def.Press + 0.5 and Cutscene.Shake(now) or nil
+end
+
+function TitleScreen.Play(playerGui, done)
+	if TitleScreen.Playing or not playerGui then
+		return false
+	end
+	TitleScreen.Playing = true
+	after = done
+	ui = { Pick = math.random(#DuelConfig.Roster) }
+	ui.Gui = Kit.make("ScreenGui", { Name = "DuelTitle", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 55 }, playerGui)
+	ui.Logo = Logo.Build(ui.Gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromScale(0.62, 0.42), Visible = false, ZIndex = 16 }, { ZIndex = 16, Center = true })
+	ui.Press = Kit.text(ui.Gui, { Name = "Press", Text = Kit.TouchOnly() and "TAP TO START" or "PRESS ANY KEY", Visible = false, TextColor3 = C.Paper, ZIndex = 20, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.82), Size = UDim2.fromScale(0.6, 0.045) })
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, ui.Press)
+	local now = os.clock()
+	use(TitleScreen.WasSeen and "TitleShort" or "Title", now)
+	if Kit.StillMenus then
+		ui.T0 = now - ui.Def.Press
+	end
+	conn = RunService.RenderStepped:Connect(function()
+		TitleScreen.Step(os.clock())
+	end)
+	TitleScreen.Step(now)
+	return true
+end
+
+function TitleScreen.Seen(yes)
+	TitleScreen.WasSeen = yes == true
+	-- the settings came in just after it began: only a dark screen has shown yet, so change to the short one
+	if ui and yes and ui.Def == Scenes.Title and os.clock() - ui.T0 < 1 then
+		use("TitleShort", os.clock())
+	end
+end
+
+function TitleScreen.Press()
+	if not TitleScreen.Playing then
+		return false
+	end
+	if os.clock() - ui.T0 >= DuelConfig.UltCine.SkipAfter then
+		UISound.Play("Confirm")
+		close()
+	end
+	return true
+end
+
+function TitleScreen.Close() -- (a match is starting: no wipe, no menu)
+	after = nil
+	if TitleScreen.Playing then
+		close()
+	end
+end
+
+function TitleScreen.T0()
+	return ui and ui.T0
+end
+
+return TitleScreen
 ]==],
 ["TouchControls"] = [==[--[[
 	TOUCH CONTROLS  (StarterPlayerScripts.Duels.TouchControls)   phones and tablets
@@ -38455,6 +39642,38 @@ local hud = p1.PlayerGui:FindFirstChild("DuelHud")
 check(gui ~= nil and hud ~= nil, "menu and hud guis built")
 check(hud.IgnoreGuiInset == false, "in-game HUD stays below Roblox's top bar")
 check(p1.PlayerGui.ScreenOrientation == E.Enum.ScreenOrientation.LandscapeSensor, "phones and tablets: the game asks for landscape (either way round)")
+do -- the title screen on join: the long one the first time, PRESS ANY KEY, then the wipe into the menu
+	local TS = env.require(cfolder.TitleScreen)
+	local pg1 = p1.PlayerGui
+	if not TS.Playing then -- (the input checks above pressed keys)
+		check(TS.WasSeen, "title: closing it remembers it")
+		TS.WasSeen = false
+		TS.Play(pg1)
+	end
+	local tg = pg1.DuelTitle
+	local t0 = TS.T0()
+	TS.Step(t0 + 0.6)
+	check(tg.Title.Visible and tg.Title.Lit.Visible and not tg.Logo.Visible and not tg.Press.Visible, "title: the lantern is lit first, no logo yet")
+	TS.Step(t0 + 2.4)
+	check(tg.Logo.Visible and tg.Title.Cast1.Visible and tg.Title.Cast1.Sprite.ImageColor3 == E.Color3.new(0, 0, 0), "title: the logo is down, the fighters flash past in black")
+	TS.Step(t0 + 3.55)
+	check(tg.Press.Visible and tg.Press.Text == "PRESS ANY KEY", "title: PRESS ANY KEY after 3.5 s")
+	TS.Seen(true)
+	check(tg:FindFirstChild("Title") ~= nil and TS.Press() == true, "title: a key is taken by the title")
+	E.__STEP(0.6)
+	TS.Press()
+	check(not TS.Playing and pg1:FindFirstChild("DuelTitle") == nil, "title: any key closes it")
+	TS.Play(pg1)
+	TS.Step(TS.T0() + 1.05)
+	check(pg1.DuelTitle.Press.Visible and pg1.DuelTitle.Logo.Visible, "title: seen before, it takes one second")
+	TS.Close()
+	check(not TS.Playing, "title: a match starting closes it")
+	local SetS = env.require(sfolder.Settings)
+	send(p1, "SeenTitle")
+	check(SetS.Get(p1) ~= nil and SetS.Get(p1).SeenTitle == true, "title: seen is saved with the settings")
+	send(p1, "SaveSettings", { Sfx = 0.5 })
+	check(SetS.Get(p1).SeenTitle == true, "title: a later settings save keeps it")
+end
 do -- the 8-bit wipe into the menu on boot (it replaced the opening cutscene): blocks break away, then it is gone
 	local Boot = env.require(cfolder.BootTransition)
 	check(cfolder:FindFirstChild("IntroScene") == nil and DuelConfig.Intro == nil, "boot: no opening cutscene any more")
@@ -39892,12 +41111,17 @@ send(p1, "Attack", 1)
 check(c4:GetAttribute("Health") == 0 and c4:GetAttribute("Action") == "ko", "the last hit is a K.O.")
 E.__STEP(1 / 30) -- (the hit can land after this frame's HUD update)
 E.__STEP(0.1)
-check(hud.Match.Banner.Visible and (hud.Match.Banner.Text == "K.O." or hud.Match.Banner.Text == "PERFECT") and hud.Match.Banner:FindFirstChildOfClass("UIStroke") and not hud:FindFirstChild("KO"), "one K.O. banner, the one with the thick black outline")
+check((function()
+	E.__STEP(0.4)
+	local g = p1.PlayerGui.DuelScenes
+	local k = g.Ko.Visible and g.Ko or g.Perfect
+	return k.Visible and k.Banner.Visible and (k.Banner.Text == "K.O." or k.Banner.Text == "PERFECT") and k.Banner:FindFirstChildOfClass("UIStroke")
+end)() and not hud:FindFirstChild("KO"), "one K.O. banner, the one with the thick black outline")
 send(p4, "Attack", -1)
 check(c4:GetAttribute("Action") == "ko", "a KO'd fighter cannot act")
 E.__STEP(CB.VictoryDelay + 0.1)
 check(c1:GetAttribute("Action") == "victory", "the winner celebrates")
-E.__STEP(CB.KoTime)
+E.__STEP(CB.KoTime - 0.5)
 check(c4:GetAttribute("Health") == CB.MaxHealth and c1:GetAttribute("Health") == CB.MaxHealth and (c4:GetAttribute("Action") or "") == "", "both are set back up after the KO")
 check(math.abs(r4.Position.X - DuelConfig.Arena.Spawns[2]) < 1e-6 and math.abs(r1.Position.X - DuelConfig.Arena.Spawns[1]) < 1e-6, "back on their marks")
 check(mattr("DuelWins1") == 1 and mattr("DuelRound") == 2 and mattr("DuelPhase") == "intro", "the K.O. wins round 1 for P1; round 2 starts")
@@ -40007,15 +41231,82 @@ Input.Press("Ultimate")
 E.__STEP(1 / 60)
 Input.Release("Ultimate")
 E.__STEP(0.1)
-check(env.require(RS.Duels.Moves).IsUlt(c1:GetAttribute("Move") or "") and hud.Fx.Band.Visible and hud.Fx.Band.Words.UltName.Text == DuelConfig.Roster[c1:GetAttribute("FighterId")].Kit.Ult, "the ultimate cut-in plays with its name")
-do -- the face, huge, on the attacker's side (P1 stands left of the other fighter here) from the portrait art
-	local band = hud.Fx.Band
-	local onLeft = band.Panel.Position.X.Scale < 0 and band.Panel.Position.X.Scale + band.Panel.Size.X.Scale <= 0.6
-	check(onLeft and band.Panel.Face.Visible and band.Panel.Face.Image:find(tostring(DuelConfig.Art.Portraits.Id), 1, true) ~= nil and band.Panel.Face.Size.Y.Scale >= 1, "the cut-in: the fighter's face fills their own side (left) of the screen")
-	check(band.Eyes.Visible and band.Eyes.EyesImg.ImageRectSize.Y < band.Panel.Face.ImageRectSize.Y and band.Words.Position.X.Scale > 0.5, "an eye close-up strip, and the ultimate's name on the other side")
+check(env.require(RS.Duels.Moves).IsUlt(c1:GetAttribute("Move") or "") and not p1.PlayerGui.DuelScenes.Ultimate.Visible, "the ultimate is thrown: no scene until its opening hit connects")
+do -- ULTIMATE SCENE on the client: eyes, bust and name, the arena in their colour, the damage at the end
+	local dg = p1.PlayerGui.DuelScenes
+	local Scn, CutM = env.require(cfolder.Scenes), env.require(cfolder.Cutscene)
+	local MvU = env.require(RS.Duels.Moves)
+	local thrown = DuelConfig.Now() - 0.3 -- (an earlier ultimate's time may still be on the body)
+	for _ = 1, 60 do
+		if (c1:GetAttribute("CineAt") or 0) > thrown then
+			break
+		end
+		E.__STEP(1 / 60)
+	end
+	check((c1:GetAttribute("CineAt") or 0) > thrown, "the ultimate's opening hit connects: the scene starts")
+	E.__STEP(0.3)
+	local u = dg.Ultimate
+	check(u.Visible and u.Eyes.Visible and u.Eyes.Image:find(tostring(DuelConfig.Art.Portraits.Id), 1, true) ~= nil and u.BarTop.Size.Y.Scale > 0.05 and u.Dim.BackgroundTransparency < 0.1, "scene: the screen dark, the bars in, the eyes from the portrait art")
+	E.__STEP(0.9)
+	check(u.Bust.Visible and u.Bust.Position.X.Scale < 0.5 and u.UltName.Text == DuelConfig.Roster[c1:GetAttribute("FighterId")].Kit.Ult and u.UltName.Visible and not u.Eyes.Visible, "scene: the bust on their own side (left), and the ultimate's name")
+	E.__STEP(0.6)
+	local shadeGui = E.workspace:FindFirstChild("Shade", true)
+	check(u.Visible and not u.Dim.Visible and u.Tint.Visible and shadeGui ~= nil and shadeGui.Canvas.Enabled, "scene: the flurry in the arena, tinted, the stage dark behind them")
+	local onlyEdges = true
+	for _, mo in ipairs(u.Edges:GetChildren()) do
+		onlyEdges = onlyEdges and (not mo.Visible or mo.Position.Y.Scale < 0.2 or mo.Position.Y.Scale > 0.8)
+	end
+	check(onlyEdges, "scene: the emblems keep to the top and the bottom, off the fighters")
+	E.__STEP(MvU.Cine(c1:GetAttribute("CineOf")).FinalAt - 1.8 + 0.4)
+	check(not u.Visible and dg.UltEnd.Visible and dg.UltEnd.Total.Text == math.floor(c1:GetAttribute("CineTotal") + 0.5) .. " DAMAGE" and not shadeGui.Canvas.Enabled, "scene: after the final blow, the damage it did (" .. dg.UltEnd.Total.Text .. ")")
+	E.__STEP(3)
+	check(not dg.UltEnd.Visible and not u.Visible, "and returns to the fight")
+	-- the scenes are data: every track is a known kind, inside its scene, with its keys in order
+	local bad = {}
+	for name, s in pairs(Scn) do
+		for i, tr in ipairs(s.Tracks) do
+			local last = -1
+			for _, k in ipairs(tr.Keys or {}) do
+				if k[1] < last then
+					table.insert(bad, name .. i .. " keys")
+				end
+				last = k[1]
+			end
+			if (tr.At or tr.In or 0) >= s.Length or (tr.Out or math.huge) <= (tr.In or 0) then
+				table.insert(bad, name .. i .. " time")
+			end
+			if tr.Kind == "Sound" and not DuelConfig.Sfx[tr.Name] then
+				table.insert(bad, name .. i .. " sound " .. tostring(tr.Name))
+			end
+		end
+	end
+	check(#bad == 0, "scenes: every track in time, in order, with a real sound (" .. table.concat(bad, ", ") .. ")")
+	-- every ultimate's blow looks resolve
+	local FxU = env.require(cfolder.Fx)
+	for n, uc in pairs(DuelConfig.UltCine.Fighters) do
+		check(FxU.UltLooks[uc.Look] ~= nil, "ultimate scene: " .. tostring(n) .. "'s flurry has its own look (" .. tostring(uc.Look) .. ")")
+	end
+	-- REDUCE MOTION: no shake, nothing travels
+	local KitC = env.require(cfolder.UIKit)
+	local was = KitC.ReduceMotion
+	KitC.ReduceMotion = true
+	CutM.AddShake(1, 1)
+	check(CutM.Shake(os.clock()).Magnitude == 0, "scenes: REDUCE MOTION stops their shake")
+	KitC.ReduceMotion = was
+	-- the words: 15+ rivalries between real fighters, two quotes each
+	local StoryM = env.require(RS.Duels.Story)
+	local names = {}
+	for _, r in ipairs(DuelConfig.Roster) do
+		names[r.Name] = true
+		local q = StoryM.Quotes[r.Name]
+		check(q ~= nil and #q >= 2, r.Name .. ": two victory quotes or more")
+	end
+	local okRivals = #StoryM.Rivals >= 15
+	for _, r in ipairs(StoryM.Rivals) do
+		okRivals = okRivals and names[r[1]] and names[r[2]] and #r == 5
+	end
+	check(okRivals and StoryM.Rivalry("RIME", "KODI") == StoryM.Rivalry("KODI", "RIME") and select(2, StoryM.Quote("KODI", "RIME", 1)) == true and StoryM.Quote("KODI", "RIME", 1) ~= StoryM.Quote("RIME", "KODI", 1), "story: " .. #StoryM.Rivals .. " rivalries, each side with its own line")
 end
-E.__STEP(4)
-check(not hud.Fx.Band.Visible and hud.Fx.BarTop.Size.Y.Scale == 0, "and returns to the fight")
 -- PIXEL-ART EFFECTS: every shape has every frame drawn inside its grid in the four shades; every swing
 -- smear is a real shape for a real move; the ultimate's pieces are stepped onto the pixel grid
 do
@@ -40084,7 +41375,7 @@ do
 		end
 		if fighter then
 			FxM.Ultimate(fighter)
-			check(#hud.Fx.Pattern:GetChildren() == 0, "the ultimate's cut-in adds no emblems over the fight")
+			check(not p1.PlayerGui.DuelScenes.Ultimate.Visible, "throwing an ultimate opens no scene by itself")
 		end
 		for name, u in pairs(DuelConfig.Ultimates) do
 			for _, step in ipairs(u.Steps) do
@@ -40149,6 +41440,7 @@ check(r1.AssemblyLinearVelocity.X > 1, "server knockback moves our own body")
 -- MATCH: the second K.O. takes the match; the results; a rematch needs both players
 local MatchScreens = env.require(cfolder.MatchScreens)
 local ms = hud.Match
+local scr = p1.PlayerGui.DuelScenes
 local function wsa(k)
 	return mattr(k)
 end
@@ -40171,8 +41463,17 @@ c4:SetAttribute("Health", 3)
 send(p1, "Attack", 1)
 E.__STEP(0.3)
 check(wsa("DuelPhase") == "ko" and wsa("DuelRoundWinner") == 1, "round 2 K.O.")
-E.__STEP(0.05)
-check(ms.Banner.Visible and (ms.Banner.Text == "K.O." or ms.Banner.Text == "PERFECT"), "K.O. banner on the client")
+do
+	local FV = env.require(cfolder.FighterView)
+	check(FV.KoLag() > 0.1, "K.O.: the final blow is drawn in slow motion")
+	E.__STEP(0.3)
+	local k = scr.Ko.Visible and scr.Ko or scr.Perfect
+	check(k.Visible and k.Banner.Visible and (k.Banner.Text == "K.O." or k.Banner.Text == "PERFECT"), "K.O. slams in on the client")
+	E.__STEP(0.6)
+	check(FV.KoLag() < 0.4, "K.O.: the picture catches up")
+	E.__STEP(0.3)
+	check(FV.KoLag() == 0 and k.Sub.Visible and k.Sub.Text:find("TAKES THE ROUND", 1, true) ~= nil, "K.O.: and who took the round")
+end
 E.__STEP(RD.KoTime + 0.1)
 check(wsa("DuelPhase") == "over" and wsa("DuelWinner") == 1 and wsa("DuelWins1") == 2, "two rounds: P1 takes the match")
 check(Profile2.Get(p1).Wins == W1 + 1 and Profile2.Get(p4).Losses == L1 + 1, "the match result pays both players and counts in their record")
@@ -40251,28 +41552,43 @@ send(p4, "Rematch")
 check(wsa("DuelPhase") == "intro" and wsa("DuelRound") == 1 and wsa("DuelWins1") == 0, "both agreed: a new match")
 check(c4:GetAttribute("Health") == CB.MaxHealth, "healed for the rematch")
 E.__STEP(0.05)
-check(ms.Versus.Visible and ms.Versus.Name1.Text == winName and not ms.Results.Visible, "the versus screen plays")
+E.__STEP(0.6)
+check(scr.Versus.Visible and scr.Versus.Name1.Text == winName and scr.Versus.Name1.Visible and not ms.Results.Visible, "the versus screen plays")
 check(hud.Top.Visible, "the fight HUD comes back after the results")
-check(ms.Versus.Half1.BackgroundColor3 == DuelConfig.Shop.Items[1].Color, "an equipped banner colours your half of the versus screen")
-MatchScreens.Skip()
-E.__STEP(0.05)
-check(not ms.Versus.Visible, "any key skips the versus screen")
-E.__STEP(RD.VersusTime)
+check(scr.Versus.Half1.BackgroundColor3 == DuelConfig.Shop.Items[1].Color, "an equipped banner colours your half of the versus screen")
+check(scr.Skip.Visible and scr.Skip.Label.Text:find("SKIP", 1, true) ~= nil, "versus: how to skip it is on the screen")
+MatchScreens.Skip(E.Enum.KeyCode.F)
+E.__STEP(0.1)
+check(scr.Versus.Visible and scr.Skip.Label.Text == "1 / 2 WANT TO SKIP", "one player's key asks; the other still has to (" .. scr.Skip.Label.Text .. ")")
+send(p4, "Skip")
+E.__STEP(0.1)
+check(wsa("DuelPhase") == "intro" and DuelConfig.Now() - wsa("DuelPhaseAt") >= RD.VersusTime, "both players: the versus screen is over for everyone")
+E.__STEP(0.35)
+check(not scr.Versus.Visible, "and the arena is there")
 do -- ENTRANCES: after the versus screen each fighter arrives their own way, on the sprite only, before ROUND 1
 	local EntranceM = env.require(cfolder.Entrance)
 	local b1 = env.require(cfolder.MatchLink).Fighter(1)
 	check(b1 ~= nil and EntranceM.Clock(b1) ~= nil and EntranceM.Clock(b1) >= 0, "round 1: the entrances play after the versus screen")
-	check(not ms.Banner.Visible or (ms.Banner.Text ~= "ROUND 1" and ms.Banner.Text ~= "FIGHT!"), "no ROUND 1 banner over the entrances")
+	check(not scr.Round.Visible and not scr.Fight.Visible, "no ROUND 1 banner over the entrances")
 	check(wsa("DuelPhase") == "intro", "the fight waits for the entrances")
 	E.__STEP(RD.EntranceTime)
 	check(EntranceM.Clock(b1) == nil and EntranceM.For(b1) == nil, "the entrance is over when ROUND 1 opens")
 end
-check(ms.Banner.Visible and (ms.Banner.Text == "ROUND 1" or ms.Banner.Text == "FIGHT!"), "ROUND 1 / FIGHT! banner")
+check(scr.Round.Visible and scr.Round.Banner.Text == "ROUND 1", "ROUND 1 stamps in")
 do
 	local mapNow = env.require(RS.Duels.Maps).Get(wsa("MapId"))
 	check(ms.StageCard.Visible and ms.StageCard.MapName.Text == mapNow.Name and ms.StageCard.Tagline.Text ~= "", "round 1 opens with the arena's name card (" .. ms.StageCard.MapName.Text .. ")")
-	E.__STEP(RD.IntroTime)
+	for _ = 1, 120 do
+		if wsa("DuelPhase") == "fight" then
+			break
+		end
+		E.__STEP(1 / 60)
+	end
+	E.__STEP(1 / 60)
+	check(scr.Fight.Visible and not scr.Round.Visible and Input.Enabled() and not MatchScreens.Locked(), "FIGHT! bursts on the frame control is given")
 	check(not ms.StageCard.Visible, "the arena card is gone by the time the fight starts")
+	E.__STEP(0.7)
+	check(not scr.Fight.Visible, "and FIGHT! is gone")
 end
 check(DuelMusic.Track == "Battle" or (DuelMusic.Track or ""):match("^Map:") ~= nil, "rounds: the battle theme (or the stage's own)")
 -- VS CPU: rounds against the AI; your rematch is enough
@@ -40357,8 +41673,8 @@ end
 local a1 = arcadeCpu()
 check(a1 and a1:GetAttribute("Cpu") and a1:GetAttribute("FighterId") ~= 4 and a1:GetAttribute("CpuLevel") == DuelConfig.Arcade.Levels[1], "ARCADE: stage 1 is a CPU fighter")
 check(p1:GetAttribute("ArcadeStage") == 1 and p1:GetAttribute("ArcadeStages") == 2 and p1.Character:GetAttribute("FighterId") == 4, "ARCADE: stage 1 of 2, as your pick")
-E.__STEP(0.05)
-check(ms.Versus.Stage.Visible and ms.Versus.Stage.Text:find("STAGE 1", 1, true) ~= nil, "the versus screen names the arcade stage")
+E.__STEP(0.7)
+check(scr.Versus.Stage.Visible and scr.Versus.Stage.Text:find("STAGE 1", 1, true) ~= nil, "the versus screen names the arcade stage")
 local function winArcade(cpuM)
 	Sparring.SetMode(cpuM, "stand")
 	c1, r1 = p1.Character, p1.Character.HumanoidRootPart

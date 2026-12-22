@@ -16,6 +16,7 @@ local StarterGui = game:GetService("StarterGui")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Input = require(script.Parent:WaitForChild("Input"))
+local Cutscene = require(script.Parent:WaitForChild("Cutscene"))
 local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local ArenaView = require(script.Parent:WaitForChild("ArenaView"))
 local FighterView = require(script.Parent:WaitForChild("FighterView"))
@@ -623,6 +624,10 @@ RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, fu
 	local lo, hi
 	for _, x in ipairs(xs) do
 		lo, hi = math.min(lo or x, x), math.max(hi or x, x)
+	end
+	local at = lo and Cutscene.LookAt(now) -- (an ultimate: the two in it)
+	if at then
+		lo, hi = at, at
 	end
 	CameraRig.Follow(lo, hi, dt)
 	local mapId = MatchLink.Get("MapId") -- our match's stage (none: keep the last one, e.g. on the menu)

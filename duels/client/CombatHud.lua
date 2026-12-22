@@ -26,6 +26,8 @@ local Knockout = require(RS.Duels:WaitForChild("Knockout"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local Input = require(script.Parent:WaitForChild("Input"))
+local PixelFx = require(script.Parent:WaitForChild("PixelFx"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local CombatHud = {}
 local C = DuelConfig.Ui
@@ -829,6 +831,11 @@ function CombatHud.Step(now, dt)
 			local wins = MatchLink.Get("DuelWins" .. slot) or 0
 			for i, p in ipairs(pips[slot]) do
 				p.Visible = i <= need
+				if i <= wins and p:GetAttribute("Lit") == false then -- the round's lantern lights
+					PixelFx.Play(p, "Lantern", PX.Yellow, { Fps = 12, ZIndex = p.ZIndex + 2 }).Box.Size = UDim2.fromScale(4, 4)
+					UISound.Play("Lantern")
+				end
+				p:SetAttribute("Lit", i <= wins)
 				p.BackgroundColor3 = i <= wins and PX.Yellow or PX.Black
 				p.Ring.Color = i <= wins and PX.White or PX.Grey
 			end

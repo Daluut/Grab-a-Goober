@@ -86,6 +86,14 @@ function RankView.Build(gui)
 	ui.Head = Kit.text(ui.Veil, { Name = "Head", Text = "", ZIndex = 57, Position = UDim2.fromScale(0.1, 0.05), Size = UDim2.fromScale(0.8, 0.09), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	ui.Emblem = RankView.Emblem(ui.Veil, 0, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.46, 0.46), ZIndex = 56 })
 	ui.EmblemScale = Kit.make("UIScale", { Scale = 1 }, ui.Emblem)
+	-- the pieces it breaks into: 24 square shards on a 6 x 4 grid, each with its own way out
+	ui.Shards = {}
+	local rng = Random.new(11)
+	for i = 1, 24 do
+		local gx, gy = ((i - 1) % 6 - 2.5) / 6, ((i - 1) // 6 - 1.5) / 4
+		local s = 0.05 + rng:NextInteger(0, 2) * 0.0125
+		ui.Shards[i] = { I = i, X = 0.5 + gx * 0.4, Y = 0.5 + gy * 0.4, Dx = gx * 1.1 + rng:NextNumber(-0.08, 0.08), Dy = gy * 1.1 + rng:NextNumber(-0.08, 0.08), F = Kit.make("Frame", { Name = "Shard" .. i, Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(s, s), ZIndex = 56 }, ui.RayBox) }
+	end
 	ui.Name = Kit.text(ui.Veil, { Name = "Rank", Text = "", ZIndex = 57, Position = UDim2.fromScale(0.1, 0.68), Size = UDim2.fromScale(0.8, 0.085), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	ui.Sub = Kit.text(ui.Veil, { Name = "Sub", Text = "", ZIndex = 57, Position = UDim2.fromScale(0.1, 0.785), Size = UDim2.fromScale(0.8, 0.045) })
 	ui.Gift = Kit.text(ui.Veil, { Name = "Gift", Text = "", TextColor3 = C.Gold, ZIndex = 57, Position = UDim2.fromScale(0.05, 0.845), Size = UDim2.fromScale(0.9, 0.042) })
@@ -98,7 +106,8 @@ end
 
 local function present(p)
 	RankView.Open, RankView.Item, RankView.At = true, p, os.clock()
-	RankView.Boom = false
+	RankView.Boom, RankView.Broke = false, false
+	local old = Rank.Tiers[p.From or p.Tier]
 	local t = Rank.Tiers[p.Tier]
 	local color = t and t.Color or C.Paper
 	ui.Head.Text, ui.Head.TextColor3 = p.Head, p.Down and C.Dim or C.Gold
@@ -108,6 +117,7 @@ local function present(p)
 	for _, r in ipairs(ui.Rays) do
 		r.BackgroundColor3 = color
 	end
+	ui.OldColor, ui.NewColor = old and old.Color or C.Paper, color
 	ui.RayBox.Visible = not p.Down
 	ui.Veil.Visible = true
 end
@@ -178,29 +188,51 @@ function RankView.OnKey(k)
 end
 
 -- 0 the old emblem shakes, 0.7 it bursts into the new one, then it settles; a drop just sinks in
+-- UP: the old emblem shakes, cracks and flies apart (0.7 s), the pieces turn round and the new one is there in a burst
+-- of light with its rays. DOWN: it sinks and dims, no show.
+local BREAK, FORM = 0.45, 0.95
 function RankView.Step(now)
 	if not RankView.Open then
 		return
 	end
 	local p, t = RankView.Item, now - RankView.At
 	local still = Kit.ReduceMotion
-	local burst = (p.Down or still) and 0 or 0.7
-	if t >= burst and not RankView.Boom then
+	local quick = p.Down or still
+	local form = quick and 0 or FORM
+	if not quick and t >= BREAK and not RankView.Broke then
+		RankView.Broke = true
+		UISound.Play("GuardBreak")
+	end
+	if t >= form and not RankView.Boom then
 		RankView.Boom = true
 		RankView.Set(ui.Emblem, p.Tier)
-		UISound.Play(p.Down and "Back" or "Confirm")
+		UISound.Play(p.Down and "Back" or "Ko")
 	end
-	local after = t - burst
+	local after = t - form
+	local flying = not quick and t >= BREAK and after < 0
+	ui.Emblem.Visible = not flying
+	for _, s in ipairs(ui.Shards) do
+		s.F.Visible = flying
+		if flying then
+			-- out for the first half (still the old colour), back in for the second (already the new one)
+			local k = (t - BREAK) / (FORM - BREAK)
+			local d = k < 0.5 and 1 - (1 - k * 2) ^ 3 or 1 - ((k - 0.5) * 2) ^ 3
+			s.F.Position = UDim2.fromScale(math.floor((s.X + s.Dx * d) * 64 + 0.5) / 64, math.floor((s.Y + s.Dy * d) * 64 + 0.5) / 64)
+			s.F.BackgroundColor3 = (s.I % 4 == 0) and C.Paper or (k < 0.5 and ui.OldColor or ui.NewColor)
+		end
+	end
 	local jump = p.Down and 1 - 0.06 * math.clamp(after / 0.4, 0, 1) or 1 + 0.5 * math.max(0, 1 - after / 0.25) ^ 2
-	ui.EmblemScale.Scale = after < 0 and 0.8 + 0.05 * math.sin(t * 60) or (still and 1 or jump)
+	ui.EmblemScale.Scale = after < 0 and 0.85 + 0.05 * math.sin(t * 60) or (still and 1 or jump)
 	ui.Emblem.Position = UDim2.fromScale(0.5 + (after < 0 and math.sin(t * 47) * 0.004 or 0), 0.42 + (p.Down and not still and 0.02 * math.clamp(after / 0.4, 0, 1) or 0))
-	ui.Flash.BackgroundTransparency = (after >= 0 and after < 0.35 and not p.Down and not still) and Kit.flash(after / 0.35) or 1
+	local flash = (after >= 0 and after < 0.35) and after / 0.35 or (flying and t - BREAK < 0.1) and 0.3 + (t - BREAK) * 7 or 1
+	ui.Flash.BackgroundTransparency = quick and 1 or Kit.flash(math.min(flash, 1))
 	for i, r in ipairs(ui.Rays) do
-		r.Rotation = i * 22.5 + (still and 0 or t * 14)
+		r.Rotation = i * 22.5 + (still and 0 or math.floor(t * 14 / 3) * 3)
 		r.BackgroundTransparency = after < 0 and 1 or 0.84
 	end
 	local show = after > 0.25
 	ui.Name.Visible = after >= 0
+	ui.Name.Size = UDim2.fromScale(0.8, 0.085 * ((still or p.Down) and 1 or 1 + 0.8 * math.max(0, 1 - after / 0.16)))
 	ui.Sub.Visible, ui.Gift.Visible = show, show
 	ui.Hint.Visible = after > 0.7
 end

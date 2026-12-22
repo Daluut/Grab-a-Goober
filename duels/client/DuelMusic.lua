@@ -22,6 +22,7 @@ local SoundService = game:GetService("SoundService")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Maps = require(RS.Duels:WaitForChild("Maps"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
+local Cutscene = require(script.Parent:WaitForChild("Cutscene"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
@@ -101,7 +102,7 @@ local function scene(screen)
 			danger = hp > 0 and hp / max < DuelMusic.DangerAt
 		end
 	end
-	return duck, danger and MatchLink.Get("DuelPhase") ~= "over"
+	return duck or Cutscene.Ducked(os.clock()), danger and MatchLink.Get("DuelPhase") ~= "over"
 end
 
 function DuelMusic.Step(screen, dt)

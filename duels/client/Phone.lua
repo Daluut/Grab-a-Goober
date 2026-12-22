@@ -107,12 +107,13 @@ Phone.Specs = {
 	Hud = { Box = "", Away = { "Ability1_#", "Ability2_#", "Ability3_#", "Plate" }, Put = HUD },
 	TrainingPanel = { Box = "", Away = { "Inputs" }, Put = { { "Frames", 160, 84, 320, 62, Kids = { Title = { 8, 4, 150, 15 }, Result = { 160, 4, 152, 15 }, Body = { 8, 24, 304, 34, Wrap = true } } } } },
 	Pause = { Box = "", Put = { { "Title", 180, 12, 280, 26 } } }, -- (its buttons: Menu.LayoutPause)
-	Results = { Box = "", Away = { "Stats.HeadBar" }, Put = {
-		{ "Outcome", 120, 8, 400, 22 }, { "WinnerTitle", 120, 88, 400, 15 },
+	Results = { Box = "", Away = { "Stats.HeadBar", "WinnerTitle" }, Put = {
+		{ "Outcome", 120, 8, 400, 22 }, 
 		{ "Spot", -21, 108, 256, 216 }, { "Rings", 17, 126, 180, 180 }, { "ArtBox", -2, 103, 218, 180 }, { "VictoryFx", -53, 54, 320, 238 }, { "Step1", 43, 279, 128, 13 }, { "Step2", 24, 290, 166, 13 }, { "Step3", 5, 301, 205, 14 },
-		{ "Stats", 236, 112, 396, 74, Kids = { S11 = { 40, 5, 120, 15 }, S12 = { 180, 5, 90, 15 }, S13 = { 290, 5, 100, 15 }, Row2 = { 4, 22, 388, 24 }, Row3 = { 4, 48, 388, 24 },
+		{ "LoserBox", 0, 210, 70, 96 }, { "Quote", 236, 84, 396, 36, Kids = { Line = { 6, 2, 384, 32, Wrap = true } } },
+		{ "Stats", 236, 123, 396, 74, Kids = { S11 = { 40, 5, 120, 15 }, S12 = { 180, 5, 90, 15 }, S13 = { 290, 5, 100, 15 }, Row2 = { 4, 22, 388, 24 }, Row3 = { 4, 48, 388, 24 },
 			S21 = { 40, 26, 120, 16 }, S22 = { 180, 26, 90, 16 }, S23 = { 290, 26, 100, 16 }, S31 = { 40, 52, 120, 16 }, S32 = { 180, 52, 90, 16 }, S33 = { 290, 52, 100, 16 } } },
-		{ "Rewards", 236, 192, 396, 108, Kids = { Head = { 0, 0, 396, 20, Kids = { Title = { 6, 3, 104, 14 }, Total = { 116, 3, 274, 14 } } }, List = { 6, 22, 384, 84 } } },
+		{ "Rewards", 236, 200, 396, 103, Kids = { Head = { 0, 0, 396, 20, Kids = { Title = { 6, 3, 104, 14 }, Total = { 116, 3, 274, 14 } } }, List = { 6, 22, 384, 80 } } },
 		{ "Btn_REMATCH", 8, 306, 150, 50 }, { "Btn_CHARACTERS", 166, 306, 158, 50 }, { "Btn_MAINMENU", 332, 306, 150, 50 }, { "Btn_REPORT", 490, 306, 142, 50 },
 	} },
 	StageCard = { Box = "", At = { 20, 64, 600, 64 }, Away = { "Kicker" }, Put = { { "MapName", 14, 6, 570, 32 }, { "Tagline", 14, 46, 580, 15 } } },

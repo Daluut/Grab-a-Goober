@@ -30,6 +30,7 @@ local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Entrance = require(script.Parent:WaitForChild("Entrance"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
+local SLOW = DuelConfig.Rounds.KoSlow
 local DEPTH = 0.6 -- studs in front of the stage (so the sprite draws over the floor)
 
 local FighterView = {}
@@ -288,17 +289,59 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 	return def, i
 end
 
+-- THE FINAL BLOW IN SLOW MOTION (DuelConfig.Rounds.KoSlow): the server's fight goes on at full speed; what is drawn
+-- runs behind it, then catches up. -> how many seconds behind (0 = none), and seconds since the blow
+function FighterView.KoLag()
+	if MatchLink.Get("DuelPhase") ~= "ko" then
+		return 0, 0
+	end
+	local res = MatchLink.Get("DuelResult")
+	local t = DuelConfig.Now() - (MatchLink.Get("DuelPhaseAt") or 0)
+	if (res ~= "KO" and res ~= "PERFECT") or t < 0 or t >= SLOW.Until then
+		return 0, t
+	end
+	local behind = SLOW.For * SLOW.Rate
+	local shown = t < SLOW.For and t * SLOW.Rate or behind + (t - SLOW.For) / (SLOW.Until - SLOW.For) * (SLOW.Until - behind)
+	return t - shown, t
+end
+
+-- where the body was `lag` seconds ago (its places since the blow are kept while it lasts)
+function FighterView:Past(pos, lag, t)
+	local h = self.Trail
+	if lag <= 0 then
+		self.Trail = nil
+		return pos
+	end
+	if not h then
+		h = {}
+		self.Trail = h
+	end
+	table.insert(h, { t, pos })
+	local want = t - lag
+	while #h > 1 and h[2][1] <= want do
+		table.remove(h, 1)
+	end
+	local a, b = h[1], h[2]
+	if not b or want <= a[1] then
+		return a[2]
+	end
+	return a[2]:Lerp(b[2], math.clamp((want - a[1]) / math.max(b[1] - a[1], 1e-4), 0, 1))
+end
+
 function FighterView:Update(now, opponentX)
 	local root = self.Root
 	if not root.Parent then
 		return nil
 	end
-	local pos = root.Position
+	local real = root.Position
+	local lag, koT = FighterView.KoLag()
+	local pos = self:Past(real, lag, koT)
 	local vel = root.AssemblyLinearVelocity
 	local feetY = pos.Y - DuelConfig.RootHeight()
 	local floorY = self.Model:GetAttribute("FloorY") or DuelConfig.Arena.FloorY
 	local grounded = Motion.Grounded(feetY, vel.Y, floorY)
 	local act, age = self:Action()
+	age = act and math.max(0, age - lag) or age
 	if not act then
 		self.Face = Motion.Facing(pos.X, vel.X, opponentX, self.Face)
 	end
@@ -352,6 +395,10 @@ function FighterView:Update(now, opponentX)
 	else
 		self.Image.ImageColor3 = self:Mirror() and Color3.fromRGB(196, 210, 255) or Color3.new(1, 1, 1)
 	end
+	-- an ultimate that is not theirs (2V2): they stand frozen, and dark
+	if (self.Model:GetAttribute("FrozenUntil") or 0) > tnow then
+		self.Image.ImageColor3 = self.Image.ImageColor3:Lerp(Color3.fromRGB(20, 13, 28), 0.7)
+	end
 	-- HIT-STOP: on a clean hit both fighters hold their frame for a beat (heavier hits hold longer) and the
 	-- one who was hit shudders; it sells the impact without slowing the game
 	local stopAge = math.min(hitAge, tnow - (self.Model:GetAttribute("HitConfirmAt") or -math.huge))
@@ -404,6 +451,16 @@ function FighterView:Update(now, opponentX)
 		local q = math.floor(st.Phase % 1 * 4)
 		cy += (q == 1 or q == 3) and P or 0 -- one ARENA pixel (two v2 pixels)
 	end
+	-- the loser hits the floor once more, lower
+	if act == "ko" and grounded and age > 0.15 then
+		self.KoLand = self.KoLand or now
+		local p = (now - self.KoLand) / DuelConfig.Rounds.KoBounce.Time
+		if p < 1 then
+			cy += DuelConfig.Rounds.KoBounce.Height * 4 * p * (1 - p)
+		end
+	elseif act ~= "ko" then
+		self.KoLand = nil
+	end
 	local shudder = (hitAge >= 0 and hitAge < stopLen * 1.5) and ((math.floor(hitAge * 60) % 2 == 0) and P or -P) or 0
 	-- the billboard sits DEPTH in front of the stage, which would draw it a little bigger than the stage's
 	-- pixels: shrink it and pull it toward the camera's axis by the same factor (k) so its art pixels are
@@ -435,7 +492,7 @@ function FighterView:Update(now, opponentX)
 		self.K = sizeKey
 		self.Gui.Size = UDim2.new(set.FrameW * SP * k * ew, 0, set.FrameH * SP * k * eh, 0)
 	end
-	self.Gui.StudsOffsetWorldSpace = Vector3.new(cx - pos.X + shudder, cy - pos.Y, DEPTH)
+	self.Gui.StudsOffsetWorldSpace = Vector3.new(cx - real.X + shudder, cy - real.Y, DEPTH)
 	self:Tag()
 	self:Ring(math.max(0, feetOnFloor - floorY))
 	if self.TagLabel then

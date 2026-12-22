@@ -31,6 +31,8 @@ local SettingsScreen = require(script.Parent:WaitForChild("SettingsScreen"))
 local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
+local Cutscene = require(script.Parent:WaitForChild("Cutscene"))
+local TitleScreen = require(script.Parent:WaitForChild("TitleScreen"))
 local BootTransition = require(script.Parent:WaitForChild("BootTransition"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
 local Quality = require(script.Parent:WaitForChild("Quality"))
@@ -466,8 +468,11 @@ local function swap(name, arg)
 	for n, s in pairs(Menu.Screens) do
 		s.Frame.Visible = n == name
 	end
+	if name == "Game" then
+		TitleScreen.Close() -- (straight into a match: no title over it)
+	end
 	hud.Enabled = name == "Game"
-	gui.Enabled = name ~= "Game"
+	gui.Enabled = name ~= "Game" and not TitleScreen.Playing
 	local s = Menu.Screens[name]
 	if s and s.OnShow then
 		s:OnShow(arg)
@@ -768,6 +773,7 @@ function Menu.Init(remote)
 			Confirm.Ask({ Title = "YOU WERE AWAY", Text = a, Yes = "OK", No = false })
 		elseif msg == "Settings" then
 			SettingsScreen.Apply(a)
+			TitleScreen.Seen(type(a) == "table" and a.SeenTitle == true)
 		elseif msg == "AdminResult" and type(a) == "table" then
 			AdminPanel.Result(a)
 			Menu.Toast(tostring(a.Text or ""))
@@ -822,6 +828,9 @@ function Menu.Init(remote)
 	dataCheck()
 	net:FireServer("GetProfile")
 	UIS.InputBegan:Connect(function(io, processed)
+		if TitleScreen.Press() then -- PRESS ANY KEY
+			return
+		end
 		if BootTransition.Playing then -- any key, click or tap skips the 8-bit wipe
 			BootTransition.Skip()
 			return
@@ -834,7 +843,7 @@ function Menu.Init(remote)
 		end
 		if Menu.Current == "Game" then
 			local k = io.KeyCode
-			MatchScreens.Skip() -- any key skips the versus screen
+			MatchScreens.Skip(k) -- any key skips the versus screen (ENTER a K.O. or an ultimate)
 			if k.Name == Input.Key("Pause") or k == Enum.KeyCode.ButtonStart or k == Enum.KeyCode.M then
 				Menu.Pause(not Menu.Paused)
 			elseif Menu.Paused and (k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB) then
@@ -861,8 +870,9 @@ function Menu.Init(remote)
 			MatchScreens.Step(now)
 			Tutorial.Step(now)
 		end
+		Cutscene.Gui().Enabled = Menu.Current == "Game"
 		QueueBox.Step()
-		TutorialPrompt.Step(now, Menu.Current == "Main" and not Menu.Busy and not BootTransition.Playing)
+		TutorialPrompt.Step(now, Menu.Current == "Main" and not Menu.Busy and not BootTransition.Playing and not TitleScreen.Playing)
 		DuelMusic.Volume = SettingsScreen.Music
 		DuelMusic.Step(Menu.Current, now - (Menu.LastStep or now))
 		Quality.Step(now - (Menu.LastStep or now), Menu.Current == "Game")
@@ -885,12 +895,21 @@ function Menu.Init(remote)
 		end
 	end)
 	Menu.Go("Main")
-	-- the 8-bit wipe into the menu; the menu's entrance (the logo slam) starts again as the wipe begins
-	BootTransition.Play(pg, function()
-		local m = Menu.Screens.Main
-		if Menu.Current == "Main" and m and m.OnShow then
-			m:OnShow()
+	-- the title screen over the empty shrine, then the 8-bit wipe into the menu; the menu's entrance (the logo slam)
+	-- starts again as the wipe begins
+	gui.Enabled = false
+	TitleScreen.Play(pg, function()
+		gui.Enabled = true
+		if not TitleScreen.WasSeen then -- (next time: the short one)
+			TitleScreen.Seen(true)
+			net:FireServer("SeenTitle")
 		end
+		BootTransition.Play(pg, function()
+			local m = Menu.Screens.Main
+			if Menu.Current == "Main" and m and m.OnShow then
+				m:OnShow()
+			end
+		end)
 	end)
 end
 

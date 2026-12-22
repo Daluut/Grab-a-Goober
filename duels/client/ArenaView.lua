@@ -115,6 +115,7 @@ local Scenery = require(RS.Duels:WaitForChild("Scenery"))
 local Knockout = require(RS.Duels:WaitForChild("Knockout"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
 local currentId = Maps.Default
+local shade, shadeFill
 local currentRules = "Duel"
 local warned = {}
 
@@ -238,6 +239,11 @@ function ArenaView.Build(mapId, rules)
 	if hasArt and art.Fore then
 		fore = layer("Fore", W, art.Fore[4], left, floorTop - (art.ForeTop or 16) * P, ArenaView.ForeZ, view)
 	end
+
+	-- the dark that comes up behind the fighters in an ultimate (ArenaView.Shade): over the stage, under them
+	shade = layer("Shade", BW, BH, left - W * P, floorTop + BH / 2 * P, -0.1, view)
+	shade.Enabled = false
+	shadeFill = frame(shade, 0, 0, BW, BH, rgb(20, 13, 28), 1, 1)
 
 	local clouds, fogs, tickers = {}, {}, {}
 	local rng = Random.new(7)
@@ -721,6 +727,17 @@ function ArenaView.Build(mapId, rules)
 		end
 	end)
 	return folder
+end
+
+-- darken the stage behind the fighters: a colour and how clear it stays (1 = off)
+function ArenaView.Shade(color, clear)
+	if not shade or not shade.Parent then
+		return
+	end
+	shade.Enabled = clear < 1
+	if clear < 1 then
+		shadeFill.BackgroundColor3, shadeFill.BackgroundTransparency = color, clear
+	end
 end
 
 -- keep the layers lined up with the camera as it pans (call every frame with CameraRig.Apply's result)

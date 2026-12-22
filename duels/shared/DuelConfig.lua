@@ -549,8 +549,8 @@ DuelConfig.UltCine = {
 		KODI = { Look = "Claw", Beats = { 0.05, 0.25, 0.45, 0.8, 0.95, 1.1 } }, -- three rakes, then three faster
 		VOLT = { Look = "Shock", Beats = { 0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95 } }, -- a steady discharge
 		GANTO = { Look = "Palm", Beats = { 0.05, 0.17, 0.29, 0.41, 0.53, 0.65, 0.77, 0.89, 1.01, 1.13 } }, -- a wall of palms
-		ODO = { Look = "Vine", Beats = { 0.1, 0.4, 0.7, 1.0 } }, -- roots, one after the other
-		BRAKKA = { Look = "Cleave", Beats = { 0.1, 0.55, 1.0 } }, -- three huge swings
+		ODO = { Look = "Roots", Beats = { 0.1, 0.4, 0.7, 1.0 } }, -- roots, one after the other
+		BRAKKA = { Look = "Chop", Beats = { 0.1, 0.55, 1.0 } }, -- three huge swings
 		SEIRYU = { Look = "Seal", Beats = { 0.05, 0.2, 0.35, 0.7, 0.85, 1.0 } }, -- two volleys of three
 		MARLO = { Look = "Lantern", Beats = { 0.05, 0.2, 0.5, 0.65, 0.95, 1.1 } }, -- one-two, one-two, one-two
 		NYX = { Look = "Blast", Beats = { 0.05, 0.15, 0.25, 0.6, 0.7, 0.8, 1.05 } }, -- stutters like a bad signal
@@ -878,9 +878,11 @@ DuelConfig.Controls = {
 DuelConfig.Rounds = {
 	ToWin = 2, -- best of three
 	RoundTime = 60,
-	VersusTime = 2.4, -- the versus screen before round 1
-	IntroTime = 1.8, -- "ROUND n" ... "FIGHT!"
-	KoTime = 3.2, -- the round's end: K.O. / TIME, the winner's pose
+	VersusTime = 3.2, -- the versus screen before round 1 (Scenes.Versus)
+	IntroTime = 1.6, -- "ROUND n"; FIGHT! bursts on the frame control is given (Scenes.Round, Scenes.Fight)
+	KoTime = 2.5, -- the round's end: K.O. / TIME, the winner's pose (Scenes.Ko)
+	KoSlow = { For = 0.7, Rate = 0.35, Until = 1.2 }, -- the final blow in slow motion: this long, at this speed; caught up by Until
+	KoBounce = { Time = 0.32, Height = 0.8 }, -- the loser's bounce as they hit the floor (seconds, studs)
 	EntranceTime = 2.4, -- round 1: after the versus screen, each fighter makes their entrance (Entrances below)
 }
 

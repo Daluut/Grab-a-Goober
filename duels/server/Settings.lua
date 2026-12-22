@@ -56,7 +56,7 @@ function Settings.Clean(t)
 			out[v] = math.clamp(t[v], 0, 1)
 		end
 	end
-	for _, k in ipairs({ "ReduceMotion", "ReduceFlash", "BlockToggle", "LargeText", "SafeColors", "LiteFx", "StillMenus" }) do
+	for _, k in ipairs({ "ReduceMotion", "ReduceFlash", "BlockToggle", "LargeText", "SafeColors", "LiteFx", "StillMenus", "SeenTitle" }) do
 		if type(t[k]) == "boolean" then
 			out[k] = t[k]
 		end
@@ -115,6 +115,7 @@ function Settings.Save(player, t)
 	if not data then
 		return false
 	end
+	data.SeenTitle = data.SeenTitle or (cache[player] ~= nil and cache[player].SeenTitle) or nil
 	cache[player] = data
 	local first = pending[player] == nil
 	pending[player] = data
@@ -123,6 +124,16 @@ function Settings.Save(player, t)
 		task.delay(wait, write, player)
 	end
 	return true
+end
+
+-- they have watched the long title screen: the short one from now on
+function Settings.SeenTitle(player)
+	if loaded[player] ~= true or (cache[player] and cache[player].SeenTitle) then
+		return false
+	end
+	local t = table.clone(cache[player] or {})
+	t.SeenTitle = true
+	return Settings.Save(player, t)
 end
 
 function Settings.Get(player)

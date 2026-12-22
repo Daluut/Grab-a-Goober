@@ -44,6 +44,7 @@ function Ranks.Public(player)
 		out[ladder] = { Tier = tier, Div = div, In = points, Rp = l.Rp, Placed = l.Placed, Wins = l.Wins, Losses = l.Losses, Best = l.Best, Shield = l.Shield }
 		-- the emblem others see (tier * 10 + division; 0 = none yet)
 		player:SetAttribute("Rank" .. ladder, tier * 10 + div)
+		player:SetAttribute("RankRp" .. ladder, (l.Placed or 0) > 0 and 0 or l.Rp) -- (the versus screen of a ranked match)
 	end
 	return out
 end

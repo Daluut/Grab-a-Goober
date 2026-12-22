@@ -591,6 +591,38 @@ local hud = p1.PlayerGui:FindFirstChild("DuelHud")
 check(gui ~= nil and hud ~= nil, "menu and hud guis built")
 check(hud.IgnoreGuiInset == false, "in-game HUD stays below Roblox's top bar")
 check(p1.PlayerGui.ScreenOrientation == E.Enum.ScreenOrientation.LandscapeSensor, "phones and tablets: the game asks for landscape (either way round)")
+do -- the title screen on join: the long one the first time, PRESS ANY KEY, then the wipe into the menu
+	local TS = env.require(cfolder.TitleScreen)
+	local pg1 = p1.PlayerGui
+	if not TS.Playing then -- (the input checks above pressed keys)
+		check(TS.WasSeen, "title: closing it remembers it")
+		TS.WasSeen = false
+		TS.Play(pg1)
+	end
+	local tg = pg1.DuelTitle
+	local t0 = TS.T0()
+	TS.Step(t0 + 0.6)
+	check(tg.Title.Visible and tg.Title.Lit.Visible and not tg.Logo.Visible and not tg.Press.Visible, "title: the lantern is lit first, no logo yet")
+	TS.Step(t0 + 2.4)
+	check(tg.Logo.Visible and tg.Title.Cast1.Visible and tg.Title.Cast1.Sprite.ImageColor3 == E.Color3.new(0, 0, 0), "title: the logo is down, the fighters flash past in black")
+	TS.Step(t0 + 3.55)
+	check(tg.Press.Visible and tg.Press.Text == "PRESS ANY KEY", "title: PRESS ANY KEY after 3.5 s")
+	TS.Seen(true)
+	check(tg:FindFirstChild("Title") ~= nil and TS.Press() == true, "title: a key is taken by the title")
+	E.__STEP(0.6)
+	TS.Press()
+	check(not TS.Playing and pg1:FindFirstChild("DuelTitle") == nil, "title: any key closes it")
+	TS.Play(pg1)
+	TS.Step(TS.T0() + 1.05)
+	check(pg1.DuelTitle.Press.Visible and pg1.DuelTitle.Logo.Visible, "title: seen before, it takes one second")
+	TS.Close()
+	check(not TS.Playing, "title: a match starting closes it")
+	local SetS = env.require(sfolder.Settings)
+	send(p1, "SeenTitle")
+	check(SetS.Get(p1) ~= nil and SetS.Get(p1).SeenTitle == true, "title: seen is saved with the settings")
+	send(p1, "SaveSettings", { Sfx = 0.5 })
+	check(SetS.Get(p1).SeenTitle == true, "title: a later settings save keeps it")
+end
 do -- the 8-bit wipe into the menu on boot (it replaced the opening cutscene): blocks break away, then it is gone
 	local Boot = env.require(cfolder.BootTransition)
 	check(cfolder:FindFirstChild("IntroScene") == nil and DuelConfig.Intro == nil, "boot: no opening cutscene any more")
@@ -2028,12 +2060,17 @@ send(p1, "Attack", 1)
 check(c4:GetAttribute("Health") == 0 and c4:GetAttribute("Action") == "ko", "the last hit is a K.O.")
 E.__STEP(1 / 30) -- (the hit can land after this frame's HUD update)
 E.__STEP(0.1)
-check(hud.Match.Banner.Visible and (hud.Match.Banner.Text == "K.O." or hud.Match.Banner.Text == "PERFECT") and hud.Match.Banner:FindFirstChildOfClass("UIStroke") and not hud:FindFirstChild("KO"), "one K.O. banner, the one with the thick black outline")
+check((function()
+	E.__STEP(0.4)
+	local g = p1.PlayerGui.DuelScenes
+	local k = g.Ko.Visible and g.Ko or g.Perfect
+	return k.Visible and k.Banner.Visible and (k.Banner.Text == "K.O." or k.Banner.Text == "PERFECT") and k.Banner:FindFirstChildOfClass("UIStroke")
+end)() and not hud:FindFirstChild("KO"), "one K.O. banner, the one with the thick black outline")
 send(p4, "Attack", -1)
 check(c4:GetAttribute("Action") == "ko", "a KO'd fighter cannot act")
 E.__STEP(CB.VictoryDelay + 0.1)
 check(c1:GetAttribute("Action") == "victory", "the winner celebrates")
-E.__STEP(CB.KoTime)
+E.__STEP(CB.KoTime - 0.5)
 check(c4:GetAttribute("Health") == CB.MaxHealth and c1:GetAttribute("Health") == CB.MaxHealth and (c4:GetAttribute("Action") or "") == "", "both are set back up after the KO")
 check(math.abs(r4.Position.X - DuelConfig.Arena.Spawns[2]) < 1e-6 and math.abs(r1.Position.X - DuelConfig.Arena.Spawns[1]) < 1e-6, "back on their marks")
 check(mattr("DuelWins1") == 1 and mattr("DuelRound") == 2 and mattr("DuelPhase") == "intro", "the K.O. wins round 1 for P1; round 2 starts")
@@ -2143,15 +2180,82 @@ Input.Press("Ultimate")
 E.__STEP(1 / 60)
 Input.Release("Ultimate")
 E.__STEP(0.1)
-check(env.require(RS.Duels.Moves).IsUlt(c1:GetAttribute("Move") or "") and hud.Fx.Band.Visible and hud.Fx.Band.Words.UltName.Text == DuelConfig.Roster[c1:GetAttribute("FighterId")].Kit.Ult, "the ultimate cut-in plays with its name")
-do -- the face, huge, on the attacker's side (P1 stands left of the other fighter here) from the portrait art
-	local band = hud.Fx.Band
-	local onLeft = band.Panel.Position.X.Scale < 0 and band.Panel.Position.X.Scale + band.Panel.Size.X.Scale <= 0.6
-	check(onLeft and band.Panel.Face.Visible and band.Panel.Face.Image:find(tostring(DuelConfig.Art.Portraits.Id), 1, true) ~= nil and band.Panel.Face.Size.Y.Scale >= 1, "the cut-in: the fighter's face fills their own side (left) of the screen")
-	check(band.Eyes.Visible and band.Eyes.EyesImg.ImageRectSize.Y < band.Panel.Face.ImageRectSize.Y and band.Words.Position.X.Scale > 0.5, "an eye close-up strip, and the ultimate's name on the other side")
+check(env.require(RS.Duels.Moves).IsUlt(c1:GetAttribute("Move") or "") and not p1.PlayerGui.DuelScenes.Ultimate.Visible, "the ultimate is thrown: no scene until its opening hit connects")
+do -- ULTIMATE SCENE on the client: eyes, bust and name, the arena in their colour, the damage at the end
+	local dg = p1.PlayerGui.DuelScenes
+	local Scn, CutM = env.require(cfolder.Scenes), env.require(cfolder.Cutscene)
+	local MvU = env.require(RS.Duels.Moves)
+	local thrown = DuelConfig.Now() - 0.3 -- (an earlier ultimate's time may still be on the body)
+	for _ = 1, 60 do
+		if (c1:GetAttribute("CineAt") or 0) > thrown then
+			break
+		end
+		E.__STEP(1 / 60)
+	end
+	check((c1:GetAttribute("CineAt") or 0) > thrown, "the ultimate's opening hit connects: the scene starts")
+	E.__STEP(0.3)
+	local u = dg.Ultimate
+	check(u.Visible and u.Eyes.Visible and u.Eyes.Image:find(tostring(DuelConfig.Art.Portraits.Id), 1, true) ~= nil and u.BarTop.Size.Y.Scale > 0.05 and u.Dim.BackgroundTransparency < 0.1, "scene: the screen dark, the bars in, the eyes from the portrait art")
+	E.__STEP(0.9)
+	check(u.Bust.Visible and u.Bust.Position.X.Scale < 0.5 and u.UltName.Text == DuelConfig.Roster[c1:GetAttribute("FighterId")].Kit.Ult and u.UltName.Visible and not u.Eyes.Visible, "scene: the bust on their own side (left), and the ultimate's name")
+	E.__STEP(0.6)
+	local shadeGui = E.workspace:FindFirstChild("Shade", true)
+	check(u.Visible and not u.Dim.Visible and u.Tint.Visible and shadeGui ~= nil and shadeGui.Canvas.Enabled, "scene: the flurry in the arena, tinted, the stage dark behind them")
+	local onlyEdges = true
+	for _, mo in ipairs(u.Edges:GetChildren()) do
+		onlyEdges = onlyEdges and (not mo.Visible or mo.Position.Y.Scale < 0.2 or mo.Position.Y.Scale > 0.8)
+	end
+	check(onlyEdges, "scene: the emblems keep to the top and the bottom, off the fighters")
+	E.__STEP(MvU.Cine(c1:GetAttribute("CineOf")).FinalAt - 1.8 + 0.4)
+	check(not u.Visible and dg.UltEnd.Visible and dg.UltEnd.Total.Text == math.floor(c1:GetAttribute("CineTotal") + 0.5) .. " DAMAGE" and not shadeGui.Canvas.Enabled, "scene: after the final blow, the damage it did (" .. dg.UltEnd.Total.Text .. ")")
+	E.__STEP(3)
+	check(not dg.UltEnd.Visible and not u.Visible, "and returns to the fight")
+	-- the scenes are data: every track is a known kind, inside its scene, with its keys in order
+	local bad = {}
+	for name, s in pairs(Scn) do
+		for i, tr in ipairs(s.Tracks) do
+			local last = -1
+			for _, k in ipairs(tr.Keys or {}) do
+				if k[1] < last then
+					table.insert(bad, name .. i .. " keys")
+				end
+				last = k[1]
+			end
+			if (tr.At or tr.In or 0) >= s.Length or (tr.Out or math.huge) <= (tr.In or 0) then
+				table.insert(bad, name .. i .. " time")
+			end
+			if tr.Kind == "Sound" and not DuelConfig.Sfx[tr.Name] then
+				table.insert(bad, name .. i .. " sound " .. tostring(tr.Name))
+			end
+		end
+	end
+	check(#bad == 0, "scenes: every track in time, in order, with a real sound (" .. table.concat(bad, ", ") .. ")")
+	-- every ultimate's blow looks resolve
+	local FxU = env.require(cfolder.Fx)
+	for n, uc in pairs(DuelConfig.UltCine.Fighters) do
+		check(FxU.UltLooks[uc.Look] ~= nil, "ultimate scene: " .. tostring(n) .. "'s flurry has its own look (" .. tostring(uc.Look) .. ")")
+	end
+	-- REDUCE MOTION: no shake, nothing travels
+	local KitC = env.require(cfolder.UIKit)
+	local was = KitC.ReduceMotion
+	KitC.ReduceMotion = true
+	CutM.AddShake(1, 1)
+	check(CutM.Shake(os.clock()).Magnitude == 0, "scenes: REDUCE MOTION stops their shake")
+	KitC.ReduceMotion = was
+	-- the words: 15+ rivalries between real fighters, two quotes each
+	local StoryM = env.require(RS.Duels.Story)
+	local names = {}
+	for _, r in ipairs(DuelConfig.Roster) do
+		names[r.Name] = true
+		local q = StoryM.Quotes[r.Name]
+		check(q ~= nil and #q >= 2, r.Name .. ": two victory quotes or more")
+	end
+	local okRivals = #StoryM.Rivals >= 15
+	for _, r in ipairs(StoryM.Rivals) do
+		okRivals = okRivals and names[r[1]] and names[r[2]] and #r == 5
+	end
+	check(okRivals and StoryM.Rivalry("RIME", "KODI") == StoryM.Rivalry("KODI", "RIME") and select(2, StoryM.Quote("KODI", "RIME", 1)) == true and StoryM.Quote("KODI", "RIME", 1) ~= StoryM.Quote("RIME", "KODI", 1), "story: " .. #StoryM.Rivals .. " rivalries, each side with its own line")
 end
-E.__STEP(4)
-check(not hud.Fx.Band.Visible and hud.Fx.BarTop.Size.Y.Scale == 0, "and returns to the fight")
 -- PIXEL-ART EFFECTS: every shape has every frame drawn inside its grid in the four shades; every swing
 -- smear is a real shape for a real move; the ultimate's pieces are stepped onto the pixel grid
 do
@@ -2220,7 +2324,7 @@ do
 		end
 		if fighter then
 			FxM.Ultimate(fighter)
-			check(#hud.Fx.Pattern:GetChildren() == 0, "the ultimate's cut-in adds no emblems over the fight")
+			check(not p1.PlayerGui.DuelScenes.Ultimate.Visible, "throwing an ultimate opens no scene by itself")
 		end
 		for name, u in pairs(DuelConfig.Ultimates) do
 			for _, step in ipairs(u.Steps) do
@@ -2285,6 +2389,7 @@ check(r1.AssemblyLinearVelocity.X > 1, "server knockback moves our own body")
 -- MATCH: the second K.O. takes the match; the results; a rematch needs both players
 local MatchScreens = env.require(cfolder.MatchScreens)
 local ms = hud.Match
+local scr = p1.PlayerGui.DuelScenes
 local function wsa(k)
 	return mattr(k)
 end
@@ -2307,8 +2412,17 @@ c4:SetAttribute("Health", 3)
 send(p1, "Attack", 1)
 E.__STEP(0.3)
 check(wsa("DuelPhase") == "ko" and wsa("DuelRoundWinner") == 1, "round 2 K.O.")
-E.__STEP(0.05)
-check(ms.Banner.Visible and (ms.Banner.Text == "K.O." or ms.Banner.Text == "PERFECT"), "K.O. banner on the client")
+do
+	local FV = env.require(cfolder.FighterView)
+	check(FV.KoLag() > 0.1, "K.O.: the final blow is drawn in slow motion")
+	E.__STEP(0.3)
+	local k = scr.Ko.Visible and scr.Ko or scr.Perfect
+	check(k.Visible and k.Banner.Visible and (k.Banner.Text == "K.O." or k.Banner.Text == "PERFECT"), "K.O. slams in on the client")
+	E.__STEP(0.6)
+	check(FV.KoLag() < 0.4, "K.O.: the picture catches up")
+	E.__STEP(0.3)
+	check(FV.KoLag() == 0 and k.Sub.Visible and k.Sub.Text:find("TAKES THE ROUND", 1, true) ~= nil, "K.O.: and who took the round")
+end
 E.__STEP(RD.KoTime + 0.1)
 check(wsa("DuelPhase") == "over" and wsa("DuelWinner") == 1 and wsa("DuelWins1") == 2, "two rounds: P1 takes the match")
 check(Profile2.Get(p1).Wins == W1 + 1 and Profile2.Get(p4).Losses == L1 + 1, "the match result pays both players and counts in their record")
@@ -2387,28 +2501,43 @@ send(p4, "Rematch")
 check(wsa("DuelPhase") == "intro" and wsa("DuelRound") == 1 and wsa("DuelWins1") == 0, "both agreed: a new match")
 check(c4:GetAttribute("Health") == CB.MaxHealth, "healed for the rematch")
 E.__STEP(0.05)
-check(ms.Versus.Visible and ms.Versus.Name1.Text == winName and not ms.Results.Visible, "the versus screen plays")
+E.__STEP(0.6)
+check(scr.Versus.Visible and scr.Versus.Name1.Text == winName and scr.Versus.Name1.Visible and not ms.Results.Visible, "the versus screen plays")
 check(hud.Top.Visible, "the fight HUD comes back after the results")
-check(ms.Versus.Half1.BackgroundColor3 == DuelConfig.Shop.Items[1].Color, "an equipped banner colours your half of the versus screen")
-MatchScreens.Skip()
-E.__STEP(0.05)
-check(not ms.Versus.Visible, "any key skips the versus screen")
-E.__STEP(RD.VersusTime)
+check(scr.Versus.Half1.BackgroundColor3 == DuelConfig.Shop.Items[1].Color, "an equipped banner colours your half of the versus screen")
+check(scr.Skip.Visible and scr.Skip.Label.Text:find("SKIP", 1, true) ~= nil, "versus: how to skip it is on the screen")
+MatchScreens.Skip(E.Enum.KeyCode.F)
+E.__STEP(0.1)
+check(scr.Versus.Visible and scr.Skip.Label.Text == "1 / 2 WANT TO SKIP", "one player's key asks; the other still has to (" .. scr.Skip.Label.Text .. ")")
+send(p4, "Skip")
+E.__STEP(0.1)
+check(wsa("DuelPhase") == "intro" and DuelConfig.Now() - wsa("DuelPhaseAt") >= RD.VersusTime, "both players: the versus screen is over for everyone")
+E.__STEP(0.35)
+check(not scr.Versus.Visible, "and the arena is there")
 do -- ENTRANCES: after the versus screen each fighter arrives their own way, on the sprite only, before ROUND 1
 	local EntranceM = env.require(cfolder.Entrance)
 	local b1 = env.require(cfolder.MatchLink).Fighter(1)
 	check(b1 ~= nil and EntranceM.Clock(b1) ~= nil and EntranceM.Clock(b1) >= 0, "round 1: the entrances play after the versus screen")
-	check(not ms.Banner.Visible or (ms.Banner.Text ~= "ROUND 1" and ms.Banner.Text ~= "FIGHT!"), "no ROUND 1 banner over the entrances")
+	check(not scr.Round.Visible and not scr.Fight.Visible, "no ROUND 1 banner over the entrances")
 	check(wsa("DuelPhase") == "intro", "the fight waits for the entrances")
 	E.__STEP(RD.EntranceTime)
 	check(EntranceM.Clock(b1) == nil and EntranceM.For(b1) == nil, "the entrance is over when ROUND 1 opens")
 end
-check(ms.Banner.Visible and (ms.Banner.Text == "ROUND 1" or ms.Banner.Text == "FIGHT!"), "ROUND 1 / FIGHT! banner")
+check(scr.Round.Visible and scr.Round.Banner.Text == "ROUND 1", "ROUND 1 stamps in")
 do
 	local mapNow = env.require(RS.Duels.Maps).Get(wsa("MapId"))
 	check(ms.StageCard.Visible and ms.StageCard.MapName.Text == mapNow.Name and ms.StageCard.Tagline.Text ~= "", "round 1 opens with the arena's name card (" .. ms.StageCard.MapName.Text .. ")")
-	E.__STEP(RD.IntroTime)
+	for _ = 1, 120 do
+		if wsa("DuelPhase") == "fight" then
+			break
+		end
+		E.__STEP(1 / 60)
+	end
+	E.__STEP(1 / 60)
+	check(scr.Fight.Visible and not scr.Round.Visible and Input.Enabled() and not MatchScreens.Locked(), "FIGHT! bursts on the frame control is given")
 	check(not ms.StageCard.Visible, "the arena card is gone by the time the fight starts")
+	E.__STEP(0.7)
+	check(not scr.Fight.Visible, "and FIGHT! is gone")
 end
 check(DuelMusic.Track == "Battle" or (DuelMusic.Track or ""):match("^Map:") ~= nil, "rounds: the battle theme (or the stage's own)")
 -- VS CPU: rounds against the AI; your rematch is enough
@@ -2493,8 +2622,8 @@ end
 local a1 = arcadeCpu()
 check(a1 and a1:GetAttribute("Cpu") and a1:GetAttribute("FighterId") ~= 4 and a1:GetAttribute("CpuLevel") == DuelConfig.Arcade.Levels[1], "ARCADE: stage 1 is a CPU fighter")
 check(p1:GetAttribute("ArcadeStage") == 1 and p1:GetAttribute("ArcadeStages") == 2 and p1.Character:GetAttribute("FighterId") == 4, "ARCADE: stage 1 of 2, as your pick")
-E.__STEP(0.05)
-check(ms.Versus.Stage.Visible and ms.Versus.Stage.Text:find("STAGE 1", 1, true) ~= nil, "the versus screen names the arcade stage")
+E.__STEP(0.7)
+check(scr.Versus.Stage.Visible and scr.Versus.Stage.Text:find("STAGE 1", 1, true) ~= nil, "the versus screen names the arcade stage")
 local function winArcade(cpuM)
 	Sparring.SetMode(cpuM, "stand")
 	c1, r1 = p1.Character, p1.Character.HumanoidRootPart

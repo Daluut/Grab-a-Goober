@@ -4,14 +4,11 @@
 	  HitAt changes      a burst of pixel sparks at the victim in the attacker's colour, a floating damage
 	                     number (LastDamage) and a camera shake that grows with the damage
 	  BlockedAt changes  a small blue spark and a clink of shake
-	  Move = "Ult_*"     the ULTIMATE cinematic: letterbox bars close in, the screen dims, the fighter's face fills
-	                     their side of the screen in a slanted panel of their colour (the HUD portrait art, huge),
-	                     a strip across the top shows their eyes, the ultimate's name slams in on the other side,
-	                     and their own pattern fills the screen
-	                     (DuelConfig Kit.UltFx: Claws, Bolt, Palm, Leaf, Cleave, Scroll, Lantern, Glitch, Frost,
-	                     Bell, Gear, Dawn, Ink, Quake, Iai, Shadow, Cards), each drawn as the fighter's own pixel
-	                     emblem (UltMotifs, tools/ult_motifs.py) moving its own way; UltHitAt (the flurry connected)
-	                     brings the white impact flash and the big shake, then it all fades back to the fight
+	  Move = "Ult_*"     the ULTIMATE is thrown: a short gathering flash round the fighter
+	  CineAt (attacker)  its opening hit connected: Scenes.Ultimate (Cutscene.lua) on the server's clock: the eyes,
+	                     the bust and the name on their side of the screen, then the arena in their colour with the
+	                     stage dark behind the two of them (ArenaView.Shade), and after the final blow
+	                     Scenes.UltEnd with the damage it did. Kit.UltFx is their emblem (UltMotifs)
 	  landing / dashing  little dust puffs at the feet
 	  workspace.DuelShots   each projectile gets a glowing pixel orb and a trail in its owner's colour
 	PIXEL-ART EFFECTS (PixelFx): every swing draws its own pixel smear in the fighter's colour (Fx.Swings:
@@ -34,10 +31,14 @@ local PixelFx = require(script.Parent:WaitForChild("PixelFx"))
 local UltMotifs = require(script.Parent:WaitForChild("UltMotifs"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
+local Cutscene = require(script.Parent:WaitForChild("Cutscene"))
+local Scenes = require(script.Parent:WaitForChild("Scenes"))
+local ArenaView = require(script.Parent:WaitForChild("ArenaView"))
 
 local Fx = {}
 local C = DuelConfig.Ui
 local P = DuelConfig.Pixel
+local U = DuelConfig.UltCine
 local MAX_BITS = 90
 local anchor, layer, cut
 local bits = {} -- world pixels: { Gui, Vel, Born, Life, Pos, Grav }
@@ -45,6 +46,11 @@ local seen = {} -- [model] = { Hit, Block, Ult }
 local shake = { Amount = 0, Until = 0, Len = 0.2 }
 local shotGuis = {}
 local rng = Random.new()
+
+local function rootPos(model)
+	local r = model:FindFirstChild("HumanoidRootPart")
+	return r and r.Position
+end
 
 local function getAnchor()
 	if anchor and anchor.Parent then
@@ -372,64 +378,9 @@ Fx.UltMotions = MOTION
 
 function Fx.Init(gui)
 	layer = Kit.make("Frame", { Name = "Fx", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 15 }, gui)
-	cut = {}
-	cut.Dim = Kit.make("Frame", { Name = "Dim", BackgroundColor3 = C.Ink, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 15 }, layer)
-	cut.Pattern = Kit.make("Frame", { Name = "Pattern", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 16, ClipsDescendants = true }, layer)
-	cut.Top = Kit.make("Frame", { Name = "BarTop", BackgroundColor3 = Color3.new(0, 0, 0), Size = UDim2.fromScale(1, 0), ZIndex = 18 }, layer)
-	cut.Bot = Kit.make("Frame", { Name = "BarBottom", BackgroundColor3 = Color3.new(0, 0, 0), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), ZIndex = 18 }, layer)
-	-- the ULTIMATE CUT-IN: the fighter's face, huge, fills their side of the screen in a slanted panel of their
-	-- colour; a strip across the top shows a close-up of their eyes; the ultimate's name slams in on the other side
-	cut.Band = Kit.make("Frame", { Name = "Band", BackgroundTransparency = 1, Visible = false, Size = UDim2.fromScale(1, 1), ZIndex = 17 }, layer)
-	cut.Panel = Kit.make("Frame", { Name = "Panel", BackgroundColor3 = C.Ink, BorderSizePixel = 0, Size = UDim2.fromScale(0.56, 1), ZIndex = 17, ClipsDescendants = true }, cut.Band)
-	cut.Lines = {}
-	for i = 1, 7 do -- speed lines behind the face: pixel dashes that break up towards the tail, not smooth bars
-		local l = Kit.make("Frame", { Name = "Line" .. i, BorderSizePixel = 0, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 17 }, cut.Panel)
-		for d, seg in ipairs({ { 0, 0.52 }, { 0.6, 0.2 }, { 0.86, 0.08 }, { 0.98, 0.02 } }) do
-			Kit.make("Frame", { Name = "Dash" .. d, BorderSizePixel = 0, Position = UDim2.fromScale(seg[1], 0), Size = UDim2.fromScale(seg[2], 1), ZIndex = 17 }, l)
-		end
-		cut.Lines[i] = l
-	end
-	cut.Face = Kit.make("ImageLabel", { Name = "Face", BackgroundTransparency = 1, ResampleMode = Enum.ResamplerMode.Pixelated, AnchorPoint = Vector2.new(0.5, 1), ZIndex = 18 }, cut.Panel)
-	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, cut.Face)
-	cut.FaceBox = Kit.make("Frame", { Name = "FaceBox", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), ZIndex = 18 }, cut.Panel) -- (no portrait art: the drawn face goes here)
-	cut.Edge = Kit.make("Frame", { Name = "Edge", BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.035, 1.5), ZIndex = 19 }, cut.Band)
-	cut.Edge2 = Kit.make("Frame", { Name = "Edge2", BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.01, 1.5), ZIndex = 19 }, cut.Band)
-	cut.Eyes = Kit.make("Frame", { Name = "Eyes", BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(1, 0.15), ZIndex = 20, ClipsDescendants = true }, cut.Band)
-	Kit.make("UIStroke", { Name = "EyesEdge", Color = C.Paper, Thickness = 3 }, cut.Eyes)
-	cut.EyesImg = Kit.make("ImageLabel", { Name = "EyesImg", BackgroundTransparency = 1, ResampleMode = Enum.ResamplerMode.Pixelated, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), ZIndex = 20 }, cut.Eyes)
-	cut.EyesAspect = Kit.make("UIAspectRatioConstraint", { AspectRatio = 4, DominantAxis = Enum.DominantAxis.Height }, cut.EyesImg)
-	-- a slanted plate behind the words so the name reads over any stage
-	cut.Plate = Kit.make("Frame", { Name = "Plate", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.15, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Rotation = -5, ZIndex = 20 }, cut.Band)
-	cut.PlateBar = Kit.make("Frame", { Name = "Bar", BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0.06), ZIndex = 20 }, cut.Plate)
-	cut.PlateTop = Kit.make("Frame", { Name = "Top", BorderSizePixel = 0, BackgroundColor3 = C.Paper, Size = UDim2.fromScale(1, 0.02), ZIndex = 20 }, cut.Plate)
-	cut.Text = Kit.make("Frame", { Name = "Words", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromScale(0.44, 0.34), Rotation = -5, ZIndex = 21 }, cut.Band)
-	cut.Who = Kit.text(cut.Text, { Name = "Who", Text = "", TextColor3 = C.Gold, ZIndex = 21, Size = UDim2.fromScale(1, 0.26), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-	cut.Name = Kit.text(cut.Text, { Name = "UltName", Text = "", TextColor3 = C.Paper, ZIndex = 21, Position = UDim2.fromScale(0, 0.3), Size = UDim2.fromScale(1, 0.55), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-	cut.Flash = Kit.make("Frame", { Name = "Flash", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 19 }, layer)
-	cut.Pieces = {}
-	cut.Active = nil
-end
-
--- the cut-in face from the portrait sheet (DuelConfig.Art.Portraits, the HUD's faces): the steady face,
--- turned towards the middle of the screen, and a strip of it around the eyes; nil until that art is uploaded
-function Fx.CutInFace(n, side, skin)
-	local A = DuelConfig.Art.Portraits
-	local sheet = DuelConfig.PortraitSheet(n, skin) -- (the skin's faces when worn)
-	if not sheet then
-		return nil
-	end
-	local i = (n or 1) - 1
-	local off = Vector2.new(((i % A.PerRow) * 4) * A.Cell, math.floor(i / A.PerRow) * A.Cell)
-	local cell = A.Cell
-	local top, rows = math.floor(cell * 0.46), math.floor(cell * 0.2) -- the eyes' rows (measured on the portrait sheet)
-	local flip = side > 0 -- on the right: mirrored, so it looks into the screen
-	return {
-		Image = "rbxassetid://" .. tostring(sheet),
-		Offset = flip and off + Vector2.new(cell, 0) or off,
-		Size = Vector2.new(flip and -cell or cell, cell),
-		EyesOffset = (flip and off + Vector2.new(cell, 0) or off) + Vector2.new(0, top),
-		EyesSize = Vector2.new(flip and -cell or cell, rows),
-	}
+	-- the ULTIMATE's scene and its ending (Scenes.lua), one of each, made once
+	cut = { Scene = Cutscene.Build(Cutscene.Gui(), Scenes.Ultimate, 10), End = Cutscene.Build(Cutscene.Gui(), Scenes.UltEnd, 30) }
+	Fx.Cut = cut
 end
 
 -- a cosmetic the body carries (the server copies the owner's equipped items onto it), when it is that kind
@@ -439,158 +390,87 @@ local function worn(model, kind)
 end
 Fx.Worn = worn
 
--- start the cinematic for a fighter's ultimate
+-- the two colours of a fighter's ultimate: their own, or their ULTIMATE EFFECT cosmetic's
+local function ultColors(model, r)
+	local it = worn(model, "UltFx")
+	return it and it.Color or r.Kit.UltColor, it and (it.Color2 or it.Color) or r.Kit.UltColor2
+end
+
+-- the button is pressed: a short gathering flash round the fighter, no more. The scene waits for the opening hit
 function Fx.Ultimate(model)
-	if not cut then
+	local pos = rootPos(model)
+	if not pos then
 		return
 	end
+	local r = DuelConfig.Roster[model:GetAttribute("FighterId") or 1] or DuelConfig.Roster[1]
+	local c1, c2 = ultColors(model, r)
+	Fx.Pixel(pos, "Ring", c2, false, 2, 22)
+	Fx.Spark(pos, c1, 8, 8)
+	Fx.Shake(0.08, 0.2)
+end
+
+-- the opening hit connected (CineAt on the attacker): everything the scene needs to know
+function Fx.UltContext(model)
 	local n = model:GetAttribute("FighterId") or 1
-	local base = DuelConfig.Roster[n] or DuelConfig.Roster[1]
-	local r = base
-	local ultFx = worn(model, "UltFx")
-	if ultFx then -- an ULTIMATE EFFECT cosmetic: the same cinematic in its two colours
-		r = setmetatable({ Kit = setmetatable({ UltColor = ultFx.Color, UltColor2 = ultFx.Color2 or ultFx.Color }, { __index = base.Kit }) }, { __index = base })
-	end
-	local kind = r.Kit.UltFx
-	-- the ultimate itself carries its effects now (UltLooks, cues): the cut-in is just the short name card,
-	-- no emblem rain across the screen (UltMotifs / PATTERNS stay for the menus that show them)
-	local mo, pat = nil, nil
-	local count = 0
-	-- the same fighter's ultimate again (rounds, rematches): reuse the emblems already built instead of making
-	-- a few hundred frames again; anything else is cleared first
-	local key = n .. ":" .. count .. ":" .. (ultFx and ultFx.Id or "")
-	for _, p in ipairs(cut.Pieces) do
-		if cut.PiecesKey == key then
-			p.Visible = false
-		else
-			p:Destroy()
-		end
-	end
-	if cut.PiecesKey == key and #cut.Pieces == count then
-		for _, p in ipairs(cut.Pieces) do
-			if mo then
-				UltMotifs.Fade(p, 0) -- (the last one faded them out)
-			end
-		end
-	else
-		cut.Pieces = {}
-		cut.PiecesKey = key
-	end
-	for i = #cut.Pieces + 1, count do
-		if mo then -- the fighter's own pixel emblem, in their two ult colours
-			table.insert(cut.Pieces, UltMotifs.Build(cut.Pattern, kind, r.Kit.UltColor, r.Kit.UltColor2, { ZIndex = 16, Size = UDim2.fromScale(mo[3], mo[3]) }))
-		else
-			table.insert(cut.Pieces, piece(cut.Pattern))
-		end
-	end
-	for _, p in ipairs(cut.Pieces) do
-		p.ZIndex = 16
-	end
-	-- which side of the screen is theirs: the side they stand on against the other fighter
-	local side = (model:GetAttribute("Face") or 1) > 0 and -1 or 1
-	local me = model:FindFirstChild("HumanoidRootPart")
-	for _, other in ipairs(MatchLink.Fighters()) do
-		local r2 = other ~= model and other:FindFirstChild("HumanoidRootPart")
-		if me and r2 and math.abs(r2.Position.X - me.Position.X) > 0.05 then
-			side = me.Position.X < r2.Position.X and -1 or 1
-		end
-	end
-	-- the sharp in-game art (v2): the fighter, full body at a whole-number scale, striking their ultimate's
-	-- pose, the same pixels as the fight instead of a blown-up portrait
-	local body = FighterArt.V2(n) ~= nil
+	local r = DuelConfig.Roster[n] or DuelConfig.Roster[1]
+	local c1, c2 = ultColors(model, r)
+	local victim = MatchLink.Fighter(model:GetAttribute("CineWith") or 0)
 	local skin = model:GetAttribute("Skin")
-	skin = (skin ~= nil and skin ~= "") and skin or nil
-	local face = not body and Fx.CutInFace(n, side, skin) or nil
-	cut.Body = body
-	cut.Face.Visible = face ~= nil
-	cut.Eyes.Visible = face ~= nil
-	if face then
-		cut.Face.Image, cut.Face.ImageRectOffset, cut.Face.ImageRectSize = face.Image, face.Offset, face.Size
-		cut.EyesImg.Image, cut.EyesImg.ImageRectOffset, cut.EyesImg.ImageRectSize = face.Image, face.EyesOffset, face.EyesSize
-		cut.EyesAspect.AspectRatio = math.abs(face.EyesSize.X) / face.EyesSize.Y
-		if cut.Art then
-			cut.Art.Label.Visible = false
-		end
-	else -- no portrait art uploaded: the drawn face, as big as it goes
-		local kind = (not body) and "face" or nil
-		if cut.Art and cut.ArtKind ~= (kind or "body") then
-			cut.Art.Label:Destroy()
-			cut.Art = nil
-		end
-		if cut.Art then
-			cut.Art.Mirrored = side > 0
-			FighterArt.Set(cut.Art, n, skin)
-			cut.Art.Label.Visible = true
-		else
-			cut.Art = FighterArt.Sprite(cut.FaceBox, n, { Name = body and "Body" or "Bust", ZIndex = 18, Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0.5, 1) }, kind, side > 0)
-			cut.ArtKind = kind or "body"
-			FighterArt.Set(cut.Art, n, skin) -- (in their skin's colours)
-		end
-		if body then
-			FighterArt.Play(cut.Art, "victory")
-		end
-	end
-	local dark = r.Kit.UltColor:Lerp(C.Ink, 0.4)
-	cut.Panel.BackgroundColor3 = dark
-	for i, l in ipairs(cut.Lines) do
-		for _, d in ipairs(l:GetChildren()) do
-			d.BackgroundColor3 = i % 2 == 0 and r.Kit.UltColor or r.Kit.UltColor2
-			d.BackgroundTransparency = 0.35 + (i % 3) * 0.15
-		end
-	end
-	cut.Edge.BackgroundColor3 = r.Kit.UltColor2
-	cut.Edge2.BackgroundColor3 = C.Paper
-	cut.PlateBar.BackgroundColor3 = r.Kit.UltColor2
-	cut.Name.Text = r.Kit.Ult
-	cut.Name.TextColor3 = r.Kit.UltColor2
-	cut.Who.Text = r.Name
-	cut.Active = { Model = model, T0 = os.clock(), Pat = pat, Motif = mo, C1 = r.Kit.UltColor, C2 = r.Kit.UltColor2, Dir = model:GetAttribute("Face") or 1, Side = side, Impact = nil }
-	Fx.Shake(0.08, 0.25)
+	local me, them = model:GetAttribute("HoldX") or 0, victim and victim:GetAttribute("HoldX") or nil
+	-- which side of the screen is theirs: the side they stand on against the other fighter
+	local side = (them == nil and (model:GetAttribute("Face") or 1) > 0 or them ~= nil and me <= them) and -1 or 1
+	local mo = Fx.UltMotion[r.Kit.UltFx] or Fx.UltMotion.Claws
+	return {
+		Scene = true, Id = n, Skin = (skin ~= nil and skin ~= "") and skin or nil, Side = side, Dir = -side, Name = r.Kit.Ult, Who = r.Name,
+		C1 = c1, C2 = c2, Dark = c1:Lerp(C.Ink, 0.55), Motif = r.Kit.UltFx, Motion = MOTION[mo[1]],
+		Middle = function()
+			return them and (me + them) / 2 or me
+		end,
+		Total = function()
+			return math.floor((model:GetAttribute("CineTotal") or 0) + 0.5)
+		end,
+	}
 end
 
-local CUT_IN = 0.4 -- short: the name card shows while the ultimate winds up, then the fight is back in view
-
--- the cut-in at t seconds on side (-1 left, 1 right): the panel slides in from its edge and back out, the face
--- pushes in slowly, the eye strip slides across, the name slams in on the other side
-function Fx.LayoutCut(t, side)
-	local inK = 1 - (1 - math.clamp(t / 0.14, 0, 1)) ^ 3
-	local outK = math.clamp((t - CUT_IN) / 0.15, 0, 1)
-	local k = inK * (1 - outK)
-	local w = 0.56
-	local x = side < 0 and (-w + w * k) or (1 - w * k) -- the panel's left edge
-	cut.Panel.Position = UDim2.fromScale(x, 0)
-	local edgeX = side < 0 and x + w or x
-	cut.Edge.Position = UDim2.fromScale(edgeX, 0.5)
-	cut.Edge2.Position = UDim2.fromScale(edgeX + side * 0.03, 0.5)
-	cut.Edge.Rotation, cut.Edge2.Rotation = 12 * side, 12 * side
-	local push = 1 + math.clamp(t / CUT_IN, 0, 1) * 0.06
-	cut.Face.Size = UDim2.fromScale(1, 1.25 * push)
-	cut.Face.Position = UDim2.fromScale(side < 0 and 0.46 or 0.54, 0.96) -- (its eyes land about 40 % down the screen)
-	cut.FaceBox.Size = UDim2.fromScale(0.9 * push, 1.05 * push)
-	cut.FaceBox.Position = UDim2.fromScale(0.5, 1.02)
-	if cut.Body and cut.Art then -- the full-body art: re-placed every frame (its box grows as the face pushes in)
-		FighterArt.MoveTo(cut.Art, UDim2.fromScale(0.5, 1))
+local function stepCut(now)
+	local a = cut and cut.Active
+	if not a then
+		return
 	end
-	for i, l in ipairs(cut.Lines) do
-		local g = ((t * (2.2 + i * 0.3) + i * 0.37) % 1)
-		g = math.floor(g * 40) / 40 -- moves in whole steps, like the rest of the pixel art
-		l.Position = UDim2.fromScale(side < 0 and (1.2 - g * 1.6) or (-0.2 + g * 1.6), 0.08 + (i - 1) * 0.14)
-		l.Size = UDim2.fromScale(0.5 + (i % 3) * 0.2, 0.012 + (i % 2) * 0.01)
-		l.Rotation = side < 0 and 0 or 180 -- the solid head leads, the broken tail trails
+	local m = a.Model
+	local at = m.Parent and m:GetAttribute("CineAt") or 0
+	if at > 0 then
+		a.At = at -- (skipping the cut-in moves it back)
 	end
-	local e = math.clamp((t - 0.05) / 0.5, 0, 1)
-	cut.Eyes.Size = UDim2.fromScale(1, 0.15 * math.clamp(t / 0.1, 0, 1) * (1 - outK))
-	cut.EyesImg.Position = UDim2.fromScale(0.5 + side * (0.12 - e * 0.24), 0.5)
-	local slam = math.clamp((t - 0.08) / 0.1, 0, 1)
-	cut.Text.Position = UDim2.fromScale(side < 0 and 0.75 or 0.25, 0.62)
-	cut.Text.Size = UDim2.fromScale(0.44 * (1.6 - 0.6 * slam), 0.34 * (1.6 - 0.6 * slam))
-	local wipe = math.clamp((t - 0.06) / 0.08, 0, 1) * (1 - outK) -- the plate wipes across just before the words land
-	cut.Plate.Position = UDim2.fromScale(side < 0 and 0.75 or 0.25, 0.62)
-	cut.Plate.Size = UDim2.fromScale(0.54 * wipe, 0.3)
-	cut.Plate.Visible = wipe > 0
-	cut.Name.TextTransparency, cut.Who.TextTransparency = 1 - slam * (1 - outK), 1 - slam * (1 - outK)
-	cut.Name.TextStrokeTransparency, cut.Who.TextStrokeTransparency = 1 - slam * (1 - outK), 1 - slam * (1 - outK)
+	local t = DuelConfig.Now() - a.At
+	local gone = at == 0 and t < a.FinalAt -- broken off (someone left)
+	if gone or t >= a.FinalAt then
+		Cutscene.Hide(cut.Scene)
+		ArenaView.Shade(nil, 1)
+		if gone or not Cutscene.At(cut.End, t - a.FinalAt) then
+			Cutscene.Hide(cut.End)
+			cut.Active = nil
+		end
+		return
+	end
+	Cutscene.At(cut.Scene, t)
+	-- behind the fighters the stage goes dark for the flurry
+	local k = math.clamp((t - U.Cut) / 0.1, 0, 1)
+	ArenaView.Shade(a.Ctx.Dark, t < U.Cut and 1 or 1 - 0.62 * k)
 end
+
+function Fx.UltScene(model)
+	local line = Moves.Cine(model:GetAttribute("CineOf") or "")
+	if not cut or not line then
+		return
+	end
+	local ctx = Fx.UltContext(model)
+	Cutscene.Bind(cut.Scene, ctx)
+	Cutscene.Bind(cut.End, ctx)
+	cut.Active = { Model = model, At = model:GetAttribute("CineAt"), FinalAt = line.FinalAt, Ctx = ctx }
+	stepCut(os.clock())
+end
+
 -- snap a pattern piece to the cut-in's pixel grid (GRID x GRID_Y cells across the screen)
 local GRID, GRID_Y = 240, 135
 function Fx.PixelSnap(p)
@@ -603,73 +483,6 @@ function Fx.PixelSnap(p)
 	p.Position = UDim2.fromScale(q(pos.X.Scale, GRID), q(pos.Y.Scale, GRID_Y))
 	p.Size = UDim2.fromScale(q(size.X.Scale, GRID, true), q(size.Y.Scale, GRID_Y, true))
 end
-
-local function stepCut(now)
-	local a = cut and cut.Active
-	if not a then
-		return
-	end
-	local t = now - a.T0
-	local hitAt = a.Model.Parent and a.Model:GetAttribute("UltHitAt")
-	if hitAt and not a.Impact and hitAt >= (a.Model:GetAttribute("ActionAt") or 0) - 0.05 then
-		a.Impact = now
-		cut.Flash.BackgroundTransparency = Kit.flash(0.85) -- a short, faint flash (each blow draws its own look)
-		Fx.Shake(0.2, 0.2)
-	end
-	local total = a.Impact and (a.Impact - a.T0 + 0.5) or (CUT_IN + 0.9)
-	if t > total or not a.Model.Parent then
-		cut.Active = nil
-		cut.Band.Visible = false
-		cut.Top.Size, cut.Bot.Size = UDim2.fromScale(1, 0), UDim2.fromScale(1, 0)
-		cut.Dim.BackgroundTransparency = 1
-		cut.Flash.BackgroundTransparency = 1
-		for _, p in ipairs(cut.Pieces) do
-			p.Visible = false
-		end
-		return
-	end
-	local into = math.clamp(t / 0.15, 0, 1)
-	local out = math.clamp((total - t) / 0.3, 0, 1)
-	local k = math.min(into, out)
-	cut.Top.Size = UDim2.fromScale(1, 0.11 * k)
-	cut.Bot.Size = UDim2.fromScale(1, 0.11 * k)
-	cut.Dim.BackgroundTransparency = 1 - 0.55 * k
-	-- the cut-in band: in during the wind-up, gone when the flurry starts
-	local band = t < CUT_IN + 0.15
-	cut.Band.Visible = band
-	if band then
-		Fx.LayoutCut(t, a.Side)
-	end
-	if a.Motif then
-		local move, size = MOTION[a.Motif[1]], a.Motif[3]
-		local st = math.floor(t * 12) / 12 -- stepped like hand-animated effects
-		for i, p in ipairs(cut.Pieces) do
-			local x, y, m, vis = move(i, (i - 1) / #cut.Pieces, st, a.Dir)
-			local sz = math.floor(size * m * GRID_Y + 0.5) / GRID_Y -- whole cells of the cut-in grid
-			p.Visible = vis
-			p.Position = UDim2.fromScale(math.floor(x * GRID + 0.5) / GRID, math.floor(y * GRID_Y + 0.5) / GRID_Y)
-			p.Size = UDim2.fromScale(sz, sz)
-			if out < 1 or a.Faded then
-				a.Faded = true
-				UltMotifs.Fade(p, 1 - out)
-			end
-		end
-		cut.Flash.BackgroundTransparency = math.min(1, cut.Flash.BackgroundTransparency + 0.06)
-		return
-	end
-	for i, p in ipairs(a.Pat and cut.Pieces or {}) do
-		p.Visible = true
-		-- pixel-art timing and shapes: stepped at 12 frames a second, turned only in 45-degree steps,
-		-- placed and sized on a coarse screen grid so the pieces read as chunky pixels, never smooth slivers
-		a.Pat[2](p, i, (i - 1) / #cut.Pieces, math.floor(t * 12) / 12, a.C1, a.C2, a.Dir)
-		Fx.PixelSnap(p)
-		if out < 1 then
-			p.BackgroundTransparency = 1 - (1 - p.BackgroundTransparency) * out
-		end
-	end
-	cut.Flash.BackgroundTransparency = math.min(1, cut.Flash.BackgroundTransparency + 0.06)
-end
-
 
 -- THE ULTIMATES' OWN EFFECTS (DuelConfig.Ultimates): small pixel effects, one look per blow, no screen-filling
 -- extras. UltLooks[look] = { { shape, colour, ahead (studs, toward the attacker's facing), up, scale, fps }, ... }
@@ -821,10 +634,6 @@ function Fx.UltLook(pos, look, face)
 	return true
 end
 
-local function rootPos(model)
-	local r = model:FindFirstChild("HumanoidRootPart")
-	return r and r.Position
-end
 
 local stepZones -- (below)
 -- defence moments (attribute on the fighter it happened to / by): sound, spark colour, spark size
@@ -1008,6 +817,12 @@ function Fx.Step(now, dt, views)
 					end
 				end
 			end
+			-- an ultimate's opening hit connected: its scene
+			local cineAt = model:GetAttribute("CineAt") or 0
+			if cineAt > 0 and cineAt > (s.Cine or 0) + 1 and DuelConfig.Now() - cineAt < 6 then
+				s.Cine = cineAt
+				Fx.UltScene(model)
+			end
 			-- the ultimate starts
 			if model:GetAttribute("Action") == "attack" and Moves.IsUlt(model:GetAttribute("Move")) then
 				local at = model:GetAttribute("ActionAt") or 0
@@ -1169,12 +984,13 @@ function Fx.Step(now, dt, views)
 	stepWings(now)
 	PixelFx.Step(now)
 	-- camera shake
+	local scenes = Cutscene.Shake(now)
 	local left = shake.Until - now
 	if left <= 0 then
-		return Vector3.zero
+		return scenes
 	end
 	local amt = shake.Amount * (left / shake.Len) * (Kit.ReduceMotion and 0 or Kit.ShakeScale) -- Settings: SCREEN SHAKE OFF
-	return Vector3.new(rng:NextNumber(-1, 1) * amt, rng:NextNumber(-1, 1) * amt, 0)
+	return scenes + Vector3.new(rng:NextNumber(-1, 1) * amt, rng:NextNumber(-1, 1) * amt, 0)
 end
 
 return Fx
