@@ -390,6 +390,11 @@ local function scenes(phase, at, t, round)
 			local wm = w > 0 and bodyIn(w)
 			local who = wm and (size > 2 and (w == 1 and "RED TEAM" or "BLUE TEAM") or DuelConfig.Roster[wm:GetAttribute("FighterId") or 1].Name) or nil
 			ctx = { Text = ({ KO = "K.O.", PERFECT = "PERFECT", TIME = "TIME", DRAW = "DRAW" })[res] or res, Sub = who and (who .. " TAKES THE ROUND") or "NO ONE TAKES IT" }
+			if wm and size <= 2 then
+				local lm = bodyIn(3 - w)
+				ctx.Winner = { Id = wm:GetAttribute("FighterId"), Skin = skinOf(wm), Side = w == 1 and -1 or 1 }
+				ctx.Loser = lm and { Id = lm:GetAttribute("FighterId"), Skin = skinOf(lm), Side = -ctx.Winner.Side } or nil
+			end
 		end
 		play(name, ctx, math.max(t, 0))
 		return

@@ -21,6 +21,13 @@ DuelConfig.Art = {
 	-- assets/duels/portraits_skins.png, the same layout). 0 = not uploaded: a fighter wearing a skin then shows
 	-- their drawn bust in the skin's colours instead (never the default face over a skin).
 	Portraits = { Id = 126868111938464, Cell = 64, PerRow = 2, SkinId = 130298653323365 },
+	-- THE BIG PICTURES of the scenes (tools/duel_pictures.py -> assets/duels/v2/pictures_NN.png, one image a fighter):
+	-- [n] = { Id, Missing = pictures not drawn yet }. Id 0 = not uploaded: the scenes use the faces above, as for a
+	-- fighter who has none, or who wears a skin. Layout = x, y, w, h of what each scene shows
+	Pictures = {
+		Layout = { Bust = { 0, 0, 256, 256 }, Full = { 256, 0, 256, 256 }, Hurt = { 512, 0, 256, 256 }, Eyes = { 0, 262, 256, 48 }, Card = { 346, 257, 202, 63 } },
+		[16] = { Id = 0, Missing = { "Hurt" } }, -- pictures_16.png
+	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
 	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded
 	-- (New = art drawn later, on sheets of its own: 0 = the stand-ins show until it is uploaded)
@@ -812,6 +819,18 @@ function DuelConfig.PortraitSheet(n, skin)
 		return sid > 0 and sid or nil
 	end
 	return P.Id
+end
+-- a big picture ("Bust", "Full", "Hurt", "Eyes", "Card") -> image id and { x, y, w, h } on it; nil: there is none
+function DuelConfig.Picture(n, name, skin)
+	local P = DuelConfig.Art.Pictures
+	local own = P[n]
+	local it = skin and DuelConfig.ShopById[skin]
+	if not own or (tonumber(own.Id) or 0) <= 0 or not P.Layout[name] or table.find(own.Missing or {}, name) then
+		return nil
+	elseif it and it.Kind == "Skin" and it.Fighter == n and Cosmetics.Uploaded(it) then
+		return nil -- (drawn in their first clothes)
+	end
+	return own.Id, P.Layout[name]
 end
 -- ARCADE: one fighter against a ladder of CPU opponents (all different, never yourself), each a full
 -- best-of-three; a win moves you up, a loss lets you CONTINUE that stage. What it pays: RewardConfig.

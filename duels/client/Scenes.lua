@@ -83,6 +83,9 @@ local function entrant(slot, o)
 	end
 	return add(list, {
 		{ Kind = "Box", Id = "Plate" .. slot, Z = 7, If = here, In = at + 0.3, AX = ax, Color = C.Ink, Stroke = 2, StrokeColor = p("Accent"), Keys = { { at + 0.3, X = cx, Y = cy, W = cw, H = small and 40 or 62, S = 1.5 }, { at + 0.42, S = 1, E = "In" } } },
+		{ Kind = "Face", Id = "Card" .. slot, Pic = "Card", Z = 8, If = function(ctx)
+			return ctx.P[slot] ~= nil and not small
+		end, In = at + 0.3, AX = ax, Fighter = p("Id"), Skin = p("Skin"), Side = dir, Keys = { { at + 0.3, X = cx, Y = cy, W = cw, H = 62, S = 1.5 }, { at + 0.42, S = 1, E = "In" } } },
 		{ Kind = "Box", Z = 8, If = here, In = at + 0.42, AX = ax, Color = p("Accent"), Keys = { { at + 0.42, X = cx, Y = cy + (small and 18 or 29), W = 0, H = 4 }, { at + 0.6, W = cw } } },
 		{ Kind = "Text", Id = "Name" .. slot, Z = 9, If = here, In = at + 0.3, AX = ax, Align = align, Color = p("Accent"), Text = p("Name"), Keys = { { at + 0.3, X = cx - dir * 7, Y = cy - (small and 8 or 16), W = cw - 14, H = small and 16 or 22, S = 1.5 }, { at + 0.42, S = 1, E = "In" } } },
 		{ Kind = "Text", Id = "Title" .. slot, Z = 9, If = function(ctx)
@@ -108,7 +111,8 @@ local function eyes(slot, y, from)
 	return {
 		{ Kind = "Box", Z = 14, In = from, Out = from + 0.42, Color = BLACK, Stroke = 2, StrokeColor = p("Accent"), Keys = { { from, X = 240, Y = y, W = 490, H = 0 }, { from + 0.07, H = 58 }, { from + 0.34, H = 58 }, { from + 0.42, H = 0, E = "In" } } },
 		{ Kind = "Lines", Z = 15, In = from + 0.05, Out = from + 0.36, Count = 4, Color = p("Accent"), Dir = dir, Keys = { { 0, X = 240, Y = y, W = 480, H = 50 } } },
-		{ Kind = "Face", Id = "Eyes" .. slot, Eyes = true, Z = 16, In = from + 0.05, Out = from + 0.36, Fighter = p("Id"), Skin = p("Skin"), Side = -dir, Keys = { { from + 0.05, X = 240 - dir * 26, Y = y, W = 300, H = 54 }, { from + 0.36, X = 240 + dir * 10, E = "Linear" } } },
+		{ Kind = "Face", Id = "Eyes" .. slot, Eyes = true, Unless = "Eyes", Z = 16, In = from + 0.05, Out = from + 0.36, Fighter = p("Id"), Skin = p("Skin"), Side = -dir, Keys = { { from + 0.05, X = 240 - dir * 26, Y = y, W = 300, H = 54 }, { from + 0.36, X = 240 + dir * 10, E = "Linear" } } },
+		{ Kind = "Face", Id = "BigEyes" .. slot, Pic = "Eyes", Z = 16, In = from + 0.05, Out = from + 0.36, Fighter = p("Id"), Skin = p("Skin"), Side = -dir, Keys = { { from + 0.05, X = 240 - dir * 26, Y = y, W = 310, H = 58 }, { from + 0.36, X = 240 + dir * 10, E = "Linear" } } },
 	}
 end
 
@@ -226,12 +230,30 @@ Scenes.Fight = { Name = "Fight", Length = 0.6, Tracks = {
 } }
 
 -- ===== THE ROUND'S END =====
--- ctx: Text, Sub ("KODI TAKES THE ROUND"), Slot (the winner's side, 0 = nobody), Color
+-- ctx: Text, Sub ("KODI TAKES THE ROUND"), Winner and Loser (1V1: { Id, Skin, Side }; Side -1 = left)
+-- a fighter's big picture in their own bottom corner (key: "Winner" or "Loser" in ctx, { Id, Skin, Side })
+local function corner(key, pic)
+	local function of(what)
+		return function(ctx)
+			return ctx[key] and ctx[key][what]
+		end
+	end
+	local function x(base)
+		return function(ctx)
+			return ctx[key] and ctx[key].Side > 0 and 480 - base or base
+		end
+	end
+	return { Kind = "Face", Id = key, Pic = pic, Z = 4, In = 0.95, AY = 1, Fighter = of("Id"), Skin = of("Skin"), Side = of("Side"),
+		Keys = { { 0.95, X = x(-80), Y = 272, W = 132, H = 132 }, { 1.2, X = x(64), E = "Out" }, { R.KoTime, X = x(68), E = "Linear" } } }
+end
 local function ending(name, tracks)
 	return { Name = name, Length = R.KoTime, Tracks = add({
 		{ Kind = "Text", Id = "Sub", Z = 6, In = 1.05, Color = C.Paper, Stroke = 3, Text = function(ctx)
 			return ctx.Sub
 		end, Keys = { { 1.05, X = 240, Y = 137, W = 320, H = 13, T = 0 }, { 1.4, T = 1, E = "Linear" } } },
+		-- the two of them, for those who have big pictures: calm in the winner's corner, worn out in the other
+		corner("Winner", "Full"),
+		corner("Loser", "Hurt"),
 		{ Kind = "Duck", Out = R.KoTime },
 	}, tracks) }
 end
@@ -298,13 +320,16 @@ Scenes.Ultimate = { Name = "Ultimate", Length = 8, Tracks = {
 	-- the eyes
 	{ Kind = "Box", Id = "EyesBack", Z = 3, In = 0.1, Out = 0.66, Color = k("Dark"), Stroke = 3, StrokeColor = k("C2"), Keys = { { 0.1, X = 240, Y = 128, W = 490, H = 0 }, { 0.18, H = 92 }, { 0.58, H = 92 }, { 0.66, H = 0, E = "In" } } },
 	{ Kind = "Lines", Z = 4, In = 0.16, Out = 0.6, Count = 6, Color = k("C1"), Color2 = k("C2"), Dir = k("Dir"), Keys = { { 0, X = 240, Y = 128, W = 480, H = 86 } } },
-	{ Kind = "Face", Id = "Eyes", Eyes = true, Z = 5, In = 0.16, Out = 0.6, Fighter = k("Id"), Skin = k("Skin"), Side = k("Side"), Keys = { { 0.16, X = at(26), Y = 128, W = 440, H = 86 }, { 0.6, X = at(-10), E = "Linear" } } },
+	{ Kind = "Face", Id = "Eyes", Eyes = true, Unless = "Eyes", Z = 5, In = 0.16, Out = 0.6, Fighter = k("Id"), Skin = k("Skin"), Side = k("Side"), Keys = { { 0.16, X = at(26), Y = 128, W = 440, H = 86 }, { 0.6, X = at(-10), E = "Linear" } } },
+	{ Kind = "Face", Id = "BigEyes", Pic = "Eyes", Z = 5, In = 0.16, Out = 0.6, Fighter = k("Id"), Skin = k("Skin"), Side = k("Side"), Keys = { { 0.16, X = at(8), Y = 128, W = 500, H = 92 }, { 0.6, X = at(-8), E = "Linear" } } },
 	{ Kind = "Sound", At = 0.12, Name = "Swing", Pitch = 1.3 },
 	-- their picture on their own side, their emblems, the name on a band across the other
 	{ Kind = "Pattern", Id = "Pattern", Z = 2, In = 0.6, Out = cut, Count = 8, Cell = 0.22, Alpha = 0.55, Motif = k("Motif"), Color = k("C1"), Color2 = k("C2"), Motion = k("Motion"), Dir = k("Dir"), Keys = { { 0, W = 480, H = 270 } } },
 	{ Kind = "Box", Id = "Panel", Z = 3, In = 0.6, Out = cut, Color = k("Dark"), Keys = { { 0.6, X = at(440), Y = 135, W = 230, H = 460, R = 12 }, { 0.74, X = at(150) } } },
 	{ Kind = "Box", Id = "PanelEdge", Z = 4, In = 0.6, Out = cut, Color = k("C2"), Keys = { { 0.6, X = at(320), Y = 135, W = 8, H = 460, R = 12 }, { 0.74, X = at(36) } } },
-	{ Kind = "Face", Id = "Bust", Z = 5, In = 0.62, Out = cut, AY = 1, Fighter = k("Id"), Skin = k("Skin"), Side = k("Side"), Keys = { { 0.62, X = at(420), Y = 262, W = 240, H = 228 }, { 0.76, X = at(128), E = "Out" }, { cut, X = at(142), E = "Linear" } } },
+	{ Kind = "Face", Id = "Bust", Unless = "Bust", Z = 5, In = 0.62, Out = cut, AY = 1, Fighter = k("Id"), Skin = k("Skin"), Side = k("Side"), Keys = { { 0.62, X = at(420), Y = 262, W = 240, H = 228 }, { 0.76, X = at(128), E = "Out" }, { cut, X = at(142), E = "Linear" } } },
+	-- (their big picture: it runs off the bottom of the screen and off its own side)
+	{ Kind = "Face", Id = "BigBust", Pic = "Bust", Z = 5, In = 0.62, Out = cut, AY = 1, Fighter = k("Id"), Skin = k("Skin"), Side = k("Side"), Keys = { { 0.62, X = at(420), Y = 272, W = 244, H = 244 }, { 0.76, X = at(126), E = "Out" }, { cut, X = at(122), E = "Linear" } } },
 	{ Kind = "Box", Id = "NameBand", Z = 7, In = name0 + 0.12, Out = cut, Color = k("C1"), Keys = { { name0 + 0.12, X = 240, Y = 196, W = 0, H = 50, R = -4 }, { name0 + 0.24, W = 520 } } },
 	{ Kind = "Box", Z = 8, In = name0 + 0.16, Out = cut, Color = C.Ink, Keys = { { name0 + 0.16, X = 240, Y = 196, W = 0, H = 40, R = -4 }, { name0 + 0.28, W = 520 } } },
 	{ Kind = "Text", Id = "Who", Z = 10, In = name0 + 0.26, Out = cut, Color = C.Paper, Stroke = 3, Text = k("Who"), Keys = { { 0, X = 240, Y = 160, W = 200, H = 13, R = -4 } } },

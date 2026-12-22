@@ -4856,6 +4856,52 @@ do
 	errors("training tools")
 end
 
+-- THE BIG PICTURES: used once uploaded, mirrored on the right, never over a skin or for one not drawn yet
+do
+	local Cs, Scn = env.require(cfolder.Cutscene), env.require(cfolder.Scenes)
+	local own = DuelConfig.Art.Pictures[16]
+	local was, wasMissing = own.Id, own.Missing
+	own.Id, own.Missing = 0, { "Hurt" }
+	local gui = E.Instance.new("Frame")
+	local function bind(def, ctx, t)
+		local sc = Cs.Build(gui, def, 50)
+		Cs.Bind(sc, ctx)
+		Cs.At(sc, t)
+		return sc.By
+	end
+	local function seen(f)
+		return f.Visible and f.ImageTransparency < 1
+	end
+	local function ult(id, side, skin, t)
+		return bind(Scn.Ultimate, { Id = id, Side = side, Skin = skin, Name = "X", Who = "Y", Accent = E.Color3.new(1, 1, 1), C1 = E.Color3.new(1, 1, 1), C2 = E.Color3.new(1, 1, 1), Motif = "Shadow", Motion = env.require(cfolder.Fx).UltMotions.rise, Middle = function() return 0 end, Dir = -side, Total = function() return 0 end, X1 = 0, X2 = 0, Blows = {}, Final = 3, Len = 4 }, t)
+	end
+	local by = ult(16, -1, nil, 1)
+	check(seen(by.Bust) and not seen(by.BigBust), "big pictures not uploaded: the ultimate shows the small face")
+	own.Id = 777
+	by = ult(16, -1, nil, 1)
+	check(seen(by.BigBust) and not seen(by.Bust) and by.BigBust.Image == "rbxassetid://777" and by.BigBust.ImageRectSize.X == 256, "uploaded: KAGE's own bust")
+	by = ult(16, 1, nil, 0.4)
+	check(seen(by.BigEyes) and not seen(by.Eyes) and by.BigEyes.ImageRectSize.X == -256 and by.BigEyes.ImageRectOffset.X == 256, "...and his eyes, mirrored on the right")
+	by = ult(1, -1, nil, 1)
+	check(seen(by.Bust) and not seen(by.BigBust), "a fighter without big pictures keeps theirs")
+	local skin
+	for id, it in pairs(DuelConfig.ShopById) do
+		if it.Kind == "Skin" and it.Fighter == 16 and DuelConfig.Cosmetics.Uploaded(it) then
+			skin = id
+		end
+	end
+	check(skin and DuelConfig.Picture(16, "Bust", skin) == nil and DuelConfig.Picture(16, "Bust") == 777, "a skin is never shown in his first clothes (" .. tostring(skin) .. ")")
+	check(DuelConfig.Picture(16, "Hurt") == nil, "a picture that is not drawn is left out")
+	by = bind(Scn.Ko, { Text = "K.O.", Sub = "", Winner = { Id = 16, Side = 1 }, Loser = { Id = 1, Side = -1 } }, 1.5)
+	check(seen(by.Winner) and by.Winner.Position.X.Scale > 0.5 and not seen(by.Loser), "K.O.: the winner's portrait in their own corner; none for a fighter without one")
+	own.Missing = nil
+	by = bind(Scn.Time, { Text = "TIME", Sub = "", Winner = { Id = 1, Side = 1 }, Loser = { Id = 16, Side = -1 } }, 1.5)
+	check(seen(by.Loser) and by.Loser.Position.X.Scale < 0.5 and by.Loser.ImageRectOffset.X == 512 and not seen(by.Winner), "...and the loser's worn-out one in theirs")
+	by = bind(Scn.Draw, { Text = "DRAW", Sub = "" }, 1.5)
+	check(not seen(by.Winner) and not seen(by.Loser), "a draw shows nobody's")
+	own.Id, own.Missing = was, wasMissing
+	gui:Destroy()
+end
 -- FEEL (master plan 3.5): hit-stop by kind of hit; COUNTER, PUNISH and FIRST HIT callouts
 do
 	local CombatS = env.require(sfolder.Combat)

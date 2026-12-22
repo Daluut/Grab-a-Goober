@@ -9,7 +9,7 @@ Until a strip is drawn the game shows the closest one the fighter has (a labelle
 
 | Fighter | Strips drawn | Essentials missing | Later missing | Frames missing | Cutscene pictures missing |
 |---|---|---|---|---|---|
-| KAGE | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 5 |
+| KAGE | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 1 |
 | KODI | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | VOLT | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | GANTO | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |

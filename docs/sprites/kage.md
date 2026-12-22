@@ -9,8 +9,4 @@ Save each one as `assets/fighters/kage/kage_<animation>.png` (one horizontal str
 
 ## Cutscene art
 
-- `kage_portrait_full.png`, 256 x 256
 - `kage_portrait_hurt.png`, 256 x 256
-- `kage_bust_ult.png`, 256 x 256
-- `kage_eyes_closeup.png`, 256 x 64
-- `kage_name_card.png`, 320 x 64

@@ -2761,6 +2761,13 @@ DuelConfig.Art = {
 	-- assets/duels/portraits_skins.png, the same layout). 0 = not uploaded: a fighter wearing a skin then shows
 	-- their drawn bust in the skin's colours instead (never the default face over a skin).
 	Portraits = { Id = 126868111938464, Cell = 64, PerRow = 2, SkinId = 130298653323365 },
+	-- THE BIG PICTURES of the scenes (tools/duel_pictures.py -> assets/duels/v2/pictures_NN.png, one image a fighter):
+	-- [n] = { Id, Missing = pictures not drawn yet }. Id 0 = not uploaded: the scenes use the faces above, as for a
+	-- fighter who has none, or who wears a skin. Layout = x, y, w, h of what each scene shows
+	Pictures = {
+		Layout = { Bust = { 0, 0, 256, 256 }, Full = { 256, 0, 256, 256 }, Hurt = { 512, 0, 256, 256 }, Eyes = { 0, 262, 256, 48 }, Card = { 346, 257, 202, 63 } },
+		[16] = { Id = 0, Missing = { "Hurt" } }, -- pictures_16.png
+	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
 	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded
 	-- (New = art drawn later, on sheets of its own: 0 = the stand-ins show until it is uploaded)
@@ -3552,6 +3559,18 @@ function DuelConfig.PortraitSheet(n, skin)
 		return sid > 0 and sid or nil
 	end
 	return P.Id
+end
+-- a big picture ("Bust", "Full", "Hurt", "Eyes", "Card") -> image id and { x, y, w, h } on it; nil: there is none
+function DuelConfig.Picture(n, name, skin)
+	local P = DuelConfig.Art.Pictures
+	local own = P[n]
+	local it = skin and DuelConfig.ShopById[skin]
+	if not own or (tonumber(own.Id) or 0) <= 0 or not P.Layout[name] or table.find(own.Missing or {}, name) then
+		return nil
+	elseif it and it.Kind == "Skin" and it.Fighter == n and Cosmetics.Uploaded(it) then
+		return nil -- (drawn in their first clothes)
+	end
+	return own.Id, P.Layout[name]
 end
 -- ARCADE: one fighter against a ladder of CPU opponents (all different, never yourself), each a full
 -- best-of-three; a win moves you up, a loss lets you CONTINUE that stage. What it pays: RewardConfig.
@@ -23139,7 +23158,9 @@ return CosmeticFx
 	  Box      Color, Color2 (a gradient), Shade (0..1, darker to one end), Stroke, StrokeColor
 	  Text     Text, Color, Align ("Left" / "Right"), Stroke
 	  Art      a fighter: Fighter, Skin, Mirror, Anim, Tint
-	  Face     a fighter's portrait: Fighter, Skin, Side; Eyes = true for the strip round the eyes
+	  Face     a fighter's portrait: Fighter, Skin, Side; Eyes = true for the strip round the eyes;
+	           Pic = "Bust" | "Eyes" | "Card" | "Full" | "Hurt": their big picture (nothing if they have none);
+	           Unless = the same names: left out when they have that one
 	  Emblem   Tier
 	  Pattern  Motif (UltMotifs), Color, Color2, Count, Cell (size), Move = "Scroll" | an Fx motion name, Alpha
 	  Px       a PixelFx shape played once at In: Shape, Color, Fps
@@ -23204,6 +23225,16 @@ function Cutscene.Portrait(n, side, skin)
 		Offset = base, Size = Vector2.new(flip and -cell or cell, cell),
 		EyesOffset = base + Vector2.new(0, top), EyesSize = Vector2.new(flip and -cell or cell, rows),
 	}
+end
+
+-- a fighter's big picture, mirrored on the right like the portrait
+function Cutscene.Picture(n, name, side, skin)
+	local id, at = DuelConfig.Picture(n, name, skin)
+	if not id then
+		return nil
+	end
+	local flip = side > 0
+	return { Image = "rbxassetid://" .. tostring(id), Offset = Vector2.new(at[1] + (flip and at[3] or 0), at[2]), Size = Vector2.new(flip and -at[3] or at[3], at[4]) }
 end
 
 local function value(v, ctx)
@@ -23300,7 +23331,13 @@ function BUILD.Face(p, d, z)
 	return { F = f, Fit = Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, f) }
 end
 function BIND.Face(e, d, ctx)
-	local a = Cutscene.Portrait(value(d.Fighter, ctx) or 1, value(d.Side, ctx) or -1, value(d.Skin, ctx))
+	local n, side, skin = value(d.Fighter, ctx), value(d.Side, ctx) or -1, value(d.Skin, ctx)
+	local a
+	if d.Pic then
+		a = n and Cutscene.Picture(n, d.Pic, side, skin)
+	elseif not (d.Unless and DuelConfig.Picture(n or 1, d.Unless, skin)) then
+		a = Cutscene.Portrait(n or 1, side, skin)
+	end
 	e.None = a == nil
 	if a then
 		e.F.Image = a.Image
@@ -27542,6 +27579,10 @@ local function syncViews(now)
 		for _, img in ipairs(v.Set.Sheets) do
 			table.insert(list, img)
 		end
+		local big = DuelConfig.Picture(v.Model and v.Model:GetAttribute("FighterId") or 0, "Bust")
+		if big then
+			table.insert(list, "rbxassetid://" .. tostring(big))
+		end
 	end
 	preload(list)
 end
@@ -29525,6 +29566,11 @@ local function scenes(phase, at, t, round)
 			local wm = w > 0 and bodyIn(w)
 			local who = wm and (size > 2 and (w == 1 and "RED TEAM" or "BLUE TEAM") or DuelConfig.Roster[wm:GetAttribute("FighterId") or 1].Name) or nil
 			ctx = { Text = ({ KO = "K.O.", PERFECT = "PERFECT", TIME = "TIME", DRAW = "DRAW" })[res] or res, Sub = who and (who .. " TAKES THE ROUND") or "NO ONE TAKES IT" }
+			if wm and size <= 2 then
+				local lm = bodyIn(3 - w)
+				ctx.Winner = { Id = wm:GetAttribute("FighterId"), Skin = skinOf(wm), Side = w == 1 and -1 or 1 }
+				ctx.Loser = lm and { Id = lm:GetAttribute("FighterId"), Skin = skinOf(lm), Side = -ctx.Winner.Side } or nil
+			end
 		end
 		play(name, ctx, math.max(t, 0))
 		return
@@ -35995,6 +36041,9 @@ local function entrant(slot, o)
 	end
 	return add(list, {
 		{ Kind = "Box", Id = "Plate" .. slot, Z = 7, If = here, In = at + 0.3, AX = ax, Color = C.Ink, Stroke = 2, StrokeColor = p("Accent"), Keys = { { at + 0.3, X = cx, Y = cy, W = cw, H = small and 40 or 62, S = 1.5 }, { at + 0.42, S = 1, E = "In" } } },
+		{ Kind = "Face", Id = "Card" .. slot, Pic = "Card", Z = 8, If = function(ctx)
+			return ctx.P[slot] ~= nil and not small
+		end, In = at + 0.3, AX = ax, Fighter = p("Id"), Skin = p("Skin"), Side = dir, Keys = { { at + 0.3, X = cx, Y = cy, W = cw, H = 62, S = 1.5 }, { at + 0.42, S = 1, E = "In" } } },
 		{ Kind = "Box", Z = 8, If = here, In = at + 0.42, AX = ax, Color = p("Accent"), Keys = { { at + 0.42, X = cx, Y = cy + (small and 18 or 29), W = 0, H = 4 }, { at + 0.6, W = cw } } },
 		{ Kind = "Text", Id = "Name" .. slot, Z = 9, If = here, In = at + 0.3, AX = ax, Align = align, Color = p("Accent"), Text = p("Name"), Keys = { { at + 0.3, X = cx - dir * 7, Y = cy - (small and 8 or 16), W = cw - 14, H = small and 16 or 22, S = 1.5 }, { at + 0.42, S = 1, E = "In" } } },
 		{ Kind = "Text", Id = "Title" .. slot, Z = 9, If = function(ctx)
@@ -36020,7 +36069,8 @@ local function eyes(slot, y, from)
 	return {
 		{ Kind = "Box", Z = 14, In = from, Out = from + 0.42, Color = BLACK, Stroke = 2, StrokeColor = p("Accent"), Keys = { { from, X = 240, Y = y, W = 490, H = 0 }, { from + 0.07, H = 58 }, { from + 0.34, H = 58 }, { from + 0.42, H = 0, E = "In" } } },
 		{ Kind = "Lines", Z = 15, In = from + 0.05, Out = from + 0.36, Count = 4, Color = p("Accent"), Dir = dir, Keys = { { 0, X = 240, Y = y, W = 480, H = 50 } } },
-		{ Kind = "Face", Id = "Eyes" .. slot, Eyes = true, Z = 16, In = from + 0.05, Out = from + 0.36, Fighter = p("Id"), Skin = p("Skin"), Side = -dir, Keys = { { from + 0.05, X = 240 - dir * 26, Y = y, W = 300, H = 54 }, { from + 0.36, X = 240 + dir * 10, E = "Linear" } } },
+		{ Kind = "Face", Id = "Eyes" .. slot, Eyes = true, Unless = "Eyes", Z = 16, In = from + 0.05, Out = from + 0.36, Fighter = p("Id"), Skin = p("Skin"), Side = -dir, Keys = { { from + 0.05, X = 240 - dir * 26, Y = y, W = 300, H = 54 }, { from + 0.36, X = 240 + dir * 10, E = "Linear" } } },
+		{ Kind = "Face", Id = "BigEyes" .. slot, Pic = "Eyes", Z = 16, In = from + 0.05, Out = from + 0.36, Fighter = p("Id"), Skin = p("Skin"), Side = -dir, Keys = { { from + 0.05, X = 240 - dir * 26, Y = y, W = 310, H = 58 }, { from + 0.36, X = 240 + dir * 10, E = "Linear" } } },
 	}
 end
 
@@ -36138,12 +36188,30 @@ Scenes.Fight = { Name = "Fight", Length = 0.6, Tracks = {
 } }
 
 -- ===== THE ROUND'S END =====
--- ctx: Text, Sub ("KODI TAKES THE ROUND"), Slot (the winner's side, 0 = nobody), Color
+-- ctx: Text, Sub ("KODI TAKES THE ROUND"), Winner and Loser (1V1: { Id, Skin, Side }; Side -1 = left)
+-- a fighter's big picture in their own bottom corner (key: "Winner" or "Loser" in ctx, { Id, Skin, Side })
+local function corner(key, pic)
+	local function of(what)
+		return function(ctx)
+			return ctx[key] and ctx[key][what]
+		end
+	end
+	local function x(base)
+		return function(ctx)
+			return ctx[key] and ctx[key].Side > 0 and 480 - base or base
+		end
+	end
+	return { Kind = "Face", Id = key, Pic = pic, Z = 4, In = 0.95, AY = 1, Fighter = of("Id"), Skin = of("Skin"), Side = of("Side"),
+		Keys = { { 0.95, X = x(-80), Y = 272, W = 132, H = 132 }, { 1.2, X = x(64), E = "Out" }, { R.KoTime, X = x(68), E = "Linear" } } }
+end
 local function ending(name, tracks)
 	return { Name = name, Length = R.KoTime, Tracks = add({
 		{ Kind = "Text", Id = "Sub", Z = 6, In = 1.05, Color = C.Paper, Stroke = 3, Text = function(ctx)
 			return ctx.Sub
 		end, Keys = { { 1.05, X = 240, Y = 137, W = 320, H = 13, T = 0 }, { 1.4, T = 1, E = "Linear" } } },
+		-- the two of them, for those who have big pictures: calm in the winner's corner, worn out in the other
+		corner("Winner", "Full"),
+		corner("Loser", "Hurt"),
 		{ Kind = "Duck", Out = R.KoTime },
 	}, tracks) }
 end
@@ -36210,13 +36278,16 @@ Scenes.Ultimate = { Name = "Ultimate", Length = 8, Tracks = {
 	-- the eyes
 	{ Kind = "Box", Id = "EyesBack", Z = 3, In = 0.1, Out = 0.66, Color = k("Dark"), Stroke = 3, StrokeColor = k("C2"), Keys = { { 0.1, X = 240, Y = 128, W = 490, H = 0 }, { 0.18, H = 92 }, { 0.58, H = 92 }, { 0.66, H = 0, E = "In" } } },
 	{ Kind = "Lines", Z = 4, In = 0.16, Out = 0.6, Count = 6, Color = k("C1"), Color2 = k("C2"), Dir = k("Dir"), Keys = { { 0, X = 240, Y = 128, W = 480, H = 86 } } },
-	{ Kind = "Face", Id = "Eyes", Eyes = true, Z = 5, In = 0.16, Out = 0.6, Fighter = k("Id"), Skin = k("Skin"), Side = k("Side"), Keys = { { 0.16, X = at(26), Y = 128, W = 440, H = 86 }, { 0.6, X = at(-10), E = "Linear" } } },
+	{ Kind = "Face", Id = "Eyes", Eyes = true, Unless = "Eyes", Z = 5, In = 0.16, Out = 0.6, Fighter = k("Id"), Skin = k("Skin"), Side = k("Side"), Keys = { { 0.16, X = at(26), Y = 128, W = 440, H = 86 }, { 0.6, X = at(-10), E = "Linear" } } },
+	{ Kind = "Face", Id = "BigEyes", Pic = "Eyes", Z = 5, In = 0.16, Out = 0.6, Fighter = k("Id"), Skin = k("Skin"), Side = k("Side"), Keys = { { 0.16, X = at(8), Y = 128, W = 500, H = 92 }, { 0.6, X = at(-8), E = "Linear" } } },
 	{ Kind = "Sound", At = 0.12, Name = "Swing", Pitch = 1.3 },
 	-- their picture on their own side, their emblems, the name on a band across the other
 	{ Kind = "Pattern", Id = "Pattern", Z = 2, In = 0.6, Out = cut, Count = 8, Cell = 0.22, Alpha = 0.55, Motif = k("Motif"), Color = k("C1"), Color2 = k("C2"), Motion = k("Motion"), Dir = k("Dir"), Keys = { { 0, W = 480, H = 270 } } },
 	{ Kind = "Box", Id = "Panel", Z = 3, In = 0.6, Out = cut, Color = k("Dark"), Keys = { { 0.6, X = at(440), Y = 135, W = 230, H = 460, R = 12 }, { 0.74, X = at(150) } } },
 	{ Kind = "Box", Id = "PanelEdge", Z = 4, In = 0.6, Out = cut, Color = k("C2"), Keys = { { 0.6, X = at(320), Y = 135, W = 8, H = 460, R = 12 }, { 0.74, X = at(36) } } },
-	{ Kind = "Face", Id = "Bust", Z = 5, In = 0.62, Out = cut, AY = 1, Fighter = k("Id"), Skin = k("Skin"), Side = k("Side"), Keys = { { 0.62, X = at(420), Y = 262, W = 240, H = 228 }, { 0.76, X = at(128), E = "Out" }, { cut, X = at(142), E = "Linear" } } },
+	{ Kind = "Face", Id = "Bust", Unless = "Bust", Z = 5, In = 0.62, Out = cut, AY = 1, Fighter = k("Id"), Skin = k("Skin"), Side = k("Side"), Keys = { { 0.62, X = at(420), Y = 262, W = 240, H = 228 }, { 0.76, X = at(128), E = "Out" }, { cut, X = at(142), E = "Linear" } } },
+	-- (their big picture: it runs off the bottom of the screen and off its own side)
+	{ Kind = "Face", Id = "BigBust", Pic = "Bust", Z = 5, In = 0.62, Out = cut, AY = 1, Fighter = k("Id"), Skin = k("Skin"), Side = k("Side"), Keys = { { 0.62, X = at(420), Y = 272, W = 244, H = 244 }, { 0.76, X = at(126), E = "Out" }, { cut, X = at(122), E = "Linear" } } },
 	{ Kind = "Box", Id = "NameBand", Z = 7, In = name0 + 0.12, Out = cut, Color = k("C1"), Keys = { { name0 + 0.12, X = 240, Y = 196, W = 0, H = 50, R = -4 }, { name0 + 0.24, W = 520 } } },
 	{ Kind = "Box", Z = 8, In = name0 + 0.16, Out = cut, Color = C.Ink, Keys = { { name0 + 0.16, X = 240, Y = 196, W = 0, H = 40, R = -4 }, { name0 + 0.28, W = 520 } } },
 	{ Kind = "Text", Id = "Who", Z = 10, In = name0 + 0.26, Out = cut, Color = C.Paper, Stroke = 3, Text = k("Who"), Keys = { { 0, X = 240, Y = 160, W = 200, H = 13, R = -4 } } },
@@ -47176,6 +47247,52 @@ do
 	errors("training tools")
 end
 
+-- THE BIG PICTURES: used once uploaded, mirrored on the right, never over a skin or for one not drawn yet
+do
+	local Cs, Scn = env.require(cfolder.Cutscene), env.require(cfolder.Scenes)
+	local own = DuelConfig.Art.Pictures[16]
+	local was, wasMissing = own.Id, own.Missing
+	own.Id, own.Missing = 0, { "Hurt" }
+	local gui = E.Instance.new("Frame")
+	local function bind(def, ctx, t)
+		local sc = Cs.Build(gui, def, 50)
+		Cs.Bind(sc, ctx)
+		Cs.At(sc, t)
+		return sc.By
+	end
+	local function seen(f)
+		return f.Visible and f.ImageTransparency < 1
+	end
+	local function ult(id, side, skin, t)
+		return bind(Scn.Ultimate, { Id = id, Side = side, Skin = skin, Name = "X", Who = "Y", Accent = E.Color3.new(1, 1, 1), C1 = E.Color3.new(1, 1, 1), C2 = E.Color3.new(1, 1, 1), Motif = "Shadow", Motion = env.require(cfolder.Fx).UltMotions.rise, Middle = function() return 0 end, Dir = -side, Total = function() return 0 end, X1 = 0, X2 = 0, Blows = {}, Final = 3, Len = 4 }, t)
+	end
+	local by = ult(16, -1, nil, 1)
+	check(seen(by.Bust) and not seen(by.BigBust), "big pictures not uploaded: the ultimate shows the small face")
+	own.Id = 777
+	by = ult(16, -1, nil, 1)
+	check(seen(by.BigBust) and not seen(by.Bust) and by.BigBust.Image == "rbxassetid://777" and by.BigBust.ImageRectSize.X == 256, "uploaded: KAGE's own bust")
+	by = ult(16, 1, nil, 0.4)
+	check(seen(by.BigEyes) and not seen(by.Eyes) and by.BigEyes.ImageRectSize.X == -256 and by.BigEyes.ImageRectOffset.X == 256, "...and his eyes, mirrored on the right")
+	by = ult(1, -1, nil, 1)
+	check(seen(by.Bust) and not seen(by.BigBust), "a fighter without big pictures keeps theirs")
+	local skin
+	for id, it in pairs(DuelConfig.ShopById) do
+		if it.Kind == "Skin" and it.Fighter == 16 and DuelConfig.Cosmetics.Uploaded(it) then
+			skin = id
+		end
+	end
+	check(skin and DuelConfig.Picture(16, "Bust", skin) == nil and DuelConfig.Picture(16, "Bust") == 777, "a skin is never shown in his first clothes (" .. tostring(skin) .. ")")
+	check(DuelConfig.Picture(16, "Hurt") == nil, "a picture that is not drawn is left out")
+	by = bind(Scn.Ko, { Text = "K.O.", Sub = "", Winner = { Id = 16, Side = 1 }, Loser = { Id = 1, Side = -1 } }, 1.5)
+	check(seen(by.Winner) and by.Winner.Position.X.Scale > 0.5 and not seen(by.Loser), "K.O.: the winner's portrait in their own corner; none for a fighter without one")
+	own.Missing = nil
+	by = bind(Scn.Time, { Text = "TIME", Sub = "", Winner = { Id = 1, Side = 1 }, Loser = { Id = 16, Side = -1 } }, 1.5)
+	check(seen(by.Loser) and by.Loser.Position.X.Scale < 0.5 and by.Loser.ImageRectOffset.X == 512 and not seen(by.Winner), "...and the loser's worn-out one in theirs")
+	by = bind(Scn.Draw, { Text = "DRAW", Sub = "" }, 1.5)
+	check(not seen(by.Winner) and not seen(by.Loser), "a draw shows nobody's")
+	own.Id, own.Missing = was, wasMissing
+	gui:Destroy()
+end
 -- FEEL (master plan 3.5): hit-stop by kind of hit; COUNTER, PUNISH and FIRST HIT callouts
 do
 	local CombatS = env.require(sfolder.Combat)

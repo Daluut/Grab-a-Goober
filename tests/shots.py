@@ -42,6 +42,8 @@ def asset_map():
     for n, ids in re.findall(r"\[(\d+)\] = \{ Sheets = \{ [\d, ]+ \}, New = \{ ([\d, ]+) \} \}", cfg):
         for k, sid in enumerate(ids.split(","), start=1):  # (not uploaded yet: the scenes put 980000 + n there, + 100 for the second)
             m[sid.strip() if sid.strip() != "0" else str(980000 + int(n) + 100 * (k - 1))] = os.path.join(ROOT, "assets", "duels", "v2", f"fighter_{int(n):02d}_new_{k}.png")
+    for n, sid in re.findall(r"\[(\d+)\] = \{ Id = (\d+)[^\n]*-- pictures_", cfg):  # (not uploaded yet: the scenes put 985000 + n there)
+        m[sid if sid != "0" else str(985000 + int(n))] = os.path.join(ROOT, "assets", "duels", "v2", f"pictures_{int(n):02d}.png")
     # skins (tools/skin_sheets.py -> assets/duels/v2/skins/<Id>_<k>.png) and their HUD faces
     cos = open(os.path.join(ROOT, "duels", "shared", "Cosmetics.lua"), encoding="utf-8").read()
     for sid, ids in re.findall(r'Id = "(Skin\w+)", Kind = "Skin".*?Sheets = \{ ([\d, ]+) \}', cos):

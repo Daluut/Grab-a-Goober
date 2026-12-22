@@ -541,6 +541,66 @@ scene("admin", function()
 	AdminP.Open(false)
 end)
 -- KAGE's art drawn later (its own sheet, put in here as if it were uploaded): run, heavy, grab
+scene("big pictures", function()
+	local V2, Pics = DuelConfig.Art.V2[16], DuelConfig.Art.Pictures[16]
+	local was, wasId = V2.New, Pics.Id
+	V2.New, Pics.Id = { 980016, 980116, 980216 }, 985016
+	env.require(RS.Duels.SpriteSet).Reset()
+	for _, side in ipairs({ "me", "cpu" }) do
+		go("Main")
+		E.__STEP(DuelConfig.PickCooldown)
+		send(p1, "VsCpu", side == "me" and 16 or 1, "Easy", side == "me" and 1 or 16, "LanternShrine")
+		local at = 0
+		for i, t in ipairs({ 1.3, 1.6, 1.7, 2.6 }) do
+			E.__STEP(t - at)
+			at = t
+			shot("99c_" .. side .. "_versus_" .. i)
+		end
+		for _ = 1, 100 do
+			if mattr("DuelPhase") == "fight" then
+				break
+			end
+			E.__STEP(0.1)
+		end
+		E.__STEP(0.3)
+		local inst = MMs.Of(p1)
+		local me, cpu = p1.Character, MMs.Cpu(inst)
+		local a, b, dir = me, cpu, 1
+		if side == "cpu" then
+			a, b, dir = cpu, me, -1
+		end
+		cpu:SetAttribute("FrozenUntil", side == "me" and DuelConfig.Now() + 6 or 0)
+		cpu.HumanoidRootPart.CFrame = me.HumanoidRootPart.CFrame + E.Vector3.new(2.2, 0, 0)
+		a:SetAttribute("Meter", DuelConfig.Combat.MeterMax)
+		env.require(sfolder.Combat).Ultimate(a, dir)
+		for _ = 1, 90 do
+			if (a:GetAttribute("CineAt") or 0) > 0 then
+				break
+			end
+			E.__STEP(1 / 60)
+		end
+		at = 0
+		for i, t in ipairs({ 0.3, 0.5, 0.95, 1.3 }) do
+			E.__STEP(t - at)
+			at = t
+			shot("99c_" .. side .. "_ult_" .. i)
+		end
+		E.__STEP(4)
+		b:SetAttribute("Health", 0)
+		inst.Match:OnKo(b, a)
+		at = 0
+		for i, t in ipairs({ 1.1, 1.6, 2.2 }) do
+			E.__STEP(t - at)
+			at = t
+			shot("99c_" .. side .. "_ko_" .. i)
+		end
+		send(p1, "Leave")
+		E.__STEP(1)
+	end
+	V2.New, Pics.Id = was, wasId
+	env.require(RS.Duels.SpriteSet).Reset()
+end)
+
 scene("new art 2", function()
 	local V2 = DuelConfig.Art.V2[16]
 	local was = V2.New

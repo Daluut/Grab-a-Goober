@@ -21,7 +21,9 @@
 	  Box      Color, Color2 (a gradient), Shade (0..1, darker to one end), Stroke, StrokeColor
 	  Text     Text, Color, Align ("Left" / "Right"), Stroke
 	  Art      a fighter: Fighter, Skin, Mirror, Anim, Tint
-	  Face     a fighter's portrait: Fighter, Skin, Side; Eyes = true for the strip round the eyes
+	  Face     a fighter's portrait: Fighter, Skin, Side; Eyes = true for the strip round the eyes;
+	           Pic = "Bust" | "Eyes" | "Card" | "Full" | "Hurt": their big picture (nothing if they have none);
+	           Unless = the same names: left out when they have that one
 	  Emblem   Tier
 	  Pattern  Motif (UltMotifs), Color, Color2, Count, Cell (size), Move = "Scroll" | an Fx motion name, Alpha
 	  Px       a PixelFx shape played once at In: Shape, Color, Fps
@@ -86,6 +88,16 @@ function Cutscene.Portrait(n, side, skin)
 		Offset = base, Size = Vector2.new(flip and -cell or cell, cell),
 		EyesOffset = base + Vector2.new(0, top), EyesSize = Vector2.new(flip and -cell or cell, rows),
 	}
+end
+
+-- a fighter's big picture, mirrored on the right like the portrait
+function Cutscene.Picture(n, name, side, skin)
+	local id, at = DuelConfig.Picture(n, name, skin)
+	if not id then
+		return nil
+	end
+	local flip = side > 0
+	return { Image = "rbxassetid://" .. tostring(id), Offset = Vector2.new(at[1] + (flip and at[3] or 0), at[2]), Size = Vector2.new(flip and -at[3] or at[3], at[4]) }
 end
 
 local function value(v, ctx)
@@ -182,7 +194,13 @@ function BUILD.Face(p, d, z)
 	return { F = f, Fit = Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, f) }
 end
 function BIND.Face(e, d, ctx)
-	local a = Cutscene.Portrait(value(d.Fighter, ctx) or 1, value(d.Side, ctx) or -1, value(d.Skin, ctx))
+	local n, side, skin = value(d.Fighter, ctx), value(d.Side, ctx) or -1, value(d.Skin, ctx)
+	local a
+	if d.Pic then
+		a = n and Cutscene.Picture(n, d.Pic, side, skin)
+	elseif not (d.Unless and DuelConfig.Picture(n or 1, d.Unless, skin)) then
+		a = Cutscene.Portrait(n or 1, side, skin)
+	end
 	e.None = a == nil
 	if a then
 		e.F.Image = a.Image

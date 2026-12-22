@@ -187,6 +187,10 @@ local function syncViews(now)
 		for _, img in ipairs(v.Set.Sheets) do
 			table.insert(list, img)
 		end
+		local big = DuelConfig.Picture(v.Model and v.Model:GetAttribute("FighterId") or 0, "Bust")
+		if big then
+			table.insert(list, "rbxassetid://" .. tostring(big))
+		end
 	end
 	preload(list)
 end
