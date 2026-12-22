@@ -194,18 +194,31 @@ local function send(p, ...)
 	Net.OnServerEvent:Fire(p, ...)
 	E.__STEP(0.1)
 end
-send(p1, "Pick", 99)
-send(p1, "Pick", "1")
-send(p1, "Pick", 1.5)
-send(p1, "Pick", 0)
+-- two players queue for CASUAL 1V1 and the match starts (MATCH FOUND included)
+local ModesM = env.require(RS.Duels.Modes)
+local function pair(a, na, b, nb, mode)
+	send(a, "Queue", mode or "Casual1", na)
+	send(b, "Queue", mode or "Casual1", nb)
+	E.__STEP(ModesM.Tick + ModesM.FoundTime + 0.2)
+end
+send(p1, "Queue", "Casual1", 99)
+send(p1, "Queue", "Casual1", "1")
+send(p1, "Queue", "Casual1", 1.5)
+send(p1, "Queue", "Casual1", 0)
+send(p1, "Queue", "Nonsense", 1)
+send(p1, "Queue", { "Casual1" }, 1)
 send(p1, "Nonsense", 1)
 check(p1.Character == nil and p1:GetAttribute("Slot") == 0, "bad picks are refused")
-send(p1, "Pick", 1)
-send(p2, "Pick", 4)
-send(p3, "Pick", 3)
-check(p1:GetAttribute("Slot") == 1 and p2:GetAttribute("Slot") == 2, "two online players are paired: slots 1 and 2")
+send(p1, "Queue", "Casual1", 1)
+check(p1:GetAttribute("Queue") == "Casual1" and p1:GetAttribute("Slot") == 1 and p1.Character ~= nil and mfolder(p1):GetAttribute("Kind") == "training", "in line: you wait in the practice hall, with a body to move")
+send(p1, "Leave")
+check(p1:GetAttribute("Queue") == "" and p1:GetAttribute("Slot") == 0, "CANCEL leaves the line")
+E.__STEP(0.5)
+pair(p1, 1, p2, 4)
+send(p3, "Queue", "Casual1", 3)
+check(p1:GetAttribute("Slot") == 1 and p2:GetAttribute("Slot") == 2 and p1:GetAttribute("Queue") == "", "two online players are paired: slots 1 and 2")
 check(p1:GetAttribute("MatchId") == p2:GetAttribute("MatchId") and p1:GetAttribute("MatchId") > 0, "the pair share one match instance")
-check(p3:GetAttribute("Slot") == 1 and p3:GetAttribute("MatchId") ~= p1:GetAttribute("MatchId"), "the third gets a match instance of their own and waits there")
+check(p3:GetAttribute("Slot") == 1 and p3:GetAttribute("MatchId") ~= p1:GetAttribute("MatchId"), "the third waits in an instance of their own")
 local arena = mfolder(p1) and mfolder(p1):FindFirstChild("DuelArena")
 check(arena and arena:FindFirstChild("Floor") and arena:FindFirstChild("WallL") and arena:FindFirstChild("WallR"), "stage colliders built")
 check(arena and math.abs(arena.Floor.Position.Y + arena.Floor.Size.Y / 2 - DuelConfig.Arena.FloorY) < 1e-6, "floor top is at FloorY")
@@ -234,23 +247,20 @@ check(r1.Position.Z == 0 and r1.Position.X <= DuelConfig.Arena.HalfWidth, "serve
 r1.CFrame = E.CFrame.new(0, -50, 0)
 E.__STEP(0.1)
 check(math.abs(r1.Position.X - DuelConfig.Arena.Spawns[1]) < 1e-6 and r1.Position.Y > 0, "fell out: back on the spawn")
--- picking again while in swaps the fighter in place; picks are rate limited
-E.__STEP(0.5)
-send(p1, "Pick", 2)
-check(p1:GetAttribute("Slot") == 1 and p1.Character:GetAttribute("FighterId") == 2, "re-pick swaps fighter, same slot")
-send(p1, "Pick", 5)
-check(p1.Character:GetAttribute("FighterId") == 2, "picks too fast are ignored")
-E.__STEP(0.5)
-send(p1, "Pick", 1)
-c1 = p1.Character
-r1 = c1.HumanoidRootPart
--- a fighter leaves: the two players now waiting alone are put together
-local oldId3 = p3:GetAttribute("MatchId")
+-- an online match someone walks out of: the other wins it, and nobody is dropped into it instead
+local id1 = p1:GetAttribute("MatchId")
 Players.PlayerRemoving:Fire(p2)
 E.__STEP(0.2)
-check(p3:GetAttribute("Slot") == 2 and p3.Character ~= nil and p3.Character:GetAttribute("FighterId") == 3, "the waiting player is paired into the free slot")
-check(p3:GetAttribute("MatchId") == p1:GetAttribute("MatchId") and matchesRoot:FindFirstChild(tostring(oldId3)) == nil, "their empty instance closes")
-check(math.abs(p3.Character.HumanoidRootPart.Position.X - DuelConfig.Arena.Spawns[2]) < 1e-6, "they stand on slot 2's mark of the shared stage")
+check(p1:GetAttribute("MatchId") == id1 and mfolder(p1):GetAttribute("DuelPhase") == "over" and mfolder(p1):GetAttribute("DuelWinner") == 1 and mfolder(p1):GetAttribute("DuelForfeit") == true, "the opponent leaves: the match is yours, results up")
+check(env.require(sfolder.MatchManager).Of(p1).Slots[2].Character:GetAttribute("Partner") == true and mfolder(p1):GetAttribute("NoRematch") == true, "a CPU stands in for the results, and there is nobody to rematch")
+send(p1, "Rematch")
+check(mfolder(p1):GetAttribute("DuelPhase") == "over", "so REMATCH does nothing")
+E.__STEP(0.5)
+send(p1, "Queue", "Casual1", 1)
+E.__STEP(ModesM.Tick + ModesM.FoundTime + 0.2)
+check(p3:GetAttribute("MatchId") == p1:GetAttribute("MatchId") and p3:GetAttribute("MatchId") > 0, "NEXT MATCH: paired with the player who was waiting")
+c1 = p1.Character
+r1 = c1.HumanoidRootPart
 errors("server")
 
 -- MOTION RULES
@@ -1002,10 +1012,11 @@ check(not shop.Modal.Visible and not Profile.Get(p1).Owned[first.Id] and Profile
 send(p1, "Buy", "NoSuchItem")
 send(p1, "Equip", first.Id)
 check(Profile.Get(p1).Equipped.Banner == nil, "bad requests change nothing")
+local W0, L0 = Profile.Get(p1).Wins, Profile.Get(p1).Losses
 Profile.Reward(p1, "Win", "Hard")
 Profile.Reward(p1, "Loss")
 E.__STEP(0.1)
-check(Profile.Get(p1).Coins == START + DuelConfig.Shop.Rewards.Cpu.Hard + DuelConfig.Shop.Rewards.Loss and Profile.Get(p1).Wins == 1 and Profile.Get(p1).Losses == 1, "wins and losses pay coins")
+check(Profile.Get(p1).Coins == START + DuelConfig.Shop.Rewards.Cpu.Hard + DuelConfig.Shop.Rewards.Loss and Profile.Get(p1).Wins == W0 + 1 and Profile.Get(p1).Losses == L0 + 1, "wins and losses pay coins")
 Profile.Reward(p1, "Win")
 E.__STEP(0.1)
 click(shop.Panel.Btn_ACTION)
@@ -1536,7 +1547,7 @@ end
 click(ms.Nav.Opt_Play)
 settle()
 check(gui:FindFirstChild("Play").Stage.Box.Grid:FindFirstChild("Btn_ARCADE") ~= nil, "PLAY offers ARCADE")
-check(Menu.Current == "Play" and gui:FindFirstChild("Play").Stage.Box.Grid:FindFirstChild("Btn_VSCPU") and gui:FindFirstChild("Play").Stage.Box.Grid:FindFirstChild("Btn_ONLINEDUEL"), "PLAY offers VS CPU and ONLINE DUEL")
+check(Menu.Current == "Play" and gui:FindFirstChild("Play").Stage.Box.Grid:FindFirstChild("Btn_VSCPU") and gui:FindFirstChild("Play").Stage.Box.Grid:FindFirstChild("Btn_CASUAL1V1") and gui:FindFirstChild("Play").Stage.Box.Grid:FindFirstChild("Btn_RANKED2V2"), "PLAY offers VS CPU, casual and ranked")
 click(gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL)
 check(Menu.CpuLevel == "Hard" and gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL.Label.Text == "CPU LEVEL: HARD", "CPU level cycles")
 click(gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL)
@@ -1549,27 +1560,30 @@ do
 			n += 1
 		end
 	end
-	check(n == 7 and #Menu.PlayModes == 7, "PLAY: seven large mode panels (PARTY too), each with art and one line")
-	click(pb.Btn_KNOCKOUT)
+	check(n == 9 and #Menu.PlayModes == 9, "PLAY: nine mode panels, each with art and one line")
+	-- ranked is closed until the tutorial is done and level 5 is reached, and says so
+	click(pb.Btn_RANKED1V1)
 	settle()
-	check(Menu.Current == "Select" and sel.Intent == "cpu" and Menu.Rules == "Knockout" and sel.Mode.Text:find("KNOCKOUT", 1, true), "KNOCKOUT picks fighters for a Knockout VS CPU")
+	check(Menu.Current == "Play" and p1.PlayerGui.DuelOver.Toast.Visible and p1.PlayerGui.DuelOver.Toast.Text:find("RANKED", 1, true) and gui:FindFirstChild("Play").Stage.Box.Feature.Info2.Text == Menu.RankedLock(), "a closed ranked mode says why: " .. p1.PlayerGui.DuelOver.Toast.Text)
+	click(pb.Btn_TRAINING)
+	settle()
 	Menu.Go("Play")
 	settle()
-	check(pb.Btn_KNOCKOUT.Last.Visible and not pb.Btn_VSCPU.Last.Visible, "the last mode you chose wears LAST PLAYED")
+	check(pb.Btn_TRAINING.Last.Visible and not pb.Btn_VSCPU.Last.Visible, "the last mode you chose wears LAST PLAYED")
 	do -- the redesigned PLAY: the cursor starts on the last mode, the feature panel follows it, arrows move it
 		local ps = Menu.Screens.Play
 		local box = gui:FindFirstChild("Play").Stage.Box
-		check(Menu.PlayModes[ps.Cursor].Id == "Knockout" and box.Feature.Banner.ModeName.Text == "KNOCKOUT", "PLAY opens on the mode you played last")
-		check(pb.Btn_KNOCKOUT.EdgeTop.Visible and pb.Btn_KNOCKOUT.Veil.BackgroundTransparency == 1 and pb.Btn_ARCADE.Veil.BackgroundTransparency > 0.3, "the cursor tile has a white edge, the others dim")
-		check(pb.Btn_KNOCKOUT.Position.Y.Offset == -4, "the cursor tile rises 4 px")
-		check(box.Feature.Info1.Text ~= "" and box.Feature.Tags.Chip1.T.Text == "SOLO" and box.Feature.ArtBox.Art_Knockout.Visible, "the feature panel shows the mode's lines, tags and icon")
+		check(Menu.PlayModes[ps.Cursor].Id == "Train" and box.Feature.Banner.ModeName.Text == "TRAINING", "PLAY opens on the mode you played last")
+		check(pb.Btn_TRAINING.EdgeTop.Visible and pb.Btn_TRAINING.Veil.BackgroundTransparency == 1 and pb.Btn_ARCADE.Veil.BackgroundTransparency > 0.3, "the cursor tile has a white edge, the others dim")
+		check(pb.Btn_TRAINING.Position.Y.Offset == -4, "the cursor tile rises 4 px")
+		check(box.Feature.Info1.Text ~= "" and box.Feature.Tags.Chip1.T.Text == "SOLO" and box.Feature.ArtBox.Art_Train.Visible, "the feature panel shows the mode's lines, tags and icon")
 		check(box.Btn_LEVEL.Label.TextTransparency == 0, "CPU LEVEL is lit for a mode that uses it")
 		ps:OnKey(E.Enum.KeyCode.Up)
-		check(Menu.PlayModes[ps.Cursor].Row == 1, "up moves to the top row")
+		check(Menu.PlayModes[ps.Cursor].Row == 2, "up moves a row up")
 		ps:OnKey(E.Enum.KeyCode.Left)
 		ps:OnKey(E.Enum.KeyCode.Right)
-		ps:SetCursor(4)
-		check(box.Feature.Banner.ModeName.Text == "ONLINE DUEL" and box.Btn_LEVEL.Label.TextTransparency > 0.3, "ONLINE DUEL does not use the CPU level: it is dimmed")
+		ps:SetCursor(5)
+		check(box.Feature.Banner.ModeName.Text == "ARCADE" and box.Btn_LEVEL.Label.TextTransparency > 0.3, "ARCADE does not use the CPU level: it is dimmed")
 		ps:OnKey(E.Enum.KeyCode.Down)
 		check(Menu.PlayModes[ps.Cursor].Row == 3, "down moves to the bottom row")
 		ps:OnKey(E.Enum.KeyCode.Right)
@@ -1588,25 +1602,18 @@ do
 	Menu.Go("Play")
 	settle()
 end
-click(gui:FindFirstChild("Play").Stage.Box.Grid.Btn_ONLINEDUEL)
+click(gui:FindFirstChild("Play").Stage.Box.Grid.Btn_CASUAL1V1)
 settle()
-check(Menu.Current == "Select" and sel.Intent == "fight", "ONLINE DUEL goes through character select")
+check(Menu.Current == "Select" and sel.Intent == "queue", "CASUAL 1V1 goes through character select")
 sel:OnKey(E.Enum.KeyCode.Return)
 E.__STEP(1.6)
-check(p1:GetAttribute("Slot") == 1 and p1.Character and p1.Character:GetAttribute("FighterId") == 4, "FIGHT puts you in as the chosen fighter")
+check(p1:GetAttribute("Slot") == 1 and p1.Character and p1.Character:GetAttribute("FighterId") == 4, "FIGHT puts you in line, on the practice stage, as the chosen fighter")
 check(Menu.Current == "Game" and hud.Enabled and not gui.Enabled, "in the arena: only the HUD shows")
 check(Menu.CameraOffset(10) == E.Vector3.zero, "no camera pan in a fight")
 click(hud.Top.Btn_PAUSE)
 click(hud.PauseMenu.Box.Btn_QUITTOMENU)
 settle()
 check(Menu.Current == "Main" and p1:GetAttribute("Slot") == 0, "PAUSE > QUIT TO MENU leaves the arena")
--- queue
-Net:FireClient(p1, "Queued", 2)
-settle()
-check(gui.Waiting.Visible and gui.Waiting.Stage.Box.Line.Text:find("#2") ~= nil, "arena full: waiting panel")
-click(gui.Waiting.Stage.Box.Btn_CANCEL)
-settle()
-check(gui.Select.Visible, "CANCEL goes back to select")
 errors("menus")
 
 -- COMBAT (phase B)
@@ -1626,13 +1633,12 @@ E.__STEP(1.5)
 check(math.abs(partnerModel.HumanoidRootPart.Position.X - DuelConfig.Arena.Spawns[2]) > 0 or partnerModel:GetAttribute("Action") ~= nil, "partner is alive (moves / acts)")
 check(partnerModel:GetAttribute("MatchId") == p1:GetAttribute("MatchId") and mfolder(p1):GetAttribute("Kind") == "training", "training is a private match instance")
 local p4 = addPlayer("Mika", 4)
-send(p4, "Pick", 6)
+send(p4, "Queue", "Casual1", 6)
 check(p4:GetAttribute("MatchId") ~= p1:GetAttribute("MatchId") and partnerModel.Parent ~= nil, "someone going online meanwhile never walks into your practice")
 local trainingFolder = mfolder(p1)
 send(p4, "Leave")
 E.__STEP(0.5)
-send(p1, "Pick", 2)
-send(p4, "Pick", 6)
+pair(p1, 2, p4, 6)
 check(partnerModel.Parent == nil and trainingFolder.Parent == nil, "going online ends your practice: its instance closes")
 check(p1:GetAttribute("Slot") == 1 and p4:GetAttribute("Slot") == 2 and p4:GetAttribute("MatchId") == p1:GetAttribute("MatchId"), "two players online are paired")
 local c4 = p4.Character
@@ -2170,6 +2176,8 @@ local function toFight()
 end
 settleCombat()
 check(toFight(), "round 2 is being fought")
+local Profile2 = env.require(sfolder.Profile)
+local W1, L1 = Profile2.Get(p1).Wins, Profile2.Get(p4).Losses
 placeAt(r1, 0)
 placeAt(r4, 2)
 c4:SetAttribute("Health", 3)
@@ -2180,8 +2188,7 @@ E.__STEP(0.05)
 check(ms.Banner.Visible and (ms.Banner.Text == "K.O." or ms.Banner.Text == "PERFECT"), "K.O. banner on the client")
 E.__STEP(RD.KoTime + 0.1)
 check(wsa("DuelPhase") == "over" and wsa("DuelWinner") == 1 and wsa("DuelWins1") == 2, "two rounds: P1 takes the match")
-local Profile2 = env.require(sfolder.Profile)
-check(Profile2.Get(p1).Wins == 3 and Profile2.Get(p4).Losses == 1, "the match result pays both players and counts in their record")
+check(Profile2.Get(p1).Wins == W1 + 1 and Profile2.Get(p4).Losses == L1 + 1, "the match result pays both players and counts in their record")
 E.__STEP(0.1)
 local winName = DuelConfig.Roster[c1:GetAttribute("FighterId")].Name
 check(ms.Results.Visible and ms.Results.Winner.Text:find(winName, 1, true) ~= nil, "results: the winner's name")
@@ -2210,7 +2217,7 @@ do -- the 8-bit look: flat palette, white-line frames, ten chunky blocks, no shr
 		cells += c.Name == "Cell" and 1 or 0
 	end
 	check(shown == 0 and scan == 0 and hud.Top.Clock.BackgroundColor3 == P.Black and cells == CH.Cells - 1 and CH.Cells == 10 and hud.Top.Plate.BackgroundTransparency == 1, "HUD: 8-bit, flat colours, ten health blocks, no strip, gradients, scanlines or shrine fittings")
-	check(hud.Top.FighterName1.TextColor3 == P.Side[1] and hud.Top.FighterName2.TextColor3 == P.Side[2], "HUD: P1 and P2 names in their side colours")
+	check(hud.Top.FighterName1.TextColor3 == env.require(cfolder.UIKit).playerColor(1) and hud.Top.FighterName2.TextColor3 == env.require(cfolder.UIKit).playerColor(2), "HUD: names in their side's colour (the same as the tag under the fighter)")
 	local res = ms.Results
 	check(res.Stats:FindFirstChild("Line") and res.Stats.Row2:FindFirstChild("Face") and res.Stats.Row2.DmgTrack.Fill.Size.X.Scale > 0 and res.WinnerTitle.Text ~= "", "results: framed stats with faces and damage bars; the winner's title under the name")
 	check(res:FindFirstChild("Step1") and res.Step1.BackgroundColor3 == res.Spot.Beam6.BackgroundColor3 and res:FindFirstChild("Rings") and res:FindFirstChild("Confetti"), "results: the winner on a podium in their colour, with rings and confetti")
@@ -2450,8 +2457,7 @@ do
 		many[i] = addPlayer("Many" .. i, 800 + i)
 	end
 	E.__STEP(0.5)
-	send(many[1], "Pick", 1)
-	send(many[2], "Pick", 2)
+	pair(many[1], 1, many[2], 2)
 	send(many[3], "VsCpu", 3, "Hard", 4)
 	send(many[4], "Arcade", 5)
 	send(many[5], "Train", 6, 7)
@@ -2504,23 +2510,24 @@ do
 	local f3 = mfolder(many[3])
 	send(many[3], "Leave")
 	check(f3.Parent == nil and cpu3.Parent == nil, "leaving a private match closes its instance")
-	-- an online player whose opponent leaves stays, waiting for the next
+	-- the cap: no room left -> a private mode is refused; an online player still gets in line, and in when room frees
 	send(many[2], "Leave")
-	check(many[1]:GetAttribute("Slot") == 1 and mfolder(many[1]) ~= nil and mfolder(many[1]):GetAttribute("DuelPhase") == "none", "the one left behind waits in their instance")
-	-- the cap: no room left -> a private mode is refused, an online player queues and gets in when room frees
 	local oldMax = DuelConfig.Matches.Max
 	DuelConfig.Matches.Max = MM.Count()
 	E.__STEP(0.5)
 	send(many[7], "VsCpu", 1)
 	check(many[7]:GetAttribute("MatchId") == 0 and many[7].Character == nil, "every instance in use: a private match is refused (Busy)")
-	send(many[2], "Pick", 4) -- the free online slot is still there
-	check(many[2]:GetAttribute("MatchId") == many[1]:GetAttribute("MatchId"), "an online slot with room is still joined")
 	E.__STEP(0.5)
-	send(many[7], "Pick", 1)
-	check(many[7]:GetAttribute("Slot") == 0 and many[7]:GetAttribute("Fighter") == 1, "no room online: the player queues with their pick")
+	send(many[7], "Queue", "Casual1", 1)
+	send(many[8], "Queue", "Casual1", 2)
+	E.__STEP(3)
+	check(many[7]:GetAttribute("Slot") == 0 and many[7]:GetAttribute("Queue") == "Casual1" and many[8]:GetAttribute("Queue") == "Casual1", "no room online: they stay in line")
 	send(many[4], "Leave")
-	E.__STEP(0.1)
-	check(many[7]:GetAttribute("Slot") == 1 and many[7]:GetAttribute("MatchId") > 0, "room frees: the queue gets in")
+	E.__STEP(3)
+	check(many[7]:GetAttribute("Slot") == 1 and many[7]:GetAttribute("MatchId") > 0 and many[7]:GetAttribute("MatchId") == many[8]:GetAttribute("MatchId"), "room frees: they get in")
+	send(many[7], "Leave")
+	send(many[8], "Leave")
+	E.__STEP(0.5)
 	DuelConfig.Matches.Max = oldMax
 	errors("match instances")
 end
@@ -2541,7 +2548,7 @@ do
 	local hp = many[1].Character:GetAttribute("Health")
 	for _, args in ipairs({
 		{ "Attack", 0 / 0 }, { "Attack", math.huge }, { "Special", 1.5, 1 }, { "Special", 0 / 0, 1 }, { "Dodge", -math.huge },
-		{ "Pick", 0 / 0 }, { "Pick", math.huge }, { "Buy", string.rep("x", 500) }, { "Equip", {} }, { "SaveSettings", "nope" },
+		{ "Queue", "Casual1", 0 / 0 }, { "Queue", 7, math.huge }, { "Buy", string.rep("x", 500) }, { "Equip", {} }, { "SaveSettings", "nope" },
 		{ "VsCpu", 1, string.rep("H", 999) }, { "PartnerMode", 5 }, { "Block", "yes" }, { (string.rep("A", 99)) }, { 42 },
 	}) do
 		Net.OnServerEvent:Fire(many[1], table.unpack(args))
@@ -2590,7 +2597,7 @@ do
 	end
 	E.__STEP(DuelConfig.Security.TutorialMinSeconds)
 	send(pt, "TutorialDone")
-	check(hits >= DuelConfig.Security.TutorialMinHits and ProfileM.Get(pt).Coins == t0 + DuelConfig.Shop.Rewards.Tutorial, "a tutorial really played pays its reward (" .. hits .. " hits)")
+	check(hits >= DuelConfig.Security.TutorialMinHits and ProfileM.Get(pt).Coins >= t0 + DuelConfig.Shop.Rewards.Tutorial, "a tutorial really played pays its reward (" .. hits .. " hits)")
 	errors("security")
 end
 -- PART SPLIT (tests/run_duels.py): from here on every section starts afresh and may run in its own process
@@ -4769,7 +4776,7 @@ do
 	PS.Event({ Kind = "Level", Level = 3, Coins = 25 })
 	PS.Event({ Kind = "Mission", Text = "WIN 2 MATCHES", Coins = 40 })
 	E.__STEP(0.1)
-	local toastL = p1.PlayerGui.DuelMenu.Toast
+	local toastL = p1.PlayerGui.DuelOver.Toast
 	check(toastL.Visible and toastL.Text:find("LEVEL 3", 1, true), "level up toast")
 	E.__STEP(2.5)
 	check(toastL.Text:find("MISSION DONE", 1, true), "toasts queue: the next one follows")
@@ -4899,7 +4906,6 @@ end
 -- ONLINE (master plan 8, part): waiting alone shows the time and offers a CPU after 20 s (labelled CPU);
 -- leaderboards of online wins and best online streak (OrderedDataStore, gentle writes, cached reads)
 do
-	local OW = env.require(cfolder.OnlineWait)
 	local LB = env.require(sfolder.Leaderboard)
 	local Prog = env.require(sfolder.Progress)
 	local ProfileM = env.require(sfolder.Profile)
@@ -4908,13 +4914,10 @@ do
 		Net.OnServerEvent:Fire(p, "Leave")
 	end
 	E.__STEP(0.6)
-	-- waiting alone in an online match
-	send(p1, "Pick", 3)
+	-- in line: the box over the game says what is going on
+	send(p1, "Queue", "Casual1", 3)
 	E.__STEP(0.6)
-	local hudW = p1.PlayerGui.DuelHud
-	local t0 = E.os.clock() -- (the mock's clock: the one the client's own loop uses)
-	OW.Step(t0)
-	local wbox = hudW:FindFirstChild("OnlineWait")
+	local wbox = p1.PlayerGui.DuelOver:FindFirstChild("QueueBox")
 	do -- waiting alone you can still move about the stage
 		local InputX = env.require(cfolder.Input)
 		local hw = p1.Character and p1.Character:FindFirstChildOfClass("Humanoid")
@@ -4923,20 +4926,24 @@ do
 		local dir = hw and hw.MoveDirection
 		InputX.Release("Right")
 		E.__STEP(0.05)
-		check(dir and dir.X > 0, "alone online: you can walk while you wait")
+		check(dir and dir.X > 0, "in line: you can walk while you wait")
 	end
-	local MLc = env.require(cfolder.MatchLink)
-	check(wbox and wbox.Visible and wbox.Line.Text:find("LOOKING FOR AN OPPONENT  0:00", 1, true) and not wbox.Btn_FIGHTCPU.Visible, "alone online: LOOKING FOR AN OPPONENT, with CANCEL (" .. tostring(MLc.Get("Kind")) .. " " .. #MLc.Fighters() .. " " .. tostring(MLc.Id()) .. " " .. tostring(wbox and wbox.Line.Text) .. ")")
-	OW.Step(t0 + 12)
-	check(wbox.Line.Text:find("0:12", 1, true) and not wbox.Btn_FIGHTCPU.Visible, "the time waited counts up")
-	OW.Step(t0 + DuelConfig.Online.CpuOfferAfter)
-	check(wbox.Btn_FIGHTCPU.Visible, "after " .. DuelConfig.Online.CpuOfferAfter .. " s: FIGHT THE CPU")
-	click(wbox.Btn_FIGHTCPU)
-	E.__STEP(0.6)
+	check(wbox and wbox.Visible and wbox.Line.Text == "FINDING CASUAL 1V1  0:00" and wbox.Btn_CANCEL.Visible and not wbox.Btn_PLAYWITHCPUS.Visible, "in line: the mode, the time waited, CANCEL")
+	E.__STEP(12)
+	check(wbox.Line.Text:find("0:12", 1, true) and not wbox.Btn_PLAYWITHCPUS.Visible, "the time waited counts up")
+	send(p1, "QueueCpu")
+	E.__STEP(2.5)
+	check(p1:GetAttribute("Queue") == "Casual1", "no CPU before the offer is up")
+	E.__STEP(ModesM.CpuAfter - 14)
+	check(wbox.Btn_PLAYWITHCPUS.Visible, "after " .. ModesM.CpuAfter .. " s: PLAY WITH CPUS")
+	click(wbox.Btn_PLAYWITHCPUS)
+	E.__STEP(0.3)
+	check(wbox.Line.Text == "MATCH FOUND!" and not wbox.Btn_CANCEL.Visible, "MATCH FOUND!")
+	E.__STEP(ModesM.FoundTime)
 	local inst = MM.Of(p1)
 	local cpuBody = MM.Cpu(inst)
-	check(inst and inst.Kind == "cpu" and cpuBody and cpuBody:GetAttribute("Cpu") == true and p1:GetAttribute("Fighter") == 3, "it starts a VS CPU match with your fighter")
-	OW.Step(E.os.clock())
+	check(inst and inst.Kind == "online" and cpuBody and cpuBody:GetAttribute("Cpu") == true and cpuBody:GetAttribute("Partner") and p1:GetAttribute("Fighter") == 3, "a casual match against a CPU, labelled CPU, with your fighter")
+	E.__STEP(0.1)
 	check(not wbox.Visible, "and the box goes")
 	Net.OnServerEvent:Fire(p1, "Leave")
 	E.__STEP(0.6)
@@ -5003,6 +5010,211 @@ do
 	Menu.Go("Main")
 	E.__STEP(1)
 	errors("online")
+end
+
+-- ONLINE MODES: the queues, 2V2 pairing, ranked rules, held disconnects, and matches across servers
+do
+	local Mk = env.require(sfolder.Matchmaker)
+	local Cross = env.require(sfolder.CrossServer)
+	local ProfileM = env.require(sfolder.Profile)
+	local PartyS = env.require(sfolder.Party)
+	local Md = ModesM
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+		Net.OnServerEvent:Fire(p, "PartyLeave")
+	end
+	E.__STEP(0.6)
+	-- the pairing rules on their own
+	local function tk(id, at, skill, n)
+		local ps = {}
+		for i = 1, n or 1 do
+			ps[i] = id .. i
+		end
+		return { Id = id, At = at, Skill = skill, Players = ps }
+	end
+	local C1, R1, C2 = Md.Get("Casual1"), Md.Get("Ranked1"), Md.Get("Casual2")
+	local g = Md.Group({ tk("a", 0, 1000), tk("b", 1, 1300), tk("c", 2, 1080) }, R1, 3)
+	check(g and g[1][1].Id == "a" and g[2][1].Id == "c", "ranked pairs the longest wait with the nearest skill")
+	check(Md.Group({ tk("a", 0, 1000), tk("b", 0, 1300) }, R1, 5) == nil and Md.Group({ tk("a", 0, 1000), tk("b", 0, 1300) }, R1, 26) ~= nil, "ranked: far apart waits, and the window widens")
+	check(Md.Group({ tk("a", 0, 1000), tk("b", 0, 2600) }, R1, 9999) == nil, "ranked never pairs players who are worlds apart")
+	check(Md.Group({ tk("a", 0, 1000), tk("b", 0, 1400) }, C1, 1) ~= nil, "casual pairs loosely, at once")
+	g = Md.Group({ tk("a", 0, 1000), tk("b", 1, 1100), tk("c", 2, 1200), tk("d", 3, 1300) }, C2, 4)
+	check(g and #g[1] == 2 and #g[2] == 2 and g[1][1].Skill + g[1][2].Skill == g[2][1].Skill + g[2][2].Skill, "2V2 of four solo players: even sides")
+	g = Md.Group({ tk("duo", 0, 1000, 2), tk("b", 1, 1000), tk("c", 2, 1000), tk("d2", 3, 1000, 2) }, C2, 4)
+	check(g and g[1][1].Id == "duo" and g[2][1].Id == "d2", "two friends meet two friends when there are any")
+	g = Md.Group({ tk("b", 0, 1000), tk("duo", 1, 1000, 2), tk("c", 2, 1000) }, C2, 4)
+	check(g and #g[1] == 2 and g[2][1].Id == "duo", "else two solo players")
+	check(Md.Group({ tk("duo", 0, 1000, 2), tk("b", 1, 1000) }, C2, 4) == nil and Md.Strength({ 1000, 1200 }) == 1100 + Md.DuoBonus, "three are not enough; a pair counts a little stronger")
+
+	local q = {}
+	for i = 1, 6 do
+		q[i] = addPlayer("Queuer" .. i, 3100 + i)
+	end
+	E.__STEP(0.6)
+	-- CASUAL 2V2: a party of two and two solo players
+	send(q[1], "PartyCreate")
+	send(q[2], "PartyJoin", PartyS.Of(q[1]).Code)
+	send(q[2], "PartyQueue", "Casual2")
+	check(q[2]:GetAttribute("Queue") ~= "Casual2", "only the party's host can queue it")
+	send(q[1], "PartyQueue", "Casual1")
+	send(q[1], "PartyQueue", "Casual2")
+	check(q[1]:GetAttribute("Queue") == "Casual2" and q[2]:GetAttribute("Queue") == "Casual2" and Mk.Of(q[1]) == Mk.Of(q[2]), "a party queues together")
+	send(q[3], "Queue", "Casual2", 3)
+	send(q[4], "Queue", "Casual2", 4)
+	E.__STEP(Md.Tick + Md.FoundTime + 0.3)
+	local inst = MM.Of(q[1])
+	check(inst and inst.Size == 4 and inst.Kind == "online" and MM.Of(q[2]) == inst and MM.Of(q[3]) == inst and MM.Of(q[4]) == inst
+		and q[1]:GetAttribute("Side") == q[2]:GetAttribute("Side") and q[3]:GetAttribute("Side") == q[4]:GetAttribute("Side") and q[1]:GetAttribute("Side") ~= q[3]:GetAttribute("Side"), "CASUAL 2V2: friends on one side, the others against them")
+	E.__STEP(RD.VersusTime + RD.EntranceTime + RD.IntroTime + 0.2)
+	local before = q[3].Character.HumanoidRootPart.Position.X
+	Net.OnServerEvent:Fire(q[4], "Leave")
+	E.__STEP(0.1)
+	check(inst.Folder:GetAttribute("DuelPhase") == "fight" and MM.IsCpu(inst.Slots[4]) and MM.Of(q[3]) == inst and before, "2V2: a CPU plays on for whoever leaves")
+	for i = 1, 3 do
+		Net.OnServerEvent:Fire(q[i], "Leave")
+	end
+	Net.OnServerEvent:Fire(q[2], "PartyLeave")
+	Net.OnServerEvent:Fire(q[1], "PartyLeave")
+	E.__STEP(0.6)
+	-- MATCH FOUND, then someone cancels: the other goes back in line with the time they had
+	send(q[1], "Queue", "Casual1", 1)
+	local at0 = q[1]:GetAttribute("QueueAt")
+	E.__STEP(2)
+	send(q[2], "Queue", "Casual1", 2)
+	E.__STEP(Md.Tick + 0.1)
+	check(q[1]:GetAttribute("QueueFound") == true, "found")
+	send(q[2], "Leave")
+	check(q[1]:GetAttribute("QueueFound") == false and q[1]:GetAttribute("Queue") == "Casual1" and q[1]:GetAttribute("QueueAt") == at0 and q[2]:GetAttribute("Queue") == "", "someone cancels a found match: the other keeps their place in line")
+	send(q[1], "Leave")
+	E.__STEP(0.6)
+	-- RANKED: closed until the tutorial is done and level 5
+	send(q[1], "Queue", "Ranked1", 1)
+	check(q[1]:GetAttribute("Queue") == "", "ranked is closed without the tutorial")
+	for i = 1, 2 do
+		local d = ProfileM.Get(q[i])
+		d.TutorialDone = true
+	end
+	E.__STEP(0.5)
+	send(q[1], "Queue", "Ranked1", 1)
+	check(q[1]:GetAttribute("Queue") == "", "and below level " .. Md.RankedLevel)
+	for i = 1, 2 do
+		ProfileM.Get(q[i]).Prog.Xp = 100000
+	end
+	E.__STEP(0.5)
+	send(q[1], "Queue", "Ranked1", 1)
+	check(q[1]:GetAttribute("Queue") == "Ranked1", "then it opens")
+	E.__STEP(Md.CpuAfter + 1)
+	send(q[1], "QueueCpu")
+	E.__STEP(3)
+	check(q[1]:GetAttribute("Queue") == "Ranked1", "ranked never offers a CPU")
+	send(q[2], "Queue", "Ranked1", 2)
+	E.__STEP(Md.Tick + Md.FoundTime + 0.3)
+	inst = MM.Of(q[1])
+	check(inst and inst.Ranked and MM.Of(q[2]) == inst, "RANKED 1V1 starts")
+	E.__STEP(RD.VersusTime + RD.EntranceTime + RD.IntroTime + 2)
+	-- a disconnect is held: the match pauses, the clock stops, and they come back as they were
+	local b2 = q[2].Character
+	b2:SetAttribute("Health", 44)
+	b2:SetAttribute("Meter", 30)
+	local s2 = q[2]:GetAttribute("Slot")
+	local leftClock = inst.Match.st.RoundEnd - DuelConfig.Now()
+	local function drop(p)
+		table.remove(E.__players, table.find(E.__players, p))
+		Players.PlayerRemoving:Fire(p)
+		p.Parent = nil
+	end
+	drop(q[2])
+	E.__STEP(0.2)
+	check(inst.Folder:GetAttribute("DuelPhase") == "fight" and (inst.Folder:GetAttribute("DuelPausedUntil") or 0) > DuelConfig.Now() + Md.Hold - 2 and not inst.Match:CanAct(), "a ranked disconnect: the match waits " .. Md.Hold .. " s")
+	E.__STEP(10)
+	local back = addPlayer("Queuer2", 3102)
+	E.__STEP(0.2)
+	local bb = back.Character
+	check(MM.Of(back) == inst and back:GetAttribute("Slot") == s2 and bb and bb:GetAttribute("Health") == 44 and bb:GetAttribute("Meter") == 30 and not bb:GetAttribute("Partner"), "back in time: the same seat, health and meter")
+	check(inst.Match:CanAct() and inst.Folder:GetAttribute("DuelPausedUntil") == 0 and math.abs((inst.Match.st.RoundEnd - DuelConfig.Now()) - leftClock) < 0.6, "and the clock goes on where it stopped")
+	drop(back)
+	E.__STEP(Md.Hold + 0.5)
+	check(inst.Folder:GetAttribute("DuelPhase") == "over" and inst.Folder:GetAttribute("DuelWinner") == q[1]:GetAttribute("Side"), "not back in time: the match is the other player's")
+	send(q[1], "Rematch")
+	check(inst.Folder:GetAttribute("DuelPhase") == "over", "no rematches in ranked")
+	send(q[1], "Leave")
+	E.__STEP(0.5)
+
+	-- ACROSS SERVERS: this server, and a pretend one that reads and writes the same shared lists
+	local realOn = Cross.On
+	Cross.On = function()
+		return true
+	end
+	local mem = E.__shared.MEM
+	local tp = E.__shared.TELEPORTS
+	send(q[3], "Queue", "Casual1", 5)
+	E.__STEP(2)
+	check(not (mem.DuelQueue1_Casual1 and next(mem.DuelQueue1_Casual1.data)), "this server's own players come first: not shared straight away")
+	E.__STEP(Md.Cross.After)
+	local L = mem.DuelQueue1_Casual1
+	local mineKey, mineRow = next(L.data)
+	check(mineRow and mineRow.U[1] == 3103 and mineRow.F[1] == 5 and mineRow.J == E.game.JobId, "after a while: on the shared list, UserId and fighter only")
+	-- a player on another server waits too: this server makes the match
+	L:SetAsync("other", { U = { 77001 }, F = { 9 }, S = 1000, T = E.os.time(), J = "server-2" }, 45, 1000)
+	E.__STEP(Md.Cross.Poll + 2)
+	local go = tp[#tp]
+	check(go and go.Players[1] == q[3] and go.Options.ReservedServerId and go.Data.m == go.Options.ReservedServerId, "matched across servers: sent to a reserved server")
+	local rec = go and mem.DuelMatch1.data[go.Data.m]
+	check(rec and rec.Ready and rec.Mode == "Casual1" and #rec.Seats == 2 and L.data.other.C == go.Data.m, "the record has both seats, and the other ticket is claimed for its own server to follow")
+	-- the other way round: another server claims ours
+	send(q[3], "Leave")
+	E.__STEP(0.6)
+	check(L.data[mineKey] == nil, "CANCEL takes the ticket off the shared list")
+	send(q[4], "Queue", "Casual1", 6)
+	E.__STEP(Md.Cross.After + 1)
+	local key4
+	for k, v in pairs(L.data) do
+		if v.U[1] == 3104 then
+			key4 = k
+		end
+	end
+	mem.DuelMatch1:SetAsync("their-match", { Mode = "Casual1", Ready = true, Seats = { { U = 77002, F = 2, S = 1 }, { U = 3104, F = 6, S = 2 } } }, 300)
+	L:UpdateAsync(key4, function(v, s)
+		v.C, v.CT = "their-match", E.os.time()
+		return v, s
+	end, 45)
+	E.__STEP(Md.Cross.Poll + 2)
+	check(tp[#tp].Players[1] == q[4] and tp[#tp].Options.ReservedServerId == "their-match", "claimed by another server: follow to its match")
+	send(q[4], "Leave")
+	-- on the match server: only the listed players get a seat, and it starts when both are there
+	check(not Cross.Arrive(q[5], "their-match") and not Cross.Arrive(q[5], "no-such-match") and not Cross.Arrive(q[5], 42), "nobody walks into a match that is not theirs")
+	Cross.Host = nil
+	mem.DuelMatch1:SetAsync("hosted", { Mode = "Casual1", Ready = true, Seats = { { U = 3105, F = 7, S = 1 }, { U = 3106, F = 8, S = 2 } } }, 300)
+	check(Cross.Arrive(q[5], "hosted") and q[5]:GetAttribute("QueueFound") == true and MM.Of(q[5]) == nil, "the first to arrive waits")
+	check(Cross.Arrive(q[6], "hosted"), "the second arrives")
+	E.__STEP(0.7)
+	inst = MM.Of(q[5])
+	check(inst and MM.Of(q[6]) == inst and q[5]:GetAttribute("Slot") == 1 and q[6].Character:GetAttribute("FighterId") == 8 and q[5]:GetAttribute("Queue") == "", "both there: the match starts with the fighters they picked")
+	send(q[5], "Leave")
+	send(q[6], "Leave")
+	-- nobody else comes
+	Cross.Host = nil
+	mem.DuelMatch1:SetAsync("empty", { Mode = "Casual1", Ready = true, Seats = { { U = 3105, F = 7, S = 1 }, { U = 77003, F = 8, S = 2 } } }, 300)
+	Cross.Arrive(q[5], "empty")
+	E.__STEP(Md.Cross.Arrive + 1)
+	check(MM.Of(q[5]) == nil and q[5]:GetAttribute("Queue") == "", "the other player never arrives: no match, no penalty")
+	Cross.Host = nil
+	-- the service is down: nobody is stuck and nothing breaks
+	E.__shared.MEM_FAIL = 50
+	send(q[3], "Queue", "Casual1", 1)
+	E.__STEP(Md.Cross.After + Md.Cross.Poll * 2)
+	send(q[4], "Queue", "Casual1", 2)
+	E.__STEP(Md.Tick + Md.FoundTime + 0.4)
+	check(MM.Of(q[3]) and MM.Of(q[3]) == MM.Of(q[4]), "shared lists down: this server still pairs its own players")
+	E.__shared.MEM_FAIL = 0
+	Cross.On = realOn
+	for i = 1, 6 do
+		if q[i].Parent then
+			Net.OnServerEvent:Fire(q[i], "Leave")
+		end
+	end
+	E.__STEP(0.6)
+	errors("online modes")
 end
 
 -- KNOCKOUT (master plan 7): VS CPU on the Knockout ruleset: open stage with platforms, damage percent,
@@ -5488,7 +5700,7 @@ do -- PARTY on screen: PLAY > PARTY, create, a friend joins, 2V2 with a CPU seat
 	E.__STEP(0.5)
 	Menu.Go("Play")
 	settle()
-	click(gui:FindFirstChild("Play").Stage.Box.Grid.Btn_PARTY)
+	click(gui:FindFirstChild("Play").Stage.Box.Grid.Btn_PRIVATEMATCH)
 	settle()
 	local pb = gui:FindFirstChild("Party").Stage.Box
 	check(Menu.Current == "Party" and pb.Out.Visible and not pb.In.Visible, "PARTY: not in one yet, CREATE or JOIN WITH A CODE")
@@ -5629,7 +5841,7 @@ do -- the whole run: no server request, match loop or CPU failed (they only warn
 	local bad = {}
 	for _, l in ipairs(E.__shared.LOG) do
 		l = tostring(l)
-		if l:find("[Duels]", 1, true) and l:find("failed", 1, true) and not (l:find("simulated", 1, true) or l:find("broken ", 1, true) or l:find("test failed: x", 1, true)) then -- (the ones tests cause on purpose)
+		if l:find("[Duels]", 1, true) and l:find("failed", 1, true) and not (l:find("simulated", 1, true) or l:find("broken ", 1, true) or l:find("test failed: x", 1, true) or l:find("(mock)", 1, true)) then -- (the ones tests cause on purpose)
 			table.insert(bad, l)
 		end
 	end

@@ -372,7 +372,6 @@ local PX = {
 	Track = Color3.fromRGB(52, 44, 68),
 	White = Color3.fromRGB(248, 248, 248),
 	Grey = Color3.fromRGB(120, 116, 140),
-	Side = { Color3.fromRGB(92, 196, 255), Color3.fromRGB(255, 104, 128) },
 	Yellow = Color3.fromRGB(252, 216, 40),
 	Orange = Color3.fromRGB(252, 140, 36),
 	Red = Color3.fromRGB(232, 36, 52),

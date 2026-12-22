@@ -4,7 +4,8 @@
 	In a party: the CODE to share, INVITE FRIENDS (Roblox's own invite prompt, when this player may send one;
 	its launch data brings the friend to this server and party), the two sides (LEFT cyan, RIGHT pink) with two
 	seats each, the players on this server with an INVITE button, and the host's MODE / STAGE / START. In 2V2
-	an empty seat is a CPU fighter, and says CPU. Everything here is a request: the server (Duels.Party)
+	an empty seat is a CPU fighter, and says CPU. One or two friends can also go online together (CASUAL 2V2,
+	RANKED 2V2). Everything here is a request: the server (Duels.Party)
 	decides and sends the party back (Net "Party" snapshot | false), and "PartyNote" lines become toasts.
 	A friend's invite (Net "PartyInvite") pops up over any menu with ACCEPT / DECLINE (PartyScreen.Invite).
 
@@ -16,6 +17,7 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Maps = require(RS.Duels:WaitForChild("Maps"))
+local Modes = require(RS.Duels:WaitForChild("Modes"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
@@ -149,7 +151,10 @@ local function refresh()
 		end
 	end
 	ui.ModeTag.Text = snap.Mode == "2v2" and "2V2" or "1V1"
-	ui.Mode.Label.Text = "MODE: " .. (snap.Mode == "2v2" and "2V2" or "1V1")
+	ui.Mode.Label.Text = "MODE: " .. (snap.Rules == "Knockout" and "KNOCKOUT" or ui.ModeTag.Text)
+	for _, b in ipairs(ui.Online) do
+		b.Visible = host and #snap.Members <= 2 and not snap.InMatch
+	end
 	ui.Map.Label.Text = "STAGE: " .. mapName(snap.MapId)
 	ui.Mode.Visible, ui.Map.Visible, ui.Start.Visible = host, host, host
 	local why = PartyScreen.Problem(snap)
@@ -268,7 +273,7 @@ function PartyScreen.Build(r, stage, remote)
 	router, net = r, remote
 	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.86, 0.86) })
 	ui.Box = box
-	Kit.header(box, { Title = "PARTY", Icon = "Select", Sub = "PLAY WITH FRIENDS: 1V1 OR 2V2", Aspect = (0.86 * 16) / (0.86 * 9) })
+	Kit.header(box, { Title = "PARTY", Icon = "Select", Sub = "PRIVATE MATCHES, OR ONLINE 2V2 TOGETHER", Aspect = (0.86 * 16) / (0.86 * 9) })
 
 	-- NOT IN A PARTY: create, or join with a code
 	local out = Kit.make("Frame", { Name = "Out", BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, 0.17), Size = UDim2.fromScale(0.92, 0.7) }, box)
@@ -280,7 +285,7 @@ function PartyScreen.Build(r, stage, remote)
 	Kit.make("UIStroke", { Color = SIDE[1], Thickness = 2 }, field)
 	ui.CodeBox = field
 	local join = button(out, "JOIN", "JOIN", UDim2.fromScale(0.8, 0.16), UDim2.fromScale(0.14, 0.16), Color3.fromRGB(20, 90, 110))
-	Kit.text(out, { Name = "Rules", Text = "1V1: TWO FRIENDS, ONE A SIDE.  2V2: TWO A SIDE, ANY EMPTY SEAT IS A CPU FIGHTER.  FRIENDLY MATCHES: NO RANKED STATS.", TextColor3 = C.Dim, TextWrapped = true, Position = UDim2.fromScale(0.08, 0.62), Size = UDim2.fromScale(0.84, 0.12) })
+	Kit.text(out, { Name = "Rules", Text = "PLAY EACH OTHER, OR GO ONLINE TOGETHER IN CASUAL AND RANKED 2V2.  A PRIVATE MATCH IS FOR FUN: EMPTY 2V2 SEATS ARE CPU FIGHTERS, AND THERE ARE NO REWARDS.", TextColor3 = C.Dim, TextWrapped = true, Position = UDim2.fromScale(0.08, 0.62), Size = UDim2.fromScale(0.84, 0.12) })
 	create.Activated:Connect(function()
 		UISound.Play("Confirm")
 		send("PartyCreate")
@@ -353,12 +358,24 @@ function PartyScreen.Build(r, stage, remote)
 	-- the host
 	ui.Mode = button(inn, "MODE", "MODE: 1V1", UDim2.fromScale(0, 0.905), UDim2.fromScale(0.2, 0.08))
 	ui.Map = button(inn, "MAP", "STAGE: RANDOM", UDim2.fromScale(0.21, 0.905), UDim2.fromScale(0.43, 0.08))
-	ui.Start = button(inn, "START", "START", UDim2.fromScale(0.68, 0.88), UDim2.fromScale(0.32, 0.11), Color3.fromRGB(150, 30, 60))
-	ui.Status = Kit.text(inn, { Name = "Status", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.68, 0.81), Size = UDim2.fromScale(0.32, 0.05) })
+	ui.Start = button(inn, "START", "START PRIVATE MATCH", UDim2.fromScale(0.68, 0.9), UDim2.fromScale(0.32, 0.095), Color3.fromRGB(150, 30, 60))
+	ui.Status = Kit.text(inn, { Name = "Status", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.68, 0.72), Size = UDim2.fromScale(0.32, 0.045) })
+	-- the party goes online together (one or two players; the server finds the rest)
+	ui.Online = {}
+	for i, id in ipairs({ "Casual2", "Ranked2" }) do
+		local mode = Modes.Get(id)
+		local b = button(inn, id:upper(), mode.Name, UDim2.fromScale(0.68 + (i - 1) * 0.165, 0.79), UDim2.fromScale(0.155, 0.09), i == 1 and Color3.fromRGB(20, 90, 110) or Color3.fromRGB(120, 84, 20))
+		b.Activated:Connect(function()
+			UISound.Play("Confirm")
+			send("PartyQueue", id)
+		end)
+		ui.Online[i] = b
+	end
 	ui.Mode.Activated:Connect(function()
 		local snap = PartyScreen.State
 		UISound.Play("Select")
-		send("PartyMode", snap and snap.Mode == "2v2" and "1v1" or "2v2")
+		local at = snap and (snap.Rules == "Knockout" and "ko" or snap.Mode) or "1v1"
+		send("PartyMode", at == "1v1" and "2v2" or (at == "2v2" and "ko" or "1v1"))
 	end)
 	ui.Map.Activated:Connect(function()
 		local snap = PartyScreen.State
@@ -382,7 +399,7 @@ function PartyScreen.Build(r, stage, remote)
 		send("PartyStart")
 	end)
 	-- players on this server
-	local list = Kit.make("Frame", { Name = "Server", BackgroundColor3 = BLACK, BackgroundTransparency = 0.35, Position = UDim2.fromScale(0.68, 0.15), Size = UDim2.fromScale(0.32, 0.62) }, inn)
+	local list = Kit.make("Frame", { Name = "Server", BackgroundColor3 = BLACK, BackgroundTransparency = 0.35, Position = UDim2.fromScale(0.68, 0.15), Size = UDim2.fromScale(0.32, 0.55) }, inn)
 	Kit.make("UIStroke", { Color = VIOLET, Thickness = 1, Transparency = 0.5 }, list)
 	Kit.text(list, { Name = "Title", Text = "ON THIS SERVER", TextColor3 = VIOLET, Position = UDim2.fromScale(0.04, 0.04), Size = UDim2.fromScale(0.92, 0.08) })
 	ui.NoOne = Kit.text(list, { Name = "NoOne", Text = "NOBODY ELSE HERE YET: USE INVITE FRIENDS OR SHARE THE CODE", TextWrapped = true, TextColor3 = C.Dim, Position = UDim2.fromScale(0.06, 0.3), Size = UDim2.fromScale(0.88, 0.2) })

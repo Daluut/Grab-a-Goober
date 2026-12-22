@@ -4,19 +4,24 @@
 	(rounds, clock, results) and a folder workspace.DuelMatches.<id> whose attributes the clients read. An
 	instance sits at OriginX = (Index - 1) * Matches.Spacing on the X axis, so instances never meet and every
 	machine only draws its own. Up to DuelConfig.Matches.Max run at once.
-	Kinds: "online" (two players, first come first paired), and private ones that belong to one player:
+	Kinds: "online" (players the Matchmaker put together, 1V1 or 2V2), and private ones that belong to one player:
 	  "cpu" (VS CPU), "arcade", "training", "tutorial" (the player and a CPU fighter); "party" (friends, see
 	  MatchManager.Party: 1V1 or 2V2). An instance has Size slots: 2, or 4 for 2V2 (slots 1 and 3 fight on
 	  the left team, 2 and 4 on the right: DuelConfig.TeamOf). Bodies and players carry attribute Side (1 | 2).
 	Player attributes: MatchId (0 = none), MatchX (origin X), Slot (0 = none, 1 left, 2 right), Fighter.
 	Fighter bodies carry MatchId and OriginX. An instance closes (stage, folder, CPU body all removed) when
-	its last player leaves. Two online players each waiting alone are put together. When every instance is in
-	use an online player waits in a queue (Net "Queued", position) and a private mode is refused (Net "Busy").
+	its last player leaves. When every instance is in use a private mode is refused (Net "Busy") and online
+	players stay in the Matchmaker's line.
+	LEAVING AN ONLINE MATCH half way: a CPU (labelled CPU) stands in for them. 2V2 fights on; 1V1 is won by the
+	other player. A ranked DISCONNECT is held first: Leave(player, hold) keeps their place for hold seconds
+	(1V1: the match pauses, folder DuelPausedUntil) and Return(player) puts them back as they were.
 
-	MatchManager.Init(net, hooks)   hooks: MatchOver(inst, champ, seconds), Spawned(player, inst, slot)
-	MatchManager.Online(player, fighter)          join (or change fighter in) an online match
+	MatchManager.Init(net, hooks)   hooks: MatchOver(inst, champ, seconds, forfeit), Spawned(player, inst, slot),
+	  Left(inst, player, slot, phase, hold), Returned(inst, player), HoldOver(userId, inst), PartyLeft(inst, player)
+	MatchManager.Group(kind, owner, seats, count, opts) -> inst | nil   several players at once (online, party)
+	MatchManager.Mid(player) -> inst | nil   in the middle of a match with other players
 	MatchManager.Private(player, fighter, kind, mapId, rules)   -> inst | nil   a fresh private instance, the player in
-	  slot 1. rules "Knockout" (VS CPU and arcade only) plays the KNOCKOUT ruleset: an open stage with platforms
+	  slot 1. rules "Knockout" (VS CPU, arcade and private matches) plays the KNOCKOUT ruleset: an open stage with platforms
 	  (Knockout.Stage of the map), damage percent, lives and ring-outs; anything else is a Duel
 	Instance fields: Rules ("Duel" | "Knockout"), Stage (the Knockout stage, nil in a Duel). Folder attribute Rules.
 	MatchManager.SetMap(inst, mapId)   the stage the clients draw (folder attribute MapId). Every stage shares
@@ -28,7 +33,7 @@
 	MatchManager.ResetPair(inst)   both bodies back on their marks (training reset)
 	MatchManager.Step(dt)   MatchManager.Combat   the hooks Combat.Init takes (every one answers per body):
 	  Opponent(model) is the nearest standing fighter of the other team, Opponents(model) all of them
-	MatchManager.Party(host, seats, mode, mapId) -> inst | nil   seats = { { Player = p | nil, Slot, Fighter } };
+	MatchManager.Party(host, seats, mode, mapId, rules) -> inst | nil   seats = { { Player = p | nil, Slot, Fighter } };
 	  a seat with no player is a CPU fighter (DuelConfig.Party.CpuLevel); a player who leaves a 2V2 mid-match is
 	  replaced by one, labelled CPU. hooks.PartyLeft(inst, player) runs
 	  when a player leaves a party match (the others are sent back to their party)
@@ -53,7 +58,6 @@ local root -- workspace.DuelMatches
 local instances = {} -- [id] = inst
 local byIndex = {} -- [index] = inst
 local playerInst = {} -- [player] = inst
-local queue = {} -- online players waiting for room: { player, fighter }
 local nextId = 0
 
 local function now()
@@ -227,7 +231,7 @@ local function create(kind, owner, mapId, rules)
 		Slots = {},
 		Size = 2,
 		CreatedAt = now(),
-		Rules = (rules == "Knockout" and (kind == "cpu" or kind == "arcade")) and "Knockout" or "Duel",
+		Rules = (rules == "Knockout" and (kind == "cpu" or kind == "arcade" or kind == "party")) and "Knockout" or "Duel",
 	}
 	local folder = Instance.new("Folder")
 	folder.Name = tostring(nextId)
@@ -266,9 +270,9 @@ local function create(kind, owner, mapId, rules)
 		Respawn = function(m, slot)
 			respawn(inst, m, slot)
 		end,
-		MatchOver = function(champ, seconds)
+		MatchOver = function(champ, seconds, forfeit)
 			if hooks.MatchOver then
-				hooks.MatchOver(inst, champ, seconds)
+				hooks.MatchOver(inst, champ, seconds, forfeit == true)
 			end
 		end,
 	})
@@ -321,25 +325,32 @@ local function enter(inst, player, slot, fighter)
 	net:FireClient(player, "Entered", slot)
 end
 
--- 2V2: someone left mid-match. A CPU fighter (labelled CPU) takes over their body as it stands: same fighter,
--- place, health, meter and guard. The rounds go on
-local KEEP = { "Health", "MaxHealth", "Meter", "Guard", "Skin", "Face", "Action", "ActionAt" }
-local function substitute(inst, slot, player)
-	local old = player.Character
-	local was = {}
-	for _, k in ipairs(KEEP) do
-		was[k] = old:GetAttribute(k)
-	end
-	local cf = old:FindFirstChild("HumanoidRootPart") and old.HumanoidRootPart.CFrame
-	local fighter = old:GetAttribute("FighterId")
-	inst.Slots[slot] = nil
-	local owner
+local function notify(inst, text, except)
 	for i = 1, size(inst) do
 		local o = inst.Slots[i]
-		owner = owner or (o and not isCpu(o) and o) or nil
+		if o and not isCpu(o) and o ~= except then
+			net:FireClient(o, "PartyNote", text)
+		end
 	end
-	inst.Owner = owner -- (the match belongs to whoever is still in it)
-	local m = MM.AddCpu(inst, owner, 0, DuelConfig.Party.CpuLevel, fighter, slot)
+end
+
+local function free(m)
+	Sparring.Free(m)
+	Combat.Free(m)
+	m:Destroy()
+end
+
+-- Someone left mid-match. A CPU fighter (labelled CPU) takes over their body as it stands: same fighter, place,
+-- health, meter and guard. 2V2: it fights on. 1V1 (away): it only stands there while the match is held or ends
+local KEEP = { "Health", "MaxHealth", "Meter", "Guard", "Skin", "Face", "Action", "ActionAt" }
+local function state(m)
+	local was = {}
+	for _, k in ipairs(KEEP) do
+		was[k] = m:GetAttribute(k)
+	end
+	return was, m:FindFirstChild("HumanoidRootPart") and m.HumanoidRootPart.CFrame
+end
+local function restore(m, was, cf)
 	for k, v in pairs(was) do
 		m:SetAttribute(k, v)
 	end
@@ -348,35 +359,94 @@ local function substitute(inst, slot, player)
 	end
 	if cf then
 		m.HumanoidRootPart.CFrame = cf
+		Security.Mover.Trust(m)
 	end
-	inst.Match:Replace(slot, m)
-	local name = DuelConfig.Roster[fighter].Name
-	for i = 1, size(inst) do
-		local o = inst.Slots[i]
-		if o and not isCpu(o) then
-			net:FireClient(o, "PartyNote", player.DisplayName:upper() .. " LEFT. " .. name .. " IS NOW A CPU")
+end
+
+local function substitute(inst, slot, player)
+	local old = player.Character
+	local was, cf = state(old)
+	local fighter = old:GetAttribute("FighterId")
+	inst.Slots[slot] = nil
+	if inst.Kind == "party" then
+		local owner
+		for i = 1, size(inst) do
+			local o = inst.Slots[i]
+			owner = owner or (o and not isCpu(o) and o) or nil
 		end
+		inst.Owner = owner -- (the match belongs to whoever is still in it)
+	end
+	local m = MM.AddCpu(inst, inst.Owner, 0, DuelConfig.Party.CpuLevel, fighter, slot)
+	restore(m, was, cf)
+	inst.Match:Replace(slot, m)
+	return m, fighter
+end
+
+-- a held player's time is up, or the opponent will not wait
+local function giveUp(inst, slot)
+	local h = inst.Held and inst.Held[slot]
+	if not h then
+		return
+	end
+	inst.Held[slot] = nil
+	if hooks.HoldOver then
+		hooks.HoldOver(h.UserId, inst)
+	end
+	if size(inst) == 2 then
+		inst.NoRematch = true
+		inst.Match:Forfeit(3 - DuelConfig.TeamOf(slot))
 	end
 end
 
 -- take a player out of their instance (the instance closes when no player is left in it)
-local function unseat(player)
+-- hold: seconds they may still come back (a ranked disconnect), nil = gone for good
+local MID = { intro = true, fight = true, ko = true }
+local function unseat(player, hold)
 	local inst = playerInst[player]
 	playerInst[player] = nil
 	if not inst then
 		return
 	end
 	local slot = slotOf(inst, player)
+	local online = inst.Kind == "online"
+	if online and size(inst) == 2 then -- the opponent was already gone: the win is theirs, then they may go
+		giveUp(inst, slot and 3 - slot)
+	end
 	local ph = inst.Match:Phase()
-	local handOver = slot and size(inst) > 2 and humans(inst) > 1 and player.Character ~= nil and (ph == "intro" or ph == "fight" or ph == "ko")
+	local handOver = slot and (size(inst) > 2 or online) and humans(inst) > 1 and player.Character ~= nil and MID[ph]
 	if handOver then
-		substitute(inst, slot, player)
+		if hooks.Left and online then
+			hooks.Left(inst, player, slot, ph, hold)
+		end
+		local m, fighter = substitute(inst, slot, player)
+		if size(inst) == 2 then
+			Sparring.SetMode(m, "stand")
+			m:SetAttribute("Away", true)
+		end
+		if online and hold then
+			local till = now() + hold
+			inst.Held = inst.Held or {}
+			inst.Held[slot] = { UserId = player.UserId, Until = till, Fighter = fighter, Name = player.DisplayName }
+			if size(inst) == 2 then
+				inst.Match:Pause(till)
+			end
+			notify(inst, player.DisplayName:upper() .. " LOST CONNECTION", player)
+		elseif size(inst) == 2 then
+			inst.NoRematch = true
+			inst.Match:Forfeit(3 - slot)
+		else
+			notify(inst, player.DisplayName:upper() .. " LEFT. " .. DuelConfig.Roster[fighter].Name .. " IS NOW A CPU", player)
+		end
 		slot = nil
 	elseif inst.Owner == player then
 		MM.RemoveCpu(inst) -- a private match is over when its player leaves
 	end
 	if slot then
 		inst.Slots[slot] = nil
+	end
+	if online then
+		inst.NoRematch = inst.NoRematch or not hold
+		inst.Folder:SetAttribute("NoRematch", inst.NoRematch == true or inst.Ranked == true)
 	end
 	if player.Character then
 		Security.Mover.Forget(player.Character)
@@ -402,55 +472,49 @@ local function unseat(player)
 	end
 end
 
-local function unqueue(player)
-	for i = #queue, 1, -1 do
-		if queue[i].player == player then
-			table.remove(queue, i)
-		end
-	end
-end
-
-function MM.Leave(player)
-	unqueue(player)
-	unseat(player)
+function MM.Leave(player, hold)
+	unseat(player, hold)
 	player:SetAttribute("Slot", 0)
 	player:SetAttribute("Side", 0)
 	player:SetAttribute("MatchId", 0)
 	player:SetAttribute("MatchX", 0)
 end
 
--- an online instance with room: one waiting player first (they get paired), then any with a free slot
-local function openOnline(except)
-	local best
+-- a player joined this server: back into the ranked match that is being held for them, as they left it
+function MM.Return(player)
 	for _, inst in pairs(instances) do
-		if inst.Kind == "online" and inst ~= except and freeSlot(inst) and humans(inst) > 0 then
-			if not best or inst.Id < best.Id then
-				best = inst
+		for slot, h in pairs(inst.Held or {}) do
+			if h.UserId == player.UserId and now() < h.Until then
+				local cpu = inst.Slots[slot].Character
+				local was, cf = state(cpu)
+				free(cpu)
+				inst.Slots[slot] = nil
+				inst.Held[slot] = nil
+				enter(inst, player, slot, h.Fighter)
+				local m = player.Character
+				restore(m, was, cf)
+				inst.Match:Replace(slot, m)
+				if cf then
+					place(inst, slot, cf.Position.X, inst.FloorY)
+				end
+				if size(inst) == 2 then
+					inst.Match:Pause(nil)
+				end
+				notify(inst, player.DisplayName:upper() .. " IS BACK", player)
+				if hooks.Returned then
+					hooks.Returned(inst, player)
+				end
+				return inst
 			end
 		end
 	end
-	return best
+	return nil
 end
 
-function MM.Online(player, fighter)
-	local cur = playerInst[player]
-	if cur and cur.Kind == "online" then
-		local slot = slotOf(cur, player)
-		if slot then -- already in: swap fighter in place
-			enter(cur, player, slot, fighter)
-			return cur
-		end
-	end
-	MM.Leave(player)
-	local inst = openOnline() or create("online")
-	if not inst then
-		table.insert(queue, { player = player, fighter = fighter })
-		player:SetAttribute("Fighter", fighter)
-		net:FireClient(player, "Queued", #queue)
-		return nil
-	end
-	enter(inst, player, freeSlot(inst), fighter)
-	return inst
+-- in the middle of a match (leaving now would cost something)
+function MM.Mid(player)
+	local inst = playerInst[player]
+	return inst ~= nil and MID[inst.Match:Phase()] == true and humans(inst) > 1 and inst or nil
 end
 
 -- TRAINING ONLY: swap the player's fighter in place (same stage, same partner), then both start fresh
@@ -488,10 +552,19 @@ function MM.AddCpu(inst, owner, mine, level, opponent, atSlot)
 	end
 	local n = opponent
 	if not (type(n) == "number" and DuelConfig.Roster[n]) then
-		n = math.random(1, #DuelConfig.Roster - 1)
-		if n >= mine then
-			n += 1
+		local used, pool = { [mine] = true }, {}
+		for i = 1, size(inst) do -- nobody already in this match
+			local o = inst.Slots[i]
+			if o and o.Character then
+				used[o.Character:GetAttribute("FighterId") or 0] = true
+			end
 		end
+		for i = 1, #DuelConfig.Roster do
+			if not used[i] then
+				table.insert(pool, i)
+			end
+		end
+		n = pool[math.random(1, #pool)]
 	end
 	local m = Rig.SpawnPartner(slot, n, inst.OriginX, inst.Id, size(inst))
 	m:SetAttribute("Rules", inst.Rules)
@@ -509,15 +582,17 @@ function MM.AddCpu(inst, owner, mine, level, opponent, atSlot)
 	return m
 end
 
--- PARTY: friends in one instance. "1v1" fills slots 1 and 2; "2v2" four slots (left team 1 and 3, right
--- team 2 and 4), each seat a member or a CPU fighter. Every member leaves what they were doing first
-function MM.Party(host, seats, mode, mapId)
+-- SEVERAL PLAYERS in one instance: slots 1 and 2, or four (left team 1 and 3, right team 2 and 4), each seat
+-- { Player, Slot, Fighter } or a CPU fighter { Slot, Fighter }. Everyone leaves what they were doing first
+-- opts: { MapId, Rules, Mode (a Modes entry), Level }
+function MM.Group(kind, owner, seats, count, opts)
+	opts = opts or {}
 	for _, seat in ipairs(seats) do
 		if seat.Player then
 			MM.Leave(seat.Player)
 		end
 	end
-	local inst = create("party", host, mapId)
+	local inst = create(kind, owner, opts.MapId, opts.Rules)
 	if not inst then
 		for _, seat in ipairs(seats) do
 			if seat.Player then
@@ -526,10 +601,13 @@ function MM.Party(host, seats, mode, mapId)
 		end
 		return nil
 	end
-	inst.Size = mode == "2v2" and 4 or 2
-	inst.Mode = mode
+	inst.Size = count
+	inst.Mode = opts.Mode
+	inst.Ranked = opts.Mode ~= nil and opts.Mode.Ranked
 	inst.Folder:SetAttribute("Size", inst.Size)
-	inst.Folder:SetAttribute("PartyMode", mode)
+	inst.Folder:SetAttribute("Mode", opts.Mode and opts.Mode.Id or "")
+	inst.Folder:SetAttribute("Ranked", inst.Ranked)
+	inst.Folder:SetAttribute("NoRematch", inst.Ranked)
 	for _, seat in ipairs(seats) do
 		if seat.Player then
 			enter(inst, seat.Player, seat.Slot, seat.Fighter)
@@ -537,10 +615,18 @@ function MM.Party(host, seats, mode, mapId)
 	end
 	for _, seat in ipairs(seats) do
 		if not seat.Player then
-			MM.AddCpu(inst, host, 0, DuelConfig.Party.CpuLevel, seat.Fighter, seat.Slot)
+			MM.AddCpu(inst, owner, 0, opts.Level or DuelConfig.Party.CpuLevel, seat.Fighter, seat.Slot)
 		end
 	end
 	return inst
+end
+
+function MM.Party(host, seats, mode, mapId, rules)
+	return MM.Group("party", host, seats, mode == "2v2" and 4 or 2, { MapId = mapId, Rules = rules })
+end
+
+function MM.Room()
+	return MM.Count() < M.Max
 end
 
 function MM.Cpu(inst)
@@ -708,45 +794,6 @@ local function keepHonest(inst)
 	end
 end
 
--- two online players each waiting alone: the newer one joins the older one's instance
-local function pairLonely()
-	local lonely = {}
-	for _, inst in pairs(instances) do
-		if inst.Kind == "online" and humans(inst) == 1 and not cpuSlot(inst) and inst.Match:Phase() == "none" then
-			table.insert(lonely, inst)
-		end
-	end
-	if #lonely < 2 then
-		return
-	end
-	table.sort(lonely, function(a, b)
-		return a.Id < b.Id
-	end)
-	for i = 2, #lonely, 2 do
-		local host, guest = lonely[i - 1], lonely[i]
-		local p = guest.Slots[1] or guest.Slots[2]
-		local fighter = p:GetAttribute("Fighter") or 1
-		unseat(p)
-		enter(host, p, freeSlot(host), fighter)
-	end
-end
-
-local function fillQueue()
-	while #queue > 0 do
-		local q = queue[1]
-		if not q.player.Parent then
-			table.remove(queue, 1)
-		else
-			local inst = openOnline() or create("online")
-			if not inst then
-				return
-			end
-			table.remove(queue, 1)
-			enter(inst, q.player, freeSlot(inst), q.fighter)
-		end
-	end
-end
-
 -- KNOCKOUT each step: lanterns sink and go out; the CPU's own platform copies are solid only under its feet
 local function stepKnockout(inst, dt)
 	local K = DuelConfig.Knockout
@@ -792,6 +839,16 @@ local function stepCpu(inst, dt)
 	end
 end
 
+-- ranked players who lost connection: their time runs out
+local function stepHeld(inst)
+	for slot, h in pairs(table.clone(inst.Held or {})) do
+		if now() >= h.Until then
+			notify(inst, h.Name:upper() .. " DID NOT COME BACK")
+			giveUp(inst, slot)
+		end
+	end
+end
+
 -- one instance's frame; the rounds first, and each part apart, so a failing CPU or stage never stops the rounds
 local function stepInstance(inst, dt)
 	local id = tostring(inst.Id)
@@ -801,16 +858,17 @@ local function stepInstance(inst, dt)
 	end
 	Report.Run("match " .. id .. " cpu", stepCpu, inst, dt)
 	Report.Run("match " .. id .. " bounds", keepHonest, inst)
+	if inst.Held then
+		Report.Run("match " .. id .. " held players", stepHeld, inst)
+	end
 end
 
 function MM.Step(dt)
-	-- every instance on its own: one broken match never stops the others (or the queue below)
+	-- every instance on its own: one broken match never stops the others
 	for _, inst in pairs(instances) do
 		stepInstance(inst, dt)
 	end
 	Report.Run("movement check", Security.Mover.Step, dt)
-	Report.Run("pairing", pairLonely)
-	Report.Run("queue", fillQueue)
 end
 
 function MM.Init(remote, h)

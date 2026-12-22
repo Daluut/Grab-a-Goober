@@ -38,7 +38,7 @@ local function snapshot(pt)
 	for _, p in ipairs(members(pt)) do
 		table.insert(list, { UserId = p.UserId, Name = p.DisplayName, Team = pt.Team[p], Fighter = pt.Fighter[p], Host = p == pt.Host })
 	end
-	return { Code = pt.Code, Mode = pt.Mode, MapId = pt.MapId, InMatch = pt.InMatch == true, Host = pt.Host.UserId, Members = list }
+	return { Code = pt.Code, Mode = pt.Mode, Rules = pt.Rules, MapId = pt.MapId, InMatch = pt.InMatch == true, Host = pt.Host.UserId, Members = list }
 end
 
 local function send(pt)
@@ -103,7 +103,7 @@ function Party.Create(p)
 	if not code then
 		return nil
 	end
-	local pt = { Code = code, Host = p, Members = {}, Team = {}, Fighter = {}, Mode = "1v1", MapId = "Random", InMatch = false }
+	local pt = { Code = code, Host = p, Members = {}, Team = {}, Fighter = {}, Mode = "1v1", Rules = "Duel", MapId = "Random", InMatch = false }
 	parties[code] = pt
 	add(pt, p)
 	send(pt)
@@ -206,8 +206,10 @@ end
 
 function Party.SetMode(p, mode)
 	local pt = of[p]
-	if pt and pt.Host == p and not pt.InMatch and (mode == "1v1" or mode == "2v2") then
-		pt.Mode = mode
+	-- "ko" is a 1V1 on the KNOCKOUT rules (private matches only)
+	if pt and pt.Host == p and not pt.InMatch and (mode == "1v1" or mode == "2v2" or mode == "ko") then
+		pt.Mode = mode == "ko" and "1v1" or mode
+		pt.Rules = mode == "ko" and "Knockout" or "Duel"
 		send(pt)
 	end
 end
@@ -290,7 +292,7 @@ function Party.Start(p, mapId)
 		return false, why
 	end
 	pt.InMatch = true
-	local inst = MM.Party(p, seats, pt.Mode, mapId)
+	local inst = MM.Party(p, seats, pt.Mode, mapId, pt.Rules)
 	if not inst then
 		pt.InMatch = false
 		send(pt)
@@ -299,6 +301,33 @@ function Party.Start(p, mapId)
 	inst.PartyCode = pt.Code
 	send(pt)
 	return true
+end
+
+-- the host puts the party in line for an online 2V2: one player (a partner is found) or two friends together
+function Party.Queue(p, modeId, join)
+	local pt = of[p]
+	if not pt or pt.Host ~= p or pt.InMatch then
+		return false
+	end
+	if #pt.Members > 2 then
+		net:FireClient(p, "PartyNote", "ONLINE 2V2: TWO FRIENDS AT MOST")
+		return false
+	end
+	for _, q in ipairs(members(pt)) do
+		if MM.Mid(q) then
+			net:FireClient(p, "PartyNote", q.DisplayName:upper() .. " IS STILL IN A MATCH")
+			return false
+		end
+	end
+	local fs = {}
+	for i, q in ipairs(members(pt)) do
+		fs[i] = pt.Fighter[q]
+	end
+	local ok, why = join(table.clone(members(pt)), modeId, fs)
+	if not ok then
+		note(pt, why)
+	end
+	return ok
 end
 
 -- the party match is over (someone left it): everyone is back in the lobby

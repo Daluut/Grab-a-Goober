@@ -3,8 +3,10 @@
 	Players arrive on the home screen with no body. Every match runs in its own MATCH INSTANCE (MatchManager):
 	its own stage, slots and rounds, so many matches share one server. Messages (Net, first argument = name),
 	each rate limited and argument-checked (Security) before it runs:
-	  "Pick" n            ONLINE: join a match against another player (first come, first paired; re-pick
-	                      while in swaps the fighter in place). Server -> client "Queued" (no room), "Entered".
+	  "Queue" mode n      ONLINE: in line for a mode of Modes (Matchmaker). Meanwhile: the practice hall.
+	                      Answered by the player's Queue attributes, or Net "QueueNo" why
+	  "QueueCpu"          CASUAL, after a long wait: fill the empty seats with CPU fighters
+	  "PartyQueue" mode   a party's host queues it for an online 2V2
 	  "Train" n [opp] [level]   TRAINING: a private instance, practice against the fighter you chose (no rounds)
 	  "VsCpu" n level [opp]     VS CPU: a private instance, full match rules
 	  "Arcade" n, "ArcadeNext"  ARCADE: a ladder of CPU opponents, harder each stage
@@ -16,7 +18,7 @@
 	  "Board" boardId   a leaderboard (Duels.Leaderboard), answered with Net "Board"
 	  "Rematch" (results screen), shop "Buy" id / "Equip" id, "GetProfile", "SaveSettings" t
 	  PARTY (Duels.Party): "PartyCreate", "PartyJoin" code, "PartyLeave", "PartyInvite" userId,
-	  "PartyAnswer" code yes, "PartyTeam" 1|2, "PartyMode" "1v1"|"2v2", "PartyMap" mapId, "PartyFighter" n,
+	  "PartyAnswer" code yes, "PartyTeam" 1|2, "PartyMode" "1v1"|"2v2"|"ko", "PartyMap" mapId, "PartyFighter" n,
 	  "PartyKick" userId, "PartyStart"
 	Server -> client "Busy": every instance is in use (a private mode could not start).
 	Results pay coins through Profile.Reward with the match length and the opponent (anti-farming).
@@ -39,6 +41,10 @@ local Season = require(script.Parent:WaitForChild("Season"))
 local Purchases = require(script.Parent:WaitForChild("Purchases"))
 local Report = require(script.Parent:WaitForChild("Report"))
 local Party = require(script.Parent:WaitForChild("Party"))
+local Matchmaker = require(script.Parent:WaitForChild("Matchmaker"))
+local CrossServer = require(script.Parent:WaitForChild("CrossServer"))
+local Modes = require(RS.Duels:WaitForChild("Modes"))
+local Progression = require(RS.Duels:WaitForChild("Progression"))
 local Admin = require(script.Parent:WaitForChild("Admin"))
 local V = Security.Validate
 
@@ -99,6 +105,10 @@ local function dress(player, m)
 	local r = DuelConfig.Roster[player:GetAttribute("Fighter") or 0]
 	m:SetAttribute("Skin", r and Profile.SkinOf(player, r.Name) or "")
 end
+local closing = false -- the server is shutting down: nobody "left"
+game:BindToClose(function()
+	closing = true
+end)
 local arcade = {} -- player -> { Fighter, Ladder = { fighter ids }, Stage }
 local tutorial = {} -- player -> { Start = os.clock(), Hits = 0 } while they are in the tutorial
 
@@ -108,13 +118,14 @@ local function setArcade(player, stage, total, result)
 	player:SetAttribute("ArcadeResult", result)
 end
 
-local function leave(player)
+local function leave(player, hold)
+	Matchmaker.Leave(player)
 	if arcade[player] then
 		arcade[player] = nil
 		setArcade(player, 0, 0, "")
 	end
 	tutorial[player] = nil
-	MatchManager.Leave(player)
+	MatchManager.Leave(player, hold)
 end
 
 local function slotOf(player)
@@ -141,21 +152,61 @@ local function picked(player)
 	lastPick[player] = os.clock()
 end
 
--- ONLINE
-function Handlers.Pick(player, n)
+-- ONLINE: in line for a mode (Modes). While they wait everyone gets the practice hall with a still partner
+-- of their own, so nobody watches a spinner
+local function waitRoom(player, n)
+	local inst = MatchManager.Room() and MatchManager.Private(player, n, "training", "PracticeHall")
+	if inst then
+		inst.Waiting = true
+		MatchManager.AddCpu(inst, player, n)
+	end
+end
+
+local function enqueue(players, modeId, fighters)
+	for i, p in ipairs(players) do
+		leave(p)
+		p:SetAttribute("Fighter", fighters[i])
+	end
+	local ok, why = Matchmaker.Join(players, modeId, fighters)
+	if ok then
+		for i, p in ipairs(players) do
+			waitRoom(p, fighters[i])
+		end
+	end
+	return ok, why
+end
+
+function Handlers.Queue(player, modeId, n)
 	n = V.Fighter(n)
-	if not n or not pickReady(player) then
+	local mode = Modes.Get(V.Str(modeId, 12))
+	if not n or not mode or not pickReady(player) then
 		return
 	end
 	picked(player)
-	if arcade[player] or tutorial[player] then
-		leave(player)
+	local ok, why = enqueue({ player }, mode.Id, { n })
+	if not ok then
+		Net:FireClient(player, "PartyNote", why)
+		Net:FireClient(player, "QueueNo", why)
 	end
-	MatchManager.Online(player, n)
+end
+
+-- a party's host queues it for CASUAL or RANKED 2V2
+function Handlers.PartyQueue(player, modeId)
+	local mode = Modes.Get(V.Str(modeId, 12))
+	if mode and mode.Size == 4 and pickReady(player) then
+		picked(player)
+		Party.Queue(player, mode.Id, enqueue)
+	end
+end
+
+-- CASUAL: tired of waiting, fill the empty seats with CPU fighters
+function Handlers.QueueCpu(player)
+	Matchmaker.FillCpu(player)
 end
 
 function Handlers.Leave(player)
 	leave(player)
+	CrossServer.Home(player) -- (from a cross-server match back to a normal server)
 end
 
 local function private(player, n, kind, mapId, rules)
@@ -359,7 +410,7 @@ end
 function Handlers.Rematch(player)
 	local inst = MatchManager.Of(player)
 	local slot = slotOf(player)
-	if inst and slot then
+	if inst and slot and not inst.NoRematch and not inst.Ranked then -- (ranked: always a new opponent)
 		inst.Match:Rematch(slot)
 	end
 end
@@ -411,7 +462,7 @@ end
 function Handlers.PartnerMode(player, mode)
 	local m, inst = myCpu(player)
 	mode = V.Str(mode, 12)
-	if m and mode and inst.Kind ~= "cpu" and inst.Kind ~= "arcade" then
+	if m and mode and (inst.Kind == "training" or inst.Kind == "tutorial") then
 		Sparring.SetMode(m, mode)
 	end
 end
@@ -419,7 +470,7 @@ end
 function Handlers.PartnerLevel(player, level)
 	local m, inst = myCpu(player)
 	level = V.OneOf(level, DuelConfig.Ai.Levels)
-	if m and level and inst.Kind ~= "cpu" and inst.Kind ~= "arcade" then
+	if m and level and (inst.Kind == "training" or inst.Kind == "tutorial") then
 		Sparring.SetLevel(m, level)
 	end
 end
@@ -602,6 +653,32 @@ Net.OnServerEvent:Connect(function(player, msg, ...)
 end)
 
 Party.Init(Net, MatchManager)
+
+-- who may queue: nil, or why not
+local function allowed(player, mode)
+	local d = Profile.Get(player)
+	if not d then
+		return "STILL LOADING YOUR DATA"
+	end
+	if mode.Ranked then
+		if not Profile.Loaded(player) then
+			return "RANKED IS OFF: YOUR DATA DID NOT LOAD"
+		end
+		if not d.TutorialDone then
+			return "FINISH THE TUTORIAL FIRST"
+		end
+		if Progression.LevelOf(d.Prog.Xp) < Modes.RankedLevel then
+			return "RANKED OPENS AT LEVEL " .. Modes.RankedLevel
+		end
+	end
+	return nil
+end
+
+local function startOnline(mode, seats)
+	return MatchManager.Group("online", nil, seats, mode.Size, { Mode = mode, Level = "Normal" }) ~= nil
+end
+Matchmaker.Init(Net, { Allow = allowed, Start = startOnline, Cross = CrossServer })
+CrossServer.Init(Net, Matchmaker, { Start = startOnline })
 MatchManager.Init(Net, {
 	PartyLeft = function(inst, player)
 		Party.MatchEnded(inst, player)
@@ -610,7 +687,7 @@ MatchManager.Init(Net, {
 	Spawned = function(player, _, _, m)
 		dress(player, m)
 	end,
-	MatchOver = function(inst, champ, seconds)
+	MatchOver = function(inst, champ, seconds, forfeit)
 		if inst.Kind == "party" then
 			-- friendly: the usual coins (anti-farming: the same friend again pays less), no ranked stats
 			for slot = 1, inst.Size or 2 do
@@ -633,21 +710,32 @@ MatchManager.Init(Net, {
 			end
 			return
 		end
-		for slot = 1, 2 do
+		for slot = 1, inst.Size or 2 do
 			local o = inst.Slots[slot]
 			if o and not MatchManager.IsCpu(o) then
-				local other = inst.Slots[3 - slot]
-				local cpu = MatchManager.IsCpu(other) and other.Cpu and other.Character:GetAttribute("CpuLevel") or nil
-				local opp = other and not MatchManager.IsCpu(other) and other.UserId or nil -- the same real opponent pays less
-				local _, rate = Profile.Reward(o, slot == champ and "Win" or "Loss", cpu, { Seconds = seconds, Opponent = opp })
+				local won = DuelConfig.TeamOf(slot) == champ
+				local cpu, opp -- the first enemy who is a player, else the CPU's level
+				for s2 = 1, inst.Size or 2 do
+					local f = inst.Slots[s2]
+					if f and DuelConfig.TeamOf(s2) ~= DuelConfig.TeamOf(slot) then
+						if MatchManager.IsCpu(f) then
+							cpu = cpu or (f.Cpu and f.Character:GetAttribute("CpuLevel")) or nil
+						else
+							opp = opp or f.UserId
+						end
+					end
+				end
+				if opp or forfeit then
+					cpu = nil
+				end
+				local _, rate = Profile.Reward(o, won and "Win" or "Loss", cpu, { Seconds = seconds, Opponent = opp })
 				local f = DuelConfig.Roster[o:GetAttribute("Fighter") or 0] -- (the arcade clear below needs it too)
 				if Progress.Real[inst.Kind] then
-					Progress.Match(o, { Won = slot == champ, Cpu = cpu, Fighter = f and f.Name, Rate = rate, Online = inst.Kind == "online" and not cpu })
+					Progress.Match(o, { Won = won, Cpu = cpu, Fighter = f and f.Name, Rate = rate, Online = inst.Kind == "online" and not cpu })
 					boards(o)
 				end
 				local a = arcade[o]
 				if a then
-					local won = slot == champ
 					if won and a.Stage >= #a.Ladder then
 						setArcade(o, a.Stage, #a.Ladder, "clear")
 						Profile.Reward(o, "Arcade")
@@ -693,6 +781,10 @@ local function joinData(player)
 		end)
 		if ok and type(jd) == "table" then
 			local td = jd.TeleportData
+			if type(td) == "table" and type(td.m) == "string" then -- a match across servers: this is its server
+				CrossServer.Arrive(player, td.m)
+				return
+			end
 			if type(td) == "table" and type(td.c) == "string" then
 				Party.Join(player, td.c)
 				return
@@ -716,9 +808,19 @@ Players.PlayerAdded:Connect(function(player)
 	task.spawn(Settings.Load, player)
 	task.spawn(join, player)
 	task.spawn(joinData, player)
+	-- a ranked match held for them: on this server, or on another one
+	if not MatchManager.Return(player) then
+		task.spawn(CrossServer.Back, player)
+	end
 end)
 Players.PlayerRemoving:Connect(function(player)
-	leave(player)
+	-- a ranked disconnect keeps their place for a while (never when the whole server is going down)
+	local mid = MatchManager.Mid(player)
+	local hold = mid and mid.Ranked and not closing and Modes.Hold or nil
+	if hold then
+		CrossServer.Remember(player.UserId, mid.Id)
+	end
+	leave(player, hold)
 	Party.PlayerRemoving(player)
 	Settings.Leave(player)
 	Leaderboard.Flush(player)
@@ -745,5 +847,6 @@ end
 RunService.Heartbeat:Connect(function(dt)
 	Report.Run("combat step", Combat.Step, dt)
 	Report.Run("match step", MatchManager.Step, dt)
+	Report.Run("matchmaking", Matchmaker.Step)
 	Report.Run("leaderboard step", Leaderboard.Step)
 end)

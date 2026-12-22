@@ -208,6 +208,10 @@ function MatchScreens.Build(hud, r, remote)
 		return b
 	end
 	ui.Rematch = button("REMATCH", 0.68, function(_, l)
+		if l.Text == "NEXT MATCH" then
+			router.NextMatch(wsa("Mode", "Casual1"))
+			return
+		end
 		local res = Players.LocalPlayer:GetAttribute("ArcadeResult") or ""
 		if res == "won" or res == "lost" then
 			net:FireServer("ArcadeNext") -- ARCADE: the next stage, or this one again
@@ -218,13 +222,17 @@ function MatchScreens.Build(hud, r, remote)
 		end
 	end, true)
 	ui.ArcadeLine = Kit.text(res, { Name = "ArcadeLine", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 46, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromScale(0.6, 0.04), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-	button("CHARACTERS", 0.76, function()
+	ui.Second = button("CHARACTERS", 0.76, function(_, l)
+		if l.Text == "NEXT MATCH" then
+			router.NextMatch(wsa("Mode", "Casual1"))
+			return
+		end
 		net:FireServer("Leave")
 		if router.InParty and router.InParty() then
 			router.Go("Party") -- a party match: back to the party lobby
 			return
 		end
-		router.Go("Select", router.LastIntent or "fight")
+		router.Go("Select", router.LastIntent or "queue")
 	end)
 	button("MAIN MENU", 0.84, function()
 		router.ToHome()
@@ -377,9 +385,9 @@ function MatchScreens.Step(now)
 		local rr = DuelConfig.Roster[n]
 		local me = DuelConfig.TeamOf(Players.LocalPlayer:GetAttribute("Slot") or 0) -- (2V2: your side)
 		local teams = (MatchLink.Get("Size", 2) or 2) > 2
-		ui.ResWinner.Text = (teams and (w == 1 and "LEFT SIDE" or "RIGHT SIDE") or rr.Name) .. " WINS" .. ((me == w) and "!" or "")
+		ui.ResWinner.Text = (teams and (w == 1 and "RED TEAM" or "BLUE TEAM") or rr.Name) .. " WINS" .. ((me == w) and "!" or "")
 		local mine = me == 1 or me == 2
-		ui.ResOutcome.Text = not mine and "MATCH OVER" or (me == w and "VICTORY" or "DEFEAT")
+		ui.ResOutcome.Text = not mine and "MATCH OVER" or (me == w and (wsa("DuelForfeit", false) and "OPPONENT LEFT: VICTORY" or "VICTORY") or "DEFEAT")
 		ui.ResOutcome.TextColor3 = not mine and C.Paper or (me == w and C.Gold or C.Red)
 		local banner = wm and DuelConfig.ShopById[wm:GetAttribute("Banner") or ""]
 		ui.ResBand.BackgroundColor3 = banner and banner.Color or rr.Accent
@@ -510,6 +518,15 @@ function MatchScreens.Step(now)
 		end
 	end
 	if over then
+		-- ONLINE: NEXT MATCH, first when there is nobody to rematch (ranked, or the opponent left)
+		local online = wsa("Kind", "") == "online"
+		local alone = online and wsa("NoRematch", false)
+		if alone then
+			ui.Rematch.Label.Text = "NEXT MATCH"
+		end
+		ui.Second.Label.Text = online and not alone and "NEXT MATCH" or "CHARACTERS"
+	end
+	if over and ui.Rematch.Label.Text ~= "NEXT MATCH" then
 		local me = DuelConfig.TeamOf(Players.LocalPlayer:GetAttribute("Slot") or 0)
 		local other = 3 - me
 		if wsa("DuelRematch" .. me, false) then

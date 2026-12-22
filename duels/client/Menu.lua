@@ -5,13 +5,12 @@
 	  Settings   SettingsScreen: AUDIO volumes and CONTROLS (rebind every key; saved per player)
 	  Credits    who made it
 	  Progress   ProgressScreen: level, daily / weekly missions (REROLL), login gifts, mastery
-	  Waiting    both places taken: you are in line (CANCEL leaves it)
 	  Game       in the arena: the fight HUD; the pause button (or the Pause key) opens the PAUSE menu over it
 	             (RESUME, RESET POSITIONS / CPU MODE / CPU LEVEL / INFINITE METER / TRAINING DATA / HITBOXES in training,
 	             CONTROLS, QUIT TO MENU)
 	Screens change behind a pixel wipe (bars sweep across, the screen swaps under them, they sweep off).
 	While a menu is up the camera pans slowly so the arena layers slide past each other (parallax).
-	The server decides who fights: the client only sends Net "Pick" n / "Leave" and follows "Queued" / "Entered"
+	The server decides who fights: the client only sends Net "Queue" mode n / "Leave" and follows "Entered"
 	("Busy": no free match instance; "DataWarning": the profile did not load, nothing will be saved).
 
 	Menu.Init(net)   Menu.Go(name, arg)   Menu.CameraOffset(now) -> Vector3 (Main.client feeds it to CameraRig)
@@ -45,14 +44,16 @@ local MapSelect = require(script.Parent:WaitForChild("MapSelect"))
 local ProgressScreen = require(script.Parent:WaitForChild("ProgressScreen"))
 local ProfileScreen = require(script.Parent:WaitForChild("ProfileScreen"))
 local EndingScreen = require(script.Parent:WaitForChild("EndingScreen"))
-local OnlineWait = require(script.Parent:WaitForChild("OnlineWait"))
+local QueueBox = require(script.Parent:WaitForChild("QueueBox"))
+local Modes = require(RS.Duels:WaitForChild("Modes"))
+local Progression = require(RS.Duels:WaitForChild("Progression"))
 local BoardScreen = require(script.Parent:WaitForChild("BoardScreen"))
 local PartyScreen = require(script.Parent:WaitForChild("PartyScreen"))
 local PlayScreen = require(script.Parent:WaitForChild("PlayScreen"))
 
 local Input = require(script.Parent:WaitForChild("Input"))
 
-local Menu = { Current = nil, Chosen = 1, Screens = {}, Busy = false, Paused = false, CpuLevel = DuelConfig.Ai.Default, LastIntent = "fight" }
+local Menu = { Current = nil, Chosen = 1, Screens = {}, Busy = false, Paused = false, CpuLevel = DuelConfig.Ai.Default, LastIntent = "queue" }
 local C = Kit.C
 local player = Players.LocalPlayer
 local net, gui, hud, wipeBars, toast, toastHide
@@ -299,20 +300,6 @@ local function buildCredits()
 	}
 end
 
-local waitLine
-local function buildWaiting()
-	local f, st = screen("Waiting", 0.45)
-	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.44, 0.34) })
-	Kit.text(box, { Name = "Title", Text = "ARENA FULL", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0.1), Size = UDim2.fromScale(0.8, 0.16) })
-	waitLine = Kit.text(box, { Name = "Line", Text = "", Position = UDim2.fromScale(0.08, 0.36), Size = UDim2.fromScale(0.84, 0.1) })
-	Kit.text(box, { Name = "Line2", Text = "You step in when a fighter leaves", TextColor3 = C.Dim, Position = UDim2.fromScale(0.08, 0.5), Size = UDim2.fromScale(0.84, 0.08) })
-	plainButton(box, "CANCEL", UDim2.fromScale(0.5, 0.8), UDim2.fromScale(0.42, 0.18)).Activated:Connect(function()
-		net:FireServer("Leave")
-		Menu.Go("Select", "fight")
-	end)
-	return f, {}
-end
-
 -- in-game HUD: its own ScreenGui that respects the top-bar inset, so the button never sits under Roblox's icons
 local function buildGame()
 	hud = Kit.make("ScreenGui", { Name = "DuelHud", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 5, Enabled = false }, player:WaitForChild("PlayerGui"))
@@ -323,7 +310,6 @@ local function buildGame()
 	CombatHud.Keys.Visible = not TouchControls.Root.Visible
 	Fx.Init(hud)
 	MatchScreens.Build(hud, Menu, net)
-	OnlineWait.Build(hud, Menu, net)
 	Tutorial.Build(hud, Menu, net)
 	CombatHud.OnPause(function()
 		Menu.Pause(not Menu.Paused)
@@ -542,8 +528,8 @@ function Menu.Picked(n, intent)
 		Menu.Go("Select", intent .. "vs") -- now choose the opponent
 	elseif intent == "arcade" then
 		net:FireServer("Arcade", n)
-	elseif intent == "fight" then
-		net:FireServer("Pick", n)
+	elseif intent == "queue" then
+		net:FireServer("Queue", Menu.QueueMode or "Casual1", n)
 	elseif intent == "party" then -- your fighter for the party's next match
 		net:FireServer("PartyFighter", n)
 		Menu.Go("Party")
@@ -576,6 +562,27 @@ end
 -- TUTORIAL: into the arena with your fighter and a dummy, lesson 1
 function Menu.StartTutorial()
 	Tutorial.Start(Menu.Chosen)
+end
+
+-- why the ranked modes are closed for you right now (nil = open). The server checks the same things
+function Menu.RankedLock()
+	local d = Menu.Data
+	if not d then
+		return nil
+	end
+	if not d.TutorialDone then
+		return "FINISH THE TUTORIAL FIRST"
+	end
+	if d.Prog and Progression.LevelOf(d.Prog.Xp) < Modes.RankedLevel then
+		return "OPENS AT LEVEL " .. Modes.RankedLevel
+	end
+	return nil
+end
+
+-- the online results: straight back in line for the same mode with the same fighter
+function Menu.NextMatch(modeId)
+	Menu.QueueMode = modeId
+	net:FireServer("Queue", modeId, Menu.Chosen)
 end
 
 function Menu.ToHome()
@@ -637,7 +644,7 @@ function Menu.Init(remote)
 	local s = CharacterSelect.Build(Menu, st)
 	s.Frame = f
 	Menu.Screens.Select = s
-	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay, Shop = buildShop, Season = buildSeason, MapSelect = buildMaps, Progress = buildProgress, Profile = buildProfile, Boards = buildBoards, Party = buildParty }) do
+	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Play = buildPlay, Shop = buildShop, Season = buildSeason, MapSelect = buildMaps, Progress = buildProgress, Profile = buildProfile, Boards = buildBoards, Party = buildParty }) do
 		local fr, obj = build()
 		obj.Frame = fr
 		Menu.Screens[name] = obj
@@ -649,16 +656,16 @@ function Menu.Init(remote)
 	for i = 1, 8 do
 		table.insert(wipeBars, Kit.make("Frame", { Name = "Wipe" .. i, BackgroundColor3 = i % 2 == 0 and C.Navy or C.Ink, Visible = false, ZIndex = 50, Position = UDim2.fromScale(-1, (i - 1) / 8), Size = UDim2.fromScale(1, 1 / 8 + 0.002) }, gui))
 	end
-	toast = Kit.text(gui, { Name = "Toast", Text = "", Visible = false, TextColor3 = C.Gold, BackgroundTransparency = 0.15, BackgroundColor3 = C.Ink, ZIndex = 40, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.5, 0.04) })
+	-- over the menus AND the fight: the online queue and the short notes
+	local over = Kit.make("ScreenGui", { Name = "DuelOver", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 20 }, pg)
+	QueueBox.Build(over, Menu, net)
+	toast = Kit.text(over, { Name = "Toast", Text = "", Visible = false, TextColor3 = C.Gold, BackgroundTransparency = 0.15, BackgroundColor3 = C.Ink, ZIndex = 40, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.5, 0.04) })
 
 	TutorialPrompt.Build(gui, Menu, net) -- the first-visit "play the tutorial?" window over the home page
 	AdminPanel.Build(pg, net, ShopScreen) -- admins only (the server decides who, and checks every request)
 
 	net.OnClientEvent:Connect(function(msg, a, b)
-		if msg == "Queued" then
-			waitLine.Text = "In line: #" .. tostring(a)
-			Menu.Go("Waiting")
-		elseif msg == "Entered" then
+		if msg == "Entered" then
 			if Menu.Swapping then -- a training swap keeps the partner as it was
 				Menu.Swapping = false
 			elseif Menu.ResetCpuMode then
@@ -670,13 +677,14 @@ function Menu.Init(remote)
 		elseif msg == "PartyInvite" then
 			PartyScreen.Invite(gui, a)
 		elseif msg == "PartyNote" and type(a) == "string" then
-			Menu.Toast(a)
+			Menu.Toast(a, 3)
 		elseif msg == "Settings" then
 			SettingsScreen.Apply(a)
 		elseif msg == "AdminResult" and type(a) == "table" then
 			AdminPanel.Result(a)
 			Menu.Toast(tostring(a.Text or ""))
 		elseif msg == "Profile" then
+			Menu.Data = type(a) == "table" and a or Menu.Data
 			ShopScreen.Apply(a)
 			AdminPanel.Apply(a)
 			if Menu.Screens.Select and Menu.Screens.Select.ShowSkins then
@@ -703,7 +711,7 @@ function Menu.Init(remote)
 			Menu.Toast("+" .. a .. " COINS")
 		elseif msg == "Busy" then -- every match instance on this server is in use
 			Menu.Toast("ALL ARENAS ARE IN USE - TRY AGAIN IN A MOMENT")
-			if Menu.Current == "Game" or Menu.Current == "Waiting" then
+			if Menu.Current == "Game" then
 				Menu.Go("Main")
 			end
 		elseif msg == "DataWarning" and type(a) == "string" then
@@ -754,9 +762,9 @@ function Menu.Init(remote)
 		CosmeticFx.Step(now, Menu.Current == "Game" and CosmeticFx.Views or nil)
 		if Menu.Current == "Game" then
 			MatchScreens.Step(now)
-			OnlineWait.Step(now)
 			Tutorial.Step(now, now - (Menu.LastStep or now))
 		end
+		QueueBox.Step()
 		TutorialPrompt.Step(now, Menu.Current == "Main" and not Menu.Busy and not BootTransition.Playing)
 		DuelMusic.Volume = SettingsScreen.Music
 		DuelMusic.Step(Menu.Current, now - (Menu.LastStep or now))

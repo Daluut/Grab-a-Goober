@@ -3,8 +3,8 @@
 	Left: the FEATURE panel for the mode under the cursor. Its colour on a slanted banner, what it is, two
 	true lines about it, its tags (SOLO / CPU / ONLINE / FRIENDS), its big icon with an aura, your main
 	fighter (a quick attack when you change mode), and a big START.
-	Right: the modes as tiles with slanted light stripes (ARCADE and VS CPU big, then KNOCKOUT / ONLINE DUEL / PARTY, then
-	TRAINING / TUTORIAL). The tile under the cursor rises, gets a white edge and a glow; the others dim.
+	Right: the modes as tiles with slanted light stripes: the four online ones, then ARCADE / VS CPU / PRIVATE MATCH,
+	then TRAINING / TUTORIAL. A ranked mode that is still closed says why. The tile under the cursor rises, gets a white edge and a glow; the others dim.
 	The mode you played last wears a gold LAST PLAYED tag.
 	Bottom: CPU LEVEL (EASY / NORMAL / HARD, lit for the modes that use it), BACK, and keycap hints.
 	Arrows / d-pad move, ENTER / A starts, L / Y changes the CPU level, BACKSPACE / B goes back (Esc is Roblox's own menu).
@@ -25,27 +25,33 @@ local PlayScreen = {}
 
 -- Row = which tile row; Level = uses the CPU level
 PlayScreen.Modes = {
-	{ Id = "Arcade", Label = "ARCADE", Icon = "Trophy", Accent = Color3.fromRGB(246, 196, 72), Row = 1,
+	{ Id = "Casual1", Label = "CASUAL 1V1", Icon = "Fight", Accent = Color3.fromRGB(92, 232, 246), Row = 1, Queue = true,
+		Text = "A QUICK MATCH, ONE ON ONE",
+		Info = { "BEST OF 3 AGAINST A REAL PLAYER", "NO RANK ON THE LINE" }, Tags = { "ONLINE", "1V1" } },
+	{ Id = "Casual2", Label = "CASUAL 2V2", Icon = "Select", Accent = Color3.fromRGB(96, 214, 110), Row = 1, Queue = true,
+		Text = "TWO AGAINST TWO",
+		Info = { "ALONE OR WITH A FRIEND", "NO RANK ON THE LINE" }, Tags = { "ONLINE", "2V2" } },
+	{ Id = "Ranked1", Label = "RANKED 1V1", Icon = "Trophy", Accent = Color3.fromRGB(246, 196, 72), Row = 1, Queue = true, Ranked = true,
+		Text = "CLIMB THE LADDER",
+		Info = { "PLAYERS OF YOUR SKILL, NEVER A CPU", "LEAVING COSTS RANK POINTS" }, Tags = { "ONLINE", "1V1", "RANKED" } },
+	{ Id = "Ranked2", Label = "RANKED 2V2", Icon = "Trophy", Accent = Color3.fromRGB(240, 150, 60), Row = 1, Queue = true, Ranked = true,
+		Text = "CLIMB TOGETHER",
+		Info = { "ITS OWN LADDER, ALONE OR AS A PAIR", "LEAVING COSTS RANK POINTS" }, Tags = { "ONLINE", "2V2", "RANKED" } },
+	{ Id = "Arcade", Label = "ARCADE", Icon = "Star", Accent = Color3.fromRGB(226, 64, 72), Row = 2,
 		Text = DuelConfig.Arcade.Stages .. " RIVALS IN A ROW",
 		Info = { DuelConfig.Arcade.Stages .. " CPU RIVALS, ONE AFTER ANOTHER", "THEY GET TOUGHER: EASY TO HARD" }, Tags = { "SOLO", "CPU" } },
-	{ Id = "Cpu", Label = "VS CPU", Icon = "Fight", Accent = Color3.fromRGB(226, 64, 72), Row = 1, Level = true,
+	{ Id = "Cpu", Label = "VS CPU", Icon = "Fight", Accent = Color3.fromRGB(170, 96, 240), Row = 2, Level = true,
 		Text = "BEST OF 3 VS A CPU",
 		Info = { "ONE FIGHT, BEST OF 3 ROUNDS", "YOU PICK THE RIVAL AND THE STAGE" }, Tags = { "SOLO", "CPU" } },
-	{ Id = "Knockout", Label = "KNOCKOUT", Icon = "Rise", Accent = Color3.fromRGB(170, 96, 240), Row = 2, Level = true,
-		Text = DuelConfig.Knockout.Lives .. " LIVES: KNOCK THEM OFF",
-		Info = { DuelConfig.Knockout.Lives .. " LIVES EACH, AGAINST A CPU", "KNOCK THEM OFF THE STAGE" }, Tags = { "SOLO", "CPU" } },
-	{ Id = "Online", Label = "ONLINE DUEL", Icon = "Select", Accent = Color3.fromRGB(92, 232, 246), Row = 2,
-		Text = "FIGHT A REAL PLAYER",
-		Info = { "1V1 AGAINST A REAL PLAYER", "NEVER A BOT: CPUS ARE ALWAYS LABELLED" }, Tags = { "ONLINE", "1V1" } },
-	{ Id = "Party", Label = "PARTY", Icon = "Fight", Accent = Color3.fromRGB(240, 100, 170), Row = 2,
-		Text = "FRIENDS: 1V1 OR 2V2",
-		Info = { "TEAM UP WITH FRIENDS", "1V1 OR 2V2, YOU CHOOSE" }, Tags = { "FRIENDS", "2V2" } },
-	{ Id = "Train", Label = "TRAINING", Icon = "Train", Accent = Color3.fromRGB(96, 214, 110), Row = 3, Level = true,
+	{ Id = "Party", Label = "PRIVATE MATCH", Icon = "Select", Accent = Color3.fromRGB(240, 100, 170), Row = 2,
+		Text = "FRIENDS, WITH A CODE",
+		Info = { "1V1, 2V2 OR KNOCKOUT, YOUR RULES", "JUST FOR FUN: NO REWARDS" }, Tags = { "FRIENDS" } },
+	{ Id = "Train", Label = "TRAINING", Icon = "Train", Accent = Color3.fromRGB(120, 150, 250), Row = 3, Level = true,
 		Text = "PRACTISE YOUR COMBOS",
 		Info = { "ANY FIGHTER AGAINST A CPU PARTNER", "THE PAUSE MENU SETS WHAT IT DOES" }, Tags = { "SOLO", "PRACTICE" } },
 	{ Id = "Tutorial", Label = "TUTORIAL", Icon = "Tutorial", Accent = Color3.fromRGB(240, 150, 60), Row = 3,
-		Text = "LEARN EVERY MOVE",
-		Info = { "EVERY MOVE, ONE STEP AT A TIME", "START HERE IF YOU ARE NEW" }, Tags = { "SOLO", "GUIDE" } },
+		Text = "LEARN TO PLAY",
+		Info = { "EVERY BUTTON, ONE STEP AT A TIME", "START HERE IF YOU ARE NEW" }, Tags = { "SOLO", "GUIDE" } },
 }
 
 local ROW_H = { 0.36, 0.29, 0.21 } -- shares of the grid's height
@@ -154,7 +160,7 @@ function PlayScreen.Build(router, stage)
 		for k, i in ipairs(list) do
 			local m = modes[i]
 			local x = (k - 1) * (w + COL_GAP)
-			local big = r == 1
+			local big = n <= 2
 			local b = Kit.make("TextButton", { Name = "Btn_" .. m.Label:gsub("%W", ""), Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(w, h) }, grid)
 			-- straight panels (a slant as tall as these would reach into the next tile); the angle is in the stripes
 			local glow = Kit.make("Frame", { Name = "Glow", BackgroundColor3 = m.Accent, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 12, 1, 12) }, b)
@@ -291,9 +297,11 @@ function PlayScreen.Build(router, stage)
 		self.ModeName.Text = m.Label
 		self.ModeName.TextColor3 = C.Paper
 		self.ModeLine.Text = m.Text
+		local lock = m.Ranked and router.RankedLock and router.RankedLock()
 		for k, l in ipairs(self.InfoLines) do
-			l.Text = m.Info[k] or ""
+			l.Text = k == 2 and lock or m.Info[k] or ""
 		end
+		self.StartLabel.Text = lock and "LOCKED" or "START"
 		for k, chip in ipairs(self.Chips) do
 			local t = m.Tags[k] or (k == #m.Tags + 1 and m.Level and "CPU: " .. string.upper(router.CpuLevel)) or nil
 			chip.F.Visible = t ~= nil
@@ -319,16 +327,23 @@ function PlayScreen.Build(router, stage)
 		if not m or router.Current ~= "Play" then
 			return
 		end
+		local lock = m.Ranked and router.RankedLock and router.RankedLock()
+		if lock then
+			UISound.Play("Back")
+			router.Toast("RANKED: " .. lock)
+			return
+		end
 		UISound.Play("Confirm")
 		router.LastMode = m.Id
 		self:Mark()
 		if m.Id == "Arcade" then
 			router.Go("Select", "arcade")
-		elseif m.Id == "Cpu" or m.Id == "Knockout" then
-			router.Rules = m.Id == "Knockout" and "Knockout" or "Duel"
+		elseif m.Id == "Cpu" then
+			router.Rules = "Duel"
 			router.Go("Select", "cpu")
-		elseif m.Id == "Online" then
-			router.Go("Select", "fight")
+		elseif m.Queue then
+			router.QueueMode = m.Id
+			router.Go("Select", "queue")
 		elseif m.Id == "Party" then
 			router.Go("Party")
 		elseif m.Id == "Train" then

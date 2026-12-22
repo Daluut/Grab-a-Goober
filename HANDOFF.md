@@ -9,7 +9,7 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - [x] 3 Sprite pipeline, whole-pixel display, movement state machine, Sprite Viewer, sprite list
 - [x] 4 Combat core: drawn hitboxes, swept hits, light / heavy, grab, block
 - [x] 5 KAGE duplicate and full 2v2
-- [ ] 6 Modes, matchmaking, parties
+- [x] 6 Modes, matchmaking, parties
 - [ ] 7 Rewards, penalties, Behaviour Score, reports, admin review
 - [ ] 8 Ranked
 - [ ] 9 Short tutorial with instant ultimate

@@ -24,7 +24,7 @@
 	Match.new(folder, hooks) -> match   hooks: Body(slot) -> model, Training() -> bool, Reset(model, slot),
 	  IsCpu(slot) -> bool, MatchOver(champ, seconds)
 	match:Step()   match:OnKo(loser, winner) -> true if the match handled it   match:CanAct() -> bool
-	match:Replace(slot, model)   match:Rematch(slot)   match:Phase() -> name   match:RingOut(model, slot) -> true if the match took the life
+	match:Pause(untilTime | nil)   match:Forfeit(winningTeam)   match:Replace(slot, model)   match:Rematch(slot)   match:Phase() -> name   match:RingOut(model, slot) -> true if the match took the life
 	more hooks: Rules() -> "Duel" | "Knockout", Respawn(model, slot), Count() -> slots (2, or 4 for 2V2)
 	2V2 (Count() == 4): slots 1 and 3 are team 1, 2 and 4 team 2 (DuelConfig.TeamOf). Wins, damage, max combo
 	and rematch votes are per team (attributes ...1 / ...2 are the teams). A K.O.'d fighter stays down while a
@@ -61,7 +61,7 @@ end
 
 function Match:CanAct()
 	local st = self.st
-	return st.Phase == "fight" or st.Phase == "training" or st.Phase == "none"
+	return not st.PausedAt and (st.Phase == "fight" or st.Phase == "training" or st.Phase == "none")
 end
 
 local function bodies(self)
@@ -138,6 +138,9 @@ local function newMatch(self, pair)
 	st.Votes = {}
 	st.StartedAt = now()
 	set(self, "DuelMatchId", st.Id)
+	st.PausedAt = nil
+	set(self, "DuelPausedUntil", 0)
+	set(self, "DuelForfeit", false)
 	local ko = knockout(self)
 	st.Knockout = ko
 	set(self, "DuelRules", ko and "Knockout" or "Duel")
@@ -213,6 +216,46 @@ function Match:Replace(slot, model)
 	end
 end
 
+-- hold everything while a dropped player has a chance to come back (ranked); untilT is shown as a countdown
+function Match:Pause(untilT)
+	local st = self.st
+	if untilT and not st.PausedAt then
+		st.PausedAt = now()
+	elseif not untilT and st.PausedAt then
+		local gone = now() - st.PausedAt
+		st.PausedAt = nil
+		st.At += gone
+		set(self, "DuelPhaseAt", st.At)
+		if st.RoundEnd and st.Phase == "fight" then
+			st.RoundEnd += gone
+			set(self, "DuelRoundEnd", st.RoundEnd)
+		end
+	end
+	set(self, "DuelPausedUntil", untilT or 0)
+end
+
+-- one side left for good: the other wins the match here and now
+function Match:Forfeit(winner)
+	local st = self.st
+	if st.Phase ~= "intro" and st.Phase ~= "fight" and st.Phase ~= "ko" then
+		return false
+	end
+	self:Pause(nil)
+	set(self, "DuelForfeit", true)
+	set(self, "DuelRoundEnd", 0)
+	set(self, "DuelWinner", winner)
+	for slot, m in pairs(all(self)) do
+		if (m:GetAttribute("Health") or 0) > 0 then
+			act(m, teamOf(slot) == winner and "victory" or "ko")
+		end
+	end
+	phase(self, "over")
+	if self.hooks.MatchOver then
+		self.hooks.MatchOver(winner, now() - (st.StartedAt or now()), true)
+	end
+	return true
+end
+
 function Match:Rematch(slot)
 	local st, hooks = self.st, self.hooks
 	if st.Phase ~= "over" or type(slot) ~= "number" or slot < 1 or slot > count(self) then
@@ -269,7 +312,13 @@ function Match:Step()
 	for i = 1, count(self) do
 		full = full and list[i] ~= nil
 	end
+	if st.PausedAt then
+		return
+	end
 	if not full then
+		if st.Phase == "over" then
+			return -- the results stay up for whoever is still reading them
+		end
 		if st.Phase ~= "none" then
 			st.Pair = nil
 			set(self, "DuelRoundEnd", 0)

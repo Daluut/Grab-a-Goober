@@ -1183,6 +1183,8 @@ end
 game.PlaceId = 1
 game.GameId = 1
 game.JobId = "test"
+game.PrivateServerId = ""
+game.PrivateServerOwnerId = 0
 game.CreatorId = 1
 game.CreatorType = Enum.CreatorType.User
 SHARED.CLOSE = {}
@@ -1380,6 +1382,100 @@ function methods:GetOrderedDataStore(name)
 end
 function methods:GetRequestBudgetForRequestType()
 	return 100
+end
+
+-- MemoryStores: shared by "every server", values copied in and out like the real thing (SHARED.MEM[name].data).
+-- SHARED.MEM_FAIL = n makes the next n calls error
+SHARED.MEM = {}
+local function memCopy(v)
+	if type(v) ~= "table" then
+		return v
+	end
+	local out = {}
+	for a, b in pairs(v) do
+		out[a] = memCopy(b)
+	end
+	return out
+end
+local function memMap(name)
+	local m = SHARED.MEM[name]
+	if m then
+		return m
+	end
+	m = { data = {}, sort = {}, till = {} }
+	SHARED.MEM[name] = m
+	local function guard(key)
+		if (SHARED.MEM_FAIL or 0) > 0 then
+			SHARED.MEM_FAIL -= 1
+			error("MemoryStore: request failed (mock)")
+		end
+		if key ~= nil then
+			assert(type(key) == "string" and #key > 0 and #key <= 128, "MemoryStore: bad key")
+			if m.till[key] and now >= m.till[key] then
+				m.data[key], m.sort[key], m.till[key] = nil, nil, nil
+			end
+		end
+	end
+	function m:GetAsync(key)
+		guard(key)
+		return memCopy(m.data[key]), m.sort[key]
+	end
+	function m:SetAsync(key, value, expiration, sortKey)
+		guard(key)
+		assert(type(expiration) == "number" and expiration > 0, "MemoryStore: expiration needed")
+		local had = m.data[key] ~= nil
+		m.data[key], m.sort[key], m.till[key] = memCopy(value), sortKey, now + expiration
+		return had
+	end
+	function m:UpdateAsync(key, fn, expiration)
+		guard(key)
+		assert(type(expiration) == "number" and expiration > 0, "MemoryStore: expiration needed")
+		local v, s = fn(memCopy(m.data[key]), m.sort[key])
+		if v == nil then
+			return nil
+		end
+		m.data[key], m.sort[key], m.till[key] = memCopy(v), s, now + expiration
+		return memCopy(v), s
+	end
+	function m:RemoveAsync(key)
+		guard(key)
+		m.data[key], m.sort[key], m.till[key] = nil, nil, nil
+	end
+	function m:GetRangeAsync(dir, count, lower, upper)
+		guard()
+		assert(count <= 200, "MemoryStore: 200 rows at most")
+		local rows = {}
+		for key, v in pairs(m.data) do
+			local s = m.sort[key]
+			if (not m.till[key] or now < m.till[key]) and (not lower or s > lower.sortKey) and (not upper or s < upper.sortKey) then
+				table.insert(rows, { key = key, value = memCopy(v), sortKey = s })
+			end
+		end
+		table.sort(rows, function(a, b)
+			return a.sortKey < b.sortKey
+		end)
+		return rows
+	end
+	return m
+end
+function methods:GetSortedMap(name)
+	return memMap(name)
+end
+function methods:GetHashMap(name)
+	return memMap(name)
+end
+-- teleports: SHARED.TELEPORTS gets { Players, Options, Data }; SHARED.TELEPORT_FAIL = n makes the next n error
+SHARED.TELEPORTS = {}
+service("TeleportService").TeleportInitFailed = newSignal()
+function methods:SetTeleportData(d)
+	rawset(self, "__tpdata", d)
+end
+function methods:TeleportAsync(place, players, options)
+	if (SHARED.TELEPORT_FAIL or 0) > 0 then
+		SHARED.TELEPORT_FAIL -= 1
+		error("Teleport failed (mock)")
+	end
+	table.insert(SHARED.TELEPORTS, { Place = place, Players = players, Options = options, Data = options and rawget(options, "__tpdata") })
 end
 
 -- Marketplace

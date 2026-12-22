@@ -1183,6 +1183,8 @@ end
 game.PlaceId = 1
 game.GameId = 1
 game.JobId = "test"
+game.PrivateServerId = ""
+game.PrivateServerOwnerId = 0
 game.CreatorId = 1
 game.CreatorType = Enum.CreatorType.User
 SHARED.CLOSE = {}
@@ -1380,6 +1382,100 @@ function methods:GetOrderedDataStore(name)
 end
 function methods:GetRequestBudgetForRequestType()
 	return 100
+end
+
+-- MemoryStores: shared by "every server", values copied in and out like the real thing (SHARED.MEM[name].data).
+-- SHARED.MEM_FAIL = n makes the next n calls error
+SHARED.MEM = {}
+local function memCopy(v)
+	if type(v) ~= "table" then
+		return v
+	end
+	local out = {}
+	for a, b in pairs(v) do
+		out[a] = memCopy(b)
+	end
+	return out
+end
+local function memMap(name)
+	local m = SHARED.MEM[name]
+	if m then
+		return m
+	end
+	m = { data = {}, sort = {}, till = {} }
+	SHARED.MEM[name] = m
+	local function guard(key)
+		if (SHARED.MEM_FAIL or 0) > 0 then
+			SHARED.MEM_FAIL -= 1
+			error("MemoryStore: request failed (mock)")
+		end
+		if key ~= nil then
+			assert(type(key) == "string" and #key > 0 and #key <= 128, "MemoryStore: bad key")
+			if m.till[key] and now >= m.till[key] then
+				m.data[key], m.sort[key], m.till[key] = nil, nil, nil
+			end
+		end
+	end
+	function m:GetAsync(key)
+		guard(key)
+		return memCopy(m.data[key]), m.sort[key]
+	end
+	function m:SetAsync(key, value, expiration, sortKey)
+		guard(key)
+		assert(type(expiration) == "number" and expiration > 0, "MemoryStore: expiration needed")
+		local had = m.data[key] ~= nil
+		m.data[key], m.sort[key], m.till[key] = memCopy(value), sortKey, now + expiration
+		return had
+	end
+	function m:UpdateAsync(key, fn, expiration)
+		guard(key)
+		assert(type(expiration) == "number" and expiration > 0, "MemoryStore: expiration needed")
+		local v, s = fn(memCopy(m.data[key]), m.sort[key])
+		if v == nil then
+			return nil
+		end
+		m.data[key], m.sort[key], m.till[key] = memCopy(v), s, now + expiration
+		return memCopy(v), s
+	end
+	function m:RemoveAsync(key)
+		guard(key)
+		m.data[key], m.sort[key], m.till[key] = nil, nil, nil
+	end
+	function m:GetRangeAsync(dir, count, lower, upper)
+		guard()
+		assert(count <= 200, "MemoryStore: 200 rows at most")
+		local rows = {}
+		for key, v in pairs(m.data) do
+			local s = m.sort[key]
+			if (not m.till[key] or now < m.till[key]) and (not lower or s > lower.sortKey) and (not upper or s < upper.sortKey) then
+				table.insert(rows, { key = key, value = memCopy(v), sortKey = s })
+			end
+		end
+		table.sort(rows, function(a, b)
+			return a.sortKey < b.sortKey
+		end)
+		return rows
+	end
+	return m
+end
+function methods:GetSortedMap(name)
+	return memMap(name)
+end
+function methods:GetHashMap(name)
+	return memMap(name)
+end
+-- teleports: SHARED.TELEPORTS gets { Players, Options, Data }; SHARED.TELEPORT_FAIL = n makes the next n error
+SHARED.TELEPORTS = {}
+service("TeleportService").TeleportInitFailed = newSignal()
+function methods:SetTeleportData(d)
+	rawset(self, "__tpdata", d)
+end
+function methods:TeleportAsync(place, players, options)
+	if (SHARED.TELEPORT_FAIL or 0) > 0 then
+		SHARED.TELEPORT_FAIL -= 1
+		error("Teleport failed (mock)")
+	end
+	table.insert(SHARED.TELEPORTS, { Place = place, Players = players, Options = options, Data = options and rawget(options, "__tpdata") })
 end
 
 -- Marketplace
@@ -3104,7 +3200,6 @@ end
 -- ONLINE: waiting alone for an opponent, after this many seconds you are offered a CPU match instead
 -- (always shown as a CPU). LEADERBOARDS: online wins and the best online win streak (Duels.Leaderboard)
 DuelConfig.Online = {
-	CpuOfferAfter = 20,
 	Boards = { { Id = "Wins", Name = "ONLINE WINS", Store = "DuelBoardWins_v1" }, { Id = "Streak", Name = "BEST WIN STREAK", Store = "DuelBoardStreak_v1" } },
 	BoardSize = 50, -- rows shown
 	BoardRefresh = 120, -- seconds a fetched board is kept before asking the DataStore again
@@ -5355,6 +5450,142 @@ end
 return Maps
 ]==]
 },
+["Modes"] = [==[--[[
+	MODES  (ReplicatedStorage.Duels.Modes)   the game modes and how the online ones find a match
+	Modes.List is every online queue: Id, Name, Size (fighters in the match), Ladder (which skill number it uses),
+	Ranked. The rest of the game asks these flags, never a mode's name. Private modes (training, VS CPU, arcade,
+	tutorial, private match) are started straight away by the server and are not queues.
+
+	Modes.Get(id) -> mode | nil     Modes.Window(mode, waited) -> how far apart two skills may be
+	Modes.Group(tickets, mode, now) -> { { ticket, ... }, { ticket, ... } } the two teams, or nil
+	  ticket = { Players = 1 or 2 names of anything, Skill, At }   (pure: the same rules pair players on one
+	  server and across servers, see Duels.Matchmaker and Duels.CrossServer)
+]]
+local Modes = {}
+
+Modes.List = {
+	{ Id = "Casual1", Name = "CASUAL 1V1", Size = 2, Ladder = "One", Ranked = false },
+	{ Id = "Casual2", Name = "CASUAL 2V2", Size = 4, Ladder = "Two", Ranked = false },
+	{ Id = "Ranked1", Name = "RANKED 1V1", Size = 2, Ladder = "One", Ranked = true },
+	{ Id = "Ranked2", Name = "RANKED 2V2", Size = 4, Ladder = "Two", Ranked = true },
+}
+
+Modes.StartSkill = 1000
+-- how far apart two skills may be: Start, growing by Grow every second waited, up to Max
+Modes.Search = {
+	Casual = { Start = 500, Grow = 50, Max = 100000 },
+	Ranked = { Start = 100, Grow = 8, Max = 600 },
+}
+Modes.DuoBonus = 25 -- friends queueing together count this much stronger than their average
+Modes.RankedLevel = 5 -- account level needed for ranked (and the tutorial done)
+Modes.CpuAfter = 30 -- casual: offer CPU fighters (always labelled CPU) after this many seconds; ranked never
+Modes.FoundTime = 2 -- "MATCH FOUND" is shown this long before the versus screen
+Modes.Tick = 0.5 -- the matchmaker looks this often
+Modes.Hold = 60 -- ranked: seconds a disconnected player has to come back
+Modes.Cross = {
+	After = 5, -- same server first: only a player who has waited this long is offered to other servers
+	Poll = 5, -- seconds between looks at the shared list
+	Expire = 45, -- a waiting player not refreshed for this long drops off the shared list (a crashed server)
+	Claim = 20, -- a claim that never became a match is free again after this
+	Arrive = 35, -- the match server waits this long for everyone
+	Rows = 100,
+}
+
+local byId = {}
+for _, m in ipairs(Modes.List) do
+	byId[m.Id] = m
+end
+
+function Modes.Get(id)
+	return type(id) == "string" and byId[id] or nil
+end
+
+function Modes.Window(mode, waited)
+	local s = Modes.Search[mode.Ranked and "Ranked" or "Casual"]
+	return math.min(s.Max, s.Start + s.Grow * math.max(0, waited))
+end
+
+-- a ticket's strength: the average skill, a duo a little more
+function Modes.Strength(skills)
+	local sum = 0
+	for _, s in ipairs(skills) do
+		sum += s
+	end
+	return sum / math.max(1, #skills) + (#skills > 1 and Modes.DuoBonus or 0)
+end
+
+local function oldest(a, b)
+	if a.At ~= b.At then
+		return a.At < b.At
+	end
+	return tostring(a.Id) < tostring(b.Id)
+end
+
+-- the longest wait goes first and takes the nearest skills inside its window
+local function groupFor(anchor, others, mode, now)
+	local window = Modes.Window(mode, now - anchor.At)
+	local near = {}
+	for _, t in ipairs(others) do
+		if math.abs(t.Skill - anchor.Skill) <= window then
+			table.insert(near, t)
+		end
+	end
+	table.sort(near, function(a, b)
+		local da, db = math.abs(a.Skill - anchor.Skill), math.abs(b.Skill - anchor.Skill)
+		if da ~= db then
+			return da < db
+		end
+		return oldest(a, b)
+	end)
+	if mode.Size == 2 then
+		return near[1] and { { anchor }, { near[1] } } or nil
+	end
+	local duos, solos = {}, {}
+	for _, t in ipairs(near) do
+		table.insert(#t.Players >= 2 and duos or solos, t)
+	end
+	if #anchor.Players >= 2 then -- two friends: against two friends if there are any, else two solo players
+		if duos[1] then
+			return { { anchor }, { duos[1] } }
+		end
+		return solos[2] and { { anchor }, { solos[1], solos[2] } } or nil
+	end
+	if #solos >= 3 then -- four solo players: strongest with weakest, so the sides are even
+		local four = { anchor, solos[1], solos[2], solos[3] }
+		table.sort(four, function(a, b)
+			if a.Skill ~= b.Skill then
+				return a.Skill > b.Skill
+			end
+			return oldest(a, b)
+		end)
+		return { { four[1], four[4] }, { four[2], four[3] } }
+	end
+	if duos[1] and solos[1] then
+		return { { anchor, solos[1] }, { duos[1] } }
+	end
+	return nil
+end
+
+function Modes.Group(tickets, mode, now)
+	local list = table.clone(tickets)
+	table.sort(list, oldest)
+	for i, anchor in ipairs(list) do
+		local others = {}
+		for j, t in ipairs(list) do
+			if j ~= i then
+				table.insert(others, t)
+			end
+		end
+		local teams = groupFor(anchor, others, mode, now)
+		if teams then
+			return teams
+		end
+	end
+	return nil
+end
+
+return Modes
+]==],
 ["Motion"] = [==[--[[
 	MOTION  (ReplicatedStorage.Duels.Motion)
 	Pure rules shared by every client so all players see a fighter the same way, derived only from what
@@ -7996,6 +8227,445 @@ end
 
 return Combat
 ]==],
+["CrossServer"] = [==[--[[
+	CROSS SERVER  (ServerScriptService.Duels.CrossServer)   finding a match with players on other servers
+	Players who have waited Modes.Cross.After seconds are put on a shared list per mode (MemoryStoreSortedMap,
+	sorted by skill). Every Poll seconds each server with someone waiting reads the part of the list near them and
+	runs the same Modes.Group. The server that makes a group:
+	  1. writes a match record (MemoryStoreHashMap): the mode and each seat's UserId and fighter, not ready yet
+	  2. claims every ticket with UpdateAsync (fails if another server was first: then it lets them all go)
+	  3. marks the record ready
+	Every server that sees one of its own tickets claimed by a ready record teleports its own players to a
+	reserved server named by the record's id (TeleportOptions.ReservedServerId; ReserveServerAsync is deprecated).
+	The reserved server reads the record itself: the id in the teleport data only says where to look, and only
+	UserIds in the record get a seat. When everyone is there, or after Arrive seconds, the match starts (casual
+	2V2: a CPU for anyone missing) or everyone is sent back with no penalty.
+
+	COMING BACK (ranked): Remember(player, matchId) keeps where a dropped player's match is for Modes.Hold
+	seconds; Back(player) when they join any server returns it, and teleports them if it is another server.
+
+	Off in Studio (no other servers there). Every call is wrapped: if the service is down, players simply keep
+	waiting on this server. No personal data: UserIds only, and every entry expires by itself.
+]]
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local RunService = game:GetService("RunService")
+local TeleportService = game:GetService("TeleportService")
+local MemoryStoreService = game:GetService("MemoryStoreService")
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Modes = require(RS.Duels:WaitForChild("Modes"))
+local X = Modes.Cross
+
+local Cross = { Busy = {}, Host = nil }
+local net, MMk, hooks
+local lists, matches, rejoin
+local nextPoll = {}
+
+function Cross.On()
+	return not RunService:IsStudio()
+end
+
+-- a reserved server: a private server nobody owns
+function Cross.IsReserved()
+	return game.PrivateServerId ~= "" and game.PrivateServerOwnerId == 0
+end
+
+local function try(what, fn)
+	local ok, a, b = pcall(fn)
+	if not ok then
+		warn("[Duels] cross-server " .. what .. ": " .. tostring(a))
+	end
+	return ok, a, b
+end
+
+local function list(mode)
+	lists = lists or {}
+	if not lists[mode.Id] then
+		local ok, m = try("list", function()
+			return MemoryStoreService:GetSortedMap("DuelQueue1_" .. mode.Id)
+		end)
+		lists[mode.Id] = ok and m or nil
+	end
+	return lists[mode.Id]
+end
+
+local function maps()
+	if not matches then
+		try("maps", function()
+			matches = MemoryStoreService:GetHashMap("DuelMatch1")
+			rejoin = MemoryStoreService:GetHashMap("DuelRejoin1")
+		end)
+	end
+	return matches, rejoin
+end
+
+function Cross.Teleport(players, options, data)
+	return try("teleport", function()
+		local o = Instance.new("TeleportOptions")
+		for k, v in pairs(options) do
+			o[k] = v
+		end
+		if data then
+			o:SetTeleportData(data)
+		end
+		TeleportService:TeleportAsync(game.PlaceId, players, o)
+	end)
+end
+
+-- off the shared list (cancelled, or matched here)
+function Cross.Withdraw(t)
+	if t.Posted then
+		t.Posted = nil
+		local l = list(t.Mode)
+		task.spawn(function()
+			try("withdraw", function()
+				l:RemoveAsync(t.Id)
+			end)
+		end)
+	end
+end
+
+local function post(l, t, wall)
+	local ids, fs = {}, {}
+	for i, p in ipairs(t.Players) do
+		ids[i], fs[i] = p.UserId, t.Fighters[p]
+	end
+	t.Wall = t.Wall or (wall - (DuelConfig.Now() - t.At))
+	local ok = try("post", function()
+		l:UpdateAsync(t.Id, function(old)
+			local v = type(old) == "table" and old or {}
+			v.U, v.F, v.S, v.T, v.J = ids, fs, t.Skill, t.Wall, game.JobId
+			return v, math.floor(t.Skill)
+		end, X.Expire)
+	end)
+	if ok then
+		t.Posted = wall
+	end
+end
+
+-- my ticket was claimed: go, once the record is ready
+local function follow(t, id)
+	local m = maps()
+	local ok, rec = try("record", function()
+		return m:GetAsync(id)
+	end)
+	if not (ok and type(rec) == "table" and rec.Ready) or t.Away then
+		return
+	end
+	t.Away = true
+	for _, p in ipairs(t.Players) do
+		p:SetAttribute("QueueFound", true)
+	end
+	if not Cross.Teleport(t.Players, { ReservedServerId = id }, { m = id }) then
+		task.wait(2)
+		if not Cross.Teleport(t.Players, { ReservedServerId = id }, { m = id }) then
+			t.Away = nil -- (back to waiting; the match server sends the others back)
+			Cross.Withdraw(t)
+			for _, p in ipairs(t.Players) do
+				p:SetAttribute("QueueFound", false)
+			end
+		end
+	end
+end
+
+local function claimed(v, wall)
+	return v.C ~= nil and wall - (v.CT or 0) < X.Claim
+end
+
+-- one look at one mode's list
+local function poll(mode, mine)
+	local l, m = list(mode), maps()
+	if not (l and m) then
+		return
+	end
+	local wall = os.time()
+	for _, t in ipairs(mine) do
+		if not t.Posted or wall - t.Posted > X.Expire / 3 then
+			post(l, t, wall)
+		end
+	end
+	local anchor = mine[1]
+	local w = Modes.Window(mode, DuelConfig.Now() - anchor.At)
+	local ok, rows = try("read", function()
+		return l:GetRangeAsync(Enum.SortDirection.Ascending, X.Rows, { sortKey = math.floor(anchor.Skill - w) - 1 }, { sortKey = math.ceil(anchor.Skill + w) + 1 })
+	end)
+	if not ok or type(rows) ~= "table" then
+		return
+	end
+	local own, open = {}, {}
+	for _, t in ipairs(mine) do
+		own[t.Id] = t
+	end
+	for _, r in ipairs(rows) do
+		local v = r.value
+		if type(v) == "table" and type(v.U) == "table" and type(v.F) == "table" then
+			if claimed(v, wall) then
+				if own[r.key] then
+					task.spawn(follow, own[r.key], v.C)
+				end
+			else
+				table.insert(open, { Id = r.key, Players = v.U, Fighters = v.F, Skill = tonumber(v.S) or Modes.StartSkill, At = tonumber(v.T) or wall })
+			end
+		end
+	end
+	local teams = #open > 1 and Modes.Group(open, mode, wall)
+	if not teams then
+		return
+	end
+	local ours = false
+	for _, team in ipairs(teams) do
+		for _, t in ipairs(team) do
+			ours = ours or own[t.Id] ~= nil
+		end
+	end
+	if not ours then
+		return -- (their own servers will make it)
+	end
+	local id = HttpService:GenerateGUID(false)
+	local rec = { Mode = mode.Id, Seats = {}, At = wall, Ready = false }
+	for team = 1, 2 do
+		local slot = team
+		for _, t in ipairs(teams[team]) do
+			for i, uid in ipairs(t.Players) do
+				table.insert(rec.Seats, { U = uid, F = t.Fighters[i], S = slot })
+				slot += 2
+			end
+		end
+	end
+	if not try("record", function()
+		m:SetAsync(id, rec, 300)
+	end) then
+		return
+	end
+	local got, all = {}, true
+	for _, team in ipairs(teams) do
+		for _, t in ipairs(team) do
+			local okC, v = try("claim", function()
+				return l:UpdateAsync(t.Id, function(old, key)
+					if type(old) ~= "table" or claimed(old, wall) then
+						return nil
+					end
+					old.C, old.CT = id, wall
+					return old, key
+				end, X.Expire)
+			end)
+			if okC and type(v) == "table" and v.C == id then
+				table.insert(got, t.Id)
+			else
+				all = false
+			end
+			if not all then
+				break
+			end
+		end
+		if not all then
+			break
+		end
+	end
+	if all then
+		rec.Ready = true
+		all = try("ready", function()
+			m:SetAsync(id, rec, 300)
+		end)
+	end
+	if not all then
+		for _, key in ipairs(got) do
+			try("release", function()
+				l:UpdateAsync(key, function(old, sk)
+					if type(old) ~= "table" or old.C ~= id then
+						return nil
+					end
+					old.C, old.CT = nil, nil
+					return old, sk
+				end, X.Expire)
+			end)
+		end
+		return
+	end
+	for _, key in ipairs(got) do
+		if own[key] then
+			task.spawn(follow, own[key], id)
+		end
+	end
+end
+Cross.Poll = poll
+
+function Cross.Step(at)
+	Cross.StepHost(at)
+	if not Cross.On() then
+		return
+	end
+	for _, mode in ipairs(Modes.List) do
+		if at >= (nextPoll[mode.Id] or 0) and not Cross.Busy[mode.Id] then
+			local mine = {}
+			for _, t in ipairs(MMk.Tickets(mode.Id)) do
+				if not t.Found and not t.Away and at - t.At >= X.After then
+					table.insert(mine, t)
+				end
+			end
+			if #mine > 0 then
+				nextPoll[mode.Id] = at + X.Poll + math.random() -- (servers drift apart, so they rarely claim together)
+				Cross.Busy[mode.Id] = true
+				task.spawn(function()
+					try("poll", function()
+						poll(mode, mine)
+					end)
+					Cross.Busy[mode.Id] = nil
+				end)
+			end
+		end
+	end
+end
+
+-- ===== the match server =====
+-- a player arrived with a match id: their seat if the record says so
+function Cross.Arrive(player, id)
+	if type(id) ~= "string" or #id > 64 then
+		return false
+	end
+	if not Cross.Host then
+		local m = maps()
+		local ok, rec = try("record", function()
+			return m:GetAsync(id)
+		end)
+		if not (ok and type(rec) == "table" and rec.Ready and type(rec.Seats) == "table" and Modes.Get(rec.Mode)) then
+			return false
+		end
+		Cross.Host = Cross.Host or { Id = id, Rec = rec, Mode = Modes.Get(rec.Mode), Here = {}, At = DuelConfig.Now() }
+	end
+	local h = Cross.Host
+	if h.Id ~= id or h.Started then
+		return false
+	end
+	for _, s in ipairs(h.Rec.Seats) do
+		if s.U == player.UserId then
+			h.Here[player.UserId] = player
+			player:SetAttribute("Queue", h.Mode.Id)
+			player:SetAttribute("QueueAt", h.At)
+			player:SetAttribute("QueueFound", true)
+			return true
+		end
+	end
+	return false
+end
+
+function Cross.StepHost(at)
+	local h = Cross.Host
+	if not h or h.Started then
+		return
+	end
+	local here, seats = 0, {}
+	for _, s in ipairs(h.Rec.Seats) do
+		local p = h.Here[s.U]
+		if p and p.Parent then
+			here += 1
+			table.insert(seats, { Player = p, Slot = s.S, Fighter = DuelConfig.Roster[s.F] and s.F or 1 })
+		elseif not h.Mode.Ranked and h.Mode.Size > 2 then
+			table.insert(seats, { Slot = s.S })
+		end
+	end
+	if here < #h.Rec.Seats and at - h.At < X.Arrive then
+		return
+	end
+	h.Started = true
+	for _, s in ipairs(seats) do
+		if s.Player then
+			s.Player:SetAttribute("Queue", "")
+			s.Player:SetAttribute("QueueFound", false)
+		end
+	end
+	if here > 0 and #seats == h.Mode.Size and hooks.Start(h.Mode, seats, h.Id) then
+		return
+	end
+	for _, s in ipairs(seats) do
+		if s.Player then
+			net:FireClient(s.Player, "PartyNote", "THE OTHERS DID NOT ARRIVE. NO PENALTY")
+			Cross.Home(s.Player)
+		end
+	end
+end
+
+-- from a match server back to a normal one (the menus work here too, so nothing is lost if it fails)
+function Cross.Home(player)
+	if Cross.On() and Cross.IsReserved() and player.Parent then
+		task.spawn(Cross.Teleport, { player }, { ForcePublicServer = true })
+		return true
+	end
+	return false
+end
+
+-- ===== coming back to a ranked match =====
+function Cross.Remember(userId, token)
+	if not Cross.On() then
+		return
+	end
+	local _, r = maps()
+	local where = { M = token, T = os.time() + Modes.Hold }
+	if Cross.IsReserved() and Cross.Host then
+		where.R = Cross.Host.Id
+	else
+		where.J = game.JobId
+	end
+	task.spawn(try, "remember", function()
+		r:SetAsync(tostring(userId), where, Modes.Hold)
+	end)
+end
+
+function Cross.Forget(userId)
+	if not Cross.On() then
+		return
+	end
+	local _, r = maps()
+	task.spawn(try, "forget", function()
+		r:RemoveAsync(tostring(userId))
+	end)
+end
+
+-- a player joined a server: is a ranked match waiting for them? true = on their way there
+function Cross.Back(player)
+	if not Cross.On() then
+		return false
+	end
+	local _, r = maps()
+	local ok, where = try("back", function()
+		return r:GetAsync(tostring(player.UserId))
+	end)
+	if not ok or type(where) ~= "table" or os.time() >= (where.T or 0) then
+		return false
+	end
+	if where.J == game.JobId or (Cross.Host and where.R == Cross.Host.Id) then
+		return false -- (it is this server: the match manager seats them itself)
+	end
+	net:FireClient(player, "PartyNote", "YOUR RANKED MATCH IS WAITING. RECONNECTING")
+	return Cross.Teleport({ player }, where.R and { ReservedServerId = where.R } or { ServerInstanceId = where.J }, { r = where.M })
+end
+
+function Cross.Init(remote, matchmaker, h)
+	net, MMk, hooks = remote, matchmaker, h or {}
+	pcall(function()
+		TeleportService.TeleportInitFailed:Connect(function(player, result, message, _, options)
+			warn("[Duels] teleport failed: " .. tostring(result) .. " " .. tostring(message))
+			if player:GetAttribute("TeleportRetry") or not options then
+				player:SetAttribute("TeleportRetry", nil)
+				net:FireClient(player, "PartyNote", "COULD NOT CONNECT. TRY AGAIN")
+				MMk.Leave(player)
+				return
+			end
+			player:SetAttribute("TeleportRetry", true)
+			task.wait(2)
+			try("retry", function()
+				TeleportService:TeleportAsync(game.PlaceId, { player }, options)
+			end)
+		end)
+	end)
+	for _, p in ipairs(Players:GetPlayers()) do
+		p:SetAttribute("Queue", "")
+	end
+end
+
+return Cross
+]==],
 ["Leaderboard"] = [==[--[[
 	LEADERBOARD  (ServerScriptService.Duels.Leaderboard)   global boards, kept in OrderedDataStores
 	Boards (DuelConfig.Online.Boards): ONLINE WINS and BEST WIN STREAK (online matches against real players
@@ -8158,8 +8828,10 @@ return Leaderboard
 	Players arrive on the home screen with no body. Every match runs in its own MATCH INSTANCE (MatchManager):
 	its own stage, slots and rounds, so many matches share one server. Messages (Net, first argument = name),
 	each rate limited and argument-checked (Security) before it runs:
-	  "Pick" n            ONLINE: join a match against another player (first come, first paired; re-pick
-	                      while in swaps the fighter in place). Server -> client "Queued" (no room), "Entered".
+	  "Queue" mode n      ONLINE: in line for a mode of Modes (Matchmaker). Meanwhile: the practice hall.
+	                      Answered by the player's Queue attributes, or Net "QueueNo" why
+	  "QueueCpu"          CASUAL, after a long wait: fill the empty seats with CPU fighters
+	  "PartyQueue" mode   a party's host queues it for an online 2V2
 	  "Train" n [opp] [level]   TRAINING: a private instance, practice against the fighter you chose (no rounds)
 	  "VsCpu" n level [opp]     VS CPU: a private instance, full match rules
 	  "Arcade" n, "ArcadeNext"  ARCADE: a ladder of CPU opponents, harder each stage
@@ -8171,7 +8843,7 @@ return Leaderboard
 	  "Board" boardId   a leaderboard (Duels.Leaderboard), answered with Net "Board"
 	  "Rematch" (results screen), shop "Buy" id / "Equip" id, "GetProfile", "SaveSettings" t
 	  PARTY (Duels.Party): "PartyCreate", "PartyJoin" code, "PartyLeave", "PartyInvite" userId,
-	  "PartyAnswer" code yes, "PartyTeam" 1|2, "PartyMode" "1v1"|"2v2", "PartyMap" mapId, "PartyFighter" n,
+	  "PartyAnswer" code yes, "PartyTeam" 1|2, "PartyMode" "1v1"|"2v2"|"ko", "PartyMap" mapId, "PartyFighter" n,
 	  "PartyKick" userId, "PartyStart"
 	Server -> client "Busy": every instance is in use (a private mode could not start).
 	Results pay coins through Profile.Reward with the match length and the opponent (anti-farming).
@@ -8194,6 +8866,10 @@ local Season = require(script.Parent:WaitForChild("Season"))
 local Purchases = require(script.Parent:WaitForChild("Purchases"))
 local Report = require(script.Parent:WaitForChild("Report"))
 local Party = require(script.Parent:WaitForChild("Party"))
+local Matchmaker = require(script.Parent:WaitForChild("Matchmaker"))
+local CrossServer = require(script.Parent:WaitForChild("CrossServer"))
+local Modes = require(RS.Duels:WaitForChild("Modes"))
+local Progression = require(RS.Duels:WaitForChild("Progression"))
 local Admin = require(script.Parent:WaitForChild("Admin"))
 local V = Security.Validate
 
@@ -8254,6 +8930,10 @@ local function dress(player, m)
 	local r = DuelConfig.Roster[player:GetAttribute("Fighter") or 0]
 	m:SetAttribute("Skin", r and Profile.SkinOf(player, r.Name) or "")
 end
+local closing = false -- the server is shutting down: nobody "left"
+game:BindToClose(function()
+	closing = true
+end)
 local arcade = {} -- player -> { Fighter, Ladder = { fighter ids }, Stage }
 local tutorial = {} -- player -> { Start = os.clock(), Hits = 0 } while they are in the tutorial
 
@@ -8263,13 +8943,14 @@ local function setArcade(player, stage, total, result)
 	player:SetAttribute("ArcadeResult", result)
 end
 
-local function leave(player)
+local function leave(player, hold)
+	Matchmaker.Leave(player)
 	if arcade[player] then
 		arcade[player] = nil
 		setArcade(player, 0, 0, "")
 	end
 	tutorial[player] = nil
-	MatchManager.Leave(player)
+	MatchManager.Leave(player, hold)
 end
 
 local function slotOf(player)
@@ -8296,21 +8977,61 @@ local function picked(player)
 	lastPick[player] = os.clock()
 end
 
--- ONLINE
-function Handlers.Pick(player, n)
+-- ONLINE: in line for a mode (Modes). While they wait everyone gets the practice hall with a still partner
+-- of their own, so nobody watches a spinner
+local function waitRoom(player, n)
+	local inst = MatchManager.Room() and MatchManager.Private(player, n, "training", "PracticeHall")
+	if inst then
+		inst.Waiting = true
+		MatchManager.AddCpu(inst, player, n)
+	end
+end
+
+local function enqueue(players, modeId, fighters)
+	for i, p in ipairs(players) do
+		leave(p)
+		p:SetAttribute("Fighter", fighters[i])
+	end
+	local ok, why = Matchmaker.Join(players, modeId, fighters)
+	if ok then
+		for i, p in ipairs(players) do
+			waitRoom(p, fighters[i])
+		end
+	end
+	return ok, why
+end
+
+function Handlers.Queue(player, modeId, n)
 	n = V.Fighter(n)
-	if not n or not pickReady(player) then
+	local mode = Modes.Get(V.Str(modeId, 12))
+	if not n or not mode or not pickReady(player) then
 		return
 	end
 	picked(player)
-	if arcade[player] or tutorial[player] then
-		leave(player)
+	local ok, why = enqueue({ player }, mode.Id, { n })
+	if not ok then
+		Net:FireClient(player, "PartyNote", why)
+		Net:FireClient(player, "QueueNo", why)
 	end
-	MatchManager.Online(player, n)
+end
+
+-- a party's host queues it for CASUAL or RANKED 2V2
+function Handlers.PartyQueue(player, modeId)
+	local mode = Modes.Get(V.Str(modeId, 12))
+	if mode and mode.Size == 4 and pickReady(player) then
+		picked(player)
+		Party.Queue(player, mode.Id, enqueue)
+	end
+end
+
+-- CASUAL: tired of waiting, fill the empty seats with CPU fighters
+function Handlers.QueueCpu(player)
+	Matchmaker.FillCpu(player)
 end
 
 function Handlers.Leave(player)
 	leave(player)
+	CrossServer.Home(player) -- (from a cross-server match back to a normal server)
 end
 
 local function private(player, n, kind, mapId, rules)
@@ -8514,7 +9235,7 @@ end
 function Handlers.Rematch(player)
 	local inst = MatchManager.Of(player)
 	local slot = slotOf(player)
-	if inst and slot then
+	if inst and slot and not inst.NoRematch and not inst.Ranked then -- (ranked: always a new opponent)
 		inst.Match:Rematch(slot)
 	end
 end
@@ -8566,7 +9287,7 @@ end
 function Handlers.PartnerMode(player, mode)
 	local m, inst = myCpu(player)
 	mode = V.Str(mode, 12)
-	if m and mode and inst.Kind ~= "cpu" and inst.Kind ~= "arcade" then
+	if m and mode and (inst.Kind == "training" or inst.Kind == "tutorial") then
 		Sparring.SetMode(m, mode)
 	end
 end
@@ -8574,7 +9295,7 @@ end
 function Handlers.PartnerLevel(player, level)
 	local m, inst = myCpu(player)
 	level = V.OneOf(level, DuelConfig.Ai.Levels)
-	if m and level and inst.Kind ~= "cpu" and inst.Kind ~= "arcade" then
+	if m and level and (inst.Kind == "training" or inst.Kind == "tutorial") then
 		Sparring.SetLevel(m, level)
 	end
 end
@@ -8757,6 +9478,32 @@ Net.OnServerEvent:Connect(function(player, msg, ...)
 end)
 
 Party.Init(Net, MatchManager)
+
+-- who may queue: nil, or why not
+local function allowed(player, mode)
+	local d = Profile.Get(player)
+	if not d then
+		return "STILL LOADING YOUR DATA"
+	end
+	if mode.Ranked then
+		if not Profile.Loaded(player) then
+			return "RANKED IS OFF: YOUR DATA DID NOT LOAD"
+		end
+		if not d.TutorialDone then
+			return "FINISH THE TUTORIAL FIRST"
+		end
+		if Progression.LevelOf(d.Prog.Xp) < Modes.RankedLevel then
+			return "RANKED OPENS AT LEVEL " .. Modes.RankedLevel
+		end
+	end
+	return nil
+end
+
+local function startOnline(mode, seats)
+	return MatchManager.Group("online", nil, seats, mode.Size, { Mode = mode, Level = "Normal" }) ~= nil
+end
+Matchmaker.Init(Net, { Allow = allowed, Start = startOnline, Cross = CrossServer })
+CrossServer.Init(Net, Matchmaker, { Start = startOnline })
 MatchManager.Init(Net, {
 	PartyLeft = function(inst, player)
 		Party.MatchEnded(inst, player)
@@ -8765,7 +9512,7 @@ MatchManager.Init(Net, {
 	Spawned = function(player, _, _, m)
 		dress(player, m)
 	end,
-	MatchOver = function(inst, champ, seconds)
+	MatchOver = function(inst, champ, seconds, forfeit)
 		if inst.Kind == "party" then
 			-- friendly: the usual coins (anti-farming: the same friend again pays less), no ranked stats
 			for slot = 1, inst.Size or 2 do
@@ -8788,21 +9535,32 @@ MatchManager.Init(Net, {
 			end
 			return
 		end
-		for slot = 1, 2 do
+		for slot = 1, inst.Size or 2 do
 			local o = inst.Slots[slot]
 			if o and not MatchManager.IsCpu(o) then
-				local other = inst.Slots[3 - slot]
-				local cpu = MatchManager.IsCpu(other) and other.Cpu and other.Character:GetAttribute("CpuLevel") or nil
-				local opp = other and not MatchManager.IsCpu(other) and other.UserId or nil -- the same real opponent pays less
-				local _, rate = Profile.Reward(o, slot == champ and "Win" or "Loss", cpu, { Seconds = seconds, Opponent = opp })
+				local won = DuelConfig.TeamOf(slot) == champ
+				local cpu, opp -- the first enemy who is a player, else the CPU's level
+				for s2 = 1, inst.Size or 2 do
+					local f = inst.Slots[s2]
+					if f and DuelConfig.TeamOf(s2) ~= DuelConfig.TeamOf(slot) then
+						if MatchManager.IsCpu(f) then
+							cpu = cpu or (f.Cpu and f.Character:GetAttribute("CpuLevel")) or nil
+						else
+							opp = opp or f.UserId
+						end
+					end
+				end
+				if opp or forfeit then
+					cpu = nil
+				end
+				local _, rate = Profile.Reward(o, won and "Win" or "Loss", cpu, { Seconds = seconds, Opponent = opp })
 				local f = DuelConfig.Roster[o:GetAttribute("Fighter") or 0] -- (the arcade clear below needs it too)
 				if Progress.Real[inst.Kind] then
-					Progress.Match(o, { Won = slot == champ, Cpu = cpu, Fighter = f and f.Name, Rate = rate, Online = inst.Kind == "online" and not cpu })
+					Progress.Match(o, { Won = won, Cpu = cpu, Fighter = f and f.Name, Rate = rate, Online = inst.Kind == "online" and not cpu })
 					boards(o)
 				end
 				local a = arcade[o]
 				if a then
-					local won = slot == champ
 					if won and a.Stage >= #a.Ladder then
 						setArcade(o, a.Stage, #a.Ladder, "clear")
 						Profile.Reward(o, "Arcade")
@@ -8848,6 +9606,10 @@ local function joinData(player)
 		end)
 		if ok and type(jd) == "table" then
 			local td = jd.TeleportData
+			if type(td) == "table" and type(td.m) == "string" then -- a match across servers: this is its server
+				CrossServer.Arrive(player, td.m)
+				return
+			end
 			if type(td) == "table" and type(td.c) == "string" then
 				Party.Join(player, td.c)
 				return
@@ -8871,9 +9633,19 @@ Players.PlayerAdded:Connect(function(player)
 	task.spawn(Settings.Load, player)
 	task.spawn(join, player)
 	task.spawn(joinData, player)
+	-- a ranked match held for them: on this server, or on another one
+	if not MatchManager.Return(player) then
+		task.spawn(CrossServer.Back, player)
+	end
 end)
 Players.PlayerRemoving:Connect(function(player)
-	leave(player)
+	-- a ranked disconnect keeps their place for a while (never when the whole server is going down)
+	local mid = MatchManager.Mid(player)
+	local hold = mid and mid.Ranked and not closing and Modes.Hold or nil
+	if hold then
+		CrossServer.Remember(player.UserId, mid.Id)
+	end
+	leave(player, hold)
 	Party.PlayerRemoving(player)
 	Settings.Leave(player)
 	Leaderboard.Flush(player)
@@ -8900,6 +9672,7 @@ end
 RunService.Heartbeat:Connect(function(dt)
 	Report.Run("combat step", Combat.Step, dt)
 	Report.Run("match step", MatchManager.Step, dt)
+	Report.Run("matchmaking", Matchmaker.Step)
 	Report.Run("leaderboard step", Leaderboard.Step)
 end)
 ]==],
@@ -8929,7 +9702,7 @@ end)
 	Match.new(folder, hooks) -> match   hooks: Body(slot) -> model, Training() -> bool, Reset(model, slot),
 	  IsCpu(slot) -> bool, MatchOver(champ, seconds)
 	match:Step()   match:OnKo(loser, winner) -> true if the match handled it   match:CanAct() -> bool
-	match:Replace(slot, model)   match:Rematch(slot)   match:Phase() -> name   match:RingOut(model, slot) -> true if the match took the life
+	match:Pause(untilTime | nil)   match:Forfeit(winningTeam)   match:Replace(slot, model)   match:Rematch(slot)   match:Phase() -> name   match:RingOut(model, slot) -> true if the match took the life
 	more hooks: Rules() -> "Duel" | "Knockout", Respawn(model, slot), Count() -> slots (2, or 4 for 2V2)
 	2V2 (Count() == 4): slots 1 and 3 are team 1, 2 and 4 team 2 (DuelConfig.TeamOf). Wins, damage, max combo
 	and rematch votes are per team (attributes ...1 / ...2 are the teams). A K.O.'d fighter stays down while a
@@ -8966,7 +9739,7 @@ end
 
 function Match:CanAct()
 	local st = self.st
-	return st.Phase == "fight" or st.Phase == "training" or st.Phase == "none"
+	return not st.PausedAt and (st.Phase == "fight" or st.Phase == "training" or st.Phase == "none")
 end
 
 local function bodies(self)
@@ -9043,6 +9816,9 @@ local function newMatch(self, pair)
 	st.Votes = {}
 	st.StartedAt = now()
 	set(self, "DuelMatchId", st.Id)
+	st.PausedAt = nil
+	set(self, "DuelPausedUntil", 0)
+	set(self, "DuelForfeit", false)
 	local ko = knockout(self)
 	st.Knockout = ko
 	set(self, "DuelRules", ko and "Knockout" or "Duel")
@@ -9118,6 +9894,46 @@ function Match:Replace(slot, model)
 	end
 end
 
+-- hold everything while a dropped player has a chance to come back (ranked); untilT is shown as a countdown
+function Match:Pause(untilT)
+	local st = self.st
+	if untilT and not st.PausedAt then
+		st.PausedAt = now()
+	elseif not untilT and st.PausedAt then
+		local gone = now() - st.PausedAt
+		st.PausedAt = nil
+		st.At += gone
+		set(self, "DuelPhaseAt", st.At)
+		if st.RoundEnd and st.Phase == "fight" then
+			st.RoundEnd += gone
+			set(self, "DuelRoundEnd", st.RoundEnd)
+		end
+	end
+	set(self, "DuelPausedUntil", untilT or 0)
+end
+
+-- one side left for good: the other wins the match here and now
+function Match:Forfeit(winner)
+	local st = self.st
+	if st.Phase ~= "intro" and st.Phase ~= "fight" and st.Phase ~= "ko" then
+		return false
+	end
+	self:Pause(nil)
+	set(self, "DuelForfeit", true)
+	set(self, "DuelRoundEnd", 0)
+	set(self, "DuelWinner", winner)
+	for slot, m in pairs(all(self)) do
+		if (m:GetAttribute("Health") or 0) > 0 then
+			act(m, teamOf(slot) == winner and "victory" or "ko")
+		end
+	end
+	phase(self, "over")
+	if self.hooks.MatchOver then
+		self.hooks.MatchOver(winner, now() - (st.StartedAt or now()), true)
+	end
+	return true
+end
+
 function Match:Rematch(slot)
 	local st, hooks = self.st, self.hooks
 	if st.Phase ~= "over" or type(slot) ~= "number" or slot < 1 or slot > count(self) then
@@ -9174,7 +9990,13 @@ function Match:Step()
 	for i = 1, count(self) do
 		full = full and list[i] ~= nil
 	end
+	if st.PausedAt then
+		return
+	end
 	if not full then
+		if st.Phase == "over" then
+			return -- the results stay up for whoever is still reading them
+		end
 		if st.Phase ~= "none" then
 			st.Pair = nil
 			set(self, "DuelRoundEnd", 0)
@@ -9318,19 +10140,24 @@ return Match
 	(rounds, clock, results) and a folder workspace.DuelMatches.<id> whose attributes the clients read. An
 	instance sits at OriginX = (Index - 1) * Matches.Spacing on the X axis, so instances never meet and every
 	machine only draws its own. Up to DuelConfig.Matches.Max run at once.
-	Kinds: "online" (two players, first come first paired), and private ones that belong to one player:
+	Kinds: "online" (players the Matchmaker put together, 1V1 or 2V2), and private ones that belong to one player:
 	  "cpu" (VS CPU), "arcade", "training", "tutorial" (the player and a CPU fighter); "party" (friends, see
 	  MatchManager.Party: 1V1 or 2V2). An instance has Size slots: 2, or 4 for 2V2 (slots 1 and 3 fight on
 	  the left team, 2 and 4 on the right: DuelConfig.TeamOf). Bodies and players carry attribute Side (1 | 2).
 	Player attributes: MatchId (0 = none), MatchX (origin X), Slot (0 = none, 1 left, 2 right), Fighter.
 	Fighter bodies carry MatchId and OriginX. An instance closes (stage, folder, CPU body all removed) when
-	its last player leaves. Two online players each waiting alone are put together. When every instance is in
-	use an online player waits in a queue (Net "Queued", position) and a private mode is refused (Net "Busy").
+	its last player leaves. When every instance is in use a private mode is refused (Net "Busy") and online
+	players stay in the Matchmaker's line.
+	LEAVING AN ONLINE MATCH half way: a CPU (labelled CPU) stands in for them. 2V2 fights on; 1V1 is won by the
+	other player. A ranked DISCONNECT is held first: Leave(player, hold) keeps their place for hold seconds
+	(1V1: the match pauses, folder DuelPausedUntil) and Return(player) puts them back as they were.
 
-	MatchManager.Init(net, hooks)   hooks: MatchOver(inst, champ, seconds), Spawned(player, inst, slot)
-	MatchManager.Online(player, fighter)          join (or change fighter in) an online match
+	MatchManager.Init(net, hooks)   hooks: MatchOver(inst, champ, seconds, forfeit), Spawned(player, inst, slot),
+	  Left(inst, player, slot, phase, hold), Returned(inst, player), HoldOver(userId, inst), PartyLeft(inst, player)
+	MatchManager.Group(kind, owner, seats, count, opts) -> inst | nil   several players at once (online, party)
+	MatchManager.Mid(player) -> inst | nil   in the middle of a match with other players
 	MatchManager.Private(player, fighter, kind, mapId, rules)   -> inst | nil   a fresh private instance, the player in
-	  slot 1. rules "Knockout" (VS CPU and arcade only) plays the KNOCKOUT ruleset: an open stage with platforms
+	  slot 1. rules "Knockout" (VS CPU, arcade and private matches) plays the KNOCKOUT ruleset: an open stage with platforms
 	  (Knockout.Stage of the map), damage percent, lives and ring-outs; anything else is a Duel
 	Instance fields: Rules ("Duel" | "Knockout"), Stage (the Knockout stage, nil in a Duel). Folder attribute Rules.
 	MatchManager.SetMap(inst, mapId)   the stage the clients draw (folder attribute MapId). Every stage shares
@@ -9342,7 +10169,7 @@ return Match
 	MatchManager.ResetPair(inst)   both bodies back on their marks (training reset)
 	MatchManager.Step(dt)   MatchManager.Combat   the hooks Combat.Init takes (every one answers per body):
 	  Opponent(model) is the nearest standing fighter of the other team, Opponents(model) all of them
-	MatchManager.Party(host, seats, mode, mapId) -> inst | nil   seats = { { Player = p | nil, Slot, Fighter } };
+	MatchManager.Party(host, seats, mode, mapId, rules) -> inst | nil   seats = { { Player = p | nil, Slot, Fighter } };
 	  a seat with no player is a CPU fighter (DuelConfig.Party.CpuLevel); a player who leaves a 2V2 mid-match is
 	  replaced by one, labelled CPU. hooks.PartyLeft(inst, player) runs
 	  when a player leaves a party match (the others are sent back to their party)
@@ -9367,7 +10194,6 @@ local root -- workspace.DuelMatches
 local instances = {} -- [id] = inst
 local byIndex = {} -- [index] = inst
 local playerInst = {} -- [player] = inst
-local queue = {} -- online players waiting for room: { player, fighter }
 local nextId = 0
 
 local function now()
@@ -9541,7 +10367,7 @@ local function create(kind, owner, mapId, rules)
 		Slots = {},
 		Size = 2,
 		CreatedAt = now(),
-		Rules = (rules == "Knockout" and (kind == "cpu" or kind == "arcade")) and "Knockout" or "Duel",
+		Rules = (rules == "Knockout" and (kind == "cpu" or kind == "arcade" or kind == "party")) and "Knockout" or "Duel",
 	}
 	local folder = Instance.new("Folder")
 	folder.Name = tostring(nextId)
@@ -9580,9 +10406,9 @@ local function create(kind, owner, mapId, rules)
 		Respawn = function(m, slot)
 			respawn(inst, m, slot)
 		end,
-		MatchOver = function(champ, seconds)
+		MatchOver = function(champ, seconds, forfeit)
 			if hooks.MatchOver then
-				hooks.MatchOver(inst, champ, seconds)
+				hooks.MatchOver(inst, champ, seconds, forfeit == true)
 			end
 		end,
 	})
@@ -9635,25 +10461,32 @@ local function enter(inst, player, slot, fighter)
 	net:FireClient(player, "Entered", slot)
 end
 
--- 2V2: someone left mid-match. A CPU fighter (labelled CPU) takes over their body as it stands: same fighter,
--- place, health, meter and guard. The rounds go on
-local KEEP = { "Health", "MaxHealth", "Meter", "Guard", "Skin", "Face", "Action", "ActionAt" }
-local function substitute(inst, slot, player)
-	local old = player.Character
-	local was = {}
-	for _, k in ipairs(KEEP) do
-		was[k] = old:GetAttribute(k)
-	end
-	local cf = old:FindFirstChild("HumanoidRootPart") and old.HumanoidRootPart.CFrame
-	local fighter = old:GetAttribute("FighterId")
-	inst.Slots[slot] = nil
-	local owner
+local function notify(inst, text, except)
 	for i = 1, size(inst) do
 		local o = inst.Slots[i]
-		owner = owner or (o and not isCpu(o) and o) or nil
+		if o and not isCpu(o) and o ~= except then
+			net:FireClient(o, "PartyNote", text)
+		end
 	end
-	inst.Owner = owner -- (the match belongs to whoever is still in it)
-	local m = MM.AddCpu(inst, owner, 0, DuelConfig.Party.CpuLevel, fighter, slot)
+end
+
+local function free(m)
+	Sparring.Free(m)
+	Combat.Free(m)
+	m:Destroy()
+end
+
+-- Someone left mid-match. A CPU fighter (labelled CPU) takes over their body as it stands: same fighter, place,
+-- health, meter and guard. 2V2: it fights on. 1V1 (away): it only stands there while the match is held or ends
+local KEEP = { "Health", "MaxHealth", "Meter", "Guard", "Skin", "Face", "Action", "ActionAt" }
+local function state(m)
+	local was = {}
+	for _, k in ipairs(KEEP) do
+		was[k] = m:GetAttribute(k)
+	end
+	return was, m:FindFirstChild("HumanoidRootPart") and m.HumanoidRootPart.CFrame
+end
+local function restore(m, was, cf)
 	for k, v in pairs(was) do
 		m:SetAttribute(k, v)
 	end
@@ -9662,35 +10495,94 @@ local function substitute(inst, slot, player)
 	end
 	if cf then
 		m.HumanoidRootPart.CFrame = cf
+		Security.Mover.Trust(m)
 	end
-	inst.Match:Replace(slot, m)
-	local name = DuelConfig.Roster[fighter].Name
-	for i = 1, size(inst) do
-		local o = inst.Slots[i]
-		if o and not isCpu(o) then
-			net:FireClient(o, "PartyNote", player.DisplayName:upper() .. " LEFT. " .. name .. " IS NOW A CPU")
+end
+
+local function substitute(inst, slot, player)
+	local old = player.Character
+	local was, cf = state(old)
+	local fighter = old:GetAttribute("FighterId")
+	inst.Slots[slot] = nil
+	if inst.Kind == "party" then
+		local owner
+		for i = 1, size(inst) do
+			local o = inst.Slots[i]
+			owner = owner or (o and not isCpu(o) and o) or nil
 		end
+		inst.Owner = owner -- (the match belongs to whoever is still in it)
+	end
+	local m = MM.AddCpu(inst, inst.Owner, 0, DuelConfig.Party.CpuLevel, fighter, slot)
+	restore(m, was, cf)
+	inst.Match:Replace(slot, m)
+	return m, fighter
+end
+
+-- a held player's time is up, or the opponent will not wait
+local function giveUp(inst, slot)
+	local h = inst.Held and inst.Held[slot]
+	if not h then
+		return
+	end
+	inst.Held[slot] = nil
+	if hooks.HoldOver then
+		hooks.HoldOver(h.UserId, inst)
+	end
+	if size(inst) == 2 then
+		inst.NoRematch = true
+		inst.Match:Forfeit(3 - DuelConfig.TeamOf(slot))
 	end
 end
 
 -- take a player out of their instance (the instance closes when no player is left in it)
-local function unseat(player)
+-- hold: seconds they may still come back (a ranked disconnect), nil = gone for good
+local MID = { intro = true, fight = true, ko = true }
+local function unseat(player, hold)
 	local inst = playerInst[player]
 	playerInst[player] = nil
 	if not inst then
 		return
 	end
 	local slot = slotOf(inst, player)
+	local online = inst.Kind == "online"
+	if online and size(inst) == 2 then -- the opponent was already gone: the win is theirs, then they may go
+		giveUp(inst, slot and 3 - slot)
+	end
 	local ph = inst.Match:Phase()
-	local handOver = slot and size(inst) > 2 and humans(inst) > 1 and player.Character ~= nil and (ph == "intro" or ph == "fight" or ph == "ko")
+	local handOver = slot and (size(inst) > 2 or online) and humans(inst) > 1 and player.Character ~= nil and MID[ph]
 	if handOver then
-		substitute(inst, slot, player)
+		if hooks.Left and online then
+			hooks.Left(inst, player, slot, ph, hold)
+		end
+		local m, fighter = substitute(inst, slot, player)
+		if size(inst) == 2 then
+			Sparring.SetMode(m, "stand")
+			m:SetAttribute("Away", true)
+		end
+		if online and hold then
+			local till = now() + hold
+			inst.Held = inst.Held or {}
+			inst.Held[slot] = { UserId = player.UserId, Until = till, Fighter = fighter, Name = player.DisplayName }
+			if size(inst) == 2 then
+				inst.Match:Pause(till)
+			end
+			notify(inst, player.DisplayName:upper() .. " LOST CONNECTION", player)
+		elseif size(inst) == 2 then
+			inst.NoRematch = true
+			inst.Match:Forfeit(3 - slot)
+		else
+			notify(inst, player.DisplayName:upper() .. " LEFT. " .. DuelConfig.Roster[fighter].Name .. " IS NOW A CPU", player)
+		end
 		slot = nil
 	elseif inst.Owner == player then
 		MM.RemoveCpu(inst) -- a private match is over when its player leaves
 	end
 	if slot then
 		inst.Slots[slot] = nil
+	end
+	if online then
+		inst.NoRematch = inst.NoRematch or not hold
+		inst.Folder:SetAttribute("NoRematch", inst.NoRematch == true or inst.Ranked == true)
 	end
 	if player.Character then
 		Security.Mover.Forget(player.Character)
@@ -9716,55 +10608,49 @@ local function unseat(player)
 	end
 end
 
-local function unqueue(player)
-	for i = #queue, 1, -1 do
-		if queue[i].player == player then
-			table.remove(queue, i)
-		end
-	end
-end
-
-function MM.Leave(player)
-	unqueue(player)
-	unseat(player)
+function MM.Leave(player, hold)
+	unseat(player, hold)
 	player:SetAttribute("Slot", 0)
 	player:SetAttribute("Side", 0)
 	player:SetAttribute("MatchId", 0)
 	player:SetAttribute("MatchX", 0)
 end
 
--- an online instance with room: one waiting player first (they get paired), then any with a free slot
-local function openOnline(except)
-	local best
+-- a player joined this server: back into the ranked match that is being held for them, as they left it
+function MM.Return(player)
 	for _, inst in pairs(instances) do
-		if inst.Kind == "online" and inst ~= except and freeSlot(inst) and humans(inst) > 0 then
-			if not best or inst.Id < best.Id then
-				best = inst
+		for slot, h in pairs(inst.Held or {}) do
+			if h.UserId == player.UserId and now() < h.Until then
+				local cpu = inst.Slots[slot].Character
+				local was, cf = state(cpu)
+				free(cpu)
+				inst.Slots[slot] = nil
+				inst.Held[slot] = nil
+				enter(inst, player, slot, h.Fighter)
+				local m = player.Character
+				restore(m, was, cf)
+				inst.Match:Replace(slot, m)
+				if cf then
+					place(inst, slot, cf.Position.X, inst.FloorY)
+				end
+				if size(inst) == 2 then
+					inst.Match:Pause(nil)
+				end
+				notify(inst, player.DisplayName:upper() .. " IS BACK", player)
+				if hooks.Returned then
+					hooks.Returned(inst, player)
+				end
+				return inst
 			end
 		end
 	end
-	return best
+	return nil
 end
 
-function MM.Online(player, fighter)
-	local cur = playerInst[player]
-	if cur and cur.Kind == "online" then
-		local slot = slotOf(cur, player)
-		if slot then -- already in: swap fighter in place
-			enter(cur, player, slot, fighter)
-			return cur
-		end
-	end
-	MM.Leave(player)
-	local inst = openOnline() or create("online")
-	if not inst then
-		table.insert(queue, { player = player, fighter = fighter })
-		player:SetAttribute("Fighter", fighter)
-		net:FireClient(player, "Queued", #queue)
-		return nil
-	end
-	enter(inst, player, freeSlot(inst), fighter)
-	return inst
+-- in the middle of a match (leaving now would cost something)
+function MM.Mid(player)
+	local inst = playerInst[player]
+	return inst ~= nil and MID[inst.Match:Phase()] == true and humans(inst) > 1 and inst or nil
 end
 
 -- TRAINING ONLY: swap the player's fighter in place (same stage, same partner), then both start fresh
@@ -9802,10 +10688,19 @@ function MM.AddCpu(inst, owner, mine, level, opponent, atSlot)
 	end
 	local n = opponent
 	if not (type(n) == "number" and DuelConfig.Roster[n]) then
-		n = math.random(1, #DuelConfig.Roster - 1)
-		if n >= mine then
-			n += 1
+		local used, pool = { [mine] = true }, {}
+		for i = 1, size(inst) do -- nobody already in this match
+			local o = inst.Slots[i]
+			if o and o.Character then
+				used[o.Character:GetAttribute("FighterId") or 0] = true
+			end
 		end
+		for i = 1, #DuelConfig.Roster do
+			if not used[i] then
+				table.insert(pool, i)
+			end
+		end
+		n = pool[math.random(1, #pool)]
 	end
 	local m = Rig.SpawnPartner(slot, n, inst.OriginX, inst.Id, size(inst))
 	m:SetAttribute("Rules", inst.Rules)
@@ -9823,15 +10718,17 @@ function MM.AddCpu(inst, owner, mine, level, opponent, atSlot)
 	return m
 end
 
--- PARTY: friends in one instance. "1v1" fills slots 1 and 2; "2v2" four slots (left team 1 and 3, right
--- team 2 and 4), each seat a member or a CPU fighter. Every member leaves what they were doing first
-function MM.Party(host, seats, mode, mapId)
+-- SEVERAL PLAYERS in one instance: slots 1 and 2, or four (left team 1 and 3, right team 2 and 4), each seat
+-- { Player, Slot, Fighter } or a CPU fighter { Slot, Fighter }. Everyone leaves what they were doing first
+-- opts: { MapId, Rules, Mode (a Modes entry), Level }
+function MM.Group(kind, owner, seats, count, opts)
+	opts = opts or {}
 	for _, seat in ipairs(seats) do
 		if seat.Player then
 			MM.Leave(seat.Player)
 		end
 	end
-	local inst = create("party", host, mapId)
+	local inst = create(kind, owner, opts.MapId, opts.Rules)
 	if not inst then
 		for _, seat in ipairs(seats) do
 			if seat.Player then
@@ -9840,10 +10737,13 @@ function MM.Party(host, seats, mode, mapId)
 		end
 		return nil
 	end
-	inst.Size = mode == "2v2" and 4 or 2
-	inst.Mode = mode
+	inst.Size = count
+	inst.Mode = opts.Mode
+	inst.Ranked = opts.Mode ~= nil and opts.Mode.Ranked
 	inst.Folder:SetAttribute("Size", inst.Size)
-	inst.Folder:SetAttribute("PartyMode", mode)
+	inst.Folder:SetAttribute("Mode", opts.Mode and opts.Mode.Id or "")
+	inst.Folder:SetAttribute("Ranked", inst.Ranked)
+	inst.Folder:SetAttribute("NoRematch", inst.Ranked)
 	for _, seat in ipairs(seats) do
 		if seat.Player then
 			enter(inst, seat.Player, seat.Slot, seat.Fighter)
@@ -9851,10 +10751,18 @@ function MM.Party(host, seats, mode, mapId)
 	end
 	for _, seat in ipairs(seats) do
 		if not seat.Player then
-			MM.AddCpu(inst, host, 0, DuelConfig.Party.CpuLevel, seat.Fighter, seat.Slot)
+			MM.AddCpu(inst, owner, 0, opts.Level or DuelConfig.Party.CpuLevel, seat.Fighter, seat.Slot)
 		end
 	end
 	return inst
+end
+
+function MM.Party(host, seats, mode, mapId, rules)
+	return MM.Group("party", host, seats, mode == "2v2" and 4 or 2, { MapId = mapId, Rules = rules })
+end
+
+function MM.Room()
+	return MM.Count() < M.Max
 end
 
 function MM.Cpu(inst)
@@ -10022,45 +10930,6 @@ local function keepHonest(inst)
 	end
 end
 
--- two online players each waiting alone: the newer one joins the older one's instance
-local function pairLonely()
-	local lonely = {}
-	for _, inst in pairs(instances) do
-		if inst.Kind == "online" and humans(inst) == 1 and not cpuSlot(inst) and inst.Match:Phase() == "none" then
-			table.insert(lonely, inst)
-		end
-	end
-	if #lonely < 2 then
-		return
-	end
-	table.sort(lonely, function(a, b)
-		return a.Id < b.Id
-	end)
-	for i = 2, #lonely, 2 do
-		local host, guest = lonely[i - 1], lonely[i]
-		local p = guest.Slots[1] or guest.Slots[2]
-		local fighter = p:GetAttribute("Fighter") or 1
-		unseat(p)
-		enter(host, p, freeSlot(host), fighter)
-	end
-end
-
-local function fillQueue()
-	while #queue > 0 do
-		local q = queue[1]
-		if not q.player.Parent then
-			table.remove(queue, 1)
-		else
-			local inst = openOnline() or create("online")
-			if not inst then
-				return
-			end
-			table.remove(queue, 1)
-			enter(inst, q.player, freeSlot(inst), q.fighter)
-		end
-	end
-end
-
 -- KNOCKOUT each step: lanterns sink and go out; the CPU's own platform copies are solid only under its feet
 local function stepKnockout(inst, dt)
 	local K = DuelConfig.Knockout
@@ -10106,6 +10975,16 @@ local function stepCpu(inst, dt)
 	end
 end
 
+-- ranked players who lost connection: their time runs out
+local function stepHeld(inst)
+	for slot, h in pairs(table.clone(inst.Held or {})) do
+		if now() >= h.Until then
+			notify(inst, h.Name:upper() .. " DID NOT COME BACK")
+			giveUp(inst, slot)
+		end
+	end
+end
+
 -- one instance's frame; the rounds first, and each part apart, so a failing CPU or stage never stops the rounds
 local function stepInstance(inst, dt)
 	local id = tostring(inst.Id)
@@ -10115,16 +10994,17 @@ local function stepInstance(inst, dt)
 	end
 	Report.Run("match " .. id .. " cpu", stepCpu, inst, dt)
 	Report.Run("match " .. id .. " bounds", keepHonest, inst)
+	if inst.Held then
+		Report.Run("match " .. id .. " held players", stepHeld, inst)
+	end
 end
 
 function MM.Step(dt)
-	-- every instance on its own: one broken match never stops the others (or the queue below)
+	-- every instance on its own: one broken match never stops the others
 	for _, inst in pairs(instances) do
 		stepInstance(inst, dt)
 	end
 	Report.Run("movement check", Security.Mover.Step, dt)
-	Report.Run("pairing", pairLonely)
-	Report.Run("queue", fillQueue)
 end
 
 function MM.Init(remote, h)
@@ -10135,6 +11015,255 @@ function MM.Init(remote, h)
 end
 
 return MM
+]==],
+["Matchmaker"] = [==[--[[
+	MATCHMAKER  (ServerScriptService.Duels.Matchmaker)   the four online queues, on this server
+	A ticket is one player, or two friends from a party, waiting for one mode. Every Modes.Tick seconds the
+	tickets of each mode are paired by Modes.Group: the longest wait first, the nearest skill, and a window that
+	widens as they wait. This server's own players come first; a ticket that has waited Modes.Cross.After
+	seconds is also offered to other servers (Duels.CrossServer).
+	"MATCH FOUND" shows for Modes.FoundTime seconds, then the match starts. If someone goes away in that time
+	the others go back in line and keep the time they had waited.
+	CASUAL offers CPU fighters after Modes.CpuAfter seconds (Matchmaker.FillCpu), always labelled CPU. RANKED
+	never has one from the start.
+
+	Shown to the client by the player's attributes: Queue (mode id, "" = not waiting), QueueAt (server time),
+	QueueFound (true while MATCH FOUND shows).
+
+	Matchmaker.Join(players, modeId, fighters) -> ok, why   Matchmaker.Leave(player, why)   Matchmaker.Of(player)
+	Matchmaker.FillCpu(player)   Matchmaker.Step()   Matchmaker.Tickets(modeId) -> list
+	Init(net, matchManager, hooks): Skill(player, mode) -> number, Allow(player, mode) -> nil | why not,
+	Start(mode, seats) -> true when the match started, Dodged(player, mode), Cross (Duels.CrossServer, optional)
+]]
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Modes = require(RS.Duels:WaitForChild("Modes"))
+
+local Matchmaker = {}
+local net, hooks
+local queues, of, found = {}, {}, {}
+for _, m in ipairs(Modes.List) do
+	queues[m.Id] = {}
+end
+local nextTick = 0
+
+local function now()
+	return DuelConfig.Now()
+end
+
+local function show(t, on)
+	for _, p in ipairs(t.Players) do
+		p:SetAttribute("Queue", on and t.Mode.Id or "")
+		p:SetAttribute("QueueAt", on and t.At or 0)
+		p:SetAttribute("QueueFound", on and t.Found == true)
+	end
+end
+
+local function drop(t)
+	local q = queues[t.Mode.Id]
+	local i = table.find(q, t)
+	if i then
+		table.remove(q, i)
+	end
+	for _, p in ipairs(t.Players) do
+		if of[p] == t then
+			of[p] = nil
+		end
+	end
+	show(t, false)
+end
+
+function Matchmaker.Of(player)
+	return of[player]
+end
+
+function Matchmaker.Tickets(id)
+	return queues[id]
+end
+
+function Matchmaker.Join(players, modeId, fighters)
+	local mode = Modes.Get(modeId)
+	if not mode or #players < 1 or #players > mode.Size / 2 then
+		return false, "NOT POSSIBLE"
+	end
+	for _, p in ipairs(players) do
+		local why = hooks.Allow and hooks.Allow(p, mode)
+		if why then
+			return false, #players > 1 and (p.DisplayName:upper() .. ": " .. why) or why
+		end
+	end
+	local skills = {}
+	for i, p in ipairs(players) do
+		Matchmaker.Leave(p)
+		skills[i] = hooks.Skill and hooks.Skill(p, mode) or Modes.StartSkill
+	end
+	local t = { Id = HttpService:GenerateGUID(false), Mode = mode, Players = table.clone(players), Fighters = {}, Skill = Modes.Strength(skills), At = now() }
+	for i, p in ipairs(players) do
+		t.Fighters[p] = fighters[i]
+		of[p] = t
+	end
+	table.insert(queues[mode.Id], t)
+	show(t, true)
+	return true
+end
+
+-- a new fighter for the wait that is on
+function Matchmaker.SetFighter(player, n)
+	local t = of[player]
+	if t then
+		t.Fighters[player] = n
+	end
+end
+
+local function note(p, text)
+	if net and p.Parent then
+		net:FireClient(p, "PartyNote", text)
+	end
+end
+
+-- out of line. A friend waiting with them comes out too; a match already found counts as a dodge
+function Matchmaker.Leave(player, why)
+	local t = of[player]
+	if not t then
+		return false
+	end
+	local f = t.Found and found[t]
+	drop(t)
+	for _, p in ipairs(t.Players) do
+		if p ~= player then
+			note(p, player.DisplayName:upper() .. (why or " LEFT THE QUEUE"))
+		end
+	end
+	if hooks.Cross then
+		hooks.Cross.Withdraw(t)
+	end
+	if f then -- the others go back in line with the time they had
+		if hooks.Dodged then
+			hooks.Dodged(player, t.Mode)
+		end
+		for _, o in ipairs(f.All) do
+			found[o] = nil
+			o.Found = false
+			if o ~= t then
+				show(o, true)
+				for _, p in ipairs(o.Players) do
+					note(p, "A PLAYER LEFT. LOOKING AGAIN")
+				end
+			end
+		end
+	end
+	return true
+end
+
+-- seats for the match: the first team in slots 1 and 3, the second in 2 and 4; empty ones are CPU fighters
+local function seatsOf(teams, size)
+	local seats = {}
+	for team = 1, 2 do
+		local slot = team
+		for _, t in ipairs(teams[team] or {}) do
+			for _, p in ipairs(t.Players) do
+				table.insert(seats, { Player = p, Slot = slot, Fighter = t.Fighters[p] })
+				slot += 2
+			end
+		end
+		while slot <= size do
+			table.insert(seats, { Slot = slot })
+			slot += 2
+		end
+	end
+	return seats
+end
+Matchmaker.SeatsOf = seatsOf
+
+local function announce(teams)
+	local all = {}
+	for team = 1, 2 do
+		for _, t in ipairs(teams[team] or {}) do
+			table.insert(all, t)
+		end
+	end
+	local f = { Teams = teams, All = all, At = now() }
+	for _, t in ipairs(all) do
+		t.Found = true
+		found[t] = f
+		show(t, true)
+	end
+	return f
+end
+
+local function start(f)
+	local mode = f.All[1].Mode
+	local seats = seatsOf(f.Teams, mode.Size)
+	for _, t in ipairs(f.All) do
+		found[t] = nil
+		t.Found = false
+		drop(t)
+		if hooks.Cross then
+			hooks.Cross.Withdraw(t)
+		end
+	end
+	if not hooks.Start(mode, seats) then -- every arena is in use: back in line, same waiting time
+		for _, t in ipairs(f.All) do
+			table.insert(queues[mode.Id], t)
+			for _, p in ipairs(t.Players) do
+				of[p] = t
+			end
+			show(t, true)
+		end
+	end
+end
+
+-- CASUAL: stop waiting and fill the empty seats with CPU fighters, as long as the offer is up
+function Matchmaker.FillCpu(player)
+	local t = of[player]
+	if not t or t.Found or t.Mode.Ranked or now() - t.At < Modes.CpuAfter then
+		return false
+	end
+	announce({ { t }, {} })
+	return true
+end
+
+function Matchmaker.Step()
+	local at = now()
+	for t, f in pairs(table.clone(found)) do
+		if found[t] == f and at - f.At >= Modes.FoundTime then
+			start(f)
+		end
+	end
+	if at < nextTick then
+		return
+	end
+	nextTick = at + Modes.Tick
+	for _, mode in ipairs(Modes.List) do
+		for _ = 1, 20 do
+			local free = {}
+			for _, t in ipairs(queues[mode.Id]) do
+				if not t.Found and not t.Away then
+					table.insert(free, t)
+				end
+			end
+			local teams = #free > 1 and Modes.Group(free, mode, at)
+			if not teams then
+				break
+			end
+			announce(teams)
+		end
+	end
+	if hooks.Cross then
+		hooks.Cross.Step(at)
+	end
+end
+
+function Matchmaker.Init(remote, h)
+	net, hooks = remote, h or {}
+	for _, p in ipairs(Players:GetPlayers()) do
+		p:SetAttribute("Queue", "")
+	end
+end
+
+return Matchmaker
 ]==],
 ["Party"] = [==[--[[
 	PARTY  (ServerScriptService.Duels.Party)   play with friends: 1V1 or 2V2
@@ -10176,7 +11305,7 @@ local function snapshot(pt)
 	for _, p in ipairs(members(pt)) do
 		table.insert(list, { UserId = p.UserId, Name = p.DisplayName, Team = pt.Team[p], Fighter = pt.Fighter[p], Host = p == pt.Host })
 	end
-	return { Code = pt.Code, Mode = pt.Mode, MapId = pt.MapId, InMatch = pt.InMatch == true, Host = pt.Host.UserId, Members = list }
+	return { Code = pt.Code, Mode = pt.Mode, Rules = pt.Rules, MapId = pt.MapId, InMatch = pt.InMatch == true, Host = pt.Host.UserId, Members = list }
 end
 
 local function send(pt)
@@ -10241,7 +11370,7 @@ function Party.Create(p)
 	if not code then
 		return nil
 	end
-	local pt = { Code = code, Host = p, Members = {}, Team = {}, Fighter = {}, Mode = "1v1", MapId = "Random", InMatch = false }
+	local pt = { Code = code, Host = p, Members = {}, Team = {}, Fighter = {}, Mode = "1v1", Rules = "Duel", MapId = "Random", InMatch = false }
 	parties[code] = pt
 	add(pt, p)
 	send(pt)
@@ -10344,8 +11473,10 @@ end
 
 function Party.SetMode(p, mode)
 	local pt = of[p]
-	if pt and pt.Host == p and not pt.InMatch and (mode == "1v1" or mode == "2v2") then
-		pt.Mode = mode
+	-- "ko" is a 1V1 on the KNOCKOUT rules (private matches only)
+	if pt and pt.Host == p and not pt.InMatch and (mode == "1v1" or mode == "2v2" or mode == "ko") then
+		pt.Mode = mode == "ko" and "1v1" or mode
+		pt.Rules = mode == "ko" and "Knockout" or "Duel"
 		send(pt)
 	end
 end
@@ -10428,7 +11559,7 @@ function Party.Start(p, mapId)
 		return false, why
 	end
 	pt.InMatch = true
-	local inst = MM.Party(p, seats, pt.Mode, mapId)
+	local inst = MM.Party(p, seats, pt.Mode, mapId, pt.Rules)
 	if not inst then
 		pt.InMatch = false
 		send(pt)
@@ -10437,6 +11568,33 @@ function Party.Start(p, mapId)
 	inst.PartyCode = pt.Code
 	send(pt)
 	return true
+end
+
+-- the host puts the party in line for an online 2V2: one player (a partner is found) or two friends together
+function Party.Queue(p, modeId, join)
+	local pt = of[p]
+	if not pt or pt.Host ~= p or pt.InMatch then
+		return false
+	end
+	if #pt.Members > 2 then
+		net:FireClient(p, "PartyNote", "ONLINE 2V2: TWO FRIENDS AT MOST")
+		return false
+	end
+	for _, q in ipairs(members(pt)) do
+		if MM.Mid(q) then
+			net:FireClient(p, "PartyNote", q.DisplayName:upper() .. " IS STILL IN A MATCH")
+			return false
+		end
+	end
+	local fs = {}
+	for i, q in ipairs(members(pt)) do
+		fs[i] = pt.Fighter[q]
+	end
+	local ok, why = join(table.clone(members(pt)), modeId, fs)
+	if not ok then
+		note(pt, why)
+	end
+	return ok
 end
 
 -- the party match is over (someone left it): everyone is back in the lobby
@@ -12404,7 +13562,7 @@ local S = DuelConfig.Security
 
 local GROUPS = {
 	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Block = "Combat", Dodge = "Combat", Throw = "Combat", Burst = "Combat", Recover = "Combat", Crouch = "Combat",
-	Pick = "Menu", Train = "Menu", VsCpu = "Menu", Arcade = "Menu", ArcadeNext = "Menu", Tutorial = "Menu",
+	Queue = "Menu", QueueCpu = "Menu", PartyQueue = "Menu", Train = "Menu", VsCpu = "Menu", Arcade = "Menu", ArcadeNext = "Menu", Tutorial = "Menu",
 	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu",
 	TutorialDone = "Menu", TutorialSkip = "Menu", SaveLoadout = "Menu", UseLoadout = "Menu", Emote = "Menu", SeasonClaim = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", TrainSwap = "Menu", Board = "Menu", Reroll = "Menu",
 	PartyCreate = "Menu", PartyJoin = "Menu", PartyLeave = "Menu", PartyInvite = "Menu", PartyAnswer = "Menu", PartyTeam = "Menu",
@@ -16163,7 +17321,6 @@ local PX = {
 	Track = Color3.fromRGB(52, 44, 68),
 	White = Color3.fromRGB(248, 248, 248),
 	Grey = Color3.fromRGB(120, 116, 140),
-	Side = { Color3.fromRGB(92, 196, 255), Color3.fromRGB(255, 104, 128) },
 	Yellow = Color3.fromRGB(252, 216, 40),
 	Orange = Color3.fromRGB(252, 140, 36),
 	Red = Color3.fromRGB(232, 36, 52),
@@ -22062,6 +23219,10 @@ function MatchScreens.Build(hud, r, remote)
 		return b
 	end
 	ui.Rematch = button("REMATCH", 0.68, function(_, l)
+		if l.Text == "NEXT MATCH" then
+			router.NextMatch(wsa("Mode", "Casual1"))
+			return
+		end
 		local res = Players.LocalPlayer:GetAttribute("ArcadeResult") or ""
 		if res == "won" or res == "lost" then
 			net:FireServer("ArcadeNext") -- ARCADE: the next stage, or this one again
@@ -22072,13 +23233,17 @@ function MatchScreens.Build(hud, r, remote)
 		end
 	end, true)
 	ui.ArcadeLine = Kit.text(res, { Name = "ArcadeLine", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 46, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.fromScale(0.6, 0.04), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-	button("CHARACTERS", 0.76, function()
+	ui.Second = button("CHARACTERS", 0.76, function(_, l)
+		if l.Text == "NEXT MATCH" then
+			router.NextMatch(wsa("Mode", "Casual1"))
+			return
+		end
 		net:FireServer("Leave")
 		if router.InParty and router.InParty() then
 			router.Go("Party") -- a party match: back to the party lobby
 			return
 		end
-		router.Go("Select", router.LastIntent or "fight")
+		router.Go("Select", router.LastIntent or "queue")
 	end)
 	button("MAIN MENU", 0.84, function()
 		router.ToHome()
@@ -22231,9 +23396,9 @@ function MatchScreens.Step(now)
 		local rr = DuelConfig.Roster[n]
 		local me = DuelConfig.TeamOf(Players.LocalPlayer:GetAttribute("Slot") or 0) -- (2V2: your side)
 		local teams = (MatchLink.Get("Size", 2) or 2) > 2
-		ui.ResWinner.Text = (teams and (w == 1 and "LEFT SIDE" or "RIGHT SIDE") or rr.Name) .. " WINS" .. ((me == w) and "!" or "")
+		ui.ResWinner.Text = (teams and (w == 1 and "RED TEAM" or "BLUE TEAM") or rr.Name) .. " WINS" .. ((me == w) and "!" or "")
 		local mine = me == 1 or me == 2
-		ui.ResOutcome.Text = not mine and "MATCH OVER" or (me == w and "VICTORY" or "DEFEAT")
+		ui.ResOutcome.Text = not mine and "MATCH OVER" or (me == w and (wsa("DuelForfeit", false) and "OPPONENT LEFT: VICTORY" or "VICTORY") or "DEFEAT")
 		ui.ResOutcome.TextColor3 = not mine and C.Paper or (me == w and C.Gold or C.Red)
 		local banner = wm and DuelConfig.ShopById[wm:GetAttribute("Banner") or ""]
 		ui.ResBand.BackgroundColor3 = banner and banner.Color or rr.Accent
@@ -22364,6 +23529,15 @@ function MatchScreens.Step(now)
 		end
 	end
 	if over then
+		-- ONLINE: NEXT MATCH, first when there is nobody to rematch (ranked, or the opponent left)
+		local online = wsa("Kind", "") == "online"
+		local alone = online and wsa("NoRematch", false)
+		if alone then
+			ui.Rematch.Label.Text = "NEXT MATCH"
+		end
+		ui.Second.Label.Text = online and not alone and "NEXT MATCH" or "CHARACTERS"
+	end
+	if over and ui.Rematch.Label.Text ~= "NEXT MATCH" then
 		local me = DuelConfig.TeamOf(Players.LocalPlayer:GetAttribute("Slot") or 0)
 		local other = 3 - me
 		if wsa("DuelRematch" .. me, false) then
@@ -22381,13 +23555,12 @@ return MatchScreens
 	  Settings   SettingsScreen: AUDIO volumes and CONTROLS (rebind every key; saved per player)
 	  Credits    who made it
 	  Progress   ProgressScreen: level, daily / weekly missions (REROLL), login gifts, mastery
-	  Waiting    both places taken: you are in line (CANCEL leaves it)
 	  Game       in the arena: the fight HUD; the pause button (or the Pause key) opens the PAUSE menu over it
 	             (RESUME, RESET POSITIONS / CPU MODE / CPU LEVEL / INFINITE METER / TRAINING DATA / HITBOXES in training,
 	             CONTROLS, QUIT TO MENU)
 	Screens change behind a pixel wipe (bars sweep across, the screen swaps under them, they sweep off).
 	While a menu is up the camera pans slowly so the arena layers slide past each other (parallax).
-	The server decides who fights: the client only sends Net "Pick" n / "Leave" and follows "Queued" / "Entered"
+	The server decides who fights: the client only sends Net "Queue" mode n / "Leave" and follows "Entered"
 	("Busy": no free match instance; "DataWarning": the profile did not load, nothing will be saved).
 
 	Menu.Init(net)   Menu.Go(name, arg)   Menu.CameraOffset(now) -> Vector3 (Main.client feeds it to CameraRig)
@@ -22421,14 +23594,16 @@ local MapSelect = require(script.Parent:WaitForChild("MapSelect"))
 local ProgressScreen = require(script.Parent:WaitForChild("ProgressScreen"))
 local ProfileScreen = require(script.Parent:WaitForChild("ProfileScreen"))
 local EndingScreen = require(script.Parent:WaitForChild("EndingScreen"))
-local OnlineWait = require(script.Parent:WaitForChild("OnlineWait"))
+local QueueBox = require(script.Parent:WaitForChild("QueueBox"))
+local Modes = require(RS.Duels:WaitForChild("Modes"))
+local Progression = require(RS.Duels:WaitForChild("Progression"))
 local BoardScreen = require(script.Parent:WaitForChild("BoardScreen"))
 local PartyScreen = require(script.Parent:WaitForChild("PartyScreen"))
 local PlayScreen = require(script.Parent:WaitForChild("PlayScreen"))
 
 local Input = require(script.Parent:WaitForChild("Input"))
 
-local Menu = { Current = nil, Chosen = 1, Screens = {}, Busy = false, Paused = false, CpuLevel = DuelConfig.Ai.Default, LastIntent = "fight" }
+local Menu = { Current = nil, Chosen = 1, Screens = {}, Busy = false, Paused = false, CpuLevel = DuelConfig.Ai.Default, LastIntent = "queue" }
 local C = Kit.C
 local player = Players.LocalPlayer
 local net, gui, hud, wipeBars, toast, toastHide
@@ -22675,20 +23850,6 @@ local function buildCredits()
 	}
 end
 
-local waitLine
-local function buildWaiting()
-	local f, st = screen("Waiting", 0.45)
-	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.44, 0.34) })
-	Kit.text(box, { Name = "Title", Text = "ARENA FULL", TextColor3 = C.Gold, Position = UDim2.fromScale(0.1, 0.1), Size = UDim2.fromScale(0.8, 0.16) })
-	waitLine = Kit.text(box, { Name = "Line", Text = "", Position = UDim2.fromScale(0.08, 0.36), Size = UDim2.fromScale(0.84, 0.1) })
-	Kit.text(box, { Name = "Line2", Text = "You step in when a fighter leaves", TextColor3 = C.Dim, Position = UDim2.fromScale(0.08, 0.5), Size = UDim2.fromScale(0.84, 0.08) })
-	plainButton(box, "CANCEL", UDim2.fromScale(0.5, 0.8), UDim2.fromScale(0.42, 0.18)).Activated:Connect(function()
-		net:FireServer("Leave")
-		Menu.Go("Select", "fight")
-	end)
-	return f, {}
-end
-
 -- in-game HUD: its own ScreenGui that respects the top-bar inset, so the button never sits under Roblox's icons
 local function buildGame()
 	hud = Kit.make("ScreenGui", { Name = "DuelHud", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 5, Enabled = false }, player:WaitForChild("PlayerGui"))
@@ -22699,7 +23860,6 @@ local function buildGame()
 	CombatHud.Keys.Visible = not TouchControls.Root.Visible
 	Fx.Init(hud)
 	MatchScreens.Build(hud, Menu, net)
-	OnlineWait.Build(hud, Menu, net)
 	Tutorial.Build(hud, Menu, net)
 	CombatHud.OnPause(function()
 		Menu.Pause(not Menu.Paused)
@@ -22918,8 +24078,8 @@ function Menu.Picked(n, intent)
 		Menu.Go("Select", intent .. "vs") -- now choose the opponent
 	elseif intent == "arcade" then
 		net:FireServer("Arcade", n)
-	elseif intent == "fight" then
-		net:FireServer("Pick", n)
+	elseif intent == "queue" then
+		net:FireServer("Queue", Menu.QueueMode or "Casual1", n)
 	elseif intent == "party" then -- your fighter for the party's next match
 		net:FireServer("PartyFighter", n)
 		Menu.Go("Party")
@@ -22952,6 +24112,27 @@ end
 -- TUTORIAL: into the arena with your fighter and a dummy, lesson 1
 function Menu.StartTutorial()
 	Tutorial.Start(Menu.Chosen)
+end
+
+-- why the ranked modes are closed for you right now (nil = open). The server checks the same things
+function Menu.RankedLock()
+	local d = Menu.Data
+	if not d then
+		return nil
+	end
+	if not d.TutorialDone then
+		return "FINISH THE TUTORIAL FIRST"
+	end
+	if d.Prog and Progression.LevelOf(d.Prog.Xp) < Modes.RankedLevel then
+		return "OPENS AT LEVEL " .. Modes.RankedLevel
+	end
+	return nil
+end
+
+-- the online results: straight back in line for the same mode with the same fighter
+function Menu.NextMatch(modeId)
+	Menu.QueueMode = modeId
+	net:FireServer("Queue", modeId, Menu.Chosen)
 end
 
 function Menu.ToHome()
@@ -23013,7 +24194,7 @@ function Menu.Init(remote)
 	local s = CharacterSelect.Build(Menu, st)
 	s.Frame = f
 	Menu.Screens.Select = s
-	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Waiting = buildWaiting, Play = buildPlay, Shop = buildShop, Season = buildSeason, MapSelect = buildMaps, Progress = buildProgress, Profile = buildProfile, Boards = buildBoards, Party = buildParty }) do
+	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Play = buildPlay, Shop = buildShop, Season = buildSeason, MapSelect = buildMaps, Progress = buildProgress, Profile = buildProfile, Boards = buildBoards, Party = buildParty }) do
 		local fr, obj = build()
 		obj.Frame = fr
 		Menu.Screens[name] = obj
@@ -23025,16 +24206,16 @@ function Menu.Init(remote)
 	for i = 1, 8 do
 		table.insert(wipeBars, Kit.make("Frame", { Name = "Wipe" .. i, BackgroundColor3 = i % 2 == 0 and C.Navy or C.Ink, Visible = false, ZIndex = 50, Position = UDim2.fromScale(-1, (i - 1) / 8), Size = UDim2.fromScale(1, 1 / 8 + 0.002) }, gui))
 	end
-	toast = Kit.text(gui, { Name = "Toast", Text = "", Visible = false, TextColor3 = C.Gold, BackgroundTransparency = 0.15, BackgroundColor3 = C.Ink, ZIndex = 40, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.5, 0.04) })
+	-- over the menus AND the fight: the online queue and the short notes
+	local over = Kit.make("ScreenGui", { Name = "DuelOver", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 20 }, pg)
+	QueueBox.Build(over, Menu, net)
+	toast = Kit.text(over, { Name = "Toast", Text = "", Visible = false, TextColor3 = C.Gold, BackgroundTransparency = 0.15, BackgroundColor3 = C.Ink, ZIndex = 40, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.5, 0.04) })
 
 	TutorialPrompt.Build(gui, Menu, net) -- the first-visit "play the tutorial?" window over the home page
 	AdminPanel.Build(pg, net, ShopScreen) -- admins only (the server decides who, and checks every request)
 
 	net.OnClientEvent:Connect(function(msg, a, b)
-		if msg == "Queued" then
-			waitLine.Text = "In line: #" .. tostring(a)
-			Menu.Go("Waiting")
-		elseif msg == "Entered" then
+		if msg == "Entered" then
 			if Menu.Swapping then -- a training swap keeps the partner as it was
 				Menu.Swapping = false
 			elseif Menu.ResetCpuMode then
@@ -23046,13 +24227,14 @@ function Menu.Init(remote)
 		elseif msg == "PartyInvite" then
 			PartyScreen.Invite(gui, a)
 		elseif msg == "PartyNote" and type(a) == "string" then
-			Menu.Toast(a)
+			Menu.Toast(a, 3)
 		elseif msg == "Settings" then
 			SettingsScreen.Apply(a)
 		elseif msg == "AdminResult" and type(a) == "table" then
 			AdminPanel.Result(a)
 			Menu.Toast(tostring(a.Text or ""))
 		elseif msg == "Profile" then
+			Menu.Data = type(a) == "table" and a or Menu.Data
 			ShopScreen.Apply(a)
 			AdminPanel.Apply(a)
 			if Menu.Screens.Select and Menu.Screens.Select.ShowSkins then
@@ -23079,7 +24261,7 @@ function Menu.Init(remote)
 			Menu.Toast("+" .. a .. " COINS")
 		elseif msg == "Busy" then -- every match instance on this server is in use
 			Menu.Toast("ALL ARENAS ARE IN USE - TRY AGAIN IN A MOMENT")
-			if Menu.Current == "Game" or Menu.Current == "Waiting" then
+			if Menu.Current == "Game" then
 				Menu.Go("Main")
 			end
 		elseif msg == "DataWarning" and type(a) == "string" then
@@ -23130,9 +24312,9 @@ function Menu.Init(remote)
 		CosmeticFx.Step(now, Menu.Current == "Game" and CosmeticFx.Views or nil)
 		if Menu.Current == "Game" then
 			MatchScreens.Step(now)
-			OnlineWait.Step(now)
 			Tutorial.Step(now, now - (Menu.LastStep or now))
 		end
+		QueueBox.Step()
 		TutorialPrompt.Step(now, Menu.Current == "Main" and not Menu.Busy and not BootTransition.Playing)
 		DuelMusic.Volume = SettingsScreen.Music
 		DuelMusic.Step(Menu.Current, now - (Menu.LastStep or now))
@@ -23875,80 +25057,14 @@ end
 
 return MenuFight
 ]==],
-["OnlineWait"] = [==[--[[
-	ONLINE WAIT  (StarterPlayerScripts.Duels.OnlineWait)   alone in an online match, waiting for someone
-	You are already on the stage and can move, jump and swing while you wait. A box says how long you have
-	waited, with CANCEL (back home). After DuelConfig.Online.CpuOfferAfter seconds it also offers
-	FIGHT THE CPU: a VS CPU match at your chosen CPU level, clearly a CPU (never passed off as a player, and
-	never in a ranked match). The box goes the moment an opponent steps in.
-	OnlineWait.Build(hud, router, net)   OnlineWait.Step(now)   OnlineWait.Waiting -> seconds | nil
-]]
-local Players = game:GetService("Players")
-local RS = game:GetService("ReplicatedStorage")
-local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
-local Kit = require(script.Parent:WaitForChild("UIKit"))
-local UISound = require(script.Parent:WaitForChild("UISound"))
-local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
-
-local OnlineWait = { Waiting = nil }
-local C = Kit.C
-local box, line, cpuB, router, net
-local since, matchId
-
-local function button(parent, name, label, pos, size, color)
-	local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = true, BackgroundColor3 = color, AnchorPoint = Vector2.new(0.5, 0.5), Position = pos, Size = size }, parent)
-	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, b)
-	Kit.text(b, { Name = "Label", Text = label, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
-	return b
-end
-
-function OnlineWait.Build(hud, r, remote)
-	router, net = r, remote
-	box = Kit.panel(hud, { Name = "OnlineWait", Visible = false, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.24), Size = UDim2.fromScale(0.36, 0.17) })
-	line = Kit.text(box, { Name = "Line", Text = "", TextColor3 = C.Gold, Position = UDim2.fromScale(0.05, 0.08), Size = UDim2.fromScale(0.9, 0.22) })
-	Kit.text(box, { Name = "Hint", Text = "MOVE AND PRACTISE WHILE YOU WAIT", TextColor3 = C.Dim, Position = UDim2.fromScale(0.05, 0.34), Size = UDim2.fromScale(0.9, 0.14) })
-	local cancel = button(box, "Btn_CANCEL", "CANCEL", UDim2.fromScale(0.25, 0.74), UDim2.fromScale(0.36, 0.3), C.Coal)
-	cancel.Activated:Connect(function()
-		router.ToHome()
-	end)
-	cpuB = button(box, "Btn_FIGHTCPU", "FIGHT THE CPU", UDim2.fromScale(0.7, 0.74), UDim2.fromScale(0.48, 0.3), C.Red)
-	cpuB.Visible = false
-	cpuB.Activated:Connect(function()
-		local me = Players.LocalPlayer
-		UISound.Play("Confirm")
-		net:FireServer("VsCpu", me:GetAttribute("Fighter") or 1, router.CpuLevel or DuelConfig.Ai.Default)
-	end)
-end
-
-function OnlineWait.Step(now)
-	if not box then
-		return
-	end
-	local alone = MatchLink.Get("Kind") == "online" and #MatchLink.Fighters() <= 1 and MatchLink.Id() ~= 0
-	local folder = MatchLink.Folder()
-	if alone and matchId ~= folder then
-		matchId, since = folder, now -- (a new match folder, a new wait: the clock starts again)
-	elseif not alone then
-		matchId, since = nil, nil
-	end
-	box.Visible = alone
-	OnlineWait.Waiting = alone and (now - since) or nil
-	if alone then
-		local s = math.floor(now - since)
-		line.Text = string.format("LOOKING FOR AN OPPONENT  %d:%02d", s // 60, s % 60)
-		cpuB.Visible = now - since >= DuelConfig.Online.CpuOfferAfter
-	end
-end
-
-return OnlineWait
-]==],
 ["PartyScreen"] = [==[--[[
 	PARTY SCREEN  (StarterPlayerScripts.Duels.PartyScreen)   play with friends: 1V1 or 2V2  (PLAY > PARTY)
 	Not in a party: CREATE PARTY, or type a friend's code and JOIN.
 	In a party: the CODE to share, INVITE FRIENDS (Roblox's own invite prompt, when this player may send one;
 	its launch data brings the friend to this server and party), the two sides (LEFT cyan, RIGHT pink) with two
 	seats each, the players on this server with an INVITE button, and the host's MODE / STAGE / START. In 2V2
-	an empty seat is a CPU fighter, and says CPU. Everything here is a request: the server (Duels.Party)
+	an empty seat is a CPU fighter, and says CPU. One or two friends can also go online together (CASUAL 2V2,
+	RANKED 2V2). Everything here is a request: the server (Duels.Party)
 	decides and sends the party back (Net "Party" snapshot | false), and "PartyNote" lines become toasts.
 	A friend's invite (Net "PartyInvite") pops up over any menu with ACCEPT / DECLINE (PartyScreen.Invite).
 
@@ -23960,6 +25076,7 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Maps = require(RS.Duels:WaitForChild("Maps"))
+local Modes = require(RS.Duels:WaitForChild("Modes"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
@@ -24093,7 +25210,10 @@ local function refresh()
 		end
 	end
 	ui.ModeTag.Text = snap.Mode == "2v2" and "2V2" or "1V1"
-	ui.Mode.Label.Text = "MODE: " .. (snap.Mode == "2v2" and "2V2" or "1V1")
+	ui.Mode.Label.Text = "MODE: " .. (snap.Rules == "Knockout" and "KNOCKOUT" or ui.ModeTag.Text)
+	for _, b in ipairs(ui.Online) do
+		b.Visible = host and #snap.Members <= 2 and not snap.InMatch
+	end
 	ui.Map.Label.Text = "STAGE: " .. mapName(snap.MapId)
 	ui.Mode.Visible, ui.Map.Visible, ui.Start.Visible = host, host, host
 	local why = PartyScreen.Problem(snap)
@@ -24212,7 +25332,7 @@ function PartyScreen.Build(r, stage, remote)
 	router, net = r, remote
 	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.86, 0.86) })
 	ui.Box = box
-	Kit.header(box, { Title = "PARTY", Icon = "Select", Sub = "PLAY WITH FRIENDS: 1V1 OR 2V2", Aspect = (0.86 * 16) / (0.86 * 9) })
+	Kit.header(box, { Title = "PARTY", Icon = "Select", Sub = "PRIVATE MATCHES, OR ONLINE 2V2 TOGETHER", Aspect = (0.86 * 16) / (0.86 * 9) })
 
 	-- NOT IN A PARTY: create, or join with a code
 	local out = Kit.make("Frame", { Name = "Out", BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, 0.17), Size = UDim2.fromScale(0.92, 0.7) }, box)
@@ -24224,7 +25344,7 @@ function PartyScreen.Build(r, stage, remote)
 	Kit.make("UIStroke", { Color = SIDE[1], Thickness = 2 }, field)
 	ui.CodeBox = field
 	local join = button(out, "JOIN", "JOIN", UDim2.fromScale(0.8, 0.16), UDim2.fromScale(0.14, 0.16), Color3.fromRGB(20, 90, 110))
-	Kit.text(out, { Name = "Rules", Text = "1V1: TWO FRIENDS, ONE A SIDE.  2V2: TWO A SIDE, ANY EMPTY SEAT IS A CPU FIGHTER.  FRIENDLY MATCHES: NO RANKED STATS.", TextColor3 = C.Dim, TextWrapped = true, Position = UDim2.fromScale(0.08, 0.62), Size = UDim2.fromScale(0.84, 0.12) })
+	Kit.text(out, { Name = "Rules", Text = "PLAY EACH OTHER, OR GO ONLINE TOGETHER IN CASUAL AND RANKED 2V2.  A PRIVATE MATCH IS FOR FUN: EMPTY 2V2 SEATS ARE CPU FIGHTERS, AND THERE ARE NO REWARDS.", TextColor3 = C.Dim, TextWrapped = true, Position = UDim2.fromScale(0.08, 0.62), Size = UDim2.fromScale(0.84, 0.12) })
 	create.Activated:Connect(function()
 		UISound.Play("Confirm")
 		send("PartyCreate")
@@ -24297,12 +25417,24 @@ function PartyScreen.Build(r, stage, remote)
 	-- the host
 	ui.Mode = button(inn, "MODE", "MODE: 1V1", UDim2.fromScale(0, 0.905), UDim2.fromScale(0.2, 0.08))
 	ui.Map = button(inn, "MAP", "STAGE: RANDOM", UDim2.fromScale(0.21, 0.905), UDim2.fromScale(0.43, 0.08))
-	ui.Start = button(inn, "START", "START", UDim2.fromScale(0.68, 0.88), UDim2.fromScale(0.32, 0.11), Color3.fromRGB(150, 30, 60))
-	ui.Status = Kit.text(inn, { Name = "Status", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.68, 0.81), Size = UDim2.fromScale(0.32, 0.05) })
+	ui.Start = button(inn, "START", "START PRIVATE MATCH", UDim2.fromScale(0.68, 0.9), UDim2.fromScale(0.32, 0.095), Color3.fromRGB(150, 30, 60))
+	ui.Status = Kit.text(inn, { Name = "Status", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.68, 0.72), Size = UDim2.fromScale(0.32, 0.045) })
+	-- the party goes online together (one or two players; the server finds the rest)
+	ui.Online = {}
+	for i, id in ipairs({ "Casual2", "Ranked2" }) do
+		local mode = Modes.Get(id)
+		local b = button(inn, id:upper(), mode.Name, UDim2.fromScale(0.68 + (i - 1) * 0.165, 0.79), UDim2.fromScale(0.155, 0.09), i == 1 and Color3.fromRGB(20, 90, 110) or Color3.fromRGB(120, 84, 20))
+		b.Activated:Connect(function()
+			UISound.Play("Confirm")
+			send("PartyQueue", id)
+		end)
+		ui.Online[i] = b
+	end
 	ui.Mode.Activated:Connect(function()
 		local snap = PartyScreen.State
 		UISound.Play("Select")
-		send("PartyMode", snap and snap.Mode == "2v2" and "1v1" or "2v2")
+		local at = snap and (snap.Rules == "Knockout" and "ko" or snap.Mode) or "1v1"
+		send("PartyMode", at == "1v1" and "2v2" or (at == "2v2" and "ko" or "1v1"))
 	end)
 	ui.Map.Activated:Connect(function()
 		local snap = PartyScreen.State
@@ -24326,7 +25458,7 @@ function PartyScreen.Build(r, stage, remote)
 		send("PartyStart")
 	end)
 	-- players on this server
-	local list = Kit.make("Frame", { Name = "Server", BackgroundColor3 = BLACK, BackgroundTransparency = 0.35, Position = UDim2.fromScale(0.68, 0.15), Size = UDim2.fromScale(0.32, 0.62) }, inn)
+	local list = Kit.make("Frame", { Name = "Server", BackgroundColor3 = BLACK, BackgroundTransparency = 0.35, Position = UDim2.fromScale(0.68, 0.15), Size = UDim2.fromScale(0.32, 0.55) }, inn)
 	Kit.make("UIStroke", { Color = VIOLET, Thickness = 1, Transparency = 0.5 }, list)
 	Kit.text(list, { Name = "Title", Text = "ON THIS SERVER", TextColor3 = VIOLET, Position = UDim2.fromScale(0.04, 0.04), Size = UDim2.fromScale(0.92, 0.08) })
 	ui.NoOne = Kit.text(list, { Name = "NoOne", Text = "NOBODY ELSE HERE YET: USE INVITE FRIENDS OR SHARE THE CODE", TextWrapped = true, TextColor3 = C.Dim, Position = UDim2.fromScale(0.06, 0.3), Size = UDim2.fromScale(0.88, 0.2) })
@@ -24878,8 +26010,8 @@ return PixelFx
 	Left: the FEATURE panel for the mode under the cursor. Its colour on a slanted banner, what it is, two
 	true lines about it, its tags (SOLO / CPU / ONLINE / FRIENDS), its big icon with an aura, your main
 	fighter (a quick attack when you change mode), and a big START.
-	Right: the modes as tiles with slanted light stripes (ARCADE and VS CPU big, then KNOCKOUT / ONLINE DUEL / PARTY, then
-	TRAINING / TUTORIAL). The tile under the cursor rises, gets a white edge and a glow; the others dim.
+	Right: the modes as tiles with slanted light stripes: the four online ones, then ARCADE / VS CPU / PRIVATE MATCH,
+	then TRAINING / TUTORIAL. A ranked mode that is still closed says why. The tile under the cursor rises, gets a white edge and a glow; the others dim.
 	The mode you played last wears a gold LAST PLAYED tag.
 	Bottom: CPU LEVEL (EASY / NORMAL / HARD, lit for the modes that use it), BACK, and keycap hints.
 	Arrows / d-pad move, ENTER / A starts, L / Y changes the CPU level, BACKSPACE / B goes back (Esc is Roblox's own menu).
@@ -24900,27 +26032,33 @@ local PlayScreen = {}
 
 -- Row = which tile row; Level = uses the CPU level
 PlayScreen.Modes = {
-	{ Id = "Arcade", Label = "ARCADE", Icon = "Trophy", Accent = Color3.fromRGB(246, 196, 72), Row = 1,
+	{ Id = "Casual1", Label = "CASUAL 1V1", Icon = "Fight", Accent = Color3.fromRGB(92, 232, 246), Row = 1, Queue = true,
+		Text = "A QUICK MATCH, ONE ON ONE",
+		Info = { "BEST OF 3 AGAINST A REAL PLAYER", "NO RANK ON THE LINE" }, Tags = { "ONLINE", "1V1" } },
+	{ Id = "Casual2", Label = "CASUAL 2V2", Icon = "Select", Accent = Color3.fromRGB(96, 214, 110), Row = 1, Queue = true,
+		Text = "TWO AGAINST TWO",
+		Info = { "ALONE OR WITH A FRIEND", "NO RANK ON THE LINE" }, Tags = { "ONLINE", "2V2" } },
+	{ Id = "Ranked1", Label = "RANKED 1V1", Icon = "Trophy", Accent = Color3.fromRGB(246, 196, 72), Row = 1, Queue = true, Ranked = true,
+		Text = "CLIMB THE LADDER",
+		Info = { "PLAYERS OF YOUR SKILL, NEVER A CPU", "LEAVING COSTS RANK POINTS" }, Tags = { "ONLINE", "1V1", "RANKED" } },
+	{ Id = "Ranked2", Label = "RANKED 2V2", Icon = "Trophy", Accent = Color3.fromRGB(240, 150, 60), Row = 1, Queue = true, Ranked = true,
+		Text = "CLIMB TOGETHER",
+		Info = { "ITS OWN LADDER, ALONE OR AS A PAIR", "LEAVING COSTS RANK POINTS" }, Tags = { "ONLINE", "2V2", "RANKED" } },
+	{ Id = "Arcade", Label = "ARCADE", Icon = "Star", Accent = Color3.fromRGB(226, 64, 72), Row = 2,
 		Text = DuelConfig.Arcade.Stages .. " RIVALS IN A ROW",
 		Info = { DuelConfig.Arcade.Stages .. " CPU RIVALS, ONE AFTER ANOTHER", "THEY GET TOUGHER: EASY TO HARD" }, Tags = { "SOLO", "CPU" } },
-	{ Id = "Cpu", Label = "VS CPU", Icon = "Fight", Accent = Color3.fromRGB(226, 64, 72), Row = 1, Level = true,
+	{ Id = "Cpu", Label = "VS CPU", Icon = "Fight", Accent = Color3.fromRGB(170, 96, 240), Row = 2, Level = true,
 		Text = "BEST OF 3 VS A CPU",
 		Info = { "ONE FIGHT, BEST OF 3 ROUNDS", "YOU PICK THE RIVAL AND THE STAGE" }, Tags = { "SOLO", "CPU" } },
-	{ Id = "Knockout", Label = "KNOCKOUT", Icon = "Rise", Accent = Color3.fromRGB(170, 96, 240), Row = 2, Level = true,
-		Text = DuelConfig.Knockout.Lives .. " LIVES: KNOCK THEM OFF",
-		Info = { DuelConfig.Knockout.Lives .. " LIVES EACH, AGAINST A CPU", "KNOCK THEM OFF THE STAGE" }, Tags = { "SOLO", "CPU" } },
-	{ Id = "Online", Label = "ONLINE DUEL", Icon = "Select", Accent = Color3.fromRGB(92, 232, 246), Row = 2,
-		Text = "FIGHT A REAL PLAYER",
-		Info = { "1V1 AGAINST A REAL PLAYER", "NEVER A BOT: CPUS ARE ALWAYS LABELLED" }, Tags = { "ONLINE", "1V1" } },
-	{ Id = "Party", Label = "PARTY", Icon = "Fight", Accent = Color3.fromRGB(240, 100, 170), Row = 2,
-		Text = "FRIENDS: 1V1 OR 2V2",
-		Info = { "TEAM UP WITH FRIENDS", "1V1 OR 2V2, YOU CHOOSE" }, Tags = { "FRIENDS", "2V2" } },
-	{ Id = "Train", Label = "TRAINING", Icon = "Train", Accent = Color3.fromRGB(96, 214, 110), Row = 3, Level = true,
+	{ Id = "Party", Label = "PRIVATE MATCH", Icon = "Select", Accent = Color3.fromRGB(240, 100, 170), Row = 2,
+		Text = "FRIENDS, WITH A CODE",
+		Info = { "1V1, 2V2 OR KNOCKOUT, YOUR RULES", "JUST FOR FUN: NO REWARDS" }, Tags = { "FRIENDS" } },
+	{ Id = "Train", Label = "TRAINING", Icon = "Train", Accent = Color3.fromRGB(120, 150, 250), Row = 3, Level = true,
 		Text = "PRACTISE YOUR COMBOS",
 		Info = { "ANY FIGHTER AGAINST A CPU PARTNER", "THE PAUSE MENU SETS WHAT IT DOES" }, Tags = { "SOLO", "PRACTICE" } },
 	{ Id = "Tutorial", Label = "TUTORIAL", Icon = "Tutorial", Accent = Color3.fromRGB(240, 150, 60), Row = 3,
-		Text = "LEARN EVERY MOVE",
-		Info = { "EVERY MOVE, ONE STEP AT A TIME", "START HERE IF YOU ARE NEW" }, Tags = { "SOLO", "GUIDE" } },
+		Text = "LEARN TO PLAY",
+		Info = { "EVERY BUTTON, ONE STEP AT A TIME", "START HERE IF YOU ARE NEW" }, Tags = { "SOLO", "GUIDE" } },
 }
 
 local ROW_H = { 0.36, 0.29, 0.21 } -- shares of the grid's height
@@ -25029,7 +26167,7 @@ function PlayScreen.Build(router, stage)
 		for k, i in ipairs(list) do
 			local m = modes[i]
 			local x = (k - 1) * (w + COL_GAP)
-			local big = r == 1
+			local big = n <= 2
 			local b = Kit.make("TextButton", { Name = "Btn_" .. m.Label:gsub("%W", ""), Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(w, h) }, grid)
 			-- straight panels (a slant as tall as these would reach into the next tile); the angle is in the stripes
 			local glow = Kit.make("Frame", { Name = "Glow", BackgroundColor3 = m.Accent, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 12, 1, 12) }, b)
@@ -25166,9 +26304,11 @@ function PlayScreen.Build(router, stage)
 		self.ModeName.Text = m.Label
 		self.ModeName.TextColor3 = C.Paper
 		self.ModeLine.Text = m.Text
+		local lock = m.Ranked and router.RankedLock and router.RankedLock()
 		for k, l in ipairs(self.InfoLines) do
-			l.Text = m.Info[k] or ""
+			l.Text = k == 2 and lock or m.Info[k] or ""
 		end
+		self.StartLabel.Text = lock and "LOCKED" or "START"
 		for k, chip in ipairs(self.Chips) do
 			local t = m.Tags[k] or (k == #m.Tags + 1 and m.Level and "CPU: " .. string.upper(router.CpuLevel)) or nil
 			chip.F.Visible = t ~= nil
@@ -25194,16 +26334,23 @@ function PlayScreen.Build(router, stage)
 		if not m or router.Current ~= "Play" then
 			return
 		end
+		local lock = m.Ranked and router.RankedLock and router.RankedLock()
+		if lock then
+			UISound.Play("Back")
+			router.Toast("RANKED: " .. lock)
+			return
+		end
 		UISound.Play("Confirm")
 		router.LastMode = m.Id
 		self:Mark()
 		if m.Id == "Arcade" then
 			router.Go("Select", "arcade")
-		elseif m.Id == "Cpu" or m.Id == "Knockout" then
-			router.Rules = m.Id == "Knockout" and "Knockout" or "Duel"
+		elseif m.Id == "Cpu" then
+			router.Rules = "Duel"
 			router.Go("Select", "cpu")
-		elseif m.Id == "Online" then
-			router.Go("Select", "fight")
+		elseif m.Queue then
+			router.QueueMode = m.Id
+			router.Go("Select", "queue")
 		elseif m.Id == "Party" then
 			router.Go("Party")
 		elseif m.Id == "Train" then
@@ -25804,6 +26951,92 @@ function ProgressScreen.Build(r, stage, remote)
 end
 
 return ProgressScreen
+]==],
+["QueueBox"] = [==[--[[
+	QUEUE BOX  (StarterPlayerScripts.Duels.QueueBox)   waiting for an online match, over the game and the menus
+	Drawn from what the server says (player attributes Queue, QueueAt, QueueFound; see server Matchmaker):
+	  LOOKING   the mode, how long you have waited, CANCEL. You are in the practice hall meanwhile
+	  CASUAL    after Modes.CpuAfter seconds also PLAY WITH CPUS (they are always labelled CPU). Ranked never
+	  FOUND     "MATCH FOUND!" until the match starts
+	  HELD      a ranked opponent lost connection: how long they still have to come back (DuelPausedUntil)
+	QueueBox.Build(gui, router, net)   QueueBox.Step()   QueueBox.State -> "" | "looking" | "found" | "held"
+]]
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Modes = require(RS.Duels:WaitForChild("Modes"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
+
+local QueueBox = { State = "" }
+local C = Kit.C
+local box, line, hint, cancel, cpu
+local BOTH, ONE = UDim2.fromScale(0.27, 0.74), UDim2.fromScale(0.5, 0.74)
+
+local function button(name, label, pos, size, color, fn)
+	local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = true, BackgroundColor3 = color, AnchorPoint = Vector2.new(0.5, 0.5), Position = pos, Size = size }, box)
+	Kit.make("UIStroke", { Color = C.Paper, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	Kit.text(b, { Name = "Label", Text = label, Position = UDim2.fromScale(0.06, 0.2), Size = UDim2.fromScale(0.88, 0.6) })
+	b.Activated:Connect(fn)
+	return b
+end
+
+function QueueBox.Build(gui, router, net)
+	box = Kit.panel(gui, { Name = "QueueBox", Visible = false, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(0.36, 0.18) })
+	line = Kit.text(box, { Name = "Line", Text = "", TextColor3 = C.Gold, Position = UDim2.fromScale(0.05, 0.09), Size = UDim2.fromScale(0.9, 0.24) })
+	hint = Kit.text(box, { Name = "Hint", Text = "", TextColor3 = C.Paper, Position = UDim2.fromScale(0.05, 0.38), Size = UDim2.fromScale(0.9, 0.13) })
+	cancel = button("Btn_CANCEL", "CANCEL", ONE, UDim2.fromScale(0.4, 0.34), C.Coal, function()
+		router.ToHome()
+	end)
+	cpu = button("Btn_PLAYWITHCPUS", "PLAY WITH CPUS", UDim2.fromScale(0.72, 0.74), UDim2.fromScale(0.46, 0.34), C.Red, function()
+		UISound.Play("Confirm")
+		net:FireServer("QueueCpu")
+	end)
+end
+
+local function clock(s)
+	s = math.max(0, math.floor(s))
+	return string.format("%d:%02d", s // 60, s % 60)
+end
+
+function QueueBox.Step()
+	if not box then
+		return
+	end
+	local me = Players.LocalPlayer
+	local mode = Modes.Get(me:GetAttribute("Queue"))
+	local now = DuelConfig.Now()
+	local held = MatchLink.Get("DuelPausedUntil", 0)
+	local was = QueueBox.State
+	local offer = false
+	if mode and me:GetAttribute("QueueFound") then
+		QueueBox.State = "found"
+		line.Text = "MATCH FOUND!"
+		hint.Text = mode.Name .. ": GET READY"
+	elseif mode then
+		QueueBox.State = "looking"
+		local waited = now - (me:GetAttribute("QueueAt") or now)
+		offer = not mode.Ranked and waited >= Modes.CpuAfter
+		line.Text = "FINDING " .. mode.Name .. "  " .. clock(waited)
+		hint.Text = offer and "NOBODY YET. CPUS CAN FILL IN" or "PRACTISE WHILE YOU WAIT"
+	elseif held > 0 then
+		QueueBox.State = "held"
+		line.Text = "OPPONENT LOST CONNECTION"
+		hint.Text = "THEY HAVE " .. clock(held - now) .. " TO COME BACK"
+	else
+		QueueBox.State = ""
+	end
+	box.Visible = QueueBox.State ~= ""
+	cancel.Visible = QueueBox.State == "looking"
+	cpu.Visible = offer
+	cancel.Position = offer and BOTH or ONE
+	if QueueBox.State ~= was and QueueBox.State == "found" then
+		UISound.Play("Confirm")
+	end
+end
+
+return QueueBox
 ]==],
 ["SeasonScreen"] = [==[--[[
 	SEASON SCREEN  (StarterPlayerScripts.Duels.SeasonScreen)   the season track
@@ -30268,18 +31501,31 @@ local function send(p, ...)
 	Net.OnServerEvent:Fire(p, ...)
 	E.__STEP(0.1)
 end
-send(p1, "Pick", 99)
-send(p1, "Pick", "1")
-send(p1, "Pick", 1.5)
-send(p1, "Pick", 0)
+-- two players queue for CASUAL 1V1 and the match starts (MATCH FOUND included)
+local ModesM = env.require(RS.Duels.Modes)
+local function pair(a, na, b, nb, mode)
+	send(a, "Queue", mode or "Casual1", na)
+	send(b, "Queue", mode or "Casual1", nb)
+	E.__STEP(ModesM.Tick + ModesM.FoundTime + 0.2)
+end
+send(p1, "Queue", "Casual1", 99)
+send(p1, "Queue", "Casual1", "1")
+send(p1, "Queue", "Casual1", 1.5)
+send(p1, "Queue", "Casual1", 0)
+send(p1, "Queue", "Nonsense", 1)
+send(p1, "Queue", { "Casual1" }, 1)
 send(p1, "Nonsense", 1)
 check(p1.Character == nil and p1:GetAttribute("Slot") == 0, "bad picks are refused")
-send(p1, "Pick", 1)
-send(p2, "Pick", 4)
-send(p3, "Pick", 3)
-check(p1:GetAttribute("Slot") == 1 and p2:GetAttribute("Slot") == 2, "two online players are paired: slots 1 and 2")
+send(p1, "Queue", "Casual1", 1)
+check(p1:GetAttribute("Queue") == "Casual1" and p1:GetAttribute("Slot") == 1 and p1.Character ~= nil and mfolder(p1):GetAttribute("Kind") == "training", "in line: you wait in the practice hall, with a body to move")
+send(p1, "Leave")
+check(p1:GetAttribute("Queue") == "" and p1:GetAttribute("Slot") == 0, "CANCEL leaves the line")
+E.__STEP(0.5)
+pair(p1, 1, p2, 4)
+send(p3, "Queue", "Casual1", 3)
+check(p1:GetAttribute("Slot") == 1 and p2:GetAttribute("Slot") == 2 and p1:GetAttribute("Queue") == "", "two online players are paired: slots 1 and 2")
 check(p1:GetAttribute("MatchId") == p2:GetAttribute("MatchId") and p1:GetAttribute("MatchId") > 0, "the pair share one match instance")
-check(p3:GetAttribute("Slot") == 1 and p3:GetAttribute("MatchId") ~= p1:GetAttribute("MatchId"), "the third gets a match instance of their own and waits there")
+check(p3:GetAttribute("Slot") == 1 and p3:GetAttribute("MatchId") ~= p1:GetAttribute("MatchId"), "the third waits in an instance of their own")
 local arena = mfolder(p1) and mfolder(p1):FindFirstChild("DuelArena")
 check(arena and arena:FindFirstChild("Floor") and arena:FindFirstChild("WallL") and arena:FindFirstChild("WallR"), "stage colliders built")
 check(arena and math.abs(arena.Floor.Position.Y + arena.Floor.Size.Y / 2 - DuelConfig.Arena.FloorY) < 1e-6, "floor top is at FloorY")
@@ -30308,23 +31554,20 @@ check(r1.Position.Z == 0 and r1.Position.X <= DuelConfig.Arena.HalfWidth, "serve
 r1.CFrame = E.CFrame.new(0, -50, 0)
 E.__STEP(0.1)
 check(math.abs(r1.Position.X - DuelConfig.Arena.Spawns[1]) < 1e-6 and r1.Position.Y > 0, "fell out: back on the spawn")
--- picking again while in swaps the fighter in place; picks are rate limited
-E.__STEP(0.5)
-send(p1, "Pick", 2)
-check(p1:GetAttribute("Slot") == 1 and p1.Character:GetAttribute("FighterId") == 2, "re-pick swaps fighter, same slot")
-send(p1, "Pick", 5)
-check(p1.Character:GetAttribute("FighterId") == 2, "picks too fast are ignored")
-E.__STEP(0.5)
-send(p1, "Pick", 1)
-c1 = p1.Character
-r1 = c1.HumanoidRootPart
--- a fighter leaves: the two players now waiting alone are put together
-local oldId3 = p3:GetAttribute("MatchId")
+-- an online match someone walks out of: the other wins it, and nobody is dropped into it instead
+local id1 = p1:GetAttribute("MatchId")
 Players.PlayerRemoving:Fire(p2)
 E.__STEP(0.2)
-check(p3:GetAttribute("Slot") == 2 and p3.Character ~= nil and p3.Character:GetAttribute("FighterId") == 3, "the waiting player is paired into the free slot")
-check(p3:GetAttribute("MatchId") == p1:GetAttribute("MatchId") and matchesRoot:FindFirstChild(tostring(oldId3)) == nil, "their empty instance closes")
-check(math.abs(p3.Character.HumanoidRootPart.Position.X - DuelConfig.Arena.Spawns[2]) < 1e-6, "they stand on slot 2's mark of the shared stage")
+check(p1:GetAttribute("MatchId") == id1 and mfolder(p1):GetAttribute("DuelPhase") == "over" and mfolder(p1):GetAttribute("DuelWinner") == 1 and mfolder(p1):GetAttribute("DuelForfeit") == true, "the opponent leaves: the match is yours, results up")
+check(env.require(sfolder.MatchManager).Of(p1).Slots[2].Character:GetAttribute("Partner") == true and mfolder(p1):GetAttribute("NoRematch") == true, "a CPU stands in for the results, and there is nobody to rematch")
+send(p1, "Rematch")
+check(mfolder(p1):GetAttribute("DuelPhase") == "over", "so REMATCH does nothing")
+E.__STEP(0.5)
+send(p1, "Queue", "Casual1", 1)
+E.__STEP(ModesM.Tick + ModesM.FoundTime + 0.2)
+check(p3:GetAttribute("MatchId") == p1:GetAttribute("MatchId") and p3:GetAttribute("MatchId") > 0, "NEXT MATCH: paired with the player who was waiting")
+c1 = p1.Character
+r1 = c1.HumanoidRootPart
 errors("server")
 
 -- MOTION RULES
@@ -31076,10 +32319,11 @@ check(not shop.Modal.Visible and not Profile.Get(p1).Owned[first.Id] and Profile
 send(p1, "Buy", "NoSuchItem")
 send(p1, "Equip", first.Id)
 check(Profile.Get(p1).Equipped.Banner == nil, "bad requests change nothing")
+local W0, L0 = Profile.Get(p1).Wins, Profile.Get(p1).Losses
 Profile.Reward(p1, "Win", "Hard")
 Profile.Reward(p1, "Loss")
 E.__STEP(0.1)
-check(Profile.Get(p1).Coins == START + DuelConfig.Shop.Rewards.Cpu.Hard + DuelConfig.Shop.Rewards.Loss and Profile.Get(p1).Wins == 1 and Profile.Get(p1).Losses == 1, "wins and losses pay coins")
+check(Profile.Get(p1).Coins == START + DuelConfig.Shop.Rewards.Cpu.Hard + DuelConfig.Shop.Rewards.Loss and Profile.Get(p1).Wins == W0 + 1 and Profile.Get(p1).Losses == L0 + 1, "wins and losses pay coins")
 Profile.Reward(p1, "Win")
 E.__STEP(0.1)
 click(shop.Panel.Btn_ACTION)
@@ -31610,7 +32854,7 @@ end
 click(ms.Nav.Opt_Play)
 settle()
 check(gui:FindFirstChild("Play").Stage.Box.Grid:FindFirstChild("Btn_ARCADE") ~= nil, "PLAY offers ARCADE")
-check(Menu.Current == "Play" and gui:FindFirstChild("Play").Stage.Box.Grid:FindFirstChild("Btn_VSCPU") and gui:FindFirstChild("Play").Stage.Box.Grid:FindFirstChild("Btn_ONLINEDUEL"), "PLAY offers VS CPU and ONLINE DUEL")
+check(Menu.Current == "Play" and gui:FindFirstChild("Play").Stage.Box.Grid:FindFirstChild("Btn_VSCPU") and gui:FindFirstChild("Play").Stage.Box.Grid:FindFirstChild("Btn_CASUAL1V1") and gui:FindFirstChild("Play").Stage.Box.Grid:FindFirstChild("Btn_RANKED2V2"), "PLAY offers VS CPU, casual and ranked")
 click(gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL)
 check(Menu.CpuLevel == "Hard" and gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL.Label.Text == "CPU LEVEL: HARD", "CPU level cycles")
 click(gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL)
@@ -31623,27 +32867,30 @@ do
 			n += 1
 		end
 	end
-	check(n == 7 and #Menu.PlayModes == 7, "PLAY: seven large mode panels (PARTY too), each with art and one line")
-	click(pb.Btn_KNOCKOUT)
+	check(n == 9 and #Menu.PlayModes == 9, "PLAY: nine mode panels, each with art and one line")
+	-- ranked is closed until the tutorial is done and level 5 is reached, and says so
+	click(pb.Btn_RANKED1V1)
 	settle()
-	check(Menu.Current == "Select" and sel.Intent == "cpu" and Menu.Rules == "Knockout" and sel.Mode.Text:find("KNOCKOUT", 1, true), "KNOCKOUT picks fighters for a Knockout VS CPU")
+	check(Menu.Current == "Play" and p1.PlayerGui.DuelOver.Toast.Visible and p1.PlayerGui.DuelOver.Toast.Text:find("RANKED", 1, true) and gui:FindFirstChild("Play").Stage.Box.Feature.Info2.Text == Menu.RankedLock(), "a closed ranked mode says why: " .. p1.PlayerGui.DuelOver.Toast.Text)
+	click(pb.Btn_TRAINING)
+	settle()
 	Menu.Go("Play")
 	settle()
-	check(pb.Btn_KNOCKOUT.Last.Visible and not pb.Btn_VSCPU.Last.Visible, "the last mode you chose wears LAST PLAYED")
+	check(pb.Btn_TRAINING.Last.Visible and not pb.Btn_VSCPU.Last.Visible, "the last mode you chose wears LAST PLAYED")
 	do -- the redesigned PLAY: the cursor starts on the last mode, the feature panel follows it, arrows move it
 		local ps = Menu.Screens.Play
 		local box = gui:FindFirstChild("Play").Stage.Box
-		check(Menu.PlayModes[ps.Cursor].Id == "Knockout" and box.Feature.Banner.ModeName.Text == "KNOCKOUT", "PLAY opens on the mode you played last")
-		check(pb.Btn_KNOCKOUT.EdgeTop.Visible and pb.Btn_KNOCKOUT.Veil.BackgroundTransparency == 1 and pb.Btn_ARCADE.Veil.BackgroundTransparency > 0.3, "the cursor tile has a white edge, the others dim")
-		check(pb.Btn_KNOCKOUT.Position.Y.Offset == -4, "the cursor tile rises 4 px")
-		check(box.Feature.Info1.Text ~= "" and box.Feature.Tags.Chip1.T.Text == "SOLO" and box.Feature.ArtBox.Art_Knockout.Visible, "the feature panel shows the mode's lines, tags and icon")
+		check(Menu.PlayModes[ps.Cursor].Id == "Train" and box.Feature.Banner.ModeName.Text == "TRAINING", "PLAY opens on the mode you played last")
+		check(pb.Btn_TRAINING.EdgeTop.Visible and pb.Btn_TRAINING.Veil.BackgroundTransparency == 1 and pb.Btn_ARCADE.Veil.BackgroundTransparency > 0.3, "the cursor tile has a white edge, the others dim")
+		check(pb.Btn_TRAINING.Position.Y.Offset == -4, "the cursor tile rises 4 px")
+		check(box.Feature.Info1.Text ~= "" and box.Feature.Tags.Chip1.T.Text == "SOLO" and box.Feature.ArtBox.Art_Train.Visible, "the feature panel shows the mode's lines, tags and icon")
 		check(box.Btn_LEVEL.Label.TextTransparency == 0, "CPU LEVEL is lit for a mode that uses it")
 		ps:OnKey(E.Enum.KeyCode.Up)
-		check(Menu.PlayModes[ps.Cursor].Row == 1, "up moves to the top row")
+		check(Menu.PlayModes[ps.Cursor].Row == 2, "up moves a row up")
 		ps:OnKey(E.Enum.KeyCode.Left)
 		ps:OnKey(E.Enum.KeyCode.Right)
-		ps:SetCursor(4)
-		check(box.Feature.Banner.ModeName.Text == "ONLINE DUEL" and box.Btn_LEVEL.Label.TextTransparency > 0.3, "ONLINE DUEL does not use the CPU level: it is dimmed")
+		ps:SetCursor(5)
+		check(box.Feature.Banner.ModeName.Text == "ARCADE" and box.Btn_LEVEL.Label.TextTransparency > 0.3, "ARCADE does not use the CPU level: it is dimmed")
 		ps:OnKey(E.Enum.KeyCode.Down)
 		check(Menu.PlayModes[ps.Cursor].Row == 3, "down moves to the bottom row")
 		ps:OnKey(E.Enum.KeyCode.Right)
@@ -31662,25 +32909,18 @@ do
 	Menu.Go("Play")
 	settle()
 end
-click(gui:FindFirstChild("Play").Stage.Box.Grid.Btn_ONLINEDUEL)
+click(gui:FindFirstChild("Play").Stage.Box.Grid.Btn_CASUAL1V1)
 settle()
-check(Menu.Current == "Select" and sel.Intent == "fight", "ONLINE DUEL goes through character select")
+check(Menu.Current == "Select" and sel.Intent == "queue", "CASUAL 1V1 goes through character select")
 sel:OnKey(E.Enum.KeyCode.Return)
 E.__STEP(1.6)
-check(p1:GetAttribute("Slot") == 1 and p1.Character and p1.Character:GetAttribute("FighterId") == 4, "FIGHT puts you in as the chosen fighter")
+check(p1:GetAttribute("Slot") == 1 and p1.Character and p1.Character:GetAttribute("FighterId") == 4, "FIGHT puts you in line, on the practice stage, as the chosen fighter")
 check(Menu.Current == "Game" and hud.Enabled and not gui.Enabled, "in the arena: only the HUD shows")
 check(Menu.CameraOffset(10) == E.Vector3.zero, "no camera pan in a fight")
 click(hud.Top.Btn_PAUSE)
 click(hud.PauseMenu.Box.Btn_QUITTOMENU)
 settle()
 check(Menu.Current == "Main" and p1:GetAttribute("Slot") == 0, "PAUSE > QUIT TO MENU leaves the arena")
--- queue
-Net:FireClient(p1, "Queued", 2)
-settle()
-check(gui.Waiting.Visible and gui.Waiting.Stage.Box.Line.Text:find("#2") ~= nil, "arena full: waiting panel")
-click(gui.Waiting.Stage.Box.Btn_CANCEL)
-settle()
-check(gui.Select.Visible, "CANCEL goes back to select")
 errors("menus")
 
 -- COMBAT (phase B)
@@ -31700,13 +32940,12 @@ E.__STEP(1.5)
 check(math.abs(partnerModel.HumanoidRootPart.Position.X - DuelConfig.Arena.Spawns[2]) > 0 or partnerModel:GetAttribute("Action") ~= nil, "partner is alive (moves / acts)")
 check(partnerModel:GetAttribute("MatchId") == p1:GetAttribute("MatchId") and mfolder(p1):GetAttribute("Kind") == "training", "training is a private match instance")
 local p4 = addPlayer("Mika", 4)
-send(p4, "Pick", 6)
+send(p4, "Queue", "Casual1", 6)
 check(p4:GetAttribute("MatchId") ~= p1:GetAttribute("MatchId") and partnerModel.Parent ~= nil, "someone going online meanwhile never walks into your practice")
 local trainingFolder = mfolder(p1)
 send(p4, "Leave")
 E.__STEP(0.5)
-send(p1, "Pick", 2)
-send(p4, "Pick", 6)
+pair(p1, 2, p4, 6)
 check(partnerModel.Parent == nil and trainingFolder.Parent == nil, "going online ends your practice: its instance closes")
 check(p1:GetAttribute("Slot") == 1 and p4:GetAttribute("Slot") == 2 and p4:GetAttribute("MatchId") == p1:GetAttribute("MatchId"), "two players online are paired")
 local c4 = p4.Character
@@ -32244,6 +33483,8 @@ local function toFight()
 end
 settleCombat()
 check(toFight(), "round 2 is being fought")
+local Profile2 = env.require(sfolder.Profile)
+local W1, L1 = Profile2.Get(p1).Wins, Profile2.Get(p4).Losses
 placeAt(r1, 0)
 placeAt(r4, 2)
 c4:SetAttribute("Health", 3)
@@ -32254,8 +33495,7 @@ E.__STEP(0.05)
 check(ms.Banner.Visible and (ms.Banner.Text == "K.O." or ms.Banner.Text == "PERFECT"), "K.O. banner on the client")
 E.__STEP(RD.KoTime + 0.1)
 check(wsa("DuelPhase") == "over" and wsa("DuelWinner") == 1 and wsa("DuelWins1") == 2, "two rounds: P1 takes the match")
-local Profile2 = env.require(sfolder.Profile)
-check(Profile2.Get(p1).Wins == 3 and Profile2.Get(p4).Losses == 1, "the match result pays both players and counts in their record")
+check(Profile2.Get(p1).Wins == W1 + 1 and Profile2.Get(p4).Losses == L1 + 1, "the match result pays both players and counts in their record")
 E.__STEP(0.1)
 local winName = DuelConfig.Roster[c1:GetAttribute("FighterId")].Name
 check(ms.Results.Visible and ms.Results.Winner.Text:find(winName, 1, true) ~= nil, "results: the winner's name")
@@ -32284,7 +33524,7 @@ do -- the 8-bit look: flat palette, white-line frames, ten chunky blocks, no shr
 		cells += c.Name == "Cell" and 1 or 0
 	end
 	check(shown == 0 and scan == 0 and hud.Top.Clock.BackgroundColor3 == P.Black and cells == CH.Cells - 1 and CH.Cells == 10 and hud.Top.Plate.BackgroundTransparency == 1, "HUD: 8-bit, flat colours, ten health blocks, no strip, gradients, scanlines or shrine fittings")
-	check(hud.Top.FighterName1.TextColor3 == P.Side[1] and hud.Top.FighterName2.TextColor3 == P.Side[2], "HUD: P1 and P2 names in their side colours")
+	check(hud.Top.FighterName1.TextColor3 == env.require(cfolder.UIKit).playerColor(1) and hud.Top.FighterName2.TextColor3 == env.require(cfolder.UIKit).playerColor(2), "HUD: names in their side's colour (the same as the tag under the fighter)")
 	local res = ms.Results
 	check(res.Stats:FindFirstChild("Line") and res.Stats.Row2:FindFirstChild("Face") and res.Stats.Row2.DmgTrack.Fill.Size.X.Scale > 0 and res.WinnerTitle.Text ~= "", "results: framed stats with faces and damage bars; the winner's title under the name")
 	check(res:FindFirstChild("Step1") and res.Step1.BackgroundColor3 == res.Spot.Beam6.BackgroundColor3 and res:FindFirstChild("Rings") and res:FindFirstChild("Confetti"), "results: the winner on a podium in their colour, with rings and confetti")
@@ -32524,8 +33764,7 @@ do
 		many[i] = addPlayer("Many" .. i, 800 + i)
 	end
 	E.__STEP(0.5)
-	send(many[1], "Pick", 1)
-	send(many[2], "Pick", 2)
+	pair(many[1], 1, many[2], 2)
 	send(many[3], "VsCpu", 3, "Hard", 4)
 	send(many[4], "Arcade", 5)
 	send(many[5], "Train", 6, 7)
@@ -32578,23 +33817,24 @@ do
 	local f3 = mfolder(many[3])
 	send(many[3], "Leave")
 	check(f3.Parent == nil and cpu3.Parent == nil, "leaving a private match closes its instance")
-	-- an online player whose opponent leaves stays, waiting for the next
+	-- the cap: no room left -> a private mode is refused; an online player still gets in line, and in when room frees
 	send(many[2], "Leave")
-	check(many[1]:GetAttribute("Slot") == 1 and mfolder(many[1]) ~= nil and mfolder(many[1]):GetAttribute("DuelPhase") == "none", "the one left behind waits in their instance")
-	-- the cap: no room left -> a private mode is refused, an online player queues and gets in when room frees
 	local oldMax = DuelConfig.Matches.Max
 	DuelConfig.Matches.Max = MM.Count()
 	E.__STEP(0.5)
 	send(many[7], "VsCpu", 1)
 	check(many[7]:GetAttribute("MatchId") == 0 and many[7].Character == nil, "every instance in use: a private match is refused (Busy)")
-	send(many[2], "Pick", 4) -- the free online slot is still there
-	check(many[2]:GetAttribute("MatchId") == many[1]:GetAttribute("MatchId"), "an online slot with room is still joined")
 	E.__STEP(0.5)
-	send(many[7], "Pick", 1)
-	check(many[7]:GetAttribute("Slot") == 0 and many[7]:GetAttribute("Fighter") == 1, "no room online: the player queues with their pick")
+	send(many[7], "Queue", "Casual1", 1)
+	send(many[8], "Queue", "Casual1", 2)
+	E.__STEP(3)
+	check(many[7]:GetAttribute("Slot") == 0 and many[7]:GetAttribute("Queue") == "Casual1" and many[8]:GetAttribute("Queue") == "Casual1", "no room online: they stay in line")
 	send(many[4], "Leave")
-	E.__STEP(0.1)
-	check(many[7]:GetAttribute("Slot") == 1 and many[7]:GetAttribute("MatchId") > 0, "room frees: the queue gets in")
+	E.__STEP(3)
+	check(many[7]:GetAttribute("Slot") == 1 and many[7]:GetAttribute("MatchId") > 0 and many[7]:GetAttribute("MatchId") == many[8]:GetAttribute("MatchId"), "room frees: they get in")
+	send(many[7], "Leave")
+	send(many[8], "Leave")
+	E.__STEP(0.5)
 	DuelConfig.Matches.Max = oldMax
 	errors("match instances")
 end
@@ -32615,7 +33855,7 @@ do
 	local hp = many[1].Character:GetAttribute("Health")
 	for _, args in ipairs({
 		{ "Attack", 0 / 0 }, { "Attack", math.huge }, { "Special", 1.5, 1 }, { "Special", 0 / 0, 1 }, { "Dodge", -math.huge },
-		{ "Pick", 0 / 0 }, { "Pick", math.huge }, { "Buy", string.rep("x", 500) }, { "Equip", {} }, { "SaveSettings", "nope" },
+		{ "Queue", "Casual1", 0 / 0 }, { "Queue", 7, math.huge }, { "Buy", string.rep("x", 500) }, { "Equip", {} }, { "SaveSettings", "nope" },
 		{ "VsCpu", 1, string.rep("H", 999) }, { "PartnerMode", 5 }, { "Block", "yes" }, { (string.rep("A", 99)) }, { 42 },
 	}) do
 		Net.OnServerEvent:Fire(many[1], table.unpack(args))
@@ -32664,7 +33904,7 @@ do
 	end
 	E.__STEP(DuelConfig.Security.TutorialMinSeconds)
 	send(pt, "TutorialDone")
-	check(hits >= DuelConfig.Security.TutorialMinHits and ProfileM.Get(pt).Coins == t0 + DuelConfig.Shop.Rewards.Tutorial, "a tutorial really played pays its reward (" .. hits .. " hits)")
+	check(hits >= DuelConfig.Security.TutorialMinHits and ProfileM.Get(pt).Coins >= t0 + DuelConfig.Shop.Rewards.Tutorial, "a tutorial really played pays its reward (" .. hits .. " hits)")
 	errors("security")
 end
 -- PART SPLIT (tests/run_duels.py): from here on every section starts afresh and may run in its own process
@@ -34843,7 +36083,7 @@ do
 	PS.Event({ Kind = "Level", Level = 3, Coins = 25 })
 	PS.Event({ Kind = "Mission", Text = "WIN 2 MATCHES", Coins = 40 })
 	E.__STEP(0.1)
-	local toastL = p1.PlayerGui.DuelMenu.Toast
+	local toastL = p1.PlayerGui.DuelOver.Toast
 	check(toastL.Visible and toastL.Text:find("LEVEL 3", 1, true), "level up toast")
 	E.__STEP(2.5)
 	check(toastL.Text:find("MISSION DONE", 1, true), "toasts queue: the next one follows")
@@ -34973,7 +36213,6 @@ end
 -- ONLINE (master plan 8, part): waiting alone shows the time and offers a CPU after 20 s (labelled CPU);
 -- leaderboards of online wins and best online streak (OrderedDataStore, gentle writes, cached reads)
 do
-	local OW = env.require(cfolder.OnlineWait)
 	local LB = env.require(sfolder.Leaderboard)
 	local Prog = env.require(sfolder.Progress)
 	local ProfileM = env.require(sfolder.Profile)
@@ -34982,13 +36221,10 @@ do
 		Net.OnServerEvent:Fire(p, "Leave")
 	end
 	E.__STEP(0.6)
-	-- waiting alone in an online match
-	send(p1, "Pick", 3)
+	-- in line: the box over the game says what is going on
+	send(p1, "Queue", "Casual1", 3)
 	E.__STEP(0.6)
-	local hudW = p1.PlayerGui.DuelHud
-	local t0 = E.os.clock() -- (the mock's clock: the one the client's own loop uses)
-	OW.Step(t0)
-	local wbox = hudW:FindFirstChild("OnlineWait")
+	local wbox = p1.PlayerGui.DuelOver:FindFirstChild("QueueBox")
 	do -- waiting alone you can still move about the stage
 		local InputX = env.require(cfolder.Input)
 		local hw = p1.Character and p1.Character:FindFirstChildOfClass("Humanoid")
@@ -34997,20 +36233,24 @@ do
 		local dir = hw and hw.MoveDirection
 		InputX.Release("Right")
 		E.__STEP(0.05)
-		check(dir and dir.X > 0, "alone online: you can walk while you wait")
+		check(dir and dir.X > 0, "in line: you can walk while you wait")
 	end
-	local MLc = env.require(cfolder.MatchLink)
-	check(wbox and wbox.Visible and wbox.Line.Text:find("LOOKING FOR AN OPPONENT  0:00", 1, true) and not wbox.Btn_FIGHTCPU.Visible, "alone online: LOOKING FOR AN OPPONENT, with CANCEL (" .. tostring(MLc.Get("Kind")) .. " " .. #MLc.Fighters() .. " " .. tostring(MLc.Id()) .. " " .. tostring(wbox and wbox.Line.Text) .. ")")
-	OW.Step(t0 + 12)
-	check(wbox.Line.Text:find("0:12", 1, true) and not wbox.Btn_FIGHTCPU.Visible, "the time waited counts up")
-	OW.Step(t0 + DuelConfig.Online.CpuOfferAfter)
-	check(wbox.Btn_FIGHTCPU.Visible, "after " .. DuelConfig.Online.CpuOfferAfter .. " s: FIGHT THE CPU")
-	click(wbox.Btn_FIGHTCPU)
-	E.__STEP(0.6)
+	check(wbox and wbox.Visible and wbox.Line.Text == "FINDING CASUAL 1V1  0:00" and wbox.Btn_CANCEL.Visible and not wbox.Btn_PLAYWITHCPUS.Visible, "in line: the mode, the time waited, CANCEL")
+	E.__STEP(12)
+	check(wbox.Line.Text:find("0:12", 1, true) and not wbox.Btn_PLAYWITHCPUS.Visible, "the time waited counts up")
+	send(p1, "QueueCpu")
+	E.__STEP(2.5)
+	check(p1:GetAttribute("Queue") == "Casual1", "no CPU before the offer is up")
+	E.__STEP(ModesM.CpuAfter - 14)
+	check(wbox.Btn_PLAYWITHCPUS.Visible, "after " .. ModesM.CpuAfter .. " s: PLAY WITH CPUS")
+	click(wbox.Btn_PLAYWITHCPUS)
+	E.__STEP(0.3)
+	check(wbox.Line.Text == "MATCH FOUND!" and not wbox.Btn_CANCEL.Visible, "MATCH FOUND!")
+	E.__STEP(ModesM.FoundTime)
 	local inst = MM.Of(p1)
 	local cpuBody = MM.Cpu(inst)
-	check(inst and inst.Kind == "cpu" and cpuBody and cpuBody:GetAttribute("Cpu") == true and p1:GetAttribute("Fighter") == 3, "it starts a VS CPU match with your fighter")
-	OW.Step(E.os.clock())
+	check(inst and inst.Kind == "online" and cpuBody and cpuBody:GetAttribute("Cpu") == true and cpuBody:GetAttribute("Partner") and p1:GetAttribute("Fighter") == 3, "a casual match against a CPU, labelled CPU, with your fighter")
+	E.__STEP(0.1)
 	check(not wbox.Visible, "and the box goes")
 	Net.OnServerEvent:Fire(p1, "Leave")
 	E.__STEP(0.6)
@@ -35077,6 +36317,211 @@ do
 	Menu.Go("Main")
 	E.__STEP(1)
 	errors("online")
+end
+
+-- ONLINE MODES: the queues, 2V2 pairing, ranked rules, held disconnects, and matches across servers
+do
+	local Mk = env.require(sfolder.Matchmaker)
+	local Cross = env.require(sfolder.CrossServer)
+	local ProfileM = env.require(sfolder.Profile)
+	local PartyS = env.require(sfolder.Party)
+	local Md = ModesM
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+		Net.OnServerEvent:Fire(p, "PartyLeave")
+	end
+	E.__STEP(0.6)
+	-- the pairing rules on their own
+	local function tk(id, at, skill, n)
+		local ps = {}
+		for i = 1, n or 1 do
+			ps[i] = id .. i
+		end
+		return { Id = id, At = at, Skill = skill, Players = ps }
+	end
+	local C1, R1, C2 = Md.Get("Casual1"), Md.Get("Ranked1"), Md.Get("Casual2")
+	local g = Md.Group({ tk("a", 0, 1000), tk("b", 1, 1300), tk("c", 2, 1080) }, R1, 3)
+	check(g and g[1][1].Id == "a" and g[2][1].Id == "c", "ranked pairs the longest wait with the nearest skill")
+	check(Md.Group({ tk("a", 0, 1000), tk("b", 0, 1300) }, R1, 5) == nil and Md.Group({ tk("a", 0, 1000), tk("b", 0, 1300) }, R1, 26) ~= nil, "ranked: far apart waits, and the window widens")
+	check(Md.Group({ tk("a", 0, 1000), tk("b", 0, 2600) }, R1, 9999) == nil, "ranked never pairs players who are worlds apart")
+	check(Md.Group({ tk("a", 0, 1000), tk("b", 0, 1400) }, C1, 1) ~= nil, "casual pairs loosely, at once")
+	g = Md.Group({ tk("a", 0, 1000), tk("b", 1, 1100), tk("c", 2, 1200), tk("d", 3, 1300) }, C2, 4)
+	check(g and #g[1] == 2 and #g[2] == 2 and g[1][1].Skill + g[1][2].Skill == g[2][1].Skill + g[2][2].Skill, "2V2 of four solo players: even sides")
+	g = Md.Group({ tk("duo", 0, 1000, 2), tk("b", 1, 1000), tk("c", 2, 1000), tk("d2", 3, 1000, 2) }, C2, 4)
+	check(g and g[1][1].Id == "duo" and g[2][1].Id == "d2", "two friends meet two friends when there are any")
+	g = Md.Group({ tk("b", 0, 1000), tk("duo", 1, 1000, 2), tk("c", 2, 1000) }, C2, 4)
+	check(g and #g[1] == 2 and g[2][1].Id == "duo", "else two solo players")
+	check(Md.Group({ tk("duo", 0, 1000, 2), tk("b", 1, 1000) }, C2, 4) == nil and Md.Strength({ 1000, 1200 }) == 1100 + Md.DuoBonus, "three are not enough; a pair counts a little stronger")
+
+	local q = {}
+	for i = 1, 6 do
+		q[i] = addPlayer("Queuer" .. i, 3100 + i)
+	end
+	E.__STEP(0.6)
+	-- CASUAL 2V2: a party of two and two solo players
+	send(q[1], "PartyCreate")
+	send(q[2], "PartyJoin", PartyS.Of(q[1]).Code)
+	send(q[2], "PartyQueue", "Casual2")
+	check(q[2]:GetAttribute("Queue") ~= "Casual2", "only the party's host can queue it")
+	send(q[1], "PartyQueue", "Casual1")
+	send(q[1], "PartyQueue", "Casual2")
+	check(q[1]:GetAttribute("Queue") == "Casual2" and q[2]:GetAttribute("Queue") == "Casual2" and Mk.Of(q[1]) == Mk.Of(q[2]), "a party queues together")
+	send(q[3], "Queue", "Casual2", 3)
+	send(q[4], "Queue", "Casual2", 4)
+	E.__STEP(Md.Tick + Md.FoundTime + 0.3)
+	local inst = MM.Of(q[1])
+	check(inst and inst.Size == 4 and inst.Kind == "online" and MM.Of(q[2]) == inst and MM.Of(q[3]) == inst and MM.Of(q[4]) == inst
+		and q[1]:GetAttribute("Side") == q[2]:GetAttribute("Side") and q[3]:GetAttribute("Side") == q[4]:GetAttribute("Side") and q[1]:GetAttribute("Side") ~= q[3]:GetAttribute("Side"), "CASUAL 2V2: friends on one side, the others against them")
+	E.__STEP(RD.VersusTime + RD.EntranceTime + RD.IntroTime + 0.2)
+	local before = q[3].Character.HumanoidRootPart.Position.X
+	Net.OnServerEvent:Fire(q[4], "Leave")
+	E.__STEP(0.1)
+	check(inst.Folder:GetAttribute("DuelPhase") == "fight" and MM.IsCpu(inst.Slots[4]) and MM.Of(q[3]) == inst and before, "2V2: a CPU plays on for whoever leaves")
+	for i = 1, 3 do
+		Net.OnServerEvent:Fire(q[i], "Leave")
+	end
+	Net.OnServerEvent:Fire(q[2], "PartyLeave")
+	Net.OnServerEvent:Fire(q[1], "PartyLeave")
+	E.__STEP(0.6)
+	-- MATCH FOUND, then someone cancels: the other goes back in line with the time they had
+	send(q[1], "Queue", "Casual1", 1)
+	local at0 = q[1]:GetAttribute("QueueAt")
+	E.__STEP(2)
+	send(q[2], "Queue", "Casual1", 2)
+	E.__STEP(Md.Tick + 0.1)
+	check(q[1]:GetAttribute("QueueFound") == true, "found")
+	send(q[2], "Leave")
+	check(q[1]:GetAttribute("QueueFound") == false and q[1]:GetAttribute("Queue") == "Casual1" and q[1]:GetAttribute("QueueAt") == at0 and q[2]:GetAttribute("Queue") == "", "someone cancels a found match: the other keeps their place in line")
+	send(q[1], "Leave")
+	E.__STEP(0.6)
+	-- RANKED: closed until the tutorial is done and level 5
+	send(q[1], "Queue", "Ranked1", 1)
+	check(q[1]:GetAttribute("Queue") == "", "ranked is closed without the tutorial")
+	for i = 1, 2 do
+		local d = ProfileM.Get(q[i])
+		d.TutorialDone = true
+	end
+	E.__STEP(0.5)
+	send(q[1], "Queue", "Ranked1", 1)
+	check(q[1]:GetAttribute("Queue") == "", "and below level " .. Md.RankedLevel)
+	for i = 1, 2 do
+		ProfileM.Get(q[i]).Prog.Xp = 100000
+	end
+	E.__STEP(0.5)
+	send(q[1], "Queue", "Ranked1", 1)
+	check(q[1]:GetAttribute("Queue") == "Ranked1", "then it opens")
+	E.__STEP(Md.CpuAfter + 1)
+	send(q[1], "QueueCpu")
+	E.__STEP(3)
+	check(q[1]:GetAttribute("Queue") == "Ranked1", "ranked never offers a CPU")
+	send(q[2], "Queue", "Ranked1", 2)
+	E.__STEP(Md.Tick + Md.FoundTime + 0.3)
+	inst = MM.Of(q[1])
+	check(inst and inst.Ranked and MM.Of(q[2]) == inst, "RANKED 1V1 starts")
+	E.__STEP(RD.VersusTime + RD.EntranceTime + RD.IntroTime + 2)
+	-- a disconnect is held: the match pauses, the clock stops, and they come back as they were
+	local b2 = q[2].Character
+	b2:SetAttribute("Health", 44)
+	b2:SetAttribute("Meter", 30)
+	local s2 = q[2]:GetAttribute("Slot")
+	local leftClock = inst.Match.st.RoundEnd - DuelConfig.Now()
+	local function drop(p)
+		table.remove(E.__players, table.find(E.__players, p))
+		Players.PlayerRemoving:Fire(p)
+		p.Parent = nil
+	end
+	drop(q[2])
+	E.__STEP(0.2)
+	check(inst.Folder:GetAttribute("DuelPhase") == "fight" and (inst.Folder:GetAttribute("DuelPausedUntil") or 0) > DuelConfig.Now() + Md.Hold - 2 and not inst.Match:CanAct(), "a ranked disconnect: the match waits " .. Md.Hold .. " s")
+	E.__STEP(10)
+	local back = addPlayer("Queuer2", 3102)
+	E.__STEP(0.2)
+	local bb = back.Character
+	check(MM.Of(back) == inst and back:GetAttribute("Slot") == s2 and bb and bb:GetAttribute("Health") == 44 and bb:GetAttribute("Meter") == 30 and not bb:GetAttribute("Partner"), "back in time: the same seat, health and meter")
+	check(inst.Match:CanAct() and inst.Folder:GetAttribute("DuelPausedUntil") == 0 and math.abs((inst.Match.st.RoundEnd - DuelConfig.Now()) - leftClock) < 0.6, "and the clock goes on where it stopped")
+	drop(back)
+	E.__STEP(Md.Hold + 0.5)
+	check(inst.Folder:GetAttribute("DuelPhase") == "over" and inst.Folder:GetAttribute("DuelWinner") == q[1]:GetAttribute("Side"), "not back in time: the match is the other player's")
+	send(q[1], "Rematch")
+	check(inst.Folder:GetAttribute("DuelPhase") == "over", "no rematches in ranked")
+	send(q[1], "Leave")
+	E.__STEP(0.5)
+
+	-- ACROSS SERVERS: this server, and a pretend one that reads and writes the same shared lists
+	local realOn = Cross.On
+	Cross.On = function()
+		return true
+	end
+	local mem = E.__shared.MEM
+	local tp = E.__shared.TELEPORTS
+	send(q[3], "Queue", "Casual1", 5)
+	E.__STEP(2)
+	check(not (mem.DuelQueue1_Casual1 and next(mem.DuelQueue1_Casual1.data)), "this server's own players come first: not shared straight away")
+	E.__STEP(Md.Cross.After)
+	local L = mem.DuelQueue1_Casual1
+	local mineKey, mineRow = next(L.data)
+	check(mineRow and mineRow.U[1] == 3103 and mineRow.F[1] == 5 and mineRow.J == E.game.JobId, "after a while: on the shared list, UserId and fighter only")
+	-- a player on another server waits too: this server makes the match
+	L:SetAsync("other", { U = { 77001 }, F = { 9 }, S = 1000, T = E.os.time(), J = "server-2" }, 45, 1000)
+	E.__STEP(Md.Cross.Poll + 2)
+	local go = tp[#tp]
+	check(go and go.Players[1] == q[3] and go.Options.ReservedServerId and go.Data.m == go.Options.ReservedServerId, "matched across servers: sent to a reserved server")
+	local rec = go and mem.DuelMatch1.data[go.Data.m]
+	check(rec and rec.Ready and rec.Mode == "Casual1" and #rec.Seats == 2 and L.data.other.C == go.Data.m, "the record has both seats, and the other ticket is claimed for its own server to follow")
+	-- the other way round: another server claims ours
+	send(q[3], "Leave")
+	E.__STEP(0.6)
+	check(L.data[mineKey] == nil, "CANCEL takes the ticket off the shared list")
+	send(q[4], "Queue", "Casual1", 6)
+	E.__STEP(Md.Cross.After + 1)
+	local key4
+	for k, v in pairs(L.data) do
+		if v.U[1] == 3104 then
+			key4 = k
+		end
+	end
+	mem.DuelMatch1:SetAsync("their-match", { Mode = "Casual1", Ready = true, Seats = { { U = 77002, F = 2, S = 1 }, { U = 3104, F = 6, S = 2 } } }, 300)
+	L:UpdateAsync(key4, function(v, s)
+		v.C, v.CT = "their-match", E.os.time()
+		return v, s
+	end, 45)
+	E.__STEP(Md.Cross.Poll + 2)
+	check(tp[#tp].Players[1] == q[4] and tp[#tp].Options.ReservedServerId == "their-match", "claimed by another server: follow to its match")
+	send(q[4], "Leave")
+	-- on the match server: only the listed players get a seat, and it starts when both are there
+	check(not Cross.Arrive(q[5], "their-match") and not Cross.Arrive(q[5], "no-such-match") and not Cross.Arrive(q[5], 42), "nobody walks into a match that is not theirs")
+	Cross.Host = nil
+	mem.DuelMatch1:SetAsync("hosted", { Mode = "Casual1", Ready = true, Seats = { { U = 3105, F = 7, S = 1 }, { U = 3106, F = 8, S = 2 } } }, 300)
+	check(Cross.Arrive(q[5], "hosted") and q[5]:GetAttribute("QueueFound") == true and MM.Of(q[5]) == nil, "the first to arrive waits")
+	check(Cross.Arrive(q[6], "hosted"), "the second arrives")
+	E.__STEP(0.7)
+	inst = MM.Of(q[5])
+	check(inst and MM.Of(q[6]) == inst and q[5]:GetAttribute("Slot") == 1 and q[6].Character:GetAttribute("FighterId") == 8 and q[5]:GetAttribute("Queue") == "", "both there: the match starts with the fighters they picked")
+	send(q[5], "Leave")
+	send(q[6], "Leave")
+	-- nobody else comes
+	Cross.Host = nil
+	mem.DuelMatch1:SetAsync("empty", { Mode = "Casual1", Ready = true, Seats = { { U = 3105, F = 7, S = 1 }, { U = 77003, F = 8, S = 2 } } }, 300)
+	Cross.Arrive(q[5], "empty")
+	E.__STEP(Md.Cross.Arrive + 1)
+	check(MM.Of(q[5]) == nil and q[5]:GetAttribute("Queue") == "", "the other player never arrives: no match, no penalty")
+	Cross.Host = nil
+	-- the service is down: nobody is stuck and nothing breaks
+	E.__shared.MEM_FAIL = 50
+	send(q[3], "Queue", "Casual1", 1)
+	E.__STEP(Md.Cross.After + Md.Cross.Poll * 2)
+	send(q[4], "Queue", "Casual1", 2)
+	E.__STEP(Md.Tick + Md.FoundTime + 0.4)
+	check(MM.Of(q[3]) and MM.Of(q[3]) == MM.Of(q[4]), "shared lists down: this server still pairs its own players")
+	E.__shared.MEM_FAIL = 0
+	Cross.On = realOn
+	for i = 1, 6 do
+		if q[i].Parent then
+			Net.OnServerEvent:Fire(q[i], "Leave")
+		end
+	end
+	E.__STEP(0.6)
+	errors("online modes")
 end
 
 -- KNOCKOUT (master plan 7): VS CPU on the Knockout ruleset: open stage with platforms, damage percent,
@@ -35562,7 +37007,7 @@ do -- PARTY on screen: PLAY > PARTY, create, a friend joins, 2V2 with a CPU seat
 	E.__STEP(0.5)
 	Menu.Go("Play")
 	settle()
-	click(gui:FindFirstChild("Play").Stage.Box.Grid.Btn_PARTY)
+	click(gui:FindFirstChild("Play").Stage.Box.Grid.Btn_PRIVATEMATCH)
 	settle()
 	local pb = gui:FindFirstChild("Party").Stage.Box
 	check(Menu.Current == "Party" and pb.Out.Visible and not pb.In.Visible, "PARTY: not in one yet, CREATE or JOIN WITH A CODE")
@@ -35703,7 +37148,7 @@ do -- the whole run: no server request, match loop or CPU failed (they only warn
 	local bad = {}
 	for _, l in ipairs(E.__shared.LOG) do
 		l = tostring(l)
-		if l:find("[Duels]", 1, true) and l:find("failed", 1, true) and not (l:find("simulated", 1, true) or l:find("broken ", 1, true) or l:find("test failed: x", 1, true)) then -- (the ones tests cause on purpose)
+		if l:find("[Duels]", 1, true) and l:find("failed", 1, true) and not (l:find("simulated", 1, true) or l:find("broken ", 1, true) or l:find("test failed: x", 1, true) or l:find("(mock)", 1, true)) then -- (the ones tests cause on purpose)
 			table.insert(bad, l)
 		end
 	end

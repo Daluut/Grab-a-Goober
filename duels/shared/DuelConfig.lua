@@ -972,7 +972,6 @@ end
 -- ONLINE: waiting alone for an opponent, after this many seconds you are offered a CPU match instead
 -- (always shown as a CPU). LEADERBOARDS: online wins and the best online win streak (Duels.Leaderboard)
 DuelConfig.Online = {
-	CpuOfferAfter = 20,
 	Boards = { { Id = "Wins", Name = "ONLINE WINS", Store = "DuelBoardWins_v1" }, { Id = "Streak", Name = "BEST WIN STREAK", Store = "DuelBoardStreak_v1" } },
 	BoardSize = 50, -- rows shown
 	BoardRefresh = 120, -- seconds a fetched board is kept before asking the DataStore again
