@@ -409,7 +409,8 @@ local function land(attacker, victim, face, info)
 			info.HitStun *= stunMul
 			info.Meter = (info.Meter or 6) * stunMul
 		end
-		local stat = DuelConfig.StatMul(attacker:GetAttribute("FighterId"), "Power") / DuelConfig.StatMul(victim:GetAttribute("FighterId"), "Defence")
+		local who = DuelConfig.Roster[attacker:GetAttribute("FighterId") or 0]
+		local stat = (who and DuelConfig.Trim[who.Name] or 1) * DuelConfig.StatMul(attacker:GetAttribute("FighterId"), "Power") / DuelConfig.StatMul(victim:GetAttribute("FighterId"), "Defence")
 		local dmg = math.max(1, math.floor(info.Damage * scale * stat * (caught == "Counter" and C.Counter.Damage or 1) + 0.5))
 		if ko then
 			victim:SetAttribute("Percent", (victim:GetAttribute("Percent") or 0) + dmg)

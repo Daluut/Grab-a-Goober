@@ -637,7 +637,7 @@ refresh = function()
 		end
 		b.BackgroundColor3 = on and (key == "Robux" and PURPLE or key == "Locker" and C.Blue or C.Gold) or SLATE
 		b.Label.TextColor3 = on and C.Paper or MUTED
-		Kit.tint(b.Icon, on and C.Paper or MUTED)
+		Kit.tint(ui.TabIcons[key], on and C.Paper or MUTED)
 	end
 	for key, b in pairs(ui.Tabs) do
 		if not shown[key] then
@@ -807,7 +807,7 @@ function ShopScreen.Build(r, stage, remote)
 	lips(banner)
 	stroke(Kit.text(banner, { Name = "Title", Text = "SHOP", ZIndex = 5, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromScale(0.8, 0.62) }), 3)
 	-- CATEGORIES down the left
-	ui.Tabs = {}
+	ui.Tabs, ui.TabIcons = {}, {} -- (the icons by reference: a phone's layout takes them off their tabs)
 	for _, key in ipairs(ORDER) do
 		local cat = CATS[key]
 		local b = Kit.make("TextButton", { Name = "Tab_" .. key:upper(), Text = "", AutoButtonColor = true, BackgroundColor3 = SLATE, Size = UDim2.fromScale(0.15, 0.07), Visible = false }, box)
@@ -825,7 +825,7 @@ function ShopScreen.Build(r, stage, remote)
 			UISound.Play("Move")
 			refresh()
 		end)
-		ui.Tabs[key] = b
+		ui.Tabs[key], ui.TabIcons[key] = b, ic
 	end
 	-- THE TOP BAR: your coins, search, the owned filter
 	local bar = Kit.make("Frame", { Name = "TopBar", BackgroundColor3 = WIN_DARK, Position = UDim2.fromScale(0.19, 0.09), Size = UDim2.fromScale(0.79, 0.075) }, box)

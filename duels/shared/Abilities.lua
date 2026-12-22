@@ -189,12 +189,12 @@ Abilities.List = {
 		Q = { Name = "PISTON PUNCH", Kind = "Charge", Text = "Hold it: the longer, the harder", Sound = "Piston", Cooldown = 5,
 			Startup = 0.1, Active = 0.1, Recovery = 0.34, Drive = { { 0.04, 0.2, 4 } }, Charge = { Max = 0.8, Damage = 2.2, Knock = 1.9 },
 			Steps = {
-				{ At = 0.1, Window = 0.1, Hit = { Reach = 3.7, Height = 3.6, Damage = 9, Knock = 11, KnockUp = 6, HitStun = 0.52, Look = "Piston", ChargedLook = "PistonBig" } },
+				{ At = 0.1, Window = 0.1, Hit = { Reach = 3.7, Height = 3.6, Damage = 10, Knock = 11, KnockUp = 6, HitStun = 0.52, Look = "Piston", ChargedLook = "PistonBig" } },
 			}, Cpu = { Near = 0, Far = 5 } },
 		E = { Name = "SPRING UPPER", Kind = "Rise", Text = "A coiled jump that carries them high", Sound = "Spring", Cooldown = 4.5,
 			Startup = 0.14, Active = 0.2, Recovery = 0.34, Drive = { { 0.14, 0.34, 2 } }, Kicks = { { 0.14, 29 } },
 			Steps = {
-				{ At = 0.14, Window = 0.2, Hit = { Reach = 3.2, Rows = { 0.6, 6 }, Damage = 11, Knock = 4, KnockUp = 30, HitStun = 0.72, Look = "Piston" } },
+				{ At = 0.14, Window = 0.2, Hit = { Reach = 3.2, Rows = { 0.6, 6 }, Damage = 13, Knock = 4, KnockUp = 30, HitStun = 0.72, Look = "Piston" } },
 			}, Cpu = { Near = 0, Far = 3.6, Air = true } },
 	},
 	AUREL = {
@@ -223,16 +223,16 @@ Abilities.List = {
 			}, Cpu = { Near = 0, Far = 8, Threat = true } },
 	},
 	GRIMHOLD = {
-		Q = { Name = "SHOCKWAVE", Kind = "Shot", Text = "The hammer sends a wave along the floor", Sound = "Quake", Cooldown = 5,
+		Q = { Name = "SHOCKWAVE", Kind = "Shot", Text = "The hammer sends a wave along the floor", Sound = "Quake", Cooldown = 6,
 			Startup = 0.26, Active = 0.06, Recovery = 0.38, Cues = { { At = 0.24, Fx = "Crack", Time = 0.2, Ahead = 2 } },
 			Steps = {
-				{ At = 0.26, Shot = { Speed = 23, Range = 16, Radius = 1.1, Ground = true, Damage = 12, Knock = 7, KnockUp = 18, HitStun = 0.6, Look = "Quake" } },
+				{ At = 0.26, Shot = { Speed = 23, Range = 16, Radius = 1.1, Ground = true, Damage = 9, Knock = 9, KnockUp = 12, HitStun = 0.48, Look = "Quake" } },
 			}, Cpu = { Near = 4, Far = 14 } },
 		E = { Name = "ANVIL DROP", Kind = "Slam", Text = "Leaps in and lands on both sides", Sound = "Quake", Cooldown = 7,
-			Startup = 0.16, Active = 0.66, Recovery = 0.4, Drive = { { 0.16, 0.6, 6.5 } }, Kicks = { { 0.16, 33 }, { 0.56, -62 } },
+			Startup = 0.16, Active = 0.66, Recovery = 0.5, Drive = { { 0.16, 0.6, 6.5 } }, Kicks = { { 0.16, 33 }, { 0.56, -62 } },
 			Show = { { 0, "crouch_idle" }, { 0.16, "rise" }, { 0.5, "Spike", 1, 3 }, { 0.78, "special2", 3 } },
 			Steps = {
-				{ At = 0.58, Land = { Until = 1.3, Hit = { Reach = 4.2, Both = true, Height = 2.6, Damage = 16, Knock = 11, KnockUp = 16, HitStun = 0.66, Look = "Quake" } } },
+				{ At = 0.58, Land = { Until = 1.3, Hit = { Reach = 3.8, Both = true, Height = 2.6, Damage = 12, Knock = 11, KnockUp = 16, HitStun = 0.56, Look = "Quake" } } },
 			}, Cpu = { Near = 4, Far = 9 } },
 	},
 	TESSHIN = {
@@ -247,18 +247,18 @@ Abilities.List = {
 			Steps = {}, Cpu = { Near = 0, Far = 4, Threat = true } },
 	},
 	KAGE = {
-		Q = { Name = "SHADOW STEP", Kind = "Blink", Text = "Steps behind them and strikes", Sound = "Shadow", Cooldown = 5.5,
+		Q = { Name = "SHADOW STEP", Kind = "Blink", Text = "Steps behind them and strikes", Sound = "Shadow", Cooldown = 4.5,
 			Startup = 0.34, Active = 0.08, Recovery = 0.32, Invuln = { 0.1, 0.24 }, Cues = { { At = 0, Fx = "Shadows", Time = 0.2 } },
 			Steps = {
 				{ At = 0.14, Blink = { To = "Behind", Range = 12, Dist = 2.4 } },
-				{ At = 0.34, Hit = { Reach = 3.6, Height = 3.6, Damage = 11, Knock = 9, KnockUp = 6, HitStun = 0.56, Look = "ShadowSlash" } },
+				{ At = 0.34, Hit = { Reach = 3.8, Height = 3.6, Damage = 15, Knock = 9, KnockUp = 6, HitStun = 0.56, Look = "ShadowSlash" } },
 			}, Cpu = { Near = 3, Far = 11 } },
 		E = { Name = "TWIN RISE", Kind = "Rise", Text = "Two rising cuts, one after the other", Sound = "Blade", Cooldown = 5,
 			Startup = 0.1, Active = 0.3, Recovery = 0.34, Drive = { { 0.1, 0.36, 1.6 } }, Kicks = { { 0.1, 23 } },
 			Show = { { 0, "Launch" }, { 0.24, "special2" } },
 			Steps = {
-				{ At = 0.1, Hit = { Reach = 3.2, Rows = { 0.6, 6 }, Damage = 6, Knock = 2, KnockUp = 23, HitStun = 0.6, Look = "ShadowSlash" } },
-				{ At = 0.29, Window = 0.1, Hit = { Reach = 3.4, Rows = { -1, 6 }, Damage = 7, Knock = 5, KnockUp = 22, HitStun = 0.62, Look = "ShadowSlash" } },
+				{ At = 0.1, Hit = { Reach = 3.2, Rows = { 0.6, 6 }, Damage = 7, Knock = 2, KnockUp = 23, HitStun = 0.6, Look = "ShadowSlash" } },
+				{ At = 0.29, Window = 0.1, Hit = { Reach = 3.4, Rows = { -1, 6 }, Damage = 9, Knock = 5, KnockUp = 22, HitStun = 0.62, Look = "ShadowSlash" } },
 			}, Cpu = { Near = 0, Far = 3.4, Air = true } },
 	},
 	VESPER = {

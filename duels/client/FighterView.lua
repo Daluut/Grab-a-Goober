@@ -329,6 +329,9 @@ function FighterView:Past(pos, lag, t)
 end
 
 function FighterView:Update(now, opponentX)
+	if not self.Gui then
+		return -- (replaced by a newer view of the same body: one bad view must never stop the others)
+	end
 	local root = self.Root
 	if not root.Parent then
 		return nil

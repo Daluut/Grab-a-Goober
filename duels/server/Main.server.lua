@@ -33,6 +33,8 @@ local Rig = require(script.Parent:WaitForChild("Rig"))
 local Combat = require(script.Parent:WaitForChild("Combat"))
 local Sparring = require(script.Parent:WaitForChild("Sparring"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
+local Analytics = require(script.Parent:WaitForChild("Analytics"))
+local TutorialConfig = require(RS.Duels:WaitForChild("TutorialConfig"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
 local Security = require(script.Parent:WaitForChild("Security"))
 local MatchManager = require(script.Parent:WaitForChild("MatchManager"))
@@ -113,6 +115,10 @@ local function join(player)
 		Purchases.CheckPasses(player)
 		Purchases.CheckClub(player)
 		Reports.Join(player)
+		local d = Profile.Get(player)
+		if d and not d.TutorialDone then
+			Analytics.Onboard(player, 1, "Joined")
+		end
 	end
 end
 
@@ -207,6 +213,8 @@ function Handlers.Queue(player, modeId, n)
 	if not ok then
 		Net:FireClient(player, "PartyNote", why)
 		Net:FireClient(player, "QueueNo", why)
+	else
+		Analytics.Event(player, "ModeChosen", 1, mode.Id)
 	end
 end
 
@@ -236,7 +244,11 @@ local function private(player, n, kind, mapId, rules)
 	end
 	picked(player)
 	leave(player)
-	return MatchManager.Private(player, n, kind, mapId, rules), n
+	local inst = MatchManager.Private(player, n, kind, mapId, rules)
+	if inst then
+		Analytics.Event(player, "ModeChosen", 1, rules == "Knockout" and "Knockout" or kind)
+	end
+	return inst, n
 end
 
 -- TRAINING (practice): you against the opponent you chose, who fights back at the chosen level; no rounds
@@ -332,11 +344,20 @@ Lessons.Init({
 	Paid = function(player)
 		Rewards.Tutorial(player) -- (once per profile)
 	end,
+	Step = function(player, id)
+		local steps = TutorialConfig.Steps
+		local n = #steps + 1
+		for i, s in ipairs(steps) do
+			n = s.Id == id and i or n
+		end
+		Analytics.Onboard(player, n + 1, id) -- (step 1 is joining; Roblox counts a repeated step once)
+	end,
 })
 
 -- the first-visit prompt on the home page: SKIP (remembered; the tutorial stays on the menu)
 function Handlers.TutorialSkip(player)
 	Profile.SkipTutorial(player)
+	Analytics.Event(player, "TutorialSkipped", 1, player:GetAttribute("TutStep") or 0)
 end
 
 -- SHOP
@@ -788,6 +809,9 @@ MatchManager.Init(Net, {
 	end,
 	-- out of a running online match (never counted while the whole server is closing)
 	Left = function(inst, player, _, phase, hold)
+		if not closing then
+			Analytics.Event(player, "MatchLeft", 1, inst.Mode and inst.Mode.Id or inst.Kind, why[player] or (hold and "disconnect" or "leave"))
+		end
 		for _, row in ipairs(inst.Log and inst.Log.Players or {}) do
 			row.Left = row.Left or row.Id == player.UserId
 		end
@@ -852,6 +876,7 @@ MatchManager.Init(Net, {
 					setArcade(o, a.Stage, #a.Ladder, c.Clear and "clear" or (won and "won" or "lost"))
 				end
 				Rewards.Match(o, c)
+				Analytics.Event(o, "MatchSeconds", math.floor(seconds or 0), c.Mode, c.Fighter, won and "Won" or champ == 0 and "Draw" or "Lost")
 				boards(o)
 				if c.Clear then
 					Progress.Arcade(o, c.Fighter)

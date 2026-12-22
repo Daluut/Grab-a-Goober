@@ -602,6 +602,9 @@ function DuelConfig.StatMul(fighterId, stat)
 	local v = r and r.Stats and r.Stats[stat] or 3
 	return 1 + (v - 3) * DuelConfig.StatStep
 end
+-- BALANCE TRIM: damage dealt, on top of the stats, found with tools/duel_balance.py (CPU against CPU: docs/BALANCE.md)
+-- so nobody wins far more or less than half. Change a number, run the tool again. 1 = untouched
+DuelConfig.Trim = { KODI = 1.01, VOLT = 0.94, GANTO = 0.99, ODO = 1.15, BRAKKA = 0.93, SEIRYU = 0.85, MARLO = 1.06, NYX = 1.15, RIME = 1.15, LIN = 1.02, TINK = 1.15, AUREL = 0.97, PIP = 1.09, GRIMHOLD = 0.80, TESSHIN = 0.97, KAGE = 1.15, VESPER = 1.04 }
 DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as locked
 DuelConfig.RosterCols = 6
 

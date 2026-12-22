@@ -1,6 +1,6 @@
 # Audio upload checklist (Anime Duels)
 
-**Status: all 29 uploaded and set (Dec 18).** Every sound is already made and is in the repo. Any ID left at 0 stays silent, and nothing breaks.
+**Status of this batch: all 29 uploaded and set (Dec 18).** Newer sounds: `docs/AUDIO_LIST.md`. Every sound is already made and is in the repo. Any ID left at 0 stays silent, and nothing breaks.
 Upload each file at **create.roblox.com → Creations → Development Items → Audio → Upload Asset**, copy its ID,
 and paste it where the table says. Or send the IDs to Claude and they get put in for you.
 
@@ -36,5 +36,4 @@ and paste it where the table says. Or send the IDs to Claude and they get put in
 | wipe.wav | Wipe |
 | back.wav | Back |
 
-## Not made yet
-- A music track and an ambience loop for each stage (`Music` / `Ambience` in `duels/shared/Maps/<Id>.lua`; 0 = the stage plays Battle).
+**The complete, current list (every key, file and status) is `docs/AUDIO_LIST.md`.** This page is the December 18 batch only.

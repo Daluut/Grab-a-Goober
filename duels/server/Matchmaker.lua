@@ -18,6 +18,7 @@
 	Pool(player) -> "" | "Low" (only meet inside their pool), Delay(player) -> seconds before they are paired,
 	Start(mode, seats) -> true when the match started, Dodged(player, mode), Cross (Duels.CrossServer, optional)
 ]]
+local Analytics = require(script.Parent:WaitForChild("Analytics"))
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 local RS = game:GetService("ReplicatedStorage")
@@ -118,6 +119,7 @@ function Matchmaker.Leave(player, why)
 	end
 	local f = t.Found and found[t]
 	drop(t)
+	Analytics.Event(player, "QueueSeconds", math.floor(now() - t.At), t.Mode.Id, "Left")
 	for _, p in ipairs(t.Players) do
 		if p ~= player then
 			note(p, player.DisplayName:upper() .. (why or " LEFT THE QUEUE"))
@@ -191,7 +193,14 @@ local function start(f)
 			hooks.Cross.Withdraw(t)
 		end
 	end
-	if not hooks.Start(mode, seats) then -- every arena is in use: back in line, same waiting time
+	local waited = now()
+	local ok = hooks.Start(mode, seats)
+	for _, t in ipairs(ok and f.All or {}) do
+		for _, p in ipairs(t.Players) do
+			Analytics.Event(p, "QueueSeconds", math.floor(waited - t.At), mode.Id, "Found")
+		end
+	end
+	if not ok then -- every arena is in use: back in line, same waiting time
 		for _, t in ipairs(f.All) do
 			table.insert(queues[mode.Id], t)
 			for _, p in ipairs(t.Players) do

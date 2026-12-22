@@ -95,7 +95,22 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - Private servers cannot be sold from inside the game: turn them on in the Creator Hub (Experience > Access).
 - Test it in Studio: ADMIN > SEASON > TEST ON, then +10000 XP and PREMIUM ON.
 
+## UI redesign (Phase 14): designed, waiting for the owner
+- The twelve designs are pictures in `docs/ui/` (principles: `docs/ui/README.md`; drawn by `tools/ui_design.py`). None is built in the game yet: the brief wants the owner's look first.
+- A Figma file exists but the designs could not be put into it: the session's network does not allow Figma's upload host.
+
+## Analytics
+- `duels/server/Analytics.lua`: tutorial funnel, mode choice, queue times, leaves per mode, pick and win by fighter, battle pass tiers. Roblox's own dashboard (Creator Hub > Analytics > Funnels / Custom). No personal data; nothing sent from Studio; tested with a stand-in only, since Roblox itself is needed to see it arrive.
+
+## Balance
+- `python3 tools/duel_balance.py <luau>` plays CPU against CPU and writes `docs/BALANCE.md` (about a minute). `DuelConfig.Trim` is each fighter's damage multiplier from it; ability numbers are in `Abilities.lua`.
+- It shows how the CPU does with each fighter, not how good players do. Real win rates: the MatchSeconds event above.
+
 ## YOU MUST UPLOAD / CREATE (running list)
+- Every sound and its key: `docs/AUDIO_LIST.md`. 4 stages still have no ambience loop made (BloodmoonThrone, PracticeHall, ShatteredRealm, SunkenTemple).
+- `assets/ui/rank_emblems.png` -> `RankConfig.EmblemSheet` (optional: drawn by the game until then).
+- Ranked seasons: `RankConfig.SeasonStart` (0 = the season never resets).
+- Fighter art: `docs/SPRITE_LIST.md`, one ready prompt per strip in `docs/sprites/`.
 - 22 ability sounds, `assets/duels/audio/sfx/`: claw roar zap beam palm seed cleave seal lantern punch blink ice bell piston charge spring wing ink quake blade shadow knife (.ogg) -> `DuelConfig.Sfx` keys of the same names. Until then an uploaded sound stands in (`DuelConfig.SfxStandIn`).
 - 3 effect sounds, same folder: counter_hit -> `CounterHit`, land_heavy -> `LandHeavy`, combo -> `Combo`.
 - 4 season skins, `assets/duels/v2/skins/SkinS1Kage_1.png`, `SkinS1Tesshin_1.png`, `SkinS1Aurel_1.png`, `SkinS1Pip_1.png`: each id into that skin's `Sheets = { 0 }` in `duels/shared/Cosmetics.lua`.

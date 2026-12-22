@@ -1890,12 +1890,12 @@ Abilities.List = {
 		Q = { Name = "PISTON PUNCH", Kind = "Charge", Text = "Hold it: the longer, the harder", Sound = "Piston", Cooldown = 5,
 			Startup = 0.1, Active = 0.1, Recovery = 0.34, Drive = { { 0.04, 0.2, 4 } }, Charge = { Max = 0.8, Damage = 2.2, Knock = 1.9 },
 			Steps = {
-				{ At = 0.1, Window = 0.1, Hit = { Reach = 3.7, Height = 3.6, Damage = 9, Knock = 11, KnockUp = 6, HitStun = 0.52, Look = "Piston", ChargedLook = "PistonBig" } },
+				{ At = 0.1, Window = 0.1, Hit = { Reach = 3.7, Height = 3.6, Damage = 10, Knock = 11, KnockUp = 6, HitStun = 0.52, Look = "Piston", ChargedLook = "PistonBig" } },
 			}, Cpu = { Near = 0, Far = 5 } },
 		E = { Name = "SPRING UPPER", Kind = "Rise", Text = "A coiled jump that carries them high", Sound = "Spring", Cooldown = 4.5,
 			Startup = 0.14, Active = 0.2, Recovery = 0.34, Drive = { { 0.14, 0.34, 2 } }, Kicks = { { 0.14, 29 } },
 			Steps = {
-				{ At = 0.14, Window = 0.2, Hit = { Reach = 3.2, Rows = { 0.6, 6 }, Damage = 11, Knock = 4, KnockUp = 30, HitStun = 0.72, Look = "Piston" } },
+				{ At = 0.14, Window = 0.2, Hit = { Reach = 3.2, Rows = { 0.6, 6 }, Damage = 13, Knock = 4, KnockUp = 30, HitStun = 0.72, Look = "Piston" } },
 			}, Cpu = { Near = 0, Far = 3.6, Air = true } },
 	},
 	AUREL = {
@@ -1924,16 +1924,16 @@ Abilities.List = {
 			}, Cpu = { Near = 0, Far = 8, Threat = true } },
 	},
 	GRIMHOLD = {
-		Q = { Name = "SHOCKWAVE", Kind = "Shot", Text = "The hammer sends a wave along the floor", Sound = "Quake", Cooldown = 5,
+		Q = { Name = "SHOCKWAVE", Kind = "Shot", Text = "The hammer sends a wave along the floor", Sound = "Quake", Cooldown = 6,
 			Startup = 0.26, Active = 0.06, Recovery = 0.38, Cues = { { At = 0.24, Fx = "Crack", Time = 0.2, Ahead = 2 } },
 			Steps = {
-				{ At = 0.26, Shot = { Speed = 23, Range = 16, Radius = 1.1, Ground = true, Damage = 12, Knock = 7, KnockUp = 18, HitStun = 0.6, Look = "Quake" } },
+				{ At = 0.26, Shot = { Speed = 23, Range = 16, Radius = 1.1, Ground = true, Damage = 9, Knock = 9, KnockUp = 12, HitStun = 0.48, Look = "Quake" } },
 			}, Cpu = { Near = 4, Far = 14 } },
 		E = { Name = "ANVIL DROP", Kind = "Slam", Text = "Leaps in and lands on both sides", Sound = "Quake", Cooldown = 7,
-			Startup = 0.16, Active = 0.66, Recovery = 0.4, Drive = { { 0.16, 0.6, 6.5 } }, Kicks = { { 0.16, 33 }, { 0.56, -62 } },
+			Startup = 0.16, Active = 0.66, Recovery = 0.5, Drive = { { 0.16, 0.6, 6.5 } }, Kicks = { { 0.16, 33 }, { 0.56, -62 } },
 			Show = { { 0, "crouch_idle" }, { 0.16, "rise" }, { 0.5, "Spike", 1, 3 }, { 0.78, "special2", 3 } },
 			Steps = {
-				{ At = 0.58, Land = { Until = 1.3, Hit = { Reach = 4.2, Both = true, Height = 2.6, Damage = 16, Knock = 11, KnockUp = 16, HitStun = 0.66, Look = "Quake" } } },
+				{ At = 0.58, Land = { Until = 1.3, Hit = { Reach = 3.8, Both = true, Height = 2.6, Damage = 12, Knock = 11, KnockUp = 16, HitStun = 0.56, Look = "Quake" } } },
 			}, Cpu = { Near = 4, Far = 9 } },
 	},
 	TESSHIN = {
@@ -1948,18 +1948,18 @@ Abilities.List = {
 			Steps = {}, Cpu = { Near = 0, Far = 4, Threat = true } },
 	},
 	KAGE = {
-		Q = { Name = "SHADOW STEP", Kind = "Blink", Text = "Steps behind them and strikes", Sound = "Shadow", Cooldown = 5.5,
+		Q = { Name = "SHADOW STEP", Kind = "Blink", Text = "Steps behind them and strikes", Sound = "Shadow", Cooldown = 4.5,
 			Startup = 0.34, Active = 0.08, Recovery = 0.32, Invuln = { 0.1, 0.24 }, Cues = { { At = 0, Fx = "Shadows", Time = 0.2 } },
 			Steps = {
 				{ At = 0.14, Blink = { To = "Behind", Range = 12, Dist = 2.4 } },
-				{ At = 0.34, Hit = { Reach = 3.6, Height = 3.6, Damage = 11, Knock = 9, KnockUp = 6, HitStun = 0.56, Look = "ShadowSlash" } },
+				{ At = 0.34, Hit = { Reach = 3.8, Height = 3.6, Damage = 15, Knock = 9, KnockUp = 6, HitStun = 0.56, Look = "ShadowSlash" } },
 			}, Cpu = { Near = 3, Far = 11 } },
 		E = { Name = "TWIN RISE", Kind = "Rise", Text = "Two rising cuts, one after the other", Sound = "Blade", Cooldown = 5,
 			Startup = 0.1, Active = 0.3, Recovery = 0.34, Drive = { { 0.1, 0.36, 1.6 } }, Kicks = { { 0.1, 23 } },
 			Show = { { 0, "Launch" }, { 0.24, "special2" } },
 			Steps = {
-				{ At = 0.1, Hit = { Reach = 3.2, Rows = { 0.6, 6 }, Damage = 6, Knock = 2, KnockUp = 23, HitStun = 0.6, Look = "ShadowSlash" } },
-				{ At = 0.29, Window = 0.1, Hit = { Reach = 3.4, Rows = { -1, 6 }, Damage = 7, Knock = 5, KnockUp = 22, HitStun = 0.62, Look = "ShadowSlash" } },
+				{ At = 0.1, Hit = { Reach = 3.2, Rows = { 0.6, 6 }, Damage = 7, Knock = 2, KnockUp = 23, HitStun = 0.6, Look = "ShadowSlash" } },
+				{ At = 0.29, Window = 0.1, Hit = { Reach = 3.4, Rows = { -1, 6 }, Damage = 9, Knock = 5, KnockUp = 22, HitStun = 0.62, Look = "ShadowSlash" } },
 			}, Cpu = { Near = 0, Far = 3.4, Air = true } },
 	},
 	VESPER = {
@@ -3308,6 +3308,9 @@ function DuelConfig.StatMul(fighterId, stat)
 	local v = r and r.Stats and r.Stats[stat] or 3
 	return 1 + (v - 3) * DuelConfig.StatStep
 end
+-- BALANCE TRIM: damage dealt, on top of the stats, found with tools/duel_balance.py (CPU against CPU: docs/BALANCE.md)
+-- so nobody wins far more or less than half. Change a number, run the tool again. 1 = untouched
+DuelConfig.Trim = { KODI = 1.01, VOLT = 0.94, GANTO = 0.99, ODO = 1.15, BRAKKA = 0.93, SEIRYU = 0.85, MARLO = 1.06, NYX = 1.15, RIME = 1.15, LIN = 1.02, TINK = 1.15, AUREL = 0.97, PIP = 1.09, GRIMHOLD = 0.80, TESSHIN = 0.97, KAGE = 1.15, VESPER = 1.04 }
 DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as locked
 DuelConfig.RosterCols = 6
 
@@ -8886,6 +8889,68 @@ end
 
 return Admin
 ]==],
+["Analytics"] = [==[--[[
+	ANALYTICS  (ServerScriptService.Duels.Analytics)   what players do, counted on Roblox's own dashboard
+	(Creator Hub > your experience > Analytics > Funnels and Custom). Counts and times only: no names, no chat, no
+	ids, nothing about the person. Studio sends nothing.
+
+	What is sent (Roblox: AnalyticsService LogOnboardingFunnelStepEvent and LogCustomEvent, three breakdowns at most):
+	  Onboarding funnel   a new player joined, then each tutorial step, then the tutorial done
+	  TutorialSkipped     the player skipped it                                              by step
+	  ModeChosen          a queue, VS CPU, Arcade, Training, a private match                 by mode
+	  QueueSeconds        how long a queue took (value = seconds)                            by mode, Found | Left
+	  MatchSeconds        a finished match (value = seconds): count it for pick rates,       by mode, fighter,
+	                      filter Won for win rates                                              Won | Lost | Draw
+	  MatchLeft           somebody left a match early                                        by mode, reason
+	  SeasonTier          a battle pass tier reached (value = the tier)                      by Free | Premium
+
+	Analytics.Onboard(player, step, name)    Analytics.Event(player, name, value, a, b, c)
+	Analytics.Sink = fn(player, kind, name, value, fields)   what sends (replaced in the tests)
+	Never more than the server's share of Roblox's limit (120 a minute + 20 a player): the rest is dropped.
+]]
+local AnalyticsService = game:GetService("AnalyticsService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+local Analytics = { PerMinute = 40, PerPlayer = 15 }
+local since, sent = 0, 0
+
+function Analytics.Sink(player, kind, name, value, fields)
+	if RunService:IsStudio() then
+		return
+	end
+	if kind == "Onboarding" then
+		AnalyticsService:LogOnboardingFunnelStepEvent(player, value, name)
+	else
+		AnalyticsService:LogCustomEvent(player, name, value, fields)
+	end
+end
+
+local function send(player, kind, name, value, fields)
+	if os.clock() - since >= 60 then
+		since, sent = os.clock(), 0
+	end
+	if sent >= Analytics.PerMinute + Analytics.PerPlayer * #Players:GetPlayers() then
+		return
+	end
+	sent += 1
+	pcall(Analytics.Sink, player, kind, name, value, fields) -- (counting never breaks the game)
+end
+
+function Analytics.Onboard(player, step, name)
+	send(player, "Onboarding", name, step)
+end
+
+function Analytics.Event(player, name, value, ...)
+	local fields = {}
+	for i, v in ipairs({ ... }) do
+		fields[Enum.AnalyticsCustomFieldKeys["CustomField0" .. i].Name] = tostring(v)
+	end
+	send(player, "Custom", name, tonumber(value) or 1, fields)
+end
+
+return Analytics
+]==],
 ["Arena"] = [==[--[[
 	ARENA  (ServerScriptService.Duels.Arena)
 	The physical stage only: an invisible floor and two walls. Everything you see is drawn by the client
@@ -9374,7 +9439,8 @@ local function land(attacker, victim, face, info)
 			info.HitStun *= stunMul
 			info.Meter = (info.Meter or 6) * stunMul
 		end
-		local stat = DuelConfig.StatMul(attacker:GetAttribute("FighterId"), "Power") / DuelConfig.StatMul(victim:GetAttribute("FighterId"), "Defence")
+		local who = DuelConfig.Roster[attacker:GetAttribute("FighterId") or 0]
+		local stat = (who and DuelConfig.Trim[who.Name] or 1) * DuelConfig.StatMul(attacker:GetAttribute("FighterId"), "Power") / DuelConfig.StatMul(victim:GetAttribute("FighterId"), "Defence")
 		local dmg = math.max(1, math.floor(info.Damage * scale * stat * (caught == "Counter" and C.Counter.Damage or 1) + 0.5))
 		if ko then
 			victim:SetAttribute("Percent", (victim:GetAttribute("Percent") or 0) + dmg)
@@ -11474,6 +11540,8 @@ local Rig = require(script.Parent:WaitForChild("Rig"))
 local Combat = require(script.Parent:WaitForChild("Combat"))
 local Sparring = require(script.Parent:WaitForChild("Sparring"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
+local Analytics = require(script.Parent:WaitForChild("Analytics"))
+local TutorialConfig = require(RS.Duels:WaitForChild("TutorialConfig"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
 local Security = require(script.Parent:WaitForChild("Security"))
 local MatchManager = require(script.Parent:WaitForChild("MatchManager"))
@@ -11554,6 +11622,10 @@ local function join(player)
 		Purchases.CheckPasses(player)
 		Purchases.CheckClub(player)
 		Reports.Join(player)
+		local d = Profile.Get(player)
+		if d and not d.TutorialDone then
+			Analytics.Onboard(player, 1, "Joined")
+		end
 	end
 end
 
@@ -11648,6 +11720,8 @@ function Handlers.Queue(player, modeId, n)
 	if not ok then
 		Net:FireClient(player, "PartyNote", why)
 		Net:FireClient(player, "QueueNo", why)
+	else
+		Analytics.Event(player, "ModeChosen", 1, mode.Id)
 	end
 end
 
@@ -11677,7 +11751,11 @@ local function private(player, n, kind, mapId, rules)
 	end
 	picked(player)
 	leave(player)
-	return MatchManager.Private(player, n, kind, mapId, rules), n
+	local inst = MatchManager.Private(player, n, kind, mapId, rules)
+	if inst then
+		Analytics.Event(player, "ModeChosen", 1, rules == "Knockout" and "Knockout" or kind)
+	end
+	return inst, n
 end
 
 -- TRAINING (practice): you against the opponent you chose, who fights back at the chosen level; no rounds
@@ -11773,11 +11851,20 @@ Lessons.Init({
 	Paid = function(player)
 		Rewards.Tutorial(player) -- (once per profile)
 	end,
+	Step = function(player, id)
+		local steps = TutorialConfig.Steps
+		local n = #steps + 1
+		for i, s in ipairs(steps) do
+			n = s.Id == id and i or n
+		end
+		Analytics.Onboard(player, n + 1, id) -- (step 1 is joining; Roblox counts a repeated step once)
+	end,
 })
 
 -- the first-visit prompt on the home page: SKIP (remembered; the tutorial stays on the menu)
 function Handlers.TutorialSkip(player)
 	Profile.SkipTutorial(player)
+	Analytics.Event(player, "TutorialSkipped", 1, player:GetAttribute("TutStep") or 0)
 end
 
 -- SHOP
@@ -12229,6 +12316,9 @@ MatchManager.Init(Net, {
 	end,
 	-- out of a running online match (never counted while the whole server is closing)
 	Left = function(inst, player, _, phase, hold)
+		if not closing then
+			Analytics.Event(player, "MatchLeft", 1, inst.Mode and inst.Mode.Id or inst.Kind, why[player] or (hold and "disconnect" or "leave"))
+		end
 		for _, row in ipairs(inst.Log and inst.Log.Players or {}) do
 			row.Left = row.Left or row.Id == player.UserId
 		end
@@ -12293,6 +12383,7 @@ MatchManager.Init(Net, {
 					setArcade(o, a.Stage, #a.Ladder, c.Clear and "clear" or (won and "won" or "lost"))
 				end
 				Rewards.Match(o, c)
+				Analytics.Event(o, "MatchSeconds", math.floor(seconds or 0), c.Mode, c.Fighter, won and "Won" or champ == 0 and "Draw" or "Lost")
 				boards(o)
 				if c.Clear then
 					Progress.Arcade(o, c.Fighter)
@@ -13227,6 +13318,7 @@ local function close(inst)
 	end
 	inst.Folder:Destroy()
 end
+MM.Close = close -- (a match without players, tools/duel_balance.py; matches with players end through MM.Leave)
 
 local function enter(inst, player, slot, fighter)
 	inst.Slots[slot] = player
@@ -13898,6 +13990,7 @@ return MM
 	Pool(player) -> "" | "Low" (only meet inside their pool), Delay(player) -> seconds before they are paired,
 	Start(mode, seats) -> true when the match started, Dodged(player, mode), Cross (Duels.CrossServer, optional)
 ]]
+local Analytics = require(script.Parent:WaitForChild("Analytics"))
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 local RS = game:GetService("ReplicatedStorage")
@@ -13998,6 +14091,7 @@ function Matchmaker.Leave(player, why)
 	end
 	local f = t.Found and found[t]
 	drop(t)
+	Analytics.Event(player, "QueueSeconds", math.floor(now() - t.At), t.Mode.Id, "Left")
 	for _, p in ipairs(t.Players) do
 		if p ~= player then
 			note(p, player.DisplayName:upper() .. (why or " LEFT THE QUEUE"))
@@ -14071,7 +14165,14 @@ local function start(f)
 			hooks.Cross.Withdraw(t)
 		end
 	end
-	if not hooks.Start(mode, seats) then -- every arena is in use: back in line, same waiting time
+	local waited = now()
+	local ok = hooks.Start(mode, seats)
+	for _, t in ipairs(ok and f.All or {}) do
+		for _, p in ipairs(t.Players) do
+			Analytics.Event(p, "QueueSeconds", math.floor(waited - t.At), mode.Id, "Found")
+		end
+	end
+	if not ok then -- every arena is in use: back in line, same waiting time
 		for _, t in ipairs(f.All) do
 			table.insert(queues[mode.Id], t)
 			for _, p in ipairs(t.Players) do
@@ -16881,6 +16982,7 @@ return SafeStore
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
+local Analytics = require(script.Parent:WaitForChild("Analytics"))
 
 local Cosmetics = DuelConfig.Cosmetics
 local Season = { Now = os.time }
@@ -16980,6 +17082,7 @@ function Season.AddXp(player, xp)
 	local after = Cosmetics.SeasonLevel(s.Xp, S)
 	if after > before then
 		send(player, { Kind = "Season", Level = after, Before = before })
+		Analytics.Event(player, "SeasonTier", after, s.Premium and "Premium" or "Free")
 	end
 end
 
@@ -24399,6 +24502,9 @@ function FighterView:Past(pos, lag, t)
 end
 
 function FighterView:Update(now, opponentX)
+	if not self.Gui then
+		return -- (replaced by a newer view of the same body: one bad view must never stop the others)
+	end
 	local root = self.Root
 	if not root.Parent then
 		return nil
@@ -36900,7 +37006,7 @@ refresh = function()
 		end
 		b.BackgroundColor3 = on and (key == "Robux" and PURPLE or key == "Locker" and C.Blue or C.Gold) or SLATE
 		b.Label.TextColor3 = on and C.Paper or MUTED
-		Kit.tint(b.Icon, on and C.Paper or MUTED)
+		Kit.tint(ui.TabIcons[key], on and C.Paper or MUTED)
 	end
 	for key, b in pairs(ui.Tabs) do
 		if not shown[key] then
@@ -37070,7 +37176,7 @@ function ShopScreen.Build(r, stage, remote)
 	lips(banner)
 	stroke(Kit.text(banner, { Name = "Title", Text = "SHOP", ZIndex = 5, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromScale(0.8, 0.62) }), 3)
 	-- CATEGORIES down the left
-	ui.Tabs = {}
+	ui.Tabs, ui.TabIcons = {}, {} -- (the icons by reference: a phone's layout takes them off their tabs)
 	for _, key in ipairs(ORDER) do
 		local cat = CATS[key]
 		local b = Kit.make("TextButton", { Name = "Tab_" .. key:upper(), Text = "", AutoButtonColor = true, BackgroundColor3 = SLATE, Size = UDim2.fromScale(0.15, 0.07), Visible = false }, box)
@@ -37088,7 +37194,7 @@ function ShopScreen.Build(r, stage, remote)
 			UISound.Play("Move")
 			refresh()
 		end)
-		ui.Tabs[key] = b
+		ui.Tabs[key], ui.TabIcons[key] = b, ic
 	end
 	-- THE TOP BAR: your coins, search, the owned filter
 	local bar = Kit.make("Frame", { Name = "TopBar", BackgroundColor3 = WIN_DARK, Position = UDim2.fromScale(0.19, 0.09), Size = UDim2.fromScale(0.79, 0.075) }, box)
@@ -40589,6 +40695,9 @@ end
 local RS = E.__service("ReplicatedStorage")
 mount(RS, "Duels", DUEL_SHARED)
 local DuelConfig = env.require(RS.Duels.DuelConfig)
+local function trimOf(body) -- the balance trim of this body's fighter (DuelConfig.Trim)
+	return DuelConfig.Trim[DuelConfig.Roster[body:GetAttribute("FighterId")].Name] or 1
+end
 -- the older checks were written against the original fighter art: real uploaded new-art sheets are put aside
 -- here and checked on their own in the NEW SPRITE FORMAT block
 local REAL_V2 = DuelConfig.Art.V2
@@ -42395,7 +42504,7 @@ local launchedHp = c4:GetAttribute("Health")
 send(p1, "Heavy", 1, "Up")
 check(c1:GetAttribute("Move") == "Launch", "UP + heavy on the ground is the launcher")
 E.__STEP(MV.Launch.Startup + 0.04)
-check(launchedHp - c4:GetAttribute("Health") == MV.Launch.Damage and c4:GetAttribute("Action") == "hurt", "the launcher lands (the knock-up goes to the victim's own machine)")
+check(launchedHp - c4:GetAttribute("Health") == math.floor(MV.Launch.Damage * trimOf(c1) + 0.5) and c4:GetAttribute("Action") == "hurt", "the launcher lands (the knock-up goes to the victim's own machine)")
 E.__STEP(0.14)
 send(p1, "Attack", 1)
 check(c1:GetAttribute("ActionAt") > 0 and c1:GetAttribute("Move") ~= "Launch", "free to attack again after a landed launcher")
@@ -43961,7 +44070,7 @@ do
 		end
 		local first = launchHit()
 		local second = launchHit()
-		check(first == DuelConfig.Moves.Launch.Damage and second < first, "the same move again soon is stale: less damage (" .. tostring(first) .. " -> " .. tostring(second) .. ")")
+		check(first == math.floor(DuelConfig.Moves.Launch.Damage * trimOf(me) + 0.5) and second < first, "the same move again soon is stale: less damage (" .. tostring(first) .. " -> " .. tostring(second) .. ")")
 		E.__STEP(DuelConfig.Combat.Stale.Memory + 0.5)
 		check(launchHit() == first, "after a pause it is fresh again")
 		E.__STEP(3)
@@ -43971,7 +44080,7 @@ do
 		send(p1, "Attack", 1, true)
 		check(me:GetAttribute("Move") == "Low", "Attack with low = the sweep on the server")
 		E.__STEP(0.3)
-		check(dummy:GetAttribute("LastDamage") == DuelConfig.Moves.Low.Damage, "the sweep connects for its damage")
+		check(dummy:GetAttribute("LastDamage") == math.floor(DuelConfig.Moves.Low.Damage * trimOf(me) + 0.5), "the sweep connects for its damage")
 		E.__STEP(2)
 		send(p1, "Attack", 1, "yes")
 		check(me:GetAttribute("Move") ~= "J1" or (me:GetAttribute("Action") or "") ~= "attack", "a low flag that is not true/false is refused")
@@ -44303,7 +44412,7 @@ do
 	E.__STEP(0.03)
 	CombatS.Attack(me, 1)
 	E.__STEP(0.13)
-	local plain = DuelConfig.Moves.J1.Damage * DuelConfig.StatMul(16, "Power") / DuelConfig.StatMul(5, "Defence")
+	local plain = DuelConfig.Moves.J1.Damage * DuelConfig.Trim[DuelConfig.Roster[16].Name] * DuelConfig.StatMul(16, "Power") / DuelConfig.StatMul(5, "Defence")
 	check(h2 - dummy:GetAttribute("Health") == math.floor(plain * CB.Counter.Damage + 0.5), "a counter-hit does 25% more")
 	-- LAG: the victim is taken where the attacker saw them, never more than Rewind back
 	calm(2)
@@ -47923,7 +48032,61 @@ do
 	E.__STEP(1)
 end
 
+-- ANALYTICS (brief part 23): what players do is counted for Roblox's dashboard; counts only, nothing about the person
+do
+	local An = env.require(sfolder.Analytics)
+	local sink, got = An.Sink, {}
+	An.Sink = function(player, kind, name, value, fields)
+		table.insert(got, { P = player, Kind = kind, Name = name, Value = value, F = fields or {} })
+	end
+	local function last(name)
+		for i = #got, 1, -1 do
+			if got[i].Name == name then
+				return got[i]
+			end
+		end
+	end
+	local who = addPlayer("Counted", 977)
+	E.__STEP(1)
+	check(last("Joined") and last("Joined").Kind == "Onboarding" and last("Joined").Value == 1, "analytics: a new player starts the onboarding funnel")
+	send(who, "Tutorial", 1)
+	E.__STEP(1)
+	local TC = env.require(RS.Duels.TutorialConfig)
+	check(last(TC.Steps[1].Id) and last(TC.Steps[1].Id).Value == 2 and last("ModeChosen").F.CustomField01 == "tutorial", "analytics: the tutorial's steps follow, and the mode chosen")
+	send(who, "Leave")
+	E.__STEP(DuelConfig.PickCooldown + 0.5)
+	send(who, "Queue", "Casual1", 2)
+	E.__STEP(3)
+	send(who, "Leave")
+	E.__STEP(0.3)
+	check(last("QueueSeconds") and last("QueueSeconds").F.CustomField01 == "Casual1" and last("QueueSeconds").F.CustomField02 == "Left" and last("QueueSeconds").Value >= 2, "analytics: how long the queue was, and that they left it")
+	local clean = true
+	for _, e in ipairs(got) do
+		for _, v in pairs(e.F) do
+			clean = clean and type(v) == "string" and not v:find("Counted") and not v:find("977")
+		end
+	end
+	check(clean, "analytics: every breakdown is a plain word, never a name or an id")
+	An.Sink = function()
+		error("Roblox is down")
+	end
+	check(pcall(An.Event, who, "ModeChosen", 1, "x"), "analytics: a failed send never reaches the game")
+	local n = 0
+	An.Sink = function()
+		n += 1
+	end
+	for _ = 1, 1000 do
+		An.Event(who, "ModeChosen", 1, "x")
+	end
+	check(n <= An.PerMinute + An.PerPlayer * #Players:GetPlayers(), "analytics: never more than the server's share of Roblox's limit a minute (" .. n .. ")")
+	An.Sink = sink
+	Players.PlayerRemoving:Fire(who)
+	E.__STEP(0.5)
+	errors("analytics")
+end
+
 do -- the whole run: no server request, match loop or CPU failed (they only warn, so look for the warnings)
+	errors("end of the run") -- (anything a section left behind)
 	local bad = {}
 	for _, l in ipairs(E.__shared.LOG) do
 		l = tostring(l)

@@ -89,6 +89,22 @@ R = {
     "timeover": (4, 2, "-", "-", "losing on time", "looks up at the clock, shoulders drop"),
 }
 STILLS = {"portrait_full": "256 x 256", "portrait_hurt": "256 x 256", "bust_ult": "256 x 256", "eyes_closeup": "256 x 64", "name_card": "320 x 64"}
+# everything that is not a fighter strip: art | size | where it goes | how it is now
+OTHER = """
+## OTHER ART
+
+| Art | Size | File | Used for | Now |
+|---|---|---|---|---|
+| Rank emblems, 9 | 64 x 64 each | `assets/ui/rank_emblems.png` | ranks everywhere | drawn; upload it for sharper loading (the game draws the same pixels itself until then) |
+| Ability effect sheets, 34 | 64 x 64 to 192 x 128 a frame, 6 to 8 frames | `assets/effects/<fighter>_ability_1.png`, `_2.png` | Q and E of each fighter | none painted: drawn in code from pixel shapes, each fighter's own |
+| Ultimate effect sheets, 17 | up to 384 x 216 a frame, 8 frames | `assets/effects/<fighter>_ult.png` | the final blow | none painted: drawn in code |
+| UI kit, 9-slice: buttons in 5 states, 2 panels, tab, keycap | 48 x 24 and 48 x 48 | `assets/ui/kit.png` | every screen (Phase 14) | designed in `docs/ui/12_kit.png`; not cut into game files until the design is approved |
+| UI icons, 24 | 16 x 16 | `assets/ui/icons.png` | buttons, missions, rewards | the current icons are drawn in code; new ones designed in `docs/ui/12_kit.png` |
+| Battle pass skins, 4 | a full fighter sheet each | `assets/duels/v2/skins/SkinS1Kage_1.png`, `SkinS1Tesshin_1.png`, `SkinS1Aurel_1.png`, `SkinS1Pip_1.png` | season 1 | recoloured copies of the fighters: made, NOT uploaded. A new outfit needs every strip drawn again |
+| Faces for those 4 skins | 64 x 64, 4 faces each | a new row in `assets/duels/portraits_skins.png` | select, HUD, results | none: the fighter's normal face shows |
+| Battle pass plates, frames, trails, K.O., victory and ultimate looks, 17 | - | - | season 1 | drawn in code: nothing to paint |
+| Season banner art | 640 x 360 | `assets/ui/season_1.png` | battle pass header | none: a stage picture stands in |
+"""
 PROMPT = (
     "Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every "
     "frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about "
@@ -140,9 +156,11 @@ def main():
         for a in sorted(need, key=lambda x: R[x][1]):
             n, tier, victim, fx, use, _ = R[a]
             body.append(f"| {a} | {n} | {'essential' if tier == 1 else 'later'} | {poses(name, a)} | `{name}_{a}.png` ({n * 128} x 128) | {victim} | {fx} | {use} |")
+    total = sum(int(r.split("|")[5]) for r in rows)
     text = f"""# SPRITE LIST
 
 Made by `tools/sprite_list.py` from the art folders: run it again after adding strips and it updates itself.
+**Missing in all: {total} frames, {total // len(ORDER)} for each fighter.** Art that is not a fighter strip is at the end (OTHER ART).
 Every frame is 128 x 128, facing right, feet on row 120, body centred on column 64, about 112 px tall, at most 32 colours.
 Files go in `assets/fighters/<name>/<name>_<animation>.png`, one horizontal strip each. No mirrored copies.
 
@@ -150,7 +168,7 @@ Until a strip is drawn the game shows the closest one the fighter has (a labelle
 
 | Fighter | Strips drawn | Essentials missing | Later missing | Frames missing | Cutscene pictures missing |
 |---|---|---|---|---|---|
-""" + "\n".join(rows) + "\n" + "\n".join(body) + "\n"
+""" + "\n".join(rows) + "\n" + "\n".join(body) + "\n" + OTHER
     open(os.path.join(ROOT, "docs", "SPRITE_LIST.md"), "w", encoding="utf-8", newline="\n").write(text)
     print("\n".join(rows))
 

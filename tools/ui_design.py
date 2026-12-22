@@ -400,7 +400,7 @@ def _(s):
     s.foot(("<", "MOVE"), (">", ""), ("ENTER", "PLAY"))
 
 
-STATS = (("POWER", .8), ("SPEED", .45), ("REACH", .6), ("GUARD", .7))
+STATS = (("POWER", 1), ("SPEED", .2), ("DEFENCE", .8), ("TECHNIQUE", .4))  # (GRIMHOLD's own, of 5: DuelConfig)
 
 
 @screen("03_select", "CHARACTER SELECT")
@@ -442,8 +442,8 @@ def _(s):
     s.board(684, 128, 252, 104)
     for k, (a, v) in enumerate(STATS):
         s.t(700, 144 + k * 21, a, 8, "dim")
-        s.bar(756, 143 + k * 21, 164, 10, v, ACC["GRIMHOLD"], light="white")
-    for k, (key, a, sub, ic, c) in enumerate((("Q", "TREMOR", "Shockwave along the floor", "claw", "5CE8F6"), ("E", "ANVIL DROP", "Leaps and comes down hard", "up", "5CE8F6"), ("R", "EARTHBREAKER", "Needs a full meter", "star", "F6C448"))):
+        s.bar(776, 143 + k * 21, 144, 10, v, ACC["GRIMHOLD"], light="white")
+    for k, (key, a, sub, ic, c) in enumerate((("Q", "SHOCKWAVE", "A wave along the floor", "claw", "5CE8F6"), ("E", "ANVIL DROP", "Leaps in, hits both sides", "up", "5CE8F6"), ("R", "FORGE QUAKE", "Needs a full meter", "star", "F6C448"))):
         y = 244 + k * 54
         s.slab(684, y, 250, 48, 6, "lacq2" if k < 2 else "wood", lip=c, low="ink")
         s.key(696, y + 13, key)
@@ -652,7 +652,7 @@ def _(s):
         s.slab(x, y, 48, 34, 8, mix(RANKC[q], "140D1C", .55), edge=None)
         s.i(f"rank:{q}", x + 10, y + 1, 32)
         s.t(x + 62, y + 12, RANKS[q], 8, "ink" if on else RANKC[q])
-        s.t(x + w - 10, y + 12, "YOU" if on else ("REACHED" if q < 4 else ("TOP 100" if q == 8 else f"{q * 300} RP")), 8, "red" if on else "grey", "r")
+        s.t(x + w - 10, y + 12, "YOU" if on else ("REACHED" if q < 4 else ("TOP 10" if q == 8 else f"{q * 300} RP")), 8, "red" if on else "grey", "r")
     s.g("Rewards")
     s.board(656, 112, 280, 336, "GOLD REWARDS")
     s.t(672, 132, "THE FIRST TIME", 8, "gold")

@@ -310,6 +310,7 @@ local function close(inst)
 	end
 	inst.Folder:Destroy()
 end
+MM.Close = close -- (a match without players, tools/duel_balance.py; matches with players end through MM.Leave)
 
 local function enter(inst, player, slot, fighter)
 	inst.Slots[slot] = player

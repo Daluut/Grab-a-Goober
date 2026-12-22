@@ -88,6 +88,9 @@ end
 local RS = E.__service("ReplicatedStorage")
 mount(RS, "Duels", DUEL_SHARED)
 local DuelConfig = env.require(RS.Duels.DuelConfig)
+local function trimOf(body) -- the balance trim of this body's fighter (DuelConfig.Trim)
+	return DuelConfig.Trim[DuelConfig.Roster[body:GetAttribute("FighterId")].Name] or 1
+end
 -- the older checks were written against the original fighter art: real uploaded new-art sheets are put aside
 -- here and checked on their own in the NEW SPRITE FORMAT block
 local REAL_V2 = DuelConfig.Art.V2
@@ -1894,7 +1897,7 @@ local launchedHp = c4:GetAttribute("Health")
 send(p1, "Heavy", 1, "Up")
 check(c1:GetAttribute("Move") == "Launch", "UP + heavy on the ground is the launcher")
 E.__STEP(MV.Launch.Startup + 0.04)
-check(launchedHp - c4:GetAttribute("Health") == MV.Launch.Damage and c4:GetAttribute("Action") == "hurt", "the launcher lands (the knock-up goes to the victim's own machine)")
+check(launchedHp - c4:GetAttribute("Health") == math.floor(MV.Launch.Damage * trimOf(c1) + 0.5) and c4:GetAttribute("Action") == "hurt", "the launcher lands (the knock-up goes to the victim's own machine)")
 E.__STEP(0.14)
 send(p1, "Attack", 1)
 check(c1:GetAttribute("ActionAt") > 0 and c1:GetAttribute("Move") ~= "Launch", "free to attack again after a landed launcher")
@@ -3460,7 +3463,7 @@ do
 		end
 		local first = launchHit()
 		local second = launchHit()
-		check(first == DuelConfig.Moves.Launch.Damage and second < first, "the same move again soon is stale: less damage (" .. tostring(first) .. " -> " .. tostring(second) .. ")")
+		check(first == math.floor(DuelConfig.Moves.Launch.Damage * trimOf(me) + 0.5) and second < first, "the same move again soon is stale: less damage (" .. tostring(first) .. " -> " .. tostring(second) .. ")")
 		E.__STEP(DuelConfig.Combat.Stale.Memory + 0.5)
 		check(launchHit() == first, "after a pause it is fresh again")
 		E.__STEP(3)
@@ -3470,7 +3473,7 @@ do
 		send(p1, "Attack", 1, true)
 		check(me:GetAttribute("Move") == "Low", "Attack with low = the sweep on the server")
 		E.__STEP(0.3)
-		check(dummy:GetAttribute("LastDamage") == DuelConfig.Moves.Low.Damage, "the sweep connects for its damage")
+		check(dummy:GetAttribute("LastDamage") == math.floor(DuelConfig.Moves.Low.Damage * trimOf(me) + 0.5), "the sweep connects for its damage")
 		E.__STEP(2)
 		send(p1, "Attack", 1, "yes")
 		check(me:GetAttribute("Move") ~= "J1" or (me:GetAttribute("Action") or "") ~= "attack", "a low flag that is not true/false is refused")
@@ -3802,7 +3805,7 @@ do
 	E.__STEP(0.03)
 	CombatS.Attack(me, 1)
 	E.__STEP(0.13)
-	local plain = DuelConfig.Moves.J1.Damage * DuelConfig.StatMul(16, "Power") / DuelConfig.StatMul(5, "Defence")
+	local plain = DuelConfig.Moves.J1.Damage * DuelConfig.Trim[DuelConfig.Roster[16].Name] * DuelConfig.StatMul(16, "Power") / DuelConfig.StatMul(5, "Defence")
 	check(h2 - dummy:GetAttribute("Health") == math.floor(plain * CB.Counter.Damage + 0.5), "a counter-hit does 25% more")
 	-- LAG: the victim is taken where the attacker saw them, never more than Rewind back
 	calm(2)
@@ -7422,7 +7425,61 @@ do
 	E.__STEP(1)
 end
 
+-- ANALYTICS (brief part 23): what players do is counted for Roblox's dashboard; counts only, nothing about the person
+do
+	local An = env.require(sfolder.Analytics)
+	local sink, got = An.Sink, {}
+	An.Sink = function(player, kind, name, value, fields)
+		table.insert(got, { P = player, Kind = kind, Name = name, Value = value, F = fields or {} })
+	end
+	local function last(name)
+		for i = #got, 1, -1 do
+			if got[i].Name == name then
+				return got[i]
+			end
+		end
+	end
+	local who = addPlayer("Counted", 977)
+	E.__STEP(1)
+	check(last("Joined") and last("Joined").Kind == "Onboarding" and last("Joined").Value == 1, "analytics: a new player starts the onboarding funnel")
+	send(who, "Tutorial", 1)
+	E.__STEP(1)
+	local TC = env.require(RS.Duels.TutorialConfig)
+	check(last(TC.Steps[1].Id) and last(TC.Steps[1].Id).Value == 2 and last("ModeChosen").F.CustomField01 == "tutorial", "analytics: the tutorial's steps follow, and the mode chosen")
+	send(who, "Leave")
+	E.__STEP(DuelConfig.PickCooldown + 0.5)
+	send(who, "Queue", "Casual1", 2)
+	E.__STEP(3)
+	send(who, "Leave")
+	E.__STEP(0.3)
+	check(last("QueueSeconds") and last("QueueSeconds").F.CustomField01 == "Casual1" and last("QueueSeconds").F.CustomField02 == "Left" and last("QueueSeconds").Value >= 2, "analytics: how long the queue was, and that they left it")
+	local clean = true
+	for _, e in ipairs(got) do
+		for _, v in pairs(e.F) do
+			clean = clean and type(v) == "string" and not v:find("Counted") and not v:find("977")
+		end
+	end
+	check(clean, "analytics: every breakdown is a plain word, never a name or an id")
+	An.Sink = function()
+		error("Roblox is down")
+	end
+	check(pcall(An.Event, who, "ModeChosen", 1, "x"), "analytics: a failed send never reaches the game")
+	local n = 0
+	An.Sink = function()
+		n += 1
+	end
+	for _ = 1, 1000 do
+		An.Event(who, "ModeChosen", 1, "x")
+	end
+	check(n <= An.PerMinute + An.PerPlayer * #Players:GetPlayers(), "analytics: never more than the server's share of Roblox's limit a minute (" .. n .. ")")
+	An.Sink = sink
+	Players.PlayerRemoving:Fire(who)
+	E.__STEP(0.5)
+	errors("analytics")
+end
+
 do -- the whole run: no server request, match loop or CPU failed (they only warn, so look for the warnings)
+	errors("end of the run") -- (anything a section left behind)
 	local bad = {}
 	for _, l in ipairs(E.__shared.LOG) do
 		l = tostring(l)
