@@ -65,6 +65,9 @@ function BootTransition.Play(playerGui, onReveal)
 	end
 	BootTransition.Playing = true
 	gui = Kit.make("ScreenGui", { Name = "DuelBoot", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 60 }, playerGui)
+	pcall(function()
+		gui.ScreenInsets = Enum.ScreenInsets.None -- (only blocks of colour: over the whole glass, notch and all)
+	end)
 	local cols, rows = BootTransition.Cols, BootTransition.Rows
 	-- each block's delay: its place along the top-left to bottom-right diagonal, with a little jitter so the
 	-- edge is ragged like an old console wipe

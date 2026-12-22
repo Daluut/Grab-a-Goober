@@ -54,6 +54,13 @@ local function touchDevice(dev)
 	KitP.SafeInsets = true
 	KitP.TouchOnly = function() return true end
 	E.__VIEWPORT(dev[2], dev[3])
+	E.__INSETS(table.unpack(dev[5] or {}))
+	local GS = E.game:GetService("GuiService")
+	GS.TopbarInset = dev[5] and E.Rect.new(E.Vector2.new(dev[5][1] + 206, 0), E.Vector2.new(dev[2], 58)) or nil
+	E.game:GetService("UserInputService").TouchEnabled = true
+	for _, g in ipairs({ "DuelMenu", "DuelHud", "DuelOver" }) do
+		KitP.Whole(p1.PlayerGui[g])
+	end
 	E.workspace.CurrentCamera.ViewportSize = E.Vector2.new(dev[2], dev[3])
 	env.require(sfolder.Profile).Get(p1).TutorialDone = true
 	env.require(sfolder.Profile).Changed(p1)
@@ -102,6 +109,9 @@ local function touchDevice(dev)
 	shot(dev[4] .. "tutorial")
 	TCs.Root.Visible = false
 	send(p1, "Leave")
+	E.__INSETS()
+	GS.TopbarInset = nil
+	E.game:GetService("UserInputService").TouchEnabled = false
 	E.__VIEWPORT(1600, 900)
 	KitP.SafeInsets = nil
 end
@@ -1274,7 +1284,7 @@ scene("small phone", function() -- shot("92_...")
 	touchDevice({ "small phone", 640, 360, "92_" })
 end)
 scene("phone", function() -- shot("93_...")
-	touchDevice({ "phone", 844, 390, "93_" })
+	touchDevice({ "phone", 852, 393, "93_", { 59, 0, 59, 21, 58 } })
 end)
 scene("long phone", function() -- shot("94_...")
 	touchDevice({ "long phone", 932, 430, "94_" })

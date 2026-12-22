@@ -90,6 +90,14 @@ function Menu.Letterbox(f)
 		return
 	end
 	local size = f.AbsoluteSize
+	-- a phone is wider than 16:9: its pages use that width too (Phone.Wide)
+	local shape = f.Stage:FindFirstChildOfClass("UIAspectRatioConstraint")
+	if shape and size.Y > 0 then
+		local want = Kit.Compact() and math.clamp(size.X / size.Y, 16 / 9, 16 / 9 * Phone.Wide) or 16 / 9
+		if math.abs(shape.AspectRatio - want) > 0.001 then
+			shape.AspectRatio = want
+		end
+	end
 	local band = size.Y > 0 and math.floor((size.Y - math.min(size.Y, size.X * 9 / 16)) / 2) or 0
 	for _, bar in ipairs({ top, bottom }) do
 		bar.Visible = band >= 4
@@ -703,17 +711,13 @@ function Menu.Init(remote)
 	Menu.Chosen = player:GetAttribute("Fighter") or Menu.Chosen
 	gui = Kit.make("ScreenGui", { Name = "DuelMenu", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 10 }, pg)
 	-- PHONES AND TABLETS: landscape only (sideways either way, following the device), and the menu kept inside
-	-- the core UI safe area, clear of Roblox's top-bar buttons and the camera notch (ScreenInsets
-	-- CoreUISafeInsets, which IgnoreGuiInset = false sets). A desktop keeps the whole window.
+	-- the safe area, clear of the camera notch and of Roblox's top-bar buttons (Kit.Whole). A desktop keeps the
+	-- whole window.
 	pcall(function()
 		pg.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
 	end)
 	if UIS.TouchEnabled then
-		gui.IgnoreGuiInset = false
-		pcall(function()
-			-- (a phone has no height to spare: its screens keep clear of Roblox's corner buttons themselves, Phone.lua)
-			gui.ScreenInsets = Kit.Compact() and Enum.ScreenInsets.DeviceSafeInsets or Enum.ScreenInsets.CoreUISafeInsets
-		end)
+		Kit.Whole(gui)
 		Kit.SafeInsets = true
 	end
 	task.spawn(Kit.CheckFont, pg) -- (a device without the pixel font gets a plain one instead of no words)
@@ -759,10 +763,8 @@ function Menu.Init(remote)
 	Phone.Watch("Report", over.Report.Box)
 	Phone.Watch("Confirm", over.Confirm.Box)
 	if Kit.SafeInsets then -- the fight and the windows over it use the whole phone too
-		pcall(function()
-			local how = Kit.Compact() and Enum.ScreenInsets.DeviceSafeInsets or Enum.ScreenInsets.CoreUISafeInsets
-			hud.ScreenInsets, over.ScreenInsets = how, how
-		end)
+		Kit.Whole(hud)
+		Kit.Whole(over)
 	end
 	TutorialPrompt.Build(gui, Menu, net) -- the first-visit "play the tutorial?" window over the home page
 	Phone.Watch("TutorialPrompt", gui.TutorialPrompt.Box)
@@ -917,6 +919,7 @@ function Menu.Init(remote)
 		local view = cam and cam.ViewportSize
 		if now >= (Menu.NextPhone or 0) or view ~= Menu.LaidView then -- (at once when the window or a foldable changes)
 			Menu.LaidView = view
+			Kit.Insets()
 			Menu.NextPhone = now + 0.25
 			Phone.Step()
 			AdminPanel.Seat(Menu.Current, sc and sc.Tab)

@@ -364,7 +364,7 @@ local NumberSequenceKeypoint = simple("NSK", { "Time", "Value" })
 local ColorSequenceKeypoint = simple("CSK", { "Time", "Value" })
 local TweenInfo = simple("TweenInfo", { "Time" })
 local PhysicalProperties = simple("PhysicalProperties", {})
-local Rect = simple("Rect", {})
+local Rect = simple("Rect", { "Min", "Max" })
 local Ray = simple("Ray", { "Origin", "Direction" })
 local Region3 = simple("Region3", {})
 local OverlapParams = simple("OverlapParams", {})
@@ -968,12 +968,18 @@ function methods:ReleaseFocus() end
 -- real GUI layout: AbsoluteSize / AbsolutePosition from Size, Position, AnchorPoint and an aspect-ratio
 -- constraint, down from the screen (VIEWPORT) or a billboard's own size (studs x 50 px)
 local VIEWPORT = { X = 1920, Y = 1080 }
+local INSETS = { L = 0, T = 0, R = 0, B = 0, Bar = 0 } -- a phone's notch, and Roblox's own top bar
 local layoutOf
 local function guiRect(o)
 	local p = rawget(o, "__props")
 	local c = o.ClassName
 	if c == "ScreenGui" then
-		return 0, 0, VIEWPORT.X, VIEWPORT.Y
+		local how = p.ScreenInsets and p.ScreenInsets.Name or (p.IgnoreGuiInset and "DeviceSafeInsets" or "CoreUISafeInsets")
+		if how == "None" then
+			return 0, 0, VIEWPORT.X, VIEWPORT.Y
+		end
+		local top = INSETS.T + (how == "CoreUISafeInsets" and INSETS.Bar or 0)
+		return INSETS.L, top, VIEWPORT.X - INSETS.L - INSETS.R, VIEWPORT.Y - top - INSETS.B
 	end
 	if c == "BillboardGui" or c == "SurfaceGui" then
 		local sz = p.Size
@@ -1656,7 +1662,7 @@ local env = {
 	warn = function(...) log("WARN", ...) end, print = function(...) log("PRINT", ...) end,
 	typeof = function(v)
 		local mt = type(v) == "table" and getmetatable(v)
-		if mt == Vector3 then return "Vector3" elseif mt == CFrame then return "CFrame" elseif mt == Color3 then return "Color3"
+		if mt == Vector3 then return "Vector3" elseif mt == CFrame then return "CFrame" elseif mt == Color3 then return "Color3" elseif mt == Rect then return "Rect"
 		elseif mt == InstMT then return "Instance" elseif mt == EnumItemMT then return "EnumItem" end
 		return type(v)
 	end,
@@ -1669,6 +1675,10 @@ env.__VIEWPORT = function(w, h)
 	if sig and sig.ViewportSize then
 		sig.ViewportSize:Fire()
 	end
+end
+-- a real phone: what its camera notch and home bar take from each side, and Roblox's top bar (none: all zero)
+env.__INSETS = function(l, top, r, b, bar)
+	INSETS.L, INSETS.T, INSETS.R, INSETS.B, INSETS.Bar = l or 0, top or 0, r or 0, b or 0, bar or 0
 end
 env.__STEP = function(seconds)
 	local target = now + seconds
@@ -2730,10 +2740,12 @@ return {
 	{ Line = "Everyone who reported a bug" },
 	{ Line = "And you, for playing", Color = "Gold" },
 	{ Gap = 2 },
-	{ Line = "No bears were harmed in the making of this game.", Color = "Dim" },
+	{ Line = "No bears were harmed", Color = "Dim" },
+	{ Line = "in the making of this game.", Color = "Dim" },
 	{ Line = "KODI checked.", Color = "Dim" },
 	{ Gap = 1 },
-	{ Line = "Every character, stage and name in this game is original.", Color = "Dim" },
+	{ Line = "Every character, stage and name", Color = "Dim" },
+	{ Line = "in this game is original.", Color = "Dim" },
 	{ Line = "MADE WITH ROBLOX STUDIO", Color = "Cyan" },
 	{ Gap = 3 },
 }
@@ -19050,6 +19062,7 @@ function AdminPanel.Build(pg, remote, shopScreen)
 		old:Destroy()
 	end
 	local gui = Kit.make("ScreenGui", { Name = "DuelAdmin", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 30 }, pg)
+	Kit.Whole(gui)
 	ui.Gui = gui
 	local me = Players.LocalPlayer
 	ui.Open = button(gui, "Btn_ADMIN", "ADMIN", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(84, 28), Visible = false }, C.Red)
@@ -20231,6 +20244,9 @@ function BootTransition.Play(playerGui, onReveal)
 	end
 	BootTransition.Playing = true
 	gui = Kit.make("ScreenGui", { Name = "DuelBoot", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 60 }, playerGui)
+	pcall(function()
+		gui.ScreenInsets = Enum.ScreenInsets.None -- (only blocks of colour: over the whole glass, notch and all)
+	end)
 	local cols, rows = BootTransition.Cols, BootTransition.Rows
 	-- each block's delay: its place along the top-left to bottom-right diagonal, with a little jitter so the
 	-- edge is ragged like an old console wipe
@@ -20333,7 +20349,10 @@ CameraRig.Grid = 1
 
 function CameraRig.Scale(vp)
 	vp = vp or viewport()
-	return PixelScale.Stage(vp, Cam.MinRows, CameraRig.SpanCols(), CameraRig.Grid)
+	local s = PixelScale.Stage(vp, Cam.MinRows, CameraRig.SpanCols(), CameraRig.Grid)
+	-- never so small that the stage's painting ends before the screen does (a long phone behind the menus)
+	local cover = math.ceil(vp.X / (CameraRig.StageWidth or 576) / CameraRig.Grid) * CameraRig.Grid
+	return vp.Y < 560 and math.max(s, cover) or s
 end
 
 local function snap(v, step, half)
@@ -23681,6 +23700,7 @@ local screen
 function Cutscene.Gui()
 	if not screen or not screen.Parent then
 		screen = Kit.make("ScreenGui", { Name = "DuelScenes", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 8 }, game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui"))
+		Kit.Whole(screen, true)
 	end
 	return screen
 end
@@ -24147,6 +24167,7 @@ local MAX = 4
 
 function EndingScreen.Build(playerGui)
 	gui = Kit.make("ScreenGui", { Name = "DuelEnding", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 30, Enabled = false }, playerGui)
+	Kit.Whole(gui, true)
 	local veil = Kit.make("TextButton", { Name = "Veil", Text = "", AutoButtonColor = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.05, Size = UDim2.fromScale(1, 1) }, gui)
 	veil.Activated:Connect(function()
 		EndingScreen.Next()
@@ -28686,7 +28707,9 @@ function MainMenu.Build(router, stage)
 		if compact then
 			-- a phone: the logo between Roblox's corner buttons and the card, PLAY big under it, the other eight
 			-- options in two columns of buttons a thumb can hit (48 of 360)
-			L.LogoPos, L.LogoSize = UDim2.fromScale(0.2, 0.01), UDim2.fromScale(0.3 * f, 0.18 * f)
+			local k = Phone.Fit(st)
+			local x = f < 1 and 0.2 or math.max(0.2, Phone.HeadX(k) * k / st.X)
+			L.LogoPos, L.LogoSize = UDim2.fromScale(x, 0.01), UDim2.fromScale(math.min(0.3 * f, 0.54 - x), 0.18 * f)
 			nav.Position, nav.Size = UDim2.fromScale(0.02, 0.2 + 0.4 * (1 - f)), UDim2.fromScale(0.62 * f, 0.79 * f)
 		else
 			L.LogoPos, L.LogoSize = LOGO_POS, LOGO_SIZE
@@ -29952,6 +29975,14 @@ function Menu.Letterbox(f)
 		return
 	end
 	local size = f.AbsoluteSize
+	-- a phone is wider than 16:9: its pages use that width too (Phone.Wide)
+	local shape = f.Stage:FindFirstChildOfClass("UIAspectRatioConstraint")
+	if shape and size.Y > 0 then
+		local want = Kit.Compact() and math.clamp(size.X / size.Y, 16 / 9, 16 / 9 * Phone.Wide) or 16 / 9
+		if math.abs(shape.AspectRatio - want) > 0.001 then
+			shape.AspectRatio = want
+		end
+	end
 	local band = size.Y > 0 and math.floor((size.Y - math.min(size.Y, size.X * 9 / 16)) / 2) or 0
 	for _, bar in ipairs({ top, bottom }) do
 		bar.Visible = band >= 4
@@ -30565,17 +30596,13 @@ function Menu.Init(remote)
 	Menu.Chosen = player:GetAttribute("Fighter") or Menu.Chosen
 	gui = Kit.make("ScreenGui", { Name = "DuelMenu", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 10 }, pg)
 	-- PHONES AND TABLETS: landscape only (sideways either way, following the device), and the menu kept inside
-	-- the core UI safe area, clear of Roblox's top-bar buttons and the camera notch (ScreenInsets
-	-- CoreUISafeInsets, which IgnoreGuiInset = false sets). A desktop keeps the whole window.
+	-- the safe area, clear of the camera notch and of Roblox's top-bar buttons (Kit.Whole). A desktop keeps the
+	-- whole window.
 	pcall(function()
 		pg.ScreenOrientation = Enum.ScreenOrientation.LandscapeSensor
 	end)
 	if UIS.TouchEnabled then
-		gui.IgnoreGuiInset = false
-		pcall(function()
-			-- (a phone has no height to spare: its screens keep clear of Roblox's corner buttons themselves, Phone.lua)
-			gui.ScreenInsets = Kit.Compact() and Enum.ScreenInsets.DeviceSafeInsets or Enum.ScreenInsets.CoreUISafeInsets
-		end)
+		Kit.Whole(gui)
 		Kit.SafeInsets = true
 	end
 	task.spawn(Kit.CheckFont, pg) -- (a device without the pixel font gets a plain one instead of no words)
@@ -30621,10 +30648,8 @@ function Menu.Init(remote)
 	Phone.Watch("Report", over.Report.Box)
 	Phone.Watch("Confirm", over.Confirm.Box)
 	if Kit.SafeInsets then -- the fight and the windows over it use the whole phone too
-		pcall(function()
-			local how = Kit.Compact() and Enum.ScreenInsets.DeviceSafeInsets or Enum.ScreenInsets.CoreUISafeInsets
-			hud.ScreenInsets, over.ScreenInsets = how, how
-		end)
+		Kit.Whole(hud)
+		Kit.Whole(over)
 	end
 	TutorialPrompt.Build(gui, Menu, net) -- the first-visit "play the tutorial?" window over the home page
 	Phone.Watch("TutorialPrompt", gui.TutorialPrompt.Box)
@@ -30779,6 +30804,7 @@ function Menu.Init(remote)
 		local view = cam and cam.ViewportSize
 		if now >= (Menu.NextPhone or 0) or view ~= Menu.LaidView then -- (at once when the window or a foldable changes)
 			Menu.LaidView = view
+			Kit.Insets()
 			Menu.NextPhone = now + 0.25
 			Phone.Step()
 			AdminPanel.Seat(Menu.Current, sc and sc.Tab)
@@ -32302,6 +32328,7 @@ local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Phone = {
 	W = 640, H = 360,
 	Most = 1.4, -- a tablet: the canvas is never drawn bigger than this (a button of 48 = 67 px); the screen sits in the middle
+	Wide = 1.3, -- a phone is wider than the canvas: a page may stretch this much sideways (pictures keep their shape)
 	Words = 17, -- the most a wrapped line or a button's word may grow to, in canvas units: words in a row stay one size
 }
 
@@ -32320,8 +32347,24 @@ function Phone.HeadX(k)
 	local ok, inset = pcall(function()
 		return GuiService.TopbarInset
 	end)
-	local x = ok and typeof(inset) == "Rect" and inset.Min.X or 0
+	local x = ok and typeof(inset) == "Rect" and inset.Min.X - Kit.Left() or 0
 	return math.clamp(x / (k or 1) + 8, 116, 240)
+end
+
+-- the canvas on an area: its height scale, its width scale (a page fills the phone from side to side)
+function Phone.Span(a)
+	local k = Phone.Fit(a)
+	return k, math.clamp(a.X / Phone.W, k, k * Phone.Wide)
+end
+
+-- a header row between Roblox's buttons and the page's own (canvas units): x moves right as the buttons need more room
+function Phone.Head(x, headX, right)
+	right = right or 512
+	return x >= right and x or right - (right - math.max(x, 124)) * (right - math.max(headX, 124)) / (right - 124)
+end
+-- a square picture, face or button stays square when its page is stretched sideways
+local function square(w, h)
+	return math.max(w, h) <= 130 and math.abs(w - h) <= 0.12 * math.max(w, h)
 end
 
 local HEAD = { 0, 4, 0, 48 }
@@ -32417,7 +32460,7 @@ Phone.Specs = {
 		Box = "Stage", -- (the grid's tiles keep their own places inside it)
 		Away = { "Grid.Tile#.Accent.NameTag", "Grid.Tile#.P1", "Mastery", "Header.Mode", "Header.P1Badge", "Hint", "Info.StatSpeed", "Info.Stat*", "Info.Bar*", "Info.LoreKey", "Info.FighterBio", "Info.Rule*", "Info.StyleKey", "Info.DifficultyKey", "Btn_BACK.KeyCap", "Btn_CONFIRM.KeyCap", "Btn_FAVOURITE.KeyCap", "Btn_BACK.Icon" },
 		Put = {
-			{ "Header", 0, 0, 640, 50, Kids = { Title = { 124, 15, 380, 20, Left = true } } },
+			{ "Header", 0, 0, 640, 50, Kids = { Title = { 124, 15, 380, 20, Left = true, Head = true } } },
 			{ "Btn_BACK", 516, 2, 116, 48, Fit = true },
 			{ "Grid", 8, 56, 340, 240 },
 			{ "Skins", 8, 302, 340, 54, Kids = { Head = { 8, 20, 70, 16, Left = true }, ["Swatch#"] = { At = cells(84, 3, 48, 48, 6, 2) }, Note = { 192, 8, 144, 16, Left = true }, Hint = { 192, 28, 144, 18, Left = true, Wrap = true } } },
@@ -32434,7 +32477,7 @@ Phone.Specs = {
 		Pages = { Body = { 8, 58, 624, 298, 838 } },
 		Away = { "HeadIcon" },
 		Put = {
-			title(), back(), { "Btn_SEASON", 400, 4, 112, 48 },
+			title(), back(), { "Btn_SEASON", 400, 4, 112, 48, Keep = true },
 			{ "Level", 0, 2, 150, 20, In = "Body", Left = true }, { "XpBar", 160, 6, 270, 12, In = "Body" }, { "Xp", 440, 4, 180, 16, In = "Body" }, { "Next", 0, 28, 620, 16, In = "Body", Left = true },
 			{ "DailyHead", 0, 54, 620, 16, In = "Body", Left = true },
 			{ "Daily", 0, 76, 624, 192, In = "Body" }, { "Daily.Mission#", At = rows(0, 0, 624, 60, 6), Kids = MISSION },
@@ -32770,6 +32813,7 @@ local function lay(S)
 		end
 	end
 	local a, k, ox, oy
+	local kx -- (the width's own scale: a page over the whole phone)
 	if spec.At then -- a window over the screen: its own place on the canvas
 		a = box.Parent.AbsoluteSize
 		k = Phone.Fit(a)
@@ -32797,20 +32841,33 @@ local function lay(S)
 		if k <= 0 then
 			return
 		end
-		ox, oy = (a.X - Phone.W * k) / 2, spec.Top and 0 or (a.Y - Phone.H * k) / 2
+		if not whole and share == 1 then
+			k, kx = Phone.Span(a)
+		end
+		ox, oy = (a.X - Phone.W * (kx or k)) / 2, spec.Top and 0 or (a.Y - Phone.H * k) / 2
 	end
+	kx = kx or k
+	S.Even = {} -- parts that are not stretched, and so nothing in them is
 	for id, page in pairs(S.Pages) do
 		local p = spec.Pages[id]
 		local tall = type(p[5]) == "function" and p[5](box) or p[5]
 		page.Visible = true
-		place(page, UDim2.fromOffset(ox + p[1] * k, oy + p[2] * k), UDim2.fromOffset(p[3] * k, p[4] * k))
-		place(S.Holders[id], UDim2.new(), UDim2.fromOffset((p[3] - 8) * k, tall * k))
+		place(page, UDim2.fromOffset(ox + p[1] * kx, oy + p[2] * k), UDim2.fromOffset(p[3] * kx, p[4] * k))
+		place(S.Holders[id], UDim2.new(), UDim2.fromOffset((p[3] - 8) * kx, tall * k))
 		local canvas = UDim2.fromOffset(0, tall * k)
 		if not same(page.CanvasSize, canvas) then
 			page.CanvasSize = canvas
 		end
 	end
-	local headX = Phone.HeadX(k)
+	local headX = Phone.HeadX(k) * k / kx
+	if S.Laid ~= a then -- (a new size: the slabs and title plates follow at once)
+		S.Laid = a
+		Kit.Theme.Stale = true
+	end
+	local edge = 512 -- where the header's own buttons begin
+	for _, it in ipairs(S.Items) do
+		edge = it.E.Keep and math.min(edge, it.X - 6) or edge
+	end
 	local flow = {} -- Flow = true: only the parts that show take a place in the row
 	for _, it in ipairs(S.Items) do
 		if it.E.Flow and it.O.Visible then
@@ -32825,28 +32882,68 @@ local function lay(S)
 			if o.Parent ~= holder then
 				o.Parent = holder
 			end
-			local squeeze = (p[3] - 8) / p[3]
-			place(o, UDim2.fromOffset(it.X * k * squeeze, it.Y * k), UDim2.fromOffset(it.W * k * squeeze, it.H * k))
+			local squeeze = (p[3] - 8) / p[3] * kx
+			local w, dx = it.W * squeeze, 0
+			if kx > k and square(it.W, it.H) then
+				S.Even[o] = true
+				w, dx = it.W * k, (it.W * squeeze - it.W * k) / 2
+			end
+			place(o, UDim2.fromOffset(it.X * squeeze + dx, it.Y * k), UDim2.fromOffset(w, it.H * k))
 		elseif it.Up == box then
-			local x, w = it.X, it.W
-			if it.E.Head and x < headX then
-				w -= headX - x
-				x = headX
+			local x, w, y = it.X, it.W, it.Y
+			if spec.Box ~= "" and not spec.At and it.Y < 50 and it.Y + it.H <= 56 and x >= 116 and x < 512 and not it.E.Keep then
+				local right = math.max(it.E.Head and edge or 512, x + w)
+				local x2 = Phone.Head(x + w, headX, right)
+				x = Phone.Head(x, headX, right)
+				w = x2 - x
 			elseif it.E.Squash then -- the fight HUD: both sides move in together, clear of Roblox's buttons
-				local edge = math.max(120, headX - ox / k)
-				local f = (286 - edge) / (286 - 120)
-				local function to(v)
-					return v <= 286 and 286 - (286 - v) * f or (v >= 354 and 354 + (v - 354) * f or v)
+				local left = math.max(120, headX - ox / k)
+				local f = (286 - left) / (286 - 120)
+				local right = x >= 320
+				x = right and Phone.W - x - w or x -- (worked out on the left; the right side mirrors it)
+				local name = it.E[1]
+				if left <= 130 then
+					local x2 = 286 - (286 - x - w) * f
+					x = 286 - (286 - x) * f
+					w = x2 - x
+				elseif name:find("^Portrait") then -- little room: the bars take the whole row, the portrait hangs under them
+					x, y = left, 47
+				elseif name:find("^FighterName") or name:find("^Partner") or name:find("^Call") then
+					x = left + (name:find("^Partner") and 70 or 48)
+					w = 286 - x
+				elseif name:find("^Pip") then
+					x = 286 - (286 - x) * f
+				else
+					x, w = left + (x - 168) / 118 * (286 - left), w / 118 * (286 - left)
 				end
-				x, w = to(x), to(x + w) - to(x)
+				x = right and Phone.W - x - w or x
+			end
+			local wide, dx = w * kx, 0
+			if kx > k and square(it.W, it.H) then
+				S.Even[o] = true
+				wide, dx = w * k, w * (kx - k) / 2
 			end
 			-- Edge: kept in the screen's right corner; Up: counted from the top of the screen
-			place(o, UDim2.fromOffset(it.E.Edge and a.X - (Phone.W - x) * k or ox + x * k, (it.E.Up and 0 or oy) + it.Y * k), UDim2.fromOffset(w * k, it.H * k))
+			place(o, UDim2.fromOffset(it.E.Edge and a.X - (Phone.W - x) * k or ox + x * kx + dx, (it.E.Up and 0 or oy) + y * k), UDim2.fromOffset(wide, it.H * k))
 		elseif it.Of then
-			place(o, UDim2.fromScale(it.X / it.Of[1], it.Y / it.Of[2]), UDim2.fromScale(it.W / it.Of[1], it.H / it.Of[2]))
+			local x, w = it.X, it.W
+			if S.Even[it.Up] then
+				S.Even[o] = true
+			elseif kx > k then
+				if it.E.Head then -- (a title inside a header bar)
+					local x2 = Phone.Head(x + w, headX)
+					x = Phone.Head(x, headX)
+					w = x2 - x
+				elseif square(it.W, it.H) then
+					S.Even[o] = true
+					w = it.W * k / kx
+					x += (it.W - w) / 2
+				end
+			end
+			place(o, UDim2.fromScale(x / it.Of[1], it.Y / it.Of[2]), UDim2.fromScale(w / it.Of[1], it.H / it.Of[2]))
 		end
 		if it.E.Wrap and o:IsA("TextLabel") then
-			Phone.WholeWords(o, it.W * k, Phone.Words * k)
+			Phone.WholeWords(o, o.AbsoluteSize.X, Phone.Words * k)
 		end
 		local word = not it.E.Kids and o:IsA("GuiButton") and o:FindFirstChild("Label")
 		if word and word:IsA("TextLabel") then
@@ -34487,7 +34584,7 @@ function PlayScreen.Build(router, stage)
 		local function at(x, y)
 			return UDim2.fromScale(0.5 + (x - 0.5) * f, 0.5 + (y - 0.5) * f)
 		end
-		self.TitleTag.Position, self.TitleTag.Size = compact and at(0.24, 0.025) or UDim2.fromScale(0.035, 0.04), compact and UDim2.fromScale(0.2 * f, 0.11 * f) or UDim2.fromScale(0.13, 0.075)
+		self.TitleTag.Position, self.TitleTag.Size = compact and at(f < 1 and 0.24 or math.max(0.24, Phone.HeadX(Phone.Fit(st)) * Phone.Fit(st) / st.X), 0.025) or UDim2.fromScale(0.035, 0.04), compact and UDim2.fromScale(0.2 * f, 0.11 * f) or UDim2.fromScale(0.13, 0.075)
 		self.Sub.Visible = not compact
 		self.Grid.Position, self.Grid.Size = compact and at(0.0125, 0.165) or UDim2.fromScale(0.43, 0.165), compact and UDim2.fromScale(0.975 * f, 0.665 * f) or UDim2.fromScale(0.535, 0.69)
 		self.LevelBtn.Position, self.LevelBtn.Size = compact and at(0.32, 0.92) or UDim2.fromScale(0.64, 0.93), compact and UDim2.fromScale(0.6 * f, 0.135 * f) or UDim2.fromScale(0.25, 0.072)
@@ -39633,6 +39730,7 @@ function TitleScreen.Play(playerGui, done)
 	after = done
 	ui = { Pick = math.random(#DuelConfig.Roster) }
 	ui.Gui = Kit.make("ScreenGui", { Name = "DuelTitle", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 55 }, playerGui)
+	Kit.Whole(ui.Gui, true)
 	ui.Logo = Logo.Build(ui.Gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromScale(0.62, 0.42), Visible = false, ZIndex = 16 }, { ZIndex = 16, Center = true })
 	ui.Press = Kit.text(ui.Gui, { Name = "Press", Text = Kit.TouchOnly() and "TAP TO START" or "PRESS ANY KEY", Visible = false, TextColor3 = C.Paper, ZIndex = 20, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.82), Size = UDim2.fromScale(0.6, 0.045) })
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, ui.Press)
@@ -41601,6 +41699,20 @@ function Kit.CheckFont(root)
 		end)
 	end)
 	probe:Destroy()
+	-- a "failed" there is not always true: the font is measured too. Its letters are all one width, so if a thin and
+	-- a wide word come out equal it is there and drawing
+	if bad then
+		pcall(function()
+			local TextService = game:GetService("TextService")
+			local wide = {}
+			for i, word in ipairs({ "iiii", "WWWW" }) do
+				local q = Instance.new("GetTextBoundsParams")
+				q.Font, q.Size, q.Text, q.Width = PIXEL, 20, word, 1000
+				wide[i] = TextService:GetTextBoundsAsync(q).X
+			end
+			bad = not (wide[1] > 0 and math.abs(wide[1] - wide[2]) < 1)
+		end)
+	end
 	if bad or not okFace then
 		Kit.UsePlainFont(root)
 	end
@@ -41632,6 +41744,40 @@ function Kit.raise(root, z)
 		end
 	end
 	return root
+end
+
+-- THE WHOLE SCREEN on a phone or a tablet: a page keeps clear of the camera notch, and its full-size backgrounds run
+-- under it to the glass edge (Roblox stretches those by itself once the gui does not clip them). A phone has no height
+-- to spare, so its pages start at the very top, beside Roblox's buttons (Phone.HeadX); a tablet stays below them.
+-- Kit.Insets() looks again whenever the screen changes: at start-up its size is not known yet.
+local whole = {}
+function Kit.Whole(gui, always)
+	whole[gui] = always and "always" or "phone"
+	pcall(function()
+		gui.ClipToDeviceSafeArea = false
+	end)
+	Kit.Insets()
+end
+function Kit.Left() -- where the pages begin, counted like Roblox counts its own buttons (the notch is left of it)
+	for gui in pairs(whole) do
+		if gui.Parent and gui.Name == "DuelMenu" then
+			return gui.AbsolutePosition.X
+		end
+	end
+	return 0
+end
+function Kit.Insets()
+	if not game:GetService("UserInputService").TouchEnabled then
+		return -- (a computer: the pages keep the area they were made with)
+	end
+	for gui, how in pairs(whole) do
+		local want = (how == "always" or Kit.Compact()) and Enum.ScreenInsets.DeviceSafeInsets or Enum.ScreenInsets.CoreUISafeInsets
+		pcall(function()
+			if gui.ScreenInsets ~= want then
+				gui.ScreenInsets = want
+			end
+		end)
+	end
 end
 
 -- PHONE LAYOUT: a short screen (a phone held sideways), or any device with a touch screen and no keyboard (a tablet),
@@ -42855,7 +43001,7 @@ check(cam.CameraType == E.Enum.CameraType.Scriptable and cam.FieldOfView == Duel
 check(v.Scale == 4 and math.abs(DuelConfig.Pixel * 1080 / v.Height - 4) < 1e-9, "1920x1080: one art pixel = 4 screen pixels")
 for _, vp in ipairs({ { 1920, 1080 }, { 1366, 768 }, { 1600, 764 }, { 844, 390 }, { 1024, 768 } }) do
 	local sc = CameraRig.Scale(E.Vector2.new(vp[1], vp[2]))
-	check(sc >= 1 and sc == math.floor(sc) and vp[1] / sc >= CameraRig.SpanCols(), vp[1] .. "x" .. vp[2] .. ": whole-number scale " .. sc .. " with both walls' fighters on screen")
+	check(sc >= 1 and sc == math.floor(sc) and (vp[1] / sc >= CameraRig.SpanCols() or (vp[2] < 560 and vp[1] / (sc - 1) > CameraRig.StageWidth)), vp[1] .. "x" .. vp[2] .. ": whole-number scale " .. sc .. " with both walls' fighters on screen")
 end
 E.__STEP(0.1)
 errors("arena view")
@@ -50285,6 +50431,91 @@ do
 			tiny = l:IsA("TextLabel") and math.min(tiny, l.AbsoluteSize.Y) or tiny
 		end
 		check(tiny >= 14, "phone: every line of the credits can be read (" .. tiny .. ")")
+	end
+	-- a real phone: a camera notch on both sides, a home bar, and Roblox's own buttons in the top-left corner
+	do
+		local PhoneM, KitN, CamN = env.require(cfolder.Phone), env.require(cfolder.UIKit), env.require(cfolder.CameraRig)
+		local pg = E.game:GetService("Players").LocalPlayer.PlayerGui
+		local UISn, GSn = E.game:GetService("UserInputService"), E.game:GetService("GuiService")
+		local wasTouch, wasInsets = UISn.TouchEnabled, {}
+		for _, n in ipairs({ "DuelMenu", "DuelHud", "DuelOver" }) do
+			wasInsets[n] = pg[n].ScreenInsets or false
+		end
+		UISn.TouchEnabled = true
+		local onlyTouch = KitN.TouchOnly
+		KitN.TouchOnly = function() return false end
+		view(1180, 820) -- (the size is not a phone's yet, as when the game has just started)
+		for n in pairs(wasInsets) do
+			KitN.Whole(pg[n])
+		end
+		check(pg.DuelMenu.ScreenInsets == E.Enum.ScreenInsets.CoreUISafeInsets, "a big touch screen's pages stay below Roblox's bar ")
+		KitN.TouchOnly = onlyTouch
+		for _, dev in ipairs({ { 852, 393, 59, 21 }, { 932, 430, 59, 21 }, { 800, 360, 30, 0 } }) do
+			local w, h, side, foot = table.unpack(dev)
+			E.__INSETS(side, 0, side, foot, 58)
+			GSn.TopbarInset = E.Rect.new(E.Vector2.new(side + 206, 0), E.Vector2.new(w - side, 58))
+			local at = "notch " .. view(w, h)
+			E.__STEP(0.4)
+			check(pg.DuelMenu.ScreenInsets == E.Enum.ScreenInsets.DeviceSafeInsets and pg.DuelHud.ScreenInsets == E.Enum.ScreenInsets.DeviceSafeInsets and pg.DuelMenu.ClipToDeviceSafeArea == false, at .. "the pages take the whole phone once its size is known ")
+			for _, name in ipairs({ "Main", "Play", "Select", "MapSelect", "Progress", "Profile", "Settings", "Boards", "Rank", "Party", "Shop", "Season", "Mastery", "Credits" }) do
+				Menu.Busy = false
+				Menu.Go(name)
+				E.__STEP(1.2)
+				look(at .. name)
+				local st = Menu.Screens[name].Frame.Stage
+				check(st.AbsoluteSize.X >= (w - 2 * side) * 0.98 and st.AbsolutePosition.Y <= 1 and st.AbsoluteSize.Y >= (h - foot) * 0.98, at .. name .. " fills it from side to side and top to bottom")
+				-- nothing with words or a press sits under Roblox's buttons
+				local under
+				local function scan(o)
+					for _, c in ipairs(o:GetChildren()) do
+						if c:IsA("GuiObject") and c.Visible then
+							local p, z = c.AbsolutePosition, c.AbsoluteSize
+							local says = (c:IsA("TextLabel") and c.Text ~= "") or c:IsA("GuiButton")
+							if says and z.X > 0 and p.X < side + 200 and p.X + z.X > side + 6 and p.Y + z.Y > 6 and p.Y < 44 and p.Y + z.Y <= 62 then
+								under = c:GetFullName()
+							end
+							if not c:IsA("ScrollingFrame") then
+								scan(c)
+							end
+						end
+					end
+				end
+				scan(st)
+				check(under == nil, at .. name .. ": clear of Roblox's buttons " .. tostring(under))
+			end
+			local v = CamN.View()
+			check(v.Cols <= CamN.StageWidth, at .. "the stage's painting covers the screen (" .. v.Cols .. " of " .. CamN.StageWidth .. ")")
+			PhoneM.Step()
+			local top = pg.DuelHud.Top
+			local b1, b2 = top.Bar1, top.Bar2
+			check(b1.AbsolutePosition.X >= side + 206 and b1.AbsoluteSize.X >= 90 and math.abs(b1.AbsoluteSize.X - b2.AbsoluteSize.X) < 1, at .. "the health bars are clear of Roblox's buttons, long and equal (" .. b1.AbsoluteSize.X .. ")")
+			check(math.abs(top.Portrait1.AbsoluteSize.X - top.Portrait1.AbsoluteSize.Y) < 1 and top.Portrait1.AbsolutePosition.Y >= b1.AbsolutePosition.Y + b1.AbsoluteSize.Y, at .. "the portraits stay square, under the bars " .. top.Portrait1.AbsoluteSize.X .. "x" .. top.Portrait1.AbsoluteSize.Y .. " at " .. top.Portrait1.AbsolutePosition.Y)
+		end
+		E.__INSETS()
+		GSn.TopbarInset = nil
+		UISn.TouchEnabled = wasTouch
+		for n, v in pairs(wasInsets) do
+			pg[n].ScreenInsets = v or nil
+		end
+		-- the pixel font: Roblox calling its load a failure is not enough to give it up; it is measured too
+		local CP, TS = E.game:GetService("ContentProvider"), E.game:GetService("TextService")
+		local wasLoad, wasBounds, wasPlain = CP.PreloadAsync, TS.GetTextBoundsAsync, KitN.UsePlainFont
+		local plain, even = 0, true
+		KitN.UsePlainFont = function()
+			plain += 1
+		end
+		CP.PreloadAsync = function(_, _, fn)
+			fn("rbxasset://fonts", E.Enum.AssetFetchStatus.Failure)
+		end
+		TS.GetTextBoundsAsync = function(_, q)
+			return E.Vector2.new((even or q.Text == "WWWW") and 80 or 22, 20)
+		end
+		KitN.CheckFont(pg)
+		check(plain == 0, "the pixel font stays when it measures right, whatever the load said")
+		even = false
+		KitN.CheckFont(pg)
+		check(plain == 1, "a pixel font that is not there is replaced by a plain one")
+		CP.PreloadAsync, TS.GetTextBoundsAsync, KitN.UsePlainFont = wasLoad, wasBounds, wasPlain
 	end
 	local at = view(640, 360)
 	Menu.Busy = false

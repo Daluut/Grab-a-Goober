@@ -364,7 +364,7 @@ local NumberSequenceKeypoint = simple("NSK", { "Time", "Value" })
 local ColorSequenceKeypoint = simple("CSK", { "Time", "Value" })
 local TweenInfo = simple("TweenInfo", { "Time" })
 local PhysicalProperties = simple("PhysicalProperties", {})
-local Rect = simple("Rect", {})
+local Rect = simple("Rect", { "Min", "Max" })
 local Ray = simple("Ray", { "Origin", "Direction" })
 local Region3 = simple("Region3", {})
 local OverlapParams = simple("OverlapParams", {})
@@ -968,12 +968,18 @@ function methods:ReleaseFocus() end
 -- real GUI layout: AbsoluteSize / AbsolutePosition from Size, Position, AnchorPoint and an aspect-ratio
 -- constraint, down from the screen (VIEWPORT) or a billboard's own size (studs x 50 px)
 local VIEWPORT = { X = 1920, Y = 1080 }
+local INSETS = { L = 0, T = 0, R = 0, B = 0, Bar = 0 } -- a phone's notch, and Roblox's own top bar
 local layoutOf
 local function guiRect(o)
 	local p = rawget(o, "__props")
 	local c = o.ClassName
 	if c == "ScreenGui" then
-		return 0, 0, VIEWPORT.X, VIEWPORT.Y
+		local how = p.ScreenInsets and p.ScreenInsets.Name or (p.IgnoreGuiInset and "DeviceSafeInsets" or "CoreUISafeInsets")
+		if how == "None" then
+			return 0, 0, VIEWPORT.X, VIEWPORT.Y
+		end
+		local top = INSETS.T + (how == "CoreUISafeInsets" and INSETS.Bar or 0)
+		return INSETS.L, top, VIEWPORT.X - INSETS.L - INSETS.R, VIEWPORT.Y - top - INSETS.B
 	end
 	if c == "BillboardGui" or c == "SurfaceGui" then
 		local sz = p.Size
@@ -1656,7 +1662,7 @@ local env = {
 	warn = function(...) log("WARN", ...) end, print = function(...) log("PRINT", ...) end,
 	typeof = function(v)
 		local mt = type(v) == "table" and getmetatable(v)
-		if mt == Vector3 then return "Vector3" elseif mt == CFrame then return "CFrame" elseif mt == Color3 then return "Color3"
+		if mt == Vector3 then return "Vector3" elseif mt == CFrame then return "CFrame" elseif mt == Color3 then return "Color3" elseif mt == Rect then return "Rect"
 		elseif mt == InstMT then return "Instance" elseif mt == EnumItemMT then return "EnumItem" end
 		return type(v)
 	end,
@@ -1669,6 +1675,10 @@ env.__VIEWPORT = function(w, h)
 	if sig and sig.ViewportSize then
 		sig.ViewportSize:Fire()
 	end
+end
+-- a real phone: what its camera notch and home bar take from each side, and Roblox's top bar (none: all zero)
+env.__INSETS = function(l, top, r, b, bar)
+	INSETS.L, INSETS.T, INSETS.R, INSETS.B, INSETS.Bar = l or 0, top or 0, r or 0, b or 0, bar or 0
 end
 env.__STEP = function(seconds)
 	local target = now + seconds

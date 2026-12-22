@@ -81,6 +81,7 @@ function TitleScreen.Play(playerGui, done)
 	after = done
 	ui = { Pick = math.random(#DuelConfig.Roster) }
 	ui.Gui = Kit.make("ScreenGui", { Name = "DuelTitle", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 55 }, playerGui)
+	Kit.Whole(ui.Gui, true)
 	ui.Logo = Logo.Build(ui.Gui, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromScale(0.62, 0.42), Visible = false, ZIndex = 16 }, { ZIndex = 16, Center = true })
 	ui.Press = Kit.text(ui.Gui, { Name = "Press", Text = Kit.TouchOnly() and "TAP TO START" or "PRESS ANY KEY", Visible = false, TextColor3 = C.Paper, ZIndex = 20, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.82), Size = UDim2.fromScale(0.6, 0.045) })
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, ui.Press)

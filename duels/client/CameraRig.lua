@@ -44,7 +44,10 @@ CameraRig.Grid = 1
 
 function CameraRig.Scale(vp)
 	vp = vp or viewport()
-	return PixelScale.Stage(vp, Cam.MinRows, CameraRig.SpanCols(), CameraRig.Grid)
+	local s = PixelScale.Stage(vp, Cam.MinRows, CameraRig.SpanCols(), CameraRig.Grid)
+	-- never so small that the stage's painting ends before the screen does (a long phone behind the menus)
+	local cover = math.ceil(vp.X / (CameraRig.StageWidth or 576) / CameraRig.Grid) * CameraRig.Grid
+	return vp.Y < 560 and math.max(s, cover) or s
 end
 
 local function snap(v, step, half)

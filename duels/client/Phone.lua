@@ -26,6 +26,7 @@ local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Phone = {
 	W = 640, H = 360,
 	Most = 1.4, -- a tablet: the canvas is never drawn bigger than this (a button of 48 = 67 px); the screen sits in the middle
+	Wide = 1.3, -- a phone is wider than the canvas: a page may stretch this much sideways (pictures keep their shape)
 	Words = 17, -- the most a wrapped line or a button's word may grow to, in canvas units: words in a row stay one size
 }
 
@@ -44,8 +45,24 @@ function Phone.HeadX(k)
 	local ok, inset = pcall(function()
 		return GuiService.TopbarInset
 	end)
-	local x = ok and typeof(inset) == "Rect" and inset.Min.X or 0
+	local x = ok and typeof(inset) == "Rect" and inset.Min.X - Kit.Left() or 0
 	return math.clamp(x / (k or 1) + 8, 116, 240)
+end
+
+-- the canvas on an area: its height scale, its width scale (a page fills the phone from side to side)
+function Phone.Span(a)
+	local k = Phone.Fit(a)
+	return k, math.clamp(a.X / Phone.W, k, k * Phone.Wide)
+end
+
+-- a header row between Roblox's buttons and the page's own (canvas units): x moves right as the buttons need more room
+function Phone.Head(x, headX, right)
+	right = right or 512
+	return x >= right and x or right - (right - math.max(x, 124)) * (right - math.max(headX, 124)) / (right - 124)
+end
+-- a square picture, face or button stays square when its page is stretched sideways
+local function square(w, h)
+	return math.max(w, h) <= 130 and math.abs(w - h) <= 0.12 * math.max(w, h)
 end
 
 local HEAD = { 0, 4, 0, 48 }
@@ -141,7 +158,7 @@ Phone.Specs = {
 		Box = "Stage", -- (the grid's tiles keep their own places inside it)
 		Away = { "Grid.Tile#.Accent.NameTag", "Grid.Tile#.P1", "Mastery", "Header.Mode", "Header.P1Badge", "Hint", "Info.StatSpeed", "Info.Stat*", "Info.Bar*", "Info.LoreKey", "Info.FighterBio", "Info.Rule*", "Info.StyleKey", "Info.DifficultyKey", "Btn_BACK.KeyCap", "Btn_CONFIRM.KeyCap", "Btn_FAVOURITE.KeyCap", "Btn_BACK.Icon" },
 		Put = {
-			{ "Header", 0, 0, 640, 50, Kids = { Title = { 124, 15, 380, 20, Left = true } } },
+			{ "Header", 0, 0, 640, 50, Kids = { Title = { 124, 15, 380, 20, Left = true, Head = true } } },
 			{ "Btn_BACK", 516, 2, 116, 48, Fit = true },
 			{ "Grid", 8, 56, 340, 240 },
 			{ "Skins", 8, 302, 340, 54, Kids = { Head = { 8, 20, 70, 16, Left = true }, ["Swatch#"] = { At = cells(84, 3, 48, 48, 6, 2) }, Note = { 192, 8, 144, 16, Left = true }, Hint = { 192, 28, 144, 18, Left = true, Wrap = true } } },
@@ -158,7 +175,7 @@ Phone.Specs = {
 		Pages = { Body = { 8, 58, 624, 298, 838 } },
 		Away = { "HeadIcon" },
 		Put = {
-			title(), back(), { "Btn_SEASON", 400, 4, 112, 48 },
+			title(), back(), { "Btn_SEASON", 400, 4, 112, 48, Keep = true },
 			{ "Level", 0, 2, 150, 20, In = "Body", Left = true }, { "XpBar", 160, 6, 270, 12, In = "Body" }, { "Xp", 440, 4, 180, 16, In = "Body" }, { "Next", 0, 28, 620, 16, In = "Body", Left = true },
 			{ "DailyHead", 0, 54, 620, 16, In = "Body", Left = true },
 			{ "Daily", 0, 76, 624, 192, In = "Body" }, { "Daily.Mission#", At = rows(0, 0, 624, 60, 6), Kids = MISSION },
@@ -494,6 +511,7 @@ local function lay(S)
 		end
 	end
 	local a, k, ox, oy
+	local kx -- (the width's own scale: a page over the whole phone)
 	if spec.At then -- a window over the screen: its own place on the canvas
 		a = box.Parent.AbsoluteSize
 		k = Phone.Fit(a)
@@ -521,20 +539,33 @@ local function lay(S)
 		if k <= 0 then
 			return
 		end
-		ox, oy = (a.X - Phone.W * k) / 2, spec.Top and 0 or (a.Y - Phone.H * k) / 2
+		if not whole and share == 1 then
+			k, kx = Phone.Span(a)
+		end
+		ox, oy = (a.X - Phone.W * (kx or k)) / 2, spec.Top and 0 or (a.Y - Phone.H * k) / 2
 	end
+	kx = kx or k
+	S.Even = {} -- parts that are not stretched, and so nothing in them is
 	for id, page in pairs(S.Pages) do
 		local p = spec.Pages[id]
 		local tall = type(p[5]) == "function" and p[5](box) or p[5]
 		page.Visible = true
-		place(page, UDim2.fromOffset(ox + p[1] * k, oy + p[2] * k), UDim2.fromOffset(p[3] * k, p[4] * k))
-		place(S.Holders[id], UDim2.new(), UDim2.fromOffset((p[3] - 8) * k, tall * k))
+		place(page, UDim2.fromOffset(ox + p[1] * kx, oy + p[2] * k), UDim2.fromOffset(p[3] * kx, p[4] * k))
+		place(S.Holders[id], UDim2.new(), UDim2.fromOffset((p[3] - 8) * kx, tall * k))
 		local canvas = UDim2.fromOffset(0, tall * k)
 		if not same(page.CanvasSize, canvas) then
 			page.CanvasSize = canvas
 		end
 	end
-	local headX = Phone.HeadX(k)
+	local headX = Phone.HeadX(k) * k / kx
+	if S.Laid ~= a then -- (a new size: the slabs and title plates follow at once)
+		S.Laid = a
+		Kit.Theme.Stale = true
+	end
+	local edge = 512 -- where the header's own buttons begin
+	for _, it in ipairs(S.Items) do
+		edge = it.E.Keep and math.min(edge, it.X - 6) or edge
+	end
 	local flow = {} -- Flow = true: only the parts that show take a place in the row
 	for _, it in ipairs(S.Items) do
 		if it.E.Flow and it.O.Visible then
@@ -549,28 +580,68 @@ local function lay(S)
 			if o.Parent ~= holder then
 				o.Parent = holder
 			end
-			local squeeze = (p[3] - 8) / p[3]
-			place(o, UDim2.fromOffset(it.X * k * squeeze, it.Y * k), UDim2.fromOffset(it.W * k * squeeze, it.H * k))
+			local squeeze = (p[3] - 8) / p[3] * kx
+			local w, dx = it.W * squeeze, 0
+			if kx > k and square(it.W, it.H) then
+				S.Even[o] = true
+				w, dx = it.W * k, (it.W * squeeze - it.W * k) / 2
+			end
+			place(o, UDim2.fromOffset(it.X * squeeze + dx, it.Y * k), UDim2.fromOffset(w, it.H * k))
 		elseif it.Up == box then
-			local x, w = it.X, it.W
-			if it.E.Head and x < headX then
-				w -= headX - x
-				x = headX
+			local x, w, y = it.X, it.W, it.Y
+			if spec.Box ~= "" and not spec.At and it.Y < 50 and it.Y + it.H <= 56 and x >= 116 and x < 512 and not it.E.Keep then
+				local right = math.max(it.E.Head and edge or 512, x + w)
+				local x2 = Phone.Head(x + w, headX, right)
+				x = Phone.Head(x, headX, right)
+				w = x2 - x
 			elseif it.E.Squash then -- the fight HUD: both sides move in together, clear of Roblox's buttons
-				local edge = math.max(120, headX - ox / k)
-				local f = (286 - edge) / (286 - 120)
-				local function to(v)
-					return v <= 286 and 286 - (286 - v) * f or (v >= 354 and 354 + (v - 354) * f or v)
+				local left = math.max(120, headX - ox / k)
+				local f = (286 - left) / (286 - 120)
+				local right = x >= 320
+				x = right and Phone.W - x - w or x -- (worked out on the left; the right side mirrors it)
+				local name = it.E[1]
+				if left <= 130 then
+					local x2 = 286 - (286 - x - w) * f
+					x = 286 - (286 - x) * f
+					w = x2 - x
+				elseif name:find("^Portrait") then -- little room: the bars take the whole row, the portrait hangs under them
+					x, y = left, 47
+				elseif name:find("^FighterName") or name:find("^Partner") or name:find("^Call") then
+					x = left + (name:find("^Partner") and 70 or 48)
+					w = 286 - x
+				elseif name:find("^Pip") then
+					x = 286 - (286 - x) * f
+				else
+					x, w = left + (x - 168) / 118 * (286 - left), w / 118 * (286 - left)
 				end
-				x, w = to(x), to(x + w) - to(x)
+				x = right and Phone.W - x - w or x
+			end
+			local wide, dx = w * kx, 0
+			if kx > k and square(it.W, it.H) then
+				S.Even[o] = true
+				wide, dx = w * k, w * (kx - k) / 2
 			end
 			-- Edge: kept in the screen's right corner; Up: counted from the top of the screen
-			place(o, UDim2.fromOffset(it.E.Edge and a.X - (Phone.W - x) * k or ox + x * k, (it.E.Up and 0 or oy) + it.Y * k), UDim2.fromOffset(w * k, it.H * k))
+			place(o, UDim2.fromOffset(it.E.Edge and a.X - (Phone.W - x) * k or ox + x * kx + dx, (it.E.Up and 0 or oy) + y * k), UDim2.fromOffset(wide, it.H * k))
 		elseif it.Of then
-			place(o, UDim2.fromScale(it.X / it.Of[1], it.Y / it.Of[2]), UDim2.fromScale(it.W / it.Of[1], it.H / it.Of[2]))
+			local x, w = it.X, it.W
+			if S.Even[it.Up] then
+				S.Even[o] = true
+			elseif kx > k then
+				if it.E.Head then -- (a title inside a header bar)
+					local x2 = Phone.Head(x + w, headX)
+					x = Phone.Head(x, headX)
+					w = x2 - x
+				elseif square(it.W, it.H) then
+					S.Even[o] = true
+					w = it.W * k / kx
+					x += (it.W - w) / 2
+				end
+			end
+			place(o, UDim2.fromScale(x / it.Of[1], it.Y / it.Of[2]), UDim2.fromScale(w / it.Of[1], it.H / it.Of[2]))
 		end
 		if it.E.Wrap and o:IsA("TextLabel") then
-			Phone.WholeWords(o, it.W * k, Phone.Words * k)
+			Phone.WholeWords(o, o.AbsoluteSize.X, Phone.Words * k)
 		end
 		local word = not it.E.Kids and o:IsA("GuiButton") and o:FindFirstChild("Label")
 		if word and word:IsA("TextLabel") then

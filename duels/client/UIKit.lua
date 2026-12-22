@@ -791,6 +791,20 @@ function Kit.CheckFont(root)
 		end)
 	end)
 	probe:Destroy()
+	-- a "failed" there is not always true: the font is measured too. Its letters are all one width, so if a thin and
+	-- a wide word come out equal it is there and drawing
+	if bad then
+		pcall(function()
+			local TextService = game:GetService("TextService")
+			local wide = {}
+			for i, word in ipairs({ "iiii", "WWWW" }) do
+				local q = Instance.new("GetTextBoundsParams")
+				q.Font, q.Size, q.Text, q.Width = PIXEL, 20, word, 1000
+				wide[i] = TextService:GetTextBoundsAsync(q).X
+			end
+			bad = not (wide[1] > 0 and math.abs(wide[1] - wide[2]) < 1)
+		end)
+	end
 	if bad or not okFace then
 		Kit.UsePlainFont(root)
 	end
@@ -822,6 +836,40 @@ function Kit.raise(root, z)
 		end
 	end
 	return root
+end
+
+-- THE WHOLE SCREEN on a phone or a tablet: a page keeps clear of the camera notch, and its full-size backgrounds run
+-- under it to the glass edge (Roblox stretches those by itself once the gui does not clip them). A phone has no height
+-- to spare, so its pages start at the very top, beside Roblox's buttons (Phone.HeadX); a tablet stays below them.
+-- Kit.Insets() looks again whenever the screen changes: at start-up its size is not known yet.
+local whole = {}
+function Kit.Whole(gui, always)
+	whole[gui] = always and "always" or "phone"
+	pcall(function()
+		gui.ClipToDeviceSafeArea = false
+	end)
+	Kit.Insets()
+end
+function Kit.Left() -- where the pages begin, counted like Roblox counts its own buttons (the notch is left of it)
+	for gui in pairs(whole) do
+		if gui.Parent and gui.Name == "DuelMenu" then
+			return gui.AbsolutePosition.X
+		end
+	end
+	return 0
+end
+function Kit.Insets()
+	if not game:GetService("UserInputService").TouchEnabled then
+		return -- (a computer: the pages keep the area they were made with)
+	end
+	for gui, how in pairs(whole) do
+		local want = (how == "always" or Kit.Compact()) and Enum.ScreenInsets.DeviceSafeInsets or Enum.ScreenInsets.CoreUISafeInsets
+		pcall(function()
+			if gui.ScreenInsets ~= want then
+				gui.ScreenInsets = want
+			end
+		end)
+	end
 end
 
 -- PHONE LAYOUT: a short screen (a phone held sideways), or any device with a touch screen and no keyboard (a tablet),

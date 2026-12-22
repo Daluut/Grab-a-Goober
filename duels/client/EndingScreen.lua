@@ -20,6 +20,7 @@ local MAX = 4
 
 function EndingScreen.Build(playerGui)
 	gui = Kit.make("ScreenGui", { Name = "DuelEnding", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 30, Enabled = false }, playerGui)
+	Kit.Whole(gui, true)
 	local veil = Kit.make("TextButton", { Name = "Veil", Text = "", AutoButtonColor = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.05, Size = UDim2.fromScale(1, 1) }, gui)
 	veil.Activated:Connect(function()
 		EndingScreen.Next()

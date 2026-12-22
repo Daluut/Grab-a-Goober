@@ -360,6 +360,7 @@ function AdminPanel.Build(pg, remote, shopScreen)
 		old:Destroy()
 	end
 	local gui = Kit.make("ScreenGui", { Name = "DuelAdmin", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 30 }, pg)
+	Kit.Whole(gui)
 	ui.Gui = gui
 	local me = Players.LocalPlayer
 	ui.Open = button(gui, "Btn_ADMIN", "ADMIN", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(84, 28), Visible = false }, C.Red)

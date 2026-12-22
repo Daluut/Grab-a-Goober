@@ -381,7 +381,7 @@ check(cam.CameraType == E.Enum.CameraType.Scriptable and cam.FieldOfView == Duel
 check(v.Scale == 4 and math.abs(DuelConfig.Pixel * 1080 / v.Height - 4) < 1e-9, "1920x1080: one art pixel = 4 screen pixels")
 for _, vp in ipairs({ { 1920, 1080 }, { 1366, 768 }, { 1600, 764 }, { 844, 390 }, { 1024, 768 } }) do
 	local sc = CameraRig.Scale(E.Vector2.new(vp[1], vp[2]))
-	check(sc >= 1 and sc == math.floor(sc) and vp[1] / sc >= CameraRig.SpanCols(), vp[1] .. "x" .. vp[2] .. ": whole-number scale " .. sc .. " with both walls' fighters on screen")
+	check(sc >= 1 and sc == math.floor(sc) and (vp[1] / sc >= CameraRig.SpanCols() or (vp[2] < 560 and vp[1] / (sc - 1) > CameraRig.StageWidth)), vp[1] .. "x" .. vp[2] .. ": whole-number scale " .. sc .. " with both walls' fighters on screen")
 end
 E.__STEP(0.1)
 errors("arena view")
@@ -7811,6 +7811,91 @@ do
 			tiny = l:IsA("TextLabel") and math.min(tiny, l.AbsoluteSize.Y) or tiny
 		end
 		check(tiny >= 14, "phone: every line of the credits can be read (" .. tiny .. ")")
+	end
+	-- a real phone: a camera notch on both sides, a home bar, and Roblox's own buttons in the top-left corner
+	do
+		local PhoneM, KitN, CamN = env.require(cfolder.Phone), env.require(cfolder.UIKit), env.require(cfolder.CameraRig)
+		local pg = E.game:GetService("Players").LocalPlayer.PlayerGui
+		local UISn, GSn = E.game:GetService("UserInputService"), E.game:GetService("GuiService")
+		local wasTouch, wasInsets = UISn.TouchEnabled, {}
+		for _, n in ipairs({ "DuelMenu", "DuelHud", "DuelOver" }) do
+			wasInsets[n] = pg[n].ScreenInsets or false
+		end
+		UISn.TouchEnabled = true
+		local onlyTouch = KitN.TouchOnly
+		KitN.TouchOnly = function() return false end
+		view(1180, 820) -- (the size is not a phone's yet, as when the game has just started)
+		for n in pairs(wasInsets) do
+			KitN.Whole(pg[n])
+		end
+		check(pg.DuelMenu.ScreenInsets == E.Enum.ScreenInsets.CoreUISafeInsets, "a big touch screen's pages stay below Roblox's bar ")
+		KitN.TouchOnly = onlyTouch
+		for _, dev in ipairs({ { 852, 393, 59, 21 }, { 932, 430, 59, 21 }, { 800, 360, 30, 0 } }) do
+			local w, h, side, foot = table.unpack(dev)
+			E.__INSETS(side, 0, side, foot, 58)
+			GSn.TopbarInset = E.Rect.new(E.Vector2.new(side + 206, 0), E.Vector2.new(w - side, 58))
+			local at = "notch " .. view(w, h)
+			E.__STEP(0.4)
+			check(pg.DuelMenu.ScreenInsets == E.Enum.ScreenInsets.DeviceSafeInsets and pg.DuelHud.ScreenInsets == E.Enum.ScreenInsets.DeviceSafeInsets and pg.DuelMenu.ClipToDeviceSafeArea == false, at .. "the pages take the whole phone once its size is known ")
+			for _, name in ipairs({ "Main", "Play", "Select", "MapSelect", "Progress", "Profile", "Settings", "Boards", "Rank", "Party", "Shop", "Season", "Mastery", "Credits" }) do
+				Menu.Busy = false
+				Menu.Go(name)
+				E.__STEP(1.2)
+				look(at .. name)
+				local st = Menu.Screens[name].Frame.Stage
+				check(st.AbsoluteSize.X >= (w - 2 * side) * 0.98 and st.AbsolutePosition.Y <= 1 and st.AbsoluteSize.Y >= (h - foot) * 0.98, at .. name .. " fills it from side to side and top to bottom")
+				-- nothing with words or a press sits under Roblox's buttons
+				local under
+				local function scan(o)
+					for _, c in ipairs(o:GetChildren()) do
+						if c:IsA("GuiObject") and c.Visible then
+							local p, z = c.AbsolutePosition, c.AbsoluteSize
+							local says = (c:IsA("TextLabel") and c.Text ~= "") or c:IsA("GuiButton")
+							if says and z.X > 0 and p.X < side + 200 and p.X + z.X > side + 6 and p.Y + z.Y > 6 and p.Y < 44 and p.Y + z.Y <= 62 then
+								under = c:GetFullName()
+							end
+							if not c:IsA("ScrollingFrame") then
+								scan(c)
+							end
+						end
+					end
+				end
+				scan(st)
+				check(under == nil, at .. name .. ": clear of Roblox's buttons " .. tostring(under))
+			end
+			local v = CamN.View()
+			check(v.Cols <= CamN.StageWidth, at .. "the stage's painting covers the screen (" .. v.Cols .. " of " .. CamN.StageWidth .. ")")
+			PhoneM.Step()
+			local top = pg.DuelHud.Top
+			local b1, b2 = top.Bar1, top.Bar2
+			check(b1.AbsolutePosition.X >= side + 206 and b1.AbsoluteSize.X >= 90 and math.abs(b1.AbsoluteSize.X - b2.AbsoluteSize.X) < 1, at .. "the health bars are clear of Roblox's buttons, long and equal (" .. b1.AbsoluteSize.X .. ")")
+			check(math.abs(top.Portrait1.AbsoluteSize.X - top.Portrait1.AbsoluteSize.Y) < 1 and top.Portrait1.AbsolutePosition.Y >= b1.AbsolutePosition.Y + b1.AbsoluteSize.Y, at .. "the portraits stay square, under the bars " .. top.Portrait1.AbsoluteSize.X .. "x" .. top.Portrait1.AbsoluteSize.Y .. " at " .. top.Portrait1.AbsolutePosition.Y)
+		end
+		E.__INSETS()
+		GSn.TopbarInset = nil
+		UISn.TouchEnabled = wasTouch
+		for n, v in pairs(wasInsets) do
+			pg[n].ScreenInsets = v or nil
+		end
+		-- the pixel font: Roblox calling its load a failure is not enough to give it up; it is measured too
+		local CP, TS = E.game:GetService("ContentProvider"), E.game:GetService("TextService")
+		local wasLoad, wasBounds, wasPlain = CP.PreloadAsync, TS.GetTextBoundsAsync, KitN.UsePlainFont
+		local plain, even = 0, true
+		KitN.UsePlainFont = function()
+			plain += 1
+		end
+		CP.PreloadAsync = function(_, _, fn)
+			fn("rbxasset://fonts", E.Enum.AssetFetchStatus.Failure)
+		end
+		TS.GetTextBoundsAsync = function(_, q)
+			return E.Vector2.new((even or q.Text == "WWWW") and 80 or 22, 20)
+		end
+		KitN.CheckFont(pg)
+		check(plain == 0, "the pixel font stays when it measures right, whatever the load said")
+		even = false
+		KitN.CheckFont(pg)
+		check(plain == 1, "a pixel font that is not there is replaced by a plain one")
+		CP.PreloadAsync, TS.GetTextBoundsAsync, KitN.UsePlainFont = wasLoad, wasBounds, wasPlain
 	end
 	local at = view(640, 360)
 	Menu.Busy = false

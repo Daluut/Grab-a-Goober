@@ -610,7 +610,9 @@ function MainMenu.Build(router, stage)
 		if compact then
 			-- a phone: the logo between Roblox's corner buttons and the card, PLAY big under it, the other eight
 			-- options in two columns of buttons a thumb can hit (48 of 360)
-			L.LogoPos, L.LogoSize = UDim2.fromScale(0.2, 0.01), UDim2.fromScale(0.3 * f, 0.18 * f)
+			local k = Phone.Fit(st)
+			local x = f < 1 and 0.2 or math.max(0.2, Phone.HeadX(k) * k / st.X)
+			L.LogoPos, L.LogoSize = UDim2.fromScale(x, 0.01), UDim2.fromScale(math.min(0.3 * f, 0.54 - x), 0.18 * f)
 			nav.Position, nav.Size = UDim2.fromScale(0.02, 0.2 + 0.4 * (1 - f)), UDim2.fromScale(0.62 * f, 0.79 * f)
 		else
 			L.LogoPos, L.LogoSize = LOGO_POS, LOGO_SIZE

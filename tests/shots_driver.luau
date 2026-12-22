@@ -75,6 +75,7 @@ local function inter(a, b)
 	return { x0, y0, math.max(0, x1 - x0), math.max(0, y1 - y0) }
 end
 
+local GLASS -- the phone's safe area and its whole glass, while a gui that is not clipped to it is walked
 -- walk a GUI tree; map(x, y, w, h) turns GUI pixels into screen pixels (identity for a ScreenGui)
 local function walk(o, rx, ry, rw, rh, map, clip, out)
 	local kids = {}
@@ -171,6 +172,12 @@ local function walk(o, rx, ry, rw, rh, map, clip, out)
 					end
 				end
 			end
+			-- Roblox stretches the background of what covers the safe area to the edges of the glass (Kit.Whole)
+			local g = GLASS
+			if g and sx <= g[1] + 1 and sy <= g[2] + 1 and sx + sw >= g[1] + g[3] - 1 and sy + sh >= g[2] + g[4] - 1 and not e.text then
+				e.x, e.y = math.min(sx, 0), math.min(sy, 0)
+				e.w, e.h = math.max(sx + sw, g[5]) - e.x, math.max(sy + sh, g[6]) - e.y
+			end
 			table.insert(out, e)
 			local cl = clip
 			if ch.ClipsDescendants then
@@ -256,7 +263,10 @@ function SHOT(tag, E, player)
 		return x, y, w, h
 	end
 	for _, g in ipairs(guis) do
-		walk(g, 0, 0, vp.X, vp.Y, id, nil, out)
+		local p, z = g.AbsolutePosition, g.AbsoluteSize
+		GLASS = g.ClipToDeviceSafeArea == false and { p.X, p.Y, z.X, z.Y, vp.X, vp.Y } or nil
+		walk(g, p.X, p.Y, z.X, z.Y, id, nil, out)
+		GLASS = nil
 	end
 	print("SHOT|" .. enc({ tag = tag, w = vp.X, h = vp.Y, els = out }))
 end

@@ -513,6 +513,7 @@ local screen
 function Cutscene.Gui()
 	if not screen or not screen.Parent then
 		screen = Kit.make("ScreenGui", { Name = "DuelScenes", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 8 }, game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui"))
+		Kit.Whole(screen, true)
 	end
 	return screen
 end
