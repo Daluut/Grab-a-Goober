@@ -1224,6 +1224,62 @@ check(Profile.Get(p1).Equipped.Banner == nil and shop.Panel.Btn_ACTION.Label.Tex
 send(p1, "Equip", first.Id)
 click(shop.Chip_TITLE)
 check(shop.Card1.Well.Plate.TitleText.Text == ShopScreen.Entries()[1].Name and shop.Card1.Well.Plate.BackgroundColor3 == first.Color, "TITLES: the preview plate shows the title on your equipped nameplate")
+do -- everything sold for Robux has a picture of its own
+	local Art = env.require(cfolder.ShopArt)
+	local none, seen = {}, {}
+	local function has(key)
+		if not Art[key] or not table.find(Art.Order, key) then
+			table.insert(none, key)
+		end
+	end
+	for _, list in ipairs({ DuelConfig.Products.Coins, DuelConfig.Products.Passes, DuelConfig.Products.Bundles }) do
+		for _, d in ipairs(list) do
+			has(d.Key)
+		end
+	end
+	for _, it in ipairs(DuelConfig.Shop.Items) do
+		if it.Robux then
+			has(it.Robux.Key)
+		end
+	end
+	has("Club")
+	has("Season")
+	check(#none == 0, "every Robux product has its picture: " .. table.concat(none, ", "))
+	-- each one drawn on a card, and in the preview with what is inside
+	local tab, chip = ShopScreen.Tab, ShopScreen.Chip
+	ShopScreen.SetTest(true)
+	shop.Tab_ROBUX.Activated:Fire()
+	settle()
+	for _, k in ipairs({ "COINS", "EXCLUSIVE", "BUNDLES", "PASSES" }) do
+		shop["Chip_" .. k].Activated:Fire()
+		settle()
+		for i = 1, 6 do
+			local card = shop["Card" .. i]
+			if card.Visible then
+				seen[k] = (seen[k] or 0) + 1
+				check(card.Well:FindFirstChild("Art") ~= nil, "a picture on the card of " .. card.ItemName.Text)
+			end
+		end
+	end
+	check((seen.COINS or 0) == 4 and (seen.BUNDLES or 0) == 0 or (seen.BUNDLES or 0) == 3, "coins, bundles and passes are listed")
+	shop.Chip_BUNDLES.Activated:Fire()
+	settle()
+	shop.Card3.Activated:Fire()
+	settle()
+	local inside, well = 0, nil
+	for _, d in ipairs(shop:GetDescendants()) do
+		if d.Name:match("^Inside%d") then
+			inside += 1
+			well = d.Parent
+		end
+	end
+	check(inside == 5 and well:FindFirstChild("Art") ~= nil, "the STARTER BUNDLE's preview shows its four items and the coins (" .. inside .. ")")
+	ShopScreen.SetTest(false)
+	shop["Tab_" .. ({ Profile = "PROFILE", Featured = "FEATURED" })[tab]].Activated:Fire()
+	settle()
+	ShopScreen.Chip = chip
+	ShopScreen.Refresh()
+end
 check(ShopScreen.TierOf({ Price = 60 }).Name == "COMMON" and ShopScreen.TierOf({}).Name == DuelConfig.Shop.Special.Name, "tier labels by price")
 -- search and the owned filter
 click(shop.Chip_ALL)

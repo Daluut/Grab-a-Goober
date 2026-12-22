@@ -14,6 +14,8 @@
 	  BUY (coins) -> a confirmation window with the price and your coins after; EQUIP / UNEQUIP once owned;
 	  Robux items (bundles, passes, coin packs, the club, the season's premium track) show their live price from
 	  Roblox and open Roblox's own purchase window. The server grants everything (Duels.Purchases, Duels.Profile).
+	Everything sold for Robux has its own pixel picture (ShopArt, drawn by tools/shop_art.py: coins, stacks, a sack, a
+	chest...); the PREVIEW of a pack also shows each item in it.
 	Nothing here changes a fight, and there are no random rewards: every price and every bundle's contents are
 	shown before buying.
 	ShopScreen.Build(router, stage, net) -> screen    ShopScreen.Apply(profile)    ShopScreen.Data
@@ -28,6 +30,7 @@ local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local ShopArt = require(script.Parent:WaitForChild("ShopArt"))
 
 local ShopScreen = { Data = nil, Tab = "Featured", Chip = "All", Owned = "All", Query = "", Pages = {}, Slot = 1, Test = false }
 local C = Kit.C
@@ -353,9 +356,37 @@ local function plate(well, banner, title, z)
 	return p
 end
 
+-- a product's picture (ShopArt), the biggest square that fits the box: pixel rectangles, or the uploaded sheet
+local function picture(well, key, props)
+	local px = ShopArt[key]
+	if not px then
+		return nil
+	end
+	local box = Kit.make("Frame", { Name = "Art", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5) }, well)
+	for k, v in pairs(props) do
+		box[k] = v
+	end
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, box)
+	local n = ShopArt.Size
+	if (tonumber(SHOP.ArtSheet) or 0) > 0 then
+		Kit.make("ImageLabel", { Name = "Px", BackgroundTransparency = 1, Image = "rbxassetid://" .. SHOP.ArtSheet, ResampleMode = Enum.ResamplerMode.Pixelated, ImageRectSize = Vector2.new(n, n), ImageRectOffset = Vector2.new((table.find(ShopArt.Order, key) - 1) * n, 0), Size = UDim2.fromScale(1, 1), ZIndex = box.ZIndex }, box)
+		return box
+	end
+	for _, r in ipairs(px) do
+		local c = r[5]
+		Kit.make("Frame", { Name = "Px", BorderSizePixel = 0, ZIndex = box.ZIndex + (c == px[1][5] and 0 or 1), BackgroundColor3 = Color3.fromRGB(c // 65536, c // 256 % 256, c % 256), Position = UDim2.fromScale(r[1] / n, r[2] / n), Size = UDim2.fromScale(r[3] / n + 0.003, r[4] / n + 0.003) }, box)
+	end
+	return box
+end
+
+local drawItem
 local function draw(well, e, live)
-	CosmeticFx.Stop(ui.LiveFx[well])
-	ui.LiveFx[well] = nil
+	for w, fx in pairs(ui.LiveFx) do -- (this box's effect, and those of the small boxes in it)
+		if w == well or w:IsDescendantOf(well) then
+			CosmeticFx.Stop(fx)
+			ui.LiveFx[w] = nil
+		end
+	end
 	clear(well)
 	if not e then
 		return
@@ -364,7 +395,9 @@ local function draw(well, e, live)
 	local d = ShopScreen.Data
 	if e.Kind == "item" then
 		local it = e.Item
-		if it.Kind == "Banner" or it.Kind == "Title" then
+		if it.Robux and not live and ShopArt[it.Robux.Key] then -- (a card; the preview shows the real thing, moving)
+			picture(well, it.Robux.Key, { Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.94, 0.9), ZIndex = z })
+		elseif it.Kind == "Banner" or it.Kind == "Title" then
 			local banner = it.Kind == "Banner" and it or (d and byId[d.Equipped.Banner or ""])
 			local title = it.Kind == "Title" and it or (d and byId[d.Equipped.Title or ""])
 			plate(well, banner, title, z)
@@ -383,22 +416,50 @@ local function draw(well, e, live)
 		else
 			ui.LiveFx[well] = CosmeticFx.Play(well, it, { ZIndex = z, Still = not live, Clip = true })
 		end
-	elseif e.Kind == "coins" then
-		Kit.icon(well, "Coin", C.Gold, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.5, 0.5), ZIndex = z })
-		stroke(Kit.text(well, { Name = "Big", Text = "+" .. e.Def.Coins, TextColor3 = C.Gold, ZIndex = z, Position = UDim2.fromScale(0.05, 0.74), Size = UDim2.fromScale(0.9, 0.2) }))
-	elseif e.Kind == "club" then
-		CosmeticFx.Sticker(well, "Crown", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.5, 0.6), ZIndex = z })
-		if live then
+	else -- sold for Robux: its own picture on a glow of its colour, and (in the preview) what is inside
+		local tint = e.Kind == "coins" and DEEP_GOLD or e.Kind == "bundle" and SLATE or PURPLE
+		local glow = Kit.make("Frame", { Name = "Glow", BackgroundColor3 = tint, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = well.ZIndex }, well)
+		Kit.make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.95), NumberSequenceKeypoint.new(1, 0.35) }) }, glow)
+		local key = e.Kind == "club" and "Club" or e.Kind == "season" and "Season" or e.Def.Key
+		local grants = live and e.Def.Grants or {}
+		local big = e.Kind == "coins"
+		local h = big and 0.72 or #grants > 0 and 0.62 or 0.9
+		picture(well, key, { Position = UDim2.fromScale(0.5, big and 0.39 or #grants > 0 and 0.34 or 0.5), Size = UDim2.fromScale(0.94, h), ZIndex = z })
+		if big then
+			stroke(Kit.text(well, { Name = "Big", Text = "+" .. e.Def.Coins, TextColor3 = C.Gold, ZIndex = z + 2, Position = UDim2.fromScale(0.05, 0.76), Size = UDim2.fromScale(0.9, 0.2) }))
+		end
+		-- the row of items: each one drawn as on its own card
+		local list = {}
+		for _, id in ipairs(grants) do
+			table.insert(list, byId[id])
+		end
+		if #grants > 0 and (e.Def.Coins or 0) > 0 then
+			table.insert(list, "coins")
+		end
+		local step = math.min(0.2, 0.96 / math.max(1, #list))
+		for i, it in ipairs(list) do
+			local slot = Kit.make("Frame", { Name = "Inside" .. i, BackgroundColor3 = WIN_DARK, ClipsDescendants = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + (i - (#list + 1) / 2) * step, 0.82), Size = UDim2.fromScale(step * 0.9, 0.28), ZIndex = z + 2 }, well)
+			Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, slot)
+			Kit.make("UIStroke", { Color = C.Gold, Thickness = 2 }, slot)
+			if it == "coins" then
+				picture(slot, "Coins500", { Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.9), ZIndex = z + 3 })
+			elseif it.Kind == "Title" then -- (a name is too small to read in here: a medal stands for it)
+				Kit.icon(slot, "Medal", C.Gold, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.7, 0.7), ZIndex = z + 3 })
+			elseif it.Kind == "Banner" then
+				local p = Kit.make("Frame", { Name = "Plate", BackgroundColor3 = it.Color, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.84, 0.44), ZIndex = z + 3 }, slot)
+				Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, p)
+				CosmeticFx.Banner(p, it)
+			else
+				drawItem(slot, it)
+			end
+		end
+		if e.Kind == "club" and live then
 			ui.LiveFx[well] = CosmeticFx.Play(well, { Style = "Lanterns", Color = C.Gold, Color2 = Color3.fromRGB(255, 240, 200) }, { ZIndex = z, Clip = true })
 		end
-	else -- bundles, passes, the season: the items inside, as little sticker icons
-		local icon = e.Kind == "season" and "Star" or e.Kind == "pass" and "Medal" or "Shop"
-		Kit.icon(well, icon, e.Kind == "pass" and PURPLE or C.Gold, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.46, 0.46), ZIndex = z })
-		local n = #(e.Def.Grants or {})
-		if n > 0 then
-			stroke(Kit.text(well, { Name = "Count", Text = n .. " ITEMS", TextColor3 = C.Paper, ZIndex = z, Position = UDim2.fromScale(0.05, 0.78), Size = UDim2.fromScale(0.9, 0.16) }))
-		end
 	end
+end
+function drawItem(well, it)
+	draw(well, itemEntry(it), false)
 end
 
 -- a cosmetic's picture on another screen (the battle pass): the same drawing as here
@@ -862,7 +923,7 @@ function ShopScreen.Build(r, stage, remote)
 		ui.Chips[key] = b
 	end
 	-- TEST MODE tag (admins only: see AdminPanel)
-	ui.TestTag = stroke(Kit.text(box, { Name = "TestTag", Text = "TEST MODE: ROBUX BUYS ARE FREE (ADMIN)", TextColor3 = Color3.fromRGB(255, 110, 110), Position = UDim2.fromScale(0.19, 0.245), Size = UDim2.fromScale(0.5, 0.03), TextXAlignment = Enum.TextXAlignment.Left, Visible = false }))
+	ui.TestTag = stroke(Kit.text(box, { Name = "TestTag", Text = "TEST MODE: ROBUX BUYS ARE FREE (ADMIN)", TextColor3 = Color3.fromRGB(255, 110, 110), Position = UDim2.fromScale(0.02, 0.035), Size = UDim2.fromScale(0.31, 0.028), TextXAlignment = Enum.TextXAlignment.Left, Visible = false }))
 	-- LOADOUTS (LOCKER): slots, WEAR, SAVE, and a kind cycle for the owned list
 	ui.Loads = {}
 	for i = 1, COS.Loadouts.Base + COS.Loadouts.Extra do

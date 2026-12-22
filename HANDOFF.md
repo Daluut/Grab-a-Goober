@@ -123,6 +123,8 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 ## YOU MUST UPLOAD / CREATE (running list)
 - Every sound and its key: `docs/AUDIO_LIST.md`. Every file is made; the ones marked **needs an id** only have to be uploaded.
 - `assets/ui/rank_emblems.png` -> `RankConfig.EmblemSheet` (optional: drawn by the game until then).
+- `assets/ui/shop_art.png` -> `DuelConfig.Shop.ArtSheet` (optional: one image instead of small rectangles; the game draws
+  the same pixels until then). `assets/ui/products/<Key>.png` (512 x 512) are icons for the products on the Creator Hub.
 - Ranked seasons: `RankConfig.SeasonStart` (0 = the season never resets).
 - Fighter art: `docs/SPRITE_LIST.md`, one ready prompt per strip in `docs/sprites/`.
 - 22 ability sounds, `assets/duels/audio/sfx/`: claw roar zap beam palm seed cleave seal lantern punch blink ice bell piston charge spring wing ink quake blade shadow knife (.ogg) -> `DuelConfig.Sfx` keys of the same names. Until then an uploaded sound stands in (`DuelConfig.SfxStandIn`).

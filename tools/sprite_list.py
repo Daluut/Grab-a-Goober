@@ -96,6 +96,7 @@ OTHER = """
 | Art | Size | File | Used for | Now |
 |---|---|---|---|---|
 | Rank emblems, 9 | 64 x 64 each | `assets/ui/rank_emblems.png` | ranks everywhere | drawn; upload it for sharper loading (the game draws the same pixels itself until then) |
+| Shop pictures, 21 | 40 x 40 each | `assets/ui/shop_art.png` | the ROBUX tab | drawn (`tools/shop_art.py`); upload is optional, the game draws the same pixels itself. `assets/ui/products/` has each one at 512 x 512 for the Creator Hub |
 | Ability effect sheets, 34 | 64 x 64 to 192 x 128 a frame, 6 to 8 frames | `assets/effects/<fighter>_ability_1.png`, `_2.png` | Q and E of each fighter | none painted: drawn in code from pixel shapes, each fighter's own |
 | Ultimate effect sheets, 17 | up to 384 x 216 a frame, 8 frames | `assets/effects/<fighter>_ult.png` | the final blow | none painted: drawn in code |
 | UI kit, 9-slice: buttons in 5 states, 2 panels, tab, keycap | 48 x 24 and 48 x 48 | `assets/ui/kit.png` | every screen | not needed: the whole look is drawn in code (`duels/client/Theme.lua`); painted pieces would only add texture |

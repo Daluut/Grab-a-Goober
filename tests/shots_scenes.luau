@@ -515,6 +515,13 @@ scene("admin", function()
 	box.Tab_ROBUX.Activated:Fire()
 	E.__STEP(0.6)
 	shot("96_robux_all")
+	for i, k in ipairs({ "COINS", "BUNDLES", "PASSES" }) do
+		box["Chip_" .. k].Activated:Fire()
+		E.__STEP(0.4)
+		box.Card3.Activated:Fire()
+		E.__STEP(0.6)
+		shot("96_robux_" .. k:lower() .. "3")
+	end
 	box.Chip_EXCLUSIVE.Activated:Fire()
 	E.__STEP(0.6)
 	box.Card2.Activated:Fire()

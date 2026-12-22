@@ -644,7 +644,8 @@ DuelConfig.Shop = {
 		{ Min = 150, Name = "RARE", Color = rgb(92, 232, 246) },
 		{ Min = 0, Name = "COMMON", Color = rgb(126, 122, 150) },
 	},
-	Special = { Name = "SPECIAL", Color = rgb(214, 52, 64) },
+	Special = { Name = "SPECIAL", Color = rgb(255, 112, 112) },
+	ArtSheet = 0, -- assets/ui/shop_art.png once uploaded: lighter to draw (0 = drawn from ShopArt, the same pixels)
 	Items = {
 		{ Id = "BannerEmber", Kind = "Banner", Name = "EMBER PLATE", Price = 120, Color = rgb(226, 92, 40) },
 		{ Id = "BannerTide", Kind = "Banner", Name = "TIDE PLATE", Price = 120, Color = rgb(40, 130, 210) },
