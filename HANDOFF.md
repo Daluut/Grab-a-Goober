@@ -21,9 +21,9 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - [x] 15 Battle pass and shop
 - [x] 16 Progression: missions, mastery, account level
 - [x] 17 Audio
-- [x] 18 Remaining fighters' art and skins (waits for the owner's art; the code side is ready)
+- [ ] 18 Remaining fighters' art and skins: code, designs and prompts DONE; the drawings wait for the owner's art
 - [x] 19 Full regression testing, final missing-art report
-- [x] 20 Trailer and TikTok content
+- [ ] 20 Trailer and TikTok content: record mode, shot list and cutting tool DONE; the videos wait for the owner's recordings
 
 ## How to run things
 - All checks (about 20 s): `python3 tests/run_duels.py <luau>`   Art pipeline: `python3 tests/test_duels_v2_pipeline.py`
