@@ -51,6 +51,10 @@ def asset_map():
     psk = re.search(r"SkinId = (\d+)", cfg)
     if psk and psk.group(1) != "0":
         m[psk.group(1)] = os.path.join(ROOT, "assets", "duels", "portraits_skins.png")
+    for key, png in (("Logo", "logo_pixelclash.png"),):  # (the shine is a sweep: not drawn here)
+        lid = re.search(r"\t" + key + r" = (\d+)", cfg)
+        if lid and lid.group(1) != "0":
+            m[lid.group(1)] = os.path.join(ROOT, "assets", "duels", "ui", png)
     for name in os.listdir(os.path.join(ROOT, "duels", "shared", "Maps")):
         mid = name[:-4]
         if mid == "init":
@@ -86,8 +90,15 @@ def load(path):
 _fonts = {}
 
 
-def font(size):
+SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"  # stands in for the readable second font
+
+
+def font(size, sans=False):
     size = max(4, int(size))
+    if sans and os.path.exists(SANS):
+        if ("s", size) not in _fonts:
+            _fonts["s", size] = ImageFont.truetype(SANS, int(size * 0.86))
+        return _fonts["s", size]
     if size not in _fonts:
         try:
             _fonts[size] = ImageFont.truetype(FONT, size)
@@ -229,7 +240,7 @@ def draw_el(e, assets):
                 shown.append(line[:max(0, left)])
                 left -= len(line) + 1
             lines = shown
-        f = font(size)
+        f = font(size, e.get("sans"))
         lh = size * 1.15
         total = lh * len(lines)
         ya = e.get("ya", "Center")
@@ -308,8 +319,15 @@ def main():
     head, *scenes = re.split(r"(?m)^(?=scene\()", read("shots_scenes.luau"))
     want = sys.argv[1] if len(sys.argv) > 1 else ""
     if want:
-        # tags built at run time ("%02d_%s") cannot be matched here, so those scenes always stay in
-        scenes = [s for s in scenes if any(want in tag or tag == "" for tag in re.findall(r'shot\((?:"([^"]*)"\))?', s))]
+        # a tag built at run time counts when what it starts with could still become the filter
+        def makes(scene):
+            for lit, rest in re.findall(r'shot\((?:string\.format\()?"([^"]*)"(\)?)', scene):
+                head = lit.split("%")[0]
+                if (rest and head == lit and want in lit) or (not (rest and head == lit) and (head.startswith(want) or want.startswith(head))):
+                    return True
+            return bool(re.search(r'shot\((?!"|string)', scene))  # a name held in a variable
+
+        scenes = [s for s in scenes if makes(s)]
     jobs = min(4, max(1, (os.cpu_count() or 2)), max(1, len(scenes)))
     groups = [[] for _ in range(jobs)]
     for s in sorted(scenes, key=len, reverse=True):  # biggest first, each to the lightest group

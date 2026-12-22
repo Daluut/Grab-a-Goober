@@ -27,31 +27,31 @@ local PlayScreen = {}
 
 -- Row = which tile row; Level = uses the CPU level
 PlayScreen.Modes = {
-	{ Id = "Casual1", Label = "CASUAL 1V1", Icon = "Fight", Accent = Color3.fromRGB(92, 232, 246), Row = 1, Queue = true,
+	{ Id = "Casual1", Face = 9, Label = "CASUAL 1V1", Icon = "Fight", Accent = Color3.fromRGB(92, 232, 246), Row = 1, Queue = true,
 		Text = "A QUICK MATCH, ONE ON ONE",
 		Info = { "BEST OF 3 AGAINST A REAL PLAYER", "NO RANK ON THE LINE" }, Tags = { "ONLINE", "1V1" } },
-	{ Id = "Casual2", Label = "CASUAL 2V2", Icon = "Select", Accent = Color3.fromRGB(96, 214, 110), Row = 1, Queue = true,
+	{ Id = "Casual2", Face = 10, Label = "CASUAL 2V2", Icon = "Select", Accent = Color3.fromRGB(96, 214, 110), Row = 1, Queue = true,
 		Text = "TWO AGAINST TWO",
 		Info = { "ALONE OR WITH A FRIEND", "NO RANK ON THE LINE" }, Tags = { "ONLINE", "2V2" } },
-	{ Id = "Ranked1", Label = "RANKED 1V1", Icon = "Trophy", Accent = Color3.fromRGB(246, 196, 72), Row = 1, Queue = true, Ranked = true,
+	{ Id = "Ranked1", Face = 15, Label = "RANKED 1V1", Icon = "Trophy", Accent = Color3.fromRGB(246, 196, 72), Row = 1, Queue = true, Ranked = true,
 		Text = "CLIMB THE LADDER",
 		Info = { "PLAYERS OF YOUR SKILL, NEVER A CPU", "LEAVING COSTS RANK POINTS" }, Tags = { "ONLINE", "1V1", "RANKED" } },
-	{ Id = "Ranked2", Label = "RANKED 2V2", Icon = "Trophy", Accent = Color3.fromRGB(240, 150, 60), Row = 1, Queue = true, Ranked = true,
+	{ Id = "Ranked2", Face = 12, Label = "RANKED 2V2", Icon = "Trophy", Accent = Color3.fromRGB(240, 150, 60), Row = 1, Queue = true, Ranked = true,
 		Text = "CLIMB TOGETHER",
 		Info = { "ITS OWN LADDER, ALONE OR AS A PAIR", "LEAVING COSTS RANK POINTS" }, Tags = { "ONLINE", "2V2", "RANKED" } },
-	{ Id = "Arcade", Label = "ARCADE", Icon = "Star", Accent = Color3.fromRGB(226, 64, 72), Row = 2,
+	{ Id = "Arcade", Face = 5, Label = "ARCADE", Icon = "Star", Accent = Color3.fromRGB(226, 64, 72), Row = 2,
 		Text = DuelConfig.Arcade.Stages .. " RIVALS IN A ROW",
 		Info = { DuelConfig.Arcade.Stages .. " CPU RIVALS, ONE AFTER ANOTHER", "THEY GET TOUGHER: EASY TO HARD" }, Tags = { "SOLO", "CPU" } },
-	{ Id = "Cpu", Label = "VS CPU", Icon = "Fight", Accent = Color3.fromRGB(170, 96, 240), Row = 2, Level = true,
+	{ Id = "Cpu", Face = 8, Label = "VS CPU", Icon = "Fight", Accent = Color3.fromRGB(170, 96, 240), Row = 2, Level = true,
 		Text = "BEST OF 3 VS A CPU",
 		Info = { "ONE FIGHT, BEST OF 3 ROUNDS", "YOU PICK THE RIVAL AND THE STAGE" }, Tags = { "SOLO", "CPU" } },
-	{ Id = "Party", Label = "PRIVATE MATCH", Icon = "Select", Accent = Color3.fromRGB(240, 100, 170), Row = 2,
+	{ Id = "Party", Face = 1, Label = "PRIVATE MATCH", Icon = "Select", Accent = Color3.fromRGB(240, 100, 170), Row = 2,
 		Text = "FRIENDS, WITH A CODE",
 		Info = { "1V1, 2V2 OR KNOCKOUT, YOUR RULES", "JUST FOR FUN: NO REWARDS" }, Tags = { "FRIENDS" } },
-	{ Id = "Train", Label = "TRAINING", Icon = "Train", Accent = Color3.fromRGB(120, 150, 250), Row = 3, Level = true,
+	{ Id = "Train", Face = 3, Label = "TRAINING", Icon = "Train", Accent = Color3.fromRGB(120, 150, 250), Row = 3, Level = true,
 		Text = "PRACTISE YOUR COMBOS",
 		Info = { "ANY FIGHTER AGAINST A CPU PARTNER", "THE PAUSE MENU SETS WHAT IT DOES" }, Tags = { "SOLO", "PRACTICE" } },
-	{ Id = "Tutorial", Label = "TUTORIAL", Icon = "Tutorial", Accent = Color3.fromRGB(240, 150, 60), Row = 3,
+	{ Id = "Tutorial", Face = 13, Label = "TUTORIAL", Icon = "Tutorial", Accent = Color3.fromRGB(240, 150, 60), Row = 3,
 		Text = "LEARN TO PLAY",
 		Info = { "EVERY BUTTON, ONE STEP AT A TIME", "START HERE IF YOU ARE NEW" }, Tags = { "SOLO", "GUIDE" } },
 }
@@ -73,7 +73,7 @@ local function settled()
 end
 
 function PlayScreen.Build(router, stage)
-	local self = { Cursor = 1, Tiles = {}, Enter = true }
+	local self = { Cursor = 1, Tiles = {}, Faces = {}, Enter = true }
 	local modes = PlayScreen.Modes
 
 	-- the whole screen lives in "Box" (the router gives it its small entrance lift)
@@ -98,6 +98,7 @@ function PlayScreen.Build(router, stage)
 	-- FEATURE panel ---------------------------------------------------------------------------------------------
 	local feat = Kit.make("Frame", { Name = "Feature", BackgroundColor3 = C.Coal, BackgroundTransparency = 0.12, Position = UDim2.fromScale(0.035, 0.165), Size = UDim2.fromScale(0.36, 0.69) }, box)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, feat)
+	Kit.Theme.Board(feat)
 	self.FeatEdge = Kit.make("Frame", { Name = "Edge", BackgroundColor3 = C.Red, Size = UDim2.fromScale(0.014, 1) }, feat)
 	local banner = Kit.slant(feat, { Name = "Banner", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.07, 0.05), Size = UDim2.fromScale(0.74, 0.12) }, LEAN, 4)
 	self.ModeName = Kit.text(banner, { Name = "ModeName", Text = "", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.18), Size = UDim2.fromScale(0.9, 0.64) })
@@ -106,7 +107,7 @@ function PlayScreen.Build(router, stage)
 	self.ModeLine = Kit.text(feat, { Name = "Line", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, 0.205), Size = UDim2.fromScale(0.86, 0.045) })
 	self.InfoLines = {}
 	for i = 1, 2 do
-		self.InfoLines[i] = Kit.text(feat, { Name = "Info" .. i, Text = "", TextColor3 = Color3.fromRGB(214, 210, 228), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, 0.27 + (i - 1) * 0.055), Size = UDim2.fromScale(0.86, 0.036) })
+		self.InfoLines[i] = Kit.text(feat, { Name = "Info" .. i, Text = "", TextColor3 = Color3.fromRGB(235, 220, 186), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, 0.27 + (i - 1) * 0.055), Size = UDim2.fromScale(0.86, 0.036) })
 	end
 	local tags = Kit.make("Frame", { Name = "Tags", BackgroundTransparency = 1, Position = UDim2.fromScale(0.07, 0.395), Size = UDim2.fromScale(0.86, 0.05) }, feat)
 	self.Chips = {}
@@ -180,15 +181,20 @@ function PlayScreen.Build(router, stage)
 			Kit.make("Frame", { Name = "Corner", BackgroundColor3 = m.Accent, Position = UDim2.fromScale(0, 0.58), Size = UDim2.new(0, 6, 0.42, 0) }, plate)
 			-- the mode's colour on the top half, fading down into the dark
 			local band = Kit.make("Frame", { Name = "Band", BackgroundColor3 = m.Accent, ClipsDescendants = true, Size = UDim2.fromScale(1, 0.58) }, b)
-			Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(160, 150, 170)) }, band)
+			Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 156, 150)) }, band)
 			for s = 0, 2 do
 				Kit.make("Frame", { Name = "Stripe" .. s, BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.86, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.62 + s * 0.11, 0.5), Size = UDim2.fromScale(0.04, 1.8), Rotation = 20 }, band)
 			end
 			local iconSize = big and 0.62 or 0.66
 			local icon = Kit.icon(band, m.Icon, C.Paper, { Name = "Art", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(big and 0.2 or 0.22, 0.52), Size = UDim2.fromScale(0.4, iconSize) })
+			if m.Face then -- a fighter stands for the mode, cut off by the band like on a poster
+				local who = FighterArt.Sprite(band, m.Face, { Name = "Who", Position = UDim2.fromScale(big and 0.74 or 0.68, big and 1.9 or 1.5), Size = UDim2.fromScale(big and 0.7 or 1, big and 2 or 1.5) }, nil, false)
+				who.NoSettle, who.Still = true, true
+				self.Faces[i] = who
+			end
 			local label = Kit.text(b, { Name = "Label", Text = m.Label, TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, 0.63), Size = UDim2.fromScale(0.86, big and 0.17 or 0.15) })
 			Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, label)
-			local desc = Kit.text(b, { Name = "Desc", Text = m.Text, TextColor3 = Color3.fromRGB(214, 210, 228), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, big and 0.84 or 0.83), Size = UDim2.fromScale(0.86, big and 0.09 or 0.1) })
+			local desc = Kit.text(b, { Name = "Desc", Text = m.Text, TextColor3 = Color3.fromRGB(235, 220, 186), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, big and 0.84 or 0.83), Size = UDim2.fromScale(0.86, big and 0.09 or 0.1) })
 			-- the cursor's white edge (top and bottom lines) and the dim veil on the others
 			local edgeT = Kit.make("Frame", { Name = "EdgeTop", BackgroundColor3 = C.Paper, Visible = false, Position = UDim2.new(0, 0, 0, -2), Size = UDim2.new(1, 0, 0, 3), ZIndex = 3 }, b)
 			local edgeB = Kit.make("Frame", { Name = "EdgeBottom", BackgroundColor3 = C.Paper, Visible = false, Position = UDim2.new(0, 0, 1, -1), Size = UDim2.new(1, 0, 0, 3), ZIndex = 3 }, b)
@@ -246,7 +252,7 @@ function PlayScreen.Build(router, stage)
 		Kit.make("Frame", { Name = "Lip", BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0, 0.82), Size = UDim2.fromScale(1, 0.18) }, cap)
 		Kit.text(cap, { Name = "K", Text = h[1], Position = UDim2.fromScale(0.1, 0.16), Size = UDim2.fromScale(0.8, 0.58) })
 		local lw = 0.015 + #h[2] * 0.0135
-		Kit.text(hints, { Name = "Do" .. i, Text = h[2], TextColor3 = Color3.fromRGB(214, 210, 228), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(x + kw + 0.01, 0.22), Size = UDim2.fromScale(lw, 0.56) })
+		Kit.text(hints, { Name = "Do" .. i, Text = h[2], TextColor3 = Color3.fromRGB(235, 220, 186), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(x + kw + 0.01, 0.22), Size = UDim2.fromScale(lw, 0.56) })
 		x += kw + lw + 0.025
 	end
 	self.Hints = hints

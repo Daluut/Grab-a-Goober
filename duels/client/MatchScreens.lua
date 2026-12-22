@@ -47,11 +47,11 @@ end
 
 -- the 8-bit palette the results share with the fight HUD
 local PX = {
-	Black = Color3.fromRGB(8, 8, 14),
-	Night = Color3.fromRGB(14, 12, 24),
-	Panel = Color3.fromRGB(30, 26, 44),
-	White = Color3.fromRGB(248, 248, 248),
-	Grey = Color3.fromRGB(150, 146, 170),
+	Black = Color3.fromRGB(20, 13, 28),
+	Night = Color3.fromRGB(28, 18, 26),
+	Panel = Color3.fromRGB(35, 22, 32),
+	White = Color3.fromRGB(246, 235, 210),
+	Grey = Color3.fromRGB(185, 172, 148),
 }
 
 local function bigText(parent, props)

@@ -119,7 +119,7 @@ local function buildSide(top, slot)
 		ClipsDescendants = true,
 	})
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, port)
-	Kit.make("UIGradient", { Rotation = 90, Color = stepped({ { 0.25, Color3.fromRGB(64, 40, 70) }, { 0.55, Color3.fromRGB(44, 28, 52) }, { 0.8, Color3.fromRGB(30, 20, 40) }, { 1, Color3.fromRGB(18, 12, 26) } }) }, port)
+	Kit.make("UIGradient", { Rotation = 90, Color = stepped({ { 0.25, Color3.fromRGB(92, 50, 36) }, { 0.55, Color3.fromRGB(53, 34, 44) }, { 0.8, Color3.fromRGB(30, 20, 40) }, { 1, Color3.fromRGB(18, 12, 26) } }) }, port)
 	-- a lacquered mat behind the portrait, peeking out as a red border
 	local mat = Kit.make("Frame", { Name = "PortMat", BackgroundColor3 = LACQUER, AnchorPoint = port.AnchorPoint, Position = UDim2.new(port.Position.X.Scale, right and 4 or -4, 0, -4), Size = UDim2.new(0.1, 8, 1, 8), ZIndex = 0 }, top)
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, mat)
@@ -277,7 +277,7 @@ function CombatHud.Build(hud)
 	local top = Kit.make("Frame", { Name = "Top", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromScale(0.97, 0.2) }, hud)
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 9.5 }, top)
 	-- a dark plate behind the strip that fades downward, so the HUD reads over bright scenery
-	local plate = Kit.make("Frame", { Name = "Plate", ZIndex = 0, BackgroundColor3 = Color3.fromRGB(16, 8, 18), Position = UDim2.fromScale(-0.03, -0.15), Size = UDim2.fromScale(1.06, 1.45) }, top)
+	local plate = Kit.make("Frame", { Name = "Plate", ZIndex = 0, BackgroundColor3 = Color3.fromRGB(20, 13, 28), Position = UDim2.fromScale(-0.03, -0.15), Size = UDim2.fromScale(1.06, 1.45) }, top)
 	Kit.make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(0.6, 0.6), NumberSequenceKeypoint.new(1, 1) }) }, plate)
 	for slot = 1, 2 do
 		sides[slot] = buildSide(top, slot)
@@ -286,21 +286,20 @@ function CombatHud.Build(hud)
 	CombatHud.Partners = {}
 	for slot = 3, 4 do
 		local right = slot == 4
-		local f = Kit.make("Frame", { Name = "Partner" .. slot, Visible = false, BackgroundColor3 = Color3.fromRGB(10, 8, 16), BackgroundTransparency = 0.15, AnchorPoint = Vector2.new(right and 1 or 0, 0),
+		local f = Kit.make("Frame", { Name = "Partner" .. slot, Visible = false, BackgroundColor3 = Color3.fromRGB(20, 13, 28), BackgroundTransparency = 0.15, AnchorPoint = Vector2.new(right and 1 or 0, 0),
 			Position = UDim2.fromScale(right and 0.895 or 0.105, 1.04), Size = UDim2.fromScale(0.26, 0.36) }, top)
 		local neon = Kit.playerColor(DuelConfig.TeamOf(slot))
 		Kit.make("Frame", { Name = "Rule", BackgroundColor3 = neon, BorderSizePixel = 0, AnchorPoint = Vector2.new(right and 1 or 0, 0), Position = UDim2.fromScale(right and 1 or 0, 0), Size = UDim2.fromScale(0.012, 1) }, f)
 		local name = Kit.text(f, { Name = "Who", Text = "", TextColor3 = neon, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.08), Size = UDim2.fromScale(0.92, 0.38), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-		local back = Kit.make("Frame", { Name = "Back", BackgroundColor3 = Color3.fromRGB(30, 24, 44), BorderSizePixel = 0, Position = UDim2.fromScale(0.04, 0.56), Size = UDim2.fromScale(0.92, 0.3) }, f)
+		local back = Kit.make("Frame", { Name = "Back", BackgroundColor3 = Color3.fromRGB(59, 33, 28), BorderSizePixel = 0, Position = UDim2.fromScale(0.04, 0.56), Size = UDim2.fromScale(0.92, 0.3) }, f)
 		local fill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = neon, BorderSizePixel = 0, AnchorPoint = Vector2.new(right and 1 or 0, 0), Position = UDim2.fromScale(right and 1 or 0, 0), Size = UDim2.fromScale(1, 1) }, back)
-		for k = 1, 9 do -- battery cells, as on the big bars
-			Kit.make("Frame", { Name = "Cell" .. k, BackgroundColor3 = Color3.fromRGB(10, 8, 16), BorderSizePixel = 0, Position = UDim2.fromScale(k / 10, 0), Size = UDim2.new(0, 2, 1, 0), ZIndex = 3 }, back)
-		end
-		local face = Kit.make("Frame", { Name = "Face", BackgroundColor3 = Color3.fromRGB(44, 28, 52), ClipsDescendants = true, AnchorPoint = Vector2.new(right and 0 or 1, 0), Position = UDim2.fromScale(right and 1.02 or -0.02, 0), Size = UDim2.fromScale(0.3, 1) }, f)
+		back.BackgroundTransparency, fill.BackgroundTransparency = 1, 1
+		local slant = Kit.Theme.Meter(back, { Right = right, Lean = 0.6, Edge = Color3.fromRGB(20, 13, 28) })
+		local face = Kit.make("Frame", { Name = "Face", BackgroundColor3 = Color3.fromRGB(53, 34, 44), ClipsDescendants = true, AnchorPoint = Vector2.new(right and 0 or 1, 0), Position = UDim2.fromScale(right and 1.02 or -0.02, 0), Size = UDim2.fromScale(0.3, 1) }, f)
 		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, face)
 		Kit.make("UIStroke", { Color = neon, Thickness = 2 }, face)
 		Kit.fixed(name)
-		CombatHud.Partners[slot] = { Frame = f, Who = name, Fill = fill, Neon = neon, Face = face, Right = right }
+		CombatHud.Partners[slot] = { Frame = f, Who = name, Fill = fill, Slant = slant, Neon = neon, Face = face, Right = right }
 	end
 	-- centre: timer, round pips, pause
 	-- the clock is a paper lantern: lacquer body, brass cap and base, ink ribs
@@ -378,22 +377,21 @@ function CombatHud.Build(hud)
 	CombatHud.Restyle(top)
 end
 
--- 8-BIT: the look the HUD wears. Flat colours from a small palette, hard two-pixel frames (white line, black
--- edge), chunky health blocks, no gradients, glows or scanlines. The pieces built above stay the same, so
--- every readout works as before; this only dresses them.
+-- THE LOOK THE HUD WEARS (docs/ui/04_hud.png): flat colours from a small palette, hard dark edges, slanted
+-- stepped bars that lean towards the clock, round lanterns, a wooden clock; no gradients, glows or scanlines.
+-- The pieces built above stay the same, so every readout works as before; this only dresses them.
 local PX = {
-	Black = Color3.fromRGB(8, 8, 14),
-	Panel = Color3.fromRGB(30, 26, 44),
-	Track = Color3.fromRGB(52, 44, 68),
-	White = Color3.fromRGB(248, 248, 248),
-	Grey = Color3.fromRGB(120, 116, 140),
-	Yellow = Color3.fromRGB(252, 216, 40),
+	Black = Color3.fromRGB(20, 13, 28),
+	Panel = Color3.fromRGB(35, 22, 32),
+	Track = Color3.fromRGB(59, 33, 28),
+	White = Color3.fromRGB(246, 235, 210),
+	Grey = Color3.fromRGB(139, 133, 148),
+	Yellow = Color3.fromRGB(246, 196, 72),
 	Orange = Color3.fromRGB(252, 140, 36),
 	Red = Color3.fromRGB(232, 36, 52),
 	Ult = Color3.fromRGB(92, 196, 255),
 }
 CombatHud.Pixel = PX
-CombatHud.Cells = 10 -- health blocks per bar
 
 -- a flat box with the 8-bit frame: a white inner line two pixels wide inside a black edge
 local function pxFrame(f, fill, line)
@@ -440,33 +438,37 @@ function CombatHud.Restyle(top)
 			s.MeterStuds.Visible = false
 		end
 		pxFrame(s.Port, PX.Panel)
-		-- health: ten flat blocks on a dark track; the chunk just lost shows red, then catches up
-		pxFrame(s.Bar, PX.Track)
-		s.Drain.BackgroundColor3 = PX.Red
-		if s.FillGrad then
-			s.FillGrad:Destroy()
-			s.FillGrad = nil
-		end
+		-- health: a slanted bar on dark wood; the chunk just lost shows pale, then catches up (Theme.Meter draws
+		-- it; Fill and Drain keep the numbers)
 		for _, n in ipairs(s.Bar:GetChildren()) do
-			if n.Name == "Notch" then
+			if n.Name == "Notch" or n:IsA("UIStroke") or n.Name == "InnerBox" then
 				n:Destroy()
 			end
 		end
-		for i = 1, CombatHud.Cells - 1 do
-			Kit.make("Frame", { Name = "Cell", BackgroundColor3 = PX.Black, BorderSizePixel = 0, Position = UDim2.new(i / CombatHud.Cells, -2, 0, 0), Size = UDim2.new(0, 4, 1, 0), ZIndex = 3 }, s.Bar)
+		s.FillGrad = nil
+		s.Bar.ClipsDescendants = false
+		s.Bar.BackgroundTransparency, s.Fill.BackgroundTransparency, s.Drain.BackgroundTransparency = 1, 1, 1
+		s.Slant = Kit.Theme.Meter(s.Bar, { Right = s.Right, Lean = 0.6, Layers = 2, Track = PX.Track, Edge = PX.Black })
+		-- the meter the same way, in four parts
+		for _, n in ipairs(s.MeterBox:GetChildren()) do
+			if n.Name == "Seg" then
+				n.BackgroundTransparency = 0.35
+			elseif n.Name == "Edge" or n.Name == "InnerBox" then
+				n:Destroy()
+			end
 		end
-		-- a one-pixel light row along the top of the fill: the only shading, done the 8-bit way
-		Kit.make("Frame", { Name = "Lit", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.55, BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 3), ZIndex = 2 }, s.Fill)
-		pxFrame(s.MeterBox, PX.Track)
+		s.MeterBox.ClipsDescendants = false
+		s.MeterBox.BackgroundTransparency, s.MeterFill.BackgroundTransparency = 1, 1
+		s.MeterSlant = Kit.Theme.Meter(s.MeterBox, { Right = s.Right, Lean = 0.6, Track = PX.Track, Edge = PX.Black })
 		for _, sl in ipairs(s.Slots) do
 			pxFrame(sl.Box, PX.Panel)
 		end
 		s.Guard.BackgroundColor3 = PX.Black
 	end
-	-- the clock: a black box, white frame and digits; the round under it; square round pips
+	-- the clock: a wooden plaque, a gold line and cream digits, the round under it; the rounds won are lanterns
 	local clock = top:FindFirstChild("Clock")
 	if clock then
-		pxFrame(clock, PX.Black)
+		pxFrame(clock, PX.Track, C.Gold)
 		timer.TextStrokeColor3 = PX.Black
 		CombatHud.RoundText.TextColor3 = PX.Yellow
 		CombatHud.RoundText.TextStrokeColor3 = PX.Black
@@ -474,6 +476,10 @@ function CombatHud.Restyle(top)
 	for slot = 1, 2 do
 		for _, p in ipairs(pips[slot]) do
 			p.Rotation = 0
+			for k = 0, 1 do -- a gold cap and foot: a small paper lantern
+				Kit.make("Frame", { Name = "Cap" .. k, BackgroundColor3 = Kit.Theme.Tone.GoldDark, AnchorPoint = Vector2.new(0.5, k == 0 and 1 or 0), Position = UDim2.fromScale(0.5, k), Size = UDim2.new(0.7, 0, 0.22, 0), ZIndex = p.ZIndex }, p)
+			end
+			Kit.make("Frame", { Name = "Glow", BackgroundColor3 = PX.White, Visible = false, Position = UDim2.fromScale(0.3, 0.2), Size = UDim2.fromScale(0.4, 0.5), ZIndex = p.ZIndex }, p)
 		end
 	end
 	local pause = top:FindFirstChild("Btn_PAUSE")
@@ -634,6 +640,7 @@ local function stepSide(s, m, now, dt, tnow)
 		hot = PX.White
 	end
 	s.Fill.BackgroundColor3 = hot
+	s.Slant:Draw({ { s.Trail, PX.White }, { s.Shown, hot } })
 	-- portrait condition
 	local state = stateOf(k)
 	if state ~= s.State then
@@ -691,7 +698,8 @@ local function stepSide(s, m, now, dt, tnow)
 	s.MeterText.Text = ready and (Kit.Compact() and "READY" or "ULTIMATE READY") or ""
 	local blink = math.floor(now * 4) % 2 == 0
 	s.MeterText.TextColor3 = blink and PX.Yellow or PX.White
-	s.MeterFill.BackgroundColor3 = ready and (blink and PX.Yellow or PX.White) or PX.Ult
+	s.MeterFill.BackgroundColor3 = ready and (blink and PX.Yellow or PX.Red) or Kit.playerColor(s.Slot)
+	s.MeterSlant:Draw({ { s.Meter, s.MeterFill.BackgroundColor3 } })
 	s.MeterLine.Color = ready and PX.Yellow or PX.White
 	-- guard
 	local gmax = CB.Guard.Max
@@ -797,8 +805,9 @@ function CombatHud.Step(now, dt)
 			pr.Art.Label.ImageColor3 = down and Color3.fromRGB(90, 80, 100) or Color3.new(1, 1, 1)
 			pr.Neon = Kit.playerColor(DuelConfig.TeamOf(slot))
 			pr.Who.Text = (f and f.Name or "") .. (m:GetAttribute("Partner") and "  CPU" or "") .. (down and "  DOWN" or "")
-			pr.Fill.Size = UDim2.fromScale(math.ceil(share * 10) / 10, 1) -- whole cells
+			pr.Fill.Size = UDim2.fromScale(share, 1)
 			pr.Fill.BackgroundColor3 = share > 0.5 and pr.Neon or (share > 0.15 and Color3.fromRGB(255, 190, 60) or Color3.fromRGB(255, 50, 60))
+			pr.Slant:Draw({ { share, pr.Fill.BackgroundColor3 } })
 		end
 	end
 	local partner = false
@@ -838,8 +847,9 @@ function CombatHud.Step(now, dt)
 					UISound.Play("Lantern")
 				end
 				p:SetAttribute("Lit", i <= wins)
-				p.BackgroundColor3 = i <= wins and PX.Yellow or PX.Black
-				p.Ring.Color = i <= wins and PX.White or PX.Grey
+				p.BackgroundColor3 = i <= wins and PX.Yellow or PX.Track
+				p.Ring.Color = PX.Black
+				p.Glow.Visible = i <= wins
 			end
 		end
 		local round = MatchLink.Get("DuelRound") or 0

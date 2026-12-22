@@ -13,6 +13,7 @@
 	Everything comes from the server (the profile). Requests: Net "SeasonClaim" tier, track; Net "SeasonClaimAll";
 	and Roblox's own purchase window.
 	SeasonScreen.Build(router, stage, net) -> screen    SeasonScreen.Apply(profile)    SeasonScreen.Data
+	SeasonScreen.Progress() -> the season in short (home page)
 	SeasonScreen.Available() -> bool    SeasonScreen.Left(now) -> "12D 4H" | "3H 20M"
 	SeasonScreen.Select(tier, track, quiet)    SeasonScreen.ScrollTo(tier, now)    SeasonScreen.Cell(tier, track) -> cell | nil
 ]]
@@ -383,6 +384,15 @@ local function refresh()
 	preview()
 end
 SeasonScreen.Refresh = refresh
+
+-- the season in short, for the home page: { Name, Tier, Tiers, Into, Need, Left, Claim }
+function SeasonScreen.Progress()
+	local s = season()
+	local xp = s and s.Xp or 0
+	local level = COS.SeasonLevel(xp, S)
+	local top = level >= S.Levels
+	return { Name = S.Name:match(":%s*(.+)$") or S.Name, Tier = level, Tiers = S.Levels, Into = top and S.XpPerLevel or xp - level * S.XpPerLevel, Need = S.XpPerLevel, Left = SeasonScreen.Left(), Claim = ui.Waiting or 0 }
+end
 
 function SeasonScreen.Apply(t)
 	if type(t) == "table" then

@@ -142,6 +142,7 @@ local function walk(o, rx, ry, rw, rh, map, clip, out)
 				if txt and txt ~= "" and (ch.TextTransparency or 0) < 1 then
 					e.text = txt
 					e.tc = col(ch.TextColor3)
+					e.sans = ch:GetAttribute("Prose") or nil
 					e.tT = ch.TextTransparency or 0
 					local okV, vis = pcall(function()
 						return ch.MaxVisibleGraphemes

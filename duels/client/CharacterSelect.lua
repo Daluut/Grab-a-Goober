@@ -196,7 +196,7 @@ function CharacterSelect.Build(router, stage)
 	local y = FEET - 0.012
 	for i, d in ipairs(DISC) do
 		local top = i <= 4
-		local f = Kit.make("Frame", { Name = "Disc" .. i, BackgroundColor3 = top and Color3.fromRGB(58, 54, 76) or C.Ink, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, y), Size = UDim2.fromScale(d[1], d[2] + 0.001), ZIndex = 2 }, show)
+		local f = Kit.make("Frame", { Name = "Disc" .. i, BackgroundColor3 = top and Color3.fromRGB(126, 74, 48) or C.Ink, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, y), Size = UDim2.fromScale(d[1], d[2] + 0.001), ZIndex = 2 }, show)
 		table.insert(self.FloorBase, f)
 		y += d[2]
 	end
@@ -252,7 +252,7 @@ function CharacterSelect.Build(router, stage)
 		}, grid)
 		local edge = Kit.make("UIStroke", { Name = "Edge", Color = C.Ink, Thickness = 3 }, tile)
 		-- dark at the top, the fighter's colour at the bottom
-		Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(34, 30, 46)), ColorSequenceKeypoint.new(0.55, Color3.fromRGB(70, 64, 86)), ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 186, 200)) }) }, tile)
+		Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(53, 34, 44)), ColorSequenceKeypoint.new(0.55, Color3.fromRGB(70, 64, 86)), ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 186, 200)) }) }, tile)
 		local t = { Tile = tile, Edge = edge, Open = r ~= nil, Random = isRandom, Home = tilePos(n), Scale = Kit.make("UIScale", { Scale = 1 }, tile) }
 		if r then
 			t.Face = FighterArt.Sprite(tile, n, { Name = "Face", ZIndex = 2, Size = UDim2.fromScale(1, 0.84) }, "face", false)
@@ -479,7 +479,7 @@ function CharacterSelect.Build(router, stage)
 			Kit.make("Frame", { Name = "Lip", BackgroundColor3 = C.Ink, BorderSizePixel = 0, Position = UDim2.fromScale(0, 0.82), Size = UDim2.fromScale(1, 0.18) }, cap)
 			Kit.text(cap, { Name = "K", Text = h[1], TextColor3 = C.Paper, Position = UDim2.fromScale(0.1, 0.16), Size = UDim2.fromScale(0.8, 0.58) })
 			local lw = 0.02 + #h[2] * 0.02
-			Kit.text(hints, { Name = "Do" .. i, Text = h[2], TextColor3 = Color3.fromRGB(214, 210, 228), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(x + kw + 0.015, 0.22), Size = UDim2.fromScale(lw, 0.56) })
+			Kit.text(hints, { Name = "Do" .. i, Text = h[2], TextColor3 = Color3.fromRGB(235, 220, 186), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(x + kw + 0.015, 0.22), Size = UDim2.fromScale(lw, 0.56) })
 			x += kw + lw + 0.035
 		end
 	end

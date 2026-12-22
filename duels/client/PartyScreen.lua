@@ -23,9 +23,9 @@ local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 
 local PartyScreen = { State = nil }
 local C = Kit.C
-local SIDE = { Color3.fromRGB(64, 232, 255), Color3.fromRGB(255, 64, 160) }
-local BLACK = Color3.fromRGB(10, 8, 16)
-local VIOLET = Color3.fromRGB(150, 80, 255)
+local SIDE = { Color3.fromRGB(64, 232, 255), Color3.fromRGB(232, 90, 82) }
+local BLACK = Color3.fromRGB(20, 13, 28)
+local VIOLET = Color3.fromRGB(180, 122, 36)
 local LIST_ROWS = 6
 local ui = {}
 local router, net
@@ -95,13 +95,13 @@ local function makeSeat(parent, team, i)
 	local s = Kit.make("Frame", { Name = "Seat" .. i, BackgroundColor3 = BLACK, BackgroundTransparency = 0.1, Position = UDim2.fromScale(0.04, y), Size = UDim2.fromScale(0.92, 0.32) }, parent)
 	Kit.make("UIStroke", { Name = "Edge", Color = SIDE[team], Thickness = 2, Transparency = 0.3 }, s)
 	Kit.make("Frame", { Name = "Bar", BackgroundColor3 = SIDE[team], BorderSizePixel = 0, Size = UDim2.fromScale(0.025, 1) }, s)
-	local faceBox = Kit.make("Frame", { Name = "FaceBox", BackgroundColor3 = Color3.fromRGB(24, 20, 36), Position = UDim2.fromScale(0.06, 0.1), Size = UDim2.fromScale(0.26, 0.8) }, s)
+	local faceBox = Kit.make("Frame", { Name = "FaceBox", BackgroundColor3 = Color3.fromRGB(35, 22, 32), Position = UDim2.fromScale(0.06, 0.1), Size = UDim2.fromScale(0.26, 0.8) }, s)
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, faceBox)
 	local rec = FighterArt.Sprite(faceBox, 1, { Name = "Face", Size = UDim2.fromScale(1, 1) }, "face", team == 2)
 	local who = Kit.text(s, { Name = "Who", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.36, 0.16), Size = UDim2.fromScale(0.6, 0.26) })
 	local fighter = Kit.text(s, { Name = "Fighter", Text = "", TextColor3 = SIDE[team], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.36, 0.52), Size = UDim2.fromScale(0.42, 0.2) })
 	local host = Kit.text(s, { Name = "Host", Text = "LEADER", Visible = false, TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.7, 0.06), Size = UDim2.fromScale(0.26, 0.16) })
-	local kick = button(s, "KICK", "REMOVE", UDim2.fromScale(0.72, 0.56), UDim2.fromScale(0.25, 0.3), Color3.fromRGB(70, 20, 40))
+	local kick = button(s, "KICK", "REMOVE", UDim2.fromScale(0.72, 0.56), UDim2.fromScale(0.25, 0.3), Color3.fromRGB(140, 29, 46))
 	kick.Visible = false
 	return { Frame = s, Face = rec, FaceBox = faceBox, Who = who, Fighter = fighter, Host = host, Kick = kick }
 end
@@ -173,7 +173,7 @@ local function refresh()
 	ui.Mode.Visible, ui.Map.Visible, ui.Start.Visible = host and not online, host and not online, host
 	ui.Side.Visible = not online
 	local why = PartyScreen.Problem(snap)
-	ui.Start.BackgroundColor3 = why and Color3.fromRGB(40, 36, 52) or Color3.fromRGB(150, 30, 60)
+	ui.Start.BackgroundColor3 = why and Color3.fromRGB(74, 66, 80) or Color3.fromRGB(198, 47, 60)
 	ui.Status.Text = snap.InMatch and "THE PARTY IS IN A MATCH" or (why or (host and (online and "READY: PRESS FIND MATCH" or "READY: PRESS START") or "WAITING FOR THE LEADER"))
 	ui.Status.TextColor3 = why and C.Dim or C.Gold
 	if not online and snap.Mode == "2v2" and not why and not snap.InMatch then
@@ -336,13 +336,13 @@ function PartyScreen.Build(r, stage, remote)
 	-- NOT IN A PARTY: create, or join with a code
 	local out = Kit.make("Frame", { Name = "Out", BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, 0.17), Size = UDim2.fromScale(0.92, 0.7) }, box)
 	ui.Out = out
-	local create = button(out, "CREATE", "CREATE PARTY", UDim2.fromScale(0.08, 0.12), UDim2.fromScale(0.38, 0.22), Color3.fromRGB(110, 26, 70))
+	local create = button(out, "CREATE", "CREATE PARTY", UDim2.fromScale(0.08, 0.12), UDim2.fromScale(0.38, 0.22), Color3.fromRGB(198, 47, 60))
 	Kit.text(out, { Name = "CreateHelp", Text = "GET A CODE, THEN INVITE YOUR FRIENDS", TextColor3 = C.Dim, Position = UDim2.fromScale(0.08, 0.37), Size = UDim2.fromScale(0.38, 0.06) })
 	Kit.text(out, { Name = "JoinTitle", Text = "HAVE A CODE?", TextColor3 = SIDE[1], Position = UDim2.fromScale(0.54, 0.06), Size = UDim2.fromScale(0.38, 0.07) })
 	local field = Kit.make("TextBox", { Name = "CodeBox", Text = "", PlaceholderText = "CODE", ClearTextOnFocus = false, Font = Enum.Font.Arcade, TextScaled = true, TextColor3 = C.Paper, PlaceholderColor3 = C.Dim, BackgroundColor3 = BLACK, Position = UDim2.fromScale(0.54, 0.16), Size = UDim2.fromScale(0.24, 0.16) }, out)
 	Kit.make("UIStroke", { Color = SIDE[1], Thickness = 2 }, field)
 	ui.CodeBox = field
-	local join = button(out, "JOIN", "JOIN", UDim2.fromScale(0.8, 0.16), UDim2.fromScale(0.14, 0.16), Color3.fromRGB(20, 90, 110))
+	local join = button(out, "JOIN", "JOIN", UDim2.fromScale(0.8, 0.16), UDim2.fromScale(0.14, 0.16), Color3.fromRGB(92, 50, 36))
 	Kit.text(out, { Name = "Rules", Text = "PLAY EACH OTHER, OR GO ONLINE TOGETHER IN CASUAL AND RANKED 2V2.  A PRIVATE MATCH IS FOR FUN: EMPTY 2V2 SEATS ARE CPU FIGHTERS, AND THERE ARE NO REWARDS.", TextColor3 = C.Dim, TextWrapped = true, Position = UDim2.fromScale(0.08, 0.62), Size = UDim2.fromScale(0.84, 0.12) })
 	create.Activated:Connect(function()
 		UISound.Play("Confirm")
@@ -370,7 +370,7 @@ function PartyScreen.Build(r, stage, remote)
 	Kit.text(codeBar, { Name = "CodeKey", Text = "CODE", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.3), Size = UDim2.fromScale(0.14, 0.4) })
 	ui.Code = Kit.text(codeBar, { Name = "Code", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.18, 0.15), Size = UDim2.fromScale(0.3, 0.7) })
 	ui.ModeTag = Kit.text(codeBar, { Name = "ModeTag", Text = "1V1", TextColor3 = SIDE[2], Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(0.14, 0.6) })
-	ui.InviteFriends = button(codeBar, "INVITEFRIENDS", "INVITE FRIENDS", UDim2.fromScale(0.66, 0.16), UDim2.fromScale(0.32, 0.68), Color3.fromRGB(20, 90, 110))
+	ui.InviteFriends = button(codeBar, "INVITEFRIENDS", "INVITE FRIENDS", UDim2.fromScale(0.66, 0.16), UDim2.fromScale(0.32, 0.68), Color3.fromRGB(92, 50, 36))
 	ui.InviteFriends.Visible = false
 	ui.InviteFriends.Activated:Connect(function()
 		UISound.Play("Select")
@@ -396,7 +396,7 @@ function PartyScreen.Build(r, stage, remote)
 	local side = button(inn, "SIDE", "SWITCH SIDE", UDim2.fromScale(0.44, 0.8), UDim2.fromScale(0.2, 0.08))
 	ui.Side = side
 	local fighter = button(inn, "FIGHTER", "FIGHTER", UDim2.fromScale(0, 0.8), UDim2.fromScale(0.22, 0.08))
-	local leave = button(inn, "LEAVE", "LEAVE PARTY", UDim2.fromScale(0.23, 0.8), UDim2.fromScale(0.2, 0.08), Color3.fromRGB(70, 20, 40))
+	local leave = button(inn, "LEAVE", "LEAVE PARTY", UDim2.fromScale(0.23, 0.8), UDim2.fromScale(0.2, 0.08), Color3.fromRGB(140, 29, 46))
 	side.Activated:Connect(function()
 		local snap = PartyScreen.State
 		for _, m in ipairs(snap and snap.Members or {}) do
@@ -417,7 +417,7 @@ function PartyScreen.Build(r, stage, remote)
 	-- the host
 	ui.Mode = button(inn, "MODE", "MODE: 1V1", UDim2.fromScale(0.68, 0.79), UDim2.fromScale(0.155, 0.09))
 	ui.Map = button(inn, "MAP", "STAGE: RANDOM", UDim2.fromScale(0.845, 0.79), UDim2.fromScale(0.155, 0.09))
-	ui.Start = button(inn, "START", "FIND MATCH", UDim2.fromScale(0.68, 0.9), UDim2.fromScale(0.32, 0.095), Color3.fromRGB(150, 30, 60))
+	ui.Start = button(inn, "START", "FIND MATCH", UDim2.fromScale(0.68, 0.9), UDim2.fromScale(0.32, 0.095), Color3.fromRGB(198, 47, 60))
 	ui.Status = Kit.text(inn, { Name = "Status", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.68, 0.72), Size = UDim2.fromScale(0.32, 0.045) })
 	-- what the party is for: two online modes, or a private match
 	ui.Plans = {}
@@ -476,7 +476,7 @@ function PartyScreen.Build(r, stage, remote)
 		local frame = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = C.Ink, BackgroundTransparency = i % 2 == 0 and 0.7 or 0.4, Visible = false, Position = UDim2.fromScale(0.03, 0.15 + (i - 1) * 0.14), Size = UDim2.fromScale(0.94, 0.12) }, list)
 		local row = { Frame = frame }
 		row.Who = Kit.text(frame, { Name = "Who", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.25), Size = UDim2.fromScale(0.58, 0.5) })
-		local inv = button(frame, "INVITE", "INVITE", UDim2.fromScale(0.64, 0.1), UDim2.fromScale(0.33, 0.8), Color3.fromRGB(20, 90, 110))
+		local inv = button(frame, "INVITE", "INVITE", UDim2.fromScale(0.64, 0.1), UDim2.fromScale(0.33, 0.8), Color3.fromRGB(92, 50, 36))
 		inv.Activated:Connect(function()
 			if row.UserId then
 				UISound.Play("Select")

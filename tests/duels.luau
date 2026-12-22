@@ -891,7 +891,7 @@ local bout = Menu.Screens.Main.Bout
 check(msr.Showcase.Bout:FindFirstChild("Rival") ~= nil and bout.A ~= bout.B, "home screen bout: two different fighters")
 check(not msr.Showcase:FindFirstChild("Plate") and not msr.Showcase:FindFirstChild("Live") and not msr.Showcase:FindFirstChild("BoutTag") and msr.Showcase.BackgroundTransparency == 1, "menu bout: no card, no LIVE tag, no name plate")
 check(not msr.Showcase.Bout.Odds.Visible and not msr.Showcase.Bout.Hp1.Visible and not msr.Showcase.Bout.Hp2.Visible and msr.Showcase.Bout:FindFirstChild("HpPlate1") == nil, "menu bout: just the fight, no health bars or odds")
-check(ms:FindFirstChild("HeroStage") == nil and msr.Showcase.Position.X.Scale > 0.6, "main menu: no big fighter in the middle; the bout plays on the right")
+check(ms:FindFirstChild("HeroStage") == nil and msr.Showcase.Position.X.Scale > 0.5, "main menu: no big fighter; the bout plays between the menu and the boards")
 do -- the news banner, the profile card, MENU MOTION STILL
 	local before = msr.News.Plate.Line.Text
 	mm.NewsAt = (mm.NewsAt or 0) - 9
@@ -2471,11 +2471,10 @@ do -- the 8-bit look: flat palette, white-line frames, ten chunky blocks, no shr
 	for _, d in ipairs(hud.Top:GetDescendants()) do
 		scan += (d.Name == "Scanlines" or d:IsA("UIGradient")) and 1 or 0
 	end
-	local cells = 0
-	for _, c in ipairs(hud.Top.Bar1:GetChildren()) do
-		cells += c.Name == "Cell" and 1 or 0
-	end
-	check(shown == 0 and scan == 0 and hud.Top.Clock.BackgroundColor3 == P.Black and cells == CH.Cells - 1 and CH.Cells == 10 and hud.Top.Plate.BackgroundTransparency == 1, "HUD: 8-bit, flat colours, ten health blocks, no strip, gradients, scanlines or shrine fittings")
+	local lean = hud.Top.Bar1.Slant
+	check(shown == 0 and scan == 0 and hud.Top.Clock.BackgroundColor3 == P.Track and hud.Top.Plate.BackgroundTransparency == 1, "HUD: flat colours, a wooden clock, no strip, gradients or scanlines")
+	check(lean.Track1.Position.X.Offset > lean.Track4.Position.X.Offset and hud.Top.Bar2.Slant.Track1.Position.X.Offset < hud.Top.Bar2.Slant.Track4.Position.X.Offset, "HUD: the health bars are slanted, each leaning its own way")
+	check(hud.Top.Pip1_1:FindFirstChild("Cap0") ~= nil, "HUD: rounds won are round lanterns")
 	check(hud.Top.FighterName1.TextColor3 == env.require(cfolder.UIKit).playerColor(1) and hud.Top.FighterName2.TextColor3 == env.require(cfolder.UIKit).playerColor(2), "HUD: names in their side's colour (the same as the tag under the fighter)")
 	local res = ms.Results
 	check(res.Stats:FindFirstChild("Line") and res.Stats.Row2:FindFirstChild("Face") and res.Stats.Row2.DmgTrack.Fill.Size.X.Scale > 0 and res.WinnerTitle.Text ~= "", "results: framed stats with faces and damage bars; the winner's title under the name")

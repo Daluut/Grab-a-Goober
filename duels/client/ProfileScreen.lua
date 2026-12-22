@@ -127,7 +127,7 @@ function ProfileScreen.Build(r, stage)
 	-- your nameplate: banner colour, name, title and a level badge (what others see on the versus screen)
 	local plate = Kit.make("Frame", { Name = "Plate", BackgroundColor3 = C.Plum, ClipsDescendants = true, Position = UDim2.fromScale(0.04, 0.03), Size = UDim2.fromScale(0.92, 0.19) }, card)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, plate)
-	Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(110, 105, 130)) }, plate)
+	Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(130, 110, 104)) }, plate)
 	for k = 0, 3 do
 		Kit.make("Frame", { Name = "Stripe", BackgroundColor3 = C.Paper, BackgroundTransparency = 0.86, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + k * 0.08, 0.5), Size = UDim2.fromScale(0.03, 1.8), Rotation = 20 }, plate)
 	end

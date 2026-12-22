@@ -26,6 +26,13 @@ local function go(name, arg)
 	MenuS.Go(name, arg)
 	E.__STEP(0.8)
 end
+env.require(cfolder.TutorialPrompt).Asked = true
+E.__STEP(1.5)
+if p1.PlayerGui.DuelMenu:FindFirstChild("TutorialPrompt") then
+	p1.PlayerGui.DuelMenu.TutorialPrompt.Visible = false
+end
+env.require(cfolder.TutorialPrompt).Visible = false
+MenuS.Busy = false
 env.require(cfolder.TitleScreen).Close() -- (every part of the scenes begins with a fresh client on its title)
 -- the battle pass: a season running, some tiers reached, premium owned or not
 local function seasonOn(xp, premium)
@@ -46,7 +53,7 @@ scene("menus", function()
 	for i, name in ipairs({ "Play", "Select", "MapSelect", "Shop", "Progress", "Profile", "Settings", "Boards", "Credits" }) do
 		go(name)
 		E.__STEP(0.6)
-		shot(string.format("%02d_%s", i + 1, name:lower()))
+		shot("0" .. (i + 1) % 10 .. "_" .. name:lower())
 		if name == "Credits" then -- further down the reel
 			E.__STEP(8)
 			shot("10_credits_roll")
@@ -54,6 +61,12 @@ scene("menus", function()
 			shot("10_credits_cast")
 		end
 	end
+end)
+scene("home season", function() -- the home page while a season runs
+	seasonOn(22640, false)
+	go("Main")
+	E.__STEP(2)
+	shot("99_home_season")
 end)
 scene("fight", function()
 	go("Main")

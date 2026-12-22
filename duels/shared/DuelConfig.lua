@@ -812,17 +812,19 @@ DuelConfig.PlayerColors = {
 }
 
 DuelConfig.Ui = {
-	Ink = Color3.fromRGB(14, 13, 20), -- black
-	Coal = Color3.fromRGB(30, 29, 38), -- deep charcoal
-	Navy = Color3.fromRGB(18, 24, 52),
-	Plum = Color3.fromRGB(58, 42, 82), -- muted purple
-	Blue = Color3.fromRGB(46, 110, 236), -- electric blue
+	Ink = Color3.fromRGB(20, 13, 28), -- the dark outline round everything
+	Coal = Color3.fromRGB(35, 22, 32), -- lacquer: panels
+	Navy = Color3.fromRGB(53, 34, 44), -- lighter lacquer: a button at rest
+	Plum = Color3.fromRGB(92, 50, 36), -- warm wood: a row or a slot
+	Blue = Color3.fromRGB(76, 140, 240),
 	Cyan = Color3.fromRGB(92, 232, 246),
-	Red = Color3.fromRGB(214, 52, 64),
+	Red = Color3.fromRGB(198, 47, 60), -- selected, and the seals
 	Gold = Color3.fromRGB(246, 196, 72),
-	Paper = Color3.fromRGB(240, 236, 226),
-	Dim = Color3.fromRGB(126, 122, 150),
+	Paper = Color3.fromRGB(246, 235, 210), -- cream type
+	Dim = Color3.fromRGB(185, 172, 148),
 }
+-- how long the interface moves for (seconds): nothing keeps a press waiting longer than Block
+DuelConfig.UiMotion = { Wipe = 0.25, Enter = 0.24, Stagger = 0.04, Press = 0.06, Block = 0.3 }
 -- GAME-START INTRO (StarterPlayerScripts.Duels.IntroScene): plays once when you join, before the main menu.
 -- Any key, click or tap skips it. The lines are typed one after the other; Heroes fighters flash past
 -- (picked at random each time); the logo slams in; then the menu.

@@ -463,6 +463,7 @@ local function lay(S)
 	local box, spec = S.Box, S.Spec
 	if not S.On then
 		S.On = true
+		Kit.Theme.Stale = true
 		for _, o in ipairs(S.Away) do
 			o.Parent = S.Aside
 		end

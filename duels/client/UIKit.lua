@@ -11,7 +11,10 @@
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
+local Theme = require(script.Parent:WaitForChild("Theme"))
+
 local Kit = {}
+Kit.Theme = Theme
 Kit.C = DuelConfig.Ui
 local C = Kit.C
 
@@ -47,14 +50,27 @@ function Kit.text(parent, props)
 	return t
 end
 
--- a panel: flat dark fill, a 2-px hard border and a 1-px light line inside the top edge (pixel bevel)
+-- a sentence people read (a story, a note, a description): the plain readable font, not the pixel one
+function Kit.prose(parent, props)
+	local t = Kit.make("TextLabel", { BackgroundTransparency = 1, TextColor3 = C.Paper, TextScaled = true, TextWrapped = true, Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Left }, parent)
+	for k, v in pairs(props) do
+		t[k] = v
+	end
+	t:SetAttribute("Prose", true)
+	if Kit.LargeText then
+		Kit.sizeText(t)
+	end
+	return t
+end
+
+-- a panel: lacquer in a wood frame with gold corners and a hard dark edge (Theme.Board)
 function Kit.panel(parent, props)
 	local f = Kit.make("Frame", { BackgroundColor3 = C.Coal, BackgroundTransparency = 0.08 }, parent)
 	for k, v in pairs(props) do
 		f[k] = v
 	end
 	Kit.make("UIStroke", { Name = "Edge", Color = C.Ink, Thickness = 2 }, f)
-	Kit.make("Frame", { Name = "Bevel", BackgroundColor3 = C.Plum, Size = UDim2.new(1, -4, 0, 2), Position = UDim2.fromOffset(2, 2) }, f)
+	Theme.Board(f)
 	return f
 end
 
@@ -94,8 +110,11 @@ function Kit.header(box, o)
 	local x, y = o.X or 0.05, o.Y or 0.035
 	local col = o.Color or C.Gold
 	local parts = {}
+	-- (the title is cream on its red slab, the icon keeps the colour)
 	parts.Icon = Kit.icon(box, o.Icon or "Star", col, { Name = "HeadIcon", Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(w, h) })
-	parts.Title = Kit.text(box, { Name = o.Name or "Title", Text = o.Title, TextColor3 = col, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(x + w + 0.015, y + h * 0.08), Size = UDim2.fromScale(o.Width or 0.6, h * 0.84) })
+	parts.Title = Kit.text(box, { Name = o.Name or "Title", Text = o.Title, TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(x + w + 0.015, y + h * 0.08), Size = UDim2.fromScale(o.Width or 0.6, h * 0.84) })
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, parts.Title)
+	parts.Slab = Theme.Hang(box, parts.Title, parts.Icon)
 	local ry = y + h + 0.02
 	if o.Sub then
 		parts.Sub = Kit.text(box, { Name = "Note", Text = o.Sub, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(x, ry), Size = UDim2.fromScale(0.8, 0.028) })
@@ -712,6 +731,7 @@ end
 -- changes. Without `longest` it follows the text itself.
 local fits = setmetatable({}, { __mode = "k" })
 function Kit.refit() -- (after a new layout: Phone.Step)
+	Theme.Refit()
 	for t, fit in pairs(fits) do
 		if t.Parent then
 			fit()
@@ -776,7 +796,14 @@ end
 function Kit.raise(root, z)
 	root.ZIndex = z
 	for _, c in ipairs(root:GetChildren()) do
-		if c:IsA("GuiObject") then
+		if c:IsA("GuiObject") and (c.Name == "SkinSlab" or c.Name == "TitleSlab" or c:GetAttribute("Frame")) then
+			c.ZIndex = z -- (a slab or a rail stays under what lies on it)
+			for _, d in ipairs(c:GetDescendants()) do
+				if d:IsA("GuiObject") then
+					d.ZIndex = z
+				end
+			end
+		elseif c:IsA("GuiObject") then
 			Kit.raise(c, z + 1)
 		end
 	end
@@ -891,6 +918,9 @@ function Kit.slant(parent, props, lean, steps)
 		Kit.make("Frame", { Name = "StairR" .. i, BackgroundColor3 = f.BackgroundColor3, BackgroundTransparency = f.BackgroundTransparency, BorderSizePixel = 0,
 			Position = UDim2.fromScale(1, (i - 1) / steps), Size = UDim2.new(0, 0, 1 / steps, 0), ZIndex = f.ZIndex }, f)
 	end
+	-- its dark outline: a line along the top edge and one along the bottom
+	Kit.make("Frame", { Name = "LineT", BackgroundColor3 = C.Ink, BackgroundTransparency = f.BackgroundTransparency, Position = UDim2.new(0, 0, 0, -2), Size = UDim2.new(1, 0, 0, 2), ZIndex = f.ZIndex }, f)
+	Kit.make("Frame", { Name = "LineB", BackgroundColor3 = C.Ink, BackgroundTransparency = f.BackgroundTransparency, Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 2), ZIndex = f.ZIndex }, f)
 	Kit.slantFit(f, lean, steps)
 	return f
 end
@@ -900,6 +930,11 @@ function Kit.slantFit(f, lean, steps)
 	steps = steps or 4
 	lean = lean or 0.5
 	local h = f.AbsoluteSize.Y
+	local far = h > 0 and math.max(1, math.floor(h * lean + 0.5)) or 0
+	if f:FindFirstChild("LineT") then
+		f.LineT.Size = UDim2.new(1, far, 0, 2)
+		f.LineB.Position, f.LineB.Size = UDim2.new(0, -far, 1, 0), UDim2.new(1, far, 0, 2)
+	end
 	for i = 1, steps do
 		local reach = lean * (steps - i + 1) / steps
 		local px = h > 0 and math.max(1, math.floor(h * reach + 0.5)) or 0
@@ -921,6 +956,8 @@ function Kit.slantColor(f, color, transparency)
 	for _, c in ipairs(f:GetChildren()) do
 		if c:IsA("Frame") and c.Name:sub(1, 5) == "Stair" then
 			c.BackgroundColor3 = color
+			c.BackgroundTransparency = f.BackgroundTransparency
+		elseif c.Name == "LineT" or c.Name == "LineB" then
 			c.BackgroundTransparency = f.BackgroundTransparency
 		end
 	end

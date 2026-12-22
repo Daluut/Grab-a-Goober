@@ -480,6 +480,10 @@ local function swap(name, arg)
 	end
 	local st = s and s.Frame and s.Frame:FindFirstChild("Stage")
 	local box = st and st:FindFirstChild("Box")
+	Kit.Theme.Stale = true
+	if s and s.Frame and name ~= "Game" then
+		Kit.Theme.Dress(s.Frame) -- (rows a screen made since)
+	end
 	if box then
 		Kit.enter(box)
 	end
@@ -742,6 +746,9 @@ function Menu.Init(remote)
 	end
 	TutorialPrompt.Build(gui, Menu, net) -- the first-visit "play the tutorial?" window over the home page
 	Phone.Watch("TutorialPrompt", gui.TutorialPrompt.Box)
+	for _, root in ipairs({ gui, over, Menu.PauseVeil, hud.Match }) do
+		Kit.Theme.Dress(root)
+	end
 	AdminPanel.Build(pg, net, ShopScreen) -- admins only (the server decides who, and checks every request)
 
 	net.OnClientEvent:Connect(function(msg, a, b)
