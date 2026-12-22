@@ -2,7 +2,7 @@
 	UI SOUND  (StarterPlayerScripts.Duels.UISound)   - every sound effect (interface, fight, announcer)
 	Plays DuelConfig.Sfx by name. Ids of 0 stay silent, so nothing breaks before the files are uploaded.
 	Three volume groups, each its own slider in SETTINGS > AUDIO:
-	  Ui      Hover, Move, Select, Confirm, Locked, Wipe, Back
+	  Ui      Hover, Move, Select, Confirm, Locked, Wipe, Back, and the big moments (LevelUp, RankUp, Mission, Buy, Claim, Found)
 	  Voice   Round, Fight (the announcer)
 	  Sfx     everything else (hits, blocks, parries, throws, steps, the ultimate, the K.O.)
 	UISound.Play(name, pitch)   pitch (optional) plays it faster / higher, e.g. 1.05 (repeated hits vary)
@@ -14,7 +14,8 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
 local UISound = { Volume = 0.6, Volumes = { Ui = 0.6, Voice = 0.6 }, Last = nil, LastPitch = 1 }
 local cache = {}
-local GROUP = { Hover = "Ui", Move = "Ui", Select = "Ui", Confirm = "Ui", Locked = "Ui", Wipe = "Ui", Back = "Ui", Round = "Voice", Fight = "Voice" }
+local GROUP = { Hover = "Ui", Move = "Ui", Select = "Ui", Confirm = "Ui", Locked = "Ui", Wipe = "Ui", Back = "Ui", Round = "Voice", Fight = "Voice",
+	LevelUp = "Ui", RankUp = "Ui", Mission = "Ui", Buy = "Ui", Claim = "Ui", Found = "Ui" }
 
 function UISound.Group(name)
 	return GROUP[name] or "Sfx"

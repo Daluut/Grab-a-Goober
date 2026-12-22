@@ -3324,11 +3324,15 @@ DuelConfig.Sfx = { Hover = 128062630497183, Move = 108561024002096, Select = 136
 	Bell = 0, Piston = 0, Charge = 0, Spring = 0, Wing = 0, Ink = 0, Quake = 0, Blade = 0, Shadow = 0, Knife = 0,
 	-- a counter hit, a heavy fighter landing, the combo callouts at 5 / 10 / 15 / 20 (tools/duel_audio.py --effects)
 	CounterHit = 0, LandHeavy = 0, Combo = 0,
+	-- the big moments outside a fight: level up, a new rank, a mission done, something bought, a reward claimed, a match
+	-- found, the last seconds of a round (tools/duel_audio.py --moments)
+	LevelUp = 0, RankUp = 0, Mission = 0, Buy = 0, Claim = 0, Found = 0, Tick = 0,
 	-- defence: parry.ogg, guard_break.ogg, throw.ogg, tech.ogg, burst.ogg
 	Parry = 100051021613100, GuardBreak = 88364589662137, Throw = 108940262905337, Tech = 98767070257446, Burst = 103323818067255 }
 -- a sound with no id yet plays one of the uploaded ones, at its own pitch: { name, pitch }
 DuelConfig.SfxStandIn = {
 	CounterHit = { "HitHeavy", 1.3 }, LandHeavy = { "Land", 0.6 }, Combo = { "Confirm", 1.1 },
+	LevelUp = { "Round", 1.2 }, RankUp = { "Ko", 1 }, Mission = { "Confirm", 1.2 }, Buy = { "Confirm", 0.9 }, Claim = { "Confirm", 1.3 }, Found = { "Round", 1 }, Tick = { "Move", 0.8 },
 	Claw = { "Swing", 1.15 }, Roar = { "Burst", 0.7 }, Zap = { "Shot", 1.35 }, Beam = { "Shot", 0.8 }, Palm = { "Swing", 0.9 }, Seed = { "Jump", 0.8 },
 	Cleave = { "Swing", 0.7 }, Seal = { "Tech", 0.8 }, Lantern = { "Throw", 1.1 }, Punch = { "Dash", 0.95 }, Blink = { "Tech", 1.3 }, Ice = { "Parry", 0.75 },
 	Bell = { "Parry", 0.95 }, Piston = { "Dash", 0.8 }, Charge = { "Tech", 0.6 }, Spring = { "Jump", 1.2 }, Wing = { "Dash", 1.15 }, Ink = { "Land", 0.8 },
@@ -3432,13 +3436,16 @@ DuelConfig.Progression = {
 	LevelCoins = 25, -- every level up
 	BigLevelEvery = 5, -- every 5th level: BigLevelCoins more
 	BigLevelCoins = 75,
-	LevelTitles = { [10] = "TitleLevel10", [25] = "TitleLevel25", [50] = "TitleLevel50" },
+	LevelTitles = { [10] = "TitleLevel10", [25] = "TitleLevel25", [50] = "TitleLevel50", [75] = "TitleLevel75", [100] = "TitleLevel100" },
 	-- fighter mastery: XP per match with that fighter; level L to L+1 costs MasteryBase + (L - 1) * MasteryStep
-	Mastery = { Max = 20, Win = 100, Loss = 50, Base = 200, Step = 40, Coins = { [5] = 50, [10] = 75, [15] = 100 } },
+	Mastery = { Max = 20, Win = 100, Loss = 50, Base = 200, Step = 40, Coins = { [5] = 50, [10] = 75, [15] = 100, [20] = 200 } },
 	-- missions count in real matches (online, VS CPU, arcade); never "lose" or "buy"
 	Missions = {
 		Daily = 3,
 		Weekly = 5,
+		-- finishing the whole list pays this on top, once a day / once a week
+		AllDaily = { Coins = 50, Xp = 150 },
+		AllWeekly = { Coins = 200, Xp = 600 },
 		Rerolls = 1, -- free rerolls per day (daily missions only)
 		Pool = {
 			{ Id = "D_Play3", Every = "Daily", Text = "PLAY 3 MATCHES", Stat = "Matches", Goal = 3, Coins = 30, Xp = 100 },
@@ -3449,6 +3456,8 @@ DuelConfig.Progression = {
 			{ Id = "D_Special10", Every = "Daily", Text = "HIT WITH ABILITIES 10 TIMES", Stat = "Specials", Goal = 10, Coins = 35, Xp = 100 },
 			{ Id = "D_Grab5", Every = "Daily", Text = "LAND 5 GRABS", Stat = "Grabs", Goal = 5, Coins = 35, Xp = 100 },
 			{ Id = "D_Fighters2", Every = "Daily", Text = "PLAY 2 DIFFERENT FIGHTERS", Stat = "Fighters", Goal = 2, Coins = 30, Xp = 100 },
+			{ Id = "D_Hits80", Every = "Daily", Text = "LAND 80 HITS", Stat = "Hits", Goal = 80, Coins = 45, Xp = 140 },
+			{ Id = "D_Combo8", Every = "Daily", Text = "LAND AN 8-HIT COMBO", Stat = "Combo8", Goal = 1, Coins = 45, Xp = 140 },
 			{ Id = "W_Play15", Every = "Weekly", Text = "PLAY 15 MATCHES", Stat = "Matches", Goal = 15, Coins = 150, Xp = 500 },
 			{ Id = "W_Win8", Every = "Weekly", Text = "WIN 8 MATCHES", Stat = "Wins", Goal = 8, Coins = 175, Xp = 600 },
 			{ Id = "W_Hits300", Every = "Weekly", Text = "LAND 300 HITS", Stat = "Hits", Goal = 300, Coins = 150, Xp = 500 },
@@ -3456,6 +3465,8 @@ DuelConfig.Progression = {
 			{ Id = "W_Fighters5", Every = "Weekly", Text = "PLAY 5 DIFFERENT FIGHTERS", Stat = "Fighters", Goal = 5, Coins = 150, Xp = 500 },
 			{ Id = "W_Arcade", Every = "Weekly", Text = "CLEAR ARCADE MODE", Stat = "ArcadeClears", Goal = 1, Coins = 200, Xp = 600 },
 			{ Id = "W_Combo5x5", Every = "Weekly", Text = "LAND 5 COMBOS OF 5+ HITS", Stat = "Combo5", Goal = 5, Coins = 150, Xp = 500 },
+			{ Id = "W_Special60", Every = "Weekly", Text = "HIT WITH ABILITIES 60 TIMES", Stat = "Specials", Goal = 60, Coins = 150, Xp = 500 },
+			{ Id = "W_Grab25", Every = "Weekly", Text = "LAND 25 GRABS", Stat = "Grabs", Goal = 25, Coins = 150, Xp = 500 },
 		},
 	},
 	-- login gifts: one step per day you play; the cycle never resets after a missed day
@@ -3465,6 +3476,8 @@ DuelConfig.Progression = {
 table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel10", Kind = "Title", Name = "SHRINE REGULAR", Source = "Account level 10" })
 table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel25", Kind = "Title", Name = "LANTERN VETERAN", Source = "Account level 25" })
 table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel50", Kind = "Title", Name = "KEEPER OF THE FLAME", Source = "Account level 50" })
+table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel75", Kind = "Title", Name = "NIGHT WATCH CAPTAIN", Source = "Account level 75" })
+table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel100", Kind = "Title", Name = "ETERNAL LANTERN", Source = "Account level 100" })
 for _, r in ipairs(DuelConfig.Roster) do
 	table.insert(DuelConfig.Shop.Items, { Id = "TitleMastery_" .. r.Name, Kind = "Title", Name = r.Name .. " MASTER", Source = r.Name .. " mastery 20" })
 end
@@ -6743,6 +6756,7 @@ return PixelScale
 	  Mastery       { FIGHTERNAME = total XP with that fighter }
 	  Day, Daily    the UTC day the daily missions are for, and { { Id, N, F = { NAME = true } } }
 	  Week, Weekly  the week (Monday to Sunday, UTC) the weekly missions are for, and the same list
+	  AllDaily, AllWeekly   true once the bonus for finishing the whole list was paid (cleared with the new list)
 	  Rerolls       free daily rerolls left today
 	  LoginDay      the last UTC day a login gift was given;  LoginStep  1..#Login, the last gift given
 	  Stats         { Played = { NAME = real matches }, BestCombo, Streak, BestStreak,      (PROFILE card)
@@ -6754,7 +6768,8 @@ return PixelScale
 	Progression.MasteryOf(xp) -> the same for fighter mastery
 	Progression.Day(t), Progression.Week(day)
 	Progression.Mission(id)   -> pool entry
-	Progression.Pick(every, n, avoid) -> n mission ids from the pool (none in avoid)
+	Progression.Pick(every, n, avoid) -> n mission ids from the pool, each counting something else (nor what avoid counts)
+	Progression.Done(list)    -> missions finished, missions in the list
 	Progression.Clean(t)      -> a safe Prog table from anything saved
 	Progression.Favourite(g)  -> the most-played fighter's name (or nil), matches
 	Progression.AchValue(stat, g, wins, tutorialDone) -> the number an achievement compares with its Goal
@@ -6815,23 +6830,43 @@ function Progression.Week(day)
 	return math.floor((day + 3) / 7)
 end
 
+-- a mission list: how many are done, out of how many
+function Progression.Done(list)
+	local n = 0
+	for _, e in ipairs(list or {}) do
+		local m = byId[e.Id]
+		n += m and e.N >= m.Goal and 1 or 0
+	end
+	return n, #(list or {})
+end
+
 function Progression.Pick(every, n, avoid, rng)
-	local bag = {}
+	local bag, asked = {}, {}
+	for id in pairs(avoid or {}) do
+		if byId[id] then
+			asked[byId[id].Stat] = true
+		end
+	end
 	for _, m in ipairs(P.Missions.Pool) do
-		if m.Every == every and not (avoid and avoid[m.Id]) then
-			table.insert(bag, m.Id)
+		if m.Every == every and not asked[m.Stat] then
+			table.insert(bag, m)
 		end
 	end
 	local out = {}
-	for _ = 1, math.min(n, #bag) do
-		local i = rng and rng:NextInteger(1, #bag) or math.random(1, #bag)
-		table.insert(out, table.remove(bag, i))
+	while #out < n and #bag > 0 do
+		local m = bag[rng and rng:NextInteger(1, #bag) or math.random(1, #bag)]
+		table.insert(out, m.Id)
+		for i = #bag, 1, -1 do -- never two missions that count the same thing
+			if bag[i].Stat == m.Stat then
+				table.remove(bag, i)
+			end
+		end
 	end
 	return out
 end
 
 function Progression.Blank()
-	return { Xp = 0, Mastery = {}, Day = -1, Daily = {}, Week = -1, Weekly = {}, Rerolls = 0, LoginDay = -1, LoginStep = 0,
+	return { Xp = 0, Mastery = {}, Day = -1, Daily = {}, Week = -1, Weekly = {}, Rerolls = 0, AllDaily = false, AllWeekly = false, LoginDay = -1, LoginStep = 0,
 		Stats = { Played = {}, BestCombo = 0, Streak = 0, BestStreak = 0, OnlineWins = 0, OnlineStreak = 0, OnlineBest = 0, Clears = 0 }, Endings = {}, Ach = {} }
 end
 
@@ -6937,6 +6972,7 @@ function Progression.Clean(t)
 	out.Week = int(t.Week, -1, BIG, -1)
 	out.Daily = cleanList(t.Daily, "Daily", P.Missions.Daily)
 	out.Weekly = cleanList(t.Weekly, "Weekly", P.Missions.Weekly)
+	out.AllDaily, out.AllWeekly = t.AllDaily == true, t.AllWeekly == true
 	out.Rerolls = int(t.Rerolls, 0, P.Missions.Rerolls, 0)
 	out.LoginDay = int(t.LoginDay, -1, BIG, -1)
 	out.LoginStep = int(t.LoginStep, 0, #P.Login, 0)
@@ -15466,9 +15502,24 @@ local function mission(player, g, list, stat, amount, fighter)
 	end
 end
 
+-- the whole list finished: its bonus, once (the flag is saved with the coins)
+local function bonus(player, g)
+	for _, e in ipairs({ { "AllDaily", g.Daily, "ALL DAILY MISSIONS" }, { "AllWeekly", g.Weekly, "ALL WEEKLY MISSIONS" } }) do
+		local done, of = Progression.Done(e[2])
+		if not g[e[1]] and of > 0 and done == of then
+			g[e[1]] = true
+			local b = P.Missions[e[1]]
+			Profile.Grant(player, b.Coins, "mission:" .. e[1])
+			send(player, { Kind = "Mission", Id = e[1], Text = e[3], Coins = b.Coins, Xp = b.Xp })
+			addXp(player, g, b.Xp)
+		end
+	end
+end
+
 local function count(player, g, stat, amount, fighter)
 	mission(player, g, g.Daily, stat, amount, fighter)
 	mission(player, g, g.Weekly, stat, amount, fighter)
+	bonus(player, g)
 	Season.Count(player, stat, amount, fighter)
 end
 
@@ -15480,7 +15531,7 @@ local function refresh(player, g)
 	if g.Day ~= day then
 		g.Day = day
 		local ids = Progression.Pick("Daily", P.Missions.Daily)
-		g.Daily = {}
+		g.Daily, g.AllDaily = {}, false
 		for _, id in ipairs(ids) do
 			table.insert(g.Daily, { Id = id, N = 0 })
 		end
@@ -15489,7 +15540,7 @@ local function refresh(player, g)
 	end
 	if g.Week ~= week then
 		g.Week = week
-		g.Weekly = {}
+		g.Weekly, g.AllWeekly = {}, false
 		for _, id in ipairs(Progression.Pick("Weekly", P.Missions.Weekly)) do
 			table.insert(g.Weekly, { Id = id, N = 0 })
 		end
@@ -15646,6 +15697,9 @@ function Progress.Hit(player, info, combo, model)
 	end
 	if combo == 5 then
 		count(player, g, "Combo5", 1)
+	end
+	if combo == 8 then
+		count(player, g, "Combo8", 1)
 	end
 	if info.Ultimate then
 		count(player, g, "Ults", 1)
@@ -22049,6 +22103,12 @@ function CombatHud.Step(now, dt)
 			local held = math.max(0, (MatchLink.Get("DuelHoldUntil") or 0) - tnow) -- (an ultimate scene stops the clock)
 			local left = math.max(0, math.ceil(roundEnd - tnow - held))
 			timer.Text = tostring(left)
+			if left ~= CombatHud.Left then -- the last seconds are counted out loud
+				CombatHud.Left = left
+				if left > 0 and left <= 5 and MatchLink.Get("DuelPhase") == "fight" then
+					UISound.Play("Tick")
+				end
+			end
 			timer.TextColor3 = left <= 10 and (math.floor(now * 4) % 2 == 0 and PX.Red or PX.White) or PX.White
 		else
 			timer.Text = partner and "--" or "--"
@@ -28455,6 +28515,110 @@ end
 
 return MapSelect
 ]==],
+["MasteryScreen"] = [==[--[[
+	MASTERY SCREEN  (StarterPlayerScripts.Duels.MasteryScreen)
+	Every fighter with your mastery level, how far the next one is, and what the next reward is (coins at the levels
+	in DuelConfig.Progression.Mastery.Coins, the title at the last one). Only shows what the server sent (Net
+	"Profile" Prog.Mastery); there is nothing to press but BACK.
+	MasteryScreen.Build(router, stage) -> screen object    MasteryScreen.Apply(prog)
+	MasteryScreen.Next(level) -> the next level that pays, its coins, whether it gives the title
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Progression = require(RS.Duels:WaitForChild("Progression"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+
+local MasteryScreen = { Data = nil }
+local C = Kit.C
+local M = DuelConfig.Progression.Mastery
+local COLS = 3
+local ui = {}
+
+function MasteryScreen.Next(level)
+	for l = level + 1, M.Max do
+		if M.Coins[l] or l == M.Max then
+			return l, M.Coins[l] or 0, l == M.Max
+		end
+	end
+	return nil
+end
+
+local function refresh()
+	if not ui.Rows then
+		return
+	end
+	local g = MasteryScreen.Data
+	local total = 0
+	for i, row in ipairs(ui.Rows) do
+		local level, into, need = Progression.MasteryOf(g and g.Mastery[DuelConfig.Roster[i].Name] or 0)
+		total += level
+		row.Level.Text = "LV " .. level
+		row.Level.TextColor3 = need == 0 and C.Gold or C.Paper
+		row.Fill.Size = UDim2.fromScale(need > 0 and math.clamp(into / need, 0, 1) or 1, 1)
+		local l, coins, title = MasteryScreen.Next(level)
+		row.Gift.Text = not l and "MASTERED" or "LV " .. l .. ": +" .. coins .. (title and " & TITLE" or "")
+		row.Gift.TextColor3 = l and C.Dim or C.Gold
+	end
+	ui.Total.Text = "TOTAL " .. total .. " / " .. #DuelConfig.Roster * M.Max
+end
+
+function MasteryScreen.Apply(g)
+	if type(g) == "table" and type(g.Mastery) == "table" then
+		MasteryScreen.Data = g
+		refresh()
+	end
+end
+
+function MasteryScreen.Build(router, stage)
+	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.535), Size = UDim2.fromScale(0.88, 0.86) })
+	Kit.headline(box, "FIGHTER MASTERY", "Medal")
+	local list = Kit.make("Frame", { Name = "List", BackgroundTransparency = 1, Position = UDim2.fromScale(0.025, 0.05), Size = UDim2.fromScale(0.95, 0.79) }, box)
+	local deep = math.ceil(#DuelConfig.Roster / COLS)
+	ui.Rows = {}
+	for i, r in ipairs(DuelConfig.Roster) do
+		local f = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = C.Navy, BackgroundTransparency = 0.3, Position = UDim2.fromScale((i - 1) % COLS / COLS, math.floor((i - 1) / COLS) / deep), Size = UDim2.fromScale(0.96 / COLS, 0.9 / deep) }, list)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, f)
+		Kit.make("Frame", { Name = "Accent", BackgroundColor3 = r.Accent, Size = UDim2.fromScale(0.015, 1) }, f)
+		local face = Kit.make("Frame", { Name = "Face", BackgroundColor3 = r.Accent:Lerp(C.Ink, 0.6), ClipsDescendants = true, Position = UDim2.fromScale(0.035, 0.1), Size = UDim2.fromScale(0.24, 0.8) }, f)
+		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, face)
+		local art = FighterArt.Sprite(face, i, { Name = "Art", ZIndex = face.ZIndex + 1, Size = UDim2.fromScale(1, 1) }, "face", false)
+		art.Fill, art.Still = true, true
+		Kit.cap(Kit.text(f, { Name = "Who", Text = r.Name, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.29, 0.12), Size = UDim2.fromScale(0.42, 0.28) }), 22)
+		local level = Kit.text(f, { Name = "Level", Text = "LV 1", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.72, 0.12), Size = UDim2.fromScale(0.25, 0.28) })
+		Kit.cap(level, 22)
+		local back = Kit.make("Frame", { Name = "Bar", BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.29, 0.5), Size = UDim2.fromScale(0.68, 0.12) }, f)
+		local fill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = r.Accent:Lerp(C.Paper, 0.2), Size = UDim2.fromScale(0, 1) }, back)
+		local gift = Kit.text(f, { Name = "Gift", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.29, 0.7), Size = UDim2.fromScale(0.68, 0.2) })
+		Kit.cap(gift, 16)
+		ui.Rows[i] = { F = f, Level = level, Fill = fill, Gift = gift }
+	end
+	ui.Total = Kit.text(box, { Name = "Total", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.895), Size = UDim2.fromScale(0.3, 0.045) })
+	Kit.text(box, { Name = "How", Text = "WIN: +" .. M.Win .. " MASTERY   LOSS: +" .. M.Loss, TextColor3 = C.Dim, Position = UDim2.fromScale(0.36, 0.9), Size = UDim2.fromScale(0.38, 0.035) })
+	local back = Kit.make("TextButton", { Name = "Btn_BACK", Text = "", AutoButtonColor = false, BackgroundColor3 = C.Coal, Position = UDim2.fromScale(0.785, 0.865), Size = UDim2.fromScale(0.19, 0.105) }, box)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, back)
+	Kit.cap(Kit.text(back, { Name = "Label", Text = "BACK", Position = UDim2.fromScale(0.06, 0.25), Size = UDim2.fromScale(0.88, 0.5) }), 24)
+	local function leave()
+		UISound.Play("Back")
+		router.Go("Progress")
+	end
+	back.Activated:Connect(leave)
+	refresh()
+	local self = {}
+	function self:OnShow()
+		refresh()
+	end
+	function self:OnKey(k)
+		if k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
+			leave()
+		end
+	end
+	return self
+end
+
+return MasteryScreen
+]==],
 ["MatchLink"] = [==[--[[
 	MATCH LINK  (StarterPlayerScripts.Duels.MatchLink)   which match instance this machine is in
 	The server runs many matches side by side (MatchManager); ours is player attribute MatchId (0 = none) and
@@ -29224,6 +29388,7 @@ local ShopScreen = require(script.Parent:WaitForChild("ShopScreen"))
 local AdminPanel = require(script.Parent:WaitForChild("AdminPanel"))
 local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local SeasonScreen = require(script.Parent:WaitForChild("SeasonScreen"))
+local MasteryScreen = require(script.Parent:WaitForChild("MasteryScreen"))
 local MapSelect = require(script.Parent:WaitForChild("MapSelect"))
 local ProgressScreen = require(script.Parent:WaitForChild("ProgressScreen"))
 local ProfileScreen = require(script.Parent:WaitForChild("ProfileScreen"))
@@ -29288,6 +29453,10 @@ local function buildShop()
 	return f, ShopScreen.Build(Menu, st, net)
 end
 
+local function buildMastery()
+	local f, st = screen("Mastery", 0.4)
+	return f, MasteryScreen.Build(Menu, st)
+end
 local function buildSeason()
 	local f, st = screen("Season", 0.4)
 	return f, SeasonScreen.Build(Menu, st, net)
@@ -29887,7 +30056,7 @@ function Menu.Init(remote)
 	local s = CharacterSelect.Build(Menu, st)
 	s.Frame = f
 	Menu.Screens.Select = s
-	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Play = buildPlay, Shop = buildShop, Season = buildSeason, MapSelect = buildMaps, Progress = buildProgress, Profile = buildProfile, Boards = buildBoards, Rank = buildRank, Party = buildParty }) do
+	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Play = buildPlay, Shop = buildShop, Season = buildSeason, Mastery = buildMastery, MapSelect = buildMaps, Progress = buildProgress, Profile = buildProfile, Boards = buildBoards, Rank = buildRank, Party = buildParty }) do
 		local fr, obj = build()
 		obj.Frame = fr
 		Menu.Screens[name] = obj
@@ -31608,7 +31777,7 @@ Phone.Specs = {
 	},
 	Progress = {
 		Box = "Stage.Box",
-		Pages = { Body = { 8, 58, 624, 298, 784 } },
+		Pages = { Body = { 8, 58, 624, 298, 838 } },
 		Away = { "HeadIcon" },
 		Put = {
 			title(), back(), { "Btn_SEASON", 400, 4, 112, 48 },
@@ -31620,7 +31789,7 @@ Phone.Specs = {
 			{ "GiftHead", 0, 636, 620, 16, In = "Body", Left = true },
 			{ "Gift#", At = cells(0, 658, 82, 28, 8, 7), In = "Body", Kids = { Amount = { 4, 5, 74, 18 } } },
 			{ "GiftNext", 0, 692, 620, 34, In = "Body", Wrap = true, Left = true },
-			{ "Mastery", 0, 736, 620, 16, In = "Body", Left = true }, { "MasteryBar", 0, 760, 620, 10, In = "Body" },
+			{ "Mastery", 0, 736, 620, 16, In = "Body", Left = true }, { "MasteryBar", 0, 760, 620, 10, In = "Body" }, { "Btn_MASTERY", 0, 782, 200, 48, In = "Body" },
 		},
 	},
 	Season = {
@@ -31703,6 +31872,16 @@ Phone.Specs = {
 			{ "List.Row#", At = rows(0, 0, 624, 28, 2), Kids = { Chip = { 2, 3, 62, 22 }, Rank = { 4, 6, 58, 16 }, Face = { 72, 1, 26, 26 }, Who = { 108, 6, 230, 16, Left = true }, Emblem = { 342, 2, 24, 24 }, Value = { 372, 6, 66, 16, Left = true }, Rate = { 442, 6, 60, 16, Left = true }, Main = { 508, 6, 116, 16, Left = true } } },
 			{ "Empty", 40, 200, 560, 40, Wrap = true },
 			{ "Btn_PREV", 200, 306, 80, 48 }, { "Page", 286, 322, 70, 16 }, { "Btn_NEXT", 362, 306, 80, 48 },
+		},
+	},
+	Mastery = {
+		Box = "Stage.Box",
+		Pages = { Body = { 8, 58, 624, 298, 9 * 68 } },
+		Away = { "HeadTitle", "HeadIcon", "How" },
+		Put = {
+			{ "Total", 124, 18, 380, 20, Left = true }, back(),
+			{ "List", 0, 0, 624, 9 * 68, In = "Body" },
+			{ "List.Row#", At = cells(0, 0, 308, 62, 6, 2), Kids = { Accent = { 0, 0, 4, 62 }, Face = { 10, 6, 50, 50 }, Who = { 68, 5, 150, 18, Left = true }, Level = { 222, 5, 80, 18 }, Bar = { 68, 28, 232, 6 }, Gift = { 68, 40, 232, 16, Left = true } } },
 		},
 	},
 	Rank = {
@@ -33843,7 +34022,7 @@ return ProfileScreen
 ["ProgressScreen"] = [==[--[[
 	PROGRESS SCREEN  (StarterPlayerScripts.Duels.ProgressScreen)
 	Your account level and XP bar, today's three DAILY missions (with REROLL, free once a day), this week's
-	WEEKLY missions, the login gift track, and mastery for the fighter you have picked. Everything here comes
+	WEEKLY missions, the login gift track, and mastery for the fighter you have picked (ALL MASTERY: every fighter). Everything here comes
 	from the server (the profile's Prog, Net "Profile"); the only request is Net "Reroll" i.
 	Net "Progress" events (level up, mission done, login gift, mastery) are queued as toasts so none is lost.
 	ProgressScreen.Build(router, stage, net) -> screen object    ProgressScreen.Apply(prog)
@@ -33859,6 +34038,7 @@ local ProgressScreen = { Data = nil }
 local C = Kit.C
 local P = DuelConfig.Progression
 local ui = {}
+local MasteryScreen = require(script.Parent:WaitForChild("MasteryScreen"))
 local router, net
 local queue, showing = {}, false
 
@@ -33940,7 +34120,12 @@ local function refresh()
 	end
 	local it = nextTitle and DuelConfig.ShopById[P.LevelTitles[nextTitle]]
 	ui.Next.Text = it and ("LEVEL " .. nextTitle .. ": TITLE " .. it.Name) or ""
-	ui.DailyHead.Text = "DAILY MISSIONS     FREE REROLLS: " .. g.Rerolls
+	local function headline(what, list, paid, b, tail)
+		local done, of = Progression.Done(list)
+		return what .. "  " .. done .. "/" .. of .. "   " .. (paid and "ALL DONE: BONUS PAID" or "ALL " .. of .. ": +" .. b.Coins .. " COINS") .. tail
+	end
+	ui.DailyHead.Text = headline("DAILY", g.Daily, g.AllDaily, P.Missions.AllDaily, "   REROLLS: " .. g.Rerolls)
+	ui.WeeklyHead.Text = headline("WEEKLY", g.Weekly, g.AllWeekly, P.Missions.AllWeekly, "")
 	fillMissions(ui.Daily, g.Daily, ui.Reroll)
 	fillMissions(ui.Weekly, g.Weekly)
 	-- login gifts: the steps, the one you got today lit
@@ -33962,6 +34147,7 @@ function ProgressScreen.Apply(g)
 	if type(g) == "table" then
 		ProgressScreen.Data = g
 		refresh()
+		MasteryScreen.Apply(g)
 	end
 end
 
@@ -33971,8 +34157,9 @@ local function pump()
 		return
 	end
 	showing = true
-	local msg = table.remove(queue, 1)
-	router.Toast(msg, 2.2)
+	local e = table.remove(queue, 1)
+	router.Toast(e.Text, 2.2)
+	UISound.Play(e.Sound)
 	task.delay(2.3, function()
 		showing = false
 		pump()
@@ -34005,7 +34192,7 @@ function ProgressScreen.Event(t)
 		msg = tostring(t.Fighter) .. " MASTERY " .. tostring(t.Level) .. (t.Coins and ("  +" .. t.Coins .. " COINS") or "")
 	end
 	if msg then
-		table.insert(queue, msg)
+		table.insert(queue, { Text = msg, Sound = (t.Kind == "Level" or t.Kind == "Season" or t.Kind == "Mastery") and "LevelUp" or t.Kind == "Gift" and "Claim" or "Mission" })
 		ProgressScreen.Queue = queue
 		pump()
 	end
@@ -34035,7 +34222,7 @@ function ProgressScreen.Build(r, stage, remote)
 		ui.Reroll[i] = rb
 	end
 	-- weekly missions
-	Kit.text(box, { Name = "WeeklyHead", Text = "WEEKLY MISSIONS     NEW EVERY MONDAY", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.53), Size = UDim2.fromScale(0.6, 0.04) })
+	ui.WeeklyHead = Kit.text(box, { Name = "WeeklyHead", Text = "WEEKLY MISSIONS     NEW EVERY MONDAY", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.53), Size = UDim2.fromScale(0.6, 0.04) })
 	local weekly = Kit.make("Frame", { Name = "Weekly", BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, 0.575), Size = UDim2.fromScale(0.92, 0.22) }, box)
 	ui.Weekly = {}
 	for i = 1, P.Missions.Weekly do
@@ -34059,7 +34246,7 @@ function ProgressScreen.Build(r, stage, remote)
 	end
 	ui.GiftNext = Kit.text(box, { Name = "GiftNext", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.905), Size = UDim2.fromScale(0.44, 0.03) })
 	-- mastery
-	ui.Mastery = Kit.text(box, { Name = "Mastery", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.5, 0.81), Size = UDim2.fromScale(0.46, 0.035) })
+	ui.Mastery = Kit.text(box, { Name = "Mastery", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.5, 0.81), Size = UDim2.fromScale(0.3, 0.035) })
 	ui.MasteryBar = bar(box, "MasteryBar", { Position = UDim2.fromScale(0.5, 0.855), Size = UDim2.fromScale(0.3, 0.02) })
 	for _, n in ipairs({ "DailyHead", "WeeklyHead", "GiftHead" }) do
 		Kit.cap(box[n], 24)
@@ -34082,6 +34269,11 @@ function ProgressScreen.Build(r, stage, remote)
 	ui.Season.Activated:Connect(function()
 		UISound.Play("Select")
 		router.Go("Season")
+	end)
+	local all = button(box, "Btn_MASTERY", "ALL MASTERY", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.96, 0.8), Size = UDim2.fromScale(0.14, 0.06) })
+	all.Activated:Connect(function()
+		UISound.Play("Select")
+		router.Go("Mastery")
 	end)
 	refresh()
 	local self = {}
@@ -34235,7 +34427,7 @@ function QueueBox.Step()
 	cpu.Visible = offer
 	cancel.Position = offer and BOTH or ONE
 	if QueueBox.State ~= was and (QueueBox.State == "found" or QueueBox.State == "away") then
-		UISound.Play("Confirm")
+		UISound.Play(QueueBox.State == "found" and "Found" or "Confirm")
 	end
 end
 
@@ -34677,7 +34869,7 @@ function RankView.Step(now)
 	if t >= form and not RankView.Boom then
 		RankView.Boom = true
 		RankView.Set(ui.Emblem, p.Tier)
-		UISound.Play(p.Down and "Back" or "Ko")
+		UISound.Play(p.Down and "Back" or "RankUp")
 	end
 	local after = t - form
 	local flying = not quick and t >= BREAK and after < 0
@@ -35740,7 +35932,7 @@ end
 
 local function claim(lv, track)
 	if stateOf(lv, track) == "claim" then
-		UISound.Play("Confirm")
+		UISound.Play("Claim")
 		net:FireServer("SeasonClaim", lv, track)
 	end
 end
@@ -35878,7 +36070,7 @@ function SeasonScreen.Build(r, stage, remote)
 	ui.ClaimAll = button(box, "Btn_CLAIMALL", "CLAIM ALL", { Position = UDim2.fromScale(0.32, 0.215), Size = UDim2.fromScale(0.2, 0.065) }, GREEN)
 	ui.ClaimAll.Activated:Connect(function()
 		if (ui.Waiting or 0) > 0 then
-			UISound.Play("Confirm")
+			UISound.Play("Claim")
 			net:FireServer("SeasonClaimAll")
 		else
 			UISound.Play("Locked")
@@ -37607,7 +37799,7 @@ function ShopScreen.Build(r, stage, remote)
 		closeModal()
 		if it then
 			net:FireServer("Buy", it.Id)
-			UISound.Play("Confirm")
+			UISound.Play("Buy")
 		end
 	end)
 	no.Activated:Connect(function()
@@ -37643,7 +37835,7 @@ function ShopScreen.Build(r, stage, remote)
 				local it = ui.Pending
 				closeModal()
 				net:FireServer("Buy", it.Id)
-				UISound.Play("Confirm")
+				UISound.Play("Buy")
 			end
 		end,
 	}
@@ -40722,7 +40914,7 @@ return Kit
 	UI SOUND  (StarterPlayerScripts.Duels.UISound)   - every sound effect (interface, fight, announcer)
 	Plays DuelConfig.Sfx by name. Ids of 0 stay silent, so nothing breaks before the files are uploaded.
 	Three volume groups, each its own slider in SETTINGS > AUDIO:
-	  Ui      Hover, Move, Select, Confirm, Locked, Wipe, Back
+	  Ui      Hover, Move, Select, Confirm, Locked, Wipe, Back, and the big moments (LevelUp, RankUp, Mission, Buy, Claim, Found)
 	  Voice   Round, Fight (the announcer)
 	  Sfx     everything else (hits, blocks, parries, throws, steps, the ultimate, the K.O.)
 	UISound.Play(name, pitch)   pitch (optional) plays it faster / higher, e.g. 1.05 (repeated hits vary)
@@ -40734,7 +40926,8 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
 local UISound = { Volume = 0.6, Volumes = { Ui = 0.6, Voice = 0.6 }, Last = nil, LastPitch = 1 }
 local cache = {}
-local GROUP = { Hover = "Ui", Move = "Ui", Select = "Ui", Confirm = "Ui", Locked = "Ui", Wipe = "Ui", Back = "Ui", Round = "Voice", Fight = "Voice" }
+local GROUP = { Hover = "Ui", Move = "Ui", Select = "Ui", Confirm = "Ui", Locked = "Ui", Wipe = "Ui", Back = "Ui", Round = "Voice", Fight = "Voice",
+	LevelUp = "Ui", RankUp = "Ui", Mission = "Ui", Buy = "Ui", Claim = "Ui", Found = "Ui" }
 
 function UISound.Group(name)
 	return GROUP[name] or "Sfx"
@@ -45624,6 +45817,15 @@ do
 			idsOk = idsOk and type(id) == "number" and id >= 0 and id % 1 == 0
 		end
 	end
+	do -- the big moments have a sound of their own, and a stand-in until it is uploaded
+		local US = env.require(cfolder.UISound)
+		local fine = true
+		for _, k in ipairs({ "LevelUp", "RankUp", "Mission", "Buy", "Claim", "Found", "Tick" }) do
+			local st = DuelConfig.SfxStandIn[k]
+			fine = fine and DuelConfig.Sfx[k] ~= nil and st ~= nil and (DuelConfig.Sfx[st[1]] or 0) > 0
+		end
+		check(fine and US.Group("RankUp") == "Ui" and US.Group("Tick") == "Sfx", "level up, rank up, mission, buy, claim, match found, last seconds: each has a sound")
+	end
 	check(idsOk and DuelConfig.Sfx.Parry ~= nil and DuelConfig.Music.Danger ~= nil, "every sound key holds an uploaded id, or 0 (silent) until uploaded")
 	-- music: a stage with its own track plays it; ultimates duck; low health brings the heartbeat
 	for _, p in ipairs(Players:GetPlayers()) do
@@ -46981,6 +47183,33 @@ do
 	check(g.Daily[2].N == 0, "a 4-hit combo is not a 5-hit combo")
 	Prog.Hit(pp, { Damage = 5 }, 5)
 	check(g.Daily[2].N == 1, "a 5-hit combo")
+	do
+		local twice = 0
+		for _ = 1, 60 do
+			for every, n in pairs({ Daily = PC.Missions.Daily, Weekly = PC.Missions.Weekly }) do
+				local seen, ids = {}, PG.Pick(every, n)
+				twice += #ids == n and 0 or 1
+				for _, id in ipairs(ids) do
+					twice += seen[PG.Mission(id).Stat] and 1 or 0
+					seen[PG.Mission(id).Stat] = true
+				end
+			end
+		end
+		check(twice == 0, "a list never asks for the same thing twice")
+	end
+	-- the whole list done: a bonus, once
+	check(PG.Done(g.Daily) == 3 and g.AllDaily == true, "all three dailies done: the bonus is marked as paid")
+	do
+		local c, x = d.Coins, g.Xp
+		Prog.Hit(pp, { Damage = 5 }, 6)
+		check(d.Coins == c and g.Xp == x, "and it is not paid again")
+		check(PG.Clean({ AllDaily = true }).AllDaily == true and PG.Clean({ AllDaily = 5 }).AllDaily == false, "the paid mark is saved, and checked on load")
+		local keep, was = g.Weekly, g.AllWeekly
+		g.Weekly, g.AllWeekly = { { Id = "W_Special60", N = 59 }, { Id = "W_Grab25", N = 25 } }, false
+		Prog.Hit(pp, { Damage = 5, Special = true }, 2)
+		check(g.AllWeekly and d.Coins >= c + PG.Mission("W_Special60").Coins + PC.Missions.AllWeekly.Coins, "the last weekly pays its coins and the weekly bonus")
+		g.Weekly, g.AllWeekly = keep, was
+	end
 	-- levels pay coins and the milestone titles
 	local lv = PG.LevelOf(g.Xp)
 	local c1 = d.Coins
@@ -47168,6 +47397,21 @@ do
 	check(ES.Shown == 3 and endGui.Stage.Btn_CONTINUE.Visible, "the last line brings CONTINUE")
 	click(endGui.Stage.Btn_CONTINUE)
 	check(ES.Open == nil and not endGui.Enabled, "CONTINUE closes it")
+	do -- ALL MASTERY: every fighter, their level and the next reward
+		local MSc = env.require(cfolder.MasteryScreen)
+		Menu.Go("Progress")
+		E.__STEP(1)
+		click(p1.PlayerGui.DuelMenu.Progress.Stage.Box.Btn_MASTERY)
+		E.__STEP(1)
+		local mbox = p1.PlayerGui.DuelMenu.Mastery.Stage.Box
+		check(Menu.Current == "Mastery" and #MSc.Data.Mastery == 0 and mbox.List["Row" .. #DuelConfig.Roster].Visible, "ALL MASTERY lists every fighter")
+		MSc.Apply({ Mastery = { KODI = 1e9 } })
+		check(mbox.List.Row1.Gift.Text == "MASTERED" and mbox.List.Row2.Gift.Text == "LV 5: +50", "a mastered fighter, and the next reward of the rest")
+		check(select(3, MSc.Next(15)) == true and MSc.Next(20) == nil, "the last level gives the title, then nothing more")
+		mbox.Btn_BACK.Activated:Fire()
+		E.__STEP(1)
+		check(Menu.Current == "Progress", "BACK returns to PROGRESS")
+	end
 	Menu.Go("Main")
 	E.__STEP(1)
 	click(p1.PlayerGui.DuelMenu.Main.Stage.Nav.Opt_Profile)
@@ -47216,7 +47460,8 @@ do
 	end
 	check(wbox and wbox.Visible and wbox.Line.Text == "FINDING CASUAL 1V1  0:00" and wbox.Btn_CANCEL.Visible and not wbox.Btn_PLAYWITHCPUS.Visible, "in line: the mode, the time waited, CANCEL")
 	E.__STEP(12)
-	check(wbox.Line.Text:find("0:12", 1, true) and not wbox.Btn_PLAYWITHCPUS.Visible, "the time waited counts up")
+	local waited = math.floor(DuelConfig.Now() - p1:GetAttribute("QueueAt"))
+	check(waited >= 12 and waited <= 13 and wbox.Line.Text:find(string.format("0:%02d", waited), 1, true) and not wbox.Btn_PLAYWITHCPUS.Visible, "the time waited counts up")
 	send(p1, "QueueCpu")
 	E.__STEP(2.5)
 	check(p1:GetAttribute("Queue") == "Casual1", "no CPU before the offer is up")
@@ -48561,7 +48806,7 @@ do
 	for _, v in ipairs({ { 640, 360 }, { 667, 375 }, { 932, 430 }, { 1024, 768 } }) do
 		local at = view(v[1], v[2])
 		local small = v[2] < 500
-		for _, name in ipairs({ "Main", "Play", "Select", "MapSelect", "Progress", "Profile", "Settings", "Boards", "Rank", "Party", "Shop", "Season" }) do
+		for _, name in ipairs({ "Main", "Play", "Select", "MapSelect", "Progress", "Profile", "Settings", "Boards", "Rank", "Party", "Shop", "Season", "Mastery" }) do
 			Menu.Busy = false
 			Menu.Go(name)
 			E.__STEP(1.2)

@@ -206,7 +206,7 @@ function RankView.Step(now)
 	if t >= form and not RankView.Boom then
 		RankView.Boom = true
 		RankView.Set(ui.Emblem, p.Tier)
-		UISound.Play(p.Down and "Back" or "Ko")
+		UISound.Play(p.Down and "Back" or "RankUp")
 	end
 	local after = t - form
 	local flying = not quick and t >= BREAK and after < 0

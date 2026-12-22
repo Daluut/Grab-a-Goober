@@ -832,6 +832,12 @@ function CombatHud.Step(now, dt)
 			local held = math.max(0, (MatchLink.Get("DuelHoldUntil") or 0) - tnow) -- (an ultimate scene stops the clock)
 			local left = math.max(0, math.ceil(roundEnd - tnow - held))
 			timer.Text = tostring(left)
+			if left ~= CombatHud.Left then -- the last seconds are counted out loud
+				CombatHud.Left = left
+				if left > 0 and left <= 5 and MatchLink.Get("DuelPhase") == "fight" then
+					UISound.Play("Tick")
+				end
+			end
 			timer.TextColor3 = left <= 10 and (math.floor(now * 4) % 2 == 0 and PX.Red or PX.White) or PX.White
 		else
 			timer.Text = partner and "--" or "--"

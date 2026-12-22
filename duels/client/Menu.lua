@@ -45,6 +45,7 @@ local ShopScreen = require(script.Parent:WaitForChild("ShopScreen"))
 local AdminPanel = require(script.Parent:WaitForChild("AdminPanel"))
 local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local SeasonScreen = require(script.Parent:WaitForChild("SeasonScreen"))
+local MasteryScreen = require(script.Parent:WaitForChild("MasteryScreen"))
 local MapSelect = require(script.Parent:WaitForChild("MapSelect"))
 local ProgressScreen = require(script.Parent:WaitForChild("ProgressScreen"))
 local ProfileScreen = require(script.Parent:WaitForChild("ProfileScreen"))
@@ -109,6 +110,10 @@ local function buildShop()
 	return f, ShopScreen.Build(Menu, st, net)
 end
 
+local function buildMastery()
+	local f, st = screen("Mastery", 0.4)
+	return f, MasteryScreen.Build(Menu, st)
+end
 local function buildSeason()
 	local f, st = screen("Season", 0.4)
 	return f, SeasonScreen.Build(Menu, st, net)
@@ -708,7 +713,7 @@ function Menu.Init(remote)
 	local s = CharacterSelect.Build(Menu, st)
 	s.Frame = f
 	Menu.Screens.Select = s
-	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Play = buildPlay, Shop = buildShop, Season = buildSeason, MapSelect = buildMaps, Progress = buildProgress, Profile = buildProfile, Boards = buildBoards, Rank = buildRank, Party = buildParty }) do
+	for name, build in pairs({ Settings = buildSettings, Credits = buildCredits, Play = buildPlay, Shop = buildShop, Season = buildSeason, Mastery = buildMastery, MapSelect = buildMaps, Progress = buildProgress, Profile = buildProfile, Boards = buildBoards, Rank = buildRank, Party = buildParty }) do
 		local fr, obj = build()
 		obj.Frame = fr
 		Menu.Screens[name] = obj

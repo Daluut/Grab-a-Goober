@@ -119,6 +119,12 @@ def drips(r, count=14):
     return out
 
 
+def water(r):
+    """slow swells against stone"""
+    n = noise(r)
+    return lp(n, 0.03) * 2.4 * lfo(r, 1 / 5.3, 0.9) + (lp(n, 0.25) - lp(n, 0.1)) * 0.5 * lfo(r, 1 / 3.2, 1.0)
+
+
 def flags(r):
     n = noise(r)
     flap = np.clip(np.sin(2 * np.pi * 6.5 * T + 3 * np.sin(2 * np.pi * 0.3 * T)), 0, 1) ** 3
@@ -146,6 +152,11 @@ STAGES = {
     "Undershrine": lambda r: drips(r, 16) + hum(41, 0.12) + lp(noise(r), 0.003) * 2,
     "SunwingKeep": lambda r: wind(r, 0.9) + flags(r),
     "CrimsonBattlefield": lambda r: wind(r, 0.8) + crackle(r, 0.8) + drums(r, 4.0),
+    # (new stages go at the end: the seed is the place in this list)
+    "BloodmoonThrone": lambda r: wind(r, 0.6) + crackle(r, 0.35) + hum(37, 0.16) + chimes(r, 2) * 0.5,
+    "PracticeHall": lambda r: wind(r, 0.3) + insects(r, 3900, 0.5) + chimes(r, 3) * 0.7,
+    "ShatteredRealm": lambda r: wind(r, 0.9) + chimes(r, 9) + hum(55, 0.1),
+    "SunkenTemple": lambda r: water(r) + drips(r, 22) + hum(44, 0.08),
 }
 
 

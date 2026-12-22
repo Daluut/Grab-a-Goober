@@ -1034,7 +1034,7 @@ function ShopScreen.Build(r, stage, remote)
 		closeModal()
 		if it then
 			net:FireServer("Buy", it.Id)
-			UISound.Play("Confirm")
+			UISound.Play("Buy")
 		end
 	end)
 	no.Activated:Connect(function()
@@ -1070,7 +1070,7 @@ function ShopScreen.Build(r, stage, remote)
 				local it = ui.Pending
 				closeModal()
 				net:FireServer("Buy", it.Id)
-				UISound.Play("Confirm")
+				UISound.Play("Buy")
 			end
 		end,
 	}

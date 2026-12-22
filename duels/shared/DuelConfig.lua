@@ -618,11 +618,15 @@ DuelConfig.Sfx = { Hover = 128062630497183, Move = 108561024002096, Select = 136
 	Bell = 0, Piston = 0, Charge = 0, Spring = 0, Wing = 0, Ink = 0, Quake = 0, Blade = 0, Shadow = 0, Knife = 0,
 	-- a counter hit, a heavy fighter landing, the combo callouts at 5 / 10 / 15 / 20 (tools/duel_audio.py --effects)
 	CounterHit = 0, LandHeavy = 0, Combo = 0,
+	-- the big moments outside a fight: level up, a new rank, a mission done, something bought, a reward claimed, a match
+	-- found, the last seconds of a round (tools/duel_audio.py --moments)
+	LevelUp = 0, RankUp = 0, Mission = 0, Buy = 0, Claim = 0, Found = 0, Tick = 0,
 	-- defence: parry.ogg, guard_break.ogg, throw.ogg, tech.ogg, burst.ogg
 	Parry = 100051021613100, GuardBreak = 88364589662137, Throw = 108940262905337, Tech = 98767070257446, Burst = 103323818067255 }
 -- a sound with no id yet plays one of the uploaded ones, at its own pitch: { name, pitch }
 DuelConfig.SfxStandIn = {
 	CounterHit = { "HitHeavy", 1.3 }, LandHeavy = { "Land", 0.6 }, Combo = { "Confirm", 1.1 },
+	LevelUp = { "Round", 1.2 }, RankUp = { "Ko", 1 }, Mission = { "Confirm", 1.2 }, Buy = { "Confirm", 0.9 }, Claim = { "Confirm", 1.3 }, Found = { "Round", 1 }, Tick = { "Move", 0.8 },
 	Claw = { "Swing", 1.15 }, Roar = { "Burst", 0.7 }, Zap = { "Shot", 1.35 }, Beam = { "Shot", 0.8 }, Palm = { "Swing", 0.9 }, Seed = { "Jump", 0.8 },
 	Cleave = { "Swing", 0.7 }, Seal = { "Tech", 0.8 }, Lantern = { "Throw", 1.1 }, Punch = { "Dash", 0.95 }, Blink = { "Tech", 1.3 }, Ice = { "Parry", 0.75 },
 	Bell = { "Parry", 0.95 }, Piston = { "Dash", 0.8 }, Charge = { "Tech", 0.6 }, Spring = { "Jump", 1.2 }, Wing = { "Dash", 1.15 }, Ink = { "Land", 0.8 },
@@ -726,13 +730,16 @@ DuelConfig.Progression = {
 	LevelCoins = 25, -- every level up
 	BigLevelEvery = 5, -- every 5th level: BigLevelCoins more
 	BigLevelCoins = 75,
-	LevelTitles = { [10] = "TitleLevel10", [25] = "TitleLevel25", [50] = "TitleLevel50" },
+	LevelTitles = { [10] = "TitleLevel10", [25] = "TitleLevel25", [50] = "TitleLevel50", [75] = "TitleLevel75", [100] = "TitleLevel100" },
 	-- fighter mastery: XP per match with that fighter; level L to L+1 costs MasteryBase + (L - 1) * MasteryStep
-	Mastery = { Max = 20, Win = 100, Loss = 50, Base = 200, Step = 40, Coins = { [5] = 50, [10] = 75, [15] = 100 } },
+	Mastery = { Max = 20, Win = 100, Loss = 50, Base = 200, Step = 40, Coins = { [5] = 50, [10] = 75, [15] = 100, [20] = 200 } },
 	-- missions count in real matches (online, VS CPU, arcade); never "lose" or "buy"
 	Missions = {
 		Daily = 3,
 		Weekly = 5,
+		-- finishing the whole list pays this on top, once a day / once a week
+		AllDaily = { Coins = 50, Xp = 150 },
+		AllWeekly = { Coins = 200, Xp = 600 },
 		Rerolls = 1, -- free rerolls per day (daily missions only)
 		Pool = {
 			{ Id = "D_Play3", Every = "Daily", Text = "PLAY 3 MATCHES", Stat = "Matches", Goal = 3, Coins = 30, Xp = 100 },
@@ -743,6 +750,8 @@ DuelConfig.Progression = {
 			{ Id = "D_Special10", Every = "Daily", Text = "HIT WITH ABILITIES 10 TIMES", Stat = "Specials", Goal = 10, Coins = 35, Xp = 100 },
 			{ Id = "D_Grab5", Every = "Daily", Text = "LAND 5 GRABS", Stat = "Grabs", Goal = 5, Coins = 35, Xp = 100 },
 			{ Id = "D_Fighters2", Every = "Daily", Text = "PLAY 2 DIFFERENT FIGHTERS", Stat = "Fighters", Goal = 2, Coins = 30, Xp = 100 },
+			{ Id = "D_Hits80", Every = "Daily", Text = "LAND 80 HITS", Stat = "Hits", Goal = 80, Coins = 45, Xp = 140 },
+			{ Id = "D_Combo8", Every = "Daily", Text = "LAND AN 8-HIT COMBO", Stat = "Combo8", Goal = 1, Coins = 45, Xp = 140 },
 			{ Id = "W_Play15", Every = "Weekly", Text = "PLAY 15 MATCHES", Stat = "Matches", Goal = 15, Coins = 150, Xp = 500 },
 			{ Id = "W_Win8", Every = "Weekly", Text = "WIN 8 MATCHES", Stat = "Wins", Goal = 8, Coins = 175, Xp = 600 },
 			{ Id = "W_Hits300", Every = "Weekly", Text = "LAND 300 HITS", Stat = "Hits", Goal = 300, Coins = 150, Xp = 500 },
@@ -750,6 +759,8 @@ DuelConfig.Progression = {
 			{ Id = "W_Fighters5", Every = "Weekly", Text = "PLAY 5 DIFFERENT FIGHTERS", Stat = "Fighters", Goal = 5, Coins = 150, Xp = 500 },
 			{ Id = "W_Arcade", Every = "Weekly", Text = "CLEAR ARCADE MODE", Stat = "ArcadeClears", Goal = 1, Coins = 200, Xp = 600 },
 			{ Id = "W_Combo5x5", Every = "Weekly", Text = "LAND 5 COMBOS OF 5+ HITS", Stat = "Combo5", Goal = 5, Coins = 150, Xp = 500 },
+			{ Id = "W_Special60", Every = "Weekly", Text = "HIT WITH ABILITIES 60 TIMES", Stat = "Specials", Goal = 60, Coins = 150, Xp = 500 },
+			{ Id = "W_Grab25", Every = "Weekly", Text = "LAND 25 GRABS", Stat = "Grabs", Goal = 25, Coins = 150, Xp = 500 },
 		},
 	},
 	-- login gifts: one step per day you play; the cycle never resets after a missed day
@@ -759,6 +770,8 @@ DuelConfig.Progression = {
 table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel10", Kind = "Title", Name = "SHRINE REGULAR", Source = "Account level 10" })
 table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel25", Kind = "Title", Name = "LANTERN VETERAN", Source = "Account level 25" })
 table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel50", Kind = "Title", Name = "KEEPER OF THE FLAME", Source = "Account level 50" })
+table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel75", Kind = "Title", Name = "NIGHT WATCH CAPTAIN", Source = "Account level 75" })
+table.insert(DuelConfig.Shop.Items, { Id = "TitleLevel100", Kind = "Title", Name = "ETERNAL LANTERN", Source = "Account level 100" })
 for _, r in ipairs(DuelConfig.Roster) do
 	table.insert(DuelConfig.Shop.Items, { Id = "TitleMastery_" .. r.Name, Kind = "Title", Name = r.Name .. " MASTER", Source = r.Name .. " mastery 20" })
 end

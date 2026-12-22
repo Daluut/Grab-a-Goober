@@ -336,7 +336,7 @@ def main():
     os.makedirs(tmp, exist_ok=True)
     os.makedirs(OUT, exist_ok=True)
     for i, g in enumerate(groups):
-        path = os.path.join(tmp, f"shots_{i + 1}.luau")
+        path = os.path.join(tmp, f"shots_{os.getpid()}_{i + 1}.luau")
         code = read("shots_driver.luau") + "\n" + whole[: len(whole) - len(src)] + boot + "\ndo\n" + head + "".join(g) + "\nend\n"
         open(path, "w", encoding="utf-8", newline="\n").write(code)
         log = open(path[:-5] + ".log", "w")

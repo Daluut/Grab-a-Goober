@@ -144,7 +144,7 @@ Phone.Specs = {
 	},
 	Progress = {
 		Box = "Stage.Box",
-		Pages = { Body = { 8, 58, 624, 298, 784 } },
+		Pages = { Body = { 8, 58, 624, 298, 838 } },
 		Away = { "HeadIcon" },
 		Put = {
 			title(), back(), { "Btn_SEASON", 400, 4, 112, 48 },
@@ -156,7 +156,7 @@ Phone.Specs = {
 			{ "GiftHead", 0, 636, 620, 16, In = "Body", Left = true },
 			{ "Gift#", At = cells(0, 658, 82, 28, 8, 7), In = "Body", Kids = { Amount = { 4, 5, 74, 18 } } },
 			{ "GiftNext", 0, 692, 620, 34, In = "Body", Wrap = true, Left = true },
-			{ "Mastery", 0, 736, 620, 16, In = "Body", Left = true }, { "MasteryBar", 0, 760, 620, 10, In = "Body" },
+			{ "Mastery", 0, 736, 620, 16, In = "Body", Left = true }, { "MasteryBar", 0, 760, 620, 10, In = "Body" }, { "Btn_MASTERY", 0, 782, 200, 48, In = "Body" },
 		},
 	},
 	Season = {
@@ -239,6 +239,16 @@ Phone.Specs = {
 			{ "List.Row#", At = rows(0, 0, 624, 28, 2), Kids = { Chip = { 2, 3, 62, 22 }, Rank = { 4, 6, 58, 16 }, Face = { 72, 1, 26, 26 }, Who = { 108, 6, 230, 16, Left = true }, Emblem = { 342, 2, 24, 24 }, Value = { 372, 6, 66, 16, Left = true }, Rate = { 442, 6, 60, 16, Left = true }, Main = { 508, 6, 116, 16, Left = true } } },
 			{ "Empty", 40, 200, 560, 40, Wrap = true },
 			{ "Btn_PREV", 200, 306, 80, 48 }, { "Page", 286, 322, 70, 16 }, { "Btn_NEXT", 362, 306, 80, 48 },
+		},
+	},
+	Mastery = {
+		Box = "Stage.Box",
+		Pages = { Body = { 8, 58, 624, 298, 9 * 68 } },
+		Away = { "HeadTitle", "HeadIcon", "How" },
+		Put = {
+			{ "Total", 124, 18, 380, 20, Left = true }, back(),
+			{ "List", 0, 0, 624, 9 * 68, In = "Body" },
+			{ "List.Row#", At = cells(0, 0, 308, 62, 6, 2), Kids = { Accent = { 0, 0, 4, 62 }, Face = { 10, 6, 50, 50 }, Who = { 68, 5, 150, 18, Left = true }, Level = { 222, 5, 80, 18 }, Bar = { 68, 28, 232, 6 }, Gift = { 68, 40, 232, 16, Left = true } } },
 		},
 	},
 	Rank = {

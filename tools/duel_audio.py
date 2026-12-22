@@ -307,6 +307,24 @@ def effect_sfx():
         save("sfx/" + k, v, vol=0.7)
 
 
+def moment_sfx():
+    """the big moments outside a fight. Their own function, so the older files never change"""
+    def tune(notes, each=0.07, last=0.3, duty=0.25, vol=0.26):
+        return seq(*[sweep(f, f, each, duty=duty, vol=vol, decay=1) for f in notes[:-1]], sweep(notes[-1], notes[-1], last, duty=duty, vol=vol, decay=3))
+    low = lambda f, d: sweep(f, f, d, kind="tri", vol=0.4, decay=3)
+    out = {
+        "level_up": mix(tune([523, 659, 784, 1047, 1319], 0.07, 0.45), late(low(262, 0.5), 0.28)),
+        "rank_up": mix(noise_burst(0.5, 3, 0.35, 4), tune([392, 523, 659, 784, 1047, 1319, 1568], 0.08, 0.8, duty=0.5), late(low(131, 0.9), 0.48), late(sweep(3136, 3136, 0.5, duty=0.125, vol=0.1, decay=4), 0.5)),
+        "mission": tune([784, 988, 1175], 0.06, 0.22),
+        "buy": mix(seq(sweep(1319, 1319, 0.05, duty=0.25, vol=0.3, decay=1), sweep(1760, 1760, 0.3, duty=0.25, vol=0.3, decay=4)), noise_burst(0.04, 1, 0.2, 9)),
+        "claim": mix(tune([1047, 1319, 1568, 2093], 0.04, 0.2, duty=0.125), noise_burst(0.12, 1, 0.12, 5)),
+        "found": mix(seq(sweep(587, 587, 0.1, vol=0.28, decay=1), sweep(880, 880, 0.1, vol=0.28, decay=1), sweep(1175, 1175, 0.35, vol=0.3, decay=3)), late(low(147, 0.3), 0.2)),
+        "tick": mix(sweep(1047, 1047, 0.05, duty=0.5, vol=0.3, decay=5), noise_burst(0.02, 1, 0.15, 10)),
+    }
+    for k, v in out.items():
+        save("sfx/" + k, v, vol=0.7)
+
+
 def danger():
     """a heartbeat: two soft thumps a beat, 8 bars at 76 bpm (loops)"""
     beat = 60 / 76
@@ -318,7 +336,10 @@ def danger():
     return np.tile(bar, 8)
 
 
-def main(new_only=False, abilities=False, effects=False):
+def main(new_only=False, abilities=False, effects=False, moments=False):
+    if moments:
+        moment_sfx()
+        return
     if effects:
         effect_sfx()
         return
@@ -336,10 +357,11 @@ def main(new_only=False, abilities=False, effects=False):
     save("music/danger", danger(), vol=0.6)
     ability_sfx()
     effect_sfx()
+    moment_sfx()
 
 
 if __name__ == "__main__":
     import sys
     if "--help" in sys.argv or "-h" in sys.argv:
-        sys.exit("python tools/duel_audio.py [--new | --abilities | --effects]   (no option: writes every file again)")
-    main(new_only="--new" in sys.argv, abilities="--abilities" in sys.argv, effects="--effects" in sys.argv)
+        sys.exit("python tools/duel_audio.py [--new | --abilities | --effects | --moments]   (no option: writes every file again)")
+    main(new_only="--new" in sys.argv, abilities="--abilities" in sys.argv, effects="--effects" in sys.argv, moments="--moments" in sys.argv)

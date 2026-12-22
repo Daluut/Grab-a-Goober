@@ -83,9 +83,24 @@ local function mission(player, g, list, stat, amount, fighter)
 	end
 end
 
+-- the whole list finished: its bonus, once (the flag is saved with the coins)
+local function bonus(player, g)
+	for _, e in ipairs({ { "AllDaily", g.Daily, "ALL DAILY MISSIONS" }, { "AllWeekly", g.Weekly, "ALL WEEKLY MISSIONS" } }) do
+		local done, of = Progression.Done(e[2])
+		if not g[e[1]] and of > 0 and done == of then
+			g[e[1]] = true
+			local b = P.Missions[e[1]]
+			Profile.Grant(player, b.Coins, "mission:" .. e[1])
+			send(player, { Kind = "Mission", Id = e[1], Text = e[3], Coins = b.Coins, Xp = b.Xp })
+			addXp(player, g, b.Xp)
+		end
+	end
+end
+
 local function count(player, g, stat, amount, fighter)
 	mission(player, g, g.Daily, stat, amount, fighter)
 	mission(player, g, g.Weekly, stat, amount, fighter)
+	bonus(player, g)
 	Season.Count(player, stat, amount, fighter)
 end
 
@@ -97,7 +112,7 @@ local function refresh(player, g)
 	if g.Day ~= day then
 		g.Day = day
 		local ids = Progression.Pick("Daily", P.Missions.Daily)
-		g.Daily = {}
+		g.Daily, g.AllDaily = {}, false
 		for _, id in ipairs(ids) do
 			table.insert(g.Daily, { Id = id, N = 0 })
 		end
@@ -106,7 +121,7 @@ local function refresh(player, g)
 	end
 	if g.Week ~= week then
 		g.Week = week
-		g.Weekly = {}
+		g.Weekly, g.AllWeekly = {}, false
 		for _, id in ipairs(Progression.Pick("Weekly", P.Missions.Weekly)) do
 			table.insert(g.Weekly, { Id = id, N = 0 })
 		end
@@ -263,6 +278,9 @@ function Progress.Hit(player, info, combo, model)
 	end
 	if combo == 5 then
 		count(player, g, "Combo5", 1)
+	end
+	if combo == 8 then
+		count(player, g, "Combo8", 1)
 	end
 	if info.Ultimate then
 		count(player, g, "Ults", 1)

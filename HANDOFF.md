@@ -19,6 +19,11 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - [x] 13 Effects
 - [x] 14 UI redesign (Figma first, the owner looks before it is built)
 - [x] 15 Battle pass and shop
+- [x] 16 Progression: missions, mastery, account level
+- [ ] 17 Audio
+- [ ] 18 Remaining fighters' art and skins (waits for the owner's art; the code side is ready)
+- [ ] 19 Full regression testing, final missing-art report
+- [ ] 20 Trailer and TikTok content
 
 ## How to run things
 - All checks (about 20 s): `python3 tests/run_duels.py <luau>`   Art pipeline: `python3 tests/test_duels_v2_pipeline.py`
@@ -95,7 +100,8 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - Private servers cannot be sold from inside the game: turn them on in the Creator Hub (Experience > Access).
 - Test it in Studio: ADMIN > SEASON > TEST ON, then +10000 XP and PREMIUM ON.
 
-## UI redesign (Phase 14): designed, waiting for the owner
+## UI redesign (Phase 14): built
+`duels/client/Theme.lua` draws the look (slabs, boards, meters, octagons) and `DuelConfig.Ui` / `UiMotion` hold its colours and timings. A new screen gets it by using `Kit.panel` and plain TextButtons. The notes below are from the design stage.
 - The twelve designs are pictures in `docs/ui/` (principles: `docs/ui/README.md`; drawn by `tools/ui_design.py`). None is built in the game yet: the brief wants the owner's look first.
 - The same twelve screens as editable layers in Figma: https://www.figma.com/design/ebFb9C1Qu5SoWYpQP6hmyG
 
@@ -107,7 +113,7 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - It shows how the CPU does with each fighter, not how good players do. Real win rates: the MatchSeconds event above.
 
 ## YOU MUST UPLOAD / CREATE (running list)
-- Every sound and its key: `docs/AUDIO_LIST.md`. 4 stages still have no ambience loop made (BloodmoonThrone, PracticeHall, ShatteredRealm, SunkenTemple).
+- Every sound and its key: `docs/AUDIO_LIST.md`. Every file is made; the ones marked **needs an id** only have to be uploaded.
 - `assets/ui/rank_emblems.png` -> `RankConfig.EmblemSheet` (optional: drawn by the game until then).
 - Ranked seasons: `RankConfig.SeasonStart` (0 = the season never resets).
 - Fighter art: `docs/SPRITE_LIST.md`, one ready prompt per strip in `docs/sprites/`.

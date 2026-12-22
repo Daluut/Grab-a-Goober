@@ -1,7 +1,7 @@
 --[[
 	PROGRESS SCREEN  (StarterPlayerScripts.Duels.ProgressScreen)
 	Your account level and XP bar, today's three DAILY missions (with REROLL, free once a day), this week's
-	WEEKLY missions, the login gift track, and mastery for the fighter you have picked. Everything here comes
+	WEEKLY missions, the login gift track, and mastery for the fighter you have picked (ALL MASTERY: every fighter). Everything here comes
 	from the server (the profile's Prog, Net "Profile"); the only request is Net "Reroll" i.
 	Net "Progress" events (level up, mission done, login gift, mastery) are queued as toasts so none is lost.
 	ProgressScreen.Build(router, stage, net) -> screen object    ProgressScreen.Apply(prog)
@@ -17,6 +17,7 @@ local ProgressScreen = { Data = nil }
 local C = Kit.C
 local P = DuelConfig.Progression
 local ui = {}
+local MasteryScreen = require(script.Parent:WaitForChild("MasteryScreen"))
 local router, net
 local queue, showing = {}, false
 
@@ -98,7 +99,12 @@ local function refresh()
 	end
 	local it = nextTitle and DuelConfig.ShopById[P.LevelTitles[nextTitle]]
 	ui.Next.Text = it and ("LEVEL " .. nextTitle .. ": TITLE " .. it.Name) or ""
-	ui.DailyHead.Text = "DAILY MISSIONS     FREE REROLLS: " .. g.Rerolls
+	local function headline(what, list, paid, b, tail)
+		local done, of = Progression.Done(list)
+		return what .. "  " .. done .. "/" .. of .. "   " .. (paid and "ALL DONE: BONUS PAID" or "ALL " .. of .. ": +" .. b.Coins .. " COINS") .. tail
+	end
+	ui.DailyHead.Text = headline("DAILY", g.Daily, g.AllDaily, P.Missions.AllDaily, "   REROLLS: " .. g.Rerolls)
+	ui.WeeklyHead.Text = headline("WEEKLY", g.Weekly, g.AllWeekly, P.Missions.AllWeekly, "")
 	fillMissions(ui.Daily, g.Daily, ui.Reroll)
 	fillMissions(ui.Weekly, g.Weekly)
 	-- login gifts: the steps, the one you got today lit
@@ -120,6 +126,7 @@ function ProgressScreen.Apply(g)
 	if type(g) == "table" then
 		ProgressScreen.Data = g
 		refresh()
+		MasteryScreen.Apply(g)
 	end
 end
 
@@ -129,8 +136,9 @@ local function pump()
 		return
 	end
 	showing = true
-	local msg = table.remove(queue, 1)
-	router.Toast(msg, 2.2)
+	local e = table.remove(queue, 1)
+	router.Toast(e.Text, 2.2)
+	UISound.Play(e.Sound)
 	task.delay(2.3, function()
 		showing = false
 		pump()
@@ -163,7 +171,7 @@ function ProgressScreen.Event(t)
 		msg = tostring(t.Fighter) .. " MASTERY " .. tostring(t.Level) .. (t.Coins and ("  +" .. t.Coins .. " COINS") or "")
 	end
 	if msg then
-		table.insert(queue, msg)
+		table.insert(queue, { Text = msg, Sound = (t.Kind == "Level" or t.Kind == "Season" or t.Kind == "Mastery") and "LevelUp" or t.Kind == "Gift" and "Claim" or "Mission" })
 		ProgressScreen.Queue = queue
 		pump()
 	end
@@ -193,7 +201,7 @@ function ProgressScreen.Build(r, stage, remote)
 		ui.Reroll[i] = rb
 	end
 	-- weekly missions
-	Kit.text(box, { Name = "WeeklyHead", Text = "WEEKLY MISSIONS     NEW EVERY MONDAY", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.53), Size = UDim2.fromScale(0.6, 0.04) })
+	ui.WeeklyHead = Kit.text(box, { Name = "WeeklyHead", Text = "WEEKLY MISSIONS     NEW EVERY MONDAY", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.53), Size = UDim2.fromScale(0.6, 0.04) })
 	local weekly = Kit.make("Frame", { Name = "Weekly", BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, 0.575), Size = UDim2.fromScale(0.92, 0.22) }, box)
 	ui.Weekly = {}
 	for i = 1, P.Missions.Weekly do
@@ -217,7 +225,7 @@ function ProgressScreen.Build(r, stage, remote)
 	end
 	ui.GiftNext = Kit.text(box, { Name = "GiftNext", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.905), Size = UDim2.fromScale(0.44, 0.03) })
 	-- mastery
-	ui.Mastery = Kit.text(box, { Name = "Mastery", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.5, 0.81), Size = UDim2.fromScale(0.46, 0.035) })
+	ui.Mastery = Kit.text(box, { Name = "Mastery", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.5, 0.81), Size = UDim2.fromScale(0.3, 0.035) })
 	ui.MasteryBar = bar(box, "MasteryBar", { Position = UDim2.fromScale(0.5, 0.855), Size = UDim2.fromScale(0.3, 0.02) })
 	for _, n in ipairs({ "DailyHead", "WeeklyHead", "GiftHead" }) do
 		Kit.cap(box[n], 24)
@@ -240,6 +248,11 @@ function ProgressScreen.Build(r, stage, remote)
 	ui.Season.Activated:Connect(function()
 		UISound.Play("Select")
 		router.Go("Season")
+	end)
+	local all = button(box, "Btn_MASTERY", "ALL MASTERY", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.96, 0.8), Size = UDim2.fromScale(0.14, 0.06) })
+	all.Activated:Connect(function()
+		UISound.Play("Select")
+		router.Go("Mastery")
 	end)
 	refresh()
 	local self = {}

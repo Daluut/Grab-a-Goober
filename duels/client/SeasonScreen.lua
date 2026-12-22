@@ -291,7 +291,7 @@ end
 
 local function claim(lv, track)
 	if stateOf(lv, track) == "claim" then
-		UISound.Play("Confirm")
+		UISound.Play("Claim")
 		net:FireServer("SeasonClaim", lv, track)
 	end
 end
@@ -429,7 +429,7 @@ function SeasonScreen.Build(r, stage, remote)
 	ui.ClaimAll = button(box, "Btn_CLAIMALL", "CLAIM ALL", { Position = UDim2.fromScale(0.32, 0.215), Size = UDim2.fromScale(0.2, 0.065) }, GREEN)
 	ui.ClaimAll.Activated:Connect(function()
 		if (ui.Waiting or 0) > 0 then
-			UISound.Play("Confirm")
+			UISound.Play("Claim")
 			net:FireServer("SeasonClaimAll")
 		else
 			UISound.Play("Locked")

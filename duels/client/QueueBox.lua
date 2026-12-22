@@ -83,7 +83,7 @@ function QueueBox.Step()
 	cpu.Visible = offer
 	cancel.Position = offer and BOTH or ONE
 	if QueueBox.State ~= was and (QueueBox.State == "found" or QueueBox.State == "away") then
-		UISound.Play("Confirm")
+		UISound.Play(QueueBox.State == "found" and "Found" or "Confirm")
 	end
 end
 

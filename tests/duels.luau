@@ -4256,6 +4256,15 @@ do
 			idsOk = idsOk and type(id) == "number" and id >= 0 and id % 1 == 0
 		end
 	end
+	do -- the big moments have a sound of their own, and a stand-in until it is uploaded
+		local US = env.require(cfolder.UISound)
+		local fine = true
+		for _, k in ipairs({ "LevelUp", "RankUp", "Mission", "Buy", "Claim", "Found", "Tick" }) do
+			local st = DuelConfig.SfxStandIn[k]
+			fine = fine and DuelConfig.Sfx[k] ~= nil and st ~= nil and (DuelConfig.Sfx[st[1]] or 0) > 0
+		end
+		check(fine and US.Group("RankUp") == "Ui" and US.Group("Tick") == "Sfx", "level up, rank up, mission, buy, claim, match found, last seconds: each has a sound")
+	end
 	check(idsOk and DuelConfig.Sfx.Parry ~= nil and DuelConfig.Music.Danger ~= nil, "every sound key holds an uploaded id, or 0 (silent) until uploaded")
 	-- music: a stage with its own track plays it; ultimates duck; low health brings the heartbeat
 	for _, p in ipairs(Players:GetPlayers()) do
@@ -5613,6 +5622,33 @@ do
 	check(g.Daily[2].N == 0, "a 4-hit combo is not a 5-hit combo")
 	Prog.Hit(pp, { Damage = 5 }, 5)
 	check(g.Daily[2].N == 1, "a 5-hit combo")
+	do
+		local twice = 0
+		for _ = 1, 60 do
+			for every, n in pairs({ Daily = PC.Missions.Daily, Weekly = PC.Missions.Weekly }) do
+				local seen, ids = {}, PG.Pick(every, n)
+				twice += #ids == n and 0 or 1
+				for _, id in ipairs(ids) do
+					twice += seen[PG.Mission(id).Stat] and 1 or 0
+					seen[PG.Mission(id).Stat] = true
+				end
+			end
+		end
+		check(twice == 0, "a list never asks for the same thing twice")
+	end
+	-- the whole list done: a bonus, once
+	check(PG.Done(g.Daily) == 3 and g.AllDaily == true, "all three dailies done: the bonus is marked as paid")
+	do
+		local c, x = d.Coins, g.Xp
+		Prog.Hit(pp, { Damage = 5 }, 6)
+		check(d.Coins == c and g.Xp == x, "and it is not paid again")
+		check(PG.Clean({ AllDaily = true }).AllDaily == true and PG.Clean({ AllDaily = 5 }).AllDaily == false, "the paid mark is saved, and checked on load")
+		local keep, was = g.Weekly, g.AllWeekly
+		g.Weekly, g.AllWeekly = { { Id = "W_Special60", N = 59 }, { Id = "W_Grab25", N = 25 } }, false
+		Prog.Hit(pp, { Damage = 5, Special = true }, 2)
+		check(g.AllWeekly and d.Coins >= c + PG.Mission("W_Special60").Coins + PC.Missions.AllWeekly.Coins, "the last weekly pays its coins and the weekly bonus")
+		g.Weekly, g.AllWeekly = keep, was
+	end
 	-- levels pay coins and the milestone titles
 	local lv = PG.LevelOf(g.Xp)
 	local c1 = d.Coins
@@ -5800,6 +5836,21 @@ do
 	check(ES.Shown == 3 and endGui.Stage.Btn_CONTINUE.Visible, "the last line brings CONTINUE")
 	click(endGui.Stage.Btn_CONTINUE)
 	check(ES.Open == nil and not endGui.Enabled, "CONTINUE closes it")
+	do -- ALL MASTERY: every fighter, their level and the next reward
+		local MSc = env.require(cfolder.MasteryScreen)
+		Menu.Go("Progress")
+		E.__STEP(1)
+		click(p1.PlayerGui.DuelMenu.Progress.Stage.Box.Btn_MASTERY)
+		E.__STEP(1)
+		local mbox = p1.PlayerGui.DuelMenu.Mastery.Stage.Box
+		check(Menu.Current == "Mastery" and #MSc.Data.Mastery == 0 and mbox.List["Row" .. #DuelConfig.Roster].Visible, "ALL MASTERY lists every fighter")
+		MSc.Apply({ Mastery = { KODI = 1e9 } })
+		check(mbox.List.Row1.Gift.Text == "MASTERED" and mbox.List.Row2.Gift.Text == "LV 5: +50", "a mastered fighter, and the next reward of the rest")
+		check(select(3, MSc.Next(15)) == true and MSc.Next(20) == nil, "the last level gives the title, then nothing more")
+		mbox.Btn_BACK.Activated:Fire()
+		E.__STEP(1)
+		check(Menu.Current == "Progress", "BACK returns to PROGRESS")
+	end
 	Menu.Go("Main")
 	E.__STEP(1)
 	click(p1.PlayerGui.DuelMenu.Main.Stage.Nav.Opt_Profile)
@@ -5848,7 +5899,8 @@ do
 	end
 	check(wbox and wbox.Visible and wbox.Line.Text == "FINDING CASUAL 1V1  0:00" and wbox.Btn_CANCEL.Visible and not wbox.Btn_PLAYWITHCPUS.Visible, "in line: the mode, the time waited, CANCEL")
 	E.__STEP(12)
-	check(wbox.Line.Text:find("0:12", 1, true) and not wbox.Btn_PLAYWITHCPUS.Visible, "the time waited counts up")
+	local waited = math.floor(DuelConfig.Now() - p1:GetAttribute("QueueAt"))
+	check(waited >= 12 and waited <= 13 and wbox.Line.Text:find(string.format("0:%02d", waited), 1, true) and not wbox.Btn_PLAYWITHCPUS.Visible, "the time waited counts up")
 	send(p1, "QueueCpu")
 	E.__STEP(2.5)
 	check(p1:GetAttribute("Queue") == "Casual1", "no CPU before the offer is up")
@@ -7193,7 +7245,7 @@ do
 	for _, v in ipairs({ { 640, 360 }, { 667, 375 }, { 932, 430 }, { 1024, 768 } }) do
 		local at = view(v[1], v[2])
 		local small = v[2] < 500
-		for _, name in ipairs({ "Main", "Play", "Select", "MapSelect", "Progress", "Profile", "Settings", "Boards", "Rank", "Party", "Shop", "Season" }) do
+		for _, name in ipairs({ "Main", "Play", "Select", "MapSelect", "Progress", "Profile", "Settings", "Boards", "Rank", "Party", "Shop", "Season", "Mastery" }) do
 			Menu.Busy = false
 			Menu.Go(name)
 			E.__STEP(1.2)

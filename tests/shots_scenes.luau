@@ -50,10 +50,10 @@ scene("menus", function()
 	go("Main")
 	E.__STEP(1.5)
 	shot("01_main")
-	for i, name in ipairs({ "Play", "Select", "MapSelect", "Shop", "Progress", "Profile", "Settings", "Boards", "Credits" }) do
+	for i, name in ipairs({ "Play", "Select", "MapSelect", "Shop", "Progress", "Profile", "Settings", "Boards", "Credits", "Mastery" }) do
 		go(name)
 		E.__STEP(0.6)
-		shot("0" .. (i + 1) % 10 .. "_" .. name:lower())
+		shot(name == "Mastery" and "00_mastery" or "0" .. (i + 1) % 10 .. "_" .. name:lower())
 		if name == "Credits" then -- further down the reel
 			E.__STEP(8)
 			shot("10_credits_roll")
@@ -848,7 +848,7 @@ scene("small phone", function()
 	env.require(sfolder.Profile).Get(p1).TutorialDone = true
 	env.require(sfolder.Profile).Changed(p1)
 	E.__STEP(0.3)
-	for _, name in ipairs({ "Main", "Play", "Select", "MapSelect", "Shop", "Season", "Progress", "Profile", "Settings", "Boards", "Rank", "Credits", "Party" }) do
+	for _, name in ipairs({ "Main", "Play", "Select", "MapSelect", "Shop", "Season", "Progress", "Profile", "Settings", "Boards", "Rank", "Credits", "Party", "Mastery" }) do
 		go(name)
 		E.__STEP(0.8)
 		shot("92_" .. name:lower())

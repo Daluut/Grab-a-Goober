@@ -8,6 +8,7 @@
 	  Mastery       { FIGHTERNAME = total XP with that fighter }
 	  Day, Daily    the UTC day the daily missions are for, and { { Id, N, F = { NAME = true } } }
 	  Week, Weekly  the week (Monday to Sunday, UTC) the weekly missions are for, and the same list
+	  AllDaily, AllWeekly   true once the bonus for finishing the whole list was paid (cleared with the new list)
 	  Rerolls       free daily rerolls left today
 	  LoginDay      the last UTC day a login gift was given;  LoginStep  1..#Login, the last gift given
 	  Stats         { Played = { NAME = real matches }, BestCombo, Streak, BestStreak,      (PROFILE card)
@@ -19,7 +20,8 @@
 	Progression.MasteryOf(xp) -> the same for fighter mastery
 	Progression.Day(t), Progression.Week(day)
 	Progression.Mission(id)   -> pool entry
-	Progression.Pick(every, n, avoid) -> n mission ids from the pool (none in avoid)
+	Progression.Pick(every, n, avoid) -> n mission ids from the pool, each counting something else (nor what avoid counts)
+	Progression.Done(list)    -> missions finished, missions in the list
 	Progression.Clean(t)      -> a safe Prog table from anything saved
 	Progression.Favourite(g)  -> the most-played fighter's name (or nil), matches
 	Progression.AchValue(stat, g, wins, tutorialDone) -> the number an achievement compares with its Goal
@@ -80,23 +82,43 @@ function Progression.Week(day)
 	return math.floor((day + 3) / 7)
 end
 
+-- a mission list: how many are done, out of how many
+function Progression.Done(list)
+	local n = 0
+	for _, e in ipairs(list or {}) do
+		local m = byId[e.Id]
+		n += m and e.N >= m.Goal and 1 or 0
+	end
+	return n, #(list or {})
+end
+
 function Progression.Pick(every, n, avoid, rng)
-	local bag = {}
+	local bag, asked = {}, {}
+	for id in pairs(avoid or {}) do
+		if byId[id] then
+			asked[byId[id].Stat] = true
+		end
+	end
 	for _, m in ipairs(P.Missions.Pool) do
-		if m.Every == every and not (avoid and avoid[m.Id]) then
-			table.insert(bag, m.Id)
+		if m.Every == every and not asked[m.Stat] then
+			table.insert(bag, m)
 		end
 	end
 	local out = {}
-	for _ = 1, math.min(n, #bag) do
-		local i = rng and rng:NextInteger(1, #bag) or math.random(1, #bag)
-		table.insert(out, table.remove(bag, i))
+	while #out < n and #bag > 0 do
+		local m = bag[rng and rng:NextInteger(1, #bag) or math.random(1, #bag)]
+		table.insert(out, m.Id)
+		for i = #bag, 1, -1 do -- never two missions that count the same thing
+			if bag[i].Stat == m.Stat then
+				table.remove(bag, i)
+			end
+		end
 	end
 	return out
 end
 
 function Progression.Blank()
-	return { Xp = 0, Mastery = {}, Day = -1, Daily = {}, Week = -1, Weekly = {}, Rerolls = 0, LoginDay = -1, LoginStep = 0,
+	return { Xp = 0, Mastery = {}, Day = -1, Daily = {}, Week = -1, Weekly = {}, Rerolls = 0, AllDaily = false, AllWeekly = false, LoginDay = -1, LoginStep = 0,
 		Stats = { Played = {}, BestCombo = 0, Streak = 0, BestStreak = 0, OnlineWins = 0, OnlineStreak = 0, OnlineBest = 0, Clears = 0 }, Endings = {}, Ach = {} }
 end
 
@@ -202,6 +224,7 @@ function Progression.Clean(t)
 	out.Week = int(t.Week, -1, BIG, -1)
 	out.Daily = cleanList(t.Daily, "Daily", P.Missions.Daily)
 	out.Weekly = cleanList(t.Weekly, "Weekly", P.Missions.Weekly)
+	out.AllDaily, out.AllWeekly = t.AllDaily == true, t.AllWeekly == true
 	out.Rerolls = int(t.Rerolls, 0, P.Missions.Rerolls, 0)
 	out.LoginDay = int(t.LoginDay, -1, BIG, -1)
 	out.LoginStep = int(t.LoginStep, 0, #P.Login, 0)

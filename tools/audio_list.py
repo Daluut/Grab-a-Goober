@@ -55,6 +55,10 @@ for f in sorted(glob.glob(os.path.join(ROOT, "duels/shared/Maps/*.lua"))):
     own = path("assets/duels/audio/music/stage_%s.ogg" % name)
     if own.startswith("**") and int(m[1]):
         own = "borrowed from a retired stage"
+    elif "retired" in re.search(r"^\tMusic = .*", t, re.M)[0]:  # its own theme is made, but the id is still another stage's
+        need += 1
+        own += " (made; until its id is pasted a retired stage's theme plays)"
+        m = [m[0], "0"]
     out.append("| %s | %s | %s | %s | %s |" % (name, own, state(m[1]), path("assets/duels/audio/ambience/amb_%s.ogg" % name), state(a[1]) if int(a[1]) else "silent, " + state(0)))
 total = len(rows) + len(music) + 2 * maps
 head = ["# AUDIO LIST", "", "Made by `tools/audio_list.py`: run it again after pasting ids.", "%d sounds and tracks, %d still need an id. Nothing breaks without one." % (total, need), ""]
