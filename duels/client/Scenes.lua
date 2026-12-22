@@ -155,10 +155,10 @@ local function versus(four)
 		{ Kind = "Text", Id = "Rival", Z = 11, In = 2, If = rival, Color = C.Paper, Stroke = 2, Text = function(ctx)
 			return ctx.Rival
 		end, Keys = { { 2, X = 240, Y = 178, W = 286, H = 12, T = 0 }, { 2.4, T = 1, E = "Linear" } } },
-		{ Kind = "Box", Z = 10, In = 1.2, Color = C.Ink, Keys = { { 1.2, X = 240, Y = 284, W = 180, H = 20 }, { 1.35, Y = 260 } } },
+		{ Kind = "Box", Z = 10, In = 1.2, Color = C.Ink, Keys = { { 1.2, X = 240, Y = 284, W = 250, H = 16 }, { 1.35, Y = 262 } } },
 		{ Kind = "Text", Id = "Map", Z = 11, In = 1.3, Color = C.Gold, Stroke = 2, Text = function(ctx)
 			return ctx.Map
-		end, Keys = { { 0, X = 240, Y = 260, W = 172, H = 11 } } },
+		end, Keys = { { 0, X = 240, Y = 262, W = 240, H = 12 } } },
 		{ Kind = "Text", Id = "Stage", Z = 11, In = 0.6, If = function(ctx)
 			return ctx.Line ~= nil
 		end, Color = C.Gold, Stroke = 2, Text = function(ctx)
@@ -231,14 +231,14 @@ local function ending(name, tracks)
 	return { Name = name, Length = R.KoTime, Tracks = add({
 		{ Kind = "Text", Id = "Sub", Z = 6, In = 1.05, Color = C.Paper, Stroke = 3, Text = function(ctx)
 			return ctx.Sub
-		end, Keys = { { 1.05, X = 240, Y = 156, W = 320, H = 13, T = 0 }, { 1.4, T = 1, E = "Linear" } } },
+		end, Keys = { { 1.05, X = 240, Y = 137, W = 320, H = 13, T = 0 }, { 1.4, T = 1, E = "Linear" } } },
 		{ Kind = "Duck", Out = R.KoTime },
 	}, tracks) }
 end
 local function slam(at, w, h, color)
 	return { Kind = "Text", Id = "Banner", Z = 5, In = at, Color = color, Stroke = 7, Text = function(ctx)
 		return ctx.Text
-	end, Keys = { { at, X = 240, Y = 112, W = w, H = h, S = 3.4, R = -8 }, { at + 0.14, S = 0.92, R = 0, E = "In" }, { at + 0.24, S = 1 } } }
+	end, Keys = { { at, X = 240, Y = 92, W = w, H = h, S = 3.4, R = -8 }, { at + 0.14, S = 0.92, R = 0, E = "In" }, { at + 0.24, S = 1 } } }
 end
 local function smash(perfect) -- black and red frames, then K.O. hits the screen and it cracks
 	local t = {
@@ -247,8 +247,8 @@ local function smash(perfect) -- black and red frames, then K.O. hits the screen
 		{ Kind = "Flash", Id = "K3", Strobe = true, Hard = true, Z = 8, At = 0.068, Len = 0.034, Alpha = 0.05, Color = BLACK },
 		{ Kind = "Box", Z = 0, Color = RED, Keys = { { 0, W = 480, H = 270, A = 0.7 }, { 0.6, A = 1, E = "Linear" } } },
 		slam(0.34, 250, 78, perfect and C.Gold or C.Red),
-		{ Kind = "Px", Z = 3, In = 0.48, Out = 1.6, Shape = "Crack", Color = WHITE, Fps = 7, Keys = { { 0, X = 170, Y = 118, W = 210, H = 210 } } },
-		{ Kind = "Px", Z = 3, In = 0.48, Out = 1.6, Shape = "Crack", Color = WHITE, Fps = 7, Mirror = true, Keys = { { 0, X = 318, Y = 104, W = 190, H = 190 } } },
+		{ Kind = "Px", Z = 3, In = 0.48, Out = 1.6, Shape = "Crack", Color = WHITE, Fps = 7, Keys = { { 0, X = 170, Y = 98, W = 210, H = 210 } } },
+		{ Kind = "Px", Z = 3, In = 0.48, Out = 1.6, Shape = "Crack", Color = WHITE, Fps = 7, Mirror = true, Keys = { { 0, X = 318, Y = 84, W = 190, H = 190 } } },
 		{ Kind = "Flash", At = 0.48, Len = 0.14, Alpha = 0.4, Z = 7 },
 		{ Kind = "Shake", At = 0, Amount = 0.35, Len = 0.3 },
 		{ Kind = "Shake", At = 0.48, Amount = 0.7, Len = 0.4 },
@@ -257,7 +257,7 @@ local function smash(perfect) -- black and red frames, then K.O. hits the screen
 	}
 	if perfect then
 		add(t, {
-			{ Kind = "Px", Z = 2, In = 0.5, Out = 1.2, Shape = "Ring", Color = C.Gold, Fps = 9, Keys = { { 0, X = 240, Y = 112, W = 330, H = 330 } } },
+			{ Kind = "Px", Z = 2, In = 0.5, Out = 1.2, Shape = "Ring", Color = C.Gold, Fps = 9, Keys = { { 0, X = 240, Y = 92, W = 330, H = 330 } } },
 			{ Kind = "Sound", At = 0.7, Name = "Confirm" },
 		})
 	end
@@ -266,7 +266,7 @@ end
 Scenes.Ko = ending("Ko", smash(false))
 Scenes.Perfect = ending("Perfect", smash(true))
 Scenes.Time = ending("Time", {
-	{ Kind = "Box", Z = 1, Color = C.Ink, Keys = { { 0, X = 240, Y = 112, W = 0, H = 70, A = 0.15 }, { 0.15, W = 480 } } },
+	{ Kind = "Box", Z = 1, Color = C.Ink, Keys = { { 0, X = 240, Y = 92, W = 0, H = 70, A = 0.15 }, { 0.15, W = 480 } } },
 	slam(0.1, 200, 60, C.Paper),
 	{ Kind = "Shake", At = 0.24, Amount = 0.3, Len = 0.2 },
 	{ Kind = "Sound", At = 0.2, Name = "Round", Pitch = 0.8 },

@@ -17,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SPLIT = "-- PART SPLIT"
 BOOT = 'errors("input")\n'  # the boot every part shares ends here
 CLOSE = "do -- the whole run:"
-PARTS = 3  # after the first
+PARTS = 5  # after the first
 
 # what the later sections use from the skipped middle
 PRELUDE = '''

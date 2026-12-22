@@ -6685,6 +6685,68 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 			b:SetAttribute("Health", CB.MaxHealth)
 		end
 	end
+	do -- THE ULTIMATE'S SCENE ON THE SERVER: who stands still, the clock, skipping, the final blow, a miss
+		local MvC = env.require(RS.Duels.Moves)
+		local U = DuelConfig.UltCine
+		local folder = inst.Folder
+		local function throw(gap)
+			for _, b in ipairs({ b1, b2, b3, cpu }) do
+				b:SetAttribute("Health", CB.MaxHealth)
+			end
+			placeAt(r1, ox)
+			placeAt(rc, ox + gap)
+			placeAt(r3, ox - 10)
+			placeAt(r2, ox + 30)
+			E.__STEP(0.05)
+			b1:SetAttribute("Meter", CB.MeterMax)
+			b1:SetAttribute("CineAt", 0)
+			Net.OnServerEvent:Fire(pa[1], "Ultimate", 1)
+			for _ = 1, 90 do
+				if (b1:GetAttribute("CineAt") or 0) > 0 then
+					return true
+				end
+				E.__STEP(1 / 60)
+			end
+			return false
+		end
+		inst.Match.st.RoundEnd = DuelConfig.Now() + 60
+		check(throw(2), "scene: the opening hit starts it")
+		local line = MvC.Cine(b1:GetAttribute("CineOf"))
+		local ends = inst.Match.st.RoundEnd
+		check((b2:GetAttribute("FrozenUntil") or 0) > DuelConfig.Now() + 1 and (b3:GetAttribute("FrozenUntil") or 0) > DuelConfig.Now() + 1, "scene: in 2V2 the other two stand frozen")
+		check((folder:GetAttribute("DuelHoldUntil") or 0) > DuelConfig.Now() + 1 and ends > DuelConfig.Now() + 60, "scene: the round clock waits for it")
+		local hp3, x3 = b3:GetAttribute("Health"), b2:GetAttribute("Action")
+		Net.OnServerEvent:Fire(pa[2], "Attack", -1)
+		check(b2:GetAttribute("Action") == x3 and b3:GetAttribute("Health") == hp3, "scene: a frozen fighter cannot act")
+		-- skipping the cut-in: not in the first half second, and every player has to want it
+		Net.OnServerEvent:Fire(pa[1], "Skip")
+		check((folder:GetAttribute("DuelSkips") or 0) == 0, "scene: no skipping in the first half second")
+		E.__STEP(U.SkipAfter + 0.05)
+		local at0 = b1:GetAttribute("CineAt")
+		Net.OnServerEvent:Fire(pa[1], "Skip")
+		Net.OnServerEvent:Fire(pa[1], "Skip")
+		Net.OnServerEvent:Fire(pa[2], "Skip")
+		check(folder:GetAttribute("DuelSkips") == 2 and folder:GetAttribute("DuelSkipOf") == 3 and b1:GetAttribute("CineAt") == at0, "scene: two of three want to skip: it plays on")
+		Net.OnServerEvent:Fire(pa[3], "Skip")
+		check(b1:GetAttribute("CineAt") < at0 and DuelConfig.Now() - b1:GetAttribute("CineAt") >= U.Cut - 0.01 and inst.Match.st.RoundEnd < ends, "scene: all three: straight to the flurry, and the clock gets its time back")
+		-- the flurry cannot K.O.; only the final blow can
+		cpu:SetAttribute("Health", 3)
+		local floorHp, t = 3, 0
+		while DuelConfig.Now() - b1:GetAttribute("CineAt") < line.FinalAt - 0.06 do
+			floorHp = math.min(floorHp, cpu:GetAttribute("Health"))
+			E.__STEP(1 / 60)
+		end
+		check(floorHp >= 1 and cpu:GetAttribute("Action") ~= "ko", "scene: the flurry never knocks out")
+		E.__STEP(0.3)
+		check(cpu:GetAttribute("Health") <= 0 and cpu:GetAttribute("Action") == "ko", "scene: the final blow does")
+		cpu:SetAttribute("Health", CB.MaxHealth)
+		cpu:SetAttribute("Action", "")
+		E.__STEP(CB.KoTime)
+		-- a miss: half the meter comes back
+		check(not throw(20), "scene: out of reach there is none")
+		check(math.abs((b1:GetAttribute("Meter") or 0) - CB.MeterMax * U.Refund) < CB.MeterMax * 0.1, "a missed ultimate gives half the meter back (" .. tostring(b1:GetAttribute("Meter")) .. ")")
+		inst.Match.st.RoundEnd = DuelConfig.Now() + 60
+	end
 	-- one of a team down: the round goes on; the whole team down: the round is won
 	cpu:SetAttribute("Health", 0)
 	MM.Combat.Ko(cpu, b1)

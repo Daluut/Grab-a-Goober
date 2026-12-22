@@ -77,7 +77,7 @@ function MatchScreens.Build(hud, r, remote)
 		ui.Plates[slot] = Kit.make("Frame", { Name = "Border" .. slot, BackgroundTransparency = 1, AnchorPoint = Vector2.new(right and 1 or 0, 0.5), Position = UDim2.fromScale((right and 470 or 10) / 480, 221 / 270), Size = UDim2.fromScale(196 / 480, 62 / 270), ZIndex = 52 }, ui.Scenes.Versus.Root)
 	end
 	-- how to skip, and who else still has to (every player must want it)
-	ui.Skip = Kit.make("TextButton", { Name = "Skip", Text = "", AutoButtonColor = false, Visible = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0.985, 0, 0, 62), Size = UDim2.fromOffset(190, 48), ZIndex = 80 }, over)
+	ui.Skip = Kit.make("TextButton", { Name = "Skip", Text = "", AutoButtonColor = false, Visible = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.24), Size = UDim2.fromOffset(190, 48), ZIndex = 80 }, over)
 	Kit.make("UIStroke", { Color = C.Dim, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, ui.Skip)
 	ui.SkipText = Kit.fixed(Kit.text(ui.Skip, { Name = "Label", Text = "SKIP", ZIndex = 81, Position = UDim2.fromScale(0.05, 0.35), Size = UDim2.fromScale(0.9, 0.3) }))
 	ui.Skip.Activated:Connect(function()
@@ -488,7 +488,7 @@ function MatchScreens.Step(now)
 			setArt(ui.ResLoser, "ResLoserRec", ln, true, skinOf(lm))
 			ui.ResLoserRec.NoSettle = true
 			FighterArt.PlayHold(ui.ResLoserRec, "defeat", math.huge)
-			ui.ResLoserRec.Label.ImageColor3 = Color3.fromRGB(84, 78, 104)
+			ui.ResLoserRec.Label.ImageColor3 = Color3.fromRGB(120, 112, 144)
 		end
 		ui.ResLoser.Visible = ln ~= nil
 		-- (the match's own number picks the line, so every screen shows the same one)

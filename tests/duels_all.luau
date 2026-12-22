@@ -21529,7 +21529,9 @@ local function stepSide(s, m, now, dt, tnow)
 	-- combo counter
 	local combo = m:GetAttribute("Combo") or 0
 	local comboAge = tnow - (m:GetAttribute("ComboAt") or -math.huge)
-	if combo >= 2 and comboAge < 1.4 then
+	local line = Moves.Cine(m:GetAttribute("CineOf") or "") -- (an ultimate's scene counts its own damage)
+	local inScene = line ~= nil and tnow - (m:GetAttribute("CineAt") or 0) < line.Len + 1.5
+	if combo >= 2 and comboAge < 1.4 and not inScene then
 		s.Combo.Visible = true
 		if combo ~= s.ComboShown then
 			s.ComboShown = combo
@@ -27746,7 +27748,7 @@ function MatchScreens.Build(hud, r, remote)
 		ui.Plates[slot] = Kit.make("Frame", { Name = "Border" .. slot, BackgroundTransparency = 1, AnchorPoint = Vector2.new(right and 1 or 0, 0.5), Position = UDim2.fromScale((right and 470 or 10) / 480, 221 / 270), Size = UDim2.fromScale(196 / 480, 62 / 270), ZIndex = 52 }, ui.Scenes.Versus.Root)
 	end
 	-- how to skip, and who else still has to (every player must want it)
-	ui.Skip = Kit.make("TextButton", { Name = "Skip", Text = "", AutoButtonColor = false, Visible = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(0.985, 0, 0, 62), Size = UDim2.fromOffset(190, 48), ZIndex = 80 }, over)
+	ui.Skip = Kit.make("TextButton", { Name = "Skip", Text = "", AutoButtonColor = false, Visible = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.24), Size = UDim2.fromOffset(190, 48), ZIndex = 80 }, over)
 	Kit.make("UIStroke", { Color = C.Dim, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, ui.Skip)
 	ui.SkipText = Kit.fixed(Kit.text(ui.Skip, { Name = "Label", Text = "SKIP", ZIndex = 81, Position = UDim2.fromScale(0.05, 0.35), Size = UDim2.fromScale(0.9, 0.3) }))
 	ui.Skip.Activated:Connect(function()
@@ -28157,7 +28159,7 @@ function MatchScreens.Step(now)
 			setArt(ui.ResLoser, "ResLoserRec", ln, true, skinOf(lm))
 			ui.ResLoserRec.NoSettle = true
 			FighterArt.PlayHold(ui.ResLoserRec, "defeat", math.huge)
-			ui.ResLoserRec.Label.ImageColor3 = Color3.fromRGB(84, 78, 104)
+			ui.ResLoserRec.Label.ImageColor3 = Color3.fromRGB(120, 112, 144)
 		end
 		ui.ResLoser.Visible = ln ~= nil
 		-- (the match's own number picks the line, so every screen shows the same one)
@@ -33838,10 +33840,10 @@ local function versus(four)
 		{ Kind = "Text", Id = "Rival", Z = 11, In = 2, If = rival, Color = C.Paper, Stroke = 2, Text = function(ctx)
 			return ctx.Rival
 		end, Keys = { { 2, X = 240, Y = 178, W = 286, H = 12, T = 0 }, { 2.4, T = 1, E = "Linear" } } },
-		{ Kind = "Box", Z = 10, In = 1.2, Color = C.Ink, Keys = { { 1.2, X = 240, Y = 284, W = 180, H = 20 }, { 1.35, Y = 260 } } },
+		{ Kind = "Box", Z = 10, In = 1.2, Color = C.Ink, Keys = { { 1.2, X = 240, Y = 284, W = 250, H = 16 }, { 1.35, Y = 262 } } },
 		{ Kind = "Text", Id = "Map", Z = 11, In = 1.3, Color = C.Gold, Stroke = 2, Text = function(ctx)
 			return ctx.Map
-		end, Keys = { { 0, X = 240, Y = 260, W = 172, H = 11 } } },
+		end, Keys = { { 0, X = 240, Y = 262, W = 240, H = 12 } } },
 		{ Kind = "Text", Id = "Stage", Z = 11, In = 0.6, If = function(ctx)
 			return ctx.Line ~= nil
 		end, Color = C.Gold, Stroke = 2, Text = function(ctx)
@@ -33914,14 +33916,14 @@ local function ending(name, tracks)
 	return { Name = name, Length = R.KoTime, Tracks = add({
 		{ Kind = "Text", Id = "Sub", Z = 6, In = 1.05, Color = C.Paper, Stroke = 3, Text = function(ctx)
 			return ctx.Sub
-		end, Keys = { { 1.05, X = 240, Y = 156, W = 320, H = 13, T = 0 }, { 1.4, T = 1, E = "Linear" } } },
+		end, Keys = { { 1.05, X = 240, Y = 137, W = 320, H = 13, T = 0 }, { 1.4, T = 1, E = "Linear" } } },
 		{ Kind = "Duck", Out = R.KoTime },
 	}, tracks) }
 end
 local function slam(at, w, h, color)
 	return { Kind = "Text", Id = "Banner", Z = 5, In = at, Color = color, Stroke = 7, Text = function(ctx)
 		return ctx.Text
-	end, Keys = { { at, X = 240, Y = 112, W = w, H = h, S = 3.4, R = -8 }, { at + 0.14, S = 0.92, R = 0, E = "In" }, { at + 0.24, S = 1 } } }
+	end, Keys = { { at, X = 240, Y = 92, W = w, H = h, S = 3.4, R = -8 }, { at + 0.14, S = 0.92, R = 0, E = "In" }, { at + 0.24, S = 1 } } }
 end
 local function smash(perfect) -- black and red frames, then K.O. hits the screen and it cracks
 	local t = {
@@ -33930,8 +33932,8 @@ local function smash(perfect) -- black and red frames, then K.O. hits the screen
 		{ Kind = "Flash", Id = "K3", Strobe = true, Hard = true, Z = 8, At = 0.068, Len = 0.034, Alpha = 0.05, Color = BLACK },
 		{ Kind = "Box", Z = 0, Color = RED, Keys = { { 0, W = 480, H = 270, A = 0.7 }, { 0.6, A = 1, E = "Linear" } } },
 		slam(0.34, 250, 78, perfect and C.Gold or C.Red),
-		{ Kind = "Px", Z = 3, In = 0.48, Out = 1.6, Shape = "Crack", Color = WHITE, Fps = 7, Keys = { { 0, X = 170, Y = 118, W = 210, H = 210 } } },
-		{ Kind = "Px", Z = 3, In = 0.48, Out = 1.6, Shape = "Crack", Color = WHITE, Fps = 7, Mirror = true, Keys = { { 0, X = 318, Y = 104, W = 190, H = 190 } } },
+		{ Kind = "Px", Z = 3, In = 0.48, Out = 1.6, Shape = "Crack", Color = WHITE, Fps = 7, Keys = { { 0, X = 170, Y = 98, W = 210, H = 210 } } },
+		{ Kind = "Px", Z = 3, In = 0.48, Out = 1.6, Shape = "Crack", Color = WHITE, Fps = 7, Mirror = true, Keys = { { 0, X = 318, Y = 84, W = 190, H = 190 } } },
 		{ Kind = "Flash", At = 0.48, Len = 0.14, Alpha = 0.4, Z = 7 },
 		{ Kind = "Shake", At = 0, Amount = 0.35, Len = 0.3 },
 		{ Kind = "Shake", At = 0.48, Amount = 0.7, Len = 0.4 },
@@ -33940,7 +33942,7 @@ local function smash(perfect) -- black and red frames, then K.O. hits the screen
 	}
 	if perfect then
 		add(t, {
-			{ Kind = "Px", Z = 2, In = 0.5, Out = 1.2, Shape = "Ring", Color = C.Gold, Fps = 9, Keys = { { 0, X = 240, Y = 112, W = 330, H = 330 } } },
+			{ Kind = "Px", Z = 2, In = 0.5, Out = 1.2, Shape = "Ring", Color = C.Gold, Fps = 9, Keys = { { 0, X = 240, Y = 92, W = 330, H = 330 } } },
 			{ Kind = "Sound", At = 0.7, Name = "Confirm" },
 		})
 	end
@@ -33949,7 +33951,7 @@ end
 Scenes.Ko = ending("Ko", smash(false))
 Scenes.Perfect = ending("Perfect", smash(true))
 Scenes.Time = ending("Time", {
-	{ Kind = "Box", Z = 1, Color = C.Ink, Keys = { { 0, X = 240, Y = 112, W = 0, H = 70, A = 0.15 }, { 0.15, W = 480 } } },
+	{ Kind = "Box", Z = 1, Color = C.Ink, Keys = { { 0, X = 240, Y = 92, W = 0, H = 70, A = 0.15 }, { 0.15, W = 480 } } },
 	slam(0.1, 200, 60, C.Paper),
 	{ Kind = "Shake", At = 0.24, Amount = 0.3, Len = 0.2 },
 	{ Kind = "Sound", At = 0.2, Name = "Round", Pitch = 0.8 },
@@ -45735,6 +45737,68 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 		for _, b in ipairs({ b1, b2, b3, cpu }) do
 			b:SetAttribute("Health", CB.MaxHealth)
 		end
+	end
+	do -- THE ULTIMATE'S SCENE ON THE SERVER: who stands still, the clock, skipping, the final blow, a miss
+		local MvC = env.require(RS.Duels.Moves)
+		local U = DuelConfig.UltCine
+		local folder = inst.Folder
+		local function throw(gap)
+			for _, b in ipairs({ b1, b2, b3, cpu }) do
+				b:SetAttribute("Health", CB.MaxHealth)
+			end
+			placeAt(r1, ox)
+			placeAt(rc, ox + gap)
+			placeAt(r3, ox - 10)
+			placeAt(r2, ox + 30)
+			E.__STEP(0.05)
+			b1:SetAttribute("Meter", CB.MeterMax)
+			b1:SetAttribute("CineAt", 0)
+			Net.OnServerEvent:Fire(pa[1], "Ultimate", 1)
+			for _ = 1, 90 do
+				if (b1:GetAttribute("CineAt") or 0) > 0 then
+					return true
+				end
+				E.__STEP(1 / 60)
+			end
+			return false
+		end
+		inst.Match.st.RoundEnd = DuelConfig.Now() + 60
+		check(throw(2), "scene: the opening hit starts it")
+		local line = MvC.Cine(b1:GetAttribute("CineOf"))
+		local ends = inst.Match.st.RoundEnd
+		check((b2:GetAttribute("FrozenUntil") or 0) > DuelConfig.Now() + 1 and (b3:GetAttribute("FrozenUntil") or 0) > DuelConfig.Now() + 1, "scene: in 2V2 the other two stand frozen")
+		check((folder:GetAttribute("DuelHoldUntil") or 0) > DuelConfig.Now() + 1 and ends > DuelConfig.Now() + 60, "scene: the round clock waits for it")
+		local hp3, x3 = b3:GetAttribute("Health"), b2:GetAttribute("Action")
+		Net.OnServerEvent:Fire(pa[2], "Attack", -1)
+		check(b2:GetAttribute("Action") == x3 and b3:GetAttribute("Health") == hp3, "scene: a frozen fighter cannot act")
+		-- skipping the cut-in: not in the first half second, and every player has to want it
+		Net.OnServerEvent:Fire(pa[1], "Skip")
+		check((folder:GetAttribute("DuelSkips") or 0) == 0, "scene: no skipping in the first half second")
+		E.__STEP(U.SkipAfter + 0.05)
+		local at0 = b1:GetAttribute("CineAt")
+		Net.OnServerEvent:Fire(pa[1], "Skip")
+		Net.OnServerEvent:Fire(pa[1], "Skip")
+		Net.OnServerEvent:Fire(pa[2], "Skip")
+		check(folder:GetAttribute("DuelSkips") == 2 and folder:GetAttribute("DuelSkipOf") == 3 and b1:GetAttribute("CineAt") == at0, "scene: two of three want to skip: it plays on")
+		Net.OnServerEvent:Fire(pa[3], "Skip")
+		check(b1:GetAttribute("CineAt") < at0 and DuelConfig.Now() - b1:GetAttribute("CineAt") >= U.Cut - 0.01 and inst.Match.st.RoundEnd < ends, "scene: all three: straight to the flurry, and the clock gets its time back")
+		-- the flurry cannot K.O.; only the final blow can
+		cpu:SetAttribute("Health", 3)
+		local floorHp, t = 3, 0
+		while DuelConfig.Now() - b1:GetAttribute("CineAt") < line.FinalAt - 0.06 do
+			floorHp = math.min(floorHp, cpu:GetAttribute("Health"))
+			E.__STEP(1 / 60)
+		end
+		check(floorHp >= 1 and cpu:GetAttribute("Action") ~= "ko", "scene: the flurry never knocks out")
+		E.__STEP(0.3)
+		check(cpu:GetAttribute("Health") <= 0 and cpu:GetAttribute("Action") == "ko", "scene: the final blow does")
+		cpu:SetAttribute("Health", CB.MaxHealth)
+		cpu:SetAttribute("Action", "")
+		E.__STEP(CB.KoTime)
+		-- a miss: half the meter comes back
+		check(not throw(20), "scene: out of reach there is none")
+		check(math.abs((b1:GetAttribute("Meter") or 0) - CB.MeterMax * U.Refund) < CB.MeterMax * 0.1, "a missed ultimate gives half the meter back (" .. tostring(b1:GetAttribute("Meter")) .. ")")
+		inst.Match.st.RoundEnd = DuelConfig.Now() + 60
 	end
 	-- one of a team down: the round goes on; the whole team down: the round is won
 	cpu:SetAttribute("Health", 0)

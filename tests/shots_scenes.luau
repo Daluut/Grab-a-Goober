@@ -579,6 +579,104 @@ scene("entrances", function()
 	end
 end)
 
+scene("cutscenes", function()
+	for _, p in ipairs(Players:GetPlayers()) do
+		Net.OnServerEvent:Fire(p, "Leave")
+	end
+	E.__STEP(DuelConfig.PickCooldown + 1)
+	local TS, Cs, Scn = env.require(cfolder.TitleScreen), env.require(cfolder.Cutscene), env.require(cfolder.Scenes)
+	TS.Close()
+	TS.WasSeen = false
+	local g = p1.PlayerGui
+	g.DuelMenu.Enabled = false
+	TS.Play(g)
+	local at = 0
+	for i, t in ipairs({ 0.3, 0.8, 1.6, 2.45, 3.6 }) do
+		E.__STEP(t - at)
+		at = t
+		shot("93_title_" .. i)
+	end
+	TS.Close()
+	g.DuelMenu.Enabled = true
+	go("Main")
+	E.__STEP(DuelConfig.PickCooldown + 0.2)
+	send(p1, "VsCpu", 1, "Easy", 9, "LanternShrine")
+	at = 0.1
+	for i, t in ipairs({ 0.2, 0.42, 1.0, 1.3, 1.6, 2.6, 3.1, 3.3 }) do
+		E.__STEP(t - at)
+		at = t
+		shot("93_versus_" .. i)
+	end
+	E.__STEP(DuelConfig.Rounds.VersusTime + DuelConfig.Rounds.EntranceTime + 0.5 - at)
+	shot("93_round")
+	for _ = 1, 200 do
+		if mattr("DuelPhase") == "fight" then
+			break
+		end
+		E.__STEP(1 / 60)
+	end
+	E.__STEP(0.15)
+	shot("93_fight")
+	E.__STEP(0.6)
+	local MMs = env.require(sfolder.MatchManager)
+	local inst = MMs.Of(p1)
+	local cpu, me = MMs.Cpu(inst), p1.Character
+	me.HumanoidRootPart.CFrame = E.CFrame.new(0, me.HumanoidRootPart.Position.Y, 0) + E.Vector3.new(p1:GetAttribute("MatchX") or 0, 0, 0)
+	cpu.HumanoidRootPart.CFrame = me.HumanoidRootPart.CFrame + E.Vector3.new(2.2, 0, 0)
+	cpu:SetAttribute("FrozenUntil", DuelConfig.Now() + 3)
+	me:SetAttribute("Meter", DuelConfig.Combat.MeterMax)
+	send(p1, "Ultimate", 1)
+	for _ = 1, 90 do
+		if (me:GetAttribute("CineAt") or 0) > 0 then
+			break
+		end
+		E.__STEP(1 / 60)
+	end
+	at = 0
+	for i, t in ipairs({ 0.35, 0.8, 1.2, 1.9, 2.5, 3.3 }) do
+		E.__STEP(t - at)
+		at = t
+		shot("93_ult_" .. i)
+	end
+	E.__STEP(3)
+	cpu.HumanoidRootPart.CFrame = me.HumanoidRootPart.CFrame + E.Vector3.new(1.6, 0, 0)
+	cpu:SetAttribute("Health", 1)
+	for _ = 1, 40 do
+		send(p1, "Attack", 1)
+		cpu.HumanoidRootPart.CFrame = me.HumanoidRootPart.CFrame + E.Vector3.new(1.6, 0, 0)
+		if mattr("DuelPhase") == "ko" then
+			break
+		end
+		E.__STEP(0.05)
+	end
+	at = 0
+	for i, t in ipairs({ 0.05, 0.42, 0.7, 1.5 }) do
+		E.__STEP(t - at)
+		at = t
+		shot("93_ko_" .. i)
+	end
+	for _ = 1, 400 do
+		if mattr("DuelPhase") == "over" then
+			break
+		end
+		if mattr("DuelPhase") == "fight" then
+			cpu:SetAttribute("Health", 0)
+			inst.Match:OnKo(cpu, p1.Character)
+		end
+		E.__STEP(0.25)
+	end
+	E.__STEP(3)
+	shot("93_results")
+	local RV = env.require(cfolder.RankView)
+	RV.Show({ Tier = 4, Div = 3, From = 299, Up = true })
+	at = 0
+	for i, t in ipairs({ 0.3, 0.6, 0.85, 1.4 }) do
+		E.__STEP(t - at)
+		at = t
+		shot("93_rank_" .. i)
+	end
+end)
+
 scene("fair play windows", function()
 	local RB = env.require(cfolder.RewardBox)
 	local RP = env.require(cfolder.ReportScreen)

@@ -728,7 +728,9 @@ local function stepSide(s, m, now, dt, tnow)
 	-- combo counter
 	local combo = m:GetAttribute("Combo") or 0
 	local comboAge = tnow - (m:GetAttribute("ComboAt") or -math.huge)
-	if combo >= 2 and comboAge < 1.4 then
+	local line = Moves.Cine(m:GetAttribute("CineOf") or "") -- (an ultimate's scene counts its own damage)
+	local inScene = line ~= nil and tnow - (m:GetAttribute("CineAt") or 0) < line.Len + 1.5
+	if combo >= 2 and comboAge < 1.4 and not inScene then
 		s.Combo.Visible = true
 		if combo ~= s.ComboShown then
 			s.ComboShown = combo
