@@ -25,17 +25,11 @@ local Menu = env.require(cfolder.Menu)
 local UISound = env.require(cfolder.UISound)
 local gui = p1.PlayerGui:FindFirstChild("DuelMenu")
 local hud = p1.PlayerGui:FindFirstChild("DuelHud")
-local function click(b)
-	b.Activated:Fire()
-	E.__STEP(0.05)
-end
-local function settle()
-	E.__STEP(0.6)
-end
 local Profile = env.require(sfolder.Profile)
 local ShopScreen = env.require(cfolder.ShopScreen)
 local UIS = E.game:GetService("UserInputService")
 local ss = gui.Select.Stage
+local msr = gui.Main.StageRight
 local MM = env.require(sfolder.MatchManager)
 local Sec = env.require(sfolder.Security)
 local MatchLinkC = env.require(cfolder.MatchLink)
@@ -47,19 +41,6 @@ local MatchScreens = env.require(cfolder.MatchScreens)
 local DuelMusic = env.require(cfolder.DuelMusic)
 local Sparring = env.require(sfolder.Sparring)
 local Tutorial = env.require(cfolder.Tutorial)
-local function wsa(k)
-	return mattr(k)
-end
-local function toFight()
-	for _ = 1, 300 do
-		if wsa("DuelPhase") == "fight" then
-			return true
-		end
-		E.__STEP(0.1)
-	end
-	return false
-end
-E.__STEP(4)
 '''
 
 
@@ -70,6 +51,8 @@ def cut(src):
     body, close = rest[: rest.index(CLOSE)], rest[rest.index(CLOSE):]
     body = body[body.index("\n") + 1:]
     first = body.index("\ndo\n") + 1
+    # the helper functions the skipped middle defines (they only define, so they can go in as they are)
+    helpers = "".join(re.findall(r"^local function .*?^end\n", head[len(boot):], re.M | re.S)) + "E.__STEP(4)\n"
     shared, body = body[:first], body[first:]
     # top-level blocks: "do" ... "end" at the left margin, each with the comment lines above the next one
     blocks = [b for b in re.split(r"(?<=\nend\n)", body) if b.strip()]
@@ -79,7 +62,7 @@ def cut(src):
         share[min(PARTS - 1, sofar * PARTS // total)].append(b)
         sofar += len(b)
     assert sum(map(len, share)) == len(blocks)
-    return [head + close] + [boot + PRELUDE + shared + "".join(s) + close for s in share]
+    return [head + close] + [boot + PRELUDE + helpers + shared + "".join(s) + close for s in share]
 
 
 def main():
