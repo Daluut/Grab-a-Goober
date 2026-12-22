@@ -27598,6 +27598,8 @@ RunService:BindToRenderStep("DuelControl", Enum.RenderPriority.Input.Value + 1, 
 	control(os.clock())
 end)
 local lastView = os.clock()
+-- a clean picture for filming (F6; Studio and admins only)
+require(script.Parent:WaitForChild("RecordMode")).Build(player:WaitForChild("PlayerGui"))
 -- STUDIO ONLY: the sprite viewer (F7)
 if RunService:IsStudio() then
 	local viewer = require(script.Parent:WaitForChild("SpriteViewer"))
@@ -34991,6 +34993,71 @@ function RankView.Step(now)
 end
 
 return RankView
+]==],
+["RecordMode"] = [==[--[[
+	RECORD MODE  (StarterPlayerScripts.Duels.RecordMode)   a clean picture for filming trailers and clips
+	F6 turns it on and off. Only in Studio and for admins (the server's "Admin" attribute). It hides the fight HUD, the
+	admin button and the notices on YOUR screen only: the fight, its effects and the cutscenes stay exactly as they are,
+	and nobody else sees a difference. It changes nothing about the match.
+	RecordMode.Build(playerGui)   RecordMode.Set(on)   RecordMode.On
+]]
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local Players = game:GetService("Players")
+
+local RecordMode = { On = false }
+local HIDE = { "DuelHud", "DuelAdmin", "DuelOver" }
+local wanted = {} -- [gui] = what the game wants its Enabled to be while the picture is clean
+local watched, pg = {}, nil
+
+local function watch(g)
+	if watched[g] then
+		return
+	end
+	watched[g] = true
+	g:GetPropertyChangedSignal("Enabled"):Connect(function()
+		if RecordMode.On and g.Enabled then -- a screen was opened meanwhile: remember it, keep it out of the picture
+			wanted[g] = true
+			g.Enabled = false
+		end
+	end)
+end
+
+function RecordMode.Set(on)
+	on = on == true
+	if on == RecordMode.On or not pg then
+		return
+	end
+	RecordMode.On = on
+	if on then
+		for _, name in ipairs(HIDE) do
+			local g = pg:FindFirstChild(name)
+			if g then
+				watch(g)
+				wanted[g] = g.Enabled
+				g.Enabled = false
+			end
+		end
+	else
+		local menu = pg:FindFirstChild("DuelMenu")
+		for g, was in pairs(wanted) do
+			-- the fight HUD belongs to the fight: if a menu came up while filming, it stays away
+			g.Enabled = was and not (g.Name == "DuelHud" and menu ~= nil and menu.Enabled)
+		end
+		table.clear(wanted)
+	end
+end
+
+function RecordMode.Build(playerGui)
+	pg = playerGui
+	UIS.InputBegan:Connect(function(io, processed)
+		if not processed and io.KeyCode == Enum.KeyCode.F6 and (RunService:IsStudio() or Players.LocalPlayer:GetAttribute("Admin") == true) then
+			RecordMode.Set(not RecordMode.On)
+		end
+	end)
+end
+
+return RecordMode
 ]==],
 ["ReportScreen"] = [==[--[[
 	REPORT SCREEN  (StarterPlayerScripts.Duels.ReportScreen)   report a player from your last online match
@@ -49220,6 +49287,25 @@ do
 	Players.PlayerRemoving:Fire(who)
 	E.__STEP(0.5)
 	errors("analytics")
+end
+
+do -- RECORD MODE: the HUD leaves the picture and comes back; a menu opened meanwhile is respected
+	local RM = env.require(cfolder.RecordMode)
+	local pg = p1.PlayerGui
+	local h, g = pg:FindFirstChild("DuelHud"), pg:FindFirstChild("DuelMenu")
+	local h0, g0 = h.Enabled, g.Enabled
+	h.Enabled, g.Enabled = true, false
+	RM.Set(true)
+	check(RM.On and not h.Enabled and not g.Enabled, "record mode: no HUD in the picture")
+	h.Enabled = true
+	check(not h.Enabled, "record mode: a HUD the game opens stays hidden")
+	RM.Set(false)
+	check(h.Enabled, "record mode off: the HUD is back")
+	RM.Set(true)
+	g.Enabled = true
+	RM.Set(false)
+	check(not h.Enabled and g.Enabled, "record mode off in a menu: the fight HUD does not cover it")
+	h.Enabled, g.Enabled = h0, g0
 end
 
 do -- the whole run: no server request, match loop or CPU failed (they only warn, so look for the warnings)

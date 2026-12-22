@@ -1,0 +1,44 @@
+# Trailer and TikToks
+
+**No video is made yet.** They have to show the real game, and it can only be recorded in Roblox (Studio or the published game). You film the clips in the list, one command does the rest.
+
+## How
+1. Play in Studio at 1920 x 1080 (or full screen), graphics on HIGH. Record with OBS or the Windows Game Bar (Win + Alt + R), 60 frames a second, with the game's sound.
+2. **F6** takes the fight HUD out of the picture and puts it back (Studio and admins only).
+3. Save each clip in `videos/clips/` under the name below. Make it longer than needed: the END is used, so stop right after the hit lands. To start elsewhere: `videos/clips/starts.json`, for example `{ "ult_volt": 3.5 }`.
+4. Run `python tools/trailer.py` (needs ffmpeg and Pillow). It makes every video whose clips are all there, with captions, music, end card and a cover picture, and puts them in `videos/pixel_clash_videos.zip` with the post texts. `--list` shows what still has to be filmed.
+
+Order, seconds and words of every video: `docs/trailer/edits.json`. Music is the game's own.
+
+## Clips to film
+| Clip | What | F6 |
+|---|---|---|
+| `title.mp4` | The title screen from the first frame until any key is pressed. | off |
+| `wall_ko.mp4` | A close last round, both under a quarter health, ending in a K.O. in slow motion. | off |
+| `swing_kage.mp4` | KAGE rushing in with J J J and S+K. | ON |
+| `heavy_grimhold.mp4` | GRIMHOLD landing W+K and a heavy hit, the ground cracking. | ON |
+| `ability_seiryu.mp4` | SEIRYU using Q then E at range. | ON |
+| `ability_marlo.mp4` | MARLO using Q then E. | ON |
+| `stages.mp4` | Walk to both edges of three stages, about 3 seconds each: Neon Rooftops, Sunken Temple, Shattered Realm. | ON |
+| `ult_volt.mp4` | VOLT's whole ultimate, from the press to the last blow. | ON |
+| `ult_aurel.mp4` | AUREL's whole ultimate, from the press to the last blow. | ON |
+| `ult_kodi.mp4` | KODI's whole ultimate, from the press to the last blow. | ON |
+| `team_2v2.mp4` | A 2v2 with four fighters busy at once. | off |
+| `select.mp4` | Moving through eight fighters on the character select, about one a second, then LOCK IN. | off |
+| `versus.mp4` | The versus screen of two rivals (KAGE and TESSHIN), whole. | off |
+| `grab_break.mp4` | A grab that is broken: BREAK! shows. | off |
+| `perfect_block.mp4` | Blocking a full string, then punishing it. | off |
+| `phone.mp4` | A fight recorded on a real phone, touch buttons visible. | off |
+| `rank_up.mp4` | A rank up on the results screen. | off |
+
+## Videos
+| Video | Shape | Length | Shots |
+|---|---|---|---|
+| trailer | 1920 x 1080 | about 50 s | title, swing_kage, heavy_grimhold, ability_seiryu, ability_marlo, stages, versus, team_2v2, perfect_block, ult_volt, ult_aurel, rank_up, wall_ko |
+| tiktok_1_close_ko | 1080 x 1920 | about 12 s | wall_ko |
+| tiktok_2_pick_your_main | 1080 x 1920 | about 14 s | select, versus |
+| tiktok_3_ultimates | 1080 x 1920 | about 18 s | ult_kodi, ult_volt, ult_aurel |
+| tiktok_4_how_to_beat_grabs | 1080 x 1920 | about 16 s | grab_break, perfect_block |
+| tiktok_5_on_a_phone | 1080 x 1920 | about 14 s | phone |
+
+Film only what the game shows: no CPU passed off as a player, no skin that is not in the game.

@@ -1,7 +1,6 @@
 # UI REDESIGN: the designs (Phase 14)
 
-**Not built yet.** The brief says the owner looks at the designs first. These pictures are that look; the game still has its
-earlier screens (plus the new shop, battle pass and mobile layouts from Phases 10 and 15).
+**Built.** The game's screens follow these designs (`duels/client/Theme.lua`, `DuelConfig.Ui`). They are kept as the reference.
 
 The same screens as editable layers: https://www.figma.com/design/ebFb9C1Qu5SoWYpQP6hmyG
 

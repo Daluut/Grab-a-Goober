@@ -23,7 +23,7 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - [x] 17 Audio
 - [x] 18 Remaining fighters' art and skins (waits for the owner's art; the code side is ready)
 - [ ] 19 Full regression testing, final missing-art report
-- [ ] 20 Trailer and TikTok content
+- [x] 20 Trailer and TikTok content
 
 ## How to run things
 - All checks (about 20 s): `python3 tests/run_duels.py <luau>`   Art pipeline: `python3 tests/test_duels_v2_pipeline.py`
@@ -102,7 +102,7 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 
 ## UI redesign (Phase 14): built
 `duels/client/Theme.lua` draws the look (slabs, boards, meters, octagons) and `DuelConfig.Ui` / `UiMotion` hold its colours and timings. A new screen gets it by using `Kit.panel` and plain TextButtons. The notes below are from the design stage.
-- The twelve designs are pictures in `docs/ui/` (principles: `docs/ui/README.md`; drawn by `tools/ui_design.py`). None is built in the game yet: the brief wants the owner's look first.
+- The twelve designs are pictures in `docs/ui/` (principles: `docs/ui/README.md`; drawn by `tools/ui_design.py`). Built.
 - The same twelve screens as editable layers in Figma: https://www.figma.com/design/ebFb9C1Qu5SoWYpQP6hmyG
 
 ## Analytics
@@ -111,6 +111,14 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 ## Balance
 - `python3 tools/duel_balance.py <luau>` plays CPU against CPU and writes `docs/BALANCE.md` (about a minute). `DuelConfig.Trim` is each fighter's damage multiplier from it; ability numbers are in `Abilities.lua`.
 - It shows how the CPU does with each fighter, not how good players do. Real win rates: the MatchSeconds event above.
+
+## Signature skins (Phase 18, Part 27)
+- 17 designs in `duels/shared/SkinDesigns.lua`, none drawn: never shown or sold until their sheet has an id. Prompts `docs/skins/`, packing `tools/skin_art.py`.
+- A skin may colour its sparks and trail (`Fx`); one the player wears wins. The Legendary extras (own projectiles, intro, ultimate art, sounds) are only described in `Extra`: they need art first.
+- ODO's is called WARDEN OF AUTUMN, since his palette skin already had the brief's name. LANTERN CHAMPION (rank reward) is not in the data yet.
+
+## Trailer (Phase 20)
+- `docs/trailer/README.md`: clips to film, F6 = clean picture (`client/RecordMode.lua`), `tools/trailer.py` cuts and zips. No footage exists yet.
 
 ## YOU MUST UPLOAD / CREATE (running list)
 - Every sound and its key: `docs/AUDIO_LIST.md`. Every file is made; the ones marked **needs an id** only have to be uploaded.

@@ -1,0 +1,31 @@
+{
+  "clips": {
+    "title": "The title screen from the first frame until any key is pressed.",
+    "wall_ko": "A close last round, both under a quarter health, ending in a K.O. in slow motion. HUD on.",
+    "swing_kage": "KAGE rushing in with J J J and S+K. Record mode on (F6).",
+    "heavy_grimhold": "GRIMHOLD landing W+K and a heavy hit, the ground cracking. Record mode on.",
+    "ability_seiryu": "SEIRYU using Q then E at range. Record mode on.",
+    "ability_marlo": "MARLO using Q then E. Record mode on.",
+    "stages": "Walk to both edges of three stages, about 3 seconds each: Neon Rooftops, Sunken Temple, Shattered Realm. Record mode on.",
+    "ult_volt": "VOLT's whole ultimate, from the press to the last blow.",
+    "ult_aurel": "AUREL's whole ultimate, from the press to the last blow.",
+    "ult_kodi": "KODI's whole ultimate, from the press to the last blow.",
+    "team_2v2": "A 2v2 with four fighters busy at once. HUD on.",
+    "select": "Moving through eight fighters on the character select, about one a second, then LOCK IN.",
+    "versus": "The versus screen of two rivals (KAGE and TESSHIN), whole.",
+    "grab_break": "A grab that is broken: BREAK! shows. HUD on.",
+    "perfect_block": "Blocking a full string, then punishing it. HUD on.",
+    "phone": "A fight recorded on a real phone, touch buttons visible.",
+    "rank_up": "A rank up on the results screen."
+  },
+  "videos": {
+    "trailer": { "size": "wide", "music": "stage_NeonRooftops", "cover": "ult_volt", "text": "A 2D pixel fighter on Roblox. 17 fighters, every one free.", "shots": [
+      ["title", 3, ""], ["swing_kage", 2.5, "17 FIGHTERS"], ["heavy_grimhold", 2.5, "ALL FREE"], ["ability_seiryu", 2.5, ""], ["ability_marlo", 2.5, "34 ABILITIES"],
+      ["stages", 6, "8 HAND-PAINTED STAGES"], ["versus", 3, ""], ["team_2v2", 4, "1V1 AND 2V2"], ["perfect_block", 3, ""], ["ult_volt", 5, ""], ["ult_aurel", 5, "17 ULTIMATES"], ["rank_up", 3, "CLIMB THE RANKS"], ["wall_ko", 5, ""] ] },
+    "tiktok_1_close_ko": { "size": "tall", "music": "danger", "cover": "wall_ko", "text": "One hit left. Both of them. #roblox #fightinggame #pixelart", "shots": [["wall_ko", 10, "ONE HIT LEFT"]] },
+    "tiktok_2_pick_your_main": { "size": "tall", "music": "menu", "cover": "select", "text": "Who are you maining? Every fighter is free. #roblox #fightinggame #pixelart", "shots": [["select", 9, "WHO IS YOUR MAIN?"], ["versus", 3, ""]] },
+    "tiktok_3_ultimates": { "size": "tall", "music": "battle", "cover": "ult_aurel", "text": "Three ultimates. Rank them. #roblox #fightinggame #pixelart", "shots": [["ult_kodi", 5, "1. KODI"], ["ult_volt", 5, "2. VOLT"], ["ult_aurel", 5, "3. AUREL"]] },
+    "tiktok_4_how_to_beat_grabs": { "size": "tall", "music": "battle", "cover": "grab_break", "text": "Getting grabbed? Press G back at once. #roblox #fightinggame #tips", "shots": [["grab_break", 7, "PRESS G BACK"], ["perfect_block", 6, "OR BLOCK, THEN HIT"]] },
+    "tiktok_5_on_a_phone": { "size": "tall", "music": "stage_NeonRooftops", "cover": "phone", "text": "The whole fighter works on a phone. #roblox #mobilegaming #pixelart", "shots": [["phone", 12, "PLAYED ON A PHONE"]] }
+  }
+}

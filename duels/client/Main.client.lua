@@ -593,6 +593,8 @@ RunService:BindToRenderStep("DuelControl", Enum.RenderPriority.Input.Value + 1, 
 	control(os.clock())
 end)
 local lastView = os.clock()
+-- a clean picture for filming (F6; Studio and admins only)
+require(script.Parent:WaitForChild("RecordMode")).Build(player:WaitForChild("PlayerGui"))
 -- STUDIO ONLY: the sprite viewer (F7)
 if RunService:IsStudio() then
 	local viewer = require(script.Parent:WaitForChild("SpriteViewer"))

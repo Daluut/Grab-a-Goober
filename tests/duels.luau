@@ -7571,6 +7571,25 @@ do
 	errors("analytics")
 end
 
+do -- RECORD MODE: the HUD leaves the picture and comes back; a menu opened meanwhile is respected
+	local RM = env.require(cfolder.RecordMode)
+	local pg = p1.PlayerGui
+	local h, g = pg:FindFirstChild("DuelHud"), pg:FindFirstChild("DuelMenu")
+	local h0, g0 = h.Enabled, g.Enabled
+	h.Enabled, g.Enabled = true, false
+	RM.Set(true)
+	check(RM.On and not h.Enabled and not g.Enabled, "record mode: no HUD in the picture")
+	h.Enabled = true
+	check(not h.Enabled, "record mode: a HUD the game opens stays hidden")
+	RM.Set(false)
+	check(h.Enabled, "record mode off: the HUD is back")
+	RM.Set(true)
+	g.Enabled = true
+	RM.Set(false)
+	check(not h.Enabled and g.Enabled, "record mode off in a menu: the fight HUD does not cover it")
+	h.Enabled, g.Enabled = h0, g0
+end
+
 do -- the whole run: no server request, match loop or CPU failed (they only warn, so look for the warnings)
 	errors("end of the run") -- (anything a section left behind)
 	local bad = {}
