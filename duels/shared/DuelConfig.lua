@@ -163,7 +163,8 @@ DuelConfig.Combat = {
 	-- dodge or a jump; a miss costs Recovery. Once caught: Freeze (both hold, "GRAB!"), and the victim may
 	-- press GRAB within Tech to break free. Then the fighter's own throw plays (DuelConfig.Grabs) and at its
 	-- Release the victim flies. Nobody else can hit either of them meanwhile.
-	Throw = { Range = 1.8, Startup = 0.1, Active = 0.06, Recovery = 0.45, Freeze = 0.12, Tech = 0.15, After = 0.2, Damage = 14, Knock = 16, KnockUp = 14, HitStun = 0.6, Meter = 6, TechPush = 12 },
+	Throw = { Range = 1.8, Startup = 0.1, Active = 0.06, Recovery = 0.45, Freeze = 0.12, Tech = 0.15, After = 0.2, Damage = 14, Knock = 16, KnockUp = 14, HitStun = 0.6, Meter = 6, TechPush = 12,
+		Swing = 0.14, Roll = 0.12, Slam = 0.14 }, -- (what is drawn of the thrown fighter: held, tumbling, flat on the floor)
 	-- FAIR ONLINE: hits are tested against where the victim was on the attacker's screen: up to Rewind seconds
 	-- back, never more. Two attacks landing in the same instant both count (a trade). Bodies closer than Push
 	-- studs ease apart on the ground, so nobody stands inside anybody

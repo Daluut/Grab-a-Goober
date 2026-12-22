@@ -1,1 +1,22 @@
-{ "grab_connect": { "durations": [0.017, 0.065, 0.068] } }
+{
+ "grab_connect": {
+  "durations": [
+   0.017,
+   0.065,
+   0.068
+  ]
+ },
+ "crouch_down": {
+  "durations": [
+   0.015,
+   0.055
+  ]
+ },
+ "grabbed": {
+  "durations": [
+   0.05,
+   0.05,
+   0.05
+  ]
+ }
+}

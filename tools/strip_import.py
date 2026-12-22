@@ -1,6 +1,7 @@
 """STRIP IMPORT: turns strips as they arrive (any size, e.g. 1449 x 182, soft edges, thousands of colours) into the
 game's format: assets/fighters/<name>/<name>_<animation>.png, 128 x 128 a frame, feet on row 120, the fighter's own
 palette, hard edges. Source: assets/duels/source/user/<name>/<name>_<animation>.png (kept as it came).
+Corrections per strip (import.json beside them): { "apex": { "zoom": 1.3, "shift": [0, 2] } }.
 Run: python3 tools/strip_import.py kage            then python3 tools/duel_fighters_v2.py"""
 import json, os, sys
 import numpy as np
@@ -26,11 +27,24 @@ def palette(name):
     return np.array(sorted(seen), float)
 
 
-def cut(path, n, pal):
+def cut(path, n, pal, zoom=1):
     im = Image.open(path).convert("RGBA")
     a = np.array(im).astype(float)
+    if (a[..., 3] == 255).all():
+        # no transparency: a white page or a painted-in checkerboard. Clear the light greys reached from the edge,
+        # and closed-in pockets of them big enough to hold two squares (a blade is outlined and thinner than that)
+        rgb = a[..., :3]
+        light = (rgb.min(2) > 195) & (rgb.max(2) - rgb.min(2) < 14)
+        lab, m = ndimage.label(light)
+        edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+        a[np.isin(lab, sorted(edge)), 3] = 0
+        for _ in range(3):  # the pale fringe the background left around the dark outline
+            rim = (a[..., 3] > 0) & ndimage.binary_dilation(a[..., 3] == 0)
+            a[rim & (rgb.min(2) > 100) & (rgb.max(2) - rgb.min(2) < 24), 3] = 0
+        print(f"{os.path.basename(path)}: painted background cleared; left closed in:",
+              [int(c) for c in np.bincount(lab.ravel())[1:] if c > 60 and c < 4000])
     pitch = a.shape[1] / n
-    k = pitch / FW
+    k = pitch / FW / zoom  # (zoom: a strip drawn smaller than the others, brought up to size)
     solid = a[..., 3] > 127
     # every blob goes whole to the frame its middle is in (a blade may cross the line between two frames)
     lab, m = ndimage.label(ndimage.binary_dilation(solid, iterations=2))
@@ -43,13 +57,17 @@ def cut(path, n, pal):
     ground = np.median(sorted(low)[-max(1, n // 2):])
     out = []
     for i in range(n):
+        left = i * pitch
+        if zoom != 1:
+            c = np.flatnonzero((solid & (frame == i)).any(0))
+            left = (c.min() + c.max() + 1) / 2 - FW / 2 * k
         level = low[i] if abs(low[i] - ground) <= 3.2 * k else ground  # (a pixel or two off the floor: set down)
         mask = solid & (frame == i)
         fr = np.zeros((FW, FW, 4), np.uint8)
         for y in range(FW):
             y0 = level + (y - FOOT - 1) * k
             for x in range(FW):
-                x0 = i * pitch + x * k
+                x0 = left + x * k
                 ys = slice(max(0, int(round(y0))), max(0, int(round(y0 + k))))
                 xs = slice(max(0, int(round(x0))), max(0, int(round(x0 + k))))
                 w = mask[ys, xs]
@@ -83,7 +101,7 @@ def main(name):
         anim = os.path.splitext(f)[0][len(name) + 1:]
         if not f.endswith(".png") or anim not in FRAMES:
             continue
-        frs = cut(os.path.join(src, f), FRAMES[anim], pal)
+        frs = cut(os.path.join(src, f), FRAMES[anim], pal, fix.get(anim, {}).get("zoom", 1))
         strip = Image.new("RGBA", (FW * len(frs), FW), (0, 0, 0, 0))
         for i, fr in enumerate(frs):
             dx = fix.get(anim, {}).get("shift", [0] * len(frs))[i]

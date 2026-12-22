@@ -2903,7 +2903,8 @@ DuelConfig.Combat = {
 	-- dodge or a jump; a miss costs Recovery. Once caught: Freeze (both hold, "GRAB!"), and the victim may
 	-- press GRAB within Tech to break free. Then the fighter's own throw plays (DuelConfig.Grabs) and at its
 	-- Release the victim flies. Nobody else can hit either of them meanwhile.
-	Throw = { Range = 1.8, Startup = 0.1, Active = 0.06, Recovery = 0.45, Freeze = 0.12, Tech = 0.15, After = 0.2, Damage = 14, Knock = 16, KnockUp = 14, HitStun = 0.6, Meter = 6, TechPush = 12 },
+	Throw = { Range = 1.8, Startup = 0.1, Active = 0.06, Recovery = 0.45, Freeze = 0.12, Tech = 0.15, After = 0.2, Damage = 14, Knock = 16, KnockUp = 14, HitStun = 0.6, Meter = 6, TechPush = 12,
+		Swing = 0.14, Roll = 0.12, Slam = 0.14 }, -- (what is drawn of the thrown fighter: held, tumbling, flat on the floor)
 	-- FAIR ONLINE: hits are tested against where the victim was on the attacker's screen: up to Rewind seconds
 	-- back, never more. Two attacks landing in the same instant both count (a trade). Bodies closer than Push
 	-- studs ease apart on the ground, so nobody stands inside anybody
@@ -4953,16 +4954,24 @@ return {
 				defeat = { Loop = false, Frames = { { 1, 47 }, { 1, 48 }, { 1, 49 }, { 1, 50 } }, Durations = { 0.125, 0.125, 0.125, 0.125 } },
 			},
 			NewAnims = {
-				run = { Loop = true, Frames = { { 2, 0 }, { 2, 1 }, { 2, 2 }, { 2, 3 }, { 2, 4 }, { 2, 5 }, { 2, 6 }, { 2, 7 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [1] = { "step" }, [5] = { "step" } } },
-				grab_start = { Loop = false, Frames = { { 2, 8 }, { 2, 9 }, { 2, 10 }, { 2, 11 } }, Durations = { 0.0417, 0.0417, 0.0417, 0.0417 } },
-				grab_miss = { Loop = false, Frames = { { 2, 12 }, { 2, 13 }, { 2, 14 }, { 2, 15 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
-				grab_connect = { Loop = false, Frames = { { 2, 16 }, { 2, 17 }, { 2, 18 } }, Durations = { 0.017, 0.065, 0.068 } },
-				grab_throw = { Loop = false, Impact = 5, Frames = { { 2, 19 }, { 2, 20 }, { 2, 21 }, { 2, 22 }, { 2, 23 }, { 2, 24 }, { 2, 25 }, { 2, 26 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 58, 52, 109, 96 }, Events = { [4] = { "swing", "trail_on" }, [5] = { "hit" }, [6] = { "trail_off" } } },
-				heavy = { Loop = false, Impact = 5, Frames = { { 2, 27 }, { 2, 28 }, { 2, 29 }, { 2, 30 }, { 2, 31 }, { 2, 32 }, { 2, 33 }, { 2, 34 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 55, 36, 124, 120 }, Events = { [4] = { "swing", "trail_on" }, [5] = { "hit" }, [6] = { "trail_off" } } },
+				getup = { Loop = false, Frames = { { 2, 0 }, { 2, 1 }, { 2, 2 }, { 2, 3 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				run = { Loop = true, Frames = { { 2, 4 }, { 2, 5 }, { 2, 6 }, { 2, 7 }, { 2, 8 }, { 2, 9 }, { 2, 10 }, { 2, 11 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [1] = { "step" }, [5] = { "step" } } },
+				turn = { Loop = false, Frames = { { 2, 12 }, { 2, 13 } }, Durations = { 0.0714, 0.0714 } },
+				crouch_down = { Loop = false, Frames = { { 2, 14 }, { 2, 15 } }, Durations = { 0.015, 0.055 } },
+				apex = { Loop = false, Frames = { { 2, 16 }, { 2, 17 } }, Durations = { 0.1, 0.1 } },
+				thrown = { Loop = false, Frames = { { 2, 18 }, { 2, 19 }, { 2, 20 }, { 2, 21 }, { 2, 22 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1 } },
+				hurt_low = { Loop = false, Frames = { { 2, 23 }, { 2, 24 }, { 2, 25 } }, Durations = { 0.0833, 0.0833, 0.0833 } },
+				grab_start = { Loop = false, Frames = { { 2, 26 }, { 2, 27 }, { 2, 28 }, { 2, 29 } }, Durations = { 0.0417, 0.0417, 0.0417, 0.0417 } },
+				grab_miss = { Loop = false, Frames = { { 2, 30 }, { 2, 31 }, { 2, 32 }, { 2, 33 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				grab_connect = { Loop = false, Frames = { { 2, 34 }, { 2, 35 }, { 2, 36 } }, Durations = { 0.017, 0.065, 0.068 } },
+				grab_throw = { Loop = false, Impact = 5, Frames = { { 2, 37 }, { 2, 38 }, { 2, 39 }, { 2, 40 }, { 2, 41 }, { 2, 42 }, { 2, 43 }, { 2, 44 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 58, 52, 109, 96 }, Events = { [4] = { "swing", "trail_on" }, [5] = { "hit" }, [6] = { "trail_off" } } },
+				grabbed = { Loop = true, Frames = { { 2, 45 }, { 2, 46 }, { 2, 47 } }, Durations = { 0.05, 0.05, 0.05 } },
+				crouch_block = { Loop = true, Frames = { { 2, 48 }, { 2, 49 } }, Durations = { 0.125, 0.125 } },
+				heavy = { Loop = false, Impact = 5, Frames = { { 2, 50 }, { 2, 51 }, { 2, 52 }, { 2, 53 }, { 2, 54 }, { 2, 55 }, { 2, 56 }, { 2, 57 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 55, 36, 124, 120 }, Events = { [4] = { "swing", "trail_on" }, [5] = { "hit" }, [6] = { "trail_off" } } },
 			},
 			Hurt = {
 				{ [0] = { 31, 9, 90, 121 }, [1] = { 31, 9, 89, 121 }, [2] = { 31, 9, 89, 121 }, [3] = { 30, 9, 89, 121 }, [4] = { 30, 9, 89, 121 }, [5] = { 31, 9, 89, 121 }, [6] = { 32, 9, 91, 121 }, [7] = { 32, 10, 92, 121 }, [8] = { 34, 10, 91, 121 }, [9] = { 33, 10, 91, 121 }, [10] = { 34, 11, 92, 121 }, [11] = { 33, 11, 94, 121 }, [12] = { 34, 11, 94, 121 }, [13] = { 33, 10, 93, 121 }, [14] = { 33, 29, 94, 121 }, [15] = { 33, 14, 95, 121 }, [16] = { 36, 5, 94, 119 }, [17] = { 41, 4, 94, 110 }, [18] = { 43, 8, 92, 122 }, [19] = { 42, 11, 94, 120 }, [20] = { 32, 30, 93, 121 }, [21] = { 31, 10, 90, 121 }, [22] = { 26, 25, 107, 121 }, [23] = { 30, 19, 106, 121 }, [24] = { 26, 23, 106, 121 }, [25] = { 23, 25, 104, 121 }, [26] = { 20, 12, 90, 121 }, [27] = { 27, 12, 94, 121 }, [28] = { 30, 12, 95, 121 }, [29] = { 30, 10, 90, 121 }, [30] = { 21, 12, 91, 121 }, [31] = { 31, 12, 95, 121 }, [32] = { 32, 7, 90, 121 }, [33] = { 26, 7, 93, 121 }, [34] = { 30, 7, 89, 121 }, [35] = { 36, 7, 88, 121 }, [36] = { 36, 7, 88, 121 }, [37] = { 37, 7, 88, 121 }, [38] = { 32, 21, 93, 121 }, [39] = { 32, 21, 93, 121 }, [40] = { 30, 12, 91, 121 }, [41] = { 24, 8, 93, 121 }, [42] = { 21, 6, 95, 121 }, [43] = { 18, 12, 93, 117 }, [44] = { 19, 28, 97, 120 }, [45] = { 16, 38, 117, 119 }, [46] = { 31, 24, 103, 120 }, [47] = { 33, 8, 94, 118 }, [48] = { 29, 28, 99, 116 }, [49] = { 25, 44, 115, 120 }, [50] = { 13, 62, 121, 121 } },
-				{ [0] = { 27, 18, 98, 121 }, [1] = { 32, 17, 97, 121 }, [2] = { 28, 17, 97, 121 }, [3] = { 32, 8, 97, 114 }, [4] = { 34, 17, 96, 121 }, [5] = { 33, 17, 97, 121 }, [6] = { 28, 18, 97, 121 }, [7] = { 30, 8, 98, 115 }, [8] = { 27, 10, 86, 121 }, [9] = { 23, 12, 91, 121 }, [10] = { 25, 12, 89, 121 }, [11] = { 25, 12, 89, 121 }, [12] = { 30, 11, 87, 121 }, [13] = { 41, 11, 89, 121 }, [14] = { 27, 19, 95, 121 }, [15] = { 27, 11, 86, 121 }, [16] = { 28, 7, 89, 121 }, [17] = { 28, 8, 92, 121 }, [18] = { 29, 7, 93, 121 }, [19] = { 32, 22, 99, 121 }, [20] = { 27, 19, 94, 121 }, [21] = { 23, 15, 90, 121 }, [22] = { 28, 16, 91, 121 }, [23] = { 29, 11, 88, 121 }, [24] = { 29, 11, 90, 121 }, [25] = { 31, 11, 89, 121 }, [26] = { 32, 11, 90, 121 }, [27] = { 31, 28, 91, 121 }, [28] = { 21, 25, 90, 121 }, [29] = { 24, 18, 88, 121 }, [30] = { 20, 16, 95, 121 }, [31] = { 19, 13, 92, 121 }, [32] = { 29, 14, 92, 121 }, [33] = { 25, 13, 87, 121 }, [34] = { 28, 13, 87, 121 } },
+				{ [0] = { 27, 47, 116, 121 }, [1] = { 34, 26, 97, 121 }, [2] = { 30, 18, 97, 121 }, [3] = { 30, 9, 90, 121 }, [4] = { 27, 18, 98, 121 }, [5] = { 32, 17, 97, 121 }, [6] = { 28, 17, 97, 121 }, [7] = { 32, 8, 97, 114 }, [8] = { 34, 17, 96, 121 }, [9] = { 33, 17, 97, 121 }, [10] = { 28, 18, 97, 121 }, [11] = { 30, 8, 98, 115 }, [12] = { 37, 10, 97, 121 }, [13] = { 30, 10, 88, 121 }, [14] = { 30, 10, 89, 121 }, [15] = { 31, 29, 96, 121 }, [16] = { 26, 5, 91, 109 }, [17] = { 29, 6, 92, 121 }, [18] = { 37, 3, 106, 107 }, [19] = { 29, 8, 102, 106 }, [20] = { 23, 27, 113, 118 }, [21] = { 13, 45, 115, 121 }, [22] = { 15, 42, 99, 121 }, [23] = { 28, 31, 100, 121 }, [24] = { 32, 20, 97, 121 }, [25] = { 30, 13, 89, 121 }, [26] = { 27, 10, 86, 121 }, [27] = { 23, 12, 91, 121 }, [28] = { 25, 12, 89, 121 }, [29] = { 25, 12, 89, 121 }, [30] = { 30, 11, 87, 121 }, [31] = { 41, 11, 89, 121 }, [32] = { 27, 19, 95, 121 }, [33] = { 27, 11, 86, 121 }, [34] = { 28, 7, 89, 121 }, [35] = { 28, 8, 92, 121 }, [36] = { 29, 7, 93, 121 }, [37] = { 32, 22, 99, 121 }, [38] = { 27, 19, 94, 121 }, [39] = { 23, 15, 90, 121 }, [40] = { 28, 16, 91, 121 }, [41] = { 29, 11, 88, 121 }, [42] = { 29, 11, 90, 121 }, [43] = { 31, 11, 89, 121 }, [44] = { 32, 11, 90, 121 }, [45] = { 25, 8, 88, 121 }, [46] = { 30, 12, 92, 121 }, [47] = { 30, 15, 90, 121 }, [48] = { 30, 14, 96, 121 }, [49] = { 29, 16, 96, 121 }, [50] = { 31, 28, 91, 121 }, [51] = { 21, 25, 90, 121 }, [52] = { 24, 18, 88, 121 }, [53] = { 20, 16, 95, 121 }, [54] = { 19, 13, 92, 121 }, [55] = { 29, 14, 92, 121 }, [56] = { 25, 13, 87, 121 }, [57] = { 28, 13, 87, 121 } },
 			},
 		},
 		[17] = { -- 17_vesper
@@ -24733,6 +24742,21 @@ function FighterView.new(model)
 	return self
 end
 
+-- hurt because a throw let go (not because they broke free of it, and not by a later hit), and the five drawings
+-- of the thrown strip are there
+function FighterView:Tumbling(age, now)
+	local d = self.Set.Anims.thrown
+	if not (self.ThrownFor and d and #d.Frames >= 5) then
+		return false
+	end
+	self.TumbleAt = self.TumbleAt or now - age
+	if self.ThrownFor < CB.Throw.Tech + CB.Throw.Swing or math.abs(now - age - self.TumbleAt) > 0.12 then
+		self.ThrownFor = nil
+		return false
+	end
+	return true
+end
+
 -- v2 art: which of the fighter's own animations, and which frame, for what the body is doing now.
 -- Fires the frame events it passes (FighterView.OnEvent).
 function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
@@ -24742,6 +24766,9 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 		if act ~= "dodge" then
 			self.Face = m:GetAttribute("Face") or self.Face
 		end
+	end
+	if act ~= "thrown" and act ~= "hurt" then
+		self.ThrownFor = nil
 	end
 	local tnow = DuelConfig.Now()
 	if act == "attack" and Moves.Get(m:GetAttribute("Move") or "") then
@@ -24765,6 +24792,15 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 		elseif act == "dodge" then
 			local dir = m:GetAttribute("ActionDir") or self.Face
 			name, t = (dir == self.Face) and "dodge_forward" or "dodge_back", age
+		elseif act == "hurt" and self:Tumbling(age, now) then
+			-- let go by a throw: the tumble goes on in the air (2, 3), hits the floor (4) and rolls up (5)
+			name, t = "thrown", age
+			if not grounded and not self.Floor then
+				i = age < CB.Throw.Roll and 2 or 3
+			else
+				self.Floor = self.Floor or now
+				i = now - self.Floor < CB.Throw.Slam and 4 or 5
+			end
 		elseif act == "hurt" then
 			-- (hit while crouching or by a low attack: the low reaction)
 			name, t = grounded and (m:GetAttribute("HitLow") and "hurt_low" or "hurt_light") or "hurt_air", age
@@ -24802,6 +24838,11 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 			return def, i
 		elseif act == "thrown" then
 			name, t = age < CB.Throw.Tech and "grabbed" or "thrown", age
+			self.ThrownFor, self.TumbleAt, self.Floor = age, nil, nil
+			local d = name == "thrown" and set.Anims.thrown
+			if d and #d.Frames >= 5 then -- held and swung: the first frame, then upside down as they are let go
+				i = age < CB.Throw.Tech + CB.Throw.Swing and 1 or 2
+			end
 		elseif act then
 			name, t = act, age
 		else
@@ -45283,11 +45324,33 @@ do
 		V2.New = { 555 }
 		SpriteSet.Reset()
 		set = SpriteSet.For(16)
-		check(set.New and #set.Anims.run.Frames == 8 and #set.Anims.grab_throw.Frames == 8 and set.Anims.heavy.Impact == 5 and set.Anims.heavy.Hit ~= nil and set.Sheets[key.New] == "rbxassetid://555", "uploaded: KAGE runs, hits and grabs with his own drawings")
+		check(set.New and #set.Anims.run.Frames == 8 and #set.Anims.grab_throw.Frames == 8 and #set.Anims.thrown.Frames == 5 and set.Anims.apex and set.Anims.crouch_block and set.Anims.heavy.Impact == 5 and set.Anims.heavy.Hit ~= nil and set.Sheets[key.New] == "rbxassetid://555", "uploaded: KAGE runs, hits and grabs with his own drawings")
 		check(set.Hurt[key.New] and next(set.Hurt[key.New]) ~= nil, "the new frames have body boxes")
 		check(key.Anims.run == nil, "the shared data is not changed by it")
 		local impact = SpriteSet.MoveFrame(set, "Heavy", MovesK.Get("Heavy").Startup + 0.001)
 		check(impact == set.Anims.heavy and select(2, SpriteSet.MoveFrame(set, "Heavy", MovesK.Get("Heavy").Startup + 0.001)) == 5, "HEAVY's biggest pose is on screen the moment it hits")
+		do -- the thrown strip: held, upside down, falling, flat, rolling up; breaking free or a later hit ends it
+			local FV = env.require(cfolder.FighterView)
+			local body = { GetAttribute = function() return nil end }
+			local T = DuelConfig.Combat.Throw
+			local function frames(list)
+				local view = setmetatable({ Set = set, Model = body, Face = 1 }, FV)
+				local out = {}
+				for _, s in ipairs(list) do
+					local def, i = view:FrameV2(s[1], s[2], { Name = "idle", Since = 0 }, s[3], s[4], E.Vector3.new(0, 0, 0), 0)
+					out[#out + 1] = (def == set.Anims.thrown and "T" or def == set.Anims.grabbed and "G" or "-") .. (def == set.Anims.thrown and i or "")
+				end
+				return table.concat(out, " ")
+			end
+			local rel = T.Tech + 0.42
+			local got = frames({ { "thrown", 0.05, true, 10.05 }, { "thrown", T.Tech + 0.02, false, 10.17 }, { "thrown", rel - 0.02, false, 10 + rel - 0.02 },
+				{ "hurt", 0.02, false, 11.02 }, { "hurt", 0.2, false, 11.2 }, { "hurt", 0.3, true, 11.3 }, { "hurt", 0.5, true, 11.5 } })
+			check(got == "G T1 T2 T2 T3 T4 T5", "a thrown KAGE is held, tumbles, hits the floor and rolls up (" .. got .. ")")
+			got = frames({ { "thrown", 0.05, true, 10.05 }, { "thrown", T.Tech - 0.01, true, 10.14 }, { "hurt", 0.02, true, 10.17 } })
+			check(got == "G G -", "breaking free of a grab is not a tumble (" .. got .. ")")
+			got = frames({ { "thrown", rel, false, 10 + rel }, { "hurt", 0.02, false, 11.02 }, { "hurt", 0.02, false, 11.4 } })
+			check(got == "T2 T2 -", "a new hit ends the tumble (" .. got .. ")")
+		end
 		DuelConfig.Art.V2[16] = nil
 		SpriteSet.Reset()
 	end

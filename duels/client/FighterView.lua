@@ -182,6 +182,21 @@ function FighterView.new(model)
 	return self
 end
 
+-- hurt because a throw let go (not because they broke free of it, and not by a later hit), and the five drawings
+-- of the thrown strip are there
+function FighterView:Tumbling(age, now)
+	local d = self.Set.Anims.thrown
+	if not (self.ThrownFor and d and #d.Frames >= 5) then
+		return false
+	end
+	self.TumbleAt = self.TumbleAt or now - age
+	if self.ThrownFor < CB.Throw.Tech + CB.Throw.Swing or math.abs(now - age - self.TumbleAt) > 0.12 then
+		self.ThrownFor = nil
+		return false
+	end
+	return true
+end
+
 -- v2 art: which of the fighter's own animations, and which frame, for what the body is doing now.
 -- Fires the frame events it passes (FighterView.OnEvent).
 function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
@@ -191,6 +206,9 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 		if act ~= "dodge" then
 			self.Face = m:GetAttribute("Face") or self.Face
 		end
+	end
+	if act ~= "thrown" and act ~= "hurt" then
+		self.ThrownFor = nil
 	end
 	local tnow = DuelConfig.Now()
 	if act == "attack" and Moves.Get(m:GetAttribute("Move") or "") then
@@ -214,6 +232,15 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 		elseif act == "dodge" then
 			local dir = m:GetAttribute("ActionDir") or self.Face
 			name, t = (dir == self.Face) and "dodge_forward" or "dodge_back", age
+		elseif act == "hurt" and self:Tumbling(age, now) then
+			-- let go by a throw: the tumble goes on in the air (2, 3), hits the floor (4) and rolls up (5)
+			name, t = "thrown", age
+			if not grounded and not self.Floor then
+				i = age < CB.Throw.Roll and 2 or 3
+			else
+				self.Floor = self.Floor or now
+				i = now - self.Floor < CB.Throw.Slam and 4 or 5
+			end
 		elseif act == "hurt" then
 			-- (hit while crouching or by a low attack: the low reaction)
 			name, t = grounded and (m:GetAttribute("HitLow") and "hurt_low" or "hurt_light") or "hurt_air", age
@@ -251,6 +278,11 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 			return def, i
 		elseif act == "thrown" then
 			name, t = age < CB.Throw.Tech and "grabbed" or "thrown", age
+			self.ThrownFor, self.TumbleAt, self.Floor = age, nil, nil
+			local d = name == "thrown" and set.Anims.thrown
+			if d and #d.Frames >= 5 then -- held and swung: the first frame, then upside down as they are let go
+				i = age < CB.Throw.Tech + CB.Throw.Swing and 1 or 2
+			end
 		elseif act then
 			name, t = act, age
 		else

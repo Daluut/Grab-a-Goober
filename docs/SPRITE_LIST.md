@@ -1,7 +1,7 @@
 # SPRITE LIST
 
 Made by `tools/sprite_list.py` from the art folders: run it again after adding strips and it updates itself.
-**Missing in all: 2651 frames, 155 for each fighter.** Art that is not a fighter strip is at the end (OTHER ART).
+**Missing in all: 2628 frames, 154 for each fighter.** Art that is not a fighter strip is at the end (OTHER ART).
 Every frame is 128 x 128, facing right, feet on row 120, body centred on column 64, about 112 px tall, at most 32 colours.
 Files go in `assets/fighters/<name>/<name>_<animation>.png`, one horizontal strip each. No mirrored copies.
 
@@ -9,7 +9,7 @@ Until a strip is drawn the game shows the closest one the fighter has (a labelle
 
 | Fighter | Strips drawn | Essentials missing | Later missing | Frames missing | Cutscene pictures missing |
 |---|---|---|---|---|---|
-| KAGE | 22 of 47 | 8 strips, 23 frames | 17 strips, 100 frames | 123 | 5 |
+| KAGE | 30 of 47 | 0 strips, 0 frames | 17 strips, 100 frames | 100 | 5 |
 | KODI | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | VOLT | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | GANTO | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
@@ -29,19 +29,11 @@ Until a strip is drawn the game shows the closest one the fighter has (a labelle
 
 ## KAGE
 
-Drawn: idle, walk, run, jump_start, rise, fall, land, crouch_idle, block, hurt_high, knockdown, light_1, light_2, light_3, heavy, grab_start, grab_miss, grab_connect, grab_throw, dash, victory, defeat.
+Drawn: idle, walk, run, turn, jump_start, rise, apex, fall, land, crouch_down, crouch_idle, block, crouch_block, hurt_high, hurt_low, knockdown, getup, light_1, light_2, light_3, heavy, grab_start, grab_miss, grab_connect, grab_throw, grabbed, thrown, dash, victory, defeat.
 Prompts: `docs/sprites/kage.md`
 
 | Animation | Frames | Tier | Poses | File | Victim sprite | Effect sheet | Used for |
 |---|---|---|---|---|---|---|---|
-| turn | 2 | essential | 1 body side-on, weight back; 2 facing the viewer, feet crossing | `kage_turn.png` (256 x 128) | - | - | turning round |
-| apex | 2 | essential | 1 knees tucked, cloth floating; 2 same, hair a pixel higher | `kage_apex.png` (256 x 128) | - | - | top of the jump |
-| crouch_down | 2 | essential | 1 half down; 2 fully down | `kage_crouch_down.png` (256 x 128) | - | - | going into a crouch |
-| crouch_block | 2 | essential | 1 crouched, guard across the shins; 2 same, pushed | `kage_crouch_block.png` (256 x 128) | - | - | low guard |
-| hurt_low | 3 | essential | 1 folded over the belly; 2 knee buckling; 3 recovering | `kage_hurt_low.png` (384 x 128) | - | - | hit in the legs or crouching |
-| getup | 4 | essential | 1 rolling onto a hand; 2 on one knee; 3 rising; 4 back in guard | `kage_getup.png` (512 x 128) | - | - | getting up |
-| grabbed | 3 | essential | 1 caught, eyes wide; 2 pulled forward on tiptoe, arms loose; 3 struggling. Generic: every fighter's grab uses it | `kage_grabbed.png` (384 x 128) | this IS the victim sprite | - | being held by anyone |
-| thrown | 5 | essential | 1 lifted, bent backwards; 2 upside down; 3 stretched out flying; 4 turning over; 5 about to land on the back | `kage_thrown.png` (640 x 128) | this IS the victim sprite | - | being thrown by anyone |
 | run_stop | 2 | later | 1 heels dug in, leaning back; 2 half back to guard | `kage_run_stop.png` (256 x 128) | - | dust | skidding to a stop |
 | hurt_air | 4 | later | 1 bent in half; 2 spinning; 3 upside down; 4 dropping back first | `kage_hurt_air.png` (512 x 128) | - | - | hit in the air |
 | knockback | 4 | later | 1 lifted off the heels; 2 flung back, arms ahead; 3 sliding on one foot; 4 catching balance | `kage_knockback.png` (512 x 128) | - | - | a heavy hit |

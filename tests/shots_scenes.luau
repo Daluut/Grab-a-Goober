@@ -596,6 +596,17 @@ scene("new art", function()
 		E.__STEP(k == 1 and 0.05 or 0.08)
 		shot("99_kage_grab_" .. k)
 	end
+	E.__STEP(2) -- the other way round: KAGE is thrown
+	put(1.6)
+	E.__STEP(0.3)
+	put(1.6)
+	cpu:SetAttribute("FrozenUntil", 0)
+	env.require(sfolder.Combat).Throw(cpu, -1)
+	cpu:SetAttribute("FrozenUntil", DuelConfig.Now() + 5)
+	for k = 1, 14 do
+		E.__STEP(k == 1 and 0.16 or 0.08)
+		shot(string.format("99_kage_thrown_%02d", k))
+	end
 	V2.New = was
 	env.require(RS.Duels.SpriteSet).Reset()
 	E.__STEP(2)

@@ -3137,11 +3137,33 @@ do
 		V2.New = { 555 }
 		SpriteSet.Reset()
 		set = SpriteSet.For(16)
-		check(set.New and #set.Anims.run.Frames == 8 and #set.Anims.grab_throw.Frames == 8 and set.Anims.heavy.Impact == 5 and set.Anims.heavy.Hit ~= nil and set.Sheets[key.New] == "rbxassetid://555", "uploaded: KAGE runs, hits and grabs with his own drawings")
+		check(set.New and #set.Anims.run.Frames == 8 and #set.Anims.grab_throw.Frames == 8 and #set.Anims.thrown.Frames == 5 and set.Anims.apex and set.Anims.crouch_block and set.Anims.heavy.Impact == 5 and set.Anims.heavy.Hit ~= nil and set.Sheets[key.New] == "rbxassetid://555", "uploaded: KAGE runs, hits and grabs with his own drawings")
 		check(set.Hurt[key.New] and next(set.Hurt[key.New]) ~= nil, "the new frames have body boxes")
 		check(key.Anims.run == nil, "the shared data is not changed by it")
 		local impact = SpriteSet.MoveFrame(set, "Heavy", MovesK.Get("Heavy").Startup + 0.001)
 		check(impact == set.Anims.heavy and select(2, SpriteSet.MoveFrame(set, "Heavy", MovesK.Get("Heavy").Startup + 0.001)) == 5, "HEAVY's biggest pose is on screen the moment it hits")
+		do -- the thrown strip: held, upside down, falling, flat, rolling up; breaking free or a later hit ends it
+			local FV = env.require(cfolder.FighterView)
+			local body = { GetAttribute = function() return nil end }
+			local T = DuelConfig.Combat.Throw
+			local function frames(list)
+				local view = setmetatable({ Set = set, Model = body, Face = 1 }, FV)
+				local out = {}
+				for _, s in ipairs(list) do
+					local def, i = view:FrameV2(s[1], s[2], { Name = "idle", Since = 0 }, s[3], s[4], E.Vector3.new(0, 0, 0), 0)
+					out[#out + 1] = (def == set.Anims.thrown and "T" or def == set.Anims.grabbed and "G" or "-") .. (def == set.Anims.thrown and i or "")
+				end
+				return table.concat(out, " ")
+			end
+			local rel = T.Tech + 0.42
+			local got = frames({ { "thrown", 0.05, true, 10.05 }, { "thrown", T.Tech + 0.02, false, 10.17 }, { "thrown", rel - 0.02, false, 10 + rel - 0.02 },
+				{ "hurt", 0.02, false, 11.02 }, { "hurt", 0.2, false, 11.2 }, { "hurt", 0.3, true, 11.3 }, { "hurt", 0.5, true, 11.5 } })
+			check(got == "G T1 T2 T2 T3 T4 T5", "a thrown KAGE is held, tumbles, hits the floor and rolls up (" .. got .. ")")
+			got = frames({ { "thrown", 0.05, true, 10.05 }, { "thrown", T.Tech - 0.01, true, 10.14 }, { "hurt", 0.02, true, 10.17 } })
+			check(got == "G G -", "breaking free of a grab is not a tumble (" .. got .. ")")
+			got = frames({ { "thrown", rel, false, 10 + rel }, { "hurt", 0.02, false, 11.02 }, { "hurt", 0.02, false, 11.4 } })
+			check(got == "T2 T2 -", "a new hit ends the tumble (" .. got .. ")")
+		end
 		DuelConfig.Art.V2[16] = nil
 		SpriteSet.Reset()
 	end
