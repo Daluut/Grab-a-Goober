@@ -9,6 +9,7 @@
 	Input.Take(action, window) -> true once if it was pressed within `window` seconds (input buffer)
 	Input.TakeJump / TakeAttack / TakeDodge (window), Input.JumpHeld(), Input.BlockHeld()   short forms
 	Input.Press(action) / Input.Release(action)   push presses in (touch buttons, tests)
+	Input.Run()   the touch pad pushed to its edge   Input.Simple   SIMPLE MODE is on
 	Input.SetEnabled(on)   off while a menu covers the fight: every key lets go, presses are ignored
 	Input.SetBlockToggle(on) (Settings > ACCESS > BLOCK: TOGGLE): one press raises the guard, the next lowers it
 	Input.History() -> { { Action, At }, ... } the last presses, oldest first (TRAINING's input display)
@@ -41,6 +42,8 @@ local history = {}
 local blockLatch = false
 Input.BlockToggle = false
 local HISTORY = 12
+Input.Simple = false -- SIMPLE MODE (touch): see TouchControls
+local TouchConfig = require(RS.Duels:WaitForChild("TouchConfig"))
 
 local function rebuild()
 	byKey = {}
@@ -96,6 +99,13 @@ function Input.Release(action)
 	end
 end
 
+-- the touch pad pushed to its edge: run (keys: a double tap)
+function Input.Run()
+	if held.Left or held.Right then
+		running = true
+	end
+end
+
 function Input.SetEnabled(on)
 	enabled = on and true or false
 	blockLatch = false
@@ -130,6 +140,9 @@ end
 
 function Input.Take(action, window)
 	action = ALIAS[action] or action
+	if window >= 0.1 and Input.Device == "Touch" then
+		window = math.max(window, TouchConfig.Buffer) -- (a thumb is less exact than a key)
+	end
 	if os.clock() - (pressedAt[action] or -math.huge) <= window then
 		pressedAt[action] = -math.huge
 		return true
@@ -184,7 +197,11 @@ end
 -- what the player is using right now; prompts follow it (Input.OnChanged fires when it changes)
 Input.Device = (UIS.TouchEnabled and not UIS.KeyboardEnabled) and "Touch" or "Keys"
 local TOUCH = { Left = "LEFT", Right = "RIGHT", Up = "SWIPE UP", Down = "DOWN", Jump = "JUMP", Light = "LIGHT", Heavy = "HEAVY", Block = "BLOCK",
-	Grab = "GRAB", Dodge = "DASH", Ability1 = "SKILL 1", Ability2 = "SKILL 2", Ultimate = "ULT", Burst = "BURST", Emote = "EMOTE", Pause = "PAUSE" }
+	Grab = "GRAB", Dodge = "DASH", Ability1 = "Q", Ability2 = "E", Ultimate = "R", Burst = "BURST", Emote = "EMOTE", Pause = "PAUSE" }
+
+function Input.TouchName(action)
+	return TOUCH[action] or string.upper(action)
+end
 
 function Input.SetDevice(d)
 	if d ~= Input.Device then

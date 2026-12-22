@@ -546,6 +546,7 @@ Kit.ReduceMotion = false
 -- Settings > ACCESS: softer full-screen flashes, larger text, colour-safe player colours
 Kit.ReduceFlash = false
 Kit.StillMenus = false -- SETTINGS > ACCESS > MENU MOTION STILL: menus without movement (reduced motion)
+Kit.ShakeScale = 1 -- SETTINGS: how much the screen shakes, 0..1 (0 also stills the menus: ReduceMotion)
 Kit.LiteFx = false -- SETTINGS > ACCESS > EFFECTS LITE: fewer stage particles, fewer effects at once (older phones)
 Kit.LargeText = false
 Kit.SafeColors = false
@@ -626,6 +627,53 @@ end
 pcall(watchView)
 Kit.sizeText = sizeText
 
+-- a cap in real pixels for one label (Phone.WholeWords); the same single constraint as Kit.cap
+function Kit.wordCap(t, px)
+	local c = t:FindFirstChild("A11yText")
+	if not c then
+		c = Instance.new("UITextSizeConstraint")
+		c.Name = "A11yText"
+		c.Parent = t
+	end
+	local low = math.min(Kit.LargeText and Kit.MinText or 1, px)
+	if c.MaxTextSize ~= px or c.MinTextSize ~= low then
+		c.MinTextSize = low
+		c.MaxTextSize = px
+	end
+end
+
+-- FIGHT TEXT: no TextScaled while a match runs (it is measured again at every change). The size is worked out once
+-- from the label's box and its longest text (letters; the pixel font is one em wide), and again only when the box
+-- changes. Without `longest` it follows the text itself.
+local fits = setmetatable({}, { __mode = "k" })
+function Kit.refit() -- (after a new layout: Phone.Step)
+	for t, fit in pairs(fits) do
+		if t.Parent then
+			fit()
+		end
+	end
+end
+function Kit.fixed(t, longest)
+	t.TextScaled, t.TextWrapped = false, false
+	local function fit()
+		local a = t.AbsoluteSize
+		if a.X > 0 and a.Y > 0 then
+			local n = longest or math.max(1, utf8.len(t.Text) or #t.Text)
+			local px = math.max(6, math.floor(math.min(a.Y, a.X / n)))
+			if t.TextSize ~= px then
+				t.TextSize = px
+			end
+		end
+	end
+	fits[t] = fit
+	t:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	if not longest then
+		t:GetPropertyChangedSignal("Text"):Connect(fit)
+	end
+	fit()
+	return t
+end
+
 -- FONT CHECK: the pixel font ships with Roblox, but if a device cannot load it every word would be invisible.
 -- Kit.CheckFont loads it once at the start; if that fails, every text (made already or later) uses a plain font
 -- that is always there.
@@ -670,11 +718,11 @@ function Kit.raise(root, z)
 	return root
 end
 
--- PHONE LAYOUT: a short screen (a phone held sideways) gets bigger menu rows, room for Roblox's buttons in
--- the top-left corner, and no keyboard hints when there is no keyboard
+-- PHONE LAYOUT: a short screen (a phone held sideways), or any device with a touch screen and no keyboard (a tablet),
+-- gets the touch layouts: bigger rows and buttons, room for Roblox's buttons in the top-left corner, no key hints
 function Kit.Compact()
 	local h = Kit.ViewHeight or 1080
-	return h > 0 and h < 560
+	return h > 0 and (h < 560 or Kit.TouchOnly())
 end
 function Kit.TouchOnly()
 	local ok, v = pcall(function()

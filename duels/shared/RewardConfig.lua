@@ -69,7 +69,7 @@ function Reward.Lines(c)
 		return out
 	end
 	if c.Forfeit and (c.Seconds or 0) < Reward.ShortSeconds then
-		add("Short", "ENDED TOO SOON: NO REWARD", 0, 0)
+		add("Short", "ENDED EARLY: NO REWARD", 0, 0)
 		return out
 	end
 	out.Rate = Reward.SameRate(c.Same)
@@ -89,7 +89,7 @@ function Reward.Lines(c)
 	if c.Clear then
 		add("Clear", "ARCADE CLEAR", Reward.Arcade.Clear[1], Reward.Arcade.Clear[2])
 		if c.FirstClear then
-			add("FirstClear", "FIRST CLEAR WITH THIS FIGHTER", Reward.Arcade.FirstClear[1], Reward.Arcade.FirstClear[2])
+			add("FirstClear", "FIRST FIGHTER CLEAR", Reward.Arcade.FirstClear[1], Reward.Arcade.FirstClear[2])
 		end
 	end
 	if c.Vip and out.Coins > 0 then
@@ -103,7 +103,7 @@ function Reward.Lines(c)
 	end
 	local room = math.max(0, Reward.DailyCap - (c.Today or 0))
 	if out.Coins > room then
-		add("Cap", "DAILY COIN LIMIT: LESS UNTIL TOMORROW", room + math.floor((out.Coins - room) * Reward.OverCap) - out.Coins)
+		add("Cap", "DAILY COIN LIMIT: LESS NOW", room + math.floor((out.Coins - room) * Reward.OverCap) - out.Coins)
 	end
 	return out
 end

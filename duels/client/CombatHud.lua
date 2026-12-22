@@ -258,6 +258,14 @@ local function buildSide(top, slot)
 	s.ComboHits = Kit.text(s.Combo, { Name = "Hits", Text = "", TextColor3 = C.Gold, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Size = UDim2.fromScale(1, 0.5), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	s.ComboDmg = Kit.text(s.Combo, { Name = "Damage", Text = "", TextColor3 = C.Paper, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.52), Size = UDim2.fromScale(0.8, 0.22), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	s.ComboCall = Kit.text(s.Combo, { Name = "Callout", Text = "", TextColor3 = C.Cyan, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.76), Size = UDim2.fromScale(0.9, 0.22), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	-- fight text: fixed sizes, worked out from the longest thing each label ever says
+	for t, n in pairs({ [s.CpuTag] = 3, [s.StateTag] = 8, [s.Name] = 6, [s.Call] = 12, [s.KoPct] = 4, [s.ComboHits] = 7, [s.ComboDmg] = 7, [s.ComboCall] = 12 }) do
+		Kit.fixed(t, n)
+	end
+	Kit.fixed(s.MeterText)
+	for i = 1, 3 do
+		Kit.fixed(s.Slots[i].Key)
+	end
 	return s
 end
 
@@ -289,6 +297,7 @@ function CombatHud.Build(hud)
 		local face = Kit.make("Frame", { Name = "Face", BackgroundColor3 = Color3.fromRGB(44, 28, 52), ClipsDescendants = true, AnchorPoint = Vector2.new(right and 0 or 1, 0), Position = UDim2.fromScale(right and 1.02 or -0.02, 0), Size = UDim2.fromScale(0.3, 1) }, f)
 		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, face)
 		Kit.make("UIStroke", { Color = neon, Thickness = 2 }, face)
+		Kit.fixed(name)
 		CombatHud.Partners[slot] = { Frame = f, Who = name, Fill = fill, Neon = neon, Face = face, Right = right }
 	end
 	-- centre: timer, round pips, pause
@@ -304,6 +313,8 @@ function CombatHud.Build(hud)
 	end
 	timer = Kit.text(clock, { Name = "Timer", Text = "--", TextColor3 = Color3.fromRGB(255, 240, 210), TextStrokeTransparency = 0, TextStrokeColor3 = LACQUER_DARK, Position = UDim2.fromScale(0.1, 0.08), Size = UDim2.fromScale(0.8, 0.6) })
 	CombatHud.RoundText = Kit.text(clock, { Name = "Round", Text = "", TextColor3 = BRASS, TextStrokeTransparency = 0, TextStrokeColor3 = LACQUER_DARK, Position = UDim2.fromScale(0.08, 0.72), Size = UDim2.fromScale(0.84, 0.18) })
+	Kit.fixed(timer, 2)
+	Kit.fixed(CombatHud.RoundText)
 	pips = {}
 	for slot = 1, 2 do
 		pips[slot] = {}
@@ -360,6 +371,8 @@ function CombatHud.Build(hud)
 	keys()
 	Input.OnChanged(keys)
 	tag.Text = "TRAINING   PAUSE FOR RESET, CPU MODE AND CPU LEVEL"
+	Kit.fixed(tag)
+	Kit.fixed(CombatHud.Keys)
 	CombatHud.Restyle(top)
 end
 
@@ -654,7 +667,14 @@ local function stepSide(s, m, now, dt, tnow)
 	end
 	s.Flash.BackgroundTransparency = math.min(1, s.Flash.BackgroundTransparency + dt * 5)
 	local shake = (s.ShakeUntil or 0) > now and (math.floor(now * 50) % 2 == 0 and 3 or -3) or 0
-	s.Port.Position = UDim2.new(s.Right and 1 or 0, shake, 0, 0)
+	-- (pushed from wherever its layout put it, and back)
+	if shake ~= 0 then
+		s.PortAt = s.PortAt or s.Port.Position
+		s.Port.Position = s.PortAt + UDim2.fromOffset(shake, 0)
+	elseif s.PortAt then
+		s.Port.Position = s.PortAt
+		s.PortAt = nil
+	end
 	-- meter
 	local meter = math.clamp((m:GetAttribute("Meter") or 0) / CB.MeterMax, 0, 1)
 	s.Meter += (meter - s.Meter) * math.min(1, dt * 8)
@@ -662,11 +682,11 @@ local function stepSide(s, m, now, dt, tnow)
 	local ready = meter >= 1
 	if ready and not s.Ready then
 		Kit.anim(0.4, function(t)
-			s.MeterBox.Size = UDim2.fromScale(0.22 * (1 + 0.12 * (1 - t)), 0.15 * (1 + 0.5 * (1 - t)))
+			s.MeterLine.Thickness = 2 + 4 * (1 - t)
 		end)
 	end
 	s.Ready = ready
-	s.MeterText.Text = ready and "ULTIMATE READY" or ""
+	s.MeterText.Text = ready and (Kit.Compact() and "READY" or "ULTIMATE READY") or ""
 	local blink = math.floor(now * 4) % 2 == 0
 	s.MeterText.TextColor3 = blink and PX.Yellow or PX.White
 	s.MeterFill.BackgroundColor3 = ready and (blink and PX.Yellow or PX.White) or PX.Ult
@@ -813,10 +833,10 @@ function CombatHud.Step(now, dt)
 			end
 		end
 		local round = MatchLink.Get("DuelRound") or 0
-		CombatHud.RoundText.Text = (roundEnd > 0 and round > 0) and ("ROUND " .. round) or ""
+		CombatHud.RoundText.Text = (roundEnd > 0 and round > 0) and ((Kit.Compact() and "RD " or "ROUND ") .. round) or ""
 	end
 	if ko then
-		tag.Visible = partner and (game:GetService("Players").LocalPlayer:GetAttribute("TutStep") or 0) == 0
+		tag.Visible = partner and not CombatHud.Touch and (game:GetService("Players").LocalPlayer:GetAttribute("TutStep") or 0) == 0
 	end
 end
 

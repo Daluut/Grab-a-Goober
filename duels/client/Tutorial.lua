@@ -76,6 +76,7 @@ local function draw()
 			g.Key.Text = ok and "OK" or Input.Label(goal[2])
 			g.Cap.BackgroundColor3 = ok and C.Gold or CREAM
 			g.What.Text = words(goal)
+			g.Cap.Size = UDim2.fromScale(Kit.Compact() and 0.8 or 0.56, 0.6)
 			g.What.TextColor3 = ok and C.Gold or CREAM
 			glow[goal[2]] = not ok or nil
 		end

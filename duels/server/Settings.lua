@@ -11,6 +11,7 @@
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
+local TouchConfig = require(RS.Duels:WaitForChild("TouchConfig"))
 local SafeStore = require(script.Parent:WaitForChild("SafeStore"))
 
 local Settings = { SaveGap = 6 }
@@ -19,7 +20,8 @@ local net
 local pending, lastWrite, cache, loaded = {}, {}, {}, {}
 
 -- only what we understand survives: { Keys = {action = keyName}, Pad = {...}, Sfx = n, Music = n, Ui = n, Voice = n,
--- ReduceMotion, ReduceFlash, BlockToggle, LargeText, SafeColors, LiteFx, StillMenus = bool }  (Ui and Voice are newer: a record without them keeps using its Sfx level for them)
+-- ReduceMotion, ReduceFlash, BlockToggle, LargeText, SafeColors, LiteFx, StillMenus = bool,
+-- Shake = 0..1, Quality = "Auto" | "Low" | "High", Touch = { Buttons, Opacity, Simple, Haptics } }  (Ui and Voice are newer: a record without them keeps using its Sfx level for them)
 function Settings.Clean(t)
 	if type(t) ~= "table" then
 		return nil
@@ -58,6 +60,25 @@ function Settings.Clean(t)
 		if type(t[k]) == "boolean" then
 			out[k] = t[k]
 		end
+	end
+	-- the touch buttons (TouchConfig), how much the screen shakes, and the graphics quality
+	if type(t.Touch) == "table" then
+		local O = TouchConfig.Opacity
+		out.Touch = { Buttons = TouchConfig.Clean(t.Touch.Buttons) }
+		if type(t.Touch.Opacity) == "number" and t.Touch.Opacity == t.Touch.Opacity then
+			out.Touch.Opacity = math.clamp(t.Touch.Opacity, O.Min, O.Max)
+		end
+		for _, k in ipairs({ "Simple", "Haptics" }) do
+			if type(t.Touch[k]) == "boolean" then
+				out.Touch[k] = t.Touch[k]
+			end
+		end
+	end
+	if type(t.Shake) == "number" and t.Shake == t.Shake then
+		out.Shake = math.clamp(t.Shake, 0, 1)
+	end
+	if type(t.Quality) == "string" and DuelConfig.Quality[t.Quality] then
+		out.Quality = t.Quality
 	end
 	return out
 end

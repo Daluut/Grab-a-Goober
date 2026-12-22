@@ -196,7 +196,7 @@ function PlayScreen.Build(router, stage)
 			-- LAST PLAYED: a gold tag on the corner
 			local last = Kit.slant(b, { Name = "Last", BackgroundColor3 = C.Gold, Visible = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 6), Size = UDim2.fromScale(big and 0.4 or 0.6, big and 0.12 or 0.15), ZIndex = 4 }, LEAN, 3)
 			Kit.text(last, { Name = "T", Text = "LAST PLAYED", TextColor3 = C.Ink, ZIndex = 4, Position = UDim2.fromScale(0.08, 0.2), Size = UDim2.fromScale(0.84, 0.6) })
-			local tile = { B = b, I = i, Home = b.Position, Band = band, IconSize = icon.Size, IconWide = icon.Position, Glow = glow, Plate = plate, Icon = icon, IconHome = icon.Position, Label = label, Desc = desc, EdgeT = edgeT, EdgeB = edgeB, Veil = veil, Last = last }
+			local tile = { B = b, I = i, Home = b.Position, Band = band, IconSize = icon.Size, IconWide = icon.Position, Glow = glow, Plate = plate, Icon = icon, IconHome = icon.Position, Label = label, Desc = desc, EdgeT = edgeT, EdgeB = edgeB, Veil = veil, Last = last, BigTile = big }
 			self.Tiles[i] = tile
 			b.MouseEnter:Connect(function()
 				if router.Current == "Play" and self.Cursor ~= i then
@@ -480,6 +480,8 @@ function PlayScreen.Build(router, stage)
 			Kit.slantFit(c.F, LEAN, 3)
 		end
 		for _, t in ipairs(self.Tiles) do
+			t.Last.Size = Kit.Compact() and UDim2.fromOffset(90, 26) or UDim2.fromScale(t.BigTile and 0.4 or 0.6, t.BigTile and 0.12 or 0.15)
+			t.Last.T.Text = Kit.Compact() and "LAST" or "LAST PLAYED"
 			Kit.slantFit(t.Last, LEAN, 3)
 		end
 		-- a phone: the tiles keep just their names, bigger (the panel on the left says what each mode is)

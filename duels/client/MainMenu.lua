@@ -325,7 +325,7 @@ function MainMenu.Build(router, stage)
 		local l = lines[self.NewsI]
 		self.NewsTag.Text = l[1]
 		Kit.slantColor(self.NewsTagPlate, l[1] == "DAILY" and C.Blue or C.Red)
-		self.NewsText.Text = l[2]
+		self.NewsText.Text = Kit.Compact() and l[2]:gsub("%s%s+", " ") or l[2]
 	end
 
 	function self:SetCursor(i, silent)
@@ -561,7 +561,9 @@ function MainMenu.Build(router, stage)
 		self.CardMain.Visible = not compact
 		self.PartyBox.Position = UDim2.fromScale(self.CardAt[1], compact and 0.27 or 0.185)
 		self.PartyBox.Size = compact and UDim2.fromScale(0.335, 0.16) or UDim2.fromScale(0.27, 0.085)
-		self.PartyHead.TextWrapped = false
+		self.PartyHead.TextWrapped = compact
+		self.PartyHead.Position, self.PartyHead.Size = UDim2.fromScale(0.21, compact and 0.1 or 0.14), UDim2.fromScale(0.77, compact and 0.8 or 0.34)
+		self.PartyLine.Visible = not compact
 		show.Position, show.Size = UDim2.fromScale(compact and 0.82 or 0.72, compact and 0.82 or 0.82), compact and UDim2.fromScale(0.34, 0.33) or UDim2.fromScale(0.38, 0.33)
 		self.CardName.Size = UDim2.fromScale(0.62, compact and 0.24 or 0.22)
 		lvl.Position, lvl.Size = UDim2.fromScale(0.33, compact and 0.36 or 0.57), UDim2.fromScale(compact and 0.24 or 0.16, compact and 0.25 or 0.17)
@@ -571,10 +573,10 @@ function MainMenu.Build(router, stage)
 			t.Size = UDim2.fromScale(0.24, compact and 0.19 or 0.13)
 		end
 		news.Visible = true
-		news.Position, news.Size = UDim2.fromScale(compact and 0.65 or 0.49, compact and 0.85 or 0.885), UDim2.fromScale(compact and 0.35 or 0.4, compact and 0.14 or 0.06)
+		news.Position, news.Size = UDim2.fromScale(compact and 0.645 or 0.49, compact and 0.8 or 0.885), UDim2.fromScale(compact and 0.355 or 0.4, compact and 0.195 or 0.06)
 		self.NewsTagPlate.Visible = not compact
 		self.NewsText.TextWrapped = compact
-		self.NewsText.Position, self.NewsText.Size = UDim2.fromScale(compact and 0.05 or 0.28, compact and 0.08 or 0.24), UDim2.fromScale(compact and 0.93 or 0.7, compact and 0.86 or 0.52)
+		self.NewsText.Position, self.NewsText.Size = UDim2.fromScale(compact and 0.04 or 0.28, compact and 0.01 or 0.24), UDim2.fromScale(compact and 0.96 or 0.7, compact and 0.98 or 0.52)
 		sparkBox.Position, sparkBox.Size = L.LogoPos, L.LogoSize
 		logo.Size = L.LogoSize
 		self.LayoutNow = L

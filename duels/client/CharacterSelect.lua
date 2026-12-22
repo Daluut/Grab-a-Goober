@@ -994,6 +994,7 @@ function CharacterSelect.Build(router, stage)
 			return
 		end
 		self.LaidFor = st
+		self.Phone = Kit.Compact() -- (a phone: Phone.lua places the panels)
 		local vp = st
 		local gridW = 0.43
 		local top = 0.11
@@ -1005,22 +1006,28 @@ function CharacterSelect.Build(router, stage)
 		else
 			H = W / aspect
 		end
-		self.Grid.Position = UDim2.fromScale(0.03, top)
-		self.Grid.Size = UDim2.fromScale(W / vp.X, H / vp.Y)
+		if not self.Phone then
+			self.Grid.Position = UDim2.fromScale(0.03, top)
+			self.Grid.Size = UDim2.fromScale(W / vp.X, H / vp.Y)
+		end
 		local below = top + H / vp.Y
 		local colW = math.max(W / vp.X, 0.3)
 		local L = { MastY = below + 0.02, SkinY = below + 0.085, InfoX = 0.715, InfoY = 0.11, ColW = colW }
 		self.L = L
-		self.MasteryBox.Size = UDim2.fromScale(colW - 0.01, 0.055)
-		self.MasteryBox.Position = UDim2.fromScale(0.035, L.MastY)
-		self.SkinBox.Size = UDim2.fromScale(colW - 0.01, 0.06)
-		self.SkinBox.Position = UDim2.fromScale(0.035, L.SkinY)
-		self.Info.Size = UDim2.fromScale(0.26, 0.78)
-		self.Info.Position = UDim2.fromScale(L.InfoX, L.InfoY)
 		-- the showcase: between the left column and the info panel, nearly the full height
-		local left = 0.03 + colW + 0.02
-		self.ShowBox.Position = UDim2.fromScale(left, 0.09)
-		self.ShowBox.Size = UDim2.fromScale(L.InfoX - 0.015 - left, 0.86)
+		local left = self.Phone and 0.55 or 0.03 + colW + 0.02
+		if self.Phone then
+			L.InfoX = 0.7
+		else
+			self.MasteryBox.Size = UDim2.fromScale(colW - 0.01, 0.055)
+			self.MasteryBox.Position = UDim2.fromScale(0.035, L.MastY)
+			self.SkinBox.Size = UDim2.fromScale(colW - 0.01, 0.06)
+			self.SkinBox.Position = UDim2.fromScale(0.035, L.SkinY)
+			self.Info.Size = UDim2.fromScale(0.26, 0.78)
+			self.Info.Position = UDim2.fromScale(L.InfoX, L.InfoY)
+			self.ShowBox.Position = UDim2.fromScale(left, 0.09)
+			self.ShowBox.Size = UDim2.fromScale(L.InfoX - 0.015 - left, 0.86)
+		end
 		-- the diagonal band sits behind the fighter, centred on the showcase. It leans 8 degrees and its outer
 		-- 22% each side is faded out, so its visible part ends before the info panel even at the top of the screen
 		-- (it used to be 1.5x the showcase and lean 14 degrees, and ran into the name banner)
@@ -1073,6 +1080,16 @@ function CharacterSelect.Build(router, stage)
 		end
 		local e = now - (self.T0 or now - 10)
 		local L = self.L or {}
+		if self.Phone then
+			e = math.max(e, 1)
+			self.Settled = true
+			for i, t in ipairs(self.Tiles) do
+				if not self.PhoneTiles then
+					t.Scale.Scale = i == self.Cursor and 1.1 or 1
+				end
+			end
+			self.PhoneTiles = true
+		end
 		if e < 1 then -- ENTRANCE: the info panel slides in from the right, the bars from the left, tiles pop up
 			local ti = outCubic(e / 0.4)
 			self.Info.Position = UDim2.fromScale((L.InfoX or 0.715) + 0.32 * (1 - ti), L.InfoY or 0.11)

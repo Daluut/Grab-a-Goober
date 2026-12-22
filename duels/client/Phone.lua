@@ -9,12 +9,14 @@
 	Phone.Specs[screen] = {
 	  Box = "Stage.Box",                       the panel that becomes the whole screen
 	  Pages = { Name = { x, y, w, h, tall } }  scrolling areas; tall = height of what is inside (number or fn(box))
-	  Put = { { "Path", x, y, w, h, In = "Page", Wrap = true, Left = true, Kids = { Name = { x, y, w, h } } } }
+	  Put = { { "Path", x, y, w, h, In = "Page", Wrap = true, Left = true, Fit = true (refit a slanted Plate), Kids = { Name = { x, y, w, h } } } }
 	          "Row#" = Row1, Row2 ... ("Map_*" = every Map_ in order): x, y, w, h may come from At = fn(i)
 	          a button's Label fills it unless Kids says otherwise
 	  Away = { "Path" }                        not shown on a phone
 	}
 	Phone.Apply(name, frame)   lay a screen out for the size it has now (cheap when nothing changed)
+	  At = { x, y, w, h }                      a window: its own place on the canvas instead of the whole screen
+	  Squash = true                            the fight HUD: moves in when Roblox's own buttons need more room
 	Phone.On() -> bool         Phone.HeadX() -> where the header may start (canvas units)
 ]]
 local GuiService = game:GetService("GuiService")
@@ -65,11 +67,80 @@ local function pairsOf(list)
 	end
 	return out
 end
-local AUDIO, ACCESS = pairsOf({ "Music", "Sfx", "Voice", "Ui", "Shake" }), pairsOf({ "ReduceFlash", "BlockToggle", "LargeText", "SafeColors", "LiteFx", "StillMenus", "OneHanded" })
+local AUDIO, ACCESS = pairsOf({ "Music", "Sfx", "Voice", "Ui", "Shake" }), pairsOf({ "ReduceFlash", "BlockToggle", "LargeText", "SafeColors", "StillMenus", "OneHanded", "Quality" })
+local TOUCH = pairsOf({ "Simple", "Haptics" })
+TOUCH.EditKey, TOUCH.Btn_Edit = { 4, 124, 330, 16, Left = true }, { 344, 110, 270, 48 }
+TOUCH.TouchNote = { 4, 170, 610, 100, Wrap = true, Left = true }
 AUDIO.AudioNote = { 4, 276, 610, 52, Wrap = true, Left = true }
 ACCESS.OneHandedNote = { 4, 384, 610, 72, Wrap = true, Left = true }
 
+-- THE FIGHT: portrait, bar, meter and name of each side under the top edge, the clock in the middle, PAUSE in the
+-- right corner; the cooldowns are on the touch buttons themselves
+local function hudSide(i)
+	local r = i == 2
+	local function at(x, y, w, h, kids)
+		return { "", r and Phone.W - x - w or x, y, w, h, Squash = true, Kids = kids }
+	end
+	local list = {
+		Portrait = at(120, 4, 44, 44, { CpuTag = { 0, 0, 44, 15 }, State = { 0, 29, 44, 15 } }), Bar = at(168, 5, 118, 16), Ko = at(168, 0, 118, 24), Meter = at(168, 25, 90, 18), Guard = at(168, 44, 90, 3),
+		FighterName = at(168, 48, 118, 15), Call = at(120, 84, 172, 15),
+		Combo = { "", r and 456 or 8, 100, 176, 66, Kids = { Hits = { 0, 0, 176, 26 }, Damage = { 0, 29, 176, 16 }, Callout = { 0, 48, 176, 15 } } },
+	}
+	local out = {}
+	for k, e in pairs(list) do
+		e[1] = k .. i
+		table.insert(out, e)
+	end
+	table.insert(out, { "Pip" .. i .. "_1", r and 372 or 258, 28, 10, 10, Squash = true })
+	table.insert(out, { "Pip" .. i .. "_2", r and 358 or 272, 28, 10, 10, Squash = true })
+	table.insert(out, { "Partner" .. (i + 2), r and 352 or 120, 65, 168, 20, Kids = { Who = { 4, 0, 160, 14 }, Back = { 4, 14, 160, 5 }, Face = { r and 170 or -22, 0, 20, 20 } } })
+	return out
+end
+local HUD = { { "Clock", 290, 2, 60, 46, Kids = { Timer = { 4, 3, 52, 25 }, Round = { 1, 29, 58, 15 } } }, { "Btn_PAUSE", 586, 4, 48, 48 } }
+for i = 1, 2 do
+	for _, e in ipairs(hudSide(i)) do
+		table.insert(HUD, e)
+	end
+end
+
 Phone.Specs = {
+	Hud = { Box = "", Away = { "Ability1_#", "Ability2_#", "Ability3_#", "Plate" }, Put = HUD },
+	TrainingPanel = { Box = "", Away = { "Inputs" }, Put = { { "Frames", 160, 84, 320, 62, Kids = { Title = { 8, 4, 150, 15 }, Result = { 160, 4, 152, 15 }, Body = { 8, 24, 304, 34, Wrap = true } } } } },
+	Pause = { Box = "", Put = { { "Title", 180, 12, 280, 26 } } }, -- (its buttons: Menu.LayoutPause)
+	Results = { Box = "", Away = { "Stats.HeadBar" }, Put = {
+		{ "Outcome", 120, 8, 400, 22 }, { "WinnerTitle", 120, 88, 400, 15 },
+		{ "Spot", -21, 108, 256, 216 }, { "Rings", 17, 126, 180, 180 }, { "ArtBox", -2, 103, 218, 180 }, { "VictoryFx", -53, 54, 320, 238 }, { "Step1", 43, 279, 128, 13 }, { "Step2", 24, 290, 166, 13 }, { "Step3", 5, 301, 205, 14 },
+		{ "Stats", 236, 112, 396, 74, Kids = { S11 = { 40, 5, 120, 15 }, S12 = { 180, 5, 90, 15 }, S13 = { 290, 5, 100, 15 }, Row2 = { 4, 22, 388, 24 }, Row3 = { 4, 48, 388, 24 },
+			S21 = { 40, 26, 120, 16 }, S22 = { 180, 26, 90, 16 }, S23 = { 290, 26, 100, 16 }, S31 = { 40, 52, 120, 16 }, S32 = { 180, 52, 90, 16 }, S33 = { 290, 52, 100, 16 } } },
+		{ "Rewards", 236, 192, 396, 108, Kids = { Head = { 0, 0, 396, 20, Kids = { Title = { 6, 3, 104, 14 }, Total = { 116, 3, 274, 14 } } }, List = { 6, 22, 384, 84 } } },
+		{ "Btn_REMATCH", 8, 306, 150, 50 }, { "Btn_CHARACTERS", 166, 306, 158, 50 }, { "Btn_MAINMENU", 332, 306, 150, 50 }, { "Btn_REPORT", 490, 306, 142, 50 },
+	} },
+	StageCard = { Box = "", At = { 20, 64, 600, 64 }, Away = { "Kicker" }, Put = { { "MapName", 14, 6, 570, 32 }, { "Tagline", 14, 46, 580, 15 } } },
+	Tutorial = { Box = "", At = { 56, 60, 476, 122 }, Put = { { "Head", 10, 8, 340, 15 }, { "Objective", 10, 28, 456, 36, Wrap = true } } },
+	Confirm = { Box = "", At = { 50, 60, 540, 230 }, Put = { { "Title", 16, 14, 508, 26 }, { "Body", 16, 50, 508, 92, Wrap = true } } },
+	Report = { Box = "", At = { 2, 0, 636, 360 }, Put = {
+		{ "Title", 124, 14, 380, 24 }, { "Who", 14, 54, 100, 15 }, { "Btn_WHO#", At = cells(14, 72, 198, 48, 7, 3), Wrap = true }, { "Why", 14, 126, 100, 15 },
+		{ "Btn_Reason#", At = cells(14, 144, 198, 48, 7, 3), Wrap = true }, { "Note", 14, 250, 608, 30 }, { "Answer", 14, 284, 608, 15 },
+		{ "Btn_CLOSE", 14, 304, 150, 48 }, { "Btn_SEND", 440, 304, 182, 48 }, { "Roblox", 172, 304, 260, 48, Wrap = true },
+	} },
+	Queue = { Box = "", At = { 140, 56, 360, 146 }, Put = {} },
+	TutorialPrompt = { Box = "", Away = { "Btn_PLAYTUTORIAL.KeyCap", "Btn_SKIP.KeyCap" }, At = { 80, 60, 480, 240 }, Put = { { "Line", 20, 58, 440, 40, Wrap = true }, { "Line2", 20, 106, 440, 50, Wrap = true }, { "Btn_PLAYTUTORIAL", 14, 180, 222, 50, Kids = { Label = { 8, 16, 206, 18 } } }, { "Btn_SKIP", 244, 180, 222, 50, Kids = { Label = { 8, 16, 206, 18 } } } } },
+	Select = {
+		Box = "Stage", -- (the grid's tiles keep their own places inside it)
+		Away = { "Grid.Tile#.Accent.NameTag", "Grid.Tile#.P1", "Mastery", "Header.Mode", "Header.P1Badge", "Hint", "Info.StatSpeed", "Info.Stat*", "Info.Bar*", "Info.LoreKey", "Info.FighterBio", "Info.Rule*", "Info.StyleKey", "Info.DifficultyKey", "Btn_BACK.KeyCap", "Btn_CONFIRM.KeyCap", "Btn_FAVOURITE.KeyCap", "Btn_BACK.Icon" },
+		Put = {
+			{ "Header", 0, 0, 640, 50, Kids = { Title = { 124, 15, 380, 20, Left = true } } },
+			{ "Btn_BACK", 516, 2, 116, 48, Fit = true },
+			{ "Grid", 8, 56, 340, 240 },
+			{ "Skins", 8, 302, 340, 54, Kids = { Head = { 8, 20, 70, 16, Left = true }, ["Swatch#"] = { At = cells(84, 3, 48, 48, 6, 2) }, Note = { 192, 8, 144, 16, Left = true }, Hint = { 192, 28, 144, 18, Left = true, Wrap = true } } },
+			{ "Showcase", 350, 56, 116, 296 },
+			{ "Info", 440, 56, 198, 240, Kids = {
+				Banner = { 4, 6, 180, 34 }, NameClip = { 8, 8, 176, 30 }, FighterTitle = { 10, 42, 172, 16, Left = true }, FighterStyle = { 2, 60, 196, 16, Left = true }, FighterDifficulty = { 10, 76, 172, 16, Left = true },
+			} },
+			{ "Info.Ability#", At = rows(4, 94, 180, 48, 0.5), Kids = { Key = { 4, 11, 26, 26 }, AbilityName = { 50, 3, 128, 30, Left = true, Wrap = true }, MoveType = { 50, 32, 128, 14, Left = true } } },
+			{ "Btn_CONFIRM", 440, 302, 194, 54, Fit = true, Kids = { Label = { 60, 17, 128, 20 } } }, { "Btn_FAVOURITE", 440, 302, 194, 54, Fit = true, Kids = { Label = { 46, 18, 142, 18 } } },
+		},
+	},
 	Progress = {
 		Box = "Stage.Box",
 		Pages = { Body = { 8, 58, 624, 298, 652 } },
@@ -111,12 +182,13 @@ Phone.Specs = {
 			local c, a = box:FindFirstChild("Controls", true), box:FindFirstChild("Access", true)
 			return c and c.Visible and 1000 or (a and a.Visible and 470 or 330)
 		end } },
-		Away = { "HeadIcon", "Hint", "Audio.Level#", "Audio.Stripe#", "Access.Stripe#", "Controls.Stripe" },
+		Away = { "HeadIcon", "Hint", "Audio.Level#", "Audio.Stripe#", "Access.Stripe#", "TouchTab.Stripe#", "Controls.Stripe" },
 		Put = {
 			title("Title", 150), back(), { "Btn_RESET", 290, 4, 222, 48 },
-			{ "Tab_AUDIO", 8, 58, 202, 48 }, { "Tab_ACCESS", 219, 58, 202, 48 }, { "Tab_CONTROLS", 430, 58, 202, 48 },
+			{ "Tab_AUDIO", 8, 58, 150, 48 }, { "Tab_ACCESS", 166, 58, 150, 48 }, { "Tab_CONTROLS", 324, 58, 150, 48 }, { "Tab_TOUCH", 482, 58, 150, 48 },
 			{ "Audio", 0, 0, 624, 330, In = "Body", Kids = AUDIO },
 			{ "Access", 0, 0, 624, 470, In = "Body", Kids = ACCESS },
+			{ "TouchTab", 0, 0, 624, 330, In = "Body", Kids = TOUCH },
 			{ "Controls", 0, 0, 624, 1000, In = "Body", Kids = { HeadAction = { 4, 2, 280, 16, Left = true }, HeadKey = { 300, 2, 150, 16 }, HeadPad = { 460, 2, 160, 16 } } },
 			{ "Controls.Name_*", At = rows(4, 42, 290, 16, 36), Left = true }, { "Controls.Key_*", At = rows(300, 26, 150, 48, 4) }, { "Controls.Pad_*", At = rows(460, 42, 160, 16, 36) },
 			{ "Clash", 8, 298, 624, 58, Kids = { Text = { 10, 4, 330, 50, Wrap = true, Left = true }, Btn_SWAP = { 350, 5, 130, 48 }, Btn_CANCEL = { 486, 5, 130, 48 } } },
@@ -176,12 +248,12 @@ Phone.Specs = {
 				CreateHelp = { 10, 76, 290, 40, Wrap = true }, JoinTitle = { 324, 0, 290, 18 }, CodeBox = { 324, 24, 160, 48 }, Rules = { 10, 140, 604, 100, Wrap = true } } },
 			{ "Out.Btn_CREATE", 10, 16, 290, 56 }, { "Out.Btn_JOIN", 494, 24, 120, 48 },
 			{ "In", 0, 0, 624, 850, In = "Lobby" },
-			{ "In.CodeBar", 0, 0, 400, 56, Kids = { CodeKey = { 8, 20, 50, 16, Left = true }, Code = { 62, 12, 100, 32, Left = true }, ModeTag = { 166, 16, 54, 24 } } }, { "In.CodeBar.Btn_INVITEFRIENDS", 226, 4, 170, 48 },
+			{ "In.CodeBar", 0, 0, 400, 56, Kids = { CodeKey = { 6, 20, 62, 16, Left = true }, Code = { 72, 12, 94, 32, Left = true }, ModeTag = { 166, 16, 54, 24 } } }, { "In.CodeBar.Btn_INVITEFRIENDS", 226, 4, 170, 48 },
 			{ "In.Btn_START", 410, 0, 210, 56 }, { "In.Status", 0, 64, 616, 16, Left = true },
 			{ "In.Btn_PLAN*", At = cells(0, 86, 201, 48, 8, 3) },
 			{ "In.Side1", 0, 142, 306, 210, Kids = { Title = { 8, 4, 290, 18 } } }, { "In.Side2", 314, 142, 306, 210, Kids = { Title = { 8, 4, 290, 18 } } },
-			{ "In.Side1.Seat#", At = rows(4, 28, 298, 86, 6), Kids = { FaceBox = { 14, 10, 66, 66 }, Who = { 88, 8, 120, 18, Left = true }, Host = { 212, 8, 82, 15 }, Fighter = { 88, 34, 120, 44, Wrap = true, Left = true }, Btn_KICK = { 212, 32, 82, 48 } } },
-			{ "In.Side2.Seat#", At = rows(4, 28, 298, 86, 6), Kids = { FaceBox = { 14, 10, 66, 66 }, Who = { 88, 8, 120, 18, Left = true }, Host = { 212, 8, 82, 15 }, Fighter = { 88, 34, 120, 44, Wrap = true, Left = true }, Btn_KICK = { 212, 32, 82, 48 } } },
+			{ "In.Side1.Seat#", At = rows(4, 28, 298, 86, 6), Kids = { FaceBox = { 14, 10, 66, 66 }, Who = { 88, 6, 116, 18, Left = true }, Host = { 206, 7, 90, 16 }, Fighter = { 88, 28, 116, 54, Wrap = true, Left = true }, Btn_KICK = { 212, 32, 82, 48 } } },
+			{ "In.Side2.Seat#", At = rows(4, 28, 298, 86, 6), Kids = { FaceBox = { 14, 10, 66, 66 }, Who = { 88, 6, 116, 18, Left = true }, Host = { 206, 7, 90, 16 }, Fighter = { 88, 28, 116, 54, Wrap = true, Left = true }, Btn_KICK = { 212, 32, 82, 48 } } },
 			{ "In.Btn_FIGHTER", 0, 360, 201, 48 }, { "In.Btn_LEAVE", 209, 360, 201, 48 }, { "In.Btn_SIDE", 418, 360, 201, 48 },
 			{ "In.Btn_MODE", 0, 414, 201, 48 }, { "In.Btn_MAP", 209, 414, 410, 48 },
 			{ "In.Server", 0, 470, 620, 372, Kids = { Title = { 8, 8, 600, 18 }, NoOne = { 30, 70, 560, 60, Wrap = true } } },
@@ -268,7 +340,6 @@ local function build(name, frame)
 		end
 	end
 	keep(box)
-	S.Aspect = box:FindFirstChildOfClass("UIAspectRatioConstraint")
 	for id in pairs(spec.Pages or {}) do
 		local page = Kit.make("ScrollingFrame", { Name = "Phone" .. id, BackgroundTransparency = 1, Visible = false, ScrollBarThickness = 6, ScrollBarImageColor3 = Kit.C.Gold, CanvasSize = UDim2.new(), ClipsDescendants = true, ZIndex = box.ZIndex + 1 }, box)
 		pcall(function()
@@ -280,21 +351,34 @@ local function build(name, frame)
 	end
 	S.Aside = Kit.make("Frame", { Name = "PhoneAside", Visible = false, BackgroundTransparency = 1 }, box)
 	-- one flat list of { Object, x, y, w, h (canvas units), parent's size }
-	S.Items, S.Away = {}, {}
+	S.Items, S.Away, S.Fixed = {}, {}, {}
+	for _, rule in ipairs(box:GetChildren()) do
+		if rule:IsA("UIAspectRatioConstraint") or rule:IsA("UISizeConstraint") then
+			S.Fixed[rule] = box
+		end
+	end
 	for _, path in ipairs(spec.Away or {}) do
 		for _, o in ipairs(resolve(box, path)) do
 			keep(o)
 			table.insert(S.Away, o)
 		end
 	end
-	local size = { [box] = { Phone.W, Phone.H } }
+	local size = { [box] = spec.At and { spec.At[3], spec.At[4] } or { Phone.W, Phone.H } }
 	local function put(o, e, x, y, w, h, within)
 		keep(o)
+		local fixed = o:FindFirstChildOfClass("UIAspectRatioConstraint")
+		if fixed and o ~= box then
+			S.Fixed[fixed] = o -- (its own shape rule would fight the phone place)
+		end
 		size[o] = { w, h }
 		table.insert(S.Items, { O = o, X = x, Y = y, W = w, H = h, E = e, In = within, Up = not within and o.Parent or nil })
 		for k, kid in pairs(e.Kids or {}) do
 			for _, c in ipairs(resolve(o, k)) do
-				put(c, kid, kid[1], kid[2], kid[3], kid[4])
+				local x, y, w2, h2 = kid[1], kid[2], kid[3], kid[4]
+				if kid.At then
+					x, y, w2, h2 = kid.At(tonumber(c.Name:match("%d+$")) or 1)
+				end
+				put(c, kid, x, y, w2, h2)
 			end
 		end
 		local label = o:IsA("GuiButton") and child(o, "Label")
@@ -332,6 +416,17 @@ local function place(o, pos, size)
 	end
 end
 
+-- wrapped text that is scaled to fit may break a long word over two lines: cap it so the longest word fits on one
+-- (the pixel font is one em wide a letter)
+function Phone.WholeWords(t, px)
+	local longest = 1
+	for word in string.gmatch(t.Text, "%S+") do
+		longest = math.max(longest, utf8.len(word) or #word)
+	end
+	local cap = math.max(Kit.Compact() and 14 or 8, math.floor(px / longest))
+	Kit.wordCap(t, cap)
+end
+
 local function lay(S)
 	local box, spec = S.Box, S.Spec
 	if not S.On then
@@ -339,20 +434,36 @@ local function lay(S)
 		for _, o in ipairs(S.Away) do
 			o.Parent = S.Aside
 		end
+		for rule in pairs(S.Fixed) do
+			rule.Parent = nil
+		end
 	end
-	box.AnchorPoint = Vector2.new(0.5, 0.5)
-	if not same(box.Size, UDim2.fromScale(1, 1)) then
-		box.Size = UDim2.fromScale(1, 1)
+	local a, k, ox, oy
+	if spec.At then -- a window over the screen: its own place on the canvas
+		a = box.Parent.AbsoluteSize
+		k = math.min(a.X / Phone.W, a.Y / Phone.H)
+		if k <= 0 then
+			return
+		end
+		place(box, UDim2.fromOffset((a.X - Phone.W * k) / 2 + spec.At[1] * k, (a.Y - Phone.H * k) / 2 + spec.At[2] * k), UDim2.fromOffset(spec.At[3] * k, spec.At[4] * k))
+		ox, oy = 0, 0
+	else
+		if box.AnchorPoint ~= Vector2.new(0.5, 0.5) then
+			box.AnchorPoint = Vector2.new(0.5, 0.5)
+		end
+		if not same(box.Size, UDim2.fromScale(1, 1)) then
+			box.Size = UDim2.fromScale(1, 1)
+		end
+		if not box:GetAttribute("Entering") and not same(box.Position, UDim2.fromScale(0.5, 0.5)) then
+			box.Position = UDim2.fromScale(0.5, 0.5)
+		end
+		a = box.AbsoluteSize
+		k = math.min(a.X / Phone.W, a.Y / Phone.H)
+		if k <= 0 then
+			return
+		end
+		ox, oy = (a.X - Phone.W * k) / 2, (a.Y - Phone.H * k) / 2
 	end
-	if not box:GetAttribute("Entering") then
-		box.Position = UDim2.fromScale(0.5, 0.5)
-	end
-	local a = box.AbsoluteSize
-	local k = math.min(a.X / Phone.W, a.Y / Phone.H)
-	if k <= 0 then
-		return
-	end
-	local ox, oy = (a.X - Phone.W * k) / 2, (a.Y - Phone.H * k) / 2
 	for id, page in pairs(S.Pages) do
 		local p = spec.Pages[id]
 		local tall = type(p[5]) == "function" and p[5](box) or p[5]
@@ -379,10 +490,24 @@ local function lay(S)
 			if it.E.Head and x < headX then
 				w -= headX - x
 				x = headX
+			elseif it.E.Squash then -- the fight HUD: both sides move in together, clear of Roblox's buttons
+				local edge = math.max(120, headX - ox / k)
+				local f = (286 - edge) / (286 - 120)
+				local function to(v)
+					return v <= 286 and 286 - (286 - v) * f or (v >= 354 and 354 + (v - 354) * f or v)
+				end
+				x, w = to(x), to(x + w) - to(x)
 			end
 			place(o, UDim2.fromOffset(ox + x * k, oy + it.Y * k), UDim2.fromOffset(w * k, it.H * k))
 		elseif it.Of then
 			place(o, UDim2.fromScale(it.X / it.Of[1], it.Y / it.Of[2]), UDim2.fromScale(it.W / it.Of[1], it.H / it.Of[2]))
+		end
+		if it.E.Wrap and o:IsA("TextLabel") then
+			Phone.WholeWords(o, it.W * k)
+		end
+		if it.E.Fit and it.FitFor ~= k then
+			it.FitFor = k
+			Kit.slantFit(o:FindFirstChild("Plate"), 0.35, 4)
 		end
 		if it.E.Wrap ~= nil and o.TextWrapped ~= it.E.Wrap then
 			o.TextWrapped = it.E.Wrap
@@ -401,6 +526,9 @@ local function undo(S)
 				o[key] = v
 			end
 		end
+	end
+	for rule, o in pairs(S.Fixed) do
+		rule.Parent = o
 	end
 	for _, page in pairs(S.Pages) do
 		page.Visible = false
@@ -441,6 +569,19 @@ function Phone.Apply(name, frame)
 	found[frame] = S
 	lay(S)
 	return true
+end
+
+-- the parts of a fight and the windows over it, laid out with the screens: Phone.Watch(name, frame)
+local watched = {}
+function Phone.Watch(name, frame)
+	watched[frame] = name
+	Phone.Apply(name, frame)
+end
+function Phone.Step()
+	for frame, name in pairs(watched) do
+		Phone.Apply(name, frame)
+	end
+	Kit.refit()
 end
 
 -- the screen made new parts (a rebuilt grid): look them up again

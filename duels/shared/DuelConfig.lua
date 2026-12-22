@@ -794,8 +794,8 @@ DuelConfig.Ai = {
 -- Each action has a keyboard key and a gamepad button. Order = the list shown in the controls screen.
 DuelConfig.Controls = {
 	Order = { "Left", "Right", "Up", "Down", "Jump", "Light", "Heavy", "Ability1", "Ability2", "Ultimate", "Block", "Grab", "Dodge", "Burst", "Emote", "Interact", "Pause" },
-	Names = { Left = "MOVE LEFT", Right = "MOVE RIGHT", Up = "UP (LAUNCHER WITH HEAVY)", Down = "CROUCH", Jump = "JUMP", Light = "LIGHT ATTACK", Heavy = "HEAVY ATTACK",
-		Block = "BLOCK", Grab = "GRAB", Dodge = "DASH", Ability1 = "ABILITY 1", Ability2 = "ABILITY 2", Ultimate = "ULTIMATE", Burst = "BURST (ESCAPE A COMBO)", Emote = "EMOTE", Interact = "INTERACT", Pause = "PAUSE" },
+	Names = { Left = "MOVE LEFT", Right = "MOVE RIGHT", Up = "UP (HEAVY LAUNCHER)", Down = "CROUCH", Jump = "JUMP", Light = "LIGHT ATTACK", Heavy = "HEAVY ATTACK",
+		Block = "BLOCK", Grab = "GRAB", Dodge = "DASH", Ability1 = "ABILITY 1", Ability2 = "ABILITY 2", Ultimate = "ULTIMATE", Burst = "BURST (COMBO ESCAPE)", Emote = "EMOTE", Interact = "INTERACT", Pause = "PAUSE" },
 	-- the mouse always works on top of these in a fight: left click = light, right click = heavy
 	Keys = { Left = "A", Right = "D", Up = "W", Down = "S", Jump = "Space", Light = "J", Heavy = "K", Ability1 = "Q", Ability2 = "E",
 		Ultimate = "R", Block = "F", Grab = "G", Dodge = "LeftShift", Burst = "X", Emote = "T", Interact = "V", Pause = "P" },
@@ -944,6 +944,10 @@ DuelConfig.Matches = { Max = 20, Spacing = 500 }
 -- carries the code and this server, so a friend who lands on another server is sent here).
 -- 1V1: two members, one a side. 2V2: two a side at most; empty seats are CPU fighters (always labelled CPU).
 -- Party matches are friendly: Duel rules, no ranked stats or leaderboards.
+-- GRAPHICS QUALITY (SETTINGS > ACCESS). Low: fewer particles, no screen-wide effects, simpler stage animation.
+-- Auto starts High and drops to Low for the session when the frame rate stays under Fps for Seconds
+DuelConfig.Quality = { Auto = { Fps = 48, Seconds = 4 }, Low = true, High = true }
+
 DuelConfig.Party = {
 	Max = 4,
 	CodeLength = 4,

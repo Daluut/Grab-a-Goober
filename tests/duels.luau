@@ -622,36 +622,40 @@ end
 local topBar = hud:FindFirstChild("Top")
 check(topBar and topBar:FindFirstChild("Btn_PAUSE") and topBar:FindFirstChild("Portrait1") and topBar:FindFirstChild("Portrait2") and topBar:FindFirstChild("Clock"), "fight HUD: two portraits, the clock and a pause button")
 check(topBar.Portrait1.AnchorPoint.X == 0 and topBar.Portrait2.AnchorPoint.X == 1, "portraits on the far left and far right")
-check(hud:FindFirstChild("Touch") ~= nil and hud.Touch:FindFirstChild("Act") and hud.Touch.Act:FindFirstChild("Touch_Light"), "touch controls built (shown on touch screens)")
+check(hud:FindFirstChild("Touch") ~= nil and hud.Touch:FindFirstChild("Touch_Light"), "touch controls built (shown on touch screens)")
 do
 	local TC = env.require(cfolder.TouchControls)
-	local function boxes(layout, aspect)
-		local out = {}
-		for _, e in layout do
-			local h = e[5] / 2
-			local cy = e[4] / aspect -- centre in width units
-			table.insert(out, { e[1], e[3] - h, e[3] + h, cy - h, cy + h })
-			check(e[3] - h >= 0 and e[3] + h <= 1 and cy - h >= 0 and cy + h <= 1 / aspect + 1e-6, "touch button " .. e[1] .. " stays inside its cluster")
-		end
-		for i = 1, #out do
-			for j = i + 1, #out do
-				local a, b = out[i], out[j]
-				local hit = a[2] < b[3] and b[2] < a[3] and a[4] < b[5] and b[4] < a[5]
-				check(not hit, "touch buttons " .. a[1] .. " and " .. b[1] .. " do not overlap")
+	local TouchConfig = env.require(RS.Duels.TouchConfig)
+	-- on every screen a phone or tablet has: all of a button on the screen, 48 pixels or more, none over another
+	for _, v in ipairs({ { 640, 360 }, { 667, 375 }, { 932, 430 }, { 1024, 768 }, { 1180, 820 }, { 1600, 720 } }) do
+		E.__VIEWPORT(v[1], v[2])
+		TC.Layout(true)
+		local list, small, out, hits = {}, 0, 0, 0
+		for id, b in pairs(TC.Buttons) do
+			local p, s = b.B.AbsolutePosition, b.B.AbsoluteSize
+			small += s.X < 48 and 1 or 0
+			out += (p.X < 0 or p.Y < 0 or p.X + s.X > v[1] + 0.5 or p.Y + s.Y > v[2] + 0.5) and 1 or 0
+			for _, o in ipairs(list) do
+				local dx, dy = p.X + s.X / 2 - o[1], p.Y + s.Y / 2 - o[2]
+				hits += math.sqrt(dx * dx + dy * dy) < s.X / 2 + o[3] - 1 and 1 or 0
 			end
+			table.insert(list, { p.X + s.X / 2, p.Y + s.Y / 2, s.X / 2 })
 		end
+		check(#list == 12 and small == 0 and out == 0 and hits == 0, "touch at " .. v[1] .. "x" .. v[2] .. ": 12 buttons, none small (" .. small .. "), off screen (" .. out .. ") or touching another (" .. hits .. ")")
 	end
-	boxes(TC.MoveLayout, TC.MoveAspect)
-	boxes(TC.ActLayout, TC.ActAspect)
+	E.__VIEWPORT(1920, 1080)
+	TC.Layout(true)
+	E.__STEP(0.05)
 	-- the buttons: round, a ring, an icon; pressed they shrink and fill; lifted anywhere they let go
 	local UISt = E.game:GetService("UserInputService")
-	local inputWas = Input.Enabled()
+	local inputWas, currentWas = Input.Enabled(), Menu.Current
+	Menu.Current = "Game" -- (a menu would let go of every button)
 	Input.SetEnabled(true)
 	local L = TC.Buttons.Light
 	check(L.B:FindFirstChildOfClass("UICorner").CornerRadius.Scale == 0.5 and L.Ring and L.Icon and L.Label.Text == "LIGHT", "touch: round LIGHT button with a ring, an icon and its name")
-	check(TC.Buttons.Left.Icon and TC.Buttons.Left.Label.Text == "" and TC.Buttons.Down.Icon, "touch: the arrows are icons only")
 	local io = { UserInputType = E.Enum.UserInputType.Touch, KeyCode = E.Enum.KeyCode.Unknown, Position = E.Vector3.new(0, 0, 0) }
 	L.B.InputBegan:Fire(io)
+	E.__STEP(TouchConfig.SwipeWait + 0.05) -- (a press waits a moment for a swipe)
 	check(Input.Held("Light") and L.Scale.Scale < 1 and L.B.BackgroundColor3 == L.Color, "touch: pressing LIGHT holds it, and the button shrinks and fills")
 	UISt.InputEnded:Fire(io, false) -- lifted off the button: the global catch lets go
 	check(not Input.Held("Light") and L.Scale.Scale == 1, "touch: a finger lifted off the button still lets go")
@@ -659,22 +663,116 @@ do
 	local io2 = { UserInputType = E.Enum.UserInputType.Touch, KeyCode = E.Enum.KeyCode.Unknown, Position = E.Vector3.new(0, 0, 0) }
 	L.B.InputBegan:Fire(io)
 	L.B.InputBegan:Fire(io2)
+	E.__STEP(TouchConfig.SwipeWait + 0.05)
 	L.B.InputEnded:Fire(io)
 	check(Input.Held("Light"), "touch: held while any finger is on it")
 	L.B.InputEnded:Fire(io2)
 	check(not Input.Held("Light"), "touch: released when the last finger lifts")
-	-- sliding a thumb from LEFT onto RIGHT switches direction without lifting
+	-- the pad: drag to walk, to the edge to run, down to crouch, back to the middle to stand
 	local was = hud.Touch.Visible
 	hud.Touch.Visible = true
-	local Lb, Rb = TC.Buttons.Left, TC.Buttons.Right
-	Lb.B.InputBegan:Fire(io)
-	check(Input.Held("Left"), "touch: LEFT held")
-	local c = Rb.B.AbsolutePosition + Rb.B.AbsoluteSize / 2
+	local P = TC.Buttons.Pad
+	local c = P.B.AbsolutePosition + P.B.AbsoluteSize / 2
+	local r = P.B.AbsoluteSize.X / 2
+	local function drag(x, y)
+		io.Position = E.Vector3.new(c.X + x * r, c.Y + y * r, 0)
+		UISt.InputChanged:Fire(io, false)
+	end
 	io.Position = E.Vector3.new(c.X, c.Y, 0)
-	UISt.InputChanged:Fire(io, false)
-	check(not Input.Held("Left") and Input.Held("Right"), "touch: the thumb slides from LEFT to RIGHT")
+	P.B.InputBegan:Fire(io)
+	check(Input.Move() == 0, "touch pad: a thumb in the middle does nothing")
+	drag(-0.5, 0)
+	check(Input.Move() == -1 and not Input.Running(), "touch pad: dragged left, you walk left")
+	drag(0.5, 0.1)
+	check(Input.Move() == 1 and not Input.Held("Left"), "touch pad: over to the right without lifting")
+	drag(1.3, 0)
+	check(Input.Move() == 1 and Input.Running(), "touch pad: pushed past its edge, you run")
+	drag(0.1, 0.8)
+	check(Input.Move() == 0 and Input.Held("Down"), "touch pad: pulled down, you crouch")
 	UISt.InputEnded:Fire(io, false)
-	check(not Input.Held("Right"), "touch: and lets go when lifted")
+	check(not Input.Held("Down") and P.Knob.Position.X.Scale == 0.5, "touch pad: lifted, all lets go and the knob springs back")
+	io.Position = E.Vector3.new(c.X + r * 1.3, c.Y, 0)
+	UISt.InputBegan:Fire(io, false)
+	check(Input.Move() == 1, "touch pad: a thumb just outside it still takes it")
+	UISt.InputEnded:Fire(io, false)
+	-- swipes: up and down on LIGHT and HEAVY, answered at once
+	Input.SetDevice("Touch")
+	for _, w in ipairs({ { "Heavy", -40, "Up" }, { "Heavy", 40, "Down" }, { "Light", 40, "Down" } }) do
+		local b = TC.Buttons[w[1]]
+		io.Position = E.Vector3.new(500, 500, 0)
+		b.B.InputBegan:Fire(io)
+		check(not Input.Held(w[1]), "touch: " .. w[1] .. " waits a moment for a swipe")
+		io.Position = E.Vector3.new(504, 500 + w[2], 0)
+		UISt.InputChanged:Fire(io, false)
+		check(Input.Held(w[1]) and Input.Held(w[3]), "touch: swiped " .. w[3] .. " on " .. w[1] .. ": pressed with that direction")
+		UISt.InputEnded:Fire(io, false)
+		E.__STEP(TouchConfig.SwipeHold + 0.05)
+		check(not Input.Held(w[3]), "touch: and the direction lets go by itself")
+	end
+	io.Position = E.Vector3.new(500, 500, 0)
+	TC.Buttons.Heavy.B.InputBegan:Fire(io)
+	UISt.InputEnded:Fire(io, false)
+	check(TouchConfig.Buffer == 0.18 and Input.Take("Heavy", 0.15), "touch: a quick tap counts, and is remembered a little longer than a key")
+	-- SIMPLE MODE: holding LIGHT presses it again and again
+	Input.Simple = true
+	local dm = E.Instance.new("Model")
+	TC.Buttons.Light.B.InputBegan:Fire(io)
+	E.__STEP(TouchConfig.SwipeWait + 0.05)
+	TC.Step(dm)
+	Input.Take("Light", 1)
+	E.__STEP(TouchConfig.Repeat + 0.05)
+	TC.Step(dm)
+	check(Input.Take("Light", 0.1), "SIMPLE MODE: a held LIGHT keeps the combo going")
+	UISt.InputEnded:Fire(io, false)
+	Input.Simple = false
+	-- the buzz: hitting and being hit, unless VIBRATION is off
+	dm:SetAttribute("Health", 100)
+	TC.Step(dm)
+	TC.Buzzed = nil
+	dm:SetAttribute("HitConfirmAt", 5)
+	TC.Step(dm)
+	check(TC.Buzzed == "GameplayCollision", "vibration: a short buzz when you hit")
+	dm:SetAttribute("Health", 90)
+	TC.Step(dm)
+	check(TC.Buzzed == "GameplayExplosion", "vibration: a stronger one when you are hit")
+	TC.Buzzed, TC.Haptics = nil, false
+	dm:SetAttribute("Health", 80)
+	TC.Step(dm)
+	check(TC.Buzzed == nil, "VIBRATION: OFF")
+	TC.Haptics = true
+	-- EDIT BUTTONS: move, size, fade, cancel, save; the saved layout is checked by the server
+	local overG = p1.PlayerGui:FindFirstChild("DuelOver")
+	local saved
+	local ed = TC.Edit(overG, function(ok)
+		saved = ok
+	end)
+	local B = TC.Buttons.Block
+	local before = B.B.AbsolutePosition
+	io.Position = E.Vector3.new(before.X + 5, before.Y + 5, 0)
+	B.B.InputBegan:Fire(io)
+	check(not Input.Held("Block"), "editor: touching a button moves it, it does not press it")
+	io.Position = E.Vector3.new(before.X + 5, before.Y - 95, 0)
+	UISt.InputChanged:Fire(io, false)
+	UISt.InputEnded:Fire(io, false)
+	check(math.abs(B.B.AbsolutePosition.Y - (before.Y - 100)) <= 2, "editor: the button follows the finger")
+	local px = B.Px
+	ed.Size(0.5)
+	check(B.Px > px * 1.4, "editor: SIZE +")
+	ed.Fade(-0.3)
+	check(math.abs(TC.Opacity - 0.4) < 1e-6, "editor: FADE -")
+	ed.Close(false)
+	check(saved == false and math.abs(B.B.AbsolutePosition.Y - before.Y) <= 1 and TC.Opacity == TouchConfig.Opacity.Default and hud:FindFirstChild("Touch") ~= nil and not overG:FindFirstChild("TouchEditor"), "editor: CANCEL puts everything back")
+	ed = TC.Edit(overG)
+	ed.Sel = "Block"
+	ed.Size(0.3)
+	overG.TouchEditor.Btn_SAVE.Activated:Fire()
+	local snapT = TC.Snapshot()
+	check(snapT.Buttons.Block and snapT.Buttons.Block.S == 1.3, "editor: SAVE keeps it for the settings")
+	local clean = env.require(sfolder.Settings).Clean({ Touch = { Buttons = { Block = { X = 99, Y = 0 / 0, S = 9 }, Pad = { X = 0.4, Y = 99, S = 9 }, Nope = { X = 1, Y = 1 } }, Opacity = 7, Simple = "yes", Haptics = false }, Shake = 5, Quality = "Ultra" })
+	check(clean.Touch.Buttons.Block == nil and clean.Touch.Buttons.Nope == nil and clean.Touch.Buttons.Pad.Y == 1.2 and clean.Touch.Buttons.Pad.S == TouchConfig.Scale.Max and clean.Touch.Opacity == 1 and clean.Touch.Simple == nil and clean.Touch.Haptics == false and clean.Shake == 1 and clean.Quality == nil,
+		"a saved touch layout: nonsense dropped, numbers kept in range")
+	TC.Load({ Buttons = {}, Opacity = TouchConfig.Opacity.Default })
+	Input.SetDevice("Keys")
 	-- skills show the fighter's own icons and count down; ULT fills and says READY
 	local dummy = E.Instance.new("Model")
 	dummy:SetAttribute("FighterId", 2)
@@ -684,14 +782,15 @@ do
 	local s1 = TC.Buttons.Ability1
 	check(s1.Kind == env.require(RS.Duels.Moves).Special(2, 1) and s1.Count.Text == "2" and s1.Shade.Size.Y.Scale > 0 and not s1.Label.Visible, "touch: SKILL 1 shows the fighter's skill icon and the seconds left")
 	check(TC.Buttons.Ability2.Count.Text == "" and TC.Buttons.Ability2.Shade.Size.Y.Scale == 0, "touch: a ready skill is clear")
-	check(TC.Buttons.Ultimate.Label.Text == "READY" and TC.Buttons.Ultimate.Shade.Size.Y.Scale == 0, "touch: a full meter: ULT READY")
+	check(TC.Buttons.Ultimate.Label.Text == "READY" and TC.Buttons.Ultimate.Shade.Size.Y.Scale == 0, "touch: a full meter: READY")
 	dummy:SetAttribute("Meter", DuelConfig.Combat.MeterMax / 2)
 	TC.Step(dummy, 1)
-	check(TC.Buttons.Ultimate.Label.Text == "ULT" and math.abs(TC.Buttons.Ultimate.Shade.Size.Y.Scale - 0.5) < 1e-6, "touch: half a meter: the ULT disc half dark")
+	check(TC.Buttons.Ultimate.Label.Text == "R" and math.abs(TC.Buttons.Ultimate.Shade.Size.Y.Scale - 0.5) < 1e-6, "touch: half a meter: the ULT disc half dark")
 	TC.Buttons.Block.B.InputBegan:Fire(io)
 	TC.ReleaseAll()
 	check(not Input.Held("Block"), "touch: a menu coming up lets go of everything")
 	hud.Touch.Visible = was
+	Menu.Current = currentWas
 	Input.SetEnabled(inputWas)
 end
 local main = gui.Main
@@ -1352,7 +1451,7 @@ check(#DuelConfig.Roster == 17, "17 drawn fighters")
 check(ss.Grid:FindFirstChildOfClass("UIAspectRatioConstraint") and ss.Grid:FindFirstChildOfClass("UIAspectRatioConstraint").AspectRatio == DuelConfig.RosterCols / (math.ceil(DuelConfig.RosterSlots / DuelConfig.RosterCols) * 1.15), "roster tiles keep their shape (the grid keeps cols : rows x 1.15)")
 do -- SIZING: the grid takes the left column at every screen shape, with the mastery panel right under it
 	local okAll = true
-	for _, vp in ipairs({ { 2340, 1080 }, { 1920, 1080 }, { 1024, 768 }, { 844, 390 } }) do
+	for _, vp in ipairs({ { 2340, 1080 }, { 1920, 1080 }, { 1024, 768 } }) do -- (phones have their own layout, checked at the end)
 		E.__VIEWPORT(vp[1], vp[2])
 		E.__STEP(0.05)
 		local g, m, sk = ss.Grid, ss.Mastery, ss.Skins
@@ -1368,7 +1467,7 @@ do -- SIZING: the grid takes the left column at every screen shape, with the mas
 	local tallOk = bt.Visible and bt.AbsoluteSize.Y == 96 and sf.BarBottom.Visible
 	E.__VIEWPORT(1920, 1080)
 	E.__STEP(0.05)
-	check(okAll, "CHARACTERS lays out for wide phones, 16:9, 4:3 and small phones")
+	check(okAll, "CHARACTERS lays out for wide phones, 16:9, 4:3")
 	check(tallOk and not bt.Visible, "4:3 screens get cinema bars above and below the 16:9 stage; 16:9 has none")
 end
 check(ss.Grid.Tile1.Accent.NameTag.Text == DuelConfig.Roster[1].Name, "each tile names its fighter")
@@ -4056,13 +4155,27 @@ do
 		end
 		AVl.Build("SunkenTemple")
 		local full = frames()
-		click(box.Access.Btn_LiteFx)
-		check(KitC.LiteFx and box.Access.Btn_LiteFx.Label.Text == "LITE" and AVl.Lite, "EFFECTS: LITE")
+		local Q = env.require(cfolder.Quality)
+		check(Q.Choice == "Auto" and box.Access.Btn_Quality.Label.Text == "AUTO", "GRAPHICS: AUTO to begin with")
+		click(box.Access.Btn_Quality)
+		check(KitC.LiteFx and box.Access.Btn_Quality.Label.Text == "LOW" and AVl.Lite, "GRAPHICS: LOW")
 		local lite = frames()
 		check(lite < full * 0.75, "lite effects: far fewer stage particles (" .. full .. " -> " .. lite .. ")")
-		check(env.require(cfolder.SettingsScreen).Snapshot().LiteFx == true, "the effects choice is saved with the settings")
-		click(box.Access.Btn_LiteFx)
-		check(not KitC.LiteFx and not AVl.Lite, "EFFECTS: back to FULL")
+		check(env.require(cfolder.SettingsScreen).Snapshot().Quality == "Low", "the graphics choice is saved with the settings")
+		click(box.Access.Btn_Quality)
+		check(not KitC.LiteFx and not AVl.Lite and box.Access.Btn_Quality.Label.Text == "HIGH", "GRAPHICS: HIGH")
+		click(box.Access.Btn_Quality)
+		for _ = 1, 30 do
+			Q.Step(1 / 60, true)
+		end
+		Q.Step(0.3, true)
+		check(not KitC.LiteFx, "AUTO: one hitch changes nothing")
+		for _ = 1, 150 do
+			Q.Step(1 / 30, true)
+		end
+		check(KitC.LiteFx, "AUTO: five slow seconds in a fight drop it to low")
+		Q.Set("Auto")
+		check(not KitC.LiteFx, "AUTO chosen again: high again")
 	end
 	-- MENU MOTION: STILL stops the menu camera pan and the moving menu art; saved with the settings
 	do
@@ -6308,6 +6421,141 @@ do -- PARTY on screen: PLAY > PARTY, create, a friend joins, 2V2 with a CPU seat
 	Net.OnServerEvent:Fire(friend, "PartyLeave")
 	Menu.Go("Main")
 	settle()
+end
+
+-- EVERY SCREEN ON EVERY PHONE (brief part 16): no words under 14 px, no button under 48 px, blank, hidden behind its
+-- panel or off the screen, on the phones and tablets Roblox players hold; the fight and every window over it too.
+-- (SHOP and SEASON are rebuilt later and join the list then)
+do
+	local UC, K, pg = env.require(cfolder.UiCheck), env.require(cfolder.UIKit), p1.PlayerGui
+	local TCp, ConfirmP, ReportP, TutP, RankP = env.require(cfolder.TouchControls), env.require(cfolder.Confirm), env.require(cfolder.ReportScreen), env.require(cfolder.TutorialPrompt), env.require(cfolder.RankView)
+	local touchWas = K.TouchOnly
+	K.TouchOnly = function()
+		return true
+	end
+	env.require(sfolder.Profile).Get(p1).TutorialDone = true
+	env.require(sfolder.Profile).Changed(p1)
+	send(p1, "Leave")
+	E.__STEP(1)
+	TutP.Visible = false
+	local bad, looks = {}, 0
+	local function look(where)
+		looks += 1
+		for _, g in ipairs(pg:GetChildren()) do
+			if g:IsA("ScreenGui") and g.Enabled then
+				for _, p in ipairs(UC.Scan(g, { Text = 14, Touch = 48 })) do
+					table.insert(bad, where .. ": " .. p.Kind .. " " .. p.Path .. " " .. p.Info)
+				end
+			end
+		end
+	end
+	local function view(w, h)
+		E.__VIEWPORT(w, h)
+		E.workspace.CurrentCamera.ViewportSize = E.Vector2.new(w, h)
+		E.__STEP(0.1)
+		return w .. "x" .. h .. " "
+	end
+	for _, v in ipairs({ { 640, 360 }, { 667, 375 }, { 932, 430 }, { 1024, 768 } }) do
+		local at = view(v[1], v[2])
+		local small = v[2] < 500
+		for _, name in ipairs({ "Main", "Play", "Select", "MapSelect", "Progress", "Profile", "Settings", "Boards", "Rank", "Party" }) do
+			Menu.Busy = false
+			Menu.Go(name)
+			E.__STEP(1.2)
+			look(at .. name)
+		end
+		if small then
+			local box = Menu.Screens.Settings.Frame.Stage.Box
+			for _, tab in ipairs({ "ACCESS", "CONTROLS", "TOUCH" }) do
+				Menu.Busy = false
+				Menu.Go("Settings")
+				E.__STEP(0.6)
+				box["Tab_" .. tab].Activated:Fire()
+				E.__STEP(0.3)
+				look(at .. "Settings " .. tab)
+			end
+		end
+	end
+	local at = view(640, 360)
+	Menu.Busy = false
+	Menu.Go("Main")
+	E.__STEP(1.2)
+	ConfirmP.Ask({ Title = "LEAVE THE PARTY?", Text = "YOUR FRIENDS STAY TOGETHER AND ONE OF THEM BECOMES THE LEADER", Yes = "LEAVE", No = "STAY" }, function() end)
+	E.__STEP(0.3)
+	look(at .. "Confirm")
+	ConfirmP.Close()
+	ReportP.Show()
+	E.__STEP(0.3)
+	look(at .. "Report")
+	ReportP.Close()
+	TutP.Show()
+	E.__STEP(0.6)
+	look(at .. "TutorialPrompt")
+	TutP.Skip()
+	E.__STEP(0.3)
+	look(at .. "Toast")
+	RankP.Show({ Mode = "Ranked1", From = 100, To = 130, Delta = 30, Won = true, Tier = 2, Div = 1, WasTier = 1, WasDiv = 1, Up = true })
+	E.__STEP(2.5)
+	look(at .. "RankUp")
+	RankP.Close()
+	send(p1, "Queue", 1, "Casual1")
+	E.__STEP(1)
+	look(at .. "Queue")
+	send(p1, "Leave")
+	E.__STEP(1)
+	-- the fight
+	local shown = TCp.Root.Visible
+	TCp.Root.Visible = true
+	E.__STEP(DuelConfig.PickCooldown)
+	send(p1, "VsCpu", 1, "Easy", 2)
+	E.__STEP(1.2)
+	look(at .. "Versus")
+	E.__STEP(4.5)
+	look(at .. "Round 1")
+	E.__STEP(3.5)
+	check(Menu.Current == "Game" and pg.DuelHud.Enabled, "a phone in a fight")
+	look(at .. "Fight")
+	-- nothing of the HUD under Roblox's own buttons (top left), and neither side's strip under a touch button
+	local under, strip = 0, pg.DuelHud.Top
+	for _, o in ipairs({ strip.Portrait1, strip.Bar1, strip.FighterName1, strip.Meter1 }) do
+		under += o.AbsolutePosition.X < 116 and 1 or 0
+	end
+	check(under == 0 and strip.Btn_PAUSE.AbsolutePosition.X + strip.Btn_PAUSE.AbsoluteSize.X <= 640, "phone HUD: clear of Roblox's corner buttons, PAUSE inside the right corner")
+	local scaled = 0
+	for _, d in ipairs(strip:GetDescendants()) do
+		if d:IsA("TextLabel") and d.TextScaled and d.Visible then
+			scaled += 1
+		end
+	end
+	check(scaled == 0, "fight HUD: no TextScaled labels (" .. scaled .. ")")
+	Menu.Pause(true)
+	E.__STEP(0.3)
+	look(at .. "Pause")
+	Menu.Pause(false)
+	local inst = env.require(sfolder.MatchManager).Of(p1)
+	inst.Match:Forfeit(1)
+	E.__STEP(5)
+	look(at .. "Results")
+	send(p1, "Leave")
+	E.__STEP(DuelConfig.PickCooldown + 1)
+	Menu.StartTutorial()
+	E.__STEP(2)
+	look(at .. "Tutorial")
+	send(p1, "Leave")
+	E.__STEP(1)
+	TCp.Root.Visible = shown
+	for i = 1, math.min(#bad, 12) do
+		print("  " .. bad[i])
+	end
+	check(looks >= 45 and #bad == 0, "phones: every screen, window and fight view reads and presses well (" .. looks .. " looks, " .. #bad .. " problems)")
+	-- a window made large again: everything goes back
+	K.TouchOnly = touchWas
+	view(1920, 1080)
+	E.__STEP(0.3)
+	check(math.abs(pg.DuelHud.Top.Portrait1.Position.X.Scale) < 1e-6 and pg.DuelHud.Top.Ability1_1.Parent == pg.DuelHud.Top and pg.DuelHud.Top:FindFirstChildOfClass("UIAspectRatioConstraint") ~= nil, "back on a big screen the fight HUD has its own layout again")
+	Menu.Busy = false
+	Menu.Go("Main")
+	E.__STEP(1)
 end
 
 do -- the whole run: no server request, match loop or CPU failed (they only warn, so look for the warnings)

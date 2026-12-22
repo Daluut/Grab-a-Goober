@@ -366,19 +366,22 @@ function AdminPanel.Build(pg, remote, shopScreen)
 	ui.Open.Activated:Connect(function()
 		AdminPanel.Open()
 	end)
-	-- a phone's corner holds BACK: the admin button sits in the middle of the bottom edge there, big enough to tap
-	local function seat()
+	-- a phone's corner holds BACK: there the admin button is in the top row of SETTINGS (not on its CONTROLS tab)
+	local function seat(screen, tab)
 		local phone = Kit.Compact()
-		ui.Open.AnchorPoint = phone and Vector2.new(0.5, 1) or Vector2.new(1, 0)
-		ui.Open.Position = phone and UDim2.new(0.5, 0, 1, 0) or UDim2.new(1, -8, 0, 8)
-		ui.Open.Size = phone and UDim2.fromOffset(84, 48) or UDim2.fromOffset(84, 28)
-		ui.Open.BackgroundTransparency = phone and 0.35 or 0
+		ui.Open.AnchorPoint = phone and Vector2.new(0.5, 0) or Vector2.new(1, 0)
+		ui.Open.Position = phone and UDim2.new(0.62, 0, 0, 4) or UDim2.new(1, -8, 0, 8)
+		ui.Open.Size = phone and UDim2.fromOffset(120, 48) or UDim2.fromOffset(84, 28)
+		ui.Open.Visible = me:GetAttribute("Admin") == true and (not phone or (screen == "Settings" and tab ~= "controls"))
 	end
-	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(seat)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		seat()
+	end)
 	seat()
+	AdminPanel.Seat = seat
 	local function who()
-		ui.Open.Visible = me:GetAttribute("Admin") == true
-		if not ui.Open.Visible then
+		seat()
+		if me:GetAttribute("Admin") ~= true then
 			AdminPanel.Open(false)
 		end
 	end

@@ -1048,7 +1048,7 @@ function Fx.Step(now, dt, views)
 	if left <= 0 then
 		return Vector3.zero
 	end
-	local amt = shake.Amount * (left / shake.Len) * (Kit.ReduceMotion and 0 or 1) -- Settings: SCREEN SHAKE OFF
+	local amt = shake.Amount * (left / shake.Len) * (Kit.ReduceMotion and 0 or Kit.ShakeScale) -- Settings: SCREEN SHAKE OFF
 	return Vector3.new(rng:NextNumber(-1, 1) * amt, rng:NextNumber(-1, 1) * amt, 0)
 end
 

@@ -21,6 +21,8 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Input = require(script.Parent:WaitForChild("Input"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local Quality = require(script.Parent:WaitForChild("Quality"))
+local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 
 local SettingsScreen = { Music = 0.5 }
 local C = Kit.C
@@ -61,7 +63,8 @@ end
 function SettingsScreen.Snapshot()
 	local b = Input.Binds()
 	return { Keys = b.Keys, KeysVersion = CTRL.KeysVersion, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music, Ui = UISound.Volumes.Ui, Voice = UISound.Volumes.Voice, ReduceMotion = Kit.ReduceMotion,
-		ReduceFlash = Kit.ReduceFlash, BlockToggle = Input.BlockToggle, LargeText = Kit.LargeText, SafeColors = Kit.SafeColors, LiteFx = Kit.LiteFx, StillMenus = Kit.StillMenus,
+		ReduceFlash = Kit.ReduceFlash, BlockToggle = Input.BlockToggle, LargeText = Kit.LargeText, SafeColors = Kit.SafeColors, StillMenus = Kit.StillMenus,
+		Shake = Kit.ShakeScale, Quality = Quality.Choice, Touch = TouchControls.Snapshot(),
 		Favs = SettingsScreen.FavList() }
 end
 
@@ -94,18 +97,34 @@ local function setLargeText(on)
 		Kit.applyText(pg)
 	end
 end
+-- SCREEN SHAKE: how much of it (OFF also stills the big camera moves)
+local SHAKES = { { "OFF", 0 }, { "LOW", 0.35 }, { "MID", 0.7 }, { "FULL", 1 } }
+local function setShake(v)
+	Kit.ShakeScale = v
+	Kit.ReduceMotion = v <= 0
+end
+local function shakeAt()
+	local at = 1
+	for i, l in ipairs(SHAKES) do
+		if math.abs(l[2] - (Kit.ReduceMotion and 0 or Kit.ShakeScale)) < math.abs(SHAKES[at][2] - (Kit.ReduceMotion and 0 or Kit.ShakeScale)) then
+			at = i
+		end
+	end
+	return at
+end
+-- the TOUCH switches, the same shape as ACCESS
+local TOUCH = {
+	{ "Simple", "SIMPLE MODE", "OFF", "ON", function() return Input.Simple end, function(v) Input.Simple = v end },
+	{ "Haptics", "VIBRATION", "OFF", "ON", function() return TouchControls.Haptics end, function(v)
+		TouchControls.Haptics = v
+		TouchControls.Buzz("UIClick")
+	end },
+}
 local ACCESS = {
 	{ "ReduceFlash", "REDUCE FLASHES", "OFF", "ON", function() return Kit.ReduceFlash end, function(v) Kit.ReduceFlash = v end },
 	{ "BlockToggle", "BLOCK", "HOLD", "TOGGLE", function() return Input.BlockToggle end, function(v) Input.SetBlockToggle(v) end },
 	{ "LargeText", "LARGE TEXT", "OFF", "ON", function() return Kit.LargeText end, setLargeText },
 	{ "SafeColors", "PLAYER COLOURS", "STANDARD", "COLOUR-SAFE", function() return Kit.SafeColors end, function(v) Kit.SafeColors = v end },
-	{ "LiteFx", "EFFECTS", "FULL", "LITE", function() return Kit.LiteFx end, function(v)
-		Kit.LiteFx = v
-		require(script.Parent:WaitForChild("PixelFx")).Lite = v
-		if workspace:FindFirstChild("ArenaView") then -- redraw the stage with the new amount of particles
-			require(script.Parent:WaitForChild("ArenaView")).Build()
-		end
-	end },
 	-- MENU MOTION: STILL turns the menus' movement off (camera drift, parallax, auras, petals in the
 	-- menus, sliding and bouncing); every screen is shown settled
 	{ "StillMenus", "MENU MOTION", "FULL", "STILL", function() return Kit.StillMenus end, function(v) Kit.StillMenus = v end },
@@ -136,9 +155,14 @@ function SettingsScreen.Apply(t)
 	if type(t.Music) == "number" then
 		SettingsScreen.Music = math.clamp(t.Music, 0, 1)
 	end
-	if type(t.ReduceMotion) == "boolean" then
+	if type(t.ReduceMotion) == "boolean" then -- (older saves: shake on or off)
 		Kit.ReduceMotion = t.ReduceMotion
 	end
+	if type(t.Shake) == "number" then
+		setShake(math.clamp(t.Shake, 0, 1))
+	end
+	Quality.Set(type(t.Quality) == "string" and t.Quality or (t.LiteFx == true and "Low" or Quality.Choice))
+	TouchControls.Load(t.Touch)
 	if type(t.Favs) == "table" then
 		SettingsScreen.Favs = {}
 		for _, n in ipairs(t.Favs) do
@@ -181,8 +205,8 @@ function SettingsScreen.Build(router, stage, remote)
 	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.84) })
 	Kit.header(box, { Title = "SETTINGS", Icon = "Gear", Aspect = (0.6 * 16) / (0.84 * 9) })
 	local tabs = {}
-	for i, t in ipairs({ { "audio", "AUDIO" }, { "access", "ACCESS" }, { "controls", "CONTROLS" } }) do
-		local b = button(box, "Tab_" .. t[2], t[2], { Position = UDim2.fromScale(0.05 + (i - 1) * 0.305, 0.14), Size = UDim2.fromScale(0.29, 0.06) })
+	for i, t in ipairs({ { "audio", "AUDIO" }, { "access", "ACCESS" }, { "controls", "CONTROLS" }, { "touch", "TOUCH" } }) do
+		local b = button(box, "Tab_" .. t[2], t[2], { Position = UDim2.fromScale(0.05 + (i - 1) * 0.2285, 0.14), Size = UDim2.fromScale(0.2145, 0.06) })
 		b.Activated:Connect(function()
 			UISound.Play("Select")
 			self:SetTab(t[1])
@@ -214,12 +238,12 @@ function SettingsScreen.Build(router, stage, remote)
 		end)
 		volButtons[v[1]] = b
 	end
-	-- SCREEN SHAKE: on, or off for players who find it uncomfortable
+	-- SCREEN SHAKE: from full to off, for players who find it uncomfortable
 	stripe(audio, #VOLUMES + 1, 0.02 + #VOLUMES * 0.125)
 	Kit.text(audio, { Name = "ShakeKey", Text = "SCREEN SHAKE", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + #VOLUMES * 0.125), Size = UDim2.fromScale(0.4, 0.05) })
 	local shakeB = button(audio, "Btn_Shake", "", { Position = UDim2.fromScale(0.66, 0.02 + #VOLUMES * 0.125), Size = UDim2.fromScale(0.32, 0.085) })
 	shakeB.Activated:Connect(function()
-		Kit.ReduceMotion = not Kit.ReduceMotion
+		setShake(SHAKES[shakeAt() % #SHAKES + 1][2])
 		UISound.Play("Select")
 		refresh()
 		save()
@@ -256,6 +280,16 @@ function SettingsScreen.Build(router, stage, remote)
 		end)
 		accessButtons[a[1]] = b
 	end
+	-- GRAPHICS: auto, low, high (Quality.lua)
+	stripe(access, #ACCESS + 2, 0.02 + (#ACCESS + 1) * 0.108)
+	Kit.text(access, { Name = "QualityKey", Text = "GRAPHICS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + (#ACCESS + 1) * 0.108), Size = UDim2.fromScale(0.5, 0.05) })
+	local qualityB = button(access, "Btn_Quality", "", { Position = UDim2.fromScale(0.66, 0.02 + (#ACCESS + 1) * 0.108), Size = UDim2.fromScale(0.32, 0.085) })
+	qualityB.Activated:Connect(function()
+		Quality.Set(Quality.Order[(table.find(Quality.Order, Quality.Choice) or 1) % #Quality.Order + 1])
+		UISound.Play("Select")
+		refresh()
+		save()
+	end)
 	stripe(access, #ACCESS + 1, 0.02 + #ACCESS * 0.108)
 	Kit.text(access, { Name = "OneHandedKey", Text = "ONE-HANDED KEYS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + #ACCESS * 0.108), Size = UDim2.fromScale(0.5, 0.05) })
 	button(access, "Btn_OneHanded", "USE", { Position = UDim2.fromScale(0.66, 0.02 + #ACCESS * 0.108), Size = UDim2.fromScale(0.32, 0.085) }, C.Plum).Activated:Connect(function()
@@ -264,7 +298,34 @@ function SettingsScreen.Build(router, stage, remote)
 		refresh()
 		save()
 	end)
-	Kit.text(access, { Name = "OneHandedNote", Text = "MOVE A D   JUMP SPACE   LIGHT F   HEAVY R   BLOCK LSHIFT   GRAB C   DASH LCTRL   ABILITIES Q E   ULT G. RESET DEFAULTS IN CONTROLS PUTS THE STANDARD KEYS BACK.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.14 + #ACCESS * 0.108), Size = UDim2.fromScale(0.97, 0.12) })
+	Kit.text(access, { Name = "OneHandedNote", Text = "MOVE A D   JUMP SPACE   LIGHT F   HEAVY R   BLOCK LSHIFT   GRAB C   DASH LCTRL   ABILITIES Q E   ULT G. RESET DEFAULTS IN CONTROLS PUTS THE STANDARD KEYS BACK.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.13 + (#ACCESS + 1) * 0.108), Size = UDim2.fromScale(0.97, 0.12) })
+	-- TOUCH: the phone's own choices, and the button editor
+	local touch = Kit.make("Frame", { Name = "TouchTab", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.235), Size = UDim2.fromScale(0.9, 0.64) }, box)
+	local touchButtons = {}
+	for i, a in ipairs(TOUCH) do
+		stripe(touch, i, 0.02 + (i - 1) * 0.108)
+		Kit.text(touch, { Name = a[1] .. "Key", Text = a[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + (i - 1) * 0.108), Size = UDim2.fromScale(0.5, 0.05) })
+		local b = button(touch, "Btn_" .. a[1], "", { Position = UDim2.fromScale(0.66, 0.02 + (i - 1) * 0.108), Size = UDim2.fromScale(0.32, 0.085) })
+		b.Activated:Connect(function()
+			a[6](not a[5]())
+			UISound.Play("Select")
+			refresh()
+			save()
+		end)
+		touchButtons[a[1]] = b
+	end
+	stripe(touch, 3, 0.02 + 2 * 0.108)
+	Kit.text(touch, { Name = "EditKey", Text = "FIGHT BUTTONS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + 2 * 0.108), Size = UDim2.fromScale(0.5, 0.05) })
+	button(touch, "Btn_Edit", "EDIT", { Position = UDim2.fromScale(0.66, 0.02 + 2 * 0.108), Size = UDim2.fromScale(0.32, 0.085) }, C.Plum).Activated:Connect(function()
+		UISound.Play("Confirm")
+		TouchControls.Edit(router.Over or stage.Parent, function(saved)
+			if saved then
+				save()
+				router.Toast("BUTTONS SAVED")
+			end
+		end)
+	end)
+	Kit.text(touch, { Name = "TouchNote", Text = "SIMPLE MODE: HOLD LIGHT FOR A FULL COMBO, AND ABILITIES TURN TO YOUR RIVAL. SWIPE UP OR DOWN ON LIGHT AND HEAVY FOR THE UP AND LOW ATTACKS. PUSH THE PAD TO ITS EDGE TO RUN.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.38), Size = UDim2.fromScale(0.97, 0.16) })
 	-- CONTROLS
 	local controls = Kit.make("Frame", { Name = "Controls", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.225), Size = UDim2.fromScale(0.9, 0.62) }, box)
 	Kit.text(controls, { Name = "HeadAction", Text = "ACTION", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.3, 0.035) })
@@ -309,10 +370,15 @@ function SettingsScreen.Build(router, stage, remote)
 				seg.BackgroundColor3 = k < lv and C.Cyan or C.Ink
 			end
 		end
-		volButtons.Shake.Label.Text = Kit.ReduceMotion and "OFF" or "ON"
+		volButtons.Shake.Label.Text = SHAKES[shakeAt()][1]
 		for _, a in ipairs(ACCESS) do
 			accessButtons[a[1]].Label.Text = a[5]() and a[4] or a[3]
 			accessButtons[a[1]].Label.TextColor3 = a[5]() and C.Gold or C.Paper
+		end
+		qualityB.Label.Text = string.upper(Quality.Choice) .. (Quality.Choice == "Auto" and Kit.LiteFx and " (LOW)" or "")
+		for _, a in ipairs(TOUCH) do
+			touchButtons[a[1]].Label.Text = a[5]() and a[4] or a[3]
+			touchButtons[a[1]].Label.TextColor3 = a[5]() and C.Gold or C.Paper
 		end
 		for a, r in pairs(rows) do
 			r.Key.Label.Text = self.Waiting == a and "PRESS A KEY" or Input.LabelOf(Input.Key(a))
@@ -334,6 +400,7 @@ function SettingsScreen.Build(router, stage, remote)
 		Input.Capture(nil)
 		audio.Visible = t == "audio"
 		access.Visible = t == "access"
+		touch.Visible = t == "touch"
 		controls.Visible = t == "controls"
 		reset.Visible = t == "controls"
 		self.Hint.Text = t == "controls" and "CLICK A KEY TO CHANGE IT" or ""

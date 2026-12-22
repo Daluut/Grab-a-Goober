@@ -152,7 +152,7 @@ local function refresh()
 			elseif online then
 				seat.Who.Text = team == 1 and "OPEN" or "RIVAL " .. i
 				seat.Who.TextColor3 = C.Dim
-				seat.Fighter.Text = team == 1 and "INVITE A FRIEND, OR WE FIND ONE" or "FOUND ONLINE"
+				seat.Fighter.Text = team == 1 and "FRIEND OR ONLINE" or "FOUND ONLINE"
 				seat.FaceBox.Visible = false
 			elseif snap.Mode == "2v2" then
 				seat.Who.Text = "CPU"
@@ -395,7 +395,7 @@ function PartyScreen.Build(r, stage, remote)
 	-- your own buttons
 	local side = button(inn, "SIDE", "SWITCH SIDE", UDim2.fromScale(0.44, 0.8), UDim2.fromScale(0.2, 0.08))
 	ui.Side = side
-	local fighter = button(inn, "FIGHTER", "CHANGE FIGHTER", UDim2.fromScale(0, 0.8), UDim2.fromScale(0.22, 0.08))
+	local fighter = button(inn, "FIGHTER", "FIGHTER", UDim2.fromScale(0, 0.8), UDim2.fromScale(0.22, 0.08))
 	local leave = button(inn, "LEAVE", "LEAVE PARTY", UDim2.fromScale(0.23, 0.8), UDim2.fromScale(0.2, 0.08), Color3.fromRGB(70, 20, 40))
 	side.Activated:Connect(function()
 		local snap = PartyScreen.State

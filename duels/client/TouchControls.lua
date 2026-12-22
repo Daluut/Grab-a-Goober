@@ -1,62 +1,41 @@
 --[[
 	TOUCH CONTROLS  (StarterPlayerScripts.Duels.TouchControls)   phones and tablets
-	On a touch screen the fight HUD gets round buttons that press the same actions the keys do (Input.Press /
-	Input.Release), so every move, combo, cancel, special and the ultimate works the same on mobile.
-	  left thumb   LEFT / RIGHT (double-tap to run), DOWN (crouch), and JUMP above them. A thumb can slide
-	               from one arrow to another without lifting (like a d-pad)
-	  right thumb  a big LIGHT button with HEAVY, GUARD (hold), DASH, SKILL 1 / 2, ULT and GRAB around it
-	Every button: a see-through disc with a ring in its colour, a pixel icon and a small name; pressed, it
-	shrinks a little and fills with its colour. SKILL buttons show your fighter's own skill icons, darken
-	while cooling down and count the seconds; the ULT ring fills with your meter and pulses when it is full.
-	Several fingers at once are fine (each button tracks its own touches); a finger lifted anywhere, even off
-	the button, always lets go.
+	On a touch screen the fight HUD gets a pad and round buttons that press the same actions the keys do (Input.Press /
+	Input.Release), so every move, combo, cancel, ability and the ultimate works the same on mobile. Places, sizes and
+	timings are data: Duels.TouchConfig.
+	  left thumb   the PAD: drag to walk, push to its edge to run, pull down to crouch; JUMP next to it
+	  right thumb  a big LIGHT with HEAVY, BLOCK (hold), DASH, GRAB, the abilities Q / E and the ultimate R around it.
+	               Swipe UP on LIGHT or HEAVY for the up attack, DOWN for the low one
+	The Q / E buttons show your fighter's own icons, darken while cooling down and count the seconds; R fills with your
+	meter and glows when it is ready. Several fingers at once are fine; a finger lifted anywhere always lets go.
+	The player's own choices (SETTINGS > TOUCH, saved with the settings):
+	  EDIT BUTTONS  TouchControls.Edit(gui, done): drag a button, make it bigger, fade them all, reset
+	  SIMPLE MODE   Input.Simple: holding LIGHT keeps the combo going, abilities turn to the rival (Main.client)
+	  VIBRATION     a short buzz when you hit and a longer one when you are hit
 
 	TouchControls.Build(hud, force)   shown when the device has touch (force: always, for tests)
-	TouchControls.Step(model, now)   every frame: cooldowns, meter, the BURST button, skill icons
+	TouchControls.Step(model, now)   every frame: cooldowns, meter, the BURST button, swipes, the buzz
 	TouchControls.Glow = { [action] = true } | nil   buttons the tutorial wants pressed
-	TouchControls.Buttons[action] -> { B, Ring, Icon, Shade, Count, Color, Held }
+	TouchControls.Buttons[action] -> { B, Ring, Icon, Shade, Count, Color, Held }   Buttons.Pad is the pad (.Knob)
+	TouchControls.Load(t)   { Buttons, Opacity, Simple, Haptics } from the settings    TouchControls.Snapshot() -> t
 ]]
 local UIS = game:GetService("UserInputService")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local TouchConfig = require(RS.Duels:WaitForChild("TouchConfig"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Input = require(script.Parent:WaitForChild("Input"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
 
-local TouchControls = { Buttons = {} }
+local TouchControls = { Buttons = {}, Mine = {}, Opacity = TouchConfig.Opacity.Default, Haptics = true, Editing = nil }
 local C = Kit.C
+local PAD = TouchConfig.Pad
+local laidFor = nil
 
--- Layout: every button is a circle placed by its centre, d = its width as a share of the cluster;
--- aspect = the cluster's width / height. The boxes never overlap (checked by the tests).
--- { action, label, x, y, d, colour, hidden at start }
-TouchControls.MoveAspect = 1.25
-TouchControls.ActAspect = 1.15
-TouchControls.MoveLayout = {
-	{ "Left", "", 0.17, 0.70, 0.28 },
-	{ "Right", "", 0.63, 0.70, 0.28 },
-	{ "Down", "", 0.40, 0.90, 0.16 },
-	{ "Jump", "JUMP", 0.40, 0.26, 0.28, "Cyan" },
-	-- shown only while an emote is equipped (SHOP > EMOTES)
-	{ "Emote", "EMOTE", 0.12, 0.24, 0.16, "Gold", true },
-}
-TouchControls.ActLayout = {
-	{ "Light", "LIGHT", 0.76, 0.68, 0.30, "Red" },
-	{ "Heavy", "HEAVY", 0.47, 0.80, 0.20, "Gold" },
-	{ "Block", "GUARD", 0.24, 0.84, 0.18, "Cyan" },
-	{ "Dodge", "DASH", 0.50, 0.50, 0.18, "Paper" },
-	{ "Ability1", "SKILL 1", 0.62, 0.24, 0.18, "Cyan" },
-	{ "Ability2", "SKILL 2", 0.88, 0.24, 0.18, "Cyan" },
-	{ "Ultimate", "ULT", 0.36, 0.24, 0.20, "Gold" },
-	{ "Grab", "GRAB", 0.22, 0.53, 0.18, "Paper" },
-	-- shown only while a burst is possible (being hit, enough meter, not used this match)
-	{ "Burst", "BURST", 0.12, 0.24, 0.16, "Red", true },
-}
-TouchControls.Icons = {
-	Left = "Left", Right = "Arrow", Down = "Down", Jump = "Up",
-	Light = "Fist", Heavy = "Heavy", Block = "Shield", Dodge = "Dash",
-	Ability1 = "Dash", Ability2 = "Wave", Ultimate = "Star", Grab = "Grab", Burst = "Burst", Emote = "Wave",
-}
-local MOVE = { Left = true, Right = true, Down = true }
+local function isPress(io)
+	return io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1
+end
 
 local function setIcon(btn, kind)
 	if btn.Kind == kind then
@@ -65,13 +44,7 @@ local function setIcon(btn, kind)
 	if btn.Icon then
 		btn.Icon:Destroy()
 	end
-	local big = btn.Label.Text == ""
-	btn.Icon = Kit.icon(btn.B, kind, btn.Color, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, big and 0.5 or 0.4),
-		Size = UDim2.fromScale(big and 0.46 or 0.36, big and 0.46 or 0.36),
-		ZIndex = 4,
-	})
+	btn.Icon = Kit.icon(btn.B, kind, btn.Color, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromScale(0.42, 0.42), ZIndex = 4 })
 	for _, px in ipairs(btn.Icon:GetChildren()) do
 		if px:IsA("GuiObject") then
 			px.ZIndex = 4
@@ -80,24 +53,141 @@ local function setIcon(btn, kind)
 	btn.Kind = kind
 end
 
--- pressed or let go: the look follows
+-- WHERE THINGS ARE ---------------------------------------------------------------------------------------------
+local function unit()
+	local a = TouchControls.Root.AbsoluteSize
+	return math.clamp(math.min(a.Y, a.X / TouchConfig.WideShare), TouchConfig.MinUnit, TouchConfig.MaxUnit), a
+end
+
+local function spotOf(id)
+	local e, own = TouchConfig.Buttons[id], TouchControls.Mine[id]
+	return own and own.X or e.X, own and own.Y or e.Y, e.D * (own and own.S or 1), e.Side
+end
+
+function TouchControls.Layout(force)
+	local root = TouchControls.Root
+	if not root then
+		return
+	end
+	local a = root.AbsoluteSize
+	if a.X <= 0 or (not force and laidFor == a) then
+		return
+	end
+	laidFor = a
+	local u = unit()
+	for id, btn in pairs(TouchControls.Buttons) do
+		local x, y, d, side = spotOf(id)
+		local px = math.floor(d * u + 0.5)
+		local cx = side == "L" and x * u or a.X - x * u
+		local cy = a.Y - y * u
+		-- (a layout made on another screen still ends up whole on this one)
+		cx, cy = math.clamp(cx, px / 2, math.max(px / 2, a.X - px / 2)), math.clamp(cy, px / 2, math.max(px / 2, a.Y - px / 2))
+		btn.B.Position = UDim2.fromOffset(math.floor(cx + 0.5), math.floor(cy + 0.5))
+		btn.B.Size = UDim2.fromOffset(px, px)
+		btn.Px = px
+		if btn.Label then
+			btn.Label.TextSize = math.max(TouchConfig.MinText, math.floor(u * TouchConfig.Text))
+			btn.Count.TextSize = math.max(18, math.floor(px * 0.36))
+		end
+	end
+end
+
+-- LOOK ------------------------------------------------------------------------------------------------------------
 local function look(btn)
 	local on = next(btn.Held) ~= nil
+	local o = TouchControls.Opacity
 	btn.Scale.Scale = on and 0.88 or 1
 	btn.B.BackgroundColor3 = on and btn.Color or C.Ink
-	btn.B.BackgroundTransparency = on and 0.15 or 0.45
-	btn.Ring.Transparency = on and 0 or 0.15
+	btn.B.BackgroundTransparency = on and 0.15 or 1 - 0.75 * o
+	btn.Ring.Transparency = on and 0 or 1 - o
 	if btn.Icon then
 		Kit.tint(btn.Icon, on and C.Ink or btn.Color)
 	end
-	btn.Label.TextColor3 = on and C.Ink or C.Paper
+	if btn.Label then
+		btn.Label.TextColor3 = on and C.Ink or C.Paper
+		btn.Label.TextTransparency = on and 0 or math.clamp(0.9 - o, 0, 0.5)
+	end
+end
+
+local function lookAll()
+	for _, btn in pairs(TouchControls.Buttons) do
+		look(btn)
+	end
+end
+
+-- THE PAD -------------------------------------------------------------------------------------------------------------
+local PAD_ACTIONS = { "Left", "Right", "Down" }
+local function steer(btn, pos)
+	local want = {}
+	local run = false
+	local dx, dy = 0, 0
+	if pos then
+		local c = btn.B.AbsolutePosition + btn.B.AbsoluteSize / 2
+		local r = math.max(1, btn.B.AbsoluteSize.X / 2)
+		dx, dy = (pos.X - c.X) / r, (pos.Y - c.Y) / r
+		local len = math.sqrt(dx * dx + dy * dy)
+		if len > 1 then
+			dx, dy = dx / len, dy / len
+		end
+		-- pulled mostly down: crouch, and stand still
+		if dy > PAD.Down and math.abs(dx) < dy then
+			want.Down = true
+		elseif dx < -PAD.Dead then
+			want.Left = true
+		elseif dx > PAD.Dead then
+			want.Right = true
+		end
+		run = math.abs(dx) >= PAD.Run
+	end
+	for _, a in ipairs(PAD_ACTIONS) do
+		if want[a] ~= (btn.On[a] or nil) then
+			btn.On[a] = want[a]
+			if want[a] then
+				Input.Press(a)
+			else
+				Input.Release(a)
+			end
+		end
+	end
+	if run then
+		Input.Run()
+	end
+	btn.Knob.Position = UDim2.fromScale(0.5 + dx * 0.3, 0.5 + dy * 0.3)
+end
+
+-- PRESSING ---------------------------------------------------------------------------------------------------------------
+-- a swipe button (LIGHT, HEAVY): dir "Up" | "Down" | nil; the direction counts as held for a moment
+local function fire(btn, dir)
+	btn.Wait = nil
+	if dir then
+		Input.Press(dir)
+		local at = os.clock()
+		btn.DirAt = at
+		btn.Dir = dir
+	end
+	Input.Press(btn.Action)
+end
+
+local function endDir(btn)
+	if btn.Dir then
+		Input.Release(btn.Dir)
+		btn.Dir = nil
+	end
 end
 
 local function hold(btn, io)
 	local was = next(btn.Held) ~= nil
 	btn.Held[io] = true
-	if not was then
-		Input.Press(btn.Action)
+	if btn.Knob then
+		btn.Finger = io
+		steer(btn, io.Position)
+	elseif not was then
+		if btn.Swipe then
+			endDir(btn)
+			btn.Wait = { Io = io, At = os.clock(), X = io.Position.X, Y = io.Position.Y }
+		else
+			Input.Press(btn.Action)
+		end
 	end
 	look(btn)
 end
@@ -107,93 +197,111 @@ local function letGo(btn, io)
 		return
 	end
 	btn.Held[io] = nil
-	if next(btn.Held) == nil then
+	if btn.Knob then
+		if btn.Finger == io then
+			btn.Finger = next(btn.Held)
+			steer(btn, btn.Finger and btn.Finger.Position)
+		end
+	elseif next(btn.Held) == nil then
+		if btn.Wait then -- a quick tap: it never moved
+			fire(btn)
+		end
 		Input.Release(btn.Action)
 	end
 	look(btn)
 end
 
-local function pad(parent, e, aspect)
-	local action, label, x, y, d = e[1], e[2], e[3], e[4], e[5]
-	local color = C[e[6] or "Paper"] or C.Paper
-	local b = Kit.make("TextButton", {
-		Name = "Touch_" .. action,
-		Text = "",
-		AutoButtonColor = false,
-		BackgroundColor3 = C.Ink,
-		BackgroundTransparency = 0.45,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(x, y),
-		Size = UDim2.fromScale(d, d * aspect),
-		Visible = not e[7],
-		ZIndex = 2,
-	}, parent)
-	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, b)
+local function make(root, id)
+	local e = TouchConfig.Buttons[id]
+	local color = C[e.Color] or C.Paper
+	local b = Kit.make("TextButton", { Name = "Touch_" .. id, Text = "", AutoButtonColor = false, BackgroundColor3 = C.Ink, AnchorPoint = Vector2.new(0.5, 0.5), Visible = not e.Hidden, ZIndex = 2 }, root)
 	Kit.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, b)
 	local scale = Kit.make("UIScale", { Scale = 1 }, b)
-	local ring = Kit.make("UIStroke", { Name = "Ring", Color = color, Thickness = 3, Transparency = 0.15, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
-	-- the dark sweep that covers a cooling-down skill (or the empty part of the ULT meter), from the top
-	local shade = Kit.make("Frame", { Name = "Shade", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, Size = UDim2.fromScale(1, 0), ZIndex = 5 }, b)
-	Kit.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, shade)
-	local lbl = Kit.text(b, { Name = "Label", Text = label, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.64), Size = UDim2.fromScale(0.74, 0.17), ZIndex = 6, TextStrokeTransparency = 0.3, TextStrokeColor3 = C.Ink })
-	Kit.cap(lbl, 18)
-	local count = Kit.text(b, { Name = "Count", Text = "", TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.6, 0.3), ZIndex = 7, TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-	local btn = { Action = action, B = b, Ring = ring, Shade = shade, Label = lbl, Count = count, Scale = scale, Color = color, Held = {}, Move = MOVE[action] }
-	setIcon(btn, TouchControls.Icons[action] or "Star")
+	local ring = Kit.make("UIStroke", { Name = "Ring", Color = color, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	local btn = { Action = id, B = b, Ring = ring, Scale = scale, Color = color, Held = {}, Swipe = e.Swipe }
+	if id == "Pad" then
+		btn.On = {}
+		-- the arrows at its sides and the knob under the thumb
+		for _, a in ipairs({ { "Left", 0.12, 0.5 }, { "Arrow", 0.88, 0.5 }, { "Down", 0.5, 0.88 } }) do
+			Kit.icon(b, a[1], C.Dim, { Name = "Arrow" .. a[1], AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(a[2], a[3]), Size = UDim2.fromScale(0.13, 0.13), ZIndex = 3 })
+		end
+		btn.Knob = Kit.make("Frame", { Name = "Knob", BackgroundColor3 = C.Paper, BackgroundTransparency = 0.25, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.38, 0.38), ZIndex = 4 }, b)
+		Kit.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, btn.Knob)
+	else
+		-- the dark sweep that covers a cooling-down ability (or the empty part of the R meter), from the top
+		btn.Shade = Kit.make("Frame", { Name = "Shade", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, Size = UDim2.fromScale(1, 0), ZIndex = 5 }, b)
+		Kit.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, btn.Shade)
+		btn.Label = Kit.text(b, { Name = "Label", Text = e.Text, TextScaled = false, TextWrapped = false, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.62), Size = UDim2.fromScale(1.4, 0.26), ZIndex = 6, TextStrokeTransparency = 0.3, TextStrokeColor3 = C.Ink })
+		btn.Count = Kit.text(b, { Name = "Count", Text = "", TextScaled = false, TextWrapped = false, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.5), ZIndex = 7, TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+		setIcon(btn, e.Icon)
+	end
 	b.InputBegan:Connect(function(io)
-		if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then
+		if not isPress(io) then
+			return
+		end
+		if TouchControls.Editing then
+			TouchControls.Editing.Pick(btn, io)
+		else
 			hold(btn, io)
 		end
 	end)
 	b.InputEnded:Connect(function(io)
-		letGo(btn, io)
+		if not btn.Knob then -- (the pad keeps the thumb when it slides off)
+			letGo(btn, io)
+		end
 	end)
-	TouchControls.Buttons[action] = btn
-	look(btn)
-	return b
+	TouchControls.Buttons[id] = btn
 end
 
--- is a screen point inside a button's circle?
-local function over(btn, pos)
-	local b = btn.B
-	if not b.Visible then
-		return false
-	end
-	local c = b.AbsolutePosition + b.AbsoluteSize / 2
-	local r = math.min(b.AbsoluteSize.X, b.AbsoluteSize.Y) / 2
-	local dx, dy = pos.X - c.X, pos.Y - c.Y
-	return dx * dx + dy * dy <= (r * 1.1) ^ 2
-end
-
--- a finger lifted anywhere lets go of every button it held; a thumb sliding over the arrows changes direction
+-- a finger lifted anywhere lets go of every button it held; moved, it steers the pad and shows a swipe
 local hooked = false
 local function hookGlobal()
 	if hooked then
 		return
 	end
 	hooked = true
+	-- a thumb that comes down just outside the pad still takes it
+	UIS.InputBegan:Connect(function(io)
+		local pad = TouchControls.Buttons.Pad
+		if io.UserInputType ~= Enum.UserInputType.Touch or TouchControls.Editing or not (pad and TouchControls.Root.Visible and Input.Enabled()) or next(pad.Held) then
+			return
+		end
+		local c = pad.B.AbsolutePosition + pad.B.AbsoluteSize / 2
+		local dx, dy = io.Position.X - c.X, io.Position.Y - c.Y
+		if dx * dx + dy * dy <= (pad.B.AbsoluteSize.X / 2 * PAD.Reach) ^ 2 then
+			for _, btn in pairs(TouchControls.Buttons) do
+				if btn ~= pad and btn.Held[io] then
+					return
+				end
+			end
+			hold(pad, io)
+		end
+	end)
 	UIS.InputEnded:Connect(function(io)
+		if TouchControls.Editing then
+			TouchControls.Editing.Drop(io)
+		end
 		for _, btn in pairs(TouchControls.Buttons) do
 			letGo(btn, io)
 		end
 	end)
 	UIS.InputChanged:Connect(function(io)
+		if TouchControls.Editing then
+			TouchControls.Editing.Drag(io)
+			return
+		end
 		if io.UserInputType ~= Enum.UserInputType.Touch then
 			return
 		end
-		local from, to
 		for _, btn in pairs(TouchControls.Buttons) do
-			if btn.Move then
-				if btn.Held[io] then
-					from = btn
-				elseif over(btn, io.Position) then
-					to = btn
+			if btn.Knob and btn.Finger == io then
+				steer(btn, io.Position)
+			elseif btn.Wait and btn.Wait.Io == io then
+				local dx, dy = io.Position.X - btn.Wait.X, io.Position.Y - btn.Wait.Y
+				if math.abs(dy) >= TouchConfig.SwipeMove * unit() and math.abs(dy) > math.abs(dx) then
+					fire(btn, dy < 0 and "Up" or "Down")
 				end
 			end
-		end
-		if from and to then
-			letGo(from, io)
-			hold(to, io)
 		end
 	end)
 end
@@ -201,16 +309,15 @@ end
 function TouchControls.Build(hud, force)
 	local root = Kit.make("Frame", { Name = "Touch", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = force or UIS.TouchEnabled }, hud)
 	TouchControls.Root = root
-	local left = Kit.make("Frame", { Name = "Move", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -16), Size = UDim2.fromScale(0.3, 0.42) }, root)
-	Kit.make("UIAspectRatioConstraint", { AspectRatio = TouchControls.MoveAspect }, left)
-	for _, e in TouchControls.MoveLayout do
-		pad(left, e, TouchControls.MoveAspect)
+	TouchControls.Hud = hud
+	for _, id in ipairs(TouchConfig.Order) do
+		make(root, id)
 	end
-	local right = Kit.make("Frame", { Name = "Act", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -16), Size = UDim2.fromScale(0.34, 0.5) }, root)
-	Kit.make("UIAspectRatioConstraint", { AspectRatio = TouchControls.ActAspect }, right)
-	for _, e in TouchControls.ActLayout do
-		pad(right, e, TouchControls.ActAspect)
-	end
+	lookAll()
+	TouchControls.Layout(true)
+	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		TouchControls.Layout()
+	end)
 	hookGlobal()
 	return root
 end
@@ -218,20 +325,77 @@ end
 -- the fight is over or a menu is up: nothing stays held
 function TouchControls.ReleaseAll()
 	for _, btn in pairs(TouchControls.Buttons) do
+		btn.Wait = nil
+		endDir(btn)
 		for io in pairs(btn.Held) do
 			letGo(btn, io)
 		end
 	end
 end
 
-function TouchControls.Step(model, now)
-	if not (TouchControls.Root and TouchControls.Root.Visible and model) then
+-- VIBRATION ----------------------------------------------------------------------------------------------------------------
+local buzzers = {}
+local function buzz(kind)
+	if not TouchControls.Haptics then
 		return
 	end
+	pcall(function()
+		if not buzzers[kind] then
+			local h = Instance.new("HapticEffect")
+			h.Name = "Duel" .. kind
+			h.Type = Enum.HapticEffectType[kind]
+			h.Parent = workspace
+			buzzers[kind] = h
+		end
+		buzzers[kind]:Play()
+	end)
+	TouchControls.Buzzed = kind
+end
+TouchControls.Buzz = buzz
+
+-- EVERY FRAME ---------------------------------------------------------------------------------------------------------------------
+local seen = {}
+function TouchControls.Step(model, now)
 	now = now or os.clock()
+	local clock = os.clock()
+	for _, btn in pairs(TouchControls.Buttons) do
+		if btn.Wait and clock - btn.Wait.At >= TouchConfig.SwipeWait then
+			fire(btn)
+		end
+		if btn.Dir and clock - btn.DirAt >= TouchConfig.SwipeHold then
+			endDir(btn)
+		end
+	end
+	if not model then
+		return
+	end
+	-- the buzz: we hit someone / we were hit (gamepads too)
+	if Input.Device ~= "Keys" then
+		local hp, hit = model:GetAttribute("Health") or 0, model:GetAttribute("HitConfirmAt") or 0
+		if seen.Model == model then
+			if hp < (seen.Hp or 0) then
+				buzz("GameplayExplosion")
+			elseif hit > (seen.Hit or 0) then
+				buzz("GameplayCollision")
+			end
+		end
+		seen.Model, seen.Hp, seen.Hit = model, hp, hit
+	end
+	if not (TouchControls.Root and TouchControls.Root.Visible) then
+		return
+	end
+	TouchControls.Layout()
+	-- SIMPLE MODE: holding LIGHT keeps pressing it
+	local light = TouchControls.Buttons.Light
+	if Input.Simple and next(light.Held) and not light.Wait and clock >= (light.Again or 0) then
+		light.Again = clock + TouchConfig.Repeat
+		Input.Release("Light")
+		Input.Press("Light")
+	end
 	-- the tutorial's glow: the button to press now has a thick pulsing ring
+	local glow = TouchControls.Glow
 	for action, btn in pairs(TouchControls.Buttons) do
-		local on = TouchControls.Glow ~= nil and TouchControls.Glow[action] == true
+		local on = glow ~= nil and (glow[action] == true or (btn.Knob ~= nil and (glow.Left or glow.Right or glow.Down or glow.Up) == true))
 		if on or btn.Glowing then
 			btn.Glowing = on
 			btn.Ring.Color = on and C.Paper:Lerp(C.Gold, (math.sin(now * 7) + 1) / 2) or btn.Color
@@ -240,7 +404,7 @@ function TouchControls.Step(model, now)
 	end
 	local t = DuelConfig.Now()
 	local fid = model:GetAttribute("FighterId") or 1
-	-- SKILLS: this fighter's own icons; a dark sweep and the seconds left while cooling down
+	-- Q / E: this fighter's own icons; a dark sweep and the seconds left while cooling down
 	for i = 1, 2 do
 		local btn = TouchControls.Buttons["Ability" .. i]
 		local name = Moves.Special(fid, i)
@@ -254,35 +418,171 @@ function TouchControls.Step(model, now)
 	end
 	-- BURST: only while it can be used
 	local bu = TouchControls.Buttons.Burst
-	if bu then
-		local can = model:GetAttribute("Action") == "hurt" and not model:GetAttribute("BurstUsed") and (model:GetAttribute("Meter") or 0) >= DuelConfig.Combat.Burst.Meter
-		bu.B.Visible = can
-		if not can then
-			for io in pairs(bu.Held) do
-				letGo(bu, io)
-			end
+	local can = model:GetAttribute("Action") == "hurt" and not model:GetAttribute("BurstUsed") and (model:GetAttribute("Meter") or 0) >= DuelConfig.Combat.Burst.Meter
+	bu.B.Visible = can or TouchControls.Editing ~= nil
+	if not can then
+		for io in pairs(bu.Held) do
+			letGo(bu, io)
 		end
 	end
 	-- EMOTE: opens the emote wheel (shown while there is anything on it)
-	local em = TouchControls.Buttons.Emote
-	if em then
-		local lp = game:GetService("Players").LocalPlayer
-		em.B.Visible = lp ~= nil and (lp:GetAttribute("EmoteWheel") or "") ~= ""
-	end
-	-- ULT: the empty part of the meter darkens it; full, the ring pulses gold to red and the disc lights up
+	local lp = game:GetService("Players").LocalPlayer
+	TouchControls.Buttons.Emote.B.Visible = TouchControls.Editing ~= nil or (lp ~= nil and (lp:GetAttribute("EmoteWheel") or "") ~= "")
+	-- R: the empty part of the meter darkens it; full, the ring pulses gold to red
 	local u = TouchControls.Buttons.Ultimate
 	local meter = math.clamp((model:GetAttribute("Meter") or 0) / DuelConfig.Combat.MeterMax, 0, 1)
 	u.Shade.Size = UDim2.fromScale(1, 1 - meter)
 	if meter >= 1 then
 		local k = (math.sin(now * 6) + 1) / 2
 		u.Ring.Color = C.Gold:Lerp(C.Red, k)
-		u.Ring.Thickness = 3 + 2 * k
+		u.Ring.Thickness = 4 + 2 * k
 		u.Label.Text = "READY"
 	elseif not u.Glowing then
 		u.Ring.Color = u.Color
 		u.Ring.Thickness = 3
-		u.Label.Text = "ULT"
+		u.Label.Text = "R"
 	end
+end
+
+-- SAVED WITH THE SETTINGS ----------------------------------------------------------------------------------------------------
+function TouchControls.Snapshot()
+	return { Buttons = TouchConfig.Clean(TouchControls.Mine), Opacity = TouchControls.Opacity, Simple = Input.Simple == true, Haptics = TouchControls.Haptics }
+end
+
+function TouchControls.Load(t)
+	if type(t) ~= "table" then
+		return
+	end
+	TouchControls.Mine = TouchConfig.Clean(t.Buttons)
+	if type(t.Opacity) == "number" and t.Opacity == t.Opacity then
+		TouchControls.Opacity = math.clamp(t.Opacity, TouchConfig.Opacity.Min, TouchConfig.Opacity.Max)
+	end
+	if type(t.Simple) == "boolean" then
+		Input.Simple = t.Simple
+	end
+	if type(t.Haptics) == "boolean" then
+		TouchControls.Haptics = t.Haptics
+	end
+	lookAll()
+	TouchControls.Layout(true)
+end
+
+-- THE EDITOR -------------------------------------------------------------------------------------------------------------------------
+-- the real buttons over a dark sheet: drag one to move it, SIZE changes the last one touched, FADE changes them all.
+-- done(saved) is called when it closes
+function TouchControls.Edit(gui, done)
+	if TouchControls.Editing then
+		return
+	end
+	TouchControls.ReleaseAll()
+	local root = TouchControls.Root
+	local was = { Parent = root.Parent, Visible = root.Visible, Mine = table.clone(TouchControls.Mine), Opacity = TouchControls.Opacity }
+	local sheet = Kit.make("TextButton", { Name = "TouchEditor", Text = "", AutoButtonColor = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.15, Size = UDim2.fromScale(1, 1) }, gui)
+	sheet:SetAttribute("Cover", true)
+	local ed = { Sheet = sheet, Sel = "Light" }
+	TouchControls.Editing = ed
+	local say = Kit.text(sheet, { Name = "Say", Text = "DRAG A BUTTON TO MOVE IT", TextScaled = false, TextSize = 14, TextColor3 = C.Gold, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 58), Size = UDim2.fromOffset(420, 18) })
+	local function mark()
+		for id, btn in pairs(TouchControls.Buttons) do
+			btn.Ring.Color = id == ed.Sel and C.Gold or btn.Color
+			btn.Ring.Thickness = id == ed.Sel and 6 or 3
+		end
+		local s = TouchControls.Mine[ed.Sel] and TouchControls.Mine[ed.Sel].S or 1
+		say.Text = (ed.Sel == "Pad" and "MOVE PAD" or Input.TouchName(ed.Sel)) .. "  SIZE " .. math.floor(s * 100 + 0.5) .. "%   FADE " .. math.floor(TouchControls.Opacity * 100 + 0.5) .. "%"
+	end
+	local function own(id)
+		local x, y = spotOf(id)
+		TouchControls.Mine[id] = TouchControls.Mine[id] or { X = x, Y = y, S = 1 }
+		return TouchControls.Mine[id]
+	end
+	function ed.Pick(btn, io)
+		ed.Sel, ed.Io = btn.Action, io
+		local c = btn.B.AbsolutePosition + btn.B.AbsoluteSize / 2
+		ed.Dx, ed.Dy = c.X - io.Position.X, c.Y - io.Position.Y
+		mark()
+	end
+	function ed.Drag(io)
+		local same = ed.Io == io or (ed.Io and ed.Io.UserInputType == Enum.UserInputType.MouseButton1 and io.UserInputType == Enum.UserInputType.MouseMovement)
+		if not same then
+			return
+		end
+		local u, a = unit()
+		local e = own(ed.Sel)
+		local p0 = root.AbsolutePosition
+		local x, y = io.Position.X + ed.Dx - p0.X, io.Position.Y + ed.Dy - p0.Y
+		local r = TouchControls.Buttons[ed.Sel].Px / 2
+		x, y = math.clamp(x, r, a.X - r), math.clamp(y, r, a.Y - r)
+		e.X = (TouchConfig.Buttons[ed.Sel].Side == "L" and x or a.X - x) / u
+		e.Y = (a.Y - y) / u
+		TouchControls.Layout(true)
+	end
+	function ed.Drop(io)
+		if ed.Io == io then
+			ed.Io = nil
+		end
+	end
+	function ed.Size(by)
+		local e = own(ed.Sel)
+		e.S = math.clamp(math.floor((e.S + by) * 10 + 0.5) / 10, TouchConfig.Scale.Min, TouchConfig.Scale.Max)
+		TouchControls.Layout(true)
+		mark()
+	end
+	function ed.Fade(by)
+		local O = TouchConfig.Opacity
+		TouchControls.Opacity = math.clamp(math.floor((TouchControls.Opacity + by) * 10 + 0.5) / 10, O.Min, O.Max)
+		lookAll()
+		mark()
+	end
+	function ed.Reset()
+		TouchControls.Mine = {}
+		TouchControls.Opacity = TouchConfig.Opacity.Default
+		TouchControls.Layout(true)
+		lookAll()
+		mark()
+	end
+	function ed.Close(save)
+		TouchControls.Editing = nil
+		if not save then
+			TouchControls.Mine, TouchControls.Opacity = was.Mine, was.Opacity
+		end
+		root.Parent, root.Visible = was.Parent, was.Visible
+		sheet:Destroy()
+		for _, btn in pairs(TouchControls.Buttons) do
+			btn.Ring.Color, btn.Ring.Thickness = btn.Color, 3
+		end
+		lookAll()
+		TouchControls.Layout(true)
+		if done then
+			done(save)
+		end
+	end
+	local S, O = TouchConfig.Scale.Step, TouchConfig.Opacity.Step
+	local list = {
+		{ "SIZEDOWN", "SIZE-", C.Navy, function() ed.Size(-S) end }, { "SIZEUP", "SIZE+", C.Navy, function() ed.Size(S) end },
+		{ "FADEDOWN", "FADE-", C.Navy, function() ed.Fade(-O) end }, { "FADEUP", "FADE+", C.Navy, function() ed.Fade(O) end },
+		{ "RESET", "RESET", C.Plum, ed.Reset }, { "CANCEL", "CANCEL", C.Coal, function() ed.Close(false) end }, { "SAVE", "SAVE", C.Red, function() ed.Close(true) end },
+	}
+	local W, GAP = 86, 2
+	for i, b in ipairs(list) do
+		local x = (i - 1) * (W + GAP) - (#list * (W + GAP) - GAP) / 2
+		local btn = Kit.make("TextButton", { Name = "Btn_" .. b[1], Text = "", BackgroundColor3 = b[3], Position = UDim2.new(0.5, x, 0, 4), Size = UDim2.fromOffset(W, 48) }, sheet)
+		Kit.make("UIStroke", { Color = C.Paper, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, btn)
+		Kit.text(btn, { Name = "Label", Text = b[2], TextScaled = false, TextSize = 14, Size = UDim2.fromScale(1, 1) })
+		btn.Activated:Connect(function()
+			UISound.Play("Select")
+			b[4]()
+		end)
+	end
+	Kit.raise(sheet, 50)
+	root.Parent, root.Visible = sheet, true
+	for id, btn in pairs(TouchControls.Buttons) do
+		if TouchConfig.Buttons[id].Hidden then
+			btn.B.Visible = true
+		end
+	end
+	TouchControls.Layout(true)
+	mark()
+	return ed
 end
 
 return TouchControls

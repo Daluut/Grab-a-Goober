@@ -26,8 +26,8 @@ function RewardBox.Build(parent)
 	ui.Rows = {}
 	for i = 1, ROWS do
 		local r = Kit.make("Frame", { Name = "Row" .. i, BackgroundTransparency = 1, Visible = false, ZIndex = 45 }, ui.List)
-		local a = Kit.text(r, { Name = "What", Text = "", ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.12), Size = UDim2.fromScale(0.64, 0.7) })
-		local b = Kit.text(r, { Name = "Amount", Text = "", ZIndex = 46, TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.65, 0.12), Size = UDim2.fromScale(0.35, 0.7) })
+		local a = Kit.text(r, { Name = "What", Text = "", ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.08), Size = UDim2.fromScale(0.72, 0.86) })
+		local b = Kit.text(r, { Name = "Amount", Text = "", ZIndex = 46, TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.72, 0.08), Size = UDim2.fromScale(0.28, 0.86) })
 		Kit.cap(a, 24)
 		Kit.cap(b, 24)
 		ui.Rows[i] = { F = r, What = a, Amount = b }
@@ -76,6 +76,9 @@ local function amount(l)
 		return l.Amount
 	end
 	local s = (l.Coins or 0) ~= 0 and string.format("%+d", l.Coins) or ""
+	if Kit.Compact() and s ~= "" then -- (no room for both on a phone's line: the XP is in the total)
+		return s
+	end
 	if (l.Xp or 0) ~= 0 then
 		s ..= (s ~= "" and "  " or "") .. string.format("%+d XP", l.Xp)
 	end
@@ -96,7 +99,7 @@ function RewardBox.Step(now, showing)
 			r.F.Visible = i == 1 and note ~= nil
 		end
 		if note then
-			ui.Rows[1].F.Size = UDim2.fromScale(1, 0.25)
+			ui.Rows[1].F.Position, ui.Rows[1].F.Size = UDim2.new(), UDim2.fromScale(1, 0.25)
 			ui.Rows[1].What.Text, ui.Rows[1].Amount.Text = note, ""
 			ui.Total.Text = ""
 		end
@@ -110,14 +113,17 @@ function RewardBox.Step(now, showing)
 		UISound.Play("Hover")
 	end
 	RewardBox.Shown = shown
-	local h = 1 / math.max(5, n)
+	-- a phone shows five lines at a readable size and scrolls up as new ones come
+	local h = 1 / (Kit.Compact() and 5 or math.max(5, n))
+	local off = Kit.Compact() and math.max(0, shown - 5) or 0
 	local coins, xp = 0, 0
 	for i, r in ipairs(ui.Rows) do
 		local l = d.Lines[i]
-		r.F.Visible = i <= shown and l ~= nil
-		if r.F.Visible then
-			r.F.Position, r.F.Size = UDim2.fromScale(0, (i - 1) * h), UDim2.fromScale(1, h)
+		r.F.Visible = i > off and i <= shown and l ~= nil
+		if i <= shown and l ~= nil then
+			r.F.Position, r.F.Size = UDim2.fromScale(0, (i - 1 - off) * h), UDim2.fromScale(1, h)
 			r.What.Text, r.Amount.Text = l.Text, amount(l)
+			r.What.Size = UDim2.fromScale(r.Amount.Text == "" and 1 or (Kit.Compact() and 0.76 or 0.72), 0.86)
 			r.What.TextColor3 = (l.Coins or 0) < 0 and C.Dim or C.Paper
 			-- the newest line counts up into the totals
 			local k = i == shown and math.clamp(at - (i - 1), 0, 1) or 1

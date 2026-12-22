@@ -79,7 +79,7 @@ function MatchScreens.Build(hud, r, remote)
 	end
 	ui.VsMark = bigText(vs, { Name = "VS", Text = "VS", TextColor3 = C.Gold, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.2, 0.2) })
 	ui.VsStage = Kit.text(vs, { Name = "Stage", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.06), Size = UDim2.fromScale(0.4, 0.05), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-	ui.VsSkip = Kit.text(vs, { Name = "Skip", Text = "ANY KEY: SKIP", TextColor3 = C.Dim, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.2, 0.025) })
+	ui.VsSkip = Kit.text(vs, { Name = "Skip", Text = "ANY KEY: SKIP", TextColor3 = C.Dim, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.975), Size = UDim2.fromScale(0.3, 0.04) })
 	-- STAGE CARD: the arena's name over the opening of round 1
 	local card = Kit.make("Frame", { Name = "StageCard", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.04, 0.2), Size = UDim2.fromScale(0.42, 0.13), ZIndex = 29 }, root)
 	Kit.make("Frame", { Name = "Back", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 29 }, card)
@@ -91,8 +91,10 @@ function MatchScreens.Build(hud, r, remote)
 	ui.StageCard = card
 	-- banners
 	ui.Banner = bigText(root, { Name = "Banner", Text = "", Visible = false, TextColor3 = C.Paper, ZIndex = 30, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.6, 0.13) })
+	Kit.fixed(ui.Banner)
 	ui.BannerScale = Kit.make("UIScale", { Scale = 1 }, ui.Banner)
-	ui.Sub = Kit.text(root, { Name = "Sub", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 30, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.53), Size = UDim2.fromScale(0.4, 0.04), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	ui.Sub = Kit.text(root, { Name = "Sub", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 30, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.53), Size = UDim2.fromScale(0.7, 0.042), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	Kit.fixed(ui.Sub)
 	-- RESULTS: who won (and whether that is you), the winner in a spotlight, the match stats, what next
 	-- RESULTS (8-bit): the winner on a stepped pixel podium under a spotlight, square rings pulsing out behind
 	-- them, twinkles and pixel confetti in their colour; the name on a band with the fighter's title; a framed
@@ -443,16 +445,19 @@ function MatchScreens.Step(now)
 				FighterArt.Set(ui[key], fid, skinOf(m)) -- in the skin they wore
 			end
 		end
+		ui.Stats[12].Text = Kit.Compact() and "COMBO" or "MAX COMBO"
 		ui.Rematch.Label.Text = "REMATCH"
 		-- entrance: the band sweeps across, the outcome drops in, the stats slide in from the right, the buttons from below
 		local quick = Kit.ReduceMotion
 		Kit.anim(quick and 0.01 or 0.4, function(k)
 			ui.ResBand.Size = UDim2.fromScale(1.2 * k, 0.16)
 			ui.ResBandEdge.Size = UDim2.fromScale(1.2 * k, 0.012)
-			ui.ResOutcome.Position = UDim2.fromScale(0.5, 0.075 - 0.06 * (1 - k))
-			ui.ResStats.Position = UDim2.fromScale(0.52 + 0.5 * (1 - k), 0.325)
+			ui.ResOutcome.Position = Kit.Compact() and ui.ResOutcome.Position or UDim2.fromScale(0.5, 0.075 - 0.06 * (1 - k))
+			if not Kit.Compact() then -- (a phone has its own places: Phone.lua)
+				ui.ResStats.Position = UDim2.fromScale(0.52 + 0.5 * (1 - k), 0.325)
+			end
 		end)
-		for i, rb in ipairs(ui.ResButtons) do
+		for i, rb in ipairs(Kit.Compact() and {} or ui.ResButtons) do
 			Kit.anim(quick and 0.01 or (0.35 + i * 0.08), function(k)
 				local kk = math.clamp(k * (1 + i * 0.25) - i * 0.25, 0, 1)
 				rb.B.Position = UDim2.fromScale(rb.X, 0.85 + 0.2 * (1 - kk))

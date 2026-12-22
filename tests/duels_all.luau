@@ -3090,8 +3090,8 @@ DuelConfig.Ai = {
 -- Each action has a keyboard key and a gamepad button. Order = the list shown in the controls screen.
 DuelConfig.Controls = {
 	Order = { "Left", "Right", "Up", "Down", "Jump", "Light", "Heavy", "Ability1", "Ability2", "Ultimate", "Block", "Grab", "Dodge", "Burst", "Emote", "Interact", "Pause" },
-	Names = { Left = "MOVE LEFT", Right = "MOVE RIGHT", Up = "UP (LAUNCHER WITH HEAVY)", Down = "CROUCH", Jump = "JUMP", Light = "LIGHT ATTACK", Heavy = "HEAVY ATTACK",
-		Block = "BLOCK", Grab = "GRAB", Dodge = "DASH", Ability1 = "ABILITY 1", Ability2 = "ABILITY 2", Ultimate = "ULTIMATE", Burst = "BURST (ESCAPE A COMBO)", Emote = "EMOTE", Interact = "INTERACT", Pause = "PAUSE" },
+	Names = { Left = "MOVE LEFT", Right = "MOVE RIGHT", Up = "UP (HEAVY LAUNCHER)", Down = "CROUCH", Jump = "JUMP", Light = "LIGHT ATTACK", Heavy = "HEAVY ATTACK",
+		Block = "BLOCK", Grab = "GRAB", Dodge = "DASH", Ability1 = "ABILITY 1", Ability2 = "ABILITY 2", Ultimate = "ULTIMATE", Burst = "BURST (COMBO ESCAPE)", Emote = "EMOTE", Interact = "INTERACT", Pause = "PAUSE" },
 	-- the mouse always works on top of these in a fight: left click = light, right click = heavy
 	Keys = { Left = "A", Right = "D", Up = "W", Down = "S", Jump = "Space", Light = "J", Heavy = "K", Ability1 = "Q", Ability2 = "E",
 		Ultimate = "R", Block = "F", Grab = "G", Dodge = "LeftShift", Burst = "X", Emote = "T", Interact = "V", Pause = "P" },
@@ -3240,6 +3240,10 @@ DuelConfig.Matches = { Max = 20, Spacing = 500 }
 -- carries the code and this server, so a friend who lands on another server is sent here).
 -- 1V1: two members, one a side. 2V2: two a side at most; empty seats are CPU fighters (always labelled CPU).
 -- Party matches are friendly: Duel rules, no ranked stats or leaderboards.
+-- GRAPHICS QUALITY (SETTINGS > ACCESS). Low: fewer particles, no screen-wide effects, simpler stage animation.
+-- Auto starts High and drops to Low for the session when the frame rate stays under Fps for Seconds
+DuelConfig.Quality = { Auto = { Fps = 48, Seconds = 4 }, Low = true, High = true }
+
 DuelConfig.Party = {
 	Max = 4,
 	CodeLength = 4,
@@ -6586,7 +6590,7 @@ function Reward.Lines(c)
 		return out
 	end
 	if c.Forfeit and (c.Seconds or 0) < Reward.ShortSeconds then
-		add("Short", "ENDED TOO SOON: NO REWARD", 0, 0)
+		add("Short", "ENDED EARLY: NO REWARD", 0, 0)
 		return out
 	end
 	out.Rate = Reward.SameRate(c.Same)
@@ -6606,7 +6610,7 @@ function Reward.Lines(c)
 	if c.Clear then
 		add("Clear", "ARCADE CLEAR", Reward.Arcade.Clear[1], Reward.Arcade.Clear[2])
 		if c.FirstClear then
-			add("FirstClear", "FIRST CLEAR WITH THIS FIGHTER", Reward.Arcade.FirstClear[1], Reward.Arcade.FirstClear[2])
+			add("FirstClear", "FIRST FIGHTER CLEAR", Reward.Arcade.FirstClear[1], Reward.Arcade.FirstClear[2])
 		end
 	end
 	if c.Vip and out.Coins > 0 then
@@ -6620,7 +6624,7 @@ function Reward.Lines(c)
 	end
 	local room = math.max(0, Reward.DailyCap - (c.Today or 0))
 	if out.Coins > room then
-		add("Cap", "DAILY COIN LIMIT: LESS UNTIL TOMORROW", room + math.floor((out.Coins - room) * Reward.OverCap) - out.Coins)
+		add("Cap", "DAILY COIN LIMIT: LESS NOW", room + math.floor((out.Coins - room) * Reward.OverCap) - out.Coins)
 	end
 	return out
 end
@@ -7316,6 +7320,73 @@ function SpriteSet.Missing(n)
 end
 
 return SpriteSet
+]==],
+["TouchConfig"] = [==[--[[
+	TOUCH CONTROLS: the numbers  (ReplicatedStorage.Duels.TouchConfig)   phones and tablets
+	Every place is counted in UNITS: one unit = the height of the fight screen (never more than MaxUnit pixels, so a
+	tablet's buttons stay near the thumbs). X is counted from the button's own Side of the screen, Y from the bottom,
+	both to its centre; D is its width. At the smallest unit every button is still 48 pixels wide.
+	A player's own layout (SETTINGS > TOUCH > EDIT BUTTONS) is saved as { [button] = { X, Y, S } }: S = size x.
+	TouchConfig.Clean(t) -> a safe copy of a saved layout (the server checks with it too)
+]]
+local T = {
+	MinUnit = 300, -- pixels
+	MaxUnit = 440,
+	WideShare = 1.6, -- a narrow screen: the unit is at most its width / this
+	Order = { "Pad", "Jump", "Light", "Heavy", "Block", "Dodge", "Grab", "Ability1", "Ability2", "Ultimate", "Burst", "Emote" },
+	Buttons = {
+		Pad = { Side = "L", X = 0.22, Y = 0.21, D = 0.36, Text = "", Color = "Paper" },
+		Jump = { Side = "L", X = 0.52, Y = 0.16, D = 0.2, Text = "JUMP", Icon = "Up", Color = "Cyan" },
+		Emote = { Side = "L", X = 0.1, Y = 0.5, D = 0.16, Text = "EMOTE", Icon = "Wave", Color = "Gold", Hidden = true }, -- (only with an emote equipped)
+		Light = { Side = "R", X = 0.17, Y = 0.2, D = 0.26, Text = "LIGHT", Icon = "Fist", Color = "Red", Swipe = true },
+		Heavy = { Side = "R", X = 0.42, Y = 0.145, D = 0.18, Text = "HEAVY", Icon = "Heavy", Color = "Gold", Swipe = true },
+		Block = { Side = "R", X = 0.61, Y = 0.115, D = 0.165, Text = "BLOCK", Icon = "Shield", Color = "Cyan" },
+		Dodge = { Side = "R", X = 0.365, Y = 0.345, D = 0.16, Text = "DASH", Icon = "Dash", Color = "Paper" },
+		Grab = { Side = "R", X = 0.545, Y = 0.31, D = 0.16, Text = "GRAB", Icon = "Grab", Color = "Paper" },
+		Ability1 = { Side = "R", X = 0.19, Y = 0.45, D = 0.16, Text = "Q", Icon = "Dash", Color = "Cyan" },
+		Ability2 = { Side = "R", X = 0.365, Y = 0.53, D = 0.16, Text = "E", Icon = "Wave", Color = "Cyan" },
+		Ultimate = { Side = "R", X = 0.1, Y = 0.635, D = 0.18, Text = "R", Icon = "Star", Color = "Gold" },
+		Burst = { Side = "R", X = 0.7, Y = 0.4, D = 0.16, Text = "BURST", Icon = "Burst", Color = "Red", Hidden = true }, -- (only while it can be used)
+	},
+	Text = 0.045, -- the names, share of a unit (never under MinText pixels)
+	MinText = 14,
+
+	-- THE PAD: drag from its middle. Shares of its radius
+	Pad = { Dead = 0.22, Down = 0.55, Run = 0.92, Reach = 1.4 }, -- Run: pushed to the edge; Reach: a thumb may start this far out
+	-- SWIPES on LIGHT and HEAVY: up = the up attack, down = the low one. A press waits SwipeWait for the finger to
+	-- show where it is going (lifting it, or moving far enough, answers at once)
+	SwipeWait = 0.06, -- seconds
+	SwipeMove = 0.06, -- units
+	SwipeHold = 0.2, -- seconds the direction counts as held
+	Buffer = 0.18, -- seconds a touch press is remembered (keys: 0.15)
+	Repeat = 0.13, -- SIMPLE MODE: holding LIGHT presses again this often
+
+	Opacity = { Default = 0.7, Min = 0.2, Max = 1, Step = 0.1 },
+	Scale = { Min = 1, Max = 1.6, Step = 0.1 }, -- (never smaller than the default: 48 pixels is the least a thumb needs)
+}
+
+local function num(v, lo, hi)
+	return type(v) == "number" and v == v and math.clamp(v, lo, hi) or nil
+end
+
+function T.Clean(t)
+	local out = {}
+	if type(t) ~= "table" then
+		return out
+	end
+	for _, id in ipairs(T.Order) do
+		local e = t[id]
+		if type(e) == "table" then
+			local x, y, s = num(e.X, 0, 3), num(e.Y, 0, 1.2), num(e.S, T.Scale.Min, T.Scale.Max)
+			if x and y then
+				out[id] = { X = math.floor(x * 1000 + 0.5) / 1000, Y = math.floor(y * 1000 + 0.5) / 1000, S = s and math.floor(s * 100 + 0.5) / 100 or 1 }
+			end
+		end
+	end
+	return out
+end
+
+return T
 ]==],
 ["TutorialConfig"] = [==[--[[
 	TUTORIAL CONFIG  (ReplicatedStorage.Duels.TutorialConfig)   the 90-second tutorial, as data
@@ -15722,6 +15793,7 @@ return Security
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
+local TouchConfig = require(RS.Duels:WaitForChild("TouchConfig"))
 local SafeStore = require(script.Parent:WaitForChild("SafeStore"))
 
 local Settings = { SaveGap = 6 }
@@ -15730,7 +15802,8 @@ local net
 local pending, lastWrite, cache, loaded = {}, {}, {}, {}
 
 -- only what we understand survives: { Keys = {action = keyName}, Pad = {...}, Sfx = n, Music = n, Ui = n, Voice = n,
--- ReduceMotion, ReduceFlash, BlockToggle, LargeText, SafeColors, LiteFx, StillMenus = bool }  (Ui and Voice are newer: a record without them keeps using its Sfx level for them)
+-- ReduceMotion, ReduceFlash, BlockToggle, LargeText, SafeColors, LiteFx, StillMenus = bool,
+-- Shake = 0..1, Quality = "Auto" | "Low" | "High", Touch = { Buttons, Opacity, Simple, Haptics } }  (Ui and Voice are newer: a record without them keeps using its Sfx level for them)
 function Settings.Clean(t)
 	if type(t) ~= "table" then
 		return nil
@@ -15769,6 +15842,25 @@ function Settings.Clean(t)
 		if type(t[k]) == "boolean" then
 			out[k] = t[k]
 		end
+	end
+	-- the touch buttons (TouchConfig), how much the screen shakes, and the graphics quality
+	if type(t.Touch) == "table" then
+		local O = TouchConfig.Opacity
+		out.Touch = { Buttons = TouchConfig.Clean(t.Touch.Buttons) }
+		if type(t.Touch.Opacity) == "number" and t.Touch.Opacity == t.Touch.Opacity then
+			out.Touch.Opacity = math.clamp(t.Touch.Opacity, O.Min, O.Max)
+		end
+		for _, k in ipairs({ "Simple", "Haptics" }) do
+			if type(t.Touch[k]) == "boolean" then
+				out.Touch[k] = t.Touch[k]
+			end
+		end
+	end
+	if type(t.Shake) == "number" and t.Shake == t.Shake then
+		out.Shake = math.clamp(t.Shake, 0, 1)
+	end
+	if type(t.Quality) == "string" and DuelConfig.Quality[t.Quality] then
+		out.Quality = t.Quality
 	end
 	return out
 end
@@ -16617,19 +16709,22 @@ function AdminPanel.Build(pg, remote, shopScreen)
 	ui.Open.Activated:Connect(function()
 		AdminPanel.Open()
 	end)
-	-- a phone's corner holds BACK: the admin button sits in the middle of the bottom edge there, big enough to tap
-	local function seat()
+	-- a phone's corner holds BACK: there the admin button is in the top row of SETTINGS (not on its CONTROLS tab)
+	local function seat(screen, tab)
 		local phone = Kit.Compact()
-		ui.Open.AnchorPoint = phone and Vector2.new(0.5, 1) or Vector2.new(1, 0)
-		ui.Open.Position = phone and UDim2.new(0.5, 0, 1, 0) or UDim2.new(1, -8, 0, 8)
-		ui.Open.Size = phone and UDim2.fromOffset(84, 48) or UDim2.fromOffset(84, 28)
-		ui.Open.BackgroundTransparency = phone and 0.35 or 0
+		ui.Open.AnchorPoint = phone and Vector2.new(0.5, 0) or Vector2.new(1, 0)
+		ui.Open.Position = phone and UDim2.new(0.62, 0, 0, 4) or UDim2.new(1, -8, 0, 8)
+		ui.Open.Size = phone and UDim2.fromOffset(120, 48) or UDim2.fromOffset(84, 28)
+		ui.Open.Visible = me:GetAttribute("Admin") == true and (not phone or (screen == "Settings" and tab ~= "controls"))
 	end
-	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(seat)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		seat()
+	end)
 	seat()
+	AdminPanel.Seat = seat
 	local function who()
-		ui.Open.Visible = me:GetAttribute("Admin") == true
-		if not ui.Open.Visible then
+		seat()
+		if me:GetAttribute("Admin") ~= true then
 			AdminPanel.Open(false)
 		end
 	end
@@ -18863,6 +18958,7 @@ function CharacterSelect.Build(router, stage)
 			return
 		end
 		self.LaidFor = st
+		self.Phone = Kit.Compact() -- (a phone: Phone.lua places the panels)
 		local vp = st
 		local gridW = 0.43
 		local top = 0.11
@@ -18874,22 +18970,28 @@ function CharacterSelect.Build(router, stage)
 		else
 			H = W / aspect
 		end
-		self.Grid.Position = UDim2.fromScale(0.03, top)
-		self.Grid.Size = UDim2.fromScale(W / vp.X, H / vp.Y)
+		if not self.Phone then
+			self.Grid.Position = UDim2.fromScale(0.03, top)
+			self.Grid.Size = UDim2.fromScale(W / vp.X, H / vp.Y)
+		end
 		local below = top + H / vp.Y
 		local colW = math.max(W / vp.X, 0.3)
 		local L = { MastY = below + 0.02, SkinY = below + 0.085, InfoX = 0.715, InfoY = 0.11, ColW = colW }
 		self.L = L
-		self.MasteryBox.Size = UDim2.fromScale(colW - 0.01, 0.055)
-		self.MasteryBox.Position = UDim2.fromScale(0.035, L.MastY)
-		self.SkinBox.Size = UDim2.fromScale(colW - 0.01, 0.06)
-		self.SkinBox.Position = UDim2.fromScale(0.035, L.SkinY)
-		self.Info.Size = UDim2.fromScale(0.26, 0.78)
-		self.Info.Position = UDim2.fromScale(L.InfoX, L.InfoY)
 		-- the showcase: between the left column and the info panel, nearly the full height
-		local left = 0.03 + colW + 0.02
-		self.ShowBox.Position = UDim2.fromScale(left, 0.09)
-		self.ShowBox.Size = UDim2.fromScale(L.InfoX - 0.015 - left, 0.86)
+		local left = self.Phone and 0.55 or 0.03 + colW + 0.02
+		if self.Phone then
+			L.InfoX = 0.7
+		else
+			self.MasteryBox.Size = UDim2.fromScale(colW - 0.01, 0.055)
+			self.MasteryBox.Position = UDim2.fromScale(0.035, L.MastY)
+			self.SkinBox.Size = UDim2.fromScale(colW - 0.01, 0.06)
+			self.SkinBox.Position = UDim2.fromScale(0.035, L.SkinY)
+			self.Info.Size = UDim2.fromScale(0.26, 0.78)
+			self.Info.Position = UDim2.fromScale(L.InfoX, L.InfoY)
+			self.ShowBox.Position = UDim2.fromScale(left, 0.09)
+			self.ShowBox.Size = UDim2.fromScale(L.InfoX - 0.015 - left, 0.86)
+		end
 		-- the diagonal band sits behind the fighter, centred on the showcase. It leans 8 degrees and its outer
 		-- 22% each side is faded out, so its visible part ends before the info panel even at the top of the screen
 		-- (it used to be 1.5x the showcase and lean 14 degrees, and ran into the name banner)
@@ -18942,6 +19044,16 @@ function CharacterSelect.Build(router, stage)
 		end
 		local e = now - (self.T0 or now - 10)
 		local L = self.L or {}
+		if self.Phone then
+			e = math.max(e, 1)
+			self.Settled = true
+			for i, t in ipairs(self.Tiles) do
+				if not self.PhoneTiles then
+					t.Scale.Scale = i == self.Cursor and 1.1 or 1
+				end
+			end
+			self.PhoneTiles = true
+		end
 		if e < 1 then -- ENTRANCE: the info panel slides in from the right, the bars from the left, tiles pop up
 			local ti = outCubic(e / 0.4)
 			self.Info.Position = UDim2.fromScale((L.InfoX or 0.715) + 0.32 * (1 - ti), L.InfoY or 0.11)
@@ -19335,6 +19447,14 @@ local function buildSide(top, slot)
 	s.ComboHits = Kit.text(s.Combo, { Name = "Hits", Text = "", TextColor3 = C.Gold, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Size = UDim2.fromScale(1, 0.5), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	s.ComboDmg = Kit.text(s.Combo, { Name = "Damage", Text = "", TextColor3 = C.Paper, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.52), Size = UDim2.fromScale(0.8, 0.22), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	s.ComboCall = Kit.text(s.Combo, { Name = "Callout", Text = "", TextColor3 = C.Cyan, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.76), Size = UDim2.fromScale(0.9, 0.22), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	-- fight text: fixed sizes, worked out from the longest thing each label ever says
+	for t, n in pairs({ [s.CpuTag] = 3, [s.StateTag] = 8, [s.Name] = 6, [s.Call] = 12, [s.KoPct] = 4, [s.ComboHits] = 7, [s.ComboDmg] = 7, [s.ComboCall] = 12 }) do
+		Kit.fixed(t, n)
+	end
+	Kit.fixed(s.MeterText)
+	for i = 1, 3 do
+		Kit.fixed(s.Slots[i].Key)
+	end
 	return s
 end
 
@@ -19366,6 +19486,7 @@ function CombatHud.Build(hud)
 		local face = Kit.make("Frame", { Name = "Face", BackgroundColor3 = Color3.fromRGB(44, 28, 52), ClipsDescendants = true, AnchorPoint = Vector2.new(right and 0 or 1, 0), Position = UDim2.fromScale(right and 1.02 or -0.02, 0), Size = UDim2.fromScale(0.3, 1) }, f)
 		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, face)
 		Kit.make("UIStroke", { Color = neon, Thickness = 2 }, face)
+		Kit.fixed(name)
 		CombatHud.Partners[slot] = { Frame = f, Who = name, Fill = fill, Neon = neon, Face = face, Right = right }
 	end
 	-- centre: timer, round pips, pause
@@ -19381,6 +19502,8 @@ function CombatHud.Build(hud)
 	end
 	timer = Kit.text(clock, { Name = "Timer", Text = "--", TextColor3 = Color3.fromRGB(255, 240, 210), TextStrokeTransparency = 0, TextStrokeColor3 = LACQUER_DARK, Position = UDim2.fromScale(0.1, 0.08), Size = UDim2.fromScale(0.8, 0.6) })
 	CombatHud.RoundText = Kit.text(clock, { Name = "Round", Text = "", TextColor3 = BRASS, TextStrokeTransparency = 0, TextStrokeColor3 = LACQUER_DARK, Position = UDim2.fromScale(0.08, 0.72), Size = UDim2.fromScale(0.84, 0.18) })
+	Kit.fixed(timer, 2)
+	Kit.fixed(CombatHud.RoundText)
 	pips = {}
 	for slot = 1, 2 do
 		pips[slot] = {}
@@ -19437,6 +19560,8 @@ function CombatHud.Build(hud)
 	keys()
 	Input.OnChanged(keys)
 	tag.Text = "TRAINING   PAUSE FOR RESET, CPU MODE AND CPU LEVEL"
+	Kit.fixed(tag)
+	Kit.fixed(CombatHud.Keys)
 	CombatHud.Restyle(top)
 end
 
@@ -19731,7 +19856,14 @@ local function stepSide(s, m, now, dt, tnow)
 	end
 	s.Flash.BackgroundTransparency = math.min(1, s.Flash.BackgroundTransparency + dt * 5)
 	local shake = (s.ShakeUntil or 0) > now and (math.floor(now * 50) % 2 == 0 and 3 or -3) or 0
-	s.Port.Position = UDim2.new(s.Right and 1 or 0, shake, 0, 0)
+	-- (pushed from wherever its layout put it, and back)
+	if shake ~= 0 then
+		s.PortAt = s.PortAt or s.Port.Position
+		s.Port.Position = s.PortAt + UDim2.fromOffset(shake, 0)
+	elseif s.PortAt then
+		s.Port.Position = s.PortAt
+		s.PortAt = nil
+	end
 	-- meter
 	local meter = math.clamp((m:GetAttribute("Meter") or 0) / CB.MeterMax, 0, 1)
 	s.Meter += (meter - s.Meter) * math.min(1, dt * 8)
@@ -19739,11 +19871,11 @@ local function stepSide(s, m, now, dt, tnow)
 	local ready = meter >= 1
 	if ready and not s.Ready then
 		Kit.anim(0.4, function(t)
-			s.MeterBox.Size = UDim2.fromScale(0.22 * (1 + 0.12 * (1 - t)), 0.15 * (1 + 0.5 * (1 - t)))
+			s.MeterLine.Thickness = 2 + 4 * (1 - t)
 		end)
 	end
 	s.Ready = ready
-	s.MeterText.Text = ready and "ULTIMATE READY" or ""
+	s.MeterText.Text = ready and (Kit.Compact() and "READY" or "ULTIMATE READY") or ""
 	local blink = math.floor(now * 4) % 2 == 0
 	s.MeterText.TextColor3 = blink and PX.Yellow or PX.White
 	s.MeterFill.BackgroundColor3 = ready and (blink and PX.Yellow or PX.White) or PX.Ult
@@ -19890,10 +20022,10 @@ function CombatHud.Step(now, dt)
 			end
 		end
 		local round = MatchLink.Get("DuelRound") or 0
-		CombatHud.RoundText.Text = (roundEnd > 0 and round > 0) and ("ROUND " .. round) or ""
+		CombatHud.RoundText.Text = (roundEnd > 0 and round > 0) and ((Kit.Compact() and "RD " or "ROUND ") .. round) or ""
 	end
 	if ko then
-		tag.Visible = partner and (game:GetService("Players").LocalPlayer:GetAttribute("TutStep") or 0) == 0
+		tag.Visible = partner and not CombatHud.Touch and (game:GetService("Players").LocalPlayer:GetAttribute("TutStep") or 0) == 0
 	end
 end
 
@@ -23046,7 +23178,7 @@ function Fx.Step(now, dt, views)
 	if left <= 0 then
 		return Vector3.zero
 	end
-	local amt = shake.Amount * (left / shake.Len) * (Kit.ReduceMotion and 0 or 1) -- Settings: SCREEN SHAKE OFF
+	local amt = shake.Amount * (left / shake.Len) * (Kit.ReduceMotion and 0 or Kit.ShakeScale) -- Settings: SCREEN SHAKE OFF
 	return Vector3.new(rng:NextNumber(-1, 1) * amt, rng:NextNumber(-1, 1) * amt, 0)
 end
 
@@ -23127,6 +23259,7 @@ return GroupPrompt
 	Input.Take(action, window) -> true once if it was pressed within `window` seconds (input buffer)
 	Input.TakeJump / TakeAttack / TakeDodge (window), Input.JumpHeld(), Input.BlockHeld()   short forms
 	Input.Press(action) / Input.Release(action)   push presses in (touch buttons, tests)
+	Input.Run()   the touch pad pushed to its edge   Input.Simple   SIMPLE MODE is on
 	Input.SetEnabled(on)   off while a menu covers the fight: every key lets go, presses are ignored
 	Input.SetBlockToggle(on) (Settings > ACCESS > BLOCK: TOGGLE): one press raises the guard, the next lowers it
 	Input.History() -> { { Action, At }, ... } the last presses, oldest first (TRAINING's input display)
@@ -23159,6 +23292,8 @@ local history = {}
 local blockLatch = false
 Input.BlockToggle = false
 local HISTORY = 12
+Input.Simple = false -- SIMPLE MODE (touch): see TouchControls
+local TouchConfig = require(RS.Duels:WaitForChild("TouchConfig"))
 
 local function rebuild()
 	byKey = {}
@@ -23214,6 +23349,13 @@ function Input.Release(action)
 	end
 end
 
+-- the touch pad pushed to its edge: run (keys: a double tap)
+function Input.Run()
+	if held.Left or held.Right then
+		running = true
+	end
+end
+
 function Input.SetEnabled(on)
 	enabled = on and true or false
 	blockLatch = false
@@ -23248,6 +23390,9 @@ end
 
 function Input.Take(action, window)
 	action = ALIAS[action] or action
+	if window >= 0.1 and Input.Device == "Touch" then
+		window = math.max(window, TouchConfig.Buffer) -- (a thumb is less exact than a key)
+	end
 	if os.clock() - (pressedAt[action] or -math.huge) <= window then
 		pressedAt[action] = -math.huge
 		return true
@@ -23302,7 +23447,11 @@ end
 -- what the player is using right now; prompts follow it (Input.OnChanged fires when it changes)
 Input.Device = (UIS.TouchEnabled and not UIS.KeyboardEnabled) and "Touch" or "Keys"
 local TOUCH = { Left = "LEFT", Right = "RIGHT", Up = "SWIPE UP", Down = "DOWN", Jump = "JUMP", Light = "LIGHT", Heavy = "HEAVY", Block = "BLOCK",
-	Grab = "GRAB", Dodge = "DASH", Ability1 = "SKILL 1", Ability2 = "SKILL 2", Ultimate = "ULT", Burst = "BURST", Emote = "EMOTE", Pause = "PAUSE" }
+	Grab = "GRAB", Dodge = "DASH", Ability1 = "Q", Ability2 = "E", Ultimate = "R", Burst = "BURST", Emote = "EMOTE", Pause = "PAUSE" }
+
+function Input.TouchName(action)
+	return TOUCH[action] or string.upper(action)
+end
 
 function Input.SetDevice(d)
 	if d ~= Input.Device then
@@ -24128,12 +24277,21 @@ local function fight(char, root, hum, now, grounded)
 	local face = view and view.Face or char:GetAttribute("Face") or 1
 	local mv = Input.Move()
 	local airborne = not grounded
+	-- SIMPLE MODE (touch): abilities and the ultimate turn to the rival, and LIGHT after the last light is the heavy
+	local simple = Input.Simple and Input.Device == "Touch"
+	local function special()
+		local ox = simple and opponentOf(char)
+		if ox then
+			return ox >= root.Position.X and 1 or -1
+		end
+		return mv ~= 0 and mv or face
+	end
 	-- the next attack press, whichever kind (buffered a little so presses during a swing chain cleanly)
 	local function tryAttacks()
 		if Input.Take("Ultimate", 0.15) then
 			local ult = Moves.Ult(char:GetAttribute("FighterId") or 1)
 			if (char:GetAttribute("Meter") or 0) >= CB.MeterMax and canStart(char, ult, now) then
-				startMove(char, ult, mv ~= 0 and mv or face, "Ultimate", mv ~= 0 and mv or face)
+				startMove(char, ult, special(), "Ultimate", special())
 				return true
 			end
 		end
@@ -24142,7 +24300,7 @@ local function fight(char, root, hum, now, grounded)
 				local name = Moves.Special(char:GetAttribute("FighterId") or 1, slot)
 				local ready = (char:GetAttribute("Cd" .. slot) or 0) <= DuelConfig.Now()
 				if ready and canStart(char, name, now) then
-					local f = mv ~= 0 and mv or face
+					local f = special()
 					startMove(char, name, f, "Special", slot, f)
 					return true
 				end
@@ -24167,6 +24325,11 @@ local function fight(char, root, hum, now, grounded)
 			end
 		end
 		local low = grounded and Input.Held("Down") -- crouching: the poke at the feet
+		if simple and grounded and not low and mine.Move == "J3" and act == "attack" and canStart(char, "Heavy", now) and Input.TakeAttack(0.15) then
+			local f = aim()
+			startMove(char, "Heavy", f, "Heavy", f)
+			return true
+		end
 		local name = Moves.NextLight(mine.Move, now - mine.At, airborne, low)
 		if canStart(char, name, now) and Input.TakeAttack(0.15) then
 			local f = aim()
@@ -24707,7 +24870,7 @@ function MainMenu.Build(router, stage)
 		local l = lines[self.NewsI]
 		self.NewsTag.Text = l[1]
 		Kit.slantColor(self.NewsTagPlate, l[1] == "DAILY" and C.Blue or C.Red)
-		self.NewsText.Text = l[2]
+		self.NewsText.Text = Kit.Compact() and l[2]:gsub("%s%s+", " ") or l[2]
 	end
 
 	function self:SetCursor(i, silent)
@@ -24943,7 +25106,9 @@ function MainMenu.Build(router, stage)
 		self.CardMain.Visible = not compact
 		self.PartyBox.Position = UDim2.fromScale(self.CardAt[1], compact and 0.27 or 0.185)
 		self.PartyBox.Size = compact and UDim2.fromScale(0.335, 0.16) or UDim2.fromScale(0.27, 0.085)
-		self.PartyHead.TextWrapped = false
+		self.PartyHead.TextWrapped = compact
+		self.PartyHead.Position, self.PartyHead.Size = UDim2.fromScale(0.21, compact and 0.1 or 0.14), UDim2.fromScale(0.77, compact and 0.8 or 0.34)
+		self.PartyLine.Visible = not compact
 		show.Position, show.Size = UDim2.fromScale(compact and 0.82 or 0.72, compact and 0.82 or 0.82), compact and UDim2.fromScale(0.34, 0.33) or UDim2.fromScale(0.38, 0.33)
 		self.CardName.Size = UDim2.fromScale(0.62, compact and 0.24 or 0.22)
 		lvl.Position, lvl.Size = UDim2.fromScale(0.33, compact and 0.36 or 0.57), UDim2.fromScale(compact and 0.24 or 0.16, compact and 0.25 or 0.17)
@@ -24953,10 +25118,10 @@ function MainMenu.Build(router, stage)
 			t.Size = UDim2.fromScale(0.24, compact and 0.19 or 0.13)
 		end
 		news.Visible = true
-		news.Position, news.Size = UDim2.fromScale(compact and 0.65 or 0.49, compact and 0.85 or 0.885), UDim2.fromScale(compact and 0.35 or 0.4, compact and 0.14 or 0.06)
+		news.Position, news.Size = UDim2.fromScale(compact and 0.645 or 0.49, compact and 0.8 or 0.885), UDim2.fromScale(compact and 0.355 or 0.4, compact and 0.195 or 0.06)
 		self.NewsTagPlate.Visible = not compact
 		self.NewsText.TextWrapped = compact
-		self.NewsText.Position, self.NewsText.Size = UDim2.fromScale(compact and 0.05 or 0.28, compact and 0.08 or 0.24), UDim2.fromScale(compact and 0.93 or 0.7, compact and 0.86 or 0.52)
+		self.NewsText.Position, self.NewsText.Size = UDim2.fromScale(compact and 0.04 or 0.28, compact and 0.01 or 0.24), UDim2.fromScale(compact and 0.96 or 0.7, compact and 0.98 or 0.52)
 		sparkBox.Position, sparkBox.Size = L.LogoPos, L.LogoSize
 		logo.Size = L.LogoSize
 		self.LayoutNow = L
@@ -25400,7 +25565,7 @@ function MatchScreens.Build(hud, r, remote)
 	end
 	ui.VsMark = bigText(vs, { Name = "VS", Text = "VS", TextColor3 = C.Gold, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromScale(0.2, 0.2) })
 	ui.VsStage = Kit.text(vs, { Name = "Stage", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.06), Size = UDim2.fromScale(0.4, 0.05), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-	ui.VsSkip = Kit.text(vs, { Name = "Skip", Text = "ANY KEY: SKIP", TextColor3 = C.Dim, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.2, 0.025) })
+	ui.VsSkip = Kit.text(vs, { Name = "Skip", Text = "ANY KEY: SKIP", TextColor3 = C.Dim, ZIndex = 29, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.975), Size = UDim2.fromScale(0.3, 0.04) })
 	-- STAGE CARD: the arena's name over the opening of round 1
 	local card = Kit.make("Frame", { Name = "StageCard", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.04, 0.2), Size = UDim2.fromScale(0.42, 0.13), ZIndex = 29 }, root)
 	Kit.make("Frame", { Name = "Back", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 29 }, card)
@@ -25412,8 +25577,10 @@ function MatchScreens.Build(hud, r, remote)
 	ui.StageCard = card
 	-- banners
 	ui.Banner = bigText(root, { Name = "Banner", Text = "", Visible = false, TextColor3 = C.Paper, ZIndex = 30, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.6, 0.13) })
+	Kit.fixed(ui.Banner)
 	ui.BannerScale = Kit.make("UIScale", { Scale = 1 }, ui.Banner)
-	ui.Sub = Kit.text(root, { Name = "Sub", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 30, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.53), Size = UDim2.fromScale(0.4, 0.04), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	ui.Sub = Kit.text(root, { Name = "Sub", Text = "", Visible = false, TextColor3 = C.Gold, ZIndex = 30, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.53), Size = UDim2.fromScale(0.7, 0.042), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	Kit.fixed(ui.Sub)
 	-- RESULTS: who won (and whether that is you), the winner in a spotlight, the match stats, what next
 	-- RESULTS (8-bit): the winner on a stepped pixel podium under a spotlight, square rings pulsing out behind
 	-- them, twinkles and pixel confetti in their colour; the name on a band with the fighter's title; a framed
@@ -25764,16 +25931,19 @@ function MatchScreens.Step(now)
 				FighterArt.Set(ui[key], fid, skinOf(m)) -- in the skin they wore
 			end
 		end
+		ui.Stats[12].Text = Kit.Compact() and "COMBO" or "MAX COMBO"
 		ui.Rematch.Label.Text = "REMATCH"
 		-- entrance: the band sweeps across, the outcome drops in, the stats slide in from the right, the buttons from below
 		local quick = Kit.ReduceMotion
 		Kit.anim(quick and 0.01 or 0.4, function(k)
 			ui.ResBand.Size = UDim2.fromScale(1.2 * k, 0.16)
 			ui.ResBandEdge.Size = UDim2.fromScale(1.2 * k, 0.012)
-			ui.ResOutcome.Position = UDim2.fromScale(0.5, 0.075 - 0.06 * (1 - k))
-			ui.ResStats.Position = UDim2.fromScale(0.52 + 0.5 * (1 - k), 0.325)
+			ui.ResOutcome.Position = Kit.Compact() and ui.ResOutcome.Position or UDim2.fromScale(0.5, 0.075 - 0.06 * (1 - k))
+			if not Kit.Compact() then -- (a phone has its own places: Phone.lua)
+				ui.ResStats.Position = UDim2.fromScale(0.52 + 0.5 * (1 - k), 0.325)
+			end
 		end)
-		for i, rb in ipairs(ui.ResButtons) do
+		for i, rb in ipairs(Kit.Compact() and {} or ui.ResButtons) do
 			Kit.anim(quick and 0.01 or (0.35 + i * 0.08), function(k)
 				local kk = math.clamp(k * (1 + i * 0.25) - i * 0.25, 0, 1)
 				rb.B.Position = UDim2.fromScale(rb.X, 0.85 + 0.2 * (1 - kk))
@@ -25910,6 +26080,7 @@ local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local BootTransition = require(script.Parent:WaitForChild("BootTransition"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
+local Quality = require(script.Parent:WaitForChild("Quality"))
 local Phone = require(script.Parent:WaitForChild("Phone"))
 local TutorialPrompt = require(script.Parent:WaitForChild("TutorialPrompt"))
 local TrainingPanel = require(script.Parent:WaitForChild("TrainingPanel"))
@@ -26197,6 +26368,7 @@ local function buildGame()
 	TouchControls.Build(hud)
 	-- the keyboard line means nothing on a phone, and it would sit under the thumb buttons
 	CombatHud.Keys.Visible = not TouchControls.Root.Visible
+	CombatHud.Touch = TouchControls.Root.Visible
 	Fx.Init(hud)
 	MatchScreens.Build(hud, Menu, net)
 	Tutorial.Build(hud, Menu, net)
@@ -26317,6 +26489,13 @@ local function buildGame()
 		-- the column fits the box however many rows show (TRAINING has the most)
 		local step = math.min(0.105, 0.78 / math.max(#shown, 1))
 		for i, b in ipairs(shown) do
+			if Kit.Compact() then -- a phone: two columns of thumb-sized rows
+				b.Position = UDim2.fromScale(i % 2 == 1 and 0.27 or 0.73, (74 + math.floor((i - 1) / 2) * 54) / 360)
+				b.Size = UDim2.fromScale(0.44, 49 / 360)
+				b.Label.Position, b.Label.Size = UDim2.fromScale(0.03, 0.3), UDim2.fromScale(0.94, 0.4)
+				continue
+			end
+			b.Label.Position, b.Label.Size = UDim2.fromScale(0.08, 0.25), UDim2.fromScale(0.84, 0.5)
 			b.Position = UDim2.fromScale(0.5, 0.19 + (i - 1) * step)
 			b.Size = UDim2.fromScale(0.84, math.min(0.095, step * 0.9))
 		end
@@ -26554,6 +26733,7 @@ function Menu.Init(remote)
 		end)
 		Kit.SafeInsets = true
 	end
+	task.spawn(Kit.CheckFont, pg) -- (a device without the pixel font gets a plain one instead of no words)
 	EndingScreen.Build(pg)
 	FighterArt.Preload()
 
@@ -26571,6 +26751,12 @@ function Menu.Init(remote)
 		Menu.Screens[name] = obj
 	end
 	buildGame()
+	Phone.Watch("Hud", hud.Top)
+	Phone.Watch("Pause", Menu.PauseVeil.Box)
+	Phone.Watch("Results", hud.Match.Results)
+	Phone.Watch("StageCard", hud.Match.StageCard)
+	Phone.Watch("Tutorial", hud.Tutorial)
+	Phone.Watch("TrainingPanel", hud.TrainingPanel)
 	Menu.Screens.Game = { Frame = Kit.make("Frame", { Name = "Game", BackgroundTransparency = 1, Visible = false }, gui) }
 
 	wipeBars = {}
@@ -26579,13 +26765,24 @@ function Menu.Init(remote)
 	end
 	-- over the menus AND the fight: the online queue and the short notes
 	local over = Kit.make("ScreenGui", { Name = "DuelOver", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 20 }, pg)
+	Menu.Over = over
 	QueueBox.Build(over, Menu, net)
 	ReportScreen.Build(over, net)
 	RankView.Build(over)
 	Confirm.Build(over)
-	toast = Kit.text(over, { Name = "Toast", Text = "", Visible = false, TextColor3 = C.Gold, BackgroundTransparency = 0.15, BackgroundColor3 = C.Ink, ZIndex = 40, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.5, 0.04) })
+	toast = Kit.text(over, { Name = "Toast", Text = "", Visible = false, TextColor3 = C.Gold, BackgroundTransparency = 0.15, BackgroundColor3 = C.Ink, ZIndex = 40, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.86, 0.042) })
 
+	Phone.Watch("Queue", over.QueueBox)
+	Phone.Watch("Report", over.Report.Box)
+	Phone.Watch("Confirm", over.Confirm.Box)
+	if Kit.SafeInsets then -- the fight and the windows over it use the whole phone too
+		pcall(function()
+			local how = Kit.Compact() and Enum.ScreenInsets.DeviceSafeInsets or Enum.ScreenInsets.CoreUISafeInsets
+			hud.ScreenInsets, over.ScreenInsets = how, how
+		end)
+	end
 	TutorialPrompt.Build(gui, Menu, net) -- the first-visit "play the tutorial?" window over the home page
+	Phone.Watch("TutorialPrompt", gui.TutorialPrompt.Box)
 	AdminPanel.Build(pg, net, ShopScreen) -- admins only (the server decides who, and checks every request)
 
 	net.OnClientEvent:Connect(function(msg, a, b)
@@ -26715,14 +26912,20 @@ function Menu.Init(remote)
 		TutorialPrompt.Step(now, Menu.Current == "Main" and not Menu.Busy and not BootTransition.Playing)
 		DuelMusic.Volume = SettingsScreen.Music
 		DuelMusic.Step(Menu.Current, now - (Menu.LastStep or now))
+		Quality.Step(now - (Menu.LastStep or now), Menu.Current == "Game")
 		Menu.LastStep = now
 		local sc = Menu.Screens[Menu.Current]
 		if sc and sc.Step then
 			sc:Step(now)
 		end
 		Menu.Letterbox(sc and sc.Frame)
-		if now >= (Menu.NextPhone or 0) then
+		local cam = workspace.CurrentCamera
+		local view = cam and cam.ViewportSize
+		if now >= (Menu.NextPhone or 0) or view ~= Menu.LaidView then -- (at once when the window or a foldable changes)
+			Menu.LaidView = view
 			Menu.NextPhone = now + 0.25
+			Phone.Step()
+			AdminPanel.Seat(Menu.Current, sc and sc.Tab)
 			if sc and sc.Frame then
 				Phone.Apply(Menu.Current, sc.Frame)
 			end
@@ -27614,7 +27817,7 @@ local function refresh()
 			elseif online then
 				seat.Who.Text = team == 1 and "OPEN" or "RIVAL " .. i
 				seat.Who.TextColor3 = C.Dim
-				seat.Fighter.Text = team == 1 and "INVITE A FRIEND, OR WE FIND ONE" or "FOUND ONLINE"
+				seat.Fighter.Text = team == 1 and "FRIEND OR ONLINE" or "FOUND ONLINE"
 				seat.FaceBox.Visible = false
 			elseif snap.Mode == "2v2" then
 				seat.Who.Text = "CPU"
@@ -27857,7 +28060,7 @@ function PartyScreen.Build(r, stage, remote)
 	-- your own buttons
 	local side = button(inn, "SIDE", "SWITCH SIDE", UDim2.fromScale(0.44, 0.8), UDim2.fromScale(0.2, 0.08))
 	ui.Side = side
-	local fighter = button(inn, "FIGHTER", "CHANGE FIGHTER", UDim2.fromScale(0, 0.8), UDim2.fromScale(0.22, 0.08))
+	local fighter = button(inn, "FIGHTER", "FIGHTER", UDim2.fromScale(0, 0.8), UDim2.fromScale(0.22, 0.08))
 	local leave = button(inn, "LEAVE", "LEAVE PARTY", UDim2.fromScale(0.23, 0.8), UDim2.fromScale(0.2, 0.08), Color3.fromRGB(70, 20, 40))
 	side.Activated:Connect(function()
 		local snap = PartyScreen.State
@@ -27993,12 +28196,14 @@ return PartyScreen
 	Phone.Specs[screen] = {
 	  Box = "Stage.Box",                       the panel that becomes the whole screen
 	  Pages = { Name = { x, y, w, h, tall } }  scrolling areas; tall = height of what is inside (number or fn(box))
-	  Put = { { "Path", x, y, w, h, In = "Page", Wrap = true, Left = true, Kids = { Name = { x, y, w, h } } } }
+	  Put = { { "Path", x, y, w, h, In = "Page", Wrap = true, Left = true, Fit = true (refit a slanted Plate), Kids = { Name = { x, y, w, h } } } }
 	          "Row#" = Row1, Row2 ... ("Map_*" = every Map_ in order): x, y, w, h may come from At = fn(i)
 	          a button's Label fills it unless Kids says otherwise
 	  Away = { "Path" }                        not shown on a phone
 	}
 	Phone.Apply(name, frame)   lay a screen out for the size it has now (cheap when nothing changed)
+	  At = { x, y, w, h }                      a window: its own place on the canvas instead of the whole screen
+	  Squash = true                            the fight HUD: moves in when Roblox's own buttons need more room
 	Phone.On() -> bool         Phone.HeadX() -> where the header may start (canvas units)
 ]]
 local GuiService = game:GetService("GuiService")
@@ -28049,11 +28254,80 @@ local function pairsOf(list)
 	end
 	return out
 end
-local AUDIO, ACCESS = pairsOf({ "Music", "Sfx", "Voice", "Ui", "Shake" }), pairsOf({ "ReduceFlash", "BlockToggle", "LargeText", "SafeColors", "LiteFx", "StillMenus", "OneHanded" })
+local AUDIO, ACCESS = pairsOf({ "Music", "Sfx", "Voice", "Ui", "Shake" }), pairsOf({ "ReduceFlash", "BlockToggle", "LargeText", "SafeColors", "StillMenus", "OneHanded", "Quality" })
+local TOUCH = pairsOf({ "Simple", "Haptics" })
+TOUCH.EditKey, TOUCH.Btn_Edit = { 4, 124, 330, 16, Left = true }, { 344, 110, 270, 48 }
+TOUCH.TouchNote = { 4, 170, 610, 100, Wrap = true, Left = true }
 AUDIO.AudioNote = { 4, 276, 610, 52, Wrap = true, Left = true }
 ACCESS.OneHandedNote = { 4, 384, 610, 72, Wrap = true, Left = true }
 
+-- THE FIGHT: portrait, bar, meter and name of each side under the top edge, the clock in the middle, PAUSE in the
+-- right corner; the cooldowns are on the touch buttons themselves
+local function hudSide(i)
+	local r = i == 2
+	local function at(x, y, w, h, kids)
+		return { "", r and Phone.W - x - w or x, y, w, h, Squash = true, Kids = kids }
+	end
+	local list = {
+		Portrait = at(120, 4, 44, 44, { CpuTag = { 0, 0, 44, 15 }, State = { 0, 29, 44, 15 } }), Bar = at(168, 5, 118, 16), Ko = at(168, 0, 118, 24), Meter = at(168, 25, 90, 18), Guard = at(168, 44, 90, 3),
+		FighterName = at(168, 48, 118, 15), Call = at(120, 84, 172, 15),
+		Combo = { "", r and 456 or 8, 100, 176, 66, Kids = { Hits = { 0, 0, 176, 26 }, Damage = { 0, 29, 176, 16 }, Callout = { 0, 48, 176, 15 } } },
+	}
+	local out = {}
+	for k, e in pairs(list) do
+		e[1] = k .. i
+		table.insert(out, e)
+	end
+	table.insert(out, { "Pip" .. i .. "_1", r and 372 or 258, 28, 10, 10, Squash = true })
+	table.insert(out, { "Pip" .. i .. "_2", r and 358 or 272, 28, 10, 10, Squash = true })
+	table.insert(out, { "Partner" .. (i + 2), r and 352 or 120, 65, 168, 20, Kids = { Who = { 4, 0, 160, 14 }, Back = { 4, 14, 160, 5 }, Face = { r and 170 or -22, 0, 20, 20 } } })
+	return out
+end
+local HUD = { { "Clock", 290, 2, 60, 46, Kids = { Timer = { 4, 3, 52, 25 }, Round = { 1, 29, 58, 15 } } }, { "Btn_PAUSE", 586, 4, 48, 48 } }
+for i = 1, 2 do
+	for _, e in ipairs(hudSide(i)) do
+		table.insert(HUD, e)
+	end
+end
+
 Phone.Specs = {
+	Hud = { Box = "", Away = { "Ability1_#", "Ability2_#", "Ability3_#", "Plate" }, Put = HUD },
+	TrainingPanel = { Box = "", Away = { "Inputs" }, Put = { { "Frames", 160, 84, 320, 62, Kids = { Title = { 8, 4, 150, 15 }, Result = { 160, 4, 152, 15 }, Body = { 8, 24, 304, 34, Wrap = true } } } } },
+	Pause = { Box = "", Put = { { "Title", 180, 12, 280, 26 } } }, -- (its buttons: Menu.LayoutPause)
+	Results = { Box = "", Away = { "Stats.HeadBar" }, Put = {
+		{ "Outcome", 120, 8, 400, 22 }, { "WinnerTitle", 120, 88, 400, 15 },
+		{ "Spot", -21, 108, 256, 216 }, { "Rings", 17, 126, 180, 180 }, { "ArtBox", -2, 103, 218, 180 }, { "VictoryFx", -53, 54, 320, 238 }, { "Step1", 43, 279, 128, 13 }, { "Step2", 24, 290, 166, 13 }, { "Step3", 5, 301, 205, 14 },
+		{ "Stats", 236, 112, 396, 74, Kids = { S11 = { 40, 5, 120, 15 }, S12 = { 180, 5, 90, 15 }, S13 = { 290, 5, 100, 15 }, Row2 = { 4, 22, 388, 24 }, Row3 = { 4, 48, 388, 24 },
+			S21 = { 40, 26, 120, 16 }, S22 = { 180, 26, 90, 16 }, S23 = { 290, 26, 100, 16 }, S31 = { 40, 52, 120, 16 }, S32 = { 180, 52, 90, 16 }, S33 = { 290, 52, 100, 16 } } },
+		{ "Rewards", 236, 192, 396, 108, Kids = { Head = { 0, 0, 396, 20, Kids = { Title = { 6, 3, 104, 14 }, Total = { 116, 3, 274, 14 } } }, List = { 6, 22, 384, 84 } } },
+		{ "Btn_REMATCH", 8, 306, 150, 50 }, { "Btn_CHARACTERS", 166, 306, 158, 50 }, { "Btn_MAINMENU", 332, 306, 150, 50 }, { "Btn_REPORT", 490, 306, 142, 50 },
+	} },
+	StageCard = { Box = "", At = { 20, 64, 600, 64 }, Away = { "Kicker" }, Put = { { "MapName", 14, 6, 570, 32 }, { "Tagline", 14, 46, 580, 15 } } },
+	Tutorial = { Box = "", At = { 56, 60, 476, 122 }, Put = { { "Head", 10, 8, 340, 15 }, { "Objective", 10, 28, 456, 36, Wrap = true } } },
+	Confirm = { Box = "", At = { 50, 60, 540, 230 }, Put = { { "Title", 16, 14, 508, 26 }, { "Body", 16, 50, 508, 92, Wrap = true } } },
+	Report = { Box = "", At = { 2, 0, 636, 360 }, Put = {
+		{ "Title", 124, 14, 380, 24 }, { "Who", 14, 54, 100, 15 }, { "Btn_WHO#", At = cells(14, 72, 198, 48, 7, 3), Wrap = true }, { "Why", 14, 126, 100, 15 },
+		{ "Btn_Reason#", At = cells(14, 144, 198, 48, 7, 3), Wrap = true }, { "Note", 14, 250, 608, 30 }, { "Answer", 14, 284, 608, 15 },
+		{ "Btn_CLOSE", 14, 304, 150, 48 }, { "Btn_SEND", 440, 304, 182, 48 }, { "Roblox", 172, 304, 260, 48, Wrap = true },
+	} },
+	Queue = { Box = "", At = { 140, 56, 360, 146 }, Put = {} },
+	TutorialPrompt = { Box = "", Away = { "Btn_PLAYTUTORIAL.KeyCap", "Btn_SKIP.KeyCap" }, At = { 80, 60, 480, 240 }, Put = { { "Line", 20, 58, 440, 40, Wrap = true }, { "Line2", 20, 106, 440, 50, Wrap = true }, { "Btn_PLAYTUTORIAL", 14, 180, 222, 50, Kids = { Label = { 8, 16, 206, 18 } } }, { "Btn_SKIP", 244, 180, 222, 50, Kids = { Label = { 8, 16, 206, 18 } } } } },
+	Select = {
+		Box = "Stage", -- (the grid's tiles keep their own places inside it)
+		Away = { "Grid.Tile#.Accent.NameTag", "Grid.Tile#.P1", "Mastery", "Header.Mode", "Header.P1Badge", "Hint", "Info.StatSpeed", "Info.Stat*", "Info.Bar*", "Info.LoreKey", "Info.FighterBio", "Info.Rule*", "Info.StyleKey", "Info.DifficultyKey", "Btn_BACK.KeyCap", "Btn_CONFIRM.KeyCap", "Btn_FAVOURITE.KeyCap", "Btn_BACK.Icon" },
+		Put = {
+			{ "Header", 0, 0, 640, 50, Kids = { Title = { 124, 15, 380, 20, Left = true } } },
+			{ "Btn_BACK", 516, 2, 116, 48, Fit = true },
+			{ "Grid", 8, 56, 340, 240 },
+			{ "Skins", 8, 302, 340, 54, Kids = { Head = { 8, 20, 70, 16, Left = true }, ["Swatch#"] = { At = cells(84, 3, 48, 48, 6, 2) }, Note = { 192, 8, 144, 16, Left = true }, Hint = { 192, 28, 144, 18, Left = true, Wrap = true } } },
+			{ "Showcase", 350, 56, 116, 296 },
+			{ "Info", 440, 56, 198, 240, Kids = {
+				Banner = { 4, 6, 180, 34 }, NameClip = { 8, 8, 176, 30 }, FighterTitle = { 10, 42, 172, 16, Left = true }, FighterStyle = { 2, 60, 196, 16, Left = true }, FighterDifficulty = { 10, 76, 172, 16, Left = true },
+			} },
+			{ "Info.Ability#", At = rows(4, 94, 180, 48, 0.5), Kids = { Key = { 4, 11, 26, 26 }, AbilityName = { 50, 3, 128, 30, Left = true, Wrap = true }, MoveType = { 50, 32, 128, 14, Left = true } } },
+			{ "Btn_CONFIRM", 440, 302, 194, 54, Fit = true, Kids = { Label = { 60, 17, 128, 20 } } }, { "Btn_FAVOURITE", 440, 302, 194, 54, Fit = true, Kids = { Label = { 46, 18, 142, 18 } } },
+		},
+	},
 	Progress = {
 		Box = "Stage.Box",
 		Pages = { Body = { 8, 58, 624, 298, 652 } },
@@ -28095,12 +28369,13 @@ Phone.Specs = {
 			local c, a = box:FindFirstChild("Controls", true), box:FindFirstChild("Access", true)
 			return c and c.Visible and 1000 or (a and a.Visible and 470 or 330)
 		end } },
-		Away = { "HeadIcon", "Hint", "Audio.Level#", "Audio.Stripe#", "Access.Stripe#", "Controls.Stripe" },
+		Away = { "HeadIcon", "Hint", "Audio.Level#", "Audio.Stripe#", "Access.Stripe#", "TouchTab.Stripe#", "Controls.Stripe" },
 		Put = {
 			title("Title", 150), back(), { "Btn_RESET", 290, 4, 222, 48 },
-			{ "Tab_AUDIO", 8, 58, 202, 48 }, { "Tab_ACCESS", 219, 58, 202, 48 }, { "Tab_CONTROLS", 430, 58, 202, 48 },
+			{ "Tab_AUDIO", 8, 58, 150, 48 }, { "Tab_ACCESS", 166, 58, 150, 48 }, { "Tab_CONTROLS", 324, 58, 150, 48 }, { "Tab_TOUCH", 482, 58, 150, 48 },
 			{ "Audio", 0, 0, 624, 330, In = "Body", Kids = AUDIO },
 			{ "Access", 0, 0, 624, 470, In = "Body", Kids = ACCESS },
+			{ "TouchTab", 0, 0, 624, 330, In = "Body", Kids = TOUCH },
 			{ "Controls", 0, 0, 624, 1000, In = "Body", Kids = { HeadAction = { 4, 2, 280, 16, Left = true }, HeadKey = { 300, 2, 150, 16 }, HeadPad = { 460, 2, 160, 16 } } },
 			{ "Controls.Name_*", At = rows(4, 42, 290, 16, 36), Left = true }, { "Controls.Key_*", At = rows(300, 26, 150, 48, 4) }, { "Controls.Pad_*", At = rows(460, 42, 160, 16, 36) },
 			{ "Clash", 8, 298, 624, 58, Kids = { Text = { 10, 4, 330, 50, Wrap = true, Left = true }, Btn_SWAP = { 350, 5, 130, 48 }, Btn_CANCEL = { 486, 5, 130, 48 } } },
@@ -28160,12 +28435,12 @@ Phone.Specs = {
 				CreateHelp = { 10, 76, 290, 40, Wrap = true }, JoinTitle = { 324, 0, 290, 18 }, CodeBox = { 324, 24, 160, 48 }, Rules = { 10, 140, 604, 100, Wrap = true } } },
 			{ "Out.Btn_CREATE", 10, 16, 290, 56 }, { "Out.Btn_JOIN", 494, 24, 120, 48 },
 			{ "In", 0, 0, 624, 850, In = "Lobby" },
-			{ "In.CodeBar", 0, 0, 400, 56, Kids = { CodeKey = { 8, 20, 50, 16, Left = true }, Code = { 62, 12, 100, 32, Left = true }, ModeTag = { 166, 16, 54, 24 } } }, { "In.CodeBar.Btn_INVITEFRIENDS", 226, 4, 170, 48 },
+			{ "In.CodeBar", 0, 0, 400, 56, Kids = { CodeKey = { 6, 20, 62, 16, Left = true }, Code = { 72, 12, 94, 32, Left = true }, ModeTag = { 166, 16, 54, 24 } } }, { "In.CodeBar.Btn_INVITEFRIENDS", 226, 4, 170, 48 },
 			{ "In.Btn_START", 410, 0, 210, 56 }, { "In.Status", 0, 64, 616, 16, Left = true },
 			{ "In.Btn_PLAN*", At = cells(0, 86, 201, 48, 8, 3) },
 			{ "In.Side1", 0, 142, 306, 210, Kids = { Title = { 8, 4, 290, 18 } } }, { "In.Side2", 314, 142, 306, 210, Kids = { Title = { 8, 4, 290, 18 } } },
-			{ "In.Side1.Seat#", At = rows(4, 28, 298, 86, 6), Kids = { FaceBox = { 14, 10, 66, 66 }, Who = { 88, 8, 120, 18, Left = true }, Host = { 212, 8, 82, 15 }, Fighter = { 88, 34, 120, 44, Wrap = true, Left = true }, Btn_KICK = { 212, 32, 82, 48 } } },
-			{ "In.Side2.Seat#", At = rows(4, 28, 298, 86, 6), Kids = { FaceBox = { 14, 10, 66, 66 }, Who = { 88, 8, 120, 18, Left = true }, Host = { 212, 8, 82, 15 }, Fighter = { 88, 34, 120, 44, Wrap = true, Left = true }, Btn_KICK = { 212, 32, 82, 48 } } },
+			{ "In.Side1.Seat#", At = rows(4, 28, 298, 86, 6), Kids = { FaceBox = { 14, 10, 66, 66 }, Who = { 88, 6, 116, 18, Left = true }, Host = { 206, 7, 90, 16 }, Fighter = { 88, 28, 116, 54, Wrap = true, Left = true }, Btn_KICK = { 212, 32, 82, 48 } } },
+			{ "In.Side2.Seat#", At = rows(4, 28, 298, 86, 6), Kids = { FaceBox = { 14, 10, 66, 66 }, Who = { 88, 6, 116, 18, Left = true }, Host = { 206, 7, 90, 16 }, Fighter = { 88, 28, 116, 54, Wrap = true, Left = true }, Btn_KICK = { 212, 32, 82, 48 } } },
 			{ "In.Btn_FIGHTER", 0, 360, 201, 48 }, { "In.Btn_LEAVE", 209, 360, 201, 48 }, { "In.Btn_SIDE", 418, 360, 201, 48 },
 			{ "In.Btn_MODE", 0, 414, 201, 48 }, { "In.Btn_MAP", 209, 414, 410, 48 },
 			{ "In.Server", 0, 470, 620, 372, Kids = { Title = { 8, 8, 600, 18 }, NoOne = { 30, 70, 560, 60, Wrap = true } } },
@@ -28252,7 +28527,6 @@ local function build(name, frame)
 		end
 	end
 	keep(box)
-	S.Aspect = box:FindFirstChildOfClass("UIAspectRatioConstraint")
 	for id in pairs(spec.Pages or {}) do
 		local page = Kit.make("ScrollingFrame", { Name = "Phone" .. id, BackgroundTransparency = 1, Visible = false, ScrollBarThickness = 6, ScrollBarImageColor3 = Kit.C.Gold, CanvasSize = UDim2.new(), ClipsDescendants = true, ZIndex = box.ZIndex + 1 }, box)
 		pcall(function()
@@ -28264,21 +28538,34 @@ local function build(name, frame)
 	end
 	S.Aside = Kit.make("Frame", { Name = "PhoneAside", Visible = false, BackgroundTransparency = 1 }, box)
 	-- one flat list of { Object, x, y, w, h (canvas units), parent's size }
-	S.Items, S.Away = {}, {}
+	S.Items, S.Away, S.Fixed = {}, {}, {}
+	for _, rule in ipairs(box:GetChildren()) do
+		if rule:IsA("UIAspectRatioConstraint") or rule:IsA("UISizeConstraint") then
+			S.Fixed[rule] = box
+		end
+	end
 	for _, path in ipairs(spec.Away or {}) do
 		for _, o in ipairs(resolve(box, path)) do
 			keep(o)
 			table.insert(S.Away, o)
 		end
 	end
-	local size = { [box] = { Phone.W, Phone.H } }
+	local size = { [box] = spec.At and { spec.At[3], spec.At[4] } or { Phone.W, Phone.H } }
 	local function put(o, e, x, y, w, h, within)
 		keep(o)
+		local fixed = o:FindFirstChildOfClass("UIAspectRatioConstraint")
+		if fixed and o ~= box then
+			S.Fixed[fixed] = o -- (its own shape rule would fight the phone place)
+		end
 		size[o] = { w, h }
 		table.insert(S.Items, { O = o, X = x, Y = y, W = w, H = h, E = e, In = within, Up = not within and o.Parent or nil })
 		for k, kid in pairs(e.Kids or {}) do
 			for _, c in ipairs(resolve(o, k)) do
-				put(c, kid, kid[1], kid[2], kid[3], kid[4])
+				local x, y, w2, h2 = kid[1], kid[2], kid[3], kid[4]
+				if kid.At then
+					x, y, w2, h2 = kid.At(tonumber(c.Name:match("%d+$")) or 1)
+				end
+				put(c, kid, x, y, w2, h2)
 			end
 		end
 		local label = o:IsA("GuiButton") and child(o, "Label")
@@ -28316,6 +28603,17 @@ local function place(o, pos, size)
 	end
 end
 
+-- wrapped text that is scaled to fit may break a long word over two lines: cap it so the longest word fits on one
+-- (the pixel font is one em wide a letter)
+function Phone.WholeWords(t, px)
+	local longest = 1
+	for word in string.gmatch(t.Text, "%S+") do
+		longest = math.max(longest, utf8.len(word) or #word)
+	end
+	local cap = math.max(Kit.Compact() and 14 or 8, math.floor(px / longest))
+	Kit.wordCap(t, cap)
+end
+
 local function lay(S)
 	local box, spec = S.Box, S.Spec
 	if not S.On then
@@ -28323,20 +28621,36 @@ local function lay(S)
 		for _, o in ipairs(S.Away) do
 			o.Parent = S.Aside
 		end
+		for rule in pairs(S.Fixed) do
+			rule.Parent = nil
+		end
 	end
-	box.AnchorPoint = Vector2.new(0.5, 0.5)
-	if not same(box.Size, UDim2.fromScale(1, 1)) then
-		box.Size = UDim2.fromScale(1, 1)
+	local a, k, ox, oy
+	if spec.At then -- a window over the screen: its own place on the canvas
+		a = box.Parent.AbsoluteSize
+		k = math.min(a.X / Phone.W, a.Y / Phone.H)
+		if k <= 0 then
+			return
+		end
+		place(box, UDim2.fromOffset((a.X - Phone.W * k) / 2 + spec.At[1] * k, (a.Y - Phone.H * k) / 2 + spec.At[2] * k), UDim2.fromOffset(spec.At[3] * k, spec.At[4] * k))
+		ox, oy = 0, 0
+	else
+		if box.AnchorPoint ~= Vector2.new(0.5, 0.5) then
+			box.AnchorPoint = Vector2.new(0.5, 0.5)
+		end
+		if not same(box.Size, UDim2.fromScale(1, 1)) then
+			box.Size = UDim2.fromScale(1, 1)
+		end
+		if not box:GetAttribute("Entering") and not same(box.Position, UDim2.fromScale(0.5, 0.5)) then
+			box.Position = UDim2.fromScale(0.5, 0.5)
+		end
+		a = box.AbsoluteSize
+		k = math.min(a.X / Phone.W, a.Y / Phone.H)
+		if k <= 0 then
+			return
+		end
+		ox, oy = (a.X - Phone.W * k) / 2, (a.Y - Phone.H * k) / 2
 	end
-	if not box:GetAttribute("Entering") then
-		box.Position = UDim2.fromScale(0.5, 0.5)
-	end
-	local a = box.AbsoluteSize
-	local k = math.min(a.X / Phone.W, a.Y / Phone.H)
-	if k <= 0 then
-		return
-	end
-	local ox, oy = (a.X - Phone.W * k) / 2, (a.Y - Phone.H * k) / 2
 	for id, page in pairs(S.Pages) do
 		local p = spec.Pages[id]
 		local tall = type(p[5]) == "function" and p[5](box) or p[5]
@@ -28363,10 +28677,24 @@ local function lay(S)
 			if it.E.Head and x < headX then
 				w -= headX - x
 				x = headX
+			elseif it.E.Squash then -- the fight HUD: both sides move in together, clear of Roblox's buttons
+				local edge = math.max(120, headX - ox / k)
+				local f = (286 - edge) / (286 - 120)
+				local function to(v)
+					return v <= 286 and 286 - (286 - v) * f or (v >= 354 and 354 + (v - 354) * f or v)
+				end
+				x, w = to(x), to(x + w) - to(x)
 			end
 			place(o, UDim2.fromOffset(ox + x * k, oy + it.Y * k), UDim2.fromOffset(w * k, it.H * k))
 		elseif it.Of then
 			place(o, UDim2.fromScale(it.X / it.Of[1], it.Y / it.Of[2]), UDim2.fromScale(it.W / it.Of[1], it.H / it.Of[2]))
+		end
+		if it.E.Wrap and o:IsA("TextLabel") then
+			Phone.WholeWords(o, it.W * k)
+		end
+		if it.E.Fit and it.FitFor ~= k then
+			it.FitFor = k
+			Kit.slantFit(o:FindFirstChild("Plate"), 0.35, 4)
 		end
 		if it.E.Wrap ~= nil and o.TextWrapped ~= it.E.Wrap then
 			o.TextWrapped = it.E.Wrap
@@ -28385,6 +28713,9 @@ local function undo(S)
 				o[key] = v
 			end
 		end
+	end
+	for rule, o in pairs(S.Fixed) do
+		rule.Parent = o
 	end
 	for _, page in pairs(S.Pages) do
 		page.Visible = false
@@ -28425,6 +28756,19 @@ function Phone.Apply(name, frame)
 	found[frame] = S
 	lay(S)
 	return true
+end
+
+-- the parts of a fight and the windows over it, laid out with the screens: Phone.Watch(name, frame)
+local watched = {}
+function Phone.Watch(name, frame)
+	watched[frame] = name
+	Phone.Apply(name, frame)
+end
+function Phone.Step()
+	for frame, name in pairs(watched) do
+		Phone.Apply(name, frame)
+	end
+	Kit.refit()
 end
 
 -- the screen made new parts (a rebuilt grid): look them up again
@@ -29135,7 +29479,7 @@ function PlayScreen.Build(router, stage)
 			-- LAST PLAYED: a gold tag on the corner
 			local last = Kit.slant(b, { Name = "Last", BackgroundColor3 = C.Gold, Visible = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 6), Size = UDim2.fromScale(big and 0.4 or 0.6, big and 0.12 or 0.15), ZIndex = 4 }, LEAN, 3)
 			Kit.text(last, { Name = "T", Text = "LAST PLAYED", TextColor3 = C.Ink, ZIndex = 4, Position = UDim2.fromScale(0.08, 0.2), Size = UDim2.fromScale(0.84, 0.6) })
-			local tile = { B = b, I = i, Home = b.Position, Band = band, IconSize = icon.Size, IconWide = icon.Position, Glow = glow, Plate = plate, Icon = icon, IconHome = icon.Position, Label = label, Desc = desc, EdgeT = edgeT, EdgeB = edgeB, Veil = veil, Last = last }
+			local tile = { B = b, I = i, Home = b.Position, Band = band, IconSize = icon.Size, IconWide = icon.Position, Glow = glow, Plate = plate, Icon = icon, IconHome = icon.Position, Label = label, Desc = desc, EdgeT = edgeT, EdgeB = edgeB, Veil = veil, Last = last, BigTile = big }
 			self.Tiles[i] = tile
 			b.MouseEnter:Connect(function()
 				if router.Current == "Play" and self.Cursor ~= i then
@@ -29419,6 +29763,8 @@ function PlayScreen.Build(router, stage)
 			Kit.slantFit(c.F, LEAN, 3)
 		end
 		for _, t in ipairs(self.Tiles) do
+			t.Last.Size = Kit.Compact() and UDim2.fromOffset(90, 26) or UDim2.fromScale(t.BigTile and 0.4 or 0.6, t.BigTile and 0.12 or 0.15)
+			t.Last.T.Text = Kit.Compact() and "LAST" or "LAST PLAYED"
 			Kit.slantFit(t.Last, LEAN, 3)
 		end
 		-- a phone: the tiles keep just their names, bigger (the panel on the left says what each mode is)
@@ -29944,6 +30290,57 @@ end
 
 return ProgressScreen
 ]==],
+["Quality"] = [==[--[[
+	GRAPHICS QUALITY  (StarterPlayerScripts.Duels.Quality)   SETTINGS > ACCESS > GRAPHICS: AUTO / LOW / HIGH
+	LOW (Kit.LiteFx): half the stage particles and no mist, fewer effects alive at once, no screen-wide effects.
+	AUTO starts HIGH and drops to LOW for this session when a fight stays under DuelConfig.Quality.Auto.Fps frames a
+	second for Seconds in a row (a single hitch does not count).
+
+	Quality.Set(choice)   Quality.Choice   Quality.Step(dt, fighting)   every frame   Quality.Order
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+
+local Quality = { Choice = "Auto", Order = { "Auto", "Low", "High" }, Dropped = false }
+local slow = 0
+
+local function apply()
+	local lite = Quality.Choice == "Low" or (Quality.Choice == "Auto" and Quality.Dropped)
+	if lite == Kit.LiteFx then
+		return
+	end
+	Kit.LiteFx = lite
+	require(script.Parent:WaitForChild("PixelFx")).Lite = lite
+	if workspace:FindFirstChild("ArenaView") then -- redraw the stage with the new amount of particles
+		require(script.Parent:WaitForChild("ArenaView")).Build()
+	end
+end
+
+function Quality.Set(choice)
+	if not DuelConfig.Quality[choice] then
+		return
+	end
+	Quality.Choice = choice
+	Quality.Dropped = false
+	slow = 0
+	apply()
+end
+
+function Quality.Step(dt, fighting)
+	if Quality.Choice ~= "Auto" or Quality.Dropped or not fighting or dt <= 0 or dt > 0.5 then
+		return
+	end
+	local A = DuelConfig.Quality.Auto
+	slow = 1 / dt < A.Fps and slow + dt or math.max(0, slow - dt * 2)
+	if slow >= A.Seconds then
+		Quality.Dropped = true
+		apply()
+	end
+end
+
+return Quality
+]==],
 ["QueueBox"] = [==[--[[
 	QUEUE BOX  (StarterPlayerScripts.Duels.QueueBox)   waiting for an online match, over the game and the menus
 	Drawn from what the server says (player attributes Queue, QueueAt, QueueFound; see server Matchmaker):
@@ -30179,7 +30576,7 @@ function RankScreen.Build(r, stage)
 	local you = Kit.make("Frame", { Name = "You", BackgroundColor3 = C.Coal, BackgroundTransparency = 0.2, Position = UDim2.fromScale(0.025, 0.175), Size = UDim2.fromScale(0.323, 0.655) }, box)
 	Kit.make("UIStroke", { Color = C.Gold, Thickness = 2 }, you)
 	ui.Emblem = RankView.Emblem(you, 0, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.03), Size = UDim2.fromScale(0.9, 0.42) })
-	ui.NoRank = text(you, "NoRank", "?", 0.3, 0.1, 0.4, 0.26, C.Plum)
+	ui.NoRank = text(you, "NoRank", "?", 0.3, 0.1, 0.4, 0.26, C.Dim)
 	ui.Name = text(you, "RankName", "", 0.05, 0.47, 0.9, 0.09)
 	ui.Points = text(you, "Points", "", 0.05, 0.585, 0.9, 0.045)
 	local bar = Kit.make("Frame", { Name = "BarBack", BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.08, 0.65), Size = UDim2.fromScale(0.84, 0.03) }, you)
@@ -30353,7 +30750,7 @@ function RankView.Build(gui)
 	ui.Name = Kit.text(ui.Veil, { Name = "Rank", Text = "", ZIndex = 57, Position = UDim2.fromScale(0.1, 0.68), Size = UDim2.fromScale(0.8, 0.085), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	ui.Sub = Kit.text(ui.Veil, { Name = "Sub", Text = "", ZIndex = 57, Position = UDim2.fromScale(0.1, 0.785), Size = UDim2.fromScale(0.8, 0.045) })
 	ui.Gift = Kit.text(ui.Veil, { Name = "Gift", Text = "", TextColor3 = C.Gold, ZIndex = 57, Position = UDim2.fromScale(0.05, 0.845), Size = UDim2.fromScale(0.9, 0.042) })
-	ui.Hint = Kit.text(ui.Veil, { Name = "Hint", Text = "PRESS TO CONTINUE", TextColor3 = C.Dim, ZIndex = 57, Position = UDim2.fromScale(0.2, 0.93), Size = UDim2.fromScale(0.6, 0.032) })
+	ui.Hint = Kit.text(ui.Veil, { Name = "Hint", Text = "PRESS TO CONTINUE", TextColor3 = C.Dim, ZIndex = 57, Position = UDim2.fromScale(0.2, 0.93), Size = UDim2.fromScale(0.6, 0.042) })
 	ui.Flash = Kit.make("Frame", { Name = "Flash", BackgroundColor3 = C.Paper, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 58 }, ui.Veil)
 	ui.Veil.Activated:Connect(function()
 		RankView.Close()
@@ -30614,7 +31011,7 @@ function ReportScreen.Build(gui, remote)
 	text("Why", "WHY?", 0.315, 0.035, C.Cyan)
 	for i, c in ipairs(FairConfig.Categories) do
 		local col, row = (i - 1) % 3, (i - 1) // 3
-		ui.Why[c.Id] = button(box, "Btn_" .. c.Id, c.Name, UDim2.fromScale(0.04 + col * 0.31, 0.36 + row * 0.145), UDim2.fromScale(0.3, 0.13), C.Plum, function()
+		ui.Why[c.Id] = button(box, "Btn_Reason" .. i, c.Name, UDim2.fromScale(0.04 + col * 0.31, 0.36 + row * 0.145), UDim2.fromScale(0.3, 0.13), C.Plum, function()
 			ReportScreen.Category = c.Id
 			UISound.Play("Select")
 			mark()
@@ -30669,8 +31066,8 @@ function RewardBox.Build(parent)
 	ui.Rows = {}
 	for i = 1, ROWS do
 		local r = Kit.make("Frame", { Name = "Row" .. i, BackgroundTransparency = 1, Visible = false, ZIndex = 45 }, ui.List)
-		local a = Kit.text(r, { Name = "What", Text = "", ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.12), Size = UDim2.fromScale(0.64, 0.7) })
-		local b = Kit.text(r, { Name = "Amount", Text = "", ZIndex = 46, TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.65, 0.12), Size = UDim2.fromScale(0.35, 0.7) })
+		local a = Kit.text(r, { Name = "What", Text = "", ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.08), Size = UDim2.fromScale(0.72, 0.86) })
+		local b = Kit.text(r, { Name = "Amount", Text = "", ZIndex = 46, TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.72, 0.08), Size = UDim2.fromScale(0.28, 0.86) })
 		Kit.cap(a, 24)
 		Kit.cap(b, 24)
 		ui.Rows[i] = { F = r, What = a, Amount = b }
@@ -30719,6 +31116,9 @@ local function amount(l)
 		return l.Amount
 	end
 	local s = (l.Coins or 0) ~= 0 and string.format("%+d", l.Coins) or ""
+	if Kit.Compact() and s ~= "" then -- (no room for both on a phone's line: the XP is in the total)
+		return s
+	end
 	if (l.Xp or 0) ~= 0 then
 		s ..= (s ~= "" and "  " or "") .. string.format("%+d XP", l.Xp)
 	end
@@ -30739,7 +31139,7 @@ function RewardBox.Step(now, showing)
 			r.F.Visible = i == 1 and note ~= nil
 		end
 		if note then
-			ui.Rows[1].F.Size = UDim2.fromScale(1, 0.25)
+			ui.Rows[1].F.Position, ui.Rows[1].F.Size = UDim2.new(), UDim2.fromScale(1, 0.25)
 			ui.Rows[1].What.Text, ui.Rows[1].Amount.Text = note, ""
 			ui.Total.Text = ""
 		end
@@ -30753,14 +31153,17 @@ function RewardBox.Step(now, showing)
 		UISound.Play("Hover")
 	end
 	RewardBox.Shown = shown
-	local h = 1 / math.max(5, n)
+	-- a phone shows five lines at a readable size and scrolls up as new ones come
+	local h = 1 / (Kit.Compact() and 5 or math.max(5, n))
+	local off = Kit.Compact() and math.max(0, shown - 5) or 0
 	local coins, xp = 0, 0
 	for i, r in ipairs(ui.Rows) do
 		local l = d.Lines[i]
-		r.F.Visible = i <= shown and l ~= nil
-		if r.F.Visible then
-			r.F.Position, r.F.Size = UDim2.fromScale(0, (i - 1) * h), UDim2.fromScale(1, h)
+		r.F.Visible = i > off and i <= shown and l ~= nil
+		if i <= shown and l ~= nil then
+			r.F.Position, r.F.Size = UDim2.fromScale(0, (i - 1 - off) * h), UDim2.fromScale(1, h)
 			r.What.Text, r.Amount.Text = l.Text, amount(l)
+			r.What.Size = UDim2.fromScale(r.Amount.Text == "" and 1 or (Kit.Compact() and 0.76 or 0.72), 0.86)
 			r.What.TextColor3 = (l.Coins or 0) < 0 and C.Dim or C.Paper
 			-- the newest line counts up into the totals
 			local k = i == shown and math.clamp(at - (i - 1), 0, 1) or 1
@@ -31076,6 +31479,8 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Input = require(script.Parent:WaitForChild("Input"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local Quality = require(script.Parent:WaitForChild("Quality"))
+local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 
 local SettingsScreen = { Music = 0.5 }
 local C = Kit.C
@@ -31116,7 +31521,8 @@ end
 function SettingsScreen.Snapshot()
 	local b = Input.Binds()
 	return { Keys = b.Keys, KeysVersion = CTRL.KeysVersion, Pad = b.Pad, Sfx = UISound.Volume, Music = SettingsScreen.Music, Ui = UISound.Volumes.Ui, Voice = UISound.Volumes.Voice, ReduceMotion = Kit.ReduceMotion,
-		ReduceFlash = Kit.ReduceFlash, BlockToggle = Input.BlockToggle, LargeText = Kit.LargeText, SafeColors = Kit.SafeColors, LiteFx = Kit.LiteFx, StillMenus = Kit.StillMenus,
+		ReduceFlash = Kit.ReduceFlash, BlockToggle = Input.BlockToggle, LargeText = Kit.LargeText, SafeColors = Kit.SafeColors, StillMenus = Kit.StillMenus,
+		Shake = Kit.ShakeScale, Quality = Quality.Choice, Touch = TouchControls.Snapshot(),
 		Favs = SettingsScreen.FavList() }
 end
 
@@ -31149,18 +31555,34 @@ local function setLargeText(on)
 		Kit.applyText(pg)
 	end
 end
+-- SCREEN SHAKE: how much of it (OFF also stills the big camera moves)
+local SHAKES = { { "OFF", 0 }, { "LOW", 0.35 }, { "MID", 0.7 }, { "FULL", 1 } }
+local function setShake(v)
+	Kit.ShakeScale = v
+	Kit.ReduceMotion = v <= 0
+end
+local function shakeAt()
+	local at = 1
+	for i, l in ipairs(SHAKES) do
+		if math.abs(l[2] - (Kit.ReduceMotion and 0 or Kit.ShakeScale)) < math.abs(SHAKES[at][2] - (Kit.ReduceMotion and 0 or Kit.ShakeScale)) then
+			at = i
+		end
+	end
+	return at
+end
+-- the TOUCH switches, the same shape as ACCESS
+local TOUCH = {
+	{ "Simple", "SIMPLE MODE", "OFF", "ON", function() return Input.Simple end, function(v) Input.Simple = v end },
+	{ "Haptics", "VIBRATION", "OFF", "ON", function() return TouchControls.Haptics end, function(v)
+		TouchControls.Haptics = v
+		TouchControls.Buzz("UIClick")
+	end },
+}
 local ACCESS = {
 	{ "ReduceFlash", "REDUCE FLASHES", "OFF", "ON", function() return Kit.ReduceFlash end, function(v) Kit.ReduceFlash = v end },
 	{ "BlockToggle", "BLOCK", "HOLD", "TOGGLE", function() return Input.BlockToggle end, function(v) Input.SetBlockToggle(v) end },
 	{ "LargeText", "LARGE TEXT", "OFF", "ON", function() return Kit.LargeText end, setLargeText },
 	{ "SafeColors", "PLAYER COLOURS", "STANDARD", "COLOUR-SAFE", function() return Kit.SafeColors end, function(v) Kit.SafeColors = v end },
-	{ "LiteFx", "EFFECTS", "FULL", "LITE", function() return Kit.LiteFx end, function(v)
-		Kit.LiteFx = v
-		require(script.Parent:WaitForChild("PixelFx")).Lite = v
-		if workspace:FindFirstChild("ArenaView") then -- redraw the stage with the new amount of particles
-			require(script.Parent:WaitForChild("ArenaView")).Build()
-		end
-	end },
 	-- MENU MOTION: STILL turns the menus' movement off (camera drift, parallax, auras, petals in the
 	-- menus, sliding and bouncing); every screen is shown settled
 	{ "StillMenus", "MENU MOTION", "FULL", "STILL", function() return Kit.StillMenus end, function(v) Kit.StillMenus = v end },
@@ -31191,9 +31613,14 @@ function SettingsScreen.Apply(t)
 	if type(t.Music) == "number" then
 		SettingsScreen.Music = math.clamp(t.Music, 0, 1)
 	end
-	if type(t.ReduceMotion) == "boolean" then
+	if type(t.ReduceMotion) == "boolean" then -- (older saves: shake on or off)
 		Kit.ReduceMotion = t.ReduceMotion
 	end
+	if type(t.Shake) == "number" then
+		setShake(math.clamp(t.Shake, 0, 1))
+	end
+	Quality.Set(type(t.Quality) == "string" and t.Quality or (t.LiteFx == true and "Low" or Quality.Choice))
+	TouchControls.Load(t.Touch)
 	if type(t.Favs) == "table" then
 		SettingsScreen.Favs = {}
 		for _, n in ipairs(t.Favs) do
@@ -31236,8 +31663,8 @@ function SettingsScreen.Build(router, stage, remote)
 	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.84) })
 	Kit.header(box, { Title = "SETTINGS", Icon = "Gear", Aspect = (0.6 * 16) / (0.84 * 9) })
 	local tabs = {}
-	for i, t in ipairs({ { "audio", "AUDIO" }, { "access", "ACCESS" }, { "controls", "CONTROLS" } }) do
-		local b = button(box, "Tab_" .. t[2], t[2], { Position = UDim2.fromScale(0.05 + (i - 1) * 0.305, 0.14), Size = UDim2.fromScale(0.29, 0.06) })
+	for i, t in ipairs({ { "audio", "AUDIO" }, { "access", "ACCESS" }, { "controls", "CONTROLS" }, { "touch", "TOUCH" } }) do
+		local b = button(box, "Tab_" .. t[2], t[2], { Position = UDim2.fromScale(0.05 + (i - 1) * 0.2285, 0.14), Size = UDim2.fromScale(0.2145, 0.06) })
 		b.Activated:Connect(function()
 			UISound.Play("Select")
 			self:SetTab(t[1])
@@ -31269,12 +31696,12 @@ function SettingsScreen.Build(router, stage, remote)
 		end)
 		volButtons[v[1]] = b
 	end
-	-- SCREEN SHAKE: on, or off for players who find it uncomfortable
+	-- SCREEN SHAKE: from full to off, for players who find it uncomfortable
 	stripe(audio, #VOLUMES + 1, 0.02 + #VOLUMES * 0.125)
 	Kit.text(audio, { Name = "ShakeKey", Text = "SCREEN SHAKE", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + #VOLUMES * 0.125), Size = UDim2.fromScale(0.4, 0.05) })
 	local shakeB = button(audio, "Btn_Shake", "", { Position = UDim2.fromScale(0.66, 0.02 + #VOLUMES * 0.125), Size = UDim2.fromScale(0.32, 0.085) })
 	shakeB.Activated:Connect(function()
-		Kit.ReduceMotion = not Kit.ReduceMotion
+		setShake(SHAKES[shakeAt() % #SHAKES + 1][2])
 		UISound.Play("Select")
 		refresh()
 		save()
@@ -31311,6 +31738,16 @@ function SettingsScreen.Build(router, stage, remote)
 		end)
 		accessButtons[a[1]] = b
 	end
+	-- GRAPHICS: auto, low, high (Quality.lua)
+	stripe(access, #ACCESS + 2, 0.02 + (#ACCESS + 1) * 0.108)
+	Kit.text(access, { Name = "QualityKey", Text = "GRAPHICS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + (#ACCESS + 1) * 0.108), Size = UDim2.fromScale(0.5, 0.05) })
+	local qualityB = button(access, "Btn_Quality", "", { Position = UDim2.fromScale(0.66, 0.02 + (#ACCESS + 1) * 0.108), Size = UDim2.fromScale(0.32, 0.085) })
+	qualityB.Activated:Connect(function()
+		Quality.Set(Quality.Order[(table.find(Quality.Order, Quality.Choice) or 1) % #Quality.Order + 1])
+		UISound.Play("Select")
+		refresh()
+		save()
+	end)
 	stripe(access, #ACCESS + 1, 0.02 + #ACCESS * 0.108)
 	Kit.text(access, { Name = "OneHandedKey", Text = "ONE-HANDED KEYS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + #ACCESS * 0.108), Size = UDim2.fromScale(0.5, 0.05) })
 	button(access, "Btn_OneHanded", "USE", { Position = UDim2.fromScale(0.66, 0.02 + #ACCESS * 0.108), Size = UDim2.fromScale(0.32, 0.085) }, C.Plum).Activated:Connect(function()
@@ -31319,7 +31756,34 @@ function SettingsScreen.Build(router, stage, remote)
 		refresh()
 		save()
 	end)
-	Kit.text(access, { Name = "OneHandedNote", Text = "MOVE A D   JUMP SPACE   LIGHT F   HEAVY R   BLOCK LSHIFT   GRAB C   DASH LCTRL   ABILITIES Q E   ULT G. RESET DEFAULTS IN CONTROLS PUTS THE STANDARD KEYS BACK.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.14 + #ACCESS * 0.108), Size = UDim2.fromScale(0.97, 0.12) })
+	Kit.text(access, { Name = "OneHandedNote", Text = "MOVE A D   JUMP SPACE   LIGHT F   HEAVY R   BLOCK LSHIFT   GRAB C   DASH LCTRL   ABILITIES Q E   ULT G. RESET DEFAULTS IN CONTROLS PUTS THE STANDARD KEYS BACK.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.13 + (#ACCESS + 1) * 0.108), Size = UDim2.fromScale(0.97, 0.12) })
+	-- TOUCH: the phone's own choices, and the button editor
+	local touch = Kit.make("Frame", { Name = "TouchTab", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.235), Size = UDim2.fromScale(0.9, 0.64) }, box)
+	local touchButtons = {}
+	for i, a in ipairs(TOUCH) do
+		stripe(touch, i, 0.02 + (i - 1) * 0.108)
+		Kit.text(touch, { Name = a[1] .. "Key", Text = a[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + (i - 1) * 0.108), Size = UDim2.fromScale(0.5, 0.05) })
+		local b = button(touch, "Btn_" .. a[1], "", { Position = UDim2.fromScale(0.66, 0.02 + (i - 1) * 0.108), Size = UDim2.fromScale(0.32, 0.085) })
+		b.Activated:Connect(function()
+			a[6](not a[5]())
+			UISound.Play("Select")
+			refresh()
+			save()
+		end)
+		touchButtons[a[1]] = b
+	end
+	stripe(touch, 3, 0.02 + 2 * 0.108)
+	Kit.text(touch, { Name = "EditKey", Text = "FIGHT BUTTONS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + 2 * 0.108), Size = UDim2.fromScale(0.5, 0.05) })
+	button(touch, "Btn_Edit", "EDIT", { Position = UDim2.fromScale(0.66, 0.02 + 2 * 0.108), Size = UDim2.fromScale(0.32, 0.085) }, C.Plum).Activated:Connect(function()
+		UISound.Play("Confirm")
+		TouchControls.Edit(router.Over or stage.Parent, function(saved)
+			if saved then
+				save()
+				router.Toast("BUTTONS SAVED")
+			end
+		end)
+	end)
+	Kit.text(touch, { Name = "TouchNote", Text = "SIMPLE MODE: HOLD LIGHT FOR A FULL COMBO, AND ABILITIES TURN TO YOUR RIVAL. SWIPE UP OR DOWN ON LIGHT AND HEAVY FOR THE UP AND LOW ATTACKS. PUSH THE PAD TO ITS EDGE TO RUN.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.38), Size = UDim2.fromScale(0.97, 0.16) })
 	-- CONTROLS
 	local controls = Kit.make("Frame", { Name = "Controls", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.225), Size = UDim2.fromScale(0.9, 0.62) }, box)
 	Kit.text(controls, { Name = "HeadAction", Text = "ACTION", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.3, 0.035) })
@@ -31364,10 +31828,15 @@ function SettingsScreen.Build(router, stage, remote)
 				seg.BackgroundColor3 = k < lv and C.Cyan or C.Ink
 			end
 		end
-		volButtons.Shake.Label.Text = Kit.ReduceMotion and "OFF" or "ON"
+		volButtons.Shake.Label.Text = SHAKES[shakeAt()][1]
 		for _, a in ipairs(ACCESS) do
 			accessButtons[a[1]].Label.Text = a[5]() and a[4] or a[3]
 			accessButtons[a[1]].Label.TextColor3 = a[5]() and C.Gold or C.Paper
+		end
+		qualityB.Label.Text = string.upper(Quality.Choice) .. (Quality.Choice == "Auto" and Kit.LiteFx and " (LOW)" or "")
+		for _, a in ipairs(TOUCH) do
+			touchButtons[a[1]].Label.Text = a[5]() and a[4] or a[3]
+			touchButtons[a[1]].Label.TextColor3 = a[5]() and C.Gold or C.Paper
 		end
 		for a, r in pairs(rows) do
 			r.Key.Label.Text = self.Waiting == a and "PRESS A KEY" or Input.LabelOf(Input.Key(a))
@@ -31389,6 +31858,7 @@ function SettingsScreen.Build(router, stage, remote)
 		Input.Capture(nil)
 		audio.Visible = t == "audio"
 		access.Visible = t == "access"
+		touch.Visible = t == "touch"
 		controls.Visible = t == "controls"
 		reset.Visible = t == "controls"
 		self.Hint.Text = t == "controls" and "CLICK A KEY TO CHANGE IT" or ""
@@ -32838,63 +33308,42 @@ return SpriteViewer
 ]==],
 ["TouchControls"] = [==[--[[
 	TOUCH CONTROLS  (StarterPlayerScripts.Duels.TouchControls)   phones and tablets
-	On a touch screen the fight HUD gets round buttons that press the same actions the keys do (Input.Press /
-	Input.Release), so every move, combo, cancel, special and the ultimate works the same on mobile.
-	  left thumb   LEFT / RIGHT (double-tap to run), DOWN (crouch), and JUMP above them. A thumb can slide
-	               from one arrow to another without lifting (like a d-pad)
-	  right thumb  a big LIGHT button with HEAVY, GUARD (hold), DASH, SKILL 1 / 2, ULT and GRAB around it
-	Every button: a see-through disc with a ring in its colour, a pixel icon and a small name; pressed, it
-	shrinks a little and fills with its colour. SKILL buttons show your fighter's own skill icons, darken
-	while cooling down and count the seconds; the ULT ring fills with your meter and pulses when it is full.
-	Several fingers at once are fine (each button tracks its own touches); a finger lifted anywhere, even off
-	the button, always lets go.
+	On a touch screen the fight HUD gets a pad and round buttons that press the same actions the keys do (Input.Press /
+	Input.Release), so every move, combo, cancel, ability and the ultimate works the same on mobile. Places, sizes and
+	timings are data: Duels.TouchConfig.
+	  left thumb   the PAD: drag to walk, push to its edge to run, pull down to crouch; JUMP next to it
+	  right thumb  a big LIGHT with HEAVY, BLOCK (hold), DASH, GRAB, the abilities Q / E and the ultimate R around it.
+	               Swipe UP on LIGHT or HEAVY for the up attack, DOWN for the low one
+	The Q / E buttons show your fighter's own icons, darken while cooling down and count the seconds; R fills with your
+	meter and glows when it is ready. Several fingers at once are fine; a finger lifted anywhere always lets go.
+	The player's own choices (SETTINGS > TOUCH, saved with the settings):
+	  EDIT BUTTONS  TouchControls.Edit(gui, done): drag a button, make it bigger, fade them all, reset
+	  SIMPLE MODE   Input.Simple: holding LIGHT keeps the combo going, abilities turn to the rival (Main.client)
+	  VIBRATION     a short buzz when you hit and a longer one when you are hit
 
 	TouchControls.Build(hud, force)   shown when the device has touch (force: always, for tests)
-	TouchControls.Step(model, now)   every frame: cooldowns, meter, the BURST button, skill icons
+	TouchControls.Step(model, now)   every frame: cooldowns, meter, the BURST button, swipes, the buzz
 	TouchControls.Glow = { [action] = true } | nil   buttons the tutorial wants pressed
-	TouchControls.Buttons[action] -> { B, Ring, Icon, Shade, Count, Color, Held }
+	TouchControls.Buttons[action] -> { B, Ring, Icon, Shade, Count, Color, Held }   Buttons.Pad is the pad (.Knob)
+	TouchControls.Load(t)   { Buttons, Opacity, Simple, Haptics } from the settings    TouchControls.Snapshot() -> t
 ]]
 local UIS = game:GetService("UserInputService")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local TouchConfig = require(RS.Duels:WaitForChild("TouchConfig"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Input = require(script.Parent:WaitForChild("Input"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
 
-local TouchControls = { Buttons = {} }
+local TouchControls = { Buttons = {}, Mine = {}, Opacity = TouchConfig.Opacity.Default, Haptics = true, Editing = nil }
 local C = Kit.C
+local PAD = TouchConfig.Pad
+local laidFor = nil
 
--- Layout: every button is a circle placed by its centre, d = its width as a share of the cluster;
--- aspect = the cluster's width / height. The boxes never overlap (checked by the tests).
--- { action, label, x, y, d, colour, hidden at start }
-TouchControls.MoveAspect = 1.25
-TouchControls.ActAspect = 1.15
-TouchControls.MoveLayout = {
-	{ "Left", "", 0.17, 0.70, 0.28 },
-	{ "Right", "", 0.63, 0.70, 0.28 },
-	{ "Down", "", 0.40, 0.90, 0.16 },
-	{ "Jump", "JUMP", 0.40, 0.26, 0.28, "Cyan" },
-	-- shown only while an emote is equipped (SHOP > EMOTES)
-	{ "Emote", "EMOTE", 0.12, 0.24, 0.16, "Gold", true },
-}
-TouchControls.ActLayout = {
-	{ "Light", "LIGHT", 0.76, 0.68, 0.30, "Red" },
-	{ "Heavy", "HEAVY", 0.47, 0.80, 0.20, "Gold" },
-	{ "Block", "GUARD", 0.24, 0.84, 0.18, "Cyan" },
-	{ "Dodge", "DASH", 0.50, 0.50, 0.18, "Paper" },
-	{ "Ability1", "SKILL 1", 0.62, 0.24, 0.18, "Cyan" },
-	{ "Ability2", "SKILL 2", 0.88, 0.24, 0.18, "Cyan" },
-	{ "Ultimate", "ULT", 0.36, 0.24, 0.20, "Gold" },
-	{ "Grab", "GRAB", 0.22, 0.53, 0.18, "Paper" },
-	-- shown only while a burst is possible (being hit, enough meter, not used this match)
-	{ "Burst", "BURST", 0.12, 0.24, 0.16, "Red", true },
-}
-TouchControls.Icons = {
-	Left = "Left", Right = "Arrow", Down = "Down", Jump = "Up",
-	Light = "Fist", Heavy = "Heavy", Block = "Shield", Dodge = "Dash",
-	Ability1 = "Dash", Ability2 = "Wave", Ultimate = "Star", Grab = "Grab", Burst = "Burst", Emote = "Wave",
-}
-local MOVE = { Left = true, Right = true, Down = true }
+local function isPress(io)
+	return io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1
+end
 
 local function setIcon(btn, kind)
 	if btn.Kind == kind then
@@ -32903,13 +33352,7 @@ local function setIcon(btn, kind)
 	if btn.Icon then
 		btn.Icon:Destroy()
 	end
-	local big = btn.Label.Text == ""
-	btn.Icon = Kit.icon(btn.B, kind, btn.Color, {
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, big and 0.5 or 0.4),
-		Size = UDim2.fromScale(big and 0.46 or 0.36, big and 0.46 or 0.36),
-		ZIndex = 4,
-	})
+	btn.Icon = Kit.icon(btn.B, kind, btn.Color, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromScale(0.42, 0.42), ZIndex = 4 })
 	for _, px in ipairs(btn.Icon:GetChildren()) do
 		if px:IsA("GuiObject") then
 			px.ZIndex = 4
@@ -32918,24 +33361,141 @@ local function setIcon(btn, kind)
 	btn.Kind = kind
 end
 
--- pressed or let go: the look follows
+-- WHERE THINGS ARE ---------------------------------------------------------------------------------------------
+local function unit()
+	local a = TouchControls.Root.AbsoluteSize
+	return math.clamp(math.min(a.Y, a.X / TouchConfig.WideShare), TouchConfig.MinUnit, TouchConfig.MaxUnit), a
+end
+
+local function spotOf(id)
+	local e, own = TouchConfig.Buttons[id], TouchControls.Mine[id]
+	return own and own.X or e.X, own and own.Y or e.Y, e.D * (own and own.S or 1), e.Side
+end
+
+function TouchControls.Layout(force)
+	local root = TouchControls.Root
+	if not root then
+		return
+	end
+	local a = root.AbsoluteSize
+	if a.X <= 0 or (not force and laidFor == a) then
+		return
+	end
+	laidFor = a
+	local u = unit()
+	for id, btn in pairs(TouchControls.Buttons) do
+		local x, y, d, side = spotOf(id)
+		local px = math.floor(d * u + 0.5)
+		local cx = side == "L" and x * u or a.X - x * u
+		local cy = a.Y - y * u
+		-- (a layout made on another screen still ends up whole on this one)
+		cx, cy = math.clamp(cx, px / 2, math.max(px / 2, a.X - px / 2)), math.clamp(cy, px / 2, math.max(px / 2, a.Y - px / 2))
+		btn.B.Position = UDim2.fromOffset(math.floor(cx + 0.5), math.floor(cy + 0.5))
+		btn.B.Size = UDim2.fromOffset(px, px)
+		btn.Px = px
+		if btn.Label then
+			btn.Label.TextSize = math.max(TouchConfig.MinText, math.floor(u * TouchConfig.Text))
+			btn.Count.TextSize = math.max(18, math.floor(px * 0.36))
+		end
+	end
+end
+
+-- LOOK ------------------------------------------------------------------------------------------------------------
 local function look(btn)
 	local on = next(btn.Held) ~= nil
+	local o = TouchControls.Opacity
 	btn.Scale.Scale = on and 0.88 or 1
 	btn.B.BackgroundColor3 = on and btn.Color or C.Ink
-	btn.B.BackgroundTransparency = on and 0.15 or 0.45
-	btn.Ring.Transparency = on and 0 or 0.15
+	btn.B.BackgroundTransparency = on and 0.15 or 1 - 0.75 * o
+	btn.Ring.Transparency = on and 0 or 1 - o
 	if btn.Icon then
 		Kit.tint(btn.Icon, on and C.Ink or btn.Color)
 	end
-	btn.Label.TextColor3 = on and C.Ink or C.Paper
+	if btn.Label then
+		btn.Label.TextColor3 = on and C.Ink or C.Paper
+		btn.Label.TextTransparency = on and 0 or math.clamp(0.9 - o, 0, 0.5)
+	end
+end
+
+local function lookAll()
+	for _, btn in pairs(TouchControls.Buttons) do
+		look(btn)
+	end
+end
+
+-- THE PAD -------------------------------------------------------------------------------------------------------------
+local PAD_ACTIONS = { "Left", "Right", "Down" }
+local function steer(btn, pos)
+	local want = {}
+	local run = false
+	local dx, dy = 0, 0
+	if pos then
+		local c = btn.B.AbsolutePosition + btn.B.AbsoluteSize / 2
+		local r = math.max(1, btn.B.AbsoluteSize.X / 2)
+		dx, dy = (pos.X - c.X) / r, (pos.Y - c.Y) / r
+		local len = math.sqrt(dx * dx + dy * dy)
+		if len > 1 then
+			dx, dy = dx / len, dy / len
+		end
+		-- pulled mostly down: crouch, and stand still
+		if dy > PAD.Down and math.abs(dx) < dy then
+			want.Down = true
+		elseif dx < -PAD.Dead then
+			want.Left = true
+		elseif dx > PAD.Dead then
+			want.Right = true
+		end
+		run = math.abs(dx) >= PAD.Run
+	end
+	for _, a in ipairs(PAD_ACTIONS) do
+		if want[a] ~= (btn.On[a] or nil) then
+			btn.On[a] = want[a]
+			if want[a] then
+				Input.Press(a)
+			else
+				Input.Release(a)
+			end
+		end
+	end
+	if run then
+		Input.Run()
+	end
+	btn.Knob.Position = UDim2.fromScale(0.5 + dx * 0.3, 0.5 + dy * 0.3)
+end
+
+-- PRESSING ---------------------------------------------------------------------------------------------------------------
+-- a swipe button (LIGHT, HEAVY): dir "Up" | "Down" | nil; the direction counts as held for a moment
+local function fire(btn, dir)
+	btn.Wait = nil
+	if dir then
+		Input.Press(dir)
+		local at = os.clock()
+		btn.DirAt = at
+		btn.Dir = dir
+	end
+	Input.Press(btn.Action)
+end
+
+local function endDir(btn)
+	if btn.Dir then
+		Input.Release(btn.Dir)
+		btn.Dir = nil
+	end
 end
 
 local function hold(btn, io)
 	local was = next(btn.Held) ~= nil
 	btn.Held[io] = true
-	if not was then
-		Input.Press(btn.Action)
+	if btn.Knob then
+		btn.Finger = io
+		steer(btn, io.Position)
+	elseif not was then
+		if btn.Swipe then
+			endDir(btn)
+			btn.Wait = { Io = io, At = os.clock(), X = io.Position.X, Y = io.Position.Y }
+		else
+			Input.Press(btn.Action)
+		end
 	end
 	look(btn)
 end
@@ -32945,93 +33505,111 @@ local function letGo(btn, io)
 		return
 	end
 	btn.Held[io] = nil
-	if next(btn.Held) == nil then
+	if btn.Knob then
+		if btn.Finger == io then
+			btn.Finger = next(btn.Held)
+			steer(btn, btn.Finger and btn.Finger.Position)
+		end
+	elseif next(btn.Held) == nil then
+		if btn.Wait then -- a quick tap: it never moved
+			fire(btn)
+		end
 		Input.Release(btn.Action)
 	end
 	look(btn)
 end
 
-local function pad(parent, e, aspect)
-	local action, label, x, y, d = e[1], e[2], e[3], e[4], e[5]
-	local color = C[e[6] or "Paper"] or C.Paper
-	local b = Kit.make("TextButton", {
-		Name = "Touch_" .. action,
-		Text = "",
-		AutoButtonColor = false,
-		BackgroundColor3 = C.Ink,
-		BackgroundTransparency = 0.45,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(x, y),
-		Size = UDim2.fromScale(d, d * aspect),
-		Visible = not e[7],
-		ZIndex = 2,
-	}, parent)
-	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, b)
+local function make(root, id)
+	local e = TouchConfig.Buttons[id]
+	local color = C[e.Color] or C.Paper
+	local b = Kit.make("TextButton", { Name = "Touch_" .. id, Text = "", AutoButtonColor = false, BackgroundColor3 = C.Ink, AnchorPoint = Vector2.new(0.5, 0.5), Visible = not e.Hidden, ZIndex = 2 }, root)
 	Kit.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, b)
 	local scale = Kit.make("UIScale", { Scale = 1 }, b)
-	local ring = Kit.make("UIStroke", { Name = "Ring", Color = color, Thickness = 3, Transparency = 0.15, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
-	-- the dark sweep that covers a cooling-down skill (or the empty part of the ULT meter), from the top
-	local shade = Kit.make("Frame", { Name = "Shade", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, Size = UDim2.fromScale(1, 0), ZIndex = 5 }, b)
-	Kit.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, shade)
-	local lbl = Kit.text(b, { Name = "Label", Text = label, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.64), Size = UDim2.fromScale(0.74, 0.17), ZIndex = 6, TextStrokeTransparency = 0.3, TextStrokeColor3 = C.Ink })
-	Kit.cap(lbl, 18)
-	local count = Kit.text(b, { Name = "Count", Text = "", TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.6, 0.3), ZIndex = 7, TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-	local btn = { Action = action, B = b, Ring = ring, Shade = shade, Label = lbl, Count = count, Scale = scale, Color = color, Held = {}, Move = MOVE[action] }
-	setIcon(btn, TouchControls.Icons[action] or "Star")
+	local ring = Kit.make("UIStroke", { Name = "Ring", Color = color, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	local btn = { Action = id, B = b, Ring = ring, Scale = scale, Color = color, Held = {}, Swipe = e.Swipe }
+	if id == "Pad" then
+		btn.On = {}
+		-- the arrows at its sides and the knob under the thumb
+		for _, a in ipairs({ { "Left", 0.12, 0.5 }, { "Arrow", 0.88, 0.5 }, { "Down", 0.5, 0.88 } }) do
+			Kit.icon(b, a[1], C.Dim, { Name = "Arrow" .. a[1], AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(a[2], a[3]), Size = UDim2.fromScale(0.13, 0.13), ZIndex = 3 })
+		end
+		btn.Knob = Kit.make("Frame", { Name = "Knob", BackgroundColor3 = C.Paper, BackgroundTransparency = 0.25, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.38, 0.38), ZIndex = 4 }, b)
+		Kit.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, btn.Knob)
+	else
+		-- the dark sweep that covers a cooling-down ability (or the empty part of the R meter), from the top
+		btn.Shade = Kit.make("Frame", { Name = "Shade", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, Size = UDim2.fromScale(1, 0), ZIndex = 5 }, b)
+		Kit.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, btn.Shade)
+		btn.Label = Kit.text(b, { Name = "Label", Text = e.Text, TextScaled = false, TextWrapped = false, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.62), Size = UDim2.fromScale(1.4, 0.26), ZIndex = 6, TextStrokeTransparency = 0.3, TextStrokeColor3 = C.Ink })
+		btn.Count = Kit.text(b, { Name = "Count", Text = "", TextScaled = false, TextWrapped = false, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.5), ZIndex = 7, TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+		setIcon(btn, e.Icon)
+	end
 	b.InputBegan:Connect(function(io)
-		if io.UserInputType == Enum.UserInputType.Touch or io.UserInputType == Enum.UserInputType.MouseButton1 then
+		if not isPress(io) then
+			return
+		end
+		if TouchControls.Editing then
+			TouchControls.Editing.Pick(btn, io)
+		else
 			hold(btn, io)
 		end
 	end)
 	b.InputEnded:Connect(function(io)
-		letGo(btn, io)
+		if not btn.Knob then -- (the pad keeps the thumb when it slides off)
+			letGo(btn, io)
+		end
 	end)
-	TouchControls.Buttons[action] = btn
-	look(btn)
-	return b
+	TouchControls.Buttons[id] = btn
 end
 
--- is a screen point inside a button's circle?
-local function over(btn, pos)
-	local b = btn.B
-	if not b.Visible then
-		return false
-	end
-	local c = b.AbsolutePosition + b.AbsoluteSize / 2
-	local r = math.min(b.AbsoluteSize.X, b.AbsoluteSize.Y) / 2
-	local dx, dy = pos.X - c.X, pos.Y - c.Y
-	return dx * dx + dy * dy <= (r * 1.1) ^ 2
-end
-
--- a finger lifted anywhere lets go of every button it held; a thumb sliding over the arrows changes direction
+-- a finger lifted anywhere lets go of every button it held; moved, it steers the pad and shows a swipe
 local hooked = false
 local function hookGlobal()
 	if hooked then
 		return
 	end
 	hooked = true
+	-- a thumb that comes down just outside the pad still takes it
+	UIS.InputBegan:Connect(function(io)
+		local pad = TouchControls.Buttons.Pad
+		if io.UserInputType ~= Enum.UserInputType.Touch or TouchControls.Editing or not (pad and TouchControls.Root.Visible and Input.Enabled()) or next(pad.Held) then
+			return
+		end
+		local c = pad.B.AbsolutePosition + pad.B.AbsoluteSize / 2
+		local dx, dy = io.Position.X - c.X, io.Position.Y - c.Y
+		if dx * dx + dy * dy <= (pad.B.AbsoluteSize.X / 2 * PAD.Reach) ^ 2 then
+			for _, btn in pairs(TouchControls.Buttons) do
+				if btn ~= pad and btn.Held[io] then
+					return
+				end
+			end
+			hold(pad, io)
+		end
+	end)
 	UIS.InputEnded:Connect(function(io)
+		if TouchControls.Editing then
+			TouchControls.Editing.Drop(io)
+		end
 		for _, btn in pairs(TouchControls.Buttons) do
 			letGo(btn, io)
 		end
 	end)
 	UIS.InputChanged:Connect(function(io)
+		if TouchControls.Editing then
+			TouchControls.Editing.Drag(io)
+			return
+		end
 		if io.UserInputType ~= Enum.UserInputType.Touch then
 			return
 		end
-		local from, to
 		for _, btn in pairs(TouchControls.Buttons) do
-			if btn.Move then
-				if btn.Held[io] then
-					from = btn
-				elseif over(btn, io.Position) then
-					to = btn
+			if btn.Knob and btn.Finger == io then
+				steer(btn, io.Position)
+			elseif btn.Wait and btn.Wait.Io == io then
+				local dx, dy = io.Position.X - btn.Wait.X, io.Position.Y - btn.Wait.Y
+				if math.abs(dy) >= TouchConfig.SwipeMove * unit() and math.abs(dy) > math.abs(dx) then
+					fire(btn, dy < 0 and "Up" or "Down")
 				end
 			end
-		end
-		if from and to then
-			letGo(from, io)
-			hold(to, io)
 		end
 	end)
 end
@@ -33039,16 +33617,15 @@ end
 function TouchControls.Build(hud, force)
 	local root = Kit.make("Frame", { Name = "Touch", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = force or UIS.TouchEnabled }, hud)
 	TouchControls.Root = root
-	local left = Kit.make("Frame", { Name = "Move", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -16), Size = UDim2.fromScale(0.3, 0.42) }, root)
-	Kit.make("UIAspectRatioConstraint", { AspectRatio = TouchControls.MoveAspect }, left)
-	for _, e in TouchControls.MoveLayout do
-		pad(left, e, TouchControls.MoveAspect)
+	TouchControls.Hud = hud
+	for _, id in ipairs(TouchConfig.Order) do
+		make(root, id)
 	end
-	local right = Kit.make("Frame", { Name = "Act", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -16, 1, -16), Size = UDim2.fromScale(0.34, 0.5) }, root)
-	Kit.make("UIAspectRatioConstraint", { AspectRatio = TouchControls.ActAspect }, right)
-	for _, e in TouchControls.ActLayout do
-		pad(right, e, TouchControls.ActAspect)
-	end
+	lookAll()
+	TouchControls.Layout(true)
+	root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		TouchControls.Layout()
+	end)
 	hookGlobal()
 	return root
 end
@@ -33056,20 +33633,77 @@ end
 -- the fight is over or a menu is up: nothing stays held
 function TouchControls.ReleaseAll()
 	for _, btn in pairs(TouchControls.Buttons) do
+		btn.Wait = nil
+		endDir(btn)
 		for io in pairs(btn.Held) do
 			letGo(btn, io)
 		end
 	end
 end
 
-function TouchControls.Step(model, now)
-	if not (TouchControls.Root and TouchControls.Root.Visible and model) then
+-- VIBRATION ----------------------------------------------------------------------------------------------------------------
+local buzzers = {}
+local function buzz(kind)
+	if not TouchControls.Haptics then
 		return
 	end
+	pcall(function()
+		if not buzzers[kind] then
+			local h = Instance.new("HapticEffect")
+			h.Name = "Duel" .. kind
+			h.Type = Enum.HapticEffectType[kind]
+			h.Parent = workspace
+			buzzers[kind] = h
+		end
+		buzzers[kind]:Play()
+	end)
+	TouchControls.Buzzed = kind
+end
+TouchControls.Buzz = buzz
+
+-- EVERY FRAME ---------------------------------------------------------------------------------------------------------------------
+local seen = {}
+function TouchControls.Step(model, now)
 	now = now or os.clock()
+	local clock = os.clock()
+	for _, btn in pairs(TouchControls.Buttons) do
+		if btn.Wait and clock - btn.Wait.At >= TouchConfig.SwipeWait then
+			fire(btn)
+		end
+		if btn.Dir and clock - btn.DirAt >= TouchConfig.SwipeHold then
+			endDir(btn)
+		end
+	end
+	if not model then
+		return
+	end
+	-- the buzz: we hit someone / we were hit (gamepads too)
+	if Input.Device ~= "Keys" then
+		local hp, hit = model:GetAttribute("Health") or 0, model:GetAttribute("HitConfirmAt") or 0
+		if seen.Model == model then
+			if hp < (seen.Hp or 0) then
+				buzz("GameplayExplosion")
+			elseif hit > (seen.Hit or 0) then
+				buzz("GameplayCollision")
+			end
+		end
+		seen.Model, seen.Hp, seen.Hit = model, hp, hit
+	end
+	if not (TouchControls.Root and TouchControls.Root.Visible) then
+		return
+	end
+	TouchControls.Layout()
+	-- SIMPLE MODE: holding LIGHT keeps pressing it
+	local light = TouchControls.Buttons.Light
+	if Input.Simple and next(light.Held) and not light.Wait and clock >= (light.Again or 0) then
+		light.Again = clock + TouchConfig.Repeat
+		Input.Release("Light")
+		Input.Press("Light")
+	end
 	-- the tutorial's glow: the button to press now has a thick pulsing ring
+	local glow = TouchControls.Glow
 	for action, btn in pairs(TouchControls.Buttons) do
-		local on = TouchControls.Glow ~= nil and TouchControls.Glow[action] == true
+		local on = glow ~= nil and (glow[action] == true or (btn.Knob ~= nil and (glow.Left or glow.Right or glow.Down or glow.Up) == true))
 		if on or btn.Glowing then
 			btn.Glowing = on
 			btn.Ring.Color = on and C.Paper:Lerp(C.Gold, (math.sin(now * 7) + 1) / 2) or btn.Color
@@ -33078,7 +33712,7 @@ function TouchControls.Step(model, now)
 	end
 	local t = DuelConfig.Now()
 	local fid = model:GetAttribute("FighterId") or 1
-	-- SKILLS: this fighter's own icons; a dark sweep and the seconds left while cooling down
+	-- Q / E: this fighter's own icons; a dark sweep and the seconds left while cooling down
 	for i = 1, 2 do
 		local btn = TouchControls.Buttons["Ability" .. i]
 		local name = Moves.Special(fid, i)
@@ -33092,35 +33726,171 @@ function TouchControls.Step(model, now)
 	end
 	-- BURST: only while it can be used
 	local bu = TouchControls.Buttons.Burst
-	if bu then
-		local can = model:GetAttribute("Action") == "hurt" and not model:GetAttribute("BurstUsed") and (model:GetAttribute("Meter") or 0) >= DuelConfig.Combat.Burst.Meter
-		bu.B.Visible = can
-		if not can then
-			for io in pairs(bu.Held) do
-				letGo(bu, io)
-			end
+	local can = model:GetAttribute("Action") == "hurt" and not model:GetAttribute("BurstUsed") and (model:GetAttribute("Meter") or 0) >= DuelConfig.Combat.Burst.Meter
+	bu.B.Visible = can or TouchControls.Editing ~= nil
+	if not can then
+		for io in pairs(bu.Held) do
+			letGo(bu, io)
 		end
 	end
 	-- EMOTE: opens the emote wheel (shown while there is anything on it)
-	local em = TouchControls.Buttons.Emote
-	if em then
-		local lp = game:GetService("Players").LocalPlayer
-		em.B.Visible = lp ~= nil and (lp:GetAttribute("EmoteWheel") or "") ~= ""
-	end
-	-- ULT: the empty part of the meter darkens it; full, the ring pulses gold to red and the disc lights up
+	local lp = game:GetService("Players").LocalPlayer
+	TouchControls.Buttons.Emote.B.Visible = TouchControls.Editing ~= nil or (lp ~= nil and (lp:GetAttribute("EmoteWheel") or "") ~= "")
+	-- R: the empty part of the meter darkens it; full, the ring pulses gold to red
 	local u = TouchControls.Buttons.Ultimate
 	local meter = math.clamp((model:GetAttribute("Meter") or 0) / DuelConfig.Combat.MeterMax, 0, 1)
 	u.Shade.Size = UDim2.fromScale(1, 1 - meter)
 	if meter >= 1 then
 		local k = (math.sin(now * 6) + 1) / 2
 		u.Ring.Color = C.Gold:Lerp(C.Red, k)
-		u.Ring.Thickness = 3 + 2 * k
+		u.Ring.Thickness = 4 + 2 * k
 		u.Label.Text = "READY"
 	elseif not u.Glowing then
 		u.Ring.Color = u.Color
 		u.Ring.Thickness = 3
-		u.Label.Text = "ULT"
+		u.Label.Text = "R"
 	end
+end
+
+-- SAVED WITH THE SETTINGS ----------------------------------------------------------------------------------------------------
+function TouchControls.Snapshot()
+	return { Buttons = TouchConfig.Clean(TouchControls.Mine), Opacity = TouchControls.Opacity, Simple = Input.Simple == true, Haptics = TouchControls.Haptics }
+end
+
+function TouchControls.Load(t)
+	if type(t) ~= "table" then
+		return
+	end
+	TouchControls.Mine = TouchConfig.Clean(t.Buttons)
+	if type(t.Opacity) == "number" and t.Opacity == t.Opacity then
+		TouchControls.Opacity = math.clamp(t.Opacity, TouchConfig.Opacity.Min, TouchConfig.Opacity.Max)
+	end
+	if type(t.Simple) == "boolean" then
+		Input.Simple = t.Simple
+	end
+	if type(t.Haptics) == "boolean" then
+		TouchControls.Haptics = t.Haptics
+	end
+	lookAll()
+	TouchControls.Layout(true)
+end
+
+-- THE EDITOR -------------------------------------------------------------------------------------------------------------------------
+-- the real buttons over a dark sheet: drag one to move it, SIZE changes the last one touched, FADE changes them all.
+-- done(saved) is called when it closes
+function TouchControls.Edit(gui, done)
+	if TouchControls.Editing then
+		return
+	end
+	TouchControls.ReleaseAll()
+	local root = TouchControls.Root
+	local was = { Parent = root.Parent, Visible = root.Visible, Mine = table.clone(TouchControls.Mine), Opacity = TouchControls.Opacity }
+	local sheet = Kit.make("TextButton", { Name = "TouchEditor", Text = "", AutoButtonColor = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.15, Size = UDim2.fromScale(1, 1) }, gui)
+	sheet:SetAttribute("Cover", true)
+	local ed = { Sheet = sheet, Sel = "Light" }
+	TouchControls.Editing = ed
+	local say = Kit.text(sheet, { Name = "Say", Text = "DRAG A BUTTON TO MOVE IT", TextScaled = false, TextSize = 14, TextColor3 = C.Gold, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 58), Size = UDim2.fromOffset(420, 18) })
+	local function mark()
+		for id, btn in pairs(TouchControls.Buttons) do
+			btn.Ring.Color = id == ed.Sel and C.Gold or btn.Color
+			btn.Ring.Thickness = id == ed.Sel and 6 or 3
+		end
+		local s = TouchControls.Mine[ed.Sel] and TouchControls.Mine[ed.Sel].S or 1
+		say.Text = (ed.Sel == "Pad" and "MOVE PAD" or Input.TouchName(ed.Sel)) .. "  SIZE " .. math.floor(s * 100 + 0.5) .. "%   FADE " .. math.floor(TouchControls.Opacity * 100 + 0.5) .. "%"
+	end
+	local function own(id)
+		local x, y = spotOf(id)
+		TouchControls.Mine[id] = TouchControls.Mine[id] or { X = x, Y = y, S = 1 }
+		return TouchControls.Mine[id]
+	end
+	function ed.Pick(btn, io)
+		ed.Sel, ed.Io = btn.Action, io
+		local c = btn.B.AbsolutePosition + btn.B.AbsoluteSize / 2
+		ed.Dx, ed.Dy = c.X - io.Position.X, c.Y - io.Position.Y
+		mark()
+	end
+	function ed.Drag(io)
+		local same = ed.Io == io or (ed.Io and ed.Io.UserInputType == Enum.UserInputType.MouseButton1 and io.UserInputType == Enum.UserInputType.MouseMovement)
+		if not same then
+			return
+		end
+		local u, a = unit()
+		local e = own(ed.Sel)
+		local p0 = root.AbsolutePosition
+		local x, y = io.Position.X + ed.Dx - p0.X, io.Position.Y + ed.Dy - p0.Y
+		local r = TouchControls.Buttons[ed.Sel].Px / 2
+		x, y = math.clamp(x, r, a.X - r), math.clamp(y, r, a.Y - r)
+		e.X = (TouchConfig.Buttons[ed.Sel].Side == "L" and x or a.X - x) / u
+		e.Y = (a.Y - y) / u
+		TouchControls.Layout(true)
+	end
+	function ed.Drop(io)
+		if ed.Io == io then
+			ed.Io = nil
+		end
+	end
+	function ed.Size(by)
+		local e = own(ed.Sel)
+		e.S = math.clamp(math.floor((e.S + by) * 10 + 0.5) / 10, TouchConfig.Scale.Min, TouchConfig.Scale.Max)
+		TouchControls.Layout(true)
+		mark()
+	end
+	function ed.Fade(by)
+		local O = TouchConfig.Opacity
+		TouchControls.Opacity = math.clamp(math.floor((TouchControls.Opacity + by) * 10 + 0.5) / 10, O.Min, O.Max)
+		lookAll()
+		mark()
+	end
+	function ed.Reset()
+		TouchControls.Mine = {}
+		TouchControls.Opacity = TouchConfig.Opacity.Default
+		TouchControls.Layout(true)
+		lookAll()
+		mark()
+	end
+	function ed.Close(save)
+		TouchControls.Editing = nil
+		if not save then
+			TouchControls.Mine, TouchControls.Opacity = was.Mine, was.Opacity
+		end
+		root.Parent, root.Visible = was.Parent, was.Visible
+		sheet:Destroy()
+		for _, btn in pairs(TouchControls.Buttons) do
+			btn.Ring.Color, btn.Ring.Thickness = btn.Color, 3
+		end
+		lookAll()
+		TouchControls.Layout(true)
+		if done then
+			done(save)
+		end
+	end
+	local S, O = TouchConfig.Scale.Step, TouchConfig.Opacity.Step
+	local list = {
+		{ "SIZEDOWN", "SIZE-", C.Navy, function() ed.Size(-S) end }, { "SIZEUP", "SIZE+", C.Navy, function() ed.Size(S) end },
+		{ "FADEDOWN", "FADE-", C.Navy, function() ed.Fade(-O) end }, { "FADEUP", "FADE+", C.Navy, function() ed.Fade(O) end },
+		{ "RESET", "RESET", C.Plum, ed.Reset }, { "CANCEL", "CANCEL", C.Coal, function() ed.Close(false) end }, { "SAVE", "SAVE", C.Red, function() ed.Close(true) end },
+	}
+	local W, GAP = 86, 2
+	for i, b in ipairs(list) do
+		local x = (i - 1) * (W + GAP) - (#list * (W + GAP) - GAP) / 2
+		local btn = Kit.make("TextButton", { Name = "Btn_" .. b[1], Text = "", BackgroundColor3 = b[3], Position = UDim2.new(0.5, x, 0, 4), Size = UDim2.fromOffset(W, 48) }, sheet)
+		Kit.make("UIStroke", { Color = C.Paper, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, btn)
+		Kit.text(btn, { Name = "Label", Text = b[2], TextScaled = false, TextSize = 14, Size = UDim2.fromScale(1, 1) })
+		btn.Activated:Connect(function()
+			UISound.Play("Select")
+			b[4]()
+		end)
+	end
+	Kit.raise(sheet, 50)
+	root.Parent, root.Visible = sheet, true
+	for id, btn in pairs(TouchControls.Buttons) do
+		if TouchConfig.Buttons[id].Hidden then
+			btn.B.Visible = true
+		end
+	end
+	TouchControls.Layout(true)
+	mark()
+	return ed
 end
 
 return TouchControls
@@ -33406,6 +34176,7 @@ local function draw()
 			g.Key.Text = ok and "OK" or Input.Label(goal[2])
 			g.Cap.BackgroundColor3 = ok and C.Gold or CREAM
 			g.What.Text = words(goal)
+			g.Cap.Size = UDim2.fromScale(Kit.Compact() and 0.8 or 0.56, 0.6)
 			g.What.TextColor3 = ok and C.Gold or CREAM
 			glow[goal[2]] = not ok or nil
 		end
@@ -34211,6 +34982,7 @@ Kit.ReduceMotion = false
 -- Settings > ACCESS: softer full-screen flashes, larger text, colour-safe player colours
 Kit.ReduceFlash = false
 Kit.StillMenus = false -- SETTINGS > ACCESS > MENU MOTION STILL: menus without movement (reduced motion)
+Kit.ShakeScale = 1 -- SETTINGS: how much the screen shakes, 0..1 (0 also stills the menus: ReduceMotion)
 Kit.LiteFx = false -- SETTINGS > ACCESS > EFFECTS LITE: fewer stage particles, fewer effects at once (older phones)
 Kit.LargeText = false
 Kit.SafeColors = false
@@ -34291,6 +35063,53 @@ end
 pcall(watchView)
 Kit.sizeText = sizeText
 
+-- a cap in real pixels for one label (Phone.WholeWords); the same single constraint as Kit.cap
+function Kit.wordCap(t, px)
+	local c = t:FindFirstChild("A11yText")
+	if not c then
+		c = Instance.new("UITextSizeConstraint")
+		c.Name = "A11yText"
+		c.Parent = t
+	end
+	local low = math.min(Kit.LargeText and Kit.MinText or 1, px)
+	if c.MaxTextSize ~= px or c.MinTextSize ~= low then
+		c.MinTextSize = low
+		c.MaxTextSize = px
+	end
+end
+
+-- FIGHT TEXT: no TextScaled while a match runs (it is measured again at every change). The size is worked out once
+-- from the label's box and its longest text (letters; the pixel font is one em wide), and again only when the box
+-- changes. Without `longest` it follows the text itself.
+local fits = setmetatable({}, { __mode = "k" })
+function Kit.refit() -- (after a new layout: Phone.Step)
+	for t, fit in pairs(fits) do
+		if t.Parent then
+			fit()
+		end
+	end
+end
+function Kit.fixed(t, longest)
+	t.TextScaled, t.TextWrapped = false, false
+	local function fit()
+		local a = t.AbsoluteSize
+		if a.X > 0 and a.Y > 0 then
+			local n = longest or math.max(1, utf8.len(t.Text) or #t.Text)
+			local px = math.max(6, math.floor(math.min(a.Y, a.X / n)))
+			if t.TextSize ~= px then
+				t.TextSize = px
+			end
+		end
+	end
+	fits[t] = fit
+	t:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	if not longest then
+		t:GetPropertyChangedSignal("Text"):Connect(fit)
+	end
+	fit()
+	return t
+end
+
 -- FONT CHECK: the pixel font ships with Roblox, but if a device cannot load it every word would be invisible.
 -- Kit.CheckFont loads it once at the start; if that fails, every text (made already or later) uses a plain font
 -- that is always there.
@@ -34335,11 +35154,11 @@ function Kit.raise(root, z)
 	return root
 end
 
--- PHONE LAYOUT: a short screen (a phone held sideways) gets bigger menu rows, room for Roblox's buttons in
--- the top-left corner, and no keyboard hints when there is no keyboard
+-- PHONE LAYOUT: a short screen (a phone held sideways), or any device with a touch screen and no keyboard (a tablet),
+-- gets the touch layouts: bigger rows and buttons, room for Roblox's buttons in the top-left corner, no key hints
 function Kit.Compact()
 	local h = Kit.ViewHeight or 1080
-	return h > 0 and h < 560
+	return h > 0 and (h < 560 or Kit.TouchOnly())
 end
 function Kit.TouchOnly()
 	local ok, v = pcall(function()
@@ -35751,36 +36570,40 @@ end
 local topBar = hud:FindFirstChild("Top")
 check(topBar and topBar:FindFirstChild("Btn_PAUSE") and topBar:FindFirstChild("Portrait1") and topBar:FindFirstChild("Portrait2") and topBar:FindFirstChild("Clock"), "fight HUD: two portraits, the clock and a pause button")
 check(topBar.Portrait1.AnchorPoint.X == 0 and topBar.Portrait2.AnchorPoint.X == 1, "portraits on the far left and far right")
-check(hud:FindFirstChild("Touch") ~= nil and hud.Touch:FindFirstChild("Act") and hud.Touch.Act:FindFirstChild("Touch_Light"), "touch controls built (shown on touch screens)")
+check(hud:FindFirstChild("Touch") ~= nil and hud.Touch:FindFirstChild("Touch_Light"), "touch controls built (shown on touch screens)")
 do
 	local TC = env.require(cfolder.TouchControls)
-	local function boxes(layout, aspect)
-		local out = {}
-		for _, e in layout do
-			local h = e[5] / 2
-			local cy = e[4] / aspect -- centre in width units
-			table.insert(out, { e[1], e[3] - h, e[3] + h, cy - h, cy + h })
-			check(e[3] - h >= 0 and e[3] + h <= 1 and cy - h >= 0 and cy + h <= 1 / aspect + 1e-6, "touch button " .. e[1] .. " stays inside its cluster")
-		end
-		for i = 1, #out do
-			for j = i + 1, #out do
-				local a, b = out[i], out[j]
-				local hit = a[2] < b[3] and b[2] < a[3] and a[4] < b[5] and b[4] < a[5]
-				check(not hit, "touch buttons " .. a[1] .. " and " .. b[1] .. " do not overlap")
+	local TouchConfig = env.require(RS.Duels.TouchConfig)
+	-- on every screen a phone or tablet has: all of a button on the screen, 48 pixels or more, none over another
+	for _, v in ipairs({ { 640, 360 }, { 667, 375 }, { 932, 430 }, { 1024, 768 }, { 1180, 820 }, { 1600, 720 } }) do
+		E.__VIEWPORT(v[1], v[2])
+		TC.Layout(true)
+		local list, small, out, hits = {}, 0, 0, 0
+		for id, b in pairs(TC.Buttons) do
+			local p, s = b.B.AbsolutePosition, b.B.AbsoluteSize
+			small += s.X < 48 and 1 or 0
+			out += (p.X < 0 or p.Y < 0 or p.X + s.X > v[1] + 0.5 or p.Y + s.Y > v[2] + 0.5) and 1 or 0
+			for _, o in ipairs(list) do
+				local dx, dy = p.X + s.X / 2 - o[1], p.Y + s.Y / 2 - o[2]
+				hits += math.sqrt(dx * dx + dy * dy) < s.X / 2 + o[3] - 1 and 1 or 0
 			end
+			table.insert(list, { p.X + s.X / 2, p.Y + s.Y / 2, s.X / 2 })
 		end
+		check(#list == 12 and small == 0 and out == 0 and hits == 0, "touch at " .. v[1] .. "x" .. v[2] .. ": 12 buttons, none small (" .. small .. "), off screen (" .. out .. ") or touching another (" .. hits .. ")")
 	end
-	boxes(TC.MoveLayout, TC.MoveAspect)
-	boxes(TC.ActLayout, TC.ActAspect)
+	E.__VIEWPORT(1920, 1080)
+	TC.Layout(true)
+	E.__STEP(0.05)
 	-- the buttons: round, a ring, an icon; pressed they shrink and fill; lifted anywhere they let go
 	local UISt = E.game:GetService("UserInputService")
-	local inputWas = Input.Enabled()
+	local inputWas, currentWas = Input.Enabled(), Menu.Current
+	Menu.Current = "Game" -- (a menu would let go of every button)
 	Input.SetEnabled(true)
 	local L = TC.Buttons.Light
 	check(L.B:FindFirstChildOfClass("UICorner").CornerRadius.Scale == 0.5 and L.Ring and L.Icon and L.Label.Text == "LIGHT", "touch: round LIGHT button with a ring, an icon and its name")
-	check(TC.Buttons.Left.Icon and TC.Buttons.Left.Label.Text == "" and TC.Buttons.Down.Icon, "touch: the arrows are icons only")
 	local io = { UserInputType = E.Enum.UserInputType.Touch, KeyCode = E.Enum.KeyCode.Unknown, Position = E.Vector3.new(0, 0, 0) }
 	L.B.InputBegan:Fire(io)
+	E.__STEP(TouchConfig.SwipeWait + 0.05) -- (a press waits a moment for a swipe)
 	check(Input.Held("Light") and L.Scale.Scale < 1 and L.B.BackgroundColor3 == L.Color, "touch: pressing LIGHT holds it, and the button shrinks and fills")
 	UISt.InputEnded:Fire(io, false) -- lifted off the button: the global catch lets go
 	check(not Input.Held("Light") and L.Scale.Scale == 1, "touch: a finger lifted off the button still lets go")
@@ -35788,22 +36611,116 @@ do
 	local io2 = { UserInputType = E.Enum.UserInputType.Touch, KeyCode = E.Enum.KeyCode.Unknown, Position = E.Vector3.new(0, 0, 0) }
 	L.B.InputBegan:Fire(io)
 	L.B.InputBegan:Fire(io2)
+	E.__STEP(TouchConfig.SwipeWait + 0.05)
 	L.B.InputEnded:Fire(io)
 	check(Input.Held("Light"), "touch: held while any finger is on it")
 	L.B.InputEnded:Fire(io2)
 	check(not Input.Held("Light"), "touch: released when the last finger lifts")
-	-- sliding a thumb from LEFT onto RIGHT switches direction without lifting
+	-- the pad: drag to walk, to the edge to run, down to crouch, back to the middle to stand
 	local was = hud.Touch.Visible
 	hud.Touch.Visible = true
-	local Lb, Rb = TC.Buttons.Left, TC.Buttons.Right
-	Lb.B.InputBegan:Fire(io)
-	check(Input.Held("Left"), "touch: LEFT held")
-	local c = Rb.B.AbsolutePosition + Rb.B.AbsoluteSize / 2
+	local P = TC.Buttons.Pad
+	local c = P.B.AbsolutePosition + P.B.AbsoluteSize / 2
+	local r = P.B.AbsoluteSize.X / 2
+	local function drag(x, y)
+		io.Position = E.Vector3.new(c.X + x * r, c.Y + y * r, 0)
+		UISt.InputChanged:Fire(io, false)
+	end
 	io.Position = E.Vector3.new(c.X, c.Y, 0)
-	UISt.InputChanged:Fire(io, false)
-	check(not Input.Held("Left") and Input.Held("Right"), "touch: the thumb slides from LEFT to RIGHT")
+	P.B.InputBegan:Fire(io)
+	check(Input.Move() == 0, "touch pad: a thumb in the middle does nothing")
+	drag(-0.5, 0)
+	check(Input.Move() == -1 and not Input.Running(), "touch pad: dragged left, you walk left")
+	drag(0.5, 0.1)
+	check(Input.Move() == 1 and not Input.Held("Left"), "touch pad: over to the right without lifting")
+	drag(1.3, 0)
+	check(Input.Move() == 1 and Input.Running(), "touch pad: pushed past its edge, you run")
+	drag(0.1, 0.8)
+	check(Input.Move() == 0 and Input.Held("Down"), "touch pad: pulled down, you crouch")
 	UISt.InputEnded:Fire(io, false)
-	check(not Input.Held("Right"), "touch: and lets go when lifted")
+	check(not Input.Held("Down") and P.Knob.Position.X.Scale == 0.5, "touch pad: lifted, all lets go and the knob springs back")
+	io.Position = E.Vector3.new(c.X + r * 1.3, c.Y, 0)
+	UISt.InputBegan:Fire(io, false)
+	check(Input.Move() == 1, "touch pad: a thumb just outside it still takes it")
+	UISt.InputEnded:Fire(io, false)
+	-- swipes: up and down on LIGHT and HEAVY, answered at once
+	Input.SetDevice("Touch")
+	for _, w in ipairs({ { "Heavy", -40, "Up" }, { "Heavy", 40, "Down" }, { "Light", 40, "Down" } }) do
+		local b = TC.Buttons[w[1]]
+		io.Position = E.Vector3.new(500, 500, 0)
+		b.B.InputBegan:Fire(io)
+		check(not Input.Held(w[1]), "touch: " .. w[1] .. " waits a moment for a swipe")
+		io.Position = E.Vector3.new(504, 500 + w[2], 0)
+		UISt.InputChanged:Fire(io, false)
+		check(Input.Held(w[1]) and Input.Held(w[3]), "touch: swiped " .. w[3] .. " on " .. w[1] .. ": pressed with that direction")
+		UISt.InputEnded:Fire(io, false)
+		E.__STEP(TouchConfig.SwipeHold + 0.05)
+		check(not Input.Held(w[3]), "touch: and the direction lets go by itself")
+	end
+	io.Position = E.Vector3.new(500, 500, 0)
+	TC.Buttons.Heavy.B.InputBegan:Fire(io)
+	UISt.InputEnded:Fire(io, false)
+	check(TouchConfig.Buffer == 0.18 and Input.Take("Heavy", 0.15), "touch: a quick tap counts, and is remembered a little longer than a key")
+	-- SIMPLE MODE: holding LIGHT presses it again and again
+	Input.Simple = true
+	local dm = E.Instance.new("Model")
+	TC.Buttons.Light.B.InputBegan:Fire(io)
+	E.__STEP(TouchConfig.SwipeWait + 0.05)
+	TC.Step(dm)
+	Input.Take("Light", 1)
+	E.__STEP(TouchConfig.Repeat + 0.05)
+	TC.Step(dm)
+	check(Input.Take("Light", 0.1), "SIMPLE MODE: a held LIGHT keeps the combo going")
+	UISt.InputEnded:Fire(io, false)
+	Input.Simple = false
+	-- the buzz: hitting and being hit, unless VIBRATION is off
+	dm:SetAttribute("Health", 100)
+	TC.Step(dm)
+	TC.Buzzed = nil
+	dm:SetAttribute("HitConfirmAt", 5)
+	TC.Step(dm)
+	check(TC.Buzzed == "GameplayCollision", "vibration: a short buzz when you hit")
+	dm:SetAttribute("Health", 90)
+	TC.Step(dm)
+	check(TC.Buzzed == "GameplayExplosion", "vibration: a stronger one when you are hit")
+	TC.Buzzed, TC.Haptics = nil, false
+	dm:SetAttribute("Health", 80)
+	TC.Step(dm)
+	check(TC.Buzzed == nil, "VIBRATION: OFF")
+	TC.Haptics = true
+	-- EDIT BUTTONS: move, size, fade, cancel, save; the saved layout is checked by the server
+	local overG = p1.PlayerGui:FindFirstChild("DuelOver")
+	local saved
+	local ed = TC.Edit(overG, function(ok)
+		saved = ok
+	end)
+	local B = TC.Buttons.Block
+	local before = B.B.AbsolutePosition
+	io.Position = E.Vector3.new(before.X + 5, before.Y + 5, 0)
+	B.B.InputBegan:Fire(io)
+	check(not Input.Held("Block"), "editor: touching a button moves it, it does not press it")
+	io.Position = E.Vector3.new(before.X + 5, before.Y - 95, 0)
+	UISt.InputChanged:Fire(io, false)
+	UISt.InputEnded:Fire(io, false)
+	check(math.abs(B.B.AbsolutePosition.Y - (before.Y - 100)) <= 2, "editor: the button follows the finger")
+	local px = B.Px
+	ed.Size(0.5)
+	check(B.Px > px * 1.4, "editor: SIZE +")
+	ed.Fade(-0.3)
+	check(math.abs(TC.Opacity - 0.4) < 1e-6, "editor: FADE -")
+	ed.Close(false)
+	check(saved == false and math.abs(B.B.AbsolutePosition.Y - before.Y) <= 1 and TC.Opacity == TouchConfig.Opacity.Default and hud:FindFirstChild("Touch") ~= nil and not overG:FindFirstChild("TouchEditor"), "editor: CANCEL puts everything back")
+	ed = TC.Edit(overG)
+	ed.Sel = "Block"
+	ed.Size(0.3)
+	overG.TouchEditor.Btn_SAVE.Activated:Fire()
+	local snapT = TC.Snapshot()
+	check(snapT.Buttons.Block and snapT.Buttons.Block.S == 1.3, "editor: SAVE keeps it for the settings")
+	local clean = env.require(sfolder.Settings).Clean({ Touch = { Buttons = { Block = { X = 99, Y = 0 / 0, S = 9 }, Pad = { X = 0.4, Y = 99, S = 9 }, Nope = { X = 1, Y = 1 } }, Opacity = 7, Simple = "yes", Haptics = false }, Shake = 5, Quality = "Ultra" })
+	check(clean.Touch.Buttons.Block == nil and clean.Touch.Buttons.Nope == nil and clean.Touch.Buttons.Pad.Y == 1.2 and clean.Touch.Buttons.Pad.S == TouchConfig.Scale.Max and clean.Touch.Opacity == 1 and clean.Touch.Simple == nil and clean.Touch.Haptics == false and clean.Shake == 1 and clean.Quality == nil,
+		"a saved touch layout: nonsense dropped, numbers kept in range")
+	TC.Load({ Buttons = {}, Opacity = TouchConfig.Opacity.Default })
+	Input.SetDevice("Keys")
 	-- skills show the fighter's own icons and count down; ULT fills and says READY
 	local dummy = E.Instance.new("Model")
 	dummy:SetAttribute("FighterId", 2)
@@ -35813,14 +36730,15 @@ do
 	local s1 = TC.Buttons.Ability1
 	check(s1.Kind == env.require(RS.Duels.Moves).Special(2, 1) and s1.Count.Text == "2" and s1.Shade.Size.Y.Scale > 0 and not s1.Label.Visible, "touch: SKILL 1 shows the fighter's skill icon and the seconds left")
 	check(TC.Buttons.Ability2.Count.Text == "" and TC.Buttons.Ability2.Shade.Size.Y.Scale == 0, "touch: a ready skill is clear")
-	check(TC.Buttons.Ultimate.Label.Text == "READY" and TC.Buttons.Ultimate.Shade.Size.Y.Scale == 0, "touch: a full meter: ULT READY")
+	check(TC.Buttons.Ultimate.Label.Text == "READY" and TC.Buttons.Ultimate.Shade.Size.Y.Scale == 0, "touch: a full meter: READY")
 	dummy:SetAttribute("Meter", DuelConfig.Combat.MeterMax / 2)
 	TC.Step(dummy, 1)
-	check(TC.Buttons.Ultimate.Label.Text == "ULT" and math.abs(TC.Buttons.Ultimate.Shade.Size.Y.Scale - 0.5) < 1e-6, "touch: half a meter: the ULT disc half dark")
+	check(TC.Buttons.Ultimate.Label.Text == "R" and math.abs(TC.Buttons.Ultimate.Shade.Size.Y.Scale - 0.5) < 1e-6, "touch: half a meter: the ULT disc half dark")
 	TC.Buttons.Block.B.InputBegan:Fire(io)
 	TC.ReleaseAll()
 	check(not Input.Held("Block"), "touch: a menu coming up lets go of everything")
 	hud.Touch.Visible = was
+	Menu.Current = currentWas
 	Input.SetEnabled(inputWas)
 end
 local main = gui.Main
@@ -36481,7 +37399,7 @@ check(#DuelConfig.Roster == 17, "17 drawn fighters")
 check(ss.Grid:FindFirstChildOfClass("UIAspectRatioConstraint") and ss.Grid:FindFirstChildOfClass("UIAspectRatioConstraint").AspectRatio == DuelConfig.RosterCols / (math.ceil(DuelConfig.RosterSlots / DuelConfig.RosterCols) * 1.15), "roster tiles keep their shape (the grid keeps cols : rows x 1.15)")
 do -- SIZING: the grid takes the left column at every screen shape, with the mastery panel right under it
 	local okAll = true
-	for _, vp in ipairs({ { 2340, 1080 }, { 1920, 1080 }, { 1024, 768 }, { 844, 390 } }) do
+	for _, vp in ipairs({ { 2340, 1080 }, { 1920, 1080 }, { 1024, 768 } }) do -- (phones have their own layout, checked at the end)
 		E.__VIEWPORT(vp[1], vp[2])
 		E.__STEP(0.05)
 		local g, m, sk = ss.Grid, ss.Mastery, ss.Skins
@@ -36497,7 +37415,7 @@ do -- SIZING: the grid takes the left column at every screen shape, with the mas
 	local tallOk = bt.Visible and bt.AbsoluteSize.Y == 96 and sf.BarBottom.Visible
 	E.__VIEWPORT(1920, 1080)
 	E.__STEP(0.05)
-	check(okAll, "CHARACTERS lays out for wide phones, 16:9, 4:3 and small phones")
+	check(okAll, "CHARACTERS lays out for wide phones, 16:9, 4:3")
 	check(tallOk and not bt.Visible, "4:3 screens get cinema bars above and below the 16:9 stage; 16:9 has none")
 end
 check(ss.Grid.Tile1.Accent.NameTag.Text == DuelConfig.Roster[1].Name, "each tile names its fighter")
@@ -39185,13 +40103,27 @@ do
 		end
 		AVl.Build("SunkenTemple")
 		local full = frames()
-		click(box.Access.Btn_LiteFx)
-		check(KitC.LiteFx and box.Access.Btn_LiteFx.Label.Text == "LITE" and AVl.Lite, "EFFECTS: LITE")
+		local Q = env.require(cfolder.Quality)
+		check(Q.Choice == "Auto" and box.Access.Btn_Quality.Label.Text == "AUTO", "GRAPHICS: AUTO to begin with")
+		click(box.Access.Btn_Quality)
+		check(KitC.LiteFx and box.Access.Btn_Quality.Label.Text == "LOW" and AVl.Lite, "GRAPHICS: LOW")
 		local lite = frames()
 		check(lite < full * 0.75, "lite effects: far fewer stage particles (" .. full .. " -> " .. lite .. ")")
-		check(env.require(cfolder.SettingsScreen).Snapshot().LiteFx == true, "the effects choice is saved with the settings")
-		click(box.Access.Btn_LiteFx)
-		check(not KitC.LiteFx and not AVl.Lite, "EFFECTS: back to FULL")
+		check(env.require(cfolder.SettingsScreen).Snapshot().Quality == "Low", "the graphics choice is saved with the settings")
+		click(box.Access.Btn_Quality)
+		check(not KitC.LiteFx and not AVl.Lite and box.Access.Btn_Quality.Label.Text == "HIGH", "GRAPHICS: HIGH")
+		click(box.Access.Btn_Quality)
+		for _ = 1, 30 do
+			Q.Step(1 / 60, true)
+		end
+		Q.Step(0.3, true)
+		check(not KitC.LiteFx, "AUTO: one hitch changes nothing")
+		for _ = 1, 150 do
+			Q.Step(1 / 30, true)
+		end
+		check(KitC.LiteFx, "AUTO: five slow seconds in a fight drop it to low")
+		Q.Set("Auto")
+		check(not KitC.LiteFx, "AUTO chosen again: high again")
 	end
 	-- MENU MOTION: STILL stops the menu camera pan and the moving menu art; saved with the settings
 	do
@@ -41437,6 +42369,141 @@ do -- PARTY on screen: PLAY > PARTY, create, a friend joins, 2V2 with a CPU seat
 	Net.OnServerEvent:Fire(friend, "PartyLeave")
 	Menu.Go("Main")
 	settle()
+end
+
+-- EVERY SCREEN ON EVERY PHONE (brief part 16): no words under 14 px, no button under 48 px, blank, hidden behind its
+-- panel or off the screen, on the phones and tablets Roblox players hold; the fight and every window over it too.
+-- (SHOP and SEASON are rebuilt later and join the list then)
+do
+	local UC, K, pg = env.require(cfolder.UiCheck), env.require(cfolder.UIKit), p1.PlayerGui
+	local TCp, ConfirmP, ReportP, TutP, RankP = env.require(cfolder.TouchControls), env.require(cfolder.Confirm), env.require(cfolder.ReportScreen), env.require(cfolder.TutorialPrompt), env.require(cfolder.RankView)
+	local touchWas = K.TouchOnly
+	K.TouchOnly = function()
+		return true
+	end
+	env.require(sfolder.Profile).Get(p1).TutorialDone = true
+	env.require(sfolder.Profile).Changed(p1)
+	send(p1, "Leave")
+	E.__STEP(1)
+	TutP.Visible = false
+	local bad, looks = {}, 0
+	local function look(where)
+		looks += 1
+		for _, g in ipairs(pg:GetChildren()) do
+			if g:IsA("ScreenGui") and g.Enabled then
+				for _, p in ipairs(UC.Scan(g, { Text = 14, Touch = 48 })) do
+					table.insert(bad, where .. ": " .. p.Kind .. " " .. p.Path .. " " .. p.Info)
+				end
+			end
+		end
+	end
+	local function view(w, h)
+		E.__VIEWPORT(w, h)
+		E.workspace.CurrentCamera.ViewportSize = E.Vector2.new(w, h)
+		E.__STEP(0.1)
+		return w .. "x" .. h .. " "
+	end
+	for _, v in ipairs({ { 640, 360 }, { 667, 375 }, { 932, 430 }, { 1024, 768 } }) do
+		local at = view(v[1], v[2])
+		local small = v[2] < 500
+		for _, name in ipairs({ "Main", "Play", "Select", "MapSelect", "Progress", "Profile", "Settings", "Boards", "Rank", "Party" }) do
+			Menu.Busy = false
+			Menu.Go(name)
+			E.__STEP(1.2)
+			look(at .. name)
+		end
+		if small then
+			local box = Menu.Screens.Settings.Frame.Stage.Box
+			for _, tab in ipairs({ "ACCESS", "CONTROLS", "TOUCH" }) do
+				Menu.Busy = false
+				Menu.Go("Settings")
+				E.__STEP(0.6)
+				box["Tab_" .. tab].Activated:Fire()
+				E.__STEP(0.3)
+				look(at .. "Settings " .. tab)
+			end
+		end
+	end
+	local at = view(640, 360)
+	Menu.Busy = false
+	Menu.Go("Main")
+	E.__STEP(1.2)
+	ConfirmP.Ask({ Title = "LEAVE THE PARTY?", Text = "YOUR FRIENDS STAY TOGETHER AND ONE OF THEM BECOMES THE LEADER", Yes = "LEAVE", No = "STAY" }, function() end)
+	E.__STEP(0.3)
+	look(at .. "Confirm")
+	ConfirmP.Close()
+	ReportP.Show()
+	E.__STEP(0.3)
+	look(at .. "Report")
+	ReportP.Close()
+	TutP.Show()
+	E.__STEP(0.6)
+	look(at .. "TutorialPrompt")
+	TutP.Skip()
+	E.__STEP(0.3)
+	look(at .. "Toast")
+	RankP.Show({ Mode = "Ranked1", From = 100, To = 130, Delta = 30, Won = true, Tier = 2, Div = 1, WasTier = 1, WasDiv = 1, Up = true })
+	E.__STEP(2.5)
+	look(at .. "RankUp")
+	RankP.Close()
+	send(p1, "Queue", 1, "Casual1")
+	E.__STEP(1)
+	look(at .. "Queue")
+	send(p1, "Leave")
+	E.__STEP(1)
+	-- the fight
+	local shown = TCp.Root.Visible
+	TCp.Root.Visible = true
+	E.__STEP(DuelConfig.PickCooldown)
+	send(p1, "VsCpu", 1, "Easy", 2)
+	E.__STEP(1.2)
+	look(at .. "Versus")
+	E.__STEP(4.5)
+	look(at .. "Round 1")
+	E.__STEP(3.5)
+	check(Menu.Current == "Game" and pg.DuelHud.Enabled, "a phone in a fight")
+	look(at .. "Fight")
+	-- nothing of the HUD under Roblox's own buttons (top left), and neither side's strip under a touch button
+	local under, strip = 0, pg.DuelHud.Top
+	for _, o in ipairs({ strip.Portrait1, strip.Bar1, strip.FighterName1, strip.Meter1 }) do
+		under += o.AbsolutePosition.X < 116 and 1 or 0
+	end
+	check(under == 0 and strip.Btn_PAUSE.AbsolutePosition.X + strip.Btn_PAUSE.AbsoluteSize.X <= 640, "phone HUD: clear of Roblox's corner buttons, PAUSE inside the right corner")
+	local scaled = 0
+	for _, d in ipairs(strip:GetDescendants()) do
+		if d:IsA("TextLabel") and d.TextScaled and d.Visible then
+			scaled += 1
+		end
+	end
+	check(scaled == 0, "fight HUD: no TextScaled labels (" .. scaled .. ")")
+	Menu.Pause(true)
+	E.__STEP(0.3)
+	look(at .. "Pause")
+	Menu.Pause(false)
+	local inst = env.require(sfolder.MatchManager).Of(p1)
+	inst.Match:Forfeit(1)
+	E.__STEP(5)
+	look(at .. "Results")
+	send(p1, "Leave")
+	E.__STEP(DuelConfig.PickCooldown + 1)
+	Menu.StartTutorial()
+	E.__STEP(2)
+	look(at .. "Tutorial")
+	send(p1, "Leave")
+	E.__STEP(1)
+	TCp.Root.Visible = shown
+	for i = 1, math.min(#bad, 12) do
+		print("  " .. bad[i])
+	end
+	check(looks >= 45 and #bad == 0, "phones: every screen, window and fight view reads and presses well (" .. looks .. " looks, " .. #bad .. " problems)")
+	-- a window made large again: everything goes back
+	K.TouchOnly = touchWas
+	view(1920, 1080)
+	E.__STEP(0.3)
+	check(math.abs(pg.DuelHud.Top.Portrait1.Position.X.Scale) < 1e-6 and pg.DuelHud.Top.Ability1_1.Parent == pg.DuelHud.Top and pg.DuelHud.Top:FindFirstChildOfClass("UIAspectRatioConstraint") ~= nil, "back on a big screen the fight HUD has its own layout again")
+	Menu.Busy = false
+	Menu.Go("Main")
+	E.__STEP(1)
 end
 
 do -- the whole run: no server request, match loop or CPU failed (they only warn, so look for the warnings)

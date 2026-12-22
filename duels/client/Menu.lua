@@ -33,6 +33,7 @@ local Fx = require(script.Parent:WaitForChild("Fx"))
 local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local BootTransition = require(script.Parent:WaitForChild("BootTransition"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
+local Quality = require(script.Parent:WaitForChild("Quality"))
 local Phone = require(script.Parent:WaitForChild("Phone"))
 local TutorialPrompt = require(script.Parent:WaitForChild("TutorialPrompt"))
 local TrainingPanel = require(script.Parent:WaitForChild("TrainingPanel"))
@@ -320,6 +321,7 @@ local function buildGame()
 	TouchControls.Build(hud)
 	-- the keyboard line means nothing on a phone, and it would sit under the thumb buttons
 	CombatHud.Keys.Visible = not TouchControls.Root.Visible
+	CombatHud.Touch = TouchControls.Root.Visible
 	Fx.Init(hud)
 	MatchScreens.Build(hud, Menu, net)
 	Tutorial.Build(hud, Menu, net)
@@ -440,6 +442,13 @@ local function buildGame()
 		-- the column fits the box however many rows show (TRAINING has the most)
 		local step = math.min(0.105, 0.78 / math.max(#shown, 1))
 		for i, b in ipairs(shown) do
+			if Kit.Compact() then -- a phone: two columns of thumb-sized rows
+				b.Position = UDim2.fromScale(i % 2 == 1 and 0.27 or 0.73, (74 + math.floor((i - 1) / 2) * 54) / 360)
+				b.Size = UDim2.fromScale(0.44, 49 / 360)
+				b.Label.Position, b.Label.Size = UDim2.fromScale(0.03, 0.3), UDim2.fromScale(0.94, 0.4)
+				continue
+			end
+			b.Label.Position, b.Label.Size = UDim2.fromScale(0.08, 0.25), UDim2.fromScale(0.84, 0.5)
 			b.Position = UDim2.fromScale(0.5, 0.19 + (i - 1) * step)
 			b.Size = UDim2.fromScale(0.84, math.min(0.095, step * 0.9))
 		end
@@ -677,6 +686,7 @@ function Menu.Init(remote)
 		end)
 		Kit.SafeInsets = true
 	end
+	task.spawn(Kit.CheckFont, pg) -- (a device without the pixel font gets a plain one instead of no words)
 	EndingScreen.Build(pg)
 	FighterArt.Preload()
 
@@ -694,6 +704,12 @@ function Menu.Init(remote)
 		Menu.Screens[name] = obj
 	end
 	buildGame()
+	Phone.Watch("Hud", hud.Top)
+	Phone.Watch("Pause", Menu.PauseVeil.Box)
+	Phone.Watch("Results", hud.Match.Results)
+	Phone.Watch("StageCard", hud.Match.StageCard)
+	Phone.Watch("Tutorial", hud.Tutorial)
+	Phone.Watch("TrainingPanel", hud.TrainingPanel)
 	Menu.Screens.Game = { Frame = Kit.make("Frame", { Name = "Game", BackgroundTransparency = 1, Visible = false }, gui) }
 
 	wipeBars = {}
@@ -702,13 +718,24 @@ function Menu.Init(remote)
 	end
 	-- over the menus AND the fight: the online queue and the short notes
 	local over = Kit.make("ScreenGui", { Name = "DuelOver", ResetOnSpawn = false, IgnoreGuiInset = false, DisplayOrder = 20 }, pg)
+	Menu.Over = over
 	QueueBox.Build(over, Menu, net)
 	ReportScreen.Build(over, net)
 	RankView.Build(over)
 	Confirm.Build(over)
-	toast = Kit.text(over, { Name = "Toast", Text = "", Visible = false, TextColor3 = C.Gold, BackgroundTransparency = 0.15, BackgroundColor3 = C.Ink, ZIndex = 40, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.5, 0.04) })
+	toast = Kit.text(over, { Name = "Toast", Text = "", Visible = false, TextColor3 = C.Gold, BackgroundTransparency = 0.15, BackgroundColor3 = C.Ink, ZIndex = 40, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.86, 0.042) })
 
+	Phone.Watch("Queue", over.QueueBox)
+	Phone.Watch("Report", over.Report.Box)
+	Phone.Watch("Confirm", over.Confirm.Box)
+	if Kit.SafeInsets then -- the fight and the windows over it use the whole phone too
+		pcall(function()
+			local how = Kit.Compact() and Enum.ScreenInsets.DeviceSafeInsets or Enum.ScreenInsets.CoreUISafeInsets
+			hud.ScreenInsets, over.ScreenInsets = how, how
+		end)
+	end
 	TutorialPrompt.Build(gui, Menu, net) -- the first-visit "play the tutorial?" window over the home page
+	Phone.Watch("TutorialPrompt", gui.TutorialPrompt.Box)
 	AdminPanel.Build(pg, net, ShopScreen) -- admins only (the server decides who, and checks every request)
 
 	net.OnClientEvent:Connect(function(msg, a, b)
@@ -838,14 +865,20 @@ function Menu.Init(remote)
 		TutorialPrompt.Step(now, Menu.Current == "Main" and not Menu.Busy and not BootTransition.Playing)
 		DuelMusic.Volume = SettingsScreen.Music
 		DuelMusic.Step(Menu.Current, now - (Menu.LastStep or now))
+		Quality.Step(now - (Menu.LastStep or now), Menu.Current == "Game")
 		Menu.LastStep = now
 		local sc = Menu.Screens[Menu.Current]
 		if sc and sc.Step then
 			sc:Step(now)
 		end
 		Menu.Letterbox(sc and sc.Frame)
-		if now >= (Menu.NextPhone or 0) then
+		local cam = workspace.CurrentCamera
+		local view = cam and cam.ViewportSize
+		if now >= (Menu.NextPhone or 0) or view ~= Menu.LaidView then -- (at once when the window or a foldable changes)
+			Menu.LaidView = view
 			Menu.NextPhone = now + 0.25
+			Phone.Step()
+			AdminPanel.Seat(Menu.Current, sc and sc.Tab)
 			if sc and sc.Frame then
 				Phone.Apply(Menu.Current, sc.Frame)
 			end

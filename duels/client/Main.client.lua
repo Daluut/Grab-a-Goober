@@ -356,12 +356,21 @@ local function fight(char, root, hum, now, grounded)
 	local face = view and view.Face or char:GetAttribute("Face") or 1
 	local mv = Input.Move()
 	local airborne = not grounded
+	-- SIMPLE MODE (touch): abilities and the ultimate turn to the rival, and LIGHT after the last light is the heavy
+	local simple = Input.Simple and Input.Device == "Touch"
+	local function special()
+		local ox = simple and opponentOf(char)
+		if ox then
+			return ox >= root.Position.X and 1 or -1
+		end
+		return mv ~= 0 and mv or face
+	end
 	-- the next attack press, whichever kind (buffered a little so presses during a swing chain cleanly)
 	local function tryAttacks()
 		if Input.Take("Ultimate", 0.15) then
 			local ult = Moves.Ult(char:GetAttribute("FighterId") or 1)
 			if (char:GetAttribute("Meter") or 0) >= CB.MeterMax and canStart(char, ult, now) then
-				startMove(char, ult, mv ~= 0 and mv or face, "Ultimate", mv ~= 0 and mv or face)
+				startMove(char, ult, special(), "Ultimate", special())
 				return true
 			end
 		end
@@ -370,7 +379,7 @@ local function fight(char, root, hum, now, grounded)
 				local name = Moves.Special(char:GetAttribute("FighterId") or 1, slot)
 				local ready = (char:GetAttribute("Cd" .. slot) or 0) <= DuelConfig.Now()
 				if ready and canStart(char, name, now) then
-					local f = mv ~= 0 and mv or face
+					local f = special()
 					startMove(char, name, f, "Special", slot, f)
 					return true
 				end
@@ -395,6 +404,11 @@ local function fight(char, root, hum, now, grounded)
 			end
 		end
 		local low = grounded and Input.Held("Down") -- crouching: the poke at the feet
+		if simple and grounded and not low and mine.Move == "J3" and act == "attack" and canStart(char, "Heavy", now) and Input.TakeAttack(0.15) then
+			local f = aim()
+			startMove(char, "Heavy", f, "Heavy", f)
+			return true
+		end
 		local name = Moves.NextLight(mine.Move, now - mine.At, airborne, low)
 		if canStart(char, name, now) and Input.TakeAttack(0.15) then
 			local f = aim()

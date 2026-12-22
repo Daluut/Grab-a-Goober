@@ -141,7 +141,7 @@ function ReportScreen.Build(gui, remote)
 	text("Why", "WHY?", 0.315, 0.035, C.Cyan)
 	for i, c in ipairs(FairConfig.Categories) do
 		local col, row = (i - 1) % 3, (i - 1) // 3
-		ui.Why[c.Id] = button(box, "Btn_" .. c.Id, c.Name, UDim2.fromScale(0.04 + col * 0.31, 0.36 + row * 0.145), UDim2.fromScale(0.3, 0.13), C.Plum, function()
+		ui.Why[c.Id] = button(box, "Btn_Reason" .. i, c.Name, UDim2.fromScale(0.04 + col * 0.31, 0.36 + row * 0.145), UDim2.fromScale(0.3, 0.13), C.Plum, function()
 			ReportScreen.Category = c.Id
 			UISound.Play("Select")
 			mark()
