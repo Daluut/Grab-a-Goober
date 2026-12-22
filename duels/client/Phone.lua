@@ -229,6 +229,7 @@ Phone.Specs = {
 	Boards = {
 		Box = "Stage.Box",
 		Pages = { Body = { 8, 162, 624, 140, 232 } },
+		Away = { "Podium", "HeadTitle", "HeadIcon" },
 		Put = {
 			{ "Tab_Ranked1", 8, 58, 120, 48, Wrap = true }, { "Tab_Ranked2", 134, 58, 120, 48, Wrap = true }, { "Tab_Casual", 260, 58, 120, 48, Wrap = true }, { "Tab_Arcade", 386, 58, 120, 48, Wrap = true }, { "Tab_Streak", 512, 58, 120, 48, Wrap = true },
 			{ "Btn_RANKED", 124, 4, 180, 48 }, { "Btn_HIDE", 312, 4, 200, 48 }, back(),
@@ -243,7 +244,7 @@ Phone.Specs = {
 	Rank = {
 		Box = "Stage.Box",
 		Pages = { Steps = { 206, 58, 196, 298, 468 }, Gifts = { 408, 58, 226, 298, 554 } },
-		Away = { "Rules", "You.Ends" },
+		Away = { "Rules", "You.Ends", "HeadTitle", "HeadIcon" },
 		Put = {
 			{ "Tab_One", 124, 4, 190, 48 }, { "Tab_Two", 322, 4, 190, 48 }, back(),
 			{ "You", 6, 58, 194, 246, Kids = { Emblem = { 61, 4, 72, 72 }, NoRank = { 75, 20, 44, 44 }, RankName = { 5, 80, 184, 18, Wrap = false }, Points = { 5, 98, 184, 46, Wrap = true }, BarBack = { 12, 146, 170, 6 }, Record = { 5, 156, 184, 15 }, Best = { 5, 174, 184, 46, Wrap = true }, Shield = { 5, 222, 184, 16 } } },

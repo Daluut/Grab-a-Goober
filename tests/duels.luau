@@ -688,7 +688,7 @@ do
 	Menu.Current = "Game" -- (a menu would let go of every button)
 	Input.SetEnabled(true)
 	local L = TC.Buttons.Light
-	check(L.B:FindFirstChildOfClass("UICorner").CornerRadius.Scale == 0.5 and L.Ring and L.Icon and L.Label.Text == "LIGHT", "touch: round LIGHT button with a ring, an icon and its name")
+	check(L.B:FindFirstChildOfClass("UICorner") == nil and L.B.Oct:FindFirstChild("Rim12") ~= nil and L.Ring and L.Icon and L.Label.Text == "LIGHT", "touch: an octagon LIGHT button with a ring, an icon and its name")
 	local io = { UserInputType = E.Enum.UserInputType.Touch, KeyCode = E.Enum.KeyCode.Unknown, Position = E.Vector3.new(0, 0, 0) }
 	L.B.InputBegan:Fire(io)
 	E.__STEP(TouchConfig.SwipeWait + 0.05) -- (a press waits a moment for a swipe)
@@ -2475,6 +2475,33 @@ do -- the 8-bit look: flat palette, white-line frames, ten chunky blocks, no shr
 	check(shown == 0 and scan == 0 and hud.Top.Clock.BackgroundColor3 == P.Track and hud.Top.Plate.BackgroundTransparency == 1, "HUD: flat colours, a wooden clock, no strip, gradients or scanlines")
 	check(lean.Track1.Position.X.Offset > lean.Track4.Position.X.Offset and hud.Top.Bar2.Slant.Track1.Position.X.Offset < hud.Top.Bar2.Slant.Track4.Position.X.Offset, "HUD: the health bars are slanted, each leaning its own way")
 	check(hud.Top.Pip1_1:FindFirstChild("Cap0") ~= nil, "HUD: rounds won are round lanterns")
+	do -- the shared look
+		local Theme = env.require(cfolder.Theme)
+		local host = E.Instance.new("Frame")
+		host.Size, host.Parent = E.UDim2.fromOffset(300, 200), gui
+		local b = E.Instance.new("TextButton")
+		b.Size, b.BackgroundColor3, b.BackgroundTransparency, b.Parent = E.UDim2.fromOffset(161, 53), Theme.Tone.Wood, 0, host
+		Theme.Dress(host)
+		local slab = b:FindFirstChild("SkinSlab")
+		local whole = slab ~= nil
+		for _, p in ipairs(slab and slab:GetChildren() or {}) do
+			whole = whole and p.Position.X.Offset % 1 == 0 and p.Size.X.Offset % 1 == 0 and p.Size.Y.Offset % 1 == 0
+		end
+		check(whole and b.BackgroundTransparency == 1, "theme: a button gets a slanted slab on whole pixels")
+		local rest = slab.Body1.BackgroundColor3
+		b.MouseEnter:Fire()
+		check(slab.Body1.BackgroundColor3 ~= rest, "theme: hovered, it lights up")
+		b.MouseLeave:Fire()
+		check(slab.Body1.BackgroundColor3 == rest, "theme: and goes back")
+		b.BackgroundColor3 = Theme.Tone.Fire
+		check(slab.Body1.BackgroundColor3 == Theme.Tone.Fire, "theme: a screen's own colours still reach the slab")
+		Theme.Dress(host)
+		check(#slab.Parent:GetChildren() == 1, "theme: dressing twice changes nothing")
+		local m = Theme.Meter(host, { Layers = 1 })
+		m:Draw({ { 0.5, Theme.Tone.Fire } })
+		check(math.abs(m.Rows[1].Fill[1].Size.X.Offset / m.Rows[1].Track.Size.X.Offset - 0.5) < 0.02, "theme: a meter at half is half full")
+		host:Destroy()
+	end
 	check(hud.Top.FighterName1.TextColor3 == env.require(cfolder.UIKit).playerColor(1) and hud.Top.FighterName2.TextColor3 == env.require(cfolder.UIKit).playerColor(2), "HUD: names in their side's colour (the same as the tag under the fighter)")
 	local res = ms.Results
 	check(res.Stats:FindFirstChild("Line") and res.Stats.Row2:FindFirstChild("Face") and res.Stats.Row2.DmgTrack.Fill.Size.X.Scale > 0 and res.WinnerTitle.Text ~= "", "results: framed stats with faces and damage bars; the winner's title under the name")

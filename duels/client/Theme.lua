@@ -10,6 +10,7 @@
 	Theme.Board(f)       wood frame and gold corners on a panel (Kit.panel does this)
 	Theme.Slab(parent, { Position, Size, Color, Lean }) -> frame      a loose slab (titles, banners); Theme.Paint
 	Theme.Meter(f, { Right, Lean, Layers }) -> meter:Draw({ { share, color }, ... })   a slanted health / meter bar
+	Theme.Octagon(button, ring)            a pixel octagon for the touch buttons
 	Theme.Seal(parent, props) -> frame                                a stamped red seal (put an icon in it)
 	Theme.Hang(box, title, icon)                                      the red title slab behind a panel's title
 	Theme.Refit()        a few times a second: sizes everything in whole pixels for the screen it is on
@@ -340,6 +341,62 @@ function Theme.Meter(f, o)
 		m:Fit()
 	end)
 	return m
+end
+
+-- A PIXEL OCTAGON (the touch buttons): three rows and a stepped rim that never lie on top of each other, so they
+-- can be see-through. b keeps its colours as data; ring is its UIStroke (colour, thickness and transparency are read)
+function Theme.Octagon(b, ring)
+	local z = b.ZIndex
+	local hold = make("Frame", { Name = "Oct", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = z }, b)
+	local rows, rim = {}, {}
+	for i = 1, 3 do
+		rows[i] = make("Frame", { Name = "Row" .. i, ZIndex = z }, hold)
+	end
+	for i = 1, 12 do
+		rim[i] = make("Frame", { Name = "Rim" .. i, ZIndex = z }, hold)
+	end
+	b:SetAttribute("NoSkin", true)
+	ring.Enabled = false
+	local see, lw, lh, lt = b.BackgroundTransparency, 0, 0, 0
+	local function draw()
+		if b.BackgroundTransparency ~= 1 then
+			see = b.BackgroundTransparency
+			b.BackgroundTransparency = 1
+		end
+		local w, h = math.floor(b.AbsoluteSize.X), math.floor(b.AbsoluteSize.Y)
+		local t = math.max(2, math.floor(ring.Thickness + 0.5))
+		if w ~= lw or h ~= lh or t ~= lt then
+			lw, lh, lt = w, h, t
+			local c = math.floor(math.min(w, h) * 0.17)
+			for i, r in ipairs({ { c, 0, w - 2 * c, c }, { 0, c, w, h - 2 * c }, { c, h - c, w - 2 * c, c } }) do
+				rows[i].Position, rows[i].Size = UDim2.fromOffset(r[1], r[2]), UDim2.fromOffset(r[3], r[4])
+			end
+			local e = {
+				{ c - t, -t, w - 2 * c + 2 * t, t }, { c - t, h, w - 2 * c + 2 * t, t }, -- top, foot
+				{ -t, c - t, t, h - 2 * c + 2 * t }, { w, c - t, t, h - 2 * c + 2 * t }, -- sides
+				{ 0, c - t, c, t }, { w - c, c - t, c, t }, { 0, h - c, c, t }, { w - c, h - c, c, t }, -- the steps
+				{ c - t, 0, t, c - t }, { w - c, 0, t, c - t }, { c - t, h - c + t, t, c - t }, { w - c, h - c + t, t, c - t },
+			}
+			for i, r in ipairs(e) do
+				rim[i].Position, rim[i].Size = UDim2.fromOffset(r[1], r[2]), UDim2.fromOffset(r[3], r[4])
+			end
+		end
+		for _, f in ipairs(rows) do
+			f.BackgroundColor3, f.BackgroundTransparency = b.BackgroundColor3, see
+		end
+		for _, f in ipairs(rim) do
+			f.BackgroundColor3, f.BackgroundTransparency = ring.Color, ring.Transparency
+		end
+	end
+	follow(b, draw)
+	for _, p in ipairs({ "BackgroundColor3", "BackgroundTransparency" }) do
+		b:GetPropertyChangedSignal(p):Connect(draw)
+	end
+	for _, p in ipairs({ "Color", "Thickness", "Transparency" }) do
+		ring:GetPropertyChangedSignal(p):Connect(draw)
+	end
+	draw()
+	return hold
 end
 
 function Theme.Seal(parent, props)

@@ -130,6 +130,15 @@ function Kit.header(box, o)
 	return parts
 end
 
+-- a title that hangs over the top edge of a big panel, on its red slab (phones have no room for it: Phone.lua
+-- puts "HeadTitle" and "HeadIcon" away)
+function Kit.headline(box, title, icon)
+	local ic = Kit.icon(box, icon, C.Gold, { Name = "HeadIcon", Position = UDim2.new(0, 34, 0, -34), Size = UDim2.fromOffset(28, 28), ZIndex = 3 })
+	local t = Kit.text(box, { Name = "HeadTitle", Text = title, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 74, 0, -32), Size = UDim2.fromOffset(#title * 24, 24), ZIndex = 3 })
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, t)
+	return Theme.Hang(box, t, ic)
+end
+
 -- a panel's entrance: it rises a little into place and settles (every screen's Box, from Menu.Go)
 function Kit.enter(obj)
 	local home = obj:GetAttribute("HomeY")

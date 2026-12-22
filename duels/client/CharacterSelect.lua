@@ -377,7 +377,7 @@ function CharacterSelect.Build(router, stage)
 	-- CHARACTER LORE, typed in
 	Kit.make("Frame", { Name = "Rule2", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0.07, 0.49), Size = UDim2.fromScale(0.86, 0.004) }, info)
 	Kit.text(info, { Name = "LoreKey", Text = "CHARACTER LORE", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, 0.505), Size = UDim2.fromScale(0.6, 0.028) })
-	self.Bio = Kit.text(info, { Name = "FighterBio", Text = "", TextColor3 = C.Paper, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromScale(0.07, 0.545), Size = UDim2.fromScale(0.86, 0.18) })
+	self.Bio = Kit.prose(info, { Name = "FighterBio", Text = "", TextColor3 = C.Paper, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromScale(0.07, 0.545), Size = UDim2.fromScale(0.86, 0.18) })
 	Kit.make("UITextSizeConstraint", { MaxTextSize = 14 }, self.Bio)
 	self.InfoEdge = Kit.make("Frame", { Name = "AccentEdge", BackgroundColor3 = C.Red, BorderSizePixel = 0, Size = UDim2.fromScale(0.018, 1) }, info)
 	-- MOVES: 1 / 2 / G as cards (key, icon, name, type); pointing at one plays that move on the fighter

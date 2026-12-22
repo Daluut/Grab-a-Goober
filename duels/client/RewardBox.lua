@@ -3,10 +3,12 @@
 	The server's lines (Net "Rewards", worked out with RewardConfig) come in one after another, each with a tick,
 	while the totals count up. MENU MOTION: REDUCED shows them all at once.
 	RewardBox.Build(parent)   RewardBox.Set(result | nil)   RewardBox.Step(now, showing)   RewardBox.Note(text)
-	RewardBox.Rank(change)   ranked: the points won or lost (Net "Rank"), always the first line
+	RewardBox.Rank(change)   ranked: the points won or lost (Net "Rank"), always the first line; on a wide screen also a
+	                         panel with the emblem and a bar that moves (RewardBox.Wide is true while it shows)
 ]]
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Rank = require(game:GetService("ReplicatedStorage"):WaitForChild("Duels"):WaitForChild("RankConfig"))
+local RankView = require(script.Parent:WaitForChild("RankView"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local RewardBox = { Data = nil, Shown = 0 }
@@ -17,10 +19,11 @@ local ROWS = 10
 local startAt, note
 
 function RewardBox.Build(parent)
-	local box = Kit.make("Frame", { Name = "Rewards", BackgroundColor3 = Color3.fromRGB(30, 26, 44), BorderSizePixel = 0, Position = UDim2.fromScale(0.52, 0.575), Size = UDim2.fromScale(0.4, 0.25), ZIndex = 44 }, parent)
-	Kit.make("UIStroke", { Color = Color3.fromRGB(8, 8, 14), Thickness = 3 }, box)
-	local head = Kit.make("Frame", { Name = "Head", BackgroundColor3 = Color3.fromRGB(8, 8, 14), BorderSizePixel = 0, Size = UDim2.fromScale(1, 0.2), ZIndex = 45 }, box)
-	Kit.text(head, { Name = "Title", Text = "REWARDS", TextColor3 = C.Gold, ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.2), Size = UDim2.fromScale(0.36, 0.6) })
+	local box = Kit.make("Frame", { Name = "Rewards", BackgroundColor3 = C.Coal, BorderSizePixel = 0, Position = UDim2.fromScale(0.52, 0.575), Size = UDim2.fromScale(0.4, 0.25), ZIndex = 44 }, parent)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, box)
+	Kit.Theme.Board(box)
+	local head = Kit.make("Frame", { Name = "Head", BackgroundColor3 = C.Red, BorderSizePixel = 0, Size = UDim2.fromScale(1, 0.2), ZIndex = 45 }, box)
+	Kit.text(head, { Name = "Title", Text = "REWARDS", TextColor3 = C.Paper, ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.2), Size = UDim2.fromScale(0.36, 0.6) })
 	ui.Total = Kit.text(head, { Name = "Total", Text = "", ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.4, 0.2), Size = UDim2.fromScale(0.56, 0.6) })
 	ui.List = Kit.make("Frame", { Name = "List", BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, 0.25), Size = UDim2.fromScale(0.92, 0.72), ZIndex = 45 }, box)
 	ui.Rows = {}
@@ -32,6 +35,17 @@ function RewardBox.Build(parent)
 		Kit.cap(b, 24)
 		ui.Rows[i] = { F = r, What = a, Amount = b }
 	end
+	-- RANKED: your rank's emblem, its name and the points moving from where they were to where they are
+	local rk = Kit.make("Frame", { Name = "RankUp", BackgroundColor3 = C.Coal, Visible = false, Position = UDim2.fromScale(0.52, 0.525), Size = UDim2.fromScale(0.4, 0.13), ZIndex = 44 }, parent)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, rk)
+	Kit.Theme.Board(rk)
+	ui.RankBox = rk
+	ui.RankIcon = RankView.Emblem(rk, 1, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.03, 0.5), Size = UDim2.fromScale(0.2, 0.86), ZIndex = 46 })
+	ui.RankName = Kit.text(rk, { Name = "RankName", Text = "", TextColor3 = C.Gold, ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.25, 0.13), Size = UDim2.fromScale(0.5, 0.26) })
+	ui.RankDelta = Kit.text(rk, { Name = "Delta", Text = "", ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.74, 0.13), Size = UDim2.fromScale(0.22, 0.26) })
+	local back = Kit.make("Frame", { Name = "Back", BackgroundTransparency = 1, Position = UDim2.fromScale(0.25, 0.49), Size = UDim2.fromScale(0.71, 0.17), ZIndex = 45 }, rk)
+	ui.RankBar = Kit.Theme.Meter(back, { Lean = 0.6, Layers = 2, Edge = C.Ink })
+	ui.RankLine = Kit.text(rk, { Name = "Line", Text = "", TextColor3 = C.Dim, ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.25, 0.75), Size = UDim2.fromScale(0.71, 0.14) })
 	ui.Box = box
 	return box
 end
@@ -85,10 +99,39 @@ local function amount(l)
 	return s
 end
 
+-- the ranked panel (a wide screen; a phone has the line in the list): t = how far the points have moved, 0 to 1
+local function rankPanel(showing, t)
+	local c = RewardBox.Ranked
+	local on = showing and c ~= nil and c.Won ~= nil and (c.Placed or 0) <= 0 and (c.Tier or 0) > 0 and not Kit.Compact()
+	if ui.RankBox.Visible ~= on then
+		ui.RankBox.Visible = on
+	end
+	RewardBox.Wide = on
+	if not on then
+		return
+	end
+	local per, from, to = Rank.PerDivision, c.From or 0, c.To or 0
+	local at = math.floor(from + (to - from) * t + 0.5)
+	RankView.Set(ui.RankIcon, c.Tier)
+	ui.RankName.Text = Rank.Name(c.Tier, c.Div)
+	ui.RankDelta.Text = c.Saved and "SAFE" or string.format("%+d RP", to - from)
+	local up = to >= from
+	ui.RankDelta.TextColor3 = up and Color3.fromRGB(111, 203, 92) or C.Red
+	local top = at >= Rank.TopRp
+	local base = math.floor(math.min(from, to) / per) * per
+	local function share(v)
+		return top and 1 or math.clamp((v - base) / per, 0, 1)
+	end
+	-- what was won shows light at the end of the bar; what was lost shows red
+	ui.RankBar:Draw({ { share(math.max(at, from)), up and C.Paper or C.Red }, { share(math.min(at, from)), C.Gold } })
+	ui.RankLine.Text = at .. " RP" .. (top and "" or "   " .. (math.floor(at / per) + 1) * per - at .. " TO THE NEXT STEP")
+end
+
 function RewardBox.Step(now, showing)
 	if not ui.Box then
 		return
 	end
+	rankPanel(showing, (Kit.ReduceMotion or not startAt) and 1 or math.clamp((now - startAt - 0.6) / 1.2, 0, 1))
 	local d = RewardBox.Data
 	ui.Box.Visible = showing and (d ~= nil or note ~= nil)
 	if not showing then

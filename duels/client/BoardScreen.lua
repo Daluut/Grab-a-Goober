@@ -11,6 +11,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Rank = require(RS.Duels:WaitForChild("RankConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
@@ -20,6 +21,15 @@ local ROWS = 7
 local MEDALS = { C.Gold, Color3.fromRGB(196, 204, 220), Color3.fromRGB(205, 127, 70) } -- first, second, third
 local ui = {}
 local router, net
+
+local function fighterOf(name)
+	for i, f in ipairs(DuelConfig.Roster) do
+		if f.Name == name then
+			return i
+		end
+	end
+	return nil
+end
 
 local function board()
 	for _, b in ipairs(DuelConfig.Online.Boards) do
@@ -66,6 +76,16 @@ local function refresh()
 			RankView.Set(row.Emblem, b.Ladder and Rank.Tier({ Placed = 0, Rp = e.Value }, not BoardScreen.Friends and e.Rank or nil) or 0)
 		end
 	end
+	for place, p in ipairs(ui.Podium) do
+		local e = rows[place]
+		local id = e and fighterOf(e.Fighter)
+		p.Who.Text = e and tostring(e.Name) or "-"
+		p.Art.Label.Visible = id ~= nil
+		if id and p.Id ~= id then
+			p.Id = id
+			FighterArt.Set(p.Art, id)
+		end
+	end
 	ui.ValueHead.Text = b.Unit
 	ui.PageText.Text = BoardScreen.Page .. " / " .. pages
 	ui.Empty.Visible = #rows == 0
@@ -103,7 +123,8 @@ end
 
 function BoardScreen.Build(r, stage, remote)
 	router, net = r, remote
-	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.92, 0.92) })
+	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.535), Size = UDim2.fromScale(0.92, 0.86) })
+	Kit.headline(box, "LEADERBOARDS", "Trophy")
 	local function button(name, label, x, y, w, h, color, fn)
 		local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = true, BackgroundColor3 = color, Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(w, h) }, box)
 		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
@@ -133,21 +154,21 @@ function BoardScreen.Build(r, stage, remote)
 	end)
 	ui.Mine = Kit.text(box, { Name = "Mine", Text = "", TextColor3 = C.Gold, Position = UDim2.fromScale(0.365, 0.185), Size = UDim2.fromScale(0.44, 0.04) })
 	-- the columns: where each one starts and how wide it is
-	local COL = { Rank = { 0.01, 0.075 }, Who = { 0.15, 0.27 }, Emblem = { 0.43, 0.06 }, Value = { 0.5, 0.16 }, Rate = { 0.68, 0.1 }, Main = { 0.8, 0.185 } }
-	local cols = Kit.make("Frame", { Name = "Cols", BackgroundTransparency = 1, Position = UDim2.fromScale(0.025, 0.275), Size = UDim2.fromScale(0.95, 0.03) }, box)
+	local COL = { Rank = { 0.01, 0.085 }, Who = { 0.19, 0.3 }, Emblem = { 0.5, 0.07 }, Value = { 0.585, 0.11 }, Rate = { 0.705, 0.1 }, Main = { 0.815, 0.18 } }
+	local cols = Kit.make("Frame", { Name = "Cols", BackgroundTransparency = 1, Position = UDim2.fromScale(0.335, 0.275), Size = UDim2.fromScale(0.64, 0.027) }, box)
 	for k, label in pairs({ Rank = "PLACE", Who = "PLAYER", Value = "", Rate = "WINS", Main = "FIGHTER" }) do
 		local t = Kit.text(cols, { Name = k, Text = label, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(COL[k][1], 0), Size = UDim2.fromScale(COL[k][2], 1) })
 		if k == "Value" then
 			ui.ValueHead = t
 		end
 	end
-	local list = Kit.make("Frame", { Name = "List", BackgroundTransparency = 1, Position = UDim2.fromScale(0.025, 0.315), Size = UDim2.fromScale(0.95, 0.525) }, box)
+	local list = Kit.make("Frame", { Name = "List", BackgroundTransparency = 1, Position = UDim2.fromScale(0.335, 0.315), Size = UDim2.fromScale(0.64, 0.525) }, box)
 	ui.Rows = {}
 	for i = 1, ROWS do
 		local f = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = C.Ink, BackgroundTransparency = i % 2 == 0 and 0.75 or 0.45, Position = UDim2.fromScale(0, (i - 1) / ROWS), Size = UDim2.fromScale(1, 0.94 / ROWS), Visible = false }, list)
 		local row = { F = f }
 		row.Chip = Kit.make("Frame", { Name = "Chip", BackgroundColor3 = C.Coal, Position = UDim2.fromScale(0.008, 0.14), Size = UDim2.fromScale(0.08, 0.72) }, f)
-		row.Face = Kit.make("ImageLabel", { Name = "Face", BackgroundColor3 = C.Coal, Image = "", Position = UDim2.fromScale(0.097, 0.08), Size = UDim2.fromScale(0.1, 0.84) }, f)
+		row.Face = Kit.make("ImageLabel", { Name = "Face", BackgroundColor3 = C.Coal, Image = "", Position = UDim2.fromScale(0.105, 0.08), Size = UDim2.fromScale(0.1, 0.84) }, f)
 		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, row.Face)
 		row.You = Kit.make("Frame", { Name = "You", BackgroundColor3 = C.Gold, Visible = false, Size = UDim2.fromScale(0.005, 1) }, f)
 		for _, k in ipairs({ "Rank", "Who", "Value", "Rate", "Main" }) do
@@ -158,7 +179,20 @@ function BoardScreen.Build(r, stage, remote)
 		row.Emblem = RankView.Emblem(f, 0, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(COL.Emblem[1], 0.5), Size = UDim2.fromScale(COL.Emblem[2], 0.95) })
 		ui.Rows[i] = row
 	end
-	ui.Empty = Kit.text(box, { Name = "Empty", Text = "", TextColor3 = C.Dim, TextWrapped = true, Position = UDim2.fromScale(0.15, 0.5), Size = UDim2.fromScale(0.7, 0.08) })
+	-- THE PODIUM: the best three, as the fighter each plays most
+	local pod = Kit.make("Frame", { Name = "Podium", BackgroundTransparency = 1, Position = UDim2.fromScale(0.025, 0.275), Size = UDim2.fromScale(0.295, 0.565) }, box)
+	ui.Podium = {}
+	for place, d in ipairs({ { 0.5, 0.4 }, { 0.17, 0.28 }, { 0.83, 0.2 } }) do
+		local col = MEDALS[place]
+		local blk = Kit.make("Frame", { Name = "Step" .. place, BackgroundColor3 = col:Lerp(C.Coal, 0.5), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(d[1], 1), Size = UDim2.fromScale(0.31, d[2]) }, pod)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, blk)
+		Kit.make("Frame", { Name = "Lip", BackgroundColor3 = col, Size = UDim2.new(1, 0, 0, 5) }, blk)
+		Kit.text(blk, { Name = "Place", Text = tostring(place), TextColor3 = col, Position = UDim2.new(0.2, 0, 0, 12), Size = UDim2.new(0.6, 0, 0, 26) })
+		local who = Kit.text(blk, { Name = "Who", Text = "", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.03, 0.95), Size = UDim2.new(0.94, 0, 0, 30), TextWrapped = true })
+		local art = FighterArt.Sprite(pod, place, { Name = "Art" .. place, Position = UDim2.fromScale(d[1], 1 - d[2]), Size = UDim2.fromScale(0.62, 0.6), ZIndex = 3 }, nil, false)
+		ui.Podium[place] = { F = blk, Who = who, Art = art }
+	end
+	ui.Empty = Kit.text(box, { Name = "Empty", Text = "", TextColor3 = C.Dim, TextWrapped = true, Position = UDim2.fromScale(0.4, 0.5), Size = UDim2.fromScale(0.5, 0.08) })
 	button("Btn_PREV", "<", 0.025, 0.86, 0.1, 0.115, C.Navy, function()
 		turn(-1)
 	end)

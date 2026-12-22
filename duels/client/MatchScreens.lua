@@ -7,7 +7,7 @@
 	           The server moves on once every player in the match wants it
 	  STAGE    after the entrances, the arena's name card slides in from the left (name, tagline, a red cut)
 	  RESULTS  the winner's art in their victory pose, "<NAME> WINS", both players' max combo and damage,
-	           what the match paid, line by line (RewardBox), and along the bottom REMATCH / CHARACTERS / MAIN MENU
+	           what the match paid, line by line (RewardBox), and along the bottom REMATCH / CHANGE FIGHTER / HOME
 	           and, online, REPORT (the rematch waits for both players)
 
 	MatchScreens.Build(hud, router, net)   MatchScreens.Step(now)
@@ -162,11 +162,12 @@ function MatchScreens.Build(hud, r, remote)
 	-- MATCH STATS: an 8-bit framed table, each row with the fighter's face and a bar for their share of damage
 	local stats = Kit.make("Frame", { Name = "Stats", BackgroundColor3 = PX.Panel, BorderSizePixel = 0, Position = UDim2.fromScale(0.52, 0.325), Size = UDim2.fromScale(0.4, 0.23), ZIndex = 44 }, res)
 	Kit.make("UIStroke", { Name = "Edge", Color = PX.Black, Thickness = 3 }, stats)
+	Kit.Theme.Board(stats)
 	local line = Kit.make("Frame", { Name = "Line", BackgroundTransparency = 1, Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6), ZIndex = 45 }, stats)
-	Kit.make("UIStroke", { Color = PX.White, Thickness = 2 }, line)
+	Kit.make("UIStroke", { Color = Kit.Theme.Tone.WoodDark, Thickness = 1 }, line)
 	ui.ResStats = stats
-	local headBar = Kit.make("Frame", { Name = "HeadBar", BackgroundColor3 = PX.Black, BorderSizePixel = 0, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(1, 0.2), ZIndex = 45 }, stats)
-	Kit.text(headBar, { Name = "Head", Text = "MATCH STATS", TextColor3 = C.Gold, ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.2), Size = UDim2.fromScale(0.6, 0.6) })
+	local headBar = Kit.make("Frame", { Name = "HeadBar", BackgroundColor3 = C.Red, BorderSizePixel = 0, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(1, 0.2), ZIndex = 45 }, stats)
+	Kit.text(headBar, { Name = "Head", Text = "THIS MATCH", TextColor3 = C.Paper, ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.2), Size = UDim2.fromScale(0.6, 0.6) })
 	ui.ResRows, ui.ResFaceBox, ui.ResDmgBar = {}, {}, {}
 	for row = 2, 3 do
 		local y = 0.42 + (row - 2) * 0.29
@@ -195,21 +196,14 @@ function MatchScreens.Build(hud, r, remote)
 	RewardBox.Build(res)
 	-- the buttons: one row along the bottom, each big enough for a thumb
 	ui.ResButtons = {}
-	local function button(label, i, fn, primary)
+	local function button(label, i, fn, primary, says)
 		local x = 0.04 + (i - 1) * 0.232
-		local base = primary and C.Red or PX.Panel
+		local base = primary and C.Red or C.Navy
 		local b = Kit.make("TextButton", { Name = "Btn_" .. label:gsub("%W", ""), Text = "", AutoButtonColor = false, BackgroundColor3 = base, BorderSizePixel = 0, Position = UDim2.fromScale(x, 0.85), Size = UDim2.fromScale(0.222, 0.135), ZIndex = 44 }, res)
 		Kit.make("UIStroke", { Name = "Edge", Color = PX.Black, Thickness = 3 }, b)
-		local lineF = Kit.make("Frame", { Name = "Line", BackgroundTransparency = 1, Position = UDim2.fromOffset(3, 3), Size = UDim2.new(1, -6, 1, -6), ZIndex = 45 }, b)
-		local ls = Kit.make("UIStroke", { Color = primary and PX.White or PX.Grey, Thickness = 2 }, lineF)
-		Kit.make("Frame", { Name = "Shade", BackgroundColor3 = PX.Black, BackgroundTransparency = 0.6, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 5), ZIndex = 45 }, b)
-		local l = Kit.text(b, { Name = "Label", Text = label, ZIndex = 46, Position = UDim2.fromScale(0.06, 0.3), Size = UDim2.fromScale(0.88, 0.4), TextStrokeTransparency = 0, TextStrokeColor3 = PX.Black })
+		local l = Kit.text(b, { Name = "Label", Text = says or label, ZIndex = 46, Position = UDim2.fromScale(0.06, 0.3), Size = UDim2.fromScale(0.88, 0.4), TextStrokeTransparency = 0, TextStrokeColor3 = PX.Black })
 		b.MouseEnter:Connect(function()
-			ls.Color = C.Gold
 			UISound.Play("Hover")
-		end)
-		b.MouseLeave:Connect(function()
-			ls.Color = primary and PX.White or PX.Grey
 		end)
 		b.Activated:Connect(function()
 			UISound.Play("Select")
@@ -244,10 +238,10 @@ function MatchScreens.Build(hud, r, remote)
 			return
 		end
 		router.Go("Select", router.LastIntent or "queue")
-	end)
+	end, false, "CHANGE FIGHTER")
 	button("MAIN MENU", 3, function()
 		router.ToHome()
-	end)
+	end, false, "HOME")
 	ui.ReportBtn = button("REPORT", 4, function()
 		ReportScreen.Show()
 	end)
@@ -559,6 +553,12 @@ function MatchScreens.Step(now)
 	end
 	ui.Res.Visible = over
 	RewardBox.Step(os.clock(), over)
+	if over and ui.RankWide ~= RewardBox.Wide and not Kit.Compact() then -- a ranked match: three boards instead of two
+		ui.RankWide = RewardBox.Wide
+		local wide = RewardBox.Wide
+		ui.ResStats.Size = UDim2.fromScale(0.4, wide and 0.185 or 0.23)
+		ui.Res.Rewards.Position, ui.Res.Rewards.Size = UDim2.fromScale(0.52, wide and 0.67 or 0.575), UDim2.fromScale(0.4, wide and 0.165 or 0.25)
+	end
 	if phase == "intro" or phase == "fight" then
 		RewardBox.Set(nil)
 	end
@@ -632,7 +632,7 @@ function MatchScreens.Step(now)
 		if wsa("Kind", "") == "party" then
 			RewardBox.Note("PRIVATE MATCH: NO REWARDS")
 		end
-		ui.Second.Label.Text = online and not alone and "NEXT MATCH" or "CHARACTERS"
+		ui.Second.Label.Text = online and not alone and "NEXT MATCH" or (Kit.Compact() and "FIGHTERS" or "CHANGE FIGHTER")
 	end
 	if over and ui.Rematch.Label.Text ~= "NEXT MATCH" then
 		local me = DuelConfig.TeamOf(Players.LocalPlayer:GetAttribute("Slot") or 0)

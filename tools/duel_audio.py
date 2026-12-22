@@ -340,4 +340,6 @@ def main(new_only=False, abilities=False, effects=False):
 
 if __name__ == "__main__":
     import sys
+    if "--help" in sys.argv or "-h" in sys.argv:
+        sys.exit("python tools/duel_audio.py [--new | --abilities | --effects]   (no option: writes every file again)")
     main(new_only="--new" in sys.argv, abilities="--abilities" in sys.argv, effects="--effects" in sys.argv)

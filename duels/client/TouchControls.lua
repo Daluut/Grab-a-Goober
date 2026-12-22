@@ -1,6 +1,6 @@
 --[[
 	TOUCH CONTROLS  (StarterPlayerScripts.Duels.TouchControls)   phones and tablets
-	On a touch screen the fight HUD gets a pad and round buttons that press the same actions the keys do (Input.Press /
+	On a touch screen the fight HUD gets a pad and pixel octagon buttons that press the same actions the keys do (Input.Press /
 	Input.Release), so every move, combo, cancel, ability and the ultimate works the same on mobile. Places, sizes and
 	timings are data: Duels.TouchConfig.
 	  left thumb   the PAD: drag to walk, push to its edge to run, pull down to crouch; JUMP next to it
@@ -215,9 +215,9 @@ local function make(root, id)
 	local e = TouchConfig.Buttons[id]
 	local color = C[e.Color] or C.Paper
 	local b = Kit.make("TextButton", { Name = "Touch_" .. id, Text = "", AutoButtonColor = false, BackgroundColor3 = C.Ink, AnchorPoint = Vector2.new(0.5, 0.5), Visible = not e.Hidden, ZIndex = 2 }, root)
-	Kit.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, b)
 	local scale = Kit.make("UIScale", { Scale = 1 }, b)
 	local ring = Kit.make("UIStroke", { Name = "Ring", Color = color, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	Kit.Theme.Octagon(b, ring)
 	local btn = { Action = id, B = b, Ring = ring, Scale = scale, Color = color, Held = {}, Swipe = e.Swipe }
 	if id == "Pad" then
 		btn.On = {}
@@ -226,11 +226,11 @@ local function make(root, id)
 			Kit.icon(b, a[1], C.Dim, { Name = "Arrow" .. a[1], AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(a[2], a[3]), Size = UDim2.fromScale(0.13, 0.13), ZIndex = 3 })
 		end
 		btn.Knob = Kit.make("Frame", { Name = "Knob", BackgroundColor3 = C.Paper, BackgroundTransparency = 0.25, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.38, 0.38), ZIndex = 4 }, b)
-		Kit.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, btn.Knob)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, btn.Knob)
 	else
 		-- the dark sweep that covers a cooling-down ability (or the empty part of the R meter), from the top
-		btn.Shade = Kit.make("Frame", { Name = "Shade", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, Size = UDim2.fromScale(1, 0), ZIndex = 5 }, b)
-		Kit.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }, btn.Shade)
+		local sweep = Kit.make("Frame", { Name = "Sweep", BackgroundTransparency = 1, Position = UDim2.fromScale(0.09, 0.09), Size = UDim2.fromScale(0.82, 0.82), ZIndex = 5 }, b)
+		btn.Shade = Kit.make("Frame", { Name = "Shade", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, Size = UDim2.fromScale(1, 0), ZIndex = 5 }, sweep)
 		btn.Label = Kit.text(b, { Name = "Label", Text = e.Text, TextScaled = false, TextWrapped = false, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.62), Size = UDim2.fromScale(1.4, 0.26), ZIndex = 6, TextStrokeTransparency = 0.3, TextStrokeColor3 = C.Ink })
 		btn.Count = Kit.text(b, { Name = "Count", Text = "", TextScaled = false, TextWrapped = false, TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.5), ZIndex = 7, TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 		setIcon(btn, e.Icon)
