@@ -23,6 +23,7 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local MenuFight = require(script.Parent:WaitForChild("MenuFight"))
+local Phone = require(script.Parent:WaitForChild("Phone"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local Logo = require(script.Parent:WaitForChild("Logo"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
@@ -605,11 +606,12 @@ function MainMenu.Build(router, stage)
 		end
 		self.CompactShown, self.LaidFor = compact, st
 		local L = {}
+		local f = compact and select(2, Phone.Fit(st)) or 1 -- (a tablet: the same buttons, not blown up to fill it)
 		if compact then
 			-- a phone: the logo between Roblox's corner buttons and the card, PLAY big under it, the other eight
 			-- options in two columns of buttons a thumb can hit (48 of 360)
-			L.LogoPos, L.LogoSize = UDim2.fromScale(0.2, 0.01), UDim2.fromScale(0.3, 0.18)
-			nav.Position, nav.Size = UDim2.fromScale(0.02, 0.2), UDim2.fromScale(0.62, 0.79)
+			L.LogoPos, L.LogoSize = UDim2.fromScale(0.2, 0.01), UDim2.fromScale(0.3 * f, 0.18 * f)
+			nav.Position, nav.Size = UDim2.fromScale(0.02, 0.2 + 0.4 * (1 - f)), UDim2.fromScale(0.62 * f, 0.79 * f)
 		else
 			L.LogoPos, L.LogoSize = LOGO_POS, LOGO_SIZE
 			self.Tag.Position = UDim2.fromScale(0.052, 0.296)
@@ -622,7 +624,7 @@ function MainMenu.Build(router, stage)
 			it.X = compact and not big and c * 0.5 or 0
 			it.Y = compact and (big and 0 or 0.265 + r * 0.185) or ys[i]
 			it.Row.Position = UDim2.fromScale(it.X, it.Y)
-			it.Row.Size = compact and UDim2.fromScale(big and 0.98 or 0.48, big and 0.235 or 0.172) or UDim2.fromScale(big and 0.86 or 0.9, ROW_H[it.Opt.Size] * 0.9)
+			it.Row.Size = compact and UDim2.fromScale(big and 0.9 or 0.48, big and 0.215 or 0.172) or UDim2.fromScale(big and 0.86 or 0.9, ROW_H[it.Opt.Size] * 0.9)
 			-- (a phone shows them as buttons: there is no pointer to light them up)
 			it.Row.BackgroundColor3 = C.Coal
 			it.Row.BackgroundTransparency = 1
@@ -632,7 +634,7 @@ function MainMenu.Build(router, stage)
 			end
 			it.Icon.Size = UDim2.fromScale(big and 0.11 or (compact and 0.13 or 0.075), 0.6)
 			it.Label.Position = compact and not big and UDim2.fromScale(0.185, 0.32) or UDim2.fromScale(big and 0.15 or 0.16, big and 0.16 or 0.25)
-			it.Label.Size = compact and not big and UDim2.fromScale(0.815, 0.36) or UDim2.fromScale(0.78, big and 0.68 or 0.5)
+			it.Label.Size = compact and big and UDim2.fromScale(0.6, 0.62) or compact and UDim2.fromScale(0.815, 0.36) or UDim2.fromScale(0.78, big and 0.68 or 0.5)
 		end
 		for i = 1, 3 do
 			local s = nav:FindFirstChild("Sep" .. i)
@@ -642,14 +644,14 @@ function MainMenu.Build(router, stage)
 		end
 		-- the card: bigger, its words readable
 		self.CardAt = compact and { 0.985, 0.015 } or { 0.975, 0.03 }
-		self.Card.Size = compact and UDim2.fromScale(0.44, 0.23) or UDim2.fromScale(0.27, 0.14)
+		self.Card.Size = compact and UDim2.fromScale(0.44 * f, 0.23 * f) or UDim2.fromScale(0.27, 0.14)
 		self.CardMain.Visible = not compact
-		self.PartyBox.Position = UDim2.fromScale(self.CardAt[1], compact and 0.27 or 0.185)
-		self.PartyBox.Size = compact and UDim2.fromScale(0.335, 0.16) or UDim2.fromScale(0.27, 0.085)
+		self.PartyBox.Position = UDim2.fromScale(self.CardAt[1], compact and 0.04 + 0.23 * f or 0.185)
+		self.PartyBox.Size = compact and UDim2.fromScale(0.335 * f, 0.16 * f) or UDim2.fromScale(0.27, 0.085)
 		self.PartyHead.TextWrapped = compact
 		self.PartyHead.Position, self.PartyHead.Size = UDim2.fromScale(0.21, compact and 0.1 or 0.14), UDim2.fromScale(0.77, compact and 0.8 or 0.34)
 		self.PartyLine.Visible = not compact
-		show.Position, show.Size = UDim2.fromScale(compact and 0.82 or 0.53, 0.82), compact and UDim2.fromScale(0.34, 0.33) or UDim2.fromScale(0.38, 0.36)
+		show.Position, show.Size = UDim2.fromScale(compact and 0.82 or 0.53, compact and 0.985 - 0.195 * f or 0.82), compact and UDim2.fromScale(0.34, 0.33) or UDim2.fromScale(0.38, 0.36)
 		self.CardName.Size = UDim2.fromScale(0.62, compact and 0.24 or 0.22)
 		lvl.Position, lvl.Size = UDim2.fromScale(0.33, compact and 0.36 or 0.57), UDim2.fromScale(compact and 0.24 or 0.16, compact and 0.25 or 0.17)
 		xpTrack.Position, xpTrack.Size = UDim2.fromScale(compact and 0.61 or 0.52, compact and 0.44 or 0.61), UDim2.fromScale(compact and 0.35 or 0.43, 0.09)
@@ -658,7 +660,7 @@ function MainMenu.Build(router, stage)
 			t.Size = UDim2.fromScale(0.24, compact and 0.19 or 0.13)
 		end
 		news.Visible = true
-		news.Position, news.Size = UDim2.fromScale(compact and 0.645 or 0.49, compact and 0.8 or 0.885), UDim2.fromScale(compact and 0.355 or 0.485, compact and 0.195 or 0.06)
+		news.Position, news.Size = UDim2.fromScale(compact and 1 - 0.355 * f or 0.49, compact and 0.995 - 0.195 * f or 0.885), UDim2.fromScale(compact and 0.355 * f or 0.485, compact and 0.195 * f or 0.06)
 		self.NewsTagPlate.Visible = not compact
 		self.NewsText.TextWrapped = compact
 		self.NewsText.Position, self.NewsText.Size = UDim2.fromScale(compact and 0.04 or 0.28, compact and 0.01 or 0.24), UDim2.fromScale(compact and 0.96 or 0.7, compact and 0.98 or 0.52)

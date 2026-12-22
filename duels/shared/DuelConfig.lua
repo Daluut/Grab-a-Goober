@@ -21,6 +21,10 @@ DuelConfig.Art = {
 	-- assets/duels/portraits_skins.png, the same layout). 0 = not uploaded: a fighter wearing a skin then shows
 	-- their drawn bust in the skin's colours instead (never the default face over a skin).
 	Portraits = { Id = 126868111938464, Cell = 64, PerRow = 2, SkinId = 130298653323365 },
+	-- LYING BEATEN (SpriteSet "downed"): every fighter falls with their knockdown strip and stays on the last two
+	-- frames of their defeat strip. Knockdown = true: their knockdown strip already ends lying flat, use all of it.
+	-- HeadBehind = { second last, last }: that defeat frame is drawn with the head on the left already
+	Downed = { [1] = { Knockdown = true }, [5] = { HeadBehind = { false, true } }, [9] = { Knockdown = true }, [15] = { HeadBehind = { true, true } } },
 	-- THE BIG PICTURES of the scenes (tools/duel_pictures.py -> assets/duels/v2/pictures_NN.png, one image a fighter):
 	-- [n] = { Id, Missing = pictures not drawn yet }. Id 0 = not uploaded: the scenes use the faces above, as for a
 	-- fighter who has none, or who wears a skin. Layout = x, y, w, h of what each scene shows
@@ -930,6 +934,7 @@ DuelConfig.Rounds = {
 	IntroTime = 1.6, -- "ROUND n"; FIGHT! bursts on the frame control is given (Scenes.Round, Scenes.Fight)
 	KoTime = 2.5, -- the round's end: K.O. / TIME, the winner's pose (Scenes.Ko)
 	KoSlow = { For = 0.7, Rate = 0.35, Until = 1.2 }, -- the final blow in slow motion: this long, at this speed; caught up by Until
+	KoFall = 1.1, -- the longest a beaten fighter is drawn in the air (seconds)
 	KoBounce = { Time = 0.32, Height = 0.8 }, -- the loser's bounce as they hit the floor (seconds, studs)
 	EntranceTime = 2.4, -- round 1: after the versus screen, each fighter makes their entrance (Entrances below)
 }

@@ -46,6 +46,65 @@ local function seasonOn(xp, premium)
 	env.require(sfolder.Profile).Changed(p1)
 	E.__STEP(0.3)
 end
+-- every screen on one touch device: dev = { name, width, height, shot prefix }
+local function touchDevice(dev)
+	seasonOn(6400, false)
+	env.require(cfolder.RankView).Close()
+	local KitP = env.require(cfolder.UIKit)
+	KitP.SafeInsets = true
+	KitP.TouchOnly = function() return true end
+	E.__VIEWPORT(dev[2], dev[3])
+	E.workspace.CurrentCamera.ViewportSize = E.Vector2.new(dev[2], dev[3])
+	env.require(sfolder.Profile).Get(p1).TutorialDone = true
+	env.require(sfolder.Profile).Changed(p1)
+	E.__STEP(0.3)
+	for _, name in ipairs({ "Main", "Play", "Select", "MapSelect", "Shop", "Season", "Progress", "Profile", "Settings", "Boards", "Rank", "Credits", "Party", "Mastery" }) do
+		go(name)
+		E.__STEP(name == "Credits" and 6 or 0.8)
+		shot(dev[4] .. name:lower())
+	end
+	send(p1, "PartyCreate")
+	E.__STEP(0.4)
+	shot(dev[4] .. "partyin")
+	env.require(cfolder.PartyScreen).Invite(p1.PlayerGui.DuelOver, { Code = "ABCD", From = "Saiyanbossman", Plan = "Ranked2" })
+	E.__STEP(0.1)
+	shot(dev[4] .. "partyinvite")
+	env.require(cfolder.PartyScreen).Asking.Box:Destroy()
+	env.require(cfolder.PartyScreen).Asking = nil
+	send(p1, "PartyLeave")
+	-- the fight on a phone: the pad and the buttons, then their editor
+	local TCs = env.require(cfolder.TouchControls)
+	E.__STEP(DuelConfig.PickCooldown)
+	TCs.Root.Visible = true
+	send(p1, "Train", 1)
+	E.__STEP(6)
+	shot(dev[4] .. "fight")
+	Menu.Pause(true)
+	E.__STEP(0.3)
+	shot(dev[4] .. "pause")
+	Menu.Pause(false)
+	TCs.Edit(p1.PlayerGui.DuelOver)
+	E.__STEP(0.1)
+	shot(dev[4] .. "touchedit")
+	TCs.Editing.Close(false)
+	send(p1, "Leave")
+	E.__STEP(DuelConfig.PickCooldown + 1)
+	send(p1, "VsCpu", 1, "Easy", 2)
+	E.__STEP(9)
+	shot(dev[4] .. "vscpu")
+	env.require(sfolder.MatchManager).Of(p1).Match:Forfeit(2)
+	E.__STEP(6)
+	shot(dev[4] .. "results")
+	send(p1, "Leave")
+	E.__STEP(DuelConfig.PickCooldown + 1)
+	Menu.StartTutorial()
+	E.__STEP(2.5)
+	shot(dev[4] .. "tutorial")
+	TCs.Root.Visible = false
+	send(p1, "Leave")
+	E.__VIEWPORT(1600, 900)
+	KitP.SafeInsets = nil
+end
 scene("menus", function()
 	go("Main")
 	E.__STEP(1.5)
@@ -557,6 +616,47 @@ scene("KAGE in the menus", function()
 	for k = 1, 9 do
 		E.__STEP(k < 5 and 1.4 or 0.3)
 		shot("99d_kage_select_" .. k)
+	end
+end)
+
+-- one K.O. each: thrown, landing, lying there
+scene("downed", function()
+	E.__VIEWPORT(1280, 720)
+	for _, n in ipairs({ 16, 1, 5, 9, 15, 3 }) do
+		go("Main")
+		E.__STEP(DuelConfig.PickCooldown)
+		send(p1, "VsCpu", n == 2 and 1 or 2, "Easy", n, "LanternShrine")
+		for _ = 1, 150 do
+			if mattr("DuelPhase") == "fight" then
+				break
+			end
+			E.__STEP(0.1)
+		end
+		E.__STEP(0.3)
+		local inst = MMs.Of(p1)
+		local me, cpu = p1.Character, MMs.Cpu(inst)
+		cpu:SetAttribute("FrozenUntil", DuelConfig.Now() + 9)
+		cpu.HumanoidRootPart.CFrame = me.HumanoidRootPart.CFrame + E.Vector3.new(2, 0, 0)
+		cpu:SetAttribute("Health", 1)
+		env.require(sfolder.Combat).Attack(me, 1)
+		for _ = 1, 60 do
+			if cpu:GetAttribute("Action") == "ko" then
+				break
+			end
+			E.__STEP(1 / 60)
+		end
+		local at = 0
+		for i, t in ipairs({ 0.12, 0.3, 0.42, 2.2 }) do
+			E.__STEP(t - at)
+			if i == 1 then -- (bodies do not fall in the test world: landed)
+				cpu.HumanoidRootPart.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
+				cpu:SetAttribute("FrozenUntil", 0)
+			end
+			at = t
+			shot("99e_" .. string.format("%02d", n) .. "_" .. i)
+		end
+		send(p1, "Leave")
+		E.__STEP(1)
 	end
 end)
 
@@ -1170,61 +1270,15 @@ scene("season", function()
 	shot("98_season_premium")
 	go("Main")
 end)
-scene("small phone", function()
-	seasonOn(6400, false)
-	env.require(cfolder.RankView).Close()
-	local KitP = env.require(cfolder.UIKit)
-	KitP.SafeInsets = true
-	KitP.TouchOnly = function() return true end
-	E.__VIEWPORT(640, 360)
-	E.workspace.CurrentCamera.ViewportSize = E.Vector2.new(640, 360)
-	env.require(sfolder.Profile).Get(p1).TutorialDone = true
-	env.require(sfolder.Profile).Changed(p1)
-	E.__STEP(0.3)
-	for _, name in ipairs({ "Main", "Play", "Select", "MapSelect", "Shop", "Season", "Progress", "Profile", "Settings", "Boards", "Rank", "Credits", "Party", "Mastery" }) do
-		go(name)
-		E.__STEP(0.8)
-		shot("92_" .. name:lower())
-	end
-	send(p1, "PartyCreate")
-	E.__STEP(0.4)
-	shot("92_partyin")
-	env.require(cfolder.PartyScreen).Invite(p1.PlayerGui.DuelOver, { Code = "ABCD", From = "Saiyanbossman", Plan = "Ranked2" })
-	E.__STEP(0.1)
-	shot("92_partyinvite")
-	env.require(cfolder.PartyScreen).Asking.Box:Destroy()
-	env.require(cfolder.PartyScreen).Asking = nil
-	send(p1, "PartyLeave")
-	-- the fight on a phone: the pad and the buttons, then their editor
-	local TCs = env.require(cfolder.TouchControls)
-	E.__STEP(DuelConfig.PickCooldown)
-	TCs.Root.Visible = true
-	send(p1, "Train", 1)
-	E.__STEP(6)
-	shot("92_fight")
-	Menu.Pause(true)
-	E.__STEP(0.3)
-	shot("92_pause")
-	Menu.Pause(false)
-	TCs.Edit(p1.PlayerGui.DuelOver)
-	E.__STEP(0.1)
-	shot("92_touchedit")
-	TCs.Editing.Close(false)
-	send(p1, "Leave")
-	E.__STEP(DuelConfig.PickCooldown + 1)
-	send(p1, "VsCpu", 1, "Easy", 2)
-	E.__STEP(9)
-	shot("92_vscpu")
-	env.require(sfolder.MatchManager).Of(p1).Match:Forfeit(2)
-	E.__STEP(6)
-	shot("92_results")
-	send(p1, "Leave")
-	E.__STEP(DuelConfig.PickCooldown + 1)
-	Menu.StartTutorial()
-	E.__STEP(2.5)
-	shot("92_tutorial")
-	TCs.Root.Visible = false
-	send(p1, "Leave")
-	E.__VIEWPORT(1600, 900)
-	KitP.SafeInsets = nil
+scene("small phone", function() -- shot("92_...")
+	touchDevice({ "small phone", 640, 360, "92_" })
+end)
+scene("phone", function() -- shot("93_...")
+	touchDevice({ "phone", 844, 390, "93_" })
+end)
+scene("long phone", function() -- shot("94_...")
+	touchDevice({ "long phone", 932, 430, "94_" })
+end)
+scene("tablet", function() -- shot("95_...")
+	touchDevice({ "tablet", 1180, 820, "95_" })
 end)

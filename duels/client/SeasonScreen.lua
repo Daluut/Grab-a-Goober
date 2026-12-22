@@ -170,7 +170,7 @@ local function preview()
 end
 
 -- the fighter acts the reward out again every few seconds: a swing for trails and hit effects, a win, a fall
-local ACT = { Trail = { "J1", 1 }, Spark = { "J1", 1 }, UltFx = { "special1", 2.4 }, Victory = { "victory", 4 }, Ko = { "knockdown", 2 }, Skin = { "J3", 3 } }
+local ACT = { Trail = { "J1", 1 }, Spark = { "J1", 1 }, UltFx = { "special1", 2.4 }, Victory = { "victory", 4 }, Ko = { "downed", 2 }, Skin = { "J3", 3 } }
 local function act(now)
 	local a = ui.Actor
 	local move = a and ACT[a.Kind]

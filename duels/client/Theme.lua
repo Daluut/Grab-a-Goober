@@ -448,7 +448,7 @@ function Theme.Hang(box, title, icon)
 		if slab.Size ~= size then
 			slab.Size = size
 		end
-		slab.Visible = title.Visible and title.Parent ~= nil and title:IsDescendantOf(box)
+		slab.Visible = title.Visible and title.Parent ~= nil and title:IsDescendantOf(box) and title:FindFirstAncestor("PhoneAside") == nil -- (put away on a phone)
 		fit()
 	end
 	all[slab]()

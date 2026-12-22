@@ -3234,9 +3234,12 @@ do
 			at.Action, at.Health, at.ActionAt = "ko", 40, DuelConfig.Now() - 0.5
 			check(see("knockback", 0.1, true, 23) == "timeover 2" and see("defeat", 0.1, true, 23) == "timeover 2", "beaten by the clock: TIME OVER, not knocked down")
 			at.Health = 0
-			check(see("defeat", 0.1, true, 23):match("^knockdown") ~= nil, "a real K.O. still goes down")
+			check(see("knockback", 0.1, false, 23) == "downed 1", "a real K.O.: thrown off his feet")
+			view.KoLand = 23
+			check(see("defeat", 0.1, true, 23.1) == "downed 2" and see("defeat", 0.6, true, 24) == "downed 4" and see("defeat", 9, true, 33) == "downed 4", "...then down on the floor, and he stays down")
 			at.Health, result = 40, "KO"
-			check(see("defeat", 0.1, true, 23):match("^knockdown") ~= nil, "...and so does a side that left")
+			check(see("defeat", 0.1, true, 24) == "downed 4", "...and so does a side that left")
+			view.KoLand = nil
 			Link.Get = get
 			-- the taunt comes with an emote
 			at.Action, at.EmoteN = nil, 0
@@ -4856,6 +4859,32 @@ do
 	errors("training tools")
 end
 
+-- BEATEN = LYING DOWN, for every fighter: the last frame is low and wide in the art itself
+do
+	local V2was = DuelConfig.Art.V2
+	DuelConfig.Art.V2 = REAL_V2
+	local SSd = env.require(RS.Duels.SpriteSet)
+	SSd.Reset()
+	for n, r in ipairs(DuelConfig.Roster) do
+		local set = SSd.For(n)
+		local d = set.Anims.downed
+		local last = d and d.Frames[#d.Frames]
+		local how = DuelConfig.Art.Downed[n]
+		local src = set.Anims[how and how.Knockdown and "knockdown" or "defeat"]
+		local lie = src.Frames[#src.Frames]
+		check(set.V == 2 and last and last[1] == lie[1] and last[2] == lie[2] and not d.Loop, r.Name .. " beaten: ends lying on the floor")
+	end
+	local own = { Frames = { { 1, 1 } } }
+	local k = SSd.Sheet2.Fighters[2].Anims
+	k.downed = own
+	SSd.Reset()
+	check(SSd.For(2).Anims.downed == own, "a fighter with a downed strip of their own uses it")
+	k.downed = nil
+	local _, off, size = SSd.Rect(SSd.For(3), { Frames = { { 1, 0, true } } }, 1, false)
+	check(size.X == -128 and off.X == 128, "one frame can be turned round")
+	DuelConfig.Art.V2 = V2was
+	SSd.Reset()
+end
 -- THE BIG PICTURES: used once uploaded, mirrored on the right, never over a skin or for one not drawn yet
 do
 	local Cs, Scn = env.require(cfolder.Cutscene), env.require(cfolder.Scenes)
@@ -7756,6 +7785,32 @@ do
 				look(at .. "Settings " .. tab)
 			end
 		end
+	end
+	-- a tablet does not blow the phone pages up to fill it; the fight's bars sit at its top, PAUSE in its corner
+	do
+		local PhoneM = env.require(cfolder.Phone)
+		view(1180, 820)
+		Menu.Busy = false
+		Menu.Go("Progress")
+		E.__STEP(1.2)
+		local pb = Menu.Screens.Progress.Frame.Stage.Box
+		check(pb.AbsoluteSize.X <= PhoneM.W * PhoneM.Most + 1 and pb.Btn_BACK.AbsoluteSize.Y <= 48 * PhoneM.Most + 1, "tablet: a page keeps its size, in the middle (" .. pb.AbsoluteSize.X .. "x" .. pb.AbsoluteSize.Y .. ")")
+		view(844, 390)
+		Menu.Busy = false
+		Menu.Go("Progress")
+		E.__STEP(1.2)
+		check(pb.AbsoluteSize.Y >= 380, "phone: the page fills the screen again")
+		Menu.Busy = false
+		Menu.Go("Credits")
+		E.__STEP(1)
+		local roll = Menu.Screens.Credits.Frame:FindFirstChild("Roll", true)
+		local tc = roll.Reel.TitleCard
+		check(tc.AbsolutePosition.Y > roll.AbsolutePosition.Y and tc.AbsolutePosition.Y + tc.AbsoluteSize.Y <= roll.AbsolutePosition.Y + roll.AbsoluteSize.Y + 1, "phone: the credits open on their title, not on an empty page")
+		local tiny = 99
+		for _, l in ipairs(roll.Reel:GetChildren()) do
+			tiny = l:IsA("TextLabel") and math.min(tiny, l.AbsoluteSize.Y) or tiny
+		end
+		check(tiny >= 14, "phone: every line of the credits can be read (" .. tiny .. ")")
 	end
 	local at = view(640, 360)
 	Menu.Busy = false

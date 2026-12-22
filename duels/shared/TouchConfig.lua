@@ -7,23 +7,23 @@
 	TouchConfig.Clean(t) -> a safe copy of a saved layout (the server checks with it too)
 ]]
 local T = {
-	MinUnit = 300, -- pixels
+	MinUnit = 350, -- pixels (a button is 0.15 of it or more: over 48 pixels, and its name fits)
 	MaxUnit = 440,
 	WideShare = 1.6, -- a narrow screen: the unit is at most its width / this
 	Order = { "Pad", "Jump", "Light", "Heavy", "Block", "Dodge", "Grab", "Ability1", "Ability2", "Ultimate", "Burst", "Emote" },
 	Buttons = {
-		Pad = { Side = "L", X = 0.22, Y = 0.21, D = 0.36, Text = "", Color = "Paper" },
-		Jump = { Side = "L", X = 0.52, Y = 0.16, D = 0.2, Text = "JUMP", Icon = "Up", Color = "Cyan" },
-		Emote = { Side = "L", X = 0.1, Y = 0.5, D = 0.16, Text = "EMOTE", Icon = "Wave", Color = "Gold", Hidden = true }, -- (only with an emote equipped)
-		Light = { Side = "R", X = 0.17, Y = 0.2, D = 0.26, Text = "LIGHT", Icon = "Fist", Color = "Red", Swipe = true },
-		Heavy = { Side = "R", X = 0.42, Y = 0.145, D = 0.18, Text = "HEAVY", Icon = "Heavy", Color = "Gold", Swipe = true },
-		Block = { Side = "R", X = 0.61, Y = 0.115, D = 0.165, Text = "BLOCK", Icon = "Shield", Color = "Cyan" },
-		Dodge = { Side = "R", X = 0.365, Y = 0.345, D = 0.16, Text = "DASH", Icon = "Dash", Color = "Paper" },
-		Grab = { Side = "R", X = 0.545, Y = 0.31, D = 0.16, Text = "GRAB", Icon = "Grab", Color = "Paper" },
-		Ability1 = { Side = "R", X = 0.19, Y = 0.45, D = 0.16, Text = "Q", Icon = "Dash", Color = "Cyan" },
-		Ability2 = { Side = "R", X = 0.365, Y = 0.53, D = 0.16, Text = "E", Icon = "Wave", Color = "Cyan" },
-		Ultimate = { Side = "R", X = 0.1, Y = 0.635, D = 0.18, Text = "R", Icon = "Star", Color = "Gold" },
-		Burst = { Side = "R", X = 0.7, Y = 0.4, D = 0.16, Text = "BURST", Icon = "Burst", Color = "Red", Hidden = true }, -- (only while it can be used)
+		Pad = { Side = "L", X = 0.185, Y = 0.18, D = 0.3, Text = "", Color = "Paper" },
+		Jump = { Side = "L", X = 0.44, Y = 0.125, D = 0.16, Text = "JUMP", Icon = "Up", Color = "Cyan" },
+		Emote = { Side = "L", X = 0.095, Y = 0.42, D = 0.15, Text = "EMOTE", Icon = "Wave", Color = "Gold", Hidden = true }, -- (only with an emote equipped)
+		Light = { Side = "R", X = 0.15, Y = 0.165, D = 0.22, Text = "LIGHT", Icon = "Fist", Color = "Red", Swipe = true },
+		Heavy = { Side = "R", X = 0.345, Y = 0.1, D = 0.155, Text = "HEAVY", Icon = "Heavy", Color = "Gold", Swipe = true },
+		Block = { Side = "R", X = 0.505, Y = 0.085, D = 0.15, Text = "BLOCK", Icon = "Shield", Color = "Cyan" },
+		Dodge = { Side = "R", X = 0.315, Y = 0.265, D = 0.15, Text = "DASH", Icon = "Dash", Color = "Paper" },
+		Grab = { Side = "R", X = 0.475, Y = 0.235, D = 0.15, Text = "GRAB", Icon = "Grab", Color = "Paper" },
+		Ability1 = { Side = "R", X = 0.155, Y = 0.355, D = 0.15, Text = "Q", Icon = "Dash", Color = "Cyan" },
+		Ability2 = { Side = "R", X = 0.31, Y = 0.42, D = 0.15, Text = "E", Icon = "Wave", Color = "Cyan" },
+		Ultimate = { Side = "R", X = 0.095, Y = 0.515, D = 0.16, Text = "R", Icon = "Star", Color = "Gold" },
+		Burst = { Side = "R", X = 0.6, Y = 0.345, D = 0.15, Text = "BURST", Icon = "Burst", Color = "Red", Hidden = true }, -- (only while it can be used)
 	},
 	Text = 0.036, -- the names, share of a unit (never under MinText pixels)
 	MinText = 14,

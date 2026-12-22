@@ -275,12 +275,25 @@ local function buildCredits()
 	end)
 	local loop = step * count -- one full roster, in strip-widths of the clip
 	local SPEED = 0.07 -- window heights per second
+	-- a phone's window is short: the same rows over more window heights (names stay 14 px or more), and the title card
+	-- is in the window from the start instead of a long empty page
+	local function grow()
+		return Kit.Compact() and 1.85 or 1
+	end
+	local function first()
+		return Kit.Compact() and 0.75 or 0
+	end
 	return f, {
 		Reel = reel,
 		ReelHeight = reelH,
 		OnShow = function(self)
 			self.Enter = true
-			self.Offset = 0 -- how far the reel has risen (window heights); it starts just below the window
+			self.Offset = first() -- how far the reel has risen (window heights); it starts just below the window
+			reel.Size = UDim2.fromScale(1, reelH * grow())
+			self.ReelHeight = reelH * grow()
+			if Kit.Compact() then
+				Kit.wordCap(reel.TitleCard, 40)
+			end
 			self.Last = nil
 			self.Fast = false
 		end,
@@ -299,7 +312,7 @@ local function buildCredits()
 			if not still then
 				self.Offset += dt * SPEED * ((self.Fast or held) and 5 or 1)
 			end
-			if self.Offset > reelH + 1 then
+			if self.Offset > self.ReelHeight + 1 then
 				self.Offset = 0 -- the end: roll again from the title card
 			end
 			local y = Kit.ReduceMotion and 0.02 - self.Offset or 1 - self.Offset
@@ -315,7 +328,7 @@ local function buildCredits()
 			elseif k == Enum.KeyCode.Up or k == Enum.KeyCode.W or k == Enum.KeyCode.DPadUp then
 				self.Offset = math.max(0, (self.Offset or 0) - 0.3)
 			elseif k == Enum.KeyCode.Down or k == Enum.KeyCode.S or k == Enum.KeyCode.DPadDown then
-				self.Offset = math.min(reelH + 1, (self.Offset or 0) + 0.3)
+				self.Offset = math.min(self.ReelHeight + 1, (self.Offset or 0) + 0.3)
 			end
 		end,
 	}
@@ -451,8 +464,10 @@ local function buildGame()
 		local step = math.min(0.105, 0.78 / math.max(#shown, 1))
 		for i, b in ipairs(shown) do
 			if Kit.Compact() then -- a phone: two columns of thumb-sized rows
-				b.Position = UDim2.fromScale(i % 2 == 1 and 0.27 or 0.73, (74 + math.floor((i - 1) / 2) * 54) / 360)
-				b.Size = UDim2.fromScale(0.44, 49 / 360)
+				local k = Phone.Fit(b.Parent.AbsoluteSize)
+				b.Position = UDim2.new(0.5, (i % 2 == 1 and -147 or 147) * k, 0.5, (74 + math.floor((i - 1) / 2) * 54 - 180) * k)
+				b.Size = UDim2.fromOffset(282 * k, 49 * k)
+				Phone.WholeWords(b.Label, 9999, 15 * k) -- (every row's words the same size)
 				b.Label.Position, b.Label.Size = UDim2.fromScale(0.03, 0.3), UDim2.fromScale(0.94, 0.4)
 				continue
 			end

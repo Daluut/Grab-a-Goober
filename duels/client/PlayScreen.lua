@@ -24,6 +24,7 @@ local RankView = require(script.Parent:WaitForChild("RankView"))
 local RankScreen = require(script.Parent:WaitForChild("RankScreen"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local MenuFight = require(script.Parent:WaitForChild("MenuFight"))
+local Phone = require(script.Parent:WaitForChild("Phone"))
 local MapSelect = require(script.Parent:WaitForChild("MapSelect"))
 local Maps = require(RS.Duels:WaitForChild("Maps"))
 
@@ -558,15 +559,19 @@ function PlayScreen.Build(router, stage)
 		end
 		self.Feature.Visible = not compact
 		self.Rule.Visible = not compact
-		self.TitleTag.Position, self.TitleTag.Size = UDim2.fromScale(compact and 0.24 or 0.035, compact and 0.025 or 0.04), UDim2.fromScale(compact and 0.2 or 0.13, compact and 0.11 or 0.075)
+		local f = compact and select(2, Phone.Fit(st)) or 1 -- (a tablet: the same page, not blown up to fill it)
+		local function at(x, y)
+			return UDim2.fromScale(0.5 + (x - 0.5) * f, 0.5 + (y - 0.5) * f)
+		end
+		self.TitleTag.Position, self.TitleTag.Size = compact and at(0.24, 0.025) or UDim2.fromScale(0.035, 0.04), compact and UDim2.fromScale(0.2 * f, 0.11 * f) or UDim2.fromScale(0.13, 0.075)
 		self.Sub.Visible = not compact
-		self.Grid.Position, self.Grid.Size = compact and UDim2.fromScale(0.0125, 0.165) or UDim2.fromScale(0.43, 0.165), compact and UDim2.fromScale(0.975, 0.665) or UDim2.fromScale(0.535, 0.69)
-		self.LevelBtn.Position, self.LevelBtn.Size = compact and UDim2.fromScale(0.32, 0.92) or UDim2.fromScale(0.64, 0.93), compact and UDim2.fromScale(0.6, 0.135) or UDim2.fromScale(0.25, 0.072)
+		self.Grid.Position, self.Grid.Size = compact and at(0.0125, 0.165) or UDim2.fromScale(0.43, 0.165), compact and UDim2.fromScale(0.975 * f, 0.665 * f) or UDim2.fromScale(0.535, 0.69)
+		self.LevelBtn.Position, self.LevelBtn.Size = compact and at(0.32, 0.92) or UDim2.fromScale(0.64, 0.93), compact and UDim2.fromScale(0.6 * f, 0.135 * f) or UDim2.fromScale(0.25, 0.072)
 		self.LevelLabel.Size = UDim2.fromScale(compact and 0.72 or 0.5, compact and 0.36 or 0.48)
 		for i, p in ipairs(self.Pips) do
 			p.Position = UDim2.fromScale((compact and 0.82 or 0.6) + (i - 1) * 0.05, 0.36)
 		end
-		self.BackBtn.Position, self.BackBtn.Size = compact and UDim2.fromScale(0.885, 0.078) or UDim2.fromScale(0.885, 0.93), compact and UDim2.fromScale(0.19, 0.135) or UDim2.fromScale(0.13, 0.072)
+		self.BackBtn.Position, self.BackBtn.Size = compact and at(0.885, 0.078) or UDim2.fromScale(0.885, 0.93), compact and UDim2.fromScale(0.19 * f, 0.135 * f) or UDim2.fromScale(0.13, 0.072)
 		for _, b in ipairs({ self.LevelBtn, self.BackBtn }) do
 			b.KeyCap.Visible = not Kit.TouchOnly() and not compact
 			Kit.slantFit(b.Plate, LEAN, 4)

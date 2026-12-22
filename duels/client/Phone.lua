@@ -16,13 +16,24 @@
 	}
 	Phone.Apply(name, frame)   lay a screen out for the size it has now (cheap when nothing changed)
 	  At = { x, y, w, h }                      a window: its own place on the canvas instead of the whole screen
+	  Top = true                               a tablet: at the top of the screen, not in the middle
 	  Squash = true                            the fight HUD: moves in when Roblox's own buttons need more room
 	Phone.On() -> bool         Phone.HeadX() -> where the header may start (canvas units)
 ]]
 local GuiService = game:GetService("GuiService")
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 
-local Phone = { W = 640, H = 360 }
+local Phone = {
+	W = 640, H = 360,
+	Most = 1.4, -- a tablet: the canvas is never drawn bigger than this (a button of 48 = 67 px); the screen sits in the middle
+	Words = 17, -- the most a wrapped line or a button's word may grow to, in canvas units: words in a row stay one size
+}
+
+-- how much the canvas grows on an area this size, and how much of the area it then covers (1 = all, on every phone)
+function Phone.Fit(a)
+	local k = math.min(a.X / Phone.W, a.Y / Phone.H)
+	return math.min(k, Phone.Most), k > 0 and math.min(1, Phone.Most / k) or 1
+end
 
 function Phone.On()
 	return Kit.Compact()
@@ -96,7 +107,7 @@ local function hudSide(i)
 	table.insert(out, { "Partner" .. (i + 2), r and 352 or 120, 65, 168, 20, Kids = { Who = { 4, 0, 160, 14 }, Back = { 4, 14, 160, 5 }, Face = { r and 170 or -22, 0, 20, 20 } } })
 	return out
 end
-local HUD = { { "Clock", 290, 2, 60, 46, Kids = { Timer = { 4, 3, 52, 25 }, Round = { 1, 29, 58, 15 } } }, { "Btn_PAUSE", 586, 4, 48, 48 } }
+local HUD = { { "Clock", 290, 2, 60, 46, Kids = { Timer = { 4, 3, 52, 25 }, Round = { 1, 29, 58, 15 } } }, { "Btn_PAUSE", 586, 4, 48, 48, Edge = true } }
 for i = 1, 2 do
 	for _, e in ipairs(hudSide(i)) do
 		table.insert(HUD, e)
@@ -104,11 +115,11 @@ for i = 1, 2 do
 end
 
 Phone.Specs = {
-	Hud = { Box = "", Away = { "Ability1_#", "Ability2_#", "Ability3_#", "Plate" }, Put = HUD },
-	TrainingPanel = { Box = "", Away = { "Inputs" }, Put = { { "Frames", 160, 84, 320, 62, Kids = { Title = { 8, 4, 150, 15 }, Result = { 160, 4, 152, 15 }, Body = { 8, 24, 304, 34, Wrap = true } } } } },
+	Hud = { Box = "", Top = true, Away = { "Ability1_#", "Ability2_#", "Ability3_#", "Plate" }, Put = HUD },
+	TrainingPanel = { Box = "", Top = true, Away = { "Inputs" }, Put = { { "Frames", 160, 84, 320, 62, Kids = { Title = { 8, 4, 150, 15 }, Result = { 160, 4, 152, 15 }, Body = { 8, 24, 304, 34, Wrap = true } } } } },
 	Pause = { Box = "", Put = { { "Title", 180, 12, 280, 26 } } }, -- (its buttons: Menu.LayoutPause)
 	Results = { Box = "", Away = { "Stats.HeadBar", "WinnerTitle" }, Put = {
-		{ "Outcome", 120, 8, 400, 22 }, 
+		{ "Outcome", 120, 8, 400, 22, Up = true }, 
 		{ "Spot", -21, 108, 256, 216 }, { "Rings", 17, 126, 180, 180 }, { "ArtBox", -2, 103, 218, 180 }, { "VictoryFx", -53, 54, 320, 238 }, { "Step1", 43, 279, 128, 13 }, { "Step2", 24, 290, 166, 13 }, { "Step3", 5, 301, 205, 14 },
 		{ "LoserBox", 0, 210, 70, 96 }, { "Quote", 236, 84, 396, 36, Kids = { Line = { 6, 2, 384, 32, Wrap = true } } },
 		{ "Stats", 236, 123, 396, 74, Kids = { S11 = { 40, 5, 120, 15 }, S12 = { 180, 5, 90, 15 }, S13 = { 290, 5, 100, 15 }, Row2 = { 4, 22, 388, 24 }, Row3 = { 4, 48, 388, 24 },
@@ -305,9 +316,9 @@ Phone.Specs = {
 	},
 	Credits = {
 		Box = "Stage.Box",
-		Pages = { Body = { 8, 58, 624, 298, 520 } },
+		Pages = { Body = { 8, 58, 624, 298, 298 } },
 		Away = { "HeadIcon", "Hint", "Roster" },
-		Put = { title(), back(), { "Roll", 0, 0, 624, 480, In = "Body" }, { "Thanks", 0, 492, 624, 18, In = "Body" } },
+		Put = { title(), back(), { "Roll", 0, 0, 624, 268, In = "Body" }, { "Thanks", 0, 276, 624, 16, In = "Body" } },
 	},
 }
 
@@ -461,12 +472,12 @@ end
 
 -- wrapped text that is scaled to fit may break a long word over two lines: cap it so the longest word fits on one
 -- (the pixel font is one em wide a letter)
-function Phone.WholeWords(t, px)
+function Phone.WholeWords(t, px, most)
 	local longest = 1
 	for word in string.gmatch(t.Text, "%S+") do
 		longest = math.max(longest, utf8.len(word) or #word)
 	end
-	local cap = math.max(Kit.Compact() and 14 or 8, math.floor(px / longest))
+	local cap = math.max(Kit.Compact() and 14 or 8, math.floor(math.min(px / longest, most or math.huge)))
 	Kit.wordCap(t, cap)
 end
 
@@ -485,7 +496,7 @@ local function lay(S)
 	local a, k, ox, oy
 	if spec.At then -- a window over the screen: its own place on the canvas
 		a = box.Parent.AbsoluteSize
-		k = math.min(a.X / Phone.W, a.Y / Phone.H)
+		k = Phone.Fit(a)
 		if k <= 0 then
 			return
 		end
@@ -495,18 +506,22 @@ local function lay(S)
 		if box.AnchorPoint ~= Vector2.new(0.5, 0.5) then
 			box.AnchorPoint = Vector2.new(0.5, 0.5)
 		end
-		if not same(box.Size, UDim2.fromScale(1, 1)) then
-			box.Size = UDim2.fromScale(1, 1)
+		local whole = spec.Box == "" -- (the fight HUD, the results: over the whole screen, however big)
+		local up = box.Parent.AbsoluteSize
+		local share = whole and 1 or select(2, Phone.Fit(up))
+		local size = share < 1 and UDim2.fromOffset(Phone.W * Phone.Most, Phone.H * Phone.Most) or UDim2.fromScale(1, 1)
+		if not same(box.Size, size) then
+			box.Size = size
 		end
 		if not box:GetAttribute("Entering") and not same(box.Position, UDim2.fromScale(0.5, 0.5)) then
 			box.Position = UDim2.fromScale(0.5, 0.5)
 		end
-		a = box.AbsoluteSize
-		k = math.min(a.X / Phone.W, a.Y / Phone.H)
+		a = share < 1 and Vector2.new(Phone.W * Phone.Most, Phone.H * Phone.Most) or box.AbsoluteSize
+		k = Phone.Fit(a)
 		if k <= 0 then
 			return
 		end
-		ox, oy = (a.X - Phone.W * k) / 2, (a.Y - Phone.H * k) / 2
+		ox, oy = (a.X - Phone.W * k) / 2, spec.Top and 0 or (a.Y - Phone.H * k) / 2
 	end
 	for id, page in pairs(S.Pages) do
 		local p = spec.Pages[id]
@@ -549,12 +564,17 @@ local function lay(S)
 				end
 				x, w = to(x), to(x + w) - to(x)
 			end
-			place(o, UDim2.fromOffset(ox + x * k, oy + it.Y * k), UDim2.fromOffset(w * k, it.H * k))
+			-- Edge: kept in the screen's right corner; Up: counted from the top of the screen
+			place(o, UDim2.fromOffset(it.E.Edge and a.X - (Phone.W - x) * k or ox + x * k, (it.E.Up and 0 or oy) + it.Y * k), UDim2.fromOffset(w * k, it.H * k))
 		elseif it.Of then
 			place(o, UDim2.fromScale(it.X / it.Of[1], it.Y / it.Of[2]), UDim2.fromScale(it.W / it.Of[1], it.H / it.Of[2]))
 		end
 		if it.E.Wrap and o:IsA("TextLabel") then
-			Phone.WholeWords(o, it.W * k)
+			Phone.WholeWords(o, it.W * k, Phone.Words * k)
+		end
+		local word = not it.E.Kids and o:IsA("GuiButton") and o:FindFirstChild("Label")
+		if word and word:IsA("TextLabel") then
+			Phone.WholeWords(word, word.AbsoluteSize.X * (word.TextWrapped and 1 or 100), Phone.Words * k)
 		end
 		if it.E.Fit and it.FitFor ~= k then
 			it.FitFor = k
@@ -580,6 +600,12 @@ local function undo(S)
 	end
 	for rule, o in pairs(S.Fixed) do
 		rule.Parent = o
+	end
+	for _, it in ipairs(S.Items) do -- (words back to the size a big screen gives them)
+		local word = it.O:IsA("TextLabel") and it.O or it.O:FindFirstChild("Label")
+		if word and word:IsA("TextLabel") then
+			Kit.sizeText(word)
+		end
 	end
 	for _, page in pairs(S.Pages) do
 		page.Visible = false

@@ -274,10 +274,11 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 		elseif grounded and set.Anims.timeover and self:TimedOut() then
 			-- lost on the clock, still standing: they look up, and the shoulders drop
 			name, t = "timeover", tnow - (m:GetAttribute("ActionAt") or tnow)
-		elseif act == "knockback" then
-			name, t = "hurt_heavy", age
-		elseif act == "defeat" then
-			name, t = "knockdown", age -- ends lying down and holds
+		elseif act == "knockback" or act == "defeat" then
+			-- beaten: off their feet while they fly, then down on the floor, and they stay there
+			-- (never found the floor: down all the same after KoFall)
+			local fell = tnow - (m:GetAttribute("ActionAt") or tnow) - DuelConfig.Rounds.KoFall
+			name, t = "downed", math.max(self.KoLand and now - self.KoLand or 0, fell, 0)
 		elseif act == "guardbreak" then
 			name, t = "guard_break", age
 		elseif act == "throw" then

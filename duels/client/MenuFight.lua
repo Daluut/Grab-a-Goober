@@ -774,6 +774,9 @@ function MenuFight:Step(now)
 				img, off, size = SpriteSet.Rect(set, def, k, f.Face < 0)
 				size = Vector2.new(size.X, SpriteSet.Rows(set))
 			else
+				if f.Act == "ko" then -- (in the air, then down on the floor)
+					L.Anim, age = "downed", (f.Y > 0.3 or T - f.At < 0.5) and 0 or T - f.At - 0.5
+				end
 				img, off, size = SpriteSet.Pose(set, L.Anim or "idle", age, f.Face < 0)
 			end
 			if L.Img.Image ~= img then

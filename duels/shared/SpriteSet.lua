@@ -105,6 +105,27 @@ local function skinSheets(n, skinId, count)
 	return it.Sheets
 end
 
+-- BEATEN: thrown back, down on the floor, and lying there (the knockdown strips of most fighters end with them
+-- getting up again, so the last two frames of their defeat strip are used: the same rule for old and new drawings).
+-- They fall backwards, so they lie with the head behind them: frames drawn the other way are turned round.
+-- A fighter with a strip of their own called "downed" uses that one. Which strips differ: DuelConfig.Art.Downed
+local function downed(n, anims)
+	local down, lie = anims.knockdown, anims.defeat
+	if anims.downed or not (down and lie) or #down.Frames < 2 or #lie.Frames < 2 then
+		return anims.downed or down
+	end
+	local how = DuelConfig.Art.Downed[n] or {}
+	local frames
+	if how.Knockdown then
+		frames = down.Frames -- (theirs ends flat on the floor)
+	else
+		local turned = how.HeadBehind or {}
+		local a, b = lie.Frames[#lie.Frames - 1], lie.Frames[#lie.Frames]
+		frames = { down.Frames[1], down.Frames[2], { a[1], a[2], not turned[1] }, { b[1], b[2], not turned[2] } }
+	end
+	return { Loop = false, Frames = frames, Durations = { 0.05, 0.12, 0.14, 0.14 } }
+end
+
 function SpriteSet.For(n, skinId)
 	n = (type(n) == "number" and Sheet.Fighters[n]) and n or 1
 	local entry, ids = v2Ready(n)
@@ -163,6 +184,8 @@ function SpriteSet.For(n, skinId)
 				end
 			end
 		end
+		anims = table.clone(anims)
+		anims.downed = downed(n, anims)
 		set = {
 			V = 2, Id = n, FrameW = Sheet2.FrameW, FrameH = Sheet2.FrameH, FootY = Sheet2.FootY, CenterX = Sheet2.CenterX,
 			Cols = Sheet2.Cols, Pixel = P, Ratio = Sheet2.Ratio or 2, Anims = anims, Sheets = sheets, Head = entry.Head, Hurt = entry.Hurt,
@@ -418,6 +441,9 @@ function SpriteSet.Rect(set, def, i, mirrored)
 		mirrored = not mirrored
 	end
 	local cell = def.Frames[math.clamp(i, 1, #def.Frames)] -- { sheet, cell }
+	if cell[3] then -- this one frame turned round (the downed animation)
+		mirrored = not mirrored
+	end
 	local off = Vector2.new((cell[2] % set.Cols) * fw, math.floor(cell[2] / set.Cols) * fh)
 	if mirrored then
 		return set.Sheets[cell[1]], off + Vector2.new(fw, 0), Vector2.new(-fw, fh)

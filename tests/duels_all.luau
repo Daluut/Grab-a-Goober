@@ -2761,6 +2761,10 @@ DuelConfig.Art = {
 	-- assets/duels/portraits_skins.png, the same layout). 0 = not uploaded: a fighter wearing a skin then shows
 	-- their drawn bust in the skin's colours instead (never the default face over a skin).
 	Portraits = { Id = 126868111938464, Cell = 64, PerRow = 2, SkinId = 130298653323365 },
+	-- LYING BEATEN (SpriteSet "downed"): every fighter falls with their knockdown strip and stays on the last two
+	-- frames of their defeat strip. Knockdown = true: their knockdown strip already ends lying flat, use all of it.
+	-- HeadBehind = { second last, last }: that defeat frame is drawn with the head on the left already
+	Downed = { [1] = { Knockdown = true }, [5] = { HeadBehind = { false, true } }, [9] = { Knockdown = true }, [15] = { HeadBehind = { true, true } } },
 	-- THE BIG PICTURES of the scenes (tools/duel_pictures.py -> assets/duels/v2/pictures_NN.png, one image a fighter):
 	-- [n] = { Id, Missing = pictures not drawn yet }. Id 0 = not uploaded: the scenes use the faces above, as for a
 	-- fighter who has none, or who wears a skin. Layout = x, y, w, h of what each scene shows
@@ -3670,6 +3674,7 @@ DuelConfig.Rounds = {
 	IntroTime = 1.6, -- "ROUND n"; FIGHT! bursts on the frame control is given (Scenes.Round, Scenes.Fight)
 	KoTime = 2.5, -- the round's end: K.O. / TIME, the winner's pose (Scenes.Ko)
 	KoSlow = { For = 0.7, Rate = 0.35, Until = 1.2 }, -- the final blow in slow motion: this long, at this speed; caught up by Until
+	KoFall = 1.1, -- the longest a beaten fighter is drawn in the air (seconds)
 	KoBounce = { Time = 0.32, Height = 0.8 }, -- the loser's bounce as they hit the floor (seconds, studs)
 	EntranceTime = 2.4, -- round 1: after the versus screen, each fighter makes their entrance (Entrances below)
 }
@@ -7875,6 +7880,27 @@ local function skinSheets(n, skinId, count)
 	return it.Sheets
 end
 
+-- BEATEN: thrown back, down on the floor, and lying there (the knockdown strips of most fighters end with them
+-- getting up again, so the last two frames of their defeat strip are used: the same rule for old and new drawings).
+-- They fall backwards, so they lie with the head behind them: frames drawn the other way are turned round.
+-- A fighter with a strip of their own called "downed" uses that one. Which strips differ: DuelConfig.Art.Downed
+local function downed(n, anims)
+	local down, lie = anims.knockdown, anims.defeat
+	if anims.downed or not (down and lie) or #down.Frames < 2 or #lie.Frames < 2 then
+		return anims.downed or down
+	end
+	local how = DuelConfig.Art.Downed[n] or {}
+	local frames
+	if how.Knockdown then
+		frames = down.Frames -- (theirs ends flat on the floor)
+	else
+		local turned = how.HeadBehind or {}
+		local a, b = lie.Frames[#lie.Frames - 1], lie.Frames[#lie.Frames]
+		frames = { down.Frames[1], down.Frames[2], { a[1], a[2], not turned[1] }, { b[1], b[2], not turned[2] } }
+	end
+	return { Loop = false, Frames = frames, Durations = { 0.05, 0.12, 0.14, 0.14 } }
+end
+
 function SpriteSet.For(n, skinId)
 	n = (type(n) == "number" and Sheet.Fighters[n]) and n or 1
 	local entry, ids = v2Ready(n)
@@ -7933,6 +7959,8 @@ function SpriteSet.For(n, skinId)
 				end
 			end
 		end
+		anims = table.clone(anims)
+		anims.downed = downed(n, anims)
 		set = {
 			V = 2, Id = n, FrameW = Sheet2.FrameW, FrameH = Sheet2.FrameH, FootY = Sheet2.FootY, CenterX = Sheet2.CenterX,
 			Cols = Sheet2.Cols, Pixel = P, Ratio = Sheet2.Ratio or 2, Anims = anims, Sheets = sheets, Head = entry.Head, Hurt = entry.Hurt,
@@ -8188,6 +8216,9 @@ function SpriteSet.Rect(set, def, i, mirrored)
 		mirrored = not mirrored
 	end
 	local cell = def.Frames[math.clamp(i, 1, #def.Frames)] -- { sheet, cell }
+	if cell[3] then -- this one frame turned round (the downed animation)
+		mirrored = not mirrored
+	end
 	local off = Vector2.new((cell[2] % set.Cols) * fw, math.floor(cell[2] / set.Cols) * fh)
 	if mirrored then
 		return set.Sheets[cell[1]], off + Vector2.new(fw, 0), Vector2.new(-fw, fh)
@@ -8381,23 +8412,23 @@ return Story
 	TouchConfig.Clean(t) -> a safe copy of a saved layout (the server checks with it too)
 ]]
 local T = {
-	MinUnit = 300, -- pixels
+	MinUnit = 350, -- pixels (a button is 0.15 of it or more: over 48 pixels, and its name fits)
 	MaxUnit = 440,
 	WideShare = 1.6, -- a narrow screen: the unit is at most its width / this
 	Order = { "Pad", "Jump", "Light", "Heavy", "Block", "Dodge", "Grab", "Ability1", "Ability2", "Ultimate", "Burst", "Emote" },
 	Buttons = {
-		Pad = { Side = "L", X = 0.22, Y = 0.21, D = 0.36, Text = "", Color = "Paper" },
-		Jump = { Side = "L", X = 0.52, Y = 0.16, D = 0.2, Text = "JUMP", Icon = "Up", Color = "Cyan" },
-		Emote = { Side = "L", X = 0.1, Y = 0.5, D = 0.16, Text = "EMOTE", Icon = "Wave", Color = "Gold", Hidden = true }, -- (only with an emote equipped)
-		Light = { Side = "R", X = 0.17, Y = 0.2, D = 0.26, Text = "LIGHT", Icon = "Fist", Color = "Red", Swipe = true },
-		Heavy = { Side = "R", X = 0.42, Y = 0.145, D = 0.18, Text = "HEAVY", Icon = "Heavy", Color = "Gold", Swipe = true },
-		Block = { Side = "R", X = 0.61, Y = 0.115, D = 0.165, Text = "BLOCK", Icon = "Shield", Color = "Cyan" },
-		Dodge = { Side = "R", X = 0.365, Y = 0.345, D = 0.16, Text = "DASH", Icon = "Dash", Color = "Paper" },
-		Grab = { Side = "R", X = 0.545, Y = 0.31, D = 0.16, Text = "GRAB", Icon = "Grab", Color = "Paper" },
-		Ability1 = { Side = "R", X = 0.19, Y = 0.45, D = 0.16, Text = "Q", Icon = "Dash", Color = "Cyan" },
-		Ability2 = { Side = "R", X = 0.365, Y = 0.53, D = 0.16, Text = "E", Icon = "Wave", Color = "Cyan" },
-		Ultimate = { Side = "R", X = 0.1, Y = 0.635, D = 0.18, Text = "R", Icon = "Star", Color = "Gold" },
-		Burst = { Side = "R", X = 0.7, Y = 0.4, D = 0.16, Text = "BURST", Icon = "Burst", Color = "Red", Hidden = true }, -- (only while it can be used)
+		Pad = { Side = "L", X = 0.185, Y = 0.18, D = 0.3, Text = "", Color = "Paper" },
+		Jump = { Side = "L", X = 0.44, Y = 0.125, D = 0.16, Text = "JUMP", Icon = "Up", Color = "Cyan" },
+		Emote = { Side = "L", X = 0.095, Y = 0.42, D = 0.15, Text = "EMOTE", Icon = "Wave", Color = "Gold", Hidden = true }, -- (only with an emote equipped)
+		Light = { Side = "R", X = 0.15, Y = 0.165, D = 0.22, Text = "LIGHT", Icon = "Fist", Color = "Red", Swipe = true },
+		Heavy = { Side = "R", X = 0.345, Y = 0.1, D = 0.155, Text = "HEAVY", Icon = "Heavy", Color = "Gold", Swipe = true },
+		Block = { Side = "R", X = 0.505, Y = 0.085, D = 0.15, Text = "BLOCK", Icon = "Shield", Color = "Cyan" },
+		Dodge = { Side = "R", X = 0.315, Y = 0.265, D = 0.15, Text = "DASH", Icon = "Dash", Color = "Paper" },
+		Grab = { Side = "R", X = 0.475, Y = 0.235, D = 0.15, Text = "GRAB", Icon = "Grab", Color = "Paper" },
+		Ability1 = { Side = "R", X = 0.155, Y = 0.355, D = 0.15, Text = "Q", Icon = "Dash", Color = "Cyan" },
+		Ability2 = { Side = "R", X = 0.31, Y = 0.42, D = 0.15, Text = "E", Icon = "Wave", Color = "Cyan" },
+		Ultimate = { Side = "R", X = 0.095, Y = 0.515, D = 0.16, Text = "R", Icon = "Star", Color = "Gold" },
+		Burst = { Side = "R", X = 0.6, Y = 0.345, D = 0.15, Text = "BURST", Icon = "Burst", Color = "Red", Hidden = true }, -- (only while it can be used)
 	},
 	Text = 0.036, -- the names, share of a unit (never under MinText pixels)
 	MinText = 14,
@@ -24967,10 +24998,11 @@ function FighterView:FrameV2(act, age, st, grounded, now, pos, opponentX)
 		elseif grounded and set.Anims.timeover and self:TimedOut() then
 			-- lost on the clock, still standing: they look up, and the shoulders drop
 			name, t = "timeover", tnow - (m:GetAttribute("ActionAt") or tnow)
-		elseif act == "knockback" then
-			name, t = "hurt_heavy", age
-		elseif act == "defeat" then
-			name, t = "knockdown", age -- ends lying down and holds
+		elseif act == "knockback" or act == "defeat" then
+			-- beaten: off their feet while they fly, then down on the floor, and they stay there
+			-- (never found the floor: down all the same after KoFall)
+			local fell = tnow - (m:GetAttribute("ActionAt") or tnow) - DuelConfig.Rounds.KoFall
+			name, t = "downed", math.max(self.KoLand and now - self.KoLand or 0, fell, 0)
 		elseif act == "guardbreak" then
 			name, t = "guard_break", age
 		elseif act == "throw" then
@@ -28067,6 +28099,7 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local MenuFight = require(script.Parent:WaitForChild("MenuFight"))
+local Phone = require(script.Parent:WaitForChild("Phone"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local Logo = require(script.Parent:WaitForChild("Logo"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
@@ -28649,11 +28682,12 @@ function MainMenu.Build(router, stage)
 		end
 		self.CompactShown, self.LaidFor = compact, st
 		local L = {}
+		local f = compact and select(2, Phone.Fit(st)) or 1 -- (a tablet: the same buttons, not blown up to fill it)
 		if compact then
 			-- a phone: the logo between Roblox's corner buttons and the card, PLAY big under it, the other eight
 			-- options in two columns of buttons a thumb can hit (48 of 360)
-			L.LogoPos, L.LogoSize = UDim2.fromScale(0.2, 0.01), UDim2.fromScale(0.3, 0.18)
-			nav.Position, nav.Size = UDim2.fromScale(0.02, 0.2), UDim2.fromScale(0.62, 0.79)
+			L.LogoPos, L.LogoSize = UDim2.fromScale(0.2, 0.01), UDim2.fromScale(0.3 * f, 0.18 * f)
+			nav.Position, nav.Size = UDim2.fromScale(0.02, 0.2 + 0.4 * (1 - f)), UDim2.fromScale(0.62 * f, 0.79 * f)
 		else
 			L.LogoPos, L.LogoSize = LOGO_POS, LOGO_SIZE
 			self.Tag.Position = UDim2.fromScale(0.052, 0.296)
@@ -28666,7 +28700,7 @@ function MainMenu.Build(router, stage)
 			it.X = compact and not big and c * 0.5 or 0
 			it.Y = compact and (big and 0 or 0.265 + r * 0.185) or ys[i]
 			it.Row.Position = UDim2.fromScale(it.X, it.Y)
-			it.Row.Size = compact and UDim2.fromScale(big and 0.98 or 0.48, big and 0.235 or 0.172) or UDim2.fromScale(big and 0.86 or 0.9, ROW_H[it.Opt.Size] * 0.9)
+			it.Row.Size = compact and UDim2.fromScale(big and 0.9 or 0.48, big and 0.215 or 0.172) or UDim2.fromScale(big and 0.86 or 0.9, ROW_H[it.Opt.Size] * 0.9)
 			-- (a phone shows them as buttons: there is no pointer to light them up)
 			it.Row.BackgroundColor3 = C.Coal
 			it.Row.BackgroundTransparency = 1
@@ -28676,7 +28710,7 @@ function MainMenu.Build(router, stage)
 			end
 			it.Icon.Size = UDim2.fromScale(big and 0.11 or (compact and 0.13 or 0.075), 0.6)
 			it.Label.Position = compact and not big and UDim2.fromScale(0.185, 0.32) or UDim2.fromScale(big and 0.15 or 0.16, big and 0.16 or 0.25)
-			it.Label.Size = compact and not big and UDim2.fromScale(0.815, 0.36) or UDim2.fromScale(0.78, big and 0.68 or 0.5)
+			it.Label.Size = compact and big and UDim2.fromScale(0.6, 0.62) or compact and UDim2.fromScale(0.815, 0.36) or UDim2.fromScale(0.78, big and 0.68 or 0.5)
 		end
 		for i = 1, 3 do
 			local s = nav:FindFirstChild("Sep" .. i)
@@ -28686,14 +28720,14 @@ function MainMenu.Build(router, stage)
 		end
 		-- the card: bigger, its words readable
 		self.CardAt = compact and { 0.985, 0.015 } or { 0.975, 0.03 }
-		self.Card.Size = compact and UDim2.fromScale(0.44, 0.23) or UDim2.fromScale(0.27, 0.14)
+		self.Card.Size = compact and UDim2.fromScale(0.44 * f, 0.23 * f) or UDim2.fromScale(0.27, 0.14)
 		self.CardMain.Visible = not compact
-		self.PartyBox.Position = UDim2.fromScale(self.CardAt[1], compact and 0.27 or 0.185)
-		self.PartyBox.Size = compact and UDim2.fromScale(0.335, 0.16) or UDim2.fromScale(0.27, 0.085)
+		self.PartyBox.Position = UDim2.fromScale(self.CardAt[1], compact and 0.04 + 0.23 * f or 0.185)
+		self.PartyBox.Size = compact and UDim2.fromScale(0.335 * f, 0.16 * f) or UDim2.fromScale(0.27, 0.085)
 		self.PartyHead.TextWrapped = compact
 		self.PartyHead.Position, self.PartyHead.Size = UDim2.fromScale(0.21, compact and 0.1 or 0.14), UDim2.fromScale(0.77, compact and 0.8 or 0.34)
 		self.PartyLine.Visible = not compact
-		show.Position, show.Size = UDim2.fromScale(compact and 0.82 or 0.53, 0.82), compact and UDim2.fromScale(0.34, 0.33) or UDim2.fromScale(0.38, 0.36)
+		show.Position, show.Size = UDim2.fromScale(compact and 0.82 or 0.53, compact and 0.985 - 0.195 * f or 0.82), compact and UDim2.fromScale(0.34, 0.33) or UDim2.fromScale(0.38, 0.36)
 		self.CardName.Size = UDim2.fromScale(0.62, compact and 0.24 or 0.22)
 		lvl.Position, lvl.Size = UDim2.fromScale(0.33, compact and 0.36 or 0.57), UDim2.fromScale(compact and 0.24 or 0.16, compact and 0.25 or 0.17)
 		xpTrack.Position, xpTrack.Size = UDim2.fromScale(compact and 0.61 or 0.52, compact and 0.44 or 0.61), UDim2.fromScale(compact and 0.35 or 0.43, 0.09)
@@ -28702,7 +28736,7 @@ function MainMenu.Build(router, stage)
 			t.Size = UDim2.fromScale(0.24, compact and 0.19 or 0.13)
 		end
 		news.Visible = true
-		news.Position, news.Size = UDim2.fromScale(compact and 0.645 or 0.49, compact and 0.8 or 0.885), UDim2.fromScale(compact and 0.355 or 0.485, compact and 0.195 or 0.06)
+		news.Position, news.Size = UDim2.fromScale(compact and 1 - 0.355 * f or 0.49, compact and 0.995 - 0.195 * f or 0.885), UDim2.fromScale(compact and 0.355 * f or 0.485, compact and 0.195 * f or 0.06)
 		self.NewsTagPlate.Visible = not compact
 		self.NewsText.TextWrapped = compact
 		self.NewsText.Position, self.NewsText.Size = UDim2.fromScale(compact and 0.04 or 0.28, compact and 0.01 or 0.24), UDim2.fromScale(compact and 0.96 or 0.7, compact and 0.98 or 0.52)
@@ -30103,12 +30137,25 @@ local function buildCredits()
 	end)
 	local loop = step * count -- one full roster, in strip-widths of the clip
 	local SPEED = 0.07 -- window heights per second
+	-- a phone's window is short: the same rows over more window heights (names stay 14 px or more), and the title card
+	-- is in the window from the start instead of a long empty page
+	local function grow()
+		return Kit.Compact() and 1.85 or 1
+	end
+	local function first()
+		return Kit.Compact() and 0.75 or 0
+	end
 	return f, {
 		Reel = reel,
 		ReelHeight = reelH,
 		OnShow = function(self)
 			self.Enter = true
-			self.Offset = 0 -- how far the reel has risen (window heights); it starts just below the window
+			self.Offset = first() -- how far the reel has risen (window heights); it starts just below the window
+			reel.Size = UDim2.fromScale(1, reelH * grow())
+			self.ReelHeight = reelH * grow()
+			if Kit.Compact() then
+				Kit.wordCap(reel.TitleCard, 40)
+			end
 			self.Last = nil
 			self.Fast = false
 		end,
@@ -30127,7 +30174,7 @@ local function buildCredits()
 			if not still then
 				self.Offset += dt * SPEED * ((self.Fast or held) and 5 or 1)
 			end
-			if self.Offset > reelH + 1 then
+			if self.Offset > self.ReelHeight + 1 then
 				self.Offset = 0 -- the end: roll again from the title card
 			end
 			local y = Kit.ReduceMotion and 0.02 - self.Offset or 1 - self.Offset
@@ -30143,7 +30190,7 @@ local function buildCredits()
 			elseif k == Enum.KeyCode.Up or k == Enum.KeyCode.W or k == Enum.KeyCode.DPadUp then
 				self.Offset = math.max(0, (self.Offset or 0) - 0.3)
 			elseif k == Enum.KeyCode.Down or k == Enum.KeyCode.S or k == Enum.KeyCode.DPadDown then
-				self.Offset = math.min(reelH + 1, (self.Offset or 0) + 0.3)
+				self.Offset = math.min(self.ReelHeight + 1, (self.Offset or 0) + 0.3)
 			end
 		end,
 	}
@@ -30279,8 +30326,10 @@ local function buildGame()
 		local step = math.min(0.105, 0.78 / math.max(#shown, 1))
 		for i, b in ipairs(shown) do
 			if Kit.Compact() then -- a phone: two columns of thumb-sized rows
-				b.Position = UDim2.fromScale(i % 2 == 1 and 0.27 or 0.73, (74 + math.floor((i - 1) / 2) * 54) / 360)
-				b.Size = UDim2.fromScale(0.44, 49 / 360)
+				local k = Phone.Fit(b.Parent.AbsoluteSize)
+				b.Position = UDim2.new(0.5, (i % 2 == 1 and -147 or 147) * k, 0.5, (74 + math.floor((i - 1) / 2) * 54 - 180) * k)
+				b.Size = UDim2.fromOffset(282 * k, 49 * k)
+				Phone.WholeWords(b.Label, 9999, 15 * k) -- (every row's words the same size)
 				b.Label.Position, b.Label.Size = UDim2.fromScale(0.03, 0.3), UDim2.fromScale(0.94, 0.4)
 				continue
 			end
@@ -31535,6 +31584,9 @@ function MenuFight:Step(now)
 				img, off, size = SpriteSet.Rect(set, def, k, f.Face < 0)
 				size = Vector2.new(size.X, SpriteSet.Rows(set))
 			else
+				if f.Act == "ko" then -- (in the air, then down on the floor)
+					L.Anim, age = "downed", (f.Y > 0.3 or T - f.At < 0.5) and 0 or T - f.At - 0.5
+				end
 				img, off, size = SpriteSet.Pose(set, L.Anim or "idle", age, f.Face < 0)
 			end
 			if L.Img.Image ~= img then
@@ -32240,13 +32292,24 @@ return PartyScreen
 	}
 	Phone.Apply(name, frame)   lay a screen out for the size it has now (cheap when nothing changed)
 	  At = { x, y, w, h }                      a window: its own place on the canvas instead of the whole screen
+	  Top = true                               a tablet: at the top of the screen, not in the middle
 	  Squash = true                            the fight HUD: moves in when Roblox's own buttons need more room
 	Phone.On() -> bool         Phone.HeadX() -> where the header may start (canvas units)
 ]]
 local GuiService = game:GetService("GuiService")
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 
-local Phone = { W = 640, H = 360 }
+local Phone = {
+	W = 640, H = 360,
+	Most = 1.4, -- a tablet: the canvas is never drawn bigger than this (a button of 48 = 67 px); the screen sits in the middle
+	Words = 17, -- the most a wrapped line or a button's word may grow to, in canvas units: words in a row stay one size
+}
+
+-- how much the canvas grows on an area this size, and how much of the area it then covers (1 = all, on every phone)
+function Phone.Fit(a)
+	local k = math.min(a.X / Phone.W, a.Y / Phone.H)
+	return math.min(k, Phone.Most), k > 0 and math.min(1, Phone.Most / k) or 1
+end
 
 function Phone.On()
 	return Kit.Compact()
@@ -32320,7 +32383,7 @@ local function hudSide(i)
 	table.insert(out, { "Partner" .. (i + 2), r and 352 or 120, 65, 168, 20, Kids = { Who = { 4, 0, 160, 14 }, Back = { 4, 14, 160, 5 }, Face = { r and 170 or -22, 0, 20, 20 } } })
 	return out
 end
-local HUD = { { "Clock", 290, 2, 60, 46, Kids = { Timer = { 4, 3, 52, 25 }, Round = { 1, 29, 58, 15 } } }, { "Btn_PAUSE", 586, 4, 48, 48 } }
+local HUD = { { "Clock", 290, 2, 60, 46, Kids = { Timer = { 4, 3, 52, 25 }, Round = { 1, 29, 58, 15 } } }, { "Btn_PAUSE", 586, 4, 48, 48, Edge = true } }
 for i = 1, 2 do
 	for _, e in ipairs(hudSide(i)) do
 		table.insert(HUD, e)
@@ -32328,11 +32391,11 @@ for i = 1, 2 do
 end
 
 Phone.Specs = {
-	Hud = { Box = "", Away = { "Ability1_#", "Ability2_#", "Ability3_#", "Plate" }, Put = HUD },
-	TrainingPanel = { Box = "", Away = { "Inputs" }, Put = { { "Frames", 160, 84, 320, 62, Kids = { Title = { 8, 4, 150, 15 }, Result = { 160, 4, 152, 15 }, Body = { 8, 24, 304, 34, Wrap = true } } } } },
+	Hud = { Box = "", Top = true, Away = { "Ability1_#", "Ability2_#", "Ability3_#", "Plate" }, Put = HUD },
+	TrainingPanel = { Box = "", Top = true, Away = { "Inputs" }, Put = { { "Frames", 160, 84, 320, 62, Kids = { Title = { 8, 4, 150, 15 }, Result = { 160, 4, 152, 15 }, Body = { 8, 24, 304, 34, Wrap = true } } } } },
 	Pause = { Box = "", Put = { { "Title", 180, 12, 280, 26 } } }, -- (its buttons: Menu.LayoutPause)
 	Results = { Box = "", Away = { "Stats.HeadBar", "WinnerTitle" }, Put = {
-		{ "Outcome", 120, 8, 400, 22 }, 
+		{ "Outcome", 120, 8, 400, 22, Up = true }, 
 		{ "Spot", -21, 108, 256, 216 }, { "Rings", 17, 126, 180, 180 }, { "ArtBox", -2, 103, 218, 180 }, { "VictoryFx", -53, 54, 320, 238 }, { "Step1", 43, 279, 128, 13 }, { "Step2", 24, 290, 166, 13 }, { "Step3", 5, 301, 205, 14 },
 		{ "LoserBox", 0, 210, 70, 96 }, { "Quote", 236, 84, 396, 36, Kids = { Line = { 6, 2, 384, 32, Wrap = true } } },
 		{ "Stats", 236, 123, 396, 74, Kids = { S11 = { 40, 5, 120, 15 }, S12 = { 180, 5, 90, 15 }, S13 = { 290, 5, 100, 15 }, Row2 = { 4, 22, 388, 24 }, Row3 = { 4, 48, 388, 24 },
@@ -32529,9 +32592,9 @@ Phone.Specs = {
 	},
 	Credits = {
 		Box = "Stage.Box",
-		Pages = { Body = { 8, 58, 624, 298, 520 } },
+		Pages = { Body = { 8, 58, 624, 298, 298 } },
 		Away = { "HeadIcon", "Hint", "Roster" },
-		Put = { title(), back(), { "Roll", 0, 0, 624, 480, In = "Body" }, { "Thanks", 0, 492, 624, 18, In = "Body" } },
+		Put = { title(), back(), { "Roll", 0, 0, 624, 268, In = "Body" }, { "Thanks", 0, 276, 624, 16, In = "Body" } },
 	},
 }
 
@@ -32685,12 +32748,12 @@ end
 
 -- wrapped text that is scaled to fit may break a long word over two lines: cap it so the longest word fits on one
 -- (the pixel font is one em wide a letter)
-function Phone.WholeWords(t, px)
+function Phone.WholeWords(t, px, most)
 	local longest = 1
 	for word in string.gmatch(t.Text, "%S+") do
 		longest = math.max(longest, utf8.len(word) or #word)
 	end
-	local cap = math.max(Kit.Compact() and 14 or 8, math.floor(px / longest))
+	local cap = math.max(Kit.Compact() and 14 or 8, math.floor(math.min(px / longest, most or math.huge)))
 	Kit.wordCap(t, cap)
 end
 
@@ -32709,7 +32772,7 @@ local function lay(S)
 	local a, k, ox, oy
 	if spec.At then -- a window over the screen: its own place on the canvas
 		a = box.Parent.AbsoluteSize
-		k = math.min(a.X / Phone.W, a.Y / Phone.H)
+		k = Phone.Fit(a)
 		if k <= 0 then
 			return
 		end
@@ -32719,18 +32782,22 @@ local function lay(S)
 		if box.AnchorPoint ~= Vector2.new(0.5, 0.5) then
 			box.AnchorPoint = Vector2.new(0.5, 0.5)
 		end
-		if not same(box.Size, UDim2.fromScale(1, 1)) then
-			box.Size = UDim2.fromScale(1, 1)
+		local whole = spec.Box == "" -- (the fight HUD, the results: over the whole screen, however big)
+		local up = box.Parent.AbsoluteSize
+		local share = whole and 1 or select(2, Phone.Fit(up))
+		local size = share < 1 and UDim2.fromOffset(Phone.W * Phone.Most, Phone.H * Phone.Most) or UDim2.fromScale(1, 1)
+		if not same(box.Size, size) then
+			box.Size = size
 		end
 		if not box:GetAttribute("Entering") and not same(box.Position, UDim2.fromScale(0.5, 0.5)) then
 			box.Position = UDim2.fromScale(0.5, 0.5)
 		end
-		a = box.AbsoluteSize
-		k = math.min(a.X / Phone.W, a.Y / Phone.H)
+		a = share < 1 and Vector2.new(Phone.W * Phone.Most, Phone.H * Phone.Most) or box.AbsoluteSize
+		k = Phone.Fit(a)
 		if k <= 0 then
 			return
 		end
-		ox, oy = (a.X - Phone.W * k) / 2, (a.Y - Phone.H * k) / 2
+		ox, oy = (a.X - Phone.W * k) / 2, spec.Top and 0 or (a.Y - Phone.H * k) / 2
 	end
 	for id, page in pairs(S.Pages) do
 		local p = spec.Pages[id]
@@ -32773,12 +32840,17 @@ local function lay(S)
 				end
 				x, w = to(x), to(x + w) - to(x)
 			end
-			place(o, UDim2.fromOffset(ox + x * k, oy + it.Y * k), UDim2.fromOffset(w * k, it.H * k))
+			-- Edge: kept in the screen's right corner; Up: counted from the top of the screen
+			place(o, UDim2.fromOffset(it.E.Edge and a.X - (Phone.W - x) * k or ox + x * k, (it.E.Up and 0 or oy) + it.Y * k), UDim2.fromOffset(w * k, it.H * k))
 		elseif it.Of then
 			place(o, UDim2.fromScale(it.X / it.Of[1], it.Y / it.Of[2]), UDim2.fromScale(it.W / it.Of[1], it.H / it.Of[2]))
 		end
 		if it.E.Wrap and o:IsA("TextLabel") then
-			Phone.WholeWords(o, it.W * k)
+			Phone.WholeWords(o, it.W * k, Phone.Words * k)
+		end
+		local word = not it.E.Kids and o:IsA("GuiButton") and o:FindFirstChild("Label")
+		if word and word:IsA("TextLabel") then
+			Phone.WholeWords(word, word.AbsoluteSize.X * (word.TextWrapped and 1 or 100), Phone.Words * k)
 		end
 		if it.E.Fit and it.FitFor ~= k then
 			it.FitFor = k
@@ -32804,6 +32876,12 @@ local function undo(S)
 	end
 	for rule, o in pairs(S.Fixed) do
 		rule.Parent = o
+	end
+	for _, it in ipairs(S.Items) do -- (words back to the size a big screen gives them)
+		local word = it.O:IsA("TextLabel") and it.O or it.O:FindFirstChild("Label")
+		if word and word:IsA("TextLabel") then
+			Kit.sizeText(word)
+		end
 	end
 	for _, page in pairs(S.Pages) do
 		page.Visible = false
@@ -33870,6 +33948,7 @@ local RankView = require(script.Parent:WaitForChild("RankView"))
 local RankScreen = require(script.Parent:WaitForChild("RankScreen"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local MenuFight = require(script.Parent:WaitForChild("MenuFight"))
+local Phone = require(script.Parent:WaitForChild("Phone"))
 local MapSelect = require(script.Parent:WaitForChild("MapSelect"))
 local Maps = require(RS.Duels:WaitForChild("Maps"))
 
@@ -34404,15 +34483,19 @@ function PlayScreen.Build(router, stage)
 		end
 		self.Feature.Visible = not compact
 		self.Rule.Visible = not compact
-		self.TitleTag.Position, self.TitleTag.Size = UDim2.fromScale(compact and 0.24 or 0.035, compact and 0.025 or 0.04), UDim2.fromScale(compact and 0.2 or 0.13, compact and 0.11 or 0.075)
+		local f = compact and select(2, Phone.Fit(st)) or 1 -- (a tablet: the same page, not blown up to fill it)
+		local function at(x, y)
+			return UDim2.fromScale(0.5 + (x - 0.5) * f, 0.5 + (y - 0.5) * f)
+		end
+		self.TitleTag.Position, self.TitleTag.Size = compact and at(0.24, 0.025) or UDim2.fromScale(0.035, 0.04), compact and UDim2.fromScale(0.2 * f, 0.11 * f) or UDim2.fromScale(0.13, 0.075)
 		self.Sub.Visible = not compact
-		self.Grid.Position, self.Grid.Size = compact and UDim2.fromScale(0.0125, 0.165) or UDim2.fromScale(0.43, 0.165), compact and UDim2.fromScale(0.975, 0.665) or UDim2.fromScale(0.535, 0.69)
-		self.LevelBtn.Position, self.LevelBtn.Size = compact and UDim2.fromScale(0.32, 0.92) or UDim2.fromScale(0.64, 0.93), compact and UDim2.fromScale(0.6, 0.135) or UDim2.fromScale(0.25, 0.072)
+		self.Grid.Position, self.Grid.Size = compact and at(0.0125, 0.165) or UDim2.fromScale(0.43, 0.165), compact and UDim2.fromScale(0.975 * f, 0.665 * f) or UDim2.fromScale(0.535, 0.69)
+		self.LevelBtn.Position, self.LevelBtn.Size = compact and at(0.32, 0.92) or UDim2.fromScale(0.64, 0.93), compact and UDim2.fromScale(0.6 * f, 0.135 * f) or UDim2.fromScale(0.25, 0.072)
 		self.LevelLabel.Size = UDim2.fromScale(compact and 0.72 or 0.5, compact and 0.36 or 0.48)
 		for i, p in ipairs(self.Pips) do
 			p.Position = UDim2.fromScale((compact and 0.82 or 0.6) + (i - 1) * 0.05, 0.36)
 		end
-		self.BackBtn.Position, self.BackBtn.Size = compact and UDim2.fromScale(0.885, 0.078) or UDim2.fromScale(0.885, 0.93), compact and UDim2.fromScale(0.19, 0.135) or UDim2.fromScale(0.13, 0.072)
+		self.BackBtn.Position, self.BackBtn.Size = compact and at(0.885, 0.078) or UDim2.fromScale(0.885, 0.93), compact and UDim2.fromScale(0.19 * f, 0.135 * f) or UDim2.fromScale(0.13, 0.072)
 		for _, b in ipairs({ self.LevelBtn, self.BackBtn }) do
 			b.KeyCap.Visible = not Kit.TouchOnly() and not compact
 			Kit.slantFit(b.Plate, LEAN, 4)
@@ -36539,7 +36622,7 @@ local function preview()
 end
 
 -- the fighter acts the reward out again every few seconds: a swing for trails and hit effects, a win, a fall
-local ACT = { Trail = { "J1", 1 }, Spark = { "J1", 1 }, UltFx = { "special1", 2.4 }, Victory = { "victory", 4 }, Ko = { "knockdown", 2 }, Skin = { "J3", 3 } }
+local ACT = { Trail = { "J1", 1 }, Spark = { "J1", 1 }, UltFx = { "special1", 2.4 }, Victory = { "victory", 4 }, Ko = { "downed", 2 }, Skin = { "J3", 3 } }
 local function act(now)
 	local a = ui.Actor
 	local move = a and ACT[a.Kind]
@@ -39401,7 +39484,7 @@ function Theme.Hang(box, title, icon)
 		if slab.Size ~= size then
 			slab.Size = size
 		end
-		slab.Visible = title.Visible and title.Parent ~= nil and title:IsDescendantOf(box)
+		slab.Visible = title.Visible and title.Parent ~= nil and title:IsDescendantOf(box) and title:FindFirstAncestor("PhoneAside") == nil -- (put away on a phone)
 		fit()
 	end
 	all[slab]()
@@ -45625,9 +45708,12 @@ do
 			at.Action, at.Health, at.ActionAt = "ko", 40, DuelConfig.Now() - 0.5
 			check(see("knockback", 0.1, true, 23) == "timeover 2" and see("defeat", 0.1, true, 23) == "timeover 2", "beaten by the clock: TIME OVER, not knocked down")
 			at.Health = 0
-			check(see("defeat", 0.1, true, 23):match("^knockdown") ~= nil, "a real K.O. still goes down")
+			check(see("knockback", 0.1, false, 23) == "downed 1", "a real K.O.: thrown off his feet")
+			view.KoLand = 23
+			check(see("defeat", 0.1, true, 23.1) == "downed 2" and see("defeat", 0.6, true, 24) == "downed 4" and see("defeat", 9, true, 33) == "downed 4", "...then down on the floor, and he stays down")
 			at.Health, result = 40, "KO"
-			check(see("defeat", 0.1, true, 23):match("^knockdown") ~= nil, "...and so does a side that left")
+			check(see("defeat", 0.1, true, 24) == "downed 4", "...and so does a side that left")
+			view.KoLand = nil
 			Link.Get = get
 			-- the taunt comes with an emote
 			at.Action, at.EmoteN = nil, 0
@@ -47247,6 +47333,32 @@ do
 	errors("training tools")
 end
 
+-- BEATEN = LYING DOWN, for every fighter: the last frame is low and wide in the art itself
+do
+	local V2was = DuelConfig.Art.V2
+	DuelConfig.Art.V2 = REAL_V2
+	local SSd = env.require(RS.Duels.SpriteSet)
+	SSd.Reset()
+	for n, r in ipairs(DuelConfig.Roster) do
+		local set = SSd.For(n)
+		local d = set.Anims.downed
+		local last = d and d.Frames[#d.Frames]
+		local how = DuelConfig.Art.Downed[n]
+		local src = set.Anims[how and how.Knockdown and "knockdown" or "defeat"]
+		local lie = src.Frames[#src.Frames]
+		check(set.V == 2 and last and last[1] == lie[1] and last[2] == lie[2] and not d.Loop, r.Name .. " beaten: ends lying on the floor")
+	end
+	local own = { Frames = { { 1, 1 } } }
+	local k = SSd.Sheet2.Fighters[2].Anims
+	k.downed = own
+	SSd.Reset()
+	check(SSd.For(2).Anims.downed == own, "a fighter with a downed strip of their own uses it")
+	k.downed = nil
+	local _, off, size = SSd.Rect(SSd.For(3), { Frames = { { 1, 0, true } } }, 1, false)
+	check(size.X == -128 and off.X == 128, "one frame can be turned round")
+	DuelConfig.Art.V2 = V2was
+	SSd.Reset()
+end
 -- THE BIG PICTURES: used once uploaded, mirrored on the right, never over a skin or for one not drawn yet
 do
 	local Cs, Scn = env.require(cfolder.Cutscene), env.require(cfolder.Scenes)
@@ -50147,6 +50259,32 @@ do
 				look(at .. "Settings " .. tab)
 			end
 		end
+	end
+	-- a tablet does not blow the phone pages up to fill it; the fight's bars sit at its top, PAUSE in its corner
+	do
+		local PhoneM = env.require(cfolder.Phone)
+		view(1180, 820)
+		Menu.Busy = false
+		Menu.Go("Progress")
+		E.__STEP(1.2)
+		local pb = Menu.Screens.Progress.Frame.Stage.Box
+		check(pb.AbsoluteSize.X <= PhoneM.W * PhoneM.Most + 1 and pb.Btn_BACK.AbsoluteSize.Y <= 48 * PhoneM.Most + 1, "tablet: a page keeps its size, in the middle (" .. pb.AbsoluteSize.X .. "x" .. pb.AbsoluteSize.Y .. ")")
+		view(844, 390)
+		Menu.Busy = false
+		Menu.Go("Progress")
+		E.__STEP(1.2)
+		check(pb.AbsoluteSize.Y >= 380, "phone: the page fills the screen again")
+		Menu.Busy = false
+		Menu.Go("Credits")
+		E.__STEP(1)
+		local roll = Menu.Screens.Credits.Frame:FindFirstChild("Roll", true)
+		local tc = roll.Reel.TitleCard
+		check(tc.AbsolutePosition.Y > roll.AbsolutePosition.Y and tc.AbsolutePosition.Y + tc.AbsoluteSize.Y <= roll.AbsolutePosition.Y + roll.AbsoluteSize.Y + 1, "phone: the credits open on their title, not on an empty page")
+		local tiny = 99
+		for _, l in ipairs(roll.Reel:GetChildren()) do
+			tiny = l:IsA("TextLabel") and math.min(tiny, l.AbsoluteSize.Y) or tiny
+		end
+		check(tiny >= 14, "phone: every line of the credits can be read (" .. tiny .. ")")
 	end
 	local at = view(640, 360)
 	Menu.Busy = false
