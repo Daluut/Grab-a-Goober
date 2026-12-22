@@ -694,7 +694,7 @@ function Fx.Step(now, dt, views)
 				s.Swing = nil
 				if model:GetAttribute("Action") == "attack" then
 					local trail = worn(model, "Trail") -- an ATTACK TRAIL cosmetic recolours the swing smear
-					MoveFx.Swing(model, pos, sw, trail and trail.Color)
+					MoveFx.Swing(model, pos, sw, trail and trail.Color or DuelConfig.Cosmetics.SkinFx(DuelConfig.ShopById[model:GetAttribute("Skin") or ""], "Trail"))
 					UISound.Play("Swing")
 				end
 			end

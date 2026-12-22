@@ -240,6 +240,10 @@ Cosmetics.Items = {
 	{ Id = "KoR1Last", Kind = "Ko", Name = "LAST LANTERN K.O.", Style = "Thunder", Color = rgb(255, 236, 150), Color2 = rgb(150, 60, 200), Source = "Ranked season 1: LAST LANTERN" },
 	{ Id = "UltR1Last", Kind = "UltFx", Name = "LAST LANTERN SKY", Color = rgb(255, 236, 150), Color2 = rgb(150, 60, 200), Source = "Ranked season 1: LAST LANTERN" },
 }
+-- the signature skins (Signature = true): designed, not drawn yet, so not shown anywhere until they are uploaded
+for _, it in ipairs(require(script.Parent:WaitForChild("SkinDesigns"))) do
+	table.insert(Cosmetics.Items, it)
+end
 Cosmetics.ById = {}
 for _, it in ipairs(Cosmetics.Items) do
 	Cosmetics.ById[it.Id] = it
@@ -339,6 +343,11 @@ Cosmetics.PastSeasons = {}
 -- a Robux-only cosmetic: its developer product is set up
 function Cosmetics.RobuxOnSale(it)
 	return it ~= nil and type(it.Robux) == "table" and (tonumber(it.Robux.Id) or 0) > 0
+end
+
+-- what a worn skin adds to the fight's look: kind = "Spark" | "Trail" -> a colour, or nil
+function Cosmetics.SkinFx(it, kind)
+	return it ~= nil and it.Kind == "Skin" and type(it.Fx) == "table" and it.Fx[kind] or nil
 end
 
 -- a skin is real only once every one of its sheets is uploaded

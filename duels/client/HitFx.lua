@@ -55,6 +55,10 @@ function HitFx.Color(attacker)
 	if it and it.Kind == "Spark" and it.Color then
 		return it.Color
 	end
+	local skin = DuelConfig.Cosmetics.SkinFx(DuelConfig.ShopById[attacker:GetAttribute("Skin") or ""], "Spark")
+	if skin then
+		return skin
+	end
 	local r = DuelConfig.Roster[attacker:GetAttribute("FighterId") or 1]
 	return r and r.Accent or DuelConfig.Ui.Gold
 end

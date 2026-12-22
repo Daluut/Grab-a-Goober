@@ -5153,14 +5153,29 @@ do
 	end
 	check(#bad == 0, "every cosmetic, grant and reward is a real item (" .. table.concat(bad, ",") .. ")")
 	check(C.Club.Id == "" and C.Season.PremiumProduct.Id == 0 and C.Season.StartsAt == 0, "no made-up subscription or season product, and the season is off until you date it")
-	local skins = 0
+	local skins, sig = 0, {}
 	for _, it in ipairs(C.Items) do
 		if it.Kind == "Skin" and it.Season then
 			check(DuelConfig.Roster[it.Fighter] and not C.ForSale(it) and DuelConfig.PortraitSheet, it.Id .. ": a season skin, never sold on its own")
+		elseif it.Signature then
+			sig[it.Fighter] = (sig[it.Fighter] or 0) + 1
+			check(not C.Uploaded(it) and not C.ForSale(it) and (it.Tier == "Epic" or it.Tier == "Legendary") and it.Look and it.Fx.Spark and (it.Price or it.Source), it.Id .. ": designed, not drawn yet, so not sold")
 		elseif it.Kind == "Skin" then
 			skins += 1
 			check(DuelConfig.Roster[it.Fighter] and C.ForSale(it) == C.Uploaded(it), it.Id .. ": a skin for a real fighter, on sale exactly when its art is uploaded")
 		end
+	end
+	for n = 1, #DuelConfig.Roster do
+		check(sig[n] == 1, DuelConfig.Roster[n].Name .. ": one signature skin designed")
+	end
+	do -- a worn signature skin colours the sparks; a spark the player chose wins
+		local HF = env.require(cfolder.HitFx)
+		local m = E.Instance.new("Model")
+		m:SetAttribute("FighterId", 1)
+		m:SetAttribute("Skin", "SkinSigKodi")
+		check(HF.Color(m) == C.ById.SkinSigKodi.Fx.Spark, "a skin's own spark colour")
+		m:SetAttribute("Skin", "SkinKodi")
+		check(HF.Color(m) == DuelConfig.Roster[1].Accent, "a palette skin keeps the fighter's")
 	end
 	check(skins == #DuelConfig.Roster, "one shop skin for each of the " .. #DuelConfig.Roster .. " fighters")
 	-- THE BATTLE PASS (Part 17): 8 weeks, 50 tiers; free pays at tier 1 and every second tier, premium has skins at 1, 25

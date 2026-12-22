@@ -219,5 +219,34 @@ _scales = _re.findall(r"Scale = ([\d.]+)", _lua)
 check(len(_scales) == 17 and set(_scales) == {"1"}, "all 17 fighters are drawn at whole pixels")
 check(set(RECIPES) == set(V.FOLDERS), "every fighter has an ultimate recipe")
 
+# SKINS: redrawn strips go exactly where the fighter's own frames are; anything missing keeps the normal look
+import skin_art as SK
+_all = SK.designs()
+check(len(_all) == 17 and {s["fighter"] for s in _all} == set(range(1, 18)), "one signature skin designed for every fighter")
+_k = next(s for s in _all if s["fighter"] == 1)
+_at = SK.cells(1)
+check(len(_at["idleA"]) == 6 and len(_at["walkA"]) == 8 and all(SK.cells(n).get("J1") for n in range(1, 18)), "the cells of every fighter's frames are read from DuelSheet2")
+with tempfile.TemporaryDirectory() as tmp:
+    base = os.path.join(_root, "assets", "duels", "v2")
+    own = Image.open(os.path.join(base, "fighter_01_1.png")).convert("RGBA")
+    d = os.path.join(tmp, "kodi", "skins", _k["slug"])
+    os.makedirs(d)
+    def cell(img, c):
+        return img.crop((c % 8 * 128, c // 8 * 128, c % 8 * 128 + 128, c // 8 * 128 + 128))
+    def put(anim, frames, name=None):
+        img = Image.new("RGBA", (128 * len(frames), 128), (0, 0, 0, 0))
+        for i, fr in enumerate(frames):
+            img.paste(fr, (i * 128, 0))
+        img.save(os.path.join(d, name or f"kodi_{_k['slug']}_{anim}.png"))
+    put("light_1", [block_frame() for _ in _at["J1"]])
+    errs, notes = SK.build(_k, tmp, base, os.path.join(tmp, "out"))
+    made = Image.open(os.path.join(tmp, "out", _k["id"] + "_1.png")) if not errs else own
+    check(not errs and all(cell(made, c).tobytes() == block_frame().tobytes() for _, c in _at["J1"]), f"a skin's strip lands on the fighter's own cells {errs}")
+    check(cell(made, _at["idleA"][0][1]).tobytes() == cell(own, _at["idleA"][0][1]).tobytes() and any("idleA" in n for n in notes), "an animation not redrawn keeps the normal frames, and is listed")
+    put("light_2", [block_frame()] * (len(_at["J2"]) + 1))
+    put("x", [block_frame()], "kodi_wrong.png")
+    errs, _ = SK.build(_k, tmp, base, os.path.join(tmp, "out2"))
+    check(len(errs) == 2 and not os.path.exists(os.path.join(tmp, "out2")), "a wrong frame count or name: clear errors, nothing written")
+
 print("V2 PIPELINE: ALL CHECKS PASSED" if FAILS == 0 else f"V2 PIPELINE: {FAILS} CHECK(S) FAILED")
 sys.exit(1 if FAILS else 0)

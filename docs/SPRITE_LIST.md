@@ -697,9 +697,10 @@ Prompts: `docs/sprites/vesper.md`
 | Rank emblems, 9 | 64 x 64 each | `assets/ui/rank_emblems.png` | ranks everywhere | drawn; upload it for sharper loading (the game draws the same pixels itself until then) |
 | Ability effect sheets, 34 | 64 x 64 to 192 x 128 a frame, 6 to 8 frames | `assets/effects/<fighter>_ability_1.png`, `_2.png` | Q and E of each fighter | none painted: drawn in code from pixel shapes, each fighter's own |
 | Ultimate effect sheets, 17 | up to 384 x 216 a frame, 8 frames | `assets/effects/<fighter>_ult.png` | the final blow | none painted: drawn in code |
-| UI kit, 9-slice: buttons in 5 states, 2 panels, tab, keycap | 48 x 24 and 48 x 48 | `assets/ui/kit.png` | every screen (Phase 14) | designed in `docs/ui/12_kit.png`; not cut into game files until the design is approved |
-| UI icons, 24 | 16 x 16 | `assets/ui/icons.png` | buttons, missions, rewards | the current icons are drawn in code; new ones designed in `docs/ui/12_kit.png` |
+| UI kit, 9-slice: buttons in 5 states, 2 panels, tab, keycap | 48 x 24 and 48 x 48 | `assets/ui/kit.png` | every screen | not needed: the whole look is drawn in code (`duels/client/Theme.lua`); painted pieces would only add texture |
+| UI icons, 24 | 16 x 16 | `assets/ui/icons.png` | buttons, missions, rewards | drawn in code |
 | Battle pass skins, 4 | a full fighter sheet each | `assets/duels/v2/skins/SkinS1Kage_1.png`, `SkinS1Tesshin_1.png`, `SkinS1Aurel_1.png`, `SkinS1Pip_1.png` | season 1 | recoloured copies of the fighters: made, NOT uploaded. A new outfit needs every strip drawn again |
 | Faces for those 4 skins | 64 x 64, 4 faces each | a new row in `assets/duels/portraits_skins.png` | select, HUD, results | none: the fighter's normal face shows |
 | Battle pass plates, frames, trails, K.O., victory and ultimate looks, 17 | - | - | season 1 | drawn in code: nothing to paint |
+| Signature skins, 17 | 16 strips, 61 frames each can be drawn now (1,037 frames), the rest after the fighter's own | `assets/fighters/<name>/skins/<slug>/` | shop, battle pass | none: designed only, not shown or sold. Prompts: `docs/skins/` |
 | Season banner art | 640 x 360 | `assets/ui/season_1.png` | battle pass header | none: a stage picture stands in |
