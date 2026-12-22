@@ -136,12 +136,13 @@ function Validate.Map(v, training)
 	return v
 end
 
--- MOVER: bodies a player's machine moves. Each step the server compares the root's X with where it was;
--- a jump faster than MaxSpeed (plus Slack) puts it back. Trust(model) after the server itself moves a body.
+-- MOVER: bodies a player's machine moves. Every body has an allowance of ground it may cover, refilled at MaxSpeed
+-- studs a second and never more than Burst seconds of it; a move the allowance does not cover puts it back. A place
+-- that is not a number (a broken or cheating machine) is never believed. Trust(model) after the server itself moves a body.
 -- A body the server launched (attributes FastSpeed, FastUntil) may move that fast until FastUntil.
 local Mover = {}
 Security.Mover = Mover
-local watched = {} -- [model] = { X, Y }
+local watched = {} -- [model] = { X, Y, Left }
 Mover.Flags = 0
 
 function Mover.Watch(model)
@@ -162,28 +163,41 @@ end
 
 function Mover.Step(dt)
 	local step = math.max(dt or 0, 1 / 60)
-	local limit = S.MaxSpeed * step + S.Slack
 	for model, last in pairs(watched) do
 		local root = model.Parent and model:FindFirstChild("HumanoidRootPart")
 		if not root then
 			watched[model] = nil
 		else
 			local pos = root.Position
-			local lim = limit
-			-- a Knockout launch the server itself gave (Combat sets FastSpeed / FastUntil): allowed for its flight
+			local speed = S.MaxSpeed
+			-- a launch or dash the server itself gave (FastSpeed / FastUntil): allowed while it lasts
 			if (model:GetAttribute("FastUntil") or 0) > DuelConfig.Now() then
-				lim = math.max(limit, (model:GetAttribute("FastSpeed") or 0) * step + S.Slack)
+				speed = math.max(speed, model:GetAttribute("FastSpeed") or 0)
 			end
-			if last and last.Until then
+			local full = speed * S.Burst
+			local real = finite(pos.X) and finite(pos.Y) and finite(pos.Z)
+			if not real then
+				Mover.Flags += 1
+				local x = last and last.X or model:GetAttribute("OriginX") or 0
+				local y = last and last.Y or (model:GetAttribute("FloorY") or DuelConfig.Arena.FloorY) + DuelConfig.RootHeight()
+				root.CFrame = CFrame.new(x, y, 0)
+				root.AssemblyLinearVelocity = Vector3.zero
+			elseif last and last.Until then
 				if os.clock() >= last.Until then
 					watched[model] = false
 				end
-			elseif last and math.abs(pos.X - last.X) > lim then
-				Mover.Flags += 1
-				root.CFrame = CFrame.new(last.X, last.Y, 0)
-				root.AssemblyLinearVelocity = Vector3.zero
+			elseif last then
+				local moved = math.abs(pos.X - last.X)
+				last.Left = math.min(full, last.Left + speed * step)
+				if moved > last.Left then
+					Mover.Flags += 1
+					root.CFrame = CFrame.new(last.X, last.Y, 0)
+					root.AssemblyLinearVelocity = Vector3.zero
+				else
+					last.X, last.Y, last.Left = pos.X, pos.Y, last.Left - moved
+				end
 			else
-				watched[model] = { X = pos.X, Y = pos.Y }
+				watched[model] = { X = pos.X, Y = pos.Y, Left = full }
 			end
 		end
 	end

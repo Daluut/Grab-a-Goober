@@ -151,8 +151,17 @@ function Settings.Leave(player)
 end
 
 function Settings.Shutdown()
+	local left = 0
 	for player in pairs(loaded) do
-		task.spawn(write, player, true)
+		left += 1
+		task.spawn(function()
+			write(player, true)
+			left -= 1
+		end)
+	end
+	local t0 = os.clock()
+	while left > 0 and os.clock() - t0 < 25 do -- (the server closes as soon as this returns)
+		task.wait(0.1)
 	end
 end
 

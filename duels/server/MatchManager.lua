@@ -872,6 +872,20 @@ local function keepHonest(inst)
 				r.CFrame = CFrame.new(inst.OriginX + math.clamp(lx, -inst.HalfWidth, inst.HalfWidth), pos.Y, 0)
 				Security.Mover.Trust(m)
 			end
+			-- nobody floats out of reach: off the floor for longer than anything in the game lasts, it is set down
+			local S = DuelConfig.Security
+			inst.Air = inst.Air or {}
+			if pos.Y - DuelConfig.RootHeight() - inst.FloorY < S.AirHeight then
+				inst.Air[slot] = nil
+			else
+				inst.Air[slot] = inst.Air[slot] or now()
+				if now() - inst.Air[slot] > S.MaxAir then
+					inst.Air[slot] = nil
+					r.CFrame = CFrame.new(pos.X, inst.FloorY + DuelConfig.RootHeight(), 0)
+					r.AssemblyLinearVelocity = Vector3.zero
+					Security.Mover.Trust(m)
+				end
+			end
 		end
 	end
 end

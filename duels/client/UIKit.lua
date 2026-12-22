@@ -759,6 +759,11 @@ function Kit.fixed(t, longest)
 			end
 		end
 	end
+	if not fits[t] then -- (fit holds t, so a weak table alone would never let a destroyed label go)
+		t.Destroying:Connect(function()
+			fits[t] = nil
+		end)
+	end
 	fits[t] = fit
 	t:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	if not longest then

@@ -335,6 +335,16 @@ UDim2.__sub = function(a, b)
 end
 local Vector2 = simple("Vector2", { "X", "Y" })
 Vector2.zero = Vector2.new(0, 0)
+-- (like Roblox: two values that are the same are equal)
+Vector2.__eq = function(a, b)
+	return a.X == b.X and a.Y == b.Y
+end
+UDim.__eq = function(a, b)
+	return a.Scale == b.Scale and a.Offset == b.Offset
+end
+UDim2.__eq = function(a, b)
+	return a.X == b.X and a.Y == b.Y
+end
 Vector2.__add = function(a, b)
 	return Vector2.new(a.X + b.X, a.Y + b.Y)
 end
@@ -585,7 +595,7 @@ local DEFAULTS = {
 	end,
 }
 local InstMT = {}
-local ALL = {}
+local ALL = setmetatable({}, { __mode = "v" }) -- (weak: the stand-in must not keep destroyed objects alive, or the leak check sees itself)
 local function inst(class, props)
 	local o = setmetatable({ __props = {}, __children = {}, __attrs = {}, __signals = {}, __attrSignals = {}, __propSignals = {}, ClassName = class }, InstMT)
 	local p = o.__props
@@ -731,6 +741,9 @@ function methods:Destroy()
 	self.Parent = nil
 end
 methods.Remove = methods.Destroy
+function methods:IsFocused() -- (TextBox: nothing types here)
+	return false
+end
 function methods:ClearAllChildren()
 	for _, c in ipairs(self:GetChildren()) do
 		c:Destroy()
@@ -766,7 +779,11 @@ function methods:SetAttribute(k, v)
 	if tv == "function" or tv == "thread" or tv == "userdata" or (tv == "table" and (getmetatable(v) == nil or getmetatable(v) == InstMT)) then
 		error("SetAttribute: " .. k .. " cannot hold a " .. (tv == "table" and (getmetatable(v) == InstMT and "Instance" or "table") or tv), 2)
 	end
+	local same = self.__attrs[k] == v
 	self.__attrs[k] = v
+	if same then -- (like Roblox: writing the value already there tells nobody)
+		return
+	end
 	local s = self.__attrSignals[k]
 	if s then
 		s:Fire()
@@ -1147,9 +1164,10 @@ InstMT.__newindex = function(o, k, v)
 		return
 	end
 	if type(k) == "string" and k:sub(1, 2) ~= "__" then
+		local same = p[k] == v
 		p[k] = v
 		local s = rawget(o, "__propSignals")[k]
-		if s then
+		if s and not same then -- (like Roblox: writing the value already there tells nobody)
 			s:Fire()
 		end
 	else
@@ -3749,6 +3767,7 @@ DuelConfig.Party = {
 	CodeLength = 4,
 	CodeChars = "ACDEFHJKLMNPRTVWXY3479", -- no look-alikes (0/O, 1/I, 5/S ...)
 	InviteTime = 30, -- seconds an invite can be accepted
+	InviteGap = 10, -- seconds before the same player can be invited again by the same person (no pop-up spam)
 	Modes = { "1v1", "2v2" },
 	-- what a party is for, in the order of the lobby's tabs, and the words an invite uses
 	PlanOrder = { "Casual2", "Ranked2", "Private" },
@@ -3825,9 +3844,12 @@ DuelConfig.Security = {
 		Default = { 10, 20 },
 	},
 	MaxStringLength = 40,
-	-- a body its owner moves faster than this (studs/s, plus Slack studs per step) is put back where it was
-	MaxSpeed = 70,
-	Slack = 2,
+	-- a body its owner moves faster than this for longer than Burst seconds is put back where it was. (Burst is
+	-- what a slow connection saves up: its body stands still for a moment, then covers the ground at once)
+	MaxSpeed = 48, -- studs/s (a dash is 26; anything faster is announced by the server: FastSpeed)
+	Burst = 0.2,
+	MaxAir = 6, -- DUEL: seconds a body may stay off the floor before it is set down (nothing in the game keeps one up)
+	AirHeight = 2, -- studs above the floor that count as off it
 }
 
 
@@ -10990,6 +11012,11 @@ end
 function Fair.Start(inst)
 	local log = { Id = game.JobId .. "/" .. inst.Id, Mode = inst.Mode and inst.Mode.Id or inst.Kind, At = Fair.Now(), Players = {} }
 	inst.Log = log
+	for id, l in pairs(logs) do -- (old matches of people long gone)
+		if Fair.Now() - l.At > 3600 then
+			logs[id] = nil
+		end
+	end
 	local people = {}
 	for slot = 1, inst.Size or 2 do
 		local p = inst.Slots[slot]
@@ -11005,6 +11032,17 @@ function Fair.Start(inst)
 	for p, t in pairs(track) do
 		if logs[p.UserId] == log and t.Row then
 			net:FireClient(p, "People", { Match = log.Id, List = people })
+		end
+	end
+end
+
+-- back in their seat (a new Player object): watched again, on the line they had in the match's log
+function Fair.Watch(inst, player)
+	for _, row in ipairs(inst.Log and inst.Log.Players or {}) do
+		if row.Id == player.UserId then
+			logs[player.UserId] = inst.Log
+			track[player] = { Idle = 0, Acted = false, Row = row, Seconds = 0, Still = row.Still or 0 }
+			player:SetAttribute("AfkAt", 0)
 		end
 	end
 end
@@ -12280,8 +12318,16 @@ function Handlers.PartyStart(player)
 	if not pt or pt.Host ~= player or not pickReady(player) then
 		return
 	end
+	for _, p in ipairs(pt.Members) do
+		local t = Matchmaker.Of(p)
+		if t and t.Found then
+			Net:FireClient(player, "PartyNote", "A MATCH WAS FOUND FOR " .. p.DisplayName:upper())
+			return
+		end
+	end
 	picked(player)
-	for _, p in ipairs(pt.Members) do -- nobody stays in an arcade run or the tutorial
+	for _, p in ipairs(pt.Members) do -- nobody stays in line, in an arcade run or in the tutorial
+		Matchmaker.Leave(p)
 		if arcade[p] or Lessons.Of(p) then
 			arcade[p] = nil
 			Lessons.Stop(p)
@@ -12462,6 +12508,7 @@ MatchManager.Init(Net, {
 			end
 		end
 		Fair.Returned(player)
+		Fair.Watch(inst, player)
 	end,
 	MatchOver = function(inst, champ, seconds, forfeit)
 		if inst.Kind == "party" then
@@ -12563,7 +12610,7 @@ local function joinData(player)
 	end
 end
 
-Players.PlayerAdded:Connect(function(player)
+local function arrive(player)
 	player:SetAttribute("Slot", 0)
 	player:SetAttribute("MatchId", 0)
 	task.spawn(Settings.Load, player)
@@ -12573,7 +12620,8 @@ Players.PlayerAdded:Connect(function(player)
 	if not MatchManager.Return(player) then
 		task.spawn(CrossServer.Back, player)
 	end
-end)
+end
+Players.PlayerAdded:Connect(arrive)
 Players.PlayerRemoving:Connect(function(player)
 	-- a ranked disconnect keeps their place for a while (never when the whole server is going down)
 	local mid = MatchManager.Mid(player)
@@ -12593,11 +12641,9 @@ Players.PlayerRemoving:Connect(function(player)
 	lastPick[player] = nil
 	lastEmote[player] = nil
 end)
+-- whoever was here before this script (the first player of a match server or a party's new server often is)
 for _, p in ipairs(Players:GetPlayers()) do
-	p:SetAttribute("Slot", 0)
-	p:SetAttribute("MatchId", 0)
-	task.spawn(Settings.Load, p)
-	task.spawn(join, p)
+	arrive(p)
 end
 -- cosmetics changed in the shop: the body in the arena shows them too
 Profile.OnChanged = function(player)
@@ -12792,6 +12838,7 @@ end
 
 local function endRound(self, winnerSlot, result)
 	local st = self.st
+	st.Ended, st.RoundWinner, st.Result = now(), winnerSlot, result
 	set(self, "DuelRoundEnd", 0)
 	set(self, "DuelRoundWinner", winnerSlot)
 	set(self, "DuelResult", result)
@@ -12803,9 +12850,33 @@ local function endRound(self, winnerSlot, result)
 	phase(self, "ko")
 end
 
+-- a K.O. in the very same instant as the one that just ended the round: the winning side is down too, so nobody won
+-- it. A draw, played again
+function Match:BothDown(loser)
+	local st = self.st
+	local w = teamOf(slotOfBody(self, loser))
+	if w ~= st.RoundWinner then
+		return
+	end
+	for i, m in pairs(all(self)) do
+		if teamOf(i) == w and m ~= loser and (m:GetAttribute("Health") or 0) > 0 then
+			return -- (2V2: a teammate still stands)
+		end
+	end
+	st.Wins[w] -= 1
+	st.Perfects[w] -= st.Result == "PERFECT" and 1 or 0
+	st.RoundWinner, st.Result = 0, "DRAW"
+	set(self, "DuelWins" .. w, st.Wins[w])
+	set(self, "DuelRoundWinner", 0)
+	set(self, "DuelResult", "DRAW")
+end
+
 -- a K.O. during a match round
 function Match:OnKo(loser, winner)
 	local st = self.st
+	if st.Phase == "ko" and not st.Knockout and now() - st.Ended < 0.008 then
+		self:BothDown(loser)
+	end
 	if st.Phase ~= "fight" then
 		return st.Phase ~= "none" and st.Phase ~= "training"
 	end
@@ -14004,6 +14075,20 @@ local function keepHonest(inst)
 				r.CFrame = CFrame.new(inst.OriginX + math.clamp(lx, -inst.HalfWidth, inst.HalfWidth), pos.Y, 0)
 				Security.Mover.Trust(m)
 			end
+			-- nobody floats out of reach: off the floor for longer than anything in the game lasts, it is set down
+			local S = DuelConfig.Security
+			inst.Air = inst.Air or {}
+			if pos.Y - DuelConfig.RootHeight() - inst.FloorY < S.AirHeight then
+				inst.Air[slot] = nil
+			else
+				inst.Air[slot] = inst.Air[slot] or now()
+				if now() - inst.Air[slot] > S.MaxAir then
+					inst.Air[slot] = nil
+					r.CFrame = CFrame.new(pos.X, inst.FloorY + DuelConfig.RootHeight(), 0)
+					r.AssemblyLinearVelocity = Vector3.zero
+					Security.Mover.Trust(m)
+				end
+			end
 		end
 	end
 end
@@ -14390,6 +14475,7 @@ local net, MM
 local parties = {} -- [code] = party
 local of = {} -- [player] = party
 local invites = {} -- [player] = { [code] = expires (os.clock) }
+local asked = {} -- [player] = { [userId they invited] = when }
 
 local function members(pt)
 	return pt.Members
@@ -14533,6 +14619,14 @@ function Party.Invite(p, userId)
 	if not target or target == p or of[target] == pt or #pt.Members >= P.Max then
 		return false
 	end
+	-- one at a time from each player, and a pause after it (accepted, turned down or ignored): no pop-up spam
+	local last = asked[p] and asked[p][userId]
+	if last and os.clock() - last < P.InviteGap then
+		net:FireClient(p, "PartyNote", "YOU JUST INVITED " .. target.DisplayName:upper())
+		return false
+	end
+	asked[p] = asked[p] or {}
+	asked[p][userId] = os.clock()
 	invites[target] = invites[target] or {}
 	invites[target][pt.Code] = os.clock() + P.InviteTime
 	net:FireClient(target, "PartyInvite", { Code = pt.Code, From = p.DisplayName, Plan = pt.Plan, Mode = pt.Mode })
@@ -14745,7 +14839,7 @@ function Party.Arrived(p, data)
 end
 
 function Party.PlayerRemoving(p)
-	invites[p] = nil
+	invites[p], asked[p] = nil, nil
 	Party.Leave(p)
 end
 
@@ -14811,6 +14905,8 @@ for _, k in ipairs(SLOTS) do
 end
 local net
 local data, dirty, lastWrite, loaded = {}, {}, {}, {}
+local receipts = {} -- [player] = true while a Robux receipt is being saved
+local leaving = {} -- [userId] = last saves still going out
 
 -- v1 records had no SchemaVersion; every field is kept as it was. v3 adds Passes and Receipts (empty).
 local function migrate(t)
@@ -15175,24 +15271,45 @@ end
 -- Already seen -> "granted" again without granting. Not loaded, or the save failed -> "retry" (rolled back:
 -- Roblox sends the receipt again later, so it is never lost and never doubled).
 function Profile.Receipt(player, purchaseId, apply)
-	local d = data[player]
 	if type(purchaseId) ~= "string" or purchaseId == "" then
 		return "retry"
 	end
+	while receipts[player] do -- one at a time: the one before may still be saving, and may yet be rolled back
+		task.wait(0.1)
+	end
+	local d = data[player]
 	if not d or not loaded[player] then
 		return "retry"
 	end
 	if d.Receipts[purchaseId] then
 		return "granted"
 	end
+	receipts[player] = true
 	local before = { Coins = d.Coins, Owned = table.clone(d.Owned), Log = table.clone(d.Log), Season = Profile.CleanSeason(d.Season) }
 	local ok = pcall(apply, d)
+	-- exactly what it gave: only that is taken back (they may earn coins or items while it saves)
+	local coins, new = d.Coins - before.Coins, {}
+	for id in pairs(d.Owned) do
+		if not before.Owned[id] then
+			new[id] = true
+		end
+	end
 	if ok then
 		d.Receipts[purchaseId] = os.time()
 		ok = write(player) == true
 	end
+	receipts[player] = nil
 	if not ok then
-		d.Coins, d.Owned, d.Log, d.Season = before.Coins, before.Owned, before.Log, before.Season
+		d.Coins = math.max(0, d.Coins - coins)
+		for id in pairs(new) do
+			d.Owned[id] = nil
+		end
+		for i = #d.Log, 1, -1 do
+			if not table.find(before.Log, d.Log[i]) and (d.Log[i].R:sub(1, 6) == "robux:" or d.Log[i].R:sub(1, 7) == "refund:") then
+				table.remove(d.Log, i)
+			end
+		end
+		d.Season = before.Season
 		d.Receipts[purchaseId] = nil
 		publish(player)
 		return "retry"
@@ -15202,6 +15319,11 @@ function Profile.Receipt(player, purchaseId, apply)
 end
 
 function Profile.Load(player)
+	-- back on the same server while their last save is still going out: wait for it, or we would read the old record
+	local t0 = os.clock()
+	while leaving[player.UserId] and os.clock() - t0 < 30 do
+		task.wait(0.2)
+	end
 	local ok, saved = store:Load(player.UserId)
 	if not player.Parent then
 		if ok then
@@ -15496,8 +15618,12 @@ end
 
 function Profile.Leave(player)
 	if data[player] then
+		local id = player.UserId
+		leaving[id] = (leaving[id] or 0) + 1
 		write(player, true) -- always on leave: also gives the session lock back
+		leaving[id] = leaving[id] > 1 and leaving[id] - 1 or nil
 	end
+	receipts[player] = nil
 	data[player], dirty[player], lastWrite[player], loaded[player] = nil, nil, nil, nil
 end
 
@@ -17474,12 +17600,13 @@ function Validate.Map(v, training)
 	return v
 end
 
--- MOVER: bodies a player's machine moves. Each step the server compares the root's X with where it was;
--- a jump faster than MaxSpeed (plus Slack) puts it back. Trust(model) after the server itself moves a body.
+-- MOVER: bodies a player's machine moves. Every body has an allowance of ground it may cover, refilled at MaxSpeed
+-- studs a second and never more than Burst seconds of it; a move the allowance does not cover puts it back. A place
+-- that is not a number (a broken or cheating machine) is never believed. Trust(model) after the server itself moves a body.
 -- A body the server launched (attributes FastSpeed, FastUntil) may move that fast until FastUntil.
 local Mover = {}
 Security.Mover = Mover
-local watched = {} -- [model] = { X, Y }
+local watched = {} -- [model] = { X, Y, Left }
 Mover.Flags = 0
 
 function Mover.Watch(model)
@@ -17500,28 +17627,41 @@ end
 
 function Mover.Step(dt)
 	local step = math.max(dt or 0, 1 / 60)
-	local limit = S.MaxSpeed * step + S.Slack
 	for model, last in pairs(watched) do
 		local root = model.Parent and model:FindFirstChild("HumanoidRootPart")
 		if not root then
 			watched[model] = nil
 		else
 			local pos = root.Position
-			local lim = limit
-			-- a Knockout launch the server itself gave (Combat sets FastSpeed / FastUntil): allowed for its flight
+			local speed = S.MaxSpeed
+			-- a launch or dash the server itself gave (FastSpeed / FastUntil): allowed while it lasts
 			if (model:GetAttribute("FastUntil") or 0) > DuelConfig.Now() then
-				lim = math.max(limit, (model:GetAttribute("FastSpeed") or 0) * step + S.Slack)
+				speed = math.max(speed, model:GetAttribute("FastSpeed") or 0)
 			end
-			if last and last.Until then
+			local full = speed * S.Burst
+			local real = finite(pos.X) and finite(pos.Y) and finite(pos.Z)
+			if not real then
+				Mover.Flags += 1
+				local x = last and last.X or model:GetAttribute("OriginX") or 0
+				local y = last and last.Y or (model:GetAttribute("FloorY") or DuelConfig.Arena.FloorY) + DuelConfig.RootHeight()
+				root.CFrame = CFrame.new(x, y, 0)
+				root.AssemblyLinearVelocity = Vector3.zero
+			elseif last and last.Until then
 				if os.clock() >= last.Until then
 					watched[model] = false
 				end
-			elseif last and math.abs(pos.X - last.X) > lim then
-				Mover.Flags += 1
-				root.CFrame = CFrame.new(last.X, last.Y, 0)
-				root.AssemblyLinearVelocity = Vector3.zero
+			elseif last then
+				local moved = math.abs(pos.X - last.X)
+				last.Left = math.min(full, last.Left + speed * step)
+				if moved > last.Left then
+					Mover.Flags += 1
+					root.CFrame = CFrame.new(last.X, last.Y, 0)
+					root.AssemblyLinearVelocity = Vector3.zero
+				else
+					last.X, last.Y, last.Left = pos.X, pos.Y, last.Left - moved
+				end
 			else
-				watched[model] = { X = pos.X, Y = pos.Y }
+				watched[model] = { X = pos.X, Y = pos.Y, Left = full }
 			end
 		end
 	end
@@ -17682,8 +17822,17 @@ function Settings.Leave(player)
 end
 
 function Settings.Shutdown()
+	local left = 0
 	for player in pairs(loaded) do
-		task.spawn(write, player, true)
+		left += 1
+		task.spawn(function()
+			write(player, true)
+			left -= 1
+		end)
+	end
+	local t0 = os.clock()
+	while left > 0 and os.clock() - t0 < 25 do -- (the server closes as soon as this returns)
+		task.wait(0.1)
 	end
 end
 
@@ -38342,6 +38491,11 @@ end
 
 -- keep fn's drawing fitted to o
 local function follow(o, fn)
+	if not all[o] then -- (fn holds o, so a weak table alone would never let a destroyed one go)
+		o.Destroying:Connect(function()
+			all[o] = nil
+		end)
+	end
 	all[o] = fn
 	o:GetPropertyChangedSignal("AbsoluteSize"):Connect(fn)
 	Theme.Stale = true
@@ -38783,7 +38937,7 @@ function Theme.Refit()
 				for i = #g.Items, 1, -1 do
 					if every or i % 12 == turn then
 						local o = g.Items[i]
-						if o.Parent then
+						if all[o] and o.Parent then
 							all[o]()
 						else
 							all[o] = nil
@@ -40818,6 +40972,11 @@ function Kit.fixed(t, longest)
 			end
 		end
 	end
+	if not fits[t] then -- (fit holds t, so a weak table alone would never let a destroyed label go)
+		t.Destroying:Connect(function()
+			fits[t] = nil
+		end)
+	end
 	fits[t] = fit
 	t:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	if not longest then
@@ -42571,7 +42730,7 @@ do -- with no image (ID 0) the same logo is drawn in type, with a sword cut and 
 	local tl = LogoM.Build(p1.PlayerGui, { Size = E.UDim2.fromOffset(400, 200) })
 	check(tl.Title.Text == "CLASH" and tl.Kicker.Text == "PIXEL" and tl:FindFirstChild("Brush") ~= nil and tl:FindFirstChild("Slash0") == nil, "logo in type until the image is uploaded, on a brush stroke (no cut across the word)")
 	local shine0 = tl.Title.Shine.Offset
-	LogoM.Step(tl, 1.3)
+	LogoM.Step(tl, LogoM.ShineTime * 0.5)
 	check(tl.Title.Shine.Offset ~= shine0, "logo shine sweeps")
 	tl:Destroy()
 	DuelConfig.Art.Logo = keep
@@ -42602,8 +42761,12 @@ local cam0 = E.workspace.CurrentCamera.CFrame.Position.X
 E.__STEP(1)
 check(E.workspace.CurrentCamera.CFrame.Position.X ~= cam0, "menu camera pans for parallax")
 local fo = msr.Showcase.Bout.Fighter.ImageRectOffset
-E.__STEP(0.3)
-check(msr.Showcase.Bout.Fighter.ImageRectOffset ~= fo, "menu fighter animates")
+local moved = false
+for _ = 1, 180 do -- (a finished bout holds its last pose for a few seconds)
+	E.__STEP(1 / 31)
+	moved = moved or msr.Showcase.Bout.Fighter.ImageRectOffset ~= fo
+end
+check(moved, "menu fighter animates")
 check(msr.Showcase.Bout.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "nearest-neighbour scaling")
 local bout = Menu.Screens.Main.Bout
 check(msr.Showcase.Bout:FindFirstChild("Rival") ~= nil and bout.A ~= bout.B, "home screen bout: two different fighters")
@@ -44663,6 +44826,35 @@ do
 		E.__STEP(1 / 30)
 	end
 	check(Sec.Mover.Flags == flags + 1 and r.Position.X > x0 + 7, "walking speed is never flagged")
+	-- a slow connection: still for 0.15 s, then the ground of it at once; sliding for good is not that
+	flags = Sec.Mover.Flags
+	r.CFrame = E.CFrame.new(0 + (many[1]:GetAttribute("MatchX") or 0), r.Position.Y, 0)
+	Sec.Mover.Trust(many[1].Character)
+	for _ = 1, 4 do
+		E.__STEP(0.15)
+		r.CFrame = E.CFrame.new(r.Position.X + 26 * 0.15, r.Position.Y, 0)
+		E.__STEP(1 / 31)
+	end
+	check(Sec.Mover.Flags == flags, "a dash that arrives in jumps (a slow connection) is not flagged")
+	r.CFrame = E.CFrame.new(-15 + (many[1]:GetAttribute("MatchX") or 0), r.Position.Y, 0)
+	Sec.Mover.Trust(many[1].Character)
+	E.__STEP(1 / 31)
+	for _ = 1, 10 do
+		r.CFrame = E.CFrame.new(r.Position.X + 2.9, r.Position.Y, 0) -- (87 studs/s: under the old check's slack)
+		E.__STEP(1 / 31)
+	end
+	check(Sec.Mover.Flags > flags, "a body that keeps sliding faster than any move is put back")
+	r.CFrame = E.CFrame.new(0 / 0, r.Position.Y, 0)
+	E.__STEP(1 / 31)
+	check(r.Position.X == r.Position.X and math.abs(r.Position.X - (many[1]:GetAttribute("MatchX") or 0)) < 20, "a place that is not a number is never believed")
+	local floorY = r.Position.Y
+	for _ = 1, 10 * (DuelConfig.Security.MaxAir + 1) do
+		if r.Position.Y > floorY + 5 or _ < 3 then
+			r.CFrame = E.CFrame.new(r.Position.X, floorY + 8, 0)
+		end
+		E.__STEP(0.1)
+	end
+	check(r.Position.Y < floorY + 1, "a body that floats out of reach is set back on the floor")
 	DuelConfig.Security.MaxSpeed = 1e9
 	errors("security")
 end
@@ -46527,6 +46719,34 @@ do
 	local before = ProfileM.Get(buyer).Coins
 	check(receipt("r-4") == Dec.NotProcessedYet and ProfileM.Get(buyer).Coins == before and not ProfileM.Get(buyer).Receipts["r-4"], "a failed save: not processed yet, and the grant is rolled back")
 	store.Fail = 0
+	-- two at once, the first one's save fails: the second is kept whole, and coins earned meanwhile are not lost
+	do
+		store.Fail = 99
+		local a, b
+		E.task.spawn(function()
+			a = Purch.ProcessReceipt({ PlayerId = 901, ProductId = 1111, PurchaseId = "r-6", CurrencySpent = 1 })
+		end)
+		E.task.spawn(function()
+			b = Purch.ProcessReceipt({ PlayerId = 901, ProductId = 1111, PurchaseId = "r-7", CurrencySpent = 1 })
+		end)
+		check(b == nil, "a second receipt waits for the first")
+		ProfileM.Grant(buyer, 5, "test")
+		for _ = 1, 200 do
+			if a then
+				break
+			end
+			E.__STEP(0.1)
+		end
+		store.Fail = 0
+		for _ = 1, 200 do
+			if b then
+				break
+			end
+			E.__STEP(0.1)
+		end
+		check(a == Dec.NotProcessedYet and b == Dec.PurchaseGranted and ProfileM.Get(buyer).Coins == before + 5 + PR.Coins[1].Coins, "the failed one is taken back, the other and the coins earned meanwhile stay (" .. ProfileM.Get(buyer).Coins - before .. ")")
+		before = ProfileM.Get(buyer).Coins
+	end
 	check(receipt("r-4") == Dec.PurchaseGranted and ProfileM.Get(buyer).Coins == before + PR.Coins[1].Coins, "Roblox retries it later: granted once")
 	-- a profile that did not load never takes a receipt
 	store.Fail = 99
@@ -48535,6 +48755,42 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 		Net.OnServerEvent:Fire(p, "Leave")
 	end
 	E.__STEP(0.6)
+	-- BOTH DOWN IN THE SAME INSTANT: a draw, whoever was counted first; a blow a moment later changes nothing
+	for _, gap in ipairs({ 0, 0.1 }) do
+		send(p1, "VsCpu", 1, "Easy", 2, 1)
+		E.__STEP(DuelConfig.Rounds.VersusTime + DuelConfig.Rounds.EntranceTime + DuelConfig.Rounds.IntroTime + 0.2)
+		local inst = MM.Of(p1)
+		local me, foe
+		for _, m in ipairs(E.workspace:GetChildren()) do
+			if m:GetAttribute("MatchId") == inst.Folder:GetAttribute("MatchId") and m:GetAttribute("Slot") then
+				if m:GetAttribute("Slot") == 1 then
+					me = m
+				elseif m:GetAttribute("Slot") == 2 then
+					foe = m
+				end
+			end
+		end
+		local f = inst.Folder
+		check(me and foe and f:GetAttribute("DuelPhase") == "fight", "(a round is on)")
+		foe:SetAttribute("Health", 0)
+		inst.Match:OnKo(foe, me)
+		check(f:GetAttribute("DuelWins1") == 1 and f:GetAttribute("DuelRoundWinner") == 1, "(the first one down)")
+		if gap > 0 then
+			E.__STEP(gap)
+		end
+		me:SetAttribute("Health", 0)
+		inst.Match:OnKo(me, foe)
+		if gap == 0 then
+			check(f:GetAttribute("DuelWins1") == 0 and f:GetAttribute("DuelRoundWinner") == 0 and f:GetAttribute("DuelResult") == "DRAW", "both down in the same instant: a DRAW, no round for anyone")
+			E.__STEP(DuelConfig.Rounds.KoTime + DuelConfig.Rounds.IntroTime + 1)
+			check(f:GetAttribute("DuelPhase") == "fight" and (f:GetAttribute("DuelWins1") or 0) == 0 and (f:GetAttribute("DuelWins2") or 0) == 0, "and it is played again")
+		else
+			check(f:GetAttribute("DuelWins1") == 1 and f:GetAttribute("DuelRoundWinner") == 1, "a moment later: the round stays won")
+		end
+		send(p1, "Leave")
+		E.__STEP(1)
+	end
+	errors("both down")
 	local PartyS = env.require(sfolder.Party)
 	local SparringS = env.require(sfolder.Sparring)
 	local InputC = env.require(cfolder.Input)
@@ -48573,6 +48829,10 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 	E.__STEP(0.5)
 	send(pa[1], "PartyStart")
 	check(MM.Of(pa[1]) == nil, "1V1 refuses three players")
+	-- a member still waiting in an online line when the party's own match starts is taken out of that line
+	E.__STEP(DuelConfig.PickCooldown)
+	send(pa[2], "Queue", "Casual1", 2)
+	check(env.require(sfolder.Matchmaker).Of(pa[2]) ~= nil, "(a party member waits for a casual match)")
 	send(pa[2], "PartyMode", "2v2")
 	check(pt.Mode == "1v1", "only the host picks the mode")
 	send(pa[1], "PartyMode", "3v3")
@@ -48581,6 +48841,7 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 	E.__STEP(0.5)
 	send(pa[1], "PartyStart")
 	inst = MM.Of(pa[1])
+	check(env.require(sfolder.Matchmaker).Of(pa[2]) == nil and pa[2]:GetAttribute("Queue") == "", "the party's match starts: nobody in it is still in line (they would have been pulled out half way)")
 	check(inst and inst.Size == 4 and inst.Folder:GetAttribute("Size") == 4 and pa[3]:GetAttribute("Slot") == 3 and pa[3]:GetAttribute("Side") == 1
 		and pa[2]:GetAttribute("Slot") == 2, "2V2: left team in slots 1 and 3, right team in 2 and 4")
 	local cpu = inst.Slots[4] and inst.Slots[4].Character
@@ -48882,6 +49143,8 @@ do -- PARTY on screen: PLAY > PARTY, create, a friend joins, 2V2 with a CPU seat
 	local over = p1.PlayerGui:FindFirstChild("DuelOver")
 	local UiCheck = env.require(cfolder.UiCheck)
 	local WORDS = { Casual2 = "INVITED YOU TO CASUAL 2V2", Ranked2 = "INVITED YOU TO RANKED 2V2", Private = "INVITED YOU TO A PRIVATE MATCH" }
+	local keepGap = DuelConfig.Party.InviteGap
+	DuelConfig.Party.InviteGap = 0
 	send(friend, "PartyCreate")
 	local fcode = PartyS.Of(friend).Code
 	for _, where in ipairs({ "Main", "Game" }) do
@@ -48939,6 +49202,10 @@ do -- PARTY on screen: PLAY > PARTY, create, a friend joins, 2V2 with a CPU seat
 	click(pop.Btn_DECLINE)
 	E.__STEP(0.1)
 	check(over:FindFirstChild("PartyInvite") == nil and PartyS.Of(p1) == nil, "DECLINE: not in the party")
+	DuelConfig.Party.InviteGap = keepGap
+	send(friend, "PartyInvite", p1.UserId)
+	E.__STEP(0.1)
+	check(over:FindFirstChild("PartyInvite") == nil, "turned down: the same player cannot pop it up again at once")
 	Net.OnServerEvent:Fire(friend, "PartyLeave")
 	Menu.Go("Main")
 	settle()

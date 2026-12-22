@@ -853,7 +853,7 @@ do -- with no image (ID 0) the same logo is drawn in type, with a sword cut and 
 	local tl = LogoM.Build(p1.PlayerGui, { Size = E.UDim2.fromOffset(400, 200) })
 	check(tl.Title.Text == "CLASH" and tl.Kicker.Text == "PIXEL" and tl:FindFirstChild("Brush") ~= nil and tl:FindFirstChild("Slash0") == nil, "logo in type until the image is uploaded, on a brush stroke (no cut across the word)")
 	local shine0 = tl.Title.Shine.Offset
-	LogoM.Step(tl, 1.3)
+	LogoM.Step(tl, LogoM.ShineTime * 0.5)
 	check(tl.Title.Shine.Offset ~= shine0, "logo shine sweeps")
 	tl:Destroy()
 	DuelConfig.Art.Logo = keep
@@ -884,8 +884,12 @@ local cam0 = E.workspace.CurrentCamera.CFrame.Position.X
 E.__STEP(1)
 check(E.workspace.CurrentCamera.CFrame.Position.X ~= cam0, "menu camera pans for parallax")
 local fo = msr.Showcase.Bout.Fighter.ImageRectOffset
-E.__STEP(0.3)
-check(msr.Showcase.Bout.Fighter.ImageRectOffset ~= fo, "menu fighter animates")
+local moved = false
+for _ = 1, 180 do -- (a finished bout holds its last pose for a few seconds)
+	E.__STEP(1 / 31)
+	moved = moved or msr.Showcase.Bout.Fighter.ImageRectOffset ~= fo
+end
+check(moved, "menu fighter animates")
 check(msr.Showcase.Bout.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "nearest-neighbour scaling")
 local bout = Menu.Screens.Main.Bout
 check(msr.Showcase.Bout:FindFirstChild("Rival") ~= nil and bout.A ~= bout.B, "home screen bout: two different fighters")
@@ -2945,6 +2949,35 @@ do
 		E.__STEP(1 / 30)
 	end
 	check(Sec.Mover.Flags == flags + 1 and r.Position.X > x0 + 7, "walking speed is never flagged")
+	-- a slow connection: still for 0.15 s, then the ground of it at once; sliding for good is not that
+	flags = Sec.Mover.Flags
+	r.CFrame = E.CFrame.new(0 + (many[1]:GetAttribute("MatchX") or 0), r.Position.Y, 0)
+	Sec.Mover.Trust(many[1].Character)
+	for _ = 1, 4 do
+		E.__STEP(0.15)
+		r.CFrame = E.CFrame.new(r.Position.X + 26 * 0.15, r.Position.Y, 0)
+		E.__STEP(1 / 31)
+	end
+	check(Sec.Mover.Flags == flags, "a dash that arrives in jumps (a slow connection) is not flagged")
+	r.CFrame = E.CFrame.new(-15 + (many[1]:GetAttribute("MatchX") or 0), r.Position.Y, 0)
+	Sec.Mover.Trust(many[1].Character)
+	E.__STEP(1 / 31)
+	for _ = 1, 10 do
+		r.CFrame = E.CFrame.new(r.Position.X + 2.9, r.Position.Y, 0) -- (87 studs/s: under the old check's slack)
+		E.__STEP(1 / 31)
+	end
+	check(Sec.Mover.Flags > flags, "a body that keeps sliding faster than any move is put back")
+	r.CFrame = E.CFrame.new(0 / 0, r.Position.Y, 0)
+	E.__STEP(1 / 31)
+	check(r.Position.X == r.Position.X and math.abs(r.Position.X - (many[1]:GetAttribute("MatchX") or 0)) < 20, "a place that is not a number is never believed")
+	local floorY = r.Position.Y
+	for _ = 1, 10 * (DuelConfig.Security.MaxAir + 1) do
+		if r.Position.Y > floorY + 5 or _ < 3 then
+			r.CFrame = E.CFrame.new(r.Position.X, floorY + 8, 0)
+		end
+		E.__STEP(0.1)
+	end
+	check(r.Position.Y < floorY + 1, "a body that floats out of reach is set back on the floor")
 	DuelConfig.Security.MaxSpeed = 1e9
 	errors("security")
 end
@@ -4809,6 +4842,34 @@ do
 	local before = ProfileM.Get(buyer).Coins
 	check(receipt("r-4") == Dec.NotProcessedYet and ProfileM.Get(buyer).Coins == before and not ProfileM.Get(buyer).Receipts["r-4"], "a failed save: not processed yet, and the grant is rolled back")
 	store.Fail = 0
+	-- two at once, the first one's save fails: the second is kept whole, and coins earned meanwhile are not lost
+	do
+		store.Fail = 99
+		local a, b
+		E.task.spawn(function()
+			a = Purch.ProcessReceipt({ PlayerId = 901, ProductId = 1111, PurchaseId = "r-6", CurrencySpent = 1 })
+		end)
+		E.task.spawn(function()
+			b = Purch.ProcessReceipt({ PlayerId = 901, ProductId = 1111, PurchaseId = "r-7", CurrencySpent = 1 })
+		end)
+		check(b == nil, "a second receipt waits for the first")
+		ProfileM.Grant(buyer, 5, "test")
+		for _ = 1, 200 do
+			if a then
+				break
+			end
+			E.__STEP(0.1)
+		end
+		store.Fail = 0
+		for _ = 1, 200 do
+			if b then
+				break
+			end
+			E.__STEP(0.1)
+		end
+		check(a == Dec.NotProcessedYet and b == Dec.PurchaseGranted and ProfileM.Get(buyer).Coins == before + 5 + PR.Coins[1].Coins, "the failed one is taken back, the other and the coins earned meanwhile stay (" .. ProfileM.Get(buyer).Coins - before .. ")")
+		before = ProfileM.Get(buyer).Coins
+	end
 	check(receipt("r-4") == Dec.PurchaseGranted and ProfileM.Get(buyer).Coins == before + PR.Coins[1].Coins, "Roblox retries it later: granted once")
 	-- a profile that did not load never takes a receipt
 	store.Fail = 99
@@ -6817,6 +6878,42 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 		Net.OnServerEvent:Fire(p, "Leave")
 	end
 	E.__STEP(0.6)
+	-- BOTH DOWN IN THE SAME INSTANT: a draw, whoever was counted first; a blow a moment later changes nothing
+	for _, gap in ipairs({ 0, 0.1 }) do
+		send(p1, "VsCpu", 1, "Easy", 2, 1)
+		E.__STEP(DuelConfig.Rounds.VersusTime + DuelConfig.Rounds.EntranceTime + DuelConfig.Rounds.IntroTime + 0.2)
+		local inst = MM.Of(p1)
+		local me, foe
+		for _, m in ipairs(E.workspace:GetChildren()) do
+			if m:GetAttribute("MatchId") == inst.Folder:GetAttribute("MatchId") and m:GetAttribute("Slot") then
+				if m:GetAttribute("Slot") == 1 then
+					me = m
+				elseif m:GetAttribute("Slot") == 2 then
+					foe = m
+				end
+			end
+		end
+		local f = inst.Folder
+		check(me and foe and f:GetAttribute("DuelPhase") == "fight", "(a round is on)")
+		foe:SetAttribute("Health", 0)
+		inst.Match:OnKo(foe, me)
+		check(f:GetAttribute("DuelWins1") == 1 and f:GetAttribute("DuelRoundWinner") == 1, "(the first one down)")
+		if gap > 0 then
+			E.__STEP(gap)
+		end
+		me:SetAttribute("Health", 0)
+		inst.Match:OnKo(me, foe)
+		if gap == 0 then
+			check(f:GetAttribute("DuelWins1") == 0 and f:GetAttribute("DuelRoundWinner") == 0 and f:GetAttribute("DuelResult") == "DRAW", "both down in the same instant: a DRAW, no round for anyone")
+			E.__STEP(DuelConfig.Rounds.KoTime + DuelConfig.Rounds.IntroTime + 1)
+			check(f:GetAttribute("DuelPhase") == "fight" and (f:GetAttribute("DuelWins1") or 0) == 0 and (f:GetAttribute("DuelWins2") or 0) == 0, "and it is played again")
+		else
+			check(f:GetAttribute("DuelWins1") == 1 and f:GetAttribute("DuelRoundWinner") == 1, "a moment later: the round stays won")
+		end
+		send(p1, "Leave")
+		E.__STEP(1)
+	end
+	errors("both down")
 	local PartyS = env.require(sfolder.Party)
 	local SparringS = env.require(sfolder.Sparring)
 	local InputC = env.require(cfolder.Input)
@@ -6855,6 +6952,10 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 	E.__STEP(0.5)
 	send(pa[1], "PartyStart")
 	check(MM.Of(pa[1]) == nil, "1V1 refuses three players")
+	-- a member still waiting in an online line when the party's own match starts is taken out of that line
+	E.__STEP(DuelConfig.PickCooldown)
+	send(pa[2], "Queue", "Casual1", 2)
+	check(env.require(sfolder.Matchmaker).Of(pa[2]) ~= nil, "(a party member waits for a casual match)")
 	send(pa[2], "PartyMode", "2v2")
 	check(pt.Mode == "1v1", "only the host picks the mode")
 	send(pa[1], "PartyMode", "3v3")
@@ -6863,6 +6964,7 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 	E.__STEP(0.5)
 	send(pa[1], "PartyStart")
 	inst = MM.Of(pa[1])
+	check(env.require(sfolder.Matchmaker).Of(pa[2]) == nil and pa[2]:GetAttribute("Queue") == "", "the party's match starts: nobody in it is still in line (they would have been pulled out half way)")
 	check(inst and inst.Size == 4 and inst.Folder:GetAttribute("Size") == 4 and pa[3]:GetAttribute("Slot") == 3 and pa[3]:GetAttribute("Side") == 1
 		and pa[2]:GetAttribute("Slot") == 2, "2V2: left team in slots 1 and 3, right team in 2 and 4")
 	local cpu = inst.Slots[4] and inst.Slots[4].Character
@@ -7164,6 +7266,8 @@ do -- PARTY on screen: PLAY > PARTY, create, a friend joins, 2V2 with a CPU seat
 	local over = p1.PlayerGui:FindFirstChild("DuelOver")
 	local UiCheck = env.require(cfolder.UiCheck)
 	local WORDS = { Casual2 = "INVITED YOU TO CASUAL 2V2", Ranked2 = "INVITED YOU TO RANKED 2V2", Private = "INVITED YOU TO A PRIVATE MATCH" }
+	local keepGap = DuelConfig.Party.InviteGap
+	DuelConfig.Party.InviteGap = 0
 	send(friend, "PartyCreate")
 	local fcode = PartyS.Of(friend).Code
 	for _, where in ipairs({ "Main", "Game" }) do
@@ -7221,6 +7325,10 @@ do -- PARTY on screen: PLAY > PARTY, create, a friend joins, 2V2 with a CPU seat
 	click(pop.Btn_DECLINE)
 	E.__STEP(0.1)
 	check(over:FindFirstChild("PartyInvite") == nil and PartyS.Of(p1) == nil, "DECLINE: not in the party")
+	DuelConfig.Party.InviteGap = keepGap
+	send(friend, "PartyInvite", p1.UserId)
+	E.__STEP(0.1)
+	check(over:FindFirstChild("PartyInvite") == nil, "turned down: the same player cannot pop it up again at once")
 	Net.OnServerEvent:Fire(friend, "PartyLeave")
 	Menu.Go("Main")
 	settle()

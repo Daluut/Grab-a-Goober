@@ -335,6 +335,16 @@ UDim2.__sub = function(a, b)
 end
 local Vector2 = simple("Vector2", { "X", "Y" })
 Vector2.zero = Vector2.new(0, 0)
+-- (like Roblox: two values that are the same are equal)
+Vector2.__eq = function(a, b)
+	return a.X == b.X and a.Y == b.Y
+end
+UDim.__eq = function(a, b)
+	return a.Scale == b.Scale and a.Offset == b.Offset
+end
+UDim2.__eq = function(a, b)
+	return a.X == b.X and a.Y == b.Y
+end
 Vector2.__add = function(a, b)
 	return Vector2.new(a.X + b.X, a.Y + b.Y)
 end
@@ -585,7 +595,7 @@ local DEFAULTS = {
 	end,
 }
 local InstMT = {}
-local ALL = {}
+local ALL = setmetatable({}, { __mode = "v" }) -- (weak: the stand-in must not keep destroyed objects alive, or the leak check sees itself)
 local function inst(class, props)
 	local o = setmetatable({ __props = {}, __children = {}, __attrs = {}, __signals = {}, __attrSignals = {}, __propSignals = {}, ClassName = class }, InstMT)
 	local p = o.__props
@@ -731,6 +741,9 @@ function methods:Destroy()
 	self.Parent = nil
 end
 methods.Remove = methods.Destroy
+function methods:IsFocused() -- (TextBox: nothing types here)
+	return false
+end
 function methods:ClearAllChildren()
 	for _, c in ipairs(self:GetChildren()) do
 		c:Destroy()
@@ -766,7 +779,11 @@ function methods:SetAttribute(k, v)
 	if tv == "function" or tv == "thread" or tv == "userdata" or (tv == "table" and (getmetatable(v) == nil or getmetatable(v) == InstMT)) then
 		error("SetAttribute: " .. k .. " cannot hold a " .. (tv == "table" and (getmetatable(v) == InstMT and "Instance" or "table") or tv), 2)
 	end
+	local same = self.__attrs[k] == v
 	self.__attrs[k] = v
+	if same then -- (like Roblox: writing the value already there tells nobody)
+		return
+	end
 	local s = self.__attrSignals[k]
 	if s then
 		s:Fire()
@@ -1147,9 +1164,10 @@ InstMT.__newindex = function(o, k, v)
 		return
 	end
 	if type(k) == "string" and k:sub(1, 2) ~= "__" then
+		local same = p[k] == v
 		p[k] = v
 		local s = rawget(o, "__propSignals")[k]
-		if s then
+		if s and not same then -- (like Roblox: writing the value already there tells nobody)
 			s:Fire()
 		end
 	else

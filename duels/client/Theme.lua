@@ -52,6 +52,11 @@ end
 
 -- keep fn's drawing fitted to o
 local function follow(o, fn)
+	if not all[o] then -- (fn holds o, so a weak table alone would never let a destroyed one go)
+		o.Destroying:Connect(function()
+			all[o] = nil
+		end)
+	end
 	all[o] = fn
 	o:GetPropertyChangedSignal("AbsoluteSize"):Connect(fn)
 	Theme.Stale = true
@@ -493,7 +498,7 @@ function Theme.Refit()
 				for i = #g.Items, 1, -1 do
 					if every or i % 12 == turn then
 						local o = g.Items[i]
-						if o.Parent then
+						if all[o] and o.Parent then
 							all[o]()
 						else
 							all[o] = nil

@@ -54,6 +54,8 @@ for _, k in ipairs(SLOTS) do
 end
 local net
 local data, dirty, lastWrite, loaded = {}, {}, {}, {}
+local receipts = {} -- [player] = true while a Robux receipt is being saved
+local leaving = {} -- [userId] = last saves still going out
 
 -- v1 records had no SchemaVersion; every field is kept as it was. v3 adds Passes and Receipts (empty).
 local function migrate(t)
@@ -418,24 +420,45 @@ end
 -- Already seen -> "granted" again without granting. Not loaded, or the save failed -> "retry" (rolled back:
 -- Roblox sends the receipt again later, so it is never lost and never doubled).
 function Profile.Receipt(player, purchaseId, apply)
-	local d = data[player]
 	if type(purchaseId) ~= "string" or purchaseId == "" then
 		return "retry"
 	end
+	while receipts[player] do -- one at a time: the one before may still be saving, and may yet be rolled back
+		task.wait(0.1)
+	end
+	local d = data[player]
 	if not d or not loaded[player] then
 		return "retry"
 	end
 	if d.Receipts[purchaseId] then
 		return "granted"
 	end
+	receipts[player] = true
 	local before = { Coins = d.Coins, Owned = table.clone(d.Owned), Log = table.clone(d.Log), Season = Profile.CleanSeason(d.Season) }
 	local ok = pcall(apply, d)
+	-- exactly what it gave: only that is taken back (they may earn coins or items while it saves)
+	local coins, new = d.Coins - before.Coins, {}
+	for id in pairs(d.Owned) do
+		if not before.Owned[id] then
+			new[id] = true
+		end
+	end
 	if ok then
 		d.Receipts[purchaseId] = os.time()
 		ok = write(player) == true
 	end
+	receipts[player] = nil
 	if not ok then
-		d.Coins, d.Owned, d.Log, d.Season = before.Coins, before.Owned, before.Log, before.Season
+		d.Coins = math.max(0, d.Coins - coins)
+		for id in pairs(new) do
+			d.Owned[id] = nil
+		end
+		for i = #d.Log, 1, -1 do
+			if not table.find(before.Log, d.Log[i]) and (d.Log[i].R:sub(1, 6) == "robux:" or d.Log[i].R:sub(1, 7) == "refund:") then
+				table.remove(d.Log, i)
+			end
+		end
+		d.Season = before.Season
 		d.Receipts[purchaseId] = nil
 		publish(player)
 		return "retry"
@@ -445,6 +468,11 @@ function Profile.Receipt(player, purchaseId, apply)
 end
 
 function Profile.Load(player)
+	-- back on the same server while their last save is still going out: wait for it, or we would read the old record
+	local t0 = os.clock()
+	while leaving[player.UserId] and os.clock() - t0 < 30 do
+		task.wait(0.2)
+	end
 	local ok, saved = store:Load(player.UserId)
 	if not player.Parent then
 		if ok then
@@ -739,8 +767,12 @@ end
 
 function Profile.Leave(player)
 	if data[player] then
+		local id = player.UserId
+		leaving[id] = (leaving[id] or 0) + 1
 		write(player, true) -- always on leave: also gives the session lock back
+		leaving[id] = leaving[id] > 1 and leaving[id] - 1 or nil
 	end
+	receipts[player] = nil
 	data[player], dirty[player], lastWrite[player], loaded[player] = nil, nil, nil, nil
 end
 

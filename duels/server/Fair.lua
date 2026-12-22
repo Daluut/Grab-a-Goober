@@ -167,6 +167,11 @@ end
 function Fair.Start(inst)
 	local log = { Id = game.JobId .. "/" .. inst.Id, Mode = inst.Mode and inst.Mode.Id or inst.Kind, At = Fair.Now(), Players = {} }
 	inst.Log = log
+	for id, l in pairs(logs) do -- (old matches of people long gone)
+		if Fair.Now() - l.At > 3600 then
+			logs[id] = nil
+		end
+	end
 	local people = {}
 	for slot = 1, inst.Size or 2 do
 		local p = inst.Slots[slot]
@@ -182,6 +187,17 @@ function Fair.Start(inst)
 	for p, t in pairs(track) do
 		if logs[p.UserId] == log and t.Row then
 			net:FireClient(p, "People", { Match = log.Id, List = people })
+		end
+	end
+end
+
+-- back in their seat (a new Player object): watched again, on the line they had in the match's log
+function Fair.Watch(inst, player)
+	for _, row in ipairs(inst.Log and inst.Log.Players or {}) do
+		if row.Id == player.UserId then
+			logs[player.UserId] = inst.Log
+			track[player] = { Idle = 0, Acted = false, Row = row, Seconds = 0, Still = row.Still or 0 }
+			player:SetAttribute("AfkAt", 0)
 		end
 	end
 end

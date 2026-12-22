@@ -649,8 +649,16 @@ function Handlers.PartyStart(player)
 	if not pt or pt.Host ~= player or not pickReady(player) then
 		return
 	end
+	for _, p in ipairs(pt.Members) do
+		local t = Matchmaker.Of(p)
+		if t and t.Found then
+			Net:FireClient(player, "PartyNote", "A MATCH WAS FOUND FOR " .. p.DisplayName:upper())
+			return
+		end
+	end
 	picked(player)
-	for _, p in ipairs(pt.Members) do -- nobody stays in an arcade run or the tutorial
+	for _, p in ipairs(pt.Members) do -- nobody stays in line, in an arcade run or in the tutorial
+		Matchmaker.Leave(p)
 		if arcade[p] or Lessons.Of(p) then
 			arcade[p] = nil
 			Lessons.Stop(p)
@@ -831,6 +839,7 @@ MatchManager.Init(Net, {
 			end
 		end
 		Fair.Returned(player)
+		Fair.Watch(inst, player)
 	end,
 	MatchOver = function(inst, champ, seconds, forfeit)
 		if inst.Kind == "party" then
@@ -932,7 +941,7 @@ local function joinData(player)
 	end
 end
 
-Players.PlayerAdded:Connect(function(player)
+local function arrive(player)
 	player:SetAttribute("Slot", 0)
 	player:SetAttribute("MatchId", 0)
 	task.spawn(Settings.Load, player)
@@ -942,7 +951,8 @@ Players.PlayerAdded:Connect(function(player)
 	if not MatchManager.Return(player) then
 		task.spawn(CrossServer.Back, player)
 	end
-end)
+end
+Players.PlayerAdded:Connect(arrive)
 Players.PlayerRemoving:Connect(function(player)
 	-- a ranked disconnect keeps their place for a while (never when the whole server is going down)
 	local mid = MatchManager.Mid(player)
@@ -962,11 +972,9 @@ Players.PlayerRemoving:Connect(function(player)
 	lastPick[player] = nil
 	lastEmote[player] = nil
 end)
+-- whoever was here before this script (the first player of a match server or a party's new server often is)
 for _, p in ipairs(Players:GetPlayers()) do
-	p:SetAttribute("Slot", 0)
-	p:SetAttribute("MatchId", 0)
-	task.spawn(Settings.Load, p)
-	task.spawn(join, p)
+	arrive(p)
 end
 -- cosmetics changed in the shop: the body in the arena shows them too
 Profile.OnChanged = function(player)

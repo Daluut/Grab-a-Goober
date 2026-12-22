@@ -1034,6 +1034,7 @@ DuelConfig.Party = {
 	CodeLength = 4,
 	CodeChars = "ACDEFHJKLMNPRTVWXY3479", -- no look-alikes (0/O, 1/I, 5/S ...)
 	InviteTime = 30, -- seconds an invite can be accepted
+	InviteGap = 10, -- seconds before the same player can be invited again by the same person (no pop-up spam)
 	Modes = { "1v1", "2v2" },
 	-- what a party is for, in the order of the lobby's tabs, and the words an invite uses
 	PlanOrder = { "Casual2", "Ranked2", "Private" },
@@ -1110,9 +1111,12 @@ DuelConfig.Security = {
 		Default = { 10, 20 },
 	},
 	MaxStringLength = 40,
-	-- a body its owner moves faster than this (studs/s, plus Slack studs per step) is put back where it was
-	MaxSpeed = 70,
-	Slack = 2,
+	-- a body its owner moves faster than this for longer than Burst seconds is put back where it was. (Burst is
+	-- what a slow connection saves up: its body stands still for a moment, then covers the ground at once)
+	MaxSpeed = 48, -- studs/s (a dash is 26; anything faster is announced by the server: FastSpeed)
+	Burst = 0.2,
+	MaxAir = 6, -- DUEL: seconds a body may stay off the floor before it is set down (nothing in the game keeps one up)
+	AirHeight = 2, -- studs above the floor that count as off it
 }
 
 

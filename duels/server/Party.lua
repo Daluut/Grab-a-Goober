@@ -29,6 +29,7 @@ local net, MM
 local parties = {} -- [code] = party
 local of = {} -- [player] = party
 local invites = {} -- [player] = { [code] = expires (os.clock) }
+local asked = {} -- [player] = { [userId they invited] = when }
 
 local function members(pt)
 	return pt.Members
@@ -172,6 +173,14 @@ function Party.Invite(p, userId)
 	if not target or target == p or of[target] == pt or #pt.Members >= P.Max then
 		return false
 	end
+	-- one at a time from each player, and a pause after it (accepted, turned down or ignored): no pop-up spam
+	local last = asked[p] and asked[p][userId]
+	if last and os.clock() - last < P.InviteGap then
+		net:FireClient(p, "PartyNote", "YOU JUST INVITED " .. target.DisplayName:upper())
+		return false
+	end
+	asked[p] = asked[p] or {}
+	asked[p][userId] = os.clock()
 	invites[target] = invites[target] or {}
 	invites[target][pt.Code] = os.clock() + P.InviteTime
 	net:FireClient(target, "PartyInvite", { Code = pt.Code, From = p.DisplayName, Plan = pt.Plan, Mode = pt.Mode })
@@ -384,7 +393,7 @@ function Party.Arrived(p, data)
 end
 
 function Party.PlayerRemoving(p)
-	invites[p] = nil
+	invites[p], asked[p] = nil, nil
 	Party.Leave(p)
 end
 

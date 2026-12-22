@@ -172,6 +172,7 @@ end
 
 local function endRound(self, winnerSlot, result)
 	local st = self.st
+	st.Ended, st.RoundWinner, st.Result = now(), winnerSlot, result
 	set(self, "DuelRoundEnd", 0)
 	set(self, "DuelRoundWinner", winnerSlot)
 	set(self, "DuelResult", result)
@@ -183,9 +184,33 @@ local function endRound(self, winnerSlot, result)
 	phase(self, "ko")
 end
 
+-- a K.O. in the very same instant as the one that just ended the round: the winning side is down too, so nobody won
+-- it. A draw, played again
+function Match:BothDown(loser)
+	local st = self.st
+	local w = teamOf(slotOfBody(self, loser))
+	if w ~= st.RoundWinner then
+		return
+	end
+	for i, m in pairs(all(self)) do
+		if teamOf(i) == w and m ~= loser and (m:GetAttribute("Health") or 0) > 0 then
+			return -- (2V2: a teammate still stands)
+		end
+	end
+	st.Wins[w] -= 1
+	st.Perfects[w] -= st.Result == "PERFECT" and 1 or 0
+	st.RoundWinner, st.Result = 0, "DRAW"
+	set(self, "DuelWins" .. w, st.Wins[w])
+	set(self, "DuelRoundWinner", 0)
+	set(self, "DuelResult", "DRAW")
+end
+
 -- a K.O. during a match round
 function Match:OnKo(loser, winner)
 	local st = self.st
+	if st.Phase == "ko" and not st.Knockout and now() - st.Ended < 0.008 then
+		self:BothDown(loser)
+	end
 	if st.Phase ~= "fight" then
 		return st.Phase ~= "none" and st.Phase ~= "training"
 	end
