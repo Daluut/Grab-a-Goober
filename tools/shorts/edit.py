@@ -1,7 +1,7 @@
 import sys,json,os,subprocess,functools,random,math,wave
 R=os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..')); F=R+'/videos/film/'; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from draw import *
-import cinematic_trailer as c, trailer_sound as ts
+import cinematic_trailer as c, chip; from trailer_sound import SR; from chip import BEAT
 c.W,c.H,c.TALL=1080,1920,True
 W,H=1080,1920; FY=1400; FPS=60
 NAMES=[n.lower() for n in c.NAMES]
@@ -30,20 +30,20 @@ def hits(name):
             if a.get(s) and b.get(s) and b[s]['h']<a[s]['h']-.4 and b.get(t): o.append((i,a[s]['h']-b[s]['h'],s,b[t]['f'],b[t]['mv']))
     return o
 @functools.lru_cache(None)
-def camera(name,zmax=1.75,lead=0.5):
+def camera(name,zmax=2.15,lead=0.5):
     q=info(name); out=[]; X=Z=None
     for d in q:
         a,b=d.get('me'),d.get('foe')
         if a and b:
             xa,xb=sx(d,a['x']),sx(d,b['x']); tx=xa*(1-lead)+xb*lead if abs(xa-xb)<620 else xa*.62+xb*.38
-            tz=max(1.33,min(zmax,820/(abs(xa-xb)+280)))
+            tz=max(1.33,min(zmax,1000/(abs(xa-xb)+250)))
         else: tx,tz=X or 960,Z or 1.4
         if X is None: X,Z=tx,tz
         X+=(tx-X)*.13; Z+=(tz-Z)*.07
         h=540/Z; out.append((max(-316+h,min(2236-h,X)),Z))
     return out
 BIG={'Dim','Tint','Flash'}
-def game(name,f,hud=True,zmax=1.75,punch=0,jolt=(0,0)):
+def game(name,f,hud=True,zmax=2.15,punch=0,jolt=(0,0)):
     d=shot(name,int(f)); nw=int(d['nw']); X,Z=camera(name,zmax)[min(int(f),len(info(name))-1)]; Z*=1+punch
     cv=Image.new('RGBA',(W,H),(10,8,16,255)); tx,ty=540-X*Z+jolt[0],FY-842*Z+jolt[1]
     draw(cv,d['els'][:nw],Z,tx,ty)
@@ -88,33 +88,50 @@ def endcard(t,a,L,line='JANUARY 1',who=None):
     cv=c.Cam(672,378,1.62,0,c.shake(t,30*c.kick(a,.03,.4))).back(c.stage('LanternShrine','deep')); fx=c.Fx(); c.weather(fx,'LanternShrine',t,70,1.3); c.rays(fx,540,800,t,c.GOLD,700,30,70,20); fx.lay(cv)
     c.logo_in(cv,a,0,540,620,.94); c.slam(cv,a,.35,line,540,960,c.fit(line,.92),fill=c.WHITE,fill2=c.GOLD); c.slam(cv,a,.7,'ON ROBLOX',540,1150,c.fit('ON ROBLOX',.66),fill=c.GOLD,fill2=(250,120,40))
     return c.flash(cv,1-a/.1 if a<.1 else 0)
-# ---- sound
-def sound(events,L,path):
-    d=ts.Desk(L,1)
-    for e in events:
-        k,t=e[0],e[1]
-        if t<0 or t>=L: continue
+# ---- sound: an 8-bit tune (chip.song) that dips under every blow, and arcade sounds on top
+def sound(e,path):
+    n=int(e.L*SR); fx=np.zeros((2,n+SR*2)); duck=np.zeros(n)
+    def put(t,x,v,pan=0,end=False,dip=0):
+        i=int(t*SR)-(len(x) if end else 0)
+        if i<0: x,i=x[-i:],0
+        if i>=n or not len(x): return
+        fx[0,i:i+len(x)]+=x*v*(1-max(0,pan)); fx[1,i:i+len(x)]+=x*v*(1+min(0,pan))
+        if dip:
+            m=min(n-i,int(.3*SR)); duck[i:i+m]=np.maximum(duck[i:i+m],dip*np.linspace(1,0,m)**1.5)
+    combo=0; last=-9
+    for q in sorted(e.ev,key=lambda q:q[1]):
+        k,t=q[0],q[1]
+        if not 0<=t<e.L: continue
         if k=='hit':
-            _,_,dmg,who,mv=e; big=dmg>=9 or mv.startswith(('Heavy','Launch','Spike'))
-            nm=NAMES[who-1]
-            if nm in ts.VOICE: ts.strike(d,t,nm,big,random.Random(int(t*99)).uniform(-.3,.3))
-            else: d.blow(t,1.2 if big else .75)
-        elif k=='swing': d.put(t,ts.whoosh(.16,900,3600,.5),.13)
-        elif k=='slam': d.slam(t,e[2])
-        elif k=='whoosh': d.put(t,ts.whoosh(.3,500,4800,.95),.32,end=True)
-        elif k=='rise': d.put(t,ts.riser(e[2]),.5,end=True)
-        elif k=='ult': d.put(t,ts.game('ult'),.34,0,.4); d.put(t,ts.boom(1.2,90,40),.4)
-        elif k=='ko': d.slam(t,1.4); d.put(t,ts.game('ko',rate=.8),.36,0,.5)
-        elif k=='jump': d.put(t,ts.game('jump'),.2)
-        elif k=='steel': d.put(t,ts.steel(1.4,1200,3.6),.3,0,.6)
-        elif k=='boom': d.put(t,ts.boom(2,120,34,3),.7,0,.25)
-        elif k=='tick': d.put(t,ts.blip(e[2],.12),.2,0,.3); d.put(t,ts.thump(180),.4)
-    x=d.finish(); n=int(.3*ts.SR); x=x*.82; x=x*min(1,.8/abs(x).max()); x[:,-n:]*=np.linspace(1,0,n)
-    with wave.open(path,'wb') as w: w.setparams((2,2,ts.SR,0,'NONE','')); w.writeframes((x.T*32767).astype('<i2').tobytes())
+            combo=combo+1 if t-last<.7 else 0; last=t; big=q[2]>=9; put(t,chip.hit(combo,big),.62 if big else .42,random.Random(int(t*99)).uniform(-.25,.25),dip=.6 if big else .35)
+        elif k=='swing': put(t,chip.swing(),.09)
+        elif k=='slam': put(t,chip.slam(),.62*q[2],dip=.5*q[2])
+        elif k=='whoosh': put(t,chip.zap(True,.2),.12,end=True)
+        elif k=='ult': put(t,chip.power(),.4,dip=.5)
+        elif k=='ko': put(t,chip.ko(),.75,dip=.8)
+        elif k=='coin': put(t,chip.coin(),.4,dip=.3)
+        elif k=='tick': put(t,chip.blip(q[2]),.4)
+        elif k=='rise': put(t,chip.riser(q[2]),.3,end=True)
+    m=chip.song(e.tune,int(round(e.L/BEAT))+1,e.drop,e.last)[:,:n]
+    m=np.pad(m,((0,0),(0,n-m.shape[1])))
+    x=.5*m*(1-duck)+.8*fx[:,:n]; x=np.stack([chip.cutoff(q,35,'high') for q in x])
+    def loud(g):
+        y=np.tanh(x*g*1.1)/1.1*.84
+        w=path+'.wav'
+        with wave.open(w,'wb') as f: f.setparams((2,2,SR,0,'NONE','')); f.writeframes((y.T*32767).astype('<i2').tobytes())
+        o=subprocess.run(['ffmpeg','-hide_banner','-i',w,'-af','ebur128','-f','null','-'],capture_output=True,text=True).stderr
+        os.remove(w); return y,float(o.rsplit('I:',1)[1].split()[0])
+    g=1.0
+    for _ in range(4): # as loud as YouTube plays things (-14 LUFS), no louder
+        y,l=loud(g); g*=10**((-14-l)/20)
+    y=loud(g)[0]
+    k=int(.12*SR); y[:,-k:]*=np.linspace(1,0,k)
+    with wave.open(path,'wb') as f: f.setparams((2,2,SR,0,'NONE','')); f.writeframes((y.T*32767).astype('<i2').tobytes())
+    print(path,'music under effects: %.1f dB'%(20*np.log10(np.sqrt((.5*m)**2).mean()/np.sqrt((.8*fx[:,:n])**2).mean())))
 class Edit:
     """shots one after another: add(name, f0, f1, speed) or card(fn, seconds)"""
-    def __init__(s): s.S=[]; s.L=0; s.ev=[]; s.over=[]; s.join=set()
-    def add(s,name,f0,f1,speed=1,zmax=1.75,hud=True,tag=None):
+    def __init__(s): s.S=[]; s.L=0; s.ev=[]; s.over=[]; s.join=set(); s.drop=4; s.last=0; s.tune='comeback'
+    def add(s,name,f0,f1,speed=1,zmax=2.15,hud=True,tag=None):
         n=(f1-f0)/speed/FPS; t0=s.L
         s.S.append((t0,t0+n,'g',(name,f0,speed,zmax,hud,tag))); s.L+=n
         q=info(name); q1=min(f1,len(q)-1)
@@ -129,6 +146,14 @@ class Edit:
                     s.ev.append(('ult' if b[k]['mv'].startswith('Ult') else 'swing',T(f)))
             if a.get('phase')!='ko' and b.get('phase')=='ko': s.ev.append(('ko',T(f)))
         return t0
+    def seg(s,name,f0,f1,beats,join=False,**k):
+        """frames f0 to f1 over this many beats"""
+        if join: s.join.add(len(s.S))
+        return s.add(name,f0,f1,(f1-f0)/(beats*BEAT*FPS),**k)
+    def on(s,name,hit,pre,beats,speed=1.0,join=False,**k):
+        """the blow at frame `hit` lands `pre` beats in"""
+        u=BEAT*FPS*speed; f0=int(round(hit-pre*u)); return s.seg(name,f0,f0+int(round(beats*u)),beats,join,**k)
+    def b(s): return s.L/BEAT
     def card(s,fn,n,snd=()):
         t0=s.L; s.S.append((t0,t0+n,'c',fn)); s.L+=n; s.ev+=[(k[0],t0+k[1],*k[2:]) for k in snd]; return t0
     def frame(s,t):
@@ -137,9 +162,9 @@ class Edit:
         else:
             name,f0,sp,zm,hud,tag=v
             p=sum(c.kick(t,e[1],.22)*(1 if e[2]>=9 else .45) for e in s.ev if e[0]=='hit' and t-.3<e[1]<=t)
-            cv=game(name,f0+(t-t0)*FPS*sp,hud,zm,.035*min(p,1.3),c.shake(t,13*min(p,1.4)))
+            cv=game(name,f0+(t-t0)*FPS*sp,hud,zm,.04*min(p,1.3)+.016*c.kick(t%BEAT,0,.2)*(t>=s.drop*BEAT),c.shake(t,13*min(p,1.4)))
             cv=c.split(shade(cv),7*min(p,1.2))
-            if t0>0 and t-t0<.07 and next(i for i,x in enumerate(s.S) if x[0]==t0) not in s.join: cv=c.flash(cv,.75*(1-(t-t0)/.07))
+            if t0>0 and t-t0<.07 and next(i for i,x in enumerate(s.S) if x[0]==t0) not in s.join: cv=c.flash(cv,.3*(1-(t-t0)/.07))
         cv=c.bloom(cv,.32)
         for fn in s.over: fn(cv,t)
         return cv

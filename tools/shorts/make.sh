@@ -18,7 +18,7 @@ if [ "$1" = film ]; then
 	tr '\n' '\0' < $T/jobs.txt | xargs -0 -P4 -I{} bash -c 'l="$1"; one "${l%%|*}" "${l#*|}"' _ {}
 	exit
 fi
-N=(x sneak_peek which_ultimate who_are_you_maining 8_arenas tomorrow)
+N=(x comeback which_ultimate who_are_you_maining 8_arenas tomorrow)
 for v in 1 2 3 4 5; do for i in 0 1 2 3 4 5; do echo "$v $i"; done; done | xargs -P4 -L1 sh -c 'OMP_NUM_THREADS=1 python3 tools/shorts/shorts.py $0 videos/film/$0_$1.mp4 $1/6'
 for v in 1 2 3 4 5; do
 	python3 $T/shorts.py $v --sound $F/$v.wav

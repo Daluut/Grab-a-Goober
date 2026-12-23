@@ -55,13 +55,14 @@ Banners: `python tools/key_art.py` writes `banner_youtube.png` (2560 x 1440) and
 
 ## The five YouTube Shorts (`tools/shorts/`)
 
-Tall 1080x1920, 60 fps, sound effects and no music. The gameplay in them is filmed from the game's own client and
+Tall 1080x1920, 60 fps. The music and the pixel sounds are made by `tools/shorts/chip.py`: five original 8-bit tunes at
+150 beats a minute, nothing sampled, so no copyright claims to expect. Cuts and big hits are timed to the beat. The gameplay in them is filmed from the game's own client and
 server code running in the test engine (you against the CPU, health bars, damage and K.O. as the game decides them);
 the camera, headlines and sound are added on top. It is not a recording from inside Roblox.
 
 | Short | What it is | Upload |
 |---|---|---|
-| `short_1_sneak_peek` | one full round, RIME against NYX | Dec 27 |
+| `short_1_comeback` | a real match: VOLT at 32 HP against NYX's 96, and still wins | Dec 27 |
 | `short_2_which_ultimate` | seven ultimates, "comment your number" | Dec 28 |
 | `short_3_who_are_you_maining` | seven fighters, a portrait and their moves | Dec 29 |
 | `short_4_8_arenas` | a fight in each of the 8 arenas | Dec 30 |
