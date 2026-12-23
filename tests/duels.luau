@@ -5125,6 +5125,13 @@ do
 	volt.Id = 779
 	check(DuelConfig.Picture(2, "Bust") == 779 and DuelConfig.Picture(2, "Hurt") == 779 and DuelConfig.Picture(2, "Card") == 779, "...and all his own once they are")
 	volt.Id = voltWas
+	local nyx = DuelConfig.Art.Pictures[8]
+	local nyxWas = nyx.Id
+	nyx.Id = 0
+	check(DuelConfig.Picture(8, "Bust") == nil, "NYX's pictures not uploaded: his small face stays")
+	nyx.Id = 780
+	check(DuelConfig.Picture(8, "Bust") == 780 and DuelConfig.Picture(8, "Full") == 780 and DuelConfig.Picture(8, "Eyes") == 780, "...and all his own once they are")
+	nyx.Id = nyxWas
 	local skin
 	for id, it in pairs(DuelConfig.ShopById) do
 		if it.Kind == "Skin" and it.Fighter == 16 and DuelConfig.Cosmetics.Uploaded(it) then

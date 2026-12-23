@@ -200,3 +200,4 @@ progression, extra arenas or menus until this mode is finished.
 | C138 | NYX: his drawn face kept; the idle plays only the frames that stand still, from the sheet already uploaded (nothing to upload again) |
 | C139 | NYX's drawn intro is in, on a new sheet of its own (fighter_08_new_5.png); the four uploaded sheets are unchanged |
 | C140 | NYX's drawn taunt is in, on the same new sheet as his intro (fighter_08_new_5.png) |
+| C141 | NYX's five big pictures (pictures_08.png), waiting for their id; duel_pictures.py now clears a white page by itself |

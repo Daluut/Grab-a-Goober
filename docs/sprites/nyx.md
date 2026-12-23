@@ -9,8 +9,3 @@ Save each one as `assets/fighters/nyx/nyx_<animation>.png` (one horizontal strip
 
 ## Cutscene art
 
-- `nyx_portrait_full.png`, 256 x 256
-- `nyx_portrait_hurt.png`, 256 x 256
-- `nyx_bust_ult.png`, 256 x 256
-- `nyx_eyes_closeup.png`, 256 x 64
-- `nyx_name_card.png`, 320 x 64

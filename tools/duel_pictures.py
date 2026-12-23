@@ -4,10 +4,13 @@ Source: assets/duels/source/user/<name>/<name>_<picture>.png (kept as it came).
 Out: assets/fighters/<name>/<name>_<picture>.png (exact size, at most 32 colours, hard edges) and
 assets/duels/v2/pictures_NN.png (768 x 320), whose places are DuelConfig.Art.Pictures.Layout.
 Every picture looks to the right: one drawn the other way is turned by import.json beside them, { "portrait_hurt": { "flip": true } }.
+A white page behind the fighter is cleared from the edges inwards; white closed in by him (between an arm and the body) only
+where import.json points at it: { "bust_ult": { "pockets": [[x, y], ...] } }. "fill": [r, g, b] paints the page instead of clearing it.
 Run: python3 tools/duel_pictures.py kage"""
 import json, os, sys
 import numpy as np
 from PIL import Image
+from scipy import ndimage
 from scipy.spatial import cKDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -49,8 +52,25 @@ def palette(body, n=32):
     return np.array([np.average(mean[own == k], axis=0, weights=w[own == k]) for k in range(n) if (own == k).any()]).round().astype(int)
 
 
-def convert(path, size, clear):
+def off_page(im, pockets, fill):
+    """the white page the picture was drawn on: cleared, or painted over with one colour"""
+    a = np.array(im)
+    rgb = a[..., :3].astype(int)
+    parts, _ = ndimage.label(rgb.min(2) > 236)
+    edge = set(np.unique(np.concatenate([parts[0], parts[-1], parts[:, 0], parts[:, -1]])))
+    page = np.isin(parts, sorted((edge | {parts[y, x] for x, y in pockets}) - {0}))
+    page |= ndimage.binary_dilation(page, iterations=2) & (rgb.min(2) > 150)  # (its soft rim)
+    if fill:
+        a[page, :3] = fill
+    else:
+        a[page, 3] = 0
+    return Image.fromarray(a, "RGBA")
+
+
+def convert(path, size, clear, fix):
     im = Image.open(path).convert("RGBA")
+    if im.getchannel("A").getextrema()[0] == 255 and (clear or "fill" in fix):
+        im = off_page(im, fix.get("pockets", []), fix.get("fill"))
     want = size[0] / size[1]
     if abs(im.width / im.height - want) > 0.01:  # the wrong shape: the middle of it
         w, h = min(im.width, round(im.height * want)), min(im.height, round(im.width / want))
@@ -91,9 +111,12 @@ def main(name):
         if not os.path.exists(path):
             missing.append(pic)
             continue
-        im = convert(path, size, pic in SEE_THROUGH)
+        im = convert(path, size, pic in SEE_THROUGH, fix.get(pic, {}))
         if fix.get(pic, {}).get("flip"):
             im = im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        # "dots": [[x0, y0, x1, y1, [r, g, b] or null]] = small repairs on the finished picture (null: cleared)
+        for x0, y0, x1, y1, col in fix.get(pic, {}).get("dots", []):
+            im.paste((*col, 255) if col else (0, 0, 0, 0), (x0, y0, x1 + 1, y1 + 1))
         im.save(os.path.join(out, f"{name}_{pic}.png"))
         sheet.paste(im, PLACE[pic])
     sheet.save(os.path.join(ROOT, "assets", "duels", "v2", f"pictures_{n:02d}.png"))
