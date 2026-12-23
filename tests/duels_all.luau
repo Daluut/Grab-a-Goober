@@ -2820,6 +2820,7 @@ DuelConfig.Art = {
 	Pictures = {
 		Layout = { Bust = { 0, 0, 256, 256 }, Full = { 256, 0, 256, 256 }, Hurt = { 512, 0, 256, 256 }, Eyes = { 0, 262, 256, 48 }, Card = { 346, 257, 202, 63 } },
 		[1] = { Id = 131082814986852 }, -- pictures_01.png
+		[2] = { Id = 0 }, -- pictures_02.png (to upload)
 		[16] = { Id = 123190414424538 }, -- pictures_16.png
 	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
@@ -2832,7 +2833,7 @@ DuelConfig.Art = {
 	V2 = {
 		-- slot 1 is KODI (C58), uploaded.
 		[1] = { Sheets = { 76844485777091, 71761141481388 }, New = { 105307139956007, 86048314337243, 130489589305003, 118202025638961 } }, -- fighter_01_1.png + fighter_01_2.png (ultimate frames); New: fighter_01_new_1.png, _2, _3, _4 (her idle)
-		[2] = { Sheets = { 105449250556869, 119415549717442 }, New = { 0 } }, -- fighter_02_1.png + fighter_02_2.png (ultimate frames); New: fighter_02_new_1.png (not finished: upload it when all his strips are in)
+		[2] = { Sheets = { 105449250556869, 119415549717442 }, New = { 0, 0, 0, 0 } }, -- fighter_02_1.png + fighter_02_2.png (ultimate frames); New: fighter_02_new_1.png, _2, _3, _4 (his idle): finished, to upload
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
 		[4] = { Sheets = { 124042136783064 } }, -- fighter_04_1.png
 		[5] = { Sheets = { 100542242083890 } }, -- fighter_05_1.png
@@ -4445,7 +4446,7 @@ return {
 		},
 		[2] = { -- 02_volt
 			Sheets = 1, Extra = 2, -- fighter_02_2.png: frames drawn only for the ultimate
-			New = 3, NewSheets = 3, -- fighter_02_new_K.png: art drawn later (NewAnims), used once uploaded
+			New = 3, NewSheets = 4, -- fighter_02_new_K.png: art drawn later (NewAnims), used once uploaded
 			Scale = 1, -- always whole pixels
 			Stride = 108, -- pixels one walk cycle covers (Locomotion: feet that do not slide)
 			Head = { X = 40, Y = 2, Size = 46 },
@@ -4512,13 +4513,18 @@ return {
 				run_stop = { Loop = false, Frames = { { 5, 1 }, { 5, 2 } }, Durations = { 0.0714, 0.0714 } },
 				hurt_air = { Loop = false, Frames = { { 5, 3 }, { 5, 4 }, { 5, 5 }, { 5, 6 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
 				knockback = { Loop = false, Frames = { { 5, 7 }, { 5, 8 }, { 5, 9 }, { 5, 10 } }, Durations = { 0.05, 0.14, 0.13, 0.15 } },
+				intro = { Loop = false, Frames = { { 5, 11 }, { 5, 12 }, { 5, 13 }, { 5, 14 }, { 5, 15 }, { 5, 16 }, { 5, 17 }, { 5, 18 } }, Durations = { 0.25, 0.18, 0.18, 0.22, 0.3, 0.34, 0.2, 0.33 } },
+				taunt = { Loop = false, Frames = { { 5, 19 }, { 5, 20 }, { 5, 21 }, { 5, 22 }, { 5, 23 }, { 5, 24 } }, Durations = { 0.16, 0.18, 0.24, 0.42, 0.3, 0.15 } },
+				timeover = { Loop = false, Frames = { { 5, 25 }, { 5, 26 }, { 5, 27 }, { 5, 28 } }, Durations = { 0.35, 0.3, 0.4, 0.5 } },
+				idleA = { Loop = true, Frames = { { 6, 0 }, { 6, 1 }, { 6, 2 }, { 6, 3 }, { 6, 4 }, { 6, 5 }, { 6, 6 }, { 6, 7 }, { 6, 8 }, { 6, 9 }, { 6, 10 }, { 6, 11 }, { 6, 12 }, { 6, 13 }, { 6, 14 }, { 6, 15 }, { 6, 16 }, { 6, 17 }, { 6, 18 }, { 6, 19 }, { 6, 20 }, { 6, 21 }, { 6, 22 }, { 6, 23 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 			},
 			Hurt = {
 				{ [0] = { 38, 4, 88, 121 }, [1] = { 37, 4, 88, 121 }, [2] = { 37, 4, 86, 121 }, [3] = { 38, 4, 88, 121 }, [4] = { 37, 4, 89, 121 }, [5] = { 38, 4, 88, 121 }, [6] = { 38, 4, 88, 121 }, [7] = { 39, 5, 87, 121 }, [8] = { 40, 3, 85, 121 }, [9] = { 40, 4, 85, 121 }, [10] = { 42, 5, 85, 121 }, [11] = { 43, 5, 85, 121 }, [12] = { 40, 5, 85, 121 }, [13] = { 37, 4, 85, 121 }, [14] = { 43, 22, 92, 121 }, [15] = { 38, 9, 90, 121 }, [16] = { 42, 4, 90, 120 }, [17] = { 46, 1, 89, 112 }, [18] = { 46, 4, 88, 119 }, [19] = { 47, 8, 89, 122 }, [20] = { 42, 25, 91, 121 }, [21] = { 37, 3, 88, 120 }, [22] = { 32, 14, 100, 121 }, [23] = { 42, 14, 100, 120 }, [24] = { 42, 14, 100, 120 }, [25] = { 32, 14, 100, 121 }, [26] = { 33, 6, 85, 121 }, [27] = { 36, 6, 89, 121 }, [28] = { 36, 5, 88, 121 }, [29] = { 38, 5, 89, 121 }, [30] = { 38, 5, 87, 121 }, [31] = { 38, 5, 87, 121 }, [32] = { 38, 4, 87, 121 }, [33] = { 42, 0, 85, 121 }, [34] = { 41, 0, 85, 121 }, [35] = { 41, 0, 85, 121 }, [36] = { 41, 0, 84, 121 }, [37] = { 41, 0, 85, 121 }, [38] = { 40, 5, 90, 121 }, [39] = { 41, 5, 90, 121 }, [40] = { 32, 5, 87, 121 }, [41] = { 28, 7, 90, 121 }, [42] = { 26, 7, 75, 121 }, [43] = { 20, 10, 95, 117 }, [44] = { 19, 17, 95, 121 }, [45] = { 21, 30, 97, 121 }, [46] = { 42, 24, 94, 121 }, [47] = { 30, 3, 93, 120 }, [48] = { 41, 23, 93, 119 }, [49] = { 37, 33, 107, 119 }, [50] = { 13, 72, 121, 121 } },
 				{ [0] = { 34, 4, 90, 121 }, [1] = { 20, 1, 107, 121 } },
 				{ [0] = { 43, 6, 86, 121 }, [1] = { 44, 10, 86, 121 }, [2] = { 43, 9, 87, 121 }, [3] = { 42, 4, 96, 112 }, [4] = { 41, 6, 85, 121 }, [5] = { 46, 9, 87, 121 }, [6] = { 46, 10, 91, 121 }, [7] = { 42, 5, 97, 112 }, [8] = { 33, 4, 80, 121 }, [9] = { 31, 4, 82, 121 }, [10] = { 20, 7, 78, 121 }, [11] = { 24, 6, 107, 121 }, [12] = { 22, 6, 76, 120 }, [13] = { 23, 7, 77, 120 }, [14] = { 30, 15, 80, 120 }, [15] = { 34, 8, 84, 121 }, [16] = { 35, 5, 91, 120 }, [17] = { 25, 3, 78, 121 }, [18] = { 25, 3, 77, 121 }, [19] = { 24, 2, 77, 121 }, [20] = { 31, 9, 82, 121 }, [21] = { 36, 10, 88, 121 }, [22] = { 28, 5, 74, 121 }, [23] = { 39, 9, 87, 121 }, [24] = { 14, 8, 70, 121 }, [25] = { 25, 9, 86, 121 }, [26] = { 28, 8, 82, 121 }, [27] = { 32, 4, 84, 121 }, [28] = { 31, 4, 83, 121 }, [29] = { 36, 4, 83, 121 }, [30] = { 36, 5, 87, 121 }, [31] = { 27, 7, 87, 121 }, [32] = { 38, 4, 85, 121 }, [33] = { 34, 3, 82, 121 }, [34] = { 35, 4, 84, 121 }, [35] = { 39, 1, 85, 121 }, [36] = { 41, 1, 86, 121 }, [37] = { 47, 8, 85, 114 }, [38] = { 43, 8, 86, 117 }, [39] = { 38, 7, 89, 121 }, [40] = { 39, 21, 93, 121 }, [41] = { 42, 24, 93, 121 }, [42] = { 39, 26, 96, 121 }, [43] = { 41, 28, 90, 121 }, [44] = { 33, 38, 100, 121 }, [45] = { 39, 11, 90, 121 }, [46] = { 7, 66, 102, 121 }, [47] = { 40, 42, 105, 121 }, [48] = { 40, 19, 84, 121 }, [49] = { 39, 11, 84, 121 }, [50] = { 39, 7, 84, 121 }, [51] = { 42, 6, 88, 121 }, [52] = { 43, 10, 86, 121 }, [53] = { 23, 17, 90, 115 }, [54] = { 43, 15, 96, 115 }, [55] = { 23, 18, 95, 111 }, [56] = { 39, 29, 111, 107 }, [57] = { 28, 29, 93, 106 }, [58] = { 35, 20, 89, 121 }, [59] = { 30, 29, 91, 121 }, [60] = { 33, 10, 108, 121 }, [61] = { 34, 2, 87, 121 }, [62] = { 33, 5, 86, 121 }, [63] = { 37, 24, 89, 121 } },
 				{ [0] = { 38, 9, 85, 121 }, [1] = { 28, 21, 90, 121 }, [2] = { 28, 20, 86, 121 }, [3] = { 28, 19, 86, 121 }, [4] = { 28, 20, 85, 121 }, [5] = { 31, 18, 89, 121 }, [6] = { 46, 26, 94, 121 }, [7] = { 31, 29, 96, 121 }, [8] = { 27, 26, 94, 121 }, [9] = { 21, 24, 88, 121 }, [10] = { 25, 33, 98, 121 }, [11] = { 40, 18, 94, 121 }, [12] = { 35, 3, 87, 118 }, [13] = { 33, 4, 87, 118 }, [14] = { 28, 4, 86, 117 }, [15] = { 34, 3, 86, 118 }, [16] = { 44, 1, 86, 118 }, [17] = { 35, 1, 84, 112 }, [18] = { 42, 1, 88, 112 }, [19] = { 39, 4, 108, 110 }, [20] = { 41, 11, 92, 113 }, [21] = { 40, 11, 96, 100 }, [22] = { 46, 2, 84, 118 }, [23] = { 41, 13, 100, 121 }, [24] = { 43, 13, 101, 121 }, [25] = { 34, 4, 87, 121 }, [26] = { 37, 3, 89, 121 }, [27] = { 41, 3, 88, 121 }, [28] = { 37, 2, 87, 121 }, [29] = { 41, 20, 94, 120 }, [30] = { 29, 19, 104, 121 }, [31] = { 44, 11, 94, 121 }, [32] = { 36, 11, 86, 121 }, [33] = { 36, 11, 85, 121 }, [34] = { 37, 11, 85, 121 }, [35] = { 37, 11, 84, 121 }, [36] = { 38, 11, 85, 121 }, [37] = { 38, 6, 86, 121 }, [38] = { 38, 6, 86, 121 }, [39] = { 38, 6, 87, 121 }, [40] = { 43, 14, 97, 120 }, [41] = { 43, 13, 94, 121 }, [42] = { 35, 6, 91, 121 }, [43] = { 34, 6, 84, 121 }, [44] = { 40, 6, 86, 121 }, [45] = { 37, 7, 87, 121 }, [46] = { 36, 9, 87, 121 }, [47] = { 35, 6, 86, 121 }, [48] = { 37, 1, 87, 121 }, [49] = { 29, 0, 95, 121 }, [50] = { 37, 22, 101, 121 }, [51] = { 42, 14, 98, 120 }, [52] = { 27, 7, 79, 120 }, [53] = { 36, 7, 87, 120 }, [54] = { 32, 6, 80, 121 }, [55] = { 34, 23, 89, 121 }, [56] = { 30, 5, 99, 121 }, [57] = { 29, 7, 83, 121 }, [58] = { 31, 7, 76, 120 }, [59] = { 27, 9, 88, 121 }, [60] = { 22, 11, 92, 123 }, [61] = { 28, 13, 90, 121 }, [62] = { 30, 11, 89, 121 }, [63] = { 40, 1, 82, 121 } },
-				{ [0] = { 37, 7, 84, 121 }, [1] = { 33, 14, 76, 121 }, [2] = { 36, 11, 86, 121 }, [3] = { 39, 13, 86, 117 }, [4] = { 21, 15, 91, 116 }, [5] = { 37, 15, 97, 117 }, [6] = { 20, 32, 94, 117 }, [7] = { 20, 6, 66, 121 }, [8] = { 17, 10, 91, 117 }, [9] = { 19, 17, 96, 121 }, [10] = { 35, 14, 86, 121 } },
+				{ [0] = { 37, 7, 84, 121 }, [1] = { 33, 14, 76, 121 }, [2] = { 36, 11, 86, 121 }, [3] = { 39, 13, 86, 117 }, [4] = { 21, 15, 91, 116 }, [5] = { 37, 15, 97, 117 }, [6] = { 20, 32, 94, 117 }, [7] = { 20, 6, 66, 121 }, [8] = { 17, 10, 91, 117 }, [9] = { 19, 17, 96, 121 }, [10] = { 35, 14, 86, 121 }, [11] = { 41, 28, 92, 121 }, [12] = { 42, 30, 91, 121 }, [13] = { 37, 11, 86, 121 }, [14] = { 42, 4, 83, 121 }, [15] = { 41, 4, 82, 121 }, [16] = { 39, 5, 85, 121 }, [17] = { 33, 6, 81, 121 }, [18] = { 38, 4, 84, 121 }, [19] = { 41, 3, 84, 121 }, [20] = { 40, 4, 87, 121 }, [21] = { 39, 3, 85, 121 }, [22] = { 29, 4, 81, 121 }, [23] = { 37, 4, 82, 121 }, [24] = { 36, 4, 85, 121 }, [25] = { 37, 3, 86, 121 }, [26] = { 38, 4, 85, 121 }, [27] = { 37, 4, 88, 121 }, [28] = { 40, 11, 88, 121 } },
+				{ [0] = { 36, 4, 85, 121 }, [1] = { 36, 4, 85, 121 }, [2] = { 37, 4, 85, 121 }, [3] = { 37, 4, 86, 121 }, [4] = { 37, 4, 86, 121 }, [5] = { 37, 3, 86, 121 }, [6] = { 37, 3, 85, 121 }, [7] = { 37, 3, 85, 121 }, [8] = { 37, 3, 85, 121 }, [9] = { 37, 3, 85, 121 }, [10] = { 37, 3, 86, 121 }, [11] = { 37, 4, 86, 121 }, [12] = { 37, 4, 85, 121 }, [13] = { 37, 4, 85, 121 }, [14] = { 36, 4, 85, 121 }, [15] = { 36, 4, 85, 121 }, [16] = { 36, 4, 85, 121 }, [17] = { 36, 3, 85, 121 }, [18] = { 36, 3, 85, 121 }, [19] = { 36, 3, 85, 121 }, [20] = { 36, 3, 85, 121 }, [21] = { 36, 3, 85, 121 }, [22] = { 36, 3, 85, 121 }, [23] = { 37, 4, 85, 121 } },
 			},
 		},
 		[3] = { -- 03_ganto
@@ -47047,14 +47053,14 @@ do
 		SpriteSet.Reset()
 	end
 	do -- VOLT's first strips
-		DuelConfig.Art.V2[2] = { Sheets = REAL_V2[2].Sheets, New = { 0 } }
+		DuelConfig.Art.V2[2] = { Sheets = REAL_V2[2].Sheets, New = { 0, 0, 0, 0 } }
 		SpriteSet.Reset()
 		check(not SpriteSet.For(2).New and not SpriteSet.For(2).Anims.run, "VOLT's new sheet not uploaded: he keeps what he had")
-		DuelConfig.Art.V2[2].New = { 561, 562, 563 }
+		DuelConfig.Art.V2[2].New = { 561, 562, 563, 0 }
 		SpriteSet.Reset()
 		local set, bad = SpriteSet.For(2), {}
 		for name, n in pairs({ run = 8, run_stop = 2, turn = 2, apex = 2, crouch_down = 2, crouch_block = 2, hurt_low = 3, knockback = 4, hurt_air = 4, heavy = 8, grabbed = 3, thrown = 5, getup = 4, Launch = 7, crouch_light = 5, sweep = 7, Air = 5, Spike = 6, dash_attack = 6,
-			grab_start = 4, grab_miss = 4, grab_connect = 3, grab_throw = 8, special1 = 8, special2 = 8, ult_start = 6, ult_loop = 8, ult_end = 6 }) do
+			grab_start = 4, grab_miss = 4, grab_connect = 3, grab_throw = 8, special1 = 8, special2 = 8, ult_start = 6, ult_loop = 8, ult_end = 6, intro = 8, taunt = 6, timeover = 4 }) do
 			local def = set.Anims[name]
 			if not (def and #def.Frames == n and def.Frames[1][1] >= SpriteSet.Sheet2.Fighters[2].New) then
 				table.insert(bad, name)
@@ -47077,6 +47083,11 @@ do
 			got[k] = i
 		end
 		check(not same and #got == 7, "VOLT's ultimate: a different blow on every beat (" .. table.concat(got, " ") .. ")")
+		check(#set.Anims.idleA.Frames == 6, "VOLT's new idle not uploaded: the old one, never a hole")
+		DuelConfig.Art.V2[2].New = { 561, 562, 563, 564 }
+		SpriteSet.Reset()
+		set = SpriteSet.For(2)
+		check(#set.Anims.idleA.Frames == 24 and set.Anims.idleA.Loop and set.Sheets[set.Anims.idleA.Frames[1][1]] == "rbxassetid://564", "uploaded: VOLT's new idle (24 frames), alone on its sheet")
 		DuelConfig.Art.V2[2] = nil
 		SpriteSet.Reset()
 	end
@@ -48776,7 +48787,7 @@ do
 	check(seen(by.BigBust) and not seen(by.Bust) and by.BigBust.Image == "rbxassetid://777" and by.BigBust.ImageRectSize.X == 256, "uploaded: KAGE's own bust")
 	by = ult(16, 1, nil, 0.4)
 	check(seen(by.BigEyes) and not seen(by.Eyes) and by.BigEyes.ImageRectSize.X == -256 and by.BigEyes.ImageRectOffset.X == 256, "...and his eyes, mirrored on the right")
-	by = ult(2, -1, nil, 1)
+	by = ult(3, -1, nil, 1)
 	check(seen(by.Bust) and not seen(by.BigBust), "a fighter without big pictures keeps theirs")
 	local kodi = DuelConfig.Art.Pictures[1]
 	local kodiWas = kodi.Id
@@ -48784,6 +48795,13 @@ do
 	by = ult(1, -1, nil, 1)
 	check(seen(by.BigBust) and by.BigBust.Image == "rbxassetid://778", "...KODI's own too, once her pictures are uploaded")
 	kodi.Id = kodiWas
+	local volt = DuelConfig.Art.Pictures[2]
+	local voltWas = volt.Id
+	volt.Id = 0
+	check(DuelConfig.Picture(2, "Bust") == nil, "VOLT's pictures not uploaded: his small face stays")
+	volt.Id = 779
+	check(DuelConfig.Picture(2, "Bust") == 779 and DuelConfig.Picture(2, "Hurt") == 779 and DuelConfig.Picture(2, "Card") == 779, "...and all his own once they are")
+	volt.Id = voltWas
 	local skin
 	for id, it in pairs(DuelConfig.ShopById) do
 		if it.Kind == "Skin" and it.Fighter == 16 and DuelConfig.Cosmetics.Uploaded(it) then
@@ -48792,10 +48810,10 @@ do
 	end
 	check(skin and DuelConfig.Picture(16, "Bust", skin) == nil and DuelConfig.Picture(16, "Bust") == 777, "a skin is never shown in his first clothes (" .. tostring(skin) .. ")")
 	check(DuelConfig.Picture(16, "Hurt") == nil, "a picture that is not drawn is left out")
-	by = bind(Scn.Ko, { Text = "K.O.", Sub = "", Winner = { Id = 16, Side = 1 }, Loser = { Id = 2, Side = -1 } }, 1.5)
+	by = bind(Scn.Ko, { Text = "K.O.", Sub = "", Winner = { Id = 16, Side = 1 }, Loser = { Id = 3, Side = -1 } }, 1.5)
 	check(seen(by.Winner) and by.Winner.Position.X.Scale > 0.5 and not seen(by.Loser), "K.O.: the winner's portrait in their own corner; none for a fighter without one")
 	own.Missing = nil
-	by = bind(Scn.Time, { Text = "TIME", Sub = "", Winner = { Id = 2, Side = 1 }, Loser = { Id = 16, Side = -1 } }, 1.5)
+	by = bind(Scn.Time, { Text = "TIME", Sub = "", Winner = { Id = 3, Side = 1 }, Loser = { Id = 16, Side = -1 } }, 1.5)
 	check(seen(by.Loser) and by.Loser.Position.X.Scale < 0.5 and by.Loser.ImageRectOffset.X == 512 and not seen(by.Winner), "...and the loser's worn-out one in theirs")
 	by = bind(Scn.Draw, { Text = "DRAW", Sub = "" }, 1.5)
 	check(not seen(by.Winner) and not seen(by.Loser), "a draw shows nobody's")

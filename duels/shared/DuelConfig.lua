@@ -31,6 +31,7 @@ DuelConfig.Art = {
 	Pictures = {
 		Layout = { Bust = { 0, 0, 256, 256 }, Full = { 256, 0, 256, 256 }, Hurt = { 512, 0, 256, 256 }, Eyes = { 0, 262, 256, 48 }, Card = { 346, 257, 202, 63 } },
 		[1] = { Id = 131082814986852 }, -- pictures_01.png
+		[2] = { Id = 0 }, -- pictures_02.png (to upload)
 		[16] = { Id = 123190414424538 }, -- pictures_16.png
 	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
@@ -43,7 +44,7 @@ DuelConfig.Art = {
 	V2 = {
 		-- slot 1 is KODI (C58), uploaded.
 		[1] = { Sheets = { 76844485777091, 71761141481388 }, New = { 105307139956007, 86048314337243, 130489589305003, 118202025638961 } }, -- fighter_01_1.png + fighter_01_2.png (ultimate frames); New: fighter_01_new_1.png, _2, _3, _4 (her idle)
-		[2] = { Sheets = { 105449250556869, 119415549717442 }, New = { 0 } }, -- fighter_02_1.png + fighter_02_2.png (ultimate frames); New: fighter_02_new_1.png (not finished: upload it when all his strips are in)
+		[2] = { Sheets = { 105449250556869, 119415549717442 }, New = { 0, 0, 0, 0 } }, -- fighter_02_1.png + fighter_02_2.png (ultimate frames); New: fighter_02_new_1.png, _2, _3, _4 (his idle): finished, to upload
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
 		[4] = { Sheets = { 124042136783064 } }, -- fighter_04_1.png
 		[5] = { Sheets = { 100542242083890 } }, -- fighter_05_1.png

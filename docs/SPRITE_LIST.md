@@ -1,7 +1,7 @@
 # SPRITE LIST
 
 Made by `tools/sprite_list.py` from the art folders: run it again after adding strips and it updates itself.
-**Missing in all: 2230 frames, 131 for each fighter.** Art that is not a fighter strip is at the end (OTHER ART).
+**Missing in all: 2212 frames, 130 for each fighter.** Art that is not a fighter strip is at the end (OTHER ART).
 Every frame is 128 x 128, facing right, feet on row 120, body centred on column 64, about 112 px tall, at most 32 colours.
 Files go in `assets/fighters/<name>/<name>_<animation>.png`, one horizontal strip each. No mirrored copies.
 
@@ -11,7 +11,7 @@ Until a strip is drawn the game shows the closest one the fighter has (a labelle
 |---|---|---|---|---|---|
 | KAGE | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 0 |
 | KODI | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 0 |
-| VOLT | 44 of 47 | 0 strips, 0 frames | 3 strips, 18 frames | 18 | 5 |
+| VOLT | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 0 |
 | GANTO | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | ODO | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | BRAKKA | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
@@ -45,14 +45,11 @@ Prompts: `docs/sprites/kodi.md`
 
 ## VOLT
 
-Drawn: idle, walk, run, turn, jump_start, rise, apex, fall, land, crouch_down, crouch_idle, block, crouch_block, hurt_high, hurt_low, knockdown, getup, light_1, light_2, light_3, heavy, grab_start, grab_miss, grab_connect, grab_throw, grabbed, thrown, run_stop, dash, hurt_air, knockback, launcher, low, sweep, air_light, air_heavy, dash_attack, ability_1, ability_2, ult_start, ult_loop, ult_end, victory, defeat.
+Drawn: idle, walk, run, turn, jump_start, rise, apex, fall, land, crouch_down, crouch_idle, block, crouch_block, hurt_high, hurt_low, knockdown, getup, light_1, light_2, light_3, heavy, grab_start, grab_miss, grab_connect, grab_throw, grabbed, thrown, run_stop, dash, hurt_air, knockback, launcher, low, sweep, air_light, air_heavy, dash_attack, ability_1, ability_2, ult_start, ult_loop, ult_end, intro, taunt, victory, defeat, timeover.
 Prompts: `docs/sprites/volt.md`
 
 | Animation | Frames | Tier | Poses | File | Victim sprite | Effect sheet | Used for |
 |---|---|---|---|---|---|---|---|
-| intro | 8 | later | arrives in character, ends in the first idle frame | `volt_intro.png` (1024 x 128) | - | - | before round 1 |
-| taunt | 6 | later | a short teasing gesture in character | `volt_taunt.png` (768 x 128) | - | - | taunt |
-| timeover | 4 | later | looks up at the clock, shoulders drop | `volt_timeover.png` (512 x 128) | - | - | losing on time |
 
 ## GANTO
 

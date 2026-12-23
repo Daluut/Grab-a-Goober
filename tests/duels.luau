@@ -3327,14 +3327,14 @@ do
 		SpriteSet.Reset()
 	end
 	do -- VOLT's first strips
-		DuelConfig.Art.V2[2] = { Sheets = REAL_V2[2].Sheets, New = { 0 } }
+		DuelConfig.Art.V2[2] = { Sheets = REAL_V2[2].Sheets, New = { 0, 0, 0, 0 } }
 		SpriteSet.Reset()
 		check(not SpriteSet.For(2).New and not SpriteSet.For(2).Anims.run, "VOLT's new sheet not uploaded: he keeps what he had")
-		DuelConfig.Art.V2[2].New = { 561, 562, 563 }
+		DuelConfig.Art.V2[2].New = { 561, 562, 563, 0 }
 		SpriteSet.Reset()
 		local set, bad = SpriteSet.For(2), {}
 		for name, n in pairs({ run = 8, run_stop = 2, turn = 2, apex = 2, crouch_down = 2, crouch_block = 2, hurt_low = 3, knockback = 4, hurt_air = 4, heavy = 8, grabbed = 3, thrown = 5, getup = 4, Launch = 7, crouch_light = 5, sweep = 7, Air = 5, Spike = 6, dash_attack = 6,
-			grab_start = 4, grab_miss = 4, grab_connect = 3, grab_throw = 8, special1 = 8, special2 = 8, ult_start = 6, ult_loop = 8, ult_end = 6 }) do
+			grab_start = 4, grab_miss = 4, grab_connect = 3, grab_throw = 8, special1 = 8, special2 = 8, ult_start = 6, ult_loop = 8, ult_end = 6, intro = 8, taunt = 6, timeover = 4 }) do
 			local def = set.Anims[name]
 			if not (def and #def.Frames == n and def.Frames[1][1] >= SpriteSet.Sheet2.Fighters[2].New) then
 				table.insert(bad, name)
@@ -3357,6 +3357,11 @@ do
 			got[k] = i
 		end
 		check(not same and #got == 7, "VOLT's ultimate: a different blow on every beat (" .. table.concat(got, " ") .. ")")
+		check(#set.Anims.idleA.Frames == 6, "VOLT's new idle not uploaded: the old one, never a hole")
+		DuelConfig.Art.V2[2].New = { 561, 562, 563, 564 }
+		SpriteSet.Reset()
+		set = SpriteSet.For(2)
+		check(#set.Anims.idleA.Frames == 24 and set.Anims.idleA.Loop and set.Sheets[set.Anims.idleA.Frames[1][1]] == "rbxassetid://564", "uploaded: VOLT's new idle (24 frames), alone on its sheet")
 		DuelConfig.Art.V2[2] = nil
 		SpriteSet.Reset()
 	end
@@ -5056,7 +5061,7 @@ do
 	check(seen(by.BigBust) and not seen(by.Bust) and by.BigBust.Image == "rbxassetid://777" and by.BigBust.ImageRectSize.X == 256, "uploaded: KAGE's own bust")
 	by = ult(16, 1, nil, 0.4)
 	check(seen(by.BigEyes) and not seen(by.Eyes) and by.BigEyes.ImageRectSize.X == -256 and by.BigEyes.ImageRectOffset.X == 256, "...and his eyes, mirrored on the right")
-	by = ult(2, -1, nil, 1)
+	by = ult(3, -1, nil, 1)
 	check(seen(by.Bust) and not seen(by.BigBust), "a fighter without big pictures keeps theirs")
 	local kodi = DuelConfig.Art.Pictures[1]
 	local kodiWas = kodi.Id
@@ -5064,6 +5069,13 @@ do
 	by = ult(1, -1, nil, 1)
 	check(seen(by.BigBust) and by.BigBust.Image == "rbxassetid://778", "...KODI's own too, once her pictures are uploaded")
 	kodi.Id = kodiWas
+	local volt = DuelConfig.Art.Pictures[2]
+	local voltWas = volt.Id
+	volt.Id = 0
+	check(DuelConfig.Picture(2, "Bust") == nil, "VOLT's pictures not uploaded: his small face stays")
+	volt.Id = 779
+	check(DuelConfig.Picture(2, "Bust") == 779 and DuelConfig.Picture(2, "Hurt") == 779 and DuelConfig.Picture(2, "Card") == 779, "...and all his own once they are")
+	volt.Id = voltWas
 	local skin
 	for id, it in pairs(DuelConfig.ShopById) do
 		if it.Kind == "Skin" and it.Fighter == 16 and DuelConfig.Cosmetics.Uploaded(it) then
@@ -5072,10 +5084,10 @@ do
 	end
 	check(skin and DuelConfig.Picture(16, "Bust", skin) == nil and DuelConfig.Picture(16, "Bust") == 777, "a skin is never shown in his first clothes (" .. tostring(skin) .. ")")
 	check(DuelConfig.Picture(16, "Hurt") == nil, "a picture that is not drawn is left out")
-	by = bind(Scn.Ko, { Text = "K.O.", Sub = "", Winner = { Id = 16, Side = 1 }, Loser = { Id = 2, Side = -1 } }, 1.5)
+	by = bind(Scn.Ko, { Text = "K.O.", Sub = "", Winner = { Id = 16, Side = 1 }, Loser = { Id = 3, Side = -1 } }, 1.5)
 	check(seen(by.Winner) and by.Winner.Position.X.Scale > 0.5 and not seen(by.Loser), "K.O.: the winner's portrait in their own corner; none for a fighter without one")
 	own.Missing = nil
-	by = bind(Scn.Time, { Text = "TIME", Sub = "", Winner = { Id = 2, Side = 1 }, Loser = { Id = 16, Side = -1 } }, 1.5)
+	by = bind(Scn.Time, { Text = "TIME", Sub = "", Winner = { Id = 3, Side = 1 }, Loser = { Id = 16, Side = -1 } }, 1.5)
 	check(seen(by.Loser) and by.Loser.Position.X.Scale < 0.5 and by.Loser.ImageRectOffset.X == 512 and not seen(by.Winner), "...and the loser's worn-out one in theirs")
 	by = bind(Scn.Draw, { Text = "DRAW", Sub = "" }, 1.5)
 	check(not seen(by.Winner) and not seen(by.Loser), "a draw shows nobody's")

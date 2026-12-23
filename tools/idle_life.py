@@ -45,6 +45,16 @@ RIG = {
         ],
         "eyes": [(60, 34, 68, 40), (75, 34, 79, 40)], "skin": (66, 44), "lash": (65, 36),
     },
+    "volt": {  # (from the guard he ends his taunt in: his newest drawing, the eyes seen through the visor)
+        "strip": ("volt_taunt.png", 6),
+        "parts": [
+            ("head", lambda x, y: y < 52 or (y < 57 and 53 < x < 82), [("sway", 1.5, 0.05, lambda x, y: 1), ("y", 1, 0.20, lambda x, y: 1), ("sway", 1.0, 0.18, lambda x, y: ramp(y, 22, 8))]),
+            ("front arm", lambda x, y: x > 82 and 52 <= y < 80, [("sway", 1.4, 0.0, lambda x, y: 1), ("y", 2.2, 0.30, lambda x, y: ramp(x, 80, 92))]),
+            ("back arm", lambda x, y: x < 51 and 52 <= y < 80, [("sway", 1.4, 0.0, lambda x, y: 1), ("y", 1.6, 0.14, lambda x, y: ramp(x, 54, 40))]),
+            ("body", lambda x, y: y < 112, [("sway", 1.4, 0.0, lambda x, y: ramp(y, 111, 66)), ("y", 1, 0.0, lambda x, y: 1 if 52 <= y < 79 else 0)]),
+        ],
+        "eyes": [(56, 40, 66, 46), (74, 40, 79, 46)], "skin": (69, 45), "lash": (62, 38),
+    },
 }
 
 
@@ -88,8 +98,10 @@ def frame(src, rig, t, turn):
 
 def make(name):
     rig = RIG[name]
-    im = Image.open(os.path.join(ROOT, "assets", "duels", "source", "v2", rig["src"], "idleA.png")).convert("RGBA")
-    src = np.array(im)[:, :128]
+    strip, at = rig.get("strip", (None, 1))  # one frame of a drawn strip, or the first of the old idle
+    im = Image.open(os.path.join(ROOT, "assets", "fighters", name, strip) if strip else
+                    os.path.join(ROOT, "assets", "duels", "source", "v2", rig["src"], "idleA.png")).convert("RGBA")
+    src = np.array(im)[:, 128 * (at - 1):128 * at]
     shut = blink(src, rig)
     out = Image.new("RGBA", (128 * FRAMES, 128), (0, 0, 0, 0))
     for i in range(FRAMES):
