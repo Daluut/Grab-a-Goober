@@ -71,14 +71,6 @@ Pixel art sprite strip of this exact character for a 2D fighting game. Same face
 
 ## Later
 
-### volt_hurt_air.png
-
-4 frames, 512 x 128. Used for: hit in the air. Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: hurt_air, 4 frames. Poses: 1 bent in half; 2 spinning; 3 upside down; 4 dropping back first. Hair and cloth trail the movement.
-```
-
 ### volt_launcher.png
 
 7 frames, 896 x 128. Used for: W + HEAVY. Victim sprite: -. Effect sheet: slash up.

@@ -110,5 +110,8 @@
     null
    ]
   ]
+ },
+ "hurt_air": {
+  "floor": 480
  }
 }

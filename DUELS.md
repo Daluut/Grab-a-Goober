@@ -185,3 +185,4 @@ progression, extra arenas or menus until this mode is finished.
 | C123 | KODI's new idle switched on (its sheet is uploaded) |
 | C124 | RIME's new idle, made like KODI's (tools/idle_life.py): body, head, arms, blade, frost mist and ribbons each on their own beat, a blink. On its own sheet fighter_09_new_1.png, waiting for its id |
 | C125 | RIME's new idle switched on (its sheet is uploaded) |
+| C126 | VOLT: hurt in the air (9 of 31 strips) |

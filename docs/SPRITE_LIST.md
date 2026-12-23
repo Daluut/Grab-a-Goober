@@ -1,7 +1,7 @@
 # SPRITE LIST
 
 Made by `tools/sprite_list.py` from the art folders: run it again after adding strips and it updates itself.
-**Missing in all: 2345 frames, 137 for each fighter.** Art that is not a fighter strip is at the end (OTHER ART).
+**Missing in all: 2341 frames, 137 for each fighter.** Art that is not a fighter strip is at the end (OTHER ART).
 Every frame is 128 x 128, facing right, feet on row 120, body centred on column 64, about 112 px tall, at most 32 colours.
 Files go in `assets/fighters/<name>/<name>_<animation>.png`, one horizontal strip each. No mirrored copies.
 
@@ -11,7 +11,7 @@ Until a strip is drawn the game shows the closest one the fighter has (a labelle
 |---|---|---|---|---|---|
 | KAGE | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 0 |
 | KODI | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 0 |
-| VOLT | 24 of 47 | 8 strips, 39 frames | 15 strips, 94 frames | 133 | 5 |
+| VOLT | 25 of 47 | 8 strips, 39 frames | 14 strips, 90 frames | 129 | 5 |
 | GANTO | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | ODO | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | BRAKKA | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
@@ -45,7 +45,7 @@ Prompts: `docs/sprites/kodi.md`
 
 ## VOLT
 
-Drawn: idle, walk, run, turn, jump_start, rise, apex, fall, land, crouch_down, crouch_idle, block, crouch_block, hurt_high, hurt_low, knockdown, light_1, light_2, light_3, run_stop, dash, knockback, victory, defeat.
+Drawn: idle, walk, run, turn, jump_start, rise, apex, fall, land, crouch_down, crouch_idle, block, crouch_block, hurt_high, hurt_low, knockdown, light_1, light_2, light_3, run_stop, dash, hurt_air, knockback, victory, defeat.
 Prompts: `docs/sprites/volt.md`
 
 | Animation | Frames | Tier | Poses | File | Victim sprite | Effect sheet | Used for |
@@ -58,7 +58,6 @@ Prompts: `docs/sprites/volt.md`
 | grab_throw | 8 | essential | 1 to 4: shocks them, then punches them away; 5 IMPACT, the moment of letting go; 6 follow-through; 7 settling; 8 back in guard. Only this fighter | `volt_grab_throw.png` (1024 x 128) | the victim plays grabbed, then thrown | impact | GRAB: the throw |
 | grabbed | 3 | essential | 1 caught, eyes wide; 2 pulled forward on tiptoe, arms loose; 3 struggling. Generic: every fighter's grab uses it | `volt_grabbed.png` (384 x 128) | this IS the victim sprite | - | being held by anyone |
 | thrown | 5 | essential | 1 lifted, bent backwards; 2 upside down; 3 stretched out flying; 4 turning over; 5 about to land on the back | `volt_thrown.png` (640 x 128) | this IS the victim sprite | - | being thrown by anyone |
-| hurt_air | 4 | later | 1 bent in half; 2 spinning; 3 upside down; 4 dropping back first | `volt_hurt_air.png` (512 x 128) | - | - | hit in the air |
 | launcher | 7 | later | 1, 2 dropping low; 3 smear upward; 4 IMPACT: strike at full reach straight up; 5 up on the toes; 6 dropping back; 7 guard | `volt_launcher.png` (896 x 128) | - | slash up | W + HEAVY |
 | low | 5 | later | 1 down in a crouch; 2 smear; 3 IMPACT: a poke at the shins; 4 pulling back; 5 low guard | `volt_low.png` (640 x 128) | - | impact | S + LIGHT |
 | sweep | 7 | later | 1, 2 spinning down low; 3 smear along the floor; 4 IMPACT: leg or weapon fully out at ankle height; 5 through; 6 rising; 7 guard | `volt_sweep.png` (896 x 128) | - | slash low | S + HEAVY |
