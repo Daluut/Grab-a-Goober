@@ -7,30 +7,6 @@ Save each one as `assets/fighters/nyx/nyx_<animation>.png` (one horizontal strip
 
 ## Later
 
-### nyx_intro.png
-
-8 frames, 1024 x 128. Used for: before round 1. Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: intro, 8 frames. Poses: arrives in character, ends in the first idle frame. Hair and cloth trail the movement.
-```
-
-### nyx_taunt.png
-
-6 frames, 768 x 128. Used for: taunt. Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: taunt, 6 frames. Poses: a short teasing gesture in character. Hair and cloth trail the movement.
-```
-
-### nyx_timeover.png
-
-4 frames, 512 x 128. Used for: losing on time. Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: timeover, 4 frames. Poses: looks up at the clock, shoulders drop. Hair and cloth trail the movement.
-```
-
 ## Cutscene art
 
 - `nyx_portrait_full.png`, 256 x 256

@@ -107,6 +107,58 @@ def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(
     return out
 
 
+def glitch(fr, much, colours, seed):
+    """the frame broken into square blocks: `much` (0 to 1) of them recoloured by their shade, pushed sideways or gone"""
+    a, rng = np.array(fr), np.random.default_rng(seed)
+    out, ramp = a.copy(), [np.array(c) for c in colours]
+    for y in range(0, FW, 4):
+        slide = int(rng.choice([-6, -4, 0, 0, 0, 4, 6])) if rng.random() < much else 0
+        for x in range(0, FW, 4):
+            if rng.random() >= much or not a[y:y + 4, x:x + 4, 3].any():
+                continue
+            cell = a[y:y + 4, x:x + 4].copy()
+            out[y:y + 4, x:x + 4] = 0
+            if rng.random() < 0.16:
+                continue  # a hole
+            tone = ramp[(x // 12 + y // 8) % len(ramp)]
+            step = np.clip(cell[..., :3].mean(2) // 64, 0, len(tone) - 1).astype(int)
+            cell[..., :3] = np.where(cell[..., 3:] > 0, tone[step], 0)
+            to = min(max(x + slide, 0), FW - 4)
+            spot = out[y:y + 4, to:to + 4]
+            spot[cell[..., 3] > 0] = cell[cell[..., 3] > 0]
+    return Image.fromarray(out, "RGBA")
+
+
+def made(fix, name, out, done, src):
+    """"_made": strips nobody has drawn yet, put together from frames of the strips that are there (the drawn one takes
+    over as soon as it is in the source folder). Each frame: { "of": [animation, frame], and any of "raw" (before tint),
+    "nod": [neck row, pixels] (the head goes down), "alone" (only the biggest piece: no loose sparks), "glitch": how much }"""
+    for anim, frames in fix.get("_made", {}).items():
+        if os.path.exists(os.path.join(src, f"{name}_{anim}.png")):
+            continue
+        strip = Image.new("RGBA", (FW * len(frames), FW), (0, 0, 0, 0))
+        for i, d in enumerate(frames):
+            other, k = d["of"]
+            fr = done[other][k - 1] if d.get("raw") else Image.open(os.path.join(out, f"{name}_{other}.png")).convert("RGBA").crop(((k - 1) * FW, 0, k * FW, FW))
+            if d.get("alone"):
+                a = np.array(fr)
+                lab, _ = ndimage.label(a[..., 3] > 0)
+                a[lab != np.bincount(lab.ravel())[1:].argmax() + 1] = 0
+                fr = Image.fromarray(a, "RGBA")
+            if "nod" in d:
+                neck, far = d["nod"]
+                low = fr.copy()
+                low.paste((0, 0, 0, 0), (0, 0, FW, neck))
+                head = fr.crop((0, 0, FW, neck))
+                low.paste(head, (0, far), head)
+                fr = low
+            if "glitch" in d:
+                fr = glitch(fr, d["glitch"], fix["_glitch"], i + 3)
+            strip.paste(fr, (i * FW, 0))
+        strip.save(os.path.join(out, f"{name}_{anim}.png"))
+        print(f"{name}_{anim}.png: {len(frames)} frames, put together from other strips")
+
+
 def main(name):
     src = os.path.join(ROOT, "assets", "duels", "source", "user", name)
     out = os.path.join(ROOT, "assets", "fighters", name)
@@ -184,6 +236,7 @@ def main(name):
             strip.paste(fr, (i * FW + dx, dy))
         strip.save(os.path.join(out, f))
         print(f"{f}: {len(frs)} frames, boxes", [fr.getbbox() for fr in frs])
+    made(fix, name, out, done, src)
 
 
 if __name__ == "__main__":

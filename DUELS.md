@@ -194,3 +194,4 @@ progression, extra arenas or menus until this mode is finished.
 | C132 | VOLT's new art, idle and big pictures are uploaded and switched on |
 | C133 | NYX: first 20 of 31 strips, the glove put on the right hand where it was drawn on the wrong one, every older pose again in full colour (violet and teal had turned grey), a natural idle |
 | C134 | NYX: 28 of 31 strips (grabs, SIGNAL PULSE, STATIC HOP and the whole ultimate), each blow of the ultimate its own pose; blasts end in a point instead of a straight cut at the frame edge |
+| C135 | NYX: all 31 animations in. Intro, taunt and timeover are stand-ins put together from frames of the drawn strips (a drawn one takes over); sheets ready to upload |
