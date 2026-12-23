@@ -3510,7 +3510,7 @@ do
 		holder.Parent = p1.PlayerGui
 		local rec = FA.Sprite(holder, 2, { Size = E.UDim2.fromScale(1, 1) })
 		local set = SpriteSet.For(2)
-		check(set.V == 2 and rec.Label.Image == set.Sheets[1] and rec.Label.ImageRectSize.Y == SpriteSet.Rows(set), "menu art uses the sharp v2 frames (cut just under the soles)")
+		check(set.V == 2 and rec.Label.Image == set.Sheets[set.Anims.idleA.Frames[1][1]] and rec.Label.ImageRectSize.Y == SpriteSet.Rows(set), "menu art uses the sharp v2 frames (cut just under the soles)")
 		local face = FA.Sprite(holder, 2, { Size = E.UDim2.fromScale(0.14, 0.14) }, "face")
 		local fs = face.Label.ImageRectSize
 		check(fs.X % 4 == 0 and face.Label.AbsoluteSize.X == fs.X * 0.5, "a v2 face in a small tile draws at exactly half size (even, crisp)")

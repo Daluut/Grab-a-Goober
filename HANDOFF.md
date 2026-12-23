@@ -122,8 +122,8 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 
 ## YOU MUST UPLOAD / CREATE (running list)
 - UPLOADED, id set. **RIME's new idle**: `assets/duels/v2/fighter_09_new_1.png` -> `DuelConfig.Art.V2[9].New = { id }`. Made by `tools/idle_life.py` like KODI's. When RIME's other strips arrive this sheet moves BEHIND them (`LATER`): it gets the last number, same picture, so its id moves to the last place too.
-- TO UPLOAD (finished): **VOLT's own art, complete** (31 strips; `heavy` came with the wrong head, put right by `tools/strip_head.py`): `assets/duels/v2/fighter_02_new_1.png`, `_2`, `_3` and his new idle `_4` (`tools/idle_life.py`, made from the guard at the end of his taunt) -> `DuelConfig.Art.V2[2].New = { id, id, id, id }`.
-- TO UPLOAD (finished): **VOLT's big pictures**: `assets/duels/v2/pictures_02.png` -> `DuelConfig.Art.Pictures[2].Id`.
+- UPLOADED, ids set. **VOLT's own art, complete** (31 strips; `heavy` came with the wrong head, put right by `tools/strip_head.py`): `assets/duels/v2/fighter_02_new_1.png`, `_2`, `_3` and his new idle `_4` (`tools/idle_life.py`, made from the guard at the end of his taunt) -> `DuelConfig.Art.V2[2].New = { id, id, id, id }`.
+- UPLOADED, id set. **VOLT's big pictures**: `assets/duels/v2/pictures_02.png` -> `DuelConfig.Art.Pictures[2].Id`.
 - UPLOADED, id set. **KODI's new idle**: `assets/duels/v2/fighter_01_new_4.png` -> the fourth number of `DuelConfig.Art.V2[1].New`. Made by `tools/idle_life.py` (parts of one drawing, each on its own beat; not hand-drawn frames). It is on a sheet of its own (`LATER` in `tools/duel_fighters_v2.py`) so the three uploaded ones stay as they are.
 - UPLOADED, ids set. **KODI's own art, complete** (31 strips): `assets/duels/v2/fighter_01_new_1.png`, `_2`, `_3` -> `DuelConfig.Art.V2[1].New = { id, id, id }`.
 - UPLOADED, ids set. **KODI's big pictures** (eyes, bust, both portraits, name card): `assets/duels/v2/pictures_01.png` -> `DuelConfig.Art.Pictures[1].Id`.
