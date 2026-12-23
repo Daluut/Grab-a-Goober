@@ -140,6 +140,15 @@ def main(name):
             hit = (box[..., 3] > 0) & (box[..., 0] >= lo) & (box[..., 0] <= hi)
             box[hit] = (*col, 255) if col else (0, 0, 0, 0)
             frs[at - 1] = Image.fromarray(p, "RGBA")
+        # "sink": [waist row, how far] = drawn standing, wanted crouched: everything above the waist goes down over the legs
+        if "sink" in fix.get(anim, {}):
+            waist, far = fix[anim]["sink"]
+            for at, fr in enumerate(frs):
+                top = fr.crop((0, 0, FW, waist))
+                low = Image.new("RGBA", (FW, FW), (0, 0, 0, 0))
+                low.paste(fr.crop((0, waist, FW, FW)), (0, waist))
+                low.paste(top, (0, far), top)
+                frs[at] = low
         # "fray": [[frame, x0, x1]] = the light pixels at the bottom end in points (a splash drawn on a floor, used in the air)
         for at, x0, x1 in fix.get(anim, {}).get("fray", []):
             p = np.array(frs[at - 1])

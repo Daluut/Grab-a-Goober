@@ -39,54 +39,6 @@ Pixel art sprite strip of this exact character for a 2D fighting game. Same face
 
 ## Later
 
-### volt_launcher.png
-
-7 frames, 896 x 128. Used for: W + HEAVY. Victim sprite: -. Effect sheet: slash up.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: launcher, 7 frames. Poses: 1, 2 dropping low; 3 smear upward; 4 IMPACT: strike at full reach straight up; 5 up on the toes; 6 dropping back; 7 guard. Wind-up, one exaggerated impact pose, follow-through; hair and cloth trail the movement.
-```
-
-### volt_low.png
-
-5 frames, 640 x 128. Used for: S + LIGHT. Victim sprite: -. Effect sheet: impact.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: low, 5 frames. Poses: 1 down in a crouch; 2 smear; 3 IMPACT: a poke at the shins; 4 pulling back; 5 low guard. Wind-up, one exaggerated impact pose, follow-through; hair and cloth trail the movement.
-```
-
-### volt_sweep.png
-
-7 frames, 896 x 128. Used for: S + HEAVY. Victim sprite: -. Effect sheet: slash low.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: sweep, 7 frames. Poses: 1, 2 spinning down low; 3 smear along the floor; 4 IMPACT: leg or weapon fully out at ankle height; 5 through; 6 rising; 7 guard. Wind-up, one exaggerated impact pose, follow-through; hair and cloth trail the movement.
-```
-
-### volt_air_light.png
-
-5 frames, 640 x 128. Used for: LIGHT in the air. Victim sprite: -. Effect sheet: slash.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: air_light, 5 frames. Poses: 1 tucked; 2 smear; 3 IMPACT: a straight left jab, aimed down and forward; 4 back in; 5 falling pose. Wind-up, one exaggerated impact pose, follow-through; hair and cloth trail the movement.
-```
-
-### volt_air_heavy.png
-
-6 frames, 768 x 128. Used for: HEAVY in the air. Victim sprite: -. Effect sheet: slash down.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: air_heavy, 6 frames. Poses: 1 arched back, weapon overhead; 2 top; 3 smear; 4 IMPACT: driven straight down; 5 body follows; 6 falling pose. Wind-up, one exaggerated impact pose, follow-through; hair and cloth trail the movement.
-```
-
-### volt_dash_attack.png
-
-6 frames, 768 x 128. Used for: DASH + LIGHT. Victim sprite: -. Effect sheet: trail.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: dash_attack, 6 frames. Poses: 1 low sprint; 2 shoulder drops; 3 IMPACT: full-stretch strike on the move; 4 held, sliding; 5 braking; 6 guard. Wind-up, one exaggerated impact pose, follow-through; hair and cloth trail the movement.
-```
-
 ### volt_ability_1.png
 
 8 frames, 1024 x 128. Used for: ability 1. Victim sprite: -. Effect sheet: yes, its own.
