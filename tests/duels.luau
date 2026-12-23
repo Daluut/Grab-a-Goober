@@ -3377,7 +3377,7 @@ do
 		SpriteSet.Reset()
 		local set, bad = SpriteSet.For(8), {}
 		for name, n in pairs({ run = 8, run_stop = 2, turn = 2, apex = 2, crouch_down = 2, crouch_block = 2, hurt_low = 3, knockback = 4, hurt_air = 4, grabbed = 3, thrown = 5, getup = 4, heavy = 8, Launch = 7,
-			crouch_light = 5, sweep = 7, Air = 5, Spike = 6, dash_attack = 6, grab_start = 4, idleA = 24, walkA = 8, walkbackA = 8, J1 = 4, J2 = 6, J3 = 7, block_hit = 2, dodge_back = 4, hurt_heavy = 3, victory = 6, defeat = 4,
+			crouch_light = 5, sweep = 7, Air = 5, Spike = 6, dash_attack = 6, grab_start = 4, idleA = 12, walkA = 8, walkbackA = 8, J1 = 4, J2 = 6, J3 = 7, block_hit = 2, dodge_back = 4, hurt_heavy = 3, victory = 6, defeat = 4,
 			grab_miss = 4, grab_connect = 3, grab_throw = 8, special1 = 8, special2 = 8, ult_start = 6, ult_loop = 8, ult_end = 6, intro = 8, taunt = 6, timeover = 4 }) do
 			local def = set.Anims[name]
 			if not (def and #def.Frames == n and def.Frames[1][1] >= key.New) then

@@ -45,26 +45,16 @@ RIG = {
         ],
         "eyes": [(60, 34, 68, 40), (75, 34, 79, 40)], "skin": (66, 44), "lash": (65, 36),
     },
-    "nyx": {  # (from the first frame of turning round: standing, one hand in the pocket, glove up. He does not rock: too
-        # sure of himself to move. Planted, one slow breath, the glove drifting as if it weighed nothing, its light beating)
-        "strip": ("nyx_turn.png", 1), "breaths": 1,
+    "nyx": {  # (from the first frame of turning round: standing, one hand in the pocket, glove up)
+        "strip": ("nyx_turn.png", 1),
         "parts": [
-            ("head", lambda x, y: y < 57, [("y", 1, 0.16, lambda x, y: 1)]),
-            ("glove", lambda x, y: x > 78 and 57 <= y < 82, [("y", 2.4, 0.34, lambda x, y: ramp(x, 76, 88))]),
-            ("body", lambda x, y: y < 84, [("y", 1, 0.0, lambda x, y: 1 if 57 <= y < 80 else 0)]),
+            ("head", lambda x, y: y < 57, [("sway", 1.5, 0.05, lambda x, y: 1), ("y", 1, 0.20, lambda x, y: 1), ("sway", 1.0, 0.18, lambda x, y: ramp(y, 26, 8))]),
+            ("glove", lambda x, y: x > 78 and 57 <= y < 82, [("sway", 1.4, 0.0, lambda x, y: 1), ("y", 2.4, 0.30, lambda x, y: ramp(x, 76, 90))]),
+            ("pocket arm", lambda x, y: x < 48 and 57 <= y < 87, [("sway", 1.4, 0.0, lambda x, y: 1), ("y", 1, 0.10, lambda x, y: 1)]),
+            ("strap", lambda x, y: x > 76 and 86 <= y < 101, [("sway", 1.0, 0.0, lambda x, y: 1), ("sway", 1.4, 0.16, lambda x, y: ramp(y, 86, 98))]),
+            ("body", lambda x, y: y < 112, [("sway", 1.4, 0.0, lambda x, y: ramp(y, 111, 66)), ("y", 1, 0.0, lambda x, y: 1 if 57 <= y < 84 else 0)]),
         ],
-        "eyes": [(56, 40, 63, 43), (70, 40, 75, 43)], "skin": (66, 45), "lash": (66, 39),
-        # his drawn face was a mild one: heavy lids sloping to the nose, a smirk up one side. (row, first x, a letter a pixel)
-        "face": [
-            (37, 56, "mSSSSSDDD"), (38, 56, "mSSSSSSm"), (39, 55, "DDmmmmmmm"), (40, 56, "DDDDDDDDD"),
-            (41, 56, "SWVPVVWSS"), (42, 56, "SWVLVLWSS"), (43, 56, "SSWLLWSSS"),
-            (37, 69, "DDDSSS"), (38, 70, "mSSSSm"), (39, 70, "mmmmDD"), (40, 69, "DDDDDDD"),
-            (41, 69, "SVPVVWS"), (42, 69, "SVLVLWS"), (43, 69, "SSLLWSS"),
-            (48, 70, "M"), (49, 62, "SSSSSSMMS"), (50, 60, "SMMMMMMmS"), (51, 63, "mmm"),
-        ],
-        "ink": {"S": (252, 226, 204), "D": (20, 18, 34), "W": (238, 240, 244), "V": (110, 80, 162), "P": (46, 22, 85), "L": (147, 106, 202),
-                "M": (110, 76, 84), "m": (212, 160, 148)},
-        "light": ((84, 60, 96, 69), [(111, 204, 202), (174, 236, 232), (238, 240, 244)]),  # the palm light: where, and its colours
+        "eyes": [(55, 40, 63, 44), (70, 40, 75, 44)], "skin": (60, 46), "lash": (66, 39),
     },
     "volt": {  # (from the guard he ends his taunt in: his newest drawing, the eyes seen through the visor)
         "strip": ("volt_taunt.png", 6),
@@ -97,26 +87,6 @@ def blink(f, rig):
     return f
 
 
-def repaint(f, rig):
-    """a face drawn over the one that came ("face"), a letter a pixel in the colours of "ink" """
-    for y, x0, line in rig.get("face", []):
-        for k, c in enumerate(line):
-            f[y, x0 + k, :3] = rig["ink"][c]
-    return f
-
-
-def dim(f, rig, low):
-    """a light beating: at the bottom of the beat its brightest colours fall one step"""
-    if "light" not in rig or not low:
-        return f
-    f, ((x0, y0, x1, y1), steps) = f.copy(), rig["light"]
-    box = f[y0:y1 + 1, x0:x1 + 1]
-    was = box[..., :3].copy()
-    for a, b in zip(steps[1:], steps):
-        box[(was == a).all(2), :3] = b
-    return f
-
-
 def frame(src, rig, t, turn):
     h, w = src.shape[:2]
     out = np.zeros_like(src)
@@ -142,12 +112,12 @@ def make(name):
     strip, at = rig.get("strip", (None, 1))  # one frame of a drawn strip, or the first of the old idle
     im = Image.open(os.path.join(ROOT, "assets", "fighters", name, strip) if strip else
                     os.path.join(ROOT, "assets", "duels", "source", "v2", rig["src"], "idleA.png")).convert("RGBA")
-    src = repaint(np.array(im)[:, 128 * (at - 1):128 * at].copy(), rig)
+    src = np.array(im)[:, 128 * (at - 1):128 * at]
     shut = blink(src, rig)
     out = Image.new("RGBA", (128 * FRAMES, 128), (0, 0, 0, 0))
     for i in range(FRAMES):
-        t = i * rig.get("breaths", BREATHS) / FRAMES
-        f = frame(dim(shut if i == FRAMES - 5 else src, rig, wave(t % 1.0, 0.1) < 0.25), rig, t % 1.0, i / FRAMES)
+        t = i * BREATHS / FRAMES
+        f = frame(shut if i == FRAMES - 5 else src, rig, t % 1.0, i / FRAMES)
         out.paste(Image.fromarray(f), (128 * i, 0))
     path = os.path.join(ROOT, "assets", "fighters", name, f"{name}_idle.png")
     os.makedirs(os.path.dirname(path), exist_ok=True)

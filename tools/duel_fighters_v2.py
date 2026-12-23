@@ -726,6 +726,10 @@ def build(src, out, lua, check_only, new=None):
                 if hu:
                     hurts[at[i][0] - 1][at[i][1]] = hu
                 hitbox = hi or hitbox
+            play = None if old else (f["override"].get(a) or {}).get("play")
+            if play:  # only these frames, in this order: { "frames": [4, 5, 6, 5], "each": seconds } (the sheet stays as it is)
+                frames = lua_list(["{ %d, %d }" % at[int(i) - 1] for i in play["frames"]])
+                durations, impact, events = [float(play["each"])] * len(play["frames"]), None, {}
             parts = [f"Loop = {'true' if loop else 'false'}", f"Frames = {frames}",
                      f"Durations = {lua_list([repr(x) for x in durations])}"]
             if impact:
