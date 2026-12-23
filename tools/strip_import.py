@@ -242,9 +242,10 @@ def slivers(fr):
     for i, _s in enumerate(ndimage.find_objects(lab), 1):
         m = lab == i
         ring = ndimage.binary_dilation(m, np.ones((3, 3))) & ~m
-        if 2 <= m.sum() <= 60 and dark[ring].mean() > 0.62 and np.nonzero(m)[0].mean() > 34:
+        if m.sum() <= 60 and dark[ring].mean() > (0.62 if m.sum() > 1 else 0.8) and np.nonzero(m)[0].mean() > 34:
             if m.sum() <= 5 and solid[ring].all():  # (a speck in the cloth: cloth again)
-                p[m, :3] = np.median(p[ring & dark][:, :3], 0)
+                around = p[ring & dark][:, :3]
+                p[m, :3] = around[around.sum(1).argsort()[len(around) // 2]]
             else:
                 p[m] = 0
     return Image.fromarray(p, "RGBA")

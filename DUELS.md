@@ -232,3 +232,4 @@ progression, extra arenas or menus until this mode is finished.
 | C170 | SEIRYU: hurt_air, knockback, getup and thrown strips saved (23 of 33) |
 | C171 | SEIRYU: grab_throw, grab_miss, grabbed, victory, intro, crouch_block, hurt_low and turn strips saved (31 of 33) |
 | C172 | SEIRYU: all 33 strips and the five big pictures saved |
+| C173 | SEIRYU's own art, complete: 33 strips and 5 big pictures packed (4 new sheets, ids still 0), calm idle, each seal and strike timed to its own drawing |

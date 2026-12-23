@@ -3314,9 +3314,9 @@ do
 		DuelConfig.Art.V2[16] = nil
 		SpriteSet.Reset()
 	end
-	-- RIME, TINK and GANTO: every animation drawn anew, all of it on once the sheets are uploaded
+	-- SEIRYU, RIME, TINK and GANTO: every animation drawn anew, all of it on once the sheets are uploaded
 	SpriteSet.Sheet2.Fighters[3] = realThree -- (GANTO himself, not the made-up one)
-	for n, sheets in pairs({ [3] = 3, [9] = 4, [11] = 4 }) do
+	for n, sheets in pairs({ [3] = 3, [6] = 4, [9] = 4, [11] = 4 }) do
 		local who, zero, ids = DuelConfig.Roster[n].Name, table.create(sheets, 0), {}
 		for i = 1, sheets do ids[i] = 570 + i end
 		DuelConfig.Art.V2[n] = { Sheets = REAL_V2[n].Sheets, New = zero }
@@ -3339,6 +3339,7 @@ do
 		check(math.abs(SpriteSet.Length(set.Anims.ult_start) - U.Startup) < 0.002 and math.abs(SpriteSet.Length(set.Anims.ult_loop) - U.Active) < 0.002 and math.abs(SpriteSet.Length(set.Anims.ult_end) - U.Recovery) < 0.002, who .. "'s ultimate lasts as long as the move")
 		local list = env.require(RS.Duels.Abilities).List[who]
 		local blows = {
+			SEIRYU = { { set.Anims.ability_1 or set.Anims.special1, { 4 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 3 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 6 }, U.Startup, U.Steps } },
 			TINK = { { set.Anims.ability_2 or set.Anims.special2, { 3, 5 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 8 }, U.Startup, U.Steps } },
 			GANTO = { { set.Anims.ability_1 or set.Anims.special1, { 2, 4, 6 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 3 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 6, 8 }, U.Startup, U.Steps } },
 		}
@@ -5190,6 +5191,13 @@ do
 	tink.Id = 782
 	check(DuelConfig.Picture(11, "Bust") == 782 and DuelConfig.Picture(11, "Hurt") == 782 and DuelConfig.Picture(11, "Eyes") == 782, "...and the big ones once they are")
 	tink.Id = tinkWas
+	local seiryu = DuelConfig.Art.Pictures[6]
+	local seiryuWas = seiryu.Id
+	seiryu.Id = 0
+	check(DuelConfig.Picture(6, "Bust") == nil, "SEIRYU's pictures not uploaded: the small face stays")
+	seiryu.Id = 784
+	check(DuelConfig.Picture(6, "Bust") == 784 and DuelConfig.Picture(6, "Hurt") == 784 and DuelConfig.Picture(6, "Eyes") == 784, "...and all five once they are")
+	seiryu.Id = seiryuWas
 	local ganto = DuelConfig.Art.Pictures[3]
 	local gantoWas = ganto.Id
 	ganto.Id = 0

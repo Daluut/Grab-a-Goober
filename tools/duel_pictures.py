@@ -52,7 +52,7 @@ def palette(body, n=32):
     return np.array([np.average(mean[own == k], axis=0, weights=w[own == k]) for k in range(n) if (own == k).any()]).round().astype(int)
 
 
-def off_page(im, pockets, fill, shut=(), white=236):
+def off_page(im, pockets, fill, shut=(), white=236, silver=False):
     """the white page the picture was drawn on: cleared, or painted over with one colour"""
     a = np.array(im)
     rgb = a[..., :3].astype(int)
@@ -61,7 +61,13 @@ def off_page(im, pockets, fill, shut=(), white=236):
     for x0, y0, x1, y1 in shut:  # "shut": a stretch of the picture's edge where something white runs off it (a scarf)
         edge -= set(np.unique(parts[y0:y1 + 1, x0:x1 + 1]).tolist())
     page = np.isin(parts, sorted((edge | {parts[y, x] for x, y in pockets}) - {0}))
-    page |= ndimage.binary_dilation(page, iterations=2) & (rgb.min(2) > 150)  # (its soft rim)
+    rim = rgb.min(2) > 150
+    if silver:  # "silver": hair nearly as light as the page: its edge stays, only what fades out beside dark cloth goes
+        # (and the page must be wider than a hairline to get in between the locks)
+        core = ndimage.binary_opening(page, iterations=2)
+        page = ndimage.binary_dilation(core, iterations=9, mask=page)
+        rim &= ndimage.binary_dilation(rgb.max(2) < 100, iterations=5) | (rgb.min(2) > 243)
+    page |= ndimage.binary_dilation(page, iterations=2) & rim  # (its soft rim)
     if fill:
         a[page, :3] = fill
     else:
@@ -72,7 +78,7 @@ def off_page(im, pockets, fill, shut=(), white=236):
 def convert(path, size, clear, fix):
     im = Image.open(path).convert("RGBA")
     if im.getchannel("A").getextrema()[0] == 255 and (clear or "fill" in fix):
-        im = off_page(im, fix.get("pockets", []), fix.get("fill"), fix.get("shut", ()), fix.get("white", 236))  # ("white": how light the page is)
+        im = off_page(im, fix.get("pockets", []), fix.get("fill"), fix.get("shut", ()), fix.get("white", 236), fix.get("silver"))  # ("white": how light the page is)
     want = size[0] / size[1]
     if abs(im.width / im.height - want) > 0.01:  # the wrong shape: the middle of it
         w, h = min(im.width, round(im.height * want)), min(im.height, round(im.width / want))
@@ -116,6 +122,13 @@ def main(name):
         im = convert(path, size, pic in SEE_THROUGH, fix.get(pic, {}))
         if fix.get(pic, {}).get("flip"):
             im = im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        if fix.get(pic, {}).get("silver"):  # (single dots of page left on the outline)
+            a = np.array(im)
+            solid = a[..., 3] > 0
+            light = solid & (a[..., :3].min(2) > 214)
+            near = ndimage.convolve(light.astype(int), np.ones((3, 3), int), mode="constant") - light
+            a[light & (near <= 1) & ndimage.binary_dilation(~solid)] = 0
+            im = Image.fromarray(a, "RGBA")
         # "specks": [[x0, y0, x1, y1]] = in that box, bright dots with hardly a bright neighbour (what is left of a white
         # outline round the figure) take the darkest colour beside them
         for x0, y0, x1, y1 in fix.get(pic, {}).get("specks", []):

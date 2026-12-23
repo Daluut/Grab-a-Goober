@@ -41,6 +41,17 @@ RIG = {
         ],
         "eyes": [(57, 35, 66, 41), (73, 35, 78, 41)], "skin": (68, 43), "lash": (60, 36),
     },
+    "seiryu": {  # (from the guard the second strike ends in: calm, scroll held low. Only the breath, and the coat's tails after it)
+        "strip": ("seiryu_light_2.png", 6),
+        "parts": [
+            ("head", lambda x, y: y < 57, [("y", 1, 0.20, lambda x, y: 1)]),
+            ("scroll", lambda x, y: x > 61 and 60 <= y < 88 and x - 61 > (79 - y) * 0.9, [("y", 1, 0.10, lambda x, y: 1), ("y", 1.5, 0.30, lambda x, y: ramp(x, 72, 92))]),
+            ("back tail", lambda x, y: x < 43 and 80 <= y < 112, [("y", 1.8, 0.36, lambda x, y: ramp(x, 43, 28))]),
+            ("front tail", lambda x, y: x > 86 and 84 <= y < 111, [("y", 1.6, 0.42, lambda x, y: ramp(y, 84, 100))]),
+            ("body", lambda x, y: y < 112, [("y", 1, 0.0, lambda x, y: 1 if 57 <= y < 86 else 0)]),
+        ],
+        "eyes": [(61, 41, 68, 46), (73, 41, 79, 45)], "skin": (67, 48), "lash": (63, 42),
+    },
     "ganto": {  # (from the guard his second palm ends in)
         "strip": ("ganto_light_2.png", 6),
         "parts": [
