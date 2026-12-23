@@ -29,7 +29,7 @@ def palette(name):
     return np.array(sorted(seen), float)
 
 
-def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=()):
+def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(), squeeze=(), cells=None, pockets=()):
     im = Image.open(path).convert("RGBA")
     a = np.array(im).astype(float)
     if (a[..., 3] == 255).all():
@@ -39,6 +39,8 @@ def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(
         light = (rgb.min(2) > 195) & (rgb.max(2) - rgb.min(2) < 14)
         lab, m = ndimage.label(light)
         edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+        # "pockets": [[x, y]] = points of the strip where the page shows, closed in (between an arm and a blade)
+        edge |= {lab[y, x] for x, y in pockets} - {0}
         a[np.isin(lab, sorted(edge)), 3] = 0
         for _ in range(3):  # the pale fringe the background left around the dark outline
             rim = (a[..., 3] > 0) & ndimage.binary_dilation(a[..., 3] == 0)
@@ -52,6 +54,16 @@ def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(
         a[y0:y1, x0:x1] = 0
         to = a[y0 + dy:y1 + dy, x0 + dx:x1 + dx]
         to[piece[..., 3] > 127] = piece[piece[..., 3] > 127]
+    # "squeeze": [[x0, y0, x1, y1, side, pixels]] = that box of the strip made narrower (side "left" or "right" stays put)
+    # or lower ("bottom" stays put): a blade or a slash too long for the frame
+    for x0, y0, x1, y1, side, to in squeeze:
+        box = a[y0:y1, x0:x1].copy()
+        a[y0:y1, x0:x1] = 0
+        if side == "bottom":
+            a[y1 - to:y1, x0:x1] = box[(np.arange(to) * (y1 - y0) / to).astype(int)]
+        else:
+            at = x0 if side == "left" else x1 - to
+            a[y0:y1, at:at + to] = box[:, (np.arange(to) * (x1 - x0) / to).astype(int)]
     k = pitch / FW / zoom  # (zoom: a strip drawn smaller than the others, brought up to size)
     solid = a[..., 3] > 127
     # every blob goes whole to the frame its middle is in (a blade may cross the line between two frames)
@@ -59,7 +71,10 @@ def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(
     owner = np.zeros(m + 1, int) - 1
     for j, (sy, sx) in enumerate(ndimage.find_objects(lab), 1):
         if (lab[sy, sx] == j).sum() > 30:
-            owner[j] = min(n - 1, int((sx.start + sx.stop) / 2 / pitch))
+            mid = (sx.start + sx.stop) / 2
+            owner[j] = min(n - 1, int(mid / pitch))
+            if cells:
+                owner[j] = next((i for i, c in enumerate(cells) if c[0] <= mid <= c[1]), -1)
     frame = owner[lab]
     low = [np.flatnonzero((solid & (frame == i)).any(1)).max() + 1 for i in range(n)]
     ground = np.median(sorted(low)[-max(1, n // 2):])
@@ -76,7 +91,12 @@ def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(
         if zoom != 1:
             c = np.flatnonzero((solid & (frame == i)).any(0))
             left = (c.min() + c.max() + 1) / 2 - FW / 2 * k
-        level = low[i] if not feet and abs(low[i] - ground) <= 3.2 * k else ground  # (a pixel or two off the floor: set down)
+        # "cells": [[x0, x1, x, column, k]] a frame, for a strip that is not evenly spaced: what lies between x0 and x1,
+        # with its x on that column of the frame, k pixels of the strip to one of the game's
+        if cells:
+            k = cells[i][4]
+            left = cells[i][2] - cells[i][3] * k
+        level = low[i] if cells or not feet and abs(low[i] - ground) <= 3.2 * k else ground  # (a pixel or two off the floor: set down)
         mask = solid & (frame == i)
         fr = np.zeros((FW, FW, 4), np.uint8)
         for y in range(FW):
@@ -179,7 +199,8 @@ def main(name, out=None):
         own = np.array(sorted({tuple(c) for c in pal.tolist()} | {tuple(map(float, c)) for c in fix.get("_add", []) + fix.get(anim, {}).get("add", [])}))
         done[anim] = cut(os.path.join(src, f), FRAMES[anim], own, fix.get(anim, {}).get("zoom", 1), fix.get(anim, {}).get("feet"),
                          np.array(fix[anim]["ice"], float) if "ice" in fix.get(anim, {}) else None, fix.get(anim, {}).get("floor"),
-                         fix.get(anim, {}).get("size"), fix.get(anim, {}).get("move", ()))
+                         fix.get(anim, {}).get("size"), fix.get(anim, {}).get("move", ()),
+                         fix.get(anim, {}).get("squeeze", ()), fix.get(anim, {}).get("cells"), fix.get(anim, {}).get("pockets", ()))
     for anim, frs in done.items():
         # (a frame that came out wrong can borrow the same pose from another strip: "swap": { "7": ["sweep", 7] })
         frs = list(frs)

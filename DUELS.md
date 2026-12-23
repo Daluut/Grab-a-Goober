@@ -203,3 +203,4 @@ progression, extra arenas or menus until this mode is finished.
 | C141 | NYX's five big pictures (pictures_08.png), waiting for their id; duel_pictures.py now clears a white page by itself |
 | C142 | NYX complete: intro, taunt and big pictures uploaded and switched on |
 | C143 | RIME, first 8 strips kept and cleaned (assets/duels/source/user/rime): walk, run, run_stop, turn, dash, apex, fall, land. Not in the game yet: they go in with the sword attacks, so his uploaded idle stays on until then. To redo: fall (sword in the wrong hand) |
+| C144 | RIME: light_1 to light_3, heavy and the redone fall kept and cleaned (13 strips so far); strip_import.py takes unevenly spaced strips (cells), long blades (squeeze) and closed-in page (pockets) |
