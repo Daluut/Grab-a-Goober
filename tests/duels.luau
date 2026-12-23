@@ -3333,13 +3333,30 @@ do
 		DuelConfig.Art.V2[2].New = { 561, 562, 563 }
 		SpriteSet.Reset()
 		local set, bad = SpriteSet.For(2), {}
-		for name, n in pairs({ run = 8, run_stop = 2, turn = 2, apex = 2, crouch_down = 2, crouch_block = 2, hurt_low = 3, knockback = 4, hurt_air = 4, heavy = 8, grabbed = 3, thrown = 5, getup = 4, Launch = 7, crouch_light = 5, sweep = 7, Air = 5, Spike = 6, dash_attack = 6 }) do
+		for name, n in pairs({ run = 8, run_stop = 2, turn = 2, apex = 2, crouch_down = 2, crouch_block = 2, hurt_low = 3, knockback = 4, hurt_air = 4, heavy = 8, grabbed = 3, thrown = 5, getup = 4, Launch = 7, crouch_light = 5, sweep = 7, Air = 5, Spike = 6, dash_attack = 6,
+			grab_start = 4, grab_miss = 4, grab_connect = 3, grab_throw = 8, special1 = 8, special2 = 8, ult_start = 6, ult_loop = 8, ult_end = 6 }) do
 			local def = set.Anims[name]
 			if not (def and #def.Frames == n and def.Frames[1][1] >= SpriteSet.Sheet2.Fighters[2].New) then
 				table.insert(bad, name)
 			end
 		end
 		check(set.New and #bad == 0 and set.Anims.heavy.Impact == 5 and set.Anims.crouch_light.Impact == 3 and set.Anims.Spike.Impact == 4, "uploaded: VOLT's own drawings " .. table.concat(bad, ", "))
+		-- the punch, the beam and each blow of the ultimate show their own strike as they land
+		local MoveS, wrong = env.require(RS.Duels.Moves), {}
+		for move, want in pairs({ Q_VOLT = { "special1", 4 }, E_VOLT = { "special2", 4 }, Ult_VOLT = { "ult_loop", 2 } }) do
+			local def, i = SpriteSet.MoveFrame(set, move, MoveS.Get(move).Steps[1].At + 0.03)
+			if def ~= set.Anims[want[1]] or i ~= want[2] then
+				table.insert(wrong, move .. " shows " .. tostring(i))
+			end
+		end
+		check(#wrong == 0, "VOLT: abilities and ultimate land on their strike poses " .. table.concat(wrong, ", "))
+		local line, got, same = MoveS.Cine("Ult_VOLT"), {}, false
+		for k, at in ipairs(line.Beats) do
+			local def, i = SpriteSet.CineFrame(set, "Ult_VOLT", DuelConfig.UltCine.Cut + at + 0.001)
+			same = same or def ~= set.Anims.ult_loop or got[k - 1] == i
+			got[k] = i
+		end
+		check(not same and #got == 7, "VOLT's ultimate: a different blow on every beat (" .. table.concat(got, " ") .. ")")
 		DuelConfig.Art.V2[2] = nil
 		SpriteSet.Reset()
 	end

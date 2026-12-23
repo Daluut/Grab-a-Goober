@@ -25,5 +25,80 @@
  },
  "air_heavy": {
   "impact": 4
+ },
+ "grab_connect": {
+  "durations": [
+   0.017,
+   0.065,
+   0.068
+  ]
+ },
+ "ability_1": {
+  "impact": 4,
+  "timed": true,
+  "durations": [
+   0.04,
+   0.04,
+   0.04,
+   0.12,
+   0.09,
+   0.09,
+   0.09,
+   0.11
+  ],
+  "events": {
+   "2": [
+    "swing"
+   ],
+   "4": [
+    "hit"
+   ]
+  }
+ },
+ "ult_start": {
+  "loop": false,
+  "durations": [
+   0.1,
+   0.12,
+   0.12,
+   0.13,
+   0.15,
+   0.08
+  ]
+ },
+ "ult_loop": {
+  "loop": false,
+  "impact": 2,
+  "durations": [
+   0.25,
+   0.244,
+   0.001,
+   0.001,
+   0.001,
+   0.001,
+   0.001,
+   0.001
+  ],
+  "flurry": [
+   2,
+   4,
+   6,
+   2,
+   4,
+   6,
+   8
+  ]
+ },
+ "ult_end": {
+  "loop": false,
+  "impact": 2,
+  "durations": [
+   0.04,
+   0.2,
+   0.14,
+   0.15,
+   0.17,
+   0.1
+  ]
  }
 }

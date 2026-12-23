@@ -1,7 +1,7 @@
 # SPRITE LIST
 
 Made by `tools/sprite_list.py` from the art folders: run it again after adding strips and it updates itself.
-**Missing in all: 2285 frames, 134 for each fighter.** Art that is not a fighter strip is at the end (OTHER ART).
+**Missing in all: 2230 frames, 131 for each fighter.** Art that is not a fighter strip is at the end (OTHER ART).
 Every frame is 128 x 128, facing right, feet on row 120, body centred on column 64, about 112 px tall, at most 32 colours.
 Files go in `assets/fighters/<name>/<name>_<animation>.png`, one horizontal strip each. No mirrored copies.
 
@@ -11,7 +11,7 @@ Until a strip is drawn the game shows the closest one the fighter has (a labelle
 |---|---|---|---|---|---|
 | KAGE | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 0 |
 | KODI | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 0 |
-| VOLT | 35 of 47 | 4 strips, 19 frames | 8 strips, 54 frames | 73 | 5 |
+| VOLT | 44 of 47 | 0 strips, 0 frames | 3 strips, 18 frames | 18 | 5 |
 | GANTO | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | ODO | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | BRAKKA | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
@@ -45,20 +45,11 @@ Prompts: `docs/sprites/kodi.md`
 
 ## VOLT
 
-Drawn: idle, walk, run, turn, jump_start, rise, apex, fall, land, crouch_down, crouch_idle, block, crouch_block, hurt_high, hurt_low, knockdown, getup, light_1, light_2, light_3, heavy, grabbed, thrown, run_stop, dash, hurt_air, knockback, launcher, low, sweep, air_light, air_heavy, dash_attack, victory, defeat.
+Drawn: idle, walk, run, turn, jump_start, rise, apex, fall, land, crouch_down, crouch_idle, block, crouch_block, hurt_high, hurt_low, knockdown, getup, light_1, light_2, light_3, heavy, grab_start, grab_miss, grab_connect, grab_throw, grabbed, thrown, run_stop, dash, hurt_air, knockback, launcher, low, sweep, air_light, air_heavy, dash_attack, ability_1, ability_2, ult_start, ult_loop, ult_end, victory, defeat.
 Prompts: `docs/sprites/volt.md`
 
 | Animation | Frames | Tier | Poses | File | Victim sprite | Effect sheet | Used for |
 |---|---|---|---|---|---|---|---|
-| grab_start | 4 | essential | 1 arm drawn back, hand open; 2 lunging, both feet down; 3 arm fully out, hand open; 4 hand closing | `volt_grab_start.png` (512 x 128) | - | - | GRAB: reaching |
-| grab_miss | 4 | essential | 1 hand closes on air; 2 stumbles forward; 3 off balance, arm down; 4 gathering himself | `volt_grab_miss.png` (512 x 128) | - | - | GRAB: missed (long and open) |
-| grab_connect | 3 | essential | 1 clamps a sparking hand on the victim's shoulder; 2 pulls them close; 3 set, ready to throw. Draw ONLY this fighter: the game puts the victim in their hands | `volt_grab_connect.png` (384 x 128) | the victim plays grabbed | flash | GRAB: caught (the freeze) |
-| grab_throw | 8 | essential | 1 to 4: shocks them, then punches them away; 5 IMPACT, the moment of letting go; 6 follow-through; 7 settling; 8 back in guard. Only this fighter | `volt_grab_throw.png` (1024 x 128) | the victim plays grabbed, then thrown | impact | GRAB: the throw |
-| ability_1 | 8 | later | 1 to 3 wind-up; 4 IMPACT; 5, 6 follow-through; 7, 8 recovering. The move: crackling dash, shoulder first, fist following | `volt_ability_1.png` (1024 x 128) | - | yes, its own | ability 1 |
-| ability_2 | 8 | later | 1 to 3 wind-up; 4 IMPACT; 5, 6 follow-through; 7, 8 recovering. The move: touches the visor and fires a flat beam from it | `volt_ability_2.png` (1024 x 128) | - | yes, its own | ability 2 |
-| ult_start | 6 | later | power gathering, ending in the pose just before: arms wide charging, lightning bursting out, arms drop smoking | `volt_ult_start.png` (768 x 128) | - | yes, its own | ultimate: start |
-| ult_loop | 8 | later | the middle of: arms wide charging, lightning bursting out, arms drop smoking | `volt_ult_loop.png` (1024 x 128) | - | yes, its own | ultimate: the hits (loops) |
-| ult_end | 6 | later | the last moment of: arms wide charging, lightning bursting out, arms drop smoking. Frame 2 is the impact | `volt_ult_end.png` (768 x 128) | - | yes, its own | ultimate: last blow and hold |
 | intro | 8 | later | arrives in character, ends in the first idle frame | `volt_intro.png` (1024 x 128) | - | - | before round 1 |
 | taunt | 6 | later | a short teasing gesture in character | `volt_taunt.png` (768 x 128) | - | - | taunt |
 | timeover | 4 | later | looks up at the clock, shoulders drop | `volt_timeover.png` (512 x 128) | - | - | losing on time |
