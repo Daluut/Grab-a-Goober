@@ -3365,7 +3365,7 @@ do
 		DuelConfig.Art.V2[2] = nil
 		SpriteSet.Reset()
 	end
-	do -- NYX: the first 20 strips, and every older pose again in full colour
+	do -- NYX: the first 28 strips, and every older pose again in full colour
 		local key = SpriteSet.Sheet2.Fighters[8]
 		local ids = table.create(key.NewSheets, 0)
 		DuelConfig.Art.V2[8] = { Sheets = REAL_V2[8].Sheets, New = ids }
@@ -3377,13 +3377,30 @@ do
 		SpriteSet.Reset()
 		local set, bad = SpriteSet.For(8), {}
 		for name, n in pairs({ run = 8, run_stop = 2, turn = 2, apex = 2, crouch_down = 2, crouch_block = 2, hurt_low = 3, knockback = 4, hurt_air = 4, grabbed = 3, thrown = 5, getup = 4, heavy = 8, Launch = 7,
-			crouch_light = 5, sweep = 7, Air = 5, Spike = 6, dash_attack = 6, grab_start = 4, idleA = 24, walkA = 8, walkbackA = 8, J1 = 4, J2 = 6, J3 = 7, block_hit = 2, dodge_back = 4, hurt_heavy = 3, victory = 6, defeat = 4 }) do
+			crouch_light = 5, sweep = 7, Air = 5, Spike = 6, dash_attack = 6, grab_start = 4, idleA = 24, walkA = 8, walkbackA = 8, J1 = 4, J2 = 6, J3 = 7, block_hit = 2, dodge_back = 4, hurt_heavy = 3, victory = 6, defeat = 4,
+			grab_miss = 4, grab_connect = 3, grab_throw = 8, special1 = 8, special2 = 8, ult_start = 6, ult_loop = 8, ult_end = 6 }) do
 			local def = set.Anims[name]
 			if not (def and #def.Frames == n and def.Frames[1][1] >= key.New) then
 				table.insert(bad, name)
 			end
 		end
 		check(set.New and #bad == 0 and set.Anims.J1.Impact == 2 and set.Anims.crouch_light.Impact == 3 and set.Anims.Spike.Impact == 4, "uploaded: NYX's own drawings, the old poses in full colour " .. table.concat(bad, ", "))
+		local MoveS, wrong = env.require(RS.Duels.Moves), {}
+		for move, want in pairs({ Q_NYX = { "special1", 4 }, E_NYX = { "special2", 4 }, Ult_NYX = { "ult_loop", 2 } }) do
+			local steps = MoveS.Get(move).Steps
+			local def, i = SpriteSet.MoveFrame(set, move, (steps and steps[1] and steps[1].At or MoveS.Get(move).Startup) + 0.03)
+			if def ~= set.Anims[want[1]] or i ~= want[2] then
+				table.insert(wrong, move .. " shows " .. tostring(i))
+			end
+		end
+		check(#wrong == 0, "NYX: abilities and ultimate land on their strike poses " .. table.concat(wrong, ", "))
+		local got, same = {}, false
+		for k, at in ipairs(MoveS.Cine("Ult_NYX").Beats) do
+			local def, i = SpriteSet.CineFrame(set, "Ult_NYX", DuelConfig.UltCine.Cut + at + 0.001)
+			same = same or def ~= set.Anims.ult_loop or got[k - 1] == i
+			got[k] = i
+		end
+		check(not same and #got == 7, "NYX's ultimate: a different blow on every beat (" .. table.concat(got, " ") .. ")")
 		DuelConfig.Art.V2[8] = nil
 		SpriteSet.Reset()
 	end

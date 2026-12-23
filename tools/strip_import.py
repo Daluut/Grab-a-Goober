@@ -151,6 +151,17 @@ def main(name):
             box[box[..., 3] == 254, 3] = 255
             frs[at - 1] = Image.fromarray(p, "RGBA")
         # "sink": [waist row, how far] = drawn standing, wanted crouched: everything above the waist goes down over the legs
+        # "taper": [[frame, "right" or "top", pixels]] = a beam cut straight off at the frame's edge runs out to a point instead
+        for at, side, depth in fix.get(anim, {}).get("taper", []):
+            a = np.array(frs[at - 1])
+            v = a if side == "right" else np.rot90(a, -1)  # (a view: the frame's top edge becomes the right one)
+            rows = np.where(v[:, -1, 3] > 0)[0]
+            if len(rows):
+                mid, half = (rows.min() + rows.max()) / 2, (rows.max() - rows.min()) / 2 + 1
+                far = np.abs(np.arange(FW) - mid)
+                for k in range(depth):  # (k = 0 is the last column; a step every two pixels, ragged like the rest of the art)
+                    v[(far > half * ((k // 2 * 2) / depth) ** 0.7 + (k // 2 % 2)) & (far < half + 8), FW - 1 - k] = 0  # (only the beam)
+            frs[at - 1] = Image.fromarray(a, "RGBA")
         if "sink" in fix.get(anim, {}):
             waist, far = fix[anim]["sink"]
             for at, fr in enumerate(frs):
