@@ -52,3 +52,20 @@ It has no sound; the owner adds a song. At 120 bpm the tall one is 39 s and the 
 
 Sound effects: `python tools/trailer_sound.py wide` / `tall` (after the video; same `--bpm`) writes `_sfx.mp4` next to it: effects only, no music.
 Banners: `python tools/key_art.py` writes `banner_youtube.png` (2560 x 1440) and `banner_game.png` (1920 x 1080).
+
+## The five YouTube Shorts (`tools/shorts/`)
+
+Tall 1080x1920, 60 fps, sound effects and no music. The gameplay in them is filmed from the game's own client and
+server code running in the test engine (you against the CPU, health bars, damage and K.O. as the game decides them);
+the camera, headlines and sound are added on top. It is not a recording from inside Roblox.
+
+| Short | What it is | Upload |
+|---|---|---|
+| `short_1_sneak_peek` | one full round, RIME against NYX | Dec 27 |
+| `short_2_which_ultimate` | seven ultimates, "comment your number" | Dec 28 |
+| `short_3_who_are_you_maining` | seven fighters, a portrait and their moves | Dec 29 |
+| `short_4_8_arenas` | a fight in each of the 8 arenas | Dec 30 |
+| `short_5_tomorrow` | launch eve: says TOMORROW, so only on Dec 31 | Dec 31 |
+
+Again from nothing: `bash tools/shorts/make.sh film`, then `bash tools/shorts/make.sh` (needs luau, ffmpeg, Pillow,
+numpy). The videos land in `videos/out/` (not in Git).

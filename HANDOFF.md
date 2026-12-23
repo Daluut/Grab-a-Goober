@@ -153,3 +153,9 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - 3 effect sounds, same folder: counter_hit -> `CounterHit`, land_heavy -> `LandHeavy`, combo -> `Combo`.
 - 4 season skins, `assets/duels/v2/skins/SkinS1Kage_1.png`, `SkinS1Tesshin_1.png`, `SkinS1Aurel_1.png`, `SkinS1Pip_1.png`: each id into that skin's `Sheets = { 0 }` in `duels/shared/Cosmetics.lua`.
 - Season start: `Cosmetics.Season.StartsAt`. Optional tier skip: a developer product, its id into `Cosmetics.Season.TierSkip.Id`.
+
+## YouTube Shorts (Dec 23)
+
+Five tall Shorts for Dec 27 to 31, made by `tools/shorts/` from the game's own code against the CPU (see
+`docs/trailer/README.md`). Found while filming, not changed: VOLT's and KAGE's rush ultimates miss a foe who stands
+right next to them (about 3 studs for both, up to 4.5 for VOLT): they run past before the blow comes out.

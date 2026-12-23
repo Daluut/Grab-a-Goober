@@ -1,0 +1,24 @@
+f1|begin("f1",1,16,"BloodmoonThrone","Normal") fightFor(16,function() return false end)
+f2|begin("f2",9,8,"LanternShrine","Hard") fightFor(16)
+m11|begin("m11",11,9,"GreatForge","Normal") SparS.SetMode(foeOf(),"stand") E.__STEP(1.6) place(4) bot.dash=false bot.ult=false bot.routes={{"L","L","U","J","L","L","H"},{"Q"},{"L","L","E"}} fightFor(5.5)
+m16|begin("m16",16,3,"BloodmoonThrone","Normal") SparS.SetMode(foeOf(),"stand") E.__STEP(1.6) place(4) bot.dash=false bot.ult=false bot.routes={{"L","L","U","J","L","L","H"},{"Q"},{"L","L","E"}} fightFor(5.5)
+m1|begin("m1",1,11,"SunwingKeep","Normal") SparS.SetMode(foeOf(),"stand") E.__STEP(1.6) place(4) bot.dash=false bot.ult=false bot.routes={{"L","L","U","J","L","L","H"},{"Q"},{"L","L","E"}} fightFor(5.5)
+m2|begin("m2",2,8,"NeonRooftops","Normal") SparS.SetMode(foeOf(),"stand") E.__STEP(1.6) place(4) bot.dash=false bot.ult=false bot.routes={{"L","L","U","J","L","L","H"},{"Q"},{"L","L","E"}} fightFor(5.5)
+m3|begin("m3",3,2,"OldWood","Normal") SparS.SetMode(foeOf(),"stand") E.__STEP(1.6) place(4) bot.dash=false bot.ult=false bot.routes={{"L","L","U","J","L","L","H"},{"Q"},{"L","L","E"}} fightFor(5.5)
+m8|begin("m8",8,1,"ShatteredRealm","Normal") SparS.SetMode(foeOf(),"stand") E.__STEP(1.6) place(4) bot.dash=false bot.ult=false bot.routes={{"L","L","U","J","L","L","H"},{"Q"},{"L","L","E"}} fightFor(5.5)
+m9|begin("m9",9,16,"SunkenTemple","Normal") SparS.SetMode(foeOf(),"stand") E.__STEP(1.6) place(4) bot.dash=false bot.ult=false bot.routes={{"L","L","U","J","L","L","H"},{"Q"},{"L","L","E"}} fightFor(5.5)
+s1|begin("s1",16,9,"LanternShrine","Normal") fightFor(7)
+s2|begin("s2",2,8,"NeonRooftops","Normal") fightFor(7)
+s3|begin("s3",3,1,"OldWood","Normal") fightFor(7)
+s4|begin("s4",11,2,"GreatForge","Normal") fightFor(7)
+s5|begin("s5",1,11,"SunwingKeep","Normal") fightFor(7)
+s6|begin("s6",16,3,"BloodmoonThrone","Normal") fightFor(7)
+s7|begin("s7",9,16,"SunkenTemple","Normal") fightFor(7)
+s8|begin("s8",8,9,"ShatteredRealm","Normal") fightFor(7)
+u11|begin("u11",11,9,"GreatForge","Normal") SparS.SetMode(foeOf(),"stand") E.__STEP(1.6) place(3.2) E.__STEP(0.1) p1.Character:SetAttribute("Meter",DuelConfig.Combat.MeterMax) for i=1,12 do frame(true) end tap("Ultimate") for i=1,270 do if i==4 then InputS.Release("Ultimate") end frame(true) end
+u16|begin("u16",16,3,"BloodmoonThrone","Normal") SparS.SetMode(foeOf(),"stand") E.__STEP(1.6) place(4.5) E.__STEP(0.1) p1.Character:SetAttribute("Meter",DuelConfig.Combat.MeterMax) for i=1,12 do frame(true) end tap("Ultimate") for i=1,270 do if i==4 then InputS.Release("Ultimate") end frame(true) end
+u1|begin("u1",1,11,"SunwingKeep","Normal") SparS.SetMode(foeOf(),"stand") E.__STEP(1.6) place(3.2) E.__STEP(0.1) p1.Character:SetAttribute("Meter",DuelConfig.Combat.MeterMax) for i=1,12 do frame(true) end tap("Ultimate") for i=1,270 do if i==4 then InputS.Release("Ultimate") end frame(true) end
+u2|begin("u2",2,8,"NeonRooftops","Normal") SparS.SetMode(foeOf(),"stand") E.__STEP(1.6) place(6) E.__STEP(0.1) p1.Character:SetAttribute("Meter",DuelConfig.Combat.MeterMax) for i=1,12 do frame(true) end tap("Ultimate") for i=1,270 do if i==4 then InputS.Release("Ultimate") end frame(true) end
+u3|begin("u3",3,2,"OldWood","Normal") SparS.SetMode(foeOf(),"stand") E.__STEP(1.6) place(3.2) E.__STEP(0.1) p1.Character:SetAttribute("Meter",DuelConfig.Combat.MeterMax) for i=1,12 do frame(true) end tap("Ultimate") for i=1,270 do if i==4 then InputS.Release("Ultimate") end frame(true) end
+u8|begin("u8",8,1,"ShatteredRealm","Normal") SparS.SetMode(foeOf(),"stand") E.__STEP(1.6) place(3.2) E.__STEP(0.1) p1.Character:SetAttribute("Meter",DuelConfig.Combat.MeterMax) for i=1,12 do frame(true) end tap("Ultimate") for i=1,270 do if i==4 then InputS.Release("Ultimate") end frame(true) end
+u9|begin("u9",9,16,"SunkenTemple","Normal") SparS.SetMode(foeOf(),"stand") E.__STEP(1.6) place(3.2) E.__STEP(0.1) p1.Character:SetAttribute("Meter",DuelConfig.Combat.MeterMax) for i=1,12 do frame(true) end tap("Ultimate") for i=1,270 do if i==4 then InputS.Release("Ultimate") end frame(true) end
