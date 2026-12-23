@@ -228,3 +228,4 @@ progression, extra arenas or menus until this mode is finished.
 | C166 | AUREL's and TESSHIN's rush ultimates hit up close too; rushes ease in at the end so slow machines never run past (60, 30 and 20 fps checked) |
 | C167 | YouTube Shorts remade: original 8-bit music and pixel sounds (`tools/shorts/chip.py`), cuts and hits on the beat, Short 1 is now a real comeback match (videos not in Git) |
 | C168 | Short 1's comeback match kept in `tools/shorts/comeback.jsonl.xz` so the video can be made again |
+| C169 | SEIRYU: walk, run, dash and block strips saved (19 of 33) |

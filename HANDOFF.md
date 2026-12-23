@@ -164,7 +164,8 @@ had the same flaw and got the same `Stop`.
 
 ## SEIRYU's art so far (Dec 23)
 
-15 of 33 strips are in `assets/duels/source/user/seiryu/` (every attack, both abilities, the ultimate). Not packed yet.
-Still to come: dash, walk, run, block, crouch_block, turn, hurt_low, hurt_air, knockback, grabbed, thrown, getup,
+19 of 33 strips are in `assets/duels/source/user/seiryu/` (every attack, both abilities, the ultimate, walk, run, dash,
+block). Not packed yet. In `walk` pose 4 the scroll is in the other hand: put the top of pose 1 on its legs.
+Still to come: crouch_block, turn, hurt_low, hurt_air, knockback, grabbed, thrown, getup,
 grab_miss, grab_throw, intro, taunt, victory, timeover, and the five big pictures. When packing `ult_start` pose 5,
 redraw the five-pointed stars in the small seals as the eight-pointed one from `ult_loop` (they look like pentagrams).
