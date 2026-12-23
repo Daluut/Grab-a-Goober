@@ -163,6 +163,12 @@ function PlayScreen.Build(router, stage)
 	function self:SetStage(i)
 		if not sets[i] then
 			sets[i] = MapSelect.Thumb(set, stages[(i - 1) % #stages + 1], "Set" .. i, 2)
+			sets[i].ZIndex += 2 -- (over the window's dark ground, under the veil and the fighters)
+			for _, d in ipairs(sets[i]:GetDescendants()) do
+				if d:IsA("GuiObject") then
+					d.ZIndex += 2
+				end
+			end
 		end
 		for k, s in pairs(sets) do
 			s.Visible = k == i

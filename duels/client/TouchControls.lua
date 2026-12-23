@@ -3,7 +3,9 @@
 	On a touch screen the fight HUD gets a pad and pixel octagon buttons that press the same actions the keys do (Input.Press /
 	Input.Release), so every move, combo, cancel, ability and the ultimate works the same on mobile. Places, sizes and
 	timings are data: Duels.TouchConfig.
-	  left thumb   the PAD: drag to walk, push to its edge to run, pull down to crouch; JUMP next to it
+	  left thumb   the PAD, in one of two shapes (SETTINGS > TOUCH > MOVE WITH); JUMP next to it
+	                 JOYSTICK  a round stick: drag to walk, push to its edge to run, pull down to crouch
+	                 BUTTONS   three arrows: hold to walk, tap twice to run, DOWN to crouch; a thumb may slide over them
 	  right thumb  a big LIGHT with HEAVY, BLOCK (hold), DASH, GRAB, the abilities Q / E and the ultimate R around it.
 	               Swipe UP on LIGHT or HEAVY for the up attack, DOWN for the low one
 	The Q / E buttons show your fighter's own icons, darken while cooling down and count the seconds; R fills with your
@@ -17,7 +19,7 @@
 	TouchControls.Step(model, now)   every frame: cooldowns, meter, the BURST button, swipes, the buzz
 	TouchControls.Glow = { [action] = true } | nil   buttons the tutorial wants pressed
 	TouchControls.Buttons[action] -> { B, Ring, Icon, Shade, Count, Color, Held }   Buttons.Pad is the pad (.Knob)
-	TouchControls.Load(t)   { Buttons, Opacity, Simple, Haptics } from the settings    TouchControls.Snapshot() -> t
+	TouchControls.Load(t)   { Buttons, Opacity, Simple, Haptics, Arrows } from the settings    TouchControls.Snapshot() -> t
 ]]
 local UIS = game:GetService("UserInputService")
 local RS = game:GetService("ReplicatedStorage")
@@ -28,7 +30,7 @@ local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Input = require(script.Parent:WaitForChild("Input"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
-local TouchControls = { Buttons = {}, Mine = {}, Opacity = TouchConfig.Opacity.Default, Haptics = true, Editing = nil }
+local TouchControls = { Buttons = {}, Mine = {}, Opacity = TouchConfig.Opacity.Default, Haptics = true, Arrows = false, Editing = nil }
 local C = Kit.C
 local PAD = TouchConfig.Pad
 local laidFor = nil
@@ -92,8 +94,86 @@ function TouchControls.Layout(force)
 	end
 end
 
+-- THE PAD'S TWO SHAPES ------------------------------------------------------------------------------------------
+-- a disc of n rows of pixels: a fill and a ring one pixel wide. -> { Fill = {...}, Rim = {...} }
+local function disc(parent, n, z)
+	local half, out = {}, { Fill = {}, Rim = {} }
+	for y = 1, n do
+		local dy = y - (n + 1) / 2
+		half[y] = math.floor(math.sqrt((n / 2) ^ 2 - dy * dy) + 0.3)
+	end
+	local function bar(list, x, y, w)
+		table.insert(list, Kit.make("Frame", { Name = "Px", Position = UDim2.fromScale(x / n, (y - 1) / n), Size = UDim2.fromScale(w / n, 1 / n), ZIndex = z }, parent))
+	end
+	for y = 1, n do
+		local h = half[y]
+		local inner = math.min(half[y - 1] or 0, half[y + 1] or 0, h - 1) -- (the ring closes over the steps)
+		local x = n / 2 - h
+		if inner <= 0 then
+			bar(out.Rim, x, y, 2 * h)
+		else
+			bar(out.Rim, x, y, h - inner)
+			bar(out.Fill, n / 2 - inner, y, 2 * inner)
+			bar(out.Rim, n / 2 + inner, y, h - inner)
+		end
+	end
+	return out
+end
+
+-- the arrows: { action, icon, place in the pad }
+local KEYS = { { "Left", "Left", 0, 0.02 }, { "Right", "Arrow", 0.54, 0.02 }, { "Down", "Down", 0.27, 0.54 } }
+
+local function buildPad(btn)
+	local b = btn.B
+	b:SetAttribute("NoSkin", true)
+	b.BackgroundTransparency = 1
+	btn.Ring.Enabled = false
+	local stick = Kit.make("Frame", { Name = "Stick", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2 }, b)
+	btn.Base = disc(stick, 30, 2)
+	for _, a in ipairs({ { "Left", 0.12, 0.5 }, { "Arrow", 0.88, 0.5 }, { "Down", 0.5, 0.88 } }) do
+		Kit.icon(stick, a[1], C.Dim, { Name = "Arrow" .. a[1], AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(a[2], a[3]), Size = UDim2.fromScale(0.12, 0.12), ZIndex = 3 })
+	end
+	btn.Knob = Kit.make("Frame", { Name = "Knob", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.46, 0.46), ZIndex = 4 }, stick)
+	btn.Top = disc(btn.Knob, 14, 4)
+	local keys = Kit.make("Frame", { Name = "Keys", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2 }, b)
+	btn.Keys = {}
+	for _, k in ipairs(KEYS) do
+		local f = Kit.make("Frame", { Name = "Key_" .. k[1], BackgroundColor3 = C.Ink, Position = UDim2.fromScale(k[3], k[4]), Size = UDim2.fromScale(0.46, 0.46), ZIndex = 2 }, keys)
+		local ring = Kit.make("UIStroke", { Name = "Ring", Color = C.Paper, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, f)
+		Kit.Theme.Octagon(f, ring)
+		btn.Keys[k[1]] = { F = f, Ring = ring, Icon = Kit.icon(f, k[2], C.Paper, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.5), ZIndex = 4 }) }
+	end
+	btn.Stick, btn.KeyBox = stick, keys
+end
+
+local function lookPad(btn)
+	local on, o = next(btn.Held) ~= nil, TouchControls.Opacity
+	local arrows = TouchControls.Arrows
+	btn.Stick.Visible, btn.KeyBox.Visible = not arrows, arrows
+	local ring = btn.Ring.Color
+	local function paint(list, color, clear)
+		for _, px in ipairs(list) do
+			px.BackgroundColor3, px.BackgroundTransparency = color, clear
+		end
+	end
+	paint(btn.Base.Fill, C.Ink, 1 - 0.6 * o)
+	paint(btn.Base.Rim, ring, on and 0 or 1 - o)
+	paint(btn.Top.Fill, on and C.Gold or C.Paper, on and 0 or 0.9 - 0.8 * o)
+	paint(btn.Top.Rim, C.Ink, 0.1)
+	for a, k in pairs(btn.Keys) do
+		local down = btn.On[a] == true
+		k.F.BackgroundColor3 = down and C.Paper or C.Ink
+		k.F.BackgroundTransparency = down and 0.15 or 1 - 0.75 * o
+		k.Ring.Color, k.Ring.Transparency, k.Ring.Thickness = ring, down and 0 or 1 - o, btn.Ring.Thickness
+		Kit.tint(k.Icon, down and C.Ink or C.Paper)
+	end
+end
+
 -- LOOK ------------------------------------------------------------------------------------------------------------
 local function look(btn)
+	if btn.Knob then
+		return lookPad(btn)
+	end
 	local on = next(btn.Held) ~= nil
 	local o = TouchControls.Opacity
 	btn.Scale.Scale = on and 0.88 or 1
@@ -115,6 +195,13 @@ local function lookAll()
 	end
 end
 
+-- the pad's shape: true = three arrow buttons, false = the joystick
+function TouchControls.SetArrows(on)
+	TouchControls.ReleaseAll()
+	TouchControls.Arrows = on == true
+	lookAll()
+end
+
 -- THE PAD -------------------------------------------------------------------------------------------------------------
 local PAD_ACTIONS = { "Left", "Right", "Down" }
 local function steer(btn, pos)
@@ -129,15 +216,23 @@ local function steer(btn, pos)
 		if len > 1 then
 			dx, dy = dx / len, dy / len
 		end
+		if TouchControls.Arrows then -- the arrow under the thumb
+			if dy > PAD.Row and math.abs(dx) < 0.5 then
+				want.Down = true
+			elseif dx < 0 then
+				want.Left = true
+			else
+				want.Right = true
+			end
 		-- pulled mostly down: crouch, and stand still
-		if dy > PAD.Down and math.abs(dx) < dy then
+		elseif dy > PAD.Down and math.abs(dx) < dy then
 			want.Down = true
 		elseif dx < -PAD.Dead then
 			want.Left = true
 		elseif dx > PAD.Dead then
 			want.Right = true
 		end
-		run = math.abs(dx) >= PAD.Run
+		run = not TouchControls.Arrows and math.abs(dx) >= PAD.Run -- (arrows: tap twice, as on a keyboard)
 	end
 	for _, a in ipairs(PAD_ACTIONS) do
 		if want[a] ~= (btn.On[a] or nil) then
@@ -153,6 +248,9 @@ local function steer(btn, pos)
 		Input.Run()
 	end
 	btn.Knob.Position = UDim2.fromScale(0.5 + dx * 0.3, 0.5 + dy * 0.3)
+	if TouchControls.Arrows then
+		lookPad(btn)
+	end
 end
 
 -- PRESSING ---------------------------------------------------------------------------------------------------------------
@@ -217,16 +315,16 @@ local function make(root, id)
 	local b = Kit.make("TextButton", { Name = "Touch_" .. id, Text = "", AutoButtonColor = false, BackgroundColor3 = C.Ink, AnchorPoint = Vector2.new(0.5, 0.5), Visible = not e.Hidden, ZIndex = 2 }, root)
 	local scale = Kit.make("UIScale", { Scale = 1 }, b)
 	local ring = Kit.make("UIStroke", { Name = "Ring", Color = color, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
-	Kit.Theme.Octagon(b, ring)
+	if id ~= "Pad" then
+		Kit.Theme.Octagon(b, ring)
+	end
 	local btn = { Action = id, B = b, Ring = ring, Scale = scale, Color = color, Held = {}, Swipe = e.Swipe }
 	if id == "Pad" then
 		btn.On = {}
-		-- the arrows at its sides and the knob under the thumb
-		for _, a in ipairs({ { "Left", 0.12, 0.5 }, { "Arrow", 0.88, 0.5 }, { "Down", 0.5, 0.88 } }) do
-			Kit.icon(b, a[1], C.Dim, { Name = "Arrow" .. a[1], AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(a[2], a[3]), Size = UDim2.fromScale(0.13, 0.13), ZIndex = 3 })
-		end
-		btn.Knob = Kit.make("Frame", { Name = "Knob", BackgroundColor3 = C.Paper, BackgroundTransparency = 0.25, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.38, 0.38), ZIndex = 4 }, b)
-		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, btn.Knob)
+		buildPad(btn)
+		ring:GetPropertyChangedSignal("Color"):Connect(function()
+			lookPad(btn)
+		end)
 	else
 		-- the dark sweep that covers a cooling-down ability (or the empty part of the R meter), from the top
 		local sweep = Kit.make("Frame", { Name = "Sweep", BackgroundTransparency = 1, Position = UDim2.fromScale(0.09, 0.09), Size = UDim2.fromScale(0.82, 0.82), ZIndex = 5 }, b)
@@ -446,7 +544,7 @@ end
 
 -- SAVED WITH THE SETTINGS ----------------------------------------------------------------------------------------------------
 function TouchControls.Snapshot()
-	return { Buttons = TouchConfig.Clean(TouchControls.Mine), Opacity = TouchControls.Opacity, Simple = Input.Simple == true, Haptics = TouchControls.Haptics }
+	return { Buttons = TouchConfig.Clean(TouchControls.Mine), Opacity = TouchControls.Opacity, Simple = Input.Simple == true, Haptics = TouchControls.Haptics, Arrows = TouchControls.Arrows }
 end
 
 function TouchControls.Load(t)
@@ -463,11 +561,22 @@ function TouchControls.Load(t)
 	if type(t.Haptics) == "boolean" then
 		TouchControls.Haptics = t.Haptics
 	end
+	if type(t.Arrows) == "boolean" then
+		TouchControls.Arrows = t.Arrows
+	end
 	lookAll()
 	TouchControls.Layout(true)
 end
 
 -- THE EDITOR -------------------------------------------------------------------------------------------------------------------------
+local OVER = 60 -- while they are edited the buttons are drawn over the sheet
+local function lift(by)
+	for _, d in ipairs(TouchControls.Root:GetDescendants()) do
+		if d:IsA("GuiObject") then
+			d.ZIndex += by
+		end
+	end
+end
 -- the real buttons over a dark sheet: drag one to move it, SIZE changes the last one touched, FADE changes them all.
 -- done(saved) is called when it closes
 function TouchControls.Edit(gui, done)
@@ -547,6 +656,7 @@ function TouchControls.Edit(gui, done)
 		end
 		root.Parent, root.Visible = was.Parent, was.Visible
 		sheet:Destroy()
+		lift(-OVER)
 		for _, btn in pairs(TouchControls.Buttons) do
 			btn.Ring.Color, btn.Ring.Thickness = btn.Color, 3
 		end
@@ -575,6 +685,7 @@ function TouchControls.Edit(gui, done)
 	end
 	Kit.raise(sheet, 50)
 	root.Parent, root.Visible = sheet, true
+	lift(OVER)
 	for id, btn in pairs(TouchControls.Buttons) do
 		if TouchConfig.Buttons[id].Hidden then
 			btn.B.Visible = true

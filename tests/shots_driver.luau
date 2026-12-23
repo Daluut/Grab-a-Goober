@@ -178,6 +178,7 @@ local function walk(o, rx, ry, rw, rh, map, clip, out)
 				e.x, e.y = math.min(sx, 0), math.min(sy, 0)
 				e.w, e.h = math.max(sx + sw, g[5]) - e.x, math.max(sy + sh, g[6]) - e.y
 			end
+			e.z = ch.ZIndex or 1
 			table.insert(out, e)
 			local cl = clip
 			if ch.ClipsDescendants then
@@ -266,7 +267,23 @@ function SHOT(tag, E, player)
 	for _, g in ipairs(guis) do
 		local p, z = g.AbsolutePosition, g.AbsoluteSize
 		GLASS = g.ClipToDeviceSafeArea == false and { p.X, p.Y, z.X, z.Y, vp.X, vp.Y } or nil
-		walk(g, p.X, p.Y, z.X, z.Y, id, nil, out)
+		local mine = {}
+		walk(g, p.X, p.Y, z.X, z.Y, id, nil, mine)
+		-- (a ScreenGui made by a script sorts by ZIndex over the whole gui, whatever sits in what)
+		if g.ZIndexBehavior ~= E.Enum.ZIndexBehavior.Sibling then
+			for i, e in ipairs(mine) do
+				e.nr = i
+			end
+			table.sort(mine, function(a, b)
+				if a.z ~= b.z then
+					return a.z < b.z
+				end
+				return a.nr < b.nr
+			end)
+		end
+		for _, e in ipairs(mine) do
+			table.insert(out, e)
+		end
 		GLASS = nil
 	end
 	print("SHOT|" .. enc({ tag = tag, w = vp.X, h = vp.Y, els = out }))

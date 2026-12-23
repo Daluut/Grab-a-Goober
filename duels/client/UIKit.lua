@@ -597,6 +597,7 @@ function Kit.icon(parent, name, color, props)
 		box[k] = v
 	end
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, box)
+	box:SetAttribute("Icon", name)
 	local n = #bmp
 	for y, row in ipairs(bmp) do
 		for x = 1, #row do
@@ -607,6 +608,7 @@ function Kit.icon(parent, name, color, props)
 					BackgroundColor3 = tone(color, ch),
 					Position = UDim2.fromScale((x - 1) / n, (y - 1) / n),
 					Size = UDim2.fromScale(1 / n + 0.002, 1 / n + 0.002),
+					ZIndex = box.ZIndex, -- (the menus sort by ZIndex alone: a lower one is drawn behind the icon's own chip)
 				}, box)
 				if ch ~= "#" then
 					px:SetAttribute("Tone", ch)

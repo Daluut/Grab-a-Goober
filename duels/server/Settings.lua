@@ -21,7 +21,7 @@ local pending, lastWrite, cache, loaded = {}, {}, {}, {}
 
 -- only what we understand survives: { Keys = {action = keyName}, Pad = {...}, Sfx = n, Music = n, Ui = n, Voice = n,
 -- ReduceMotion, ReduceFlash, BlockToggle, LargeText, SafeColors, LiteFx, StillMenus = bool,
--- Shake = 0..1, Quality = "Auto" | "Low" | "High", Touch = { Buttons, Opacity, Simple, Haptics } }  (Ui and Voice are newer: a record without them keeps using its Sfx level for them)
+-- Shake = 0..1, Quality = "Auto" | "Low" | "High", Touch = { Buttons, Opacity, Simple, Haptics, Arrows } }  (Ui and Voice are newer: a record without them keeps using its Sfx level for them)
 function Settings.Clean(t)
 	if type(t) ~= "table" then
 		return nil
@@ -68,7 +68,7 @@ function Settings.Clean(t)
 		if type(t.Touch.Opacity) == "number" and t.Touch.Opacity == t.Touch.Opacity then
 			out.Touch.Opacity = math.clamp(t.Touch.Opacity, O.Min, O.Max)
 		end
-		for _, k in ipairs({ "Simple", "Haptics" }) do
+		for _, k in ipairs({ "Simple", "Haptics", "Arrows" }) do
 			if type(t.Touch[k]) == "boolean" then
 				out.Touch[k] = t.Touch[k]
 			end

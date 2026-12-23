@@ -96,9 +96,9 @@ local function pairsOf(list)
 	return out
 end
 local AUDIO, ACCESS = pairsOf({ "Music", "Sfx", "Voice", "Ui", "Shake" }), pairsOf({ "ReduceFlash", "BlockToggle", "LargeText", "SafeColors", "StillMenus", "OneHanded", "Quality" })
-local TOUCH = pairsOf({ "Simple", "Haptics" })
-TOUCH.EditKey, TOUCH.Btn_Edit = { 4, 124, 330, 16, Left = true }, { 344, 110, 270, 48 }
-TOUCH.TouchNote = { 4, 170, 610, 100, Wrap = true, Left = true }
+local TOUCH = pairsOf({ "Arrows", "Simple", "Haptics" })
+TOUCH.EditKey, TOUCH.Btn_Edit = { 4, 178, 330, 16, Left = true }, { 344, 164, 270, 48 }
+TOUCH.TouchNote = { 4, 220, 610, 108, Wrap = true, Left = true }
 AUDIO.AudioNote = { 4, 276, 610, 52, Wrap = true, Left = true }
 ACCESS.OneHandedNote = { 4, 384, 610, 72, Wrap = true, Left = true }
 

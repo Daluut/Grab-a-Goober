@@ -114,6 +114,7 @@ local function shakeAt()
 end
 -- the TOUCH switches, the same shape as ACCESS
 local TOUCH = {
+	{ "Arrows", "MOVE WITH", "JOYSTICK", "BUTTONS", function() return TouchControls.Arrows end, TouchControls.SetArrows },
 	{ "Simple", "SIMPLE MODE", "OFF", "ON", function() return Input.Simple end, function(v) Input.Simple = v end },
 	{ "Haptics", "VIBRATION", "OFF", "ON", function() return TouchControls.Haptics end, function(v)
 		TouchControls.Haptics = v
@@ -314,9 +315,9 @@ function SettingsScreen.Build(router, stage, remote)
 		end)
 		touchButtons[a[1]] = b
 	end
-	stripe(touch, 3, 0.02 + 2 * 0.108)
-	Kit.text(touch, { Name = "EditKey", Text = "FIGHT BUTTONS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + 2 * 0.108), Size = UDim2.fromScale(0.5, 0.05) })
-	button(touch, "Btn_Edit", "EDIT", { Position = UDim2.fromScale(0.66, 0.02 + 2 * 0.108), Size = UDim2.fromScale(0.32, 0.085) }, C.Plum).Activated:Connect(function()
+	stripe(touch, 4, 0.02 + 3 * 0.108)
+	Kit.text(touch, { Name = "EditKey", Text = "FIGHT BUTTONS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + 3 * 0.108), Size = UDim2.fromScale(0.5, 0.05) })
+	button(touch, "Btn_Edit", "EDIT", { Position = UDim2.fromScale(0.66, 0.02 + 3 * 0.108), Size = UDim2.fromScale(0.32, 0.085) }, C.Plum).Activated:Connect(function()
 		UISound.Play("Confirm")
 		TouchControls.Edit(router.Over or stage.Parent, function(saved)
 			if saved then
@@ -325,7 +326,7 @@ function SettingsScreen.Build(router, stage, remote)
 			end
 		end)
 	end)
-	Kit.text(touch, { Name = "TouchNote", Text = "SIMPLE MODE: HOLD LIGHT FOR A FULL COMBO, AND ABILITIES TURN TO YOUR RIVAL. SWIPE UP OR DOWN ON LIGHT AND HEAVY FOR THE UP AND LOW ATTACKS. PUSH THE PAD TO ITS EDGE TO RUN.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.38), Size = UDim2.fromScale(0.97, 0.16) })
+	Kit.text(touch, { Name = "TouchNote", Text = "SIMPLE MODE: HOLD LIGHT FOR A FULL COMBO, AND ABILITIES TURN TO YOUR RIVAL. SWIPE UP OR DOWN ON LIGHT AND HEAVY FOR THE UP AND LOW ATTACKS. TO RUN, PUSH THE JOYSTICK TO ITS EDGE OR TAP AN ARROW BUTTON TWICE.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.49), Size = UDim2.fromScale(0.97, 0.16) })
 	-- CONTROLS
 	local controls = Kit.make("Frame", { Name = "Controls", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.225), Size = UDim2.fromScale(0.9, 0.62) }, box)
 	Kit.text(controls, { Name = "HeadAction", Text = "ACTION", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.3, 0.035) })

@@ -1,6 +1,7 @@
 --[[
 	MOBILE HOME  (StarterPlayerScripts.Duels.MobileHome)   the main menu on a phone (Mobile.lua)
-	  left    the logo beside Roblox's buttons, a big PLAY, under it two columns of buttons for everything else
+	  top     the logo in the middle, clear of Roblox's buttons
+	  left    a big PLAY, under it two columns of buttons for everything else
 	  right   your card (level, coins, wins; tap: PROFILE), PLAY WITH FRIENDS (or your party), a live CPU bout, and the
 	          news and daily missions in turn
 	What is written there comes from MainMenu, which reads it from your profile.
@@ -24,8 +25,11 @@ local function build(P, screen, router)
 	end
 	local logo = Logo.Build(P.F, {})
 	P:Put(logo, function(W)
-		local x = Mobile.HeadX(P)
-		return x, 2, math.min(190, left(W) - x), 62
+		-- the middle of the screen, as big as fits between Roblox's buttons and your card
+		local room = W - SIDE - 14
+		local w = math.min(200, 2 * (room - W / 2))
+		local x = Mobile.Middle(P, W, w)
+		return x, 2, math.min(w, room - x), 62
 	end)
 	local function press(i)
 		return function()

@@ -731,6 +731,34 @@ do
 	UISt.InputBegan:Fire(io, false)
 	check(Input.Move() == 1, "touch pad: a thumb just outside it still takes it")
 	UISt.InputEnded:Fire(io, false)
+	-- the pad's other shape: three arrow BUTTONS (SETTINGS > TOUCH > MOVE WITH)
+	check(P.Stick.Visible and not P.KeyBox.Visible, "touch: the joystick is the default")
+	TC.SetArrows(true)
+	check(not P.Stick.Visible and P.KeyBox.Visible and P.Keys.Left.F.AbsoluteSize.X >= 48 and P.Keys.Down.F.AbsoluteSize.Y >= 48, "touch: arrow buttons in its place, each big enough for a thumb (" .. P.Keys.Left.F.AbsoluteSize.X .. ")")
+	local function thumb(k)
+		local f = P.Keys[k].F
+		io.Position = E.Vector3.new(f.AbsolutePosition.X + f.AbsoluteSize.X / 2, f.AbsolutePosition.Y + f.AbsoluteSize.Y / 2, 0)
+	end
+	E.__STEP(DuelConfig.Combat.RunTap + 0.1)
+	thumb("Left")
+	P.B.InputBegan:Fire(io)
+	check(Input.Move() == -1 and not Input.Running(), "arrow buttons: LEFT walks left, and does not run")
+	thumb("Right")
+	UISt.InputChanged:Fire(io, false)
+	check(Input.Move() == 1, "arrow buttons: the thumb slides over to RIGHT")
+	thumb("Down")
+	UISt.InputChanged:Fire(io, false)
+	check(Input.Move() == 0 and Input.Held("Down"), "arrow buttons: DOWN crouches")
+	UISt.InputEnded:Fire(io, false)
+	E.__STEP(DuelConfig.Combat.RunTap + 0.1)
+	thumb("Right")
+	P.B.InputBegan:Fire(io)
+	UISt.InputEnded:Fire(io, false)
+	P.B.InputBegan:Fire(io)
+	check(Input.Move() == 1 and Input.Running(), "arrow buttons: tapped twice, you run")
+	UISt.InputEnded:Fire(io, false)
+	check(Input.Move() == 0 and not Input.Held("Down") and TC.Snapshot().Arrows == true and env.require(sfolder.Settings).Clean({ Touch = { Arrows = true } }).Touch.Arrows == true, "arrow buttons: lifted, all lets go; the choice is saved")
+	TC.SetArrows(false)
 	-- swipes: up and down on LIGHT and HEAVY, answered at once
 	Input.SetDevice("Touch")
 	for _, w in ipairs({ { "Heavy", -40, "Up" }, { "Heavy", 40, "Down" }, { "Light", 40, "Down" } }) do
@@ -782,6 +810,7 @@ do
 	local ed = TC.Edit(overG, function(ok)
 		saved = ok
 	end)
+	check(TC.Buttons.Light.Label.ZIndex > overG.TouchEditor.ZIndex and TC.Buttons.Pad.Stick.ZIndex > overG.TouchEditor.ZIndex, "editor: the buttons are drawn over its dark sheet")
 	local B = TC.Buttons.Block
 	local before = B.B.AbsolutePosition
 	io.Position = E.Vector3.new(before.X + 5, before.Y + 5, 0)
@@ -7807,6 +7836,20 @@ do
 			end
 			check(#cut == 0, "phone " .. name .. ": no word is cut off " .. table.concat(cut, ", "))
 		end
+		-- the logo: in the middle, and out of the way when Roblox's buttons grow (the microphone)
+		Menu.Busy = false
+		Menu.Go("Main")
+		E.__STEP(1.2)
+		local home = Menu.Screens.Main.Frame.Mobile
+		local logo = home:FindFirstChild("Logo")
+		local GSl = E.game:GetService("GuiService")
+		check(math.abs(logo.AbsolutePosition.X + logo.AbsoluteSize.X / 2 - 320) <= 2, "phone home: the logo is in the middle")
+		GSl.TopbarInset = E.Rect.new(E.Vector2.new(250, 0), E.Vector2.new(640, 58))
+		E.__STEP(0.3)
+		check(logo.AbsolutePosition.X >= 250 and logo.AbsolutePosition.X + logo.AbsoluteSize.X <= home.Card.AbsolutePosition.X, "phone home: Roblox's buttons grow, the logo moves clear of them and of your card")
+		GSl.TopbarInset = nil
+		E.__STEP(0.3)
+		check(home.Opt_Shop.Chip.Icon.Px.ZIndex >= home.Opt_Shop.Chip.ZIndex, "phone home: the icons are drawn over their chips")
 		local play = Menu.Screens.Play.Frame.Mobile
 		check(play.Tile_Casual1.Shut.Visible == false and play.Tile_Train.Shut.Visible == false, "phone PLAY: only a closed ranked mode says CLOSED")
 	end

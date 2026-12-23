@@ -461,6 +461,11 @@ local function buildGame()
 	function Menu.LayoutPause(training)
 		local tut = Tutorial.Active
 		local shown = {}
+		for _, o in ipairs(veil:GetChildren()) do -- (the lacquer mat and studs belong to the small box, not to a phone's page)
+			if o:IsA("GuiObject") and o ~= box then
+				o.Visible = not Kit.Compact()
+			end
+		end
 		for _, r in ipairs(rows) do
 			local show = r.Only == nil or (r.Only == "online" and MatchLink.Get("Kind", "") == "online" and ReportScreen.Any()) or (r.Only == "tutorial" and tut) or (r.Only == "training" and training)
 				or (r.Only == "partner" and training and not tut)

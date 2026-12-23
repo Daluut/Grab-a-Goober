@@ -71,10 +71,11 @@ end
 -- everything in its place for the size the page has now (cheap when nothing changed)
 function Page:Lay()
 	local a = self.F.AbsoluteSize
-	if a.X < 1 or a.Y < 1 or self.Laid == a then
+	local head = Mobile.HeadX(self)
+	if a.X < 1 or a.Y < 1 or (self.Laid == a and self.HeadAt == head) then
 		return
 	end
-	self.Laid = a
+	self.Laid, self.HeadAt = a, head -- (Roblox's buttons grow and shrink while you play: the microphone, the menu)
 	local k = math.min(a.X / Mobile.W, a.Y / Mobile.H)
 	self.K, self.W, self.H = k, a.X / k, a.Y / k
 	local size = { [self.F] = { self.W, self.H } }
@@ -106,12 +107,18 @@ function Mobile.HeadX(P)
 	return math.clamp(x / P.K + 8, 116, P.W * 0.42)
 end
 
--- the head of a page: its title on a red slab beside Roblox's buttons, BACK in the right corner
+-- something w wide in the middle of the top edge, moved right only as far as Roblox's buttons push it
+function Mobile.Middle(P, W, w)
+	return math.max(Mobile.HeadX(P), (W - w) / 2)
+end
+
+-- the head of a page: its title on a red slab in the middle of the top edge, BACK in the right corner
 function Mobile.Head(P, title, back)
 	local slab = Kit.Theme.Slab(P.F, { Name = "TitleSlab", Color = C.Red, Lean = 0.3 })
 	P:Put(slab, function(W)
-		local x = Mobile.HeadX(P)
-		return x, 7, math.min(W - 132 - x, 34 + #(P.TitleText or title) * 18), 36
+		local w = 34 + #(P.TitleText or title) * 18
+		local x = Mobile.Middle(P, W, w)
+		return x, 7, math.min(W - 132 - x, w), 36
 	end)
 	local t = P:Text(slab, { Name = "Title", Text = title }, 18, function(W, H)
 		return 0, 0, W, H

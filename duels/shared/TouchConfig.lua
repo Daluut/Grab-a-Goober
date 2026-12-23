@@ -29,7 +29,7 @@ local T = {
 	MinText = 14,
 
 	-- THE PAD: drag from its middle. Shares of its radius
-	Pad = { Dead = 0.22, Down = 0.55, Run = 0.92, Reach = 1.4 }, -- Run: pushed to the edge; Reach: a thumb may start this far out
+	Pad = { Dead = 0.22, Down = 0.55, Run = 0.92, Reach = 1.4, Row = 0.08 }, -- Row: arrow BUTTONS, how far under the middle DOWN starts; Run: pushed to the edge; Reach: a thumb may start this far out
 	-- SWIPES on LIGHT and HEAVY: up = the up attack, down = the low one. A press waits SwipeWait for the finger to
 	-- show where it is going (lifting it, or moving far enough, answers at once)
 	SwipeWait = 0.06, -- seconds

@@ -8477,7 +8477,7 @@ local T = {
 	MinText = 14,
 
 	-- THE PAD: drag from its middle. Shares of its radius
-	Pad = { Dead = 0.22, Down = 0.55, Run = 0.92, Reach = 1.4 }, -- Run: pushed to the edge; Reach: a thumb may start this far out
+	Pad = { Dead = 0.22, Down = 0.55, Run = 0.92, Reach = 1.4, Row = 0.08 }, -- Row: arrow BUTTONS, how far under the middle DOWN starts; Run: pushed to the edge; Reach: a thumb may start this far out
 	-- SWIPES on LIGHT and HEAVY: up = the up attack, down = the low one. A press waits SwipeWait for the finger to
 	-- show where it is going (lifting it, or moving far enough, answers at once)
 	SwipeWait = 0.06, -- seconds
@@ -17898,7 +17898,7 @@ local pending, lastWrite, cache, loaded = {}, {}, {}, {}
 
 -- only what we understand survives: { Keys = {action = keyName}, Pad = {...}, Sfx = n, Music = n, Ui = n, Voice = n,
 -- ReduceMotion, ReduceFlash, BlockToggle, LargeText, SafeColors, LiteFx, StillMenus = bool,
--- Shake = 0..1, Quality = "Auto" | "Low" | "High", Touch = { Buttons, Opacity, Simple, Haptics } }  (Ui and Voice are newer: a record without them keeps using its Sfx level for them)
+-- Shake = 0..1, Quality = "Auto" | "Low" | "High", Touch = { Buttons, Opacity, Simple, Haptics, Arrows } }  (Ui and Voice are newer: a record without them keeps using its Sfx level for them)
 function Settings.Clean(t)
 	if type(t) ~= "table" then
 		return nil
@@ -17945,7 +17945,7 @@ function Settings.Clean(t)
 		if type(t.Touch.Opacity) == "number" and t.Touch.Opacity == t.Touch.Opacity then
 			out.Touch.Opacity = math.clamp(t.Touch.Opacity, O.Min, O.Max)
 		end
-		for _, k in ipairs({ "Simple", "Haptics" }) do
+		for _, k in ipairs({ "Simple", "Haptics", "Arrows" }) do
 			if type(t.Touch[k]) == "boolean" then
 				out.Touch[k] = t.Touch[k]
 			end
@@ -30356,6 +30356,11 @@ local function buildGame()
 	function Menu.LayoutPause(training)
 		local tut = Tutorial.Active
 		local shown = {}
+		for _, o in ipairs(veil:GetChildren()) do -- (the lacquer mat and studs belong to the small box, not to a phone's page)
+			if o:IsA("GuiObject") and o ~= box then
+				o.Visible = not Kit.Compact()
+			end
+		end
 		for _, r in ipairs(rows) do
 			local show = r.Only == nil or (r.Only == "online" and MatchLink.Get("Kind", "") == "online" and ReportScreen.Any()) or (r.Only == "tutorial" and tut) or (r.Only == "training" and training)
 				or (r.Only == "partner" and training and not tut)
@@ -31777,10 +31782,11 @@ end
 -- everything in its place for the size the page has now (cheap when nothing changed)
 function Page:Lay()
 	local a = self.F.AbsoluteSize
-	if a.X < 1 or a.Y < 1 or self.Laid == a then
+	local head = Mobile.HeadX(self)
+	if a.X < 1 or a.Y < 1 or (self.Laid == a and self.HeadAt == head) then
 		return
 	end
-	self.Laid = a
+	self.Laid, self.HeadAt = a, head -- (Roblox's buttons grow and shrink while you play: the microphone, the menu)
 	local k = math.min(a.X / Mobile.W, a.Y / Mobile.H)
 	self.K, self.W, self.H = k, a.X / k, a.Y / k
 	local size = { [self.F] = { self.W, self.H } }
@@ -31812,12 +31818,18 @@ function Mobile.HeadX(P)
 	return math.clamp(x / P.K + 8, 116, P.W * 0.42)
 end
 
--- the head of a page: its title on a red slab beside Roblox's buttons, BACK in the right corner
+-- something w wide in the middle of the top edge, moved right only as far as Roblox's buttons push it
+function Mobile.Middle(P, W, w)
+	return math.max(Mobile.HeadX(P), (W - w) / 2)
+end
+
+-- the head of a page: its title on a red slab in the middle of the top edge, BACK in the right corner
 function Mobile.Head(P, title, back)
 	local slab = Kit.Theme.Slab(P.F, { Name = "TitleSlab", Color = C.Red, Lean = 0.3 })
 	P:Put(slab, function(W)
-		local x = Mobile.HeadX(P)
-		return x, 7, math.min(W - 132 - x, 34 + #(P.TitleText or title) * 18), 36
+		local w = 34 + #(P.TitleText or title) * 18
+		local x = Mobile.Middle(P, W, w)
+		return x, 7, math.min(W - 132 - x, w), 36
 	end)
 	local t = P:Text(slab, { Name = "Title", Text = title }, 18, function(W, H)
 		return 0, 0, W, H
@@ -31887,7 +31899,8 @@ return Mobile
 ]==],
 ["MobileHome"] = [==[--[[
 	MOBILE HOME  (StarterPlayerScripts.Duels.MobileHome)   the main menu on a phone (Mobile.lua)
-	  left    the logo beside Roblox's buttons, a big PLAY, under it two columns of buttons for everything else
+	  top     the logo in the middle, clear of Roblox's buttons
+	  left    a big PLAY, under it two columns of buttons for everything else
 	  right   your card (level, coins, wins; tap: PROFILE), PLAY WITH FRIENDS (or your party), a live CPU bout, and the
 	          news and daily missions in turn
 	What is written there comes from MainMenu, which reads it from your profile.
@@ -31911,8 +31924,11 @@ local function build(P, screen, router)
 	end
 	local logo = Logo.Build(P.F, {})
 	P:Put(logo, function(W)
-		local x = Mobile.HeadX(P)
-		return x, 2, math.min(190, left(W) - x), 62
+		-- the middle of the screen, as big as fits between Roblox's buttons and your card
+		local room = W - SIDE - 14
+		local w = math.min(200, 2 * (room - W / 2))
+		local x = Mobile.Middle(P, W, w)
+		return x, 2, math.min(w, room - x), 62
 	end)
 	local function press(i)
 		return function()
@@ -33231,9 +33247,9 @@ local function pairsOf(list)
 	return out
 end
 local AUDIO, ACCESS = pairsOf({ "Music", "Sfx", "Voice", "Ui", "Shake" }), pairsOf({ "ReduceFlash", "BlockToggle", "LargeText", "SafeColors", "StillMenus", "OneHanded", "Quality" })
-local TOUCH = pairsOf({ "Simple", "Haptics" })
-TOUCH.EditKey, TOUCH.Btn_Edit = { 4, 124, 330, 16, Left = true }, { 344, 110, 270, 48 }
-TOUCH.TouchNote = { 4, 170, 610, 100, Wrap = true, Left = true }
+local TOUCH = pairsOf({ "Arrows", "Simple", "Haptics" })
+TOUCH.EditKey, TOUCH.Btn_Edit = { 4, 178, 330, 16, Left = true }, { 344, 164, 270, 48 }
+TOUCH.TouchNote = { 4, 220, 610, 108, Wrap = true, Left = true }
 AUDIO.AudioNote = { 4, 276, 610, 52, Wrap = true, Left = true }
 ACCESS.OneHandedNote = { 4, 384, 610, 72, Wrap = true, Left = true }
 
@@ -35011,6 +35027,12 @@ function PlayScreen.Build(router, stage)
 	function self:SetStage(i)
 		if not sets[i] then
 			sets[i] = MapSelect.Thumb(set, stages[(i - 1) % #stages + 1], "Set" .. i, 2)
+			sets[i].ZIndex += 2 -- (over the window's dark ground, under the veil and the fighters)
+			for _, d in ipairs(sets[i]:GetDescendants()) do
+				if d:IsA("GuiObject") then
+					d.ZIndex += 2
+				end
+			end
 		end
 		for k, s in pairs(sets) do
 			s.Visible = k == i
@@ -38092,6 +38114,7 @@ local function shakeAt()
 end
 -- the TOUCH switches, the same shape as ACCESS
 local TOUCH = {
+	{ "Arrows", "MOVE WITH", "JOYSTICK", "BUTTONS", function() return TouchControls.Arrows end, TouchControls.SetArrows },
 	{ "Simple", "SIMPLE MODE", "OFF", "ON", function() return Input.Simple end, function(v) Input.Simple = v end },
 	{ "Haptics", "VIBRATION", "OFF", "ON", function() return TouchControls.Haptics end, function(v)
 		TouchControls.Haptics = v
@@ -38292,9 +38315,9 @@ function SettingsScreen.Build(router, stage, remote)
 		end)
 		touchButtons[a[1]] = b
 	end
-	stripe(touch, 3, 0.02 + 2 * 0.108)
-	Kit.text(touch, { Name = "EditKey", Text = "FIGHT BUTTONS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + 2 * 0.108), Size = UDim2.fromScale(0.5, 0.05) })
-	button(touch, "Btn_Edit", "EDIT", { Position = UDim2.fromScale(0.66, 0.02 + 2 * 0.108), Size = UDim2.fromScale(0.32, 0.085) }, C.Plum).Activated:Connect(function()
+	stripe(touch, 4, 0.02 + 3 * 0.108)
+	Kit.text(touch, { Name = "EditKey", Text = "FIGHT BUTTONS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + 3 * 0.108), Size = UDim2.fromScale(0.5, 0.05) })
+	button(touch, "Btn_Edit", "EDIT", { Position = UDim2.fromScale(0.66, 0.02 + 3 * 0.108), Size = UDim2.fromScale(0.32, 0.085) }, C.Plum).Activated:Connect(function()
 		UISound.Play("Confirm")
 		TouchControls.Edit(router.Over or stage.Parent, function(saved)
 			if saved then
@@ -38303,7 +38326,7 @@ function SettingsScreen.Build(router, stage, remote)
 			end
 		end)
 	end)
-	Kit.text(touch, { Name = "TouchNote", Text = "SIMPLE MODE: HOLD LIGHT FOR A FULL COMBO, AND ABILITIES TURN TO YOUR RIVAL. SWIPE UP OR DOWN ON LIGHT AND HEAVY FOR THE UP AND LOW ATTACKS. PUSH THE PAD TO ITS EDGE TO RUN.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.38), Size = UDim2.fromScale(0.97, 0.16) })
+	Kit.text(touch, { Name = "TouchNote", Text = "SIMPLE MODE: HOLD LIGHT FOR A FULL COMBO, AND ABILITIES TURN TO YOUR RIVAL. SWIPE UP OR DOWN ON LIGHT AND HEAVY FOR THE UP AND LOW ATTACKS. TO RUN, PUSH THE JOYSTICK TO ITS EDGE OR TAP AN ARROW BUTTON TWICE.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.49), Size = UDim2.fromScale(0.97, 0.16) })
 	-- CONTROLS
 	local controls = Kit.make("Frame", { Name = "Controls", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.225), Size = UDim2.fromScale(0.9, 0.62) }, box)
 	Kit.text(controls, { Name = "HeadAction", Text = "ACTION", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.3, 0.035) })
@@ -40588,7 +40611,9 @@ return TitleScreen
 	On a touch screen the fight HUD gets a pad and pixel octagon buttons that press the same actions the keys do (Input.Press /
 	Input.Release), so every move, combo, cancel, ability and the ultimate works the same on mobile. Places, sizes and
 	timings are data: Duels.TouchConfig.
-	  left thumb   the PAD: drag to walk, push to its edge to run, pull down to crouch; JUMP next to it
+	  left thumb   the PAD, in one of two shapes (SETTINGS > TOUCH > MOVE WITH); JUMP next to it
+	                 JOYSTICK  a round stick: drag to walk, push to its edge to run, pull down to crouch
+	                 BUTTONS   three arrows: hold to walk, tap twice to run, DOWN to crouch; a thumb may slide over them
 	  right thumb  a big LIGHT with HEAVY, BLOCK (hold), DASH, GRAB, the abilities Q / E and the ultimate R around it.
 	               Swipe UP on LIGHT or HEAVY for the up attack, DOWN for the low one
 	The Q / E buttons show your fighter's own icons, darken while cooling down and count the seconds; R fills with your
@@ -40602,7 +40627,7 @@ return TitleScreen
 	TouchControls.Step(model, now)   every frame: cooldowns, meter, the BURST button, swipes, the buzz
 	TouchControls.Glow = { [action] = true } | nil   buttons the tutorial wants pressed
 	TouchControls.Buttons[action] -> { B, Ring, Icon, Shade, Count, Color, Held }   Buttons.Pad is the pad (.Knob)
-	TouchControls.Load(t)   { Buttons, Opacity, Simple, Haptics } from the settings    TouchControls.Snapshot() -> t
+	TouchControls.Load(t)   { Buttons, Opacity, Simple, Haptics, Arrows } from the settings    TouchControls.Snapshot() -> t
 ]]
 local UIS = game:GetService("UserInputService")
 local RS = game:GetService("ReplicatedStorage")
@@ -40613,7 +40638,7 @@ local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Input = require(script.Parent:WaitForChild("Input"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
-local TouchControls = { Buttons = {}, Mine = {}, Opacity = TouchConfig.Opacity.Default, Haptics = true, Editing = nil }
+local TouchControls = { Buttons = {}, Mine = {}, Opacity = TouchConfig.Opacity.Default, Haptics = true, Arrows = false, Editing = nil }
 local C = Kit.C
 local PAD = TouchConfig.Pad
 local laidFor = nil
@@ -40677,8 +40702,86 @@ function TouchControls.Layout(force)
 	end
 end
 
+-- THE PAD'S TWO SHAPES ------------------------------------------------------------------------------------------
+-- a disc of n rows of pixels: a fill and a ring one pixel wide. -> { Fill = {...}, Rim = {...} }
+local function disc(parent, n, z)
+	local half, out = {}, { Fill = {}, Rim = {} }
+	for y = 1, n do
+		local dy = y - (n + 1) / 2
+		half[y] = math.floor(math.sqrt((n / 2) ^ 2 - dy * dy) + 0.3)
+	end
+	local function bar(list, x, y, w)
+		table.insert(list, Kit.make("Frame", { Name = "Px", Position = UDim2.fromScale(x / n, (y - 1) / n), Size = UDim2.fromScale(w / n, 1 / n), ZIndex = z }, parent))
+	end
+	for y = 1, n do
+		local h = half[y]
+		local inner = math.min(half[y - 1] or 0, half[y + 1] or 0, h - 1) -- (the ring closes over the steps)
+		local x = n / 2 - h
+		if inner <= 0 then
+			bar(out.Rim, x, y, 2 * h)
+		else
+			bar(out.Rim, x, y, h - inner)
+			bar(out.Fill, n / 2 - inner, y, 2 * inner)
+			bar(out.Rim, n / 2 + inner, y, h - inner)
+		end
+	end
+	return out
+end
+
+-- the arrows: { action, icon, place in the pad }
+local KEYS = { { "Left", "Left", 0, 0.02 }, { "Right", "Arrow", 0.54, 0.02 }, { "Down", "Down", 0.27, 0.54 } }
+
+local function buildPad(btn)
+	local b = btn.B
+	b:SetAttribute("NoSkin", true)
+	b.BackgroundTransparency = 1
+	btn.Ring.Enabled = false
+	local stick = Kit.make("Frame", { Name = "Stick", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2 }, b)
+	btn.Base = disc(stick, 30, 2)
+	for _, a in ipairs({ { "Left", 0.12, 0.5 }, { "Arrow", 0.88, 0.5 }, { "Down", 0.5, 0.88 } }) do
+		Kit.icon(stick, a[1], C.Dim, { Name = "Arrow" .. a[1], AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(a[2], a[3]), Size = UDim2.fromScale(0.12, 0.12), ZIndex = 3 })
+	end
+	btn.Knob = Kit.make("Frame", { Name = "Knob", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.46, 0.46), ZIndex = 4 }, stick)
+	btn.Top = disc(btn.Knob, 14, 4)
+	local keys = Kit.make("Frame", { Name = "Keys", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2 }, b)
+	btn.Keys = {}
+	for _, k in ipairs(KEYS) do
+		local f = Kit.make("Frame", { Name = "Key_" .. k[1], BackgroundColor3 = C.Ink, Position = UDim2.fromScale(k[3], k[4]), Size = UDim2.fromScale(0.46, 0.46), ZIndex = 2 }, keys)
+		local ring = Kit.make("UIStroke", { Name = "Ring", Color = C.Paper, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, f)
+		Kit.Theme.Octagon(f, ring)
+		btn.Keys[k[1]] = { F = f, Ring = ring, Icon = Kit.icon(f, k[2], C.Paper, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.5), ZIndex = 4 }) }
+	end
+	btn.Stick, btn.KeyBox = stick, keys
+end
+
+local function lookPad(btn)
+	local on, o = next(btn.Held) ~= nil, TouchControls.Opacity
+	local arrows = TouchControls.Arrows
+	btn.Stick.Visible, btn.KeyBox.Visible = not arrows, arrows
+	local ring = btn.Ring.Color
+	local function paint(list, color, clear)
+		for _, px in ipairs(list) do
+			px.BackgroundColor3, px.BackgroundTransparency = color, clear
+		end
+	end
+	paint(btn.Base.Fill, C.Ink, 1 - 0.6 * o)
+	paint(btn.Base.Rim, ring, on and 0 or 1 - o)
+	paint(btn.Top.Fill, on and C.Gold or C.Paper, on and 0 or 0.9 - 0.8 * o)
+	paint(btn.Top.Rim, C.Ink, 0.1)
+	for a, k in pairs(btn.Keys) do
+		local down = btn.On[a] == true
+		k.F.BackgroundColor3 = down and C.Paper or C.Ink
+		k.F.BackgroundTransparency = down and 0.15 or 1 - 0.75 * o
+		k.Ring.Color, k.Ring.Transparency, k.Ring.Thickness = ring, down and 0 or 1 - o, btn.Ring.Thickness
+		Kit.tint(k.Icon, down and C.Ink or C.Paper)
+	end
+end
+
 -- LOOK ------------------------------------------------------------------------------------------------------------
 local function look(btn)
+	if btn.Knob then
+		return lookPad(btn)
+	end
 	local on = next(btn.Held) ~= nil
 	local o = TouchControls.Opacity
 	btn.Scale.Scale = on and 0.88 or 1
@@ -40700,6 +40803,13 @@ local function lookAll()
 	end
 end
 
+-- the pad's shape: true = three arrow buttons, false = the joystick
+function TouchControls.SetArrows(on)
+	TouchControls.ReleaseAll()
+	TouchControls.Arrows = on == true
+	lookAll()
+end
+
 -- THE PAD -------------------------------------------------------------------------------------------------------------
 local PAD_ACTIONS = { "Left", "Right", "Down" }
 local function steer(btn, pos)
@@ -40714,15 +40824,23 @@ local function steer(btn, pos)
 		if len > 1 then
 			dx, dy = dx / len, dy / len
 		end
+		if TouchControls.Arrows then -- the arrow under the thumb
+			if dy > PAD.Row and math.abs(dx) < 0.5 then
+				want.Down = true
+			elseif dx < 0 then
+				want.Left = true
+			else
+				want.Right = true
+			end
 		-- pulled mostly down: crouch, and stand still
-		if dy > PAD.Down and math.abs(dx) < dy then
+		elseif dy > PAD.Down and math.abs(dx) < dy then
 			want.Down = true
 		elseif dx < -PAD.Dead then
 			want.Left = true
 		elseif dx > PAD.Dead then
 			want.Right = true
 		end
-		run = math.abs(dx) >= PAD.Run
+		run = not TouchControls.Arrows and math.abs(dx) >= PAD.Run -- (arrows: tap twice, as on a keyboard)
 	end
 	for _, a in ipairs(PAD_ACTIONS) do
 		if want[a] ~= (btn.On[a] or nil) then
@@ -40738,6 +40856,9 @@ local function steer(btn, pos)
 		Input.Run()
 	end
 	btn.Knob.Position = UDim2.fromScale(0.5 + dx * 0.3, 0.5 + dy * 0.3)
+	if TouchControls.Arrows then
+		lookPad(btn)
+	end
 end
 
 -- PRESSING ---------------------------------------------------------------------------------------------------------------
@@ -40802,16 +40923,16 @@ local function make(root, id)
 	local b = Kit.make("TextButton", { Name = "Touch_" .. id, Text = "", AutoButtonColor = false, BackgroundColor3 = C.Ink, AnchorPoint = Vector2.new(0.5, 0.5), Visible = not e.Hidden, ZIndex = 2 }, root)
 	local scale = Kit.make("UIScale", { Scale = 1 }, b)
 	local ring = Kit.make("UIStroke", { Name = "Ring", Color = color, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
-	Kit.Theme.Octagon(b, ring)
+	if id ~= "Pad" then
+		Kit.Theme.Octagon(b, ring)
+	end
 	local btn = { Action = id, B = b, Ring = ring, Scale = scale, Color = color, Held = {}, Swipe = e.Swipe }
 	if id == "Pad" then
 		btn.On = {}
-		-- the arrows at its sides and the knob under the thumb
-		for _, a in ipairs({ { "Left", 0.12, 0.5 }, { "Arrow", 0.88, 0.5 }, { "Down", 0.5, 0.88 } }) do
-			Kit.icon(b, a[1], C.Dim, { Name = "Arrow" .. a[1], AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(a[2], a[3]), Size = UDim2.fromScale(0.13, 0.13), ZIndex = 3 })
-		end
-		btn.Knob = Kit.make("Frame", { Name = "Knob", BackgroundColor3 = C.Paper, BackgroundTransparency = 0.25, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.38, 0.38), ZIndex = 4 }, b)
-		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, btn.Knob)
+		buildPad(btn)
+		ring:GetPropertyChangedSignal("Color"):Connect(function()
+			lookPad(btn)
+		end)
 	else
 		-- the dark sweep that covers a cooling-down ability (or the empty part of the R meter), from the top
 		local sweep = Kit.make("Frame", { Name = "Sweep", BackgroundTransparency = 1, Position = UDim2.fromScale(0.09, 0.09), Size = UDim2.fromScale(0.82, 0.82), ZIndex = 5 }, b)
@@ -41031,7 +41152,7 @@ end
 
 -- SAVED WITH THE SETTINGS ----------------------------------------------------------------------------------------------------
 function TouchControls.Snapshot()
-	return { Buttons = TouchConfig.Clean(TouchControls.Mine), Opacity = TouchControls.Opacity, Simple = Input.Simple == true, Haptics = TouchControls.Haptics }
+	return { Buttons = TouchConfig.Clean(TouchControls.Mine), Opacity = TouchControls.Opacity, Simple = Input.Simple == true, Haptics = TouchControls.Haptics, Arrows = TouchControls.Arrows }
 end
 
 function TouchControls.Load(t)
@@ -41048,11 +41169,22 @@ function TouchControls.Load(t)
 	if type(t.Haptics) == "boolean" then
 		TouchControls.Haptics = t.Haptics
 	end
+	if type(t.Arrows) == "boolean" then
+		TouchControls.Arrows = t.Arrows
+	end
 	lookAll()
 	TouchControls.Layout(true)
 end
 
 -- THE EDITOR -------------------------------------------------------------------------------------------------------------------------
+local OVER = 60 -- while they are edited the buttons are drawn over the sheet
+local function lift(by)
+	for _, d in ipairs(TouchControls.Root:GetDescendants()) do
+		if d:IsA("GuiObject") then
+			d.ZIndex += by
+		end
+	end
+end
 -- the real buttons over a dark sheet: drag one to move it, SIZE changes the last one touched, FADE changes them all.
 -- done(saved) is called when it closes
 function TouchControls.Edit(gui, done)
@@ -41132,6 +41264,7 @@ function TouchControls.Edit(gui, done)
 		end
 		root.Parent, root.Visible = was.Parent, was.Visible
 		sheet:Destroy()
+		lift(-OVER)
 		for _, btn in pairs(TouchControls.Buttons) do
 			btn.Ring.Color, btn.Ring.Thickness = btn.Color, 3
 		end
@@ -41160,6 +41293,7 @@ function TouchControls.Edit(gui, done)
 	end
 	Kit.raise(sheet, 50)
 	root.Parent, root.Visible = sheet, true
+	lift(OVER)
 	for id, btn in pairs(TouchControls.Buttons) do
 		if TouchConfig.Buttons[id].Hidden then
 			btn.B.Visible = true
@@ -42312,6 +42446,7 @@ function Kit.icon(parent, name, color, props)
 		box[k] = v
 	end
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, box)
+	box:SetAttribute("Icon", name)
 	local n = #bmp
 	for y, row in ipairs(bmp) do
 		for x = 1, #row do
@@ -42322,6 +42457,7 @@ function Kit.icon(parent, name, color, props)
 					BackgroundColor3 = tone(color, ch),
 					Position = UDim2.fromScale((x - 1) / n, (y - 1) / n),
 					Size = UDim2.fromScale(1 / n + 0.002, 1 / n + 0.002),
+					ZIndex = box.ZIndex, -- (the menus sort by ZIndex alone: a lower one is drawn behind the icon's own chip)
 				}, box)
 				if ch ~= "#" then
 					px:SetAttribute("Tone", ch)
@@ -43016,6 +43152,9 @@ function UiCheck.Scan(root, opts)
 				seen.Icon += s.Icon
 				seen.Hidden += s.Hidden
 			end
+		end
+		if o:GetAttribute("Icon") and seen.Icon == 0 and seen.Hidden > 0 then
+			add("HIDDEN", o, "the icon is drawn behind what it lies on")
 		end
 		if o:IsA("GuiButton") and o.Active ~= false then
 			local a, p = o.AbsoluteSize, o.AbsolutePosition
@@ -44179,6 +44318,34 @@ do
 	UISt.InputBegan:Fire(io, false)
 	check(Input.Move() == 1, "touch pad: a thumb just outside it still takes it")
 	UISt.InputEnded:Fire(io, false)
+	-- the pad's other shape: three arrow BUTTONS (SETTINGS > TOUCH > MOVE WITH)
+	check(P.Stick.Visible and not P.KeyBox.Visible, "touch: the joystick is the default")
+	TC.SetArrows(true)
+	check(not P.Stick.Visible and P.KeyBox.Visible and P.Keys.Left.F.AbsoluteSize.X >= 48 and P.Keys.Down.F.AbsoluteSize.Y >= 48, "touch: arrow buttons in its place, each big enough for a thumb (" .. P.Keys.Left.F.AbsoluteSize.X .. ")")
+	local function thumb(k)
+		local f = P.Keys[k].F
+		io.Position = E.Vector3.new(f.AbsolutePosition.X + f.AbsoluteSize.X / 2, f.AbsolutePosition.Y + f.AbsoluteSize.Y / 2, 0)
+	end
+	E.__STEP(DuelConfig.Combat.RunTap + 0.1)
+	thumb("Left")
+	P.B.InputBegan:Fire(io)
+	check(Input.Move() == -1 and not Input.Running(), "arrow buttons: LEFT walks left, and does not run")
+	thumb("Right")
+	UISt.InputChanged:Fire(io, false)
+	check(Input.Move() == 1, "arrow buttons: the thumb slides over to RIGHT")
+	thumb("Down")
+	UISt.InputChanged:Fire(io, false)
+	check(Input.Move() == 0 and Input.Held("Down"), "arrow buttons: DOWN crouches")
+	UISt.InputEnded:Fire(io, false)
+	E.__STEP(DuelConfig.Combat.RunTap + 0.1)
+	thumb("Right")
+	P.B.InputBegan:Fire(io)
+	UISt.InputEnded:Fire(io, false)
+	P.B.InputBegan:Fire(io)
+	check(Input.Move() == 1 and Input.Running(), "arrow buttons: tapped twice, you run")
+	UISt.InputEnded:Fire(io, false)
+	check(Input.Move() == 0 and not Input.Held("Down") and TC.Snapshot().Arrows == true and env.require(sfolder.Settings).Clean({ Touch = { Arrows = true } }).Touch.Arrows == true, "arrow buttons: lifted, all lets go; the choice is saved")
+	TC.SetArrows(false)
 	-- swipes: up and down on LIGHT and HEAVY, answered at once
 	Input.SetDevice("Touch")
 	for _, w in ipairs({ { "Heavy", -40, "Up" }, { "Heavy", 40, "Down" }, { "Light", 40, "Down" } }) do
@@ -44230,6 +44397,7 @@ do
 	local ed = TC.Edit(overG, function(ok)
 		saved = ok
 	end)
+	check(TC.Buttons.Light.Label.ZIndex > overG.TouchEditor.ZIndex and TC.Buttons.Pad.Stick.ZIndex > overG.TouchEditor.ZIndex, "editor: the buttons are drawn over its dark sheet")
 	local B = TC.Buttons.Block
 	local before = B.B.AbsolutePosition
 	io.Position = E.Vector3.new(before.X + 5, before.Y + 5, 0)
@@ -51255,6 +51423,20 @@ do
 			end
 			check(#cut == 0, "phone " .. name .. ": no word is cut off " .. table.concat(cut, ", "))
 		end
+		-- the logo: in the middle, and out of the way when Roblox's buttons grow (the microphone)
+		Menu.Busy = false
+		Menu.Go("Main")
+		E.__STEP(1.2)
+		local home = Menu.Screens.Main.Frame.Mobile
+		local logo = home:FindFirstChild("Logo")
+		local GSl = E.game:GetService("GuiService")
+		check(math.abs(logo.AbsolutePosition.X + logo.AbsoluteSize.X / 2 - 320) <= 2, "phone home: the logo is in the middle")
+		GSl.TopbarInset = E.Rect.new(E.Vector2.new(250, 0), E.Vector2.new(640, 58))
+		E.__STEP(0.3)
+		check(logo.AbsolutePosition.X >= 250 and logo.AbsolutePosition.X + logo.AbsoluteSize.X <= home.Card.AbsolutePosition.X, "phone home: Roblox's buttons grow, the logo moves clear of them and of your card")
+		GSl.TopbarInset = nil
+		E.__STEP(0.3)
+		check(home.Opt_Shop.Chip.Icon.Px.ZIndex >= home.Opt_Shop.Chip.ZIndex, "phone home: the icons are drawn over their chips")
 		local play = Menu.Screens.Play.Frame.Mobile
 		check(play.Tile_Casual1.Shut.Visible == false and play.Tile_Train.Shut.Visible == false, "phone PLAY: only a closed ranked mode says CLOSED")
 	end

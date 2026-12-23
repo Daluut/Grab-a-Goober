@@ -138,6 +138,9 @@ function UiCheck.Scan(root, opts)
 				seen.Hidden += s.Hidden
 			end
 		end
+		if o:GetAttribute("Icon") and seen.Icon == 0 and seen.Hidden > 0 then
+			add("HIDDEN", o, "the icon is drawn behind what it lies on")
+		end
 		if o:IsA("GuiButton") and o.Active ~= false then
 			local a, p = o.AbsoluteSize, o.AbsolutePosition
 			if seen.Words == 0 and seen.Icon == 0 and not o:GetAttribute("Cover") then
