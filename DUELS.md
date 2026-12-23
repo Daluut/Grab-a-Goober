@@ -223,3 +223,4 @@ progression, extra arenas or menus until this mode is finished.
 | C161 | Trailer: the wide one ends on JOIN THE COMMUNITY with the PIXEL CLASH OFFICIAL group logo (`assets/duels/ui/community_logo.png`, cut from the owner's screenshot) and is 42 s; the tall one is unchanged |
 | C162 | Trailer sound effects (`tools/trailer_sound.py`: made from sine waves, noise and the game's own sounds, one per hit and cut, checked by measurement, not by ear), square community logo, YouTube and game banners (`tools/key_art.py`) |
 | C163 | Five YouTube Shorts (sneak peek, which ultimate, who are you maining, 8 arenas, tomorrow), filmed from the game's own code by tools/shorts |
+| C164 | SEIRYU: 14 more strips kept (15 of 33: every attack, both abilities, the ultimate) |

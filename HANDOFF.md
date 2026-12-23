@@ -159,3 +159,10 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 Five tall Shorts for Dec 27 to 31, made by `tools/shorts/` from the game's own code against the CPU (see
 `docs/trailer/README.md`). Found while filming, not changed: VOLT's and KAGE's rush ultimates miss a foe who stands
 right next to them (about 3 studs for both, up to 4.5 for VOLT): they run past before the blow comes out.
+
+## SEIRYU's art so far (Dec 23)
+
+15 of 33 strips are in `assets/duels/source/user/seiryu/` (every attack, both abilities, the ultimate). Not packed yet.
+Still to come: dash, walk, run, block, crouch_block, turn, hurt_low, hurt_air, knockback, grabbed, thrown, getup,
+grab_miss, grab_throw, intro, taunt, victory, timeover, and the five big pictures. When packing `ult_start` pose 5,
+redraw the five-pointed stars in the small seals as the eight-pointed one from `ult_loop` (they look like pentagrams).
