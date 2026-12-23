@@ -45,7 +45,7 @@ Film only what the game shows: no CPU passed off as a player, no skin that is no
 
 ## The cinematic release trailer (JANUARY 1)
 `tools/cinematic_trailer.py` is a second, separate trailer: animated from the game's own art, not recorded gameplay (its end card says so).
-It has no sound; the owner adds a song. At 120 bpm it is 39 s, cuts fall on beats (every 0.5 s, some quarter-second runs) and the drop is at 8.0 s.
+It has no sound; the owner adds a song. At 120 bpm the tall one is 39 s and the wide one 42 s (it ends on JOIN THE COMMUNITY, PIXEL CLASH OFFICIAL, `COMMUNITY` in the file), cuts fall on beats (every 0.5 s, some quarter-second runs) and the drop is at 8.0 s.
 - `python tools/cinematic_trailer.py wide` (1920 x 1080) or `tall` (1080 x 1920); output in `videos/out/` (not in git)
 - `--bpm 140` re-times the whole video to a song of that speed (the drop is always on beat 16)
 - the date is `DATE` near the top of the file

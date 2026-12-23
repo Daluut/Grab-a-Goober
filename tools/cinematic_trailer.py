@@ -24,6 +24,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 A = os.path.join(ROOT, "assets")
 FONT = os.path.join(ROOT, "tools", "fonts", "PressStart2P-Regular.ttf")
 FPS, LENGTH, DATE = 60, 39.0, "JANUARY 1"
+COMMUNITY = "PIXEL CLASH OFFICIAL"  # the wide trailer ends on it, and is 3 s longer for it
 FLOOR, SPR = 604, 1.3  # the ground line of the painted stages; how big a fighter's pixel is on them
 W, H, TALL = 1920, 1080, False
 NEAR, AFF = Image.NEAREST, Image.AFFINE
@@ -136,6 +137,11 @@ def stage(name, look="clear"):
 @functools.lru_cache(None)
 def logo():
     return Image.open(os.path.join(A, "duels", "ui", "logo_pixelclash.png")).convert("RGBA")
+
+
+@functools.lru_cache(None)
+def swords():
+    return Image.open(os.path.join(A, "duels", "ui", "community_logo.png")).convert("RGBA")
 
 
 @functools.lru_cache(None)
@@ -824,23 +830,49 @@ def s_ko(t):  # 32.75 - 35: one cut under a red moon
     return flash(cv, span(t, 34.8, 35.0), (0, 0, 0))
 
 
+def community(cv, t):
+    """the group's own picture and name on a band that shoots in from the left"""
+    y, k = H * 0.805, out(span(t, 38, 38.14), 4)
+    fx = Fx()
+    off = (1 - k) * -W
+    fx.poly([(off, y - 92), (off + W, y - 92), (off + W, y + 92), (off, y + 92)], (16, 10, 34, 235))
+    for e in (-92, 84):
+        fx.poly([(off, y + e), (off + W, y + e), (off + W, y + e + 8), (off, y + e + 8)], (150, 84, 240, 255))
+    fx.lay(cv)
+    top, name = words("JOIN THE COMMUNITY", GOLD, (250, 120, 40)), words(COMMUNITY, WHITE, (200, 160, 255))
+    wide = 312 + 40 + name.width * 6
+    x = (W - wide) / 2
+    z = 4 * mix(2.2, 1, out(span(t, 38.0, 38.16), 4))
+    sx, sy = shake(t, 14 * kick(t, 38.1, 0.3))
+    slide = (1 - out(span(t, 38.06, 38.22), 4)) * W
+    put(cv, top, x + 352 + slide, y - 40, 0, 7, 5, 5)
+    put(cv, name, x + 352 + slide, y + 36, 0, 7, 6, 6)
+    put(cv, swords(), x + 156 + sx, y + sy, 39, 39, z * 0.75, z * 0.75)
+
+
 def s_end(t):  # 35 - 39: the name and the day
     a = t - 35
-    c = Cam(672, 378 + 20 * math.sin(a * 0.4), 1.62 - 0.03 * a, 0, shake(t, 30 * kick(t, 35.05, 0.4) + 34 * kick(t, 36.05, 0.4)))
+    c = Cam(672, 378 + 20 * math.sin(a * 0.4), 1.62 - 0.03 * a, 0, shake(t, 30 * kick(t, 35.05, 0.4) + 34 * kick(t, 36.05, 0.4) + (0 if TALL else 26 * kick(t, 38.05, 0.4))))
     cv = c.back(stage("LanternShrine", "deep"))
     fx = Fx()
     weather(fx, "LanternShrine", t, 80, 1.4)
     rays(fx, W / 2, H * 0.5, t, GOLD, 760, 30, int(150 * (kick(t, 36, 1.2) + 0.15)), 22)
     fx.lay(cv)
     ly, dy, ry = (0.29, 0.62, 0.79) if not TALL else (0.31, 0.53, 0.64)
-    logo_in(cv, t, 35, W / 2, H * ly, 0.94 if TALL else 0.56)
+    share = 0.94 if TALL else 0.56
+    if not TALL:  # everything makes room for the community
+        k = inout(span(t, 37.75, 38.0))
+        ly, dy, ry, share = mix(ly, 0.2, k), mix(dy, 0.465, k), mix(ry, 0.605, k), mix(share, 0.42, k)
+    logo_in(cv, t, 35, W / 2, H * ly, share)
     slam(cv, t, 36, DATE, W / 2, H * dy, fit(DATE, 0.94 if TALL else 0.72), fill=WHITE, fill2=GOLD)
     slam(cv, t, 37, "ON ROBLOX", W / 2, H * ry, fit("ON ROBLOX", 0.66 if TALL else 0.36), fill=GOLD, fill2=(250, 120, 40))
+    if not TALL and t >= 38:
+        community(cv, t)
     k = span(t, 37.4, 37.8)
     s = 3
     text(cv, "CINEMATIC MADE WITH IN-GAME ART", W / 2, H * (0.955 if not TALL else 0.72), s, alpha=k * 0.8, fill=(200, 200, 215), deep=0)
     cv = split(flash(cv, 0.9 * (1 - span(a, 0, 0.12)) + 0.5 * kick(t, 36, 0.15)), 24 * kick(t, 36, 0.4))
-    return flash(cv, span(t, 38.75, 39.0), (0, 0, 0))
+    return flash(cv, span(t, LENGTH - 0.25, LENGTH), (0, 0, 0))
 
 
 SHOTS = [(3, s_open), (8, s_eyes), (10, s_logo), (24, s_fighter), (26.5, s_stages), (29, s_roster), (31, s_modes), (32.75, s_ults), (35, s_ko), (99, s_end)]
@@ -852,7 +884,7 @@ def frame(t):
 
 
 def main():
-    global W, H, TALL
+    global W, H, TALL, LENGTH
     p = argparse.ArgumentParser()
     p.add_argument("size", choices=("wide", "tall"))
     p.add_argument("--bpm", type=float, default=120)
@@ -862,6 +894,8 @@ def main():
     o = p.parse_args()
     if o.size == "tall":
         W, H, TALL = 1080, 1920, True
+    else:
+        LENGTH = 42.0
     os.makedirs(o.out, exist_ok=True)
     if o.still:
         for s in o.still.split(","):
