@@ -157,8 +157,10 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 ## YouTube Shorts (Dec 23)
 
 Five tall Shorts for Dec 27 to 31, made by `tools/shorts/` from the game's own code against the CPU (see
-`docs/trailer/README.md`). Found while filming, not changed: VOLT's and KAGE's rush ultimates miss a foe who stands
-right next to them (about 3 studs for both, up to 4.5 for VOLT): they run past before the blow comes out.
+`docs/trailer/README.md`). Found while filming: VOLT's and KAGE's
+rush ultimates ran past a foe within about 3 studs and missed. Fixed Dec 23 with `Stop = 1.7` on both
+(DuelConfig.Ultimates; `Moves.Rush` / `Moves.Ahead`), and up close they turn to the foe. AUREL and TESSHIN have the
+same flaw (AUREL misses within 3 studs, TESSHIN within 1.5): add `Stop` to them too if the owner wants it.
 
 ## SEIRYU's art so far (Dec 23)
 

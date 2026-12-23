@@ -3221,7 +3221,8 @@ end
 -- in ice this long (Rime), Then = a second blow Delay later (Pip's ink hand). Final = knocked down (they get up
 -- with a moment untouchable), so no ultimate can chain into a loop.
 -- Drive = { { from, to, studs } }: the attacker moves forward this far over that span; Jump = an upward kick
--- at Startup. Cues = { { At, Fx, Time } }: effects the clients draw on the attacker (Fx.UltCue).
+-- at Startup. Stop = the rush ends this far in front of a foe on the ground, so it never runs past someone close
+-- before the blow comes out (without it: straight through). Cues = { { At, Fx, Time } }: effects the clients draw on the attacker (Fx.UltCue).
 DuelConfig.Ultimates = {
 	KODI = { Startup = 0.45, Active = 1.2, Recovery = 0.6, Drive = { { 0.45, 0.75, 3 } },
 		Cues = { { At = 0, Fx = "IceClaws", Time = 0.45 } },
@@ -3230,7 +3231,7 @@ DuelConfig.Ultimates = {
 			{ At = 0.75, Hit = { Reach = 3.6, Height = 4, Damage = 8, Knock = 2, KnockUp = 10, HitStun = 0.55, Look = "Claw" } },
 			{ At = 1.05, Hit = { Reach = 3.8, Height = 4.5, Damage = 16, Knock = 16, KnockUp = 8, HitStun = 0.75, Final = true, Look = "ClawBig" } },
 		} },
-	VOLT = { Startup = 0.7, Active = 0.5, Recovery = 0.8, Drive = { { 0.7, 0.96, 6 } },
+	VOLT = { Startup = 0.7, Active = 0.5, Recovery = 0.8, Drive = { { 0.7, 0.96, 6 } }, Stop = 1.7,
 		Cues = { { At = 0, Fx = "Charge", Time = 0.7 } },
 		Steps = {
 			{ At = 0.96, Window = 0.1, Hit = { Reach = 3.6, Height = 3.6, Damage = 30, Knock = 18, KnockUp = 12, HitStun = 0.75, Final = true, Look = "Shock" } },
@@ -3306,7 +3307,7 @@ DuelConfig.Ultimates = {
 		Steps = {
 			{ At = 0.65, Hit = { Reach = 4.6, Height = 3.6, Damage = 30, Knock = 14, KnockUp = 6, HitStun = 0.7, Final = true, Look = "RedSlash" } },
 		} },
-	KAGE = { Startup = 0.4, Active = 0.5, Recovery = 0.6, Drive = { { 0.4, 0.62, 6 } },
+	KAGE = { Startup = 0.4, Active = 0.5, Recovery = 0.6, Drive = { { 0.4, 0.62, 6 } }, Stop = 1.7,
 		Cues = { { At = 0.4, Fx = "Afterimage", Time = 0.45 } },
 		Steps = {
 			{ At = 0.62, Hit = { Reach = 3.8, Height = 3.6, Damage = 30, Knock = 16, KnockUp = 8, HitStun = 0.72, Final = true, Look = "XSlash" } },
@@ -3323,7 +3324,7 @@ DuelConfig.Ultimates = {
 -- never shrinks the second palm of one ultimate) and give no meter; the last blow is the ULTIMATE hit (missions,
 -- the big hit-stop)
 for name, u in pairs(DuelConfig.Ultimates) do
-	local m = { Ultimate = true, Unblockable = true, Startup = u.Startup, Active = u.Active, Recovery = u.Recovery, Drive = u.Drive, Jump = u.Jump,
+	local m = { Ultimate = true, Unblockable = true, Startup = u.Startup, Active = u.Active, Recovery = u.Recovery, Drive = u.Drive, Stop = u.Stop, Jump = u.Jump,
 		Steps = u.Steps, Cues = u.Cues or {}, Damage = 0, HitStun = 0, Key = "Ult_" .. name,
 		-- (old-art frames: only used if the v2 art is turned off)
 		Pre = { { "victory", 2 }, { "victory", 3 } }, Hit = { { "attack", 2 }, { "attack", 3 }, { "attack", 4 }, { "dodge", 3 } }, Post = { { "attack", 6 } } }
@@ -6932,6 +6933,8 @@ return Motion
 	Moves.Cine(name) -> an ultimate's scene once it connects: { Blows = { { At, Info } }, FinalAt, Len }
 	Moves.CineAge(name, t) -> how far into the ultimate's own animation the attacker is, t seconds into the scene
 	Moves.Drive(name, age) -> forward speed (studs/s; negative = back) the attacker moves at now
+	Moves.Rush(name, age, gap) -> the same speed, but 0 once a foe is within the move's Stop (gap = studs to them)
+	Moves.Ahead(root, face, foes) -> gap to the nearest foe in front, standing on our level and not dodging; or nil
 	Moves.Kicks(name) -> { { at, speed }, ... }   pushes up (+) or down (-), each given once when its time comes
 ]]
 local DuelConfig = require(script.Parent:WaitForChild("DuelConfig"))
@@ -7167,6 +7170,28 @@ function Moves.Drive(name, age)
 		end
 	end
 	return 0
+end
+
+function Moves.Rush(name, age, gap)
+	local m = M[name]
+	if m and m.Stop and gap and gap <= m.Stop then
+		return 0
+	end
+	return Moves.Drive(name, age)
+end
+
+function Moves.Ahead(root, face, foes)
+	local best
+	for _, f in ipairs(foes) do
+		local r = f:FindFirstChild("HumanoidRootPart")
+		if r and (f:GetAttribute("Health") or 1) > 0 and f:GetAttribute("Action") ~= "dodge" and math.abs(r.Position.Y - root.Position.Y) < 1.5 then
+			local gap = (r.Position.X - root.Position.X) * face
+			if gap >= 0 and (not best or gap < best) then
+				best = gap
+			end
+		end
+	end
+	return best
 end
 
 local NONE = {}
@@ -18554,7 +18579,8 @@ function Sparring.Step(model, opponent, dt)
 	if act == "attack" then
 		local name = model:GetAttribute("Move") or ""
 		local age = DuelConfig.Now() - (model:GetAttribute("ActionAt") or 0)
-		local speed = Moves.Drive(name, age)
+		local face = model:GetAttribute("Face") or 1
+		local speed = Moves.Rush(name, age, (Moves.Get(name) or {}).Stop and Moves.Ahead(root, face, Combat.Foes(model)))
 		if b.KickFor ~= name .. (model:GetAttribute("ActionAt") or 0) then
 			b.KickFor, b.Kicked = name .. (model:GetAttribute("ActionAt") or 0), 0
 		end
@@ -18568,7 +18594,6 @@ function Sparring.Step(model, opponent, dt)
 		if (Moves.Get(name) or {}).Hold and now >= (b.LetGo or 0) then
 			Combat.Release(model)
 		end
-		local face = model:GetAttribute("Face") or 1
 		if speed ~= 0 then
 			drive(face * speed)
 		elseif not Combat.Airborne(model) then
@@ -28070,6 +28095,17 @@ local function opponentOf(model)
 	return best
 end
 
+-- everyone on the other side (what a rush may stop in front of)
+local function foesOf(model)
+	local side, out = DuelConfig.TeamOf(model:GetAttribute("Slot")), {}
+	for m in pairs(views) do
+		if m ~= model and DuelConfig.TeamOf(m:GetAttribute("Slot")) ~= side then
+			table.insert(out, m)
+		end
+	end
+	return out
+end
+
 -- knockback from the server: our machine owns our body, so it moves it
 local knock = { Vx = 0, Until = 0, Stun = 1 }
 Net.OnClientEvent:Connect(function(msg, vx, vy, stun)
@@ -28244,7 +28280,11 @@ local function fight(char, root, hum, now, grounded)
 		if Input.Take("Ultimate", 0.15) then
 			local ult = Moves.Ult(char:GetAttribute("FighterId") or 1)
 			if (char:GetAttribute("Meter") or 0) >= CB.MeterMax and canStart(char, ult, now) then
-				startMove(char, ult, special(), "Ultimate", special())
+				-- (a rush ultimate up close turns to them, like a light does: being eased apart may have turned us)
+				local ox = Moves.Get(ult).Stop and opponentOf(char)
+				local near = ox and math.abs(ox - root.Position.X) < (CB.AutoFace or 0)
+				local way = near and (ox >= root.Position.X and 1 or -1) or special()
+				startMove(char, ult, way, "Ultimate", way)
 				return true
 			end
 		end
@@ -28306,16 +28346,19 @@ local function fight(char, root, hum, now, grounded)
 		end
 		if m and mage < DuelConfig.MoveTime(m) and not launchFree(char, now) then
 			tryAttacks() -- cancels: the chain, or into a heavy / special / ultimate
-			local speed = Moves.Drive(name, mage)
+			local ahead = char:GetAttribute("Face") or face
+			local speed = Moves.Rush(name, mage, m.Stop and Moves.Ahead(root, ahead, foesOf(char)))
 			local kick = Moves.Kicks(name)[mine.Kicked + 1]
 			if kick and mage >= kick[1] then
 				mine.Kicked += 1
 				root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, kick[2], 0)
 				hum:ChangeState(Enum.HumanoidStateType.Freefall)
 			end
-			local f = char:GetAttribute("Face") or face
 			if speed ~= 0 then
-				drive(hum, root, f * speed)
+				drive(hum, root, ahead * speed)
+			elseif m.Stop and Moves.Drive(name, mage) ~= 0 then
+				hum:Move(Vector3.zero, false) -- the rush reached them: stop dead, no gliding on through
+				root.AssemblyLinearVelocity = Vector3.new(0, root.AssemblyLinearVelocity.Y, 0)
 			elseif grounded then
 				hum:Move(Vector3.zero, false) -- planted swing; in the air you keep your momentum
 			end
@@ -52591,6 +52634,40 @@ do -- RECORD MODE: the HUD leaves the picture and comes back; a menu opened mean
 	RM.Set(false)
 	check(not h.Enabled and g.Enabled, "record mode off in a menu: the fight HUD does not cover it")
 	h.Enabled, g.Enabled = h0, g0
+end
+
+do -- RUSH ULTIMATES (VOLT, KAGE): the rush stops at a foe who is close, so the blow never comes out behind them
+	local MovesU = env.require(RS.Duels.Moves)
+	local function body(x, attrs, y)
+		attrs = attrs or {}
+		local root = { Position = E.Vector3.new(x, y or 0, 0) }
+		return { FindFirstChild = function() return root end, GetAttribute = function(_, k) return attrs[k] end }, root
+	end
+	for _, name in ipairs({ "Ult_VOLT", "Ult_KAGE" }) do
+		local m = MovesU.Get(name)
+		local d = m.Drive[1]
+		local step = m.Steps[1]
+		for _, gap0 in ipairs({ 0, 0.5, 1.5, 2, 3, 4.5, 6, 7 }) do
+			local _, me = body(0)
+			local foe = body(gap0)
+			for i = 0, 119 do -- 60 frames a second
+				local v = MovesU.Rush(name, i / 60, MovesU.Ahead(me, 1, { foe }))
+				me.Position = E.Vector3.new(me.Position.X + v / 60, 0, 0)
+				if (i + 1) / 60 >= step.At + 0.02 then
+					break
+				end
+			end
+			local gap = gap0 - me.Position.X
+			check(gap >= 0 and gap <= step.Hit.Reach, name .. ": from " .. gap0 .. " studs away the foe is in front and in reach when the blow comes (" .. string.format("%.1f", gap) .. ")")
+		end
+		local mid = (d[1] + d[2]) / 2
+		local _, me = body(0)
+		local full = d[3] / (d[2] - d[1])
+		check(MovesU.Rush(name, mid, nil) == full and MovesU.Rush(name, mid, 5) == full, name .. ": nobody close: the full rush")
+		check(MovesU.Ahead(me, 1, { (body(1, { Action = "dodge" })) }) == nil, name .. ": a foe who dodges is run past")
+		check(MovesU.Ahead(me, 1, { (body(1, {}, 5)) }) == nil and MovesU.Ahead(me, 1, { (body(-1)) }) == nil and MovesU.Ahead(me, 1, { (body(1, { Health = 0 })) }) == nil, name .. ": nor does one in the air, behind or knocked out stop it")
+	end
+	check(MovesU.Rush("Q_VOLT", 0.2, 0.5) == MovesU.Drive("Q_VOLT", 0.2), "other rushes are as they were")
 end
 
 do -- the whole run: no server request, match loop or CPU failed (they only warn, so look for the warnings)

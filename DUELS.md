@@ -224,3 +224,4 @@ progression, extra arenas or menus until this mode is finished.
 | C162 | Trailer sound effects (`tools/trailer_sound.py`: made from sine waves, noise and the game's own sounds, one per hit and cut, checked by measurement, not by ear), square community logo, YouTube and game banners (`tools/key_art.py`) |
 | C163 | Five YouTube Shorts (sneak peek, which ultimate, who are you maining, 8 arenas, tomorrow), filmed from the game's own code by tools/shorts |
 | C164 | SEIRYU: 14 more strips kept (15 of 33: every attack, both abilities, the ultimate) |
+| C165 | VOLT's and KAGE's rush ultimates hit a foe who is close: the rush stops 1.7 studs in front of them (`Stop`, `Moves.Rush`), and up close they turn to the foe. Same timing and damage. Tested from 0.5 to 7 studs, player and CPU |

@@ -22,6 +22,8 @@
 	Moves.Cine(name) -> an ultimate's scene once it connects: { Blows = { { At, Info } }, FinalAt, Len }
 	Moves.CineAge(name, t) -> how far into the ultimate's own animation the attacker is, t seconds into the scene
 	Moves.Drive(name, age) -> forward speed (studs/s; negative = back) the attacker moves at now
+	Moves.Rush(name, age, gap) -> the same speed, but 0 once a foe is within the move's Stop (gap = studs to them)
+	Moves.Ahead(root, face, foes) -> gap to the nearest foe in front, standing on our level and not dodging; or nil
 	Moves.Kicks(name) -> { { at, speed }, ... }   pushes up (+) or down (-), each given once when its time comes
 ]]
 local DuelConfig = require(script.Parent:WaitForChild("DuelConfig"))
@@ -257,6 +259,28 @@ function Moves.Drive(name, age)
 		end
 	end
 	return 0
+end
+
+function Moves.Rush(name, age, gap)
+	local m = M[name]
+	if m and m.Stop and gap and gap <= m.Stop then
+		return 0
+	end
+	return Moves.Drive(name, age)
+end
+
+function Moves.Ahead(root, face, foes)
+	local best
+	for _, f in ipairs(foes) do
+		local r = f:FindFirstChild("HumanoidRootPart")
+		if r and (f:GetAttribute("Health") or 1) > 0 and f:GetAttribute("Action") ~= "dodge" and math.abs(r.Position.Y - root.Position.Y) < 1.5 then
+			local gap = (r.Position.X - root.Position.X) * face
+			if gap >= 0 and (not best or gap < best) then
+				best = gap
+			end
+		end
+	end
+	return best
 end
 
 local NONE = {}

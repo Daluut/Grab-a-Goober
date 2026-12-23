@@ -173,7 +173,8 @@ function Sparring.Step(model, opponent, dt)
 	if act == "attack" then
 		local name = model:GetAttribute("Move") or ""
 		local age = DuelConfig.Now() - (model:GetAttribute("ActionAt") or 0)
-		local speed = Moves.Drive(name, age)
+		local face = model:GetAttribute("Face") or 1
+		local speed = Moves.Rush(name, age, (Moves.Get(name) or {}).Stop and Moves.Ahead(root, face, Combat.Foes(model)))
 		if b.KickFor ~= name .. (model:GetAttribute("ActionAt") or 0) then
 			b.KickFor, b.Kicked = name .. (model:GetAttribute("ActionAt") or 0), 0
 		end
@@ -187,7 +188,6 @@ function Sparring.Step(model, opponent, dt)
 		if (Moves.Get(name) or {}).Hold and now >= (b.LetGo or 0) then
 			Combat.Release(model)
 		end
-		local face = model:GetAttribute("Face") or 1
 		if speed ~= 0 then
 			drive(face * speed)
 		elseif not Combat.Airborne(model) then

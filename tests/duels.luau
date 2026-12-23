@@ -8593,6 +8593,40 @@ do -- RECORD MODE: the HUD leaves the picture and comes back; a menu opened mean
 	h.Enabled, g.Enabled = h0, g0
 end
 
+do -- RUSH ULTIMATES (VOLT, KAGE): the rush stops at a foe who is close, so the blow never comes out behind them
+	local MovesU = env.require(RS.Duels.Moves)
+	local function body(x, attrs, y)
+		attrs = attrs or {}
+		local root = { Position = E.Vector3.new(x, y or 0, 0) }
+		return { FindFirstChild = function() return root end, GetAttribute = function(_, k) return attrs[k] end }, root
+	end
+	for _, name in ipairs({ "Ult_VOLT", "Ult_KAGE" }) do
+		local m = MovesU.Get(name)
+		local d = m.Drive[1]
+		local step = m.Steps[1]
+		for _, gap0 in ipairs({ 0, 0.5, 1.5, 2, 3, 4.5, 6, 7 }) do
+			local _, me = body(0)
+			local foe = body(gap0)
+			for i = 0, 119 do -- 60 frames a second
+				local v = MovesU.Rush(name, i / 60, MovesU.Ahead(me, 1, { foe }))
+				me.Position = E.Vector3.new(me.Position.X + v / 60, 0, 0)
+				if (i + 1) / 60 >= step.At + 0.02 then
+					break
+				end
+			end
+			local gap = gap0 - me.Position.X
+			check(gap >= 0 and gap <= step.Hit.Reach, name .. ": from " .. gap0 .. " studs away the foe is in front and in reach when the blow comes (" .. string.format("%.1f", gap) .. ")")
+		end
+		local mid = (d[1] + d[2]) / 2
+		local _, me = body(0)
+		local full = d[3] / (d[2] - d[1])
+		check(MovesU.Rush(name, mid, nil) == full and MovesU.Rush(name, mid, 5) == full, name .. ": nobody close: the full rush")
+		check(MovesU.Ahead(me, 1, { (body(1, { Action = "dodge" })) }) == nil, name .. ": a foe who dodges is run past")
+		check(MovesU.Ahead(me, 1, { (body(1, {}, 5)) }) == nil and MovesU.Ahead(me, 1, { (body(-1)) }) == nil and MovesU.Ahead(me, 1, { (body(1, { Health = 0 })) }) == nil, name .. ": nor does one in the air, behind or knocked out stop it")
+	end
+	check(MovesU.Rush("Q_VOLT", 0.2, 0.5) == MovesU.Drive("Q_VOLT", 0.2), "other rushes are as they were")
+end
+
 do -- the whole run: no server request, match loop or CPU failed (they only warn, so look for the warnings)
 	errors("end of the run") -- (anything a section left behind)
 	local bad = {}

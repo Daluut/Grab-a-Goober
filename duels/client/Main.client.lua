@@ -212,6 +212,17 @@ local function opponentOf(model)
 	return best
 end
 
+-- everyone on the other side (what a rush may stop in front of)
+local function foesOf(model)
+	local side, out = DuelConfig.TeamOf(model:GetAttribute("Slot")), {}
+	for m in pairs(views) do
+		if m ~= model and DuelConfig.TeamOf(m:GetAttribute("Slot")) ~= side then
+			table.insert(out, m)
+		end
+	end
+	return out
+end
+
 -- knockback from the server: our machine owns our body, so it moves it
 local knock = { Vx = 0, Until = 0, Stun = 1 }
 Net.OnClientEvent:Connect(function(msg, vx, vy, stun)
@@ -386,7 +397,11 @@ local function fight(char, root, hum, now, grounded)
 		if Input.Take("Ultimate", 0.15) then
 			local ult = Moves.Ult(char:GetAttribute("FighterId") or 1)
 			if (char:GetAttribute("Meter") or 0) >= CB.MeterMax and canStart(char, ult, now) then
-				startMove(char, ult, special(), "Ultimate", special())
+				-- (a rush ultimate up close turns to them, like a light does: being eased apart may have turned us)
+				local ox = Moves.Get(ult).Stop and opponentOf(char)
+				local near = ox and math.abs(ox - root.Position.X) < (CB.AutoFace or 0)
+				local way = near and (ox >= root.Position.X and 1 or -1) or special()
+				startMove(char, ult, way, "Ultimate", way)
 				return true
 			end
 		end
@@ -448,16 +463,19 @@ local function fight(char, root, hum, now, grounded)
 		end
 		if m and mage < DuelConfig.MoveTime(m) and not launchFree(char, now) then
 			tryAttacks() -- cancels: the chain, or into a heavy / special / ultimate
-			local speed = Moves.Drive(name, mage)
+			local ahead = char:GetAttribute("Face") or face
+			local speed = Moves.Rush(name, mage, m.Stop and Moves.Ahead(root, ahead, foesOf(char)))
 			local kick = Moves.Kicks(name)[mine.Kicked + 1]
 			if kick and mage >= kick[1] then
 				mine.Kicked += 1
 				root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, kick[2], 0)
 				hum:ChangeState(Enum.HumanoidStateType.Freefall)
 			end
-			local f = char:GetAttribute("Face") or face
 			if speed ~= 0 then
-				drive(hum, root, f * speed)
+				drive(hum, root, ahead * speed)
+			elseif m.Stop and Moves.Drive(name, mage) ~= 0 then
+				hum:Move(Vector3.zero, false) -- the rush reached them: stop dead, no gliding on through
+				root.AssemblyLinearVelocity = Vector3.new(0, root.AssemblyLinearVelocity.Y, 0)
 			elseif grounded then
 				hum:Move(Vector3.zero, false) -- planted swing; in the air you keep your momentum
 			end

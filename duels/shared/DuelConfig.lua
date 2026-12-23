@@ -431,7 +431,8 @@ end
 -- in ice this long (Rime), Then = a second blow Delay later (Pip's ink hand). Final = knocked down (they get up
 -- with a moment untouchable), so no ultimate can chain into a loop.
 -- Drive = { { from, to, studs } }: the attacker moves forward this far over that span; Jump = an upward kick
--- at Startup. Cues = { { At, Fx, Time } }: effects the clients draw on the attacker (Fx.UltCue).
+-- at Startup. Stop = the rush ends this far in front of a foe on the ground, so it never runs past someone close
+-- before the blow comes out (without it: straight through). Cues = { { At, Fx, Time } }: effects the clients draw on the attacker (Fx.UltCue).
 DuelConfig.Ultimates = {
 	KODI = { Startup = 0.45, Active = 1.2, Recovery = 0.6, Drive = { { 0.45, 0.75, 3 } },
 		Cues = { { At = 0, Fx = "IceClaws", Time = 0.45 } },
@@ -440,7 +441,7 @@ DuelConfig.Ultimates = {
 			{ At = 0.75, Hit = { Reach = 3.6, Height = 4, Damage = 8, Knock = 2, KnockUp = 10, HitStun = 0.55, Look = "Claw" } },
 			{ At = 1.05, Hit = { Reach = 3.8, Height = 4.5, Damage = 16, Knock = 16, KnockUp = 8, HitStun = 0.75, Final = true, Look = "ClawBig" } },
 		} },
-	VOLT = { Startup = 0.7, Active = 0.5, Recovery = 0.8, Drive = { { 0.7, 0.96, 6 } },
+	VOLT = { Startup = 0.7, Active = 0.5, Recovery = 0.8, Drive = { { 0.7, 0.96, 6 } }, Stop = 1.7,
 		Cues = { { At = 0, Fx = "Charge", Time = 0.7 } },
 		Steps = {
 			{ At = 0.96, Window = 0.1, Hit = { Reach = 3.6, Height = 3.6, Damage = 30, Knock = 18, KnockUp = 12, HitStun = 0.75, Final = true, Look = "Shock" } },
@@ -516,7 +517,7 @@ DuelConfig.Ultimates = {
 		Steps = {
 			{ At = 0.65, Hit = { Reach = 4.6, Height = 3.6, Damage = 30, Knock = 14, KnockUp = 6, HitStun = 0.7, Final = true, Look = "RedSlash" } },
 		} },
-	KAGE = { Startup = 0.4, Active = 0.5, Recovery = 0.6, Drive = { { 0.4, 0.62, 6 } },
+	KAGE = { Startup = 0.4, Active = 0.5, Recovery = 0.6, Drive = { { 0.4, 0.62, 6 } }, Stop = 1.7,
 		Cues = { { At = 0.4, Fx = "Afterimage", Time = 0.45 } },
 		Steps = {
 			{ At = 0.62, Hit = { Reach = 3.8, Height = 3.6, Damage = 30, Knock = 16, KnockUp = 8, HitStun = 0.72, Final = true, Look = "XSlash" } },
@@ -533,7 +534,7 @@ DuelConfig.Ultimates = {
 -- never shrinks the second palm of one ultimate) and give no meter; the last blow is the ULTIMATE hit (missions,
 -- the big hit-stop)
 for name, u in pairs(DuelConfig.Ultimates) do
-	local m = { Ultimate = true, Unblockable = true, Startup = u.Startup, Active = u.Active, Recovery = u.Recovery, Drive = u.Drive, Jump = u.Jump,
+	local m = { Ultimate = true, Unblockable = true, Startup = u.Startup, Active = u.Active, Recovery = u.Recovery, Drive = u.Drive, Stop = u.Stop, Jump = u.Jump,
 		Steps = u.Steps, Cues = u.Cues or {}, Damage = 0, HitStun = 0, Key = "Ult_" .. name,
 		-- (old-art frames: only used if the v2 art is turned off)
 		Pre = { { "victory", 2 }, { "victory", 3 } }, Hit = { { "attack", 2 }, { "attack", 3 }, { "attack", 4 }, { "dodge", 3 } }, Post = { { "attack", 6 } } }
