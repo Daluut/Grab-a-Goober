@@ -6,7 +6,7 @@ Run: python3 tools/strip_import.py kage            then python3 tools/duel_fight
 A folder after the name: written there instead, to look at a set that is not complete yet."""
 import json, os, sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -153,6 +153,25 @@ def glitch(fr, much, colours, seed):
     return Image.fromarray(out, "RGBA")
 
 
+def sleeves(fr, how):
+    """the shapes of "areas" ([x, y] corners, measured from the middle of the goggles) dyed: the outline and anything as
+    light as the gauntlets stay; "light" from a red of "from" up, "dark" under it"""
+    p = np.array(fr)
+    r, g, b = (p[..., i].astype(int) for i in range(3))
+    lens = (p[..., 3] > 0) & (b > 140) & (g >= r)
+    lens[:52] = lens[76:] = False
+    ys, xs = np.where(lens)
+    cx, cy = round(xs.mean()), round(ys.mean())
+    area = Image.new("L", fr.size, 0)
+    for poly in how["areas"]:
+        ImageDraw.Draw(area).polygon([(x + cx, y + cy) for x, y in poly], fill=255)
+    solid = p[..., 3] > 0
+    m = (np.array(area) > 0) & ndimage.binary_erosion(solid) & (r > 45) & (r < 165) & (r > g + 8)
+    p[m & (r < how["from"]), :3] = how["dark"]
+    p[m & (r >= how["from"]), :3] = how["light"]
+    return Image.fromarray(p, "RGBA")
+
+
 def level(fr, anim):
     """"_floor": true = the soles on their row in every frame: a row or so off moves the frame, more than that under the
     floor is a slash or a blade, which is cut there (animations in the air may hang above it)"""
@@ -236,6 +255,9 @@ def main(name, out=None):
                 off = rim & (p[..., None, :3] == np.array(fix["_rim"]["from"])).all(3).any(2)
                 p[off, :3] = fix["_rim"]["to"]
                 frs[at] = Image.fromarray(p, "RGBA")
+        # "_sleeves": one pose drawn with sleeves of the wrong colour, wherever it is used (TINK's guard: brown for green)
+        for at in fix.get("_sleeves", {}).get("frames", {}).get(anim, []):
+            frs[at - 1] = sleeves(frs[at - 1], fix["_sleeves"])
         strip = Image.new("RGBA", (FW * len(frs), FW), (0, 0, 0, 0))
         # small repairs: "paint": [[frame, x0, y0, x1, y1, darkest, lightest, [r, g, b]]] = in that box, the pixels
         # whose red is in the range take the colour (null: they are cleared)
