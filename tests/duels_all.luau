@@ -2823,7 +2823,7 @@ DuelConfig.Art = {
 		[1] = { Id = 131082814986852 }, -- pictures_01.png
 		[2] = { Id = 85700091017790 }, -- pictures_02.png
 		[3] = { Id = 86691850365283 }, -- pictures_03.png
-		[6] = { Id = 0 }, -- pictures_06.png
+		[6] = { Id = 111123654756949 }, -- pictures_06.png
 		[8] = { Id = 75588954933303 }, -- pictures_08.png
 		[9] = { Id = 121998534773551 }, -- pictures_09.png
 		[11] = { Id = 101887150096744 }, -- pictures_11.png
@@ -2843,7 +2843,7 @@ DuelConfig.Art = {
 		[3] = { Sheets = { 127871274531156 }, New = { 83042537351989, 94590841043653, 140310156128274 } }, -- fighter_03_1.png; New: fighter_03_new_1.png to _3
 		[4] = { Sheets = { 124042136783064 } }, -- fighter_04_1.png
 		[5] = { Sheets = { 100542242083890 } }, -- fighter_05_1.png
-		[6] = { Sheets = { 80517354349902 }, New = { 0, 0, 0, 0 } }, -- fighter_06_1.png; New: fighter_06_new_1.png to _4
+		[6] = { Sheets = { 80517354349902 }, New = { 110542149964784, 114271496635825, 108085857360981, 113143839603013 } }, -- fighter_06_1.png; New: fighter_06_new_1.png to _4
 		[7] = { Sheets = { 107212846302209 } }, -- fighter_07_1.png
 		[8] = { Sheets = { 85091594022058 }, New = { 131116822906916, 138300178477309, 106386154043752, 72042929718304, 97205549335236 } }, -- fighter_08_1.png; New: fighter_08_new_1.png ...
 		-- slot 9 is RIME (C58), uploaded (HAYATE's upload is kept in Reserve).
