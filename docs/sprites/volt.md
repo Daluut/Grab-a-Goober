@@ -13,14 +13,6 @@ Save each one as `assets/fighters/volt/volt_<animation>.png` (one horizontal str
 Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: getup, 4 frames. Poses: 1 rolling onto a hand; 2 on one knee; 3 rising; 4 back in guard. Hair and cloth trail the movement.
 ```
 
-### volt_heavy.png
-
-8 frames, 1024 x 128. Used for: HEAVY. Victim sprite: -. Effect sheet: slash or impact.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: heavy, 8 frames. Poses: 1 to 3 wind-up: winds the right fist far back, then an electric haymaker; 4 smear; 5 IMPACT, the biggest pose of the set, held; 6 follow-through; 7 off balance; 8 back in guard. Wind-up, one exaggerated impact pose, follow-through; hair and cloth trail the movement.
-```
-
 ### volt_grab_start.png
 
 4 frames, 512 x 128. Used for: GRAB: reaching. Victim sprite: -. Effect sheet: -.

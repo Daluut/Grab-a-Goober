@@ -1,7 +1,7 @@
 # SPRITE LIST
 
 Made by `tools/sprite_list.py` from the art folders: run it again after adding strips and it updates itself.
-**Missing in all: 2341 frames, 137 for each fighter.** Art that is not a fighter strip is at the end (OTHER ART).
+**Missing in all: 2333 frames, 137 for each fighter.** Art that is not a fighter strip is at the end (OTHER ART).
 Every frame is 128 x 128, facing right, feet on row 120, body centred on column 64, about 112 px tall, at most 32 colours.
 Files go in `assets/fighters/<name>/<name>_<animation>.png`, one horizontal strip each. No mirrored copies.
 
@@ -11,7 +11,7 @@ Until a strip is drawn the game shows the closest one the fighter has (a labelle
 |---|---|---|---|---|---|
 | KAGE | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 0 |
 | KODI | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 0 |
-| VOLT | 25 of 47 | 8 strips, 39 frames | 14 strips, 90 frames | 129 | 5 |
+| VOLT | 26 of 47 | 7 strips, 31 frames | 14 strips, 90 frames | 121 | 5 |
 | GANTO | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | ODO | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | BRAKKA | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
@@ -45,13 +45,12 @@ Prompts: `docs/sprites/kodi.md`
 
 ## VOLT
 
-Drawn: idle, walk, run, turn, jump_start, rise, apex, fall, land, crouch_down, crouch_idle, block, crouch_block, hurt_high, hurt_low, knockdown, light_1, light_2, light_3, run_stop, dash, hurt_air, knockback, victory, defeat.
+Drawn: idle, walk, run, turn, jump_start, rise, apex, fall, land, crouch_down, crouch_idle, block, crouch_block, hurt_high, hurt_low, knockdown, light_1, light_2, light_3, heavy, run_stop, dash, hurt_air, knockback, victory, defeat.
 Prompts: `docs/sprites/volt.md`
 
 | Animation | Frames | Tier | Poses | File | Victim sprite | Effect sheet | Used for |
 |---|---|---|---|---|---|---|---|
 | getup | 4 | essential | 1 rolling onto a hand; 2 on one knee; 3 rising; 4 back in guard | `volt_getup.png` (512 x 128) | - | - | getting up |
-| heavy | 8 | essential | 1 to 3 wind-up: winds the right fist far back, then an electric haymaker; 4 smear; 5 IMPACT, the biggest pose of the set, held; 6 follow-through; 7 off balance; 8 back in guard | `volt_heavy.png` (1024 x 128) | - | slash or impact | HEAVY |
 | grab_start | 4 | essential | 1 arm drawn back, hand open; 2 lunging, both feet down; 3 arm fully out, hand open; 4 hand closing | `volt_grab_start.png` (512 x 128) | - | - | GRAB: reaching |
 | grab_miss | 4 | essential | 1 hand closes on air; 2 stumbles forward; 3 off balance, arm down; 4 gathering himself | `volt_grab_miss.png` (512 x 128) | - | - | GRAB: missed (long and open) |
 | grab_connect | 3 | essential | 1 clamps a sparking hand on the victim's shoulder; 2 pulls them close; 3 set, ready to throw. Draw ONLY this fighter: the game puts the victim in their hands | `volt_grab_connect.png` (384 x 128) | the victim plays grabbed | flash | GRAB: caught (the freeze) |

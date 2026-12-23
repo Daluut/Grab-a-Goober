@@ -3333,13 +3333,13 @@ do
 		DuelConfig.Art.V2[2].New = { 561, 562, 563 }
 		SpriteSet.Reset()
 		local set, bad = SpriteSet.For(2), {}
-		for name, n in pairs({ run = 8, run_stop = 2, turn = 2, apex = 2, crouch_down = 2, crouch_block = 2, hurt_low = 3, knockback = 4, hurt_air = 4 }) do
+		for name, n in pairs({ run = 8, run_stop = 2, turn = 2, apex = 2, crouch_down = 2, crouch_block = 2, hurt_low = 3, knockback = 4, hurt_air = 4, heavy = 8 }) do
 			local def = set.Anims[name]
 			if not (def and #def.Frames == n and def.Frames[1][1] >= SpriteSet.Sheet2.Fighters[2].New) then
 				table.insert(bad, name)
 			end
 		end
-		check(set.New and #bad == 0, "uploaded: VOLT's own drawings " .. table.concat(bad, ", "))
+		check(set.New and #bad == 0 and set.Anims.heavy.Impact == 5, "uploaded: VOLT's own drawings " .. table.concat(bad, ", "))
 		DuelConfig.Art.V2[2] = nil
 		SpriteSet.Reset()
 	end
