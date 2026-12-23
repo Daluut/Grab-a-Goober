@@ -249,6 +249,9 @@ def main(name, out=None):
             p[gone] = 0
             p[(p[..., 3] > 0) & ndimage.binary_dilation(gone), :3] = own[own.sum(1).argsort()[1]]
             frs[at - 1] = Image.fromarray(p, "RGBA")
+        # "mirror": [frames as drawn] = turned round (a fall drawn landing the wrong way)
+        for at in fix.get(anim, {}).get("mirror", []):
+            frs[at - 1] = frs[at - 1].transpose(Image.FLIP_LEFT_RIGHT)
         # "order": the frames the strip ends up with: a number (one of its own, from 1) or [another strip, frame]
         if "order" in fix.get(anim, {}):
             frs = [frs[o - 1] if isinstance(o, int) else done[o[0]][o[1] - 1] for o in fix[anim]["order"]]

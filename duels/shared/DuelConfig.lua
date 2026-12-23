@@ -32,6 +32,7 @@ DuelConfig.Art = {
 		Layout = { Bust = { 0, 0, 256, 256 }, Full = { 256, 0, 256, 256 }, Hurt = { 512, 0, 256, 256 }, Eyes = { 0, 262, 256, 48 }, Card = { 346, 257, 202, 63 } },
 		[1] = { Id = 131082814986852 }, -- pictures_01.png
 		[2] = { Id = 85700091017790 }, -- pictures_02.png
+		[3] = { Id = 0 }, -- pictures_03.png
 		[8] = { Id = 75588954933303 }, -- pictures_08.png
 		[9] = { Id = 121998534773551 }, -- pictures_09.png
 		[11] = { Id = 101887150096744 }, -- pictures_11.png
@@ -48,7 +49,7 @@ DuelConfig.Art = {
 		-- slot 1 is KODI (C58), uploaded.
 		[1] = { Sheets = { 76844485777091, 71761141481388 }, New = { 105307139956007, 86048314337243, 130489589305003, 118202025638961 } }, -- fighter_01_1.png + fighter_01_2.png (ultimate frames); New: fighter_01_new_1.png, _2, _3, _4 (her idle)
 		[2] = { Sheets = { 105449250556869, 119415549717442 }, New = { 77966121775438, 134093319245815, 79697571493852, 121893376655341 } }, -- fighter_02_1.png + fighter_02_2.png (ultimate frames); New: fighter_02_new_1.png, _2, _3, _4 (his idle)
-		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
+		[3] = { Sheets = { 127871274531156 }, New = { 0, 0, 0 } }, -- fighter_03_1.png; New: fighter_03_new_1.png to _3
 		[4] = { Sheets = { 124042136783064 } }, -- fighter_04_1.png
 		[5] = { Sheets = { 100542242083890 } }, -- fighter_05_1.png
 		[6] = { Sheets = { 80517354349902 } }, -- fighter_06_1.png

@@ -121,6 +121,8 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - `docs/trailer/README.md`: clips to film, F6 = clean picture (`client/RecordMode.lua`), `tools/trailer.py` cuts and zips. No footage exists yet.
 
 ## YOU MUST UPLOAD / CREATE (running list)
+- TO UPLOAD: **GANTO's whole new look**: `assets/duels/v2/fighter_03_new_1.png`, `_new_2.png`, `_new_3.png` -> `DuelConfig.Art.V2[3].New = { id1, id2, id3 }` (in order), and `assets/duels/v2/pictures_03.png` (his 5 big pictures) -> `DuelConfig.Art.Pictures[3].Id`. Until all are in he keeps his old look
+- PUT TOGETHER FROM DRAWN POSES (no strip of their own): GANTO rise, fall, land, apex, jump_start, crouch_down, crouch_idle, walkback, dash_back, block_hit, hurt_high, hurt_heavy, knockdown, defeat, downed, run_stop, grab_start, grab_connect (from his throw strip), idle (`tools/idle_life.py`). His `low` 1 and 5 were drawn standing and are lowered; the far arm in three run poses was removed
 - UPLOADED, ids set: **RIME's whole new look**: `assets/duels/v2/fighter_09_new_1.png` to `_new_4.png` -> `DuelConfig.Art.V2[9].New = { id1, id2, id3, id4 }` (in order; the older idle image 94992450005260 is no longer used)
 - UPLOADED, ids set: **TINK's whole new look**: `assets/duels/v2/fighter_11_new_1.png` to `_new_4.png` -> `DuelConfig.Art.V2[11].New = { id1, id2, id3, id4 }` (in order)
 - PUT TOGETHER FROM DRAWN POSES (no strip of their own): RIME rise, jump_start, crouch_idle, walkback, dash_back, block_hit, hurt_high, hurt_heavy, knockdown, defeat, downed, idle (`tools/idle_life.py`); TINK the same plus fall, land, apex, crouch_down, run_stop, grab_start and grab_connect (cut from his throw strip). TINK's `low` was drawn standing and is lowered 8 px

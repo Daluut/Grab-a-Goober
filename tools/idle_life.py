@@ -41,6 +41,16 @@ RIG = {
         ],
         "eyes": [(57, 35, 66, 41), (73, 35, 78, 41)], "skin": (68, 43), "lash": (60, 36),
     },
+    "ganto": {  # (from the guard his second palm ends in)
+        "strip": ("ganto_light_2.png", 6),
+        "parts": [
+            ("head", lambda x, y: y < 54 and x < 90, [("y", 1, 0.20, lambda x, y: 1)]),
+            ("front fist", lambda x, y: x > 78 and 50 <= y < 80, [("y", 2.4, 0.30, lambda x, y: ramp(x, 78, 88))]),
+            ("back fist", lambda x, y: x < 51 and 56 <= y < 84, [("y", 2.0, 0.14, lambda x, y: ramp(x, 54, 42))]),
+            ("body", lambda x, y: y < 112, [("y", 1, 0.0, lambda x, y: 1 if 54 <= y < 80 else 0)]),
+        ],
+        "eyes": [(54, 36, 59, 41), (60, 38, 64, 41), (72, 37, 78, 41)], "skin": (62, 44), "lash": (62, 37),
+    },
     "tink": {  # (from the guard his second jab ends in; the idle he was drawn bounced his whole body)
         "strip": ("tink_light_2.png", 6),
         "parts": [

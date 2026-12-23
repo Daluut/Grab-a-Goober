@@ -3314,8 +3314,9 @@ do
 		DuelConfig.Art.V2[16] = nil
 		SpriteSet.Reset()
 	end
-	-- RIME and TINK: every animation drawn anew, all of it on once the sheets are uploaded
-	for n, sheets in pairs({ [9] = 4, [11] = 4 }) do
+	-- RIME, TINK and GANTO: every animation drawn anew, all of it on once the sheets are uploaded
+	SpriteSet.Sheet2.Fighters[3] = realThree -- (GANTO himself, not the made-up one)
+	for n, sheets in pairs({ [3] = 3, [9] = 4, [11] = 4 }) do
 		local who, zero, ids = DuelConfig.Roster[n].Name, table.create(sheets, 0), {}
 		for i = 1, sheets do ids[i] = 570 + i end
 		DuelConfig.Art.V2[n] = { Sheets = REAL_V2[n].Sheets, New = zero }
@@ -3336,18 +3337,25 @@ do
 		check(SpriteSet.Length(set.Anims.intro) <= DuelConfig.Rounds.EntranceTime - DuelConfig.Entrances.Stagger + 1e-6, who .. "'s entrance fits before ROUND 1")
 		local U = DuelConfig.Ultimates[who]
 		check(math.abs(SpriteSet.Length(set.Anims.ult_start) - U.Startup) < 0.002 and math.abs(SpriteSet.Length(set.Anims.ult_loop) - U.Active) < 0.002 and math.abs(SpriteSet.Length(set.Anims.ult_end) - U.Recovery) < 0.002, who .. "'s ultimate lasts as long as the move")
-		if who == "TINK" then
-			for _, m in ipairs({ { set.Anims.ability_2 or set.Anims.special2, { 3, 5 }, 0, env.require(RS.Duels.Abilities).List.TINK.E.Steps }, { set.Anims.ult_loop, { 2, 8 }, U.Startup, U.Steps } }) do
+		local list = env.require(RS.Duels.Abilities).List[who]
+		local blows = {
+			TINK = { { set.Anims.ability_2 or set.Anims.special2, { 3, 5 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 8 }, U.Startup, U.Steps } },
+			GANTO = { { set.Anims.ability_1 or set.Anims.special1, { 2, 4, 6 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 3 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 6, 8 }, U.Startup, U.Steps } },
+		}
+		if blows[who] then
+			for _, m in ipairs(blows[who]) do
 				for i, frame in ipairs(m[2]) do
 					local t = m[3]
 					for k = 1, frame - 1 do t += m[1].Durations[k] end
-					check(math.abs(t - m[4][i].At) < 0.011, "TINK: blow " .. i .. " lands on its own drawing (" .. t .. ")")
+					check(math.abs(t - m[4][i].At) < 0.011, who .. ": blow " .. i .. " lands on its own drawing (" .. t .. ")")
 				end
 			end
 		end
 		DuelConfig.Art.V2[n] = nil
 		SpriteSet.Reset()
 	end
+	SpriteSet.Sheet2.Fighters[3] = fake
+	SpriteSet.Reset()
 	do -- VOLT's first strips
 		DuelConfig.Art.V2[2] = { Sheets = REAL_V2[2].Sheets, New = { 0, 0, 0, 0 } }
 		SpriteSet.Reset()
@@ -5179,6 +5187,13 @@ do
 	tink.Id = 782
 	check(DuelConfig.Picture(11, "Bust") == 782 and DuelConfig.Picture(11, "Hurt") == 782 and DuelConfig.Picture(11, "Eyes") == 782, "...and the big ones once they are")
 	tink.Id = tinkWas
+	local ganto = DuelConfig.Art.Pictures[3]
+	local gantoWas = ganto.Id
+	ganto.Id = 0
+	check(DuelConfig.Picture(3, "Bust") == nil, "GANTO's pictures not uploaded: his small face stays")
+	ganto.Id = 783
+	check(DuelConfig.Picture(3, "Bust") == 783 and DuelConfig.Picture(3, "Hurt") == 783 and DuelConfig.Picture(3, "Card") == 783, "...and all his own once they are")
+	ganto.Id = gantoWas
 	local skin
 	for id, it in pairs(DuelConfig.ShopById) do
 		if it.Kind == "Skin" and it.Fighter == 16 and DuelConfig.Cosmetics.Uploaded(it) then

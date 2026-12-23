@@ -217,3 +217,4 @@ progression, extra arenas or menus until this mode is finished.
 | C155 | TINK: green sleeves in every pose (his guard and idle were drawn brown) |
 | C156 | TINK's green sleeves switched on: 3 new ids |
 | C157 | GANTO: the first 20 of 33 strips saved and cleaned (13 strips and the big 5 to come) |
+| C158 | GANTO: all 33 strips and the big 5 drawn, cleaned and packed (3 new sheets + pictures_03, ids wanted); calm idle; every blow of his abilities and ultimate lands on its own drawing |
