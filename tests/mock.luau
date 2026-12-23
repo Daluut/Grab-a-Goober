@@ -397,16 +397,23 @@ local Enum = setmetatable({}, {
 
 local Random = {}
 Random.__index = Random
-local seed = 1
 function Random.new(s)
-	return setmetatable({ s = s or seed }, Random)
+	-- (a seed gives the same numbers every time, as in Roblox; without one they are anybody's guess)
+	return setmetatable({ s = s and (math.floor(s) * 7919 + 12345) % 2147483647 }, Random)
+end
+local function roll(self)
+	if not self.s then
+		return math.random()
+	end
+	self.s = (self.s * 48271 + 11) % 2147483647
+	return self.s / 2147483647
 end
 function Random.NextNumber(self, a, b)
 	a, b = a or 0, b or 1
-	return a + math.random() * (b - a)
+	return a + roll(self) * (b - a)
 end
 function Random.NextInteger(self, a, b)
-	return math.random(a, b)
+	return math.min(a + math.floor(roll(self) * (b - a + 1)), b)
 end
 
 -- ===== scheduler =====

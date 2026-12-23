@@ -179,3 +179,4 @@ progression, extra arenas or menus until this mode is finished.
 | C117 | EMOTES: the wheel shows each emote with its name under it (nothing says FREE; bigger on phones); the shop sells only paid emotes, the free three are in the LOCKER. KODI's first 12 strips (41 frames) cut, scaled and recoloured onto her own new sheet, waiting for its id |
 | C118 | KODI: her 11 attack strips (heavy, launcher, low, sweep, air, dash attack, grabs; 62 frames) sized, white ice kept, on her new sheets 1 and 2, waiting for their ids |
 | C119 | KODI: all her art drawn (47 of 47 animations + 5 big pictures): both abilities, the ultimate, intro, taunt, time over in the game with hits timed to the poses; three new sheets and pictures_01.png wait for their ids |
+| C120 | KODI: uploaded art switched on (three new sheets and her big pictures). Tests: seeded random numbers repeat, so the menu bout odds check no longer depends on luck |

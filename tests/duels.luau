@@ -5020,7 +5020,7 @@ do
 	by = bind(Scn.Ko, { Text = "K.O.", Sub = "", Winner = { Id = 16, Side = 1 }, Loser = { Id = 2, Side = -1 } }, 1.5)
 	check(seen(by.Winner) and by.Winner.Position.X.Scale > 0.5 and not seen(by.Loser), "K.O.: the winner's portrait in their own corner; none for a fighter without one")
 	own.Missing = nil
-	by = bind(Scn.Time, { Text = "TIME", Sub = "", Winner = { Id = 1, Side = 1 }, Loser = { Id = 16, Side = -1 } }, 1.5)
+	by = bind(Scn.Time, { Text = "TIME", Sub = "", Winner = { Id = 2, Side = 1 }, Loser = { Id = 16, Side = -1 } }, 1.5)
 	check(seen(by.Loser) and by.Loser.Position.X.Scale < 0.5 and by.Loser.ImageRectOffset.X == 512 and not seen(by.Winner), "...and the loser's worn-out one in theirs")
 	by = bind(Scn.Draw, { Text = "DRAW", Sub = "" }, 1.5)
 	check(not seen(by.Winner) and not seen(by.Loser), "a draw shows nobody's")

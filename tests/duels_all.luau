@@ -397,16 +397,23 @@ local Enum = setmetatable({}, {
 
 local Random = {}
 Random.__index = Random
-local seed = 1
 function Random.new(s)
-	return setmetatable({ s = s or seed }, Random)
+	-- (a seed gives the same numbers every time, as in Roblox; without one they are anybody's guess)
+	return setmetatable({ s = s and (math.floor(s) * 7919 + 12345) % 2147483647 }, Random)
+end
+local function roll(self)
+	if not self.s then
+		return math.random()
+	end
+	self.s = (self.s * 48271 + 11) % 2147483647
+	return self.s / 2147483647
 end
 function Random.NextNumber(self, a, b)
 	a, b = a or 0, b or 1
-	return a + math.random() * (b - a)
+	return a + roll(self) * (b - a)
 end
 function Random.NextInteger(self, a, b)
-	return math.random(a, b)
+	return math.min(a + math.floor(roll(self) * (b - a + 1)), b)
 end
 
 -- ===== scheduler =====
@@ -2812,7 +2819,7 @@ DuelConfig.Art = {
 	-- fighter who has none, or who wears a skin. Layout = x, y, w, h of what each scene shows
 	Pictures = {
 		Layout = { Bust = { 0, 0, 256, 256 }, Full = { 256, 0, 256, 256 }, Hurt = { 512, 0, 256, 256 }, Eyes = { 0, 262, 256, 48 }, Card = { 346, 257, 202, 63 } },
-		[1] = { Id = 0 }, -- pictures_01.png
+		[1] = { Id = 131082814986852 }, -- pictures_01.png
 		[16] = { Id = 123190414424538 }, -- pictures_16.png
 	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
@@ -2824,7 +2831,7 @@ DuelConfig.Art = {
 	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red; KAZE himself left the roster in C55).
 	V2 = {
 		-- slot 1 is KODI (C58), uploaded.
-		[1] = { Sheets = { 76844485777091, 71761141481388 }, New = { 0, 0, 0 } }, -- fighter_01_1.png + fighter_01_2.png (ultimate frames); New: fighter_01_new_1.png, _2, _3
+		[1] = { Sheets = { 76844485777091, 71761141481388 }, New = { 105307139956007, 86048314337243, 130489589305003 } }, -- fighter_01_1.png + fighter_01_2.png (ultimate frames); New: fighter_01_new_1.png, _2, _3
 		[2] = { Sheets = { 105449250556869, 119415549717442 } }, -- fighter_02_1.png + fighter_02_2.png (ultimate frames)
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
 		[4] = { Sheets = { 124042136783064 } }, -- fighter_04_1.png
@@ -48691,7 +48698,7 @@ do
 	by = bind(Scn.Ko, { Text = "K.O.", Sub = "", Winner = { Id = 16, Side = 1 }, Loser = { Id = 2, Side = -1 } }, 1.5)
 	check(seen(by.Winner) and by.Winner.Position.X.Scale > 0.5 and not seen(by.Loser), "K.O.: the winner's portrait in their own corner; none for a fighter without one")
 	own.Missing = nil
-	by = bind(Scn.Time, { Text = "TIME", Sub = "", Winner = { Id = 1, Side = 1 }, Loser = { Id = 16, Side = -1 } }, 1.5)
+	by = bind(Scn.Time, { Text = "TIME", Sub = "", Winner = { Id = 2, Side = 1 }, Loser = { Id = 16, Side = -1 } }, 1.5)
 	check(seen(by.Loser) and by.Loser.Position.X.Scale < 0.5 and by.Loser.ImageRectOffset.X == 512 and not seen(by.Winner), "...and the loser's worn-out one in theirs")
 	by = bind(Scn.Draw, { Text = "DRAW", Sub = "" }, 1.5)
 	check(not seen(by.Winner) and not seen(by.Loser), "a draw shows nobody's")
