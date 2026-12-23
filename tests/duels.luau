@@ -3331,6 +3331,15 @@ do
 			end
 		end
 		check(set.New and #bad == 0 and set.Sheets[key.New] == "rbxassetid://556" and set.Sheets[key.New + 2] == "rbxassetid://558", "uploaded: all 31 are KODI's own drawings " .. table.concat(bad, ", "))
+		check(set.Anims.idleA == key.Anims.idleA, "her new idle's sheet not uploaded: the old idle, never a hole")
+		DuelConfig.Art.V2[1].New = { 556, 557, 558, 559 }
+		SpriteSet.Reset()
+		set = SpriteSet.For(1)
+		local idle, alone = set.Anims.idleA, true
+		for _, cell in ipairs(idle.Frames) do
+			alone = alone and cell[1] == key.New + 3
+		end
+		check(idle.Loop and #idle.Frames == 24 and alone and set.Sheets[key.New + 3] == "rbxassetid://559", "uploaded: KODI's new idle (24 frames), alone on its sheet")
 		-- each claw of MAUL RUSH, the roar and each blow of the ultimate shows its own strike as it lands
 		local MoveS = env.require(RS.Duels.Moves)
 		local wrong = {}

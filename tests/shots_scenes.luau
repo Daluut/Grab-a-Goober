@@ -1349,7 +1349,7 @@ scene("kodi new art", function() -- the sheet not uploaded yet, put in here as i
 	E.workspace.CurrentCamera.ViewportSize = E.Vector2.new(1600, 900)
 	local V2 = DuelConfig.Art.V2[1]
 	local was = V2.New
-	V2.New = was[1] > 0 and was or { 980001, 980101, 980201 }
+	V2.New = { 980001, 980101, 980201, 980301 }
 	env.require(RS.Duels.SpriteSet).Reset()
 	local Pics = DuelConfig.Art.Pictures[1]
 	local picWas = Pics.Id

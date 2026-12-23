@@ -228,7 +228,7 @@ _all = SK.designs()
 check(len(_all) == 17 and {s["fighter"] for s in _all} == set(range(1, 18)), "one signature skin designed for every fighter")
 _k = next(s for s in _all if s["fighter"] == 1)
 _at = SK.cells(1)
-check(len(_at["idleA"]) == 6 and len(_at["walkA"]) == 8 and all(SK.cells(n).get("J1") for n in range(1, 18)), "the cells of every fighter's frames are read from DuelSheet2")
+check(len(_at["idleA"]) == 24 and len(_at["walkA"]) == 8 and all(SK.cells(n).get("J1") for n in range(1, 18)), "the cells of every fighter's frames are read from DuelSheet2")
 with tempfile.TemporaryDirectory() as tmp:
     base = os.path.join(_root, "assets", "duels", "v2")
     own = Image.open(os.path.join(base, "fighter_01_1.png")).convert("RGBA")

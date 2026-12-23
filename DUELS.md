@@ -180,3 +180,4 @@ progression, extra arenas or menus until this mode is finished.
 | C118 | KODI: her 11 attack strips (heavy, launcher, low, sweep, air, dash attack, grabs; 62 frames) sized, white ice kept, on her new sheets 1 and 2, waiting for their ids |
 | C119 | KODI: all her art drawn (47 of 47 animations + 5 big pictures): both abilities, the ultimate, intro, taunt, time over in the game with hits timed to the poses; three new sheets and pictures_01.png wait for their ids |
 | C120 | KODI: uploaded art switched on (three new sheets and her big pictures). Tests: seeded random numbers repeat, so the menu bout odds check no longer depends on luck |
+| C121 | KODI's new idle (tools/idle_life.py): weight shift, breath, head, arms, braid and cloth each on their own beat, a blink; the old one moved everything above the knees as one block. On its own sheet fighter_01_new_4.png, waiting for its id |

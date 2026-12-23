@@ -112,6 +112,8 @@ NEW_ORDER = ["run", "heavy", "grab_start", "grab_miss", "grab_connect", "grab_th
              "crouch_block", "hurt_low", "getup", "grabbed", "thrown", "Launch", "crouch_light", "sweep", "Air", "Air2",
              "Spike", "dash_attack", "special1", "special2", "ult_start", "ult_loop", "ult_end", "run_stop", "hurt_air",
              "knockback", "intro", "taunt", "timeover"]
+# art redone after a fighter's new sheets were uploaded: on a sheet of its own after them, so none of those changes
+LATER = {"01_kodi": ["idleA"]}  # (tools/idle_life.py)
 CUTSCENE = {"portrait_full", "portrait_hurt", "bust_ult", "eyes_closeup", "name_card"}  # packed by other tools
 # A must-have animation that is not drawn yet BORROWS the frames of the first one in its list that is
 # (":rev" plays them backwards). So a fighter can go in with a small set of drawings; every animation drawn
@@ -437,8 +439,10 @@ def brief_files(new, folder):
     return name, d, sorted(f for f in os.listdir(d) if f.lower().endswith(".png"))
 
 
-def new_order(fresh):
-    return [a for a in NEW_ORDER if a in fresh] + [a for a in ANIMS if a in fresh and a not in NEW_ORDER]
+def new_order(fresh, folder=None):
+    last = [a for a in LATER.get(folder, []) if a in fresh]
+    names = [a for a in NEW_ORDER if a in fresh] + [a for a in ANIMS if a in fresh and a not in NEW_ORDER]
+    return [a for a in names if a not in last] + last
 
 
 def build(src, out, lua, check_only, new=None):
@@ -642,11 +646,18 @@ def build(src, out, lua, check_only, new=None):
                 cells[at] = seen[key]
         first_new, new_seen, new_cells = len(sheets) + 1, {}, {}
         news = []
-        for a in new_order(f["fresh"]):
+        at = 0  # the next free cell on the new sheets
+        order_new = new_order(f["fresh"], f["folder"])
+        later_new = [a for a in LATER.get(f["folder"], []) if a in f["fresh"]]
+        for a in order_new:
+            if later_new and a == later_new[0]:
+                at = -(-at // PER_SHEET) * PER_SHEET
+                new_seen = {}  # (nothing shared with the sheets before: this one can be uploaded, or not, on its own)
             for fr in f["fresh"][a]:
                 key = fr.tobytes()
                 if key not in new_seen:
-                    c = len(new_seen)
+                    c = at
+                    at += 1
                     if c // PER_SHEET == len(news):
                         news.append(Image.new("RGBA", (COLS * FW, COLS * FH), (0, 0, 0, 0)))
                     news[-1].paste(fr, ((c % COLS) * FW, (c % PER_SHEET // COLS) * FH))
@@ -688,7 +699,7 @@ def build(src, out, lua, check_only, new=None):
                  f"\t\t\tHead = {{ X = {bbox[0]}, Y = {top}, Size = {size} }},",
                  "\t\t\tAnims = {"]
         k = 0
-        for a, old in [(a, True) for a in order] + [(a, False) for a in new_order(f["fresh"])]:
+        for a, old in [(a, True) for a in order] + [(a, False) for a in order_new]:
             if not old and "\t\t\tNewAnims = {" not in lines:
                 lines += ["\t\t\t},", "\t\t\tNewAnims = {"]
             pics = f["anims"][a] if old else f["fresh"][a]
