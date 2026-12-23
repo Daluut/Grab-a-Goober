@@ -1055,6 +1055,29 @@ click(ms.Nav.Opt_Train)
 settle()
 check(Menu.Current == "Select" and Menu.Screens.Select.Intent == "train", "TRAINING opens character select to pick a fighter")
 local keepChosen = Menu.Chosen
+do -- picked at once after moving on: the fighter picked is the one that stands there, on a computer and on a phone
+	local sc = Menu.Screens.Select
+	local Rs = env.require(cfolder.Mobile)
+	for _, size in ipairs({ { 852, 393 }, { 1920, 1080 } }) do
+		E.__VIEWPORT(size[1], size[2])
+		E.__STEP(0.3)
+		for _, pair in ipairs({ { 15, 14 }, { 3, 9 } }) do
+			sc:SetCursor(pair[1])
+			E.__STEP(0.6)
+			local _, hero = Rs.Pages and Rs.Pages.Select, sc.Fighter
+			sc:Tap(pair[2])
+			E.__STEP(1 / 60)
+			sc:Tap(pair[2])
+			check(sc.Locked and hero.Fighter == pair[2], size[1] .. ": picked quickly: " .. pair[2] .. " stands there, not " .. pair[1] .. " (" .. hero.Fighter .. ")")
+			E.__STEP(0.4)
+			check(hero.Fighter == pair[2] and hero.Label.ImageTransparency == 0, "...and stays")
+			sc.Locked, sc.Ready.Visible = false, false -- (not going on to the opponent: only the look is tested)
+			Menu.Current = "None"
+			E.__STEP(0.7)
+			Menu.Current = "Select"
+		end
+	end
+end
 Menu.Picked(2, "train")
 settle()
 check(Menu.Current == "Select" and Menu.Screens.Select.Intent == "trainvs" and Menu.Chosen == 2, "TRAINING: after your fighter, pick the CPU you practise against")
@@ -1535,6 +1558,7 @@ do -- SKINS on CHARACTERS: the palette strip shows the fighter's skin, previews 
 	sel:SetCursor(n)
 	E.__STEP(0.6)
 	local strip = ss.Skins
+	check(strip.Swatch1.C1.ZIndex >= strip.Swatch1.ZIndex and strip.Swatch1:FindFirstChild("SkinSlab") == nil, "SKINS: the colours are drawn over their box, not behind it")
 	check(CSm.SkinFor(n) == skin and strip.Swatch1.Visible and strip.Swatch2.Visible and strip.Swatch2.Lock.Visible, "SKINS: DEFAULT and the fighter's skin, locked while not owned")
 	check(strip.Note.Text == "DEFAULT" and strip.Hint.Text == "WEARING" and strip.Swatch1.On.Visible, "SKINS: the default palette is worn")
 	click(strip.Swatch2)
@@ -4957,6 +4981,27 @@ do
 	check(seen(by.Loser) and by.Loser.Position.X.Scale < 0.5 and by.Loser.ImageRectOffset.X == 512 and not seen(by.Winner), "...and the loser's worn-out one in theirs")
 	by = bind(Scn.Draw, { Text = "DRAW", Sub = "" }, 1.5)
 	check(not seen(by.Winner) and not seen(by.Loser), "a draw shows nobody's")
+	-- VERSUS on a wide window and a tall one: the cards keep their shape, KAGE's picture fills his, the rest reach the edges
+	own.Id = 777
+	local P1, P2 = {}, {}
+	for k, id in ipairs({ 16, 9 }) do
+		local r = DuelConfig.Roster[id]
+		local o = k == 1 and P1 or P2
+		o.Id, o.Name, o.Title, o.Accent, o.Dark, o.Who, o.Motif, o.C1, o.C2 = id, r.Name, r.Title, r.Accent, r.Accent, "X", r.Kit.UltFx, r.Kit.UltColor, r.Kit.UltColor2
+	end
+	gui.Parent = p1.PlayerGui.DuelScenes
+	for _, size in ipairs({ { 1920, 1080 }, { 2079, 945 }, { 1024, 768 } }) do
+		E.__VIEWPORT(size[1], size[2])
+		gui.Size = E.UDim2.fromOffset(size[1], size[2])
+		by = bind(Scn.Versus, { P = { P1, P2 }, Map = "M" }, 2.6)
+		local plate, card, two = by.Plate1.AbsoluteSize, by.Card1.AbsoluteSize, by.Plate2
+		local at = size[1] .. "x" .. size[2] .. ": "
+		check(math.abs(plate.X / plate.Y - 196 / 62) < 0.02 and card.Y > plate.Y * 0.97, at .. "a name card keeps its shape")
+		check(two.AbsolutePosition.X > size[1] / 2 and two.AbsolutePosition.X + two.AbsoluteSize.X <= size[1], at .. "the enemy's card is on the screen")
+		check(by.Half1.Size.Y.Scale > 1.6 and by.Half2.AbsoluteSize.X > size[1] * 0.6, at .. "both colours still reach the edges")
+		check(seen(by.Card1) and not seen(by.CardFace1) and seen(by.CardFace2) and not seen(by.Card2), at .. "no card is empty: a picture, or the portrait until one is drawn")
+	end
+	E.__VIEWPORT(1920, 1080)
 	own.Id, own.Missing = was, wasMissing
 	gui:Destroy()
 end

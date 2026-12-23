@@ -31,6 +31,10 @@
 	  Shatter  the screen in blocks: closes over Cover seconds, then breaks away over the rest
 	  Sound    At, Name, Pitch      Shake  At, Amount, Len      Flash  At, Len, Color, Alpha
 	  Duck     In, Out              Camera At, X = function(ctx)
+	def.Fit = true: on a screen that is not 16:9 the pieces keep their shape in the middle 16:9 of it, so a wide one
+	does not stretch a card away from its picture or push a fighter to the far edge. A track with Full = true still
+	reaches from edge to edge (what lies behind).
+	Cutscene.Fit(scene) -> kx, ky               how much of the screen that middle is (1, 1 on 16:9)
 	REDUCE MOTION (screen shake off): pieces jump to where they are going, nothing shakes or scrolls. REDUCE FLASHES:
 	flashes are weak, and a track marked Strobe is left out.
 ]]
@@ -445,6 +449,14 @@ local function round(v)
 	return math.floor(v + 0.5)
 end
 
+function Cutscene.Fit(scene)
+	local a = scene.Root.AbsoluteSize
+	if a.X <= 0 or a.Y <= 0 then
+		return 1, 1
+	end
+	return math.min(1, a.Y * W / H / a.X), math.min(1, a.X * H / W / a.Y)
+end
+
 function Cutscene.At(scene, t)
 	local def, ctx = scene.Def, scene.Ctx
 	if t >= def.Length or t < 0 then
@@ -455,6 +467,10 @@ function Cutscene.At(scene, t)
 	scene.T = t
 	scene.Root.Visible = true
 	local now = os.clock()
+	local fx, fy = 1, 1
+	if def.Fit then
+		fx, fy = Cutscene.Fit(scene)
+	end
 	for _, e in ipairs(scene.Els) do
 		local d = e.D
 		if not e.On then
@@ -495,8 +511,9 @@ function Cutscene.At(scene, t)
 				for _, ch in ipairs(CHANNELS) do
 					v[ch] = channel(e.Keys[ch], ch, t, ctx)
 				end
-				e.F.Position = UDim2.fromScale(round(v.X) / W, round(v.Y) / H)
-				e.F.Size = UDim2.fromScale(math.max(0, round(v.W * v.S)) / W, math.max(0, round(v.H * v.S)) / H)
+				local kx, ky = d.Full and 1 or fx, d.Full and 1 or fy
+				e.F.Position = UDim2.fromScale(0.5 + (round(v.X) / W - 0.5) * kx, 0.5 + (round(v.Y) / H - 0.5) * ky)
+				e.F.Size = UDim2.fromScale(math.max(0, round(v.W * v.S)) / W * kx, math.max(0, round(v.H * v.S)) / H * ky)
 				e.F.Rotation = round(v.R)
 				local draw = DRAW[d.Kind]
 				if draw then

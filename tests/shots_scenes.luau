@@ -1305,3 +1305,31 @@ end)
 scene("tablet", function() -- shot("95_...")
 	touchDevice({ "tablet", 1180, 820, "95_" })
 end)
+
+scene("wide versus", function() -- a wide window: the cards and both fighters
+	for _, size in ipairs({ { 2079, 945, "wide" }, { 852, 393, "phone" }, { 1024, 768, "tall" }, { 1600, 900, "std" } }) do
+		for _, p in ipairs(Players:GetPlayers()) do
+			Net.OnServerEvent:Fire(p, "Leave")
+		end
+		E.__VIEWPORT(size[1], size[2])
+		E.workspace.CurrentCamera.ViewportSize = E.Vector2.new(size[1], size[2])
+		E.__STEP(DuelConfig.PickCooldown + 1)
+		go("Main")
+		if size[3] == "std" then
+			go("Select", "cpuvs")
+			local sc = MenuS.Screens.Select
+			sc:SetCursor(15)
+			E.__STEP(0.8)
+			sc:Tap(14)
+			E.__STEP(1 / 60)
+			sc:Tap(14)
+			E.__STEP(0.4)
+			shot("96_quickpick")
+			E.__STEP(1.5)
+			go("Main")
+		end
+		send(p1, "VsCpu", 16, "Normal", 9, "LanternShrine")
+		E.__STEP(2.6)
+		shot("96_versus_" .. size[3])
+	end
+end)

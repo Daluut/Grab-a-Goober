@@ -33,17 +33,17 @@ local function half(side) -- one side of the split: the colour, the fighter's ow
 	end
 	local x = side == 1 and 98 or 382
 	return {
-		{ Kind = "Box", Id = "Half" .. side, Z = 1, In = 0.1, Turn = side == 1 and 0 or 180, Color = function(ctx)
+		{ Kind = "Box", Id = "Half" .. side, Full = true, Z = 1, In = 0.1, Turn = side == 1 and 0 or 180, Color = function(ctx)
 			return who(ctx).Dark
 		end, Shade = 0.5, Keys = { { 0.1, X = x + dir * 330, Y = 135, W = 300, H = 460, R = 12 }, { 0.36, X = x, E = "Out" }, { V, X = x } } },
-		{ Kind = "Pattern", Id = "Pattern" .. side, Z = 2, In = 0.3, Count = 6, Cell = 0.24, Alpha = 0.72, Motif = function(ctx)
+		{ Kind = "Pattern", Id = "Pattern" .. side, Full = true, Z = 2, In = 0.3, Count = 6, Cell = 0.24, Alpha = 0.72, Motif = function(ctx)
 			return who(ctx).Motif
 		end, Color = function(ctx)
 			return who(ctx).C1
 		end, Color2 = function(ctx)
 			return who(ctx).C2
 		end, Keys = { { 0, X = side == 1 and 110 or 370, Y = 135, W = 220, H = 270 } } },
-		{ Kind = "Box", Id = "Edge" .. side, Z = 3, In = 0.1, Color = function(ctx)
+		{ Kind = "Box", Id = "Edge" .. side, Full = true, Z = 3, In = 0.1, Color = function(ctx)
 			return who(ctx).Accent
 		end, Keys = { { 0.1, X = 240 + dir * 330, Y = 135, W = 7, H = 460, R = 12 }, { 0.36, X = 240 + dir * 5 }, { V, X = 240 + dir * 5 } } },
 	}
@@ -86,6 +86,10 @@ local function entrant(slot, o)
 		{ Kind = "Face", Id = "Card" .. slot, Pic = "Card", Z = 8, If = function(ctx)
 			return ctx.P[slot] ~= nil and not small
 		end, In = at + 0.3, AX = ax, Fighter = p("Id"), Skin = p("Skin"), Side = dir, Keys = { { at + 0.3, X = cx, Y = cy, W = cw, H = 62, S = 1.5 }, { at + 0.42, S = 1, E = "In" } } },
+		-- (no card picture drawn yet: their portrait stands in its place)
+		{ Kind = "Face", Id = "CardFace" .. slot, Unless = "Card", Z = 8, If = function(ctx)
+			return ctx.P[slot] ~= nil and not small
+		end, In = at + 0.3, AX = 1 - ax, Fighter = p("Id"), Skin = p("Skin"), Side = dir, Keys = { { at + 0.3, X = cx - dir * cw, Y = cy, W = 62, H = 62, S = 1.5 }, { at + 0.42, S = 1, E = "In" } } },
 		{ Kind = "Box", Z = 8, If = here, In = at + 0.42, AX = ax, Color = p("Accent"), Keys = { { at + 0.42, X = cx, Y = cy + (small and 18 or 29), W = 0, H = 4 }, { at + 0.6, W = cw } } },
 		{ Kind = "Text", Id = "Name" .. slot, Z = 9, If = here, In = at + 0.3, AX = ax, Align = align, Color = p("Accent"), Text = p("Name"), Keys = { { at + 0.3, X = cx - dir * 7, Y = cy - (small and 8 or 16), W = cw - 14, H = small and 16 or 22, S = 1.5 }, { at + 0.42, S = 1, E = "In" } } },
 		{ Kind = "Text", Id = "Title" .. slot, Z = 9, If = function(ctx)
@@ -109,18 +113,18 @@ local function eyes(slot, y, from)
 	end
 	local dir = slot == 1 and 1 or -1
 	return {
-		{ Kind = "Box", Z = 14, In = from, Out = from + 0.42, Color = BLACK, Stroke = 2, StrokeColor = p("Accent"), Keys = { { from, X = 240, Y = y, W = 490, H = 0 }, { from + 0.07, H = 58 }, { from + 0.34, H = 58 }, { from + 0.42, H = 0, E = "In" } } },
-		{ Kind = "Lines", Z = 15, In = from + 0.05, Out = from + 0.36, Count = 4, Color = p("Accent"), Dir = dir, Keys = { { 0, X = 240, Y = y, W = 480, H = 50 } } },
-		{ Kind = "Face", Id = "Eyes" .. slot, Eyes = true, Unless = "Eyes", Z = 16, In = from + 0.05, Out = from + 0.36, Fighter = p("Id"), Skin = p("Skin"), Side = -dir, Keys = { { from + 0.05, X = 240 - dir * 26, Y = y, W = 300, H = 54 }, { from + 0.36, X = 240 + dir * 10, E = "Linear" } } },
-		{ Kind = "Face", Id = "BigEyes" .. slot, Pic = "Eyes", Z = 16, In = from + 0.05, Out = from + 0.36, Fighter = p("Id"), Skin = p("Skin"), Side = -dir, Keys = { { from + 0.05, X = 240 - dir * 26, Y = y, W = 310, H = 58 }, { from + 0.36, X = 240 + dir * 10, E = "Linear" } } },
+		{ Kind = "Box", Full = true, Z = 14, In = from, Out = from + 0.42, Color = BLACK, Stroke = 2, StrokeColor = p("Accent"), Keys = { { from, X = 240, Y = y, W = 490, H = 0 }, { from + 0.07, H = 58 }, { from + 0.34, H = 58 }, { from + 0.42, H = 0, E = "In" } } },
+		{ Kind = "Lines", Full = true, Z = 15, In = from + 0.05, Out = from + 0.36, Count = 4, Color = p("Accent"), Dir = dir, Keys = { { 0, X = 240, Y = y, W = 480, H = 50 } } },
+		{ Kind = "Face", Id = "Eyes" .. slot, Full = true, Eyes = true, Unless = "Eyes", Z = 16, In = from + 0.05, Out = from + 0.36, Fighter = p("Id"), Skin = p("Skin"), Side = -dir, Keys = { { from + 0.05, X = 240 - dir * 26, Y = y, W = 300, H = 54 }, { from + 0.36, X = 240 + dir * 10, E = "Linear" } } },
+		{ Kind = "Face", Id = "BigEyes" .. slot, Full = true, Pic = "Eyes", Z = 16, In = from + 0.05, Out = from + 0.36, Fighter = p("Id"), Skin = p("Skin"), Side = -dir, Keys = { { from + 0.05, X = 240 - dir * 26, Y = y, W = 310, H = 58 }, { from + 0.36, X = 240 + dir * 10, E = "Linear" } } },
 	}
 end
 
 local function versus(four)
 	local t = {
-		{ Kind = "Box", Z = 0, Color = C.Ink, Out = V - 0.24, Keys = { { 0, W = 480, H = 270 } } },
+		{ Kind = "Box", Full = true, Z = 0, Color = C.Ink, Out = V - 0.24, Keys = { { 0, W = 480, H = 270 } } },
 		-- the crack: a white line runs down the screen and splits it
-		{ Kind = "Box", Id = "Crack", Z = 4, Out = 0.3, Color = WHITE, Keys = { { 0, W = 3, H = 0, R = 12 }, { 0.1, H = 460, E = "In" }, { 0.16, W = 12 }, { 0.3, W = 1, A = 1 } } },
+		{ Kind = "Box", Id = "Crack", Full = true, Z = 4, Out = 0.3, Color = WHITE, Keys = { { 0, W = 3, H = 0, R = 12 }, { 0.1, H = 460, E = "In" }, { 0.16, W = 12 }, { 0.3, W = 1, A = 1 } } },
 		{ Kind = "Sound", At = 0, Name = "Swing", Pitch = 0.7 },
 		{ Kind = "Sound", At = 0.1, Name = "GuardBreak", Pitch = 0.9 },
 		{ Kind = "Shake", At = 0.1, Amount = 0.2, Len = 0.2 },
@@ -169,10 +173,10 @@ local function versus(four)
 			return ctx.Line
 		end, Keys = { { 0, X = 240, Y = 14, W = 130, H = 11 } } },
 		-- the pixels close over it all and break away into the arena
-		{ Kind = "Shatter", Id = "Shatter", Z = 17, In = V - 0.36, Cover = 0.12, Keys = { { 0, W = 480, H = 270 } } },
+		{ Kind = "Shatter", Id = "Shatter", Full = true, Z = 17, In = V - 0.36, Cover = 0.12, Keys = { { 0, W = 480, H = 270 } } },
 		{ Kind = "Sound", At = V - 0.26, Name = "Wipe" },
 	})
-	return { Name = "Versus", Length = V + 0.3, Hold = V - 0.24, Tracks = t }
+	return { Name = "Versus", Fit = true, Length = V + 0.3, Hold = V - 0.24, Tracks = t }
 end
 Scenes.Versus = versus(false)
 Scenes.Versus4 = versus(true)

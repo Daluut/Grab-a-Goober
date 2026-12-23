@@ -130,8 +130,13 @@ function UiCheck.Scan(root, opts)
 			table.insert(solids, o)
 			back = o.BackgroundColor3
 		end
+		local slab = o:IsA("GuiButton") and o:FindFirstChild("SkinSlab") -- (Theme.Button: the button's own look, under all it holds)
+		if slab then
+			solids = table.clone(solids)
+			table.insert(solids, slab)
+		end
 		for _, c in ipairs(o:GetChildren()) do
-			if c:IsA("GuiObject") then
+			if c:IsA("GuiObject") and c ~= slab then
 				local s = walk(c, solids, back, rolls or o:IsA("ScrollingFrame") or o:GetAttribute("Rolls") == true)
 				seen.Words += s.Words
 				seen.Icon += s.Icon

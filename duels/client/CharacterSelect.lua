@@ -319,6 +319,7 @@ function CharacterSelect.Build(router, stage)
 	self.Swatches = {}
 	for i = 1, 2 do
 		local sw = Kit.make("TextButton", { Name = "Swatch" .. i, Text = "", AutoButtonColor = false, BackgroundColor3 = C.Ink, BorderSizePixel = 0, Position = UDim2.fromScale(0.16 + (i - 1) * 0.105, 0.14), Size = UDim2.fromScale(0.09, 0.72) }, skins)
+		sw:SetAttribute("NoSkin", true) -- (it is filled with its colours, not with a button's slab)
 		local edge = Kit.make("UIStroke", { Name = "Edge", Color = C.Plum, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, sw)
 		local cells = {}
 		for k = 1, 3 do
@@ -410,7 +411,8 @@ function CharacterSelect.Build(router, stage)
 	for _, p in ipairs({ grid, mast, skins, info }) do
 		p.ZIndex = PANEL_Z
 		local function up(d)
-			if d:IsA("GuiObject") then
+			-- (a button's slab is made at its button's own, already raised place: raised again it would hide the button)
+			if d:IsA("GuiObject") and d.Name ~= "SkinSlab" and not d:FindFirstAncestor("SkinSlab") then
 				d.ZIndex += PANEL_Z
 			end
 		end
@@ -811,6 +813,10 @@ function CharacterSelect.Build(router, stage)
 		end
 		self.Locked = true
 		UISound.Play("Confirm")
+		-- picked before the last fighter had slid out: the one you picked stands there now, never the one before
+		if self.Fighter.Fighter ~= n or (self.Fighter.Skin or nil) ~= (self.SkinView or nil) then
+			FighterArt.Set(self.Fighter, n, self.SkinView)
+		end
 		Kit.anim(0.4, function(k)
 			t.Flash.BackgroundTransparency = Kit.flash(0.1) + (1 - Kit.flash(0.1)) * k
 		end)

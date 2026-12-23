@@ -20788,6 +20788,7 @@ function CharacterSelect.Build(router, stage)
 	self.Swatches = {}
 	for i = 1, 2 do
 		local sw = Kit.make("TextButton", { Name = "Swatch" .. i, Text = "", AutoButtonColor = false, BackgroundColor3 = C.Ink, BorderSizePixel = 0, Position = UDim2.fromScale(0.16 + (i - 1) * 0.105, 0.14), Size = UDim2.fromScale(0.09, 0.72) }, skins)
+		sw:SetAttribute("NoSkin", true) -- (it is filled with its colours, not with a button's slab)
 		local edge = Kit.make("UIStroke", { Name = "Edge", Color = C.Plum, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, sw)
 		local cells = {}
 		for k = 1, 3 do
@@ -20879,7 +20880,8 @@ function CharacterSelect.Build(router, stage)
 	for _, p in ipairs({ grid, mast, skins, info }) do
 		p.ZIndex = PANEL_Z
 		local function up(d)
-			if d:IsA("GuiObject") then
+			-- (a button's slab is made at its button's own, already raised place: raised again it would hide the button)
+			if d:IsA("GuiObject") and d.Name ~= "SkinSlab" and not d:FindFirstAncestor("SkinSlab") then
 				d.ZIndex += PANEL_Z
 			end
 		end
@@ -21280,6 +21282,10 @@ function CharacterSelect.Build(router, stage)
 		end
 		self.Locked = true
 		UISound.Play("Confirm")
+		-- picked before the last fighter had slid out: the one you picked stands there now, never the one before
+		if self.Fighter.Fighter ~= n or (self.Fighter.Skin or nil) ~= (self.SkinView or nil) then
+			FighterArt.Set(self.Fighter, n, self.SkinView)
+		end
 		Kit.anim(0.4, function(k)
 			t.Flash.BackgroundTransparency = Kit.flash(0.1) + (1 - Kit.flash(0.1)) * k
 		end)
@@ -23263,6 +23269,10 @@ return CosmeticFx
 	  Shatter  the screen in blocks: closes over Cover seconds, then breaks away over the rest
 	  Sound    At, Name, Pitch      Shake  At, Amount, Len      Flash  At, Len, Color, Alpha
 	  Duck     In, Out              Camera At, X = function(ctx)
+	def.Fit = true: on a screen that is not 16:9 the pieces keep their shape in the middle 16:9 of it, so a wide one
+	does not stretch a card away from its picture or push a fighter to the far edge. A track with Full = true still
+	reaches from edge to edge (what lies behind).
+	Cutscene.Fit(scene) -> kx, ky               how much of the screen that middle is (1, 1 on 16:9)
 	REDUCE MOTION (screen shake off): pieces jump to where they are going, nothing shakes or scrolls. REDUCE FLASHES:
 	flashes are weak, and a track marked Strobe is left out.
 ]]
@@ -23677,6 +23687,14 @@ local function round(v)
 	return math.floor(v + 0.5)
 end
 
+function Cutscene.Fit(scene)
+	local a = scene.Root.AbsoluteSize
+	if a.X <= 0 or a.Y <= 0 then
+		return 1, 1
+	end
+	return math.min(1, a.Y * W / H / a.X), math.min(1, a.X * H / W / a.Y)
+end
+
 function Cutscene.At(scene, t)
 	local def, ctx = scene.Def, scene.Ctx
 	if t >= def.Length or t < 0 then
@@ -23687,6 +23705,10 @@ function Cutscene.At(scene, t)
 	scene.T = t
 	scene.Root.Visible = true
 	local now = os.clock()
+	local fx, fy = 1, 1
+	if def.Fit then
+		fx, fy = Cutscene.Fit(scene)
+	end
 	for _, e in ipairs(scene.Els) do
 		local d = e.D
 		if not e.On then
@@ -23727,8 +23749,9 @@ function Cutscene.At(scene, t)
 				for _, ch in ipairs(CHANNELS) do
 					v[ch] = channel(e.Keys[ch], ch, t, ctx)
 				end
-				e.F.Position = UDim2.fromScale(round(v.X) / W, round(v.Y) / H)
-				e.F.Size = UDim2.fromScale(math.max(0, round(v.W * v.S)) / W, math.max(0, round(v.H * v.S)) / H)
+				local kx, ky = d.Full and 1 or fx, d.Full and 1 or fy
+				e.F.Position = UDim2.fromScale(0.5 + (round(v.X) / W - 0.5) * kx, 0.5 + (round(v.Y) / H - 0.5) * ky)
+				e.F.Size = UDim2.fromScale(math.max(0, round(v.W * v.S)) / W * kx, math.max(0, round(v.H * v.S)) / H * ky)
 				e.F.Rotation = round(v.R)
 				local draw = DRAW[d.Kind]
 				if draw then
@@ -29587,6 +29610,10 @@ local function scenes(phase, at, t, round)
 	if phase == "intro" and round == 1 and t < R.VersusTime + 0.3 then
 		local name = size > 2 and "Versus4" or "Versus"
 		local key = "vs" .. MatchLink.Id() .. ":" .. wsa("DuelMatchId", 0)
+		for slot = 1, size do -- (who they are too: a body that still had its last fighter is shown right once it changes)
+			local b = bodyIn(slot)
+			key = key .. ":" .. (b and tostring(b:GetAttribute("FighterId")) .. tostring(b:GetAttribute("Skin") or "") or "-")
+		end
 		-- (bound again if the bodies came in late)
 		local here = (bodyIn(1) and 1 or 0) + (bodyIn(2) and 1 or 0)
 		if here < 2 then
@@ -29606,6 +29633,13 @@ local function scenes(phase, at, t, round)
 			end
 		end
 		play(name, ctx, t)
+		if size == 2 then -- (the borders keep to the cards: Cutscene.Fit)
+			local kx, ky = Cutscene.Fit(ui.Scenes.Versus)
+			for slot, plate in ipairs(ui.Plates) do
+				plate.Position = UDim2.fromScale(0.5 + ((slot == 2 and 470 or 10) / 480 - 0.5) * kx, 0.5 + (221 / 270 - 0.5) * ky)
+				plate.Size = UDim2.fromScale(196 / 480 * kx, 62 / 270 * ky)
+			end
+		end
 		return
 	end
 	if phase == "intro" then
@@ -29672,6 +29706,7 @@ function MatchScreens.Step(now)
 	if can then
 		local n, of = wsa("DuelSkips", 0) or 0, wsa("DuelSkipOf", 1) or 1
 		local touch = Kit.TouchOnly()
+		ui.Skip.Position = UDim2.fromScale(0.985, what == "versus" and 0.08 or 0.24) -- (the versus screen has no bars on top: clear of the faces)
 		ui.SkipText.Text = n > 0 and (n .. " / " .. of .. " WANT TO SKIP") or (touch and "SKIP" or (what == "versus" and "ANY KEY: SKIP" or "ENTER: SKIP"))
 	end
 	-- the stage card: slides in as round 1 opens, holds, then slides back out before FIGHT!
@@ -36997,17 +37032,17 @@ local function half(side) -- one side of the split: the colour, the fighter's ow
 	end
 	local x = side == 1 and 98 or 382
 	return {
-		{ Kind = "Box", Id = "Half" .. side, Z = 1, In = 0.1, Turn = side == 1 and 0 or 180, Color = function(ctx)
+		{ Kind = "Box", Id = "Half" .. side, Full = true, Z = 1, In = 0.1, Turn = side == 1 and 0 or 180, Color = function(ctx)
 			return who(ctx).Dark
 		end, Shade = 0.5, Keys = { { 0.1, X = x + dir * 330, Y = 135, W = 300, H = 460, R = 12 }, { 0.36, X = x, E = "Out" }, { V, X = x } } },
-		{ Kind = "Pattern", Id = "Pattern" .. side, Z = 2, In = 0.3, Count = 6, Cell = 0.24, Alpha = 0.72, Motif = function(ctx)
+		{ Kind = "Pattern", Id = "Pattern" .. side, Full = true, Z = 2, In = 0.3, Count = 6, Cell = 0.24, Alpha = 0.72, Motif = function(ctx)
 			return who(ctx).Motif
 		end, Color = function(ctx)
 			return who(ctx).C1
 		end, Color2 = function(ctx)
 			return who(ctx).C2
 		end, Keys = { { 0, X = side == 1 and 110 or 370, Y = 135, W = 220, H = 270 } } },
-		{ Kind = "Box", Id = "Edge" .. side, Z = 3, In = 0.1, Color = function(ctx)
+		{ Kind = "Box", Id = "Edge" .. side, Full = true, Z = 3, In = 0.1, Color = function(ctx)
 			return who(ctx).Accent
 		end, Keys = { { 0.1, X = 240 + dir * 330, Y = 135, W = 7, H = 460, R = 12 }, { 0.36, X = 240 + dir * 5 }, { V, X = 240 + dir * 5 } } },
 	}
@@ -37050,6 +37085,10 @@ local function entrant(slot, o)
 		{ Kind = "Face", Id = "Card" .. slot, Pic = "Card", Z = 8, If = function(ctx)
 			return ctx.P[slot] ~= nil and not small
 		end, In = at + 0.3, AX = ax, Fighter = p("Id"), Skin = p("Skin"), Side = dir, Keys = { { at + 0.3, X = cx, Y = cy, W = cw, H = 62, S = 1.5 }, { at + 0.42, S = 1, E = "In" } } },
+		-- (no card picture drawn yet: their portrait stands in its place)
+		{ Kind = "Face", Id = "CardFace" .. slot, Unless = "Card", Z = 8, If = function(ctx)
+			return ctx.P[slot] ~= nil and not small
+		end, In = at + 0.3, AX = 1 - ax, Fighter = p("Id"), Skin = p("Skin"), Side = dir, Keys = { { at + 0.3, X = cx - dir * cw, Y = cy, W = 62, H = 62, S = 1.5 }, { at + 0.42, S = 1, E = "In" } } },
 		{ Kind = "Box", Z = 8, If = here, In = at + 0.42, AX = ax, Color = p("Accent"), Keys = { { at + 0.42, X = cx, Y = cy + (small and 18 or 29), W = 0, H = 4 }, { at + 0.6, W = cw } } },
 		{ Kind = "Text", Id = "Name" .. slot, Z = 9, If = here, In = at + 0.3, AX = ax, Align = align, Color = p("Accent"), Text = p("Name"), Keys = { { at + 0.3, X = cx - dir * 7, Y = cy - (small and 8 or 16), W = cw - 14, H = small and 16 or 22, S = 1.5 }, { at + 0.42, S = 1, E = "In" } } },
 		{ Kind = "Text", Id = "Title" .. slot, Z = 9, If = function(ctx)
@@ -37073,18 +37112,18 @@ local function eyes(slot, y, from)
 	end
 	local dir = slot == 1 and 1 or -1
 	return {
-		{ Kind = "Box", Z = 14, In = from, Out = from + 0.42, Color = BLACK, Stroke = 2, StrokeColor = p("Accent"), Keys = { { from, X = 240, Y = y, W = 490, H = 0 }, { from + 0.07, H = 58 }, { from + 0.34, H = 58 }, { from + 0.42, H = 0, E = "In" } } },
-		{ Kind = "Lines", Z = 15, In = from + 0.05, Out = from + 0.36, Count = 4, Color = p("Accent"), Dir = dir, Keys = { { 0, X = 240, Y = y, W = 480, H = 50 } } },
-		{ Kind = "Face", Id = "Eyes" .. slot, Eyes = true, Unless = "Eyes", Z = 16, In = from + 0.05, Out = from + 0.36, Fighter = p("Id"), Skin = p("Skin"), Side = -dir, Keys = { { from + 0.05, X = 240 - dir * 26, Y = y, W = 300, H = 54 }, { from + 0.36, X = 240 + dir * 10, E = "Linear" } } },
-		{ Kind = "Face", Id = "BigEyes" .. slot, Pic = "Eyes", Z = 16, In = from + 0.05, Out = from + 0.36, Fighter = p("Id"), Skin = p("Skin"), Side = -dir, Keys = { { from + 0.05, X = 240 - dir * 26, Y = y, W = 310, H = 58 }, { from + 0.36, X = 240 + dir * 10, E = "Linear" } } },
+		{ Kind = "Box", Full = true, Z = 14, In = from, Out = from + 0.42, Color = BLACK, Stroke = 2, StrokeColor = p("Accent"), Keys = { { from, X = 240, Y = y, W = 490, H = 0 }, { from + 0.07, H = 58 }, { from + 0.34, H = 58 }, { from + 0.42, H = 0, E = "In" } } },
+		{ Kind = "Lines", Full = true, Z = 15, In = from + 0.05, Out = from + 0.36, Count = 4, Color = p("Accent"), Dir = dir, Keys = { { 0, X = 240, Y = y, W = 480, H = 50 } } },
+		{ Kind = "Face", Id = "Eyes" .. slot, Full = true, Eyes = true, Unless = "Eyes", Z = 16, In = from + 0.05, Out = from + 0.36, Fighter = p("Id"), Skin = p("Skin"), Side = -dir, Keys = { { from + 0.05, X = 240 - dir * 26, Y = y, W = 300, H = 54 }, { from + 0.36, X = 240 + dir * 10, E = "Linear" } } },
+		{ Kind = "Face", Id = "BigEyes" .. slot, Full = true, Pic = "Eyes", Z = 16, In = from + 0.05, Out = from + 0.36, Fighter = p("Id"), Skin = p("Skin"), Side = -dir, Keys = { { from + 0.05, X = 240 - dir * 26, Y = y, W = 310, H = 58 }, { from + 0.36, X = 240 + dir * 10, E = "Linear" } } },
 	}
 end
 
 local function versus(four)
 	local t = {
-		{ Kind = "Box", Z = 0, Color = C.Ink, Out = V - 0.24, Keys = { { 0, W = 480, H = 270 } } },
+		{ Kind = "Box", Full = true, Z = 0, Color = C.Ink, Out = V - 0.24, Keys = { { 0, W = 480, H = 270 } } },
 		-- the crack: a white line runs down the screen and splits it
-		{ Kind = "Box", Id = "Crack", Z = 4, Out = 0.3, Color = WHITE, Keys = { { 0, W = 3, H = 0, R = 12 }, { 0.1, H = 460, E = "In" }, { 0.16, W = 12 }, { 0.3, W = 1, A = 1 } } },
+		{ Kind = "Box", Id = "Crack", Full = true, Z = 4, Out = 0.3, Color = WHITE, Keys = { { 0, W = 3, H = 0, R = 12 }, { 0.1, H = 460, E = "In" }, { 0.16, W = 12 }, { 0.3, W = 1, A = 1 } } },
 		{ Kind = "Sound", At = 0, Name = "Swing", Pitch = 0.7 },
 		{ Kind = "Sound", At = 0.1, Name = "GuardBreak", Pitch = 0.9 },
 		{ Kind = "Shake", At = 0.1, Amount = 0.2, Len = 0.2 },
@@ -37133,10 +37172,10 @@ local function versus(four)
 			return ctx.Line
 		end, Keys = { { 0, X = 240, Y = 14, W = 130, H = 11 } } },
 		-- the pixels close over it all and break away into the arena
-		{ Kind = "Shatter", Id = "Shatter", Z = 17, In = V - 0.36, Cover = 0.12, Keys = { { 0, W = 480, H = 270 } } },
+		{ Kind = "Shatter", Id = "Shatter", Full = true, Z = 17, In = V - 0.36, Cover = 0.12, Keys = { { 0, W = 480, H = 270 } } },
 		{ Kind = "Sound", At = V - 0.26, Name = "Wipe" },
 	})
-	return { Name = "Versus", Length = V + 0.3, Hold = V - 0.24, Tracks = t }
+	return { Name = "Versus", Fit = true, Length = V + 0.3, Hold = V - 0.24, Tracks = t }
 end
 Scenes.Versus = versus(false)
 Scenes.Versus4 = versus(true)
@@ -43145,8 +43184,13 @@ function UiCheck.Scan(root, opts)
 			table.insert(solids, o)
 			back = o.BackgroundColor3
 		end
+		local slab = o:IsA("GuiButton") and o:FindFirstChild("SkinSlab") -- (Theme.Button: the button's own look, under all it holds)
+		if slab then
+			solids = table.clone(solids)
+			table.insert(solids, slab)
+		end
 		for _, c in ipairs(o:GetChildren()) do
-			if c:IsA("GuiObject") then
+			if c:IsA("GuiObject") and c ~= slab then
 				local s = walk(c, solids, back, rolls or o:IsA("ScrollingFrame") or o:GetAttribute("Rolls") == true)
 				seen.Words += s.Words
 				seen.Icon += s.Icon
@@ -44642,6 +44686,29 @@ click(ms.Nav.Opt_Train)
 settle()
 check(Menu.Current == "Select" and Menu.Screens.Select.Intent == "train", "TRAINING opens character select to pick a fighter")
 local keepChosen = Menu.Chosen
+do -- picked at once after moving on: the fighter picked is the one that stands there, on a computer and on a phone
+	local sc = Menu.Screens.Select
+	local Rs = env.require(cfolder.Mobile)
+	for _, size in ipairs({ { 852, 393 }, { 1920, 1080 } }) do
+		E.__VIEWPORT(size[1], size[2])
+		E.__STEP(0.3)
+		for _, pair in ipairs({ { 15, 14 }, { 3, 9 } }) do
+			sc:SetCursor(pair[1])
+			E.__STEP(0.6)
+			local _, hero = Rs.Pages and Rs.Pages.Select, sc.Fighter
+			sc:Tap(pair[2])
+			E.__STEP(1 / 60)
+			sc:Tap(pair[2])
+			check(sc.Locked and hero.Fighter == pair[2], size[1] .. ": picked quickly: " .. pair[2] .. " stands there, not " .. pair[1] .. " (" .. hero.Fighter .. ")")
+			E.__STEP(0.4)
+			check(hero.Fighter == pair[2] and hero.Label.ImageTransparency == 0, "...and stays")
+			sc.Locked, sc.Ready.Visible = false, false -- (not going on to the opponent: only the look is tested)
+			Menu.Current = "None"
+			E.__STEP(0.7)
+			Menu.Current = "Select"
+		end
+	end
+end
 Menu.Picked(2, "train")
 settle()
 check(Menu.Current == "Select" and Menu.Screens.Select.Intent == "trainvs" and Menu.Chosen == 2, "TRAINING: after your fighter, pick the CPU you practise against")
@@ -45122,6 +45189,7 @@ do -- SKINS on CHARACTERS: the palette strip shows the fighter's skin, previews 
 	sel:SetCursor(n)
 	E.__STEP(0.6)
 	local strip = ss.Skins
+	check(strip.Swatch1.C1.ZIndex >= strip.Swatch1.ZIndex and strip.Swatch1:FindFirstChild("SkinSlab") == nil, "SKINS: the colours are drawn over their box, not behind it")
 	check(CSm.SkinFor(n) == skin and strip.Swatch1.Visible and strip.Swatch2.Visible and strip.Swatch2.Lock.Visible, "SKINS: DEFAULT and the fighter's skin, locked while not owned")
 	check(strip.Note.Text == "DEFAULT" and strip.Hint.Text == "WEARING" and strip.Swatch1.On.Visible, "SKINS: the default palette is worn")
 	click(strip.Swatch2)
@@ -48544,6 +48612,27 @@ do
 	check(seen(by.Loser) and by.Loser.Position.X.Scale < 0.5 and by.Loser.ImageRectOffset.X == 512 and not seen(by.Winner), "...and the loser's worn-out one in theirs")
 	by = bind(Scn.Draw, { Text = "DRAW", Sub = "" }, 1.5)
 	check(not seen(by.Winner) and not seen(by.Loser), "a draw shows nobody's")
+	-- VERSUS on a wide window and a tall one: the cards keep their shape, KAGE's picture fills his, the rest reach the edges
+	own.Id = 777
+	local P1, P2 = {}, {}
+	for k, id in ipairs({ 16, 9 }) do
+		local r = DuelConfig.Roster[id]
+		local o = k == 1 and P1 or P2
+		o.Id, o.Name, o.Title, o.Accent, o.Dark, o.Who, o.Motif, o.C1, o.C2 = id, r.Name, r.Title, r.Accent, r.Accent, "X", r.Kit.UltFx, r.Kit.UltColor, r.Kit.UltColor2
+	end
+	gui.Parent = p1.PlayerGui.DuelScenes
+	for _, size in ipairs({ { 1920, 1080 }, { 2079, 945 }, { 1024, 768 } }) do
+		E.__VIEWPORT(size[1], size[2])
+		gui.Size = E.UDim2.fromOffset(size[1], size[2])
+		by = bind(Scn.Versus, { P = { P1, P2 }, Map = "M" }, 2.6)
+		local plate, card, two = by.Plate1.AbsoluteSize, by.Card1.AbsoluteSize, by.Plate2
+		local at = size[1] .. "x" .. size[2] .. ": "
+		check(math.abs(plate.X / plate.Y - 196 / 62) < 0.02 and card.Y > plate.Y * 0.97, at .. "a name card keeps its shape")
+		check(two.AbsolutePosition.X > size[1] / 2 and two.AbsolutePosition.X + two.AbsoluteSize.X <= size[1], at .. "the enemy's card is on the screen")
+		check(by.Half1.Size.Y.Scale > 1.6 and by.Half2.AbsoluteSize.X > size[1] * 0.6, at .. "both colours still reach the edges")
+		check(seen(by.Card1) and not seen(by.CardFace1) and seen(by.CardFace2) and not seen(by.Card2), at .. "no card is empty: a picture, or the portrait until one is drawn")
+	end
+	E.__VIEWPORT(1920, 1080)
 	own.Id, own.Missing = was, wasMissing
 	gui:Destroy()
 end

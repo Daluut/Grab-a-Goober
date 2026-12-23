@@ -344,6 +344,10 @@ local function scenes(phase, at, t, round)
 	if phase == "intro" and round == 1 and t < R.VersusTime + 0.3 then
 		local name = size > 2 and "Versus4" or "Versus"
 		local key = "vs" .. MatchLink.Id() .. ":" .. wsa("DuelMatchId", 0)
+		for slot = 1, size do -- (who they are too: a body that still had its last fighter is shown right once it changes)
+			local b = bodyIn(slot)
+			key = key .. ":" .. (b and tostring(b:GetAttribute("FighterId")) .. tostring(b:GetAttribute("Skin") or "") or "-")
+		end
 		-- (bound again if the bodies came in late)
 		local here = (bodyIn(1) and 1 or 0) + (bodyIn(2) and 1 or 0)
 		if here < 2 then
@@ -363,6 +367,13 @@ local function scenes(phase, at, t, round)
 			end
 		end
 		play(name, ctx, t)
+		if size == 2 then -- (the borders keep to the cards: Cutscene.Fit)
+			local kx, ky = Cutscene.Fit(ui.Scenes.Versus)
+			for slot, plate in ipairs(ui.Plates) do
+				plate.Position = UDim2.fromScale(0.5 + ((slot == 2 and 470 or 10) / 480 - 0.5) * kx, 0.5 + (221 / 270 - 0.5) * ky)
+				plate.Size = UDim2.fromScale(196 / 480 * kx, 62 / 270 * ky)
+			end
+		end
 		return
 	end
 	if phase == "intro" then
@@ -429,6 +440,7 @@ function MatchScreens.Step(now)
 	if can then
 		local n, of = wsa("DuelSkips", 0) or 0, wsa("DuelSkipOf", 1) or 1
 		local touch = Kit.TouchOnly()
+		ui.Skip.Position = UDim2.fromScale(0.985, what == "versus" and 0.08 or 0.24) -- (the versus screen has no bars on top: clear of the faces)
 		ui.SkipText.Text = n > 0 and (n .. " / " .. of .. " WANT TO SKIP") or (touch and "SKIP" or (what == "versus" and "ANY KEY: SKIP" or "ENTER: SKIP"))
 	end
 	-- the stage card: slides in as round 1 opens, holds, then slides back out before FIGHT!
