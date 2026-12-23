@@ -1349,16 +1349,24 @@ scene("kodi new art", function() -- the sheet not uploaded yet, put in here as i
 	E.workspace.CurrentCamera.ViewportSize = E.Vector2.new(1600, 900)
 	local V2 = DuelConfig.Art.V2[1]
 	local was = V2.New
-	V2.New = was[1] > 0 and was or { 980001, 980101 }
+	V2.New = was[1] > 0 and was or { 980001, 980101, 980201 }
 	env.require(RS.Duels.SpriteSet).Reset()
+	local Pics = DuelConfig.Art.Pictures[1]
+	local picWas = Pics.Id
+	Pics.Id = picWas > 0 and picWas or 985001
 	go("Main")
 	E.__STEP(DuelConfig.PickCooldown)
 	send(p1, "VsCpu", 1, "Normal", 9, "LanternShrine")
-	for _ = 1, 120 do
+	E.__STEP(1.7)
+	shot("97_kodi_versus")
+	for k = 1, 60 do
 		if mattr("DuelPhase") == "fight" then
 			break
 		end
-		E.__STEP(0.1)
+		E.__STEP(0.2)
+		if k > 5 and k < 20 then
+			shot(string.format("97_kodi_intro_%02d", k))
+		end
 	end
 	E.__STEP(0.3)
 	local me = p1.Character
@@ -1406,7 +1414,7 @@ scene("kodi new art", function() -- the sheet not uploaded yet, put in here as i
 	E.__STEP(2.5)
 	-- her attacks: { picture name, key held, key pressed }
 	local floor = r0.CFrame
-	for _, m in ipairs({ { "heavy", nil, "Heavy" }, { "launch", "Up", "Heavy" }, { "low", "Down", "Light" }, { "sweep", "Down", "Heavy" }, { "grab", nil, "Grab" } }) do
+	for _, m in ipairs({ { "heavy", nil, "Heavy" }, { "launch", "Up", "Heavy" }, { "low", "Down", "Light" }, { "sweep", "Down", "Heavy" }, { "grab", nil, "Grab" }, { "rush", nil, "Ability1" }, { "roar", nil, "Ability2" }, { "ult", nil, "Ultimate" } }) do
 		for _, c in ipairs({ me, cpu }) do
 			c:SetAttribute("Health", c:GetAttribute("MaxHealth"))
 			c:SetAttribute("Meter", 0) -- (no ultimate over the pictures)
@@ -1414,6 +1422,9 @@ scene("kodi new art", function() -- the sheet not uploaded yet, put in here as i
 		r0.CFrame = floor -- (this world has no floor to fall back on after the launcher's hop)
 		me.Humanoid.FloorMaterial = E.Enum.Material.Wood
 		put(m[1] == "grab" and 1.6 or 2.8)
+		if m[1] == "ult" then
+			me:SetAttribute("Meter", DuelConfig.Combat.MeterMax)
+		end
 		E.__STEP(0.4)
 		if m[2] then
 			InputS.Press(m[2])
@@ -1421,8 +1432,8 @@ scene("kodi new art", function() -- the sheet not uploaded yet, put in here as i
 		end
 		InputS.Press(m[3])
 		InputS.Release(m[3])
-		for k = 1, m[1] == "grab" and 9 or 6 do
-			E.__STEP(0.08)
+		for k = 1, m[1] == "ult" and 24 or (m[1] == "grab" or m[1] == "rush") and 9 or 6 do
+			E.__STEP(m[1] == "ult" and (k < 8 and 0.25 or 0.1) or 0.08)
 			shot("97_kodi_" .. m[1] .. "_" .. k)
 		end
 		if m[2] then
@@ -1430,7 +1441,22 @@ scene("kodi new art", function() -- the sheet not uploaded yet, put in here as i
 		end
 		E.__STEP(1.5)
 	end
-	V2.New = was
+	cpu:SetAttribute("Health", 0)
+	inst.Match:OnKo(cpu, me)
+	E.__STEP(1.6)
+	shot("97_kodi_ko_won")
+	E.__STEP(DuelConfig.Rounds.KoTime)
+	for _ = 1, 100 do
+		if mattr("DuelPhase") == "fight" then
+			break
+		end
+		E.__STEP(0.1)
+	end
+	me:SetAttribute("Health", 0)
+	inst.Match:OnKo(me, cpu)
+	E.__STEP(1.6)
+	shot("97_kodi_ko_lost")
+	V2.New, Pics.Id = was, picWas
 	env.require(RS.Duels.SpriteSet).Reset()
 	E.__STEP(2)
 end)

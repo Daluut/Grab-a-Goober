@@ -1,7 +1,7 @@
 # SPRITE LIST
 
 Made by `tools/sprite_list.py` from the art folders: run it again after adding strips and it updates itself.
-**Missing in all: 2424 frames, 142 for each fighter.** Art that is not a fighter strip is at the end (OTHER ART).
+**Missing in all: 2370 frames, 139 for each fighter.** Art that is not a fighter strip is at the end (OTHER ART).
 Every frame is 128 x 128, facing right, feet on row 120, body centred on column 64, about 112 px tall, at most 32 colours.
 Files go in `assets/fighters/<name>/<name>_<animation>.png`, one horizontal strip each. No mirrored copies.
 
@@ -10,7 +10,7 @@ Until a strip is drawn the game shows the closest one the fighter has (a labelle
 | Fighter | Strips drawn | Essentials missing | Later missing | Frames missing | Cutscene pictures missing |
 |---|---|---|---|---|---|
 | KAGE | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 0 |
-| KODI | 39 of 47 | 0 strips, 0 frames | 8 strips, 54 frames | 54 | 5 |
+| KODI | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 0 |
 | VOLT | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | GANTO | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | ODO | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
@@ -37,19 +37,11 @@ Prompts: `docs/sprites/kage.md`
 
 ## KODI
 
-Drawn: idle, walk, run, turn, jump_start, rise, apex, fall, land, crouch_down, crouch_idle, block, crouch_block, hurt_high, hurt_low, knockdown, getup, light_1, light_2, light_3, heavy, grab_start, grab_miss, grab_connect, grab_throw, grabbed, thrown, run_stop, dash, hurt_air, knockback, launcher, low, sweep, air_light, air_heavy, dash_attack, victory, defeat.
+Drawn: idle, walk, run, turn, jump_start, rise, apex, fall, land, crouch_down, crouch_idle, block, crouch_block, hurt_high, hurt_low, knockdown, getup, light_1, light_2, light_3, heavy, grab_start, grab_miss, grab_connect, grab_throw, grabbed, thrown, run_stop, dash, hurt_air, knockback, launcher, low, sweep, air_light, air_heavy, dash_attack, ability_1, ability_2, ult_start, ult_loop, ult_end, intro, taunt, victory, defeat, timeover.
 Prompts: `docs/sprites/kodi.md`
 
 | Animation | Frames | Tier | Poses | File | Victim sprite | Effect sheet | Used for |
 |---|---|---|---|---|---|---|---|
-| ability_1 | 8 | later | 1 to 3 wind-up; 4 IMPACT; 5, 6 follow-through; 7, 8 recovering. The move: charges low, claws ripping forward three times | `kodi_ability_1.png` (1024 x 128) | - | yes, its own | ability 1 |
-| ability_2 | 8 | later | 1 to 3 wind-up; 4 IMPACT; 5, 6 follow-through; 7, 8 recovering. The move: plants his feet, throws his head back and roars | `kodi_ability_2.png` (1024 x 128) | - | yes, its own | ability 2 |
-| ult_start | 6 | later | power gathering, ending in the pose just before: calls the winter bear: rears, claws in a flurry, one last huge maul | `kodi_ult_start.png` (768 x 128) | - | yes, its own | ultimate: start |
-| ult_loop | 8 | later | the middle of: calls the winter bear: rears, claws in a flurry, one last huge maul | `kodi_ult_loop.png` (1024 x 128) | - | yes, its own | ultimate: the hits (loops) |
-| ult_end | 6 | later | the last moment of: calls the winter bear: rears, claws in a flurry, one last huge maul. Frame 2 is the impact | `kodi_ult_end.png` (768 x 128) | - | yes, its own | ultimate: last blow and hold |
-| intro | 8 | later | arrives in character, ends in the first idle frame | `kodi_intro.png` (1024 x 128) | - | - | before round 1 |
-| taunt | 6 | later | a short teasing gesture in character | `kodi_taunt.png` (768 x 128) | - | - | taunt |
-| timeover | 4 | later | looks up at the clock, shoulders drop | `kodi_timeover.png` (512 x 128) | - | - | losing on time |
 
 ## VOLT
 

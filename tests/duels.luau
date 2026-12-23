@@ -3314,22 +3314,40 @@ do
 		DuelConfig.Art.V2[16] = nil
 		SpriteSet.Reset()
 	end
-	do -- KODI's first 23 strips (moves, then attacks): on her own new sheets, stand-ins until its id is set
-		DuelConfig.Art.V2[1] = { Sheets = REAL_V2[1].Sheets, New = { 0, 0 } }
+	do -- KODI's 31 strips, everything there is: on her own new sheets, stand-ins until its id is set
+		DuelConfig.Art.V2[1] = { Sheets = REAL_V2[1].Sheets, New = { 0, 0, 0 } }
 		SpriteSet.Reset()
 		local set, key = SpriteSet.For(1), SpriteSet.Sheet2.Fighters[1]
 		check(set.V == 2 and not set.New and not set.Anims.run, "KODI's new sheet not uploaded: she keeps what she had")
-		DuelConfig.Art.V2[1].New = { 556, 557 }
+		DuelConfig.Art.V2[1].New = { 556, 557, 558 }
 		SpriteSet.Reset()
 		set = SpriteSet.For(1)
 		local want, bad = { run = 8, run_stop = 2, turn = 2, apex = 2, crouch_down = 2, crouch_block = 2, hurt_low = 3, knockback = 4, hurt_air = 4, grabbed = 3, thrown = 5, getup = 4,
-			heavy = 8, Launch = 7, crouch_light = 5, sweep = 7, Air = 5, Spike = 6, dash_attack = 6, grab_start = 4, grab_miss = 4, grab_connect = 3, grab_throw = 8 }, {}
+			heavy = 8, Launch = 7, crouch_light = 5, sweep = 7, Air = 5, Spike = 6, dash_attack = 6, grab_start = 4, grab_miss = 4, grab_connect = 3, grab_throw = 8,
+			special1 = 8, special2 = 8, ult_start = 6, ult_loop = 8, ult_end = 6, intro = 8, taunt = 6, timeover = 4 }, {}
 		for name, n in pairs(want) do
 			if not (set.Anims[name] and #set.Anims[name].Frames == n) then
 				table.insert(bad, name)
 			end
 		end
-		check(set.New and #bad == 0 and set.Sheets[key.New] == "rbxassetid://556" and set.Sheets[key.New + 1] == "rbxassetid://557", "uploaded: all 23 are KODI's own drawings " .. table.concat(bad, ", "))
+		check(set.New and #bad == 0 and set.Sheets[key.New] == "rbxassetid://556" and set.Sheets[key.New + 2] == "rbxassetid://558", "uploaded: all 31 are KODI's own drawings " .. table.concat(bad, ", "))
+		-- each claw of MAUL RUSH, the roar and each blow of the ultimate shows its own strike as it lands
+		local MoveS = env.require(RS.Duels.Moves)
+		local wrong = {}
+		for move, poses in pairs({ Q_KODI = { 2, 4, 6 }, E_KODI = { 4 } }) do
+			for k, step in ipairs(MoveS.Get(move).Steps) do
+				local def, i = SpriteSet.MoveFrame(set, move, step.At + 0.01)
+				if def ~= set.Anims[move == "Q_KODI" and "special1" or "special2"] or i ~= poses[k] then
+					table.insert(wrong, move .. " " .. k .. " shows " .. tostring(i))
+				end
+			end
+		end
+		check(#wrong == 0, "KODI: every hit of the abilities lands on its strike pose " .. table.concat(wrong, ", "))
+		local fl, same = set.Anims.ult_loop.Flurry, false
+		for k = 2, #(fl or {}) do
+			same = same or fl[k] == fl[k - 1]
+		end
+		check(fl and #fl == #DuelConfig.UltCine.Fighters.KODI.Beats and not same, "KODI's ultimate: a different cut on each of the six beats")
 		DuelConfig.Art.V2[1] = nil
 		SpriteSet.Reset()
 	end
@@ -4983,8 +5001,14 @@ do
 	check(seen(by.BigBust) and not seen(by.Bust) and by.BigBust.Image == "rbxassetid://777" and by.BigBust.ImageRectSize.X == 256, "uploaded: KAGE's own bust")
 	by = ult(16, 1, nil, 0.4)
 	check(seen(by.BigEyes) and not seen(by.Eyes) and by.BigEyes.ImageRectSize.X == -256 and by.BigEyes.ImageRectOffset.X == 256, "...and his eyes, mirrored on the right")
-	by = ult(1, -1, nil, 1)
+	by = ult(2, -1, nil, 1)
 	check(seen(by.Bust) and not seen(by.BigBust), "a fighter without big pictures keeps theirs")
+	local kodi = DuelConfig.Art.Pictures[1]
+	local kodiWas = kodi.Id
+	kodi.Id = 778
+	by = ult(1, -1, nil, 1)
+	check(seen(by.BigBust) and by.BigBust.Image == "rbxassetid://778", "...KODI's own too, once her pictures are uploaded")
+	kodi.Id = kodiWas
 	local skin
 	for id, it in pairs(DuelConfig.ShopById) do
 		if it.Kind == "Skin" and it.Fighter == 16 and DuelConfig.Cosmetics.Uploaded(it) then
@@ -4993,7 +5017,7 @@ do
 	end
 	check(skin and DuelConfig.Picture(16, "Bust", skin) == nil and DuelConfig.Picture(16, "Bust") == 777, "a skin is never shown in his first clothes (" .. tostring(skin) .. ")")
 	check(DuelConfig.Picture(16, "Hurt") == nil, "a picture that is not drawn is left out")
-	by = bind(Scn.Ko, { Text = "K.O.", Sub = "", Winner = { Id = 16, Side = 1 }, Loser = { Id = 1, Side = -1 } }, 1.5)
+	by = bind(Scn.Ko, { Text = "K.O.", Sub = "", Winner = { Id = 16, Side = 1 }, Loser = { Id = 2, Side = -1 } }, 1.5)
 	check(seen(by.Winner) and by.Winner.Position.X.Scale > 0.5 and not seen(by.Loser), "K.O.: the winner's portrait in their own corner; none for a fighter without one")
 	own.Missing = nil
 	by = bind(Scn.Time, { Text = "TIME", Sub = "", Winner = { Id = 1, Side = 1 }, Loser = { Id = 16, Side = -1 } }, 1.5)
