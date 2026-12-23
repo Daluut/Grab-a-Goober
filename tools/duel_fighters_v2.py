@@ -651,13 +651,23 @@ def build(src, out, lua, check_only, new=None):
         first_new, new_seen, new_cells = len(sheets) + 1, {}, {}
         news = []
         at = 0  # the next free cell on the new sheets
+        # "held": drawings since replaced (assets/fighters/<name>/held/). Their cells stay filled, so the uploaded sheets do
+        # not change; the new drawings of those animations go together on one more sheet at the very end
+        who, held = f["folder"].split("_", 1)[1], {}
+        hold = os.path.join(ROOT, "assets", "fighters", who, "held")
+        for fname in sorted(os.listdir(hold)) if os.path.isdir(hold) else []:
+            held[BRIEF[os.path.splitext(fname)[0][len(who) + 1:]]] = frames_of(os.path.join(hold, fname), rep, f"{who}/held/{fname}")
         order_new = new_order(f["fresh"], f["folder"])
+        redone = [a for a in order_new if a in held]
         later_new = [a for a in LATER.get(f["folder"], []) if a in f["fresh"]]
-        for a in order_new:
-            if later_new and a == later_new[0]:
+        for a in order_new + [("redone", a) for a in redone]:
+            pics, a = (held.get(a) or f["fresh"][a], a) if isinstance(a, str) else (f["fresh"][a[1]], a[1])
+            if pics is f["fresh"][a] and a in redone:
+                new_cells.pop(a, None)
+            if (later_new and a == later_new[0]) or (redone and a == redone[0] and pics is f["fresh"][a]):
                 at = -(-at // PER_SHEET) * PER_SHEET
                 new_seen = {}  # (nothing shared with the sheets before: this one can be uploaded, or not, on its own)
-            for fr in f["fresh"][a]:
+            for fr in pics:
                 key = fr.tobytes()
                 if key not in new_seen:
                     c = at
