@@ -3409,7 +3409,7 @@ do
 		check(hi - lo == 0, "NYX's idle does not sway")
 		ids[5] = 0
 		SpriteSet.Reset()
-		check(not SpriteSet.For(8).Anims.intro and SpriteSet.For(8).Anims.idleA == set.Anims.idleA and SpriteSet.For(8).Anims.taunt == set.Anims.taunt, "his drawn entrance not uploaded: only that is missing")
+		check(not SpriteSet.For(8).Anims.intro and SpriteSet.For(8).Anims.idleA == set.Anims.idleA and SpriteSet.For(8).Anims.timeover == set.Anims.timeover, "his drawn entrance not uploaded: only what is on that sheet is missing")
 		check(set.Anims.downed and set.Anims.downed.Frames[1][1] >= key.New, "NYX beaten: the downed pose, from the new drawings")
 		DuelConfig.Art.V2[8] = nil
 		SpriteSet.Reset()

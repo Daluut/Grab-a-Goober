@@ -199,3 +199,4 @@ progression, extra arenas or menus until this mode is finished.
 | C137 | NYX's idle redone after feedback: he stands planted (no rocking), one slow breath, the glove drifts and its light beats; heavy lids and a smirk instead of the mild face. fighter_08_new_4.png has to be uploaded again |
 | C138 | NYX: his drawn face kept; the idle plays only the frames that stand still, from the sheet already uploaded (nothing to upload again) |
 | C139 | NYX's drawn intro is in, on a new sheet of its own (fighter_08_new_5.png); the four uploaded sheets are unchanged |
+| C140 | NYX's drawn taunt is in, on the same new sheet as his intro (fighter_08_new_5.png) |
