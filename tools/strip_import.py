@@ -5,6 +5,7 @@ Corrections per strip (import.json beside them): { "apex": { "zoom": 1.3, "shift
 Run: python3 tools/strip_import.py kage            then python3 tools/duel_fighters_v2.py
 A folder after the name: written there instead, to look at a set that is not complete yet."""
 import json, os, sys
+from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
@@ -29,7 +30,7 @@ def palette(name):
     return np.array(sorted(seen), float)
 
 
-def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(), squeeze=(), cells=None, pockets=()):
+def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(), squeeze=(), cells=None, pockets=(), page=None):
     im = Image.open(path).convert("RGBA")
     a = np.array(im).astype(float)
     if (a[..., 3] == 255).all():
@@ -37,14 +38,28 @@ def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(
         # and closed-in pockets of them big enough to hold two squares (a blade is outlined and thinner than that)
         rgb = a[..., :3]
         light = (rgb.min(2) > 195) & (rgb.max(2) - rgb.min(2) < 14)
-        lab, m = ndimage.label(light)
+        if page:  # "_page": 243 = only what is this white is page, and it does not leak through a gap in an outline: for
+            # pale hair and pale slashes (SEIRYU), which the rule above would eat into
+            light = rgb.min(2) >= page
+            open_ = ndimage.binary_erosion(light, border_value=1)
+            lab, m = ndimage.label(open_)
+            wide = ndimage.grey_dilation(lab, size=(3, 3))
+            lab = np.where(light, np.where(lab > 0, lab, wide), 0)
+        else:
+            lab, m = ndimage.label(light)
         edge = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
         # "pockets": [[x, y]] = points of the strip where the page shows, closed in (between an arm and a blade)
         edge |= {lab[y, x] for x, y in pockets} - {0}
-        a[np.isin(lab, sorted(edge)), 3] = 0
+        gone = np.isin(lab, sorted(edge))
+        if page:  # (the thin ends the opening missed, between two legs)
+            gone = ndimage.binary_dilation(gone, iterations=14, mask=light | gone)
+        a[gone, 3] = 0
         for _ in range(3):  # the pale fringe the background left around the dark outline
             rim = (a[..., 3] > 0) & ndimage.binary_dilation(a[..., 3] == 0)
-            a[rim & (rgb.min(2) > 100) & (rgb.max(2) - rgb.min(2) < 24), 3] = 0
+            pale = (rgb.min(2) > 100) & (rgb.max(2) - rgb.min(2) < 24)
+            if page:  # (only the fade along a dark outline, or what is nearly page: a slash keeps its edge)
+                pale &= ndimage.binary_dilation((rgb.max(2) < 90) & (a[..., 3] > 0), iterations=4) | (rgb.min(2) > 236)
+            a[rim & pale, 3] = 0
         print(f"{os.path.basename(path)}: painted background cleared; left closed in:",
               [int(c) for c in np.bincount(lab.ravel())[1:] if c > 60 and c < 4000])
     n = len(cells) if cells else n
@@ -216,6 +231,37 @@ def made(fix, name, out, done, src):
         print(f"{name}_{anim}.png: {len(frames)} frames, put together from other strips")
 
 
+def slivers(fr):
+    """small spots of page white shut in by dark cloth or nothing at all (between two legs, under an arm) taken out
+    ("_slivers": true, for a fighter drawn on white whose own whites are never that small)"""
+    p = np.array(fr)
+    solid = p[..., 3] > 0
+    white = solid & (p[..., :3].min(2) >= 236)
+    dark = (p[..., :3].max(2) < 110) | ~solid
+    lab, _ = ndimage.label(white, np.ones((3, 3)))
+    for i, _s in enumerate(ndimage.find_objects(lab), 1):
+        m = lab == i
+        ring = ndimage.binary_dilation(m, np.ones((3, 3))) & ~m
+        if 2 <= m.sum() <= 60 and dark[ring].mean() > 0.62 and np.nonzero(m)[0].mean() > 34:
+            if m.sum() <= 5 and solid[ring].all():  # (a speck in the cloth: cloth again)
+                p[m, :3] = np.median(p[ring & dark][:, :3], 0)
+            else:
+                p[m] = 0
+    return Image.fromarray(p, "RGBA")
+
+
+def seal(fr, cx, cy, rx, ry):
+    """a round seal with an eight-pointed star, drawn over what is there ("seal": [[frame, x, y, half width, half height]])"""
+    fr = fr.copy()
+    d = ImageDraw.Draw(fr)
+    d.ellipse((cx - rx, cy - ry, cx + rx, cy + ry), fill=(232, 216, 255, 255), outline=(156, 104, 220, 255))
+    at = [(round(cx + (rx - 1) * np.sin(i * np.pi / 4)), round(cy - (ry - 1) * np.cos(i * np.pi / 4))) for i in range(8)]
+    for i in range(8):
+        d.line((*at[i], *at[(i + 3) % 8]), fill=(186, 140, 240, 255))
+    d.ellipse((cx - 1, cy - 1, cx + 1, cy + 1), fill=(252, 242, 241, 255))
+    return fr
+
+
 def main(name, out=None):
     src = os.path.join(ROOT, "assets", "duels", "source", "user", name)
     out = out or os.path.join(ROOT, "assets", "fighters", name)
@@ -225,17 +271,20 @@ def main(name, out=None):
         fix = json.load(open(os.path.join(src, "import.json")))
     # "_palette": the colours to use instead of the older art's (NYX's older frames had lost their purple and teal)
     pal = np.array(fix["_palette"], float) if "_palette" in fix else palette(name)
-    done = {}
-    for f in sorted(os.listdir(src)):
-        anim = os.path.splitext(f)[0][len(name) + 1:]
-        if not f.endswith(".png") or anim not in FRAMES:
-            continue
-        # "add": colours the older art does not have (white ice in a slash); "_add" beside the strips: for all of them
-        own = np.array(sorted({tuple(c) for c in pal.tolist()} | {tuple(map(float, c)) for c in fix.get("_add", []) + fix.get(anim, {}).get("add", [])}))
-        done[anim] = cut(os.path.join(src, f), FRAMES[anim], own, fix.get(anim, {}).get("zoom", 1), fix.get(anim, {}).get("feet"),
-                         np.array(fix[anim]["ice"], float) if "ice" in fix.get(anim, {}) else None, fix.get(anim, {}).get("floor"),
-                         fix.get(anim, {}).get("size"), fix.get(anim, {}).get("move", ()),
-                         fix.get(anim, {}).get("squeeze", ()), fix.get(anim, {}).get("cells"), fix.get(anim, {}).get("pockets", ()))
+    done, jobs = {}, {}
+    with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+        for f in sorted(os.listdir(src)):
+            anim = os.path.splitext(f)[0][len(name) + 1:]
+            if not f.endswith(".png") or anim not in FRAMES:
+                continue
+            how = fix.get(anim, {})
+            # "add": colours the older art does not have (white ice in a slash); "_add" beside the strips: for all of them
+            own = np.array(sorted({tuple(c) for c in pal.tolist()} | {tuple(map(float, c)) for c in fix.get("_add", []) + how.get("add", [])}))
+            jobs[anim] = pool.submit(cut, os.path.join(src, f), FRAMES[anim], own, how.get("zoom", 1), how.get("feet"),
+                                     np.array(how["ice"], float) if "ice" in how else None, how.get("floor"), how.get("size"),
+                                     how.get("move", ()), how.get("squeeze", ()), how.get("cells"), how.get("pockets", ()), fix.get("_page"))
+        for anim, job in jobs.items():
+            done[anim] = [slivers(fr) for fr in job.result()] if fix.get("_slivers") else job.result()
     for anim, frs in done.items():
         # (a frame that came out wrong can borrow the same pose from another strip: "swap": { "7": ["sweep", 7] })
         frs = list(frs)
@@ -249,6 +298,16 @@ def main(name, out=None):
             p[gone] = 0
             p[(p[..., 3] > 0) & ndimage.binary_dilation(gone), :3] = own[own.sum(1).argsort()[1]]
             frs[at - 1] = Image.fromarray(p, "RGBA")
+        # "paste": [[frame, strip, its frame, x0, y0, x1, y1, dx, dy, clear]] = that box of another frame, laid over this one
+        # (clear: the box is emptied first). SEIRYU's walk swapped the scroll to the other hand in one pose
+        for at, other, k, x0, y0, x1, y1, dx, dy, clear in fix.get(anim, {}).get("paste", []):
+            piece, fr = done[other][k - 1].crop((x0, y0, x1, y1)), frs[at - 1].copy()
+            if clear:
+                fr.paste((0, 0, 0, 0), (x0 + dx, y0 + dy, x1 + dx, y1 + dy))
+            fr.paste(piece, (x0 + dx, y0 + dy), piece)
+            frs[at - 1] = fr
+        for at, *where in fix.get(anim, {}).get("seal", []):
+            frs[at - 1] = seal(frs[at - 1], *where)
         # "mirror": [frames as drawn] = turned round (a fall drawn landing the wrong way)
         for at in fix.get(anim, {}).get("mirror", []):
             frs[at - 1] = frs[at - 1].transpose(Image.FLIP_LEFT_RIGHT)
