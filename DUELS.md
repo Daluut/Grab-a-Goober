@@ -210,3 +210,4 @@ progression, extra arenas or menus until this mode is finished.
 | C148 | RIME: all five big pictures in (pictures_09.png), waiting for their id. 14 strips still to draw |
 | C149 | TINK redesigned: E is ROCKET GAUNTLETS (fires one, then the other; replaces the anti-air), new ultimate SCRAP TITAN (scrap locks on as one giant gauntlet), PISTON PUNCH stays; rebalanced (52% over 6400 CPU bouts). RIME's big pictures switched on |
 | C150 | TINK: first 4 of 31 strips kept and cleaned (rocket gauntlets, the whole ultimate); not in the game until the set is done |
+| C151 | TINK: 19 more strips kept and cleaned (walk, run, idle, rocket dash, attacks, grab, thrown, intro, taunt, victory); not in the game until the set is done |

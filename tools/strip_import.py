@@ -15,7 +15,7 @@ FRAMES = {"run": 8, "turn": 2, "apex": 2, "crouch_down": 2, "crouch_block": 2, "
           "grab_start": 4, "grab_miss": 4, "grab_connect": 3, "grab_throw": 8, "grabbed": 3, "thrown": 5, "run_stop": 2,
           "hurt_air": 4, "knockback": 4, "launcher": 7, "low": 5, "sweep": 7, "air_light": 5, "air_heavy": 6, "dash_attack": 6,
           "ability_1": 8, "ability_2": 8, "ult_start": 6, "ult_loop": 8, "ult_end": 6, "intro": 8, "taunt": 6, "timeover": 4,
-          "walk": 8, "dash": 5, "fall": 2, "land": 3, "block": 1, "victory": 6, "light_1": 5, "light_2": 6, "light_3": 7}
+          "walk": 8, "dash": 5, "fall": 2, "land": 3, "block": 1, "victory": 6, "idle": 6, "light_1": 5, "light_2": 6, "light_3": 7}
 
 
 def palette(name):
