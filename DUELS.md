@@ -216,3 +216,4 @@ progression, extra arenas or menus until this mode is finished.
 | C154 | RIME and TINK switched on: all 9 ids set |
 | C155 | TINK: green sleeves in every pose (his guard and idle were drawn brown) |
 | C156 | TINK's green sleeves switched on: 3 new ids |
+| C157 | GANTO: the first 20 of 33 strips saved and cleaned (13 strips and the big 5 to come) |

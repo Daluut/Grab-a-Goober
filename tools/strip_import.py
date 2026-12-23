@@ -239,6 +239,16 @@ def main(name, out=None):
     for anim, frs in done.items():
         # (a frame that came out wrong can borrow the same pose from another strip: "swap": { "7": ["sweep", 7] })
         frs = list(frs)
+        # "erase": [[frame as drawn, [[x, y] corners]]] = that shape of the frame goes, and what is left gets its outline
+        # back there (GANTO's far arm, drawn like a pack on his back)
+        for at, poly in fix.get(anim, {}).get("erase", []):
+            p = np.array(frs[at - 1])
+            area = Image.new("L", (FW, FW), 0)
+            ImageDraw.Draw(area).polygon([tuple(q) for q in poly], fill=255)
+            gone = (np.array(area) > 0) & (p[..., 3] > 0)
+            p[gone] = 0
+            p[(p[..., 3] > 0) & ndimage.binary_dilation(gone), :3] = own[own.sum(1).argsort()[1]]
+            frs[at - 1] = Image.fromarray(p, "RGBA")
         # "order": the frames the strip ends up with: a number (one of its own, from 1) or [another strip, frame]
         if "order" in fix.get(anim, {}):
             frs = [frs[o - 1] if isinstance(o, int) else done[o[0]][o[1] - 1] for o in fix[anim]["order"]]
@@ -247,7 +257,7 @@ def main(name, out=None):
         f = f"{name}_{anim}.png"
         # "_rim": { "from": [colours], "to": colour } = on the outline itself those colours are only the page mixed with
         # the ink (TINK's dark hair edge came out shirt green): they become the ink
-        if "_rim" in fix:
+        if "_rim" in fix and anim in fix["_rim"].get("in", [anim]):  # ("in": only these strips)
             for at, fr in enumerate(frs):
                 p = np.array(fr)
                 m = p[..., 3] > 0
@@ -289,8 +299,10 @@ def main(name, out=None):
                     v[(far > half * ((k // 2 * 2) / depth) ** 0.7 + (k // 2 % 2)) & (far < half + 8), FW - 1 - k] = 0  # (only the beam)
             frs[at - 1] = Image.fromarray(a, "RGBA")
         if "sink" in fix.get(anim, {}):
-            waist, far = fix[anim]["sink"]
+            waist, far, *which = fix[anim]["sink"]  # (a third: only these frames)
             for at, fr in enumerate(frs):
+                if which and at + 1 not in which[0]:
+                    continue
                 top = fr.crop((0, 0, FW, waist))
                 low = Image.new("RGBA", (FW, FW), (0, 0, 0, 0))
                 low.paste(fr.crop((0, waist, FW, FW)), (0, waist))
