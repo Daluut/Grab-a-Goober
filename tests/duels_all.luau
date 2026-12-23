@@ -2832,7 +2832,7 @@ DuelConfig.Art = {
 	V2 = {
 		-- slot 1 is KODI (C58), uploaded.
 		[1] = { Sheets = { 76844485777091, 71761141481388 }, New = { 105307139956007, 86048314337243, 130489589305003, 0 } }, -- fighter_01_1.png + fighter_01_2.png (ultimate frames); New: fighter_01_new_1.png, _2, _3, _4 (her idle)
-		[2] = { Sheets = { 105449250556869, 119415549717442 } }, -- fighter_02_1.png + fighter_02_2.png (ultimate frames)
+		[2] = { Sheets = { 105449250556869, 119415549717442 }, New = { 0 } }, -- fighter_02_1.png + fighter_02_2.png (ultimate frames); New: fighter_02_new_1.png (not finished: upload it when all his strips are in)
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
 		[4] = { Sheets = { 124042136783064 } }, -- fighter_04_1.png
 		[5] = { Sheets = { 100542242083890 } }, -- fighter_05_1.png
@@ -4445,6 +4445,7 @@ return {
 		},
 		[2] = { -- 02_volt
 			Sheets = 1, Extra = 2, -- fighter_02_2.png: frames drawn only for the ultimate
+			New = 3, NewSheets = 1, -- fighter_02_new_K.png: art drawn later (NewAnims), used once uploaded
 			Scale = 1, -- always whole pixels
 			Stride = 108, -- pixels one walk cycle covers (Locomotion: feet that do not slide)
 			Head = { X = 40, Y = 2, Size = 46 },
@@ -4481,9 +4482,20 @@ return {
 				victory = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				defeat = { Loop = false, Frames = { { 1, 47 }, { 1, 48 }, { 1, 49 }, { 1, 50 } }, Durations = { 0.125, 0.125, 0.125, 0.125 } },
 			},
+			NewAnims = {
+				run = { Loop = true, Frames = { { 3, 0 }, { 3, 1 }, { 3, 2 }, { 3, 3 }, { 3, 4 }, { 3, 5 }, { 3, 6 }, { 3, 7 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [1] = { "step" }, [5] = { "step" } } },
+				turn = { Loop = false, Frames = { { 3, 8 }, { 3, 9 } }, Durations = { 0.0714, 0.0714 } },
+				apex = { Loop = false, Frames = { { 3, 10 }, { 3, 11 } }, Durations = { 0.1, 0.1 } },
+				crouch_down = { Loop = false, Frames = { { 3, 12 }, { 3, 13 } }, Durations = { 0.015, 0.055 } },
+				crouch_block = { Loop = true, Frames = { { 3, 14 }, { 3, 15 } }, Durations = { 0.125, 0.125 } },
+				hurt_low = { Loop = false, Frames = { { 3, 16 }, { 3, 17 }, { 3, 18 } }, Durations = { 0.0833, 0.0833, 0.0833 } },
+				run_stop = { Loop = false, Frames = { { 3, 19 }, { 3, 20 } }, Durations = { 0.0714, 0.0714 } },
+				knockback = { Loop = false, Frames = { { 3, 21 }, { 3, 22 }, { 3, 23 }, { 3, 24 } }, Durations = { 0.05, 0.14, 0.13, 0.15 } },
+			},
 			Hurt = {
 				{ [0] = { 38, 4, 88, 121 }, [1] = { 37, 4, 88, 121 }, [2] = { 37, 4, 86, 121 }, [3] = { 38, 4, 88, 121 }, [4] = { 37, 4, 89, 121 }, [5] = { 38, 4, 88, 121 }, [6] = { 38, 4, 88, 121 }, [7] = { 39, 5, 87, 121 }, [8] = { 40, 3, 85, 121 }, [9] = { 40, 4, 85, 121 }, [10] = { 42, 5, 85, 121 }, [11] = { 43, 5, 85, 121 }, [12] = { 40, 5, 85, 121 }, [13] = { 37, 4, 85, 121 }, [14] = { 43, 22, 92, 121 }, [15] = { 38, 9, 90, 121 }, [16] = { 42, 4, 90, 120 }, [17] = { 46, 1, 89, 112 }, [18] = { 46, 4, 88, 119 }, [19] = { 47, 8, 89, 122 }, [20] = { 42, 25, 91, 121 }, [21] = { 37, 3, 88, 120 }, [22] = { 32, 14, 100, 121 }, [23] = { 42, 14, 100, 120 }, [24] = { 42, 14, 100, 120 }, [25] = { 32, 14, 100, 121 }, [26] = { 33, 6, 85, 121 }, [27] = { 36, 6, 89, 121 }, [28] = { 36, 5, 88, 121 }, [29] = { 38, 5, 89, 121 }, [30] = { 38, 5, 87, 121 }, [31] = { 38, 5, 87, 121 }, [32] = { 38, 4, 87, 121 }, [33] = { 42, 0, 85, 121 }, [34] = { 41, 0, 85, 121 }, [35] = { 41, 0, 85, 121 }, [36] = { 41, 0, 84, 121 }, [37] = { 41, 0, 85, 121 }, [38] = { 40, 5, 90, 121 }, [39] = { 41, 5, 90, 121 }, [40] = { 32, 5, 87, 121 }, [41] = { 28, 7, 90, 121 }, [42] = { 26, 7, 75, 121 }, [43] = { 20, 10, 95, 117 }, [44] = { 19, 17, 95, 121 }, [45] = { 21, 30, 97, 121 }, [46] = { 42, 24, 94, 121 }, [47] = { 30, 3, 93, 120 }, [48] = { 41, 23, 93, 119 }, [49] = { 37, 33, 107, 119 }, [50] = { 13, 72, 121, 121 } },
 				{ [0] = { 34, 4, 90, 121 }, [1] = { 20, 1, 107, 121 } },
+				{ [0] = { 43, 6, 86, 121 }, [1] = { 44, 10, 86, 121 }, [2] = { 43, 9, 87, 121 }, [3] = { 42, 4, 96, 112 }, [4] = { 41, 6, 85, 121 }, [5] = { 46, 9, 87, 121 }, [6] = { 46, 10, 91, 121 }, [7] = { 42, 5, 97, 112 }, [8] = { 39, 1, 85, 121 }, [9] = { 41, 1, 86, 121 }, [10] = { 47, 8, 85, 114 }, [11] = { 43, 8, 86, 117 }, [12] = { 38, 7, 89, 121 }, [13] = { 39, 21, 93, 121 }, [14] = { 42, 24, 93, 121 }, [15] = { 39, 26, 96, 121 }, [16] = { 41, 28, 90, 121 }, [17] = { 33, 38, 100, 121 }, [18] = { 39, 11, 90, 121 }, [19] = { 33, 14, 76, 121 }, [20] = { 36, 11, 86, 121 }, [21] = { 20, 6, 66, 121 }, [22] = { 17, 10, 91, 117 }, [23] = { 19, 17, 96, 121 }, [24] = { 35, 14, 86, 121 } },
 			},
 		},
 		[3] = { -- 03_ganto
@@ -46992,6 +47004,23 @@ do
 			check(math.abs(SpriteSet.Length(set.Anims.run_stop) - DuelConfig.Locomotion.StopTime) < 0.02, "the skid lasts as long as the stop")
 		end
 		DuelConfig.Art.V2[16] = nil
+		SpriteSet.Reset()
+	end
+	do -- VOLT's first strips
+		DuelConfig.Art.V2[2] = { Sheets = REAL_V2[2].Sheets, New = { 0 } }
+		SpriteSet.Reset()
+		check(not SpriteSet.For(2).New and not SpriteSet.For(2).Anims.run, "VOLT's new sheet not uploaded: he keeps what he had")
+		DuelConfig.Art.V2[2].New = { 561, 562, 563 }
+		SpriteSet.Reset()
+		local set, bad = SpriteSet.For(2), {}
+		for name, n in pairs({ run = 8, run_stop = 2, turn = 2, apex = 2, crouch_down = 2, crouch_block = 2, hurt_low = 3, knockback = 4 }) do
+			local def = set.Anims[name]
+			if not (def and #def.Frames == n and def.Frames[1][1] >= SpriteSet.Sheet2.Fighters[2].New) then
+				table.insert(bad, name)
+			end
+		end
+		check(set.New and #bad == 0, "uploaded: VOLT's own drawings " .. table.concat(bad, ", "))
+		DuelConfig.Art.V2[2] = nil
 		SpriteSet.Reset()
 	end
 	do -- KODI's 31 strips, everything there is: on her own new sheets, stand-ins until its id is set

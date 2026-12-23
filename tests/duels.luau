@@ -3314,6 +3314,23 @@ do
 		DuelConfig.Art.V2[16] = nil
 		SpriteSet.Reset()
 	end
+	do -- VOLT's first strips
+		DuelConfig.Art.V2[2] = { Sheets = REAL_V2[2].Sheets, New = { 0 } }
+		SpriteSet.Reset()
+		check(not SpriteSet.For(2).New and not SpriteSet.For(2).Anims.run, "VOLT's new sheet not uploaded: he keeps what he had")
+		DuelConfig.Art.V2[2].New = { 561, 562, 563 }
+		SpriteSet.Reset()
+		local set, bad = SpriteSet.For(2), {}
+		for name, n in pairs({ run = 8, run_stop = 2, turn = 2, apex = 2, crouch_down = 2, crouch_block = 2, hurt_low = 3, knockback = 4 }) do
+			local def = set.Anims[name]
+			if not (def and #def.Frames == n and def.Frames[1][1] >= SpriteSet.Sheet2.Fighters[2].New) then
+				table.insert(bad, name)
+			end
+		end
+		check(set.New and #bad == 0, "uploaded: VOLT's own drawings " .. table.concat(bad, ", "))
+		DuelConfig.Art.V2[2] = nil
+		SpriteSet.Reset()
+	end
 	do -- KODI's 31 strips, everything there is: on her own new sheets, stand-ins until its id is set
 		DuelConfig.Art.V2[1] = { Sheets = REAL_V2[1].Sheets, New = { 0, 0, 0 } }
 		SpriteSet.Reset()

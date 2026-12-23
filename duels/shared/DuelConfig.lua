@@ -43,7 +43,7 @@ DuelConfig.Art = {
 	V2 = {
 		-- slot 1 is KODI (C58), uploaded.
 		[1] = { Sheets = { 76844485777091, 71761141481388 }, New = { 105307139956007, 86048314337243, 130489589305003, 0 } }, -- fighter_01_1.png + fighter_01_2.png (ultimate frames); New: fighter_01_new_1.png, _2, _3, _4 (her idle)
-		[2] = { Sheets = { 105449250556869, 119415549717442 } }, -- fighter_02_1.png + fighter_02_2.png (ultimate frames)
+		[2] = { Sheets = { 105449250556869, 119415549717442 }, New = { 0 } }, -- fighter_02_1.png + fighter_02_2.png (ultimate frames); New: fighter_02_new_1.png (not finished: upload it when all his strips are in)
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
 		[4] = { Sheets = { 124042136783064 } }, -- fighter_04_1.png
 		[5] = { Sheets = { 100542242083890 } }, -- fighter_05_1.png

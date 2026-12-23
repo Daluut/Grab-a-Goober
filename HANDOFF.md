@@ -121,6 +121,7 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - `docs/trailer/README.md`: clips to film, F6 = clean picture (`client/RecordMode.lua`), `tools/trailer.py` cuts and zips. No footage exists yet.
 
 ## YOU MUST UPLOAD / CREATE (running list)
+- NOT YET (still being drawn): **VOLT's new art**, 8 of 31 strips in (run, run_stop, turn, apex, crouch_down, crouch_block, hurt_low, knockback): `assets/duels/v2/fighter_02_new_1.png` -> `DuelConfig.Art.V2[2].New`. The sheet changes with every batch, so upload when all are in.
 - **KODI's new idle**: `assets/duels/v2/fighter_01_new_4.png` -> the fourth number of `DuelConfig.Art.V2[1].New` (0 now: her old idle shows). Made by `tools/idle_life.py` (parts of one drawing, each on its own beat; not hand-drawn frames). It is on a sheet of its own (`LATER` in `tools/duel_fighters_v2.py`) so the three uploaded ones stay as they are. RIME still has the old kind of held idle (`IDLE_FROM` in `tools/classic_v2.py`).
 - UPLOADED, ids set. **KODI's own art, complete** (31 strips): `assets/duels/v2/fighter_01_new_1.png`, `_2`, `_3` -> `DuelConfig.Art.V2[1].New = { id, id, id }`.
 - UPLOADED, ids set. **KODI's big pictures** (eyes, bust, both portraits, name card): `assets/duels/v2/pictures_01.png` -> `DuelConfig.Art.Pictures[1].Id`.

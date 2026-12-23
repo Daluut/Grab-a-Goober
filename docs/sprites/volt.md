@@ -5,54 +5,6 @@ Save each one as `assets/fighters/volt/volt_<animation>.png` (one horizontal str
 
 ## Essentials first
 
-### volt_run.png
-
-8 frames, 1024 x 128. Used for: running (double-tap). Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: run, 8 frames. Poses: as walk with a deep forward lean, both feet off the floor on frames 4 and 8, cloth streaming back. Hair and cloth trail the movement.
-```
-
-### volt_turn.png
-
-2 frames, 256 x 128. Used for: turning round. Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: turn, 2 frames. Poses: 1 body side-on, weight back; 2 facing the viewer, feet crossing. Hair and cloth trail the movement.
-```
-
-### volt_apex.png
-
-2 frames, 256 x 128. Used for: top of the jump. Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: apex, 2 frames. Poses: 1 knees tucked, cloth floating; 2 same, hair a pixel higher. Hair and cloth trail the movement.
-```
-
-### volt_crouch_down.png
-
-2 frames, 256 x 128. Used for: going into a crouch. Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: crouch_down, 2 frames. Poses: 1 half down; 2 fully down. Hair and cloth trail the movement.
-```
-
-### volt_crouch_block.png
-
-2 frames, 256 x 128. Used for: low guard. Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: crouch_block, 2 frames. Poses: 1 crouched, guard across the shins; 2 same, pushed. Hair and cloth trail the movement.
-```
-
-### volt_hurt_low.png
-
-3 frames, 384 x 128. Used for: hit in the legs or crouching. Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: hurt_low, 3 frames. Poses: 1 folded over the belly; 2 knee buckling; 3 recovering. Hair and cloth trail the movement.
-```
-
 ### volt_getup.png
 
 4 frames, 512 x 128. Used for: getting up. Victim sprite: -. Effect sheet: -.
@@ -119,28 +71,12 @@ Pixel art sprite strip of this exact character for a 2D fighting game. Same face
 
 ## Later
 
-### volt_run_stop.png
-
-2 frames, 256 x 128. Used for: skidding to a stop. Victim sprite: -. Effect sheet: dust.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: run_stop, 2 frames. Poses: 1 heels dug in, leaning back; 2 half back to guard. Hair and cloth trail the movement.
-```
-
 ### volt_hurt_air.png
 
 4 frames, 512 x 128. Used for: hit in the air. Victim sprite: -. Effect sheet: -.
 
 ```text
 Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: hurt_air, 4 frames. Poses: 1 bent in half; 2 spinning; 3 upside down; 4 dropping back first. Hair and cloth trail the movement.
-```
-
-### volt_knockback.png
-
-4 frames, 512 x 128. Used for: a heavy hit. Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: knockback, 4 frames. Poses: 1 lifted off the heels; 2 flung back, arms ahead; 3 sliding on one foot; 4 catching balance. Hair and cloth trail the movement.
 ```
 
 ### volt_launcher.png

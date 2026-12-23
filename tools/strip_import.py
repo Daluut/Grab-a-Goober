@@ -120,8 +120,8 @@ def main(name):
         anim = os.path.splitext(f)[0][len(name) + 1:]
         if not f.endswith(".png") or anim not in FRAMES:
             continue
-        # "add": colours the older art does not have (white ice in a slash)
-        own = np.array(sorted({tuple(c) for c in pal.tolist()} | {tuple(map(float, c)) for c in fix.get(anim, {}).get("add", [])}))
+        # "add": colours the older art does not have (white ice in a slash); "_add" beside the strips: for all of them
+        own = np.array(sorted({tuple(c) for c in pal.tolist()} | {tuple(map(float, c)) for c in fix.get("_add", []) + fix.get(anim, {}).get("add", [])}))
         done[anim] = cut(os.path.join(src, f), FRAMES[anim], own, fix.get(anim, {}).get("zoom", 1), fix.get(anim, {}).get("feet"),
                          np.array(fix[anim]["ice"], float) if "ice" in fix.get(anim, {}) else None, fix.get(anim, {}).get("floor"),
                          fix.get(anim, {}).get("size"), fix.get(anim, {}).get("move", ()))
