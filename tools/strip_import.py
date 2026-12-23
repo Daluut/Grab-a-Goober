@@ -55,12 +55,13 @@ def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(
         to = a[y0 + dy:y1 + dy, x0 + dx:x1 + dx]
         to[piece[..., 3] > 127] = piece[piece[..., 3] > 127]
     # "squeeze": [[x0, y0, x1, y1, side, pixels]] = that box of the strip made narrower (side "left" or "right" stays put)
-    # or lower ("bottom" stays put): a blade or a slash too long for the frame
+    # or lower ("bottom" or "top" stays put): a blade or a slash too long for the frame
     for x0, y0, x1, y1, side, to in squeeze:
         box = a[y0:y1, x0:x1].copy()
         a[y0:y1, x0:x1] = 0
-        if side == "bottom":
-            a[y1 - to:y1, x0:x1] = box[(np.arange(to) * (y1 - y0) / to).astype(int)]
+        if side in ("bottom", "top"):
+            at = y0 if side == "top" else y1 - to
+            a[at:at + to, x0:x1] = box[(np.arange(to) * (y1 - y0) / to).astype(int)]
         else:
             at = x0 if side == "left" else x1 - to
             a[y0:y1, at:at + to] = box[:, (np.arange(to) * (x1 - x0) / to).astype(int)]
@@ -92,11 +93,11 @@ def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(
             c = np.flatnonzero((solid & (frame == i)).any(0))
             left = (c.min() + c.max() + 1) / 2 - FW / 2 * k
         # "cells": [[x0, x1, x, column, k]] a frame, for a strip that is not evenly spaced: what lies between x0 and x1,
-        # with its x on that column of the frame, k pixels of the strip to one of the game's
+        # with its x on that column of the frame, k pixels of the strip to one of the game's (and, 6th, the row its soles are on, if a blade goes lower)
         if cells:
             k = cells[i][4]
             left = cells[i][2] - cells[i][3] * k
-        level = low[i] if cells or not feet and abs(low[i] - ground) <= 3.2 * k else ground  # (a pixel or two off the floor: set down)
+        level = (cells[i][5] if len(cells[i]) > 5 else low[i]) if cells else low[i] if not feet and abs(low[i] - ground) <= 3.2 * k else ground  # (a pixel or two off the floor: set down)
         mask = solid & (frame == i)
         fr = np.zeros((FW, FW, 4), np.uint8)
         for y in range(FW):
@@ -123,7 +124,7 @@ def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(
                 fr[y, x] = (*pal[best[0]].astype(int), 255)
         # (rounding: the soles exactly on the row the game stands on)
         b = np.flatnonzero(fr[..., 3].any(1)).max()
-        if 0 < abs(b - FOOT) <= 2 and not feet:
+        if 0 < abs(b - FOOT) <= 2 and not feet and not (cells and len(cells[i]) > 5):
             fr = np.roll(fr, FOOT - b, 0)
         out.append(Image.fromarray(fr, "RGBA"))
     return out
