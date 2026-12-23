@@ -221,3 +221,4 @@ progression, extra arenas or menus until this mode is finished.
 | C159 | GANTO: ids of his 3 new sheets and big pictures set, new look on |
 | C160 | Cinematic release trailer: `tools/cinematic_trailer.py` animates the game's own art into a silent 39 s trailer (wide and tall, 60 fps, January 1, drop at 8.0 s, `--bpm` re-times it to a song). Both videos rendered and looked through as frame sheets; not gameplay footage |
 | C161 | Trailer: the wide one ends on JOIN THE COMMUNITY with the PIXEL CLASH OFFICIAL group logo (`assets/duels/ui/community_logo.png`, cut from the owner's screenshot) and is 42 s; the tall one is unchanged |
+| C162 | Trailer sound effects (`tools/trailer_sound.py`: made from sine waves, noise and the game's own sounds, one per hit and cut, checked by measurement, not by ear), square community logo, YouTube and game banners (`tools/key_art.py`) |

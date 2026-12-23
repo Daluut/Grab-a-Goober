@@ -49,3 +49,6 @@ It has no sound; the owner adds a song. At 120 bpm the tall one is 39 s and the 
 - `python tools/cinematic_trailer.py wide` (1920 x 1080) or `tall` (1080 x 1920); output in `videos/out/` (not in git)
 - `--bpm 140` re-times the whole video to a song of that speed (the drop is always on beat 16)
 - the date is `DATE` near the top of the file
+
+Sound effects: `python tools/trailer_sound.py wide` / `tall` (after the video; same `--bpm`) writes `_sfx.mp4` next to it: effects only, no music.
+Banners: `python tools/key_art.py` writes `banner_youtube.png` (2560 x 1440) and `banner_game.png` (1920 x 1080).
