@@ -125,13 +125,13 @@ local function hudSide(i)
 		end)
 	end
 	local list = {
-		Portrait = box(8, 0, 46, 46, { CpuTag = { 0, 0, 46, 15 }, State = { 0, 31, 46, 15 } }), Bar = bar(1, 17), Ko = bar(-3, 24), Guard = bar(20, 3),
+		Portrait = box(8, 0, 46, 46, { CpuTag = { 0, 47, 46, 15 }, State = { 0, 31, 46, 15 } }), Bar = bar(1, 17), Ko = bar(-3, 24), Guard = bar(20, 3),
 		Meter = at(function(W)
 			return 58, y0 + 26, math.min(170, W / 2 - 58 - 146), 18
 		end),
 		FighterName = at(function(W)
 			return W / 2 - 140, y0 + 27, 100, 17
-		end), Call = box(8, 50, 190, 15),
+		end), Call = box(60, 50, 176, 15),
 		Combo = { "", Fn = function(W)
 			return r and W - 184 or 8, y0 + 70, 176, 66
 		end, Kids = { Hits = { 0, 0, 176, 26 }, Damage = { 0, 29, 176, 16 }, Callout = { 0, 48, 176, 15 } } },
@@ -176,7 +176,7 @@ Phone.Specs = {
 		{ "Btn_REMATCH", 8, 306, 150, 50 }, { "Btn_CHARACTERS", 166, 306, 158, 50 }, { "Btn_MAINMENU", 332, 306, 150, 50 }, { "Btn_REPORT", 490, 306, 142, 50 },
 	} },
 	StageCard = { Box = "", At = { 20, 64, 600, 64 }, Away = { "Kicker" }, Put = { { "MapName", 14, 6, 570, 32 }, { "Tagline", 14, 46, 580, 15 } } },
-	Tutorial = { Box = "", At = { 56, 60, 476, 122 }, Put = { { "Head", 10, 8, 340, 15 }, { "Objective", 10, 28, 456, 36, Wrap = true } } },
+	Tutorial = { Box = "", At = { 82, 54, 456, 122 }, Put = { { "Head", 10, 8, 340, 15 }, { "Objective", 10, 28, 436, 36, Wrap = true } } },
 	Confirm = { Box = "", At = { 50, 60, 540, 230 }, Put = { { "Title", 16, 14, 508, 26 }, { "Body", 16, 50, 508, 92, Wrap = true } } },
 	Report = { Box = "", At = { 2, 0, 636, 360 }, Put = {
 		{ "Title", 124, 14, 380, 24 }, { "Who", 14, 54, 100, 15 }, { "Btn_WHO#", At = cells(14, 72, 198, 48, 7, 3), Wrap = true }, { "Why", 14, 126, 100, 15 },

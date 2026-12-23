@@ -31971,13 +31971,13 @@ local function build(P, screen, router)
 	local who, level = line("Player", C.Paper, 78, 8, nil, 14), line("Level", C.Gold, 78, 28, 72, 14)
 	local track = Kit.make("Frame", { Name = "XpBar", BackgroundColor3 = C.Ink, ZIndex = 2 }, card)
 	P:Put(track, function(W)
-		return 152, 32, W - 164, 8
+		return 78, 47, W - 92, 5
 	end)
 	local xp = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, Size = UDim2.fromScale(0, 1), ZIndex = 2 }, track)
 	P:Put(Kit.icon(card, "Coin", C.Gold, { Name = "Coin", ZIndex = 2 }), function()
-		return 78, 48, 16, 16
+		return 78, 54, 14, 14
 	end)
-	local coins, wins = line("Coins", C.Gold, 98, 48, 72, 14), line("Wins", C.Paper, 172, 48, nil, 14)
+	local coins, wins = line("Coins", C.Gold, 98, 53, nil, 14), line("Wins", C.Paper, 152, 28, nil, 14)
 	-- friends
 	local party = P:Button(P.F, "Btn_PARTY", nil, C.Coal, right(82, 52), function()
 		if router.Current == "Main" then
@@ -31994,12 +31994,12 @@ local function build(P, screen, router)
 	-- the bout, and the news under it
 	local ring = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1 }, P.F)
 	P:Put(ring, function(W, H)
-		return W - SIDE - 6, 160, SIDE, H - 160 - 62
+		return W - SIDE - 6, 146, SIDE, H - 146 - 74
 	end)
 	local bout = MenuFight.new(ring, { Plain = true })
 	local news = Kit.make("Frame", { Name = "News", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.2 }, P.F)
 	P:Put(news, function(W, H)
-		return W - SIDE - 6, H - 56, SIDE, 50
+		return W - SIDE - 6, H - 70, SIDE, 64
 	end)
 	local tag = Kit.make("Frame", { Name = "Edge", BackgroundColor3 = C.Red }, news)
 	P:Put(tag, function(_, H)
@@ -32029,7 +32029,7 @@ local function build(P, screen, router)
 				FighterArt.Set(face, router.Chosen or 1)
 			end
 			who.Text, level.Text = screen.CardName.Text, screen.CardLevel.Text
-			coins.Text, wins.Text = screen.CardCoins.Text, screen.CardWins.Text
+			coins.Text, wins.Text = screen.CardCoins.Text, (screen.CardWins.Text:gsub("%s*WINS?", "W"))
 			xp.Size = screen.CardXp.Size
 			head.Text = screen.PartyHead.Text
 		end
@@ -32093,7 +32093,7 @@ local function build(P, screen, router)
 			a, z = nil, nil
 		end
 		-- the two-line names all share one size; a word alone gets the biggest that fits a third of the smallest phone
-		local label = P:Text(b, { Name = "Label", Text = a and a .. "\n" .. z or m.Label, TextXAlignment = Enum.TextXAlignment.Left }, a and 18 or 16, function(W, H)
+		local label = P:Text(b, { Name = "Label", Text = a and a .. "\n" .. z or m.Label, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true }, a and 17 or 15, function(W, H)
 			return 14, 0, W - 78, H
 		end)
 		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, label)
@@ -32141,7 +32141,7 @@ local function build(P, screen, router)
 	function P.Step()
 		local lock = router.RankedLock and router.RankedLock()
 		for i, t in ipairs(tiles) do
-			local shut = t.M.Ranked and lock ~= nil and lock ~= false
+			local shut = t.M.Ranked == true and lock ~= nil and lock ~= false
 			t.Shut.Visible = shut
 			t.Edge.Color = t.M.Id == router.LastMode and C.Gold or C.Ink
 			t.B.BackgroundColor3 = t.M.Accent:Lerp(C.Ink, shut and 0.7 or 0.42)
@@ -33260,13 +33260,13 @@ local function hudSide(i)
 		end)
 	end
 	local list = {
-		Portrait = box(8, 0, 46, 46, { CpuTag = { 0, 0, 46, 15 }, State = { 0, 31, 46, 15 } }), Bar = bar(1, 17), Ko = bar(-3, 24), Guard = bar(20, 3),
+		Portrait = box(8, 0, 46, 46, { CpuTag = { 0, 47, 46, 15 }, State = { 0, 31, 46, 15 } }), Bar = bar(1, 17), Ko = bar(-3, 24), Guard = bar(20, 3),
 		Meter = at(function(W)
 			return 58, y0 + 26, math.min(170, W / 2 - 58 - 146), 18
 		end),
 		FighterName = at(function(W)
 			return W / 2 - 140, y0 + 27, 100, 17
-		end), Call = box(8, 50, 190, 15),
+		end), Call = box(60, 50, 176, 15),
 		Combo = { "", Fn = function(W)
 			return r and W - 184 or 8, y0 + 70, 176, 66
 		end, Kids = { Hits = { 0, 0, 176, 26 }, Damage = { 0, 29, 176, 16 }, Callout = { 0, 48, 176, 15 } } },
@@ -33311,7 +33311,7 @@ Phone.Specs = {
 		{ "Btn_REMATCH", 8, 306, 150, 50 }, { "Btn_CHARACTERS", 166, 306, 158, 50 }, { "Btn_MAINMENU", 332, 306, 150, 50 }, { "Btn_REPORT", 490, 306, 142, 50 },
 	} },
 	StageCard = { Box = "", At = { 20, 64, 600, 64 }, Away = { "Kicker" }, Put = { { "MapName", 14, 6, 570, 32 }, { "Tagline", 14, 46, 580, 15 } } },
-	Tutorial = { Box = "", At = { 56, 60, 476, 122 }, Put = { { "Head", 10, 8, 340, 15 }, { "Objective", 10, 28, 456, 36, Wrap = true } } },
+	Tutorial = { Box = "", At = { 82, 54, 456, 122 }, Put = { { "Head", 10, 8, 340, 15 }, { "Objective", 10, 28, 436, 36, Wrap = true } } },
 	Confirm = { Box = "", At = { 50, 60, 540, 230 }, Put = { { "Title", 16, 14, 508, 26 }, { "Body", 16, 50, 508, 92, Wrap = true } } },
 	Report = { Box = "", At = { 2, 0, 636, 360 }, Put = {
 		{ "Title", 124, 14, 380, 24 }, { "Who", 14, 54, 100, 15 }, { "Btn_WHO#", At = cells(14, 72, 198, 48, 7, 3), Wrap = true }, { "Why", 14, 126, 100, 15 },
@@ -41347,7 +41347,9 @@ function TrainingPanel.Step(now)
 		return
 	end
 	local on = TrainingPanel.Active()
-	root.Visible = on and TrainingPanel.Data
+	-- (on a phone the queue's strip needs that place while you wait for a match)
+	local waiting = Kit.Compact() and (Players.LocalPlayer:GetAttribute("Queue") or "") ~= ""
+	root.Visible = on and TrainingPanel.Data and not waiting
 	if not on then
 		used = 0
 		hideBoxes()
@@ -51232,6 +51234,29 @@ do
 				look(at .. "Settings " .. tab)
 			end
 		end
+	end
+	-- the phone's own pages: every line of a label is narrower than its box (the pixel letters are one size wide each)
+	do
+		view(640, 360)
+		for _, name in ipairs({ "Main", "Play", "Select" }) do
+			Menu.Busy = false
+			Menu.Go(name)
+			E.__STEP(1.2)
+			local cut = {}
+			for _, t in ipairs(Menu.Screens[name].Frame.Mobile:GetDescendants()) do
+				if t:IsA("TextLabel") and not t.TextScaled then
+					local room = math.floor(t.AbsoluteSize.X / t.TextSize + 0.01)
+					for word in t.Text:gmatch(t.TextWrapped and "%S+" or "[^\n]+") do
+						if #word > room then
+							table.insert(cut, t.Name .. " '" .. word .. "'")
+						end
+					end
+				end
+			end
+			check(#cut == 0, "phone " .. name .. ": no word is cut off " .. table.concat(cut, ", "))
+		end
+		local play = Menu.Screens.Play.Frame.Mobile
+		check(play.Tile_Casual1.Shut.Visible == false and play.Tile_Train.Shut.Visible == false, "phone PLAY: only a closed ranked mode says CLOSED")
 	end
 	-- a tablet has the regular UI, not the mobile one; its words can be read and its buttons pressed
 	do

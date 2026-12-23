@@ -84,13 +84,13 @@ local function build(P, screen, router)
 	local who, level = line("Player", C.Paper, 78, 8, nil, 14), line("Level", C.Gold, 78, 28, 72, 14)
 	local track = Kit.make("Frame", { Name = "XpBar", BackgroundColor3 = C.Ink, ZIndex = 2 }, card)
 	P:Put(track, function(W)
-		return 152, 32, W - 164, 8
+		return 78, 47, W - 92, 5
 	end)
 	local xp = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, Size = UDim2.fromScale(0, 1), ZIndex = 2 }, track)
 	P:Put(Kit.icon(card, "Coin", C.Gold, { Name = "Coin", ZIndex = 2 }), function()
-		return 78, 48, 16, 16
+		return 78, 54, 14, 14
 	end)
-	local coins, wins = line("Coins", C.Gold, 98, 48, 72, 14), line("Wins", C.Paper, 172, 48, nil, 14)
+	local coins, wins = line("Coins", C.Gold, 98, 53, nil, 14), line("Wins", C.Paper, 152, 28, nil, 14)
 	-- friends
 	local party = P:Button(P.F, "Btn_PARTY", nil, C.Coal, right(82, 52), function()
 		if router.Current == "Main" then
@@ -107,12 +107,12 @@ local function build(P, screen, router)
 	-- the bout, and the news under it
 	local ring = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1 }, P.F)
 	P:Put(ring, function(W, H)
-		return W - SIDE - 6, 160, SIDE, H - 160 - 62
+		return W - SIDE - 6, 146, SIDE, H - 146 - 74
 	end)
 	local bout = MenuFight.new(ring, { Plain = true })
 	local news = Kit.make("Frame", { Name = "News", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.2 }, P.F)
 	P:Put(news, function(W, H)
-		return W - SIDE - 6, H - 56, SIDE, 50
+		return W - SIDE - 6, H - 70, SIDE, 64
 	end)
 	local tag = Kit.make("Frame", { Name = "Edge", BackgroundColor3 = C.Red }, news)
 	P:Put(tag, function(_, H)
@@ -142,7 +142,7 @@ local function build(P, screen, router)
 				FighterArt.Set(face, router.Chosen or 1)
 			end
 			who.Text, level.Text = screen.CardName.Text, screen.CardLevel.Text
-			coins.Text, wins.Text = screen.CardCoins.Text, screen.CardWins.Text
+			coins.Text, wins.Text = screen.CardCoins.Text, (screen.CardWins.Text:gsub("%s*WINS?", "W"))
 			xp.Size = screen.CardXp.Size
 			head.Text = screen.PartyHead.Text
 		end

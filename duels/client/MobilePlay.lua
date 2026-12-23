@@ -48,7 +48,7 @@ local function build(P, screen, router)
 			a, z = nil, nil
 		end
 		-- the two-line names all share one size; a word alone gets the biggest that fits a third of the smallest phone
-		local label = P:Text(b, { Name = "Label", Text = a and a .. "\n" .. z or m.Label, TextXAlignment = Enum.TextXAlignment.Left }, a and 18 or 16, function(W, H)
+		local label = P:Text(b, { Name = "Label", Text = a and a .. "\n" .. z or m.Label, TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true }, a and 17 or 15, function(W, H)
 			return 14, 0, W - 78, H
 		end)
 		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, label)
@@ -96,7 +96,7 @@ local function build(P, screen, router)
 	function P.Step()
 		local lock = router.RankedLock and router.RankedLock()
 		for i, t in ipairs(tiles) do
-			local shut = t.M.Ranked and lock ~= nil and lock ~= false
+			local shut = t.M.Ranked == true and lock ~= nil and lock ~= false
 			t.Shut.Visible = shut
 			t.Edge.Color = t.M.Id == router.LastMode and C.Gold or C.Ink
 			t.B.BackgroundColor3 = t.M.Accent:Lerp(C.Ink, shut and 0.7 or 0.42)

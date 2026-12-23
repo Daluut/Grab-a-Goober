@@ -58,6 +58,7 @@ local function touchDevice(dev)
 	local GS = E.game:GetService("GuiService")
 	GS.TopbarInset = dev[5] and E.Rect.new(E.Vector2.new(dev[5][1] + 206, 0), E.Vector2.new(dev[2], 58)) or nil
 	E.game:GetService("UserInputService").TouchEnabled = true
+	InputS.SetDevice("Touch")
 	for _, g in ipairs({ "DuelMenu", "DuelHud", "DuelOver" }) do
 		KitP.Whole(p1.PlayerGui[g])
 	end
@@ -96,6 +97,14 @@ local function touchDevice(dev)
 	TCs.Editing.Close(false)
 	send(p1, "Leave")
 	E.__STEP(DuelConfig.PickCooldown + 1)
+	E.__STEP(20) -- (a wait for leaving a match, from the tests before, runs out)
+	send(p1, "Queue", "Casual1", 1)
+	E.__STEP(5)
+	shot(dev[4] .. "queue")
+	E.__STEP(env.require(E.game.ReplicatedStorage.Duels.Modes).CpuAfter)
+	shot(dev[4] .. "queuecpu")
+	send(p1, "Leave")
+	E.__STEP(DuelConfig.PickCooldown + 1)
 	send(p1, "VsCpu", 1, "Easy", 2)
 	E.__STEP(9)
 	shot(dev[4] .. "vscpu")
@@ -112,6 +121,7 @@ local function touchDevice(dev)
 	E.__INSETS()
 	GS.TopbarInset = nil
 	E.game:GetService("UserInputService").TouchEnabled = false
+	InputS.SetDevice("Keys")
 	E.__VIEWPORT(1600, 900)
 	KitP.SafeInsets = nil
 end

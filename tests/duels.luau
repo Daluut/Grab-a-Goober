@@ -7787,6 +7787,29 @@ do
 			end
 		end
 	end
+	-- the phone's own pages: every line of a label is narrower than its box (the pixel letters are one size wide each)
+	do
+		view(640, 360)
+		for _, name in ipairs({ "Main", "Play", "Select" }) do
+			Menu.Busy = false
+			Menu.Go(name)
+			E.__STEP(1.2)
+			local cut = {}
+			for _, t in ipairs(Menu.Screens[name].Frame.Mobile:GetDescendants()) do
+				if t:IsA("TextLabel") and not t.TextScaled then
+					local room = math.floor(t.AbsoluteSize.X / t.TextSize + 0.01)
+					for word in t.Text:gmatch(t.TextWrapped and "%S+" or "[^\n]+") do
+						if #word > room then
+							table.insert(cut, t.Name .. " '" .. word .. "'")
+						end
+					end
+				end
+			end
+			check(#cut == 0, "phone " .. name .. ": no word is cut off " .. table.concat(cut, ", "))
+		end
+		local play = Menu.Screens.Play.Frame.Mobile
+		check(play.Tile_Casual1.Shut.Visible == false and play.Tile_Train.Shut.Visible == false, "phone PLAY: only a closed ranked mode says CLOSED")
+	end
 	-- a tablet has the regular UI, not the mobile one; its words can be read and its buttons pressed
 	do
 		for _, v in ipairs({ { 1024, 768 }, { 1180, 820 } }) do

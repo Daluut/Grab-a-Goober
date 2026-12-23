@@ -173,7 +173,9 @@ function TrainingPanel.Step(now)
 		return
 	end
 	local on = TrainingPanel.Active()
-	root.Visible = on and TrainingPanel.Data
+	-- (on a phone the queue's strip needs that place while you wait for a match)
+	local waiting = Kit.Compact() and (Players.LocalPlayer:GetAttribute("Queue") or "") ~= ""
+	root.Visible = on and TrainingPanel.Data and not waiting
 	if not on then
 		used = 0
 		hideBoxes()
