@@ -219,3 +219,4 @@ progression, extra arenas or menus until this mode is finished.
 | C157 | GANTO: the first 20 of 33 strips saved and cleaned (13 strips and the big 5 to come) |
 | C158 | GANTO: all 33 strips and the big 5 drawn, cleaned and packed (3 new sheets + pictures_03, ids wanted); calm idle; every blow of his abilities and ultimate lands on its own drawing |
 | C159 | GANTO: ids of his 3 new sheets and big pictures set, new look on |
+| C160 | Cinematic release trailer: `tools/cinematic_trailer.py` animates the game's own art into a silent 39 s trailer (wide and tall, 60 fps, January 1, drop at 8.0 s, `--bpm` re-times it to a song). Both videos rendered and looked through as frame sheets; not gameplay footage |

@@ -42,3 +42,10 @@ Order, seconds and words of every video: `docs/trailer/edits.json`. Music is the
 | tiktok_5_on_a_phone | 1080 x 1920 | about 14 s | phone |
 
 Film only what the game shows: no CPU passed off as a player, no skin that is not in the game.
+
+## The cinematic release trailer (JANUARY 1)
+`tools/cinematic_trailer.py` is a second, separate trailer: animated from the game's own art, not recorded gameplay (its end card says so).
+It has no sound; the owner adds a song. At 120 bpm it is 39 s, cuts fall on beats (every 0.5 s, some quarter-second runs) and the drop is at 8.0 s.
+- `python tools/cinematic_trailer.py wide` (1920 x 1080) or `tall` (1080 x 1920); output in `videos/out/` (not in git)
+- `--bpm 140` re-times the whole video to a song of that speed (the drop is always on beat 16)
+- the date is `DATE` near the top of the file
