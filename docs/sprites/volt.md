@@ -5,14 +5,6 @@ Save each one as `assets/fighters/volt/volt_<animation>.png` (one horizontal str
 
 ## Essentials first
 
-### volt_getup.png
-
-4 frames, 512 x 128. Used for: getting up. Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: getup, 4 frames. Poses: 1 rolling onto a hand; 2 on one knee; 3 rising; 4 back in guard. Hair and cloth trail the movement.
-```
-
 ### volt_grab_start.png
 
 4 frames, 512 x 128. Used for: GRAB: reaching. Victim sprite: -. Effect sheet: -.
@@ -43,22 +35,6 @@ Pixel art sprite strip of this exact character for a 2D fighting game. Same face
 
 ```text
 Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: grab_throw, 8 frames. Poses: 1 to 4: shocks them, then punches them away; 5 IMPACT, the moment of letting go; 6 follow-through; 7 settling; 8 back in guard. Only this fighter. Wind-up, one exaggerated impact pose, follow-through; hair and cloth trail the movement.
-```
-
-### volt_grabbed.png
-
-3 frames, 384 x 128. Used for: being held by anyone. Victim sprite: this IS the victim sprite. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: grabbed, 3 frames. Poses: 1 caught, eyes wide; 2 pulled forward on tiptoe, arms loose; 3 struggling. Generic: every fighter's grab uses it. Hair and cloth trail the movement.
-```
-
-### volt_thrown.png
-
-5 frames, 640 x 128. Used for: being thrown by anyone. Victim sprite: this IS the victim sprite. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: thrown, 5 frames. Poses: 1 lifted, bent backwards; 2 upside down; 3 stretched out flying; 4 turning over; 5 about to land on the back. Hair and cloth trail the movement.
 ```
 
 ## Later

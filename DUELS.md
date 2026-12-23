@@ -187,3 +187,4 @@ progression, extra arenas or menus until this mode is finished.
 | C125 | RIME's new idle switched on (its sheet is uploaded) |
 | C126 | VOLT: hurt in the air (9 of 31 strips) |
 | C127 | VOLT: heavy attack (10 of 31 strips). It came with another head and 10 frames; tools/strip_head.py keeps the bodies, puts his own head on and picks the 8 frames |
+| C128 | VOLT: grabbed, thrown, getting up, and a better hurt in the air (13 of 31 strips): everything from prompt 1 is in |
