@@ -3401,6 +3401,7 @@ do
 			got[k] = i
 		end
 		check(not same and #got == 7, "NYX's ultimate: a different blow on every beat (" .. table.concat(got, " ") .. ")")
+		check(set.Anims.downed and set.Anims.downed.Frames[1][1] >= key.New, "NYX beaten: the downed pose, from the new drawings")
 		DuelConfig.Art.V2[8] = nil
 		SpriteSet.Reset()
 	end
