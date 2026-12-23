@@ -202,3 +202,4 @@ progression, extra arenas or menus until this mode is finished.
 | C140 | NYX's drawn taunt is in, on the same new sheet as his intro (fighter_08_new_5.png) |
 | C141 | NYX's five big pictures (pictures_08.png), waiting for their id; duel_pictures.py now clears a white page by itself |
 | C142 | NYX complete: intro, taunt and big pictures uploaded and switched on |
+| C143 | RIME, first 8 strips kept and cleaned (assets/duels/source/user/rime): walk, run, run_stop, turn, dash, apex, fall, land. Not in the game yet: they go in with the sword attacks, so his uploaded idle stays on until then. To redo: fall (sword in the wrong hand) |

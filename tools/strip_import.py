@@ -2,7 +2,8 @@
 game's format: assets/fighters/<name>/<name>_<animation>.png, 128 x 128 a frame, feet on row 120, the fighter's own
 palette, hard edges. Source: assets/duels/source/user/<name>/<name>_<animation>.png (kept as it came).
 Corrections per strip (import.json beside them): { "apex": { "zoom": 1.3, "shift": [0, 2] } }.
-Run: python3 tools/strip_import.py kage            then python3 tools/duel_fighters_v2.py"""
+Run: python3 tools/strip_import.py kage            then python3 tools/duel_fighters_v2.py
+A folder after the name: written there instead, to look at a set that is not complete yet."""
 import json, os, sys
 import numpy as np
 from PIL import Image
@@ -13,7 +14,8 @@ from duel_fighters_v2 import BRIEF, FOLDERS, FOOT, FW, ROOT
 FRAMES = {"run": 8, "turn": 2, "apex": 2, "crouch_down": 2, "crouch_block": 2, "hurt_low": 3, "getup": 4, "heavy": 8,
           "grab_start": 4, "grab_miss": 4, "grab_connect": 3, "grab_throw": 8, "grabbed": 3, "thrown": 5, "run_stop": 2,
           "hurt_air": 4, "knockback": 4, "launcher": 7, "low": 5, "sweep": 7, "air_light": 5, "air_heavy": 6, "dash_attack": 6,
-          "ability_1": 8, "ability_2": 8, "ult_start": 6, "ult_loop": 8, "ult_end": 6, "intro": 8, "taunt": 6, "timeover": 4}
+          "ability_1": 8, "ability_2": 8, "ult_start": 6, "ult_loop": 8, "ult_end": 6, "intro": 8, "taunt": 6, "timeover": 4,
+          "walk": 8, "dash": 5, "fall": 2, "land": 3, "block": 1, "victory": 6, "light_1": 5, "light_2": 6, "light_3": 7}
 
 
 def palette(name):
@@ -159,9 +161,9 @@ def made(fix, name, out, done, src):
         print(f"{name}_{anim}.png: {len(frames)} frames, put together from other strips")
 
 
-def main(name):
+def main(name, out=None):
     src = os.path.join(ROOT, "assets", "duels", "source", "user", name)
-    out = os.path.join(ROOT, "assets", "fighters", name)
+    out = out or os.path.join(ROOT, "assets", "fighters", name)
     os.makedirs(out, exist_ok=True)
     fix = {}
     if os.path.exists(os.path.join(src, "import.json")):
@@ -240,4 +242,4 @@ def main(name):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:3])
