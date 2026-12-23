@@ -47,6 +47,7 @@ def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(
             a[rim & (rgb.min(2) > 100) & (rgb.max(2) - rgb.min(2) < 24), 3] = 0
         print(f"{os.path.basename(path)}: painted background cleared; left closed in:",
               [int(c) for c in np.bincount(lab.ravel())[1:] if c > 60 and c < 4000])
+    n = len(cells) if cells else n
     pitch = a.shape[1] / n
     # "move": [[x0, y0, x1, y1, dx, dy]] = a piece of the strip as it came, set down elsewhere (an arm too long for the frame)
     for x0, y0, x1, y1, dx, dy in move:
@@ -205,6 +206,9 @@ def main(name, out=None):
     for anim, frs in done.items():
         # (a frame that came out wrong can borrow the same pose from another strip: "swap": { "7": ["sweep", 7] })
         frs = list(frs)
+        # "order": the frames the strip ends up with: a number (one of its own, from 1) or [another strip, frame]
+        if "order" in fix.get(anim, {}):
+            frs = [frs[o - 1] if isinstance(o, int) else done[o[0]][o[1] - 1] for o in fix[anim]["order"]]
         for at, (other, k) in fix.get(anim, {}).get("swap", {}).items():
             frs[int(at) - 1] = done[other][k - 1]
         f = f"{name}_{anim}.png"
