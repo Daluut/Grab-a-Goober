@@ -5131,6 +5131,9 @@ do
 	local own = DuelConfig.Art.Pictures[16]
 	local was, wasMissing = own.Id, own.Missing
 	own.Id, own.Missing = 0, { "Hurt" }
+	local without = DuelConfig.Art.Pictures[3] -- (GANTO stands in for a fighter who has none)
+	local withoutWas = without.Id
+	without.Id = 0
 	local gui = E.Instance.new("Frame")
 	local function bind(def, ctx, t)
 		local sc = Cs.Build(gui, def, 50)
@@ -5231,6 +5234,8 @@ do
 	end
 	E.__VIEWPORT(1920, 1080)
 	own.Id, own.Missing = was, wasMissing
+	without.Id = withoutWas
+	check(DuelConfig.Picture(3, "Bust") == withoutWas and withoutWas ~= 0, "GANTO's own pictures are on")
 	gui:Destroy()
 end
 -- FEEL (master plan 3.5): hit-stop by kind of hit; COUNTER, PUNISH and FIRST HIT callouts
