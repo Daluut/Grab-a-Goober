@@ -230,3 +230,4 @@ progression, extra arenas or menus until this mode is finished.
 | C168 | Short 1's comeback match kept in `tools/shorts/comeback.jsonl.xz` so the video can be made again |
 | C169 | SEIRYU: walk, run, dash and block strips saved (19 of 33) |
 | C170 | SEIRYU: hurt_air, knockback, getup and thrown strips saved (23 of 33) |
+| C171 | SEIRYU: grab_throw, grab_miss, grabbed, victory, intro, crouch_block, hurt_low and turn strips saved (31 of 33) |
