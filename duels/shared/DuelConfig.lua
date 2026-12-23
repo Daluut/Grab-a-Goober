@@ -33,7 +33,7 @@ DuelConfig.Art = {
 		[1] = { Id = 131082814986852 }, -- pictures_01.png
 		[2] = { Id = 85700091017790 }, -- pictures_02.png
 		[8] = { Id = 75588954933303 }, -- pictures_08.png
-		[9] = { Id = 0 }, -- pictures_09.png
+		[9] = { Id = 121998534773551 }, -- pictures_09.png
 		[16] = { Id = 123190414424538 }, -- pictures_16.png
 	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
@@ -354,7 +354,7 @@ DuelConfig.Roster = {
 		Kit = { Ult = "RINGING BELLS" },
 		Lore = "Her charms ring before trouble arrives, and this year they have not stopped. She came to find what is coming. ODO is her oldest friend; TESSHIN's sword makes her bells go silent, which frightens her more." },
 	{ Name = "TINK", Title = "Spark Wrench", Style = "Gauntlet brawling", Accent = rgb(200, 130, 60),
-		Kit = { Ult = "GEAR GRINDER" },
+		Kit = { Ult = "SCRAP TITAN" },
 		Lore = "Built VOLT's visor and both of his own gauntlets. Entered to show his inventions to the world, and maybe sell a few. He feels guilty about whatever that visor is doing now." },
 	{ Name = "AUREL", Title = "Sunwing Knight", Style = "Longsword", Accent = rgb(240, 200, 80),
 		Kit = { Ult = "DAWNBREAKER" },
@@ -487,12 +487,12 @@ DuelConfig.Ultimates = {
 			{ At = 0.5, Shot = { Speed = 36, Range = 10, Radius = 1, Damage = 8, Knock = 0, HitStun = 0.75, Pull = 2.4, Look = "Charm" } },
 			{ At = 1.0, Window = 0.1, Hit = { Reach = 3.6, Height = 3.6, Damage = 22, Knock = 20, KnockUp = 10, HitStun = 0.75, Final = true, Look = "Bell" } },
 		} },
-	TINK = { Startup = 0.5, Active = 0.9, Recovery = 0.6, Drive = { { 0.5, 1.4, 2 } },
-		Cues = { { At = 0, Fx = "Spark", Time = 0.5 } },
+	-- scrap flies in and locks onto his arm as one giant gauntlet: a swing across, then the smash from above
+	TINK = { Startup = 0.55, Active = 0.8, Recovery = 0.65, Drive = { { 0.5, 0.64, 1.5 }, { 0.95, 1.08, 1 } },
+		Cues = { { At = 0, Fx = "Scrap", Time = 0.5 }, { At = 1.08, Fx = "Crack", Time = 0.2, Ahead = 3.2 } },
 		Steps = {
-			{ At = 0.55, Hit = { Reach = 3.4, Height = 3.6, Damage = 8, Knock = 2, HitStun = 0.42, Look = "Piston" } },
-			{ At = 0.75, Hit = { Reach = 3.4, Height = 3.6, Damage = 8, Knock = 2, HitStun = 0.42, Look = "Piston" } },
-			{ At = 0.96, Hit = { Reach = 3.6, Height = 3.6, Damage = 18, Knock = 20, KnockUp = 10, HitStun = 0.75, Final = true, Look = "PistonBig" } },
+			{ At = 0.6, Window = 0.1, Hit = { Reach = 4.4, Height = 4, Damage = 12, Knock = 2, HitStun = 0.6, Look = "Titan" } },
+			{ At = 1.08, Window = 0.1, Hit = { Reach = 4.4, Height = 5, Damage = 22, Knock = 20, KnockUp = 14, HitStun = 0.8, Final = true, Look = "TitanBig" } },
 		} },
 	AUREL = { Startup = 0.5, Active = 0.75, Recovery = 0.75, Drive = { { 0.5, 0.85, 7.5 } }, -- a dash along the ground
 		Cues = { { At = 0, Fx = "Wings", Time = 1.25 } },
@@ -578,7 +578,7 @@ DuelConfig.UltCine = {
 		NYX = { Look = "Blast", Beats = { 0.05, 0.15, 0.25, 0.6, 0.7, 0.8, 1.05 } }, -- stutters like a bad signal
 		RIME = { Look = "IceWave", Beats = { 0.1, 0.35, 0.6, 0.85, 1.1 } }, -- even, cold cuts
 		LIN = { Look = "Charm", Beats = { 0.1, 0.4, 0.7, 0.85, 1.0 } }, -- bells that quicken
-		TINK = { Look = "Piston", Beats = { 0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95, 1.1 } }, -- a machine
+		TINK = { Look = "Titan", Beats = { 0.1, 0.4, 0.7, 1.05 } }, -- four giant blows, left and right
 		AUREL = { Look = "GoldSlash", Beats = { 0.1, 0.4, 0.7, 1.0 } }, -- four measured strokes
 		PIP = { Look = "Ink", Beats = { 0.05, 0.25, 0.4, 0.7, 0.8, 0.9, 1.0 } }, -- scribbles faster and faster
 		GRIMHOLD = { Look = "Quake", Beats = { 0.15, 0.65, 1.1 } }, -- the hammer on the anvil
@@ -626,7 +626,7 @@ function DuelConfig.StatMul(fighterId, stat)
 end
 -- BALANCE TRIM: damage dealt, on top of the stats, found with tools/duel_balance.py (CPU against CPU: docs/BALANCE.md)
 -- so nobody wins far more or less than half. Change a number, run the tool again. 1 = untouched
-DuelConfig.Trim = { KODI = 1.01, VOLT = 0.94, GANTO = 0.99, ODO = 1.15, BRAKKA = 0.93, SEIRYU = 0.85, MARLO = 1.06, NYX = 1.15, RIME = 1.15, LIN = 1.02, TINK = 1.15, AUREL = 0.97, PIP = 1.09, GRIMHOLD = 0.80, TESSHIN = 0.97, KAGE = 1.15, VESPER = 1.04 }
+DuelConfig.Trim = { KODI = 1.01, VOLT = 0.94, GANTO = 0.99, ODO = 1.15, BRAKKA = 0.93, SEIRYU = 0.85, MARLO = 1.06, NYX = 1.15, RIME = 1.15, LIN = 1.02, TINK = 1, AUREL = 0.97, PIP = 1.09, GRIMHOLD = 0.80, TESSHIN = 0.97, KAGE = 1.15, VESPER = 1.04 }
 DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as locked
 DuelConfig.RosterCols = 6
 
@@ -637,7 +637,7 @@ DuelConfig.Sfx = { Hover = 128062630497183, Move = 108561024002096, Select = 136
 	-- the abilities' own sounds (Abilities.lua, Sound): assets/duels/audio/sfx/*.ogg, from tools/duel_audio.py --abilities.
 	-- 0 = not uploaded yet: SfxStandIn plays instead
 	Claw = 0, Roar = 0, Zap = 0, Beam = 0, Palm = 0, Seed = 0, Cleave = 0, Seal = 0, Lantern = 0, Punch = 0, Blink = 0, Ice = 0,
-	Bell = 0, Piston = 0, Charge = 0, Spring = 0, Wing = 0, Ink = 0, Quake = 0, Blade = 0, Shadow = 0, Knife = 0,
+	Bell = 0, Piston = 0, Charge = 0, Rocket = 0, Wing = 0, Ink = 0, Quake = 0, Blade = 0, Shadow = 0, Knife = 0,
 	-- a counter hit, a heavy fighter landing, the combo callouts at 5 / 10 / 15 / 20 (tools/duel_audio.py --effects)
 	CounterHit = 0, LandHeavy = 0, Combo = 0,
 	-- the big moments outside a fight: level up, a new rank, a mission done, something bought, a reward claimed, a match
@@ -651,7 +651,7 @@ DuelConfig.SfxStandIn = {
 	LevelUp = { "Round", 1.2 }, RankUp = { "Ko", 1 }, Mission = { "Confirm", 1.2 }, Buy = { "Confirm", 0.9 }, Claim = { "Confirm", 1.3 }, Found = { "Round", 1 }, Tick = { "Move", 0.8 },
 	Claw = { "Swing", 1.15 }, Roar = { "Burst", 0.7 }, Zap = { "Shot", 1.35 }, Beam = { "Shot", 0.8 }, Palm = { "Swing", 0.9 }, Seed = { "Jump", 0.8 },
 	Cleave = { "Swing", 0.7 }, Seal = { "Tech", 0.8 }, Lantern = { "Throw", 1.1 }, Punch = { "Dash", 0.95 }, Blink = { "Tech", 1.3 }, Ice = { "Parry", 0.75 },
-	Bell = { "Parry", 0.95 }, Piston = { "Dash", 0.8 }, Charge = { "Tech", 0.6 }, Spring = { "Jump", 1.2 }, Wing = { "Dash", 1.15 }, Ink = { "Land", 0.8 },
+	Bell = { "Parry", 0.95 }, Piston = { "Dash", 0.8 }, Charge = { "Tech", 0.6 }, Rocket = { "Shot", 0.8 }, Wing = { "Dash", 1.15 }, Ink = { "Land", 0.8 },
 	Quake = { "GuardBreak", 0.7 }, Blade = { "Swing", 1.35 }, Shadow = { "Dash", 0.7 }, Knife = { "Swing", 1.5 },
 }
 -- SHOP: coins are earned in matches (saved per player, ServerScriptService.Duels.Profile) and spent on

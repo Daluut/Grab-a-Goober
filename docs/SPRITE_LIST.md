@@ -363,10 +363,10 @@ Prompts: `docs/sprites/tink.md`
 | air_heavy | 6 | later | 1 arched back, weapon overhead; 2 top; 3 smear; 4 IMPACT: driven straight down; 5 body follows; 6 falling pose | `tink_air_heavy.png` (768 x 128) | - | slash down | HEAVY in the air |
 | dash_attack | 6 | later | 1 low sprint; 2 shoulder drops; 3 IMPACT: full-stretch strike on the move; 4 held, sliding; 5 braking; 6 guard | `tink_dash_attack.png` (768 x 128) | - | trail | DASH + LIGHT |
 | ability_1 | 8 | later | 1 to 3 wind-up; 4 IMPACT; 5, 6 follow-through; 7, 8 recovering. The move: winds the piston up and holds it, then fires | `tink_ability_1.png` (1024 x 128) | - | yes, its own | ability 1 |
-| ability_2 | 8 | later | 1 to 3 wind-up; 4 IMPACT; 5, 6 follow-through; 7, 8 recovering. The move: a spring in the boots: a leaping uppercut | `tink_ability_2.png` (1024 x 128) | - | yes, its own | ability 2 |
-| ult_start | 6 | later | power gathering, ending in the pose just before: both gauntlets grinding round like gears, one last piston | `tink_ult_start.png` (768 x 128) | - | yes, its own | ultimate: start |
-| ult_loop | 8 | later | the middle of: both gauntlets grinding round like gears, one last piston | `tink_ult_loop.png` (1024 x 128) | - | yes, its own | ultimate: the hits (loops) |
-| ult_end | 6 | later | the last moment of: both gauntlets grinding round like gears, one last piston. Frame 2 is the impact | `tink_ult_end.png` (768 x 128) | - | yes, its own | ultimate: last blow and hold |
+| ability_2 | 8 | later | 1 to 3 wind-up; 4 IMPACT; 5, 6 follow-through; 7, 8 recovering. The move: the gauntlets shoot off his arms like rockets, one after the other | `tink_ability_2.png` (1024 x 128) | - | yes, its own | ability 2 |
+| ult_start | 6 | later | power gathering, ending in the pose just before: scrap locks onto his arm as one giant gauntlet: a swing across, then a smash from above | `tink_ult_start.png` (768 x 128) | - | yes, its own | ultimate: start |
+| ult_loop | 8 | later | the middle of: scrap locks onto his arm as one giant gauntlet: a swing across, then a smash from above | `tink_ult_loop.png` (1024 x 128) | - | yes, its own | ultimate: the hits (loops) |
+| ult_end | 6 | later | the last moment of: scrap locks onto his arm as one giant gauntlet: a swing across, then a smash from above. Frame 2 is the impact | `tink_ult_end.png` (768 x 128) | - | yes, its own | ultimate: last blow and hold |
 | intro | 8 | later | arrives in character, ends in the first idle frame | `tink_intro.png` (1024 x 128) | - | - | before round 1 |
 | taunt | 6 | later | a short teasing gesture in character | `tink_taunt.png` (768 x 128) | - | - | taunt |
 | timeover | 4 | later | looks up at the clock, shoulders drop | `tink_timeover.png` (512 x 128) | - | - | losing on time |

@@ -208,3 +208,4 @@ progression, extra arenas or menus until this mode is finished.
 | C146 | RIME: dash_attack, both abilities, ult_start, crouch_down, block, crouch_block, hurt_low and knockback kept and cleaned (26 of 40 strips) |
 | C147 | RIME: 4 of the 5 big pictures kept and cleaned (pictures_09.png, not for upload yet: the eyes are missing) |
 | C148 | RIME: all five big pictures in (pictures_09.png), waiting for their id. 14 strips still to draw |
+| C149 | TINK redesigned: E is ROCKET GAUNTLETS (fires one, then the other; replaces the anti-air), new ultimate SCRAP TITAN (scrap locks on as one giant gauntlet), PISTON PUNCH stays; rebalanced (52% over 6400 CPU bouts). RIME's big pictures switched on |

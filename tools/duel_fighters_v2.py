@@ -192,10 +192,10 @@ ULT = {
         "ult_start": [("J1", 0, .4)],
         "ult_loop": [("J1", 1, .1), ("J1", 2, .3, "hit"), ("ult_palm", 0, .2), ("ult_palm", 1, .4, "hit")],
         "ult_end": [("ult_palm", 2, .6)]},
-    "11_tink": {  # GEAR GRINDER: two piston punches, the big punch
-        "ult_start": [("J1", 0, .5)],
-        "ult_loop": [("J1", 1, .05), ("J1", 2, .15, "hit"), ("J2", 1, .05), ("J2", 2, .15, "hit"), ("J3", 2, .06), ("J3", 3, .44, "hit")],
-        "ult_end": [("J3", 4, .2), ("J3", 5, .2), ("J3", 6, .2)]},
+    "11_tink": {  # SCRAP TITAN: wound up while the scrap flies in, the swing across, the smash
+        "ult_start": [("J1", 0, .2), ("J3", 0, .35)],
+        "ult_loop": [("J1", 1, .05), ("J1", 2, .3, "hit"), ("J3", 1, .1), ("J3", 2, .08), ("J3", 3, .27, "hit")],
+        "ult_end": [("J3", 4, .2), ("J3", 5, .2), ("J3", 6, .25)]},
     "12_aurel": {  # DAWNBREAKER: wings open, a low dash along the ground, one golden slash
         "ult_start": [("J1", 0, .2), ("J2", 2, .3)],
         "ult_loop": [("dodge_forward", 1, .1), ("dodge_forward", 2, .18), ("J2", 3, .07), ("J2", 4, .4, "hit")],

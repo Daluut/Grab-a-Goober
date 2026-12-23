@@ -9,7 +9,7 @@
 	Shapes (PixelFx.Shapes): Slash (a crescent sword arc sweeping down), SlashUp (rising arc), SlashDown
 	(diving arc), Sweep (a flat arc low to the floor), Burst (an 8-point impact star), Ring (a shockwave),
 	Orb (a looping energy ball for projectiles), Streak (dash speed lines), Puff (a dust cloud).
-	For the abilities: Beam, Roar, Vine (a pillar), Wall (ice), Puddle, Static (a live wire), Seed, Lantern, Knife, Lotus,
+	For the abilities: Beam, Roar, Vine (a pillar), Wall (ice), Puddle, Static (a live wire), Seed, Lantern, Knife, Gauntlet, Lotus,
 	Gone (the outline a teleport leaves).
 	For the ultimates: Claw (three rakes), XSlash, Seal (a square stamp), Bolt (zigzag lightning), Spikes (rising
 	from the floor: ice or roots), Crack (a floor crack with chips), Hand (an open hand).
@@ -475,6 +475,28 @@ local function knife(u, v)
 	return (u <= -2 and u > -6 and math.abs(v) < 0.9) and 2 or 0
 end
 
+-- a gauntlet flying knuckles first, fire coming out of its back (f = the flame's flicker)
+local function gauntlet(u, v, f)
+	if u >= 0 and u < 8 and math.abs(v) < 5 then -- the fist: four fingers, a thumb across them
+		if u > 7 and math.abs(v) > 4 then
+			return 0
+		end
+		if u > 6.9 or math.abs(v) > 4 or u < 1 then
+			return 1
+		end
+		return u > 4 and math.abs(v % 2.5) < 0.9 and 1 or (v < -2 and 4 or v < 1.5 and 3 or 2)
+	end
+	if u >= -5 and u < 0 and math.abs(v) < 3.9 then -- the cuff, with a band round it
+		return (math.abs(v) > 2.9 or (u > -3 and u < -1.8)) and 1 or v < -1 and 3 or 2
+	end
+	local long = 4 + (f % 2) * 2.5
+	if u < -5 and u > -5 - long then
+		local w = 2.8 * (1 - (-5 - u) / long)
+		return math.abs(v) < w * 0.5 and 4 or math.abs(v) < w + 0.3 and 3 or 0
+	end
+	return 0
+end
+
 -- a lotus of light opening round the body
 local function lotus(u, v, f, x, y)
 	local R = ({ 5, 8, 10.5, 10.5, 11 })[f]
@@ -651,6 +673,7 @@ PixelFx.Shapes = {
 	Seed = { N = 12, Frames = 4, Rule = seed },
 	Lantern = { N = 14, Frames = 4, Rule = lantern },
 	Knife = { N = 16, Frames = 1, Rule = knife },
+	Gauntlet = { N = 24, Frames = 4, Rule = gauntlet },
 	Lotus = { N = 30, Zoom = 1.2, Frames = 5, Rule = lotus },
 	Gone = { N = 28, Frames = 5, Rule = gone },
 	-- the hits and the floor (big: they stand BEHIND the fighters, so what reads is what flares out round them). Foot: how

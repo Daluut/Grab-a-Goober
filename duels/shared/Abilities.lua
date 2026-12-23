@@ -191,11 +191,13 @@ Abilities.List = {
 			Steps = {
 				{ At = 0.1, Window = 0.1, Hit = { Reach = 3.7, Height = 3.6, Damage = 10, Knock = 11, KnockUp = 6, HitStun = 0.52, Look = "Piston", ChargedLook = "PistonBig" } },
 			}, Cpu = { Near = 0, Far = 5 } },
-		E = { Name = "SPRING UPPER", Kind = "Rise", Text = "A coiled jump that carries them high", Sound = "Spring", Cooldown = 4.5,
-			Startup = 0.14, Active = 0.2, Recovery = 0.34, Drive = { { 0.14, 0.34, 2 } }, Kicks = { { 0.14, 29 } },
+		E = { Name = "ROCKET GAUNTLETS", Kind = "Shot", Text = "Fires one gauntlet off his arm, then the other", Sound = "Rocket", Cooldown = 6,
+			Startup = 0.15, Active = 0.25, Recovery = 0.4, Drive = { { 0.15, 0.23, -0.5 }, { 0.36, 0.44, -0.5 } }, -- (each shot kicks him back)
+			Show = { { 0, "J1", 1, 4 }, { 0.24, "J2", 2, 6 } }, -- (stand-in, one arm then the other, until ability_2 is drawn)
 			Steps = {
-				{ At = 0.14, Window = 0.2, Hit = { Reach = 3.2, Rows = { 0.6, 6 }, Damage = 13, Knock = 4, KnockUp = 30, HitStun = 0.72, Look = "Piston" } },
-			}, Cpu = { Near = 0, Far = 3.6, Air = true } },
+				{ At = 0.15, Shot = { Speed = 32, Range = 18, Radius = 0.9, Damage = 5, Knock = 4, HitStun = 0.46, Look = "Gauntlet" } },
+				{ At = 0.36, Shot = { Speed = 36, Range = 18, Radius = 0.9, Damage = 6, Knock = 12, KnockUp = 7, HitStun = 0.5, Look = "Gauntlet" } },
+			}, Cpu = { Near = 4, Far = 14 } },
 	},
 	AUREL = {
 		Q = { Name = "SUNWING LUNGE", Kind = "Rush", Text = "A long thrust across half the stage", Sound = "Wing", Cooldown = 4.5,

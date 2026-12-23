@@ -1965,11 +1965,13 @@ Abilities.List = {
 			Steps = {
 				{ At = 0.1, Window = 0.1, Hit = { Reach = 3.7, Height = 3.6, Damage = 10, Knock = 11, KnockUp = 6, HitStun = 0.52, Look = "Piston", ChargedLook = "PistonBig" } },
 			}, Cpu = { Near = 0, Far = 5 } },
-		E = { Name = "SPRING UPPER", Kind = "Rise", Text = "A coiled jump that carries them high", Sound = "Spring", Cooldown = 4.5,
-			Startup = 0.14, Active = 0.2, Recovery = 0.34, Drive = { { 0.14, 0.34, 2 } }, Kicks = { { 0.14, 29 } },
+		E = { Name = "ROCKET GAUNTLETS", Kind = "Shot", Text = "Fires one gauntlet off his arm, then the other", Sound = "Rocket", Cooldown = 6,
+			Startup = 0.15, Active = 0.25, Recovery = 0.4, Drive = { { 0.15, 0.23, -0.5 }, { 0.36, 0.44, -0.5 } }, -- (each shot kicks him back)
+			Show = { { 0, "J1", 1, 4 }, { 0.24, "J2", 2, 6 } }, -- (stand-in, one arm then the other, until ability_2 is drawn)
 			Steps = {
-				{ At = 0.14, Window = 0.2, Hit = { Reach = 3.2, Rows = { 0.6, 6 }, Damage = 13, Knock = 4, KnockUp = 30, HitStun = 0.72, Look = "Piston" } },
-			}, Cpu = { Near = 0, Far = 3.6, Air = true } },
+				{ At = 0.15, Shot = { Speed = 32, Range = 18, Radius = 0.9, Damage = 5, Knock = 4, HitStun = 0.46, Look = "Gauntlet" } },
+				{ At = 0.36, Shot = { Speed = 36, Range = 18, Radius = 0.9, Damage = 6, Knock = 12, KnockUp = 7, HitStun = 0.5, Look = "Gauntlet" } },
+			}, Cpu = { Near = 4, Far = 14 } },
 	},
 	AUREL = {
 		Q = { Name = "SUNWING LUNGE", Kind = "Rush", Text = "A long thrust across half the stage", Sound = "Wing", Cooldown = 4.5,
@@ -2822,7 +2824,7 @@ DuelConfig.Art = {
 		[1] = { Id = 131082814986852 }, -- pictures_01.png
 		[2] = { Id = 85700091017790 }, -- pictures_02.png
 		[8] = { Id = 75588954933303 }, -- pictures_08.png
-		[9] = { Id = 0 }, -- pictures_09.png
+		[9] = { Id = 121998534773551 }, -- pictures_09.png
 		[16] = { Id = 123190414424538 }, -- pictures_16.png
 	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
@@ -3143,7 +3145,7 @@ DuelConfig.Roster = {
 		Kit = { Ult = "RINGING BELLS" },
 		Lore = "Her charms ring before trouble arrives, and this year they have not stopped. She came to find what is coming. ODO is her oldest friend; TESSHIN's sword makes her bells go silent, which frightens her more." },
 	{ Name = "TINK", Title = "Spark Wrench", Style = "Gauntlet brawling", Accent = rgb(200, 130, 60),
-		Kit = { Ult = "GEAR GRINDER" },
+		Kit = { Ult = "SCRAP TITAN" },
 		Lore = "Built VOLT's visor and both of his own gauntlets. Entered to show his inventions to the world, and maybe sell a few. He feels guilty about whatever that visor is doing now." },
 	{ Name = "AUREL", Title = "Sunwing Knight", Style = "Longsword", Accent = rgb(240, 200, 80),
 		Kit = { Ult = "DAWNBREAKER" },
@@ -3276,12 +3278,12 @@ DuelConfig.Ultimates = {
 			{ At = 0.5, Shot = { Speed = 36, Range = 10, Radius = 1, Damage = 8, Knock = 0, HitStun = 0.75, Pull = 2.4, Look = "Charm" } },
 			{ At = 1.0, Window = 0.1, Hit = { Reach = 3.6, Height = 3.6, Damage = 22, Knock = 20, KnockUp = 10, HitStun = 0.75, Final = true, Look = "Bell" } },
 		} },
-	TINK = { Startup = 0.5, Active = 0.9, Recovery = 0.6, Drive = { { 0.5, 1.4, 2 } },
-		Cues = { { At = 0, Fx = "Spark", Time = 0.5 } },
+	-- scrap flies in and locks onto his arm as one giant gauntlet: a swing across, then the smash from above
+	TINK = { Startup = 0.55, Active = 0.8, Recovery = 0.65, Drive = { { 0.5, 0.64, 1.5 }, { 0.95, 1.08, 1 } },
+		Cues = { { At = 0, Fx = "Scrap", Time = 0.5 }, { At = 1.08, Fx = "Crack", Time = 0.2, Ahead = 3.2 } },
 		Steps = {
-			{ At = 0.55, Hit = { Reach = 3.4, Height = 3.6, Damage = 8, Knock = 2, HitStun = 0.42, Look = "Piston" } },
-			{ At = 0.75, Hit = { Reach = 3.4, Height = 3.6, Damage = 8, Knock = 2, HitStun = 0.42, Look = "Piston" } },
-			{ At = 0.96, Hit = { Reach = 3.6, Height = 3.6, Damage = 18, Knock = 20, KnockUp = 10, HitStun = 0.75, Final = true, Look = "PistonBig" } },
+			{ At = 0.6, Window = 0.1, Hit = { Reach = 4.4, Height = 4, Damage = 12, Knock = 2, HitStun = 0.6, Look = "Titan" } },
+			{ At = 1.08, Window = 0.1, Hit = { Reach = 4.4, Height = 5, Damage = 22, Knock = 20, KnockUp = 14, HitStun = 0.8, Final = true, Look = "TitanBig" } },
 		} },
 	AUREL = { Startup = 0.5, Active = 0.75, Recovery = 0.75, Drive = { { 0.5, 0.85, 7.5 } }, -- a dash along the ground
 		Cues = { { At = 0, Fx = "Wings", Time = 1.25 } },
@@ -3367,7 +3369,7 @@ DuelConfig.UltCine = {
 		NYX = { Look = "Blast", Beats = { 0.05, 0.15, 0.25, 0.6, 0.7, 0.8, 1.05 } }, -- stutters like a bad signal
 		RIME = { Look = "IceWave", Beats = { 0.1, 0.35, 0.6, 0.85, 1.1 } }, -- even, cold cuts
 		LIN = { Look = "Charm", Beats = { 0.1, 0.4, 0.7, 0.85, 1.0 } }, -- bells that quicken
-		TINK = { Look = "Piston", Beats = { 0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95, 1.1 } }, -- a machine
+		TINK = { Look = "Titan", Beats = { 0.1, 0.4, 0.7, 1.05 } }, -- four giant blows, left and right
 		AUREL = { Look = "GoldSlash", Beats = { 0.1, 0.4, 0.7, 1.0 } }, -- four measured strokes
 		PIP = { Look = "Ink", Beats = { 0.05, 0.25, 0.4, 0.7, 0.8, 0.9, 1.0 } }, -- scribbles faster and faster
 		GRIMHOLD = { Look = "Quake", Beats = { 0.15, 0.65, 1.1 } }, -- the hammer on the anvil
@@ -3415,7 +3417,7 @@ function DuelConfig.StatMul(fighterId, stat)
 end
 -- BALANCE TRIM: damage dealt, on top of the stats, found with tools/duel_balance.py (CPU against CPU: docs/BALANCE.md)
 -- so nobody wins far more or less than half. Change a number, run the tool again. 1 = untouched
-DuelConfig.Trim = { KODI = 1.01, VOLT = 0.94, GANTO = 0.99, ODO = 1.15, BRAKKA = 0.93, SEIRYU = 0.85, MARLO = 1.06, NYX = 1.15, RIME = 1.15, LIN = 1.02, TINK = 1.15, AUREL = 0.97, PIP = 1.09, GRIMHOLD = 0.80, TESSHIN = 0.97, KAGE = 1.15, VESPER = 1.04 }
+DuelConfig.Trim = { KODI = 1.01, VOLT = 0.94, GANTO = 0.99, ODO = 1.15, BRAKKA = 0.93, SEIRYU = 0.85, MARLO = 1.06, NYX = 1.15, RIME = 1.15, LIN = 1.02, TINK = 1, AUREL = 0.97, PIP = 1.09, GRIMHOLD = 0.80, TESSHIN = 0.97, KAGE = 1.15, VESPER = 1.04 }
 DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as locked
 DuelConfig.RosterCols = 6
 
@@ -3426,7 +3428,7 @@ DuelConfig.Sfx = { Hover = 128062630497183, Move = 108561024002096, Select = 136
 	-- the abilities' own sounds (Abilities.lua, Sound): assets/duels/audio/sfx/*.ogg, from tools/duel_audio.py --abilities.
 	-- 0 = not uploaded yet: SfxStandIn plays instead
 	Claw = 0, Roar = 0, Zap = 0, Beam = 0, Palm = 0, Seed = 0, Cleave = 0, Seal = 0, Lantern = 0, Punch = 0, Blink = 0, Ice = 0,
-	Bell = 0, Piston = 0, Charge = 0, Spring = 0, Wing = 0, Ink = 0, Quake = 0, Blade = 0, Shadow = 0, Knife = 0,
+	Bell = 0, Piston = 0, Charge = 0, Rocket = 0, Wing = 0, Ink = 0, Quake = 0, Blade = 0, Shadow = 0, Knife = 0,
 	-- a counter hit, a heavy fighter landing, the combo callouts at 5 / 10 / 15 / 20 (tools/duel_audio.py --effects)
 	CounterHit = 0, LandHeavy = 0, Combo = 0,
 	-- the big moments outside a fight: level up, a new rank, a mission done, something bought, a reward claimed, a match
@@ -3440,7 +3442,7 @@ DuelConfig.SfxStandIn = {
 	LevelUp = { "Round", 1.2 }, RankUp = { "Ko", 1 }, Mission = { "Confirm", 1.2 }, Buy = { "Confirm", 0.9 }, Claim = { "Confirm", 1.3 }, Found = { "Round", 1 }, Tick = { "Move", 0.8 },
 	Claw = { "Swing", 1.15 }, Roar = { "Burst", 0.7 }, Zap = { "Shot", 1.35 }, Beam = { "Shot", 0.8 }, Palm = { "Swing", 0.9 }, Seed = { "Jump", 0.8 },
 	Cleave = { "Swing", 0.7 }, Seal = { "Tech", 0.8 }, Lantern = { "Throw", 1.1 }, Punch = { "Dash", 0.95 }, Blink = { "Tech", 1.3 }, Ice = { "Parry", 0.75 },
-	Bell = { "Parry", 0.95 }, Piston = { "Dash", 0.8 }, Charge = { "Tech", 0.6 }, Spring = { "Jump", 1.2 }, Wing = { "Dash", 1.15 }, Ink = { "Land", 0.8 },
+	Bell = { "Parry", 0.95 }, Piston = { "Dash", 0.8 }, Charge = { "Tech", 0.6 }, Rocket = { "Shot", 0.8 }, Wing = { "Dash", 1.15 }, Ink = { "Land", 0.8 },
 	Quake = { "GuardBreak", 0.7 }, Blade = { "Swing", 1.35 }, Shadow = { "Dash", 0.7 }, Knife = { "Swing", 1.5 },
 }
 -- SHOP: coins are earned in matches (saved per player, ServerScriptService.Duels.Profile) and spent on
@@ -4956,9 +4958,9 @@ return {
 				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 66, 20, 112, 72 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 69, 23, 125, 72 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 69, 23, 125, 72 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 26 } }, Durations = { 0.5 } },
-				ult_loop = { Loop = false, Impact = 6, Frames = { { 1, 27 }, { 1, 28 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 27 } }, Durations = { 0.05, 0.15, 0.05, 0.15, 0.06, 0.44 }, Hit = { 69, 23, 125, 72 }, Events = { [2] = { "hit" }, [4] = { "hit" }, [6] = { "hit" } } },
-				ult_end = { Loop = false, Frames = { { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.2, 0.2, 0.2 } },
+				ult_start = { Loop = false, Frames = { { 1, 26 }, { 1, 30 } }, Durations = { 0.2, 0.35 } },
+				ult_loop = { Loop = false, Impact = 5, Frames = { { 1, 27 }, { 1, 28 }, { 1, 26 }, { 1, 27 }, { 1, 27 } }, Durations = { 0.05, 0.3, 0.1, 0.08, 0.27 }, Hit = { 69, 23, 125, 72 }, Events = { [2] = { "hit" }, [5] = { "hit" } } },
+				ult_end = { Loop = false, Frames = { { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.2, 0.2, 0.25 } },
 				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
 				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
 				hurt_light = { Loop = false, Frames = { { 1, 40 }, { 1, 41 } }, Durations = { 0.0833, 0.0833 } },
@@ -5659,6 +5661,7 @@ return {
 		Crack = { "Crack", rgb(120, 104, 110), 2, 12 }, CrackShake = 2,
 		Ghost = { Count = 3, Every = 0.06, Life = 0.22, Clear = 0.35 }, -- the dodge's afterimages
 	},
+	Scrap = { Each = 4, From = 5, Size = 4, Life = 0.24 }, -- SCRAP TITAN: pieces each beat, from how far, seconds to arrive
 	Shot = { Every = 0.045, Life = 0.28, Size = 2, Drift = 1.5 }, -- a projectile's trail: a pixel each Every seconds
 	-- the arena answers: seconds, and how strong
 	Arena = { Sway = 1.4, SwayPx = 2, Heavy = 0.6, Ko = 1, Ult = 1, UltEmbers = 18, EmberTime = 3.2 },
@@ -26093,6 +26096,9 @@ Fx.UltLooks = {
 	Bell = { { "Ring", UC.Gold, 0, 0.6, 2, 14 }, { "Burst", UC.Gold, 0, 0.6, 1, 20 } },
 	Piston = { { "Burst", UC.Steam, 0, 0.6, 1, 22 } },
 	PistonBig = { { "Burst", UC.Steam, 0, 0.6, 2, 18 }, { "Puff", UC.Silver, 0, 0.2, 1, 14 } },
+	Gauntlet = { { "Burst", UC.Steam, 0, 0.6, 1, 22 }, { "Puff", UC.Silver, 0, 0.4, 1, 16 } },
+	Titan = { { "Gauntlet", UC.Steam, 0, 0.8, 3, 20 }, { "Burst", UC.Gold, 0, 0.6, 2, 20 } },
+	TitanBig = { { "Gauntlet", UC.Steam, 0, 1, 4, 14 }, { "Ring", UC.Gold, 0, 0.6, 2, 18 }, { "Crack", UC.Earth, 0, -0.4, 2, 16 } },
 	GoldSlash = { { "SlashDown", UC.Gold, 0, 0.8, 2, 18 } },
 	Ink = { { "Puff", UC.Ink, 0, 0.6, 1, 16 } },
 	InkHand = { { "Hand", UC.Ink, 0, 0.8, 2, 14 } },
@@ -26112,6 +26118,7 @@ Fx.UltShots = {
 	Knife = { "Knife", UC.Silver, 1, 20 }, KnifeBig = { "Knife", UC.Silver, 2, 20 },
 	Ink = { "Orb", UC.Ink, 2, 14 }, Blast = { "Bolt", UC.Elec, 2, 20 }, Charm = { "Orb", UC.Pink, 2, 14 },
 	Pulse = { "Bolt", UC.Elec, 1, 24 }, Seed = { "Seed", UC.Green, 1, 12 }, Lantern = { "Lantern", UC.Lamp, 1, 8 },
+	Gauntlet = { "Gauntlet", UC.Steam, 1, 20 },
 	IceWave = { "Spikes", UC.Ice, 1, 14, true }, Quake = { "Crack", UC.Earth, 2, 14, true },
 }
 -- the wind-up and follow-through cues (DuelConfig.Ultimates[..].Cues): { At, Fx, Time[, Ahead] } on the attacker.
@@ -26128,6 +26135,13 @@ local function cueAt(model, pos, face, cue)
 		Fx.Spark(at + Vector3.new(0, 1.2, 0), UC.Gold, 1, 3)
 	elseif f == "Spark" then
 		Fx.Spark(at + Vector3.new(face * 0.6, 0.6, 0), UC.Steam, 2, 7)
+	elseif f == "Scrap" then -- bolts and plates fly in from all round and meet at his arm
+		local S = FxConfig.Scrap
+		for n = 1, S.Each do
+			local a = rng:NextNumber(0, math.pi * 2)
+			local out = Vector3.new(math.cos(a), math.sin(a), 0) * S.From
+			FxPool.Bit(at + Vector3.new(face * 1.2, 0.8, 0) + out, S.Size, n % 2 == 0 and UC.Steam or UC.Silver, -out.X / S.Life, -out.Y / S.Life, 0, S.Life)
+		end
 	elseif f == "RedLine" then
 		Fx.Pixel(at + Vector3.new(face * 2.5, 0.6, 0), "Streak", UC.Red, face < 0, 1, 24)
 	elseif f == "Afterimage" then
@@ -34095,7 +34109,7 @@ return Phone
 	Shapes (PixelFx.Shapes): Slash (a crescent sword arc sweeping down), SlashUp (rising arc), SlashDown
 	(diving arc), Sweep (a flat arc low to the floor), Burst (an 8-point impact star), Ring (a shockwave),
 	Orb (a looping energy ball for projectiles), Streak (dash speed lines), Puff (a dust cloud).
-	For the abilities: Beam, Roar, Vine (a pillar), Wall (ice), Puddle, Static (a live wire), Seed, Lantern, Knife, Lotus,
+	For the abilities: Beam, Roar, Vine (a pillar), Wall (ice), Puddle, Static (a live wire), Seed, Lantern, Knife, Gauntlet, Lotus,
 	Gone (the outline a teleport leaves).
 	For the ultimates: Claw (three rakes), XSlash, Seal (a square stamp), Bolt (zigzag lightning), Spikes (rising
 	from the floor: ice or roots), Crack (a floor crack with chips), Hand (an open hand).
@@ -34561,6 +34575,28 @@ local function knife(u, v)
 	return (u <= -2 and u > -6 and math.abs(v) < 0.9) and 2 or 0
 end
 
+-- a gauntlet flying knuckles first, fire coming out of its back (f = the flame's flicker)
+local function gauntlet(u, v, f)
+	if u >= 0 and u < 8 and math.abs(v) < 5 then -- the fist: four fingers, a thumb across them
+		if u > 7 and math.abs(v) > 4 then
+			return 0
+		end
+		if u > 6.9 or math.abs(v) > 4 or u < 1 then
+			return 1
+		end
+		return u > 4 and math.abs(v % 2.5) < 0.9 and 1 or (v < -2 and 4 or v < 1.5 and 3 or 2)
+	end
+	if u >= -5 and u < 0 and math.abs(v) < 3.9 then -- the cuff, with a band round it
+		return (math.abs(v) > 2.9 or (u > -3 and u < -1.8)) and 1 or v < -1 and 3 or 2
+	end
+	local long = 4 + (f % 2) * 2.5
+	if u < -5 and u > -5 - long then
+		local w = 2.8 * (1 - (-5 - u) / long)
+		return math.abs(v) < w * 0.5 and 4 or math.abs(v) < w + 0.3 and 3 or 0
+	end
+	return 0
+end
+
 -- a lotus of light opening round the body
 local function lotus(u, v, f, x, y)
 	local R = ({ 5, 8, 10.5, 10.5, 11 })[f]
@@ -34737,6 +34773,7 @@ PixelFx.Shapes = {
 	Seed = { N = 12, Frames = 4, Rule = seed },
 	Lantern = { N = 14, Frames = 4, Rule = lantern },
 	Knife = { N = 16, Frames = 1, Rule = knife },
+	Gauntlet = { N = 24, Frames = 4, Rule = gauntlet },
 	Lotus = { N = 30, Zoom = 1.2, Frames = 5, Rule = lotus },
 	Gone = { N = 28, Frames = 5, Rule = gone },
 	-- the hits and the floor (big: they stand BEHIND the fighters, so what reads is what flares out round them). Foot: how
@@ -48190,7 +48227,7 @@ do
 	check(DuelConfig.Moves.Dash == nil and DuelConfig.Moves.Wave == nil and DuelConfig.Moves.Rise ~= nil, "the shared dash and wave are gone; RISE stays as Knockout's recovery")
 	-- the brief's names, Q then E
 	local BRIEF = { VOLT = "OVERCLOCK|VISOR BEAM", GANTO = "TEMPLE RUSH|RISING PRAYER", ODO = "SEED SHOT|SPROUT UPPER", BRAKKA = "CLEAVER CHARGE|SKYWARD CHOP", SEIRYU = "SCROLL SEAL|SAGE ASCENT",
-		MARLO = "LANTERN TOSS|STREET RUSH", NYX = "SIGNAL PULSE|STATIC HOP", LIN = "CHARM TOSS|LOTUS PALM", TINK = "PISTON PUNCH|SPRING UPPER", AUREL = "SUNWING LUNGE|RADIANT ARC", PIP = "INKBLOT|CHAPTER RUSH",
+		MARLO = "LANTERN TOSS|STREET RUSH", NYX = "SIGNAL PULSE|STATIC HOP", LIN = "CHARM TOSS|LOTUS PALM", TINK = "PISTON PUNCH|ROCKET GAUNTLETS", AUREL = "SUNWING LUNGE|RADIANT ARC", PIP = "INKBLOT|CHAPTER RUSH",
 		GRIMHOLD = "SHOCKWAVE|ANVIL DROP", TESSHIN = "IAI FLASH|THREAD CUT", KAGE = "SHADOW STEP|TWIN RISE", VESPER = "KNIFE FAN|DUSK STEP" }
 	local named = true
 	for _, r in ipairs(DuelConfig.Roster) do
@@ -48462,6 +48499,17 @@ do
 		E.__STEP(1 / 60)
 	end
 	check(lost() == 0, "SHOCKWAVE runs under a jump")
+	-- ROCKET GAUNTLETS: one, then the other; both land, and his dash stays on Q
+	fresh("TINK", 9)
+	CombatS.Special(me, 2, 1)
+	E.__STEP(0.2)
+	local rockets = E.workspace.DuelShots:GetChildren()
+	check(#rockets == 1 and rockets[1]:GetAttribute("Look") == "Gauntlet", "the first gauntlet is off (" .. #rockets .. ")")
+	E.__STEP(0.12)
+	local once = lost()
+	E.__STEP(0.5)
+	check(lost() > once and once >= 0 and #E.workspace.DuelShots:GetChildren() == 0, "the second hits as well (" .. once .. " -> " .. lost() .. ")")
+	check(MV.Q_TINK.Charge ~= nil and MV.Q_TINK.Drive[1][3] == 4, "PISTON PUNCH keeps its dash")
 	-- one use of an ability counts once for missions, however many blows it has
 	local follow = 0
 	for _, step in ipairs(MV.Q_KODI.Steps) do
@@ -48945,7 +48993,7 @@ do
 	-- VERSUS on a wide window and a tall one: the cards keep their shape, KAGE's picture fills his, the rest reach the edges
 	own.Id = 777
 	local P1, P2 = {}, {}
-	for k, id in ipairs({ 16, 9 }) do
+	for k, id in ipairs({ 16, 3 }) do
 		local r = DuelConfig.Roster[id]
 		local o = k == 1 and P1 or P2
 		o.Id, o.Name, o.Title, o.Accent, o.Dark, o.Who, o.Motif, o.C1, o.C2 = id, r.Name, r.Title, r.Accent, r.Accent, "X", r.Kit.UltFx, r.Kit.UltColor, r.Kit.UltColor2

@@ -4402,7 +4402,7 @@ do
 	check(DuelConfig.Moves.Dash == nil and DuelConfig.Moves.Wave == nil and DuelConfig.Moves.Rise ~= nil, "the shared dash and wave are gone; RISE stays as Knockout's recovery")
 	-- the brief's names, Q then E
 	local BRIEF = { VOLT = "OVERCLOCK|VISOR BEAM", GANTO = "TEMPLE RUSH|RISING PRAYER", ODO = "SEED SHOT|SPROUT UPPER", BRAKKA = "CLEAVER CHARGE|SKYWARD CHOP", SEIRYU = "SCROLL SEAL|SAGE ASCENT",
-		MARLO = "LANTERN TOSS|STREET RUSH", NYX = "SIGNAL PULSE|STATIC HOP", LIN = "CHARM TOSS|LOTUS PALM", TINK = "PISTON PUNCH|SPRING UPPER", AUREL = "SUNWING LUNGE|RADIANT ARC", PIP = "INKBLOT|CHAPTER RUSH",
+		MARLO = "LANTERN TOSS|STREET RUSH", NYX = "SIGNAL PULSE|STATIC HOP", LIN = "CHARM TOSS|LOTUS PALM", TINK = "PISTON PUNCH|ROCKET GAUNTLETS", AUREL = "SUNWING LUNGE|RADIANT ARC", PIP = "INKBLOT|CHAPTER RUSH",
 		GRIMHOLD = "SHOCKWAVE|ANVIL DROP", TESSHIN = "IAI FLASH|THREAD CUT", KAGE = "SHADOW STEP|TWIN RISE", VESPER = "KNIFE FAN|DUSK STEP" }
 	local named = true
 	for _, r in ipairs(DuelConfig.Roster) do
@@ -4674,6 +4674,17 @@ do
 		E.__STEP(1 / 60)
 	end
 	check(lost() == 0, "SHOCKWAVE runs under a jump")
+	-- ROCKET GAUNTLETS: one, then the other; both land, and his dash stays on Q
+	fresh("TINK", 9)
+	CombatS.Special(me, 2, 1)
+	E.__STEP(0.2)
+	local rockets = E.workspace.DuelShots:GetChildren()
+	check(#rockets == 1 and rockets[1]:GetAttribute("Look") == "Gauntlet", "the first gauntlet is off (" .. #rockets .. ")")
+	E.__STEP(0.12)
+	local once = lost()
+	E.__STEP(0.5)
+	check(lost() > once and once >= 0 and #E.workspace.DuelShots:GetChildren() == 0, "the second hits as well (" .. once .. " -> " .. lost() .. ")")
+	check(MV.Q_TINK.Charge ~= nil and MV.Q_TINK.Drive[1][3] == 4, "PISTON PUNCH keeps its dash")
 	-- one use of an ability counts once for missions, however many blows it has
 	local follow = 0
 	for _, step in ipairs(MV.Q_KODI.Steps) do
@@ -5157,7 +5168,7 @@ do
 	-- VERSUS on a wide window and a tall one: the cards keep their shape, KAGE's picture fills his, the rest reach the edges
 	own.Id = 777
 	local P1, P2 = {}, {}
-	for k, id in ipairs({ 16, 9 }) do
+	for k, id in ipairs({ 16, 3 }) do
 		local r = DuelConfig.Roster[id]
 		local o = k == 1 and P1 or P2
 		o.Id, o.Name, o.Title, o.Accent, o.Dark, o.Who, o.Motif, o.C1, o.C2 = id, r.Name, r.Title, r.Accent, r.Accent, "X", r.Kit.UltFx, r.Kit.UltColor, r.Kit.UltColor2

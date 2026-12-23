@@ -443,6 +443,9 @@ Fx.UltLooks = {
 	Bell = { { "Ring", UC.Gold, 0, 0.6, 2, 14 }, { "Burst", UC.Gold, 0, 0.6, 1, 20 } },
 	Piston = { { "Burst", UC.Steam, 0, 0.6, 1, 22 } },
 	PistonBig = { { "Burst", UC.Steam, 0, 0.6, 2, 18 }, { "Puff", UC.Silver, 0, 0.2, 1, 14 } },
+	Gauntlet = { { "Burst", UC.Steam, 0, 0.6, 1, 22 }, { "Puff", UC.Silver, 0, 0.4, 1, 16 } },
+	Titan = { { "Gauntlet", UC.Steam, 0, 0.8, 3, 20 }, { "Burst", UC.Gold, 0, 0.6, 2, 20 } },
+	TitanBig = { { "Gauntlet", UC.Steam, 0, 1, 4, 14 }, { "Ring", UC.Gold, 0, 0.6, 2, 18 }, { "Crack", UC.Earth, 0, -0.4, 2, 16 } },
 	GoldSlash = { { "SlashDown", UC.Gold, 0, 0.8, 2, 18 } },
 	Ink = { { "Puff", UC.Ink, 0, 0.6, 1, 16 } },
 	InkHand = { { "Hand", UC.Ink, 0, 0.8, 2, 14 } },
@@ -462,6 +465,7 @@ Fx.UltShots = {
 	Knife = { "Knife", UC.Silver, 1, 20 }, KnifeBig = { "Knife", UC.Silver, 2, 20 },
 	Ink = { "Orb", UC.Ink, 2, 14 }, Blast = { "Bolt", UC.Elec, 2, 20 }, Charm = { "Orb", UC.Pink, 2, 14 },
 	Pulse = { "Bolt", UC.Elec, 1, 24 }, Seed = { "Seed", UC.Green, 1, 12 }, Lantern = { "Lantern", UC.Lamp, 1, 8 },
+	Gauntlet = { "Gauntlet", UC.Steam, 1, 20 },
 	IceWave = { "Spikes", UC.Ice, 1, 14, true }, Quake = { "Crack", UC.Earth, 2, 14, true },
 }
 -- the wind-up and follow-through cues (DuelConfig.Ultimates[..].Cues): { At, Fx, Time[, Ahead] } on the attacker.
@@ -478,6 +482,13 @@ local function cueAt(model, pos, face, cue)
 		Fx.Spark(at + Vector3.new(0, 1.2, 0), UC.Gold, 1, 3)
 	elseif f == "Spark" then
 		Fx.Spark(at + Vector3.new(face * 0.6, 0.6, 0), UC.Steam, 2, 7)
+	elseif f == "Scrap" then -- bolts and plates fly in from all round and meet at his arm
+		local S = FxConfig.Scrap
+		for n = 1, S.Each do
+			local a = rng:NextNumber(0, math.pi * 2)
+			local out = Vector3.new(math.cos(a), math.sin(a), 0) * S.From
+			FxPool.Bit(at + Vector3.new(face * 1.2, 0.8, 0) + out, S.Size, n % 2 == 0 and UC.Steam or UC.Silver, -out.X / S.Life, -out.Y / S.Life, 0, S.Life)
+		end
 	elseif f == "RedLine" then
 		Fx.Pixel(at + Vector3.new(face * 2.5, 0.6, 0), "Streak", UC.Red, face < 0, 1, 24)
 	elseif f == "Afterimage" then

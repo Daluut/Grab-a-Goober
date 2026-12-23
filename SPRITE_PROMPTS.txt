@@ -310,8 +310,8 @@ EXTRAS (every fighter)
   STANCE A: Workshop
   STANCE B: Pistons Hot
   special1: PISTON PUNCH - a lunge across the screen, body stretched forward. Impact frame 4.
-  special2: SPRING UPPER - a rising anti-air attack, body going up. Impact frame 4.
-  ultimate: GEAR GRINDER - ult_start / ult_loop / ult_end show this.
+  special2: ROCKET GAUNTLETS - fires one gauntlet off the arm, then the other. Impact frame 4.
+  ultimate: SCRAP TITAN - ult_start / ult_loop / ult_end show this.
   projectile.png needed: no
 
   Example, filled in:

@@ -204,7 +204,7 @@ Pixel art sprite strip of this exact character for a 2D fighting game. Same face
 8 frames, 1024 x 128. Used for: ability 2. Victim sprite: -. Effect sheet: yes, its own.
 
 ```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: ability_2, 8 frames. Poses: 1 to 3 wind-up; 4 IMPACT; 5, 6 follow-through; 7, 8 recovering. The move: a spring in the boots: a leaping uppercut. Wind-up, one exaggerated impact pose, follow-through; hair and cloth trail the movement.
+Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: ability_2, 8 frames. Poses: 1 to 3 wind-up; 4 IMPACT; 5, 6 follow-through; 7, 8 recovering. The move: the gauntlets shoot off his arms like rockets, one after the other. Wind-up, one exaggerated impact pose, follow-through; hair and cloth trail the movement.
 ```
 
 ### tink_ult_start.png
@@ -212,7 +212,7 @@ Pixel art sprite strip of this exact character for a 2D fighting game. Same face
 6 frames, 768 x 128. Used for: ultimate: start. Victim sprite: -. Effect sheet: yes, its own.
 
 ```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: ult_start, 6 frames. Poses: power gathering, ending in the pose just before: both gauntlets grinding round like gears, one last piston. Wind-up, one exaggerated impact pose, follow-through; hair and cloth trail the movement.
+Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: ult_start, 6 frames. Poses: power gathering, ending in the pose just before: scrap locks onto his arm as one giant gauntlet: a swing across, then a smash from above. Wind-up, one exaggerated impact pose, follow-through; hair and cloth trail the movement.
 ```
 
 ### tink_ult_loop.png
@@ -220,7 +220,7 @@ Pixel art sprite strip of this exact character for a 2D fighting game. Same face
 8 frames, 1024 x 128. Used for: ultimate: the hits (loops). Victim sprite: -. Effect sheet: yes, its own.
 
 ```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: ult_loop, 8 frames. Poses: the middle of: both gauntlets grinding round like gears, one last piston. Wind-up, one exaggerated impact pose, follow-through; hair and cloth trail the movement.
+Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: ult_loop, 8 frames. Poses: the middle of: scrap locks onto his arm as one giant gauntlet: a swing across, then a smash from above. Wind-up, one exaggerated impact pose, follow-through; hair and cloth trail the movement.
 ```
 
 ### tink_ult_end.png
@@ -228,7 +228,7 @@ Pixel art sprite strip of this exact character for a 2D fighting game. Same face
 6 frames, 768 x 128. Used for: ultimate: last blow and hold. Victim sprite: -. Effect sheet: yes, its own.
 
 ```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: ult_end, 6 frames. Poses: the last moment of: both gauntlets grinding round like gears, one last piston. Frame 2 is the impact. Wind-up, one exaggerated impact pose, follow-through; hair and cloth trail the movement.
+Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: ult_end, 6 frames. Poses: the last moment of: scrap locks onto his arm as one giant gauntlet: a swing across, then a smash from above. Frame 2 is the impact. Wind-up, one exaggerated impact pose, follow-through; hair and cloth trail the movement.
 ```
 
 ### tink_intro.png
