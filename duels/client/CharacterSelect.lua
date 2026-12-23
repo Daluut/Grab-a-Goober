@@ -289,18 +289,7 @@ function CharacterSelect.Build(router, stage)
 			end
 		end)
 		tile.Activated:Connect(function()
-			if router.Current ~= "Select" or self.Locked then
-				return
-			end
-			if self.Cursor ~= n then
-				self:SetCursor(n) -- touch: first tap previews
-				self.TapAt, self.TapKey = os.clock(), n
-			elseif self.Intent == "choose" and Kit.TouchOnly() then
-				-- MOBILE GALLERY: a fighter is starred only by a quick double tap, never by a slow second tap
-				self:DoubleTap()
-			else
-				self:Confirm()
-			end
+			self:Tap(n)
 		end)
 		self.Tiles[n] = t
 	end
@@ -692,6 +681,38 @@ function CharacterSelect.Build(router, stage)
 		self:SetCursor(r * COLS + c + 1)
 	end
 
+	-- a tile pressed, here or on the phone's page (MobileSelect)
+	function self:Tap(n)
+		if router.Current ~= "Select" or self.Locked then
+			return
+		end
+		if self.Cursor ~= n then
+			self:SetCursor(n) -- touch: first tap previews
+			self.TapAt, self.TapKey = os.clock(), n
+		elseif self.Intent == "choose" and Kit.TouchOnly() then
+			-- MOBILE GALLERY: a fighter is starred only by a quick double tap, never by a slow second tap
+			self:DoubleTap()
+		else
+			self:Confirm()
+		end
+	end
+
+	-- the animations that show move i of the fighter under the cursor, in order (nil: no fighter there)
+	function self:MoveShow(i)
+		local row = self.AbilityRows[i]
+		if not row or not row.Kind or self.Locked then
+			return nil
+		end
+		local list = i == 3 and { "victory", "attack" } or { "attack" }
+		if FighterArt.V2(self.Fighter.Fighter) then -- the sharp art plays the move just as a fight does
+			list = i == 3 and { "ult_start", "ult_loop", "ult_end" } or { "move:" .. row.Kind }
+			if Moves.Start(row.Kind) ~= row.Kind then
+				table.insert(list, 1, "move:" .. Moves.Start(row.Kind))
+			end
+		end
+		return list
+	end
+
 	-- the showcase fighter shows a move: the card lights up and the fighter plays the move's animation
 	function self:Preview(i)
 		local row = self.AbilityRows[i]
@@ -713,14 +734,7 @@ function CharacterSelect.Build(router, stage)
 			self.Bio.Text = mv.Text .. "."
 			self.LoreAt, self.Bio.MaxVisibleGraphemes = os.clock(), -1
 		end
-		local list = i == 3 and { "victory", "attack" } or { "attack" }
-		if FighterArt.V2(self.Fighter.Fighter) then -- the sharp art plays the move just as a fight does
-			list = i == 3 and { "ult_start", "ult_loop", "ult_end" } or { "move:" .. row.Kind }
-			if Moves.Start(row.Kind) ~= row.Kind then
-				table.insert(list, 1, "move:" .. Moves.Start(row.Kind))
-			end
-		end
-		FighterArt.Play(self.Fighter, table.unpack(list))
+		FighterArt.Play(self.Fighter, table.unpack(self:MoveShow(i)))
 		self.TauntAt = os.clock() + CharacterSelect.TauntEvery
 	end
 
@@ -882,6 +896,15 @@ function CharacterSelect.Build(router, stage)
 		if i == 2 and not it then
 			return
 		end
+		self:WearSkin(it)
+	end
+
+	-- a skin (nil: their own colours) looked at, and worn if it is yours
+	function self:WearSkin(it)
+		local r = Roster[self.Cursor]
+		if not r then
+			return
+		end
 		self.SkinView = it and it.Id or nil
 		local worn = CharacterSelect.WornSkin(r.Name)
 		local net = router.Net
@@ -1021,7 +1044,6 @@ function CharacterSelect.Build(router, stage)
 			return
 		end
 		self.LaidFor = st
-		self.Phone = Kit.Compact() -- (a phone: Phone.lua places the panels)
 		local vp = st
 		local gridW = 0.43
 		local top = 0.11
@@ -1033,28 +1055,22 @@ function CharacterSelect.Build(router, stage)
 		else
 			H = W / aspect
 		end
-		if not self.Phone then
-			self.Grid.Position = UDim2.fromScale(0.03, top)
-			self.Grid.Size = UDim2.fromScale(W / vp.X, H / vp.Y)
-		end
+		self.Grid.Position = UDim2.fromScale(0.03, top)
+		self.Grid.Size = UDim2.fromScale(W / vp.X, H / vp.Y)
 		local below = top + H / vp.Y
 		local colW = math.max(W / vp.X, 0.3)
 		local L = { MastY = below + 0.02, SkinY = below + 0.085, InfoX = 0.715, InfoY = 0.11, ColW = colW }
 		self.L = L
 		-- the showcase: between the left column and the info panel, nearly the full height
-		local left = self.Phone and 0.55 or 0.03 + colW + 0.02
-		if self.Phone then
-			L.InfoX = 0.7
-		else
-			self.MasteryBox.Size = UDim2.fromScale(colW - 0.01, 0.055)
-			self.MasteryBox.Position = UDim2.fromScale(0.035, L.MastY)
-			self.SkinBox.Size = UDim2.fromScale(colW - 0.01, 0.06)
-			self.SkinBox.Position = UDim2.fromScale(0.035, L.SkinY)
-			self.Info.Size = UDim2.fromScale(0.26, 0.78)
-			self.Info.Position = UDim2.fromScale(L.InfoX, L.InfoY)
-			self.ShowBox.Position = UDim2.fromScale(left, 0.09)
-			self.ShowBox.Size = UDim2.fromScale(L.InfoX - 0.015 - left, 0.86)
-		end
+		local left = 0.03 + colW + 0.02
+		self.MasteryBox.Size = UDim2.fromScale(colW - 0.01, 0.055)
+		self.MasteryBox.Position = UDim2.fromScale(0.035, L.MastY)
+		self.SkinBox.Size = UDim2.fromScale(colW - 0.01, 0.06)
+		self.SkinBox.Position = UDim2.fromScale(0.035, L.SkinY)
+		self.Info.Size = UDim2.fromScale(0.26, 0.78)
+		self.Info.Position = UDim2.fromScale(L.InfoX, L.InfoY)
+		self.ShowBox.Position = UDim2.fromScale(left, 0.09)
+		self.ShowBox.Size = UDim2.fromScale(L.InfoX - 0.015 - left, 0.86)
 		-- the diagonal band sits behind the fighter, centred on the showcase. It leans 8 degrees and its outer
 		-- 22% each side is faded out, so its visible part ends before the info panel even at the top of the screen
 		-- (it used to be 1.5x the showcase and lean 14 degrees, and ran into the name banner)
@@ -1091,6 +1107,12 @@ function CharacterSelect.Build(router, stage)
 		end
 		-- key hints: only with a keyboard
 		self.HintText.Visible = not Kit.TouchOnly()
+		for _, b in ipairs({ self.BackBtn, self.ConfirmBtn, self.FavBtn }) do
+			local cap = b:FindFirstChild("KeyCap")
+			if cap then
+				cap.Visible = not Kit.TouchOnly()
+			end
+		end
 		self.HintText.Size = UDim2.fromScale(math.min(colW, 0.34), 0.034)
 	end
 
@@ -1107,16 +1129,6 @@ function CharacterSelect.Build(router, stage)
 		end
 		local e = now - (self.T0 or now - 10)
 		local L = self.L or {}
-		if self.Phone then
-			e = math.max(e, 1)
-			self.Settled = true
-			for i, t in ipairs(self.Tiles) do
-				if not self.PhoneTiles then
-					t.Scale.Scale = i == self.Cursor and 1.1 or 1
-				end
-			end
-			self.PhoneTiles = true
-		end
 		if e < 1 then -- ENTRANCE: the info panel slides in from the right, the bars from the left, tiles pop up
 			local ti = outCubic(e / 0.4)
 			self.Info.Position = UDim2.fromScale((L.InfoX or 0.715) + 0.32 * (1 - ti), L.InfoY or 0.11)

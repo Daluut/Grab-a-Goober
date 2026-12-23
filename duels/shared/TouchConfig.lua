@@ -17,13 +17,13 @@ local T = {
 		Emote = { Side = "L", X = 0.095, Y = 0.42, D = 0.15, Text = "EMOTE", Icon = "Wave", Color = "Gold", Hidden = true }, -- (only with an emote equipped)
 		Light = { Side = "R", X = 0.15, Y = 0.165, D = 0.22, Text = "LIGHT", Icon = "Fist", Color = "Red", Swipe = true },
 		Heavy = { Side = "R", X = 0.345, Y = 0.1, D = 0.155, Text = "HEAVY", Icon = "Heavy", Color = "Gold", Swipe = true },
-		Block = { Side = "R", X = 0.505, Y = 0.085, D = 0.15, Text = "BLOCK", Icon = "Shield", Color = "Cyan" },
+		Block = { Side = "R", X = 0.51, Y = 0.09, D = 0.15, Text = "BLOCK", Icon = "Shield", Color = "Cyan" },
 		Dodge = { Side = "R", X = 0.315, Y = 0.265, D = 0.15, Text = "DASH", Icon = "Dash", Color = "Paper" },
-		Grab = { Side = "R", X = 0.475, Y = 0.235, D = 0.15, Text = "GRAB", Icon = "Grab", Color = "Paper" },
+		Grab = { Side = "R", X = 0.675, Y = 0.09, D = 0.15, Text = "GRAB", Icon = "Grab", Color = "Paper" },
 		Ability1 = { Side = "R", X = 0.155, Y = 0.355, D = 0.15, Text = "Q", Icon = "Dash", Color = "Cyan" },
 		Ability2 = { Side = "R", X = 0.31, Y = 0.42, D = 0.15, Text = "E", Icon = "Wave", Color = "Cyan" },
 		Ultimate = { Side = "R", X = 0.095, Y = 0.515, D = 0.16, Text = "R", Icon = "Star", Color = "Gold" },
-		Burst = { Side = "R", X = 0.6, Y = 0.345, D = 0.15, Text = "BURST", Icon = "Burst", Color = "Red", Hidden = true }, -- (only while it can be used)
+		Burst = { Side = "R", X = 0.485, Y = 0.255, D = 0.15, Text = "BURST", Icon = "Burst", Color = "Red", Hidden = true }, -- (only while it can be used)
 	},
 	Text = 0.036, -- the names, share of a unit (never under MinText pixels)
 	MinText = 14,

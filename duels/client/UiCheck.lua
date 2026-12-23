@@ -34,12 +34,7 @@ function UiCheck.TextPixels(t)
 		cap = c.MaxTextSize
 	end
 	local size = math.min(h, cap, 100)
-	if not t.TextWrapped then
-		for line in string.gmatch(t.Text, "[^\n]+") do
-			size = math.min(size, w / math.max(utf8.len(line) or #line, 1))
-		end
-		return size
-	end
+	-- (scaled text always wraps in Roblox; a word too long for the box would be broken in two)
 	while size > 1 do
 		local lines, at = 1, 0
 		local fits = true
@@ -137,7 +132,7 @@ function UiCheck.Scan(root, opts)
 		end
 		for _, c in ipairs(o:GetChildren()) do
 			if c:IsA("GuiObject") then
-				local s = walk(c, solids, back, rolls or o:IsA("ScrollingFrame"))
+				local s = walk(c, solids, back, rolls or o:IsA("ScrollingFrame") or o:GetAttribute("Rolls") == true)
 				seen.Words += s.Words
 				seen.Icon += s.Icon
 				seen.Hidden += s.Hidden

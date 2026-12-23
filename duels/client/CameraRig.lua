@@ -61,7 +61,9 @@ function CameraRig.View()
 	local height = vp.Y * step
 	local dist = height / 2 / math.tan(math.rad(Cam.FieldOfView) / 2)
 	-- the floor on a whole screen row; an odd screen size puts the centre between two pixels
-	local floorRow = math.floor(vp.Y * (1 - Cam.FloorAt) + 0.5)
+	-- (a phone: the floor a little higher, so the fighters stand over the thumb buttons, as far as its painting goes down)
+	local at = vp.Y < 560 and math.max(Cam.FloorAt, math.min(Cam.PhoneFloorAt, Cam.PhoneFloorRows * s / vp.Y)) or Cam.FloorAt
+	local floorRow = math.floor(vp.Y * (1 - at) + 0.5)
 	local centerY = A.FloorY + (floorRow - vp.Y / 2) * step
 	-- pan: follow the fighters, never past the stage's edges
 	local cols = vp.X / s

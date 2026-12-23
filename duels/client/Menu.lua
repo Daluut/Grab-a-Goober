@@ -62,6 +62,10 @@ local ReportScreen = require(script.Parent:WaitForChild("ReportScreen"))
 local RewardBox = require(script.Parent:WaitForChild("RewardBox"))
 local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
 local PlayScreen = require(script.Parent:WaitForChild("PlayScreen"))
+local Mobile = require(script.Parent:WaitForChild("Mobile"))
+for _, page in ipairs({ "MobileHome", "MobilePlay", "MobileSelect" }) do -- (each registers itself with Mobile)
+	require(script.Parent:WaitForChild(page))
+end
 
 local Input = require(script.Parent:WaitForChild("Input"))
 
@@ -475,7 +479,7 @@ local function buildGame()
 				local k = Phone.Fit(b.Parent.AbsoluteSize)
 				b.Position = UDim2.new(0.5, (i % 2 == 1 and -147 or 147) * k, 0.5, (74 + math.floor((i - 1) / 2) * 54 - 180) * k)
 				b.Size = UDim2.fromOffset(282 * k, 49 * k)
-				Phone.WholeWords(b.Label, 9999, 15 * k) -- (every row's words the same size)
+				Phone.WholeWords(b.Label, 15 * k) -- (every row's words the same size)
 				b.Label.Position, b.Label.Size = UDim2.fromScale(0.03, 0.3), UDim2.fromScale(0.94, 0.4)
 				continue
 			end
@@ -516,6 +520,13 @@ local function swap(name, arg)
 		Kit.enter(box)
 	end
 	Phone.Apply(name, s and s.Frame)
+	local page = s and s.Frame and Mobile.Open(name, s, Menu)
+	if page and page.Show then
+		page.Show()
+	end
+	if page then
+		page.Step(os.clock())
+	end
 end
 
 function Menu.Go(name, arg)
@@ -759,7 +770,6 @@ function Menu.Init(remote)
 	Confirm.Build(over)
 	toast = Kit.text(over, { Name = "Toast", Text = "", Visible = false, TextColor3 = C.Gold, BackgroundTransparency = 0.15, BackgroundColor3 = C.Ink, ZIndex = 40, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.86, 0.042) })
 
-	Phone.Watch("Queue", over.QueueBox)
 	Phone.Watch("Report", over.Report.Box)
 	Phone.Watch("Confirm", over.Confirm.Box)
 	if Kit.SafeInsets then -- the fight and the windows over it use the whole phone too
@@ -911,10 +921,15 @@ function Menu.Init(remote)
 		Quality.Step(now - (Menu.LastStep or now), Menu.Current == "Game")
 		Menu.LastStep = now
 		local sc = Menu.Screens[Menu.Current]
-		if sc and sc.Step then
-			sc:Step(now)
+		local page = sc and sc.Frame and Mobile.Open(Menu.Current, sc, Menu) -- (a phone's own page, or nil)
+		if page then
+			page.Step(now)
+		else
+			if sc and sc.Step then
+				sc:Step(now)
+			end
+			Menu.Letterbox(sc and sc.Frame)
 		end
-		Menu.Letterbox(sc and sc.Frame)
 		local cam = workspace.CurrentCamera
 		local view = cam and cam.ViewportSize
 		if now >= (Menu.NextPhone or 0) or view ~= Menu.LaidView then -- (at once when the window or a foldable changes)

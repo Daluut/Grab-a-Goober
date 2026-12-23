@@ -298,6 +298,8 @@ DuelConfig.Camera = {
 	MinRows = 200, -- at least this many art pixels of height on screen; the scale is the biggest whole number that keeps them
 	FieldOfView = 30,
 	FloorAt = 0.22,
+	PhoneFloorAt = 0.29, -- on a phone, while the floor's picture still reaches the bottom edge:
+	PhoneFloorRows = 54, -- art pixels of floor under the fighters' feet
 }
 
 -- The roster, in DuelSheet.Fighters order (the user's own character drawings, cut by tools/cut_roster.py).

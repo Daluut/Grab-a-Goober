@@ -44,9 +44,7 @@ function Kit.text(parent, props)
 	for k, v in pairs(props) do
 		t[k] = v
 	end
-	if Kit.LargeText then
-		Kit.sizeText(t)
-	end
+	Kit.watchWords(t)
 	return t
 end
 
@@ -57,9 +55,7 @@ function Kit.prose(parent, props)
 		t[k] = v
 	end
 	t:SetAttribute("Prose", true)
-	if Kit.LargeText then
-		Kit.sizeText(t)
-	end
+	Kit.watchWords(t)
 	return t
 end
 
@@ -661,23 +657,56 @@ end
 -- the screen's height, so the group stays even on a phone too.
 Kit.ViewScale = 1
 local capped = setmetatable({}, { __mode = "k" })
+-- how wide one letter of its font is, as a share of the text size (the pixel font: every letter 1)
+local function letter(t)
+	return (t:GetAttribute("Prose") or Kit.PlainFont) and 0.72 or 1
+end
 local function sizeText(t)
 	local c = t:FindFirstChild("A11yText")
-	local cap = t:GetAttribute("MaxText")
-	local large = Kit.LargeText and t.TextScaled
-	if large or cap then
+	local cap, px = t:GetAttribute("MaxText"), t:GetAttribute("MaxPx")
+	local a = t.AbsoluteSize
+	local most, large = 100, Kit.LargeText and t.TextScaled
+	if px then
+		most = px
+	elseif cap then
+		most = math.max(math.floor(cap * Kit.ViewScale + 0.5), Kit.Compact() and 15 or 1)
+	end
+	-- WHOLE WORDS: scaled text always wraps, and Roblox breaks a word that is too long for the label over two lines:
+	-- the longest word has to fit on one
+	if t.TextScaled and a.X > 0 then
+		local longest = 1
+		for word in string.gmatch(t.Text, "%S+") do
+			longest = math.max(longest, utf8.len(word) or #word)
+		end
+		most = math.min(most, math.max(6, math.floor(a.X / longest / letter(t))))
+	end
+	if t.TextScaled and (large or most < (a.Y > 0 and math.min(100, a.Y) or 100)) or cap or px then
 		if not c then
 			c = Instance.new("UITextSizeConstraint")
 			c.Name = "A11yText"
 			c.Parent = t
 		end
-		local low = large and Kit.MinText or 1
-		c.MinTextSize = low
-		c.MaxTextSize = cap and math.max(math.floor(cap * Kit.ViewScale + 0.5), low, Kit.Compact() and 15 or 1) or 100
+		local low = large and math.min(Kit.MinText, most) or 1
+		if c.MinTextSize ~= low or c.MaxTextSize ~= most then
+			c.MinTextSize = 1 -- (never above the new most, not even for a moment)
+			c.MaxTextSize = most
+			c.MinTextSize = low
+		end
 	elseif c then
 		c:Destroy()
 	end
 end
+local function watchWords(t)
+	local function again()
+		if t.TextScaled then
+			sizeText(t)
+		end
+	end
+	t:GetPropertyChangedSignal("AbsoluteSize"):Connect(again)
+	t:GetPropertyChangedSignal("Text"):Connect(again)
+	again()
+end
+Kit.watchWords = watchWords
 -- cap one label (or every text under a frame) at px pixels tall on a 1080-high screen
 function Kit.cap(target, px)
 	local list = { target }
@@ -713,25 +742,20 @@ end
 local function watchView()
 	local cam = workspace.CurrentCamera
 	local h = cam and cam.ViewportSize.Y or 0
-	if h >= 100 and h ~= Kit.ViewHeight then
+	local w = h >= 100 and cam.ViewportSize.X or 0
+	if h >= 100 and (h ~= Kit.ViewHeight or w ~= Kit.ViewWidth) then
+		Kit.ViewWidth = w
 		Kit.setViewHeight(h)
 	end
 end
 pcall(watchView)
 Kit.sizeText = sizeText
 
--- a cap in real pixels for one label (Phone.WholeWords); the same single constraint as Kit.cap
+-- a cap in real pixels for one label (Phone: words in a row stay one size); nil takes it away
 function Kit.wordCap(t, px)
-	local c = t:FindFirstChild("A11yText")
-	if not c then
-		c = Instance.new("UITextSizeConstraint")
-		c.Name = "A11yText"
-		c.Parent = t
-	end
-	local low = math.min(Kit.LargeText and Kit.MinText or 1, px)
-	if c.MaxTextSize ~= px or c.MinTextSize ~= low then
-		c.MinTextSize = low
-		c.MaxTextSize = px
+	if t:GetAttribute("MaxPx") ~= px then
+		t:SetAttribute("MaxPx", px)
+		sizeText(t)
 	end
 end
 
@@ -872,11 +896,13 @@ function Kit.Insets()
 	end
 end
 
--- PHONE LAYOUT: a short screen (a phone held sideways), or any device with a touch screen and no keyboard (a tablet),
--- gets the touch layouts: bigger rows and buttons, room for Roblox's buttons in the top-left corner, no key hints
+-- THE MOBILE UI (Mobile.lua, Phone.lua): a screen too small for the regular one. A phone held sideways, a small window,
+-- or a touch screen so narrow that a 16:9 page on it would be as small (a phone that unfolds). Tablets and computers
+-- have the regular UI; a tablet has the touch buttons in a fight, and no key hints (Kit.TouchOnly)
+Kit.SmallScreen = 560 -- pixels high
 function Kit.Compact()
 	local h = Kit.ViewHeight or 1080
-	return h > 0 and (h < 560 or Kit.TouchOnly())
+	return h > 0 and (h < Kit.SmallScreen or (Kit.TouchOnly() and (Kit.ViewWidth or 1920) * 9 / 16 < Kit.SmallScreen))
 end
 function Kit.TouchOnly()
 	local ok, v = pcall(function()

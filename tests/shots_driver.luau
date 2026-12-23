@@ -253,6 +253,7 @@ function SHOT(tag, E, player)
 	local guis = {}
 	for _, g in ipairs(player.PlayerGui:GetChildren()) do
 		if g.ClassName == "ScreenGui" and g.Enabled ~= false then
+			E.__RESIZED(g)
 			table.insert(guis, g)
 		end
 	end

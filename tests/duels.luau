@@ -1006,7 +1006,7 @@ check(not sp1.Visible, "a spark from the future never shows")
 for _, vp in ipairs({ { 1920, 1080 }, { 1366, 768 }, { 1600, 764 }, { 844, 390 } }) do
 	E.__VIEWPORT(vp[1], vp[2])
 	E.__STEP(0.05)
-	local im = msr.Showcase.Bout.Fighter
+	local im = vp[2] < 560 and Menu.Screens.Main.Frame.Mobile.Showcase.Bout.Fighter or msr.Showcase.Bout.Fighter
 	local sz, ap = im.AbsoluteSize, im.AbsolutePosition
 	local sc = sz.Y / Sheet.FrameH
 	check(sc >= 1 and sc == math.floor(sc) and sz.X == Sheet.FrameW * sc and ap.X == math.floor(ap.X) and ap.Y == math.floor(ap.Y), vp[1] .. "x" .. vp[2] .. ": exhibition fighters at a whole-number scale (" .. sc .. ")")
@@ -1880,7 +1880,7 @@ do
 		check(box:FindFirstChild("Hint") and box.Hint.Cap1.K.Text == "ARROWS" and box.Btn_BACK.KeyCap.K.Text == "BKSP", "PLAY: keycap hints and a BACK button")
 		E.__VIEWPORT(844, 390)
 		E.__STEP(0.1)
-		check(not pb.Btn_ARCADE.Desc.Visible and pb.Btn_ARCADE.Label.Visible, "PLAY on a phone: the tiles keep just their names")
+		check(not ps.Frame.Stage.Visible and ps.Frame.Mobile.Visible, "PLAY on a phone: its own page, not the big one made small")
 		E.__VIEWPORT(1920, 1080)
 		E.__STEP(0.1)
 		check(pb.Btn_ARCADE.Desc.Visible, "PLAY on a big screen: the tiles say what they are")
@@ -7753,6 +7753,7 @@ do
 		looks += 1
 		for _, g in ipairs(pg:GetChildren()) do
 			if g:IsA("ScreenGui") and g.Enabled then
+				E.__RESIZED(g)
 				for _, p in ipairs(UC.Scan(g, { Text = 14, Touch = 48 })) do
 					table.insert(bad, where .. ": " .. p.Kind .. " " .. p.Path .. " " .. p.Info)
 				end
@@ -7765,7 +7766,7 @@ do
 		E.__STEP(0.1)
 		return w .. "x" .. h .. " "
 	end
-	for _, v in ipairs({ { 640, 360 }, { 667, 375 }, { 932, 430 }, { 1024, 768 }, { 853, 711 } }) do -- (the last: a phone that unfolds)
+	for _, v in ipairs({ { 640, 360 }, { 667, 375 }, { 932, 430 }, { 853, 711 } }) do -- (the last: a phone that unfolds)
 		local at = view(v[1], v[2])
 		local small = v[2] < 500
 		for _, name in ipairs({ "Main", "Play", "Select", "MapSelect", "Progress", "Profile", "Settings", "Boards", "Rank", "Party", "Shop", "Season", "Mastery" }) do
@@ -7786,15 +7787,25 @@ do
 			end
 		end
 	end
-	-- a tablet does not blow the phone pages up to fill it; the fight's bars sit at its top, PAUSE in its corner
+	-- a tablet has the regular UI, not the mobile one; its words can be read and its buttons pressed
 	do
-		local PhoneM = env.require(cfolder.Phone)
-		view(1180, 820)
-		Menu.Busy = false
-		Menu.Go("Progress")
-		E.__STEP(1.2)
+		for _, v in ipairs({ { 1024, 768 }, { 1180, 820 } }) do
+			local at = "tablet " .. view(v[1], v[2])
+			check(not K.Compact(), at .. "has the regular UI")
+			local small, worst = 0, ""
+			for _, name in ipairs({ "Main", "Play", "Select", "MapSelect", "Progress", "Profile", "Settings", "Boards", "Rank", "Party", "Shop", "Season", "Mastery" }) do
+				Menu.Busy = false
+				Menu.Go(name)
+				E.__STEP(1.2)
+				E.__RESIZED(pg.DuelMenu)
+				for _, p in ipairs(UC.Scan(pg.DuelMenu, { Text = 5.5, Touch = 20 })) do
+					small += 1
+					worst = p.Kind .. " " .. p.Path .. " " .. p.Info
+				end
+			end
+			check(small == 0, at .. "every page of the regular UI can be read and pressed (" .. small .. ") " .. worst)
+		end
 		local pb = Menu.Screens.Progress.Frame.Stage.Box
-		check(pb.AbsoluteSize.X <= PhoneM.W * PhoneM.Most + 1 and pb.Btn_BACK.AbsoluteSize.Y <= 48 * PhoneM.Most + 1, "tablet: a page keeps its size, in the middle (" .. pb.AbsoluteSize.X .. "x" .. pb.AbsoluteSize.Y .. ")")
 		view(844, 390)
 		Menu.Busy = false
 		Menu.Go("Progress")
@@ -7842,7 +7853,9 @@ do
 				Menu.Go(name)
 				E.__STEP(1.2)
 				look(at .. name)
-				local st = Menu.Screens[name].Frame.Stage
+				local own = Menu.Screens[name].Frame:FindFirstChild("Mobile")
+				check((own ~= nil) == (name == "Main" or name == "Play" or name == "Select") and (own == nil or own.Visible and not Menu.Screens[name].Frame.Stage.Visible), at .. name .. ": the phone's own page")
+				local st = own or Menu.Screens[name].Frame.Stage
 				check(st.AbsoluteSize.X >= (w - 2 * side) * 0.98 and st.AbsolutePosition.Y <= 1 and st.AbsoluteSize.Y >= (h - foot) * 0.98, at .. name .. " fills it from side to side and top to bottom")
 				-- nothing with words or a press sits under Roblox's buttons
 				local under
@@ -7868,8 +7881,10 @@ do
 			PhoneM.Step()
 			local top = pg.DuelHud.Top
 			local b1, b2 = top.Bar1, top.Bar2
-			check(b1.AbsolutePosition.X >= side + 206 and b1.AbsoluteSize.X >= 90 and math.abs(b1.AbsoluteSize.X - b2.AbsoluteSize.X) < 1, at .. "the health bars are clear of Roblox's buttons, long and equal (" .. b1.AbsoluteSize.X .. ")")
-			check(math.abs(top.Portrait1.AbsoluteSize.X - top.Portrait1.AbsoluteSize.Y) < 1 and top.Portrait1.AbsolutePosition.Y >= b1.AbsolutePosition.Y + b1.AbsoluteSize.Y, at .. "the portraits stay square, under the bars " .. top.Portrait1.AbsoluteSize.X .. "x" .. top.Portrait1.AbsoluteSize.Y .. " at " .. top.Portrait1.AbsolutePosition.Y)
+			local pt, half = top.Portrait1, (w - 2 * side) / 2
+			check(b1.AbsolutePosition.Y >= 52 and b1.AbsoluteSize.X >= half * 0.75 and math.abs(b1.AbsoluteSize.X - b2.AbsoluteSize.X) <= 1, at .. "the health bars run under Roblox's buttons, long and equal (" .. b1.AbsoluteSize.X .. ")")
+			check(b1.AbsolutePosition.X + b1.AbsoluteSize.X < b2.AbsolutePosition.X and math.abs(side + half - (b1.AbsolutePosition.X + b1.AbsoluteSize.X + b2.AbsolutePosition.X) / 2) <= 1, at .. "they meet in the middle, under the clock")
+			check(pt.AbsoluteSize.X == pt.AbsoluteSize.Y and pt.AbsolutePosition.X + pt.AbsoluteSize.X <= b1.AbsolutePosition.X, at .. "the portraits are square, in the corners beside them")
 		end
 		E.__INSETS()
 		GSn.TopbarInset = nil
@@ -7944,7 +7959,7 @@ do
 	-- nothing of the HUD under Roblox's own buttons (top left), and neither side's strip under a touch button
 	local under, strip = 0, pg.DuelHud.Top
 	for _, o in ipairs({ strip.Portrait1, strip.Bar1, strip.FighterName1, strip.Meter1 }) do
-		under += o.AbsolutePosition.X < 116 and 1 or 0
+		under += o.AbsolutePosition.X < 116 and o.AbsolutePosition.Y < 50 and 1 or 0
 	end
 	check(under == 0 and strip.Btn_PAUSE.AbsolutePosition.X + strip.Btn_PAUSE.AbsoluteSize.X <= 640, "phone HUD: clear of Roblox's corner buttons, PAUSE inside the right corner")
 	local scaled = 0

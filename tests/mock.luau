@@ -1180,6 +1180,13 @@ InstMT.__newindex = function(o, k, v)
 	if type(k) == "string" and k:sub(1, 2) ~= "__" then
 		local same = p[k] == v
 		p[k] = v
+		-- (Roblox: scaled text always wraps, and turning the wrap off turns the scaling off: the words fall to 8 px)
+		if k == "TextScaled" and v == true then
+			p.TextWrapped = true
+		elseif k == "TextWrapped" and v == false and p.TextScaled then
+			p.TextScaled = false
+			p.TextSize = p.TextSize or 8
+		end
 		local s = rawget(o, "__propSignals")[k]
 		if s and not same then -- (like Roblox: writing the value already there tells nobody)
 			s:Fire()
@@ -1679,6 +1686,28 @@ end
 -- a real phone: what its camera notch and home bar take from each side, and Roblox's top bar (none: all zero)
 env.__INSETS = function(l, top, r, b, bar)
 	INSETS.L, INSETS.T, INSETS.R, INSETS.B, INSETS.Bar = l or 0, top or 0, r or 0, b or 0, bar or 0
+end
+-- Roblox tells whoever asked when a part's size on screen has changed; here a test asks for it (it is slow to watch)
+env.__RESIZED = function(root)
+	local function walk(o)
+		local s = rawget(o, "__propSignals")
+		s = s and s.AbsoluteSize
+		if s then
+			local a = o.AbsoluteSize
+			local key = math.floor(a.X * 10) .. "x" .. math.floor(a.Y * 10)
+			if rawget(o, "__sized") ~= key then
+				rawset(o, "__sized", key)
+				s:Fire()
+			end
+		end
+		for _, c in ipairs(o:GetChildren()) do
+			local p = rawget(c, "__props")
+			if p.Visible ~= false then
+				walk(c)
+			end
+		end
+	end
+	walk(root)
 end
 env.__STEP = function(seconds)
 	local target = now + seconds

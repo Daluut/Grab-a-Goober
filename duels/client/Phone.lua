@@ -17,7 +17,7 @@
 	Phone.Apply(name, frame)   lay a screen out for the size it has now (cheap when nothing changed)
 	  At = { x, y, w, h }                      a window: its own place on the canvas instead of the whole screen
 	  Top = true                               a tablet: at the top of the screen, not in the middle
-	  Squash = true                            the fight HUD: moves in when Roblox's own buttons need more room
+	  Fn = function(W) return x, y, w, h end   (in Put) the fight HUD: a place worked out from the phone's own width
 	Phone.On() -> bool         Phone.HeadX() -> where the header may start (canvas units)
 ]]
 local GuiService = game:GetService("GuiService")
@@ -102,29 +102,60 @@ TOUCH.TouchNote = { 4, 170, 610, 100, Wrap = true, Left = true }
 AUDIO.AudioNote = { 4, 276, 610, 52, Wrap = true, Left = true }
 ACCESS.OneHandedNote = { 4, 384, 610, 72, Wrap = true, Left = true }
 
--- THE FIGHT: portrait, bar, meter and name of each side under the top edge, the clock in the middle, PAUSE in the
--- right corner; the cooldowns are on the touch buttons themselves
+-- THE FIGHT: under Roblox's buttons, over the whole width: each side's portrait in its corner, a long health bar that
+-- ends under the clock, below it the meter, the round lanterns and the name. The clock hangs in the middle of the top
+-- edge, PAUSE in the right corner; the cooldowns are on the touch buttons themselves
+Phone.BarY = 54 -- units: where the bars start (Roblox's buttons end above it)
 local function hudSide(i)
-	local r = i == 2
-	local function at(x, y, w, h, kids)
-		return { "", r and Phone.W - x - w or x, y, w, h, Squash = true, Kids = kids }
+	local r, y0 = i == 2, Phone.BarY
+	local function at(place, kids)
+		return { "", Fn = function(W)
+			local x, y, w, h = place(W)
+			return r and W - x - w or x, y, w, h
+		end, Kids = kids }
+	end
+	local function box(x, y, w, h, kids)
+		return at(function()
+			return x, y0 + y, w, h
+		end, kids)
+	end
+	local function bar(y, h) -- from the portrait to the middle
+		return at(function(W)
+			return 58, y0 + y, W / 2 - 58 - 6, h
+		end)
 	end
 	local list = {
-		Portrait = at(120, 4, 44, 44, { CpuTag = { 0, 0, 44, 15 }, State = { 0, 29, 44, 15 } }), Bar = at(168, 5, 118, 16), Ko = at(168, 0, 118, 24), Meter = at(168, 25, 90, 18), Guard = at(168, 44, 90, 3),
-		FighterName = at(168, 48, 118, 15), Call = at(120, 84, 172, 15),
-		Combo = { "", r and 456 or 8, 100, 176, 66, Kids = { Hits = { 0, 0, 176, 26 }, Damage = { 0, 29, 176, 16 }, Callout = { 0, 48, 176, 15 } } },
+		Portrait = box(8, 0, 46, 46, { CpuTag = { 0, 0, 46, 15 }, State = { 0, 31, 46, 15 } }), Bar = bar(1, 17), Ko = bar(-3, 24), Guard = bar(20, 3),
+		Meter = at(function(W)
+			return 58, y0 + 26, math.min(170, W / 2 - 58 - 146), 18
+		end),
+		FighterName = at(function(W)
+			return W / 2 - 140, y0 + 27, 100, 17
+		end), Call = box(8, 50, 190, 15),
+		Combo = { "", Fn = function(W)
+			return r and W - 184 or 8, y0 + 70, 176, 66
+		end, Kids = { Hits = { 0, 0, 176, 26 }, Damage = { 0, 29, 176, 16 }, Callout = { 0, 48, 176, 15 } } },
 	}
+	for n = 1, 2 do
+		list["Pip" .. i .. "_" .. n] = at(function(W)
+			return W / 2 - 6 - n * 16, y0 + 29, 12, 12
+		end)
+	end
 	local out = {}
 	for k, e in pairs(list) do
-		e[1] = k .. i
+		e[1] = k:find("^Pip") and k or k .. i
 		table.insert(out, e)
 	end
-	table.insert(out, { "Pip" .. i .. "_1", r and 372 or 258, 28, 10, 10, Squash = true })
-	table.insert(out, { "Pip" .. i .. "_2", r and 358 or 272, 28, 10, 10, Squash = true })
-	table.insert(out, { "Partner" .. (i + 2), r and 352 or 120, 65, 168, 20, Kids = { Who = { 4, 0, 160, 14 }, Back = { 4, 14, 160, 5 }, Face = { r and 170 or -22, 0, 20, 20 } } })
+	table.insert(out, { "Partner" .. (i + 2), Fn = function(W)
+		return r and W - 198 or 30, y0 + 68, 168, 20
+	end, Kids = { Who = { 4, 0, 160, 14 }, Back = { 4, 14, 160, 5 }, Face = { r and 170 or -22, 0, 20, 20 } } })
 	return out
 end
-local HUD = { { "Clock", 290, 2, 60, 46, Kids = { Timer = { 4, 3, 52, 25 }, Round = { 1, 29, 58, 15 } } }, { "Btn_PAUSE", 586, 4, 48, 48, Edge = true } }
+local HUD = { { "Clock", Fn = function(W)
+	return W / 2 - 34, 2, 68, 48
+end, Kids = { Timer = { 4, 3, 60, 27 }, Round = { 1, 31, 66, 15 } } }, { "Btn_PAUSE", Fn = function(W)
+	return W - 54, 2, 48, 48
+end } }
 for i = 1, 2 do
 	for _, e in ipairs(hudSide(i)) do
 		table.insert(HUD, e)
@@ -133,7 +164,7 @@ end
 
 Phone.Specs = {
 	Hud = { Box = "", Top = true, Away = { "Ability1_#", "Ability2_#", "Ability3_#", "Plate" }, Put = HUD },
-	TrainingPanel = { Box = "", Top = true, Away = { "Inputs" }, Put = { { "Frames", 160, 84, 320, 62, Kids = { Title = { 8, 4, 150, 15 }, Result = { 160, 4, 152, 15 }, Body = { 8, 24, 304, 34, Wrap = true } } } } },
+	TrainingPanel = { Box = "", Top = true, Away = { "Inputs" }, Put = { { "Frames", 160, 104, 320, 62, Kids = { Title = { 8, 4, 150, 15 }, Result = { 160, 4, 152, 15 }, Body = { 8, 24, 304, 34, Wrap = true } } } } },
 	Pause = { Box = "", Put = { { "Title", 180, 12, 280, 26 } } }, -- (its buttons: Menu.LayoutPause)
 	Results = { Box = "", Away = { "Stats.HeadBar", "WinnerTitle" }, Put = {
 		{ "Outcome", 120, 8, 400, 22, Up = true }, 
@@ -152,24 +183,7 @@ Phone.Specs = {
 		{ "Btn_Reason#", At = cells(14, 144, 198, 48, 7, 3), Wrap = true }, { "Note", 14, 250, 608, 30 }, { "Answer", 14, 284, 608, 15 },
 		{ "Btn_CLOSE", 14, 304, 150, 48 }, { "Btn_SEND", 440, 304, 182, 48 }, { "Roblox", 172, 304, 260, 48, Wrap = true },
 	} },
-	Queue = { Box = "", At = { 140, 56, 360, 146 }, Put = {} },
 	TutorialPrompt = { Box = "", Away = { "Btn_PLAYTUTORIAL.KeyCap", "Btn_SKIP.KeyCap" }, At = { 80, 60, 480, 240 }, Put = { { "Line", 20, 58, 440, 40, Wrap = true }, { "Line2", 20, 106, 440, 50, Wrap = true }, { "Btn_PLAYTUTORIAL", 14, 180, 222, 50, Kids = { Label = { 8, 16, 206, 18 } } }, { "Btn_SKIP", 244, 180, 222, 50, Kids = { Label = { 8, 16, 206, 18 } } } } },
-	Select = {
-		Box = "Stage", -- (the grid's tiles keep their own places inside it)
-		Away = { "Grid.Tile#.Accent.NameTag", "Grid.Tile#.P1", "Mastery", "Header.Mode", "Header.P1Badge", "Hint", "Info.StatSpeed", "Info.Stat*", "Info.Bar*", "Info.LoreKey", "Info.FighterBio", "Info.Rule*", "Info.StyleKey", "Info.DifficultyKey", "Btn_BACK.KeyCap", "Btn_CONFIRM.KeyCap", "Btn_FAVOURITE.KeyCap", "Btn_BACK.Icon" },
-		Put = {
-			{ "Header", 0, 0, 640, 50, Kids = { Title = { 124, 15, 380, 20, Left = true, Head = true } } },
-			{ "Btn_BACK", 516, 2, 116, 48, Fit = true },
-			{ "Grid", 8, 56, 340, 240 },
-			{ "Skins", 8, 302, 340, 54, Kids = { Head = { 8, 20, 70, 16, Left = true }, ["Swatch#"] = { At = cells(84, 3, 48, 48, 6, 2) }, Note = { 192, 8, 144, 16, Left = true }, Hint = { 192, 28, 144, 18, Left = true, Wrap = true } } },
-			{ "Showcase", 350, 56, 116, 296 },
-			{ "Info", 440, 56, 198, 240, Kids = {
-				Banner = { 4, 6, 180, 34 }, NameClip = { 8, 8, 176, 30 }, FighterTitle = { 10, 42, 172, 16, Left = true }, FighterStyle = { 2, 60, 196, 16, Left = true }, FighterDifficulty = { 10, 76, 172, 16, Left = true },
-			} },
-			{ "Info.Ability#", At = rows(4, 94, 180, 48, 0.5), Kids = { Key = { 4, 11, 26, 26 }, AbilityName = { 50, 3, 128, 30, Left = true, Wrap = true }, MoveType = { 50, 32, 128, 14, Left = true } } },
-			{ "Btn_CONFIRM", 440, 302, 194, 54, Fit = true, Kids = { Label = { 60, 17, 128, 20 } } }, { "Btn_FAVOURITE", 440, 302, 194, 54, Fit = true, Kids = { Label = { 46, 18, 142, 18 } } },
-		},
-	},
 	Progress = {
 		Box = "Stage.Box",
 		Pages = { Body = { 8, 58, 624, 298, 838 } },
@@ -460,6 +474,9 @@ local function build(name, frame)
 	for _, e in ipairs(spec.Put) do
 		for i, o in ipairs(resolve(box, e[1])) do
 			local x, y, w, h = e[2], e[3], e[4], e[5]
+			if e.Fn then
+				x, y, w, h = e.Fn(Phone.W)
+			end
 			if e.At then
 				x, y, w, h = e.At(i)
 			end
@@ -487,15 +504,9 @@ local function place(o, pos, size)
 	end
 end
 
--- wrapped text that is scaled to fit may break a long word over two lines: cap it so the longest word fits on one
--- (the pixel font is one em wide a letter)
-function Phone.WholeWords(t, px, most)
-	local longest = 1
-	for word in string.gmatch(t.Text, "%S+") do
-		longest = math.max(longest, utf8.len(word) or #word)
-	end
-	local cap = math.max(Kit.Compact() and 14 or 8, math.floor(math.min(px / longest, most or math.huge)))
-	Kit.wordCap(t, cap)
+-- words in a row stay one size: none grows past `most` pixels (Kit keeps every word whole)
+function Phone.WholeWords(t, most)
+	Kit.wordCap(t, math.max(1, math.floor(most)))
 end
 
 local function lay(S)
@@ -587,6 +598,10 @@ local function lay(S)
 				w, dx = it.W * k, (it.W * squeeze - it.W * k) / 2
 			end
 			place(o, UDim2.fromOffset(it.X * squeeze + dx, it.Y * k), UDim2.fromOffset(w, it.H * k))
+		elseif it.E.Fn then
+			local x, y, w, h = it.E.Fn(a.X / k)
+			it.W, it.H = w, h
+			place(o, UDim2.fromOffset(math.floor(x * k + 0.5), math.floor(y * k + 0.5)), UDim2.fromOffset(math.floor(w * k + 0.5), math.floor(h * k + 0.5)))
 		elseif it.Up == box then
 			local x, w, y = it.X, it.W, it.Y
 			if spec.Box ~= "" and not spec.At and it.Y < 50 and it.Y + it.H <= 56 and x >= 116 and x < 512 and not it.E.Keep then
@@ -594,27 +609,6 @@ local function lay(S)
 				local x2 = Phone.Head(x + w, headX, right)
 				x = Phone.Head(x, headX, right)
 				w = x2 - x
-			elseif it.E.Squash then -- the fight HUD: both sides move in together, clear of Roblox's buttons
-				local left = math.max(120, headX - ox / k)
-				local f = (286 - left) / (286 - 120)
-				local right = x >= 320
-				x = right and Phone.W - x - w or x -- (worked out on the left; the right side mirrors it)
-				local name = it.E[1]
-				if left <= 130 then
-					local x2 = 286 - (286 - x - w) * f
-					x = 286 - (286 - x) * f
-					w = x2 - x
-				elseif name:find("^Portrait") then -- little room: the bars take the whole row, the portrait hangs under them
-					x, y = left, 47
-				elseif name:find("^FighterName") or name:find("^Partner") or name:find("^Call") then
-					x = left + (name:find("^Partner") and 70 or 48)
-					w = 286 - x
-				elseif name:find("^Pip") then
-					x = 286 - (286 - x) * f
-				else
-					x, w = left + (x - 168) / 118 * (286 - left), w / 118 * (286 - left)
-				end
-				x = right and Phone.W - x - w or x
 			end
 			local wide, dx = w * kx, 0
 			if kx > k and square(it.W, it.H) then
@@ -641,18 +635,18 @@ local function lay(S)
 			place(o, UDim2.fromScale(x / it.Of[1], it.Y / it.Of[2]), UDim2.fromScale(w / it.Of[1], it.H / it.Of[2]))
 		end
 		if it.E.Wrap and o:IsA("TextLabel") then
-			Phone.WholeWords(o, o.AbsoluteSize.X, Phone.Words * k)
+			Phone.WholeWords(o, Phone.Words * k)
 		end
 		local word = not it.E.Kids and o:IsA("GuiButton") and o:FindFirstChild("Label")
 		if word and word:IsA("TextLabel") then
-			Phone.WholeWords(word, word.AbsoluteSize.X * (word.TextWrapped and 1 or 100), Phone.Words * k)
+			Phone.WholeWords(word, Phone.Words * k)
 		end
 		if it.E.Fit and it.FitFor ~= k then
 			it.FitFor = k
 			Kit.slantFit(o:FindFirstChild("Plate"), 0.35, 4)
 		end
-		if it.E.Wrap ~= nil and o.TextWrapped ~= it.E.Wrap then
-			o.TextWrapped = it.E.Wrap
+		if it.E.Wrap and not o.TextWrapped then -- (never off: Roblox stops scaling a label whose wrap is turned off)
+			o.TextWrapped = true
 		end
 		if it.E.Left and o.TextXAlignment ~= Enum.TextXAlignment.Left then
 			o.TextXAlignment = Enum.TextXAlignment.Left
@@ -675,7 +669,7 @@ local function undo(S)
 	for _, it in ipairs(S.Items) do -- (words back to the size a big screen gives them)
 		local word = it.O:IsA("TextLabel") and it.O or it.O:FindFirstChild("Label")
 		if word and word:IsA("TextLabel") then
-			Kit.sizeText(word)
+			Kit.wordCap(word, nil)
 		end
 	end
 	for _, page in pairs(S.Pages) do

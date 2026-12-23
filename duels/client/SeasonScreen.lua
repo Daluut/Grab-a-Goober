@@ -480,6 +480,7 @@ function SeasonScreen.Build(r, stage, remote)
 	Kit.text(box, { Name = "PremHead", Text = "PREMIUM", TextColor3 = C.Gold, TextXAlignment = L, Position = UDim2.fromScale(0.03, 0.835), Size = UDim2.fromScale(0.08, 0.03) })
 	local track = Kit.make("Frame", { Name = "Track", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.4, ClipsDescendants = true, Active = true, Position = UDim2.fromScale(0.12, 0.615), Size = UDim2.fromScale(0.85, 0.295) }, box)
 	ui.Track = track
+	track:SetAttribute("Rolls", true) -- (a strip that slides: its ends are cut off on purpose)
 	ui.Rail = Kit.make("Frame", { Name = "Rail", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, track)
 	ui.Line = Kit.make("Frame", { Name = "Line", BackgroundColor3 = C.Coal, Position = UDim2.fromScale(0, 0.485), Size = UDim2.fromScale(1, 0.03) }, ui.Rail)
 	Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, Size = UDim2.fromScale(0, 1) }, ui.Line)

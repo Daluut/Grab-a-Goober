@@ -23,7 +23,6 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local MenuFight = require(script.Parent:WaitForChild("MenuFight"))
-local Phone = require(script.Parent:WaitForChild("Phone"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local Logo = require(script.Parent:WaitForChild("Logo"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
@@ -290,9 +289,8 @@ function MainMenu.Build(router, stage)
 	self.SeasonFill = meter(self.SeasonBox, 0.06, 0.56, 0.88, 0.12)
 	self.SeasonLine = Kit.text(self.SeasonBox, { Name = "Line", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.76), Size = UDim2.fromScale(0.88, 0.13) })
 	function self:ShowDay(prog)
-		local compact = Kit.Compact()
 		local daily = prog and prog.Daily or {}
-		self.Day.Visible = #daily > 0 and not compact
+		self.Day.Visible = #daily > 0
 		for i, row in ipairs(self.DayRows) do
 			local e = daily[i]
 			local m = e and Progression.Mission(e.Id)
@@ -309,8 +307,8 @@ function MainMenu.Build(router, stage)
 		end
 		local SeasonScreen = require(script.Parent:WaitForChild("SeasonScreen"))
 		local s = SeasonScreen.Available() and SeasonScreen.Progress and SeasonScreen.Progress()
-		self.SeasonBox.Visible = s ~= nil and s ~= false and not compact
-		if s and not compact then
+		self.SeasonBox.Visible = s ~= nil and s ~= false
+		if s then
 			self.SeasonTitle.Text = s.Name
 			self.SeasonTier.Text = "TIER " .. s.Tier .. " / " .. s.Tiers
 			self.SeasonLeft.Text = s.Left
@@ -372,7 +370,7 @@ function MainMenu.Build(router, stage)
 		local r = prof and prof.Rank
 		local best = math.max(r and r.One and r.One.Tier or 0, r and r.Two and r.Two.Tier or 0)
 		RankView.Set(self.CardRank, best)
-		self.CardRank.Visible = best > 0 and not Kit.Compact()
+		self.CardRank.Visible = best > 0
 		self:ShowDay(prog)
 		self.CardWins.Text = prof and prof.Wins and (tostring(prof.Wins) .. " W") or "..."
 	end
@@ -404,7 +402,7 @@ function MainMenu.Build(router, stage)
 		local l = lines[self.NewsI]
 		self.NewsTag.Text = l[1]
 		Kit.slantColor(self.NewsTagPlate, l[1] == "DAILY" and C.Blue or C.Red)
-		self.NewsText.Text = Kit.Compact() and l[2]:gsub("%s%s+", " ") or l[2]
+		self.NewsText.Text = l[2]
 	end
 
 	function self:SetCursor(i, silent)
@@ -596,79 +594,46 @@ function MainMenu.Build(router, stage)
 		end
 	end
 
-	-- LAYOUT: PHONE moves the logo down out of Roblox's corner buttons and shrinks it a little; the menu rows
-	-- get bigger (easy to tap); key hints go when there is no keyboard. Slanted plates refit to their height.
+	-- LAYOUT: slanted plates refit to their height; the key hints go when there is no keyboard (a phone has its own
+	-- page: MobileHome)
 	function self:Layout()
 		local st = stage.AbsoluteSize
-		local compact = Kit.Compact()
-		if compact == self.CompactShown and st == self.LaidFor then
+		if st == self.LaidFor then
 			return
 		end
-		self.CompactShown, self.LaidFor = compact, st
-		local L = {}
-		local f = compact and select(2, Phone.Fit(st)) or 1 -- (a tablet: the same buttons, not blown up to fill it)
-		if compact then
-			-- a phone: the logo between Roblox's corner buttons and the card, PLAY big under it, the other eight
-			-- options in two columns of buttons a thumb can hit (48 of 360)
-			local k = Phone.Fit(st)
-			local x = f < 1 and 0.2 or math.max(0.2, Phone.HeadX(k) * k / st.X)
-			L.LogoPos, L.LogoSize = UDim2.fromScale(x, 0.01), UDim2.fromScale(math.min(0.3 * f, 0.54 - x), 0.18 * f)
-			nav.Position, nav.Size = UDim2.fromScale(0.02, 0.2 + 0.4 * (1 - f)), UDim2.fromScale(0.62 * f, 0.79 * f)
-		else
-			L.LogoPos, L.LogoSize = LOGO_POS, LOGO_SIZE
-			self.Tag.Position = UDim2.fromScale(0.052, 0.296)
-			nav.Position, nav.Size = UDim2.fromScale(0.045, 0.35), UDim2.fromScale(0.32, 0.55)
-		end
-		self.Tag.Visible = not compact
+		self.LaidFor = st
+		self.LayoutNow = { LogoPos = LOGO_POS, LogoSize = LOGO_SIZE }
+		logo.Size = LOGO_SIZE
+		sparkBox.Position, sparkBox.Size = LOGO_POS, LOGO_SIZE
+		self.Tag.Position = UDim2.fromScale(0.052, 0.296)
+		nav.Position, nav.Size = UDim2.fromScale(0.045, 0.35), UDim2.fromScale(0.32, 0.55)
 		for i, it in ipairs(self.Items) do
 			local big = it.Opt.Size == 1
-			local r, c = math.floor((i - 2) / 2), (i - 2) % 2
-			it.X = compact and not big and c * 0.5 or 0
-			it.Y = compact and (big and 0 or 0.265 + r * 0.185) or ys[i]
-			it.Row.Position = UDim2.fromScale(it.X, it.Y)
-			it.Row.Size = compact and UDim2.fromScale(big and 0.9 or 0.48, big and 0.215 or 0.172) or UDim2.fromScale(big and 0.86 or 0.9, ROW_H[it.Opt.Size] * 0.9)
-			-- (a phone shows them as buttons: there is no pointer to light them up)
-			it.Row.BackgroundColor3 = C.Coal
-			it.Row.BackgroundTransparency = 1
+			it.X, it.Y = 0, ys[i]
+			it.Row.Position = UDim2.fromScale(0, ys[i])
+			it.Row.Size = UDim2.fromScale(big and 0.86 or 0.9, ROW_H[it.Opt.Size] * 0.9)
+			it.Row.BackgroundColor3, it.Row.BackgroundTransparency = C.Coal, 1
 			if it.Slab then
-				it.Slab.Size = UDim2.fromScale(compact and 1 or (it.Opt.Size == 2 and 0.92 or 0.7), 1)
-				it.Chip.Size = UDim2.fromScale(compact and 0.2 or (it.Opt.Size == 2 and 0.2 or 0.155), 1)
+				it.Slab.Size = UDim2.fromScale(it.Opt.Size == 2 and 0.92 or 0.7, 1)
+				it.Chip.Size = UDim2.fromScale(it.Opt.Size == 2 and 0.2 or 0.155, 1)
 			end
-			it.Icon.Size = UDim2.fromScale(big and 0.11 or (compact and 0.13 or 0.075), 0.6)
-			it.Label.Position = compact and not big and UDim2.fromScale(0.185, 0.32) or UDim2.fromScale(big and 0.15 or 0.16, big and 0.16 or 0.25)
-			it.Label.Size = compact and big and UDim2.fromScale(0.6, 0.62) or compact and UDim2.fromScale(0.815, 0.36) or UDim2.fromScale(0.78, big and 0.68 or 0.5)
+			it.Icon.Size = UDim2.fromScale(big and 0.11 or 0.075, 0.6)
+			it.Label.Position = UDim2.fromScale(big and 0.15 or 0.16, big and 0.16 or 0.25)
+			it.Label.Size = UDim2.fromScale(0.78, big and 0.68 or 0.5)
 		end
-		for i = 1, 3 do
-			local s = nav:FindFirstChild("Sep" .. i)
-			if s then
-				s.Visible = not compact
-			end
-		end
-		-- the card: bigger, its words readable
-		self.CardAt = compact and { 0.985, 0.015 } or { 0.975, 0.03 }
-		self.Card.Size = compact and UDim2.fromScale(0.44 * f, 0.23 * f) or UDim2.fromScale(0.27, 0.14)
-		self.CardMain.Visible = not compact
-		self.PartyBox.Position = UDim2.fromScale(self.CardAt[1], compact and 0.04 + 0.23 * f or 0.185)
-		self.PartyBox.Size = compact and UDim2.fromScale(0.335 * f, 0.16 * f) or UDim2.fromScale(0.27, 0.085)
-		self.PartyHead.TextWrapped = compact
-		self.PartyHead.Position, self.PartyHead.Size = UDim2.fromScale(0.21, compact and 0.1 or 0.14), UDim2.fromScale(0.77, compact and 0.8 or 0.34)
-		self.PartyLine.Visible = not compact
-		show.Position, show.Size = UDim2.fromScale(compact and 0.82 or 0.53, compact and 0.985 - 0.195 * f or 0.82), compact and UDim2.fromScale(0.34, 0.33) or UDim2.fromScale(0.38, 0.36)
-		self.CardName.Size = UDim2.fromScale(0.62, compact and 0.24 or 0.22)
-		lvl.Position, lvl.Size = UDim2.fromScale(0.33, compact and 0.36 or 0.57), UDim2.fromScale(compact and 0.24 or 0.16, compact and 0.25 or 0.17)
-		xpTrack.Position, xpTrack.Size = UDim2.fromScale(compact and 0.61 or 0.52, compact and 0.44 or 0.61), UDim2.fromScale(compact and 0.35 or 0.43, 0.09)
+		self.CardAt = { 0.975, 0.03 }
+		self.Card.Size = UDim2.fromScale(0.27, 0.14)
+		self.PartyBox.Position, self.PartyBox.Size = UDim2.fromScale(0.975, 0.185), UDim2.fromScale(0.27, 0.085)
+		self.PartyHead.Position, self.PartyHead.Size = UDim2.fromScale(0.21, 0.14), UDim2.fromScale(0.77, 0.34)
+		show.Position, show.Size = UDim2.fromScale(0.53, 0.82), UDim2.fromScale(0.38, 0.36)
+		self.CardName.Size = UDim2.fromScale(0.62, 0.22)
+		lvl.Position, lvl.Size = UDim2.fromScale(0.33, 0.57), UDim2.fromScale(0.16, 0.17)
+		xpTrack.Position, xpTrack.Size = UDim2.fromScale(0.52, 0.61), UDim2.fromScale(0.43, 0.09)
 		for _, t in ipairs({ self.CardCoins, self.CardWins }) do
-			t.Position = UDim2.fromScale(t == self.CardCoins and 0.4 or 0.73, compact and 0.71 or 0.79)
-			t.Size = UDim2.fromScale(0.24, compact and 0.19 or 0.13)
+			t.Position, t.Size = UDim2.fromScale(t == self.CardCoins and 0.4 or 0.73, 0.79), UDim2.fromScale(0.24, 0.13)
 		end
-		news.Visible = true
-		news.Position, news.Size = UDim2.fromScale(compact and 1 - 0.355 * f or 0.49, compact and 0.995 - 0.195 * f or 0.885), UDim2.fromScale(compact and 0.355 * f or 0.485, compact and 0.195 * f or 0.06)
-		self.NewsTagPlate.Visible = not compact
-		self.NewsText.TextWrapped = compact
-		self.NewsText.Position, self.NewsText.Size = UDim2.fromScale(compact and 0.04 or 0.28, compact and 0.01 or 0.24), UDim2.fromScale(compact and 0.96 or 0.7, compact and 0.98 or 0.52)
-		sparkBox.Position, sparkBox.Size = L.LogoPos, L.LogoSize
-		logo.Size = L.LogoSize
-		self.LayoutNow = L
+		news.Position, news.Size = UDim2.fromScale(0.49, 0.885), UDim2.fromScale(0.485, 0.06)
+		self.NewsText.Position, self.NewsText.Size = UDim2.fromScale(0.28, 0.24), UDim2.fromScale(0.7, 0.52)
 		hint.Visible = not Kit.TouchOnly()
 		local px = math.max(2, math.floor(st.Y / 270))
 		for _, s in ipairs(self.Stars) do

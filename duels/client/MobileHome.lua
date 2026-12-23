@@ -1,0 +1,157 @@
+--[[
+	MOBILE HOME  (StarterPlayerScripts.Duels.MobileHome)   the main menu on a phone (Mobile.lua)
+	  left    the logo beside Roblox's buttons, a big PLAY, under it two columns of buttons for everything else
+	  right   your card (level, coins, wins; tap: PROFILE), PLAY WITH FRIENDS (or your party), a live CPU bout, and the
+	          news and daily missions in turn
+	What is written there comes from MainMenu, which reads it from your profile.
+]]
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local Mobile = require(script.Parent:WaitForChild("Mobile"))
+local UISound = require(script.Parent:WaitForChild("UISound"))
+local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local MenuFight = require(script.Parent:WaitForChild("MenuFight"))
+local Logo = require(script.Parent:WaitForChild("Logo"))
+local MainMenu = require(script.Parent:WaitForChild("MainMenu"))
+
+local C = Kit.C
+local SIDE = 222 -- units: the right column
+
+local function build(P, screen, router)
+	local shade = Kit.make("Frame", { Name = "Shade", BackgroundColor3 = C.Ink, Position = UDim2.fromScale(-0.2, 0), Size = UDim2.fromScale(0.95, 1) }, P.F)
+	Kit.make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(0.65, 0.35), NumberSequenceKeypoint.new(1, 1) }) }, shade)
+	local function left(W)
+		return W - SIDE - 24
+	end
+	local logo = Logo.Build(P.F, {})
+	P:Put(logo, function(W)
+		local x = Mobile.HeadX(P)
+		return x, 2, math.min(190, left(W) - x), 62
+	end)
+	local function press(i)
+		return function()
+			if router.Current == "Main" then
+				screen:SetCursor(i, true)
+				screen:Activate()
+			end
+		end
+	end
+	for i, o in ipairs(MainMenu.Options) do
+		local big = i == 1
+		local b = P:Button(P.F, "Opt_" .. o.Id, nil, big and C.Red or C.Navy, function(W, H)
+			local w = left(W)
+			if big then
+				return 8, 66, w, 75
+			end
+			local n, gap = i - 2, 5
+			local h = (H - 146 - 4 - gap * 3) / 4
+			return 8 + n % 2 * ((w + gap) / 2), 146 + math.floor(n / 2) * (h + gap), (w - gap) / 2, h
+		end, press(i))
+		local chip = Kit.make("Frame", { Name = "Chip", BackgroundColor3 = o.Tint or C.Red, BackgroundTransparency = big and 1 or 0, ZIndex = 2 }, b)
+		P:Put(chip, function(_, H)
+			return big and 22 or 10, big and 14 or 6, big and 48 or 36, big and 48 or H - 12
+		end)
+		Kit.icon(chip, o.Icon, big and C.Paper or C.Ink, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(big and 1 or 0.75, big and 1 or 0.75), ZIndex = 2 })
+		local t = P:Text(b, { Name = "Label", Text = o.Label, TextColor3 = big and C.Gold or C.Paper, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 }, big and 40 or 14, function(W, H)
+			return big and 88 or 50, 0, W - (big and 92 or 50), H
+		end)
+		if big then
+			Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, t)
+		end
+	end
+	local function right(y, h)
+		return function(W)
+			return W - SIDE - 6, y, SIDE, h
+		end
+	end
+	-- your card
+	local card = P:Button(P.F, "Card", nil, C.Coal, right(4, 72), function()
+		if router.Current == "Main" then
+			UISound.Play("Select")
+			router.Go("Profile")
+		end
+	end)
+	local box = Kit.make("Frame", { Name = "FaceBox", BackgroundColor3 = C.Ink, ZIndex = 2 }, card)
+	P:Put(box, function()
+		return 10, 6, 60, 60
+	end)
+	local face = FighterArt.Sprite(box, router.Chosen or 1, { Name = "Face", Size = UDim2.fromScale(1, 1), ZIndex = 2 }, "face", false)
+	face.Fill, face.Still = true, true
+	local function line(name, color, x, y, w, size)
+		return P:Text(card, { Name = name, Text = "", TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 2 }, size, function(W)
+			return x, y, w or W - x - 8, 16
+		end)
+	end
+	local who, level = line("Player", C.Paper, 78, 8, nil, 14), line("Level", C.Gold, 78, 28, 72, 14)
+	local track = Kit.make("Frame", { Name = "XpBar", BackgroundColor3 = C.Ink, ZIndex = 2 }, card)
+	P:Put(track, function(W)
+		return 152, 32, W - 164, 8
+	end)
+	local xp = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, Size = UDim2.fromScale(0, 1), ZIndex = 2 }, track)
+	P:Put(Kit.icon(card, "Coin", C.Gold, { Name = "Coin", ZIndex = 2 }), function()
+		return 78, 48, 16, 16
+	end)
+	local coins, wins = line("Coins", C.Gold, 98, 48, 72, 14), line("Wins", C.Paper, 172, 48, nil, 14)
+	-- friends
+	local party = P:Button(P.F, "Btn_PARTY", nil, C.Coal, right(82, 52), function()
+		if router.Current == "Main" then
+			UISound.Play("Select")
+			router.Go("Party")
+		end
+	end)
+	P:Put(Kit.icon(party, "Select", C.Gold, { Name = "Icon", ZIndex = 2 }), function()
+		return 14, 12, 28, 28
+	end)
+	local head = P:Text(party, { Name = "Head", Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true, ZIndex = 2 }, 14, function(W, H)
+		return 52, 0, W - 58, H
+	end)
+	-- the bout, and the news under it
+	local ring = Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1 }, P.F)
+	P:Put(ring, function(W, H)
+		return W - SIDE - 6, 160, SIDE, H - 160 - 62
+	end)
+	local bout = MenuFight.new(ring, { Plain = true })
+	local news = Kit.make("Frame", { Name = "News", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.2 }, P.F)
+	P:Put(news, function(W, H)
+		return W - SIDE - 6, H - 56, SIDE, 50
+	end)
+	local tag = Kit.make("Frame", { Name = "Edge", BackgroundColor3 = C.Red }, news)
+	P:Put(tag, function(_, H)
+		return 0, 0, 5, H
+	end)
+	local says = P:Text(news, { Name = "Line", Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true }, 14, function(W, H)
+		return 12, 0, W - 14, H
+	end)
+
+	local tick, newsAt = 0, 0
+	function P.Show()
+		newsAt, tick = 0, 0
+	end
+	function P.Step(now)
+		Kit.MenuShake = nil
+		if now >= newsAt then
+			newsAt = now + MainMenu.NewsEvery
+			screen:NextNews()
+			says.Text = screen.NewsText.Text:gsub("%s%s+", " ")
+			news.Visible = says.Text ~= ""
+			tag.BackgroundColor3 = screen.NewsTag.Text == "DAILY" and C.Blue or C.Red
+		end
+		if now >= tick then
+			tick = now + 0.5
+			screen:RefreshCard()
+			if face.Fighter ~= (router.Chosen or 1) then
+				FighterArt.Set(face, router.Chosen or 1)
+			end
+			who.Text, level.Text = screen.CardName.Text, screen.CardLevel.Text
+			coins.Text, wins.Text = screen.CardCoins.Text, screen.CardWins.Text
+			xp.Size = screen.CardXp.Size
+			head.Text = screen.PartyHead.Text
+		end
+		bout:Step(now)
+		if not Kit.StillMenus then
+			Logo.Step(logo, now)
+		end
+	end
+end
+
+Mobile.Register("Main", build)
+return build
