@@ -20,7 +20,7 @@ Until a strip is drawn the game shows the closest one the fighter has (a labelle
 | NYX | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 0 |
 | RIME | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 0 |
 | LIN | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
-| TINK | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
+| TINK | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 0 |
 | AUREL | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | PIP | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | GRIMHOLD | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |

@@ -5150,6 +5150,13 @@ do
 	rime.Id = 781
 	check(DuelConfig.Picture(9, "Bust") == 781 and DuelConfig.Picture(9, "Hurt") == 781 and DuelConfig.Picture(9, "Eyes") == 781, "...and the big ones once they are")
 	rime.Id = rimeWas
+	local tink = DuelConfig.Art.Pictures[11]
+	local tinkWas = tink.Id
+	tink.Id = 0
+	check(DuelConfig.Picture(11, "Bust") == nil, "TINK's pictures not uploaded: the small face stays")
+	tink.Id = 782
+	check(DuelConfig.Picture(11, "Bust") == 782 and DuelConfig.Picture(11, "Hurt") == 782 and DuelConfig.Picture(11, "Eyes") == 782, "...and the big ones once they are")
+	tink.Id = tinkWas
 	local skin
 	for id, it in pairs(DuelConfig.ShopById) do
 		if it.Kind == "Skin" and it.Fighter == 16 and DuelConfig.Cosmetics.Uploaded(it) then
