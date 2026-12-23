@@ -31,6 +31,20 @@ RIG = {
         # closed eyes: (x0, y0, x1, y1) of each eye, the skin beside it, the lash line's row
         "eyes": [(61, 35, 68, 40), (76, 35, 79, 40)], "skin": (66, 44), "lash": (65, 36),
     },
+    "rime": {
+        "src": "09_rime",
+        "parts": [
+            ("ribbons", lambda x, y: x < 43 and 28 < y < 51, [("sway", 1.5, 0.05, lambda x, y: 1), ("y", 1, 0.20, lambda x, y: 1), ("y", 2.6, 0.45, lambda x, y: ramp(x, 42, 24))]),
+            ("mist", lambda x, y: x > 94 and y < 36, [("sway", 1.4, 0.0, lambda x, y: 1), ("y", 2.2, 0.28, lambda x, y: ramp(x, 80, 112)), ("sway", 1.8, 0.25, lambda x, y: ramp(y, 36, 20))]),
+            ("head", lambda x, y: y < 52 and x < 90 and not (x > 82 and y > 44), [("sway", 1.5, 0.05, lambda x, y: 1), ("y", 1, 0.20, lambda x, y: 1)]),
+            ("blade", lambda x, y: x > 80 and y < 75, [("sway", 1.4, 0.0, lambda x, y: 1), ("y", 1, 0.0, lambda x, y: 1), ("y", 2.2, 0.28, lambda x, y: ramp(x, 80, 112))]),
+            ("far arm", lambda x, y: x > 80 and 75 <= y < 92, [("sway", 1.2, 0.0, lambda x, y: 1), ("sway", 1.2, 0.16, lambda x, y: ramp(y, 76, 90))]),
+            ("near arm", lambda x, y: x < 50 and 52 <= y < 94, [("sway", 1.3, 0.0, lambda x, y: 1), ("y", 1, 0.10, lambda x, y: 1)]),
+            ("coat", lambda x, y: 49 < x < 82 and 86 < y < 96, [("sway", 1.0, 0.0, lambda x, y: 1), ("sway", 1.3, 0.16, lambda x, y: ramp(y, 85, 93))]),
+            ("body", lambda x, y: y < 112, [("sway", 1.4, 0.0, lambda x, y: ramp(y, 111, 66)), ("y", 1, 0.0, lambda x, y: 1 if 52 <= y < 80 else 0)]),
+        ],
+        "eyes": [(60, 34, 68, 40), (75, 34, 79, 40)], "skin": (66, 44), "lash": (65, 36),
+    },
 }
 
 
@@ -83,6 +97,7 @@ def make(name):
         f = frame(shut if i == FRAMES - 5 else src, rig, t % 1.0, i / FRAMES)
         out.paste(Image.fromarray(f), (128 * i, 0))
     path = os.path.join(ROOT, "assets", "fighters", name, f"{name}_idle.png")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
     out.save(path)
     return path
 

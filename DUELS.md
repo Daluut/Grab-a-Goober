@@ -183,3 +183,4 @@ progression, extra arenas or menus until this mode is finished.
 | C121 | KODI's new idle (tools/idle_life.py): weight shift, breath, head, arms, braid and cloth each on their own beat, a blink; the old one moved everything above the knees as one block. On its own sheet fighter_01_new_4.png, waiting for its id |
 | C122 | VOLT: his first 8 strips in the game (run, run stop, turn, apex, crouch down, crouch block, hurt low, knockback); steel tones added so his armour is not patchy; sheet waits until all his art is in |
 | C123 | KODI's new idle switched on (its sheet is uploaded) |
+| C124 | RIME's new idle, made like KODI's (tools/idle_life.py): body, head, arms, blade, frost mist and ribbons each on their own beat, a blink. On its own sheet fighter_09_new_1.png, waiting for its id |

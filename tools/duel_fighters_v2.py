@@ -113,7 +113,7 @@ NEW_ORDER = ["run", "heavy", "grab_start", "grab_miss", "grab_connect", "grab_th
              "Spike", "dash_attack", "special1", "special2", "ult_start", "ult_loop", "ult_end", "run_stop", "hurt_air",
              "knockback", "intro", "taunt", "timeover"]
 # art redone after a fighter's new sheets were uploaded: on a sheet of its own after them, so none of those changes
-LATER = {"01_kodi": ["idleA"]}  # (tools/idle_life.py)
+LATER = {"01_kodi": ["idleA"], "09_rime": ["idleA"]}  # (tools/idle_life.py)
 CUTSCENE = {"portrait_full", "portrait_hurt", "bust_ult", "eyes_closeup", "name_card"}  # packed by other tools
 # A must-have animation that is not drawn yet BORROWS the frames of the first one in its list that is
 # (":rev" plays them backwards). So a fighter can go in with a small set of drawings; every animation drawn

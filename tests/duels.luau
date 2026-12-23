@@ -3314,6 +3314,18 @@ do
 		DuelConfig.Art.V2[16] = nil
 		SpriteSet.Reset()
 	end
+	do -- RIME's new idle
+		DuelConfig.Art.V2[9] = { Sheets = REAL_V2[9].Sheets, New = { 0 } }
+		SpriteSet.Reset()
+		local old = SpriteSet.For(9)
+		DuelConfig.Art.V2[9].New = { 571 }
+		SpriteSet.Reset()
+		local set, key = SpriteSet.For(9), SpriteSet.Sheet2.Fighters[9]
+		check(#old.Anims.idleA.Frames == 6 and old.Anims.idleA.Frames[1][1] == 1, "RIME's new idle not uploaded: the old one")
+		check(#set.Anims.idleA.Frames == 24 and set.Anims.idleA.Frames[1][1] == key.New and set.Anims.walkA == key.Anims.walkA, "uploaded: RIME's new idle, everything else as it was")
+		DuelConfig.Art.V2[9] = nil
+		SpriteSet.Reset()
+	end
 	do -- VOLT's first strips
 		DuelConfig.Art.V2[2] = { Sheets = REAL_V2[2].Sheets, New = { 0 } }
 		SpriteSet.Reset()
