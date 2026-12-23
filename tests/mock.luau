@@ -994,8 +994,9 @@ local function guiRect(o)
 		px, py, pw, ph = layoutOf(par)
 	end
 	local sz, pos, an = p.Size or UDim2.new(), p.Position or UDim2.new(), p.AnchorPoint or Vector2.new(0, 0)
-	local w = sz.X.Scale * pw + sz.X.Offset
-	local h = sz.Y.Scale * ph + sz.Y.Offset
+	local yy, xx = p.SizeConstraint == Enum.SizeConstraint.RelativeYY, p.SizeConstraint == Enum.SizeConstraint.RelativeXX
+	local w = sz.X.Scale * (yy and ph or pw) + sz.X.Offset
+	local h = sz.Y.Scale * (xx and pw or ph) + sz.Y.Offset
 	for _, ch in ipairs(rawget(o, "__children")) do
 		if ch.ClassName == "UIAspectRatioConstraint" then
 			local ar = rawget(ch, "__props").AspectRatio or 1

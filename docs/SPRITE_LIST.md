@@ -1,7 +1,7 @@
 # SPRITE LIST
 
 Made by `tools/sprite_list.py` from the art folders: run it again after adding strips and it updates itself.
-**Missing in all: 2528 frames, 148 for each fighter.** Art that is not a fighter strip is at the end (OTHER ART).
+**Missing in all: 2487 frames, 146 for each fighter.** Art that is not a fighter strip is at the end (OTHER ART).
 Every frame is 128 x 128, facing right, feet on row 120, body centred on column 64, about 112 px tall, at most 32 colours.
 Files go in `assets/fighters/<name>/<name>_<animation>.png`, one horizontal strip each. No mirrored copies.
 
@@ -10,7 +10,7 @@ Until a strip is drawn the game shows the closest one the fighter has (a labelle
 | Fighter | Strips drawn | Essentials missing | Later missing | Frames missing | Cutscene pictures missing |
 |---|---|---|---|---|---|
 | KAGE | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 0 |
-| KODI | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
+| KODI | 28 of 47 | 5 strips, 27 frames | 14 strips, 90 frames | 117 | 5 |
 | VOLT | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | GANTO | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | ODO | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
@@ -37,28 +37,16 @@ Prompts: `docs/sprites/kage.md`
 
 ## KODI
 
-Drawn: idle, walk, jump_start, rise, fall, land, crouch_idle, block, hurt_high, knockdown, light_1, light_2, light_3, dash, victory, defeat.
+Drawn: idle, walk, run, turn, jump_start, rise, apex, fall, land, crouch_down, crouch_idle, block, crouch_block, hurt_high, hurt_low, knockdown, getup, light_1, light_2, light_3, grabbed, thrown, run_stop, dash, hurt_air, knockback, victory, defeat.
 Prompts: `docs/sprites/kodi.md`
 
 | Animation | Frames | Tier | Poses | File | Victim sprite | Effect sheet | Used for |
 |---|---|---|---|---|---|---|---|
-| run | 8 | essential | as walk with a deep forward lean, both feet off the floor on frames 4 and 8, cloth streaming back | `kodi_run.png` (1024 x 128) | - | - | running (double-tap) |
-| turn | 2 | essential | 1 body side-on, weight back; 2 facing the viewer, feet crossing | `kodi_turn.png` (256 x 128) | - | - | turning round |
-| apex | 2 | essential | 1 knees tucked, cloth floating; 2 same, hair a pixel higher | `kodi_apex.png` (256 x 128) | - | - | top of the jump |
-| crouch_down | 2 | essential | 1 half down; 2 fully down | `kodi_crouch_down.png` (256 x 128) | - | - | going into a crouch |
-| crouch_block | 2 | essential | 1 crouched, guard across the shins; 2 same, pushed | `kodi_crouch_block.png` (256 x 128) | - | - | low guard |
-| hurt_low | 3 | essential | 1 folded over the belly; 2 knee buckling; 3 recovering | `kodi_hurt_low.png` (384 x 128) | - | - | hit in the legs or crouching |
-| getup | 4 | essential | 1 rolling onto a hand; 2 on one knee; 3 rising; 4 back in guard | `kodi_getup.png` (512 x 128) | - | - | getting up |
 | heavy | 8 | essential | 1 to 3 wind-up: rears up like a bear and mauls downward with both arms; 4 smear; 5 IMPACT, the biggest pose of the set, held; 6 follow-through; 7 off balance; 8 back in guard | `kodi_heavy.png` (1024 x 128) | - | slash or impact | HEAVY |
 | grab_start | 4 | essential | 1 arm drawn back, hand open; 2 lunging, both feet down; 3 arm fully out, hand open; 4 hand closing | `kodi_grab_start.png` (512 x 128) | - | - | GRAB: reaching |
 | grab_miss | 4 | essential | 1 hand closes on air; 2 stumbles forward; 3 off balance, arm down; 4 gathering himself | `kodi_grab_miss.png` (512 x 128) | - | - | GRAB: missed (long and open) |
 | grab_connect | 3 | essential | 1 bear-hugs the victim; 2 pulls them close; 3 set, ready to throw. Draw ONLY this fighter: the game puts the victim in their hands | `kodi_grab_connect.png` (384 x 128) | the victim plays grabbed | flash | GRAB: caught (the freeze) |
 | grab_throw | 8 | essential | 1 to 4: lifts them overhead and slams them down; 5 IMPACT, the moment of letting go; 6 follow-through; 7 settling; 8 back in guard. Only this fighter | `kodi_grab_throw.png` (1024 x 128) | the victim plays grabbed, then thrown | impact | GRAB: the throw |
-| grabbed | 3 | essential | 1 caught, eyes wide; 2 pulled forward on tiptoe, arms loose; 3 struggling. Generic: every fighter's grab uses it | `kodi_grabbed.png` (384 x 128) | this IS the victim sprite | - | being held by anyone |
-| thrown | 5 | essential | 1 lifted, bent backwards; 2 upside down; 3 stretched out flying; 4 turning over; 5 about to land on the back | `kodi_thrown.png` (640 x 128) | this IS the victim sprite | - | being thrown by anyone |
-| run_stop | 2 | later | 1 heels dug in, leaning back; 2 half back to guard | `kodi_run_stop.png` (256 x 128) | - | dust | skidding to a stop |
-| hurt_air | 4 | later | 1 bent in half; 2 spinning; 3 upside down; 4 dropping back first | `kodi_hurt_air.png` (512 x 128) | - | - | hit in the air |
-| knockback | 4 | later | 1 lifted off the heels; 2 flung back, arms ahead; 3 sliding on one foot; 4 catching balance | `kodi_knockback.png` (512 x 128) | - | - | a heavy hit |
 | launcher | 7 | later | 1, 2 dropping low; 3 smear upward; 4 IMPACT: strike at full reach straight up; 5 up on the toes; 6 dropping back; 7 guard | `kodi_launcher.png` (896 x 128) | - | slash up | W + HEAVY |
 | low | 5 | later | 1 down in a crouch; 2 smear; 3 IMPACT: a poke at the shins; 4 pulling back; 5 low guard | `kodi_low.png` (640 x 128) | - | impact | S + LIGHT |
 | sweep | 7 | later | 1, 2 spinning down low; 3 smear along the floor; 4 IMPACT: leg or weapon fully out at ankle height; 5 through; 6 rising; 7 guard | `kodi_sweep.png` (896 x 128) | - | slash low | S + HEAVY |

@@ -169,8 +169,9 @@ local function itemEntry(it)
 end
 
 local function listed(it)
-	-- coin items that are really on sale (skins: once their art is uploaded); anything else once you own it
-	return COS.ForSale(it) or owns(it)
+	-- coin items that are really on sale (skins: once their art is uploaded); anything else once you own it.
+	-- (what everyone has for nothing is not shop goods: it is in the LOCKER, to take off the wheel or put back)
+	return not it.Free and (COS.ForSale(it) or owns(it))
 end
 
 -- a Robux product is listed once its id is set (or in TEST MODE, for admins)
@@ -565,7 +566,7 @@ local function describe(e)
 		end
 		if it.Robux then
 			table.insert(lines, "ROBUX EXCLUSIVE: NEVER SOLD FOR COINS")
-		elseif not it.Price and it.Source then
+		elseif not it.Price and it.Source and not it.Free then
 			table.insert(lines, "FROM: " .. string.upper(it.Source))
 		end
 		return (kind and kind.Label or it.Kind), lines

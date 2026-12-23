@@ -1,0 +1,55 @@
+{
+ "run": {
+  "zoom": 1.017,
+  "shift": [
+   3,
+   -5,
+   3,
+   -5,
+   4,
+   -6,
+   -3,
+   -1
+  ]
+ },
+ "run_stop": {
+  "zoom": 1.069
+ },
+ "turn": {
+  "zoom": 1.069
+ },
+ "apex": {
+  "zoom": 1.069,
+  "floor": 241
+ },
+ "crouch_down": {
+  "zoom": 1.069
+ },
+ "crouch_block": {
+  "zoom": 1.069,
+  "shift": [
+   -7,
+   -7
+  ]
+ },
+ "hurt_low": {
+  "zoom": 1.27
+ },
+ "knockback": {
+  "zoom": 1.27
+ },
+ "hurt_air": {
+  "zoom": 1.27,
+  "floor": 241
+ },
+ "grabbed": {
+  "zoom": 1.27
+ },
+ "thrown": {
+  "zoom": 1.27,
+  "floor": 241
+ },
+ "getup": {
+  "zoom": 1.27
+ }
+}

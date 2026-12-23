@@ -37,6 +37,15 @@ def cells(n, path=os.path.join(ROOT, "duels", "shared", "DuelSheet2.lua")):
     return out
 
 
+def page(n, s, path=os.path.join(ROOT, "duels", "shared", "DuelSheet2.lua")):
+    """what sheet s of fighter n is called after its number: "2", or "new_1" for art drawn later"""
+    t = open(path, encoding="utf-8").read()
+    i = t.index("\t\t[%d] = {" % n)
+    j = t.find("\n\t\t[%d] = {" % (n + 1), i)
+    m = re.search(r"\n\t\t\tNew = (\d+)", t[i:j if j > 0 else None])
+    return f"new_{s - int(m[1]) + 1}" if m and s >= int(m[1]) else str(s)
+
+
 def build(skin, art, base, out, check_only=False, at=None):
     """-> (errors, notes)"""
     folder = V.FOLDERS[skin["fighter"] - 1]
@@ -73,7 +82,7 @@ def build(skin, art, base, out, check_only=False, at=None):
         rep.err(skin["id"], f"uses {n} colours; the limit is {V.MAX_COLOURS}")
     if rep.errors:
         return rep.errors, notes + rep.warnings
-    pages = {s: Image.open(os.path.join(base, f"fighter_{folder[:2]}_{s}.png")).convert("RGBA") for s in {c[0] for cs in at.values() for c in cs} if s == 1 or not any(k.startswith("ult_") and (s, c) in at[k] for k in at for c in range(64))}
+    pages = {s: Image.open(os.path.join(base, f"fighter_{folder[:2]}_{page(skin['fighter'], s)}.png")).convert("RGBA") for s in {c[0] for cs in at.values() for c in cs} if s == 1 or not any(k.startswith("ult_") and (s, c) in at[k] for k in at for c in range(64))}
     done = set()
     for slot, frs in strips.items():
         for (s, c), fr in zip(at[slot], frs):
@@ -86,8 +95,8 @@ def build(skin, art, base, out, check_only=False, at=None):
     if not check_only:
         os.makedirs(out, exist_ok=True)
         for s, img in pages.items():
-            img.save(os.path.join(out, f"{skin['id']}_{s}.png"))
-            notes.append(f"wrote {skin['id']}_{s}.png")
+            img.save(os.path.join(out, f"{skin['id']}_{page(skin['fighter'], s)}.png"))
+            notes.append(f"wrote {skin['id']}_{page(skin['fighter'], s)}.png")
     return [], notes
 
 

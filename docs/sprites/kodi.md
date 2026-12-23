@@ -5,62 +5,6 @@ Save each one as `assets/fighters/kodi/kodi_<animation>.png` (one horizontal str
 
 ## Essentials first
 
-### kodi_run.png
-
-8 frames, 1024 x 128. Used for: running (double-tap). Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: run, 8 frames. Poses: as walk with a deep forward lean, both feet off the floor on frames 4 and 8, cloth streaming back. Hair and cloth trail the movement.
-```
-
-### kodi_turn.png
-
-2 frames, 256 x 128. Used for: turning round. Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: turn, 2 frames. Poses: 1 body side-on, weight back; 2 facing the viewer, feet crossing. Hair and cloth trail the movement.
-```
-
-### kodi_apex.png
-
-2 frames, 256 x 128. Used for: top of the jump. Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: apex, 2 frames. Poses: 1 knees tucked, cloth floating; 2 same, hair a pixel higher. Hair and cloth trail the movement.
-```
-
-### kodi_crouch_down.png
-
-2 frames, 256 x 128. Used for: going into a crouch. Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: crouch_down, 2 frames. Poses: 1 half down; 2 fully down. Hair and cloth trail the movement.
-```
-
-### kodi_crouch_block.png
-
-2 frames, 256 x 128. Used for: low guard. Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: crouch_block, 2 frames. Poses: 1 crouched, guard across the shins; 2 same, pushed. Hair and cloth trail the movement.
-```
-
-### kodi_hurt_low.png
-
-3 frames, 384 x 128. Used for: hit in the legs or crouching. Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: hurt_low, 3 frames. Poses: 1 folded over the belly; 2 knee buckling; 3 recovering. Hair and cloth trail the movement.
-```
-
-### kodi_getup.png
-
-4 frames, 512 x 128. Used for: getting up. Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: getup, 4 frames. Poses: 1 rolling onto a hand; 2 on one knee; 3 rising; 4 back in guard. Hair and cloth trail the movement.
-```
-
 ### kodi_heavy.png
 
 8 frames, 1024 x 128. Used for: HEAVY. Victim sprite: -. Effect sheet: slash or impact.
@@ -101,47 +45,7 @@ Pixel art sprite strip of this exact character for a 2D fighting game. Same face
 Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: grab_throw, 8 frames. Poses: 1 to 4: lifts them overhead and slams them down; 5 IMPACT, the moment of letting go; 6 follow-through; 7 settling; 8 back in guard. Only this fighter. Wind-up, one exaggerated impact pose, follow-through; hair and cloth trail the movement.
 ```
 
-### kodi_grabbed.png
-
-3 frames, 384 x 128. Used for: being held by anyone. Victim sprite: this IS the victim sprite. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: grabbed, 3 frames. Poses: 1 caught, eyes wide; 2 pulled forward on tiptoe, arms loose; 3 struggling. Generic: every fighter's grab uses it. Hair and cloth trail the movement.
-```
-
-### kodi_thrown.png
-
-5 frames, 640 x 128. Used for: being thrown by anyone. Victim sprite: this IS the victim sprite. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: thrown, 5 frames. Poses: 1 lifted, bent backwards; 2 upside down; 3 stretched out flying; 4 turning over; 5 about to land on the back. Hair and cloth trail the movement.
-```
-
 ## Later
-
-### kodi_run_stop.png
-
-2 frames, 256 x 128. Used for: skidding to a stop. Victim sprite: -. Effect sheet: dust.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: run_stop, 2 frames. Poses: 1 heels dug in, leaning back; 2 half back to guard. Hair and cloth trail the movement.
-```
-
-### kodi_hurt_air.png
-
-4 frames, 512 x 128. Used for: hit in the air. Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: hurt_air, 4 frames. Poses: 1 bent in half; 2 spinning; 3 upside down; 4 dropping back first. Hair and cloth trail the movement.
-```
-
-### kodi_knockback.png
-
-4 frames, 512 x 128. Used for: a heavy hit. Victim sprite: -. Effect sheet: -.
-
-```text
-Pixel art sprite strip of this exact character for a 2D fighting game. Same face, outfit, colours and weapon in every frame. 128x128 px per frame, facing right, transparent background, feet on row 120, body centred on column 64, about 112 px tall, 1 px dark outline, at most 32 colours, light from upper left, crisp pixels, no blur, gradients or anti-aliasing. One horizontal strip: knockback, 4 frames. Poses: 1 lifted off the heels; 2 flung back, arms ahead; 3 sliding on one foot; 4 catching balance. Hair and cloth trail the movement.
-```
 
 ### kodi_launcher.png
 

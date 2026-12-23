@@ -51,8 +51,9 @@ local GUI = { Frame = true, TextLabel = true, TextButton = true, ImageLabel = tr
 
 local function layout(o, px, py, pw, ph)
 	local sz, pos, an = o.Size, o.Position, o.AnchorPoint or Vector2.new(0, 0)
-	local w = sz.X.Scale * pw + sz.X.Offset
-	local h = sz.Y.Scale * ph + sz.Y.Offset
+	local how = tostring(o.SizeConstraint) -- (RelativeYY / XX: both sides measured by one of the parent's)
+	local w = sz.X.Scale * (how:find("RelativeYY") and ph or pw) + sz.X.Offset
+	local h = sz.Y.Scale * (how:find("RelativeXX") and pw or ph) + sz.Y.Offset
 	for _, ch in ipairs(o:GetChildren()) do
 		if ch.ClassName == "UIAspectRatioConstraint" then
 			local ar = ch.AspectRatio or 1

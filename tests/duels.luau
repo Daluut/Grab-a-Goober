@@ -3314,6 +3314,24 @@ do
 		DuelConfig.Art.V2[16] = nil
 		SpriteSet.Reset()
 	end
+	do -- KODI's first twelve strips: on her own new sheet, stand-ins until its id is set
+		DuelConfig.Art.V2[1] = { Sheets = REAL_V2[1].Sheets, New = { 0 } }
+		SpriteSet.Reset()
+		local set, key = SpriteSet.For(1), SpriteSet.Sheet2.Fighters[1]
+		check(set.V == 2 and not set.New and not set.Anims.run, "KODI's new sheet not uploaded: she keeps what she had")
+		DuelConfig.Art.V2[1].New = { 556 }
+		SpriteSet.Reset()
+		set = SpriteSet.For(1)
+		local want, bad = { run = 8, run_stop = 2, turn = 2, apex = 2, crouch_down = 2, crouch_block = 2, hurt_low = 3, knockback = 4, hurt_air = 4, grabbed = 3, thrown = 5, getup = 4 }, {}
+		for name, n in pairs(want) do
+			if not (set.Anims[name] and #set.Anims[name].Frames == n) then
+				table.insert(bad, name)
+			end
+		end
+		check(set.New and #bad == 0 and set.Sheets[key.New] == "rbxassetid://556", "uploaded: all twelve are KODI's own drawings " .. table.concat(bad, ", "))
+		DuelConfig.Art.V2[1] = nil
+		SpriteSet.Reset()
+	end
 	check(SpriteSet.For(3).V == 1, "new art without uploaded sheets keeps the old art")
 	DuelConfig.Art.V2[3] = { Sheets = { 111, 0 } }
 	SpriteSet.Reset()
@@ -5872,7 +5890,27 @@ do
 		check(g.Name == "DuelEmoteWheel" and not g.Enabled and #g.Wheel:GetChildren() >= C.WheelSize, "the wheel is built (" .. C.WheelSize .. " places) and hidden")
 		EW.Press()
 		check(EW.IsOpen() and g.Enabled and EW.List()[4] == emote.Id, "the EMOTE key opens it with the player's emotes")
-		check(g.Wheel.Slot1.Free.Visible and not g.Wheel.Slot4.Free.Visible and g.Wheel.Slot5.Empty.Visible, "free ones are marked FREE; empty places say where more come from")
+		local said = false
+		for _, o in ipairs(g:GetDescendants()) do
+			said = said or (o:IsA("TextLabel") and o.Text:find("FREE", 1, true) ~= nil)
+		end
+		check(g.Wheel.Slot2.Title.Visible and g.Wheel.Slot2.Title.Text == C.ById.EmoteWow.Name and g.Wheel.Slot4.Title.Text:gsub("\n", " ") == emote.Name and not said and g.Wheel.Slot5.Empty.Visible and not g.Wheel.Slot5.Title.Visible, "every emote has its name under it and nothing says FREE; empty places say where more come from")
+		do -- the shop sells emotes; the free ones are only in the LOCKER
+			local Sh = env.require(cfolder.ShopScreen)
+			local tab = Sh.Tab
+			local function has(key)
+				Sh.Tab = key
+				for _, e in ipairs(Sh.Entries()) do
+					if e.Item and e.Item.Free then
+						return true
+					end
+				end
+				return false
+			end
+			check(not has("Emotes") and not has("Featured") and #Sh.Entries() > 0, "SHOP: no free emotes among the ones for sale")
+			check(has("Locker"), "LOCKER: the free emotes are there to put on the wheel")
+			Sh.Tab = tab
+		end
 		EW.Scroll(1)
 		EW.Scroll(1)
 		check(g.Wheel.Hub.EmoteName.Text == C.ById.EmoteWow.Name, "the mouse wheel goes round the filled places")

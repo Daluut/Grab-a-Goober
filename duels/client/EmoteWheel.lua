@@ -74,8 +74,8 @@ function EmoteWheel.Build(pg, remote)
 		local edge = Kit.make("UIStroke", { Name = "Edge", Color = C.Plum, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
 		local empty = Kit.text(b, { Name = "Empty", Text = "+", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.1), Size = UDim2.fromScale(0.8, 0.5), ZIndex = 3 })
 		local shop = Kit.text(b, { Name = "Shop", Text = "SHOP", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.62), Size = UDim2.fromScale(0.8, 0.22), ZIndex = 3 })
-		local free = Kit.text(b, { Name = "Free", Text = "FREE", TextColor3 = C.Cyan, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1.02), Size = UDim2.fromScale(0.9, 0.2), ZIndex = 3, Visible = false })
-		ui.Slots[i] = { B = b, Edge = edge, Empty = empty, Shop = shop, Free = free, Id = nil }
+		local name = Kit.text(b, { Name = "Title", Text = "", TextColor3 = C.Paper, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.69), Size = UDim2.fromScale(0.94, 0.27), ZIndex = 5, Visible = false })
+		ui.Slots[i] = { B = b, Edge = edge, Empty = empty, Shop = shop, Name = name, Id = nil }
 		b.Activated:Connect(function()
 			EmoteWheel.Pick(i)
 		end)
@@ -102,10 +102,6 @@ local function fill()
 		return list
 	end
 	state.Key = key
-	local freeSet = {}
-	for _, id in ipairs(Cos.FreeEmotes) do
-		freeSet[id] = true
-	end
 	for i, s in ipairs(ui.Slots) do
 		local id = list[i]
 		s.Id = id
@@ -115,10 +111,11 @@ local function fill()
 		end
 		local it = id and DuelConfig.ShopById[id]
 		s.Empty.Visible, s.Shop.Visible = it == nil, it == nil
-		s.Free.Visible = it ~= nil and freeSet[id] == true
+		s.Name.Visible = it ~= nil
+		s.Name.Text = it and (string.gsub(it.Name, " ", "\n")) or "" -- (a word a line: big enough to read)
 		s.B.BackgroundTransparency = it and 0 or 0.4
 		if it then
-			s.Bubble = CosmeticFx.Bubble(s.B, it.Sticker, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.78, 0.7), ZIndex = 3 })
+			s.Bubble = CosmeticFx.Bubble(s.B, it.Sticker, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.33), Size = UDim2.fromScale(0.66, 0.52), ZIndex = 3 })
 		end
 	end
 	return list
@@ -162,6 +159,8 @@ function EmoteWheel.Open()
 		return
 	end
 	local list = fill()
+	local k = Kit.Compact() and 0.86 or 0.56 -- (a phone: bigger, so the names can be read and the places pressed)
+	ui.Root.Size = UDim2.fromScale(k, k)
 	state.Open, state.At, state.Hi = true, os.clock(), nil
 	ui.Gui.Enabled = true
 	EmoteWheel.Highlight(nil)

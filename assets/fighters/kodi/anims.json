@@ -1,0 +1,23 @@
+{
+ "crouch_down": {
+  "durations": [
+   0.015,
+   0.055
+  ]
+ },
+ "grabbed": {
+  "durations": [
+   0.05,
+   0.05,
+   0.05
+  ]
+ },
+ "knockback": {
+  "durations": [
+   0.05,
+   0.14,
+   0.13,
+   0.15
+  ]
+ }
+}

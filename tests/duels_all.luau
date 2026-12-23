@@ -994,8 +994,9 @@ local function guiRect(o)
 		px, py, pw, ph = layoutOf(par)
 	end
 	local sz, pos, an = p.Size or UDim2.new(), p.Position or UDim2.new(), p.AnchorPoint or Vector2.new(0, 0)
-	local w = sz.X.Scale * pw + sz.X.Offset
-	local h = sz.Y.Scale * ph + sz.Y.Offset
+	local yy, xx = p.SizeConstraint == Enum.SizeConstraint.RelativeYY, p.SizeConstraint == Enum.SizeConstraint.RelativeXX
+	local w = sz.X.Scale * (yy and ph or pw) + sz.X.Offset
+	local h = sz.Y.Scale * (xx and pw or ph) + sz.Y.Offset
 	for _, ch in ipairs(rawget(o, "__children")) do
 		if ch.ClassName == "UIAspectRatioConstraint" then
 			local ar = rawget(ch, "__props").AspectRatio or 1
@@ -2315,7 +2316,7 @@ Cosmetics.Categories = {
 	{ Key = "Profile", Label = "PROFILE COSMETICS", Icon = "Profile", Kinds = { "Banner", "Border", "Title" } },
 }
 -- FEATURED: hand-picked, in this order (anything not on sale or not uploaded is skipped)
-Cosmetics.Featured = { "BundleStorm", "SkinKodi", "VictoryFireworks", "TrailComet", "UltGold", "VictoryLanterns", "EmoteGG", "BorderDragon", "SkinAurel", "BundleNight" }
+Cosmetics.Featured = { "BundleStorm", "SkinKodi", "VictoryFireworks", "TrailComet", "UltGold", "VictoryLanterns", "EmoteFire", "BorderDragon", "SkinAurel", "BundleNight" }
 
 -- loadout presets (save everything equipped, put it back in one press); the Loadouts pass adds Extra
 Cosmetics.Loadouts = { Base = 2, Extra = 3, NameMax = 16 }
@@ -2822,7 +2823,7 @@ DuelConfig.Art = {
 	-- (the earlier red KAZE redraw is kept in assets/duels/source/v2_red; KAZE himself left the roster in C55).
 	V2 = {
 		-- slot 1 is KODI (C58), uploaded.
-		[1] = { Sheets = { 76844485777091, 71761141481388 } }, -- fighter_01_1.png + fighter_01_2.png (ultimate frames)
+		[1] = { Sheets = { 76844485777091, 71761141481388 }, New = { 0 } }, -- fighter_01_1.png + fighter_01_2.png (ultimate frames); New: fighter_01_new_1.png
 		[2] = { Sheets = { 105449250556869, 119415549717442 } }, -- fighter_02_1.png + fighter_02_2.png (ultimate frames)
 		[3] = { Sheets = { 127871274531156 } }, -- fighter_03_1.png
 		[4] = { Sheets = { 124042136783064 } }, -- fighter_04_1.png
@@ -4353,6 +4354,7 @@ return {
 	Fighters = {
 		[1] = { -- 01_kodi
 			Sheets = 1, Extra = 2, -- fighter_01_2.png: frames drawn only for the ultimate
+			New = 3, NewSheets = 1, -- fighter_01_new_K.png: art drawn later (NewAnims), used once uploaded
 			Scale = 1, -- always whole pixels
 			Stride = 102, -- pixels one walk cycle covers (Locomotion: feet that do not slide)
 			Head = { X = 40, Y = 5, Size = 45 },
@@ -4389,9 +4391,24 @@ return {
 				victory = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				defeat = { Loop = false, Frames = { { 1, 46 }, { 1, 47 }, { 1, 48 }, { 1, 49 } }, Durations = { 0.125, 0.125, 0.125, 0.125 } },
 			},
+			NewAnims = {
+				run = { Loop = true, Frames = { { 3, 0 }, { 3, 1 }, { 3, 2 }, { 3, 3 }, { 3, 4 }, { 3, 5 }, { 3, 6 }, { 3, 7 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [1] = { "step" }, [5] = { "step" } } },
+				turn = { Loop = false, Frames = { { 3, 8 }, { 3, 9 } }, Durations = { 0.0714, 0.0714 } },
+				apex = { Loop = false, Frames = { { 3, 10 }, { 3, 11 } }, Durations = { 0.1, 0.1 } },
+				crouch_down = { Loop = false, Frames = { { 3, 12 }, { 3, 13 } }, Durations = { 0.015, 0.055 } },
+				crouch_block = { Loop = true, Frames = { { 3, 14 }, { 3, 15 } }, Durations = { 0.125, 0.125 } },
+				hurt_low = { Loop = false, Frames = { { 3, 16 }, { 3, 17 }, { 3, 18 } }, Durations = { 0.0833, 0.0833, 0.0833 } },
+				getup = { Loop = false, Frames = { { 3, 19 }, { 3, 20 }, { 3, 21 }, { 3, 22 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				grabbed = { Loop = true, Frames = { { 3, 23 }, { 3, 24 }, { 3, 25 } }, Durations = { 0.05, 0.05, 0.05 } },
+				thrown = { Loop = false, Frames = { { 3, 26 }, { 3, 27 }, { 3, 28 }, { 3, 29 }, { 3, 30 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1 } },
+				run_stop = { Loop = false, Frames = { { 3, 31 }, { 3, 32 } }, Durations = { 0.0714, 0.0714 } },
+				hurt_air = { Loop = false, Frames = { { 3, 33 }, { 3, 34 }, { 3, 35 }, { 3, 36 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				knockback = { Loop = false, Frames = { { 3, 37 }, { 3, 38 }, { 3, 39 }, { 3, 40 } }, Durations = { 0.05, 0.14, 0.13, 0.15 } },
+			},
 			Hurt = {
 				{ [0] = { 30, 7, 88, 121 }, [1] = { 30, 7, 88, 121 }, [2] = { 30, 8, 88, 121 }, [3] = { 30, 9, 88, 121 }, [4] = { 30, 8, 88, 121 }, [5] = { 30, 7, 88, 121 }, [6] = { 31, 7, 89, 121 }, [7] = { 29, 8, 88, 121 }, [8] = { 30, 6, 90, 121 }, [9] = { 29, 7, 92, 121 }, [10] = { 35, 7, 89, 121 }, [11] = { 31, 7, 90, 121 }, [12] = { 28, 8, 92, 121 }, [13] = { 34, 8, 92, 121 }, [14] = { 30, 33, 98, 121 }, [15] = { 28, 33, 96, 121 }, [16] = { 41, 3, 94, 114 }, [17] = { 42, 2, 94, 115 }, [18] = { 41, 9, 96, 121 }, [19] = { 33, 16, 98, 122 }, [20] = { 31, 30, 100, 121 }, [21] = { 30, 33, 98, 121 }, [22] = { 21, 0, 95, 121 }, [23] = { 20, 28, 108, 121 }, [24] = { 19, 29, 115, 121 }, [25] = { 31, 19, 111, 121 }, [26] = { 22, 11, 92, 121 }, [27] = { 18, 0, 96, 121 }, [28] = { 19, 22, 119, 121 }, [29] = { 29, 8, 92, 121 }, [30] = { 26, 8, 89, 121 }, [31] = { 32, 10, 93, 121 }, [32] = { 23, 7, 92, 121 }, [33] = { 27, 5, 88, 121 }, [34] = { 38, 5, 107, 121 }, [35] = { 35, 0, 106, 121 }, [36] = { 38, 0, 109, 121 }, [37] = { 30, 9, 115, 121 }, [38] = { 29, 9, 118, 121 }, [39] = { 25, 10, 93, 121 }, [40] = { 23, 9, 88, 121 }, [41] = { 19, 7, 76, 121 }, [42] = { 17, 7, 92, 105 }, [43] = { 18, 23, 96, 112 }, [44] = { 12, 52, 115, 117 }, [45] = { 7, 71, 112, 119 }, [46] = { 31, 30, 99, 118 }, [47] = { 29, 36, 101, 118 }, [48] = { 24, 66, 115, 118 }, [49] = { 27, 77, 119, 116 } },
 				{ [0] = { 22, 7, 96, 121 }, [1] = { 14, 5, 109, 121 } },
+				{ [0] = { 28, 10, 102, 121 }, [1] = { 31, 19, 102, 121 }, [2] = { 30, 11, 108, 121 }, [3] = { 19, 8, 105, 116 }, [4] = { 27, 10, 101, 121 }, [5] = { 33, 19, 101, 121 }, [6] = { 25, 11, 101, 121 }, [7] = { 18, 8, 102, 116 }, [8] = { 39, 7, 100, 121 }, [9] = { 32, 2, 92, 121 }, [10] = { 42, 9, 96, 121 }, [11] = { 26, 7, 92, 120 }, [12] = { 32, 12, 97, 121 }, [13] = { 33, 29, 103, 121 }, [14] = { 30, 26, 95, 121 }, [15] = { 26, 28, 95, 121 }, [16] = { 39, 9, 101, 121 }, [17] = { 33, 20, 104, 121 }, [18] = { 28, 6, 91, 121 }, [19] = { 13, 48, 108, 121 }, [20] = { 29, 23, 103, 121 }, [21] = { 31, 13, 92, 121 }, [22] = { 29, 6, 92, 121 }, [23] = { 37, 6, 98, 121 }, [24] = { 35, 2, 89, 121 }, [25] = { 30, 5, 90, 121 }, [26] = { 32, 3, 102, 121 }, [27] = { 34, 6, 103, 121 }, [28] = { 18, 29, 108, 99 }, [29] = { 25, 15, 105, 121 }, [30] = { 20, 35, 108, 121 }, [31] = { 30, 11, 103, 121 }, [32] = { 30, 11, 91, 121 }, [33] = { 29, 12, 99, 117 }, [34] = { 17, 16, 98, 112 }, [35] = { 40, 7, 93, 121 }, [36] = { 21, 13, 102, 115 }, [37] = { 24, 6, 80, 121 }, [38] = { 21, 10, 98, 121 }, [39] = { 28, 9, 92, 121 }, [40] = { 26, 8, 92, 121 } },
 			},
 		},
 		[2] = { -- 02_volt
@@ -24038,8 +24055,8 @@ function EmoteWheel.Build(pg, remote)
 		local edge = Kit.make("UIStroke", { Name = "Edge", Color = C.Plum, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
 		local empty = Kit.text(b, { Name = "Empty", Text = "+", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.1), Size = UDim2.fromScale(0.8, 0.5), ZIndex = 3 })
 		local shop = Kit.text(b, { Name = "Shop", Text = "SHOP", TextColor3 = C.Dim, Position = UDim2.fromScale(0.1, 0.62), Size = UDim2.fromScale(0.8, 0.22), ZIndex = 3 })
-		local free = Kit.text(b, { Name = "Free", Text = "FREE", TextColor3 = C.Cyan, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1.02), Size = UDim2.fromScale(0.9, 0.2), ZIndex = 3, Visible = false })
-		ui.Slots[i] = { B = b, Edge = edge, Empty = empty, Shop = shop, Free = free, Id = nil }
+		local name = Kit.text(b, { Name = "Title", Text = "", TextColor3 = C.Paper, TextWrapped = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.69), Size = UDim2.fromScale(0.94, 0.27), ZIndex = 5, Visible = false })
+		ui.Slots[i] = { B = b, Edge = edge, Empty = empty, Shop = shop, Name = name, Id = nil }
 		b.Activated:Connect(function()
 			EmoteWheel.Pick(i)
 		end)
@@ -24066,10 +24083,6 @@ local function fill()
 		return list
 	end
 	state.Key = key
-	local freeSet = {}
-	for _, id in ipairs(Cos.FreeEmotes) do
-		freeSet[id] = true
-	end
 	for i, s in ipairs(ui.Slots) do
 		local id = list[i]
 		s.Id = id
@@ -24079,10 +24092,11 @@ local function fill()
 		end
 		local it = id and DuelConfig.ShopById[id]
 		s.Empty.Visible, s.Shop.Visible = it == nil, it == nil
-		s.Free.Visible = it ~= nil and freeSet[id] == true
+		s.Name.Visible = it ~= nil
+		s.Name.Text = it and (string.gsub(it.Name, " ", "\n")) or "" -- (a word a line: big enough to read)
 		s.B.BackgroundTransparency = it and 0 or 0.4
 		if it then
-			s.Bubble = CosmeticFx.Bubble(s.B, it.Sticker, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromScale(0.78, 0.7), ZIndex = 3 })
+			s.Bubble = CosmeticFx.Bubble(s.B, it.Sticker, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.33), Size = UDim2.fromScale(0.66, 0.52), ZIndex = 3 })
 		end
 	end
 	return list
@@ -24126,6 +24140,8 @@ function EmoteWheel.Open()
 		return
 	end
 	local list = fill()
+	local k = Kit.Compact() and 0.86 or 0.56 -- (a phone: bigger, so the names can be read and the places pressed)
+	ui.Root.Size = UDim2.fromScale(k, k)
 	state.Open, state.At, state.Hi = true, os.clock(), nil
 	ui.Gui.Enabled = true
 	EmoteWheel.Highlight(nil)
@@ -38740,8 +38756,9 @@ local function itemEntry(it)
 end
 
 local function listed(it)
-	-- coin items that are really on sale (skins: once their art is uploaded); anything else once you own it
-	return COS.ForSale(it) or owns(it)
+	-- coin items that are really on sale (skins: once their art is uploaded); anything else once you own it.
+	-- (what everyone has for nothing is not shop goods: it is in the LOCKER, to take off the wheel or put back)
+	return not it.Free and (COS.ForSale(it) or owns(it))
 end
 
 -- a Robux product is listed once its id is set (or in TEST MODE, for admins)
@@ -39136,7 +39153,7 @@ local function describe(e)
 		end
 		if it.Robux then
 			table.insert(lines, "ROBUX EXCLUSIVE: NEVER SOLD FOR COINS")
-		elseif not it.Price and it.Source then
+		elseif not it.Price and it.Source and not it.Free then
 			table.insert(lines, "FROM: " .. string.upper(it.Source))
 		end
 		return (kind and kind.Label or it.Kind), lines
@@ -46945,6 +46962,24 @@ do
 		DuelConfig.Art.V2[16] = nil
 		SpriteSet.Reset()
 	end
+	do -- KODI's first twelve strips: on her own new sheet, stand-ins until its id is set
+		DuelConfig.Art.V2[1] = { Sheets = REAL_V2[1].Sheets, New = { 0 } }
+		SpriteSet.Reset()
+		local set, key = SpriteSet.For(1), SpriteSet.Sheet2.Fighters[1]
+		check(set.V == 2 and not set.New and not set.Anims.run, "KODI's new sheet not uploaded: she keeps what she had")
+		DuelConfig.Art.V2[1].New = { 556 }
+		SpriteSet.Reset()
+		set = SpriteSet.For(1)
+		local want, bad = { run = 8, run_stop = 2, turn = 2, apex = 2, crouch_down = 2, crouch_block = 2, hurt_low = 3, knockback = 4, hurt_air = 4, grabbed = 3, thrown = 5, getup = 4 }, {}
+		for name, n in pairs(want) do
+			if not (set.Anims[name] and #set.Anims[name].Frames == n) then
+				table.insert(bad, name)
+			end
+		end
+		check(set.New and #bad == 0 and set.Sheets[key.New] == "rbxassetid://556", "uploaded: all twelve are KODI's own drawings " .. table.concat(bad, ", "))
+		DuelConfig.Art.V2[1] = nil
+		SpriteSet.Reset()
+	end
 	check(SpriteSet.For(3).V == 1, "new art without uploaded sheets keeps the old art")
 	DuelConfig.Art.V2[3] = { Sheets = { 111, 0 } }
 	SpriteSet.Reset()
@@ -49503,7 +49538,27 @@ do
 		check(g.Name == "DuelEmoteWheel" and not g.Enabled and #g.Wheel:GetChildren() >= C.WheelSize, "the wheel is built (" .. C.WheelSize .. " places) and hidden")
 		EW.Press()
 		check(EW.IsOpen() and g.Enabled and EW.List()[4] == emote.Id, "the EMOTE key opens it with the player's emotes")
-		check(g.Wheel.Slot1.Free.Visible and not g.Wheel.Slot4.Free.Visible and g.Wheel.Slot5.Empty.Visible, "free ones are marked FREE; empty places say where more come from")
+		local said = false
+		for _, o in ipairs(g:GetDescendants()) do
+			said = said or (o:IsA("TextLabel") and o.Text:find("FREE", 1, true) ~= nil)
+		end
+		check(g.Wheel.Slot2.Title.Visible and g.Wheel.Slot2.Title.Text == C.ById.EmoteWow.Name and g.Wheel.Slot4.Title.Text:gsub("\n", " ") == emote.Name and not said and g.Wheel.Slot5.Empty.Visible and not g.Wheel.Slot5.Title.Visible, "every emote has its name under it and nothing says FREE; empty places say where more come from")
+		do -- the shop sells emotes; the free ones are only in the LOCKER
+			local Sh = env.require(cfolder.ShopScreen)
+			local tab = Sh.Tab
+			local function has(key)
+				Sh.Tab = key
+				for _, e in ipairs(Sh.Entries()) do
+					if e.Item and e.Item.Free then
+						return true
+					end
+				end
+				return false
+			end
+			check(not has("Emotes") and not has("Featured") and #Sh.Entries() > 0, "SHOP: no free emotes among the ones for sale")
+			check(has("Locker"), "LOCKER: the free emotes are there to put on the wheel")
+			Sh.Tab = tab
+		end
 		EW.Scroll(1)
 		EW.Scroll(1)
 		check(g.Wheel.Hub.EmoteName.Text == C.ById.EmoteWow.Name, "the mouse wheel goes round the filled places")

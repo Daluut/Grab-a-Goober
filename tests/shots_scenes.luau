@@ -1035,6 +1035,16 @@ scene("emote wheel", function()
 	E.__STEP(0.2)
 	shot("83_emote_wheel")
 	EW.Close()
+	E.__VIEWPORT(852, 393)
+	E.workspace.CurrentCamera.ViewportSize = E.Vector2.new(852, 393)
+	E.__STEP(0.3)
+	EW.Press()
+	E.__STEP(0.2)
+	shot("83_emote_wheel_phone")
+	EW.Close()
+	E.__VIEWPORT(1600, 900)
+	E.workspace.CurrentCamera.ViewportSize = E.Vector2.new(1600, 900)
+	E.__STEP(0.3)
 	send(p1, "Leave")
 	E.__STEP(DuelConfig.PickCooldown + 1)
 end)
@@ -1332,4 +1342,67 @@ scene("wide versus", function() -- a wide window: the cards and both fighters
 		E.__STEP(2.6)
 		shot("96_versus_" .. size[3])
 	end
+end)
+
+scene("kodi new art", function() -- the sheet not uploaded yet, put in here as if it were
+	E.__VIEWPORT(1600, 900)
+	E.workspace.CurrentCamera.ViewportSize = E.Vector2.new(1600, 900)
+	local V2 = DuelConfig.Art.V2[1]
+	local was = V2.New
+	V2.New = was[1] > 0 and was or { 980001 }
+	env.require(RS.Duels.SpriteSet).Reset()
+	go("Main")
+	E.__STEP(DuelConfig.PickCooldown)
+	send(p1, "VsCpu", 1, "Normal", 9, "LanternShrine")
+	for _ = 1, 120 do
+		if mattr("DuelPhase") == "fight" then
+			break
+		end
+		E.__STEP(0.1)
+	end
+	E.__STEP(0.3)
+	local me = p1.Character
+	local inst = MMs.Of(p1)
+	local cpu = MMs.Cpu(inst)
+	local r0, rc = me.HumanoidRootPart, cpu.HumanoidRootPart
+	local function put(gap)
+		cpu:SetAttribute("FrozenUntil", DuelConfig.Now() + 5)
+		rc.CFrame = r0.CFrame + E.Vector3.new(gap, 0, 0)
+		r0.AssemblyLinearVelocity = E.Vector3.new(0, 0, 0)
+	end
+	put(9)
+	E.__STEP(1.2)
+	put(9)
+	InputS.Press("Right")
+	InputS.Release("Right")
+	InputS.Press("Right")
+	for k = 1, 4 do
+		for _ = 1, 5 do
+			r0.AssemblyLinearVelocity = E.Vector3.new(DuelConfig.Combat.RunSpeed or 20, 0, 0)
+			E.__STEP(1 / 60)
+		end
+		shot("97_kodi_run_" .. k)
+	end
+	InputS.Release("Right")
+	put(2.2)
+	E.__STEP(0.5)
+	InputS.Press("Down")
+	E.__STEP(0.3)
+	InputS.Press("Block")
+	E.__STEP(0.3)
+	shot("97_kodi_lowblock")
+	InputS.Release("Block")
+	InputS.Release("Down")
+	E.__STEP(0.5)
+	put(1.6)
+	cpu:SetAttribute("FrozenUntil", 0)
+	env.require(sfolder.Combat).Throw(cpu, -1)
+	cpu:SetAttribute("FrozenUntil", DuelConfig.Now() + 5)
+	for k = 1, 9 do
+		E.__STEP(k == 1 and 0.16 or 0.12)
+		shot("97_kodi_thrown_" .. k)
+	end
+	V2.New = was
+	env.require(RS.Duels.SpriteSet).Reset()
+	E.__STEP(2)
 end)

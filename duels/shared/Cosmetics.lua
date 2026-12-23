@@ -68,7 +68,7 @@ Cosmetics.Categories = {
 	{ Key = "Profile", Label = "PROFILE COSMETICS", Icon = "Profile", Kinds = { "Banner", "Border", "Title" } },
 }
 -- FEATURED: hand-picked, in this order (anything not on sale or not uploaded is skipped)
-Cosmetics.Featured = { "BundleStorm", "SkinKodi", "VictoryFireworks", "TrailComet", "UltGold", "VictoryLanterns", "EmoteGG", "BorderDragon", "SkinAurel", "BundleNight" }
+Cosmetics.Featured = { "BundleStorm", "SkinKodi", "VictoryFireworks", "TrailComet", "UltGold", "VictoryLanterns", "EmoteFire", "BorderDragon", "SkinAurel", "BundleNight" }
 
 -- loadout presets (save everything equipped, put it back in one press); the Loadouts pass adds Extra
 Cosmetics.Loadouts = { Base = 2, Extra = 3, NameMax = 16 }

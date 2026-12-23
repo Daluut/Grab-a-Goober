@@ -27,7 +27,7 @@ def palette(name):
     return np.array(sorted(seen), float)
 
 
-def cut(path, n, pal, zoom=1, feet=None, ice=None):
+def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None):
     im = Image.open(path).convert("RGBA")
     a = np.array(im).astype(float)
     if (a[..., 3] == 255).all():
@@ -57,6 +57,8 @@ def cut(path, n, pal, zoom=1, feet=None, ice=None):
     ground = np.median(sorted(low)[-max(1, n // 2):])
     if feet:  # these frames (from 1) stand on the floor; the others may reach below it (a shadow pool)
         ground = np.median([low[i - 1] for i in feet])
+    if floor:  # where the floor is, in the strip as it came: a strip in the air has nobody standing on it
+        ground, feet = floor, feet or [0]
     out = []
     for i in range(n):
         left = i * pitch
@@ -110,7 +112,7 @@ def main(name):
         if not f.endswith(".png") or anim not in FRAMES:
             continue
         done[anim] = cut(os.path.join(src, f), FRAMES[anim], pal, fix.get(anim, {}).get("zoom", 1), fix.get(anim, {}).get("feet"),
-                         np.array(fix[anim]["ice"], float) if "ice" in fix.get(anim, {}) else None)
+                         np.array(fix[anim]["ice"], float) if "ice" in fix.get(anim, {}) else None, fix.get(anim, {}).get("floor"))
     for anim, frs in done.items():
         # (a frame that came out wrong can borrow the same pose from another strip: "swap": { "7": ["sweep", 7] })
         frs = list(frs)
