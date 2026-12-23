@@ -10,7 +10,7 @@ from PIL import Image
 from scipy import ndimage
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from duel_fighters_v2 import BRIEF, FOLDERS, FOOT, FW, ROOT
+from duel_fighters_v2 import ANIMS, BRIEF, BRIEF_MORE, FOLDERS, FOOT, FW, ROOT
 FRAMES = {"run": 8, "turn": 2, "apex": 2, "crouch_down": 2, "crouch_block": 2, "hurt_low": 3, "getup": 4, "heavy": 8,
           "grab_start": 4, "grab_miss": 4, "grab_connect": 3, "grab_throw": 8, "grabbed": 3, "thrown": 5, "run_stop": 2,
           "hurt_air": 4, "knockback": 4, "launcher": 7, "low": 5, "sweep": 7, "air_light": 5, "air_heavy": 6, "dash_attack": 6,
@@ -153,6 +153,20 @@ def glitch(fr, much, colours, seed):
     return Image.fromarray(out, "RGBA")
 
 
+def level(fr, anim):
+    """"_floor": true = the soles on their row in every frame: a row or so off moves the frame, more than that under the
+    floor is a slash or a blade, which is cut there (animations in the air may hang above it)"""
+    p = np.array(fr)
+    low = np.where((p[..., 3] > 0).any(1))[0].max()
+    if low > FOOT + 1:
+        p[FOOT + 1:] = 0
+    elif low == FOOT + 1:
+        p = np.concatenate([p[1:], np.zeros_like(p[:1])])
+    elif low < FOOT and ANIMS[BRIEF.get(anim) or BRIEF_MORE[anim]][3] is True:
+        p = np.concatenate([np.zeros_like(p[:FOOT - low]), p[:FW - (FOOT - low)]])
+    return Image.fromarray(p, "RGBA")
+
+
 def made(fix, name, out, done, src):
     """"_made": strips nobody has drawn yet, put together from frames of the strips that are there (the drawn one takes
     over as soon as it is in the source folder). Each frame: { "of": [animation, frame], and any of "raw" (before tint),
@@ -178,7 +192,7 @@ def made(fix, name, out, done, src):
                 fr = low
             if "glitch" in d:
                 fr = glitch(fr, d["glitch"], fix["_glitch"], i + 3)
-            strip.paste(fr, (i * FW, 0))
+            strip.paste(level(fr, anim) if fix.get("_floor") else fr, (i * FW, 0))
         strip.save(os.path.join(out, f"{name}_{anim}.png"))
         print(f"{name}_{anim}.png: {len(frames)} frames, put together from other strips")
 
@@ -212,6 +226,16 @@ def main(name, out=None):
         for at, (other, k) in fix.get(anim, {}).get("swap", {}).items():
             frs[int(at) - 1] = done[other][k - 1]
         f = f"{name}_{anim}.png"
+        # "_rim": { "from": [colours], "to": colour } = on the outline itself those colours are only the page mixed with
+        # the ink (TINK's dark hair edge came out shirt green): they become the ink
+        if "_rim" in fix:
+            for at, fr in enumerate(frs):
+                p = np.array(fr)
+                m = p[..., 3] > 0
+                rim = m & ~ndimage.binary_erosion(m)
+                off = rim & (p[..., None, :3] == np.array(fix["_rim"]["from"])).all(3).any(2)
+                p[off, :3] = fix["_rim"]["to"]
+                frs[at] = Image.fromarray(p, "RGBA")
         strip = Image.new("RGBA", (FW * len(frs), FW), (0, 0, 0, 0))
         # small repairs: "paint": [[frame, x0, y0, x1, y1, darkest, lightest, [r, g, b]]] = in that box, the pixels
         # whose red is in the range take the colour (null: they are cleared)
@@ -261,7 +285,7 @@ def main(name, out=None):
         for i, fr in enumerate(frs):
             dx = fix.get(anim, {}).get("shift", [0] * len(frs))[i]
             dy = fix.get(anim, {}).get("drop", [0] * len(frs))[i]  # down: a puddle drawn under the soles goes below the floor line
-            strip.paste(fr, (i * FW + dx, dy))
+            strip.paste(level(fr, anim) if fix.get("_floor") else fr, (i * FW + dx, dy))
         strip.save(os.path.join(out, f))
         print(f"{f}: {len(frs)} frames, boxes", [fr.getbbox() for fr in frs])
     made(fix, name, out, done, src)

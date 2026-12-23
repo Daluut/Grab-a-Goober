@@ -31,19 +31,25 @@ RIG = {
         # closed eyes: (x0, y0, x1, y1) of each eye, the skin beside it, the lash line's row
         "eyes": [(61, 35, 68, 40), (76, 35, 79, 40)], "skin": (66, 44), "lash": (65, 36),
     },
-    "rime": {
-        "src": "09_rime",
+    "rime": {  # (from the last frame of the entrance: the guard, blade up. No swaying: only the breath, and what hangs or trails)
+        "strip": ("rime_intro.png", 8),
         "parts": [
-            ("ribbons", lambda x, y: x < 43 and 28 < y < 51, [("sway", 1.5, 0.05, lambda x, y: 1), ("y", 1, 0.20, lambda x, y: 1), ("y", 2.6, 0.45, lambda x, y: ramp(x, 42, 24))]),
-            ("mist", lambda x, y: x > 94 and y < 36, [("sway", 1.4, 0.0, lambda x, y: 1), ("y", 2.2, 0.28, lambda x, y: ramp(x, 80, 112)), ("sway", 1.8, 0.25, lambda x, y: ramp(y, 36, 20))]),
-            ("head", lambda x, y: y < 52 and x < 90 and not (x > 82 and y > 44), [("sway", 1.5, 0.05, lambda x, y: 1), ("y", 1, 0.20, lambda x, y: 1)]),
-            ("blade", lambda x, y: x > 80 and y < 75, [("sway", 1.4, 0.0, lambda x, y: 1), ("y", 1, 0.0, lambda x, y: 1), ("y", 2.2, 0.28, lambda x, y: ramp(x, 80, 112))]),
-            ("far arm", lambda x, y: x > 80 and 75 <= y < 92, [("sway", 1.2, 0.0, lambda x, y: 1), ("sway", 1.2, 0.16, lambda x, y: ramp(y, 76, 90))]),
-            ("near arm", lambda x, y: x < 50 and 52 <= y < 94, [("sway", 1.3, 0.0, lambda x, y: 1), ("y", 1, 0.10, lambda x, y: 1)]),
-            ("coat", lambda x, y: 49 < x < 82 and 86 < y < 96, [("sway", 1.0, 0.0, lambda x, y: 1), ("sway", 1.3, 0.16, lambda x, y: ramp(y, 85, 93))]),
-            ("body", lambda x, y: y < 112, [("sway", 1.4, 0.0, lambda x, y: ramp(y, 111, 66)), ("y", 1, 0.0, lambda x, y: 1 if 52 <= y < 80 else 0)]),
+            ("ribbons", lambda x, y: x < 40 and 30 < y < 51, [("y", 1, 0.20, lambda x, y: 1), ("y", 2.6, 0.45, lambda x, y: ramp(x, 40, 22))]),
+            ("head", lambda x, y: y < 53 and x < 89, [("y", 1, 0.20, lambda x, y: 1)]),
+            ("blade", lambda x, y: x > 80 and y < 76, [("y", 1, 0.0, lambda x, y: 1), ("y", 1.8, 0.28, lambda x, y: ramp(x, 80, 112))]),
+            ("body", lambda x, y: y < 112, [("y", 1, 0.0, lambda x, y: 1 if 53 <= y < 80 else 0)]),
         ],
-        "eyes": [(60, 34, 68, 40), (75, 34, 79, 40)], "skin": (66, 44), "lash": (65, 36),
+        "eyes": [(57, 35, 66, 41), (73, 35, 78, 41)], "skin": (68, 43), "lash": (60, 36),
+    },
+    "tink": {  # (from the guard his second jab ends in; the idle he was drawn bounced his whole body)
+        "strip": ("tink_light_2.png", 6),
+        "parts": [
+            ("head", lambda x, y: y < 54 and x < 90, [("y", 1, 0.20, lambda x, y: 1)]),
+            ("front gauntlet", lambda x, y: x > 78 and 54 <= y < 83, [("y", 2.4, 0.30, lambda x, y: ramp(x, 74, 84))]),
+            ("back gauntlet", lambda x, y: x < 53 and 58 <= y < 84, [("y", 2.0, 0.14, lambda x, y: ramp(x, 56, 44))]),
+            ("body", lambda x, y: y < 112, [("y", 1, 0.0, lambda x, y: 1 if 54 <= y < 80 else 0)]),
+        ],
+        "eyes": [(55, 36, 62, 44), (70, 36, 76, 44)], "skin": (66, 43), "lash": (59, 36),
     },
     "nyx": {  # (from the first frame of turning round: standing, one hand in the pocket, glove up)
         "strip": ("nyx_turn.png", 1),

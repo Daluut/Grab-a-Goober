@@ -3314,16 +3314,38 @@ do
 		DuelConfig.Art.V2[16] = nil
 		SpriteSet.Reset()
 	end
-	do -- RIME's new idle
-		DuelConfig.Art.V2[9] = { Sheets = REAL_V2[9].Sheets, New = { 0 } }
+	-- RIME and TINK: every animation drawn anew, all of it on once the sheets are uploaded
+	for n, sheets in pairs({ [9] = 4, [11] = 4 }) do
+		local who, zero, ids = DuelConfig.Roster[n].Name, table.create(sheets, 0), {}
+		for i = 1, sheets do ids[i] = 570 + i end
+		DuelConfig.Art.V2[n] = { Sheets = REAL_V2[n].Sheets, New = zero }
 		SpriteSet.Reset()
-		local old = SpriteSet.For(9)
-		DuelConfig.Art.V2[9].New = { 571 }
+		local old, key = SpriteSet.For(n), SpriteSet.Sheet2.Fighters[n]
+		check(key.NewSheets == sheets and #REAL_V2[n].New == sheets, who .. ": an id slot for each new sheet")
+		check(old.Anims.idleA == key.Anims.idleA and old.Anims.idleA.Frames[1][1] == 1 and not old.Anims.run, who .. "'s new sheets not uploaded: they keep what they had")
+		DuelConfig.Art.V2[n].New = ids
 		SpriteSet.Reset()
-		local set, key = SpriteSet.For(9), SpriteSet.Sheet2.Fighters[9]
-		check(#old.Anims.idleA.Frames == 6 and old.Anims.idleA.Frames[1][1] == 1, "RIME's new idle not uploaded: the old one")
-		check(#set.Anims.idleA.Frames == 24 and set.Anims.idleA.Frames[1][1] == key.New and set.Anims.walkA == key.Anims.walkA, "uploaded: RIME's new idle, everything else as it was")
-		DuelConfig.Art.V2[9] = nil
+		local set, left = SpriteSet.For(n), {}
+		for a in pairs(key.Anims) do
+			if set.Anims[a].Frames[1][1] < key.New then table.insert(left, a) end
+		end
+		check(#left == 0, who .. " uploaded: nothing of the old drawings is left (" .. table.concat(left, " ") .. ")")
+		local down = set.Anims.downed
+		check(down and down.Frames[1][1] >= key.New and not down.Loop, who .. " beaten: their own downed pose")
+		check(#set.Anims.idleA.Frames == 24, who .. "'s idle: 24 frames")
+		check(SpriteSet.Length(set.Anims.intro) <= DuelConfig.Rounds.EntranceTime - DuelConfig.Entrances.Stagger + 1e-6, who .. "'s entrance fits before ROUND 1")
+		local U = DuelConfig.Ultimates[who]
+		check(math.abs(SpriteSet.Length(set.Anims.ult_start) - U.Startup) < 0.002 and math.abs(SpriteSet.Length(set.Anims.ult_loop) - U.Active) < 0.002 and math.abs(SpriteSet.Length(set.Anims.ult_end) - U.Recovery) < 0.002, who .. "'s ultimate lasts as long as the move")
+		if who == "TINK" then
+			for _, m in ipairs({ { set.Anims.ability_2 or set.Anims.special2, { 3, 5 }, 0, env.require(RS.Duels.Abilities).List.TINK.E.Steps }, { set.Anims.ult_loop, { 2, 8 }, U.Startup, U.Steps } }) do
+				for i, frame in ipairs(m[2]) do
+					local t = m[3]
+					for k = 1, frame - 1 do t += m[1].Durations[k] end
+					check(math.abs(t - m[4][i].At) < 0.011, "TINK: blow " .. i .. " lands on its own drawing (" .. t .. ")")
+				end
+			end
+		end
+		DuelConfig.Art.V2[n] = nil
 		SpriteSet.Reset()
 	end
 	do -- VOLT's first strips

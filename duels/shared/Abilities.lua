@@ -193,7 +193,6 @@ Abilities.List = {
 			}, Cpu = { Near = 0, Far = 5 } },
 		E = { Name = "ROCKET GAUNTLETS", Kind = "Shot", Text = "Fires one gauntlet off his arm, then the other", Sound = "Rocket", Cooldown = 6,
 			Startup = 0.15, Active = 0.25, Recovery = 0.4, Drive = { { 0.15, 0.23, -0.5 }, { 0.36, 0.44, -0.5 } }, -- (each shot kicks him back)
-			Show = { { 0, "J1", 1, 4 }, { 0.24, "J2", 2, 6 } }, -- (stand-in, one arm then the other, until ability_2 is drawn)
 			Steps = {
 				{ At = 0.15, Shot = { Speed = 32, Range = 18, Radius = 0.9, Damage = 5, Knock = 4, HitStun = 0.46, Look = "Gauntlet" } },
 				{ At = 0.36, Shot = { Speed = 36, Range = 18, Radius = 0.9, Damage = 6, Knock = 12, KnockUp = 7, HitStun = 0.5, Look = "Gauntlet" } },
