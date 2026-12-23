@@ -215,3 +215,4 @@ progression, extra arenas or menus until this mode is finished.
 | C153 | RIME and TINK complete: every animation from the new drawings, 4 sheets each, waiting for their ids |
 | C154 | RIME and TINK switched on: all 9 ids set |
 | C155 | TINK: green sleeves in every pose (his guard and idle were drawn brown) |
+| C156 | TINK's green sleeves switched on: 3 new ids |
