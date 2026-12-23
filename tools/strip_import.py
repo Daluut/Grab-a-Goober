@@ -114,7 +114,8 @@ def main(name):
     fix = {}
     if os.path.exists(os.path.join(src, "import.json")):
         fix = json.load(open(os.path.join(src, "import.json")))
-    pal = palette(name)
+    # "_palette": the colours to use instead of the older art's (NYX's older frames had lost their purple and teal)
+    pal = np.array(fix["_palette"], float) if "_palette" in fix else palette(name)
     done = {}
     for f in sorted(os.listdir(src)):
         anim = os.path.splitext(f)[0][len(name) + 1:]
@@ -139,6 +140,15 @@ def main(name):
             box = p[y0:y1 + 1, x0:x1 + 1]
             hit = (box[..., 3] > 0) & (box[..., 0] >= lo) & (box[..., 0] <= hi)
             box[hit] = (*col, 255) if col else (0, 0, 0, 0)
+            frs[at - 1] = Image.fromarray(p, "RGBA")
+        # "tint": [[frame, x0, y0, x1, y1, from, to]] = in that box, the shades of one material become another's, light to
+        # light and dark to dark; materials are lists of colours in "_materials" (a glove drawn on the wrong hand)
+        for at, x0, y0, x1, y1, one, other in fix.get(anim, {}).get("tint", []):
+            p = np.array(frs[at - 1])
+            box = p[y0:y1 + 1, x0:x1 + 1]
+            for a, b in zip(fix["_materials"][one], fix["_materials"][other]):
+                box[(box[..., 3] > 0) & (box[..., :3] == a).all(2)] = (*b, 254)
+            box[box[..., 3] == 254, 3] = 255
             frs[at - 1] = Image.fromarray(p, "RGBA")
         # "sink": [waist row, how far] = drawn standing, wanted crouched: everything above the waist goes down over the legs
         if "sink" in fix.get(anim, {}):

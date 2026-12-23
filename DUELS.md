@@ -192,3 +192,4 @@ progression, extra arenas or menus until this mode is finished.
 | C130 | VOLT: grabs, both abilities and the whole ultimate (28 of 31 strips); each hit shows its own strike as it lands, a different blow on all 7 beats of the ultimate |
 | C131 | VOLT complete: entrance, taunt, time over, his five big pictures, and a new natural idle in his new drawing (31 of 31 strips; waiting for upload) |
 | C132 | VOLT's new art, idle and big pictures are uploaded and switched on |
+| C133 | NYX: first 20 of 31 strips, the glove put on the right hand where it was drawn on the wrong one, every older pose again in full colour (violet and teal had turned grey), a natural idle |

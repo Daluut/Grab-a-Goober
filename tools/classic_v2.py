@@ -175,7 +175,68 @@ def convert(folder):
     return out
 
 
+# the same poses in a fighter's newer, fuller colours ("_palette" in their import.json), beside their newer strips: NYX,
+# whose violet and teal the 31-colour cut above had turned grey. The idle is not here (tools/idle_life.py).
+AGAIN = {"walkA": "walk", "walkbackA": "walkback", "jump_start": "jump_start", "rise": "rise", "fall": "fall", "land": "land",
+         "crouch_idle": "crouch_idle", "J1": "light_1", "J2": "light_2", "J3": "light_3", "block_hold": "block", "block_hit": "block_hit",
+         "dodge_forward": "dash", "dodge_back": "dash_back", "hurt_light": "hurt_high", "hurt_heavy": "hurt_heavy",
+         "knockdown": "knockdown", "victory": "victory", "defeat": "defeat"}
+
+
+def again(folder):
+    from scipy import ndimage
+    from scipy.spatial import cKDTree
+    from duel_pictures import lab
+    who = folder.split("_", 1)[1]
+    fix = json.load(open(os.path.join(ROOT, "assets", "duels", "source", "user", who, "import.json")))
+    pal = np.array(fix["_palette"], int)
+    tree, ink = cKDTree(lab(pal)), pal[pal.sum(1).argmin()]
+    rows = cells(os.path.join(SRC, folder + ".webp"))
+    clean = {}
+    for r, cols, _ in [*MAP.values(), (0, range(6), True)]:
+        for c in cols:
+            f = np.array(rows[r][c]).astype(np.uint8)  # (as drawn: scale_rgba's push would wash the skin out)
+            m = f[..., 3] > 127
+            # the grey page showing between an arm and the body
+            rgb = f[..., :3].astype(int)
+            page, k = ndimage.label(m & (rgb.min(2) > 196) & (rgb.max(2) - rgb.min(2) < 10))
+            for j in range(1, k + 1):
+                if (page == j).sum() > 7 and np.where(page == j)[0].mean() > 66:  # (higher up it is the white of an eye)
+                    m &= page != j
+            f[..., 3] = np.where(m, 255, 0)
+            warm = m & (rgb[..., 0] > rgb[..., 2] + 7) & (rgb.min(2) > 190)  # the lightest skin is skin, not white
+            f[m, :3] = pal[tree.query(lab(f[..., :3][m]))[1]]
+            if "_materials" in fix:
+                f[warm, :3] = fix["_materials"]["skin"][1]
+            f[m & ~ndimage.binary_erosion(m), :3] = ink
+            f[~m] = 0
+            clean[(r, c)] = despeckle(f)
+    base = int(np.median([np.where(clean[(0, c)][..., 3].any(1))[0].max() for c in range(6)]))
+    out = os.path.join(ROOT, "assets", "fighters", who)
+    for name, short in AGAIN.items():
+        r, cols, snap = MAP[name]
+        strip = Image.new("RGBA", (FW * len(cols), FH), (0, 0, 0, 0))
+        for i, c in enumerate(cols):
+            f = clean[(r, c)]
+            dy = FOOT - (np.where(f[..., 3].any(1))[0].max() if snap else base)
+            canvas = np.zeros((FH, FW, 4), np.uint8)
+            y0, y1 = max(0, dy), min(FH, f.shape[0] + dy)
+            canvas[y0:y1, :FW] = f[y0 - dy:y1 - dy, :FW]
+            for at, x0, y0, x1, y1, one, other in fix.get("_again", {}).get(short, []):  # (as "tint" in strip_import.py)
+                if at == i + 1:
+                    box = canvas[y0:y1 + 1, x0:x1 + 1]
+                    was = box[..., :3].copy()
+                    for a, b in zip(fix["_materials"][one], fix["_materials"][other]):
+                        box[(box[..., 3] > 0) & (was == a).all(2), :3] = b
+            strip.paste(Image.fromarray(canvas, "RGBA"), (i * FW, 0))
+        strip.save(os.path.join(out, f"{who}_{short}.png"))
+    return out
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--again"]:
+        print("in full colour ->", again(sys.argv[2]))
+        sys.exit()
     names = sys.argv[1:] or [f for f in FOLDERS if os.path.exists(os.path.join(SRC, f + ".webp"))]
     for n in names:
         print("classic ->", convert(n))

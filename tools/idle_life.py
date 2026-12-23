@@ -45,6 +45,17 @@ RIG = {
         ],
         "eyes": [(60, 34, 68, 40), (75, 34, 79, 40)], "skin": (66, 44), "lash": (65, 36),
     },
+    "nyx": {  # (from the first frame of turning round: standing, one hand in the pocket, glove up)
+        "strip": ("nyx_turn.png", 1),
+        "parts": [
+            ("head", lambda x, y: y < 57, [("sway", 1.5, 0.05, lambda x, y: 1), ("y", 1, 0.20, lambda x, y: 1), ("sway", 1.0, 0.18, lambda x, y: ramp(y, 26, 8))]),
+            ("glove", lambda x, y: x > 78 and 57 <= y < 82, [("sway", 1.4, 0.0, lambda x, y: 1), ("y", 2.4, 0.30, lambda x, y: ramp(x, 76, 90))]),
+            ("pocket arm", lambda x, y: x < 48 and 57 <= y < 87, [("sway", 1.4, 0.0, lambda x, y: 1), ("y", 1, 0.10, lambda x, y: 1)]),
+            ("strap", lambda x, y: x > 76 and 86 <= y < 101, [("sway", 1.0, 0.0, lambda x, y: 1), ("sway", 1.4, 0.16, lambda x, y: ramp(y, 86, 98))]),
+            ("body", lambda x, y: y < 112, [("sway", 1.4, 0.0, lambda x, y: ramp(y, 111, 66)), ("y", 1, 0.0, lambda x, y: 1 if 57 <= y < 84 else 0)]),
+        ],
+        "eyes": [(55, 40, 63, 44), (70, 40, 75, 44)], "skin": (60, 46), "lash": (66, 39),
+    },
     "volt": {  # (from the guard he ends his taunt in: his newest drawing, the eyes seen through the visor)
         "strip": ("volt_taunt.png", 6),
         "parts": [

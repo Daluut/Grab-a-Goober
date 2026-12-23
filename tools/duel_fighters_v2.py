@@ -106,6 +106,8 @@ BRIEF = {
     "ult_end": "ult_end", "intro": "intro", "taunt": "taunt", "victory": "victory", "defeat": "defeat",
     "timeover": "timeover",
 }
+# (not asked for by the brief, but a file by this name works: tools/classic_v2.py --again makes them)
+BRIEF_MORE = {"walkback": "walkbackA", "dash_back": "dodge_back", "block_hit": "block_hit", "hurt_heavy": "hurt_heavy"}
 # the order NEW art is packed in, the order it is asked for: each batch lands after the last one, so a sheet that is
 # full never changes again and is uploaded once (new frames only fill the last sheet, or start another)
 NEW_ORDER = ["run", "heavy", "grab_start", "grab_miss", "grab_connect", "grab_throw", "turn", "apex", "crouch_down",
@@ -113,7 +115,7 @@ NEW_ORDER = ["run", "heavy", "grab_start", "grab_miss", "grab_connect", "grab_th
              "Spike", "dash_attack", "special1", "special2", "ult_start", "ult_loop", "ult_end", "run_stop", "hurt_air",
              "knockback", "intro", "taunt", "timeover"]
 # art redone after a fighter's new sheets were uploaded: on a sheet of its own after them, so none of those changes
-LATER = {"01_kodi": ["idleA"], "02_volt": ["idleA"], "09_rime": ["idleA"]}  # (tools/idle_life.py)
+LATER = {"01_kodi": ["idleA"], "02_volt": ["idleA"], "08_nyx": ["idleA"], "09_rime": ["idleA"]}  # (tools/idle_life.py)
 CUTSCENE = {"portrait_full", "portrait_hurt", "bust_ult", "eyes_closeup", "name_card"}  # packed by other tools
 # A must-have animation that is not drawn yet BORROWS the frames of the first one in its list that is
 # (":rev" plays them backwards). So a fighter can go in with a small set of drawings; every animation drawn
@@ -492,14 +494,14 @@ def build(src, out, lua, check_only, new=None):
             short = base[len(who) + 1:] if base.startswith(who + "_") else None
             if short in CUTSCENE:
                 continue
-            if short not in BRIEF:
+            if short not in BRIEF and short not in BRIEF_MORE:
                 close = difflib.get_close_matches(short or base, list(BRIEF), 1, 0.5)
                 rep.err(where, f"should be called {who}_<animation>.png" + (f" (did you mean '{who}_{close[0]}.png'?)" if close else ""))
                 continue
             frs = frames_of(os.path.join(newd, fname), rep, where)
             if not frs:
                 continue
-            slot = BRIEF[short]
+            slot = BRIEF.get(short) or BRIEF_MORE[short]
             for i, fr in enumerate(frs, start=1):
                 check_frame(fr, rep, f"{where} frame {i}", ANIMS[slot][3] is True, short == "idle")
             if short == "idle" and frs[0].getbbox():
@@ -535,6 +537,8 @@ def build(src, out, lua, check_only, new=None):
                 if name in fresh and base is not None:
                     fresh[name], _ = steady(fresh[name], base)
         cs = colours([f for frs in [*anims.values(), *fresh.values()] for f in frs])
+        if anims and set(anims) <= set(fresh):  # every older drawing has a newer one: the two are never seen together
+            cs = max((colours([f for frs in some.values() for f in frs]) for some in (anims, fresh)), key=len)
         if len(cs) > MAX_COLOURS:
             rep.err(folder, f"uses {len(cs)} colours; the limit is {MAX_COLOURS} per fighter (3 shades per material)")
         if "idleA" in anims:  # borrow stand-ins until every must-have animation has frames (see BORROW)

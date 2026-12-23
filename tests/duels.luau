@@ -3365,6 +3365,28 @@ do
 		DuelConfig.Art.V2[2] = nil
 		SpriteSet.Reset()
 	end
+	do -- NYX: the first 20 strips, and every older pose again in full colour
+		local key = SpriteSet.Sheet2.Fighters[8]
+		local ids = table.create(key.NewSheets, 0)
+		DuelConfig.Art.V2[8] = { Sheets = REAL_V2[8].Sheets, New = ids }
+		SpriteSet.Reset()
+		check(not SpriteSet.For(8).New and not SpriteSet.For(8).Anims.run, "NYX's new sheets not uploaded: they keep what they had")
+		for i in ipairs(ids) do
+			ids[i] = 570 + i
+		end
+		SpriteSet.Reset()
+		local set, bad = SpriteSet.For(8), {}
+		for name, n in pairs({ run = 8, run_stop = 2, turn = 2, apex = 2, crouch_down = 2, crouch_block = 2, hurt_low = 3, knockback = 4, hurt_air = 4, grabbed = 3, thrown = 5, getup = 4, heavy = 8, Launch = 7,
+			crouch_light = 5, sweep = 7, Air = 5, Spike = 6, dash_attack = 6, grab_start = 4, idleA = 24, walkA = 8, walkbackA = 8, J1 = 4, J2 = 6, J3 = 7, block_hit = 2, dodge_back = 4, hurt_heavy = 3, victory = 6, defeat = 4 }) do
+			local def = set.Anims[name]
+			if not (def and #def.Frames == n and def.Frames[1][1] >= key.New) then
+				table.insert(bad, name)
+			end
+		end
+		check(set.New and #bad == 0 and set.Anims.J1.Impact == 2 and set.Anims.crouch_light.Impact == 3 and set.Anims.Spike.Impact == 4, "uploaded: NYX's own drawings, the old poses in full colour " .. table.concat(bad, ", "))
+		DuelConfig.Art.V2[8] = nil
+		SpriteSet.Reset()
+	end
 	do -- KODI's 31 strips, everything there is: on her own new sheets, stand-ins until its id is set
 		DuelConfig.Art.V2[1] = { Sheets = REAL_V2[1].Sheets, New = { 0, 0, 0 } }
 		SpriteSet.Reset()
