@@ -119,6 +119,7 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 
 ## Trailer (Phase 20)
 - `docs/trailer/README.md`: clips to film, F6 = clean picture (`client/RecordMode.lua`), `tools/trailer.py` cuts and zips. No footage exists yet.
+- `tools/cinematic_trailer.py`: the silent release trailer (JANUARY 1), animated from the game art, not gameplay; how to run it is in `docs/trailer/README.md`.
 
 ## YOU MUST UPLOAD / CREATE (running list)
 - UPLOADED, ids set: **GANTO's whole new look**: `assets/duels/v2/fighter_03_new_1.png`, `_new_2.png`, `_new_3.png` -> `DuelConfig.Art.V2[3].New = { id1, id2, id3 }` (in order), and `assets/duels/v2/pictures_03.png` (his 5 big pictures) -> `DuelConfig.Art.Pictures[3].Id`.
