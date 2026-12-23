@@ -19,5 +19,18 @@
    0.13,
    0.15
   ]
+ },
+ "grab_connect": {
+  "durations": [
+   0.017,
+   0.065,
+   0.068
+  ]
+ },
+ "low": {
+  "impact": 3
+ },
+ "air_heavy": {
+  "impact": 4
  }
 }

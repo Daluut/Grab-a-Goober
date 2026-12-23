@@ -3314,21 +3314,22 @@ do
 		DuelConfig.Art.V2[16] = nil
 		SpriteSet.Reset()
 	end
-	do -- KODI's first twelve strips: on her own new sheet, stand-ins until its id is set
-		DuelConfig.Art.V2[1] = { Sheets = REAL_V2[1].Sheets, New = { 0 } }
+	do -- KODI's first 23 strips (moves, then attacks): on her own new sheets, stand-ins until its id is set
+		DuelConfig.Art.V2[1] = { Sheets = REAL_V2[1].Sheets, New = { 0, 0 } }
 		SpriteSet.Reset()
 		local set, key = SpriteSet.For(1), SpriteSet.Sheet2.Fighters[1]
 		check(set.V == 2 and not set.New and not set.Anims.run, "KODI's new sheet not uploaded: she keeps what she had")
-		DuelConfig.Art.V2[1].New = { 556 }
+		DuelConfig.Art.V2[1].New = { 556, 557 }
 		SpriteSet.Reset()
 		set = SpriteSet.For(1)
-		local want, bad = { run = 8, run_stop = 2, turn = 2, apex = 2, crouch_down = 2, crouch_block = 2, hurt_low = 3, knockback = 4, hurt_air = 4, grabbed = 3, thrown = 5, getup = 4 }, {}
+		local want, bad = { run = 8, run_stop = 2, turn = 2, apex = 2, crouch_down = 2, crouch_block = 2, hurt_low = 3, knockback = 4, hurt_air = 4, grabbed = 3, thrown = 5, getup = 4,
+			heavy = 8, Launch = 7, crouch_light = 5, sweep = 7, Air = 5, Spike = 6, dash_attack = 6, grab_start = 4, grab_miss = 4, grab_connect = 3, grab_throw = 8 }, {}
 		for name, n in pairs(want) do
 			if not (set.Anims[name] and #set.Anims[name].Frames == n) then
 				table.insert(bad, name)
 			end
 		end
-		check(set.New and #bad == 0 and set.Sheets[key.New] == "rbxassetid://556", "uploaded: all twelve are KODI's own drawings " .. table.concat(bad, ", "))
+		check(set.New and #bad == 0 and set.Sheets[key.New] == "rbxassetid://556" and set.Sheets[key.New + 1] == "rbxassetid://557", "uploaded: all 23 are KODI's own drawings " .. table.concat(bad, ", "))
 		DuelConfig.Art.V2[1] = nil
 		SpriteSet.Reset()
 	end

@@ -27,7 +27,7 @@ def palette(name):
     return np.array(sorted(seen), float)
 
 
-def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None):
+def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=()):
     im = Image.open(path).convert("RGBA")
     a = np.array(im).astype(float)
     if (a[..., 3] == 255).all():
@@ -44,6 +44,12 @@ def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None):
         print(f"{os.path.basename(path)}: painted background cleared; left closed in:",
               [int(c) for c in np.bincount(lab.ravel())[1:] if c > 60 and c < 4000])
     pitch = a.shape[1] / n
+    # "move": [[x0, y0, x1, y1, dx, dy]] = a piece of the strip as it came, set down elsewhere (an arm too long for the frame)
+    for x0, y0, x1, y1, dx, dy in move:
+        piece = a[y0:y1, x0:x1].copy()
+        a[y0:y1, x0:x1] = 0
+        to = a[y0 + dy:y1 + dy, x0 + dx:x1 + dx]
+        to[piece[..., 3] > 127] = piece[piece[..., 3] > 127]
     k = pitch / FW / zoom  # (zoom: a strip drawn smaller than the others, brought up to size)
     solid = a[..., 3] > 127
     # every blob goes whole to the frame its middle is in (a blade may cross the line between two frames)
@@ -60,8 +66,11 @@ def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None):
     if floor:  # where the floor is, in the strip as it came: a strip in the air has nobody standing on it
         ground, feet = floor, feet or [0]
     out = []
+    whole = k
     for i in range(n):
-        left = i * pitch
+        # "size": how much bigger each frame is drawn, one by one, about the middle of its cell and the floor
+        k = whole / (size[i] if size else 1)
+        left = i * pitch + (pitch - FW * k) / 2 if size else i * pitch
         if zoom != 1:
             c = np.flatnonzero((solid & (frame == i)).any(0))
             left = (c.min() + c.max() + 1) / 2 - FW / 2 * k
@@ -111,8 +120,11 @@ def main(name):
         anim = os.path.splitext(f)[0][len(name) + 1:]
         if not f.endswith(".png") or anim not in FRAMES:
             continue
-        done[anim] = cut(os.path.join(src, f), FRAMES[anim], pal, fix.get(anim, {}).get("zoom", 1), fix.get(anim, {}).get("feet"),
-                         np.array(fix[anim]["ice"], float) if "ice" in fix.get(anim, {}) else None, fix.get(anim, {}).get("floor"))
+        # "add": colours the older art does not have (white ice in a slash)
+        own = np.array(sorted({tuple(c) for c in pal.tolist()} | {tuple(map(float, c)) for c in fix.get(anim, {}).get("add", [])}))
+        done[anim] = cut(os.path.join(src, f), FRAMES[anim], own, fix.get(anim, {}).get("zoom", 1), fix.get(anim, {}).get("feet"),
+                         np.array(fix[anim]["ice"], float) if "ice" in fix.get(anim, {}) else None, fix.get(anim, {}).get("floor"),
+                         fix.get(anim, {}).get("size"), fix.get(anim, {}).get("move", ()))
     for anim, frs in done.items():
         # (a frame that came out wrong can borrow the same pose from another strip: "swap": { "7": ["sweep", 7] })
         frs = list(frs)
@@ -127,6 +139,14 @@ def main(name):
             box = p[y0:y1 + 1, x0:x1 + 1]
             hit = (box[..., 3] > 0) & (box[..., 0] >= lo) & (box[..., 0] <= hi)
             box[hit] = (*col, 255) if col else (0, 0, 0, 0)
+            frs[at - 1] = Image.fromarray(p, "RGBA")
+        # "fray": [[frame, x0, x1]] = the light pixels at the bottom end in points (a splash drawn on a floor, used in the air)
+        for at, x0, x1 in fix.get(anim, {}).get("fray", []):
+            p = np.array(frs[at - 1])
+            for x in range(x0, x1 + 1):
+                up = FOOT - (1, 4, 6, 3, 1, 5, 8, 5, 2, 0, 3)[x // 2 % 11]
+                col = p[up + 1:, x]
+                col[(col[:, 2] > 150) | (col[:, 2] > col[:, 0])] = 0
             frs[at - 1] = Image.fromarray(p, "RGBA")
         for i, fr in enumerate(frs):
             dx = fix.get(anim, {}).get("shift", [0] * len(frs))[i]

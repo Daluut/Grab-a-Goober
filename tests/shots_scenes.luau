@@ -1349,7 +1349,7 @@ scene("kodi new art", function() -- the sheet not uploaded yet, put in here as i
 	E.workspace.CurrentCamera.ViewportSize = E.Vector2.new(1600, 900)
 	local V2 = DuelConfig.Art.V2[1]
 	local was = V2.New
-	V2.New = was[1] > 0 and was or { 980001 }
+	V2.New = was[1] > 0 and was or { 980001, 980101 }
 	env.require(RS.Duels.SpriteSet).Reset()
 	go("Main")
 	E.__STEP(DuelConfig.PickCooldown)
@@ -1401,6 +1401,34 @@ scene("kodi new art", function() -- the sheet not uploaded yet, put in here as i
 	for k = 1, 9 do
 		E.__STEP(k == 1 and 0.16 or 0.12)
 		shot("97_kodi_thrown_" .. k)
+	end
+	put(6)
+	E.__STEP(2.5)
+	-- her attacks: { picture name, key held, key pressed }
+	local floor = r0.CFrame
+	for _, m in ipairs({ { "heavy", nil, "Heavy" }, { "launch", "Up", "Heavy" }, { "low", "Down", "Light" }, { "sweep", "Down", "Heavy" }, { "grab", nil, "Grab" } }) do
+		for _, c in ipairs({ me, cpu }) do
+			c:SetAttribute("Health", c:GetAttribute("MaxHealth"))
+			c:SetAttribute("Meter", 0) -- (no ultimate over the pictures)
+		end
+		r0.CFrame = floor -- (this world has no floor to fall back on after the launcher's hop)
+		me.Humanoid.FloorMaterial = E.Enum.Material.Wood
+		put(m[1] == "grab" and 1.6 or 2.8)
+		E.__STEP(0.4)
+		if m[2] then
+			InputS.Press(m[2])
+			E.__STEP(0.15)
+		end
+		InputS.Press(m[3])
+		InputS.Release(m[3])
+		for k = 1, m[1] == "grab" and 9 or 6 do
+			E.__STEP(0.08)
+			shot("97_kodi_" .. m[1] .. "_" .. k)
+		end
+		if m[2] then
+			InputS.Release(m[2])
+		end
+		E.__STEP(1.5)
 	end
 	V2.New = was
 	env.require(RS.Duels.SpriteSet).Reset()
