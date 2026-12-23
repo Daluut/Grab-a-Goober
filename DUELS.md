@@ -196,3 +196,4 @@ progression, extra arenas or menus until this mode is finished.
 | C134 | NYX: 28 of 31 strips (grabs, SIGNAL PULSE, STATIC HOP and the whole ultimate), each blow of the ultimate its own pose; blasts end in a point instead of a straight cut at the frame edge |
 | C135 | NYX: all 31 animations in. Intro, taunt and timeover are stand-ins put together from frames of the drawn strips (a drawn one takes over); sheets ready to upload |
 | C136 | NYX's new art is uploaded and switched on (4 sheets, all 31 animations, the new idle, the downed pose) |
+| C137 | NYX's idle redone after feedback: he stands planted (no rocking), one slow breath, the glove drifts and its light beats; heavy lids and a smirk instead of the mild face. fighter_08_new_4.png has to be uploaded again |

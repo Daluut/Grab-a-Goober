@@ -50,7 +50,7 @@ DuelConfig.Art = {
 		[5] = { Sheets = { 100542242083890 } }, -- fighter_05_1.png
 		[6] = { Sheets = { 80517354349902 } }, -- fighter_06_1.png
 		[7] = { Sheets = { 107212846302209 } }, -- fighter_07_1.png
-		[8] = { Sheets = { 85091594022058 }, New = { 131116822906916, 138300178477309, 106386154043752, 72042929718304 } }, -- fighter_08_1.png; New: fighter_08_new_1.png ...
+		[8] = { Sheets = { 85091594022058 }, New = { 131116822906916, 138300178477309, 106386154043752, 0 } }, -- fighter_08_1.png; New: fighter_08_new_1.png ...
 		-- slot 9 is RIME (C58), uploaded (HAYATE's upload is kept in Reserve).
 		[9] = { Sheets = { 138261259817625 }, New = { 94992450005260 } }, -- fighter_09_1.png; New: fighter_09_new_1.png (the idle)
 		[10] = { Sheets = { 116575304696422, 119046454614669 } }, -- fighter_10_1.png + fighter_10_2.png (ultimate frames)

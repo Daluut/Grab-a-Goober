@@ -3401,6 +3401,12 @@ do
 			got[k] = i
 		end
 		check(not same and #got == 7, "NYX's ultimate: a different blow on every beat (" .. table.concat(got, " ") .. ")")
+		local lo, hi = 999, 0 -- he stands planted: no rocking from side to side
+		for _, cell in ipairs(set.Anims.idleA.Frames) do
+			local box = key.Hurt[cell[1]][cell[2]]
+			lo, hi = math.min(lo, box[1]), math.max(hi, box[1])
+		end
+		check(hi - lo == 0, "NYX's idle does not sway")
 		check(set.Anims.downed and set.Anims.downed.Frames[1][1] >= key.New, "NYX beaten: the downed pose, from the new drawings")
 		DuelConfig.Art.V2[8] = nil
 		SpriteSet.Reset()
