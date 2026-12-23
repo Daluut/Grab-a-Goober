@@ -263,10 +263,11 @@ end
 
 function Moves.Rush(name, age, gap)
 	local m = M[name]
-	if m and m.Stop and gap and gap <= m.Stop then
-		return 0
+	local v = Moves.Drive(name, age)
+	if m and m.Stop and gap and v > 0 then
+		return math.clamp((gap - m.Stop) * 40, 0, v) -- (eased in at the end: TESSHIN covers 2 studs in one slow frame)
 	end
-	return Moves.Drive(name, age)
+	return v
 end
 
 function Moves.Ahead(root, face, foes)

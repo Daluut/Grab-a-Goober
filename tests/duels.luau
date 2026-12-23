@@ -8593,29 +8593,33 @@ do -- RECORD MODE: the HUD leaves the picture and comes back; a menu opened mean
 	h.Enabled, g.Enabled = h0, g0
 end
 
-do -- RUSH ULTIMATES (VOLT, KAGE): the rush stops at a foe who is close, so the blow never comes out behind them
+do -- RUSH ULTIMATES (VOLT, KAGE, AUREL, TESSHIN): the rush stops at a foe who is close, so the blow never comes out behind them
 	local MovesU = env.require(RS.Duels.Moves)
 	local function body(x, attrs, y)
 		attrs = attrs or {}
 		local root = { Position = E.Vector3.new(x, y or 0, 0) }
 		return { FindFirstChild = function() return root end, GetAttribute = function(_, k) return attrs[k] end }, root
 	end
-	for _, name in ipairs({ "Ult_VOLT", "Ult_KAGE" }) do
+	for _, name in ipairs({ "Ult_VOLT", "Ult_KAGE", "Ult_AUREL", "Ult_TESSHIN" }) do
 		local m = MovesU.Get(name)
 		local d = m.Drive[1]
 		local step = m.Steps[1]
 		for _, gap0 in ipairs({ 0, 0.5, 1.5, 2, 3, 4.5, 6, 7 }) do
-			local _, me = body(0)
-			local foe = body(gap0)
-			for i = 0, 119 do -- 60 frames a second
-				local v = MovesU.Rush(name, i / 60, MovesU.Ahead(me, 1, { foe }))
-				me.Position = E.Vector3.new(me.Position.X + v / 60, 0, 0)
-				if (i + 1) / 60 >= step.At + 0.02 then
-					break
+			local gap, ok = 0, true
+			for _, fps in ipairs({ 60, 30, 20 }) do -- (a slow phone too)
+				local _, me = body(0)
+				local foe = body(gap0)
+				for i = 0, fps * 2 do
+					local v = MovesU.Rush(name, i / fps, MovesU.Ahead(me, 1, { foe }))
+					me.Position = E.Vector3.new(me.Position.X + v / fps, 0, 0)
+					if (i + 1) / fps >= step.At + 0.02 then
+						break
+					end
 				end
+				gap = gap0 - me.Position.X
+				ok = ok and gap >= 0 and gap <= step.Hit.Reach
 			end
-			local gap = gap0 - me.Position.X
-			check(gap >= 0 and gap <= step.Hit.Reach, name .. ": from " .. gap0 .. " studs away the foe is in front and in reach when the blow comes (" .. string.format("%.1f", gap) .. ")")
+			check(ok, name .. ": from " .. gap0 .. " studs away, at 60, 30 and 20 frames a second, the foe is in front and in reach when the blow comes (" .. string.format("%.1f", gap) .. ")")
 		end
 		local mid = (d[1] + d[2]) / 2
 		local _, me = body(0)

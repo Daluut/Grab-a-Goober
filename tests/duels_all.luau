@@ -3287,7 +3287,7 @@ DuelConfig.Ultimates = {
 			{ At = 0.6, Window = 0.1, Hit = { Reach = 4.4, Height = 4, Damage = 12, Knock = 2, HitStun = 0.6, Look = "Titan" } },
 			{ At = 1.08, Window = 0.1, Hit = { Reach = 4.4, Height = 5, Damage = 22, Knock = 20, KnockUp = 14, HitStun = 0.8, Final = true, Look = "TitanBig" } },
 		} },
-	AUREL = { Startup = 0.5, Active = 0.75, Recovery = 0.75, Drive = { { 0.5, 0.85, 7.5 } }, -- a dash along the ground
+	AUREL = { Startup = 0.5, Active = 0.75, Recovery = 0.75, Drive = { { 0.5, 0.85, 7.5 } }, Stop = 1.7, -- a dash along the ground
 		Cues = { { At = 0, Fx = "Wings", Time = 1.25 } },
 		Steps = {
 			{ At = 0.85, Window = 0.12, Hit = { Reach = 4.2, Height = 5, Damage = 30, Knock = 16, KnockUp = 12, HitStun = 0.75, Final = true, Look = "GoldSlash" } },
@@ -3302,7 +3302,7 @@ DuelConfig.Ultimates = {
 		Steps = {
 			{ At = 0.53, Shot = { Speed = 26, Range = 14, Radius = 1.2, Ground = true, Damage = 28, Knock = 14, KnockUp = 18, HitStun = 0.75, Final = true, Look = "Quake" } },
 		} },
-	TESSHIN = { Startup = 0.6, Active = 0.35, Recovery = 0.55, Drive = { { 0.6, 0.68, 5 } },
+	TESSHIN = { Startup = 0.6, Active = 0.35, Recovery = 0.55, Drive = { { 0.6, 0.68, 5 } }, Stop = 1.7,
 		Cues = { { At = 0.65, Fx = "RedLine", Time = 0.35 } },
 		Steps = {
 			{ At = 0.65, Hit = { Reach = 4.6, Height = 3.6, Damage = 30, Knock = 14, KnockUp = 6, HitStun = 0.7, Final = true, Look = "RedSlash" } },
@@ -7174,10 +7174,11 @@ end
 
 function Moves.Rush(name, age, gap)
 	local m = M[name]
-	if m and m.Stop and gap and gap <= m.Stop then
-		return 0
+	local v = Moves.Drive(name, age)
+	if m and m.Stop and gap and v > 0 then
+		return math.clamp((gap - m.Stop) * 40, 0, v) -- (eased in at the end: TESSHIN covers 2 studs in one slow frame)
 	end
-	return Moves.Drive(name, age)
+	return v
 end
 
 function Moves.Ahead(root, face, foes)
@@ -52636,29 +52637,33 @@ do -- RECORD MODE: the HUD leaves the picture and comes back; a menu opened mean
 	h.Enabled, g.Enabled = h0, g0
 end
 
-do -- RUSH ULTIMATES (VOLT, KAGE): the rush stops at a foe who is close, so the blow never comes out behind them
+do -- RUSH ULTIMATES (VOLT, KAGE, AUREL, TESSHIN): the rush stops at a foe who is close, so the blow never comes out behind them
 	local MovesU = env.require(RS.Duels.Moves)
 	local function body(x, attrs, y)
 		attrs = attrs or {}
 		local root = { Position = E.Vector3.new(x, y or 0, 0) }
 		return { FindFirstChild = function() return root end, GetAttribute = function(_, k) return attrs[k] end }, root
 	end
-	for _, name in ipairs({ "Ult_VOLT", "Ult_KAGE" }) do
+	for _, name in ipairs({ "Ult_VOLT", "Ult_KAGE", "Ult_AUREL", "Ult_TESSHIN" }) do
 		local m = MovesU.Get(name)
 		local d = m.Drive[1]
 		local step = m.Steps[1]
 		for _, gap0 in ipairs({ 0, 0.5, 1.5, 2, 3, 4.5, 6, 7 }) do
-			local _, me = body(0)
-			local foe = body(gap0)
-			for i = 0, 119 do -- 60 frames a second
-				local v = MovesU.Rush(name, i / 60, MovesU.Ahead(me, 1, { foe }))
-				me.Position = E.Vector3.new(me.Position.X + v / 60, 0, 0)
-				if (i + 1) / 60 >= step.At + 0.02 then
-					break
+			local gap, ok = 0, true
+			for _, fps in ipairs({ 60, 30, 20 }) do -- (a slow phone too)
+				local _, me = body(0)
+				local foe = body(gap0)
+				for i = 0, fps * 2 do
+					local v = MovesU.Rush(name, i / fps, MovesU.Ahead(me, 1, { foe }))
+					me.Position = E.Vector3.new(me.Position.X + v / fps, 0, 0)
+					if (i + 1) / fps >= step.At + 0.02 then
+						break
+					end
 				end
+				gap = gap0 - me.Position.X
+				ok = ok and gap >= 0 and gap <= step.Hit.Reach
 			end
-			local gap = gap0 - me.Position.X
-			check(gap >= 0 and gap <= step.Hit.Reach, name .. ": from " .. gap0 .. " studs away the foe is in front and in reach when the blow comes (" .. string.format("%.1f", gap) .. ")")
+			check(ok, name .. ": from " .. gap0 .. " studs away, at 60, 30 and 20 frames a second, the foe is in front and in reach when the blow comes (" .. string.format("%.1f", gap) .. ")")
 		end
 		local mid = (d[1] + d[2]) / 2
 		local _, me = body(0)

@@ -159,8 +159,8 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 Five tall Shorts for Dec 27 to 31, made by `tools/shorts/` from the game's own code against the CPU (see
 `docs/trailer/README.md`). Found while filming: VOLT's and KAGE's
 rush ultimates ran past a foe within about 3 studs and missed. Fixed Dec 23 with `Stop = 1.7` on both
-(DuelConfig.Ultimates; `Moves.Rush` / `Moves.Ahead`), and up close they turn to the foe. AUREL and TESSHIN have the
-same flaw (AUREL misses within 3 studs, TESSHIN within 1.5): add `Stop` to them too if the owner wants it.
+(DuelConfig.Ultimates; `Moves.Rush` / `Moves.Ahead`), and up close they turn to the foe. AUREL and TESSHIN
+had the same flaw and got the same `Stop`.
 
 ## SEIRYU's art so far (Dec 23)
 

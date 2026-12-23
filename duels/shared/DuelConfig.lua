@@ -497,7 +497,7 @@ DuelConfig.Ultimates = {
 			{ At = 0.6, Window = 0.1, Hit = { Reach = 4.4, Height = 4, Damage = 12, Knock = 2, HitStun = 0.6, Look = "Titan" } },
 			{ At = 1.08, Window = 0.1, Hit = { Reach = 4.4, Height = 5, Damage = 22, Knock = 20, KnockUp = 14, HitStun = 0.8, Final = true, Look = "TitanBig" } },
 		} },
-	AUREL = { Startup = 0.5, Active = 0.75, Recovery = 0.75, Drive = { { 0.5, 0.85, 7.5 } }, -- a dash along the ground
+	AUREL = { Startup = 0.5, Active = 0.75, Recovery = 0.75, Drive = { { 0.5, 0.85, 7.5 } }, Stop = 1.7, -- a dash along the ground
 		Cues = { { At = 0, Fx = "Wings", Time = 1.25 } },
 		Steps = {
 			{ At = 0.85, Window = 0.12, Hit = { Reach = 4.2, Height = 5, Damage = 30, Knock = 16, KnockUp = 12, HitStun = 0.75, Final = true, Look = "GoldSlash" } },
@@ -512,7 +512,7 @@ DuelConfig.Ultimates = {
 		Steps = {
 			{ At = 0.53, Shot = { Speed = 26, Range = 14, Radius = 1.2, Ground = true, Damage = 28, Knock = 14, KnockUp = 18, HitStun = 0.75, Final = true, Look = "Quake" } },
 		} },
-	TESSHIN = { Startup = 0.6, Active = 0.35, Recovery = 0.55, Drive = { { 0.6, 0.68, 5 } },
+	TESSHIN = { Startup = 0.6, Active = 0.35, Recovery = 0.55, Drive = { { 0.6, 0.68, 5 } }, Stop = 1.7,
 		Cues = { { At = 0.65, Fx = "RedLine", Time = 0.35 } },
 		Steps = {
 			{ At = 0.65, Hit = { Reach = 4.6, Height = 3.6, Damage = 30, Knock = 14, KnockUp = 6, HitStun = 0.7, Final = true, Look = "RedSlash" } },
