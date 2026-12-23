@@ -32,7 +32,7 @@ DuelConfig.Art = {
 		Layout = { Bust = { 0, 0, 256, 256 }, Full = { 256, 0, 256, 256 }, Hurt = { 512, 0, 256, 256 }, Eyes = { 0, 262, 256, 48 }, Card = { 346, 257, 202, 63 } },
 		[1] = { Id = 131082814986852 }, -- pictures_01.png
 		[2] = { Id = 85700091017790 }, -- pictures_02.png
-		[8] = { Id = 0 }, -- pictures_08.png
+		[8] = { Id = 75588954933303 }, -- pictures_08.png
 		[16] = { Id = 123190414424538 }, -- pictures_16.png
 	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
@@ -51,7 +51,7 @@ DuelConfig.Art = {
 		[5] = { Sheets = { 100542242083890 } }, -- fighter_05_1.png
 		[6] = { Sheets = { 80517354349902 } }, -- fighter_06_1.png
 		[7] = { Sheets = { 107212846302209 } }, -- fighter_07_1.png
-		[8] = { Sheets = { 85091594022058 }, New = { 131116822906916, 138300178477309, 106386154043752, 72042929718304, 0 } }, -- fighter_08_1.png; New: fighter_08_new_1.png ...
+		[8] = { Sheets = { 85091594022058 }, New = { 131116822906916, 138300178477309, 106386154043752, 72042929718304, 97205549335236 } }, -- fighter_08_1.png; New: fighter_08_new_1.png ...
 		-- slot 9 is RIME (C58), uploaded (HAYATE's upload is kept in Reserve).
 		[9] = { Sheets = { 138261259817625 }, New = { 94992450005260 } }, -- fighter_09_1.png; New: fighter_09_new_1.png (the idle)
 		[10] = { Sheets = { 116575304696422, 119046454614669 } }, -- fighter_10_1.png + fighter_10_2.png (ultimate frames)

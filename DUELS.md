@@ -201,3 +201,4 @@ progression, extra arenas or menus until this mode is finished.
 | C139 | NYX's drawn intro is in, on a new sheet of its own (fighter_08_new_5.png); the four uploaded sheets are unchanged |
 | C140 | NYX's drawn taunt is in, on the same new sheet as his intro (fighter_08_new_5.png) |
 | C141 | NYX's five big pictures (pictures_08.png), waiting for their id; duel_pictures.py now clears a white page by itself |
+| C142 | NYX complete: intro, taunt and big pictures uploaded and switched on |
