@@ -207,3 +207,4 @@ progression, extra arenas or menus until this mode is finished.
 | C145 | RIME: launcher, low, sweep, air_light and air_heavy kept and cleaned (17 of 40 strips) |
 | C146 | RIME: dash_attack, both abilities, ult_start, crouch_down, block, crouch_block, hurt_low and knockback kept and cleaned (26 of 40 strips) |
 | C147 | RIME: 4 of the 5 big pictures kept and cleaned (pictures_09.png, not for upload yet: the eyes are missing) |
+| C148 | RIME: all five big pictures in (pictures_09.png), waiting for their id. 14 strips still to draw |

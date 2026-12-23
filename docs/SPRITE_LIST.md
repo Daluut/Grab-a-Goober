@@ -18,7 +18,7 @@ Until a strip is drawn the game shows the closest one the fighter has (a labelle
 | SEIRYU | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | MARLO | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | NYX | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 0 |
-| RIME | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 1 |
+| RIME | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 0 |
 | LIN | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | TINK | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | AUREL | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |

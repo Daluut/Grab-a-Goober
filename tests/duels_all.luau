@@ -2822,6 +2822,7 @@ DuelConfig.Art = {
 		[1] = { Id = 131082814986852 }, -- pictures_01.png
 		[2] = { Id = 85700091017790 }, -- pictures_02.png
 		[8] = { Id = 75588954933303 }, -- pictures_08.png
+		[9] = { Id = 0 }, -- pictures_09.png
 		[16] = { Id = 123190414424538 }, -- pictures_16.png
 	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
@@ -48919,6 +48920,13 @@ do
 	nyx.Id = 780
 	check(DuelConfig.Picture(8, "Bust") == 780 and DuelConfig.Picture(8, "Full") == 780 and DuelConfig.Picture(8, "Eyes") == 780, "...and all his own once they are")
 	nyx.Id = nyxWas
+	local rime = DuelConfig.Art.Pictures[9]
+	local rimeWas = rime.Id
+	rime.Id = 0
+	check(DuelConfig.Picture(9, "Bust") == nil, "RIME's pictures not uploaded: the small face stays")
+	rime.Id = 781
+	check(DuelConfig.Picture(9, "Bust") == 781 and DuelConfig.Picture(9, "Hurt") == 781 and DuelConfig.Picture(9, "Eyes") == 781, "...and the big ones once they are")
+	rime.Id = rimeWas
 	local skin
 	for id, it in pairs(DuelConfig.ShopById) do
 		if it.Kind == "Skin" and it.Fighter == 16 and DuelConfig.Cosmetics.Uploaded(it) then
