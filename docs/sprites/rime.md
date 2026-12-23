@@ -257,8 +257,4 @@ Pixel art sprite strip of this exact character for a 2D fighting game. Same face
 
 ## Cutscene art
 
-- `rime_portrait_full.png`, 256 x 256
-- `rime_portrait_hurt.png`, 256 x 256
-- `rime_bust_ult.png`, 256 x 256
 - `rime_eyes_closeup.png`, 256 x 64
-- `rime_name_card.png`, 320 x 64

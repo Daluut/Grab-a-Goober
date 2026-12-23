@@ -52,12 +52,14 @@ def palette(body, n=32):
     return np.array([np.average(mean[own == k], axis=0, weights=w[own == k]) for k in range(n) if (own == k).any()]).round().astype(int)
 
 
-def off_page(im, pockets, fill):
+def off_page(im, pockets, fill, shut=()):
     """the white page the picture was drawn on: cleared, or painted over with one colour"""
     a = np.array(im)
     rgb = a[..., :3].astype(int)
     parts, _ = ndimage.label(rgb.min(2) > 236)
     edge = set(np.unique(np.concatenate([parts[0], parts[-1], parts[:, 0], parts[:, -1]])))
+    for x0, y0, x1, y1 in shut:  # "shut": a stretch of the picture's edge where something white runs off it (a scarf)
+        edge -= set(np.unique(parts[y0:y1 + 1, x0:x1 + 1]).tolist())
     page = np.isin(parts, sorted((edge | {parts[y, x] for x, y in pockets}) - {0}))
     page |= ndimage.binary_dilation(page, iterations=2) & (rgb.min(2) > 150)  # (its soft rim)
     if fill:
@@ -70,7 +72,7 @@ def off_page(im, pockets, fill):
 def convert(path, size, clear, fix):
     im = Image.open(path).convert("RGBA")
     if im.getchannel("A").getextrema()[0] == 255 and (clear or "fill" in fix):
-        im = off_page(im, fix.get("pockets", []), fix.get("fill"))
+        im = off_page(im, fix.get("pockets", []), fix.get("fill"), fix.get("shut", ()))
     want = size[0] / size[1]
     if abs(im.width / im.height - want) > 0.01:  # the wrong shape: the middle of it
         w, h = min(im.width, round(im.height * want)), min(im.height, round(im.width / want))
@@ -114,6 +116,16 @@ def main(name):
         im = convert(path, size, pic in SEE_THROUGH, fix.get(pic, {}))
         if fix.get(pic, {}).get("flip"):
             im = im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        # "specks": [[x0, y0, x1, y1]] = in that box, bright dots with hardly a bright neighbour (what is left of a white
+        # outline round the figure) take the darkest colour beside them
+        for x0, y0, x1, y1 in fix.get(pic, {}).get("specks", []):
+            a = np.array(im)
+            light = a[..., :3].astype(int).sum(2) > 570
+            near = ndimage.convolve(light.astype(int), np.ones((3, 3), int), mode="constant") - light
+            for y, x in np.argwhere(light & (near <= 2)):
+                if x0 <= x <= x1 and y0 <= y <= y1:
+                    beside = a[max(0, y - 1):y + 2, max(0, x - 1):x + 2].reshape(-1, 4)
+                    im.putpixel((int(x), int(y)), tuple(int(v) for v in beside[beside[:, :3].astype(int).sum(1).argmin()]))
         # "dots": [[x0, y0, x1, y1, [r, g, b] or null]] = small repairs on the finished picture (null: cleared)
         for x0, y0, x1, y1, col in fix.get(pic, {}).get("dots", []):
             im.paste((*col, 255) if col else (0, 0, 0, 0), (x0, y0, x1 + 1, y1 + 1))

@@ -206,3 +206,4 @@ progression, extra arenas or menus until this mode is finished.
 | C144 | RIME: light_1 to light_3, heavy and the redone fall kept and cleaned (13 strips so far); strip_import.py takes unevenly spaced strips (cells), long blades (squeeze) and closed-in page (pockets) |
 | C145 | RIME: launcher, low, sweep, air_light and air_heavy kept and cleaned (17 of 40 strips) |
 | C146 | RIME: dash_attack, both abilities, ult_start, crouch_down, block, crouch_block, hurt_low and knockback kept and cleaned (26 of 40 strips) |
+| C147 | RIME: 4 of the 5 big pictures kept and cleaned (pictures_09.png, not for upload yet: the eyes are missing) |
