@@ -178,7 +178,7 @@ Phone.Specs = {
 		{ "Btn_REMATCH", 8, 306, 150, 50 }, { "Btn_CHARACTERS", 166, 306, 158, 50 }, { "Btn_MAINMENU", 332, 306, 150, 50 }, { "Btn_REPORT", 490, 306, 142, 50 }, { "RivalReady", 8, 288, 150, 16 },
 	} },
 	StageCard = { Box = "", At = { 20, 64, 600, 64 }, Away = { "Kicker" }, Put = { { "MapName", 14, 6, 570, 32 }, { "Tagline", 14, 46, 580, 15 } } },
-	Tutorial = { Box = "", At = { 82, 54, 456, 122 }, Put = { { "Head", 10, 8, 340, 15 }, { "Objective", 10, 28, 436, 36, Wrap = true } } },
+	Tutorial = { Box = "", At = { 82, 54, 456, 122 }, Put = { { "Head", 10, 8, 320, 15 }, { "Lantern1", 340, 8, 12, 14 }, { "Lantern2", 358, 8, 12, 14 }, { "Lantern3", 376, 8, 12, 14 }, { "Lantern4", 394, 8, 12, 14 }, { "Lantern5", 412, 8, 12, 14 }, { "Lantern6", 430, 8, 12, 14 }, { "Gift", 10, 70, 436, 20 }, { "Time", 40, 74, 376, 10 }, { "Objective", 10, 28, 436, 36, Wrap = true } } },
 	Confirm = { Box = "", At = { 50, 60, 540, 230 }, Put = { { "Title", 16, 14, 508, 26 }, { "Body", 16, 50, 508, 92, Wrap = true } } },
 	Report = { Box = "", At = { 2, 0, 636, 360 }, Put = {
 		{ "Title", 124, 14, 380, 24 }, { "Who", 14, 54, 100, 15 }, { "Btn_WHO#", At = cells(14, 72, 198, 48, 7, 3), Wrap = true }, { "Why", 14, 126, 100, 15 },

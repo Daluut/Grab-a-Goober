@@ -63,8 +63,13 @@ local function draw()
 	local set = done(shownGoals)
 	ui.Head.Text = def and string.format("%d / %d  %s", n, #T.Steps, def.Title) or (over and "TUTORIAL COMPLETE" or "TUTORIAL")
 	ui.Text.Text = def and def.Text or (over and "YOU ARE READY!" or "")
+	for i, l in ipairs(ui.Lanterns) do
+		l.BackgroundColor3 = i < n and C.Gold or (i == n and C.Ember or Kit.Theme.Tone.WoodDark)
+		l.Glow.Visible = i <= n
+	end
 	ui.SkipLabel.Text = over and "PLAY" or "SKIP"
-	ui.Skip.BackgroundColor3 = over and C.Red or C.Coal
+	ui.Skip.BackgroundColor3 = over and C.Gold or C.Coal
+	ui.SkipLabel.TextColor3 = over and C.Ink or C.Paper
 	local glow = {}
 	local goals = def and def.Goals or {}
 	for i, g in ipairs(ui.Goals) do
@@ -72,12 +77,12 @@ local function draw()
 		g.F.Visible = goal ~= nil
 		if goal then
 			local ok = set[goal[1]] == true
-			g.F.Position = UDim2.fromScale(0.5 + (i - (#goals + 1) / 2) * 0.32, 0.55)
+			g.F.Position = UDim2.fromScale(0.5 + (i - (#goals + 1) / 2) * 0.32, Kit.Compact() and 0.55 or 0.5)
 			g.Key.Text = ok and "OK" or Input.Label(goal[2])
-			g.Cap.BackgroundColor3 = ok and C.Gold or CREAM
+			g.Cap.BackgroundColor3 = ok and C.Jade or C.Paper
 			g.What.Text = words(goal)
-			g.Cap.Size = UDim2.fromScale(Kit.Compact() and 0.8 or 0.56, 0.6)
-			g.What.TextColor3 = ok and C.Gold or CREAM
+			g.Cap.Size = UDim2.fromScale(Kit.Compact() and 0.8 or 0.6, 0.62)
+			g.What.TextColor3 = ok and C.Jade or C.Paper
 			glow[goal[2]] = not ok or nil
 		end
 	end
@@ -91,28 +96,31 @@ end
 function Tutorial.Build(hud, r, remote)
 	router, net = r, remote
 	ui = {}
-	local box = Kit.make("Frame", { Name = "Tutorial", Visible = false, BackgroundColor3 = Color3.fromRGB(12, 9, 18), BackgroundTransparency = 0.12, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(0.62, 0.27), ZIndex = 12 }, hud)
-	Kit.make("UIStroke", { Color = CREAM, Thickness = 2 }, box)
+	local box = Kit.panel(hud, { Name = "Tutorial", Visible = false, ZIndex = 12 })
 	ui.Box = box
-	ui.Head = Kit.text(box, { Name = "Head", Text = "", TextColor3 = C.Gold, ZIndex = 13, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.025, 0.07), Size = UDim2.fromScale(0.7, 0.13) })
-	ui.Text = Kit.text(box, { Name = "Objective", Text = "", TextColor3 = CREAM, ZIndex = 13, Position = UDim2.fromScale(0.03, 0.27), Size = UDim2.fromScale(0.94, 0.21), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	ui.Head = Kit.text(box, { Name = "Head", Text = "", TextColor3 = C.Gold, ZIndex = 13, TextXAlignment = Enum.TextXAlignment.Left })
+	ui.Lanterns = {}
+	for i = 1, #T.Steps do
+		local l = Kit.make("Frame", { Name = "Lantern" .. i, BackgroundColor3 = C.Gold, ZIndex = 13 }, box)
+		Kit.Theme.Frame(l, { Kind = "Raised", Thin = true })
+		Kit.make("Frame", { Name = "Glow", BackgroundColor3 = C.Paper, BackgroundTransparency = 0.3, Position = UDim2.fromScale(0.34, 0.28), Size = UDim2.fromScale(0.34, 0.45), ZIndex = 14 }, l)
+		ui.Lanterns[i] = l
+	end
+	ui.Text = Kit.text(box, { Name = "Objective", Text = "", TextColor3 = C.Paper, ZIndex = 13, TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	ui.Gift = Kit.text(box, { Name = "Gift", Text = "", TextColor3 = C.Gold, Visible = false, ZIndex = 13, Position = UDim2.fromScale(0.1, 0.62), Size = UDim2.fromScale(0.8, 0.18) })
 	ui.Goals = {}
 	for i = 1, 3 do
 		local f = Kit.make("Frame", { Name = "Goal" .. i, BackgroundTransparency = 1, Visible = false, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromScale(0.3, 0.4), ZIndex = 13 }, box)
-		local cap = Kit.make("Frame", { Name = "KeyCap", BackgroundColor3 = CREAM, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.56, 0.6), ZIndex = 14 }, f)
-		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, cap)
-		Kit.make("Frame", { Name = "Side", BackgroundColor3 = Color3.fromRGB(150, 132, 104), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0.14), ZIndex = 14 }, cap)
-		local k = Kit.text(cap, { Name = "K", Text = "", TextColor3 = C.Ink, ZIndex = 15, Position = UDim2.fromScale(0.06, 0.16), Size = UDim2.fromScale(0.88, 0.56) })
-		local what = Kit.text(f, { Name = "What", Text = "", TextColor3 = CREAM, ZIndex = 14, Position = UDim2.fromScale(0, 0.7), Size = UDim2.fromScale(1, 0.3) })
-		Kit.cap(what, 24)
+		local cap = Kit.make("Frame", { Name = "KeyCap", BackgroundColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.56, 0.6), ZIndex = 14 }, f)
+		Kit.Theme.Frame(cap, { Kind = "Raised" })
+		local k = Kit.text(cap, { Name = "K", Text = "", TextColor3 = C.Ink, ZIndex = 15, Position = UDim2.fromScale(0.06, 0.2), Size = UDim2.fromScale(0.88, 0.62) })
+		local what = Kit.text(f, { Name = "What", Text = "", TextColor3 = CREAM, ZIndex = 14, Position = UDim2.fromScale(-0.1, 0.76), Size = UDim2.fromScale(1.2, 0.24) })
 		ui.Goals[i] = { F = f, Cap = cap, Key = k, What = what }
 	end
 	-- the practice fight's time
 	local time = Kit.make("Frame", { Name = "Time", BackgroundColor3 = C.Ink, Visible = false, Position = UDim2.fromScale(0.1, 0.68), Size = UDim2.fromScale(0.8, 0.1), ZIndex = 13 }, box)
 	ui.Time, ui.TimeBar = time, Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, Size = UDim2.fromScale(1, 1), ZIndex = 14 }, time)
-	ui.Skip = Kit.make("TextButton", { Name = "Btn_SKIP", Text = "", AutoButtonColor = true, Visible = false, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.2), Size = UDim2.fromScale(0.14, 0.14), ZIndex = 16 }, hud)
-	Kit.make("UIStroke", { Color = CREAM, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, ui.Skip)
+	ui.Skip = Kit.make("TextButton", { Name = "Btn_SKIP", Text = "", AutoButtonColor = true, Visible = false, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.2), Size = Kit.TouchOnly() and UDim2.fromScale(0.14, 0.14) or UDim2.fromScale(0.11, 0.075), ZIndex = 16 }, hud)
 	ui.SkipLabel = Kit.text(ui.Skip, { Name = "Label", Text = "SKIP", ZIndex = 17, Position = UDim2.fromScale(0.1, 0.3), Size = UDim2.fromScale(0.8, 0.4) })
 	ui.Skip.Activated:Connect(function()
 		Tutorial.Skip()

@@ -13,8 +13,7 @@ local ui = {}
 local onYes
 
 local function button(name, x, color, fn)
-	local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = true, BackgroundColor3 = color, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(x, 0.93), Size = UDim2.fromScale(0.42, 0.3), ZIndex = 62 }, ui.Box)
-	Kit.make("UIStroke", { Color = C.Paper, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = true, BackgroundColor3 = color, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(x, 0.93), Size = UDim2.fromScale(0.42, 0.22), ZIndex = 62 }, ui.Box)
 	Kit.text(b, { Name = "Label", Text = "", ZIndex = 63, Position = UDim2.fromScale(0.06, 0.28), Size = UDim2.fromScale(0.88, 0.44), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	b.Activated:Connect(fn)
 	return b
@@ -33,11 +32,10 @@ function Confirm.Build(gui)
 	ui.Veil = Kit.make("TextButton", { Name = "Confirm", Text = "", AutoButtonColor = false, Visible = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.4, Size = UDim2.fromScale(1, 1), ZIndex = 60 }, gui)
 	ui.Box = Kit.panel(ui.Veil, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.46), ZIndex = 61 })
 	ui.Box.BackgroundTransparency = 0
-	Kit.make("UISizeConstraint", { MaxSize = Vector2.new(860, 380) }, ui.Box)
 	ui.Title = Kit.text(ui.Box, { Name = "Title", Text = "", TextColor3 = C.Gold, ZIndex = 62, Position = UDim2.fromScale(0.05, 0.08), Size = UDim2.fromScale(0.9, 0.13) })
 	ui.Text = Kit.text(ui.Box, { Name = "Body", Text = "", TextWrapped = true, ZIndex = 62, Position = UDim2.fromScale(0.06, 0.26), Size = UDim2.fromScale(0.88, 0.32) })
 	Kit.cap(ui.Text, 24)
-	ui.Yes = button("Btn_YES", 0.27, C.Red, function()
+	ui.Yes = button("Btn_YES", 0.73, C.Red, function()
 		local fn = onYes
 		UISound.Play("Confirm")
 		Confirm.Close()
@@ -45,7 +43,7 @@ function Confirm.Build(gui)
 			fn()
 		end
 	end)
-	ui.No = button("Btn_NO", 0.73, C.Plum, function()
+	ui.No = button("Btn_NO", 0.27, C.Plum, function()
 		UISound.Play("Back")
 		Confirm.Close()
 	end)
@@ -61,7 +59,7 @@ function Confirm.Ask(t, fn)
 	ui.Yes.BackgroundColor3 = t.Color or C.Red
 	ui.No.Visible = t.No ~= false
 	ui.No.Label.Text = t.No or "NO"
-	ui.Yes.Position = UDim2.fromScale(t.No == false and 0.5 or 0.27, 0.93)
+	ui.Yes.Position = UDim2.fromScale(t.No == false and 0.5 or 0.73, 0.93)
 	onYes = fn
 	Confirm.Open = true
 	ui.Veil.Visible = true

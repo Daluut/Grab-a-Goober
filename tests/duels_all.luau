@@ -23044,8 +23044,7 @@ local ui = {}
 local onYes
 
 local function button(name, x, color, fn)
-	local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = true, BackgroundColor3 = color, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(x, 0.93), Size = UDim2.fromScale(0.42, 0.3), ZIndex = 62 }, ui.Box)
-	Kit.make("UIStroke", { Color = C.Paper, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
+	local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = true, BackgroundColor3 = color, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(x, 0.93), Size = UDim2.fromScale(0.42, 0.22), ZIndex = 62 }, ui.Box)
 	Kit.text(b, { Name = "Label", Text = "", ZIndex = 63, Position = UDim2.fromScale(0.06, 0.28), Size = UDim2.fromScale(0.88, 0.44), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	b.Activated:Connect(fn)
 	return b
@@ -23064,11 +23063,10 @@ function Confirm.Build(gui)
 	ui.Veil = Kit.make("TextButton", { Name = "Confirm", Text = "", AutoButtonColor = false, Visible = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.4, Size = UDim2.fromScale(1, 1), ZIndex = 60 }, gui)
 	ui.Box = Kit.panel(ui.Veil, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.46), ZIndex = 61 })
 	ui.Box.BackgroundTransparency = 0
-	Kit.make("UISizeConstraint", { MaxSize = Vector2.new(860, 380) }, ui.Box)
 	ui.Title = Kit.text(ui.Box, { Name = "Title", Text = "", TextColor3 = C.Gold, ZIndex = 62, Position = UDim2.fromScale(0.05, 0.08), Size = UDim2.fromScale(0.9, 0.13) })
 	ui.Text = Kit.text(ui.Box, { Name = "Body", Text = "", TextWrapped = true, ZIndex = 62, Position = UDim2.fromScale(0.06, 0.26), Size = UDim2.fromScale(0.88, 0.32) })
 	Kit.cap(ui.Text, 24)
-	ui.Yes = button("Btn_YES", 0.27, C.Red, function()
+	ui.Yes = button("Btn_YES", 0.73, C.Red, function()
 		local fn = onYes
 		UISound.Play("Confirm")
 		Confirm.Close()
@@ -23076,7 +23074,7 @@ function Confirm.Build(gui)
 			fn()
 		end
 	end)
-	ui.No = button("Btn_NO", 0.73, C.Plum, function()
+	ui.No = button("Btn_NO", 0.27, C.Plum, function()
 		UISound.Play("Back")
 		Confirm.Close()
 	end)
@@ -23092,7 +23090,7 @@ function Confirm.Ask(t, fn)
 	ui.Yes.BackgroundColor3 = t.Color or C.Red
 	ui.No.Visible = t.No ~= false
 	ui.No.Label.Text = t.No or "NO"
-	ui.Yes.Position = UDim2.fromScale(t.No == false and 0.5 or 0.27, 0.93)
+	ui.Yes.Position = UDim2.fromScale(t.No == false and 0.5 or 0.73, 0.93)
 	onYes = fn
 	Confirm.Open = true
 	ui.Veil.Visible = true
@@ -24317,6 +24315,14 @@ end
 
 Desk.Specs = {
 	Hud = { Box = "", Top = true, Away = { "Plate" }, Put = HUD },
+	-- windows: At = where they stand
+	Tutorial = { Box = "", Top = true, At = { 100, 66, 440, 100 }, Put = { { "Head", 10, 9, 250, 9 }, { "Lantern1", 332, 7, 10, 12 }, { "Lantern2", 349, 7, 10, 12 }, { "Lantern3", 366, 7, 10, 12 }, { "Lantern4", 383, 7, 10, 12 }, { "Lantern5", 400, 7, 10, 12 }, { "Lantern6", 417, 7, 10, 12 }, { "Objective", 8, 27, 424, 17 }, { "Gift", 8, 62, 424, 17 }, { "Time", 40, 62, 360, 8 } } },
+	TutorialPrompt = { Box = "", At = { 150, 98, 340, 164 }, Put = {
+		{ "Band", 0, 0, 340, 34, Kids = { Title = { 10, 9, 320, 17 } } }, { "Line", 20, 46, 300, 30, Wrap = true }, { "Line2", 20, 82, 300, 30, Wrap = true },
+		{ "Btn_SKIP", 14, 120, 150, 32, Kids = { Label = { 8, 12, 80, 9 }, KeyCap = { 100, 10, 42, 13, Kids = { K = { 0, 3, 42, 9 } } } } }, { "Btn_PLAYTUTORIAL", 176, 120, 150, 32, Kids = { Label = { 8, 12, 92, 9 }, KeyCap = { 102, 10, 42, 13, Kids = { K = { 0, 3, 42, 9 } } } } },
+	} },
+	Confirm = { Box = "", At = { 150, 104, 340, 152 }, Put = { { "Title", 16, 16, 308, 17 }, { "Body", 16, 46, 308, 50, Wrap = true } } },
+	StageCard = { Box = "", Away = { "Kicker" }, At = { 16, 76, 300, 44 }, Put = { { "MapName", 14, 7, 280, 17 }, { "Tagline", 14, 30, 280, 9 } } },
 	Results = { Box = "", Put = {
 		{ "Outcome", 24, 14, 280, 25 }, { "ArcadeLine", 26, 46, 260, 9 }, { "RankUp", 16, 46, 236, 46, Kids = { Emblem = { 6, 5, 36, 36 }, RankName = { 50, 7, 110, 9 }, Delta = { 160, 7, 68, 9 }, Back = { 50, 20, 178, 7 }, Line = { 50, 32, 178, 9 } } },
 		{ "Spot", 40, 96, 220, 216 }, { "ArtBox", 40, 92, 220, 220 }, { "VictoryFx", 10, 70, 280, 242 }, { "LoserBox", 206, 222, 80, 90 },
@@ -30889,9 +30895,9 @@ local function buildGame()
 			put(moves.Says, 164, 196, 140, 92)
 			for i = 1, 8 do
 				local b = moves["Move" .. i]
-				put(b, 12, 34 + (i - 1) * 32, 144, 27)
-				put(b.Key, 5, 7, 34, 13)
-				put(b.MoveName, 45, 9, 96, 9)
+				put(b, 8, 34 + (i - 1) * 32, 150, 27)
+				put(b.Key, 4, 7, 32, 13)
+				put(b.MoveName, 40, 9, 107, 9)
 			end
 		end
 		Menu.PausePoint(shown[math.min(cursor, #shown)])
@@ -33224,7 +33230,7 @@ local function show(i, n)
 	ui.Kind.Text, ui.Says.Text = kind, says or ""
 	for k, r in ipairs(ui.Rows) do
 		r.Frame.SetEdge(k == i and C.Paper or C.Ink)
-		r.B.BackgroundColor3 = k == i and C.UiPlumLight or C.Plum
+		r.B.BackgroundColor3 = k == i and DuelConfig.UiPlumLight or C.Plum
 	end
 	if FighterArt.V2(n) then
 		FighterArt.Play(ui.Art, table.unpack(list))
@@ -33966,7 +33972,7 @@ Phone.Specs = {
 		{ "Btn_REMATCH", 8, 306, 150, 50 }, { "Btn_CHARACTERS", 166, 306, 158, 50 }, { "Btn_MAINMENU", 332, 306, 150, 50 }, { "Btn_REPORT", 490, 306, 142, 50 }, { "RivalReady", 8, 288, 150, 16 },
 	} },
 	StageCard = { Box = "", At = { 20, 64, 600, 64 }, Away = { "Kicker" }, Put = { { "MapName", 14, 6, 570, 32 }, { "Tagline", 14, 46, 580, 15 } } },
-	Tutorial = { Box = "", At = { 82, 54, 456, 122 }, Put = { { "Head", 10, 8, 340, 15 }, { "Objective", 10, 28, 436, 36, Wrap = true } } },
+	Tutorial = { Box = "", At = { 82, 54, 456, 122 }, Put = { { "Head", 10, 8, 320, 15 }, { "Lantern1", 340, 8, 12, 14 }, { "Lantern2", 358, 8, 12, 14 }, { "Lantern3", 376, 8, 12, 14 }, { "Lantern4", 394, 8, 12, 14 }, { "Lantern5", 412, 8, 12, 14 }, { "Lantern6", 430, 8, 12, 14 }, { "Gift", 10, 70, 436, 20 }, { "Time", 40, 74, 376, 10 }, { "Objective", 10, 28, 436, 36, Wrap = true } } },
 	Confirm = { Box = "", At = { 50, 60, 540, 230 }, Put = { { "Title", 16, 14, 508, 26 }, { "Body", 16, 50, 508, 92, Wrap = true } } },
 	Report = { Box = "", At = { 2, 0, 636, 360 }, Put = {
 		{ "Title", 124, 14, 380, 24 }, { "Who", 14, 54, 100, 15 }, { "Btn_WHO#", At = cells(14, 72, 198, 48, 7, 3), Wrap = true }, { "Why", 14, 126, 100, 15 },
@@ -42537,8 +42543,13 @@ local function draw()
 	local set = done(shownGoals)
 	ui.Head.Text = def and string.format("%d / %d  %s", n, #T.Steps, def.Title) or (over and "TUTORIAL COMPLETE" or "TUTORIAL")
 	ui.Text.Text = def and def.Text or (over and "YOU ARE READY!" or "")
+	for i, l in ipairs(ui.Lanterns) do
+		l.BackgroundColor3 = i < n and C.Gold or (i == n and C.Ember or Kit.Theme.Tone.WoodDark)
+		l.Glow.Visible = i <= n
+	end
 	ui.SkipLabel.Text = over and "PLAY" or "SKIP"
-	ui.Skip.BackgroundColor3 = over and C.Red or C.Coal
+	ui.Skip.BackgroundColor3 = over and C.Gold or C.Coal
+	ui.SkipLabel.TextColor3 = over and C.Ink or C.Paper
 	local glow = {}
 	local goals = def and def.Goals or {}
 	for i, g in ipairs(ui.Goals) do
@@ -42546,12 +42557,12 @@ local function draw()
 		g.F.Visible = goal ~= nil
 		if goal then
 			local ok = set[goal[1]] == true
-			g.F.Position = UDim2.fromScale(0.5 + (i - (#goals + 1) / 2) * 0.32, 0.55)
+			g.F.Position = UDim2.fromScale(0.5 + (i - (#goals + 1) / 2) * 0.32, Kit.Compact() and 0.55 or 0.5)
 			g.Key.Text = ok and "OK" or Input.Label(goal[2])
-			g.Cap.BackgroundColor3 = ok and C.Gold or CREAM
+			g.Cap.BackgroundColor3 = ok and C.Jade or C.Paper
 			g.What.Text = words(goal)
-			g.Cap.Size = UDim2.fromScale(Kit.Compact() and 0.8 or 0.56, 0.6)
-			g.What.TextColor3 = ok and C.Gold or CREAM
+			g.Cap.Size = UDim2.fromScale(Kit.Compact() and 0.8 or 0.6, 0.62)
+			g.What.TextColor3 = ok and C.Jade or C.Paper
 			glow[goal[2]] = not ok or nil
 		end
 	end
@@ -42565,28 +42576,31 @@ end
 function Tutorial.Build(hud, r, remote)
 	router, net = r, remote
 	ui = {}
-	local box = Kit.make("Frame", { Name = "Tutorial", Visible = false, BackgroundColor3 = Color3.fromRGB(12, 9, 18), BackgroundTransparency = 0.12, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(0.62, 0.27), ZIndex = 12 }, hud)
-	Kit.make("UIStroke", { Color = CREAM, Thickness = 2 }, box)
+	local box = Kit.panel(hud, { Name = "Tutorial", Visible = false, ZIndex = 12 })
 	ui.Box = box
-	ui.Head = Kit.text(box, { Name = "Head", Text = "", TextColor3 = C.Gold, ZIndex = 13, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.025, 0.07), Size = UDim2.fromScale(0.7, 0.13) })
-	ui.Text = Kit.text(box, { Name = "Objective", Text = "", TextColor3 = CREAM, ZIndex = 13, Position = UDim2.fromScale(0.03, 0.27), Size = UDim2.fromScale(0.94, 0.21), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	ui.Head = Kit.text(box, { Name = "Head", Text = "", TextColor3 = C.Gold, ZIndex = 13, TextXAlignment = Enum.TextXAlignment.Left })
+	ui.Lanterns = {}
+	for i = 1, #T.Steps do
+		local l = Kit.make("Frame", { Name = "Lantern" .. i, BackgroundColor3 = C.Gold, ZIndex = 13 }, box)
+		Kit.Theme.Frame(l, { Kind = "Raised", Thin = true })
+		Kit.make("Frame", { Name = "Glow", BackgroundColor3 = C.Paper, BackgroundTransparency = 0.3, Position = UDim2.fromScale(0.34, 0.28), Size = UDim2.fromScale(0.34, 0.45), ZIndex = 14 }, l)
+		ui.Lanterns[i] = l
+	end
+	ui.Text = Kit.text(box, { Name = "Objective", Text = "", TextColor3 = C.Paper, ZIndex = 13, TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	ui.Gift = Kit.text(box, { Name = "Gift", Text = "", TextColor3 = C.Gold, Visible = false, ZIndex = 13, Position = UDim2.fromScale(0.1, 0.62), Size = UDim2.fromScale(0.8, 0.18) })
 	ui.Goals = {}
 	for i = 1, 3 do
 		local f = Kit.make("Frame", { Name = "Goal" .. i, BackgroundTransparency = 1, Visible = false, AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromScale(0.3, 0.4), ZIndex = 13 }, box)
-		local cap = Kit.make("Frame", { Name = "KeyCap", BackgroundColor3 = CREAM, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.56, 0.6), ZIndex = 14 }, f)
-		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, cap)
-		Kit.make("Frame", { Name = "Side", BackgroundColor3 = Color3.fromRGB(150, 132, 104), AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0.14), ZIndex = 14 }, cap)
-		local k = Kit.text(cap, { Name = "K", Text = "", TextColor3 = C.Ink, ZIndex = 15, Position = UDim2.fromScale(0.06, 0.16), Size = UDim2.fromScale(0.88, 0.56) })
-		local what = Kit.text(f, { Name = "What", Text = "", TextColor3 = CREAM, ZIndex = 14, Position = UDim2.fromScale(0, 0.7), Size = UDim2.fromScale(1, 0.3) })
-		Kit.cap(what, 24)
+		local cap = Kit.make("Frame", { Name = "KeyCap", BackgroundColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.56, 0.6), ZIndex = 14 }, f)
+		Kit.Theme.Frame(cap, { Kind = "Raised" })
+		local k = Kit.text(cap, { Name = "K", Text = "", TextColor3 = C.Ink, ZIndex = 15, Position = UDim2.fromScale(0.06, 0.2), Size = UDim2.fromScale(0.88, 0.62) })
+		local what = Kit.text(f, { Name = "What", Text = "", TextColor3 = CREAM, ZIndex = 14, Position = UDim2.fromScale(-0.1, 0.76), Size = UDim2.fromScale(1.2, 0.24) })
 		ui.Goals[i] = { F = f, Cap = cap, Key = k, What = what }
 	end
 	-- the practice fight's time
 	local time = Kit.make("Frame", { Name = "Time", BackgroundColor3 = C.Ink, Visible = false, Position = UDim2.fromScale(0.1, 0.68), Size = UDim2.fromScale(0.8, 0.1), ZIndex = 13 }, box)
 	ui.Time, ui.TimeBar = time, Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, Size = UDim2.fromScale(1, 1), ZIndex = 14 }, time)
-	ui.Skip = Kit.make("TextButton", { Name = "Btn_SKIP", Text = "", AutoButtonColor = true, Visible = false, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.2), Size = UDim2.fromScale(0.14, 0.14), ZIndex = 16 }, hud)
-	Kit.make("UIStroke", { Color = CREAM, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, ui.Skip)
+	ui.Skip = Kit.make("TextButton", { Name = "Btn_SKIP", Text = "", AutoButtonColor = true, Visible = false, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.2), Size = Kit.TouchOnly() and UDim2.fromScale(0.14, 0.14) or UDim2.fromScale(0.11, 0.075), ZIndex = 16 }, hud)
 	ui.SkipLabel = Kit.text(ui.Skip, { Name = "Label", Text = "SKIP", ZIndex = 17, Position = UDim2.fromScale(0.1, 0.3), Size = UDim2.fromScale(0.8, 0.4) })
 	ui.Skip.Activated:Connect(function()
 		Tutorial.Skip()
@@ -42772,13 +42786,11 @@ end
 
 local function button(parent, name, label, key, color, x)
 	local b = Kit.make("TextButton", { Name = "Btn_" .. name, Text = "", AutoButtonColor = true, BackgroundColor3 = color, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, 0.8), Size = UDim2.fromScale(0.4, 0.2), ZIndex = 33 }, parent)
-	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
-	Kit.make("Frame", { Name = "Lip", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.55, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 4), ZIndex = 34 }, b)
-	Kit.text(b, { Name = "Label", Text = label, ZIndex = 34, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, 0.24), Size = UDim2.fromScale(0.6, 0.52), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	Kit.text(b, { Name = "Label", Text = label, ZIndex = 34, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, 0.24), Size = UDim2.fromScale(0.6, 0.52), TextColor3 = color == C.Gold and C.Ink or C.Paper })
 	if not Kit.TouchOnly() then
-		local kc = Kit.make("Frame", { Name = "KeyCap", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.2, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.95, 0.5), Size = UDim2.fromScale(0.24, 0.6), ZIndex = 34 }, b)
-		Kit.make("UIStroke", { Color = C.Paper, Thickness = 2 }, kc)
-		Kit.text(kc, { Name = "K", Text = key, ZIndex = 35, Position = UDim2.fromScale(0.1, 0.18), Size = UDim2.fromScale(0.8, 0.64) })
+		local kc = Kit.make("Frame", { Name = "KeyCap", BackgroundColor3 = C.Paper, ZIndex = 34 }, b)
+		Kit.Theme.Frame(kc, { Kind = "Raised", Thin = true })
+		Kit.text(kc, { Name = "K", Text = key, TextColor3 = C.Ink, ZIndex = 35, Position = UDim2.fromScale(0.1, 0.18), Size = UDim2.fromScale(0.8, 0.64) })
 	end
 	return b
 end
@@ -42787,20 +42799,18 @@ function TutorialPrompt.Build(gui, r, remote)
 	router, net = r, remote
 	ui.Veil = Kit.make("TextButton", { Name = "TutorialPrompt", Text = "", AutoButtonColor = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.35, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 30 }, gui)
 	local box = Kit.panel(ui.Veil, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.46, 0.36), ZIndex = 31 })
-	Kit.make("UIAspectRatioConstraint", { AspectRatio = 2.1 }, box)
 	for _, d in ipairs(box:GetDescendants()) do
 		if d:IsA("GuiObject") then
 			d.ZIndex = math.max(d.ZIndex, 32) -- Studio sorts ZIndex across the screen: all of it above the veil
 		end
 	end
 	ui.Box = box
-	local band = Kit.make("Frame", { Name = "Band", BackgroundColor3 = C.Gold, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(1, 0.2), ZIndex = 32 }, box)
-	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, band)
+	local band = Kit.make("Frame", { Name = "Band", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(1, 0.2), ZIndex = 32 }, box)
 	Kit.text(band, { Name = "Title", Text = "NEW TO PIXEL CLASH?", ZIndex = 33, Position = UDim2.fromScale(0.05, 0.16), Size = UDim2.fromScale(0.9, 0.68), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	Kit.text(box, { Name = "Line", Text = "LEARN TO MOVE, ATTACK, BLOCK AND USE YOUR ULTIMATE", TextWrapped = true, ZIndex = 32, Position = UDim2.fromScale(0.07, 0.29), Size = UDim2.fromScale(0.86, 0.14) })
 	Kit.text(box, { Name = "Line2", Text = "ABOUT 90 SECONDS  /  YOU CAN PLAY IT LATER FROM THE HOME PAGE", TextWrapped = true, TextColor3 = C.Dim, ZIndex = 32, Position = UDim2.fromScale(0.07, 0.48), Size = UDim2.fromScale(0.86, 0.1) })
-	ui.Play = button(box, "PLAYTUTORIAL", "PLAY TUTORIAL", "ENTER", Color3.fromRGB(64, 186, 84), 0.27)
-	ui.Skip = button(box, "SKIP", "SKIP", "BKSP", C.Coal, 0.73)
+	ui.Play = button(box, "PLAYTUTORIAL", "PLAY TUTORIAL", "ENTER", C.Gold, 0.73)
+	ui.Skip = button(box, "SKIP", "SKIP", "BKSP", C.Plum, 0.27)
 	ui.Play.Activated:Connect(TutorialPrompt.Play)
 	ui.Skip.Activated:Connect(TutorialPrompt.Skip)
 	return ui.Veil

@@ -86,6 +86,14 @@ end
 
 Desk.Specs = {
 	Hud = { Box = "", Top = true, Away = { "Plate" }, Put = HUD },
+	-- windows: At = where they stand
+	Tutorial = { Box = "", Top = true, At = { 100, 66, 440, 100 }, Put = { { "Head", 10, 9, 250, 9 }, { "Lantern1", 332, 7, 10, 12 }, { "Lantern2", 349, 7, 10, 12 }, { "Lantern3", 366, 7, 10, 12 }, { "Lantern4", 383, 7, 10, 12 }, { "Lantern5", 400, 7, 10, 12 }, { "Lantern6", 417, 7, 10, 12 }, { "Objective", 8, 27, 424, 17 }, { "Gift", 8, 62, 424, 17 }, { "Time", 40, 62, 360, 8 } } },
+	TutorialPrompt = { Box = "", At = { 150, 98, 340, 164 }, Put = {
+		{ "Band", 0, 0, 340, 34, Kids = { Title = { 10, 9, 320, 17 } } }, { "Line", 20, 46, 300, 30, Wrap = true }, { "Line2", 20, 82, 300, 30, Wrap = true },
+		{ "Btn_SKIP", 14, 120, 150, 32, Kids = { Label = { 8, 12, 80, 9 }, KeyCap = { 100, 10, 42, 13, Kids = { K = { 0, 3, 42, 9 } } } } }, { "Btn_PLAYTUTORIAL", 176, 120, 150, 32, Kids = { Label = { 8, 12, 92, 9 }, KeyCap = { 102, 10, 42, 13, Kids = { K = { 0, 3, 42, 9 } } } } },
+	} },
+	Confirm = { Box = "", At = { 150, 104, 340, 152 }, Put = { { "Title", 16, 16, 308, 17 }, { "Body", 16, 46, 308, 50, Wrap = true } } },
+	StageCard = { Box = "", Away = { "Kicker" }, At = { 16, 76, 300, 44 }, Put = { { "MapName", 14, 7, 280, 17 }, { "Tagline", 14, 30, 280, 9 } } },
 	Results = { Box = "", Put = {
 		{ "Outcome", 24, 14, 280, 25 }, { "ArcadeLine", 26, 46, 260, 9 }, { "RankUp", 16, 46, 236, 46, Kids = { Emblem = { 6, 5, 36, 36 }, RankName = { 50, 7, 110, 9 }, Delta = { 160, 7, 68, 9 }, Back = { 50, 20, 178, 7 }, Line = { 50, 32, 178, 9 } } },
 		{ "Spot", 40, 96, 220, 216 }, { "ArtBox", 40, 92, 220, 220 }, { "VictoryFx", 10, 70, 280, 242 }, { "LoserBox", 206, 222, 80, 90 },
