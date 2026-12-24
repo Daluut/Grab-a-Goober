@@ -9,6 +9,8 @@
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Rank = require(game:GetService("ReplicatedStorage"):WaitForChild("Duels"):WaitForChild("RankConfig"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
+local PixelFx = require(script.Parent:WaitForChild("PixelFx"))
+local Progression = require(game:GetService("ReplicatedStorage").Duels:WaitForChild("Progression"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local RewardBox = { Data = nil, Shown = 0 }
@@ -18,14 +20,20 @@ local GAP = 0.32 -- seconds between lines
 local ROWS = 10
 local startAt, note
 
-function RewardBox.Build(parent)
-	local box = Kit.make("Frame", { Name = "Rewards", BackgroundColor3 = C.Coal, BorderSizePixel = 0, Position = UDim2.fromScale(0.52, 0.575), Size = UDim2.fromScale(0.4, 0.25), ZIndex = 44 }, parent)
-	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, box)
-	Kit.Theme.Board(box)
-	local head = Kit.make("Frame", { Name = "Head", BackgroundColor3 = C.Red, BorderSizePixel = 0, Size = UDim2.fromScale(1, 0.2), ZIndex = 45 }, box)
-	Kit.text(head, { Name = "Title", Text = "REWARDS", TextColor3 = C.Paper, ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.2), Size = UDim2.fromScale(0.36, 0.6) })
-	ui.Total = Kit.text(head, { Name = "Total", Text = "", ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.4, 0.2), Size = UDim2.fromScale(0.56, 0.6) })
-	ui.List = Kit.make("Frame", { Name = "List", BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, 0.25), Size = UDim2.fromScale(0.92, 0.72), ZIndex = 45 }, box)
+function RewardBox.Build(parent, xpOf)
+	ui.XpOf = xpOf
+	local box = Kit.panel(parent, { Name = "Rewards", ZIndex = 44 })
+	local head = Kit.make("Frame", { Name = "Head", BackgroundTransparency = 1, ZIndex = 45 }, box)
+	Kit.text(head, { Name = "Title", Text = "REWARDS", TextColor3 = C.Dim, ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Left })
+	-- the total, and your level with the bar that has grown
+	ui.Total = Kit.text(box, { Name = "Total", Text = "", ZIndex = 46, TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right })
+	ui.TotalXp = Kit.text(box, { Name = "TotalXp", Text = "", ZIndex = 46, TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right })
+	ui.TotalWord = Kit.text(box, { Name = "TotalWord", Text = "TOTAL", ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Left })
+	ui.Coin = Kit.icon(box, "Coin", C.Gold, { Name = "TotalCoin", ZIndex = 46 })
+	ui.LevelText = Kit.text(box, { Name = "Level", Text = "", ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Left })
+	local lv = Kit.make("Frame", { Name = "LevelBar", BackgroundTransparency = 1, ZIndex = 45 }, box)
+	ui.LevelBox, ui.LevelBar = lv, Kit.Theme.Meter(lv, { Layers = 2 })
+	ui.List = Kit.make("Frame", { Name = "List", BackgroundTransparency = 1, ZIndex = 45 }, box)
 	ui.Rows = {}
 	for i = 1, ROWS do
 		local r = Kit.make("Frame", { Name = "Row" .. i, BackgroundTransparency = 1, Visible = false, ZIndex = 45 }, ui.List)
@@ -36,16 +44,14 @@ function RewardBox.Build(parent)
 		ui.Rows[i] = { F = r, What = a, Amount = b }
 	end
 	-- RANKED: your rank's emblem, its name and the points moving from where they were to where they are
-	local rk = Kit.make("Frame", { Name = "RankUp", BackgroundColor3 = C.Coal, Visible = false, Position = UDim2.fromScale(0.52, 0.525), Size = UDim2.fromScale(0.4, 0.13), ZIndex = 44 }, parent)
-	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, rk)
-	Kit.Theme.Board(rk)
+	local rk = Kit.panel(parent, { Name = "RankUp", Visible = false, ZIndex = 44 })
 	ui.RankBox = rk
-	ui.RankIcon = RankView.Emblem(rk, 1, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.03, 0.5), Size = UDim2.fromScale(0.2, 0.86), ZIndex = 46 })
-	ui.RankName = Kit.text(rk, { Name = "RankName", Text = "", TextColor3 = C.Gold, ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.25, 0.13), Size = UDim2.fromScale(0.5, 0.26) })
-	ui.RankDelta = Kit.text(rk, { Name = "Delta", Text = "", ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.74, 0.13), Size = UDim2.fromScale(0.22, 0.26) })
-	local back = Kit.make("Frame", { Name = "Back", BackgroundTransparency = 1, Position = UDim2.fromScale(0.25, 0.49), Size = UDim2.fromScale(0.71, 0.17), ZIndex = 45 }, rk)
-	ui.RankBar = Kit.Theme.Meter(back, { Lean = 0.6, Layers = 2, Edge = C.Ink })
-	ui.RankLine = Kit.text(rk, { Name = "Line", Text = "", TextColor3 = C.Dim, ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.25, 0.75), Size = UDim2.fromScale(0.71, 0.14) })
+	ui.RankIcon = RankView.Emblem(rk, 1, { ZIndex = 46 })
+	ui.RankName = Kit.text(rk, { Name = "RankName", Text = "", TextColor3 = C.Gold, ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Left })
+	ui.RankDelta = Kit.text(rk, { Name = "Delta", Text = "", ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Right })
+	local back = Kit.make("Frame", { Name = "Back", BackgroundTransparency = 1, ZIndex = 45 }, rk)
+	ui.RankBar = Kit.Theme.Meter(back, { Layers = 2 })
+	ui.RankLine = Kit.text(rk, { Name = "Line", Text = "", TextColor3 = C.Dim, ZIndex = 46, TextXAlignment = Enum.TextXAlignment.Left })
 	ui.Box = box
 	return box
 end
@@ -90,11 +96,11 @@ local function amount(l)
 		return l.Amount
 	end
 	local s = (l.Coins or 0) ~= 0 and string.format("%+d", l.Coins) or ""
-	if Kit.Compact() and s ~= "" then -- (no room for both on a phone's line: the XP is in the total)
+	if s ~= "" then -- (the XP has its own total, beside your level)
 		return s
 	end
 	if (l.Xp or 0) ~= 0 then
-		s ..= (s ~= "" and "  " or "") .. string.format("%+d XP", l.Xp)
+		s = string.format("%+d XP", l.Xp)
 	end
 	return s
 end
@@ -127,6 +133,27 @@ local function rankPanel(showing, t)
 	ui.RankLine.Text = at .. " RP" .. (top and "" or "   " .. (math.floor(at / per) + 1) * per - at .. " TO THE NEXT STEP")
 end
 
+-- your level, with the bar growing by what this match gave (gain = how much of it has been counted so far)
+local function level(gain, whole)
+	local xp = ui.XpOf and ui.XpOf()
+	local on = xp ~= nil and RewardBox.Data ~= nil
+	ui.LevelBox.Visible, ui.LevelText.Visible = on, on
+	if not on then
+		return
+	end
+	local was = math.max(0, xp - whole)
+	local lv, into, need = Progression.LevelOf(was + gain)
+	local up = lv > Progression.LevelOf(was)
+	if up and not ui.Levelled then -- LEVEL UP: once, with a burst
+		PixelFx.Play(ui.LevelBox, "Lantern", C.Gold, { Fps = 12, ZIndex = 49 }).Box.Size = UDim2.fromScale(1, 8)
+		UISound.Play("Lantern")
+	end
+	ui.Levelled = up
+	ui.LevelText.Text = (up and "LEVEL UP " or "LEVEL ") .. lv
+	ui.LevelText.TextColor3 = up and C.Gold or C.Paper
+	ui.LevelBar:Draw({ { need > 0 and into / need or 1, C.Gold } })
+end
+
 function RewardBox.Step(now, showing)
 	if not ui.Box then
 		return
@@ -142,10 +169,12 @@ function RewardBox.Step(now, showing)
 			r.F.Visible = i == 1 and note ~= nil
 		end
 		if note then
-			ui.Rows[1].F.Position, ui.Rows[1].F.Size = UDim2.new(), UDim2.fromScale(1, 0.25)
+			ui.Rows[1].F.Position, ui.Rows[1].F.Size = UDim2.new(), UDim2.fromScale(1, 0.2)
 			ui.Rows[1].What.Text, ui.Rows[1].Amount.Text = note, ""
-			ui.Total.Text = ""
+			ui.Total.Text, ui.TotalXp.Text = "", ""
 		end
+		ui.Coin.Visible, ui.TotalWord.Visible = false, false
+		level(0, 0)
 		return
 	end
 	startAt = startAt or now
@@ -156,13 +185,18 @@ function RewardBox.Step(now, showing)
 		UISound.Play("Hover")
 	end
 	RewardBox.Shown = shown
-	-- a phone shows five lines at a readable size and scrolls up as new ones come
-	local h = 1 / (Kit.Compact() and 5 or math.max(5, n))
-	local off = Kit.Compact() and math.max(0, shown - 5) or 0
+	-- five lines at a readable size; it scrolls up as more come, then goes round so each one can be read
+	local h = 1 / 5
+	local off = math.max(0, shown - 5)
+	if shown >= n and n > 5 and not Kit.ReduceMotion then
+		local extra = n - 5
+		local k = math.floor((now - startAt - 0.5 - n * GAP) / 1.5) % (2 * extra)
+		off = extra - (k <= extra and k or 2 * extra - k)
+	end
 	local coins, xp = 0, 0
 	for i, r in ipairs(ui.Rows) do
 		local l = d.Lines[i]
-		r.F.Visible = i > off and i <= shown and l ~= nil
+		r.F.Visible = i > off and i <= off + 5 and i <= shown and l ~= nil
 		if i <= shown and l ~= nil then
 			r.F.Position, r.F.Size = UDim2.fromScale(0, (i - 1 - off) * h), UDim2.fromScale(1, h)
 			r.What.Text, r.Amount.Text = l.Text, amount(l)
@@ -174,7 +208,9 @@ function RewardBox.Step(now, showing)
 			xp += math.floor((l.Xp or 0) * k + 0.5)
 		end
 	end
-	ui.Total.Text = coins .. " COINS  " .. xp .. " XP"
+	ui.Total.Text, ui.TotalXp.Text = tostring(coins), string.format("+%d XP", xp)
+	ui.Coin.Visible, ui.TotalWord.Visible = true, true
+	level(xp, d.Xp or xp)
 end
 
 return RewardBox

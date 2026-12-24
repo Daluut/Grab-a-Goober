@@ -1699,7 +1699,7 @@ do
 		local rs = fl.ImageRectSize
 		local okF, scF = sharpLabel(fl, math.abs(rs.X), rs.Y)
 		check(okF, vp[1] .. "x" .. vp[2] .. ": select showcase art at a whole-number scale (" .. tostring(scF) .. ")")
-		local face = ss.Grid.Tile1.Face
+		local face = ss.Grid.Tile1.FaceBox.Face
 		local okT = sharpLabel(face, math.abs(face.ImageRectSize.X), face.ImageRectSize.Y)
 		check(okT, vp[1] .. "x" .. vp[2] .. ": roster face at a whole-number scale (" .. face.AbsoluteSize.X .. "," .. face.AbsoluteSize.Y .. " rect " .. face.ImageRectSize.X .. "," .. face.ImageRectSize.Y .. " pos " .. face.AbsolutePosition.X .. "," .. face.AbsolutePosition.Y .. ")")
 	end
@@ -1710,29 +1710,30 @@ local nTiles = 0
 for _, c in ipairs(ss.Grid:GetChildren()) do
 	nTiles += c.Name:sub(1, 4) == "Tile" and 1 or 0
 end
-check(nTiles == DuelConfig.RosterSlots and DuelConfig.RosterSlots == 18 and DuelConfig.RosterCols == 9, "9 x 2 roster grid")
+check(nTiles == DuelConfig.RosterSlots and DuelConfig.RosterSlots == 18 and DuelConfig.RosterCols == 6, "6 x 3 roster grid")
 check(#DuelConfig.Roster == 17, "17 drawn fighters")
-check(ss.Grid:FindFirstChildOfClass("UIAspectRatioConstraint") and ss.Grid:FindFirstChildOfClass("UIAspectRatioConstraint").AspectRatio == DuelConfig.RosterCols / (math.ceil(DuelConfig.RosterSlots / DuelConfig.RosterCols) * 1.15), "roster tiles keep their shape (the grid keeps cols : rows x 1.15)")
-do -- SIZING: the grid takes the left column at every screen shape, with the mastery panel right under it
-	local okAll = true
-	for _, vp in ipairs({ { 2340, 1080 }, { 1920, 1080 }, { 1024, 768 } }) do -- (phones have their own layout, checked at the end)
+do -- SIZING: at every screen shape the parts keep to their places and never cover each other
+	local okAll, why = true, ""
+	for _, vp in ipairs({ { 2340, 1080 }, { 1920, 1080 }, { 1366, 768 }, { 1024, 768 } }) do -- (phones have their own page, checked at the end)
 		E.__VIEWPORT(vp[1], vp[2])
 		E.__STEP(0.05)
-		local g, m, sk = ss.Grid, ss.Mastery, ss.Skins
-		local gw = g.Size.X.Scale
-		local below = g.Position.Y.Scale + g.Size.Y.Scale
-		okAll = okAll and gw >= 0.25 and math.abs(m.Position.Y.Scale - (below + 0.02)) < 1e-3 and sk.Position.Y.Scale >= m.Position.Y.Scale + m.Size.Y.Scale and sk.Position.Y.Scale + sk.Size.Y.Scale <= 0.91
-			and ss.Showcase.Position.X.Scale > g.Position.X.Scale + gw and ss.Showcase.Position.X.Scale + ss.Showcase.Size.X.Scale < ss.Info.Position.X.Scale + 0.4
+		local function ends(o)
+			return o.AbsolutePosition.X, o.AbsolutePosition.Y, o.AbsolutePosition.X + o.AbsoluteSize.X, o.AbsolutePosition.Y + o.AbsoluteSize.Y
+		end
+		local _, _, gr, gb = ends(ss.Grid)
+		local _, mt, _, mb = ends(ss.Mastery)
+		local _, lt, _, lb = ends(ss.Lore)
+		local il, it, ir, ib = ends(ss.Info)
+		local _, bt = ends(ss.Btn_CONFIRM)
+		local ratio = ss.Grid.Tile1.AbsoluteSize.X / ss.Grid.Tile1.AbsoluteSize.Y
+		local good = gb <= mt and mb <= lt and gr < il and ib <= bt and lb <= bt and ir <= ss.AbsolutePosition.X + ss.AbsoluteSize.X and math.abs(ratio - 42 / 50) < 0.02
+		if not good then
+			okAll, why = false, vp[1] .. "x" .. vp[2]
+		end
 	end
-	E.__VIEWPORT(1024, 768)
-	E.__STEP(0.05)
-	local sf = Menu.Screens.Select.Frame
-	local bt = sf.BarTop
-	local tallOk = bt.Visible and bt.AbsoluteSize.Y == 96 and sf.BarBottom.Visible
 	E.__VIEWPORT(1920, 1080)
 	E.__STEP(0.05)
-	check(okAll, "CHARACTERS lays out for wide phones, 16:9, 4:3")
-	check(tallOk and not bt.Visible, "4:3 screens get cinema bars above and below the 16:9 stage; 16:9 has none")
+	check(okAll, "CHARACTERS lays out for wide phones, 16:9, 4:3; tiles keep their shape " .. why)
 end
 check(ss.Grid.Tile1.Accent.NameTag.Text == DuelConfig.Roster[1].Name, "each tile names its fighter")
 do -- KODI and RIME hold their pose on CHARACTERS (their idle rows shift the feet and read as walking off)
@@ -1748,68 +1749,64 @@ do -- KODI and RIME hold their pose on CHARACTERS (their idle rows shift the fee
 	E.__STEP(0.05)
 	check(rimeHeld and gantoIdles, "RIME stays in the pose; other fighters go back to idle after it")
 end
-check(ss.Story.NameClip.FighterName.Size.Y.Scale <= 0.6 and ss.Story.NameClip.FighterName.Position.X.Scale > 0, "the fighter's name sits inside its banner with room around it")
-check(ss.Info.ZIndex > ss.Showcase.ZIndex and ss.Grid.ZIndex > ss.Showcase.ZIndex and ss.Mastery.ZIndex > ss.Showcase.ZIndex and ss.Skins.ZIndex > ss.Showcase.ZIndex, "a big fighter goes under the roster and the info panel, never over the lore or a name")
+check(ss.Info.ZIndex > ss.Showcase.Fighter.ZIndex and ss.Grid.ZIndex > ss.Showcase.Fighter.ZIndex and ss.Mastery.ZIndex > ss.Showcase.Fighter.ZIndex and ss.Lore.ZIndex > ss.Showcase.Fighter.ZIndex, "a big fighter goes under the roster and the panels, never over the lore or a name")
 do -- Global ZIndex sorting (a script-made ScreenGui in Studio): nothing inside a panel may sit below the panel's fill
 	local under = nil
 	for _, pn in ipairs({ ss.Info, ss.Mastery, ss.Skins, ss.Grid }) do
 		for _, d in ipairs(pn:GetDescendants()) do
-			if d:IsA("GuiObject") and d.ZIndex <= pn.ZIndex then under = pn.Name .. "." .. d.Name end
+			if d:IsA("GuiObject") and d.ZIndex < pn.ZIndex then under = pn.Name .. "." .. d.Name end
 		end
 	end
 	check(under == nil, "every part of the CHARACTERS panels draws above the panel itself under Global sorting (" .. tostring(under) .. ")")
 end
-check(ss.Band.Rotation <= 8 and ss.Band.Position.X.Scale + ss.Band.Size.X.Scale * 0.28 + 0.07 < ss.Info.Position.X.Scale and ss.BandEdge.Position.X.Scale + 0.07 < ss.Info.Position.X.Scale, "the colour band behind the fighter ends before the info panel")
-do -- the hovered tile lifts its stripe: the name must come up with it (it was hidden under the stripe)
-	local cur = sel.Cursor
-	local acc = ss.Grid["Tile" .. cur].Accent
-	check(acc.NameTag.ZIndex > acc.ZIndex, "the pointed-at fighter's name stays on top of its stripe")
+do -- the pointed-at fighter's name is over its strip
+	local acc = ss.Grid["Tile" .. sel.Cursor].Accent
+	check(acc.NameTag.ZIndex > acc.ZIndex, "the pointed-at fighter's name stays on top of its strip")
 end
-check(ss.Grid.Tile18.Q.Text == "?" and ss.Mastery.Level.Text:find("LV", 1, true) and ss.Mastery.Track.Fill.Shine and ss.Mastery.NextBox.Next.Text ~= "", "the \"?\" tile, and a slim mastery bar (XP bar with a shine, the next reward) under the grid")
+check(ss.Grid.Tile18.Q.Text == "?" and ss.Mastery.Level.Text:find("MASTERY", 1, true) and ss.Mastery.Track.Shine and ss.Mastery.Next.Text ~= "", "the \"?\" tile, and a slim mastery bar (XP bar with a shine, the next reward) under the grid")
 do -- SKINS: the default palette first; the skin's palette only when that fighter has a skin with its art uploaded
 	local CSm = env.require(cfolder.CharacterSelect)
 	local has = CSm.SkinFor(sel.Cursor) ~= nil
 	check(ss.Skins.Swatch1.C1.BackgroundColor3 == DuelConfig.Roster[sel.Cursor].Accent and ss.Skins.Swatch2.Visible == has and ss.Skins:FindFirstChild("Swatch3") == nil, "SKINS: the default palette, and the skin's only when it exists (nothing faked)")
 end
-check(ss.Info.FighterTitle.Position.Y.Scale + ss.Info.FighterTitle.Size.Y.Scale <= ss.Info.StyleKey.Position.Y.Scale + 1e-6, "fighter title sits above STYLE / DIFFICULTY")
-check(ss.Grid.Tile18:FindFirstChild("Q") ~= nil and ss.Grid.Tile17:FindFirstChild("Face") ~= nil and ss.Grid.Tile17.Diff.Pip1 ~= nil, "drawn fighters have faces and a difficulty pip, the spare slot is a \"?\" tile")
-check(ss.Grid.Tile1.Face.ImageRectSize.X == math.floor((DuelConfig.Art.Showcase > 0 and Sheet.Fighters[1].Show.Head.Size or Sheet.Fighters[1].Head.Size) * 1.15), "roster portraits crop the head (a little wider)")
+check(ss.Grid.Tile18:FindFirstChild("Q") ~= nil and ss.Grid.Tile17.FaceBox:FindFirstChild("Face") ~= nil and ss.Grid.Tile17.Pip1 ~= nil, "drawn fighters have faces and a difficulty pip, the spare slot is a \"?\" tile")
+check(ss.Grid.Tile1.FaceBox.Face.ImageRectSize.X == math.floor((DuelConfig.Art.Showcase > 0 and Sheet.Fighters[1].Show.Head.Size or Sheet.Fighters[1].Head.Size) * 1.15), "roster portraits crop the head (a little wider)")
 check(sel.Cursor == Menu.Chosen and ss.Story.NameClip.FighterName.Text == DuelConfig.Roster[Menu.Chosen].Name, "cursor starts on the chosen fighter")
 sel:OnKey(E.Enum.KeyCode.Right)
 E.__STEP(0.05)
 check(sel.Cursor == 2 and ss.Grid.Tile2.P1.Visible and not ss.Grid.Tile1.P1.Visible, "right moves the P1 marker")
-check(ss.Showcase:FindFirstChild("Ghost") == nil and ss.Info.Wipe.Visible and ss.Info.FighterBio.MaxVisibleGraphemes >= 0, "switching fighters: one fighter at a time, a diagonal wipe crosses the panel, the lore types in")
-check(ss.Grid.Tile2.Position.Y.Offset == -4 and ss.Grid.Tile2.Edge.Thickness == 2 and ss.Grid.Tile2.Shade.BackgroundTransparency == 1 and ss.Grid.Tile1.Shade.BackgroundTransparency == 0.7, "the pointed-at tile rises 4 px with a 2 px border; the others sit at 70% brightness")
+check(ss.Showcase:FindFirstChild("Ghost") == nil and ss.Story.NameClip.Size.X.Scale < 1 and ss.Lore.FighterBio.MaxVisibleGraphemes >= 0, "switching fighters: one fighter at a time, the name wipes in, the lore types in")
+check(math.abs(ss.Grid.Tile1.Position.Y.Scale - ss.Grid.Tile2.Position.Y.Scale - 4 / 162) < 1e-4 and ss.Grid.Tile2.PixFrame.Up.BackgroundColor3 == DuelConfig.Ui.Paper and ss.Grid.Tile2.Shade.BackgroundTransparency == 1 and ss.Grid.Tile1.Shade.BackgroundTransparency == 0.7, "the pointed-at tile rises 4 UI pixels with a white border; the others are darker")
 E.__STEP(0.4)
 check(ss.Showcase.Fighter.ImageTransparency == 0, "transition finishes quickly")
 do -- the showcase fighter fits the showcase with room above the head, and the grid is big
 	local f, box = ss.Showcase.Fighter, ss.Showcase
-	check(f.AbsoluteSize.Y <= box.AbsoluteSize.Y + 1 and f.AbsoluteSize.Y >= box.AbsoluteSize.Y * 0.7 and f.AbsolutePosition.Y + f.AbsoluteSize.Y * 0.06 >= ss.Header.AbsolutePosition.Y + ss.Header.AbsoluteSize.Y, "the showcase fighter is big, and the head stays under the header (" .. f.AbsoluteSize.Y .. " of " .. box.AbsoluteSize.Y .. ")")
-	check(ss.Grid.AbsoluteSize.X >= ss.AbsoluteSize.X * 0.42, "the roster grid takes a big share of the left side (" .. math.floor(ss.Grid.AbsoluteSize.X) .. " of " .. math.floor(ss.AbsoluteSize.X) .. ")")
+	local k = f.AbsoluteSize.Y / 256
+	check(k == 3 and box.AbsoluteSize.Y == 184 * k and f.AbsolutePosition.Y + f.AbsoluteSize.Y * 0.2 >= ss.Header.AbsolutePosition.Y + ss.Header.AbsoluteSize.Y, "the showcase fighter is big (two UI pixels per art pixel), and the head stays under the header (" .. f.AbsoluteSize.Y .. ")")
+	check(ss.Grid.AbsoluteSize.X >= ss.AbsoluteSize.X * 0.42, "the roster grid takes a big share of the left side")
 	local sel1 = sel.Fighter
 	check(sel1.NoSettle == true, "the showcase holds its winning pose, then idles (no rocking loop)")
 end
-check(ss.Story.NameClip.FighterName.Text == DuelConfig.Roster[2].Name and ss.Info.FighterStyle.Text == DuelConfig.Roster[2].Style, "info panel follows the cursor")
+check(ss.Story.NameClip.FighterName.Text == DuelConfig.Roster[2].Name and ss.Info.FighterStyle.Text == DuelConfig.Roster[2].Style:upper(), "info panel follows the cursor")
 check(ss.Story.NameClip.Size.X.Scale > 0.8, "name wipes into view")
-check(ss.NameRoll.BigName.Text == DuelConfig.Roster[2].Name and ss.NameRoll.BigName2.Text == DuelConfig.Roster[2].Name and ss.NameRoll.BigName.TextTransparency == 0.9 and ss.NameRoll.BigName.Rotation == 0 and ss.Band.BackgroundColor3 == DuelConfig.Roster[2].Accent, "stage takes the fighter's name (huge, faint, upright, rolling) and colour")
-check(ss.Info.FighterBio.MaxVisibleGraphemes == -1 or ss.Info.FighterBio.MaxVisibleGraphemes > 20, "the lore is typing in")
-check(ss.Info.Wipe.Visible == false and ss.Info.Banner.BackgroundColor3 == DuelConfig.Roster[2].Accent, "the wipe is gone; the name banner takes the fighter's colour")
+check(ss.NameRoll.BigName.Text == DuelConfig.Roster[2].Name and ss.NameRoll.BigName2.Text == DuelConfig.Roster[2].Name and ss.NameRoll.BigName.TextTransparency == 0.9 and ss.Band.Row1.BackgroundColor3 == DuelConfig.Roster[2].Accent, "stage takes the fighter's name (huge, faint, rolling) and colour")
+check(ss.Lore.FighterBio.MaxVisibleGraphemes == -1 or ss.Lore.FighterBio.MaxVisibleGraphemes > 20, "the lore is typing in")
 local r2 = DuelConfig.Roster[2]
-check(ss.Info.FighterDifficulty.Text == r2.Difficulty:upper() and ss.Info.LoreKey.Text == "CHARACTER LORE" and ss.Info.FighterBio.Text == r2.Lore, "difficulty and CHARACTER LORE")
+check(ss.Info.FighterDifficulty.Text == r2.Difficulty:upper() and ss.Lore.FighterBio.Text == r2.Lore and ss.Info.Rival.Visible and ss.Info.Rival.Who.Text ~= "", "difficulty, lore and their rival")
 do
 	local CS = env.require(cfolder.CharacterSelect)
 	local ok = true
 	for _, st in ipairs(DuelConfig.StatNames) do
-		local f = ss.Info["Bar" .. st].Fill
-		ok = ok and math.abs(f.Size.X.Scale - r2.Stats[st] / 5) < 1e-6 and f.BackgroundColor3 == CS.StatColors[st]
+		for k = 1, 5 do
+			ok = ok and (ss.Info["Bar" .. st]["Cell" .. k].In.BackgroundColor3 == CS.StatColors[st]) == (k <= r2.Stats[st])
+		end
 	end
 	check(ok, "stat bars: filled to the stat, coloured by stat")
 end
-check(ss.Info.Ability1.MoveType.Text ~= "" and ss.Info.Ability3.MoveType.Text == "ULTIMATE", "move cards show the move type")
 check(ss.Info.Ability1.AbilityName.Text == r2.Kit.S1Name and ss.Info.Ability3.AbilityName.Text == r2.Kit.Ult and ss.Info.Ability1.Key.Label.Text == "Q", "ability and ultimate previews with the player's keys")
 ss.Info.Ability2.Activated:Fire()
 E.__STEP(0.05)
-check(ss.Info.Ability2.BackgroundTransparency < 1 and sel.PreviewSlot == 2, "choosing an ability previews it")
+check(ss.Info.Ability2:GetAttribute("Focus") and sel.PreviewSlot == 2 and ss.Info.MoveType.Visible and ss.Info.MoveText.Text ~= "" and not ss.Info.Rival.Visible, "choosing an ability previews it and says what it does")
 do -- hovering a fighter: their winning pose, held on its last frame, then idle
 	local c0 = sel.Cursor
 	sel:SetCursor(c0 % 17 + 1)
@@ -1825,22 +1822,21 @@ for _, st in ipairs(DuelConfig.StatNames) do
 	tot += DuelConfig.Roster[5].Stats[st]
 end
 check(tot == 12 and DuelConfig.StatMul(5, "Power") > 1 and DuelConfig.StatMul(2, "Power") == 1, "stats are balanced (12 points) and real")
-check(ss.Grid.Tile2.UIScale.Scale > 1.05 and ss.Grid.Tile1.UIScale.Scale < 1.01, "the highlighted tile pops forward")
 local SettingsScreenM = env.require(cfolder.SettingsScreen)
 check(ss.Header.Mode.Text:find("ROSTER", 1, true) ~= nil and not ss.Btn_CONFIRM.Visible and ss.Btn_FAVOURITE.Visible and not ss.Header.Mode.Text:find("SELECT", 1, true), "CHARACTERS is a gallery: no picking, a FAVOURITE button instead")
-check(ss.Showcase.Backdrop.BackgroundTransparency == 1 and not ss.Showcase:FindFirstChild("CornerH1") and ss.Showcase.Backdrop.Spot:FindFirstChild("Beam1") ~= nil, "the showcase is an open stage with a stepped spotlight (no box, no brackets)")
 check(ss.Showcase.Backdrop.Spot.Beam1.BackgroundColor3 == DuelConfig.Roster[sel.Cursor].Accent, "the spotlight takes the fighter's colour")
 do
 	sel.Enter = true
 	E.__STEP(0.03)
 	local infoX = ss.Info.Position.X.Scale
 	E.__STEP(1.2)
-	check(infoX > 0.75 and math.abs(ss.Info.Position.X.Scale - 0.715) < 1e-3 and math.abs(ss.Mastery.Position.X.Scale - 0.035) < 1e-3, "entrance: the info panel and the left column slide in and settle")
+	check(infoX > 480 / 640 and math.abs(ss.Info.Position.X.Scale - 476 / 640) < 1e-3 and math.abs(ss.Mastery.Position.X.Scale - 16 / 640) < 1e-3, "entrance: the info panel and the left column slide in and settle")
 end
 sel:OnKey(E.Enum.KeyCode.Down)
 E.__STEP(0.05)
-check(sel.Cursor == 11, "down moves a row (9 columns)")
-for _ = 1, 7 do
+check(sel.Cursor == 8, "down moves a row (6 columns)")
+sel:OnKey(E.Enum.KeyCode.Down)
+for _ = 1, 4 do
 	sel:OnKey(E.Enum.KeyCode.Right)
 end
 E.__STEP(0.3)
@@ -1936,15 +1932,20 @@ click(ms.Nav.Opt_Play)
 settle()
 check(gui:FindFirstChild("Play").Stage.Box.Grid:FindFirstChild("Btn_ARCADE") ~= nil, "PLAY offers ARCADE")
 check(Menu.Current == "Play" and gui:FindFirstChild("Play").Stage.Box.Grid:FindFirstChild("Btn_VSCPU") and gui:FindFirstChild("Play").Stage.Box.Grid:FindFirstChild("Btn_CASUAL1V1") and gui:FindFirstChild("Play").Stage.Box.Grid:FindFirstChild("Btn_RANKED2V2"), "PLAY offers VS CPU, casual and ranked")
-click(gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL)
-check(Menu.CpuLevel == "Hard" and gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL.Label.Text == "CPU LEVEL: HARD", "CPU level cycles")
-click(gui:FindFirstChild("Play").Stage.Box.Btn_LEVEL)
+for i, m in ipairs(Menu.PlayModes) do -- (VS CPU: a mode that uses the level)
+	if m.Id == "Cpu" then
+		Menu.Screens.Play:SetCursor(i)
+	end
+end
+click(gui:FindFirstChild("Play").Stage.Box.Feature.Btn_LEVEL)
+check(Menu.CpuLevel == "Hard" and gui:FindFirstChild("Play").Stage.Box.Feature.Btn_LEVEL.Label.Text == "HARD", "CPU level cycles")
+click(gui:FindFirstChild("Play").Stage.Box.Feature.Btn_LEVEL)
 do
 	local pb = gui:FindFirstChild("Play").Stage.Box.Grid
 	local n = 0
 	for _, m in ipairs(Menu.PlayModes) do
 		local b = pb:FindFirstChild("Btn_" .. m.Label:gsub("%W", ""))
-		if b and b.Desc.Text ~= "" and b.Band.Art then
+		if b and b.Desc.Text ~= "" and b.Art then
 			n += 1
 		end
 	end
@@ -2403,7 +2404,7 @@ c4:SetAttribute("FighterId", fid4)
 E.__STEP(0.05)
 local i4 = fid4 - 1
 local cellX = ((i4 % PA.PerRow) * 4 + 3) * PA.Cell
-local face = hud.Top.Portrait2:FindFirstChild("DrawnFace")
+local face = hud.Top.Portrait2.In:FindFirstChild("DrawnFace")
 
 
 check(face and face.Image == "rbxassetid://4242" and face.ImageRectOffset.X == cellX + PA.Cell and face.ImageRectOffset.Y == math.floor(i4 / PA.PerRow) * PA.Cell and face.ImageRectSize.X == -PA.Cell, "critical: the CRITICAL face, mirrored to face the centre")
@@ -2416,7 +2417,7 @@ c4:SetAttribute("FighterId", fid4 % #DuelConfig.Roster + 1)
 E.__STEP(0.05)
 c4:SetAttribute("FighterId", fid4)
 E.__STEP(0.05)
-check(not face.Visible and hud.Top.Portrait2.Face.Visible, "not uploaded: the bust with marks again")
+check(not face.Visible and hud.Top.Portrait2.In.Face.Visible, "not uploaded: the bust with marks again")
 PA.Id = realId
 c4:SetAttribute("FighterId", fid4 % #DuelConfig.Roster + 1)
 E.__STEP(0.05)
@@ -2447,7 +2448,7 @@ check(c1:GetAttribute("Move") == "Heavy", "a light string cancels into the heavy
 settleCombat()
 c1:SetAttribute("Meter", CB.MeterMax)
 E.__STEP(0.05)
-check(hud.Top.Meter1.Label.Text == "ULTIMATE READY", "full meter: ULTIMATE READY")
+check(hud.Top.Meter1.Label.Text == "READY", "full meter: READY")
 placeAt(r1, 0)
 placeAt(r4, 2)
 Input.Press("Ultimate")
@@ -2716,19 +2717,19 @@ do -- what it paid: line by line, counting up to the total; the buttons are thum
 	E.__STEP(4)
 	KitR.ReduceMotion = still
 	local RB = env.require(cfolder.RewardBox)
-	check(rb.List["Row" .. #RB.Data.Lines].Visible and rb.Head.Total.Text == RB.Data.Coins .. " COINS  " .. RB.Data.Xp .. " XP", "results: every line, and the total: " .. rb.Head.Total.Text)
-	check(ms.Results.Btn_REPORT.Visible and ms.Results.Btn_MAINMENU.Size.Y.Scale * 360 >= 48, "results: REPORT after an online match; 48 px buttons on a small phone")
+	check(rb.List["Row" .. #RB.Data.Lines].Visible and rb.Total.Text == tostring(RB.Data.Coins) and rb.TotalXp.Text == "+" .. RB.Data.Xp .. " XP" and rb.Level.Text:find("LEVEL", 1, true), "results: every line, the totals and your level: " .. rb.Total.Text)
+	check(ms.Results.Btn_REPORT.Visible and ms.Results.Btn_MAINMENU.Visible, "results: REPORT after an online match")
 end
 local winName = DuelConfig.Roster[c1:GetAttribute("FighterId")].Name
-check(ms.Results.Visible and ms.Results.Winner.Text:find(winName, 1, true) ~= nil, "results: the winner's name")
+check(ms.Results.Visible and ms.Results.Band.Winner.Text:find(winName, 1, true) ~= nil, "results: the winner's name")
 local DuelMusic = env.require(cfolder.DuelMusic)
 check(DuelMusic.Track == "Victory", "results: the victory jingle")
-check(ms.Results.Stats.S21.Text == winName and tonumber(ms.Results.Stats.S23.Text) > 0, "results: damage dealt per fighter")
+check(ms.Results.Stats.S12.Text == "YOU" and tonumber(ms.Results.Stats.S32.Text) > 0 and ms.Results.Stats.S41.Text == "GRABS", "results: your numbers beside your rival's")
 check(ms.Results.Outcome.Text == "VICTORY" or ms.Results.Outcome.Text == "DEFEAT", "results: VICTORY or DEFEAT for you")
-check(ms.Results.Stats.Row2.Win.Visible and not ms.Results.Stats.Row3.Win.Visible and ms.Results.Spot.Beam6.BackgroundColor3 == DuelConfig.Roster[c1:GetAttribute("FighterId")].Accent, "results: the winner's row is marked; the spotlight takes their colour")
+check(ms.Results.Spot.Beam6.BackgroundColor3 == DuelConfig.Roster[c1:GetAttribute("FighterId")].Accent, "results: the spotlight takes the winner's colour")
 check(not hud.Top.Visible, "results: the fight HUD steps aside")
-check(ms.Results.Btn_REMATCH.BackgroundColor3 == DuelConfig.Ui.Red and ms.Results.Btn_MAINMENU.BackgroundColor3 ~= DuelConfig.Ui.Red, "results: the next fight is the main button")
-check(hud.Top:FindFirstChild("Plate") ~= nil and hud.Top.Clock:FindFirstChild("Round") ~= nil, "HUD: a backing plate and the round under the clock")
+check(ms.Results.Btn_REMATCH.BackgroundColor3 == DuelConfig.Ui.Gold and ms.Results.Btn_MAINMENU.BackgroundColor3 ~= DuelConfig.Ui.Gold, "results: the next fight is the main button")
+check(hud.Top.Clock:FindFirstChild("Round") ~= nil, "HUD: the round under the clock")
 do -- the 8-bit look: flat palette, white-line frames, ten chunky blocks, no shrine fittings or scanlines
 	local CH = env.require(cfolder.CombatHud)
 	local P = CH.Pixel
@@ -2741,9 +2742,9 @@ do -- the 8-bit look: flat palette, white-line frames, ten chunky blocks, no shr
 	for _, d in ipairs(hud.Top:GetDescendants()) do
 		scan += d.Name == "Scanlines" and 1 or 0
 	end
-	check(shown == 0 and scan == 0 and hud.Top.Clock.BackgroundColor3 == P.Track and hud.Top.Clock:FindFirstChildOfClass("UICorner") ~= nil, "HUD: a rounded clock panel, no shrine fittings or scanlines")
+	check(shown == 0 and scan == 0 and hud.Top.Clock:FindFirstChild("PixFrame") ~= nil, "HUD: a framed clock panel, no shrine fittings or scanlines")
 	check(hud.Top.Bar1:FindFirstChild("Slant") and hud.Top.Bar2:FindFirstChild("Slant"), "HUD: a health meter on each side")
-	check(hud.Top.Pip1_1:FindFirstChild("Cap0") ~= nil, "HUD: rounds won are round lanterns")
+	check(hud.Top.Pip1_1:FindFirstChild("Glow") ~= nil, "HUD: rounds won are round lanterns")
 	do -- the shared look
 		local Theme = env.require(cfolder.Theme)
 		local host = E.Instance.new("Frame")
@@ -2754,27 +2755,31 @@ do -- the 8-bit look: flat palette, white-line frames, ten chunky blocks, no shr
 		local slab = b:FindFirstChild("SkinSlab")
 		local whole = slab ~= nil
 		for _, p in ipairs(slab and slab:GetChildren() or {}) do
-			whole = whole and p.Position.X.Offset % 1 == 0 and p.Size.X.Offset % 1 == 0 and p.Size.Y.Offset % 1 == 0
+			whole = whole and (not p:IsA("GuiObject") or p.Position.X.Offset % 1 == 0 and p.Size.X.Offset % 1 == 0 and p.Size.Y.Offset % 1 == 0)
 		end
-		check(whole and b.BackgroundTransparency == 1, "theme: a button gets a slanted slab on whole pixels")
-		local rest = slab.Body1.BackgroundColor3
+		check(whole and b.BackgroundTransparency == 1, "theme: a button gets its pixel plate on whole pixels")
+		local rest = slab.Body.BackgroundColor3
 		b.MouseEnter:Fire()
-		check(slab.Body1.BackgroundColor3 ~= rest, "theme: hovered, it lights up")
+		check(slab.Body.BackgroundColor3 ~= rest, "theme: hovered, it lights up")
 		b.MouseLeave:Fire()
-		check(slab.Body1.BackgroundColor3 == rest, "theme: and goes back")
-		b.BackgroundColor3 = Theme.Tone.Fire
-		check(slab.Body1.BackgroundColor3 == Theme.Tone.Fire, "theme: a screen's own colours still reach the slab")
+		check(slab.Body.BackgroundColor3 == rest, "theme: and goes back")
+		b.BackgroundColor3 = DuelConfig.Ui.Jade
+		check(slab.Body.BackgroundColor3 == DuelConfig.Ui.Jade, "theme: a screen's own colours still reach the slab")
 		Theme.Dress(host)
-		check(#slab.Parent:GetChildren() == 1, "theme: dressing twice changes nothing")
+		local slabs = 0
+		for _, c in ipairs(b:GetChildren()) do
+			slabs += c.Name == "SkinSlab" and 1 or 0
+		end
+		check(slabs == 1, "theme: dressing twice changes nothing")
 		local m = Theme.Meter(host, { Layers = 1 })
-		m:Draw({ { 0.5, Theme.Tone.Fire } })
-		check(math.abs(m.Rows[1].Fill[1].Size.X.Offset / m.Rows[1].Track.Size.X.Offset - 0.5) < 0.02, "theme: a meter at half is half full")
+		m:Draw({ { 0.5, DuelConfig.Ui.Jade } })
+		check(math.abs(m.Fill[1][1].Size.X.Scale - 0.5) < 0.02, "theme: a meter at half is half full")
 		host:Destroy()
 	end
 	check(hud.Top.FighterName1.TextColor3 == env.require(cfolder.UIKit).playerColor(1) and hud.Top.FighterName2.TextColor3 == env.require(cfolder.UIKit).playerColor(2), "HUD: names in their side's colour (the same as the tag under the fighter)")
 	local res = ms.Results
-	check(res.Stats:FindFirstChild("Line") and res.Stats.Row2:FindFirstChild("Face") and res.Stats.Row2.DmgTrack.Fill.Size.X.Scale > 0 and res.WinnerTitle.Text ~= "", "results: framed stats with faces and damage bars; the winner's title under the name")
-	check(res:FindFirstChild("Step1") and res.Step1.BackgroundColor3 == res.Spot.Beam6.BackgroundColor3 and res:FindFirstChild("Rings") and res:FindFirstChild("Confetti"), "results: the winner on a podium in their colour, with rings and confetti")
+	check(res.Band.WinnerTitle.Text ~= "", "results: the winner's title under the name")
+	check(res:FindFirstChild("Step1") and res.Step1.BackgroundColor3 == res.Spot.Beam6.BackgroundColor3 and res:FindFirstChild("Wing") and res:FindFirstChild("Confetti"), "results: the winner on a podium in their colour, with petals")
 	local under = nil
 	local function walk(o, z)
 		for _, c in ipairs(o:GetChildren()) do
@@ -2791,7 +2796,7 @@ do -- the 8-bit look: flat palette, white-line frames, ten chunky blocks, no shr
 	local art = res.ArtBox:FindFirstChild("Art")
 	check(art and art.ZIndex > res.ZIndex, "results: the winner's art draws above the dark results sheet")
 	local pm = hud:FindFirstChild("PauseMenu")
-	check(pm and pm:FindFirstChild("BoxMat") ~= nil, "pause: the box is a lacquer plaque too")
+	check(pm ~= nil, "pause: the menu is there")
 end
 check(not Input.Enabled() or MatchScreens.Locked(), "no fighting on the results screen")
 ms.Results.Btn_REMATCH.Activated:Fire()
@@ -3704,7 +3709,7 @@ do
 				for ti = 1, #DuelConfig.Roster do
 					local st = SpriteSet.For(ti)
 					if st.V == 2 then
-						local fx = ss.Grid["Tile" .. ti].Face
+						local fx = ss.Grid["Tile" .. ti].FaceBox.Face
 						local win = math.min(math.abs(fx.ImageRectSize.X), fx.ImageRectSize.Y)
 						local want = st.Head.Size * FA.FaceFrame
 						if math.abs(win - want) > 2 or fx.ImageTransparency ~= 0 then

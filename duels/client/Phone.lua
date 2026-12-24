@@ -169,14 +169,13 @@ Phone.Specs = {
 	Hud = { Box = "", Top = true, Away = { "Ability1_#", "Ability2_#", "Ability3_#", "Plate", "Keys", "TrainingTag" }, Put = HUD },
 	TrainingPanel = { Box = "", Top = true, Away = { "Inputs" }, Put = { { "Frames", 160, 104, 320, 62, Kids = { Title = { 8, 4, 150, 15 }, Result = { 160, 4, 152, 15 }, Body = { 8, 24, 304, 34, Wrap = true } } } } },
 	Pause = { Box = "", Put = { { "Title", 180, 12, 280, 26 } } }, -- (its buttons: Menu.LayoutPause)
-	Results = { Box = "", Away = { "Stats.HeadBar", "WinnerTitle" }, Put = {
-		{ "Outcome", 120, 8, 400, 22, Up = true }, 
-		{ "Spot", -21, 108, 256, 216 }, { "Rings", 17, 126, 180, 180 }, { "ArtBox", -2, 103, 218, 180 }, { "VictoryFx", -53, 54, 320, 238 }, { "Step1", 43, 279, 128, 13 }, { "Step2", 24, 290, 166, 13 }, { "Step3", 5, 301, 205, 14 },
-		{ "LoserBox", 0, 210, 70, 96 }, { "Quote", 236, 84, 396, 36, Kids = { Line = { 6, 2, 384, 32, Wrap = true } } },
-		{ "Stats", 236, 123, 396, 74, Kids = { S11 = { 40, 5, 120, 15 }, S12 = { 180, 5, 90, 15 }, S13 = { 290, 5, 100, 15 }, Row2 = { 4, 22, 388, 24 }, Row3 = { 4, 48, 388, 24 },
-			S21 = { 40, 26, 120, 16 }, S22 = { 180, 26, 90, 16 }, S23 = { 290, 26, 100, 16 }, S31 = { 40, 52, 120, 16 }, S32 = { 180, 52, 90, 16 }, S33 = { 290, 52, 100, 16 } } },
-		{ "Rewards", 236, 200, 396, 103, Kids = { Head = { 0, 0, 396, 20, Kids = { Title = { 6, 3, 104, 14 }, Total = { 116, 3, 274, 14 } } }, List = { 6, 22, 384, 80 } } },
-		{ "Btn_REMATCH", 8, 306, 150, 50 }, { "Btn_CHARACTERS", 166, 306, 158, 50 }, { "Btn_MAINMENU", 332, 306, 150, 50 }, { "Btn_REPORT", 490, 306, 142, 50 },
+	Results = { Box = "", Away = { "Quote", "Band.WinnerTitle", "Rewards.TotalWord", "Rewards.Head", "Rewards.TotalCoin" }, Put = {
+		{ "Outcome", 120, 10, 400, 24, Up = true }, { "ArcadeLine", 236, 38, 396, 16 },
+		{ "Spot", -21, 108, 256, 196 }, { "ArtBox", -2, 90, 218, 196 }, { "VictoryFx", -53, 54, 320, 232 }, { "Step1", 23, 283, 168, 8 }, { "Step2", 32, 290, 150, 7 }, { "Step3", 46, 296, 122, 6 },
+		{ "LoserBox", 160, 206, 70, 80 }, { "Band", 226, 38, 406, 32, Kids = { Winner = { 10, 6, 386, 20 } } },
+		{ "Stats", 236, 74, 396, 124, Kids = { Row3 = { 4, 51, 388, 24 }, Row5 = { 4, 99, 388, 23 }, S11 = { 8, 7, 190, 14 }, S12 = { 200, 7, 90, 14 }, S13 = { 296, 7, 92, 14 }, S21 = { 8, 31, 190, 14 }, S22 = { 200, 31, 90, 14 }, S23 = { 296, 31, 92, 14 }, S31 = { 8, 55, 190, 14 }, S32 = { 200, 55, 90, 14 }, S33 = { 296, 55, 92, 14 }, S41 = { 8, 79, 190, 14 }, S42 = { 200, 79, 90, 14 }, S43 = { 296, 79, 92, 14 }, S51 = { 8, 103, 232, 14 }, S52 = { 242, 103, 48, 14 }, S53 = { 296, 103, 92, 14 } } },
+		{ "Rewards", 236, 202, 396, 100, Kids = { List = { 8, 6, 250, 88 }, Total = { 280, 8, 106, 18 }, TotalXp = { 280, 30, 106, 15 }, Level = { 270, 52, 116, 15 }, LevelBar = { 270, 74, 116, 8 } } },
+		{ "Btn_REMATCH", 8, 306, 150, 50 }, { "Btn_CHARACTERS", 166, 306, 158, 50 }, { "Btn_MAINMENU", 332, 306, 150, 50 }, { "Btn_REPORT", 490, 306, 142, 50 }, { "RivalReady", 8, 288, 150, 16 },
 	} },
 	StageCard = { Box = "", At = { 20, 64, 600, 64 }, Away = { "Kicker" }, Put = { { "MapName", 14, 6, 570, 32 }, { "Tagline", 14, 46, 580, 15 } } },
 	Tutorial = { Box = "", At = { 82, 54, 456, 122 }, Put = { { "Head", 10, 8, 340, 15 }, { "Objective", 10, 28, 436, 36, Wrap = true } } },
@@ -436,7 +435,7 @@ local function build(name, frame, spec, desk)
 		S.Pages[id] = page
 		S.Holders[id] = Kit.make("Frame", { Name = "All", BackgroundTransparency = 1 }, page)
 	end
-	S.Aside = Kit.make("Frame", { Name = "PhoneAside", Visible = false, BackgroundTransparency = 1 }, box)
+	S.Aside = Kit.make("Frame", { Name = "PhoneAside", ZIndex = box:IsA("GuiObject") and box.ZIndex or 1, Visible = false, BackgroundTransparency = 1 }, box)
 	-- one flat list of { Object, x, y, w, h (canvas units), parent's size }
 	S.Items, S.Away, S.Fixed = {}, {}, {}
 	for _, rule in ipairs(box:GetChildren()) do

@@ -128,6 +128,39 @@ local function touchDevice(dev)
 	E.__VIEWPORT(1600, 900)
 	KitP.SafeInsets = nil
 end
+-- the fight HUD with everything on it: 1V1 against a CPU, 2V2 with two friends' places (CPU partners)
+local function busyHud()
+	for _ = 1, 80 do
+		if mattr("DuelPhase") == "fight" then
+			break
+		end
+		E.__STEP(0.1)
+	end
+	E.__STEP(0.8)
+	env.require(cfolder.TouchControls).Root.Visible = false
+	local inst = MMs.Of(p1)
+	local now = DuelConfig.Now()
+	inst.Folder:SetAttribute("DuelWins1", 1)
+	inst.Folder:SetAttribute("DuelRound", 2)
+	inst.Folder:SetAttribute("DuelRoundEnd", now + 8.4)
+	local max = DuelConfig.Combat.MaxHealth
+	for s = 1, 4 do
+		local m = env.require(cfolder.MatchLink).Fighter(s)
+		if m then
+			m:SetAttribute("Health", max * ({ 0.62, 0.2, 0.9, 0 })[s])
+			m:SetAttribute("Meter", DuelConfig.Combat.MeterMax * ({ 0.7, 1, 1, 0.2 })[s])
+		end
+	end
+	local me = p1.Character
+	me:SetAttribute("Cd2", now + 3)
+	E.__STEP(1)
+	now = DuelConfig.Now()
+	me:SetAttribute("Combo", 7)
+	me:SetAttribute("ComboDamage", 86)
+	me:SetAttribute("ComboAt", now)
+	me:SetAttribute("CounterAt", now)
+	E.__STEP(0.25)
+end
 scene("menus", function()
 	go("Main")
 	E.__STEP(1.5)
@@ -149,6 +182,32 @@ scene("home season", function() -- the home page while a season runs
 	go("Main")
 	E.__STEP(2)
 	shot("99_home_season")
+end)
+scene("hud one", function()
+	go("Main")
+	E.__STEP(DuelConfig.PickCooldown)
+	send(p1, "VsCpu", 9, "Easy", 16, "LanternShrine")
+	E.__STEP(1.2)
+	busyHud()
+	shot("21h_hud_1v1")
+end)
+scene("hud two", function()
+	go("Party")
+	E.__STEP(DuelConfig.PickCooldown)
+	send(p1, "PartyCreate")
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= p1 then
+			send(p, "PartyJoin", env.require(sfolder.Party).Of(p1).Code)
+			send(p, "PartyFighter", 7)
+			break
+		end
+	end
+	send(p1, "PartyMode", "2v2")
+	E.__STEP(DuelConfig.PickCooldown)
+	send(p1, "PartyStart")
+	E.__STEP(1.2)
+	busyHud()
+	shot("21h_hud_2v2")
 end)
 scene("fight", function()
 	go("Main")
