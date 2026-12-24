@@ -62,6 +62,16 @@ RIG = {
         ],
         "eyes": [(67, 41, 76, 47), (82, 42, 87, 48)], "skin": (79, 47), "lash": (72, 43),
     },
+    "pip": {  # (from the guard the lantern swing ends in. Only the breath; the book and the lantern come a little after it)
+        "strip": ("pip_light_2.png", 6),
+        "parts": [
+            ("head", lambda x, y: y < 54, [("y", 1, 0.20, lambda x, y: 1)]),
+            ("book", lambda x, y: x > 79 and 54 <= y < 90, [("y", 1, 0.0, lambda x, y: 1), ("y", 1.2, 0.30, lambda x, y: ramp(x, 80, 94))]),
+            ("lantern", lambda x, y: x < 40 and 86 <= y < 110, [("y", 1, 0.16, lambda x, y: 1)]),
+            ("body", lambda x, y: y < 112, [("y", 1, 0.0, lambda x, y: 1 if y < 86 else 0)]),
+        ],
+        "eyes": [(56, 39, 62, 43), (70, 39, 75, 43)], "skin": (66, 46), "lash": (59, 39),
+    },
     "ganto": {  # (from the guard his second palm ends in)
         "strip": ("ganto_light_2.png", 6),
         "parts": [

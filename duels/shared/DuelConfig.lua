@@ -38,6 +38,7 @@ DuelConfig.Art = {
 		[9] = { Id = 121998534773551 }, -- pictures_09.png
 		[11] = { Id = 101887150096744 }, -- pictures_11.png
 		[16] = { Id = 123190414424538 }, -- pictures_16.png
+		[13] = { Id = 0 }, -- pictures_13.png, not uploaded yet: PIP's small face shows until then
 		[17] = { Id = 0 }, -- pictures_17.png, not uploaded yet: VESPER's small face shows until then
 	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
@@ -62,7 +63,7 @@ DuelConfig.Art = {
 		[10] = { Sheets = { 116575304696422, 119046454614669 } }, -- fighter_10_1.png + fighter_10_2.png (ultimate frames)
 		[11] = { Sheets = { 116809687355873 }, New = { 82800361296552, 131706571218029, 91638518674375, 99078307379646 } }, -- fighter_11_1.png; New: fighter_11_new_1.png to _4
 		[12] = { Sheets = { 115538975421698 } }, -- fighter_12_1.png
-		[13] = { Sheets = { 108785176330268 } }, -- fighter_13_1.png
+		[13] = { Sheets = { 108785176330268 }, New = { 0, 0, 0 } }, -- fighter_13_1.png; New: fighter_13_new_1.png to _3
 		[14] = { Sheets = { 132551208351972 } }, -- fighter_14_1.png
 		[15] = { Sheets = { 137678630625668 } }, -- fighter_15_1.png
 		[16] = { Sheets = { 113173769286093 }, New = { 85396092896900, 115968439344831, 95623213700724 } }, -- fighter_16_1.png; New: fighter_16_new_1.png, _2, _3

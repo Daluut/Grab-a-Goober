@@ -251,6 +251,74 @@ def slivers(fr):
     return Image.fromarray(p, "RGBA")
 
 
+def whites(fr, how):
+    """what is left of a white page round a fighter in warm colours ("_whites": {"white": [colours], "skin": [...],
+    "cream": [...], "ink": [...], "hair": colour, "orange": [...]}): white in a face (an eye, teeth) stays, white in a page of a book
+    turns cream, all other white is a gap; light dots along a splash of ink go; coat-orange dots in the hair are hair"""
+    p = np.array(fr)
+    solid = p[..., 3] > 0
+
+    def of(key):
+        return solid & (p[..., None, :3] == np.array(how[key])).all(3).any(2)
+    full = np.ones((3, 3))
+    skin, cream, first = of("skin"), of("cream"), np.nonzero(solid.any(1))[0].min()
+    lab, _ = ndimage.label(of("white"), full)
+    for i in range(1, lab.max() + 1):
+        m = lab == i
+        ring = ndimage.binary_dilation(m, full) & ~m
+        shut = solid[ring].all()
+        if shut and skin[ring].mean() > 0.2 and np.nonzero(m)[0].mean() < first + 47:
+            continue
+        if cream[ring].mean() > (0.35 if shut else 0.5):
+            p[m, :3] = how["cream"][0]
+        elif shut and m.sum() <= 2:
+            around = p[ring][:, :3]
+            p[m, :3] = around[around.astype(int).sum(1).argsort()[len(around) // 2]]
+        else:
+            p[m] = 0
+    solid = p[..., 3] > 0
+    ink = of("ink")
+    if ink.sum() > 25:  # (a splash, not an outline)
+        by = ndimage.binary_dilation(ink, iterations=3)
+        light = solid & (p[..., :3].min(2) > 120)
+        lab, _ = ndimage.label(light, full)
+        for i in range(1, lab.max() + 1):
+            m = lab == i
+            if m.sum() <= 12 and by[m].all() and not solid[ndimage.binary_dilation(m, full)].all():
+                p[m] = 0
+    lab, _ = ndimage.label(of("orange"))
+    for i in range(1, lab.max() + 1):
+        m = lab == i
+        if m.sum() <= 20 and np.nonzero(m)[0].max() < first + 46 and np.nonzero(m)[0].min() > first + 17:
+            p[m, :3] = how["hair"]
+    lab, _ = ndimage.label(p[..., 3] > 0, full)
+    for i in range(1, lab.max() + 1):  # (crumbs of an effect whose white middle went)
+        m = lab == i
+        if m.sum() <= 9 and not (m & ink).any():
+            p[m] = 0
+    return Image.fromarray(p, "RGBA")
+
+
+def crouch(frs, waist, far, carry=()):
+    """"crouch": [waist row, how far, [[frame, x0, y0, x1, y1]]] = drawn standing, wanted crouched: the legs under the waist
+    are pressed together and the rest comes down on them; what hangs lower than the waist (a lantern, in its box) comes down whole"""
+    out = []
+    for at, fr in enumerate(frs, 1):
+        a, held = np.array(fr), []
+        for _, x0, y0, x1, y1 in (c for c in carry if c[0] == at):
+            held.append((x0, y0, a[y0:y1 + 1, x0:x1 + 1].copy()))
+            a[y0:y1 + 1, x0:x1 + 1] = 0
+        n = FOOT + 1 - waist
+        low = np.zeros_like(a)
+        low[waist + far:FOOT + 1] = a[waist + (np.arange(n - far) * n / (n - far)).astype(int)]
+        for x0, y0, piece in [(0, 0, a[:waist])] + held:
+            to = low[y0 + far:y0 + far + len(piece), x0:x0 + piece.shape[1]]
+            piece = piece[:len(to)]
+            to[piece[..., 3] > 0] = piece[piece[..., 3] > 0]
+        out.append(Image.fromarray(low, "RGBA"))
+    return out
+
+
 def specks(fr):
     """bright dots of the page left on the outline (in the tips of dark hair) taken out ("_specks": true, for a fighter
     whose hair and clothes are dark: a dot of up to 5 pixels with nothing but ink or air round it)"""
@@ -307,6 +375,10 @@ def main(name, out=None):
                                      how.get("move", ()), how.get("squeeze", ()), how.get("cells"), how.get("pockets", ()), fix.get("_page"))
         for anim, job in jobs.items():
             done[anim] = [slivers(fr) for fr in job.result()] if fix.get("_slivers") else job.result()
+            if "_whites" in fix:
+                done[anim] = [whites(fr, fix["_whites"]) for fr in done[anim]]
+            if "crouch" in fix.get(anim, {}):
+                done[anim] = crouch(done[anim], *fix[anim]["crouch"])
     for anim, frs in done.items():
         # (a frame that came out wrong can borrow the same pose from another strip: "swap": { "7": ["sweep", 7] })
         frs = list(frs)

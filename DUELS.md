@@ -238,3 +238,4 @@ progression, extra arenas or menus until this mode is finished.
 | C176 | Cutscenes can't be skipped any more (button, keys and server message gone); VESPER's 5 big pictures packed |
 | C177 | Skins held back until after the public release (Cosmetics.SkinsOut, empty): no strip on CHARACTERS, no shop tab, never sold or worn; what players own stays saved; the shop's kind line reads on phones |
 | C178 | **VESPER: full new look packed** from the 33 strips and 5 pictures (4 sheets, waiting for upload): calm breathing idle, own downed pose, KNIFE FAN, DUSK STEP and LAST CALL throws each land on their own drawing (tested) |
+| C179 | PIP: full new art. 33 drawn strips cut, cleaned and packed on 3 sheets, 5 big pictures, breathing idle; INKBLOT, CHAPTER RUSH and THE FINAL CHAPTER hit on their drawn hit poses. Waiting for the image ids |
