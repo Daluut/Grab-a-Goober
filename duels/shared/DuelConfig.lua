@@ -42,8 +42,8 @@ DuelConfig.Art = {
 		[4] = { Id = 95140915847642 }, -- pictures_04.png
 		[7] = { Id = 93785938435836 }, -- pictures_07.png
 		[17] = { Id = 116419239576426 }, -- pictures_17.png
-		[5] = { Id = 0 }, -- pictures_05.png (0 = not uploaded yet)
-		[12] = { Id = 0 }, -- pictures_12.png (0 = not uploaded yet)
+		[5] = { Id = 96961867586274 }, -- pictures_05.png
+		[12] = { Id = 90272992098934 }, -- pictures_12.png
 	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
 	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded
@@ -58,7 +58,7 @@ DuelConfig.Art = {
 		[2] = { Sheets = { 105449250556869, 119415549717442 }, New = { 77966121775438, 134093319245815, 79697571493852, 121893376655341 } }, -- fighter_02_1.png + fighter_02_2.png (ultimate frames); New: fighter_02_new_1.png, _2, _3, _4 (his idle)
 		[3] = { Sheets = { 127871274531156 }, New = { 83042537351989, 94590841043653, 140310156128274 } }, -- fighter_03_1.png; New: fighter_03_new_1.png to _3
 		[4] = { Sheets = { 124042136783064 }, New = { 108653631876097, 83613062298782, 101112231354815 } }, -- fighter_04_1.png; New: fighter_04_new_1.png to _3
-		[5] = { Sheets = { 100542242083890 }, New = { 0, 0, 0 } }, -- fighter_05_1.png; New: fighter_05_new_1.png to _3 (0 = not uploaded yet)
+		[5] = { Sheets = { 100542242083890 }, New = { 122285292337862, 116906899264785, 118431398464350 } }, -- fighter_05_1.png; New: fighter_05_new_1.png to _3
 		[6] = { Sheets = { 80517354349902 }, New = { 110542149964784, 114271496635825, 108085857360981, 113143839603013 } }, -- fighter_06_1.png; New: fighter_06_new_1.png to _4
 		[7] = { Sheets = { 107212846302209 }, New = { 102800619219403, 80486776009258, 134784275454560 } }, -- fighter_07_1.png; New: fighter_07_new_1.png to _3
 		[8] = { Sheets = { 85091594022058 }, New = { 131116822906916, 138300178477309, 106386154043752, 72042929718304, 97205549335236 } }, -- fighter_08_1.png; New: fighter_08_new_1.png ...
@@ -66,7 +66,7 @@ DuelConfig.Art = {
 		[9] = { Sheets = { 138261259817625 }, New = { 129109050431493, 134600205593070, 81859470304248, 82186424645149 } }, -- fighter_09_1.png; New: fighter_09_new_1.png to _4
 		[10] = { Sheets = { 116575304696422, 119046454614669 } }, -- fighter_10_1.png + fighter_10_2.png (ultimate frames)
 		[11] = { Sheets = { 116809687355873 }, New = { 82800361296552, 131706571218029, 91638518674375, 99078307379646 } }, -- fighter_11_1.png; New: fighter_11_new_1.png to _4
-		[12] = { Sheets = { 115538975421698 }, New = { 0, 0, 0 } }, -- fighter_12_1.png; New: fighter_12_new_1.png to _3 (0 = not uploaded yet)
+		[12] = { Sheets = { 115538975421698 }, New = { 133890838781185, 85614767114245, 92171916543063 } }, -- fighter_12_1.png; New: fighter_12_new_1.png to _3
 		[13] = { Sheets = { 108785176330268 }, New = { 77139972870281, 108399244852472, 76337154151763 } }, -- fighter_13_1.png; New: fighter_13_new_1.png to _3
 		[14] = { Sheets = { 132551208351972 } }, -- fighter_14_1.png
 		[15] = { Sheets = { 137678630625668 } }, -- fighter_15_1.png
