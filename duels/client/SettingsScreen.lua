@@ -276,7 +276,8 @@ function SettingsScreen.Build(router, stage, remote)
 		end
 	end
 	if #missing > 0 or sfxMissing > 0 then
-		Kit.text(audio, { Name = "AudioNote", Text = "NOT UPLOADED YET: " .. (#missing > 0 and (#missing .. " MUSIC TRACKS") or "") .. (#missing > 0 and sfxMissing > 0 and ", " or "") .. (sfxMissing > 0 and (sfxMissing .. " SOUNDS") or "") .. ". THEY STAY SILENT UNTIL THEIR IDS ARE IN DUELCONFIG.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.79), Size = UDim2.fromScale(0.97, 0.1) })
+		-- (a sound without an id has another one played for it: DuelConfig.SfxStandIn; a music track has not)
+		Kit.text(audio, { Name = "AudioNote", Text = "NOT UPLOADED YET: " .. (#missing > 0 and (#missing .. " MUSIC TRACKS (SILENT)") or "") .. (#missing > 0 and sfxMissing > 0 and ", " or "") .. (sfxMissing > 0 and (sfxMissing .. " SOUNDS (SIMILAR ONES PLAY FOR NOW)") or "") .. ".", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.79), Size = UDim2.fromScale(0.97, 0.1) })
 	end
 	-- ACCESS
 	local access = Kit.make("Frame", { Name = "Access", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.235), Size = UDim2.fromScale(0.9, 0.64) }, box)

@@ -42,7 +42,7 @@ Made by `tools/audio_list.py`: run it again after pasting ids.
 | Bell | `assets/duels/audio/sfx/bell.ogg` | **needs an id** | Parry at pitch 0.95 |
 | Piston | `assets/duels/audio/sfx/piston.ogg` | **needs an id** | Dash at pitch 0.8 |
 | Charge | `assets/duels/audio/sfx/charge.ogg` | **needs an id** | Tech at pitch 0.6 |
-| Spring | `assets/duels/audio/sfx/spring.ogg` | **needs an id** | Jump at pitch 1.2 |
+| Rocket | `assets/duels/audio/sfx/rocket.ogg` | **needs an id** | Shot at pitch 0.8 |
 | Wing | `assets/duels/audio/sfx/wing.ogg` | **needs an id** | Dash at pitch 1.15 |
 | Ink | `assets/duels/audio/sfx/ink.ogg` | **needs an id** | Land at pitch 0.8 |
 | Quake | `assets/duels/audio/sfx/quake.ogg` | **needs an id** | GuardBreak at pitch 0.7 |

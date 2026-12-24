@@ -283,6 +283,7 @@ def ability_sfx():
         "ice": mix(sweep(2637, 2489, 0.2, duty=0.125, vol=0.22, decay=5), late(sweep(3136, 2960, 0.18, duty=0.125, vol=0.2, decay=5), 0.05), noise_burst(0.25, 1, 0.25, 6)),
         "bell": mix(sweep(1175, 1175, 0.45, duty=0.25, vol=0.25, decay=5), sweep(1760, 1760, 0.35, kind="tri", vol=0.25, decay=6)),
         "piston": mix(noise_burst(0.12, 1, 0.35, 4), late(sweep(180, 50, 0.14, vol=0.5, decay=4), 0.04), late(noise_burst(0.2, 1, 0.2, 5), 0.1)),
+        "rocket": mix(sweep(160, 60, 0.1, vol=0.5, decay=4), late(noise_burst(0.34, 2, 0.45, 2.5), 0.03), late(sweep(240, 900, 0.3, duty=0.25, vol=0.2, decay=2), 0.04)),
         "charge": sweep(110, 440, 0.8, duty=0.25, vol=0.22, decay=0.2),
         "spring": seq(sweep(300, 200, 0.05, vol=0.3, decay=1), sweep(200, 1100, 0.16, duty=0.5, vol=0.3, decay=2)),
         "wing": mix(noise_burst(0.26, 2, 0.35, 3), sweep(523, 1568, 0.2, duty=0.25, vol=0.22, decay=2)),
