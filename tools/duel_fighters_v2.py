@@ -196,10 +196,10 @@ ULT = {
         "ult_start": [("J1", 0, .2), ("J3", 0, .35)],
         "ult_loop": [("J1", 1, .05), ("J1", 2, .3, "hit"), ("J3", 1, .1), ("J3", 2, .08), ("J3", 3, .27, "hit")],
         "ult_end": [("J3", 4, .2), ("J3", 5, .2), ("J3", 6, .25)]},
-    "12_aurel": {  # DAWNBREAKER: wings open, a low dash along the ground, one golden slash
-        "ult_start": [("J1", 0, .2), ("J2", 2, .3)],
-        "ult_loop": [("dodge_forward", 1, .1), ("dodge_forward", 2, .18), ("J2", 3, .07), ("J2", 4, .4, "hit")],
-        "ult_end": [("J2", 5, .35), ("J3", 6, .4)]},
+    "12_aurel": {  # DAWNBREAKER: a cut, a second one, then the big one
+        "ult_start": [("J1", 0, .24), ("J2", 2, .24)],
+        "ult_loop": [("J1", 1, .06), ("J1", 2, .24, "hit"), ("J2", 4, .22, "hit"), ("J3", 3, .1), ("J3", 4, .38, "hit")],
+        "ult_end": [("J3", 5, .3), ("J3", 6, .3)]},
     "13_pip": {  # THE FINAL CHAPTER: the book opens, one ink shot (the ink hand strikes where it lands)
         "ult_start": [("victory", 0, .2), ("victory", 2, .3)],
         "ult_loop": [("J1", 1, .08), ("J1", 2, .62, "hit")],

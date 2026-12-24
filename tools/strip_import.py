@@ -30,8 +30,20 @@ def palette(name):
     return np.array(sorted(seen), float)
 
 
-def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(), squeeze=(), cells=None, pockets=(), page=None):
+def green_page(im):
+    """drawn on a bright green page ("_green": true; for a fighter in white and silver): everything greener than it is
+    red or blue is page, wherever it is, and what is left loses its green shine"""
+    a = np.array(im.convert("RGBA")).astype(int)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    a[(g - np.maximum(r, b)) > 26, 3] = 0
+    a[..., 1] = np.minimum(g, np.maximum(r, b))
+    return Image.fromarray(a.astype(np.uint8), "RGBA")
+
+
+def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(), squeeze=(), cells=None, pockets=(), page=None, green=False):
     im = Image.open(path).convert("RGBA")
+    if green:
+        im = green_page(im)
     a = np.array(im).astype(float)
     if (a[..., 3] == 255).all():
         # no transparency: a white page or a painted-in checkerboard. Clear the light greys reached from the edge,
@@ -465,7 +477,7 @@ def main(name, out=None):
             own = np.array(sorted({tuple(c) for c in pal.tolist()} | {tuple(map(float, c)) for c in fix.get("_add", []) + how.get("add", [])}))
             jobs[anim] = pool.submit(cut, os.path.join(src, f), FRAMES[anim], own, how.get("zoom", 1), how.get("feet"),
                                      np.array(how["ice"], float) if "ice" in how else None, how.get("floor"), how.get("size"),
-                                     how.get("move", ()), how.get("squeeze", ()), how.get("cells"), how.get("pockets", ()), fix.get("_page"))
+                                     how.get("move", ()), how.get("squeeze", ()), how.get("cells"), how.get("pockets", ()), fix.get("_page"), fix.get("_green"))
         for anim, job in jobs.items():
             done[anim] = [slivers(fr) for fr in job.result()] if fix.get("_slivers") else job.result()
             if "_whites" in fix:

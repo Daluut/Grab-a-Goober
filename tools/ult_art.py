@@ -159,4 +159,3 @@ if __name__ == "__main__":
 	for f, anims in JOBS.items():
 		for a in anims:
 			fighter(f, a)
-	effect(os.path.join(SRC, "12_aurel", "ult_raw", "wings.png"), "aurel_wings", 124)

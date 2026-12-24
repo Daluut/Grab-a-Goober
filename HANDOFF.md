@@ -108,13 +108,9 @@ Order and state (each finished screen is one commit, pictures in `screenshots/`,
 - [ ] matchmaking box, versus and round stamps, loading and title, blank-button scan, phone pass, regression pass, MORNING_REPORT.md
 - Open: `CombatHud.Hints` has no switch in SETTINGS yet, though DECISIONS.md names one. Small text to tidy: rank rewards, long player names
 - PAUSED for fighters (the owner asked, December 24). BRAKKA is done and waits for ids: `fighter_05_new_1` to `_3` -> `Art.V2[5].New`, `pictures_05` -> `Art.Pictures[5].Id`.
-  AUREL is next: prompts sent (`docs/prompts/aurel_*`), strips come on a green page (#00FF00: key it out before `tools/strip_import.py`). When they are in: his three moves (DUELS.md C188),
-  his intro steps (he flies down), and remove the old separate wings (`Fx.Wings`, `stepWings`, the "Wings" cue, `Art.Fx.AurelWings` and their tests)
-How to build a screen: `Kit.canvas(stage, 640, 360)`, then `Kit.place(object, x, y, w, h)` in UI pixels. `docs/ui/mockups/` = the target.
-Not pushed yet (the owner's rule for this job).
-
-## UI redesign (Phase 14): built
-`duels/client/Theme.lua` draws the look (slabs, boards, meters, octagons) and `DuelConfig.Ui` / `UiMotion` hold its colours and timings. A new screen gets it by using `Kit.panel` and plain TextButtons. The notes below are from the design stage.
+  AUREL is in (DUELS.md C189) with his new wings and moves. Still to come from the owner: strips `aurel_heavy` (8 poses) and `aurel_low` (5, crouched; the one we have is drawn standing).
+  When they come: save them in `assets/duels/source/user/aurel/`, cut them (cells in `import.json`, drop `"crouch"` from `low`; `_made.heavy` steps aside by itself), pack again, THEN upload:
+  `fighter_12_new_1` to `_3` -> `Art.V2[12].New`, `pictures_12` -> `Art.Pictures[12].Id`. Until then he keeps his old drawings.
 - The twelve designs are pictures in `docs/ui/` (principles: `docs/ui/README.md`; drawn by `tools/ui_design.py`). Built.
 - The same twelve screens as editable layers in Figma: https://www.figma.com/design/ebFb9C1Qu5SoWYpQP6hmyG
 

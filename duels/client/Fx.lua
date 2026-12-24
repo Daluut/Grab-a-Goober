@@ -421,7 +421,7 @@ end
 local UC = {
 	Ice = Color3.fromRGB(150, 222, 255), Gold = Color3.fromRGB(246, 196, 72), Red = Color3.fromRGB(226, 48, 60),
 	Ink = Color3.fromRGB(96, 62, 150), Silver = Color3.fromRGB(214, 222, 236), Green = Color3.fromRGB(112, 196, 84),
-	Elec = Color3.fromRGB(110, 226, 255), Lamp = Color3.fromRGB(255, 168, 62), Fire = Color3.fromRGB(244, 132, 40), Earth = Color3.fromRGB(176, 120, 70), Leaf = Color3.fromRGB(86, 160, 62), Bark = Color3.fromRGB(128, 82, 50), Steel = Color3.fromRGB(126, 118, 124),
+	Elec = Color3.fromRGB(110, 226, 255), Lamp = Color3.fromRGB(255, 168, 62), Fire = Color3.fromRGB(244, 132, 40), Earth = Color3.fromRGB(176, 120, 70), Leaf = Color3.fromRGB(86, 160, 62), Bark = Color3.fromRGB(128, 82, 50), Steel = Color3.fromRGB(126, 118, 124), Cream = Color3.fromRGB(240, 226, 169),
 	Steam = Color3.fromRGB(246, 136, 58), Shadow = Color3.fromRGB(132, 72, 196), Pink = Color3.fromRGB(246, 132, 178),
 }
 Fx.UltColors = UC
@@ -467,6 +467,10 @@ Fx.UltLooks = {
 	Heirloom = { { "Cleaver", UC.Steel, 0, 0, 3, 7, true }, { "Inferno", UC.Fire, 0, 1.2, 2, 13 }, { "Crack", UC.Earth, 0, 0.6, 2, 14, true } },
 	Carve = { { "Slash", UC.Silver, 0, 0.6, 2, 20 } },
 	CarveBig = { { "SlashBig", UC.Lamp, 0, 0.6, 2, 18 }, { "Burst", UC.Lamp, 0, 0.6, 2, 18 } },
+	-- the winged knight: feathers, the sun on his blade, and the dawn coming up behind it
+	Wing = { { "SlashDown", UC.Gold, 0, 0.8, 2, 18 }, { "Feathers", UC.Cream, 0, 0.6, 2, 11 } },
+	DawnCut = { { "SlashDown", UC.Gold, 0, 0.6, 2, 18 }, { "Feathers", UC.Cream, 0, 0.6, 1, 14 } },
+	Dawn = { { "Sunrise", UC.Gold, 0, 0, 3, 7, true }, { "Feathers", UC.Cream, 0, 1.4, 3, 8 }, { "Crack", UC.Earth, 0, 0.6, 2, 14, true } },
 	-- the abilities'
 	Roar = { { "Ring", UC.Ice, 0, 0.6, 2, 18 }, { "Puff", UC.Silver, 0, 0, 1, 16 } },
 	PalmPink = { { "Hand", UC.Pink, 0, 0.6, 2, 14 }, { "Ring", UC.Pink, 0, 0.6, 1, 18 } },
@@ -510,8 +514,6 @@ local function cueAt(model, pos, face, cue)
 	elseif f == "Crack" then
 		Fx.Pixel(Vector3.new(at.X, DuelConfig.Arena.FloorY + 0.6, 0), "Crack", UC.Earth, face < 0, 2, 16)
 		Fx.Dust(Vector3.new(at.X, DuelConfig.Arena.FloorY + 0.15, 0), face)
-	elseif f == "Wings" then
-		Fx.Wings(model, cue.Time)
 	else
 		local c = Fx.CueLooks[f]
 		if c then
@@ -524,59 +526,13 @@ Fx.CueLooks = {
 	Roar = { "Roar", UC.Ice, 0.6, 2, 16 }, Volts = { "Bolt", UC.Elec, 0.4, 1, 24 }, Beam = { "Beam", UC.Elec, 1, 2, 20 },
 	Leaves = { "Puff", UC.Green, -1.6, 1, 14 }, Embers = { "Burst", UC.Lamp, -1.8, 1, 18 }, VineHook = { "VineHook", UC.Leaf, 0.6, 1, 18 }, Arc = { "SlashUp", UC.Gold, 2.2, 2, 20 }, InkTrail = { "Streak", UC.Ink, 0, 1, 18 },
 	Ignite = { "Inferno", UC.Fire, 0.2, 1, 16 }, Blaze = { "Inferno", UC.Fire, 0.9, 3, 13 },
-	Lotus = { "Lotus", UC.Pink, 0.4, 2, 11 }, RedGlint = { "Burst", UC.Red, 0.6, 1, 12 }, Shadows = { "Puff", UC.Shadow, 0.2, 2, 14 },
+	Feathers = { "Feathers", UC.Cream, 0.8, 2, 11 }, Lotus = { "Lotus", UC.Pink, 0.4, 2, 11 }, RedGlint = { "Burst", UC.Red, 0.6, 1, 12 }, Shadows = { "Puff", UC.Shadow, 0.2, 2, 14 },
 }
-local ONCE = { RedLine = true, Afterimage = true, Crack = true, Wings = true }
+local ONCE = { RedLine = true, Afterimage = true, Crack = true }
 for name in pairs(Fx.CueLooks) do
 	ONCE[name] = true
 end
 Fx.CueOnce = ONCE
-
--- AUREL's wings: their own pixel art (DuelConfig.Art.Fx.AurelWings), folded, half open, spread, behind the
--- body. Not uploaded yet (id 0): no wings are drawn (the rest of the ultimate plays as normal)
-local wings = {}
-Fx.WingsLift = 0.2 -- how far above the middle of the body the wings sit (share of the 128-cell frame)
-function Fx.Wings(model, time)
-	local id = tonumber(DuelConfig.Art.Fx and DuelConfig.Art.Fx.AurelWings) or 0
-	local root = model:FindFirstChild("HumanoidRootPart")
-	if id <= 0 or not root then
-		return nil
-	end
-	local bb = Instance.new("BillboardGui")
-	bb.Name = "UltWings"
-	bb.LightInfluence = 0
-	bb.Adornee = root
-	-- the same art-pixel size as the fighter it is drawn behind (its frames are 128 cells, like the fighters')
-	local set = SpriteSet.For(model:GetAttribute("FighterId") or 1)
-	local px = set and set.V == 2 and set.Pixel or P / 2
-	bb.Size = UDim2.new(128 * px, 0, 128 * px, 0)
-	bb.StudsOffsetWorldSpace = Vector3.new(0, 0.4 + 128 * px * Fx.WingsLift, -0.05) -- up behind the shoulders
-	local img = Instance.new("ImageLabel")
-	img.BackgroundTransparency = 1
-	img.Size = UDim2.fromScale(1, 1)
-	img.Image = "rbxassetid://" .. tostring(id)
-	img.ImageRectSize = Vector2.new(128, 128)
-	img.ResampleMode = Enum.ResamplerMode.Pixelated
-	img.Parent = bb
-	bb.Parent = FxPool.Anchor()
-	table.insert(wings, { Gui = bb, Img = img, T0 = os.clock(), Time = time or 1, Model = model })
-	return bb
-end
-local function stepWings(now)
-	for i = #wings, 1, -1 do
-		local w = wings[i]
-		local t = now - w.T0
-		if t > w.Time or not w.Model.Parent then
-			w.Gui:Destroy()
-			table.remove(wings, i)
-		else
-			local f = math.min(2, math.floor(t / 0.12)) -- folded, half open, spread (then held)
-			local face = w.Model:GetAttribute("Face") or 1
-			w.Img.ImageRectOffset = Vector2.new(f * 128 + (face < 0 and 128 or 0), 0)
-			w.Img.ImageRectSize = Vector2.new(face < 0 and -128 or 128, 128)
-		end
-	end
-end
 
 -- one blow of an ultimate lands on a fighter: its own look
 function Fx.UltLook(pos, look, face)
@@ -860,7 +816,6 @@ function Fx.Step(now, dt, views)
 	end
 	stepZones()
 	stepCut(now)
-	stepWings(now)
 	PixelFx.Step(now)
 	-- camera shake, in whole art pixels
 	local scenes = Cutscene.Shake(now)

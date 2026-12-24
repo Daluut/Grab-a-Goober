@@ -43,6 +43,7 @@ DuelConfig.Art = {
 		[7] = { Id = 93785938435836 }, -- pictures_07.png
 		[17] = { Id = 116419239576426 }, -- pictures_17.png
 		[5] = { Id = 0 }, -- pictures_05.png (0 = not uploaded yet)
+		[12] = { Id = 0 }, -- pictures_12.png (0 = not uploaded yet)
 	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
 	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded
@@ -65,7 +66,7 @@ DuelConfig.Art = {
 		[9] = { Sheets = { 138261259817625 }, New = { 129109050431493, 134600205593070, 81859470304248, 82186424645149 } }, -- fighter_09_1.png; New: fighter_09_new_1.png to _4
 		[10] = { Sheets = { 116575304696422, 119046454614669 } }, -- fighter_10_1.png + fighter_10_2.png (ultimate frames)
 		[11] = { Sheets = { 116809687355873 }, New = { 82800361296552, 131706571218029, 91638518674375, 99078307379646 } }, -- fighter_11_1.png; New: fighter_11_new_1.png to _4
-		[12] = { Sheets = { 115538975421698 } }, -- fighter_12_1.png
+		[12] = { Sheets = { 115538975421698 }, New = { 0, 0, 0 } }, -- fighter_12_1.png; New: fighter_12_new_1.png to _3 (0 = not uploaded yet)
 		[13] = { Sheets = { 108785176330268 }, New = { 77139972870281, 108399244852472, 76337154151763 } }, -- fighter_13_1.png; New: fighter_13_new_1.png to _3
 		[14] = { Sheets = { 132551208351972 } }, -- fighter_14_1.png
 		[15] = { Sheets = { 137678630625668 } }, -- fighter_15_1.png
@@ -73,10 +74,6 @@ DuelConfig.Art = {
 		[17] = { Sheets = { 110622931817872 }, New = { 115746151989052, 100159156503558, 105504157754288, 72574121044588 } }, -- fighter_17_1.png; New: fighter_17_new_1.png to _4
 	},
 	UseV2 = true,
-	-- effect images drawn for the ultimates (tools/ult_art.py), 0 = not uploaded: the effect is left out
-	Fx = {
-		AurelWings = 120091473499052, -- assets/duels/v2/fx/aurel_wings.png (3 frames of 128 x 128: folded, half open, spread)
-	},
 	-- the PIXEL CLASH logo (assets/duels/ui/logo_pixelclash.png from tools/pixel_logo.py): 0 = not uploaded
 	-- yet, the menus then draw the same logo in type. (This is the redrawn one with the brush stroke behind
 	-- the letters; the old 80183543789430 had the slash across them.)
@@ -514,10 +511,14 @@ DuelConfig.Ultimates = {
 			{ At = 0.6, Window = 0.1, Hit = { Reach = 4.4, Height = 4, Damage = 12, Knock = 2, HitStun = 0.6, Look = "Titan" } },
 			{ At = 1.08, Window = 0.1, Hit = { Reach = 4.4, Height = 5, Damage = 22, Knock = 20, KnockUp = 14, HitStun = 0.8, Final = true, Look = "TitanBig" } },
 		} },
-	AUREL = { Startup = 0.5, Active = 0.75, Recovery = 0.75, Drive = { { 0.5, 0.85, 7.5 } }, Stop = 1.7, -- a dash along the ground
-		Cues = { { At = 0, Fx = "Wings", Time = 1.25 } },
+	-- he kneels, his wings open and the sword catches the sun: two cuts on the wing, then he dives and drives it into the
+	-- floor, and the dawn comes up where it stands
+	AUREL = { Startup = 0.48, Active = 1, Recovery = 0.6, Drive = { { 0.36, 0.54, 6 }, { 0.66, 0.78, 1 }, { 0.92, 1.1, 1 } }, Stop = 1.7,
+		Cues = { { At = 0.22, Fx = "Feathers", Time = 0.1 }, { At = 1.1, Fx = "Crack", Time = 0.1, Ahead = 2 } },
 		Steps = {
-			{ At = 0.85, Window = 0.12, Hit = { Reach = 4.2, Height = 5, Damage = 30, Knock = 16, KnockUp = 12, HitStun = 0.75, Final = true, Look = "GoldSlash" } },
+			{ At = 0.54, Window = 0.1, Hit = { Reach = 4.4, Height = 4, Damage = 8, Knock = 2, HitStun = 0.5, Look = "DawnCut" } },
+			{ At = 0.78, Hit = { Reach = 4.2, Height = 5, Damage = 8, Knock = 2, HitStun = 0.55, Look = "DawnCut" } },
+			{ At = 1.1, Window = 0.1, Hit = { Reach = 4.5, Height = 5, Damage = 18, Knock = 14, KnockUp = 14, HitStun = 0.8, Final = true, Look = "Dawn" } },
 		} },
 	PIP = { Startup = 0.5, Active = 0.7, Recovery = 0.8,
 		Steps = {
@@ -598,7 +599,7 @@ DuelConfig.UltCine = {
 		RIME = { Look = "IceWave", Beats = { 0.1, 0.35, 0.6, 0.85, 1.1 } }, -- even, cold cuts
 		LIN = { Look = "Charm", Beats = { 0.1, 0.4, 0.7, 0.85, 1.0 } }, -- bells that quicken
 		TINK = { Look = "Titan", Beats = { 0.1, 0.4, 0.7, 1.05 } }, -- four giant blows, left and right
-		AUREL = { Look = "GoldSlash", Beats = { 0.1, 0.4, 0.7, 1.0 } }, -- four measured strokes
+		AUREL = { Look = "DawnCut", Beats = { 0.1, 0.4, 0.7, 1.0 } }, -- four measured strokes on the wing
 		PIP = { Look = "Ink", Beats = { 0.05, 0.25, 0.4, 0.7, 0.8, 0.9, 1.0 } }, -- scribbles faster and faster
 		GRIMHOLD = { Look = "Quake", Beats = { 0.15, 0.65, 1.1 } }, -- the hammer on the anvil
 		TESSHIN = { Look = "RedSlash", Beats = { 0.5, 0.56, 0.62, 0.68, 0.74 } }, -- stillness, then all at once
@@ -645,7 +646,7 @@ function DuelConfig.StatMul(fighterId, stat)
 end
 -- BALANCE TRIM: damage dealt, on top of the stats, found with tools/duel_balance.py (CPU against CPU: docs/BALANCE.md)
 -- so nobody wins far more or less than half. Change a number, run the tool again. 1 = untouched
-DuelConfig.Trim = { KODI = 1.01, VOLT = 0.94, GANTO = 0.99, ODO = 1.15, BRAKKA = 1.12, SEIRYU = 0.85, MARLO = 1.06, NYX = 1.15, RIME = 1.15, LIN = 1.02, TINK = 1, AUREL = 0.97, PIP = 1.09, GRIMHOLD = 0.80, TESSHIN = 0.97, KAGE = 1.15, VESPER = 1.04 }
+DuelConfig.Trim = { KODI = 1.01, VOLT = 0.94, GANTO = 0.99, ODO = 1.15, BRAKKA = 1.12, SEIRYU = 0.85, MARLO = 1.06, NYX = 1.15, RIME = 1.15, LIN = 1.02, TINK = 1, AUREL = 1.1, PIP = 1.09, GRIMHOLD = 0.80, TESSHIN = 0.97, KAGE = 1.15, VESPER = 1.04 }
 DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as locked
 DuelConfig.RosterCols = 6
 
@@ -1052,7 +1053,9 @@ DuelConfig.Entrances = {
 		{ Anim = "land", Dur = 0.25 },
 		{ Anim = "victory", Dur = 0.7 },
 	} },
-	AUREL = { Say = "Swoops down from the sun", Steps = {
+	AUREL = { Say = "Flies down on his wings",
+		-- (his own drawn entrance: where he is, { seconds, X, Y }, while the wings carry him down)
+		Fly = { { 0, 11, 12 }, { 0.26, 5.5, 6.5 }, { 0.46, 2.6, 4 }, { 0.66, 0.8, 2.2 }, { 0.88, 0, 0 } }, Steps = {
 		{ Anim = "dodge_forward", Dur = 0.75, From = { X = 12, Y = 14 }, To = { X = 0, Y = 0 }, Ease = "Out", Rate = 0.35 },
 		{ Anim = "land", Dur = 0.35 },
 		{ Anim = "victory", Dur = 0.85 },

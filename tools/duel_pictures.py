@@ -15,6 +15,7 @@ from scipy.spatial import cKDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from duel_fighters_v2 import FOLDERS, ROOT
+from strip_import import green_page
 
 SIZE = {"bust_ult": (256, 256), "portrait_full": (256, 256), "portrait_hurt": (256, 256), "eyes_closeup": (256, 64), "name_card": (320, 64)}
 PLACE = {"bust_ult": (0, 0), "portrait_full": (256, 0), "portrait_hurt": (512, 0), "eyes_closeup": (0, 256), "name_card": (256, 256)}
@@ -77,6 +78,8 @@ def off_page(im, pockets, fill, shut=(), white=236, silver=False):
 
 def convert(path, size, clear, fix):
     im = Image.open(path).convert("RGBA")
+    if clear and fix.get("green"):  # (drawn on a green page)
+        im = green_page(im)
     if im.getchannel("A").getextrema()[0] == 255 and (clear or "fill" in fix):
         im = off_page(im, fix.get("pockets", []), fix.get("fill"), fix.get("shut", ()), fix.get("white", 236), fix.get("silver"))  # ("white": how light the page is)
     want = size[0] / size[1]
@@ -119,7 +122,7 @@ def main(name):
         if not os.path.exists(path):
             missing.append(pic)
             continue
-        im = convert(path, size, pic in SEE_THROUGH, fix.get(pic, {}))
+        im = convert(path, size, pic in SEE_THROUGH, {"green": fix.get("_green"), **fix.get(pic, {})})
         if fix.get(pic, {}).get("flip"):
             im = im.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         if fix.get(pic, {}).get("silver"):  # (single dots of page left on the outline)

@@ -95,6 +95,16 @@ RIG = {
         ],
         "eyes": [(56, 43, 62, 47), (71, 43, 75, 46)], "skin": (65, 48), "lash": (59, 41),
     },
+    "aurel": {  # (from the guard, sword up. Only the breath: head, and the cape's hems a little after it)
+        "strip": ("aurel_light_1.png", 1),
+        "parts": [
+            ("head", lambda x, y: 44 < x < 88 and y < 56 and not (x > 80 and y > 51) and not (x < 59 and y > 48), [("y", 1, 0.20, lambda x, y: 1)]),
+            ("cape left", lambda x, y: x < 46 and 78 <= y < 114, [("y", 1.6, 0.36, lambda x, y: ramp(x, 46, 28))]),
+            ("cape right", lambda x, y: x > 87 and 84 <= y < 112, [("y", 1.6, 0.42, lambda x, y: ramp(y, 84, 100))]),
+            ("body", lambda x, y: y < 112, [("y", 1, 0.0, lambda x, y: 1 if y < 84 else 0)]),
+        ],
+        "eyes": [(62, 40, 69, 46), (76, 40, 80, 46)], "skin": (72, 44), "lash": (66, 38),
+    },
     "odo": {  # (from the guard his second blow ends in. Only the breath; the dreadlocks a little after it, the staff stands still)
         "strip": ("odo_light_2.png", 6),
         "parts": [

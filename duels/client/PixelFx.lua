@@ -9,7 +9,7 @@
 	Shapes (PixelFx.Shapes): Slash (a crescent sword arc sweeping down), SlashUp (rising arc), SlashDown
 	(diving arc), Sweep (a flat arc low to the floor), Burst (an 8-point impact star), Ring (a shockwave),
 	Orb (a looping energy ball for projectiles), Streak (dash speed lines), Puff (a dust cloud).
-	For the abilities: Beam, Roar, Vine (a pillar), VineHook (a crook thrown on a vine), Trunk and Crown (a tree), Cleaver (a giant one, point down in the floor), Wall (ice), Puddle, Static (a live wire), Fire, Inferno, Seed, Lantern, Knife, Gauntlet, Lotus,
+	For the abilities: Beam, Roar, Vine (a pillar), VineHook (a crook thrown on a vine), Trunk and Crown (a tree), Cleaver (a giant one, point down in the floor), Sunrise (half a sun out of the floor), Feathers, Wall (ice), Puddle, Static (a live wire), Fire, Inferno, Seed, Lantern, Knife, Gauntlet, Lotus,
 	Gone (the outline a teleport leaves).
 	For the ultimates: Claw (three rakes), XSlash, Seal (a square stamp), Bolt (zigzag lightning), Spikes (rising
 	from the floor: ice or roots), Crack (a floor crack with chips), Hand (an open hand).
@@ -480,6 +480,49 @@ local function crown(u, v, f, x, y)
 	return best
 end
 
+-- DAWNBREAKER's sun: half a disc coming up out of the floor (the bottom row), its rays turning a little as it climbs
+local RISE = { 0.35, 0.75, 1, 1.06, 1.1, 1.12 }
+local function sunrise(u, v, f, x, y)
+	local up = 28 - v
+	if up < 0 or (f == 6 and (x // 2 + y // 2) % 2 == 0) then
+		return 0
+	end
+	local r, k = math.sqrt(u * u + up * up), RISE[f]
+	local disc = 17 * k
+	if r <= disc then
+		return r > disc - 1.4 and 2 or r > disc * 0.62 and (f == 5 and (x + y) % 2 == 0 and 2 or 3) or 4
+	end
+	if f == 1 or r < disc + 2.5 then
+		return 0
+	end
+	local a = (math.atan2(up, u) / math.pi * 12 + f * 0.12) % 1
+	local n = math.floor(math.atan2(up, u) / math.pi * 12 + f * 0.12)
+	local far = disc + (n % 2 == 0 and 21 or 12) * (f == 2 and 0.5 or 1)
+	if r > far or (f >= 5 and r < disc + 7) then
+		return 0
+	end
+	local w = 0.30 * (1 - (r - disc) / (far - disc) * 0.85)
+	return math.abs(a - 0.5) < w and (math.abs(a - 0.5) < w * 0.45 and 3 or 2) or 0
+end
+
+-- feathers knocked loose: out from the middle, then drifting down
+local PLUMES = { { 0.3, 1, 0.5 }, { 1.2, 0.8, -0.6 }, { 2.1, 1.05, 0.9 }, { 2.9, 0.75, -0.2 }, { 3.7, 0.95, 0.7 }, { 4.6, 0.7, -0.9 }, { 5.5, 0.9, 0.2 } }
+local function feathers(u, v, f, x, y)
+	local go = ({ 5, 9, 12, 13.5, 14.5 })[f]
+	for i, p in ipairs(PLUMES) do
+		if f < 5 or i % 2 == 1 then
+			local du = u - math.cos(p[1]) * go * p[2]
+			local dv = v - math.sin(p[1]) * go * p[2] * 0.8 - (f - 1) * (f - 1) * 0.35
+			local t = p[3] + f * 0.25 * (i % 2 == 0 and 1 or -1)
+			local a, b = du * math.cos(t) + dv * math.sin(t), dv * math.cos(t) - du * math.sin(t)
+			if math.abs(a) <= 3.4 and math.abs(b) <= 1.5 * (1 - math.abs(a) / 4.4) then
+				return b > 0.55 and 2 or a > 2 and 3 or 4
+			end
+		end
+	end
+	return 0
+end
+
 -- a wall of ice blocks with a crystal top; loops with a glint running over it
 -- HEIRLOOM's cleaver, point first out of the sky into the floor (the bottom row): his grandmother's, wrapped and notched.
 -- Frames: the point comes into view, half way, it hits, it stands (twice), it goes
@@ -818,6 +861,8 @@ PixelFx.Shapes = {
 	Trunk = { N = 56, Frames = 6, Rule = trunk },
 	Crown = { N = 56, Frames = 6, Rule = crown },
 	Cleaver = { N = 56, Frames = 6, Rule = cleaver },
+	Sunrise = { N = 56, Frames = 6, Rule = sunrise },
+	Feathers = { N = 36, Frames = 5, Rule = feathers },
 	Wall = { N = 28, Frames = 4, Rule = wall },
 	Puddle = { N = 28, Zoom = 1.1, Frames = 4, Rule = puddle },
 	Static = { N = 24, Frames = 4, Rule = static },

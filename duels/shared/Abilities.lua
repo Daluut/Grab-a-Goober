@@ -207,16 +207,21 @@ Abilities.List = {
 			}, Cpu = { Near = 4, Far = 14 } },
 	},
 	AUREL = {
-		Q = { Name = "SUNWING LUNGE", Kind = "Rush", Text = "A long thrust across half the stage", Sound = "Wing", Cooldown = 4.5,
-			Startup = 0.16, Active = 0.22, Recovery = 0.34, Drive = { { 0.12, 0.38, 11.5 } },
+		-- two beats of his wings carry him up, then he folds them and comes down sword first
+		Q = { Name = "SUNWING DIVE", Kind = "Slam", Text = "Beats his wings, then dives in sword first", Sound = "Wing", Cooldown = 5,
+			Startup = 0.38, Active = 0.18, Recovery = 0.3, Drive = { { 0.08, 0.4, 8 } }, Stop = 1.8, Kicks = { { 0.08, 30 }, { 0.2, 27 }, { 0.35, -46 } },
+			Show = { { 0, "special1", 1, 1 }, { 0.08, "special1", 2, 4 }, { 0.32, "special1", 5, 5 }, { 0.4, "special1", 6, 6 }, { 0.56, "special1", 7, 8 } },
+			Cues = { { At = 0.08, Fx = "Feathers", Time = 0.1 } },
 			Steps = {
-				{ At = 0.16, Window = 0.22, Hit = { Reach = 3.9, Height = 3.6, Damage = 13, Knock = 13, KnockUp = 8, HitStun = 0.55, Look = "GoldSlash" } },
-			}, Cpu = { Near = 2, Far = 12 } },
-		E = { Name = "RADIANT ARC", Kind = "Rise", Text = "A blade of light for anyone in the air", Sound = "Wing", Cooldown = 5,
-			Startup = 0.12, Active = 0.16, Recovery = 0.36, Cues = { { At = 0.12, Fx = "Arc", Time = 0.16, Ahead = 1.6 } },
+				{ At = 0.38, Land = { Until = 1.1, Hit = { Reach = 4.2, Height = 4.4, Damage = 13, Knock = 13, KnockUp = 9, HitStun = 0.56, Look = "Wing" } } },
+			}, Cpu = { Near = 3, Far = 11 } },
+		-- the wings close round him like a shield, then fly open: both sides, and a cut after it
+		E = { Name = "FEATHER GUARD", Kind = "Push", Text = "Wings take one hit, then burst open both ways", Sound = "Wing", Cooldown = 6,
+			Startup = 0.3, Active = 0.26, Recovery = 0.2, Armour = { 0.04, 0.34, 1 }, Cues = { { At = 0.3, Fx = "Feathers", Time = 0.1 } },
 			Steps = {
-				{ At = 0.12, Window = 0.16, Hit = { Reach = 4.6, Rows = { 2, 10.5 }, Damage = 12, Knock = 10, KnockUp = 18, HitStun = 0.62, Look = "GoldSlash" } },
-			}, Cpu = { Near = 0, Far = 4.4, Air = true } },
+				{ At = 0.3, Window = 0.1, Hit = { Reach = 3.8, Both = true, Rows = { -2.6, 5 }, Damage = 7, Knock = 4, HitStun = 0.42, Look = "Wing" } },
+				{ At = 0.47, Window = 0.1, Hit = { Reach = 4.4, Height = 4, Damage = 6, Knock = 16, KnockUp = 8, HitStun = 0.5, Look = "GoldSlash" } },
+			}, Cpu = { Near = 0, Far = 4, Threat = true } },
 	},
 	PIP = {
 		Q = { Name = "INKBLOT", Kind = "Trap", Text = "Leaves a puddle that slows them", Sound = "Ink", Cooldown = 7,

@@ -2617,16 +2617,7 @@ do
 			end
 			check(any, shape .. ": the pixel effect draws something")
 		end
-		if fighter then -- AUREL's wings: drawn behind the fighter once uploaded, for the cue's time; id 0 = none
-			local keep = DuelConfig.Art.Fx.AurelWings
-			DuelConfig.Art.Fx.AurelWings = 0
-			check(FxM.Wings(fighter) == nil, "AUREL's wings with no upload (id 0): none are drawn")
-			DuelConfig.Art.Fx.AurelWings = keep
-			local w = keep > 0 and FxM.Wings(fighter, 0.3)
-			check(keep == 0 or (w and w.Parent ~= nil and w:FindFirstChildWhichIsA("ImageLabel").Image:find(tostring(keep), 1, true) ~= nil), "AUREL's wings: the uploaded art, behind the fighter")
-			E.__STEP(0.5)
-			check(keep == 0 or (w and w.Parent == nil), "and gone when the cue ends")
-		end
+		check(FxM.Wings == nil and DuelConfig.Art.Fx == nil, "AUREL's old separate wings are gone: they are part of his drawings now")
 	end
 	local mf = UltMotifs.Build(E.__inst("Frame"), "Bell", E.Color3.new(1, 0, 0), E.Color3.new(0, 0, 1))
 	check(#mf:GetChildren() == #UltMotifs.Runs("Bell") + 1, "an emblem is one frame per run of pixels (plus its square constraint)")
@@ -3413,9 +3404,9 @@ do
 		DuelConfig.Art.V2[16] = nil
 		SpriteSet.Reset()
 	end
-	-- ODO, BRAKKA, MARLO, PIP, VESPER, SEIRYU, RIME, TINK and GANTO: every animation drawn anew, all of it on once the sheets are uploaded
+	-- ODO, BRAKKA, AUREL, MARLO, PIP, VESPER, SEIRYU, RIME, TINK and GANTO: every animation drawn anew, all of it on once the sheets are uploaded
 	SpriteSet.Sheet2.Fighters[3] = realThree -- (GANTO himself, not the made-up one)
-	for n, sheets in pairs({ [3] = 3, [4] = 3, [5] = 3, [6] = 4, [7] = 3, [9] = 4, [11] = 4, [13] = 3, [17] = 4 }) do
+	for n, sheets in pairs({ [3] = 3, [4] = 3, [5] = 3, [6] = 4, [7] = 3, [9] = 4, [11] = 4, [12] = 3, [13] = 3, [17] = 4 }) do
 		local who, zero, ids = DuelConfig.Roster[n].Name, table.create(sheets, 0), {}
 		for i = 1, sheets do ids[i] = 570 + i end
 		DuelConfig.Art.V2[n] = { Sheets = REAL_V2[n].Sheets, New = zero }
@@ -3439,6 +3430,7 @@ do
 		local list = env.require(RS.Duels.Abilities).List[who]
 		local blows = {
 			BRAKKA = { { set.Anims.ability_2 or set.Anims.special2, { 5, 6 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 7 }, U.Startup, U.Steps } },
+			AUREL = { { set.Anims.ability_2 or set.Anims.special2, { 5, 6 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 7 }, U.Startup, U.Steps } },
 			ODO = { { set.Anims.ability_1 or set.Anims.special1, { 3 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 5 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 7 }, U.Startup, U.Steps } },
 			MARLO = { { set.Anims.ability_1 or set.Anims.special1, { 3 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 3, 6 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 7 }, U.Startup, U.Steps } },
 			PIP = { { set.Anims.ability_1 or set.Anims.special1, { 4 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 3 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 3 }, U.Startup, U.Steps } },
@@ -4537,7 +4529,7 @@ do
 	check(DuelConfig.Moves.Dash == nil and DuelConfig.Moves.Wave == nil and DuelConfig.Moves.Rise ~= nil, "the shared dash and wave are gone; RISE stays as Knockout's recovery")
 	-- the brief's names, Q then E
 	local BRIEF = { VOLT = "OVERCLOCK|VISOR BEAM", GANTO = "TEMPLE RUSH|RISING PRAYER", ODO = "VINE HOOK|STAFF VAULT", BRAKKA = "FULL CARVE|SPARK DRAG", SEIRYU = "SCROLL SEAL|SAGE ASCENT",
-		MARLO = "FIRESTARTER|CURB SLIDE", NYX = "SIGNAL PULSE|STATIC HOP", LIN = "CHARM TOSS|LOTUS PALM", TINK = "PISTON PUNCH|ROCKET GAUNTLETS", AUREL = "SUNWING LUNGE|RADIANT ARC", PIP = "INKBLOT|CHAPTER RUSH",
+		MARLO = "FIRESTARTER|CURB SLIDE", NYX = "SIGNAL PULSE|STATIC HOP", LIN = "CHARM TOSS|LOTUS PALM", TINK = "PISTON PUNCH|ROCKET GAUNTLETS", AUREL = "SUNWING DIVE|FEATHER GUARD", PIP = "INKBLOT|CHAPTER RUSH",
 		GRIMHOLD = "SHOCKWAVE|ANVIL DROP", TESSHIN = "IAI FLASH|THREAD CUT", KAGE = "SHADOW STEP|TWIN RISE", VESPER = "KNIFE FAN|DUSK STEP" }
 	local named = true
 	for _, r in ipairs(DuelConfig.Roster) do
@@ -4600,9 +4592,6 @@ do
 				if not m.Counter then
 					local gap = ({ Q_ODO = 6, Q_PIP = 9, Q_SEIRYU = 4.5, E_SEIRYU = 5, E_GRIMHOLD = 5, Q_VESPER = 7, E_VESPER = 4, Q_NYX = 8, E_VOLT = 8 })[m.Key] or 2.6
 					fresh(r.Name, gap)
-					if m.Key == "E_AUREL" then
-						at(rfoe, 2.6, 4)
-					end
 					check(CombatS.Special(me, slot, 1), m.Key .. " starts")
 					if m.Charge then
 						E.__STEP(0.3)
@@ -4676,6 +4665,53 @@ do
 	E.__STEP(0.5)
 	check(lost() >= 11 and rfoe.AssemblyLinearVelocity.Y ~= 0, "SPARK DRAG: the low cut, then up they go (" .. lost() .. ")")
 	check(DuelConfig.Ultimates.BRAKKA.Steps[3].Hit.Look == "Heirloom" and DuelConfig.Ultimates.BRAKKA.Steps[3].Hit.Final, "HEIRLOOM ends in his grandmother's cleaver")
+	-- SUNWING DIVE: up on his wings, down in front of them, and only then the blow
+	fresh("AUREL", 6)
+	CombatS.Special(me, 1, 1)
+	do
+		local kicks, tops, vy, kicked = MovesS.Kicks("Q_AUREL"), 0, 0, 0
+		for _ = 1, 60 do
+			local age = DuelConfig.Now() - me:GetAttribute("ActionAt")
+			local go = me:GetAttribute("Action") == "attack"
+			local v = go and MovesS.Rush("Q_AUREL", age, MovesS.Ahead(rme, 1, { foe })) or 0
+			if go and kicks[kicked + 1] and age >= kicks[kicked + 1][1] then
+				kicked += 1
+				vy = kicks[kicked][2]
+			end
+			local y = math.max(0, rme.Position.Y - DuelConfig.RootHeight() + vy / 60)
+			vy = y > 0 and vy - DuelConfig.Move.Gravity / 60 or 0
+			tops = math.max(tops, y)
+			if y > 1 then
+				check(lost() == 0 or kicked == 3, "no blow while he climbs")
+			end
+			at(rme, hx(rme) + v / 60, y)
+			E.__STEP(1 / 60)
+		end
+		check(kicked == 3 and tops > 1.5 and tops < 5 and lost() >= 10 and hx(rme) < hx(rfoe), "SUNWING DIVE: two beats up, a dive, and it lands in front of them (" .. string.format("%.1f", tops) .. " up, " .. lost() .. " damage)")
+	end
+	-- FEATHER GUARD: the closed wings take one hit, then open on both sides
+	fresh("AUREL", 2)
+	CombatS.Attack(foe, -1)
+	E.__STEP(0.03)
+	CombatS.Special(me, 2, 1)
+	E.__STEP(0.2)
+	check(me:GetAttribute("Health") < CB.MaxHealth and me:GetAttribute("Action") == "attack" and (me:GetAttribute("ArmourAt") or 0) > 0, "FEATHER GUARD: the wings take one hit")
+	E.__STEP(0.45)
+	check(lost() >= 11, "...then burst open, and the cut lands too (" .. lost() .. ")")
+	fresh("AUREL", 2)
+	at(rfoe, -2.6)
+	CombatS.Special(me, 2, 1)
+	E.__STEP(0.4)
+	check(lost() > 0 and lost() < 10, "FEATHER GUARD hits behind him too, but only with the wings (" .. lost() .. ")")
+	-- he flies in: from above, on the floor by the time he kneels, gone when it ends
+	do
+		local EntM = env.require(cfolder.Entrance)
+		local set = { Anims = { intro = { Frames = { { 1, 1 }, { 1, 2 } }, Durations = { 1, 0.9 }, Fps = 8 } } }
+		local a, b, c = EntM.Drawn(set, -0.2, "AUREL"), EntM.Drawn(set, 0.5, "AUREL"), EntM.Drawn(set, 1, "AUREL")
+		check(a and b and c and a.Y >= 8 and b.Y > 0 and b.Y < a.Y and b.X < a.X and c.Y == 0 and c.X == 0 and EntM.Drawn(set, 0.5, "KODI").Y == 0, "AUREL flies in from above and is on his spot when he kneels; nobody else's drawn entrance moves")
+		local fly = DuelConfig.Entrances.AUREL.Fly
+		check(fly[1][3] >= 8 and fly[#fly][2] == 0 and fly[#fly][3] == 0 and fly[#fly][1] < 1.2, "AUREL's entrance starts high and ends on his spot")
+	end
 	-- a grab goes through armour
 	fresh("KODI", 2)
 	CombatS.Special(me, 2, 1)
@@ -4942,7 +4978,7 @@ do
 	-- CPU: uses each ability where it makes sense
 	check(SparringS.Fits(ID.VOLT, 2, 8, false, false) and not SparringS.Fits(ID.VOLT, 2, 2, false, false), "CPU: the beam from afar, not up close")
 	check(not SparringS.Fits(ID.LIN, 2, 2, false, false) and SparringS.Fits(ID.LIN, 2, 2, false, true), "CPU: a counter only in answer to an attack")
-	check(SparringS.Fits(ID.AUREL, 2, 4, true, false) and not SparringS.Fits(ID.AUREL, 2, 4, false, false), "CPU: the anti-air for someone in the air")
+	check(SparringS.Fits(ID.BRAKKA, 2, 4, true, false) and not SparringS.Fits(ID.BRAKKA, 2, 4, false, false), "CPU: the anti-air for someone in the air")
 	Net.OnServerEvent:Fire(p1, "Leave")
 	E.__STEP(0.6)
 	DuelConfig.Security.MaxSpeed = keepSpeed
@@ -6084,10 +6120,7 @@ do
 	local _, _, idle = SS.Rect(set, sheet2.Fighters[5].Anims.idleA, 1, false)
 	check(right.X < 0 and left.X > 0 and idle.X > 0, "a Flip animation is mirrored when facing right (and drawn as is facing left)")
 	local u = DuelConfig.Ultimates.AUREL
-	check((u.Jump or 0) == 0 and u.Drive[1][3] >= 6, "AUREL's ultimate: a dash along the ground, no jump")
-	local loop = sheet2.Fighters[12] and sheet2.Fighters[12].Anims.ult_loop
-	local dodge = sheet2.Fighters[12].Anims.dodge_forward
-	check(loop and loop.Frames[1][2] == dodge.Frames[2][2], "AUREL's ultimate dashes with his dash frames (not the jump's)")
+	check((u.Jump or 0) == 0 and u.Drive[1][3] >= 6 and #u.Steps == 3 and u.Steps[3].Hit.Final and u.Steps[3].Hit.Look == "Dawn", "DAWNBREAKER: a rush on the wing, two cuts, and the dawn at the end")
 end
 
 -- COSMETICS, BUNDLES, THE SEASON, THE CLUB (monetisation phases 1-8): every flow, with ids still 0

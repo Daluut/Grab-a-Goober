@@ -111,13 +111,22 @@ function Entrance.Clock(model)
 end
 
 -- the drawn entrance, if this set has one (never longer than the time there is)
-function Entrance.Drawn(set, t)
+function Entrance.Drawn(set, t, name)
 	local def = set and set.Anims.intro
 	if not def or t >= SpriteSet.Length(def) then
 		return nil
 	end
 	local pose = table.clone(E.Start)
 	pose.Anim, pose.T, pose.Shown = "intro", math.max(t, 0), true
+	local fly = E[name] and E[name].Fly -- (one who comes from above: AUREL)
+	for i = 2, fly and #fly or 0 do
+		local a, b = fly[i - 1], fly[i]
+		if pose.T < b[1] then
+			local k = (pose.T - a[1]) / (b[1] - a[1])
+			pose.X, pose.Y = a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k
+			break
+		end
+	end
 	return pose
 end
 
@@ -126,10 +135,10 @@ function Entrance.For(model, set)
 	if not t then
 		return nil
 	end
-	if set and set.Anims.intro then
-		return Entrance.Drawn(set, t)
-	end
 	local r = DuelConfig.Roster[model:GetAttribute("FighterId") or 0]
+	if set and set.Anims.intro then
+		return Entrance.Drawn(set, t, r and r.Name)
+	end
 	return r and Entrance.Pose(r.Name, t) or nil
 end
 
