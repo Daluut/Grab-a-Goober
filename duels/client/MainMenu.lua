@@ -109,20 +109,8 @@ function MainMenu.Build(router, stage)
 	self.Mid = mid
 	local show = Kit.place(Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1 }, mid), 0, 0, 640, 360)
 	local function ground()
-		local v = CameraRig.Last or CameraRig.View()
-		local gui = show:FindFirstAncestorOfClass("ScreenGui")
-		local view = workspace.CurrentCamera.ViewportSize
-		local from = show.AbsolutePosition - (gui and gui.AbsolutePosition or Vector2.zero)
-		local u, out = math.max(show.AbsoluteSize.X / 640, 0.01), self.Out or 0
-		local stud = 1 / v.Step
-		local home = ((AT.Ring[1] + AT.Ring[2]) / 2 - 320) * u -- the middle of its ground, from the middle of the screen
-		return {
-			-- (it drifts with the stage; never further, while the camera still comes back from a match)
-			X = view.X / 2 + home - math.clamp(v.CenterX - (v.OriginX or 0), -2.6, 2.6) * stud - from.X,
-			Floor = view.Y / 2 + (v.CenterY - DuelConfig.Arena.FloorY) * stud - from.Y,
-			Stud = stud, Scale = v.Scale / 2,
-			Wall = math.max(3, ((AT.Ring[2] - AT.Ring[1]) / 2 + out) * u / stud - 4.5), -- (room for the camera's drift and a blade)
-		}
+		-- the middle of its ground, from the middle of the screen; room for the camera's drift and a blade
+		return MenuFight.OnStage(show, (AT.Ring[1] + AT.Ring[2]) / 2 - 320, (AT.Ring[2] - AT.Ring[1]) / 2 + (self.Out or 0))
 	end
 	self.Bout = MenuFight.new(show, { Plain = true, Map = ground })
 	self.Show = show

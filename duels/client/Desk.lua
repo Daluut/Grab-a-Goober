@@ -5,7 +5,7 @@
 	their parts and know what they do; this says where they go. The grid is 8 (4 for fine detail), margins 16, gaps 8.
 
 	Desk.Specs[screen] = { Box = "Stage.Box", Put = { { "Name", x, y, w, h, Kids = { ... } } } }   see Phone.lua
-	Page = { { x, y, w, h, Kind, Bar } }   a menu page: the panels behind its parts   Skin = { part = Kind }   Clear = { part }
+	Page = { { x, y, w, h, Kind, Bar } }   a menu page: the panels behind its parts   Skin = { part = Kind }   Clear = { part }   Bare = no dark behind it
 ]]
 local Desk = {}
 
@@ -238,12 +238,12 @@ Desk.Specs = {
 			{ "List.Row#", At = cells(0, 0, 200, 43, 4, 3), Kids = { Accent = { 0, 0, 3, 43 }, Face = { 8, 6, 31, 31 }, Who = { 46, 7, 86, 9 }, Level = { 136, 7, 58, 9 }, Bar = { 46, 20, 148, 5 }, Gift = { 46, 29, 148, 9 } } },
 		},
 	},
-	MapSelect = {
-		Box = "Stage.Box", Away = { "HeadIcon", "TitleSlab", "Rule" }, Page = { { 312, 50, 312, 276 } },
+	MapSelect = { -- (the stage itself is the picture: the plate top left, the row of stages under the floor)
+		Box = "Stage.Box", Away = { "HeadIcon", "TitleSlab", "Rule", "Preview.Big", "Grid.Map_*.Label" }, Page = { { 16, 46, 336, 72 }, { 8, 286, 624, 72 } }, Bare = true,
 		Put = {
-			{ "Title", 16, 14, 420, 26 }, BACK, { "Btn_CONFIRM", 320, 288, 296, 30, Big = true }, { "Hint", 16, 340, 400, 9, Left = true }, { "Grid", 16, 50, 288, 276 },
-			{ "Grid.Map_*", At = cells(0, 0, 92, 88, 6, 3), Kids = { Pic = { 2, 2, 88, 54 }, Label = { 2, 58, 88, 28, Wrap = true } } },
-			{ "Preview", 320, 58, 296, 224, Kids = { Big = { 0, 0, 296, 166 }, MapName = { 0, 174, 296, 17, Left = true }, Tagline = { 0, 196, 296, 12, Left = true, Prose = true }, ArtNote = { 0, 208, 296, 16, Left = true } } },
+			{ "Title", 16, 14, 420, 26 }, BACK, { "Btn_CONFIRM", 504, 291, 124, 38, Big = true }, { "Hint", 16, 340, 400, 9, Left = true }, { "Grid", 12, 291, 488, 38 },
+			{ "Grid.Map_*", At = cells(0, 0, 45, 38, 4, 10), Kids = { Pic = { 2, 2, 41, 34 } } },
+			{ "Preview", 24, 52, 320, 62, Kids = { MapName = { 0, 2, 320, 17, Left = true }, Tagline = { 0, 25, 320, 15, Left = true, Prose = true }, Home = { 0, 47, 320, 9, Left = true }, ArtNote = { 0, 47, 320, 9, Left = true } } },
 		},
 	},
 	Credits = {

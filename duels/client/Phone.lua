@@ -319,7 +319,7 @@ Phone.Specs = {
 			title(), back(), { "Btn_CONFIRM", 396, 306, 236, 50 },
 			{ "Grid", 0, 0, 380, 560, In = "Maps" },
 			{ "Grid.Map_*", At = cells(2, 2, 184, 104, 6, 2), Kids = { Pic = { 0, 0, 184, 66 }, Label = { 2, 68, 180, 34, Wrap = true } } },
-			{ "Preview", 396, 58, 236, 240, Kids = { Big = { 0, 0, 236, 118 }, MapName = { 0, 124, 236, 36, Left = true, Wrap = true }, Tagline = { 0, 168, 236, 70, Wrap = true, Left = true } } },
+			{ "Preview", 396, 58, 236, 240, Kids = { Big = { 0, 0, 236, 118 }, MapName = { 0, 124, 236, 36, Left = true, Wrap = true }, Tagline = { 0, 168, 236, 40, Wrap = true, Left = true }, Home = { 0, 212, 236, 28, Wrap = true, Left = true } } },
 		},
 	},
 	Party = {
@@ -513,7 +513,7 @@ function Phone.Page(S, box, spec)
 		page.Visible = true
 		if not child(page, "Shade") then
 			Kit.canvas(page, Phone.W, Phone.H)
-			Kit.make("Frame", { Name = "Shade", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.45, Position = UDim2.fromScale(-1.5, -1), Size = UDim2.fromScale(4, 3) }, page)
+			Kit.make("Frame", { Name = "Shade", Visible = not spec.Bare, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.45, Position = UDim2.fromScale(-1.5, -1), Size = UDim2.fromScale(4, 3) }, page)
 			S.Sheet = Kit.make("Frame", { Name = "Sheet", BackgroundTransparency = 1 }, page)
 			for i, d in ipairs(spec.Page) do
 				local f = Kit.panel(S.Sheet, { Name = "Panel" .. i, Kind = d[5], Bar = d[6] and C[d[6]] })

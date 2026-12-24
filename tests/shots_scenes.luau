@@ -177,6 +177,24 @@ scene("menus", function()
 		end
 	end
 end)
+scene("map select", function()
+	local M = env.require(cfolder.Menu)
+	M.Chosen, M.Opponent = 9, 5
+	for _, v in ipairs({ { 1920, 1080, "" }, { 2560, 1080, "_wide" }, { 1024, 768, "_43" } }) do
+		E.__VIEWPORT(v[1], v[2])
+		go("MapSelect")
+		E.__STEP(0.8)
+		local s = M.Screens.MapSelect
+		for i, at in ipairs(v[3] == "" and { 1, 4, 5, #s.Entries } or { 2 }) do
+			s:SetCursor(at)
+			E.__STEP(0.5)
+			shot("87_map" .. v[3] .. "_" .. i)
+		end
+		go("Main")
+		E.__STEP(0.6)
+	end
+	E.__VIEWPORT(1920, 1080)
+end)
 scene("home season", function() -- the home page while a season runs
 	seasonOn(22640, false)
 	go("Main")

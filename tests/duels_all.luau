@@ -24472,7 +24472,7 @@ return Cutscene
 	their parts and know what they do; this says where they go. The grid is 8 (4 for fine detail), margins 16, gaps 8.
 
 	Desk.Specs[screen] = { Box = "Stage.Box", Put = { { "Name", x, y, w, h, Kids = { ... } } } }   see Phone.lua
-	Page = { { x, y, w, h, Kind, Bar } }   a menu page: the panels behind its parts   Skin = { part = Kind }   Clear = { part }
+	Page = { { x, y, w, h, Kind, Bar } }   a menu page: the panels behind its parts   Skin = { part = Kind }   Clear = { part }   Bare = no dark behind it
 ]]
 local Desk = {}
 
@@ -24705,12 +24705,12 @@ Desk.Specs = {
 			{ "List.Row#", At = cells(0, 0, 200, 43, 4, 3), Kids = { Accent = { 0, 0, 3, 43 }, Face = { 8, 6, 31, 31 }, Who = { 46, 7, 86, 9 }, Level = { 136, 7, 58, 9 }, Bar = { 46, 20, 148, 5 }, Gift = { 46, 29, 148, 9 } } },
 		},
 	},
-	MapSelect = {
-		Box = "Stage.Box", Away = { "HeadIcon", "TitleSlab", "Rule" }, Page = { { 312, 50, 312, 276 } },
+	MapSelect = { -- (the stage itself is the picture: the plate top left, the row of stages under the floor)
+		Box = "Stage.Box", Away = { "HeadIcon", "TitleSlab", "Rule", "Preview.Big", "Grid.Map_*.Label" }, Page = { { 16, 46, 336, 72 }, { 8, 286, 624, 72 } }, Bare = true,
 		Put = {
-			{ "Title", 16, 14, 420, 26 }, BACK, { "Btn_CONFIRM", 320, 288, 296, 30, Big = true }, { "Hint", 16, 340, 400, 9, Left = true }, { "Grid", 16, 50, 288, 276 },
-			{ "Grid.Map_*", At = cells(0, 0, 92, 88, 6, 3), Kids = { Pic = { 2, 2, 88, 54 }, Label = { 2, 58, 88, 28, Wrap = true } } },
-			{ "Preview", 320, 58, 296, 224, Kids = { Big = { 0, 0, 296, 166 }, MapName = { 0, 174, 296, 17, Left = true }, Tagline = { 0, 196, 296, 12, Left = true, Prose = true }, ArtNote = { 0, 208, 296, 16, Left = true } } },
+			{ "Title", 16, 14, 420, 26 }, BACK, { "Btn_CONFIRM", 504, 291, 124, 38, Big = true }, { "Hint", 16, 340, 400, 9, Left = true }, { "Grid", 12, 291, 488, 38 },
+			{ "Grid.Map_*", At = cells(0, 0, 45, 38, 4, 10), Kids = { Pic = { 2, 2, 41, 34 } } },
+			{ "Preview", 24, 52, 320, 62, Kids = { MapName = { 0, 2, 320, 17, Left = true }, Tagline = { 0, 25, 320, 15, Left = true, Prose = true }, Home = { 0, 47, 320, 9, Left = true }, ArtNote = { 0, 47, 320, 9, Left = true } } },
 		},
 	},
 	Credits = {
@@ -29293,20 +29293,8 @@ function MainMenu.Build(router, stage)
 	self.Mid = mid
 	local show = Kit.place(Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1 }, mid), 0, 0, 640, 360)
 	local function ground()
-		local v = CameraRig.Last or CameraRig.View()
-		local gui = show:FindFirstAncestorOfClass("ScreenGui")
-		local view = workspace.CurrentCamera.ViewportSize
-		local from = show.AbsolutePosition - (gui and gui.AbsolutePosition or Vector2.zero)
-		local u, out = math.max(show.AbsoluteSize.X / 640, 0.01), self.Out or 0
-		local stud = 1 / v.Step
-		local home = ((AT.Ring[1] + AT.Ring[2]) / 2 - 320) * u -- the middle of its ground, from the middle of the screen
-		return {
-			-- (it drifts with the stage; never further, while the camera still comes back from a match)
-			X = view.X / 2 + home - math.clamp(v.CenterX - (v.OriginX or 0), -2.6, 2.6) * stud - from.X,
-			Floor = view.Y / 2 + (v.CenterY - DuelConfig.Arena.FloorY) * stud - from.Y,
-			Stud = stud, Scale = v.Scale / 2,
-			Wall = math.max(3, ((AT.Ring[2] - AT.Ring[1]) / 2 + out) * u / stud - 4.5), -- (room for the camera's drift and a blade)
-		}
+		-- the middle of its ground, from the middle of the screen; room for the camera's drift and a blade
+		return MenuFight.OnStage(show, (AT.Ring[1] + AT.Ring[2]) / 2 - 320, (AT.Ring[2] - AT.Ring[1]) / 2 + (self.Out or 0))
 	end
 	self.Bout = MenuFight.new(show, { Plain = true, Map = ground })
 	self.Show = show
@@ -29754,10 +29742,10 @@ return MainMenu
 ]==],
 ["MapSelect"] = [==[--[[
 	MAP SELECT  (StarterPlayerScripts.Duels.MapSelect)   choose the stage for VS CPU or TRAINING
-	Comes after both fighter picks. A grid of every fight stage plus RANDOM (TRAINING also offers the
-	PRACTICE HALL, first). The big preview on the right shows the highlighted stage: its thumbnail once one is
-	uploaded (Maps/<Id>.lua Preview.Thumb), until then its palette drawn as bands, with a note that its art is
-	not finished. CONFIRM sends the choice to the server, which checks it against the Maps registry.
+	Comes after both fighter picks. On a computer the whole screen IS the stage under the cursor, alive (ArenaView), with
+	your fighter and the rival already standing on it; its name, what it is and whose home it is stand on a plate, and every
+	fight stage plus RANDOM (TRAINING also offers the PRACTICE HALL, first) is a picture in one row at the bottom.
+	A phone keeps a page of its own (Phone.Specs): big cards and a still picture, nothing rebuilt behind them. CONFIRM sends the choice to the server, which checks it against the Maps registry.
 	Keys: arrows / WASD / D-pad move, Enter / Z / A confirm, Esc / Backspace / B back to the fighter pick.
 
 	MapSelect.Build(router, stage, net) -> screen object (OnShow(intent), OnKey(key), Step(now))
@@ -29771,7 +29759,12 @@ local Scenery = require(RS.Duels:WaitForChild("Scenery"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
+local PixelWord = require(script.Parent:WaitForChild("PixelWord"))
+local ArenaView = require(script.Parent:WaitForChild("ArenaView"))
+local MenuFight = require(script.Parent:WaitForChild("MenuFight"))
+
 local MapSelect = {}
+local SETTLE = 0.12 -- seconds the cursor rests before the stage behind changes (running along the row builds nothing)
 local C = Kit.C
 local COLS = 3
 
@@ -29836,7 +29829,18 @@ function MapSelect.Build(router, stage, net)
 	local tagL = Kit.text(side, { Name = "Tagline", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.71), Size = UDim2.fromScale(1, 0.06) })
 	local noteL = Kit.text(side, { Name = "ArtNote", Text = "", TextColor3 = C.Gold, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.8), Size = UDim2.fromScale(1, 0.12) })
 	local hint = Kit.text(box, { Name = "Hint", Text = "ENTER  CONFIRM     BKSP  BACK", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.03, 0.9), Size = UDim2.fromScale(0.4, 0.045) })
-	Kit.cap(tagL, 20)
+	local homeL = Kit.text(side, { Name = "Home", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.8), Size = UDim2.fromScale(1, 0.06) })
+	-- (computer) RANDOM: the stage goes dark behind a big question mark; the two fighters on the floor
+	local dark = Kit.make("Frame", { Name = "Mystery", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(3, 3), Visible = false, ZIndex = 0 }, stage)
+	local spot = Kit.make("Frame", { Name = "Mark", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5) }, dark)
+	local mark = PixelWord.New(spot, 1)
+	mark:Set("?", C.Gold)
+	local show = Kit.make("Frame", { Name = "Show", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 0 }, stage)
+	self.Pair = MenuFight.new(show, { Plain = true, Still = true, Map = function()
+		return MenuFight.OnStage(show, 0, 250)
+	end })
+	self.Dark, self.Show = dark, show
+	Kit.cap(tagL, 40)
 	Kit.cap(noteL, 18)
 	Kit.cap(hint, 20)
 	local confirm = Kit.make("TextButton", { Name = "Btn_CONFIRM", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Gold, Position = UDim2.fromScale(0.74, 0.885), Size = UDim2.fromScale(0.23, 0.08) }, box)
@@ -29912,6 +29916,8 @@ function MapSelect.Build(router, stage, net)
 			big = preview(bigHolder, e.Map, "Stage", 2)
 			nameL.Text = e.Map.Name
 			tagL.Text = string.upper(e.Map.Tagline or "")
+			local home = e.Map.Home or {}
+			homeL.Text = #home > 0 and "HOME OF " .. table.concat(home, ", ") or ""
 			local art = (tonumber(Maps.Layout(e.Map).Atlas) or 0) > 0
 			noteL.Text = art and "" or "ART IN PROGRESS: STAND-IN SCENERY UNTIL THIS STAGE'S PAINTED ART IS UPLOADED."
 		else
@@ -29919,8 +29925,10 @@ function MapSelect.Build(router, stage, net)
 			Kit.text(big, { Name = "Mark", Text = "?", TextColor3 = C.Gold, Position = UDim2.fromScale(0.4, 0.2), Size = UDim2.fromScale(0.2, 0.6) })
 			nameL.Text = "RANDOM"
 			tagL.Text = "ANY OF THE FIGHT STAGES"
+			homeL.Text = ""
 			noteL.Text = ""
 		end
+		self.MovedAt = quiet and 0 or os.clock()
 		if not quiet then
 			UISound.Play("Hover")
 		end
@@ -29928,7 +29936,7 @@ function MapSelect.Build(router, stage, net)
 
 	function self:Move(dx, dy)
 		local n = #self.Entries
-		local i = self.Cursor + dx + dy * COLS
+		local i = self.Cursor + dx + dy * (Kit.Compact() and COLS or 0) -- (a computer has them in one row)
 		if i < 1 or i > n then
 			i = dy ~= 0 and self.Cursor or ((i - 1) % n + 1)
 		end
@@ -29952,12 +29960,29 @@ function MapSelect.Build(router, stage, net)
 
 	function self:Back()
 		UISound.Play("Back")
+		if self.Was and self.Was ~= ArenaView.MapId() then
+			ArenaView.Build(self.Was) -- (the menus' own stage again)
+		end
 		router.Go("Select", self.Intent)
 	end
 
 	function self:OnShow(intent)
 		self.Intent = intent == "trainvs" and "trainvs" or "cpuvs"
 		self.Locked = false
+		self.Was = ArenaView.MapId()
+		if not self.Loaded and not Kit.Compact() then -- (every stage's picture, before the cursor gets there)
+			self.Loaded = true
+			task.spawn(function()
+				local list = {}
+				for _, m in ipairs(Maps.List({ Training = true })) do
+					table.insert(list, "rbxassetid://" .. tostring(Maps.Layout(m).Atlas or 0))
+				end
+				pcall(function()
+					game:GetService("ContentProvider"):PreloadAsync(list)
+				end)
+			end)
+		end
+		self.Pair:Start(router.Chosen, router.Opponent)
 		self.Entries = entries(self.Intent)
 		rebuild()
 		local start = 1
@@ -29989,7 +30014,29 @@ function MapSelect.Build(router, stage, net)
 		end
 	end
 
+	-- the stage under the cursor, for real, behind the page (a computer only)
+	local function live(now)
+		local desk = not Kit.Compact()
+		stage.Parent.BackgroundTransparency = desk and 1 or 0.35
+		-- (on a squarer screen the floor lies behind the row of stages: nobody stands there then)
+		show.Visible = desk and MenuFight.OnStage(show, 0, 250).Floor <= 288 * Kit.Theme.U
+		local e = self.Entries[self.Cursor]
+		dark.Visible = desk and e ~= nil and e.Map == nil
+		if not desk or not e then
+			return
+		end
+		if dark.Visible then
+			local u = Kit.Theme.U
+			spot.Size = UDim2.fromOffset(90 * u, 120 * u)
+			mark:Fit()
+		elseif e.Id ~= ArenaView.MapId() and os.clock() - (self.MovedAt or 0) >= SETTLE and not self.Locked then
+			ArenaView.Build(e.Id)
+		end
+		self.Pair:Step(now)
+	end
+
 	function self:Step(now)
+		live(now)
 		local t = self.Tiles[self.Cursor]
 		if t and not self.Locked then
 			t.Edge.Thickness = (math.floor(now * 4) % 2 == 0) and 4 or 6 -- the cursor pulses in two hard steps
@@ -31800,6 +31847,9 @@ return Menu
 	opts.Map = function() -> { X, Floor, Stud, Scale, Wall } puts the bout on a real map: where stud 0 and the floor are in
 	the parent (pixels), pixels per stud, pixels per picture pixel, how far (studs) they may go. The fighters then have the
 	size they have in a match, and their feet stay on the map's floor.
+	opts.Still: they only stand there, breathing (the stage pick)
+	MenuFight.OnStage(frame, dx, half) -> such a table for the stage behind the menus: dx = UI pixels from the middle of the
+	screen, half = half the ground's width in UI pixels
 	f:Start(a, b)                      new bout (nil = random)     f:Step(now)   every frame
 	f.A, f.B, f.Odds (= { a%, b% })    the current bout
 	MenuFight.Sim.new(a, b, oddsA, seed)  the bout itself, no drawing: sim:Update(dt), sim.Winner (1 | 2),
@@ -31811,6 +31861,8 @@ local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
 local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+
+local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 
 local MenuFight = {}
 MenuFight.__index = MenuFight
@@ -32339,6 +32391,22 @@ local function frameOf(ch, anim, t)
 end
 
 
+function MenuFight.OnStage(show, dx, half)
+	local v = CameraRig.Last or CameraRig.View()
+	local gui = show:FindFirstAncestorOfClass("ScreenGui")
+	local view = workspace.CurrentCamera.ViewportSize
+	local from = show.AbsolutePosition - (gui and gui.AbsolutePosition or Vector2.zero)
+	local u = math.max(show.AbsoluteSize.X / 640, 0.01)
+	local stud = 1 / v.Step
+	return {
+		-- (it drifts with the stage; never further, while the camera still comes back from a match)
+		X = view.X / 2 + dx * u - math.clamp(v.CenterX - (v.OriginX or 0), -2.6, 2.6) * stud - from.X,
+		Floor = view.Y / 2 + (v.CenterY - DuelConfig.Arena.FloorY) * stud - from.Y,
+		Stud = stud, Scale = v.Scale / 2,
+		Wall = math.max(3, half * u / stud - 4.5),
+	}
+end
+
 -- opts: Plain, Bars; Calls (with Plain: K.O. is still called); Rate (how fast it plays), Hold (seconds between the K.O.
 -- and the next bout); Pick() -> a, b, opts for Sim.new (who fights next); Four (made for 2V2 as well); Lift (0..1: jumps drawn this much of their height, for a low window); Z (added to ZIndex)
 function MenuFight.new(parent, opts)
@@ -32347,6 +32415,7 @@ function MenuFight.new(parent, opts)
 	self.Rate, self.Hold, self.Pick, self.Calls = opts and opts.Rate or 1, opts and opts.Hold or 4, opts and opts.Pick, opts and opts.Calls or false
 	self.Plain = opts and opts.Plain or false -- just the fight: no health bars, odds, combo counts or call-outs
 	self.Map = opts and opts.Map
+	self.Still = opts and opts.Still or false
 	self.Bars = opts and opts.Bars or false -- (with Plain) health bars after all, each on a dark plate
 	local C = Kit.C
 	self.Frame = Kit.make("Frame", { Name = "Bout", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, parent)
@@ -32524,7 +32593,11 @@ function MenuFight:Step(now)
 	local function at(x, y, body)
 		return M and UDim2.fromOffset(M.X + x * M.Stud, M.Floor - y * M.Stud) or UDim2.fromScale(sx(x), sy(y, body))
 	end
-	sim:Update(dt)
+	if self.Still then
+		sim.T += dt
+	else
+		sim:Update(dt)
+	end
 	self:react()
 	local T = sim.T
 	-- after the K.O.: the winner is named, then a new pair
@@ -34550,7 +34623,7 @@ Phone.Specs = {
 			title(), back(), { "Btn_CONFIRM", 396, 306, 236, 50 },
 			{ "Grid", 0, 0, 380, 560, In = "Maps" },
 			{ "Grid.Map_*", At = cells(2, 2, 184, 104, 6, 2), Kids = { Pic = { 0, 0, 184, 66 }, Label = { 2, 68, 180, 34, Wrap = true } } },
-			{ "Preview", 396, 58, 236, 240, Kids = { Big = { 0, 0, 236, 118 }, MapName = { 0, 124, 236, 36, Left = true, Wrap = true }, Tagline = { 0, 168, 236, 70, Wrap = true, Left = true } } },
+			{ "Preview", 396, 58, 236, 240, Kids = { Big = { 0, 0, 236, 118 }, MapName = { 0, 124, 236, 36, Left = true, Wrap = true }, Tagline = { 0, 168, 236, 40, Wrap = true, Left = true }, Home = { 0, 212, 236, 28, Wrap = true, Left = true } } },
 		},
 	},
 	Party = {
@@ -34744,7 +34817,7 @@ function Phone.Page(S, box, spec)
 		page.Visible = true
 		if not child(page, "Shade") then
 			Kit.canvas(page, Phone.W, Phone.H)
-			Kit.make("Frame", { Name = "Shade", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.45, Position = UDim2.fromScale(-1.5, -1), Size = UDim2.fromScale(4, 3) }, page)
+			Kit.make("Frame", { Name = "Shade", Visible = not spec.Bare, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.45, Position = UDim2.fromScale(-1.5, -1), Size = UDim2.fromScale(4, 3) }, page)
 			S.Sheet = Kit.make("Frame", { Name = "Sheet", BackgroundTransparency = 1 }, page)
 			for i, d in ipairs(spec.Page) do
 				local f = Kit.panel(S.Sheet, { Name = "Panel" .. i, Kind = d[5], Bar = d[6] and C[d[6]] })
@@ -36287,7 +36360,7 @@ local GLYPH = {
 	["S"] = "7CC6C07C06C67C", ["T"] = "7E181818181818", ["U"] = "C6C6C6C6C6C67C", ["V"] = "C6C6C6EE7C3810", ["W"] = "D6D6D6D6FEEE44", ["X"] = "C6C66C386CC6C6",
 	["Y"] = "6666663C181818", ["Z"] = "FE0E1C3870E0FE", ["0"] = "384CC6C6C66438", ["1"] = "1838181818187E", ["2"] = "7CC60E3C78E0FE", ["3"] = "7E0C183C06C67C",
 	["4"] = "1C3C6CCCFE0C0C", ["5"] = "FCC0FC0606C67C", ["6"] = "3C60C0FCC6C67C", ["7"] = "FEC60C18303030", ["8"] = "78C4E4789E867C", ["9"] = "7CC6C67E060C78",
-	["."] = "00000000003030", ["!"] = "38383830300030",
+	["."] = "00000000003030", ["!"] = "38383830300030", ["?"] = "7CFEC60C380038",
 }
 local TONE = { 1, 1, 2, 2, 2, 3, 3 } -- row by row, from the top
 local GAP = 4 -- a space
@@ -50251,6 +50324,22 @@ check(mgui.Grid:FindFirstChild("Thumb", true) ~= nil or mgui.Grid:FindFirstChild
 	ms:OnKey(E.Enum.KeyCode.Right)
 	local pickId = ms.Entries[ms.Cursor].Id
 	check(mgui.Preview.MapName.Text == MapsS.Get(pickId).Name, "the preview follows the cursor")
+	E.__STEP(0.3)
+	local AVm = env.require(cfolder.ArenaView)
+	check(AVm.MapId() == pickId and mgui.Parent.Show.Visible and ms.Pair.A == 2 and ms.Pair.B == 6, "the stage under the cursor is the real one behind the page, with both fighters on it")
+	check(#ms.Pair.Sim.Events == 0 and ms.Pair.Sim.F[1].Act == "idle", "they only stand there")
+	ms:SetCursor(#ms.Entries)
+	E.__STEP(0.3)
+	check(mgui.Parent.Mystery.Visible and AVm.MapId() == pickId and mgui.Preview.Home.Text == "", "RANDOM: a question mark over the dark stage")
+	ms:SetCursor(table.find((function()
+		local ids = {}
+		for i, e in ipairs(ms.Entries) do
+			ids[i] = e.Id
+		end
+		return ids
+	end)(), pickId))
+	E.__STEP(0.3)
+	check(mgui.Preview.Home.Text:find("HOME OF", 1, true) == 1, "whose home the stage is")
 	ms:OnKey(E.Enum.KeyCode.Return)
 	E.__STEP(1)
 	check(mfolder(p1):GetAttribute("MapId") == pickId and MM.Cpu(MM.Of(p1)):GetAttribute("FighterId") == 6 and MenuC.LastMap == pickId, "confirming starts VS CPU on that stage against the picked opponent")
@@ -50261,8 +50350,12 @@ check(mgui.Grid:FindFirstChild("Thumb", true) ~= nil or mgui.Grid:FindFirstChild
 	MenuC.Picked(6, "trainvs")
 	E.__STEP(1)
 	check(MenuC.Current == "MapSelect" and ms.Entries[1].Id == "PracticeHall" and #ms.Entries == 10, "TRAINING offers the practice hall first")
+	local before = AVm.MapId()
+	ms:SetCursor(3)
+	E.__STEP(0.3)
 	ms:OnKey(E.Enum.KeyCode.Backspace)
 	E.__STEP(1)
+	check(AVm.MapId() == before, "BACK: the menus' own stage again")
 	check(MenuC.Current == "Select" and MenuC.Screens.Select.Intent == "trainvs", "BACK returns to the opponent pick")
 	MenuC.Go("Main")
 	E.__STEP(1)

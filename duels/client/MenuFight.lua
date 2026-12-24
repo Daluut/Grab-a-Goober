@@ -15,6 +15,9 @@
 	opts.Map = function() -> { X, Floor, Stud, Scale, Wall } puts the bout on a real map: where stud 0 and the floor are in
 	the parent (pixels), pixels per stud, pixels per picture pixel, how far (studs) they may go. The fighters then have the
 	size they have in a match, and their feet stay on the map's floor.
+	opts.Still: they only stand there, breathing (the stage pick)
+	MenuFight.OnStage(frame, dx, half) -> such a table for the stage behind the menus: dx = UI pixels from the middle of the
+	screen, half = half the ground's width in UI pixels
 	f:Start(a, b)                      new bout (nil = random)     f:Step(now)   every frame
 	f.A, f.B, f.Odds (= { a%, b% })    the current bout
 	MenuFight.Sim.new(a, b, oddsA, seed)  the bout itself, no drawing: sim:Update(dt), sim.Winner (1 | 2),
@@ -26,6 +29,8 @@ local Sheet = require(RS.Duels:WaitForChild("DuelSheet"))
 local SpriteSet = require(RS.Duels:WaitForChild("SpriteSet"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+
+local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 
 local MenuFight = {}
 MenuFight.__index = MenuFight
@@ -554,6 +559,22 @@ local function frameOf(ch, anim, t)
 end
 
 
+function MenuFight.OnStage(show, dx, half)
+	local v = CameraRig.Last or CameraRig.View()
+	local gui = show:FindFirstAncestorOfClass("ScreenGui")
+	local view = workspace.CurrentCamera.ViewportSize
+	local from = show.AbsolutePosition - (gui and gui.AbsolutePosition or Vector2.zero)
+	local u = math.max(show.AbsoluteSize.X / 640, 0.01)
+	local stud = 1 / v.Step
+	return {
+		-- (it drifts with the stage; never further, while the camera still comes back from a match)
+		X = view.X / 2 + dx * u - math.clamp(v.CenterX - (v.OriginX or 0), -2.6, 2.6) * stud - from.X,
+		Floor = view.Y / 2 + (v.CenterY - DuelConfig.Arena.FloorY) * stud - from.Y,
+		Stud = stud, Scale = v.Scale / 2,
+		Wall = math.max(3, half * u / stud - 4.5),
+	}
+end
+
 -- opts: Plain, Bars; Calls (with Plain: K.O. is still called); Rate (how fast it plays), Hold (seconds between the K.O.
 -- and the next bout); Pick() -> a, b, opts for Sim.new (who fights next); Four (made for 2V2 as well); Lift (0..1: jumps drawn this much of their height, for a low window); Z (added to ZIndex)
 function MenuFight.new(parent, opts)
@@ -562,6 +583,7 @@ function MenuFight.new(parent, opts)
 	self.Rate, self.Hold, self.Pick, self.Calls = opts and opts.Rate or 1, opts and opts.Hold or 4, opts and opts.Pick, opts and opts.Calls or false
 	self.Plain = opts and opts.Plain or false -- just the fight: no health bars, odds, combo counts or call-outs
 	self.Map = opts and opts.Map
+	self.Still = opts and opts.Still or false
 	self.Bars = opts and opts.Bars or false -- (with Plain) health bars after all, each on a dark plate
 	local C = Kit.C
 	self.Frame = Kit.make("Frame", { Name = "Bout", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, parent)
@@ -739,7 +761,11 @@ function MenuFight:Step(now)
 	local function at(x, y, body)
 		return M and UDim2.fromOffset(M.X + x * M.Stud, M.Floor - y * M.Stud) or UDim2.fromScale(sx(x), sy(y, body))
 	end
-	sim:Update(dt)
+	if self.Still then
+		sim.T += dt
+	else
+		sim:Update(dt)
+	end
 	self:react()
 	local T = sim.T
 	-- after the K.O.: the winner is named, then a new pair

@@ -4133,6 +4133,22 @@ check(mgui.Grid:FindFirstChild("Thumb", true) ~= nil or mgui.Grid:FindFirstChild
 	ms:OnKey(E.Enum.KeyCode.Right)
 	local pickId = ms.Entries[ms.Cursor].Id
 	check(mgui.Preview.MapName.Text == MapsS.Get(pickId).Name, "the preview follows the cursor")
+	E.__STEP(0.3)
+	local AVm = env.require(cfolder.ArenaView)
+	check(AVm.MapId() == pickId and mgui.Parent.Show.Visible and ms.Pair.A == 2 and ms.Pair.B == 6, "the stage under the cursor is the real one behind the page, with both fighters on it")
+	check(#ms.Pair.Sim.Events == 0 and ms.Pair.Sim.F[1].Act == "idle", "they only stand there")
+	ms:SetCursor(#ms.Entries)
+	E.__STEP(0.3)
+	check(mgui.Parent.Mystery.Visible and AVm.MapId() == pickId and mgui.Preview.Home.Text == "", "RANDOM: a question mark over the dark stage")
+	ms:SetCursor(table.find((function()
+		local ids = {}
+		for i, e in ipairs(ms.Entries) do
+			ids[i] = e.Id
+		end
+		return ids
+	end)(), pickId))
+	E.__STEP(0.3)
+	check(mgui.Preview.Home.Text:find("HOME OF", 1, true) == 1, "whose home the stage is")
 	ms:OnKey(E.Enum.KeyCode.Return)
 	E.__STEP(1)
 	check(mfolder(p1):GetAttribute("MapId") == pickId and MM.Cpu(MM.Of(p1)):GetAttribute("FighterId") == 6 and MenuC.LastMap == pickId, "confirming starts VS CPU on that stage against the picked opponent")
@@ -4143,8 +4159,12 @@ check(mgui.Grid:FindFirstChild("Thumb", true) ~= nil or mgui.Grid:FindFirstChild
 	MenuC.Picked(6, "trainvs")
 	E.__STEP(1)
 	check(MenuC.Current == "MapSelect" and ms.Entries[1].Id == "PracticeHall" and #ms.Entries == 10, "TRAINING offers the practice hall first")
+	local before = AVm.MapId()
+	ms:SetCursor(3)
+	E.__STEP(0.3)
 	ms:OnKey(E.Enum.KeyCode.Backspace)
 	E.__STEP(1)
+	check(AVm.MapId() == before, "BACK: the menus' own stage again")
 	check(MenuC.Current == "Select" and MenuC.Screens.Select.Intent == "trainvs", "BACK returns to the opponent pick")
 	MenuC.Go("Main")
 	E.__STEP(1)
