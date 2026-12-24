@@ -221,7 +221,7 @@ Phone.Specs = {
 	Profile = {
 		Box = "Stage.Box",
 		Pages = { Body = { 8, 58, 624, 298, 1316 } },
-		Away = { "HeadIcon" },
+		Away = { "HeadIcon", "Card.Plate.Face" },
 		Put = {
 			title("Head"), back(),
 			{ "Btn_BOARDS", 0, 0, 240, 48, In = "Body", Kids = { Icon = { 10, 12, 24, 24 }, Label = { 42, 14, 190, 20 } } }, { "Btn_REPORT", 248, 0, 184, 48, In = "Body" }, { "Btn_RANK", 440, 0, 184, 48, In = "Body" },
@@ -239,9 +239,9 @@ Phone.Specs = {
 	Shop = {
 		Box = "Stage.Box",
 		Pages = { Tabs = { 4, 58, 146, 246, 648 }, List = { 152, 110, 280, 246, 552 } },
-		Away = { "TitleBanner", "Trim", "Stud", "Foot", "TestTag", "TopBar.Purse.CoinName", "Tab_*.Icon", "Card#.Stud", "Card#.Kind", "Panel.Stud", "Panel.Desc", "Chip_*" }, -- (KIND turns through the kinds)
+		Away = { "TitleBanner", "Trim", "Stud", "Foot", "TestTag", "TopBar.Purse.CoinName", "Btn_BACK.Label", "Tab_*.Icon", "Card#.Stud", "Card#.Kind", "Panel.Stud", "Panel.Desc", "Chip_*" }, -- (KIND turns through the kinds)
 		Put = {
-			{ "Btn_BACK", 584, 4, 48, 48, Kids = { Label = { 8, 14, 32, 20 } } },
+			{ "Btn_BACK", 584, 4, 48, 48, Bare = true },
 			{ "TopBar", 124, 4, 452, 48, Kids = { Purse = { 4, 4, 150, 40, Kids = { Coins = { 32, 11, 114, 18, Left = true } } }, Search = { 160, 0, 288, 48 }, Btn_OWNED = { 28, 54, 420, 48 } } },
 			{ "Tab_*", At = rows(0, 0, 144, 48, 6), In = "Tabs", Flow = true, Kids = { Label = { 2, 16, 140, 16 } } },
 			{ "Load#", At = cells(152, 58, 62, 48, 4, 5), Wrap = true },
@@ -258,7 +258,7 @@ Phone.Specs = {
 			local c, a = box:FindFirstChild("Controls", true), box:FindFirstChild("Access", true)
 			return c and c.Visible and 1000 or (a and a.Visible and 470 or 330)
 		end } },
-		Away = { "HeadIcon", "Hint", "Audio.Level#", "Audio.Stripe#", "Access.Stripe#", "TouchTab.Stripe#", "Controls.Stripe" },
+		Away = { "HeadIcon", "Hint", "Audio.Level#", "Audio.Stripe#", "Audio.Says_*", "Access.Says_*", "TouchTab.Says_*", "Access.Stripe#", "TouchTab.Stripe#", "Controls.Stripe" },
 		Put = {
 			title("Title", 150), back(), { "Btn_RESET", 290, 4, 222, 48 },
 			{ "Tab_AUDIO", 8, 58, 150, 48 }, { "Tab_ACCESS", 166, 58, 150, 48 }, { "Tab_CONTROLS", 324, 58, 150, 48 }, { "Tab_TOUCH", 482, 58, 150, 48 },
@@ -418,7 +418,7 @@ local function build(name, frame, spec, desk)
 	if not box then
 		return nil
 	end
-	local S = { Box = box, Spec = spec, Desk = desk, Was = {}, Order = {}, Pages = {}, Holders = {} }
+	local S = { Box = box, Spec = spec, Desk = desk, Was = {}, Order = {}, Faces = {}, Pages = {}, Holders = {} }
 	local function keep(o)
 		if not S.Was[o] then
 			S.Was[o] = props(o)
@@ -434,6 +434,9 @@ local function build(name, frame, spec, desk)
 		end)
 		S.Pages[id] = page
 		S.Holders[id] = Kit.make("Frame", { Name = "All", BackgroundTransparency = 1 }, page)
+	end
+	if desk and spec.Page then
+		Phone.Page(S, box, spec)
 	end
 	S.Aside = Kit.make("Frame", { Name = "PhoneAside", ZIndex = box:IsA("GuiObject") and box.ZIndex or 1, Visible = false, BackgroundTransparency = 1 }, box)
 	-- one flat list of { Object, x, y, w, h (canvas units), parent's size }
@@ -457,6 +460,10 @@ local function build(name, frame, spec, desk)
 			S.Fixed[fixed] = o -- (its own shape rule would fight the phone place)
 		end
 		size[o] = { w, h }
+		if e.Prose and o:IsA("TextLabel") then -- (the readable font, in this layout)
+			S.Faces[o] = o:GetAttribute("Face") or "auto"
+			Kit.useFace(o, "prose")
+		end
 		table.insert(S.Items, { O = o, X = x, Y = y, W = w, H = h, E = e, In = within, Up = not within and o.Parent or nil })
 		for k, kid in pairs(e.Kids or {}) do
 			for _, c in ipairs(resolve(o, k)) do
@@ -467,9 +474,14 @@ local function build(name, frame, spec, desk)
 				put(c, kid, x, y, w2, h2)
 			end
 		end
-		local label = o:IsA("GuiButton") and child(o, "Label")
+		local label = not e.Bare and o:IsA("GuiButton") and child(o, "Label")
 		if label and not (e.Kids and e.Kids.Label) then
-			put(label, { Wrap = e.Wrap }, w * 0.04, h * (e.Wrap and 0.12 or 0.3), w * 0.92, h * (e.Wrap and 0.76 or 0.4))
+			if desk then -- (whole UI pixels: 9 is one line of small letters)
+				local lh = e.Wrap and 18 or (e.Big and 17 or 9)
+				put(label, { Wrap = e.Wrap }, 4, math.floor((h - lh) / 2 + 0.5) + (e.Wrap and 0 or 1), w - 8, lh)
+			else
+				put(label, { Wrap = e.Wrap }, w * 0.04, h * (e.Wrap and 0.12 or 0.3), w * 0.92, h * (e.Wrap and 0.76 or 0.4))
+			end
 		end
 	end
 	for _, e in ipairs(spec.Put) do
@@ -488,6 +500,63 @@ local function build(name, frame, spec, desk)
 		it.Of = it.Up and size[it.Up]
 	end
 	return S
+end
+
+-- A PAGE (Desk only): the box itself is not drawn. Behind its parts: a shade over the backdrop and the panels of
+-- Page = { { x, y, w, h, Kind, Bar }, ... }; Skin = { name = kind } gives a part of the screen itself a panel's frame
+function Phone.Page(S, box, spec)
+	S.Clear = box.BackgroundTransparency
+	box.BackgroundTransparency = 1
+	local C, Theme = Kit.C, Kit.Theme
+	local page = child(box, "PageBack")
+	if page then
+		page.Visible = true
+		if not child(page, "Shade") then
+			Kit.canvas(page, Phone.W, Phone.H)
+			Kit.make("Frame", { Name = "Shade", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.45, Position = UDim2.fromScale(-1.5, -1), Size = UDim2.fromScale(4, 3) }, page)
+			S.Sheet = Kit.make("Frame", { Name = "Sheet", BackgroundTransparency = 1 }, page)
+			for i, d in ipairs(spec.Page) do
+				local f = Kit.panel(S.Sheet, { Name = "Panel" .. i, Kind = d[5], Bar = d[6] and C[d[6]] })
+				f.Position, f.Size = UDim2.fromScale(d[1] / Phone.W, d[2] / Phone.H), UDim2.fromScale(d[3] / Phone.W, d[4] / Phone.H)
+			end
+		end
+		S.Sheet = child(page, "Sheet")
+	end
+	for path, kind in pairs(spec.Skin or {}) do
+		for _, o in ipairs(resolve(box, path)) do
+			for _, line in ipairs(o:GetChildren()) do
+				if line:IsA("UIStroke") then
+					line.Enabled = false
+				end
+			end
+			o.BackgroundTransparency = 0
+			o.BackgroundColor3 = kind == "Inset" and Theme.Tone.WoodDark or (kind == "Raised" and C.Plum or C.Coal)
+			Theme.Frame(o, { Kind = kind })
+		end
+	end
+	for _, path in ipairs(spec.Clear or {}) do
+		for _, o in ipairs(resolve(box, path)) do
+			o.BackgroundTransparency = 1
+			for _, line in ipairs(o:GetChildren()) do
+				if line:IsA("UIStroke") then
+					line.Enabled = false
+				end
+			end
+		end
+	end
+	for _, name in ipairs({ "Title", "Head", "HeadTitle" }) do
+		local t = child(box, name)
+		if t and t:IsA("TextLabel") and not child(box, name .. "Shadow") then
+			Kit.shadow(t)
+		end
+	end
+	local back = child(box, "Btn_BACK")
+	if back then
+		back.BackgroundColor3 = C.Plum
+		if not child(back, "Icon") then
+			Kit.icon(back, "Back", C.Paper, { Name = "Icon", ZIndex = back.ZIndex + 1 })
+		end
+	end
 end
 
 local function same(a, b)
@@ -561,6 +630,9 @@ local function lay(S)
 		end
 	end
 	kx = kx or k
+	if S.Sheet then
+		place(S.Sheet, UDim2.fromOffset(ox, oy), UDim2.fromOffset(Phone.W * k, Phone.H * k))
+	end
 	S.Even = {} -- parts that are not stretched, and so nothing in them is
 	for id, page in pairs(S.Pages) do
 		local p = spec.Pages[id]
@@ -653,6 +725,9 @@ local function lay(S)
 		if it.E.Wrap and not o.TextWrapped then -- (never off: Roblox stops scaling a label whose wrap is turned off)
 			o.TextWrapped = true
 		end
+		if it.E.Mid and o.TextXAlignment ~= Enum.TextXAlignment.Center then
+			o.TextXAlignment = Enum.TextXAlignment.Center
+		end
 		if it.E.Right and o.TextXAlignment ~= Enum.TextXAlignment.Right then
 			o.TextXAlignment = Enum.TextXAlignment.Right
 		end
@@ -664,6 +739,13 @@ end
 
 local function undo(S)
 	S.On = false
+	if S.Clear then
+		S.Box.BackgroundTransparency = S.Clear
+		local page = child(S.Box, "PageBack")
+		if page then
+			page.Visible = false
+		end
+	end
 	for _, o in ipairs(S.Order) do
 		if o.Parent ~= nil then
 			for key, v in pairs(S.Was[o]) do
@@ -673,6 +755,9 @@ local function undo(S)
 	end
 	for rule, o in pairs(S.Fixed) do
 		rule.Parent = o
+	end
+	for o, face in pairs(S.Faces) do
+		Kit.useFace(o, face)
 	end
 	for _, it in ipairs(S.Items) do -- (words back to the size a big screen gives them)
 		local word = it.O:IsA("TextLabel") and it.O or it.O:FindFirstChild("Label")

@@ -34,7 +34,7 @@ local C = Kit.C
 local COS = DuelConfig.Cosmetics
 local S = COS.Season
 local POOL = 11
-local GREEN, PURPLE = Color3.fromRGB(64, 186, 84), Color3.fromRGB(150, 90, 236)
+local GREEN, PURPLE = C.Gold, Color3.fromRGB(150, 90, 236)
 local TRACKS = { "Free", "Premium" }
 local ICON = { Trail = "Dash", Spark = "Burst", UltFx = "Beam", Victory = "Trophy", Ko = "Slam", Title = "Medal", Banner = "Profile" }
 local ui = {}
@@ -322,7 +322,7 @@ local function missions()
 		end
 	end
 	for k, b in pairs(ui.Tabs) do
-		b.BackgroundColor3 = k == SeasonScreen.Tab and C.Red or C.Navy
+		b.BackgroundColor3 = k == SeasonScreen.Tab and C.Red or C.Plum
 	end
 	for i, r in ipairs(ui.Missions) do
 		local m = list[i]
@@ -360,6 +360,7 @@ local function refresh()
 	end
 	ui.ClaimAll.Label.Text = waiting > 0 and "CLAIM ALL (" .. waiting .. ")" or "NOTHING TO CLAIM"
 	ui.ClaimAll.BackgroundColor3 = waiting > 0 and GREEN or C.Coal
+	ui.ClaimAll.Label.TextColor3 = waiting > 0 and C.Ink or C.Dim
 	ui.ClaimAll.AutoButtonColor = waiting > 0
 	ui.Waiting = waiting
 	-- the premium track and the tier skip
@@ -404,7 +405,7 @@ end
 function SeasonScreen.Build(r, stage, remote)
 	router, net = r, remote
 	local L, R = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
-	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.9) })
+	local box = Kit.page(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.9) })
 	ui.Box = box
 	Kit.header(box, { Title = S.Name:match(":%s*(.+)$") or S.Name, Icon = "Star", X = 0.03, Y = 0.03, Height = 0.06, Width = 0.5, NoRule = true, Aspect = 16 / 9 })
 	Kit.text(box, { Name = "Season", Text = S.Name:match("^(.-):") or "", TextColor3 = C.Dim, TextXAlignment = R, Position = UDim2.fromScale(0.62, 0.03), Size = UDim2.fromScale(0.35, 0.026) })
@@ -443,7 +444,7 @@ function SeasonScreen.Build(r, stage, remote)
 		end
 	end)
 	ui.PremiumNote = Kit.text(box, { Name = "PremiumNote", Text = "", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = R, Position = UDim2.fromScale(0.73, 0.235), Size = UDim2.fromScale(0.24, 0.025) })
-	ui.Skip = button(box, "Btn_SKIP", "SKIP A TIER", { Position = UDim2.fromScale(0.535, 0.215), Size = UDim2.fromScale(0.18, 0.065), Visible = false }, C.Navy)
+	ui.Skip = button(box, "Btn_SKIP", "SKIP A TIER", { Position = UDim2.fromScale(0.535, 0.215), Size = UDim2.fromScale(0.18, 0.065), Visible = false }, C.Plum)
 	ui.Skip.Activated:Connect(function()
 		local id = tonumber(S.TierSkip.Id) or 0
 		if id > 0 then
@@ -454,7 +455,7 @@ function SeasonScreen.Build(r, stage, remote)
 	-- missions
 	ui.Tabs = {}
 	for i, t in ipairs({ { "Day", "TODAY" }, { "Week", "THIS WEEK" }, { "Season", "THE SEASON" } }) do
-		local b = button(box, "Tab_" .. t[1]:upper(), t[2], { Position = UDim2.fromScale(0.32 + (i - 1) * 0.135, 0.305), Size = UDim2.fromScale(0.128, 0.045) }, C.Navy)
+		local b = button(box, "Tab_" .. t[1]:upper(), t[2], { Position = UDim2.fromScale(0.32 + (i - 1) * 0.135, 0.305), Size = UDim2.fromScale(0.128, 0.045) }, C.Plum)
 		b.Activated:Connect(function()
 			SeasonScreen.Tab = t[1]
 			UISound.Play("Move")
@@ -549,8 +550,8 @@ function SeasonScreen.Build(r, stage, remote)
 			end)
 		end
 	end)
-	ui.Prev = button(box, "Btn_PREV", "<", { Position = UDim2.fromScale(0.12, 0.925), Size = UDim2.fromScale(0.05, 0.05) }, C.Navy)
-	ui.Next = button(box, "Btn_NEXT", ">", { Position = UDim2.fromScale(0.18, 0.925), Size = UDim2.fromScale(0.05, 0.05) }, C.Navy)
+	ui.Prev = button(box, "Btn_PREV", "<", { Position = UDim2.fromScale(0.12, 0.925), Size = UDim2.fromScale(0.05, 0.05) }, C.Plum)
+	ui.Next = button(box, "Btn_NEXT", ">", { Position = UDim2.fromScale(0.18, 0.925), Size = UDim2.fromScale(0.05, 0.05) }, C.Plum)
 	for b, dir in pairs({ [ui.Prev] = -1, [ui.Next] = 1 }) do
 		b.Activated:Connect(function()
 			UISound.Play("Move")

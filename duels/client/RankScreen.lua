@@ -34,7 +34,7 @@ local function refresh()
 	local r = d.Rank or {}
 	local l = r[RankScreen.Ladder] or { Tier = 0, Div = 0, In = 0, Rp = 0, Placed = Rank.Placements, Wins = 0, Losses = 0, Best = 0 }
 	for id, b in pairs(ui.Tabs) do
-		b.BackgroundColor3 = id == RankScreen.Ladder and C.Red or C.Navy
+		b.BackgroundColor3 = id == RankScreen.Ladder and C.Red or C.Plum
 	end
 	RankView.Set(ui.Emblem, l.Tier)
 	ui.NoRank.Visible = l.Tier == 0
@@ -102,7 +102,7 @@ end
 
 function RankScreen.Build(r, stage)
 	router = r
-	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.535), Size = UDim2.fromScale(0.92, 0.86) })
+	local box = Kit.page(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.535), Size = UDim2.fromScale(0.92, 0.86) })
 	Kit.headline(box, "RANKED", "Trophy")
 	local function text(parent, name, label, x, y, w, h, color, align)
 		return Kit.text(parent, { Name = name, Text = label, TextColor3 = color or C.Paper, TextXAlignment = align or Enum.TextXAlignment.Center, Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(w, h) })
@@ -117,7 +117,7 @@ function RankScreen.Build(r, stage)
 	-- left: you
 	ui.Tabs = {}
 	for i, id in ipairs({ "One", "Two" }) do
-		ui.Tabs[id] = button("Tab_" .. id, Rank.Ladders[id], 0.025 + (i - 1) * 0.165, 0.035, 0.158, 0.11, C.Navy, function()
+		ui.Tabs[id] = button("Tab_" .. id, Rank.Ladders[id], 0.025 + (i - 1) * 0.165, 0.035, 0.158, 0.11, C.Plum, function()
 			RankScreen.Ladder = id
 			UISound.Play("Select")
 			refresh()

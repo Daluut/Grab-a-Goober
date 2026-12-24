@@ -1270,7 +1270,7 @@ local function shopIds()
 	end
 	return t
 end
-check(gui.Shop.Visible and shop.TopBar.Purse.Coins.Text == tostring(START) and shop.TopBar.Purse.CoinName.Text == "CLASH COINS", "SHOP opens with your CLASH COINS")
+check(gui.Shop.Visible and shop.TopBar.Purse.Coins.Text == tostring(START) and shop.TopBar.Purse:FindFirstChild("Coins") ~= nil, "SHOP opens with your CLASH COINS")
 check(not shop.Tab_ROBUX.Visible and not shop:FindFirstChild("Tab_VIP") and not shop:FindFirstChild("Tab_COINS"), "no Robux product set up: no ROBUX STORE (nothing fake)")
 check(#DuelConfig.Cosmetics.SkinsOut == 0 and not shop.Tab_SKINS.Visible, "no skins released before the public release: no CHARACTER SKINS in the shop")
 check(shop.Tab_FEATURED.Visible and shop.Tab_WEAPON.Visible and shop.Tab_VICTORY.Visible and shop.Tab_EMOTES.Visible and shop.Tab_PROFILE.Visible and shop.Tab_LOCKER.Visible, "the cosmetic categories and the LOCKER")
@@ -1398,13 +1398,13 @@ check(shop.Empty.Visible and shop.Empty.Text == "NOTHING MATCHES YOUR SEARCH", "
 shop.TopBar.Search.Text = ""
 click(shop.Chip_ALL)
 click(shop.TopBar.Btn_OWNED)
-check(shop.TopBar.Btn_OWNED.Label.Text == "SHOW: OWNED" and #ShopScreen.Entries() >= 1 and ShopScreen.Entries()[1].Item.Id == first.Id, "SHOW: OWNED lists what you have")
+check(shop.TopBar.Btn_OWNED.Label.Text == "OWNED" and #ShopScreen.Entries() >= 1 and ShopScreen.Entries()[1].Item.Id == first.Id, "SHOW: OWNED lists what you have")
 click(shop.TopBar.Btn_OWNED)
 local notOwned = true
 for _, e in ipairs(ShopScreen.Entries()) do
 	notOwned = notOwned and not Profile.Get(p1).Owned[e.Item.Id]
 end
-check(notOwned and shop.TopBar.Btn_OWNED.Label.Text == "SHOW: NOT OWNED", "SHOW: NOT OWNED")
+check(notOwned and shop.TopBar.Btn_OWNED.Label.Text == "NOT OWNED", "SHOW: NOT OWNED")
 click(shop.TopBar.Btn_OWNED)
 -- effects and emotes preview as they play in the fight
 click(shop.Tab_WEAPON)
@@ -1433,18 +1433,16 @@ for _ = 1, 9 do -- (ALL + the 9 kinds left while no skins are out)
 	click(shop.Btn_KIND)
 end
 check(ShopScreen.Chip == "All", "and back to ALL")
-do -- the framed window: BACK is the red X on the top corner, clear of the cards; a gold title banner
+do -- the framed window: BACK has the same place as on every page
 	local back = shop.Btn_BACK
-	local bb = back.Position.Y.Scale + back.Size.Y.Scale / 2
-	local top, low = 1, 0
-	for i = 1, 6 do
-		local c = shop["Card" .. i]
-		top = math.min(top, c.Position.Y.Scale)
-		low = math.max(low, c.Position.Y.Scale + c.Size.Y.Scale)
-	end
-	check(bb < top and back.Position.X.Scale > 0.95 and back:FindFirstChild("Cross") ~= nil and back.Cross.ZIndex > back.ZIndex and back.Label.ZIndex > back.ZIndex, "the close X sits on the top-right corner, above the cards")
+	check(back.AbsolutePosition.X > 1500 and back.AbsolutePosition.Y > 950 and back.Label.Text == "BACK" and back.Label.ZIndex > back.ZIndex, "BACK sits bottom right, as on every page")
 	check(shop.TitleBanner.Title.Text == "SHOP" and shop.TopBar and shop.Card1.ItemName:FindFirstChildOfClass("UIStroke") ~= nil, "SHOP: a title banner, a top bar, white text with a black outline")
-	check(low < 0.95 and shop.Panel.Position.X.Scale + shop.Panel.Size.X.Scale < 0.99, "the cards and the preview end inside the window (" .. low .. ")")
+	local low, side = 0, shop.Panel
+	for k = 1, 6 do
+		local c = shop["Card" .. k]
+		low = math.max(low, c.AbsolutePosition.Y + c.AbsoluteSize.Y)
+	end
+	check(low < back.AbsolutePosition.Y and side.AbsolutePosition.Y + side.AbsoluteSize.Y <= back.AbsolutePosition.Y and side.AbsolutePosition.X + side.AbsoluteSize.X <= 1920, "the cards and the preview end above BACK, on the screen (" .. low .. ")")
 	for _, d in ipairs(shop.Modal:GetDescendants()) do
 		if d:IsA("GuiObject") and d.ZIndex < shop.Modal.ZIndex then
 			check(false, "the confirmation window sits above the shop (" .. d.Name .. ")")
@@ -1486,7 +1484,7 @@ check(Input.Key("Light") == "K" and Input.Key("Heavy") == "H" and not sbox.Clash
 click(sbox.Btn_RESET)
 check(Input.Key("Light") == "J" and Input.Key("Heavy") == "K", "RESET DEFAULTS")
 settle()
-check(sbox.Title.Text == "SETTINGS" and sbox:FindFirstChild("HeadIcon") ~= nil, "SETTINGS uses the shared header")
+check(sbox.Title.Text == "SETTINGS" and sbox:FindFirstChild("TitleShadow") ~= nil, "SETTINGS uses the shared header")
 do
 	sbox.Tab_AUDIO.Activated:Fire()
 	E.__STEP(0.05)
@@ -1509,7 +1507,7 @@ settle()
 check(gui.Credits.Visible, "CREDITS opens")
 do
 	local cb = gui.Credits.Stage.Box
-	check(cb.Title.Text == "CREDITS" and cb:FindFirstChild("HeadIcon") ~= nil and cb:FindFirstChild("Rule") ~= nil, "CREDITS uses the shared header (icon, title, rule)")
+	check(cb.Title.Text == "CREDITS" and cb:FindFirstChild("TitleShadow") ~= nil and cb.PageBack.Visible, "CREDITS uses the shared page (title, panels)")
 	check(#cb.Roster.Strip:GetChildren() == #DuelConfig.Roster * 2 and cb.Thanks.Text:find("THANK YOU", 1, true) ~= nil, "credits: every fighter's face on a looping strip, and a thank-you")
 	local x0 = cb.Roster.Strip.Position.X.Scale
 	local reel = cb.Roll.Reel

@@ -49,10 +49,10 @@ local function refresh()
 	local pages = math.max(1, math.ceil(#rows / ROWS))
 	BoardScreen.Page = math.clamp(BoardScreen.Page, 1, pages)
 	for id, tab in pairs(ui.Tabs) do
-		tab.BackgroundColor3 = id == b.Id and C.Red or C.Navy
+		tab.BackgroundColor3 = id == b.Id and C.Red or C.Plum
 	end
-	ui.World.BackgroundColor3 = BoardScreen.Friends and C.Navy or C.Red
-	ui.Mates.BackgroundColor3 = BoardScreen.Friends and C.Red or C.Navy
+	ui.World.BackgroundColor3 = BoardScreen.Friends and C.Plum or C.Red
+	ui.Mates.BackgroundColor3 = BoardScreen.Friends and C.Red or C.Plum
 	local me = Players.LocalPlayer
 	for i, row in ipairs(ui.Rows) do
 		local e = rows[(BoardScreen.Page - 1) * ROWS + i]
@@ -123,7 +123,7 @@ end
 
 function BoardScreen.Build(r, stage, remote)
 	router, net = r, remote
-	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.54), Size = UDim2.fromScale(0.92, 0.84) })
+	local box = Kit.page(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.54), Size = UDim2.fromScale(0.92, 0.84) })
 	Kit.headline(box, "LEADERBOARDS", "Trophy")
 	local function button(name, label, x, y, w, h, color, fn)
 		local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = true, BackgroundColor3 = color, Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(w, h) }, box)
@@ -134,7 +134,7 @@ function BoardScreen.Build(r, stage, remote)
 	ui.Tabs = {}
 	local n = #DuelConfig.Online.Boards
 	for i, b in ipairs(DuelConfig.Online.Boards) do
-		ui.Tabs[b.Id] = button("Tab_" .. b.Id, b.Name, 0.025 + (i - 1) * 0.95 / n, 0.03, 0.95 / n - 0.008, 0.085, C.Navy, function()
+		ui.Tabs[b.Id] = button("Tab_" .. b.Id, b.Name, 0.025 + (i - 1) * 0.95 / n, 0.03, 0.95 / n - 0.008, 0.085, C.Plum, function()
 			UISound.Play("Select")
 			ask(b.Id, BoardScreen.Friends)
 		end)
@@ -143,11 +143,11 @@ function BoardScreen.Build(r, stage, remote)
 		UISound.Play("Select")
 		ask(BoardScreen.Tab, false)
 	end)
-	ui.Mates = button("Btn_FRIENDS", "FRIENDS", 0.193, 0.14, 0.16, 0.085, C.Navy, function()
+	ui.Mates = button("Btn_FRIENDS", "FRIENDS", 0.193, 0.14, 0.16, 0.085, C.Plum, function()
 		UISound.Play("Select")
 		ask(BoardScreen.Tab, true)
 	end)
-	ui.Hide = button("Btn_HIDE", "HIDE ME", 0.815, 0.14, 0.16, 0.085, C.Navy, function()
+	ui.Hide = button("Btn_HIDE", "HIDE ME", 0.815, 0.14, 0.16, 0.085, C.Plum, function()
 		UISound.Play("Select")
 		net:FireServer("BoardHide", not BoardScreen.Hidden)
 	end)
@@ -191,11 +191,11 @@ function BoardScreen.Build(r, stage, remote)
 		ui.Podium[place] = { F = blk, Who = who, Art = art }
 	end
 	ui.Empty = Kit.text(box, { Name = "Empty", Text = "", TextColor3 = C.Dim, TextWrapped = true, Position = UDim2.fromScale(0.4, 0.5), Size = UDim2.fromScale(0.5, 0.08) })
-	button("Btn_PREV", "<", 0.025, 0.885, 0.1, 0.085, C.Navy, function()
+	button("Btn_PREV", "<", 0.025, 0.885, 0.1, 0.085, C.Plum, function()
 		turn(-1)
 	end)
 	ui.PageText = Kit.text(box, { Name = "Page", Text = "", Position = UDim2.fromScale(0.13, 0.907), Size = UDim2.fromScale(0.1, 0.04) })
-	button("Btn_NEXT", ">", 0.235, 0.885, 0.1, 0.085, C.Navy, function()
+	button("Btn_NEXT", ">", 0.235, 0.885, 0.1, 0.085, C.Plum, function()
 		turn(1)
 	end)
 	button("Btn_RANKED", "RANKED", 0.5, 0.885, 0.23, 0.085, C.Plum, function()

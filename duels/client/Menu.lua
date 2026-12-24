@@ -55,6 +55,7 @@ local Modes = require(RS.Duels:WaitForChild("Modes"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 local BoardScreen = require(script.Parent:WaitForChild("BoardScreen"))
 local PartyScreen = require(script.Parent:WaitForChild("PartyScreen"))
+local Toast = require(script.Parent:WaitForChild("Toast"))
 local Confirm = require(script.Parent:WaitForChild("Confirm"))
 local MoveList = require(script.Parent:WaitForChild("MoveList"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
@@ -73,7 +74,7 @@ local Input = require(script.Parent:WaitForChild("Input"))
 local Menu = { Current = nil, Chosen = 1, Screens = {}, Busy = false, Paused = false, CpuLevel = DuelConfig.Ai.Default, LastIntent = "queue" }
 local C = Kit.C
 local player = Players.LocalPlayer
-local net, gui, hud, wipeBars, toast, toastHide
+local net, gui, hud, wipeBars
 
 local function screen(name, dim)
 	local f = Kit.make("Frame", { Name = name, Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.Ink, BackgroundTransparency = dim or 1, Visible = false }, gui)
@@ -185,7 +186,7 @@ local CreditsData = require(RS.Duels:WaitForChild("Credits"))
 local Maps = require(RS.Duels:WaitForChild("Maps"))
 local function buildCredits()
 	local f, st = screen("Credits", 0.55)
-	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.88) })
+	local box = Kit.page(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.88) })
 	box.BackgroundColor3 = Color3.fromRGB(8, 6, 14)
 	box.BackgroundTransparency = 0.02 -- a near-black card: the reel reads like film credits
 	local aspect = (0.6 * 16) / (0.88 * 9)
@@ -623,16 +624,8 @@ function Menu.Go(name, arg)
 	end)
 end
 
-function Menu.Toast(msg, seconds)
-	toast.Text = msg
-	toast.Visible = true
-	if toastHide then
-		task.cancel(toastHide)
-	end
-	toastHide = task.delay(seconds or 2, function()
-		toast.Visible = false
-		toastHide = nil
-	end)
+function Menu.Toast(msg, seconds, kind)
+	Toast.Show(msg, seconds, kind, Menu.Current == "Game")
 end
 
 -- a fighter was confirmed on the select screen
@@ -834,7 +827,7 @@ function Menu.Init(remote)
 	ReportScreen.Build(over, net)
 	RankView.Build(over)
 	Confirm.Build(over)
-	toast = Kit.text(over, { Name = "Toast", Text = "", Visible = false, TextColor3 = C.Gold, BackgroundTransparency = 0.15, BackgroundColor3 = C.Ink, ZIndex = 40, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.86, 0.042) })
+	Toast.Build(over)
 
 	Phone.Watch("Report", over.Report.Box)
 	Phone.Watch("Confirm", over.Confirm.Box)

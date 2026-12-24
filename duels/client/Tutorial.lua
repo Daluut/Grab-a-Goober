@@ -120,7 +120,7 @@ function Tutorial.Build(hud, r, remote)
 	-- the practice fight's time
 	local time = Kit.make("Frame", { Name = "Time", BackgroundColor3 = C.Ink, Visible = false, Position = UDim2.fromScale(0.1, 0.68), Size = UDim2.fromScale(0.8, 0.1), ZIndex = 13 }, box)
 	ui.Time, ui.TimeBar = time, Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, Size = UDim2.fromScale(1, 1), ZIndex = 14 }, time)
-	ui.Skip = Kit.make("TextButton", { Name = "Btn_SKIP", Text = "", AutoButtonColor = true, Visible = false, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.2), Size = Kit.TouchOnly() and UDim2.fromScale(0.14, 0.14) or UDim2.fromScale(0.11, 0.075), ZIndex = 16 }, hud)
+	ui.Skip = Kit.make("TextButton", { Name = "Btn_SKIP", Text = "", AutoButtonColor = true, Visible = false, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.2), Size = UDim2.fromScale(0.14, 0.14), ZIndex = 16 }, hud)
 	ui.SkipLabel = Kit.text(ui.Skip, { Name = "Label", Text = "SKIP", ZIndex = 17, Position = UDim2.fromScale(0.1, 0.3), Size = UDim2.fromScale(0.8, 0.4) })
 	ui.Skip.Activated:Connect(function()
 		Tutorial.Skip()
@@ -138,6 +138,7 @@ function Tutorial.Start(fighter)
 	Tutorial.Active, Tutorial.Lesson, Tutorial.Paid = true, 0, false
 	shownGoals = ""
 	ui.Box.Visible, ui.Skip.Visible = true, true
+	ui.Skip.Size = Kit.Compact() and UDim2.fromScale(0.14, 0.14) or UDim2.fromScale(0.11, 0.075)
 	draw()
 	net:FireServer("Tutorial", fighter or 1)
 end

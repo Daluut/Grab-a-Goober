@@ -20,6 +20,7 @@ local UISound = require(script.Parent:WaitForChild("UISound"))
 local EndingScreen = require(script.Parent:WaitForChild("EndingScreen"))
 local ReportScreen = require(script.Parent:WaitForChild("ReportScreen"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
+local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 
 local ProfileScreen = { Data = nil }
 local C = Kit.C
@@ -71,6 +72,11 @@ local function refresh()
 	ui.Card.Title.Text = itemName(eq.Title)
 	ui.Card.Banner.Text = itemName(eq.Banner)
 	ui.Card.Favourite.Text = fav and (fav .. "  (" .. n .. ")") or "-"
+	for i, r in ipairs(DuelConfig.Roster) do
+		if r.Name == fav or (not fav and i == 1) then
+			FighterArt.Set(ui.Face, i)
+		end
+	end
 	ui.Card.Record.Text = wins .. " W  /  " .. losses .. " L"
 	ui.Card.WinRate.Text = (wins + losses) > 0 and (math.floor(wins / (wins + losses) * 100 + 0.5) .. "%") or "-"
 	ui.Card.BestCombo.Text = (st.BestCombo or 0) > 0 and (st.BestCombo .. " HITS") or "-"
@@ -119,7 +125,7 @@ end
 
 function ProfileScreen.Build(r, stage)
 	router = r
-	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.84, 0.86) })
+	local box = Kit.page(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.84, 0.86) })
 	Kit.header(box, { Title = "PROFILE", Name = "Head", Icon = "Profile", X = 0.04, Y = 0.03, Height = 0.06, Width = 0.35, NoRule = true, Aspect = (0.84 * 16) / (0.86 * 9) })
 	-- the card
 	local card = Kit.make("Frame", { Name = "Card", BackgroundColor3 = C.Coal, BackgroundTransparency = 0.2, Position = UDim2.fromScale(0.04, 0.12), Size = UDim2.fromScale(0.4, 0.74) }, box)
@@ -133,6 +139,8 @@ function ProfileScreen.Build(r, stage)
 	end
 	Kit.make("Frame", { Name = "Accent", BackgroundColor3 = C.Paper, BackgroundTransparency = 0.3, Size = UDim2.fromScale(0.015, 1) }, plate)
 	ui.Plate = plate
+	local face = Kit.make("Frame", { Name = "Face", BackgroundColor3 = Kit.Theme.Tone.WoodDark, ClipsDescendants = true, Size = UDim2.fromScale(0.2, 0.8) }, plate)
+	ui.Face = FighterArt.Sprite(face, 1, { Name = "Art", Size = UDim2.fromScale(1, 1) }, "face", false)
 	ui.PlateName = Kit.text(plate, { Name = "PlateName", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.14), Size = UDim2.fromScale(0.7, 0.4), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	ui.PlateTitle = Kit.text(plate, { Name = "PlateTitle", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.6), Size = UDim2.fromScale(0.7, 0.25), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	local badge = Kit.make("Frame", { Name = "LevelBadge", BackgroundColor3 = C.Ink, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.96, 0.5), Size = UDim2.fromScale(0.2, 0.74) }, plate)
@@ -155,11 +163,8 @@ function ProfileScreen.Build(r, stage)
 		local medal = Kit.icon(row, "Medal", C.Plum, { Name = "Medal", Position = UDim2.fromScale(0.01, 0.1), Size = UDim2.fromScale(0.04, 0.8) })
 		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, medal)
 		local nm = Kit.text(row, { Name = "Name_", Text = a.Name, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, 0.15), Size = UDim2.fromScale(0.31, 0.7) })
-		Kit.text(row, { Name = "Desc", Text = string.upper(a.Text), TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.39, 0.15), Size = UDim2.fromScale(0.44, 0.7) })
+		Kit.text(row, { Name = "Desc", Text = a.Text, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.39, 0.15), Size = UDim2.fromScale(0.44, 0.7) })
 		Kit.text(row, { Name = "State", Text = "", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.83, 0.15), Size = UDim2.fromScale(0.15, 0.7) })
-		Kit.cap(nm, 15)
-		Kit.cap(row.Desc, 11)
-		Kit.cap(row.State, 15)
 		ui.Ach[i] = { Name_ = nm, State = row.State, Medal = medal }
 	end
 	-- endings gallery

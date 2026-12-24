@@ -121,6 +121,12 @@ local TOUCH = {
 		TouchControls.Buzz("UIClick")
 	end },
 }
+local SAYS = {
+	Music = "The songs of the menus and the stages", Sfx = "Hits, blocks and abilities", Voice = "The announcer's calls in a fight", Ui = "Clicks and chimes in the menus", Shake = "How much the camera shakes on big hits",
+	ReduceFlash = "Softer flashes on ultimates and K.O.s", BlockToggle = "Hold the button, or press it once", LargeText = "Bigger letters in the menus", SafeColors = "Team colours that are easy to tell apart",
+	StillMenus = "Stops moving backdrops and slides", OneHanded = "All the keys on the left side of the keyboard", Quality = "Fewer effects run faster on slow devices",
+	Arrows = "How you walk on a touch screen", Simple = "Hold LIGHT for a full combo", Haptics = "A short buzz when you hit", Edit = "Move and resize the buttons of the fight",
+}
 local ACCESS = {
 	{ "ReduceFlash", "REDUCE FLASHES", "OFF", "ON", function() return Kit.ReduceFlash end, function(v) Kit.ReduceFlash = v end },
 	{ "BlockToggle", "BLOCK", "HOLD", "TOGGLE", function() return Input.BlockToggle end, function(v) Input.SetBlockToggle(v) end },
@@ -183,7 +189,7 @@ function SettingsScreen.Apply(t)
 end
 
 local function button(parent, name, text, props, color)
-	local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = false, BackgroundColor3 = color or C.Navy }, parent)
+	local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = false, BackgroundColor3 = color or C.Plum }, parent)
 	for k, v in pairs(props) do
 		b[k] = v
 	end
@@ -191,7 +197,7 @@ local function button(parent, name, text, props, color)
 	Kit.text(b, { Name = "Label", Text = text, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
 	local base = b.BackgroundColor3
 	b.MouseEnter:Connect(function()
-		b.BackgroundColor3 = C.Plum
+		b.BackgroundColor3 = DuelConfig.UiPlumLight
 		UISound.Play("Hover")
 	end)
 	b.MouseLeave:Connect(function()
@@ -203,7 +209,7 @@ end
 function SettingsScreen.Build(router, stage, remote)
 	net = remote
 	local self = { Tab = "audio", Waiting = nil, Clash = nil }
-	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.84) })
+	local box = Kit.page(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.84) })
 	Kit.header(box, { Title = "SETTINGS", Icon = "Gear", Aspect = (0.6 * 16) / (0.84 * 9) })
 	local tabs = {}
 	for i, t in ipairs({ { "audio", "AUDIO" }, { "access", "ACCESS" }, { "controls", "CONTROLS" }, { "touch", "TOUCH" } }) do
@@ -220,12 +226,16 @@ function SettingsScreen.Build(router, stage, remote)
 	local function stripe(parent, i, y)
 		Kit.make("Frame", { Name = "Stripe" .. i, BackgroundColor3 = C.Ink, BackgroundTransparency = i % 2 == 1 and 0.55 or 0.8, Position = UDim2.fromScale(-0.01, y - 0.01), Size = UDim2.fromScale(1.02, 0.115) }, parent)
 	end
+	-- a short line under each row's name (big screens)
+	local function says(parent, id)
+		Kit.prose(parent, { Name = "Says_" .. id, Text = SAYS[id] or "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0), Size = UDim2.fromScale(0.5, 0.04) })
+	end
 	local meters = {}
 	for i, v in ipairs(VOLUMES) do
 		stripe(audio, i, 0.02 + (i - 1) * 0.108)
 		local m = {}
 		for k = 1, #LEVELS - 1 do
-			m[k] = Kit.make("Frame", { Name = "Level" .. k, BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.43 + (k - 1) * 0.055, 0.048 + (i - 1) * 0.108), Size = UDim2.fromScale(0.045, 0.016) }, audio)
+			m[k] = Kit.make("Frame", { Name = "Level" .. ((i - 1) * (#LEVELS - 1) + k), BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.43 + (k - 1) * 0.055, 0.048 + (i - 1) * 0.108), Size = UDim2.fromScale(0.045, 0.016) }, audio)
 		end
 		meters[v[1]] = m
 		Kit.text(audio, { Name = v[1] .. "Key", Text = v[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + (i - 1) * 0.108), Size = UDim2.fromScale(0.4, 0.05) })
@@ -238,6 +248,7 @@ function SettingsScreen.Build(router, stage, remote)
 			save()
 		end)
 		volButtons[v[1]] = b
+		says(audio, v[1])
 	end
 	-- SCREEN SHAKE: from full to off, for players who find it uncomfortable
 	stripe(audio, #VOLUMES + 1, 0.02 + #VOLUMES * 0.125)
@@ -250,6 +261,7 @@ function SettingsScreen.Build(router, stage, remote)
 		save()
 	end)
 	volButtons.Shake = shakeB
+	says(audio, "Shake")
 	-- sound files that are not uploaded yet stay silent: say so instead of pretending
 	local missing = {}
 	for k, v in pairs(DuelConfig.Music) do
@@ -280,6 +292,7 @@ function SettingsScreen.Build(router, stage, remote)
 			save()
 		end)
 		accessButtons[a[1]] = b
+		says(access, a[1])
 	end
 	-- GRAPHICS: auto, low, high (Quality.lua)
 	stripe(access, #ACCESS + 2, 0.02 + (#ACCESS + 1) * 0.108)
@@ -300,6 +313,8 @@ function SettingsScreen.Build(router, stage, remote)
 		save()
 	end)
 	Kit.text(access, { Name = "OneHandedNote", Text = "MOVE A D   JUMP SPACE   LIGHT F   HEAVY R   BLOCK LSHIFT   GRAB C   DASH LCTRL   ABILITIES Q E   ULT G. RESET DEFAULTS IN CONTROLS PUTS THE STANDARD KEYS BACK.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.13 + (#ACCESS + 1) * 0.108), Size = UDim2.fromScale(0.97, 0.12) })
+	says(access, "OneHanded")
+	says(access, "Quality")
 	-- TOUCH: the phone's own choices, and the button editor
 	local touch = Kit.make("Frame", { Name = "TouchTab", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.235), Size = UDim2.fromScale(0.9, 0.64) }, box)
 	local touchButtons = {}
@@ -314,7 +329,9 @@ function SettingsScreen.Build(router, stage, remote)
 			save()
 		end)
 		touchButtons[a[1]] = b
+		says(touch, a[1])
 	end
+	says(touch, "Edit")
 	stripe(touch, 4, 0.02 + 3 * 0.108)
 	Kit.text(touch, { Name = "EditKey", Text = "FIGHT BUTTONS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + 3 * 0.108), Size = UDim2.fromScale(0.5, 0.05) })
 	button(touch, "Btn_Edit", "EDIT", { Position = UDim2.fromScale(0.66, 0.02 + 3 * 0.108), Size = UDim2.fromScale(0.32, 0.085) }, C.Plum).Activated:Connect(function()
@@ -406,7 +423,7 @@ function SettingsScreen.Build(router, stage, remote)
 		reset.Visible = t == "controls"
 		self.Hint.Text = t == "controls" and "CLICK A KEY TO CHANGE IT" or ""
 		for name, b in pairs(tabs) do
-			b.BackgroundColor3 = name == t and C.Red or C.Navy
+			b.BackgroundColor3 = name == t and C.Red or C.Plum
 			b:SetAttribute("Base", b.BackgroundColor3)
 		end
 		refresh()

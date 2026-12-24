@@ -55,7 +55,7 @@ function MasteryScreen.Apply(g)
 end
 
 function MasteryScreen.Build(router, stage)
-	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.535), Size = UDim2.fromScale(0.88, 0.86) })
+	local box = Kit.page(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.535), Size = UDim2.fromScale(0.88, 0.86) })
 	Kit.headline(box, "FIGHTER MASTERY", "Medal")
 	local list = Kit.make("Frame", { Name = "List", BackgroundTransparency = 1, Position = UDim2.fromScale(0.025, 0.05), Size = UDim2.fromScale(0.95, 0.79) }, box)
 	local deep = math.ceil(#DuelConfig.Roster / COLS)

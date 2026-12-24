@@ -20661,10 +20661,10 @@ local function refresh()
 	local pages = math.max(1, math.ceil(#rows / ROWS))
 	BoardScreen.Page = math.clamp(BoardScreen.Page, 1, pages)
 	for id, tab in pairs(ui.Tabs) do
-		tab.BackgroundColor3 = id == b.Id and C.Red or C.Navy
+		tab.BackgroundColor3 = id == b.Id and C.Red or C.Plum
 	end
-	ui.World.BackgroundColor3 = BoardScreen.Friends and C.Navy or C.Red
-	ui.Mates.BackgroundColor3 = BoardScreen.Friends and C.Red or C.Navy
+	ui.World.BackgroundColor3 = BoardScreen.Friends and C.Plum or C.Red
+	ui.Mates.BackgroundColor3 = BoardScreen.Friends and C.Red or C.Plum
 	local me = Players.LocalPlayer
 	for i, row in ipairs(ui.Rows) do
 		local e = rows[(BoardScreen.Page - 1) * ROWS + i]
@@ -20735,7 +20735,7 @@ end
 
 function BoardScreen.Build(r, stage, remote)
 	router, net = r, remote
-	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.54), Size = UDim2.fromScale(0.92, 0.84) })
+	local box = Kit.page(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.54), Size = UDim2.fromScale(0.92, 0.84) })
 	Kit.headline(box, "LEADERBOARDS", "Trophy")
 	local function button(name, label, x, y, w, h, color, fn)
 		local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = true, BackgroundColor3 = color, Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(w, h) }, box)
@@ -20746,7 +20746,7 @@ function BoardScreen.Build(r, stage, remote)
 	ui.Tabs = {}
 	local n = #DuelConfig.Online.Boards
 	for i, b in ipairs(DuelConfig.Online.Boards) do
-		ui.Tabs[b.Id] = button("Tab_" .. b.Id, b.Name, 0.025 + (i - 1) * 0.95 / n, 0.03, 0.95 / n - 0.008, 0.085, C.Navy, function()
+		ui.Tabs[b.Id] = button("Tab_" .. b.Id, b.Name, 0.025 + (i - 1) * 0.95 / n, 0.03, 0.95 / n - 0.008, 0.085, C.Plum, function()
 			UISound.Play("Select")
 			ask(b.Id, BoardScreen.Friends)
 		end)
@@ -20755,11 +20755,11 @@ function BoardScreen.Build(r, stage, remote)
 		UISound.Play("Select")
 		ask(BoardScreen.Tab, false)
 	end)
-	ui.Mates = button("Btn_FRIENDS", "FRIENDS", 0.193, 0.14, 0.16, 0.085, C.Navy, function()
+	ui.Mates = button("Btn_FRIENDS", "FRIENDS", 0.193, 0.14, 0.16, 0.085, C.Plum, function()
 		UISound.Play("Select")
 		ask(BoardScreen.Tab, true)
 	end)
-	ui.Hide = button("Btn_HIDE", "HIDE ME", 0.815, 0.14, 0.16, 0.085, C.Navy, function()
+	ui.Hide = button("Btn_HIDE", "HIDE ME", 0.815, 0.14, 0.16, 0.085, C.Plum, function()
 		UISound.Play("Select")
 		net:FireServer("BoardHide", not BoardScreen.Hidden)
 	end)
@@ -20803,11 +20803,11 @@ function BoardScreen.Build(r, stage, remote)
 		ui.Podium[place] = { F = blk, Who = who, Art = art }
 	end
 	ui.Empty = Kit.text(box, { Name = "Empty", Text = "", TextColor3 = C.Dim, TextWrapped = true, Position = UDim2.fromScale(0.4, 0.5), Size = UDim2.fromScale(0.5, 0.08) })
-	button("Btn_PREV", "<", 0.025, 0.885, 0.1, 0.085, C.Navy, function()
+	button("Btn_PREV", "<", 0.025, 0.885, 0.1, 0.085, C.Plum, function()
 		turn(-1)
 	end)
 	ui.PageText = Kit.text(box, { Name = "Page", Text = "", Position = UDim2.fromScale(0.13, 0.907), Size = UDim2.fromScale(0.1, 0.04) })
-	button("Btn_NEXT", ">", 0.235, 0.885, 0.1, 0.085, C.Navy, function()
+	button("Btn_NEXT", ">", 0.235, 0.885, 0.1, 0.085, C.Plum, function()
 		turn(1)
 	end)
 	button("Btn_RANKED", "RANKED", 0.5, 0.885, 0.23, 0.085, C.Plum, function()
@@ -24234,6 +24234,7 @@ return Cutscene
 	their parts and know what they do; this says where they go. The grid is 8 (4 for fine detail), margins 16, gaps 8.
 
 	Desk.Specs[screen] = { Box = "Stage.Box", Put = { { "Name", x, y, w, h, Kids = { ... } } } }   see Phone.lua
+	Page = { { x, y, w, h, Kind, Bar } }   a menu page: the panels behind its parts   Skin = { part = Kind }   Clear = { part }
 ]]
 local Desk = {}
 
@@ -24313,6 +24314,17 @@ for i = 1, 2 do
 	end
 end
 
+local BACK = { "Btn_BACK", 544, 334, 80, 22, Kids = { Icon = { 11, 6, 10, 10 }, Label = { 27, 7, 44, 9 } } }
+local SEAT = { Bar = { 0, 0, 3, 58 }, FaceBox = { 9, 9, 40, 40 }, Who = { 58, 9, 122, 9, Left = true }, Fighter = { 58, 24, 122, 9, Left = true }, Host = { 58, 40, 60, 9, Left = true }, Btn_KICK = { 118, 36, 62, 18 } }
+-- SETTINGS: rows of name, what it does, and the button that changes it
+local function pairsOf(list, more)
+	for i, k in ipairs(list) do
+		local y = 8 + (i - 1) * 32
+		more[k .. "Key"], more["Says_" .. k], more["Btn_" .. k] = { 14, y + 3, 260, 9, Left = true }, { 14, y + 14, 270, 11, Left = true }, { 354, y + 2, 128, 24 }
+	end
+	return more
+end
+
 Desk.Specs = {
 	Hud = { Box = "", Top = true, Away = { "Plate" }, Put = HUD },
 	-- windows: At = where they stand
@@ -24336,6 +24348,141 @@ Desk.Specs = {
 			Level = { 202, 22, 100, 9 }, LevelBar = { 202, 36, 98, 8 }, TotalXp = { 202, 50, 98, 9 } } },
 		{ "Btn_REMATCH", 312, 314, 132, 36, Kids = { Label = { 6, 14, 120, 9 } } }, { "Btn_CHARACTERS", 452, 314, 92, 36, Kids = { Label = { 4, 14, 84, 9 } } }, { "Btn_MAINMENU", 552, 314, 72, 36, Kids = { Label = { 4, 14, 64, 9 } } },
 		{ "Btn_REPORT", 16, 330, 84, 22, Kids = { Label = { 4, 7, 76, 9 } } }, { "RivalReady", 318, 306, 120, 12 },
+	} },
+	-- THE MENU PAGES: the title top left, BACK bottom right, panels over the shaded backdrop
+	Party = {
+		Box = "Stage.Box", Away = { "HeadIcon", "TitleSlab", "Rule" }, Page = {},
+		Skin = { Out = "Panel", ["In.CodeBar"] = "Panel", ["In.Side#"] = "Panel", ["In.Server"] = "Panel", ["In.Side1.Seat#"] = "Inset", ["In.Side2.Seat#"] = "Inset", ["In.Server.Row#"] = "Inset" },
+		Put = {
+			{ "Title", 16, 14, 200, 26 }, { "Note", 260, 24, 364, 9, Right = true }, BACK,
+			{ "Out", 120, 90, 400, 180, Kids = { CreateHelp = { 16, 60, 176, 12, Prose = true }, JoinTitle = { 208, 18, 176, 9 }, CodeBox = { 208, 32, 96, 24 }, Rules = { 16, 108, 368, 60, Wrap = true, Prose = true } } },
+			{ "Out.Btn_CREATE", 16, 18, 176, 36 }, { "Out.Btn_JOIN", 312, 32, 72, 24 },
+			{ "In", 0, 0, 640, 360 },
+			{ "In.CodeBar", 16, 50, 400, 34, Kids = { CodeKey = { 12, 13, 40, 9, Left = true }, Code = { 56, 9, 90, 17, Left = true }, ModeTag = { 160, 13, 40, 9 }, Btn_INVITEFRIENDS = { 266, 6, 126, 22 } } },
+			{ "In.Side1", 16, 92, 196, 150, Kids = { Title = { 8, 8, 180, 9 } } }, { "In.Side2", 220, 92, 196, 150, Kids = { Title = { 8, 8, 180, 9 } } },
+			{ "In.Side1.Seat#", At = rows(6, 24, 184, 58, 4), Kids = SEAT }, { "In.Side2.Seat#", At = rows(6, 24, 184, 58, 4), Kids = SEAT },
+			{ "In.Server", 424, 50, 200, 192, Kids = { Title = { 8, 8, 184, 9 }, NoOne = { 12, 60, 176, 60, Wrap = true, Prose = true } } }, { "In.Server.Row#", At = rows(6, 24, 188, 24, 3), Kids = { Who = { 8, 9, 108, 9, Left = true }, Btn_INVITE = { 122, 3, 62, 18 } } },
+			{ "In.Btn_PLAN*", At = cells(16, 250, 128, 26, 8, 3) }, { "In.Btn_FIGHTER", 16, 284, 128, 24 }, { "In.Btn_SIDE", 152, 284, 128, 24 }, { "In.Btn_LEAVE", 288, 284, 128, 24 },
+			{ "In.Btn_MODE", 424, 250, 200, 20 }, { "In.Btn_MAP", 424, 274, 200, 20 }, { "In.Btn_START", 424, 298, 200, 28, Big = true }, { "In.Status", 16, 338, 400, 9, Left = true },
+		},
+	},
+	Settings = {
+		Box = "Stage.Box", Away = { "HeadIcon", "TitleSlab", "Rule", "Audio.Stripe#", "Access.Stripe#", "TouchTab.Stripe#", "Controls.Stripe" }, Page = { { 128, 50, 496, 276 } },
+		Put = {
+			{ "Title", 16, 14, 300, 26 }, BACK,
+			{ "Tab_AUDIO", 16, 50, 104, 26 }, { "Tab_ACCESS", 16, 80, 104, 26 }, { "Tab_CONTROLS", 16, 110, 104, 26 }, { "Tab_TOUCH", 16, 140, 104, 26 }, { "Btn_RESET", 16, 298, 104, 28, Wrap = true },
+			{ "Audio", 128, 50, 496, 276, Kids = pairsOf({ "Music", "Sfx", "Voice", "Ui", "Shake" }, { AudioNote = { 14, 200, 468, 26, Prose = true, Wrap = true, Left = true }, ["Level#"] = { At = function(i)
+				return 290 + (i - 1) % 3 * 18, 18 + math.floor((i - 1) / 3) * 32, 14, 8
+			end } }) },
+			{ "Access", 128, 50, 496, 276, Kids = pairsOf({ "ReduceFlash", "BlockToggle", "LargeText", "SafeColors", "StillMenus", "OneHanded", "Quality" }, { OneHandedNote = { 14, 238, 468, 30, Prose = true, Wrap = true, Left = true } }) },
+			{ "TouchTab", 128, 50, 496, 276, Kids = pairsOf({ "Arrows", "Simple", "Haptics", "Edit" }, { TouchNote = { 14, 160, 468, 44, Prose = true, Wrap = true, Left = true } }) },
+			{ "Controls", 128, 50, 496, 276, Kids = { HeadAction = { 14, 8, 150, 9, Left = true }, HeadKey = { 260, 8, 110, 9 }, HeadPad = { 384, 8, 98, 9 } } },
+			{ "Controls.Name_*", At = rows(14, 24, 240, 9, 6.4), Left = true }, { "Controls.Key_*", At = rows(260, 21, 110, 14, 1.4), Kids = { Label = { 4, 3, 102, 9 } } }, { "Controls.Pad_*", At = rows(384, 24, 98, 9, 6.4) },
+			{ "Clash", 128, 330, 408, 26, Kids = { Text = { 8, 9, 230, 9, Left = true }, Btn_SWAP = { 246, 3, 72, 20 }, Btn_CANCEL = { 326, 3, 76, 20 } } }, { "Hint", 16, 338, 400, 9, Left = true },
+		},
+	},
+	Shop = {
+		Box = "Stage.Box", Away = { "Tab_*.Icon", "Card#.Kind", "TopBar.Purse.CoinName", "Btn_BACK.Cross" }, Page = { { 128, 50, 300, 276 } },
+		Skin = { Panel = "Panel", ["Card#"] = "Raised", ["Card#.Well"] = "Inset", ["Panel.Well"] = "Inset", ["TopBar.Purse"] = "Panel" }, Clear = { "TopBar", "Card#.PriceBox" },
+		Put = {
+			{ "TitleBanner", 16, 14, 140, 26, Kids = { Title = { 0, 0, 140, 26 } } }, BACK,
+			{ "TopBar", 0, 0, 640, 48, Kids = { Purse = { 528, 14, 96, 24, Kids = { Icon = { 8, 5, 14, 14 }, Coins = { 26, 8, 62, 9, Right = true } } }, Search = { 300, 14, 110, 24 }, Btn_OWNED = { 418, 14, 102, 24 } } },
+			{ "Tab_*", At = rows(16, 50, 104, 23, 3), Flow = true, Kids = { Label = { 4, 8, 96, 9, Mid = true } } }, { "Chip_*", At = rows(16, 236, 104, 16, 2), Flow = true },
+			{ "Load#", At = cells(16, 236, 50, 20, 4, 2) }, { "Btn_WEAR", 16, 306, 50, 20 }, { "Btn_SAVE", 70, 306, 50, 20 }, { "Btn_KIND", 164, 14, 128, 24 },
+			{ "Card#", At = cells(136, 58, 92, 128, 4, 3), Kids = { Well = { 6, 8, 80, 62 }, ItemName = { 4, 76, 84, 26, Wrap = true }, PriceBox = { 4, 106, 84, 16, Kids = { Coin = { 10, 2, 12, 12 }, Price = { 24, 4, 56, 9 } } }, Ribbon = { 38, 4, 50, 13, Kids = { Label = { 2, 2, 46, 9 } } } } },
+			{ "Btn_PREV", 128, 334, 30, 22 }, { "Page", 162, 341, 56, 9 }, { "Btn_NEXT", 222, 334, 30, 22 }, { "Empty", 140, 180, 276, 9 }, { "Foot", 262, 336, 270, 18, Prose = true, Wrap = true }, { "TestTag", 16, 1, 300, 9 },
+			{ "Panel", 436, 50, 188, 276, Kids = { Well = { 8, 8, 172, 128 }, ItemName = { 8, 144, 172, 9, Left = true }, Kind = { 8, 158, 172, 9, Left = true }, Desc = { 8, 172, 172, 48, Prose = true, Wrap = true, Left = true }, PriceLine = { 8, 224, 172, 14, Kids = { Coin = { 56, 1, 12, 12 }, Price = { 20, 3, 152, 9 } } }, Btn_ACTION = { 8, 242, 172, 26 } } },
+			{ "Modal", 0, 0, 640, 360 },
+			{ "Modal.Window", 160, 100, 320, 160, Kids = { Question = { 12, 14, 296, 30, Wrap = true }, PriceLine = { 60, 56, 200, 16, Kids = { Icon = { 0, 0, 16, 16 }, Price = { 20, 4, 180, 9 } } }, After = { 12, 84, 296, 9 }, Btn_NO = { 14, 116, 142, 30 }, Btn_YES = { 164, 116, 142, 30 } } },
+		},
+	},
+	Season = {
+		Box = "Stage.Box", Away = { "HeadIcon", "TitleSlab", "MissionNote" }, Page = { { 208, 50, 416, 196 }, { 8, 250, 624, 80 } }, Skin = { Preview = "Panel", ["Preview.Well"] = "Inset" },
+		Put = {
+			{ "Title", 16, 14, 420, 26 }, BACK, { "Season", 444, 14, 180, 9, Right = true }, { "Left", 424, 28, 200, 9, Right = true },
+			{ "Preview", 16, 50, 184, 196, Kids = { Well = { 8, 8, 168, 122 }, ItemName = { 8, 138, 168, 9 }, Kind = { 8, 152, 168, 9 }, State = { 8, 167, 168, 22, Wrap = true } } },
+			{ "Level", 218, 58, 190, 17, Left = true }, { "Xp", 420, 64, 194, 9, Right = true }, { "XpBar", 218, 80, 396, 8 },
+			{ "Btn_CLAIMALL", 218, 96, 150, 24 }, { "Btn_SKIP", 376, 96, 104, 24 }, { "Btn_PREMIUM", 488, 96, 126, 24 }, { "PremiumNote", 488, 98, 126, 20, Wrap = true, Prose = true },
+			{ "Tab_DAY", 218, 128, 127, 20 }, { "Tab_WEEK", 353, 128, 126, 20 }, { "Tab_SEASON", 487, 128, 127, 20 },
+			{ "Mission#", At = cells(218, 154, 194, 42, 4, 2), Kids = { Accent = { 0, 0, 3, 42 }, Desc = { 10, 6, 180, 9, Left = true }, Bar = { 10, 19, 180, 5 }, Reward = { 10, 29, 120, 9, Left = true }, Count = { 130, 29, 60, 9, Right = true } } },
+			{ "FreeHead", 14, 268, 60, 9, Left = true }, { "PremHead", 14, 306, 60, 9, Left = true }, { "Track", 76, 250, 548, 78 },
+			{ "Btn_PREV", 76, 334, 30, 22 }, { "Btn_NEXT", 110, 334, 30, 22 }, { "Foot", 150, 340, 384, 11, Prose = true },
+		},
+	},
+	Rank = {
+		Box = "Stage.Box", Away = { "HeadIcon", "TitleSlab" }, Page = {}, Skin = { You = "Panel", Info = "Panel", ["Info.Gift#"] = "Inset" },
+		Put = {
+			{ "HeadTitle", 16, 14, 200, 26 }, BACK, { "Tab_One", 392, 14, 112, 26 }, { "Tab_Two", 512, 14, 112, 26 },
+			{ "You", 16, 50, 196, 276, Kids = { Emblem = { 50, 10, 96, 96 }, NoRank = { 60, 30, 76, 52 }, RankName = { 8, 114, 180, 17 }, Points = { 8, 138, 180, 9 }, BarBack = { 12, 152, 172, 8 }, Record = { 8, 168, 180, 9 }, Best = { 8, 184, 180, 9 }, Shield = { 8, 200, 180, 9 }, Ends = { 8, 216, 180, 9 } } },
+			{ "Btn_BOARDS", 24, 292, 180, 26 },
+			{ "Ladder", 220, 50, 196, 276 }, { "Ladder.Tier_*", At = function(i)
+				return 2, (9 - i) * 31, 192, 27
+			end, Kids = { Strip = { 0, 0, 4, 27 }, Emblem = { 10, 3, 22, 22 }, Label = { 40, 10, 116, 9, Left = true }, You = { 158, 10, 30, 9 } } },
+			{ "Info", 424, 50, 200, 276, Kids = { TierName = { 8, 10, 184, 17 }, Need = { 8, 34, 184, 9 }, NoGifts = { 8, 110, 184, 30, Prose = true, Wrap = true } } },
+			{ "Info.Gift#", At = rows(8, 50, 184, 33, 3), Kids = { What = { 8, 5, 170, 12, Left = true, Prose = true }, State = { 8, 20, 170, 9, Left = true } } }, { "Rules", 16, 340, 500, 9, Left = true },
+		},
+	},
+	Boards = {
+		Box = "Stage.Box", Away = { "HeadIcon", "TitleSlab" }, Page = { { 16, 102, 196, 224 }, { 220, 102, 404, 224 }, { 222, 306, 400, 18, "Inset" } },
+		Put = {
+			{ "HeadTitle", 16, 14, 300, 26 }, BACK, { "Btn_WORLD", 332, 14, 84, 24 }, { "Btn_FRIENDS", 422, 14, 92, 24 }, { "Btn_HIDE", 520, 14, 104, 24 },
+			{ "Tab_Ranked1", 16, 50, 116, 24 }, { "Tab_Ranked2", 139, 50, 116, 24 }, { "Tab_Casual", 262, 50, 116, 24 }, { "Tab_Arcade", 385, 50, 116, 24 }, { "Tab_Streak", 508, 50, 116, 24 },
+			{ "Podium", 22, 108, 184, 212 }, { "Mine", 228, 311, 388, 9 },
+			{ "Cols", 224, 108, 396, 9, Kids = { Rank = { 4, 0, 46, 9 }, Who = { 72, 0, 130, 9 }, Value = { 232, 0, 48, 9 }, Rate = { 284, 0, 42, 9 }, Main = { 330, 0, 64, 9 } } },
+			{ "List", 224, 120, 396, 184 },
+			{ "List.Row#", At = rows(0, 0, 396, 24.5, 1.5), Kids = { Chip = { 3, 4, 32, 17 }, Rank = { 4, 8, 30, 9 }, Face = { 42, 2, 21, 21 }, Who = { 72, 8, 132, 9 }, Emblem = { 206, 3, 19, 19 }, Value = { 232, 8, 48, 9 }, Rate = { 284, 8, 42, 9 }, Main = { 330, 8, 64, 9 } } },
+			{ "Empty", 240, 196, 364, 24, Prose = true, Wrap = true }, { "Btn_PREV", 16, 334, 30, 22 }, { "Page", 50, 341, 60, 9 }, { "Btn_NEXT", 114, 334, 30, 22 }, { "Btn_RANKED", 440, 334, 96, 22 },
+		},
+	},
+	Profile = {
+		Box = "Stage.Box", Away = { "HeadIcon", "TitleSlab", "Card.Rows.Title", "Card.Rows.Banner", "Card.Plate.Stripe" }, Page = { { 256, 50, 368, 184 }, { 256, 242, 368, 84 } }, Skin = { Card = "Panel", ["Card.Plate.Face"] = "Inset" },
+		Put = {
+			{ "Head", 16, 14, 260, 26 }, BACK,
+			{ "Card", 16, 50, 232, 276 }, { "Card.Plate", 8, 8, 216, 76, Kids = { Accent = { 0, 0, 3, 76 }, Face = { 8, 8, 60, 60, Kids = { Art = { 0, 0, 60, 60 } } }, PlateName = { 76, 10, 132, 17 }, PlateTitle = { 76, 34, 132, 9 }, LevelBadge = { 76, 48, 84, 20, Kids = { Lv = { 4, 6, 24, 9 }, Level = { 30, 2, 50, 17 } } } } },
+			{ "Card.Rows", 8, 90, 216, 180 }, { "Card.Rows.*", At = function(i) -- (TITLE and BANNER are on the plate)
+				return 0, ((i < 3 and i or i - 2) - 1) * 16.3, 216, 16
+			end, Kids = { Key = { 2, 4, 100, 9, Left = true }, Value = { 104, 4, 110, 9 } } },
+			{ "AchHead", 264, 58, 200, 9 }, { "Achievements", 264, 72, 352, 158 },
+			{ "Achievements.*", At = cells(0, 0, 174, 24, 2, 2), Kids = { Medal = { 4, 5, 14, 14 }, Name_ = { 23, 3, 112, 9 }, State = { 136, 3, 35, 9 }, Desc = { 23, 13, 148, 10, Prose = true } } },
+			{ "EndHead", 264, 248, 200, 9 }, { "Endings", 264, 260, 352, 62 }, { "Endings.*", At = cells(0, 0, 55, 18, 4, 6), Kids = { Label = { 2, 5, 51, 9 } } },
+			{ "Btn_BOARDS", 16, 334, 128, 22, Kids = { Icon = { 6, 6, 10, 10 }, Label = { 20, 7, 104, 9 } } }, { "Btn_REPORT", 152, 334, 90, 22 }, { "Btn_RANK", 250, 334, 90, 22 },
+		},
+	},
+	Progress = {
+		Box = "Stage.Box", Away = { "HeadIcon", "TitleSlab" }, Page = { { 16, 50, 608, 116 }, { 16, 172, 608, 112 }, { 16, 290, 608, 38 } },
+		Put = {
+			{ "Title", 16, 14, 230, 26 }, BACK, { "Level", 250, 12, 100, 9, Left = true }, { "XpBar", 350, 13, 170, 8 }, { "Xp", 526, 12, 98, 9, Right = true }, { "Next", 250, 28, 374, 9, Left = true },
+			{ "DailyHead", 24, 58, 590, 9 }, { "Daily", 24, 72, 592, 92 },
+			{ "Daily.Mission#", At = rows(0, 0, 592, 28, 3), Kids = { Accent = { 0, 0, 3, 28 }, Star = { 9, 8, 12, 12 }, Desc = { 30, 4, 330, 9, Left = true }, Reward = { 30, 16, 330, 9, Left = true }, Count = { 380, 4, 110, 9 }, Bar = { 380, 17, 110, 5 }, Btn_REROLL = { 500, 4, 90, 20 } } },
+			{ "WeeklyHead", 24, 180, 590, 9 }, { "Weekly", 24, 193, 592, 90 },
+			{ "Weekly.Mission#", At = cells(0, 0, 294, 28, 2, 2), Kids = { Accent = { 0, 0, 3, 28 }, Star = { 9, 8, 12, 12 }, Desc = { 28, 4, 180, 9, Left = true }, Reward = { 28, 16, 180, 9, Left = true }, Count = { 212, 4, 78, 9 }, Bar = { 212, 17, 78, 5 } } },
+			{ "GiftHead", 24, 296, 100, 9 }, { "Gift#", At = cells(128, 293, 34, 15, 4, 7), Kids = { Amount = { 2, 4, 30, 9 } } }, { "GiftNext", 24, 312, 370, 11, Prose = true },
+			{ "Mastery", 406, 297, 210, 9 }, { "MasteryBar", 406, 312, 210, 7 }, { "Btn_MASTERY", 420, 334, 116, 22 }, { "Btn_SEASON", 296, 334, 116, 22 },
+		},
+	},
+	Mastery = {
+		Box = "Stage.Box", Away = { "HeadIcon", "TitleSlab" }, Page = {}, Skin = { ["List.Row#"] = "Panel" },
+		Put = {
+			{ "HeadTitle", 16, 14, 400, 26 }, BACK, { "List", 16, 50, 608, 280 }, { "Total", 424, 24, 200, 9, Right = true }, { "How", 16, 340, 400, 9, Left = true },
+			{ "List.Row#", At = cells(0, 0, 200, 43, 4, 3), Kids = { Accent = { 0, 0, 3, 43 }, Face = { 8, 6, 31, 31 }, Who = { 46, 7, 86, 9 }, Level = { 136, 7, 58, 9 }, Bar = { 46, 20, 148, 5 }, Gift = { 46, 29, 148, 9 } } },
+		},
+	},
+	MapSelect = {
+		Box = "Stage.Box", Away = { "HeadIcon", "TitleSlab", "Rule" }, Page = { { 312, 50, 312, 276 } },
+		Put = {
+			{ "Title", 16, 14, 420, 26 }, BACK, { "Btn_CONFIRM", 320, 288, 296, 30, Big = true }, { "Hint", 16, 340, 400, 9, Left = true }, { "Grid", 16, 50, 288, 276 },
+			{ "Grid.Map_*", At = cells(0, 0, 92, 88, 6, 3), Kids = { Pic = { 2, 2, 88, 54 }, Label = { 2, 58, 88, 28, Wrap = true } } },
+			{ "Preview", 320, 58, 296, 224, Kids = { Big = { 0, 0, 296, 166 }, MapName = { 0, 174, 296, 17, Left = true }, Tagline = { 0, 196, 296, 12, Left = true, Prose = true }, ArtNote = { 0, 208, 296, 16, Left = true } } },
+		},
+	},
+	Credits = {
+		Box = "Stage.Box", Away = { "HeadIcon", "TitleSlab", "Rule" }, Page = { { 112, 50, 416, 216 }, { 16, 274, 608, 36 } },
+		Put = { { "Title", 16, 14, 260, 26 }, BACK, { "Roll", 120, 54, 400, 208 }, { "Roster", 20, 276, 600, 32 }, { "Thanks", 120, 316, 400, 9 }, { "Hint", 16, 340, 500, 9, Left = true } },
+	},
+	Report = { Box = "", At = { 130, 16, 380, 328 }, Put = {
+		{ "Title", 16, 14, 340, 17 }, { "Who", 16, 42, 100, 9 }, { "Btn_WHO#", At = cells(16, 54, 112, 26, 6, 3) }, { "Why", 16, 124, 100, 9 },
+		{ "Btn_Reason#", At = cells(16, 136, 112, 30, 6, 3), Wrap = true }, { "Note", 16, 212, 348, 28 }, { "Answer", 16, 246, 348, 9 }, { "Roblox", 16, 260, 348, 18, Prose = true, Wrap = true },
+		{ "Btn_CLOSE", 16, 288, 166, 28 }, { "Btn_SEND", 198, 288, 166, 28 },
 	} },
 }
 
@@ -29436,7 +29583,7 @@ MapSelect.Thumb = preview -- (parent, map, name, detail) -> the picture; the PLA
 
 function MapSelect.Build(router, stage, net)
 	local self = { Cursor = 1, Intent = "cpuvs", Tiles = {}, Entries = {}, Locked = false }
-	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.86) })
+	local box = Kit.page(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.86) })
 	Kit.header(box, { Title = "CHOOSE A STAGE", Icon = "Map", X = 0.03, Y = 0.03, Height = 0.06, Width = 0.5, NoRule = true, Aspect = (0.9 * 16) / (0.86 * 9) })
 	Kit.make("Frame", { Name = "Rule", BorderSizePixel = 0, BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.03, 0.11), Size = UDim2.fromScale(0.94, 0.006) }, box)
 	local grid = Kit.make("Frame", { Name = "Grid", BackgroundTransparency = 1, Position = UDim2.fromScale(0.03, 0.14), Size = UDim2.fromScale(0.5, 0.72) }, box)
@@ -29450,9 +29597,9 @@ function MapSelect.Build(router, stage, net)
 	Kit.cap(tagL, 20)
 	Kit.cap(noteL, 18)
 	Kit.cap(hint, 20)
-	local confirm = Kit.make("TextButton", { Name = "Btn_CONFIRM", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.74, 0.885), Size = UDim2.fromScale(0.23, 0.08) }, box)
+	local confirm = Kit.make("TextButton", { Name = "Btn_CONFIRM", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Gold, Position = UDim2.fromScale(0.74, 0.885), Size = UDim2.fromScale(0.23, 0.08) }, box)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, confirm)
-	Kit.text(confirm, { Name = "Label", Text = "FIGHT!", Position = UDim2.fromScale(0.08, 0.22), Size = UDim2.fromScale(0.84, 0.56) })
+	Kit.text(confirm, { Name = "Label", Text = "FIGHT!", TextColor3 = C.Ink, Position = UDim2.fromScale(0.08, 0.22), Size = UDim2.fromScale(0.84, 0.56) })
 	local back = Kit.make("TextButton", { Name = "Btn_BACK", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Navy, Position = UDim2.fromScale(0.52, 0.885), Size = UDim2.fromScale(0.2, 0.08) }, box)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, back)
 	Kit.text(back, { Name = "Label", Text = "BACK", Position = UDim2.fromScale(0.08, 0.22), Size = UDim2.fromScale(0.84, 0.56) })
@@ -29677,7 +29824,7 @@ function MasteryScreen.Apply(g)
 end
 
 function MasteryScreen.Build(router, stage)
-	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.535), Size = UDim2.fromScale(0.88, 0.86) })
+	local box = Kit.page(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.535), Size = UDim2.fromScale(0.88, 0.86) })
 	Kit.headline(box, "FIGHTER MASTERY", "Medal")
 	local list = Kit.make("Frame", { Name = "List", BackgroundTransparency = 1, Position = UDim2.fromScale(0.025, 0.05), Size = UDim2.fromScale(0.95, 0.79) }, box)
 	local deep = math.ceil(#DuelConfig.Roster / COLS)
@@ -30406,6 +30553,7 @@ local Modes = require(RS.Duels:WaitForChild("Modes"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 local BoardScreen = require(script.Parent:WaitForChild("BoardScreen"))
 local PartyScreen = require(script.Parent:WaitForChild("PartyScreen"))
+local Toast = require(script.Parent:WaitForChild("Toast"))
 local Confirm = require(script.Parent:WaitForChild("Confirm"))
 local MoveList = require(script.Parent:WaitForChild("MoveList"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
@@ -30424,7 +30572,7 @@ local Input = require(script.Parent:WaitForChild("Input"))
 local Menu = { Current = nil, Chosen = 1, Screens = {}, Busy = false, Paused = false, CpuLevel = DuelConfig.Ai.Default, LastIntent = "queue" }
 local C = Kit.C
 local player = Players.LocalPlayer
-local net, gui, hud, wipeBars, toast, toastHide
+local net, gui, hud, wipeBars
 
 local function screen(name, dim)
 	local f = Kit.make("Frame", { Name = name, Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.Ink, BackgroundTransparency = dim or 1, Visible = false }, gui)
@@ -30536,7 +30684,7 @@ local CreditsData = require(RS.Duels:WaitForChild("Credits"))
 local Maps = require(RS.Duels:WaitForChild("Maps"))
 local function buildCredits()
 	local f, st = screen("Credits", 0.55)
-	local box = Kit.panel(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.88) })
+	local box = Kit.page(st, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.88) })
 	box.BackgroundColor3 = Color3.fromRGB(8, 6, 14)
 	box.BackgroundTransparency = 0.02 -- a near-black card: the reel reads like film credits
 	local aspect = (0.6 * 16) / (0.88 * 9)
@@ -30974,16 +31122,8 @@ function Menu.Go(name, arg)
 	end)
 end
 
-function Menu.Toast(msg, seconds)
-	toast.Text = msg
-	toast.Visible = true
-	if toastHide then
-		task.cancel(toastHide)
-	end
-	toastHide = task.delay(seconds or 2, function()
-		toast.Visible = false
-		toastHide = nil
-	end)
+function Menu.Toast(msg, seconds, kind)
+	Toast.Show(msg, seconds, kind, Menu.Current == "Game")
 end
 
 -- a fighter was confirmed on the select screen
@@ -31185,7 +31325,7 @@ function Menu.Init(remote)
 	ReportScreen.Build(over, net)
 	RankView.Build(over)
 	Confirm.Build(over)
-	toast = Kit.text(over, { Name = "Toast", Text = "", Visible = false, TextColor3 = C.Gold, BackgroundTransparency = 0.15, BackgroundColor3 = C.Ink, ZIndex = 40, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.86, 0.042) })
+	Toast.Build(over)
 
 	Phone.Watch("Report", over.Report.Box)
 	Phone.Watch("Confirm", over.Confirm.Box)
@@ -33295,7 +33435,7 @@ local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 
 local PartyScreen = { State = nil }
 local C = Kit.C
-local SIDE = { Color3.fromRGB(64, 232, 255), Color3.fromRGB(232, 90, 82) }
+local SIDE = { C.Red, C.Blue }
 local BLACK = C.Coal
 local VIOLET = C.Plum
 local LIST_ROWS = 6
@@ -33307,9 +33447,9 @@ local function me()
 end
 
 local function button(parent, name, label, pos, size, color)
-	local b = Kit.make("TextButton", { Name = "Btn_" .. name, Text = "", AutoButtonColor = true, BackgroundColor3 = color or BLACK, Position = pos, Size = size }, parent)
+	local b = Kit.make("TextButton", { Name = "Btn_" .. name, Text = "", AutoButtonColor = true, BackgroundColor3 = color or C.Plum, Position = pos, Size = size }, parent)
 	Kit.make("UIStroke", { Name = "Edge", Color = VIOLET, Thickness = 1 }, b)
-	Kit.text(b, { Name = "Label", Text = label, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
+	Kit.text(b, { Name = "Label", Text = label, TextColor3 = Kit.Theme.On(b.BackgroundColor3), Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
 	return b
 end
 
@@ -33367,13 +33507,13 @@ local function makeSeat(parent, team, i)
 	local s = Kit.make("Frame", { Name = "Seat" .. i, BackgroundColor3 = BLACK, BackgroundTransparency = 0.1, Position = UDim2.fromScale(0.04, y), Size = UDim2.fromScale(0.92, 0.32) }, parent)
 	Kit.make("UIStroke", { Name = "Edge", Color = SIDE[team], Thickness = 1, Transparency = 0.55 }, s)
 	Kit.make("Frame", { Name = "Bar", BackgroundColor3 = SIDE[team], BorderSizePixel = 0, Size = UDim2.fromScale(0.025, 1) }, s)
-	local faceBox = Kit.make("Frame", { Name = "FaceBox", BackgroundColor3 = Color3.fromRGB(20, 22, 40), Position = UDim2.fromScale(0.06, 0.1), Size = UDim2.fromScale(0.26, 0.8) }, s)
+	local faceBox = Kit.make("Frame", { Name = "FaceBox", BackgroundColor3 = Kit.Theme.Tone.WoodDark, Position = UDim2.fromScale(0.06, 0.1), Size = UDim2.fromScale(0.26, 0.8) }, s)
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, faceBox)
 	local rec = FighterArt.Sprite(faceBox, 1, { Name = "Face", Size = UDim2.fromScale(1, 1) }, "face", team == 2)
 	local who = Kit.text(s, { Name = "Who", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.36, 0.16), Size = UDim2.fromScale(0.6, 0.26) })
 	local fighter = Kit.text(s, { Name = "Fighter", Text = "", TextColor3 = SIDE[team], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.36, 0.52), Size = UDim2.fromScale(0.42, 0.2) })
 	local host = Kit.text(s, { Name = "Host", Text = "LEADER", Visible = false, TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.7, 0.06), Size = UDim2.fromScale(0.26, 0.16) })
-	local kick = button(s, "KICK", "REMOVE", UDim2.fromScale(0.72, 0.56), UDim2.fromScale(0.25, 0.3), Color3.fromRGB(140, 29, 46))
+	local kick = button(s, "KICK", "REMOVE", UDim2.fromScale(0.72, 0.56), UDim2.fromScale(0.25, 0.3), C.Red)
 	kick.Visible = false
 	return { Frame = s, Face = rec, FaceBox = faceBox, Who = who, Fighter = fighter, Host = host, Kick = kick }
 end
@@ -33394,8 +33534,8 @@ local function refresh()
 	ui.Title1.Text = online and "YOUR TEAM" or "RED SIDE"
 	ui.Title2.Text = online and "THEIR TEAM" or "BLUE SIDE"
 	for id, b in pairs(ui.Plans) do
-		b.BackgroundColor3 = id == snap.Plan and C.Red or BLACK
-		b.Label.TextColor3 = id == snap.Plan and C.Gold or (host and C.Paper or C.Dim)
+		b.BackgroundColor3 = id == snap.Plan and C.Red or C.Plum
+		b.Label.TextColor3 = id == snap.Plan and C.Paper or (host and C.Paper or C.Dim)
 	end
 	-- the sides (online: the party is one team and the other one is found)
 	local seated = { {}, {} }
@@ -33445,7 +33585,8 @@ local function refresh()
 	ui.Mode.Visible, ui.Map.Visible, ui.Start.Visible = host and not online, host and not online, host
 	ui.Side.Visible = not online
 	local why = PartyScreen.Problem(snap)
-	ui.Start.BackgroundColor3 = why and Color3.fromRGB(74, 66, 80) or Color3.fromRGB(236, 54, 84)
+	ui.Start.BackgroundColor3 = why and C.Plum or C.Gold
+	ui.Start.Label.TextColor3 = why and C.Dim or C.Ink
 	ui.Status.Text = snap.InMatch and "THE PARTY IS IN A MATCH" or (why or (host and (online and "READY: PRESS FIND MATCH" or "READY: PRESS START") or "WAITING FOR THE LEADER"))
 	ui.Status.TextColor3 = why and C.Dim or C.Gold
 	if not online and snap.Mode == "2v2" and not why and not snap.InMatch then
@@ -33534,20 +33675,40 @@ function PartyScreen.Invite(gui, t)
 	if PartyScreen.Asking then
 		PartyScreen.Asking.Box:Destroy()
 	end
+	-- a slanted sheet at the top: who, what for, ACCEPT and DECLINE, and a bar that runs out with the invite
 	local phone = Kit.Compact()
-	local box = Kit.make("Frame", { Name = "PartyInvite", BackgroundColor3 = BLACK, BackgroundTransparency = 0.05,
-		AnchorPoint = Vector2.new(phone and 0.5 or 1, 0), Position = phone and UDim2.new(0.5, 0, 0, 6) or UDim2.fromScale(0.98, 0.14),
-		Size = phone and UDim2.new(0, 372, 0, 122) or UDim2.fromScale(0.3, 0.17) }, gui)
-	Kit.make("UIStroke", { Color = C.Plum, Thickness = 1 }, box)
-	Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Red, BorderSizePixel = 0, Size = UDim2.fromScale(1, 0.05) }, box)
-	Kit.icon(box, "Select", C.Gold, { Name = "Icon", Position = UDim2.fromScale(0.03, 0.17), Size = UDim2.fromScale(0.11, 0.3) })
-	Kit.text(box, { Name = "Line", Text = PartyScreen.InviteText(t), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.17, 0.13), Size = UDim2.fromScale(0.79, 0.38) })
-	local yes = button(box, "JOIN", "JOIN", UDim2.fromScale(0.04, 0.56), UDim2.fromScale(0.45, 0.4), Color3.fromRGB(24, 120, 70))
-	local no = button(box, "DECLINE", "DECLINE", UDim2.fromScale(0.51, 0.56), UDim2.fromScale(0.45, 0.4), Color3.fromRGB(120, 30, 50))
-	if not phone and not Kit.TouchOnly() then
-		yes.Label.Text, no.Label.Text = "JOIN  [Y]", "DECLINE  [N]"
+	local u = Kit.Theme.U
+	local w, h = phone and 420 or 300, phone and 132 or 92
+	local box = Kit.make("Frame", { Name = "PartyInvite", BackgroundTransparency = 1, AnchorPoint = Vector2.new(phone and 0.5 or 1, 0),
+		Position = phone and UDim2.new(0.5, 0, 0, 6 * u) or UDim2.new(1, -16 * u, 0, 44 * u), Size = UDim2.fromOffset(w * u, h * u) }, gui)
+	Kit.canvas(box, w, h)
+	local function put(o, ...)
+		return Kit.place(o, ...)
 	end
+	put(Kit.panel(box, { Name = "Plate" }), 0, 0, w, h)
+	put(Kit.make("Frame", { Name = "Rule", BackgroundColor3 = C.Red }, box), 0, 0, w, 4)
+	Kit.Theme.Slant(box, { Name = "Flag", Color = C.Red, Position = UDim2.fromScale(0, 4 / h), Size = UDim2.fromScale((phone and 60 or 44) / w, ((phone and 78 or 54) - 4) / h) })
+	put(Kit.icon(box, "Select", C.Paper, { Name = "Icon" }), phone and 14 or 11, phone and 24 or 18, phone and 30 or 20, phone and 30 or 20)
+	put(Kit.text(box, { Name = "Line", Text = PartyScreen.InviteText(t), TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left }), phone and 68 or 52, phone and 12 or 14, w - (phone and 76 or 60), phone and 62 or 36)
+	local no = button(box, "DECLINE", phone and "DECLINE" or "DECLINE [N]", UDim2.new(), UDim2.new(), C.Plum)
+	local yes = button(box, "JOIN", phone and "JOIN" or "JOIN [Y]", UDim2.new(), UDim2.new(), C.Gold)
+	put(no, 8, h - (phone and 56 or 34), w / 2 - 12, phone and 48 or 24)
+	put(yes, w / 2 + 4, h - (phone and 56 or 34), w / 2 - 12, phone and 48 or 24)
+	for b, name in pairs({ [yes] = "Fight", [no] = "Back" }) do
+		local bw, bh = w / 2 - 12, phone and 48 or 24
+		Kit.canvas(b, bw, bh)
+		put(Kit.icon(b, name, Kit.Theme.On(b.BackgroundColor3), { Name = "Icon" }), 8, (bh - (phone and 20 or 12)) / 2, phone and 20 or 12, phone and 20 or 12)
+		put(b.Label, phone and 32 or 24, phone and 16 or 8, bw - (phone and 38 or 28), phone and 17 or 9)
+	end
+	local left = put(Kit.make("Frame", { Name = "Left", BackgroundColor3 = C.Gold }, box), 0, h - 4, w, 4)
 	Kit.raise(box, 60) -- the words with it: a label left at 1 is drawn behind its own button
+	local ends = os.clock() + DuelConfig.Party.InviteTime
+	task.spawn(function()
+		while box.Parent do
+			left.Size = UDim2.fromScale(math.clamp((ends - os.clock()) / DuelConfig.Party.InviteTime, 0, 1), left.Size.Y.Scale)
+			task.wait(0.1)
+		end
+	end)
 	UISound.Play("Select")
 	local ask = { Box = box, Code = t.Code }
 	PartyScreen.Asking = ask
@@ -33601,20 +33762,20 @@ end
 
 function PartyScreen.Build(r, stage, remote)
 	router, net = r, remote
-	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.86, 0.86) })
+	local box = Kit.page(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.86, 0.86) })
 	ui.Box = box
 	Kit.header(box, { Title = "PARTY", Icon = "Select", Sub = "ONLINE 2V2 TOGETHER, OR A PRIVATE MATCH", Aspect = (0.86 * 16) / (0.86 * 9) })
 
 	-- NOT IN A PARTY: create, or join with a code
 	local out = Kit.make("Frame", { Name = "Out", BackgroundTransparency = 1, Position = UDim2.fromScale(0.04, 0.17), Size = UDim2.fromScale(0.92, 0.7) }, box)
 	ui.Out = out
-	local create = button(out, "CREATE", "CREATE PARTY", UDim2.fromScale(0.08, 0.12), UDim2.fromScale(0.38, 0.22), Color3.fromRGB(236, 54, 84))
+	local create = button(out, "CREATE", "CREATE PARTY", UDim2.fromScale(0.08, 0.12), UDim2.fromScale(0.38, 0.22), C.Gold)
 	Kit.text(out, { Name = "CreateHelp", Text = "GET A CODE, THEN INVITE YOUR FRIENDS", TextColor3 = C.Dim, Position = UDim2.fromScale(0.08, 0.37), Size = UDim2.fromScale(0.38, 0.06) })
 	Kit.text(out, { Name = "JoinTitle", Text = "HAVE A CODE?", TextColor3 = SIDE[1], Position = UDim2.fromScale(0.54, 0.06), Size = UDim2.fromScale(0.38, 0.07) })
 	local field = Kit.make("TextBox", { Name = "CodeBox", Text = "", PlaceholderText = "CODE", ClearTextOnFocus = false, Font = Enum.Font.GothamBold, TextScaled = true, TextColor3 = C.Paper, PlaceholderColor3 = C.Dim, BackgroundColor3 = BLACK, Position = UDim2.fromScale(0.54, 0.16), Size = UDim2.fromScale(0.24, 0.16) }, out)
 	Kit.make("UIStroke", { Color = SIDE[1], Thickness = 2 }, field)
 	ui.CodeBox = field
-	local join = button(out, "JOIN", "JOIN", UDim2.fromScale(0.8, 0.16), UDim2.fromScale(0.14, 0.16), Color3.fromRGB(58, 63, 102))
+	local join = button(out, "JOIN", "JOIN", UDim2.fromScale(0.8, 0.16), UDim2.fromScale(0.14, 0.16), C.Plum)
 	Kit.text(out, { Name = "Rules", Text = "PLAY EACH OTHER, OR GO ONLINE TOGETHER IN CASUAL AND RANKED 2V2.  A PRIVATE MATCH IS FOR FUN: EMPTY 2V2 SEATS ARE CPU FIGHTERS, AND THERE ARE NO REWARDS.", TextColor3 = C.Dim, TextWrapped = true, Position = UDim2.fromScale(0.08, 0.62), Size = UDim2.fromScale(0.84, 0.12) })
 	create.Activated:Connect(function()
 		UISound.Play("Confirm")
@@ -33642,7 +33803,7 @@ function PartyScreen.Build(r, stage, remote)
 	Kit.text(codeBar, { Name = "CodeKey", Text = "CODE", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.3), Size = UDim2.fromScale(0.14, 0.4) })
 	ui.Code = Kit.text(codeBar, { Name = "Code", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.18, 0.15), Size = UDim2.fromScale(0.3, 0.7) })
 	ui.ModeTag = Kit.text(codeBar, { Name = "ModeTag", Text = "1V1", TextColor3 = SIDE[2], Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(0.14, 0.6) })
-	ui.InviteFriends = button(codeBar, "INVITEFRIENDS", "INVITE FRIENDS", UDim2.fromScale(0.66, 0.16), UDim2.fromScale(0.32, 0.68), Color3.fromRGB(58, 63, 102))
+	ui.InviteFriends = button(codeBar, "INVITEFRIENDS", "INVITE FRIENDS", UDim2.fromScale(0.66, 0.16), UDim2.fromScale(0.32, 0.68), C.Plum)
 	ui.InviteFriends.Visible = false
 	ui.InviteFriends.Activated:Connect(function()
 		UISound.Play("Select")
@@ -33668,7 +33829,7 @@ function PartyScreen.Build(r, stage, remote)
 	local side = button(inn, "SIDE", "SWITCH SIDE", UDim2.fromScale(0.44, 0.8), UDim2.fromScale(0.2, 0.08))
 	ui.Side = side
 	local fighter = button(inn, "FIGHTER", "FIGHTER", UDim2.fromScale(0, 0.8), UDim2.fromScale(0.22, 0.08))
-	local leave = button(inn, "LEAVE", "LEAVE PARTY", UDim2.fromScale(0.23, 0.8), UDim2.fromScale(0.2, 0.08), Color3.fromRGB(140, 29, 46))
+	local leave = button(inn, "LEAVE", "LEAVE PARTY", UDim2.fromScale(0.23, 0.8), UDim2.fromScale(0.2, 0.08), C.Red)
 	side.Activated:Connect(function()
 		local snap = PartyScreen.State
 		for _, m in ipairs(snap and snap.Members or {}) do
@@ -33689,7 +33850,7 @@ function PartyScreen.Build(r, stage, remote)
 	-- the host
 	ui.Mode = button(inn, "MODE", "MODE: 1V1", UDim2.fromScale(0.68, 0.79), UDim2.fromScale(0.155, 0.09))
 	ui.Map = button(inn, "MAP", "STAGE: RANDOM", UDim2.fromScale(0.845, 0.79), UDim2.fromScale(0.155, 0.09))
-	ui.Start = button(inn, "START", "FIND MATCH", UDim2.fromScale(0.68, 0.9), UDim2.fromScale(0.32, 0.095), Color3.fromRGB(236, 54, 84))
+	ui.Start = button(inn, "START", "FIND MATCH", UDim2.fromScale(0.68, 0.9), UDim2.fromScale(0.32, 0.095), C.Gold)
 	ui.Status = Kit.text(inn, { Name = "Status", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.68, 0.72), Size = UDim2.fromScale(0.32, 0.045) })
 	-- what the party is for: two online modes, or a private match
 	ui.Plans = {}
@@ -33748,7 +33909,7 @@ function PartyScreen.Build(r, stage, remote)
 		local frame = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = C.Ink, BackgroundTransparency = i % 2 == 0 and 0.7 or 0.4, Visible = false, Position = UDim2.fromScale(0.03, 0.15 + (i - 1) * 0.14), Size = UDim2.fromScale(0.94, 0.12) }, list)
 		local row = { Frame = frame }
 		row.Who = Kit.text(frame, { Name = "Who", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.25), Size = UDim2.fromScale(0.58, 0.5) })
-		local inv = button(frame, "INVITE", "INVITE", UDim2.fromScale(0.64, 0.1), UDim2.fromScale(0.33, 0.8), Color3.fromRGB(58, 63, 102))
+		local inv = button(frame, "INVITE", "INVITE", UDim2.fromScale(0.64, 0.1), UDim2.fromScale(0.33, 0.8), C.Plum)
 		inv.Activated:Connect(function()
 			if row.UserId then
 				UISound.Play("Select")
@@ -34015,7 +34176,7 @@ Phone.Specs = {
 	Profile = {
 		Box = "Stage.Box",
 		Pages = { Body = { 8, 58, 624, 298, 1316 } },
-		Away = { "HeadIcon" },
+		Away = { "HeadIcon", "Card.Plate.Face" },
 		Put = {
 			title("Head"), back(),
 			{ "Btn_BOARDS", 0, 0, 240, 48, In = "Body", Kids = { Icon = { 10, 12, 24, 24 }, Label = { 42, 14, 190, 20 } } }, { "Btn_REPORT", 248, 0, 184, 48, In = "Body" }, { "Btn_RANK", 440, 0, 184, 48, In = "Body" },
@@ -34033,9 +34194,9 @@ Phone.Specs = {
 	Shop = {
 		Box = "Stage.Box",
 		Pages = { Tabs = { 4, 58, 146, 246, 648 }, List = { 152, 110, 280, 246, 552 } },
-		Away = { "TitleBanner", "Trim", "Stud", "Foot", "TestTag", "TopBar.Purse.CoinName", "Tab_*.Icon", "Card#.Stud", "Card#.Kind", "Panel.Stud", "Panel.Desc", "Chip_*" }, -- (KIND turns through the kinds)
+		Away = { "TitleBanner", "Trim", "Stud", "Foot", "TestTag", "TopBar.Purse.CoinName", "Btn_BACK.Label", "Tab_*.Icon", "Card#.Stud", "Card#.Kind", "Panel.Stud", "Panel.Desc", "Chip_*" }, -- (KIND turns through the kinds)
 		Put = {
-			{ "Btn_BACK", 584, 4, 48, 48, Kids = { Label = { 8, 14, 32, 20 } } },
+			{ "Btn_BACK", 584, 4, 48, 48, Bare = true },
 			{ "TopBar", 124, 4, 452, 48, Kids = { Purse = { 4, 4, 150, 40, Kids = { Coins = { 32, 11, 114, 18, Left = true } } }, Search = { 160, 0, 288, 48 }, Btn_OWNED = { 28, 54, 420, 48 } } },
 			{ "Tab_*", At = rows(0, 0, 144, 48, 6), In = "Tabs", Flow = true, Kids = { Label = { 2, 16, 140, 16 } } },
 			{ "Load#", At = cells(152, 58, 62, 48, 4, 5), Wrap = true },
@@ -34052,7 +34213,7 @@ Phone.Specs = {
 			local c, a = box:FindFirstChild("Controls", true), box:FindFirstChild("Access", true)
 			return c and c.Visible and 1000 or (a and a.Visible and 470 or 330)
 		end } },
-		Away = { "HeadIcon", "Hint", "Audio.Level#", "Audio.Stripe#", "Access.Stripe#", "TouchTab.Stripe#", "Controls.Stripe" },
+		Away = { "HeadIcon", "Hint", "Audio.Level#", "Audio.Stripe#", "Audio.Says_*", "Access.Says_*", "TouchTab.Says_*", "Access.Stripe#", "TouchTab.Stripe#", "Controls.Stripe" },
 		Put = {
 			title("Title", 150), back(), { "Btn_RESET", 290, 4, 222, 48 },
 			{ "Tab_AUDIO", 8, 58, 150, 48 }, { "Tab_ACCESS", 166, 58, 150, 48 }, { "Tab_CONTROLS", 324, 58, 150, 48 }, { "Tab_TOUCH", 482, 58, 150, 48 },
@@ -34212,7 +34373,7 @@ local function build(name, frame, spec, desk)
 	if not box then
 		return nil
 	end
-	local S = { Box = box, Spec = spec, Desk = desk, Was = {}, Order = {}, Pages = {}, Holders = {} }
+	local S = { Box = box, Spec = spec, Desk = desk, Was = {}, Order = {}, Faces = {}, Pages = {}, Holders = {} }
 	local function keep(o)
 		if not S.Was[o] then
 			S.Was[o] = props(o)
@@ -34228,6 +34389,9 @@ local function build(name, frame, spec, desk)
 		end)
 		S.Pages[id] = page
 		S.Holders[id] = Kit.make("Frame", { Name = "All", BackgroundTransparency = 1 }, page)
+	end
+	if desk and spec.Page then
+		Phone.Page(S, box, spec)
 	end
 	S.Aside = Kit.make("Frame", { Name = "PhoneAside", ZIndex = box:IsA("GuiObject") and box.ZIndex or 1, Visible = false, BackgroundTransparency = 1 }, box)
 	-- one flat list of { Object, x, y, w, h (canvas units), parent's size }
@@ -34251,6 +34415,10 @@ local function build(name, frame, spec, desk)
 			S.Fixed[fixed] = o -- (its own shape rule would fight the phone place)
 		end
 		size[o] = { w, h }
+		if e.Prose and o:IsA("TextLabel") then -- (the readable font, in this layout)
+			S.Faces[o] = o:GetAttribute("Face") or "auto"
+			Kit.useFace(o, "prose")
+		end
 		table.insert(S.Items, { O = o, X = x, Y = y, W = w, H = h, E = e, In = within, Up = not within and o.Parent or nil })
 		for k, kid in pairs(e.Kids or {}) do
 			for _, c in ipairs(resolve(o, k)) do
@@ -34261,9 +34429,14 @@ local function build(name, frame, spec, desk)
 				put(c, kid, x, y, w2, h2)
 			end
 		end
-		local label = o:IsA("GuiButton") and child(o, "Label")
+		local label = not e.Bare and o:IsA("GuiButton") and child(o, "Label")
 		if label and not (e.Kids and e.Kids.Label) then
-			put(label, { Wrap = e.Wrap }, w * 0.04, h * (e.Wrap and 0.12 or 0.3), w * 0.92, h * (e.Wrap and 0.76 or 0.4))
+			if desk then -- (whole UI pixels: 9 is one line of small letters)
+				local lh = e.Wrap and 18 or (e.Big and 17 or 9)
+				put(label, { Wrap = e.Wrap }, 4, math.floor((h - lh) / 2 + 0.5) + (e.Wrap and 0 or 1), w - 8, lh)
+			else
+				put(label, { Wrap = e.Wrap }, w * 0.04, h * (e.Wrap and 0.12 or 0.3), w * 0.92, h * (e.Wrap and 0.76 or 0.4))
+			end
 		end
 	end
 	for _, e in ipairs(spec.Put) do
@@ -34282,6 +34455,63 @@ local function build(name, frame, spec, desk)
 		it.Of = it.Up and size[it.Up]
 	end
 	return S
+end
+
+-- A PAGE (Desk only): the box itself is not drawn. Behind its parts: a shade over the backdrop and the panels of
+-- Page = { { x, y, w, h, Kind, Bar }, ... }; Skin = { name = kind } gives a part of the screen itself a panel's frame
+function Phone.Page(S, box, spec)
+	S.Clear = box.BackgroundTransparency
+	box.BackgroundTransparency = 1
+	local C, Theme = Kit.C, Kit.Theme
+	local page = child(box, "PageBack")
+	if page then
+		page.Visible = true
+		if not child(page, "Shade") then
+			Kit.canvas(page, Phone.W, Phone.H)
+			Kit.make("Frame", { Name = "Shade", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.45, Position = UDim2.fromScale(-1.5, -1), Size = UDim2.fromScale(4, 3) }, page)
+			S.Sheet = Kit.make("Frame", { Name = "Sheet", BackgroundTransparency = 1 }, page)
+			for i, d in ipairs(spec.Page) do
+				local f = Kit.panel(S.Sheet, { Name = "Panel" .. i, Kind = d[5], Bar = d[6] and C[d[6]] })
+				f.Position, f.Size = UDim2.fromScale(d[1] / Phone.W, d[2] / Phone.H), UDim2.fromScale(d[3] / Phone.W, d[4] / Phone.H)
+			end
+		end
+		S.Sheet = child(page, "Sheet")
+	end
+	for path, kind in pairs(spec.Skin or {}) do
+		for _, o in ipairs(resolve(box, path)) do
+			for _, line in ipairs(o:GetChildren()) do
+				if line:IsA("UIStroke") then
+					line.Enabled = false
+				end
+			end
+			o.BackgroundTransparency = 0
+			o.BackgroundColor3 = kind == "Inset" and Theme.Tone.WoodDark or (kind == "Raised" and C.Plum or C.Coal)
+			Theme.Frame(o, { Kind = kind })
+		end
+	end
+	for _, path in ipairs(spec.Clear or {}) do
+		for _, o in ipairs(resolve(box, path)) do
+			o.BackgroundTransparency = 1
+			for _, line in ipairs(o:GetChildren()) do
+				if line:IsA("UIStroke") then
+					line.Enabled = false
+				end
+			end
+		end
+	end
+	for _, name in ipairs({ "Title", "Head", "HeadTitle" }) do
+		local t = child(box, name)
+		if t and t:IsA("TextLabel") and not child(box, name .. "Shadow") then
+			Kit.shadow(t)
+		end
+	end
+	local back = child(box, "Btn_BACK")
+	if back then
+		back.BackgroundColor3 = C.Plum
+		if not child(back, "Icon") then
+			Kit.icon(back, "Back", C.Paper, { Name = "Icon", ZIndex = back.ZIndex + 1 })
+		end
+	end
 end
 
 local function same(a, b)
@@ -34355,6 +34585,9 @@ local function lay(S)
 		end
 	end
 	kx = kx or k
+	if S.Sheet then
+		place(S.Sheet, UDim2.fromOffset(ox, oy), UDim2.fromOffset(Phone.W * k, Phone.H * k))
+	end
 	S.Even = {} -- parts that are not stretched, and so nothing in them is
 	for id, page in pairs(S.Pages) do
 		local p = spec.Pages[id]
@@ -34447,6 +34680,9 @@ local function lay(S)
 		if it.E.Wrap and not o.TextWrapped then -- (never off: Roblox stops scaling a label whose wrap is turned off)
 			o.TextWrapped = true
 		end
+		if it.E.Mid and o.TextXAlignment ~= Enum.TextXAlignment.Center then
+			o.TextXAlignment = Enum.TextXAlignment.Center
+		end
 		if it.E.Right and o.TextXAlignment ~= Enum.TextXAlignment.Right then
 			o.TextXAlignment = Enum.TextXAlignment.Right
 		end
@@ -34458,6 +34694,13 @@ end
 
 local function undo(S)
 	S.On = false
+	if S.Clear then
+		S.Box.BackgroundTransparency = S.Clear
+		local page = child(S.Box, "PageBack")
+		if page then
+			page.Visible = false
+		end
+	end
 	for _, o in ipairs(S.Order) do
 		if o.Parent ~= nil then
 			for key, v in pairs(S.Was[o]) do
@@ -34467,6 +34710,9 @@ local function undo(S)
 	end
 	for rule, o in pairs(S.Fixed) do
 		rule.Parent = o
+	end
+	for o, face in pairs(S.Faces) do
+		Kit.useFace(o, face)
 	end
 	for _, it in ipairs(S.Items) do -- (words back to the size a big screen gives them)
 		local word = it.O:IsA("TextLabel") and it.O or it.O:FindFirstChild("Label")
@@ -36255,6 +36501,7 @@ local UISound = require(script.Parent:WaitForChild("UISound"))
 local EndingScreen = require(script.Parent:WaitForChild("EndingScreen"))
 local ReportScreen = require(script.Parent:WaitForChild("ReportScreen"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
+local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 
 local ProfileScreen = { Data = nil }
 local C = Kit.C
@@ -36306,6 +36553,11 @@ local function refresh()
 	ui.Card.Title.Text = itemName(eq.Title)
 	ui.Card.Banner.Text = itemName(eq.Banner)
 	ui.Card.Favourite.Text = fav and (fav .. "  (" .. n .. ")") or "-"
+	for i, r in ipairs(DuelConfig.Roster) do
+		if r.Name == fav or (not fav and i == 1) then
+			FighterArt.Set(ui.Face, i)
+		end
+	end
 	ui.Card.Record.Text = wins .. " W  /  " .. losses .. " L"
 	ui.Card.WinRate.Text = (wins + losses) > 0 and (math.floor(wins / (wins + losses) * 100 + 0.5) .. "%") or "-"
 	ui.Card.BestCombo.Text = (st.BestCombo or 0) > 0 and (st.BestCombo .. " HITS") or "-"
@@ -36354,7 +36606,7 @@ end
 
 function ProfileScreen.Build(r, stage)
 	router = r
-	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.84, 0.86) })
+	local box = Kit.page(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.84, 0.86) })
 	Kit.header(box, { Title = "PROFILE", Name = "Head", Icon = "Profile", X = 0.04, Y = 0.03, Height = 0.06, Width = 0.35, NoRule = true, Aspect = (0.84 * 16) / (0.86 * 9) })
 	-- the card
 	local card = Kit.make("Frame", { Name = "Card", BackgroundColor3 = C.Coal, BackgroundTransparency = 0.2, Position = UDim2.fromScale(0.04, 0.12), Size = UDim2.fromScale(0.4, 0.74) }, box)
@@ -36368,6 +36620,8 @@ function ProfileScreen.Build(r, stage)
 	end
 	Kit.make("Frame", { Name = "Accent", BackgroundColor3 = C.Paper, BackgroundTransparency = 0.3, Size = UDim2.fromScale(0.015, 1) }, plate)
 	ui.Plate = plate
+	local face = Kit.make("Frame", { Name = "Face", BackgroundColor3 = Kit.Theme.Tone.WoodDark, ClipsDescendants = true, Size = UDim2.fromScale(0.2, 0.8) }, plate)
+	ui.Face = FighterArt.Sprite(face, 1, { Name = "Art", Size = UDim2.fromScale(1, 1) }, "face", false)
 	ui.PlateName = Kit.text(plate, { Name = "PlateName", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.14), Size = UDim2.fromScale(0.7, 0.4), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	ui.PlateTitle = Kit.text(plate, { Name = "PlateTitle", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.6), Size = UDim2.fromScale(0.7, 0.25), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	local badge = Kit.make("Frame", { Name = "LevelBadge", BackgroundColor3 = C.Ink, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.fromScale(0.96, 0.5), Size = UDim2.fromScale(0.2, 0.74) }, plate)
@@ -36390,11 +36644,8 @@ function ProfileScreen.Build(r, stage)
 		local medal = Kit.icon(row, "Medal", C.Plum, { Name = "Medal", Position = UDim2.fromScale(0.01, 0.1), Size = UDim2.fromScale(0.04, 0.8) })
 		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, medal)
 		local nm = Kit.text(row, { Name = "Name_", Text = a.Name, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.07, 0.15), Size = UDim2.fromScale(0.31, 0.7) })
-		Kit.text(row, { Name = "Desc", Text = string.upper(a.Text), TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.39, 0.15), Size = UDim2.fromScale(0.44, 0.7) })
+		Kit.text(row, { Name = "Desc", Text = a.Text, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.39, 0.15), Size = UDim2.fromScale(0.44, 0.7) })
 		Kit.text(row, { Name = "State", Text = "", TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.83, 0.15), Size = UDim2.fromScale(0.15, 0.7) })
-		Kit.cap(nm, 15)
-		Kit.cap(row.Desc, 11)
-		Kit.cap(row.State, 15)
 		ui.Ach[i] = { Name_ = nm, State = row.State, Medal = medal }
 	end
 	-- endings gallery
@@ -36641,7 +36892,7 @@ end
 
 function ProgressScreen.Build(r, stage, remote)
 	router, net = r, remote
-	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.86) })
+	local box = Kit.page(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.86) })
 	Kit.header(box, { Title = "PROGRESS", Icon = "Medal", X = 0.04, Y = 0.03, Height = 0.06, Width = 0.35, NoRule = true, Aspect = (0.78 * 16) / (0.86 * 9) })
 	-- level
 	ui.Level = Kit.text(box, { Name = "Level", Text = "LEVEL 1", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.11), Size = UDim2.fromScale(0.2, 0.05) })
@@ -36655,7 +36906,7 @@ function ProgressScreen.Build(r, stage, remote)
 	for i = 1, P.Missions.Daily do
 		local row = missionRow(daily, "Mission" .. i, (i - 1) * 0.34)
 		ui.Daily[i] = row
-		local rb = button(row, "Btn_REROLL", "REROLL", { Position = UDim2.fromScale(0.8, 0.15), Size = UDim2.fromScale(0.18, 0.7), Visible = false }, C.Navy)
+		local rb = button(row, "Btn_REROLL", "REROLL", { Position = UDim2.fromScale(0.8, 0.15), Size = UDim2.fromScale(0.18, 0.7), Visible = false }, C.Plum)
 		rb.Activated:Connect(function()
 			UISound.Play("Select")
 			net:FireServer("Reroll", i)
@@ -36940,7 +37191,7 @@ local function refresh()
 	local r = d.Rank or {}
 	local l = r[RankScreen.Ladder] or { Tier = 0, Div = 0, In = 0, Rp = 0, Placed = Rank.Placements, Wins = 0, Losses = 0, Best = 0 }
 	for id, b in pairs(ui.Tabs) do
-		b.BackgroundColor3 = id == RankScreen.Ladder and C.Red or C.Navy
+		b.BackgroundColor3 = id == RankScreen.Ladder and C.Red or C.Plum
 	end
 	RankView.Set(ui.Emblem, l.Tier)
 	ui.NoRank.Visible = l.Tier == 0
@@ -37008,7 +37259,7 @@ end
 
 function RankScreen.Build(r, stage)
 	router = r
-	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.535), Size = UDim2.fromScale(0.92, 0.86) })
+	local box = Kit.page(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.535), Size = UDim2.fromScale(0.92, 0.86) })
 	Kit.headline(box, "RANKED", "Trophy")
 	local function text(parent, name, label, x, y, w, h, color, align)
 		return Kit.text(parent, { Name = name, Text = label, TextColor3 = color or C.Paper, TextXAlignment = align or Enum.TextXAlignment.Center, Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(w, h) })
@@ -37023,7 +37274,7 @@ function RankScreen.Build(r, stage)
 	-- left: you
 	ui.Tabs = {}
 	for i, id in ipairs({ "One", "Two" }) do
-		ui.Tabs[id] = button("Tab_" .. id, Rank.Ladders[id], 0.025 + (i - 1) * 0.165, 0.035, 0.158, 0.11, C.Navy, function()
+		ui.Tabs[id] = button("Tab_" .. id, Rank.Ladders[id], 0.025 + (i - 1) * 0.165, 0.035, 0.158, 0.11, C.Plum, function()
 			RankScreen.Ladder = id
 			UISound.Play("Select")
 			refresh()
@@ -38259,7 +38510,7 @@ local C = Kit.C
 local COS = DuelConfig.Cosmetics
 local S = COS.Season
 local POOL = 11
-local GREEN, PURPLE = Color3.fromRGB(64, 186, 84), Color3.fromRGB(150, 90, 236)
+local GREEN, PURPLE = C.Gold, Color3.fromRGB(150, 90, 236)
 local TRACKS = { "Free", "Premium" }
 local ICON = { Trail = "Dash", Spark = "Burst", UltFx = "Beam", Victory = "Trophy", Ko = "Slam", Title = "Medal", Banner = "Profile" }
 local ui = {}
@@ -38547,7 +38798,7 @@ local function missions()
 		end
 	end
 	for k, b in pairs(ui.Tabs) do
-		b.BackgroundColor3 = k == SeasonScreen.Tab and C.Red or C.Navy
+		b.BackgroundColor3 = k == SeasonScreen.Tab and C.Red or C.Plum
 	end
 	for i, r in ipairs(ui.Missions) do
 		local m = list[i]
@@ -38585,6 +38836,7 @@ local function refresh()
 	end
 	ui.ClaimAll.Label.Text = waiting > 0 and "CLAIM ALL (" .. waiting .. ")" or "NOTHING TO CLAIM"
 	ui.ClaimAll.BackgroundColor3 = waiting > 0 and GREEN or C.Coal
+	ui.ClaimAll.Label.TextColor3 = waiting > 0 and C.Ink or C.Dim
 	ui.ClaimAll.AutoButtonColor = waiting > 0
 	ui.Waiting = waiting
 	-- the premium track and the tier skip
@@ -38629,7 +38881,7 @@ end
 function SeasonScreen.Build(r, stage, remote)
 	router, net = r, remote
 	local L, R = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
-	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.9) })
+	local box = Kit.page(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.9) })
 	ui.Box = box
 	Kit.header(box, { Title = S.Name:match(":%s*(.+)$") or S.Name, Icon = "Star", X = 0.03, Y = 0.03, Height = 0.06, Width = 0.5, NoRule = true, Aspect = 16 / 9 })
 	Kit.text(box, { Name = "Season", Text = S.Name:match("^(.-):") or "", TextColor3 = C.Dim, TextXAlignment = R, Position = UDim2.fromScale(0.62, 0.03), Size = UDim2.fromScale(0.35, 0.026) })
@@ -38668,7 +38920,7 @@ function SeasonScreen.Build(r, stage, remote)
 		end
 	end)
 	ui.PremiumNote = Kit.text(box, { Name = "PremiumNote", Text = "", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = R, Position = UDim2.fromScale(0.73, 0.235), Size = UDim2.fromScale(0.24, 0.025) })
-	ui.Skip = button(box, "Btn_SKIP", "SKIP A TIER", { Position = UDim2.fromScale(0.535, 0.215), Size = UDim2.fromScale(0.18, 0.065), Visible = false }, C.Navy)
+	ui.Skip = button(box, "Btn_SKIP", "SKIP A TIER", { Position = UDim2.fromScale(0.535, 0.215), Size = UDim2.fromScale(0.18, 0.065), Visible = false }, C.Plum)
 	ui.Skip.Activated:Connect(function()
 		local id = tonumber(S.TierSkip.Id) or 0
 		if id > 0 then
@@ -38679,7 +38931,7 @@ function SeasonScreen.Build(r, stage, remote)
 	-- missions
 	ui.Tabs = {}
 	for i, t in ipairs({ { "Day", "TODAY" }, { "Week", "THIS WEEK" }, { "Season", "THE SEASON" } }) do
-		local b = button(box, "Tab_" .. t[1]:upper(), t[2], { Position = UDim2.fromScale(0.32 + (i - 1) * 0.135, 0.305), Size = UDim2.fromScale(0.128, 0.045) }, C.Navy)
+		local b = button(box, "Tab_" .. t[1]:upper(), t[2], { Position = UDim2.fromScale(0.32 + (i - 1) * 0.135, 0.305), Size = UDim2.fromScale(0.128, 0.045) }, C.Plum)
 		b.Activated:Connect(function()
 			SeasonScreen.Tab = t[1]
 			UISound.Play("Move")
@@ -38774,8 +39026,8 @@ function SeasonScreen.Build(r, stage, remote)
 			end)
 		end
 	end)
-	ui.Prev = button(box, "Btn_PREV", "<", { Position = UDim2.fromScale(0.12, 0.925), Size = UDim2.fromScale(0.05, 0.05) }, C.Navy)
-	ui.Next = button(box, "Btn_NEXT", ">", { Position = UDim2.fromScale(0.18, 0.925), Size = UDim2.fromScale(0.05, 0.05) }, C.Navy)
+	ui.Prev = button(box, "Btn_PREV", "<", { Position = UDim2.fromScale(0.12, 0.925), Size = UDim2.fromScale(0.05, 0.05) }, C.Plum)
+	ui.Next = button(box, "Btn_NEXT", ">", { Position = UDim2.fromScale(0.18, 0.925), Size = UDim2.fromScale(0.05, 0.05) }, C.Plum)
 	for b, dir in pairs({ [ui.Prev] = -1, [ui.Next] = 1 }) do
 		b.Activated:Connect(function()
 			UISound.Play("Move")
@@ -38971,6 +39223,12 @@ local TOUCH = {
 		TouchControls.Buzz("UIClick")
 	end },
 }
+local SAYS = {
+	Music = "The songs of the menus and the stages", Sfx = "Hits, blocks and abilities", Voice = "The announcer's calls in a fight", Ui = "Clicks and chimes in the menus", Shake = "How much the camera shakes on big hits",
+	ReduceFlash = "Softer flashes on ultimates and K.O.s", BlockToggle = "Hold the button, or press it once", LargeText = "Bigger letters in the menus", SafeColors = "Team colours that are easy to tell apart",
+	StillMenus = "Stops moving backdrops and slides", OneHanded = "All the keys on the left side of the keyboard", Quality = "Fewer effects run faster on slow devices",
+	Arrows = "How you walk on a touch screen", Simple = "Hold LIGHT for a full combo", Haptics = "A short buzz when you hit", Edit = "Move and resize the buttons of the fight",
+}
 local ACCESS = {
 	{ "ReduceFlash", "REDUCE FLASHES", "OFF", "ON", function() return Kit.ReduceFlash end, function(v) Kit.ReduceFlash = v end },
 	{ "BlockToggle", "BLOCK", "HOLD", "TOGGLE", function() return Input.BlockToggle end, function(v) Input.SetBlockToggle(v) end },
@@ -39033,7 +39291,7 @@ function SettingsScreen.Apply(t)
 end
 
 local function button(parent, name, text, props, color)
-	local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = false, BackgroundColor3 = color or C.Navy }, parent)
+	local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = false, BackgroundColor3 = color or C.Plum }, parent)
 	for k, v in pairs(props) do
 		b[k] = v
 	end
@@ -39041,7 +39299,7 @@ local function button(parent, name, text, props, color)
 	Kit.text(b, { Name = "Label", Text = text, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
 	local base = b.BackgroundColor3
 	b.MouseEnter:Connect(function()
-		b.BackgroundColor3 = C.Plum
+		b.BackgroundColor3 = DuelConfig.UiPlumLight
 		UISound.Play("Hover")
 	end)
 	b.MouseLeave:Connect(function()
@@ -39053,7 +39311,7 @@ end
 function SettingsScreen.Build(router, stage, remote)
 	net = remote
 	local self = { Tab = "audio", Waiting = nil, Clash = nil }
-	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.84) })
+	local box = Kit.page(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.6, 0.84) })
 	Kit.header(box, { Title = "SETTINGS", Icon = "Gear", Aspect = (0.6 * 16) / (0.84 * 9) })
 	local tabs = {}
 	for i, t in ipairs({ { "audio", "AUDIO" }, { "access", "ACCESS" }, { "controls", "CONTROLS" }, { "touch", "TOUCH" } }) do
@@ -39070,12 +39328,16 @@ function SettingsScreen.Build(router, stage, remote)
 	local function stripe(parent, i, y)
 		Kit.make("Frame", { Name = "Stripe" .. i, BackgroundColor3 = C.Ink, BackgroundTransparency = i % 2 == 1 and 0.55 or 0.8, Position = UDim2.fromScale(-0.01, y - 0.01), Size = UDim2.fromScale(1.02, 0.115) }, parent)
 	end
+	-- a short line under each row's name (big screens)
+	local function says(parent, id)
+		Kit.prose(parent, { Name = "Says_" .. id, Text = SAYS[id] or "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0), Size = UDim2.fromScale(0.5, 0.04) })
+	end
 	local meters = {}
 	for i, v in ipairs(VOLUMES) do
 		stripe(audio, i, 0.02 + (i - 1) * 0.108)
 		local m = {}
 		for k = 1, #LEVELS - 1 do
-			m[k] = Kit.make("Frame", { Name = "Level" .. k, BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.43 + (k - 1) * 0.055, 0.048 + (i - 1) * 0.108), Size = UDim2.fromScale(0.045, 0.016) }, audio)
+			m[k] = Kit.make("Frame", { Name = "Level" .. ((i - 1) * (#LEVELS - 1) + k), BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.43 + (k - 1) * 0.055, 0.048 + (i - 1) * 0.108), Size = UDim2.fromScale(0.045, 0.016) }, audio)
 		end
 		meters[v[1]] = m
 		Kit.text(audio, { Name = v[1] .. "Key", Text = v[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + (i - 1) * 0.108), Size = UDim2.fromScale(0.4, 0.05) })
@@ -39088,6 +39350,7 @@ function SettingsScreen.Build(router, stage, remote)
 			save()
 		end)
 		volButtons[v[1]] = b
+		says(audio, v[1])
 	end
 	-- SCREEN SHAKE: from full to off, for players who find it uncomfortable
 	stripe(audio, #VOLUMES + 1, 0.02 + #VOLUMES * 0.125)
@@ -39100,6 +39363,7 @@ function SettingsScreen.Build(router, stage, remote)
 		save()
 	end)
 	volButtons.Shake = shakeB
+	says(audio, "Shake")
 	-- sound files that are not uploaded yet stay silent: say so instead of pretending
 	local missing = {}
 	for k, v in pairs(DuelConfig.Music) do
@@ -39130,6 +39394,7 @@ function SettingsScreen.Build(router, stage, remote)
 			save()
 		end)
 		accessButtons[a[1]] = b
+		says(access, a[1])
 	end
 	-- GRAPHICS: auto, low, high (Quality.lua)
 	stripe(access, #ACCESS + 2, 0.02 + (#ACCESS + 1) * 0.108)
@@ -39150,6 +39415,8 @@ function SettingsScreen.Build(router, stage, remote)
 		save()
 	end)
 	Kit.text(access, { Name = "OneHandedNote", Text = "MOVE A D   JUMP SPACE   LIGHT F   HEAVY R   BLOCK LSHIFT   GRAB C   DASH LCTRL   ABILITIES Q E   ULT G. RESET DEFAULTS IN CONTROLS PUTS THE STANDARD KEYS BACK.", TextColor3 = C.Dim, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.13 + (#ACCESS + 1) * 0.108), Size = UDim2.fromScale(0.97, 0.12) })
+	says(access, "OneHanded")
+	says(access, "Quality")
 	-- TOUCH: the phone's own choices, and the button editor
 	local touch = Kit.make("Frame", { Name = "TouchTab", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.05, 0.235), Size = UDim2.fromScale(0.9, 0.64) }, box)
 	local touchButtons = {}
@@ -39164,7 +39431,9 @@ function SettingsScreen.Build(router, stage, remote)
 			save()
 		end)
 		touchButtons[a[1]] = b
+		says(touch, a[1])
 	end
+	says(touch, "Edit")
 	stripe(touch, 4, 0.02 + 3 * 0.108)
 	Kit.text(touch, { Name = "EditKey", Text = "FIGHT BUTTONS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + 3 * 0.108), Size = UDim2.fromScale(0.5, 0.05) })
 	button(touch, "Btn_Edit", "EDIT", { Position = UDim2.fromScale(0.66, 0.02 + 3 * 0.108), Size = UDim2.fromScale(0.32, 0.085) }, C.Plum).Activated:Connect(function()
@@ -39256,7 +39525,7 @@ function SettingsScreen.Build(router, stage, remote)
 		reset.Visible = t == "controls"
 		self.Hint.Text = t == "controls" and "CLICK A KEY TO CHANGE IT" or ""
 		for name, b in pairs(tabs) do
-			b.BackgroundColor3 = name == t and C.Red or C.Navy
+			b.BackgroundColor3 = name == t and C.Red or C.Plum
 			b:SetAttribute("Base", b.BackgroundColor3)
 		end
 		refresh()
@@ -39423,14 +39692,14 @@ local byId = DuelConfig.ShopById
 
 -- THE LOOK: a framed pixel window (indigo, a gold frame with corner studs), a gold title banner, a red X,
 -- chunky buttons with a light top line and a dark lip. All text white with a black outline.
-local WIN = Color3.fromRGB(20, 22, 40)
-local WIN_DARK = Color3.fromRGB(14, 15, 28)
-local CARD = Color3.fromRGB(32, 35, 60)
-local SLATE = Color3.fromRGB(58, 63, 102)
-local GREEN = Color3.fromRGB(64, 186, 84)
+local WIN = C.Coal
+local WIN_DARK = Kit.Theme.Tone.WoodDark
+local CARD = C.Plum
+local SLATE = C.Plum
+local GREEN = C.Gold
 local PURPLE = Color3.fromRGB(150, 90, 236)
 local DEEP_GOLD = Color3.fromRGB(150, 104, 24)
-local MUTED = Color3.fromRGB(190, 198, 226)
+local MUTED = C.Dim
 
 local ui = {}
 local router, net
@@ -40058,14 +40327,11 @@ refresh = function()
 	-- categories
 	local tabs = ShopScreen.Tabs()
 	local shown = {}
-	for i, key in ipairs(tabs) do
+	for _, key in ipairs(tabs) do
 		shown[key] = true
 		local b = ui.Tabs[key]
 		local on = key == ShopScreen.Tab
 		b.Visible = true
-		if not Kit.Compact() then -- (a phone's places: Duels.Phone)
-			b.Position = UDim2.fromScale(0.02, 0.09 + (i - 1) * 0.083)
-		end
 		b.BackgroundColor3 = on and C.Red or CARD
 		b.Label.TextColor3 = on and C.Paper or MUTED
 		Kit.tint(ui.TabIcons[key], on and C.Paper or MUTED)
@@ -40094,10 +40360,7 @@ refresh = function()
 	for key, b in pairs(ui.Chips) do
 		local i = table.find(chipList, key)
 		b.Visible = kinds ~= nil and i ~= nil and not locker
-		if b.Visible then
-			b.Position = UDim2.fromScale(0.19 + (i - 1) * 0.088, 0.185)
-			b.BackgroundColor3 = key == ShopScreen.Chip and C.Red or CARD
-		end
+		b.BackgroundColor3 = key == ShopScreen.Chip and C.Red or CARD
 	end
 	ui.TestTag.Visible = ShopScreen.Test
 	-- loadouts (LOCKER only): pick a slot, then WEAR it or SAVE what you have on into it
@@ -40111,12 +40374,11 @@ refresh = function()
 	end
 	ui.LoadWear.Visible = locker
 	ui.LoadSave.Visible = locker
-	local phone = Kit.Compact() -- a phone has no room for the chips: the KIND button turns through them
-	ui.LoadKinds.Visible = locker or phone and kinds ~= nil
+		ui.LoadKinds.Visible = locker or Kit.Compact() and kinds ~= nil -- (a phone has no room for the chips: KIND turns through them)
 	if ui.LoadKinds.Visible then
-		ui.LoadKinds.Text = (phone and "" or "KIND: ") .. (ShopScreen.Chip == "All" and (phone and "ALL KINDS" or "ALL") or GROUPS[ShopScreen.Chip] or COS.Kinds[ShopScreen.Chip].Plural)
+		ui.LoadKinds.Text = (ShopScreen.Chip == "All" and "ALL KINDS" or GROUPS[ShopScreen.Chip] or COS.Kinds[ShopScreen.Chip].Plural)
 	end
-	ui.OwnedBtn.Label.Text = ({ All = "SHOW: ALL", Owned = "SHOW: OWNED", New = "SHOW: NOT OWNED" })[ShopScreen.Owned]
+	ui.OwnedBtn.Label.Text = ({ All = "SHOW ALL", Owned = "OWNED", New = "NOT OWNED" })[ShopScreen.Owned]
 	ui.OwnedBtn.Visible = not locker
 	-- the grid, in pages
 	local entries = ShopScreen.Entries()
@@ -40184,7 +40446,7 @@ refresh = function()
 		local kindLabel, lines = describe(sel)
 		local line, label, color, on = status(sel)
 		local tier = sel.Item and ShopScreen.TierOf(sel.Item)
-		if sel.Item and Kit.Compact() then -- (a phone: the short name, so the line stays big enough to read)
+		if sel.Item then -- (the short name, so the line stays big enough to read)
 			kindLabel = COS.Kinds[sel.Item.Kind].Plural
 		end
 		ui.PanelName.Text = sel.Name
@@ -40195,6 +40457,7 @@ refresh = function()
 		ui.PanelCoin.Visible = sel.Item ~= nil and sel.Item.Price ~= nil and not owns(sel.Item)
 		ui.Action.Label.Text = label == "BUY" and sel.Item and sel.Item.Price and ("BUY " .. sel.Item.Price) or label
 		ui.Action.BackgroundColor3 = color
+		ui.Action.Label.TextColor3 = Kit.Theme.On(color)
 		ui.Action.AutoButtonColor = on
 	end
 end
@@ -40229,9 +40492,8 @@ function ShopScreen.Build(r, stage, remote)
 	router, net = r, remote
 	ui.LiveFx = ui.LiveFx or {}
 	-- THE WINDOW
-	local box = Kit.make("Frame", { Name = "Box", BackgroundColor3 = WIN, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.535), Size = UDim2.fromScale(0.9, 0.86) }, stage)
+	local box = Kit.page(stage, { Name = "Box", BackgroundColor3 = WIN, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.535), Size = UDim2.fromScale(0.9, 0.86) })
 	ui.Box = box
-	Kit.Theme.Board(box)
 	local banner = Kit.make("Frame", { Name = "TitleBanner", BackgroundTransparency = 1, Position = UDim2.fromScale(0.02, 0.018), Size = UDim2.fromScale(0.3, 0.06), ZIndex = 4 }, box)
 	stroke(Kit.text(banner, { Name = "Title", Text = "SHOP", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5, Position = UDim2.fromScale(0, 0.12), Size = UDim2.fromScale(0.8, 0.76) }))
 	-- CATEGORIES down the left
@@ -40414,7 +40676,7 @@ function ShopScreen.Build(r, stage, remote)
 		end
 	end
 	back.Label.ZIndex = 8
-	back.Label.Text = ""
+	back.Label.Text = "BACK"
 	for _, rot in ipairs({ 45, -45 }) do -- the X: two thick pixel bars crossed
 		local x = Kit.make("Frame", { Name = "Cross", BackgroundColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.1), Rotation = rot, ZIndex = 8 }, back)
 	end
@@ -41597,6 +41859,112 @@ end
 
 return TitleScreen
 ]==],
+["Toast"] = [==[--[[
+	TOASTS  (StarterPlayerScripts.Duels.Toast)   one short line that slides in at the top right and leaves by itself
+	A stripe and an icon say what it is: Good (jade), Info (cyan), Warn (gold's shade), Bad (red), Reward (gold, with a few
+	coins that jump). Nobody has to name the kind: without one it is read from the words. In a fight it sits under the
+	health bars. MENU MOTION STILL: it just appears.
+	Toast.Build(gui)   Toast.Show(text, seconds, kind, inFight)
+]]
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+
+local Toast = {}
+local C, Theme = Kit.C, Kit.Theme
+local KINDS = {
+	Good = { C.Jade, "Shield" }, Info = { C.Cyan, "Star" }, Warn = { C.Ember, "Burst" }, Bad = { C.Red, "Lock" }, Reward = { C.Gold, "Coin" },
+}
+local label, box, stripe, icon, hide
+local count = 0
+
+local function kindOf(text)
+	if text:find("^%+%d") or text:find("COINS") and text:find("%+%d") or text:find("LEVEL %d") or text:find("ACHIEVEMENT") or text:find("DONE") then
+		return "Reward"
+	elseif text:find("NOT LOADED") or text:find("NOT ENOUGH") or text:find("LOCKED") then
+		return "Bad"
+	elseif text:find("NOT ") or text:find("NOTHING") or text:find("CANNOT") or text:find("IN USE") or text:find("RESERVED") or text:find("REFUSED") or text:find("FIRST") or text:find("AT MOST") or text:find("^NO ") then
+		return "Warn"
+	elseif text:find("JOINED") or text:find("SAVED") or text:find("ADDED") or text:find("THANK") then
+		return "Good"
+	end
+	return "Info"
+end
+Toast.KindOf = kindOf
+
+function Toast.Build(gui)
+	box = Kit.panel(gui, { Name = "ToastBox", Visible = false, ZIndex = 70 })
+	stripe = Kit.make("Frame", { Name = "Stripe", ZIndex = 71 }, box)
+	icon = Kit.icon(box, "Star", C.Cyan, { Name = "Icon", ZIndex = 72 })
+	label = Kit.text(gui, { Name = "Toast", Text = "", Visible = false, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 72 })
+	return label
+end
+
+local function coins(u)
+	if Kit.ReduceMotion or Kit.StillMenus then
+		return
+	end
+	for i = 1, 5 do
+		local c = Kit.icon(box, "Coin", C.Gold, { Name = "Fly", ZIndex = 73, Size = UDim2.fromOffset(8 * u, 8 * u) })
+		local dx, up = (i - 3) * 9 * u, (14 + i % 3 * 6) * u
+		Kit.anim(0.6, function(k)
+			c.Position = UDim2.fromOffset(12 * u + dx * k, 8 * u - up * math.sin(k * math.pi) + 6 * u * k)
+		end, function()
+			c:Destroy()
+		end)
+	end
+end
+
+function Toast.Show(text, seconds, kind, inFight)
+	if not label then
+		return
+	end
+	text = tostring(text)
+	count += 1
+	local mine = count
+	local look = KINDS[kind or kindOf(text)] or KINDS.Info
+	local phone = Kit.Compact()
+	local u = Theme.U
+	local letters = phone and 16 or 8
+	local w = math.min(#text * letters + 38 + (phone and 10 or 2), phone and 420 or 340)
+	local lines = #text * letters + 48 > w and 2 or 1
+	local h = lines == 2 and (phone and 46 or 34) or (phone and 32 or 24)
+	local screen = box.Parent.AbsoluteSize
+	local x = screen.X - (w + (phone and 6 or 16)) * u
+	local y = (phone and 56 or (inFight and 96 or 12)) * u
+	label.Text = text
+	label.TextColor3 = C.Paper
+	stripe.BackgroundColor3 = look[1]
+	Kit.drawIcon(icon, look[2], look[1])
+	box.Size, label.Size = UDim2.fromOffset(w * u, h * u), UDim2.fromOffset((w - 34) * u, (h - 12) * u)
+	stripe.Position, stripe.Size = UDim2.new(), UDim2.new(0, 4 * u, 1, 0)
+	icon.Position, icon.Size = UDim2.new(0, 10 * u, 0.5, -7 * u), UDim2.fromOffset(14 * u, 14 * u)
+	local function at(k)
+		local dx = (1 - k) * (w + 20) * u
+		box.Position, label.Position = UDim2.fromOffset(x + dx, y), UDim2.fromOffset(x + 30 * u + dx, y + 6 * u)
+	end
+	local fresh = not label.Visible
+	label.Visible, box.Visible = true, true
+	if fresh and not (Kit.ReduceMotion or Kit.StillMenus) then
+		at(0)
+		Kit.anim(0.18, at)
+	else
+		at(1)
+	end
+	if look == KINDS.Reward then
+		coins(u)
+	end
+	if hide then
+		task.cancel(hide)
+	end
+	hide = task.delay(seconds or 3, function()
+		hide = nil
+		if mine == count then
+			label.Visible, box.Visible = false, false
+		end
+	end)
+end
+
+return Toast
+]==],
 ["TouchControls"] = [==[--[[
 	TOUCH CONTROLS  (StarterPlayerScripts.Duels.TouchControls)   phones and tablets
 	On a touch screen the fight HUD gets a pad and pixel octagon buttons that press the same actions the keys do (Input.Press /
@@ -42600,7 +42968,7 @@ function Tutorial.Build(hud, r, remote)
 	-- the practice fight's time
 	local time = Kit.make("Frame", { Name = "Time", BackgroundColor3 = C.Ink, Visible = false, Position = UDim2.fromScale(0.1, 0.68), Size = UDim2.fromScale(0.8, 0.1), ZIndex = 13 }, box)
 	ui.Time, ui.TimeBar = time, Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, Size = UDim2.fromScale(1, 1), ZIndex = 14 }, time)
-	ui.Skip = Kit.make("TextButton", { Name = "Btn_SKIP", Text = "", AutoButtonColor = true, Visible = false, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.2), Size = Kit.TouchOnly() and UDim2.fromScale(0.14, 0.14) or UDim2.fromScale(0.11, 0.075), ZIndex = 16 }, hud)
+	ui.Skip = Kit.make("TextButton", { Name = "Btn_SKIP", Text = "", AutoButtonColor = true, Visible = false, BackgroundColor3 = C.Coal, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.2), Size = UDim2.fromScale(0.14, 0.14), ZIndex = 16 }, hud)
 	ui.SkipLabel = Kit.text(ui.Skip, { Name = "Label", Text = "SKIP", ZIndex = 17, Position = UDim2.fromScale(0.1, 0.3), Size = UDim2.fromScale(0.8, 0.4) })
 	ui.Skip.Activated:Connect(function()
 		Tutorial.Skip()
@@ -42618,6 +42986,7 @@ function Tutorial.Start(fighter)
 	Tutorial.Active, Tutorial.Lesson, Tutorial.Paid = true, 0, false
 	shownGoals = ""
 	ui.Box.Visible, ui.Skip.Visible = true, true
+	ui.Skip.Size = Kit.Compact() and UDim2.fromScale(0.14, 0.14) or UDim2.fromScale(0.11, 0.075)
 	draw()
 	net:FireServer("Tutorial", fighter or 1)
 end
@@ -42900,6 +43269,14 @@ local function setFace(t, face)
 	end)
 end
 Kit.setFace = setFace
+-- words that change their font for good or for one layout (Phone): "prose", "auto"
+function Kit.useFace(t, face)
+	if t:GetAttribute("Face") ~= face then
+		t:SetAttribute("Face", face)
+		setFace(t, (face == "clean" or face == "prose") and face or "pixel")
+		Kit.sizeText(t)
+	end
+end
 
 -- a label. It takes the largest step of the pixel font that fits its box; when 8 UI pixels do not fit, the readable
 -- font (Pixel = true: never, the pixel font then goes smaller; Face = "clean" / "prose": always)
@@ -42970,6 +43347,13 @@ function Kit.panel(parent, props)
 	end
 	Theme.Frame(f, { Kind = kind or "Panel", Bar = bar })
 	return f
+end
+
+-- a whole menu page: its box, and in it (drawn first) the holder of the shade and the panels its layout names (Desk)
+function Kit.page(stage, props)
+	local box = Kit.panel(stage, props)
+	Kit.make("Frame", { Name = "PageBack", BackgroundTransparency = 1, Visible = false, Size = UDim2.fromScale(1, 1) }, box)
+	return box
 end
 
 -- a big title: a hard drop shadow one UI pixel down (its own outline is a UIStroke)
@@ -46117,7 +46501,7 @@ local function shopIds()
 	end
 	return t
 end
-check(gui.Shop.Visible and shop.TopBar.Purse.Coins.Text == tostring(START) and shop.TopBar.Purse.CoinName.Text == "CLASH COINS", "SHOP opens with your CLASH COINS")
+check(gui.Shop.Visible and shop.TopBar.Purse.Coins.Text == tostring(START) and shop.TopBar.Purse:FindFirstChild("Coins") ~= nil, "SHOP opens with your CLASH COINS")
 check(not shop.Tab_ROBUX.Visible and not shop:FindFirstChild("Tab_VIP") and not shop:FindFirstChild("Tab_COINS"), "no Robux product set up: no ROBUX STORE (nothing fake)")
 check(#DuelConfig.Cosmetics.SkinsOut == 0 and not shop.Tab_SKINS.Visible, "no skins released before the public release: no CHARACTER SKINS in the shop")
 check(shop.Tab_FEATURED.Visible and shop.Tab_WEAPON.Visible and shop.Tab_VICTORY.Visible and shop.Tab_EMOTES.Visible and shop.Tab_PROFILE.Visible and shop.Tab_LOCKER.Visible, "the cosmetic categories and the LOCKER")
@@ -46245,13 +46629,13 @@ check(shop.Empty.Visible and shop.Empty.Text == "NOTHING MATCHES YOUR SEARCH", "
 shop.TopBar.Search.Text = ""
 click(shop.Chip_ALL)
 click(shop.TopBar.Btn_OWNED)
-check(shop.TopBar.Btn_OWNED.Label.Text == "SHOW: OWNED" and #ShopScreen.Entries() >= 1 and ShopScreen.Entries()[1].Item.Id == first.Id, "SHOW: OWNED lists what you have")
+check(shop.TopBar.Btn_OWNED.Label.Text == "OWNED" and #ShopScreen.Entries() >= 1 and ShopScreen.Entries()[1].Item.Id == first.Id, "SHOW: OWNED lists what you have")
 click(shop.TopBar.Btn_OWNED)
 local notOwned = true
 for _, e in ipairs(ShopScreen.Entries()) do
 	notOwned = notOwned and not Profile.Get(p1).Owned[e.Item.Id]
 end
-check(notOwned and shop.TopBar.Btn_OWNED.Label.Text == "SHOW: NOT OWNED", "SHOW: NOT OWNED")
+check(notOwned and shop.TopBar.Btn_OWNED.Label.Text == "NOT OWNED", "SHOW: NOT OWNED")
 click(shop.TopBar.Btn_OWNED)
 -- effects and emotes preview as they play in the fight
 click(shop.Tab_WEAPON)
@@ -46280,18 +46664,16 @@ for _ = 1, 9 do -- (ALL + the 9 kinds left while no skins are out)
 	click(shop.Btn_KIND)
 end
 check(ShopScreen.Chip == "All", "and back to ALL")
-do -- the framed window: BACK is the red X on the top corner, clear of the cards; a gold title banner
+do -- the framed window: BACK has the same place as on every page
 	local back = shop.Btn_BACK
-	local bb = back.Position.Y.Scale + back.Size.Y.Scale / 2
-	local top, low = 1, 0
-	for i = 1, 6 do
-		local c = shop["Card" .. i]
-		top = math.min(top, c.Position.Y.Scale)
-		low = math.max(low, c.Position.Y.Scale + c.Size.Y.Scale)
-	end
-	check(bb < top and back.Position.X.Scale > 0.95 and back:FindFirstChild("Cross") ~= nil and back.Cross.ZIndex > back.ZIndex and back.Label.ZIndex > back.ZIndex, "the close X sits on the top-right corner, above the cards")
+	check(back.AbsolutePosition.X > 1500 and back.AbsolutePosition.Y > 950 and back.Label.Text == "BACK" and back.Label.ZIndex > back.ZIndex, "BACK sits bottom right, as on every page")
 	check(shop.TitleBanner.Title.Text == "SHOP" and shop.TopBar and shop.Card1.ItemName:FindFirstChildOfClass("UIStroke") ~= nil, "SHOP: a title banner, a top bar, white text with a black outline")
-	check(low < 0.95 and shop.Panel.Position.X.Scale + shop.Panel.Size.X.Scale < 0.99, "the cards and the preview end inside the window (" .. low .. ")")
+	local low, side = 0, shop.Panel
+	for k = 1, 6 do
+		local c = shop["Card" .. k]
+		low = math.max(low, c.AbsolutePosition.Y + c.AbsoluteSize.Y)
+	end
+	check(low < back.AbsolutePosition.Y and side.AbsolutePosition.Y + side.AbsoluteSize.Y <= back.AbsolutePosition.Y and side.AbsolutePosition.X + side.AbsoluteSize.X <= 1920, "the cards and the preview end above BACK, on the screen (" .. low .. ")")
 	for _, d in ipairs(shop.Modal:GetDescendants()) do
 		if d:IsA("GuiObject") and d.ZIndex < shop.Modal.ZIndex then
 			check(false, "the confirmation window sits above the shop (" .. d.Name .. ")")
@@ -46333,7 +46715,7 @@ check(Input.Key("Light") == "K" and Input.Key("Heavy") == "H" and not sbox.Clash
 click(sbox.Btn_RESET)
 check(Input.Key("Light") == "J" and Input.Key("Heavy") == "K", "RESET DEFAULTS")
 settle()
-check(sbox.Title.Text == "SETTINGS" and sbox:FindFirstChild("HeadIcon") ~= nil, "SETTINGS uses the shared header")
+check(sbox.Title.Text == "SETTINGS" and sbox:FindFirstChild("TitleShadow") ~= nil, "SETTINGS uses the shared header")
 do
 	sbox.Tab_AUDIO.Activated:Fire()
 	E.__STEP(0.05)
@@ -46356,7 +46738,7 @@ settle()
 check(gui.Credits.Visible, "CREDITS opens")
 do
 	local cb = gui.Credits.Stage.Box
-	check(cb.Title.Text == "CREDITS" and cb:FindFirstChild("HeadIcon") ~= nil and cb:FindFirstChild("Rule") ~= nil, "CREDITS uses the shared header (icon, title, rule)")
+	check(cb.Title.Text == "CREDITS" and cb:FindFirstChild("TitleShadow") ~= nil and cb.PageBack.Visible, "CREDITS uses the shared page (title, panels)")
 	check(#cb.Roster.Strip:GetChildren() == #DuelConfig.Roster * 2 and cb.Thanks.Text:find("THANK YOU", 1, true) ~= nil, "credits: every fighter's face on a looping strip, and a thank-you")
 	local x0 = cb.Roster.Strip.Position.X.Scale
 	local reel = cb.Roll.Reel

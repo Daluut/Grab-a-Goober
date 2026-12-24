@@ -80,6 +80,14 @@ local function setFace(t, face)
 	end)
 end
 Kit.setFace = setFace
+-- words that change their font for good or for one layout (Phone): "prose", "auto"
+function Kit.useFace(t, face)
+	if t:GetAttribute("Face") ~= face then
+		t:SetAttribute("Face", face)
+		setFace(t, (face == "clean" or face == "prose") and face or "pixel")
+		Kit.sizeText(t)
+	end
+end
 
 -- a label. It takes the largest step of the pixel font that fits its box; when 8 UI pixels do not fit, the readable
 -- font (Pixel = true: never, the pixel font then goes smaller; Face = "clean" / "prose": always)
@@ -150,6 +158,13 @@ function Kit.panel(parent, props)
 	end
 	Theme.Frame(f, { Kind = kind or "Panel", Bar = bar })
 	return f
+end
+
+-- a whole menu page: its box, and in it (drawn first) the holder of the shade and the panels its layout names (Desk)
+function Kit.page(stage, props)
+	local box = Kit.panel(stage, props)
+	Kit.make("Frame", { Name = "PageBack", BackgroundTransparency = 1, Visible = false, Size = UDim2.fromScale(1, 1) }, box)
+	return box
 end
 
 -- a big title: a hard drop shadow one UI pixel down (its own outline is a UIStroke)

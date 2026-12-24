@@ -41,14 +41,14 @@ local byId = DuelConfig.ShopById
 
 -- THE LOOK: a framed pixel window (indigo, a gold frame with corner studs), a gold title banner, a red X,
 -- chunky buttons with a light top line and a dark lip. All text white with a black outline.
-local WIN = Color3.fromRGB(20, 22, 40)
-local WIN_DARK = Color3.fromRGB(14, 15, 28)
-local CARD = Color3.fromRGB(32, 35, 60)
-local SLATE = Color3.fromRGB(58, 63, 102)
-local GREEN = Color3.fromRGB(64, 186, 84)
+local WIN = C.Coal
+local WIN_DARK = Kit.Theme.Tone.WoodDark
+local CARD = C.Plum
+local SLATE = C.Plum
+local GREEN = C.Gold
 local PURPLE = Color3.fromRGB(150, 90, 236)
 local DEEP_GOLD = Color3.fromRGB(150, 104, 24)
-local MUTED = Color3.fromRGB(190, 198, 226)
+local MUTED = C.Dim
 
 local ui = {}
 local router, net
@@ -676,14 +676,11 @@ refresh = function()
 	-- categories
 	local tabs = ShopScreen.Tabs()
 	local shown = {}
-	for i, key in ipairs(tabs) do
+	for _, key in ipairs(tabs) do
 		shown[key] = true
 		local b = ui.Tabs[key]
 		local on = key == ShopScreen.Tab
 		b.Visible = true
-		if not Kit.Compact() then -- (a phone's places: Duels.Phone)
-			b.Position = UDim2.fromScale(0.02, 0.09 + (i - 1) * 0.083)
-		end
 		b.BackgroundColor3 = on and C.Red or CARD
 		b.Label.TextColor3 = on and C.Paper or MUTED
 		Kit.tint(ui.TabIcons[key], on and C.Paper or MUTED)
@@ -712,10 +709,7 @@ refresh = function()
 	for key, b in pairs(ui.Chips) do
 		local i = table.find(chipList, key)
 		b.Visible = kinds ~= nil and i ~= nil and not locker
-		if b.Visible then
-			b.Position = UDim2.fromScale(0.19 + (i - 1) * 0.088, 0.185)
-			b.BackgroundColor3 = key == ShopScreen.Chip and C.Red or CARD
-		end
+		b.BackgroundColor3 = key == ShopScreen.Chip and C.Red or CARD
 	end
 	ui.TestTag.Visible = ShopScreen.Test
 	-- loadouts (LOCKER only): pick a slot, then WEAR it or SAVE what you have on into it
@@ -729,12 +723,11 @@ refresh = function()
 	end
 	ui.LoadWear.Visible = locker
 	ui.LoadSave.Visible = locker
-	local phone = Kit.Compact() -- a phone has no room for the chips: the KIND button turns through them
-	ui.LoadKinds.Visible = locker or phone and kinds ~= nil
+		ui.LoadKinds.Visible = locker or Kit.Compact() and kinds ~= nil -- (a phone has no room for the chips: KIND turns through them)
 	if ui.LoadKinds.Visible then
-		ui.LoadKinds.Text = (phone and "" or "KIND: ") .. (ShopScreen.Chip == "All" and (phone and "ALL KINDS" or "ALL") or GROUPS[ShopScreen.Chip] or COS.Kinds[ShopScreen.Chip].Plural)
+		ui.LoadKinds.Text = (ShopScreen.Chip == "All" and "ALL KINDS" or GROUPS[ShopScreen.Chip] or COS.Kinds[ShopScreen.Chip].Plural)
 	end
-	ui.OwnedBtn.Label.Text = ({ All = "SHOW: ALL", Owned = "SHOW: OWNED", New = "SHOW: NOT OWNED" })[ShopScreen.Owned]
+	ui.OwnedBtn.Label.Text = ({ All = "SHOW ALL", Owned = "OWNED", New = "NOT OWNED" })[ShopScreen.Owned]
 	ui.OwnedBtn.Visible = not locker
 	-- the grid, in pages
 	local entries = ShopScreen.Entries()
@@ -802,7 +795,7 @@ refresh = function()
 		local kindLabel, lines = describe(sel)
 		local line, label, color, on = status(sel)
 		local tier = sel.Item and ShopScreen.TierOf(sel.Item)
-		if sel.Item and Kit.Compact() then -- (a phone: the short name, so the line stays big enough to read)
+		if sel.Item then -- (the short name, so the line stays big enough to read)
 			kindLabel = COS.Kinds[sel.Item.Kind].Plural
 		end
 		ui.PanelName.Text = sel.Name
@@ -813,6 +806,7 @@ refresh = function()
 		ui.PanelCoin.Visible = sel.Item ~= nil and sel.Item.Price ~= nil and not owns(sel.Item)
 		ui.Action.Label.Text = label == "BUY" and sel.Item and sel.Item.Price and ("BUY " .. sel.Item.Price) or label
 		ui.Action.BackgroundColor3 = color
+		ui.Action.Label.TextColor3 = Kit.Theme.On(color)
 		ui.Action.AutoButtonColor = on
 	end
 end
@@ -847,9 +841,8 @@ function ShopScreen.Build(r, stage, remote)
 	router, net = r, remote
 	ui.LiveFx = ui.LiveFx or {}
 	-- THE WINDOW
-	local box = Kit.make("Frame", { Name = "Box", BackgroundColor3 = WIN, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.535), Size = UDim2.fromScale(0.9, 0.86) }, stage)
+	local box = Kit.page(stage, { Name = "Box", BackgroundColor3 = WIN, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.535), Size = UDim2.fromScale(0.9, 0.86) })
 	ui.Box = box
-	Kit.Theme.Board(box)
 	local banner = Kit.make("Frame", { Name = "TitleBanner", BackgroundTransparency = 1, Position = UDim2.fromScale(0.02, 0.018), Size = UDim2.fromScale(0.3, 0.06), ZIndex = 4 }, box)
 	stroke(Kit.text(banner, { Name = "Title", Text = "SHOP", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5, Position = UDim2.fromScale(0, 0.12), Size = UDim2.fromScale(0.8, 0.76) }))
 	-- CATEGORIES down the left
@@ -1032,7 +1025,7 @@ function ShopScreen.Build(r, stage, remote)
 		end
 	end
 	back.Label.ZIndex = 8
-	back.Label.Text = ""
+	back.Label.Text = "BACK"
 	for _, rot in ipairs({ 45, -45 }) do -- the X: two thick pixel bars crossed
 		local x = Kit.make("Frame", { Name = "Cross", BackgroundColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.1), Rotation = rot, ZIndex = 8 }, back)
 	end

@@ -179,7 +179,7 @@ end
 
 function ProgressScreen.Build(r, stage, remote)
 	router, net = r, remote
-	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.86) })
+	local box = Kit.page(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.78, 0.86) })
 	Kit.header(box, { Title = "PROGRESS", Icon = "Medal", X = 0.04, Y = 0.03, Height = 0.06, Width = 0.35, NoRule = true, Aspect = (0.78 * 16) / (0.86 * 9) })
 	-- level
 	ui.Level = Kit.text(box, { Name = "Level", Text = "LEVEL 1", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.11), Size = UDim2.fromScale(0.2, 0.05) })
@@ -193,7 +193,7 @@ function ProgressScreen.Build(r, stage, remote)
 	for i = 1, P.Missions.Daily do
 		local row = missionRow(daily, "Mission" .. i, (i - 1) * 0.34)
 		ui.Daily[i] = row
-		local rb = button(row, "Btn_REROLL", "REROLL", { Position = UDim2.fromScale(0.8, 0.15), Size = UDim2.fromScale(0.18, 0.7), Visible = false }, C.Navy)
+		local rb = button(row, "Btn_REROLL", "REROLL", { Position = UDim2.fromScale(0.8, 0.15), Size = UDim2.fromScale(0.18, 0.7), Visible = false }, C.Plum)
 		rb.Activated:Connect(function()
 			UISound.Play("Select")
 			net:FireServer("Reroll", i)
