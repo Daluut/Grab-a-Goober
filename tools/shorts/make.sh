@@ -19,10 +19,12 @@ if [ "$1" = film ]; then
 	xz -dc $T/comeback.jsonl.xz > $F/c2.jsonl # Short 1's match: every new film of it goes another way, so this one is kept
 	exit
 fi
-N=(x comeback which_ultimate who_are_you_maining 8_arenas tomorrow)
-for v in 1 2 3 4 5; do for i in 0 1 2 3 4 5; do echo "$v $i"; done; done | xargs -P4 -L1 sh -c 'OMP_NUM_THREADS=1 python3 tools/shorts/shorts.py $0 videos/film/$0_$1.mp4 $1/6'
-for v in 1 2 3 4 5; do
-	python3 $T/shorts.py $v --sound $F/$v.wav
-	for i in 0 1 2 3 4 5; do echo "file '${v}_$i.mp4'"; done > $F/$v.txt
-	ffmpeg -y -v error -f concat -safe 0 -i $F/$v.txt -i $F/$v.wav -c:v copy -c:a aac -b:a 256k -movflags +faststart -shortest $O/short_${v}_${N[$v]}.mp4
+# SET=2: the five of Dec 26 to 30 (shorts2.py), filmed with: make.sh film jobs_2.txt
+export P=shorts; N=(x short_1_comeback short_2_which_ultimate short_3_who_are_you_maining short_4_8_arenas short_5_tomorrow)
+if [ "$SET" = 2 ]; then P=shorts2; N=(x dec26_whose_eyes dec27_before_after dec28_1_hp dec29_marlo dec30_who_wins); fi
+V=${ONLY:-1 2 3 4 5}
+for v in $V; do for i in 0 1 2 3 4 5; do echo "$v $i"; done; echo "$v sound"; done | OMP_NUM_THREADS=1 xargs -P4 -L1 sh -c 'if [ $1 = sound ]; then python3 tools/shorts/$P.py $0 --sound videos/film/$P$0.wav; else python3 tools/shorts/$P.py $0 videos/film/$P$0_$1.mp4 $1/6; fi'
+for v in $V; do
+	for i in 0 1 2 3 4 5; do echo "file '$P${v}_$i.mp4'"; done > $F/$v.txt
+	ffmpeg -y -v error -f concat -safe 0 -i $F/$v.txt -i $F/$P$v.wav -c:v copy -c:a aac -b:a 256k -movflags +faststart -shortest $O/${N[$v]}.mp4
 done

@@ -70,3 +70,19 @@ the camera, headlines and sound are added on top. It is not a recording from ins
 
 Again from nothing: `bash tools/shorts/make.sh film`, then `bash tools/shorts/make.sh` (needs luau, ffmpeg, Pillow,
 numpy). The videos land in `videos/out/` (not in Git).
+
+## Five more, Dec 26 to 30 (`tools/shorts/shorts2.py`)
+
+Made the same way (the game's own code against the CPU, five more original tunes). Each says how many days are left, so each belongs to its day.
+Art that waits for its upload is drawn from the files (`art()` in `film.luau`).
+
+| Video | What it is |
+|---|---|
+| `dec26_whose_eyes` | a quiz: whose eyes, A, B or C; the last round is left open for the comments (B, VESPER) |
+| `dec27_before_after` | the same moves with the old art above and the new art below |
+| `dec28_1_hp` | a real match: PIP is 17 HP from winning, VESPER wins with 1 HP left |
+| `dec29_marlo` | MARLO and his new moves |
+| `dec30_who_wins` | five match-ups to argue about, then KAGE against VESPER settled in a real match |
+
+Again: `bash tools/shorts/make.sh film jobs_2.txt`, then `SET=2 bash tools/shorts/make.sh` (`ONLY="3"` for just one). A new film of a
+match goes another way: `d7` and `d8` are kept (`matches_2.tar.xz`), unpack them over the new ones in `videos/film/`.

@@ -242,3 +242,4 @@ progression, extra arenas or menus until this mode is finished.
 | C180 | MARLO: all 33 new strips packed (3 sheets, waiting for ids) and a new kit from them: Q FIRESTARTER (lantern smash that leaves the floor burning), E CURB SLIDE (slide into an uppercut), ultimate BURN THE BLOCK; drawn flames; every fighter within 45-55% over 6800 CPU bouts |
 | C181 | MARLO: his five big pictures packed (waiting for their id); ODO's new kit and prompts agreed |
 | C182 | MARLO's CURB SLIDE no longer runs past the foe: abilities take Stop like the ultimates (studs to a foe in the way), so slide and uppercut both land; MARLO 49.9% over 800 CPU bouts |
+| C183 | Five more tall videos for Dec 26 to 30 (tools/shorts/shorts2.py): an eyes quiz, before and after, a win with 1 HP, MARLO, who wins; ODO: first 11 of 33 strips saved as sent |

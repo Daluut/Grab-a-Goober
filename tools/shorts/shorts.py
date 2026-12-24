@@ -85,7 +85,7 @@ def five():
     cardw('100%','FREE',(120,230,140)); e.on('c2',1168,1,4,.75)
     end(e,'TOMORROW',8,extra='JANUARY 1'); return e
 E=[None,one,two,three,four,five]
-if __name__=='__main__':
+def cli(E):
     e=E[int(sys.argv[1])]()
     if sys.argv[2]=='--still':
         T=[float(v) for v in sys.argv[3].split(',')] if sys.argv[3]!='auto' else [(k+.5)*e.L/21 for k in range(21)]
@@ -94,3 +94,4 @@ if __name__=='__main__':
         o.save(sys.argv[4]); print(sys.argv[1],'length',round(e.L,2),'beats',round(e.b(),2))
     elif sys.argv[2]=='--sound': sound(e,sys.argv[3])
     else: render(e,sys.argv[2],part=tuple(map(int,sys.argv[3].split('/'))) if len(sys.argv)>3 else None)
+if __name__=='__main__': cli(E)
