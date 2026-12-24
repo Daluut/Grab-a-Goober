@@ -240,4 +240,5 @@ progression, extra arenas or menus until this mode is finished.
 | C178 | **VESPER: full new look packed** from the 33 strips and 5 pictures (4 sheets, waiting for upload): calm breathing idle, own downed pose, KNIFE FAN, DUSK STEP and LAST CALL throws each land on their own drawing (tested) |
 | C179 | PIP: full new art. 33 drawn strips cut, cleaned and packed on 3 sheets, 5 big pictures, breathing idle; INKBLOT, CHAPTER RUSH and THE FINAL CHAPTER hit on their drawn hit poses. Waiting for the image ids |
 | C180 | MARLO: all 33 new strips packed (3 sheets, waiting for ids) and a new kit from them: Q FIRESTARTER (lantern smash that leaves the floor burning), E CURB SLIDE (slide into an uppercut), ultimate BURN THE BLOCK; drawn flames; every fighter within 45-55% over 6800 CPU bouts |
-| C181 |  |
+| C181 | MARLO: his five big pictures packed (waiting for their id); ODO's new kit and prompts agreed |
+| C182 | MARLO's CURB SLIDE no longer runs past the foe: abilities take Stop like the ultimates (studs to a foe in the way), so slide and uppercut both land; MARLO 49.9% over 800 CPU bouts |

@@ -52,3 +52,5 @@ d6|begin("d6",16,6,"BloodmoonThrone","Hard") bot.k=6 local K=0 fightFor(34,funct
 d7|begin("d7",13,17,"LanternShrine","Hard") bot.k=7 local K=0 fightFor(34,function() local h=foeOf():GetAttribute("Health") local m=p1.Character:GetAttribute("Health") if h<=0 or m<=0 then K+=1 end return K>75 end)
 d8|begin("d8",16,17,"NeonRooftops","Hard") bot.k=8 local K=0 fightFor(34,function() local h=foeOf():GetAttribute("Health") local m=p1.Character:GetAttribute("Health") if h<=0 or m<=0 then K+=1 end return K>75 end)
 u3|begin("u3",3,2,"OldWood","Normal") SparS.SetMode(foeOf(),"stand") E.__STEP(1.6) place(3.2) E.__STEP(0.1) p1.Character:SetAttribute("Meter",DuelConfig.Combat.MeterMax) for i=1,12 do frame(true) end tap("Ultimate") for i=1,270 do if i==4 then InputS.Release("Ultimate") end frame(true) end
+m7f|begin("m7f",7,16,"LanternShrine","Easy") bot.dash=false bot.routes={{"Q"},{"L","L","E"},{"L","L","U","J","L","L","H"}} fightFor(12)
+m7e|begin("m7e",7,3,"LanternShrine","Normal") SparS.SetMode(foeOf(),"stand") E.__STEP(1.6) place(5) bot.dash=false bot.ult=false bot.routes={{"E"},{"L","L","E"},{"Q"},{"L","L","E"}} fightFor(8)

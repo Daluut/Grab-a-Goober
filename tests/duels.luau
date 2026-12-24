@@ -4791,6 +4791,14 @@ do
 	E.__STEP(0.2)
 	check(slid > 0 and lost() > slid, "the slide connects, then the uppercut (" .. slid .. " -> " .. lost() .. ")")
 	check(MV.E_MARLO.KnockUp >= 20, "...which launches")
+	-- (this engine moves nobody: the slide's speed near a foe, step by step, is what keeps the uppercut in reach)
+	for _, from in ipairs({ 1.9, 2.8, 4, 6 }) do
+		local gap, dt = from, 1 / 60
+		for k = 0, math.floor(MV.E_MARLO.Steps[2].At / dt) do
+			gap -= env.require(RS.Duels.Moves).Rush("E_MARLO", k * dt, gap) * dt
+		end
+		check(gap > 1 and gap < MV.E_MARLO.Steps[2].Hit.Reach, "the slide stops in front of them, the uppercut reaches (from " .. from .. ": " .. math.floor(gap * 100) / 100 .. ")")
+	end
 	-- one use of an ability counts once for missions, however many blows it has
 	local follow = 0
 	for _, step in ipairs(MV.Q_KODI.Steps) do

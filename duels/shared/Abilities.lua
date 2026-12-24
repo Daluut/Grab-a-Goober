@@ -8,6 +8,7 @@
 	  Name, Text (the select screen's line), Kind (the icon and the word on the move card: Kinds below), Sound
 	  Cooldown (3 to 8 seconds), Startup, Active, Recovery   seconds; Startup ends when the first blow is out
 	  Drive = { { from, to, studs } }   carries the body forward (negative: back) over that span
+	  Stop = studs                       ...but no nearer than this to a foe in the way (without it a rush runs past them)
 	  Kicks = { { at, speed } }         one push up (positive) or down (negative), studs per second
 	  Show = { { at, animation, first frame, last frame } }   what is drawn from `at` on, spread over the time to the
 	          next entry. Left out: the ability's own art (special1 for Q, special2 for E), wind-up / impact / follow-through
@@ -144,7 +145,7 @@ Abilities.List = {
 				{ At = 0.3, Zone = { Ahead = 2.9, Width = 1.5, Height = 1.8, Arm = 0.45, Time = 2.4, Look = "Fire", Hit = { Damage = 5, Knock = 7, KnockUp = 9, HitStun = 0.45, Look = "Flame" } } },
 			}, Cpu = { Near = 0, Far = 4.2 } },
 		E = { Name = "CURB SLIDE", Kind = "Rush", Text = "Slides in low, then an uppercut off the floor", Sound = "Punch", Cooldown = 4.5,
-			Startup = 0.1, Active = 0.34, Recovery = 0.26, Drive = { { 0.06, 0.28, 6.5 }, { 0.36, 0.44, 0.6 } },
+			Startup = 0.1, Active = 0.34, Recovery = 0.26, Drive = { { 0.06, 0.28, 6.5 }, { 0.36, 0.44, 0.6 } }, Stop = 1.6,
 			Steps = {
 				{ At = 0.1, Window = 0.18, Hit = { Reach = 3, Height = 2, Damage = 4, Knock = 1, HitStun = 0.5, Look = "Punch" } },
 				{ At = 0.36, Window = 0.08, Hit = { Reach = 3, Rows = { 0.4, 5.6 }, Damage = 9, Knock = 4, KnockUp = 25, HitStun = 0.68, Look = "Punch" } },
@@ -300,7 +301,7 @@ function Abilities.Build(name, slot, moves)
 	local key = slot .. "_" .. name
 	local m = {
 		Special = true, Ability = true, Slot = slot == "Q" and 1 or 2, Fighter = name, Key = key, Title = a.Name, Kind = a.Kind, Text = a.Text,
-		Startup = a.Startup, Active = a.Active, Recovery = a.Recovery, Cooldown = a.Cooldown, Drive = a.Drive or {}, Kicks = a.Kicks or {},
+		Startup = a.Startup, Active = a.Active, Recovery = a.Recovery, Cooldown = a.Cooldown, Drive = a.Drive or {}, Stop = a.Stop, Kicks = a.Kicks or {},
 		Steps = a.Steps, Cues = a.Cues or {}, Show = a.Show, Invuln = a.Invuln, Armour = a.Armour, Counter = a.Counter, Charge = a.Charge,
 		Sound = a.Sound, Cpu = a.Cpu, Damage = 0, HitStun = 0, Knock = 0, Meter = 8, Pre = OLD.Pre, Hit = OLD.Hit, Post = OLD.Post,
 	}
