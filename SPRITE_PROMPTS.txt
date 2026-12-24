@@ -169,16 +169,16 @@ EXTRAS (every fighter)
   FOLDER:   assets/duels/source/v2/04_odo/
   STANCE A: Rooted: planted staff
   STANCE B: Vine Step: light on the feet
-  special1: SEED SHOT - throwing / firing a projectile forward (draw the throw pose only). Impact frame 4.
-  special2: SPROUT UPPER - a rising anti-air attack, body going up. Impact frame 4.
-  ultimate: FOREST'S WRATH - ult_start / ult_loop / ult_end show this.
-  projectile.png needed: YES (SEED SHOT)
+  special1: VINE HOOK - throws the staff's hook out on a vine and yanks them in (the vine is an effect). Impact frame 3.
+  special2: STAFF VAULT - swings round the planted staff, both feet first. Impact frame 5.
+  ultimate: WORLDROOT - ult_start / ult_loop / ult_end show this.
+  projectile.png needed: NO
 
   Example, filled in:
   CHARACTER: ODO, "Forest Warden" (Hooked-staff tricks).
   STANCE: Rooted: planted staff
   ANIMATION: special1, 8 frames, in ONE horizontal strip, left to right (1024 x 128 px in total).
-  WHAT HAPPENS: SEED SHOT - throwing / firing a projectile forward (draw the throw pose only). Big hit pose on frame 4.
+  WHAT HAPPENS: VINE HOOK - throws the staff's hook out on a vine and yanks them in (the vine is an effect). Big hit pose on frame 3.
 
 ==================================================================
  5. BRAKKA  -  "Fur and Iron"

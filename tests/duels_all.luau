@@ -26561,7 +26561,7 @@ Fx.UltLooks = {
 	Leaf = { { "Slash", UC.Green, 0, 0.6, 1, 22 }, { "Puff", UC.Leaf, 0, 0.2, 1, 16 } },
 	Hooked = { { "Ring", UC.Green, 0, 0.6, 1, 22 }, { "Puff", UC.Leaf, 0, 0.4, 1, 16 } },
 	Kick = { { "Burst", UC.Green, 0, 0.6, 2, 18 }, { "Puff", UC.Leaf, 0, 0.2, 1, 16 } },
-	Worldroot = { { "Trunk", UC.Bark, 0, 0, 2, 8, true }, { "Crown", UC.Leaf, 0, 0, 2, 8, true }, { "Crack", UC.Earth, 0, 0.6, 2, 14, true } },
+	Worldroot = { { "Trunk", UC.Bark, 0, 0, 3, 6, true }, { "Crown", UC.Leaf, 0, 0, 3, 6, true }, { "Crack", UC.Earth, 0, 0.6, 2, 14, true } },
 	-- the abilities'
 	Roar = { { "Ring", UC.Ice, 0, 0.6, 2, 18 }, { "Puff", UC.Silver, 0, 0, 1, 16 } },
 	PalmPink = { { "Hand", UC.Pink, 0, 0.6, 2, 14 }, { "Ring", UC.Pink, 0, 0.6, 1, 18 } },
