@@ -94,6 +94,7 @@ def load(path):
 
 
 _fonts = {}
+EM = float(re.search(r"UiType = .*?Em = ([\d.]+)", open(os.path.join(ROOT, "duels", "shared", "DuelConfig.lua"), encoding="utf-8").read()).group(1))  # the pixel font's letters per TextSize
 
 
 CLEAN = os.path.join(ROOT, "tools", "fonts", "Montserrat-800.ttf")  # the interface's typeface (ships with Roblox)
@@ -106,7 +107,7 @@ def font(size, face=None):
     size = max(4, int(size))
     if (face, size) not in _fonts:
         try:
-            _fonts[face, size] = ImageFont.truetype({"ui": CLEAN, "prose": SOFT}.get(face, FONT), size / 1.219 if face else size)
+            _fonts[face, size] = ImageFont.truetype({"ui": CLEAN, "prose": SOFT}.get(face, FONT), size / 1.219 if face else max(4, round(size * EM)))
         except OSError:
             _fonts[face, size] = ImageFont.load_default()
     return _fonts[face, size]
@@ -258,7 +259,8 @@ def draw_el(e, assets):
                 left -= len(line) + 1
             lines = shown
         f = font(size, face)
-        lh = size if face else size * 1.15
+        lh = size
+        drop = 0 if face else (size - size * EM) / 2  # (its letters stand in the middle of the line)
         total = lh * len(lines)
         ya = e.get("ya", "Center")
         y = 0 if ya == "Top" else (h - total if ya == "Bottom" else (h - total) / 2)
@@ -278,10 +280,10 @@ def draw_el(e, assets):
                 kw = {"stroke_width": int(max(1, round(min(e.get("tsW", 1), size / 6)))), "stroke_fill": rgba(e["tsC"], a)}
                 if e.get("tsT", 0) > 0.05:  # a see-through outline is drawn on its own layer first
                     under = Image.new("RGBA", layer.size, (0, 0, 0, 0))
-                    ImageDraw.Draw(under).text((x + pad, y + pad), line, font=f, fill=rgba(e["tsC"], a * (1 - e["tsT"])), stroke_width=kw["stroke_width"], stroke_fill=rgba(e["tsC"], a * (1 - e["tsT"])))
+                    ImageDraw.Draw(under).text((x + pad, y + pad + drop), line, font=f, fill=rgba(e["tsC"], a * (1 - e["tsT"])), stroke_width=kw["stroke_width"], stroke_fill=rgba(e["tsC"], a * (1 - e["tsT"])))
                     layer.alpha_composite(under)
                     kw = {}
-            d.text((x + pad, y + pad), line, font=f, fill=rgba(e["tc"], a), **kw)
+            d.text((x + pad, y + pad + drop), line, font=f, fill=rgba(e["tc"], a), **kw)
             y += lh
         if pad:
             layer.info["pad"] = pad

@@ -28,7 +28,7 @@ Newest screens at the bottom. Each one can be undone; the last words of an entry
 
 ## Home
 - TRAINING left Home: it is a mode, so it is in PLAY with the others. Undo: `Options` in `MainMenu.lua`.
-- After 20 s without input the menu slides off and a CPU exhibition shows; any key brings it back (`DuelConfig.UiMotion.Away`).
+- The CPU bout is on the home page all the time (the owner asked, December 24); your fighter is on your card. The party card moved up under it, so the floor is clear.
 - The tagline is "WIN THE WISH" (the story's prize).
 
 ## Play

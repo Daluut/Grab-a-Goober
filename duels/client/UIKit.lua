@@ -52,7 +52,7 @@ function Kit.make(class, props, parent)
 end
 
 -- an outline is one UI pixel (round a word) or as many as it was given for (round a box: 3 at 1080 high = 1 UI pixel)
-local strokes = setmetatable({}, { __mode = "k" })
+local strokes = Theme.Notes()
 local function strokeSize(s, isText)
 	s.Thickness = isText and Theme.Px() or math.max(1, math.floor((strokes[s] or 3) * Theme.U / 3 + 0.5))
 end
@@ -89,6 +89,16 @@ function Kit.useFace(t, face)
 	end
 end
 
+-- THE PIXEL FONT'S REAL SIZE. Roblox's TextSize is the height of a line; the pixel font's letters are only Theme.Em of it
+-- wide and tall. All sizes here are the letters' own; this turns one into the TextSize that draws it (Roblox stops at 100)
+Theme.Em = DuelConfig.UiType.Em -- (measured again on the device: Kit.CheckFont)
+function Kit.wordSize(t, size)
+	if Kit.PlainFont or not t:GetAttribute("Pixel") then
+		return size
+	end
+	return math.min(100, math.floor(size / Theme.Em + 0.5))
+end
+
 -- a label. It takes the largest step of the pixel font that fits its box; when 8 UI pixels do not fit, the readable
 -- font (Pixel = true: never, the pixel font then goes smaller; Face = "clean" / "prose": always)
 function Kit.text(parent, props)
@@ -103,6 +113,8 @@ function Kit.text(parent, props)
 	end
 	if sized then
 		t:SetAttribute("Sized", true)
+	elseif props.TextSize then
+		t.TextSize = Kit.wordSize(t, props.TextSize)
 	end
 	t.Parent = parent
 	Kit.watchWords(t)
@@ -129,7 +141,7 @@ end
 
 -- PLACES IN UI PIXELS. The stage is 640 x 360; a part placed with Kit.place knows its own size, so what is in it is
 -- placed in UI pixels too. It is written as shares of the parent, so it holds at every scale.
-local canvas = setmetatable({}, { __mode = "k" })
+local canvas = Theme.Notes()
 function Kit.canvas(o, w, h)
 	canvas[o] = { w, h }
 	return o
@@ -842,7 +854,7 @@ local function measure(text, w, h, most, tall)
 	end
 	local best, count = one, 1
 	local space = widthOf(" ")
-	for size = math.min(math.floor(h / 2.05), math.floor(most)), math.max(6, math.floor(one * (tall and 1 or 1.25)) + 1), -1 do
+	for size = math.min(math.floor(h / 2.05), math.floor(most)), math.max(6, math.floor(one * ((tall or one < 15 and Kit.Compact()) and 1 or 1.25)) + 1), -1 do
 		local n, at, fits = 1, 0, true
 		for word in string.gmatch(text, "%S+") do
 			local len = widthOf(word) * size
@@ -866,12 +878,14 @@ local function measure(text, w, h, most, tall)
 end
 Kit.measure = measure
 Theme.WidthOf = function(t) -- how wide a label's words are drawn, in pixels
-	return (t:GetAttribute("Pixel") and (utf8.len(t.Text) or #t.Text) or widthOf(t.Text)) * t.TextSize
+	return (t:GetAttribute("Pixel") and (utf8.len(t.Text) or #t.Text) or widthOf(t.Text)) * t.TextSize * (t:GetAttribute("Pixel") and Theme.Em or 1)
 end
 -- the pixel font in a w x h box: the size of its largest step that fits (every letter is one size wide), and the lines
 -- it takes. nil = not even the smallest does
 local function pixelFit(text, w, h, most, wrap, only)
 	local u = Theme.U
+	local em = Theme.Em
+	most = math.min(most, 100 * em)
 	local list = {}
 	for line in string.gmatch(text .. "\n", "(.-)\n") do
 		table.insert(list, line)
@@ -885,7 +899,7 @@ local function pixelFit(text, w, h, most, wrap, only)
 		longest = math.max(longest, utf8.len(word) or #word)
 	end
 	local function try(size)
-		if #list * size * (#list > 1 and 1.15 or 0.86) <= h + 0.5 and widest * size <= w + 1 then
+		if (#list - 1) * size / em + size * 0.86 <= h + 0.5 and widest * size <= w + 1 then
 			return #list
 		end
 		if not wrap or words < 2 or #list > 1 or longest * size > w + 1 then
@@ -901,7 +915,8 @@ local function pixelFit(text, w, h, most, wrap, only)
 				at += (at > 0 and size or 0) + len
 			end
 		end
-		return n * size * 1.1 <= h + 0.5 and n or nil
+		n = math.max(n, 2) -- (one line did not fit: double spaces count too)
+		return n * size / em <= h + 0.5 and n or nil
 	end
 	if Kit.Compact() then -- a phone: any whole size a thumb's length away can read
 		for size = math.floor(math.min(most, 48 * u)), only and 6 or 14, -1 do
@@ -914,7 +929,7 @@ local function pixelFit(text, w, h, most, wrap, only)
 	end
 	local steps = DuelConfig.UiType.Steps
 	for i, s in ipairs(steps) do
-		local size = math.floor(s * u + 0.5)
+		local size = math.min(math.floor(s * u + 0.5), 100 * em) -- (a bigger step than Roblox draws: as big as it draws)
 		if size <= most + 0.5 or i == #steps then
 			local n = try(size)
 			if n then
@@ -956,7 +971,7 @@ local function fitText(t, most)
 	end
 	if not size then
 		setFace(t, face == "prose" and "prose" or "clean")
-		local top = face == "auto" and math.max(8 * u, Kit.Compact() and 17 or 0) or (face == "prose" and math.max(DuelConfig.UiType.Prose[2] * u, 14) or 100)
+		local top = face == "auto" and math.max(10 * u, Kit.Compact() and 17 or 0) or (face == "prose" and math.max(DuelConfig.UiType.Prose[2] * u, 14) or 100)
 		size, lines = measure(t.Text, a.X, a.Y, math.min(most, top), wrap and t:GetAttribute("Tall"))
 		if face == "prose" and lines == 1 then
 			size = math.min(size, a.Y / 1.05)
@@ -967,6 +982,7 @@ local function fitText(t, most)
 	if t.TextWrapped ~= two then
 		t.TextWrapped = two
 	end
+	size = Kit.wordSize(t, size)
 	if t.TextSize ~= size then
 		t.TextSize = size
 	end
@@ -977,13 +993,13 @@ local function sizeText(t)
 	if px then
 		most = px
 	elseif cap then
-		most = math.max(math.floor(cap * Kit.ViewScale + 0.5), Kit.Compact() and 15 or 1)
+		most = math.max(math.floor(cap * Kit.ViewScale + 0.5), Kit.Compact() and 15 or math.floor(10 * Theme.U)) -- (a cap never makes words too small to read)
 	end
 	if t:GetAttribute("Sized") then
 		fitText(t, most)
 	end
 end
-Kit.Labels = setmetatable({}, { __mode = "k" }) -- every label sized by its box
+Kit.Labels = Theme.Notes() -- every label sized by its box
 local function watchWords(t)
 	local function again()
 		sizeText(t)
@@ -1067,7 +1083,7 @@ end
 -- FIGHT TEXT: no TextScaled while a match runs (it is measured again at every change). The size is worked out once
 -- from the label's box and its longest text (letters; the pixel font is one em wide), and again only when the box
 -- changes. Without `longest` it follows the text itself.
-local fits = setmetatable({}, { __mode = "k" })
+local fits = Theme.Notes()
 function Kit.refit() -- (after a new layout: Phone.Step)
 	Theme.Refit()
 	for t, fit in pairs(fits) do
@@ -1094,6 +1110,7 @@ function Kit.fixed(t, longest)
 				setFace(t, face == "prose" and "prose" or "clean")
 				px = math.max(6, math.floor(math.min(a.Y * 1.25, a.X / (longest and longest * 0.66 or math.max(0.3, widthOf(t.Text))))))
 			end
+			px = Kit.wordSize(t, px)
 			if t.TextSize ~= px then
 				t.TextSize = px
 			end
@@ -1147,6 +1164,22 @@ function Kit.CheckFont(root)
 	end
 	if bad or not okFace then
 		Kit.UsePlainFont(root)
+	else -- how big its letters really are here
+		local em
+		pcall(function()
+			local q = Instance.new("GetTextBoundsParams")
+			q.Font, q.Size, q.Text, q.Width = PIXEL, 50, "WWWWWWWWWW", 4000
+			em = game:GetService("TextService"):GetTextBoundsAsync(q).X / 500
+		end)
+		if em and em > 0.4 and em < 1.1 and math.abs(em - Theme.Em) > 0.01 then
+			Theme.Em = em
+			for t in pairs(Kit.Labels) do
+				if t.Parent then
+					Kit.sizeText(t)
+				end
+			end
+			Kit.refit()
+		end
 	end
 	return not bad
 end
@@ -1326,7 +1359,7 @@ end
 -- A KEYCAP: a pale key with a dark foot, as wide as its word. ENTER / BKSP / ARROWS / a letter; with a pad in hand it shows
 -- the button that does the same (Kit.setDevice, from Input), with touch it goes away
 local PAD = { ENTER = "A", BKSP = "B", ARROWS = "D-PAD", ESC = "START", Q = "LB", E = "RB", R = "Y", L = "X", TAB = "Y" }
-local caps, device = setmetatable({}, { __mode = "k" }), "Keys"
+local caps, device = Theme.Notes(), "Keys"
 local function capText(cap, key)
 	cap.Label.Text = device == "Pad" and PAD[key] or key
 	cap.Visible = device ~= "Touch"

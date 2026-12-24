@@ -368,7 +368,7 @@ local function refresh()
 	local sale = COS.PremiumOnSale(S)
 	ui.Premium.Visible = not premium and sale
 	ui.PremiumNote.Visible = not ui.Premium.Visible
-	ui.PremiumNote.Text = premium and "PREMIUM TRACK UNLOCKED" or "PREMIUM TRACK: NOT ON SALE YET"
+	ui.PremiumNote.Text = premium and "PREMIUM TRACK UNLOCKED" or "PREMIUM: NOT ON SALE YET"
 	ui.PremiumNote.TextColor3 = premium and C.Gold or C.Dim
 	if ui.Premium.Visible then
 		local p = price(S.PremiumProduct.Id)

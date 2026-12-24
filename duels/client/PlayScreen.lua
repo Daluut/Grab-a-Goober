@@ -1,12 +1,12 @@
 --[[
 	PLAY SCREEN  (StarterPlayerScripts.Duels.PlayScreen)   choose a mode
 	Left: the PREVIEW of the mode under the cursor. A head in its group's colour with its icon and name, three short lines
-	(format, opponent, reward or rank), its tags, and a small arena with health bars where a short, fast bout shows what the
-	mode is (MenuFight): 1V1, 2V2 with four fighters (their shadows in the side's colour), your own fighter against a CPU,
+	(format, opponent, reward or rank), its tags, and a window onto a real stage with health bars, where a short, fast bout on
+	its floor (MenuFight with a Map: half a match's size) shows what the mode is: 1V1, 2V2 with four fighters (their shadows in the side's colour), your own fighter against a CPU,
 	or your fighter practising on a dummy. MENU MOTION STILL: a still picture of it. Under it a wide START.
 	Modes that use it (Level) show the CPU LEVEL there too; the others do not have it.
 	Right: the modes as cards in groups: ONLINE (casual blue, ranked gold), SOLO (red), PRACTICE AND FRIENDS (plum), each
-	with its own icon, a fighter cut off at the edge, and a line that is true now (your rank, stages cleared, why it is
+	with its own icon, a fighter's whole head, and a line that is true now (your rank, stages cleared, why it is
 	closed). The chosen card rises, fills with its colour and gets a white edge.
 	The mode you played last wears a gold LAST tag.
 	Arrows / d-pad move, ENTER / A starts, L / Y changes the CPU level, BACKSPACE / B goes back (Esc is Roblox's own menu).
@@ -69,13 +69,13 @@ PlayScreen.Modes = {
 
 -- THE SNIPPET of each mode: Kind "1v1" | "2v2" | "you" (your fighter against someone) | "dummy"; Rate = speed, Hp and
 -- Timeout keep it short, Hold = seconds from the K.O. to the next one
-PlayScreen.Snippet = { Rate = 1.5, Hp = 55, Timeout = 14, Hold = 1.7, Pause = 0.35, Lift = 0.5, Inset = 1.6, Room = 3 }
+PlayScreen.Snippet = { Rate = 1.5, Hp = 55, Timeout = 14, Hold = 1.7, Pause = 0.35, Room = 2.2 }
 PlayScreen.Shows = { Casual1 = "1v1", Casual2 = "2v2", Ranked1 = "1v1", Ranked2 = "2v2", Arcade = "you", Cpu = "you", Party = "1v1", Train = "dummy", Tutorial = "dummy" }
 local rng = Random.new()
 
 -- WHERE THE CARDS SIT (UI pixels): one entry per row = x, y, width, height, step to the next
-local ROWS = { { 266, 62, 172, 60, 184 }, { 266, 134, 172, 60, 184 }, { 266, 220, 172, 40, 184 }, { 266, 286, 108, 40, 124 } }
-local HEADS = { { "ONLINE", 48 }, { "SOLO", 206 }, { "PRACTICE AND FRIENDS", 272 } }
+local ROWS = { { 266, 52, 174, 60, 182 }, { 266, 116, 174, 60, 182 }, { 266, 191, 174, 60, 182 }, { 266, 266, 116, 60, 120 } }
+local HEADS = { { "ONLINE", 39 }, { "SOLO", 178 }, { "PRACTICE AND FRIENDS", 253 } }
 local PANEL = { 18, 50, 236, 276 }
 
 local function ease(t)
@@ -125,7 +125,7 @@ function PlayScreen.Build(router, stage)
 	for i = 1, 3 do
 		self.InfoLines[i] = Kit.place(Kit.prose(feat, { Name = "Info" .. i, Text = "", TextWrapped = false, ZIndex = 3 }), 8, 28 + (i - 1) * 13, 222, 13)
 	end
-	local tags = Kit.place(Kit.make("Frame", { Name = "Tags", BackgroundTransparency = 1, ZIndex = 3 }, feat), 8, 72, 222, 12)
+	local tags = Kit.place(Kit.make("Frame", { Name = "Tags", BackgroundTransparency = 1, ZIndex = 3 }, feat), 8, 70, 222, 16)
 	self.Chips = {}
 	for i = 1, 3 do
 		local chip = Kit.panel(tags, { Name = "Chip" .. i, Kind = "Inset", ZIndex = 3 })
@@ -133,12 +133,12 @@ function PlayScreen.Build(router, stage)
 	end
 	-- CPU LEVEL, for the modes that use it
 	local lvl = Kit.make("TextButton", { Name = "Btn_LEVEL", Text = "", AutoButtonColor = false, BackgroundColor3 = C.Plum, Visible = false, ZIndex = 5 }, feat)
-	Kit.place(lvl, 92, 69, 138, 17)
-	Kit.keycap(lvl, "L", 4, 2, { ZIndex = 6 })
-	local lvlLabel = Kit.place(Kit.text(lvl, { Name = "Label", Text = "", TextXAlignment = LEFT, ZIndex = 6 }), 24, 4, 66, 9)
+	Kit.place(lvl, 104, 69, 124, 18)
+	Kit.keycap(lvl, "L", 4, 3, { ZIndex = 6 })
+	local lvlLabel = Kit.place(Kit.text(lvl, { Name = "Label", Text = "", TextXAlignment = LEFT, ZIndex = 6 }), 24, 5, 58, 9)
 	self.Pips = {}
 	for i = 1, #DuelConfig.Ai.Order do
-		self.Pips[i] = Kit.place(Kit.panel(lvl, { Name = "Pip" .. i, BackgroundColor3 = C.Gold, Kind = "Inset", ZIndex = 6 }), 96 + (i - 1) * 13, 4, 9, 8)
+		self.Pips[i] = Kit.place(Kit.panel(lvl, { Name = "Pip" .. i, BackgroundColor3 = C.Gold, Kind = "Inset", ZIndex = 6 }), 83 + (i - 1) * 13, 5, 9, 8)
 	end
 	self.LevelBtn, self.LevelLabel = lvl, lvlLabel
 	lvl.Activated:Connect(function()
@@ -149,10 +149,18 @@ function PlayScreen.Build(router, stage)
 	local view = Kit.panel(feat, { Name = "Snippet", BackgroundColor3 = C.Ink, Kind = "Inset", ClipsDescendants = true, ZIndex = 3 })
 	Kit.place(view, 8, 92, 220, 122)
 	local set = Kit.make("Frame", { Name = "Stage", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3 }, view)
-	Kit.make("Frame", { Name = "Veil", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.6, Size = UDim2.fromScale(1, 1), ZIndex = 14 }, view)
-	local ring = Kit.place(Kit.make("Frame", { Name = "Ring", BackgroundTransparency = 1, ZIndex = 15 }, view), 4, 0, 212, 114)
+	Kit.make("Frame", { Name = "Veil", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.8, Size = UDim2.fromScale(1, 1), ZIndex = 14 }, view)
+	local ring = Kit.place(Kit.make("Frame", { Name = "Ring", BackgroundTransparency = 1, ZIndex = 15 }, view), 0, 0, 220, 122)
 	local SN = PlayScreen.Snippet
-	self.Bout = MenuFight.new(ring, { Plain = true, Four = true, Z = 15, Lift = SN.Lift, Calls = true, Rate = SN.Rate, Hold = SN.Hold, Pick = function()
+	-- one picture pixel of a fighter is a whole number of screen pixels, one of the stage twice that, as in a match
+	local function ground()
+		local a = view.AbsoluteSize
+		local s = math.max(1, math.floor(a.X / 550 + 0.02))
+		local stud = 2 * s / DuelConfig.Pixel
+		return { X = a.X / 2, Floor = math.floor(a.Y * 0.86), Stud = stud, Scale = s, Wall = math.max(3, a.X / 2 / stud - 2.2) }
+	end
+	self.Ground = ground
+	self.Bout = MenuFight.new(ring, { Plain = true, Four = true, Z = 15, Map = ground, Calls = true, Rate = SN.Rate, Hold = SN.Hold, Pick = function()
 		local kind = PlayScreen.Shows[modes[self.Cursor].Id]
 		local n = #DuelConfig.Roster
 		local a = (kind == "you" or kind == "dummy") and router.Chosen or rng:NextInteger(1, n)
@@ -163,7 +171,7 @@ function PlayScreen.Build(router, stage)
 				table.insert(all, x)
 			end
 		end
-		return a, all[2], { Partners = kind == "2v2" and { all[3], all[4] } or nil, Dummy = kind == "dummy", Hp = SN.Hp, Timeout = SN.Timeout, Inset = SN.Inset, Room = SN.Room }
+		return a, all[2], { Partners = kind == "2v2" and { all[3], all[4] } or nil, Dummy = kind == "dummy", Hp = SN.Hp, Timeout = SN.Timeout, Room = SN.Room }
 	end })
 	Kit.place(Kit.make("Frame", { Name = "Strip", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, ZIndex = 28 }, view), 0, 0, 220, 14)
 	self.Bars = {}
@@ -174,22 +182,56 @@ function PlayScreen.Build(router, stage)
 	local demo = Kit.place(Kit.make("Frame", { Name = "Demo", BackgroundColor3 = Theme.Fill(C.Red), ZIndex = 30 }, view), 96, 1, 28, 12)
 	Kit.place(Kit.text(demo, { Name = "T", Text = "CPU", ZIndex = 31 }), 0, 2, 28, 9)
 	self.Demo, self.View = demo, view
-	-- the stage behind it: each mode has its own (made the first time it is shown)
+	-- the stage behind it: each mode has its own (made the first time it is shown), its floor under the fighters' feet
 	local sets, stages = {}, Maps.List()
-	function self:SetStage(i)
-		if not sets[i] then
-			sets[i] = MapSelect.Thumb(set, stages[(i - 1) % #stages + 1], "Set" .. i, 2)
-			sets[i].ZIndex += 2 -- (over the window's dark ground, under the veil and the fighters)
-			for _, d in ipairs(sets[i]:GetDescendants()) do
-				if d:IsA("GuiObject") then
-					d.ZIndex += 2
-				end
-			end
-		end
-		for k, s in pairs(sets) do
-			s.Visible = k == i
+	local function fitStage(s)
+		local M, art = ground(), s.Art
+		local k = 2 * M.Scale
+		for _, p in ipairs(s.Parts) do
+			local r = p.Rect
+			p.F.Size = UDim2.fromOffset(r[3] * k, r[4] * k)
+			p.F.Position = UDim2.fromOffset(math.floor(M.X - r[3] * k / 2), M.Floor - (art.SkyTop + art.FeetRow - p.Y) * k)
 		end
 	end
+	function self:SetStage(i)
+		if not sets[i] then
+			local map = stages[(i - 1) % #stages + 1]
+			local art = Maps.Layout(map)
+			local atlas = tonumber(art.Atlas) or 0
+			local s = { Art = art, Parts = {} }
+			if atlas > 0 then
+				s.F = Kit.make("Frame", { Name = "Set" .. i, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4 }, set)
+				local parts = { { art.Sky, 0 }, { art.Floor, art.SkyTop } }
+				if not art.Painted then -- (a painting is one picture; the others have a middle)
+					table.insert(parts, 2, { art.Mid, art.SkyTop - art.Mid[4] })
+				end
+				for n, p in ipairs(parts) do
+					local r = p[1]
+					local img = Kit.make("ImageLabel", { Name = "Part" .. n, BackgroundTransparency = 1, Image = "rbxassetid://" .. atlas, ImageRectOffset = Vector2.new(r[1], r[2]), ImageRectSize = Vector2.new(r[3], r[4]), ResampleMode = Enum.ResamplerMode.Pixelated, ZIndex = 4 + n }, s.F)
+					s.Parts[n] = { F = img, Rect = r, Y = p[2] }
+				end
+			else -- (no picture yet: its shapes)
+				s.F = MapSelect.Thumb(set, map, "Set" .. i, 2)
+				s.F.ZIndex += 2
+				for _, d in ipairs(s.F:GetDescendants()) do
+					if d:IsA("GuiObject") then
+						d.ZIndex += 2
+					end
+				end
+			end
+			sets[i] = s
+		end
+		for k, s in pairs(sets) do
+			s.F.Visible = k == i
+		end
+		fitStage(sets[i])
+	end
+	view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		for _, s in pairs(sets) do
+			fitStage(s)
+		end
+		self.BoutDrawn = false
+	end)
 
 	-- START, and for a ranked mode the ladder and its rewards beside it
 	self.LadderBtn = Kit.make("TextButton", { Name = "Btn_LADDER", Text = "", AutoButtonColor = false, Visible = false, BackgroundColor3 = C.Plum, ZIndex = 5 }, feat)
@@ -225,7 +267,7 @@ function PlayScreen.Build(router, stage)
 	self.Rows = rows
 	for r, list in ipairs(rows) do
 		local x0, y, w, h, step = table.unpack(ROWS[r])
-		local big = h >= 60
+		local big = r < 4
 		for k, i in ipairs(list) do
 			local m = modes[i]
 			local x = x0 + (k - 1) * step
@@ -234,29 +276,33 @@ function PlayScreen.Build(router, stage)
 			Kit.place(b, x, y, w, h)
 			local plate = Kit.make("Frame", { Name = "Plate", BackgroundColor3 = C.Coal, Size = UDim2.fromScale(1, 1), ZIndex = 3 }, b)
 			local frame = Theme.Frame(plate, { Kind = "Accent", Bar = m.Accent })
-			-- the fighter who stands for it, cut off at the card's edge
-			local fw, fh = big and 60 or 46, big and 55 or 35
-			local who = Kit.place(Kit.make("Frame", { Name = "WhoBox", BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 3 }, b), w - fw, h - fh, fw, fh)
+			-- the fighter who stands for it: the whole head, on the card's floor
+			local fw = big and 56 or 46
+			local fh = fw
+			local who = Kit.place(Kit.make("Frame", { Name = "WhoBox", BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 3 }, b), w - fw - 1, h - fh, fw, fh)
 			local face = FighterArt.Sprite(who, m.Face, { Name = "Who", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(0, 0), ZIndex = 3 }, "face", true)
-			face.Spec.Box = UDim2.fromScale(1, fw / fh)
+			face.Spec.Box = UDim2.fromScale(1, 1)
 			face.Fill, face.Still = true, true
 			self.Faces[i] = face
-			local icon = Kit.place(Kit.icon(b, m.Icon, m.Accent, { Name = "Art", ZIndex = 4 }), 6, 9, big and 26 or 13, big and 26 or 13)
 			local a, z = m.Label:match("^(%S+) (%S+)$")
-			local label, sub
+			local label, sub, icon
 			if big then
-				label = Kit.place(Kit.text(b, { Name = "Label", Text = a, TextXAlignment = LEFT, ZIndex = 5 }), 37, 9, 100, 17)
-				Kit.place(Kit.text(b, { Name = "Kind", Text = z, TextXAlignment = LEFT, ZIndex = 5 }), 37, 28, 60, 9)
-				sub = Kit.place(Kit.text(b, { Name = "Desc", Text = "", TextXAlignment = LEFT, ZIndex = 5 }), 7, 47, 134, 9)
+				icon = Kit.place(Kit.icon(b, m.Icon, m.Accent, { Name = "Art", ZIndex = 4 }), 7, 27, 13, 13)
+				label = Kit.place(Kit.text(b, { Name = "Label", Text = m.Queue and a or m.Label, TextXAlignment = LEFT, ZIndex = 5 }), 7, 8, 108, 17)
+				if m.Queue then
+					Kit.place(Kit.text(b, { Name = "Kind", Text = z, TextXAlignment = LEFT, ZIndex = 5 }), 25, 29, 60, 9)
+				end
+				sub = Kit.place(Kit.text(b, { Name = "Desc", Text = "", TextXAlignment = LEFT, ZIndex = 5 }), m.Queue and 7 or 25, m.Queue and 45 or 29, m.Queue and 109 or 90, 9)
 			else
-				label = Kit.place(Kit.text(b, { Name = "Label", Text = m.Short or m.Label, TextXAlignment = LEFT, ZIndex = 5 }), 23, 11, w - 24, 9)
-				sub = Kit.place(Kit.text(b, { Name = "Desc", Text = "", TextXAlignment = LEFT, ZIndex = 5 }), 7, 27, w - 30, 9)
+				icon = Kit.place(Kit.icon(b, m.Icon, m.Accent, { Name = "Art", ZIndex = 4 }), 7, 39, 13, 13)
+				label = Kit.place(Kit.text(b, { Name = "Label", Text = m.Short or m.Label, TextXAlignment = LEFT, ZIndex = 5 }), 6, 10, 72, 9)
+				sub = Kit.place(Kit.text(b, { Name = "Desc", Text = "", TextXAlignment = LEFT, ZIndex = 5 }), 6, 24, 62, 9)
 			end
 			for _, t in ipairs({ label, sub, b:FindFirstChild("Kind") }) do
 				Kit.make("UIStroke", { Color = C.Ink }, t)
 			end
-			local lock = Kit.place(Kit.icon(b, "Lock", C.Gold, { Name = "Lock", Visible = false, ZIndex = 6 }), w - 17, 8, 13, 13)
-			local emblem = m.Ranked and Kit.place(RankView.Emblem(b, 0, { Name = "Rank", ZIndex = 6 }), w - 31, 7, 28, 28) or nil
+			local lock = Kit.place(Kit.icon(b, "Lock", C.Gold, { Name = "Lock", Visible = false, ZIndex = 6 }), 100, 26, 13, 13)
+			local emblem = m.Ranked and Kit.place(RankView.Emblem(b, 0, { Name = "Rank", ZIndex = 6 }), 89, 24, 20, 20) or nil
 			-- LAST: the mode you played last
 			local last = Kit.place(Kit.make("Frame", { Name = "Last", BackgroundColor3 = C.Gold, Visible = false, ZIndex = 7 }, b), w - 38, -4, 36, 11)
 			Kit.place(Kit.text(last, { Name = "T", Text = "LAST", TextColor3 = C.Ink, ZIndex = 8 }), 0, 2, 36, 9)
@@ -360,7 +406,7 @@ function PlayScreen.Build(router, stage)
 			t.Last.Visible = m.Id == router.LastMode
 			if not on then
 				Kit.place(t.B, t.X, t.Y, t.W, t.H)
-				Kit.place(t.Who, t.W - t.FaceW, t.H - t.FaceH, t.FaceW, t.FaceH)
+				Kit.place(t.Who, t.W - t.FaceW - 1, t.H - t.FaceH, t.FaceW, t.FaceH)
 			end
 		end
 	end
@@ -411,10 +457,10 @@ function PlayScreen.Build(router, stage)
 			chip.F.Visible = t ~= nil
 			chip.T.Text = t or ""
 			if t then
-				local w = #t * 8 + 8
+				local w = #t * 8 + 10
 				chip.F.BackgroundColor3 = Theme.Dark(m.Accent):Lerp(C.Ink, 0.35)
-				Kit.place(chip.F, cx, 0, w, 12)
-				Kit.place(chip.T, 0, 2, w, 9)
+				Kit.place(chip.F, cx, 0, w, 16)
+				Kit.place(chip.T, 0, 4, w, 9)
 				cx += w + 5
 			end
 		end
@@ -534,11 +580,11 @@ function PlayScreen.Build(router, stage)
 				end
 			end
 		end
-		-- the chosen card rises 4 pixels and its fighter slides in
+		-- the chosen card rises 2 pixels (clear of the heading over it) and its fighter slides in
 		local t = self.Tiles[self.Cursor]
 		local sk = settled() and 1 or outBack((now - (self.SwitchAt or 0)) / 0.15)
-		Kit.place(t.B, t.X + (t.In or 0), t.Y - math.floor(4 * sk + 0.5), t.W, t.H)
-		Kit.place(t.Who, t.W - t.FaceW + math.floor(10 * (1 - sk) + 0.5), t.H - t.FaceH, t.FaceW, t.FaceH)
+		Kit.place(t.B, t.X + (t.In or 0), t.Y - math.floor(2 * sk + 0.5), t.W, t.H)
+		Kit.place(t.Who, t.W - t.FaceW - 1 + math.floor(10 * (1 - sk) + 0.5), t.H - t.FaceH, t.FaceW, t.FaceH)
 		-- the snippet: a still picture first, then it goes (reduced motion keeps the picture)
 		if self.Feature.Visible and (not self.BoutDrawn or not settled() and now >= self.BoutAt) then
 			self.BoutDrawn = true

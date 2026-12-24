@@ -78,7 +78,7 @@ local function refresh()
 	for _, id in ipairs(Rank.SeasonItems(r.Season or 1, i)) do
 		local it = DuelConfig.ShopById[id]
 		if it then
-			table.insert(list, { "SEASON END: " .. it.Name, owned[id] and "OWNED" or (best == i and "NEXT") })
+			table.insert(list, { "SEASON: " .. it.Name, owned[id] and "OWNED" or (best == i and "NEXT") })
 		end
 	end
 	for k, g in ipairs(ui.Gifts) do

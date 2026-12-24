@@ -634,7 +634,7 @@ RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, fu
 	-- menus pan the camera slowly (the arena layers slide in parallax); in a fight, hits shake it
 	-- follow the fighters (the camera pans only when the stage is wider than the screen)
 	local xs = {}
-	local grid = 1
+	local grid = next(views) and 1 or 2 -- (no match: the menu's bout, always in the new format)
 	for model, v in pairs(views) do
 		local r = model:FindFirstChild("HumanoidRootPart")
 		if r and r.Parent then

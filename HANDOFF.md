@@ -3,6 +3,9 @@
 Working through the COMPLETE OVERHAUL BRIEF (v3), Phases 1 to 15, then stop for the owner's feedback (report = brief Part 26).
 Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duels.project.json`). `src/` is another, parked game.
 
+
+**Latest (C192):** the CPU bout is on the home page all the time, on the stage's real floor; PLAY redrawn; every text drawn at its planned size (`Theme.Notes`, `Kit.wordSize`, `UiType.Em`). Seen in test renders only, not yet in Studio.
+
 ## Checklist
 - [x] 1 Audit, save safety, security, match instances (most existed already; see the audit)
 - [x] 2 Stances and old fighters out, new controls

@@ -356,7 +356,7 @@ Phone.Specs = {
 }
 
 -- FINDING THE PARTS ----------------------------------------------------------------------------------------
-local found = setmetatable({}, { __mode = "k" }) -- [frame] = { Parts, Pages, On, ... }
+local found = Kit.Theme.Notes() -- [frame] = { Parts, Pages, On, ... }
 
 local function child(o, name)
 	return o:FindFirstChild(name)
@@ -571,6 +571,9 @@ local function place(o, pos, size)
 	end
 	if not same(o.Size, size) then
 		o.Size = size
+		if o:IsA("TextLabel") then
+			Kit.sizeText(o)
+		end
 	end
 end
 

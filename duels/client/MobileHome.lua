@@ -119,7 +119,7 @@ local function build(P, screen, router)
 	P:Put(tag, function(_, H)
 		return 0, 0, 5, H
 	end)
-	local says = P:Text(news, { Name = "Line", Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true }, 14, function(W, H)
+	local says = P:Text(news, { Name = "Line", Text = "", Face = "clean", TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true }, 19, function(W, H)
 		return 12, 0, W - 14, H
 	end)
 

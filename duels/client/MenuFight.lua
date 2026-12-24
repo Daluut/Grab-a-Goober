@@ -12,6 +12,9 @@
 	It only runs while the main menu is on screen (MainMenu calls Step), so it stops behind other menus.
 
 	local f = MenuFight.new(parent)   builds the scene ("Fighter" left, "Rival" right, "Hp1"/"Hp2", "Odds")
+	opts.Map = function() -> { X, Floor, Stud, Scale, Wall } puts the bout on a real map: where stud 0 and the floor are in
+	the parent (pixels), pixels per stud, pixels per picture pixel, how far (studs) they may go. The fighters then have the
+	size they have in a match, and their feet stay on the map's floor.
 	f:Start(a, b)                      new bout (nil = random)     f:Step(now)   every frame
 	f.A, f.B, f.Odds (= { a%, b% })    the current bout
 	MenuFight.Sim.new(a, b, oddsA, seed)  the bout itself, no drawing: sim:Update(dt), sim.Winner (1 | 2),
@@ -62,7 +65,7 @@ function Sim.new(a, b, oddsA, seed, opts)
 	for i, n in ipairs(c and { a, b, c[1], c[2] } or { a, b }) do
 		local left = i % 2 == 1
 		self.F[i] = {
-			Side = i, Team = left and 1 or 2, N = n, X = c and (i - 2.5) * 5.6 or left and -math.min(5, self.Wall) or math.min(5, self.Wall), Y = 0, Vx = 0, Vy = 0, Hp = self.MaxHp, Meter = 0,
+			Side = i, Team = left and 1 or 2, N = n, X = c and (i - 2.5) * 5.6 or (left and -1 or 1) * math.min(opts.Start or 5, self.Wall), Y = 0, Vx = 0, Vy = 0, Hp = self.MaxHp, Meter = 0,
 			Face = left and 1 or -1, Act = "idle", At = 0, Move = nil, Hits = 0, Stun = 0, Cd = { 0, 0 },
 			-- the odds tilt a bout, they do not decide it: skill is squeezed toward even, and each fighter
 			-- brings a hidden form on the day
@@ -558,6 +561,7 @@ function MenuFight.new(parent, opts)
 	self.Lift = opts and opts.Lift or 1
 	self.Rate, self.Hold, self.Pick, self.Calls = opts and opts.Rate or 1, opts and opts.Hold or 4, opts and opts.Pick, opts and opts.Calls or false
 	self.Plain = opts and opts.Plain or false -- just the fight: no health bars, odds, combo counts or call-outs
+	self.Map = opts and opts.Map
 	self.Bars = opts and opts.Bars or false -- (with Plain) health bars after all, each on a dark plate
 	local C = Kit.C
 	self.Frame = Kit.make("Frame", { Name = "Bout", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, parent)
@@ -630,7 +634,13 @@ function MenuFight:Start(a, b)
 	self.A, self.B = a, b
 	local pa = rng:NextInteger(15, 85)
 	self.Odds = { pa, 100 - pa }
+	if self.Map then -- (they start near the ends of the ground they have)
+		local m = self.Map()
+		how = how or {}
+		how.Start, how.Room = m.Wall * 0.75, how.Room or 2.2
+	end
 	self.Sim = Sim.new(a, b, pa / 100, rng:NextInteger(1, 2 ^ 30), how)
+	self.Sim.Wall = self.Map and self.Map().Wall or self.Sim.Wall
 	self.Wide = self.Sim.Span
 	self.Seen, self.Last = 0, nil
 	self.FlashAt, self.CallAt, self.Named = -9, -9, false
@@ -718,9 +728,16 @@ function MenuFight:Step(now)
 	local function sx(x)
 		return (x + WIDE / 2) / WIDE
 	end
+	local M = self.Map and self.Map()
+	if M then
+		sim.Wall = M.Wall
+	end
 	local lift = self.Lift
 	local function sy(y, body) -- (chest height and below as it is; what is above it comes down with the lift)
 		return 1 - (body and y * lift or y > 3.4 and 3.4 + (y - 3.4) * lift or y) / TALL
+	end
+	local function at(x, y, body)
+		return M and UDim2.fromOffset(M.X + x * M.Stud, M.Floor - y * M.Stud) or UDim2.fromScale(sx(x), sy(y, body))
 	end
 	sim:Update(dt)
 	self:react()
@@ -743,6 +760,7 @@ function MenuFight:Step(now)
 	self.Flash.BackgroundTransparency = 1 - 0.6 * math.max(0, 1 - (T - self.FlashAt) / 0.25)
 	-- the biggest whole-number scale that keeps a fighter within its share of the scene's height
 	local pxScale = math.max(1, math.floor(self.Frame.AbsoluteSize.Y * H / Sheet.FrameH + 1e-6))
+	pxScale = M and M.Scale * 2 or pxScale
 	self.PxScale = pxScale
 	for side, f in ipairs(sim.F) do
 		local L = self.Labels[side]
@@ -788,7 +806,11 @@ function MenuFight:Step(now)
 			L.Img.ImageRectOffset, L.Img.ImageRectSize = off, size
 			local raw = self.Frame.AbsoluteSize.Y * H / math.abs(size.Y)
 			local sc = raw >= 1 and math.floor(raw + 1e-6) or (raw >= 0.5 and 0.5 or 0.25)
-			Kit.pixelPlace(L.Img, math.abs(size.X), size.Y, { Scale = sc, Pos = UDim2.fromScale(sx(f.X), sy(f.Y, true)), Anchor = Vector2.new(0.5, 1) })
+			local pos = at(f.X, f.Y, true)
+			if M then
+				sc, pos = M.Scale, pos + UDim2.fromOffset(0, 2 * M.Scale) -- (two rows of the picture are under the feet)
+			end
+			Kit.pixelPlace(L.Img, math.abs(size.X), size.Y, { Scale = sc, Pos = pos, Anchor = Vector2.new(0.5, 1) })
 		else
 			local i = ch.Start + fr - 1 + (f.Face < 0 and ch.Count or 0)
 			-- the old frame size every time: a sharp (v2) fighter in the last bout left its bigger rect here,
@@ -796,10 +818,13 @@ function MenuFight:Step(now)
 			L.Img.ImageRectSize = Vector2.new(Sheet.FrameW, Sheet.FrameH)
 			L.Img.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
 			-- whole-number scale, whole-pixel position: every art pixel the same width
-			Kit.pixelPlace(L.Img, Sheet.FrameW, Sheet.FrameH, { Scale = pxScale, Pos = UDim2.fromScale(sx(f.X), sy(f.Y, true)), Anchor = Vector2.new(0.5, 1) })
+			Kit.pixelPlace(L.Img, Sheet.FrameW, Sheet.FrameH, { Scale = pxScale, Pos = at(f.X, f.Y, true), Anchor = Vector2.new(0.5, 1) })
 		end
 		L.Img.ImageTransparency = fade
-		L.Shadow.Position = UDim2.fromScale(sx(f.X), 0.995)
+		L.Shadow.Position = M and at(f.X, 0) or UDim2.fromScale(sx(f.X), 0.995)
+		if M then
+			L.Shadow.Size = UDim2.fromOffset(2.4 * M.Stud, 0.2 * M.Stud)
+		end
 		L.Shadow.BackgroundTransparency = 0.45 + 0.55 * math.max(fade, math.clamp(f.Y / 6, 0, 1))
 		if T - f.FlashAt < 0.1 then
 			L.Img.ImageColor3 = f.Guarded and Color3.fromRGB(170, 210, 255) or Color3.fromRGB(255, 110, 110)
@@ -820,8 +845,9 @@ function MenuFight:Step(now)
 		local k = (T - s.At) / 0.14
 		s.F.Visible = k >= 0 and k < 1
 		if k >= 0 and k < 1 then
-			s.F.Position = UDim2.fromScale(sx(s.X), sy(s.Y))
-			s.F.Size = UDim2.fromScale(s.S * (1 - k) + 0.02, s.S * (1 - k) + 0.02)
+			local big = s.S * (1 - k) + 0.02
+			s.F.Position = at(s.X, s.Y)
+			s.F.Size = M and UDim2.fromOffset(big * 17 * M.Stud, big * 17 * M.Stud) or UDim2.fromScale(big, big)
 			s.F.BackgroundColor3 = s.C
 			s.F.Rotation = 45 + k * 90
 		end
@@ -836,7 +862,10 @@ function MenuFight:Step(now)
 		end
 		img.Visible = true
 		img.BackgroundColor3 = DuelConfig.Roster[sim.F[s.Owner].N].Accent
-		img.Position = UDim2.fromScale(sx(s.X), sy(s.Y))
+		img.Position = at(s.X, s.Y)
+		if M then
+			img.Size = UDim2.fromOffset(0.8 * M.Stud, 0.8 * M.Stud)
+		end
 		img.Rotation = 45 + now * 600 % 90
 	end
 	for i = #sim.Shots + 1, #self.ShotImgs do

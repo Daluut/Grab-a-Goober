@@ -51,7 +51,19 @@ Theme.Tone = {
 }
 Theme.Anim = nil -- (Kit gives its animation runner here)
 local T = Theme.Tone
-local all = setmetatable({}, { __mode = "k" }) -- [object] = its refit function
+-- A NOTE PER OBJECT: { [Instance] = anything }, forgotten when the object is destroyed. Never a weak table: Roblox lets go of
+-- an Instance's Lua side while the object is still on the screen, and its note is gone with it (words shrank, rows moved)
+function Theme.Notes()
+	return setmetatable({}, { __newindex = function(t, o, v)
+		if v ~= nil then
+			rawset(t, o, v)
+			o.Destroying:Connect(function()
+				rawset(t, o, nil)
+			end)
+		end
+	end })
+end
+local all = Theme.Notes() -- [object] = its refit function
 
 local function make(class, props, parent)
 	local o = Instance.new(class)
@@ -178,7 +190,7 @@ function Theme.Frame(f, o)
 	Theme.Frames[f] = s
 	return s
 end
-Theme.Frames = setmetatable({}, { __mode = "k" })
+Theme.Frames = Theme.Notes()
 
 -- (soft corners are gone: kept so that old calls do nothing)
 function Theme.Corner() end
@@ -290,7 +302,7 @@ function Theme.Wing(parent, o)
 	s.Draw()
 	return f, s
 end
-Theme.Slants = setmetatable({}, { __mode = "k" })
+Theme.Slants = Theme.Notes()
 
 -- A BUTTON ------------------------------------------------------------------------------------------------
 function Theme.Button(b)
@@ -624,7 +636,7 @@ end
 -- looked at: all of it when that screen opens or the window changes (Theme.Stale), else a small share each time.
 Theme.Stale = true
 local turn, groups = 0, {} -- [the screen or window] = { Items, Was }
-local homeOf = setmetatable({}, { __mode = "k" })
+local homeOf = Theme.Notes()
 local function home(o)
 	local top = o
 	while top.Parent and not top.Parent:IsA("ScreenGui") do

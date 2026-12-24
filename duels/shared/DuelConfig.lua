@@ -903,11 +903,11 @@ DuelConfig.UiRarity = { Common = Color3.fromRGB(168, 164, 192), Rare = Color3.fr
 -- 1920 x 1009, 1.5 on a tablet); 1 = never.
 DuelConfig.UiCanvas = { W = 640, H = 360, Half = 0.15 }
 -- type sizes in UI pixels: Type for the pixel font, Prose = the smallest and largest a sentence is set in
-DuelConfig.UiType = { Steps = { 48, 32, 24, 16, 8 }, Prose = { 8, 12 } }
+DuelConfig.UiType = { Steps = { 48, 32, 24, 16, 8 }, Prose = { 8, 12 }, Em = 0.56 } -- Em: the pixel font's letters as a share of Roblox's TextSize (measured from the owner's screen)
 -- pictures for the frames (9-slice, assets/ui/frames): 0 = the frame drawn in code
 DuelConfig.UiArt = { Panel = 0, Raised = 0, Inset = 0, Button = 0 }
 -- how long the interface moves for (seconds): nothing keeps a press waiting longer than Block
-DuelConfig.UiMotion = { Micro = 0.08, Short = 0.15, Medium = 0.25, Long = 0.4, Still = 0.1, Wipe = 0.25, Enter = 0.25, Stagger = 0.03, Slide = 8, Press = 0.08, Block = 0.3, Away = 20 } -- Away: seconds without a touch until the home page shows an exhibition bout
+DuelConfig.UiMotion = { Micro = 0.08, Short = 0.15, Medium = 0.25, Long = 0.4, Still = 0.1, Wipe = 0.25, Enter = 0.25, Stagger = 0.03, Slide = 8, Press = 0.08, Block = 0.3 }
 -- GAME-START INTRO (StarterPlayerScripts.Duels.IntroScene): plays once when you join, before the main menu.
 -- Any key, click or tap skips it. The lines are typed one after the other; Heroes fighters flash past
 -- (picked at random each time); the logo slams in; then the menu.
@@ -917,8 +917,8 @@ DuelConfig.News = {
 	"ALL 17 FIGHTERS ARE FREE TO PLAY",
 	"NEW: THE CHARACTERS SCREEN, REBUILT",
 	"PARTY MODE: TEAM UP WITH FRIENDS",
-	"KNOCKOUT: ONE LIFE, EVERY ROUND COUNTS",
-	"TRAINING: PRACTISE ANY FIGHTER AGAINST A CPU",
+	"KNOCKOUT: ONE LIFE EACH",
+	"TRAINING: PRACTISE ANY FIGHTER",
 }
 -- CPU opponents. React = seconds before it answers a swing; Guard / Evade = chance it blocks / dodges it;
 -- Think = pause range between decisions; Finish = chance it carries a combo on to the next hit;

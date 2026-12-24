@@ -13,6 +13,15 @@ for k, v in pairs(E) do
 	env[k] = v
 end
 local modules = {}
+E.__FIT = function() -- every label sized for the box it has now, as Roblox does by itself (for the screenshots)
+	for m, rec in pairs(modules) do
+		if m.Name == "UIKit" and rec.value then
+			for t in pairs(rec.value.Labels) do
+				rec.value.sizeText(t)
+			end
+		end
+	end
+end
 env.require = function(m)
 	local rec = modules[m]
 	if not rec then
@@ -928,7 +937,6 @@ do -- every option stands on whole UI pixels, and nothing lies over another
 		table.insert(seen, { p, s })
 	end
 end
-check(mid.Mid.NamePlate.Who.Text == DuelConfig.Roster[Menu.Chosen].Name, "the plate under the big fighter names your fighter")
 check(msr.Hint:FindFirstChild("Key_ENTER") ~= nil, "the key hint is a keycap")
 Input.SetDevice("Pad")
 E.__STEP(0.05)
@@ -943,37 +951,52 @@ check(not rowIn and ms.Nav.Opt_Credits.Visible and math.abs(ms.Logo.Position.X.S
 local cam0 = E.workspace.CurrentCamera.CFrame.Position.X
 E.__STEP(1)
 check(E.workspace.CurrentCamera.CFrame.Position.X ~= cam0, "menu camera pans for parallax")
-local fo = mm.Hero.Label.ImageRectOffset
-local moved = false
-for _ = 1, 40 do
-	E.__STEP(1 / 31)
-	moved = moved or mm.Hero.Label.ImageRectOffset ~= fo
-end
-check(moved, "your fighter stands on the home page and breathes")
-do
-	local h, fr = mm.Hero.Label, 128
-	check(h.ResampleMode == E.Enum.ResamplerMode.Pixelated and h.AbsoluteSize.Y % fr == 0 and h.AbsoluteSize.X == h.AbsoluteSize.Y, "the big fighter is drawn at a whole-number scale")
-	mid.Mid.Hero.Activated:Fire()
-	E.__STEP(0.05)
-	check(mm.Hero.Anim ~= "idle", "pressing them: their taunt")
-end
--- nobody there: the menu slides away and a bout plays; any input brings it back
-check(not mid.Showcase.Visible, "no exhibition while somebody is there")
-mm.Touched = os.clock() - DuelConfig.UiMotion.Away - 60
-mm.Touched = -1e6
-E.__STEP(0.8)
-check(mm.Away and mid.Showcase.Visible and not ms.Visible and not msr.Visible, "after " .. DuelConfig.UiMotion.Away .. " s without a touch: the exhibition bout has the screen")
-mm:OnKey(E.Enum.KeyCode.S)
-E.__STEP(0.6)
-check(not mm.Away and ms.Visible and msr.Visible and not mid.Showcase.Visible and mm.Cursor == 2, "any input brings the menu back (and does nothing else)")
-mm.Touched = -1e6
-E.__STEP(0.8)
+local show = mid.Mid.Showcase
 local bout = mm.Bout
-check(mid.Showcase.Bout.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "nearest-neighbour scaling")
-check(mid.Showcase.Bout:FindFirstChild("Rival") ~= nil and bout.A ~= bout.B, "exhibition: two different fighters")
-check(not mid.Showcase.Bout.Odds.Visible and not mid.Showcase.Bout.Hp1.Visible and mid.Showcase.Bout:FindFirstChild("HpPlate1") == nil, "exhibition: just the fight")
-mm:Wake()
-E.__STEP(0.5)
+do -- THE CPU BOUT: on from the first moment, in a match's size, its feet on the floor of the stage behind the menu
+	local RigM = env.require(cfolder.CameraRig)
+	check(show.Visible and ms.Visible and msr.Visible and mm.Hero == nil, "home: the CPU bout is on beside the menu, no waiting")
+	check(show.Bout.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "nearest-neighbour scaling")
+	check(show.Bout:FindFirstChild("Rival") ~= nil and bout.A ~= bout.B, "home bout: two different fighters")
+	check(not show.Bout.Odds.Visible and not show.Bout.Hp1.Visible and show.Bout:FindFirstChild("HpPlate1") == nil, "home bout: just the fight")
+	check(mid.Mid.NamePlate.Title.Text == "CPU BOUT" and mid.Mid.NamePlate.Who.Text == DuelConfig.Roster[bout.A].Name .. " VS " .. DuelConfig.Roster[bout.B].Name, "home bout: labelled CPU, and who is fighting")
+	local t0 = bout.Sim.T
+	E.__STEP(0.5)
+	check(bout.Sim.T > t0, "home bout: it runs")
+	local v, view = RigM.Last, E.workspace.CurrentCamera.ViewportSize
+	local floor = view.Y / 2 + (v.CenterY - DuelConfig.Arena.FloorY) / v.Step
+	local m = bout.Map()
+	check(math.abs(m.Floor + show.AbsolutePosition.Y - floor) < 1, "home bout: they stand on the stage's floor")
+	check(m.Stud == 1 / v.Step and m.Scale == v.Scale / 2, "home bout: as big as in a match")
+	local function camAt(x)
+		RigM.Last = { Height = v.Height, CenterX = (v.OriginX or 0) + x, CenterY = v.CenterY, Scale = v.Scale, Step = v.Step, OriginX = v.OriginX }
+		return bout.Map().X
+	end
+	local x0, x1 = camAt(0), camAt(1)
+	check(math.abs(x1 - (x0 - 1 / v.Step)) < 1e-6, "home bout: it moves with the stage when the camera drifts")
+	RigM.Last = v
+	local navR, partyB = ms.Nav.Opt_Play.AbsolutePosition.X + ms.Nav.Opt_Play.AbsoluteSize.X, msr.Party.AbsolutePosition.Y + msr.Party.AbsoluteSize.Y
+	m.X = x0
+	check(m.X - m.Wall * m.Stud > navR and m.X + m.Wall * m.Stud < view.X and partyB < floor - 100, "home bout: its ground is clear of the menu and the party card")
+end
+do -- sizes in UI pixels must not hang on a weak table: Roblox empties those while the object still shows (the news shrank to a sliver)
+	local UiKitM = env.require(cfolder.UIKit)
+	for _, list in ipairs({ UiKitM.Labels, UiKitM.Theme.Slants, UiKitM.Theme.Frames, UiKitM.Theme.Notes() }) do
+		local mt = getmetatable(list)
+		check(mt ~= nil and rawget(mt, "__mode") == nil, "a note about an object lasts as long as the object")
+	end
+	local o = UiKitM.make("Frame", {}, p1.PlayerGui)
+	local notes = UiKitM.Theme.Notes()
+	notes[o] = 1
+	o:Destroy()
+	check(next(notes) == nil, "and goes when it is destroyed")
+	-- the pixel font's letters are Theme.Em of a TextSize: a word fills its box as designed
+	local l = ms.Nav.Opt_Select.Body.Label
+	UiKitM.sizeText(l) -- (the test world does not always say when a size changed)
+	check(math.abs(l.TextSize * UiKitM.Theme.Em - 8 * UiKitM.Theme.U) < 0.6, "menu words are 8 UI pixels tall on the screen, whatever Roblox calls that size")
+	local row = ms.News.Slot.Row
+	check(math.abs(row.AbsoluteSize.X - 224 * UiKitM.Theme.U) < 1 and math.abs(row.AbsoluteSize.Y - 20 * UiKitM.Theme.U) < 1, "the news line keeps its size")
+end
 do -- the news banner, the profile card, MENU MOTION STILL
 	local before = ms.News.Slot.Row.Line.Text
 	mm.NewsAt = (mm.NewsAt or 0) - 9
@@ -1070,15 +1093,13 @@ end
 check(#missing == 0, "the bouts use every kind of move: " .. table.concat(missing, ", "))
 -- after the K.O.: the winner is named, then a new pair with new odds
 local a0, b0 = bout.A, bout.B
-mm.Touched = -1e6
-E.__STEP(0.8)
 bout.Sim.Winner, bout.Sim.EndAt = 1, bout.Sim.T - 2
 E.__STEP(0.1)
-check(not mid.Showcase.Bout.Call.Visible, "menu bout: no call-outs over the menu")
+check(not show.Bout.Call.Visible, "menu bout: no call-outs over the menu")
 bout.Sim.EndAt = bout.Sim.T - 5
 E.__STEP(0.1)
 check(bout.Sim.T < 1 and not bout.Sim.Winner, "a new pair steps in after the bout")
-local sp1 = mid.Showcase.Bout.Spark1
+local sp1 = show.Bout.Spark1
 check(not sp1.Visible, "no old hit spark carries over into the new bout")
 bout.Sparks[1].At = 30 -- a spark from late in an old bout (the bug: it grew and spun over the whole screen)
 E.__STEP(0.1)
@@ -1086,13 +1107,11 @@ check(not sp1.Visible, "a spark from the future never shows")
 for _, vp in ipairs({ { 1920, 1080 }, { 1366, 768 }, { 1600, 764 }, { 844, 390 } }) do
 	E.__VIEWPORT(vp[1], vp[2])
 	E.__STEP(0.05)
-	local im = vp[2] < 560 and Menu.Screens.Main.Frame.Mobile.Showcase.Bout.Fighter or mid.Showcase.Bout.Fighter
+	local im = vp[2] < 560 and Menu.Screens.Main.Frame.Mobile.Showcase.Bout.Fighter or show.Bout.Fighter
 	local sz, ap = im.AbsoluteSize, im.AbsolutePosition
 	local sc = sz.Y / Sheet.FrameH
 	check(sc >= 1 and sc == math.floor(sc) and sz.X == Sheet.FrameW * sc and ap.X == math.floor(ap.X) and ap.Y == math.floor(ap.Y), vp[1] .. "x" .. vp[2] .. ": exhibition fighters at a whole-number scale (" .. sc .. ")")
 end
-mm:Wake()
-E.__STEP(0.5)
 do -- a wide window: the two columns move out toward its edges
 	E.__VIEWPORT(2000, 900)
 	E.__STEP(0.05)
@@ -1962,7 +1981,7 @@ do
 		local box = gui:FindFirstChild("Play").Stage.Box
 		check(Menu.PlayModes[ps.Cursor].Id == "Train" and box.Feature.ModeName.Text == "TRAINING", "PLAY opens on the mode you played last")
 		check(pb.Btn_TRAINING.Plate.PixFrame.Up.BackgroundColor3 == DuelConfig.Ui.Paper and pb.Btn_ARCADE.Plate.PixFrame.Up.BackgroundColor3 == DuelConfig.Ui.Ink and pb.Btn_TRAINING.Plate.BackgroundColor3 ~= pb.Btn_ARCADE.Plate.BackgroundColor3, "the chosen card has a white edge and its colour, the others stay dark")
-		check(math.abs(pb.Btn_TUTORIAL.Position.Y.Scale - pb.Btn_TRAINING.Position.Y.Scale - 4 / 360) < 1e-4, "the chosen card rises 4 UI pixels")
+		check(math.abs(pb.Btn_TUTORIAL.Position.Y.Scale - pb.Btn_TRAINING.Position.Y.Scale - 2 / 360) < 1e-4, "the chosen card rises 2 UI pixels")
 		do
 			local seen = {}
 			for _, m in ipairs(Menu.PlayModes) do
@@ -1971,6 +1990,20 @@ do
 			end
 		end
 		check(box.Feature.Info1.Text ~= "" and box.Feature.Tags.Chip1.T.Text == "SOLO" and box.Feature.ArtBox.Art_Train.Visible, "the feature panel shows the mode's lines, tags and icon")
+		for i, t in ipairs(ps.Tiles) do
+			local w, card = t.Who, t.B
+			check(w.AbsoluteSize.X == w.AbsoluteSize.Y and w.AbsolutePosition.Y > card.AbsolutePosition.Y and w.AbsolutePosition.X + w.AbsoluteSize.X <= card.AbsolutePosition.X + card.AbsoluteSize.X + 0.5, "PLAY: the whole head fits on card " .. i)
+		end
+		do -- the preview's fighters: a small part of its height, on the floor of its stage
+			local M, view = ps.Ground(), box.Feature.Snippet
+			check(112 * M.Scale < view.AbsoluteSize.Y * 0.45, "PLAY preview: the fighters are small in the stage")
+			local sky = nil
+			for _, c in ipairs(view.Stage:GetChildren()) do
+				sky = c.Visible and c:FindFirstChild("Part1") or sky
+			end
+			check(sky ~= nil and math.abs(sky.Size.X.Offset / sky.ImageRectSize.X - 2 * M.Scale) < 1e-6 and sky.Position.X.Offset <= 0 and sky.Position.X.Offset + sky.Size.X.Offset >= view.AbsoluteSize.X, "PLAY preview: the stage in a match's proportion to them, filling the window")
+			check(box.Feature.Tags.Chip1.AbsoluteSize.Y >= 16 * env.require(cfolder.Theme).U - 0.5, "PLAY: the tags are easy to read")
+		end
 		do -- the snippet window
 			local PlayS = env.require(cfolder.PlayScreen)
 			local function kind(id)
@@ -6543,7 +6576,7 @@ do
 	end
 	check(MenuC.Current == "Season" and S.Name:find(sbox.Title.Text, 1, true) and sbox.Left.Text:find("ENDS IN 3D", 1, true) and sbox.Left.Text:find("%d%d %u%u%u") and sbox.Level.Text == "TIER 2 / " .. S.Levels, "SEASON: name, time left and the end date, tier")
 	check(cell(1, "Free").Edge.Color ~= cell(4, "Free").Edge.Color and not cell(1, "Free").Shade.Visible and cell(4, "Free").Shade.Visible and cell(1, "Premium").Lock.Visible, "reached rewards can be claimed; premium shows its lock; later tiers are dimmed")
-	check(sbox.PremiumNote.Text == "PREMIUM TRACK: NOT ON SALE YET" and not sbox.Btn_PREMIUM.Visible and not sbox.Btn_SKIP.Visible, "premium and tier skip with product id 0: said so, no buttons")
+	check(sbox.PremiumNote.Text == "PREMIUM: NOT ON SALE YET" and not sbox.Btn_PREMIUM.Visible and not sbox.Btn_SKIP.Visible, "premium and tier skip with product id 0: said so, no buttons")
 	S.PremiumProduct.Id = 7002
 	SeasonC.Refresh()
 	check(not C.PremiumOnSale(S) and not sbox.Btn_PREMIUM.Visible, "a product but skins not uploaded yet: still not sold")
@@ -8373,7 +8406,7 @@ do
 			local cut = {}
 			for _, t in ipairs(Menu.Screens[name].Frame.Mobile:GetDescendants()) do
 				if t:IsA("TextLabel") and t.Visible and t:GetAttribute("Pixel") then
-					local room = math.floor(t.AbsoluteSize.X / t.TextSize + 0.01)
+					local room = math.floor(t.AbsoluteSize.X / (t.TextSize * (t:GetAttribute("Pixel") and 0.56 or 1)) + 0.05)
 					for word in t.Text:gmatch(t.TextWrapped and "%S+" or "[^\n]+") do
 						if #word > room then
 							table.insert(cut, t.Name .. " '" .. word .. "'")

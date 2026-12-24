@@ -89,7 +89,7 @@ function TouchControls.Layout(force)
 		btn.Px = px
 		if btn.Label then
 			btn.Label.TextSize = math.max(TouchConfig.MinText, math.floor(u * TouchConfig.Text))
-			btn.Count.TextSize = math.max(18, math.floor(px * 0.36))
+			btn.Count.TextSize = Kit.wordSize(btn.Count, math.max(18, math.floor(px * 0.36)))
 		end
 	end
 end

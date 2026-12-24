@@ -200,6 +200,7 @@ local function walk(o, rx, ry, rw, rh, map, clip, out)
 end
 
 function SHOT(tag, E, player)
+	E.__FIT()
 	local cam = E.workspace.CurrentCamera
 	local vp = cam.ViewportSize
 	local out = {}

@@ -3740,11 +3740,11 @@ DuelConfig.UiRarity = { Common = Color3.fromRGB(168, 164, 192), Rare = Color3.fr
 -- 1920 x 1009, 1.5 on a tablet); 1 = never.
 DuelConfig.UiCanvas = { W = 640, H = 360, Half = 0.15 }
 -- type sizes in UI pixels: Type for the pixel font, Prose = the smallest and largest a sentence is set in
-DuelConfig.UiType = { Steps = { 48, 32, 24, 16, 8 }, Prose = { 8, 12 } }
+DuelConfig.UiType = { Steps = { 48, 32, 24, 16, 8 }, Prose = { 8, 12 }, Em = 0.56 } -- Em: the pixel font's letters as a share of Roblox's TextSize (measured from the owner's screen)
 -- pictures for the frames (9-slice, assets/ui/frames): 0 = the frame drawn in code
 DuelConfig.UiArt = { Panel = 0, Raised = 0, Inset = 0, Button = 0 }
 -- how long the interface moves for (seconds): nothing keeps a press waiting longer than Block
-DuelConfig.UiMotion = { Micro = 0.08, Short = 0.15, Medium = 0.25, Long = 0.4, Still = 0.1, Wipe = 0.25, Enter = 0.25, Stagger = 0.03, Slide = 8, Press = 0.08, Block = 0.3, Away = 20 } -- Away: seconds without a touch until the home page shows an exhibition bout
+DuelConfig.UiMotion = { Micro = 0.08, Short = 0.15, Medium = 0.25, Long = 0.4, Still = 0.1, Wipe = 0.25, Enter = 0.25, Stagger = 0.03, Slide = 8, Press = 0.08, Block = 0.3 }
 -- GAME-START INTRO (StarterPlayerScripts.Duels.IntroScene): plays once when you join, before the main menu.
 -- Any key, click or tap skips it. The lines are typed one after the other; Heroes fighters flash past
 -- (picked at random each time); the logo slams in; then the menu.
@@ -3754,8 +3754,8 @@ DuelConfig.News = {
 	"ALL 17 FIGHTERS ARE FREE TO PLAY",
 	"NEW: THE CHARACTERS SCREEN, REBUILT",
 	"PARTY MODE: TEAM UP WITH FRIENDS",
-	"KNOCKOUT: ONE LIFE, EVERY ROUND COUNTS",
-	"TRAINING: PRACTISE ANY FIGHTER AGAINST A CPU",
+	"KNOCKOUT: ONE LIFE EACH",
+	"TRAINING: PRACTISE ANY FIGHTER",
 }
 -- CPU opponents. React = seconds before it answers a swing; Guard / Evade = chance it blocks / dodges it;
 -- Think = pause range between decisions; Finish = chance it carries a combo on to the next hit;
@@ -28953,7 +28953,7 @@ RunService:BindToRenderStep("DuelView", Enum.RenderPriority.Camera.Value + 1, fu
 	-- menus pan the camera slowly (the arena layers slide in parallax); in a fight, hits shake it
 	-- follow the fighters (the camera pans only when the stage is wider than the screen)
 	local xs = {}
-	local grid = 1
+	local grid = next(views) and 1 or 2 -- (no match: the menu's bout, always in the new format)
 	for model, v in pairs(views) do
 		local r = model:FindFirstChild("HumanoidRootPart")
 		if r and r.Parent then
@@ -28990,17 +28990,15 @@ end)
 ["MainMenu"] = [==[--[[
 	MAIN MENU  (StarterPlayerScripts.Duels.MainMenu)
 	  left      the logo and its tagline, a big slanted PLAY, CHARACTERS / BATTLE PASS / SHOP, a row of six icon buttons
-	  middle    your fighter, large, on a lit platform (press them: their taunt), with their name and title
-	  right     your card (tap: PROFILE) and your party (faces, INVITE)
+	  middle    a CPU bout, always on: two random fighters fight on the floor of the stage behind the menu (MenuFight with a
+	            Map: in a match's own size, moving with the camera), and a plate that says who they are
+	  right     your card (tap: PROFILE) and under it your party (faces, INVITE), clear of the floor they fight on
 	  bottom    one banner that takes turns: today's missions, the battle pass, the news
-	After DuelConfig.UiMotion.Away seconds without a touch the menu slides off and an exhibition bout plays; any input
-	brings it back. Everything is placed in UI pixels (Kit.place). The phone has its own page (MobileHome.lua), which
-	reads the words from here.
+	Everything is placed in UI pixels (Kit.place). The phone has its own page (MobileHome.lua), which reads the words from here.
 	MainMenu.Build(router, stage) -> self; self:Step(now) runs every frame while the menu is on screen.
 	Keys: W/S up and down the list, A/D along the icons, Enter / Z / pad A picks.
 ]]
 local RS = game:GetService("ReplicatedStorage")
-local UIS = game:GetService("UserInputService")
 local Shared = RS:WaitForChild("Duels")
 local DuelConfig = require(Shared:WaitForChild("DuelConfig"))
 local Progression = require(Shared:WaitForChild("Progression"))
@@ -29008,6 +29006,7 @@ local Kit = require(script.Parent:WaitForChild("UIKit"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local MenuFight = require(script.Parent:WaitForChild("MenuFight"))
 local Logo = require(script.Parent:WaitForChild("Logo"))
 
@@ -29035,8 +29034,9 @@ MainMenu.NewsEvery = 8 -- seconds each line of the banner stays
 local AT = {
 	Logo = { 16, 18, 220, 90 }, Tag = { 18, 98, 300, 16 }, Play = { 16, 124, 240, 56 },
 	Row = { 16, 188, 192, 28, 34 }, Tile = { 16, 294, 29, 28, 33 }, -- (the last: from one to the next)
-	News = { 18, 328, 276, 20 }, Card = { 474, 26, 148, 54 }, Party = { 474, 228, 148, 88 },
-	Plate = { 306, 320, 156, 24 }, Hint = { 474, 328, 148, 20 }, HeroX = 384, FloorY = 300,
+	News = { 18, 328, 276, 20 }, Card = { 474, 26, 148, 54 }, Party = { 474, 88, 148, 88 },
+	Plate = { 300, 324, 168, 24 }, Hint = { 474, 328, 148, 20 },
+	Ring = { 262, 632 }, -- the ground the bout has: from the menu to the right edge
 }
 local TILES, first = 0, nil
 for i, o in ipairs(MainMenu.Options) do
@@ -29070,7 +29070,7 @@ local function moving()
 end
 
 function MainMenu.Build(router, stage)
-	local self = { Cursor = 1, Items = {}, Enter = true, AwayK = 0, Touched = os.clock() }
+	local self = { Cursor = 1, Items = {}, Enter = true }
 	Kit.canvas(stage, 640, 360)
 	local function layer(name)
 		return Kit.place(Kit.make("Frame", { Name = name, BackgroundTransparency = 1 }, stage), 0, 0, 640, 360)
@@ -29093,43 +29093,37 @@ function MainMenu.Build(router, stage)
 		table.insert(self.Petals, { F = pf, X = rng:NextNumber(0, 1), Sp = rng:NextNumber(0.035, 0.08), Ph = rng:NextNumber(0, 1), Sw = rng:NextNumber(0, 6) })
 	end
 
-	-- YOUR FIGHTER: a cone of light, a platform in their colour, their aura, their name
+	-- THE BOUT: on the floor of the stage behind the menu, where the camera shows it, so it moves with the stage
 	local mid = layer("Mid")
 	self.Mid = mid
-	local cone, STRIPS = {}, 16
-	for i = 1, STRIPS do
-		local w = 44 + math.floor(100 * (i / STRIPS) + 0.5)
-		cone[i] = Kit.place(Kit.make("Frame", { Name = "Light" .. i, BackgroundTransparency = 0.93 - 0.05 * i / STRIPS }, mid), AT.HeroX - w / 2, AT.FloorY - (STRIPS - i + 1) * 17, w, 17)
+	local show = Kit.place(Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1 }, mid), 0, 0, 640, 360)
+	local function ground()
+		local v = CameraRig.Last or CameraRig.View()
+		local gui = show:FindFirstAncestorOfClass("ScreenGui")
+		local view = workspace.CurrentCamera.ViewportSize
+		local from = show.AbsolutePosition - (gui and gui.AbsolutePosition or Vector2.zero)
+		local u, out = math.max(show.AbsoluteSize.X / 640, 0.01), self.Out or 0
+		local stud = 1 / v.Step
+		local home = ((AT.Ring[1] + AT.Ring[2]) / 2 - 320) * u -- the middle of its ground, from the middle of the screen
+		return {
+			-- (it drifts with the stage; never further, while the camera still comes back from a match)
+			X = view.X / 2 + home - math.clamp(v.CenterX - (v.OriginX or 0), -2.6, 2.6) * stud - from.X,
+			Floor = view.Y / 2 + (v.CenterY - DuelConfig.Arena.FloorY) * stud - from.Y,
+			Stud = stud, Scale = v.Scale / 2,
+			Wall = math.max(3, ((AT.Ring[2] - AT.Ring[1]) / 2 + out) * u / stud - 4.5), -- (room for the camera's drift and a blade)
+		}
 	end
-	local steps = {}
-	for i, w in ipairs({ 152, 144, 128, 104 }) do
-		steps[i] = Kit.place(Kit.make("Frame", { Name = "Step" .. i }, mid), AT.HeroX - w / 2, AT.FloorY - 4 + (i - 1) * 4, w, 4)
-	end
-	local auraBox = Kit.place(Kit.make("Frame", { Name = "Aura", BackgroundTransparency = 1 }, mid), AT.HeroX - 80, 100, 160, 200)
-	self.Embers = Kit.aura(auraBox, C.Gold, 14)
-	local press = Kit.make("TextButton", { Name = "Hero", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, ZIndex = 3 }, mid)
-	press:SetAttribute("NoSkin", true)
-	Kit.place(press, AT.HeroX - 80, 116, 160, 184)
-	-- (its frame is 128 art pixels with the feet on row 120, drawn at two UI pixels each)
-	self.Hero = FighterArt.Sprite(press, router.Chosen or 1, { Name = "Fighter", Position = UDim2.fromScale(0.5, 200 / 184), Size = UDim2.fromScale(256 / 160, 256 / 184), ZIndex = 3 })
-	press.Activated:Connect(function()
-		if router.Current == "Main" then
-			UISound.Play("Select")
-			FighterArt.Taunt(self.Hero)
-		end
-	end)
-	local plate = Kit.panel(mid, { Name = "NamePlate", ZIndex = 4 })
-	Kit.place(plate, table.unpack(AT.Plate))
-	self.PlateBar = Kit.place(Kit.make("Frame", { Name = "Edge", BackgroundColor3 = C.Cyan, ZIndex = 4 }, plate), 0, 0, 4, 24)
-	self.PlateName = Kit.place(Kit.text(plate, { Name = "Who", Text = "", ZIndex = 5 }), 8, 2, 144, 10)
-	self.PlateTitle = Kit.place(Kit.text(plate, { Name = "Title", Text = "", TextColor3 = C.Dim, ZIndex = 5 }), 8, 13, 144, 9)
-
-	-- THE EXHIBITION: a real bout (MenuFight) that has the screen while nobody touches the menu
-	local show = Kit.place(Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, Visible = false }, stage), 100, 96, 440, 208)
-	self.Bout = MenuFight.new(show, { Plain = true })
+	self.Bout = MenuFight.new(show, { Plain = true, Map = ground })
 	self.Show = show
-	local call = Kit.place(Kit.text(show, { Name = "Tag", Text = "EXHIBITION", TextColor3 = C.Gold, ZIndex = 9 }), 120, -76, 200, 17)
-	Kit.make("UIStroke", { Color = C.Ink }, call)
+	local plate = Kit.panel(mid, { Name = "NamePlate", ZIndex = 6 })
+	Kit.place(plate, table.unpack(AT.Plate))
+	self.PlateName = Kit.place(Kit.text(plate, { Name = "Who", Text = "", ZIndex = 7 }), 2, 3, 164, 9)
+	self.PlateTitle = Kit.place(Kit.text(plate, { Name = "Title", Text = "CPU BOUT", TextColor3 = C.Gold, ZIndex = 7 }), 2, 13, 164, 9)
+	local function names(a, b)
+		self.PlateName.Text = DuelConfig.Roster[a].Name .. " VS " .. DuelConfig.Roster[b].Name
+	end
+	self.Bout.OnStart = names
+	names(self.Bout.A, self.Bout.B)
 
 	-- THE LEFT: logo, tagline, the options
 	local left, right = layer("Left"), layer("Right")
@@ -29185,7 +29179,7 @@ function MainMenu.Build(router, stage)
 		item.Dot, item.DotN = dot, Kit.place(Kit.text(dot, { Name = "N", Text = "", ZIndex = 9 }), 0, 2, 12, 9)
 		self.Items[i] = item
 		row.MouseEnter:Connect(function()
-			if router.Current == "Main" and self.AwayK == 0 then
+			if router.Current == "Main" then
 				self:SetCursor(i)
 			end
 		end)
@@ -29205,7 +29199,7 @@ function MainMenu.Build(router, stage)
 	self.NewsTag = Kit.place(Kit.text(tag, { Name = "Kind", Text = "NEWS", ZIndex = 7 }), 0, 6, 44, 9)
 	local slot = Kit.place(Kit.make("Frame", { Name = "Slot", BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 6 }, news), 48, 0, 224, 20)
 	self.NewsRow = Kit.place(Kit.make("Frame", { Name = "Row", BackgroundTransparency = 1, ZIndex = 6 }, slot), 0, 0, 224, 20)
-	self.NewsText = Kit.place(Kit.text(self.NewsRow, { Name = "Line", Text = "", TextXAlignment = LEFT, ZIndex = 7 }), 4, 5, 186, 10)
+	self.NewsText = Kit.place(Kit.text(self.NewsRow, { Name = "Line", Text = "", Face = "clean", TextXAlignment = LEFT, ZIndex = 7 }), 4, 4, 186, 12)
 	self.NewsPay = Kit.place(Kit.text(self.NewsRow, { Name = "Pay", Text = "", TextColor3 = C.Gold, TextXAlignment = RIGHT, ZIndex = 7 }), 188, 5, 34, 10)
 	self.News, self.NewsI = news, 0
 
@@ -29309,20 +29303,7 @@ function MainMenu.Build(router, stage)
 		if not f then
 			return
 		end
-		local accent = f.Accent or C.Cyan
-		local CharacterSelect = require(script.Parent:WaitForChild("CharacterSelect"))
-		FighterArt.Set(self.Hero, n, CharacterSelect.WornSkin and CharacterSelect.WornSkin(f.Name))
 		FighterArt.Set(self.Face, n)
-		self.PlateName.Text, self.PlateTitle.Text = f.Name, string.upper(f.Title or "")
-		self.PlateBar.BackgroundColor3 = accent
-		for i, s in ipairs(steps) do
-			s.BackgroundColor3 = i == 1 and Theme.Light(accent) or accent:Lerp(C.Ink, (i - 2) * 0.22)
-		end
-		for _, s in ipairs(cone) do
-			s.BackgroundColor3 = accent:Lerp(C.Paper, 0.35)
-		end
-		self.Embers:SetColor(accent)
-		self.Accent = accent
 		self:ShowParty(self.Snap)
 	end
 
@@ -29386,6 +29367,7 @@ function MainMenu.Build(router, stage)
 		end
 		self.NewsI = self.NewsI % #lines + 1
 		local l = lines[self.NewsI]
+		Kit.place(self.NewsText, 4, 4, l[3] == "" and 218 or 182, 12)
 		self.NewsTag.Text, self.NewsText.Text, self.NewsPay.Text = l[1], l[2], l[3]
 		local col = l[1] == "DAILY" and C.Ember or l[1] == "PASS" and C.Gold or Theme.Fill(C.Red)
 		self.NewsTagPlate.BackgroundColor3, self.NewsTag.TextColor3 = col, Theme.On(col)
@@ -29437,24 +29419,10 @@ function MainMenu.Build(router, stage)
 		self:SetFighter(router.Chosen)
 		self:SetCursor(self.Cursor, true)
 		self:RefreshCard()
-		self:Wake()
 		self.Enter = true -- the entrance plays from the next frame
 	end
 
-	function self:Wake() -- somebody is there: the menu comes back
-		self.Touched = os.clock()
-		if self.Away then
-			self.Away = false
-			UISound.Play("Back")
-			return true
-		end
-		return false
-	end
-
 	function self:OnKey(k)
-		if self:Wake() then
-			return
-		end
 		local K = Enum.KeyCode
 		local tile = self.Items[self.Cursor].Tile
 		if tile and (k == K.W or k == K.Up or k == K.DPadUp) then -- (up from the strip: back to the last row)
@@ -29471,15 +29439,6 @@ function MainMenu.Build(router, stage)
 			self:Activate()
 		end
 	end
-	local function touched(io)
-		local t = io.UserInputType
-		if router.Current == "Main" and (t == Enum.UserInputType.MouseMovement or t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.MouseButton2) then
-			self:Wake()
-		end
-	end
-	UIS.InputBegan:Connect(touched)
-	UIS.InputChanged:Connect(touched)
-
 	-- LAYOUT: on a window wider than 16:9 the left and right columns move out to its edges (at most 120 UI pixels)
 	function self:Layout()
 		local st, all = stage.AbsoluteSize, stage.Parent and stage.Parent.AbsoluteSize or stage.AbsoluteSize
@@ -29490,12 +29449,11 @@ function MainMenu.Build(router, stage)
 		local u = math.max(st.X / 640, 0.01)
 		self.Out = math.floor(math.clamp((all.X - st.X) / 2 / u, 0, 120))
 		self.Down = math.max(0, (all.Y - st.Y) / 2 / u) + 8 -- (so far below the canvas a thing is off the screen)
-		self.Embers:SetPixel(math.max(1, math.floor(2 * u)))
 		hint.Visible = not Kit.TouchOnly()
 	end
 
 	-- ENTRANCE: the logo slams in (a small shake, sparks), the options slide in one after another, the card and the
-	-- party come from the right. AMBIENT: the logo's shine every 5 s, PLAY's pulse, stars, petals, the aura.
+	-- party come from the right. AMBIENT: the logo's shine every 5 s, PLAY's pulse, stars, petals, the bout.
 	function self:Step(now)
 		self:Layout()
 		local move = moving()
@@ -29506,25 +29464,12 @@ function MainMenu.Build(router, stage)
 		end
 		local e = now - (self.T0 or now - 10)
 
-		-- nobody there: the menu slides off, the exhibition has the screen
-		if not self.Away and now - self.Touched > Motion.Away and move and not (router.Busy or router.Over and router.Over:FindFirstChild("QueueBox") and router.Over.QueueBox.Visible) then
-			self.Away = true
-			self.Bout:Start()
-		end
-		local want = self.Away and 1 or 0
-		if self.AwayK ~= want then
-			local dt = math.clamp(now - (self.LastStep or now), 0, 1)
-			self.AwayK = want > self.AwayK and math.min(1, self.AwayK + dt / Motion.Long) or math.max(0, self.AwayK - dt / Motion.Medium)
-		end
-		self.LastStep = now
-		local off = math.floor(ease(self.AwayK) * 330 + 0.5)
 		local side = math.floor((1 - back((e - 0.45) / Motion.Long)) * 60 + 0.5)
-		Kit.place(left, -self.Out - off, 0, 640, 360)
-		Kit.place(right, self.Out + off + math.max(0, side), 0, 640, 360)
-		mid.Visible, left.Visible, right.Visible = self.AwayK < 0.5, self.AwayK < 1, self.AwayK < 1 and e > 0.3
-		shade.Visible = self.AwayK == 0
-		show.Visible = self.AwayK >= 0.5
-		if show.Visible then
+		Kit.place(left, -self.Out, 0, 640, 360)
+		Kit.place(right, self.Out + math.max(0, side), 0, 640, 360)
+		right.Visible = e > 0.3
+		if move or not self.BoutDrawn then -- (MENU MOTION STILL: a still picture of it)
+			self.BoutDrawn = true
 			self.Bout:Step(now)
 		end
 
@@ -29590,9 +29535,6 @@ function MainMenu.Build(router, stage)
 			return
 		end
 		Logo.Step(logo, now)
-		if mid.Visible then
-			self.Embers:Step(now)
-		end
 		-- PLAY breathes (four steps of light)
 		local beat = math.floor((math.sin(now * 2.6) + 1) * 2) / 4
 		self.Items[1].Slant.Set(C.Red:Lerp(Color3.new(1, 1, 1), 0.12 * beat))
@@ -31655,6 +31597,9 @@ return Menu
 	It only runs while the main menu is on screen (MainMenu calls Step), so it stops behind other menus.
 
 	local f = MenuFight.new(parent)   builds the scene ("Fighter" left, "Rival" right, "Hp1"/"Hp2", "Odds")
+	opts.Map = function() -> { X, Floor, Stud, Scale, Wall } puts the bout on a real map: where stud 0 and the floor are in
+	the parent (pixels), pixels per stud, pixels per picture pixel, how far (studs) they may go. The fighters then have the
+	size they have in a match, and their feet stay on the map's floor.
 	f:Start(a, b)                      new bout (nil = random)     f:Step(now)   every frame
 	f.A, f.B, f.Odds (= { a%, b% })    the current bout
 	MenuFight.Sim.new(a, b, oddsA, seed)  the bout itself, no drawing: sim:Update(dt), sim.Winner (1 | 2),
@@ -31705,7 +31650,7 @@ function Sim.new(a, b, oddsA, seed, opts)
 	for i, n in ipairs(c and { a, b, c[1], c[2] } or { a, b }) do
 		local left = i % 2 == 1
 		self.F[i] = {
-			Side = i, Team = left and 1 or 2, N = n, X = c and (i - 2.5) * 5.6 or left and -math.min(5, self.Wall) or math.min(5, self.Wall), Y = 0, Vx = 0, Vy = 0, Hp = self.MaxHp, Meter = 0,
+			Side = i, Team = left and 1 or 2, N = n, X = c and (i - 2.5) * 5.6 or (left and -1 or 1) * math.min(opts.Start or 5, self.Wall), Y = 0, Vx = 0, Vy = 0, Hp = self.MaxHp, Meter = 0,
 			Face = left and 1 or -1, Act = "idle", At = 0, Move = nil, Hits = 0, Stun = 0, Cd = { 0, 0 },
 			-- the odds tilt a bout, they do not decide it: skill is squeezed toward even, and each fighter
 			-- brings a hidden form on the day
@@ -32201,6 +32146,7 @@ function MenuFight.new(parent, opts)
 	self.Lift = opts and opts.Lift or 1
 	self.Rate, self.Hold, self.Pick, self.Calls = opts and opts.Rate or 1, opts and opts.Hold or 4, opts and opts.Pick, opts and opts.Calls or false
 	self.Plain = opts and opts.Plain or false -- just the fight: no health bars, odds, combo counts or call-outs
+	self.Map = opts and opts.Map
 	self.Bars = opts and opts.Bars or false -- (with Plain) health bars after all, each on a dark plate
 	local C = Kit.C
 	self.Frame = Kit.make("Frame", { Name = "Bout", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, parent)
@@ -32273,7 +32219,13 @@ function MenuFight:Start(a, b)
 	self.A, self.B = a, b
 	local pa = rng:NextInteger(15, 85)
 	self.Odds = { pa, 100 - pa }
+	if self.Map then -- (they start near the ends of the ground they have)
+		local m = self.Map()
+		how = how or {}
+		how.Start, how.Room = m.Wall * 0.75, how.Room or 2.2
+	end
 	self.Sim = Sim.new(a, b, pa / 100, rng:NextInteger(1, 2 ^ 30), how)
+	self.Sim.Wall = self.Map and self.Map().Wall or self.Sim.Wall
 	self.Wide = self.Sim.Span
 	self.Seen, self.Last = 0, nil
 	self.FlashAt, self.CallAt, self.Named = -9, -9, false
@@ -32361,9 +32313,16 @@ function MenuFight:Step(now)
 	local function sx(x)
 		return (x + WIDE / 2) / WIDE
 	end
+	local M = self.Map and self.Map()
+	if M then
+		sim.Wall = M.Wall
+	end
 	local lift = self.Lift
 	local function sy(y, body) -- (chest height and below as it is; what is above it comes down with the lift)
 		return 1 - (body and y * lift or y > 3.4 and 3.4 + (y - 3.4) * lift or y) / TALL
+	end
+	local function at(x, y, body)
+		return M and UDim2.fromOffset(M.X + x * M.Stud, M.Floor - y * M.Stud) or UDim2.fromScale(sx(x), sy(y, body))
 	end
 	sim:Update(dt)
 	self:react()
@@ -32386,6 +32345,7 @@ function MenuFight:Step(now)
 	self.Flash.BackgroundTransparency = 1 - 0.6 * math.max(0, 1 - (T - self.FlashAt) / 0.25)
 	-- the biggest whole-number scale that keeps a fighter within its share of the scene's height
 	local pxScale = math.max(1, math.floor(self.Frame.AbsoluteSize.Y * H / Sheet.FrameH + 1e-6))
+	pxScale = M and M.Scale * 2 or pxScale
 	self.PxScale = pxScale
 	for side, f in ipairs(sim.F) do
 		local L = self.Labels[side]
@@ -32431,7 +32391,11 @@ function MenuFight:Step(now)
 			L.Img.ImageRectOffset, L.Img.ImageRectSize = off, size
 			local raw = self.Frame.AbsoluteSize.Y * H / math.abs(size.Y)
 			local sc = raw >= 1 and math.floor(raw + 1e-6) or (raw >= 0.5 and 0.5 or 0.25)
-			Kit.pixelPlace(L.Img, math.abs(size.X), size.Y, { Scale = sc, Pos = UDim2.fromScale(sx(f.X), sy(f.Y, true)), Anchor = Vector2.new(0.5, 1) })
+			local pos = at(f.X, f.Y, true)
+			if M then
+				sc, pos = M.Scale, pos + UDim2.fromOffset(0, 2 * M.Scale) -- (two rows of the picture are under the feet)
+			end
+			Kit.pixelPlace(L.Img, math.abs(size.X), size.Y, { Scale = sc, Pos = pos, Anchor = Vector2.new(0.5, 1) })
 		else
 			local i = ch.Start + fr - 1 + (f.Face < 0 and ch.Count or 0)
 			-- the old frame size every time: a sharp (v2) fighter in the last bout left its bigger rect here,
@@ -32439,10 +32403,13 @@ function MenuFight:Step(now)
 			L.Img.ImageRectSize = Vector2.new(Sheet.FrameW, Sheet.FrameH)
 			L.Img.ImageRectOffset = Vector2.new((i % Sheet.Cols) * Sheet.FrameW, math.floor(i / Sheet.Cols) * Sheet.FrameH)
 			-- whole-number scale, whole-pixel position: every art pixel the same width
-			Kit.pixelPlace(L.Img, Sheet.FrameW, Sheet.FrameH, { Scale = pxScale, Pos = UDim2.fromScale(sx(f.X), sy(f.Y, true)), Anchor = Vector2.new(0.5, 1) })
+			Kit.pixelPlace(L.Img, Sheet.FrameW, Sheet.FrameH, { Scale = pxScale, Pos = at(f.X, f.Y, true), Anchor = Vector2.new(0.5, 1) })
 		end
 		L.Img.ImageTransparency = fade
-		L.Shadow.Position = UDim2.fromScale(sx(f.X), 0.995)
+		L.Shadow.Position = M and at(f.X, 0) or UDim2.fromScale(sx(f.X), 0.995)
+		if M then
+			L.Shadow.Size = UDim2.fromOffset(2.4 * M.Stud, 0.2 * M.Stud)
+		end
 		L.Shadow.BackgroundTransparency = 0.45 + 0.55 * math.max(fade, math.clamp(f.Y / 6, 0, 1))
 		if T - f.FlashAt < 0.1 then
 			L.Img.ImageColor3 = f.Guarded and Color3.fromRGB(170, 210, 255) or Color3.fromRGB(255, 110, 110)
@@ -32463,8 +32430,9 @@ function MenuFight:Step(now)
 		local k = (T - s.At) / 0.14
 		s.F.Visible = k >= 0 and k < 1
 		if k >= 0 and k < 1 then
-			s.F.Position = UDim2.fromScale(sx(s.X), sy(s.Y))
-			s.F.Size = UDim2.fromScale(s.S * (1 - k) + 0.02, s.S * (1 - k) + 0.02)
+			local big = s.S * (1 - k) + 0.02
+			s.F.Position = at(s.X, s.Y)
+			s.F.Size = M and UDim2.fromOffset(big * 17 * M.Stud, big * 17 * M.Stud) or UDim2.fromScale(big, big)
 			s.F.BackgroundColor3 = s.C
 			s.F.Rotation = 45 + k * 90
 		end
@@ -32479,7 +32447,10 @@ function MenuFight:Step(now)
 		end
 		img.Visible = true
 		img.BackgroundColor3 = DuelConfig.Roster[sim.F[s.Owner].N].Accent
-		img.Position = UDim2.fromScale(sx(s.X), sy(s.Y))
+		img.Position = at(s.X, s.Y)
+		if M then
+			img.Size = UDim2.fromOffset(0.8 * M.Stud, 0.8 * M.Stud)
+		end
 		img.Rotation = 45 + now * 600 % 90
 	end
 	for i = #sim.Shots + 1, #self.ShotImgs do
@@ -32540,7 +32511,7 @@ function Page:Resize(t, size) -- another size for a label (units)
 	for _, it in ipairs(self.Items) do
 		if it.O == t and it.Size ~= size then
 			it.Size = size
-			t.TextSize = math.floor(size * self.K)
+			t.TextSize = Kit.wordSize(t, math.floor(size * self.K))
 		end
 	end
 end
@@ -32562,10 +32533,10 @@ end
 function Page:Lay()
 	local a = self.F.AbsoluteSize
 	local head = Mobile.HeadX(self)
-	if a.X < 1 or a.Y < 1 or (self.Laid == a and self.HeadAt == head) then
+	if a.X < 1 or a.Y < 1 or (self.Laid == a and self.HeadAt == head and self.EmAt == Kit.Theme.Em) then
 		return
 	end
-	self.Laid, self.HeadAt = a, head -- (Roblox's buttons grow and shrink while you play: the microphone, the menu)
+	self.Laid, self.HeadAt, self.EmAt = a, head, Kit.Theme.Em -- (Roblox's buttons grow and shrink while you play: the microphone, the menu)
 	local k = math.min(a.X / Mobile.W, a.Y / Mobile.H)
 	self.K, self.W, self.H = k, a.X / k, a.Y / k
 	local size = { [self.F] = { self.W, self.H } }
@@ -32579,7 +32550,7 @@ function Page:Lay()
 		o.Position = UDim2.fromOffset(x0, y0)
 		o.Size = UDim2.fromOffset(math.floor((x + w) * k + 0.5) - x0, math.floor((y + h) * k + 0.5) - y0)
 		if it.Size then
-			o.TextSize = math.floor(it.Size * k)
+			o.TextSize = Kit.wordSize(o, math.floor(it.Size * k))
 		end
 	end
 	Kit.refit()
@@ -32630,7 +32601,7 @@ function Mobile.Register(name, build)
 	Mobile.Builders[name] = build
 end
 
-local hidden = setmetatable({}, { __mode = "k" }) -- [part of the regular page] = was it shown
+local hidden = Kit.Theme.Notes() -- [part of the regular page] = was it shown
 
 function Mobile.Open(name, screen, router)
 	local build = Mobile.Builders[name]
@@ -32797,7 +32768,7 @@ local function build(P, screen, router)
 	P:Put(tag, function(_, H)
 		return 0, 0, 5, H
 	end)
-	local says = P:Text(news, { Name = "Line", Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true }, 14, function(W, H)
+	local says = P:Text(news, { Name = "Line", Text = "", Face = "clean", TextXAlignment = Enum.TextXAlignment.Left, TextWrapped = true }, 19, function(W, H)
 		return 12, 0, W - 14, H
 	end)
 
@@ -34416,7 +34387,7 @@ Phone.Specs = {
 }
 
 -- FINDING THE PARTS ----------------------------------------------------------------------------------------
-local found = setmetatable({}, { __mode = "k" }) -- [frame] = { Parts, Pages, On, ... }
+local found = Kit.Theme.Notes() -- [frame] = { Parts, Pages, On, ... }
 
 local function child(o, name)
 	return o:FindFirstChild(name)
@@ -34631,6 +34602,9 @@ local function place(o, pos, size)
 	end
 	if not same(o.Size, size) then
 		o.Size = size
+		if o:IsA("TextLabel") then
+			Kit.sizeText(o)
+		end
 	end
 end
 
@@ -36090,12 +36064,12 @@ return PixelFx
 ["PlayScreen"] = [==[--[[
 	PLAY SCREEN  (StarterPlayerScripts.Duels.PlayScreen)   choose a mode
 	Left: the PREVIEW of the mode under the cursor. A head in its group's colour with its icon and name, three short lines
-	(format, opponent, reward or rank), its tags, and a small arena with health bars where a short, fast bout shows what the
-	mode is (MenuFight): 1V1, 2V2 with four fighters (their shadows in the side's colour), your own fighter against a CPU,
+	(format, opponent, reward or rank), its tags, and a window onto a real stage with health bars, where a short, fast bout on
+	its floor (MenuFight with a Map: half a match's size) shows what the mode is: 1V1, 2V2 with four fighters (their shadows in the side's colour), your own fighter against a CPU,
 	or your fighter practising on a dummy. MENU MOTION STILL: a still picture of it. Under it a wide START.
 	Modes that use it (Level) show the CPU LEVEL there too; the others do not have it.
 	Right: the modes as cards in groups: ONLINE (casual blue, ranked gold), SOLO (red), PRACTICE AND FRIENDS (plum), each
-	with its own icon, a fighter cut off at the edge, and a line that is true now (your rank, stages cleared, why it is
+	with its own icon, a fighter's whole head, and a line that is true now (your rank, stages cleared, why it is
 	closed). The chosen card rises, fills with its colour and gets a white edge.
 	The mode you played last wears a gold LAST tag.
 	Arrows / d-pad move, ENTER / A starts, L / Y changes the CPU level, BACKSPACE / B goes back (Esc is Roblox's own menu).
@@ -36158,13 +36132,13 @@ PlayScreen.Modes = {
 
 -- THE SNIPPET of each mode: Kind "1v1" | "2v2" | "you" (your fighter against someone) | "dummy"; Rate = speed, Hp and
 -- Timeout keep it short, Hold = seconds from the K.O. to the next one
-PlayScreen.Snippet = { Rate = 1.5, Hp = 55, Timeout = 14, Hold = 1.7, Pause = 0.35, Lift = 0.5, Inset = 1.6, Room = 3 }
+PlayScreen.Snippet = { Rate = 1.5, Hp = 55, Timeout = 14, Hold = 1.7, Pause = 0.35, Room = 2.2 }
 PlayScreen.Shows = { Casual1 = "1v1", Casual2 = "2v2", Ranked1 = "1v1", Ranked2 = "2v2", Arcade = "you", Cpu = "you", Party = "1v1", Train = "dummy", Tutorial = "dummy" }
 local rng = Random.new()
 
 -- WHERE THE CARDS SIT (UI pixels): one entry per row = x, y, width, height, step to the next
-local ROWS = { { 266, 62, 172, 60, 184 }, { 266, 134, 172, 60, 184 }, { 266, 220, 172, 40, 184 }, { 266, 286, 108, 40, 124 } }
-local HEADS = { { "ONLINE", 48 }, { "SOLO", 206 }, { "PRACTICE AND FRIENDS", 272 } }
+local ROWS = { { 266, 52, 174, 60, 182 }, { 266, 116, 174, 60, 182 }, { 266, 191, 174, 60, 182 }, { 266, 266, 116, 60, 120 } }
+local HEADS = { { "ONLINE", 39 }, { "SOLO", 178 }, { "PRACTICE AND FRIENDS", 253 } }
 local PANEL = { 18, 50, 236, 276 }
 
 local function ease(t)
@@ -36214,7 +36188,7 @@ function PlayScreen.Build(router, stage)
 	for i = 1, 3 do
 		self.InfoLines[i] = Kit.place(Kit.prose(feat, { Name = "Info" .. i, Text = "", TextWrapped = false, ZIndex = 3 }), 8, 28 + (i - 1) * 13, 222, 13)
 	end
-	local tags = Kit.place(Kit.make("Frame", { Name = "Tags", BackgroundTransparency = 1, ZIndex = 3 }, feat), 8, 72, 222, 12)
+	local tags = Kit.place(Kit.make("Frame", { Name = "Tags", BackgroundTransparency = 1, ZIndex = 3 }, feat), 8, 70, 222, 16)
 	self.Chips = {}
 	for i = 1, 3 do
 		local chip = Kit.panel(tags, { Name = "Chip" .. i, Kind = "Inset", ZIndex = 3 })
@@ -36222,12 +36196,12 @@ function PlayScreen.Build(router, stage)
 	end
 	-- CPU LEVEL, for the modes that use it
 	local lvl = Kit.make("TextButton", { Name = "Btn_LEVEL", Text = "", AutoButtonColor = false, BackgroundColor3 = C.Plum, Visible = false, ZIndex = 5 }, feat)
-	Kit.place(lvl, 92, 69, 138, 17)
-	Kit.keycap(lvl, "L", 4, 2, { ZIndex = 6 })
-	local lvlLabel = Kit.place(Kit.text(lvl, { Name = "Label", Text = "", TextXAlignment = LEFT, ZIndex = 6 }), 24, 4, 66, 9)
+	Kit.place(lvl, 104, 69, 124, 18)
+	Kit.keycap(lvl, "L", 4, 3, { ZIndex = 6 })
+	local lvlLabel = Kit.place(Kit.text(lvl, { Name = "Label", Text = "", TextXAlignment = LEFT, ZIndex = 6 }), 24, 5, 58, 9)
 	self.Pips = {}
 	for i = 1, #DuelConfig.Ai.Order do
-		self.Pips[i] = Kit.place(Kit.panel(lvl, { Name = "Pip" .. i, BackgroundColor3 = C.Gold, Kind = "Inset", ZIndex = 6 }), 96 + (i - 1) * 13, 4, 9, 8)
+		self.Pips[i] = Kit.place(Kit.panel(lvl, { Name = "Pip" .. i, BackgroundColor3 = C.Gold, Kind = "Inset", ZIndex = 6 }), 83 + (i - 1) * 13, 5, 9, 8)
 	end
 	self.LevelBtn, self.LevelLabel = lvl, lvlLabel
 	lvl.Activated:Connect(function()
@@ -36238,10 +36212,18 @@ function PlayScreen.Build(router, stage)
 	local view = Kit.panel(feat, { Name = "Snippet", BackgroundColor3 = C.Ink, Kind = "Inset", ClipsDescendants = true, ZIndex = 3 })
 	Kit.place(view, 8, 92, 220, 122)
 	local set = Kit.make("Frame", { Name = "Stage", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3 }, view)
-	Kit.make("Frame", { Name = "Veil", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.6, Size = UDim2.fromScale(1, 1), ZIndex = 14 }, view)
-	local ring = Kit.place(Kit.make("Frame", { Name = "Ring", BackgroundTransparency = 1, ZIndex = 15 }, view), 4, 0, 212, 114)
+	Kit.make("Frame", { Name = "Veil", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.8, Size = UDim2.fromScale(1, 1), ZIndex = 14 }, view)
+	local ring = Kit.place(Kit.make("Frame", { Name = "Ring", BackgroundTransparency = 1, ZIndex = 15 }, view), 0, 0, 220, 122)
 	local SN = PlayScreen.Snippet
-	self.Bout = MenuFight.new(ring, { Plain = true, Four = true, Z = 15, Lift = SN.Lift, Calls = true, Rate = SN.Rate, Hold = SN.Hold, Pick = function()
+	-- one picture pixel of a fighter is a whole number of screen pixels, one of the stage twice that, as in a match
+	local function ground()
+		local a = view.AbsoluteSize
+		local s = math.max(1, math.floor(a.X / 550 + 0.02))
+		local stud = 2 * s / DuelConfig.Pixel
+		return { X = a.X / 2, Floor = math.floor(a.Y * 0.86), Stud = stud, Scale = s, Wall = math.max(3, a.X / 2 / stud - 2.2) }
+	end
+	self.Ground = ground
+	self.Bout = MenuFight.new(ring, { Plain = true, Four = true, Z = 15, Map = ground, Calls = true, Rate = SN.Rate, Hold = SN.Hold, Pick = function()
 		local kind = PlayScreen.Shows[modes[self.Cursor].Id]
 		local n = #DuelConfig.Roster
 		local a = (kind == "you" or kind == "dummy") and router.Chosen or rng:NextInteger(1, n)
@@ -36252,7 +36234,7 @@ function PlayScreen.Build(router, stage)
 				table.insert(all, x)
 			end
 		end
-		return a, all[2], { Partners = kind == "2v2" and { all[3], all[4] } or nil, Dummy = kind == "dummy", Hp = SN.Hp, Timeout = SN.Timeout, Inset = SN.Inset, Room = SN.Room }
+		return a, all[2], { Partners = kind == "2v2" and { all[3], all[4] } or nil, Dummy = kind == "dummy", Hp = SN.Hp, Timeout = SN.Timeout, Room = SN.Room }
 	end })
 	Kit.place(Kit.make("Frame", { Name = "Strip", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, ZIndex = 28 }, view), 0, 0, 220, 14)
 	self.Bars = {}
@@ -36263,22 +36245,56 @@ function PlayScreen.Build(router, stage)
 	local demo = Kit.place(Kit.make("Frame", { Name = "Demo", BackgroundColor3 = Theme.Fill(C.Red), ZIndex = 30 }, view), 96, 1, 28, 12)
 	Kit.place(Kit.text(demo, { Name = "T", Text = "CPU", ZIndex = 31 }), 0, 2, 28, 9)
 	self.Demo, self.View = demo, view
-	-- the stage behind it: each mode has its own (made the first time it is shown)
+	-- the stage behind it: each mode has its own (made the first time it is shown), its floor under the fighters' feet
 	local sets, stages = {}, Maps.List()
-	function self:SetStage(i)
-		if not sets[i] then
-			sets[i] = MapSelect.Thumb(set, stages[(i - 1) % #stages + 1], "Set" .. i, 2)
-			sets[i].ZIndex += 2 -- (over the window's dark ground, under the veil and the fighters)
-			for _, d in ipairs(sets[i]:GetDescendants()) do
-				if d:IsA("GuiObject") then
-					d.ZIndex += 2
-				end
-			end
-		end
-		for k, s in pairs(sets) do
-			s.Visible = k == i
+	local function fitStage(s)
+		local M, art = ground(), s.Art
+		local k = 2 * M.Scale
+		for _, p in ipairs(s.Parts) do
+			local r = p.Rect
+			p.F.Size = UDim2.fromOffset(r[3] * k, r[4] * k)
+			p.F.Position = UDim2.fromOffset(math.floor(M.X - r[3] * k / 2), M.Floor - (art.SkyTop + art.FeetRow - p.Y) * k)
 		end
 	end
+	function self:SetStage(i)
+		if not sets[i] then
+			local map = stages[(i - 1) % #stages + 1]
+			local art = Maps.Layout(map)
+			local atlas = tonumber(art.Atlas) or 0
+			local s = { Art = art, Parts = {} }
+			if atlas > 0 then
+				s.F = Kit.make("Frame", { Name = "Set" .. i, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4 }, set)
+				local parts = { { art.Sky, 0 }, { art.Floor, art.SkyTop } }
+				if not art.Painted then -- (a painting is one picture; the others have a middle)
+					table.insert(parts, 2, { art.Mid, art.SkyTop - art.Mid[4] })
+				end
+				for n, p in ipairs(parts) do
+					local r = p[1]
+					local img = Kit.make("ImageLabel", { Name = "Part" .. n, BackgroundTransparency = 1, Image = "rbxassetid://" .. atlas, ImageRectOffset = Vector2.new(r[1], r[2]), ImageRectSize = Vector2.new(r[3], r[4]), ResampleMode = Enum.ResamplerMode.Pixelated, ZIndex = 4 + n }, s.F)
+					s.Parts[n] = { F = img, Rect = r, Y = p[2] }
+				end
+			else -- (no picture yet: its shapes)
+				s.F = MapSelect.Thumb(set, map, "Set" .. i, 2)
+				s.F.ZIndex += 2
+				for _, d in ipairs(s.F:GetDescendants()) do
+					if d:IsA("GuiObject") then
+						d.ZIndex += 2
+					end
+				end
+			end
+			sets[i] = s
+		end
+		for k, s in pairs(sets) do
+			s.F.Visible = k == i
+		end
+		fitStage(sets[i])
+	end
+	view:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		for _, s in pairs(sets) do
+			fitStage(s)
+		end
+		self.BoutDrawn = false
+	end)
 
 	-- START, and for a ranked mode the ladder and its rewards beside it
 	self.LadderBtn = Kit.make("TextButton", { Name = "Btn_LADDER", Text = "", AutoButtonColor = false, Visible = false, BackgroundColor3 = C.Plum, ZIndex = 5 }, feat)
@@ -36314,7 +36330,7 @@ function PlayScreen.Build(router, stage)
 	self.Rows = rows
 	for r, list in ipairs(rows) do
 		local x0, y, w, h, step = table.unpack(ROWS[r])
-		local big = h >= 60
+		local big = r < 4
 		for k, i in ipairs(list) do
 			local m = modes[i]
 			local x = x0 + (k - 1) * step
@@ -36323,29 +36339,33 @@ function PlayScreen.Build(router, stage)
 			Kit.place(b, x, y, w, h)
 			local plate = Kit.make("Frame", { Name = "Plate", BackgroundColor3 = C.Coal, Size = UDim2.fromScale(1, 1), ZIndex = 3 }, b)
 			local frame = Theme.Frame(plate, { Kind = "Accent", Bar = m.Accent })
-			-- the fighter who stands for it, cut off at the card's edge
-			local fw, fh = big and 60 or 46, big and 55 or 35
-			local who = Kit.place(Kit.make("Frame", { Name = "WhoBox", BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 3 }, b), w - fw, h - fh, fw, fh)
+			-- the fighter who stands for it: the whole head, on the card's floor
+			local fw = big and 56 or 46
+			local fh = fw
+			local who = Kit.place(Kit.make("Frame", { Name = "WhoBox", BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 3 }, b), w - fw - 1, h - fh, fw, fh)
 			local face = FighterArt.Sprite(who, m.Face, { Name = "Who", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(0, 0), ZIndex = 3 }, "face", true)
-			face.Spec.Box = UDim2.fromScale(1, fw / fh)
+			face.Spec.Box = UDim2.fromScale(1, 1)
 			face.Fill, face.Still = true, true
 			self.Faces[i] = face
-			local icon = Kit.place(Kit.icon(b, m.Icon, m.Accent, { Name = "Art", ZIndex = 4 }), 6, 9, big and 26 or 13, big and 26 or 13)
 			local a, z = m.Label:match("^(%S+) (%S+)$")
-			local label, sub
+			local label, sub, icon
 			if big then
-				label = Kit.place(Kit.text(b, { Name = "Label", Text = a, TextXAlignment = LEFT, ZIndex = 5 }), 37, 9, 100, 17)
-				Kit.place(Kit.text(b, { Name = "Kind", Text = z, TextXAlignment = LEFT, ZIndex = 5 }), 37, 28, 60, 9)
-				sub = Kit.place(Kit.text(b, { Name = "Desc", Text = "", TextXAlignment = LEFT, ZIndex = 5 }), 7, 47, 134, 9)
+				icon = Kit.place(Kit.icon(b, m.Icon, m.Accent, { Name = "Art", ZIndex = 4 }), 7, 27, 13, 13)
+				label = Kit.place(Kit.text(b, { Name = "Label", Text = m.Queue and a or m.Label, TextXAlignment = LEFT, ZIndex = 5 }), 7, 8, 108, 17)
+				if m.Queue then
+					Kit.place(Kit.text(b, { Name = "Kind", Text = z, TextXAlignment = LEFT, ZIndex = 5 }), 25, 29, 60, 9)
+				end
+				sub = Kit.place(Kit.text(b, { Name = "Desc", Text = "", TextXAlignment = LEFT, ZIndex = 5 }), m.Queue and 7 or 25, m.Queue and 45 or 29, m.Queue and 109 or 90, 9)
 			else
-				label = Kit.place(Kit.text(b, { Name = "Label", Text = m.Short or m.Label, TextXAlignment = LEFT, ZIndex = 5 }), 23, 11, w - 24, 9)
-				sub = Kit.place(Kit.text(b, { Name = "Desc", Text = "", TextXAlignment = LEFT, ZIndex = 5 }), 7, 27, w - 30, 9)
+				icon = Kit.place(Kit.icon(b, m.Icon, m.Accent, { Name = "Art", ZIndex = 4 }), 7, 39, 13, 13)
+				label = Kit.place(Kit.text(b, { Name = "Label", Text = m.Short or m.Label, TextXAlignment = LEFT, ZIndex = 5 }), 6, 10, 72, 9)
+				sub = Kit.place(Kit.text(b, { Name = "Desc", Text = "", TextXAlignment = LEFT, ZIndex = 5 }), 6, 24, 62, 9)
 			end
 			for _, t in ipairs({ label, sub, b:FindFirstChild("Kind") }) do
 				Kit.make("UIStroke", { Color = C.Ink }, t)
 			end
-			local lock = Kit.place(Kit.icon(b, "Lock", C.Gold, { Name = "Lock", Visible = false, ZIndex = 6 }), w - 17, 8, 13, 13)
-			local emblem = m.Ranked and Kit.place(RankView.Emblem(b, 0, { Name = "Rank", ZIndex = 6 }), w - 31, 7, 28, 28) or nil
+			local lock = Kit.place(Kit.icon(b, "Lock", C.Gold, { Name = "Lock", Visible = false, ZIndex = 6 }), 100, 26, 13, 13)
+			local emblem = m.Ranked and Kit.place(RankView.Emblem(b, 0, { Name = "Rank", ZIndex = 6 }), 89, 24, 20, 20) or nil
 			-- LAST: the mode you played last
 			local last = Kit.place(Kit.make("Frame", { Name = "Last", BackgroundColor3 = C.Gold, Visible = false, ZIndex = 7 }, b), w - 38, -4, 36, 11)
 			Kit.place(Kit.text(last, { Name = "T", Text = "LAST", TextColor3 = C.Ink, ZIndex = 8 }), 0, 2, 36, 9)
@@ -36449,7 +36469,7 @@ function PlayScreen.Build(router, stage)
 			t.Last.Visible = m.Id == router.LastMode
 			if not on then
 				Kit.place(t.B, t.X, t.Y, t.W, t.H)
-				Kit.place(t.Who, t.W - t.FaceW, t.H - t.FaceH, t.FaceW, t.FaceH)
+				Kit.place(t.Who, t.W - t.FaceW - 1, t.H - t.FaceH, t.FaceW, t.FaceH)
 			end
 		end
 	end
@@ -36500,10 +36520,10 @@ function PlayScreen.Build(router, stage)
 			chip.F.Visible = t ~= nil
 			chip.T.Text = t or ""
 			if t then
-				local w = #t * 8 + 8
+				local w = #t * 8 + 10
 				chip.F.BackgroundColor3 = Theme.Dark(m.Accent):Lerp(C.Ink, 0.35)
-				Kit.place(chip.F, cx, 0, w, 12)
-				Kit.place(chip.T, 0, 2, w, 9)
+				Kit.place(chip.F, cx, 0, w, 16)
+				Kit.place(chip.T, 0, 4, w, 9)
 				cx += w + 5
 			end
 		end
@@ -36623,11 +36643,11 @@ function PlayScreen.Build(router, stage)
 				end
 			end
 		end
-		-- the chosen card rises 4 pixels and its fighter slides in
+		-- the chosen card rises 2 pixels (clear of the heading over it) and its fighter slides in
 		local t = self.Tiles[self.Cursor]
 		local sk = settled() and 1 or outBack((now - (self.SwitchAt or 0)) / 0.15)
-		Kit.place(t.B, t.X + (t.In or 0), t.Y - math.floor(4 * sk + 0.5), t.W, t.H)
-		Kit.place(t.Who, t.W - t.FaceW + math.floor(10 * (1 - sk) + 0.5), t.H - t.FaceH, t.FaceW, t.FaceH)
+		Kit.place(t.B, t.X + (t.In or 0), t.Y - math.floor(2 * sk + 0.5), t.W, t.H)
+		Kit.place(t.Who, t.W - t.FaceW - 1 + math.floor(10 * (1 - sk) + 0.5), t.H - t.FaceH, t.FaceW, t.FaceH)
 		-- the snippet: a still picture first, then it goes (reduced motion keeps the picture)
 		if self.Feature.Visible and (not self.BoutDrawn or not settled() and now >= self.BoutAt) then
 			self.BoutDrawn = true
@@ -37427,7 +37447,7 @@ local function refresh()
 	for _, id in ipairs(Rank.SeasonItems(r.Season or 1, i)) do
 		local it = DuelConfig.ShopById[id]
 		if it then
-			table.insert(list, { "SEASON END: " .. it.Name, owned[id] and "OWNED" or (best == i and "NEXT") })
+			table.insert(list, { "SEASON: " .. it.Name, owned[id] and "OWNED" or (best == i and "NEXT") })
 		end
 	end
 	for k, g in ipairs(ui.Gifts) do
@@ -39036,7 +39056,7 @@ local function refresh()
 	local sale = COS.PremiumOnSale(S)
 	ui.Premium.Visible = not premium and sale
 	ui.PremiumNote.Visible = not ui.Premium.Visible
-	ui.PremiumNote.Text = premium and "PREMIUM TRACK UNLOCKED" or "PREMIUM TRACK: NOT ON SALE YET"
+	ui.PremiumNote.Text = premium and "PREMIUM TRACK UNLOCKED" or "PREMIUM: NOT ON SALE YET"
 	ui.PremiumNote.TextColor3 = premium and C.Gold or C.Dim
 	if ui.Premium.Visible then
 		local p = price(S.PremiumProduct.Id)
@@ -41292,7 +41312,19 @@ Theme.Tone = {
 }
 Theme.Anim = nil -- (Kit gives its animation runner here)
 local T = Theme.Tone
-local all = setmetatable({}, { __mode = "k" }) -- [object] = its refit function
+-- A NOTE PER OBJECT: { [Instance] = anything }, forgotten when the object is destroyed. Never a weak table: Roblox lets go of
+-- an Instance's Lua side while the object is still on the screen, and its note is gone with it (words shrank, rows moved)
+function Theme.Notes()
+	return setmetatable({}, { __newindex = function(t, o, v)
+		if v ~= nil then
+			rawset(t, o, v)
+			o.Destroying:Connect(function()
+				rawset(t, o, nil)
+			end)
+		end
+	end })
+end
+local all = Theme.Notes() -- [object] = its refit function
 
 local function make(class, props, parent)
 	local o = Instance.new(class)
@@ -41419,7 +41451,7 @@ function Theme.Frame(f, o)
 	Theme.Frames[f] = s
 	return s
 end
-Theme.Frames = setmetatable({}, { __mode = "k" })
+Theme.Frames = Theme.Notes()
 
 -- (soft corners are gone: kept so that old calls do nothing)
 function Theme.Corner() end
@@ -41531,7 +41563,7 @@ function Theme.Wing(parent, o)
 	s.Draw()
 	return f, s
 end
-Theme.Slants = setmetatable({}, { __mode = "k" })
+Theme.Slants = Theme.Notes()
 
 -- A BUTTON ------------------------------------------------------------------------------------------------
 function Theme.Button(b)
@@ -41865,7 +41897,7 @@ end
 -- looked at: all of it when that screen opens or the window changes (Theme.Stale), else a small share each time.
 Theme.Stale = true
 local turn, groups = 0, {} -- [the screen or window] = { Items, Was }
-local homeOf = setmetatable({}, { __mode = "k" })
+local homeOf = Theme.Notes()
 local function home(o)
 	local top = o
 	while top.Parent and not top.Parent:IsA("ScreenGui") do
@@ -42249,7 +42281,7 @@ function TouchControls.Layout(force)
 		btn.Px = px
 		if btn.Label then
 			btn.Label.TextSize = math.max(TouchConfig.MinText, math.floor(u * TouchConfig.Text))
-			btn.Count.TextSize = math.max(18, math.floor(px * 0.36))
+			btn.Count.TextSize = Kit.wordSize(btn.Count, math.max(18, math.floor(px * 0.36)))
 		end
 	end
 end
@@ -43434,7 +43466,7 @@ function Kit.make(class, props, parent)
 end
 
 -- an outline is one UI pixel (round a word) or as many as it was given for (round a box: 3 at 1080 high = 1 UI pixel)
-local strokes = setmetatable({}, { __mode = "k" })
+local strokes = Theme.Notes()
 local function strokeSize(s, isText)
 	s.Thickness = isText and Theme.Px() or math.max(1, math.floor((strokes[s] or 3) * Theme.U / 3 + 0.5))
 end
@@ -43471,6 +43503,16 @@ function Kit.useFace(t, face)
 	end
 end
 
+-- THE PIXEL FONT'S REAL SIZE. Roblox's TextSize is the height of a line; the pixel font's letters are only Theme.Em of it
+-- wide and tall. All sizes here are the letters' own; this turns one into the TextSize that draws it (Roblox stops at 100)
+Theme.Em = DuelConfig.UiType.Em -- (measured again on the device: Kit.CheckFont)
+function Kit.wordSize(t, size)
+	if Kit.PlainFont or not t:GetAttribute("Pixel") then
+		return size
+	end
+	return math.min(100, math.floor(size / Theme.Em + 0.5))
+end
+
 -- a label. It takes the largest step of the pixel font that fits its box; when 8 UI pixels do not fit, the readable
 -- font (Pixel = true: never, the pixel font then goes smaller; Face = "clean" / "prose": always)
 function Kit.text(parent, props)
@@ -43485,6 +43527,8 @@ function Kit.text(parent, props)
 	end
 	if sized then
 		t:SetAttribute("Sized", true)
+	elseif props.TextSize then
+		t.TextSize = Kit.wordSize(t, props.TextSize)
 	end
 	t.Parent = parent
 	Kit.watchWords(t)
@@ -43511,7 +43555,7 @@ end
 
 -- PLACES IN UI PIXELS. The stage is 640 x 360; a part placed with Kit.place knows its own size, so what is in it is
 -- placed in UI pixels too. It is written as shares of the parent, so it holds at every scale.
-local canvas = setmetatable({}, { __mode = "k" })
+local canvas = Theme.Notes()
 function Kit.canvas(o, w, h)
 	canvas[o] = { w, h }
 	return o
@@ -44224,7 +44268,7 @@ local function measure(text, w, h, most, tall)
 	end
 	local best, count = one, 1
 	local space = widthOf(" ")
-	for size = math.min(math.floor(h / 2.05), math.floor(most)), math.max(6, math.floor(one * (tall and 1 or 1.25)) + 1), -1 do
+	for size = math.min(math.floor(h / 2.05), math.floor(most)), math.max(6, math.floor(one * ((tall or one < 15 and Kit.Compact()) and 1 or 1.25)) + 1), -1 do
 		local n, at, fits = 1, 0, true
 		for word in string.gmatch(text, "%S+") do
 			local len = widthOf(word) * size
@@ -44248,12 +44292,14 @@ local function measure(text, w, h, most, tall)
 end
 Kit.measure = measure
 Theme.WidthOf = function(t) -- how wide a label's words are drawn, in pixels
-	return (t:GetAttribute("Pixel") and (utf8.len(t.Text) or #t.Text) or widthOf(t.Text)) * t.TextSize
+	return (t:GetAttribute("Pixel") and (utf8.len(t.Text) or #t.Text) or widthOf(t.Text)) * t.TextSize * (t:GetAttribute("Pixel") and Theme.Em or 1)
 end
 -- the pixel font in a w x h box: the size of its largest step that fits (every letter is one size wide), and the lines
 -- it takes. nil = not even the smallest does
 local function pixelFit(text, w, h, most, wrap, only)
 	local u = Theme.U
+	local em = Theme.Em
+	most = math.min(most, 100 * em)
 	local list = {}
 	for line in string.gmatch(text .. "\n", "(.-)\n") do
 		table.insert(list, line)
@@ -44267,7 +44313,7 @@ local function pixelFit(text, w, h, most, wrap, only)
 		longest = math.max(longest, utf8.len(word) or #word)
 	end
 	local function try(size)
-		if #list * size * (#list > 1 and 1.15 or 0.86) <= h + 0.5 and widest * size <= w + 1 then
+		if (#list - 1) * size / em + size * 0.86 <= h + 0.5 and widest * size <= w + 1 then
 			return #list
 		end
 		if not wrap or words < 2 or #list > 1 or longest * size > w + 1 then
@@ -44283,7 +44329,8 @@ local function pixelFit(text, w, h, most, wrap, only)
 				at += (at > 0 and size or 0) + len
 			end
 		end
-		return n * size * 1.1 <= h + 0.5 and n or nil
+		n = math.max(n, 2) -- (one line did not fit: double spaces count too)
+		return n * size / em <= h + 0.5 and n or nil
 	end
 	if Kit.Compact() then -- a phone: any whole size a thumb's length away can read
 		for size = math.floor(math.min(most, 48 * u)), only and 6 or 14, -1 do
@@ -44296,7 +44343,7 @@ local function pixelFit(text, w, h, most, wrap, only)
 	end
 	local steps = DuelConfig.UiType.Steps
 	for i, s in ipairs(steps) do
-		local size = math.floor(s * u + 0.5)
+		local size = math.min(math.floor(s * u + 0.5), 100 * em) -- (a bigger step than Roblox draws: as big as it draws)
 		if size <= most + 0.5 or i == #steps then
 			local n = try(size)
 			if n then
@@ -44338,7 +44385,7 @@ local function fitText(t, most)
 	end
 	if not size then
 		setFace(t, face == "prose" and "prose" or "clean")
-		local top = face == "auto" and math.max(8 * u, Kit.Compact() and 17 or 0) or (face == "prose" and math.max(DuelConfig.UiType.Prose[2] * u, 14) or 100)
+		local top = face == "auto" and math.max(10 * u, Kit.Compact() and 17 or 0) or (face == "prose" and math.max(DuelConfig.UiType.Prose[2] * u, 14) or 100)
 		size, lines = measure(t.Text, a.X, a.Y, math.min(most, top), wrap and t:GetAttribute("Tall"))
 		if face == "prose" and lines == 1 then
 			size = math.min(size, a.Y / 1.05)
@@ -44349,6 +44396,7 @@ local function fitText(t, most)
 	if t.TextWrapped ~= two then
 		t.TextWrapped = two
 	end
+	size = Kit.wordSize(t, size)
 	if t.TextSize ~= size then
 		t.TextSize = size
 	end
@@ -44359,13 +44407,13 @@ local function sizeText(t)
 	if px then
 		most = px
 	elseif cap then
-		most = math.max(math.floor(cap * Kit.ViewScale + 0.5), Kit.Compact() and 15 or 1)
+		most = math.max(math.floor(cap * Kit.ViewScale + 0.5), Kit.Compact() and 15 or math.floor(10 * Theme.U)) -- (a cap never makes words too small to read)
 	end
 	if t:GetAttribute("Sized") then
 		fitText(t, most)
 	end
 end
-Kit.Labels = setmetatable({}, { __mode = "k" }) -- every label sized by its box
+Kit.Labels = Theme.Notes() -- every label sized by its box
 local function watchWords(t)
 	local function again()
 		sizeText(t)
@@ -44449,7 +44497,7 @@ end
 -- FIGHT TEXT: no TextScaled while a match runs (it is measured again at every change). The size is worked out once
 -- from the label's box and its longest text (letters; the pixel font is one em wide), and again only when the box
 -- changes. Without `longest` it follows the text itself.
-local fits = setmetatable({}, { __mode = "k" })
+local fits = Theme.Notes()
 function Kit.refit() -- (after a new layout: Phone.Step)
 	Theme.Refit()
 	for t, fit in pairs(fits) do
@@ -44476,6 +44524,7 @@ function Kit.fixed(t, longest)
 				setFace(t, face == "prose" and "prose" or "clean")
 				px = math.max(6, math.floor(math.min(a.Y * 1.25, a.X / (longest and longest * 0.66 or math.max(0.3, widthOf(t.Text))))))
 			end
+			px = Kit.wordSize(t, px)
 			if t.TextSize ~= px then
 				t.TextSize = px
 			end
@@ -44529,6 +44578,22 @@ function Kit.CheckFont(root)
 	end
 	if bad or not okFace then
 		Kit.UsePlainFont(root)
+	else -- how big its letters really are here
+		local em
+		pcall(function()
+			local q = Instance.new("GetTextBoundsParams")
+			q.Font, q.Size, q.Text, q.Width = PIXEL, 50, "WWWWWWWWWW", 4000
+			em = game:GetService("TextService"):GetTextBoundsAsync(q).X / 500
+		end)
+		if em and em > 0.4 and em < 1.1 and math.abs(em - Theme.Em) > 0.01 then
+			Theme.Em = em
+			for t in pairs(Kit.Labels) do
+				if t.Parent then
+					Kit.sizeText(t)
+				end
+			end
+			Kit.refit()
+		end
 	end
 	return not bad
 end
@@ -44708,7 +44773,7 @@ end
 -- A KEYCAP: a pale key with a dark foot, as wide as its word. ENTER / BKSP / ARROWS / a letter; with a pad in hand it shows
 -- the button that does the same (Kit.setDevice, from Input), with touch it goes away
 local PAD = { ENTER = "A", BKSP = "B", ARROWS = "D-PAD", ESC = "START", Q = "LB", E = "RB", R = "Y", L = "X", TAB = "Y" }
-local caps, device = setmetatable({}, { __mode = "k" }), "Keys"
+local caps, device = Theme.Notes(), "Keys"
 local function capText(cap, key)
 	cap.Label.Text = device == "Pad" and PAD[key] or key
 	cap.Visible = device ~= "Touch"
@@ -45437,6 +45502,15 @@ for k, v in pairs(E) do
 	env[k] = v
 end
 local modules = {}
+E.__FIT = function() -- every label sized for the box it has now, as Roblox does by itself (for the screenshots)
+	for m, rec in pairs(modules) do
+		if m.Name == "UIKit" and rec.value then
+			for t in pairs(rec.value.Labels) do
+				rec.value.sizeText(t)
+			end
+		end
+	end
+end
 env.require = function(m)
 	local rec = modules[m]
 	if not rec then
@@ -46352,7 +46426,6 @@ do -- every option stands on whole UI pixels, and nothing lies over another
 		table.insert(seen, { p, s })
 	end
 end
-check(mid.Mid.NamePlate.Who.Text == DuelConfig.Roster[Menu.Chosen].Name, "the plate under the big fighter names your fighter")
 check(msr.Hint:FindFirstChild("Key_ENTER") ~= nil, "the key hint is a keycap")
 Input.SetDevice("Pad")
 E.__STEP(0.05)
@@ -46367,37 +46440,52 @@ check(not rowIn and ms.Nav.Opt_Credits.Visible and math.abs(ms.Logo.Position.X.S
 local cam0 = E.workspace.CurrentCamera.CFrame.Position.X
 E.__STEP(1)
 check(E.workspace.CurrentCamera.CFrame.Position.X ~= cam0, "menu camera pans for parallax")
-local fo = mm.Hero.Label.ImageRectOffset
-local moved = false
-for _ = 1, 40 do
-	E.__STEP(1 / 31)
-	moved = moved or mm.Hero.Label.ImageRectOffset ~= fo
-end
-check(moved, "your fighter stands on the home page and breathes")
-do
-	local h, fr = mm.Hero.Label, 128
-	check(h.ResampleMode == E.Enum.ResamplerMode.Pixelated and h.AbsoluteSize.Y % fr == 0 and h.AbsoluteSize.X == h.AbsoluteSize.Y, "the big fighter is drawn at a whole-number scale")
-	mid.Mid.Hero.Activated:Fire()
-	E.__STEP(0.05)
-	check(mm.Hero.Anim ~= "idle", "pressing them: their taunt")
-end
--- nobody there: the menu slides away and a bout plays; any input brings it back
-check(not mid.Showcase.Visible, "no exhibition while somebody is there")
-mm.Touched = os.clock() - DuelConfig.UiMotion.Away - 60
-mm.Touched = -1e6
-E.__STEP(0.8)
-check(mm.Away and mid.Showcase.Visible and not ms.Visible and not msr.Visible, "after " .. DuelConfig.UiMotion.Away .. " s without a touch: the exhibition bout has the screen")
-mm:OnKey(E.Enum.KeyCode.S)
-E.__STEP(0.6)
-check(not mm.Away and ms.Visible and msr.Visible and not mid.Showcase.Visible and mm.Cursor == 2, "any input brings the menu back (and does nothing else)")
-mm.Touched = -1e6
-E.__STEP(0.8)
+local show = mid.Mid.Showcase
 local bout = mm.Bout
-check(mid.Showcase.Bout.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "nearest-neighbour scaling")
-check(mid.Showcase.Bout:FindFirstChild("Rival") ~= nil and bout.A ~= bout.B, "exhibition: two different fighters")
-check(not mid.Showcase.Bout.Odds.Visible and not mid.Showcase.Bout.Hp1.Visible and mid.Showcase.Bout:FindFirstChild("HpPlate1") == nil, "exhibition: just the fight")
-mm:Wake()
-E.__STEP(0.5)
+do -- THE CPU BOUT: on from the first moment, in a match's size, its feet on the floor of the stage behind the menu
+	local RigM = env.require(cfolder.CameraRig)
+	check(show.Visible and ms.Visible and msr.Visible and mm.Hero == nil, "home: the CPU bout is on beside the menu, no waiting")
+	check(show.Bout.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "nearest-neighbour scaling")
+	check(show.Bout:FindFirstChild("Rival") ~= nil and bout.A ~= bout.B, "home bout: two different fighters")
+	check(not show.Bout.Odds.Visible and not show.Bout.Hp1.Visible and show.Bout:FindFirstChild("HpPlate1") == nil, "home bout: just the fight")
+	check(mid.Mid.NamePlate.Title.Text == "CPU BOUT" and mid.Mid.NamePlate.Who.Text == DuelConfig.Roster[bout.A].Name .. " VS " .. DuelConfig.Roster[bout.B].Name, "home bout: labelled CPU, and who is fighting")
+	local t0 = bout.Sim.T
+	E.__STEP(0.5)
+	check(bout.Sim.T > t0, "home bout: it runs")
+	local v, view = RigM.Last, E.workspace.CurrentCamera.ViewportSize
+	local floor = view.Y / 2 + (v.CenterY - DuelConfig.Arena.FloorY) / v.Step
+	local m = bout.Map()
+	check(math.abs(m.Floor + show.AbsolutePosition.Y - floor) < 1, "home bout: they stand on the stage's floor")
+	check(m.Stud == 1 / v.Step and m.Scale == v.Scale / 2, "home bout: as big as in a match")
+	local function camAt(x)
+		RigM.Last = { Height = v.Height, CenterX = (v.OriginX or 0) + x, CenterY = v.CenterY, Scale = v.Scale, Step = v.Step, OriginX = v.OriginX }
+		return bout.Map().X
+	end
+	local x0, x1 = camAt(0), camAt(1)
+	check(math.abs(x1 - (x0 - 1 / v.Step)) < 1e-6, "home bout: it moves with the stage when the camera drifts")
+	RigM.Last = v
+	local navR, partyB = ms.Nav.Opt_Play.AbsolutePosition.X + ms.Nav.Opt_Play.AbsoluteSize.X, msr.Party.AbsolutePosition.Y + msr.Party.AbsoluteSize.Y
+	m.X = x0
+	check(m.X - m.Wall * m.Stud > navR and m.X + m.Wall * m.Stud < view.X and partyB < floor - 100, "home bout: its ground is clear of the menu and the party card")
+end
+do -- sizes in UI pixels must not hang on a weak table: Roblox empties those while the object still shows (the news shrank to a sliver)
+	local UiKitM = env.require(cfolder.UIKit)
+	for _, list in ipairs({ UiKitM.Labels, UiKitM.Theme.Slants, UiKitM.Theme.Frames, UiKitM.Theme.Notes() }) do
+		local mt = getmetatable(list)
+		check(mt ~= nil and rawget(mt, "__mode") == nil, "a note about an object lasts as long as the object")
+	end
+	local o = UiKitM.make("Frame", {}, p1.PlayerGui)
+	local notes = UiKitM.Theme.Notes()
+	notes[o] = 1
+	o:Destroy()
+	check(next(notes) == nil, "and goes when it is destroyed")
+	-- the pixel font's letters are Theme.Em of a TextSize: a word fills its box as designed
+	local l = ms.Nav.Opt_Select.Body.Label
+	UiKitM.sizeText(l) -- (the test world does not always say when a size changed)
+	check(math.abs(l.TextSize * UiKitM.Theme.Em - 8 * UiKitM.Theme.U) < 0.6, "menu words are 8 UI pixels tall on the screen, whatever Roblox calls that size")
+	local row = ms.News.Slot.Row
+	check(math.abs(row.AbsoluteSize.X - 224 * UiKitM.Theme.U) < 1 and math.abs(row.AbsoluteSize.Y - 20 * UiKitM.Theme.U) < 1, "the news line keeps its size")
+end
 do -- the news banner, the profile card, MENU MOTION STILL
 	local before = ms.News.Slot.Row.Line.Text
 	mm.NewsAt = (mm.NewsAt or 0) - 9
@@ -46494,15 +46582,13 @@ end
 check(#missing == 0, "the bouts use every kind of move: " .. table.concat(missing, ", "))
 -- after the K.O.: the winner is named, then a new pair with new odds
 local a0, b0 = bout.A, bout.B
-mm.Touched = -1e6
-E.__STEP(0.8)
 bout.Sim.Winner, bout.Sim.EndAt = 1, bout.Sim.T - 2
 E.__STEP(0.1)
-check(not mid.Showcase.Bout.Call.Visible, "menu bout: no call-outs over the menu")
+check(not show.Bout.Call.Visible, "menu bout: no call-outs over the menu")
 bout.Sim.EndAt = bout.Sim.T - 5
 E.__STEP(0.1)
 check(bout.Sim.T < 1 and not bout.Sim.Winner, "a new pair steps in after the bout")
-local sp1 = mid.Showcase.Bout.Spark1
+local sp1 = show.Bout.Spark1
 check(not sp1.Visible, "no old hit spark carries over into the new bout")
 bout.Sparks[1].At = 30 -- a spark from late in an old bout (the bug: it grew and spun over the whole screen)
 E.__STEP(0.1)
@@ -46510,13 +46596,11 @@ check(not sp1.Visible, "a spark from the future never shows")
 for _, vp in ipairs({ { 1920, 1080 }, { 1366, 768 }, { 1600, 764 }, { 844, 390 } }) do
 	E.__VIEWPORT(vp[1], vp[2])
 	E.__STEP(0.05)
-	local im = vp[2] < 560 and Menu.Screens.Main.Frame.Mobile.Showcase.Bout.Fighter or mid.Showcase.Bout.Fighter
+	local im = vp[2] < 560 and Menu.Screens.Main.Frame.Mobile.Showcase.Bout.Fighter or show.Bout.Fighter
 	local sz, ap = im.AbsoluteSize, im.AbsolutePosition
 	local sc = sz.Y / Sheet.FrameH
 	check(sc >= 1 and sc == math.floor(sc) and sz.X == Sheet.FrameW * sc and ap.X == math.floor(ap.X) and ap.Y == math.floor(ap.Y), vp[1] .. "x" .. vp[2] .. ": exhibition fighters at a whole-number scale (" .. sc .. ")")
 end
-mm:Wake()
-E.__STEP(0.5)
 do -- a wide window: the two columns move out toward its edges
 	E.__VIEWPORT(2000, 900)
 	E.__STEP(0.05)
@@ -47386,7 +47470,7 @@ do
 		local box = gui:FindFirstChild("Play").Stage.Box
 		check(Menu.PlayModes[ps.Cursor].Id == "Train" and box.Feature.ModeName.Text == "TRAINING", "PLAY opens on the mode you played last")
 		check(pb.Btn_TRAINING.Plate.PixFrame.Up.BackgroundColor3 == DuelConfig.Ui.Paper and pb.Btn_ARCADE.Plate.PixFrame.Up.BackgroundColor3 == DuelConfig.Ui.Ink and pb.Btn_TRAINING.Plate.BackgroundColor3 ~= pb.Btn_ARCADE.Plate.BackgroundColor3, "the chosen card has a white edge and its colour, the others stay dark")
-		check(math.abs(pb.Btn_TUTORIAL.Position.Y.Scale - pb.Btn_TRAINING.Position.Y.Scale - 4 / 360) < 1e-4, "the chosen card rises 4 UI pixels")
+		check(math.abs(pb.Btn_TUTORIAL.Position.Y.Scale - pb.Btn_TRAINING.Position.Y.Scale - 2 / 360) < 1e-4, "the chosen card rises 2 UI pixels")
 		do
 			local seen = {}
 			for _, m in ipairs(Menu.PlayModes) do
@@ -47395,6 +47479,20 @@ do
 			end
 		end
 		check(box.Feature.Info1.Text ~= "" and box.Feature.Tags.Chip1.T.Text == "SOLO" and box.Feature.ArtBox.Art_Train.Visible, "the feature panel shows the mode's lines, tags and icon")
+		for i, t in ipairs(ps.Tiles) do
+			local w, card = t.Who, t.B
+			check(w.AbsoluteSize.X == w.AbsoluteSize.Y and w.AbsolutePosition.Y > card.AbsolutePosition.Y and w.AbsolutePosition.X + w.AbsoluteSize.X <= card.AbsolutePosition.X + card.AbsoluteSize.X + 0.5, "PLAY: the whole head fits on card " .. i)
+		end
+		do -- the preview's fighters: a small part of its height, on the floor of its stage
+			local M, view = ps.Ground(), box.Feature.Snippet
+			check(112 * M.Scale < view.AbsoluteSize.Y * 0.45, "PLAY preview: the fighters are small in the stage")
+			local sky = nil
+			for _, c in ipairs(view.Stage:GetChildren()) do
+				sky = c.Visible and c:FindFirstChild("Part1") or sky
+			end
+			check(sky ~= nil and math.abs(sky.Size.X.Offset / sky.ImageRectSize.X - 2 * M.Scale) < 1e-6 and sky.Position.X.Offset <= 0 and sky.Position.X.Offset + sky.Size.X.Offset >= view.AbsoluteSize.X, "PLAY preview: the stage in a match's proportion to them, filling the window")
+			check(box.Feature.Tags.Chip1.AbsoluteSize.Y >= 16 * env.require(cfolder.Theme).U - 0.5, "PLAY: the tags are easy to read")
+		end
 		do -- the snippet window
 			local PlayS = env.require(cfolder.PlayScreen)
 			local function kind(id)
@@ -51967,7 +52065,7 @@ do
 	end
 	check(MenuC.Current == "Season" and S.Name:find(sbox.Title.Text, 1, true) and sbox.Left.Text:find("ENDS IN 3D", 1, true) and sbox.Left.Text:find("%d%d %u%u%u") and sbox.Level.Text == "TIER 2 / " .. S.Levels, "SEASON: name, time left and the end date, tier")
 	check(cell(1, "Free").Edge.Color ~= cell(4, "Free").Edge.Color and not cell(1, "Free").Shade.Visible and cell(4, "Free").Shade.Visible and cell(1, "Premium").Lock.Visible, "reached rewards can be claimed; premium shows its lock; later tiers are dimmed")
-	check(sbox.PremiumNote.Text == "PREMIUM TRACK: NOT ON SALE YET" and not sbox.Btn_PREMIUM.Visible and not sbox.Btn_SKIP.Visible, "premium and tier skip with product id 0: said so, no buttons")
+	check(sbox.PremiumNote.Text == "PREMIUM: NOT ON SALE YET" and not sbox.Btn_PREMIUM.Visible and not sbox.Btn_SKIP.Visible, "premium and tier skip with product id 0: said so, no buttons")
 	S.PremiumProduct.Id = 7002
 	SeasonC.Refresh()
 	check(not C.PremiumOnSale(S) and not sbox.Btn_PREMIUM.Visible, "a product but skins not uploaded yet: still not sold")
@@ -53797,7 +53895,7 @@ do
 			local cut = {}
 			for _, t in ipairs(Menu.Screens[name].Frame.Mobile:GetDescendants()) do
 				if t:IsA("TextLabel") and t.Visible and t:GetAttribute("Pixel") then
-					local room = math.floor(t.AbsoluteSize.X / t.TextSize + 0.01)
+					local room = math.floor(t.AbsoluteSize.X / (t.TextSize * (t:GetAttribute("Pixel") and 0.56 or 1)) + 0.05)
 					for word in t.Text:gmatch(t.TextWrapped and "%S+" or "[^\n]+") do
 						if #word > room then
 							table.insert(cut, t.Name .. " '" .. word .. "'")

@@ -1,17 +1,15 @@
 --[[
 	MAIN MENU  (StarterPlayerScripts.Duels.MainMenu)
 	  left      the logo and its tagline, a big slanted PLAY, CHARACTERS / BATTLE PASS / SHOP, a row of six icon buttons
-	  middle    your fighter, large, on a lit platform (press them: their taunt), with their name and title
-	  right     your card (tap: PROFILE) and your party (faces, INVITE)
+	  middle    a CPU bout, always on: two random fighters fight on the floor of the stage behind the menu (MenuFight with a
+	            Map: in a match's own size, moving with the camera), and a plate that says who they are
+	  right     your card (tap: PROFILE) and under it your party (faces, INVITE), clear of the floor they fight on
 	  bottom    one banner that takes turns: today's missions, the battle pass, the news
-	After DuelConfig.UiMotion.Away seconds without a touch the menu slides off and an exhibition bout plays; any input
-	brings it back. Everything is placed in UI pixels (Kit.place). The phone has its own page (MobileHome.lua), which
-	reads the words from here.
+	Everything is placed in UI pixels (Kit.place). The phone has its own page (MobileHome.lua), which reads the words from here.
 	MainMenu.Build(router, stage) -> self; self:Step(now) runs every frame while the menu is on screen.
 	Keys: W/S up and down the list, A/D along the icons, Enter / Z / pad A picks.
 ]]
 local RS = game:GetService("ReplicatedStorage")
-local UIS = game:GetService("UserInputService")
 local Shared = RS:WaitForChild("Duels")
 local DuelConfig = require(Shared:WaitForChild("DuelConfig"))
 local Progression = require(Shared:WaitForChild("Progression"))
@@ -19,6 +17,7 @@ local Kit = require(script.Parent:WaitForChild("UIKit"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local CameraRig = require(script.Parent:WaitForChild("CameraRig"))
 local MenuFight = require(script.Parent:WaitForChild("MenuFight"))
 local Logo = require(script.Parent:WaitForChild("Logo"))
 
@@ -46,8 +45,9 @@ MainMenu.NewsEvery = 8 -- seconds each line of the banner stays
 local AT = {
 	Logo = { 16, 18, 220, 90 }, Tag = { 18, 98, 300, 16 }, Play = { 16, 124, 240, 56 },
 	Row = { 16, 188, 192, 28, 34 }, Tile = { 16, 294, 29, 28, 33 }, -- (the last: from one to the next)
-	News = { 18, 328, 276, 20 }, Card = { 474, 26, 148, 54 }, Party = { 474, 228, 148, 88 },
-	Plate = { 306, 320, 156, 24 }, Hint = { 474, 328, 148, 20 }, HeroX = 384, FloorY = 300,
+	News = { 18, 328, 276, 20 }, Card = { 474, 26, 148, 54 }, Party = { 474, 88, 148, 88 },
+	Plate = { 300, 324, 168, 24 }, Hint = { 474, 328, 148, 20 },
+	Ring = { 262, 632 }, -- the ground the bout has: from the menu to the right edge
 }
 local TILES, first = 0, nil
 for i, o in ipairs(MainMenu.Options) do
@@ -81,7 +81,7 @@ local function moving()
 end
 
 function MainMenu.Build(router, stage)
-	local self = { Cursor = 1, Items = {}, Enter = true, AwayK = 0, Touched = os.clock() }
+	local self = { Cursor = 1, Items = {}, Enter = true }
 	Kit.canvas(stage, 640, 360)
 	local function layer(name)
 		return Kit.place(Kit.make("Frame", { Name = name, BackgroundTransparency = 1 }, stage), 0, 0, 640, 360)
@@ -104,43 +104,37 @@ function MainMenu.Build(router, stage)
 		table.insert(self.Petals, { F = pf, X = rng:NextNumber(0, 1), Sp = rng:NextNumber(0.035, 0.08), Ph = rng:NextNumber(0, 1), Sw = rng:NextNumber(0, 6) })
 	end
 
-	-- YOUR FIGHTER: a cone of light, a platform in their colour, their aura, their name
+	-- THE BOUT: on the floor of the stage behind the menu, where the camera shows it, so it moves with the stage
 	local mid = layer("Mid")
 	self.Mid = mid
-	local cone, STRIPS = {}, 16
-	for i = 1, STRIPS do
-		local w = 44 + math.floor(100 * (i / STRIPS) + 0.5)
-		cone[i] = Kit.place(Kit.make("Frame", { Name = "Light" .. i, BackgroundTransparency = 0.93 - 0.05 * i / STRIPS }, mid), AT.HeroX - w / 2, AT.FloorY - (STRIPS - i + 1) * 17, w, 17)
+	local show = Kit.place(Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1 }, mid), 0, 0, 640, 360)
+	local function ground()
+		local v = CameraRig.Last or CameraRig.View()
+		local gui = show:FindFirstAncestorOfClass("ScreenGui")
+		local view = workspace.CurrentCamera.ViewportSize
+		local from = show.AbsolutePosition - (gui and gui.AbsolutePosition or Vector2.zero)
+		local u, out = math.max(show.AbsoluteSize.X / 640, 0.01), self.Out or 0
+		local stud = 1 / v.Step
+		local home = ((AT.Ring[1] + AT.Ring[2]) / 2 - 320) * u -- the middle of its ground, from the middle of the screen
+		return {
+			-- (it drifts with the stage; never further, while the camera still comes back from a match)
+			X = view.X / 2 + home - math.clamp(v.CenterX - (v.OriginX or 0), -2.6, 2.6) * stud - from.X,
+			Floor = view.Y / 2 + (v.CenterY - DuelConfig.Arena.FloorY) * stud - from.Y,
+			Stud = stud, Scale = v.Scale / 2,
+			Wall = math.max(3, ((AT.Ring[2] - AT.Ring[1]) / 2 + out) * u / stud - 4.5), -- (room for the camera's drift and a blade)
+		}
 	end
-	local steps = {}
-	for i, w in ipairs({ 152, 144, 128, 104 }) do
-		steps[i] = Kit.place(Kit.make("Frame", { Name = "Step" .. i }, mid), AT.HeroX - w / 2, AT.FloorY - 4 + (i - 1) * 4, w, 4)
-	end
-	local auraBox = Kit.place(Kit.make("Frame", { Name = "Aura", BackgroundTransparency = 1 }, mid), AT.HeroX - 80, 100, 160, 200)
-	self.Embers = Kit.aura(auraBox, C.Gold, 14)
-	local press = Kit.make("TextButton", { Name = "Hero", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, ZIndex = 3 }, mid)
-	press:SetAttribute("NoSkin", true)
-	Kit.place(press, AT.HeroX - 80, 116, 160, 184)
-	-- (its frame is 128 art pixels with the feet on row 120, drawn at two UI pixels each)
-	self.Hero = FighterArt.Sprite(press, router.Chosen or 1, { Name = "Fighter", Position = UDim2.fromScale(0.5, 200 / 184), Size = UDim2.fromScale(256 / 160, 256 / 184), ZIndex = 3 })
-	press.Activated:Connect(function()
-		if router.Current == "Main" then
-			UISound.Play("Select")
-			FighterArt.Taunt(self.Hero)
-		end
-	end)
-	local plate = Kit.panel(mid, { Name = "NamePlate", ZIndex = 4 })
-	Kit.place(plate, table.unpack(AT.Plate))
-	self.PlateBar = Kit.place(Kit.make("Frame", { Name = "Edge", BackgroundColor3 = C.Cyan, ZIndex = 4 }, plate), 0, 0, 4, 24)
-	self.PlateName = Kit.place(Kit.text(plate, { Name = "Who", Text = "", ZIndex = 5 }), 8, 2, 144, 10)
-	self.PlateTitle = Kit.place(Kit.text(plate, { Name = "Title", Text = "", TextColor3 = C.Dim, ZIndex = 5 }), 8, 13, 144, 9)
-
-	-- THE EXHIBITION: a real bout (MenuFight) that has the screen while nobody touches the menu
-	local show = Kit.place(Kit.make("Frame", { Name = "Showcase", BackgroundTransparency = 1, Visible = false }, stage), 100, 96, 440, 208)
-	self.Bout = MenuFight.new(show, { Plain = true })
+	self.Bout = MenuFight.new(show, { Plain = true, Map = ground })
 	self.Show = show
-	local call = Kit.place(Kit.text(show, { Name = "Tag", Text = "EXHIBITION", TextColor3 = C.Gold, ZIndex = 9 }), 120, -76, 200, 17)
-	Kit.make("UIStroke", { Color = C.Ink }, call)
+	local plate = Kit.panel(mid, { Name = "NamePlate", ZIndex = 6 })
+	Kit.place(plate, table.unpack(AT.Plate))
+	self.PlateName = Kit.place(Kit.text(plate, { Name = "Who", Text = "", ZIndex = 7 }), 2, 3, 164, 9)
+	self.PlateTitle = Kit.place(Kit.text(plate, { Name = "Title", Text = "CPU BOUT", TextColor3 = C.Gold, ZIndex = 7 }), 2, 13, 164, 9)
+	local function names(a, b)
+		self.PlateName.Text = DuelConfig.Roster[a].Name .. " VS " .. DuelConfig.Roster[b].Name
+	end
+	self.Bout.OnStart = names
+	names(self.Bout.A, self.Bout.B)
 
 	-- THE LEFT: logo, tagline, the options
 	local left, right = layer("Left"), layer("Right")
@@ -196,7 +190,7 @@ function MainMenu.Build(router, stage)
 		item.Dot, item.DotN = dot, Kit.place(Kit.text(dot, { Name = "N", Text = "", ZIndex = 9 }), 0, 2, 12, 9)
 		self.Items[i] = item
 		row.MouseEnter:Connect(function()
-			if router.Current == "Main" and self.AwayK == 0 then
+			if router.Current == "Main" then
 				self:SetCursor(i)
 			end
 		end)
@@ -216,7 +210,7 @@ function MainMenu.Build(router, stage)
 	self.NewsTag = Kit.place(Kit.text(tag, { Name = "Kind", Text = "NEWS", ZIndex = 7 }), 0, 6, 44, 9)
 	local slot = Kit.place(Kit.make("Frame", { Name = "Slot", BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 6 }, news), 48, 0, 224, 20)
 	self.NewsRow = Kit.place(Kit.make("Frame", { Name = "Row", BackgroundTransparency = 1, ZIndex = 6 }, slot), 0, 0, 224, 20)
-	self.NewsText = Kit.place(Kit.text(self.NewsRow, { Name = "Line", Text = "", TextXAlignment = LEFT, ZIndex = 7 }), 4, 5, 186, 10)
+	self.NewsText = Kit.place(Kit.text(self.NewsRow, { Name = "Line", Text = "", Face = "clean", TextXAlignment = LEFT, ZIndex = 7 }), 4, 4, 186, 12)
 	self.NewsPay = Kit.place(Kit.text(self.NewsRow, { Name = "Pay", Text = "", TextColor3 = C.Gold, TextXAlignment = RIGHT, ZIndex = 7 }), 188, 5, 34, 10)
 	self.News, self.NewsI = news, 0
 
@@ -320,20 +314,7 @@ function MainMenu.Build(router, stage)
 		if not f then
 			return
 		end
-		local accent = f.Accent or C.Cyan
-		local CharacterSelect = require(script.Parent:WaitForChild("CharacterSelect"))
-		FighterArt.Set(self.Hero, n, CharacterSelect.WornSkin and CharacterSelect.WornSkin(f.Name))
 		FighterArt.Set(self.Face, n)
-		self.PlateName.Text, self.PlateTitle.Text = f.Name, string.upper(f.Title or "")
-		self.PlateBar.BackgroundColor3 = accent
-		for i, s in ipairs(steps) do
-			s.BackgroundColor3 = i == 1 and Theme.Light(accent) or accent:Lerp(C.Ink, (i - 2) * 0.22)
-		end
-		for _, s in ipairs(cone) do
-			s.BackgroundColor3 = accent:Lerp(C.Paper, 0.35)
-		end
-		self.Embers:SetColor(accent)
-		self.Accent = accent
 		self:ShowParty(self.Snap)
 	end
 
@@ -397,6 +378,7 @@ function MainMenu.Build(router, stage)
 		end
 		self.NewsI = self.NewsI % #lines + 1
 		local l = lines[self.NewsI]
+		Kit.place(self.NewsText, 4, 4, l[3] == "" and 218 or 182, 12)
 		self.NewsTag.Text, self.NewsText.Text, self.NewsPay.Text = l[1], l[2], l[3]
 		local col = l[1] == "DAILY" and C.Ember or l[1] == "PASS" and C.Gold or Theme.Fill(C.Red)
 		self.NewsTagPlate.BackgroundColor3, self.NewsTag.TextColor3 = col, Theme.On(col)
@@ -448,24 +430,10 @@ function MainMenu.Build(router, stage)
 		self:SetFighter(router.Chosen)
 		self:SetCursor(self.Cursor, true)
 		self:RefreshCard()
-		self:Wake()
 		self.Enter = true -- the entrance plays from the next frame
 	end
 
-	function self:Wake() -- somebody is there: the menu comes back
-		self.Touched = os.clock()
-		if self.Away then
-			self.Away = false
-			UISound.Play("Back")
-			return true
-		end
-		return false
-	end
-
 	function self:OnKey(k)
-		if self:Wake() then
-			return
-		end
 		local K = Enum.KeyCode
 		local tile = self.Items[self.Cursor].Tile
 		if tile and (k == K.W or k == K.Up or k == K.DPadUp) then -- (up from the strip: back to the last row)
@@ -482,15 +450,6 @@ function MainMenu.Build(router, stage)
 			self:Activate()
 		end
 	end
-	local function touched(io)
-		local t = io.UserInputType
-		if router.Current == "Main" and (t == Enum.UserInputType.MouseMovement or t == Enum.UserInputType.Touch or t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.MouseButton2) then
-			self:Wake()
-		end
-	end
-	UIS.InputBegan:Connect(touched)
-	UIS.InputChanged:Connect(touched)
-
 	-- LAYOUT: on a window wider than 16:9 the left and right columns move out to its edges (at most 120 UI pixels)
 	function self:Layout()
 		local st, all = stage.AbsoluteSize, stage.Parent and stage.Parent.AbsoluteSize or stage.AbsoluteSize
@@ -501,12 +460,11 @@ function MainMenu.Build(router, stage)
 		local u = math.max(st.X / 640, 0.01)
 		self.Out = math.floor(math.clamp((all.X - st.X) / 2 / u, 0, 120))
 		self.Down = math.max(0, (all.Y - st.Y) / 2 / u) + 8 -- (so far below the canvas a thing is off the screen)
-		self.Embers:SetPixel(math.max(1, math.floor(2 * u)))
 		hint.Visible = not Kit.TouchOnly()
 	end
 
 	-- ENTRANCE: the logo slams in (a small shake, sparks), the options slide in one after another, the card and the
-	-- party come from the right. AMBIENT: the logo's shine every 5 s, PLAY's pulse, stars, petals, the aura.
+	-- party come from the right. AMBIENT: the logo's shine every 5 s, PLAY's pulse, stars, petals, the bout.
 	function self:Step(now)
 		self:Layout()
 		local move = moving()
@@ -517,25 +475,12 @@ function MainMenu.Build(router, stage)
 		end
 		local e = now - (self.T0 or now - 10)
 
-		-- nobody there: the menu slides off, the exhibition has the screen
-		if not self.Away and now - self.Touched > Motion.Away and move and not (router.Busy or router.Over and router.Over:FindFirstChild("QueueBox") and router.Over.QueueBox.Visible) then
-			self.Away = true
-			self.Bout:Start()
-		end
-		local want = self.Away and 1 or 0
-		if self.AwayK ~= want then
-			local dt = math.clamp(now - (self.LastStep or now), 0, 1)
-			self.AwayK = want > self.AwayK and math.min(1, self.AwayK + dt / Motion.Long) or math.max(0, self.AwayK - dt / Motion.Medium)
-		end
-		self.LastStep = now
-		local off = math.floor(ease(self.AwayK) * 330 + 0.5)
 		local side = math.floor((1 - back((e - 0.45) / Motion.Long)) * 60 + 0.5)
-		Kit.place(left, -self.Out - off, 0, 640, 360)
-		Kit.place(right, self.Out + off + math.max(0, side), 0, 640, 360)
-		mid.Visible, left.Visible, right.Visible = self.AwayK < 0.5, self.AwayK < 1, self.AwayK < 1 and e > 0.3
-		shade.Visible = self.AwayK == 0
-		show.Visible = self.AwayK >= 0.5
-		if show.Visible then
+		Kit.place(left, -self.Out, 0, 640, 360)
+		Kit.place(right, self.Out + math.max(0, side), 0, 640, 360)
+		right.Visible = e > 0.3
+		if move or not self.BoutDrawn then -- (MENU MOTION STILL: a still picture of it)
+			self.BoutDrawn = true
 			self.Bout:Step(now)
 		end
 
@@ -601,9 +546,6 @@ function MainMenu.Build(router, stage)
 			return
 		end
 		Logo.Step(logo, now)
-		if mid.Visible then
-			self.Embers:Step(now)
-		end
 		-- PLAY breathes (four steps of light)
 		local beat = math.floor((math.sin(now * 2.6) + 1) * 2) / 4
 		self.Items[1].Slant.Set(C.Red:Lerp(Color3.new(1, 1, 1), 0.12 * beat))

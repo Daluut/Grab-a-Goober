@@ -49,7 +49,7 @@ function Page:Resize(t, size) -- another size for a label (units)
 	for _, it in ipairs(self.Items) do
 		if it.O == t and it.Size ~= size then
 			it.Size = size
-			t.TextSize = math.floor(size * self.K)
+			t.TextSize = Kit.wordSize(t, math.floor(size * self.K))
 		end
 	end
 end
@@ -71,10 +71,10 @@ end
 function Page:Lay()
 	local a = self.F.AbsoluteSize
 	local head = Mobile.HeadX(self)
-	if a.X < 1 or a.Y < 1 or (self.Laid == a and self.HeadAt == head) then
+	if a.X < 1 or a.Y < 1 or (self.Laid == a and self.HeadAt == head and self.EmAt == Kit.Theme.Em) then
 		return
 	end
-	self.Laid, self.HeadAt = a, head -- (Roblox's buttons grow and shrink while you play: the microphone, the menu)
+	self.Laid, self.HeadAt, self.EmAt = a, head, Kit.Theme.Em -- (Roblox's buttons grow and shrink while you play: the microphone, the menu)
 	local k = math.min(a.X / Mobile.W, a.Y / Mobile.H)
 	self.K, self.W, self.H = k, a.X / k, a.Y / k
 	local size = { [self.F] = { self.W, self.H } }
@@ -88,7 +88,7 @@ function Page:Lay()
 		o.Position = UDim2.fromOffset(x0, y0)
 		o.Size = UDim2.fromOffset(math.floor((x + w) * k + 0.5) - x0, math.floor((y + h) * k + 0.5) - y0)
 		if it.Size then
-			o.TextSize = math.floor(it.Size * k)
+			o.TextSize = Kit.wordSize(o, math.floor(it.Size * k))
 		end
 	end
 	Kit.refit()
@@ -139,7 +139,7 @@ function Mobile.Register(name, build)
 	Mobile.Builders[name] = build
 end
 
-local hidden = setmetatable({}, { __mode = "k" }) -- [part of the regular page] = was it shown
+local hidden = Kit.Theme.Notes() -- [part of the regular page] = was it shown
 
 function Mobile.Open(name, screen, router)
 	local build = Mobile.Builders[name]
