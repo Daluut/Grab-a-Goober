@@ -40,6 +40,18 @@ def green_page(im):
     return Image.fromarray(a.astype(np.uint8), "RGBA")
 
 
+def pink_page(im):
+    """drawn on a bright magenta page ("_green": "pink"; for a fighter in green): everything whose red and blue are both
+    well over its green is page, wherever it is, and what is left loses its pink edge"""
+    a = np.array(im.convert("RGBA")).astype(int)
+    over = np.minimum(a[..., 0], a[..., 2]) - a[..., 1]
+    a[..., 3] = np.where(over > 70, 0, a[..., 3])
+    edge = np.clip(over, 0, None)
+    a[..., 0] -= edge
+    a[..., 2] -= edge
+    return Image.fromarray(a.clip(0, 255).astype(np.uint8), "RGBA")
+
+
 def red_thread(im):
     """"_green": "thread" = red drawn on the green page (a thread, the edge of a slash): red and green mixed is olive, so
     what is a third red or more is red again, and what is only a thread is made a pixel wider, or it would not survive"""
@@ -77,7 +89,7 @@ def dark_top(fr):
 def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(), squeeze=(), cells=None, pockets=(), page=None, green=False):
     im = Image.open(path).convert("RGBA")
     if green:
-        im = green_page(red_thread(im) if green == "thread" else im)
+        im = pink_page(im) if green == "pink" else green_page(red_thread(im) if green == "thread" else im)
     a = np.array(im).astype(float)
     if (a[..., 3] == 255).all():
         # no transparency: a white page or a painted-in checkerboard. Clear the light greys reached from the edge,

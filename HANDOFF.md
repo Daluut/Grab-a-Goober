@@ -118,6 +118,8 @@ Order and state (each finished screen is one commit, pictures in `screenshots/`,
   Her new kit goes in WITH the art. Q PAPER CRANE (a `Shot` that flies out and comes back, may hit both ways, eats one enemy projectile; the server needs a returning shot), E BELL CORD (a short `Shot` that `Marks`,
   then she flies in to them and a palm lands), ultimate RINGING BELLS (slaps a paper charm on them, a giant bronze bell drops over them (drawn by the game, PixelFx), she strikes it, the last double palm bursts it).
   Hits by pose: ability_1 4 and 7 (the catch), ability_2 3 and 7, ult_loop 1, 3, 5, 8. LOTUS PALM, her counter, and CHARM TOSS go: the counter tests then need a made-up fighter.
+  Strips 1 to 10 are in `assets/duels/source/user/lin/` (ability_1 and _2 from the first set she was drawn in, ult_* from the second). `"_green": "pink"` in her `import.json`
+  keys the magenta page. Still to do when all 33 are there: the gold rings and slashes come out coral at the edge, turn them gold; light_1 pose 4 leans back with both feet off, use pose 2; light_2 pose 4 has a loose charm.
   Files to come: `fighter_10_new_1` to `_3`, `pictures_10`.
 - The twelve designs are pictures in `docs/ui/` (principles: `docs/ui/README.md`; drawn by `tools/ui_design.py`). Built.
 - The same twelve screens as editable layers in Figma: https://www.figma.com/design/ebFb9C1Qu5SoWYpQP6hmyG
