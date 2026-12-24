@@ -134,6 +134,7 @@ function UiCheck.Scan(root, opts)
 		if slab then
 			solids = table.clone(solids)
 			table.insert(solids, slab)
+			back = o.BackgroundColor3 -- (its colour is what its words lie on)
 		end
 		for _, c in ipairs(o:GetChildren()) do
 			if c:IsA("GuiObject") and c ~= slab then
