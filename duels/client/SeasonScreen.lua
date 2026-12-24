@@ -56,7 +56,7 @@ function SeasonScreen.Left(now)
 end
 
 local function leftText()
-	return "ENDS IN " .. SeasonScreen.Left() .. "  (" .. string.upper(os.date("!%d %b", COS.SeasonEnds(S))) .. ")"
+	return SeasonScreen.Left() .. " LEFT (" .. string.upper(os.date("!%d %b", COS.SeasonEnds(S))) .. ")"
 end
 
 local function button(parent, name, label, props, color)

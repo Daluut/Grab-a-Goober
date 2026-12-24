@@ -979,9 +979,9 @@ function Menu.Init(remote)
 				local mine = MatchLink.Fighter(player:GetAttribute("Slot") or 0)
 				MoveList.Step(now, mine and mine:GetAttribute("FighterId") or Menu.Chosen, mine and mine:GetAttribute("Skin") ~= "" and mine:GetAttribute("Skin") or nil)
 			end
-			-- the key line: your first two matches, then only if you want it (SETTINGS)
+			-- the key line: your first two matches, after that they are in PAUSE
 			local d = Menu.Data
-			CombatHud.Keys.Visible = not CombatHud.Touch and (CombatHud.Hints or not d or (d.Wins or 0) + (d.Losses or 0) < 2)
+			CombatHud.Keys.Visible = not CombatHud.Touch and (not d or (d.Wins or 0) + (d.Losses or 0) < 2)
 		end
 		Cutscene.Gui().Enabled = Menu.Current == "Game"
 		QueueBox.Step()

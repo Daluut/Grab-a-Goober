@@ -70,6 +70,7 @@ function ReportScreen.Show()
 	ui.Answer.Text = #ReportScreen.People == 0 and "PLAY AN ONLINE MATCH FIRST" or ""
 	mark()
 	ui.Veil.Visible = true
+	ui.Note.TextSize = math.floor((Kit.Compact() and 15 or 10) * Kit.Theme.U + 0.5) -- (what a player types stays one size)
 	UISound.Play("Confirm")
 end
 
@@ -147,7 +148,7 @@ function ReportScreen.Build(gui, remote)
 			mark()
 		end)
 	end
-	ui.Note = Kit.make("TextBox", { Name = "Note", Text = "", PlaceholderText = "ADD A SHORT NOTE (OPTIONAL)", ClearTextOnFocus = false, TextWrapped = true, TextSize = 16, Font = Enum.Font.Arcade, TextColor3 = C.Paper, PlaceholderColor3 = C.Dim, BackgroundColor3 = C.Ink, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.665), Size = UDim2.fromScale(0.92, 0.1), ZIndex = 52 }, box)
+	ui.Note = Kit.field(Kit.make("TextBox", { Name = "Note", Text = "", PlaceholderText = "ADD A SHORT NOTE (OPTIONAL)", ClearTextOnFocus = false, TextWrapped = true, TextSize = 16, Font = Enum.Font.Arcade, TextColor3 = C.Paper, PlaceholderColor3 = C.Dim, BackgroundColor3 = C.Ink, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.665), Size = UDim2.fromScale(0.92, 0.1), ZIndex = 52 }, box))
 	Kit.make("UIStroke", { Color = C.Plum, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, ui.Note)
 	Kit.make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, ui.Note)
 	ui.Note:GetPropertyChangedSignal("Text"):Connect(function()

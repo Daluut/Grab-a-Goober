@@ -332,7 +332,7 @@ Phone.Specs = {
 		Put = {
 			title("Title", 200), back(),
 			{ "Out", 0, 0, 624, 298, In = "Lobby", Kids = {
-				CreateHelp = { 10, 76, 290, 40, Wrap = true }, JoinTitle = { 324, 0, 290, 18 }, CodeBox = { 324, 24, 160, 48 }, Rules = { 10, 140, 604, 100, Wrap = true } } },
+				CreateHelp = { 10, 76, 290, 40, Wrap = true }, JoinTitle = { 324, 3, 290, 16 }, CodeBox = { 324, 24, 160, 48 }, Rules = { 10, 140, 604, 100, Wrap = true } } },
 			{ "Out.Btn_CREATE", 10, 16, 290, 56 }, { "Out.Btn_JOIN", 494, 24, 120, 48 },
 			{ "In", 0, 0, 624, 850, In = "Lobby" },
 			{ "In.CodeBar", 0, 0, 400, 56, Kids = { CodeKey = { 6, 20, 62, 16, Left = true }, Code = { 72, 12, 94, 32, Left = true }, ModeTag = { 166, 16, 54, 24 } } }, { "In.CodeBar.Btn_INVITEFRIENDS", 226, 4, 170, 48 },
@@ -446,7 +446,13 @@ local function build(name, frame, spec, desk)
 			S.Fixed[rule] = box
 		end
 	end
-	for _, path in ipairs(spec.Away or {}) do
+	local away = table.clone(spec.Away or {})
+	if not desk then -- (a phone's header is only its words: no red mark beside them, no line under them)
+		table.insert(away, "TitleSlab")
+		table.insert(away, "Rule")
+		table.insert(away, "Btn_BACK.Icon")
+	end
+	for _, path in ipairs(away) do
 		for _, o in ipairs(resolve(box, path)) do
 			keep(o)
 			table.insert(S.Away, o)

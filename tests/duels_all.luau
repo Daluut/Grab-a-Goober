@@ -22602,7 +22602,7 @@ local function buildSide(top, slot)
 	s.ComboPlate.Visible = false
 	s.ComboCall = Kit.text(s.Combo, { ZIndex = 2, Name = "Callout", Text = "", TextColor3 = C.Cyan, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.76), Size = UDim2.fromScale(0.9, 0.22), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	-- fight text: fixed sizes, worked out from the longest thing each label ever says
-	for t, n in pairs({ [s.CpuTag] = 3, [s.StateTag] = 8, [s.Name] = 6, [s.Call] = 12, [s.KoPct] = 4, [s.ComboHits] = 7, [s.ComboDmg] = 7, [s.ComboCall] = 12 }) do
+	for t, n in pairs({ [s.CpuTag] = 3, [s.StateTag] = 8, [s.Name] = 8, [s.Call] = 12, [s.KoPct] = 4, [s.ComboHits] = 7, [s.ComboDmg] = 7, [s.ComboCall] = 12 }) do
 		Kit.fixed(t, n)
 	end
 	Kit.fixed(s.MeterText)
@@ -29978,6 +29978,7 @@ function MapSelect.Build(router, stage, net)
 	end
 
 	function self:OnShow(intent)
+		hint.Visible = not Kit.TouchOnly() -- (keys, so only where there are keys)
 		self.Intent = intent == "trainvs" and "trainvs" or "cpuvs"
 		self.Locked = false
 		self.Was = ArenaView.MapId()
@@ -31777,9 +31778,9 @@ function Menu.Init(remote)
 				local mine = MatchLink.Fighter(player:GetAttribute("Slot") or 0)
 				MoveList.Step(now, mine and mine:GetAttribute("FighterId") or Menu.Chosen, mine and mine:GetAttribute("Skin") ~= "" and mine:GetAttribute("Skin") or nil)
 			end
-			-- the key line: your first two matches, then only if you want it (SETTINGS)
+			-- the key line: your first two matches, after that they are in PAUSE
 			local d = Menu.Data
-			CombatHud.Keys.Visible = not CombatHud.Touch and (CombatHud.Hints or not d or (d.Wins or 0) + (d.Losses or 0) < 2)
+			CombatHud.Keys.Visible = not CombatHud.Touch and (not d or (d.Wins or 0) + (d.Losses or 0) < 2)
 		end
 		Cutscene.Gui().Enabled = Menu.Current == "Game"
 		QueueBox.Step()
@@ -34133,7 +34134,7 @@ function PartyScreen.Build(r, stage, remote)
 	Kit.text(out, { Name = "CreateHelp", Text = "GET A CODE, THEN INVITE YOUR FRIENDS", TextColor3 = C.Dim, Position = UDim2.fromScale(0.08, 0.37), Size = UDim2.fromScale(0.38, 0.06) })
 	Kit.text(out, { Name = "JoinTitle", Text = "HAVE A CODE?", TextColor3 = SIDE[1], Position = UDim2.fromScale(0.54, 0.06), Size = UDim2.fromScale(0.38, 0.07) })
 	local field = Kit.make("TextBox", { Name = "CodeBox", Text = "", PlaceholderText = "CODE", ClearTextOnFocus = false, Font = Enum.Font.GothamBold, TextScaled = true, TextColor3 = C.Paper, PlaceholderColor3 = C.Dim, BackgroundColor3 = BLACK, Position = UDim2.fromScale(0.54, 0.16), Size = UDim2.fromScale(0.24, 0.16) }, out)
-	Kit.make("UIStroke", { Color = SIDE[1], Thickness = 2 }, field)
+	Kit.make("UIStroke", { Color = SIDE[1], Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, field)
 	ui.CodeBox = field
 	local join = button(out, "JOIN", "JOIN", UDim2.fromScale(0.8, 0.16), UDim2.fromScale(0.14, 0.16), C.Plum)
 	Kit.text(out, { Name = "Rules", Text = "PLAY EACH OTHER, OR GO ONLINE TOGETHER IN CASUAL AND RANKED 2V2.  A PRIVATE MATCH IS FOR FUN: EMPTY 2V2 SEATS ARE CPU FIGHTERS, AND THERE ARE NO REWARDS.", TextColor3 = C.Dim, TextWrapped = true, Position = UDim2.fromScale(0.08, 0.62), Size = UDim2.fromScale(0.84, 0.12) })
@@ -34261,7 +34262,7 @@ function PartyScreen.Build(r, stage, remote)
 	-- players on this server
 	local list = Kit.make("Frame", { Name = "Server", BackgroundColor3 = BLACK, BackgroundTransparency = 0.35, Position = UDim2.fromScale(0.68, 0.15), Size = UDim2.fromScale(0.32, 0.55) }, inn)
 	Kit.make("UIStroke", { Color = VIOLET, Thickness = 1, Transparency = 0.5 }, list)
-	Kit.text(list, { Name = "Title", Text = "ON THIS SERVER", TextColor3 = VIOLET, Position = UDim2.fromScale(0.04, 0.04), Size = UDim2.fromScale(0.92, 0.08) })
+	Kit.text(list, { Name = "Title", Text = "ON THIS SERVER", TextColor3 = C.Paper, Position = UDim2.fromScale(0.04, 0.04), Size = UDim2.fromScale(0.92, 0.08) })
 	ui.NoOne = Kit.text(list, { Name = "NoOne", Text = "NOBODY ELSE HERE YET: USE INVITE FRIENDS OR SHARE THE CODE", TextWrapped = true, TextColor3 = C.Dim, Position = UDim2.fromScale(0.06, 0.3), Size = UDim2.fromScale(0.88, 0.2) })
 	ui.Rows = {}
 	for i = 1, LIST_ROWS do
@@ -34647,7 +34648,7 @@ Phone.Specs = {
 		Put = {
 			title("Title", 200), back(),
 			{ "Out", 0, 0, 624, 298, In = "Lobby", Kids = {
-				CreateHelp = { 10, 76, 290, 40, Wrap = true }, JoinTitle = { 324, 0, 290, 18 }, CodeBox = { 324, 24, 160, 48 }, Rules = { 10, 140, 604, 100, Wrap = true } } },
+				CreateHelp = { 10, 76, 290, 40, Wrap = true }, JoinTitle = { 324, 3, 290, 16 }, CodeBox = { 324, 24, 160, 48 }, Rules = { 10, 140, 604, 100, Wrap = true } } },
 			{ "Out.Btn_CREATE", 10, 16, 290, 56 }, { "Out.Btn_JOIN", 494, 24, 120, 48 },
 			{ "In", 0, 0, 624, 850, In = "Lobby" },
 			{ "In.CodeBar", 0, 0, 400, 56, Kids = { CodeKey = { 6, 20, 62, 16, Left = true }, Code = { 72, 12, 94, 32, Left = true }, ModeTag = { 166, 16, 54, 24 } } }, { "In.CodeBar.Btn_INVITEFRIENDS", 226, 4, 170, 48 },
@@ -34761,7 +34762,13 @@ local function build(name, frame, spec, desk)
 			S.Fixed[rule] = box
 		end
 	end
-	for _, path in ipairs(spec.Away or {}) do
+	local away = table.clone(spec.Away or {})
+	if not desk then -- (a phone's header is only its words: no red mark beside them, no line under them)
+		table.insert(away, "TitleSlab")
+		table.insert(away, "Rule")
+		table.insert(away, "Btn_BACK.Icon")
+	end
+	for _, path in ipairs(away) do
 		for _, o in ipairs(resolve(box, path)) do
 			keep(o)
 			table.insert(S.Away, o)
@@ -38494,6 +38501,7 @@ function ReportScreen.Show()
 	ui.Answer.Text = #ReportScreen.People == 0 and "PLAY AN ONLINE MATCH FIRST" or ""
 	mark()
 	ui.Veil.Visible = true
+	ui.Note.TextSize = math.floor((Kit.Compact() and 15 or 10) * Kit.Theme.U + 0.5) -- (what a player types stays one size)
 	UISound.Play("Confirm")
 end
 
@@ -38571,7 +38579,7 @@ function ReportScreen.Build(gui, remote)
 			mark()
 		end)
 	end
-	ui.Note = Kit.make("TextBox", { Name = "Note", Text = "", PlaceholderText = "ADD A SHORT NOTE (OPTIONAL)", ClearTextOnFocus = false, TextWrapped = true, TextSize = 16, Font = Enum.Font.Arcade, TextColor3 = C.Paper, PlaceholderColor3 = C.Dim, BackgroundColor3 = C.Ink, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.665), Size = UDim2.fromScale(0.92, 0.1), ZIndex = 52 }, box)
+	ui.Note = Kit.field(Kit.make("TextBox", { Name = "Note", Text = "", PlaceholderText = "ADD A SHORT NOTE (OPTIONAL)", ClearTextOnFocus = false, TextWrapped = true, TextSize = 16, Font = Enum.Font.Arcade, TextColor3 = C.Paper, PlaceholderColor3 = C.Dim, BackgroundColor3 = C.Ink, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.665), Size = UDim2.fromScale(0.92, 0.1), ZIndex = 52 }, box))
 	Kit.make("UIStroke", { Color = C.Plum, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, ui.Note)
 	Kit.make("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, ui.Note)
 	ui.Note:GetPropertyChangedSignal("Text"):Connect(function()
@@ -39312,7 +39320,7 @@ function SeasonScreen.Left(now)
 end
 
 local function leftText()
-	return "ENDS IN " .. SeasonScreen.Left() .. "  (" .. string.upper(os.date("!%d %b", COS.SeasonEnds(S))) .. ")"
+	return SeasonScreen.Left() .. " LEFT (" .. string.upper(os.date("!%d %b", COS.SeasonEnds(S))) .. ")"
 end
 
 local function button(parent, name, label, props, color)
@@ -41455,7 +41463,7 @@ function ShopScreen.Build(r, stage, remote)
 	ui.Action.Activated:Connect(function()
 		act(ui.Selected)
 	end)
-	Kit.text(box, { Name = "Foot", Text = "COSMETICS ONLY: NOTHING HERE CHANGES A FIGHT  /  NO RANDOM REWARDS  /  BKSP TO CLOSE", TextColor3 = MUTED, Position = UDim2.fromScale(0.19, 0.95), Size = UDim2.fromScale(0.79, 0.026) })
+	Kit.text(box, { Name = "Foot", Text = "COSMETICS ONLY: NOTHING HERE CHANGES A FIGHT  /  NO RANDOM REWARDS", TextColor3 = MUTED, Position = UDim2.fromScale(0.19, 0.95), Size = UDim2.fromScale(0.79, 0.026) })
 	-- CLOSE: the red X on the top-right corner (Backspace / B too; Esc is Roblox's own menu)
 	local back = button(box, "Btn_BACK", "X", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.98, 0.017), Size = UDim2.fromScale(0.058, 0.062), ZIndex = 6 }, SLATE)
 	for _, d in ipairs(back:GetDescendants()) do -- Studio sorts ZIndex across the screen: all above the red face
@@ -52896,7 +52904,7 @@ do
 	local function cell(lv, track)
 		return SeasonC.Cell(lv, track)
 	end
-	check(MenuC.Current == "Season" and S.Name:find(sbox.Title.Text, 1, true) and sbox.Left.Text:find("ENDS IN 3D", 1, true) and sbox.Left.Text:find("%d%d %u%u%u") and sbox.Level.Text == "TIER 2 / " .. S.Levels, "SEASON: name, time left and the end date, tier")
+	check(MenuC.Current == "Season" and S.Name:find(sbox.Title.Text, 1, true) and sbox.Left.Text:find("3D", 1, true) and sbox.Left.Text:find("LEFT", 1, true) and sbox.Left.Text:find("%d%d %u%u%u") and sbox.Level.Text == "TIER 2 / " .. S.Levels, "SEASON: name, time left and the end date, tier")
 	check(cell(1, "Free").Edge.Color ~= cell(4, "Free").Edge.Color and not cell(1, "Free").Shade.Visible and cell(4, "Free").Shade.Visible and cell(1, "Premium").Lock.Visible, "reached rewards can be claimed; premium shows its lock; later tiers are dimmed")
 	check(sbox.PremiumNote.Text == "PREMIUM: NOT ON SALE YET" and not sbox.Btn_PREMIUM.Visible and not sbox.Btn_SKIP.Visible, "premium and tier skip with product id 0: said so, no buttons")
 	S.PremiumProduct.Id = 7002

@@ -1016,7 +1016,7 @@ function ShopScreen.Build(r, stage, remote)
 	ui.Action.Activated:Connect(function()
 		act(ui.Selected)
 	end)
-	Kit.text(box, { Name = "Foot", Text = "COSMETICS ONLY: NOTHING HERE CHANGES A FIGHT  /  NO RANDOM REWARDS  /  BKSP TO CLOSE", TextColor3 = MUTED, Position = UDim2.fromScale(0.19, 0.95), Size = UDim2.fromScale(0.79, 0.026) })
+	Kit.text(box, { Name = "Foot", Text = "COSMETICS ONLY: NOTHING HERE CHANGES A FIGHT  /  NO RANDOM REWARDS", TextColor3 = MUTED, Position = UDim2.fromScale(0.19, 0.95), Size = UDim2.fromScale(0.79, 0.026) })
 	-- CLOSE: the red X on the top-right corner (Backspace / B too; Esc is Roblox's own menu)
 	local back = button(box, "Btn_BACK", "X", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.98, 0.017), Size = UDim2.fromScale(0.058, 0.062), ZIndex = 6 }, SLATE)
 	for _, d in ipairs(back:GetDescendants()) do -- Studio sorts ZIndex across the screen: all above the red face

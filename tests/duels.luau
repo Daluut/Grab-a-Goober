@@ -6687,7 +6687,7 @@ do
 	local function cell(lv, track)
 		return SeasonC.Cell(lv, track)
 	end
-	check(MenuC.Current == "Season" and S.Name:find(sbox.Title.Text, 1, true) and sbox.Left.Text:find("ENDS IN 3D", 1, true) and sbox.Left.Text:find("%d%d %u%u%u") and sbox.Level.Text == "TIER 2 / " .. S.Levels, "SEASON: name, time left and the end date, tier")
+	check(MenuC.Current == "Season" and S.Name:find(sbox.Title.Text, 1, true) and sbox.Left.Text:find("3D", 1, true) and sbox.Left.Text:find("LEFT", 1, true) and sbox.Left.Text:find("%d%d %u%u%u") and sbox.Level.Text == "TIER 2 / " .. S.Levels, "SEASON: name, time left and the end date, tier")
 	check(cell(1, "Free").Edge.Color ~= cell(4, "Free").Edge.Color and not cell(1, "Free").Shade.Visible and cell(4, "Free").Shade.Visible and cell(1, "Premium").Lock.Visible, "reached rewards can be claimed; premium shows its lock; later tiers are dimmed")
 	check(sbox.PremiumNote.Text == "PREMIUM: NOT ON SALE YET" and not sbox.Btn_PREMIUM.Visible and not sbox.Btn_SKIP.Visible, "premium and tier skip with product id 0: said so, no buttons")
 	S.PremiumProduct.Id = 7002

@@ -225,6 +225,7 @@ function MapSelect.Build(router, stage, net)
 	end
 
 	function self:OnShow(intent)
+		hint.Visible = not Kit.TouchOnly() -- (keys, so only where there are keys)
 		self.Intent = intent == "trainvs" and "trainvs" or "cpuvs"
 		self.Locked = false
 		self.Was = ArenaView.MapId()

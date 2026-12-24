@@ -232,7 +232,7 @@ local function buildSide(top, slot)
 	s.ComboPlate.Visible = false
 	s.ComboCall = Kit.text(s.Combo, { ZIndex = 2, Name = "Callout", Text = "", TextColor3 = C.Cyan, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.76), Size = UDim2.fromScale(0.9, 0.22), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	-- fight text: fixed sizes, worked out from the longest thing each label ever says
-	for t, n in pairs({ [s.CpuTag] = 3, [s.StateTag] = 8, [s.Name] = 6, [s.Call] = 12, [s.KoPct] = 4, [s.ComboHits] = 7, [s.ComboDmg] = 7, [s.ComboCall] = 12 }) do
+	for t, n in pairs({ [s.CpuTag] = 3, [s.StateTag] = 8, [s.Name] = 8, [s.Call] = 12, [s.KoPct] = 4, [s.ComboHits] = 7, [s.ComboDmg] = 7, [s.ComboCall] = 12 }) do
 		Kit.fixed(t, n)
 	end
 	Kit.fixed(s.MeterText)

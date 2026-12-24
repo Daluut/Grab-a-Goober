@@ -71,6 +71,11 @@ local function touchDevice(dev)
 		E.__STEP(name == "Credits" and 6 or 0.8)
 		shot(dev[4] .. name:lower())
 	end
+	env.require(cfolder.Toast).Show("+150 COINS: MISSION DONE")
+	E.__STEP(0.3)
+	shot(dev[4] .. "toast")
+	E.__STEP(4)
+	go("Party")
 	send(p1, "PartyCreate")
 	E.__STEP(0.4)
 	shot(dev[4] .. "partyin")
@@ -1340,6 +1345,11 @@ scene("fair play windows", function()
 	CF.Ask({ Title = "LEAVE THE MATCH?", Text = "LEAVING NOW COUNTS AS A LOSS AND GIVES A 5-MINUTE COOLDOWN. LEAVE?", Yes = "LEAVE", No = "KEEP FIGHTING" }, function() end)
 	E.__STEP(0.1)
 	shot("84_confirm")
+	for _, t in ipairs({ { "Reward", "+150 COINS: MISSION DONE" }, { "Good", "SAIYANBOSSMAN JOINED YOUR PARTY" }, { "Warn", "YOU ARE IN A FIGHT. FINISH IT FIRST" }, { "Bad", "NOT ENOUGH COINS" } }) do
+		env.require(cfolder.Toast).Show(t[2], 3, t[1])
+		E.__STEP(0.3)
+		shot("84_toast_" .. t[1]:lower())
+	end
 	CF.Close()
 end)
 

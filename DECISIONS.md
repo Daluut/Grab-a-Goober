@@ -7,7 +7,7 @@ Newest screens at the bottom. Each one can be undone; the last words of an entry
 - **Nothing was seen in Roblox Studio.** This job ran in the cloud without Studio. Every picture comes from the test renderer, which
   draws the real UI code but not the real engine. Buttons lift by a negative `UIPadding`: check that in Studio. Undo: `Theme.Dress`.
 - **No place version was saved.** That needs Studio. Every screen is a git commit instead (`UI: <screen> done`).
-- **Nothing was pushed.** As you asked. All commits exist only in the cloud session until you say "push".
+- **Pushed only when you said so**, never by itself.
 - **Your own two colours are a little deeper under words** (`Theme.Fill`): white text on the pure red or blue is hard to read.
 - **The phone Home keeps its grid of buttons**, not one column: you asked earlier for a page that fills the whole phone.
 
@@ -46,8 +46,8 @@ Newest screens at the bottom. Each one can be undone; the last words of an entry
 - Portraits fill their frame and are cut by it, at a whole-number scale (they were tiny). COUNTER, GRAB, BREAK and so on stamp in the
   middle of that side's half, not in the middle of the screen: both players can get one at the same moment.
 - Ranks show beside the name only online, and only for a player who has a rank.
-- The key line shows in your first two matches (your wins + losses). The switch in SETTINGS brings it back, but only until you leave:
-  saving it needs a new field on the server, and this job may not touch the server. **Not sure**: say if you want it saved.
+- The key line shows in your first two matches (your wins + losses). After that the keys are in PAUSE. No switch for it in SETTINGS:
+  it could not be saved without a new field on the server, and this job may not touch the server. **Not sure**: say if you want one.
 - There is no revive bar: 2V2 has no reviving.
 
 ## Results
@@ -67,3 +67,19 @@ Newest screens at the bottom. Each one can be undone; the last words of an entry
 ## Versus and round stamps
 - VS, ROUND, FIGHT!, K.O., PERFECT, TIME and DRAW are drawn in blocks (`PixelWord.lua`), because Roblox stops words at size 100.
 - Ranks stand in the top corners, so the rivals' line never covers them. 2V2 shows only the two names a side, with no title line.
+
+## Loading and title
+- A small loading screen of our own (`duels/first`) shows before Roblox's: a lantern that fills with the real progress. It leaves by
+  itself after 45 seconds, so a failed picture can never lock anyone out. The title can be pressed away after 2.5 seconds.
+
+## Map select
+- The stage you point at is the page's background, live, with the two fighters on its floor. On squarer screens the fighters are hidden.
+- No voting (the server has none) and no line about hazards (no stage has any).
+
+## Tidy pass
+- "NOT UPLOADED YET: 32 SOUNDS" in SETTINGS is shown to you only, never to players.
+- The battle pass says "35D 23H LEFT (20 DEC)": the longer line ran into the season's name.
+- Tutorial: six lanterns, one for each of its six steps.
+- Toasts leave after 3 seconds and only one shows at a time: a new one takes the old one's place.
+- Party: no ready ticks (the server has none).
+- Phones: a page's title is only its words, without the red mark, and keyboard hints never show on touch screens.
