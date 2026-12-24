@@ -15,7 +15,7 @@ P
 export -f one
 if [ "$1" = film ]; then
 	python3 tests/build_duels.py > /dev/null
-	tr '\n' '\0' < $T/jobs.txt | xargs -0 -P4 -I{} bash -c 'l="$1"; one "${l%%|*}" "${l#*|}"' _ {}
+	tr '\n' '\0' < $T/${2:-jobs.txt} | xargs -0 -P4 -I{} bash -c 'l="$1"; one "${l%%|*}" "${l#*|}"' _ {}
 	xz -dc $T/comeback.jsonl.xz > $F/c2.jsonl # Short 1's match: every new film of it goes another way, so this one is kept
 	exit
 fi

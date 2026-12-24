@@ -9,8 +9,3 @@ Save each one as `assets/fighters/marlo/marlo_<animation>.png` (one horizontal s
 
 ## Cutscene art
 
-- `marlo_portrait_full.png`, 256 x 256
-- `marlo_portrait_hurt.png`, 256 x 256
-- `marlo_bust_ult.png`, 256 x 256
-- `marlo_eyes_closeup.png`, 256 x 64
-- `marlo_name_card.png`, 320 x 64

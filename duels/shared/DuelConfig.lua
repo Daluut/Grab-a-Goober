@@ -39,6 +39,7 @@ DuelConfig.Art = {
 		[11] = { Id = 101887150096744 }, -- pictures_11.png
 		[16] = { Id = 123190414424538 }, -- pictures_16.png
 		[13] = { Id = 0 }, -- pictures_13.png, not uploaded yet: PIP's small face shows until then
+		[7] = { Id = 0 }, -- pictures_07.png, not uploaded yet: MARLO's small face shows until then
 		[17] = { Id = 0 }, -- pictures_17.png, not uploaded yet: VESPER's small face shows until then
 	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }

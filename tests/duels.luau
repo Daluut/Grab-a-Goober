@@ -5280,6 +5280,13 @@ do
 	pip.Id = 786
 	check(DuelConfig.Picture(13, "Bust") == 786 and DuelConfig.Picture(13, "Hurt") == 786 and DuelConfig.Picture(13, "Eyes") == 786, "...and all five once they are")
 	pip.Id = pipWas
+	local marlo = DuelConfig.Art.Pictures[7]
+	local marloWas = marlo.Id
+	marlo.Id = 0
+	check(DuelConfig.Picture(7, "Bust") == nil, "MARLO's pictures not uploaded: the small face stays")
+	marlo.Id = 787
+	check(DuelConfig.Picture(7, "Bust") == 787 and DuelConfig.Picture(7, "Hurt") == 787 and DuelConfig.Picture(7, "Eyes") == 787, "...and all five once they are")
+	marlo.Id = marloWas
 	local vesper = DuelConfig.Art.Pictures[17]
 	local vesperWas = vesper.Id
 	vesper.Id = 0

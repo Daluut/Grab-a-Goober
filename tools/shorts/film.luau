@@ -1,6 +1,24 @@
 local UISs = E.game:GetService("UserInputService")
 local SparS = env.require(sfolder.Sparring)
 local START = 0
+-- the art as it will be: sheets that wait for their upload are drawn from the files (tests/shots.py asset_map); `then_` = the look
+-- every fighter had before the new art
+local function art(then_)
+	for n, v in pairs(DuelConfig.Art.V2) do
+		if v.New then
+			for i, id in ipairs(v.New) do
+				v.New[i] = then_ and 0 or id > 0 and id or 980000 + n + 100 * (i - 1)
+			end
+		end
+	end
+	for n, p in pairs(DuelConfig.Art.Pictures) do
+		if type(n) == "number" then
+			p.Id = p.Id > 0 and p.Id or 985000 + n
+		end
+	end
+	env.require(RS.Duels.SpriteSet).Reset()
+end
+art(false)
 local function hrp(m) return m and m:FindFirstChild("HumanoidRootPart") end
 local function state(m)
 	if not m or not hrp(m) then return nil end

@@ -2844,6 +2844,7 @@ DuelConfig.Art = {
 		[11] = { Id = 101887150096744 }, -- pictures_11.png
 		[16] = { Id = 123190414424538 }, -- pictures_16.png
 		[13] = { Id = 0 }, -- pictures_13.png, not uploaded yet: PIP's small face shows until then
+		[7] = { Id = 0 }, -- pictures_07.png, not uploaded yet: MARLO's small face shows until then
 		[17] = { Id = 0 }, -- pictures_17.png, not uploaded yet: VESPER's small face shows until then
 	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
@@ -49473,6 +49474,13 @@ do
 	pip.Id = 786
 	check(DuelConfig.Picture(13, "Bust") == 786 and DuelConfig.Picture(13, "Hurt") == 786 and DuelConfig.Picture(13, "Eyes") == 786, "...and all five once they are")
 	pip.Id = pipWas
+	local marlo = DuelConfig.Art.Pictures[7]
+	local marloWas = marlo.Id
+	marlo.Id = 0
+	check(DuelConfig.Picture(7, "Bust") == nil, "MARLO's pictures not uploaded: the small face stays")
+	marlo.Id = 787
+	check(DuelConfig.Picture(7, "Bust") == 787 and DuelConfig.Picture(7, "Hurt") == 787 and DuelConfig.Picture(7, "Eyes") == 787, "...and all five once they are")
+	marlo.Id = marloWas
 	local vesper = DuelConfig.Art.Pictures[17]
 	local vesperWas = vesper.Id
 	vesper.Id = 0

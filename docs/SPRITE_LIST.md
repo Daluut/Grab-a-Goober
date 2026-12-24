@@ -16,7 +16,7 @@ Until a strip is drawn the game shows the closest one the fighter has (a labelle
 | ODO | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | BRAKKA | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | SEIRYU | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 0 |
-| MARLO | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 5 |
+| MARLO | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 0 |
 | NYX | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 0 |
 | RIME | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 0 |
 | LIN | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
