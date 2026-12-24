@@ -145,9 +145,11 @@ local function walk(o, rx, ry, rw, rh, map, clip, out)
 			end
 			if ch.ClassName == "TextLabel" or ch.ClassName == "TextButton" or ch.ClassName == "TextBox" then
 				local txt = ch.Text
+				local ph = ch.ClassName == "TextBox" and txt == "" and ch.PlaceholderText or nil
+				txt = ph or txt
 				if txt and txt ~= "" and (ch.TextTransparency or 0) < 1 then
 					e.text = txt
-					e.tc = col(ch.TextColor3)
+					e.tc = col(ph and ch.PlaceholderColor3 or ch.TextColor3)
 					e.face = ch:GetAttribute("Prose") and "prose" or ((ch:GetAttribute("Clean") or not ch:GetAttribute("Pixel")) and "ui") or nil
 					e.tT = ch.TextTransparency or 0
 					local okV, vis = pcall(function()

@@ -801,7 +801,7 @@ refresh = function()
 		ui.PanelName.Text = sel.Name
 		ui.PanelKind.Text = kindLabel .. (tier and ("  /  " .. tier.Name) or "")
 		ui.PanelKind.TextColor3 = tier and tier.Color or C.Gold
-		ui.PanelDesc.Text = table.concat(lines, "\n")
+		ui.PanelDesc.Text = (string.gsub(table.concat(lines, ". "), "%.%. ", ". ")) -- (one text, so it wraps at a size that reads well)
 		ui.PanelPrice.Text = line
 		ui.PanelCoin.Visible = sel.Item ~= nil and sel.Item.Price ~= nil and not owns(sel.Item)
 		ui.Action.Label.Text = label == "BUY" and sel.Item and sel.Item.Price and ("BUY " .. sel.Item.Price) or label
@@ -873,7 +873,7 @@ function ShopScreen.Build(r, stage, remote)
 	ui.Coins = stroke(Kit.text(purse, { Name = "Coins", Text = "...", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.2, 0.08), Size = UDim2.fromScale(0.45, 0.6) }))
 	Kit.text(purse, { Name = "CoinName", Text = "CLASH COINS", TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.2, 0.66), Size = UDim2.fromScale(0.6, 0.3) })
 	ui.Search = Kit.make("TextBox", { Name = "Search", Text = "", PlaceholderText = "SEARCH...", ClearTextOnFocus = false, Font = Enum.Font.GothamBold, TextScaled = true, TextColor3 = C.Paper, PlaceholderColor3 = MUTED, BackgroundColor3 = CARD, Position = UDim2.fromScale(0.3, 0.16), Size = UDim2.fromScale(0.4, 0.68), TextXAlignment = Enum.TextXAlignment.Left }, bar)
-	Kit.make("UIPadding", { PaddingLeft = UDim.new(0.03, 0), PaddingTop = UDim.new(0.15, 0), PaddingBottom = UDim.new(0.15, 0) }, ui.Search)
+	Kit.make("UIPadding", { PaddingLeft = UDim.new(0.06, 0), PaddingTop = UDim.new(0.29, 0), PaddingBottom = UDim.new(0.29, 0) }, ui.Search)
 	ui.Search:GetPropertyChangedSignal("Text"):Connect(function()
 		ShopScreen.Query = string.sub(ui.Search.Text, 1, 30)
 		ui.Selected = nil

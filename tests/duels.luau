@@ -1229,6 +1229,14 @@ do -- the AUDIO tab says which sounds are still missing, and says nothing once e
 	end
 	local note = sbox.Audio:FindFirstChild("AudioNote")
 	check(missing > 0 and note and note.Text:find("NOT UPLOADED YET", 1, true) or missing == 0 and note == nil, "audio not uploaded yet: said so, not faked (" .. missing .. " missing)")
+	if note then
+		local was = p1:GetAttribute("Admin")
+		p1:SetAttribute("Admin", nil)
+		check(note.Visible == false, "only the owner reads that")
+		p1:SetAttribute("Admin", true)
+		check(note.Visible == true, "the owner does")
+		p1:SetAttribute("Admin", was)
+	end
 end
 click(sbox.Audio.Btn_Sfx)
 click(sbox.Audio.Btn_Sfx)

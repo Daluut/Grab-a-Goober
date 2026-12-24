@@ -82,7 +82,7 @@ local function refresh()
 	ui.Card.BestCombo.Text = (st.BestCombo or 0) > 0 and (st.BestCombo .. " HITS") or "-"
 	ui.Card.Streak.Text = (st.Streak or 0) .. "  (BEST " .. (st.BestStreak or 0) .. ")"
 	local score = type(d.Fair) == "table" and tonumber(d.Fair.Score) or FairConfig.Start
-	ui.Card.Behaviour.Text = score .. (score < FairConfig.Start and "  (+1 PER FINISHED MATCH)" or " / " .. FairConfig.Start)
+	ui.Card.Behaviour.Text = score .. (score < FairConfig.Start and "  (+1 A MATCH)" or " / " .. FairConfig.Start)
 	ui.Card.Behaviour.TextColor3 = score < FairConfig.RankedScore and C.Red or C.Paper
 	for _, id in ipairs({ "One", "Two" }) do
 		ui.Card["Rank" .. id].Text = RankView.Text(type(d.Rank) == "table" and d.Rank[id])

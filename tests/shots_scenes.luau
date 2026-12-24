@@ -1354,7 +1354,7 @@ scene("ranked", function()
 	Menu.Go("Rank", "Play")
 	RS2.Apply({ Rank = Fd, Owned = { BorderRankBronze = true, BorderRankSilver = true } })
 	RS2.Cursor = 5
-	E.__STEP(0.6)
+	E.__STEP(1.4)
 	RS2.Apply(RS2.Data)
 	E.__STEP(0.1)
 	shot("85_rank")

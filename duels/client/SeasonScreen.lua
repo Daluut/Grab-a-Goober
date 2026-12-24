@@ -496,7 +496,7 @@ function SeasonScreen.Build(r, stage, remote)
 	for i = 1, POOL do
 		local f = Kit.make("Frame", { Name = "Col" .. i, BackgroundTransparency = 1 }, ui.Rail)
 		local col = { Frame = f }
-		col.Num = Kit.text(f, { Name = "Num", Text = "", BackgroundTransparency = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.44, 0.1), ZIndex = 3 })
+		col.Num = Kit.text(f, { Name = "Num", Text = "", BackgroundTransparency = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.44, 0.135), ZIndex = 7 })
 		for t, name in ipairs(TRACKS) do
 			local cell = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = false, BackgroundColor3 = C.Coal, Position = UDim2.fromScale(0.05, t == 1 and 0.02 or 0.57), Size = UDim2.fromScale(0.9, 0.41) }, f)
 			local edge = Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, cell)

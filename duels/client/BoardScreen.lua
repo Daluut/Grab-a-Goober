@@ -22,6 +22,17 @@ local MEDALS = { C.Gold, Color3.fromRGB(196, 204, 220), Color3.fromRGB(205, 127,
 local ui = {}
 local router, net
 
+-- a long name on a narrow step of the podium: two lines, broken at an underscore when it has one near the middle
+local function twoLines(name)
+	if #name <= 11 then
+		return name
+	end
+	local cut = math.ceil(#name / 2)
+	local at = string.find(name, "_", 5, true)
+	cut = at and at >= 5 and #name - at <= 11 and at <= 11 and at or cut
+	return string.sub(name, 1, cut) .. "\n" .. string.sub(name, cut + 1)
+end
+
 local function fighterOf(name)
 	for i, f in ipairs(DuelConfig.Roster) do
 		if f.Name == name then
@@ -79,7 +90,7 @@ local function refresh()
 	for place, p in ipairs(ui.Podium) do
 		local e = rows[place]
 		local id = e and fighterOf(e.Fighter)
-		p.Who.Text = e and tostring(e.Name) or "-"
+		p.Who.Text = e and twoLines(tostring(e.Name)) or "-"
 		p.Art.Label.Visible = id ~= nil
 		if id and p.Id ~= id then
 			p.Id = id
@@ -186,7 +197,7 @@ function BoardScreen.Build(r, stage, remote)
 		local blk = Kit.make("Frame", { Name = "Step" .. place, BackgroundColor3 = col:Lerp(C.Navy, 0.72), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(d[1], 1), Size = UDim2.fromScale(0.31, d[2]) }, pod)
 		Kit.make("Frame", { Name = "Lip", BackgroundColor3 = col, Size = UDim2.new(1, 0, 0, 3) }, blk)
 		Kit.text(blk, { Name = "Place", Text = tostring(place), TextColor3 = col, Position = UDim2.new(0.2, 0, 0, 12), Size = UDim2.new(0.6, 0, 0, 26) })
-		local who = Kit.text(blk, { Name = "Who", Text = "", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.03, 0.95), Size = UDim2.new(0.94, 0, 0, 30), TextWrapped = true })
+		local who = Kit.text(blk, { Name = "Who", Text = "", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.03, 0.95), Size = UDim2.fromScale(0.94, 0.1 / d[2]), TextWrapped = true })
 		local art = FighterArt.Sprite(pod, place, { Name = "Art" .. place, Position = UDim2.fromScale(d[1], 1 - d[2]), Size = UDim2.fromScale(0.62, 0.6), ZIndex = 3 }, nil, false)
 		ui.Podium[place] = { F = blk, Who = who, Art = art }
 	end
