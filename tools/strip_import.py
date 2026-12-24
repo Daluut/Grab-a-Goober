@@ -266,6 +266,9 @@ def specks(fr):
         ring = ndimage.binary_dilation(m, np.ones((3, 3))) & ~m
         if near[ring].mean() > 0.95 and (~solid[ring]).sum() >= 2 and (p[ring & solid][:, :3].max(1) < 70).sum() >= 2:
             p[m] = 0
+        elif m.sum() == 1 and p[m][0, :3].min() >= 185 and near[ring].mean() > 0.8 and solid[ring].sum() >= 4:
+            around = p[ring & solid & near][:, :3]  # (one bright dot inside dark hair or cloth: hair or cloth again)
+            p[m, :3] = around[around.sum(1).argsort()[len(around) // 2]]
     return Image.fromarray(p, "RGBA")
 
 

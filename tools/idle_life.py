@@ -52,6 +52,16 @@ RIG = {
         ],
         "eyes": [(61, 41, 68, 46), (73, 41, 79, 45)], "skin": (67, 48), "lash": (63, 42),
     },
+    "vesper": {  # (from the guard his elbow starts in. Only the breath; the knife hand and the cape's tip come after it)
+        "strip": ("vesper_light_2.png", 1),
+        "parts": [
+            ("head", lambda x, y: y < 50 or (x > 60 and y < 58), [("y", 1, 0.20, lambda x, y: 1)]),
+            ("knife arm", lambda x, y: x > 81 and 69 <= y < 101 and y < x + 2, [("y", 1, 0.0, lambda x, y: 1), ("y", 1.4, 0.30, lambda x, y: ramp(x, 84, 102))]),
+            ("cape", lambda x, y: x < 34 and 66 <= y < 100, [("y", 1.8, 0.36, lambda x, y: ramp(x, 34, 21))]),
+            ("body", lambda x, y: y < 112, [("y", 1, 0.0, lambda x, y: 1 if y < 86 else 0)]),
+        ],
+        "eyes": [(67, 41, 76, 47), (82, 42, 87, 48)], "skin": (79, 47), "lash": (72, 43),
+    },
     "ganto": {  # (from the guard his second palm ends in)
         "strip": ("ganto_light_2.png", 6),
         "parts": [

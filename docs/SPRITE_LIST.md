@@ -1,7 +1,7 @@
 # SPRITE LIST
 
 Made by `tools/sprite_list.py` from the art folders: run it again after adding strips and it updates itself.
-**Missing in all: 1422 frames, 83 for each fighter.** Art that is not a fighter strip is at the end (OTHER ART).
+**Missing in all: 1264 frames, 74 for each fighter.** Art that is not a fighter strip is at the end (OTHER ART).
 Every frame is 128 x 128, facing right, feet on row 120, body centred on column 64, about 112 px tall, at most 32 colours.
 Files go in `assets/fighters/<name>/<name>_<animation>.png`, one horizontal strip each. No mirrored copies.
 
@@ -25,7 +25,7 @@ Until a strip is drawn the game shows the closest one the fighter has (a labelle
 | PIP | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | GRIMHOLD | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
 | TESSHIN | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
-| VESPER | 16 of 47 | 14 strips, 58 frames | 17 strips, 100 frames | 158 | 5 |
+| VESPER | 47 of 47 | 0 strips, 0 frames | 0 strips, 0 frames | 0 | 0 |
 
 ## KAGE
 
@@ -405,42 +405,11 @@ Prompts: `docs/sprites/tesshin.md`
 
 ## VESPER
 
-Drawn: idle, walk, jump_start, rise, fall, land, crouch_idle, block, hurt_high, knockdown, light_1, light_2, light_3, dash, victory, defeat.
+Drawn: idle, walk, run, turn, jump_start, rise, apex, fall, land, crouch_down, crouch_idle, block, crouch_block, hurt_high, hurt_low, knockdown, getup, light_1, light_2, light_3, heavy, grab_start, grab_miss, grab_connect, grab_throw, grabbed, thrown, run_stop, dash, hurt_air, knockback, launcher, low, sweep, air_light, air_heavy, dash_attack, ability_1, ability_2, ult_start, ult_loop, ult_end, intro, taunt, victory, defeat, timeover.
 Prompts: `docs/sprites/vesper.md`
 
 | Animation | Frames | Tier | Poses | File | Victim sprite | Effect sheet | Used for |
 |---|---|---|---|---|---|---|---|
-| run | 8 | essential | as walk with a deep forward lean, both feet off the floor on frames 4 and 8, cloth streaming back | `vesper_run.png` (1024 x 128) | - | - | running (double-tap) |
-| turn | 2 | essential | 1 body side-on, weight back; 2 facing the viewer, feet crossing | `vesper_turn.png` (256 x 128) | - | - | turning round |
-| apex | 2 | essential | 1 knees tucked, cloth floating; 2 same, hair a pixel higher | `vesper_apex.png` (256 x 128) | - | - | top of the jump |
-| crouch_down | 2 | essential | 1 half down; 2 fully down | `vesper_crouch_down.png` (256 x 128) | - | - | going into a crouch |
-| crouch_block | 2 | essential | 1 crouched, guard across the shins; 2 same, pushed | `vesper_crouch_block.png` (256 x 128) | - | - | low guard |
-| hurt_low | 3 | essential | 1 folded over the belly; 2 knee buckling; 3 recovering | `vesper_hurt_low.png` (384 x 128) | - | - | hit in the legs or crouching |
-| getup | 4 | essential | 1 rolling onto a hand; 2 on one knee; 3 rising; 4 back in guard | `vesper_getup.png` (512 x 128) | - | - | getting up |
-| heavy | 8 | essential | 1 to 3 wind-up: throws a pair of knives at arm's length; 4 smear; 5 IMPACT, the biggest pose of the set, held; 6 follow-through; 7 off balance; 8 back in guard | `vesper_heavy.png` (1024 x 128) | - | slash or impact | HEAVY |
-| grab_start | 4 | essential | 1 arm drawn back, hand open; 2 lunging, both feet down; 3 arm fully out, hand open; 4 hand closing | `vesper_grab_start.png` (512 x 128) | - | - | GRAB: reaching |
-| grab_miss | 4 | essential | 1 hand closes on air; 2 stumbles forward; 3 off balance, arm down; 4 gathering himself | `vesper_grab_miss.png` (512 x 128) | - | - | GRAB: missed (long and open) |
-| grab_connect | 3 | essential | 1 catches the victim's sleeve with a knife; 2 pulls them close; 3 set, ready to throw. Draw ONLY this fighter: the game puts the victim in their hands | `vesper_grab_connect.png` (384 x 128) | the victim plays grabbed | flash | GRAB: caught (the freeze) |
-| grab_throw | 8 | essential | 1 to 4: spins them round and kicks them off; 5 IMPACT, the moment of letting go; 6 follow-through; 7 settling; 8 back in guard. Only this fighter | `vesper_grab_throw.png` (1024 x 128) | the victim plays grabbed, then thrown | impact | GRAB: the throw |
-| grabbed | 3 | essential | 1 caught, eyes wide; 2 pulled forward on tiptoe, arms loose; 3 struggling. Generic: every fighter's grab uses it | `vesper_grabbed.png` (384 x 128) | this IS the victim sprite | - | being held by anyone |
-| thrown | 5 | essential | 1 lifted, bent backwards; 2 upside down; 3 stretched out flying; 4 turning over; 5 about to land on the back | `vesper_thrown.png` (640 x 128) | this IS the victim sprite | - | being thrown by anyone |
-| run_stop | 2 | later | 1 heels dug in, leaning back; 2 half back to guard | `vesper_run_stop.png` (256 x 128) | - | dust | skidding to a stop |
-| hurt_air | 4 | later | 1 bent in half; 2 spinning; 3 upside down; 4 dropping back first | `vesper_hurt_air.png` (512 x 128) | - | - | hit in the air |
-| knockback | 4 | later | 1 lifted off the heels; 2 flung back, arms ahead; 3 sliding on one foot; 4 catching balance | `vesper_knockback.png` (512 x 128) | - | - | a heavy hit |
-| launcher | 7 | later | 1, 2 dropping low; 3 smear upward; 4 IMPACT: strike at full reach straight up; 5 up on the toes; 6 dropping back; 7 guard | `vesper_launcher.png` (896 x 128) | - | slash up | W + HEAVY |
-| low | 5 | later | 1 down in a crouch; 2 smear; 3 IMPACT: a poke at the shins; 4 pulling back; 5 low guard | `vesper_low.png` (640 x 128) | - | impact | S + LIGHT |
-| sweep | 7 | later | 1, 2 spinning down low; 3 smear along the floor; 4 IMPACT: leg or weapon fully out at ankle height; 5 through; 6 rising; 7 guard | `vesper_sweep.png` (896 x 128) | - | slash low | S + HEAVY |
-| air_light | 5 | later | 1 tucked; 2 smear; 3 IMPACT: a short knife stab, aimed down and forward; 4 back in; 5 falling pose | `vesper_air_light.png` (640 x 128) | - | slash | LIGHT in the air |
-| air_heavy | 6 | later | 1 arched back, weapon overhead; 2 top; 3 smear; 4 IMPACT: driven straight down; 5 body follows; 6 falling pose | `vesper_air_heavy.png` (768 x 128) | - | slash down | HEAVY in the air |
-| dash_attack | 6 | later | 1 low sprint; 2 shoulder drops; 3 IMPACT: full-stretch strike on the move; 4 held, sliding; 5 braking; 6 guard | `vesper_dash_attack.png` (768 x 128) | - | trail | DASH + LIGHT |
-| ability_1 | 8 | later | 1 to 3 wind-up; 4 IMPACT; 5, 6 follow-through; 7, 8 recovering. The move: fans three knives forward | `vesper_ability_1.png` (1024 x 128) | - | yes, its own | ability 1 |
-| ability_2 | 8 | later | 1 to 3 wind-up; 4 IMPACT; 5, 6 follow-through; 7, 8 recovering. The move: backflips and throws a knife on the way | `vesper_ability_2.png` (1024 x 128) | - | yes, its own | ability 2 |
-| ult_start | 6 | later | power gathering, ending in the pose just before: tips her hat, a rain of knives, catches the last one | `vesper_ult_start.png` (768 x 128) | - | yes, its own | ultimate: start |
-| ult_loop | 8 | later | the middle of: tips her hat, a rain of knives, catches the last one | `vesper_ult_loop.png` (1024 x 128) | - | yes, its own | ultimate: the hits (loops) |
-| ult_end | 6 | later | the last moment of: tips her hat, a rain of knives, catches the last one. Frame 2 is the impact | `vesper_ult_end.png` (768 x 128) | - | yes, its own | ultimate: last blow and hold |
-| intro | 8 | later | arrives in character, ends in the first idle frame | `vesper_intro.png` (1024 x 128) | - | - | before round 1 |
-| taunt | 6 | later | a short teasing gesture in character | `vesper_taunt.png` (768 x 128) | - | - | taunt |
-| timeover | 4 | later | looks up at the clock, shoulders drop | `vesper_timeover.png` (512 x 128) | - | - | losing on time |
 
 ## OTHER ART
 

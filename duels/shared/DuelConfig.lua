@@ -66,7 +66,7 @@ DuelConfig.Art = {
 		[14] = { Sheets = { 132551208351972 } }, -- fighter_14_1.png
 		[15] = { Sheets = { 137678630625668 } }, -- fighter_15_1.png
 		[16] = { Sheets = { 113173769286093 }, New = { 85396092896900, 115968439344831, 95623213700724 } }, -- fighter_16_1.png; New: fighter_16_new_1.png, _2, _3
-		[17] = { Sheets = { 110622931817872 } }, -- fighter_17_1.png
+		[17] = { Sheets = { 110622931817872 }, New = { 0, 0, 0, 0 } }, -- fighter_17_1.png; New: fighter_17_new_1.png to _4
 	},
 	UseV2 = true,
 	-- effect images drawn for the ultimates (tools/ult_art.py), 0 = not uploaded: the effect is left out
