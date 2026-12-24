@@ -115,7 +115,11 @@ Order and state (each finished screen is one commit, pictures in `screenshots/`,
 - TESSHIN (15) is in (DUELS.md C197) with his new drawings on (C199).
   His late cuts use `Marks` / `Marked` (Abilities.lua): the second blow only lands on the one the first tied. A fighter's own `Wind` in `UltCine.Fighters` makes the pause before the last blow longer.
 - SIZE (C200): TESSHIN, BRAKKA, ODO, AUREL and SEIRYU were cut again 5 to 10% bigger. All 16 new ids are set.
-- LIN (10) is next: ONE prompt for all 38 pictures (`docs/prompts/lin_all_38.txt`, with `lin_small.png` and `style_lin.png`; the image AI refused `style_big5.png` with her), on a MAGENTA page (she wears green: the import and picture tools must learn to key it).
+- GRIMHOLD (14): ONE prompt for all 38 pictures, `docs/prompts/grimhold_all_38.txt` with `grimhold_small.png` and `style_big5.png`, on a GREEN page. His new kit goes in WITH the art (his old moves stay until then):
+  Q THE ANVIL (a counter: stands still behind the hammer, takes one blow, swings back; LIN's counter code can be used for it, so it stays tested), E GATEBREAKER (a two-hit rush, hammer as a battering ram, carries them along),
+  ultimate BREAK THE GATE, up close (level swing, up swing, a giant stone temple gate shuts on them (drawn by the game, PixelFx), the jump smash breaks it). SHOCKWAVE, ANVIL DROP and FORGE QUAKE go.
+  Hits by pose: ability_1 6 (4 = the blow he takes), ability_2 4 and 6, ult_loop 1, 3, 7 (4 = the gate shuts). Import on green like TESSHIN.
+- LIN (10): ONE prompt for all 38 pictures (`docs/prompts/lin_all_38.txt`, with `lin_small.png` and `style_lin.png`; the image AI refused `style_big5.png` with her), on a MAGENTA page (she wears green: the import and picture tools must learn to key it).
   Her new kit goes in WITH the art. Q PAPER CRANE (a `Shot` that flies out and comes back, may hit both ways, eats one enemy projectile; the server needs a returning shot), E BELL CORD (a short `Shot` that `Marks`,
   then she flies in to them and a palm lands), ultimate RINGING BELLS (slaps a paper charm on them, a giant bronze bell drops over them (drawn by the game, PixelFx), she strikes it, the last double palm bursts it).
   Hits by pose: ability_1 4 and 7 (the catch), ability_2 3 and 7, ult_loop 1, 3, 5, 8. LOTUS PALM, her counter, and CHARM TOSS go: the counter tests then need a made-up fighter.

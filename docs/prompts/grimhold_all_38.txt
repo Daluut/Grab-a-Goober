@@ -1,0 +1,87 @@
+Generate brand new images for my own game. GRIMHOLD is my own original character. He is not from any film, series, book or other game, so do not make him look like anyone else. Two pictures from my game are attached. Do not edit them.
+- PICTURE 1 (small sprites on green) shows GRIMHOLD and the exact SIZE and format of the game sprites.
+- PICTURE 2 (four other fighters of my game) shows how detailed the five big pictures in PART B are. It is only for the drawing technique: GRIMHOLD looks different from them.
+
+HOW MANY
+- Make ALL 38 pictures below in order, in one go: PART A is 33 sprite strips (1 to 33), PART B is 5 big pictures (34 to 38).
+- 38 SEPARATE pictures. Never put two in one picture, never skip one, never repeat one.
+- Do not stop to ask me anything. Go straight on to the next one.
+- Only if you reach a limit: stop, tell me the number of the last picture you finished, and carry on from the next one when I write "next".
+
+WHO HE IS, the same in all 38 pictures
+GRIMHOLD, a tired old soldier, strong and calm. Short, spiky, ash-brown hair with a little grey in it, light skin, dark brown eyes, thick straight brown eyebrows, a serious mouth. No beard, no helmet, no cape, no scars. Heavy DARK GREY plate armour from the neck to the feet, round shoulder plates with short spikes, a brown leather belt, armoured gloves and boots.
+His weapon is ONE big WAR HAMMER: a square grey steel head with two flat faces, bigger than his own head, on a long dark brown wooden handle about as long as he is tall. It is always the same hammer: never longer, shorter, broken or doubled. He never lets go of it unless I say so.
+GRIMHOLD always faces RIGHT unless I say otherwise.
+
+BACKGROUND
+- ONE flat bright GREEN (#00FF00) everywhere, also in every gap between arms, legs, body and hammer. Only pictures 37 and 38 have no green.
+- NO green anywhere on him or in any effect.
+- No text, numbers, borders, shadows or floor. NEVER draw an enemy or a second person.
+
+=== PART A: pictures 1 to 33, SPRITE STRIPS, exactly like picture 1 ===
+
+SIZE, the most important rule
+- Every pose is a SMALL FULL BODY sprite, from the hair to the boots. Both feet are visible.
+- Chibi body: very big head, short body, short legs, about 3 heads tall.
+- NEVER draw a portrait, a close-up or one large character in part A. This is true for strip 33 just as much as for strip 1.
+- Chunky pixels, as if each sprite was drawn on a 128 x 128 grid and enlarged. Solid dark outline. No blur, no soft glow.
+
+FORMAT
+- One strip = ONE very wide picture with a single row of EXACTLY the number of poses I ask for, evenly spaced, with wide empty space between them. Nothing touches the next pose, not even the hammer or an effect.
+- Same head size, body size, face, armour and colours in every pose. Feet on the same invisible line, except in the air.
+
+WORDS I USE
+- GUARD = ready to fight: knees bent, feet wide apart, hammer held slanted across the body with both hands, its head in front of him on the RIGHT at chest height, like the first sprite in picture 1.
+- The hammer is VERY HEAVY. He never waves it with the arms alone: he sets his feet, the whole body winds up, the head drags behind, and its weight pulls him after every swing. He wastes no movement.
+- SPARKS = a few small solid orange and yellow squares with hard edges, close to the hammer head.
+- SMEAR = a solid pale grey crescent with an orange edge, hard edges, showing the path the hammer head just took, close to the body.
+- STONES = a few small grey pieces of stone with hard edges, flying up near the hammer head.
+- HIT = the biggest, most stretched pose.
+- The poses are one continuous movement. Feet push first, then hips, then shoulders, then the arms, then the hammer.
+
+1. grimhold_ability_1, 8 poses. THE ANVIL, he takes a blow without moving and gives it back. 1 GUARD, sets the hammer head down on the ground in front of him. 2 stands behind it like a wall: hammer upright, both hands on top of the handle, feet wide, chin down, eyes fixed on the right. 3 the same pose, completely still, a thin orange edge of light on the armour. 4 takes a blow on the shoulder plate: body pushed back a tiny bit, SPARKS, his face does not change. 5 kicks the hammer head up off the ground with the front boot, hips already turning. 6 HIT: hammer swung level to the right at chest height, both arms stretched, very deep lunge, big SMEAR, SPARKS. 7 hammer past, pulled half round by its weight. 8 GUARD.
+2. grimhold_ability_2, 8 poses. GATEBREAKER, he runs with the hammer held out like a battering ram. 1 GUARD, turns the hammer so that its flat face points to the RIGHT. 2 handle clamped under the back arm, both hands on it, body leaning far forward. 3 heavy running step to the right behind the hammer head. 4 HIT: the hammer head rammed straight right at chest height, whole body one line behind it, SPARKS. 5 the next heavy step, still pushing, dust at the boots. 6 HIT: front foot stamped down, the hammer head shoved up and right at arm's length, on tiptoe, SMEAR. 7 hammer sinking, he leans back to stop. 8 GUARD.
+3. grimhold_ult_start, 6 poses. BREAK THE GATE. 1 lowers the hammer, head on the ground, looks at it. 2 closes his eyes, both hands on the handle, head bowed. 3 opens his eyes, they shine ORANGE. 4 drags the hammer back along the ground, SPARKS, its head starts to glow orange. 5 hammer resting far behind him on the LEFT, its head glowing orange-hot, body coiled. 6 first heavy step forward, teeth clenched, about to swing.
+4. grimhold_ult_loop, 8 poses. Eyes shine orange, hammer head glowing orange-hot in all of them. A giant stone gate belongs to this move: the game adds it, do NOT draw it. 1 HIT: level swing to the right at chest height, deep lunge, SMEAR. 2 the weight spins him round, back turned to the viewer. 3 HIT: swing up and right from below, both arms high, on tiptoe, tall SMEAR. 4 hammer let down on his back shoulder, front hand pushed out to the right, palm open, as if he closes a heavy door. 5 one foot drawn back, hammer lifted slowly behind him with both hands. 6 jumped high, hammer straight above his head, body arched far back. 7 HIT, the biggest: landing in a very wide, low stance, hammer smashed straight down in front of him on the right, SPARKS and many STONES. 8 holding it, dust, hair blown back.
+5. grimhold_ult_end, 6 poses. 1 still low, both hands on the handle, breathing hard, hammer head grey again. 2 lets go with one hand, looks at his open palm. 3 closes it to a fist, eyes dark brown. 4 gets up slowly, leaning on the hammer. 5 lifts it with a grunt. 6 GUARD.
+6. grimhold_light_1, 5 poses. 1 GUARD, hands sliding apart on the handle. 2 stepping in. 3 HIT: the END OF THE HANDLE pushed straight right at chest height, small SMEAR. 4 pulling back. 5 GUARD.
+7. grimhold_light_2, 6 poses. 1 shoulders turning. 2 stepping in, front arm drawn back. 3 HIT: the armoured FRONT elbow and shoulder driven right at head height, hammer held behind him, lunge. 4 leaning on it. 5 pulling back. 6 GUARD.
+8. grimhold_light_3, 7 poses. 1 hammer sinking behind him. 2 both hands on the handle, hips turning. 3 stepping in, head of the hammer dragging behind. 4 HIT: short half swing right at chest height, one long step, SMEAR. 5 hammer past, body twisted. 6 pulling it back. 7 GUARD.
+9. grimhold_heavy, 8 poses. 1 stepping back. 2 hammer pulled up behind the back with both hands. 3 fully coiled, front foot lifted, teeth clenched. 4 stamping down, hammer over the head, SMEAR. 5 HIT: hammer smashed down to the right on the ground, very deep lunge, STONES. 6 holding it, leaning on the handle. 7 lifting it, leaning back. 8 GUARD.
+10. grimhold_launcher, 7 poses. 1 dropping low. 2 hammer head low behind him, close to the ground. 3 rising, small SMEAR. 4 HIT: hammer swung straight up in front of him, both arms high, on tiptoe, tall SMEAR. 5 hammer still up, looking up. 6 sinking back. 7 GUARD.
+11. grimhold_low, 5 poses, CROUCHED on bent knees the whole time, never standing. 1 hammer held short in front of the knees. 2 leaning in. 3 HIT: the END OF THE HANDLE pushed right at ankle height, small SMEAR. 4 pulling back. 5 crouched GUARD.
+12. grimhold_sweep, 7 poses. 1 sinking down. 2 turning low, hammer flat behind him. 3 HIT: crouched, hammer swept right along the floor with both hands, flat SMEAR. 4 hammer past, body pulled round. 5 crouched. 6 rising. 7 GUARD.
+13. grimhold_air_light, 5 poses, all in the air, knees bent. 1 hammer pulled in to the chest. 2 starting out. 3 HIT: the END OF THE HANDLE jabbed down and right, small SMEAR. 4 pulling back. 5 falling.
+14. grimhold_air_heavy, 6 poses, all in the air. 1 hammer raised above the head with both hands. 2 body arched back. 3 starting down. 4 HIT: hammer smashed down in front, body folded over, SMEAR. 5 hammer below the knees. 6 falling behind its weight.
+15. grimhold_dash_attack, 6 poses. 1 low heavy run, hammer trailing behind. 2 leaning in, front shoulder down. 3 HIT: shoulder plate driven right in full run, whole body behind it, small SMEAR. 4 sliding on. 5 straightening up, dust. 6 GUARD.
+16. grimhold_dash, 4 poses. 1 crouched, pushing off. 2 sliding forward very low, hammer trailing behind. 3 one foot landing. 4 almost GUARD.
+17. grimhold_walk, 6 poses. A heavy, slow marching cycle that loops, hammer held as in GUARD in EVERY pose. The legs change in every pose: 1 front foot reaching. 2 weight on it. 3 legs passing. 4 the other foot reaching. 5 weight on it. 6 legs passing.
+18. grimhold_run, 8 poses. A heavy run cycle that loops, leaning forward, hammer trailing low behind in the BACK hand in EVERY pose, both feet off the ground in poses 4 and 8.
+19. grimhold_block, 3 poses. 1 bringing the hammer up in front. 2 hammer held upright in front of the body, its big head covering the chest, one hand on the handle, the other flat behind the head, knees bent, eyes looking over it. 3 the same, pushed back a little by a hit, eyes shut, a few SPARKS.
+20. grimhold_crouch_block, 2 poses, CROUCHED low on bent knees. 1 hammer head set on the ground in front of him like a small wall, face behind it. 2 the same, pushed back, eyes shut.
+21. grimhold_turn, 2 poses. 1 whole body turned to the viewer, feet crossing, NOT the guard pose. 2 nearly facing right.
+22. grimhold_hurt_low, 3 poses, CROUCHED. 1 hit in the stomach, folded over. 2 head thrown down, eyes shut. 3 recovering, leaning on the hammer.
+23. grimhold_hurt_air, 4 poses, all in the air, hammer in one hand. 1 hit in the chest, bent backwards, eyes shut. 2 spinning back, legs up. 3 nearly upside down. 4 falling on the back, head on the LEFT.
+24. grimhold_knockback, 4 poses. 1 hit hard, feet leaving the ground. 2 sliding back to the LEFT on both feet, still facing right, body bent forward. 3 pressing the hammer head on the ground to brake, SPARKS and dust. 4 catching balance.
+25. grimhold_grabbed, 3 poses. Someone you do NOT draw holds GRIMHOLD by the collar plate. 1 lifted onto the toes, surprised. 2 feet off the ground, one hand at the collar, hammer hanging from the other. 3 struggling, eyes shut.
+26. grimhold_thrown, 6 poses. 1 pulled off the feet. 2 flying flat, face up, head on the LEFT. 3 tumbling upside down. 4 hitting the ground on the back, head on the LEFT, legs in the air. 5 bouncing slightly, head on the LEFT. 6 lying flat and still on the back, head on the LEFT, eyes shut, hammer on the ground beside the hand.
+27. grimhold_getup, 4 poses. 1 lying on the back, head on the LEFT. 2 on one elbow. 3 on one knee, pushing himself up on the hammer. 4 GUARD.
+28. grimhold_grab_miss, 4 poses. 1 grabs at nothing with the front hand. 2 stumbling forward. 3 catching balance, sighing. 4 GUARD.
+29. grimhold_grab_throw, 8 poses. Draw no victim. 1 stepping in, front hand reaching right at chest height. 2 hand closed round something you do NOT draw. 3 pulls it in close to his chest plate. 4 hooks the hammer handle under it with the other hand. 5 lifts something heavy over his shoulder, legs shaking a little. 6 HIT: drops down on one knee and slams it on the ground in front of him, STONES. 7 stands up, takes the hammer in both hands. 8 GUARD.
+30. grimhold_intro, 8 poses. 1 marching in, hammer on the back shoulder. 2 the next step, looking down. 3 stops, sets the hammer head on the ground, dust. 4 kneels on one knee, one hand on the hammer, head bowed. 5 stands up slowly. 6 looks at the enemy on the right, sad but firm. 7 lifts the hammer with both hands. 8 GUARD.
+31. grimhold_taunt, 6 poses. 1 stands the hammer upright beside him. 2 leans on it with one hand. 3 rubs his tired neck. 4 waves to the left: go home. 5 shakes his head and sighs. 6 GUARD.
+32. grimhold_victory, 6 poses. 1 GUARD, breathing out. 2 sets the hammer head down on the ground. 3 both hands resting on top of the handle, back straight. 4 closes his eyes. 5 bows his head deeply. 6 looks up again, a very small, calm smile.
+33. grimhold_timeover, 4 poses, standing. 1 looks up, surprised. 2 lowers the hammer. 3 shoulders drop, eyes on the ground. 4 head down, leaning on the hammer with both hands.
+
+
+=== PART B: pictures 34 to 38, FIVE BIG PICTURES, exactly like picture 2 ===
+
+STOP drawing small sprites now. Part B has a completely different style. From picture 1 take ONLY who he is, not the big head and not the chunky pixels.
+- The same technique as picture 2: detailed game art in pixels with FINE, small pixels. Normal proportions: a normal-sized head, a strong square jaw and a real neck. He is about forty-five, broad and strong, with a few fine lines round the eyes. NOT chibi, NOT a baby face.
+- Hair in many separate spikes with several shades and a few grey strands, metal with hard highlights, dents and scratches, detailed eyes with an iris, a pupil and a light spot. Clean dark outline all the way round, also round the hammer. No blur, no text, no border.
+
+34. grimhold_portrait_full. Square, green background. Head, shoulders and upper chest, turned slightly RIGHT and looking right. Serious and tired, mouth closed. No hands, no hammer. The whole head is inside the picture with space above it. The body runs off the bottom edge.
+35. grimhold_portrait_hurt. Square, green background. Same size, position and angle as picture 34, but he has just lost: one eye squeezed shut, teeth gritted, hair hanging messy over the forehead, dirt smudges, a scratch on the cheek, a dent in the shoulder plate. No blood, no hands.
+36. grimhold_bust_ult. Square, green background. From the waist up, in an action pose, turned slightly RIGHT. Leaning forward, teeth clenched, eyes shining ORANGE. Both hands hold the hammer slanted LOW across the chest, its square head glowing orange-hot at the lower right, solid orange sparks flying off it. The whole head is in the TOP HALF and nothing covers the face. The whole hammer head stays inside the picture.
+37. grimhold_eyes_closeup. A very wide, thin banner, 4 times as wide as tall, framed like the eye banners in picture 2. An extreme close-up of ONLY his eyes, edge to edge: dark brown eyes with an orange shine, thick straight brown eyebrows, a few fine lines, both eyes fully visible, looking RIGHT. Ash-brown hair along the top and at both sides. No mouth, no full face, NO GREEN and NO WHITE anywhere behind him: hair and skin fill the whole banner.
+38. grimhold_name_card. A very wide banner, 5 times as wide as tall, like the landscape banner at the bottom of picture 2 but a different place. A huge old stone temple gate at dawn, one of its two tall doors broken and lying on the steps, moss and small trees growing over it, mist, a pale orange sky. GRIMHOLD stands on the RIGHT, seen from the chest up, looking LEFT, sad, whole head inside the picture. The left half is empty, softly lit scenery.
