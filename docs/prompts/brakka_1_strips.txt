@@ -1,0 +1,64 @@
+Generate brand new images. The attached picture is only there to show you the character and the SIZE. Do not edit it.
+
+You are drawing animation strips for a 2D pixel art fighting game. The attached picture is exactly the format I want: one row of SMALL, full-body game sprites on white.
+
+HOW MANY
+- Make ALL 33 strips below, in order, in one go, as 33 SEPARATE pictures. One strip in each picture. Never put two strips in one picture, never skip one, never repeat one.
+- Do not stop to ask me anything. Go straight on to the next strip.
+- Only if you reach a limit: stop, tell me the number of the last strip you finished, and carry on from the next one when I write "next".
+
+SIZE, the most important rule
+- Every pose is a SMALL FULL BODY sprite, from the hair to the boots, like the attached picture. Both feet are visible.
+- Chibi body: very big head, short body, short legs, about 3 heads tall.
+- NEVER draw a portrait, a close-up or one large character. This is true for strip 33 just as much as for strip 1.
+- Chunky pixels, as if each sprite was drawn on a 128 x 128 grid and enlarged. No blur, no soft glow.
+
+FORMAT
+- One strip = ONE very wide picture with a single row of EXACTLY the number of poses I ask for, evenly spaced, with wide empty space between them. Nothing touches the next pose, not even the cleaver or an effect.
+- Same head size, body size, face, clothes and colours in every pose. Feet on the same invisible line, except in the air.
+- Plain pure white background. No text, numbers, borders, shadows or floor. NEVER draw an enemy or a second person.
+
+CHARACTER: BRAKKA, a big-hearted, stubborn young warrior from the cold north who fights with his grandmother's giant cleaver. Spiky bright ORANGE hair swept up on top, shaved short at the sides, light skin, dark brown eyes, thick brown eyebrows. Dark iron-grey plate armour with leather straps, armoured gloves, belt and boots, a thick cream FUR collar, and a torn cream-grey CAPE hanging from it down to the knees. Carries ONE giant steel CLEAVER, almost as long as he is tall: wide curved grey blade with a few white scratches, dark handle with a strip of cream cloth tied to the end. Solid dark outline, also round the cleaver. BRAKKA always faces RIGHT unless I say otherwise.
+
+WORDS I USE
+- GUARD = ready to fight: cleaver resting on the BACK shoulder, held by its handle with the back hand, the blade behind him on the LEFT, front hand a fist in front of the chest, knees bent, feet wide apart.
+- He has exactly ONE cleaver. It never gets longer, shorter, broken or doubled. He never lets go of it unless I say so.
+- The cleaver is VERY HEAVY. He never waves it with the arms alone: the whole body winds up, the blade drags behind, and its weight pulls him after every swing.
+- SPARKS = a few small solid orange and yellow squares with hard edges, close to the blade.
+- SMEAR = a solid pale orange crescent with hard edges showing the path the blade just took, close to the body.
+- HIT = the biggest, most stretched pose.
+- The poses are one continuous movement. Feet push first, then hips, then shoulders, then the arms, then the cleaver. Cape and fur drag behind and settle last.
+
+1. brakka_ability_1, 8 poses. FULL CARVE, he winds up and swings right round himself. 1 both hands on the handle, cleaver lowered behind him on the left, knees bending. 2 fully coiled, back half turned, teeth clenched, front shoulder armour towards the enemy. 3 the same coil but even deeper, a few SPARKS on the blade. 4 stepping in, hips turning, blade just starting to move. 5 HIT: cleaver swung level to the right at chest height, both arms stretched, very deep lunge, big SMEAR. 6 spinning on, back turned, the blade stretched out to the LEFT, SMEAR. 7 the weight pulls him round, stumbling half a step, cape wrapped round him. 8 GUARD.
+2. brakka_ability_2, 8 poses. SPARK DRAG, he drags the blade along the ground and rips it up. 1 stabs the tip of the cleaver into the ground behind him on the left. 2 running step right, dragging the blade along the ground behind him, SPARKS. 3 the other foot, running even lower, more SPARKS. 4 plants the front foot hard, body twisted, blade still on the ground behind. 5 HIT: blade ripped forward and up along the ground, now low in front on the right, SMEAR and SPARKS. 6 HIT: blade thrown straight up over the head with both arms, on tiptoe, body fully stretched, tall SMEAR. 7 the weight of the blade pulls him back onto his heels. 8 GUARD.
+3. brakka_ult_start, 6 poses. HEIRLOOM. 1 holds the cleaver upright in front of his face with both hands, eyes closed, like a promise. 2 rests his forehead against the blade. 3 opens his eyes, they shine orange, the scratches on the blade light up orange. 4 the whole blade is glowing orange-hot, cape blown up. 5 swings it down to the side with one hand, roaring, SPARKS. 6 deep crouch, blade pulled far back on the left, ready to charge.
+4. brakka_ult_loop, 8 poses, always moving forward. Eyes shine orange, blade glowing orange-hot in all of them. 1 charging in, shoulder first, blade behind him. 2 HIT: huge level swing to the right, deep lunge, SMEAR. 3 letting the weight spin him, back turned. 4 HIT: swing up and right from below, SMEAR. 5 crouched low, blade behind him, about to jump. 6 jumped high, cleaver raised straight above the head with both hands, body arched far back. 7 HIT, the biggest: landing in a very wide, low stance, cleaver smashed straight down in front of him, blade half in the ground, SPARKS and pieces of stone. 8 holding it, cape and hair blown back.
+5. brakka_ult_end, 6 poses. 1 still low, both hands on the handle, breathing hard, blade grey again. 2 looks up, eyes dark brown. 3 one foot on the blade, pulls it out of the ground with both hands. 4 wipes the blade with the edge of his cape. 5 looks at the cleaver with a small proud smile. 6 GUARD.
+6. brakka_light_1, 5 poses. 1 GUARD, front fist pulled back. 2 stepping in. 3 HIT: short straight punch right with the armoured FRONT fist at chest height, cleaver still on the shoulder, small SMEAR. 4 pulling back. 5 GUARD.
+7. brakka_light_2, 6 poses. 1 GUARD, both hands on the handle. 2 shoulders turning. 3 HIT: the END OF THE HANDLE slammed right at head height, blade behind him, lunge, SMEAR. 4 leaning on it. 5 pulling back. 6 GUARD.
+8. brakka_light_3, 7 poses. 1 cleaver slipping off the shoulder. 2 low behind him, both hands. 3 stepping in, hips turning. 4 HIT: half swing right at chest height, one long step, SMEAR. 5 blade past, body twisted. 6 dragging it back. 7 GUARD.
+9. brakka_heavy, 8 poses. 1 stepping back. 2 cleaver swung up behind the back with both hands. 3 fully coiled, front foot lifted, teeth clenched. 4 stamping down, cleaver over the head, SMEAR. 5 HIT: cleaver chopped down to the right into the ground, very deep lunge, SPARKS. 6 blade stuck in the ground, holding it. 7 tearing it free, leaning back. 8 GUARD.
+10. brakka_launcher, 7 poses. 1 dropping low. 2 cleaver held low behind him, flat side turned up. 3 rising, small SMEAR. 4 HIT: the FLAT side of the blade scooped straight up in front of him like a shovel, both arms high, on tiptoe, tall SMEAR. 5 blade still up, looking up. 6 sinking back. 7 GUARD.
+11. brakka_low, 5 poses, CROUCHED on bent knees the whole time, never standing. 1 cleaver on the shoulder, front boot pulled in. 2 leaning in. 3 HIT: short kick right at ankle height with the armoured boot, small SMEAR. 4 pulling back. 5 crouched GUARD.
+12. brakka_sweep, 7 poses. 1 sinking down. 2 turning low, blade flat behind him. 3 HIT: crouched, cleaver swept right along the floor with both hands, small flat SMEAR. 4 blade past, body pulled round. 5 crouched. 6 rising. 7 GUARD.
+13. brakka_air_light, 5 poses, all in the air, knees bent. 1 knee pulled up, cleaver on the shoulder. 2 starting out. 3 HIT: armoured knee and boot driven down and right, small SMEAR. 4 pulling back. 5 falling, cape floating up.
+14. brakka_air_heavy, 6 poses, all in the air. 1 cleaver raised above the head with both hands. 2 body arched back. 3 starting down. 4 HIT: cleaver chopped down in front, body folded over, SMEAR. 5 blade below the knees. 6 falling, cape floating up.
+15. brakka_dash_attack, 6 poses. 1 low sprint, blade trailing behind. 2 leaning in, front shoulder down. 3 HIT: shoulder barge right, whole body behind the shoulder armour, small SMEAR. 4 sliding on. 5 straightening up, dust. 6 GUARD.
+16. brakka_dash, 4 poses. 1 crouched, pushing off. 2 gliding forward very low, cleaver trailing behind, cape streaming back. 3 one foot landing. 4 almost GUARD.
+17. brakka_walk, 6 poses. A heavy, sure walk cycle that loops, cleaver on the BACK shoulder in EVERY pose. The legs change in every pose: 1 front foot reaching. 2 weight on it. 3 legs passing. 4 the other foot reaching. 5 weight on it. 6 legs passing.
+18. brakka_run, 8 poses. A heavy sprint cycle that loops, leaning forward, cleaver trailing low behind in the BACK hand in EVERY pose, cape streaming back, both feet off the ground in poses 4 and 8.
+19. brakka_block, 3 poses. 1 bringing the cleaver round in front. 2 the wide flat blade held upright in front of the body like a shield, one hand on the handle, the other flat against the blade, knees bent, eyes looking over it. 3 the same, pushed back a little by a hit, eyes shut, a few SPARKS.
+20. brakka_crouch_block, 2 poses, CROUCHED low on bent knees. 1 the blade held in front like a shield, its tip on the ground. 2 the same, pushed back, eyes shut.
+21. brakka_turn, 2 poses. 1 whole body turned to the viewer, feet crossing, NOT the guard pose. 2 nearly facing right.
+22. brakka_hurt_low, 3 poses, CROUCHED. 1 hit in the stomach, folded over. 2 head thrown down, eyes shut. 3 recovering, leaning on the cleaver.
+23. brakka_hurt_air, 4 poses, all in the air, cleaver in one hand. 1 hit in the chest, bent backwards, eyes shut. 2 spinning back, legs up. 3 nearly upside down. 4 falling on the back, head on the LEFT.
+24. brakka_knockback, 4 poses. 1 hit hard, feet leaving the ground. 2 sliding back to the LEFT on both feet, still facing right, front arm forward. 3 stabbing the cleaver into the ground to brake, SPARKS and dust. 4 catching balance, bent forward.
+25. brakka_grabbed, 3 poses. Someone you do NOT draw holds BRAKKA by the fur collar. 1 lifted onto the toes, shocked. 2 feet off the ground, one hand at the collar, cleaver hanging from the other. 3 struggling and kicking, eyes shut.
+26. brakka_thrown, 6 poses. 1 pulled off the feet. 2 flying flat, face up, head on the LEFT. 3 tumbling upside down. 4 hitting the ground on the back, head on the LEFT, legs in the air. 5 bouncing slightly, head on the LEFT. 6 lying flat and still on the back, head on the LEFT, eyes shut, cleaver on the ground beside the hand.
+27. brakka_getup, 4 poses. 1 lying on the back, head on the LEFT. 2 on one elbow. 3 on one knee, pushing himself up on the cleaver. 4 GUARD.
+28. brakka_grab_miss, 4 poses. 1 grabs at nothing with the front hand. 2 stumbling forward. 3 catching balance, annoyed. 4 GUARD.
+29. brakka_grab_throw, 8 poses. Draw no victim. 1 stepping in, front hand reaching right at chest height. 2 hand closed round something you do NOT draw. 3 headbutt to the right. 4 lifting something heavy straight up over his head with that one hand. 5 leaning back, arm fully stretched up. 6 HIT: slamming it down to the ground in front of him, on one knee, dust. 7 standing up, dusting off his hand. 8 GUARD.
+30. brakka_intro, 8 poses. 1 in the air, cleaver raised over the head with both hands. 2 landing hard, blade chopped into the ground, SPARKS. 3 crouched behind it, cape settling. 4 stands up and lets go, the cleaver stays standing in the ground. 5 cracks his knuckles. 6 rolls one shoulder, grinning. 7 grabs the handle and tears it out of the ground. 8 GUARD.
+31. brakka_taunt, 6 poses. 1 plants the cleaver upright beside him, tip on the ground. 2 leans on the handle with one elbow. 3 taps his own chest armour twice with a fist. 4 laughs loudly, head back. 5 waves the enemy closer with two fingers, big grin. 6 GUARD.
+32. brakka_victory, 6 poses. 1 GUARD, breathing out. 2 stabs the cleaver into the ground beside him. 3 wipes his forehead with his arm. 4 folds his arms, proud. 5 looks up at the sky and nods, small smile. 6 lifts one fist high, eyes closed, big warm grin.
+33. brakka_timeover, 4 poses, standing. 1 looks up, surprised. 2 lowers the cleaver. 3 shoulders drop, eyes on the ground. 4 head down, leaning on the cleaver with both hands.

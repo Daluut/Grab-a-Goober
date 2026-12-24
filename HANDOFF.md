@@ -103,8 +103,11 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 ## UI redesign, December 24 (overnight job): where it stands
 Order and state (each finished screen is one commit, pictures in `screenshots/`, choices in `DECISIONS.md`):
 - [x] Design system and kit - [x] Home - [x] Play
-- [ ] Character select (next), battle HUD 1v1, 2v2, results, pause, tutorial, invites and party, matchmaking, versus and stamps, settings,
-  shop, battle pass, rank, leaderboards, profile, report, toasts and modals, loading and title, map select, phone pass, regression pass
+- [x] Character select - [x] battle HUD 1v1 and 2v2 - [x] results - [x] pause - [x] tutorial
+- [x] on the new grid, first pass: settings, shop, battle pass, rank, leaderboards, profile, map select, credits, party, report; toasts and the party invite
+- [ ] matchmaking box, versus and round stamps, loading and title, blank-button scan, phone pass, regression pass, MORNING_REPORT.md
+- Open: `CombatHud.Hints` has no switch in SETTINGS yet, though DECISIONS.md names one. Small text to tidy: rank rewards, long player names
+- PAUSED for BRAKKA (the owner asked, December 24): prompts and reference pictures in `docs/prompts/`; his moves go in when the strips are back
 How to build a screen: `Kit.canvas(stage, 640, 360)`, then `Kit.place(object, x, y, w, h)` in UI pixels. `docs/ui/mockups/` = the target.
 Not pushed yet (the owner's rule for this job).
 

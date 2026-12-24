@@ -247,3 +247,4 @@ progression, extra arenas or menus until this mode is finished.
 | C185 | ODO, MARLO, PIP, VESPER: ids of all 17 images set (new looks and big pictures are on) |
 | C184 | UI redesign: 640 x 360 pixel canvas, palette, frames, type, icons (`Theme`, `UIKit`, `Desk`); HOME rebuilt (hero, nav, news, player card, party) |
 | C185 | UI redesign: PLAY rebuilt (preview with a live bout, modes in coloured groups, cards that tell the truth: rank, clears, why closed) |
+| C186 | BRAKKA: new kit designed for his new art and both prompts written (`docs/prompts/`): Q FULL CARVE (hold to charge a swing all the way round, shrugs off one hit), E SPARK DRAG (drags the blade, then rips them into the air), ultimate HEIRLOOM (two swings, then grandmother's giant cleaver falls). Not in the game until the strips are back |
