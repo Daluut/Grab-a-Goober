@@ -1,0 +1,23 @@
+Draw five detailed pixel art pictures of the girl in the attached picture. She is my own original character for my own game. The attached picture is a strip of small sprites: take from it ONLY who she is (face, hair, clothes, colours), not the big head and not the chunky pixels.
+5 SEPARATE pictures, in order. Do not stop to ask me anything.
+
+WHO SHE IS, the same in every picture
+A gentle young woman, an original character. She fights with a wooden charm on a cord and with her open palms. Long BLACK hair with a slight blue shine and soft bangs, in ONE long thick BRAID that hangs down behind her to the left. Fair skin, big dark GREEN eyes, a small kind smile. GREEN wrap jacket with wide sleeves and a light beige trim, a RED sash and a short RED skirt over dark grey-green leggings, brown ankle boots, cream cloth wound round both hands and wrists. No hat, no earrings, no glasses.
+Her weapon is the CHARM: ONE flat, reddish-brown wooden tag with red marks, as big as her fist, on ONE cream CORD that comes out of her front hand. A short second cord with a small tassel hangs from her sash behind her to the left. She has exactly one charm. It never changes shape or colour and is never doubled.
+She always faces RIGHT unless I say otherwise.
+
+BACKGROUND
+- ONE flat bright MAGENTA (#FF00FF) everywhere, also in every gap between arms, legs, braid, cord and charm. Only pictures 4 and 5 have no magenta.
+- NO pink, purple or magenta anywhere on her or in any effect.
+- No text, numbers, borders, shadows or floor. NEVER draw an enemy or a second person.
+
+
+STYLE
+- Detailed game art in pixels with FINE, small pixels. Normal proportions: a normal-sized head, a visible jaw and a real neck. She is about twenty, a grown woman, slim. NOT a cartoon body, NOT a baby face.
+- Hair in many separate locks with several shades and highlights, folds in the cloth, detailed eyes with an iris, a pupil and a light spot. Clean dark outline all the way round. No blur, no text, no border.
+
+1. portrait_full. Square, magenta background. Head, shoulders and upper chest, turned slightly RIGHT and looking right. Kind and calm, small smile, mouth closed. No hands, no charm. Braid over the back shoulder. The whole head is inside the picture with space above it. The body runs off the bottom edge.
+2. portrait_hurt. Square, magenta background. Same size, position and angle as picture 1, but she has just lost: one eye squeezed shut, teeth gritted, braid half undone, loose hair over the face, dirt smudges, a scratch on the cheek, torn collar. No blood, no hands.
+3. bust_ult. Square, magenta background. From the waist up, in an action pose, turned slightly RIGHT. Leaning forward, eyes shining GOLD, serious, mouth closed. Front hand pushed forward in an open palm strike, a white paper charm with red marks between two fingers of the back hand beside her shoulder, the wooden CHARM on its cord flying in one loop behind her, braid flying. The whole head is in the TOP HALF and nothing covers the face. Hands, charm and braid stay inside the picture.
+4. eyes_closeup. A very wide, thin banner, 4 times as wide as tall, with a thin dark frame. An extreme close-up of ONLY her eyes, edge to edge: dark green eyes with a gold shine, determined, thin black brows, both eyes fully visible, looking RIGHT. Black bangs along the top, black hair at both sides. No mouth, no full face, NO MAGENTA and NO WHITE anywhere behind her: hair and skin fill the whole banner.
+5. name_card. A very wide banner, 5 times as wide as tall. A quiet old garden in the woods at dusk: mossy stone steps, a wooden gate with a huge bronze temple bell under its roof, hundreds of small wooden charms and little bells hanging on cords between the trees, warm lantern light, a few fireflies. the girl stands on the RIGHT, seen from the chest up, looking LEFT, gentle, whole head inside the picture. The left half is empty, softly lit scenery.

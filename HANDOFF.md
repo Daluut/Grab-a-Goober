@@ -122,6 +122,7 @@ Order and state (each finished screen is one commit, pictures in `screenshots/`,
   Strips 1 to 10 are in `assets/duels/source/user/lin/` (ability_1 and _2 from the first set she was drawn in, ult_* from the second). `"_green": "pink"` in her `import.json`
   keys the magenta page. Still to do when all 33 are there: the gold rings and slashes come out coral at the edge, turn them gold; light_1 pose 4 leans back with both feet off, use pose 2; light_2 pose 4 has a loose charm.
   The strips still missing and the big 5 are one prompt: `docs/prompts/lin_remaining_28.txt` (with `lin_small.png`, `style_lin.png`, `lin_done.png`); its numbers 1 to 23 are strips 11 to 33 of the first prompt.
+  The image AI refused it, so there is a plainer pair: `lin_strips_23.txt` and `lin_big5.txt`, each with only `lin_done.png`, without her name (same numbers for the strips; big 5 are 1 to 5).
   Files to come: `fighter_10_new_1` to `_3`, `pictures_10`.
 - The twelve designs are pictures in `docs/ui/` (principles: `docs/ui/README.md`; drawn by `tools/ui_design.py`). Built.
 - The same twelve screens as editable layers in Figma: https://www.figma.com/design/ebFb9C1Qu5SoWYpQP6hmyG
