@@ -1,0 +1,79 @@
+Generate brand new images for my own game. LIN is my own original character. She is not from any film, series, book or other game, so do not make her look like anyone else. Three pictures from my game are attached. Do not edit them.
+- PICTURE 1 (small sprites on magenta) shows LIN and the exact SIZE and format of the game sprites.
+- PICTURE 2 (three other characters of my game) shows how detailed the five big pictures in PART B are. It is only for the drawing technique: LIN looks different from them.
+- PICTURE 3 is a strip of LIN that is already finished. Every new strip must look as if it belongs right next to it: same girl, same face, same head and body size, same colours, same outline, same spacing.
+
+HOW MANY
+- Make ALL 28 pictures below in order, in one go: PART A is 23 sprite strips (1 to 23), PART B is 5 big pictures (24 to 28).
+- 28 SEPARATE pictures. Never put two in one picture, never skip one, never repeat one.
+- Do not stop to ask me anything. Go straight on to the next one.
+- Only if you reach a limit: stop, tell me the number of the last picture you finished, and carry on from the next one when I write "next".
+
+WHO SHE IS, the same in all 28 pictures
+LIN, a gentle young charm keeper who fights with a wooden charm on a cord and with her open palms. Long BLACK hair with a slight blue shine and soft bangs, in ONE long thick BRAID that hangs down behind her to the left. Fair skin, big dark GREEN eyes, a small kind smile. GREEN wrap jacket with wide sleeves and a light beige trim, a RED sash and a short RED skirt over dark grey-green leggings, brown ankle boots, cream cloth wound round both hands and wrists. No hat, no earrings, no glasses.
+Her weapon is the CHARM: ONE flat, reddish-brown wooden tag with red marks, as big as her fist, on ONE cream CORD that comes out of her front hand. A short second cord with a small tassel hangs from her sash behind her to the left. She has exactly one charm. It never changes shape or colour and is never doubled.
+LIN always faces RIGHT unless I say otherwise.
+
+BACKGROUND
+- ONE flat bright MAGENTA (#FF00FF) everywhere, also in every gap between arms, legs, braid, cord and charm. Only pictures 27 and 28 have no magenta.
+- NO pink, purple or magenta anywhere on her or in any effect.
+- No text, numbers, borders, shadows or floor. NEVER draw an enemy or a second person.
+
+
+=== PART A: pictures 1 to 23, SPRITE STRIPS, exactly like pictures 1 and 3 ===
+
+SIZE, the most important rule
+- Every pose is a SMALL FULL BODY sprite, from the hair to the boots. Both feet are visible.
+- Chibi body: very big head, short body, short legs, about 3 heads tall.
+- NEVER draw a portrait, a close-up or one large character in part A. This is true for strip 23 just as much as for strip 1.
+- Chunky pixels, as if each sprite was drawn on a 128 x 128 grid and enlarged. Solid dark outline. No blur, no soft glow.
+
+FORMAT
+- One strip = ONE very wide picture with a single row of EXACTLY the number of poses I ask for, evenly spaced, with wide empty space between them. Nothing touches the next pose, not even the charm, the braid or an effect.
+- Same head size, body size, face, clothes and colours in every pose. Feet on the same invisible line, except in the air.
+
+WORDS I USE
+- GUARD = ready to fight: feet apart, knees a little bent, front hand held out at chest height with the CHARM hanging still below it on a short cord, back fist at the hip, like the first sprite in picture 1.
+- PALM = a strike with the open hand, fingers up, arm fully stretched, the whole body behind it.
+- WHIP = the cord is pulled straight and long by the flying CHARM, at most as long as her body.
+- SMEAR = a solid, thin crescent with hard edges, cream white with a GOLD edge, showing the path the hand or the charm just took.
+- RING = one thin GOLD circle with hard edges, no bigger than her head, like the sound of a bell.
+- HIT = the biggest, most stretched pose.
+- She moves like a dancer: light feet, round turns, no shouting, no rough swing. The poses are one continuous movement. Feet push first, then hips, then shoulders, then the arm, then the cord. The braid and the skirt follow last.
+
+1. lin_low, 5 poses, CROUCHED on bent knees the whole time, never standing. 1 crouched, front hand out. 2 leaning in. 3 HIT: front PALM pushed right at ankle height, small SMEAR. 4 pulling back. 5 crouched GUARD.
+2. lin_sweep, 7 poses. 1 sinking down. 2 turning low, one hand on the ground. 3 HIT: one leg swept right along the floor, fully stretched, small flat SMEAR. 4 leg past, body pulled round. 5 crouched, leg coming in. 6 rising. 7 GUARD.
+3. lin_air_light, 5 poses, all in the air, knees bent. 1 arm drawn back. 2 starting out. 3 HIT: PALM down and right, small SMEAR. 4 pulling back. 5 falling, braid floating up.
+4. lin_air_heavy, 6 poses, all in the air. 1 CHARM swung up above her head. 2 body arched back, charm behind her. 3 starting down. 4 HIT: CHARM smashed down in front, WHIP, body folded over, SMEAR. 5 cord below the knees. 6 falling, braid floating up.
+5. lin_dash_attack, 6 poses. 1 low sprint, arms back. 2 leaning in, both hands at the hip. 3 HIT: shoulder and both PALMS driven right in full run, body one line, very deep lunge, SMEAR. 4 sliding on. 5 straightening up, dust. 6 GUARD.
+6. lin_dash, 4 poses. 1 crouched, pushing off. 2 gliding forward very low on one foot, sleeves and braid streaming back. 3 one foot landing. 4 almost GUARD.
+7. lin_walk, 6 poses. A light, quiet walk cycle that loops, charm swinging a little. The legs change in every pose: 1 front foot reaching. 2 weight on it. 3 legs passing. 4 the other foot reaching. 5 weight on it. 6 legs passing.
+8. lin_run, 8 poses. A sprint cycle that loops, leaning forward, arms swinging, charm held short in the front fist, braid streaming back, both feet off the ground in poses 4 and 8.
+9. lin_block, 3 poses. 1 raising both hands. 2 the cord pulled tight between both hands in front of the face, charm hanging in the middle, knees bent, eyes looking over it. 3 the same, pushed back a little by a hit, eyes shut, two or three small yellow sparks.
+10. lin_crouch_block, 2 poses, CROUCHED low on bent knees. 1 cord pulled tight between both hands, slanted in front of the face and chest. 2 the same, pushed back, eyes shut.
+11. lin_turn, 2 poses. 1 whole body turned to the viewer, feet crossing, NOT the guard pose. 2 nearly facing right.
+12. lin_hurt_low, 3 poses, CROUCHED. 1 hit in the stomach, folded over. 2 head thrown down, eyes shut. 3 recovering, one hand on the ground.
+13. lin_hurt_air, 4 poses, all in the air. 1 hit in the chest, bent backwards, eyes shut. 2 spinning back, legs up. 3 nearly upside down. 4 falling on the back, head on the LEFT.
+14. lin_knockback, 4 poses. 1 hit hard, feet leaving the ground. 2 sliding back to the LEFT on both feet, still facing right, front arm forward. 3 one hand on the ground to brake, dust. 4 catching balance, bent forward.
+15. lin_grabbed, 3 poses. Someone you do NOT draw holds LIN by the collar. 1 lifted onto the toes, shocked. 2 feet off the ground, both hands at the collar. 3 struggling and kicking, eyes shut.
+16. lin_thrown, 6 poses. 1 pulled off the feet. 2 flying flat, face up, head on the LEFT. 3 tumbling upside down. 4 hitting the ground on the back, head on the LEFT, legs in the air. 5 bouncing slightly, head on the LEFT. 6 lying flat and still on the back, head on the LEFT, eyes shut, charm on the ground beside her hand.
+17. lin_getup, 4 poses. 1 lying on the back, head on the LEFT. 2 on one elbow. 3 on one knee, picking up the charm. 4 GUARD.
+18. lin_grab_miss, 4 poses. 1 grabs at nothing with the front hand. 2 stumbling forward on one foot. 3 catching balance, embarrassed. 4 GUARD.
+19. lin_grab_throw, 8 poses. Draw no victim. 1 stepping in, front hand reaching right at chest height. 2 hand closed round something you do NOT draw. 3 throws a loop of the cord round it. 4 turning in, back to the viewer, pulling the tight cord over her shoulder. 5 bent forward, throwing it over behind her to the LEFT. 6 HIT: turned to the LEFT, PALM pushed to the left after it, lunge, SMEAR. 7 turning back to the right, cord coming home. 8 GUARD.
+20. lin_intro, 8 poses. Her charm rings before trouble comes. 1 walking in calmly, eyes closed, humming, charm hanging still. 2 the charm shakes and shows a RING, she stops, eyes open. 3 lifts it to her ear and listens. 4 looks at the enemy on the right, sad: so it is you. 5 closes both hands round the charm to make it quiet, eyes shut. 6 opens her eyes, serious, winding the cord round her front hand. 7 one round turn of the arm, charm swinging in a circle, SMEAR. 8 GUARD.
+21. lin_taunt, 6 poses. 1 straightens up, lets the charm hang from one finger. 2 swings it slowly, bored, watching it. 3 puts one finger to her lips: quiet. 4 tilts her head and smiles at the enemy, eyes closed. 5 catches the charm in her hand. 6 GUARD.
+22. lin_victory, 6 poses. 1 lowers her hands, breathing out. 2 lifts the charm and listens to it. 3 it is quiet: relieved smile. 4 claps her palms together in front of her chest, RING. 5 bows, braid falling forward. 6 stands tall, happy smile, charm held in both hands.
+23. lin_timeover, 4 poses, standing. 1 looks up, surprised. 2 looks at the charm in her hand. 3 shoulders drop, eyes on the ground. 4 head down, eyes closed, charm held to her chest.
+
+
+=== PART B: pictures 24 to 28, FIVE BIG PICTURES, exactly like picture 2 ===
+
+STOP drawing small sprites now. Part B has a completely different style. From picture 1 take ONLY who she is, not the big head and not the chunky pixels.
+- The same technique as picture 2: detailed game art in pixels with FINE, small pixels. Normal proportions: a normal-sized head, a visible jaw and a real neck. She is about twenty, a grown woman, slim. NOT chibi, NOT a baby face.
+- Hair in many separate locks with several shades and highlights, folds in the cloth, detailed eyes with an iris, a pupil and a light spot. Clean dark outline all the way round. No blur, no text, no border.
+
+24. lin_portrait_full. Square, magenta background. Head, shoulders and upper chest, turned slightly RIGHT and looking right. Kind and calm, small smile, mouth closed. No hands, no charm. Braid over the back shoulder. The whole head is inside the picture with space above it. The body runs off the bottom edge.
+25. lin_portrait_hurt. Square, magenta background. Same size, position and angle as picture 24, but she has just lost: one eye squeezed shut, teeth gritted, braid half undone, loose hair over the face, dirt smudges, a scratch on the cheek, torn collar. No blood, no hands.
+26. lin_bust_ult. Square, magenta background. From the waist up, in an action pose, turned slightly RIGHT. Leaning forward, eyes shining GOLD, serious, mouth closed. Front hand pushed forward in an open palm strike, a white paper charm with red marks between two fingers of the back hand beside her shoulder, the wooden CHARM on its cord flying in one loop behind her, braid flying. The whole head is in the TOP HALF and nothing covers the face. Hands, charm and braid stay inside the picture.
+27. lin_eyes_closeup. A very wide, thin banner, 4 times as wide as tall, framed like the eye banners in picture 2. An extreme close-up of ONLY her eyes, edge to edge: dark green eyes with a gold shine, determined, thin black brows, both eyes fully visible, looking RIGHT. Black bangs along the top, black hair at both sides. No mouth, no full face, NO MAGENTA and NO WHITE anywhere behind her: hair and skin fill the whole banner.
+28. lin_name_card. A very wide banner, 5 times as wide as tall, like the landscape banner at the bottom of picture 2 but a different place. A quiet old garden in the woods at dusk: mossy stone steps, a wooden gate with a huge bronze temple bell under its roof, hundreds of small wooden charms and little bells hanging on cords between the trees, warm lantern light, a few fireflies. LIN stands on the RIGHT, seen from the chest up, looking LEFT, gentle, whole head inside the picture. The left half is empty, softly lit scenery.

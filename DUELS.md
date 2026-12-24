@@ -263,4 +263,4 @@ progression, extra arenas or menus until this mode is finished.
 | C199 | TESSHIN: his 4 ids are set, new drawings and big pictures on |
 | C200 | SAME SIZE: all 17 standing poses measured; TESSHIN, BRAKKA, ODO, AUREL and SEIRYU were drawn 5 to 10% too small and are cut again bigger from the original drawings (`"_grow"` in their `import.json`). Balance 600 bouts each: 46.7 to 54.1%. Their 16 `_new_` sheets wait to be uploaded again; the old ids keep working until then (same layout) |
 | C201 | FEEDBACK: a button on home (PC and phone), three kinds, 300 letters, filtered by Roblox, saved; you read, page and delete them on ADMIN > FEEDBACK. RATE THE GAME opens Roblox's own rate-and-comment window (also once a visit after 15 minutes, on a menu), JOIN THE GROUP the group window. Roblox gives games no window for the thumbs up. Admin rows grow with the screen |
-| C202 | SAME SIZE: new ids set for BRAKKA, SEIRYU, AUREL and TESSHIN. ODO waits for `fighter_04_new_2` |
+| C202 | SAME SIZE: new ids set for BRAKKA, SEIRYU, AUREL, TESSHIN and ODO |
