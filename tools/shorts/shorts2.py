@@ -92,7 +92,7 @@ def nine():
     e.card(portrait(7),2*BEAT,[('slam',0,1)])
     b=e.b(); e.on('q7',37,1,2); e.on('m7f',72,1,3); lab(e,'FIRESTARTER',b,b+5,190,.9,fill2=k)
     b=e.b(); e.on('e7',43,1.5,2.5,.85); e.on('m7f',150,1.5,2.5,.85); lab(e,'CURB SLIDE',b,b+5,190,.9,fill2=k)
-    b=e.b(); e.seg('g7',5,113,4.5); lab(e,'COMBO TIME',b,b+4.5,190,.8,fill2=k); e.card(lambda t,a:Image.new('RGB',(W,H),(8,5,16)),.5*BEAT,[])
+    b=e.b(); e.seg('g7',5,120,5); lab(e,'COMBO TIME',b,b+5,190,.8,fill2=k)
     b=e.b(); a=HIT[7][0]; e.seg('u7',a+8,a+33,1); e.ev.append(('ult',b*BEAT)); bust(e,7,2); lab(e,'BURN THE BLOCK',b,b+3,1490,.86,c.WHITE,k,12,False)
     e.seg('u7',138,206,3); e.on('u7',218,.5,4,.55); lab(e,'WOULD YOU MAIN HIM?',e.b()-3,e.b(),190,.92,fill2=k)
     end(e,extra=days(3)); return e
