@@ -135,7 +135,10 @@ Order and state (each finished screen is one commit, pictures in `screenshots/`,
 - Times and limits: `DuelConfig.RatePromptAfter`, `DuelConfig.Feedback`.
 
 ## Analytics
-- `duels/server/Analytics.lua`: tutorial funnel, mode choice, queue times, leaves per mode, pick and win by fighter, battle pass tiers. Roblox's own dashboard (Creator Hub > Analytics > Funnels / Custom). No personal data; nothing sent from Studio; tested with a stand-in only, since Roblox itself is needed to see it arrive.
+- `docs/TRACKING_PLAN.md` is the whole plan (funnels, events, words, tests, the owner's guide). Data: `duels/shared/AnalyticsConfig.lua`. Chain: the game -> `server/Track.lua` (what it means) -> `server/Analytics.lua` (checks, limits, sends). Screens tell only through `client/UiTrack.lua` (Net "Ui").
+- A new button, screen, mode or event: add its name to `AnalyticsConfig`; a test fails when a button or screen is missing. Never more than 10 funnels, 3 fields.
+- `Debug = true` prints every event in Studio (nothing is sent from there). Leave it `false` in Git.
+- `server/Insights.lua`: today's totals for F8 > STATS (MemoryStore `DuelStats1`, DataStore `DuelStats_v1`).
 
 ## Balance
 - `python3 tools/duel_balance.py <luau>` plays CPU against CPU and writes `docs/BALANCE.md` (about a minute). `DuelConfig.Trim` is each fighter's damage multiplier from it; ability numbers are in `Abilities.lua`.

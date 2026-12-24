@@ -88,3 +88,9 @@ Newest screens at the bottom. Each one can be undone; the last words of an entry
 - Size: re-cut from the original drawings, not stretched in the game (stretched pixels come out uneven). Measured from the top of the head to the feet; swords, slashes and hair that would leave the frame are pressed in, bodies never.
 - PIP and VESPER stay a touch shorter: a cap and a low stance, their heads and bodies match the others.
 - Roblox has no "like" window for games, so none is faked: the rate-and-comment window is used, with one line saying where the thumbs up is. No reward is given for rating, liking or joining.
+
+## Analytics
+- Roblox allows 10 funnels, the brief had 24: the ten that answer the most are real funnels, the rest are one event (`FlowStep`) read as bars. The four online modes and matchmaking are ONE funnel, split by its Mode field.
+- FIRST WIN is an event, not a first-visit step: Roblox fills in missed earlier steps, so it would have looked as if everyone had won.
+- Players who were here before this update never enter the first-visit funnel.
+- The owner's page counts by UTC day.

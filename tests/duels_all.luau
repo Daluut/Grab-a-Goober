@@ -58565,6 +58565,26 @@ do
 	Menu.Go("Main")
 	E.__STEP(1.5)
 	An.Sink, An.PerMinute = sink, per
+	-- the owner's STATS page: bars from the server's totals, asked for again every minute while it is open
+	local AP = env.require(cfolder.AdminPanel)
+	AP.Open(true)
+	AP.Page("Stats")
+	check(AP.Shown and #AP.Rows() == 1 and AP.Rows()[1]:FindFirstChild("Btn_LOAD") ~= nil, "STATS: nothing until it is loaded")
+	click(AP.Rows()[1].Btn_LOAD)
+	E.__STEP(0.5)
+	check(type(AP.Stats) == "table" and AP.Stats.Server.Players > 0 and #AP.Rows() > 5, "STATS: LOAD brings the server's numbers")
+	AP.StatsData({ Shared = true, Server = { Players = 7, Matches = 2, Queue = 1 }, Today = { ["G/Casual1"] = 30, ["G/Cpu"] = 10, ["P/Casual1/KODI"] = 10, ["P/Casual1/VOLT"] = 30, ["N/Casual1/VOLT"] = 30, ["W/Casual1/VOLT"] = 15,
+		["Q/Casual1"] = 200, ["q/Casual1"] = 20, ["M/OldWood"] = 5, ["F/Shop/1"] = 50, ["F/Shop/6"] = 5, ["L/Casual1"] = 3 } })
+	local seen = {}
+	for i, r in ipairs(AP.Rows()) do
+		seen[r.Title.Text] = { I = i, Value = r:FindFirstChild("Value") and r.Value.Text, Fill = r:FindFirstChild("Track") and r.Track.Fill.Size.X.Scale }
+	end
+	check(seen.CASUAL1 and seen.CASUAL1.Value == "75%" and seen["CASUAL1: 10 S IN LINE ON AVERAGE"], "STATS: modes in percent, the average wait")
+	check(seen.VOLT and seen.VOLT.Value == "75% / 50% W" and seen.VOLT.Fill == 1 and seen.VOLT.I < seen.KODI.I and math.abs(seen.KODI.Fill - 1 / 3) < 0.01, "STATS: fighters picked and won, most picked first")
+	check(seen["6 BOUGHT"] and seen["6 BOUGHT"].Value == "10%" and seen["LEFT A MATCH: CASUAL1"], "STATS: how many of those who opened the shop bought; who left")
+	AP.Stats = nil
+	AP.Page("Coins")
+	AP.Open(false)
 	errors("analytics screens")
 end
 

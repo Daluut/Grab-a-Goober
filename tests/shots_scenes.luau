@@ -689,6 +689,30 @@ scene("ultimates", function()
 	end
 end)
 
+scene("stats", function() -- (made-up totals, for the picture only)
+	local AdminP = env.require(cfolder.AdminPanel)
+	go("Main")
+	local T = { ["G/Casual1"] = 412, ["G/Cpu"] = 233, ["G/Ranked1"] = 120, ["G/Casual2"] = 88, ["G/Arcade"] = 61, ["Q/Casual1"] = 9000, ["q/Casual1"] = 800, ["M/OldWood"] = 90, ["M/GreatForge"] = 70, ["L/Casual1"] = 31, ["R/Leaving"] = 6, ["X/Leave"] = 12 }
+	for i, f in ipairs(DuelConfig.Roster) do
+		T["P/Casual1/" .. f.Name], T["N/Casual1/" .. f.Name], T["W/Casual1/" .. f.Name] = 20 + i * 7 % 60, 40, 12 + i * 5 % 17
+	end
+	for _, f in ipairs({ "Onboarding", "Tutorial", "Match", "Shop", "Robux", "Group" }) do
+		for i = 1, 15 do
+			T["F/" .. f .. "/" .. i] = math.floor(300 * 0.86 ^ (i - 1))
+		end
+	end
+	AdminP.Open(true)
+	AdminP.Page("Stats")
+	AdminP.StatsData({ Shared = true, Server = { Players = 9, Matches = 3, Queue = 2 }, Today = T })
+	E.__STEP(0.3)
+	shot("97_stats_1")
+	local list = p1.PlayerGui.DuelAdmin.Box.List
+	list.CanvasPosition = E.Vector2.new(0, 900)
+	E.__STEP(0.3)
+	shot("97_stats_2")
+	AdminP.Open(false)
+end)
+
 scene("admin", function()
 	local ShopS = env.require(cfolder.ShopScreen)
 	local AdminP = env.require(cfolder.AdminPanel)
