@@ -17,6 +17,7 @@
 	  Armour = { from, to, Hits }       this many blows hurt but do not stop it (never a grab or an ultimate)
 	  Counter = { from, to, Hit }       a strike that lands now is turned into Hit on the one who threw it; shots are
 	                                    cut out of the air. Shots and grabs never trigger Hit
+	  Answer = { Startup, Active, Recovery, Show }   the counter's own blow, when it is not the usual quick one
 	  Charge = { Max, Damage, Knock }   hold the button up to Max seconds; full charge multiplies by these
 	            Armour = blows that hurt but do not stop the wind-up; Show = { first, last frame } drawn while held
 	  Steps, in order, each At seconds from the press, one of:
@@ -239,17 +240,20 @@ Abilities.List = {
 			}, Cpu = { Near = 0, Far = 8, Threat = true } },
 	},
 	GRIMHOLD = {
-		Q = { Name = "SHOCKWAVE", Kind = "Shot", Text = "The hammer sends a wave along the floor", Sound = "Quake", Cooldown = 6,
-			Startup = 0.26, Active = 0.06, Recovery = 0.38, Cues = { { At = 0.24, Fx = "Crack", Time = 0.2, Ahead = 2 } },
+		-- he plants the hammer and waits: whoever strikes him is hitting an anvil, and the hammer comes back round
+		Q = { Name = "THE ANVIL", Kind = "Counter", Text = "Stands like an anvil, then swings your blow back", Sound = "Quake", Cooldown = 7,
+			Startup = 0.05, Active = 0.5, Recovery = 0.38, Cues = { { At = 0.04, Fx = "Click", Time = 0.1 } },
+			Show = { { 0, "special1", 1, 1 }, { 0.05, "special1", 2, 2 }, { 0.12, "special1", 3, 3 }, { 0.58, "special1", 7, 8 } },
+			Counter = { 0.04, 0.56, { Damage = 16, Knock = 22, KnockUp = 9, HitStun = 0.72, Look = "AnvilBlow" } },
+			Answer = { Startup = 0.2, Active = 0.12, Recovery = 0.26, Show = { { 0, "special1", 4, 4 }, { 0.08, "special1", 5, 5 }, { 0.2, "special1", 6, 6 }, { 0.36, "special1", 7, 8 } } },
+			Steps = {}, Cpu = { Near = 0, Far = 4, Threat = true } },
+		-- the hammer held level like a battering ram: it carries them along, then heaves them up
+		E = { Name = "GATEBREAKER", Kind = "Rush", Text = "Rams them along, then heaves them up", Sound = "Quake", Cooldown = 6,
+			Startup = 0.24, Active = 0.34, Recovery = 0.28, Drive = { { 0.1, 0.48, 7.5 } }, Stop = 1.9, Armour = { 0.06, 0.3, 1 },
 			Steps = {
-				{ At = 0.26, Shot = { Speed = 23, Range = 16, Radius = 1.1, Ground = true, Damage = 9, Knock = 9, KnockUp = 12, HitStun = 0.48, Look = "Quake" } },
-			}, Cpu = { Near = 4, Far = 14 } },
-		E = { Name = "ANVIL DROP", Kind = "Slam", Text = "Leaps in and lands on both sides", Sound = "Quake", Cooldown = 7,
-			Startup = 0.16, Active = 0.66, Recovery = 0.5, Drive = { { 0.16, 0.6, 6.5 } }, Kicks = { { 0.16, 33 }, { 0.56, -62 } },
-			Show = { { 0, "crouch_idle" }, { 0.16, "rise" }, { 0.5, "Spike", 1, 3 }, { 0.78, "special2", 3 } },
-			Steps = {
-				{ At = 0.58, Land = { Until = 1.3, Hit = { Reach = 3.8, Both = true, Height = 2.6, Damage = 12, Knock = 11, KnockUp = 16, HitStun = 0.56, Look = "Quake" } } },
-			}, Cpu = { Near = 4, Far = 9 } },
+				{ At = 0.24, Window = 0.12, Hit = { Reach = 3.7, Height = 3.4, Damage = 6, Knock = 13, HitStun = 0.5, Look = "Ram" } },
+				{ At = 0.5, Window = 0.1, Hit = { Reach = 4.4, Height = 4.6, Damage = 9, Knock = 7, KnockUp = 19, HitStun = 0.58, Look = "Heave" } },
+			}, Cpu = { Near = 1, Far = 7 } },
 	},
 	TESSHIN = {
 		-- his cuts arrive late: he runs through them with a light one, and the real one opens when the sword clicks home
@@ -365,7 +369,8 @@ function Abilities.Build(name, slot, moves)
 			Armour = a.Charge.Armour and { 0, a.Charge.Max + 0.1, a.Charge.Armour }, Damage = 0, HitStun = 0, Knock = 0, Meter = 0, Pre = OLD.Pre, Hit = OLD.Pre, Post = OLD.Pre }
 	end
 	if a.Counter then
-		moves[key .. "_HIT"] = { Special = true, Ability = true, Answer = true, Slot = m.Slot, Fighter = name, Key = key, Startup = 0.06, Active = 0.1, Recovery = 0.26, Cooldown = a.Cooldown,
+		local an = a.Answer or {}
+		moves[key .. "_HIT"] = { Special = true, Ability = true, Answer = true, Slot = m.Slot, Fighter = name, Key = key, Startup = an.Startup or 0.06, Active = an.Active or 0.1, Recovery = an.Recovery or 0.26, Show = an.Show, Cooldown = a.Cooldown,
 			Drive = {}, Kicks = {}, Steps = {}, Cues = {}, Sound = a.Sound, Damage = 0, HitStun = 0, Knock = 0, Meter = 0, Pre = OLD.Pre, Hit = OLD.Hit, Post = OLD.Post }
 	end
 	return key, a

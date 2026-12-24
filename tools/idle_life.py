@@ -95,6 +95,14 @@ RIG = {
         ],
         "eyes": [(56, 43, 62, 47), (71, 43, 75, 46)], "skin": (65, 48), "lash": (59, 41),
     },
+    "grimhold": {  # (from the guard, hammer across him. Only the breath: chest, arms and hammer together, the head a little after)
+        "strip": ("grimhold_light_1.png", 1),
+        "parts": [
+            ("head", lambda x, y: 29 < x < 75 and y < 55 and not (x < 44 and y > 47) and not (x > 65 and y > 49), [("y", 1, 0.20, lambda x, y: 1)]),
+            ("body", lambda x, y: y < 112, [("y", 1, 0.0, lambda x, y: 1 if y < 90 or (x < 28 and y < 102) else 0)]),
+        ],
+        "eyes": [(50, 39, 54, 43), (61, 39, 65, 43)], "skin": (56, 45), "lash": (52, 38),
+    },
     "aurel": {  # (from the guard, sword up. Only the breath: head, and the cape's hems a little after it)
         "strip": ("aurel_light_1.png", 1),
         "parts": [

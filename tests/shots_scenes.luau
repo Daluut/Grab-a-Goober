@@ -1949,3 +1949,62 @@ scene("tesshin new moves", function() -- his new art as if it were uploaded, and
 	V2.New = was
 	env.require(RS.Duels.SpriteSet).Reset()
 end)
+
+scene("grimhold new moves", function() -- his new art as if it were uploaded, and what his moves leave behind
+	E.__VIEWPORT(1600, 900)
+	E.workspace.CurrentCamera.ViewportSize = E.Vector2.new(1600, 900)
+	local V2 = DuelConfig.Art.V2[14]
+	local was = V2.New
+	V2.New = V2.New[1] == 0 and { 980014, 980114, 980214 } or V2.New -- (made-up ids only until the real ones are set)
+	env.require(RS.Duels.SpriteSet).Reset()
+	go("Main")
+	E.__STEP(DuelConfig.PickCooldown)
+	send(p1, "VsCpu", 14, "Normal", 9, "LanternShrine")
+	local intro = 0
+	for _ = 1, 80 do
+		if mattr("DuelPhase") == "fight" then
+			break
+		end
+		E.__STEP(0.2)
+		if mattr("DuelPhase") == "intro" and DuelConfig.Now() - mattr("DuelPhaseAt") > DuelConfig.Rounds.VersusTime then
+			intro = (intro or 0) + 1
+			shot(string.format("98s_grimhold_intro_%02d", intro))
+		end
+	end
+	local me = p1.Character
+	local cpu = MMs.Cpu(MMs.Of(p1))
+	cpu:SetAttribute("FrozenUntil", DuelConfig.Now() + 6)
+	E.__STEP(1)
+	local r0, rc = me.HumanoidRootPart, cpu.HumanoidRootPart
+	local floor = r0.CFrame
+	for _, m in ipairs({ { "q", "Ability1", 16, 0.05 }, { "e", "Ability2", 14, 0.05 }, { "ult", "Ultimate", 26, 0.12 } }) do
+		for _, c in ipairs({ me, cpu }) do
+			c:SetAttribute("Health", c:GetAttribute("MaxHealth"))
+			c:SetAttribute("Meter", 0)
+		end
+		r0.CFrame = floor
+		cpu:SetAttribute("FrozenUntil", DuelConfig.Now() + 6)
+		rc.CFrame = floor + E.Vector3.new(m[1] == "e" and 3.4 or 2.6, 0, 0)
+		if m[1] == "ult" then
+			me:SetAttribute("Meter", DuelConfig.Combat.MeterMax)
+		end
+		E.__STEP(0.3)
+		InputS.Press(m[2])
+		E.__STEP(1 / 60) -- (a press is only remembered for 0.15 s)
+		InputS.Release(m[2])
+		cpu:SetAttribute("FrozenUntil", DuelConfig.Now() + 2) -- (the cast frees the dummy: it would dodge)
+		for k = 1, m[3] do
+			if m[1] == "q" and k == 5 then -- (someone has to hit the anvil)
+				cpu:SetAttribute("FrozenUntil", 0)
+				env.require(sfolder.Combat).Attack(cpu, -1)
+				cpu:SetAttribute("FrozenUntil", DuelConfig.Now() + 2)
+			end
+			E.__STEP(m[1] == "ult" and k < 8 and 0.28 or m[4])
+			shot(string.format("98s_grimhold_%s_%02d", m[1], k))
+		end
+		cpu:SetAttribute("FrozenUntil", DuelConfig.Now() + 6) -- (or it hits him while his cooldown runs)
+		E.__STEP(3)
+	end
+	V2.New = was
+	env.require(RS.Duels.SpriteSet).Reset()
+end)

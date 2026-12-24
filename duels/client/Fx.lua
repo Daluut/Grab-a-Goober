@@ -422,6 +422,7 @@ local UC = {
 	Ice = Color3.fromRGB(150, 222, 255), Gold = Color3.fromRGB(246, 196, 72), Red = Color3.fromRGB(226, 48, 60),
 	Ink = Color3.fromRGB(96, 62, 150), Silver = Color3.fromRGB(214, 222, 236), Green = Color3.fromRGB(112, 196, 84),
 	Elec = Color3.fromRGB(110, 226, 255), Lamp = Color3.fromRGB(255, 168, 62), Fire = Color3.fromRGB(244, 132, 40), Earth = Color3.fromRGB(176, 120, 70), Leaf = Color3.fromRGB(86, 160, 62), Bark = Color3.fromRGB(128, 82, 50), Steel = Color3.fromRGB(126, 118, 124), Cream = Color3.fromRGB(240, 226, 169),
+	Stone = Color3.fromRGB(150, 146, 158), Door = Color3.fromRGB(150, 62, 44),
 	Steam = Color3.fromRGB(246, 136, 58), Shadow = Color3.fromRGB(132, 72, 196), Pink = Color3.fromRGB(246, 132, 178),
 }
 Fx.UltColors = UC
@@ -477,6 +478,13 @@ Fx.UltLooks = {
 	RedRise = { { "SlashUp", UC.Red, 0, 0.8, 2, 20 } },
 	RedFall = { { "SlashDown", UC.Red, 0, 0.6, 2, 20 } },
 	OneBreath = { { "SlashBig", UC.Red, 0, 0.6, 3, 16 }, { "Feathers", UC.Red, 0, 0.8, 3, 9 }, { "Ring", UC.Silver, 0, 0.6, 1, 18 } },
+	-- the war hammer: a blow turned back, the battering ram, the glowing swings, and the gate in pieces
+	AnvilBlow = { { "SlashBig", UC.Lamp, 0, 0.6, 2, 18 }, { "Burst", UC.Silver, 0, 0.6, 2, 18 }, { "Crack", UC.Earth, 0, 0.6, 2, 14, true } },
+	Ram = { { "Ring", UC.Silver, 0, 0.6, 2, 18 }, { "Burst", UC.Lamp, 0, 0.6, 1, 22 } },
+	Heave = { { "SlashUp", UC.Lamp, 0, 0.8, 2, 20 }, { "Burst", UC.Lamp, 0, 0.6, 1, 22 } },
+	ForgeSwing = { { "Slash", UC.Fire, 0, 0.6, 2, 20 }, { "Burst", UC.Lamp, 0, 0.6, 1, 22 } },
+	ForgeRise = { { "SlashUp", UC.Fire, 0, 0.8, 2, 20 }, { "Burst", UC.Lamp, 0, 0.6, 1, 22 } },
+	GateBreak = { { "Stones", UC.Stone, 0, 0, 3, 9, true }, { "Planks", UC.Door, 0, 0, 3, 9, true }, { "Inferno", UC.Fire, 0, 1.2, 2, 13 }, { "Crack", UC.Earth, 0, 0.6, 2, 14, true } },
 	-- the abilities'
 	Roar = { { "Ring", UC.Ice, 0, 0.6, 2, 18 }, { "Puff", UC.Silver, 0, 0, 1, 16 } },
 	PalmPink = { { "Hand", UC.Pink, 0, 0.6, 2, 14 }, { "Ring", UC.Pink, 0, 0.6, 1, 18 } },
@@ -523,16 +531,18 @@ local function cueAt(model, pos, face, cue)
 	else
 		local c = Fx.CueLooks[f]
 		if c then
-			Fx.Pixel(at + Vector3.new(0, c[3], 0), c[1], c[2], face < 0, c[4], c[5])
+			at = c[6] and Vector3.new(at.X, DuelConfig.Arena.FloorY + c[3] + PixelFx.Shapes[c[1]].N * P * c[4] / 2, 0) or at + Vector3.new(0, c[3], 0)
+			Fx.Pixel(at, c[1], c[2], face < 0, c[4], c[5])
 		end
 	end
 end
--- the abilities' cues: { shape, colour, up, scale, fps }, each drawn once
+-- the abilities' cues: { shape, colour, up, scale, fps, floor }, each drawn once (floor: standing on it, as in UltLooks)
 Fx.CueLooks = {
 	Roar = { "Roar", UC.Ice, 0.6, 2, 16 }, Volts = { "Bolt", UC.Elec, 0.4, 1, 24 }, Beam = { "Beam", UC.Elec, 1, 2, 20 },
 	Leaves = { "Puff", UC.Green, -1.6, 1, 14 }, Embers = { "Burst", UC.Lamp, -1.8, 1, 18 }, VineHook = { "VineHook", UC.Leaf, 0.6, 1, 18 }, Arc = { "SlashUp", UC.Gold, 2.2, 2, 20 }, InkTrail = { "Streak", UC.Ink, 0, 1, 18 },
 	Ignite = { "Inferno", UC.Fire, 0.2, 1, 16 }, Blaze = { "Inferno", UC.Fire, 0.9, 3, 13 },
 	Feathers = { "Feathers", UC.Cream, 0.8, 2, 11 }, Lotus = { "Lotus", UC.Pink, 0.4, 2, 11 }, RedGlint = { "Burst", UC.Red, 0.6, 1, 12 }, Click = { "Burst", UC.Silver, 0.2, 1, 20 }, Shadows = { "Puff", UC.Shadow, 0.2, 2, 14 },
+	GateFrame = { "GateFrame", UC.Stone, 0, 3, 14, true }, GateDoors = { "GateDoors", UC.Door, 0, 3, 14, true },
 }
 local ONCE = { RedLine = true, Afterimage = true, Crack = true }
 for name in pairs(Fx.CueLooks) do
@@ -622,6 +632,24 @@ function stepZones()
 	end
 end
 
+-- a scene that takes its time before the last blow (Moves.CineAge) shows what the fighter does there: the cues of that
+-- stretch are played in it, at the scene's own pace
+local function sceneCues(name, cineAt)
+	local mv, line = Moves.Get(name), Moves.Cine(name)
+	local list = {}
+	if mv and line and line.Wind > U.Wind and mv.Steps[2] then
+		local from, last = mv.Steps[#mv.Steps - 1].At + 0.02, mv.Steps[#mv.Steps].At
+		for _, cue in ipairs(mv.Cues) do
+			if cue.At > from and cue.At <= last then
+				local at = cineAt + line.FinalAt - line.Wind * (1 - (cue.At - from) / (last - 0.01 - from))
+				table.insert(list, { Cue = cue, Scene = true, From = at, To = at + (cue.Time or 0.3), Next = 0 })
+			end
+		end
+	end
+	return list
+end
+Fx.SceneCues = sceneCues
+
 function Fx.Step(now, dt, views)
 	dt = math.min(dt or 1 / 60, 0.1)
 	-- watch the fighters
@@ -697,6 +725,7 @@ function Fx.Step(now, dt, views)
 				Fx.UltScene(model)
 				local ur = DuelConfig.Roster[model:GetAttribute("FighterId") or 1]
 				ArenaView.React("Ult", pos.X, ur and ultColors(model, ur))
+				s.Cues = sceneCues(model:GetAttribute("CineOf") or "", cineAt)
 			end
 			-- the ultimate starts
 			if model:GetAttribute("Action") == "attack" and Moves.IsUlt(model:GetAttribute("Move")) then
@@ -718,7 +747,7 @@ function Fx.Step(now, dt, views)
 				local going = model:GetAttribute("Action") == "attack" and (Moves.IsUlt(model:GetAttribute("Move") or "") or Moves.SlotOf(model:GetAttribute("Move")) ~= nil)
 				for i = #s.Cues, 1, -1 do
 					local c = s.Cues[i]
-					if not going or tnow > c.To then
+					if not (going or c.Scene and model:GetAttribute("Action") == "cine") or tnow > c.To then
 						table.remove(s.Cues, i)
 					elseif tnow >= c.From and tnow >= c.Next then
 						cueAt(model, pos, model:GetAttribute("Face") or 1, c.Cue)

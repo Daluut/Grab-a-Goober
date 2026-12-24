@@ -9,7 +9,7 @@
 	Shapes (PixelFx.Shapes): Slash (a crescent sword arc sweeping down), SlashUp (rising arc), SlashDown
 	(diving arc), Sweep (a flat arc low to the floor), Burst (an 8-point impact star), Ring (a shockwave),
 	Orb (a looping energy ball for projectiles), Streak (dash speed lines), Puff (a dust cloud).
-	For the abilities: Beam, Roar, Vine (a pillar), VineHook (a crook thrown on a vine), Trunk and Crown (a tree), Cleaver (a giant one, point down in the floor), Sunrise (half a sun out of the floor), Feathers, Wall (ice), Puddle, Static (a live wire), Fire, Inferno, Seed, Lantern, Knife, Gauntlet, Lotus,
+	For the abilities: Beam, Roar, Vine (a pillar), VineHook (a crook thrown on a vine), Trunk and Crown (a tree), Cleaver (a giant one, point down in the floor), Sunrise (half a sun out of the floor), GateFrame and GateDoors (a temple gate that slams shut), Stones and Planks (that gate in pieces), Feathers, Wall (ice), Puddle, Static (a live wire), Fire, Inferno, Seed, Lantern, Knife, Gauntlet, Lotus,
 	Gone (the outline a teleport leaves).
 	For the ultimates: Claw (three rakes), XSlash, Seal (a square stamp), Bolt (zigzag lightning), Spikes (rising
 	from the floor: ice or roots), Crack (a floor crack with chips), Hand (an open hand).
@@ -505,6 +505,60 @@ local function sunrise(u, v, f, x, y)
 	return math.abs(a - 0.5) < w and (math.abs(a - 0.5) < w * 0.45 and 3 or 2) or 0
 end
 
+-- BREAK THE GATE: a temple gate as tall as a house, on the floor (the bottom row). Its stones rise out of the ground while
+-- the doors run in from the pillars, meet in the middle and stay shut; the frame and the doors are two shapes, two colours
+local SUNK, OPEN = { 30, 9, 0 }, { 17, 7, 0 } -- how far it is still in the ground, how far each door is still open
+local function gateFrame(u, v, f)
+	local up, au = 28 - v + (SUNK[f] or 0), math.abs(u)
+	if up > 55 then
+		return 0
+	elseif up > 50 then -- the roof stone, its ends turned up
+		return (up < 53.5 or au > 17) and au < 27.6 and (up < 51.5 and 1 or 3) or 0
+	elseif up > 44 then -- the beam
+		return au < 25 and (up < 45.5 and 1 or au % 9 < 1 and 1 or 2) or 0
+	elseif up > 40 and au < 19 then -- the smaller beam under it
+		return up < 41.5 and 1 or 2
+	end
+	if au < 19 or au > 25 then
+		return 0
+	end
+	return (au < 20 or au > 24 or up % 9 < 1) and 1 or u > 0 and au > 22.5 and 3 or 2
+end
+local function gateDoors(u, v, f)
+	local up, au = 28 - v, math.abs(u)
+	local leaf = au - (OPEN[f] or 0) -- 0 = the edge where the two doors meet
+	if up > 40 - (SUNK[f] or 0) or leaf < 0 or au >= 19 then
+		return 0
+	end
+	if (up > 8 and up < 12) or (up > 29 and up < 33) then -- iron bands and their studs
+		return leaf % 6 < 1.5 and 4 or 1
+	elseif up > 17 and up < 24 and leaf > 2 and leaf < 7 and math.abs(math.sqrt((leaf - 4.5) ^ 2 + (up - 20.5) ^ 2) - 2.4) < 0.8 then
+		return 4 -- the rings
+	end
+	return (leaf < 1 or math.abs(leaf - 10) < 0.6) and 1 or leaf < 2 and 3 or 2
+end
+-- ...and what is left of it: pieces thrown out from where the hammer hit, turning, then falling
+local STONES = { { -19, 47, -9, 7, 7, 4 }, { -6, 49, -4, 11, 7, 4 }, { 8, 49, 5, 10, 7, 4 }, { 21, 46, 9, 8, 7, 4 }, { -22, 27, -8, 3, 4, 7 }, { 22, 27, 9, 3, 4, 7 }, { -22, 9, -7, 1, 4, 7 }, { 22, 9, 7, 1, 4, 7 } }
+local PLANKS = { { -14, 31, -7, 8, 4, 9 }, { -5, 33, -3, 11, 4, 9 }, { 5, 31, 4, 10, 4, 9 }, { 14, 33, 8, 7, 4, 9 }, { -13, 11, -8, 4, 4, 9 }, { -4, 11, -5, 5, 4, 9 }, { 5, 11, 6, 6, 4, 9 }, { 13, 11, 9, 4, 4, 9 } }
+local function pieces(list, grain)
+	return function(u, v, f, x, y)
+		local up, t = 36 - v, (f - 1) * 0.55 -- (a wider grid than the gate's: the pieces fly out of it)
+		for i, p in ipairs(list) do
+			if f < 5 or (i + f) % 2 == 0 then
+				local high = math.max(p[2] + p[4] * t - 6.5 * t * t, 2)
+				local du, dv = u - p[1] - p[3] * t, up - high
+				local a = (i % 2 == 0 and 1 or -1) * t * 0.75
+				local s, l = du * math.cos(a) + dv * math.sin(a), dv * math.cos(a) - du * math.sin(a)
+				local w, h = p[5], p[6]
+				if math.abs(s) <= w and math.abs(l) <= h then
+					return (math.abs(s) > w - 1 or math.abs(l) > h - 1) and 1 or f == 1 and 4 or grain and math.abs(s) < 0.6 and 3 or l > 0 and 3 or 2
+				end
+			end
+		end
+		return 0
+	end
+end
+
 -- feathers knocked loose: out from the middle, then drifting down
 local PLUMES = { { 0.3, 1, 0.5 }, { 1.2, 0.8, -0.6 }, { 2.1, 1.05, 0.9 }, { 2.9, 0.75, -0.2 }, { 3.7, 0.95, 0.7 }, { 4.6, 0.7, -0.9 }, { 5.5, 0.9, 0.2 } }
 local function feathers(u, v, f, x, y)
@@ -862,6 +916,8 @@ PixelFx.Shapes = {
 	Crown = { N = 56, Frames = 6, Rule = crown },
 	Cleaver = { N = 56, Frames = 6, Rule = cleaver },
 	Sunrise = { N = 56, Frames = 6, Rule = sunrise },
+	GateFrame = { N = 56, Frames = 11, Rule = gateFrame }, GateDoors = { N = 56, Frames = 11, Rule = gateDoors }, -- (shut from the third frame on)
+	Stones = { N = 72, Frames = 6, Rule = pieces(STONES) }, Planks = { N = 72, Frames = 6, Rule = pieces(PLANKS, true) },
 	Feathers = { N = 36, Frames = 5, Rule = feathers },
 	Wall = { N = 28, Frames = 4, Rule = wall },
 	Puddle = { N = 28, Zoom = 1.1, Frames = 4, Rule = puddle },

@@ -204,9 +204,9 @@ ULT = {
         "ult_start": [("victory", 0, .2), ("victory", 2, .3)],
         "ult_loop": [("J1", 1, .08), ("J1", 2, .62, "hit")],
         "ult_end": [("J1", 3, .4), ("J3", 6, .4)]},
-    "14_grimhold": {  # FORGE QUAKE: hammer up, into the ground, one shockwave
-        "ult_start": [("rise", 0, .45)],
-        "ult_loop": [("J3", 2, .08), ("victory", 2, .37, "hit")],
+    "14_grimhold": {  # BREAK THE GATE: level, up, the gate shuts on them, then the leap that breaks it
+        "ult_start": [("rise", 0, .48)],
+        "ult_loop": [("J3", 2, .28, "hit"), ("victory", 2, .3, "hit"), ("J3", 1, .18), ("rise", 0, .16), ("victory", 2, .32, "hit")],
         "ult_end": [("victory", 3, .3), ("J3", 6, .3)]},
     "15_tesshin": {  # ONE BREATH: three cuts, the sword away, and the last one on the click
         "ult_start": [("J2", 0, .25), ("J2", 1, .25)],

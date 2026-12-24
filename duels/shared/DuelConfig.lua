@@ -44,6 +44,7 @@ DuelConfig.Art = {
 		[17] = { Id = 116419239576426 }, -- pictures_17.png
 		[5] = { Id = 96961867586274 }, -- pictures_05.png
 		[12] = { Id = 90272992098934 }, -- pictures_12.png
+		[14] = { Id = 0 }, -- pictures_14.png (0 = not uploaded yet)
 		[15] = { Id = 124220682010876 }, -- pictures_15.png
 	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
@@ -69,7 +70,7 @@ DuelConfig.Art = {
 		[11] = { Sheets = { 116809687355873 }, New = { 82800361296552, 131706571218029, 91638518674375, 99078307379646 } }, -- fighter_11_1.png; New: fighter_11_new_1.png to _4
 		[12] = { Sheets = { 115538975421698 }, New = { 79191477339254, 76956605115838, 131457858792304 } }, -- fighter_12_1.png; New: fighter_12_new_1.png to _3
 		[13] = { Sheets = { 108785176330268 }, New = { 77139972870281, 108399244852472, 76337154151763 } }, -- fighter_13_1.png; New: fighter_13_new_1.png to _3
-		[14] = { Sheets = { 132551208351972 } }, -- fighter_14_1.png
+		[14] = { Sheets = { 132551208351972 }, New = { 0, 0, 0 } }, -- fighter_14_1.png; New: fighter_14_new_1.png to _3 (0 = not uploaded yet)
 		[15] = { Sheets = { 137678630625668 }, New = { 136204159257383, 76698658557337, 105096393390687 } }, -- fighter_15_1.png; New: fighter_15_new_1.png to _3
 		[16] = { Sheets = { 113173769286093 }, New = { 85396092896900, 115968439344831, 95623213700724 } }, -- fighter_16_1.png; New: fighter_16_new_1.png, _2, _3
 		[17] = { Sheets = { 110622931817872 }, New = { 115746151989052, 100159156503558, 105504157754288, 72574121044588 } }, -- fighter_17_1.png; New: fighter_17_new_1.png to _4
@@ -370,7 +371,7 @@ DuelConfig.Roster = {
 		Kit = { Ult = "THE FINAL CHAPTER" },
 		Lore = "A young scribe writing the history of the tournament. SEIRYU told him the only way to write it true is to fight in it. He has three pages on each of you already." },
 	{ Name = "GRIMHOLD", Title = "The Anvil", Style = "War hammer", Accent = rgb(150, 160, 170),
-		Kit = { Ult = "FORGE QUAKE" },
+		Kit = { Ult = "BREAK THE GATE" },
 		Lore = "An old soldier who broke the temple gate in the war and has carried it since. He wants to wish that day undone. AUREL was his student; GANTO has not forgiven him." },
 	{ Name = "TESSHIN", Title = "Red Thread", Style = "Iaido", Accent = rgb(190, 50, 60),
 		Kit = { Ult = "ONE BREATH" },
@@ -526,10 +527,14 @@ DuelConfig.Ultimates = {
 			{ At = 0.58, Shot = { Speed = 30, Range = 16, Radius = 1, Damage = 10, Knock = 0, HitStun = 0.8, Look = "Ink",
 				Then = { Delay = 0.25, Damage = 20, Knock = 18, KnockUp = 12, HitStun = 0.75, Final = true, Look = "InkHand" } } },
 		} },
-	GRIMHOLD = { Startup = 0.45, Active = 0.45, Recovery = 0.6,
-		Cues = { { At = 0.53, Fx = "Crack", Time = 0.45, Ahead = 2.6 } },
+	-- the hammer glows: a level swing, a rising one, then the temple gate he broke twenty years ago slams shut on them.
+	-- He leaps, and breaks it again
+	GRIMHOLD = { Startup = 0.48, Active = 1.24, Recovery = 0.6, Drive = { { 0.36, 0.48, 4.5 }, { 0.68, 0.76, 0.6 }, { 1.24, 1.4, 0.8 } }, Stop = 1.8,
+		Cues = { { At = 0.32, Fx = "Embers", Time = 0.1, Ahead = 1.2 }, { At = 0.92, Fx = "GateFrame", Time = 0.2, Ahead = 2.6 }, { At = 0.92, Fx = "GateDoors", Time = 0.2, Ahead = 2.6 } },
 		Steps = {
-			{ At = 0.53, Shot = { Speed = 26, Range = 14, Radius = 1.2, Ground = true, Damage = 28, Knock = 14, KnockUp = 18, HitStun = 0.75, Final = true, Look = "Quake" } },
+			{ At = 0.48, Window = 0.1, Hit = { Reach = 4.4, Height = 4, Damage = 8, Knock = 1, HitStun = 0.5, Look = "ForgeSwing" } },
+			{ At = 0.76, Hit = { Reach = 4.4, Height = 5, Damage = 8, Knock = 1, HitStun = 0.8, Look = "ForgeRise" } },
+			{ At = 1.4, Window = 0.1, Hit = { Reach = 4.6, Height = 5, Damage = 18, Knock = 18, KnockUp = 12, HitStun = 0.8, Final = true, Look = "GateBreak" } },
 		} },
 	-- he kneels, the thread wakes, his eyes go red: three cuts, then he turns his back and puts the sword away.
 	-- The last one opens on the click
@@ -607,7 +612,7 @@ DuelConfig.UltCine = {
 		TINK = { Look = "Titan", Beats = { 0.1, 0.4, 0.7, 1.05 } }, -- four giant blows, left and right
 		AUREL = { Look = "DawnCut", Beats = { 0.1, 0.4, 0.7, 1.0 } }, -- four measured strokes on the wing
 		PIP = { Look = "Ink", Beats = { 0.05, 0.25, 0.4, 0.7, 0.8, 0.9, 1.0 } }, -- scribbles faster and faster
-		GRIMHOLD = { Look = "Quake", Beats = { 0.15, 0.65, 1.1 } }, -- the hammer on the anvil
+		GRIMHOLD = { Look = "ForgeSwing", Beats = { 0.1, 0.5 }, Wind = 1 }, -- two swings, then the gate shuts and he leaps
 		TESSHIN = { Look = "ThinCut", Beats = { 0.1, 0.34, 0.58 }, Wind = 0.95 }, -- three cuts, then the silence while the sword goes home
 		KAGE = { Look = "ShadowSlash", Beats = { 0.05, 0.15, 0.25, 0.35, 0.6, 0.7, 0.8, 0.9 } }, -- twin blades
 		VESPER = { Look = "Knife", Beats = { 0.05, 0.13, 0.21, 0.5, 0.58, 0.66, 0.95, 1.03 } }, -- hands of cards
@@ -652,7 +657,7 @@ function DuelConfig.StatMul(fighterId, stat)
 end
 -- BALANCE TRIM: damage dealt, on top of the stats, found with tools/duel_balance.py (CPU against CPU: docs/BALANCE.md)
 -- so nobody wins far more or less than half. Change a number, run the tool again. 1 = untouched
-DuelConfig.Trim = { KODI = 1.01, VOLT = 0.94, GANTO = 0.99, ODO = 1.15, BRAKKA = 1.12, SEIRYU = 0.85, MARLO = 1.06, NYX = 1.15, RIME = 1.15, LIN = 1.02, TINK = 1, AUREL = 1.1, PIP = 1.09, GRIMHOLD = 0.80, TESSHIN = 0.97, KAGE = 1.15, VESPER = 1.04 }
+DuelConfig.Trim = { KODI = 1.01, VOLT = 0.94, GANTO = 0.99, ODO = 1.15, BRAKKA = 1.12, SEIRYU = 0.85, MARLO = 1.06, NYX = 1.15, RIME = 1.15, LIN = 1.02, TINK = 0.97, AUREL = 1.1, PIP = 1.09, GRIMHOLD = 0.92, TESSHIN = 0.97, KAGE = 1.15, VESPER = 1.04 }
 DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as locked
 DuelConfig.RosterCols = 6
 
@@ -1081,7 +1086,7 @@ DuelConfig.Entrances = {
 		{ Anim = "getup", Dur = 0.45, To = { Dark = 0 } },
 		{ Anim = "special1", Dur = 0.6 },
 	} },
-	GRIMHOLD = { Say = "Marches in and lifts the hammer", Steps = {
+	GRIMHOLD = { Say = "Kneels at his hammer, then lifts it", Steps = {
 		{ Anim = "walkA", Dur = 1.0, From = { X = 9 }, To = { X = 0 }, Rate = 0.7, Ease = "Linear" },
 		{ Anim = "Launch", Dur = 0.8, Rate = 0.8 },
 	} },

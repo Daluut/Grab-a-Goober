@@ -3584,9 +3584,9 @@ do
 		DuelConfig.Art.V2[16] = nil
 		SpriteSet.Reset()
 	end
-	-- ODO, BRAKKA, AUREL, TESSHIN, MARLO, PIP, VESPER, SEIRYU, RIME, TINK and GANTO: every animation drawn anew, all of it on once the sheets are uploaded
+	-- ODO, BRAKKA, AUREL, GRIMHOLD, TESSHIN, MARLO, PIP, VESPER, SEIRYU, RIME, TINK and GANTO: every animation drawn anew, all of it on once the sheets are uploaded
 	SpriteSet.Sheet2.Fighters[3] = realThree -- (GANTO himself, not the made-up one)
-	for n, sheets in pairs({ [3] = 3, [4] = 3, [5] = 3, [6] = 4, [7] = 3, [9] = 4, [11] = 4, [12] = 3, [13] = 3, [15] = 3, [17] = 4 }) do
+	for n, sheets in pairs({ [3] = 3, [4] = 3, [5] = 3, [6] = 4, [7] = 3, [9] = 4, [11] = 4, [12] = 3, [13] = 3, [14] = 3, [15] = 3, [17] = 4 }) do
 		local who, zero, ids = DuelConfig.Roster[n].Name, table.create(sheets, 0), {}
 		for i = 1, sheets do ids[i] = 570 + i end
 		DuelConfig.Art.V2[n] = { Sheets = REAL_V2[n].Sheets, New = zero }
@@ -3611,6 +3611,7 @@ do
 		local blows = {
 			BRAKKA = { { set.Anims.ability_2 or set.Anims.special2, { 5, 6 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 7 }, U.Startup, U.Steps } },
 			AUREL = { { set.Anims.ability_2 or set.Anims.special2, { 5, 6 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 7 }, U.Startup, U.Steps } },
+			GRIMHOLD = { { set.Anims.ability_2 or set.Anims.special2, { 4, 6 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 1, 3, 7 }, U.Startup, U.Steps } },
 			TESSHIN = { { set.Anims.ability_1 or set.Anims.special1, { 3, 7 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 3, 6 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 1, 3, 5, 8 }, U.Startup, U.Steps } },
 			ODO = { { set.Anims.ability_1 or set.Anims.special1, { 3 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 5 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 7 }, U.Startup, U.Steps } },
 			MARLO = { { set.Anims.ability_1 or set.Anims.special1, { 3 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 3, 6 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 7 }, U.Startup, U.Steps } },
@@ -4731,7 +4732,7 @@ do
 	-- the brief's names, Q then E
 	local BRIEF = { VOLT = "OVERCLOCK|VISOR BEAM", GANTO = "TEMPLE RUSH|RISING PRAYER", ODO = "VINE HOOK|STAFF VAULT", BRAKKA = "FULL CARVE|SPARK DRAG", SEIRYU = "SCROLL SEAL|SAGE ASCENT",
 		MARLO = "FIRESTARTER|CURB SLIDE", NYX = "SIGNAL PULSE|STATIC HOP", LIN = "CHARM TOSS|LOTUS PALM", TINK = "PISTON PUNCH|ROCKET GAUNTLETS", AUREL = "SUNWING DIVE|FEATHER GUARD", PIP = "INKBLOT|CHAPTER RUSH",
-		GRIMHOLD = "SHOCKWAVE|ANVIL DROP", TESSHIN = "LATE CUT|RED STRING", KAGE = "SHADOW STEP|TWIN RISE", VESPER = "KNIFE FAN|DUSK STEP" }
+		GRIMHOLD = "THE ANVIL|GATEBREAKER", TESSHIN = "LATE CUT|RED STRING", KAGE = "SHADOW STEP|TWIN RISE", VESPER = "KNIFE FAN|DUSK STEP" }
 	local named = true
 	for _, r in ipairs(DuelConfig.Roster) do
 		named = named and (BRIEF[r.Name] == nil or BRIEF[r.Name] == r.Kit.S1Name .. "|" .. r.Kit.S2Name)
@@ -4791,7 +4792,7 @@ do
 			for slot = 1, 2 do
 				local m = MV[(MovesS.Special(ID[r.Name], slot))]
 				if not m.Counter then
-					local gap = ({ Q_ODO = 6, Q_PIP = 9, Q_SEIRYU = 4.5, E_SEIRYU = 5, E_GRIMHOLD = 5, Q_VESPER = 7, E_VESPER = 4, Q_NYX = 8, E_VOLT = 8 })[m.Key] or 2.6
+					local gap = ({ Q_ODO = 6, Q_PIP = 9, Q_SEIRYU = 4.5, E_SEIRYU = 5, Q_VESPER = 7, E_VESPER = 4, Q_NYX = 8, E_VOLT = 8 })[m.Key] or 2.6
 					fresh(r.Name, gap)
 					check(CombatS.Special(me, slot, 1), m.Key .. " starts")
 					if m.Charge then
@@ -5091,7 +5092,7 @@ do
 		E.__STEP(0.5)
 		check(DuelConfig.SpeedOf(foe) > 0.9, "and stepping out frees you")
 	end
-	-- KNIFE FAN: three knives at three heights, and SHOCKWAVE goes under a jump
+	-- KNIFE FAN: three knives at three heights
 	fresh("VESPER", 14)
 	CombatS.Special(me, 1, 1)
 	E.__STEP(0.26)
@@ -5105,14 +5106,68 @@ do
 	end
 	check(n == 3, "KNIFE FAN: three knives spread out (" .. n .. ")")
 	E.__STEP(1)
-	fresh("GRIMHOLD", 8)
-	at(rfoe, 8, 3)
-	CombatS.Special(me, 1, 1)
-	for _ = 1, 50 do
-		at(rfoe, 8, 3)
-		E.__STEP(1 / 60)
+	-- GRIMHOLD: an anvil that hits back, a ram that carries them along, and a gate that shuts and breaks
+	do
+		local list = env.require(RS.Duels.Abilities).List.GRIMHOLD
+		fresh("GRIMHOLD", 2)
+		CombatS.Special(me, 1, 1)
+		E.__STEP(0.3)
+		CombatS.Attack(foe, -1)
+		E.__STEP(0.14)
+		check(me:GetAttribute("Move") == "Q_GRIMHOLD_HIT" and me:GetAttribute("Health") == CB.MaxHealth and lost() == 0, "THE ANVIL: the blow stops on him, and he turns into his swing")
+		E.__STEP(list.Q.Answer.Startup + 0.1)
+		check(lost() >= 14 and me:GetAttribute("Health") == CB.MaxHealth and (me:GetAttribute("CounterAt") or 0) > 0, "...then the hammer comes round (" .. lost() .. ")")
+		fresh("GRIMHOLD", 2)
+		CombatS.Special(me, 1, 1)
+		E.__STEP(0.62)
+		CombatS.Attack(foe, -1)
+		E.__STEP(0.14)
+		check(me:GetAttribute("Health") < CB.MaxHealth and lost() == 0, "...held too long, he is open")
+		fresh("GRIMHOLD", 2)
+		CombatS.Special(me, 1, 1)
+		check(not AbilityS.Countered(foe, me, -1, { Throw = true }) and not AbilityS.Countered(foe, me, -1, { UltStep = true }), "...and a grab or an ultimate goes through")
+		local function ram(gap, during)
+			fresh("GRIMHOLD", gap)
+			CombatS.Special(me, 2, 1)
+			local first, up
+			for _ = 1, 48 do
+				local age = DuelConfig.Now() - me:GetAttribute("ActionAt")
+				if me:GetAttribute("Action") == "attack" then
+					at(rme, hx(rme) + MovesS.Rush("E_GRIMHOLD", age, nil) / 60)
+				end
+				if during then
+					during(age)
+				end
+				E.__STEP(1 / 60)
+				if not first and age >= 0.42 then
+					first, up = lost(), rfoe.AssemblyLinearVelocity.Y
+				end
+			end
+			return first, lost(), up
+		end
+		local a, b = ram(3)
+		check(a >= 5 and b - a >= 7, "GATEBREAKER: the ram (" .. a .. "), then the heave (" .. (b - a) .. ")")
+		check(rfoe.AssemblyLinearVelocity.Y > 0 or rfoe.Position.Y > DuelConfig.RootHeight() + 0.3 or foe:GetAttribute("Action") == "hurt", "...which throws them up")
+		check(ram(-3) == 0, "...and it hits nobody behind him")
+		local hit = false
+		ram(3.4, function(age)
+			if not hit and age >= 0.12 then
+				hit = true
+				check(AbilityS.Armoured(me, { Damage = 4 }), "GATEBREAKER shrugs off one hit")
+				check(not AbilityS.Armoured(me, { Damage = 4 }), "...and only one")
+			end
+		end)
+		local line, u = MovesS.Cine("Ult_GRIMHOLD"), DuelConfig.Ultimates.GRIMHOLD
+		check(#line.Beats == 2 and line.Blows[3].Info.Final and line.Blows[3].Info.Look == "GateBreak" and MovesS.CineAge("Ult_GRIMHOLD", line.FinalAt) == u.Steps[3].At, "BREAK THE GATE: two swings, and the leap that breaks it")
+		local FxG = env.require(cfolder.Fx)
+		local cues, names = FxG.SceneCues("Ult_GRIMHOLD", 100), {}
+		for _, c in ipairs(cues) do
+			names[c.Cue.Fx] = c.From
+		end
+		check(#cues == 2 and names.GateFrame and names.GateFrame == names.GateDoors and names.GateFrame > 100 + line.FinalAt - line.Wind and names.GateFrame < 100 + line.FinalAt - 0.5, "...in the scene the gate shuts between them, in time to be seen")
+		check(math.abs(MovesS.CineAge("Ult_GRIMHOLD", names.GateFrame - 100) - 0.92) < 0.02, "...just as he orders it shut")
+		check(#FxG.SceneCues("Ult_KODI", 100) == 0 and #FxG.SceneCues("", 100) == 0, "...and scenes without such a pause play nothing extra")
 	end
-	check(lost() == 0, "SHOCKWAVE runs under a jump")
 	-- ROCKET GAUNTLETS: one, then the other; both land, and his dash stays on Q
 	fresh("TINK", 9)
 	CombatS.Special(me, 2, 1)
@@ -9006,6 +9061,32 @@ do
 	E.__STEP(1 / 60)
 	local on = showing()
 	check(drawn.Counter == 1 and not drawn.Light and (on.Number or 0) >= 1 and (on.PixelFx or 0) >= 2, "a counter hit has its own look and a damage number")
+	do -- BREAK THE GATE's scene: the gate is really drawn, once, and only when he orders it
+		local FxG, MovesG = env.require(cfolder.Fx), env.require(RS.Duels.Moves)
+		local pixel0, gate = FxG.Pixel, {}
+		local t0 = DuelConfig.Now()
+		FxG.Pixel = function(pos, shape, ...)
+			if shape == "GateFrame" or shape == "GateDoors" then
+				table.insert(gate, DuelConfig.Now() - t0)
+			end
+			return pixel0(pos, shape, ...)
+		end
+		local was = me:GetAttribute("FighterId")
+		me:SetAttribute("FighterId", 14)
+		me:SetAttribute("Meter", CB.MeterMax)
+		near(2)
+		send(p1, "Ultimate", 1)
+		E.__STEP(DuelConfig.Ultimates.GRIMHOLD.Startup + 0.2)
+		t0 = me:GetAttribute("CineAt")
+		local line = MovesG.Cine("Ult_GRIMHOLD")
+		E.__STEP(line.FinalAt)
+		FxG.Pixel = pixel0
+		check(#gate == 2 and math.abs(gate[1] - (line.FinalAt - line.Wind * 0.77)) < 0.1, "BREAK THE GATE: the gate is drawn in the scene (" .. #gate .. " at " .. tostring(gate[1]) .. ")")
+		E.__STEP(2)
+		me:SetAttribute("FighterId", was)
+		cpu:SetAttribute("Health", CB.MaxHealth)
+		near(1.8)
+	end
 	for a, kind in pairs({ BlockedAt = "Block", ParryAt = "Perfect", GrabbedAt = "Grab" }) do
 		table.clear(drawn)
 		cpu:SetAttribute(a, DuelConfig.Now())

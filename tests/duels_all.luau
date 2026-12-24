@@ -1821,6 +1821,7 @@ DUEL_SHARED = {
 	  Armour = { from, to, Hits }       this many blows hurt but do not stop it (never a grab or an ultimate)
 	  Counter = { from, to, Hit }       a strike that lands now is turned into Hit on the one who threw it; shots are
 	                                    cut out of the air. Shots and grabs never trigger Hit
+	  Answer = { Startup, Active, Recovery, Show }   the counter's own blow, when it is not the usual quick one
 	  Charge = { Max, Damage, Knock }   hold the button up to Max seconds; full charge multiplies by these
 	            Armour = blows that hurt but do not stop the wind-up; Show = { first, last frame } drawn while held
 	  Steps, in order, each At seconds from the press, one of:
@@ -2043,17 +2044,20 @@ Abilities.List = {
 			}, Cpu = { Near = 0, Far = 8, Threat = true } },
 	},
 	GRIMHOLD = {
-		Q = { Name = "SHOCKWAVE", Kind = "Shot", Text = "The hammer sends a wave along the floor", Sound = "Quake", Cooldown = 6,
-			Startup = 0.26, Active = 0.06, Recovery = 0.38, Cues = { { At = 0.24, Fx = "Crack", Time = 0.2, Ahead = 2 } },
+		-- he plants the hammer and waits: whoever strikes him is hitting an anvil, and the hammer comes back round
+		Q = { Name = "THE ANVIL", Kind = "Counter", Text = "Stands like an anvil, then swings your blow back", Sound = "Quake", Cooldown = 7,
+			Startup = 0.05, Active = 0.5, Recovery = 0.38, Cues = { { At = 0.04, Fx = "Click", Time = 0.1 } },
+			Show = { { 0, "special1", 1, 1 }, { 0.05, "special1", 2, 2 }, { 0.12, "special1", 3, 3 }, { 0.58, "special1", 7, 8 } },
+			Counter = { 0.04, 0.56, { Damage = 16, Knock = 22, KnockUp = 9, HitStun = 0.72, Look = "AnvilBlow" } },
+			Answer = { Startup = 0.2, Active = 0.12, Recovery = 0.26, Show = { { 0, "special1", 4, 4 }, { 0.08, "special1", 5, 5 }, { 0.2, "special1", 6, 6 }, { 0.36, "special1", 7, 8 } } },
+			Steps = {}, Cpu = { Near = 0, Far = 4, Threat = true } },
+		-- the hammer held level like a battering ram: it carries them along, then heaves them up
+		E = { Name = "GATEBREAKER", Kind = "Rush", Text = "Rams them along, then heaves them up", Sound = "Quake", Cooldown = 6,
+			Startup = 0.24, Active = 0.34, Recovery = 0.28, Drive = { { 0.1, 0.48, 7.5 } }, Stop = 1.9, Armour = { 0.06, 0.3, 1 },
 			Steps = {
-				{ At = 0.26, Shot = { Speed = 23, Range = 16, Radius = 1.1, Ground = true, Damage = 9, Knock = 9, KnockUp = 12, HitStun = 0.48, Look = "Quake" } },
-			}, Cpu = { Near = 4, Far = 14 } },
-		E = { Name = "ANVIL DROP", Kind = "Slam", Text = "Leaps in and lands on both sides", Sound = "Quake", Cooldown = 7,
-			Startup = 0.16, Active = 0.66, Recovery = 0.5, Drive = { { 0.16, 0.6, 6.5 } }, Kicks = { { 0.16, 33 }, { 0.56, -62 } },
-			Show = { { 0, "crouch_idle" }, { 0.16, "rise" }, { 0.5, "Spike", 1, 3 }, { 0.78, "special2", 3 } },
-			Steps = {
-				{ At = 0.58, Land = { Until = 1.3, Hit = { Reach = 3.8, Both = true, Height = 2.6, Damage = 12, Knock = 11, KnockUp = 16, HitStun = 0.56, Look = "Quake" } } },
-			}, Cpu = { Near = 4, Far = 9 } },
+				{ At = 0.24, Window = 0.12, Hit = { Reach = 3.7, Height = 3.4, Damage = 6, Knock = 13, HitStun = 0.5, Look = "Ram" } },
+				{ At = 0.5, Window = 0.1, Hit = { Reach = 4.4, Height = 4.6, Damage = 9, Knock = 7, KnockUp = 19, HitStun = 0.58, Look = "Heave" } },
+			}, Cpu = { Near = 1, Far = 7 } },
 	},
 	TESSHIN = {
 		-- his cuts arrive late: he runs through them with a light one, and the real one opens when the sword clicks home
@@ -2169,7 +2173,8 @@ function Abilities.Build(name, slot, moves)
 			Armour = a.Charge.Armour and { 0, a.Charge.Max + 0.1, a.Charge.Armour }, Damage = 0, HitStun = 0, Knock = 0, Meter = 0, Pre = OLD.Pre, Hit = OLD.Pre, Post = OLD.Pre }
 	end
 	if a.Counter then
-		moves[key .. "_HIT"] = { Special = true, Ability = true, Answer = true, Slot = m.Slot, Fighter = name, Key = key, Startup = 0.06, Active = 0.1, Recovery = 0.26, Cooldown = a.Cooldown,
+		local an = a.Answer or {}
+		moves[key .. "_HIT"] = { Special = true, Ability = true, Answer = true, Slot = m.Slot, Fighter = name, Key = key, Startup = an.Startup or 0.06, Active = an.Active or 0.1, Recovery = an.Recovery or 0.26, Show = an.Show, Cooldown = a.Cooldown,
 			Drive = {}, Kicks = {}, Steps = {}, Cues = {}, Sound = a.Sound, Damage = 0, HitStun = 0, Knock = 0, Meter = 0, Pre = OLD.Pre, Hit = OLD.Hit, Post = OLD.Post }
 	end
 	return key, a
@@ -3166,6 +3171,7 @@ DuelConfig.Art = {
 		[17] = { Id = 116419239576426 }, -- pictures_17.png
 		[5] = { Id = 96961867586274 }, -- pictures_05.png
 		[12] = { Id = 90272992098934 }, -- pictures_12.png
+		[14] = { Id = 0 }, -- pictures_14.png (0 = not uploaded yet)
 		[15] = { Id = 124220682010876 }, -- pictures_15.png
 	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
@@ -3191,7 +3197,7 @@ DuelConfig.Art = {
 		[11] = { Sheets = { 116809687355873 }, New = { 82800361296552, 131706571218029, 91638518674375, 99078307379646 } }, -- fighter_11_1.png; New: fighter_11_new_1.png to _4
 		[12] = { Sheets = { 115538975421698 }, New = { 79191477339254, 76956605115838, 131457858792304 } }, -- fighter_12_1.png; New: fighter_12_new_1.png to _3
 		[13] = { Sheets = { 108785176330268 }, New = { 77139972870281, 108399244852472, 76337154151763 } }, -- fighter_13_1.png; New: fighter_13_new_1.png to _3
-		[14] = { Sheets = { 132551208351972 } }, -- fighter_14_1.png
+		[14] = { Sheets = { 132551208351972 }, New = { 0, 0, 0 } }, -- fighter_14_1.png; New: fighter_14_new_1.png to _3 (0 = not uploaded yet)
 		[15] = { Sheets = { 137678630625668 }, New = { 136204159257383, 76698658557337, 105096393390687 } }, -- fighter_15_1.png; New: fighter_15_new_1.png to _3
 		[16] = { Sheets = { 113173769286093 }, New = { 85396092896900, 115968439344831, 95623213700724 } }, -- fighter_16_1.png; New: fighter_16_new_1.png, _2, _3
 		[17] = { Sheets = { 110622931817872 }, New = { 115746151989052, 100159156503558, 105504157754288, 72574121044588 } }, -- fighter_17_1.png; New: fighter_17_new_1.png to _4
@@ -3492,7 +3498,7 @@ DuelConfig.Roster = {
 		Kit = { Ult = "THE FINAL CHAPTER" },
 		Lore = "A young scribe writing the history of the tournament. SEIRYU told him the only way to write it true is to fight in it. He has three pages on each of you already." },
 	{ Name = "GRIMHOLD", Title = "The Anvil", Style = "War hammer", Accent = rgb(150, 160, 170),
-		Kit = { Ult = "FORGE QUAKE" },
+		Kit = { Ult = "BREAK THE GATE" },
 		Lore = "An old soldier who broke the temple gate in the war and has carried it since. He wants to wish that day undone. AUREL was his student; GANTO has not forgiven him." },
 	{ Name = "TESSHIN", Title = "Red Thread", Style = "Iaido", Accent = rgb(190, 50, 60),
 		Kit = { Ult = "ONE BREATH" },
@@ -3648,10 +3654,14 @@ DuelConfig.Ultimates = {
 			{ At = 0.58, Shot = { Speed = 30, Range = 16, Radius = 1, Damage = 10, Knock = 0, HitStun = 0.8, Look = "Ink",
 				Then = { Delay = 0.25, Damage = 20, Knock = 18, KnockUp = 12, HitStun = 0.75, Final = true, Look = "InkHand" } } },
 		} },
-	GRIMHOLD = { Startup = 0.45, Active = 0.45, Recovery = 0.6,
-		Cues = { { At = 0.53, Fx = "Crack", Time = 0.45, Ahead = 2.6 } },
+	-- the hammer glows: a level swing, a rising one, then the temple gate he broke twenty years ago slams shut on them.
+	-- He leaps, and breaks it again
+	GRIMHOLD = { Startup = 0.48, Active = 1.24, Recovery = 0.6, Drive = { { 0.36, 0.48, 4.5 }, { 0.68, 0.76, 0.6 }, { 1.24, 1.4, 0.8 } }, Stop = 1.8,
+		Cues = { { At = 0.32, Fx = "Embers", Time = 0.1, Ahead = 1.2 }, { At = 0.92, Fx = "GateFrame", Time = 0.2, Ahead = 2.6 }, { At = 0.92, Fx = "GateDoors", Time = 0.2, Ahead = 2.6 } },
 		Steps = {
-			{ At = 0.53, Shot = { Speed = 26, Range = 14, Radius = 1.2, Ground = true, Damage = 28, Knock = 14, KnockUp = 18, HitStun = 0.75, Final = true, Look = "Quake" } },
+			{ At = 0.48, Window = 0.1, Hit = { Reach = 4.4, Height = 4, Damage = 8, Knock = 1, HitStun = 0.5, Look = "ForgeSwing" } },
+			{ At = 0.76, Hit = { Reach = 4.4, Height = 5, Damage = 8, Knock = 1, HitStun = 0.8, Look = "ForgeRise" } },
+			{ At = 1.4, Window = 0.1, Hit = { Reach = 4.6, Height = 5, Damage = 18, Knock = 18, KnockUp = 12, HitStun = 0.8, Final = true, Look = "GateBreak" } },
 		} },
 	-- he kneels, the thread wakes, his eyes go red: three cuts, then he turns his back and puts the sword away.
 	-- The last one opens on the click
@@ -3729,7 +3739,7 @@ DuelConfig.UltCine = {
 		TINK = { Look = "Titan", Beats = { 0.1, 0.4, 0.7, 1.05 } }, -- four giant blows, left and right
 		AUREL = { Look = "DawnCut", Beats = { 0.1, 0.4, 0.7, 1.0 } }, -- four measured strokes on the wing
 		PIP = { Look = "Ink", Beats = { 0.05, 0.25, 0.4, 0.7, 0.8, 0.9, 1.0 } }, -- scribbles faster and faster
-		GRIMHOLD = { Look = "Quake", Beats = { 0.15, 0.65, 1.1 } }, -- the hammer on the anvil
+		GRIMHOLD = { Look = "ForgeSwing", Beats = { 0.1, 0.5 }, Wind = 1 }, -- two swings, then the gate shuts and he leaps
 		TESSHIN = { Look = "ThinCut", Beats = { 0.1, 0.34, 0.58 }, Wind = 0.95 }, -- three cuts, then the silence while the sword goes home
 		KAGE = { Look = "ShadowSlash", Beats = { 0.05, 0.15, 0.25, 0.35, 0.6, 0.7, 0.8, 0.9 } }, -- twin blades
 		VESPER = { Look = "Knife", Beats = { 0.05, 0.13, 0.21, 0.5, 0.58, 0.66, 0.95, 1.03 } }, -- hands of cards
@@ -3774,7 +3784,7 @@ function DuelConfig.StatMul(fighterId, stat)
 end
 -- BALANCE TRIM: damage dealt, on top of the stats, found with tools/duel_balance.py (CPU against CPU: docs/BALANCE.md)
 -- so nobody wins far more or less than half. Change a number, run the tool again. 1 = untouched
-DuelConfig.Trim = { KODI = 1.01, VOLT = 0.94, GANTO = 0.99, ODO = 1.15, BRAKKA = 1.12, SEIRYU = 0.85, MARLO = 1.06, NYX = 1.15, RIME = 1.15, LIN = 1.02, TINK = 1, AUREL = 1.1, PIP = 1.09, GRIMHOLD = 0.80, TESSHIN = 0.97, KAGE = 1.15, VESPER = 1.04 }
+DuelConfig.Trim = { KODI = 1.01, VOLT = 0.94, GANTO = 0.99, ODO = 1.15, BRAKKA = 1.12, SEIRYU = 0.85, MARLO = 1.06, NYX = 1.15, RIME = 1.15, LIN = 1.02, TINK = 0.97, AUREL = 1.1, PIP = 1.09, GRIMHOLD = 0.92, TESSHIN = 0.97, KAGE = 1.15, VESPER = 1.04 }
 DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as locked
 DuelConfig.RosterCols = 6
 
@@ -4203,7 +4213,7 @@ DuelConfig.Entrances = {
 		{ Anim = "getup", Dur = 0.45, To = { Dark = 0 } },
 		{ Anim = "special1", Dur = 0.6 },
 	} },
-	GRIMHOLD = { Say = "Marches in and lifts the hammer", Steps = {
+	GRIMHOLD = { Say = "Kneels at his hammer, then lifts it", Steps = {
 		{ Anim = "walkA", Dur = 1.0, From = { X = 9 }, To = { X = 0 }, Rate = 0.7, Ease = "Linear" },
 		{ Anim = "Launch", Dur = 0.8, Rate = 0.8 },
 	} },
@@ -5975,6 +5985,7 @@ return {
 		},
 		[14] = { -- 14_grimhold
 			Sheets = 1,
+			New = 2, NewSheets = 3, -- fighter_14_new_K.png: art drawn later (NewAnims), used once uploaded
 			Scale = 1, -- always whole pixels
 			Stride = 100, -- pixels one walk cycle covers (Locomotion: feet that do not slide)
 			Head = { X = 40, Y = 9, Size = 43 },
@@ -5989,17 +6000,17 @@ return {
 				crouch_idle = { Loop = true, Frames = { { 1, 14 } }, Durations = { 0.1667 } },
 				dodge_forward = { Loop = false, Frames = { { 1, 22 }, { 1, 23 }, { 1, 24 }, { 1, 25 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 } },
 				dodge_back = { Loop = false, Frames = { { 1, 25 }, { 1, 24 }, { 1, 23 }, { 1, 22 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 } },
-				J1 = { Loop = false, Impact = 2, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.04, 0.05, 0.07, 0.07 }, Hit = { 54, 26, 125, 120 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
-				J2 = { Loop = false, Impact = 3, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.05, 0.05, 0.05, 0.08, 0.08, 0.07 }, Hit = { 54, 26, 125, 120 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
-				J3 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.07, 0.07, 0.05, 0.09, 0.09, 0.08, 0.08 }, Hit = { 54, 26, 125, 120 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
+				J1 = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 59, 26, 124, 120 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				J2 = { Loop = false, Impact = 3, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 54, 26, 125, 120 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				J3 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 54, 26, 125, 120 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				Air = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 59, 26, 124, 120 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				Air2 = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 59, 26, 124, 120 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				Launch = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 54, 26, 125, 120 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				Spike = { Loop = false, Impact = 3, Frames = { { 1, 26 }, { 1, 27 }, { 1, 28 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 59, 26, 124, 120 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
 				special1 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 54, 26, 125, 120 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
 				special2 = { Loop = false, Impact = 4, Frames = { { 1, 30 }, { 1, 26 }, { 1, 27 }, { 1, 27 }, { 1, 28 }, { 1, 31 }, { 1, 29 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 54, 26, 125, 120 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
-				ult_start = { Loop = false, Frames = { { 1, 16 } }, Durations = { 0.45 } },
-				ult_loop = { Loop = false, Impact = 2, Frames = { { 1, 27 }, { 1, 34 } }, Durations = { 0.08, 0.37 }, Hit = { 65, 55, 104, 120 }, Events = { [2] = { "hit" } } },
+				ult_start = { Loop = false, Frames = { { 1, 16 } }, Durations = { 0.48 } },
+				ult_loop = { Loop = false, Impact = 5, Frames = { { 1, 27 }, { 1, 34 }, { 1, 26 }, { 1, 16 }, { 1, 34 } }, Durations = { 0.28, 0.3, 0.18, 0.16, 0.32 }, Hit = { 65, 55, 104, 120 }, Events = { [1] = { "hit" }, [2] = { "hit" }, [5] = { "hit" } } },
 				ult_end = { Loop = false, Frames = { { 1, 35 }, { 1, 29 } }, Durations = { 0.3, 0.3 } },
 				block_hold = { Loop = true, Frames = { { 1, 38 } }, Durations = { 0.125 } },
 				block_hit = { Loop = false, Frames = { { 1, 39 }, { 1, 38 } }, Durations = { 0.0714, 0.0714 } },
@@ -6011,8 +6022,66 @@ return {
 				victory = { Loop = false, Frames = { { 1, 32 }, { 1, 33 }, { 1, 34 }, { 1, 35 }, { 1, 36 }, { 1, 37 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
 				defeat = { Loop = false, Frames = { { 1, 47 }, { 1, 48 }, { 1, 49 }, { 1, 50 } }, Durations = { 0.125, 0.125, 0.125, 0.125 } },
 			},
+			NewAnims = {
+				run = { Loop = true, Frames = { { 2, 0 }, { 2, 1 }, { 2, 2 }, { 2, 3 }, { 2, 4 }, { 2, 5 }, { 2, 6 }, { 2, 7 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Events = { [1] = { "step" }, [5] = { "step" } } },
+				heavy = { Loop = false, Impact = 5, Frames = { { 2, 8 }, { 2, 9 }, { 2, 10 }, { 2, 11 }, { 2, 12 }, { 2, 13 }, { 2, 14 }, { 2, 15 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 60, 38, 120, 121 }, Events = { [4] = { "swing", "trail_on" }, [5] = { "hit" }, [6] = { "trail_off" } } },
+				grab_start = { Loop = false, Frames = { { 2, 16 } }, Durations = { 0.0417 } },
+				grab_miss = { Loop = false, Frames = { { 2, 16 }, { 2, 17 }, { 2, 18 }, { 2, 15 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				grab_connect = { Loop = false, Frames = { { 2, 19 }, { 2, 20 } }, Durations = { 0.05, 0.1 } },
+				grab_throw = { Loop = false, Impact = 6, Frames = { { 2, 19 }, { 2, 20 }, { 2, 21 }, { 2, 22 }, { 2, 23 }, { 2, 24 }, { 2, 25 }, { 2, 15 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 57, 31, 122, 121 }, Events = { [5] = { "swing", "trail_on" }, [6] = { "hit" }, [7] = { "trail_off" } } },
+				turn = { Loop = false, Frames = { { 2, 26 }, { 2, 27 } }, Durations = { 0.0714, 0.0714 } },
+				apex = { Loop = false, Frames = { { 2, 28 } }, Durations = { 0.1 } },
+				crouch_down = { Loop = false, Frames = { { 2, 29 }, { 2, 30 } }, Durations = { 0.03, 0.04 } },
+				crouch_block = { Loop = true, Frames = { { 2, 31 }, { 2, 32 } }, Durations = { 0.125, 0.125 } },
+				hurt_low = { Loop = false, Frames = { { 2, 33 }, { 2, 34 }, { 2, 35 } }, Durations = { 0.0833, 0.0833, 0.0833 } },
+				getup = { Loop = false, Frames = { { 2, 36 }, { 2, 37 }, { 2, 38 }, { 2, 15 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				grabbed = { Loop = true, Frames = { { 2, 39 }, { 2, 40 }, { 2, 41 } }, Durations = { 0.05, 0.05, 0.05 } },
+				thrown = { Loop = false, Frames = { { 2, 42 }, { 2, 43 }, { 2, 44 }, { 2, 45 }, { 2, 46 }, { 2, 47 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 } },
+				Launch = { Loop = false, Impact = 4, Frames = { { 2, 29 }, { 2, 48 }, { 2, 49 }, { 2, 50 }, { 2, 51 }, { 2, 52 }, { 2, 15 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 46, 19, 122, 119 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
+				crouch_light = { Loop = false, Impact = 3, Frames = { { 2, 53 }, { 2, 54 }, { 2, 55 }, { 2, 56 }, { 2, 30 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 53, 44, 113, 121 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				sweep = { Loop = false, Impact = 3, Frames = { { 2, 53 }, { 2, 57 }, { 2, 58 }, { 2, 59 }, { 2, 30 }, { 2, 60 }, { 2, 15 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 53, 76, 112, 121 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				Air = { Loop = false, Impact = 3, Frames = { { 2, 61 }, { 2, 28 }, { 2, 62 }, { 2, 63 }, { 2, 61 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 56, 13, 121, 113 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				Air2 = { Loop = false, Impact = 3, Frames = { { 2, 61 }, { 2, 28 }, { 2, 62 }, { 2, 63 }, { 2, 61 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 56, 13, 121, 113 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				Spike = { Loop = false, Impact = 4, Frames = { { 3, 0 }, { 3, 0 }, { 3, 1 }, { 3, 2 }, { 3, 3 }, { 3, 4 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 57, 5, 126, 121 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
+				dash_attack = { Loop = false, Impact = 3, Frames = { { 3, 5 }, { 3, 6 }, { 3, 7 }, { 3, 8 }, { 3, 9 }, { 2, 15 } }, Durations = { 0.0625, 0.0625, 0.0625, 0.0625, 0.0625, 0.0625 }, Hit = { 77, 26, 125, 84 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				special1 = { Loop = false, Impact = 6, Frames = { { 2, 15 }, { 3, 10 }, { 3, 11 }, { 3, 12 }, { 3, 13 }, { 3, 14 }, { 3, 15 }, { 2, 15 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 50, 16, 125, 92 }, Events = { [5] = { "swing", "trail_on" }, [6] = { "hit" }, [7] = { "trail_off" } } },
+				special2 = { Loop = false, Impact = 4, Frames = { { 2, 15 }, { 3, 16 }, { 3, 17 }, { 3, 18 }, { 3, 19 }, { 2, 50 }, { 3, 20 }, { 2, 15 } }, Durations = { 0.07, 0.08, 0.09, 0.13, 0.13, 0.14, 0.12, 0.1 }, Hit = { 47, 22, 117, 101 }, Timed = true, Events = { [4] = { "hit" }, [6] = { "hit" } } },
+				ult_start = { Loop = false, Frames = { { 3, 21 }, { 3, 22 }, { 3, 23 }, { 3, 24 }, { 3, 25 }, { 3, 26 } }, Durations = { 0.08, 0.08, 0.08, 0.08, 0.08, 0.08 } },
+				ult_loop = { Loop = false, Impact = 7, Frames = { { 3, 27 }, { 3, 28 }, { 3, 29 }, { 3, 30 }, { 3, 31 }, { 3, 32 }, { 3, 33 }, { 3, 34 } }, Durations = { 0.16, 0.12, 0.16, 0.2, 0.12, 0.16, 0.24, 0.08 }, Hit = { 52, 29, 126, 121 }, Events = { [1] = { "hit" }, [3] = { "hit" }, [7] = { "hit" } } },
+				ult_end = { Loop = false, Impact = 2, Frames = { { 3, 35 }, { 3, 36 }, { 3, 37 }, { 3, 38 }, { 3, 39 }, { 2, 15 } }, Durations = { 0.1, 0.1, 0.1, 0.12, 0.1, 0.08 }, Hit = { 50, 54, 102, 121 }, Events = { [1] = { "swing", "trail_on" }, [2] = { "hit" }, [3] = { "trail_off" } } },
+				run_stop = { Loop = false, Frames = { { 3, 8 }, { 2, 15 } }, Durations = { 0.0714, 0.0714 } },
+				hurt_air = { Loop = false, Frames = { { 3, 40 }, { 3, 41 }, { 3, 42 }, { 3, 43 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				knockback = { Loop = false, Frames = { { 3, 44 }, { 3, 45 }, { 3, 46 }, { 3, 47 } }, Durations = { 0.08, 0.14, 0.14, 0.11 } },
+				intro = { Loop = false, Frames = { { 3, 48 }, { 3, 48 }, { 3, 49 }, { 3, 50 }, { 3, 51 }, { 3, 52 }, { 3, 52 }, { 2, 15 } }, Durations = { 0.26, 0.2, 0.28, 0.42, 0.24, 0.14, 0.26, 0.14 } },
+				taunt = { Loop = false, Frames = { { 3, 53 }, { 3, 54 }, { 3, 55 }, { 3, 56 }, { 3, 57 }, { 2, 15 } }, Durations = { 0.24, 0.26, 0.24, 0.4, 0.25, 0.12 } },
+				timeover = { Loop = false, Frames = { { 3, 58 }, { 3, 59 }, { 3, 60 }, { 3, 61 } }, Durations = { 0.45, 0.4, 0.4, 0.5 } },
+				idleA = { Loop = true, Frames = { { 2, 15 }, { 2, 15 }, { 2, 15 }, { 3, 62 }, { 3, 62 }, { 3, 63 }, { 3, 63 }, { 3, 63 }, { 3, 63 }, { 4, 0 }, { 4, 0 }, { 2, 15 }, { 2, 15 }, { 2, 15 }, { 2, 15 }, { 3, 62 }, { 3, 62 }, { 3, 63 }, { 3, 63 }, { 4, 1 }, { 3, 63 }, { 4, 0 }, { 4, 0 }, { 2, 15 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
+				walkA = { Loop = true, Frames = { { 4, 2 }, { 4, 3 }, { 4, 4 }, { 4, 5 }, { 4, 6 }, { 4, 7 } }, Durations = { 0.0833, 0.0833, 0.0833, 0.0833, 0.0833, 0.0833 }, Events = { [1] = { "step" }, [4] = { "step" } } },
+				walkbackA = { Loop = true, Frames = { { 4, 7 }, { 4, 6 }, { 4, 5 }, { 4, 4 }, { 4, 3 }, { 4, 2 } }, Durations = { 0.1, 0.1, 0.1, 0.1, 0.1, 0.1 }, Events = { [1] = { "step" }, [4] = { "step" } } },
+				jump_start = { Loop = false, Frames = { { 2, 29 }, { 2, 30 } }, Durations = { 0.0625, 0.0625 } },
+				rise = { Loop = false, Frames = { { 2, 61 } }, Durations = { 0.1 } },
+				fall = { Loop = true, Frames = { { 2, 63 } }, Durations = { 0.125 } },
+				land = { Loop = false, Frames = { { 2, 30 }, { 2, 29 } }, Durations = { 0.0625, 0.0625 } },
+				crouch_idle = { Loop = true, Frames = { { 2, 30 } }, Durations = { 0.1667 } },
+				dodge_forward = { Loop = false, Frames = { { 4, 8 }, { 4, 9 }, { 4, 10 }, { 4, 11 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 } },
+				dodge_back = { Loop = false, Frames = { { 2, 30 }, { 4, 12 }, { 4, 13 }, { 2, 30 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714 } },
+				J1 = { Loop = false, Impact = 3, Frames = { { 2, 15 }, { 4, 14 }, { 4, 15 }, { 4, 16 }, { 2, 15 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 49, 24, 116, 120 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				J2 = { Loop = false, Impact = 3, Frames = { { 4, 17 }, { 4, 18 }, { 4, 19 }, { 4, 20 }, { 4, 21 }, { 2, 15 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 67, 26, 114, 72 }, Events = { [2] = { "swing", "trail_on" }, [3] = { "hit" }, [4] = { "trail_off" } } },
+				J3 = { Loop = false, Impact = 4, Frames = { { 4, 22 }, { 4, 23 }, { 4, 24 }, { 4, 25 }, { 2, 51 }, { 4, 26 }, { 2, 15 } }, Durations = { 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714, 0.0714 }, Hit = { 54, 25, 120, 120 }, Events = { [3] = { "swing", "trail_on" }, [4] = { "hit" }, [5] = { "trail_off" } } },
+				block_hold = { Loop = true, Frames = { { 4, 27 }, { 4, 28 }, { 4, 29 } }, Durations = { 0.125, 0.125, 0.125 } },
+				block_hit = { Loop = false, Frames = { { 4, 29 }, { 4, 28 } }, Durations = { 0.0714, 0.0714 } },
+				hurt_light = { Loop = false, Frames = { { 3, 44 }, { 2, 15 } }, Durations = { 0.0833, 0.0833 } },
+				hurt_heavy = { Loop = false, Frames = { { 3, 44 }, { 3, 46 }, { 3, 47 } }, Durations = { 0.0833, 0.0833, 0.0833 } },
+				knockdown = { Loop = false, Frames = { { 3, 44 }, { 2, 45 }, { 2, 46 }, { 2, 47 } }, Durations = { 0.1, 0.1, 0.1, 0.1 } },
+				victory = { Loop = false, Frames = { { 4, 30 }, { 4, 31 }, { 4, 32 }, { 4, 33 }, { 4, 34 }, { 4, 35 } }, Durations = { 0.125, 0.125, 0.125, 0.125, 0.125, 0.125 } },
+				defeat = { Loop = false, Frames = { { 3, 58 }, { 3, 44 }, { 2, 45 }, { 2, 47 } }, Durations = { 0.2, 0.12, 0.14, 0.3 } },
+				downed = { Loop = false, Frames = { { 2, 45 }, { 2, 46 }, { 2, 47 } }, Durations = { 0.1, 0.16, 0.2 } },
+			},
 			Hurt = {
 				{ [0] = { 32, 11, 84, 121 }, [1] = { 32, 11, 84, 121 }, [2] = { 32, 11, 84, 121 }, [3] = { 33, 11, 84, 121 }, [4] = { 33, 11, 84, 121 }, [5] = { 33, 11, 84, 121 }, [6] = { 32, 12, 84, 121 }, [7] = { 31, 12, 85, 121 }, [8] = { 33, 11, 85, 121 }, [9] = { 33, 12, 85, 121 }, [10] = { 33, 11, 83, 121 }, [11] = { 32, 11, 85, 121 }, [12] = { 33, 11, 83, 121 }, [13] = { 33, 12, 85, 121 }, [14] = { 32, 24, 86, 121 }, [15] = { 30, 13, 85, 121 }, [16] = { 41, 3, 88, 120 }, [17] = { 43, 4, 88, 116 }, [18] = { 45, 7, 89, 119 }, [19] = { 45, 12, 89, 122 }, [20] = { 32, 31, 87, 121 }, [21] = { 32, 10, 84, 121 }, [22] = { 32, 18, 89, 121 }, [23] = { 32, 16, 89, 121 }, [24] = { 29, 16, 89, 121 }, [25] = { 30, 14, 88, 121 }, [26] = { 32, 12, 93, 121 }, [27] = { 30, 12, 79, 120 }, [28] = { 34, 13, 85, 120 }, [29] = { 32, 12, 84, 121 }, [30] = { 41, 13, 95, 121 }, [31] = { 32, 12, 85, 121 }, [32] = { 31, 1, 112, 121 }, [33] = { 35, 19, 86, 119 }, [34] = { 40, 3, 91, 121 }, [35] = { 41, 3, 92, 121 }, [36] = { 38, 3, 88, 121 }, [37] = { 37, 3, 88, 121 }, [38] = { 30, 12, 89, 121 }, [39] = { 30, 11, 89, 121 }, [40] = { 27, 11, 91, 121 }, [41] = { 26, 10, 91, 121 }, [42] = { 25, 11, 92, 121 }, [43] = { 21, 15, 104, 116 }, [44] = { 18, 26, 102, 120 }, [45] = { 18, 29, 111, 121 }, [46] = { 32, 14, 94, 120 }, [47] = { 32, 12, 89, 117 }, [48] = { 32, 34, 98, 121 }, [49] = { 15, 62, 113, 115 }, [50] = { 11, 62, 123, 122 } },
+				{ [0] = { 24, 14, 88, 121 }, [1] = { 30, 12, 86, 121 }, [2] = { 31, 11, 86, 121 }, [3] = { 25, 7, 86, 114 }, [4] = { 27, 11, 87, 121 }, [5] = { 25, 11, 87, 121 }, [6] = { 31, 11, 85, 121 }, [7] = { 26, 7, 88, 114 }, [8] = { 23, 10, 73, 121 }, [9] = { 38, 7, 97, 121 }, [10] = { 46, 6, 97, 121 }, [11] = { 29, 0, 87, 121 }, [12] = { 33, 28, 89, 121 }, [13] = { 27, 20, 80, 119 }, [14] = { 22, 12, 74, 121 }, [15] = { 23, 10, 74, 121 }, [16] = { 24, 3, 92, 121 }, [17] = { 20, 8, 92, 121 }, [18] = { 22, 3, 75, 121 }, [19] = { 25, 12, 77, 121 }, [20] = { 25, 11, 76, 121 }, [21] = { 36, 12, 90, 121 }, [22] = { 26, 13, 96, 121 }, [23] = { 36, 9, 96, 121 }, [24] = { 33, 24, 82, 117 }, [25] = { 21, 12, 74, 121 }, [26] = { 22, 9, 70, 121 }, [27] = { 22, 9, 72, 121 }, [28] = { 22, 3, 72, 119 }, [29] = { 22, 18, 75, 121 }, [30] = { 22, 34, 74, 121 }, [31] = { 20, 26, 78, 121 }, [32] = { 20, 28, 79, 121 }, [33] = { 19, 19, 78, 121 }, [34] = { 22, 23, 79, 120 }, [35] = { 20, 19, 74, 120 }, [36] = { 4, 39, 115, 121 }, [37] = { 18, 13, 95, 121 }, [38] = { 25, 20, 85, 121 }, [39] = { 33, 3, 81, 121 }, [40] = { 32, 3, 83, 121 }, [41] = { 29, 4, 85, 121 }, [42] = { 13, 6, 71, 121 }, [43] = { 6, 31, 115, 121 }, [44] = { 18, 21, 100, 121 }, [45] = { 6, 47, 94, 121 }, [46] = { 5, 56, 107, 121 }, [47] = { 4, 55, 119, 121 }, [48] = { 46, 16, 102, 121 }, [49] = { 30, 10, 89, 121 }, [50] = { 23, 8, 70, 121 }, [51] = { 24, 11, 76, 121 }, [52] = { 26, 18, 77, 121 }, [53] = { 22, 34, 75, 121 }, [54] = { 22, 28, 76, 121 }, [55] = { 28, 31, 79, 121 }, [56] = { 19, 28, 79, 121 }, [57] = { 46, 20, 100, 121 }, [58] = { 30, 21, 77, 121 }, [59] = { 30, 20, 76, 120 }, [60] = { 21, 15, 71, 121 }, [61] = { 23, 4, 73, 119 }, [62] = { 34, 7, 80, 110 }, [63] = { 28, 7, 76, 120 } },
+				{ [0] = { 45, 3, 89, 121 }, [1] = { 37, 4, 99, 119 }, [2] = { 31, 10, 84, 108 }, [3] = { 30, 4, 81, 113 }, [4] = { 27, 5, 77, 115 }, [5] = { 54, 10, 104, 121 }, [6] = { 27, 13, 98, 121 }, [7] = { 41, 12, 114, 121 }, [8] = { 20, 10, 74, 121 }, [9] = { 25, 8, 77, 121 }, [10] = { 31, 3, 77, 121 }, [11] = { 31, 4, 83, 121 }, [12] = { 29, 5, 98, 121 }, [13] = { 32, 4, 77, 121 }, [14] = { 29, 12, 72, 119 }, [15] = { 29, 11, 74, 119 }, [16] = { 20, 15, 80, 121 }, [17] = { 22, 14, 74, 121 }, [18] = { 16, 16, 79, 121 }, [19] = { 21, 17, 78, 121 }, [20] = { 18, 15, 70, 121 }, [21] = { 26, 10, 78, 120 }, [22] = { 36, 5, 81, 121 }, [23] = { 30, 5, 83, 121 }, [24] = { 61, 8, 115, 121 }, [25] = { 41, 17, 98, 121 }, [26] = { 43, 15, 99, 121 }, [27] = { 29, 12, 91, 121 }, [28] = { 40, 9, 79, 121 }, [29] = { 23, 8, 70, 121 }, [30] = { 25, 8, 81, 121 }, [31] = { 41, 8, 95, 121 }, [32] = { 39, 3, 82, 121 }, [33] = { 28, 22, 78, 120 }, [34] = { 34, 4, 84, 121 }, [35] = { 20, 10, 71, 121 }, [36] = { 26, 8, 76, 121 }, [37] = { 24, 6, 74, 120 }, [38] = { 30, 4, 78, 121 }, [39] = { 37, 5, 95, 121 }, [40] = { 7, 4, 77, 121 }, [41] = { 8, 7, 102, 121 }, [42] = { 12, 17, 106, 121 }, [43] = { 11, 7, 100, 121 }, [44] = { 10, 5, 64, 121 }, [45] = { 21, 10, 76, 121 }, [46] = { 30, 13, 81, 120 }, [47] = { 20, 11, 76, 121 }, [48] = { 36, 7, 86, 121 }, [49] = { 26, 7, 79, 121 }, [50] = { 28, 17, 91, 121 }, [51] = { 27, 6, 80, 121 }, [52] = { 23, 6, 83, 121 }, [53] = { 26, 4, 78, 121 }, [54] = { 34, 4, 86, 121 }, [55] = { 33, 3, 82, 121 }, [56] = { 42, 3, 86, 121 }, [57] = { 34, 4, 85, 121 }, [58] = { 22, 5, 71, 121 }, [59] = { 24, 5, 74, 121 }, [60] = { 27, 10, 77, 121 }, [61] = { 34, 9, 88, 121 }, [62] = { 23, 10, 74, 121 }, [63] = { 23, 9, 74, 121 } },
+				{ [0] = { 23, 9, 74, 121 }, [1] = { 23, 9, 74, 121 }, [2] = { 23, 12, 73, 121 }, [3] = { 23, 12, 70, 121 }, [4] = { 22, 10, 69, 121 }, [5] = { 21, 12, 72, 121 }, [6] = { 23, 13, 71, 121 }, [7] = { 24, 10, 71, 121 }, [8] = { 25, 29, 81, 121 }, [9] = { 48, 20, 114, 121 }, [10] = { 21, 14, 73, 121 }, [11] = { 22, 11, 73, 121 }, [12] = { 22, 5, 72, 121 }, [13] = { 23, 6, 73, 121 }, [14] = { 22, 10, 73, 121 }, [15] = { 25, 11, 75, 120 }, [16] = { 29, 12, 77, 120 }, [17] = { 22, 11, 72, 121 }, [18] = { 52, 12, 91, 121 }, [19] = { 38, 14, 98, 121 }, [20] = { 26, 13, 73, 120 }, [21] = { 19, 10, 72, 121 }, [22] = { 37, 9, 89, 121 }, [23] = { 38, 11, 97, 121 }, [24] = { 43, 10, 94, 121 }, [25] = { 32, 12, 77, 120 }, [26] = { 23, 16, 77, 121 }, [27] = { 20, 11, 71, 121 }, [28] = { 26, 11, 80, 120 }, [29] = { 17, 14, 75, 121 }, [30] = { 23, 4, 72, 121 }, [31] = { 26, 4, 76, 121 }, [32] = { 34, 4, 83, 121 }, [33] = { 31, 4, 81, 121 }, [34] = { 34, 9, 89, 121 }, [35] = { 31, 4, 80, 121 } },
 			},
 		},
 		[15] = { -- 15_tesshin
@@ -29252,6 +29321,7 @@ local UC = {
 	Ice = Color3.fromRGB(150, 222, 255), Gold = Color3.fromRGB(246, 196, 72), Red = Color3.fromRGB(226, 48, 60),
 	Ink = Color3.fromRGB(96, 62, 150), Silver = Color3.fromRGB(214, 222, 236), Green = Color3.fromRGB(112, 196, 84),
 	Elec = Color3.fromRGB(110, 226, 255), Lamp = Color3.fromRGB(255, 168, 62), Fire = Color3.fromRGB(244, 132, 40), Earth = Color3.fromRGB(176, 120, 70), Leaf = Color3.fromRGB(86, 160, 62), Bark = Color3.fromRGB(128, 82, 50), Steel = Color3.fromRGB(126, 118, 124), Cream = Color3.fromRGB(240, 226, 169),
+	Stone = Color3.fromRGB(150, 146, 158), Door = Color3.fromRGB(150, 62, 44),
 	Steam = Color3.fromRGB(246, 136, 58), Shadow = Color3.fromRGB(132, 72, 196), Pink = Color3.fromRGB(246, 132, 178),
 }
 Fx.UltColors = UC
@@ -29307,6 +29377,13 @@ Fx.UltLooks = {
 	RedRise = { { "SlashUp", UC.Red, 0, 0.8, 2, 20 } },
 	RedFall = { { "SlashDown", UC.Red, 0, 0.6, 2, 20 } },
 	OneBreath = { { "SlashBig", UC.Red, 0, 0.6, 3, 16 }, { "Feathers", UC.Red, 0, 0.8, 3, 9 }, { "Ring", UC.Silver, 0, 0.6, 1, 18 } },
+	-- the war hammer: a blow turned back, the battering ram, the glowing swings, and the gate in pieces
+	AnvilBlow = { { "SlashBig", UC.Lamp, 0, 0.6, 2, 18 }, { "Burst", UC.Silver, 0, 0.6, 2, 18 }, { "Crack", UC.Earth, 0, 0.6, 2, 14, true } },
+	Ram = { { "Ring", UC.Silver, 0, 0.6, 2, 18 }, { "Burst", UC.Lamp, 0, 0.6, 1, 22 } },
+	Heave = { { "SlashUp", UC.Lamp, 0, 0.8, 2, 20 }, { "Burst", UC.Lamp, 0, 0.6, 1, 22 } },
+	ForgeSwing = { { "Slash", UC.Fire, 0, 0.6, 2, 20 }, { "Burst", UC.Lamp, 0, 0.6, 1, 22 } },
+	ForgeRise = { { "SlashUp", UC.Fire, 0, 0.8, 2, 20 }, { "Burst", UC.Lamp, 0, 0.6, 1, 22 } },
+	GateBreak = { { "Stones", UC.Stone, 0, 0, 3, 9, true }, { "Planks", UC.Door, 0, 0, 3, 9, true }, { "Inferno", UC.Fire, 0, 1.2, 2, 13 }, { "Crack", UC.Earth, 0, 0.6, 2, 14, true } },
 	-- the abilities'
 	Roar = { { "Ring", UC.Ice, 0, 0.6, 2, 18 }, { "Puff", UC.Silver, 0, 0, 1, 16 } },
 	PalmPink = { { "Hand", UC.Pink, 0, 0.6, 2, 14 }, { "Ring", UC.Pink, 0, 0.6, 1, 18 } },
@@ -29353,16 +29430,18 @@ local function cueAt(model, pos, face, cue)
 	else
 		local c = Fx.CueLooks[f]
 		if c then
-			Fx.Pixel(at + Vector3.new(0, c[3], 0), c[1], c[2], face < 0, c[4], c[5])
+			at = c[6] and Vector3.new(at.X, DuelConfig.Arena.FloorY + c[3] + PixelFx.Shapes[c[1]].N * P * c[4] / 2, 0) or at + Vector3.new(0, c[3], 0)
+			Fx.Pixel(at, c[1], c[2], face < 0, c[4], c[5])
 		end
 	end
 end
--- the abilities' cues: { shape, colour, up, scale, fps }, each drawn once
+-- the abilities' cues: { shape, colour, up, scale, fps, floor }, each drawn once (floor: standing on it, as in UltLooks)
 Fx.CueLooks = {
 	Roar = { "Roar", UC.Ice, 0.6, 2, 16 }, Volts = { "Bolt", UC.Elec, 0.4, 1, 24 }, Beam = { "Beam", UC.Elec, 1, 2, 20 },
 	Leaves = { "Puff", UC.Green, -1.6, 1, 14 }, Embers = { "Burst", UC.Lamp, -1.8, 1, 18 }, VineHook = { "VineHook", UC.Leaf, 0.6, 1, 18 }, Arc = { "SlashUp", UC.Gold, 2.2, 2, 20 }, InkTrail = { "Streak", UC.Ink, 0, 1, 18 },
 	Ignite = { "Inferno", UC.Fire, 0.2, 1, 16 }, Blaze = { "Inferno", UC.Fire, 0.9, 3, 13 },
 	Feathers = { "Feathers", UC.Cream, 0.8, 2, 11 }, Lotus = { "Lotus", UC.Pink, 0.4, 2, 11 }, RedGlint = { "Burst", UC.Red, 0.6, 1, 12 }, Click = { "Burst", UC.Silver, 0.2, 1, 20 }, Shadows = { "Puff", UC.Shadow, 0.2, 2, 14 },
+	GateFrame = { "GateFrame", UC.Stone, 0, 3, 14, true }, GateDoors = { "GateDoors", UC.Door, 0, 3, 14, true },
 }
 local ONCE = { RedLine = true, Afterimage = true, Crack = true }
 for name in pairs(Fx.CueLooks) do
@@ -29452,6 +29531,24 @@ function stepZones()
 	end
 end
 
+-- a scene that takes its time before the last blow (Moves.CineAge) shows what the fighter does there: the cues of that
+-- stretch are played in it, at the scene's own pace
+local function sceneCues(name, cineAt)
+	local mv, line = Moves.Get(name), Moves.Cine(name)
+	local list = {}
+	if mv and line and line.Wind > U.Wind and mv.Steps[2] then
+		local from, last = mv.Steps[#mv.Steps - 1].At + 0.02, mv.Steps[#mv.Steps].At
+		for _, cue in ipairs(mv.Cues) do
+			if cue.At > from and cue.At <= last then
+				local at = cineAt + line.FinalAt - line.Wind * (1 - (cue.At - from) / (last - 0.01 - from))
+				table.insert(list, { Cue = cue, Scene = true, From = at, To = at + (cue.Time or 0.3), Next = 0 })
+			end
+		end
+	end
+	return list
+end
+Fx.SceneCues = sceneCues
+
 function Fx.Step(now, dt, views)
 	dt = math.min(dt or 1 / 60, 0.1)
 	-- watch the fighters
@@ -29527,6 +29624,7 @@ function Fx.Step(now, dt, views)
 				Fx.UltScene(model)
 				local ur = DuelConfig.Roster[model:GetAttribute("FighterId") or 1]
 				ArenaView.React("Ult", pos.X, ur and ultColors(model, ur))
+				s.Cues = sceneCues(model:GetAttribute("CineOf") or "", cineAt)
 			end
 			-- the ultimate starts
 			if model:GetAttribute("Action") == "attack" and Moves.IsUlt(model:GetAttribute("Move")) then
@@ -29548,7 +29646,7 @@ function Fx.Step(now, dt, views)
 				local going = model:GetAttribute("Action") == "attack" and (Moves.IsUlt(model:GetAttribute("Move") or "") or Moves.SlotOf(model:GetAttribute("Move")) ~= nil)
 				for i = #s.Cues, 1, -1 do
 					local c = s.Cues[i]
-					if not going or tnow > c.To then
+					if not (going or c.Scene and model:GetAttribute("Action") == "cine") or tnow > c.To then
 						table.remove(s.Cues, i)
 					elseif tnow >= c.From and tnow >= c.Next then
 						cueAt(model, pos, model:GetAttribute("Face") or 1, c.Cue)
@@ -37628,7 +37726,7 @@ return Phone
 	Shapes (PixelFx.Shapes): Slash (a crescent sword arc sweeping down), SlashUp (rising arc), SlashDown
 	(diving arc), Sweep (a flat arc low to the floor), Burst (an 8-point impact star), Ring (a shockwave),
 	Orb (a looping energy ball for projectiles), Streak (dash speed lines), Puff (a dust cloud).
-	For the abilities: Beam, Roar, Vine (a pillar), VineHook (a crook thrown on a vine), Trunk and Crown (a tree), Cleaver (a giant one, point down in the floor), Sunrise (half a sun out of the floor), Feathers, Wall (ice), Puddle, Static (a live wire), Fire, Inferno, Seed, Lantern, Knife, Gauntlet, Lotus,
+	For the abilities: Beam, Roar, Vine (a pillar), VineHook (a crook thrown on a vine), Trunk and Crown (a tree), Cleaver (a giant one, point down in the floor), Sunrise (half a sun out of the floor), GateFrame and GateDoors (a temple gate that slams shut), Stones and Planks (that gate in pieces), Feathers, Wall (ice), Puddle, Static (a live wire), Fire, Inferno, Seed, Lantern, Knife, Gauntlet, Lotus,
 	Gone (the outline a teleport leaves).
 	For the ultimates: Claw (three rakes), XSlash, Seal (a square stamp), Bolt (zigzag lightning), Spikes (rising
 	from the floor: ice or roots), Crack (a floor crack with chips), Hand (an open hand).
@@ -38124,6 +38222,60 @@ local function sunrise(u, v, f, x, y)
 	return math.abs(a - 0.5) < w and (math.abs(a - 0.5) < w * 0.45 and 3 or 2) or 0
 end
 
+-- BREAK THE GATE: a temple gate as tall as a house, on the floor (the bottom row). Its stones rise out of the ground while
+-- the doors run in from the pillars, meet in the middle and stay shut; the frame and the doors are two shapes, two colours
+local SUNK, OPEN = { 30, 9, 0 }, { 17, 7, 0 } -- how far it is still in the ground, how far each door is still open
+local function gateFrame(u, v, f)
+	local up, au = 28 - v + (SUNK[f] or 0), math.abs(u)
+	if up > 55 then
+		return 0
+	elseif up > 50 then -- the roof stone, its ends turned up
+		return (up < 53.5 or au > 17) and au < 27.6 and (up < 51.5 and 1 or 3) or 0
+	elseif up > 44 then -- the beam
+		return au < 25 and (up < 45.5 and 1 or au % 9 < 1 and 1 or 2) or 0
+	elseif up > 40 and au < 19 then -- the smaller beam under it
+		return up < 41.5 and 1 or 2
+	end
+	if au < 19 or au > 25 then
+		return 0
+	end
+	return (au < 20 or au > 24 or up % 9 < 1) and 1 or u > 0 and au > 22.5 and 3 or 2
+end
+local function gateDoors(u, v, f)
+	local up, au = 28 - v, math.abs(u)
+	local leaf = au - (OPEN[f] or 0) -- 0 = the edge where the two doors meet
+	if up > 40 - (SUNK[f] or 0) or leaf < 0 or au >= 19 then
+		return 0
+	end
+	if (up > 8 and up < 12) or (up > 29 and up < 33) then -- iron bands and their studs
+		return leaf % 6 < 1.5 and 4 or 1
+	elseif up > 17 and up < 24 and leaf > 2 and leaf < 7 and math.abs(math.sqrt((leaf - 4.5) ^ 2 + (up - 20.5) ^ 2) - 2.4) < 0.8 then
+		return 4 -- the rings
+	end
+	return (leaf < 1 or math.abs(leaf - 10) < 0.6) and 1 or leaf < 2 and 3 or 2
+end
+-- ...and what is left of it: pieces thrown out from where the hammer hit, turning, then falling
+local STONES = { { -19, 47, -9, 7, 7, 4 }, { -6, 49, -4, 11, 7, 4 }, { 8, 49, 5, 10, 7, 4 }, { 21, 46, 9, 8, 7, 4 }, { -22, 27, -8, 3, 4, 7 }, { 22, 27, 9, 3, 4, 7 }, { -22, 9, -7, 1, 4, 7 }, { 22, 9, 7, 1, 4, 7 } }
+local PLANKS = { { -14, 31, -7, 8, 4, 9 }, { -5, 33, -3, 11, 4, 9 }, { 5, 31, 4, 10, 4, 9 }, { 14, 33, 8, 7, 4, 9 }, { -13, 11, -8, 4, 4, 9 }, { -4, 11, -5, 5, 4, 9 }, { 5, 11, 6, 6, 4, 9 }, { 13, 11, 9, 4, 4, 9 } }
+local function pieces(list, grain)
+	return function(u, v, f, x, y)
+		local up, t = 36 - v, (f - 1) * 0.55 -- (a wider grid than the gate's: the pieces fly out of it)
+		for i, p in ipairs(list) do
+			if f < 5 or (i + f) % 2 == 0 then
+				local high = math.max(p[2] + p[4] * t - 6.5 * t * t, 2)
+				local du, dv = u - p[1] - p[3] * t, up - high
+				local a = (i % 2 == 0 and 1 or -1) * t * 0.75
+				local s, l = du * math.cos(a) + dv * math.sin(a), dv * math.cos(a) - du * math.sin(a)
+				local w, h = p[5], p[6]
+				if math.abs(s) <= w and math.abs(l) <= h then
+					return (math.abs(s) > w - 1 or math.abs(l) > h - 1) and 1 or f == 1 and 4 or grain and math.abs(s) < 0.6 and 3 or l > 0 and 3 or 2
+				end
+			end
+		end
+		return 0
+	end
+end
+
 -- feathers knocked loose: out from the middle, then drifting down
 local PLUMES = { { 0.3, 1, 0.5 }, { 1.2, 0.8, -0.6 }, { 2.1, 1.05, 0.9 }, { 2.9, 0.75, -0.2 }, { 3.7, 0.95, 0.7 }, { 4.6, 0.7, -0.9 }, { 5.5, 0.9, 0.2 } }
 local function feathers(u, v, f, x, y)
@@ -38481,6 +38633,8 @@ PixelFx.Shapes = {
 	Crown = { N = 56, Frames = 6, Rule = crown },
 	Cleaver = { N = 56, Frames = 6, Rule = cleaver },
 	Sunrise = { N = 56, Frames = 6, Rule = sunrise },
+	GateFrame = { N = 56, Frames = 11, Rule = gateFrame }, GateDoors = { N = 56, Frames = 11, Rule = gateDoors }, -- (shut from the third frame on)
+	Stones = { N = 72, Frames = 6, Rule = pieces(STONES) }, Planks = { N = 72, Frames = 6, Rule = pieces(PLANKS, true) },
 	Feathers = { N = 36, Frames = 5, Rule = feathers },
 	Wall = { N = 28, Frames = 4, Rule = wall },
 	Puddle = { N = 28, Zoom = 1.1, Frames = 4, Rule = puddle },
@@ -52519,9 +52673,9 @@ do
 		DuelConfig.Art.V2[16] = nil
 		SpriteSet.Reset()
 	end
-	-- ODO, BRAKKA, AUREL, TESSHIN, MARLO, PIP, VESPER, SEIRYU, RIME, TINK and GANTO: every animation drawn anew, all of it on once the sheets are uploaded
+	-- ODO, BRAKKA, AUREL, GRIMHOLD, TESSHIN, MARLO, PIP, VESPER, SEIRYU, RIME, TINK and GANTO: every animation drawn anew, all of it on once the sheets are uploaded
 	SpriteSet.Sheet2.Fighters[3] = realThree -- (GANTO himself, not the made-up one)
-	for n, sheets in pairs({ [3] = 3, [4] = 3, [5] = 3, [6] = 4, [7] = 3, [9] = 4, [11] = 4, [12] = 3, [13] = 3, [15] = 3, [17] = 4 }) do
+	for n, sheets in pairs({ [3] = 3, [4] = 3, [5] = 3, [6] = 4, [7] = 3, [9] = 4, [11] = 4, [12] = 3, [13] = 3, [14] = 3, [15] = 3, [17] = 4 }) do
 		local who, zero, ids = DuelConfig.Roster[n].Name, table.create(sheets, 0), {}
 		for i = 1, sheets do ids[i] = 570 + i end
 		DuelConfig.Art.V2[n] = { Sheets = REAL_V2[n].Sheets, New = zero }
@@ -52546,6 +52700,7 @@ do
 		local blows = {
 			BRAKKA = { { set.Anims.ability_2 or set.Anims.special2, { 5, 6 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 7 }, U.Startup, U.Steps } },
 			AUREL = { { set.Anims.ability_2 or set.Anims.special2, { 5, 6 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 7 }, U.Startup, U.Steps } },
+			GRIMHOLD = { { set.Anims.ability_2 or set.Anims.special2, { 4, 6 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 1, 3, 7 }, U.Startup, U.Steps } },
 			TESSHIN = { { set.Anims.ability_1 or set.Anims.special1, { 3, 7 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 3, 6 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 1, 3, 5, 8 }, U.Startup, U.Steps } },
 			ODO = { { set.Anims.ability_1 or set.Anims.special1, { 3 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 5 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 7 }, U.Startup, U.Steps } },
 			MARLO = { { set.Anims.ability_1 or set.Anims.special1, { 3 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 3, 6 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 7 }, U.Startup, U.Steps } },
@@ -53666,7 +53821,7 @@ do
 	-- the brief's names, Q then E
 	local BRIEF = { VOLT = "OVERCLOCK|VISOR BEAM", GANTO = "TEMPLE RUSH|RISING PRAYER", ODO = "VINE HOOK|STAFF VAULT", BRAKKA = "FULL CARVE|SPARK DRAG", SEIRYU = "SCROLL SEAL|SAGE ASCENT",
 		MARLO = "FIRESTARTER|CURB SLIDE", NYX = "SIGNAL PULSE|STATIC HOP", LIN = "CHARM TOSS|LOTUS PALM", TINK = "PISTON PUNCH|ROCKET GAUNTLETS", AUREL = "SUNWING DIVE|FEATHER GUARD", PIP = "INKBLOT|CHAPTER RUSH",
-		GRIMHOLD = "SHOCKWAVE|ANVIL DROP", TESSHIN = "LATE CUT|RED STRING", KAGE = "SHADOW STEP|TWIN RISE", VESPER = "KNIFE FAN|DUSK STEP" }
+		GRIMHOLD = "THE ANVIL|GATEBREAKER", TESSHIN = "LATE CUT|RED STRING", KAGE = "SHADOW STEP|TWIN RISE", VESPER = "KNIFE FAN|DUSK STEP" }
 	local named = true
 	for _, r in ipairs(DuelConfig.Roster) do
 		named = named and (BRIEF[r.Name] == nil or BRIEF[r.Name] == r.Kit.S1Name .. "|" .. r.Kit.S2Name)
@@ -53726,7 +53881,7 @@ do
 			for slot = 1, 2 do
 				local m = MV[(MovesS.Special(ID[r.Name], slot))]
 				if not m.Counter then
-					local gap = ({ Q_ODO = 6, Q_PIP = 9, Q_SEIRYU = 4.5, E_SEIRYU = 5, E_GRIMHOLD = 5, Q_VESPER = 7, E_VESPER = 4, Q_NYX = 8, E_VOLT = 8 })[m.Key] or 2.6
+					local gap = ({ Q_ODO = 6, Q_PIP = 9, Q_SEIRYU = 4.5, E_SEIRYU = 5, Q_VESPER = 7, E_VESPER = 4, Q_NYX = 8, E_VOLT = 8 })[m.Key] or 2.6
 					fresh(r.Name, gap)
 					check(CombatS.Special(me, slot, 1), m.Key .. " starts")
 					if m.Charge then
@@ -54026,7 +54181,7 @@ do
 		E.__STEP(0.5)
 		check(DuelConfig.SpeedOf(foe) > 0.9, "and stepping out frees you")
 	end
-	-- KNIFE FAN: three knives at three heights, and SHOCKWAVE goes under a jump
+	-- KNIFE FAN: three knives at three heights
 	fresh("VESPER", 14)
 	CombatS.Special(me, 1, 1)
 	E.__STEP(0.26)
@@ -54040,14 +54195,68 @@ do
 	end
 	check(n == 3, "KNIFE FAN: three knives spread out (" .. n .. ")")
 	E.__STEP(1)
-	fresh("GRIMHOLD", 8)
-	at(rfoe, 8, 3)
-	CombatS.Special(me, 1, 1)
-	for _ = 1, 50 do
-		at(rfoe, 8, 3)
-		E.__STEP(1 / 60)
+	-- GRIMHOLD: an anvil that hits back, a ram that carries them along, and a gate that shuts and breaks
+	do
+		local list = env.require(RS.Duels.Abilities).List.GRIMHOLD
+		fresh("GRIMHOLD", 2)
+		CombatS.Special(me, 1, 1)
+		E.__STEP(0.3)
+		CombatS.Attack(foe, -1)
+		E.__STEP(0.14)
+		check(me:GetAttribute("Move") == "Q_GRIMHOLD_HIT" and me:GetAttribute("Health") == CB.MaxHealth and lost() == 0, "THE ANVIL: the blow stops on him, and he turns into his swing")
+		E.__STEP(list.Q.Answer.Startup + 0.1)
+		check(lost() >= 14 and me:GetAttribute("Health") == CB.MaxHealth and (me:GetAttribute("CounterAt") or 0) > 0, "...then the hammer comes round (" .. lost() .. ")")
+		fresh("GRIMHOLD", 2)
+		CombatS.Special(me, 1, 1)
+		E.__STEP(0.62)
+		CombatS.Attack(foe, -1)
+		E.__STEP(0.14)
+		check(me:GetAttribute("Health") < CB.MaxHealth and lost() == 0, "...held too long, he is open")
+		fresh("GRIMHOLD", 2)
+		CombatS.Special(me, 1, 1)
+		check(not AbilityS.Countered(foe, me, -1, { Throw = true }) and not AbilityS.Countered(foe, me, -1, { UltStep = true }), "...and a grab or an ultimate goes through")
+		local function ram(gap, during)
+			fresh("GRIMHOLD", gap)
+			CombatS.Special(me, 2, 1)
+			local first, up
+			for _ = 1, 48 do
+				local age = DuelConfig.Now() - me:GetAttribute("ActionAt")
+				if me:GetAttribute("Action") == "attack" then
+					at(rme, hx(rme) + MovesS.Rush("E_GRIMHOLD", age, nil) / 60)
+				end
+				if during then
+					during(age)
+				end
+				E.__STEP(1 / 60)
+				if not first and age >= 0.42 then
+					first, up = lost(), rfoe.AssemblyLinearVelocity.Y
+				end
+			end
+			return first, lost(), up
+		end
+		local a, b = ram(3)
+		check(a >= 5 and b - a >= 7, "GATEBREAKER: the ram (" .. a .. "), then the heave (" .. (b - a) .. ")")
+		check(rfoe.AssemblyLinearVelocity.Y > 0 or rfoe.Position.Y > DuelConfig.RootHeight() + 0.3 or foe:GetAttribute("Action") == "hurt", "...which throws them up")
+		check(ram(-3) == 0, "...and it hits nobody behind him")
+		local hit = false
+		ram(3.4, function(age)
+			if not hit and age >= 0.12 then
+				hit = true
+				check(AbilityS.Armoured(me, { Damage = 4 }), "GATEBREAKER shrugs off one hit")
+				check(not AbilityS.Armoured(me, { Damage = 4 }), "...and only one")
+			end
+		end)
+		local line, u = MovesS.Cine("Ult_GRIMHOLD"), DuelConfig.Ultimates.GRIMHOLD
+		check(#line.Beats == 2 and line.Blows[3].Info.Final and line.Blows[3].Info.Look == "GateBreak" and MovesS.CineAge("Ult_GRIMHOLD", line.FinalAt) == u.Steps[3].At, "BREAK THE GATE: two swings, and the leap that breaks it")
+		local FxG = env.require(cfolder.Fx)
+		local cues, names = FxG.SceneCues("Ult_GRIMHOLD", 100), {}
+		for _, c in ipairs(cues) do
+			names[c.Cue.Fx] = c.From
+		end
+		check(#cues == 2 and names.GateFrame and names.GateFrame == names.GateDoors and names.GateFrame > 100 + line.FinalAt - line.Wind and names.GateFrame < 100 + line.FinalAt - 0.5, "...in the scene the gate shuts between them, in time to be seen")
+		check(math.abs(MovesS.CineAge("Ult_GRIMHOLD", names.GateFrame - 100) - 0.92) < 0.02, "...just as he orders it shut")
+		check(#FxG.SceneCues("Ult_KODI", 100) == 0 and #FxG.SceneCues("", 100) == 0, "...and scenes without such a pause play nothing extra")
 	end
-	check(lost() == 0, "SHOCKWAVE runs under a jump")
 	-- ROCKET GAUNTLETS: one, then the other; both land, and his dash stays on Q
 	fresh("TINK", 9)
 	CombatS.Special(me, 2, 1)
@@ -57941,6 +58150,32 @@ do
 	E.__STEP(1 / 60)
 	local on = showing()
 	check(drawn.Counter == 1 and not drawn.Light and (on.Number or 0) >= 1 and (on.PixelFx or 0) >= 2, "a counter hit has its own look and a damage number")
+	do -- BREAK THE GATE's scene: the gate is really drawn, once, and only when he orders it
+		local FxG, MovesG = env.require(cfolder.Fx), env.require(RS.Duels.Moves)
+		local pixel0, gate = FxG.Pixel, {}
+		local t0 = DuelConfig.Now()
+		FxG.Pixel = function(pos, shape, ...)
+			if shape == "GateFrame" or shape == "GateDoors" then
+				table.insert(gate, DuelConfig.Now() - t0)
+			end
+			return pixel0(pos, shape, ...)
+		end
+		local was = me:GetAttribute("FighterId")
+		me:SetAttribute("FighterId", 14)
+		me:SetAttribute("Meter", CB.MeterMax)
+		near(2)
+		send(p1, "Ultimate", 1)
+		E.__STEP(DuelConfig.Ultimates.GRIMHOLD.Startup + 0.2)
+		t0 = me:GetAttribute("CineAt")
+		local line = MovesG.Cine("Ult_GRIMHOLD")
+		E.__STEP(line.FinalAt)
+		FxG.Pixel = pixel0
+		check(#gate == 2 and math.abs(gate[1] - (line.FinalAt - line.Wind * 0.77)) < 0.1, "BREAK THE GATE: the gate is drawn in the scene (" .. #gate .. " at " .. tostring(gate[1]) .. ")")
+		E.__STEP(2)
+		me:SetAttribute("FighterId", was)
+		cpu:SetAttribute("Health", CB.MaxHealth)
+		near(1.8)
+	end
 	for a, kind in pairs({ BlockedAt = "Block", ParryAt = "Perfect", GrabbedAt = "Grab" }) do
 		table.clear(drawn)
 		cpu:SetAttribute(a, DuelConfig.Now())

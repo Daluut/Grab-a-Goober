@@ -86,7 +86,7 @@ def dark_top(fr):
     return Image.fromarray(p, "RGBA")
 
 
-def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(), squeeze=(), cells=None, pockets=(), page=None, green=False, fit=False):
+def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(), squeeze=(), cells=None, pockets=(), page=None, green=False, fit=False, turn=()):
     im = Image.open(path).convert("RGBA")
     if green:
         im = pink_page(im) if green == "pink" else green_page(red_thread(im) if green == "thread" else im)
@@ -128,6 +128,16 @@ def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(
         a[y0:y1, x0:x1] = 0
         to = a[y0 + dy:y1 + dy, x0 + dx:x1 + dx]
         to[piece[..., 3] > 127] = piece[piece[..., 3] > 127]
+    # "turn": [[[[x, y] corners], x, y, degrees]] = that shape of the strip (a hammer held up out of the frame) turned round
+    # the hand at x, y (positive: to the left), and set down behind what is drawn there
+    for poly, px, py, deg in turn:
+        area = Image.new("L", (a.shape[1], a.shape[0]), 0)
+        ImageDraw.Draw(area).polygon([tuple(q) for q in poly], fill=255)
+        piece = a * (np.array(area) > 0)[..., None]
+        a[np.array(area) > 0] = 0
+        piece = np.array(Image.fromarray(piece.astype(np.uint8), "RGBA").rotate(deg, Image.NEAREST, center=(px, py))).astype(float)
+        behind = (piece[..., 3] > 127) & (a[..., 3] <= 127)
+        a[behind] = piece[behind]
     # "squeeze": [[x0, y0, x1, y1, side, pixels]] = that box of the strip made narrower (side "left" or "right" stays put)
     # or lower ("bottom" or "top" stays put): a blade or a slash too long for the frame
     for x0, y0, x1, y1, side, to in squeeze:
@@ -546,6 +556,21 @@ def specks(fr):
     return Image.fromarray(p, "RGBA")
 
 
+def gaps(fr):
+    """"_gaps": true = an upright white sliver with only black round it (the gap between his arm and his armour, drawn white in
+    the picture the strips were made from) is a gap; a glint on the armour has grey round it and stays"""
+    p, full = np.array(fr), np.ones((3, 3))
+    solid = p[..., 3] > 0
+    lab, _ = ndimage.label(solid & (p[..., :3].min(2) >= 160), full)
+    for i, s in enumerate(ndimage.find_objects(lab), 1):
+        m = lab == i
+        ring = ndimage.binary_dilation(m, full) & ~m
+        high, wide = s[0].stop - s[0].start, s[1].stop - s[1].start
+        if 8 <= m.sum() <= 60 and high >= 2 * wide and (p[ring & solid][:, :3].max(1) < 66).mean() > 0.75:
+            p[m] = 0
+    return Image.fromarray(p, "RGBA")
+
+
 def seal(fr, cx, cy, rx, ry):
     """a round seal with an eight-pointed star, drawn over what is there ("seal": [[frame, x, y, half width, half height]])"""
     fr = fr.copy()
@@ -580,11 +605,13 @@ def main(name, out=None):
             own = np.array(sorted({tuple(c) for c in pal.tolist()} | {tuple(map(float, c)) for c in fix.get("_add", []) + how.get("add", [])}))
             jobs[anim] = pool.submit(cut, os.path.join(src, f), FRAMES[anim], own, how.get("zoom", 1), how.get("feet"),
                                      np.array(how["ice"], float) if "ice" in how else None, how.get("floor"), how.get("size"),
-                                     how.get("move", ()), how.get("squeeze", ()), how.get("cells"), how.get("pockets", ()), fix.get("_page"), fix.get("_green"), fix.get("_grow", 0))
+                                     how.get("move", ()), how.get("squeeze", ()), how.get("cells"), how.get("pockets", ()), fix.get("_page"), fix.get("_green"), fix.get("_grow", 0), how.get("turn", ()))
         for anim, job in jobs.items():
             done[anim] = [slivers(fr) for fr in job.result()] if fix.get("_slivers") else job.result()
             if fix.get("_hair"):
                 done[anim] = [dark_top(fr) for fr in done[anim]]
+            if fix.get("_gaps"):
+                done[anim] = [gaps(fr) for fr in done[anim]]
             if "_whites" in fix:
                 done[anim] = [whites(fr, fix["_whites"]) for fr in done[anim]]
             if "_pages" in fix:
