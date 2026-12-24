@@ -7,6 +7,11 @@
         "$path": "duels/shared"
       }
     },
+    "ReplicatedFirst": {
+      "Duels": {
+        "$path": "duels/first"
+      }
+    },
     "ServerScriptService": {
       "Duels": {
         "$path": "duels/server"

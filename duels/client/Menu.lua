@@ -34,6 +34,7 @@ local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local Cutscene = require(script.Parent:WaitForChild("Cutscene"))
 local FxPool = require(script.Parent:WaitForChild("FxPool"))
 local TitleScreen = require(script.Parent:WaitForChild("TitleScreen"))
+local LoadGate = require(script.Parent:WaitForChild("LoadGate"))
 local BootTransition = require(script.Parent:WaitForChild("BootTransition"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
 local Quality = require(script.Parent:WaitForChild("Quality"))
@@ -566,10 +567,11 @@ local function swap(name, arg)
 		s.Frame.Visible = n == name
 	end
 	if name == "Game" then
+		LoadGate.Close()
 		TitleScreen.Close() -- (straight into a match: no title over it)
 	end
 	hud.Enabled = name == "Game"
-	gui.Enabled = name ~= "Game" and not TitleScreen.Playing
+	gui.Enabled = name ~= "Game" and not TitleScreen.Playing and not LoadGate.Busy
 	local s = Menu.Screens[name]
 	if s and s.OnShow then
 		s:OnShow(arg)
@@ -931,7 +933,7 @@ function Menu.Init(remote)
 	dataCheck()
 	net:FireServer("GetProfile")
 	UIS.InputBegan:Connect(function(io, processed)
-		if TitleScreen.Press() then -- PRESS ANY KEY
+		if LoadGate.Busy or TitleScreen.Press() then -- (still loading) or PRESS ANY KEY
 			return
 		end
 		if BootTransition.Playing then -- any key, click or tap skips the 8-bit wipe
@@ -986,7 +988,7 @@ function Menu.Init(remote)
 		if not FxPool.Ready() then -- the fight's effects are made while the menus are up, a few a frame
 			FxPool.Warm()
 		end
-		TutorialPrompt.Step(now, Menu.Current == "Main" and not Menu.Busy and not BootTransition.Playing and not TitleScreen.Playing)
+		TutorialPrompt.Step(now, Menu.Current == "Main" and not Menu.Busy and not BootTransition.Playing and not TitleScreen.Playing and not LoadGate.Busy)
 		DuelMusic.Volume = SettingsScreen.Music
 		DuelMusic.Step(Menu.Current, now - (Menu.LastStep or now))
 		Quality.Step(now - (Menu.LastStep or now), Menu.Current == "Game")
@@ -1018,22 +1020,25 @@ function Menu.Init(remote)
 		end
 	end)
 	Menu.Go("Main")
-	-- the title screen over the empty shrine, then the 8-bit wipe into the menu; the menu's entrance (the logo slam)
+	-- then the title screen over the empty shrine, then the 8-bit wipe into the menu; the menu's entrance (the logo slam)
 	-- starts again as the wipe begins
 	gui.Enabled = false
-	TitleScreen.Play(pg, function()
-		gui.Enabled = true
-		if not TitleScreen.WasSeen then -- (next time: the short one)
-			TitleScreen.Seen(true)
-			net:FireServer("SeenTitle")
-		end
-		BootTransition.Play(pg, function()
-			local m = Menu.Screens.Main
-			if Menu.Current == "Main" and m and m.OnShow then
-				m:OnShow()
+	local function title()
+		TitleScreen.Play(pg, function()
+			gui.Enabled = true
+			if not TitleScreen.WasSeen then -- (next time: the short one)
+				TitleScreen.Seen(true)
+				net:FireServer("SeenTitle")
 			end
+			BootTransition.Play(pg, function()
+				local m = Menu.Screens.Main
+				if Menu.Current == "Main" and m and m.OnShow then
+					m:OnShow()
+				end
+			end)
 		end)
-	end)
+	end
+	LoadGate.Run(pg, FighterArt.First(), title) -- (the lantern first, while the first pictures load)
 end
 
 return Menu

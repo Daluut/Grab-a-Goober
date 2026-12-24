@@ -1160,13 +1160,29 @@ scene("cutscenes", function()
 	TS.WasSeen = false
 	local g = p1.PlayerGui
 	g.DuelMenu.Enabled = false
+	local boot = assert(loadstring(DUEL_FIRST["DuelLoading.client"], "DuelLoading"))
+	setfenv(boot, setmetatable({ script = g }, { __index = env, __newindex = env }))
+	for _, v in ipairs({ { 1920, 1080, "" }, { 844, 390, "_phone" } }) do
+		E.__VIEWPORT(v[1], v[2])
+		boot()
+		g.DuelLoading:SetAttribute("Progress", 0.6)
+		E.__STEP(1.5)
+		shot("93_loading" .. v[3])
+		g.DuelLoading:SetAttribute("Done", true)
+		E.__STEP(0.6)
+	end
+	E.__VIEWPORT(1920, 1080)
 	TS.Play(g)
 	local at = 0
-	for i, t in ipairs({ 0.3, 0.8, 1.6, 2.45, 3.6 }) do
+	for i, t in ipairs({ 0.25, 0.5, 0.82, 1.45, 2.6 }) do
 		E.__STEP(t - at)
 		at = t
 		shot("93_title_" .. i)
 	end
+	E.__VIEWPORT(844, 390)
+	E.__STEP(0.5)
+	shot("93_title_phone")
+	E.__VIEWPORT(1920, 1080)
 	TS.Close()
 	g.DuelMenu.Enabled = true
 	go("Main")

@@ -615,6 +615,63 @@ local hud = p1.PlayerGui:FindFirstChild("DuelHud")
 check(gui ~= nil and hud ~= nil, "menu and hud guis built")
 check(hud.IgnoreGuiInset == false, "in-game HUD stays below Roblox's top bar")
 check(p1.PlayerGui.ScreenOrientation == E.Enum.ScreenOrientation.LandscapeSensor, "phones and tablets: the game asks for landscape (either way round)")
+do -- LOADING: the lantern fills with what has really loaded, then hands over to the title
+	local pg1 = p1.PlayerGui
+	local gate = env.require(cfolder.LoadGate)
+	local CP = E.game:GetService("ContentProvider")
+	local old = CP.PreloadAsync
+	local okL, errL = run(E.game:GetService("ReplicatedFirst"), "DuelLoading", next(DUEL_FIRST) and DUEL_FIRST["DuelLoading.client"], "LocalScript")
+	local lg = pg1:FindFirstChild("DuelLoading")
+	check(okL and lg ~= nil and lg.Back.Tip.Text ~= "", "loading screen up, with a tip" .. (okL and "" or ": " .. tostring(errL)))
+	local GOLD_ = lg.Back.Lantern.Row18.BackgroundColor3
+	local n, asked = 0, nil
+	CP.PreloadAsync = function(_, list, fn)
+		asked = list
+		for i = 1, #list do
+			if i == 3 then
+				E.task.wait(1)
+			end
+			fn(list[i], E.Enum.AssetFetchStatus.Success)
+		end
+		E.task.wait(1)
+	end
+	gate.Run(pg1, { "rbxassetid://1", "rbxassetid://1", "rbxassetid://0", "rbxassetid://2", "rbxassetid://3", "rbxassetid://4" }, function()
+		n += 1
+	end)
+	check(#asked == 4 and gate.Busy and lg:GetAttribute("Progress") == 0.5, "loading: each picture once, empty ids left out, the bar at half")
+	E.__STEP(0.8)
+	local w = lg.Back.Bar.Fill.Size.X.Scale
+	check(n == 0 and w > 0.4 and w <= 0.6 and lg.Back.Lantern.Row18.BackgroundColor3 ~= GOLD_, "loading: the lantern fills from below")
+	E.__STEP(1.5)
+	check(n == 1 and not gate.Busy and lg:GetAttribute("Done") == true, "loading: all here, the title starts")
+	E.__STEP(0.6)
+	check(pg1:FindFirstChild("DuelLoading") == nil and n == 1, "loading: the screen is gone")
+	-- a picture that never comes holds nobody; a match starting goes straight in
+	CP.PreloadAsync = function()
+		E.task.wait(60)
+	end
+	run(E.game:GetService("ReplicatedFirst"), "DuelLoading", DUEL_FIRST["DuelLoading.client"], "LocalScript")
+	gate.Run(pg1, { "rbxassetid://9" }, function()
+		n += 1
+	end)
+	gate.Close()
+	check(not gate.Busy and n == 1 and pg1.DuelLoading:GetAttribute("Done") == true, "loading: a match starting closes it, no title")
+	local was = gate.Limit
+	gate.Limit = 0.5
+	gate.Run(pg1, { "rbxassetid://9" }, function()
+		n += 1
+	end)
+	E.__STEP(0.6)
+	check(n == 2 and not gate.Busy, "loading: never longer than its limit")
+	gate.Limit = was
+	E.__STEP(1)
+	gate.Run(pg1, {}, function()
+		n += 1
+	end)
+	check(n == 3, "no loading screen: straight on")
+	CP.PreloadAsync = old
+	check(#env.require(cfolder.FighterArt).First() >= 5, "the first pictures: logo, faces, the stage, the bout")
+end
 do -- the title screen on join: the long one the first time, PRESS ANY KEY, then the wipe into the menu
 	local TS = env.require(cfolder.TitleScreen)
 	local pg1 = p1.PlayerGui
@@ -626,11 +683,11 @@ do -- the title screen on join: the long one the first time, PRESS ANY KEY, then
 	local tg = pg1.DuelTitle
 	local t0 = TS.T0()
 	TS.Step(t0 + 0.6)
-	check(tg.Title.Visible and tg.Title.Lit.Visible and not tg.Logo.Visible and not tg.Press.Visible, "title: the lantern is lit first, no logo yet")
-	TS.Step(t0 + 2.4)
+	check(tg.Title.Visible and tg.Title.Night.Visible and not tg.Logo.Visible and not tg.Press.Visible, "title: the stage comes up first, no logo yet")
+	TS.Step(t0 + 1.4)
 	check(tg.Logo.Visible and tg.Title.Cast1.Visible and tg.Title.Cast1.Sprite.ImageColor3 == E.Color3.new(0, 0, 0), "title: the logo is down, the fighters flash past in black")
-	TS.Step(t0 + 3.55)
-	check(tg.Press.Visible and tg.Press.Text == "PRESS ANY KEY", "title: PRESS ANY KEY after 3.5 s")
+	TS.Step(t0 + 2.55)
+	check(tg.Press.Visible and tg.Press.Text == "PRESS ANY KEY", "title: PRESS ANY KEY after 2.5 s")
 	TS.Seen(true)
 	check(tg:FindFirstChild("Title") ~= nil and TS.Press() == true, "title: a key is taken by the title")
 	E.__STEP(0.6)

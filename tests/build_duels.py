@@ -25,7 +25,7 @@ def folder(rel):
             items.append('[' + repr(name).replace("'", '"') + '] = ' + folder(os.path.join(rel, name)))
     return '{\n' + ',\n'.join(items) + '\n}'
 out = 'SRC_MOCK = ' + lit(os.path.join(HERE, 'mock.luau')) + '\n'
-for key, rel in (('DUEL_SHARED', 'duels/shared'), ('DUEL_SERVER', 'duels/server'), ('DUEL_CLIENT', 'duels/client')):
+for key, rel in (('DUEL_SHARED', 'duels/shared'), ('DUEL_SERVER', 'duels/server'), ('DUEL_CLIENT', 'duels/client'), ('DUEL_FIRST', 'duels/first')):
     out += key + ' = ' + folder(rel) + '\n'
 out += open(os.path.join(HERE, 'duels.luau'), encoding='utf-8').read()
 # written aside, then swapped in: runs side by side never read half a file

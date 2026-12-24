@@ -323,6 +323,30 @@ function FighterArt.Step(now)
 	end
 end
 
+-- the few pictures the title and the front page need at once: the logo, the faces, the stage, the bout's fighters
+function FighterArt.First()
+	local A = DuelConfig.Art
+	local list = {}
+	for _, id in ipairs({ A.Logo, A.LogoShine, A.Portraits.Id }) do
+		table.insert(list, "rbxassetid://" .. tostring(id))
+	end
+	local function look(o) -- (what is really on the menu and the stage now)
+		for _, c in ipairs(o:GetDescendants()) do
+			if c:IsA("ImageLabel") and string.find(c.Image, "^rbxassetid://%d") then
+				table.insert(list, c.Image)
+			end
+		end
+	end
+	local gui = game:GetService("Players").LocalPlayer:FindFirstChild("PlayerGui")
+	local main = gui and gui:FindFirstChild("DuelMenu") and gui.DuelMenu:FindFirstChild("Main", true)
+	for _, o in pairs({ main or false, workspace:FindFirstChild("ArenaView") or false }) do
+		if o then
+			look(o)
+		end
+	end
+	return list
+end
+
 function FighterArt.Preload()
 	task.spawn(function()
 		local list = {}

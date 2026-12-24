@@ -1,7 +1,7 @@
 --[[
 	SCENES  (StarterPlayerScripts.Duels.Scenes)   every cutscene as data (played by Cutscene.lua, see its header)
 	Times are seconds from the scene's start, places are cells on a 480 x 270 grid (240, 135 = the middle).
-	  Title / TitleShort   joining: the lantern, the shrine, the logo, PRESS ANY KEY        (TitleScreen.lua)
+	  Title / TitleShort   joining: the stage, the logo, PRESS ANY KEY        (TitleScreen.lua)
 	  Versus / Versus4     before a match, 1V1 and 2V2                                    (MatchScreens.lua)
 	  Round, Final, Fight  the round's start; FIGHT! begins on the frame control is given (MatchScreens.lua)
 	  Ko, Perfect, Time, Draw   the round's end                                           (MatchScreens.lua)
@@ -403,24 +403,15 @@ Scenes.UltEnd = { Name = "UltEnd", Length = U.Pose + 0.5, Tracks = {
 
 -- ===== THE TITLE =====
 -- ctx: (nothing). The menu's own stage is behind it; the logo is TitleScreen's
-Scenes.Title = { Name = "Title", Length = math.huge, Logo = 1.75, Press = 3.5, Tracks = {} }
+Scenes.Title = { Name = "Title", Length = math.huge, Logo = 0.75, Press = 2.5, Tracks = {} }
 Scenes.TitleShort = { Name = "Title", Length = math.huge, Logo = 0.15, Press = 1, Tracks = {} }
 local function title(s, long)
 	local L = s.Logo
 	local t = s.Tracks
 	add(t, long and {
-		{ Kind = "Box", Id = "Night", Z = 0, Color = C.Ink, Keys = { { 0, W = 480, H = 270, A = 0 }, { 0.95, A = 0 }, { 1.05, A = 0.12, E = "Hold" }, { 1.2, A = 0.26, E = "Hold" }, { 1.35, A = 0.4, E = "Hold" }, { L, A = 0.45 } } },
-		-- a lantern: unlit, a spark, then its light spreading in three hard steps
-		{ Kind = "Box", Id = "Glow3", Z = 1, In = 0.62, Out = L, Color = Color3.fromRGB(110, 40, 40), Keys = { { 0.62, X = 240, Y = 120, W = 170, H = 150, A = 0.55 }, { 1.2, W = 230, H = 200, E = "Linear" }, { L, A = 1 } } },
-		{ Kind = "Box", Id = "Glow2", Z = 2, In = 0.52, Out = L, Color = Color3.fromRGB(200, 90, 40), Keys = { { 0.52, X = 240, Y = 120, W = 104, H = 96, A = 0.5 }, { L, A = 0.9 } } },
-		{ Kind = "Px", Id = "Spark", Z = 5, In = 0.3, Out = 0.9, Shape = "Burst", Color = C.Gold, Fps = 12, Keys = { { 0, X = 240, Y = 122, W = 60, H = 60 } } },
-		{ Kind = "Box", Z = 4, Out = L, Color = Color3.fromRGB(60, 44, 40), Keys = { { 0, X = 240, Y = 91, W = 26, H = 5 } } },
-		{ Kind = "Box", Z = 4, Out = L, Color = Color3.fromRGB(60, 44, 40), Keys = { { 0, X = 240, Y = 60, W = 2, H = 58 } } },
-		{ Kind = "Box", Id = "Paper", Z = 3, Out = L, Color = Color3.fromRGB(70, 30, 36), Stroke = 3, Keys = { { 0, X = 240, Y = 120, W = 40, H = 50 } } },
-		{ Kind = "Box", Id = "Lit", Z = 4, In = 0.42, Out = L, Color = C.Gold, Color2 = C.Red, Turn = 90, Keys = { { 0.42, X = 240, Y = 124, W = 8, H = 10 }, { 0.52, W = 24, H = 32, E = "Hold" }, { 0.62, W = 36, H = 46, E = "Hold" } } },
-		{ Kind = "Box", Z = 5, Out = L, Color = Color3.fromRGB(60, 44, 40), Keys = { { 0, X = 240, Y = 149, W = 26, H = 5 } } },
-		{ Kind = "Sound", At = 0.32, Name = "Lantern" },
-		{ Kind = "Sound", At = 1, Name = "Wipe", Pitch = 0.7 },
+		-- (the loading screen's lantern has just gone out: the stage comes up out of the dark in four hard steps)
+		{ Kind = "Box", Id = "Night", Z = 0, Color = C.Ink, Keys = { { 0, W = 480, H = 270, A = 0 }, { 0.2, A = 0.12, E = "Hold" }, { 0.34, A = 0.24, E = "Hold" }, { 0.48, A = 0.36, E = "Hold" }, { L, A = 0.45 } } },
+		{ Kind = "Sound", At = 0.2, Name = "Wipe", Pitch = 0.7 },
 	} or {
 		{ Kind = "Box", Id = "Night", Z = 0, Color = C.Ink, Keys = { { 0, W = 480, H = 270, A = 0.45 } } },
 	})
@@ -433,7 +424,7 @@ local function title(s, long)
 	})
 	if long then -- the fighters, black against their own colour, a blink each
 		for i = 1, 4 do
-			local a = 2.35 + (i - 1) * 0.24
+			local a = L + 0.6 + (i - 1) * 0.24
 			local function who(key)
 				return function(ctx)
 					return ctx.Cast[i][key]

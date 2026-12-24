@@ -1257,6 +1257,9 @@ end
 function methods:GetService(name)
 	return service(name)
 end
+function methods:IsLoaded()
+	return true
+end
 game.PlaceId = 1
 game.GameId = 1
 game.JobId = "test"
@@ -25709,6 +25712,30 @@ function FighterArt.Step(now)
 	end
 end
 
+-- the few pictures the title and the front page need at once: the logo, the faces, the stage, the bout's fighters
+function FighterArt.First()
+	local A = DuelConfig.Art
+	local list = {}
+	for _, id in ipairs({ A.Logo, A.LogoShine, A.Portraits.Id }) do
+		table.insert(list, "rbxassetid://" .. tostring(id))
+	end
+	local function look(o) -- (what is really on the menu and the stage now)
+		for _, c in ipairs(o:GetDescendants()) do
+			if c:IsA("ImageLabel") and string.find(c.Image, "^rbxassetid://%d") then
+				table.insert(list, c.Image)
+			end
+		end
+	end
+	local gui = game:GetService("Players").LocalPlayer:FindFirstChild("PlayerGui")
+	local main = gui and gui:FindFirstChild("DuelMenu") and gui.DuelMenu:FindFirstChild("Main", true)
+	for _, o in pairs({ main or false, workspace:FindFirstChild("ArenaView") or false }) do
+		if o then
+			look(o)
+		end
+	end
+	return list
+end
+
 function FighterArt.Preload()
 	task.spawn(function()
 		local list = {}
@@ -28282,6 +28309,75 @@ end
 
 return KnockoutPlay
 ]==],
+["LoadGate"] = [==[--[[
+	LOAD GATE  (StarterPlayerScripts.Duels.LoadGate)   what has to be here before the title shows
+	The loading screen (ReplicatedFirst.Duels.DuelLoading) fills its lantern with what this says: the logo, the menu's
+	stage, the faces and the fighters of the first bout are loaded one by one, each a real step of the bar. The rest of the
+	art keeps loading behind the menus (FighterArt.Preload). It never holds anyone for more than LIMIT seconds.
+
+	LoadGate.Run(playerGui, ids, done)    done() once they are here (at once when there is no loading screen)
+	LoadGate.Close()                      a match is starting: straight into it, done() is not called
+	LoadGate.Busy
+]]
+local ContentProvider = game:GetService("ContentProvider")
+
+local LoadGate = { Busy = false, Limit = 12 }
+local run = 0
+
+local function finish(gui)
+	LoadGate.Busy = false
+	if gui.Parent then
+		gui:SetAttribute("Done", true)
+	end
+end
+
+function LoadGate.Run(playerGui, ids, done)
+	local gui = playerGui:FindFirstChild("DuelLoading")
+	if not gui then
+		done()
+		return
+	end
+	run += 1
+	local mine = run
+	LoadGate.Busy, LoadGate.Gui = true, gui
+	local list, seen = {}, {}
+	for _, id in ipairs(ids) do
+		if not seen[id] and tonumber(string.match(id, "(%d+)$")) ~= 0 then
+			seen[id] = true
+			table.insert(list, id)
+		end
+	end
+	local function over()
+		if mine == run and LoadGate.Busy then
+			finish(gui)
+			done()
+		end
+	end
+	local here = 0
+	gui:SetAttribute("Progress", 0)
+	task.delay(LoadGate.Limit, over)
+	task.spawn(function()
+		pcall(function()
+			ContentProvider:PreloadAsync(list, function()
+				here += 1
+				if mine == run and gui.Parent then
+					gui:SetAttribute("Progress", math.min(1, here / math.max(1, #list)))
+				end
+			end)
+		end)
+		over()
+	end)
+end
+
+function LoadGate.Close()
+	run += 1
+	if LoadGate.Busy then
+		finish(LoadGate.Gui)
+	end
+end
+
+return LoadGate
+]==],
 ["Logo"] = [==[--[[
 	PIXEL CLASH logo  (StarterPlayerScripts.Duels.Logo)
 	One logo for the main menu and the intro. With DuelConfig.Art.Logo set (assets/duels/ui/logo_pixelclash.png,
@@ -30678,6 +30774,7 @@ local MatchScreens = require(script.Parent:WaitForChild("MatchScreens"))
 local Cutscene = require(script.Parent:WaitForChild("Cutscene"))
 local FxPool = require(script.Parent:WaitForChild("FxPool"))
 local TitleScreen = require(script.Parent:WaitForChild("TitleScreen"))
+local LoadGate = require(script.Parent:WaitForChild("LoadGate"))
 local BootTransition = require(script.Parent:WaitForChild("BootTransition"))
 local Tutorial = require(script.Parent:WaitForChild("Tutorial"))
 local Quality = require(script.Parent:WaitForChild("Quality"))
@@ -31210,10 +31307,11 @@ local function swap(name, arg)
 		s.Frame.Visible = n == name
 	end
 	if name == "Game" then
+		LoadGate.Close()
 		TitleScreen.Close() -- (straight into a match: no title over it)
 	end
 	hud.Enabled = name == "Game"
-	gui.Enabled = name ~= "Game" and not TitleScreen.Playing
+	gui.Enabled = name ~= "Game" and not TitleScreen.Playing and not LoadGate.Busy
 	local s = Menu.Screens[name]
 	if s and s.OnShow then
 		s:OnShow(arg)
@@ -31575,7 +31673,7 @@ function Menu.Init(remote)
 	dataCheck()
 	net:FireServer("GetProfile")
 	UIS.InputBegan:Connect(function(io, processed)
-		if TitleScreen.Press() then -- PRESS ANY KEY
+		if LoadGate.Busy or TitleScreen.Press() then -- (still loading) or PRESS ANY KEY
 			return
 		end
 		if BootTransition.Playing then -- any key, click or tap skips the 8-bit wipe
@@ -31630,7 +31728,7 @@ function Menu.Init(remote)
 		if not FxPool.Ready() then -- the fight's effects are made while the menus are up, a few a frame
 			FxPool.Warm()
 		end
-		TutorialPrompt.Step(now, Menu.Current == "Main" and not Menu.Busy and not BootTransition.Playing and not TitleScreen.Playing)
+		TutorialPrompt.Step(now, Menu.Current == "Main" and not Menu.Busy and not BootTransition.Playing and not TitleScreen.Playing and not LoadGate.Busy)
 		DuelMusic.Volume = SettingsScreen.Music
 		DuelMusic.Step(Menu.Current, now - (Menu.LastStep or now))
 		Quality.Step(now - (Menu.LastStep or now), Menu.Current == "Game")
@@ -31662,22 +31760,25 @@ function Menu.Init(remote)
 		end
 	end)
 	Menu.Go("Main")
-	-- the title screen over the empty shrine, then the 8-bit wipe into the menu; the menu's entrance (the logo slam)
+	-- then the title screen over the empty shrine, then the 8-bit wipe into the menu; the menu's entrance (the logo slam)
 	-- starts again as the wipe begins
 	gui.Enabled = false
-	TitleScreen.Play(pg, function()
-		gui.Enabled = true
-		if not TitleScreen.WasSeen then -- (next time: the short one)
-			TitleScreen.Seen(true)
-			net:FireServer("SeenTitle")
-		end
-		BootTransition.Play(pg, function()
-			local m = Menu.Screens.Main
-			if Menu.Current == "Main" and m and m.OnShow then
-				m:OnShow()
+	local function title()
+		TitleScreen.Play(pg, function()
+			gui.Enabled = true
+			if not TitleScreen.WasSeen then -- (next time: the short one)
+				TitleScreen.Seen(true)
+				net:FireServer("SeenTitle")
 			end
+			BootTransition.Play(pg, function()
+				local m = Menu.Screens.Main
+				if Menu.Current == "Main" and m and m.OnShow then
+					m:OnShow()
+				end
+			end)
 		end)
-	end)
+	end
+	LoadGate.Run(pg, FighterArt.First(), title) -- (the lantern first, while the first pictures load)
 end
 
 return Menu
@@ -38627,7 +38728,7 @@ return RewardBox
 ["Scenes"] = [==[--[[
 	SCENES  (StarterPlayerScripts.Duels.Scenes)   every cutscene as data (played by Cutscene.lua, see its header)
 	Times are seconds from the scene's start, places are cells on a 480 x 270 grid (240, 135 = the middle).
-	  Title / TitleShort   joining: the lantern, the shrine, the logo, PRESS ANY KEY        (TitleScreen.lua)
+	  Title / TitleShort   joining: the stage, the logo, PRESS ANY KEY        (TitleScreen.lua)
 	  Versus / Versus4     before a match, 1V1 and 2V2                                    (MatchScreens.lua)
 	  Round, Final, Fight  the round's start; FIGHT! begins on the frame control is given (MatchScreens.lua)
 	  Ko, Perfect, Time, Draw   the round's end                                           (MatchScreens.lua)
@@ -39029,24 +39130,15 @@ Scenes.UltEnd = { Name = "UltEnd", Length = U.Pose + 0.5, Tracks = {
 
 -- ===== THE TITLE =====
 -- ctx: (nothing). The menu's own stage is behind it; the logo is TitleScreen's
-Scenes.Title = { Name = "Title", Length = math.huge, Logo = 1.75, Press = 3.5, Tracks = {} }
+Scenes.Title = { Name = "Title", Length = math.huge, Logo = 0.75, Press = 2.5, Tracks = {} }
 Scenes.TitleShort = { Name = "Title", Length = math.huge, Logo = 0.15, Press = 1, Tracks = {} }
 local function title(s, long)
 	local L = s.Logo
 	local t = s.Tracks
 	add(t, long and {
-		{ Kind = "Box", Id = "Night", Z = 0, Color = C.Ink, Keys = { { 0, W = 480, H = 270, A = 0 }, { 0.95, A = 0 }, { 1.05, A = 0.12, E = "Hold" }, { 1.2, A = 0.26, E = "Hold" }, { 1.35, A = 0.4, E = "Hold" }, { L, A = 0.45 } } },
-		-- a lantern: unlit, a spark, then its light spreading in three hard steps
-		{ Kind = "Box", Id = "Glow3", Z = 1, In = 0.62, Out = L, Color = Color3.fromRGB(110, 40, 40), Keys = { { 0.62, X = 240, Y = 120, W = 170, H = 150, A = 0.55 }, { 1.2, W = 230, H = 200, E = "Linear" }, { L, A = 1 } } },
-		{ Kind = "Box", Id = "Glow2", Z = 2, In = 0.52, Out = L, Color = Color3.fromRGB(200, 90, 40), Keys = { { 0.52, X = 240, Y = 120, W = 104, H = 96, A = 0.5 }, { L, A = 0.9 } } },
-		{ Kind = "Px", Id = "Spark", Z = 5, In = 0.3, Out = 0.9, Shape = "Burst", Color = C.Gold, Fps = 12, Keys = { { 0, X = 240, Y = 122, W = 60, H = 60 } } },
-		{ Kind = "Box", Z = 4, Out = L, Color = Color3.fromRGB(60, 44, 40), Keys = { { 0, X = 240, Y = 91, W = 26, H = 5 } } },
-		{ Kind = "Box", Z = 4, Out = L, Color = Color3.fromRGB(60, 44, 40), Keys = { { 0, X = 240, Y = 60, W = 2, H = 58 } } },
-		{ Kind = "Box", Id = "Paper", Z = 3, Out = L, Color = Color3.fromRGB(70, 30, 36), Stroke = 3, Keys = { { 0, X = 240, Y = 120, W = 40, H = 50 } } },
-		{ Kind = "Box", Id = "Lit", Z = 4, In = 0.42, Out = L, Color = C.Gold, Color2 = C.Red, Turn = 90, Keys = { { 0.42, X = 240, Y = 124, W = 8, H = 10 }, { 0.52, W = 24, H = 32, E = "Hold" }, { 0.62, W = 36, H = 46, E = "Hold" } } },
-		{ Kind = "Box", Z = 5, Out = L, Color = Color3.fromRGB(60, 44, 40), Keys = { { 0, X = 240, Y = 149, W = 26, H = 5 } } },
-		{ Kind = "Sound", At = 0.32, Name = "Lantern" },
-		{ Kind = "Sound", At = 1, Name = "Wipe", Pitch = 0.7 },
+		-- (the loading screen's lantern has just gone out: the stage comes up out of the dark in four hard steps)
+		{ Kind = "Box", Id = "Night", Z = 0, Color = C.Ink, Keys = { { 0, W = 480, H = 270, A = 0 }, { 0.2, A = 0.12, E = "Hold" }, { 0.34, A = 0.24, E = "Hold" }, { 0.48, A = 0.36, E = "Hold" }, { L, A = 0.45 } } },
+		{ Kind = "Sound", At = 0.2, Name = "Wipe", Pitch = 0.7 },
 	} or {
 		{ Kind = "Box", Id = "Night", Z = 0, Color = C.Ink, Keys = { { 0, W = 480, H = 270, A = 0.45 } } },
 	})
@@ -39059,7 +39151,7 @@ local function title(s, long)
 	})
 	if long then -- the fighters, black against their own colour, a blink each
 		for i = 1, 4 do
-			local a = 2.35 + (i - 1) * 0.24
+			local a = L + 0.6 + (i - 1) * 0.24
 			local function who(key)
 				return function(ctx)
 					return ctx.Cast[i][key]
@@ -42346,8 +42438,8 @@ return Theme
 ]==],
 ["TitleScreen"] = [==[--[[
 	TITLE SCREEN  (StarterPlayerScripts.Duels.TitleScreen)   the first thing anyone sees
-	A lantern lights in the dark, the shrine comes up behind it, the PIXEL CLASH logo slams in with dust, a gold
-	shine crosses it, four fighters flash past as silhouettes, then PRESS ANY KEY (Scenes.Title, 3.5 s). Everyone who
+	(after the loading screen: LoadGate.) The stage comes up out of the dark, the PIXEL CLASH logo slams in with dust, a
+	gold shine crosses it, four fighters flash past as silhouettes, then PRESS ANY KEY (Scenes.Title, 2.5 s). Everyone who
 	has seen it once gets the short one (Scenes.TitleShort: the logo, 1 s): the game remembers it with the settings
 	(SeenTitle). A key does nothing for the first half second, then goes straight on, at any time.
 	With MENU MOTION: STILL it opens on its last picture.
@@ -45879,6 +45971,151 @@ end
 return UltMotifs
 ]==]
 }
+DUEL_FIRST = {
+["DuelLoading.client"] = [==[--[[
+	LOADING  (ReplicatedFirst.Duels.DuelLoading, a LocalScript)   the very first thing on the screen
+	It runs before anything else has arrived, so it needs nothing from the rest of the game: a dark screen, a small paper
+	lantern that fills with light, a pixel bar under it and a tip that changes every few seconds.
+	The light is real: the first fifth is the game itself arriving, the rest is what client/LoadGate.lua says has loaded
+	(the ScreenGui's attributes Progress 0..1 and Done). When Done is set it fades and is gone. If the game never says so
+	it leaves by itself after LEAVE seconds, so nobody is stuck in the dark.
+]]
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local ReplicatedFirst = game:GetService("ReplicatedFirst")
+
+local LEAVE, TIP, FADE = 45, 4, 0.35
+local INK, PAPER, GOLD = Color3.fromRGB(14, 13, 20), Color3.fromRGB(240, 236, 226), Color3.fromRGB(246, 196, 72)
+local COAL, WOOD, RED = Color3.fromRGB(30, 29, 38), Color3.fromRGB(92, 58, 40), Color3.fromRGB(94, 34, 40)
+local TIPS = {
+	"Block just before a hit lands for a perfect block.",
+	"A grab goes straight through a block.",
+	"Landing hits fills your ultimate bar.",
+	"In TRAINING you can practise any fighter against a CPU.",
+	"All 17 fighters are free to play.",
+	"Make a PARTY to fight beside your friends.",
+	"Finish ARCADE to see a fighter's ending.",
+}
+-- the lantern: o wood, p paper (dark until the light reaches it), r a rib of the paper
+local ART = {
+	".......oo.......",
+	".......oo.......",
+	"....oooooooo....",
+	"...oooooooooo...",
+	"...pppppppppp...",
+	"..pppppppppppp..",
+	".rrrrrrrrrrrrrr.",
+	".pppppppppppppp.",
+	"pppppppppppppppp",
+	"rrrrrrrrrrrrrrrr",
+	"pppppppppppppppp",
+	"pppppppppppppppp",
+	"rrrrrrrrrrrrrrrr",
+	"pppppppppppppppp",
+	".pppppppppppppp.",
+	".rrrrrrrrrrrrrr.",
+	"..pppppppppppp..",
+	"...pppppppppp...",
+	"...oooooooooo...",
+	"....oooooooo....",
+	".......oo.......",
+	".......oo.......",
+}
+local FIRST, LAST = 5, 18 -- the paper's rows
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "DuelLoading"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 200
+pcall(function()
+	gui.ScreenInsets = Enum.ScreenInsets.None
+end)
+local function make(class, props, parent)
+	local o = Instance.new(class)
+	o.BackgroundTransparency = class == "TextLabel" and 1 or 0
+	o.BorderSizePixel = 0
+	for k, v in pairs(props) do
+		o[k] = v
+	end
+	o.Parent = parent
+	return o
+end
+local back = make("Frame", { Name = "Back", BackgroundColor3 = INK, Size = UDim2.fromScale(1, 1) }, gui)
+local lamp = make("Frame", { Name = "Lantern", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), ZIndex = 2 }, back)
+local bar = make("Frame", { Name = "Bar", BackgroundColor3 = COAL, AnchorPoint = Vector2.new(0.5, 0), ZIndex = 2 }, back)
+local fill = make("Frame", { Name = "Fill", BackgroundColor3 = GOLD, Size = UDim2.fromScale(0, 1), ZIndex = 3 }, bar)
+local tip = make("TextLabel", { Name = "Tip", Text = "", TextColor3 = PAPER, TextWrapped = true, Font = Enum.Font.GothamMedium, AnchorPoint = Vector2.new(0.5, 0), ZIndex = 2 }, back)
+local rows = {}
+for y, line in ipairs(ART) do
+	local a, b = string.find(line, "[opr]+")
+	rows[y] = { X = a - 1, W = b - a + 1, Kind = string.sub(line, a, a), F = make("Frame", { Name = "Row" .. y, ZIndex = 3 }, lamp) }
+end
+
+local unit = 0
+local function size()
+	local cam = workspace.CurrentCamera
+	local v = cam and cam.ViewportSize or Vector2.new(1280, 720)
+	local u = math.max(1, math.floor(math.min(v.X / 640, v.Y / 360) * 2) / 2)
+	if u == unit then
+		return
+	end
+	unit = u
+	local px = math.max(2, math.floor(5 * u)) -- one block of the lantern
+	lamp.Size = UDim2.fromOffset(16 * px, #ART * px)
+	for y, r in ipairs(rows) do
+		r.F.Position, r.F.Size = UDim2.fromOffset(r.X * px, (y - 1) * px), UDim2.fromOffset(r.W * px, px)
+	end
+	bar.Size = UDim2.fromOffset(200 * u, 8 * u)
+	bar.Position = UDim2.new(0.5, 0, 0.4, #ART / 2 * px + 16 * u)
+	tip.Size = UDim2.fromOffset(math.min(520 * u, v.X - 32), 40 * u)
+	tip.Position = UDim2.new(0.5, 0, 0.4, #ART / 2 * px + 32 * u)
+	tip.TextSize = math.max(18, math.floor(15 * u))
+end
+
+local t0 = os.clock()
+local shown, doneAt, seen = 0, nil, nil
+local first = math.random(#TIPS)
+local conn
+local function step()
+	local now = os.clock()
+	size()
+	-- how far: the game itself, then its pictures
+	local goal = gui:GetAttribute("Progress")
+	goal = goal and 0.2 + 0.8 * goal or math.min(0.2, (now - t0) * 0.05) + (game:IsLoaded() and 0.02 or 0)
+	local done = gui:GetAttribute("Done") == true or now - t0 > LEAVE
+	shown = math.max(shown, done and 1 or shown + (goal - shown) * 0.12)
+	fill.Size = UDim2.fromScale(math.floor(shown * 40 + 0.001) / 40, 1)
+	local lit = math.floor(shown * (LAST - FIRST + 1) + 0.001)
+	if lit ~= seen then
+		seen = lit
+		for y, r in ipairs(rows) do
+			local on = y > LAST - lit
+			r.F.BackgroundColor3 = r.Kind == "o" and WOOD or (r.Kind == "r" and (on and Color3.fromRGB(236, 130, 50) or Color3.fromRGB(70, 26, 34)) or (on and (y == LAST - lit + 1 and PAPER or GOLD) or RED))
+		end
+	end
+	tip.Text = TIPS[(first + math.floor((now - t0) / TIP) - 1) % #TIPS + 1]
+	if done then
+		doneAt = doneAt or now
+		local k = math.floor(math.clamp((now - doneAt) / FADE, 0, 1) * 5) / 5
+		back.BackgroundTransparency, bar.BackgroundTransparency, fill.BackgroundTransparency, tip.TextTransparency = k, k, k, k
+		for _, r in ipairs(rows) do
+			r.F.BackgroundTransparency = k
+		end
+		if k >= 1 then
+			conn:Disconnect()
+			gui:Destroy()
+		end
+	end
+end
+gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+pcall(function()
+	ReplicatedFirst:RemoveDefaultLoadingScreen()
+end)
+conn = RunService.RenderStepped:Connect(step)
+step()
+]==]
+}
 --!nocheck
 -- Anime Duels smoke test: boots the duel server and a client in one mock world and checks Phase A:
 -- the stage, fighter bodies and slots, the arena view, sprites, animation states, facing and input.
@@ -46496,6 +46733,63 @@ local hud = p1.PlayerGui:FindFirstChild("DuelHud")
 check(gui ~= nil and hud ~= nil, "menu and hud guis built")
 check(hud.IgnoreGuiInset == false, "in-game HUD stays below Roblox's top bar")
 check(p1.PlayerGui.ScreenOrientation == E.Enum.ScreenOrientation.LandscapeSensor, "phones and tablets: the game asks for landscape (either way round)")
+do -- LOADING: the lantern fills with what has really loaded, then hands over to the title
+	local pg1 = p1.PlayerGui
+	local gate = env.require(cfolder.LoadGate)
+	local CP = E.game:GetService("ContentProvider")
+	local old = CP.PreloadAsync
+	local okL, errL = run(E.game:GetService("ReplicatedFirst"), "DuelLoading", next(DUEL_FIRST) and DUEL_FIRST["DuelLoading.client"], "LocalScript")
+	local lg = pg1:FindFirstChild("DuelLoading")
+	check(okL and lg ~= nil and lg.Back.Tip.Text ~= "", "loading screen up, with a tip" .. (okL and "" or ": " .. tostring(errL)))
+	local GOLD_ = lg.Back.Lantern.Row18.BackgroundColor3
+	local n, asked = 0, nil
+	CP.PreloadAsync = function(_, list, fn)
+		asked = list
+		for i = 1, #list do
+			if i == 3 then
+				E.task.wait(1)
+			end
+			fn(list[i], E.Enum.AssetFetchStatus.Success)
+		end
+		E.task.wait(1)
+	end
+	gate.Run(pg1, { "rbxassetid://1", "rbxassetid://1", "rbxassetid://0", "rbxassetid://2", "rbxassetid://3", "rbxassetid://4" }, function()
+		n += 1
+	end)
+	check(#asked == 4 and gate.Busy and lg:GetAttribute("Progress") == 0.5, "loading: each picture once, empty ids left out, the bar at half")
+	E.__STEP(0.8)
+	local w = lg.Back.Bar.Fill.Size.X.Scale
+	check(n == 0 and w > 0.4 and w <= 0.6 and lg.Back.Lantern.Row18.BackgroundColor3 ~= GOLD_, "loading: the lantern fills from below")
+	E.__STEP(1.5)
+	check(n == 1 and not gate.Busy and lg:GetAttribute("Done") == true, "loading: all here, the title starts")
+	E.__STEP(0.6)
+	check(pg1:FindFirstChild("DuelLoading") == nil and n == 1, "loading: the screen is gone")
+	-- a picture that never comes holds nobody; a match starting goes straight in
+	CP.PreloadAsync = function()
+		E.task.wait(60)
+	end
+	run(E.game:GetService("ReplicatedFirst"), "DuelLoading", DUEL_FIRST["DuelLoading.client"], "LocalScript")
+	gate.Run(pg1, { "rbxassetid://9" }, function()
+		n += 1
+	end)
+	gate.Close()
+	check(not gate.Busy and n == 1 and pg1.DuelLoading:GetAttribute("Done") == true, "loading: a match starting closes it, no title")
+	local was = gate.Limit
+	gate.Limit = 0.5
+	gate.Run(pg1, { "rbxassetid://9" }, function()
+		n += 1
+	end)
+	E.__STEP(0.6)
+	check(n == 2 and not gate.Busy, "loading: never longer than its limit")
+	gate.Limit = was
+	E.__STEP(1)
+	gate.Run(pg1, {}, function()
+		n += 1
+	end)
+	check(n == 3, "no loading screen: straight on")
+	CP.PreloadAsync = old
+	check(#env.require(cfolder.FighterArt).First() >= 5, "the first pictures: logo, faces, the stage, the bout")
+end
 do -- the title screen on join: the long one the first time, PRESS ANY KEY, then the wipe into the menu
 	local TS = env.require(cfolder.TitleScreen)
 	local pg1 = p1.PlayerGui
@@ -46507,11 +46801,11 @@ do -- the title screen on join: the long one the first time, PRESS ANY KEY, then
 	local tg = pg1.DuelTitle
 	local t0 = TS.T0()
 	TS.Step(t0 + 0.6)
-	check(tg.Title.Visible and tg.Title.Lit.Visible and not tg.Logo.Visible and not tg.Press.Visible, "title: the lantern is lit first, no logo yet")
-	TS.Step(t0 + 2.4)
+	check(tg.Title.Visible and tg.Title.Night.Visible and not tg.Logo.Visible and not tg.Press.Visible, "title: the stage comes up first, no logo yet")
+	TS.Step(t0 + 1.4)
 	check(tg.Logo.Visible and tg.Title.Cast1.Visible and tg.Title.Cast1.Sprite.ImageColor3 == E.Color3.new(0, 0, 0), "title: the logo is down, the fighters flash past in black")
-	TS.Step(t0 + 3.55)
-	check(tg.Press.Visible and tg.Press.Text == "PRESS ANY KEY", "title: PRESS ANY KEY after 3.5 s")
+	TS.Step(t0 + 2.55)
+	check(tg.Press.Visible and tg.Press.Text == "PRESS ANY KEY", "title: PRESS ANY KEY after 2.5 s")
 	TS.Seen(true)
 	check(tg:FindFirstChild("Title") ~= nil and TS.Press() == true, "title: a key is taken by the title")
 	E.__STEP(0.6)

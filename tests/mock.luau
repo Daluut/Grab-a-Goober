@@ -1257,6 +1257,9 @@ end
 function methods:GetService(name)
 	return service(name)
 end
+function methods:IsLoaded()
+	return true
+end
 game.PlaceId = 1
 game.GameId = 1
 game.JobId = "test"

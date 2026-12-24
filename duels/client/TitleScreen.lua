@@ -1,7 +1,7 @@
 --[[
 	TITLE SCREEN  (StarterPlayerScripts.Duels.TitleScreen)   the first thing anyone sees
-	A lantern lights in the dark, the shrine comes up behind it, the PIXEL CLASH logo slams in with dust, a gold
-	shine crosses it, four fighters flash past as silhouettes, then PRESS ANY KEY (Scenes.Title, 3.5 s). Everyone who
+	(after the loading screen: LoadGate.) The stage comes up out of the dark, the PIXEL CLASH logo slams in with dust, a
+	gold shine crosses it, four fighters flash past as silhouettes, then PRESS ANY KEY (Scenes.Title, 2.5 s). Everyone who
 	has seen it once gets the short one (Scenes.TitleShort: the logo, 1 s): the game remembers it with the settings
 	(SeenTitle). A key does nothing for the first half second, then goes straight on, at any time.
 	With MENU MOTION: STILL it opens on its last picture.
