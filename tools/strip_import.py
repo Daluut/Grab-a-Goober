@@ -299,6 +299,45 @@ def whites(fr, how):
     return Image.fromarray(p, "RGBA")
 
 
+def pages(fr, how):
+    """white page left in and round a fighter who wears white himself ("_pages": {"white": [colours], "keep": [colours next
+    to his own whites: skin, brass, the stripes of a shirt]}): a patch of white that touches the air, or lies between dark
+    outlines only, is a gap; a dot of it takes the colour beside it. "flame": [colours] = a white rim round those goes too"""
+    full = np.ones((3, 3))
+    for _ in range(2):
+        p = np.array(fr)
+        solid = p[..., 3] > 0
+
+        def of(key):
+            return solid & (p[..., None, :3] == np.array(how[key])).all(3).any(2)
+        keep = of("keep")
+        if "flame" in how:
+            near = ndimage.binary_dilation(of("flame"), full, 2)
+            for _ in range(3):
+                p[of("white") & near & ndimage.binary_dilation(p[..., 3] == 0), 3] = 0
+                solid = p[..., 3] > 0
+        lab, _n = ndimage.label(of("white"))
+        for i in range(1, lab.max() + 1):
+            m = lab == i
+            ring = ndimage.binary_dilation(m) & ~m
+            if keep[ring].sum() >= (0.35 if solid[ring].all() else how.get("edge", 0.35)) * (ring & solid).sum():
+                continue
+            if solid[ring].all():
+                if m.sum() <= 3:
+                    around = p[ring][:, :3]
+                    p[m, :3] = around[around.astype(int).sum(1).argsort()[len(around) // 2]]
+                elif p[ring][:, :3].max(1).mean() < 95:
+                    p[m] = 0
+            else:
+                p[m] = 0
+        lab, _n = ndimage.label(p[..., 3] > 0, full)
+        for i in range(1, lab.max() + 1):  # (crumbs)
+            if (lab == i).sum() <= 3:
+                p[lab == i] = 0
+        fr = Image.fromarray(p, "RGBA")
+    return fr
+
+
 def crouch(frs, waist, far, carry=()):
     """"crouch": [waist row, how far, [[frame, x0, y0, x1, y1]]] = drawn standing, wanted crouched: the legs under the waist
     are pressed together and the rest comes down on them; what hangs lower than the waist (a lantern, in its box) comes down whole"""
@@ -377,6 +416,8 @@ def main(name, out=None):
             done[anim] = [slivers(fr) for fr in job.result()] if fix.get("_slivers") else job.result()
             if "_whites" in fix:
                 done[anim] = [whites(fr, fix["_whites"]) for fr in done[anim]]
+            if "_pages" in fix:
+                done[anim] = [pages(fr, fix["_pages"]) for fr in done[anim]]
             if "crouch" in fix.get(anim, {}):
                 done[anim] = crouch(done[anim], *fix[anim]["crouch"])
     for anim, frs in done.items():

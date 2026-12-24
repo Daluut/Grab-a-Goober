@@ -229,16 +229,16 @@ EXTRAS (every fighter)
   FOLDER:   assets/duels/source/v2/07_marlo/
   STANCE A: Street Guard
   STANCE B: Lantern Swing
-  special1: LANTERN TOSS - throwing / firing a projectile forward (draw the throw pose only). Impact frame 4.
-  special2: STREET RUSH - a lunge across the screen, body stretched forward. Impact frame 4.
-  ultimate: LIGHTS OUT - ult_start / ult_loop / ult_end show this.
-  projectile.png needed: YES (LANTERN TOSS)
+  special1: FIRESTARTER - smashes the burning lantern down on the floor (the fire that stays is an effect). Impact frame 4.
+  special2: CURB SLIDE - a sliding kick, then an uppercut off the floor. Impact frame 4.
+  ultimate: BURN THE BLOCK - ult_start / ult_loop / ult_end show this.
+  projectile.png needed: NO
 
   Example, filled in:
   CHARACTER: MARLO, "Lantern Runner" (Street scrapping).
   STANCE: Street Guard
   ANIMATION: special1, 8 frames, in ONE horizontal strip, left to right (1024 x 128 px in total).
-  WHAT HAPPENS: LANTERN TOSS - throwing / firing a projectile forward (draw the throw pose only). Big hit pose on frame 4.
+  WHAT HAPPENS: FIRESTARTER - smashes the burning lantern down on the floor (the fire that stays is an effect). Big hit pose on frame 4.
 
 ==================================================================
  8. NYX  -  "Night Signal"

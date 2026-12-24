@@ -420,7 +420,7 @@ end
 local UC = {
 	Ice = Color3.fromRGB(150, 222, 255), Gold = Color3.fromRGB(246, 196, 72), Red = Color3.fromRGB(226, 48, 60),
 	Ink = Color3.fromRGB(96, 62, 150), Silver = Color3.fromRGB(214, 222, 236), Green = Color3.fromRGB(112, 196, 84),
-	Elec = Color3.fromRGB(110, 226, 255), Lamp = Color3.fromRGB(255, 168, 62), Earth = Color3.fromRGB(176, 120, 70),
+	Elec = Color3.fromRGB(110, 226, 255), Lamp = Color3.fromRGB(255, 168, 62), Fire = Color3.fromRGB(244, 132, 40), Earth = Color3.fromRGB(176, 120, 70),
 	Steam = Color3.fromRGB(246, 136, 58), Shadow = Color3.fromRGB(132, 72, 196), Pink = Color3.fromRGB(246, 132, 178),
 }
 Fx.UltColors = UC
@@ -437,6 +437,8 @@ Fx.UltLooks = {
 	SealBig = { { "Seal", UC.Silver, 0, 0.6, 2, 14 }, { "Ring", UC.Silver, 0, 0.6, 1, 18 } },
 	Lantern = { { "Burst", UC.Lamp, 0, 0.6, 1, 22 } },
 	LanternBig = { { "Burst", UC.Lamp, 0, 0.6, 2, 18 }, { "Ring", UC.Lamp, 0, 0.6, 1, 18 } },
+	Flame = { { "Burst", UC.Fire, 0, 0.6, 1, 22 }, { "Inferno", UC.Fire, 0, 0.4, 1, 18 } },
+	Inferno = { { "Inferno", UC.Fire, 0, 1.6, 3, 13 }, { "Ring", UC.Lamp, 0, 0.6, 2, 18 } },
 	Blast = { { "Bolt", UC.Elec, 0, 0.6, 2, 18 }, { "Ring", UC.Elec, 0, 0.6, 1, 18 } },
 	IceWave = { { "Spikes", UC.Ice, 0, -0.2, 1, 14 } },
 	Charm = { { "Ring", UC.Pink, 0, 0.6, 1, 22 } },
@@ -510,6 +512,7 @@ end
 Fx.CueLooks = {
 	Roar = { "Roar", UC.Ice, 0.6, 2, 16 }, Volts = { "Bolt", UC.Elec, 0.4, 1, 24 }, Beam = { "Beam", UC.Elec, 1, 2, 20 },
 	Leaves = { "Puff", UC.Green, -1.6, 1, 14 }, Arc = { "SlashUp", UC.Gold, 2.2, 2, 20 }, InkTrail = { "Streak", UC.Ink, 0, 1, 18 },
+	Ignite = { "Inferno", UC.Fire, 0.2, 1, 16 }, Blaze = { "Inferno", UC.Fire, 0.9, 3, 13 },
 	Lotus = { "Lotus", UC.Pink, 0.4, 2, 11 }, RedGlint = { "Burst", UC.Red, 0.6, 1, 12 }, Shadows = { "Puff", UC.Shadow, 0.2, 2, 14 },
 }
 local ONCE = { RedLine = true, Afterimage = true, Crack = true, Wings = true }
@@ -594,7 +597,7 @@ Fx.HitPitch = HitFx.Pitch
 -- Look -> { shape, colour, fps, "tall" (as high as the place) | "wide" (as wide as it), loops }
 Fx.ZoneLooks = {
 	Seal = { "Seal", UC.Silver, 8, "wide", true }, Static = { "Static", UC.Elec, 14, "wide", true }, Puddle = { "Puddle", UC.Ink, 6, "wide", true },
-	IceWall = { "Wall", UC.Ice, 8, "tall", true }, Vine = { "Vine", UC.Green, 16, "tall" }, Roots = { "Spikes", UC.Green, 14, "wide" }, Blaze = { "Burst", UC.Lamp, 20, "wide" },
+	IceWall = { "Wall", UC.Ice, 8, "tall", true }, Vine = { "Vine", UC.Green, 16, "tall" }, Roots = { "Spikes", UC.Green, 14, "wide" }, Fire = { "Fire", UC.Fire, 9, "wide", true },
 }
 local zoneGuis = {}
 function stepZones()

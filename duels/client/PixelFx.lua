@@ -9,7 +9,7 @@
 	Shapes (PixelFx.Shapes): Slash (a crescent sword arc sweeping down), SlashUp (rising arc), SlashDown
 	(diving arc), Sweep (a flat arc low to the floor), Burst (an 8-point impact star), Ring (a shockwave),
 	Orb (a looping energy ball for projectiles), Streak (dash speed lines), Puff (a dust cloud).
-	For the abilities: Beam, Roar, Vine (a pillar), Wall (ice), Puddle, Static (a live wire), Seed, Lantern, Knife, Gauntlet, Lotus,
+	For the abilities: Beam, Roar, Vine (a pillar), Wall (ice), Puddle, Static (a live wire), Fire, Inferno, Seed, Lantern, Knife, Gauntlet, Lotus,
 	Gone (the outline a teleport leaves).
 	For the ultimates: Claw (three rakes), XSlash, Seal (a square stamp), Bolt (zigzag lightning), Spikes (rising
 	from the floor: ice or roots), Crack (a floor crack with chips), Hand (an open hand).
@@ -421,6 +421,32 @@ local function wall(u, v, f, x, y)
 	return facet < 7 and 3 or 2
 end
 
+-- flames standing on the floor (the bottom row): tongues that lick up and lean, w wide each way and h high
+local function flames(u, v, f, w, h)
+	local up = 12.5 - v
+	local edge = 1 - (u / w) ^ 2
+	if up < 0 or edge <= 0 then
+		return 0
+	end
+	local lean = u + math.sin(up * 0.5 + f * 1.57) * up * 0.12
+	local tongue = 0.62 + 0.3 * math.sin(lean * 1.15 + f * 1.57) + 0.16 * math.sin(lean * 2.3 - f * 3.14)
+	local top = h * math.sqrt(edge) * tongue
+	if up > top then
+		-- a spark now and then, let go over the tips
+		return (up < top + 4 and (math.floor(u) * 7 + math.floor(up) * 5 + f * 3) % 23 == 0) and 3 or 0
+	end
+	local d = up / top
+	return d > 0.86 and 1 or d > 0.5 and 2 or (d > 0.16 or up > 2.2) and 3 or 4
+end
+local function fire(u, v, f)
+	return flames(u, v, f, 12.5, 12)
+end
+-- the same fire going up all at once, and out
+local function inferno(u, v, f, x, y)
+	local s = flames(u, v, f, ({ 6, 9, 11, 11, 9 })[f], ({ 10, 22, 27, 22, 12 })[f])
+	return (f == 5 and (x + y) % 2 == 0) and 0 or s
+end
+
 -- a flat puddle on the floor (the bottom rows), its edge breathing
 local function puddle(u, v, f, x, y)
 	local floor = 11
@@ -670,6 +696,8 @@ PixelFx.Shapes = {
 	Wall = { N = 28, Frames = 4, Rule = wall },
 	Puddle = { N = 28, Zoom = 1.1, Frames = 4, Rule = puddle },
 	Static = { N = 24, Frames = 4, Rule = static },
+	Fire = { N = 26, Frames = 4, Rule = fire },
+	Inferno = { N = 28, Zoom = 1.1, Frames = 5, Rule = inferno },
 	Seed = { N = 12, Frames = 4, Rule = seed },
 	Lantern = { N = 14, Frames = 4, Rule = lantern },
 	Knife = { N = 16, Frames = 1, Rule = knife },

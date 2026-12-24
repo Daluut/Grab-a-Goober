@@ -176,9 +176,9 @@ ULT = {
         "ult_start": [("J1", 0, .2), ("J1", 1, .3)],
         "ult_loop": [("J1", 1, .1), ("J3", 3, .15, "hit"), ("J1", 1, .1), ("J3", 3, .15, "hit"), ("J1", 1, .1), ("J3", 3, .3, "hit")],
         "ult_end": [("J3", 5, .3), ("J3", 6, .3)]},
-    "07_marlo": {  # LIGHTS OUT: lantern swing, a punch, the lantern strike
-        "ult_start": [("J1", 0, .45)],
-        "ult_loop": [("J1", 1, .06), ("J1", 2, .18, "hit"), ("J2", 4, .2, "hit"), ("J3", 2, .06), ("J3", 3, .45, "hit")],
+    "07_marlo": {  # BURN THE BLOCK: lantern swing, a punch, the lantern strike
+        "ult_start": [("J1", 0, .48)],
+        "ult_loop": [("J1", 1, .06), ("J1", 2, .24, "hit"), ("J2", 4, .22, "hit"), ("J3", 2, .1), ("J3", 3, .38, "hit")],
         "ult_end": [("J3", 4, .2), ("J3", 5, .2), ("J3", 6, .2)]},
     "08_nyx": {  # FEEDBACK LOOP: the glove charges, one electric blast
         "ult_start": [("block_hold", 0, .55)],

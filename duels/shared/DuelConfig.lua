@@ -56,7 +56,7 @@ DuelConfig.Art = {
 		[4] = { Sheets = { 124042136783064 } }, -- fighter_04_1.png
 		[5] = { Sheets = { 100542242083890 } }, -- fighter_05_1.png
 		[6] = { Sheets = { 80517354349902 }, New = { 110542149964784, 114271496635825, 108085857360981, 113143839603013 } }, -- fighter_06_1.png; New: fighter_06_new_1.png to _4
-		[7] = { Sheets = { 107212846302209 } }, -- fighter_07_1.png
+		[7] = { Sheets = { 107212846302209 }, New = { 0, 0, 0 } }, -- fighter_07_1.png; New: fighter_07_new_1.png to _3
 		[8] = { Sheets = { 85091594022058 }, New = { 131116822906916, 138300178477309, 106386154043752, 72042929718304, 97205549335236 } }, -- fighter_08_1.png; New: fighter_08_new_1.png ...
 		-- slot 9 is RIME (C58), uploaded (HAYATE's upload is kept in Reserve).
 		[9] = { Sheets = { 138261259817625 }, New = { 129109050431493, 134600205593070, 81859470304248, 82186424645149 } }, -- fighter_09_1.png; New: fighter_09_new_1.png to _4
@@ -345,7 +345,7 @@ DuelConfig.Roster = {
 		Kit = { Ult = "SILVER SUTRA STORM" },
 		Lore = "Older than anyone guesses. Has watched four tournaments and won one. This time Seiryu enters to make sure the wish is not used the way his was. PIP follows him around with a notebook." },
 	{ Name = "MARLO", Title = "Lantern Runner", Style = "Street scrapping", Accent = rgb(60, 130, 220),
-		Kit = { Ult = "LIGHTS OUT" },
+		Kit = { Ult = "BURN THE BLOCK" },
 		Lore = "Delivered lanterns to the shrine and walked into the bracket by mistake. He is still winning. TINK fixes his lantern for free; VESPER keeps trying to buy it." },
 	{ Name = "NYX", Title = "Night Signal", Style = "Gadget glove", Accent = rgb(150, 90, 230),
 		Kit = { Ult = "FEEDBACK LOOP" },
@@ -472,11 +472,13 @@ DuelConfig.Ultimates = {
 			{ At = 0.85, Shot = { Speed = 34, Range = 18, Radius = 1, Damage = 8, Knock = 2, HitStun = 0.45, Look = "Seal" } },
 			{ At = 1.1, Shot = { Speed = 34, Range = 18, Radius = 1.2, Damage = 14, Knock = 16, KnockUp = 10, HitStun = 0.75, Final = true, Look = "SealBig" } },
 		} },
-	MARLO = { Startup = 0.45, Active = 0.95, Recovery = 0.6, Drive = { { 0.45, 1.4, 2.5 } },
+	-- the lantern catches fire in his hand: a burning swing, a punch, and the biggest smash he has
+	MARLO = { Startup = 0.48, Active = 1, Recovery = 0.6, Drive = { { 0.44, 0.58, 1.5 }, { 0.66, 0.78, 0.8 }, { 0.96, 1.1, 0.8 } },
+		Cues = { { At = 0.22, Fx = "Ignite", Time = 0.1 }, { At = 1.1, Fx = "Blaze", Time = 0.1, Ahead = 3 } },
 		Steps = {
-			{ At = 0.51, Hit = { Reach = 3.6, Height = 3.6, Damage = 8, Knock = 2, HitStun = 0.45, Look = "Lantern" } },
-			{ At = 0.69, Hit = { Reach = 3.4, Height = 3.6, Damage = 8, Knock = 2, HitStun = 0.5, Look = "Punch" } },
-			{ At = 0.95, Hit = { Reach = 3.8, Height = 3.6, Damage = 18, Knock = 20, KnockUp = 10, HitStun = 0.75, Final = true, Look = "LanternBig" } },
+			{ At = 0.54, Window = 0.1, Hit = { Reach = 4, Height = 4, Damage = 9, Knock = 2, HitStun = 0.5, Look = "Flame" } },
+			{ At = 0.78, Hit = { Reach = 3.6, Height = 3.6, Damage = 7, Knock = 2, HitStun = 0.55, Look = "Punch" } },
+			{ At = 1.1, Window = 0.1, Hit = { Reach = 4.2, Height = 5, Damage = 18, Knock = 18, KnockUp = 15, HitStun = 0.8, Final = true, Look = "Inferno" } },
 		} },
 	NYX = { Startup = 0.55, Active = 0.4, Recovery = 0.55,
 		Cues = { { At = 0, Fx = "GloveCharge", Time = 0.55 } },
@@ -579,7 +581,7 @@ DuelConfig.UltCine = {
 		ODO = { Look = "Roots", Beats = { 0.1, 0.4, 0.7, 1.0 } }, -- roots, one after the other
 		BRAKKA = { Look = "Chop", Beats = { 0.1, 0.55, 1.0 } }, -- three huge swings
 		SEIRYU = { Look = "Seal", Beats = { 0.05, 0.2, 0.35, 0.7, 0.85, 1.0 } }, -- two volleys of three
-		MARLO = { Look = "Lantern", Beats = { 0.05, 0.2, 0.5, 0.65, 0.95, 1.1 } }, -- one-two, one-two, one-two
+		MARLO = { Look = "Flame", Beats = { 0.05, 0.3, 0.52, 0.71, 0.87, 1.0 } }, -- a fire catching: each blow sooner than the last
 		NYX = { Look = "Blast", Beats = { 0.05, 0.15, 0.25, 0.6, 0.7, 0.8, 1.05 } }, -- stutters like a bad signal
 		RIME = { Look = "IceWave", Beats = { 0.1, 0.35, 0.6, 0.85, 1.1 } }, -- even, cold cuts
 		LIN = { Look = "Charm", Beats = { 0.1, 0.4, 0.7, 0.85, 1.0 } }, -- bells that quicken

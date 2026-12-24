@@ -136,17 +136,19 @@ Abilities.List = {
 			}, Cpu = { Near = 4, Far = 12 } },
 	},
 	MARLO = {
-		Q = { Name = "LANTERN TOSS", Kind = "Shot", Text = "A lantern that bursts where it lands", Sound = "Lantern", Cooldown = 5,
-			Startup = 0.16, Active = 0.06, Recovery = 0.32,
+		Q = { Name = "FIRESTARTER", Kind = "Trap", Text = "A lantern smash that sets the floor on fire", Sound = "Lantern", Cooldown = 5.5,
+			Startup = 0.26, Active = 0.08, Recovery = 0.34, Drive = { { 0.12, 0.26, 1.2 } },
 			Steps = {
-				{ At = 0.16, Shot = { Speed = 19, Range = 24, Radius = 0.9, Up = 15, Gravity = 42, Look = "Lantern",
-					Burst = { Arm = 0, Time = 0.16, Width = 2.5, Height = 3.8, Once = true, Look = "Blaze", Hit = { Damage = 13, Knock = 11, KnockUp = 14, HitStun = 0.6, Look = "LanternBig" } } } },
-			}, Cpu = { Near = 5, Far = 13 } },
-		E = { Name = "STREET RUSH", Kind = "Rush", Text = "A shoulder dash that shoves them far", Sound = "Punch", Cooldown = 4,
-			Startup = 0.1, Active = 0.22, Recovery = 0.28, Drive = { { 0.06, 0.32, 8.5 } },
+				{ At = 0.26, Window = 0.08, Hit = { Reach = 3.6, Height = 4, Damage = 10, Knock = 8, KnockUp = 8, HitStun = 0.55, Look = "Flame" } },
+				-- (the fire takes a moment to catch, then burns whoever walks, falls or is pushed into it, once)
+				{ At = 0.3, Zone = { Ahead = 2.9, Width = 1.5, Height = 1.8, Arm = 0.45, Time = 2.4, Look = "Fire", Hit = { Damage = 5, Knock = 7, KnockUp = 9, HitStun = 0.45, Look = "Flame" } } },
+			}, Cpu = { Near = 0, Far = 4.2 } },
+		E = { Name = "CURB SLIDE", Kind = "Rush", Text = "Slides in low, then an uppercut off the floor", Sound = "Punch", Cooldown = 4.5,
+			Startup = 0.1, Active = 0.34, Recovery = 0.26, Drive = { { 0.06, 0.28, 6.5 }, { 0.36, 0.44, 0.6 } },
 			Steps = {
-				{ At = 0.1, Window = 0.22, Hit = { Reach = 2.9, Height = 3.4, Damage = 10, Knock = 22, KnockUp = 5, HitStun = 0.55, Look = "Punch" } },
-			}, Cpu = { Near = 0, Far = 9 } },
+				{ At = 0.1, Window = 0.18, Hit = { Reach = 3, Height = 2, Damage = 4, Knock = 1, HitStun = 0.5, Look = "Punch" } },
+				{ At = 0.36, Window = 0.08, Hit = { Reach = 3, Rows = { 0.4, 5.6 }, Damage = 9, Knock = 4, KnockUp = 25, HitStun = 0.68, Look = "Punch" } },
+			}, Cpu = { Near = 2, Far = 8 } },
 	},
 	NYX = {
 		Q = { Name = "SIGNAL PULSE", Kind = "Shot", Text = "The fastest shot in the tournament", Sound = "Zap", Cooldown = 3.5,

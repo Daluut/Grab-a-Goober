@@ -72,6 +72,17 @@ RIG = {
         ],
         "eyes": [(56, 39, 62, 43), (70, 39, 75, 43)], "skin": (66, 46), "lash": (59, 39),
     },
+    "marlo": {  # (from the guard the lantern swing ends in. Only the breath; the fist, the bandana's tails and the lantern come after it)
+        "strip": ("marlo_light_2.png", 6),
+        "parts": [
+            ("tails", lambda x, y: x < 42 and 34 <= y < 56, [("y", 1, 0.20, lambda x, y: 1), ("y", 1.4, 0.40, lambda x, y: ramp(x, 42, 28))]),
+            ("head", lambda x, y: y < 57 or (55 < x < 79 and y < 60), [("y", 1, 0.20, lambda x, y: 1)]),
+            ("fist", lambda x, y: x > 84 and 56 <= y < 82, [("y", 1, 0.0, lambda x, y: 1), ("y", 1.2, 0.30, lambda x, y: ramp(x, 84, 94))]),
+            ("lantern", lambda x, y: x < 39 and 83 <= y < 110, [("y", 1, 0.16, lambda x, y: 1)]),
+            ("body", lambda x, y: y < 112, [("y", 1, 0.0, lambda x, y: 1 if y < 86 else 0)]),
+        ],
+        "eyes": [(58, 40, 68, 48), (75, 40, 81, 48)], "skin": (72, 48), "lash": (64, 40),
+    },
     "ganto": {  # (from the guard his second palm ends in)
         "strip": ("ganto_light_2.png", 6),
         "parts": [
