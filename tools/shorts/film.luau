@@ -27,11 +27,29 @@ local function state(m)
 end
 local function foeOf()
 	local inst = MMs.Of(p1)
+	if inst and inst.Size == 4 and hrp(p1.Character) then -- 2V2: the nearest one still standing on the other side
+		local best, near
+		for _, slot in ipairs({ 2, 4 }) do
+			local m = inst.Slots[slot] and inst.Slots[slot].Character
+			local d = hrp(m) and math.abs(hrp(m).Position.X - hrp(p1.Character).Position.X) + ((m:GetAttribute("Health") or 0) <= 0 and 1000 or 0)
+			if d and (not near or d < near) then best, near = m, d end
+		end
+		return best
+	end
 	return inst and MMs.Cpu(inst)
+end
+local function mates() -- everyone in a 2V2, slots 1 to 4
+	local inst, out = MMs.Of(p1), {}
+	if inst and inst.Size == 4 then
+		for slot = 1, 4 do out[slot] = inst.Slots[slot] and inst.Slots[slot].Character end
+	end
+	return out
 end
 INFO = function()
 	local cam = E.workspace.CurrentCamera
-	return { me = state(p1.Character), foe = state(foeOf()), phase = mattr("DuelPhase") or "", camx = cam.CFrame.Position.X, camy = cam.CFrame.Position.Y, camz = cam.CFrame.Position.Z, fov = cam.FieldOfView }
+	local all = {}
+	for slot, m in pairs(mates()) do all["s" .. slot] = state(m) end
+	return { all = all, me = state(p1.Character), foe = state(foeOf()), phase = mattr("DuelPhase") or "", camx = cam.CFrame.Position.X, camy = cam.CFrame.Position.Y, camz = cam.CFrame.Position.Z, fov = cam.FieldOfView }
 end
 local n, clip = 0, ""
 -- the test engine moves nothing by itself: velocity, gravity, the floor and the walls, as Roblox does them
@@ -40,7 +58,11 @@ local function physics(dt)
 	local inst = MMs.Of(p1)
 	local all = { p1.Character }
 	if inst then
-		for _, c in ipairs(MMs.Cpus and MMs.Cpus(inst) or { foeOf() }) do table.insert(all, c) end
+		if inst.Size == 4 then
+			for _, c in pairs(mates()) do if c ~= p1.Character then table.insert(all, c) end end
+		else
+			table.insert(all, foeOf())
+		end
 	end
 	for _, m in ipairs(all) do
 		local r = hrp(m)
@@ -92,6 +114,20 @@ local function begin(name, me, foe, map, level, rules)
 	E.__STEP(DuelConfig.PickCooldown + 1)
 	send(p1, "VsCpu", me, level or "Normal", foe, map, rules)
 	for _ = 1, 200 do
+		if mattr("DuelPhase") == "fight" then break end
+		E.__STEP(1 / 30)
+	end
+end
+local function begin4(name, map, a, b, c, d, level) -- 2V2: a (you) and c against b and d
+	clip, n = name, 0
+	UISs.TouchEnabled, UISs.KeyboardEnabled = false, true
+	InputS.SetDevice("Keys")
+	p1:SetAttribute("Admin", false)
+	E.__VIEWPORT(1920, 1080)
+	send(p1, "Leave")
+	E.__STEP(DuelConfig.PickCooldown + 1)
+	MMs.Group("party", p1, { { Player = p1, Slot = 1, Fighter = a }, { Slot = 2, Fighter = b }, { Slot = 3, Fighter = c }, { Slot = 4, Fighter = d } }, 4, { MapId = map, Level = level or "Hard" })
+	for _ = 1, 400 do
 		if mattr("DuelPhase") == "fight" then break end
 		E.__STEP(1 / 30)
 	end

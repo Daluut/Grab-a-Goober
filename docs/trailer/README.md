@@ -101,16 +101,7 @@ for that, film the same shots in Studio (F6 = clean picture).
 Ten, 1920 x 1080, under 3 MB, in `videos/out/thumbnails/`, from the fighters' full-size pictures (`tools/big_art.py`). Two to five can be active on the
 home page at once; Roblox then shows each player the one that works best. LIN and GRIMHOLD are not on them (old art).
 
-## Five that send people to the full trailer (`tools/shorts/shorts3.py`)
+## The PIXELCLASH Shorts (`tools/shorts/shorts4.py`, `kit4.py`)
 
-No day on them, so any order. Films: `make.sh film jobs_3.txt`, `make.sh film jobs_4.txt`, `python3 tools/thumbnails.py 1`, then `SET=3 bash tools/shorts/make.sh`.
-
-| Video | What it is |
-|---|---|
-| `tease_wait_this_is_roblox` | the best bits, cut off just before the finish |
-| `tease_which_hits_hardest` | seven ultimates on the same foe standing still, from 25 to 40 damage (BRAKKA hits hardest of all 17) |
-| `tease_2_hp_left` | a real match: RIME's last ultimate leaves SEIRYU on 2 HP, and RIME still loses |
-| `tease_who_wins_this` | a real match stopped for five seconds: TESSHIN or RIME (TESSHIN, with 16 HP) |
-| `tease_never_got_hit` | a real match: VESPER beats KAGE and loses no health |
-
-The three matches are kept in `tools/shorts/matches_3.tar.xz` (a new film of a match goes another way): unpack them in `videos/film/`.
+26 tall videos to the owner's brief (no end cards, words kept clear of the apps' buttons, whole-number pixels). What to post, captions, hashtags, order, shot lists
+and how to make them again: `docs/trailer/SHORTS.md`. They replaced the five `tease_*` videos (`shorts3.py`), but still use their films (`jobs_3.txt`, `jobs_4.txt`).

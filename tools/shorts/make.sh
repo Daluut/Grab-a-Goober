@@ -24,6 +24,17 @@ export P=shorts; N=(x short_1_comeback short_2_which_ultimate short_3_who_are_yo
 if [ "$SET" = 2 ]; then P=shorts2; N=(x dec26_whose_eyes dec27_before_after dec28_1_hp dec29_marlo dec30_who_wins); fi
 # SET=3: the five that send people to the trailer (shorts3.py; needs tools/thumbnails.py 1 first), filmed with: make.sh film jobs_3.txt, jobs_4.txt
 if [ "$SET" = 3 ]; then P=shorts3; N=(x tease_wait_this_is_roblox tease_which_hits_hardest tease_2_hp_left tease_who_wins_this tease_never_got_hit); fi
+# SET=4: the PIXELCLASH_* Shorts (shorts4.py, kit4.py), filmed with: make.sh film jobs_3.txt, jobs_4.txt, jobs_5.txt
+# (the real matches in them come out another way each time: unpack matches_3.tar.xz and matches_4.tar.xz into videos/film after)
+if [ "$SET" = 4 ]; then
+	O=$O/PIXELCLASH_SHORTS; mkdir -p $O; V=${ONLY:-$(python3 $T/shorts4.py list)}; export OMP_NUM_THREADS=1
+	for v in $V; do for i in 0 1 2 3; do echo "$v $i"; done; echo "$v sound"; done | xargs -P4 -L1 sh -c 'if [ $1 = sound ]; then python3 tools/shorts/shorts4.py $0 --sound videos/film/s4_$0.wav; else python3 tools/shorts/shorts4.py $0 videos/film/s4_$0_$1.mp4 $1/4; fi'
+	for v in $V; do
+		for i in 0 1 2 3; do echo "file 's4_${v}_$i.mp4'"; done > $F/s4_$v.txt
+		ffmpeg -y -v error -f concat -safe 0 -i $F/s4_$v.txt -i $F/s4_$v.wav -c:v copy -c:a aac -b:a 256k -movflags +faststart $O/PIXELCLASH_$v.mp4 && echo "$v done"
+	done
+	exit
+fi
 V=${ONLY:-1 2 3 4 5}
 for v in $V; do for i in 0 1 2 3 4 5; do echo "$v $i"; done; echo "$v sound"; done | OMP_NUM_THREADS=1 xargs -P4 -L1 sh -c 'if [ $1 = sound ]; then python3 tools/shorts/$P.py $0 --sound videos/film/$P$0.wav; else python3 tools/shorts/$P.py $0 videos/film/$P$0_$1.mp4 $1/6; fi'
 for v in $V; do

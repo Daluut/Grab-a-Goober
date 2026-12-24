@@ -88,6 +88,7 @@ def endcard(t,a,L,line='JANUARY 1',who=None):
     cv=c.Cam(672,378,1.62,0,c.shake(t,30*c.kick(a,.03,.4))).back(c.stage('LanternShrine','deep')); fx=c.Fx(); c.weather(fx,'LanternShrine',t,70,1.3); c.rays(fx,540,800,t,c.GOLD,700,30,70,20); fx.lay(cv)
     c.logo_in(cv,a,0,540,620,.94); c.slam(cv,a,.35,line,540,960,c.fit(line,.92),fill=c.WHITE,fill2=c.GOLD); c.slam(cv,a,.7,'ON ROBLOX',540,1150,c.fit('ON ROBLOX',.66),fill=c.GOLD,fill2=(250,120,40))
     return c.flash(cv,1-a/.1 if a<.1 else 0)
+MUSIC,EFFECTS,PEAK,FADE=.5,.8,.84,.12; CRF='18'
 # ---- sound: an 8-bit tune (chip.song) that dips under every blow, and arcade sounds on top
 def sound(e,path):
     n=int(e.L*SR); fx=np.zeros((2,n+SR*2)); duck=np.zeros(n)
@@ -114,9 +115,9 @@ def sound(e,path):
         elif k=='rise': put(t,chip.riser(q[2]),.3,end=True)
     m=chip.song(e.tune,int(round(e.L/BEAT))+1,e.drop,e.last)[:,:n]
     m=np.pad(m,((0,0),(0,n-m.shape[1])))
-    x=.5*m*(1-duck)+.8*fx[:,:n]; x=np.stack([chip.cutoff(q,35,'high') for q in x])
+    x=MUSIC*m*(1-duck)+EFFECTS*fx[:,:n]; x=np.stack([chip.cutoff(q,35,'high') for q in x])
     def loud(g):
-        y=np.tanh(x*g*1.1)/1.1*.84
+        y=np.tanh(x*g*1.1)/1.1*PEAK
         w=path+'.wav'
         with wave.open(w,'wb') as f: f.setparams((2,2,SR,0,'NONE','')); f.writeframes((y.T*32767).astype('<i2').tobytes())
         o=subprocess.run(['ffmpeg','-hide_banner','-i',w,'-af','ebur128','-f','null','-'],capture_output=True,text=True).stderr
@@ -125,9 +126,10 @@ def sound(e,path):
     for _ in range(4): # as loud as YouTube plays things (-14 LUFS), no louder
         y,l=loud(g); g*=10**((-14-l)/20)
     y=loud(g)[0]
-    k=int(.12*SR); y[:,-k:]*=np.linspace(1,0,k)
+    k=int(FADE*SR); y[:,-k:]*=np.linspace(1,0,k)
     with wave.open(path,'wb') as f: f.setparams((2,2,SR,0,'NONE','')); f.writeframes((y.T*32767).astype('<i2').tobytes())
-    print(path,'music under effects: %.1f dB'%(20*np.log10(np.sqrt((.5*m)**2).mean()/np.sqrt((.8*fx[:,:n])**2).mean())))
+    w=int(.1*SR); at=[int(q[1]*SR) for q in e.ev if q[0] in('hit','slam','ko') and 0<=q[1]<e.L-.1]; p=lambda x,i:np.sqrt((x[:,i:i+w]**2).mean())+1e-9
+    print(path,'at the hits the effects are %.1f dB over the music (middle value)'%np.median([20*np.log10(p(EFFECTS*fx[:,:n],i)/p(MUSIC*m*(1-duck),i)) for i in at]))
 class Edit:
     """shots one after another: add(name, f0, f1, speed) or card(fn, seconds)"""
     def __init__(s): s.S=[]; s.L=0; s.ev=[]; s.over=[]; s.join=set(); s.drop=4; s.last=0; s.tune='comeback'
@@ -170,6 +172,6 @@ class Edit:
         return cv
 def render(e,out,jobs=1,part=None):
     n=int(round(e.L*FPS)); a,b=(0,n) if part is None else (n*part[0]//part[1],n*(part[0]+1)//part[1])
-    p=subprocess.Popen(['ffmpeg','-y','-v','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r','60','-i','-','-c:v','libx264','-threads','1','-preset','veryfast','-crf','18','-pix_fmt','yuv420p',out],stdin=subprocess.PIPE)
+    p=subprocess.Popen(['ffmpeg','-y','-v','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r','60','-i','-','-c:v','libx264','-threads','1','-preset','veryfast','-crf',CRF,'-pix_fmt','yuv420p',out],stdin=subprocess.PIPE)
     for f in range(a,b): p.stdin.write(e.frame((f+.5)/FPS).tobytes())
     p.stdin.close(); assert p.wait()==0

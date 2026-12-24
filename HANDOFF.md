@@ -156,7 +156,7 @@ Order and state (each finished screen is one commit, pictures in `screenshots/`,
 
 ## Trailer (Phase 20)
 - `docs/trailer/README.md`: clips to film, F6 = clean picture (`client/RecordMode.lua`), `tools/trailer.py` cuts and zips. No footage exists yet.
-- Roblox page video (30 s at most, reviewed by people), ten thumbnails and five teasers: `docs/trailer/README.md`, last three parts.
+- Roblox page video (30 s at most, reviewed by people), ten thumbnails: `docs/trailer/README.md`. The 26 `PIXELCLASH_*` Shorts: `docs/trailer/SHORTS.md` (`SET=4 bash tools/shorts/make.sh`).
 - `tools/cinematic_trailer.py`: the silent release trailer (JANUARY 1), animated from the game art, not gameplay; how to run it is in `docs/trailer/README.md`.
 
 ## YOU MUST UPLOAD / CREATE (running list)

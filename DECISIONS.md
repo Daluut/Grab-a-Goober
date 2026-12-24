@@ -94,3 +94,9 @@ Newest screens at the bottom. Each one can be undone; the last words of an entry
 - FIRST WIN is an event, not a first-visit step: Roblox fills in missed earlier steps, so it would have looked as if everyone had won.
 - Players who were here before this update never enter the first-visit funnel.
 - The owner's page counts by UTC day.
+
+## The PIXELCLASH Shorts
+- No SKIN REVEAL: skins stay hidden until after the public release. "Every ultimate" is 15 and says so: LIN and GRIMHOLD wait for their art.
+- A fighter's pixel is drawn 3, 4, 5 or 6 pixels wide, never in between, so a zoom is a step, not a glide.
+- The damage numbers behind our words are left out of the picture; everything else is as the game drew it. The computer is always labelled CPU.
+- Words the owner would seem to say are only what the owner wrote in the brief (a CS student who made this game).
