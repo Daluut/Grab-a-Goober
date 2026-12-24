@@ -1,0 +1,17 @@
+Draw 4 new pixel art sprite strips of the girl in the attached picture. She is my own original character, drawn for my own game. Do not edit the attached picture: match it. Same girl, same face, same head and body size, same clothes and colours, same dark outline, same spacing.
+
+- 4 SEPARATE pictures, one strip each, in order. Do not stop to ask me anything.
+- One strip = ONE very wide picture with a single row of EXACTLY the number of poses I ask for, evenly spaced, with wide empty space between them. Nothing touches the next pose.
+- Every pose is a SMALL FULL BODY sprite from the hair to the boots, very big head, short body, chunky pixels. Never a portrait or a close-up. Feet on the same invisible line, except in the air.
+- Background: ONE flat bright MAGENTA (#FF00FF) everywhere, also in the gaps between arms, legs and braid. No pink or purple on her. No text, borders, shadows or floor. Only her, nobody else.
+- She has one flat reddish-brown WOODEN TAG on one cream cord in her front hand, and her black braid hangs behind her to the left. She faces RIGHT unless I say otherwise.
+
+WORDS I USE
+- GUARD = ready pose: feet apart, knees a little bent, front hand held out at chest height with the WOODEN TAG hanging still below it on a short cord, back fist at the hip, like the first sprite in the attached picture.
+- SMEAR = a solid, thin crescent with hard edges, cream white with a GOLD edge.
+- RING = one thin GOLD circle with hard edges, no bigger than her head.
+
+1. intro, 8 poses. Her wooden tag rings before trouble comes. 1 walking in calmly, eyes closed, humming, wooden tag hanging still. 2 the wooden tag shakes and shows a RING, she stops, eyes open. 3 lifts it to her ear and listens. 4 looks at the enemy on the right, sad: so it is you. 5 closes both hands round the wooden tag to make it quiet, eyes shut. 6 opens her eyes, serious, winding the cord round her front hand. 7 one round turn of the arm, wooden tag swinging in a circle, SMEAR. 8 GUARD.
+2. taunt, 6 poses. 1 straightens up, lets the wooden tag hang from one finger. 2 swings it slowly, bored, watching it. 3 puts one finger to her lips: quiet. 4 tilts her head and smiles at the enemy, eyes closed. 5 catches the wooden tag in her hand. 6 GUARD.
+3. victory, 6 poses. 1 lowers her hands, breathing out. 2 lifts the wooden tag and listens to it. 3 it is quiet: relieved smile. 4 claps her palms together in front of her chest, RING. 5 bows, braid falling forward. 6 stands tall, happy smile, wooden tag held in both hands.
+4. timeover, 4 poses, standing. 1 looks up, surprised. 2 looks at the wooden tag in her hand. 3 shoulders drop, eyes on the ground. 4 head down, eyes closed, wooden tag held to her chest.

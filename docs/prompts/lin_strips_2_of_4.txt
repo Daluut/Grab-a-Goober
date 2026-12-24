@@ -1,0 +1,12 @@
+Draw 4 new pixel art sprite strips of the girl in the attached picture. She is my own original character, drawn for my own game. Do not edit the attached picture: match it. Same girl, same face, same head and body size, same clothes and colours, same dark outline, same spacing.
+
+- 4 SEPARATE pictures, one strip each, in order. Do not stop to ask me anything.
+- One strip = ONE very wide picture with a single row of EXACTLY the number of poses I ask for, evenly spaced, with wide empty space between them. Nothing touches the next pose.
+- Every pose is a SMALL FULL BODY sprite from the hair to the boots, very big head, short body, chunky pixels. Never a portrait or a close-up. Feet on the same invisible line, except in the air.
+- Background: ONE flat bright MAGENTA (#FF00FF) everywhere, also in the gaps between arms, legs and braid. No pink or purple on her. No text, borders, shadows or floor. Only her, nobody else.
+- She has one flat reddish-brown WOODEN TAG on one cream cord in her front hand, and her black braid hangs behind her to the left. She faces RIGHT unless I say otherwise.
+
+1. turn, 2 poses. 1 whole body turned to the viewer, feet crossing, NOT the guard pose. 2 nearly facing right.
+2. hurt_low, 3 poses, CROUCHED. 1 hit in the stomach, folded over. 2 head thrown down, eyes shut. 3 recovering, one hand on the ground.
+3. hurt_air, 4 poses, all in the air. 1 hit in the chest, bent backwards, eyes shut. 2 spinning back, legs up. 3 nearly upside down. 4 falling on the back, head on the LEFT.
+4. knockback, 4 poses. 1 hit hard, feet leaving the ground. 2 sliding back to the LEFT on both feet, still facing right, front arm forward. 3 one hand on the ground to brake, dust. 4 catching balance, bent forward.

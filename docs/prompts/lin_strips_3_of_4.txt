@@ -1,0 +1,19 @@
+Draw 5 new pixel art sprite strips of the girl in the attached picture. She is my own original character, drawn for my own game. Do not edit the attached picture: match it. Same girl, same face, same head and body size, same clothes and colours, same dark outline, same spacing.
+
+- 5 SEPARATE pictures, one strip each, in order. Do not stop to ask me anything.
+- One strip = ONE very wide picture with a single row of EXACTLY the number of poses I ask for, evenly spaced, with wide empty space between them. Nothing touches the next pose.
+- Every pose is a SMALL FULL BODY sprite from the hair to the boots, very big head, short body, chunky pixels. Never a portrait or a close-up. Feet on the same invisible line, except in the air.
+- Background: ONE flat bright MAGENTA (#FF00FF) everywhere, also in the gaps between arms, legs and braid. No pink or purple on her. No text, borders, shadows or floor. Only her, nobody else.
+- She has one flat reddish-brown WOODEN TAG on one cream cord in her front hand, and her black braid hangs behind her to the left. She faces RIGHT unless I say otherwise.
+
+WORDS I USE
+- GUARD = ready pose: feet apart, knees a little bent, front hand held out at chest height with the WOODEN TAG hanging still below it on a short cord, back fist at the hip, like the first sprite in the attached picture.
+- PALM = a push with the open hand, fingers up, arm fully stretched.
+- SMEAR = a solid, thin crescent with hard edges, cream white with a GOLD edge.
+- HIT = the biggest, most stretched pose.
+
+1. grabbed, 3 poses. She hangs in the air as if lifted by the collar. Draw nobody else. 1 lifted onto the toes, shocked. 2 feet off the ground, both hands at the collar. 3 struggling and kicking, eyes shut.
+2. thrown, 6 poses. 1 pulled off the feet. 2 flying flat, face up, head on the LEFT. 3 tumbling upside down. 4 hitting the ground on the back, head on the LEFT, legs in the air. 5 bouncing slightly, head on the LEFT. 6 lying flat and still on the back, head on the LEFT, eyes shut, wooden tag on the ground beside her hand.
+3. getup, 4 poses. 1 lying on the back, head on the LEFT. 2 on one elbow. 3 on one knee, picking up the wooden tag. 4 GUARD.
+4. grab_miss, 4 poses. 1 grabs at nothing with the front hand. 2 stumbling forward on one foot. 3 catching balance, embarrassed. 4 GUARD.
+5. grab_throw, 8 poses. Draw nobody else. 1 stepping in, front hand reaching right at chest height. 2 hand closed round something you do NOT draw. 3 throws a loop of the cord round it. 4 turning in, back to the viewer, pulling the tight cord over her shoulder. 5 bent forward, throwing it over behind her to the LEFT. 6 HIT: turned to the LEFT, PALM pushed to the left after it, lunge, SMEAR. 7 turning back to the right, cord coming home. 8 GUARD.

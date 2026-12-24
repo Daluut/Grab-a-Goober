@@ -1,0 +1,16 @@
+Draw 5 new pixel art sprite strips of the girl in the attached picture. She is my own original character, drawn for my own game. Do not edit the attached picture: match it. Same girl, same face, same head and body size, same clothes and colours, same dark outline, same spacing.
+
+- 5 SEPARATE pictures, one strip each, in order. Do not stop to ask me anything.
+- One strip = ONE very wide picture with a single row of EXACTLY the number of poses I ask for, evenly spaced, with wide empty space between them. Nothing touches the next pose.
+- Every pose is a SMALL FULL BODY sprite from the hair to the boots, very big head, short body, chunky pixels. Never a portrait or a close-up. Feet on the same invisible line, except in the air.
+- Background: ONE flat bright MAGENTA (#FF00FF) everywhere, also in the gaps between arms, legs and braid. No pink or purple on her. No text, borders, shadows or floor. Only her, nobody else.
+- She has one flat reddish-brown WOODEN TAG on one cream cord in her front hand, and her black braid hangs behind her to the left. She faces RIGHT unless I say otherwise.
+
+WORDS I USE
+- GUARD = ready pose: feet apart, knees a little bent, front hand held out at chest height with the WOODEN TAG hanging still below it on a short cord, back fist at the hip, like the first sprite in the attached picture.
+
+1. dash, 4 poses. 1 crouched, pushing off. 2 gliding forward very low on one foot, sleeves and braid streaming back. 3 one foot landing. 4 almost GUARD.
+2. walk, 6 poses. A light, quiet walk cycle that loops, wooden tag swinging a little. The legs change in every pose: 1 front foot reaching. 2 weight on it. 3 legs passing. 4 the other foot reaching. 5 weight on it. 6 legs passing.
+3. run, 8 poses. A sprint cycle that loops, leaning forward, arms swinging, wooden tag held short in the front fist, braid streaming back, both feet off the ground in poses 4 and 8.
+4. block, 3 poses. 1 raising both hands. 2 the cord pulled tight between both hands in front of the face, wooden tag hanging in the middle, knees bent, eyes looking over it. 3 the same, pushed back a little by a hit, eyes shut, two or three small yellow sparks.
+5. crouch_block, 2 poses, CROUCHED low on bent knees. 1 cord pulled tight between both hands, slanted in front of the face and chest. 2 the same, pushed back, eyes shut.
