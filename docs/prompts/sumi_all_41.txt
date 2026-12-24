@@ -1,0 +1,92 @@
+Generate brand new images for my own game. SUMI and her doll ODETTE are my own original characters. They are not from any film, series, book or other game, so do not make them look like anyone else. Two pictures from my game are attached. Do not edit them.
+- PICTURE 1 (small sprites on green) shows other fighters of my game. It is ONLY for the SIZE, the pixels and the body shape. SUMI looks different from all of them.
+- PICTURE 2 (four other fighters) shows how detailed the five big pictures in PART B are. It is ONLY for the drawing technique.
+
+HOW MANY
+- Make ALL 41 pictures below in order, in one go: PART A is 36 sprite strips (1 to 36), PART B is 5 big pictures (37 to 41).
+- 41 SEPARATE pictures. Never put two in one picture, never skip one, never repeat one.
+- Do not stop to ask me anything. Go straight on to the next one.
+- Only if you reach a limit: stop, tell me the number of the last picture you finished, and carry on from the next one when I write "next".
+
+WHO THEY ARE, the same in all 41 pictures
+SUMI, a grown woman of about 25, a stage artist who moves a doll with golden threads. Calm, proud, a little playful. Dusty-rose pink hair pinned up in a loose round bun at the back, held by two long gold pins that cross, a few loose strands beside the face. Warm brown skin, amber eyes, thin dark eyebrows. A short CREAM jacket with a high collar and two rows of small gold buttons, dark plum trousers, cream ankle boots with a gold heel. Black gloves with a thin gold ring on every finger. She has no weapon: her threads and the doll are her weapon.
+ODETTE, her doll: as tall as SUMI's head plus neck, slim. White PORCELAIN face, arms and legs, broken once and mended: clear GOLD lines run through the white, one across the cheek. Smooth black hair like polished lacquer in one small knot on top, a short stiff black dress, pointed black shoes. In the middle of her chest is a small round window with a GOLD CLOCKWORK HEART in it. Her eyes are closed, her face is calm. She is not made of wood and not scary.
+THREADS = two or three thin straight GOLD lines, one pixel wide, from SUMI's fingers to the doll.
+SUMI always faces RIGHT unless I say otherwise.
+
+BACKGROUND
+- ONE flat bright GREEN (#00FF00) everywhere, also in every gap between arms, legs and doll. Only pictures 40 and 41 have no green.
+- NO green anywhere on them or in any effect.
+- No text, numbers, borders, shadows or floor. NEVER draw an enemy or another person.
+
+=== PART A: pictures 1 to 36, SPRITE STRIPS, in the pixel style of picture 1 ===
+
+SIZE, the most important rule
+- Every pose is a SMALL FULL BODY sprite, from the hair to the boots. Both feet are visible.
+- Chibi body: very big head, short body, short legs, about 3 heads tall, exactly as big as the fighters in picture 1.
+- NEVER draw a portrait, a close-up or one large character in part A. This is true for strip 36 just as much as for strip 1.
+- Chunky pixels, as if each sprite was drawn on a 128 x 128 grid and enlarged. Solid dark outline. No blur, no soft glow.
+
+FORMAT
+- One strip = ONE very wide picture with a single row of EXACTLY the number of poses I ask for, evenly spaced, with wide empty space between them. Nothing touches the next pose, not even the doll, a thread or an effect.
+- Same head size, body size, face, hair, clothes and colours in every pose. Feet on the same invisible line, except in the air.
+
+WORDS I USE
+- SEAT = where ODETTE is whenever I do not say anything else: she sits on SUMI's BACK shoulder (the LEFT side of the picture), upright, legs hanging down, one small hand on SUMI's hair.
+- GUARD = ready to fight: knees a little bent, feet apart, front hand raised at chest height with the fingers spread, back hand low, ODETTE in her SEAT.
+- SUMI moves like a dancer and a conductor: light on her toes, a turn of the hips, a sharp flick of the fingers, and only then does the doll fly. ODETTE strikes with her pointed legs, arms close to the body, and is always joined to SUMI's hand by THREADS.
+- SMEAR = a solid white crescent with a gold edge, hard edges, showing the path the doll's legs just took.
+- SPARKS = a few small solid gold squares with hard edges.
+- HIT = the biggest, most stretched pose.
+- The poses are one continuous movement.
+- In strips 2 to 6 ODETTE is NOT in the picture when I write ALONE: the game adds her. Then the threads end in the air a short way in front of SUMI's fingers.
+
+1. sumi_idle, 4 poses. GUARD four times. Feet, legs, hips and head do not move at all: only the chest rises a tiny bit in poses 2 and 3.
+2. sumi_ability_1, 8 poses. DOUBLE ACT, she sends the doll over the enemy and both strike at once. 1 GUARD, ODETTE stands up on the shoulder. 2 SUMI bends her knees, front hand low, ODETTE crouches on that hand. 3 throws her up and to the right with a big swing of the arm, ODETTE leaving the hand, THREADS. 4 ALONE: arm still high, looks up and right after her. 5 ALONE: steps in, both arms drawn back. 6 ALONE, HIT: SUMI's own open palm pushed right at chest height, front lunge, the other hand pulled back hard with tight THREADS, small SMEAR. 7 ALONE: straightening up, back hand held out to catch. 8 GUARD.
+3. sumi_ability_2, 7 poses. CHANGE PLACES. 1 GUARD, crosses her wrists in front of her. 2 ALONE: spins on her toes, back to the viewer. 3 ALONE: curled up small in the spin, half of her already gone into loose GOLD THREADS. 4 ALONE: lands out of the spin in a low wide stance, looking back over the shoulder to the LEFT. 5 ALONE, HIT: both hands jerked apart, tight THREADS running to the LEFT, SPARKS. 6 ALONE: stands up, one hand held out. 7 GUARD.
+4. sumi_ult_start, 6 poses. ODETTE AWAKENS. 1 takes ODETTE from the shoulder into both hands. 2 holds her in front of her face, smiles sadly. 3 touches the clockwork heart with one finger. 4 the heart shines gold, all gold lines on the doll shine. 5 lets her float up from the open hands, SPARKS. 6 ALONE: both arms thrown up and wide, chin up, eyes shining gold.
+5. sumi_ult_loop, 8 poses, all ALONE, eyes shining gold. SUMI conducts with her whole body like the leader of an orchestra. THREADS from both hands. 1 HIT: front arm whipped to the right, front lunge. 2 both arms swept back to the left, body twisted. 3 HIT: both arms flung up, on tiptoe. 4 turning on one foot, arms round her. 5 both hands high, fingers spread, as if she lifts something heavy on the threads. 6 holds it there, fists closed, leaning back. 7 HIT, the biggest: drops on one knee and pulls both fists straight down to the ground, SPARKS. 8 holding it, hair and jacket blown back.
+6. sumi_ult_end, 6 poses. 1 ALONE: still on one knee, breathing hard, eyes amber again. 2 looks up, holds out both hands. 3 ODETTE, small again, sinks into her hands. 4 holds her close. 5 stands up, sets her back on the shoulder. 6 GUARD.
+7. sumi_light_1, 5 poses. 1 GUARD, front wrist bent back. 2 stepping in, ODETTE leaping off the shoulder. 3 HIT: front hand flicked right, ODETTE flies feet first to the right at chest height, just in front of the hand, small SMEAR. 4 ODETTE pulled back in. 5 GUARD.
+8. sumi_light_2, 6 poses. 1 hips turning, back hand forward. 2 ODETTE hanging from the back hand. 3 HIT: back arm swung right, ODETTE kicks to the right at head height, SMEAR. 4 both leaning on it. 5 pulling back. 6 GUARD.
+9. sumi_light_3, 7 poses. 1 starts to turn. 2 back to the viewer, ODETTE held close. 3 coming out of the turn. 4 HIT: both arms swung right, ODETTE spinning flat like a top in front of them at chest height, long lunge, SMEAR all round the doll. 5 doll slowing down. 6 catching her. 7 GUARD.
+10. sumi_heavy, 8 poses. 1 stepping back. 2 swings ODETTE far behind her on the threads. 3 fully coiled on the back foot. 4 whole arm coming over the head, doll high above, SMEAR. 5 HIT: ODETTE brought down heel first in front on the right, SUMI in a deep lunge, big SMEAR, SPARKS. 6 holding it. 7 pulling her back up. 8 GUARD.
+11. sumi_launcher, 7 poses. 1 dropping low. 2 ODETTE crouched on the ground in front, threads slack. 3 SUMI's hand starts up. 4 HIT: arm pulled straight up, on tiptoe, ODETTE kicks straight up in front of her, one leg above her own head, tall SMEAR. 5 doll still high. 6 sinking back. 7 GUARD.
+12. sumi_low, 5 poses, CROUCHED the whole time, never standing. 1 ODETTE held in front of the knees. 2 leaning in. 3 HIT: ODETTE slides right along the floor, feet first at ankle height, small SMEAR. 4 pulling back. 5 crouched GUARD.
+13. sumi_sweep, 7 poses. 1 sinking down. 2 turning low, one hand on the ground. 3 HIT: crouched, SUMI's own long leg swept right along the floor, flat SMEAR, ODETTE holding on to her shoulder. 4 leg past, body turned. 5 crouched. 6 rising. 7 GUARD.
+14. sumi_air_light, 5 poses, all in the air, knees bent. 1 front hand pulled in. 2 ODETTE leaving the shoulder. 3 HIT: ODETTE kicks down and right on the threads, small SMEAR. 4 pulling back. 5 falling, ODETTE in her SEAT.
+15. sumi_air_heavy, 6 poses, all in the air. 1 both hands above the head, holding ODETTE by the hands. 2 body arched back. 3 starting down. 4 HIT: ODETTE swung down in front in a half circle, SUMI folded over, big SMEAR. 5 doll below the knees. 6 falling.
+16. sumi_dash_attack, 6 poses. 1 low run, ODETTE trailing behind on the threads. 2 leaning in. 3 HIT: slides right on both feet with ODETTE held out in front, spinning, small SMEAR. 4 sliding on. 5 straightening up, dust. 6 GUARD.
+17. sumi_dash, 4 poses. 1 crouched, pushing off. 2 gliding forward very low, one leg stretched behind, ODETTE holding tight. 3 one foot landing. 4 almost GUARD.
+18. sumi_walk, 6 poses. A light, elegant walk that loops, arms as in GUARD, ODETTE in her SEAT in EVERY pose. The legs change in every pose: 1 front foot reaching. 2 weight on it. 3 legs passing. 4 the other foot reaching. 5 weight on it. 6 legs passing.
+19. sumi_run, 8 poses. A run cycle that loops, leaning forward, arms low behind her, ODETTE holding on to the shoulder in EVERY pose, both feet off the ground in poses 4 and 8.
+20. sumi_block, 3 poses. 1 crossing both arms in front. 2 threads pulled tight between her two hands like a net in front of the face and chest, ODETTE ducked behind her head, knees bent. 3 the same, pushed back a little by a hit, eyes shut, SPARKS.
+21. sumi_crouch_block, 2 poses, CROUCHED low. 1 the same net of threads in front of the face. 2 pushed back, eyes shut.
+22. sumi_turn, 2 poses. 1 whole body turned to the viewer, feet crossing, NOT the guard pose. 2 nearly facing right.
+23. sumi_hurt_low, 3 poses, CROUCHED, ODETTE hanging on. 1 hit in the stomach, folded over. 2 head thrown down, eyes shut. 3 recovering.
+24. sumi_hurt_air, 4 poses, all in the air, ODETTE held against the chest. 1 hit, bent backwards, eyes shut. 2 spinning back, legs up. 3 nearly upside down. 4 falling on the back, head on the LEFT.
+25. sumi_knockback, 4 poses. 1 hit hard, feet leaving the ground. 2 sliding back to the LEFT on both feet, still facing right, body bent forward. 3 one hand on the ground to brake, dust. 4 catching balance.
+26. sumi_grabbed, 3 poses. Someone you do NOT draw holds SUMI by the collar. 1 lifted onto the toes, surprised. 2 feet off the ground, one hand at the collar, ODETTE hanging from the other. 3 struggling, eyes shut.
+27. sumi_thrown, 6 poses. 1 pulled off the feet. 2 flying flat, face up, head on the LEFT. 3 tumbling upside down. 4 hitting the ground on the back, head on the LEFT, legs in the air. 5 bouncing slightly, head on the LEFT. 6 lying flat and still on the back, head on the LEFT, eyes shut, ODETTE sitting on the ground beside her with a bowed head.
+28. sumi_getup, 4 poses. 1 lying on the back, head on the LEFT. 2 on one elbow. 3 on one knee, ODETTE pulling at her sleeve. 4 GUARD.
+29. sumi_grab_miss, 4 poses. 1 throws a loop of threads at nothing with the front hand. 2 stumbling forward. 3 catching balance, annoyed. 4 GUARD.
+30. sumi_grab_throw, 8 poses. Draw no victim. 1 stepping in, front hand reaching right at chest height. 2 hand closed round something you do NOT draw. 3 ODETTE jumps off the shoulder to the right. 4 SUMI winds threads round it with a circle of the hand. 5 turns her back to it, threads over her shoulder, pulling hard. 6 HIT: throws it over the shoulder down to the RIGHT, deep lunge, SPARKS. 7 dusts off her gloves, ODETTE climbing back. 8 GUARD.
+31. sumi_intro, 8 poses. 1 stands with a small gold and black case in both hands. 2 sets it on the ground, dust. 3 kneels, opens the lid. 4 ODETTE sits up inside it, head hanging. 5 SUMI turns a tiny gold key in the doll's back. 6 ODETTE's head comes up, the heart shines. 7 both bow together. 8 GUARD, no case.
+32. sumi_taunt, 6 poses. 1 ODETTE jumps down on SUMI's open front hand. 2 she makes a deep, elegant bow on it. 3 SUMI covers her mouth and laughs. 4 ODETTE shakes her head slowly. 5 climbs back. 6 GUARD.
+33. sumi_victory, 6 poses. 1 GUARD, breathing out. 2 sets ODETTE down on the ground in front of her. 3 takes both her small hands. 4 they turn in a dance, SUMI bent down to her. 5 lets go, both step back. 6 both bow deeply to the viewer's right, smiling.
+34. sumi_timeover, 4 poses, standing. 1 looks up, surprised. 2 lets her arms sink. 3 threads slack, ODETTE droops on the shoulder. 4 head down, one hand on ODETTE's back.
+35. odette_small, 8 poses. ONLY the doll, SMALL, the same size as in strip 1, no SUMI, no threads, wide space round her. 1 curled up in a ball, spinning. 2 the same, turned a quarter. 3 opening up, coming down feet first. 4 landed on tiptoe, facing LEFT. 5 HIT, facing LEFT: a long flat kick to the LEFT, leg straight, SMEAR. 6 standing facing RIGHT, arms crossed over the chest. 7 HIT, facing RIGHT: arms thrown wide, the heart shining, SPARKS. 8 folding together.
+36. odette_awake, 8 poses. ONLY the doll, now AWAKE and as TALL as a fighter in picture 1, full body, same white porcelain, gold lines, black dress, black hair and gold heart. Eyes OPEN and shining gold, all her gold lines shining. She dances like a prima ballerina, facing RIGHT. 1 on one tiptoe, arms round above her head. 2 HIT: a long kick to the right at chest height, SMEAR. 3 spinning, dress flat. 4 HIT: leg swung straight up, tall SMEAR. 5 on tiptoe, one hand raised high, looking up. 6 jumped high, both knees pulled up. 7 HIT, the biggest: comes down heel first in front on the right, SMEAR, many SPARKS. 8 deep bow, one leg behind her.
+
+
+=== PART B: pictures 37 to 41, FIVE BIG PICTURES, in the technique of picture 2 ===
+
+STOP drawing small sprites now. Part B has a completely different style. From part A take ONLY who they are, not the big head and not the chunky pixels.
+- The same technique as picture 2: detailed game art in pixels with FINE, small pixels. Normal proportions: a normal-sized head, a real neck, the face of a grown woman. NOT chibi.
+- Hair in many separate strands with several shades, polished porcelain with hard highlights, detailed eyes with an iris, a pupil and a light spot. Clean dark outline all the way round, also round the doll. No blur, no text, no border.
+
+37. sumi_portrait_full. Square, green background. Head, shoulders and upper chest, turned slightly RIGHT and looking right. A calm, knowing smile. ODETTE sits on her back shoulder on the LEFT, eyes closed, gold lines and heart visible. The whole bun, both gold pins and the whole doll are inside the picture with space above. The body runs off the bottom edge.
+38. sumi_portrait_hurt. Square, green background. Same size, position and angle as picture 37, but she has just lost: one eye squeezed shut, teeth gritted, bun half undone with strands over the face, dirt smudges, a torn collar. ODETTE hangs tired over the shoulder. No blood.
+39. sumi_bust_ult. Square, green background. From the waist up, in an action pose, turned slightly RIGHT, eyes shining GOLD, a wild smile. Front hand stretched out to the lower right with the fingers spread, THREADS running from every finger. ODETTE floats at the right beside her shoulder, eyes OPEN and shining gold, arms spread, heart shining. Both heads are in the TOP HALF, nothing covers SUMI's face, everything stays inside the picture.
+40. sumi_eyes_closeup. A very wide, thin banner, 4 times as wide as tall, framed like the eye banners in picture 2. An extreme close-up of ONLY SUMI's eyes, edge to edge: amber eyes with a gold shine, thin dark eyebrows, both eyes fully visible, looking RIGHT. Dusty-rose hair along the top and at both sides. No mouth, no full face, NO GREEN and NO WHITE anywhere behind her: hair and skin fill the whole banner.
+41. sumi_name_card. A very wide banner, 5 times as wide as tall, like the landscape banner at the bottom of picture 2 but a different place. The stage of a grand old empty theatre at night: heavy plum curtains, rows of dark seats, one warm spotlight, gold threads hanging from the ceiling. SUMI stands on the RIGHT, seen from the chest up, looking LEFT, ODETTE on her shoulder, both heads whole inside the picture. The left half is empty, softly lit stage.
