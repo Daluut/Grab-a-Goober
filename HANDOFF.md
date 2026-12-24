@@ -108,8 +108,7 @@ Order and state (each finished screen is one commit, pictures in `screenshots/`,
 - [ ] matchmaking box, versus and round stamps, loading and title, blank-button scan, phone pass, regression pass, MORNING_REPORT.md
 - Open: `CombatHud.Hints` has no switch in SETTINGS yet, though DECISIONS.md names one. Small text to tidy: rank rewards, long player names
 - PAUSED for fighters (the owner asked, December 24). BRAKKA is done and waits for ids: `fighter_05_new_1` to `_3` -> `Art.V2[5].New`, `pictures_05` -> `Art.Pictures[5].Id`.
-  AUREL is in (DUELS.md C189) with his new wings and moves. Still to come from the owner: strips `aurel_heavy` (8 poses) and `aurel_low` (5, crouched; the one we have is drawn standing).
-  When they come: save them in `assets/duels/source/user/aurel/`, cut them (cells in `import.json`, drop `"crouch"` from `low`; `_made.heavy` steps aside by itself), pack again, THEN upload:
+  AUREL is done too, all 33 strips (DUELS.md C189, C190), and waits for ids:
   `fighter_12_new_1` to `_3` -> `Art.V2[12].New`, `pictures_12` -> `Art.Pictures[12].Id`. Until then he keeps his old drawings.
 - The twelve designs are pictures in `docs/ui/` (principles: `docs/ui/README.md`; drawn by `tools/ui_design.py`). Built.
 - The same twelve screens as editable layers in Figma: https://www.figma.com/design/ebFb9C1Qu5SoWYpQP6hmyG
