@@ -229,7 +229,8 @@ function Profile.Clean(t)
 end
 
 -- what may be equipped: owned, the right kind, uploaded, and (club items) only while the club is active.
--- Skins: one per fighter, for that fighter only.
+-- Skins: one per fighter, for that fighter only; one held back for now (Cosmetics.SkinsOut) stays saved and is
+-- worn again once it is released (SkinOf decides what is really worn).
 function Profile.CleanEquipped(e, owned, clubActive)
 	local out = { Skins = {} }
 	if type(e) ~= "table" then
@@ -249,7 +250,7 @@ function Profile.CleanEquipped(e, owned, clubActive)
 		for _, r in ipairs(DuelConfig.Roster) do
 			local id = e.Skins[r.Name]
 			local it = DuelConfig.ShopById[id]
-			if it and it.Kind == "Skin" and DuelConfig.Roster[it.Fighter] == r and owned[id] and Cosmetics.Usable(it, clubActive) then
+			if it and it.Kind == "Skin" and DuelConfig.Roster[it.Fighter] == r and owned[id] and (Cosmetics.Usable(it, clubActive) or not Cosmetics.SkinOut(it)) then
 				out.Skins[r.Name] = id
 			end
 		end

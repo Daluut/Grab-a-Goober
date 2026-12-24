@@ -95,7 +95,7 @@ end
 function CharacterSelect.WornSkin(name)
 	local d = profile()
 	local id = d and d.Equipped and d.Equipped.Skins and d.Equipped.Skins[name]
-	return (id and id ~= "" and DuelConfig.ShopById[id]) and id or nil
+	return (id and id ~= "" and DuelConfig.Cosmetics.Uploaded(DuelConfig.ShopById[id])) and id or nil
 end
 function CharacterSelect.OwnsSkin(id)
 	local d = profile()
@@ -313,7 +313,8 @@ function CharacterSelect.Build(router, stage)
 	self.MasteryNext = Kit.text(nxt, { Name = "Next", Text = "", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.3, 0.26), Size = UDim2.fromScale(0.66, 0.48) })
 	-- SKINS: the fighter's colours (DEFAULT) and their skin, as palettes. Pressing one shows it on the fighter
 	-- in the middle; an owned one is worn at once (the server checks you own it); one not owned says where
-	-- to get it. Only skins whose art is uploaded are shown (nothing faked).
+	-- to get it. Only released skins whose art is uploaded are shown (nothing faked), and with none released
+	-- (Cosmetics.SkinsOut) the whole strip is hidden.
 	local skins = Kit.panel(stage, { Name = "Skins", Position = UDim2.fromScale(0.035, 0.82), Size = UDim2.fromScale(0.42, 0.07) })
 	Kit.text(skins, { Name = "Head", Text = "SKINS", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.025, 0.3), Size = UDim2.fromScale(0.12, 0.4) })
 	self.Swatches = {}
@@ -839,6 +840,7 @@ function CharacterSelect.Build(router, stage)
 
 	-- SKINS: what the strip shows for the fighter under the cursor, and the fighter in the middle in it
 	function self:ShowSkins()
+		skins.Visible = #DuelConfig.Cosmetics.SkinsOut > 0
 		local r = Roster[self.Cursor]
 		local worn = r and CharacterSelect.WornSkin(r.Name)
 		local skin = r and CharacterSelect.SkinFor(self.Cursor, self.SkinView or worn)

@@ -70,7 +70,8 @@ def cut(src):
         share[k].append(b)
         sofar += len(b)
     assert sum(map(len, share)) == len(blocks)
-    return [head + close] + [boot(src) + shared + "".join(s) + close for s in share]
+    # (the later sections test the skins themselves, so there they are all released; the first part starts as shipped)
+    return [head + close] + [boot(src) + "releaseSkins(true)\n" + shared + "".join(s) + close for s in share]
 
 
 def main():

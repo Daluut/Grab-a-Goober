@@ -112,6 +112,11 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - `python3 tools/duel_balance.py <luau>` plays CPU against CPU and writes `docs/BALANCE.md` (about a minute). `DuelConfig.Trim` is each fighter's damage multiplier from it; ability numbers are in `Abilities.lua`.
 - It shows how the CPU does with each fighter, not how good players do. Real win rates: the MatchSeconds event above.
 
+## Skins are held back until after the public release
+- `Cosmetics.SkinsOut` (`duels/shared/Cosmetics.lua`) lists the skins that are out. It is EMPTY: no SKINS strip on CHARACTERS (PC and phone), no SKINS tab, nothing in the LOCKER, the server neither sells nor wears one. Anything a player already owns stays in their save.
+- To release a batch: make the art again from the fighters' CURRENT drawings (`tools/skin_sheets.py`; the 17 uploaded palette sheets come from the FIRST drawings), upload, put the new ids in each skin's `Sheets`, add the skin Ids to `SkinsOut`.
+- Season 1 has skins on its tracks (free tier 40, premium 1, 25, 50). The season is off; release those four, or swap those tiers, before you date it. PREMIUM is not sold while they are held back.
+
 ## Signature skins (Phase 18, Part 27)
 - 17 designs in `duels/shared/SkinDesigns.lua`, none drawn: never shown or sold until their sheet has an id. Prompts `docs/skins/`, packing `tools/skin_art.py`.
 - A skin may colour its sparks and trail (`Fx`); one the player wears wins. The Legendary extras (own projectiles, intro, ultimate art, sounds) are only described in `Extra`: they need art first.

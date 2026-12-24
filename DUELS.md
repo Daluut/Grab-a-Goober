@@ -236,3 +236,4 @@ progression, extra arenas or menus until this mode is finished.
 | C174 | SEIRYU's uploaded ids set: 4 sheets and the big pictures |
 | C175 | SEIRYU's bio says he; the VS CPU test waits for a CPU ultimate to finish |
 | C176 | Cutscenes can't be skipped any more (button, keys and server message gone); VESPER's 5 big pictures packed |
+| C177 | Skins held back until after the public release (Cosmetics.SkinsOut, empty): no strip on CHARACTERS, no shop tab, never sold or worn; what players own stays saved; the shop's kind line reads on phones |

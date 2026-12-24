@@ -164,7 +164,7 @@ local function preview()
 	ui.Kind.Text = "TIER " .. lv .. "  /  " .. (track == "Premium" and "PREMIUM" or "FREE") .. (kind and "  /  " .. kind.Label or "")
 	ui.Kind.TextColor3 = track == "Premium" and C.Gold or C.Cyan
 	local st = stateOf(lv, track)
-	ui.State.Text = it and not COS.Uploaded(it) and "ITS COLOURS ARE NOT UPLOADED YET: SHOWN IN THE FIGHTER'S OWN"
+	ui.State.Text = it and not COS.Uploaded(it) and "THIS SKIN IS NOT OUT YET: SHOWN IN THE FIGHTER'S OWN COLOURS"
 		or st == "claimed" and "YOURS" or st == "claim" and "PRESS IT TO CLAIM" or st == "premium" and "ON THE PREMIUM TRACK" or st == "tier" and "REACH TIER " .. lv .. " TO CLAIM IT" or ""
 	ui.State.TextColor3 = st == "claim" and C.Gold or C.Dim
 end

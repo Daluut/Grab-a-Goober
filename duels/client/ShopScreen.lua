@@ -277,7 +277,7 @@ local function raw(key)
 	end
 	local out = {}
 	for _, it in ipairs(SHOP.Items) do
-		if kinds[it.Kind] and (key == "Locker" and owns(it) or key ~= "Locker" and listed(it)) then
+		if kinds[it.Kind] and (it.Kind ~= "Skin" or COS.SkinOut(it)) and (key == "Locker" and owns(it) or key ~= "Locker" and listed(it)) then
 			table.insert(out, itemEntry(it))
 		end
 	end
@@ -815,6 +815,9 @@ refresh = function()
 		local kindLabel, lines = describe(sel)
 		local line, label, color, on = status(sel)
 		local tier = sel.Item and ShopScreen.TierOf(sel.Item)
+		if sel.Item and Kit.Compact() then -- (a phone: the short name, so the line stays big enough to read)
+			kindLabel = COS.Kinds[sel.Item.Kind].Plural
+		end
 		ui.PanelName.Text = sel.Name
 		ui.PanelKind.Text = kindLabel .. (tier and ("  /  " .. tier.Name) or "")
 		ui.PanelKind.TextColor3 = tier and tier.Color or C.Gold
@@ -965,6 +968,9 @@ function ShopScreen.Build(r, stage, remote)
 		end
 		local i = table.find(list, ShopScreen.Chip) or 1
 		ShopScreen.Chip = list[i % #list + 1]
+		if ShopScreen.Chip == "Skin" and #COS.SkinsOut == 0 then -- (no skins released yet)
+			ShopScreen.Chip = list[(i + 1) % #list + 1]
+		end
 		UISound.Play("Move")
 		refresh()
 	end)

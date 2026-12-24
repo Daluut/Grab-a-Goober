@@ -94,7 +94,7 @@ end
 -- a skin's own sheets (the same layout, recoloured by tools/skin_sheets.py) when every one is uploaded
 local function skinSheets(n, skinId, count)
 	local it = type(skinId) == "string" and skinId ~= "" and DuelConfig.ShopById and DuelConfig.ShopById[skinId]
-	if not (it and it.Kind == "Skin" and it.Fighter == n and type(it.Sheets) == "table" and #it.Sheets >= count) then
+	if not (it and it.Kind == "Skin" and it.Fighter == n and DuelConfig.Cosmetics.SkinOut(it) and type(it.Sheets) == "table" and #it.Sheets >= count) then
 		return nil
 	end
 	for i = 1, count do

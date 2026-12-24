@@ -2323,6 +2323,11 @@ Cosmetics.Categories = {
 	{ Key = "Emotes", Label = "EMOTES", Icon = "Wave", Kinds = { "Emote" } },
 	{ Key = "Profile", Label = "PROFILE COSMETICS", Icon = "Profile", Kinds = { "Banner", "Border", "Title" } },
 }
+-- SKINS OUT: the character skins players can see, buy and wear, by Id. EMPTY until after the public release: no
+-- SKINS strip on CHARACTERS, no SKINS tab in the shop, nobody wears one. What somebody already owns stays saved.
+-- TO RELEASE A BATCH: make the art again from the fighter's current drawings (the palette sheets below were made
+-- from the first drawings), put the new image ids in Sheets, then add the Ids here: { "SkinKage", "SkinKodi" }
+Cosmetics.SkinsOut = {}
 -- FEATURED: hand-picked, in this order (anything not on sale or not uploaded is skipped)
 Cosmetics.Featured = { "BundleStorm", "SkinKodi", "VictoryFireworks", "TrailComet", "UltGold", "VictoryLanterns", "EmoteFire", "BorderDragon", "SkinAurel", "BundleNight" }
 
@@ -2606,10 +2611,18 @@ function Cosmetics.SkinFx(it, kind)
 	return it ~= nil and it.Kind == "Skin" and type(it.Fx) == "table" and it.Fx[kind] or nil
 end
 
--- a skin is real only once every one of its sheets is uploaded
+-- is this skin released (Cosmetics.SkinsOut)?
+function Cosmetics.SkinOut(it)
+	return it ~= nil and table.find(Cosmetics.SkinsOut, it.Id) ~= nil
+end
+
+-- a skin is real only once it is released and every one of its sheets is uploaded
 function Cosmetics.Uploaded(it)
 	if not it or it.Kind ~= "Skin" then
 		return it ~= nil
+	end
+	if not Cosmetics.SkinOut(it) then
+		return false
 	end
 	if type(it.Sheets) ~= "table" or #it.Sheets == 0 then
 		return false
@@ -8334,7 +8347,7 @@ end
 -- a skin's own sheets (the same layout, recoloured by tools/skin_sheets.py) when every one is uploaded
 local function skinSheets(n, skinId, count)
 	local it = type(skinId) == "string" and skinId ~= "" and DuelConfig.ShopById and DuelConfig.ShopById[skinId]
-	if not (it and it.Kind == "Skin" and it.Fighter == n and type(it.Sheets) == "table" and #it.Sheets >= count) then
+	if not (it and it.Kind == "Skin" and it.Fighter == n and DuelConfig.Cosmetics.SkinOut(it) and type(it.Sheets) == "table" and #it.Sheets >= count) then
 		return nil
 	end
 	for i = 1, count do
@@ -15633,7 +15646,8 @@ function Profile.Clean(t)
 end
 
 -- what may be equipped: owned, the right kind, uploaded, and (club items) only while the club is active.
--- Skins: one per fighter, for that fighter only.
+-- Skins: one per fighter, for that fighter only; one held back for now (Cosmetics.SkinsOut) stays saved and is
+-- worn again once it is released (SkinOf decides what is really worn).
 function Profile.CleanEquipped(e, owned, clubActive)
 	local out = { Skins = {} }
 	if type(e) ~= "table" then
@@ -15653,7 +15667,7 @@ function Profile.CleanEquipped(e, owned, clubActive)
 		for _, r in ipairs(DuelConfig.Roster) do
 			local id = e.Skins[r.Name]
 			local it = DuelConfig.ShopById[id]
-			if it and it.Kind == "Skin" and DuelConfig.Roster[it.Fighter] == r and owned[id] and Cosmetics.Usable(it, clubActive) then
+			if it and it.Kind == "Skin" and DuelConfig.Roster[it.Fighter] == r and owned[id] and (Cosmetics.Usable(it, clubActive) or not Cosmetics.SkinOut(it)) then
 				out.Skins[r.Name] = id
 			end
 		end
@@ -20888,7 +20902,7 @@ end
 function CharacterSelect.WornSkin(name)
 	local d = profile()
 	local id = d and d.Equipped and d.Equipped.Skins and d.Equipped.Skins[name]
-	return (id and id ~= "" and DuelConfig.ShopById[id]) and id or nil
+	return (id and id ~= "" and DuelConfig.Cosmetics.Uploaded(DuelConfig.ShopById[id])) and id or nil
 end
 function CharacterSelect.OwnsSkin(id)
 	local d = profile()
@@ -21106,7 +21120,8 @@ function CharacterSelect.Build(router, stage)
 	self.MasteryNext = Kit.text(nxt, { Name = "Next", Text = "", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.3, 0.26), Size = UDim2.fromScale(0.66, 0.48) })
 	-- SKINS: the fighter's colours (DEFAULT) and their skin, as palettes. Pressing one shows it on the fighter
 	-- in the middle; an owned one is worn at once (the server checks you own it); one not owned says where
-	-- to get it. Only skins whose art is uploaded are shown (nothing faked).
+	-- to get it. Only released skins whose art is uploaded are shown (nothing faked), and with none released
+	-- (Cosmetics.SkinsOut) the whole strip is hidden.
 	local skins = Kit.panel(stage, { Name = "Skins", Position = UDim2.fromScale(0.035, 0.82), Size = UDim2.fromScale(0.42, 0.07) })
 	Kit.text(skins, { Name = "Head", Text = "SKINS", TextColor3 = C.Cyan, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.025, 0.3), Size = UDim2.fromScale(0.12, 0.4) })
 	self.Swatches = {}
@@ -21632,6 +21647,7 @@ function CharacterSelect.Build(router, stage)
 
 	-- SKINS: what the strip shows for the fighter under the cursor, and the fighter in the middle in it
 	function self:ShowSkins()
+		skins.Visible = #DuelConfig.Cosmetics.SkinsOut > 0
 		local r = Roster[self.Cursor]
 		local worn = r and CharacterSelect.WornSkin(r.Name)
 		local skin = r and CharacterSelect.SkinFor(self.Cursor, self.SkinView or worn)
@@ -37902,7 +37918,7 @@ local function preview()
 	ui.Kind.Text = "TIER " .. lv .. "  /  " .. (track == "Premium" and "PREMIUM" or "FREE") .. (kind and "  /  " .. kind.Label or "")
 	ui.Kind.TextColor3 = track == "Premium" and C.Gold or C.Cyan
 	local st = stateOf(lv, track)
-	ui.State.Text = it and not COS.Uploaded(it) and "ITS COLOURS ARE NOT UPLOADED YET: SHOWN IN THE FIGHTER'S OWN"
+	ui.State.Text = it and not COS.Uploaded(it) and "THIS SKIN IS NOT OUT YET: SHOWN IN THE FIGHTER'S OWN COLOURS"
 		or st == "claimed" and "YOURS" or st == "claim" and "PRESS IT TO CLAIM" or st == "premium" and "ON THE PREMIUM TRACK" or st == "tier" and "REACH TIER " .. lv .. " TO CLAIM IT" or ""
 	ui.State.TextColor3 = st == "claim" and C.Gold or C.Dim
 end
@@ -39172,7 +39188,7 @@ local function raw(key)
 	end
 	local out = {}
 	for _, it in ipairs(SHOP.Items) do
-		if kinds[it.Kind] and (key == "Locker" and owns(it) or key ~= "Locker" and listed(it)) then
+		if kinds[it.Kind] and (it.Kind ~= "Skin" or COS.SkinOut(it)) and (key == "Locker" and owns(it) or key ~= "Locker" and listed(it)) then
 			table.insert(out, itemEntry(it))
 		end
 	end
@@ -39710,6 +39726,9 @@ refresh = function()
 		local kindLabel, lines = describe(sel)
 		local line, label, color, on = status(sel)
 		local tier = sel.Item and ShopScreen.TierOf(sel.Item)
+		if sel.Item and Kit.Compact() then -- (a phone: the short name, so the line stays big enough to read)
+			kindLabel = COS.Kinds[sel.Item.Kind].Plural
+		end
 		ui.PanelName.Text = sel.Name
 		ui.PanelKind.Text = kindLabel .. (tier and ("  /  " .. tier.Name) or "")
 		ui.PanelKind.TextColor3 = tier and tier.Color or C.Gold
@@ -39860,6 +39879,9 @@ function ShopScreen.Build(r, stage, remote)
 		end
 		local i = table.find(list, ShopScreen.Chip) or 1
 		ShopScreen.Chip = list[i % #list + 1]
+		if ShopScreen.Chip == "Skin" and #COS.SkinsOut == 0 then -- (no skins released yet)
+			ShopScreen.Chip = list[(i + 1) % #list + 1]
+		end
 		UISound.Play("Move")
 		refresh()
 	end)
@@ -44543,6 +44565,17 @@ r1.CFrame = E.CFrame.new(1, DuelConfig.RootHeight(), 0.7)
 E.__STEP(1 / 30)
 check(r1.Position.Z == 0, "client keeps its body on the 2D plane")
 errors("input")
+-- every skin released (or none, as the game ships): the skin code keeps being tested while they are held back
+local function releaseSkins(on)
+	local C = DuelConfig.Cosmetics
+	table.clear(C.SkinsOut)
+	for _, it in ipairs(C.Items) do
+		if on and it.Kind == "Skin" then
+			table.insert(C.SkinsOut, it.Id)
+		end
+	end
+	env.require(RS.Duels.SpriteSet).Reset()
+end
 
 -- MENUS
 local Menu = env.require(cfolder.Menu)
@@ -45176,7 +45209,7 @@ local function shopIds()
 end
 check(gui.Shop.Visible and shop.TopBar.Purse.Coins.Text == tostring(START) and shop.TopBar.Purse.CoinName.Text == "CLASH COINS", "SHOP opens with your CLASH COINS")
 check(not shop.Tab_ROBUX.Visible and not shop:FindFirstChild("Tab_VIP") and not shop:FindFirstChild("Tab_COINS"), "no Robux product set up: no ROBUX STORE (nothing fake)")
-check(shop.Tab_SKINS.Visible, "the skin art is uploaded: CHARACTER SKINS are in the shop")
+check(#DuelConfig.Cosmetics.SkinsOut == 0 and not shop.Tab_SKINS.Visible, "no skins released before the public release: no CHARACTER SKINS in the shop")
 check(shop.Tab_FEATURED.Visible and shop.Tab_WEAPON.Visible and shop.Tab_VICTORY.Visible and shop.Tab_EMOTES.Visible and shop.Tab_PROFILE.Visible and shop.Tab_LOCKER.Visible, "the cosmetic categories and the LOCKER")
 check(ShopScreen.Tab == "Featured" and #ShopScreen.Entries() > 0 and shop.Card1.Visible, "FEATURED opens first, with cards")
 for _, e in ipairs(ShopScreen.Entries()) do
@@ -45332,8 +45365,8 @@ click(shop.Btn_WEAR)
 E.__STEP(0.1)
 check(Profile.Get(p1).Equipped.Banner == first.Id, "WEAR: the loadout goes back on")
 click(shop.Btn_KIND)
-check(ShopScreen.Chip == "Skin" and shop.Btn_KIND.Text:find("SKINS", 1, true), "the LOCKER's kind button cycles through the kinds")
-for _ = 1, 10 do -- (ALL + 10 kinds: the intros were retired in C74)
+check(ShopScreen.Chip == "Trail" and shop.Btn_KIND.Text:find("TRAIL", 1, true), "the LOCKER's kind button cycles through the kinds, past the skins that are not out")
+for _ = 1, 9 do -- (ALL + the 9 kinds left while no skins are out)
 	click(shop.Btn_KIND)
 end
 check(ShopScreen.Chip == "All", "and back to ALL")
@@ -45498,6 +45531,36 @@ check(gui.Select.Visible and Menu.Current == "Select", "CHARACTER SELECT opens")
 do -- SKINS on CHARACTERS: the palette strip shows the fighter's skin, previews it on the fighter in the middle
 	-- and wears it when it is yours (Net "Equip"); the roster tile wears it too
 	local CSm = env.require(cfolder.CharacterSelect)
+	check(not ss.Skins.Visible, "no skins released: no SKINS strip on CHARACTERS")
+	do -- an owner from before: nothing old is shown or worn, nothing is lost
+		local d = Profile.Get(p1)
+		local own, worn = d.Owned.SkinVolt, d.Equipped.Skins.VOLT
+		d.Owned.SkinVolt, d.Equipped.Skins.VOLT = true, "SkinVolt"
+		send(p1, "GetProfile")
+		E.__STEP(0.1)
+		sel:SetCursor(2)
+		E.__STEP(0.6)
+		check(Profile.SkinOf(p1, "VOLT") == "" and CSm.WornSkin("VOLT") == nil and sel.Fighter.Skin == nil and sel.Tiles[2].Face.Skin == nil, "a held-back skin somebody wore: the fighter in their own colours")
+		check(Profile.CleanEquipped(d.Equipped, d.Owned, false).Skins.VOLT == "SkinVolt" and d.Owned.SkinVolt, "it stays theirs in the save")
+		ShopScreen.Tab, ShopScreen.Chip = "Locker", "All"
+		local shown = 0
+		for _, e in ipairs(ShopScreen.Entries()) do
+			shown += e.Item and e.Item.Kind == "Skin" and 1 or 0
+		end
+		check(shown == 0, "and it is not in the LOCKER")
+		check(env.require(RS.Duels.SpriteSet).For(2, "SkinVolt") == env.require(RS.Duels.SpriteSet).For(2), "its old sheets are never drawn")
+		local coins = d.Coins
+		d.Coins = 5000
+		send(p1, "Buy", "SkinKodi")
+		check(not d.Owned.SkinKodi and d.Coins == 5000, "the server sells no held-back skin")
+		send(p1, "Equip", "SkinVolt")
+		d.Coins = coins
+		d.Owned.SkinVolt, d.Equipped.Skins.VOLT = own, worn
+	end
+	releaseSkins(true) -- (from here on the skins themselves are tested)
+	send(p1, "GetProfile")
+	E.__STEP(0.1)
+	check(ss.Skins.Visible, "a batch released: the strip is back")
 	local skin
 	for _, it in ipairs(DuelConfig.Shop.Items) do
 		if it.Kind == "Skin" and DuelConfig.Cosmetics.Uploaded(it) then
@@ -52044,6 +52107,7 @@ do
 	local UC, K, pg = env.require(cfolder.UiCheck), env.require(cfolder.UIKit), p1.PlayerGui
 	local TCp, ConfirmP, ReportP, TutP, RankP = env.require(cfolder.TouchControls), env.require(cfolder.Confirm), env.require(cfolder.ReportScreen), env.require(cfolder.TutorialPrompt), env.require(cfolder.RankView)
 	local touchWas = K.TouchOnly
+	releaseSkins(false) -- (as the game ships)
 	K.TouchOnly = function()
 		return true
 	end
@@ -52329,6 +52393,7 @@ do
 	for i = 1, math.min(#bad, 12) do
 		print("  " .. bad[i])
 	end
+	releaseSkins(true)
 	check(looks >= 45 and #bad == 0, "phones: every screen, window and fight view reads and presses well (" .. looks .. " looks, " .. #bad .. " problems)")
 	-- a window made large again: everything goes back
 	K.TouchOnly = touchWas

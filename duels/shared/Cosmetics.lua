@@ -67,6 +67,11 @@ Cosmetics.Categories = {
 	{ Key = "Emotes", Label = "EMOTES", Icon = "Wave", Kinds = { "Emote" } },
 	{ Key = "Profile", Label = "PROFILE COSMETICS", Icon = "Profile", Kinds = { "Banner", "Border", "Title" } },
 }
+-- SKINS OUT: the character skins players can see, buy and wear, by Id. EMPTY until after the public release: no
+-- SKINS strip on CHARACTERS, no SKINS tab in the shop, nobody wears one. What somebody already owns stays saved.
+-- TO RELEASE A BATCH: make the art again from the fighter's current drawings (the palette sheets below were made
+-- from the first drawings), put the new image ids in Sheets, then add the Ids here: { "SkinKage", "SkinKodi" }
+Cosmetics.SkinsOut = {}
 -- FEATURED: hand-picked, in this order (anything not on sale or not uploaded is skipped)
 Cosmetics.Featured = { "BundleStorm", "SkinKodi", "VictoryFireworks", "TrailComet", "UltGold", "VictoryLanterns", "EmoteFire", "BorderDragon", "SkinAurel", "BundleNight" }
 
@@ -350,10 +355,18 @@ function Cosmetics.SkinFx(it, kind)
 	return it ~= nil and it.Kind == "Skin" and type(it.Fx) == "table" and it.Fx[kind] or nil
 end
 
--- a skin is real only once every one of its sheets is uploaded
+-- is this skin released (Cosmetics.SkinsOut)?
+function Cosmetics.SkinOut(it)
+	return it ~= nil and table.find(Cosmetics.SkinsOut, it.Id) ~= nil
+end
+
+-- a skin is real only once it is released and every one of its sheets is uploaded
 function Cosmetics.Uploaded(it)
 	if not it or it.Kind ~= "Skin" then
 		return it ~= nil
+	end
+	if not Cosmetics.SkinOut(it) then
+		return false
 	end
 	if type(it.Sheets) ~= "table" or #it.Sheets == 0 then
 		return false
