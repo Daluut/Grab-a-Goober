@@ -22,6 +22,7 @@
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Track = require(script.Parent:WaitForChild("Track"))
 
 local Party = {}
 local P = DuelConfig.Party
@@ -132,6 +133,7 @@ function Party.Join(p, code)
 	Party.Leave(p)
 	add(pt, p)
 	note(pt, p.DisplayName:upper() .. " JOINED", p)
+	Track.PartyJoined(p)
 	send(pt)
 	return true
 end
@@ -185,6 +187,7 @@ function Party.Invite(p, userId)
 	invites[target][pt.Code] = os.clock() + P.InviteTime
 	net:FireClient(target, "PartyInvite", { Code = pt.Code, From = p.DisplayName, Plan = pt.Plan, Mode = pt.Mode })
 	net:FireClient(p, "PartyNote", "INVITE SENT TO " .. target.DisplayName:upper())
+	Track.Invited(p, target)
 	return true
 end
 
@@ -195,6 +198,7 @@ function Party.Answer(p, code, yes)
 		return false
 	end
 	list[code] = nil
+	Track.InviteAnswer(p, os.clock() > t and "Expired" or yes and "Accepted" or "Declined")
 	if not yes or os.clock() > t then
 		return false
 	end
@@ -398,6 +402,9 @@ function Party.PlayerRemoving(p)
 end
 
 function Party.Init(remote, matchManager)
+	Track.Duo = function(p)
+		return of[p] ~= nil and #of[p].Members > 1
+	end
 	net, MM = remote, matchManager
 end
 

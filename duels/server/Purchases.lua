@@ -36,6 +36,7 @@ local Purchases = { Retries = 3, Backoff = 2, SeasonRefund = 800 }
 local PRODUCTS = DuelConfig.Products
 local Cosmetics = DuelConfig.Cosmetics
 local Season = require(script.Parent:WaitForChild("Season"))
+local Track = require(script.Parent:WaitForChild("Track"))
 
 function Purchases.ProductOf(productId)
 	if type(productId) ~= "number" or productId <= 0 then
@@ -159,10 +160,17 @@ function Purchases.ProcessReceipt(receipt)
 	if kind == "season" or kind == "skip" then
 		Season.Ensure(player) -- the profile is on this season before premium is set
 	end
+	local key = kind == "item" and entry.Robux.Key or entry.Key
+	local new = false -- (the same receipt can come again: counted once)
 	local res = Profile.Receipt(player, tostring(receipt.PurchaseId), function(d)
+		new = true
+		Track.Paid(player, key)
 		grant(player, entry, kind, d)
 	end)
 	if res == "granted" then
+		if new then
+			Track.Granted(player, key, kind, receipt.CurrencySpent)
+		end
 		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
 	return NOT_YET
@@ -260,14 +268,27 @@ function Purchases.Init()
 	-- bought: Roblox's own server-side event says so, so grant now (an ownership check right after a purchase
 	-- can still answer from an old cache)
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, bought)
-		if not bought then
-			return
-		end
 		for _, pass in ipairs(PRODUCTS.Passes) do
 			if (tonumber(pass.Id) or 0) > 0 and pass.Id == passId then
-				Profile.SetPass(player, pass.Key, true)
+				if bought then
+					Profile.SetPass(player, pass.Key, true)
+					Track.Paid(player, pass.Key)
+					Track.Granted(player, pass.Key, "pass", 0) -- (Roblox does not say what a pass was sold for)
+				else
+					Track.PromptCancelled(player, pass.Key)
+				end
 			end
 		end
+	end)
+	-- a product's window closed without buying (only counted: what was bought comes as a receipt)
+	pcall(function()
+		MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId, productId, bought)
+			local player = not bought and Players:GetPlayerByUserId(userId)
+			local entry, kind = Purchases.ProductOf(productId)
+			if player and entry then
+				Track.PromptCancelled(player, kind == "item" and entry.Robux.Key or entry.Key)
+			end
+		end)
 	end)
 end
 

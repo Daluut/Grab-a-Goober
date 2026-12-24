@@ -18,7 +18,7 @@
 	Pool(player) -> "" | "Low" (only meet inside their pool), Delay(player) -> seconds before they are paired,
 	Start(mode, seats) -> true when the match started, Dodged(player, mode), Cross (Duels.CrossServer, optional)
 ]]
-local Analytics = require(script.Parent:WaitForChild("Analytics"))
+local Track = require(script.Parent:WaitForChild("Track"))
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 local RS = game:GetService("ReplicatedStorage")
@@ -119,7 +119,7 @@ function Matchmaker.Leave(player, why)
 	end
 	local f = t.Found and found[t]
 	drop(t)
-	Analytics.Event(player, "QueueSeconds", math.floor(now() - t.At), t.Mode.Id, "Left")
+	Track.QueueLeft(player, t.Mode.Id, now() - t.At)
 	for _, p in ipairs(t.Players) do
 		if p ~= player then
 			note(p, player.DisplayName:upper() .. (why or " LEFT THE QUEUE"))
@@ -166,7 +166,7 @@ local function seatsOf(teams, size)
 end
 Matchmaker.SeatsOf = seatsOf
 
-local function announce(teams)
+local function announce(teams, cpu)
 	local all = {}
 	for team = 1, 2 do
 		for _, t in ipairs(teams[team] or {}) do
@@ -178,6 +178,9 @@ local function announce(teams)
 		t.Found = true
 		found[t] = f
 		show(t, true)
+		for _, p in ipairs(t.Players) do
+			(cpu and Track.QueueCpu or Track.Found)(p, t.Mode.Id, now() - t.At)
+		end
 	end
 	return f
 end
@@ -193,13 +196,7 @@ local function start(f)
 			hooks.Cross.Withdraw(t)
 		end
 	end
-	local waited = now()
 	local ok = hooks.Start(mode, seats)
-	for _, t in ipairs(ok and f.All or {}) do
-		for _, p in ipairs(t.Players) do
-			Analytics.Event(p, "QueueSeconds", math.floor(waited - t.At), mode.Id, "Found")
-		end
-	end
 	if not ok then -- every arena is in use: back in line, same waiting time
 		for _, t in ipairs(f.All) do
 			table.insert(queues[mode.Id], t)
@@ -217,7 +214,7 @@ function Matchmaker.FillCpu(player)
 	if not t or t.Found or t.Mode.Ranked or now() - t.At < Modes.CpuAfter then
 		return false
 	end
-	announce({ { t }, {} })
+	announce({ { t }, {} }, true)
 	return true
 end
 

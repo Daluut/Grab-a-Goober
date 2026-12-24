@@ -25,7 +25,7 @@
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
-local Analytics = require(script.Parent:WaitForChild("Analytics"))
+local Track = require(script.Parent:WaitForChild("Track"))
 
 local Cosmetics = DuelConfig.Cosmetics
 local Season = { Now = os.time }
@@ -125,7 +125,7 @@ function Season.AddXp(player, xp)
 	local after = Cosmetics.SeasonLevel(s.Xp, S)
 	if after > before then
 		send(player, { Kind = "Season", Level = after, Before = before })
-		Analytics.Event(player, "SeasonTier", after, s.Premium and "Premium" or "Free")
+		Track.Tier(player, before, after)
 	end
 end
 

@@ -26,6 +26,7 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
 local Input = require(script.Parent:WaitForChild("Input"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
@@ -610,6 +611,9 @@ function CharacterSelect.Build(router, stage)
 	-- what move i does, under the cards (nil: their rival stands there)
 	function self:ShowSaying(i)
 		self.PreviewSlot = i or 0
+		if i then
+			UiTrack.Step("Select", "MoveRead")
+		end
 		local row = i and self.AbilityRows[i]
 		local mv = row and row.Kind and Moves.Get(row.Kind)
 		for k, rw in ipairs(self.AbilityRows) do
@@ -626,6 +630,9 @@ function CharacterSelect.Build(router, stage)
 	function self:SetCursor(n, silent)
 		n = math.clamp(n, 1, slots)
 		local changed = n ~= self.Cursor or not self.Shown
+		if changed and not silent and not self.Rolling then
+			UiTrack.Step("Select", "Browsed")
+		end
 		self.Cursor = n
 		for i, t in ipairs(self.Tiles) do
 			local on = i == n
@@ -747,7 +754,7 @@ function CharacterSelect.Build(router, stage)
 		end
 	end
 
-	function self:Confirm()
+	function self:Confirm(random)
 		if router.Current ~= "Select" or self.Locked then
 			return
 		end
@@ -772,6 +779,7 @@ function CharacterSelect.Build(router, stage)
 			return
 		end
 		self.Locked = true
+		UiTrack.Step("Select", "Locked", random and "Yes" or "No")
 		UISound.Play("Confirm")
 		-- picked before the last fighter had slid out: the one you picked stands there now, never the one before
 		if self.Fighter.Fighter ~= n or (self.Fighter.Skin or nil) ~= (self.SkinView or nil) then
@@ -927,8 +935,10 @@ function CharacterSelect.Build(router, stage)
 		if router.Current ~= "Select" or self.Locked or self.Intent == "choose" then
 			return
 		end
+		self.Rolling = true -- (the dice moved the cursor, not the player: UiTrack)
 		self:SetCursor(math.random(1, #Roster))
-		self:Confirm()
+		self.Rolling = nil
+		self:Confirm(true)
 	end
 
 	function self:Back()
@@ -948,6 +958,7 @@ function CharacterSelect.Build(router, stage)
 	end
 
 	function self:OnShow(intent)
+		UiTrack.Step("Select", "Opened")
 		self.Intent = intent or "choose"
 		self.Title.Text = self.Intent == "choose" and "CHARACTERS" or "SELECT YOUR FIGHTER"
 		local browse = self.Intent == "choose"

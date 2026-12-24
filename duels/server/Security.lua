@@ -12,7 +12,7 @@
 	must be, in range, one of a known set, strings short.
 
 	Security.Allow(player, msg) -> bool     Security.Forget(player)     Security.Dropped(player) -> count
-	Security.Group(msg) -> "Combat" | "Menu" | "Default"
+	Security.Group(msg) -> "Combat" | "Menu" | "Ui" | "Default"
 	Validate.Int(v, lo, hi)  Validate.Num(v, lo, hi)  Validate.Str(v, max)  Validate.OneOf(v, set)  Validate.Dir(v)
 	Security.Mover: Watch(model) Forget(model) Trust(model) Step(dt)   the speed check on player-moved bodies
 ]]
@@ -29,7 +29,7 @@ local GROUPS = {
 	TutorialSkip = "Menu", SaveLoadout = "Menu", UseLoadout = "Menu", Emote = "Menu", SeasonClaim = "Menu", SeasonClaimAll = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", TrainSwap = "Menu", Board = "Menu", BoardHide = "Menu", Reroll = "Menu",
 	PartyCreate = "Menu", PartyJoin = "Menu", PartyLeave = "Menu", PartyInvite = "Menu", PartyAnswer = "Menu", PartyTeam = "Menu",
 	PartyMode = "Menu", PartyPlan = "Menu", PartyFighter = "Menu", PartyKick = "Menu", PartyStart = "Menu", PartyMap = "Menu",
-	Admin = "Menu", Report = "Menu", Feedback = "Menu",
+	Ui = "Ui", Admin = "Menu", Report = "Menu", Feedback = "Menu",
 }
 
 function Security.Group(msg)

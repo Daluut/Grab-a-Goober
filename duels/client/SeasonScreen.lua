@@ -25,6 +25,7 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local ShopScreen = require(script.Parent:WaitForChild("ShopScreen"))
@@ -280,6 +281,7 @@ function SeasonScreen.Select(lv, track, quiet)
 	SeasonScreen.Tier, SeasonScreen.Track = math.clamp(lv, 1, S.Levels), track
 	if not quiet then
 		UISound.Play("Move")
+		UiTrack.Step("BattlePass", "Previewed")
 	end
 	local V = seen()
 	if lv - 1 < SeasonScreen.X or lv > SeasonScreen.X + V then
@@ -440,6 +442,9 @@ function SeasonScreen.Build(r, stage, remote)
 	ui.Premium.Activated:Connect(function()
 		if COS.PremiumOnSale(S) then
 			UISound.Play("Select")
+			UiTrack.Step("BattlePass", "BuyPressed")
+			UiTrack.Step("Robux", "BuyPressed", S.PremiumProduct.Key)
+			UiTrack.Step("Robux", "PromptShown", S.PremiumProduct.Key)
 			MarketplaceService:PromptProductPurchase(Players.LocalPlayer, S.PremiumProduct.Id) -- Roblox's own confirm; the server grants
 		end
 	end)
@@ -449,6 +454,8 @@ function SeasonScreen.Build(r, stage, remote)
 		local id = tonumber(S.TierSkip.Id) or 0
 		if id > 0 then
 			UISound.Play("Select")
+			UiTrack.Step("Robux", "BuyPressed", S.TierSkip.Key)
+			UiTrack.Step("Robux", "PromptShown", S.TierSkip.Key)
 			MarketplaceService:PromptProductPurchase(Players.LocalPlayer, id)
 		end
 	end)
@@ -569,6 +576,12 @@ function SeasonScreen.Build(r, stage, remote)
 	function self:OnShow()
 		ui.Open = true
 		ui.Shown = nil
+		UiTrack.Step("BattlePass", "Opened")
+		UiTrack.Step("Missions", "Viewed")
+		if COS.PremiumOnSale(S) and not (season() or {}).Premium then
+			UiTrack.Step("BattlePass", "PremiumShown")
+			UiTrack.Step("Robux", "Shown", S.PremiumProduct.Key)
+		end
 		-- open on the first reward waiting, else on the next one to reach
 		local s = season()
 		local level = s and COS.SeasonLevel(s.Xp, S) or 0

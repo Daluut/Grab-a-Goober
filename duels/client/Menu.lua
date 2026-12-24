@@ -66,6 +66,7 @@ local FeedbackScreen = require(script.Parent:WaitForChild("FeedbackScreen"))
 local RewardBox = require(script.Parent:WaitForChild("RewardBox"))
 local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
 local PlayScreen = require(script.Parent:WaitForChild("PlayScreen"))
+local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
 local Mobile = require(script.Parent:WaitForChild("Mobile"))
 for _, page in ipairs({ "MobileHome", "MobilePlay", "MobileSelect" }) do -- (each registers itself with Mobile)
 	require(script.Parent:WaitForChild(page))
@@ -445,6 +446,9 @@ local function buildGame()
 	row("HITBOXES: OFF", function(b)
 		TrainingPanel.Hitboxes = not TrainingPanel.Hitboxes
 		b.Label.Text = "HITBOXES: " .. (TrainingPanel.Hitboxes and "ON" or "OFF")
+		if TrainingPanel.Hitboxes then
+			UiTrack.Step("Training", "HitboxesOn")
+		end
 	end, "partner").Name = "Btn_HITBOXES"
 	row("CONTROLS", function()
 		Menu.ReturnTo = "Game"
@@ -458,7 +462,7 @@ local function buildGame()
 	end)
 	row("REPORT A PLAYER", function()
 		Menu.Pause(false, true)
-		ReportScreen.Show()
+		ReportScreen.Show("Pause")
 	end, "online").Name = "Btn_REPORT"
 	row("LEAVE TUTORIAL", function()
 		Menu.Pause(false)
@@ -741,12 +745,21 @@ function Menu.NextMatch(modeId)
 	net:FireServer("Queue", modeId, Menu.Chosen)
 end
 
+-- is something still over the menus (the loading lantern, the title, the wipe into the menu)?
+function Menu.Covered()
+	return LoadGate.Busy or TitleScreen.Playing or BootTransition.Playing or not gui.Enabled
+end
+
 function Menu.ToHome(sure)
 	local cost = not sure and Menu.LeaveCost()
 	if cost then
 		Confirm.Ask({ Title = "LEAVE THE MATCH?", Text = cost, Yes = "LEAVE", No = "KEEP FIGHTING" }, function()
 			Menu.ToHome(true)
+		end, function()
+			UiTrack.Step("Leave", "Stayed", MatchLink.Get("Mode", ""))
 		end)
+		UiTrack.Step("Leave", "Pressed", MatchLink.Get("Mode", ""))
+		UiTrack.Step("Leave", "Warned", MatchLink.Get("Mode", ""))
 		return
 	end
 	Tutorial.Stop()
@@ -782,6 +795,7 @@ function Menu.Init(remote)
 		end
 	end
 	Menu.Chosen = player:GetAttribute("Fighter") or Menu.Chosen
+	UiTrack.Init(pg, net)
 	gui = Kit.make("ScreenGui", { Name = "DuelMenu", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 10 }, pg)
 	-- PHONES AND TABLETS: landscape only (sideways either way, following the device), and the menu kept inside
 	-- the safe area, clear of the camera notch and of Roblox's top-bar buttons (Kit.Whole). A desktop keeps the
@@ -880,6 +894,8 @@ function Menu.Init(remote)
 			AdminPanel.Review(a)
 		elseif msg == "FeedbackList" then
 			AdminPanel.Feedback(a)
+		elseif msg == "Stats" then
+			AdminPanel.StatsData(a)
 		elseif msg == "Removed" and type(a) == "string" then -- taken out of a match for being away
 			Menu.Go("Main")
 			Confirm.Ask({ Title = "YOU WERE AWAY", Text = a, Yes = "OK", No = false })
@@ -991,6 +1007,7 @@ function Menu.Init(remote)
 			CombatHud.Keys.Visible = not CombatHud.Touch and (not d or (d.Wins or 0) + (d.Losses or 0) < 2)
 		end
 		Cutscene.Gui().Enabled = Menu.Current == "Game"
+		UiTrack.Run(now, Menu)
 		QueueBox.Step()
 		if not FxPool.Ready() then -- the fight's effects are made while the menus are up, a few a frame
 			FxPool.Warm()
@@ -1031,8 +1048,10 @@ function Menu.Init(remote)
 	-- starts again as the wipe begins
 	gui.Enabled = false
 	local function title()
+		UiTrack.Step("Onboarding", "Loaded")
 		TitleScreen.Play(pg, function()
 			gui.Enabled = true
+			UiTrack.Step("Onboarding", "TitlePassed")
 			if not TitleScreen.WasSeen then -- (next time: the short one)
 				TitleScreen.Seen(true)
 				net:FireServer("SeenTitle")

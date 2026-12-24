@@ -311,6 +311,9 @@ local function land(attacker, victim, face, info)
 		if vs.CanParry and now - (vs.BlockAt or -math.huge) <= C.Parry.Window then
 			vs.Parried = true
 			victim:SetAttribute("ParryAt", DuelConfig.Now())
+			if hooks.OnParry then
+				hooks.OnParry(victim)
+			end
 			addMeter(victim, C.Parry.Meter)
 			if not info.Shot and C.Parry.Stun > 0 then
 				as.Token += 1

@@ -14,6 +14,7 @@ local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
 
 local BoardScreen = { Tab = DuelConfig.Online.Boards[1].Id, Friends = false, Page = 1, Data = {} }
 local C = Kit.C
@@ -110,6 +111,9 @@ function BoardScreen.Apply(t)
 	if type(t) == "table" and type(t.Id) == "string" then
 		BoardScreen.Data[t.Id .. (t.Friends and "/F" or "")] = t
 		refresh()
+		if t.MyRank and router and router.Current == "Boards" and t.Id == BoardScreen.Tab then
+			UiTrack.Step("Board", "OwnRowSeen", t.Id)
+		end
 	end
 end
 
@@ -147,6 +151,7 @@ function BoardScreen.Build(r, stage, remote)
 	for i, b in ipairs(DuelConfig.Online.Boards) do
 		ui.Tabs[b.Id] = button("Tab_" .. b.Id, b.Name, 0.025 + (i - 1) * 0.95 / n, 0.03, 0.95 / n - 0.008, 0.085, C.Plum, function()
 			UISound.Play("Select")
+			UiTrack.Step("Board", "TabChanged", b.Id)
 			ask(b.Id, BoardScreen.Friends)
 		end)
 	end
@@ -220,6 +225,7 @@ function BoardScreen.Build(r, stage, remote)
 	refresh()
 	local self = {}
 	function self:OnShow()
+		UiTrack.Step("Board", "Opened")
 		ask(BoardScreen.Tab, BoardScreen.Friends)
 	end
 	function self:OnKey(k)

@@ -26,6 +26,7 @@ local MemoryStoreService = game:GetService("MemoryStoreService")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Modes = require(RS.Duels:WaitForChild("Modes"))
+local Track = require(script.Parent:WaitForChild("Track"))
 local X = Modes.Cross
 
 local Cross = { Busy = {}, Host = nil }
@@ -126,6 +127,7 @@ local function follow(t, id)
 	end
 	t.Away = true
 	for _, p in ipairs(t.Players) do
+		Track.Found(p, t.Mode.Id, DuelConfig.Now() - t.At, true)
 		p:SetAttribute("QueueFound", true)
 	end
 	if not Cross.Teleport(t.Players, { ReservedServerId = id }, { m = id }) then
@@ -315,6 +317,7 @@ function Cross.Arrive(player, id)
 	for _, s in ipairs(h.Rec.Seats) do
 		if s.U == player.UserId then
 			h.Here[player.UserId] = player
+			Track.ServerReady(player, h.Mode.Id)
 			player:SetAttribute("Queue", h.Mode.Id)
 			player:SetAttribute("QueueAt", h.At)
 			player:SetAttribute("QueueFound", true)

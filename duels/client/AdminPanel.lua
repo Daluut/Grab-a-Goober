@@ -12,6 +12,7 @@
 	  SEASON   SEASON TEST (Studio only: runs the season now), +SEASON XP, PREMIUM ON / OFF, RESET
 	  REVIEW   players several others reported: read the reports and each match's short log, then clear them or ban
 	  FEEDBACK what players wrote on the FEEDBACK screen, newest first (Duels.Feedback)
+	  STATS    today in numbers, every server together: modes, fighters, maps, funnels (Duels.Insights; read only)
 	AdminPanel.Build(playerGui, net, shop)   AdminPanel.Apply(profile)   AdminPanel.Open(on)   AdminPanel.Page(name)
 	AdminPanel.Result(t)   AdminPanel.Rows() (tests: the buttons of the open page)
 ]]
@@ -29,7 +30,7 @@ local PRODUCTS = DuelConfig.Products
 local SLATE = Color3.fromRGB(88, 84, 122)
 local GREEN = Color3.fromRGB(64, 186, 84)
 local PURPLE = Color3.fromRGB(150, 90, 236)
-local PAGES = { "Coins", "Items", "Robux", "Passes", "Season", "Review", "Feedback" }
+local PAGES = { "Coins", "Items", "Robux", "Passes", "Season", "Review", "Feedback", "Stats" }
 local ui = {}
 local net, shop
 
@@ -299,6 +300,122 @@ function AdminPanel.Review(t)
 	end
 end
 
+-- STATS: today's numbers from the server (Duels.Insights): read only. MODE picks whose fighters are shown
+local AnalyticsConfig = require(RS.Duels:WaitForChild("AnalyticsConfig"))
+local FUNNELS = { { "Onboarding", "FIRST VISIT" }, { "Tutorial", "TUTORIAL" }, { "Match", "ONLINE MATCH" }, { "Shop", "SHOP" }, { "Robux", "ROBUX PURCHASES" }, { "Group", "GROUP JOIN" } }
+local STAT_MODES = { "All", "Casual1", "Casual2", "Ranked1", "Ranked2", "Cpu", "Arcade", "Private", "Training" }
+AdminPanel.StatsMode = "All"
+
+local function percent(a, b)
+	return b > 0 and math.floor(a / b * 100 + 0.5) or 0
+end
+
+-- a line with a bar: part = how much of it is filled (0..1)
+local function bar(title, value, part, color)
+	local f = row(#ui.Rows + 1, title, nil, {})
+	local track = Kit.make("Frame", { Name = "Track", BackgroundColor3 = C.Ink, BorderSizePixel = 0, Position = UDim2.fromScale(0.42, 0.28), Size = UDim2.fromScale(0.36, 0.44) }, f)
+	Kit.make("Frame", { Name = "Fill", BackgroundColor3 = color or C.Gold, BorderSizePixel = 0, Size = UDim2.fromScale(math.clamp(part, 0, 1), 1) }, track)
+	f.Title.Size = UDim2.new(0.4, -8, 0.5, 0)
+	f.Title.Position = UDim2.new(0, 8, 0.25, 0)
+	stroke(Kit.text(f, { Name = "Value", Text = value, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.79, 0.25), Size = UDim2.fromScale(0.2, 0.5) }))
+end
+
+-- the totals of one kind: "P/Casual1/KAGE" -> sums by the last part (mode "All" = every mode)
+local function sums(today, kind, mode)
+	local out, all = {}, 0
+	for key, n in pairs(today) do
+		local parts = string.split(key, "/")
+		if parts[1] == kind and type(n) == "number" and (not parts[3] or mode == nil or mode == "All" or parts[2] == mode) then
+			local name = parts[#parts]
+			out[name] = (out[name] or 0) + n
+			all += n
+		end
+	end
+	local list = {}
+	for name, n in pairs(out) do
+		table.insert(list, { Name = name, N = n })
+	end
+	table.sort(list, function(a, b)
+		return a.N > b.N or (a.N == b.N and a.Name < b.Name)
+	end)
+	return list, all, out
+end
+
+local function head(title, sub)
+	row(#ui.Rows + 1, title, sub, {}).Title.TextColor3 = C.Gold
+end
+
+function BUILD.Stats()
+	local s = AdminPanel.Stats
+	local live = s and s.Server or {}
+	row(1, s and string.format("NOW ON THIS SERVER: %d PLAYERS, %d MATCHES, %d IN LINE", live.Players or 0, live.Matches or 0, live.Queue or 0) or "TODAY'S NUMBERS", s and (s.Shared and "BELOW: TODAY, EVERY SERVER TOGETHER (UTC DAY)" or "THE SHARED NUMBERS ARE NOT ANSWERING: ONLY THIS SERVER IS SHOWN") or "READ ONLY, A MINUTE OLD AT MOST", {
+		{ Name = "LOAD", Label = s and "RELOAD" or "LOAD", Color = GREEN, Fn = function()
+			AdminPanel.AskedAt = os.clock()
+			send("Stats")
+		end },
+	})
+	if not s then
+		return
+	end
+	local today = type(s.Today) == "table" and s.Today or {}
+	local modes, matches = sums(today, "G")
+	head("MODES: " .. matches .. " MATCHES", "SHARE OF ALL MATCHES")
+	local _, _, wait = sums(today, "Q")
+	local _, _, found = sums(today, "q")
+	for _, m in ipairs(modes) do
+		bar(m.Name:upper(), percent(m.N, matches) .. "%", m.N / matches, C.Cyan)
+	end
+	for _, name in ipairs({ "Casual1", "Casual2", "Ranked1", "Ranked2" }) do
+		if (found[name] or 0) > 0 then
+			row(#ui.Rows + 1, name:upper() .. ": " .. math.floor((wait[name] or 0) / found[name] + 0.5) .. " S IN LINE ON AVERAGE", nil, {})
+		end
+	end
+	local picks, picked = sums(today, "P", AdminPanel.StatsMode)
+	local _, _, played = sums(today, "N", AdminPanel.StatsMode)
+	local _, _, won = sums(today, "W", AdminPanel.StatsMode)
+	row(#ui.Rows + 1, "FIGHTERS: " .. AdminPanel.StatsMode:upper(), "PICKED % AND WON %, MOST PICKED FIRST", { { Name = "MODE", Label = "MODE", Color = PURPLE, Fn = function()
+		local i = table.find(STAT_MODES, AdminPanel.StatsMode) or 0
+		AdminPanel.StatsMode = STAT_MODES[i % #STAT_MODES + 1]
+		UISound.Play("Select")
+		AdminPanel.Refresh()
+	end } }).Title.TextColor3 = C.Gold
+	for _, p in ipairs(picks) do
+		bar(p.Name, percent(p.N, picked) .. "% / " .. ((played[p.Name] or 0) > 0 and percent(won[p.Name] or 0, played[p.Name]) .. "% W" or "-"), p.N / picks[1].N, C.Gold)
+	end
+	local maps, seen = sums(today, "M")
+	head("MAPS", "SHARE OF ALL MATCHES")
+	for _, m in ipairs(maps) do
+		bar(m.Name:upper(), percent(m.N, seen) .. "%", m.N / maps[1].N, C.Cyan)
+	end
+	for _, f in ipairs(FUNNELS) do
+		local steps = AnalyticsConfig.Funnels[f[1]].Steps
+		local first = tonumber(today["F/" .. f[1] .. "/1"]) or 0
+		head(f[2] .. ": " .. first .. " STARTED", "HOW MANY OF THEM GOT TO EACH STEP TODAY")
+		for i = 2, #steps do
+			local n = tonumber(today["F/" .. f[1] .. "/" .. i]) or 0
+			if first > 0 then
+				bar(i .. " " .. steps[i]:gsub("(%l)(%u)", "%1 %2"):upper(), percent(n, first) .. "%", n / first, GREEN)
+			end
+		end
+	end
+	head("LEFT, REPORTED, PENALTIES", "TODAY")
+	for _, k in ipairs({ { "L", "LEFT A MATCH: " }, { "R", "REPORTS: " }, { "X", "PENALTY: " } }) do
+		local list, all = sums(today, k[1])
+		for _, e in ipairs(list) do
+			bar(k[2] .. e.Name:upper(), tostring(e.N), e.N / all, C.Red)
+		end
+	end
+end
+
+function AdminPanel.StatsData(t)
+	if type(t) == "table" then
+		AdminPanel.Stats = t
+		if AdminPanel.Current == "Stats" and AdminPanel.Shown then
+			AdminPanel.Refresh()
+		end
+	end
+end
+
 -- FEEDBACK: pages of messages from the server (Duels.Feedback), newest first
 local function ago(t)
 	local s = math.max(0, os.time() - (tonumber(t) or 0))
@@ -462,7 +579,13 @@ function AdminPanel.Build(pg, remote, shopScreen)
 		seat()
 	end)
 	seat()
-	AdminPanel.Seat = seat
+	AdminPanel.Seat = function(screen, tab)
+		seat(screen, tab)
+		if AdminPanel.Shown and AdminPanel.Current == "Stats" and AdminPanel.Stats and me:GetAttribute("Admin") == true and os.clock() - (AdminPanel.AskedAt or 0) >= 60 then
+			AdminPanel.AskedAt = os.clock()
+			net:FireServer("Admin", "Stats") -- (open: asked for again every minute)
+		end
+	end
 	local function who()
 		seat()
 		if me:GetAttribute("Admin") ~= true then
@@ -481,7 +604,7 @@ function AdminPanel.Build(pg, remote, shopScreen)
 	end)
 	ui.Tabs = {}
 	for i, name in ipairs(PAGES) do
-		local b = button(box, "Tab_" .. name:upper(), name:upper(), { Position = UDim2.fromScale(0.03 + (i - 1) * 0.135, 0.11), Size = UDim2.fromScale(0.13, 0.06) }, SLATE)
+		local b = button(box, "Tab_" .. name:upper(), name:upper(), { Position = UDim2.fromScale(0.03 + (i - 1) * 0.1181, 0.11), Size = UDim2.fromScale(0.1133, 0.06) }, SLATE)
 		b.Activated:Connect(function()
 			AdminPanel.Page(name)
 		end)

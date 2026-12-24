@@ -12,6 +12,7 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
 
 local ProgressScreen = { Data = nil }
 local C = Kit.C
@@ -257,6 +258,7 @@ function ProgressScreen.Build(r, stage, remote)
 	refresh()
 	local self = {}
 	function self:OnShow()
+		UiTrack.Step("Missions", "Viewed")
 		ui.Season.Visible = DuelConfig.Cosmetics.SeasonActive(os.time())
 		refresh()
 	end

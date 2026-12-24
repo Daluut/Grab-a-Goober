@@ -8369,7 +8369,7 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 	E.__STEP(0.3)
 end
 
-do -- PARTY on screen: PLAY > PARTY, create, a friend joins, 2V2 with a CPU seat, START, back to the lobby
+do -- NEEDS THE SECTION ABOVE: PARTY on screen: PLAY > PARTY, create, a friend joins, 2V2 with a CPU seat, START, back to the lobby
 	local PartyC = env.require(cfolder.PartyScreen)
 	local PartyS = env.require(sfolder.Party)
 	local friend = addPlayer("Buddy", 990)
@@ -9055,57 +9055,582 @@ do
 	E.__STEP(1)
 end
 
--- ANALYTICS (brief part 23): what players do is counted for Roblox's dashboard; counts only, nothing about the person
+-- ANALYTICS (C204): every funnel in order, once, with the right words; nothing a client says can fake a win, a
+-- purchase or a reward; nothing personal is ever sent; a broken service never reaches the game
 do
-	local An = env.require(sfolder.Analytics)
+	local An, Tr, Ins = env.require(sfolder.Analytics), env.require(sfolder.Track), env.require(sfolder.Insights)
+	local AC, MM, Purch = env.require(RS.Duels.AnalyticsConfig), env.require(sfolder.MatchManager), env.require(sfolder.Purchases)
+	local PR, ProfileM, RD, Md = DuelConfig.Products, env.require(sfolder.Profile), DuelConfig.Rounds, env.require(RS.Duels.Modes)
 	local sink, got = An.Sink, {}
-	An.Sink = function(player, kind, name, value, fields)
-		table.insert(got, { P = player, Kind = kind, Name = name, Value = value, F = fields or {} })
+	An.PerMinute = 1e6
+	An.Sink = function(player, kind, ...)
+		table.insert(got, { P = player, Kind = kind, A = { ... } })
 	end
-	local function last(name)
-		for i = #got, 1, -1 do
-			if got[i].Name == name then
-				return got[i]
+	local F1, F2, F3 = "CustomField01", "CustomField02", "CustomField03"
+	local function words(e)
+		local w = e.A[#e.A]
+		return type(w) == "table" and w or {}
+	end
+	-- the steps of a funnel one player went through, as "1 2 3"; its sessions and first words
+	local function path(p, name, field, is)
+		local out, ids, first, idOf = {}, {}, nil, {}
+		for _, e in ipairs(got) do
+			if e.P == p and (name == "Onboarding" and e.Kind == "Onboarding" or e.Kind == "Funnel" and e.A[1] == name) then
+				local id = name == "Onboarding" and "one" or e.A[2]
+				if not idOf[id] and (not field or words(e)[field] == is) then
+					idOf[id] = true
+					table.insert(ids, id)
+					first = first or words(e)
+				end
+				if idOf[id] then
+					table.insert(out, name == "Onboarding" and e.A[1] or e.A[3])
+				end
+			end
+		end
+		return table.concat(out, " "), ids, first or {}
+	end
+	local function flowPath(p, name)
+		local out = {}
+		for _, e in ipairs(got) do
+			if e.P == p and e.Kind == "Event" and e.A[1] == "FlowStep" and words(e)[F1] == name then
+				table.insert(out, words(e)[F2]:match("^%d+"))
+			end
+		end
+		return table.concat(out, " ")
+	end
+	local function events(p, name)
+		local out = {}
+		for _, e in ipairs(got) do
+			if (p == nil or e.P == p) and e.Kind == "Event" and e.A[1] == name then
+				table.insert(out, { V = e.A[2], W = words(e) })
+			end
+		end
+		return out
+	end
+	local function coins(p)
+		local out = {}
+		for _, e in ipairs(got) do
+			if e.P == p and e.Kind == "Economy" then
+				table.insert(out, { Flow = e.A[1].Name, Cur = e.A[2], N = e.A[3], After = e.A[4], Why = e.A[5], Item = e.A[6] })
+			end
+		end
+		return out
+	end
+	local function ui(p, t)
+		send(p, "Ui", t)
+		E.__STEP(0.6)
+	end
+	local function near(inst)
+		local o, y = inst.OriginX, DuelConfig.Arena.FloorY + DuelConfig.RootHeight()
+		for slot = 1, 2 do
+			local b = inst.Match.hooks.Body(slot)
+			b.HumanoidRootPart.CFrame = E.CFrame.new(o + (slot == 1 and 0 or 2), y, 0)
+		end
+	end
+	local function bell(inst)
+		local n = 0
+		while inst.Match:Phase() ~= "fight" and inst.Match:Phase() ~= "over" and n < 200 do
+			E.__STEP(0.1)
+			n += 1
+		end
+		E.__STEP(1.1)
+	end
+	local function win(inst, slot, p) -- slot (a real player) takes the match with real blows
+		for _ = 1, 4 do
+			bell(inst)
+			if inst.Match:Phase() ~= "fight" then
+				break
+			end
+			near(inst)
+			local foe = inst.Match.hooks.Body(3 - slot)
+			foe:SetAttribute("Health", 3)
+			send(p, "Attack", slot == 1 and 1 or -1)
+			E.__STEP(RD.KoTime + 0.4)
+		end
+		return inst.Match:Phase() == "over"
+	end
+
+	-- the list itself keeps to Roblox's limits
+	local nf, ne = 0, 0
+	for name, f in pairs(AC.Funnels) do
+		nf += 1
+		for _, c in ipairs(f.Client or {}) do
+			check(table.find(f.Steps, c) ~= nil, "analytics: " .. name .. " " .. c .. " is a step")
+		end
+		check(#f.Fields <= 3 and #f.Steps <= 100, "analytics: " .. name .. " keeps to Roblox's limits")
+	end
+	local combos, biggest = 0, ""
+	for name, lists in pairs(AC.Events) do
+		ne += 1
+		local n = 1
+		for _, l in ipairs(lists) do
+			check(type(AC.Lists[l]) == "table", "analytics: " .. name .. "'s words come from a list (" .. l .. ")")
+			n *= #AC.Lists[l]
+		end
+		if n > combos and name ~= "FlowStep" and name ~= "ClientError" and name ~= "ButtonClicked" then
+			combos, biggest = n, name
+		end
+	end
+	check(nf == 10 and ne <= 100, "analytics: 10 funnels (Roblox's most) and " .. ne .. " events of 100")
+	check(combos <= 8000, "analytics: at most " .. combos .. " combinations of words (" .. biggest .. "), Roblox groups the rest after 8000")
+
+	-- a new player's first visit
+	local a = addPlayer("Counted Alice", 97701)
+	local b = addPlayer("Counted Bob", 97702)
+	E.__STEP(0.5)
+	check(path(a, "Onboarding") == "", "analytics: the first step waits for the device")
+	ui(a, { D = { "Phone", "Touch", 390 }, F = { { "Onboarding", "Loaded" }, { "Onboarding", "TitlePassed" }, { "Onboarding", "HomeShown" }, { "Session", "HomeShown" } } })
+	local at, _, w = path(a, "Onboarding")
+	check(at == "1 2 3 4" and w[F1] == "Phone Touch New", "analytics: a new player's first four steps, in order, with who they are (" .. at .. ")")
+	local di = events(a, "DeviceInfo")[1]
+	check(di and di.W[F1] == "Phone" and di.W[F3] == "under 480", "analytics: DeviceInfo")
+	E.__STEP(Tr.Wait + 0.5)
+	at, _, w = path(b, "Onboarding")
+	check(at == "1" and w[F1] == "Unknown", "analytics: no word from their screen: counted after " .. Tr.Wait .. " s")
+	ui(b, { D = { "Desktop", "Keyboard", 1080 } })
+
+	-- the tutorial, step by step as Lessons tells it
+	send(a, "Tutorial", 1)
+	E.__STEP(0.5)
+	for i, st in ipairs(env.require(RS.Duels.TutorialConfig).Steps) do
+		if i > 1 then -- (the first began by itself)
+			Tr.Tutorial(a, st.Id)
+		end
+	end
+	Tr.Tutorial(a, "Done")
+	Tr.Tutorial(a, "Done")
+	check(path(a, "Onboarding") == "1 2 3 4 5 6 7 8 9 10 11", "analytics: the tutorial's steps follow in the first-visit funnel")
+	at, _, w = path(a, "Tutorial")
+	check(at == "1 2 3 4 5 6 7" and w[F2] == "Yes", "analytics: the TUTORIAL funnel, marked as a first time (" .. at .. ", " .. tostring(w[F2]) .. ")")
+	send(b, "TutorialSkip")
+	check(#events(b, "TutorialSkipped") == 1 and events(b, "TutorialSkipped")[1].W[F1] == "Prompt", "analytics: a skip says where")
+	send(a, "Leave")
+	E.__STEP(DuelConfig.PickCooldown + 0.6)
+	check(#events(a, "FighterPicked") == 0, "analytics: the tutorial picks no fighter")
+
+	-- ONLINE, two players: the whole funnel
+	local function queue(mode, na, nb)
+		forgive()
+		ui(a, { F = { { "Session", "PlayOpened" }, { "Match", "ModePicked", mode }, { "Select", "Opened" }, { "Select", "Browsed" }, { "Select", "Locked", "Yes" } } })
+		send(a, "Queue", mode, na)
+		E.__STEP(1.2)
+		send(b, "Queue", mode, nb)
+		E.__STEP(Md.Tick + Md.FoundTime + 0.4)
+		return MM.Of(a)
+	end
+	local inst = queue("Casual1", 1, 2)
+	check(inst and inst.Kind == "online" and MM.Of(b) == inst, "analytics: a real 1V1 to count")
+	local sa = a:GetAttribute("Slot")
+	bell(inst)
+	near(inst)
+	send(a, "Throw", sa == 1 and 1 or -1)
+	E.__STEP(2.5)
+	near(inst)
+	a.Character:SetAttribute("Meter", DuelConfig.Combat.MeterMax)
+	send(a, "Ultimate", sa == 1 and 1 or -1)
+	E.__STEP(5)
+	near(inst)
+	send(a, "Special", 1, sa == 1 and 1 or -1)
+	E.__STEP(1.5)
+	check(win(inst, sa, a), "analytics: the 1V1 is over")
+	send(a, "Rematch")
+	at, _, w = path(a, "Match")
+	check(at == "1 2 3 4 5 6 7 8 9" and w[F1] == "Phone Touch New" and w[F2] == "Casual1" and w[F3] == "Solo", "analytics: ONLINE MATCH, all nine steps once and in order (" .. at .. ")")
+	check(path(b, "Match") == "1 2 3 4 5 6 7 8", "analytics: the other one: the same, without playing again (" .. path(b, "Match") .. ")")
+	at = path(a, "Onboarding")
+	check(at == "1 2 3 4 5 6 7 8 9 10 11 12 13 14", "analytics: first fighter, first match, first match finished (" .. at .. ")")
+	check(#events(a, "FirstWin") == 1 and events(a, "FirstWin")[1].V == 1, "analytics: their first win, in match 1")
+	check(path(a, "Session") == "1 2 3 4", "analytics: the visit: joined, home, PLAY, a match")
+	check(flowPath(a, "Select") == "1 2 4", "analytics: CHARACTER SELECT")
+	local fp = events(a, "FighterPicked")
+	check(#fp == 1 and fp[1].W[F1] == DuelConfig.Roster[1].Name and fp[1].W[F2] == "Casual1" and fp[1].W[F3] == "Yes", "analytics: FighterPicked, by the dice")
+	local mf = events(nil, "MatchFinished")
+	check(#mf == 1 and mf[1].W[F1] == "Casual1" and mf[1].W[F3] == "KO", "analytics: MatchFinished once for the match, not once a player")
+	check(#events(a, "FighterResult") == 1 and events(a, "FighterResult")[1].W[F3] == "Win" and events(b, "FighterResult")[1].W[F3] == "Loss", "analytics: FighterResult for each")
+	local st = {}
+	for _, e in ipairs(events(a, "MatchStat")) do
+		st[e.W[F1]] = e.V
+	end
+	check(st.GrabsTried == 1 and st.GrabsLanded == 1 and st.UltimatesUsed == 1 and st.UltimatesLanded == 1 and st.Damage > 0, string.format("analytics: one total of each a match (grab %s of %s, ultimate %s of %s, damage %s)", tostring(st.GrabsLanded), tostring(st.GrabsTried), tostring(st.UltimatesLanded), tostring(st.UltimatesUsed), tostring(st.Damage)))
+	check(#events(a, "AbilityUse") == 3 and #events(a, "MatchStat") == 7, "analytics: totals only, never a hit at a time")
+	check(#events(a, "FighterMatchup") == 0, "analytics: matchups are for ranked only")
+	local sum, down = 0, ProfileM.Get(a).Coins
+	for _, c in ipairs(coins(a)) do
+		sum += c.Flow == "Source" and c.N or -c.N
+	end
+	check(sum == down - DuelConfig.Shop.StartCoins and coins(a)[#coins(a)].After <= down, "analytics: the coins counted add up to what they really got (" .. sum .. ")")
+	send(a, "Leave")
+	send(b, "Leave")
+	E.__STEP(0.6)
+	check(#events(b, "Rematch") == 1 and events(b, "Rematch")[1].W[F2] == "No", "analytics: no rematch is an answer too")
+
+	-- LEAVING a running match, and what it cost
+	inst = queue("Casual1", 1, 2)
+	bell(inst)
+	ui(b, { F = { { "Leave", "Pressed", "Casual1" }, { "Leave", "Warned", "Casual1" } } })
+	send(b, "Leave")
+	E.__STEP(0.3)
+	local lv = events(b, "Leave")
+	check(#lv == 1 and lv[1].W[F1] == "Casual1" and lv[1].W[F2] == "Round" and lv[1].W[F3] == "Yes", "analytics: Leave: the mode, the moment, and that it cost them")
+	check(flowPath(b, "Leave") == "1 2 4", "analytics: LEAVE WARNING: pressed, warned, left anyway")
+	check(#events(b, "PenaltyApplied") == 1 and events(b, "PenaltyApplied")[1].W[F1] == "Leave", "analytics: PenaltyApplied")
+	check(events(nil, "MatchFinished")[2].W[F3] == "Leave", "analytics: a match someone left ended by leaving")
+	send(a, "Leave")
+	E.__STEP(0.6)
+	ProfileM.Get(b).Fair.Score = 71
+	Tr.Penalty(b, "Leave", "Casual1", 71, 61, 0)
+	Tr.Penalty(b, "Leave", "Casual1", 61, 51, 0)
+	check(#events(b, "BehaviourScoreBand") == 1 and events(b, "BehaviourScoreBand")[1].W[F1] == "50-70", "analytics: the behaviour score, only when it crosses 70 or 50")
+
+	-- the line: left, and CPU fighters taken
+	forgive()
+	send(b, "Queue", "Casual1", 2)
+	E.__STEP(12)
+	send(b, "Leave")
+	local qc = events(b, "QueueCancelled")
+	check(#qc == 1 and qc[1].V >= 11 and qc[1].W[F2] == "10-30s", "analytics: QueueCancelled, with how long they waited")
+	check(#events(b, "QueueTime") == 2 and events(b, "QueueTime")[1].W[F2] == "0-10s", "analytics: QueueTime when a match was found")
+	E.__STEP(0.6)
+
+	-- RANKED: the season's journey
+	ui(a, { F = { { "Ranked", "LockedSeen" } } })
+	for _, p in ipairs({ a, b }) do
+		ProfileM.Get(p).TutorialDone, ProfileM.Get(p).Prog.Xp = true, 100000
+	end
+	inst = queue("Ranked1", 3, 4)
+	check(inst and inst.Ranked and win(inst, a:GetAttribute("Slot"), a), "analytics: a ranked match")
+	at, _, w = path(a, "Ranked", F2, "Ranked1")
+	check(at == "1 2 3" and w[F2] == "Ranked1", "analytics: RANKED: locked, unlocked, the first placement (" .. at .. ")")
+	check(#events(a, "FighterMatchup") == 1 and events(a, "FighterMatchup")[1].W[F1] == DuelConfig.Roster[3].Name .. "_" .. DuelConfig.Roster[4].Name, "analytics: the matchup, for ranked")
+	local r1 = ProfileM.Get(a).Rank.One
+	for i = 3, 0, -1 do
+		r1.Placed = i
+		Tr.Ranked(a, Md.Get("Ranked1"), { Revealed = i == 0 })
+	end
+	r1.Rp = env.require(RS.Duels.RankConfig).PlaceMax
+	for _, tier in ipairs(env.require(RS.Duels.RankConfig).Tiers) do
+		r1.Rp = tier.Rp or tier.From or tier.At or r1.Rp
+	end
+	Tr.Ranked(a, Md.Get("Ranked1"), { Up = true })
+	at = path(a, "Ranked", F2, "Ranked1")
+	check(at:find("^1 2 3 4 5 6 7 8 9") ~= nil and select(2, at:gsub("%d+", "")) <= 11, "analytics: five placements, a rank, a promotion (" .. at .. ")")
+	send(a, "Leave")
+	send(b, "Leave")
+	E.__STEP(0.6)
+
+	-- 2V2: a party of two and two alone
+	local PartyS = env.require(sfolder.Party)
+	local c, d = addPlayer("Counted Cleo", 97703), addPlayer("Counted Dan", 97704)
+	for _, p in ipairs({ c, d }) do
+		ui(p, { D = { "Tablet", "Touch", 800 } })
+	end
+	send(c, "PartyCreate")
+	send(c, "PartyInvite", 97704)
+	check(flowPath(c, "Party") == "1" and flowPath(d, "Party") == "2", "analytics: PARTY: an invite sent, and received")
+	send(d, "PartyAnswer", PartyS.Of(c).Code, true)
+	forgive()
+	send(c, "PartyQueue", "Casual2")
+	send(a, "Queue", "Casual2", 3)
+	send(b, "Queue", "Casual2", 4)
+	E.__STEP(Md.Tick + Md.FoundTime + 0.4)
+	inst = MM.Of(c)
+	check(inst and inst.Size == 4 and MM.Of(a) == inst, "analytics: a real 2V2 to count")
+	bell(inst)
+	inst.Match:Forfeit(DuelConfig.TeamOf(c:GetAttribute("Slot")))
+	E.__STEP(1)
+	at, _, w = path(c, "Match")
+	check(at == "1 2 3 4 5 6 7 8" and w[F2] == "Casual2" and w[F3] == "Duo", "analytics: 2V2 with a friend: the funnel, marked Duo (" .. at .. ")")
+	at, _, w = path(a, "Match", F2, "Casual2")
+	check(at == "1 2 3 4 5 6 7 8" and w[F3] == "Solo", "analytics: 2V2 alone: Solo")
+	check(flowPath(d, "Party") == "2 3 4 5 6", "analytics: PARTY: accepted, joined, in line together, a match together (" .. flowPath(d, "Party") .. ")")
+	check(#events(nil, "FriendInvite") == 2, "analytics: FriendInvite sent and accepted")
+	for _, p in ipairs({ a, b, c, d }) do
+		send(p, "Leave")
+	end
+	send(d, "PartyLeave")
+	send(c, "PartyLeave")
+	E.__STEP(0.6)
+
+	-- VS CPU, ARCADE, TRAINING
+	send(b, "VsCpu", 2, "Easy", 3, "OldWood")
+	inst = MM.Of(b)
+	env.require(sfolder.Sparring).SetMode(MM.Cpu(inst), "stand")
+	check(win(inst, 1, b) and flowPath(b, "VsCpu") == "1 2 3 4", "analytics: VS CPU: started, round one, finished, won (" .. flowPath(b, "VsCpu") .. ")")
+	local mp = events(b, "MapPicked")
+	check(mp[#mp].W[F1] == "OldWood" and mp[#mp].W[F2] == "Cpu" and mp[#mp].W[F3] == "Yes", "analytics: the stage, picked by them")
+	send(b, "Leave")
+	E.__STEP(DuelConfig.PickCooldown + 0.5)
+	local levels = DuelConfig.Arcade.Stages
+	DuelConfig.Arcade.Stages = 2
+	send(b, "Arcade", 2)
+	inst = MM.Of(b)
+	env.require(sfolder.Sparring).SetMode(MM.Cpu(inst), "stand")
+	inst.Match:Forfeit(2)
+	E.__STEP(0.5)
+	send(b, "ArcadeNext")
+	check(#events(b, "ContinueUsed") == 1 and events(b, "ContinueUsed")[1].V == 1, "analytics: ARCADE: a continue, and at which stage")
+	for _ = 1, 2 do
+		env.require(sfolder.Sparring).SetMode(MM.Cpu(inst), "stand")
+		win(inst, 1, b)
+		send(b, "ArcadeNext")
+	end
+	DuelConfig.Arcade.Stages = levels
+	check(path(b, "Arcade") == "1 2 3", "analytics: ARCADE: started and each stage cleared (" .. path(b, "Arcade") .. ")")
+	send(b, "Leave")
+	E.__STEP(DuelConfig.PickCooldown + 0.5)
+	send(b, "Train", 2, 3)
+	send(b, "PartnerMode", "jump")
+	ui(b, { F = { { "Training", "HitboxesOn" } } })
+	E.__STEP(3)
+	Tr.Of(b).TrainAt = E.os.clock() - AC.TrainingLong
+	E.__STEP(1.5)
+	check(flowPath(b, "Training") == "1 2 3 4", "analytics: TRAINING: opened, dummy changed, hitboxes, two minutes (" .. flowPath(b, "Training") .. ")")
+	send(b, "Leave")
+	E.__STEP(0.3)
+
+	-- THE SHOP, with coins
+	local item
+	for _, it in ipairs(DuelConfig.Shop.Items) do
+		if DuelConfig.Cosmetics.ForSale(it) and it.Kind ~= "Skin" and not item then
+			item = it
+		end
+	end
+	ProfileM.Get(a).Coins = 50000
+	ui(a, { F = { { "Shop", "Opened" }, { "Shop", "TabOpened", "Weapon" }, { "Shop", "Previewed", "Weapon", "COMMON" }, { "Shop", "BuyPressed", "Weapon", "COMMON" }, { "Shop", "ConfirmShown", "Weapon", "COMMON" } } })
+	send(a, "Buy", item.Id)
+	check(path(a, "Shop") == "1 2 3 4 5 6", "analytics: SHOP: opened to bought (" .. path(a, "Shop") .. ")")
+	local last = coins(a)[#coins(a)]
+	check(last.Flow == "Sink" and last.Cur == "Coins" and last.N == item.Price and last.After == 50000 - item.Price and last.Item == item.Id, "analytics: the coins spent, on what, and what is left")
+	send(a, "Buy", item.Id)
+	send(a, "Buy", "NoSuchThing")
+	check(#events(a, "ItemBought") == 1, "analytics: only a purchase that went through counts")
+
+	-- ROBUX: only from a receipt
+	PR.Coins[1].Id = 1111
+	local key = PR.Coins[1].Key
+	ui(a, { F = { { "Robux", "Shown", key }, { "Robux", "BuyPressed", key }, { "Robux", "PromptShown", key } } })
+	local MPS = E.game:GetService("MarketplaceService")
+	MPS.PromptProductPurchaseFinished:Fire(97701, 1111, false)
+	check(#events(a, "PromptCancelled") == 1 and events(a, "PromptCancelled")[1].W[F1] == key, "analytics: a closed Roblox window: PromptCancelled")
+	local function receipt(id)
+		E.task.spawn(function()
+			Purch.ProcessReceipt({ PlayerId = 97701, ProductId = 1111, PurchaseId = id, CurrencySpent = 80 })
+		end)
+		E.__STEP(3)
+	end
+	local store = E.__shared.STORES["DuelProfile_v1"]
+	store.Fail = 99
+	receipt("an-0")
+	check(#events(a, "RobuxPurchase") == 0, "analytics: a purchase that was not saved is not counted yet")
+	store.Fail = 0
+	receipt("an-1")
+	receipt("an-1")
+	check(path(a, "Robux") == "1 2 3 4 5" and #events(a, "RobuxPurchase") == 1 and events(a, "RobuxPurchase")[1].V == 80, "analytics: ROBUX: shown to granted, once, however often the receipt comes (" .. path(a, "Robux") .. ")")
+	local rb, cp = 0, 0
+	for _, e in ipairs(coins(a)) do
+		rb += e.Cur == "Robux" and e.N or 0
+		cp += e.Why == "CoinPack" and e.N or 0
+	end
+	check(rb == 80 and cp == PR.Coins[1].Coins, "analytics: the Robux spent and the coins they gave, once each")
+	local function told(p)
+		local n = 0
+		for _, e in ipairs(got) do
+			n += e.P == p and 1 or 0
+		end
+		return n
+	end
+	local n0 = told(a)
+	E.task.spawn(Purch.Simulate, a, key)
+	E.__STEP(2)
+	check(told(a) == n0, "analytics: the owner's test purchases are not counted")
+	PR.Coins[1].Id = 0
+
+	-- THE GROUP: Roblox is asked, the player's word is not taken
+	local GS = E.game:GetService("GroupService")
+	E.__shared.GROUPS = {}
+	ui(b, { F = { { "Group", "PromptShown", "Tutorial" }, { "Group", "Joined", "Tutorial" }, { "Group", "Answered" } } })
+	check(path(b, "Group") == "1 2" and #events(b, "GroupJoined") == 0 and GS ~= nil, "analytics: GROUP: closed without joining is not a join")
+	E.__shared.GROUPS[97702] = { { Id = DuelConfig.GroupId } }
+	ui(b, { F = { { "Group", "PromptShown", "Tutorial" }, { "Group", "Answered" } } })
+	check(path(b, "Group") == "1 2 1 2 3" and events(b, "GroupJoined")[1].W[F1] == "Tutorial", "analytics: GROUP: joined, when Roblox says so (" .. path(b, "Group") .. ")")
+	check(#events(a, "GroupStatus") == 1 and events(a, "GroupStatus")[1].W[F1] == "Not in the group", "analytics: in the group or not, told once")
+
+	-- reports, settings, buttons and screens
+	ui(a, { F = { { "Report", "Opened", "Results" }, { "Report", "CategoryPicked", "Leaving" }, { "Report", "Cancelled" } } })
+	check(flowPath(a, "Report") == "1 2" and events(a, "ReportCancelled")[1].W[F1] == "2 CategoryPicked", "analytics: REPORT given up, and where")
+	Tr.Ui(a, { F = { { "Report", "Opened", "Pause" }, { "Report", "CategoryPicked", "Cheating" }, { "Report", "NoteTyped" } } })
+	Tr.Reported(a, "Cheating")
+	check(events(a, "ReportSubmitted")[1].W[F1] == "Cheating" and events(a, "ReportSubmitted")[1].W[F2] == "Pause", "analytics: ReportSubmitted: why, and from where")
+	E.__STEP(AC.ButtonsEvery)
+	ui(a, { B = { ["Main/Card"] = 3, ["Main/Btn_MADEUP"] = 2, ["Nowhere/Card"] = 9, ["Main/Counted Bob"] = 1 }, S = { Main = 2, Nowhere = 1 }, T = { Main = 42, Shop = -5 }, P = { 58, 71 }, E = { { "Counted Bob", "NilIndex" } } })
+	local bc = {}
+	for _, e in ipairs(events(a, "ButtonClicked")) do
+		bc[e.W[F1] .. "/" .. e.W[F2]] = e.V
+	end
+	check(bc["Main/Card"] == 3 and bc["Main/Other"] == 3 and bc["Nowhere/Card"] == nil and #events(a, "ButtonClicked") == 2, "analytics: buttons by their name and how often; an unknown one is Other")
+	check(events(a, "ScreenViewed")[1].V == 2 and #events(a, "ScreenViewed") == 1 and events(a, "ScreenTime")[1].W[F2] == "15-60s", "analytics: screens seen, and for how long")
+	check(events(a, "PerformanceBand")[1].W[F1] == "50+" and events(a, "PerformanceBand")[1].W[F2] == "under 80", "analytics: PerformanceBand")
+	check(events(a, "ClientError")[1].W[F1] == "Other", "analytics: a made-up script name does not get through")
+
+	-- A CHEAT: none of this may count
+	n0 = told(b)
+	for _, junk in ipairs({ 5, "x", { F = 5 }, { F = { 1, "a", {} } }, { F = { { "Robux", "Paid", key }, { "Robux", "Granted", key }, { "Shop", "Bought" }, { "Match", "MatchFinished" }, { "Match", "ModePicked", "Nonsense" }, { "Onboarding", "MatchFinished" },
+		{ "Ranked", "Lantern" }, { "Arcade", "Stage6" }, { "BattlePass", "PremiumBought" }, { "VsCpu", "Won" } } }, { F = { { "Session", "TenMatches" }, { "Group", "Joined" }, { "Tutorial", "Finished" }, { "Party", "Joined" }, { "Missions", "AllDone" }, { "Leave", "Left" }, { "Robux", "Shown", "FreeRobux" } } },
+		{ B = { [5] = 1, a = "b" }, S = 1, T = "x", P = { "a", {} }, E = { 1 } }, { P = { 0 / 0, math.huge } }, { D = { "Fridge", "Mind", 1 } } }) do
+		ui(b, junk)
+	end
+	check(told(b) == n0, "analytics: made-up wins, purchases, ranks and rubbish from a client count for nothing (" .. (told(b) - n0) .. ")")
+	n0 = told(b)
+	for _ = 1, 100 do
+		Net.OnServerEvent:Fire(b, "Ui", { F = { { "Session", "PlayOpened" }, { "Shop", "TabOpened", "Weapon" }, { "Shop", "TabOpened", "Weapon" }, { "Shop", "TabOpened", "Weapon" } } })
+	end
+	check(told(b) - n0 <= Tr.UiPerMinute + 5, "analytics: a flood from one client is held to its share (" .. (told(b) - n0) .. ")")
+
+	-- moved to another server for a match found there: the same search goes on
+	local ds = E.game:GetService("DataStoreService"):GetDataStore("DuelProfile_v1")
+	ds.data.u97705 = { v = 1, Coins = 5, Wins = 0, Losses = 0, Track = { On = 12, M = 0, Match = { Id = "from-the-other-server", Step = 4, Mode = "Ranked2", At = E.os.time() - 20 } } }
+	local e5 = addPlayer("Counted Eve", 97705)
+	ui(e5, { D = { "Console", "Gamepad", 1080 } })
+	Tr.ServerReady(e5, "Ranked2")
+	local p5, ids = path(e5, "Match")
+	check(p5 == "5" and ids[1] == "from-the-other-server", "analytics: across servers the same search goes on (" .. p5 .. ")")
+	local old = AC.Record(nil, true)
+	check(old.On == 99 and AC.Record({ On = "x", Match = { Id = 5 } }).On == 0 and AC.Record({ Match = { Id = "a", Mode = "Bad" } }).Match == nil, "analytics: who played before this existed is not a new player; a damaged record is a fresh one")
+	check(path(e5, "Onboarding") == "", "analytics: a first-visit step is counted once ever, across visits")
+
+	-- nothing personal, anywhere
+	local clean = true
+	for _, e in ipairs(got) do
+		for i, v in ipairs(e.A) do
+			if type(v) == "string" and not (e.Kind == "Funnel" and i == 2) then
+				clean = clean and not v:find("Counted") and not v:find("9770") and #v <= 40
+			elseif type(v) == "table" and rawget(v, F1) then
+				for _, x in pairs(v) do
+					clean = clean and type(x) == "string" and not x:find("Counted") and not x:find("9770")
+				end
 			end
 		end
 	end
-	local who = addPlayer("Counted", 977)
-	E.__STEP(1)
-	check(last("Joined") and last("Joined").Kind == "Onboarding" and last("Joined").Value == 1, "analytics: a new player starts the onboarding funnel")
-	send(who, "Tutorial", 1)
-	E.__STEP(1)
-	local TC = env.require(RS.Duels.TutorialConfig)
-	check(last(TC.Steps[1].Id) and last(TC.Steps[1].Id).Value == 2 and last("ModeChosen").F.CustomField01 == "tutorial", "analytics: the tutorial's steps follow, and the mode chosen")
-	send(who, "Leave")
-	E.__STEP(DuelConfig.PickCooldown + 0.5)
-	send(who, "Queue", "Casual1", 2)
-	E.__STEP(3)
-	send(who, "Leave")
-	E.__STEP(0.3)
-	check(last("QueueSeconds") and last("QueueSeconds").F.CustomField01 == "Casual1" and last("QueueSeconds").F.CustomField02 == "Left" and last("QueueSeconds").Value >= 2, "analytics: how long the queue was, and that they left it")
-	local clean = true
-	for _, e in ipairs(got) do
-		for _, v in pairs(e.F) do
-			clean = clean and type(v) == "string" and not v:find("Counted") and not v:find("977")
-		end
+	check(clean, "analytics: " .. #got .. " things counted, and not one name or id in them")
+	check(An.Refused == 0, "analytics: everything the game counts is on the list")
+
+	-- THE OWNER'S PAGE: totals, admins only
+	local today = Ins.Read().Today
+	check(today["G/Casual1"] >= 2 and today["F/Shop/6"] >= 1 and today["P/Casual1/" .. DuelConfig.Roster[1].Name] >= 1, "stats: today's totals")
+	local AdminS = env.require(sfolder.Admin)
+	local studio = AdminS.IsStudio
+	AdminS.IsStudio = function()
+		return false
 	end
-	check(clean, "analytics: every breakdown is a plain word, never a name or an id")
+	AdminS.Check(b)
+	check(not AdminS.Handle(b, "Stats"), "stats: refused to anyone but an admin")
+	table.insert(DuelConfig.Admins, 97701)
+	check(AdminS.Handle(a, "Stats") == true, "stats: an admin gets them")
+	table.remove(DuelConfig.Admins)
+	AdminS.IsStudio = studio
+	E.__shared.MEM_FAIL = 3
+	Ins.Hear("Event", "MatchFinished", 9, { "Casual1", "x", "KO" })
+	local before = Ins.Total["G/Casual1"]
+	check(Ins.Share() == nil, "stats: the shared numbers are down")
+	E.__shared.MEM_FAIL = 0
+	local all = Ins.Share()
+	check(all and all["G/Casual1"] == before, "stats: nothing is lost, it is added the next time")
+	Ins.Store()
+	check(E.__shared.STORES["DuelStats_v1"] ~= nil, "stats: the day is saved in its own DataStore")
+
+	-- Roblox is down; and the limit
 	An.Sink = function()
 		error("Roblox is down")
 	end
-	check(pcall(An.Event, who, "ModeChosen", 1, "x"), "analytics: a failed send never reaches the game")
-	local n = 0
-	An.Sink = function()
+	check(pcall(An.Event, a, "FirstWin", 1, { "Casual1", "Unknown" }) and pcall(An.Step), "analytics: a failed send never reaches the game")
+	local guard = Tr.Guard("test", function()
+		error("a fault in the counting")
+	end)
+	check(pcall(guard), "analytics: neither does a fault in the counting itself")
+	An.PerMinute = 100
+	local n, order = 0, {}
+	An.Sink = function(_, kind)
 		n += 1
+		table.insert(order, kind)
 	end
-	for _ = 1, 1000 do
-		An.Event(who, "ModeChosen", 1, "x")
+	for _ = 1, 500 do
+		An.Event(a, "ScreenViewed", 1, { "Main", "Phone" })
 	end
-	check(n <= An.PerMinute + An.PerPlayer * #Players:GetPlayers(), "analytics: never more than the server's share of Roblox's limit a minute (" .. n .. ")")
-	An.Sink = sink
-	Players.PlayerRemoving:Fire(who)
+	An.Economy(a, "Source", "Coins", 5, 10, "Mission", "x")
+	An.Economy(a, "Source", "Coins", 0, 10, "Mission", "x")
+	local room = An.PerMinute + An.PerPlayer * #Players:GetPlayers()
+	check(n <= room and room <= 120 + 20 * #Players:GetPlayers(), "analytics: never more than the server's share of Roblox's limit a minute (" .. n .. ")")
+	n, order = 0, {}
+	E.__STEP(3)
+	check(order[1] == "Economy" and n > 1, "analytics: what waits goes out later, coins before screens")
+	for _ = 1, 3000 do
+		An.Event(a, "ScreenViewed", 1, { "Main", "Phone" })
+	end
+	check(An.Waiting() <= An.Queue and An.Lost > 0, "analytics: the line has an end (" .. An.Lost .. " let go)")
+	An.Leaving(a)
+	E.__STEP(0.1)
+	An.Sink = function() end
+	for _, p in ipairs({ a, b, c, d, e5 }) do
+		Players.PlayerRemoving:Fire(p)
+	end
 	E.__STEP(0.5)
+	check(rawget(Tr, "Of") ~= nil and An.Waiting() == 0 or An.Waiting() < An.Queue, "analytics: whoever left waits for nothing")
+	An.Sink = sink
 	errors("analytics")
+end
+
+-- ANALYTICS, the player's side: every button of the interface is on the list, and what is pressed is counted by name
+do
+	local UT, AC = env.require(cfolder.UiTrack), env.require(RS.Duels.AnalyticsConfig)
+	local known, missing, n = {}, {}, 0
+	for _, b in ipairs(AC.Buttons) do
+		known[b] = true
+	end
+	for _, d in ipairs(p1.PlayerGui:GetDescendants()) do
+		if d:IsA("GuiButton") then
+			local name = UT.Name(d)
+			if name then
+				n += 1
+				if not known[name] and not table.find(missing, name) then
+					table.insert(missing, name)
+				end
+			end
+		end
+	end
+	table.sort(missing)
+	check(#missing == 0 and n > 150, "analytics: all " .. n .. " buttons are in AnalyticsConfig.Buttons" .. (#missing > 0 and " (missing: " .. table.concat(missing, ", ") .. ")" or ""))
+	local names = {}
+	for name in pairs(Menu.Screens) do
+		if not table.find(AC.Screens, name) then
+			table.insert(names, name)
+		end
+	end
+	check(#names == 0, "analytics: every screen is on the list " .. table.concat(names, ", "))
+	-- a press on a real button, sent within the half minute
+	local An, got = env.require(sfolder.Analytics), {}
+	local sink, per = An.Sink, An.PerMinute
+	An.PerMinute = 1e6
+	An.Sink = function(p, kind, name, value, f)
+		if p == p1 and kind == "Event" then
+			table.insert(got, { name, value, type(f) == "table" and f or {} })
+		end
+	end
+	Menu.Go("Shop")
+	E.__STEP(1.5)
+	gui.Shop.Stage.Box.Tab_WEAPON.Activated:Fire()
+	E.__STEP(AC.ButtonsEvery + 3)
+	local hit, view, step
+	for _, g in ipairs(got) do
+		hit = hit or g[1] == "ButtonClicked" and g[3].CustomField02 == "Tab_WEAPON" and g[3].CustomField01 == "Shop"
+		view = view or g[1] == "ScreenViewed" and g[3].CustomField01 == "Shop"
+		step = step or g[1] == "ShopAction" and g[3].CustomField01 == "TabOpened" and g[3].CustomField02 == "Weapon"
+	end
+	check(hit and view and step, "analytics: a press in the SHOP reaches the server: the button, the screen, the step")
+	UT.Error("Players.Kai.PlayerGui: attempt to index nil with 'X'", E.__inst("LocalScript"))
+	Menu.Go("Main")
+	E.__STEP(1.5)
+	An.Sink, An.PerMinute = sink, per
+	errors("analytics screens")
 end
 
 do -- RECORD MODE: the HUD leaves the picture and comes back; a menu opened meanwhile is respected

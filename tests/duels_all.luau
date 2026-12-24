@@ -576,7 +576,7 @@ local EVENTS = {
 	Chatted = true, Equipped = true, Unequipped = true, FocusLost = true, MoveToFinished = true, Ended = true, Completed = true,
 	OnServerInvoke = false, AttributeChanged = true, Seated = true, Jumping = true, Died2 = true, CharacterAppearanceLoaded = true,
 	Idled = true, InputBegan = true, DidLoop = true, Played = true, Stopped = true, Loaded = true,
-	PromptGamePassPurchaseFinished = true, UserSubscriptionStatusChanged = true,
+	PromptGamePassPurchaseFinished = true, PromptProductPurchaseFinished = true, UserSubscriptionStatusChanged = true,
 }
 local DEFAULTS = {
 	BasePart = function(o)
@@ -973,6 +973,9 @@ function methods:DistanceFromCharacter()
 end
 function methods:GetMouse()
 	return {}
+end
+function methods:GetGroupsAsync(userId) -- (tests: SHARED.GROUPS[userId] = { { Id = n } })
+	return (SHARED.GROUPS or {})[userId] or {}
 end
 function methods:GetNetworkPing()
 	return 0
@@ -2173,6 +2176,275 @@ function Abilities.Build(name, slot, moves)
 end
 
 return Abilities
+]==],
+["AnalyticsConfig"] = [==[--[[
+	ANALYTICS CONFIG  (ReplicatedStorage.Duels.AnalyticsConfig)   everything that can be counted, in one list
+	Duels.Analytics (server) sends nothing that is not written here: a funnel, step or event it does not know is
+	refused, and a field value that is not on its list is sent as "Other". So no name, chat line, report note or
+	user id can ever leave the game. The owner's plan of all of it: docs/TRACKING_PLAN.md.
+
+	Roblox's limits, which shaped this file: 10 funnels, 100 event names, 3 breakdown fields on an event, and only
+	the FIRST step's fields can filter a funnel. So the ten journeys worth a funnel page are Config.Funnels, and the
+	short ones are Config.Flows: each step goes out as the custom event FlowStep (Flow, Step, Detail).
+
+	Funnels / Flows   Steps in order. Client = the steps a player's own screen may report (opened, looked at); every
+	                  other step is only ever counted by the server. Once = "ever" | "season" | nil (each visit).
+	Starts            the steps that may begin a flow (nil = only the first)
+	Events            name = the lists its fields must come from (Config.Lists)
+	Config.Range(name, value) -> the range's label      Config.Record(t, old) -> the saved part, checked (Duels.Profile)
+]]
+local RS = game:GetService("ReplicatedStorage")
+local Duels = RS:WaitForChild("Duels")
+local DuelConfig = require(Duels:WaitForChild("DuelConfig"))
+local Modes = require(Duels:WaitForChild("Modes"))
+local Maps = require(Duels:WaitForChild("Maps"))
+local RankConfig = require(Duels:WaitForChild("RankConfig"))
+local FairConfig = require(Duels:WaitForChild("FairConfig"))
+
+local A = {}
+
+A.Debug = false -- true: every event is printed to Output as it is counted. Off in the live game
+A.ButtonsEvery = 30 -- seconds: a screen's button and screen counts are sent together at most this often
+A.PerformanceEvery = 300 -- seconds between two frame rate and ping samples
+A.MaxErrors = 5 -- client errors counted per visit
+A.TrainingLong = 120 -- seconds in TRAINING that count as really practising
+
+-- ranges: { below this, label }, the last one has no end
+A.Ranges = {
+	Wait = { { 10, "0-10s" }, { 30, "10-30s" }, { 60, "30-60s" }, { 120, "60-120s" }, { math.huge, "120s+" } },
+	Length = { { 30, "0-30s" }, { 60, "30-60s" }, { 120, "60-120s" }, { 180, "120-180s" }, { math.huge, "180s+" } },
+	Screen = { { 5, "0-5s" }, { 15, "5-15s" }, { 60, "15-60s" }, { 300, "1-5m" }, { math.huge, "5m+" } },
+	Fps = { { 30, "under 30" }, { 50, "30-50" }, { math.huge, "50+" } },
+	Ping = { { 80, "under 80" }, { 150, "80-150" }, { 250, "150-250" }, { math.huge, "250+" } },
+	Size = { { 480, "under 480" }, { 720, "480-720" }, { 1080, "720-1080" }, { 1440, "1080-1440" }, { math.huge, "1440+" } }, -- pixels high
+	Score = { { 50, "under 50" }, { 70, "50-70" }, { math.huge, "70+" } }, -- the behaviour score (FairConfig)
+}
+function A.Range(name, v)
+	for _, r in ipairs(A.Ranges[name]) do
+		if v < r[1] then
+			return r[2]
+		end
+	end
+	return "Other"
+end
+local function labels(name)
+	local out = {}
+	for _, r in ipairs(A.Ranges[name]) do
+		table.insert(out, r[2])
+	end
+	return out
+end
+local function pick(list, key)
+	local out = {}
+	for _, v in ipairs(list) do
+		table.insert(out, v[key])
+	end
+	return out
+end
+
+A.Funnels = {
+	Onboarding = { Once = "ever", Steps = { "Joined", "Loaded", "TitlePassed", "HomeShown", "TutorialStarted", "MoveDone", "AttackDone", "DefendDone", "AbilitiesDone", "UltimateDone", "TutorialFinished", "FighterPicked", "MatchStarted", "MatchFinished", "SecondMatch" },
+		Client = { "Loaded", "TitlePassed", "HomeShown" } },
+	Tutorial = { Steps = { "Opened", "Move", "Attack", "Defend", "Abilities", "Ultimate", "Finished" } }, -- (Ultimate done = the practice fight begins)
+	Match = { Steps = { "ModePicked", "FighterLocked", "QueueStarted", "MatchFound", "ServerReady", "VersusShown", "RoundOne", "MatchFinished", "PlayedAgain" },
+		Client = { "ModePicked" } },
+	Ranked = { Once = "season", Steps = { "LockedSeen", "Unlocked", "Placement1", "Placement2", "Placement3", "Placement4", "Placement5", "FirstRank", "FirstPromotion", "Gold", "Lantern" },
+		Client = { "LockedSeen" } },
+	Arcade = { Steps = { "Started", "Stage1", "Stage2", "Stage3", "Stage4", "Stage5", "Stage6" } }, -- (Stage6 cleared = arcade complete)
+	Shop = { Steps = { "Opened", "TabOpened", "Previewed", "BuyPressed", "ConfirmShown", "Bought" }, Client = { "Opened", "TabOpened", "Previewed", "BuyPressed", "ConfirmShown" } },
+	Robux = { Steps = { "Shown", "BuyPressed", "PromptShown", "Paid", "Granted" }, Client = { "Shown", "BuyPressed", "PromptShown" } },
+	BattlePass = { Once = "season", Steps = { "Opened", "Previewed", "FreeClaimed", "PremiumShown", "BuyPressed", "PremiumBought" }, Client = { "Opened", "Previewed", "PremiumShown", "BuyPressed" } },
+	Group = { Steps = { "PromptShown", "Answered", "Joined" }, Client = { "PromptShown", "Answered" } },
+	Session = { Steps = { "Joined", "HomeShown", "PlayOpened", "MatchStarted", "ThreeMatches", "TenMatches" }, Client = { "HomeShown", "PlayOpened" } },
+}
+
+A.Flows = {
+	VsCpu = { Steps = { "Started", "RoundOne", "Finished", "Won" } },
+	Training = { Steps = { "Opened", "DummyChanged", "HitboxesOn", "TwoMinutes" }, Client = { "HitboxesOn" } },
+	Select = { Steps = { "Opened", "Browsed", "MoveRead", "Locked" }, Client = { "Opened", "Browsed", "MoveRead", "Locked" } },
+	Report = { Steps = { "Opened", "CategoryPicked", "NoteTyped", "Submitted" }, Client = { "Opened", "CategoryPicked", "NoteTyped" } },
+	Party = { Steps = { "InviteSent", "InviteReceived", "Accepted", "Joined", "QueuedTogether", "FinishedTogether" }, Starts = { "InviteSent", "InviteReceived", "Joined" } },
+	Leave = { Steps = { "Pressed", "Warned", "Stayed", "Left" }, Client = { "Pressed", "Warned", "Stayed" } },
+	Missions = { Steps = { "Viewed", "FirstDone", "AllDone" }, Client = { "Viewed" }, Starts = { "Viewed", "FirstDone" } },
+	Settings = { Steps = { "Opened", "TabOpened", "Changed", "KeyChanged", "TouchEdited" }, Client = { "Opened", "TabOpened", "Changed", "KeyChanged", "TouchEdited" } },
+	Board = { Steps = { "Opened", "TabChanged", "OwnRowSeen" }, Client = { "Opened", "TabChanged", "OwnRowSeen" } },
+	Profile = { Steps = { "Opened", "LookChanged" }, Client = { "Opened" }, Starts = { "Opened", "LookChanged" } },
+	Skins = { Steps = { "Previewed", "Bought", "Equipped", "UsedInMatch" }, Client = { "Previewed" }, Starts = { "Previewed", "Bought", "Equipped", "UsedInMatch" } }, -- (silent until skins are released)
+	PassTiers = { Steps = { "Tier10", "Tier25", "Tier50" }, Starts = { "Tier10", "Tier25", "Tier50" } },
+}
+
+local modes = pick(Modes.List, "Id")
+for _, m in ipairs({ "Cpu", "Arcade", "Knockout", "Private", "Training", "Tutorial" }) do
+	table.insert(modes, m)
+end
+local fighters = pick(DuelConfig.Roster, "Name")
+local pairings = {}
+for _, a in ipairs(fighters) do
+	for _, b in ipairs(fighters) do
+		table.insert(pairings, a .. "_" .. b)
+	end
+end
+local maps = {}
+for id in pairs(Maps.ById) do
+	table.insert(maps, id)
+end
+table.sort(maps)
+local products, items, kinds, skins = {}, {}, { "Coins", "Bundle", "Season", "Skip", "Item", "Pass", "Club" }, { "None" }
+for _, list in ipairs({ DuelConfig.Products.Passes, DuelConfig.Products.Coins, DuelConfig.Products.Bundles or {}, { DuelConfig.Cosmetics.Season.PremiumProduct, DuelConfig.Cosmetics.Season.TierSkip, { Key = "Club" } } }) do
+	for _, p in ipairs(list) do
+		table.insert(products, p.Key)
+	end
+end
+for _, it in ipairs(DuelConfig.Shop.Items) do
+	table.insert(items, it.Id)
+	if it.Robux then
+		table.insert(products, it.Robux.Key)
+	end
+	if it.Kind == "Skin" then
+		table.insert(skins, it.Id)
+	end
+end
+local who, details = { "Unknown" }, { "None", "Yes", "No", "Results", "Pause", "Profile", "Playtime", "Tutorial", "Feedback" }
+for _, d in ipairs({ "Desktop", "Phone", "Tablet", "Console" }) do
+	for _, i in ipairs({ "Keyboard", "Gamepad", "Touch" }) do
+		table.insert(who, d .. " " .. i .. " New")
+		table.insert(who, d .. " " .. i .. " Returning")
+	end
+end
+local flowSteps, flowNames = {}, {}
+for name, f in pairs(A.Flows) do
+	table.insert(flowNames, name)
+	for i, s in ipairs(f.Steps) do
+		table.insert(flowSteps, i .. " " .. s)
+	end
+end
+table.sort(flowNames)
+for _, list in ipairs({ modes, DuelConfig.Ai.Order, { "audio", "access", "touch", "controls" }, pick(DuelConfig.Online.Boards, "Id"), pick(FairConfig.Categories, "Id"), DuelConfig.Cosmetics.Slots, { "stand", "block", "jump", "swing", "fight" } }) do
+	for _, v in ipairs(list) do
+		table.insert(details, v)
+	end
+end
+local tutorialSteps = { "Prompt" }
+for i = 1, 6 do
+	table.insert(tutorialSteps, "Step" .. i)
+end
+
+A.Screens = { "Main", "Play", "Select", "MapSelect", "Party", "Shop", "Season", "Mastery", "Progress", "Profile", "Boards", "Rank", "Settings", "Credits", "Game" }
+-- every button of every screen by its name, its number taken off (a card, a tile). A test builds the whole
+-- interface and fails when a button is missing here
+A.Buttons = {
+	"Ability", "Btn_ACTION", "Btn_ARCADE", "Btn_Arrows", "Btn_BACK", "Btn_BOARDS", "Btn_BlockToggle", "Btn_CANCEL", "Btn_CASUAL1V", "Btn_CASUAL2V", "Btn_CHARACTERS", "Btn_CLAIMALL", "Btn_CLOSE",
+	"Btn_CONFIRM", "Btn_CONTINUE", "Btn_CONTROLS", "Btn_CPULEVELEASY", "Btn_CPULEVELHARD", "Btn_CPULEVELNORMAL", "Btn_CPUMODE", "Btn_CREATE", "Btn_CREDITS", "Btn_DECLINE", "Btn_Edit", "Btn_FAVOURITE",
+	"Btn_FEEDBACK", "Btn_FIGHTER", "Btn_FRIENDS", "Btn_HIDE", "Btn_HITBOXES", "Btn_Haptics", "Btn_INFINITEMETER", "Btn_INVITE", "Btn_INVITEFRIENDS", "Btn_JOIN", "Btn_KICK", "Btn_KIND", "Btn_Kind",
+	"Btn_LADDER", "Btn_LEAVE", "Btn_LEAVETUTORIAL", "Btn_LEVEL", "Btn_LEVELEASY", "Btn_LEVELHARD", "Btn_LEVELNORMAL", "Btn_LargeText", "Btn_MAINMENU", "Btn_MAP", "Btn_MASTERY", "Btn_MODE", "Btn_MOVE",
+	"Btn_Music", "Btn_NEXT", "Btn_NO", "Btn_OWNED", "Btn_OneHanded", "Btn_PARTY", "Btn_PAUSE", "Btn_PLANCASUAL", "Btn_PLANPRIVATE", "Btn_PLANRANKED", "Btn_PLAYTUTORIAL", "Btn_PLAYWITHCPUS", "Btn_PREMIUM",
+	"Btn_PREV", "Btn_PRIVATEMATCH", "Btn_QUITTOMENU", "Btn_Quality", "Btn_RANK", "Btn_RANKED", "Btn_RANKED1V", "Btn_RANKED2V", "Btn_RATE", "Btn_REMATCH", "Btn_REPORT", "Btn_REROLL", "Btn_RESET",
+	"Btn_RESETPOSITIONS", "Btn_RESUME", "Btn_REWARDS", "Btn_Reason", "Btn_ReduceFlash", "Btn_SAVE", "Btn_SEASON", "Btn_SELECT", "Btn_SEND", "Btn_SETTINGS", "Btn_SIDE", "Btn_SKIN", "Btn_SKIP", "Btn_START",
+	"Btn_SWAP", "Btn_SWAPFIGHTER", "Btn_SafeColors", "Btn_Sfx", "Btn_Shake", "Btn_Simple", "Btn_StillMenus", "Btn_TRAINING", "Btn_TRAININGDATA", "Btn_TUTORIAL", "Btn_Ui", "Btn_VSCPU", "Btn_Voice",
+	"Btn_WEAR", "Btn_WHO", "Btn_WORLD", "Btn_YES", "Card", "Chip_ALL", "Chip_BANNER", "Chip_BORDER", "Chip_BUNDLES", "Chip_COINS", "Chip_EMOTE", "Chip_EXCLUSIVE", "Chip_KO", "Chip_PASSES", "Chip_SKIN",
+	"Chip_SPARK", "Chip_TITLE", "Chip_TRAIL", "Chip_ULTFX", "Chip_VICTORY", "Confirm", "End_AUREL", "End_BRAKKA", "End_GANTO", "End_GRIMHOLD", "End_KAGE", "End_KODI", "End_LIN", "End_MARLO", "End_NYX",
+	"End_ODO", "End_PIP", "End_RIME", "End_SEIRYU", "End_TESSHIN", "End_TINK", "End_VESPER", "End_VOLT", "Face_", "Feedback", "Free", "Key_Ability", "Key_Block", "Key_Burst", "Key_Dodge", "Key_Down",
+	"Key_Emote", "Key_Grab", "Key_Heavy", "Key_Interact", "Key_Jump", "Key_Left", "Key_Light", "Key_Pause", "Key_Right", "Key_Ultimate", "Key_Up", "Load", "Map_BloodmoonThrone", "Map_GreatForge",
+	"Map_LanternShrine", "Map_NeonRooftops", "Map_OldWood", "Map_PracticeHall", "Map_Random", "Map_ShatteredRealm", "Map_SunkenTemple", "Map_SunwingKeep", "Modal", "Move", "Opt_Boards", "Opt_Credits",
+	"Opt_Feedback", "Opt_Play", "Opt_Profile", "Opt_Progress", "Opt_Season", "Opt_Select", "Opt_Settings", "Opt_Shop", "Opt_Tutorial", "Other", "Premium", "RankUp", "Report", "Slot", "Swatch",
+	"Tab_ACCESS", "Tab_AUDIO", "Tab_Arcade", "Tab_CONTROLS", "Tab_Casual", "Tab_DAY", "Tab_EMOTES", "Tab_FEATURED", "Tab_LOCKER", "Tab_One", "Tab_PROFILE", "Tab_ROBUX", "Tab_Ranked", "Tab_SEASON",
+	"Tab_SKINS", "Tab_Streak", "Tab_TOUCH", "Tab_Two", "Tab_VICTORY", "Tab_WEAPON", "Tab_WEEK", "Tier_Bronze", "Tier_Gold", "Tier_Jade", "Tier_Lantern", "Tier_Last", "Tier_Master", "Tier_Paper",
+	"Tier_Silver", "Tier_Wood", "Tile", "Tile_Arcade", "Tile_Casual", "Tile_Cpu", "Tile_Party", "Tile_Ranked", "Tile_Train", "Tile_Tutorial", "TutorialPrompt", "Veil",
+}
+A.ErrorTypes = { "NilIndex", "NilCall", "Arithmetic", "Compare", "BadArgument", "Yield", "Asset" }
+A.Sources = { "MatchWin", "MatchLoss", "MatchBonus", "FirstWinOfDay", "Streak", "ArcadeStage", "ArcadeClear", "Mission", "LevelUp", "Mastery", "Achievement", "LoginGift", "BattlePass", "RankReward", "Tutorial", "CoinPack", "Refund", "Club" }
+
+A.Lists = {
+	Who = who, Mode = modes, Fighter = fighters, Pair = pairings, Map = maps, Product = products, Item = items, Kind = kinds, Skin = skins,
+	Flow = flowNames, FlowStep = flowSteps, Detail = details, YesNo = { "Yes", "No" }, Result = { "Win", "Loss", "Draw" }, End = { "KO", "Time", "Leave", "Draw" },
+	Party = { "Solo", "Duo" }, Stat = { "MaxCombo", "Damage", "UltimatesUsed", "UltimatesLanded", "GrabsTried", "GrabsLanded", "PerfectBlocks" }, Slot = { "Q", "E", "R" },
+	Phase = { "Versus", "Round", "Results" }, Penalty = { "Leave", "Disconnect", "Away", "Dodge" }, Category = pick(FairConfig.Categories, "Id"),
+	From = { "Results", "Pause", "Profile", "Playtime", "Tutorial", "Feedback" }, Group = { "In the group", "Not in the group" }, Invite = { "Sent", "Accepted", "Declined", "Expired" },
+	Screen = A.Screens, Button = A.Buttons, Device = { "Desktop", "Phone", "Tablet", "Console" }, Input = { "Keyboard", "Gamepad", "Touch" }, ErrorType = A.ErrorTypes,
+	TutorialStep = tutorialSteps, Level = DuelConfig.Ai.Order, Season = { DuelConfig.Cosmetics.Season.Id }, Script = {}, -- (Script: Duels.Track fills in the game's own script names)
+	Tab = { "Featured", "Skins", "Weapon", "Victory", "Emotes", "Profile", "Robux", "Locker" }, Currency = { "Coins", "Robux" }, ShopStep = A.Funnels.Shop.Steps,
+	Rarity = { "None" },
+	Wait = labels("Wait"), Length = labels("Length"), ScreenTime = labels("Screen"), Fps = labels("Fps"), Ping = labels("Ping"), Size = labels("Size"), Score = labels("Score"),
+}
+for _, t in ipairs(DuelConfig.Shop.Tiers) do
+	table.insert(A.Lists.Rarity, t.Name)
+end
+table.insert(A.Lists.Rarity, DuelConfig.Shop.Special.Name)
+
+-- what each funnel is broken down by (told with its first step: Roblox uses only those)
+A.Funnels.Onboarding.Fields = { "Who" }
+A.Funnels.Tutorial.Fields = { "Who", "YesNo" } -- (the first time?)
+A.Funnels.Match.Fields = { "Who", "Mode", "Party" }
+A.Funnels.Ranked.Fields = { "Who", "Mode" }
+A.Funnels.Arcade.Fields = { "Who", "Fighter" }
+A.Funnels.Shop.Fields = { "Who" }
+A.Funnels.Robux.Fields = { "Who", "Product" }
+A.Funnels.BattlePass.Fields = { "Who", "Season" }
+A.Funnels.Group.Fields = { "Who", "From" }
+A.Funnels.Session.Fields = { "Who" }
+
+A.Events = {
+	FlowStep = { "Flow", "FlowStep", "Detail" },
+	TutorialSkipped = { "TutorialStep", "Who" },
+	FirstWin = { "Mode", "Who" }, -- value = which match it was
+	FighterPicked = { "Fighter", "Mode", "YesNo" }, -- (by the RANDOM button?)
+	FighterResult = { "Fighter", "Mode", "Result" },
+	FighterMatchup = { "Pair", "Result" },
+	SkinUsed = { "Fighter", "Skin" },
+	MapPicked = { "Map", "Mode", "YesNo" }, -- (by the player, or by the game?)
+	MapResult = { "Map", "Mode", "Length" },
+	MatchFinished = { "Mode", "Length", "End" }, -- value = seconds, once per match
+	MatchStat = { "Stat", "Fighter", "Mode" }, -- value = the match's total
+	AbilityUse = { "Slot", "Fighter", "Mode" }, -- value = uses in the match
+	Rematch = { "Mode", "YesNo" },
+	Leave = { "Mode", "Phase", "YesNo" }, -- (did it cost them anything?)
+	AfkKick = { "Mode" },
+	MatchDodge = { "Mode" },
+	QueueTime = { "Mode", "Wait" }, -- value = seconds, a match was found
+	QueueCancelled = { "Mode", "Wait" },
+	QueueCpu = { "Mode", "Wait" }, -- gave up waiting for players and took CPU fighters
+	ContinueUsed = { "Fighter", "Level" }, -- value = the stage
+	ReportSubmitted = { "Category", "From" },
+	ReportCancelled = { "FlowStep", "From" },
+	PenaltyApplied = { "Penalty", "Mode" },
+	BehaviourScoreBand = { "Score" },
+	GroupStatus = { "Group", "Who" },
+	GroupJoined = { "From", "Who" },
+	FriendInvite = { "Invite" },
+	ShopAction = { "ShopStep", "Tab", "Rarity" },
+	ItemBought = { "Item", "Currency" },
+	RobuxPurchase = { "Product", "Kind", "Who" }, -- value = Robux spent (0 = Roblox did not say, as for a pass)
+	PromptCancelled = { "Product" },
+	ButtonClicked = { "Screen", "Button" },
+	ScreenViewed = { "Screen", "Device" },
+	ScreenTime = { "Screen", "ScreenTime", "Device" },
+	DeviceInfo = { "Device", "Input", "Size" },
+	PerformanceBand = { "Fps", "Ping", "Device" },
+	ClientError = { "Script", "ErrorType" },
+}
+A.Paths = { "Account", "BattlePass", "Mastery", "RankedOne", "RankedTwo", "Arcade" } -- progression
+
+-- once-ever and once-a-season progress, saved with the profile: { On = onboarding step reached, M = matches started,
+-- Won, Group, Match = { Id, Step, Mode, At } (the search a player was moved to another server in), Ranked, Pass = { S, N } }
+local function int(v, hi)
+	return type(v) == "number" and v == v and math.clamp(math.floor(v), 0, hi) or 0
+end
+local function mark(t)
+	return type(t) == "table" and { S = type(t.S) == "string" and t.S:sub(1, 12) or "", N = int(t.N, 20) } or { S = "", N = 0 }
+end
+function A.Record(t, old)
+	local fresh = type(t) ~= "table"
+	t = fresh and {} or t
+	local ranked = type(t.Ranked) == "table" and t.Ranked or {}
+	local out = { On = fresh and old and 99 or int(t.On, 99), M = fresh and old and 99 or int(t.M, 99), Won = fresh and old or t.Won == true, Group = t.Group == true, Ranked = { One = mark(ranked.One), Two = mark(ranked.Two) }, Pass = mark(t.Pass) }
+	local m = t.Match
+	if type(m) == "table" and type(m.Id) == "string" and #m.Id <= 40 and Modes.Get(m.Mode) then
+		out.Match = { Id = m.Id, Step = int(m.Step, 20), Mode = m.Mode, At = int(m.At, 2 ^ 40) }
+	end
+	return out
+end
+
+return A
 ]==],
 ["Boxes"] = [==[--[[
 	BOXES  (ReplicatedStorage.Duels.Boxes)   where a fighter can hit and be hit, taken from the drawn frame
@@ -4047,6 +4319,7 @@ DuelConfig.Security = {
 	Rates = {
 		Combat = { 30, 60 }, -- Attack, Heavy, Special, Ultimate, Block, Dodge, Throw, Burst
 		Menu = { 4, 10 }, -- picks, modes, shop, settings, rematch
+		Ui = { 2, 8 }, -- what a screen counted (analytics only)
 		Default = { 10, 20 },
 	},
 	MaxStringLength = 40,
@@ -10200,63 +10473,248 @@ end
 return Admin
 ]==],
 ["Analytics"] = [==[--[[
-	ANALYTICS  (ServerScriptService.Duels.Analytics)   what players do, counted on Roblox's own dashboard
-	(Creator Hub > your experience > Analytics > Funnels and Custom). Counts and times only: no names, no chat, no
-	ids, nothing about the person. Studio sends nothing.
+	ANALYTICS  (ServerScriptService.Duels.Analytics)   the one module that talks to Roblox's AnalyticsService
+	What may be sent, and with which words, is Duels.AnalyticsConfig; what happened in the game is told by
+	Duels.Track. Counting never touches the game: every send is in a pcall, and nothing waits for it.
 
-	What is sent (Roblox: AnalyticsService LogOnboardingFunnelStepEvent and LogCustomEvent, three breakdowns at most):
-	  Onboarding funnel   a new player joined, then each tutorial step, then the tutorial done
-	  TutorialSkipped     the player skipped it                                              by step
-	  ModeChosen          a queue, VS CPU, Arcade, Training, a private match                 by mode
-	  QueueSeconds        how long a queue took (value = seconds)                            by mode, Found | Left
-	  MatchSeconds        a finished match (value = seconds): count it for pick rates,       by mode, fighter,
-	                      filter Won for win rates                                              Won | Lost | Draw
-	  MatchLeft           somebody left a match early                                        by mode, reason
-	  SeasonTier          a battle pass tier reached (value = the tier)                      by Free | Premium
+	Analytics.Onboarding(player, stepNumber, stepName, fields)
+	Analytics.Funnel(player, funnelName, sessionId, stepNumber, stepName, fields)
+	Analytics.Event(player, eventName, value, fields)          fields = up to three words, in the event's own order
+	Analytics.Economy(player, flow, currency, amount, balanceAfter, transactionType, itemSku)   flow "Source" | "Sink"
+	Analytics.Progression(player, kind, level, name, fields)
+	Analytics.Step()   every second: sends what had to wait       Analytics.Leaving(player)   what is left of theirs, now
+	Analytics.Listen = fn(kind, name, value, fields)   told of everything counted (Duels.Insights: the owner's page)
+	Analytics.Sink = fn(player, kind, ...)   what really sends (replaced in the tests)
 
-	Analytics.Onboard(player, step, name)    Analytics.Event(player, name, value, a, b, c)
-	Analytics.Sink = fn(player, kind, name, value, fields)   what sends (replaced in the tests)
-	Never more than the server's share of Roblox's limit (120 a minute + 20 a player): the rest is dropped.
+	RATE   Roblox takes 120 + 20 a player each minute. This sends at most PerMinute + PerPlayer each; over that, an
+	event waits its turn: funnels and coins first, screen counts last. The line is Queue long; then the least
+	important ones go (Analytics.Lost says how many).
+	Nothing is sent from Studio (Roblox does not take it); with AnalyticsConfig.Debug on, all of it is printed.
 ]]
 local AnalyticsService = game:GetService("AnalyticsService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local RS = game:GetService("ReplicatedStorage")
+local Config = require(RS:WaitForChild("Duels"):WaitForChild("AnalyticsConfig"))
 
-local Analytics = { PerMinute = 40, PerPlayer = 15 }
-local since, sent = 0, 0
+local Analytics = { PerMinute = 100, PerPlayer = 18, Queue = 600, Lost = 0, Refused = 0 }
+local FIELD = {}
+for i = 1, 3 do
+	FIELD[i] = Enum.AnalyticsCustomFieldKeys["CustomField0" .. i].Name
+end
+local known = {} -- [list name] = { [value] = true }
+local function isKnown(list, v)
+	local set = known[list]
+	if not set then
+		set = {}
+		for _, x in ipairs(Config.Lists[list]) do
+			set[x] = true
+		end
+		known[list] = set
+	end
+	return set[v] == true
+end
+function Analytics.Allow(list, values) -- (Duels.Track: the names of the game's scripts, found when the server starts)
+	Config.Lists[list] = values
+	known[list] = nil
+end
 
-function Analytics.Sink(player, kind, name, value, fields)
+-- the words of an event, each one from its list: anything else is "Other"
+local function words(lists, fields)
+	local out = {}
+	for i, list in ipairs(lists or {}) do
+		local v = fields and fields[i]
+		if v ~= nil then
+			v = tostring(v)
+			out[FIELD[i]] = isKnown(list, v) and v or "Other"
+		end
+	end
+	return out
+end
+
+function Analytics.Sink(player, kind, ...)
 	if RunService:IsStudio() then
 		return
 	end
 	if kind == "Onboarding" then
-		AnalyticsService:LogOnboardingFunnelStepEvent(player, value, name)
-	else
-		AnalyticsService:LogCustomEvent(player, name, value, fields)
+		AnalyticsService:LogOnboardingFunnelStepEvent(player, ...)
+	elseif kind == "Funnel" then
+		AnalyticsService:LogFunnelStepEvent(player, ...)
+	elseif kind == "Event" then
+		AnalyticsService:LogCustomEvent(player, ...)
+	elseif kind == "Economy" then
+		AnalyticsService:LogEconomyEvent(player, ...)
+	elseif kind == "Progression" then
+		AnalyticsService:LogProgressionEvent(player, ...)
 	end
 end
 
-local function send(player, kind, name, value, fields)
-	if os.clock() - since >= 60 then
-		since, sent = os.clock(), 0
+local tokens, filled = nil, 0
+local line = { {}, {}, {} } -- waiting, by how much they matter
+local function share()
+	return Analytics.PerMinute + Analytics.PerPlayer * #Players:GetPlayers()
+end
+local function take()
+	local now = os.clock()
+	local full = share()
+	tokens = math.min(full, (tokens or full) + (now - filled) * full / 60)
+	filled = now
+	if tokens < 1 then
+		return false
 	end
-	if sent >= Analytics.PerMinute + Analytics.PerPlayer * #Players:GetPlayers() then
+	tokens -= 1
+	return true
+end
+local function out(e)
+	pcall(Analytics.Sink, e.Player, e.Kind, table.unpack(e.Args, 1, e.N))
+end
+
+local function say(kind, args, n)
+	local parts = {}
+	for i = 1, n do
+		local v = args[i]
+		if type(v) == "table" then
+			local f = {}
+			for k = 1, 3 do
+				table.insert(f, v[FIELD[k]])
+			end
+			v = "[" .. table.concat(f, ", ") .. "]"
+		end
+		table.insert(parts, tostring(v))
+	end
+	print("[Analytics] " .. kind .. "  " .. table.concat(parts, "  "))
+end
+
+local function send(player, rank, kind, ...)
+	local n = select("#", ...)
+	local args = { ... }
+	if Config.Debug then
+		say(kind, args, n)
+	end
+	local e = { Player = player, Kind = kind, Args = args, N = n }
+	if #line[1] + #line[2] + #line[3] == 0 and take() then
+		out(e)
 		return
 	end
-	sent += 1
-	pcall(Analytics.Sink, player, kind, name, value, fields) -- (counting never breaks the game)
-end
-
-function Analytics.Onboard(player, step, name)
-	send(player, "Onboarding", name, step)
-end
-
-function Analytics.Event(player, name, value, ...)
-	local fields = {}
-	for i, v in ipairs({ ... }) do
-		fields[Enum.AnalyticsCustomFieldKeys["CustomField0" .. i].Name] = tostring(v)
+	table.insert(line[rank], e)
+	if #line[1] + #line[2] + #line[3] > Analytics.Queue then
+		for r = 3, 1, -1 do
+			if line[r][1] then
+				table.remove(line[r], 1)
+				Analytics.Lost += 1
+				return
+			end
+		end
 	end
-	send(player, "Custom", name, tonumber(value) or 1, fields)
+end
+
+local function heard(kind, name, value, fields)
+	if Analytics.Listen then
+		pcall(Analytics.Listen, kind, name, value, fields)
+	end
+end
+
+local function refuse(what)
+	Analytics.Refused += 1
+	warn("[Duels] analytics: " .. what .. " is not in AnalyticsConfig")
+end
+
+local function real(player)
+	return typeof(player) == "Instance" and player.Parent ~= nil
+end
+
+function Analytics.Funnel(player, name, session, step, stepName, fields)
+	local f = Config.Funnels[name]
+	if not f or f.Steps[step] ~= stepName then
+		return refuse("funnel step " .. tostring(name) .. " " .. tostring(step))
+	end
+	if real(player) then
+		send(player, 1, "Funnel", name, session, step, stepName, words(f.Fields, fields))
+		heard("Funnel", name, step, fields)
+	end
+end
+
+function Analytics.Onboarding(player, step, stepName, fields)
+	local f = Config.Funnels.Onboarding
+	if f.Steps[step] ~= stepName then
+		return refuse("onboarding step " .. tostring(step))
+	end
+	if real(player) then
+		send(player, 1, "Onboarding", step, stepName, words(f.Fields, fields))
+		heard("Funnel", "Onboarding", step, fields)
+	end
+end
+
+local QUIET = { ButtonClicked = true, ScreenViewed = true, ScreenTime = true, PerformanceBand = true, DeviceInfo = true }
+function Analytics.Event(player, name, value, fields)
+	local lists = Config.Events[name]
+	if not lists then
+		return refuse("event " .. tostring(name))
+	end
+	value = tonumber(value) or 1
+	if real(player) and value == value then
+		send(player, QUIET[name] and 3 or 2, "Event", name, value, words(lists, fields))
+		heard("Event", name, value, fields)
+	end
+end
+
+function Analytics.Economy(player, flow, currency, amount, after, transaction, sku)
+	amount = math.floor(tonumber(amount) or 0)
+	if (flow ~= "Source" and flow ~= "Sink") or not isKnown("Currency", currency) then
+		return refuse("economy " .. tostring(flow) .. " " .. tostring(currency))
+	end
+	if real(player) and amount > 0 then -- (Roblox: always above 0, the flow says which way)
+		send(player, 1, "Economy", Enum.AnalyticsEconomyFlowType[flow], currency, amount, math.max(0, math.floor(tonumber(after) or 0)), tostring(transaction), sku and tostring(sku) or nil)
+		heard("Economy", flow .. " " .. currency, amount, { transaction, sku })
+	end
+end
+
+function Analytics.Progression(player, kind, level, name, fields)
+	if not table.find(Config.Paths, kind) then
+		return refuse("progression " .. tostring(kind))
+	end
+	if real(player) then
+		send(player, 1, "Progression", kind, Enum.AnalyticsProgressionType.Complete, math.floor(tonumber(level) or 0), tostring(name or level), fields and words({ "Fighter" }, fields) or nil)
+		heard("Progression", kind, level, fields)
+	end
+end
+
+local function nextUp(player)
+	for r = 1, 3 do
+		for i, e in ipairs(line[r]) do
+			if not player or e.Player == player then
+				return r, i, e
+			end
+		end
+	end
+end
+
+function Analytics.Waiting()
+	return #line[1] + #line[2] + #line[3]
+end
+
+function Analytics.Step()
+	while Analytics.Waiting() > 0 and take() do
+		local r, i, e = nextUp()
+		table.remove(line[r], i)
+		out(e)
+	end
+end
+
+-- they are leaving: theirs go first, and what does not fit any more is let go
+function Analytics.Leaving(player)
+	while true do
+		local r, i, e = nextUp(player)
+		if not r then
+			return
+		end
+		table.remove(line[r], i)
+		if take() then
+			out(e)
+		else
+			Analytics.Lost += 1
+		end
+	end
 end
 
 return Analytics
@@ -10651,6 +11109,9 @@ local function land(attacker, victim, face, info)
 		if vs.CanParry and now - (vs.BlockAt or -math.huge) <= C.Parry.Window then
 			vs.Parried = true
 			victim:SetAttribute("ParryAt", DuelConfig.Now())
+			if hooks.OnParry then
+				hooks.OnParry(victim)
+			end
 			addMeter(victim, C.Parry.Meter)
 			if not info.Shot and C.Parry.Stun > 0 then
 				as.Token += 1
@@ -11613,6 +12074,7 @@ local MemoryStoreService = game:GetService("MemoryStoreService")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Modes = require(RS.Duels:WaitForChild("Modes"))
+local Track = require(script.Parent:WaitForChild("Track"))
 local X = Modes.Cross
 
 local Cross = { Busy = {}, Host = nil }
@@ -11713,6 +12175,7 @@ local function follow(t, id)
 	end
 	t.Away = true
 	for _, p in ipairs(t.Players) do
+		Track.Found(p, t.Mode.Id, DuelConfig.Now() - t.At, true)
 		p:SetAttribute("QueueFound", true)
 	end
 	if not Cross.Teleport(t.Players, { ReservedServerId = id }, { m = id }) then
@@ -11902,6 +12365,7 @@ function Cross.Arrive(player, id)
 	for _, s in ipairs(h.Rec.Seats) do
 		if s.U == player.UserId then
 			h.Here[player.UserId] = player
+			Track.ServerReady(player, h.Mode.Id)
 			player:SetAttribute("Queue", h.Mode.Id)
 			player:SetAttribute("QueueAt", h.At)
 			player:SetAttribute("QueueFound", true)
@@ -12495,6 +12959,185 @@ end
 
 return Feedback
 ]==],
+["Insights"] = [==[--[[
+	INSIGHTS  (ServerScriptService.Duels.Insights)   today's numbers for the owner, inside the game
+	Listens to everything Duels.Analytics counts and keeps simple totals: this server's own, and today's for every
+	server together. Only an admin can read them (Duels.Admin checks who asks: F8, the STATS page); nothing here can
+	change the game, and there is not one name or user id in it.
+
+	Each server adds what it counted since the last time to ONE shared record a day (MemoryStore hash map "DuelStats1",
+	key "d<day>", UTC days), every Every seconds. If that fails the numbers are kept and added the next time. Once an
+	hour the day's record is saved for good (DataStore "DuelStats_v1", key "d<day>").
+
+	A total is a short key: F/<funnel>/<step>  P/<mode>/<fighter> picked  W/ won  N/ played  M/<map>  G/<mode> matches
+	Q/<mode> queue seconds  q/<mode> found  L/<mode> left  R/<category> reports  X/<penalty>
+	Insights.Init(Admin, now)   Insights.Step()   Insights.Live() -> this server now   Insights.Read(force) -> what is sent
+	Net "Stats" t = { Today = { [key] = n }, Server = { ... }, At, Age, Shared = bool }
+]]
+local Players = game:GetService("Players")
+local MemoryStoreService = game:GetService("MemoryStoreService")
+local DataStoreService = game:GetService("DataStoreService")
+local Analytics = require(script.Parent:WaitForChild("Analytics"))
+
+local Insights = { Every = 60, Save = 3600, Keep = 48 * 3600, Now = os.time, Total = {}, Matches = nil }
+local fresh = {} -- counted since the last share
+local shared, store, net
+local nextShare, nextSave = 0, nil
+local cache
+
+local function add(key, n)
+	fresh[key] = (fresh[key] or 0) + n
+	Insights.Total[key] = (Insights.Total[key] or 0) + n
+end
+
+local HEAR = {
+	FighterPicked = function(_, f)
+		add("P/" .. f[2] .. "/" .. f[1], 1)
+	end,
+	FighterResult = function(_, f)
+		add("N/" .. f[2] .. "/" .. f[1], 1)
+		if f[3] == "Win" then
+			add("W/" .. f[2] .. "/" .. f[1], 1)
+		end
+	end,
+	MapPicked = function(_, f)
+		add("M/" .. f[1], 1)
+	end,
+	MatchFinished = function(_, f)
+		add("G/" .. f[1], 1)
+	end,
+	QueueTime = function(v, f)
+		add("Q/" .. f[1], v)
+		add("q/" .. f[1], 1)
+	end,
+	Leave = function(_, f)
+		add("L/" .. f[1], 1)
+	end,
+	ReportSubmitted = function(_, f)
+		add("R/" .. f[1], 1)
+	end,
+	PenaltyApplied = function(_, f)
+		add("X/" .. f[1], 1)
+	end,
+}
+local SHOWN = { Onboarding = true, Tutorial = true, Shop = true, Group = true, Match = true, Robux = true }
+function Insights.Hear(kind, name, value, fields)
+	if kind == "Funnel" and SHOWN[name] then
+		add("F/" .. name .. "/" .. value, 1)
+	elseif kind == "Event" and HEAR[name] then
+		HEAR[name](value, fields)
+	end
+end
+
+local function try(what, fn)
+	local ok, a = pcall(fn)
+	if not ok and not Insights.Told then
+		Insights.Told = true
+		warn("[Duels] stats, " .. what .. ": " .. tostring(a) .. " (the numbers are kept and tried again)")
+	end
+	return ok, a
+end
+local function map()
+	if not shared then
+		local ok, m = try("open", function()
+			return MemoryStoreService:GetHashMap("DuelStats1")
+		end)
+		shared = ok and m or nil
+	end
+	return shared
+end
+local function day(ago)
+	return "d" .. (Insights.Now() // 86400 - (ago or 0))
+end
+
+-- what was counted here since the last time, added to the day's shared record -> the whole day
+function Insights.Share()
+	local m = map()
+	local mine = fresh
+	if not m then
+		return nil
+	end
+	fresh = {}
+	local ok, all = try("share", function()
+		return m:UpdateAsync(day(), function(old)
+			local t = type(old) == "table" and old or {}
+			for k, n in pairs(mine) do
+				t[k] = (tonumber(t[k]) or 0) + n
+			end
+			return t
+		end, Insights.Keep)
+	end)
+	if not ok or type(all) ~= "table" then
+		for k, n in pairs(mine) do -- (not added: it counts the next time)
+			fresh[k] = (fresh[k] or 0) + n
+		end
+		return nil
+	end
+	return all
+end
+
+-- the day's record, kept for good (and yesterday's last hour, once, after midnight)
+function Insights.Store()
+	local m = map()
+	for ago = 0, Insights.Now() % 86400 < 2 * Insights.Save and 1 or 0 do
+		local ok, all = try("read", function()
+			return m:GetAsync(day(ago))
+		end)
+		if ok and type(all) == "table" and next(all) then
+			try("save", function()
+				store = store or DataStoreService:GetDataStore("DuelStats_v1")
+				store:SetAsync(day(ago), all)
+			end)
+		end
+	end
+end
+
+function Insights.Live()
+	local queue = 0
+	for _, p in ipairs(Players:GetPlayers()) do
+		queue += (p:GetAttribute("Queue") or "") ~= "" and 1 or 0
+	end
+	return { Players = #Players:GetPlayers(), Queue = queue, Matches = Insights.Matches and Insights.Matches() or 0 }
+end
+
+function Insights.Read()
+	local now = Insights.Now()
+	if not cache or now - cache.At >= Insights.Every then
+		local all = Insights.Share()
+		cache = { Today = all or table.clone(Insights.Total), Shared = all ~= nil, At = now }
+	end
+	return { Today = cache.Today, Shared = cache.Shared, At = cache.At, Server = Insights.Live(), Here = Insights.Total }
+end
+
+function Insights.Step()
+	local at = os.clock()
+	if at >= nextShare then
+		nextShare = at + Insights.Every
+		if next(fresh) then
+			task.spawn(Insights.Share)
+		end
+	end
+	nextSave = nextSave or at + math.random(Insights.Save // 2, Insights.Save) -- (the servers do not all save at once)
+	if at >= nextSave then
+		nextSave = at + Insights.Save
+		task.spawn(Insights.Store)
+	end
+end
+
+function Insights.Init(Admin, remote)
+	net = remote
+	Analytics.Listen = Insights.Hear
+	Admin.Add("Stats", function(player)
+		net:FireClient(player, "Stats", Insights.Read())
+		return true, "TODAY'S NUMBERS"
+	end)
+	game:BindToClose(function()
+		Insights.Share()
+	end)
+end
+
+return Insights
+]==],
 ["Leaderboard"] = [==[--[[
 	LEADERBOARD  (ServerScriptService.Duels.Leaderboard)   global boards, kept in OrderedDataStores
 	Boards (DuelConfig.Online.Boards): RANKED 1V1 and 2V2 (rank points, a new store each season), CASUAL WINS (a
@@ -13065,8 +13708,8 @@ local Rig = require(script.Parent:WaitForChild("Rig"))
 local Combat = require(script.Parent:WaitForChild("Combat"))
 local Sparring = require(script.Parent:WaitForChild("Sparring"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
-local Analytics = require(script.Parent:WaitForChild("Analytics"))
-local TutorialConfig = require(RS.Duels:WaitForChild("TutorialConfig"))
+local Track = require(script.Parent:WaitForChild("Track"))
+local Insights = require(script.Parent:WaitForChild("Insights"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
 local Security = require(script.Parent:WaitForChild("Security"))
 local MatchManager = require(script.Parent:WaitForChild("MatchManager"))
@@ -13106,10 +13749,13 @@ local Net = Instance.new("RemoteEvent")
 Net.Name = "Net"
 Net.Parent = RS.Duels
 
+Track.Init()
 Settings.Init(Net)
 Profile.Init(Net)
 Purchases.Init()
 Admin.Init(Net)
+Insights.Init(Admin, Net)
+Insights.Matches = MatchManager.Count
 Progress.Init(Net)
 Season.Init(Net)
 Rewards.Init(Net)
@@ -13142,6 +13788,7 @@ end
 -- load the profile, then ask Roblox which passes they own (a failed check keeps what the profile says)
 local function join(player)
 	if Profile.Load(player) and player.Parent then
+		task.spawn(Track.Joined, player)
 		Fair.Join(player)
 		Ranks.Join(player)
 		Progress.Join(player)
@@ -13149,10 +13796,6 @@ local function join(player)
 		Purchases.CheckPasses(player)
 		Purchases.CheckClub(player)
 		Reports.Join(player)
-		local d = Profile.Get(player)
-		if d and not d.TutorialDone then
-			Analytics.Onboard(player, 1, "Joined")
-		end
 	end
 end
 
@@ -13178,7 +13821,11 @@ local function setArcade(player, stage, total, result)
 	player:SetAttribute("ArcadeResult", result)
 end
 
-local function leave(player, hold)
+-- how: why they are going, when it is not their own choice ("Away" | "Disconnect"), only for the counting (Track)
+local function leave(player, hold, how)
+	local was = MatchManager.Of(player)
+	local phase = was and was.Match:Phase()
+	Track.TrainingOver(player)
 	Matchmaker.Leave(player)
 	if arcade[player] then
 		arcade[player] = nil
@@ -13186,6 +13833,7 @@ local function leave(player, hold)
 	end
 	Lessons.Stop(player)
 	MatchManager.Leave(player, hold)
+	Track.Out(player, was, phase, how or "Leave")
 end
 
 local function slotOf(player)
@@ -13231,7 +13879,9 @@ local function enqueue(players, modeId, fighters)
 	if ok then
 		for i, p in ipairs(players) do
 			waitRoom(p, fighters[i])
+			Track.Queued(p, modeId, fighters[i])
 		end
+		Track.Together(players)
 	end
 	return ok, why
 end
@@ -13247,8 +13897,6 @@ function Handlers.Queue(player, modeId, n)
 	if not ok then
 		Net:FireClient(player, "PartyNote", why)
 		Net:FireClient(player, "QueueNo", why)
-	else
-		Analytics.Event(player, "ModeChosen", 1, mode.Id)
 	end
 end
 
@@ -13280,7 +13928,9 @@ local function private(player, n, kind, mapId, rules)
 	leave(player)
 	local inst = MatchManager.Private(player, n, kind, mapId, rules)
 	if inst then
-		Analytics.Event(player, "ModeChosen", 1, rules == "Knockout" and "Knockout" or kind)
+		if kind ~= "tutorial" then -- (the tutorial picks for them)
+			Track.Picked(player, n, kind == "training" and "Training" or kind == "arcade" and "Arcade" or rules == "Knockout" and "Knockout" or "Cpu")
+		end
 	end
 	return inst, n
 end
@@ -13290,6 +13940,7 @@ end
 function Handlers.Train(player, n, opponent, level, mapId)
 	local inst, mine = private(player, n, "training", V.Map(mapId, true))
 	if inst then
+		Track.Training(player)
 		local m = MatchManager.AddCpu(inst, player, mine, nil, V.Fighter(opponent))
 		level = V.OneOf(level, DuelConfig.Ai.Levels)
 		if m and level then
@@ -13304,6 +13955,7 @@ end
 function Handlers.VsCpu(player, n, level, opponent, mapId, rules)
 	local inst, mine = private(player, n, "cpu", V.Map(mapId, false), rules == "Knockout" and "Knockout" or nil)
 	if inst then
+		Track.MapChosen(player, V.Str(mapId) == inst.MapId)
 		MatchManager.AddCpu(inst, player, mine, V.OneOf(level, DuelConfig.Ai.Levels) or DuelConfig.Ai.Default, V.Fighter(opponent))
 	end
 end
@@ -13339,6 +13991,7 @@ function Handlers.Arcade(player, n)
 		table.insert(ladder, table.remove(pool, math.random(1, #pool)))
 	end
 	arcade[player] = { Fighter = mine, Ladder = ladder, Stage = 1 }
+	Track.Arcade(player, 0, DuelConfig.Roster[mine].Name)
 	arcadeStage(player)
 end
 
@@ -13354,6 +14007,8 @@ function Handlers.ArcadeNext(player)
 		a.Stage += 1
 		arcadeStage(player)
 	elseif res == "lost" then
+		local levels = DuelConfig.Arcade.Levels
+		Track.Continue(player, DuelConfig.Roster[a.Fighter].Name, a.Stage, levels[math.min(a.Stage, #levels)])
 		arcadeStage(player)
 	end
 end
@@ -13378,27 +14033,20 @@ Lessons.Init({
 	Paid = function(player)
 		Rewards.Tutorial(player) -- (once per profile)
 	end,
-	Step = function(player, id)
-		local steps = TutorialConfig.Steps
-		local n = #steps + 1
-		for i, s in ipairs(steps) do
-			n = s.Id == id and i or n
-		end
-		Analytics.Onboard(player, n + 1, id) -- (step 1 is joining; Roblox counts a repeated step once)
-	end,
+	Step = Track.Tutorial,
 })
 
 -- the first-visit prompt on the home page: SKIP (remembered; the tutorial stays on the menu)
 function Handlers.TutorialSkip(player)
 	Profile.SkipTutorial(player)
-	Analytics.Event(player, "TutorialSkipped", 1, player:GetAttribute("TutStep") or 0)
+	Track.TutorialSkipped(player, player:GetAttribute("TutStep") or 0)
 end
 
 -- SHOP
 function Handlers.Buy(player, id)
 	id = V.Str(id)
-	if id then
-		Profile.Buy(player, id)
+	if id and Profile.Buy(player, id) then
+		Track.Bought(player, id)
 	end
 end
 
@@ -13420,8 +14068,8 @@ function Handlers.Equip(player, id, fighter)
 		if fighter then
 			Profile.Unequip(player, "Wheel", fighter)
 		end
-	elseif id then
-		Profile.Equip(player, id)
+	elseif id and Profile.Equip(player, id) then
+		Track.Equipped(player, id)
 	end
 end
 
@@ -13463,12 +14111,16 @@ end
 
 -- THE SEASON: claim one reward the player has reached, or all of them
 function Handlers.SeasonClaimAll(player)
-	Season.ClaimAll(player)
+	if Season.ClaimAll(player) > 0 then
+		Track.Claimed(player)
+	end
 end
 
 function Handlers.SeasonClaim(player, level, track)
 	if V.Int(level, 1, 100) and V.OneOf(track, { Free = true, Premium = true }) then
-		Season.Claim(player, level, track)
+		if Season.Claim(player, level, track) and track == "Free" then
+			Track.Claimed(player)
+		end
 	end
 end
 
@@ -13488,6 +14140,7 @@ function Handlers.Rematch(player)
 	local slot = slotOf(player)
 	if inst and slot and not inst.NoRematch and not inst.Ranked then -- (ranked: always a new opponent)
 		inst.Match:Rematch(slot)
+		Track.Rematch(player, true)
 	end
 end
 
@@ -13522,8 +14175,8 @@ end
 
 function Handlers.Special(player, slot, face)
 	local m = myBody(player)
-	if m and V.Int(slot, 1, 2) and V.Dir(face) then
-		Combat.Special(m, slot, face)
+	if m and V.Int(slot, 1, 2) and V.Dir(face) and Combat.Special(m, slot, face) then
+		Track.Used(player, slot == 1 and "Q" or "E")
 	end
 end
 
@@ -13537,8 +14190,8 @@ end
 
 function Handlers.Ultimate(player, face)
 	local m = myBody(player)
-	if m and V.Dir(face) then
-		Combat.Ultimate(m, face)
+	if m and V.Dir(face) and Combat.Ultimate(m, face) then
+		Track.Used(player, "R")
 	end
 end
 
@@ -13548,6 +14201,7 @@ function Handlers.PartnerMode(player, mode)
 	mode = V.Str(mode, 12)
 	if m and mode and inst.Kind == "training" then
 		Sparring.SetMode(m, mode)
+		Track.Step(player, "Training", "DummyChanged", mode)
 	end
 end
 
@@ -13731,8 +14385,8 @@ end
 
 function Handlers.Throw(player, face)
 	local m = myBody(player)
-	if m and V.Dir(face) then
-		Combat.Throw(m, face)
+	if m and V.Dir(face) and Combat.Throw(m, face) and m:GetAttribute("Action") == "throw" then -- (not breaking free of one)
+		Track.Used(player, "Grab")
 	end
 end
 
@@ -13761,6 +14415,9 @@ end
 -- REPORT: { Target = userId, Category, Note } about someone from their last match
 function Handlers.Report(player, t)
 	local ok, text = Reports.Send(player, t)
+	if ok then
+		Track.Reported(player, t.Category)
+	end
 	Net:FireClient(player, "ReportResult", { Ok = ok, Text = text })
 end
 
@@ -13768,6 +14425,12 @@ end
 function Handlers.Feedback(player, t)
 	local ok, text = Feedback.Send(player, t)
 	Net:FireClient(player, "FeedbackResult", { Ok = ok, Text = text })
+end
+
+-- ANALYTICS: what this player's screens saw (opened, looked at, pressed). Track checks every word of it, and takes
+-- only what a screen may say: never a win, a purchase or a reward
+function Handlers.Ui(player, t)
+	Track.Ui(player, t)
 end
 
 Net.OnServerEvent:Connect(function(player, msg, ...)
@@ -13803,6 +14466,15 @@ local function allowed(player, mode)
 	return Fair.Block(player, mode)
 end
 
+-- a rule that cost them something: counted with the behaviour score before and after it
+local function fined(player, kind, mode, inst, fn, ...)
+	local rec = Fair.Of(player)
+	local before = rec and rec.Score
+	fn(...)
+	rec = Fair.Of(player)
+	Track.Penalty(player, kind, mode and mode.Id, before, rec and rec.Score, inst and inst.Id)
+end
+
 local function startOnline(mode, seats)
 	return MatchManager.Group("online", nil, seats, mode.Size, { Mode = mode, Level = "Normal" }) ~= nil
 end
@@ -13813,7 +14485,7 @@ Matchmaker.Init(Net, {
 	Cross = CrossServer,
 	Dodged = function(player, mode)
 		if not closing then
-			Fair.Dodged(player, mode)
+			fined(player, "Dodge", mode, nil, Fair.Dodged, player, mode)
 		end
 	end,
 	Pool = Fair.Pool,
@@ -13826,7 +14498,7 @@ Fair.Init(Net, {
 	Kick = function(player, inst)
 		why[player] = "afk"
 		local wait = FairConfig.Time(FairConfig.Cooldown(Fair.Of(player) or FairConfig.Blank(), FairConfig.Group(inst.Mode), Fair.Now()))
-		leave(player)
+		leave(player, nil, "Away")
 		why[player] = nil
 		Net:FireClient(player, "Removed", "YOU WERE AWAY, SO THE MATCH WENT ON WITHOUT YOU. ONLINE OPENS AGAIN IN " .. wait)
 		CrossServer.Home(player)
@@ -13849,12 +14521,11 @@ MatchManager.Init(Net, {
 			Fair.Start(inst)
 			Ranks.Start(inst)
 		end
+		local cpu = inst.Kind ~= "online" and MatchManager.Cpu(inst)
+		Track.Started(inst, cpu and cpu:GetAttribute("CpuLevel"))
 	end,
 	-- out of a running online match (never counted while the whole server is closing)
 	Left = function(inst, player, _, phase, hold)
-		if not closing then
-			Analytics.Event(player, "MatchLeft", 1, inst.Mode and inst.Mode.Id or inst.Kind, why[player] or (hold and "disconnect" or "leave"))
-		end
 		for _, row in ipairs(inst.Log and inst.Log.Players or {}) do
 			row.Left = row.Left or row.Id == player.UserId
 		end
@@ -13862,9 +14533,9 @@ MatchManager.Init(Net, {
 			return
 		end
 		if not inst.Ranked and phase == "intro" and inst.Match.st.Round == 1 and not why[player] then
-			Fair.Dodged(player, inst.Mode) -- (casual: gone before the first bell)
+			fined(player, "Dodge", inst.Mode, inst, Fair.Dodged, player, inst.Mode) -- (casual: gone before the first bell)
 		else
-			Fair.Left(player, inst.Mode, why[player] or "leave", hold ~= nil)
+			fined(player, why[player] and "Away" or hold and "Disconnect" or "Leave", inst.Mode, inst, Fair.Left, player, inst.Mode, why[player] or "leave", hold ~= nil)
 		end
 	end,
 	Returned = function(inst, player)
@@ -13878,6 +14549,7 @@ MatchManager.Init(Net, {
 	end,
 	MatchOver = function(inst, champ, seconds, forfeit)
 		if inst.Kind == "party" then
+			Track.Finished(inst, champ, seconds, forfeit)
 			return -- (friends: no rewards, nothing recorded)
 		end
 		for slot = 1, inst.Size or 2 do
@@ -13908,7 +14580,7 @@ MatchManager.Init(Net, {
 						for _, row in ipairs(inst.Log and inst.Log.Players or {}) do
 							alone = alone or row.Left and row.Side == side and row.Id ~= o.UserId
 						end
-						Ranks.Result(o, inst.Mode, won, alone)
+						Track.Ranked(o, inst.Mode, Ranks.Result(o, inst.Mode, won, alone))
 					end
 				else
 					local cpu = MatchManager.Cpu(inst)
@@ -13919,14 +14591,20 @@ MatchManager.Init(Net, {
 				if a then
 					setArcade(o, a.Stage, #a.Ladder, c.Clear and "clear" or (won and "won" or "lost"))
 				end
-				Rewards.Match(o, c)
-				Analytics.Event(o, "MatchSeconds", math.floor(seconds or 0), c.Mode, c.Fighter, won and "Won" or champ == 0 and "Draw" or "Lost")
+				local paid = Rewards.Match(o, c)
+				if paid then
+					Track.MatchPay(o, paid, c)
+				end
+				if a and won then
+					Track.Arcade(o, a.Stage, c.Fighter)
+				end
 				boards(o)
 				if c.Clear then
 					Progress.Arcade(o, c.Fighter)
 				end
 			end
 		end
+		Track.Finished(inst, champ, seconds, forfeit)
 	end,
 })
 
@@ -13938,6 +14616,13 @@ combatHooks.OnDamage = function(attacker, _, info, combo, amount)
 	if inst and Progress.Real[inst.Kind] then
 		Progress.Hit(p, info, combo, attacker)
 		Fair.Hit(p, amount)
+		Track.Hit(p, info, combo, amount)
+	end
+end
+combatHooks.OnParry = function(victim)
+	local p = MatchManager.Combat.PlayerOf(victim)
+	if p then
+		Track.Parried(p)
 	end
 end
 Combat.Init(Net, combatHooks)
@@ -13995,8 +14680,9 @@ Players.PlayerRemoving:Connect(function(player)
 	if hold then
 		CrossServer.Remember(player.UserId, mid.Id)
 	end
-	leave(player, hold)
+	leave(player, hold, not closing and mid and "Disconnect" or nil)
 	Party.PlayerRemoving(player)
+	Track.Leaving(player)
 	Settings.Leave(player)
 	Leaderboard.Flush(player)
 	Profile.Leave(player)
@@ -14019,6 +14705,16 @@ Profile.OnChanged = function(player)
 	end
 end
 
+-- counting: once a second
+local nextTrack = 0
+local function trackStep()
+	if os.clock() >= nextTrack then
+		nextTrack = os.clock() + 1
+		Track.Tick()
+		Insights.Step()
+	end
+end
+
 -- each part runs on its own: an error in one (reported, see Report) never freezes the matches
 RunService.Heartbeat:Connect(function(dt)
 	Report.Run("combat step", Combat.Step, dt)
@@ -14027,6 +14723,7 @@ RunService.Heartbeat:Connect(function(dt)
 	Report.Run("tutorial step", Lessons.Step, dt)
 	Report.Run("fair play", Fair.Step, dt, MatchManager.Of)
 	Report.Run("leaderboard step", Leaderboard.Step)
+	Report.Run("tracking step", trackStep)
 	Report.Run("ranks step", Ranks.Step, Players:GetPlayers())
 end)
 ]==],
@@ -15495,7 +16192,7 @@ return MM
 	Pool(player) -> "" | "Low" (only meet inside their pool), Delay(player) -> seconds before they are paired,
 	Start(mode, seats) -> true when the match started, Dodged(player, mode), Cross (Duels.CrossServer, optional)
 ]]
-local Analytics = require(script.Parent:WaitForChild("Analytics"))
+local Track = require(script.Parent:WaitForChild("Track"))
 local Players = game:GetService("Players")
 local HttpService = game:GetService("HttpService")
 local RS = game:GetService("ReplicatedStorage")
@@ -15596,7 +16293,7 @@ function Matchmaker.Leave(player, why)
 	end
 	local f = t.Found and found[t]
 	drop(t)
-	Analytics.Event(player, "QueueSeconds", math.floor(now() - t.At), t.Mode.Id, "Left")
+	Track.QueueLeft(player, t.Mode.Id, now() - t.At)
 	for _, p in ipairs(t.Players) do
 		if p ~= player then
 			note(p, player.DisplayName:upper() .. (why or " LEFT THE QUEUE"))
@@ -15643,7 +16340,7 @@ local function seatsOf(teams, size)
 end
 Matchmaker.SeatsOf = seatsOf
 
-local function announce(teams)
+local function announce(teams, cpu)
 	local all = {}
 	for team = 1, 2 do
 		for _, t in ipairs(teams[team] or {}) do
@@ -15655,6 +16352,9 @@ local function announce(teams)
 		t.Found = true
 		found[t] = f
 		show(t, true)
+		for _, p in ipairs(t.Players) do
+			(cpu and Track.QueueCpu or Track.Found)(p, t.Mode.Id, now() - t.At)
+		end
 	end
 	return f
 end
@@ -15670,13 +16370,7 @@ local function start(f)
 			hooks.Cross.Withdraw(t)
 		end
 	end
-	local waited = now()
 	local ok = hooks.Start(mode, seats)
-	for _, t in ipairs(ok and f.All or {}) do
-		for _, p in ipairs(t.Players) do
-			Analytics.Event(p, "QueueSeconds", math.floor(waited - t.At), mode.Id, "Found")
-		end
-	end
 	if not ok then -- every arena is in use: back in line, same waiting time
 		for _, t in ipairs(f.All) do
 			table.insert(queues[mode.Id], t)
@@ -15694,7 +16388,7 @@ function Matchmaker.FillCpu(player)
 	if not t or t.Found or t.Mode.Ranked or now() - t.At < Modes.CpuAfter then
 		return false
 	end
-	announce({ { t }, {} })
+	announce({ { t }, {} }, true)
 	return true
 end
 
@@ -15764,6 +16458,7 @@ return Matchmaker
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Track = require(script.Parent:WaitForChild("Track"))
 
 local Party = {}
 local P = DuelConfig.Party
@@ -15874,6 +16569,7 @@ function Party.Join(p, code)
 	Party.Leave(p)
 	add(pt, p)
 	note(pt, p.DisplayName:upper() .. " JOINED", p)
+	Track.PartyJoined(p)
 	send(pt)
 	return true
 end
@@ -15927,6 +16623,7 @@ function Party.Invite(p, userId)
 	invites[target][pt.Code] = os.clock() + P.InviteTime
 	net:FireClient(target, "PartyInvite", { Code = pt.Code, From = p.DisplayName, Plan = pt.Plan, Mode = pt.Mode })
 	net:FireClient(p, "PartyNote", "INVITE SENT TO " .. target.DisplayName:upper())
+	Track.Invited(p, target)
 	return true
 end
 
@@ -15937,6 +16634,7 @@ function Party.Answer(p, code, yes)
 		return false
 	end
 	list[code] = nil
+	Track.InviteAnswer(p, os.clock() > t and "Expired" or yes and "Accepted" or "Declined")
 	if not yes or os.clock() > t then
 		return false
 	end
@@ -16140,6 +16838,9 @@ function Party.PlayerRemoving(p)
 end
 
 function Party.Init(remote, matchManager)
+	Track.Duo = function(p)
+		return of[p] ~= nil and #of[p].Members > 1
+	end
 	net, MM = remote, matchManager
 end
 
@@ -16152,6 +16853,7 @@ return Party
 	  Profile.Buy(player, itemId)               enough coins, not owned yet -> owned (and equipped)
 	  Profile.Equip(player, itemId | kind)      an owned item, or a kind ("Banner" / "Title") to take it off
 	  Profile.Grant(player, coins, reason)      THE one way coins change (rewards, buys, later Robux): logged
+	  Profile.OnGrant = fn(player, coins, reason, after)   told of every change (Duels.Track: only counting)
 	Every change is mirrored to the player: attributes Coins, Banner (item id), Title (item id), Vip, and the
 	whole profile in Net "Profile" t (the shop reads it).
 	SAVING (SafeStore): session-locked UpdateAsync with retries; saves SaveGap seconds after a change, every
@@ -16190,6 +16892,7 @@ local SafeStore = require(script.Parent:WaitForChild("SafeStore"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
 local RankConfig = require(RS.Duels:WaitForChild("RankConfig"))
+local AnalyticsConfig = require(RS.Duels:WaitForChild("AnalyticsConfig"))
 
 local Profile = { SaveGap = 8, AutoSave = 60, Version = 9, MaxReceipts = 200 }
 local SHOP = DuelConfig.Shop
@@ -16202,6 +16905,7 @@ end
 local net
 local data, dirty, lastWrite, loaded = {}, {}, {}, {}
 local receipts = {} -- [player] = true while a Robux receipt is being saved
+local held -- the coins a receipt gives while it is applied (told to Profile.OnGrant once it is saved)
 local leaving = {} -- [userId] = last saves still going out
 
 -- v1 records had no SchemaVersion; every field is kept as it was. v3 adds Passes and Receipts (empty).
@@ -16308,6 +17012,8 @@ function Profile.Clean(t)
 		Rank = RankConfig.Clean(t.Rank),
 		Week = { W = 0, N = 0 },
 	}
+	-- once-ever steps already counted (AnalyticsConfig.Record; whoever played before it existed is not new)
+	out.Track = AnalyticsConfig.Record(t.Track, out.TutorialDone or out.Wins + out.Losses > 0)
 	if type(t.Week) == "table" then
 		out.Week = { W = int(t.Week.W, 0), N = int(t.Week.N, 0) }
 	end
@@ -16504,7 +17210,7 @@ local function write(player, release)
 	end
 	lastWrite[player] = os.clock()
 	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, Log = d.Log, Passes = d.Passes, Receipts = d.Receipts, Prog = d.Prog,
-		Loadouts = d.Loadouts, Season = d.Season, Club = d.Club, Fair = d.Fair, Day = d.Day, Same = d.Same, Clears = d.Clears, Rank = d.Rank, Week = d.Week }
+		Loadouts = d.Loadouts, Season = d.Season, Club = d.Club, Fair = d.Fair, Day = d.Day, Same = d.Same, Clears = d.Clears, Rank = d.Rank, Week = d.Week, Track = d.Track }
 	if release then
 		-- the last save of this session: nothing after it may write (a queued save would take the lock back)
 		loaded[player] = nil
@@ -16582,8 +17288,11 @@ function Profile.Receipt(player, purchaseId, apply)
 		return "granted"
 	end
 	receipts[player] = true
+	held = {} -- (coins inside a receipt are told once it is saved, not before)
 	local before = { Coins = d.Coins, Owned = table.clone(d.Owned), Log = table.clone(d.Log), Season = Profile.CleanSeason(d.Season) }
 	local ok = pcall(apply, d)
+	local tell = held
+	held = nil
 	-- exactly what it gave: only that is taken back (they may earn coins or items while it saves)
 	local coins, new = d.Coins - before.Coins, {}
 	for id in pairs(d.Owned) do
@@ -16612,6 +17321,11 @@ function Profile.Receipt(player, purchaseId, apply)
 		return "retry"
 	end
 	publish(player)
+	if Profile.OnGrant and purchaseId:sub(1, 5) ~= "test:" then
+		for _, h in ipairs(tell) do
+			Profile.OnGrant(player, h[1], h[2], h[3])
+		end
+	end
 	return "granted"
 end
 
@@ -16667,6 +17381,11 @@ function Profile.Grant(player, coins, reason)
 		table.remove(d.Log, 1)
 	end
 	changed(player)
+	if held then
+		table.insert(held, { coins, reason, d.Coins })
+	elseif Profile.OnGrant then
+		Profile.OnGrant(player, coins, reason, d.Coins)
+	end
 	return true
 end
 
@@ -17320,6 +18039,7 @@ local Purchases = { Retries = 3, Backoff = 2, SeasonRefund = 800 }
 local PRODUCTS = DuelConfig.Products
 local Cosmetics = DuelConfig.Cosmetics
 local Season = require(script.Parent:WaitForChild("Season"))
+local Track = require(script.Parent:WaitForChild("Track"))
 
 function Purchases.ProductOf(productId)
 	if type(productId) ~= "number" or productId <= 0 then
@@ -17443,10 +18163,17 @@ function Purchases.ProcessReceipt(receipt)
 	if kind == "season" or kind == "skip" then
 		Season.Ensure(player) -- the profile is on this season before premium is set
 	end
+	local key = kind == "item" and entry.Robux.Key or entry.Key
+	local new = false -- (the same receipt can come again: counted once)
 	local res = Profile.Receipt(player, tostring(receipt.PurchaseId), function(d)
+		new = true
+		Track.Paid(player, key)
 		grant(player, entry, kind, d)
 	end)
 	if res == "granted" then
+		if new then
+			Track.Granted(player, key, kind, receipt.CurrencySpent)
+		end
 		return Enum.ProductPurchaseDecision.PurchaseGranted
 	end
 	return NOT_YET
@@ -17544,14 +18271,27 @@ function Purchases.Init()
 	-- bought: Roblox's own server-side event says so, so grant now (an ownership check right after a purchase
 	-- can still answer from an old cache)
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, bought)
-		if not bought then
-			return
-		end
 		for _, pass in ipairs(PRODUCTS.Passes) do
 			if (tonumber(pass.Id) or 0) > 0 and pass.Id == passId then
-				Profile.SetPass(player, pass.Key, true)
+				if bought then
+					Profile.SetPass(player, pass.Key, true)
+					Track.Paid(player, pass.Key)
+					Track.Granted(player, pass.Key, "pass", 0) -- (Roblox does not say what a pass was sold for)
+				else
+					Track.PromptCancelled(player, pass.Key)
+				end
 			end
 		end
+	end)
+	-- a product's window closed without buying (only counted: what was bought comes as a receipt)
+	pcall(function()
+		MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId, productId, bought)
+			local player = not bought and Players:GetPlayerByUserId(userId)
+			local entry, kind = Purchases.ProductOf(productId)
+			if player and entry then
+				Track.PromptCancelled(player, kind == "item" and entry.Robux.Key or entry.Key)
+			end
+		end)
 	end)
 end
 
@@ -18546,7 +19286,7 @@ return SafeStore
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
-local Analytics = require(script.Parent:WaitForChild("Analytics"))
+local Track = require(script.Parent:WaitForChild("Track"))
 
 local Cosmetics = DuelConfig.Cosmetics
 local Season = { Now = os.time }
@@ -18646,7 +19386,7 @@ function Season.AddXp(player, xp)
 	local after = Cosmetics.SeasonLevel(s.Xp, S)
 	if after > before then
 		send(player, { Kind = "Season", Level = after, Before = before })
-		Analytics.Event(player, "SeasonTier", after, s.Premium and "Premium" or "Free")
+		Track.Tier(player, before, after)
 	end
 end
 
@@ -18772,7 +19512,7 @@ return Season
 	must be, in range, one of a known set, strings short.
 
 	Security.Allow(player, msg) -> bool     Security.Forget(player)     Security.Dropped(player) -> count
-	Security.Group(msg) -> "Combat" | "Menu" | "Default"
+	Security.Group(msg) -> "Combat" | "Menu" | "Ui" | "Default"
 	Validate.Int(v, lo, hi)  Validate.Num(v, lo, hi)  Validate.Str(v, max)  Validate.OneOf(v, set)  Validate.Dir(v)
 	Security.Mover: Watch(model) Forget(model) Trust(model) Step(dt)   the speed check on player-moved bodies
 ]]
@@ -18789,7 +19529,7 @@ local GROUPS = {
 	TutorialSkip = "Menu", SaveLoadout = "Menu", UseLoadout = "Menu", Emote = "Menu", SeasonClaim = "Menu", SeasonClaimAll = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", TrainSwap = "Menu", Board = "Menu", BoardHide = "Menu", Reroll = "Menu",
 	PartyCreate = "Menu", PartyJoin = "Menu", PartyLeave = "Menu", PartyInvite = "Menu", PartyAnswer = "Menu", PartyTeam = "Menu",
 	PartyMode = "Menu", PartyPlan = "Menu", PartyFighter = "Menu", PartyKick = "Menu", PartyStart = "Menu", PartyMap = "Menu",
-	Admin = "Menu", Report = "Menu", Feedback = "Menu",
+	Ui = "Ui", Admin = "Menu", Report = "Menu", Feedback = "Menu",
 }
 
 function Security.Group(msg)
@@ -19587,6 +20327,963 @@ end
 
 return Sparring
 ]==],
+["Track"] = [==[--[[
+	TRACK  (ServerScriptService.Duels.Track)   what happens in the game, told to Duels.Analytics
+	The game calls one function here where a thing really happens (a match starts, coins change, a receipt is paid);
+	this module knows which funnel step, event or coin line that is. It changes nothing in the game and every way
+	in is guarded: a fault here is reported once in Output and the game goes on.
+
+	Track.Step(player, name, step, detail, sub)   one step of a funnel or a flow of AnalyticsConfig, counted once a
+	    session and never backwards. Its first step begins a session (a new id); a later step with none open begins one.
+	Track.Ui(player, t)   Net "Ui": what a player's screen may tell: { D = { Device, Input, height }, F = { { flow, step,
+	    detail, more } }, B = { ["Screen/Button"] = n }, S = { [Screen] = n }, T = { [Screen] = seconds }, P = { fps, ping },
+	    E = { { script, type } } }. Only the steps marked Client in AnalyticsConfig; never a win, a purchase or a reward.
+	Everything else is named after what happened. Saved with the profile: AnalyticsConfig.Record.
+]]
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local RS = game:GetService("ReplicatedStorage")
+local Duels = RS:WaitForChild("Duels")
+local DuelConfig = require(Duels:WaitForChild("DuelConfig"))
+local Config = require(Duels:WaitForChild("AnalyticsConfig"))
+local Modes = require(Duels:WaitForChild("Modes"))
+local Rank = require(Duels:WaitForChild("RankConfig"))
+local Progression = require(Duels:WaitForChild("Progression"))
+local TutorialConfig = require(Duels:WaitForChild("TutorialConfig"))
+local Analytics = require(script.Parent:WaitForChild("Analytics"))
+local Profile = require(script.Parent:WaitForChild("Profile"))
+
+local Track = { Wait = 8, UiPerMinute = 40, Now = os.time }
+function Track.Duo() -- (set by Duels.Party: are they in a party with someone?)
+	return false
+end
+local states = {} -- [player]
+local REAL = { online = true, cpu = true, arcade = true, party = true }
+
+local function of(player)
+	local s = states[player]
+	if not s and typeof(player) == "Instance" then
+		s = { At = os.clock(), Pending = {}, Sess = {}, Flow = {}, Buttons = {}, Matches = 0, UiAt = 0, UiN = 0, Errors = 0 }
+		states[player] = s
+	end
+	return s
+end
+Track.Of = of
+
+local function record(player)
+	local d = Profile.Get(player)
+	return d and d.Track, d
+end
+
+-- the words for who this is: "Phone Touch New"
+local function who(s)
+	return s.Device and (s.Device .. " " .. s.Input .. (s.New and " New" or " Returning")) or "Unknown"
+end
+
+local function run(s, fn) -- (a step waits until the profile is in and the device is known: only the first step carries it)
+	if s.Ready then
+		fn()
+	else
+		table.insert(s.Pending, fn)
+	end
+end
+
+local function fieldsOf(player, s, name, detail)
+	if name == "Match" then
+		return { who(s), detail, Track.Duo(player) and "Duo" or "Solo" }
+	elseif name == "BattlePass" then
+		return { who(s), DuelConfig.Cosmetics.Season.Id }
+	end
+	return { who(s), detail }
+end
+
+local function funnel(player, s, name, step, detail, sub)
+	local f = Config.Funnels[name]
+	local i = table.find(f.Steps, step)
+	local rec = record(player)
+	if not i then
+		return
+	end
+	if f.Once == "ever" then
+		if rec and i > rec.On then
+			rec.On = i
+			Profile.Dirty(player)
+			Analytics.Onboarding(player, i, step, fieldsOf(player, s, name))
+		end
+		return
+	end
+	local first = f.Steps[1]
+	if f.Once == "season" then
+		local d = Profile.Get(player)
+		if not rec then
+			return
+		end
+		local season = name == "Ranked" and "S" .. d.Rank.Season or DuelConfig.Cosmetics.Season.Id
+		local m = name == "Ranked" and rec.Ranked[sub] or rec.Pass
+		if m.S ~= season then
+			m.S, m.N = season, 0
+		end
+		if i > m.N then
+			local word = name == "Ranked" and (sub == "One" and "Ranked1" or "Ranked2") or nil
+			local id = season .. (sub and "-" .. sub or "")
+			if m.N == 0 and i > 1 then
+				Analytics.Funnel(player, name, id, 1, first, fieldsOf(player, s, name, word))
+			end
+			m.N = i
+			Profile.Dirty(player)
+			Analytics.Funnel(player, name, id, i, step, fieldsOf(player, s, name, word))
+		end
+		return
+	end
+	local key = name .. (sub or "")
+	local at = s.Sess[key]
+	if i == 1 or not at then
+		at = { Id = HttpService:GenerateGUID(false), Step = 1, Detail = detail }
+		s.Sess[key] = at
+		Analytics.Funnel(player, name, at.Id, 1, first, fieldsOf(player, s, name, detail))
+	end
+	if i > at.Step then
+		at.Step = i
+		Analytics.Funnel(player, name, at.Id, i, step, fieldsOf(player, s, name, at.Detail))
+	end
+end
+
+local function flow(player, s, name, step, detail)
+	local f = Config.Flows[name]
+	local i = table.find(f.Steps, step)
+	if not i then
+		return
+	end
+	local at = s.Flow[name] or 0
+	local starts = f.Starts and table.find(f.Starts, step) or i == 1
+	if i <= at and starts then
+		at = 0
+	end
+	if i > at and (at > 0 or starts) then
+		s.Flow[name] = i
+		Analytics.Event(player, "FlowStep", 1, { name, i .. " " .. step, detail or "None" })
+	end
+end
+
+function Track.Step(player, name, step, detail, sub)
+	local s = of(player)
+	if not s then
+		return
+	end
+	run(s, function()
+		if Config.Funnels[name] then
+			funnel(player, s, name, step, detail, sub)
+		elseif Config.Flows[name] then
+			flow(player, s, name, step, detail)
+		end
+	end)
+end
+
+-- ===== coming and going =====
+local function ready(player)
+	local s = states[player]
+	if not s or s.Ready or not s.Known or not record(player) then
+		return
+	end
+	s.Ready = true
+	local list = s.Pending
+	s.Pending = {}
+	funnel(player, s, "Onboarding", "Joined")
+	funnel(player, s, "Session", "Joined")
+	for _, fn in ipairs(list) do
+		fn()
+	end
+end
+
+local function rankedOpen(player)
+	local _, d = record(player)
+	if d and d.TutorialDone and Progression.LevelOf(d.Prog.Xp) >= Modes.RankedLevel then
+		for ladder in pairs(Rank.Ladders) do
+			Track.Step(player, "Ranked", "Unlocked", nil, ladder)
+		end
+	end
+end
+
+-- is this player in the group? asked now (a player's own IsInGroup keeps the answer of when they joined)
+function Track.InGroup(player)
+	local id = DuelConfig.GroupId or 0
+	if id <= 0 then
+		return nil
+	end
+	local ok, list = pcall(function()
+		return game:GetService("GroupService"):GetGroupsAsync(player.UserId)
+	end)
+	if not ok or type(list) ~= "table" then
+		return nil
+	end
+	for _, g in ipairs(list) do
+		if g.Id == id then
+			return true
+		end
+	end
+	return false
+end
+
+function Track.Joined(player)
+	local s = of(player)
+	local rec = record(player)
+	if not s or not rec then
+		return
+	end
+	if not Profile.Loaded(player) then
+		rec.On = 99 -- (a blank profile that is not theirs: nobody new)
+	end
+	s.New = rec.On == 0
+	local m = rec.Match -- moved here from another server for a match that was found there: the same search goes on
+	if m and Track.Now() - m.At < 180 then
+		s.Sess.Match = { Id = m.Id, Step = m.Step, Detail = m.Mode }
+	end
+	rec.Match = nil
+	s.Known = true
+	if s.Device then
+		ready(player)
+	else
+		task.delay(Track.Wait, Track.Guard("ready", ready), player)
+	end
+	rankedOpen(player)
+	if not rec.Group then
+		local is = Track.InGroup(player)
+		if is ~= nil and player.Parent then
+			rec.Group = true
+			Profile.Dirty(player)
+			Track.Event(player, "GroupStatus", 1, { is and "In the group" or "Not in the group", who(s) })
+		end
+	end
+end
+
+-- an event that may be told before the device is known (its Who must be right)
+function Track.Event(player, name, value, fields)
+	Analytics.Event(player, name, value, fields)
+end
+
+local function counts(player, s, most) -- the buttons pressed since the last time, the most pressed first
+	local list = {}
+	for key, n in pairs(s.Buttons) do
+		table.insert(list, { key, n })
+	end
+	table.sort(list, function(a, b)
+		return a[2] > b[2]
+	end)
+	for i = 1, math.min(#list, most) do
+		local screen, button = list[i][1]:match("^(.-)/(.+)$")
+		s.Buttons[list[i][1]] = nil
+		Analytics.Event(player, "ButtonClicked", list[i][2], { screen, button })
+	end
+end
+
+function Track.Leaving(player)
+	local s = states[player]
+	if not s then
+		return
+	end
+	ready(player)
+	local m, rec = s.Sess.Match, record(player)
+	if m and rec and s.Away then -- (being moved to the match's own server)
+		rec.Match = { Id = m.Id, Step = m.Step, Mode = m.Detail, At = Track.Now() }
+	end
+	counts(player, s, 30)
+	Analytics.Leaving(player)
+	states[player] = nil
+end
+
+-- ===== what a screen tells =====
+local function listed(list, v)
+	return type(v) == "string" and table.find(Config.Lists[list], v) ~= nil
+end
+local function number(v, hi)
+	return type(v) == "number" and v == v and v >= 0 and math.min(v, hi) or nil
+end
+
+local function budget(s) -- how much of the server's share one screen may use
+	local now = os.clock()
+	if now - s.UiAt >= 60 then
+		s.UiAt, s.UiN = now, 0
+	end
+	s.UiN += 1
+	return s.UiN <= Track.UiPerMinute
+end
+
+local function uiStep(player, s, name, step, detail, more)
+	if name == "Report" and step == "Cancelled" then
+		local i = s.Flow.Report
+		if i and i < 4 then
+			Analytics.Event(player, "ReportCancelled", 1, { i .. " " .. Config.Flows.Report.Steps[i], s.ReportFrom or "Profile" })
+			s.Flow.Report = nil
+		end
+		return
+	end
+	local f = type(name) == "string" and (Config.Funnels[name] or Config.Flows[name])
+	if not f or not f.Client or type(step) ~= "string" or not table.find(f.Client, step) then
+		return -- (not a step a screen may claim)
+	end
+	detail = type(detail) == "string" and detail or nil
+	if name == "Report" and step == "Opened" then
+		s.ReportFrom = listed("From", detail) and detail or "Profile"
+	elseif name == "Match" then
+		if step == "ModePicked" and not Modes.Get(detail) then
+			return
+		end
+	elseif name == "Robux" then
+		if not listed("Product", detail) then
+			return
+		end
+		Track.Step(player, name, step, detail, detail)
+		return
+	elseif name == "Ranked" then
+		Track.Step(player, name, step, nil, "One")
+		Track.Step(player, name, step, nil, "Two")
+		return
+	elseif name == "Shop" and step ~= "Opened" then
+		s.Tab, s.Rarity = detail, type(more) == "string" and more or "None"
+		run(s, function()
+			Analytics.Event(player, "ShopAction", 1, { step, s.Tab or "Other", s.Rarity })
+		end)
+		detail = nil
+	elseif name == "Group" then
+		if step == "Answered" then
+			local from = s.GroupFrom or "Playtime"
+			Track.Step(player, name, step, from)
+			task.spawn(Track.Guard("group", function()
+				if Track.InGroup(player) and not s.InGroup and player.Parent then
+					s.InGroup = true
+					Track.Step(player, "Group", "Joined", from)
+					Analytics.Event(player, "GroupJoined", 1, { from, who(s) })
+				end
+			end))
+			return
+		end
+		s.GroupFrom = listed("From", detail) and detail or "Playtime"
+		detail = s.GroupFrom
+	elseif name == "Select" and step == "Locked" then
+		s.Random = detail == "Yes" -- (picked by the RANDOM button)
+	end
+	Track.Step(player, name, step, detail)
+end
+
+function Track.Ui(player, t)
+	local s = of(player)
+	if not s or type(t) ~= "table" then
+		return
+	end
+	if type(t.D) == "table" and not s.Device and listed("Device", t.D[1]) and listed("Input", t.D[2]) then
+		s.Device, s.Input = t.D[1], t.D[2]
+		Analytics.Event(player, "DeviceInfo", 1, { s.Device, s.Input, Config.Range("Size", number(t.D[3], 1e5) or 0) })
+		ready(player)
+	end
+	if type(t.F) == "table" then
+		for i = 1, math.min(#t.F, 12) do
+			local f = t.F[i]
+			if type(f) == "table" and budget(s) then
+				uiStep(player, s, f[1], f[2], f[3], f[4])
+			end
+		end
+	end
+	if type(t.B) == "table" then
+		local n = 0
+		for key, times in pairs(t.B) do
+			n += 1
+			local screen, button
+			if type(key) == "string" and #key <= 60 then
+				screen, button = key:match("^(.-)/(.+)$")
+			end
+			times = number(times, 200)
+			if n <= 40 and times and times >= 1 and listed("Screen", screen) then
+				key = screen .. "/" .. (listed("Button", button) and button or "Other")
+				s.Buttons[key] = (s.Buttons[key] or 0) + math.floor(times)
+			end
+		end
+		if os.clock() - (s.SentAt or -math.huge) >= Config.ButtonsEvery - 2 then
+			s.SentAt = os.clock()
+			counts(player, s, 6)
+		end
+	end
+	local device = s.Device or "Other"
+	if type(t.S) == "table" then
+		for _, screen in ipairs(Config.Screens) do
+			local n = number(t.S[screen], 50)
+			if n and n >= 1 and budget(s) then
+				Analytics.Event(player, "ScreenViewed", math.floor(n), { screen, device })
+			end
+		end
+	end
+	if type(t.T) == "table" then
+		for _, screen in ipairs(Config.Screens) do
+			local sec = number(t.T[screen], 7200)
+			if sec and sec >= 1 and budget(s) then
+				Analytics.Event(player, "ScreenTime", math.floor(sec), { screen, Config.Range("Screen", sec), device })
+			end
+		end
+	end
+	if type(t.P) == "table" and os.clock() - (s.PerfAt or -math.huge) >= Config.PerformanceEvery - 20 then
+		local fps, ping = number(t.P[1], 1000), number(t.P[2], 60000)
+		if fps and ping then
+			s.PerfAt = os.clock()
+			Analytics.Event(player, "PerformanceBand", math.floor(fps), { Config.Range("Fps", fps), Config.Range("Ping", ping), device })
+		end
+	end
+	if type(t.E) == "table" then
+		for i = 1, math.min(#t.E, Config.MaxErrors) do
+			local e = t.E[i]
+			if type(e) == "table" and s.Errors < Config.MaxErrors then
+				s.Errors += 1
+				Analytics.Event(player, "ClientError", 1, { type(e[1]) == "string" and e[1] or "Other", type(e[2]) == "string" and e[2] or "Other" })
+			end
+		end
+	end
+end
+
+-- ===== the queue =====
+function Track.Queued(player, modeId, n)
+	local s = of(player)
+	run(s, function()
+		local at = s.Sess.Match
+		if at and at.Detail == modeId and at.Step == 8 then
+			funnel(player, s, "Match", "PlayedAgain")
+			at = nil
+		end
+		if not at or at.Detail ~= modeId or at.Step > 2 then
+			funnel(player, s, "Match", "ModePicked", modeId)
+		end
+		funnel(player, s, "Match", "FighterLocked")
+		funnel(player, s, "Match", "QueueStarted")
+	end)
+	local mode = Modes.Get(modeId)
+	if mode and mode.Ladder then
+		rankedOpen(player)
+	end
+	Track.Picked(player, n, modeId)
+end
+
+function Track.Together(players) -- a party in line together
+	if #players > 1 then
+		for _, p in ipairs(players) do
+			Track.Step(p, "Party", "QueuedTogether")
+		end
+	end
+end
+
+function Track.Picked(player, n, mode)
+	local s, r = of(player), DuelConfig.Roster[n]
+	if r then
+		Track.Step(player, "Onboarding", "FighterPicked")
+		Analytics.Event(player, "FighterPicked", 1, { r.Name, mode, s.Random and "Yes" or "No" })
+	end
+	s.Random = nil
+end
+
+function Track.Found(player, modeId, waited, away)
+	local s = of(player)
+	Track.Step(player, "Match", "MatchFound", modeId)
+	s.Away = away
+	Analytics.Event(player, "QueueTime", math.floor(waited), { modeId, Config.Range("Wait", waited) })
+end
+
+function Track.QueueLeft(player, modeId, waited)
+	Analytics.Event(player, "QueueCancelled", math.floor(waited), { modeId, Config.Range("Wait", waited) })
+end
+
+function Track.QueueCpu(player, modeId, waited)
+	Track.Step(player, "Match", "MatchFound", modeId)
+	Analytics.Event(player, "QueueCpu", math.floor(waited), { modeId, Config.Range("Wait", waited) })
+end
+
+function Track.ServerReady(player, modeId)
+	Track.Step(player, "Match", "ServerReady", modeId)
+end
+
+-- ===== a match =====
+local function modeOf(inst)
+	return inst.Kind == "online" and inst.Mode and inst.Mode.Id or inst.Kind == "party" and "Private" or inst.Rules == "Knockout" and "Knockout" or inst.Kind == "arcade" and "Arcade" or "Cpu"
+end
+Track.ModeOf = modeOf
+
+local function people(inst)
+	local out = {}
+	for slot = 1, inst.Size or 2 do
+		local p = inst.Slots[slot]
+		if typeof(p) == "Instance" then
+			table.insert(out, p)
+		end
+	end
+	return out
+end
+
+function Track.Started(inst, level)
+	if not REAL[inst.Kind] then
+		return
+	end
+	local mode = modeOf(inst)
+	for i, p in ipairs(people(inst)) do
+		local s = of(p)
+		local rec, d = record(p)
+		local r = DuelConfig.Roster[p:GetAttribute("Fighter") or 0]
+		local name = r and r.Name or "Other"
+		s.Live = { Inst = inst, Mode = mode, Fighter = name, Level = level, Stat = {}, Uses = {}, Mastery = d and Progression.MasteryOf(d.Prog.Mastery[name] or 0) or 0 }
+		s.Matches += 1
+		if rec then
+			rec.M = math.min(99, rec.M + 1)
+			Profile.Dirty(p)
+			Track.Step(p, "Onboarding", rec.M == 1 and "MatchStarted" or "SecondMatch")
+		end
+		Track.Step(p, "Session", s.Matches >= 10 and "TenMatches" or s.Matches >= 3 and "ThreeMatches" or "MatchStarted")
+		if inst.Kind == "party" then
+			Track.Picked(p, p:GetAttribute("Fighter") or 0, mode)
+		end
+		if inst.Kind == "online" then
+			Track.Step(p, "Match", "ServerReady", mode)
+			Track.Step(p, "Match", "VersusShown")
+		elseif mode == "Cpu" then
+			Track.Step(p, "VsCpu", "Started", level)
+		end
+		local skin = p.Character and p.Character:GetAttribute("Skin") or ""
+		if skin ~= "" then
+			Analytics.Event(p, "SkinUsed", 1, { name, skin })
+			Track.Step(p, "Skins", "UsedInMatch")
+		end
+		if i == 1 then
+			Analytics.Event(p, "MapPicked", 1, { inst.MapId, mode, s.MapChosen and inst.Kind == "cpu" and "Yes" or "No" })
+		end
+	end
+end
+
+function Track.MapChosen(player, chosen)
+	of(player).MapChosen = chosen
+end
+
+function Track.Used(player, slot) -- an ability really came out ("Q" | "E" | "R"), or a grab was tried ("Grab")
+	local l = of(player).Live
+	if l and slot == "Grab" then
+		l.Stat.GrabsTried = (l.Stat.GrabsTried or 0) + 1
+	elseif l then
+		l.Uses[slot] = (l.Uses[slot] or 0) + 1
+		l.Open = slot == "R" or l.Open and slot ~= "R" and l.Open or false
+	end
+end
+
+function Track.Hit(player, info, combo, amount)
+	local s = states[player]
+	local l = s and s.Live
+	if not l or type(info) ~= "table" then
+		return
+	end
+	local st = l.Stat
+	st.Damage = (st.Damage or 0) + (tonumber(amount) or 0)
+	st.MaxCombo = math.max(st.MaxCombo or 0, tonumber(combo) or 0)
+	if info.Ultimate and l.Open then -- (one per ultimate, however many blows it has)
+		l.Open = false
+		st.UltimatesLanded = (st.UltimatesLanded or 0) + 1
+	end
+	if info.Throw then
+		st.GrabsLanded = (st.GrabsLanded or 0) + 1
+	end
+end
+
+function Track.Parried(player)
+	local s = states[player]
+	if s and s.Live then
+		s.Live.Stat.PerfectBlocks = (s.Live.Stat.PerfectBlocks or 0) + 1
+	end
+end
+
+-- one match over, for everyone in it. champ = the winning side (0 = a draw)
+function Track.Finished(inst, champ, seconds, forfeit)
+	if not REAL[inst.Kind] then
+		return
+	end
+	local list = people(inst)
+	local together = {}
+	for i, p in ipairs(list) do
+		local s = of(p)
+		local l = s.Live
+		if l and l.Inst == inst and not l.Over then
+			l.Over = true
+			local slot = p:GetAttribute("Slot") or 0
+			local won = DuelConfig.TeamOf(slot) == champ
+			local result = won and "Win" or champ == 0 and "Draw" or "Loss"
+			local rec, d = record(p)
+			if i == 1 then
+				local how = forfeit and "Leave" or champ == 0 and "Draw" or inst.Match.st.Result == "TIME" and "Time" or "KO"
+				Analytics.Event(p, "MatchFinished", math.floor(seconds or 0), { l.Mode, Config.Range("Length", seconds or 0), how })
+				Analytics.Event(p, "MapResult", 1, { inst.MapId, l.Mode, Config.Range("Length", seconds or 0) })
+			end
+			Analytics.Event(p, "FighterResult", 1, { l.Fighter, l.Mode, result })
+			if inst.Ranked and (inst.Size or 2) == 2 then
+				local foe = inst.Match.hooks.Body(slot == 1 and 2 or 1)
+				local r = foe and DuelConfig.Roster[foe:GetAttribute("FighterId") or 0]
+				if r then
+					Analytics.Event(p, "FighterMatchup", 1, { l.Fighter .. "_" .. r.Name, result })
+				end
+			end
+			l.Stat.UltimatesUsed = l.Uses.R or 0
+			for _, stat in ipairs(Config.Lists.Stat) do
+				Analytics.Event(p, "MatchStat", math.floor(l.Stat[stat] or 0), { stat, l.Fighter, l.Mode })
+			end
+			for _, key in ipairs(Config.Lists.Slot) do
+				Analytics.Event(p, "AbilityUse", l.Uses[key] or 0, { key, l.Fighter, l.Mode })
+			end
+			Track.Step(p, "Onboarding", "MatchFinished")
+			if inst.Kind == "online" then
+				Track.Step(p, "Match", "MatchFinished")
+				if Track.Duo(p) then
+					table.insert(together, p)
+				end
+			elseif l.Mode == "Cpu" then
+				Track.Step(p, "VsCpu", "Finished", l.Level)
+				if won then
+					Track.Step(p, "VsCpu", "Won", l.Level)
+				end
+			end
+			if rec and won and not rec.Won then
+				rec.Won = true
+				Profile.Dirty(p)
+				Analytics.Event(p, "FirstWin", rec.M, { l.Mode, who(s) })
+			end
+			local after = d and Progression.MasteryOf(d.Prog.Mastery[l.Fighter] or 0) or 0
+			if after > l.Mastery then
+				Analytics.Progression(p, "Mastery", after, "Level " .. after, { l.Fighter })
+			end
+			rankedOpen(p)
+		end
+	end
+	if #together > 1 then
+		for _, p in ipairs(together) do
+			Track.Step(p, "Party", "FinishedTogether")
+		end
+	end
+end
+
+function Track.Rematch(player, yes)
+	local s = states[player]
+	local l = s and s.Live
+	if l and l.Over and not l.Asked then
+		l.Asked = true
+		Analytics.Event(player, "Rematch", 1, { l.Mode, yes and "Yes" or "No" })
+		if yes and l.Inst.Kind == "online" then
+			Track.Step(player, "Match", "PlayedAgain")
+		end
+	end
+end
+
+local PHASE = { intro = "Versus", fight = "Round", ko = "Round" }
+-- out of the match inst, which was in this phase. kind "Leave" (their own choice) | "Away" | "Disconnect"
+function Track.Out(player, inst, phase, kind)
+	local s = states[player]
+	local l = s and s.Live
+	if not l or l.Inst ~= inst then
+		return
+	end
+	local cost = s.Fined == inst.Id
+	if l.Over then
+		Track.Rematch(player, false)
+	else
+		Analytics.Event(player, "Leave", 1, { l.Mode, PHASE[phase] or "Results", cost and "Yes" or "No" })
+		if l.Inst.Kind == "online" and kind == "Leave" then
+			Track.Step(player, "Leave", "Left", l.Mode)
+		end
+	end
+	s.Live = nil
+end
+
+-- the fair-play rules charged them something. kind "Leave" | "Disconnect" | "Away" | "Dodge"
+function Track.Penalty(player, kind, modeId, before, after, id)
+	of(player).Fined = id
+	Analytics.Event(player, "PenaltyApplied", 1, { kind, modeId })
+	if kind == "Away" then
+		Analytics.Event(player, "AfkKick", 1, { modeId })
+	elseif kind == "Dodge" then
+		Analytics.Event(player, "MatchDodge", 1, { modeId })
+	end
+	local band = after and Config.Range("Score", after)
+	if before and band ~= Config.Range("Score", before) then
+		Analytics.Event(player, "BehaviourScoreBand", after, { band })
+	end
+end
+
+function Track.Ranked(player, mode, change)
+	local _, d = record(player)
+	local ladder = mode.Ladder
+	local l = d and change and d.Rank[ladder]
+	if not l or change.Saved then
+		return
+	end
+	if l.Placed > 0 then -- (still being placed: this many matches to go)
+		if l.Placed < Rank.Placements then
+			Track.Step(player, "Ranked", "Placement" .. (Rank.Placements - l.Placed), nil, ladder)
+		end
+		return
+	end
+	local tier, div = Rank.Place(l.Rp)
+	if change.Revealed then
+		Track.Step(player, "Ranked", "Placement" .. Rank.Placements, nil, ladder)
+		Track.Step(player, "Ranked", "FirstRank", nil, ladder)
+	elseif change.Up then
+		Track.Step(player, "Ranked", "FirstPromotion", nil, ladder)
+	end
+	if tier >= Rank.Index.Lantern then
+		Track.Step(player, "Ranked", "Lantern", nil, ladder)
+	elseif tier >= Rank.Index.Gold then
+		Track.Step(player, "Ranked", "Gold", nil, ladder)
+	end
+	if change.Revealed or change.Up then
+		Analytics.Progression(player, "Ranked" .. ladder, (tier - 1) * 3 + 4 - math.max(1, div), Rank.Name(tier, div))
+	end
+end
+
+-- ===== the modes that are not online =====
+function Track.Arcade(player, stage, fighter) -- 0 = started, else that stage was cleared
+	Track.Step(player, "Arcade", stage == 0 and "Started" or "Stage" .. stage, fighter)
+	if stage == DuelConfig.Arcade.Stages then
+		Analytics.Progression(player, "Arcade", 1, "Cleared", { fighter })
+	end
+end
+
+function Track.Continue(player, fighter, stage, level)
+	Analytics.Event(player, "ContinueUsed", stage, { fighter, level })
+end
+
+function Track.Training(player)
+	Track.Step(player, "Training", "Opened")
+	of(player).TrainAt = os.clock()
+end
+
+function Track.TrainingOver(player)
+	local s = states[player]
+	if s then
+		s.TrainAt = nil
+	end
+end
+
+local DONE = { "MoveDone", "AttackDone", "DefendDone", "AbilitiesDone", "UltimateDone" }
+function Track.Tutorial(player, id) -- a step of the tutorial begins ("Done" = all of it): the one before it is done
+	local steps = TutorialConfig.Steps
+	local n = #steps + 1
+	for i, st in ipairs(steps) do
+		n = st.Id == id and i or n
+	end
+	if n == 1 then
+		local _, d = record(player)
+		of(player).TutFirst = d and not d.TutorialDone
+		Track.Step(player, "Onboarding", "TutorialStarted")
+		Track.Step(player, "Tutorial", "Opened", of(player).TutFirst and "Yes" or "No")
+	elseif n > #steps then
+		Track.Step(player, "Onboarding", "TutorialFinished")
+		Track.Step(player, "Tutorial", "Finished")
+	else
+		Track.Step(player, "Onboarding", DONE[n - 1])
+		Track.Step(player, "Tutorial", steps[n - 1].Id)
+	end
+end
+
+function Track.TutorialSkipped(player, step)
+	run(of(player), function()
+		Analytics.Event(player, "TutorialSkipped", 1, { step > 0 and "Step" .. step or "Prompt", who(of(player)) })
+	end)
+end
+
+-- ===== coins, the shop and Robux =====
+local SOURCE = { mission = "Mission", level = "LevelUp", mastery = "Mastery", achievement = "Achievement", gift = "LoginGift", season = "BattlePass", rank = "RankReward", ["rank season"] = "RankReward", tutorial = "Tutorial", robux = "CoinPack", refund = "Refund", club = "Club" }
+function Track.Coins(player, coins, reason, after)
+	local kind, rest = reason:match("^([^:]+):?(.*)$")
+	if kind == "match" or kind == "admin" then
+		return -- (a match is told line by line by Track.MatchPay; the owner's test coins are nobody's)
+	elseif kind == "buy" then
+		Analytics.Economy(player, "Sink", "Coins", -coins, after, "Shop", rest)
+	elseif SOURCE[kind] and coins > 0 then
+		Analytics.Economy(player, "Source", "Coins", coins, after, SOURCE[kind], rest ~= "" and rest or kind)
+	end
+	local _, d = record(player)
+	if kind == "level" then
+		Analytics.Progression(player, "Account", tonumber(rest) or 0, "Level " .. rest)
+	elseif kind == "mission" and rest == "AllDaily" then
+		Track.Step(player, "Missions", "AllDone")
+	elseif kind == "mission" and d then
+		for _, e in ipairs(d.Prog.Daily) do
+			if e.Id == rest then
+				Track.Step(player, "Missions", "FirstDone")
+			end
+		end
+	end
+end
+
+-- what a match paid, by reason. The lines always add up to what was really given
+function Track.MatchPay(player, r, c)
+	local _, d = record(player)
+	local left = r.Coins
+	if not d or left <= 0 then
+		return
+	end
+	local after = d.Coins - left
+	local function one(kind, coins)
+		coins = math.min(coins, left)
+		if coins > 0 then
+			left -= coins
+			after += coins
+			Analytics.Economy(player, "Source", "Coins", coins, after, kind, c.Mode)
+		end
+	end
+	local by = {}
+	for _, l in ipairs(r.Lines) do
+		by[l.Id] = l.Coins
+	end
+	local arcade = c.Mode == "Arcade"
+	one("FirstWinOfDay", by.FirstWin or 0)
+	one("Streak", by.Streak or 0)
+	one("ArcadeClear", (by.Clear or 0) + (by.FirstClear or 0))
+	one(arcade and "ArcadeStage" or c.Won and "MatchWin" or "MatchLoss", by.Win or by.Loss or 0)
+	one("MatchBonus", left) -- (perfect rounds, a comeback, VIP)
+end
+
+function Track.Bought(player, id)
+	local it = DuelConfig.ShopById[id]
+	local s = of(player)
+	Track.Step(player, "Shop", "Bought")
+	Analytics.Event(player, "ShopAction", 1, { "Bought", s.Tab or "Other", s.Rarity or "None" })
+	Analytics.Event(player, "ItemBought", 1, { id, "Coins" })
+	if it and it.Kind == "Skin" then
+		Track.Step(player, "Skins", "Bought")
+	end
+end
+
+function Track.Equipped(player, id)
+	local it = DuelConfig.ShopById[id]
+	if it and it.Kind == "Skin" then
+		Track.Step(player, "Skins", "Equipped")
+	elseif it and (it.Kind == "Banner" or it.Kind == "Title" or it.Kind == "Border") then
+		Track.Step(player, "Profile", "LookChanged", it.Kind)
+	end
+end
+
+local KIND = { coins = "Coins", bundle = "Bundle", season = "Season", skip = "Skip", item = "Item", pass = "Pass", club = "Club" }
+function Track.Paid(player, key) -- (a receipt Roblox sent for the first time)
+	Track.Step(player, "Robux", "Paid", key, key)
+end
+
+function Track.Granted(player, key, kind, robux)
+	robux = tonumber(robux) or 0
+	Track.Step(player, "Robux", "Granted", key, key)
+	Analytics.Event(player, "RobuxPurchase", robux, { key, KIND[kind], who(of(player)) })
+	if robux > 0 then
+		Analytics.Economy(player, "Sink", "Robux", robux, 0, "IAP", key) -- (what they have left is not ours to know)
+	end
+	if kind == "season" then
+		Track.Step(player, "BattlePass", "PremiumBought")
+	end
+end
+
+function Track.PromptCancelled(player, key)
+	Analytics.Event(player, "PromptCancelled", 1, { key })
+end
+
+-- ===== the battle pass =====
+function Track.Tier(player, before, after)
+	for level = before + 1, after do
+		Analytics.Progression(player, "BattlePass", level, "Tier " .. level)
+		if level == 10 or level == 25 or level == 50 then
+			Track.Step(player, "PassTiers", "Tier" .. level)
+		end
+	end
+end
+
+function Track.Claimed(player)
+	Track.Step(player, "BattlePass", "FreeClaimed")
+end
+
+-- ===== parties and reports =====
+function Track.Invited(from, to)
+	Track.Step(from, "Party", "InviteSent")
+	Track.Step(to, "Party", "InviteReceived")
+	Analytics.Event(from, "FriendInvite", 1, { "Sent" })
+end
+
+function Track.InviteAnswer(player, how) -- "Accepted" | "Declined" | "Expired"
+	if how == "Accepted" then
+		Track.Step(player, "Party", "Accepted")
+	end
+	Analytics.Event(player, "FriendInvite", 1, { how })
+end
+
+function Track.PartyJoined(player)
+	Track.Step(player, "Party", "Joined")
+end
+
+function Track.Reported(player, category)
+	local s = of(player)
+	if not s.Flow.Report then
+		flow(player, s, "Report", "Opened", s.ReportFrom)
+	end
+	Track.Step(player, "Report", "Submitted", category)
+	Analytics.Event(player, "ReportSubmitted", 1, { category, s.ReportFrom or "Profile" })
+end
+
+-- ===== every second =====
+function Track.Tick()
+	Analytics.Step()
+	for player, s in pairs(states) do
+		local l = s.Live
+		if l and not l.Fought and l.Inst.Match and l.Inst.Match:Phase() == "fight" then
+			l.Fought = true
+			if l.Inst.Kind == "online" then
+				Track.Step(player, "Match", "RoundOne")
+			elseif l.Mode == "Cpu" then
+				Track.Step(player, "VsCpu", "RoundOne", l.Level)
+			end
+		end
+		if s.TrainAt and os.clock() - s.TrainAt >= Config.TrainingLong then
+			s.TrainAt = nil
+			Track.Step(player, "Training", "TwoMinutes")
+		end
+	end
+end
+
+-- ===== the guard: a fault in here never reaches the game =====
+local told = {}
+function Track.Guard(name, fn)
+	return function(...)
+		local ok, a, b = pcall(fn, ...)
+		if ok then
+			return a, b
+		end
+		if not told[name] then
+			told[name] = true
+			warn("[Duels] tracking (" .. name .. "): " .. tostring(a))
+		end
+	end
+end
+for name, fn in pairs(table.clone(Track)) do
+	if type(fn) == "function" and name ~= "Guard" and name ~= "Duo" and name ~= "Now" and name ~= "Of" then
+		Track[name] = Track.Guard(name, fn)
+	end
+end
+
+function Track.Init()
+	Profile.OnGrant = function(...) -- (looked up each time, so a test can stand in for it)
+		Track.Coins(...)
+	end
+	-- the names a client error may carry: the game's own scripts
+	local names = {}
+	pcall(function()
+		for _, m in ipairs(game:GetService("StarterPlayer").StarterPlayerScripts.Duels:GetChildren()) do
+			table.insert(names, m.Name)
+		end
+		for _, m in ipairs(Duels:GetChildren()) do
+			table.insert(names, m.Name)
+		end
+	end)
+	Analytics.Allow("Script", names)
+	Players.PlayerRemoving:Connect(function(player)
+		task.defer(function()
+			states[player] = nil -- (Main calls Leaving first; this only makes sure nothing is kept)
+		end)
+	end)
+end
+
+return Track
+]==],
 ["UltCine"] = [==[--[[
 	ULTIMATE SCENE  (ServerScriptService.Duels.UltCine)   what happens once an ultimate's opening hit connects
 	The numbers and beats: DuelConfig.UltCine; the timeline: Moves.Cine(moveName). Combat.lua calls this.
@@ -19813,6 +21510,7 @@ DUEL_CLIENT = {
 	  SEASON   SEASON TEST (Studio only: runs the season now), +SEASON XP, PREMIUM ON / OFF, RESET
 	  REVIEW   players several others reported: read the reports and each match's short log, then clear them or ban
 	  FEEDBACK what players wrote on the FEEDBACK screen, newest first (Duels.Feedback)
+	  STATS    today in numbers, every server together: modes, fighters, maps, funnels (Duels.Insights; read only)
 	AdminPanel.Build(playerGui, net, shop)   AdminPanel.Apply(profile)   AdminPanel.Open(on)   AdminPanel.Page(name)
 	AdminPanel.Result(t)   AdminPanel.Rows() (tests: the buttons of the open page)
 ]]
@@ -19830,7 +21528,7 @@ local PRODUCTS = DuelConfig.Products
 local SLATE = Color3.fromRGB(88, 84, 122)
 local GREEN = Color3.fromRGB(64, 186, 84)
 local PURPLE = Color3.fromRGB(150, 90, 236)
-local PAGES = { "Coins", "Items", "Robux", "Passes", "Season", "Review", "Feedback" }
+local PAGES = { "Coins", "Items", "Robux", "Passes", "Season", "Review", "Feedback", "Stats" }
 local ui = {}
 local net, shop
 
@@ -20100,6 +21798,122 @@ function AdminPanel.Review(t)
 	end
 end
 
+-- STATS: today's numbers from the server (Duels.Insights): read only. MODE picks whose fighters are shown
+local AnalyticsConfig = require(RS.Duels:WaitForChild("AnalyticsConfig"))
+local FUNNELS = { { "Onboarding", "FIRST VISIT" }, { "Tutorial", "TUTORIAL" }, { "Match", "ONLINE MATCH" }, { "Shop", "SHOP" }, { "Robux", "ROBUX PURCHASES" }, { "Group", "GROUP JOIN" } }
+local STAT_MODES = { "All", "Casual1", "Casual2", "Ranked1", "Ranked2", "Cpu", "Arcade", "Private", "Training" }
+AdminPanel.StatsMode = "All"
+
+local function percent(a, b)
+	return b > 0 and math.floor(a / b * 100 + 0.5) or 0
+end
+
+-- a line with a bar: part = how much of it is filled (0..1)
+local function bar(title, value, part, color)
+	local f = row(#ui.Rows + 1, title, nil, {})
+	local track = Kit.make("Frame", { Name = "Track", BackgroundColor3 = C.Ink, BorderSizePixel = 0, Position = UDim2.fromScale(0.42, 0.28), Size = UDim2.fromScale(0.36, 0.44) }, f)
+	Kit.make("Frame", { Name = "Fill", BackgroundColor3 = color or C.Gold, BorderSizePixel = 0, Size = UDim2.fromScale(math.clamp(part, 0, 1), 1) }, track)
+	f.Title.Size = UDim2.new(0.4, -8, 0.5, 0)
+	f.Title.Position = UDim2.new(0, 8, 0.25, 0)
+	stroke(Kit.text(f, { Name = "Value", Text = value, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.79, 0.25), Size = UDim2.fromScale(0.2, 0.5) }))
+end
+
+-- the totals of one kind: "P/Casual1/KAGE" -> sums by the last part (mode "All" = every mode)
+local function sums(today, kind, mode)
+	local out, all = {}, 0
+	for key, n in pairs(today) do
+		local parts = string.split(key, "/")
+		if parts[1] == kind and type(n) == "number" and (not parts[3] or mode == nil or mode == "All" or parts[2] == mode) then
+			local name = parts[#parts]
+			out[name] = (out[name] or 0) + n
+			all += n
+		end
+	end
+	local list = {}
+	for name, n in pairs(out) do
+		table.insert(list, { Name = name, N = n })
+	end
+	table.sort(list, function(a, b)
+		return a.N > b.N or (a.N == b.N and a.Name < b.Name)
+	end)
+	return list, all, out
+end
+
+local function head(title, sub)
+	row(#ui.Rows + 1, title, sub, {}).Title.TextColor3 = C.Gold
+end
+
+function BUILD.Stats()
+	local s = AdminPanel.Stats
+	local live = s and s.Server or {}
+	row(1, s and string.format("NOW ON THIS SERVER: %d PLAYERS, %d MATCHES, %d IN LINE", live.Players or 0, live.Matches or 0, live.Queue or 0) or "TODAY'S NUMBERS", s and (s.Shared and "BELOW: TODAY, EVERY SERVER TOGETHER (UTC DAY)" or "THE SHARED NUMBERS ARE NOT ANSWERING: ONLY THIS SERVER IS SHOWN") or "READ ONLY, A MINUTE OLD AT MOST", {
+		{ Name = "LOAD", Label = s and "RELOAD" or "LOAD", Color = GREEN, Fn = function()
+			AdminPanel.AskedAt = os.clock()
+			send("Stats")
+		end },
+	})
+	if not s then
+		return
+	end
+	local today = type(s.Today) == "table" and s.Today or {}
+	local modes, matches = sums(today, "G")
+	head("MODES: " .. matches .. " MATCHES", "SHARE OF ALL MATCHES")
+	local _, _, wait = sums(today, "Q")
+	local _, _, found = sums(today, "q")
+	for _, m in ipairs(modes) do
+		bar(m.Name:upper(), percent(m.N, matches) .. "%", m.N / matches, C.Cyan)
+	end
+	for _, name in ipairs({ "Casual1", "Casual2", "Ranked1", "Ranked2" }) do
+		if (found[name] or 0) > 0 then
+			row(#ui.Rows + 1, name:upper() .. ": " .. math.floor((wait[name] or 0) / found[name] + 0.5) .. " S IN LINE ON AVERAGE", nil, {})
+		end
+	end
+	local picks, picked = sums(today, "P", AdminPanel.StatsMode)
+	local _, _, played = sums(today, "N", AdminPanel.StatsMode)
+	local _, _, won = sums(today, "W", AdminPanel.StatsMode)
+	row(#ui.Rows + 1, "FIGHTERS: " .. AdminPanel.StatsMode:upper(), "PICKED % AND WON %, MOST PICKED FIRST", { { Name = "MODE", Label = "MODE", Color = PURPLE, Fn = function()
+		local i = table.find(STAT_MODES, AdminPanel.StatsMode) or 0
+		AdminPanel.StatsMode = STAT_MODES[i % #STAT_MODES + 1]
+		UISound.Play("Select")
+		AdminPanel.Refresh()
+	end } }).Title.TextColor3 = C.Gold
+	for _, p in ipairs(picks) do
+		bar(p.Name, percent(p.N, picked) .. "% / " .. ((played[p.Name] or 0) > 0 and percent(won[p.Name] or 0, played[p.Name]) .. "% W" or "-"), p.N / picks[1].N, C.Gold)
+	end
+	local maps, seen = sums(today, "M")
+	head("MAPS", "SHARE OF ALL MATCHES")
+	for _, m in ipairs(maps) do
+		bar(m.Name:upper(), percent(m.N, seen) .. "%", m.N / maps[1].N, C.Cyan)
+	end
+	for _, f in ipairs(FUNNELS) do
+		local steps = AnalyticsConfig.Funnels[f[1]].Steps
+		local first = tonumber(today["F/" .. f[1] .. "/1"]) or 0
+		head(f[2] .. ": " .. first .. " STARTED", "HOW MANY OF THEM GOT TO EACH STEP TODAY")
+		for i = 2, #steps do
+			local n = tonumber(today["F/" .. f[1] .. "/" .. i]) or 0
+			if first > 0 then
+				bar(i .. " " .. steps[i]:gsub("(%l)(%u)", "%1 %2"):upper(), percent(n, first) .. "%", n / first, GREEN)
+			end
+		end
+	end
+	head("LEFT, REPORTED, PENALTIES", "TODAY")
+	for _, k in ipairs({ { "L", "LEFT A MATCH: " }, { "R", "REPORTS: " }, { "X", "PENALTY: " } }) do
+		local list, all = sums(today, k[1])
+		for _, e in ipairs(list) do
+			bar(k[2] .. e.Name:upper(), tostring(e.N), e.N / all, C.Red)
+		end
+	end
+end
+
+function AdminPanel.StatsData(t)
+	if type(t) == "table" then
+		AdminPanel.Stats = t
+		if AdminPanel.Current == "Stats" and AdminPanel.Shown then
+			AdminPanel.Refresh()
+		end
+	end
+end
+
 -- FEEDBACK: pages of messages from the server (Duels.Feedback), newest first
 local function ago(t)
 	local s = math.max(0, os.time() - (tonumber(t) or 0))
@@ -20263,7 +22077,13 @@ function AdminPanel.Build(pg, remote, shopScreen)
 		seat()
 	end)
 	seat()
-	AdminPanel.Seat = seat
+	AdminPanel.Seat = function(screen, tab)
+		seat(screen, tab)
+		if AdminPanel.Shown and AdminPanel.Current == "Stats" and AdminPanel.Stats and me:GetAttribute("Admin") == true and os.clock() - (AdminPanel.AskedAt or 0) >= 60 then
+			AdminPanel.AskedAt = os.clock()
+			net:FireServer("Admin", "Stats") -- (open: asked for again every minute)
+		end
+	end
 	local function who()
 		seat()
 		if me:GetAttribute("Admin") ~= true then
@@ -20282,7 +22102,7 @@ function AdminPanel.Build(pg, remote, shopScreen)
 	end)
 	ui.Tabs = {}
 	for i, name in ipairs(PAGES) do
-		local b = button(box, "Tab_" .. name:upper(), name:upper(), { Position = UDim2.fromScale(0.03 + (i - 1) * 0.135, 0.11), Size = UDim2.fromScale(0.13, 0.06) }, SLATE)
+		local b = button(box, "Tab_" .. name:upper(), name:upper(), { Position = UDim2.fromScale(0.03 + (i - 1) * 0.1181, 0.11), Size = UDim2.fromScale(0.1133, 0.06) }, SLATE)
 		b.Activated:Connect(function()
 			AdminPanel.Page(name)
 		end)
@@ -21136,6 +22956,7 @@ local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
 
 local BoardScreen = { Tab = DuelConfig.Online.Boards[1].Id, Friends = false, Page = 1, Data = {} }
 local C = Kit.C
@@ -21232,6 +23053,9 @@ function BoardScreen.Apply(t)
 	if type(t) == "table" and type(t.Id) == "string" then
 		BoardScreen.Data[t.Id .. (t.Friends and "/F" or "")] = t
 		refresh()
+		if t.MyRank and router and router.Current == "Boards" and t.Id == BoardScreen.Tab then
+			UiTrack.Step("Board", "OwnRowSeen", t.Id)
+		end
 	end
 end
 
@@ -21269,6 +23093,7 @@ function BoardScreen.Build(r, stage, remote)
 	for i, b in ipairs(DuelConfig.Online.Boards) do
 		ui.Tabs[b.Id] = button("Tab_" .. b.Id, b.Name, 0.025 + (i - 1) * 0.95 / n, 0.03, 0.95 / n - 0.008, 0.085, C.Plum, function()
 			UISound.Play("Select")
+			UiTrack.Step("Board", "TabChanged", b.Id)
 			ask(b.Id, BoardScreen.Friends)
 		end)
 	end
@@ -21342,6 +23167,7 @@ function BoardScreen.Build(r, stage, remote)
 	refresh()
 	local self = {}
 	function self:OnShow()
+		UiTrack.Step("Board", "Opened")
 		ask(BoardScreen.Tab, BoardScreen.Friends)
 	end
 	function self:OnKey(k)
@@ -21655,6 +23481,7 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
 local Input = require(script.Parent:WaitForChild("Input"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 local Moves = require(RS.Duels:WaitForChild("Moves"))
@@ -22239,6 +24066,9 @@ function CharacterSelect.Build(router, stage)
 	-- what move i does, under the cards (nil: their rival stands there)
 	function self:ShowSaying(i)
 		self.PreviewSlot = i or 0
+		if i then
+			UiTrack.Step("Select", "MoveRead")
+		end
 		local row = i and self.AbilityRows[i]
 		local mv = row and row.Kind and Moves.Get(row.Kind)
 		for k, rw in ipairs(self.AbilityRows) do
@@ -22255,6 +24085,9 @@ function CharacterSelect.Build(router, stage)
 	function self:SetCursor(n, silent)
 		n = math.clamp(n, 1, slots)
 		local changed = n ~= self.Cursor or not self.Shown
+		if changed and not silent and not self.Rolling then
+			UiTrack.Step("Select", "Browsed")
+		end
 		self.Cursor = n
 		for i, t in ipairs(self.Tiles) do
 			local on = i == n
@@ -22376,7 +24209,7 @@ function CharacterSelect.Build(router, stage)
 		end
 	end
 
-	function self:Confirm()
+	function self:Confirm(random)
 		if router.Current ~= "Select" or self.Locked then
 			return
 		end
@@ -22401,6 +24234,7 @@ function CharacterSelect.Build(router, stage)
 			return
 		end
 		self.Locked = true
+		UiTrack.Step("Select", "Locked", random and "Yes" or "No")
 		UISound.Play("Confirm")
 		-- picked before the last fighter had slid out: the one you picked stands there now, never the one before
 		if self.Fighter.Fighter ~= n or (self.Fighter.Skin or nil) ~= (self.SkinView or nil) then
@@ -22556,8 +24390,10 @@ function CharacterSelect.Build(router, stage)
 		if router.Current ~= "Select" or self.Locked or self.Intent == "choose" then
 			return
 		end
+		self.Rolling = true -- (the dice moved the cursor, not the player: UiTrack)
 		self:SetCursor(math.random(1, #Roster))
-		self:Confirm()
+		self.Rolling = nil
+		self:Confirm(true)
 	end
 
 	function self:Back()
@@ -22577,6 +24413,7 @@ function CharacterSelect.Build(router, stage)
 	end
 
 	function self:OnShow(intent)
+		UiTrack.Step("Select", "Opened")
 		self.Intent = intent or "choose"
 		self.Title.Text = self.Intent == "choose" and "CHARACTERS" or "SELECT YOUR FIGHTER"
 		local browse = self.Intent == "choose"
@@ -23553,7 +25390,7 @@ return CombatHud
 ["Confirm"] = [==[--[[
 	CONFIRM  (StarterPlayerScripts.Duels.Confirm)   one window that asks before something that cannot be undone
 	Over the menus and the fight (ScreenGui "DuelOver"). ENTER / A = yes, BACKSPACE / B = no.
-	Confirm.Build(gui)   Confirm.Ask({ Title, Text, Yes, No, Color }, fn)   No = false: only one button (a notice)
+	Confirm.Build(gui)   Confirm.Ask({ Title, Text, Yes, No, Color }, fn, no)   (no: called when they say no)   No = false: only one button (a notice)
 	Confirm.Open -> bool   Confirm.OnKey(keyCode) -> true when it took the key   Confirm.Close()
 ]]
 local Kit = require(script.Parent:WaitForChild("UIKit"))
@@ -23562,6 +25399,7 @@ local UISound = require(script.Parent:WaitForChild("UISound"))
 local Confirm = { Open = false }
 local C = Kit.C
 local ui = {}
+local onNo
 local onYes
 
 local function button(name, x, color, fn)
@@ -23576,6 +25414,15 @@ function Confirm.Close()
 	onYes = nil
 	if ui.Veil then
 		ui.Veil.Visible = false
+	end
+end
+
+local function sayNo()
+	local fn = onNo
+	UISound.Play("Back")
+	Confirm.Close()
+	if fn then
+		fn()
 	end
 end
 
@@ -23595,13 +25442,10 @@ function Confirm.Build(gui)
 			fn()
 		end
 	end)
-	ui.No = button("Btn_NO", 0.27, C.Plum, function()
-		UISound.Play("Back")
-		Confirm.Close()
-	end)
+	ui.No = button("Btn_NO", 0.27, C.Plum, sayNo)
 end
 
-function Confirm.Ask(t, fn)
+function Confirm.Ask(t, fn, no)
 	if not ui.Veil then
 		return
 	end
@@ -23612,7 +25456,7 @@ function Confirm.Ask(t, fn)
 	ui.No.Visible = t.No ~= false
 	ui.No.Label.Text = t.No or "NO"
 	ui.Yes.Position = UDim2.fromScale(t.No == false and 0.5 or 0.73, 0.93)
-	onYes = fn
+	onYes, onNo = fn, no
 	Confirm.Open = true
 	ui.Veil.Visible = true
 	UISound.Play("Confirm")
@@ -23629,8 +25473,7 @@ function Confirm.OnKey(k)
 			fn()
 		end
 	elseif k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
-		UISound.Play("Back")
-		Confirm.Close()
+		sayNo()
 	end
 	return true
 end
@@ -28145,13 +29988,15 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
+local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
+
 local GroupPrompt = { Done = {}, Last = -math.huge, Start = os.clock(), Pending = nil, PendingAt = 0, RateStart = os.clock() }
 
 function GroupPrompt.Clock()
 	return os.clock()
 end
 
-local function show()
+local function show(from)
 	local id = DuelConfig.GroupId or 0
 	local lp = Players.LocalPlayer
 	if id <= 0 or not lp then
@@ -28161,7 +30006,9 @@ local function show()
 	task.spawn(function()
 		pcall(function()
 			if not lp:IsInGroup(id) then
+				UiTrack.Step("Group", "PromptShown", from)
 				game:GetService("GroupService"):PromptJoinAsync(id)
+				UiTrack.Step("Group", "Answered") -- (Roblox's window has closed: the server asks Roblox if they joined)
 			end
 		end)
 	end)
@@ -28169,7 +30016,7 @@ end
 
 function GroupPrompt.Join()
 	GroupPrompt.Done.Playtime = true -- (asked for: no need to ask again later)
-	show()
+	show("Feedback")
 end
 
 function GroupPrompt.Rate(done)
@@ -28202,7 +30049,7 @@ function GroupPrompt.Step(_, fighting)
 		local reason = GroupPrompt.Pending
 		GroupPrompt.Pending = nil
 		if t - GroupPrompt.Last >= (DuelConfig.GroupPromptGap or 180) then
-			show()
+			show(reason)
 		elseif reason == "Playtime" then
 			GroupPrompt.Done.Playtime = false -- too soon after the last one: ask later instead
 			GroupPrompt.Start = GroupPrompt.Last
@@ -31020,7 +32867,7 @@ function MatchScreens.Build(hud, r, remote)
 		router.ToHome()
 	end, false, "HOME")
 	ui.ReportBtn = button("REPORT", 4, function()
-		ReportScreen.Show()
+		ReportScreen.Show("Results")
 	end)
 	-- the way in: a sheet of the winner's colour is pulled off to the right, slanted
 	ui.ResWipe = {}
@@ -31440,6 +33287,7 @@ local FeedbackScreen = require(script.Parent:WaitForChild("FeedbackScreen"))
 local RewardBox = require(script.Parent:WaitForChild("RewardBox"))
 local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
 local PlayScreen = require(script.Parent:WaitForChild("PlayScreen"))
+local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
 local Mobile = require(script.Parent:WaitForChild("Mobile"))
 for _, page in ipairs({ "MobileHome", "MobilePlay", "MobileSelect" }) do -- (each registers itself with Mobile)
 	require(script.Parent:WaitForChild(page))
@@ -31819,6 +33667,9 @@ local function buildGame()
 	row("HITBOXES: OFF", function(b)
 		TrainingPanel.Hitboxes = not TrainingPanel.Hitboxes
 		b.Label.Text = "HITBOXES: " .. (TrainingPanel.Hitboxes and "ON" or "OFF")
+		if TrainingPanel.Hitboxes then
+			UiTrack.Step("Training", "HitboxesOn")
+		end
 	end, "partner").Name = "Btn_HITBOXES"
 	row("CONTROLS", function()
 		Menu.ReturnTo = "Game"
@@ -31832,7 +33683,7 @@ local function buildGame()
 	end)
 	row("REPORT A PLAYER", function()
 		Menu.Pause(false, true)
-		ReportScreen.Show()
+		ReportScreen.Show("Pause")
 	end, "online").Name = "Btn_REPORT"
 	row("LEAVE TUTORIAL", function()
 		Menu.Pause(false)
@@ -32115,12 +33966,21 @@ function Menu.NextMatch(modeId)
 	net:FireServer("Queue", modeId, Menu.Chosen)
 end
 
+-- is something still over the menus (the loading lantern, the title, the wipe into the menu)?
+function Menu.Covered()
+	return LoadGate.Busy or TitleScreen.Playing or BootTransition.Playing or not gui.Enabled
+end
+
 function Menu.ToHome(sure)
 	local cost = not sure and Menu.LeaveCost()
 	if cost then
 		Confirm.Ask({ Title = "LEAVE THE MATCH?", Text = cost, Yes = "LEAVE", No = "KEEP FIGHTING" }, function()
 			Menu.ToHome(true)
+		end, function()
+			UiTrack.Step("Leave", "Stayed", MatchLink.Get("Mode", ""))
 		end)
+		UiTrack.Step("Leave", "Pressed", MatchLink.Get("Mode", ""))
+		UiTrack.Step("Leave", "Warned", MatchLink.Get("Mode", ""))
 		return
 	end
 	Tutorial.Stop()
@@ -32156,6 +34016,7 @@ function Menu.Init(remote)
 		end
 	end
 	Menu.Chosen = player:GetAttribute("Fighter") or Menu.Chosen
+	UiTrack.Init(pg, net)
 	gui = Kit.make("ScreenGui", { Name = "DuelMenu", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 10 }, pg)
 	-- PHONES AND TABLETS: landscape only (sideways either way, following the device), and the menu kept inside
 	-- the safe area, clear of the camera notch and of Roblox's top-bar buttons (Kit.Whole). A desktop keeps the
@@ -32254,6 +34115,8 @@ function Menu.Init(remote)
 			AdminPanel.Review(a)
 		elseif msg == "FeedbackList" then
 			AdminPanel.Feedback(a)
+		elseif msg == "Stats" then
+			AdminPanel.StatsData(a)
 		elseif msg == "Removed" and type(a) == "string" then -- taken out of a match for being away
 			Menu.Go("Main")
 			Confirm.Ask({ Title = "YOU WERE AWAY", Text = a, Yes = "OK", No = false })
@@ -32365,6 +34228,7 @@ function Menu.Init(remote)
 			CombatHud.Keys.Visible = not CombatHud.Touch and (not d or (d.Wins or 0) + (d.Losses or 0) < 2)
 		end
 		Cutscene.Gui().Enabled = Menu.Current == "Game"
+		UiTrack.Run(now, Menu)
 		QueueBox.Step()
 		if not FxPool.Ready() then -- the fight's effects are made while the menus are up, a few a frame
 			FxPool.Warm()
@@ -32405,8 +34269,10 @@ function Menu.Init(remote)
 	-- starts again as the wipe begins
 	gui.Enabled = false
 	local function title()
+		UiTrack.Step("Onboarding", "Loaded")
 		TitleScreen.Play(pg, function()
 			gui.Enabled = true
+			UiTrack.Step("Onboarding", "TitlePassed")
 			if not TitleScreen.WasSeen then -- (next time: the short one)
 				TitleScreen.Seen(true)
 				net:FireServer("SeenTitle")
@@ -37127,6 +38993,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
 local RankScreen = require(script.Parent:WaitForChild("RankScreen"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
@@ -37601,6 +39468,7 @@ function PlayScreen.Build(router, stage)
 			router.Go("Select", "cpu")
 		elseif m.Queue then
 			router.QueueMode = m.Id
+			UiTrack.Step("Match", "ModePicked", m.Id)
 			router.Go("Select", "queue")
 		elseif m.Id == "Party" then
 			router.Go("Party", "Private")
@@ -37636,6 +39504,10 @@ function PlayScreen.Build(router, stage)
 	end
 
 	function self:OnShow()
+		UiTrack.Step("Session", "PlayOpened")
+		if router.RankedLock and router.RankedLock() then
+			UiTrack.Step("Ranked", "LockedSeen")
+		end
 		local at = 1
 		for i, m in ipairs(modes) do
 			if m.Id == router.LastMode then
@@ -37755,6 +39627,7 @@ local Endings = require(RS.Duels:WaitForChild("Endings"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
 local EndingScreen = require(script.Parent:WaitForChild("EndingScreen"))
 local ReportScreen = require(script.Parent:WaitForChild("ReportScreen"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
@@ -37937,7 +39810,9 @@ function ProfileScreen.Build(r, stage)
 	local rp = Kit.make("TextButton", { Name = "Btn_REPORT", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Plum, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.26, 0.97), Size = UDim2.fromScale(0.18, 0.06) }, box)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, rp)
 	Kit.text(rp, { Name = "Label", Text = "REPORT", Position = UDim2.fromScale(0.08, 0.24), Size = UDim2.fromScale(0.84, 0.52) })
-	rp.Activated:Connect(ReportScreen.Show)
+	rp.Activated:Connect(function()
+		ReportScreen.Show("Profile")
+	end)
 	local rk = Kit.make("TextButton", { Name = "Btn_RANK", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Red, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.46, 0.97), Size = UDim2.fromScale(0.18, 0.06) }, box)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, rk)
 	Kit.text(rk, { Name = "Label", Text = "RANKED", Position = UDim2.fromScale(0.08, 0.24), Size = UDim2.fromScale(0.84, 0.52) })
@@ -37956,6 +39831,7 @@ function ProfileScreen.Build(r, stage)
 	refresh()
 	local self = {}
 	function self:OnShow()
+		UiTrack.Step("Profile", "Opened")
 		refresh()
 	end
 	function self:OnKey(k)
@@ -37982,6 +39858,7 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
 
 local ProgressScreen = { Data = nil }
 local C = Kit.C
@@ -38227,6 +40104,7 @@ function ProgressScreen.Build(r, stage, remote)
 	refresh()
 	local self = {}
 	function self:OnShow()
+		UiTrack.Step("Missions", "Viewed")
 		ui.Season.Visible = DuelConfig.Cosmetics.SeasonActive(os.time())
 		refresh()
 	end
@@ -39024,7 +40902,7 @@ return RecordMode
 	note if you like, SEND. The server checks everything again (Duels.Reports), filters the note, and always
 	answers the same way: you are never told what came of it. Roblox's own report (bad chat, names, anything
 	against the Roblox rules) is in Roblox's menu; games cannot open it themselves, so the window says where.
-	ReportScreen.Build(gui, net)   ReportScreen.Show()   ReportScreen.Close()   ReportScreen.Any() -> bool
+	ReportScreen.Build(gui, net)   ReportScreen.Show(from)   ReportScreen.Close()   ReportScreen.Any() -> bool
 	ReportScreen.Net(msg, t)   messages "People" { List = { { Id, Name } } } and "ReportResult" { Ok, Text }
 	ReportScreen.OnKey(keyCode) -> true when it took the key
 ]]
@@ -39033,6 +40911,7 @@ local RS = game:GetService("ReplicatedStorage")
 local FairConfig = require(RS:WaitForChild("Duels"):WaitForChild("FairConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
 
 local ReportScreen = { Open = false, People = {}, Target = nil, Category = nil }
 local C = Kit.C
@@ -39066,17 +40945,22 @@ function ReportScreen.Any()
 end
 
 function ReportScreen.Close()
+	if ReportScreen.Open and not ReportScreen.Sent then
+		UiTrack.Step("Report", "Cancelled")
+	end
 	ReportScreen.Open = false
 	if ui.Veil then
 		ui.Veil.Visible = false
 	end
 end
 
-function ReportScreen.Show()
+-- from: "Results" | "Pause" | "Profile" (only counted)
+function ReportScreen.Show(from)
 	if not ui.Veil then
 		return
 	end
 	ReportScreen.Open, ReportScreen.Sent = true, false
+	UiTrack.Step("Report", "Opened", from)
 	ReportScreen.Target, ReportScreen.Category = nil, nil
 	for i, w in ipairs(ui.Who) do
 		local p = ReportScreen.People[i]
@@ -39102,6 +40986,9 @@ function ReportScreen.Submit()
 	end
 	ReportScreen.Sent = true
 	ui.Answer.Text = "SENDING..."
+	if ui.Note.Text ~= "" then
+		UiTrack.Step("Report", "NoteTyped") -- (that there is one, never what it says)
+	end
 	net:FireServer("Report", { Target = ReportScreen.Target, Category = ReportScreen.Category, Note = ui.Note.Text:sub(1, FairConfig.NoteMax) })
 	mark()
 end
@@ -39164,6 +41051,7 @@ function ReportScreen.Build(gui, remote)
 		local col, row = (i - 1) % 3, (i - 1) // 3
 		ui.Why[c.Id] = button(box, "Btn_Reason" .. i, c.Name, UDim2.fromScale(0.04 + col * 0.31, 0.36 + row * 0.145), UDim2.fromScale(0.3, 0.13), C.Plum, function()
 			ReportScreen.Category = c.Id
+			UiTrack.Step("Report", "CategoryPicked", c.Id)
 			UISound.Play("Select")
 			mark()
 		end)
@@ -39878,6 +41766,7 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local ShopScreen = require(script.Parent:WaitForChild("ShopScreen"))
@@ -40133,6 +42022,7 @@ function SeasonScreen.Select(lv, track, quiet)
 	SeasonScreen.Tier, SeasonScreen.Track = math.clamp(lv, 1, S.Levels), track
 	if not quiet then
 		UISound.Play("Move")
+		UiTrack.Step("BattlePass", "Previewed")
 	end
 	local V = seen()
 	if lv - 1 < SeasonScreen.X or lv > SeasonScreen.X + V then
@@ -40293,6 +42183,9 @@ function SeasonScreen.Build(r, stage, remote)
 	ui.Premium.Activated:Connect(function()
 		if COS.PremiumOnSale(S) then
 			UISound.Play("Select")
+			UiTrack.Step("BattlePass", "BuyPressed")
+			UiTrack.Step("Robux", "BuyPressed", S.PremiumProduct.Key)
+			UiTrack.Step("Robux", "PromptShown", S.PremiumProduct.Key)
 			MarketplaceService:PromptProductPurchase(Players.LocalPlayer, S.PremiumProduct.Id) -- Roblox's own confirm; the server grants
 		end
 	end)
@@ -40302,6 +42195,8 @@ function SeasonScreen.Build(r, stage, remote)
 		local id = tonumber(S.TierSkip.Id) or 0
 		if id > 0 then
 			UISound.Play("Select")
+			UiTrack.Step("Robux", "BuyPressed", S.TierSkip.Key)
+			UiTrack.Step("Robux", "PromptShown", S.TierSkip.Key)
 			MarketplaceService:PromptProductPurchase(Players.LocalPlayer, id)
 		end
 	end)
@@ -40422,6 +42317,12 @@ function SeasonScreen.Build(r, stage, remote)
 	function self:OnShow()
 		ui.Open = true
 		ui.Shown = nil
+		UiTrack.Step("BattlePass", "Opened")
+		UiTrack.Step("Missions", "Viewed")
+		if COS.PremiumOnSale(S) and not (season() or {}).Premium then
+			UiTrack.Step("BattlePass", "PremiumShown")
+			UiTrack.Step("Robux", "Shown", S.PremiumProduct.Key)
+		end
 		-- open on the first reward waiting, else on the next one to reach
 		local s = season()
 		local level = s and COS.SeasonLevel(s.Xp, S) or 0
@@ -40500,6 +42401,7 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Input = require(script.Parent:WaitForChild("Input"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
 local Quality = require(script.Parent:WaitForChild("Quality"))
 local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 
@@ -40618,6 +42520,7 @@ local ACCESS = {
 SettingsScreen.Access = ACCESS
 
 local function save()
+	UiTrack.Step("Settings", "Changed")
 	if net then
 		net:FireServer("SaveSettings", SettingsScreen.Snapshot())
 	end
@@ -40695,6 +42598,7 @@ function SettingsScreen.Build(router, stage, remote)
 		local b = button(box, "Tab_" .. t[2], t[2], { Position = UDim2.fromScale(0.05 + (i - 1) * 0.2285, 0.14), Size = UDim2.fromScale(0.2145, 0.06) })
 		b.Activated:Connect(function()
 			UISound.Play("Select")
+			UiTrack.Step("Settings", "TabOpened", t[1])
 			self:SetTab(t[1])
 		end)
 		tabs[t[1]] = b
@@ -40826,6 +42730,7 @@ function SettingsScreen.Build(router, stage, remote)
 		TouchControls.Edit(router.Over or stage.Parent, function(saved)
 			if saved then
 				save()
+				UiTrack.Step("Settings", "TouchEdited")
 				router.Toast("BUTTONS SAVED")
 			end
 		end)
@@ -40943,6 +42848,7 @@ function SettingsScreen.Build(router, stage, remote)
 		if ok then
 			UISound.Play("Confirm")
 			save()
+			UiTrack.Step("Settings", "KeyChanged")
 		elseif other then
 			UISound.Play("Locked")
 			self.Clash = { Action = a, Key = keyName, Other = other }
@@ -40987,6 +42893,7 @@ function SettingsScreen.Build(router, stage, remote)
 	back.Activated:Connect(leave)
 
 	function self:OnShow(tab)
+		UiTrack.Step("Settings", "Opened")
 		self:SetTab(tab == "controls" and "controls" or "audio")
 	end
 	function self:OnKey(k)
@@ -41064,6 +42971,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
 local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local ShopArt = require(script.Parent:WaitForChild("ShopArt"))
@@ -41621,6 +43529,21 @@ end
 
 local refresh
 
+-- ANALYTICS: which tier an entry is, and a Robux product looked at or asked for (counted, nothing else)
+local function rarity(e)
+	return e and e.Kind == "item" and ShopScreen.TierOf(e.Item).Name or "None"
+end
+local function robuxKey(e)
+	if e.Kind == "item" then
+		return e.Item.Robux and e.Item.Robux.Key
+	end
+	return e.Kind == "club" and "Club" or e.Kind == "season" and e.Def.PremiumProduct.Key or e.Def and e.Def.Key
+end
+local function asked(e)
+	UiTrack.Step("Robux", "BuyPressed", robuxKey(e))
+	UiTrack.Step("Robux", "PromptShown", robuxKey(e))
+end
+
 local function act(e)
 	local d = ShopScreen.Data
 	if not (e and d) then
@@ -41650,13 +43573,16 @@ local function act(e)
 			if ShopScreen.Test then
 				net:FireServer("Admin", "Product", it.Robux.Key)
 			else
+				asked(e)
 				MarketplaceService:PromptProductPurchase(lp, it.Robux.Id)
 			end
 		elseif it.Price then
+			UiTrack.Step("Shop", "BuyPressed", ShopScreen.Tab, rarity(e))
 			if d.Coins < it.Price then
 				UISound.Play("Locked")
 				router.Toast("NOT ENOUGH CLASH COINS: PLAY MATCHES AND MISSIONS TO EARN MORE")
 			else
+				UiTrack.Step("Shop", "ConfirmShown", ShopScreen.Tab, rarity(e))
 				ShopScreen.Confirm(it)
 			end
 		else
@@ -41675,6 +43601,7 @@ local function act(e)
 		net:FireServer("Admin", "Product", key)
 		return
 	end
+	asked(e)
 	-- Roblox's own purchase window is the confirmation; the server grants after Roblox says it is paid
 	if e.Kind == "club" then
 		MarketplaceService:PromptSubscriptionPurchase(lp, e.Def.Id)
@@ -41868,6 +43795,14 @@ function ShopScreen.Select(i)
 	local card = ui.Cards[i]
 	if card and card.Entry then
 		ui.Selected = card.Entry
+		local e = card.Entry
+		UiTrack.Step("Shop", "Previewed", ShopScreen.Tab, rarity(e))
+		if robuxKey(e) then
+			UiTrack.Step("Robux", "Shown", robuxKey(e))
+		end
+		if e.Kind == "item" and e.Item.Kind == "Skin" then
+			UiTrack.Step("Skins", "Previewed")
+		end
 		UISound.Play("Move")
 		refresh()
 	end
@@ -41890,6 +43825,7 @@ function ShopScreen.Build(r, stage, remote)
 		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, ic)
 		stroke(Kit.text(b, { Name = "Label", Text = SHORT[key] or cat.Label, Position = UDim2.fromScale(0.3, 0.24), Size = UDim2.fromScale(0.66, 0.5), TextXAlignment = Enum.TextXAlignment.Left }))
 		b.Activated:Connect(function()
+			UiTrack.Step("Shop", "TabOpened", key)
 			if ShopScreen.Tab ~= key then
 				ShopScreen.Tab = key
 				ShopScreen.Chip = "All"
@@ -42109,6 +44045,7 @@ function ShopScreen.Build(r, stage, remote)
 	refresh()
 	return {
 		OnShow = function()
+			UiTrack.Step("Shop", "Opened")
 			closeModal()
 			refresh()
 			for i, card in ipairs(ui.Cards) do -- the cards rise in one after another
@@ -46283,6 +48220,185 @@ function UiCheck.Report(pg, opts)
 end
 
 return UiCheck
+]==],
+["UiTrack"] = [==[--[[
+	UI TRACK  (StarterPlayerScripts.Duels.UiTrack)   what the screens tell the server's counting (Duels.Track)
+	Only things a screen knows: it was opened, a card was looked at, a button was pressed, how smooth the game runs.
+	Everything is totalled here and sent in one small message, Net "Ui": steps within a second, the rest at most every
+	AnalyticsConfig.ButtonsEvery seconds. No name, text or id is ever in it, and the server checks every word against its
+	lists. Nothing in the game waits for this or changes because of it, and a fault in here is swallowed.
+
+	UiTrack.Init(playerGui, net)   before the screens are built: every button made after it is counted by its own name
+	    (its number taken off: "Card12" is "Card"). Left out: the touch buttons of the fight and the admin panel.
+	UiTrack.Step(flow, step, detail, more)   one step of a funnel or flow (AnalyticsConfig: the Client ones)
+	UiTrack.Run(now, menu)   every frame
+	UiTrack.Name(button) -> the word it is counted as, or nil
+]]
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local Config = require(RS:WaitForChild("Duels"):WaitForChild("AnalyticsConfig"))
+
+local UiTrack = { Gap = 0.8, Sample = 10 }
+local net
+local steps, buttons, views, times, errors = {}, {}, {}, {}, {}
+local screen, screenAt = nil, 0
+local stepAt, countAt = 0, 0
+local perfAt, frames, framesAt = nil, 0, nil
+local perf
+local home, told, seenErrors = false, false, 0
+local hooked = {}
+
+local OUT = { DuelAdmin = true, SpriteViewer = true, DuelTouch = true, Touch = true, TouchEditor = true }
+
+function UiTrack.Name(b)
+	local p = b.Parent
+	while p do
+		if OUT[p.Name] then
+			return nil
+		end
+		p = p.Parent
+	end
+	local name = b.Name:gsub("%d+$", "")
+	return name ~= "" and name or "Other"
+end
+
+function UiTrack.Step(flow, step, detail, more)
+	if net and #steps < 24 then
+		table.insert(steps, { flow, step, detail, more })
+	end
+end
+
+local function hook(b)
+	if hooked[b] or not b:IsA("GuiButton") then
+		return
+	end
+	hooked[b] = b.Activated:Connect(function()
+		local name = screen and UiTrack.Name(b)
+		if name then
+			local key = screen .. "/" .. name
+			buttons[key] = (buttons[key] or 0) + 1
+		end
+	end)
+	b.Destroying:Connect(function()
+		hooked[b] = nil
+	end)
+end
+
+local TYPES = { { "attempt to index nil", "NilIndex" }, { "attempt to index", "NilIndex" }, { "attempt to call", "NilCall" }, { "arithmetic", "Arithmetic" }, { "attempt to compare", "Compare" }, { "nvalid argument", "BadArgument" }, { "yield", "Yield" }, { "asset", "Asset" } }
+function UiTrack.Error(message, from)
+	if seenErrors >= Config.MaxErrors then
+		return
+	end
+	seenErrors += 1
+	local kind = "Other"
+	for _, t in ipairs(TYPES) do
+		if kind == "Other" and tostring(message):find(t[1], 1, true) then
+			kind = t[2]
+		end
+	end
+	table.insert(errors, { from and from.Name or "Other", kind }) -- (never the message: it could hold a name)
+end
+
+function UiTrack.Device()
+	local UIS = game:GetService("UserInputService")
+	local Kit = require(script.Parent:WaitForChild("UIKit"))
+	local cam = workspace.CurrentCamera
+	local size = cam and cam.ViewportSize or Vector2.new(0, 0)
+	local ten = false
+	pcall(function()
+		ten = game:GetService("GuiService"):IsTenFootInterface()
+	end)
+	local device = ten and "Console" or Kit.TouchOnly() and (math.min(size.X, size.Y) < 600 and "Phone" or "Tablet") or "Desktop"
+	local pad = ten or (UIS.GamepadEnabled and not UIS.KeyboardEnabled)
+	return { device, pad and "Gamepad" or Kit.TouchOnly() and "Touch" or "Keyboard", math.floor(size.Y) }
+end
+
+local function leave(now)
+	if screen then
+		times[screen] = (times[screen] or 0) + (now - screenAt)
+	end
+	screenAt = now
+end
+
+local function run(now, menu)
+	if menu.Current ~= screen and table.find(Config.Screens, menu.Current) then
+		leave(now)
+		screen = menu.Current
+		views[screen] = (views[screen] or 0) + 1
+	end
+	if screen == "Main" and not home and not menu.Covered() then
+		home = true
+		UiTrack.Step("Onboarding", "HomeShown")
+		UiTrack.Step("Session", "HomeShown")
+	end
+	-- the frame rate over ten seconds, now and then
+	perfAt = perfAt or now + 30
+	if now >= perfAt then
+		framesAt = framesAt or now
+		frames += 1
+		if now - framesAt >= UiTrack.Sample then
+			local ping = 0
+			pcall(function()
+				ping = Players.LocalPlayer:GetNetworkPing() * 1000
+			end)
+			perf = { math.floor(frames / (now - framesAt) + 0.5), math.floor(ping + 0.5) }
+			perfAt, frames, framesAt = now + Config.PerformanceEvery, 0, nil
+		end
+	end
+	local t
+	if not told then
+		told = true
+		t = { D = UiTrack.Device() }
+	end
+	if #steps > 0 and now - stepAt >= UiTrack.Gap then
+		stepAt = now
+		t = t or {}
+		t.F = {}
+		for _ = 1, math.min(#steps, 12) do
+			table.insert(t.F, table.remove(steps, 1))
+		end
+	end
+	countAt = countAt == 0 and now or countAt
+	if now - countAt >= Config.ButtonsEvery then
+		countAt = now
+		leave(now)
+		t = t or {}
+		t.B, t.S, t.T, t.P = next(buttons) and buttons or nil, next(views) and views or nil, next(times) and times or nil, perf
+		t.E = #errors > 0 and errors or nil
+		buttons, views, times, errors, perf = {}, {}, {}, {}, nil
+	end
+	if t and next(t) then
+		net:FireServer("Ui", t)
+	end
+end
+
+local broken = false
+function UiTrack.Run(now, menu)
+	if net and not broken then
+		local ok, why = pcall(run, now, menu)
+		if not ok then
+			broken = true -- (once is enough: the game goes on without it)
+			warn("[Duels] screen counting stopped: " .. tostring(why))
+		end
+	end
+end
+
+function UiTrack.Init(playerGui, remote)
+	net = remote
+	pcall(function()
+		for _, d in ipairs(playerGui:GetDescendants()) do
+			hook(d)
+		end
+		playerGui.DescendantAdded:Connect(hook)
+	end)
+	pcall(function()
+		game:GetService("ScriptContext").Error:Connect(function(message, _, from)
+			UiTrack.Error(message, from)
+		end)
+	end)
+end
+
+return UiTrack
 ]==],
 ["UltMotifs"] = [==[--[[
 	ULT MOTIFS  (StarterPlayerScripts.Duels.UltMotifs)   GENERATED by tools/ult_motifs.py - change that, not this
@@ -55188,7 +57304,7 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 	E.__STEP(0.3)
 end
 
-do -- PARTY on screen: PLAY > PARTY, create, a friend joins, 2V2 with a CPU seat, START, back to the lobby
+do -- NEEDS THE SECTION ABOVE: PARTY on screen: PLAY > PARTY, create, a friend joins, 2V2 with a CPU seat, START, back to the lobby
 	local PartyC = env.require(cfolder.PartyScreen)
 	local PartyS = env.require(sfolder.Party)
 	local friend = addPlayer("Buddy", 990)
@@ -55874,57 +57990,582 @@ do
 	E.__STEP(1)
 end
 
--- ANALYTICS (brief part 23): what players do is counted for Roblox's dashboard; counts only, nothing about the person
+-- ANALYTICS (C204): every funnel in order, once, with the right words; nothing a client says can fake a win, a
+-- purchase or a reward; nothing personal is ever sent; a broken service never reaches the game
 do
-	local An = env.require(sfolder.Analytics)
+	local An, Tr, Ins = env.require(sfolder.Analytics), env.require(sfolder.Track), env.require(sfolder.Insights)
+	local AC, MM, Purch = env.require(RS.Duels.AnalyticsConfig), env.require(sfolder.MatchManager), env.require(sfolder.Purchases)
+	local PR, ProfileM, RD, Md = DuelConfig.Products, env.require(sfolder.Profile), DuelConfig.Rounds, env.require(RS.Duels.Modes)
 	local sink, got = An.Sink, {}
-	An.Sink = function(player, kind, name, value, fields)
-		table.insert(got, { P = player, Kind = kind, Name = name, Value = value, F = fields or {} })
+	An.PerMinute = 1e6
+	An.Sink = function(player, kind, ...)
+		table.insert(got, { P = player, Kind = kind, A = { ... } })
 	end
-	local function last(name)
-		for i = #got, 1, -1 do
-			if got[i].Name == name then
-				return got[i]
+	local F1, F2, F3 = "CustomField01", "CustomField02", "CustomField03"
+	local function words(e)
+		local w = e.A[#e.A]
+		return type(w) == "table" and w or {}
+	end
+	-- the steps of a funnel one player went through, as "1 2 3"; its sessions and first words
+	local function path(p, name, field, is)
+		local out, ids, first, idOf = {}, {}, nil, {}
+		for _, e in ipairs(got) do
+			if e.P == p and (name == "Onboarding" and e.Kind == "Onboarding" or e.Kind == "Funnel" and e.A[1] == name) then
+				local id = name == "Onboarding" and "one" or e.A[2]
+				if not idOf[id] and (not field or words(e)[field] == is) then
+					idOf[id] = true
+					table.insert(ids, id)
+					first = first or words(e)
+				end
+				if idOf[id] then
+					table.insert(out, name == "Onboarding" and e.A[1] or e.A[3])
+				end
+			end
+		end
+		return table.concat(out, " "), ids, first or {}
+	end
+	local function flowPath(p, name)
+		local out = {}
+		for _, e in ipairs(got) do
+			if e.P == p and e.Kind == "Event" and e.A[1] == "FlowStep" and words(e)[F1] == name then
+				table.insert(out, words(e)[F2]:match("^%d+"))
+			end
+		end
+		return table.concat(out, " ")
+	end
+	local function events(p, name)
+		local out = {}
+		for _, e in ipairs(got) do
+			if (p == nil or e.P == p) and e.Kind == "Event" and e.A[1] == name then
+				table.insert(out, { V = e.A[2], W = words(e) })
+			end
+		end
+		return out
+	end
+	local function coins(p)
+		local out = {}
+		for _, e in ipairs(got) do
+			if e.P == p and e.Kind == "Economy" then
+				table.insert(out, { Flow = e.A[1].Name, Cur = e.A[2], N = e.A[3], After = e.A[4], Why = e.A[5], Item = e.A[6] })
+			end
+		end
+		return out
+	end
+	local function ui(p, t)
+		send(p, "Ui", t)
+		E.__STEP(0.6)
+	end
+	local function near(inst)
+		local o, y = inst.OriginX, DuelConfig.Arena.FloorY + DuelConfig.RootHeight()
+		for slot = 1, 2 do
+			local b = inst.Match.hooks.Body(slot)
+			b.HumanoidRootPart.CFrame = E.CFrame.new(o + (slot == 1 and 0 or 2), y, 0)
+		end
+	end
+	local function bell(inst)
+		local n = 0
+		while inst.Match:Phase() ~= "fight" and inst.Match:Phase() ~= "over" and n < 200 do
+			E.__STEP(0.1)
+			n += 1
+		end
+		E.__STEP(1.1)
+	end
+	local function win(inst, slot, p) -- slot (a real player) takes the match with real blows
+		for _ = 1, 4 do
+			bell(inst)
+			if inst.Match:Phase() ~= "fight" then
+				break
+			end
+			near(inst)
+			local foe = inst.Match.hooks.Body(3 - slot)
+			foe:SetAttribute("Health", 3)
+			send(p, "Attack", slot == 1 and 1 or -1)
+			E.__STEP(RD.KoTime + 0.4)
+		end
+		return inst.Match:Phase() == "over"
+	end
+
+	-- the list itself keeps to Roblox's limits
+	local nf, ne = 0, 0
+	for name, f in pairs(AC.Funnels) do
+		nf += 1
+		for _, c in ipairs(f.Client or {}) do
+			check(table.find(f.Steps, c) ~= nil, "analytics: " .. name .. " " .. c .. " is a step")
+		end
+		check(#f.Fields <= 3 and #f.Steps <= 100, "analytics: " .. name .. " keeps to Roblox's limits")
+	end
+	local combos, biggest = 0, ""
+	for name, lists in pairs(AC.Events) do
+		ne += 1
+		local n = 1
+		for _, l in ipairs(lists) do
+			check(type(AC.Lists[l]) == "table", "analytics: " .. name .. "'s words come from a list (" .. l .. ")")
+			n *= #AC.Lists[l]
+		end
+		if n > combos and name ~= "FlowStep" and name ~= "ClientError" and name ~= "ButtonClicked" then
+			combos, biggest = n, name
+		end
+	end
+	check(nf == 10 and ne <= 100, "analytics: 10 funnels (Roblox's most) and " .. ne .. " events of 100")
+	check(combos <= 8000, "analytics: at most " .. combos .. " combinations of words (" .. biggest .. "), Roblox groups the rest after 8000")
+
+	-- a new player's first visit
+	local a = addPlayer("Counted Alice", 97701)
+	local b = addPlayer("Counted Bob", 97702)
+	E.__STEP(0.5)
+	check(path(a, "Onboarding") == "", "analytics: the first step waits for the device")
+	ui(a, { D = { "Phone", "Touch", 390 }, F = { { "Onboarding", "Loaded" }, { "Onboarding", "TitlePassed" }, { "Onboarding", "HomeShown" }, { "Session", "HomeShown" } } })
+	local at, _, w = path(a, "Onboarding")
+	check(at == "1 2 3 4" and w[F1] == "Phone Touch New", "analytics: a new player's first four steps, in order, with who they are (" .. at .. ")")
+	local di = events(a, "DeviceInfo")[1]
+	check(di and di.W[F1] == "Phone" and di.W[F3] == "under 480", "analytics: DeviceInfo")
+	E.__STEP(Tr.Wait + 0.5)
+	at, _, w = path(b, "Onboarding")
+	check(at == "1" and w[F1] == "Unknown", "analytics: no word from their screen: counted after " .. Tr.Wait .. " s")
+	ui(b, { D = { "Desktop", "Keyboard", 1080 } })
+
+	-- the tutorial, step by step as Lessons tells it
+	send(a, "Tutorial", 1)
+	E.__STEP(0.5)
+	for i, st in ipairs(env.require(RS.Duels.TutorialConfig).Steps) do
+		if i > 1 then -- (the first began by itself)
+			Tr.Tutorial(a, st.Id)
+		end
+	end
+	Tr.Tutorial(a, "Done")
+	Tr.Tutorial(a, "Done")
+	check(path(a, "Onboarding") == "1 2 3 4 5 6 7 8 9 10 11", "analytics: the tutorial's steps follow in the first-visit funnel")
+	at, _, w = path(a, "Tutorial")
+	check(at == "1 2 3 4 5 6 7" and w[F2] == "Yes", "analytics: the TUTORIAL funnel, marked as a first time (" .. at .. ", " .. tostring(w[F2]) .. ")")
+	send(b, "TutorialSkip")
+	check(#events(b, "TutorialSkipped") == 1 and events(b, "TutorialSkipped")[1].W[F1] == "Prompt", "analytics: a skip says where")
+	send(a, "Leave")
+	E.__STEP(DuelConfig.PickCooldown + 0.6)
+	check(#events(a, "FighterPicked") == 0, "analytics: the tutorial picks no fighter")
+
+	-- ONLINE, two players: the whole funnel
+	local function queue(mode, na, nb)
+		forgive()
+		ui(a, { F = { { "Session", "PlayOpened" }, { "Match", "ModePicked", mode }, { "Select", "Opened" }, { "Select", "Browsed" }, { "Select", "Locked", "Yes" } } })
+		send(a, "Queue", mode, na)
+		E.__STEP(1.2)
+		send(b, "Queue", mode, nb)
+		E.__STEP(Md.Tick + Md.FoundTime + 0.4)
+		return MM.Of(a)
+	end
+	local inst = queue("Casual1", 1, 2)
+	check(inst and inst.Kind == "online" and MM.Of(b) == inst, "analytics: a real 1V1 to count")
+	local sa = a:GetAttribute("Slot")
+	bell(inst)
+	near(inst)
+	send(a, "Throw", sa == 1 and 1 or -1)
+	E.__STEP(2.5)
+	near(inst)
+	a.Character:SetAttribute("Meter", DuelConfig.Combat.MeterMax)
+	send(a, "Ultimate", sa == 1 and 1 or -1)
+	E.__STEP(5)
+	near(inst)
+	send(a, "Special", 1, sa == 1 and 1 or -1)
+	E.__STEP(1.5)
+	check(win(inst, sa, a), "analytics: the 1V1 is over")
+	send(a, "Rematch")
+	at, _, w = path(a, "Match")
+	check(at == "1 2 3 4 5 6 7 8 9" and w[F1] == "Phone Touch New" and w[F2] == "Casual1" and w[F3] == "Solo", "analytics: ONLINE MATCH, all nine steps once and in order (" .. at .. ")")
+	check(path(b, "Match") == "1 2 3 4 5 6 7 8", "analytics: the other one: the same, without playing again (" .. path(b, "Match") .. ")")
+	at = path(a, "Onboarding")
+	check(at == "1 2 3 4 5 6 7 8 9 10 11 12 13 14", "analytics: first fighter, first match, first match finished (" .. at .. ")")
+	check(#events(a, "FirstWin") == 1 and events(a, "FirstWin")[1].V == 1, "analytics: their first win, in match 1")
+	check(path(a, "Session") == "1 2 3 4", "analytics: the visit: joined, home, PLAY, a match")
+	check(flowPath(a, "Select") == "1 2 4", "analytics: CHARACTER SELECT")
+	local fp = events(a, "FighterPicked")
+	check(#fp == 1 and fp[1].W[F1] == DuelConfig.Roster[1].Name and fp[1].W[F2] == "Casual1" and fp[1].W[F3] == "Yes", "analytics: FighterPicked, by the dice")
+	local mf = events(nil, "MatchFinished")
+	check(#mf == 1 and mf[1].W[F1] == "Casual1" and mf[1].W[F3] == "KO", "analytics: MatchFinished once for the match, not once a player")
+	check(#events(a, "FighterResult") == 1 and events(a, "FighterResult")[1].W[F3] == "Win" and events(b, "FighterResult")[1].W[F3] == "Loss", "analytics: FighterResult for each")
+	local st = {}
+	for _, e in ipairs(events(a, "MatchStat")) do
+		st[e.W[F1]] = e.V
+	end
+	check(st.GrabsTried == 1 and st.GrabsLanded == 1 and st.UltimatesUsed == 1 and st.UltimatesLanded == 1 and st.Damage > 0, string.format("analytics: one total of each a match (grab %s of %s, ultimate %s of %s, damage %s)", tostring(st.GrabsLanded), tostring(st.GrabsTried), tostring(st.UltimatesLanded), tostring(st.UltimatesUsed), tostring(st.Damage)))
+	check(#events(a, "AbilityUse") == 3 and #events(a, "MatchStat") == 7, "analytics: totals only, never a hit at a time")
+	check(#events(a, "FighterMatchup") == 0, "analytics: matchups are for ranked only")
+	local sum, down = 0, ProfileM.Get(a).Coins
+	for _, c in ipairs(coins(a)) do
+		sum += c.Flow == "Source" and c.N or -c.N
+	end
+	check(sum == down - DuelConfig.Shop.StartCoins and coins(a)[#coins(a)].After <= down, "analytics: the coins counted add up to what they really got (" .. sum .. ")")
+	send(a, "Leave")
+	send(b, "Leave")
+	E.__STEP(0.6)
+	check(#events(b, "Rematch") == 1 and events(b, "Rematch")[1].W[F2] == "No", "analytics: no rematch is an answer too")
+
+	-- LEAVING a running match, and what it cost
+	inst = queue("Casual1", 1, 2)
+	bell(inst)
+	ui(b, { F = { { "Leave", "Pressed", "Casual1" }, { "Leave", "Warned", "Casual1" } } })
+	send(b, "Leave")
+	E.__STEP(0.3)
+	local lv = events(b, "Leave")
+	check(#lv == 1 and lv[1].W[F1] == "Casual1" and lv[1].W[F2] == "Round" and lv[1].W[F3] == "Yes", "analytics: Leave: the mode, the moment, and that it cost them")
+	check(flowPath(b, "Leave") == "1 2 4", "analytics: LEAVE WARNING: pressed, warned, left anyway")
+	check(#events(b, "PenaltyApplied") == 1 and events(b, "PenaltyApplied")[1].W[F1] == "Leave", "analytics: PenaltyApplied")
+	check(events(nil, "MatchFinished")[2].W[F3] == "Leave", "analytics: a match someone left ended by leaving")
+	send(a, "Leave")
+	E.__STEP(0.6)
+	ProfileM.Get(b).Fair.Score = 71
+	Tr.Penalty(b, "Leave", "Casual1", 71, 61, 0)
+	Tr.Penalty(b, "Leave", "Casual1", 61, 51, 0)
+	check(#events(b, "BehaviourScoreBand") == 1 and events(b, "BehaviourScoreBand")[1].W[F1] == "50-70", "analytics: the behaviour score, only when it crosses 70 or 50")
+
+	-- the line: left, and CPU fighters taken
+	forgive()
+	send(b, "Queue", "Casual1", 2)
+	E.__STEP(12)
+	send(b, "Leave")
+	local qc = events(b, "QueueCancelled")
+	check(#qc == 1 and qc[1].V >= 11 and qc[1].W[F2] == "10-30s", "analytics: QueueCancelled, with how long they waited")
+	check(#events(b, "QueueTime") == 2 and events(b, "QueueTime")[1].W[F2] == "0-10s", "analytics: QueueTime when a match was found")
+	E.__STEP(0.6)
+
+	-- RANKED: the season's journey
+	ui(a, { F = { { "Ranked", "LockedSeen" } } })
+	for _, p in ipairs({ a, b }) do
+		ProfileM.Get(p).TutorialDone, ProfileM.Get(p).Prog.Xp = true, 100000
+	end
+	inst = queue("Ranked1", 3, 4)
+	check(inst and inst.Ranked and win(inst, a:GetAttribute("Slot"), a), "analytics: a ranked match")
+	at, _, w = path(a, "Ranked", F2, "Ranked1")
+	check(at == "1 2 3" and w[F2] == "Ranked1", "analytics: RANKED: locked, unlocked, the first placement (" .. at .. ")")
+	check(#events(a, "FighterMatchup") == 1 and events(a, "FighterMatchup")[1].W[F1] == DuelConfig.Roster[3].Name .. "_" .. DuelConfig.Roster[4].Name, "analytics: the matchup, for ranked")
+	local r1 = ProfileM.Get(a).Rank.One
+	for i = 3, 0, -1 do
+		r1.Placed = i
+		Tr.Ranked(a, Md.Get("Ranked1"), { Revealed = i == 0 })
+	end
+	r1.Rp = env.require(RS.Duels.RankConfig).PlaceMax
+	for _, tier in ipairs(env.require(RS.Duels.RankConfig).Tiers) do
+		r1.Rp = tier.Rp or tier.From or tier.At or r1.Rp
+	end
+	Tr.Ranked(a, Md.Get("Ranked1"), { Up = true })
+	at = path(a, "Ranked", F2, "Ranked1")
+	check(at:find("^1 2 3 4 5 6 7 8 9") ~= nil and select(2, at:gsub("%d+", "")) <= 11, "analytics: five placements, a rank, a promotion (" .. at .. ")")
+	send(a, "Leave")
+	send(b, "Leave")
+	E.__STEP(0.6)
+
+	-- 2V2: a party of two and two alone
+	local PartyS = env.require(sfolder.Party)
+	local c, d = addPlayer("Counted Cleo", 97703), addPlayer("Counted Dan", 97704)
+	for _, p in ipairs({ c, d }) do
+		ui(p, { D = { "Tablet", "Touch", 800 } })
+	end
+	send(c, "PartyCreate")
+	send(c, "PartyInvite", 97704)
+	check(flowPath(c, "Party") == "1" and flowPath(d, "Party") == "2", "analytics: PARTY: an invite sent, and received")
+	send(d, "PartyAnswer", PartyS.Of(c).Code, true)
+	forgive()
+	send(c, "PartyQueue", "Casual2")
+	send(a, "Queue", "Casual2", 3)
+	send(b, "Queue", "Casual2", 4)
+	E.__STEP(Md.Tick + Md.FoundTime + 0.4)
+	inst = MM.Of(c)
+	check(inst and inst.Size == 4 and MM.Of(a) == inst, "analytics: a real 2V2 to count")
+	bell(inst)
+	inst.Match:Forfeit(DuelConfig.TeamOf(c:GetAttribute("Slot")))
+	E.__STEP(1)
+	at, _, w = path(c, "Match")
+	check(at == "1 2 3 4 5 6 7 8" and w[F2] == "Casual2" and w[F3] == "Duo", "analytics: 2V2 with a friend: the funnel, marked Duo (" .. at .. ")")
+	at, _, w = path(a, "Match", F2, "Casual2")
+	check(at == "1 2 3 4 5 6 7 8" and w[F3] == "Solo", "analytics: 2V2 alone: Solo")
+	check(flowPath(d, "Party") == "2 3 4 5 6", "analytics: PARTY: accepted, joined, in line together, a match together (" .. flowPath(d, "Party") .. ")")
+	check(#events(nil, "FriendInvite") == 2, "analytics: FriendInvite sent and accepted")
+	for _, p in ipairs({ a, b, c, d }) do
+		send(p, "Leave")
+	end
+	send(d, "PartyLeave")
+	send(c, "PartyLeave")
+	E.__STEP(0.6)
+
+	-- VS CPU, ARCADE, TRAINING
+	send(b, "VsCpu", 2, "Easy", 3, "OldWood")
+	inst = MM.Of(b)
+	env.require(sfolder.Sparring).SetMode(MM.Cpu(inst), "stand")
+	check(win(inst, 1, b) and flowPath(b, "VsCpu") == "1 2 3 4", "analytics: VS CPU: started, round one, finished, won (" .. flowPath(b, "VsCpu") .. ")")
+	local mp = events(b, "MapPicked")
+	check(mp[#mp].W[F1] == "OldWood" and mp[#mp].W[F2] == "Cpu" and mp[#mp].W[F3] == "Yes", "analytics: the stage, picked by them")
+	send(b, "Leave")
+	E.__STEP(DuelConfig.PickCooldown + 0.5)
+	local levels = DuelConfig.Arcade.Stages
+	DuelConfig.Arcade.Stages = 2
+	send(b, "Arcade", 2)
+	inst = MM.Of(b)
+	env.require(sfolder.Sparring).SetMode(MM.Cpu(inst), "stand")
+	inst.Match:Forfeit(2)
+	E.__STEP(0.5)
+	send(b, "ArcadeNext")
+	check(#events(b, "ContinueUsed") == 1 and events(b, "ContinueUsed")[1].V == 1, "analytics: ARCADE: a continue, and at which stage")
+	for _ = 1, 2 do
+		env.require(sfolder.Sparring).SetMode(MM.Cpu(inst), "stand")
+		win(inst, 1, b)
+		send(b, "ArcadeNext")
+	end
+	DuelConfig.Arcade.Stages = levels
+	check(path(b, "Arcade") == "1 2 3", "analytics: ARCADE: started and each stage cleared (" .. path(b, "Arcade") .. ")")
+	send(b, "Leave")
+	E.__STEP(DuelConfig.PickCooldown + 0.5)
+	send(b, "Train", 2, 3)
+	send(b, "PartnerMode", "jump")
+	ui(b, { F = { { "Training", "HitboxesOn" } } })
+	E.__STEP(3)
+	Tr.Of(b).TrainAt = E.os.clock() - AC.TrainingLong
+	E.__STEP(1.5)
+	check(flowPath(b, "Training") == "1 2 3 4", "analytics: TRAINING: opened, dummy changed, hitboxes, two minutes (" .. flowPath(b, "Training") .. ")")
+	send(b, "Leave")
+	E.__STEP(0.3)
+
+	-- THE SHOP, with coins
+	local item
+	for _, it in ipairs(DuelConfig.Shop.Items) do
+		if DuelConfig.Cosmetics.ForSale(it) and it.Kind ~= "Skin" and not item then
+			item = it
+		end
+	end
+	ProfileM.Get(a).Coins = 50000
+	ui(a, { F = { { "Shop", "Opened" }, { "Shop", "TabOpened", "Weapon" }, { "Shop", "Previewed", "Weapon", "COMMON" }, { "Shop", "BuyPressed", "Weapon", "COMMON" }, { "Shop", "ConfirmShown", "Weapon", "COMMON" } } })
+	send(a, "Buy", item.Id)
+	check(path(a, "Shop") == "1 2 3 4 5 6", "analytics: SHOP: opened to bought (" .. path(a, "Shop") .. ")")
+	local last = coins(a)[#coins(a)]
+	check(last.Flow == "Sink" and last.Cur == "Coins" and last.N == item.Price and last.After == 50000 - item.Price and last.Item == item.Id, "analytics: the coins spent, on what, and what is left")
+	send(a, "Buy", item.Id)
+	send(a, "Buy", "NoSuchThing")
+	check(#events(a, "ItemBought") == 1, "analytics: only a purchase that went through counts")
+
+	-- ROBUX: only from a receipt
+	PR.Coins[1].Id = 1111
+	local key = PR.Coins[1].Key
+	ui(a, { F = { { "Robux", "Shown", key }, { "Robux", "BuyPressed", key }, { "Robux", "PromptShown", key } } })
+	local MPS = E.game:GetService("MarketplaceService")
+	MPS.PromptProductPurchaseFinished:Fire(97701, 1111, false)
+	check(#events(a, "PromptCancelled") == 1 and events(a, "PromptCancelled")[1].W[F1] == key, "analytics: a closed Roblox window: PromptCancelled")
+	local function receipt(id)
+		E.task.spawn(function()
+			Purch.ProcessReceipt({ PlayerId = 97701, ProductId = 1111, PurchaseId = id, CurrencySpent = 80 })
+		end)
+		E.__STEP(3)
+	end
+	local store = E.__shared.STORES["DuelProfile_v1"]
+	store.Fail = 99
+	receipt("an-0")
+	check(#events(a, "RobuxPurchase") == 0, "analytics: a purchase that was not saved is not counted yet")
+	store.Fail = 0
+	receipt("an-1")
+	receipt("an-1")
+	check(path(a, "Robux") == "1 2 3 4 5" and #events(a, "RobuxPurchase") == 1 and events(a, "RobuxPurchase")[1].V == 80, "analytics: ROBUX: shown to granted, once, however often the receipt comes (" .. path(a, "Robux") .. ")")
+	local rb, cp = 0, 0
+	for _, e in ipairs(coins(a)) do
+		rb += e.Cur == "Robux" and e.N or 0
+		cp += e.Why == "CoinPack" and e.N or 0
+	end
+	check(rb == 80 and cp == PR.Coins[1].Coins, "analytics: the Robux spent and the coins they gave, once each")
+	local function told(p)
+		local n = 0
+		for _, e in ipairs(got) do
+			n += e.P == p and 1 or 0
+		end
+		return n
+	end
+	local n0 = told(a)
+	E.task.spawn(Purch.Simulate, a, key)
+	E.__STEP(2)
+	check(told(a) == n0, "analytics: the owner's test purchases are not counted")
+	PR.Coins[1].Id = 0
+
+	-- THE GROUP: Roblox is asked, the player's word is not taken
+	local GS = E.game:GetService("GroupService")
+	E.__shared.GROUPS = {}
+	ui(b, { F = { { "Group", "PromptShown", "Tutorial" }, { "Group", "Joined", "Tutorial" }, { "Group", "Answered" } } })
+	check(path(b, "Group") == "1 2" and #events(b, "GroupJoined") == 0 and GS ~= nil, "analytics: GROUP: closed without joining is not a join")
+	E.__shared.GROUPS[97702] = { { Id = DuelConfig.GroupId } }
+	ui(b, { F = { { "Group", "PromptShown", "Tutorial" }, { "Group", "Answered" } } })
+	check(path(b, "Group") == "1 2 1 2 3" and events(b, "GroupJoined")[1].W[F1] == "Tutorial", "analytics: GROUP: joined, when Roblox says so (" .. path(b, "Group") .. ")")
+	check(#events(a, "GroupStatus") == 1 and events(a, "GroupStatus")[1].W[F1] == "Not in the group", "analytics: in the group or not, told once")
+
+	-- reports, settings, buttons and screens
+	ui(a, { F = { { "Report", "Opened", "Results" }, { "Report", "CategoryPicked", "Leaving" }, { "Report", "Cancelled" } } })
+	check(flowPath(a, "Report") == "1 2" and events(a, "ReportCancelled")[1].W[F1] == "2 CategoryPicked", "analytics: REPORT given up, and where")
+	Tr.Ui(a, { F = { { "Report", "Opened", "Pause" }, { "Report", "CategoryPicked", "Cheating" }, { "Report", "NoteTyped" } } })
+	Tr.Reported(a, "Cheating")
+	check(events(a, "ReportSubmitted")[1].W[F1] == "Cheating" and events(a, "ReportSubmitted")[1].W[F2] == "Pause", "analytics: ReportSubmitted: why, and from where")
+	E.__STEP(AC.ButtonsEvery)
+	ui(a, { B = { ["Main/Card"] = 3, ["Main/Btn_MADEUP"] = 2, ["Nowhere/Card"] = 9, ["Main/Counted Bob"] = 1 }, S = { Main = 2, Nowhere = 1 }, T = { Main = 42, Shop = -5 }, P = { 58, 71 }, E = { { "Counted Bob", "NilIndex" } } })
+	local bc = {}
+	for _, e in ipairs(events(a, "ButtonClicked")) do
+		bc[e.W[F1] .. "/" .. e.W[F2]] = e.V
+	end
+	check(bc["Main/Card"] == 3 and bc["Main/Other"] == 3 and bc["Nowhere/Card"] == nil and #events(a, "ButtonClicked") == 2, "analytics: buttons by their name and how often; an unknown one is Other")
+	check(events(a, "ScreenViewed")[1].V == 2 and #events(a, "ScreenViewed") == 1 and events(a, "ScreenTime")[1].W[F2] == "15-60s", "analytics: screens seen, and for how long")
+	check(events(a, "PerformanceBand")[1].W[F1] == "50+" and events(a, "PerformanceBand")[1].W[F2] == "under 80", "analytics: PerformanceBand")
+	check(events(a, "ClientError")[1].W[F1] == "Other", "analytics: a made-up script name does not get through")
+
+	-- A CHEAT: none of this may count
+	n0 = told(b)
+	for _, junk in ipairs({ 5, "x", { F = 5 }, { F = { 1, "a", {} } }, { F = { { "Robux", "Paid", key }, { "Robux", "Granted", key }, { "Shop", "Bought" }, { "Match", "MatchFinished" }, { "Match", "ModePicked", "Nonsense" }, { "Onboarding", "MatchFinished" },
+		{ "Ranked", "Lantern" }, { "Arcade", "Stage6" }, { "BattlePass", "PremiumBought" }, { "VsCpu", "Won" } } }, { F = { { "Session", "TenMatches" }, { "Group", "Joined" }, { "Tutorial", "Finished" }, { "Party", "Joined" }, { "Missions", "AllDone" }, { "Leave", "Left" }, { "Robux", "Shown", "FreeRobux" } } },
+		{ B = { [5] = 1, a = "b" }, S = 1, T = "x", P = { "a", {} }, E = { 1 } }, { P = { 0 / 0, math.huge } }, { D = { "Fridge", "Mind", 1 } } }) do
+		ui(b, junk)
+	end
+	check(told(b) == n0, "analytics: made-up wins, purchases, ranks and rubbish from a client count for nothing (" .. (told(b) - n0) .. ")")
+	n0 = told(b)
+	for _ = 1, 100 do
+		Net.OnServerEvent:Fire(b, "Ui", { F = { { "Session", "PlayOpened" }, { "Shop", "TabOpened", "Weapon" }, { "Shop", "TabOpened", "Weapon" }, { "Shop", "TabOpened", "Weapon" } } })
+	end
+	check(told(b) - n0 <= Tr.UiPerMinute + 5, "analytics: a flood from one client is held to its share (" .. (told(b) - n0) .. ")")
+
+	-- moved to another server for a match found there: the same search goes on
+	local ds = E.game:GetService("DataStoreService"):GetDataStore("DuelProfile_v1")
+	ds.data.u97705 = { v = 1, Coins = 5, Wins = 0, Losses = 0, Track = { On = 12, M = 0, Match = { Id = "from-the-other-server", Step = 4, Mode = "Ranked2", At = E.os.time() - 20 } } }
+	local e5 = addPlayer("Counted Eve", 97705)
+	ui(e5, { D = { "Console", "Gamepad", 1080 } })
+	Tr.ServerReady(e5, "Ranked2")
+	local p5, ids = path(e5, "Match")
+	check(p5 == "5" and ids[1] == "from-the-other-server", "analytics: across servers the same search goes on (" .. p5 .. ")")
+	local old = AC.Record(nil, true)
+	check(old.On == 99 and AC.Record({ On = "x", Match = { Id = 5 } }).On == 0 and AC.Record({ Match = { Id = "a", Mode = "Bad" } }).Match == nil, "analytics: who played before this existed is not a new player; a damaged record is a fresh one")
+	check(path(e5, "Onboarding") == "", "analytics: a first-visit step is counted once ever, across visits")
+
+	-- nothing personal, anywhere
+	local clean = true
+	for _, e in ipairs(got) do
+		for i, v in ipairs(e.A) do
+			if type(v) == "string" and not (e.Kind == "Funnel" and i == 2) then
+				clean = clean and not v:find("Counted") and not v:find("9770") and #v <= 40
+			elseif type(v) == "table" and rawget(v, F1) then
+				for _, x in pairs(v) do
+					clean = clean and type(x) == "string" and not x:find("Counted") and not x:find("9770")
+				end
 			end
 		end
 	end
-	local who = addPlayer("Counted", 977)
-	E.__STEP(1)
-	check(last("Joined") and last("Joined").Kind == "Onboarding" and last("Joined").Value == 1, "analytics: a new player starts the onboarding funnel")
-	send(who, "Tutorial", 1)
-	E.__STEP(1)
-	local TC = env.require(RS.Duels.TutorialConfig)
-	check(last(TC.Steps[1].Id) and last(TC.Steps[1].Id).Value == 2 and last("ModeChosen").F.CustomField01 == "tutorial", "analytics: the tutorial's steps follow, and the mode chosen")
-	send(who, "Leave")
-	E.__STEP(DuelConfig.PickCooldown + 0.5)
-	send(who, "Queue", "Casual1", 2)
-	E.__STEP(3)
-	send(who, "Leave")
-	E.__STEP(0.3)
-	check(last("QueueSeconds") and last("QueueSeconds").F.CustomField01 == "Casual1" and last("QueueSeconds").F.CustomField02 == "Left" and last("QueueSeconds").Value >= 2, "analytics: how long the queue was, and that they left it")
-	local clean = true
-	for _, e in ipairs(got) do
-		for _, v in pairs(e.F) do
-			clean = clean and type(v) == "string" and not v:find("Counted") and not v:find("977")
-		end
+	check(clean, "analytics: " .. #got .. " things counted, and not one name or id in them")
+	check(An.Refused == 0, "analytics: everything the game counts is on the list")
+
+	-- THE OWNER'S PAGE: totals, admins only
+	local today = Ins.Read().Today
+	check(today["G/Casual1"] >= 2 and today["F/Shop/6"] >= 1 and today["P/Casual1/" .. DuelConfig.Roster[1].Name] >= 1, "stats: today's totals")
+	local AdminS = env.require(sfolder.Admin)
+	local studio = AdminS.IsStudio
+	AdminS.IsStudio = function()
+		return false
 	end
-	check(clean, "analytics: every breakdown is a plain word, never a name or an id")
+	AdminS.Check(b)
+	check(not AdminS.Handle(b, "Stats"), "stats: refused to anyone but an admin")
+	table.insert(DuelConfig.Admins, 97701)
+	check(AdminS.Handle(a, "Stats") == true, "stats: an admin gets them")
+	table.remove(DuelConfig.Admins)
+	AdminS.IsStudio = studio
+	E.__shared.MEM_FAIL = 3
+	Ins.Hear("Event", "MatchFinished", 9, { "Casual1", "x", "KO" })
+	local before = Ins.Total["G/Casual1"]
+	check(Ins.Share() == nil, "stats: the shared numbers are down")
+	E.__shared.MEM_FAIL = 0
+	local all = Ins.Share()
+	check(all and all["G/Casual1"] == before, "stats: nothing is lost, it is added the next time")
+	Ins.Store()
+	check(E.__shared.STORES["DuelStats_v1"] ~= nil, "stats: the day is saved in its own DataStore")
+
+	-- Roblox is down; and the limit
 	An.Sink = function()
 		error("Roblox is down")
 	end
-	check(pcall(An.Event, who, "ModeChosen", 1, "x"), "analytics: a failed send never reaches the game")
-	local n = 0
-	An.Sink = function()
+	check(pcall(An.Event, a, "FirstWin", 1, { "Casual1", "Unknown" }) and pcall(An.Step), "analytics: a failed send never reaches the game")
+	local guard = Tr.Guard("test", function()
+		error("a fault in the counting")
+	end)
+	check(pcall(guard), "analytics: neither does a fault in the counting itself")
+	An.PerMinute = 100
+	local n, order = 0, {}
+	An.Sink = function(_, kind)
 		n += 1
+		table.insert(order, kind)
 	end
-	for _ = 1, 1000 do
-		An.Event(who, "ModeChosen", 1, "x")
+	for _ = 1, 500 do
+		An.Event(a, "ScreenViewed", 1, { "Main", "Phone" })
 	end
-	check(n <= An.PerMinute + An.PerPlayer * #Players:GetPlayers(), "analytics: never more than the server's share of Roblox's limit a minute (" .. n .. ")")
-	An.Sink = sink
-	Players.PlayerRemoving:Fire(who)
+	An.Economy(a, "Source", "Coins", 5, 10, "Mission", "x")
+	An.Economy(a, "Source", "Coins", 0, 10, "Mission", "x")
+	local room = An.PerMinute + An.PerPlayer * #Players:GetPlayers()
+	check(n <= room and room <= 120 + 20 * #Players:GetPlayers(), "analytics: never more than the server's share of Roblox's limit a minute (" .. n .. ")")
+	n, order = 0, {}
+	E.__STEP(3)
+	check(order[1] == "Economy" and n > 1, "analytics: what waits goes out later, coins before screens")
+	for _ = 1, 3000 do
+		An.Event(a, "ScreenViewed", 1, { "Main", "Phone" })
+	end
+	check(An.Waiting() <= An.Queue and An.Lost > 0, "analytics: the line has an end (" .. An.Lost .. " let go)")
+	An.Leaving(a)
+	E.__STEP(0.1)
+	An.Sink = function() end
+	for _, p in ipairs({ a, b, c, d, e5 }) do
+		Players.PlayerRemoving:Fire(p)
+	end
 	E.__STEP(0.5)
+	check(rawget(Tr, "Of") ~= nil and An.Waiting() == 0 or An.Waiting() < An.Queue, "analytics: whoever left waits for nothing")
+	An.Sink = sink
 	errors("analytics")
+end
+
+-- ANALYTICS, the player's side: every button of the interface is on the list, and what is pressed is counted by name
+do
+	local UT, AC = env.require(cfolder.UiTrack), env.require(RS.Duels.AnalyticsConfig)
+	local known, missing, n = {}, {}, 0
+	for _, b in ipairs(AC.Buttons) do
+		known[b] = true
+	end
+	for _, d in ipairs(p1.PlayerGui:GetDescendants()) do
+		if d:IsA("GuiButton") then
+			local name = UT.Name(d)
+			if name then
+				n += 1
+				if not known[name] and not table.find(missing, name) then
+					table.insert(missing, name)
+				end
+			end
+		end
+	end
+	table.sort(missing)
+	check(#missing == 0 and n > 150, "analytics: all " .. n .. " buttons are in AnalyticsConfig.Buttons" .. (#missing > 0 and " (missing: " .. table.concat(missing, ", ") .. ")" or ""))
+	local names = {}
+	for name in pairs(Menu.Screens) do
+		if not table.find(AC.Screens, name) then
+			table.insert(names, name)
+		end
+	end
+	check(#names == 0, "analytics: every screen is on the list " .. table.concat(names, ", "))
+	-- a press on a real button, sent within the half minute
+	local An, got = env.require(sfolder.Analytics), {}
+	local sink, per = An.Sink, An.PerMinute
+	An.PerMinute = 1e6
+	An.Sink = function(p, kind, name, value, f)
+		if p == p1 and kind == "Event" then
+			table.insert(got, { name, value, type(f) == "table" and f or {} })
+		end
+	end
+	Menu.Go("Shop")
+	E.__STEP(1.5)
+	gui.Shop.Stage.Box.Tab_WEAPON.Activated:Fire()
+	E.__STEP(AC.ButtonsEvery + 3)
+	local hit, view, step
+	for _, g in ipairs(got) do
+		hit = hit or g[1] == "ButtonClicked" and g[3].CustomField02 == "Tab_WEAPON" and g[3].CustomField01 == "Shop"
+		view = view or g[1] == "ScreenViewed" and g[3].CustomField01 == "Shop"
+		step = step or g[1] == "ShopAction" and g[3].CustomField01 == "TabOpened" and g[3].CustomField02 == "Weapon"
+	end
+	check(hit and view and step, "analytics: a press in the SHOP reaches the server: the button, the screen, the step")
+	UT.Error("Players.Kai.PlayerGui: attempt to index nil with 'X'", E.__inst("LocalScript"))
+	Menu.Go("Main")
+	E.__STEP(1.5)
+	An.Sink, An.PerMinute = sink, per
+	errors("analytics screens")
 end
 
 do -- RECORD MODE: the HUD leaves the picture and comes back; a menu opened meanwhile is respected

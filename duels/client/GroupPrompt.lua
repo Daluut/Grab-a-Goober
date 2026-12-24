@@ -18,13 +18,15 @@ local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
+local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
+
 local GroupPrompt = { Done = {}, Last = -math.huge, Start = os.clock(), Pending = nil, PendingAt = 0, RateStart = os.clock() }
 
 function GroupPrompt.Clock()
 	return os.clock()
 end
 
-local function show()
+local function show(from)
 	local id = DuelConfig.GroupId or 0
 	local lp = Players.LocalPlayer
 	if id <= 0 or not lp then
@@ -34,7 +36,9 @@ local function show()
 	task.spawn(function()
 		pcall(function()
 			if not lp:IsInGroup(id) then
+				UiTrack.Step("Group", "PromptShown", from)
 				game:GetService("GroupService"):PromptJoinAsync(id)
+				UiTrack.Step("Group", "Answered") -- (Roblox's window has closed: the server asks Roblox if they joined)
 			end
 		end)
 	end)
@@ -42,7 +46,7 @@ end
 
 function GroupPrompt.Join()
 	GroupPrompt.Done.Playtime = true -- (asked for: no need to ask again later)
-	show()
+	show("Feedback")
 end
 
 function GroupPrompt.Rate(done)
@@ -75,7 +79,7 @@ function GroupPrompt.Step(_, fighting)
 		local reason = GroupPrompt.Pending
 		GroupPrompt.Pending = nil
 		if t - GroupPrompt.Last >= (DuelConfig.GroupPromptGap or 180) then
-			show()
+			show(reason)
 		elseif reason == "Playtime" then
 			GroupPrompt.Done.Playtime = false -- too soon after the last one: ask later instead
 			GroupPrompt.Start = GroupPrompt.Last

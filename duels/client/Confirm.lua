@@ -1,7 +1,7 @@
 --[[
 	CONFIRM  (StarterPlayerScripts.Duels.Confirm)   one window that asks before something that cannot be undone
 	Over the menus and the fight (ScreenGui "DuelOver"). ENTER / A = yes, BACKSPACE / B = no.
-	Confirm.Build(gui)   Confirm.Ask({ Title, Text, Yes, No, Color }, fn)   No = false: only one button (a notice)
+	Confirm.Build(gui)   Confirm.Ask({ Title, Text, Yes, No, Color }, fn, no)   (no: called when they say no)   No = false: only one button (a notice)
 	Confirm.Open -> bool   Confirm.OnKey(keyCode) -> true when it took the key   Confirm.Close()
 ]]
 local Kit = require(script.Parent:WaitForChild("UIKit"))
@@ -10,6 +10,7 @@ local UISound = require(script.Parent:WaitForChild("UISound"))
 local Confirm = { Open = false }
 local C = Kit.C
 local ui = {}
+local onNo
 local onYes
 
 local function button(name, x, color, fn)
@@ -24,6 +25,15 @@ function Confirm.Close()
 	onYes = nil
 	if ui.Veil then
 		ui.Veil.Visible = false
+	end
+end
+
+local function sayNo()
+	local fn = onNo
+	UISound.Play("Back")
+	Confirm.Close()
+	if fn then
+		fn()
 	end
 end
 
@@ -43,13 +53,10 @@ function Confirm.Build(gui)
 			fn()
 		end
 	end)
-	ui.No = button("Btn_NO", 0.27, C.Plum, function()
-		UISound.Play("Back")
-		Confirm.Close()
-	end)
+	ui.No = button("Btn_NO", 0.27, C.Plum, sayNo)
 end
 
-function Confirm.Ask(t, fn)
+function Confirm.Ask(t, fn, no)
 	if not ui.Veil then
 		return
 	end
@@ -60,7 +67,7 @@ function Confirm.Ask(t, fn)
 	ui.No.Visible = t.No ~= false
 	ui.No.Label.Text = t.No or "NO"
 	ui.Yes.Position = UDim2.fromScale(t.No == false and 0.5 or 0.73, 0.93)
-	onYes = fn
+	onYes, onNo = fn, no
 	Confirm.Open = true
 	ui.Veil.Visible = true
 	UISound.Play("Confirm")
@@ -77,8 +84,7 @@ function Confirm.OnKey(k)
 			fn()
 		end
 	elseif k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB then
-		UISound.Play("Back")
-		Confirm.Close()
+		sayNo()
 	end
 	return true
 end

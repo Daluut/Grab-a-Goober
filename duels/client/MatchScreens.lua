@@ -196,7 +196,7 @@ function MatchScreens.Build(hud, r, remote)
 		router.ToHome()
 	end, false, "HOME")
 	ui.ReportBtn = button("REPORT", 4, function()
-		ReportScreen.Show()
+		ReportScreen.Show("Results")
 	end)
 	-- the way in: a sheet of the winner's colour is pulled off to the right, slanted
 	ui.ResWipe = {}

@@ -4,7 +4,7 @@
 	note if you like, SEND. The server checks everything again (Duels.Reports), filters the note, and always
 	answers the same way: you are never told what came of it. Roblox's own report (bad chat, names, anything
 	against the Roblox rules) is in Roblox's menu; games cannot open it themselves, so the window says where.
-	ReportScreen.Build(gui, net)   ReportScreen.Show()   ReportScreen.Close()   ReportScreen.Any() -> bool
+	ReportScreen.Build(gui, net)   ReportScreen.Show(from)   ReportScreen.Close()   ReportScreen.Any() -> bool
 	ReportScreen.Net(msg, t)   messages "People" { List = { { Id, Name } } } and "ReportResult" { Ok, Text }
 	ReportScreen.OnKey(keyCode) -> true when it took the key
 ]]
@@ -13,6 +13,7 @@ local RS = game:GetService("ReplicatedStorage")
 local FairConfig = require(RS:WaitForChild("Duels"):WaitForChild("FairConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
 
 local ReportScreen = { Open = false, People = {}, Target = nil, Category = nil }
 local C = Kit.C
@@ -46,17 +47,22 @@ function ReportScreen.Any()
 end
 
 function ReportScreen.Close()
+	if ReportScreen.Open and not ReportScreen.Sent then
+		UiTrack.Step("Report", "Cancelled")
+	end
 	ReportScreen.Open = false
 	if ui.Veil then
 		ui.Veil.Visible = false
 	end
 end
 
-function ReportScreen.Show()
+-- from: "Results" | "Pause" | "Profile" (only counted)
+function ReportScreen.Show(from)
 	if not ui.Veil then
 		return
 	end
 	ReportScreen.Open, ReportScreen.Sent = true, false
+	UiTrack.Step("Report", "Opened", from)
 	ReportScreen.Target, ReportScreen.Category = nil, nil
 	for i, w in ipairs(ui.Who) do
 		local p = ReportScreen.People[i]
@@ -82,6 +88,9 @@ function ReportScreen.Submit()
 	end
 	ReportScreen.Sent = true
 	ui.Answer.Text = "SENDING..."
+	if ui.Note.Text ~= "" then
+		UiTrack.Step("Report", "NoteTyped") -- (that there is one, never what it says)
+	end
 	net:FireServer("Report", { Target = ReportScreen.Target, Category = ReportScreen.Category, Note = ui.Note.Text:sub(1, FairConfig.NoteMax) })
 	mark()
 end
@@ -144,6 +153,7 @@ function ReportScreen.Build(gui, remote)
 		local col, row = (i - 1) % 3, (i - 1) // 3
 		ui.Why[c.Id] = button(box, "Btn_Reason" .. i, c.Name, UDim2.fromScale(0.04 + col * 0.31, 0.36 + row * 0.145), UDim2.fromScale(0.3, 0.13), C.Plum, function()
 			ReportScreen.Category = c.Id
+			UiTrack.Step("Report", "CategoryPicked", c.Id)
 			UISound.Play("Select")
 			mark()
 		end)

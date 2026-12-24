@@ -21,6 +21,7 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local Input = require(script.Parent:WaitForChild("Input"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
 local Quality = require(script.Parent:WaitForChild("Quality"))
 local TouchControls = require(script.Parent:WaitForChild("TouchControls"))
 
@@ -139,6 +140,7 @@ local ACCESS = {
 SettingsScreen.Access = ACCESS
 
 local function save()
+	UiTrack.Step("Settings", "Changed")
 	if net then
 		net:FireServer("SaveSettings", SettingsScreen.Snapshot())
 	end
@@ -216,6 +218,7 @@ function SettingsScreen.Build(router, stage, remote)
 		local b = button(box, "Tab_" .. t[2], t[2], { Position = UDim2.fromScale(0.05 + (i - 1) * 0.2285, 0.14), Size = UDim2.fromScale(0.2145, 0.06) })
 		b.Activated:Connect(function()
 			UISound.Play("Select")
+			UiTrack.Step("Settings", "TabOpened", t[1])
 			self:SetTab(t[1])
 		end)
 		tabs[t[1]] = b
@@ -347,6 +350,7 @@ function SettingsScreen.Build(router, stage, remote)
 		TouchControls.Edit(router.Over or stage.Parent, function(saved)
 			if saved then
 				save()
+				UiTrack.Step("Settings", "TouchEdited")
 				router.Toast("BUTTONS SAVED")
 			end
 		end)
@@ -464,6 +468,7 @@ function SettingsScreen.Build(router, stage, remote)
 		if ok then
 			UISound.Play("Confirm")
 			save()
+			UiTrack.Step("Settings", "KeyChanged")
 		elseif other then
 			UISound.Play("Locked")
 			self.Clash = { Action = a, Key = keyName, Other = other }
@@ -508,6 +513,7 @@ function SettingsScreen.Build(router, stage, remote)
 	back.Activated:Connect(leave)
 
 	function self:OnShow(tab)
+		UiTrack.Step("Settings", "Opened")
 		self:SetTab(tab == "controls" and "controls" or "audio")
 	end
 	function self:OnKey(k)

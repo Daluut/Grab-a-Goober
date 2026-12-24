@@ -34,8 +34,8 @@ local Rig = require(script.Parent:WaitForChild("Rig"))
 local Combat = require(script.Parent:WaitForChild("Combat"))
 local Sparring = require(script.Parent:WaitForChild("Sparring"))
 local Settings = require(script.Parent:WaitForChild("Settings"))
-local Analytics = require(script.Parent:WaitForChild("Analytics"))
-local TutorialConfig = require(RS.Duels:WaitForChild("TutorialConfig"))
+local Track = require(script.Parent:WaitForChild("Track"))
+local Insights = require(script.Parent:WaitForChild("Insights"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
 local Security = require(script.Parent:WaitForChild("Security"))
 local MatchManager = require(script.Parent:WaitForChild("MatchManager"))
@@ -75,10 +75,13 @@ local Net = Instance.new("RemoteEvent")
 Net.Name = "Net"
 Net.Parent = RS.Duels
 
+Track.Init()
 Settings.Init(Net)
 Profile.Init(Net)
 Purchases.Init()
 Admin.Init(Net)
+Insights.Init(Admin, Net)
+Insights.Matches = MatchManager.Count
 Progress.Init(Net)
 Season.Init(Net)
 Rewards.Init(Net)
@@ -111,6 +114,7 @@ end
 -- load the profile, then ask Roblox which passes they own (a failed check keeps what the profile says)
 local function join(player)
 	if Profile.Load(player) and player.Parent then
+		task.spawn(Track.Joined, player)
 		Fair.Join(player)
 		Ranks.Join(player)
 		Progress.Join(player)
@@ -118,10 +122,6 @@ local function join(player)
 		Purchases.CheckPasses(player)
 		Purchases.CheckClub(player)
 		Reports.Join(player)
-		local d = Profile.Get(player)
-		if d and not d.TutorialDone then
-			Analytics.Onboard(player, 1, "Joined")
-		end
 	end
 end
 
@@ -147,7 +147,11 @@ local function setArcade(player, stage, total, result)
 	player:SetAttribute("ArcadeResult", result)
 end
 
-local function leave(player, hold)
+-- how: why they are going, when it is not their own choice ("Away" | "Disconnect"), only for the counting (Track)
+local function leave(player, hold, how)
+	local was = MatchManager.Of(player)
+	local phase = was and was.Match:Phase()
+	Track.TrainingOver(player)
 	Matchmaker.Leave(player)
 	if arcade[player] then
 		arcade[player] = nil
@@ -155,6 +159,7 @@ local function leave(player, hold)
 	end
 	Lessons.Stop(player)
 	MatchManager.Leave(player, hold)
+	Track.Out(player, was, phase, how or "Leave")
 end
 
 local function slotOf(player)
@@ -200,7 +205,9 @@ local function enqueue(players, modeId, fighters)
 	if ok then
 		for i, p in ipairs(players) do
 			waitRoom(p, fighters[i])
+			Track.Queued(p, modeId, fighters[i])
 		end
+		Track.Together(players)
 	end
 	return ok, why
 end
@@ -216,8 +223,6 @@ function Handlers.Queue(player, modeId, n)
 	if not ok then
 		Net:FireClient(player, "PartyNote", why)
 		Net:FireClient(player, "QueueNo", why)
-	else
-		Analytics.Event(player, "ModeChosen", 1, mode.Id)
 	end
 end
 
@@ -249,7 +254,9 @@ local function private(player, n, kind, mapId, rules)
 	leave(player)
 	local inst = MatchManager.Private(player, n, kind, mapId, rules)
 	if inst then
-		Analytics.Event(player, "ModeChosen", 1, rules == "Knockout" and "Knockout" or kind)
+		if kind ~= "tutorial" then -- (the tutorial picks for them)
+			Track.Picked(player, n, kind == "training" and "Training" or kind == "arcade" and "Arcade" or rules == "Knockout" and "Knockout" or "Cpu")
+		end
 	end
 	return inst, n
 end
@@ -259,6 +266,7 @@ end
 function Handlers.Train(player, n, opponent, level, mapId)
 	local inst, mine = private(player, n, "training", V.Map(mapId, true))
 	if inst then
+		Track.Training(player)
 		local m = MatchManager.AddCpu(inst, player, mine, nil, V.Fighter(opponent))
 		level = V.OneOf(level, DuelConfig.Ai.Levels)
 		if m and level then
@@ -273,6 +281,7 @@ end
 function Handlers.VsCpu(player, n, level, opponent, mapId, rules)
 	local inst, mine = private(player, n, "cpu", V.Map(mapId, false), rules == "Knockout" and "Knockout" or nil)
 	if inst then
+		Track.MapChosen(player, V.Str(mapId) == inst.MapId)
 		MatchManager.AddCpu(inst, player, mine, V.OneOf(level, DuelConfig.Ai.Levels) or DuelConfig.Ai.Default, V.Fighter(opponent))
 	end
 end
@@ -308,6 +317,7 @@ function Handlers.Arcade(player, n)
 		table.insert(ladder, table.remove(pool, math.random(1, #pool)))
 	end
 	arcade[player] = { Fighter = mine, Ladder = ladder, Stage = 1 }
+	Track.Arcade(player, 0, DuelConfig.Roster[mine].Name)
 	arcadeStage(player)
 end
 
@@ -323,6 +333,8 @@ function Handlers.ArcadeNext(player)
 		a.Stage += 1
 		arcadeStage(player)
 	elseif res == "lost" then
+		local levels = DuelConfig.Arcade.Levels
+		Track.Continue(player, DuelConfig.Roster[a.Fighter].Name, a.Stage, levels[math.min(a.Stage, #levels)])
 		arcadeStage(player)
 	end
 end
@@ -347,27 +359,20 @@ Lessons.Init({
 	Paid = function(player)
 		Rewards.Tutorial(player) -- (once per profile)
 	end,
-	Step = function(player, id)
-		local steps = TutorialConfig.Steps
-		local n = #steps + 1
-		for i, s in ipairs(steps) do
-			n = s.Id == id and i or n
-		end
-		Analytics.Onboard(player, n + 1, id) -- (step 1 is joining; Roblox counts a repeated step once)
-	end,
+	Step = Track.Tutorial,
 })
 
 -- the first-visit prompt on the home page: SKIP (remembered; the tutorial stays on the menu)
 function Handlers.TutorialSkip(player)
 	Profile.SkipTutorial(player)
-	Analytics.Event(player, "TutorialSkipped", 1, player:GetAttribute("TutStep") or 0)
+	Track.TutorialSkipped(player, player:GetAttribute("TutStep") or 0)
 end
 
 -- SHOP
 function Handlers.Buy(player, id)
 	id = V.Str(id)
-	if id then
-		Profile.Buy(player, id)
+	if id and Profile.Buy(player, id) then
+		Track.Bought(player, id)
 	end
 end
 
@@ -389,8 +394,8 @@ function Handlers.Equip(player, id, fighter)
 		if fighter then
 			Profile.Unequip(player, "Wheel", fighter)
 		end
-	elseif id then
-		Profile.Equip(player, id)
+	elseif id and Profile.Equip(player, id) then
+		Track.Equipped(player, id)
 	end
 end
 
@@ -432,12 +437,16 @@ end
 
 -- THE SEASON: claim one reward the player has reached, or all of them
 function Handlers.SeasonClaimAll(player)
-	Season.ClaimAll(player)
+	if Season.ClaimAll(player) > 0 then
+		Track.Claimed(player)
+	end
 end
 
 function Handlers.SeasonClaim(player, level, track)
 	if V.Int(level, 1, 100) and V.OneOf(track, { Free = true, Premium = true }) then
-		Season.Claim(player, level, track)
+		if Season.Claim(player, level, track) and track == "Free" then
+			Track.Claimed(player)
+		end
 	end
 end
 
@@ -457,6 +466,7 @@ function Handlers.Rematch(player)
 	local slot = slotOf(player)
 	if inst and slot and not inst.NoRematch and not inst.Ranked then -- (ranked: always a new opponent)
 		inst.Match:Rematch(slot)
+		Track.Rematch(player, true)
 	end
 end
 
@@ -491,8 +501,8 @@ end
 
 function Handlers.Special(player, slot, face)
 	local m = myBody(player)
-	if m and V.Int(slot, 1, 2) and V.Dir(face) then
-		Combat.Special(m, slot, face)
+	if m and V.Int(slot, 1, 2) and V.Dir(face) and Combat.Special(m, slot, face) then
+		Track.Used(player, slot == 1 and "Q" or "E")
 	end
 end
 
@@ -506,8 +516,8 @@ end
 
 function Handlers.Ultimate(player, face)
 	local m = myBody(player)
-	if m and V.Dir(face) then
-		Combat.Ultimate(m, face)
+	if m and V.Dir(face) and Combat.Ultimate(m, face) then
+		Track.Used(player, "R")
 	end
 end
 
@@ -517,6 +527,7 @@ function Handlers.PartnerMode(player, mode)
 	mode = V.Str(mode, 12)
 	if m and mode and inst.Kind == "training" then
 		Sparring.SetMode(m, mode)
+		Track.Step(player, "Training", "DummyChanged", mode)
 	end
 end
 
@@ -700,8 +711,8 @@ end
 
 function Handlers.Throw(player, face)
 	local m = myBody(player)
-	if m and V.Dir(face) then
-		Combat.Throw(m, face)
+	if m and V.Dir(face) and Combat.Throw(m, face) and m:GetAttribute("Action") == "throw" then -- (not breaking free of one)
+		Track.Used(player, "Grab")
 	end
 end
 
@@ -730,6 +741,9 @@ end
 -- REPORT: { Target = userId, Category, Note } about someone from their last match
 function Handlers.Report(player, t)
 	local ok, text = Reports.Send(player, t)
+	if ok then
+		Track.Reported(player, t.Category)
+	end
 	Net:FireClient(player, "ReportResult", { Ok = ok, Text = text })
 end
 
@@ -737,6 +751,12 @@ end
 function Handlers.Feedback(player, t)
 	local ok, text = Feedback.Send(player, t)
 	Net:FireClient(player, "FeedbackResult", { Ok = ok, Text = text })
+end
+
+-- ANALYTICS: what this player's screens saw (opened, looked at, pressed). Track checks every word of it, and takes
+-- only what a screen may say: never a win, a purchase or a reward
+function Handlers.Ui(player, t)
+	Track.Ui(player, t)
 end
 
 Net.OnServerEvent:Connect(function(player, msg, ...)
@@ -772,6 +792,15 @@ local function allowed(player, mode)
 	return Fair.Block(player, mode)
 end
 
+-- a rule that cost them something: counted with the behaviour score before and after it
+local function fined(player, kind, mode, inst, fn, ...)
+	local rec = Fair.Of(player)
+	local before = rec and rec.Score
+	fn(...)
+	rec = Fair.Of(player)
+	Track.Penalty(player, kind, mode and mode.Id, before, rec and rec.Score, inst and inst.Id)
+end
+
 local function startOnline(mode, seats)
 	return MatchManager.Group("online", nil, seats, mode.Size, { Mode = mode, Level = "Normal" }) ~= nil
 end
@@ -782,7 +811,7 @@ Matchmaker.Init(Net, {
 	Cross = CrossServer,
 	Dodged = function(player, mode)
 		if not closing then
-			Fair.Dodged(player, mode)
+			fined(player, "Dodge", mode, nil, Fair.Dodged, player, mode)
 		end
 	end,
 	Pool = Fair.Pool,
@@ -795,7 +824,7 @@ Fair.Init(Net, {
 	Kick = function(player, inst)
 		why[player] = "afk"
 		local wait = FairConfig.Time(FairConfig.Cooldown(Fair.Of(player) or FairConfig.Blank(), FairConfig.Group(inst.Mode), Fair.Now()))
-		leave(player)
+		leave(player, nil, "Away")
 		why[player] = nil
 		Net:FireClient(player, "Removed", "YOU WERE AWAY, SO THE MATCH WENT ON WITHOUT YOU. ONLINE OPENS AGAIN IN " .. wait)
 		CrossServer.Home(player)
@@ -818,12 +847,11 @@ MatchManager.Init(Net, {
 			Fair.Start(inst)
 			Ranks.Start(inst)
 		end
+		local cpu = inst.Kind ~= "online" and MatchManager.Cpu(inst)
+		Track.Started(inst, cpu and cpu:GetAttribute("CpuLevel"))
 	end,
 	-- out of a running online match (never counted while the whole server is closing)
 	Left = function(inst, player, _, phase, hold)
-		if not closing then
-			Analytics.Event(player, "MatchLeft", 1, inst.Mode and inst.Mode.Id or inst.Kind, why[player] or (hold and "disconnect" or "leave"))
-		end
 		for _, row in ipairs(inst.Log and inst.Log.Players or {}) do
 			row.Left = row.Left or row.Id == player.UserId
 		end
@@ -831,9 +859,9 @@ MatchManager.Init(Net, {
 			return
 		end
 		if not inst.Ranked and phase == "intro" and inst.Match.st.Round == 1 and not why[player] then
-			Fair.Dodged(player, inst.Mode) -- (casual: gone before the first bell)
+			fined(player, "Dodge", inst.Mode, inst, Fair.Dodged, player, inst.Mode) -- (casual: gone before the first bell)
 		else
-			Fair.Left(player, inst.Mode, why[player] or "leave", hold ~= nil)
+			fined(player, why[player] and "Away" or hold and "Disconnect" or "Leave", inst.Mode, inst, Fair.Left, player, inst.Mode, why[player] or "leave", hold ~= nil)
 		end
 	end,
 	Returned = function(inst, player)
@@ -847,6 +875,7 @@ MatchManager.Init(Net, {
 	end,
 	MatchOver = function(inst, champ, seconds, forfeit)
 		if inst.Kind == "party" then
+			Track.Finished(inst, champ, seconds, forfeit)
 			return -- (friends: no rewards, nothing recorded)
 		end
 		for slot = 1, inst.Size or 2 do
@@ -877,7 +906,7 @@ MatchManager.Init(Net, {
 						for _, row in ipairs(inst.Log and inst.Log.Players or {}) do
 							alone = alone or row.Left and row.Side == side and row.Id ~= o.UserId
 						end
-						Ranks.Result(o, inst.Mode, won, alone)
+						Track.Ranked(o, inst.Mode, Ranks.Result(o, inst.Mode, won, alone))
 					end
 				else
 					local cpu = MatchManager.Cpu(inst)
@@ -888,14 +917,20 @@ MatchManager.Init(Net, {
 				if a then
 					setArcade(o, a.Stage, #a.Ladder, c.Clear and "clear" or (won and "won" or "lost"))
 				end
-				Rewards.Match(o, c)
-				Analytics.Event(o, "MatchSeconds", math.floor(seconds or 0), c.Mode, c.Fighter, won and "Won" or champ == 0 and "Draw" or "Lost")
+				local paid = Rewards.Match(o, c)
+				if paid then
+					Track.MatchPay(o, paid, c)
+				end
+				if a and won then
+					Track.Arcade(o, a.Stage, c.Fighter)
+				end
 				boards(o)
 				if c.Clear then
 					Progress.Arcade(o, c.Fighter)
 				end
 			end
 		end
+		Track.Finished(inst, champ, seconds, forfeit)
 	end,
 })
 
@@ -907,6 +942,13 @@ combatHooks.OnDamage = function(attacker, _, info, combo, amount)
 	if inst and Progress.Real[inst.Kind] then
 		Progress.Hit(p, info, combo, attacker)
 		Fair.Hit(p, amount)
+		Track.Hit(p, info, combo, amount)
+	end
+end
+combatHooks.OnParry = function(victim)
+	local p = MatchManager.Combat.PlayerOf(victim)
+	if p then
+		Track.Parried(p)
 	end
 end
 Combat.Init(Net, combatHooks)
@@ -964,8 +1006,9 @@ Players.PlayerRemoving:Connect(function(player)
 	if hold then
 		CrossServer.Remember(player.UserId, mid.Id)
 	end
-	leave(player, hold)
+	leave(player, hold, not closing and mid and "Disconnect" or nil)
 	Party.PlayerRemoving(player)
+	Track.Leaving(player)
 	Settings.Leave(player)
 	Leaderboard.Flush(player)
 	Profile.Leave(player)
@@ -988,6 +1031,16 @@ Profile.OnChanged = function(player)
 	end
 end
 
+-- counting: once a second
+local nextTrack = 0
+local function trackStep()
+	if os.clock() >= nextTrack then
+		nextTrack = os.clock() + 1
+		Track.Tick()
+		Insights.Step()
+	end
+end
+
 -- each part runs on its own: an error in one (reported, see Report) never freezes the matches
 RunService.Heartbeat:Connect(function(dt)
 	Report.Run("combat step", Combat.Step, dt)
@@ -996,5 +1049,6 @@ RunService.Heartbeat:Connect(function(dt)
 	Report.Run("tutorial step", Lessons.Step, dt)
 	Report.Run("fair play", Fair.Step, dt, MatchManager.Of)
 	Report.Run("leaderboard step", Leaderboard.Step)
+	Report.Run("tracking step", trackStep)
 	Report.Run("ranks step", Ranks.Step, Players:GetPlayers())
 end)

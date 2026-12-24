@@ -5,6 +5,7 @@
 	  Profile.Buy(player, itemId)               enough coins, not owned yet -> owned (and equipped)
 	  Profile.Equip(player, itemId | kind)      an owned item, or a kind ("Banner" / "Title") to take it off
 	  Profile.Grant(player, coins, reason)      THE one way coins change (rewards, buys, later Robux): logged
+	  Profile.OnGrant = fn(player, coins, reason, after)   told of every change (Duels.Track: only counting)
 	Every change is mirrored to the player: attributes Coins, Banner (item id), Title (item id), Vip, and the
 	whole profile in Net "Profile" t (the shop reads it).
 	SAVING (SafeStore): session-locked UpdateAsync with retries; saves SaveGap seconds after a change, every
@@ -43,6 +44,7 @@ local SafeStore = require(script.Parent:WaitForChild("SafeStore"))
 local Progression = require(RS.Duels:WaitForChild("Progression"))
 local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
 local RankConfig = require(RS.Duels:WaitForChild("RankConfig"))
+local AnalyticsConfig = require(RS.Duels:WaitForChild("AnalyticsConfig"))
 
 local Profile = { SaveGap = 8, AutoSave = 60, Version = 9, MaxReceipts = 200 }
 local SHOP = DuelConfig.Shop
@@ -55,6 +57,7 @@ end
 local net
 local data, dirty, lastWrite, loaded = {}, {}, {}, {}
 local receipts = {} -- [player] = true while a Robux receipt is being saved
+local held -- the coins a receipt gives while it is applied (told to Profile.OnGrant once it is saved)
 local leaving = {} -- [userId] = last saves still going out
 
 -- v1 records had no SchemaVersion; every field is kept as it was. v3 adds Passes and Receipts (empty).
@@ -161,6 +164,8 @@ function Profile.Clean(t)
 		Rank = RankConfig.Clean(t.Rank),
 		Week = { W = 0, N = 0 },
 	}
+	-- once-ever steps already counted (AnalyticsConfig.Record; whoever played before it existed is not new)
+	out.Track = AnalyticsConfig.Record(t.Track, out.TutorialDone or out.Wins + out.Losses > 0)
 	if type(t.Week) == "table" then
 		out.Week = { W = int(t.Week.W, 0), N = int(t.Week.N, 0) }
 	end
@@ -357,7 +362,7 @@ local function write(player, release)
 	end
 	lastWrite[player] = os.clock()
 	local saved = { Coins = d.Coins, Wins = d.Wins, Losses = d.Losses, Owned = d.Owned, Equipped = d.Equipped, TutorialDone = d.TutorialDone, TutorialSkipped = d.TutorialSkipped, Log = d.Log, Passes = d.Passes, Receipts = d.Receipts, Prog = d.Prog,
-		Loadouts = d.Loadouts, Season = d.Season, Club = d.Club, Fair = d.Fair, Day = d.Day, Same = d.Same, Clears = d.Clears, Rank = d.Rank, Week = d.Week }
+		Loadouts = d.Loadouts, Season = d.Season, Club = d.Club, Fair = d.Fair, Day = d.Day, Same = d.Same, Clears = d.Clears, Rank = d.Rank, Week = d.Week, Track = d.Track }
 	if release then
 		-- the last save of this session: nothing after it may write (a queued save would take the lock back)
 		loaded[player] = nil
@@ -435,8 +440,11 @@ function Profile.Receipt(player, purchaseId, apply)
 		return "granted"
 	end
 	receipts[player] = true
+	held = {} -- (coins inside a receipt are told once it is saved, not before)
 	local before = { Coins = d.Coins, Owned = table.clone(d.Owned), Log = table.clone(d.Log), Season = Profile.CleanSeason(d.Season) }
 	local ok = pcall(apply, d)
+	local tell = held
+	held = nil
 	-- exactly what it gave: only that is taken back (they may earn coins or items while it saves)
 	local coins, new = d.Coins - before.Coins, {}
 	for id in pairs(d.Owned) do
@@ -465,6 +473,11 @@ function Profile.Receipt(player, purchaseId, apply)
 		return "retry"
 	end
 	publish(player)
+	if Profile.OnGrant and purchaseId:sub(1, 5) ~= "test:" then
+		for _, h in ipairs(tell) do
+			Profile.OnGrant(player, h[1], h[2], h[3])
+		end
+	end
 	return "granted"
 end
 
@@ -520,6 +533,11 @@ function Profile.Grant(player, coins, reason)
 		table.remove(d.Log, 1)
 	end
 	changed(player)
+	if held then
+		table.insert(held, { coins, reason, d.Coins })
+	elseif Profile.OnGrant then
+		Profile.OnGrant(player, coins, reason, d.Coins)
+	end
 	return true
 end
 

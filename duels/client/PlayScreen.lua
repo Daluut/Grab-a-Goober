@@ -19,6 +19,7 @@ local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
 local RankScreen = require(script.Parent:WaitForChild("RankScreen"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
@@ -493,6 +494,7 @@ function PlayScreen.Build(router, stage)
 			router.Go("Select", "cpu")
 		elseif m.Queue then
 			router.QueueMode = m.Id
+			UiTrack.Step("Match", "ModePicked", m.Id)
 			router.Go("Select", "queue")
 		elseif m.Id == "Party" then
 			router.Go("Party", "Private")
@@ -528,6 +530,10 @@ function PlayScreen.Build(router, stage)
 	end
 
 	function self:OnShow()
+		UiTrack.Step("Session", "PlayOpened")
+		if router.RankedLock and router.RankedLock() then
+			UiTrack.Step("Ranked", "LockedSeen")
+		end
 		local at = 1
 		for i, m in ipairs(modes) do
 			if m.Id == router.LastMode then

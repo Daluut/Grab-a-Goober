@@ -1197,6 +1197,7 @@ DuelConfig.Security = {
 	Rates = {
 		Combat = { 30, 60 }, -- Attack, Heavy, Special, Ultimate, Block, Dodge, Throw, Burst
 		Menu = { 4, 10 }, -- picks, modes, shop, settings, rematch
+		Ui = { 2, 8 }, -- what a screen counted (analytics only)
 		Default = { 10, 20 },
 	},
 	MaxStringLength = 40,

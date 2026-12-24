@@ -28,6 +28,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
+local UiTrack = require(script.Parent:WaitForChild("UiTrack"))
 local CosmeticFx = require(script.Parent:WaitForChild("CosmeticFx"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local ShopArt = require(script.Parent:WaitForChild("ShopArt"))
@@ -585,6 +586,21 @@ end
 
 local refresh
 
+-- ANALYTICS: which tier an entry is, and a Robux product looked at or asked for (counted, nothing else)
+local function rarity(e)
+	return e and e.Kind == "item" and ShopScreen.TierOf(e.Item).Name or "None"
+end
+local function robuxKey(e)
+	if e.Kind == "item" then
+		return e.Item.Robux and e.Item.Robux.Key
+	end
+	return e.Kind == "club" and "Club" or e.Kind == "season" and e.Def.PremiumProduct.Key or e.Def and e.Def.Key
+end
+local function asked(e)
+	UiTrack.Step("Robux", "BuyPressed", robuxKey(e))
+	UiTrack.Step("Robux", "PromptShown", robuxKey(e))
+end
+
 local function act(e)
 	local d = ShopScreen.Data
 	if not (e and d) then
@@ -614,13 +630,16 @@ local function act(e)
 			if ShopScreen.Test then
 				net:FireServer("Admin", "Product", it.Robux.Key)
 			else
+				asked(e)
 				MarketplaceService:PromptProductPurchase(lp, it.Robux.Id)
 			end
 		elseif it.Price then
+			UiTrack.Step("Shop", "BuyPressed", ShopScreen.Tab, rarity(e))
 			if d.Coins < it.Price then
 				UISound.Play("Locked")
 				router.Toast("NOT ENOUGH CLASH COINS: PLAY MATCHES AND MISSIONS TO EARN MORE")
 			else
+				UiTrack.Step("Shop", "ConfirmShown", ShopScreen.Tab, rarity(e))
 				ShopScreen.Confirm(it)
 			end
 		else
@@ -639,6 +658,7 @@ local function act(e)
 		net:FireServer("Admin", "Product", key)
 		return
 	end
+	asked(e)
 	-- Roblox's own purchase window is the confirmation; the server grants after Roblox says it is paid
 	if e.Kind == "club" then
 		MarketplaceService:PromptSubscriptionPurchase(lp, e.Def.Id)
@@ -832,6 +852,14 @@ function ShopScreen.Select(i)
 	local card = ui.Cards[i]
 	if card and card.Entry then
 		ui.Selected = card.Entry
+		local e = card.Entry
+		UiTrack.Step("Shop", "Previewed", ShopScreen.Tab, rarity(e))
+		if robuxKey(e) then
+			UiTrack.Step("Robux", "Shown", robuxKey(e))
+		end
+		if e.Kind == "item" and e.Item.Kind == "Skin" then
+			UiTrack.Step("Skins", "Previewed")
+		end
 		UISound.Play("Move")
 		refresh()
 	end
@@ -854,6 +882,7 @@ function ShopScreen.Build(r, stage, remote)
 		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, ic)
 		stroke(Kit.text(b, { Name = "Label", Text = SHORT[key] or cat.Label, Position = UDim2.fromScale(0.3, 0.24), Size = UDim2.fromScale(0.66, 0.5), TextXAlignment = Enum.TextXAlignment.Left }))
 		b.Activated:Connect(function()
+			UiTrack.Step("Shop", "TabOpened", key)
 			if ShopScreen.Tab ~= key then
 				ShopScreen.Tab = key
 				ShopScreen.Chip = "All"
@@ -1073,6 +1102,7 @@ function ShopScreen.Build(r, stage, remote)
 	refresh()
 	return {
 		OnShow = function()
+			UiTrack.Step("Shop", "Opened")
 			closeModal()
 			refresh()
 			for i, card in ipairs(ui.Cards) do -- the cards rise in one after another
