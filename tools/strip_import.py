@@ -86,7 +86,7 @@ def dark_top(fr):
     return Image.fromarray(p, "RGBA")
 
 
-def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(), squeeze=(), cells=None, pockets=(), page=None, green=False):
+def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(), squeeze=(), cells=None, pockets=(), page=None, green=False, fit=False):
     im = Image.open(path).convert("RGBA")
     if green:
         im = pink_page(im) if green == "pink" else green_page(red_thread(im) if green == "thread" else im)
@@ -174,12 +174,13 @@ def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(
         level = (cells[i][5] if len(cells[i]) > 5 else low[i]) if cells else low[i] if not feet and abs(low[i] - ground) <= 3.2 * k else ground  # (a pixel or two off the floor: set down)
         mask = solid & (frame == i)
         fr = np.zeros((FW, FW, 4), np.uint8)
+        at_x, at_y = np.arange(FW + 1.0), np.arange(FW + 1.0)
+        if fit:
+            at_x, at_y = fitted(mask, left, level, k, fit, f"{os.path.basename(path)} {i + 1}")
         for y in range(FW):
-            y0 = level + (y - FOOT - 1) * k
             for x in range(FW):
-                x0 = left + x * k
-                ys = slice(max(0, int(round(y0))), max(0, int(round(y0 + k))))
-                xs = slice(max(0, int(round(x0))), max(0, int(round(x0 + k))))
+                ys = slice(*(max(0, int(round(level + (v - FOOT - 1) * k))) for v in at_y[y:y + 2]))
+                xs = slice(*(max(0, int(round(left + v * k))) for v in at_x[x:x + 2]))
                 w = mask[ys, xs]
                 if not w.size or w.mean() < 0.5:
                     continue
@@ -202,6 +203,60 @@ def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(
             fr = np.roll(fr, FOOT - b, 0)
         out.append(Image.fromarray(fr, "RGBA"))
     return out
+
+
+def fitted(mask, left, level, k, g, what):
+    """a pose too big for its frame ("_grow"): where each column and row of the frame looks in the strip, so that only what
+    sticks out of the body (a blade, a slash, a cape) is pressed together and the body keeps its size"""
+    ys, xs = np.where(mask)
+    size = max(3, int(14 * k))
+    lab, m = ndimage.label(ndimage.binary_opening(mask, np.ones((size, size))))
+    body = np.where(lab == np.bincount(lab.ravel())[1:].argmax() + 1) if m else (ys, xs)
+    x0, x1, y0 = (xs.min() - left) / k, (xs.max() + 1 - left) / k, (ys.min() - level) / k + FOOT + 1
+    # (what the frame cut off before it grew stays cut off: a rope from far above, a long slash)
+    x0, x1, y0 = max(x0, FW / 2 - FW / 2 * g), min(x1, FW / 2 + FW / 2 * g), max(y0, FOOT - FOOT * g)
+    b0, b1, t0 = (body[1].min() - left) / k, (body[1].max() + 1 - left) / k, (body[0].min() - level) / k + FOOT + 1
+    at_x, at_y = np.arange(FW + 1.0), np.arange(FW + 1.0)
+    b0, b1, t0 = min(b0, 56), max(b1, 72), min(t0, 40)
+    if x1 > FW and b1 < FW - 6:
+        at_x = np.where(at_x > b1, b1 + (at_x - b1) * (x1 - b1) / (FW - b1), at_x)
+    if x0 < 0 and b0 > 6:
+        at_x = np.where(at_x < b0, b0 - (b0 - at_x) * (b0 - x0) / b0, at_x)
+    if y0 < 0 and t0 > 6:
+        at_y = np.where(at_y < t0, t0 - (t0 - at_y) * (t0 - y0) / t0, at_y)
+    elif y0 < 0:  # (the head itself: the whole pose comes down)
+        at_y += y0
+    if x1 > FW or x0 < 0 or y0 < 0:
+        print(f"fit {what}: x {x0:.0f} to {x1:.0f}, top {y0:.0f}, body {b0:.0f} to {b1:.0f}, top {t0:.0f}")
+    return at_x, at_y
+
+
+def grow(fix):
+    """"_grow": 1.1 = the whole fighter that much bigger about the floor and the middle of the frame (drawn too small beside
+    the others), with every repair given in frame pixels moved along"""
+    g = fix["_grow"]
+
+    def x(v):
+        return v if v in (0, FW) else int(round(FW / 2 + (v - FW / 2) * g))
+
+    def y(v):
+        return v if v in (0, FW) else max(0, int(round(FOOT + (v - FOOT) * g)))
+    for anim, how in fix.items():
+        if anim[0] == "_":
+            continue
+        for c in how.get("cells", []):
+            c[3], c[4] = FW / 2 + (c[3] - FW / 2) * g, c[4] / g
+        for p in how.get("paste", []):
+            p[3:9] = x(p[3]), y(p[4]), x(p[5]), y(p[6]), round(p[7] * g), round(p[8] * g)
+        for p in how.get("paint", []):
+            p[1:5] = x(p[1]), y(p[2]), x(p[3]), y(p[4])
+        for p in how.get("seal", []):
+            p[1:5] = x(p[1]), y(p[2]), round(p[3] * g), round(p[4] * g)
+        for key in ("crouch", "sink"):
+            if key in how:
+                how[key][:2] = y(how[key][0]), round(how[key][1] * g)
+        if set(how) & {"erase", "tint", "fray", "shift", "drop", "taper"}:
+            raise SystemExit(f"_grow: {anim} has a repair grow() does not move yet")
 
 
 def glitch(fr, much, colours, seed):
@@ -510,6 +565,8 @@ def main(name, out=None):
     fix = {}
     if os.path.exists(os.path.join(src, "import.json")):
         fix = json.load(open(os.path.join(src, "import.json")))
+    if "_grow" in fix:
+        grow(fix)
     # "_palette": the colours to use instead of the older art's (NYX's older frames had lost their purple and teal)
     pal = np.array(fix["_palette"], float) if "_palette" in fix else palette(name)
     done, jobs = {}, {}
@@ -523,7 +580,7 @@ def main(name, out=None):
             own = np.array(sorted({tuple(c) for c in pal.tolist()} | {tuple(map(float, c)) for c in fix.get("_add", []) + how.get("add", [])}))
             jobs[anim] = pool.submit(cut, os.path.join(src, f), FRAMES[anim], own, how.get("zoom", 1), how.get("feet"),
                                      np.array(how["ice"], float) if "ice" in how else None, how.get("floor"), how.get("size"),
-                                     how.get("move", ()), how.get("squeeze", ()), how.get("cells"), how.get("pockets", ()), fix.get("_page"), fix.get("_green"))
+                                     how.get("move", ()), how.get("squeeze", ()), how.get("cells"), how.get("pockets", ()), fix.get("_page"), fix.get("_green"), fix.get("_grow", 0))
         for anim, job in jobs.items():
             done[anim] = [slivers(fr) for fr in job.result()] if fix.get("_slivers") else job.result()
             if fix.get("_hair"):

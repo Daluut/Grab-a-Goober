@@ -4,7 +4,7 @@ up through the knees and hips; the chest lifts with the breath, the head follows
 hair and cloth swing last; the boots never move. Once every two breaths she blinks. (The older held idle, classic_v2.breathe, moved everything above the knees as one block.)
 Out: assets/fighters/<name>/<name>_idle.png, which duel_fighters_v2.py packs like any drawn strip.
 Run: python3 tools/idle_life.py kodi            then python3 tools/duel_fighters_v2.py"""
-import math, os, sys
+import json, math, os, sys
 import numpy as np
 from PIL import Image
 
@@ -207,8 +207,30 @@ def frame(src, rig, t, turn):
     return out
 
 
+def grown(name, rig):
+    """a fighter cut bigger ("_grow" in its import.json, strip_import.py): the rig was measured on the smaller drawing, so
+    every pixel looks up its place there (about the middle of the frame, 64, and the floor, 120)"""
+    path = os.path.join(ROOT, "assets", "duels", "source", "user", name, "import.json")
+    g = json.load(open(path)).get("_grow") if os.path.exists(path) else None
+    if not g:
+        return rig
+
+    def back(fn):
+        return lambda x, y: fn(64 + (x - 64) / g, 120 + (y - 120) / g)
+
+    def on(x, y):
+        return int(round(64 + (x - 64) * g)), int(round(120 + (y - 120) * g))
+    out = dict(rig)
+    out["parts"] = [(n, back(inside), [(a, far, late, back(share)) for a, far, late, share in moves]) for n, inside, moves in rig["parts"]]
+    # (the whole of every pixel the small eye covered)
+    out["eyes"] = [(math.floor(64 + (a - 64) * g), math.floor(120 + (b - 120) * g), math.ceil(64 + (c + 1 - 64) * g) - 1, math.ceil(120 + (d + 1 - 120) * g) - 1)
+                   for a, b, c, d in rig["eyes"]]
+    out["skin"], out["lash"] = on(*rig["skin"]), on(*rig["lash"])
+    return out
+
+
 def make(name):
-    rig = RIG[name]
+    rig = grown(name, RIG[name])
     strip, at = rig.get("strip", (None, 1))  # one frame of a drawn strip, or the first of the old idle
     im = Image.open(os.path.join(ROOT, "assets", "fighters", name, strip) if strip else
                     os.path.join(ROOT, "assets", "duels", "source", "v2", rig["src"], "idleA.png")).convert("RGBA")
