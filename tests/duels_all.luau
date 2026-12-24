@@ -3131,7 +3131,7 @@ DuelConfig.Roster = {
 		Lore = "Fights with the cleaver his grandmother carried to the last tournament. She lost in the final to someone in a silver robe. He thinks it was SEIRYU. SEIRYU will not say." },
 	{ Name = "SEIRYU", Title = "Silver Sage", Style = "Scroll arts", Accent = rgb(170, 160, 230),
 		Kit = { Ult = "SILVER SUTRA STORM" },
-		Lore = "Older than anyone guesses. Has watched four tournaments and won one. This time Seiryu enters to make sure the wish is not used the way theirs was. PIP follows them around with a notebook." },
+		Lore = "Older than anyone guesses. Has watched four tournaments and won one. This time Seiryu enters to make sure the wish is not used the way his was. PIP follows him around with a notebook." },
 	{ Name = "MARLO", Title = "Lantern Runner", Style = "Street scrapping", Accent = rgb(60, 130, 220),
 		Kit = { Ult = "LIGHTS OUT" },
 		Lore = "Delivered lanterns to the shrine and walked into the bracket by mistake. He is still winning. TINK fixes his lantern for free; VESPER keeps trying to buy it." },
@@ -46887,6 +46887,12 @@ Sparring.SetMode(cpu, "stand")
 for round = 1, 2 do
 	toFight()
 	settleCombat()
+	for _ = 1, 80 do -- (a throw or an ultimate the CPU had begun plays out first)
+		if (c1:GetAttribute("Action") or "") == "" and (cpu:GetAttribute("Action") or "") == "" then
+			break
+		end
+		E.__STEP(0.1)
+	end
 	placeAt(r1, 0)
 	placeAt(rc, 2)
 	cpu:SetAttribute("Health", 3)

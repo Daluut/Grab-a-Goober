@@ -234,3 +234,4 @@ progression, extra arenas or menus until this mode is finished.
 | C172 | SEIRYU: all 33 strips and the five big pictures saved |
 | C173 | SEIRYU's own art, complete: 33 strips and 5 big pictures packed (4 new sheets, ids still 0), calm idle, each seal and strike timed to its own drawing |
 | C174 | SEIRYU's uploaded ids set: 4 sheets and the big pictures |
+| C175 | SEIRYU's bio says he; the VS CPU test waits for a CPU ultimate to finish |
