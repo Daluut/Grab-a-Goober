@@ -251,6 +251,24 @@ def slivers(fr):
     return Image.fromarray(p, "RGBA")
 
 
+def specks(fr):
+    """bright dots of the page left on the outline (in the tips of dark hair) taken out ("_specks": true, for a fighter
+    whose hair and clothes are dark: a dot of up to 5 pixels with nothing but ink or air round it)"""
+    p = np.array(fr)
+    solid = p[..., 3] > 0
+    light = solid & (p[..., :3].min(2) >= 120)
+    near = (p[..., :3].max(2) < 110) | ~solid
+    lab, _ = ndimage.label(light, np.ones((3, 3)))
+    for i, s in enumerate(ndimage.find_objects(lab), 1):
+        m = lab == i
+        if m.sum() > 5:
+            continue
+        ring = ndimage.binary_dilation(m, np.ones((3, 3))) & ~m
+        if near[ring].mean() > 0.95 and (~solid[ring]).sum() >= 2 and (p[ring & solid][:, :3].max(1) < 70).sum() >= 2:
+            p[m] = 0
+    return Image.fromarray(p, "RGBA")
+
+
 def seal(fr, cx, cy, rx, ry):
     """a round seal with an eight-pointed star, drawn over what is there ("seal": [[frame, x, y, half width, half height]])"""
     fr = fr.copy()
@@ -307,6 +325,8 @@ def main(name, out=None):
                 fr.paste((0, 0, 0, 0), (x0 + dx, y0 + dy, x1 + dx, y1 + dy))
             fr.paste(piece, (x0 + dx, y0 + dy), piece)
             frs[at - 1] = fr
+        if fix.get("_specks"):
+            frs = [specks(fr) for fr in frs]
         for at, *where in fix.get(anim, {}).get("seal", []):
             frs[at - 1] = seal(frs[at - 1], *where)
         # "mirror": [frames as drawn] = turned round (a fall drawn landing the wrong way)
