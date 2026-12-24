@@ -68,6 +68,16 @@ def shape(x, a=0.002, r=0.02, hold=1.0):
 # root = the key (minor); chords = scale steps, one a bar; lead = eight 8ths a bar in scale steps over two or four bars
 # ("." = hold on, "-" = rest); arp = the 16th pattern over the chord
 SONGS = {
+    "tease": dict(root=57, chords=(0, 6, 5, 6), arp=(0, 2, 3, 2, 1, 3, 2, 1), lead=(
+        "11 . 11 9 11 . 14 .", "13 . 13 11 13 . 15 .", "12 . 14 12 11 . 9 .", "13 11 10 11 13 . 15 17")),
+    "hardest": dict(root=53, chords=(0, 3, 5, 4), arp=(0, 1, 3, 1, 2, 1, 3, 2), lead=(
+        "7 - 7 9 11 - 9 7", "10 - 10 12 14 - 12 10", "12 - 12 14 16 - 14 12", "15 . 13 . 11 13 15 .")),
+    "twohp": dict(root=50, chords=(0, 5, 3, 4), arp=(0, 3, 2, 1, 0, 3, 1, 2), lead=(
+        "14 . 11 . 9 . 7 .", "12 . 11 9 7 . 9 .", "10 . 12 . 14 . 12 10", "11 . 11 13 11 . 8 .")),
+    "predict": dict(root=58, chords=(0, 2, 5, 6), arp=(0, 2, 1, 2, 3, 2, 1, 2), lead=(
+        "9 . 7 9 11 . 9 11", "13 . 11 9 11 . 13 .", "14 . 12 14 16 . 14 12", "13 . 13 11 13 15 17 .")),
+    "untouched": dict(root=56, chords=(0, 0, 3, 6), arp=(0, 1, 2, 3, 1, 2, 3, 2), lead=(
+        "7 8 9 11 - 11 9 8", "7 - 11 - 14 . 13 11", "10 11 12 14 - 14 12 11", "13 . 11 10 8 . 6 .")),
     "comeback": dict(root=57, chords=(0, 5, 2, 6), arp=(0, 1, 2, 3, 2, 1, 2, 3), lead=(
         "7 . 9 7 11 . 9 7", "9 . 7 9 12 . 11 9", "11 . 9 11 13 . 11 9", "8 . 9 11 10 9 8 6")),
     "ultimate": dict(root=52, chords=(0, 0, 5, 6), arp=(0, 2, 1, 3, 0, 2, 3, 1), lead=(

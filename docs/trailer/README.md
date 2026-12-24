@@ -86,3 +86,31 @@ Art that waits for its upload is drawn from the files (`art()` in `film.luau`).
 
 Again: `bash tools/shorts/make.sh film jobs_2.txt`, then `SET=2 bash tools/shorts/make.sh` (`ONLY="3"` for just one). A new film of a
 match goes another way: `d7` and `d8` are kept (`matches_2.tar.xz`), unpack them over the new ones in `videos/film/`.
+
+## The Roblox game page video (`tools/shorts/roblox_trailer.py`)
+
+`roblox_trailer.mp4`, 1920 x 1080, 60 fps, 29.6 s, effects only; `roblox_trailer_game_music.mp4` is the same with the game's own battle theme.
+Roblox's rules (creator docs, Thumbnails, and the help centre): at most 30 s; real gameplay; camera work and a logo are fine; little text and only about the game;
+no claims, no offers, no voice, no songs with words; people review it; 3 uploads a month. So it has no date and no "play now". Upload: Creator
+Dashboard > the game > Configuration > Places > the place > Videos.
+The clips are drawn from the game's own code in the test engine (`make.sh film jobs_3.txt`), not recorded in Roblox. If the reviewers turn it down
+for that, film the same shots in Studio (F6 = clean picture).
+
+## Thumbnails (`tools/thumbnails.py`)
+
+Ten, 1920 x 1080, under 3 MB, in `videos/out/thumbnails/`, from the fighters' full-size pictures (`tools/big_art.py`). Two to five can be active on the
+home page at once; Roblox then shows each player the one that works best. LIN and GRIMHOLD are not on them (old art).
+
+## Five that send people to the full trailer (`tools/shorts/shorts3.py`)
+
+No day on them, so any order. Films: `make.sh film jobs_3.txt`, `make.sh film jobs_4.txt`, `python3 tools/thumbnails.py 1`, then `SET=3 bash tools/shorts/make.sh`.
+
+| Video | What it is |
+|---|---|
+| `tease_wait_this_is_roblox` | the best bits, cut off just before the finish |
+| `tease_which_hits_hardest` | seven ultimates on the same foe standing still, from 25 to 40 damage (BRAKKA hits hardest of all 17) |
+| `tease_2_hp_left` | a real match: RIME's last ultimate leaves SEIRYU on 2 HP, and RIME still loses |
+| `tease_who_wins_this` | a real match stopped for five seconds: TESSHIN or RIME (TESSHIN, with 16 HP) |
+| `tease_never_got_hit` | a real match: VESPER beats KAGE and loses no health |
+
+The three matches are kept in `tools/shorts/matches_3.tar.xz` (a new film of a match goes another way): unpack them in `videos/film/`.
