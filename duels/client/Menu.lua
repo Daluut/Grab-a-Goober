@@ -78,34 +78,38 @@ local function screen(name, dim)
 	local f = Kit.make("Frame", { Name = name, Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.Ink, BackgroundTransparency = dim or 1, Visible = false }, gui)
 	local stage = Kit.make("Frame", { Name = "Stage", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, f)
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 16 / 9 }, stage)
-	-- taller screens (tablets, 4:3) get cinema bars in the spare space above and below the 16:9 stage
-	for _, side in ipairs({ "Top", "Bottom" }) do
-		local top = side == "Top"
-		local bar = Kit.make("Frame", { Name = "Bar" .. side, AnchorPoint = Vector2.new(0, top and 0 or 1), Position = UDim2.fromScale(0, top and 0 or 1), Size = UDim2.new(1, 0, 0, 0), BackgroundColor3 = Color3.fromRGB(10, 8, 16), BorderSizePixel = 0, Visible = false }, f)
-		Kit.make("Frame", { Name = "Rule", AnchorPoint = Vector2.new(0, top and 1 or 0), Position = UDim2.fromScale(0, top and 1 or 0), Size = UDim2.new(1, 0, 0, 2), BackgroundColor3 = Color3.fromRGB(150, 80, 255), BorderSizePixel = 0 }, bar)
-	end
 	return f, stage
 end
 
--- size the cinema bars of a screen to the space its 16:9 stage leaves free
+-- the stage of a screen: 640 x 360 UI pixels at a whole-number scale in the middle of the window (Kit.Unit); the art
+-- behind fills the rest. A phone's pages use the whole glass (Phone.Wide).
 function Menu.Letterbox(f)
-	local top, bottom = f and f:FindFirstChild("BarTop"), f and f:FindFirstChild("BarBottom")
-	if not (top and bottom) then
+	local stage = f and f:FindFirstChild("Stage")
+	local size = f and f.AbsoluteSize
+	if not stage or size.Y <= 0 then
 		return
 	end
-	local size = f.AbsoluteSize
-	-- a phone is wider than 16:9: its pages use that width too (Phone.Wide)
-	local shape = f.Stage:FindFirstChildOfClass("UIAspectRatioConstraint")
-	if shape and size.Y > 0 then
-		local want = Kit.Compact() and math.clamp(size.X / size.Y, 16 / 9, 16 / 9 * Phone.Wide) or 16 / 9
-		if math.abs(shape.AspectRatio - want) > 0.001 then
+	local shape = stage:FindFirstChildOfClass("UIAspectRatioConstraint")
+	if Kit.Compact() then
+		local want = math.clamp(size.X / size.Y, 16 / 9, 16 / 9 * Phone.Wide)
+		if shape and math.abs(shape.AspectRatio - want) > 0.001 then
 			shape.AspectRatio = want
 		end
+		stage.Size, stage.Position = UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5)
+		return
 	end
-	local band = size.Y > 0 and math.floor((size.Y - math.min(size.Y, size.X * 9 / 16)) / 2) or 0
-	for _, bar in ipairs({ top, bottom }) do
-		bar.Visible = band >= 4
-		bar.Size = UDim2.new(1, 0, 0, band)
+	if shape and shape.AspectRatio ~= 16 / 9 then
+		shape.AspectRatio = 16 / 9
+	end
+	local u = Kit.Theme.U
+	local w, h = math.floor(DuelConfig.UiCanvas.W * u), math.floor(DuelConfig.UiCanvas.H * u)
+	if stage.Size.X.Offset ~= w or stage.Size.X.Scale ~= 0 then
+		stage.Size = UDim2.fromOffset(w, h)
+	end
+	-- (on a whole screen pixel, so nothing in it falls between two)
+	local pos = UDim2.fromOffset(math.floor((size.X - w) / 2) + w / 2, math.floor((size.Y - h) / 2) + h / 2)
+	if stage.Position ~= pos then
+		stage.Position = pos
 	end
 end
 

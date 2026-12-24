@@ -594,6 +594,18 @@ local DEFAULTS = {
 	GuiObject = function()
 		return { Size = UDim2.new(), Position = UDim2.new(), AnchorPoint = Vector2.new(0, 0), Visible = true, Text = "", TextSize = 14, Rotation = 0, BackgroundTransparency = 0, ZIndex = 1 }
 	end,
+	UIStroke = function()
+		return { Thickness = 1, Transparency = 0, Enabled = true, Color = Color3.new(0, 0, 0) }
+	end,
+	TextLabel = function()
+		return { TextTransparency = 0, TextWrapped = false, TextScaled = false, TextColor3 = Color3.new(0, 0, 0) }
+	end,
+	TextButton = function()
+		return { TextTransparency = 0, TextWrapped = false, TextScaled = false, TextColor3 = Color3.new(0, 0, 0) }
+	end,
+	UIPadding = function()
+		return { PaddingTop = UDim.new(0, 0), PaddingBottom = UDim.new(0, 0), PaddingLeft = UDim.new(0, 0), PaddingRight = UDim.new(0, 0) }
+	end,
 	Attachment = function()
 		return { Position = Vector3.new(), CFrame = CFrame.new(), WorldPosition = Vector3.new() }
 	end,
@@ -999,6 +1011,15 @@ local function guiRect(o)
 	local px, py, pw, ph = 0, 0, VIEWPORT.X, VIEWPORT.Y
 	if par then
 		px, py, pw, ph = layoutOf(par)
+		if par.ClassName == "TextButton" then -- (a button rises and sinks by its padding)
+			for _, ch in ipairs(rawget(par, "__children")) do
+				if ch.ClassName == "UIPadding" then
+					local q = rawget(ch, "__props")
+					py += q.PaddingTop.Offset
+					ph -= q.PaddingTop.Offset + q.PaddingBottom.Offset
+				end
+			end
+		end
 	end
 	local sz, pos, an = p.Size or UDim2.new(), p.Position or UDim2.new(), p.AnchorPoint or Vector2.new(0, 0)
 	local yy, xx = p.SizeConstraint == Enum.SizeConstraint.RelativeYY, p.SizeConstraint == Enum.SizeConstraint.RelativeXX

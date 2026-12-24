@@ -1,21 +1,25 @@
 --[[
-	THEME  (StarterPlayerScripts.Duels.Theme)   one look for every screen: calm, smooth and modern
-	Deep midnight panels with soft corners and a hairline edge, one crimson accent, gold for rewards, plenty of
-	room. The pixel font is kept for the game's voice (the logo, fighter names, the clock, K.O.); everything
-	else is set in one clean typeface (Kit.text). Nothing here needs an uploaded picture.
+	THEME  (StarterPlayerScripts.Duels.Theme)   the pixel design system's frames, buttons and bars
+	Everything is measured in UI PIXELS on a 640 x 360 canvas. Theme.U = screen pixels in one UI pixel; it changes with
+	the window (Kit.Unit) and every frame here follows it. Frames are drawn in code as stand-ins for the 9-slice pictures
+	of DuelConfig.UiArt: an Ink outline of 2 whose corners are missing (the notch), a light bevel of 1 at the top and a
+	dark one at the foot.
 
-	Theme.Size / Grid / Motion / Tone / Radius     type sizes, the 8 px grid, timings, extra colours, corner sizes
-	Theme.Button(b)      dress a button: idle, hover, pressed, selected and off. The screen keeps setting
-	                     b.BackgroundColor3 and its UIStroke as before; the plate follows them.
-	Theme.Dress(root)    dress every solid button under root and round its boxes (Menu does this for each screen)
-	Theme.Round(root)    soft corners on every solid box under root (never on pixel art or icons)
-	Theme.Corner(o, r)   one UICorner on o, r pixels (default Theme.Radius.Box)
-	Theme.Board(f)       a panel: soft corners, a hairline edge, a faint light from above (Kit.panel does this)
-	Theme.Slab(parent, { Position, Size, Color }) -> frame      a loose plate (titles, banners); Theme.Paint
-	Theme.Meter(f, { Right, Layers }) -> meter:Draw({ { share, color }, ... })   a health / meter bar
-	Theme.Octagon(button, ring)            a round touch button
+	Theme.U / Size / Grid / Motion / Tone     one UI pixel, type sizes, the 8 grid, timings, shades
+	Theme.Light(c) Theme.Dark(c)              a colour's two shades (bevels)
+	Theme.Fill(c)                             the colour a plate with words on it is filled with (words stay 4.5 : 1)
+	Theme.On(c)                               the colour of words on a plate of colour c: Ink or Paper
+	Theme.Frame(f, { Kind, Color, Edge })     the pixel frame round any box; Kind: Panel, Raised, Inset, Accent, Button
+	Theme.Button(b)      dress a button: idle, hover / focus, pressed, selected and off. The screen keeps setting
+	                     b.BackgroundColor3 and its UIStroke; the plate follows them. Attribute Off = true: disabled look
+	Theme.Dress(root)    dress every solid button under root (Menu does this for each screen)
+	Theme.Board(f)       a standard panel (Kit.panel does this)
+	Theme.Slab(parent, { Position, Size, Color }) -> frame      a loose plate; Theme.Paint(f, color) recolours it
+	Theme.Slant(parent, { Position, Size, Color, Lean }) -> frame   a banner with 12 degree cut ends, in pixel steps
+	Theme.Meter(f, { Right, Layers, Slant }) -> meter:Draw({ { share, color }, ... })   a health / meter bar
+	Theme.Octagon(button, ring)            a touch button: a pixel plate with cut corners
 	Theme.Seal(parent, props) -> frame     a small accent tile (put an icon in it)
-	Theme.Hang(box, title, icon)           the accent plate behind a panel's title
+	Theme.Hang(box, title, icon)           the accent mark before a panel's title
 	Theme.Refit()        a few times a second: sizes what is measured in pixels for the screen it is on
 	Set the attribute NoSkin = true on a button (or a frame above it) that draws itself, Pix = true on pixel art.
 ]]
@@ -24,20 +28,27 @@ local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
 local Theme = {}
 local C = DuelConfig.Ui
+local WHITE = Color3.new(1, 1, 1)
+Theme.U = 3
 Theme.Size = { 8, 16, 24, 32, 48 }
 Theme.Grid = 8
 Theme.Motion = DuelConfig.UiMotion
+function Theme.Light(c)
+	return c:Lerp(WHITE, 0.28)
+end
+function Theme.Dark(c)
+	return c:Lerp(C.Ink, 0.42)
+end
 Theme.Tone = {
-	Wood = Color3.fromRGB(62, 68, 108), -- the hairline round a panel
-	WoodDark = Color3.fromRGB(36, 40, 66), -- the empty part of a bar
-	GoldDark = Color3.fromRGB(196, 146, 52),
-	RedDark = Color3.fromRGB(150, 28, 56),
-	RedLight = Color3.fromRGB(255, 116, 122),
+	Wood = C.Plum, -- the bevel of a panel
+	WoodDark = Color3.fromRGB(20, 19, 27), -- the empty part of a bar, an inset well
+	GoldDark = C.Ember,
+	RedDark = Theme.Dark(C.Red),
+	RedLight = Theme.Light(C.Red),
 	Fire = Color3.fromRGB(255, 190, 92),
-	Tan = Color3.fromRGB(190, 198, 226),
-	Off = Color3.fromRGB(58, 62, 88),
+	Tan = C.Dim,
+	Off = Color3.fromRGB(42, 41, 51),
 }
-Theme.Radius = { Panel = 14, Box = 8, Button = 10 }
 Theme.Anim = nil -- (Kit gives its animation runner here)
 local T = Theme.Tone
 local all = setmetatable({}, { __mode = "k" }) -- [object] = its refit function
@@ -65,54 +76,196 @@ local function follow(o, fn)
 	o:GetPropertyChangedSignal("AbsoluteSize"):Connect(fn)
 	Theme.Stale = true
 end
+Theme.Follow = follow
 
-local function mix(a, b, k)
-	return a:Lerp(b, k)
-end
-local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
-
--- how light a colour is (0-1): decides whether a slab gets a light or a dark lip
+-- how light a colour is (0-1)
 local function light(c)
 	return c.R * 0.3 + c.G * 0.59 + c.B * 0.11
 end
-
-function Theme.Corner(o, r)
-	local c = o:FindFirstChildOfClass("UICorner") or make("UICorner", {}, o)
-	c.CornerRadius = UDim.new(0, r or Theme.Radius.Box)
+local function like(a, b)
+	return math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) < 0.012
+end
+-- Red and Blue are a touch too light for Paper words: a plate that carries words is filled with a deeper one
+local DEEP = { { C.Red, Color3.fromRGB(196, 44, 56) }, { C.Blue, Color3.fromRGB(42, 99, 214) } }
+function Theme.Fill(c)
+	for _, d in ipairs(DEEP) do
+		if like(c, d[1]) then
+			return d[2]
+		end
+	end
 	return c
 end
-
--- the light on a plate: a touch brighter at the top, a touch deeper at the foot
-local LIGHT = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(206, 206, 218))
-local function plate(parent, z, r)
-	local s = { Body = make("Frame", { Name = "Body", Size = UDim2.fromScale(1, 1), ZIndex = z }, parent) }
-	Theme.Corner(s.Body, r)
-	make("UIGradient", { Name = "Light", Rotation = 90, Color = LIGHT }, s.Body)
-	s.Line = make("UIStroke", { Name = "Line", Thickness = 1 }, s.Body)
-	return s
+function Theme.On(c)
+	return light(c) > 0.47 and C.Ink or C.Paper
 end
 
--- a plate's hairline: its own colour, a little lighter (a coloured edge given by the screen wins)
-local function lineOf(color, edge)
-	return (edge and edge ~= C.Ink) and edge or mix(color, WHITE, light(color) < 0.3 and 0.14 or 0.24)
+-- THE FRAME -------------------------------------------------------------------------------------------------
+-- four strips outside the box (no corners: the notch), two bevels inside it. n = how thick the outline is
+local SIDES = { "Up", "Low", "West", "East" }
+local function strips(hold, z, color)
+	local s = {}
+	for _, n in ipairs(SIDES) do
+		s[n] = make("Frame", { Name = n, BackgroundColor3 = color, ZIndex = z }, hold)
+	end
+	return s
+end
+local function fit(s, u, n, far) -- far = how far outside the box it starts
+	local w, d = n * u, (far or 0) * u
+	s.Up.Position, s.Up.Size = UDim2.new(0, -d, 0, -d - w), UDim2.new(1, 2 * d, 0, w)
+	s.Low.Position, s.Low.Size = UDim2.new(0, -d, 1, d), UDim2.new(1, 2 * d, 0, w)
+	s.West.Position, s.West.Size = UDim2.new(0, -d - w, 0, -d), UDim2.new(0, w, 1, 2 * d)
+	s.East.Position, s.East.Size = UDim2.new(1, d, 0, -d), UDim2.new(0, w, 1, 2 * d)
+end
+local function tint(s, color, see)
+	for _, n in ipairs(SIDES) do
+		s[n].BackgroundColor3, s[n].BackgroundTransparency = color, see or 0
+	end
+end
+local function px() -- one UI pixel, in whole screen pixels
+	return math.max(1, math.floor(Theme.U + 0.5))
+end
+Theme.Px = px
+
+-- o = { Kind, Color (the bevel's own colour), Edge (outline), Bar (accent), Thin (outline of 1) }
+function Theme.Frame(f, o)
+	o = o or {}
+	local z = o.ZIndex or f.ZIndex
+	local old = f:FindFirstChild("PixFrame")
+	if old then
+		old:Destroy()
+	end
+	f:SetAttribute("Round", true)
+	local hold = make("Frame", { Name = "PixFrame", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = z }, f)
+	hold:SetAttribute("Frame", true)
+	hold:SetAttribute("Pix", true)
+	local s = { Hold = hold, Edge = strips(hold, z, o.Edge or C.Ink) }
+	local inset = o.Kind == "Inset"
+	s.Top = make("Frame", { Name = "Top", ZIndex = z }, hold)
+	s.Foot = make("Frame", { Name = "Foot", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), ZIndex = z }, hold)
+	if o.Kind == "Accent" or o.Bar then
+		s.Bar = make("Frame", { Name = "AccentBar", BackgroundColor3 = o.Bar or C.Red, ZIndex = z }, hold)
+	end
+	local function place()
+		local u = px()
+		fit(s.Edge, u, (o.Thin or inset) and 1 or 2)
+		s.Top.Size = UDim2.new(1, 0, 0, u)
+		s.Foot.Size = UDim2.new(1, 0, 0, u)
+		if s.Bar then
+			s.Bar.Size = UDim2.new(1, 0, 0, 4 * u)
+		end
+	end
+	local function color()
+		local c = f.BackgroundColor3
+		local dark = like(c, C.Coal) or like(c, C.Navy)
+		s.Top.BackgroundColor3 = inset and C.Ink or (dark and C.Plum or Theme.Light(c))
+		s.Foot.BackgroundColor3 = inset and C.Plum or Theme.Dark(c)
+		local see = f.BackgroundTransparency
+		for _, b in ipairs({ s.Top, s.Foot }) do
+			b.BackgroundTransparency = see >= 1 and 1 or 0
+		end
+		tint(s.Edge, o.Edge or C.Ink, see >= 1 and 1 or 0)
+	end
+	function s.SetEdge(c)
+		o.Edge = c
+		color()
+	end
+	follow(f, place)
+	for _, p in ipairs({ "BackgroundColor3", "BackgroundTransparency" }) do
+		f:GetPropertyChangedSignal(p):Connect(color)
+	end
+	place()
+	color()
+	Theme.Frames[f] = s
+	return s
+end
+Theme.Frames = setmetatable({}, { __mode = "k" })
+
+-- (soft corners are gone: kept so that old calls do nothing)
+function Theme.Corner() end
+function Theme.Round() end
+
+function Theme.Board(f)
+	local e = f:FindFirstChild("Edge")
+	if e and e:IsA("UIStroke") then
+		e.Enabled = false
+	end
+	return Theme.Frame(f, { Kind = "Panel" })
 end
 
 -- A LOOSE PLATE -------------------------------------------------------------------------------------------
 function Theme.Slab(parent, o)
-	local f = make("Frame", { Name = o.Name or "Slab", BackgroundTransparency = 1, Position = o.Position or UDim2.new(), Size = o.Size or UDim2.fromScale(1, 1), AnchorPoint = o.AnchorPoint or Vector2.zero, ZIndex = o.ZIndex or 1 }, parent)
-	Theme.Slabs[f] = plate(f, o.ZIndex or 1, o.Radius or Theme.Radius.Box)
-	Theme.Paint(f, o.Color or C.Red, o.Transparency or 0, o.EdgeColor)
+	local f = make("Frame", { Name = o.Name or "Slab", BackgroundColor3 = o.Color or C.Red, Position = o.Position or UDim2.new(), Size = o.Size or UDim2.fromScale(1, 1), AnchorPoint = o.AnchorPoint or Vector2.zero, ZIndex = o.ZIndex or 1 }, parent)
+	Theme.Paint(f, o.Color or C.Red, o.Transparency or 0)
+	Theme.Frame(f, { Kind = "Raised", Edge = o.EdgeColor })
 	return f
 end
-Theme.Slabs = setmetatable({}, { __mode = "k" })
 function Theme.Paint(f, color, transparency, edge)
-	local s = Theme.Slabs[f]
-	if s then
-		local t = transparency or 0
-		s.Body.BackgroundColor3, s.Body.BackgroundTransparency = color, t
-		s.Line.Color, s.Line.Transparency = lineOf(color, edge), math.clamp(t + 0.25, 0, 1)
+	f.BackgroundColor3, f.BackgroundTransparency = Theme.Fill(color), transparency or 0
+	local s = Theme.Frames[f]
+	if s and edge then
+		s.SetEdge(edge)
 	end
 end
+
+-- A BANNER with cut ends: rows of pixels, each a step further left than the one above (12 degrees)
+function Theme.Slant(parent, o)
+	local z = o.ZIndex or 1
+	local f = make("Frame", { Name = o.Name or "Banner", BackgroundTransparency = 1, Position = o.Position or UDim2.new(), Size = o.Size or UDim2.fromScale(1, 1), AnchorPoint = o.AnchorPoint or Vector2.zero, ZIndex = z }, parent)
+	f:SetAttribute("Round", true)
+	local hold = make("Frame", { Name = "PixFrame", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = z }, f)
+	hold:SetAttribute("Frame", true)
+	hold:SetAttribute("Pix", true)
+	local s = { Rows = {}, Color = o.Color or C.Red, See = o.Transparency or 0, Edge = o.Edge or C.Ink }
+	local function draw()
+		local a, u = f.AbsoluteSize, px()
+		if a.X <= 0 or a.Y <= 0 then
+			return
+		end
+		local tall = 4 * u -- one step of the stair
+		local n = math.max(2, math.ceil(a.Y / tall - 0.2))
+		if n * u > a.X / 2 then
+			n = 1
+		end
+		for i = 1, math.max(n, #s.Rows) do
+			local r = s.Rows[i]
+			if i <= n and not r then
+				r = { Ink = make("Frame", { Name = "RowInk", ZIndex = z }, hold), Fill = make("Frame", { Name = "RowFill", ZIndex = z }, hold) }
+				s.Rows[i] = r
+			end
+			if r then
+				r.Ink.Visible, r.Fill.Visible = i <= n, i <= n
+			end
+			if i <= n then
+				local y0, y1 = math.floor((i - 1) * a.Y / n + 0.5), math.floor(i * a.Y / n + 0.5)
+				local x, w = (n - i) * u, a.X - (n - 1) * u
+				local top, foot = i == 1 and 2 * u or 0, i == n and 2 * u or 0
+				r.Ink.Position, r.Ink.Size = UDim2.fromOffset(x, y0), UDim2.fromOffset(w, y1 - y0)
+				r.Fill.Position, r.Fill.Size = UDim2.fromOffset(x + 2 * u, y0 + top), UDim2.fromOffset(w - 4 * u, y1 - y0 - top - foot)
+				local col = s.Color
+				r.Ink.BackgroundColor3, r.Fill.BackgroundColor3 = s.Edge, i == n and n > 2 and Theme.Dark(col):Lerp(col, 0.35) or col
+				r.Ink.BackgroundTransparency, r.Fill.BackgroundTransparency = s.See, s.See
+			end
+		end
+		if not s.Shine then
+			s.Shine = make("Frame", { Name = "Top", ZIndex = z }, hold)
+		end
+		s.Shine.BackgroundColor3, s.Shine.BackgroundTransparency = Theme.Light(s.Color), s.See
+		s.Shine.Position, s.Shine.Size = UDim2.fromOffset((n + 1) * u, 2 * u), UDim2.fromOffset(a.X - (n + 3) * u, u)
+	end
+	s.Draw = draw
+	function s.Set(color, see, edge)
+		color = color or s.Color
+		if s.Color ~= color or s.See ~= (see or s.See) or (edge and edge ~= s.Edge) then
+			s.Color, s.See, s.Edge = color, see or s.See, edge or s.Edge
+			draw()
+		end
+	end
+	Theme.Slants[f] = s
+	follow(f, draw)
+	draw()
+	return f, s
+end
+Theme.Slants = setmetatable({}, { __mode = "k" })
 
 -- A BUTTON ------------------------------------------------------------------------------------------------
 function Theme.Button(b)
@@ -132,46 +285,75 @@ function Theme.Button(b)
 		stroke.Enabled = false
 	end
 	b.AutoButtonColor = false
+	-- the whole button rises and sinks with what is on it (padding moves the children, never the button itself, so the
+	-- screens stay free to move it)
+	local pad = b:FindFirstChildOfClass("UIPadding") or make("UIPadding", { Name = "Rise" }, b)
 	local hold = make("Frame", { Name = "SkinSlab", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = z }, b)
-	local s = plate(hold, z, Theme.Radius.Button)
-	local over, down, heat = false, false, 0 -- (heat: how far the pointer's glow has faded in, 0-1)
-	local base, run
+	hold:SetAttribute("Frame", true)
+	hold:SetAttribute("Pix", true)
+	local body = make("Frame", { Name = "Body", Size = UDim2.fromScale(1, 1), ClipsDescendants = true, ZIndex = z }, hold)
+	local edge = strips(hold, z, C.Ink)
+	local top = make("Frame", { Name = "Top", ZIndex = z }, body)
+	local foot = make("Frame", { Name = "Foot", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), ZIndex = z }, body)
+	local ring, sweep, run -- (made the first time they are needed)
+	local over, down = false, false
 	local function draw()
 		if b.BackgroundTransparency ~= 1 then -- the screen made it more or less solid: the plate does that
 			see = b.BackgroundTransparency
 			b.BackgroundTransparency = 1
 		end
-		base = b.BackgroundColor3
-		local col = base:Lerp(WHITE, 0.13 * heat)
-		s.Body.BackgroundColor3 = down and mix(col, BLACK, 0.2) or col
-		s.Body.BackgroundTransparency = see
-		local picked = stroke and stroke.Color ~= C.Ink
-		s.Line.Color = lineOf(base, stroke and stroke.Color):Lerp(WHITE, 0.45 * heat)
-		s.Line.Thickness = picked and math.clamp(stroke.Thickness, 1, 3) or 1
-		s.Line.Transparency = picked and 0 or math.clamp(see + 0.3 - 0.3 * heat, 0, 1)
-		hold.Position = UDim2.fromOffset(0, down and 1 or 0)
+		local u = px()
+		local off = b:GetAttribute("Off") == true
+		local base = off and T.Off or Theme.Fill(b.BackgroundColor3)
+		local col = down and base:Lerp(C.Ink, 0.25) or (over and base:Lerp(WHITE, 0.08) or base)
+		body.BackgroundColor3, body.BackgroundTransparency = col, see
+		local flat = off or down
+		top.BackgroundColor3, foot.BackgroundColor3 = flat and Theme.Dark(col) or Theme.Light(col), Theme.Dark(col)
+		top.BackgroundTransparency, foot.BackgroundTransparency = math.max(see, off and 1 or 0), math.max(see, off and 1 or 0)
+		top.Size, foot.Size = UDim2.new(1, 0, 0, u), UDim2.new(1, 0, 0, 2 * u)
+		fit(edge, u, 2)
+		local picked = stroke and stroke.Color ~= C.Ink and stroke.Transparency < 0.5
+		tint(edge, C.Ink, see >= 0.95 and 1 or 0)
+		local lit = (over and not off) and C.Cyan or (picked and stroke.Color) or nil
+		if lit and not ring then
+			ring = strips(hold, z, lit)
+		end
+		if ring then
+			fit(ring, u, 1, 2)
+			tint(ring, lit or C.Cyan, lit and 0 or 1)
+		end
+		local lift = off and 0 or (down and 2 * u) or (over and -2 * u) or 0
+		pad.PaddingTop, pad.PaddingBottom = UDim.new(0, lift), UDim.new(0, -lift)
 	end
 	all[b] = draw
+	b.Destroying:Connect(function()
+		all[b] = nil
+	end)
 	Theme.Stale = true
 	for _, p in ipairs({ "BackgroundColor3", "BackgroundTransparency" }) do
 		b:GetPropertyChangedSignal(p):Connect(draw)
 	end
+	pcall(function()
+		b:GetAttributeChangedSignal("Off"):Connect(draw)
+	end)
 	if stroke then
 		stroke:GetPropertyChangedSignal("Color"):Connect(draw)
 	end
-	local function glow()
-		local from, to = heat, over and 1 or 0
+	-- the light that runs over the plate once when the pointer comes
+	local function shine()
+		if not Theme.Anim or Theme.Still or b:GetAttribute("Off") then
+			return
+		end
+		sweep = sweep or make("Frame", { Name = "Sweep", BackgroundColor3 = WHITE, BackgroundTransparency = 0.75, Visible = false, ZIndex = z }, body)
 		if run then
 			run:Cancel()
 		end
-		if not Theme.Anim or from == to then
-			heat = to
-			draw()
-			return
-		end
-		run = Theme.Anim(0.12, function(t)
-			heat = from + (to - from) * t
-			draw()
+		sweep.Visible = true
+		run = Theme.Anim(Theme.Motion.Medium, function(t)
+			sweep.Size = UDim2.new(0, 8 * px(), 1, 0)
+			sweep.Position = UDim2.new(t * 1.1 - 0.05, 0, 0, 0)
+		end, function()
+			sweep.Visible = false
 		end)
 	end
 	local function set(o, d)
@@ -179,10 +361,11 @@ function Theme.Button(b)
 			down = d
 			if o ~= nil and o ~= over then
 				over = o
-				glow()
-			else
-				draw()
+				if o then
+					shine()
+				end
 			end
+			draw()
 		end
 	end
 	b.MouseEnter:Connect(set(true, false))
@@ -194,33 +377,6 @@ function Theme.Button(b)
 		b.MouseButton1Up:Connect(set(nil, false))
 	end)
 	draw()
-end
-
--- SOFT CORNERS on the boxes a screen is made of: rows, chips, bars, tiles. Pixel art (icons, sprites, petals,
--- sparks) keeps its square pixels, and so does whatever covers the whole page.
-local PIXELS = { Petal = true, Star = true, Px = true, AuraPx = true, Spark = true, Mote = true, Ember = true, Beam = true, Band = true, BandEdge = true, Shade = true, Dim = true, Veil = true, Mark = true, Line = true, Rule = true, Sep = true, Sweep = true, Fade = true, TopFade = true, BottomFade = true }
-local function covers(o)
-	local s = o.Size
-	return s.X.Scale >= 1 and s.Y.Scale >= 1
-end
-function Theme.Round(root, top)
-	for _, o in ipairs(root:GetChildren()) do
-		if o:IsA("GuiObject") and not o:GetAttribute("Icon") and not o:GetAttribute("Pix") and o.Name ~= "SkinSlab" then
-			local plain = PIXELS[(o.Name:gsub("%d+$", ""))]
-			if not plain and not o:GetAttribute("Round") and o.BackgroundTransparency < 1 and not o:IsA("ScrollingFrame") and not (top ~= false and covers(o)) then
-				o:SetAttribute("Round", true)
-				if o.Name == "Edge" and o.Size.X.Scale > 0 and o.Size.X.Scale <= 0.03 and o.Size.Y.Scale == 1 and o.Position.Y.Scale == 0 then
-					o.Position, o.Size = UDim2.new(o.Position.X.Scale, o.Position.X.Offset + 5, 0.24, 0), UDim2.new(0, 3, 0.52, 0) -- (an accent tick inside the box, not a slab along its side)
-				end
-				if not o:FindFirstChildOfClass("UICorner") then
-					Theme.Corner(o)
-				end
-			end
-			if not plain then
-				Theme.Round(o, top ~= false and covers(o) and o.BackgroundTransparency >= 1)
-			end
-		end
-	end
 end
 
 local function free(o, root)
@@ -239,68 +395,155 @@ function Theme.Dress(root)
 			Theme.Button(o)
 		end
 	end
-	Theme.Round(root)
 end
 
--- A PANEL ---------------------------------------------------------------------------------------------------
-function Theme.Board(f)
-	f:SetAttribute("Round", true)
-	Theme.Corner(f, Theme.Radius.Panel)
-	local edge = f:FindFirstChild("Edge")
-	if not (edge and edge:IsA("UIStroke")) then
-		edge = f:FindFirstChildOfClass("UIStroke") or make("UIStroke", { Name = "Edge" }, f)
+-- A BAR (health, meter): layers inside f, which stays as the place it takes. Draw it with m:Draw({ { share, color }, ... }),
+-- the lowest layer first; nothing is touched while nothing changed.
+-- o = { Right = grows from the right edge, Layers, Track, Edge = colours, Slant = cut ends, Chunks = n (gaps between n parts) }
+local function steps(list) -- hard steps of light: a bar's bevel in one gradient
+	local k = {}
+	for i, e in ipairs(list) do
+		table.insert(k, ColorSequenceKeypoint.new(e[1], e[3]))
+		table.insert(k, ColorSequenceKeypoint.new(i == #list and 1 or e[2] - 0.001, e[3]))
 	end
-	edge.Color, edge.Thickness, edge.Transparency = T.Wood, 1, 0.2
-	if not f:FindFirstChildOfClass("UIGradient") then
-		make("UIGradient", { Name = "Light", Rotation = 90, Color = LIGHT }, f)
-	end
+	return ColorSequence.new(k)
 end
-
--- A BAR (health, meter): soft-ended layers inside f, which stays as the place it takes. Draw it with
--- m:Draw({ { share, color }, ... }), the lowest layer first; nothing is touched while nothing changed.
--- o = { Right = grows from the right edge, Layers, Track, Edge = colours, Radius }
-local GLOSS = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(0.45, Color3.fromRGB(236, 236, 240)), ColorSequenceKeypoint.new(1, Color3.fromRGB(176, 172, 190)) })
+local GLOSS = steps({ { 0, 0.22, Color3.new(1, 1, 1) }, { 0.22, 0.72, Color3.fromRGB(222, 222, 222) }, { 0.72, 1, Color3.fromRGB(158, 156, 166) } })
 function Theme.Meter(f, o)
 	local m = { K = {}, Col = {}, Fill = {} }
-	local n, z, r = o.Layers or 1, o.ZIndex or f.ZIndex, o.Radius or 6
+	local n, z = o.Layers or 1, o.ZIndex or f.ZIndex
 	local hold = make("Frame", { Name = "Slant", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = z }, f)
-	m.Track = make("Frame", { Name = "Track", BackgroundColor3 = o.Track or T.WoodDark, BackgroundTransparency = o.See or 0, Size = UDim2.fromScale(1, 1), ZIndex = z }, hold)
-	Theme.Corner(m.Track, r)
-	make("UIStroke", { Name = "Line", Color = o.Edge or C.Ink, Thickness = 2, Transparency = 0.15 }, m.Track)
+	hold:SetAttribute("Pix", true)
+	-- cut ends: the bar is made of ROWS strips, each a pixel further out than the one above it
+	local ROWS = o.Slant and 3 or 1
+	local track, edge = o.Track or T.WoodDark, o.Edge or C.Ink
+	m.Rows, m.Ink = {}, {}
+	for r = 1, ROWS do
+		m.Ink[r] = make("Frame", { Name = "Ink", BackgroundColor3 = edge, ZIndex = z }, hold)
+	end
+	if ROWS == 1 then
+		m.Ink[2] = make("Frame", { Name = "Ink", BackgroundColor3 = edge, ZIndex = z }, hold)
+	end
+	for r = 1, ROWS do
+		m.Rows[r] = make("Frame", { Name = "Row", BackgroundColor3 = track, ZIndex = z }, hold)
+	end
+	m.Track = m.Rows[1]
 	for l = 1, n do
-		local e = make("Frame", { Name = "Fill" .. l, BackgroundColor3 = C.Gold, AnchorPoint = Vector2.new(o.Right and 1 or 0, 0), Position = UDim2.fromScale(o.Right and 1 or 0, 0), Size = UDim2.fromScale(0, 1), ZIndex = z }, hold)
-		Theme.Corner(e, r)
-		if l == n then
-			make("UIGradient", { Name = "Gloss", Rotation = 90, Color = GLOSS }, e)
+		m.Fill[l] = {}
+		for r = 1, ROWS do
+			local e = make("Frame", { Name = "Fill" .. l, BackgroundColor3 = C.Gold, AnchorPoint = Vector2.new(o.Right and 1 or 0, 0), Position = UDim2.fromScale(o.Right and 1 or 0, 0), Size = UDim2.fromScale(0, 1), ZIndex = z }, m.Rows[r])
+			if l == n and ROWS == 1 then
+				make("UIGradient", { Name = "Gloss", Rotation = 90, Color = GLOSS }, e)
+			end
+			m.Fill[l][r] = e
 		end
-		m.Fill[l] = e
+	end
+	local gaps = {}
+	for i = 1, (o.Chunks or 1) - 1 do
+		gaps[i] = make("Frame", { Name = "Gap", BackgroundColor3 = edge, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(i / o.Chunks, 0), ZIndex = z }, hold)
+	end
+	local function place()
+		local u = px()
+		local w = (o.Thin and 1 or 2) * u
+		if ROWS == 1 then -- (two crossing plates: the notched corners)
+			m.Ink[1].Position, m.Ink[1].Size = UDim2.fromOffset(-w, 0), UDim2.new(1, 2 * w, 1, 0)
+			m.Ink[2].Position, m.Ink[2].Size = UDim2.fromOffset(0, -w), UDim2.new(1, 0, 1, 2 * w)
+			m.Rows[1].Size = UDim2.fromScale(1, 1)
+		else
+			local tall = math.max(3, math.floor(f.AbsoluteSize.Y + 0.5))
+			for r = 1, ROWS do
+				local x = (o.Right and r - 1 or ROWS - r) * u
+				local y0, y1 = math.floor((r - 1) * tall / ROWS + 0.5), math.floor(r * tall / ROWS + 0.5)
+				m.Rows[r].Position, m.Rows[r].Size = UDim2.fromOffset(x, y0), UDim2.new(1, -(ROWS - 1) * u, 0, y1 - y0)
+				local up, low = r == 1 and w or 0, r == ROWS and w or 0
+				m.Ink[r].Position, m.Ink[r].Size = UDim2.fromOffset(x - w, y0 - up), UDim2.new(1, 2 * w - (ROWS - 1) * u, 0, y1 - y0 + up + low)
+			end
+		end
+		for _, g in ipairs(gaps) do
+			g.Size = UDim2.new(0, 2 * u, 1, 0)
+		end
+	end
+	function m:Edge(color)
+		if self.EdgeNow ~= color then
+			self.EdgeNow = color
+			for _, i in ipairs(self.Ink) do
+				i.BackgroundColor3 = color
+			end
+		end
 	end
 	function m:Draw(layers)
 		for l, e in ipairs(layers) do
-			if self.K[l] ~= e[1] then
-				self.K[l] = e[1]
-				self.Fill[l].Size = UDim2.fromScale(math.clamp(e[1], 0, 1), 1)
-				self.Fill[l].Visible = e[1] > 0.002
+			local k = math.clamp(e[1], 0, 1)
+			if self.K[l] ~= k then
+				self.K[l] = k
+				for _, row in ipairs(self.Fill[l]) do
+					row.Size = UDim2.fromScale(k, 1)
+					row.Visible = k > 0.002
+				end
 			end
 			if self.Col[l] ~= e[2] then
 				self.Col[l] = e[2]
-				self.Fill[l].BackgroundColor3 = e[2]
+				for r, row in ipairs(self.Fill[l]) do
+					row.BackgroundColor3 = (ROWS == 1 or l < n) and e[2] or (r == 1 and Theme.Light(e[2]) or (r == ROWS and e[2]:Lerp(C.Ink, 0.28) or e[2]))
+				end
 			end
 		end
 	end
+	follow(f, place)
+	place()
 	return m
 end
 
--- A ROUND TOUCH BUTTON: b keeps its colours as data, and ring, its UIStroke, is the rim
+-- A TOUCH BUTTON: a square plate with cut corners. b keeps its colours as data, and ring, its UIStroke, is the rim
 function Theme.Octagon(b, ring)
 	b:SetAttribute("NoSkin", true)
 	b:SetAttribute("Round", true)
-	make("UICorner", { CornerRadius = UDim.new(1, 0) }, b)
-	make("UIGradient", { Name = "Light", Rotation = 90, Color = LIGHT }, b)
-	ring.Enabled = true
-	pcall(function()
-		ring.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	end)
+	ring.Enabled = false
+	local z = b.ZIndex
+	local hold = make("Frame", { Name = "PixFrame", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = z }, b)
+	hold:SetAttribute("Frame", true)
+	hold:SetAttribute("Pix", true)
+	local see = b.BackgroundTransparency
+	-- five bands make the cut corners: the rim behind, the plate in front
+	local rim, plate = {}, {}
+	for i = 1, 5 do
+		rim[i] = make("Frame", { Name = "Rim", ZIndex = z }, hold)
+	end
+	for i = 1, 5 do
+		plate[i] = make("Frame", { Name = "Plate", ZIndex = z }, hold)
+	end
+	local shine = make("Frame", { Name = "Top", ZIndex = z }, hold)
+	local function bands(list, e, c) -- e = inset, c = half the cut
+		local y = { e, e + c, e + 2 * c, -e - 2 * c, -e - c }
+		for i, x in ipairs({ e + 2 * c, e + c, e, e + c, e + 2 * c }) do
+			list[i].Position = UDim2.new(0, x, i > 3 and 1 or 0, y[i])
+			list[i].Size = i == 3 and UDim2.new(1, -2 * x, 1, -2 * e - 4 * c) or UDim2.new(1, -2 * x, 0, c)
+		end
+	end
+	local function draw()
+		if b.BackgroundTransparency ~= 1 then
+			see = b.BackgroundTransparency
+			b.BackgroundTransparency = 1
+		end
+		local u = px()
+		local c = math.max(1, math.floor(b.AbsoluteSize.X * 0.07 / u + 0.5)) * u
+		bands(rim, 0, c)
+		bands(plate, 2 * u, c)
+		for i = 1, 5 do
+			rim[i].BackgroundColor3, rim[i].BackgroundTransparency = ring.Color, ring.Transparency
+			plate[i].BackgroundColor3, plate[i].BackgroundTransparency = b.BackgroundColor3, see
+		end
+		shine.BackgroundColor3, shine.BackgroundTransparency = Theme.Light(b.BackgroundColor3), see
+		shine.Position, shine.Size = UDim2.fromOffset(2 * u + 2 * c, 2 * u), UDim2.new(1, -4 * u - 4 * c, 0, u)
+	end
+	for _, p in ipairs({ "BackgroundColor3", "BackgroundTransparency" }) do
+		b:GetPropertyChangedSignal(p):Connect(draw)
+	end
+	for _, p in ipairs({ "Color", "Transparency" }) do
+		ring:GetPropertyChangedSignal(p):Connect(draw)
+	end
+	follow(b, draw)
+	draw()
 	return b
 end
 
@@ -309,14 +552,14 @@ function Theme.Seal(parent, props)
 	for k, v in pairs(props) do
 		f[k] = v
 	end
-	Theme.Corner(f)
-	make("UIGradient", { Name = "Light", Rotation = 90, Color = LIGHT }, f)
+	Theme.Frame(f, { Kind = "Raised" })
 	return f
 end
 
--- the red accent mark before a panel's title: it goes wherever the title and its icon are (phone layouts move them)
+-- the red mark before a panel's title: it goes wherever the title and its icon are (phone layouts move them)
 function Theme.Hang(box, title, icon)
-	local slab = Theme.Slab(box, { Name = "TitleSlab", Color = C.Red, ZIndex = title.ZIndex })
+	local slab = make("Frame", { Name = "TitleSlab", BackgroundColor3 = C.Red, ZIndex = title.ZIndex }, box)
+	slab:SetAttribute("Round", true)
 	title.ZIndex += 1
 	if icon then
 		icon.ZIndex += 1
@@ -327,9 +570,7 @@ function Theme.Hang(box, title, icon)
 		end
 	end
 	follow(slab, function()
-		local n = math.max(1, utf8.len(title.Text) or #title.Text)
 		local a, b = title.AbsolutePosition - box.AbsolutePosition, title.AbsoluteSize
-		local w = Theme.WidthOf and Theme.WidthOf(title) or math.min(b.Y, b.X / n) * n
 		local x0, y0, h = a.X, a.Y, b.Y
 		if icon and icon.Visible and icon.Parent and icon.AbsoluteSize.X > 0 and icon:IsDescendantOf(box) then
 			local i = icon.AbsolutePosition - box.AbsolutePosition
@@ -337,9 +578,9 @@ function Theme.Hang(box, title, icon)
 				x0 = i.X
 			end
 		end
-		local wide = math.max(3, math.floor(h * 0.14))
-		local pos = UDim2.fromOffset(math.max(0, math.floor(x0 - wide * 3.2)), math.floor(y0 + h * 0.06))
-		local size = UDim2.fromOffset(wide, math.floor(h * 0.88))
+		local wide = 4 * px()
+		local pos = UDim2.fromOffset(math.max(0, math.floor(x0 - wide * 2)), math.floor(y0))
+		local size = UDim2.fromOffset(wide, math.floor(h))
 		if slab.Position ~= pos then
 			slab.Position = pos
 		end

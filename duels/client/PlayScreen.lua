@@ -204,12 +204,9 @@ function PlayScreen.Build(router, stage)
 			b:SetAttribute("NoSkin", true)
 			local R = UDim.new(0, 12)
 			local glow = Kit.make("Frame", { Name = "Glow", BackgroundColor3 = m.Accent, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 12, 1, 12) }, b)
-			Kit.make("UICorner", { CornerRadius = UDim.new(0, 18) }, glow)
 			local plate = Kit.make("Frame", { Name = "Plate", BackgroundColor3 = C.Navy, Size = UDim2.fromScale(1, 1) }, b)
-			Kit.make("UICorner", { CornerRadius = R }, plate)
 			-- the mode's colour as a light from the right, and a fighter who stands for the mode in it
 			local band = Kit.make("Frame", { Name = "Band", BackgroundColor3 = m.Accent, ClipsDescendants = true, Size = UDim2.fromScale(1, 1) }, b)
-			Kit.make("UICorner", { CornerRadius = R }, band)
 			Kit.make("UIGradient", { Rotation = n > 3 and -90 or 0, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, 0.9), NumberSequenceKeypoint.new(1, 0.45) }) }, band)
 			local tall = n > 3
 			if m.Face then
@@ -218,14 +215,12 @@ function PlayScreen.Build(router, stage)
 				self.Faces[i] = who
 			end
 			local foot = Kit.make("Frame", { Name = "Foot", BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0, tall and 0.4 or 0), Size = UDim2.fromScale(tall and 1 or 0.75, tall and 0.6 or 1) }, b)
-			Kit.make("UICorner", { CornerRadius = R }, foot)
 			Kit.make("UIGradient", { Rotation = tall and 90 or 180, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.55, 0.3), NumberSequenceKeypoint.new(1, 0.08) }) }, foot)
 			local icon = Kit.icon(b, m.Icon, m.Accent, { Name = "Art", Position = tall and UDim2.fromScale(0.08, 0.06) or UDim2.fromScale(0.06, big and 0.16 or 0.14), Size = tall and UDim2.fromScale(0.2, 0.15) or UDim2.fromScale(0.14, big and 0.3 or 0.24) })
 			local label = Kit.text(b, { Name = "Label", Text = m.Label, TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(tall and 0.08 or 0.06, tall and 0.76 or (big and 0.55 or 0.6)), Size = UDim2.fromScale(tall and 0.86 or 0.64, tall and 0.09 or (big and 0.17 or 0.13)) })
 			local desc = Kit.text(b, { Name = "Desc", Text = m.Text, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(tall and 0.08 or 0.06, tall and 0.875 or (big and 0.76 or 0.77)), Size = UDim2.fromScale(tall and 0.86 or 0.6, tall and 0.06 or (big and 0.13 or 0.09)) })
 			-- the cursor's edge, and the dim veil on the others
 			local veil = Kit.make("Frame", { Name = "Veil", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.6, Size = UDim2.fromScale(1, 1), ZIndex = 2 }, b)
-			Kit.make("UICorner", { CornerRadius = R }, veil)
 			local edge = Kit.make("UIStroke", { Name = "EdgeLine", Color = C.Plum, Thickness = 1 }, plate)
 			-- LAST PLAYED: a gold tag on the corner
 			local last = Kit.slant(b, { Name = "Last", BackgroundColor3 = C.Gold, Visible = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromScale(big and 0.3 or 0.5, big and 0.19 or (tall and 0.1 or 0.13)), ZIndex = 4 })
@@ -276,7 +271,6 @@ function PlayScreen.Build(router, stage)
 	for i, h in ipairs({ { "ARROWS", "CHOOSE" }, { "ENTER", "PLAY" }, { "L", "CPU LEVEL" }, { "BKSP", "BACK" } }) do
 		local kw = 0.025 + #h[1] * 0.012
 		local cap = Kit.make("Frame", { Name = "Cap" .. i, BackgroundColor3 = C.Plum, Position = UDim2.fromScale(x, 0.05), Size = UDim2.fromScale(kw, 0.9) }, hints)
-		Kit.make("UICorner", { CornerRadius = UDim.new(0, 6) }, cap)
 		Kit.text(cap, { Name = "K", Text = h[1], Position = UDim2.fromScale(0.1, 0.24), Size = UDim2.fromScale(0.8, 0.52) })
 		local lw = 0.015 + #h[2] * 0.0135
 		Kit.text(hints, { Name = "Do" .. i, Text = h[2], TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(x + kw + 0.01, 0.22), Size = UDim2.fromScale(lw, 0.56) })

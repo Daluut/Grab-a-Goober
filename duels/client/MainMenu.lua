@@ -165,22 +165,17 @@ function MainMenu.Build(router, stage)
 		if big then
 			-- PLAY: the one red button, with a soft pulsing glow behind it
 			glow = Kit.make("Frame", { Name = "Glow", BackgroundColor3 = C.Red, BackgroundTransparency = 0.75, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 14, 1, 14) }, row)
-			Kit.make("UICorner", { CornerRadius = UDim.new(0, 17) }, glow)
 			banner = Kit.make("Frame", { Name = "Banner", BackgroundColor3 = Color3.new(1, 1, 1), Size = UDim2.fromScale(1, 1) }, row)
 			Kit.make("UIGradient", { Rotation = 80, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, C.Red:Lerp(Color3.new(1, 1, 1), 0.12)), ColorSequenceKeypoint.new(1, C.Red:Lerp(C.Ink, 0.22)) }) }, banner)
-			Kit.make("UICorner", { CornerRadius = R }, banner)
 			line = Kit.make("UIStroke", { Color = Color3.new(1, 1, 1), Transparency = 0.7, Thickness = 1 }, banner)
 		else
 			plate = Kit.make("Frame", { Name = "Plate", BackgroundColor3 = C.Coal, BackgroundTransparency = 0.12, Size = UDim2.fromScale(1, 1) }, row)
-			Kit.make("UICorner", { CornerRadius = R }, plate)
 			line = Kit.make("UIStroke", { Color = C.Plum, Transparency = 0.35, Thickness = 1 }, plate)
 		end
 		-- the wipe in your fighter's colour that fills the pointed-at option, left to right
 		local bar = Kit.make("Frame", { Name = "Bar", BackgroundColor3 = C.Cyan, BackgroundTransparency = 1, BorderSizePixel = 0, ClipsDescendants = true, Size = UDim2.fromScale(0, 1) }, row)
-		Kit.make("UICorner", { CornerRadius = R }, bar)
 		Kit.make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, big and 0.9 or 0.6), NumberSequenceKeypoint.new(1, 1) }) }, bar)
 		local edge = Kit.make("Frame", { Name = "Edge", BackgroundColor3 = big and Color3.new(1, 1, 1) or C.Red, Visible = false, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.new(0, 4, 0.5, 0) }, row)
-		Kit.make("UICorner", { CornerRadius = UDim.new(1, 0) }, edge)
 		local sweep = Kit.make("Frame", { Name = "Sweep", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.88, Position = UDim2.fromScale(-0.2, 0), Size = UDim2.fromScale(0.05, 1) }, bar)
 		local body = Kit.make("Frame", { Name = "Body", BackgroundTransparency = 1, Position = UDim2.fromScale(tile and 0 or 0.08, 0), Size = UDim2.fromScale(tile and 1 or 0.92, 1) }, row)
 		local icon = Kit.icon(body, o.Icon, big and C.Paper or C.Dim, { Position = tile and UDim2.fromScale(0.33, 0.17) or UDim2.fromScale(0, 0.26), Size = tile and UDim2.fromScale(0.34, 0.4) or UDim2.fromScale(big and 0.12 or 0.08, 0.48) })
@@ -331,7 +326,6 @@ function MainMenu.Build(router, stage)
 	for _, pair in ipairs({ { "W S", "CHOOSE" }, { "ENTER", "OK" } }) do
 		local w = 0.05 + #pair[1] * 0.028
 		local chip = Kit.make("Frame", { Name = "Key_" .. pair[1]:gsub("%W", ""), BackgroundColor3 = C.Plum, Position = UDim2.fromScale(x, 0), Size = UDim2.fromScale(w, 1) }, hint)
-		Kit.make("UICorner", { CornerRadius = UDim.new(0, 6) }, chip)
 		Kit.text(chip, { Name = "Label", Text = pair[1], TextColor3 = C.Paper, Position = UDim2.fromScale(0.1, 0.24), Size = UDim2.fromScale(0.8, 0.52) })
 		Kit.text(hint, { Name = "Do_" .. pair[2], Text = pair[2], TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(x + w + 0.02, 0.24), Size = UDim2.fromScale(0.22, 0.52) })
 		x += w + 0.27

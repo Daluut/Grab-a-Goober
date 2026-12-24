@@ -868,25 +868,39 @@ DuelConfig.Music = { Menu = 100076501870659, Battle = 100975938417669, Victory =
 -- interface colours (pixel UI)
 -- who is who: P1 / P2 tags over the fighters and their outlines. COLOUR-SAFE swaps to a pair told apart
 -- with any colour vision (orange / sky blue); the tags always carry the text too, never colour alone
-DuelConfig.PlayerColors = {
-	Standard = { Color3.fromRGB(232, 64, 72), Color3.fromRGB(72, 132, 240) },
-	Safe = { Color3.fromRGB(230, 159, 0), Color3.fromRGB(86, 180, 233) },
+DuelConfig.PlayerColors = { -- the two sides: RED and BLUE, or orange and teal (SETTINGS > ACCESS > PLAYER COLOURS)
+	Standard = { Color3.fromRGB(224, 72, 72), Color3.fromRGB(60, 140, 240) },
+	Safe = { Color3.fromRGB(240, 150, 40), Color3.fromRGB(40, 180, 170) },
 }
 
-DuelConfig.Ui = { -- midnight and one accent (the smooth look: Duels.Theme)
-	Ink = Color3.fromRGB(10, 11, 22), -- the deepest shade: behind everything, and dark type on a bright plate
-	Coal = Color3.fromRGB(20, 22, 40), -- panels
-	Navy = Color3.fromRGB(32, 35, 60), -- a button at rest, a row
-	Plum = Color3.fromRGB(58, 63, 102), -- a raised slot, a quiet edge
-	Blue = Color3.fromRGB(84, 132, 255),
-	Cyan = Color3.fromRGB(104, 208, 255),
-	Red = Color3.fromRGB(236, 54, 84), -- the accent: the main button, what is selected
-	Gold = Color3.fromRGB(255, 200, 92), -- rewards, coins, the best of something
-	Paper = Color3.fromRGB(245, 247, 255), -- type
-	Dim = Color3.fromRGB(154, 162, 194), -- quiet type
+DuelConfig.Ui = { -- THE PALETTE of the pixel interface (docs/ui/README.md). Duels.Theme makes each one's light and dark shade
+	Ink = Color3.fromRGB(14, 13, 20), -- outlines, the darkest
+	Coal = Color3.fromRGB(30, 29, 38), -- panels
+	Navy = Color3.fromRGB(18, 24, 52), -- deep panels
+	Plum = Color3.fromRGB(58, 42, 82), -- raised panels, bevels, a button at rest
+	Blue = Color3.fromRGB(46, 110, 236),
+	Cyan = Color3.fromRGB(92, 232, 246), -- what is selected or in focus
+	Red = Color3.fromRGB(214, 52, 64), -- danger, fight, PLAY
+	Gold = Color3.fromRGB(246, 196, 72), -- the main action, rewards
+	Ember = Color3.fromRGB(236, 130, 50), -- gold's shade, warnings
+	Jade = Color3.fromRGB(76, 184, 120), -- success, ticks
+	Paper = Color3.fromRGB(240, 236, 226), -- type
+	Dim = Color3.fromRGB(168, 164, 192), -- quiet type
 }
+-- each group of modes has one colour
+DuelConfig.UiGroups = { Casual = "Blue", Ranked = "Gold", Solo = "Red", Practice = "Plum", Friends = "Plum" }
+-- item rarities (shop, battle pass)
+DuelConfig.UiRarity = { Common = Color3.fromRGB(168, 164, 192), Rare = Color3.fromRGB(46, 110, 236), Epic = Color3.fromRGB(164, 92, 224), Legendary = Color3.fromRGB(246, 196, 72) }
+-- THE CANVAS every screen is drawn on, in UI pixels. One UI pixel = a whole number of screen pixels. Half = a half step is
+-- allowed when the whole number would leave more than this share of the screen's height unused (2.5 on a maximised window
+-- 1920 x 1009, 1.5 on a tablet); 1 = never.
+DuelConfig.UiCanvas = { W = 640, H = 360, Half = 0.15 }
+-- type sizes in UI pixels: Type for the pixel font, Prose = the smallest and largest a sentence is set in
+DuelConfig.UiType = { Steps = { 48, 32, 24, 16, 8 }, Prose = { 8, 12 } }
+-- pictures for the frames (9-slice, assets/ui/frames): 0 = the frame drawn in code
+DuelConfig.UiArt = { Panel = 0, Raised = 0, Inset = 0, Button = 0 }
 -- how long the interface moves for (seconds): nothing keeps a press waiting longer than Block
-DuelConfig.UiMotion = { Wipe = 0.25, Enter = 0.24, Stagger = 0.04, Press = 0.06, Block = 0.3 }
+DuelConfig.UiMotion = { Micro = 0.08, Short = 0.15, Medium = 0.25, Long = 0.4, Still = 0.1, Wipe = 0.25, Enter = 0.25, Stagger = 0.03, Slide = 8, Press = 0.08, Block = 0.3 }
 -- GAME-START INTRO (StarterPlayerScripts.Duels.IntroScene): plays once when you join, before the main menu.
 -- Any key, click or tap skips it. The lines are typed one after the other; Heroes fighters flash past
 -- (picked at random each time); the logo slams in; then the menu.

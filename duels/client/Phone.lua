@@ -18,10 +18,13 @@
 	  At = { x, y, w, h }                      a window: its own place on the canvas instead of the whole screen
 	  Top = true                               a tablet: at the top of the screen, not in the middle
 	  Fn = function(W) return x, y, w, h end   (in Put) the fight HUD: a place worked out from the phone's own width
+	A big screen: the same engine lays out Desk.Specs (Desk.lua) on the same canvas, at a whole number of screen pixels per
+	UI pixel (Kit.Unit), with nothing stretched.
 	Phone.On() -> bool         Phone.HeadX() -> where the header may start (canvas units)
 ]]
 local GuiService = game:GetService("GuiService")
 local Kit = require(script.Parent:WaitForChild("UIKit"))
+local Desk = require(script.Parent:WaitForChild("Desk"))
 
 local Phone = {
 	W = 640, H = 360,
@@ -163,7 +166,7 @@ for i = 1, 2 do
 end
 
 Phone.Specs = {
-	Hud = { Box = "", Top = true, Away = { "Ability1_#", "Ability2_#", "Ability3_#", "Plate" }, Put = HUD },
+	Hud = { Box = "", Top = true, Away = { "Ability1_#", "Ability2_#", "Ability3_#", "Plate", "Keys", "TrainingTag" }, Put = HUD },
 	TrainingPanel = { Box = "", Top = true, Away = { "Inputs" }, Put = { { "Frames", 160, 104, 320, 62, Kids = { Title = { 8, 4, 150, 15 }, Result = { 160, 4, 152, 15 }, Body = { 8, 24, 304, 34, Wrap = true } } } } },
 	Pause = { Box = "", Put = { { "Title", 180, 12, 280, 26 } } }, -- (its buttons: Menu.LayoutPause)
 	Results = { Box = "", Away = { "Stats.HeadBar", "WinnerTitle" }, Put = {
@@ -408,8 +411,7 @@ local function props(o)
 	return { Parent = o.Parent, Position = o.Position, Size = o.Size, AnchorPoint = o.AnchorPoint, TextWrapped = isText and o.TextWrapped or nil, TextXAlignment = isText and o.TextXAlignment or nil }
 end
 
-local function build(name, frame)
-	local spec = Phone.Specs[name]
+local function build(name, frame, spec, desk)
 	local box = frame
 	for seg in string.gmatch(spec.Box, "[^%.]+") do
 		box = box and child(box, seg)
@@ -417,7 +419,7 @@ local function build(name, frame)
 	if not box then
 		return nil
 	end
-	local S = { Box = box, Spec = spec, Was = {}, Order = {}, Pages = {}, Holders = {} }
+	local S = { Box = box, Spec = spec, Desk = desk, Was = {}, Order = {}, Pages = {}, Holders = {} }
 	local function keep(o)
 		if not S.Was[o] then
 			S.Was[o] = props(o)
@@ -475,7 +477,7 @@ local function build(name, frame)
 		for i, o in ipairs(resolve(box, e[1])) do
 			local x, y, w, h = e[2], e[3], e[4], e[5]
 			if e.Fn then
-				x, y, w, h = e.Fn(Phone.W)
+				x, y, w, h = e.Fn(Phone.W, Phone.H)
 			end
 			if e.At then
 				x, y, w, h = e.At(i)
@@ -510,7 +512,8 @@ function Phone.WholeWords(t, most)
 end
 
 local function lay(S)
-	local box, spec = S.Box, S.Spec
+	local box, spec, desk = S.Box, S.Spec, S.Desk
+	local U = Kit.Theme.U
 	if not S.On then
 		S.On = true
 		Kit.Theme.Stale = true
@@ -525,11 +528,11 @@ local function lay(S)
 	local kx -- (the width's own scale: a page over the whole phone)
 	if spec.At then -- a window over the screen: its own place on the canvas
 		a = box.Parent.AbsoluteSize
-		k = Phone.Fit(a)
-		if k <= 0 then
+		k = desk and U or Phone.Fit(a)
+		if k <= 0 or a.X <= 0 then
 			return
 		end
-		place(box, UDim2.fromOffset((a.X - Phone.W * k) / 2 + spec.At[1] * k, (a.Y - Phone.H * k) / 2 + spec.At[2] * k), UDim2.fromOffset(spec.At[3] * k, spec.At[4] * k))
+		place(box, UDim2.fromOffset(math.floor((a.X - Phone.W * k) / 2) + spec.At[1] * k, (spec.Top and 0 or math.floor((a.Y - Phone.H * k) / 2)) + spec.At[2] * k), UDim2.fromOffset(spec.At[3] * k, spec.At[4] * k))
 		ox, oy = 0, 0
 	else
 		if box.AnchorPoint ~= Vector2.new(0.5, 0.5) then
@@ -537,7 +540,7 @@ local function lay(S)
 		end
 		local whole = spec.Box == "" -- (the fight HUD, the results: over the whole screen, however big)
 		local up = box.Parent.AbsoluteSize
-		local share = whole and 1 or select(2, Phone.Fit(up))
+		local share = (whole or desk) and 1 or select(2, Phone.Fit(up))
 		local size = share < 1 and UDim2.fromOffset(Phone.W * Phone.Most, Phone.H * Phone.Most) or UDim2.fromScale(1, 1)
 		if not same(box.Size, size) then
 			box.Size = size
@@ -546,14 +549,17 @@ local function lay(S)
 			box.Position = UDim2.fromScale(0.5, 0.5)
 		end
 		a = share < 1 and Vector2.new(Phone.W * Phone.Most, Phone.H * Phone.Most) or box.AbsoluteSize
-		k = Phone.Fit(a)
-		if k <= 0 then
+		k = desk and U or Phone.Fit(a)
+		if k <= 0 or a.X <= 0 then
 			return
 		end
-		if not whole and share == 1 then
+		if not desk and not whole and share == 1 then
 			k, kx = Phone.Span(a)
 		end
 		ox, oy = (a.X - Phone.W * (kx or k)) / 2, spec.Top and 0 or (a.Y - Phone.H * k) / 2
+		if desk then
+			ox, oy = math.floor(ox + 0.5), math.floor(oy + 0.5)
+		end
 	end
 	kx = kx or k
 	S.Even = {} -- parts that are not stretched, and so nothing in them is
@@ -561,6 +567,7 @@ local function lay(S)
 		local p = spec.Pages[id]
 		local tall = type(p[5]) == "function" and p[5](box) or p[5]
 		page.Visible = true
+		page.ScrollBarThickness = desk and math.floor(4 * U) or 6
 		place(page, UDim2.fromOffset(ox + p[1] * kx, oy + p[2] * k), UDim2.fromOffset(p[3] * kx, p[4] * k))
 		place(S.Holders[id], UDim2.new(), UDim2.fromOffset((p[3] - 8) * kx, tall * k))
 		local canvas = UDim2.fromOffset(0, tall * k)
@@ -599,12 +606,12 @@ local function lay(S)
 			end
 			place(o, UDim2.fromOffset(it.X * squeeze + dx, it.Y * k), UDim2.fromOffset(w, it.H * k))
 		elseif it.E.Fn then
-			local x, y, w, h = it.E.Fn(a.X / k)
+			local x, y, w, h = it.E.Fn(a.X / k, a.Y / k)
 			it.W, it.H = w, h
 			place(o, UDim2.fromOffset(math.floor(x * k + 0.5), math.floor(y * k + 0.5)), UDim2.fromOffset(math.floor(w * k + 0.5), math.floor(h * k + 0.5)))
 		elseif it.Up == box then
 			local x, w, y = it.X, it.W, it.Y
-			if spec.Box ~= "" and not spec.At and it.Y < 50 and it.Y + it.H <= 56 and x >= 116 and x < 512 and not it.E.Keep then
+			if not desk and spec.Box ~= "" and not spec.At and it.Y < 50 and it.Y + it.H <= 56 and x >= 116 and x < 512 and not it.E.Keep then
 				local right = math.max(it.E.Head and edge or 512, x + w)
 				local x2 = Phone.Head(x + w, headX, right)
 				x = Phone.Head(x, headX, right)
@@ -634,10 +641,10 @@ local function lay(S)
 			end
 			place(o, UDim2.fromScale(x / it.Of[1], it.Y / it.Of[2]), UDim2.fromScale(w / it.Of[1], it.H / it.Of[2]))
 		end
-		if it.E.Wrap and o:IsA("TextLabel") then
+		if not desk and it.E.Wrap and o:IsA("TextLabel") then
 			Phone.WholeWords(o, Phone.Words * k)
 		end
-		local word = not it.E.Kids and o:IsA("GuiButton") and o:FindFirstChild("Label")
+		local word = not desk and not it.E.Kids and o:IsA("GuiButton") and o:FindFirstChild("Label")
 		if word and word:IsA("TextLabel") then
 			Phone.WholeWords(word, Phone.Words * k)
 		end
@@ -646,6 +653,9 @@ local function lay(S)
 		end
 		if it.E.Wrap and not o.TextWrapped then -- (never off: Roblox stops scaling a label whose wrap is turned off)
 			o.TextWrapped = true
+		end
+		if it.E.Right and o.TextXAlignment ~= Enum.TextXAlignment.Right then
+			o.TextXAlignment = Enum.TextXAlignment.Right
 		end
 		if it.E.Left and o.TextXAlignment ~= Enum.TextXAlignment.Left then
 			o.TextXAlignment = Enum.TextXAlignment.Left
@@ -679,20 +689,22 @@ end
 -- lay the screen out for the size it has now. Called when a screen opens and a few times a second: parts a screen
 -- moves by itself while it is open go back to their phone place
 function Phone.Apply(name, frame)
-	local spec = Phone.Specs[name]
-	if not (spec and frame) then
+	local desk = not Phone.On()
+	local spec = (desk and Desk.Specs or Phone.Specs)[name]
+	if not frame then
 		return false
 	end
 	local S = found[frame]
-	if not Phone.On() then
-		if S and S.On then
-			undo(S)
-			found[frame] = nil
-			for _, page in pairs(S.Pages) do
-				page:Destroy()
-			end
-			S.Aside:Destroy()
+	if S and (S.Desk ~= desk or not spec) then -- (the window went from one to the other)
+		undo(S)
+		found[frame] = nil
+		for _, page in pairs(S.Pages) do
+			page:Destroy()
 		end
+		S.Aside:Destroy()
+		S = nil
+	end
+	if not spec then
 		return false
 	end
 	if S then
@@ -703,7 +715,7 @@ function Phone.Apply(name, frame)
 			end
 		end
 	end
-	S = S or build(name, frame)
+	S = S or build(name, frame, spec, desk)
 	if not S then
 		return false
 	end

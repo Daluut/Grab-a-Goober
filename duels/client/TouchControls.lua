@@ -98,7 +98,6 @@ end
 -- a smooth disc: a fill and a ring round it. -> { Fill = frame, Rim = stroke }
 local function disc(parent, z)
 	local f = Kit.make("Frame", { Name = "Disc", BackgroundColor3 = C.Ink, Size = UDim2.fromScale(1, 1), ZIndex = z }, parent)
-	Kit.make("UICorner", { CornerRadius = UDim.new(1, 0) }, f)
 	return { Fill = f, Rim = Kit.make("UIStroke", { Name = "Rim", Color = C.Paper, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, f) }
 end
 

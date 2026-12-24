@@ -1,11 +1,16 @@
 --[[
-	UI KIT  (StarterPlayerScripts.Duels.UIKit)   - the shared look of every duel screen (UIEffects)
-	Smooth panels (Duels.Theme), one clean typeface sized to its box by Kit.text, the pixel font for the game's own
-	voice (Kit.text with Pixel = true: the logo, fighter names, the clock, K.O.), pixel icons drawn from small
-	bitmaps (one Frame per pixel, so they stay razor sharp at any size), and a tiny animation runner.
+	UI KIT  (StarterPlayerScripts.Duels.UIKit)   - the shared parts of every duel screen
+	Everything sits on the 640 x 360 pixel canvas (DuelConfig.UiCanvas); Kit.Unit says how many screen pixels one UI
+	pixel is. The pixel font is set only at 8, 16, 24, 32 or 48 UI pixels; words that do not fit at 8, and sentences,
+	are set in the readable font. No text is ever TextScaled.
 
-	Kit.make(class, props, parent)          Kit.text(parent, props)      Kit.panel(parent, props)
-	Kit.icon(parent, name, color, props)    names: see Kit.Icons (11 x 11, two-tone)
+	Kit.make(class, props, parent)          Kit.panel(parent, props)
+	Kit.text(parent, props)                 a label: the largest pixel size that fits its box (else the readable font)
+	Kit.prose(parent, props)                a sentence: the readable font, 8 to 12 UI pixels
+	Kit.icon(parent, name, color, props)    names: see Kit.Icons (11 x 11, three tones, an Ink outline)
+	Kit.place(o, x, y, w, h)                puts o at UI pixels inside its parent (whose size in UI pixels is its Canvas)
+	Kit.canvas(o, w, h)                     says how many UI pixels wide and high o is
+	Kit.keycap(parent, action or "ENTER", props)   a key; follows the keyboard, the pad or touch
 	Kit.anim(duration, fn(t), done)         t eases 0 -> 1 (out-cubic); returns a handle with :Cancel()
 	Kit.step(now)                           the menu router calls this every frame
 ]]
@@ -22,7 +27,7 @@ local C = Kit.C
 local okFace, PIXEL = pcall(function()
 	return Font.new("rbxasset://fonts/families/PressStart2P.json")
 end)
--- the interface's typeface: Montserrat, heavy for labels, lighter for sentences (both ship with Roblox)
+-- the readable typeface: Montserrat, heavy for labels, lighter for sentences (it ships with Roblox)
 local okUi, CLEAN, SOFT = pcall(function()
 	local family = "rbxasset://fonts/families/Montserrat.json"
 	return Font.new(family, Enum.FontWeight.ExtraBold), Font.new(family, Enum.FontWeight.SemiBold)
@@ -36,38 +41,59 @@ function Kit.make(class, props, parent)
 	for k, v in pairs(props) do
 		o[k] = v
 	end
-	if class == "UIStroke" and parent and parent:GetAttribute("Clean") and props.ApplyStrokeMode == nil then
-		o.Thickness, o.Transparency = 1, 0.55 -- (a heavy outline is for pixel type; clean type gets a hairline)
-	end
 	o.Parent = parent
+	if class == "UIStroke" then
+		o.LineJoinMode = Enum.LineJoinMode.Miter
+		if parent and parent:IsA("GuiObject") then
+			Kit.stroke(o, parent)
+		end
+	end
 	return o
 end
 
--- a label. Pixel = true: the pixel font. Otherwise the clean face, sized by Kit.sizeText to fill its box
-function Kit.text(parent, props)
-	local pixel = props.Pixel == true
-	local t = Kit.make("TextLabel", { BackgroundTransparency = 1, TextColor3 = C.Paper, TextScaled = true, Font = (pixel and not Kit.PlainFont) and Enum.Font.Arcade or Enum.Font.GothamBold }, nil)
-	if pixel then
-		if okFace and PIXEL and not Kit.PlainFont then
-			pcall(function()
-				t.FontFace = PIXEL
-			end)
-		end
-		t:SetAttribute("Pixel", true)
-	else
-		if okUi and CLEAN then
-			pcall(function()
-				t.FontFace = CLEAN
-			end)
-		end
-		t:SetAttribute("Clean", true)
+-- an outline is one UI pixel (round a word) or as many as it was given for (round a box: 3 at 1080 high = 1 UI pixel)
+local strokes = setmetatable({}, { __mode = "k" })
+local function strokeSize(s, isText)
+	s.Thickness = isText and Theme.Px() or math.max(1, math.floor((strokes[s] or 3) * Theme.U / 3 + 0.5))
+end
+function Kit.stroke(s, parent)
+	local isText = (parent:IsA("TextLabel") or parent:IsA("TextButton")) and s.ApplyStrokeMode ~= Enum.ApplyStrokeMode.Border and parent.Text ~= ""
+	strokes[s] = s.Thickness
+	s:SetAttribute("Word", isText or nil)
+	strokeSize(s, isText)
+end
+
+local function setFace(t, face)
+	if t:GetAttribute("Now") == face then
+		return
 	end
+	t:SetAttribute("Now", face)
+	t:SetAttribute("Pixel", face == "pixel" or nil)
+	t:SetAttribute("Clean", face == "clean" or nil)
+	t:SetAttribute("Prose", face == "prose" or nil)
+	if Kit.PlainFont then
+		t.Font = face == "prose" and Enum.Font.GothamMedium or Enum.Font.GothamBold
+		return
+	end
+	pcall(function()
+		t.FontFace = face == "pixel" and PIXEL or (face == "clean" and CLEAN or SOFT)
+	end)
+end
+Kit.setFace = setFace
+
+-- a label. It takes the largest step of the pixel font that fits its box; when 8 UI pixels do not fit, the readable
+-- font (Pixel = true: never, the pixel font then goes smaller; Face = "clean" / "prose": always)
+function Kit.text(parent, props)
+	local t = Kit.make("TextLabel", { BackgroundTransparency = 1, TextColor3 = C.Paper, TextWrapped = false, Font = Enum.Font.Arcade }, nil)
+	t:SetAttribute("Face", props.Face or (props.Pixel and "only") or "auto")
+	setFace(t, (props.Face == "clean" or props.Face == "prose") and props.Face or "pixel")
+	local sized = props.TextScaled ~= false
 	for k, v in pairs(props) do
-		if k ~= "Pixel" then
+		if k ~= "Pixel" and k ~= "Face" and k ~= "TextScaled" then
 			t[k] = v
 		end
 	end
-	if not pixel and t.TextScaled then
+	if sized then
 		t:SetAttribute("Sized", true)
 	end
 	t.Parent = parent
@@ -75,39 +101,79 @@ function Kit.text(parent, props)
 	return t
 end
 
--- a box people type in, in the same face
+-- a box people type in
 function Kit.field(t)
+	t:SetAttribute("Clean", true)
 	pcall(function()
 		t.FontFace = CLEAN
 	end)
 	return t
 end
 
--- a sentence people read (a story, a note, a description): the lighter weight
+-- a sentence people read (a story, a note, a description)
 function Kit.prose(parent, props)
-	local t = Kit.make("TextLabel", { BackgroundTransparency = 1, TextColor3 = C.Paper, TextScaled = true, TextWrapped = true, Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left }, parent)
-	if okUi and SOFT then
-		pcall(function()
-			t.FontFace = SOFT
-		end)
-	end
+	local p = { TextXAlignment = Enum.TextXAlignment.Left, Face = "prose", TextWrapped = true }
 	for k, v in pairs(props) do
-		t[k] = v
+		p[k] = v
 	end
-	t:SetAttribute("Prose", true)
-	Kit.watchWords(t)
-	return t
+	return Kit.text(parent, p)
 end
 
--- a panel: soft corners, a hairline edge (Theme.Board)
+-- PLACES IN UI PIXELS. The stage is 640 x 360; a part placed with Kit.place knows its own size, so what is in it is
+-- placed in UI pixels too. It is written as shares of the parent, so it holds at every scale.
+local canvas = setmetatable({}, { __mode = "k" })
+function Kit.canvas(o, w, h)
+	canvas[o] = { w, h }
+	return o
+end
+function Kit.sizeOf(o)
+	local c = canvas[o]
+	return c and c[1] or DuelConfig.UiCanvas.W, c and c[2] or DuelConfig.UiCanvas.H
+end
+function Kit.at(parent, x, y, w, h) -- Position, Size
+	local W, H = Kit.sizeOf(parent)
+	return UDim2.fromScale(x / W, y / H), UDim2.fromScale(w / W, h / H)
+end
+function Kit.place(o, x, y, w, h)
+	o.Position, o.Size = Kit.at(o.Parent, x, y, w, h)
+	canvas[o] = { w, h }
+	return o
+end
+
+-- a panel in its pixel frame (Theme.Frame). Kind = Panel, Raised, Inset, Accent (Bar = its colour)
 function Kit.panel(parent, props)
-	local f = Kit.make("Frame", { BackgroundColor3 = C.Coal, BackgroundTransparency = 0.06 }, parent)
+	local kind, bar = props.Kind, props.Bar
+	props.Kind, props.Bar = nil, nil
+	local f = Kit.make("Frame", { BackgroundColor3 = kind == "Inset" and Theme.Tone.WoodDark or (kind == "Raised" and C.Plum or C.Coal) }, parent)
 	for k, v in pairs(props) do
 		f[k] = v
 	end
-	Kit.make("UIStroke", { Name = "Edge", Color = C.Ink, Thickness = 1 }, f)
-	Theme.Board(f)
+	Theme.Frame(f, { Kind = kind or "Panel", Bar = bar })
 	return f
+end
+
+-- a big title: a hard drop shadow one UI pixel down (its own outline is a UIStroke)
+function Kit.shadow(t)
+	local s = Kit.make("TextLabel", { Name = t.Name .. "Shadow", BackgroundTransparency = 1, TextColor3 = C.Ink, ZIndex = t.ZIndex }, t.Parent)
+	s:SetAttribute("Shadow", true)
+	local k = Kit.make("UIStroke", { Color = C.Ink }, s)
+	k:SetAttribute("Word", true)
+	local function follow()
+		local u = Theme.Px()
+		s.Text, s.TextSize, s.FontFace, s.TextWrapped = t.Text, t.TextSize, t.FontFace, t.TextWrapped
+		s.TextXAlignment, s.TextYAlignment, s.AnchorPoint = t.TextXAlignment, t.TextYAlignment, t.AnchorPoint
+		s.Size, s.Position = t.Size, t.Position + UDim2.fromOffset(0, 2 * u)
+		s.Visible, s.TextTransparency, k.Transparency = t.Visible, t.TextTransparency, t.TextTransparency
+		s:SetAttribute("Pixel", t:GetAttribute("Pixel"))
+		s:SetAttribute("Clean", t:GetAttribute("Clean"))
+		k.Thickness = u
+	end
+	for _, p in ipairs({ "Text", "TextSize", "Position", "Size", "Visible", "TextTransparency", "FontFace" }) do
+		t:GetPropertyChangedSignal(p):Connect(follow)
+	end
+	t.ZIndex += 1
+	follow()
+	return s
 end
 
 -- the one header every panel screen uses: a pixel icon, the title, an optional dim line under it and an
@@ -156,19 +222,16 @@ function Kit.enter(obj)
 		obj:SetAttribute("HomeY", home)
 	end
 	local p = obj.Position
-	local sc = obj:FindFirstChild("EnterScale") or Kit.make("UIScale", { Name = "EnterScale", Scale = 1 }, obj)
 	if Kit.ReduceMotion then
 		obj.Position = UDim2.new(p.X.Scale, p.X.Offset, home, p.Y.Offset)
-		sc.Scale = 1
 		return
 	end
 	if obj:GetAttribute("Entering") then
 		return
 	end
 	obj:SetAttribute("Entering", true)
-	Kit.anim(0.24, function(t)
-		obj.Position = UDim2.new(p.X.Scale, p.X.Offset, home + 0.035 * (1 - t), p.Y.Offset)
-		sc.Scale = 0.96 + 0.04 * t
+	Kit.anim(Theme.Motion.Enter, function(t) -- (8 UI pixels, in whole pixels)
+		obj.Position = UDim2.new(p.X.Scale, p.X.Offset, home, p.Y.Offset + math.floor(Theme.Motion.Slide * (1 - t) + 0.5) * Theme.Px())
 	end, function()
 		obj:SetAttribute("Entering", nil)
 	end)
@@ -603,8 +666,53 @@ local function tone(color, t)
 	return color
 end
 
+-- the bitmap with an Ink outline of one pixel round it (13 x 13), drawn at a whole number of screen pixels per art pixel.
+-- Pixels of one tone side by side are one Frame.
+local runsOf = {}
+local function runs(name)
+	if runsOf[name] then
+		return runsOf[name]
+	end
+	local bmp = Kit.Icons[name]
+	local n, out = #bmp, {}
+	local function at(x, y)
+		local row = bmp[y]
+		local ch = row and x >= 1 and row:sub(x, x) or ""
+		return ch ~= "" and ch ~= "." and ch or nil
+	end
+	local function scan(kind, get)
+		for y = 0, n + 1 do
+			local x = 0
+			while x <= n + 1 do
+				local ch = get(x, y)
+				local x0 = x
+				x += 1
+				if ch then
+					while x <= n + 1 and get(x, y) == ch do
+						x += 1
+					end
+					table.insert(out, { x0, y, x - x0, kind or ch })
+				end
+			end
+		end
+	end
+	scan("o", function(x, y)
+		for dy = -1, 1 do
+			for dx = -1, 1 do
+				if at(x + dx, y + dy) then
+					return "o"
+				end
+			end
+		end
+		return nil
+	end)
+	scan(nil, at)
+	runsOf[name] = { N = n + 2, List = out }
+	return runsOf[name]
+end
+
 function Kit.icon(parent, name, color, props)
-	local bmp = Kit.Icons[name] or Kit.Icons.Star
+	name = Kit.Icons[name] and name or "Star"
 	local box = Kit.make("Frame", { Name = "Icon", BackgroundTransparency = 1 }, parent)
 	for k, v in pairs(props or {}) do
 		box[k] = v
@@ -612,30 +720,42 @@ function Kit.icon(parent, name, color, props)
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, box)
 	box:SetAttribute("Icon", name)
 	box:SetAttribute("Round", true)
-	local n = #bmp
-	for y, row in ipairs(bmp) do
-		for x = 1, #row do
-			local ch = row:sub(x, x)
-			if ch ~= "." then
-				local px = Kit.make("Frame", {
-					Name = "Px",
-					BackgroundColor3 = tone(color, ch),
-					Position = UDim2.fromScale((x - 1) / n, (y - 1) / n),
-					Size = UDim2.fromScale(1 / n + 0.002, 1 / n + 0.002),
-					ZIndex = box.ZIndex, -- (the menus sort by ZIndex alone: a lower one is drawn behind the icon's own chip)
-				}, box)
-				if ch ~= "#" then
-					px:SetAttribute("Tone", ch)
-				end
-			end
+	local art = Kit.make("Frame", { Name = "Art", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = box.ZIndex }, box)
+	Kit.drawIcon(box, name, color)
+	local n = runs(name).N
+	local function fit()
+		local s = math.min(box.AbsoluteSize.X, box.AbsoluteSize.Y)
+		if s > 0 then
+			local k = math.max(1, math.floor(s * 1.12 / n))
+			local a = box.AbsoluteSize
+			art.Size = UDim2.fromOffset(n * k, n * k)
+			art.Position = UDim2.fromOffset(math.floor((a.X - n * k) / 2 + 0.5), math.floor((a.Y - n * k) / 2 + 0.5))
 		end
 	end
+	Theme.Follow(box, fit)
+	fit()
 	return box
+end
+function Kit.drawIcon(box, name, color)
+	local r = runs(name)
+	local n = r.N
+	for _, e in ipairs(r.List) do
+		local px = Kit.make("Frame", {
+			Name = e[4] == "o" and "Rim" or "Px",
+			BackgroundColor3 = e[4] == "o" and C.Ink or tone(color, e[4]),
+			Position = UDim2.fromScale(e[1] / n, e[2] / n),
+			Size = UDim2.fromScale(e[3] / n, 1 / n),
+			ZIndex = box.ZIndex, -- (the menus sort by ZIndex alone: a lower one is drawn behind the icon's own chip)
+		}, box.Art)
+		if e[4] ~= "#" and e[4] ~= "o" then
+			px:SetAttribute("Tone", e[4])
+		end
+	end
 end
 
 function Kit.tint(iconBox, color)
-	for _, px in ipairs(iconBox:GetChildren()) do
-		if px:IsA("Frame") then
+	for _, px in ipairs(iconBox.Art:GetChildren()) do
+		if px.Name == "Px" then
 			px.BackgroundColor3 = tone(color, px:GetAttribute("Tone"))
 		end
 	end
@@ -672,13 +792,6 @@ end
 -- (Kit.cap) that keeps a group of labels the same size. A cap is given in pixels at 1080 high and follows
 -- the screen's height, so the group stays even on a phone too.
 Kit.ViewScale = 1
-local capped = setmetatable({}, { __mode = "k" })
--- how wide one letter of its font is, as a share of the text size (the pixel font: every letter 1)
-local function letter(t)
-	return (not t:GetAttribute("Pixel") or Kit.PlainFont) and 0.66 or 1
-end
-
-Kit.CapGrow = 1.25
 -- THE CLEAN FACE, MEASURED. Its letters differ in width, so a label's size is worked out from the real widths
 -- (thousandths of the text size, characters 32 to 126) instead of TextScaled: the same everywhere, words are
 -- never broken, and a one-line label may fill its box's whole height (the letters are only 58% of the text size).
@@ -738,74 +851,129 @@ local function measure(text, w, h, most, tall)
 end
 Kit.measure = measure
 Theme.WidthOf = function(t) -- how wide a label's words are drawn, in pixels
-	if t:GetAttribute("Pixel") then
-		return math.min(t.AbsoluteSize.Y, t.AbsoluteSize.X / math.max(1, #t.Text)) * #t.Text
-	end
-	return widthOf(t.Text) * (t.TextScaled and t.AbsoluteSize.Y or t.TextSize)
+	return (t:GetAttribute("Pixel") and (utf8.len(t.Text) or #t.Text) or widthOf(t.Text)) * t.TextSize
 end
-local function sizeClean(t, most)
+-- the pixel font in a w x h box: the size of its largest step that fits (every letter is one size wide), and the lines
+-- it takes. nil = not even the smallest does
+local function pixelFit(text, w, h, most, wrap, only)
+	local u = Theme.U
+	local list = {}
+	for line in string.gmatch(text .. "\n", "(.-)\n") do
+		table.insert(list, line)
+	end
+	local widest, words, longest = 1, 0, 1
+	for _, l in ipairs(list) do
+		widest = math.max(widest, utf8.len(l) or #l)
+	end
+	for word in string.gmatch(text, "%S+") do
+		words += 1
+		longest = math.max(longest, utf8.len(word) or #word)
+	end
+	local function try(size)
+		if #list * size * (#list > 1 and 1.15 or 0.86) <= h + 0.5 and widest * size <= w + 1 then
+			return #list
+		end
+		if not wrap or words < 2 or #list > 1 or longest * size > w + 1 then
+			return nil
+		end
+		local n, at = 1, 0
+		for word in string.gmatch(text, "%S+") do
+			local len = (utf8.len(word) or #word) * size
+			if at > 0 and at + size + len > w then
+				n += 1
+				at = len
+			else
+				at += (at > 0 and size or 0) + len
+			end
+		end
+		return n * size * 1.1 <= h + 0.5 and n or nil
+	end
+	if Kit.Compact() then -- a phone: any whole size a thumb's length away can read
+		for size = math.floor(math.min(most, 48 * u)), only and 6 or 14, -1 do
+			local n = try(size)
+			if n then
+				return size, n
+			end
+		end
+		return nil
+	end
+	local steps = DuelConfig.UiType.Steps
+	for i, s in ipairs(steps) do
+		local size = math.floor(s * u + 0.5)
+		if size <= most + 0.5 or i == #steps then
+			local n = try(size)
+			if n then
+				return size, n
+			end
+		end
+	end
+	if only then
+		for size = math.floor(math.min(most, 8 * u)), 6, -1 do
+			if try(size) == 1 then
+				return size, 1
+			end
+		end
+	end
+	return nil
+end
+Kit.pixelFit = pixelFit
+
+local function fitText(t, most)
 	local a = t.AbsoluteSize
 	if a.X <= 0 or a.Y <= 0 then
 		return
 	end
-	local size, lines = measure(t.Text, a.X, a.Y, most, t.TextWrapped and t:GetAttribute("Tall"))
-	size = math.max(Kit.LargeText and math.min(Kit.MinText, most) or 1, math.floor(size))
-	if t.TextScaled then
-		t.TextScaled = false
+	local face, u = t:GetAttribute("Face") or "auto", Theme.U
+	local wrap = t.TextWrapped or t:GetAttribute("Wraps") == true
+	if t.TextWrapped then
+		t:SetAttribute("Wraps", true)
 	end
-	local wrap = lines > 1
-	if t.TextWrapped ~= wrap then
-		t.TextWrapped = wrap
+	local size, lines
+	if face == "auto" or face == "only" then
+		if not Kit.PlainFont then
+			size, lines = pixelFit(t.Text, a.X, a.Y, most, wrap, face == "only")
+		end
+		if size then
+			setFace(t, "pixel")
+		elseif face == "only" then
+			size, lines = 6, 1
+		end
+	end
+	if not size then
+		setFace(t, face == "prose" and "prose" or "clean")
+		local top = face == "auto" and math.max(8 * u, Kit.Compact() and 17 or 0) or (face == "prose" and math.max(DuelConfig.UiType.Prose[2] * u, 14) or 100)
+		size, lines = measure(t.Text, a.X, a.Y, math.min(most, top), wrap and t:GetAttribute("Tall"))
+		if face == "prose" and lines == 1 then
+			size = math.min(size, a.Y / 1.05)
+		end
+		size = math.max(Kit.LargeText and math.min(Kit.MinText, most) or 1, math.floor(size))
+	end
+	local two = lines > 1
+	if t.TextWrapped ~= two then
+		t.TextWrapped = two
 	end
 	if t.TextSize ~= size then
 		t.TextSize = size
 	end
 end
 local function sizeText(t)
-	local c = t:FindFirstChild("A11yText")
 	local cap, px = t:GetAttribute("MaxText"), t:GetAttribute("MaxPx")
-	local a = t.AbsoluteSize
-	local most, large = 100, Kit.LargeText and t.TextScaled
+	local most = 100
 	if px then
 		most = px
 	elseif cap then
 		most = math.max(math.floor(cap * Kit.ViewScale + 0.5), Kit.Compact() and 15 or 1)
 	end
 	if t:GetAttribute("Sized") then
-		sizeClean(t, (px or cap) and most * 1.2 or most)
-		return
-	end
-	-- WHOLE WORDS: scaled text always wraps, and Roblox breaks a word that is too long for the label over two lines:
-	-- the longest word has to fit on one
-	if t.TextScaled and a.X > 0 then
-		local longest = 1
-		for word in string.gmatch(t.Text, "%S+") do
-			longest = math.max(longest, utf8.len(word) or #word)
-		end
-		most = math.min(most, math.max(6, math.floor(a.X / longest / letter(t))))
-	end
-	if t.TextScaled and (large or most < (a.Y > 0 and math.min(100, a.Y) or 100)) or cap or px then
-		if not c then
-			c = Instance.new("UITextSizeConstraint")
-			c.Name = "A11yText"
-			c.Parent = t
-		end
-		local low = large and math.min(Kit.MinText, most) or 1
-		if c.MinTextSize ~= low or c.MaxTextSize ~= most then
-			c.MinTextSize = 1 -- (never above the new most, not even for a moment)
-			c.MaxTextSize = most
-			c.MinTextSize = low
-		end
-	elseif c then
-		c:Destroy()
+		fitText(t, most)
 	end
 end
+Kit.Labels = setmetatable({}, { __mode = "k" }) -- every label sized by its box
 local function watchWords(t)
 	local function again()
-		if t.TextScaled or t:GetAttribute("Sized") then
-			sizeText(t)
-		end
+		sizeText(t)
 	end
+	Kit.Labels[t] = true
 	t:GetPropertyChangedSignal("AbsoluteSize"):Connect(again)
 	t:GetPropertyChangedSignal("Text"):Connect(again)
 	again()
@@ -813,7 +981,6 @@ end
 Kit.watchWords = watchWords
 -- cap one label (or every text under a frame) at px pixels tall on a 1080-high screen
 function Kit.cap(target, px)
-	px *= Kit.CapGrow -- (the caps were set for the pixel font: a clean letter is smaller at the same size)
 	local list = { target }
 	if not (target:IsA("TextLabel") or target:IsA("TextButton")) then
 		list = {}
@@ -825,20 +992,38 @@ function Kit.cap(target, px)
 	end
 	for _, t in ipairs(list) do
 		t:SetAttribute("MaxText", px)
-		capped[t] = true
 		sizeText(t)
 	end
 end
--- the screen changed height: every cap follows
+-- how many screen pixels one UI pixel is on a w x h screen: a whole number. A half step only when the whole number would
+-- leave too much of the screen unused (DuelConfig.UiCanvas.Half), and on screens under 1280 x 720
+function Kit.Unit(w, h)
+	local canvasOf = DuelConfig.UiCanvas
+	local k = math.min(w / canvasOf.W, h / canvasOf.H)
+	local whole = math.max(1, math.floor(k + 1e-6))
+	local half = math.floor(k * 2 + 1e-6) / 2
+	if canvasOf.Half < 1 and half > whole and (whole < 2 or 1 - whole / k > canvasOf.Half) then
+		return half
+	end
+	return whole
+end
+-- the screen changed: one UI pixel is measured again, and everything in UI pixels follows
 Kit.ViewHeight = 0
 function Kit.setViewHeight(h)
 	Kit.ViewHeight = h
+	Theme.U = Kit.Compact() and math.max(1, math.min((Kit.ViewWidth or 1920) / 640, h / 360, 1.4)) or Kit.Unit(Kit.ViewWidth or h * 16 / 9, h)
+	Theme.Stale = true
 	-- never below 0.75: a small window or a phone still gets readable labels (a cap only stops text growing
 	-- past it; the box it sits in still bounds it)
-	Kit.ViewScale = math.max(h / 1080, 0.75)
-	for t in pairs(capped) do
+	Kit.ViewScale = math.max(Theme.U / 3, 0.75)
+	for s in pairs(strokes) do
+		if s.Parent then
+			strokeSize(s, s:GetAttribute("Word"))
+		end
+	end
+	for t in pairs(Kit.Labels) do
 		if t.Parent then
-			sizeText(t)
+			Kit.sizeText(t)
 		end
 	end
 end
@@ -877,15 +1062,23 @@ function Kit.refit() -- (after a new layout: Phone.Step)
 	end
 end
 function Kit.fixed(t, longest)
-	t.TextScaled, t.TextWrapped = false, false
 	t:SetAttribute("Sized", nil)
-	local clean = not t:GetAttribute("Pixel")
+	t.TextWrapped = false
+	local face = t:GetAttribute("Face") or "auto"
 	local function fit()
 		local a = t.AbsoluteSize
 		if a.X > 0 and a.Y > 0 then
-			local n = longest or math.max(1, utf8.len(t.Text) or #t.Text)
-			local px = clean and math.max(6, math.floor(math.min(a.Y * 1.25, a.X / (longest and n * 0.66 or math.max(0.3, widthOf(t.Text))))))
-				or math.max(6, math.floor(math.min(a.Y, a.X / n)))
+			local px
+			if face ~= "clean" and face ~= "prose" and not Kit.PlainFont then
+				px = pixelFit(longest and string.rep("W", longest) or t.Text, a.X, a.Y, 200, false, face == "only")
+				if px then
+					setFace(t, "pixel")
+				end
+			end
+			if not px then
+				setFace(t, face == "prose" and "prose" or "clean")
+				px = math.max(6, math.floor(math.min(a.Y * 1.25, a.X / (longest and longest * 0.66 or math.max(0.3, widthOf(t.Text))))))
+			end
 			if t.TextSize ~= px then
 				t.TextSize = px
 			end
@@ -947,6 +1140,7 @@ function Kit.UsePlainFont(root)
 	for _, t in ipairs(root:GetDescendants()) do
 		if t:IsA("TextLabel") or t:IsA("TextButton") or t:IsA("TextBox") then
 			t.Font = Enum.Font.GothamBold
+			Kit.sizeText(t)
 		end
 	end
 end
@@ -1097,19 +1291,18 @@ function Kit.step(now)
 	end
 end
 
--- a loose plate in a strong colour: soft corners and a faint light from above. Recolour it with Kit.slantColor.
+-- a plate in a strong colour, with the pixel bevel. Recolour it with Kit.slantColor.
 function Kit.slant(parent, props)
 	local f = Kit.make("Frame", { BackgroundColor3 = C.Red }, parent)
 	for k, v in pairs(props) do
 		f[k] = v
 	end
-	f:SetAttribute("Round", true)
-	Theme.Corner(f)
-	Kit.make("UIGradient", { Name = "Light", Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(206, 206, 218)) }, f)
+	f.BackgroundColor3 = Theme.Fill(f.BackgroundColor3)
+	Theme.Frame(f, { Kind = "Raised" })
 	return f
 end
 function Kit.slantColor(f, color, transparency)
-	f.BackgroundColor3 = color
+	f.BackgroundColor3 = Theme.Fill(color)
 	if transparency then
 		f.BackgroundTransparency = transparency
 	end

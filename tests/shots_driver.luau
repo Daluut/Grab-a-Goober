@@ -189,7 +189,12 @@ local function walk(o, rx, ry, rw, rh, map, clip, out)
 			if ch.ClipsDescendants then
 				cl = inter(clip, { sx, sy, sw, sh })
 			end
-			walk(ch, x, y, w, h, map, cl, out)
+			local up, low = 0, 0 -- (a button rises and sinks by its padding)
+			local pad = ch.ClassName == "TextButton" and ch:FindFirstChildOfClass("UIPadding")
+			if pad then
+				up, low = pad.PaddingTop.Offset, pad.PaddingBottom.Offset
+			end
+			walk(ch, x, y + up, w, h - up - low, map, cl, out)
 		end
 	end
 end

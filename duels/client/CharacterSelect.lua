@@ -166,11 +166,9 @@ function CharacterSelect.Build(router, stage)
 	local FEET = 0.93
 	for r = 0, 2 do
 		local f = Kit.make("Frame", { Name = "Glow" .. r, BackgroundColor3 = C.Red, BackgroundTransparency = 0.86 - r * 0.08, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, FEET + 0.008), Size = UDim2.fromScale(0.78 - r * 0.15, 0.05 - r * 0.013), ZIndex = 2 }, show)
-		Kit.make("UICorner", { CornerRadius = UDim.new(1, 0) }, f)
 		table.insert(self.Floor, f)
 	end
 	self.Rim = Kit.make("Frame", { Name = "Rim", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.45, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, FEET + 0.008), Size = UDim2.fromScale(0.36, 0.016), ZIndex = 2 }, show)
-	Kit.make("UICorner", { CornerRadius = UDim.new(1, 0) }, self.Rim)
 	table.insert(self.FloorBase, self.Rim)
 	self.Corners = {}
 	-- the fighter, big: the frame may be wider than the showcase (empty margins and long weapons reach past it)
@@ -201,7 +199,6 @@ function CharacterSelect.Build(router, stage)
 	self.Grid = grid
 	-- the pulsing outer glow of the pointed-at tile (one, moved to that tile)
 	self.Glow = Kit.make("Frame", { Name = "Glow", BackgroundColor3 = C.Red, BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = 2 }, grid)
-	Kit.make("UICorner", { CornerRadius = UDim.new(0, 13) }, self.Glow)
 	self.GlowScale = Kit.make("UIScale", { Scale = 1 }, self.Glow)
 	local function tilePos(n)
 		local c, r = (n - 1) % COLS, math.floor((n - 1) / COLS)
@@ -221,7 +218,6 @@ function CharacterSelect.Build(router, stage)
 			ZIndex = 1,
 		}, grid)
 		local edge = Kit.make("UIStroke", { Name = "Edge", Color = C.Plum, Thickness = 1 }, tile)
-		Kit.make("UICorner", { CornerRadius = UDim.new(0, 8) }, tile)
 		-- dark at the top, the fighter's colour at the bottom
 		Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(58, 60, 84)), ColorSequenceKeypoint.new(1, Color3.fromRGB(168, 170, 196)) }) }, tile)
 		local t = { Tile = tile, Edge = edge, Open = r ~= nil, Random = isRandom, Home = tilePos(n), Scale = Kit.make("UIScale", { Scale = 1 }, tile) }
@@ -230,7 +226,6 @@ function CharacterSelect.Build(router, stage)
 			t.Face.Fill = true -- head and a bit of the shoulders, filling the tile, the same for every fighter
 			t.Face.Still = true -- one frame, except on the pointed-at tile
 			t.Accent = Kit.make("Frame", { Name = "Accent", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.1, Position = UDim2.fromScale(0, 0.62), Size = UDim2.fromScale(1, 0.38), ZIndex = 2 }, tile)
-			Kit.make("UICorner", { CornerRadius = UDim.new(0, 8) }, t.Accent)
 			Kit.make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.6, 0.15), NumberSequenceKeypoint.new(1, 0) }) }, t.Accent)
 			t.NameTag = Kit.text(t.Accent, { Name = "NameTag", Text = r.Name, ZIndex = 3, Position = UDim2.fromScale(0.05, 0.5), Size = UDim2.fromScale(0.9, 0.4) })
 		elseif isRandom then
@@ -242,9 +237,7 @@ function CharacterSelect.Build(router, stage)
 		end
 		-- every tile but the pointed-at one is a little darker
 		t.Shade = Kit.make("Frame", { Name = "Shade", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 0.72, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 4 }, tile)
-		Kit.make("UICorner", { CornerRadius = UDim.new(0, 8) }, t.Shade)
 		t.Flash = Kit.make("Frame", { Name = "Flash", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4 }, tile)
-		Kit.make("UICorner", { CornerRadius = UDim.new(0, 8) }, t.Flash)
 		local p1 = Kit.make("Frame", { Name = "P1", BackgroundColor3 = C.Red, Visible = false, Position = UDim2.fromScale(0.05, 0.06), Size = UDim2.fromScale(0.28, 0.22), ZIndex = 5 }, tile)
 		Kit.text(p1, { Text = "P1", ZIndex = 6, Position = UDim2.fromScale(0.12, 0.15), Size = UDim2.fromScale(0.76, 0.7) })
 		t.Marker = p1
@@ -424,7 +417,6 @@ function CharacterSelect.Build(router, stage)
 		for i, h in ipairs(set) do
 			local kw = 0.035 + #h[1] * 0.018
 			local cap = Kit.make("Frame", { Name = "Cap" .. i, BackgroundColor3 = C.Plum, Position = UDim2.fromScale(x, 0.05), Size = UDim2.fromScale(kw, 0.9) }, hints)
-			Kit.make("UICorner", { CornerRadius = UDim.new(0, 6) }, cap)
 			Kit.text(cap, { Name = "K", Text = h[1], TextColor3 = C.Paper, Position = UDim2.fromScale(0.1, 0.24), Size = UDim2.fromScale(0.8, 0.52) })
 			local lw = 0.02 + #h[2] * 0.02
 			Kit.text(hints, { Name = "Do" .. i, Text = h[2], TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(x + kw + 0.015, 0.22), Size = UDim2.fromScale(lw, 0.56) })

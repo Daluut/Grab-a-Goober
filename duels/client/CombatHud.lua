@@ -67,27 +67,18 @@ local function stateOf(k)
 end
 CombatHud.StateOf = stateOf
 
--- THE LOOK: midnight boxes with soft corners and a hairline edge, clean bars, one colour per player
+-- THE LOOK: the palette's names for what the bars mean
 local PX = {
-	Black = Color3.fromRGB(10, 11, 22),
-	Panel = Color3.fromRGB(20, 22, 40),
-	Track = Color3.fromRGB(32, 35, 60),
-	White = Color3.fromRGB(245, 247, 255),
-	Grey = Color3.fromRGB(154, 162, 194),
-	Yellow = Color3.fromRGB(255, 200, 92),
-	Orange = Color3.fromRGB(255, 146, 60),
-	Red = Color3.fromRGB(240, 56, 76),
-	Ult = Color3.fromRGB(104, 208, 255),
+	Black = C.Ink, Panel = C.Coal, Track = Kit.Theme.Tone.WoodDark, White = C.Paper, Grey = C.Dim,
+	Full = C.Jade, Yellow = C.Gold, Orange = C.Ember, Red = C.Red, Ult = C.Cyan,
 }
 CombatHud.Pixel = PX
 
--- a midnight box with soft corners; returns it and its edge line
-local function softBox(parent, props, radius)
+-- a box in the pixel frame; returns it and its frame (SetEdge)
+local function softBox(parent, props)
 	props.BackgroundColor3 = props.BackgroundColor3 or PX.Panel
 	local f = Kit.make("Frame", props, parent)
-	Kit.make("UICorner", { CornerRadius = UDim.new(0, radius or 8) }, f)
-	local line = Kit.make("UIStroke", { Name = "Edge", Color = C.Plum, Thickness = 2 }, f)
-	return f, line
+	return f, Kit.Theme.Frame(f, { Kind = "Panel" })
 end
 
 local function buildSide(top, slot)
@@ -101,16 +92,14 @@ local function buildSide(top, slot)
 		AnchorPoint = Vector2.new(ax, 0),
 		Position = UDim2.fromScale(right and 1 or 0, 0.02),
 		Size = UDim2.fromScale(0.1, 0.9),
-		ClipsDescendants = true,
 	}, 12)
-	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, port)
 	s.Port, s.PortLine = port, portLine
+	-- (the face is cut off by the frame; the frame itself lies outside the box)
+	s.In = Kit.make("Frame", { Name = "In", BackgroundTransparency = 1, ClipsDescendants = true, Size = UDim2.fromScale(1, 1), ZIndex = 2 }, port)
 	s.PortScale = Kit.make("UIScale", { Scale = 1 }, port)
 	-- damage overlays: marks (strained+), red wash (hurt+), pulse (critical)
 	s.Wash = Kit.make("Frame", { Name = "Wash", BackgroundColor3 = C.Red, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4 }, port)
-	Kit.make("UICorner", { CornerRadius = UDim.new(0, 12) }, s.Wash)
 	s.Flash = Kit.make("Frame", { Name = "Flash", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5 }, port)
-	Kit.make("UICorner", { CornerRadius = UDim.new(0, 12) }, s.Flash)
 	s.Marks = {}
 	local marks = { { 0.22, 0.3 }, { 0.7, 0.42 }, { 0.35, 0.68 }, { 0.62, 0.2 } }
 	for i, pos in ipairs(marks) do
@@ -123,7 +112,6 @@ local function buildSide(top, slot)
 	end
 	-- a CPU opponent is always labelled CPU (a badge on its portrait)
 	s.CpuTag = Kit.text(port, { Name = "CpuTag", Text = "CPU", Visible = false, TextColor3 = C.Paper, BackgroundColor3 = C.Plum, BackgroundTransparency = 0, ZIndex = 7, AnchorPoint = Vector2.new(right and 0 or 1, 0), Position = UDim2.fromScale(right and 0.05 or 0.95, 0.05), Size = UDim2.fromScale(0.34, 0.16) })
-	Kit.make("UICorner", { CornerRadius = UDim.new(0, 5) }, s.CpuTag)
 	s.StateTag = Kit.text(port, { Name = "State", Text = "", TextColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 0.97), Size = UDim2.fromScale(0.9, 0.13), ZIndex = 6, TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	-- the name, over the health bar
 	local barX = 0.105
@@ -165,7 +153,7 @@ local function buildSide(top, slot)
 	local pos = UDim2.fromScale(right and 1 or 0, 0)
 	s.Drain = Kit.make("Frame", { Name = "Drain", BackgroundTransparency = 1, AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(1, 1) }, bar)
 	s.Fill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, BackgroundTransparency = 1, AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(1, 1) }, bar)
-	s.Slant = Kit.Theme.Meter(bar, { Right = right, Layers = 2, Track = PX.Panel, Edge = PX.Black, See = 0.15 })
+	s.Slant = Kit.Theme.Meter(bar, { Right = right, Layers = 2, Track = PX.Track, Slant = true })
 	-- KNOCKOUT: the bar's place shows damage percent (white > gold > red) and the lives left as lanterns
 	local ko = Kit.make("Frame", { Name = "Ko" .. slot, BackgroundTransparency = 1, Visible = false, AnchorPoint = Vector2.new(ax, 0), Position = UDim2.fromScale(right and 1 - barX or barX, 0), Size = UDim2.fromScale(0.335, 0.42) }, top)
 	s.Ko = ko
@@ -175,7 +163,6 @@ local function buildSide(top, slot)
 	for i = 1, DuelConfig.Knockout.Lives do
 		local l = Kit.make("Frame", { Name = "Life" .. i, BackgroundColor3 = C.Gold, AnchorPoint = Vector2.new(ax, 0.5), Position = UDim2.fromScale(right and 1 - (i - 1) * 0.1 or (i - 1) * 0.1, 0.5), Size = UDim2.fromScale(0.07, 0.5) }, ko)
 		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, l)
-		Kit.make("UICorner", { CornerRadius = UDim.new(1, 0) }, l)
 		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, l)
 		Kit.make("Frame", { Name = "Glow", BackgroundColor3 = Color3.new(1, 1, 0.85), Position = UDim2.fromScale(0.3, 0.25), Size = UDim2.fromScale(0.4, 0.4) }, l)
 		s.Lanterns[i] = l
@@ -191,18 +178,12 @@ local function buildSide(top, slot)
 	}, top)
 	s.MeterBox = meter
 	s.MeterFill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Cyan, BackgroundTransparency = 1, AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(0, 1) }, meter)
-	s.MeterSlant = Kit.Theme.Meter(meter, { Right = right, Track = PX.Panel, Edge = PX.Black, See = 0.15 })
-	s.MeterLine = s.MeterSlant.Track.Line
-	for i = 1, 3 do
-		Kit.make("Frame", { Name = "Seg", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.45, Position = UDim2.fromScale(i / 4, 0), Size = UDim2.new(0, 2, 1, 0), ZIndex = 3 }, meter)
-	end
-	s.MeterText = Kit.text(meter, { Name = "Label", Text = "", ZIndex = 4, Position = UDim2.fromScale(0, 0.1), Size = UDim2.fromScale(1, 0.8), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	s.MeterSlant = Kit.Theme.Meter(meter, { Right = right, Track = PX.Track, Chunks = 4 })
+	s.MeterText = Kit.text(meter, { Name = "Label", Text = "", ZIndex = 4, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.1), Size = UDim2.fromScale(1, 0.8), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	-- guard: a thin bar under the meter, shown only while it is not full
 	local guard = Kit.make("Frame", { Name = "Guard" .. slot, BackgroundColor3 = C.Ink, AnchorPoint = Vector2.new(ax, 0), Position = UDim2.fromScale(right and 1 - barX or barX, 0.71), Size = UDim2.fromScale(0.222, 0.035), Visible = false }, top)
-	Kit.make("UICorner", { CornerRadius = UDim.new(1, 0) }, guard)
 	s.Guard = guard
 	s.GuardFill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Cyan, AnchorPoint = anchor, Position = pos, Size = UDim2.fromScale(1, 1) }, guard)
-	Kit.make("UICorner", { CornerRadius = UDim.new(1, 0) }, s.GuardFill)
 	-- ability slots + ultimate key, beside the meter
 	s.Slots = {}
 	for i = 1, 3 do
@@ -216,9 +197,25 @@ local function buildSide(top, slot)
 		})
 		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, box)
 		local cd = Kit.make("Frame", { Name = "Cooldown", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), ZIndex = 4 }, box)
-		Kit.make("UICorner", { CornerRadius = UDim.new(0, 8) }, cd)
-		local key = Kit.text(box, { Name = "Key", Text = "", ZIndex = 5, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 1.1), Size = UDim2.fromScale(1.1, 0.27), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-		s.Slots[i] = { Box = box, Cd = cd, Key = key, Icon = nil, Kind = nil }
+		cd.BackgroundTransparency = 1 -- (the numbers; what is seen are the tiles below)
+		-- the cooldown: 16 dark tiles that go away one by one, clockwise from the top
+		local tiles = {}
+		for ty = 0, 3 do
+			for tx = 0, 3 do
+				local a = math.atan2(tx - 1.5, 1.5 - ty)
+				table.insert(tiles, { At = a < 0 and a + 2 * math.pi or a, F = Kit.make("Frame", { Name = "Tile", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, Visible = false, Position = UDim2.fromScale(tx / 4, ty / 4), Size = UDim2.fromScale(0.25, 0.25), ZIndex = 4 }, box) })
+			end
+		end
+		table.sort(tiles, function(a, b)
+			return a.At < b.At
+		end)
+		local left = Kit.text(box, { Name = "Left", Text = "", ZIndex = 5, Position = UDim2.fromScale(0, 0.2), Size = UDim2.fromScale(1, 0.55) })
+		Kit.make("UIStroke", { Color = C.Ink }, left)
+		local flash = Kit.make("Frame", { Name = "Flash", BackgroundColor3 = C.Paper, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 5 }, box)
+		-- its key, as a keycap on the lower edge
+		local key = Kit.text(box, { Name = "Key", Text = "", TextColor3 = C.Ink, BackgroundColor3 = C.Paper, BackgroundTransparency = 0, ZIndex = 6, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.85), Size = UDim2.fromScale(1.1, 0.3) })
+		Kit.Theme.Frame(key, { Kind = "Raised", Thin = true })
+		s.Slots[i] = { Box = box, Cd = cd, Key = key, Tiles = tiles, Left = left, Flash = flash, On = 0, Icon = nil, Kind = nil }
 	end
 	-- combo counter (beside the attacker's side, under the HUD)
 	s.Combo = Kit.make("Frame", { Name = "Combo" .. slot, BackgroundTransparency = 1, Visible = false, AnchorPoint = Vector2.new(ax, 0), Position = UDim2.fromScale(right and 0.985 or 0.015, 1.35), Size = UDim2.fromScale(0.2, 1.1) }, top)
@@ -241,9 +238,8 @@ function CombatHud.Build(hud)
 	sides = {}
 	-- the top strip keeps its shape on any screen: full width, height from the width
 	local top = Kit.make("Frame", { Name = "Top", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromScale(0.97, 0.2) }, hud)
-	Kit.make("UIAspectRatioConstraint", { AspectRatio = 9.5 }, top)
 	-- a dark plate behind the strip that fades downward, so the HUD reads over bright scenery
-	local plate = Kit.make("Frame", { Name = "Plate", ZIndex = 0, BackgroundColor3 = Color3.fromRGB(10, 11, 22), Position = UDim2.fromScale(-0.03, -0.15), Size = UDim2.fromScale(1.06, 1.45) }, top)
+	local plate = Kit.make("Frame", { Name = "Plate", ZIndex = 0, BackgroundColor3 = C.Ink, Position = UDim2.fromScale(-0.03, -0.15), Size = UDim2.fromScale(1.06, 1.45) }, top)
 	Kit.make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(0.55, 0.62), NumberSequenceKeypoint.new(1, 1) }) }, plate)
 	for slot = 1, 2 do
 		sides[slot] = buildSide(top, slot)
@@ -252,27 +248,28 @@ function CombatHud.Build(hud)
 	CombatHud.Partners = {}
 	for slot = 3, 4 do
 		local right = slot == 4
-		local f = Kit.make("Frame", { Name = "Partner" .. slot, Visible = false, BackgroundColor3 = Color3.fromRGB(10, 11, 22), BackgroundTransparency = 0.15, AnchorPoint = Vector2.new(right and 1 or 0, 0),
+		local f = Kit.make("Frame", { Name = "Partner" .. slot, Visible = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(right and 1 or 0, 0),
 			Position = UDim2.fromScale(right and 0.895 or 0.105, 1.04), Size = UDim2.fromScale(0.26, 0.36) }, top)
-		Kit.make("UICorner", { CornerRadius = UDim.new(0, 8) }, f)
 		local neon = Kit.playerColor(DuelConfig.TeamOf(slot))
 		Kit.make("Frame", { Name = "Rule", BackgroundColor3 = neon, BorderSizePixel = 0, AnchorPoint = Vector2.new(right and 1 or 0, 0), Position = UDim2.fromScale(right and 1 or 0, 0), Size = UDim2.fromScale(0.012, 1) }, f)
 		local name = Kit.text(f, { Name = "Who", Text = "", TextColor3 = neon, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.04, 0.08), Size = UDim2.fromScale(0.92, 0.38), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-		local back = Kit.make("Frame", { Name = "Back", BackgroundColor3 = Color3.fromRGB(36, 40, 66), BorderSizePixel = 0, Position = UDim2.fromScale(0.04, 0.56), Size = UDim2.fromScale(0.92, 0.3) }, f)
+		local back = Kit.make("Frame", { Name = "Back", BackgroundColor3 = PX.Track, BorderSizePixel = 0, Position = UDim2.fromScale(0.04, 0.56), Size = UDim2.fromScale(0.92, 0.3) }, f)
 		local fill = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = neon, BorderSizePixel = 0, AnchorPoint = Vector2.new(right and 1 or 0, 0), Position = UDim2.fromScale(right and 1 or 0, 0), Size = UDim2.fromScale(1, 1) }, back)
 		back.BackgroundTransparency, fill.BackgroundTransparency = 1, 1
-		local slant = Kit.Theme.Meter(back, { Right = right, Edge = Color3.fromRGB(10, 11, 22) })
-		local face = Kit.make("Frame", { Name = "Face", BackgroundColor3 = Color3.fromRGB(32, 35, 60), ClipsDescendants = true, AnchorPoint = Vector2.new(right and 0 or 1, 0), Position = UDim2.fromScale(right and 1.02 or -0.02, 0), Size = UDim2.fromScale(0.3, 1) }, f)
+		local slant = Kit.Theme.Meter(back, { Right = right })
+		local dot = Kit.make("Frame", { Name = "Ready", BackgroundColor3 = C.Gold, Visible = false }, f) -- their ultimate is ready
+		Kit.Theme.Frame(dot, { Kind = "Raised", Thin = true })
+		local face = Kit.make("Frame", { Name = "Face", BackgroundColor3 = C.Plum, ClipsDescendants = true, AnchorPoint = Vector2.new(right and 0 or 1, 0), Position = UDim2.fromScale(right and 1.02 or -0.02, 0), Size = UDim2.fromScale(0.3, 1) }, f)
 		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, face)
-		Kit.make("UICorner", { CornerRadius = UDim.new(0, 8) }, face)
-		Kit.make("UIStroke", { Color = neon, Thickness = 2 }, face)
+		Kit.make("UIStroke", { Color = C.Ink, Thickness = 6 }, face)
 		Kit.fixed(name)
-		CombatHud.Partners[slot] = { Frame = f, Who = name, Fill = fill, Slant = slant, Neon = neon, Face = face, Right = right }
+		CombatHud.Partners[slot] = { Frame = f, Who = name, Fill = fill, Slant = slant, Dot = dot, Neon = neon, Face = face, Right = right }
 	end
 	-- centre: timer, round pips, pause
-	local clock = softBox(top, { Name = "Clock", BackgroundTransparency = 0.08, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.02), Size = UDim2.fromScale(0.068, 0.6) }, 12)
+	local clock = softBox(top, { Name = "Clock", BackgroundTransparency = 0.08, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.02), Size = UDim2.fromScale(0.068, 0.6) })
 	timer = Kit.text(clock, { Pixel = true, Name = "Timer", Text = "--", TextColor3 = PX.White, Position = UDim2.fromScale(0.1, 0.1), Size = UDim2.fromScale(0.8, 0.54) })
 	CombatHud.RoundText = Kit.text(clock, { Name = "Round", Text = "", TextColor3 = PX.Grey, Position = UDim2.fromScale(0.08, 0.72), Size = UDim2.fromScale(0.84, 0.17) })
+	Kit.make("UIStroke", { Color = C.Ink }, CombatHud.RoundText)
 	Kit.fixed(timer, 2)
 	Kit.fixed(CombatHud.RoundText)
 	pips = {}
@@ -281,18 +278,16 @@ function CombatHud.Build(hud)
 		for i = 1, 2 do
 			local x = slot == 1 and (0.5 - 0.048 - (i - 1) * 0.014) or (0.5 + 0.048 + (i - 1) * 0.014)
 			local p = Kit.make("Frame", { Name = "Pip" .. slot .. "_" .. i, BackgroundColor3 = C.Ink, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(x, 0.06), Size = UDim2.fromScale(0.0095, 0.09) }, top)
-			Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, p)
-			Kit.make("UICorner", { CornerRadius = UDim.new(1, 0) }, p) -- a small lamp, lit gold when a round is won
-			Kit.make("UIStroke", { Name = "Ring", Color = C.Dim, Thickness = 2 }, p)
-			Kit.make("Frame", { Name = "Glow", BackgroundColor3 = PX.White, BackgroundTransparency = 0.3, Visible = false, Position = UDim2.fromScale(0.25, 0.2), Size = UDim2.fromScale(0.3, 0.3) }, p)
+			local ring = Kit.make("Frame", { Name = "Ring", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, p)
+			ring:SetAttribute("Pix", true)
+			Kit.Theme.Frame(p, { Kind = "Raised" }) -- a paper lantern, lit gold when a round is won
+			Kit.make("Frame", { Name = "Glow", BackgroundColor3 = PX.White, BackgroundTransparency = 0.3, Visible = false, Position = UDim2.fromScale(0.34, 0.28), Size = UDim2.fromScale(0.34, 0.45) }, p)
 			pips[slot][i] = p
 		end
 	end
 	local pause = Kit.make("TextButton", { Name = "Btn_PAUSE", Text = "", AutoButtonColor = true, BackgroundColor3 = PX.Panel, BackgroundTransparency = 0.08, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.71), Size = UDim2.fromScale(0.03, 0.29) }, top)
-	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, pause)
-	Kit.make("UICorner", { CornerRadius = UDim.new(0, 8) }, pause)
 	Kit.make("UIStroke", { Color = C.Plum, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, pause)
-	Kit.icon(pause, "Pause", PX.White, { Position = UDim2.fromScale(0.24, 0.24), Size = UDim2.fromScale(0.52, 0.52) })
+	Kit.icon(pause, "Pause", PX.White, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.7, 0.7) })
 	pause.Activated:Connect(function()
 		if pauseFn then
 			pauseFn()
@@ -300,7 +295,7 @@ function CombatHud.Build(hud)
 	end)
 	-- (no K.O. text here: the round-end banner in MatchScreens says K.O. with its thick black outline)
 	ko = true
-	tag = Kit.text(hud, {
+	tag = Kit.text(top, {
 		Name = "TrainingTag",
 		Text = "",
 		Visible = false,
@@ -311,11 +306,12 @@ function CombatHud.Build(hud)
 		TextStrokeTransparency = 0,
 		TextStrokeColor3 = C.Ink,
 	})
-	CombatHud.Keys = Kit.text(hud, {
+	CombatHud.Keys = Kit.text(top, {
 		Name = "Keys",
 		Text = "",
 		TextColor3 = C.Paper,
-		TextTransparency = 0.25,
+		TextStrokeTransparency = 0,
+		TextStrokeColor3 = C.Ink,
 		AnchorPoint = Vector2.new(0.5, 1),
 		Position = UDim2.new(0.5, 0, 1, -10),
 		Size = UDim2.new(0.7, 0, 0, 12),
@@ -376,7 +372,7 @@ local function setFighter(s, n, skin)
 	local P, sheet = portraitArt(n, skin)
 	if P then
 		if not s.Face then
-			s.Face = Kit.make("ImageLabel", { Name = "DrawnFace", BackgroundTransparency = 1, ResampleMode = Enum.ResamplerMode.Pixelated, Image = "rbxassetid://" .. tostring(sheet), Size = UDim2.fromScale(1, 1), ZIndex = 2 }, s.Port)
+			s.Face = Kit.make("ImageLabel", { Name = "DrawnFace", BackgroundTransparency = 1, ResampleMode = Enum.ResamplerMode.Pixelated, Image = "rbxassetid://" .. tostring(sheet), Size = UDim2.fromScale(1, 1), ZIndex = 2 }, s.In)
 		end
 		s.Face.Visible = true
 		s.Face.Image = "rbxassetid://" .. tostring(sheet)
@@ -392,7 +388,7 @@ local function setFighter(s, n, skin)
 	elseif s.Art then
 		FighterArt.Set(s.Art, n, skin)
 	else
-		s.Art = FighterArt.Sprite(s.Port, n, { Name = "Face", ZIndex = 2, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1) }, "bust", false)
+		s.Art = FighterArt.Sprite(s.In, n, { Name = "Face", ZIndex = 2, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1) }, "bust", false)
 		FighterArt.Set(s.Art, n, skin) -- (in their skin's colours)
 	end
 	if s.Art and not P then
@@ -402,7 +398,7 @@ local function setFighter(s, n, skin)
 	end
 	local r = DuelConfig.Roster[n]
 	local accent = r and r.Accent or C.Paper
-	s.PortLine.Color = Kit.playerColor(s.Slot)
+	s.PortLine.SetEdge(Kit.playerColor(s.Slot))
 	s.MeterFill.BackgroundColor3 = PX.Ult
 	-- ability icons for this kit
 	for i = 1, 3 do
@@ -412,12 +408,7 @@ local function setFighter(s, n, skin)
 			if sl.Icon then
 				sl.Icon:Destroy()
 			end
-			sl.Icon = Kit.icon(sl.Box, kind, i == 3 and C.Gold or accent, { Position = UDim2.fromScale(0.2, 0.2), Size = UDim2.fromScale(0.6, 0.6), ZIndex = 3 })
-			for _, px in ipairs(sl.Icon:GetChildren()) do
-				if px:IsA("GuiObject") then
-					px.ZIndex = 3
-				end
-			end
+			sl.Icon = Kit.icon(sl.Box, kind, i == 3 and C.Gold or accent, { Position = UDim2.fromScale(0.14, 0.08), Size = UDim2.fromScale(0.72, 0.72), ZIndex = 3 })
 			sl.Kind = kind
 		end
 	end
@@ -429,6 +420,27 @@ CombatHud.Calls = {
 	{ "PunishAt", "PUNISH!" }, { "ThrowAt", "GRAB!" }, { "TechAt", "BREAK!" }, { "FirstHitAt", "FIRST HIT!" },
 }
 local CALLS = CombatHud.Calls
+
+-- one ability's cooldown: share = how much of it is left. Touched only when a tile or the number changes
+local function coolSlot(sl, share, left)
+	sl.Cd.Size = UDim2.fromScale(1, share)
+	local on = math.ceil(share * #sl.Tiles - 1e-4)
+	if on ~= sl.On then
+		if on == 0 and sl.On > 0 then -- ready again
+			Kit.anim(0.25, function(t)
+				sl.Flash.BackgroundTransparency = Kit.flash(0.2 + 0.8 * t)
+			end)
+		end
+		sl.On = on
+		for i, tile in ipairs(sl.Tiles) do
+			tile.F.Visible = i > #sl.Tiles - on
+		end
+	end
+	local n = left > 0 and tostring(math.ceil(left)) or ""
+	if sl.Left.Text ~= n then
+		sl.Left.Text = n
+	end
+end
 
 local function stepSide(s, m, now, dt, tnow)
 	local n = m:GetAttribute("FighterId") or 1
@@ -479,10 +491,10 @@ local function stepSide(s, m, now, dt, tnow)
 	end
 	s.Fill.Size = UDim2.fromScale(s.Shown, 1)
 	s.Drain.Size = UDim2.fromScale(s.Trail, 1)
-	-- full health is yellow, then orange, then red; the last sliver blinks
-	local hot = k > 0.5 and PX.Yellow or (k > 0.25 and PX.Orange or PX.Red)
-	if k <= 0.15 and k > 0 and math.floor(now * 6) % 2 == 0 then
-		hot = PX.White
+	-- the bar heats up: green, gold, ember; under a quarter it is red and pulses
+	local hot = k > 0.5 and PX.Full or (k > 0.35 and PX.Yellow or (k > 0.25 and PX.Orange or PX.Red))
+	if k <= 0.25 and k > 0 and math.floor(now * 5) % 2 == 0 then
+		hot = PX.Orange
 	end
 	s.Fill.BackgroundColor3 = hot
 	s.Slant:Draw({ { s.Trail, PX.White }, { s.Shown, hot } })
@@ -535,17 +547,15 @@ local function stepSide(s, m, now, dt, tnow)
 	s.MeterFill.Size = UDim2.fromScale(s.Meter, 1)
 	local ready = meter >= 1
 	if ready and not s.Ready then
-		Kit.anim(0.4, function(t)
-			s.MeterLine.Thickness = 2 + 4 * (1 - t)
-		end)
+		PixelFx.Play(s.MeterBox, "Lantern", C.Gold, { Fps = 12, ZIndex = 6 }).Box.Size = UDim2.fromScale(0.3, 5)
 	end
 	s.Ready = ready
-	s.MeterText.Text = ready and (Kit.Compact() and "READY" or "ULTIMATE READY") or ""
+	s.MeterText.Text = ready and "READY" or ""
 	local blink = math.floor(now * 4) % 2 == 0
 	s.MeterText.TextColor3 = blink and PX.Yellow or PX.White
-	s.MeterFill.BackgroundColor3 = ready and (blink and PX.Yellow or PX.Red) or Kit.playerColor(s.Slot)
+	s.MeterFill.BackgroundColor3 = ready and PX.Yellow or PX.Ult
 	s.MeterSlant:Draw({ { s.Meter, s.MeterFill.BackgroundColor3 } })
-	s.MeterLine.Color = ready and PX.Yellow or PX.Black
+	s.MeterSlant:Edge(ready and blink and PX.Yellow or PX.Black)
 	-- guard
 	local gmax = CB.Guard.Max
 	local gk = math.clamp((m:GetAttribute("Guard") or gmax) / gmax, 0, 1)
@@ -575,9 +585,9 @@ local function stepSide(s, m, now, dt, tnow)
 		local name = Moves.Special(n, i)
 		local cdTotal = (Moves.Get(name) or {}).Cooldown or 1
 		local left = math.max(0, (m:GetAttribute("Cd" .. i) or 0) - tnow)
-		s.Slots[i].Cd.Size = UDim2.fromScale(1, math.clamp(left / cdTotal, 0, 1))
+		coolSlot(s.Slots[i], math.clamp(left / cdTotal, 0, 1), left)
 	end
-	s.Slots[3].Cd.Size = UDim2.fromScale(1, 1 - meter)
+	coolSlot(s.Slots[3], 1 - meter, 0)
 	-- combo counter
 	local combo = m:GetAttribute("Combo") or 0
 	local comboAge = tnow - (m:GetAttribute("ComboAt") or -math.huge)
@@ -649,9 +659,11 @@ function CombatHud.Step(now, dt)
 			end
 			pr.Art.Label.ImageColor3 = down and Color3.fromRGB(90, 80, 100) or Color3.new(1, 1, 1)
 			pr.Neon = Kit.playerColor(DuelConfig.TeamOf(slot))
-			pr.Who.Text = (f and f.Name or "") .. (m:GetAttribute("Partner") and "  CPU" or "") .. (down and "  DOWN" or "")
+			pr.Who.Text = (f and f.Name or "") .. (m:GetAttribute("Partner") and "  CPU" or "") .. (down and "  K.O." or "")
 			pr.Fill.Size = UDim2.fromScale(share, 1)
-			pr.Fill.BackgroundColor3 = share > 0.5 and pr.Neon or (share > 0.15 and Color3.fromRGB(255, 190, 60) or Color3.fromRGB(255, 50, 60))
+			pr.Fill.BackgroundColor3 = share > 0.5 and PX.Full or (share > 0.25 and PX.Yellow or PX.Red)
+			pr.Who.TextColor3 = down and C.Dim or C.Paper
+			pr.Dot.Visible = not down and (m:GetAttribute("Meter") or 0) >= CB.MeterMax
 			pr.Slant:Draw({ { share, pr.Fill.BackgroundColor3 } })
 		end
 	end
@@ -660,6 +672,11 @@ function CombatHud.Step(now, dt)
 		local m = bodyIn(shown(slot))
 		for _, o in ipairs({ s.Port, s.Bar, s.MeterBox, s.Name, s.Slots[1].Box, s.Slots[2].Box, s.Slots[3].Box }) do
 			o.Visible = m ~= nil
+		end
+		-- (abilities: only your own, in your corner; a touch screen has them on its buttons)
+		local own = m ~= nil and m == mine and not Kit.TouchOnly()
+		for i = 1, 3 do
+			s.Slots[i].Box.Visible = own
 		end
 		if m then
 			stepSide(s, m, now, dt, tnow)
@@ -699,7 +716,6 @@ function CombatHud.Step(now, dt)
 				end
 				p:SetAttribute("Lit", i <= wins)
 				p.BackgroundColor3 = i <= wins and PX.Yellow or PX.Track
-				p.Ring.Color = PX.Black
 				p.Glow.Visible = i <= wins
 			end
 		end
