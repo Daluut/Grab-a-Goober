@@ -82,6 +82,7 @@ return {
 	},
 	Scrap = { Each = 4, From = 5, Size = 4, Life = 0.24 }, -- SCRAP TITAN: pieces each beat, from how far, seconds to arrive
 	Shot = { Every = 0.045, Life = 0.28, Size = 2, Drift = 1.5 }, -- a projectile's trail: a pixel each Every seconds
+	Thread = { Step = 0.3, Size = 2, Life = 0.34, Most = 12 }, -- a string behind a projectile: a pixel each Step studs, seconds it stays
 	-- the arena answers: seconds, and how strong
 	Arena = { Sway = 1.4, SwayPx = 2, Heavy = 0.6, Ko = 1, Ult = 1, UltEmbers = 18, EmberTime = 3.2 },
 }

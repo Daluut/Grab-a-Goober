@@ -471,6 +471,12 @@ Fx.UltLooks = {
 	Wing = { { "SlashDown", UC.Gold, 0, 0.8, 2, 18 }, { "Feathers", UC.Cream, 0, 0.6, 2, 11 } },
 	DawnCut = { { "SlashDown", UC.Gold, 0, 0.6, 2, 18 }, { "Feathers", UC.Cream, 0, 0.6, 1, 14 } },
 	Dawn = { { "Sunrise", UC.Gold, 0, 0, 3, 7, true }, { "Feathers", UC.Cream, 0, 1.4, 3, 8 }, { "Crack", UC.Earth, 0, 0.6, 2, 14, true } },
+	-- the red thread: a thin first cut, the late one with the cut threads flying off it, and his ultimate's
+	ThinCut = { { "Streak", UC.Red, 0, 0.6, 1, 24 }, { "Slash", UC.Red, 0, 0.6, 1, 24 } },
+	LateCut = { { "XSlash", UC.Red, 0, 0.6, 2, 18 }, { "Feathers", UC.Red, 0, 0.6, 1, 14 } },
+	RedRise = { { "SlashUp", UC.Red, 0, 0.8, 2, 20 } },
+	RedFall = { { "SlashDown", UC.Red, 0, 0.6, 2, 20 } },
+	OneBreath = { { "SlashBig", UC.Red, 0, 0.6, 3, 16 }, { "Feathers", UC.Red, 0, 0.8, 3, 9 }, { "Ring", UC.Silver, 0, 0.6, 1, 18 } },
 	-- the abilities'
 	Roar = { { "Ring", UC.Ice, 0, 0.6, 2, 18 }, { "Puff", UC.Silver, 0, 0, 1, 16 } },
 	PalmPink = { { "Hand", UC.Pink, 0, 0.6, 2, 14 }, { "Ring", UC.Pink, 0, 0.6, 1, 18 } },
@@ -482,7 +488,7 @@ Fx.UltShots = {
 	Knife = { "Knife", UC.Silver, 1, 20 }, KnifeBig = { "Knife", UC.Silver, 2, 20 },
 	Ink = { "Orb", UC.Ink, 2, 14 }, Blast = { "Bolt", UC.Elec, 2, 20 }, Charm = { "Orb", UC.Pink, 2, 14 },
 	Pulse = { "Bolt", UC.Elec, 1, 24 }, Seed = { "Seed", UC.Green, 1, 12 }, Lantern = { "Lantern", UC.Lamp, 1, 8 },
-	Gauntlet = { "Gauntlet", UC.Steam, 1, 20 },
+	Gauntlet = { "Gauntlet", UC.Steam, 1, 20 }, String = { "Seed", UC.Red, 1, 20, Thread = true }, -- (Thread: a line back to his hand)
 	IceWave = { "Spikes", UC.Ice, 1, 14, true }, Quake = { "Crack", UC.Earth, 2, 14, true },
 }
 -- the wind-up and follow-through cues (DuelConfig.Ultimates[..].Cues): { At, Fx, Time[, Ahead] } on the attacker.
@@ -526,7 +532,7 @@ Fx.CueLooks = {
 	Roar = { "Roar", UC.Ice, 0.6, 2, 16 }, Volts = { "Bolt", UC.Elec, 0.4, 1, 24 }, Beam = { "Beam", UC.Elec, 1, 2, 20 },
 	Leaves = { "Puff", UC.Green, -1.6, 1, 14 }, Embers = { "Burst", UC.Lamp, -1.8, 1, 18 }, VineHook = { "VineHook", UC.Leaf, 0.6, 1, 18 }, Arc = { "SlashUp", UC.Gold, 2.2, 2, 20 }, InkTrail = { "Streak", UC.Ink, 0, 1, 18 },
 	Ignite = { "Inferno", UC.Fire, 0.2, 1, 16 }, Blaze = { "Inferno", UC.Fire, 0.9, 3, 13 },
-	Feathers = { "Feathers", UC.Cream, 0.8, 2, 11 }, Lotus = { "Lotus", UC.Pink, 0.4, 2, 11 }, RedGlint = { "Burst", UC.Red, 0.6, 1, 12 }, Shadows = { "Puff", UC.Shadow, 0.2, 2, 14 },
+	Feathers = { "Feathers", UC.Cream, 0.8, 2, 11 }, Lotus = { "Lotus", UC.Pink, 0.4, 2, 11 }, RedGlint = { "Burst", UC.Red, 0.6, 1, 12 }, Click = { "Burst", UC.Silver, 0.2, 1, 20 }, Shadows = { "Puff", UC.Shadow, 0.2, 2, 14 },
 }
 local ONCE = { RedLine = true, Afterimage = true, Crack = true }
 for name in pairs(Fx.CueLooks) do
@@ -788,15 +794,21 @@ function Fx.Step(now, dt, views)
 				if look then
 					shape, col, scale, fps = look[1], look[2], look[3], look[4]
 				end
-				shotGuis[shot] = { Color = col, Next = 0, Board = FxPool.Play(shot.Position, shape, col, { Loop = true, Fps = fps, Scale = scale, Mirror = (shot:GetAttribute("Face") or 1) < 0 }) }
+				shotGuis[shot] = { Color = col, Next = 0, Thread = look and look.Thread, Board = FxPool.Play(shot.Position, shape, col, { Loop = true, Fps = fps, Scale = scale, Mirror = (shot:GetAttribute("Face") or 1) < 0 }) }
 			end
 			local g = shotGuis[shot] -- shots of other matches on the server are not ours to draw
 			if g then
+				if g.Thread then -- the string it pulls: a line of pixels that stays until it is plucked
+					local T, from = FxConfig.Thread, g.Last and g.Last.X or shot.Position.X
+					for n = 1, math.min(T.Most, math.floor(math.abs(shot.Position.X - from) / T.Step)) do
+						FxPool.Bit(Vector3.new(shot.Position.X - (shot.Position.X >= from and 1 or -1) * n * T.Step, shot.Position.Y, 0), T.Size, g.Color, 0, 0, 0, T.Life)
+					end
+				end
 				g.Last = shot.Position
 				if g.Board.Fx then
 					FxPool.Place(g.Board, shot.Position)
 				end
-				if now >= g.Next then -- its trail: single pixels it leaves behind, on a steady beat
+				if now >= g.Next and not g.Thread then -- its trail: single pixels it leaves behind, on a steady beat
 					local T = FxConfig.Shot
 					g.Next = now + T.Every
 					FxPool.Bit(shot.Position + Vector3.new(0, rng:NextNumber(-0.4, 0.4), 0), T.Size, g.Color, rng:NextNumber(-T.Drift, T.Drift), rng:NextNumber(-T.Drift, T.Drift), 0, T.Life)

@@ -63,12 +63,12 @@ function Moves.Cine(name)
 	local last = m.Steps[#m.Steps]
 	last = last.Hit or last.Shot or last.Roots
 	last = last.Then or last
-	local line = { Blows = {}, Beats = who.Beats }
+	local line = { Blows = {}, Beats = who.Beats, Wind = who.Wind or U.Wind }
 	local each = m.Damage * U.Share.Flurry / #who.Beats
 	for i, b in ipairs(who.Beats) do
 		table.insert(line.Blows, { At = U.Cut + b, Info = { Key = m.Key .. ":c" .. i, Look = who.Look, Damage = each, Knock = 0, HitStun = 2, NoKill = true, Held = true, UltStep = true, Unblockable = true, Meter = 0 } })
 	end
-	line.FinalAt = U.Cut + who.Beats[#who.Beats] + U.Wind
+	line.FinalAt = U.Cut + who.Beats[#who.Beats] + line.Wind
 	table.insert(line.Blows, { At = line.FinalAt, Info = { Key = m.Key .. ":final", Look = last.Look, Damage = m.Damage * (1 - U.Share.Open - U.Share.Flurry), Knock = math.max(last.Knock, 14), KnockUp = math.max(last.KnockUp or 0, 10), HitStun = last.HitStun, Final = true, Ultimate = true, UltStep = true, Unblockable = true, Meter = 0 } })
 	line.Len = line.FinalAt + U.Pose
 	cines[name] = line
@@ -100,7 +100,11 @@ function Moves.CineAge(name, t)
 		return m.Startup - 0.01 -- wound up, behind the cut-in
 	elseif t >= line.FinalAt then -- the last blow, then the ending
 		return steps[#steps].At + (t - line.FinalAt) * math.min(1, (DuelConfig.MoveTime(m) - steps[#steps].At) / U.Pose)
-	elseif t > line.FinalAt - U.Wind then
+	elseif t > line.FinalAt - line.Wind then
+		if line.Wind > U.Wind and steps[2] then -- a long pause before the last blow: all of what he does in between is seen
+			local from = steps[#steps - 1].At + 0.02
+			return from + (steps[#steps].At - 0.01 - from) * (1 - (line.FinalAt - t) / line.Wind)
+		end
 		return math.max(m.Startup, steps[#steps].At - 0.1)
 	end
 	-- the flurry: each beat shows one of the ultimate's own blows, wound up for the first half of the gap

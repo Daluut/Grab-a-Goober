@@ -282,7 +282,7 @@ function Sim:runMove(f, o)
 			f.Hits += 1
 			local step = m.Steps[f.Hits]
 			if step.Hit then
-				if self:inReach(f, o, step.Hit) then
+				if step.Hit.Marked and o.Act == "hurt" and math.abs(o.X - f.X) <= step.Hit.Reach or not step.Hit.Marked and self:inReach(f, o, step.Hit) then
 					self:land(f, o, step.Hit, step.Hit.Damage, step.Hit.Final)
 				end
 			elseif step.Land or (step.Zone and step.Zone.Hit) then -- (a landing or a trap: near enough, it hits)

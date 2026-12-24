@@ -29,6 +29,8 @@
 	    Wall  = { Ahead, Width, Height, Time, Hp }   solid: stops bodies and enemy shots
 	    Blink = { To = "Behind" | "Above" | "Back", Range, Dist, Rise }   moves the body in an instant
 	  Pull = studs on a Hit: a clean one drags them to this far in front (never past the attacker, never away)
+	  Marks / Marked: a clean Hit or Shot with Marks ties whoever it lands on; a later Hit with Marked lands on them
+	          wherever they are, unless they got out of it (or he was stopped) first, and on nobody else
 	  Slow = { Time, Mul } on a Hit or Zone: they walk and run at Mul of their speed
 	  Cpu = { Near, Far, Air, Threat }  when the CPU uses it: distance in studs; Air = the rival is in the air;
 	          Threat = in answer to an attack
@@ -250,15 +252,20 @@ Abilities.List = {
 			}, Cpu = { Near = 4, Far = 9 } },
 	},
 	TESSHIN = {
-		Q = { Name = "IAI FLASH", Kind = "Rush", Text = "One step, one cut, already past them", Sound = "Blade", Cooldown = 5,
-			Startup = 0.24, Active = 0.12, Recovery = 0.4, Drive = { { 0.24, 0.36, 8.5 } }, Cues = { { At = 0.24, Fx = "RedLine", Time = 0.2 } },
+		-- his cuts arrive late: he runs through them with a light one, and the real one opens when the sword clicks home
+		Q = { Name = "LATE CUT", Kind = "Rush", Text = "Cuts past them. It lands when the sword clicks", Sound = "Blade", Cooldown = 5,
+			Startup = 0.2, Active = 0.12, Recovery = 0.52, Drive = { { 0.1, 0.32, 8.4 } }, Cues = { { At = 0.2, Fx = "RedLine", Time = 0.2 }, { At = 0.6, Fx = "Click", Time = 0.1 } },
 			Steps = {
-				{ At = 0.24, Window = 0.12, Hit = { Reach = 3.8, Height = 3.4, Damage = 15, Knock = 7, KnockUp = 8, HitStun = 0.6, Look = "RedSlash" } },
+				{ At = 0.2, Window = 0.14, Hit = { Reach = 3.8, Height = 3.4, Damage = 4, HitStun = 0.56, Marks = true, Look = "ThinCut" } },
+				{ At = 0.6, Hit = { Reach = 7, Both = true, Marked = true, Damage = 11, Knock = 8, KnockUp = 8, HitStun = 0.55, Look = "LateCut" } },
 			}, Cpu = { Near = 1, Far = 9 } },
-		E = { Name = "THREAD CUT", Kind = "Counter", Text = "Waits. Cuts back at whoever swings", Sound = "Blade", Cooldown = 6,
-			Startup = 0.04, Active = 0.34, Recovery = 0.36, Show = { { 0, "special1", 1, 1 }, { 0.38, "special2", 3 } }, Cues = { { At = 0, Fx = "RedGlint", Time = 0.36 } },
-			Counter = { 0.02, 0.38, { Damage = 17, Knock = 12, KnockUp = 8, HitStun = 0.7, Look = "RedSlash" } },
-			Steps = {}, Cpu = { Near = 0, Far = 4, Threat = true } },
+		-- the thread on his sword: it ties whoever it meets, then one pluck of it cuts them and drags them in
+		E = { Name = "RED STRING", Kind = "Pull", Text = "Ties them with a thread, then plucks it", Sound = "Blade", Cooldown = 6,
+			Startup = 0.2, Active = 0.34, Recovery = 0.32, Cues = { { At = 0.04, Fx = "RedGlint", Time = 0.1 }, { At = 0.54, Fx = "Click", Time = 0.1 } },
+			Steps = {
+				{ At = 0.2, Shot = { Speed = 44, Range = 7.5, Radius = 0.6, Damage = 4, HitStun = 0.6, Marks = true, Look = "String" } },
+				{ At = 0.54, Hit = { Reach = 9, Marked = true, Damage = 10, Knock = 4, Pull = 2.6, HitStun = 0.5, Look = "LateCut" } },
+			}, Cpu = { Near = 2, Far = 7 } },
 	},
 	KAGE = {
 		Q = { Name = "SHADOW STEP", Kind = "Blink", Text = "Steps behind them and strikes", Sound = "Shadow", Cooldown = 4.5,

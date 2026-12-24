@@ -724,6 +724,9 @@ function Combat.AbilityHit(attacker, victim, face, info)
 	victim:SetAttribute("UltLook", info.Look or "")
 	victim:SetAttribute("UltLookAt", DuelConfig.Now())
 	land(attacker, victim, face, info)
+	if info.Marks and victim:GetAttribute("Action") == "hurt" then
+		st(attacker).Marked = { Who = victim, Token = st(attacker).Token }
+	end
 	if info.Launcher and victim:GetAttribute("Action") == "hurt" then
 		attacker:SetAttribute("LaunchedAt", DuelConfig.Now()) -- (their own machine lets them jump after it)
 	end

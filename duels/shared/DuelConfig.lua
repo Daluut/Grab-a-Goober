@@ -44,6 +44,7 @@ DuelConfig.Art = {
 		[17] = { Id = 116419239576426 }, -- pictures_17.png
 		[5] = { Id = 96961867586274 }, -- pictures_05.png
 		[12] = { Id = 90272992098934 }, -- pictures_12.png
+		[15] = { Id = 0 }, -- pictures_15.png (0 = not uploaded yet)
 	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
 	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded
@@ -69,7 +70,7 @@ DuelConfig.Art = {
 		[12] = { Sheets = { 115538975421698 }, New = { 133890838781185, 85614767114245, 92171916543063 } }, -- fighter_12_1.png; New: fighter_12_new_1.png to _3
 		[13] = { Sheets = { 108785176330268 }, New = { 77139972870281, 108399244852472, 76337154151763 } }, -- fighter_13_1.png; New: fighter_13_new_1.png to _3
 		[14] = { Sheets = { 132551208351972 } }, -- fighter_14_1.png
-		[15] = { Sheets = { 137678630625668 } }, -- fighter_15_1.png
+		[15] = { Sheets = { 137678630625668 }, New = { 0, 0, 0 } }, -- fighter_15_1.png; New: fighter_15_new_1.png to _3 (0 = not uploaded yet)
 		[16] = { Sheets = { 113173769286093 }, New = { 85396092896900, 115968439344831, 95623213700724 } }, -- fighter_16_1.png; New: fighter_16_new_1.png, _2, _3
 		[17] = { Sheets = { 110622931817872 }, New = { 115746151989052, 100159156503558, 105504157754288, 72574121044588 } }, -- fighter_17_1.png; New: fighter_17_new_1.png to _4
 	},
@@ -530,10 +531,15 @@ DuelConfig.Ultimates = {
 		Steps = {
 			{ At = 0.53, Shot = { Speed = 26, Range = 14, Radius = 1.2, Ground = true, Damage = 28, Knock = 14, KnockUp = 18, HitStun = 0.75, Final = true, Look = "Quake" } },
 		} },
-	TESSHIN = { Startup = 0.6, Active = 0.35, Recovery = 0.55, Drive = { { 0.6, 0.68, 5 } }, Stop = 1.7,
-		Cues = { { At = 0.65, Fx = "RedLine", Time = 0.35 } },
+	-- he kneels, the thread wakes, his eyes go red: three cuts, then he turns his back and puts the sword away.
+	-- The last one opens on the click
+	TESSHIN = { Startup = 0.5, Active = 1.2, Recovery = 0.6, Drive = { { 0.34, 0.5, 6 }, { 0.66, 0.74, 0.6 }, { 0.9, 0.98, 0.6 } }, Stop = 1.7,
+		Cues = { { At = 0.2, Fx = "RedGlint", Time = 0.1 }, { At = 0.46, Fx = "RedLine", Time = 0.2 }, { At = 1.54, Fx = "Click", Time = 0.1 } },
 		Steps = {
-			{ At = 0.65, Hit = { Reach = 4.6, Height = 3.6, Damage = 30, Knock = 14, KnockUp = 6, HitStun = 0.7, Final = true, Look = "RedSlash" } },
+			{ At = 0.5, Window = 0.1, Hit = { Reach = 4.4, Height = 4, Damage = 6, Knock = 1, HitStun = 0.5, Look = "RedSlash" } },
+			{ At = 0.74, Hit = { Reach = 4.2, Height = 5, Damage = 6, Knock = 1, HitStun = 0.5, Look = "RedRise" } },
+			{ At = 0.98, Hit = { Reach = 4.4, Height = 5, Damage = 6, Knock = 1, HitStun = 0.7, Look = "RedFall" } },
+			{ At = 1.54, Window = 0.1, Hit = { Reach = 6, Height = 5, Damage = 16, Knock = 14, KnockUp = 10, HitStun = 0.8, Final = true, Look = "OneBreath" } },
 		} },
 	KAGE = { Startup = 0.4, Active = 0.5, Recovery = 0.6, Drive = { { 0.4, 0.62, 6 } }, Stop = 1.7,
 		Cues = { { At = 0.4, Fx = "Afterimage", Time = 0.45 } },
@@ -602,7 +608,7 @@ DuelConfig.UltCine = {
 		AUREL = { Look = "DawnCut", Beats = { 0.1, 0.4, 0.7, 1.0 } }, -- four measured strokes on the wing
 		PIP = { Look = "Ink", Beats = { 0.05, 0.25, 0.4, 0.7, 0.8, 0.9, 1.0 } }, -- scribbles faster and faster
 		GRIMHOLD = { Look = "Quake", Beats = { 0.15, 0.65, 1.1 } }, -- the hammer on the anvil
-		TESSHIN = { Look = "RedSlash", Beats = { 0.5, 0.56, 0.62, 0.68, 0.74 } }, -- stillness, then all at once
+		TESSHIN = { Look = "ThinCut", Beats = { 0.1, 0.34, 0.58 }, Wind = 0.95 }, -- three cuts, then the silence while the sword goes home
 		KAGE = { Look = "ShadowSlash", Beats = { 0.05, 0.15, 0.25, 0.35, 0.6, 0.7, 0.8, 0.9 } }, -- twin blades
 		VESPER = { Look = "Knife", Beats = { 0.05, 0.13, 0.21, 0.5, 0.58, 0.66, 0.95, 1.03 } }, -- hands of cards
 	},
@@ -1069,7 +1075,7 @@ DuelConfig.Entrances = {
 		{ Anim = "walkA", Dur = 1.0, From = { X = 9 }, To = { X = 0 }, Rate = 0.7, Ease = "Linear" },
 		{ Anim = "Launch", Dur = 0.8, Rate = 0.8 },
 	} },
-	TESSHIN = { Say = "A blur, then perfectly still", Steps = {
+	TESSHIN = { Say = "Sits still, and cuts a falling leaf in two", Steps = {
 		{ Anim = "idleA", Dur = 0.35, From = { X = 16, A = 1 }, To = { X = 16, A = 1 } },
 		{ Anim = "dodge_forward", Dur = 0.16, From = { X = 16, A = 0 }, To = { X = 0 }, Ease = "Out" },
 		{ Anim = "crouch_idle", Dur = 0.75 },

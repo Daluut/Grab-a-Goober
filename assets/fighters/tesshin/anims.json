@@ -1,0 +1,6 @@
+{"crouch_down":{"durations":[0.03,0.04]},"knockback":{"durations":[0.08,0.14,0.14,0.11]},"grabbed":{"durations":[0.05,0.05,0.05]},"downed":{"durations":[0.1,0.16,0.2]},"defeat":{"durations":[0.2,0.12,0.14,0.3]},"grab_throw":{"impact":6},"grab_connect":{"durations":[0.05,0.1]},"timeover":{"durations":[0.45,0.4,0.4,0.5]},"taunt":{"durations":[0.2,0.3,0.4,0.3,0.25,0.12]},
+"light_1":{"impact":3},"light_2":{"impact":3},"light_3":{"impact":4},"heavy":{"impact":5},"launcher":{"impact":4},"low":{"impact":3},"sweep":{"impact":3},"air_light":{"impact":3},"air_heavy":{"impact":4},"dash_attack":{"impact":3},
+"ability_1":{"impact":3,"timed":true,"durations":[0.12,0.08,0.1,0.1,0.1,0.1,0.16,0.08],"events":{"3":["hit"],"7":["hit"]}},
+"ability_2":{"impact":3,"timed":true,"durations":[0.1,0.1,0.06,0.12,0.16,0.14,0.12,0.06],"events":{"3":["hit"],"6":["hit"]}},
+"ult_start":{"loop":false,"durations":[0.1,0.08,0.08,0.08,0.08,0.08]},"ult_loop":{"loop":false,"impact":8,"durations":[0.16,0.08,0.16,0.08,0.16,0.2,0.2,0.16],"events":{"1":["hit"],"3":["hit"],"5":["hit"],"8":["hit"]}},"ult_end":{"loop":false,"durations":[0.12,0.1,0.08,0.08,0.14,0.08]},
+"intro":{"durations":[0.3,0.3,0.16,0.34,0.26,0.24,0.16,0.14]}}

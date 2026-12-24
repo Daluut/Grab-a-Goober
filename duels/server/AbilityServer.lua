@@ -373,7 +373,7 @@ end
 function Ability.Run(model, face, token, m, name, charge)
 	local s = api.St(model)
 	local now = os.clock()
-	s.Counter, s.Armour, s.Hold = nil, nil, nil
+	s.Counter, s.Armour, s.Hold, s.Marked = nil, nil, nil, nil
 	if m.Armour then
 		s.Armour = { From = now + m.Armour[1], To = now + m.Armour[2], Hits = m.Armour[3], Token = token }
 	end
@@ -410,7 +410,14 @@ function Ability.Run(model, face, token, m, name, charge)
 				return -- interrupted: hit, countered or knocked out
 			end
 			local f = faceOf(model) -- (a blink may have turned them round)
-			if step.Hit then
+			if step.Hit and step.Hit.Marked then -- (only on the one his earlier blow tied, and only while they are still in it)
+				local k = s.Marked
+				local ra, rv = api.Root(model), k and k.Who.Parent and api.Root(k.Who)
+				if ra and rv and k.Token == token and api.Alive(k.Who) and k.Who:GetAttribute("Action") == "hurt" then
+					s.Marked = nil
+					api.Hit(model, k.Who, step.Hit.Both and ((rv.Position.X < ra.Position.X) and -1 or 1) or f, step.Hit)
+				end
+			elseif step.Hit then
 				local info = charged(step.Hit, charge or 0, m.Charge)
 				api.Strike(model, f, nil, info, 0, step.Window or 0.08, function(victim)
 					local ra, rv = api.Root(model), info.Both and api.Root(victim)

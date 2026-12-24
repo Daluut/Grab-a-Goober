@@ -105,6 +105,15 @@ RIG = {
         ],
         "eyes": [(62, 40, 69, 46), (76, 40, 80, 46)], "skin": (72, 44), "lash": (66, 38),
     },
+    "tesshin": {  # (from his stance, sword on the belt. Only the breath: head, and the ends of the headband a little after it)
+        "strip": ("tesshin_light_1.png", 1),
+        "parts": [
+            ("headband", lambda x, y: x < 45 and 36 <= y < 54, [("y", 1, 0.20, lambda x, y: 1), ("y", 1.3, 0.40, lambda x, y: ramp(x, 45, 34))]),
+            ("head", lambda x, y: y < 56, [("y", 1, 0.20, lambda x, y: 1)]),
+            ("body", lambda x, y: y < 112, [("y", 1, 0.0, lambda x, y: 1 if y < 90 else 0)]),
+        ],
+        "eyes": [(57, 39, 64, 45), (69, 39, 75, 45)], "skin": (66, 48), "lash": (61, 41),
+    },
     "odo": {  # (from the guard his second blow ends in. Only the breath; the dreadlocks a little after it, the staff stands still)
         "strip": ("odo_light_2.png", 6),
         "parts": [

@@ -208,10 +208,10 @@ ULT = {
         "ult_start": [("rise", 0, .45)],
         "ult_loop": [("J3", 2, .08), ("victory", 2, .37, "hit")],
         "ult_end": [("victory", 3, .3), ("J3", 6, .3)]},
-    "15_tesshin": {  # ONE BREATH: hand on the hilt, a pause, one draw cut
-        "ult_start": [("J2", 0, .25), ("J2", 1, .35)],
-        "ult_loop": [("J3", 2, .05), ("J3", 3, .3, "hit")],
-        "ult_end": [("J3", 5, .25), ("J3", 6, .3)]},
+    "15_tesshin": {  # ONE BREATH: three cuts, the sword away, and the last one on the click
+        "ult_start": [("J2", 0, .25), ("J2", 1, .25)],
+        "ult_loop": [("J1", 2, .24, "hit"), ("J2", 2, .24, "hit"), ("J3", 3, .24, "hit"), ("J3", 5, .32), ("J3", 6, .16, "hit")],
+        "ult_end": [("J3", 6, .6)]},
     "16_kage": {  # NIGHT WITHOUT MOON: shadow crouch, lunge, one crossing cut
         "ult_start": [("crouch_idle", 0, .4)],
         "ult_loop": [("dodge_forward", 1, .08), ("dodge_forward", 2, .08), ("J3", 2, .06), ("J3", 3, .28, "hit")],

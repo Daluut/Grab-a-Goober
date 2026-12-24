@@ -40,10 +40,44 @@ def green_page(im):
     return Image.fromarray(a.astype(np.uint8), "RGBA")
 
 
+def red_thread(im):
+    """"_green": "thread" = red drawn on the green page (a thread, the edge of a slash): red and green mixed is olive, so
+    what is a third red or more is red again, and what is only a thread is made a pixel wider, or it would not survive"""
+    a = np.array(im.convert("RGBA")).astype(int)
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    page = (g - np.maximum(r, b)) > 26
+    # (only beside the page, and with hardly any blue: skin, wood and a yellow spark are none of it)
+    mix = (r > 80) & (r > g * 0.45) & (np.minimum(r, g) - b > 34) & (g > r * 0.42) & (b < r * 0.4)
+    mix &= ~((r > 165) & (g > r * 0.75) & (g < r * 1.1)) & ndimage.binary_dilation(page, iterations=3)
+    a[mix, :3] = (214, 40, 36)
+    red = mix | ((r > 150) & (g < 95) & (b < 95))
+    thin = red & ~ndimage.binary_dilation(ndimage.binary_opening(red, np.ones((5, 5))), iterations=2)
+    lab, _ = ndimage.label(thin, np.ones((3, 3)))
+    thin &= np.isin(lab, np.flatnonzero(np.bincount(lab.ravel()) >= 14))
+    page = (a[..., 1] - np.maximum(a[..., 0], a[..., 2])) > 26
+    a[ndimage.binary_dilation(thin) & page, :3] = (214, 40, 36)
+    return Image.fromarray(a.astype(np.uint8), "RGBA")
+
+
+def dark_top(fr):
+    """"_hair": true = a light dot or two of page left in dark hair, over the face: hair again"""
+    p = np.array(fr)
+    solid, light = p[..., 3] > 0, (p[..., 3] > 0) & (p[..., :3].max(2) > 105)
+    skin = np.flatnonzero((light & (p[..., 0].astype(int) > p[..., 2].astype(int) + 40)).sum(1) >= 8)
+    lab, n = ndimage.label(light, np.ones((3, 3)))
+    for i in range(1, n + 1):
+        m = lab == i
+        ring = ndimage.binary_dilation(m, np.ones((3, 3))) & ~m & solid
+        if m.sum() <= 9 and len(skin) and np.nonzero(m)[0].max() < skin[0] and (p[ring][:, :3].max(1) < 90).mean() > 0.8:
+            around = p[ring][:, :3]
+            p[m, :3] = around[around.astype(int).sum(1).argsort()[len(around) // 2]]
+    return Image.fromarray(p, "RGBA")
+
+
 def cut(path, n, pal, zoom=1, feet=None, ice=None, floor=None, size=None, move=(), squeeze=(), cells=None, pockets=(), page=None, green=False):
     im = Image.open(path).convert("RGBA")
     if green:
-        im = green_page(im)
+        im = green_page(red_thread(im) if green == "thread" else im)
     a = np.array(im).astype(float)
     if (a[..., 3] == 255).all():
         # no transparency: a white page or a painted-in checkerboard. Clear the light greys reached from the edge,
@@ -480,6 +514,8 @@ def main(name, out=None):
                                      how.get("move", ()), how.get("squeeze", ()), how.get("cells"), how.get("pockets", ()), fix.get("_page"), fix.get("_green"))
         for anim, job in jobs.items():
             done[anim] = [slivers(fr) for fr in job.result()] if fix.get("_slivers") else job.result()
+            if fix.get("_hair"):
+                done[anim] = [dark_top(fr) for fr in done[anim]]
             if "_whites" in fix:
                 done[anim] = [whites(fr, fix["_whites"]) for fr in done[anim]]
             if "_pages" in fix:
@@ -505,6 +541,11 @@ def main(name, out=None):
         # (clear: the box is emptied first). SEIRYU's walk swapped the scroll to the other hand in one pose
         for at, other, k, x0, y0, x1, y1, dx, dy, clear in fix.get(anim, {}).get("paste", []):
             piece, fr = done[other][k - 1].crop((x0, y0, x1, y1)), frs[at - 1].copy()
+            if clear == "under":  # (behind what is drawn there: a scabbard at his back)
+                back = Image.new("RGBA", fr.size)
+                back.paste(piece, (x0 + dx, y0 + dy))
+                frs[at - 1] = Image.alpha_composite(back, fr)
+                continue
             if clear:
                 fr.paste((0, 0, 0, 0), (x0 + dx, y0 + dy, x1 + dx, y1 + dy))
             fr.paste(piece, (x0 + dx, y0 + dy), piece)

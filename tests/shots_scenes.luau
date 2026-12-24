@@ -1843,3 +1843,56 @@ scene("moments", function()
 	at("Draw", { Text = "DRAW", Sub = "NO ONE TAKES IT" }, { 1.5 })
 	gui:Destroy()
 end)
+
+scene("tesshin new moves", function() -- his new art as if it were uploaded, and what his moves leave behind
+	E.__VIEWPORT(1600, 900)
+	E.workspace.CurrentCamera.ViewportSize = E.Vector2.new(1600, 900)
+	local V2 = DuelConfig.Art.V2[15]
+	local was = V2.New
+	V2.New = V2.New[1] == 0 and { 980015, 980115, 980215 } or V2.New -- (made-up ids only until the real ones are set)
+	env.require(RS.Duels.SpriteSet).Reset()
+	go("Main")
+	E.__STEP(DuelConfig.PickCooldown)
+	send(p1, "VsCpu", 15, "Normal", 9, "LanternShrine")
+	local intro = 0
+	for _ = 1, 80 do
+		if mattr("DuelPhase") == "fight" then
+			break
+		end
+		E.__STEP(0.2)
+		if mattr("DuelPhase") == "intro" and DuelConfig.Now() - mattr("DuelPhaseAt") > DuelConfig.Rounds.VersusTime then
+			intro = (intro or 0) + 1
+			shot(string.format("98r_tesshin_intro_%02d", intro))
+		end
+	end
+	local me = p1.Character
+	local cpu = MMs.Cpu(MMs.Of(p1))
+	cpu:SetAttribute("FrozenUntil", DuelConfig.Now() + 6)
+	E.__STEP(1)
+	local r0, rc = me.HumanoidRootPart, cpu.HumanoidRootPart
+	local floor = r0.CFrame
+	for _, m in ipairs({ { "q", "Ability1", 14, 0.05 }, { "e", "Ability2", 14, 0.05 }, { "ult", "Ultimate", 26, 0.12 } }) do
+		for _, c in ipairs({ me, cpu }) do
+			c:SetAttribute("Health", c:GetAttribute("MaxHealth"))
+			c:SetAttribute("Meter", 0)
+		end
+		r0.CFrame = floor
+		cpu:SetAttribute("FrozenUntil", DuelConfig.Now() + 6)
+		rc.CFrame = floor + E.Vector3.new(m[1] == "e" and 6 or 2.8, 0, 0)
+		if m[1] == "ult" then
+			me:SetAttribute("Meter", DuelConfig.Combat.MeterMax)
+		end
+		E.__STEP(0.3)
+		InputS.Press(m[2])
+		E.__STEP(1 / 60) -- (a press is only remembered for 0.15 s)
+		InputS.Release(m[2])
+		cpu:SetAttribute("FrozenUntil", DuelConfig.Now() + 2) -- (the cast frees the dummy: it would dodge)
+		for k = 1, m[3] do
+			E.__STEP(m[1] == "ult" and k < 8 and 0.28 or m[4])
+			shot(string.format("98r_tesshin_%s_%02d", m[1], k))
+		end
+		E.__STEP(3)
+	end
+	V2.New = was
+	env.require(RS.Duels.SpriteSet).Reset()
+end)

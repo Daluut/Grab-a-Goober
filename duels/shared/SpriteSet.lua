@@ -355,7 +355,7 @@ function SpriteSet.CineFrame(set, name, t)
 			k = i
 		end
 	end
-	if k == #line.Beats and t > line.FinalAt - DuelConfig.UltCine.Wind * 0.6 then
+	if k == #line.Beats and t > line.FinalAt - line.Wind * 0.6 then
 		return fin, 1
 	end
 	return loop, k == 0 and math.max(loop.Flurry[1] - 1, 1) or loop.Flurry[(k - 1) % #loop.Flurry + 1]

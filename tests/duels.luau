@@ -3502,9 +3502,9 @@ do
 		DuelConfig.Art.V2[16] = nil
 		SpriteSet.Reset()
 	end
-	-- ODO, BRAKKA, AUREL, MARLO, PIP, VESPER, SEIRYU, RIME, TINK and GANTO: every animation drawn anew, all of it on once the sheets are uploaded
+	-- ODO, BRAKKA, AUREL, TESSHIN, MARLO, PIP, VESPER, SEIRYU, RIME, TINK and GANTO: every animation drawn anew, all of it on once the sheets are uploaded
 	SpriteSet.Sheet2.Fighters[3] = realThree -- (GANTO himself, not the made-up one)
-	for n, sheets in pairs({ [3] = 3, [4] = 3, [5] = 3, [6] = 4, [7] = 3, [9] = 4, [11] = 4, [12] = 3, [13] = 3, [17] = 4 }) do
+	for n, sheets in pairs({ [3] = 3, [4] = 3, [5] = 3, [6] = 4, [7] = 3, [9] = 4, [11] = 4, [12] = 3, [13] = 3, [15] = 3, [17] = 4 }) do
 		local who, zero, ids = DuelConfig.Roster[n].Name, table.create(sheets, 0), {}
 		for i = 1, sheets do ids[i] = 570 + i end
 		DuelConfig.Art.V2[n] = { Sheets = REAL_V2[n].Sheets, New = zero }
@@ -3529,6 +3529,7 @@ do
 		local blows = {
 			BRAKKA = { { set.Anims.ability_2 or set.Anims.special2, { 5, 6 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 7 }, U.Startup, U.Steps } },
 			AUREL = { { set.Anims.ability_2 or set.Anims.special2, { 5, 6 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 7 }, U.Startup, U.Steps } },
+			TESSHIN = { { set.Anims.ability_1 or set.Anims.special1, { 3, 7 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 3, 6 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 1, 3, 5, 8 }, U.Startup, U.Steps } },
 			ODO = { { set.Anims.ability_1 or set.Anims.special1, { 3 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 5 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 7 }, U.Startup, U.Steps } },
 			MARLO = { { set.Anims.ability_1 or set.Anims.special1, { 3 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 3, 6 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 7 }, U.Startup, U.Steps } },
 			PIP = { { set.Anims.ability_1 or set.Anims.special1, { 4 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 3 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 3 }, U.Startup, U.Steps } },
@@ -4648,7 +4649,7 @@ do
 	-- the brief's names, Q then E
 	local BRIEF = { VOLT = "OVERCLOCK|VISOR BEAM", GANTO = "TEMPLE RUSH|RISING PRAYER", ODO = "VINE HOOK|STAFF VAULT", BRAKKA = "FULL CARVE|SPARK DRAG", SEIRYU = "SCROLL SEAL|SAGE ASCENT",
 		MARLO = "FIRESTARTER|CURB SLIDE", NYX = "SIGNAL PULSE|STATIC HOP", LIN = "CHARM TOSS|LOTUS PALM", TINK = "PISTON PUNCH|ROCKET GAUNTLETS", AUREL = "SUNWING DIVE|FEATHER GUARD", PIP = "INKBLOT|CHAPTER RUSH",
-		GRIMHOLD = "SHOCKWAVE|ANVIL DROP", TESSHIN = "IAI FLASH|THREAD CUT", KAGE = "SHADOW STEP|TWIN RISE", VESPER = "KNIFE FAN|DUSK STEP" }
+		GRIMHOLD = "SHOCKWAVE|ANVIL DROP", TESSHIN = "LATE CUT|RED STRING", KAGE = "SHADOW STEP|TWIN RISE", VESPER = "KNIFE FAN|DUSK STEP" }
 	local named = true
 	for _, r in ipairs(DuelConfig.Roster) do
 		named = named and (BRIEF[r.Name] == nil or BRIEF[r.Name] == r.Kit.S1Name .. "|" .. r.Kit.S2Name)
@@ -4881,13 +4882,64 @@ do
 	check(me:GetAttribute("Health") == CB.MaxHealth, "CHARM TOSS eats the shot coming the other way")
 	E.__STEP(0.4)
 	check(lost() > 0, "and flies on")
-	fresh("TESSHIN", 6)
+	fresh("LIN", 6)
 	foe:SetAttribute("FighterId", ID.NYX)
 	CombatS.Special(foe, 1, -1)
 	E.__STEP(0.12)
 	CombatS.Special(me, 2, 1)
 	E.__STEP(0.2)
-	check(me:GetAttribute("Health") == CB.MaxHealth and (me:GetAttribute("CutAt") or 0) > 0, "THREAD CUT cuts a projectile out of the air")
+	check(me:GetAttribute("Health") == CB.MaxHealth and (me:GetAttribute("CutAt") or 0) > 0, "a counter cuts a projectile out of the air")
+	-- TESSHIN: his cuts land late, and only on the one they were meant for
+	do
+		local function late(gap, during, slot)
+			fresh("TESSHIN", gap)
+			CombatS.Special(me, slot, 1)
+			local first, name = nil, slot == 1 and "Q_TESSHIN" or "E_TESSHIN"
+			for _ = 1, 56 do
+				local age = DuelConfig.Now() - me:GetAttribute("ActionAt")
+				if me:GetAttribute("Action") == "attack" then
+					at(rme, hx(rme) + MovesS.Rush(name, age, nil) / 60)
+				end
+				E.__STEP(1 / 60)
+				if not first and DuelConfig.Now() - me:GetAttribute("ActionAt") >= 0.44 then
+					first = lost()
+					if during then during() end
+				end
+			end
+			return first, lost()
+		end
+		local a, b = late(2.6, nil, 1)
+		check(a >= 3 and a <= 6 and b - a >= 9 and hx(rme) > hx(rfoe), "LATE CUT: a light cut on the way past (" .. a .. "), the real one when the sword is home (" .. (b - a) .. ")")
+		check(rfoe.AssemblyLinearVelocity.X < 0 or hx(rfoe) < 2.6, "...and it throws them away from him")
+		a, b = late(2.6, function() CombatS.Setup(me) end, 1)
+		check(a > 0 and a == b, "LATE CUT: stopped before the click, the second cut never comes")
+		a, b = late(2.6, function() foe:SetAttribute("Action", "idle") end, 1)
+		check(a > 0 and a == b, "...nor on someone who got out of it")
+		a, b = late(-3, nil, 1)
+		check(b == 0, "...nor on someone the first cut missed")
+		a, b = late(6, nil, 2)
+		check(a >= 3 and a <= 6 and b - a >= 8, "RED STRING: ties them (" .. a .. "), then the pluck cuts (" .. (b - a) .. ")")
+		check(rfoe.AssemblyLinearVelocity.X < 0 or hx(rfoe) < 6, "...and drags them in")
+		a, b = late(12, nil, 2)
+		check(b == 0, "RED STRING only reaches so far, and plucking an empty string cuts nobody")
+		fresh("TESSHIN", 5)
+		foe:SetAttribute("Face", -1)
+		CombatS.Block(foe, true)
+		CombatS.Special(me, 2, 1)
+		E.__STEP(0.9)
+		check(lost() < 4, "RED STRING, blocked: nobody is tied and nothing follows (" .. lost() .. ")")
+		CombatS.Block(foe, false)
+		local line = MovesS.Cine("Ult_TESSHIN")
+		check(#line.Beats == 3 and line.Wind > DuelConfig.UltCine.Wind and line.Blows[4].Info.Look == "OneBreath" and line.Blows[4].Info.Final, "ONE BREATH: three cuts, a long silence, then the last one")
+		local u, prev, ok = DuelConfig.Ultimates.TESSHIN, 0, true
+		for t = line.FinalAt - line.Wind + 0.02, line.FinalAt - 0.02, 0.05 do
+			local age = MovesS.CineAge("Ult_TESSHIN", t)
+			ok = ok and age > prev and age > u.Steps[3].At and age < u.Steps[4].At
+			prev = age
+		end
+		check(ok and prev > u.Steps[4].At - 0.1, "...and in that silence he is seen turning away and putting the sword home")
+		check(MovesS.CineAge("Ult_TESSHIN", line.FinalAt) == u.Steps[4].At, "...the last cut opens on the click")
+	end
 	fresh("RIME", 12)
 	foe:SetAttribute("FighterId", ID.NYX)
 	CombatS.Special(me, 2, 1)
@@ -4905,7 +4957,7 @@ do
 	E.__STEP(1.4)
 	check(#zones() == 0, "it stands for two seconds")
 	-- COUNTERS
-	for _, who in ipairs({ "LIN", "TESSHIN" }) do
+	for _, who in ipairs({ "LIN" }) do
 		fresh(who, 2)
 		CombatS.Attack(foe, -1)
 		E.__STEP(0.02)
