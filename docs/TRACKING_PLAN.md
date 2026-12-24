@@ -20,7 +20,7 @@ Contents: 1 How it works, 2 Roblox's limits and what they changed, 3 Funnels, 4 
 | A funnel's fields count only from its first step | Fields are the ones known then |
 | An earlier step that was missed is filled in when a later one arrives | FIRST WIN is an event, not a step: it can come after the second match. A skipped tutorial looks finished in the first-visit funnel, so read `TutorialSkipped` beside it |
 | 120 requests a minute per server, plus 20 per player | At most 100 + 18 per player are sent. The rest waits a moment; coins and purchases go first |
-| 100 event names, 8,000 combinations of field words | 36 names. The largest list has 3,850 combinations |
+| 100 event names, 8,000 combinations of field words | 37 names. The largest list has 3,850 combinations |
 
 ## 3. Funnels (10)
 **S** = told by the screen, everything else by the server.
