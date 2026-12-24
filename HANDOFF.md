@@ -107,7 +107,7 @@ Order and state (each finished screen is one commit, pictures in `screenshots/`,
 - [x] on the new grid, first pass: settings, shop, battle pass, rank, leaderboards, profile, map select, credits, party, report; toasts and the party invite
 - [ ] matchmaking box, versus and round stamps, loading and title, blank-button scan, phone pass, regression pass, MORNING_REPORT.md
 - Open: `CombatHud.Hints` has no switch in SETTINGS yet, though DECISIONS.md names one. Small text to tidy: rank rewards, long player names
-- PAUSED for BRAKKA (the owner asked, December 24): prompts and reference pictures in `docs/prompts/`; his moves go in when the strips are back. Strips 1 to 10 of 33 are in
+- PAUSED for BRAKKA (the owner asked, December 24): prompts and reference pictures in `docs/prompts/`; his moves go in when the strips are back. Strips 1 to 30 of 33 are in
   `assets/duels/source/user/brakka` as sent; when importing: even out his size per strip, keep raised blades inside the cell, and use one GUARD (blade behind him) as the last pose
 How to build a screen: `Kit.canvas(stage, 640, 360)`, then `Kit.place(object, x, y, w, h)` in UI pixels. `docs/ui/mockups/` = the target.
 Not pushed yet (the owner's rule for this job).
