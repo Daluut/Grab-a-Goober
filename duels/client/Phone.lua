@@ -643,7 +643,6 @@ local function lay(S)
 		end
 		if it.E.Fit and it.FitFor ~= k then
 			it.FitFor = k
-			Kit.slantFit(o:FindFirstChild("Plate"), 0.35, 4)
 		end
 		if it.E.Wrap and not o.TextWrapped then -- (never off: Roblox stops scaling a label whose wrap is turned off)
 			o.TextWrapped = true

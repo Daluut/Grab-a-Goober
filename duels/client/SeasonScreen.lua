@@ -416,8 +416,8 @@ function SeasonScreen.Build(r, stage, remote)
 	for i = 1, 3 do -- a stepped glow behind and the boards under the fighter
 		Kit.make("Frame", { Name = "Glow", BackgroundColor3 = C.Gold, BackgroundTransparency = 0.95 - i * 0.03, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromScale(1.05 - i * 0.24, 0.98 - i * 0.2), ZIndex = 2 }, ui.Well)
 	end
-	Kit.make("Frame", { Name = "Floor", BackgroundColor3 = Kit.Wood, Position = UDim2.fromScale(0, 0.9), Size = UDim2.fromScale(1, 0.1), ZIndex = 2 }, ui.Well)
-	Kit.make("Frame", { Name = "Floor", BackgroundColor3 = Kit.Brass, Position = UDim2.fromScale(0, 0.89), Size = UDim2.fromScale(1, 0.012), ZIndex = 2 }, ui.Well)
+	Kit.make("Frame", { Name = "Floor", BackgroundColor3 = C.Navy, Position = UDim2.fromScale(0, 0.9), Size = UDim2.fromScale(1, 0.1), ZIndex = 2 }, ui.Well)
+	Kit.make("Frame", { Name = "Floor", BackgroundColor3 = C.Plum, Position = UDim2.fromScale(0, 0.89), Size = UDim2.fromScale(1, 0.012), ZIndex = 2 }, ui.Well)
 	ui.ItemName = Kit.text(pv, { Name = "ItemName", Text = "", TextWrapped = true, Position = UDim2.fromScale(0.04, 0.73), Size = UDim2.fromScale(0.92, 0.1) })
 	ui.Kind = Kit.text(pv, { Name = "Kind", Text = "", Position = UDim2.fromScale(0.03, 0.845), Size = UDim2.fromScale(0.94, 0.045) })
 	ui.State = Kit.text(pv, { Name = "State", Text = "", TextWrapped = true, Position = UDim2.fromScale(0.03, 0.905), Size = UDim2.fromScale(0.94, 0.07) })

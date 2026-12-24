@@ -642,7 +642,7 @@ end
 -- so nobody wins far more or less than half. Change a number, run the tool again. 1 = untouched
 DuelConfig.Trim = { KODI = 1.01, VOLT = 0.94, GANTO = 0.99, ODO = 1.15, BRAKKA = 0.93, SEIRYU = 0.85, MARLO = 1.06, NYX = 1.15, RIME = 1.15, LIN = 1.02, TINK = 1, AUREL = 0.97, PIP = 1.09, GRIMHOLD = 0.80, TESSHIN = 0.97, KAGE = 1.15, VESPER = 1.04 }
 DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as locked
-DuelConfig.RosterCols = 6
+DuelConfig.RosterCols = 9
 
 -- interface sounds (assets/duels/sfx/*.wav, made by tools/ui_sfx.py). 0 = not uploaded yet: silent
 DuelConfig.Sfx = { Hover = 128062630497183, Move = 108561024002096, Select = 136438113574230, Confirm = 72437118662549, Locked = 115003738913160, Wipe = 113516481560617, Back = 107362224004426,
@@ -873,17 +873,17 @@ DuelConfig.PlayerColors = {
 	Safe = { Color3.fromRGB(230, 159, 0), Color3.fromRGB(86, 180, 233) },
 }
 
-DuelConfig.Ui = {
-	Ink = Color3.fromRGB(20, 13, 28), -- the dark outline round everything
-	Coal = Color3.fromRGB(35, 22, 32), -- lacquer: panels
-	Navy = Color3.fromRGB(53, 34, 44), -- lighter lacquer: a button at rest
-	Plum = Color3.fromRGB(92, 50, 36), -- warm wood: a row or a slot
-	Blue = Color3.fromRGB(76, 140, 240),
-	Cyan = Color3.fromRGB(92, 232, 246),
-	Red = Color3.fromRGB(198, 47, 60), -- selected, and the seals
-	Gold = Color3.fromRGB(246, 196, 72),
-	Paper = Color3.fromRGB(246, 235, 210), -- cream type
-	Dim = Color3.fromRGB(185, 172, 148),
+DuelConfig.Ui = { -- midnight and one accent (the smooth look: Duels.Theme)
+	Ink = Color3.fromRGB(10, 11, 22), -- the deepest shade: behind everything, and dark type on a bright plate
+	Coal = Color3.fromRGB(20, 22, 40), -- panels
+	Navy = Color3.fromRGB(32, 35, 60), -- a button at rest, a row
+	Plum = Color3.fromRGB(58, 63, 102), -- a raised slot, a quiet edge
+	Blue = Color3.fromRGB(84, 132, 255),
+	Cyan = Color3.fromRGB(104, 208, 255),
+	Red = Color3.fromRGB(236, 54, 84), -- the accent: the main button, what is selected
+	Gold = Color3.fromRGB(255, 200, 92), -- rewards, coins, the best of something
+	Paper = Color3.fromRGB(245, 247, 255), -- type
+	Dim = Color3.fromRGB(154, 162, 194), -- quiet type
 }
 -- how long the interface moves for (seconds): nothing keeps a press waiting longer than Block
 DuelConfig.UiMotion = { Wipe = 0.25, Enter = 0.24, Stagger = 0.04, Press = 0.06, Block = 0.3 }

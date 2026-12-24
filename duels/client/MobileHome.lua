@@ -50,17 +50,14 @@ local function build(P, screen, router)
 			local h = (H - 146 - 4 - gap * 3) / 4
 			return 8 + n % 2 * ((w + gap) / 2), 146 + math.floor(n / 2) * (h + gap), (w - gap) / 2, h
 		end, press(i))
-		local chip = Kit.make("Frame", { Name = "Chip", BackgroundColor3 = o.Tint or C.Red, BackgroundTransparency = big and 1 or 0, ZIndex = 2 }, b)
+		local chip = Kit.make("Frame", { Name = "Chip", BackgroundColor3 = C.Coal, BackgroundTransparency = big and 1 or 0, ZIndex = 2 }, b)
 		P:Put(chip, function(_, H)
 			return big and 22 or 10, big and 14 or 6, big and 48 or 36, big and 48 or H - 12
 		end)
-		Kit.icon(chip, o.Icon, big and C.Paper or C.Ink, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(big and 1 or 0.75, big and 1 or 0.75), ZIndex = 2 })
-		local t = P:Text(b, { Name = "Label", Text = o.Label, TextColor3 = big and C.Gold or C.Paper, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 }, big and 40 or 14, function(W, H)
+		Kit.icon(chip, o.Icon, big and C.Paper or C.Gold, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(big and 1 or 0.75, big and 1 or 0.75), ZIndex = 2 })
+		P:Text(b, { Name = "Label", Text = o.Label, TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 }, big and 40 or 14, function(W, H)
 			return big and 88 or 50, 0, W - (big and 92 or 50), H
 		end)
-		if big then
-			Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, t)
-		end
 	end
 	local function right(y, h)
 		return function(W)

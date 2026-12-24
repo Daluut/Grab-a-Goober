@@ -95,29 +95,11 @@ function TouchControls.Layout(force)
 end
 
 -- THE PAD'S TWO SHAPES ------------------------------------------------------------------------------------------
--- a disc of n rows of pixels: a fill and a ring one pixel wide. -> { Fill = {...}, Rim = {...} }
-local function disc(parent, n, z)
-	local half, out = {}, { Fill = {}, Rim = {} }
-	for y = 1, n do
-		local dy = y - (n + 1) / 2
-		half[y] = math.floor(math.sqrt((n / 2) ^ 2 - dy * dy) + 0.3)
-	end
-	local function bar(list, x, y, w)
-		table.insert(list, Kit.make("Frame", { Name = "Px", Position = UDim2.fromScale(x / n, (y - 1) / n), Size = UDim2.fromScale(w / n, 1 / n), ZIndex = z }, parent))
-	end
-	for y = 1, n do
-		local h = half[y]
-		local inner = math.min(half[y - 1] or 0, half[y + 1] or 0, h - 1) -- (the ring closes over the steps)
-		local x = n / 2 - h
-		if inner <= 0 then
-			bar(out.Rim, x, y, 2 * h)
-		else
-			bar(out.Rim, x, y, h - inner)
-			bar(out.Fill, n / 2 - inner, y, 2 * inner)
-			bar(out.Rim, n / 2 + inner, y, h - inner)
-		end
-	end
-	return out
+-- a smooth disc: a fill and a ring round it. -> { Fill = frame, Rim = stroke }
+local function disc(parent, z)
+	local f = Kit.make("Frame", { Name = "Disc", BackgroundColor3 = C.Ink, Size = UDim2.fromScale(1, 1), ZIndex = z }, parent)
+	Kit.make("UICorner", { CornerRadius = UDim.new(1, 0) }, f)
+	return { Fill = f, Rim = Kit.make("UIStroke", { Name = "Rim", Color = C.Paper, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, f) }
 end
 
 -- the arrows: { action, icon, place in the pad }
@@ -129,12 +111,12 @@ local function buildPad(btn)
 	b.BackgroundTransparency = 1
 	btn.Ring.Enabled = false
 	local stick = Kit.make("Frame", { Name = "Stick", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2 }, b)
-	btn.Base = disc(stick, 30, 2)
+	btn.Base = disc(stick, 2)
 	for _, a in ipairs({ { "Left", 0.12, 0.5 }, { "Arrow", 0.88, 0.5 }, { "Down", 0.5, 0.88 } }) do
 		Kit.icon(stick, a[1], C.Dim, { Name = "Arrow" .. a[1], AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(a[2], a[3]), Size = UDim2.fromScale(0.12, 0.12), ZIndex = 3 })
 	end
 	btn.Knob = Kit.make("Frame", { Name = "Knob", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.46, 0.46), ZIndex = 4 }, stick)
-	btn.Top = disc(btn.Knob, 14, 4)
+	btn.Top = disc(btn.Knob, 4)
 	local keys = Kit.make("Frame", { Name = "Keys", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2 }, b)
 	btn.Keys = {}
 	for _, k in ipairs(KEYS) do
@@ -151,15 +133,10 @@ local function lookPad(btn)
 	local arrows = TouchControls.Arrows
 	btn.Stick.Visible, btn.KeyBox.Visible = not arrows, arrows
 	local ring = btn.Ring.Color
-	local function paint(list, color, clear)
-		for _, px in ipairs(list) do
-			px.BackgroundColor3, px.BackgroundTransparency = color, clear
-		end
-	end
-	paint(btn.Base.Fill, C.Ink, 1 - 0.6 * o)
-	paint(btn.Base.Rim, ring, on and 0 or 1 - o)
-	paint(btn.Top.Fill, on and C.Gold or C.Paper, on and 0 or 0.9 - 0.8 * o)
-	paint(btn.Top.Rim, C.Ink, 0.1)
+	btn.Base.Fill.BackgroundTransparency = 1 - 0.6 * o
+	btn.Base.Rim.Color, btn.Base.Rim.Transparency = ring, on and 0 or 1 - o
+	btn.Top.Fill.BackgroundColor3, btn.Top.Fill.BackgroundTransparency = on and C.Gold or C.Paper, on and 0 or 0.9 - 0.8 * o
+	btn.Top.Rim.Color, btn.Top.Rim.Transparency = C.Ink, 0.4
 	for a, k in pairs(btn.Keys) do
 		local down = btn.On[a] == true
 		k.F.BackgroundColor3 = down and C.Paper or C.Ink

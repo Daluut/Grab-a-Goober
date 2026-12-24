@@ -46,14 +46,15 @@ end
 
 -- the 8-bit palette the results share with the fight HUD
 local PX = {
-	Black = Color3.fromRGB(20, 13, 28),
-	Night = Color3.fromRGB(28, 18, 26),
-	Panel = Color3.fromRGB(35, 22, 32),
-	White = Color3.fromRGB(246, 235, 210),
-	Grey = Color3.fromRGB(185, 172, 148),
+	Black = Color3.fromRGB(10, 11, 22),
+	Night = Color3.fromRGB(14, 15, 28),
+	Panel = Color3.fromRGB(20, 22, 40),
+	White = Color3.fromRGB(245, 247, 255),
+	Grey = Color3.fromRGB(154, 162, 194),
 }
 
 local function bigText(parent, props)
+	props.Pixel = true
 	local t = Kit.text(parent, props)
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 5 }, t)
 	return t
@@ -102,7 +103,7 @@ function MatchScreens.Build(hud, r, remote)
 	local spot = Kit.make("Frame", { Name = "Spot", BackgroundTransparency = 1, Position = UDim2.fromScale(0.07, 0.3), Size = UDim2.fromScale(0.4, 0.6), ZIndex = 33 }, res)
 	ui.ResBeam = {}
 	for k = 0, 6 do
-		ui.ResBeam[k + 1] = Kit.make("Frame", { Name = "Beam" .. k, BackgroundColor3 = C.Red, BackgroundTransparency = 0.86 - k * 0.04, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, k / 7), Size = UDim2.fromScale(0.34 + k * 0.1, 1 / 7 + 0.002), ZIndex = 34 }, spot)
+		ui.ResBeam[k + 1] = Kit.make("Frame", { Name = "Beam" .. k, BackgroundColor3 = C.Red, BackgroundTransparency = 0.94 - k * 0.02, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, k / 7), Size = UDim2.fromScale(0.34 + k * 0.1, 1 / 7 + 0.002), ZIndex = 34 }, spot)
 	end
 	-- square rings pulsing out from behind the winner
 	local rings = Kit.make("Frame", { Name = "Rings", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.27, 0.6), Size = UDim2.fromScale(0.3, 0.5), ZIndex = 33 }, res)
@@ -139,8 +140,8 @@ function MatchScreens.Build(hud, r, remote)
 	local band = Kit.make("Frame", { Name = "Band", BackgroundColor3 = C.Red, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(1.2, 0.16), Rotation = -4, ZIndex = 44 }, res)
 	ui.ResBand = band
 	for k, y in ipairs({ 0, 1 }) do -- 8-bit trim: a black rule and a white rule along each edge
-		Kit.make("Frame", { Name = "Trim" .. k, BackgroundColor3 = PX.Black, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, y), Position = UDim2.fromScale(0, y), Size = UDim2.new(1, 0, 0, 6), ZIndex = 45 }, band)
-		Kit.make("Frame", { Name = "Rule" .. k, BackgroundColor3 = PX.White, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, y), Position = UDim2.new(0, 0, y, y == 0 and 9 or -9), Size = UDim2.new(1, 0, 0, 3), ZIndex = 45 }, band)
+		Kit.make("Frame", { Name = "Trim" .. k, BackgroundColor3 = PX.Black, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, y), Position = UDim2.fromScale(0, y), Size = UDim2.new(1, 0, 0, 2), ZIndex = 45 }, band)
+		Kit.make("Frame", { Name = "Rule" .. k, BackgroundColor3 = PX.White, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, y), Position = UDim2.new(0, 0, y, y == 0 and 6 or -6), Size = UDim2.new(1, 0, 0, 1), ZIndex = 45 }, band)
 	end
 	ui.ResBandEdge = Kit.make("Frame", { Name = "BandEdge", BackgroundColor3 = C.Gold, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.29), Size = UDim2.fromScale(1.2, 0.012), Rotation = -4, ZIndex = 44 }, res)
 	ui.ResWinner = bigText(res, { Name = "Winner", Text = "", TextColor3 = C.Paper, ZIndex = 46, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.185), Size = UDim2.fromScale(0.7, 0.09), Rotation = -4 })
@@ -148,7 +149,7 @@ function MatchScreens.Build(hud, r, remote)
 	-- the loser, small and dark at the podium's foot, and what the winner has to say
 	ui.ResLoser = Kit.make("Frame", { Name = "LoserBox", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.09, 0.845), Size = UDim2.fromScale(0.17, 0.26), ZIndex = 35 }, res)
 	local quote = Kit.make("Frame", { Name = "Quote", BackgroundColor3 = PX.Black, BackgroundTransparency = 0.1, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.27, 0.788), Size = UDim2.fromScale(0.46, 0.05), ZIndex = 47 }, res)
-	Kit.make("UIStroke", { Color = PX.White, Thickness = 2 }, quote)
+	Kit.make("UIStroke", { Color = C.Plum, Thickness = 1 }, quote)
 	ui.ResQuote = Kit.text(quote, { Name = "Line", Text = "", TextColor3 = C.Paper, ZIndex = 48, Position = UDim2.fromScale(0.03, 0.2), Size = UDim2.fromScale(0.94, 0.6) })
 	ui.ResQuoteBox = quote
 	-- MATCH STATS: an 8-bit framed table, each row with the fighter's face and a bar for their share of damage
@@ -167,7 +168,7 @@ function MatchScreens.Build(hud, r, remote)
 		ui.ResRows[row - 1] = Kit.make("Frame", { Name = "Win", BackgroundColor3 = C.Gold, BorderSizePixel = 0, Visible = false, Size = UDim2.fromScale(0.012, 1), ZIndex = 47 }, band2)
 		local face = Kit.make("Frame", { Name = "Face", BackgroundColor3 = PX.Black, BorderSizePixel = 0, ClipsDescendants = true, Position = UDim2.fromScale(0.02, 0.06), Size = UDim2.fromScale(0.1, 0.88), ZIndex = 46 }, band2)
 		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, face)
-		Kit.make("UIStroke", { Color = PX.White, Thickness = 2 }, face)
+		Kit.make("UIStroke", { Color = C.Plum, Thickness = 1 }, face)
 		ui.ResFaceBox[row - 1] = face
 		local track = Kit.make("Frame", { Name = "DmgTrack", BackgroundColor3 = PX.Black, BorderSizePixel = 0, Position = UDim2.fromScale(0.15, 0.84), Size = UDim2.fromScale(0.8, 0.1), ZIndex = 46 }, band2)
 		ui.ResDmgBar[row - 1] = Kit.make("Frame", { Name = "Fill", BackgroundColor3 = C.Gold, BorderSizePixel = 0, Size = UDim2.fromScale(0, 1), ZIndex = 47 }, track)

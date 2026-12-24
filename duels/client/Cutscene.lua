@@ -150,7 +150,7 @@ function DRAW.Box(e, _, v)
 end
 
 function BUILD.Text(p, d, z)
-	local t = Kit.text(p, { Name = d.Id or "Text", Text = "", ZIndex = z, TextXAlignment = d.Align and Enum.TextXAlignment[d.Align] or Enum.TextXAlignment.Center })
+	local t = Kit.text(p, { Pixel = true, Name = d.Id or "Text", Text = "", ZIndex = z, TextXAlignment = d.Align and Enum.TextXAlignment[d.Align] or Enum.TextXAlignment.Center })
 	Kit.fixed(t) -- (sized from its box: no TextScaled in a fight)
 	local e = { F = t, Line = Kit.make("UIStroke", { Color = C.Ink, Thickness = d.Stroke or 3 }, t) }
 	return e

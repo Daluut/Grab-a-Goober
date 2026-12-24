@@ -699,7 +699,7 @@ do
 	Menu.Current = "Game" -- (a menu would let go of every button)
 	Input.SetEnabled(true)
 	local L = TC.Buttons.Light
-	check(L.B:FindFirstChildOfClass("UICorner") == nil and L.B.Oct:FindFirstChild("Rim12") ~= nil and L.Ring and L.Icon and L.Label.Text == "LIGHT", "touch: an octagon LIGHT button with a ring, an icon and its name")
+	check(L.B:FindFirstChildOfClass("UICorner") ~= nil and L.Ring and L.Icon and L.Label.Text == "LIGHT", "touch: a round LIGHT button with a ring, an icon and its name")
 	local io = { UserInputType = E.Enum.UserInputType.Touch, KeyCode = E.Enum.KeyCode.Unknown, Position = E.Vector3.new(0, 0, 0) }
 	L.B.InputBegan:Fire(io)
 	E.__STEP(TouchConfig.SwipeWait + 0.05) -- (a press waits a moment for a swipe)
@@ -1668,7 +1668,7 @@ local nTiles = 0
 for _, c in ipairs(ss.Grid:GetChildren()) do
 	nTiles += c.Name:sub(1, 4) == "Tile" and 1 or 0
 end
-check(nTiles == DuelConfig.RosterSlots and DuelConfig.RosterSlots == 18 and DuelConfig.RosterCols == 6, "6 x 3 roster grid")
+check(nTiles == DuelConfig.RosterSlots and DuelConfig.RosterSlots == 18 and DuelConfig.RosterCols == 9, "9 x 2 roster grid")
 check(#DuelConfig.Roster == 17, "17 drawn fighters")
 check(ss.Grid:FindFirstChildOfClass("UIAspectRatioConstraint") and ss.Grid:FindFirstChildOfClass("UIAspectRatioConstraint").AspectRatio == DuelConfig.RosterCols / (math.ceil(DuelConfig.RosterSlots / DuelConfig.RosterCols) * 1.15), "roster tiles keep their shape (the grid keeps cols : rows x 1.15)")
 do -- SIZING: the grid takes the left column at every screen shape, with the mastery panel right under it
@@ -1706,7 +1706,7 @@ do -- KODI and RIME hold their pose on CHARACTERS (their idle rows shift the fee
 	E.__STEP(0.05)
 	check(rimeHeld and gantoIdles, "RIME stays in the pose; other fighters go back to idle after it")
 end
-check(ss.Info.NameClip.FighterName.Size.Y.Scale <= 0.6 and ss.Info.NameClip.FighterName.Position.X.Scale > 0, "the fighter's name sits inside its banner with room around it")
+check(ss.Story.NameClip.FighterName.Size.Y.Scale <= 0.6 and ss.Story.NameClip.FighterName.Position.X.Scale > 0, "the fighter's name sits inside its banner with room around it")
 check(ss.Info.ZIndex > ss.Showcase.ZIndex and ss.Grid.ZIndex > ss.Showcase.ZIndex and ss.Mastery.ZIndex > ss.Showcase.ZIndex and ss.Skins.ZIndex > ss.Showcase.ZIndex, "a big fighter goes under the roster and the info panel, never over the lore or a name")
 do -- Global ZIndex sorting (a script-made ScreenGui in Studio): nothing inside a panel may sit below the panel's fill
 	local under = nil
@@ -1732,7 +1732,7 @@ end
 check(ss.Info.FighterTitle.Position.Y.Scale + ss.Info.FighterTitle.Size.Y.Scale <= ss.Info.StyleKey.Position.Y.Scale + 1e-6, "fighter title sits above STYLE / DIFFICULTY")
 check(ss.Grid.Tile18:FindFirstChild("Q") ~= nil and ss.Grid.Tile17:FindFirstChild("Face") ~= nil and ss.Grid.Tile17.Diff.Pip1 ~= nil, "drawn fighters have faces and a difficulty pip, the spare slot is a \"?\" tile")
 check(ss.Grid.Tile1.Face.ImageRectSize.X == math.floor((DuelConfig.Art.Showcase > 0 and Sheet.Fighters[1].Show.Head.Size or Sheet.Fighters[1].Head.Size) * 1.15), "roster portraits crop the head (a little wider)")
-check(sel.Cursor == Menu.Chosen and ss.Info.NameClip.FighterName.Text == DuelConfig.Roster[Menu.Chosen].Name, "cursor starts on the chosen fighter")
+check(sel.Cursor == Menu.Chosen and ss.Story.NameClip.FighterName.Text == DuelConfig.Roster[Menu.Chosen].Name, "cursor starts on the chosen fighter")
 sel:OnKey(E.Enum.KeyCode.Right)
 E.__STEP(0.05)
 check(sel.Cursor == 2 and ss.Grid.Tile2.P1.Visible and not ss.Grid.Tile1.P1.Visible, "right moves the P1 marker")
@@ -1747,8 +1747,8 @@ do -- the showcase fighter fits the showcase with room above the head, and the g
 	local sel1 = sel.Fighter
 	check(sel1.NoSettle == true, "the showcase holds its winning pose, then idles (no rocking loop)")
 end
-check(ss.Info.NameClip.FighterName.Text == DuelConfig.Roster[2].Name and ss.Info.FighterStyle.Text == DuelConfig.Roster[2].Style, "info panel follows the cursor")
-check(ss.Info.NameClip.Size.X.Scale > 0.8, "name wipes into view")
+check(ss.Story.NameClip.FighterName.Text == DuelConfig.Roster[2].Name and ss.Info.FighterStyle.Text == DuelConfig.Roster[2].Style, "info panel follows the cursor")
+check(ss.Story.NameClip.Size.X.Scale > 0.8, "name wipes into view")
 check(ss.NameRoll.BigName.Text == DuelConfig.Roster[2].Name and ss.NameRoll.BigName2.Text == DuelConfig.Roster[2].Name and ss.NameRoll.BigName.TextTransparency == 0.9 and ss.NameRoll.BigName.Rotation == 0 and ss.Band.BackgroundColor3 == DuelConfig.Roster[2].Accent, "stage takes the fighter's name (huge, faint, upright, rolling) and colour")
 check(ss.Info.FighterBio.MaxVisibleGraphemes == -1 or ss.Info.FighterBio.MaxVisibleGraphemes > 20, "the lore is typing in")
 check(ss.Info.Wipe.Visible == false and ss.Info.Banner.BackgroundColor3 == DuelConfig.Roster[2].Accent, "the wipe is gone; the name banner takes the fighter's colour")
@@ -1786,8 +1786,8 @@ check(tot == 12 and DuelConfig.StatMul(5, "Power") > 1 and DuelConfig.StatMul(2,
 check(ss.Grid.Tile2.UIScale.Scale > 1.05 and ss.Grid.Tile1.UIScale.Scale < 1.01, "the highlighted tile pops forward")
 local SettingsScreenM = env.require(cfolder.SettingsScreen)
 check(ss.Header.Mode.Text:find("ROSTER", 1, true) ~= nil and not ss.Btn_CONFIRM.Visible and ss.Btn_FAVOURITE.Visible and not ss.Header.Mode.Text:find("SELECT", 1, true), "CHARACTERS is a gallery: no picking, a FAVOURITE button instead")
-check(ss.Showcase.Backdrop.BackgroundTransparency == 1 and not ss.Showcase:FindFirstChild("CornerH1") and ss.Showcase.Backdrop.Spot:FindFirstChild("Beam7") ~= nil, "the showcase is an open stage with a stepped spotlight (no box, no brackets)")
-check(ss.Showcase.Backdrop.Spot.Beam7.BackgroundColor3 == DuelConfig.Roster[sel.Cursor].Accent, "the spotlight takes the fighter's colour")
+check(ss.Showcase.Backdrop.BackgroundTransparency == 1 and not ss.Showcase:FindFirstChild("CornerH1") and ss.Showcase.Backdrop.Spot:FindFirstChild("Beam1") ~= nil, "the showcase is an open stage with a stepped spotlight (no box, no brackets)")
+check(ss.Showcase.Backdrop.Spot.Beam1.BackgroundColor3 == DuelConfig.Roster[sel.Cursor].Accent, "the spotlight takes the fighter's colour")
 do
 	sel.Enter = true
 	E.__STEP(0.03)
@@ -1797,13 +1797,12 @@ do
 end
 sel:OnKey(E.Enum.KeyCode.Down)
 E.__STEP(0.05)
-check(sel.Cursor == 8, "down moves a row (6 columns)")
-sel:OnKey(E.Enum.KeyCode.Down)
-for _ = 1, 4 do
+check(sel.Cursor == 11, "down moves a row (9 columns)")
+for _ = 1, 7 do
 	sel:OnKey(E.Enum.KeyCode.Right)
 end
 E.__STEP(0.3)
-check(sel.Cursor == 18 and ss.Showcase.Mystery.Visible and not ss.Showcase.Fighter.Visible and ss.Info.NameClip.FighterName.Text == "RANDOM", "the \"?\" tile shows a question mark, not a fake fighter")
+check(sel.Cursor == 18 and ss.Showcase.Mystery.Visible and not ss.Showcase.Fighter.Visible and ss.Story.NameClip.FighterName.Text == "RANDOM", "the \"?\" tile shows a question mark, not a fake fighter")
 sel:Confirm()
 check(not sel.Locked and not SettingsScreenM.IsFav(18) and sel.Cursor >= 1 and sel.Cursor <= #DuelConfig.Roster and Menu.Current == "Select", "the \"?\" tile lands on a random fighter (in the gallery: no pick, no star)")
 sel:SetCursor(18)
@@ -1920,8 +1919,8 @@ do
 	do -- the redesigned PLAY: the cursor starts on the last mode, the feature panel follows it, arrows move it
 		local ps = Menu.Screens.Play
 		local box = gui:FindFirstChild("Play").Stage.Box
-		check(Menu.PlayModes[ps.Cursor].Id == "Train" and box.Feature.Banner.ModeName.Text == "TRAINING", "PLAY opens on the mode you played last")
-		check(pb.Btn_TRAINING.EdgeTop.Visible and pb.Btn_TRAINING.Veil.BackgroundTransparency == 1 and pb.Btn_ARCADE.Veil.BackgroundTransparency > 0.3, "the cursor tile has a white edge, the others dim")
+		check(Menu.PlayModes[ps.Cursor].Id == "Train" and box.Feature.ModeName.Text == "TRAINING", "PLAY opens on the mode you played last")
+		check(pb.Btn_TRAINING.Plate.EdgeLine.Thickness > pb.Btn_ARCADE.Plate.EdgeLine.Thickness and pb.Btn_TRAINING.Veil.BackgroundTransparency == 1 and pb.Btn_ARCADE.Veil.BackgroundTransparency > 0.3, "the cursor tile has a white edge, the others dim")
 		check(pb.Btn_TRAINING.Position.Y.Offset == -4, "the cursor tile rises 4 px")
 		check(box.Feature.Info1.Text ~= "" and box.Feature.Tags.Chip1.T.Text == "SOLO" and box.Feature.ArtBox.Art_Train.Visible, "the feature panel shows the mode's lines, tags and icon")
 		do -- the snippet window
@@ -1966,7 +1965,7 @@ do
 		ps:OnKey(E.Enum.KeyCode.Left)
 		ps:OnKey(E.Enum.KeyCode.Right)
 		ps:SetCursor(5)
-		check(box.Feature.Banner.ModeName.Text == "ARCADE" and box.Btn_LEVEL.Label.TextTransparency > 0.3, "ARCADE does not use the CPU level: it is dimmed")
+		check(box.Feature.ModeName.Text == "ARCADE" and box.Btn_LEVEL.Label.TextTransparency > 0.3, "ARCADE does not use the CPU level: it is dimmed")
 		ps:OnKey(E.Enum.KeyCode.Down)
 		check(Menu.PlayModes[ps.Cursor].Row == 3, "down moves to the bottom row")
 		ps:OnKey(E.Enum.KeyCode.Right)
@@ -2691,11 +2690,10 @@ do -- the 8-bit look: flat palette, white-line frames, ten chunky blocks, no shr
 		end
 	end
 	for _, d in ipairs(hud.Top:GetDescendants()) do
-		scan += (d.Name == "Scanlines" or d:IsA("UIGradient")) and 1 or 0
+		scan += d.Name == "Scanlines" and 1 or 0
 	end
-	local lean = hud.Top.Bar1.Slant
-	check(shown == 0 and scan == 0 and hud.Top.Clock.BackgroundColor3 == P.Track and hud.Top.Plate.BackgroundTransparency == 1, "HUD: flat colours, a wooden clock, no strip, gradients or scanlines")
-	check(lean.Track1.Position.X.Offset > lean.Track4.Position.X.Offset and hud.Top.Bar2.Slant.Track1.Position.X.Offset < hud.Top.Bar2.Slant.Track4.Position.X.Offset, "HUD: the health bars are slanted, each leaning its own way")
+	check(shown == 0 and scan == 0 and hud.Top.Clock.BackgroundColor3 == P.Track and hud.Top.Clock:FindFirstChildOfClass("UICorner") ~= nil, "HUD: a rounded clock panel, no shrine fittings or scanlines")
+	check(hud.Top.Bar1:FindFirstChild("Slant") and hud.Top.Bar2:FindFirstChild("Slant"), "HUD: a health meter on each side")
 	check(hud.Top.Pip1_1:FindFirstChild("Cap0") ~= nil, "HUD: rounds won are round lanterns")
 	do -- the shared look
 		local Theme = env.require(cfolder.Theme)

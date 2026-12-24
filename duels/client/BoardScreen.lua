@@ -123,11 +123,10 @@ end
 
 function BoardScreen.Build(r, stage, remote)
 	router, net = r, remote
-	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.535), Size = UDim2.fromScale(0.92, 0.86) })
+	local box = Kit.panel(stage, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.54), Size = UDim2.fromScale(0.92, 0.84) })
 	Kit.headline(box, "LEADERBOARDS", "Trophy")
 	local function button(name, label, x, y, w, h, color, fn)
 		local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = true, BackgroundColor3 = color, Position = UDim2.fromScale(x, y), Size = UDim2.fromScale(w, h) }, box)
-		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
 		Kit.cap(Kit.text(b, { Name = "Label", Text = label, Position = UDim2.fromScale(0.06, 0.27), Size = UDim2.fromScale(0.88, 0.46) }), 22)
 		b.Activated:Connect(fn)
 		return b
@@ -135,34 +134,34 @@ function BoardScreen.Build(r, stage, remote)
 	ui.Tabs = {}
 	local n = #DuelConfig.Online.Boards
 	for i, b in ipairs(DuelConfig.Online.Boards) do
-		ui.Tabs[b.Id] = button("Tab_" .. b.Id, b.Name, 0.025 + (i - 1) * 0.95 / n, 0.03, 0.95 / n - 0.008, 0.105, C.Navy, function()
+		ui.Tabs[b.Id] = button("Tab_" .. b.Id, b.Name, 0.025 + (i - 1) * 0.95 / n, 0.03, 0.95 / n - 0.008, 0.085, C.Navy, function()
 			UISound.Play("Select")
 			ask(b.Id, BoardScreen.Friends)
 		end)
 	end
-	ui.World = button("Btn_WORLD", "WORLD", 0.025, 0.155, 0.16, 0.1, C.Red, function()
+	ui.World = button("Btn_WORLD", "WORLD", 0.025, 0.14, 0.16, 0.085, C.Red, function()
 		UISound.Play("Select")
 		ask(BoardScreen.Tab, false)
 	end)
-	ui.Mates = button("Btn_FRIENDS", "FRIENDS", 0.193, 0.155, 0.16, 0.1, C.Navy, function()
+	ui.Mates = button("Btn_FRIENDS", "FRIENDS", 0.193, 0.14, 0.16, 0.085, C.Navy, function()
 		UISound.Play("Select")
 		ask(BoardScreen.Tab, true)
 	end)
-	ui.Hide = button("Btn_HIDE", "HIDE ME", 0.815, 0.155, 0.16, 0.1, C.Coal, function()
+	ui.Hide = button("Btn_HIDE", "HIDE ME", 0.815, 0.14, 0.16, 0.085, C.Navy, function()
 		UISound.Play("Select")
 		net:FireServer("BoardHide", not BoardScreen.Hidden)
 	end)
-	ui.Mine = Kit.text(box, { Name = "Mine", Text = "", TextColor3 = C.Gold, Position = UDim2.fromScale(0.365, 0.185), Size = UDim2.fromScale(0.44, 0.04) })
+	ui.Mine = Kit.text(box, { Name = "Mine", Text = "", TextColor3 = C.Gold, Position = UDim2.fromScale(0.365, 0.163), Size = UDim2.fromScale(0.44, 0.04) })
 	-- the columns: where each one starts and how wide it is
 	local COL = { Rank = { 0.01, 0.085 }, Who = { 0.19, 0.3 }, Emblem = { 0.5, 0.07 }, Value = { 0.585, 0.11 }, Rate = { 0.705, 0.1 }, Main = { 0.815, 0.18 } }
-	local cols = Kit.make("Frame", { Name = "Cols", BackgroundTransparency = 1, Position = UDim2.fromScale(0.335, 0.275), Size = UDim2.fromScale(0.64, 0.027) }, box)
+	local cols = Kit.make("Frame", { Name = "Cols", BackgroundTransparency = 1, Position = UDim2.fromScale(0.335, 0.262), Size = UDim2.fromScale(0.64, 0.027) }, box)
 	for k, label in pairs({ Rank = "PLACE", Who = "PLAYER", Value = "", Rate = "WINS", Main = "FIGHTER" }) do
 		local t = Kit.text(cols, { Name = k, Text = label, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(COL[k][1], 0), Size = UDim2.fromScale(COL[k][2], 1) })
 		if k == "Value" then
 			ui.ValueHead = t
 		end
 	end
-	local list = Kit.make("Frame", { Name = "List", BackgroundTransparency = 1, Position = UDim2.fromScale(0.335, 0.315), Size = UDim2.fromScale(0.64, 0.525) }, box)
+	local list = Kit.make("Frame", { Name = "List", BackgroundTransparency = 1, Position = UDim2.fromScale(0.335, 0.305), Size = UDim2.fromScale(0.64, 0.56) }, box)
 	ui.Rows = {}
 	for i = 1, ROWS do
 		local f = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = C.Ink, BackgroundTransparency = i % 2 == 0 and 0.75 or 0.45, Position = UDim2.fromScale(0, (i - 1) / ROWS), Size = UDim2.fromScale(1, 0.94 / ROWS), Visible = false }, list)
@@ -180,31 +179,30 @@ function BoardScreen.Build(r, stage, remote)
 		ui.Rows[i] = row
 	end
 	-- THE PODIUM: the best three, as the fighter each plays most
-	local pod = Kit.make("Frame", { Name = "Podium", BackgroundTransparency = 1, Position = UDim2.fromScale(0.025, 0.275), Size = UDim2.fromScale(0.295, 0.565) }, box)
+	local pod = Kit.make("Frame", { Name = "Podium", BackgroundTransparency = 1, Position = UDim2.fromScale(0.025, 0.275), Size = UDim2.fromScale(0.295, 0.585) }, box)
 	ui.Podium = {}
 	for place, d in ipairs({ { 0.5, 0.4 }, { 0.17, 0.28 }, { 0.83, 0.2 } }) do
 		local col = MEDALS[place]
-		local blk = Kit.make("Frame", { Name = "Step" .. place, BackgroundColor3 = col:Lerp(C.Coal, 0.5), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(d[1], 1), Size = UDim2.fromScale(0.31, d[2]) }, pod)
-		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, blk)
-		Kit.make("Frame", { Name = "Lip", BackgroundColor3 = col, Size = UDim2.new(1, 0, 0, 5) }, blk)
+		local blk = Kit.make("Frame", { Name = "Step" .. place, BackgroundColor3 = col:Lerp(C.Navy, 0.72), AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(d[1], 1), Size = UDim2.fromScale(0.31, d[2]) }, pod)
+		Kit.make("Frame", { Name = "Lip", BackgroundColor3 = col, Size = UDim2.new(1, 0, 0, 3) }, blk)
 		Kit.text(blk, { Name = "Place", Text = tostring(place), TextColor3 = col, Position = UDim2.new(0.2, 0, 0, 12), Size = UDim2.new(0.6, 0, 0, 26) })
 		local who = Kit.text(blk, { Name = "Who", Text = "", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0.03, 0.95), Size = UDim2.new(0.94, 0, 0, 30), TextWrapped = true })
 		local art = FighterArt.Sprite(pod, place, { Name = "Art" .. place, Position = UDim2.fromScale(d[1], 1 - d[2]), Size = UDim2.fromScale(0.62, 0.6), ZIndex = 3 }, nil, false)
 		ui.Podium[place] = { F = blk, Who = who, Art = art }
 	end
 	ui.Empty = Kit.text(box, { Name = "Empty", Text = "", TextColor3 = C.Dim, TextWrapped = true, Position = UDim2.fromScale(0.4, 0.5), Size = UDim2.fromScale(0.5, 0.08) })
-	button("Btn_PREV", "<", 0.025, 0.86, 0.1, 0.115, C.Navy, function()
+	button("Btn_PREV", "<", 0.025, 0.885, 0.1, 0.085, C.Navy, function()
 		turn(-1)
 	end)
-	ui.PageText = Kit.text(box, { Name = "Page", Text = "", Position = UDim2.fromScale(0.13, 0.9), Size = UDim2.fromScale(0.1, 0.04) })
-	button("Btn_NEXT", ">", 0.235, 0.86, 0.1, 0.115, C.Navy, function()
+	ui.PageText = Kit.text(box, { Name = "Page", Text = "", Position = UDim2.fromScale(0.13, 0.907), Size = UDim2.fromScale(0.1, 0.04) })
+	button("Btn_NEXT", ">", 0.235, 0.885, 0.1, 0.085, C.Navy, function()
 		turn(1)
 	end)
-	button("Btn_RANKED", "RANKED", 0.5, 0.86, 0.23, 0.115, C.Plum, function()
+	button("Btn_RANKED", "RANKED", 0.5, 0.885, 0.23, 0.085, C.Plum, function()
 		UISound.Play("Select")
 		router.Go("Rank", "Boards")
 	end)
-	button("Btn_BACK", "BACK", 0.745, 0.86, 0.23, 0.115, C.Coal, function()
+	button("Btn_BACK", "BACK", 0.745, 0.885, 0.23, 0.085, C.Coal, function()
 		UISound.Play("Back")
 		router.Go("Profile")
 	end)

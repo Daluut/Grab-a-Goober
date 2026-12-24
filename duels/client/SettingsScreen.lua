@@ -225,7 +225,7 @@ function SettingsScreen.Build(router, stage, remote)
 		stripe(audio, i, 0.02 + (i - 1) * 0.108)
 		local m = {}
 		for k = 1, #LEVELS - 1 do
-			m[k] = Kit.make("Frame", { Name = "Level" .. k, BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.43 + (k - 1) * 0.055, 0.06 + (i - 1) * 0.108 - k * 0.008), Size = UDim2.fromScale(0.04, 0.035 + k * 0.016) }, audio)
+			m[k] = Kit.make("Frame", { Name = "Level" .. k, BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.43 + (k - 1) * 0.055, 0.048 + (i - 1) * 0.108), Size = UDim2.fromScale(0.045, 0.016) }, audio)
 		end
 		meters[v[1]] = m
 		Kit.text(audio, { Name = v[1] .. "Key", Text = v[2], TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.01, 0.035 + (i - 1) * 0.108), Size = UDim2.fromScale(0.4, 0.05) })

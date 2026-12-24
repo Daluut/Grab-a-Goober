@@ -124,7 +124,11 @@ local function walk(o, rx, ry, rw, rh, map, clip, out)
 				end
 			end
 			for _, s in ipairs(ch:GetChildren()) do
+				if s.ClassName == "UICorner" and s.CornerRadius then
+					e.r = s.CornerRadius.Scale * math.min(sw, sh) + s.CornerRadius.Offset * (sw / math.max(w, 1e-6))
+				end
 				if s.ClassName == "UIStroke" and (s.Enabled ~= false) then
+					e.border = tostring(s.ApplyStrokeMode):find("Border") ~= nil
 					e.stroke, e.strokeW, e.strokeT = col(s.Color), (s.Thickness or 1) * (sw / math.max(w, 1e-6)), s.Transparency or 0
 				end
 			end
@@ -144,7 +148,7 @@ local function walk(o, rx, ry, rw, rh, map, clip, out)
 				if txt and txt ~= "" and (ch.TextTransparency or 0) < 1 then
 					e.text = txt
 					e.tc = col(ch.TextColor3)
-					e.sans = ch:GetAttribute("Prose") or nil
+					e.face = ch:GetAttribute("Prose") and "prose" or ((ch:GetAttribute("Clean") or not ch:GetAttribute("Pixel")) and "ui") or nil
 					e.tT = ch.TextTransparency or 0
 					local okV, vis = pcall(function()
 						return ch.MaxVisibleGraphemes
@@ -163,11 +167,11 @@ local function walk(o, rx, ry, rw, rh, map, clip, out)
 					e.xa = ch.TextXAlignment and tostring(ch.TextXAlignment):match("[%w]+$") or "Center"
 					e.ya = ch.TextYAlignment and tostring(ch.TextYAlignment):match("[%w]+$") or "Center"
 					if (ch.TextStrokeTransparency or 1) < 1 then
-						e.tsC = col(ch.TextStrokeColor3)
+						e.tsC, e.tsW, e.tsT = col(ch.TextStrokeColor3), 1, ch.TextStrokeTransparency
 					end
 					for _, s in ipairs(ch:GetChildren()) do
-						if s.ClassName == "UIStroke" then
-							e.tsC = col(s.Color)
+						if s.ClassName == "UIStroke" and s.Enabled ~= false and not e.border then
+							e.tsC, e.tsW, e.tsT = col(s.Color), s.Thickness or 1, s.Transparency or 0
 							e.stroke = nil
 						end
 					end

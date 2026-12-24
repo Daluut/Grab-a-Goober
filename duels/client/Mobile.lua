@@ -56,7 +56,6 @@ end
 
 function Page:Button(parent, name, label, color, place, fn, size)
 	local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = false, BackgroundColor3 = color }, parent)
-	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
 	self:Put(b, place)
 	b.Activated:Connect(fn)
 	if label then

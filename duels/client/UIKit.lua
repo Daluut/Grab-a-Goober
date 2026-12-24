@@ -1,6 +1,7 @@
 --[[
 	UI KIT  (StarterPlayerScripts.Duels.UIKit)   - the shared look of every duel screen (UIEffects)
-	Hard-edged pixel panels (no rounded corners), the Press Start 2P pixel font, pixel icons drawn from small
+	Smooth panels (Duels.Theme), one clean typeface sized to its box by Kit.text, the pixel font for the game's own
+	voice (Kit.text with Pixel = true: the logo, fighter names, the clock, K.O.), pixel icons drawn from small
 	bitmaps (one Frame per pixel, so they stay razor sharp at any size), and a tiny animation runner.
 
 	Kit.make(class, props, parent)          Kit.text(parent, props)      Kit.panel(parent, props)
@@ -21,6 +22,11 @@ local C = Kit.C
 local okFace, PIXEL = pcall(function()
 	return Font.new("rbxasset://fonts/families/PressStart2P.json")
 end)
+-- the interface's typeface: Montserrat, heavy for labels, lighter for sentences (both ship with Roblox)
+local okUi, CLEAN, SOFT = pcall(function()
+	local family = "rbxasset://fonts/families/Montserrat.json"
+	return Font.new(family, Enum.FontWeight.ExtraBold), Font.new(family, Enum.FontWeight.SemiBold)
+end)
 
 function Kit.make(class, props, parent)
 	local o = Instance.new(class)
@@ -30,27 +36,61 @@ function Kit.make(class, props, parent)
 	for k, v in pairs(props) do
 		o[k] = v
 	end
+	if class == "UIStroke" and parent and parent:GetAttribute("Clean") and props.ApplyStrokeMode == nil then
+		o.Thickness, o.Transparency = 1, 0.55 -- (a heavy outline is for pixel type; clean type gets a hairline)
+	end
 	o.Parent = parent
 	return o
 end
 
+-- a label. Pixel = true: the pixel font. Otherwise the clean face, sized by Kit.sizeText to fill its box
 function Kit.text(parent, props)
-	local t = Kit.make("TextLabel", { BackgroundTransparency = 1, TextColor3 = C.Paper, TextScaled = true, Font = Kit.PlainFont and Enum.Font.GothamBold or Enum.Font.Arcade }, parent)
-	if okFace and PIXEL and not Kit.PlainFont then
-		pcall(function()
-			t.FontFace = PIXEL
-		end)
+	local pixel = props.Pixel == true
+	local t = Kit.make("TextLabel", { BackgroundTransparency = 1, TextColor3 = C.Paper, TextScaled = true, Font = (pixel and not Kit.PlainFont) and Enum.Font.Arcade or Enum.Font.GothamBold }, nil)
+	if pixel then
+		if okFace and PIXEL and not Kit.PlainFont then
+			pcall(function()
+				t.FontFace = PIXEL
+			end)
+		end
+		t:SetAttribute("Pixel", true)
+	else
+		if okUi and CLEAN then
+			pcall(function()
+				t.FontFace = CLEAN
+			end)
+		end
+		t:SetAttribute("Clean", true)
 	end
 	for k, v in pairs(props) do
-		t[k] = v
+		if k ~= "Pixel" then
+			t[k] = v
+		end
 	end
+	if not pixel and t.TextScaled then
+		t:SetAttribute("Sized", true)
+	end
+	t.Parent = parent
 	Kit.watchWords(t)
 	return t
 end
 
--- a sentence people read (a story, a note, a description): the plain readable font, not the pixel one
+-- a box people type in, in the same face
+function Kit.field(t)
+	pcall(function()
+		t.FontFace = CLEAN
+	end)
+	return t
+end
+
+-- a sentence people read (a story, a note, a description): the lighter weight
 function Kit.prose(parent, props)
-	local t = Kit.make("TextLabel", { BackgroundTransparency = 1, TextColor3 = C.Paper, TextScaled = true, TextWrapped = true, Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Left }, parent)
+	local t = Kit.make("TextLabel", { BackgroundTransparency = 1, TextColor3 = C.Paper, TextScaled = true, TextWrapped = true, Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left }, parent)
+	if okUi and SOFT then
+		pcall(function()
+			t.FontFace = SOFT
+		end)
+	end
 	for k, v in pairs(props) do
 		t[k] = v
 	end
@@ -59,42 +99,15 @@ function Kit.prose(parent, props)
 	return t
 end
 
--- a panel: lacquer in a wood frame with gold corners and a hard dark edge (Theme.Board)
+-- a panel: soft corners, a hairline edge (Theme.Board)
 function Kit.panel(parent, props)
-	local f = Kit.make("Frame", { BackgroundColor3 = C.Coal, BackgroundTransparency = 0.08 }, parent)
+	local f = Kit.make("Frame", { BackgroundColor3 = C.Coal, BackgroundTransparency = 0.06 }, parent)
 	for k, v in pairs(props) do
 		f[k] = v
 	end
-	Kit.make("UIStroke", { Name = "Edge", Color = C.Ink, Thickness = 2 }, f)
+	Kit.make("UIStroke", { Name = "Edge", Color = C.Ink, Thickness = 1 }, f)
 	Theme.Board(f)
 	return f
-end
-
--- in-fight fittings, matching the stages' gates and lanterns: lacquer red, old gold, dark wood
-Kit.Lacquer, Kit.LacquerDark, Kit.Brass, Kit.Wood = Color3.fromRGB(176, 40, 46), Color3.fromRGB(70, 14, 24), Color3.fromRGB(222, 182, 92), Color3.fromRGB(34, 20, 18)
-
--- dress a panel as a shrine plaque: a lacquered mat a few pixels larger behind it and brass studs on its
--- corners (both siblings, so a clipping panel does not cut them). Returns the mat.
-function Kit.shrine(f, pad)
-	pad = pad or 5
-	local mat = Kit.make("Frame", { Name = f.Name .. "Mat", BackgroundColor3 = Kit.Lacquer, AnchorPoint = f.AnchorPoint, Position = f.Position + UDim2.fromOffset(-pad + f.AnchorPoint.X * pad * 2, -pad + f.AnchorPoint.Y * pad * 2), Size = f.Size + UDim2.fromOffset(pad * 2, pad * 2), ZIndex = math.max(0, f.ZIndex - 1), Visible = f.Visible }, f.Parent)
-	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, mat)
-	Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Kit.Lacquer, Kit.LacquerDark) }, mat)
-	local ar = f:FindFirstChildOfClass("UIAspectRatioConstraint")
-	if ar then
-		Kit.make("UIAspectRatioConstraint", { AspectRatio = ar.AspectRatio }, mat)
-	end
-	for i, c in ipairs({ { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }) do
-		local st = Kit.make("Frame", { Name = "Stud" .. i, BackgroundColor3 = Kit.Brass, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(c[1], c[1] == 0 and pad or -pad, c[2], c[2] == 0 and pad or -pad), Size = UDim2.fromOffset(pad + 3, pad + 3), ZIndex = f.ZIndex + 2 }, mat)
-		Kit.make("UIStroke", { Color = C.Ink, Thickness = 1 }, st)
-	end
-	f:GetPropertyChangedSignal("Visible"):Connect(function()
-		mat.Visible = f.Visible
-	end)
-	f:GetPropertyChangedSignal("Position"):Connect(function() -- follows the panel's slide-ins
-		mat.Position = f.Position + UDim2.fromOffset(-pad + f.AnchorPoint.X * pad * 2, -pad + f.AnchorPoint.Y * pad * 2)
-	end)
-	return mat
 end
 
 -- the one header every panel screen uses: a pixel icon, the title, an optional dim line under it and an
@@ -129,8 +142,8 @@ end
 -- a title that hangs over the top edge of a big panel, on its red slab (phones have no room for it: Phone.lua
 -- puts "HeadTitle" and "HeadIcon" away)
 function Kit.headline(box, title, icon)
-	local ic = Kit.icon(box, icon, C.Gold, { Name = "HeadIcon", Position = UDim2.new(0, 34, 0, -34), Size = UDim2.fromOffset(28, 28), ZIndex = 3 })
-	local t = Kit.text(box, { Name = "HeadTitle", Text = title, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 74, 0, -32), Size = UDim2.fromOffset(#title * 24, 24), ZIndex = 3 })
+	local ic = Kit.icon(box, icon, C.Gold, { Name = "HeadIcon", Position = UDim2.new(0, 22, 0, -46), Size = UDim2.fromOffset(30, 30), ZIndex = 3 })
+	local t = Kit.text(box, { Name = "HeadTitle", Text = title, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 64, 0, -44), Size = UDim2.fromOffset(#title * 26, 26), ZIndex = 3 })
 	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, t)
 	return Theme.Hang(box, t, ic)
 end
@@ -598,6 +611,7 @@ function Kit.icon(parent, name, color, props)
 	end
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, box)
 	box:SetAttribute("Icon", name)
+	box:SetAttribute("Round", true)
 	local n = #bmp
 	for y, row in ipairs(bmp) do
 		for x = 1, #row do
@@ -661,7 +675,91 @@ Kit.ViewScale = 1
 local capped = setmetatable({}, { __mode = "k" })
 -- how wide one letter of its font is, as a share of the text size (the pixel font: every letter 1)
 local function letter(t)
-	return (t:GetAttribute("Prose") or Kit.PlainFont) and 0.72 or 1
+	return (not t:GetAttribute("Pixel") or Kit.PlainFont) and 0.66 or 1
+end
+
+Kit.CapGrow = 1.25
+-- THE CLEAN FACE, MEASURED. Its letters differ in width, so a label's size is worked out from the real widths
+-- (thousandths of the text size, characters 32 to 126) instead of TextScaled: the same everywhere, words are
+-- never broken, and a one-line label may fill its box's whole height (the letters are only 58% of the text size).
+local WIDE = { 239,247,379,599,531,736,617,199,303,303,372,500,232,318,232,340,562,332,491,495,574,498,532,518,549,532,232,232,500,500,500,490,850,645,631,599,678,551,527,632,661,278,457,617,500,783,661,694,605,694,607,531,521,645,628,971,605,568,557,319,340,319,500,410,492,515,570,495,573,527,333,578,571,257,263,555,257,857,571,546,570,570,363,449,367,568,509,784,508,509,456,340,258,340,500 }
+local function widthOf(s) -- in text sizes
+	local w = 0
+	for _, code in utf8.codes(s) do
+		w += WIDE[code - 31] or 700
+	end
+	return w / 1000
+end
+Kit.WidthOf = widthOf
+Kit.Grow = 1.36 -- how much taller than its box a one-line label's text size may be
+-- the size text gets in a w x h box, and in how many lines
+local function measure(text, w, h, most, tall)
+	local lines = {}
+	for line in string.gmatch(text .. "\n", "(.-)\n") do
+		table.insert(lines, line)
+	end
+	local widest = 0.001
+	for _, l in ipairs(lines) do
+		widest = math.max(widest, widthOf(l))
+	end
+	local grow = #lines == 1 and Kit.Grow or 1.1
+	local one = math.min(h * grow / #lines, w / widest, most)
+	-- more lines, when that makes the words bigger
+	local words = 0
+	for _ in string.gmatch(text, "%S+") do
+		words += 1
+	end
+	if words < 2 or #lines > 1 or h < 24 then
+		return one, #lines
+	end
+	local best, count = one, 1
+	local space = widthOf(" ")
+	for size = math.min(math.floor(h / 2.05), math.floor(most)), math.max(6, math.floor(one * (tall and 1 or 1.25)) + 1), -1 do
+		local n, at, fits = 1, 0, true
+		for word in string.gmatch(text, "%S+") do
+			local len = widthOf(word) * size
+			if len > w then
+				fits = false
+				break
+			end
+			if at > 0 and at + space * size + len > w then
+				n += 1
+				at = len
+			else
+				at += (at > 0 and space * size or 0) + len
+			end
+		end
+		if fits and n * size <= h then
+			best, count = size, n
+			break
+		end
+	end
+	return best, count
+end
+Kit.measure = measure
+Theme.WidthOf = function(t) -- how wide a label's words are drawn, in pixels
+	if t:GetAttribute("Pixel") then
+		return math.min(t.AbsoluteSize.Y, t.AbsoluteSize.X / math.max(1, #t.Text)) * #t.Text
+	end
+	return widthOf(t.Text) * (t.TextScaled and t.AbsoluteSize.Y or t.TextSize)
+end
+local function sizeClean(t, most)
+	local a = t.AbsoluteSize
+	if a.X <= 0 or a.Y <= 0 then
+		return
+	end
+	local size, lines = measure(t.Text, a.X, a.Y, most, t.TextWrapped and t:GetAttribute("Tall"))
+	size = math.max(Kit.LargeText and math.min(Kit.MinText, most) or 1, math.floor(size))
+	if t.TextScaled then
+		t.TextScaled = false
+	end
+	local wrap = lines > 1
+	if t.TextWrapped ~= wrap then
+		t.TextWrapped = wrap
+	end
+	if t.TextSize ~= size then
+		t.TextSize = size
+	end
 end
 local function sizeText(t)
 	local c = t:FindFirstChild("A11yText")
@@ -672,6 +770,10 @@ local function sizeText(t)
 		most = px
 	elseif cap then
 		most = math.max(math.floor(cap * Kit.ViewScale + 0.5), Kit.Compact() and 15 or 1)
+	end
+	if t:GetAttribute("Sized") then
+		sizeClean(t, (px or cap) and most * 1.2 or most)
+		return
 	end
 	-- WHOLE WORDS: scaled text always wraps, and Roblox breaks a word that is too long for the label over two lines:
 	-- the longest word has to fit on one
@@ -700,7 +802,7 @@ local function sizeText(t)
 end
 local function watchWords(t)
 	local function again()
-		if t.TextScaled then
+		if t.TextScaled or t:GetAttribute("Sized") then
 			sizeText(t)
 		end
 	end
@@ -711,6 +813,7 @@ end
 Kit.watchWords = watchWords
 -- cap one label (or every text under a frame) at px pixels tall on a 1080-high screen
 function Kit.cap(target, px)
+	px *= Kit.CapGrow -- (the caps were set for the pixel font: a clean letter is smaller at the same size)
 	local list = { target }
 	if not (target:IsA("TextLabel") or target:IsA("TextButton")) then
 		list = {}
@@ -775,11 +878,14 @@ function Kit.refit() -- (after a new layout: Phone.Step)
 end
 function Kit.fixed(t, longest)
 	t.TextScaled, t.TextWrapped = false, false
+	t:SetAttribute("Sized", nil)
+	local clean = not t:GetAttribute("Pixel")
 	local function fit()
 		local a = t.AbsoluteSize
 		if a.X > 0 and a.Y > 0 then
 			local n = longest or math.max(1, utf8.len(t.Text) or #t.Text)
-			local px = math.max(6, math.floor(math.min(a.Y, a.X / n)))
+			local px = clean and math.max(6, math.floor(math.min(a.Y * 1.25, a.X / (longest and n * 0.66 or math.max(0.3, widthOf(t.Text))))))
+				or math.max(6, math.floor(math.min(a.Y, a.X / n)))
 			if t.TextSize ~= px then
 				t.TextSize = px
 			end
@@ -970,6 +1076,8 @@ function Kit.anim(duration, fn, done)
 	return h
 end
 
+Theme.Anim = Kit.anim
+
 function Kit.step(now)
 	watchView()
 	for i = #running, 1, -1 do
@@ -989,67 +1097,21 @@ function Kit.step(now)
 	end
 end
 
--- a slanted pixel plate (a parallelogram leaning right, its two short sides drawn as pixel stairs): the frame
--- itself is the middle; "Stair" frames stick out left at the bottom and right at the top. lean = how far the
--- stairs reach, as a share of the frame's height (in pixels when the frame has a size; scale until then).
--- Returns the frame; recolour it (stairs too) with Kit.slantColor.
-function Kit.slant(parent, props, lean, steps)
+-- a loose plate in a strong colour: soft corners and a faint light from above. Recolour it with Kit.slantColor.
+function Kit.slant(parent, props)
 	local f = Kit.make("Frame", { BackgroundColor3 = C.Red }, parent)
 	for k, v in pairs(props) do
 		f[k] = v
 	end
-	steps = steps or 4
-	lean = lean or 0.5
-	for i = 1, steps do
-		-- left stairs: widest at the bottom row
-		Kit.make("Frame", { Name = "StairL" .. i, BackgroundColor3 = f.BackgroundColor3, BackgroundTransparency = f.BackgroundTransparency, BorderSizePixel = 0,
-			AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(0, 1 - (i - 1) / steps), Size = UDim2.new(0, 0, 1 / steps, 0), ZIndex = f.ZIndex }, f)
-		-- right stairs: widest at the top row
-		Kit.make("Frame", { Name = "StairR" .. i, BackgroundColor3 = f.BackgroundColor3, BackgroundTransparency = f.BackgroundTransparency, BorderSizePixel = 0,
-			Position = UDim2.fromScale(1, (i - 1) / steps), Size = UDim2.new(0, 0, 1 / steps, 0), ZIndex = f.ZIndex }, f)
-	end
-	-- its dark outline: a line along the top edge and one along the bottom
-	Kit.make("Frame", { Name = "LineT", BackgroundColor3 = C.Ink, BackgroundTransparency = f.BackgroundTransparency, Position = UDim2.new(0, 0, 0, -2), Size = UDim2.new(1, 0, 0, 2), ZIndex = f.ZIndex }, f)
-	Kit.make("Frame", { Name = "LineB", BackgroundColor3 = C.Ink, BackgroundTransparency = f.BackgroundTransparency, Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 2), ZIndex = f.ZIndex }, f)
-	Kit.slantFit(f, lean, steps)
+	f:SetAttribute("Round", true)
+	Theme.Corner(f)
+	Kit.make("UIGradient", { Name = "Light", Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(206, 206, 218)) }, f)
 	return f
 end
-
--- size the stairs of a slanted plate from its height on screen (call again when the screen size changes)
-function Kit.slantFit(f, lean, steps)
-	steps = steps or 4
-	lean = lean or 0.5
-	local h = f.AbsoluteSize.Y
-	local far = h > 0 and math.max(1, math.floor(h * lean + 0.5)) or 0
-	if f:FindFirstChild("LineT") then
-		f.LineT.Size = UDim2.new(1, far, 0, 2)
-		f.LineB.Position, f.LineB.Size = UDim2.new(0, -far, 1, 0), UDim2.new(1, far, 0, 2)
-	end
-	for i = 1, steps do
-		local reach = lean * (steps - i + 1) / steps
-		local px = h > 0 and math.max(1, math.floor(h * reach + 0.5)) or 0
-		local l, r = f:FindFirstChild("StairL" .. i), f:FindFirstChild("StairR" .. i)
-		if l then
-			l.Size = UDim2.new(0, px, 1 / steps, 0)
-		end
-		if r then
-			r.Size = UDim2.new(0, px, 1 / steps, 0)
-		end
-	end
-end
-
 function Kit.slantColor(f, color, transparency)
 	f.BackgroundColor3 = color
 	if transparency then
 		f.BackgroundTransparency = transparency
-	end
-	for _, c in ipairs(f:GetChildren()) do
-		if c:IsA("Frame") and c.Name:sub(1, 5) == "Stair" then
-			c.BackgroundColor3 = color
-			c.BackgroundTransparency = f.BackgroundTransparency
-		elseif c.Name == "LineT" or c.Name == "LineB" then
-			c.BackgroundTransparency = f.BackgroundTransparency
-		end
 	end
 end
 

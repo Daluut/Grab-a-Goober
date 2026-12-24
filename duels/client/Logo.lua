@@ -93,11 +93,11 @@ function Logo.Build(parent, props, opts)
 	else
 		-- (the labels stay white: a UIGradient tints them, multiplying their colour)
 		brush(f, z, opts.Center)
-		local kick = Kit.text(f, { Name = "Kicker", Text = "PIXEL", TextColor3 = Color3.new(1, 1, 1), TextXAlignment = align, Position = UDim2.fromScale(opts.Center and 0 or 0.012, 0), Size = UDim2.fromScale(opts.Center and 1 or 0.62, 0.27), ZIndex = z + 1 })
+		local kick = Kit.text(f, { Pixel = true, Name = "Kicker", Text = "PIXEL", TextColor3 = Color3.new(1, 1, 1), TextXAlignment = align, Position = UDim2.fromScale(opts.Center and 0 or 0.012, 0), Size = UDim2.fromScale(opts.Center and 1 or 0.62, 0.27), ZIndex = z + 1 })
 		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, kick)
 		Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(150, 245, 255), Color3.fromRGB(40, 150, 220)) }, kick)
-		Kit.text(f, { Name = "Shadow", Text = "CLASH", TextColor3 = C.Ink, TextXAlignment = align, Position = UDim2.fromScale(0.012, 0.33), Size = UDim2.fromScale(1, 0.5), ZIndex = z + 1 })
-		local title = Kit.text(f, { Name = "Title", Text = "CLASH", TextColor3 = Color3.new(1, 1, 1), TextXAlignment = align, Position = UDim2.fromScale(0, 0.29), Size = UDim2.fromScale(1, 0.5), ZIndex = z + 2 })
+		Kit.text(f, { Pixel = true, Name = "Shadow", Text = "CLASH", TextColor3 = C.Ink, TextXAlignment = align, Position = UDim2.fromScale(0.012, 0.33), Size = UDim2.fromScale(1, 0.5), ZIndex = z + 1 })
+		local title = Kit.text(f, { Pixel = true, Name = "Title", Text = "CLASH", TextColor3 = Color3.new(1, 1, 1), TextXAlignment = align, Position = UDim2.fromScale(0, 0.29), Size = UDim2.fromScale(1, 0.5), ZIndex = z + 2 })
 		Kit.make("UIStroke", { Color = C.Ink, Thickness = opts.Stroke or 4 }, title)
 		Kit.make("UIGradient", {
 			Name = "Shine",

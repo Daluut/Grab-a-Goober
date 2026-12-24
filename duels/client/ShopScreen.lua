@@ -41,32 +41,21 @@ local byId = DuelConfig.ShopById
 
 -- THE LOOK: a framed pixel window (indigo, a gold frame with corner studs), a gold title banner, a red X,
 -- chunky buttons with a light top line and a dark lip. All text white with a black outline.
-local WIN = Color3.fromRGB(53, 34, 44)
-local WIN_DARK = Color3.fromRGB(28, 18, 26)
-local CARD = Color3.fromRGB(59, 33, 28)
-local SLATE = Color3.fromRGB(92, 50, 36)
+local WIN = Color3.fromRGB(20, 22, 40)
+local WIN_DARK = Color3.fromRGB(14, 15, 28)
+local CARD = Color3.fromRGB(32, 35, 60)
+local SLATE = Color3.fromRGB(58, 63, 102)
 local GREEN = Color3.fromRGB(64, 186, 84)
 local PURPLE = Color3.fromRGB(150, 90, 236)
 local DEEP_GOLD = Color3.fromRGB(150, 104, 24)
-local MUTED = Color3.fromRGB(205, 180, 138)
+local MUTED = Color3.fromRGB(190, 198, 226)
 
 local ui = {}
 local router, net
 
-local function stroke(t, px)
-	Kit.make("UIStroke", { Color = C.Ink, Thickness = px or 2 }, t)
+local function stroke(t)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 1, Transparency = 0.4 }, t)
 	return t
-end
-
-local function lips(b)
-	Kit.make("Frame", { Name = "Shine", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.7, Size = UDim2.new(1, 0, 0, 3), ZIndex = b.ZIndex }, b)
-	Kit.make("Frame", { Name = "Lip", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.55, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 4), ZIndex = b.ZIndex }, b)
-end
-
-local function studs(f, color, px)
-	for _, a in ipairs({ { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }) do
-		Kit.make("Frame", { Name = "Stud", BackgroundColor3 = color, AnchorPoint = Vector2.new(a[1], a[2]), Position = UDim2.new(a[1], a[1] == 0 and 3 or -3, a[2], a[2] == 0 and 3 or -3), Size = UDim2.fromOffset(px or 4, px or 4), ZIndex = f.ZIndex + 2 }, f)
-	end
 end
 
 local function button(parent, name, label, props, color)
@@ -74,8 +63,6 @@ local function button(parent, name, label, props, color)
 	for k, v in pairs(props) do
 		b[k] = v
 	end
-	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
-	lips(b)
 	stroke(Kit.text(b, { Name = "Label", Text = label, ZIndex = b.ZIndex + 1, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) }))
 	return b
 end
@@ -349,7 +336,7 @@ end
 
 local function plate(well, banner, title, z)
 	local p = Kit.make("Frame", { Name = "Plate", BackgroundColor3 = banner and banner.Color or C.Plum, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.88, 0.46), ZIndex = z }, well)
-	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, p)
+	Kit.make("UIStroke", { Color = C.Plum, Thickness = 1 }, p)
 	CosmeticFx.Banner(p, banner)
 	Kit.make("Frame", { Name = "Accent", BackgroundColor3 = C.Paper, BackgroundTransparency = 0.3, Size = UDim2.fromScale(0.03, 1), ZIndex = z }, p)
 	Kit.text(p, { Name = "PlateName", Text = myName(), ZIndex = z + 1, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.08, 0.14), Size = UDim2.fromScale(0.86, 0.36), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
@@ -441,7 +428,7 @@ local function draw(well, e, live)
 		for i, it in ipairs(list) do
 			local slot = Kit.make("Frame", { Name = "Inside" .. i, BackgroundColor3 = WIN_DARK, ClipsDescendants = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5 + (i - (#list + 1) / 2) * step, 0.82), Size = UDim2.fromScale(step * 0.9, 0.28), ZIndex = z + 2 }, well)
 			Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, slot)
-			Kit.make("UIStroke", { Color = C.Gold, Thickness = 2 }, slot)
+			Kit.make("UIStroke", { Color = C.Plum, Thickness = 1 }, slot)
 			if it == "coins" then
 				picture(slot, "Coins500", { Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.9, 0.9), ZIndex = z + 3 })
 			elseif it.Kind == "Title" then -- (a name is too small to read in here: a medal stands for it)
@@ -697,7 +684,7 @@ refresh = function()
 		if not Kit.Compact() then -- (a phone's places: Duels.Phone)
 			b.Position = UDim2.fromScale(0.02, 0.09 + (i - 1) * 0.083)
 		end
-		b.BackgroundColor3 = on and (key == "Robux" and PURPLE or key == "Locker" and C.Blue or C.Gold) or SLATE
+		b.BackgroundColor3 = on and C.Red or CARD
 		b.Label.TextColor3 = on and C.Paper or MUTED
 		Kit.tint(ui.TabIcons[key], on and C.Paper or MUTED)
 	end
@@ -727,7 +714,7 @@ refresh = function()
 		b.Visible = kinds ~= nil and i ~= nil and not locker
 		if b.Visible then
 			b.Position = UDim2.fromScale(0.19 + (i - 1) * 0.088, 0.185)
-			b.BackgroundColor3 = key == ShopScreen.Chip and C.Gold or SLATE
+			b.BackgroundColor3 = key == ShopScreen.Chip and C.Red or CARD
 		end
 	end
 	ui.TestTag.Visible = ShopScreen.Test
@@ -738,7 +725,7 @@ refresh = function()
 		b.Visible = locker and i <= slots
 		local l = d and d.Loadouts and d.Loadouts[i]
 		b.Label.Text = l and l.Name or ("SLOT " .. i)
-		b.BackgroundColor3 = i == ShopScreen.Slot and C.Blue or SLATE
+		b.BackgroundColor3 = i == ShopScreen.Slot and C.Red or CARD
 	end
 	ui.LoadWear.Visible = locker
 	ui.LoadSave.Visible = locker
@@ -783,8 +770,8 @@ refresh = function()
 			card.Ribbon.Visible = line == "EQUIPPED" or line == "OWNED" or line == "SUBSCRIBED" or line == "UNLOCKED"
 			card.Ribbon.Label.Text = line == "EQUIPPED" and "ON" or "OWNED"
 			local sel = ui.Selected and ui.Selected.Key == e.Key and ui.Selected.Kind == e.Kind
-			card.Edge.Color = sel and C.Paper or (tier and tier.Color or color)
-			card.Edge.Thickness = sel and 5 or 3
+			card.Edge.Color = sel and C.Paper or (tier and tier.Color or color):Lerp(CARD, 0.45)
+			card.Edge.Thickness = sel and 3 or 1
 		else
 			card.Shown = nil
 		end
@@ -862,22 +849,14 @@ function ShopScreen.Build(r, stage, remote)
 	-- THE WINDOW
 	local box = Kit.make("Frame", { Name = "Box", BackgroundColor3 = WIN, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.535), Size = UDim2.fromScale(0.9, 0.86) }, stage)
 	ui.Box = box
-	Kit.make("UIStroke", { Name = "Edge", Color = C.Gold, Thickness = 5 }, box)
-	local trim = Kit.make("Frame", { Name = "Trim", BackgroundTransparency = 1, Position = UDim2.fromOffset(5, 5), Size = UDim2.new(1, -10, 1, -10) }, box)
-	Kit.make("UIStroke", { Color = DEEP_GOLD, Thickness = 2 }, trim)
-	Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(196, 176, 170)) }, box)
-	studs(box, C.Paper, 5)
-	local banner = Kit.make("Frame", { Name = "TitleBanner", BackgroundColor3 = C.Red, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, -0.01), Size = UDim2.fromScale(0.3, 0.09), ZIndex = 4 }, box)
-	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, banner)
-	lips(banner)
-	stroke(Kit.text(banner, { Name = "Title", Text = "SHOP", ZIndex = 5, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromScale(0.8, 0.62) }), 3)
+	Kit.Theme.Board(box)
+	local banner = Kit.make("Frame", { Name = "TitleBanner", BackgroundTransparency = 1, Position = UDim2.fromScale(0.02, 0.018), Size = UDim2.fromScale(0.3, 0.06), ZIndex = 4 }, box)
+	stroke(Kit.text(banner, { Name = "Title", Text = "SHOP", TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 5, Position = UDim2.fromScale(0, 0.12), Size = UDim2.fromScale(0.8, 0.76) }))
 	-- CATEGORIES down the left
 	ui.Tabs, ui.TabIcons = {}, {} -- (the icons by reference: a phone's layout takes them off their tabs)
 	for _, key in ipairs(ORDER) do
 		local cat = CATS[key]
 		local b = Kit.make("TextButton", { Name = "Tab_" .. key:upper(), Text = "", AutoButtonColor = true, BackgroundColor3 = SLATE, Size = UDim2.fromScale(0.15, 0.07), Visible = false }, box)
-		Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, b)
-		lips(b)
 		local ic = Kit.icon(b, cat.Icon or "Star", C.Paper, { Name = "Icon", Position = UDim2.fromScale(0.05, 0.2), Size = UDim2.fromScale(0.2, 0.6) })
 		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, ic)
 		stroke(Kit.text(b, { Name = "Label", Text = SHORT[key] or cat.Label, Position = UDim2.fromScale(0.3, 0.24), Size = UDim2.fromScale(0.66, 0.5), TextXAlignment = Enum.TextXAlignment.Left }))
@@ -894,14 +873,13 @@ function ShopScreen.Build(r, stage, remote)
 	end
 	-- THE TOP BAR: your coins, search, the owned filter
 	local bar = Kit.make("Frame", { Name = "TopBar", BackgroundColor3 = WIN_DARK, Position = UDim2.fromScale(0.19, 0.09), Size = UDim2.fromScale(0.79, 0.075) }, box)
-	Kit.make("UIStroke", { Color = C.Gold, Thickness = 3 }, bar)
+	Kit.make("UIStroke", { Color = C.Plum, Thickness = 1, Transparency = 0.35 }, bar)
 	local purse = Kit.make("Frame", { Name = "Purse", BackgroundTransparency = 1, Position = UDim2.fromScale(0.01, 0.1), Size = UDim2.fromScale(0.25, 0.8) }, bar)
 	local coin = Kit.icon(purse, "Coin", C.Gold, { Position = UDim2.fromScale(0, 0.1), Size = UDim2.fromScale(0.2, 0.8) })
 	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, coin)
 	ui.Coins = stroke(Kit.text(purse, { Name = "Coins", Text = "...", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.2, 0.08), Size = UDim2.fromScale(0.45, 0.6) }))
 	Kit.text(purse, { Name = "CoinName", Text = "CLASH COINS", TextColor3 = MUTED, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.2, 0.66), Size = UDim2.fromScale(0.6, 0.3) })
-	ui.Search = Kit.make("TextBox", { Name = "Search", Text = "", PlaceholderText = "SEARCH...", ClearTextOnFocus = false, Font = Enum.Font.Arcade, TextScaled = true, TextColor3 = C.Paper, PlaceholderColor3 = MUTED, BackgroundColor3 = CARD, Position = UDim2.fromScale(0.3, 0.16), Size = UDim2.fromScale(0.4, 0.68), TextXAlignment = Enum.TextXAlignment.Left }, bar)
-	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, ui.Search)
+	ui.Search = Kit.make("TextBox", { Name = "Search", Text = "", PlaceholderText = "SEARCH...", ClearTextOnFocus = false, Font = Enum.Font.GothamBold, TextScaled = true, TextColor3 = C.Paper, PlaceholderColor3 = MUTED, BackgroundColor3 = CARD, Position = UDim2.fromScale(0.3, 0.16), Size = UDim2.fromScale(0.4, 0.68), TextXAlignment = Enum.TextXAlignment.Left }, bar)
 	Kit.make("UIPadding", { PaddingLeft = UDim.new(0.03, 0), PaddingTop = UDim.new(0.15, 0), PaddingBottom = UDim.new(0.15, 0) }, ui.Search)
 	ui.Search:GetPropertyChangedSignal("Text"):Connect(function()
 		ShopScreen.Query = string.sub(ui.Search.Text, 1, 30)
@@ -927,7 +905,7 @@ function ShopScreen.Build(r, stage, remote)
 		ui.Chips[key] = b
 	end
 	-- TEST MODE tag (admins only: see AdminPanel)
-	ui.TestTag = stroke(Kit.text(box, { Name = "TestTag", Text = "TEST MODE: ROBUX BUYS ARE FREE (ADMIN)", TextColor3 = Color3.fromRGB(255, 110, 110), Position = UDim2.fromScale(0.02, 0.035), Size = UDim2.fromScale(0.31, 0.028), TextXAlignment = Enum.TextXAlignment.Left, Visible = false }))
+	ui.TestTag = stroke(Kit.text(box, { Name = "TestTag", Text = "TEST MODE: ROBUX BUYS ARE FREE (ADMIN)", TextColor3 = Color3.fromRGB(255, 110, 110), Position = UDim2.fromScale(0.19, 0.035), Size = UDim2.fromScale(0.31, 0.028), TextXAlignment = Enum.TextXAlignment.Left, Visible = false }))
 	-- LOADOUTS (LOCKER): slots, WEAR, SAVE, and a kind cycle for the owned list
 	ui.Loads = {}
 	for i = 1, COS.Loadouts.Base + COS.Loadouts.Extra do
@@ -957,8 +935,7 @@ function ShopScreen.Build(r, stage, remote)
 		router.Toast("LOADOUT " .. ShopScreen.Slot .. " SAVED: EVERYTHING YOU HAVE ON")
 	end)
 	ui.LoadKinds = Kit.make("TextButton", { Name = "Btn_KIND", Text = "", BackgroundColor3 = SLATE, Position = UDim2.fromScale(0.665, 0.185), Size = UDim2.fromScale(0.16, 0.05), Visible = false }, box)
-	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, ui.LoadKinds)
-	ui.LoadKinds.Font = Enum.Font.Arcade
+	ui.LoadKinds.Font = Enum.Font.GothamBold
 	ui.LoadKinds.TextScaled = true
 	ui.LoadKinds.TextColor3 = C.Paper
 	ui.LoadKinds.Activated:Connect(function()
@@ -1001,21 +978,16 @@ function ShopScreen.Build(r, stage, remote)
 	for i = 1, 6 do
 		local col, row = (i - 1) % 3, math.floor((i - 1) / 3)
 		local f = Kit.make("TextButton", { Name = "Card" .. i, Text = "", AutoButtonColor = false, BackgroundColor3 = CARD, Position = UDim2.fromScale(x0 + col * (cw + gx), y0 + row * (ch + gy)), Size = UDim2.fromScale(cw, ch) }, box)
-		local edge = Kit.make("UIStroke", { Name = "Edge", Color = C.Dim, Thickness = 3 }, f)
-		Kit.make("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(176, 160, 150)) }, f)
-		studs(f, C.Paper, 3)
+		local edge = Kit.make("UIStroke", { Name = "Edge", Color = C.Dim, Thickness = 1 }, f)
 		local well = Kit.make("Frame", { Name = "Well", BackgroundColor3 = WIN_DARK, ClipsDescendants = true, Position = UDim2.fromScale(0.06, 0.05), Size = UDim2.fromScale(0.88, 0.52), ZIndex = 2 }, f)
-		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, well)
 		local name = stroke(Kit.text(f, { Name = "ItemName", Text = "", TextWrapped = true, Position = UDim2.fromScale(0.05, 0.6), Size = UDim2.fromScale(0.9, 0.12) }))
 		local kind = Kit.text(f, { Name = "Kind", Text = "", TextColor3 = MUTED, Position = UDim2.fromScale(0.05, 0.73), Size = UDim2.fromScale(0.9, 0.06) })
 		local priceBox = Kit.make("Frame", { Name = "PriceBox", BackgroundColor3 = WIN_DARK, Position = UDim2.fromScale(0.06, 0.82), Size = UDim2.fromScale(0.88, 0.13) }, f)
-		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, priceBox)
 		local pc = Kit.icon(priceBox, "Coin", C.Gold, { Name = "Coin", Position = UDim2.fromScale(0.04, 0.12), Size = UDim2.fromScale(0.2, 0.76), Visible = false })
 		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, pc)
 		local pr = stroke(Kit.text(priceBox, { Name = "Price", Text = "", Position = UDim2.fromScale(0.08, 0.16), Size = UDim2.fromScale(0.84, 0.68) }))
 		local ribbon = Kit.make("Frame", { Name = "Ribbon", BackgroundColor3 = C.Gold, Visible = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.97, 0.03), Size = UDim2.fromScale(0.42, 0.09), ZIndex = 6 }, f)
-		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, ribbon)
-		stroke(Kit.text(ribbon, { Name = "Label", Text = "OWNED", ZIndex = 7, Position = UDim2.fromScale(0.08, 0.15), Size = UDim2.fromScale(0.84, 0.7) }))
+		Kit.text(ribbon, { Name = "Label", Text = "OWNED", TextColor3 = C.Ink, ZIndex = 7, Position = UDim2.fromScale(0.08, 0.22), Size = UDim2.fromScale(0.84, 0.56) })
 		local scale = Kit.make("UIScale", { Scale = 1 }, f)
 		f.MouseEnter:Connect(function()
 			UISound.Play("Hover")
@@ -1038,10 +1010,8 @@ function ShopScreen.Build(r, stage, remote)
 	-- THE PREVIEW PANEL
 	local panel = Kit.make("Frame", { Name = "Panel", BackgroundColor3 = WIN_DARK, Position = UDim2.fromScale(0.665, 0.255), Size = UDim2.fromScale(0.315, 0.67) }, box)
 	ui.Panel = panel
-	Kit.make("UIStroke", { Color = C.Gold, Thickness = 3 }, panel)
-	studs(panel, C.Gold, 4)
-	ui.PanelWell = Kit.make("Frame", { Name = "Well", BackgroundColor3 = Color3.fromRGB(20, 13, 28), ClipsDescendants = true, Position = UDim2.fromScale(0.05, 0.04), Size = UDim2.fromScale(0.9, 0.44), ZIndex = 2 }, panel)
-	Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, ui.PanelWell)
+	Kit.make("UIStroke", { Color = C.Plum, Thickness = 1, Transparency = 0.35 }, panel)
+	ui.PanelWell = Kit.make("Frame", { Name = "Well", BackgroundColor3 = Color3.fromRGB(10, 11, 22), ClipsDescendants = true, Position = UDim2.fromScale(0.05, 0.04), Size = UDim2.fromScale(0.9, 0.44), ZIndex = 2 }, panel)
 	ui.PanelName = stroke(Kit.text(panel, { Name = "ItemName", Text = "", TextWrapped = true, Position = UDim2.fromScale(0.05, 0.5), Size = UDim2.fromScale(0.9, 0.07) }))
 	ui.PanelKind = Kit.text(panel, { Name = "Kind", Text = "", TextColor3 = C.Gold, Position = UDim2.fromScale(0.05, 0.575), Size = UDim2.fromScale(0.9, 0.04) })
 	ui.PanelDesc = Kit.text(panel, { Name = "Desc", Text = "", TextColor3 = C.Paper, TextWrapped = true, TextScaled = true, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromScale(0.06, 0.625), Size = UDim2.fromScale(0.88, 0.15) })
@@ -1055,7 +1025,7 @@ function ShopScreen.Build(r, stage, remote)
 	end)
 	Kit.text(box, { Name = "Foot", Text = "COSMETICS ONLY: NOTHING HERE CHANGES A FIGHT  /  NO RANDOM REWARDS  /  BKSP TO CLOSE", TextColor3 = MUTED, Position = UDim2.fromScale(0.19, 0.95), Size = UDim2.fromScale(0.79, 0.026) })
 	-- CLOSE: the red X on the top-right corner (Backspace / B too; Esc is Roblox's own menu)
-	local back = button(box, "Btn_BACK", "X", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.985, -0.005), Size = UDim2.fromScale(0.058, 0.1), ZIndex = 6 }, C.Red)
+	local back = button(box, "Btn_BACK", "X", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.98, 0.017), Size = UDim2.fromScale(0.058, 0.062), ZIndex = 6 }, SLATE)
 	for _, d in ipairs(back:GetDescendants()) do -- Studio sorts ZIndex across the screen: all above the red face
 		if d:IsA("GuiObject") then
 			d.ZIndex = 7
@@ -1064,10 +1034,9 @@ function ShopScreen.Build(r, stage, remote)
 	back.Label.ZIndex = 8
 	back.Label.Text = ""
 	for _, rot in ipairs({ 45, -45 }) do -- the X: two thick pixel bars crossed
-		local x = Kit.make("Frame", { Name = "Cross", BackgroundColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.47), Size = UDim2.fromScale(0.62, 0.16), Rotation = rot, ZIndex = 8 }, back)
-		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2 }, x)
+		local x = Kit.make("Frame", { Name = "Cross", BackgroundColor3 = C.Paper, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5, 0.1), Rotation = rot, ZIndex = 8 }, back)
 	end
-	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1 }, back)
+	Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, back)
 	back.Activated:Connect(function()
 		UISound.Play("Back")
 		router.Go("Main")
@@ -1076,8 +1045,7 @@ function ShopScreen.Build(r, stage, remote)
 	local modal = Kit.make("TextButton", { Name = "Modal", Text = "", AutoButtonColor = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.35, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 20 }, box)
 	ui.Modal = modal
 	local mb = Kit.make("Frame", { Name = "Window", BackgroundColor3 = WIN, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.44, 0.42), ZIndex = 21 }, modal)
-	Kit.make("UIStroke", { Color = C.Gold, Thickness = 5 }, mb)
-	studs(mb, C.Paper, 5)
+	Kit.Theme.Board(mb)
 	ui.ModalText = stroke(Kit.text(mb, { Name = "Question", Text = "", TextWrapped = true, ZIndex = 22, Position = UDim2.fromScale(0.06, 0.1), Size = UDim2.fromScale(0.88, 0.2) }))
 	local mp = Kit.make("Frame", { Name = "PriceLine", BackgroundTransparency = 1, Position = UDim2.fromScale(0.1, 0.36), Size = UDim2.fromScale(0.8, 0.14), ZIndex = 22 }, mb)
 	local mc = Kit.icon(mp, "Coin", C.Gold, { Position = UDim2.fromScale(0.02, 0), Size = UDim2.fromScale(0.15, 1), ZIndex = 22 })

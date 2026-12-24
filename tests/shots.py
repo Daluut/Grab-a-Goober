@@ -12,7 +12,8 @@ import re
 import subprocess
 import sys
 
-from PIL import Image, ImageDraw, ImageFont
+import numpy as np
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -95,30 +96,44 @@ def load(path):
 _fonts = {}
 
 
-SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"  # stands in for the readable second font
+CLEAN = os.path.join(ROOT, "tools", "fonts", "Montserrat-800.ttf")  # the interface's typeface (ships with Roblox)
+SOFT = os.path.join(ROOT, "tools", "fonts", "Montserrat-600.ttf")  # ... and its lighter weight
 
 
-def font(size, sans=False):
+def font(size, face=None):
+    """face: None = the pixel font, "ui" = the clean face, "prose" = its lighter weight. Roblox's text size is the
+    height of a line, so the clean face's em is that / 1.219"""
     size = max(4, int(size))
-    if sans and os.path.exists(SANS):
-        if ("s", size) not in _fonts:
-            _fonts["s", size] = ImageFont.truetype(SANS, int(size * 0.86))
-        return _fonts["s", size]
-    if size not in _fonts:
+    if (face, size) not in _fonts:
         try:
-            _fonts[size] = ImageFont.truetype(FONT, size)
+            _fonts[face, size] = ImageFont.truetype({"ui": CLEAN, "prose": SOFT}.get(face, FONT), size / 1.219 if face else size)
         except OSError:
-            _fonts[size] = ImageFont.load_default()
-    return _fonts[size]
+            _fonts[face, size] = ImageFont.load_default()
+    return _fonts[face, size]
 
 
-def fit(text, w, h):
+_masks = {}
+
+
+def mask(w, h, r):
+    """a box with soft corners, drawn four times as big and brought down"""
+    if (w, h, r) not in _masks:
+        if len(_masks) > 3000:
+            _masks.clear()
+        k = 4
+        m = Image.new("L", (w * k, h * k), 0)
+        ImageDraw.Draw(m).rounded_rectangle([0, 0, w * k - 1, h * k - 1], radius=r * k, fill=255)
+        _masks[w, h, r] = m.resize((w, h), Image.LANCZOS)
+    return _masks[w, h, r]
+
+
+def fit(text, w, h, face=None):
     lines = text.split("\n")
     lo, hi = 4, max(5, int(h / max(1, len(lines))))
     best = lo
     while lo <= hi:
         mid = (lo + hi) // 2
-        f = font(mid)
+        f = font(mid, face)
         tw = max(f.getlength(l) for l in lines)
         if tw <= w and mid * len(lines) * 1.15 <= h + 1:
             best, lo = mid, mid + 1
@@ -142,11 +157,11 @@ def wrap_lines(text, f, w):
     return out
 
 
-def fit_wrapped(text, w, h, cap, scaled):
+def fit_wrapped(text, w, h, cap, scaled, face=None):
     """TextWrapped: the biggest size (TextScaled, up to cap) whose wrapped lines fit the box"""
     size = int(max(4, min(cap, h)))
     while True:
-        f = font(size)
+        f = font(size, face)
         lines = wrap_lines(text, f, w)
         if not scaled or size <= 4 or len(lines) * size * 1.15 <= h:
             return size, lines
@@ -175,22 +190,15 @@ def apply_gradient(layer, g):
     rot = math.radians(g.get("rot", 0))
     dx, dy = math.cos(rot), math.sin(rot)
     ox, oy = g.get("off", [0, 0])
-    px = layer.load()
-    # sample the ramp at 64 steps; position along the axis runs 0..1 across the box
-    steps = 64
-    ramp_t = [seq_at(g["t"], i / (steps - 1))[0] if g.get("t") else 0 for i in range(steps)]
-    ramp_c = [seq_at(g["c"], i / (steps - 1)) if g.get("c") else [255, 255, 255] for i in range(steps)]
+    # sample the ramp at 256 steps; position along the axis runs 0..1 across the box
+    steps = 256
+    ramp = np.array([(seq_at(g["c"], i / (steps - 1)) if g.get("c") else [255, 255, 255]) + [255 * (1 - (seq_at(g["t"], i / (steps - 1))[0] if g.get("t") else 0))] for i in range(steps)]) / 255
     ext = abs(dx) * 0.5 + abs(dy) * 0.5
-    for y in range(h):
-        v = (y + 0.5) / h - 0.5 - oy
-        for x in range(w):
-            u = (x + 0.5) / w - 0.5 - ox
-            t = (u * dx + v * dy) / (2 * ext) + 0.5
-            i = min(steps - 1, max(0, int(t * (steps - 1) + 0.5)))
-            r, gg, b, a = px[x, y]
-            c = ramp_c[i]
-            px[x, y] = (int(r * c[0] / 255), int(gg * c[1] / 255), int(b * c[2] / 255), int(a * (1 - ramp_t[i])))
-    return layer
+    u = (np.arange(w) + 0.5) / w - 0.5 - ox
+    v = (np.arange(h) + 0.5) / h - 0.5 - oy
+    at = (u[None, :] * dx + v[:, None] * dy) / (2 * ext) + 0.5
+    px = np.asarray(layer).astype(float) * ramp[np.clip((at * (steps - 1) + 0.5).astype(int), 0, steps - 1)]
+    return Image.fromarray(px.astype(np.uint8), "RGBA")
 
 
 def draw_el(e, assets):
@@ -226,18 +234,22 @@ def draw_el(e, assets):
             a = a.point(lambda v: int(v * (1 - e.get("imgT", 0))))
             crop = Image.merge("RGBA", (r, g, b, a))
         layer.alpha_composite(crop)
+        if "grad" in e and "bg" not in e:
+            layer = apply_gradient(layer, e["grad"])
+            d = ImageDraw.Draw(layer)
     elif "img" in e:  # an image we have no local copy of: a hatched box so it shows
         d.rectangle([0, 0, w - 1, h - 1], outline=(255, 0, 255, 120))
-    if "stroke" in e and e.get("strokeT", 0) < 1:
-        sw = max(1, int(round(e["strokeW"])))
-        a = int(255 * (1 - e["strokeT"]))
-        d.rectangle([0, 0, w - 1, h - 1], outline=rgba(e["stroke"], a), width=sw)
+    r = min(e.get("r", 0), w / 2, h / 2)
+    if r > 0.5:
+        layer.putalpha(ImageChops.multiply(layer.getchannel("A"), mask(w, h, round(r, 1))))
+        d = ImageDraw.Draw(layer)
     if "text" in e:
+        face = e.get("face")
         text = re.sub(r"<[^>]+>", "", e["text"])
         if e.get("wrap"):
-            size, lines = fit_wrapped(text, w, h, e.get("maxTs", 100) if e.get("scaled") else int(e.get("ts", 14)), e.get("scaled"))
+            size, lines = fit_wrapped(text, w, h, e.get("maxTs", 100) if e.get("scaled") else int(e.get("ts", 14)), e.get("scaled"), face)
         else:
-            size = min(fit(text, w, h), int(e.get("maxTs", 1000))) if e.get("scaled") else int(e.get("ts", 14))
+            size = min(fit(text, w, h, face), int(e.get("maxTs", 1000))) if e.get("scaled") else int(e.get("ts", 14))
             lines = text.split("\n")
         if "vis" in e:  # MaxVisibleGraphemes: laid out for the whole text, only the first characters drawn
             left, shown = int(e["vis"]), []
@@ -245,22 +257,51 @@ def draw_el(e, assets):
                 shown.append(line[:max(0, left)])
                 left -= len(line) + 1
             lines = shown
-        f = font(size, e.get("sans"))
-        lh = size * 1.15
+        f = font(size, face)
+        lh = size if face else size * 1.15
         total = lh * len(lines)
         ya = e.get("ya", "Center")
         y = 0 if ya == "Top" else (h - total if ya == "Bottom" else (h - total) / 2)
         a = int(255 * (1 - e.get("tT", 0)))
+        pad = 0
+        if y < 0 or any(f.getlength(l) > w for l in lines):  # text taller or wider than its label runs over its edges
+            pad = int(max(-y, 0) + max([f.getlength(l) - w for l in lines] + [0])) + 4
+            big = Image.new("RGBA", (w + 2 * pad, h + 2 * pad), (0, 0, 0, 0))
+            big.paste(layer, (pad, pad))
+            layer, d = big, ImageDraw.Draw(big)
         for line in lines:
             tw = f.getlength(line)
             xa = e.get("xa", "Center")
             x = 0 if xa == "Left" else (w - tw if xa == "Right" else (w - tw) / 2)
             kw = {}
             if "tsC" in e:
-                kw = {"stroke_width": max(1, size // 8), "stroke_fill": rgba(e["tsC"], a)}
-            d.text((x, y), line, font=f, fill=rgba(e["tc"], a), **kw)
+                kw = {"stroke_width": int(max(1, round(min(e.get("tsW", 1), size / 6)))), "stroke_fill": rgba(e["tsC"], a)}
+                if e.get("tsT", 0) > 0.05:  # a see-through outline is drawn on its own layer first
+                    under = Image.new("RGBA", layer.size, (0, 0, 0, 0))
+                    ImageDraw.Draw(under).text((x + pad, y + pad), line, font=f, fill=rgba(e["tsC"], a * (1 - e["tsT"])), stroke_width=kw["stroke_width"], stroke_fill=rgba(e["tsC"], a * (1 - e["tsT"])))
+                    layer.alpha_composite(under)
+                    kw = {}
+            d.text((x + pad, y + pad), line, font=f, fill=rgba(e["tc"], a), **kw)
             y += lh
+        if pad:
+            layer.info["pad"] = pad
     return layer
+
+
+def rim(e):
+    """a UIStroke round a box: a ring outside its edge"""
+    w, h, sw = max(1, int(round(e["w"]))), max(1, int(round(e["h"]))), max(1, int(round(e["strokeW"])))
+    if w > 6000 or h > 6000:
+        return None, 0
+    r = min(e.get("r", 0), w / 2, h / 2)
+    W, H = w + 2 * sw, h + 2 * sw
+    ring = mask(W, H, round(r + sw, 1) if r > 0.5 else 0).copy()
+    hole = Image.new("L", (W, H), 0)
+    hole.paste(mask(w, h, round(r, 1)), (sw, sw))
+    ring = ImageChops.subtract(ring, hole)
+    out = Image.new("RGBA", (W, H), rgba(e["stroke"], 255))
+    out.putalpha(ring.point(lambda v: int(v * (1 - e.get("strokeT", 0)))))
+    return out, sw
 
 
 def render(shot, assets):
@@ -271,6 +312,17 @@ def render(shot, assets):
         if layer is None:
             continue
         x, y = e["x"], e["y"]
+        if "stroke" in e and e.get("strokeT", 0) < 1:
+            ring, sw = rim(e)
+            if ring is not None:
+                pad = layer.info.get("pad", 0)
+                p = max(sw, pad)
+                both = Image.new("RGBA", (ring.width + 2 * (p - sw), ring.height + 2 * (p - sw)), (0, 0, 0, 0))
+                both.alpha_composite(ring, (p - sw, p - sw))
+                both.alpha_composite(layer, (p - pad, p - pad))
+                layer, x, y = both, x - p, y - p
+        elif layer.info.get("pad"):
+            x, y = x - layer.info["pad"], y - layer.info["pad"]
         if abs(e.get("rot", 0)) > 0.01:
             cx, cy = x + e["w"] / 2, y + e["h"] / 2
             layer = layer.rotate(-e["rot"], resample=Image.BICUBIC, expand=True)

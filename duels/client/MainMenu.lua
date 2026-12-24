@@ -6,15 +6,14 @@
 	  left edge    a soft dark fade from the real screen edge (not the 16:9 stage's edge) so the type reads
 	  upper left   the PIXEL CLASH logo (Logo.lua), big: it slams in with a small screen shake and a burst of
 	               sparks; a gold shine sweeps across every 5 s; the gold tagline under it
-	  left         PLAY as a big slanted red banner with gold type and a pulsing glow; CHARACTERS, TRAINING and
-	               SHOP mid-sized; TUTORIAL, PROGRESS, PROFILE, SETTINGS and CREDITS small. The pointed-at
-	               option slides 12 px right, a wipe in your fighter's colour fills it, its icon bounces, a
-	               blip plays. On load the options slide in 40 ms apart.
-	  right        a live exhibition bout (MenuFight): two random fighters, no health bars. Under it a slanted
+	  left         PLAY as one big red button; CHARACTERS, TRAINING and SHOP as clean rows; TUTORIAL, PROGRESS,
+	               PROFILE, SETTINGS and CREDITS as a strip of icon tiles. The pointed-at option lights up (rows
+	               slide 12 px right, tiles lift), a blip plays. On load the options slide in 40 ms apart.
+	  right        a live exhibition bout (MenuFight): two random fighters, no health bars. Under it the
 	               NEWS / DAILY MISSIONS banner slides in with the next line every 8 s.
 	  right edge   TODAY (the daily missions with bars) and, while a season runs, your tier in it
 	  top right    the profile card (with your rank's emblem): portrait, name, your main, level badge with XP bar, coins and wins
-	  bottom       key hints as pixel keycaps
+	  bottom       key hints as keycaps
 	MENU MOTION STILL (Kit.StillMenus) draws all of it settled, with nothing moving.
 	TRAINING: pick a fighter, then spar with a CPU partner in the arena.
 ]]
@@ -32,23 +31,24 @@ local MainMenu = {}
 local C = Kit.C
 local Theme = Kit.Theme
 
--- Size: 1 = the big PLAY banner, 2 = mid, 3 = small. Keys W / S go down the list in this order.
+-- Size: 1 = the big PLAY button, 2 = a row, 3 = a tile in the strip. Keys W / S go down the list in this order.
 MainMenu.Options = {
 	{ Id = "Play", Label = "PLAY", Icon = "Fight", Size = 1 },
-	{ Id = "Select", Tint = Color3.fromRGB(92, 232, 246), Label = "CHARACTERS", Icon = "Select", Size = 2 },
-	{ Id = "Train", Tint = Color3.fromRGB(111, 203, 92), Label = "TRAINING", Icon = "Train", Size = 2 },
-	{ Id = "Shop", Tint = Color3.fromRGB(246, 196, 72), Label = "SHOP", Icon = "Shop", Size = 2 },
-	{ Id = "Tutorial", Tint = Color3.fromRGB(255, 168, 62), Label = "TUTORIAL", Icon = "Tutorial", Size = 3 },
-	{ Id = "Progress", Tint = Color3.fromRGB(232, 90, 82), Label = "PROGRESS", Icon = "Medal", Size = 3 },
-	{ Id = "Profile", Tint = Color3.fromRGB(176, 140, 240), Label = "PROFILE", Icon = "Profile", Size = 3 },
-	{ Id = "Settings", Tint = Color3.fromRGB(205, 180, 138), Label = "SETTINGS", Icon = "Gear", Size = 3 },
-	{ Id = "Credits", Tint = Color3.fromRGB(240, 132, 172), Label = "CREDITS", Icon = "Credits", Size = 3 },
+	{ Id = "Select", Label = "CHARACTERS", Icon = "Select", Size = 2 },
+	{ Id = "Train", Label = "TRAINING", Icon = "Train", Size = 2 },
+	{ Id = "Shop", Label = "SHOP", Icon = "Shop", Size = 2 },
+	{ Id = "Tutorial", Label = "TUTORIAL", Icon = "Tutorial", Size = 3 },
+	{ Id = "Progress", Label = "PROGRESS", Icon = "Medal", Size = 3 },
+	{ Id = "Profile", Label = "PROFILE", Icon = "Profile", Size = 3 },
+	{ Id = "Settings", Label = "SETTINGS", Icon = "Gear", Size = 3 },
+	{ Id = "Credits", Label = "CREDITS", Icon = "Credits", Size = 3 },
 }
 MainMenu.NewsEvery = 8 -- seconds each news / mission line stays before the next slides in
 MainMenu.HoverShift = 12 -- pixels the pointed-at option slides right
 
-local ROW_H = { 0.19, 0.115, 0.075 } -- row height by size (share of the nav's height)
-local GAP = 0.035 -- space between the groups
+local ROW_H = { 0.24, 0.142, 0.14 } -- row height by size (share of the nav's height)
+local TILES = 5 -- tiles across the strip
+local GAP = 0.03 -- space between the groups
 
 local function layoutRows()
 	local ys, y, last = {}, 0, nil
@@ -57,7 +57,7 @@ local function layoutRows()
 			y += GAP
 		end
 		ys[i] = y
-		y += ROW_H[o.Size]
+		y += o.Size == 3 and 0 or ROW_H[o.Size] -- (the tiles share one line)
 		last = o.Size
 	end
 	return ys
@@ -90,7 +90,7 @@ function MainMenu.Build(router, stage)
 	-- window, so there is no hard edge), the top and bottom edges faded
 	local shade = Kit.make("Frame", { Name = "Shade", BackgroundColor3 = C.Ink, BorderSizePixel = 0, Position = UDim2.fromScale(-1.5, 0), Size = UDim2.fromScale(2.1, 1) }, stage)
 	-- (stage x 0 is at 1.5 / 2.1 = 0.714 of the frame; the fade runs from there to stage x 0.6)
-	Kit.make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(0.714, 0.12), NumberSequenceKeypoint.new(0.8, 0.45), NumberSequenceKeypoint.new(0.9, 0.8), NumberSequenceKeypoint.new(1, 1) }) }, shade)
+	Kit.make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.05), NumberSequenceKeypoint.new(0.714, 0.1), NumberSequenceKeypoint.new(0.82, 0.3), NumberSequenceKeypoint.new(0.92, 0.72), NumberSequenceKeypoint.new(1, 1) }) }, shade)
 	for _, edge in ipairs({ { "TopFade", 0, 90 }, { "BottomFade", 0.86, -90 } }) do
 		local f = Kit.make("Frame", { Name = edge[1], BackgroundColor3 = C.Ink, Position = UDim2.fromScale(-1.5, edge[2]), Size = UDim2.fromScale(4, 0.14) }, stage)
 		Kit.make("UIGradient", { Rotation = edge[3], Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) }) }, f)
@@ -99,19 +99,19 @@ function MainMenu.Build(router, stage)
 	local sky = Kit.make("Frame", { Name = "Stars", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, right)
 	self.Stars = {}
 	local rng = Random.new(5)
-	for i = 1, 26 do
+	for i = 1, 16 do
 		local s = Kit.make("Frame", { Name = "Star" .. i, BackgroundColor3 = i % 4 == 0 and C.Cyan or Color3.fromRGB(255, 250, 230), BorderSizePixel = 0, Position = UDim2.fromScale(rng:NextNumber(0.3, 0.98), rng:NextNumber(0.02, 0.34)), Size = UDim2.fromOffset(2, 2) }, sky)
 		table.insert(self.Stars, { F = s, Ph = rng:NextNumber(0, 10), Sp = rng:NextNumber(0.6, 1.6) })
 	end
 	local petals = Kit.make("Frame", { Name = "Petals", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, root or stage)
 	self.Petals = {}
-	for i = 1, 22 do
+	for i = 1, 14 do
 		local pf = Kit.make("Frame", { Name = "Petal" .. i, BackgroundColor3 = i % 3 == 0 and Color3.fromRGB(255, 214, 226) or Color3.fromRGB(240, 132, 172), BackgroundTransparency = 0.2, BorderSizePixel = 0, Size = UDim2.fromOffset(4, 2) }, petals)
 		table.insert(self.Petals, { F = pf, X = rng:NextNumber(0, 1), Sp = rng:NextNumber(0.035, 0.08), Ph = rng:NextNumber(0, 1), Sw = rng:NextNumber(0, 6) })
 	end
 	-- embers drifting up behind the menu
 	local embers = Kit.make("Frame", { Name = "Embers", BackgroundTransparency = 1, Position = UDim2.fromScale(0.02, 0.1), Size = UDim2.fromScale(0.42, 0.85) }, stage)
-	self.Embers = Kit.aura(embers, C.Gold, 22)
+	self.Embers = Kit.aura(embers, C.Gold, 12)
 	self.Embers:SetPixel(3) -- motes a few pixels across, not blocks
 
 	-- THE BOUT, on the right: two random fighters really fighting (MenuFight), no health bars. A new random
@@ -121,10 +121,10 @@ function MainMenu.Build(router, stage)
 
 	-- NEWS / DAILY MISSIONS: a slanted banner under the fighter; the next line slides in every 8 s
 	local news = Kit.make("Frame", { Name = "News", BackgroundTransparency = 1, ClipsDescendants = true, Position = UDim2.fromScale(0.49, 0.885), Size = UDim2.fromScale(0.485, 0.06) }, right)
-	local newsPlate = Kit.slant(news, { Name = "Plate", BackgroundColor3 = C.Coal, BackgroundTransparency = 0.1, Position = UDim2.fromScale(0.03, 0.08), Size = UDim2.fromScale(0.94, 0.84) }, 0.35, 4)
-	local tag = Kit.slant(newsPlate, { Name = "Tag", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(0.24, 1) }, 0.35, 4)
-	self.NewsTag = Kit.text(tag, { Name = "Kind", Text = "NEWS", TextColor3 = C.Gold, Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
-	self.NewsText = Kit.text(newsPlate, { Name = "Line", Text = "", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.28, 0.24), Size = UDim2.fromScale(0.7, 0.52) })
+	local newsPlate = Kit.slant(news, { Name = "Plate", BackgroundColor3 = C.Coal, BackgroundTransparency = 0.1, Position = UDim2.fromScale(0.03, 0.08), Size = UDim2.fromScale(0.94, 0.84) })
+	local tag = Kit.slant(newsPlate, { Name = "Tag", BackgroundColor3 = C.Red, Position = UDim2.fromScale(0.012, 0.16), Size = UDim2.fromScale(0.13, 0.68) })
+	self.NewsTag = Kit.text(tag, { Name = "Kind", Text = "NEWS", Position = UDim2.fromScale(0.06, 0.22), Size = UDim2.fromScale(0.88, 0.56) })
+	self.NewsText = Kit.text(newsPlate, { Name = "Line", Text = "", TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.17, 0.28), Size = UDim2.fromScale(0.81, 0.44) })
 	self.News, self.NewsPlate, self.NewsTagPlate = news, newsPlate, tag
 	self.NewsI = 0
 
@@ -151,41 +151,42 @@ function MainMenu.Build(router, stage)
 	for i = 2, #MainMenu.Options do
 		if MainMenu.Options[i].Size ~= MainMenu.Options[i - 1].Size then
 			sep += 1
-			Kit.make("Frame", { Name = "Sep" .. sep, BackgroundColor3 = C.Dim, BackgroundTransparency = 0.55, Position = UDim2.fromScale(0.05, ys[i] - GAP / 2 - 0.002), Size = UDim2.fromScale(0.55, 0.004) }, nav)
+			Kit.make("Frame", { Name = "Sep" .. sep, BackgroundColor3 = C.Dim, BackgroundTransparency = 0.8, Position = UDim2.fromScale(0, ys[i] - GAP / 2 - 0.004), Size = UDim2.new(1, 0, 0, 1) }, nav)
 		end
 	end
 	for i, o in ipairs(MainMenu.Options) do
 		local h = ROW_H[o.Size]
 		local big = o.Size == 1
 		local row = Kit.make("TextButton", { Name = "Opt_" .. o.Id, Text = "", AutoButtonColor = false, BackgroundTransparency = 1, Position = UDim2.fromScale(0, ys[i]), Size = UDim2.fromScale(big and 0.86 or 0.9, h * 0.9) }, nav)
-		local glow, banner
+		row:SetAttribute("NoSkin", true)
+		local tile = o.Size == 3
+		local R = UDim.new(0, 10)
+		local glow, banner, plate, line
 		if big then
-			-- PLAY: a slanted red banner with a pulsing glow behind it
-			glow = Kit.slant(row, { Name = "Glow", BackgroundColor3 = C.Red, BackgroundTransparency = 0.6, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 12, 1, 12) }, 0.35, 4)
-			banner = Kit.slant(row, { Name = "Banner", BackgroundColor3 = C.Red, Size = UDim2.fromScale(1, 1) }, 0.35, 4)
-			Kit.make("Frame", { Name = "Lip", BackgroundColor3 = Color3.fromRGB(255, 120, 110), BorderSizePixel = 0, Size = UDim2.new(1, 0, 0, 3) }, banner)
-			Kit.make("Frame", { Name = "Under", BackgroundColor3 = Color3.fromRGB(120, 20, 40), BorderSizePixel = 0, Position = UDim2.new(0, 0, 1, -4), Size = UDim2.new(1, 0, 0, 4) }, banner)
-		end
-		-- every other option: a lacquered slab with a seal in its own colour behind the icon
-		local slab, chip
-		if not big then
-			slab = Theme.Slab(row, { Name = "Plate", Color = C.Navy, Lip = Theme.Tone.GoldDark, Lean = 0.3, Size = UDim2.fromScale(o.Size == 2 and 0.92 or 0.7, 1) })
-			chip = Theme.Slab(row, { Name = "Chip", Color = o.Tint, Lean = 0.3, Edge = 0, Size = UDim2.fromScale(o.Size == 2 and 0.2 or 0.155, 1) })
+			-- PLAY: the one red button, with a soft pulsing glow behind it
+			glow = Kit.make("Frame", { Name = "Glow", BackgroundColor3 = C.Red, BackgroundTransparency = 0.75, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 14, 1, 14) }, row)
+			Kit.make("UICorner", { CornerRadius = UDim.new(0, 17) }, glow)
+			banner = Kit.make("Frame", { Name = "Banner", BackgroundColor3 = Color3.new(1, 1, 1), Size = UDim2.fromScale(1, 1) }, row)
+			Kit.make("UIGradient", { Rotation = 80, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, C.Red:Lerp(Color3.new(1, 1, 1), 0.12)), ColorSequenceKeypoint.new(1, C.Red:Lerp(C.Ink, 0.22)) }) }, banner)
+			Kit.make("UICorner", { CornerRadius = R }, banner)
+			line = Kit.make("UIStroke", { Color = Color3.new(1, 1, 1), Transparency = 0.7, Thickness = 1 }, banner)
+		else
+			plate = Kit.make("Frame", { Name = "Plate", BackgroundColor3 = C.Coal, BackgroundTransparency = 0.12, Size = UDim2.fromScale(1, 1) }, row)
+			Kit.make("UICorner", { CornerRadius = R }, plate)
+			line = Kit.make("UIStroke", { Color = C.Plum, Transparency = 0.35, Thickness = 1 }, plate)
 		end
 		-- the wipe in your fighter's colour that fills the pointed-at option, left to right
-		local bar = Kit.make("Frame", { Name = "Bar", BackgroundColor3 = C.Cyan, BackgroundTransparency = 1, BorderSizePixel = 0, ClipsDescendants = true, Position = UDim2.fromScale(big and 0 or 0.035, 0), Size = UDim2.fromScale(0, 1) }, row)
-		Kit.make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, big and 0.6 or 0.35), NumberSequenceKeypoint.new(0.75, big and 0.8 or 0.7), NumberSequenceKeypoint.new(1, 1) }) }, bar)
-		local edge = Kit.make("Frame", { Name = "Edge", BackgroundColor3 = C.Gold, Visible = false, Size = UDim2.fromScale(0.014, 1) }, row)
-		local sweep = Kit.make("Frame", { Name = "Sweep", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.75, Position = UDim2.fromScale(-0.2, 0), Size = UDim2.fromScale(0.05, 1) }, bar)
-		local arrow = Kit.icon(row, "Arrow", C.Gold, { Name = "Arrow", Position = UDim2.fromScale(0.025, 0.25), Size = UDim2.fromScale(0.05, 0.5), Visible = false })
-		local body = Kit.make("Frame", { Name = "Body", BackgroundTransparency = 1, Position = UDim2.fromScale(0.08, 0), Size = UDim2.fromScale(0.92, 1) }, row)
-		local col = big and C.Gold or C.Paper
-		local icon = Kit.icon(body, o.Icon, big and C.Gold or C.Ink, { Position = UDim2.fromScale(0, big and 0.2 or 0.2), Size = UDim2.fromScale(big and 0.11 or 0.075, 0.6) })
-		local label = Kit.text(body, { Name = "Label", Text = o.Label, TextColor3 = col, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(big and 0.15 or 0.16, big and 0.16 or 0.25), Size = UDim2.fromScale(0.78, big and 0.68 or 0.5) })
-		if big then
-			Kit.make("UIStroke", { Color = C.Ink, Thickness = 3 }, label)
-		end
-		local item = { Row = row, Bar = bar, Edge = edge, Sweep = sweep, Arrow = arrow, Body = body, Icon = icon, Label = label, Opt = o, Y = ys[i], Glow = glow, Banner = banner, Slab = slab, Chip = chip, IconY = 0.2 }
+		local bar = Kit.make("Frame", { Name = "Bar", BackgroundColor3 = C.Cyan, BackgroundTransparency = 1, BorderSizePixel = 0, ClipsDescendants = true, Size = UDim2.fromScale(0, 1) }, row)
+		Kit.make("UICorner", { CornerRadius = R }, bar)
+		Kit.make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, big and 0.9 or 0.6), NumberSequenceKeypoint.new(1, 1) }) }, bar)
+		local edge = Kit.make("Frame", { Name = "Edge", BackgroundColor3 = big and Color3.new(1, 1, 1) or C.Red, Visible = false, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.new(0, 4, 0.5, 0) }, row)
+		Kit.make("UICorner", { CornerRadius = UDim.new(1, 0) }, edge)
+		local sweep = Kit.make("Frame", { Name = "Sweep", BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.88, Position = UDim2.fromScale(-0.2, 0), Size = UDim2.fromScale(0.05, 1) }, bar)
+		local body = Kit.make("Frame", { Name = "Body", BackgroundTransparency = 1, Position = UDim2.fromScale(tile and 0 or 0.08, 0), Size = UDim2.fromScale(tile and 1 or 0.92, 1) }, row)
+		local icon = Kit.icon(body, o.Icon, big and C.Paper or C.Dim, { Position = tile and UDim2.fromScale(0.33, 0.17) or UDim2.fromScale(0, 0.26), Size = tile and UDim2.fromScale(0.34, 0.4) or UDim2.fromScale(big and 0.12 or 0.08, 0.48) })
+		local arrow = Kit.icon(body, "Arrow", C.Paper, { Name = "Arrow", Position = UDim2.fromScale(0.88, 0.32), Size = UDim2.fromScale(0.06, 0.36), Visible = false })
+		local label = Kit.text(body, { Name = "Label", Text = o.Label, TextXAlignment = tile and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left, Position = tile and UDim2.fromScale(0.03, 0.7) or UDim2.fromScale(big and 0.17 or 0.14, big and 0.25 or 0.33), Size = tile and UDim2.fromScale(0.94, 0.17) or UDim2.fromScale(0.68, big and 0.5 or 0.34) })
+		local item = { Row = row, Bar = bar, Edge = edge, Sweep = sweep, Arrow = arrow, Body = body, Icon = icon, Label = label, Opt = o, Y = ys[i], Glow = glow, Banner = banner, Plate = plate, Line = line, IconX = tile and 0.33 or 0, IconY = tile and 0.17 or 0.26, Tile = tile }
 		self.Items[i] = item
 		row.MouseEnter:Connect(function()
 			if router.Current == "Main" then
@@ -202,10 +203,10 @@ function MainMenu.Build(router, stage)
 
 	-- THE PROFILE CARD, top right: portrait, name, your main, level badge with XP bar, coins and wins
 	local card = Kit.make("TextButton", { Name = "Card", Text = "", AutoButtonColor = false, BackgroundColor3 = C.Coal, BackgroundTransparency = 0.12, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.975, 0.03), Size = UDim2.fromScale(0.27, 0.14) }, right)
-	Kit.make("UIStroke", { Name = "Ring", Color = C.Ink, Thickness = 3 }, card)
+	Kit.make("UIStroke", { Name = "Ring", Color = C.Plum, Thickness = 1, Transparency = 0.35, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, card)
 	self.CardEdge = Kit.make("Frame", { Name = "Edge", BackgroundColor3 = C.Cyan, Size = UDim2.fromScale(0.018, 1) }, card)
-	local faceBox = Kit.make("Frame", { Name = "FaceBox", BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.04, 0.08), Size = UDim2.fromScale(0.245, 0.84) }, card)
-	Kit.make("UIStroke", { Color = C.Plum, Thickness = 2 }, faceBox)
+	local faceBox = Kit.make("Frame", { Name = "FaceBox", BackgroundColor3 = C.Ink, Position = UDim2.fromScale(0.04, 0.11), Size = UDim2.fromScale(0.23, 0.78) }, card)
+	Kit.make("UIStroke", { Color = C.Plum, Thickness = 1 }, faceBox)
 	self.Face = FighterArt.Sprite(faceBox, router.Chosen or 1, { Name = "Face", Size = UDim2.fromScale(1, 1) }, "face", false)
 	self.Face.Fill = true
 	self.Face.Still = true
@@ -225,11 +226,11 @@ function MainMenu.Build(router, stage)
 	self.CardRank = RankView.Emblem(card, 0, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.03), Size = UDim2.fromScale(0.2, 0.52) })
 	-- THE PARTY PANEL, under the card: who is with you and what for, or the way to bring a friend
 	local party = Kit.make("TextButton", { Name = "Btn_PARTY", Text = "", AutoButtonColor = true, BackgroundColor3 = C.Coal, BackgroundTransparency = 0.12, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.975, 0.185), Size = UDim2.fromScale(0.27, 0.085) }, right)
-	Kit.make("UIStroke", { Color = C.Ink, Thickness = 3, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, party)
+	Kit.make("UIStroke", { Color = C.Plum, Thickness = 1, Transparency = 0.35, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, party)
 	Kit.make("Frame", { Name = "Edge", BackgroundColor3 = C.Gold, BorderSizePixel = 0, Size = UDim2.fromScale(0.018, 1) }, party)
-	Kit.icon(party, "Select", C.Gold, { Name = "Icon", Position = UDim2.fromScale(0.045, 0.2), Size = UDim2.fromScale(0.13, 0.6) })
-	self.PartyHead = Kit.text(party, { Name = "Head", Text = "PLAY WITH FRIENDS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.21, 0.14), Size = UDim2.fromScale(0.75, 0.34) })
-	self.PartyLine = Kit.text(party, { Name = "Line", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.21, 0.56), Size = UDim2.fromScale(0.75, 0.28) })
+	Kit.icon(party, "Select", C.Gold, { Name = "Icon", Position = UDim2.fromScale(0.055, 0.24), Size = UDim2.fromScale(0.11, 0.52) })
+	self.PartyHead = Kit.text(party, { Name = "Head", Text = "PLAY WITH FRIENDS", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.21, 0.2), Size = UDim2.fromScale(0.75, 0.3) })
+	self.PartyLine = Kit.text(party, { Name = "Line", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.21, 0.57), Size = UDim2.fromScale(0.75, 0.24) })
 	self.PartyBox = party
 	party.Activated:Connect(function()
 		if router.Current == "Main" then
@@ -256,11 +257,9 @@ function MainMenu.Build(router, stage)
 	local function board(name, title, y, h, go)
 		local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = false, BackgroundColor3 = C.Coal, BackgroundTransparency = 0.06, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.975, y), Size = UDim2.fromScale(0.27, h) }, right)
 		b:SetAttribute("NoSkin", true)
-		Kit.make("UIStroke", { Color = C.Ink, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
 		Theme.Board(b)
-		local px = 0.03 / h
-		local tab = Theme.Slab(b, { Name = "Tab", Color = C.Red, Lean = 0.3, Position = UDim2.fromScale(0.06, -px * 0.45), Size = UDim2.fromScale(math.min(0.8, 0.12 + #title * 0.045), px) })
-		local t = Kit.text(tab, { Name = "T", Text = title, ZIndex = 2, Position = UDim2.fromScale(0.08, 0.25), Size = UDim2.fromScale(0.84, 0.5) })
+		local px = 0.018 / h -- the board's name, small, at its top left
+		local t = Kit.text(b, { Name = "T", Text = title, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2, Position = UDim2.fromScale(0.06, px * 0.75), Size = UDim2.fromScale(0.88, px) })
 		b.Activated:Connect(function()
 			if router.Current == "Main" then
 				UISound.Play("Select")
@@ -276,15 +275,15 @@ function MainMenu.Build(router, stage)
 	self.Day = board("Today", "TODAY", 0.305, 0.3, "Progress")
 	self.DayRows = {}
 	for i = 1, 3 do
-		local f = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = C.Navy, Position = UDim2.fromScale(0.05, 0.12 + (i - 1) * 0.285), Size = UDim2.fromScale(0.9, 0.255) }, self.Day)
+		local f = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = C.Navy, Position = UDim2.fromScale(0.05, 0.135 + (i - 1) * 0.28), Size = UDim2.fromScale(0.9, 0.255) }, self.Day)
 		local edge = Kit.make("Frame", { Name = "Edge", BackgroundColor3 = Theme.Tone.GoldDark, Size = UDim2.fromScale(0.015, 1) }, f)
 		local what = Kit.text(f, { Name = "What", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.05, 0.2), Size = UDim2.fromScale(0.74, 0.3) })
 		local pay = Kit.text(f, { Name = "Pay", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.8, 0.2), Size = UDim2.fromScale(0.17, 0.3) })
 		local n = Kit.text(f, { Name = "Count", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.7, 0.6), Size = UDim2.fromScale(0.27, 0.26) })
-		self.DayRows[i] = { F = f, Edge = edge, What = what, Pay = pay, Count = n, Fill = meter(f, 0.05, 0.66, 0.6, 0.16) }
+		self.DayRows[i] = { F = f, Edge = edge, What = what, Pay = pay, Count = n, Fill = meter(f, 0.05, 0.69, 0.6, 0.11) }
 	end
 	self.SeasonBox, self.SeasonTitle = board("SeasonBox", "SEASON", 0.655, 0.16, "Season")
-	self.SeasonTier = Kit.text(self.SeasonBox, { Name = "Tier", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.27), Size = UDim2.fromScale(0.5, 0.17) })
+	self.SeasonTier = Kit.text(self.SeasonBox, { Name = "Tier", Text = "", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.28), Size = UDim2.fromScale(0.5, 0.17) })
 	self.SeasonLeft = Kit.text(self.SeasonBox, { Name = "Left", Text = "", TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.62, 0.29), Size = UDim2.fromScale(0.32, 0.13) })
 	self.SeasonFill = meter(self.SeasonBox, 0.06, 0.56, 0.88, 0.12)
 	self.SeasonLine = Kit.text(self.SeasonBox, { Name = "Line", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(0.06, 0.76), Size = UDim2.fromScale(0.88, 0.13) })
@@ -327,15 +326,14 @@ function MainMenu.Build(router, stage)
 	self.Card = card
 
 	-- FOOTER: key hints as pixel keycaps, bigger and brighter
-	local hint = Kit.make("Frame", { Name = "Hint", BackgroundTransparency = 1, Position = UDim2.fromScale(0.045, 0.918), Size = UDim2.fromScale(0.4, 0.048) }, stage)
+	local hint = Kit.make("Frame", { Name = "Hint", BackgroundTransparency = 1, Position = UDim2.fromScale(0.045, 0.925), Size = UDim2.fromScale(0.4, 0.034) }, stage)
 	local x = 0
 	for _, pair in ipairs({ { "W S", "CHOOSE" }, { "ENTER", "OK" } }) do
 		local w = 0.05 + #pair[1] * 0.028
-		local chip = Kit.make("Frame", { Name = "Key_" .. pair[1]:gsub("%W", ""), BackgroundColor3 = C.Coal, Position = UDim2.fromScale(x, 0), Size = UDim2.fromScale(w, 0.92) }, hint)
-		Kit.make("UIStroke", { Color = C.Paper, Thickness = 2 }, chip)
-		Kit.make("Frame", { Name = "Lip", BackgroundColor3 = C.Ink, BorderSizePixel = 0, Position = UDim2.fromScale(0, 0.8), Size = UDim2.fromScale(1, 0.2) }, chip)
-		Kit.text(chip, { Name = "Label", Text = pair[1], TextColor3 = C.Paper, Position = UDim2.fromScale(0.1, 0.14), Size = UDim2.fromScale(0.8, 0.6) })
-		Kit.text(hint, { Name = "Do_" .. pair[2], Text = pair[2], TextColor3 = Color3.fromRGB(235, 220, 186), TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(x + w + 0.02, 0.18), Size = UDim2.fromScale(0.22, 0.6) })
+		local chip = Kit.make("Frame", { Name = "Key_" .. pair[1]:gsub("%W", ""), BackgroundColor3 = C.Plum, Position = UDim2.fromScale(x, 0), Size = UDim2.fromScale(w, 1) }, hint)
+		Kit.make("UICorner", { CornerRadius = UDim.new(0, 6) }, chip)
+		Kit.text(chip, { Name = "Label", Text = pair[1], TextColor3 = C.Paper, Position = UDim2.fromScale(0.1, 0.24), Size = UDim2.fromScale(0.8, 0.52) })
+		Kit.text(hint, { Name = "Do_" .. pair[2], Text = pair[2], TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.fromScale(x + w + 0.02, 0.24), Size = UDim2.fromScale(0.22, 0.52) })
 		x += w + 0.27
 	end
 	self.Hint = hint
@@ -354,7 +352,7 @@ function MainMenu.Build(router, stage)
 		self.CardEdge.BackgroundColor3 = accent
 		self.Accent = accent
 		for _, it in ipairs(self.Items) do
-			it.Bar.BackgroundColor3 = it.Opt.Size == 1 and C.Gold or accent
+			it.Bar.BackgroundColor3 = it.Opt.Size == 1 and Color3.new(1, 1, 1) or accent
 		end
 	end
 
@@ -415,24 +413,24 @@ function MainMenu.Build(router, stage)
 		for k, it in ipairs(self.Items) do
 			local on = k == i
 			local big = it.Opt.Size == 1
-			it.Label.TextColor3 = on and (big and Color3.fromRGB(255, 236, 150) or C.Gold) or (big and C.Gold or C.Paper)
-			Kit.tint(it.Icon, big and (on and C.Paper or C.Gold) or C.Ink)
-			if it.Slab then
-				Theme.Paint(it.Slab, on and Theme.Tone.WoodDark or C.Navy, 0, on and Theme.Tone.Fire or C.Ink)
+			it.Label.TextColor3 = (on or not it.Tile) and C.Paper or C.Dim
+			Kit.tint(it.Icon, (on or big) and C.Paper or C.Dim)
+			if it.Plate then
+				it.Plate.BackgroundColor3 = on and C.Navy or C.Coal
+				it.Line.Color, it.Line.Transparency = on and C.Paper or C.Plum, on and 0.2 or 0.35
 			end
-			it.Arrow.Visible = on and not big
+			it.Arrow.Visible = on and not it.Tile
 			it.Edge.Visible = on
 			it.Sweep.Visible = false -- the glint only crosses the lit row (Step shows it there)
 			if on then
 				it.SweepT = nil
 				local function set(t, bounce)
-					it.Body.Position = UDim2.new(0.08, math.floor(MainMenu.HoverShift * t + 0.5), 0, 0)
-					it.Arrow.Position = UDim2.fromScale(0.0 + 0.025 * t, 0.25)
-					it.Icon.Position = UDim2.fromScale(0, it.IconY - (bounce and 0.16 * math.abs(math.sin(t * math.pi * 1.5)) * (1 - t * 0.6) or 0))
+					it.Body.Position = it.Tile and UDim2.fromOffset(0, -math.floor(4 * t + 0.5)) or UDim2.new(0.08, math.floor(MainMenu.HoverShift * t + 0.5), 0, 0)
+					it.Arrow.Position = UDim2.fromScale(0.85 + 0.03 * t, 0.32)
+					it.Icon.Position = UDim2.fromScale(it.IconX, it.IconY - (bounce and 0.16 * math.abs(math.sin(t * math.pi * 1.5)) * (1 - t * 0.6) or 0))
 					it.Bar.BackgroundTransparency = 1 - t
 					it.Bar.Size = UDim2.fromScale(t, 1)
-					it.Edge.Size = UDim2.fromScale(0.014, t)
-					it.Edge.Position = UDim2.fromScale(0, 0.5 - 0.5 * t)
+					it.Edge.Size = it.Tile and UDim2.new(0.4 * t, 0, 0, 3) or UDim2.new(0, 4, 0.5 * t, 0)
 				end
 				if moving() then
 					Kit.anim(0.18, function(t)
@@ -442,8 +440,8 @@ function MainMenu.Build(router, stage)
 					set(1, false)
 				end
 			else
-				it.Body.Position = UDim2.fromScale(0.08, 0)
-				it.Icon.Position = UDim2.fromScale(0, it.IconY)
+				it.Body.Position = UDim2.fromScale(it.Tile and 0 or 0.08, 0)
+				it.Icon.Position = UDim2.fromScale(it.IconX, it.IconY)
 				it.Bar.BackgroundTransparency = 1
 				it.Bar.Size = UDim2.fromScale(0, 1)
 			end
@@ -483,7 +481,14 @@ function MainMenu.Build(router, stage)
 
 	function self:OnKey(k)
 		local K = Enum.KeyCode
-		if k == K.W or k == K.Up or k == K.DPadUp then
+		local tile = self.Items[self.Cursor].Tile
+		if tile and (k == K.W or k == K.Up or k == K.DPadUp) then -- (up from the strip: back to the last row)
+			self:SetCursor(#self.Items - TILES)
+		elseif tile and (k == K.A or k == K.Left or k == K.DPadLeft) then
+			self:SetCursor(self.Cursor - 1)
+		elseif tile and (k == K.D or k == K.Right or k == K.DPadRight) then
+			self:SetCursor(self.Cursor + 1)
+		elseif k == K.W or k == K.Up or k == K.DPadUp then
 			self:SetCursor(self.Cursor - 1)
 		elseif k == K.S or k == K.Down or k == K.DPadDown then
 			self:SetCursor(self.Cursor + 1)
@@ -574,7 +579,7 @@ function MainMenu.Build(router, stage)
 		-- PLAY's glow pulses (in steps)
 		local play = self.Items[1]
 		if play and play.Glow then
-			Kit.slantColor(play.Glow, C.Red, 0.45 + (math.floor(now * 3) % 3) * 0.15)
+			play.Glow.BackgroundTransparency = 0.8 + math.sin(now * 2.4) * 0.08
 		end
 		local it = self.Items[self.Cursor]
 		if it then
@@ -594,7 +599,7 @@ function MainMenu.Build(router, stage)
 		end
 	end
 
-	-- LAYOUT: slanted plates refit to their height; the key hints go when there is no keyboard (a phone has its own
+	-- LAYOUT: the key hints go when there is no keyboard (a phone has its own
 	-- page: MobileHome)
 	function self:Layout()
 		local st = stage.AbsoluteSize
@@ -606,34 +611,37 @@ function MainMenu.Build(router, stage)
 		logo.Size = LOGO_SIZE
 		sparkBox.Position, sparkBox.Size = LOGO_POS, LOGO_SIZE
 		self.Tag.Position = UDim2.fromScale(0.052, 0.296)
-		nav.Position, nav.Size = UDim2.fromScale(0.045, 0.35), UDim2.fromScale(0.32, 0.55)
+		nav.Position, nav.Size = UDim2.fromScale(0.045, 0.355), UDim2.fromScale(0.34, 0.6)
+		local n = 0
 		for i, it in ipairs(self.Items) do
-			local big = it.Opt.Size == 1
+			local h = ROW_H[it.Opt.Size] * 0.9
 			it.X, it.Y = 0, ys[i]
-			it.Row.Position = UDim2.fromScale(0, ys[i])
-			it.Row.Size = UDim2.fromScale(big and 0.86 or 0.9, ROW_H[it.Opt.Size] * 0.9)
-			it.Row.BackgroundColor3, it.Row.BackgroundTransparency = C.Coal, 1
-			if it.Slab then
-				it.Slab.Size = UDim2.fromScale(it.Opt.Size == 2 and 0.92 or 0.7, 1)
-				it.Chip.Size = UDim2.fromScale(it.Opt.Size == 2 and 0.2 or 0.155, 1)
+			if it.Tile then
+				local gap = 0.02
+				local w = (1 - gap * (TILES - 1)) / TILES
+				it.X = n * (w + gap)
+				n += 1
+				it.Row.Size = UDim2.fromScale(w, h)
+			else
+				it.Row.Size = UDim2.fromScale(1, h)
 			end
-			it.Icon.Size = UDim2.fromScale(big and 0.11 or 0.075, 0.6)
-			it.Label.Position = UDim2.fromScale(big and 0.15 or 0.16, big and 0.16 or 0.25)
-			it.Label.Size = UDim2.fromScale(0.78, big and 0.68 or 0.5)
+			it.Row.Position = UDim2.fromScale(it.X, it.Y)
+			it.Edge.AnchorPoint = it.Tile and Vector2.new(0.5, 1) or Vector2.new(0, 0.5)
+			it.Edge.Position = it.Tile and UDim2.fromScale(0.5, 1) or UDim2.fromScale(0, 0.5)
 		end
 		self.CardAt = { 0.975, 0.03 }
 		self.Card.Size = UDim2.fromScale(0.27, 0.14)
 		self.PartyBox.Position, self.PartyBox.Size = UDim2.fromScale(0.975, 0.185), UDim2.fromScale(0.27, 0.085)
-		self.PartyHead.Position, self.PartyHead.Size = UDim2.fromScale(0.21, 0.14), UDim2.fromScale(0.77, 0.34)
-		show.Position, show.Size = UDim2.fromScale(0.53, 0.82), UDim2.fromScale(0.38, 0.36)
+		self.PartyHead.Position, self.PartyHead.Size = UDim2.fromScale(0.21, 0.2), UDim2.fromScale(0.75, 0.3)
+		show.Position, show.Size = UDim2.fromScale(0.535, 0.83), UDim2.fromScale(0.22, 0.36)
 		self.CardName.Size = UDim2.fromScale(0.62, 0.22)
 		lvl.Position, lvl.Size = UDim2.fromScale(0.33, 0.57), UDim2.fromScale(0.16, 0.17)
 		xpTrack.Position, xpTrack.Size = UDim2.fromScale(0.52, 0.61), UDim2.fromScale(0.43, 0.09)
 		for _, t in ipairs({ self.CardCoins, self.CardWins }) do
 			t.Position, t.Size = UDim2.fromScale(t == self.CardCoins and 0.4 or 0.73, 0.79), UDim2.fromScale(0.24, 0.13)
 		end
-		news.Position, news.Size = UDim2.fromScale(0.49, 0.885), UDim2.fromScale(0.485, 0.06)
-		self.NewsText.Position, self.NewsText.Size = UDim2.fromScale(0.28, 0.24), UDim2.fromScale(0.7, 0.52)
+		news.Position, news.Size = UDim2.fromScale(0.49, 0.91), UDim2.fromScale(0.5, 0.055)
+		self.NewsText.Position, self.NewsText.Size = UDim2.fromScale(0.17, 0.3), UDim2.fromScale(0.81, 0.4)
 		hint.Visible = not Kit.TouchOnly()
 		local px = math.max(2, math.floor(st.Y / 270))
 		for _, s in ipairs(self.Stars) do
@@ -647,14 +655,10 @@ function MainMenu.Build(router, stage)
 		end
 		for _, it in ipairs(self.Items) do
 			if it.Banner then
-				Kit.slantFit(it.Banner, 0.35, 4)
-				Kit.slantFit(it.Glow, 0.35, 4)
 			end
 		end
 		for _, f in ipairs({ self.NewsPlate, self.NewsTagPlate }) do
-			Kit.slantFit(f, 0.35, 4)
 		end
-		Kit.slantFit(self.Card.LevelBadge, 0.3, 3)
 	end
 	self:Layout()
 
