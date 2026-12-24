@@ -1,7 +1,7 @@
 --[[
 	MOBILE HOME  (StarterPlayerScripts.Duels.MobileHome)   the main menu on a phone (Mobile.lua)
 	  top     the logo in the middle, clear of Roblox's buttons
-	  left    a big PLAY, under it three columns of buttons for everything else
+	  left    a big PLAY, under it rows of buttons for everything else
 	  right   your card (level, coins, wins; tap: PROFILE), PLAY WITH FRIENDS (or your party), a live CPU bout, and the
 	          news and daily missions in turn
 	What is written there comes from MainMenu, which reads it from your profile.
@@ -48,7 +48,9 @@ local function build(P, screen, router)
 			end
 			local n, gap = i - 2, 5
 			local h = (H - 146 - 4 - gap * 2) / 3
-			return 8 + n % 3 * ((w + gap) / 3), 146 + math.floor(n / 3) * (h + gap), (w - gap * 2) / 3, h
+			local row = math.min(2, math.floor(n / 3))
+			local across = row < 2 and 3 or #MainMenu.Options - 7 -- (the bottom row takes the rest)
+			return 8 + (n - row * 3) * ((w + gap) / across), 146 + row * (h + gap), (w - gap * (across - 1)) / across, h
 		end, press(i))
 		local chip = Kit.make("Frame", { Name = "Chip", BackgroundTransparency = 1, ZIndex = 2 }, b)
 		P:Put(chip, function(W)

@@ -83,3 +83,8 @@ Newest screens at the bottom. Each one can be undone; the last words of an entry
 - Toasts leave after 3 seconds and only one shows at a time: a new one takes the old one's place.
 - Party: no ready ticks (the server has none).
 - Phones: a page's title is only its words, without the red mark, and keyboard hints never show on touch screens.
+
+## Fighter size and feedback
+- Size: re-cut from the original drawings, not stretched in the game (stretched pixels come out uneven). Measured from the top of the head to the feet; swords, slashes and hair that would leave the frame are pressed in, bodies never.
+- PIP and VESPER stay a touch shorter: a cap and a low stance, their heads and bodies match the others.
+- Roblox has no "like" window for games, so none is faked: the rate-and-comment window is used, with one line saying where the thumbs up is. No reward is given for rating, liking or joining.

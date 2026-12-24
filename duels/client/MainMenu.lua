@@ -38,6 +38,7 @@ MainMenu.Options = {
 	{ Id = "Settings", Label = "SETTINGS", Icon = "Gear", Size = 3 },
 	{ Id = "Tutorial", Label = "TUTORIAL", Icon = "Tutorial", Size = 3 },
 	{ Id = "Credits", Label = "CREDITS", Icon = "Credits", Size = 3 },
+	{ Id = "Feedback", Label = "FEEDBACK", Icon = "Chat", Size = 3 },
 }
 MainMenu.NewsEvery = 8 -- seconds each line of the banner stays
 
@@ -407,6 +408,8 @@ function MainMenu.Build(router, stage)
 		UISound.Play("Select")
 		if o.Id == "Tutorial" then
 			router.StartTutorial()
+		elseif o.Id == "Feedback" then
+			require(script.Parent:WaitForChild("FeedbackScreen")).Show()
 		elseif o.Id == "Select" then
 			router.Go("Select", "choose")
 		else

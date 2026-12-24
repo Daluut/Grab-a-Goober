@@ -11,6 +11,7 @@
 	  PASSES   every game pass and the club: ON / OFF
 	  SEASON   SEASON TEST (Studio only: runs the season now), +SEASON XP, PREMIUM ON / OFF, RESET
 	  REVIEW   players several others reported: read the reports and each match's short log, then clear them or ban
+	  FEEDBACK what players wrote on the FEEDBACK screen, newest first (Duels.Feedback)
 	AdminPanel.Build(playerGui, net, shop)   AdminPanel.Apply(profile)   AdminPanel.Open(on)   AdminPanel.Page(name)
 	AdminPanel.Result(t)   AdminPanel.Rows() (tests: the buttons of the open page)
 ]]
@@ -28,7 +29,7 @@ local PRODUCTS = DuelConfig.Products
 local SLATE = Color3.fromRGB(88, 84, 122)
 local GREEN = Color3.fromRGB(64, 186, 84)
 local PURPLE = Color3.fromRGB(150, 90, 236)
-local PAGES = { "Coins", "Items", "Robux", "Passes", "Season", "Review" }
+local PAGES = { "Coins", "Items", "Robux", "Passes", "Season", "Review", "Feedback" }
 local ui = {}
 local net, shop
 
@@ -78,21 +79,35 @@ local function clearRows()
 	for _, r in ipairs(ui.Rows) do
 		r:Destroy()
 	end
-	ui.Rows = {}
+	ui.Rows, ui.Y = {}, 0
 end
 
-local function row(i, title, sub, buttons)
-	local f = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = i % 2 == 0 and C.Coal or C.Navy, Position = UDim2.fromOffset(0, (i - 1) * 38), Size = UDim2.new(1, -12, 0, 34) }, ui.List)
-	stroke(Kit.text(f, { Name = "Title", Text = title, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 8, 0, 3), Size = UDim2.new(0.5, -8, 0, 16) }))
+-- body: longer words under the line, wrapped (a player's message): the row grows with them
+local function row(i, title, sub, buttons, body)
+	local k = math.max(1, ui.Gui.AbsoluteSize.Y / 720) -- (rows are drawn for 720 lines: bigger on a bigger screen)
+	local function px(n)
+		return math.floor(n * k + 0.5)
+	end
+	local tall = px(34)
+	if body then
+		local across = math.max(24, math.floor((ui.List.AbsoluteSize.X - px(36)) / px(9))) -- (letters on a line, at size 15)
+		tall += math.ceil(utf8.len(body) / across + 0.4) * px(18) + px(6)
+	end
+	local f = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = i % 2 == 0 and C.Coal or C.Navy, Position = UDim2.fromOffset(0, ui.Y), Size = UDim2.new(1, -12, 0, tall) }, ui.List)
+	ui.Y += tall + px(4)
+	if body then
+		Kit.field(Kit.make("TextLabel", { Name = "Body", Text = body, BackgroundTransparency = 1, Font = Enum.Font.Arcade, TextSize = px(15), TextWrapped = true, TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(px(8), px(35)), Size = UDim2.new(1, -px(16), 1, -px(38)) }, f))
+	end
+	stroke(Kit.text(f, { Name = "Title", Text = title, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, px(8), 0, px(3)), Size = UDim2.new(#buttons > 2 and 0.42 or 0.6, -px(8), 0, px(16)) }))
 	if sub then
-		Kit.text(f, { Name = "Sub", Text = sub, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, 8, 0, 20), Size = UDim2.new(0.5, -8, 0, 11) })
+		Kit.text(f, { Name = "Sub", Text = sub, TextColor3 = C.Dim, TextXAlignment = Enum.TextXAlignment.Left, Position = UDim2.new(0, px(8), 0, px(20)), Size = UDim2.new(#buttons > 2 and 0.42 or 0.6, -px(8), 0, px(12)) })
 	end
 	local x = 1
 	for j = #buttons, 1, -1 do
 		local spec = buttons[j]
 		local w = spec.W or 0.14
 		x -= w + 0.01
-		local b = button(f, "Btn_" .. spec.Name, spec.Label, { Position = UDim2.new(x, 0, 0, 4), Size = UDim2.new(w, 0, 0, 26) }, spec.Color)
+		local b = button(f, "Btn_" .. spec.Name, spec.Label, { Position = UDim2.new(x, 0, 0, px(4)), Size = UDim2.new(w, 0, 0, px(26)) }, spec.Color)
 		b.Activated:Connect(spec.Fn)
 	end
 	table.insert(ui.Rows, f)
@@ -284,6 +299,74 @@ function AdminPanel.Review(t)
 	end
 end
 
+-- FEEDBACK: pages of messages from the server (Duels.Feedback), newest first
+local function ago(t)
+	local s = math.max(0, os.time() - (tonumber(t) or 0))
+	if s < 3600 then
+		return math.floor(s / 60) .. " MIN AGO"
+	elseif s < 86400 then
+		return math.floor(s / 3600) .. " H AGO"
+	end
+	return math.floor(s / 86400) .. " D AGO"
+end
+
+function BUILD.Feedback()
+	local r = AdminPanel.Messages or {}
+	local list = r.List or {}
+	row(1, "MESSAGES: " .. (r.List and #list .. (r.More and "+" or "") or "-"), "NEWEST FIRST  /  RATINGS: ROBLOX CREATOR DASHBOARD", { { Name = "LOAD", Label = r.List and "RELOAD" or "LOAD", Color = GREEN, Fn = function()
+		send("FeedbackList")
+	end } })
+	for i, e in ipairs(list) do
+		local key = "Del" .. tostring(e.Id)
+		local kind = tostring(e.Kind)
+		for _, k in ipairs(DuelConfig.Feedback.Kinds) do
+			kind = k.Id == e.Kind and k.Name or kind
+		end
+		row(i + 1, kind .. "  /  " .. tostring(e.Name), ago(e.T) .. (e.Level and "  /  LEVEL " .. tostring(e.Level) or "") .. "  /  ID " .. tostring(e.By), { { Name = "DELETE", Label = armed == key and "SURE?" or "DELETE", Color = C.Red, Fn = arm(key, function()
+			send("FeedbackDelete", e.Id)
+		end) } }, tostring(e.Text))
+	end
+	if r.More then
+		row(#list + 2, "OLDER MESSAGES", nil, { { Name = "OLDER", Label = "OLDER", Color = PURPLE, Fn = function()
+			send("FeedbackList", r.Before)
+		end } })
+	end
+end
+
+function AdminPanel.Feedback(t)
+	if type(t) ~= "table" then
+		return
+	end
+	local r = AdminPanel.Messages or {}
+	if t.Gone then
+		for i, e in ipairs(r.List or {}) do
+			if e.Id == t.Gone then
+				table.remove(r.List, i)
+				break
+			end
+		end
+	elseif type(t.List) == "table" then
+		if t.From and r.List then -- (an older page goes under what is there; pressed twice, it comes once)
+			local have = {}
+			for _, e in ipairs(r.List) do
+				have[e.Id] = true
+			end
+			for _, e in ipairs(t.List) do
+				if not have[e.Id] then
+					table.insert(r.List, e)
+				end
+			end
+			r.Before, r.More = t.Before, t.More
+		else
+			r = t
+		end
+	end
+	AdminPanel.Messages = r
+	if AdminPanel.Current == "Feedback" then
+		AdminPanel.Refresh()
+	end
+end
+
 function AdminPanel.Refresh()
 	if not ui.Box then
 		return
@@ -294,7 +377,7 @@ function AdminPanel.Refresh()
 	end
 	clearRows()
 	BUILD[AdminPanel.Current](AdminPanel.Data)
-	ui.List.CanvasSize = UDim2.fromOffset(0, #ui.Rows * 38 + 8)
+	ui.List.CanvasSize = UDim2.fromOffset(0, ui.Y + 8)
 end
 
 function AdminPanel.Page(name)
@@ -398,14 +481,14 @@ function AdminPanel.Build(pg, remote, shopScreen)
 	end)
 	ui.Tabs = {}
 	for i, name in ipairs(PAGES) do
-		local b = button(box, "Tab_" .. name:upper(), name:upper(), { Position = UDim2.fromScale(0.03 + (i - 1) * 0.158, 0.11), Size = UDim2.fromScale(0.15, 0.06) }, SLATE)
+		local b = button(box, "Tab_" .. name:upper(), name:upper(), { Position = UDim2.fromScale(0.03 + (i - 1) * 0.135, 0.11), Size = UDim2.fromScale(0.13, 0.06) }, SLATE)
 		b.Activated:Connect(function()
 			AdminPanel.Page(name)
 		end)
 		ui.Tabs[name] = b
 	end
 	ui.List = Kit.make("ScrollingFrame", { Name = "List", BackgroundTransparency = 1, Position = UDim2.fromScale(0.03, 0.19), Size = UDim2.fromScale(0.94, 0.72), ScrollBarThickness = 8, CanvasSize = UDim2.fromOffset(0, 0) }, box)
-	ui.Rows = {}
+	ui.Rows, ui.Y = {}, 0
 	ui.Note = stroke(Kit.text(box, { Name = "Note", Text = "", TextColor3 = GREEN, Position = UDim2.fromScale(0.03, 0.93), Size = UDim2.fromScale(0.94, 0.04), TextXAlignment = Enum.TextXAlignment.Left }))
 	who()
 	UIS.InputBegan:Connect(function(io, processed)

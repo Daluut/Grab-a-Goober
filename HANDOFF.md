@@ -114,6 +114,8 @@ Order and state (each finished screen is one commit, pictures in `screenshots/`,
 - Fighters: BRAKKA and AUREL are done, ids set (DUELS.md C191). Fighters still on their old art: LIN, GRIMHOLD.
 - TESSHIN (15) is in (DUELS.md C197) with his new drawings on (C199).
   His late cuts use `Marks` / `Marked` (Abilities.lua): the second blow only lands on the one the first tied. A fighter's own `Wind` in `UltCine.Fighters` makes the pause before the last blow longer.
+- SIZE (C200): TESSHIN, BRAKKA, ODO, AUREL and SEIRYU were cut again 5 to 10% bigger. WAITING FOR IDS: `fighter_04_new_1` to `_3`, `fighter_05_new_1` to `_3`, `fighter_06_new_1` to `_4`, `fighter_12_new_1` to `_3`, `fighter_15_new_1` to `_3`
+  (replace the ids in `DuelConfig.Art.V2[n].New`; the old ones still show the smaller drawings, in the right places).
 - LIN (10) is next: ONE prompt for all 38 pictures (`docs/prompts/lin_all_38.txt`, with `lin_small.png` and `style_lin.png`; the image AI refused `style_big5.png` with her), on a MAGENTA page (she wears green: the import and picture tools must learn to key it).
   Her new kit goes in WITH the art. Q PAPER CRANE (a `Shot` that flies out and comes back, may hit both ways, eats one enemy projectile; the server needs a returning shot), E BELL CORD (a short `Shot` that `Marks`,
   then she flies in to them and a palm lands), ultimate RINGING BELLS (slaps a paper charm on them, a giant bronze bell drops over them (drawn by the game, PixelFx), she strikes it, the last double palm bursts it).
@@ -123,6 +125,12 @@ Order and state (each finished screen is one commit, pictures in `screenshots/`,
   Files to come: `fighter_10_new_1` to `_3`, `pictures_10`.
 - The twelve designs are pictures in `docs/ui/` (principles: `docs/ui/README.md`; drawn by `tools/ui_design.py`). Built.
 - The same twelve screens as editable layers in Figma: https://www.figma.com/design/ebFb9C1Qu5SoWYpQP6hmyG
+
+## Feedback (C201)
+- Players write on the FEEDBACK window (`duels/client/FeedbackScreen.lua`); `duels/server/Feedback.lua` filters and saves it. Read it with ADMIN (F8) > FEEDBACK > LOAD, in the live game or in Studio with API access on.
+- DataStores `DuelFeedback_v1` and `DuelFeedbackIndex_v1` (the order). User id and name are kept with a message: if Roblox sends an erase request for a user, delete that user's messages.
+- Ratings and comments from Roblox's own window are not readable by the game: Creator Dashboard > Audience > Feedback.
+- Times and limits: `DuelConfig.RatePromptAfter`, `DuelConfig.Feedback`.
 
 ## Analytics
 - `duels/server/Analytics.lua`: tutorial funnel, mode choice, queue times, leaves per mode, pick and win by fighter, battle pass tiers. Roblox's own dashboard (Creator Hub > Analytics > Funnels / Custom). No personal data; nothing sent from Studio; tested with a stand-in only, since Roblox itself is needed to see it arrive.

@@ -741,6 +741,16 @@ DuelConfig.Shop = {
 DuelConfig.GroupId = 1078713185
 DuelConfig.GroupPromptAfter = 420
 DuelConfig.GroupPromptGap = 180
+-- Roblox's own "rate and comment" window for the game: after this many seconds of play, on a menu, once a visit and
+-- never within GroupPromptGap of the group window (Roblox itself shows it to a player at most once a day)
+DuelConfig.RatePromptAfter = 900
+-- FEEDBACK (the FEEDBACK button on the home menu; you read it on the admin panel's FEEDBACK page)
+DuelConfig.Feedback = {
+	Kinds = { { Id = "Bug", Name = "A BUG" }, { Id = "Idea", Name = "AN IDEA" }, { Id = "Other", Name = "SOMETHING ELSE" } },
+	Min = 4, Max = 300, -- letters in a message
+	Gap = 30, PerHour = 5, -- seconds between two messages, messages an hour, per player
+	Page = 10, -- messages the admin panel reads at a time
+}
 
 DuelConfig.Products = {
 	Passes = {

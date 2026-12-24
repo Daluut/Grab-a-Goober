@@ -22,6 +22,7 @@
 	  "PartyKick" userId, "PartyStart"
 	Server -> client "Busy": every instance is in use (a private mode could not start).
 	  "Report" t   a player from your last match (Duels.Reports)
+	  "Feedback" t   a message to the makers (Duels.Feedback)
 	Results are paid by Duels.Rewards; leaving, being away and dodging are Duels.Fair.
 ]]
 local Players = game:GetService("Players")
@@ -55,6 +56,7 @@ local Admin = require(script.Parent:WaitForChild("Admin"))
 local Rewards = require(script.Parent:WaitForChild("Rewards"))
 local Fair = require(script.Parent:WaitForChild("Fair"))
 local Reports = require(script.Parent:WaitForChild("Reports"))
+local Feedback = require(script.Parent:WaitForChild("Feedback"))
 local V = Security.Validate
 
 Players.CharacterAutoLoads = false
@@ -81,6 +83,7 @@ Progress.Init(Net)
 Season.Init(Net)
 Rewards.Init(Net)
 Reports.Init(Net)
+Feedback.Init(Net)
 Leaderboard.Init(Net)
 Leaderboard.Flagged = Reports.Flagged
 Ranks.Init(Net, Leaderboard)
@@ -728,6 +731,12 @@ end
 function Handlers.Report(player, t)
 	local ok, text = Reports.Send(player, t)
 	Net:FireClient(player, "ReportResult", { Ok = ok, Text = text })
+end
+
+-- FEEDBACK: { Kind, Text } to the makers of the game
+function Handlers.Feedback(player, t)
+	local ok, text = Feedback.Send(player, t)
+	Net:FireClient(player, "FeedbackResult", { Ok = ok, Text = text })
 end
 
 Net.OnServerEvent:Connect(function(player, msg, ...)

@@ -62,6 +62,7 @@ local MoveList = require(script.Parent:WaitForChild("MoveList"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
 local RankScreen = require(script.Parent:WaitForChild("RankScreen"))
 local ReportScreen = require(script.Parent:WaitForChild("ReportScreen"))
+local FeedbackScreen = require(script.Parent:WaitForChild("FeedbackScreen"))
 local RewardBox = require(script.Parent:WaitForChild("RewardBox"))
 local FairConfig = require(RS.Duels:WaitForChild("FairConfig"))
 local PlayScreen = require(script.Parent:WaitForChild("PlayScreen"))
@@ -827,11 +828,13 @@ function Menu.Init(remote)
 	Menu.Over = over
 	QueueBox.Build(over, Menu, net)
 	ReportScreen.Build(over, net)
+	FeedbackScreen.Build(over, net)
 	RankView.Build(over)
 	Confirm.Build(over)
 	Toast.Build(over)
 
 	Phone.Watch("Report", over.Report.Box)
+	Phone.Watch("Feedback", over.Feedback.Box)
 	Phone.Watch("Confirm", over.Confirm.Box)
 	if Kit.SafeInsets then -- the fight and the windows over it use the whole phone too
 		Kit.Whole(hud)
@@ -871,8 +874,12 @@ function Menu.Init(remote)
 			RankView.Season(a)
 		elseif msg == "People" or msg == "ReportResult" then
 			ReportScreen.Net(msg, a)
+		elseif msg == "FeedbackResult" then
+			FeedbackScreen.Net(msg, a)
 		elseif msg == "Review" then
 			AdminPanel.Review(a)
+		elseif msg == "FeedbackList" then
+			AdminPanel.Feedback(a)
 		elseif msg == "Removed" and type(a) == "string" then -- taken out of a match for being away
 			Menu.Go("Main")
 			Confirm.Ask({ Title = "YOU WERE AWAY", Text = a, Yes = "OK", No = false })
@@ -943,7 +950,7 @@ function Menu.Init(remote)
 		if processed then
 			return
 		end
-		if Confirm.OnKey(io.KeyCode) or PartyScreen.OnKey(io.KeyCode) or RankView.OnKey(io.KeyCode) or ReportScreen.OnKey(io.KeyCode) then -- (a window over everything takes the keys)
+		if Confirm.OnKey(io.KeyCode) or PartyScreen.OnKey(io.KeyCode) or RankView.OnKey(io.KeyCode) or ReportScreen.OnKey(io.KeyCode) or FeedbackScreen.OnKey(io.KeyCode) then -- (a window over everything takes the keys)
 			return
 		end
 		if Menu.Current == "Game" then

@@ -718,7 +718,14 @@ scene("admin", function()
 	ShopS.SetTest(false)
 	go("Main")
 	AdminP.Open(true)
-	for _, page in ipairs({ "Coins", "Items", "Robux", "Passes", "Season" }) do
+	for _, page in ipairs({ "Coins", "Items", "Robux", "Passes", "Season", "Feedback" }) do
+		if page == "Feedback" then
+			AdminP.Messages = { More = true, Before = 1, List = {
+				{ Id = "3_1", By = 1, Name = "PixelKid99", Kind = "Bug", Text = "On the harbour map my fighter sometimes stands a little inside the floor after a throw.", T = E.os.time() - 300, Level = 12 },
+				{ Id = "2_1", By = 2, Name = "LongNamedPlayer_20", Kind = "Idea", Text = string.rep("Please add a tournament with eight players, a bracket and a big final. ", 4), T = E.os.time() - 9000, Level = 3 },
+				{ Id = "1_1", By = 3, Name = "Someone", Kind = "Other", Text = "Love it!", T = E.os.time() - 400000, Level = 40 },
+			} }
+		end
 		AdminP.Page(page)
 		E.__STEP(0.3)
 		shot("97_admin_" .. page:lower())
@@ -1342,6 +1349,28 @@ scene("fair play windows", function()
 	E.__STEP(0.1)
 	shot("84_report")
 	RP.Close()
+	go("Main")
+	E.__STEP(2)
+	MenuS.Screens.Main:SetCursor(11)
+	E.__STEP(0.3)
+	shot("84_home")
+	local FB, over = env.require(cfolder.FeedbackScreen), p1.PlayerGui.DuelOver
+	FB.Show()
+	FB.Kind = "Idea"
+	over.Feedback.Box.Note.Text = "A tournament with eight players, a bracket and a big final would be great. Also let me pick the music."
+	E.__STEP(0.1)
+	shot("84_feedback")
+	FB.Close()
+	E.__VIEWPORT(844, 390)
+	E.__STEP(0.6)
+	go("Main")
+	shot("84_phone_home")
+	FB.Show()
+	E.__STEP(0.3)
+	shot("84_phone_feedback")
+	FB.Close()
+	E.__VIEWPORT(1920, 1080)
+	E.__STEP(0.6)
 	CF.Ask({ Title = "LEAVE THE MATCH?", Text = "LEAVING NOW COUNTS AS A LOSS AND GIVES A 5-MINUTE COOLDOWN. LEAVE?", Yes = "LEAVE", No = "KEEP FIGHTING" }, function() end)
 	E.__STEP(0.1)
 	shot("84_confirm")

@@ -5,15 +5,20 @@
 	  * after DuelConfig.GroupPromptAfter seconds of play (asked between fights, never in the middle of one)
 	  * just after the tutorial reward (GroupPrompt.Want("Tutorial"))
 	Each moment at most once a visit, and never two within DuelConfig.GroupPromptGap seconds of each other.
+	RATE THE GAME: Roblox's own "rate and comment" window after DuelConfig.RatePromptAfter seconds of play, on a menu,
+	once a visit and with the same gap. (Games have no window for the thumbs up itself; the answers are in Roblox's
+	Creator Dashboard under Audience, Feedback. Roblox shows it to a player at most once a day.) Nothing is given for it.
 
 	GroupPrompt.Step(now, fighting)   every frame (Main)
 	GroupPrompt.Want(reason)          a moment happened ("Tutorial")
+	GroupPrompt.Join() / GroupPrompt.Rate(done)   the player pressed a button for it: open the window now
+	                                  (done(ok): false when Roblox would not show it)
 ]]
 local Players = game:GetService("Players")
 local RS = game:GetService("ReplicatedStorage")
 local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
 
-local GroupPrompt = { Done = {}, Last = -math.huge, Start = os.clock(), Pending = nil, PendingAt = 0 }
+local GroupPrompt = { Done = {}, Last = -math.huge, Start = os.clock(), Pending = nil, PendingAt = 0, RateStart = os.clock() }
 
 function GroupPrompt.Clock()
 	return os.clock()
@@ -32,6 +37,24 @@ local function show()
 				game:GetService("GroupService"):PromptJoinAsync(id)
 			end
 		end)
+	end)
+end
+
+function GroupPrompt.Join()
+	GroupPrompt.Done.Playtime = true -- (asked for: no need to ask again later)
+	show()
+end
+
+function GroupPrompt.Rate(done)
+	GroupPrompt.Done.Rate = true
+	GroupPrompt.Last = os.clock()
+	task.spawn(function()
+		local ok = pcall(function()
+			game:GetService("SocialService"):PromptFeedbackSubmissionAsync()
+		end)
+		if done then
+			done(ok)
+		end
 	end)
 end
 
@@ -57,6 +80,9 @@ function GroupPrompt.Step(_, fighting)
 			GroupPrompt.Done.Playtime = false -- too soon after the last one: ask later instead
 			GroupPrompt.Start = GroupPrompt.Last
 		end
+	elseif not GroupPrompt.Done.Rate and not fighting and not GroupPrompt.Pending and t - GroupPrompt.RateStart >= DuelConfig.RatePromptAfter
+		and t - GroupPrompt.Last >= (DuelConfig.GroupPromptGap or 180) then
+		GroupPrompt.Rate()
 	end
 end
 

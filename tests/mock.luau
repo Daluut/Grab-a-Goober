@@ -1328,6 +1328,7 @@ function methods:UnbanAsync(c)
 end
 function methods:FilterStringAsync(text, from) -- TextService: "badword" stands for anything Roblox would hide
 	assert(type(text) == "string" and type(from) == "number", "FilterStringAsync: bad arguments")
+	assert(not SHARED.FILTER_DOWN, "FilterStringAsync: no answer")
 	return { GetNonChatStringForBroadcastAsync = function()
 		return (text:gsub("badword", "#######"))
 	end }
@@ -1470,10 +1471,12 @@ local function newStore(name, ordered)
 		self.data[k] = (self.data[k] or 0) + (d or 1)
 		return self.data[k]
 	end
-	function st:GetSortedAsync(asc, n)
+	function st:GetSortedAsync(asc, n, lo, hi)
 		local list = {}
 		for k, v in pairs(self.data) do
-			table.insert(list, { key = k, value = v })
+			if (not lo or v >= lo) and (not hi or v <= hi) then
+				table.insert(list, { key = k, value = v })
+			end
 		end
 		table.sort(list, function(a, b)
 			if asc then
@@ -1705,7 +1708,7 @@ local env = {
 		elseif mt == InstMT then return "Instance" elseif mt == EnumItemMT then return "EnumItem" end
 		return type(v)
 	end,
-	DateTime = { now = function() return { UnixTimestamp = 1700000000 + math.floor(now), ToUniversalTime = function() return { Year = 2026, Month = 1, Day = 1, Hour = 0 } end } end },
+	DateTime = { now = function() return { UnixTimestamp = 1700000000 + math.floor(now), UnixTimestampMillis = 1700000000000 + math.floor(now * 1000), ToUniversalTime = function() return { Year = 2026, Month = 1, Day = 1, Hour = 0 } end } end },
 }
 env.__VIEWPORT = function(w, h)
 	VIEWPORT.X, VIEWPORT.Y = w, h

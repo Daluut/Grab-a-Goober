@@ -966,7 +966,7 @@ do -- with no image (ID 0) the same logo is drawn in type, with a sword cut and 
 	DuelConfig.Art.Logo = keep
 end
 E.__STEP(0.3)
-for _, id in ipairs({ "Play", "Select", "Season", "Shop", "Boards", "Profile", "Progress", "Settings", "Tutorial", "Credits" }) do
+for _, id in ipairs({ "Play", "Select", "Season", "Shop", "Boards", "Profile", "Progress", "Settings", "Tutorial", "Credits", "Feedback" }) do
 	check(ms.Nav:FindFirstChild("Opt_" .. id) ~= nil, "main menu option " .. id)
 end
 check(#ms.Nav.Opt_Play.Body.Icon.Art:GetChildren() > 10, "options have pixel icons")
@@ -1266,6 +1266,88 @@ do -- JOIN GROUP: Roblox's window only after the playtime (between fights) or th
 	GP.PendingAt = 0
 	GP.Step(0, true)
 	check(asked == 2, "join group: right after the tutorial reward, once")
+	-- RATE THE GAME: Roblox's own window, once a visit, on a menu, never on the heels of the group's
+	local rated, SS = 0, E.game:GetService("SocialService")
+	SS.PromptFeedbackSubmissionAsync = function() rated += 1 end
+	GP.RateStart, GP.Last = GP.Clock() - DuelConfig.RatePromptAfter, GP.Clock()
+	GP.Step(0, false)
+	check(rated == 0, "rate the game: not right after the group window")
+	GP.Last = -math.huge
+	GP.Step(0, true)
+	check(rated == 0, "rate the game: not in a fight")
+	GP.Step(0, false)
+	GP.Last = -math.huge
+	GP.Step(0, false)
+	check(rated == 1 and asked == 2, "rate the game: after " .. DuelConfig.RatePromptAfter .. "s of play, once")
+	-- FEEDBACK: the screen, what the server takes, and the owner's page
+	local FB, FS, AP = env.require(cfolder.FeedbackScreen), env.require(sfolder.Feedback), env.require(cfolder.AdminPanel)
+	local AdS, F = env.require(sfolder.Admin), DuelConfig.Feedback
+	local veil = p1.PlayerGui.DuelOver.Feedback
+	click(ms.Nav.Opt_Feedback)
+	Menu.Screens.Main:SetCursor(#env.require(cfolder.MainMenu).Options)
+	Menu.Screens.Main:Activate()
+	check(veil.Visible and FB.Open, "FEEDBACK on the home menu opens the window")
+	click(veil.Box.Btn_SEND)
+	check(veil.Box.Answer.Text == "PICK WHAT IT IS ABOUT", "feedback: says what is missing")
+	click(veil.Box.Btn_Kind2)
+	veil.Box.Note.Text = string.rep("é", F.Max + 20)
+	check(utf8.len(veil.Box.Note.Text) == F.Max and veil.Box.Count.Text == F.Max .. "/" .. F.Max, "feedback: " .. F.Max .. " letters at most, whole ones")
+	veil.Box.Note.Text = "more   badword\nmaps please"
+	local DS = E.game:GetService("DataStoreService")
+	local store, index = DS:GetDataStore("DuelFeedback_v1"), DS:GetOrderedDataStore("DuelFeedbackIndex_v1")
+	send(p1, "Feedback", { Kind = FB.Kind, Text = veil.Box.Note.Text })
+	E.__STEP(0.1)
+	local key, saved = next(store.data)
+	check(saved and saved.Kind == "Idea" and saved.Text == "more ####### maps please" and saved.By == p1.UserId and index.data[key] ~= nil, "feedback: saved filtered, on one line, with who and what about")
+	check(not FS.Send(p1, { Kind = "Idea", Text = "and another" }), "feedback: a pause between two messages")
+	check(not FS.Send(p1, 5) and not FS.Send(p1, { Kind = "Nope", Text = "hello there" }) and not FS.Send(p1, { Kind = "Bug", Text = "  \n " }) and not FS.Send(p1, { Kind = "Bug", Text = string.rep("a", F.Max + 1) }), "feedback: only real kinds and sensible lengths")
+	FB.Net("FeedbackResult", { Ok = true, Text = "SENT" })
+	check(veil.Box.Note.Text == "" and veil.Box.Answer.Text == "SENT", "feedback: sent, the box is empty for the next one")
+	rated = 0
+	click(veil.Box.Btn_RATE)
+	click(veil.Box.Btn_JOIN)
+	check(rated == 1 and asked == 3, "RATE THE GAME and JOIN THE GROUP open Roblox's windows at once")
+	check(FB.OnKey(E.Enum.KeyCode.Backspace) and not veil.Visible, "feedback: Backspace closes it")
+	-- a filter that does not answer: nothing is saved, and they may try again at once
+	local someone = { UserId = 777, Name = "Someone", Parent = p1.Parent }
+	E.__shared.FILTER_DOWN = true
+	check(not FS.Send(someone, { Kind = "Bug", Text = "it broke" }), "feedback: unfiltered words are never saved")
+	E.__shared.FILTER_DOWN = nil
+	check((FS.Send(someone, { Kind = "Bug", Text = "it broke" })), "feedback: and the retry goes through")
+	for i = 1, F.Page do
+		local k = (1600000000000 + i) .. "_5"
+		store.data[k], index.data[k] = { By = 5, Name = "Old" .. i, Kind = "Other", Text = string.rep("long words ", 20), T = 1600000000 }, 1600000000000 + i
+	end
+	-- the owner's page
+	local wasAdmin = p1:GetAttribute("Admin")
+	p1:SetAttribute("Admin", true)
+	AP.Messages = nil
+	AP.Open(true)
+	AP.Page("Feedback")
+	check(#AP.Rows() == 1 and AP.Rows()[1].Btn_LOAD ~= nil, "admin FEEDBACK: LOAD")
+	check(AdS.Handle(p1, "FeedbackList"), "the list is read")
+	E.__STEP(0.1)
+	check(#AP.Messages.List == F.Page and AP.Messages.List[1].Text == "it broke" or AP.Messages.List[1].Text:find("maps", 1, true) ~= nil, "newest first, " .. F.Page .. " at a time")
+	check(AP.Messages.More and AP.Rows()[#AP.Rows()].Btn_OLDER ~= nil, "OLDER is there when there are more")
+	local tall, short = AP.Rows()[6], AP.Rows()[1]
+	check(tall.Size.Y.Offset > short.Size.Y.Offset + 30 and AP.Rows()[7].Position.Y.Offset >= tall.Position.Y.Offset + tall.Size.Y.Offset, "a long message has the room it needs")
+	AdS.Handle(p1, "FeedbackList", AP.Messages.Before)
+	E.__STEP(0.1)
+	check(#AP.Messages.List == F.Page + 2 and not AP.Messages.More, "OLDER adds the rest under them, each once")
+	check(AdS.Handle(p1, "FeedbackDelete", key) and store.data[key] == nil and index.data[key] == nil and not AdS.Handle(p1, "FeedbackDelete", "Coins"), "DELETE takes one message away")
+	E.__STEP(0.1)
+	check(#AP.Messages.List == F.Page + 1, "and it leaves the page")
+	local realAdmin = AdS.Is
+	AdS.Is = function() return false end
+	check(not AdS.Handle(p1, "FeedbackList") and not AdS.Handle(p1, "FeedbackDelete", next(store.data)), "nobody but an admin reads or deletes feedback")
+	AdS.Is = realAdmin
+	AP.Open(false)
+	AP.Page("Coins")
+	p1:SetAttribute("Admin", wasAdmin)
+	table.clear(store.data)
+	table.clear(index.data)
+	SS.PromptFeedbackSubmissionAsync = function() end
+	GP.Last, GP.Done = -math.huge, { Playtime = true, Rate = true, Tutorial = true }
 end
 -- SHOP: coins from the server, buy (with a confirm press) / equip; Robux products with id 0 are not shown
 local Profile = env.require(sfolder.Profile)
@@ -8735,6 +8817,10 @@ do
 	E.__STEP(0.3)
 	look(at .. "Report")
 	ReportP.Close()
+	env.require(cfolder.FeedbackScreen).Show()
+	E.__STEP(0.3)
+	look(at .. "Feedback")
+	env.require(cfolder.FeedbackScreen).Close()
 	TutP.Show()
 	E.__STEP(0.6)
 	look(at .. "TutorialPrompt")

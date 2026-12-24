@@ -13,6 +13,7 @@
 	  SeasonTest on      STUDIO ONLY: runs the season now (for this server, in memory: DuelConfig is not changed)
 	  SeasonXp n / SeasonPremium on / SeasonReset              the admin's own season record
 	  ReviewList / ReviewOpen / ReviewClear / ReviewBan / ReviewUnban   reported players (added by Duels.Reports)
+	  FeedbackList before / FeedbackDelete id                  what players wrote to you (added by Duels.Feedback)
 	Every answer goes back as Net "AdminResult" { Ok, Text }.
 ]]
 local Players = game:GetService("Players")

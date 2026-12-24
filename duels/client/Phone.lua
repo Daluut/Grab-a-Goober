@@ -185,6 +185,11 @@ Phone.Specs = {
 		{ "Btn_Reason#", At = cells(14, 144, 198, 48, 7, 3), Wrap = true }, { "Note", 14, 250, 608, 30 }, { "Answer", 14, 284, 608, 15 },
 		{ "Btn_CLOSE", 14, 304, 150, 48 }, { "Btn_SEND", 440, 304, 182, 48 }, { "Roblox", 172, 304, 260, 48, Wrap = true },
 	} },
+	Feedback = { Box = "", At = { 2, 0, 636, 360 }, Put = {
+		{ "Title", 124, 14, 380, 24 }, { "What", 14, 48, 400, 15 }, { "Btn_Kind#", At = cells(14, 68, 198, 48, 7, 3) },
+		{ "Note", 14, 124, 608, 86 }, { "Answer", 14, 216, 500, 15 }, { "Count", 522, 216, 100, 15 },
+		{ "Btn_RATE", 14, 238, 300, 48 }, { "Btn_JOIN", 322, 238, 300, 48 }, { "Btn_CLOSE", 14, 304, 150, 48 }, { "Btn_SEND", 440, 304, 182, 48 }, { "Like", 172, 304, 260, 48, Wrap = true },
+	} },
 	TutorialPrompt = { Box = "", Away = { "Btn_PLAYTUTORIAL.KeyCap", "Btn_SKIP.KeyCap" }, At = { 80, 60, 480, 240 }, Put = { { "Line", 20, 58, 440, 40, Wrap = true }, { "Line2", 20, 106, 440, 50, Wrap = true }, { "Btn_PLAYTUTORIAL", 14, 180, 222, 50, Kids = { Label = { 8, 16, 206, 18 } } }, { "Btn_SKIP", 244, 180, 222, 50, Kids = { Label = { 8, 16, 206, 18 } } } } },
 	Progress = {
 		Box = "Stage.Box",
