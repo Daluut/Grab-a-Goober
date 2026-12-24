@@ -1058,7 +1058,6 @@ scene("entrances", function()
 	for _, pair in ipairs({ { 1, 2 }, { 3, 4 }, { 5, 6 }, { 7, 8 }, { 9, 10 }, { 11, 12 }, { 13, 14 }, { 15, 16 }, { 17, 1 } }) do
 		E.__STEP(DuelConfig.PickCooldown + 0.2)
 		send(p1, "VsCpu", pair[1], "Easy", pair[2], "LanternShrine")
-		env.require(cfolder.MatchScreens).Skip()
 		local elapsed = 0.1 -- (send steps 0.1 s)
 		local tag = string.format("83_entrance_%s_%s", DuelConfig.Roster[pair[1]].Name:lower(), DuelConfig.Roster[pair[2]].Name:lower())
 		for k, at in ipairs({ 0.25, 0.6, 1.0, 1.5, 2.3 }) do
