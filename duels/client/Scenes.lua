@@ -36,6 +36,13 @@ local function half(side) -- one side of the split: the colour, the fighter's ow
 		{ Kind = "Box", Id = "Half" .. side, Full = true, Z = 1, In = 0.1, Turn = side == 1 and 0 or 180, Color = function(ctx)
 			return who(ctx).Dark
 		end, Shade = 0.5, Keys = { { 0.1, X = x + dir * 330, Y = 135, W = 300, H = 460, R = 12 }, { 0.36, X = x, E = "Out" }, { V, X = x } } },
+		-- two bands of their colour behind them, leaning like the split
+		{ Kind = "Box", Id = "Band" .. side, Full = true, Z = 1, In = 0.16, Color = function(ctx)
+			return who(ctx).Accent
+		end, Keys = { { 0.16, X = x + dir * 330, Y = 135, W = 74, H = 460, R = 12, A = 0.84 }, { 0.44, X = x + dir * 6 }, { V, X = x + dir * 14, E = "Linear" } } },
+		{ Kind = "Box", Id = "Thin" .. side, Full = true, Z = 1, In = 0.2, Color = function(ctx)
+			return who(ctx).Accent
+		end, Keys = { { 0.2, X = x + dir * 330, Y = 135, W = 16, H = 460, R = 12, A = 0.7 }, { 0.5, X = x + dir * 62 }, { V, X = x + dir * 74, E = "Linear" } } },
 		{ Kind = "Pattern", Id = "Pattern" .. side, Full = true, Z = 2, In = 0.3, Count = 6, Cell = 0.24, Alpha = 0.72, Motif = function(ctx)
 			return who(ctx).Motif
 		end, Color = function(ctx)
@@ -90,18 +97,22 @@ local function entrant(slot, o)
 		{ Kind = "Face", Id = "CardFace" .. slot, Unless = "Card", Z = 8, If = function(ctx)
 			return ctx.P[slot] ~= nil and not small
 		end, In = at + 0.3, AX = 1 - ax, Fighter = p("Id"), Skin = p("Skin"), Side = dir, Keys = { { at + 0.3, X = cx - dir * cw, Y = cy, W = 62, H = 62, S = 1.5 }, { at + 0.42, S = 1, E = "In" } } },
+		-- (their picture fades to dark under the words, whatever its colours)
+		{ Kind = "Box", Id = "Shade" .. slot, Z = 8, If = function(ctx)
+			return ctx.P[slot] ~= nil and not small
+		end, In = at + 0.42, AX = ax, Color = C.Ink, Keys = { { 0, X = cx, Y = cy, W = cw - 66, H = 62, A = 0.4 } } },
 		{ Kind = "Box", Z = 8, If = here, In = at + 0.42, AX = ax, Color = p("Accent"), Keys = { { at + 0.42, X = cx, Y = cy + (small and 18 or 29), W = 0, H = 4 }, { at + 0.6, W = cw } } },
-		{ Kind = "Text", Id = "Name" .. slot, Z = 9, If = here, In = at + 0.3, AX = ax, Align = align, Color = p("Accent"), Text = p("Name"), Keys = { { at + 0.3, X = cx - dir * 7, Y = cy - (small and 8 or 16), W = cw - 14, H = small and 16 or 22, S = 1.5 }, { at + 0.42, S = 1, E = "In" } } },
+		{ Kind = "Text", Id = "Name" .. slot, Z = 9, If = here, In = at + 0.3, AX = ax, Align = align, Color = p("Accent"), Text = p("Name"), Keys = { { at + 0.3, X = cx - dir * 7, Y = cy - (small and 8 or 16), W = cw - (small and 42 or 14), H = small and 16 or 22, S = 1.5 }, { at + 0.42, S = 1, E = "In" } } },
 		{ Kind = "Text", Id = "Title" .. slot, Z = 9, If = function(ctx)
 			return ctx.P[slot] ~= nil and not small
-		end, In = at + 0.45, AX = ax, Align = align, Color = C.Gold, Stroke = 2, Text = p("Title"), Keys = { { at + 0.45, X = cx - dir * 7, Y = cy + 4, W = cw - 14, H = 12, T = 0 }, { at + 0.85, T = 1, E = "Linear" } } },
-		{ Kind = "Text", Id = "Who" .. slot, Z = 9, If = here, In = at + 0.5, AX = ax, Align = align, Color = C.Paper, Stroke = 2, Text = p("Who"), Keys = { { 0, X = cx - dir * 7, Y = cy + (small and 9 or 19), W = cw - 14, H = 12 } } },
+		end, In = at + 0.45, AX = ax, Align = align, Color = C.Gold, Stroke = 2, Text = p("Title"), Keys = { { at + 0.45, X = cx - dir * 7, Y = cy + 3, W = cw - 74, H = 7, T = 0 }, { at + 0.85, T = 1, E = "Linear" } } },
+		{ Kind = "Text", Id = "Who" .. slot, Z = 9, If = here, In = at + 0.5, AX = ax, Align = align, Color = C.Paper, Stroke = 2, Text = p("Who"), Keys = { { 0, X = cx - dir * 7, Y = cy + (small and 9 or 17), W = cw - (small and 42 or 74), H = 8 } } },
 		{ Kind = "Emblem", Id = "Emblem" .. slot, Z = 9, In = at + 0.6, If = function(ctx)
 			return ctx.P[slot] ~= nil and (ctx.P[slot].Tier or 0) > 0
-		end, Tier = p("Tier"), Keys = { { at + 0.6, X = cx - dir * (cw - 20), Y = cy - (small and 0 or 50), W = 34, H = small and 28 or 36, S = 2 }, { at + 0.72, S = 1, E = "In" } } },
+		end, Tier = p("Tier"), Keys = { { at + 0.6, X = small and cx - dir * (cw - 20) or cx - dir * 16, Y = small and cy or 26, W = 34, H = small and 28 or 36, S = 2 }, { at + 0.72, S = 1, E = "In" } } },
 		{ Kind = "Text", Id = "Rank" .. slot, Z = 9, In = at + 0.75, If = function(ctx)
 			return ctx.P[slot] ~= nil and ctx.P[slot].RankText ~= nil and not small
-		end, Color = C.Paper, Stroke = 2, Text = p("RankText"), Keys = { { 0, X = cx - dir * (cw - 104), Y = cy - 40, W = 124, H = 12 } } },
+		end, AX = ax, Align = align, Color = C.Paper, Stroke = 2, Text = p("RankText"), Keys = { { 0, X = cx - dir * 38, Y = 26, W = 124, H = 8 } } },
 	})
 end
 
@@ -133,17 +144,17 @@ local function versus(four)
 	add(t, half(1))
 	add(t, half(2))
 	if four then
-		add(t, entrant(3, { X = 62, Y = 216, W = 130, H = 150, At = 0.36, CX = 8, CY = 236, CW = 140, Small = true }))
+		add(t, entrant(3, { X = 62, Y = 198, W = 130, H = 150, At = 0.36, CX = 8, CY = 236, CW = 140, Small = true }))
 		add(t, entrant(1, { X = 142, Y = 190, W = 150, H = 160, At = 0.24, CX = 8, CY = 192, CW = 140, Small = true }))
-		add(t, entrant(4, { X = 418, Y = 216, W = 130, H = 150, At = 0.42, CX = 472, CY = 236, CW = 140, Small = true }))
+		add(t, entrant(4, { X = 418, Y = 198, W = 130, H = 150, At = 0.42, CX = 472, CY = 236, CW = 140, Small = true }))
 		add(t, entrant(2, { X = 338, Y = 190, W = 150, H = 160, At = 0.3, CX = 472, CY = 192, CW = 140, Small = true }))
 	else
 		add(t, entrant(1, { X = 108, Y = 224, W = 210, H = 196, At = 0.24, CX = 10, CY = 221, CW = 196 }))
 		add(t, entrant(2, { X = 372, Y = 224, W = 210, H = 196, At = 0.32, CX = 470, CY = 221, CW = 196 }))
 	end
 	add(t, {
-		{ Kind = "Text", Id = "VS", Z = 12, In = 0.95, Text = four and "2 VS 2" or "VS", Color = C.Gold, Stroke = 6, Keys = { { 0.95, X = 240, Y = 122, W = four and 150 or 90, H = four and 44 or 66, S = 3.2, R = -14 }, { 1.08, S = 0.9, R = 0, E = "In" }, { 1.2, S = 1 } } },
-		{ Kind = "Px", Z = 11, In = 1.07, Out = 1.6, Shape = "Burst", Color = C.Gold, Fps = 16, Keys = { { 0, X = 240, Y = 122, W = 190, H = 190 } } },
+		{ Kind = "Word", Id = "VS", Z = 12, In = 0.95, Text = four and "2 VS 2" or "VS", Color = C.Gold, Keys = { { 0.95, X = 240, Y = four and 48 or 104, W = four and 130 or 98, H = 64, S = 3, R = -14 }, { 1.08, S = 0.9, R = 0, E = "In" }, { 1.2, S = 1 } } },
+		{ Kind = "Px", Z = 11, In = 1.07, Out = 1.6, Shape = "Burst", Color = C.Red, Fps = 16, Keys = { { 0, X = 240, Y = four and 48 or 104, W = 240, H = 240 } } },
 		{ Kind = "Flash", At = 1.07, Len = 0.16, Alpha = 0.35, Z = 13 },
 		{ Kind = "Shake", At = 1.07, Amount = 0.45, Len = 0.3 },
 		{ Kind = "Sound", At = 1.07, Name = "Ko", Pitch = 1.1 },
@@ -159,10 +170,10 @@ local function versus(four)
 		return ctx.Rival ~= nil
 	end
 	add(t, {
-		{ Kind = "Box", Z = 10, In = 1.95, If = rival, Color = C.Ink, Keys = { { 1.95, X = 240, Y = 178, W = 0, H = 22, A = 0.1 }, { 2.08, W = 300 } } },
+		{ Kind = "Box", Z = 10, In = 1.95, If = rival, Color = C.Ink, Keys = { { 1.95, X = 240, Y = 172, W = 0, H = 22, A = 0.1 }, { 2.08, W = 300 } } },
 		{ Kind = "Text", Id = "Rival", Z = 11, In = 2, If = rival, Color = C.Paper, Stroke = 2, Text = function(ctx)
 			return ctx.Rival
-		end, Keys = { { 2, X = 240, Y = 178, W = 286, H = 12, T = 0 }, { 2.4, T = 1, E = "Linear" } } },
+		end, Keys = { { 2, X = 240, Y = 172, W = 286, H = 12, T = 0 }, { 2.4, T = 1, E = "Linear" } } },
 		{ Kind = "Box", Z = 10, In = 1.2, Color = C.Ink, Keys = { { 1.2, X = 240, Y = 284, W = 250, H = 16 }, { 1.35, Y = 262 } } },
 		{ Kind = "Text", Id = "Map", Z = 11, In = 1.3, Color = C.Gold, Stroke = 2, Text = function(ctx)
 			return ctx.Map
@@ -191,18 +202,21 @@ end
 -- ===== THE ROUND =====
 -- ctx: Text ("ROUND 1"). Stamped over a torn band; it leaves as FIGHT! begins
 local function round(name, len, tracks)
-	return { Name = name, Length = len, Tracks = add({
-		{ Kind = "Box", Id = "Band", Z = 1, Color = C.Ink, Keys = { { 0, X = 240, Y = 112, W = 0, H = 54, A = 0.12, R = -2 }, { 0.12, W = 500 }, { len - 0.12, W = 500, H = 54 }, { len, H = 0, E = "In" } } },
-		{ Kind = "Box", Z = 2, Color = C.Red, Keys = { { 0, X = -240, Y = 137, W = 480, H = 4, R = -2 }, { 0.18, X = 240 }, { len - 0.12, X = 240 }, { len, X = 720, E = "In" } } },
-		{ Kind = "Box", Z = 2, Color = C.Gold, Keys = { { 0, X = 720, Y = 87, W = 480, H = 4, R = -2 }, { 0.18, X = 240 }, { len - 0.12, X = 240 }, { len, X = -240, E = "In" } } },
+	return { Name = name, Fit = true, Length = len, Tracks = add({
+		{ Kind = "Box", Full = true, Id = "Band", Z = 1, Color = C.Ink, Keys = { { 0, X = 240, Y = 112, W = 0, H = 54, A = 0.12, R = -2 }, { 0.12, W = 500 }, { len - 0.12, W = 500, H = 54 }, { len, H = 0, E = "In" } } },
+		{ Kind = "Box", Full = true, Z = 2, Color = C.Red, Keys = { { 0, X = -240, Y = 137, W = 480, H = 4, R = -2 }, { 0.18, X = 240 }, { len - 0.12, X = 240 }, { len, X = 720, E = "In" } } },
+		{ Kind = "Box", Full = true, Z = 2, Color = C.Gold, Keys = { { 0, X = 720, Y = 87, W = 480, H = 4, R = -2 }, { 0.18, X = 240 }, { len - 0.12, X = 240 }, { len, X = -240, E = "In" } } },
 	}, tracks) }
 end
 local roundLen = R.IntroTime
-local stamp = { Kind = "Text", Id = "Banner", Z = 4, In = 0.06, Color = C.Paper, Stroke = 5, Text = function(ctx)
+local stamp = { Kind = "Word", Id = "Banner", Z = 5, In = 0.06, Color = C.Paper, Text = function(ctx)
 	return ctx.Text
-end, Keys = { { 0.06, X = 240, Y = 112, W = 330, H = 38, S = 2.4, A = 0.6 }, { 0.2, S = 1, A = 0, E = "In" }, { roundLen - 0.12, S = 1 }, { roundLen, S = 0.6, A = 1 } } }
+end, Keys = { { 0.06, X = 240, Y = 112, W = 330, H = 42, S = 2.4, A = 0.6 }, { 0.2, S = 1, A = 0, E = "In" }, { roundLen - 0.12, S = 1, A = 0 }, { roundLen, S = 0.6, A = 1 } } }
 Scenes.Round = round("Round", roundLen, {
 	stamp,
+	-- the red seal, stamped behind the number
+	{ Kind = "Seal", Id = "Seal", Z = 3, In = 0.24, Color = C.Red, Keys = { { 0.24, X = 332, Y = 112, W = 82, H = 82, S = 1.8, R = 14, A = 0.5 }, { 0.36, S = 1, R = -8, A = 0, E = "In" }, { roundLen - 0.12, S = 1, A = 0 }, { roundLen, S = 0.6, A = 1 } } },
+	{ Kind = "Shake", At = 0.36, Amount = 0.2, Len = 0.15 },
 	{ Kind = "Sound", At = 0.02, Name = "Round" },
 	{ Kind = "Shake", At = 0.2, Amount = 0.15, Len = 0.15 },
 })
@@ -221,14 +235,15 @@ Scenes.Final = round("Final", roundLen, {
 	{ Kind = "Sound", At = 0.8, Name = "HitHeavy", Pitch = 0.35 },
 	{ Kind = "Sound", At = 1.1, Name = "HitHeavy", Pitch = 0.4 },
 	{ Kind = "Sound", At = 1.3, Name = "HitHeavy", Pitch = 0.35 },
-	{ Kind = "Box", Id = "Pulse", Z = 0, In = 0.6, Color = RED, Keys = { { 0.6, W = 480, H = 270, A = 0.75 }, { 0.8, A = 1 }, { 0.81, A = 0.8 }, { 1.05, A = 1 }, { 1.1, A = 0.75 }, { 1.3, A = 1 }, { 1.31, A = 0.8 }, { 1.5, A = 1 } } },
+	{ Kind = "Box", Full = true, Id = "Pulse", Z = 0, In = 0.6, Color = RED, Keys = { { 0.6, W = 480, H = 270, A = 0.75 }, { 0.8, A = 1 }, { 0.81, A = 0.8 }, { 1.05, A = 1 }, { 1.1, A = 0.75 }, { 1.3, A = 1 }, { 1.31, A = 0.8 }, { 1.5, A = 1 } } },
 	{ Kind = "Shake", At = 0.2, Amount = 0.3, Len = 0.25 },
 	{ Kind = "Duck", Out = roundLen },
 })
 -- FIGHT! starts with the fight itself (its first frame is the first frame anyone can move)
-Scenes.Fight = { Name = "Fight", Length = 0.6, Tracks = {
+Scenes.Fight = { Name = "Fight", Fit = true, Length = 0.6, Tracks = {
 	{ Kind = "Px", Z = 1, Out = 0.45, Shape = "Burst", Color = C.Gold, Fps = 18, Keys = { { 0, X = 240, Y = 112, W = 230, H = 230 } } },
-	{ Kind = "Text", Id = "Banner", Z = 3, Color = C.Gold, Stroke = 6, Text = "FIGHT!", Keys = { { 0, X = 240, Y = 112, W = 290, H = 54, S = 0.5 }, { 0.1, S = 1.12 }, { 0.2, S = 1 }, { 0.4, S = 1, A = 0 }, { 0.6, S = 1.5, A = 1, E = "In" } } },
+	{ Kind = "Px", Z = 1, Out = 0.6, Shape = "Ring", Color = C.Paper, Fps = 12, Keys = { { 0, X = 240, Y = 112, W = 300, H = 300 } } },
+	{ Kind = "Word", Id = "Banner", Z = 3, Color = C.Gold, Text = "FIGHT!", Keys = { { 0, X = 240, Y = 112, W = 300, H = 64, S = 0.5 }, { 0.1, S = 1.12 }, { 0.2, S = 1 }, { 0.4, S = 1, A = 0 }, { 0.6, S = 1.5, A = 1, E = "In" } } },
 	{ Kind = "Sound", At = 0, Name = "Fight" },
 	{ Kind = "Shake", At = 0, Amount = 0.25, Len = 0.2 },
 } }
@@ -247,11 +262,11 @@ local function corner(key, pic)
 			return ctx[key] and ctx[key].Side > 0 and 480 - base or base
 		end
 	end
-	return { Kind = "Face", Id = key, Pic = pic, Z = 4, In = 0.95, AY = 1, Fighter = of("Id"), Skin = of("Skin"), Side = of("Side"),
+	return { Kind = "Face", Id = key, Full = true, Pic = pic, Z = 4, In = 0.95, AY = 1, Fighter = of("Id"), Skin = of("Skin"), Side = of("Side"),
 		Keys = { { 0.95, X = x(-80), Y = 272, W = 132, H = 132 }, { 1.2, X = x(64), E = "Out" }, { R.KoTime, X = x(68), E = "Linear" } } }
 end
 local function ending(name, tracks)
-	return { Name = name, Length = R.KoTime, Tracks = add({
+	return { Name = name, Fit = true, Length = R.KoTime, Tracks = add({
 		{ Kind = "Text", Id = "Sub", Z = 6, In = 1.05, Color = C.Paper, Stroke = 3, Text = function(ctx)
 			return ctx.Sub
 		end, Keys = { { 1.05, X = 240, Y = 137, W = 320, H = 13, T = 0 }, { 1.4, T = 1, E = "Linear" } } },
@@ -262,7 +277,7 @@ local function ending(name, tracks)
 	}, tracks) }
 end
 local function slam(at, w, h, color)
-	return { Kind = "Text", Id = "Banner", Z = 5, In = at, Color = color, Stroke = 7, Text = function(ctx)
+	return { Kind = "Word", Id = "Banner", Z = 5, In = at, Color = color, Text = function(ctx)
 		return ctx.Text
 	end, Keys = { { at, X = 240, Y = 92, W = w, H = h, S = 3.4, R = -8 }, { at + 0.14, S = 0.92, R = 0, E = "In" }, { at + 0.24, S = 1 } } }
 end
@@ -271,10 +286,9 @@ local function smash(perfect) -- black and red frames, then K.O. hits the screen
 		{ Kind = "Flash", Id = "K1", Strobe = true, Hard = true, Z = 8, At = 0, Len = 0.034, Alpha = 0.05, Color = BLACK },
 		{ Kind = "Flash", Id = "K2", Strobe = true, Hard = true, Z = 8, At = 0.034, Len = 0.034, Alpha = 0.1, Color = RED },
 		{ Kind = "Flash", Id = "K3", Strobe = true, Hard = true, Z = 8, At = 0.068, Len = 0.034, Alpha = 0.05, Color = BLACK },
-		{ Kind = "Box", Z = 0, Color = RED, Keys = { { 0, W = 480, H = 270, A = 0.7 }, { 0.6, A = 1, E = "Linear" } } },
+		{ Kind = "Box", Full = true, Z = 0, Color = RED, Keys = { { 0, W = 480, H = 270, A = 0.7 }, { 0.6, A = 1, E = "Linear" } } },
 		slam(0.34, 250, 78, perfect and C.Gold or C.Red),
-		{ Kind = "Px", Z = 3, In = 0.48, Out = 1.6, Shape = "Crack", Color = WHITE, Fps = 7, Keys = { { 0, X = 170, Y = 98, W = 210, H = 210 } } },
-		{ Kind = "Px", Z = 3, In = 0.48, Out = 1.6, Shape = "Crack", Color = WHITE, Fps = 7, Mirror = true, Keys = { { 0, X = 318, Y = 84, W = 190, H = 190 } } },
+		{ Kind = "Cracks", Id = "Cracks", Full = true, Z = 3, In = 0.48, Color = WHITE, Keys = { { 0, X = 240, Y = 92, W = 480, H = 270, A = 0 }, { 1.2, A = 0 }, { 1.7, A = 1, E = "Linear" } } },
 		{ Kind = "Flash", At = 0.48, Len = 0.14, Alpha = 0.4, Z = 7 },
 		{ Kind = "Shake", At = 0, Amount = 0.35, Len = 0.3 },
 		{ Kind = "Shake", At = 0.48, Amount = 0.7, Len = 0.4 },
@@ -291,13 +305,38 @@ local function smash(perfect) -- black and red frames, then K.O. hits the screen
 end
 Scenes.Ko = ending("Ko", smash(false))
 Scenes.Perfect = ending("Perfect", smash(true))
-Scenes.Time = ending("Time", {
-	{ Kind = "Box", Z = 1, Color = C.Ink, Keys = { { 0, X = 240, Y = 92, W = 0, H = 70, A = 0.15 }, { 0.15, W = 480 } } },
-	slam(0.1, 200, 60, C.Paper),
-	{ Kind = "Shake", At = 0.24, Amount = 0.3, Len = 0.2 },
-	{ Kind = "Sound", At = 0.2, Name = "Round", Pitch = 0.8 },
-})
-Scenes.Draw = Scenes.Time
+local function band(edge, more) -- a dark band with an edge above and one below, the word stamped on it
+	return add({
+		{ Kind = "Box", Full = true, Z = 1, Color = C.Ink, Keys = { { 0, X = 240, Y = 92, W = 0, H = 74, A = 0.15 }, { 0.15, W = 480 } } },
+		{ Kind = "Box", Full = true, Id = "EdgeTop", Z = 2, Color = edge[1], Keys = { { 0.05, X = -240, Y = 55, W = 480, H = 4 }, { 0.22, X = 240 } } },
+		{ Kind = "Box", Full = true, Id = "EdgeFoot", Z = 2, Color = edge[2], Keys = { { 0.05, X = 720, Y = 129, W = 480, H = 4 }, { 0.22, X = 240 } } },
+		slam(0.1, 230, 62, C.Paper),
+		{ Kind = "Shake", At = 0.24, Amount = 0.3, Len = 0.2 },
+		{ Kind = "Sound", At = 0.2, Name = "Round", Pitch = 0.8 },
+	}, more)
+end
+Scenes.Time = ending("Time", band({ C.Gold, C.Gold }, { { Kind = "Px", Z = 2, In = 0.24, Out = 0.8, Shape = "Ring", Color = C.Gold, Fps = 9, Keys = { { 0, X = 240, Y = 92, W = 260, H = 260 } } } }))
+-- nobody won: the two sides' colours meet in the middle
+Scenes.Draw = ending("Draw", band({ C.Paper, C.Paper }, {
+	{ Kind = "Box", Full = true, Id = "SideRed", Z = 1, Color = DuelConfig.PlayerColors.Standard[1], Keys = { { 0, X = -120, Y = 92, W = 240, H = 74, A = 0.45 }, { 0.2, X = 120 } } },
+	{ Kind = "Box", Full = true, Id = "SideBlue", Z = 1, Color = DuelConfig.PlayerColors.Standard[2], Keys = { { 0, X = 600, Y = 92, W = 240, H = 74, A = 0.45 }, { 0.2, X = 360 } } },
+}))
+
+-- ===== ONLINE: MATCH FOUND =====
+-- ctx: Text (the mode)
+Scenes.Found = { Name = "Found", Fit = true, Length = 2.2, Tracks = {
+	{ Kind = "Box", Full = true, Z = 0, Color = C.Ink, Keys = { { 0, W = 480, H = 270, A = 0.35 }, { 1.9, A = 0.35 }, { 2.2, A = 1, E = "Linear" } } },
+	{ Kind = "Box", Full = true, Z = 1, Color = C.Red, Keys = { { 0, X = 240, Y = 120, W = 0, H = 74, R = -2 }, { 0.14, W = 520 }, { 2, H = 74 }, { 2.2, H = 0, E = "In" } } },
+	{ Kind = "Box", Full = true, Z = 2, Color = C.Gold, Keys = { { 0, X = -260, Y = 81, W = 520, H = 4, R = -2 }, { 0.2, X = 240 }, { 2, X = 240 }, { 2.2, X = 760, E = "In" } } },
+	{ Kind = "Box", Full = true, Z = 2, Color = C.Gold, Keys = { { 0, X = 740, Y = 159, W = 520, H = 4, R = -2 }, { 0.2, X = 240 }, { 2, X = 240 }, { 2.2, X = -280, E = "In" } } },
+	{ Kind = "Word", Id = "Banner", Z = 4, In = 0.08, Out = 2.1, Color = C.Gold, Text = "MATCH FOUND!", Keys = { { 0.08, X = 240, Y = 113, W = 400, H = 44, S = 2.2, A = 0.4 }, { 0.22, S = 1, A = 0, E = "In" } } },
+	{ Kind = "Text", Id = "Mode", Z = 4, In = 0.4, Out = 2.1, Color = C.Paper, Stroke = 3, Text = function(ctx)
+		return ctx.Text .. "  GET READY"
+	end, Keys = { { 0.4, X = 240, Y = 146, W = 360, H = 9, T = 0 }, { 0.8, T = 1, E = "Linear" } } },
+	{ Kind = "Flash", At = 0.2, Len = 0.16, Alpha = 0.35, Z = 6 },
+	{ Kind = "Sound", At = 0.02, Name = "Found" },
+	{ Kind = "Sound", At = 0.2, Name = "Ko", Pitch = 1.2 },
+} }
 
 -- ===== THE ULTIMATE =====
 -- ctx: Id, Skin, Side (-1 their picture is on the left), Name, Who, Accent, C1, C2, Motif, Motion, Dir, Total(), X1, X2
@@ -386,8 +425,8 @@ local function title(s, long)
 		{ Kind = "Box", Id = "Night", Z = 0, Color = C.Ink, Keys = { { 0, W = 480, H = 270, A = 0.45 } } },
 	})
 	add(t, {
-		{ Kind = "Px", Id = "Dust1", Z = 8, In = L + 0.2, Out = L + 0.8, Shape = "Puff", Color = C.Paper, Fps = 10, Keys = { { 0, X = 120, Y = 178, W = 110, H = 110 } } },
-		{ Kind = "Px", Id = "Dust2", Z = 8, In = L + 0.2, Out = L + 0.8, Shape = "Puff", Color = C.Paper, Fps = 10, Mirror = true, Keys = { { 0, X = 360, Y = 178, W = 110, H = 110 } } },
+		{ Kind = "Px", Id = "Dust1", Z = 8, In = L + 0.2, Out = L + 0.8, Shape = "Puff", Color = C.Paper, Fps = 10, Keys = { { 0, X = 120, Y = 172, W = 110, H = 110 } } },
+		{ Kind = "Px", Id = "Dust2", Z = 8, In = L + 0.2, Out = L + 0.8, Shape = "Puff", Color = C.Paper, Fps = 10, Mirror = true, Keys = { { 0, X = 360, Y = 172, W = 110, H = 110 } } },
 		{ Kind = "Flash", At = L + 0.2, Len = 0.14, Alpha = 0.4, Z = 9 },
 		{ Kind = "Shake", At = L + 0.2, Amount = 0.8, Len = 0.35 },
 		{ Kind = "Sound", At = L + 0.18, Name = "Ko", Pitch = 0.9 },

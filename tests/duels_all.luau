@@ -23814,6 +23814,9 @@ return CosmeticFx
 	changes; E ("Out" default, "In", "Linear", "Back" overshoots, "Hold" jumps at the end) is how it got there.
 	  Box      Color, Color2 (a gradient), Shade (0..1, darker to one end), Stroke, StrokeColor
 	  Text     Text, Color, Align ("Left" / "Right"), Stroke
+	  Word     Text, Color: a big word in blocks (PixelWord), as large as its box; Text is also its attribute Text
+	  Seal     Color: a stamped seal, a rough disc with a ring
+	  Cracks   Color: jagged cracks running out from its middle, as if the glass of the screen broke
 	  Art      a fighter: Fighter, Skin, Mirror, Anim, Tint
 	  Face     a fighter's portrait: Fighter, Skin, Side; Eyes = true for the strip round the eyes;
 	           Pic = "Bust" | "Eyes" | "Card" | "Full" | "Hurt": their big picture (nothing if they have none);
@@ -23839,6 +23842,7 @@ local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local PixelFx = require(script.Parent:WaitForChild("PixelFx"))
 local UltMotifs = require(script.Parent:WaitForChild("UltMotifs"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
+local PixelWord = require(script.Parent:WaitForChild("PixelWord"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local Cutscene = { GridW = 480, GridH = 270 }
@@ -23962,6 +23966,97 @@ function DRAW.Text(e, d, v, ctx)
 	e.F.MaxVisibleGraphemes = v.T >= 1 and -1 or math.floor(v.T * #e.F.Text + 0.5)
 end
 
+function BUILD.Word(p, d, z)
+	local f = frame(p, d.Id or "Word", z)
+	return { F = f, Word = PixelWord.New(f, z) }
+end
+function BIND.Word(e, d, ctx)
+	local text = string.upper(tostring(value(d.Text, ctx) or ""))
+	e.F:SetAttribute("Text", text)
+	e.Word:Set(text, value(d.Color, ctx) or C.Paper)
+end
+function DRAW.Word(e, _, v)
+	e.Word:Fit()
+	e.Word:Fade(v.A)
+end
+
+-- the seal: 15 x 15 blocks, chipped at the edge like a stamp that did not take everywhere
+local SEAL = { "....###.###....", "..###########..", ".##.........##.", ".#...........#.", "##...........##", "#.............#", "##...........##", "##............#", "#.............#", "##...........##", "##...........#.", ".#...........##", ".##.........##.", "..#########.#..", "....######....." }
+function BUILD.Seal(p, d, z)
+	local f = frame(p, d.Id or "Seal", z)
+	local e = { F = f, In = frame(f, "In", z), L = {} }
+	e.In.AnchorPoint, e.In.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+	for y, row in ipairs(SEAL) do
+		local a, b = string.find(row, "#.*#")
+		table.insert(e.L, { a - 1, y - 1, b - a + 1, false }) -- the disc
+		for s, r in string.gmatch(row, "()(#+)") do
+			table.insert(e.L, { s - 1, y - 1, #r, true }) -- the ring
+		end
+	end
+	for i, r in ipairs(e.L) do
+		r.F = frame(e.In, "Row" .. i, z + (r[4] and 1 or 0))
+	end
+	return e
+end
+function BIND.Seal(e, d, ctx)
+	local c = value(d.Color, ctx) or C.Red
+	for _, r in ipairs(e.L) do
+		r.F.BackgroundColor3 = r[4] and c:Lerp(C.Paper, 0.25) or c
+	end
+end
+function DRAW.Seal(e, _, v)
+	local a = e.F.AbsoluteSize
+	local cell = math.max(1, math.floor(math.min(a.X, a.Y) / #SEAL))
+	e.In.Size = UDim2.fromOffset(cell * #SEAL, cell * #SEAL)
+	for _, r in ipairs(e.L) do
+		r.F.Position, r.F.Size = UDim2.fromOffset(r[1] * cell, r[2] * cell), UDim2.fromOffset(r[3] * cell, cell)
+		r.F.BackgroundTransparency = v.A
+	end
+end
+
+-- cracks: arms of short jagged steps from the edge of the word outwards, on a grid of 240 x 135
+local ARMS, STEPS = 10, 16
+function BUILD.Cracks(p, d, z)
+	local f = frame(p, d.Id or "Cracks", z)
+	local e = { F = f, L = {} }
+	local rng = Random.new(11)
+	local function arm(x, y, turn, n, from)
+		for i = 1, n do
+			local len = rng:NextInteger(3, 7)
+			local a = turn + rng:NextNumber(-0.7, 0.7)
+			local dx, dy = math.cos(a), math.sin(a)
+			local flat = math.abs(dx) > math.abs(dy)
+			local w, h = flat and len or 1, flat and 1 or len
+			local b = frame(f, "Bit", z)
+			b.Size = UDim2.fromScale(w / 240, h / 135)
+			b.AnchorPoint = Vector2.new(dx < 0 and 1 or 0, dy < 0 and 1 or 0)
+			b.Position = UDim2.fromScale(math.floor(x) / 240, math.floor(y) / 135)
+			table.insert(e.L, { F = b, At = (from + i) / STEPS * 0.14 })
+			x += flat and (dx < 0 and -len or len) or 0
+			y += flat and 0 or (dy < 0 and -len or len)
+			if i == 5 and n > 8 then -- (a side crack)
+				arm(x, y, turn + (rng:NextNumber() < 0.5 and 0.9 or -0.9), 6, i)
+			end
+		end
+	end
+	for k = 1, ARMS do
+		local turn = (k - 0.5) / ARMS * math.pi * 2 + rng:NextNumber(-0.15, 0.15)
+		arm(120 + math.cos(turn) * 34, 67.5 + math.sin(turn) * 14, turn, STEPS, 0)
+	end
+	return e
+end
+function BIND.Cracks(e, d, ctx)
+	for _, b in ipairs(e.L) do
+		b.F.BackgroundColor3 = value(d.Color, ctx) or C.Paper
+	end
+end
+function DRAW.Cracks(e, _, v, _, t)
+	for _, b in ipairs(e.L) do
+		b.F.Visible = t >= b.At
+		b.F.BackgroundTransparency = math.floor(v.A * 5 + 0.5) / 5
+	end
+end
+
 function BUILD.Art(p, d, z)
 	return { F = frame(p, d.Id or "Art", z) }
 end
@@ -24079,6 +24174,10 @@ function BUILD.Px(p, d, z)
 end
 function BIND.Px() end
 function DRAW.Px(e, d, _, ctx, _, fresh)
+	-- (whole screen pixels to a block: no hairlines between them)
+	local n, a = PixelFx.Shapes[value(d.Shape, ctx)].N, e.F.AbsoluteSize
+	local side = math.max(1, math.floor(math.min(a.X, a.Y) / n)) * n
+	e.F.Size = UDim2.fromOffset(side, side)
 	if fresh then
 		PixelFx.Play(e.F, value(d.Shape, ctx), value(d.Color, ctx), { Fps = d.Fps or 14, ZIndex = e.F.ZIndex, Mirror = d.Mirror })
 	end
@@ -30064,7 +30163,7 @@ function MatchScreens.Build(hud, r, remote)
 	-- the scenes (Scenes.lua, played by Cutscene.lua): versus, the rounds, the round's end
 	local over = Cutscene.Gui()
 	ui.Scenes = {}
-	for i, name in ipairs({ "Versus", "Versus4", "Round", "Final", "Fight", "Ko", "Perfect", "Time" }) do
+	for i, name in ipairs({ "Versus", "Versus4", "Round", "Final", "Fight", "Ko", "Perfect", "Time", "Draw" }) do
 		ui.Scenes[name] = Cutscene.Build(over, Scenes[name], 40 + i)
 	end
 	ui.Plates = {}
@@ -30314,7 +30413,7 @@ local function scenes(phase, at, t, round)
 		return
 	elseif phase == "ko" then
 		local res = wsa("DuelResult", "KO")
-		local name = ({ KO = "Ko", PERFECT = "Perfect" })[res] or "Time"
+		local name = ({ KO = "Ko", PERFECT = "Perfect", DRAW = "Draw" })[res] or "Time"
 		local ctx
 		if bound ~= "ko" .. round .. ":" .. MatchLink.Id() .. ":" .. wsa("DuelMatchId", 0) then
 			bound = "ko" .. round .. ":" .. MatchLink.Id() .. ":" .. wsa("DuelMatchId", 0)
@@ -36061,6 +36160,171 @@ end
 
 return PixelFx
 ]==],
+["PixelWord"] = [==[--[[
+	PIXEL WORD  (StarterPlayerScripts.Duels.PixelWord)   big words drawn in blocks: VS, ROUND, FIGHT!, K.O.
+	Roblox stops a label at size 100, so a word that should fill half the screen stayed small. Here every letter is its
+	8 x 8 pattern in real blocks, a whole number of screen pixels each: a light top, the colour, a darker foot, an Ink
+	outline and a hard shadow. A word is made when its text changes; a new size only moves the blocks.
+
+	PixelWord.New(parent, z) -> w      parent = the box the word fills, as big as fits, in the middle
+	w:Set(text, color)                 capitals, digits, space, . and !
+	w:Fit()                            call when the box may have changed size
+	w:Fade(0..1)                       w.Cell = screen pixels in one block
+	PixelWord.Blocks(text) -> list, W, H      { X, Y, W, H, Tone } (Tone 0 ink, 1 light, 2 colour, 3 dark); pure
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+
+local PixelWord = {}
+PixelWord.__index = PixelWord
+local INK, WHITE = DuelConfig.Ui.Ink, Color3.new(1, 1, 1)
+-- seven rows a letter, two hex digits a row (the pixel font's own shapes)
+local GLYPH = {
+	["A"] = "386CC6C6FEC6C6", ["B"] = "FCC6C6FCC6C6FC", ["C"] = "3C66C0C0C0663C", ["D"] = "F8CCC6C6C6CCF8", ["E"] = "FEC0C0FCC0C0FE", ["F"] = "FEC0C0FCC0C0C0",
+	["G"] = "3E60C0CEC6663E", ["H"] = "C6C6C6FEC6C6C6", ["I"] = "7E18181818187E", ["J"] = "0606060606C67C", ["K"] = "C6CCD8F0F8DCCE", ["L"] = "6060606060607E",
+	["M"] = "C6EEFED6D6C6C6", ["N"] = "C6E6F6DECEC6C6", ["O"] = "7CC6C6C6C6C67C", ["P"] = "FCC6C6C6FCC0C0", ["Q"] = "7CC6C6C6DECC7A", ["R"] = "FCC6C6CEF8DCCE",
+	["S"] = "7CC6C07C06C67C", ["T"] = "7E181818181818", ["U"] = "C6C6C6C6C6C67C", ["V"] = "C6C6C6EE7C3810", ["W"] = "D6D6D6D6FEEE44", ["X"] = "C6C66C386CC6C6",
+	["Y"] = "6666663C181818", ["Z"] = "FE0E1C3870E0FE", ["0"] = "384CC6C6C66438", ["1"] = "1838181818187E", ["2"] = "7CC60E3C78E0FE", ["3"] = "7E0C183C06C67C",
+	["4"] = "1C3C6CCCFE0C0C", ["5"] = "FCC0FC0606C67C", ["6"] = "3C60C0FCC6C67C", ["7"] = "FEC60C18303030", ["8"] = "78C4E4789E867C", ["9"] = "7CC6C67E060C78",
+	["."] = "00000000003030", ["!"] = "38383830300030",
+}
+local TONE = { 1, 1, 2, 2, 2, 3, 3 } -- row by row, from the top
+local GAP = 4 -- a space
+
+local known = {}
+function PixelWord.Blocks(text)
+	if known[text] then
+		return known[text].List, known[text].W, known[text].H
+	end
+	local on, x = {}, 1
+	for ch in string.gmatch(text, ".") do
+		local g = GLYPH[ch]
+		if g then
+			for r = 1, 7 do
+				local bits = tonumber(string.sub(g, r * 2 - 1, r * 2), 16)
+				for c = 0, 7 do
+					if bit32.band(bits, bit32.rshift(128, c)) ~= 0 then
+						on[(r) * 1000 + x + c] = TONE[r]
+					end
+				end
+			end
+		end
+		x += g and 8 or GAP
+	end
+	local W, H = x, 10 -- (the last letter's own empty column holds the outline)
+	local list = {}
+	-- runs along each row; the same run in the row below makes it one taller block
+	local function layer(tone)
+		local open = {}
+		for y = 0, H - 1 do
+			local new, start, was = {}, 0, nil
+			for cx = 0, W do
+				local s = cx < W and tone(cx, y) or nil
+				if s ~= was then
+					if was then
+						local key = start .. ":" .. cx .. ":" .. was
+						local b = open[key]
+						if b then
+							b.H += 1
+						else
+							b = { X = start, Y = y, W = cx - start, H = 1, Tone = was }
+							table.insert(list, b)
+						end
+						new[key] = b
+					end
+					start, was = cx, s
+				end
+			end
+			open = new
+		end
+	end
+	layer(function(cx, y)
+		for dy = -1, 2 do -- (one more below: the shadow)
+			for dx = -1, 1 do
+				if on[(y - dy) * 1000 + cx - dx] then
+					return 0
+				end
+			end
+		end
+		return nil
+	end)
+	layer(function(cx, y)
+		return on[y * 1000 + cx]
+	end)
+	known[text] = { List = list, W = W, H = H }
+	return list, W, H
+end
+
+function PixelWord.New(parent, z)
+	local box = Instance.new("Frame")
+	box.Name = "Word"
+	box.BackgroundTransparency = 1
+	box.AnchorPoint = Vector2.new(0.5, 0.5)
+	box.Position = UDim2.fromScale(0.5, 0.5)
+	box.ZIndex = z or 1
+	box:SetAttribute("Pix", true)
+	box.Parent = parent
+	return setmetatable({ Parent = parent, Box = box, Pool = {}, Z = z or 1, Text = "", Cell = 0, See = 0 }, PixelWord)
+end
+
+function PixelWord:Set(text, color)
+	if text == self.Text and color == self.Color then
+		return
+	end
+	self.Text, self.Color = text, color
+	self.List, self.W, self.H = PixelWord.Blocks(text)
+	local tones = { [0] = INK, color:Lerp(WHITE, 0.42), color, color:Lerp(INK, 0.3) }
+	for i, b in ipairs(self.List) do
+		local p = self.Pool[i]
+		if not p then
+			p = Instance.new("Frame")
+			p.Name = "Block"
+			p.BorderSizePixel = 0
+			p.Parent = self.Box
+			self.Pool[i] = p
+		end
+		p.ZIndex = self.Z + (b.Tone > 0 and 1 or 0)
+		p.BackgroundColor3 = tones[b.Tone]
+		p.BackgroundTransparency = self.See
+		p.Visible = true
+	end
+	for i = #self.List + 1, #self.Pool do
+		self.Pool[i].Visible = false
+	end
+	self.Cell = 0
+	self:Fit()
+end
+
+function PixelWord:Fit()
+	local a = self.Parent.AbsoluteSize
+	if not self.List or self.W < 1 or a.X <= 0 or a.Y <= 0 then
+		return
+	end
+	local cell = math.max(1, math.floor(math.min(a.X / self.W, a.Y / self.H) + 0.02))
+	if cell == self.Cell then
+		return
+	end
+	self.Cell = cell
+	self.Box.Size = UDim2.fromOffset(self.W * cell, self.H * cell)
+	for i, b in ipairs(self.List) do
+		local p = self.Pool[i]
+		p.Position = UDim2.fromOffset(b.X * cell, b.Y * cell)
+		p.Size = UDim2.fromOffset(b.W * cell, b.H * cell)
+	end
+end
+
+function PixelWord:Fade(see)
+	see = math.floor(see * 5 + 0.5) / 5 -- (in steps, like everything drawn in pixels)
+	if see ~= self.See then
+		self.See = see
+		for _, p in ipairs(self.Pool) do
+			p.BackgroundTransparency = see
+		end
+	end
+end
+
+return PixelWord
+]==],
 ["PlayScreen"] = [==[--[[
 	PLAY SCREEN  (StarterPlayerScripts.Duels.PlayScreen)   choose a mode
 	Left: the PREVIEW of the mode under the cursor. A head in its group's colour with its icon and name, three short lines
@@ -37249,11 +37513,13 @@ return Quality
 ["QueueBox"] = [==[--[[
 	QUEUE BOX  (StarterPlayerScripts.Duels.QueueBox)   waiting for an online match, over the game and the menus
 	Drawn from what the server says (player attributes Queue, QueueAt, QueueFound; see server Matchmaker):
-	  LOOKING   the mode, how long you have waited, CANCEL. You are in the practice hall meanwhile
-	  CASUAL    after Modes.CpuAfter seconds also PLAY WITH CPUS (they are always labelled CPU). Ranked never
-	  FOUND     "MATCH FOUND!" until the match starts
+	  LOOKING   the panel: your fighter, a lantern, the mode, how long you have waited, CANCEL. You are in the practice
+	            hall meanwhile, so after a few seconds it shrinks to a slim pill (lantern, mode, time, CANCEL)
+	  CASUAL    after Modes.CpuAfter seconds the panel is back with PLAY WITH CPUS (always labelled CPU). Ranked never
+	  FOUND     MATCH FOUND! across the screen (Scenes.Found) until the match starts, on a phone too
 	  HELD      a ranked opponent lost connection: how long they still have to come back (DuelPausedUntil)
-	AWAY      online, no input for a while: press anything before the time runs out (player attribute AfkAt)
+	  AWAY      online, no input for a while: press anything before the time runs out (player attribute AfkAt)
+	Only what is known is shown: no guessed waiting time, no number of players.
 	A phone shows the same in a slim strip of its own (MobileQueue).
 	QueueBox.Build(gui, router, net)   QueueBox.Step()   QueueBox.State -> "" | "looking" | "found" | "held" | "away"
 ]]
@@ -37264,25 +37530,41 @@ local Modes = require(RS.Duels:WaitForChild("Modes"))
 local Kit = require(script.Parent:WaitForChild("UIKit"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 local MatchLink = require(script.Parent:WaitForChild("MatchLink"))
+local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local PixelFx = require(script.Parent:WaitForChild("PixelFx"))
+local Cutscene = require(script.Parent:WaitForChild("Cutscene"))
+local Scenes = require(script.Parent:WaitForChild("Scenes"))
 local MobileQueue = require(script.Parent:WaitForChild("MobileQueue"))
 
 local QueueBox = { State = "" }
 local C = Kit.C
-local box, line, hint, cancel, cpu, menus
-local BOTH, ONE = UDim2.fromScale(0.27, 0.74), UDim2.fromScale(0.5, 0.74)
+local LEFT = Enum.TextXAlignment.Left
+local Theme = Kit.Theme
+local FULL, PILL = { 300, 104 }, { 232, 28 } -- UI pixels
+local PANEL_TIME = 5 -- seconds before the panel makes room for practice
+local COLOR = { Casual = C.Blue, Ranked = C.Gold, Other = C.Ember }
+local ui = {}
+local menus, found, foundAt
+local laid = ""
 
-local function button(name, label, pos, size, color, fn)
-	local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = true, BackgroundColor3 = color, AnchorPoint = Vector2.new(0.5, 0.5), Position = pos, Size = size }, box)
-	Kit.make("UIStroke", { Color = C.Paper, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, b)
-	Kit.text(b, { Name = "Label", Text = label, Position = UDim2.fromScale(0.06, 0.2), Size = UDim2.fromScale(0.88, 0.6) })
+local function button(name, label, color, fn)
+	local b = Kit.make("TextButton", { Name = name, Text = "", AutoButtonColor = false, BackgroundColor3 = color, ZIndex = 4 }, ui.Box)
+	Kit.text(b, { Name = "Label", Text = label, TextColor3 = Theme.On(color), Position = UDim2.fromScale(0.04, 0.2), Size = UDim2.fromScale(0.92, 0.6), ZIndex = 5 })
+	Theme.Button(b)
 	b.Activated:Connect(fn)
 	return b
 end
 
 function QueueBox.Build(gui, router, net)
-	box = Kit.panel(gui, { Name = "QueueBox", Visible = false, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.fromScale(0.36, 0.18) })
-	line = Kit.text(box, { Name = "Line", Text = "", TextColor3 = C.Gold, Position = UDim2.fromScale(0.05, 0.09), Size = UDim2.fromScale(0.9, 0.24) })
-	hint = Kit.text(box, { Name = "Hint", Text = "", TextColor3 = C.Paper, Position = UDim2.fromScale(0.05, 0.38), Size = UDim2.fromScale(0.9, 0.13) })
+	local box = Kit.panel(gui, { Name = "QueueBox", Visible = false, AnchorPoint = Vector2.new(0.5, 0), ZIndex = 1 })
+	ui.Box = box
+	ui.Bar = Kit.make("Frame", { Name = "Bar", BackgroundColor3 = C.Blue, ZIndex = 2 }, box)
+	ui.Well = Kit.panel(box, { Name = "Well", Kind = "Inset", ClipsDescendants = true, ZIndex = 2 })
+	ui.Lantern = Kit.make("Frame", { Name = "Lantern", BackgroundTransparency = 1, ZIndex = 4 }, box)
+	ui.Mode = Kit.text(box, { Name = "Mode", Text = "", TextXAlignment = LEFT, ZIndex = 4 })
+	ui.Line = Kit.text(box, { Name = "Line", Text = "", TextColor3 = C.Paper, TextXAlignment = LEFT, ZIndex = 4 })
+	ui.Time = Kit.text(box, { Name = "Time", Text = "", TextColor3 = C.Gold, TextXAlignment = LEFT, ZIndex = 4 })
+	ui.Hint = Kit.text(box, { Name = "Hint", Text = "", Face = "clean", TextColor3 = C.Dim, TextXAlignment = LEFT, ZIndex = 4 })
 	local function stop()
 		router.ToHome()
 	end
@@ -37290,10 +37572,39 @@ function QueueBox.Build(gui, router, net)
 		UISound.Play("Confirm")
 		net:FireServer("QueueCpu")
 	end
-	cancel = button("Btn_CANCEL", "CANCEL", ONE, UDim2.fromScale(0.4, 0.34), C.Coal, stop)
-	cpu = button("Btn_PLAYWITHCPUS", "PLAY WITH CPUS", UDim2.fromScale(0.72, 0.74), UDim2.fromScale(0.46, 0.34), C.Red, fill)
+	ui.Cancel = button("Btn_CANCEL", "CANCEL", C.Plum, stop)
+	ui.Cpu = button("Btn_PLAYWITHCPUS", "PLAY WITH CPUS", C.Gold, fill)
 	menus = router
 	MobileQueue.Build(gui, stop, fill)
+	found = Cutscene.Build(gui, Scenes.Found, 40)
+	QueueBox.Found = found
+end
+
+-- the panel's places (UI pixels); shape: "panel", "offer", "pill" or "note" (held, away)
+local function lay(shape)
+	local u = Theme.U
+	local key = shape .. u
+	if laid == key then
+		return
+	end
+	laid = key
+	local pill = shape == "pill"
+	local s = pill and PILL or FULL
+	local box = ui.Box
+	Kit.canvas(box, s[1], s[2])
+	box.Size = UDim2.fromOffset(s[1] * u, s[2] * u)
+	box.Position = UDim2.new(0.5, 0, 0, 58 * u) -- (under the health bars)
+	Kit.place(ui.Bar, 2, 2, pill and 4 or s[1] - 4, pill and s[2] - 4 or 20)
+	ui.Well.Visible, ui.Hint.Visible = not pill, not pill
+	Kit.place(ui.Well, 8, 28, 68, 68)
+	Kit.place(ui.Mode, pill and 38 or 10, pill and 10 or 8, pill and 88 or 250, 9)
+	Kit.place(ui.Lantern, pill and 8 or 82, pill and 0 or 32, 28, 28)
+	Kit.place(ui.Time, pill and 128 or 246, pill and 10 or 38, pill and 40 or 46, pill and 9 or 17)
+	Kit.place(ui.Line, 114, shape == "note" and 34 or 42, shape == "note" and 176 or 126, 9)
+	Kit.place(ui.Hint, shape == "note" and 116 or 84, shape == "note" and 50 or 61, shape == "note" and 176 or 208, 10)
+	ui.Line.Visible = not pill
+	Kit.place(ui.Cancel, pill and 170 or 84, pill and 4 or 74, pill and 56 or shape == "offer" and 68 or 208, pill and 20 or 22)
+	Kit.place(ui.Cpu, 158, 74, 134, 22)
 end
 
 local function clock(s)
@@ -37301,8 +37612,19 @@ local function clock(s)
 	return string.format("%d:%02d", s // 60, s % 60)
 end
 
+local function lantern(on)
+	if on and not ui.Flame then
+		ui.Flame = PixelFx.Play(ui.Lantern, "Lantern", C.Gold, { Loop = true, Fps = Kit.StillMenus and 0 or 6, ZIndex = 5 })
+	elseif not on and ui.Flame then
+		PixelFx.Stop(ui.Flame)
+		ui.Flame = nil
+	elseif ui.Flame and ui.Flame.Dead then
+		ui.Flame = nil
+	end
+end
+
 function QueueBox.Step()
-	if not box then
+	if not ui.Box then
 		return
 	end
 	local me = Players.LocalPlayer
@@ -37311,40 +37633,71 @@ function QueueBox.Step()
 	local held = MatchLink.Get("DuelPausedUntil", 0)
 	local was = QueueBox.State
 	local offer = false
+	local shape, color = "note", COLOR.Other
+	local head, line, hint, time = "", "", "", ""
 	local top, low = "", "" -- (the phone's two short lines)
 	if mode and me:GetAttribute("QueueFound") then
 		QueueBox.State = "found"
-		line.Text = "MATCH FOUND!"
-		hint.Text = mode.Name .. ": GET READY"
-		top, low = "MATCH FOUND!", "GET READY"
+		line = "MATCH FOUND!"
 	elseif mode then
 		QueueBox.State = "looking"
 		local waited = now - (me:GetAttribute("QueueAt") or now)
 		offer = not mode.Ranked and waited >= Modes.CpuAfter
-		line.Text = "FINDING " .. mode.Name .. "  " .. clock(waited)
-		hint.Text = offer and "NOBODY YET. CPUS CAN FILL IN" or "PRACTISE WHILE YOU WAIT"
+		shape = offer and "offer" or waited < PANEL_TIME and "panel" or "pill"
+		color = mode.Ranked and COLOR.Ranked or COLOR.Casual
+		head, time = mode.Name, clock(waited)
+		line = offer and "NOBODY YET" or mode.Size > 2 and "FINDING A TEAM" or "FINDING A RIVAL"
+		hint = offer and "CPU fighters can fill in, or keep waiting" or "Practise here while you wait"
 		top, low = mode.Name, "FINDING " .. clock(waited)
 	elseif held > 0 then
 		QueueBox.State = "held"
-		line.Text = "OPPONENT LOST CONNECTION"
-		hint.Text = "THEY HAVE " .. clock(held - now) .. " TO COME BACK"
+		head, line = "MATCH PAUSED", "RIVAL LOST CONNECTION"
+		hint, time = "They have this long to come back", clock(held - now)
 		top, low = "CONNECTION LOST", "WAITING FOR THEM " .. clock(held - now)
 	elseif (me:GetAttribute("AfkAt") or 0) > now then
 		QueueBox.State = "away"
-		line.Text = "ARE YOU THERE?"
-		hint.Text = "PRESS ANYTHING. OUT OF THE MATCH IN " .. clock(me:GetAttribute("AfkAt") - now)
+		head, line = "NO INPUT", "ARE YOU THERE?"
+		hint, time = "Press anything, or you are out of the match", clock(me:GetAttribute("AfkAt") - now)
 		top, low = "ARE YOU THERE?", "TAP TO STAY IN " .. clock(me:GetAttribute("AfkAt") - now)
 	else
 		QueueBox.State = ""
 	end
+	local state = QueueBox.State
 	local phone = Kit.Compact()
-	box.Visible = QueueBox.State ~= "" and not phone
-	MobileQueue.Draw(phone and QueueBox.State ~= "" and { State = QueueBox.State, Top = top, Low = low, Offer = offer } or nil, menus.Current == "Game")
-	cancel.Visible = QueueBox.State == "looking"
-	cpu.Visible = offer
-	cancel.Position = offer and BOTH or ONE
-	if QueueBox.State ~= was and (QueueBox.State == "found" or QueueBox.State == "away") then
-		UISound.Play(QueueBox.State == "found" and "Found" or "Confirm")
+	local open = state ~= "" and state ~= "found"
+	ui.Box.Visible = open and not phone
+	MobileQueue.Draw(phone and open and { State = state, Top = top, Low = low, Offer = offer } or nil, menus.Current == "Game")
+	ui.Cancel.Visible, ui.Cpu.Visible = state == "looking", offer
+	ui.Mode.Text, ui.Line.Text, ui.Hint.Text, ui.Time.Text = head, line, hint, time
+	lantern(ui.Box.Visible)
+	if ui.Box.Visible then
+		lay(shape)
+		if shape == "note" then -- (no buttons: the time stands large under the words)
+			Kit.place(ui.Time, 116, 68, 100, 24)
+		end
+		ui.Bar.BackgroundColor3 = color
+		ui.Mode.TextColor3 = shape == "pill" and C.Paper or Theme.On(color)
+		if shape ~= "pill" then
+			local n = math.max(1, me:GetAttribute("Fighter") or menus.Chosen or 1)
+			if not ui.Art then
+				ui.Art = FighterArt.Sprite(ui.Well, n, { Name = "Art", ZIndex = 3, Position = UDim2.fromScale(0.5, 1.28), Size = UDim2.fromScale(1.5, 1.5) }, nil, false)
+			elseif ui.Art.Fighter ~= n then
+				FighterArt.Set(ui.Art, n)
+			end
+		end
+	end
+	if state ~= was then
+		if state == "found" then
+			foundAt = os.clock()
+			Cutscene.Bind(found, { Text = mode.Name })
+		elseif state == "away" then
+			UISound.Play("Confirm")
+		end
+	end
+	if state == "found" then
+		Cutscene.At(found, math.min(os.clock() - foundAt, Scenes.Found.Length - 0.35)) -- (it stands until the match takes over)
+	elseif found.Root.Visible then
+		Cutscene.Hide(found)
 	end
 end
 
@@ -37447,7 +37800,7 @@ local function refresh()
 	for _, id in ipairs(Rank.SeasonItems(r.Season or 1, i)) do
 		local it = DuelConfig.ShopById[id]
 		if it then
-			table.insert(list, { "SEASON: " .. it.Name, owned[id] and "OWNED" or (best == i and "NEXT") })
+			table.insert(list, { "SEASON " .. it.Name, owned[id] and "OWNED" or (best == i and "NEXT") })
 		end
 	end
 	for k, g in ipairs(ui.Gifts) do
@@ -38309,6 +38662,13 @@ local function half(side) -- one side of the split: the colour, the fighter's ow
 		{ Kind = "Box", Id = "Half" .. side, Full = true, Z = 1, In = 0.1, Turn = side == 1 and 0 or 180, Color = function(ctx)
 			return who(ctx).Dark
 		end, Shade = 0.5, Keys = { { 0.1, X = x + dir * 330, Y = 135, W = 300, H = 460, R = 12 }, { 0.36, X = x, E = "Out" }, { V, X = x } } },
+		-- two bands of their colour behind them, leaning like the split
+		{ Kind = "Box", Id = "Band" .. side, Full = true, Z = 1, In = 0.16, Color = function(ctx)
+			return who(ctx).Accent
+		end, Keys = { { 0.16, X = x + dir * 330, Y = 135, W = 74, H = 460, R = 12, A = 0.84 }, { 0.44, X = x + dir * 6 }, { V, X = x + dir * 14, E = "Linear" } } },
+		{ Kind = "Box", Id = "Thin" .. side, Full = true, Z = 1, In = 0.2, Color = function(ctx)
+			return who(ctx).Accent
+		end, Keys = { { 0.2, X = x + dir * 330, Y = 135, W = 16, H = 460, R = 12, A = 0.7 }, { 0.5, X = x + dir * 62 }, { V, X = x + dir * 74, E = "Linear" } } },
 		{ Kind = "Pattern", Id = "Pattern" .. side, Full = true, Z = 2, In = 0.3, Count = 6, Cell = 0.24, Alpha = 0.72, Motif = function(ctx)
 			return who(ctx).Motif
 		end, Color = function(ctx)
@@ -38363,18 +38723,22 @@ local function entrant(slot, o)
 		{ Kind = "Face", Id = "CardFace" .. slot, Unless = "Card", Z = 8, If = function(ctx)
 			return ctx.P[slot] ~= nil and not small
 		end, In = at + 0.3, AX = 1 - ax, Fighter = p("Id"), Skin = p("Skin"), Side = dir, Keys = { { at + 0.3, X = cx - dir * cw, Y = cy, W = 62, H = 62, S = 1.5 }, { at + 0.42, S = 1, E = "In" } } },
+		-- (their picture fades to dark under the words, whatever its colours)
+		{ Kind = "Box", Id = "Shade" .. slot, Z = 8, If = function(ctx)
+			return ctx.P[slot] ~= nil and not small
+		end, In = at + 0.42, AX = ax, Color = C.Ink, Keys = { { 0, X = cx, Y = cy, W = cw - 66, H = 62, A = 0.4 } } },
 		{ Kind = "Box", Z = 8, If = here, In = at + 0.42, AX = ax, Color = p("Accent"), Keys = { { at + 0.42, X = cx, Y = cy + (small and 18 or 29), W = 0, H = 4 }, { at + 0.6, W = cw } } },
-		{ Kind = "Text", Id = "Name" .. slot, Z = 9, If = here, In = at + 0.3, AX = ax, Align = align, Color = p("Accent"), Text = p("Name"), Keys = { { at + 0.3, X = cx - dir * 7, Y = cy - (small and 8 or 16), W = cw - 14, H = small and 16 or 22, S = 1.5 }, { at + 0.42, S = 1, E = "In" } } },
+		{ Kind = "Text", Id = "Name" .. slot, Z = 9, If = here, In = at + 0.3, AX = ax, Align = align, Color = p("Accent"), Text = p("Name"), Keys = { { at + 0.3, X = cx - dir * 7, Y = cy - (small and 8 or 16), W = cw - (small and 42 or 14), H = small and 16 or 22, S = 1.5 }, { at + 0.42, S = 1, E = "In" } } },
 		{ Kind = "Text", Id = "Title" .. slot, Z = 9, If = function(ctx)
 			return ctx.P[slot] ~= nil and not small
-		end, In = at + 0.45, AX = ax, Align = align, Color = C.Gold, Stroke = 2, Text = p("Title"), Keys = { { at + 0.45, X = cx - dir * 7, Y = cy + 4, W = cw - 14, H = 12, T = 0 }, { at + 0.85, T = 1, E = "Linear" } } },
-		{ Kind = "Text", Id = "Who" .. slot, Z = 9, If = here, In = at + 0.5, AX = ax, Align = align, Color = C.Paper, Stroke = 2, Text = p("Who"), Keys = { { 0, X = cx - dir * 7, Y = cy + (small and 9 or 19), W = cw - 14, H = 12 } } },
+		end, In = at + 0.45, AX = ax, Align = align, Color = C.Gold, Stroke = 2, Text = p("Title"), Keys = { { at + 0.45, X = cx - dir * 7, Y = cy + 3, W = cw - 74, H = 7, T = 0 }, { at + 0.85, T = 1, E = "Linear" } } },
+		{ Kind = "Text", Id = "Who" .. slot, Z = 9, If = here, In = at + 0.5, AX = ax, Align = align, Color = C.Paper, Stroke = 2, Text = p("Who"), Keys = { { 0, X = cx - dir * 7, Y = cy + (small and 9 or 17), W = cw - (small and 42 or 74), H = 8 } } },
 		{ Kind = "Emblem", Id = "Emblem" .. slot, Z = 9, In = at + 0.6, If = function(ctx)
 			return ctx.P[slot] ~= nil and (ctx.P[slot].Tier or 0) > 0
-		end, Tier = p("Tier"), Keys = { { at + 0.6, X = cx - dir * (cw - 20), Y = cy - (small and 0 or 50), W = 34, H = small and 28 or 36, S = 2 }, { at + 0.72, S = 1, E = "In" } } },
+		end, Tier = p("Tier"), Keys = { { at + 0.6, X = small and cx - dir * (cw - 20) or cx - dir * 16, Y = small and cy or 26, W = 34, H = small and 28 or 36, S = 2 }, { at + 0.72, S = 1, E = "In" } } },
 		{ Kind = "Text", Id = "Rank" .. slot, Z = 9, In = at + 0.75, If = function(ctx)
 			return ctx.P[slot] ~= nil and ctx.P[slot].RankText ~= nil and not small
-		end, Color = C.Paper, Stroke = 2, Text = p("RankText"), Keys = { { 0, X = cx - dir * (cw - 104), Y = cy - 40, W = 124, H = 12 } } },
+		end, AX = ax, Align = align, Color = C.Paper, Stroke = 2, Text = p("RankText"), Keys = { { 0, X = cx - dir * 38, Y = 26, W = 124, H = 8 } } },
 	})
 end
 
@@ -38406,17 +38770,17 @@ local function versus(four)
 	add(t, half(1))
 	add(t, half(2))
 	if four then
-		add(t, entrant(3, { X = 62, Y = 216, W = 130, H = 150, At = 0.36, CX = 8, CY = 236, CW = 140, Small = true }))
+		add(t, entrant(3, { X = 62, Y = 198, W = 130, H = 150, At = 0.36, CX = 8, CY = 236, CW = 140, Small = true }))
 		add(t, entrant(1, { X = 142, Y = 190, W = 150, H = 160, At = 0.24, CX = 8, CY = 192, CW = 140, Small = true }))
-		add(t, entrant(4, { X = 418, Y = 216, W = 130, H = 150, At = 0.42, CX = 472, CY = 236, CW = 140, Small = true }))
+		add(t, entrant(4, { X = 418, Y = 198, W = 130, H = 150, At = 0.42, CX = 472, CY = 236, CW = 140, Small = true }))
 		add(t, entrant(2, { X = 338, Y = 190, W = 150, H = 160, At = 0.3, CX = 472, CY = 192, CW = 140, Small = true }))
 	else
 		add(t, entrant(1, { X = 108, Y = 224, W = 210, H = 196, At = 0.24, CX = 10, CY = 221, CW = 196 }))
 		add(t, entrant(2, { X = 372, Y = 224, W = 210, H = 196, At = 0.32, CX = 470, CY = 221, CW = 196 }))
 	end
 	add(t, {
-		{ Kind = "Text", Id = "VS", Z = 12, In = 0.95, Text = four and "2 VS 2" or "VS", Color = C.Gold, Stroke = 6, Keys = { { 0.95, X = 240, Y = 122, W = four and 150 or 90, H = four and 44 or 66, S = 3.2, R = -14 }, { 1.08, S = 0.9, R = 0, E = "In" }, { 1.2, S = 1 } } },
-		{ Kind = "Px", Z = 11, In = 1.07, Out = 1.6, Shape = "Burst", Color = C.Gold, Fps = 16, Keys = { { 0, X = 240, Y = 122, W = 190, H = 190 } } },
+		{ Kind = "Word", Id = "VS", Z = 12, In = 0.95, Text = four and "2 VS 2" or "VS", Color = C.Gold, Keys = { { 0.95, X = 240, Y = four and 48 or 104, W = four and 130 or 98, H = 64, S = 3, R = -14 }, { 1.08, S = 0.9, R = 0, E = "In" }, { 1.2, S = 1 } } },
+		{ Kind = "Px", Z = 11, In = 1.07, Out = 1.6, Shape = "Burst", Color = C.Red, Fps = 16, Keys = { { 0, X = 240, Y = four and 48 or 104, W = 240, H = 240 } } },
 		{ Kind = "Flash", At = 1.07, Len = 0.16, Alpha = 0.35, Z = 13 },
 		{ Kind = "Shake", At = 1.07, Amount = 0.45, Len = 0.3 },
 		{ Kind = "Sound", At = 1.07, Name = "Ko", Pitch = 1.1 },
@@ -38432,10 +38796,10 @@ local function versus(four)
 		return ctx.Rival ~= nil
 	end
 	add(t, {
-		{ Kind = "Box", Z = 10, In = 1.95, If = rival, Color = C.Ink, Keys = { { 1.95, X = 240, Y = 178, W = 0, H = 22, A = 0.1 }, { 2.08, W = 300 } } },
+		{ Kind = "Box", Z = 10, In = 1.95, If = rival, Color = C.Ink, Keys = { { 1.95, X = 240, Y = 172, W = 0, H = 22, A = 0.1 }, { 2.08, W = 300 } } },
 		{ Kind = "Text", Id = "Rival", Z = 11, In = 2, If = rival, Color = C.Paper, Stroke = 2, Text = function(ctx)
 			return ctx.Rival
-		end, Keys = { { 2, X = 240, Y = 178, W = 286, H = 12, T = 0 }, { 2.4, T = 1, E = "Linear" } } },
+		end, Keys = { { 2, X = 240, Y = 172, W = 286, H = 12, T = 0 }, { 2.4, T = 1, E = "Linear" } } },
 		{ Kind = "Box", Z = 10, In = 1.2, Color = C.Ink, Keys = { { 1.2, X = 240, Y = 284, W = 250, H = 16 }, { 1.35, Y = 262 } } },
 		{ Kind = "Text", Id = "Map", Z = 11, In = 1.3, Color = C.Gold, Stroke = 2, Text = function(ctx)
 			return ctx.Map
@@ -38464,18 +38828,21 @@ end
 -- ===== THE ROUND =====
 -- ctx: Text ("ROUND 1"). Stamped over a torn band; it leaves as FIGHT! begins
 local function round(name, len, tracks)
-	return { Name = name, Length = len, Tracks = add({
-		{ Kind = "Box", Id = "Band", Z = 1, Color = C.Ink, Keys = { { 0, X = 240, Y = 112, W = 0, H = 54, A = 0.12, R = -2 }, { 0.12, W = 500 }, { len - 0.12, W = 500, H = 54 }, { len, H = 0, E = "In" } } },
-		{ Kind = "Box", Z = 2, Color = C.Red, Keys = { { 0, X = -240, Y = 137, W = 480, H = 4, R = -2 }, { 0.18, X = 240 }, { len - 0.12, X = 240 }, { len, X = 720, E = "In" } } },
-		{ Kind = "Box", Z = 2, Color = C.Gold, Keys = { { 0, X = 720, Y = 87, W = 480, H = 4, R = -2 }, { 0.18, X = 240 }, { len - 0.12, X = 240 }, { len, X = -240, E = "In" } } },
+	return { Name = name, Fit = true, Length = len, Tracks = add({
+		{ Kind = "Box", Full = true, Id = "Band", Z = 1, Color = C.Ink, Keys = { { 0, X = 240, Y = 112, W = 0, H = 54, A = 0.12, R = -2 }, { 0.12, W = 500 }, { len - 0.12, W = 500, H = 54 }, { len, H = 0, E = "In" } } },
+		{ Kind = "Box", Full = true, Z = 2, Color = C.Red, Keys = { { 0, X = -240, Y = 137, W = 480, H = 4, R = -2 }, { 0.18, X = 240 }, { len - 0.12, X = 240 }, { len, X = 720, E = "In" } } },
+		{ Kind = "Box", Full = true, Z = 2, Color = C.Gold, Keys = { { 0, X = 720, Y = 87, W = 480, H = 4, R = -2 }, { 0.18, X = 240 }, { len - 0.12, X = 240 }, { len, X = -240, E = "In" } } },
 	}, tracks) }
 end
 local roundLen = R.IntroTime
-local stamp = { Kind = "Text", Id = "Banner", Z = 4, In = 0.06, Color = C.Paper, Stroke = 5, Text = function(ctx)
+local stamp = { Kind = "Word", Id = "Banner", Z = 5, In = 0.06, Color = C.Paper, Text = function(ctx)
 	return ctx.Text
-end, Keys = { { 0.06, X = 240, Y = 112, W = 330, H = 38, S = 2.4, A = 0.6 }, { 0.2, S = 1, A = 0, E = "In" }, { roundLen - 0.12, S = 1 }, { roundLen, S = 0.6, A = 1 } } }
+end, Keys = { { 0.06, X = 240, Y = 112, W = 330, H = 42, S = 2.4, A = 0.6 }, { 0.2, S = 1, A = 0, E = "In" }, { roundLen - 0.12, S = 1, A = 0 }, { roundLen, S = 0.6, A = 1 } } }
 Scenes.Round = round("Round", roundLen, {
 	stamp,
+	-- the red seal, stamped behind the number
+	{ Kind = "Seal", Id = "Seal", Z = 3, In = 0.24, Color = C.Red, Keys = { { 0.24, X = 332, Y = 112, W = 82, H = 82, S = 1.8, R = 14, A = 0.5 }, { 0.36, S = 1, R = -8, A = 0, E = "In" }, { roundLen - 0.12, S = 1, A = 0 }, { roundLen, S = 0.6, A = 1 } } },
+	{ Kind = "Shake", At = 0.36, Amount = 0.2, Len = 0.15 },
 	{ Kind = "Sound", At = 0.02, Name = "Round" },
 	{ Kind = "Shake", At = 0.2, Amount = 0.15, Len = 0.15 },
 })
@@ -38494,14 +38861,15 @@ Scenes.Final = round("Final", roundLen, {
 	{ Kind = "Sound", At = 0.8, Name = "HitHeavy", Pitch = 0.35 },
 	{ Kind = "Sound", At = 1.1, Name = "HitHeavy", Pitch = 0.4 },
 	{ Kind = "Sound", At = 1.3, Name = "HitHeavy", Pitch = 0.35 },
-	{ Kind = "Box", Id = "Pulse", Z = 0, In = 0.6, Color = RED, Keys = { { 0.6, W = 480, H = 270, A = 0.75 }, { 0.8, A = 1 }, { 0.81, A = 0.8 }, { 1.05, A = 1 }, { 1.1, A = 0.75 }, { 1.3, A = 1 }, { 1.31, A = 0.8 }, { 1.5, A = 1 } } },
+	{ Kind = "Box", Full = true, Id = "Pulse", Z = 0, In = 0.6, Color = RED, Keys = { { 0.6, W = 480, H = 270, A = 0.75 }, { 0.8, A = 1 }, { 0.81, A = 0.8 }, { 1.05, A = 1 }, { 1.1, A = 0.75 }, { 1.3, A = 1 }, { 1.31, A = 0.8 }, { 1.5, A = 1 } } },
 	{ Kind = "Shake", At = 0.2, Amount = 0.3, Len = 0.25 },
 	{ Kind = "Duck", Out = roundLen },
 })
 -- FIGHT! starts with the fight itself (its first frame is the first frame anyone can move)
-Scenes.Fight = { Name = "Fight", Length = 0.6, Tracks = {
+Scenes.Fight = { Name = "Fight", Fit = true, Length = 0.6, Tracks = {
 	{ Kind = "Px", Z = 1, Out = 0.45, Shape = "Burst", Color = C.Gold, Fps = 18, Keys = { { 0, X = 240, Y = 112, W = 230, H = 230 } } },
-	{ Kind = "Text", Id = "Banner", Z = 3, Color = C.Gold, Stroke = 6, Text = "FIGHT!", Keys = { { 0, X = 240, Y = 112, W = 290, H = 54, S = 0.5 }, { 0.1, S = 1.12 }, { 0.2, S = 1 }, { 0.4, S = 1, A = 0 }, { 0.6, S = 1.5, A = 1, E = "In" } } },
+	{ Kind = "Px", Z = 1, Out = 0.6, Shape = "Ring", Color = C.Paper, Fps = 12, Keys = { { 0, X = 240, Y = 112, W = 300, H = 300 } } },
+	{ Kind = "Word", Id = "Banner", Z = 3, Color = C.Gold, Text = "FIGHT!", Keys = { { 0, X = 240, Y = 112, W = 300, H = 64, S = 0.5 }, { 0.1, S = 1.12 }, { 0.2, S = 1 }, { 0.4, S = 1, A = 0 }, { 0.6, S = 1.5, A = 1, E = "In" } } },
 	{ Kind = "Sound", At = 0, Name = "Fight" },
 	{ Kind = "Shake", At = 0, Amount = 0.25, Len = 0.2 },
 } }
@@ -38520,11 +38888,11 @@ local function corner(key, pic)
 			return ctx[key] and ctx[key].Side > 0 and 480 - base or base
 		end
 	end
-	return { Kind = "Face", Id = key, Pic = pic, Z = 4, In = 0.95, AY = 1, Fighter = of("Id"), Skin = of("Skin"), Side = of("Side"),
+	return { Kind = "Face", Id = key, Full = true, Pic = pic, Z = 4, In = 0.95, AY = 1, Fighter = of("Id"), Skin = of("Skin"), Side = of("Side"),
 		Keys = { { 0.95, X = x(-80), Y = 272, W = 132, H = 132 }, { 1.2, X = x(64), E = "Out" }, { R.KoTime, X = x(68), E = "Linear" } } }
 end
 local function ending(name, tracks)
-	return { Name = name, Length = R.KoTime, Tracks = add({
+	return { Name = name, Fit = true, Length = R.KoTime, Tracks = add({
 		{ Kind = "Text", Id = "Sub", Z = 6, In = 1.05, Color = C.Paper, Stroke = 3, Text = function(ctx)
 			return ctx.Sub
 		end, Keys = { { 1.05, X = 240, Y = 137, W = 320, H = 13, T = 0 }, { 1.4, T = 1, E = "Linear" } } },
@@ -38535,7 +38903,7 @@ local function ending(name, tracks)
 	}, tracks) }
 end
 local function slam(at, w, h, color)
-	return { Kind = "Text", Id = "Banner", Z = 5, In = at, Color = color, Stroke = 7, Text = function(ctx)
+	return { Kind = "Word", Id = "Banner", Z = 5, In = at, Color = color, Text = function(ctx)
 		return ctx.Text
 	end, Keys = { { at, X = 240, Y = 92, W = w, H = h, S = 3.4, R = -8 }, { at + 0.14, S = 0.92, R = 0, E = "In" }, { at + 0.24, S = 1 } } }
 end
@@ -38544,10 +38912,9 @@ local function smash(perfect) -- black and red frames, then K.O. hits the screen
 		{ Kind = "Flash", Id = "K1", Strobe = true, Hard = true, Z = 8, At = 0, Len = 0.034, Alpha = 0.05, Color = BLACK },
 		{ Kind = "Flash", Id = "K2", Strobe = true, Hard = true, Z = 8, At = 0.034, Len = 0.034, Alpha = 0.1, Color = RED },
 		{ Kind = "Flash", Id = "K3", Strobe = true, Hard = true, Z = 8, At = 0.068, Len = 0.034, Alpha = 0.05, Color = BLACK },
-		{ Kind = "Box", Z = 0, Color = RED, Keys = { { 0, W = 480, H = 270, A = 0.7 }, { 0.6, A = 1, E = "Linear" } } },
+		{ Kind = "Box", Full = true, Z = 0, Color = RED, Keys = { { 0, W = 480, H = 270, A = 0.7 }, { 0.6, A = 1, E = "Linear" } } },
 		slam(0.34, 250, 78, perfect and C.Gold or C.Red),
-		{ Kind = "Px", Z = 3, In = 0.48, Out = 1.6, Shape = "Crack", Color = WHITE, Fps = 7, Keys = { { 0, X = 170, Y = 98, W = 210, H = 210 } } },
-		{ Kind = "Px", Z = 3, In = 0.48, Out = 1.6, Shape = "Crack", Color = WHITE, Fps = 7, Mirror = true, Keys = { { 0, X = 318, Y = 84, W = 190, H = 190 } } },
+		{ Kind = "Cracks", Id = "Cracks", Full = true, Z = 3, In = 0.48, Color = WHITE, Keys = { { 0, X = 240, Y = 92, W = 480, H = 270, A = 0 }, { 1.2, A = 0 }, { 1.7, A = 1, E = "Linear" } } },
 		{ Kind = "Flash", At = 0.48, Len = 0.14, Alpha = 0.4, Z = 7 },
 		{ Kind = "Shake", At = 0, Amount = 0.35, Len = 0.3 },
 		{ Kind = "Shake", At = 0.48, Amount = 0.7, Len = 0.4 },
@@ -38564,13 +38931,38 @@ local function smash(perfect) -- black and red frames, then K.O. hits the screen
 end
 Scenes.Ko = ending("Ko", smash(false))
 Scenes.Perfect = ending("Perfect", smash(true))
-Scenes.Time = ending("Time", {
-	{ Kind = "Box", Z = 1, Color = C.Ink, Keys = { { 0, X = 240, Y = 92, W = 0, H = 70, A = 0.15 }, { 0.15, W = 480 } } },
-	slam(0.1, 200, 60, C.Paper),
-	{ Kind = "Shake", At = 0.24, Amount = 0.3, Len = 0.2 },
-	{ Kind = "Sound", At = 0.2, Name = "Round", Pitch = 0.8 },
-})
-Scenes.Draw = Scenes.Time
+local function band(edge, more) -- a dark band with an edge above and one below, the word stamped on it
+	return add({
+		{ Kind = "Box", Full = true, Z = 1, Color = C.Ink, Keys = { { 0, X = 240, Y = 92, W = 0, H = 74, A = 0.15 }, { 0.15, W = 480 } } },
+		{ Kind = "Box", Full = true, Id = "EdgeTop", Z = 2, Color = edge[1], Keys = { { 0.05, X = -240, Y = 55, W = 480, H = 4 }, { 0.22, X = 240 } } },
+		{ Kind = "Box", Full = true, Id = "EdgeFoot", Z = 2, Color = edge[2], Keys = { { 0.05, X = 720, Y = 129, W = 480, H = 4 }, { 0.22, X = 240 } } },
+		slam(0.1, 230, 62, C.Paper),
+		{ Kind = "Shake", At = 0.24, Amount = 0.3, Len = 0.2 },
+		{ Kind = "Sound", At = 0.2, Name = "Round", Pitch = 0.8 },
+	}, more)
+end
+Scenes.Time = ending("Time", band({ C.Gold, C.Gold }, { { Kind = "Px", Z = 2, In = 0.24, Out = 0.8, Shape = "Ring", Color = C.Gold, Fps = 9, Keys = { { 0, X = 240, Y = 92, W = 260, H = 260 } } } }))
+-- nobody won: the two sides' colours meet in the middle
+Scenes.Draw = ending("Draw", band({ C.Paper, C.Paper }, {
+	{ Kind = "Box", Full = true, Id = "SideRed", Z = 1, Color = DuelConfig.PlayerColors.Standard[1], Keys = { { 0, X = -120, Y = 92, W = 240, H = 74, A = 0.45 }, { 0.2, X = 120 } } },
+	{ Kind = "Box", Full = true, Id = "SideBlue", Z = 1, Color = DuelConfig.PlayerColors.Standard[2], Keys = { { 0, X = 600, Y = 92, W = 240, H = 74, A = 0.45 }, { 0.2, X = 360 } } },
+}))
+
+-- ===== ONLINE: MATCH FOUND =====
+-- ctx: Text (the mode)
+Scenes.Found = { Name = "Found", Fit = true, Length = 2.2, Tracks = {
+	{ Kind = "Box", Full = true, Z = 0, Color = C.Ink, Keys = { { 0, W = 480, H = 270, A = 0.35 }, { 1.9, A = 0.35 }, { 2.2, A = 1, E = "Linear" } } },
+	{ Kind = "Box", Full = true, Z = 1, Color = C.Red, Keys = { { 0, X = 240, Y = 120, W = 0, H = 74, R = -2 }, { 0.14, W = 520 }, { 2, H = 74 }, { 2.2, H = 0, E = "In" } } },
+	{ Kind = "Box", Full = true, Z = 2, Color = C.Gold, Keys = { { 0, X = -260, Y = 81, W = 520, H = 4, R = -2 }, { 0.2, X = 240 }, { 2, X = 240 }, { 2.2, X = 760, E = "In" } } },
+	{ Kind = "Box", Full = true, Z = 2, Color = C.Gold, Keys = { { 0, X = 740, Y = 159, W = 520, H = 4, R = -2 }, { 0.2, X = 240 }, { 2, X = 240 }, { 2.2, X = -280, E = "In" } } },
+	{ Kind = "Word", Id = "Banner", Z = 4, In = 0.08, Out = 2.1, Color = C.Gold, Text = "MATCH FOUND!", Keys = { { 0.08, X = 240, Y = 113, W = 400, H = 44, S = 2.2, A = 0.4 }, { 0.22, S = 1, A = 0, E = "In" } } },
+	{ Kind = "Text", Id = "Mode", Z = 4, In = 0.4, Out = 2.1, Color = C.Paper, Stroke = 3, Text = function(ctx)
+		return ctx.Text .. "  GET READY"
+	end, Keys = { { 0.4, X = 240, Y = 146, W = 360, H = 9, T = 0 }, { 0.8, T = 1, E = "Linear" } } },
+	{ Kind = "Flash", At = 0.2, Len = 0.16, Alpha = 0.35, Z = 6 },
+	{ Kind = "Sound", At = 0.02, Name = "Found" },
+	{ Kind = "Sound", At = 0.2, Name = "Ko", Pitch = 1.2 },
+} }
 
 -- ===== THE ULTIMATE =====
 -- ctx: Id, Skin, Side (-1 their picture is on the left), Name, Who, Accent, C1, C2, Motif, Motion, Dir, Total(), X1, X2
@@ -38659,8 +39051,8 @@ local function title(s, long)
 		{ Kind = "Box", Id = "Night", Z = 0, Color = C.Ink, Keys = { { 0, W = 480, H = 270, A = 0.45 } } },
 	})
 	add(t, {
-		{ Kind = "Px", Id = "Dust1", Z = 8, In = L + 0.2, Out = L + 0.8, Shape = "Puff", Color = C.Paper, Fps = 10, Keys = { { 0, X = 120, Y = 178, W = 110, H = 110 } } },
-		{ Kind = "Px", Id = "Dust2", Z = 8, In = L + 0.2, Out = L + 0.8, Shape = "Puff", Color = C.Paper, Fps = 10, Mirror = true, Keys = { { 0, X = 360, Y = 178, W = 110, H = 110 } } },
+		{ Kind = "Px", Id = "Dust1", Z = 8, In = L + 0.2, Out = L + 0.8, Shape = "Puff", Color = C.Paper, Fps = 10, Keys = { { 0, X = 120, Y = 172, W = 110, H = 110 } } },
+		{ Kind = "Px", Id = "Dust2", Z = 8, In = L + 0.2, Out = L + 0.8, Shape = "Puff", Color = C.Paper, Fps = 10, Mirror = true, Keys = { { 0, X = 360, Y = 172, W = 110, H = 110 } } },
 		{ Kind = "Flash", At = L + 0.2, Len = 0.14, Alpha = 0.4, Z = 9 },
 		{ Kind = "Shake", At = L + 0.2, Amount = 0.8, Len = 0.35 },
 		{ Kind = "Sound", At = L + 0.18, Name = "Ko", Pitch = 0.9 },
@@ -47859,7 +48251,7 @@ check((function()
 	E.__STEP(0.4)
 	local g = p1.PlayerGui.DuelScenes
 	local k = g.Ko.Visible and g.Ko or g.Perfect
-	return k.Visible and k.Banner.Visible and (k.Banner.Text == "K.O." or k.Banner.Text == "PERFECT") and k.Banner:FindFirstChildOfClass("UIStroke")
+	return k.Visible and k.Banner.Visible and (k.Banner:GetAttribute("Text") == "K.O." or k.Banner:GetAttribute("Text") == "PERFECT") and k.Banner.Word:FindFirstChild("Block")
 end)() and not hud:FindFirstChild("KO"), "one K.O. banner, the one with the thick black outline")
 send(p4, "Attack", -1)
 check(c4:GetAttribute("Action") == "ko", "a KO'd fighter cannot act")
@@ -48204,7 +48596,7 @@ do
 	check(FV.KoLag() > 0.1, "K.O.: the final blow is drawn in slow motion")
 	E.__STEP(0.3)
 	local k = scr.Ko.Visible and scr.Ko or scr.Perfect
-	check(k.Visible and k.Banner.Visible and (k.Banner.Text == "K.O." or k.Banner.Text == "PERFECT"), "K.O. slams in on the client")
+	check(k.Visible and k.Banner.Visible and (k.Banner:GetAttribute("Text") == "K.O." or k.Banner:GetAttribute("Text") == "PERFECT"), "K.O. slams in on the client")
 	E.__STEP(0.6)
 	check(FV.KoLag() < 0.4, "K.O.: the picture catches up")
 	E.__STEP(0.3)
@@ -48341,7 +48733,7 @@ do -- ENTRANCES: after the versus screen each fighter arrives their own way, on 
 	E.__STEP(RD.EntranceTime)
 	check(EntranceM.Clock(b1) == nil and EntranceM.For(b1) == nil, "the entrance is over when ROUND 1 opens")
 end
-check(scr.Round.Visible and scr.Round.Banner.Text == "ROUND 1", "ROUND 1 stamps in")
+check(scr.Round.Visible and scr.Round.Banner:GetAttribute("Text") == "ROUND 1", "ROUND 1 stamps in")
 do
 	local mapNow = env.require(RS.Duels.Maps).Get(wsa("MapId"))
 	check(ms.StageCard.Visible and ms.StageCard.MapName.Text == mapNow.Name and ms.StageCard.Tagline.Text ~= "", "round 1 opens with the arena's name card (" .. ms.StageCard.MapName.Text .. ")")
@@ -51013,6 +51405,34 @@ do
 	check(DuelConfig.Picture(3, "Bust") == withoutWas and withoutWas ~= 0, "GANTO's own pictures are on")
 	gui:Destroy()
 end
+do -- BIG WORDS in blocks (PixelWord): past Roblox's largest text size, whole pixels, nothing drawn outside its box
+	local PW = env.require(cfolder.PixelWord)
+	local list, W, H = PW.Blocks("FINAL ROUND")
+	local inside, body = true, 0
+	for _, b in ipairs(list) do
+		inside = inside and b.X >= 0 and b.Y >= 0 and b.X + b.W <= W and b.Y + b.H <= H
+		body += b.Tone > 0 and b.W * b.H or 0
+	end
+	check(inside and body > 200 and #list < 260 and H == 10, "a big word: its blocks stay in its box, few of them (" .. #list .. ")")
+	local host = E.Instance.new("Frame")
+	host.Size = E.UDim2.fromOffset(500, 203)
+	host.Parent = E.Instance.new("ScreenGui", p1.PlayerGui)
+	local w = PW.New(host, 3)
+	w:Set("VS", DuelConfig.Ui.Gold)
+	check(w.Cell == 20 and w.Box.Size.X.Offset == w.W * 20 and w.Box.Block.Size.X.Offset % 20 == 0, "VS is drawn 140 pixels tall, in whole pixels")
+	w:Set("K.O.", DuelConfig.Ui.Red)
+	host.Size = E.UDim2.fromOffset(40, 30)
+	w:Fit()
+	check(w.Cell == 1, "and small on a small box")
+	host.Parent:Destroy()
+	local Scn, Cut = env.require(cfolder.Scenes), env.require(cfolder.Cutscene)
+	local gui = E.Instance.new("ScreenGui", p1.PlayerGui)
+	local s = Cut.Build(gui, Scn.Round, 40)
+	Cut.Bind(s, { Text = "ROUND 1" })
+	Cut.At(s, DuelConfig.Rounds.IntroTime - 0.2)
+	check(s.By.Banner.Word.Block.BackgroundTransparency == 0 and s.By.Seal.Visible, "ROUND 1 stays solid until it leaves, on its red seal")
+	gui:Destroy()
+end
 -- FEEL (master plan 3.5): hit-stop by kind of hit; COUNTER, PUNISH and FIRST HIT callouts
 do
 	local CombatS = env.require(sfolder.Combat)
@@ -52473,10 +52893,10 @@ do
 		E.__STEP(0.05)
 		check(dir and dir.X > 0, "in line: you can walk while you wait")
 	end
-	check(wbox and wbox.Visible and wbox.Line.Text == "FINDING CASUAL 1V1  0:00" and wbox.Btn_CANCEL.Visible and not wbox.Btn_PLAYWITHCPUS.Visible, "in line: the mode, the time waited, CANCEL")
+	check(wbox and wbox.Visible and wbox.Mode.Text == "CASUAL 1V1" and wbox.Time.Text == "0:00" and wbox.Well.Visible and wbox.Btn_CANCEL.Visible and not wbox.Btn_PLAYWITHCPUS.Visible, "in line: the mode, the time waited, CANCEL")
 	E.__STEP(12)
 	local waited = math.floor(DuelConfig.Now() - p1:GetAttribute("QueueAt"))
-	check(waited >= 12 and waited <= 13 and wbox.Line.Text:find(string.format("0:%02d", waited), 1, true) and not wbox.Btn_PLAYWITHCPUS.Visible, "the time waited counts up")
+	check(waited >= 12 and waited <= 13 and wbox.Time.Text == string.format("0:%02d", waited) and not wbox.Well.Visible and wbox.Btn_CANCEL.Visible and not wbox.Btn_PLAYWITHCPUS.Visible, "the time waited counts up, in a slim pill that leaves the hall free")
 	send(p1, "QueueCpu")
 	E.__STEP(2.5)
 	check(p1:GetAttribute("Queue") == "Casual1", "no CPU before the offer is up")
@@ -52484,13 +52904,13 @@ do
 	check(wbox.Btn_PLAYWITHCPUS.Visible, "after " .. ModesM.CpuAfter .. " s: PLAY WITH CPUS")
 	click(wbox.Btn_PLAYWITHCPUS)
 	E.__STEP(0.3)
-	check(wbox.Line.Text == "MATCH FOUND!" and not wbox.Btn_CANCEL.Visible, "MATCH FOUND!")
+	check(p1.PlayerGui.DuelOver.Found.Visible and p1.PlayerGui.DuelOver.Found.Banner:GetAttribute("Text") == "MATCH FOUND!" and not wbox.Visible, "MATCH FOUND! across the screen")
 	E.__STEP(ModesM.FoundTime)
 	local inst = MM.Of(p1)
 	local cpuBody = MM.Cpu(inst)
 	check(inst and inst.Kind == "online" and cpuBody and cpuBody:GetAttribute("Cpu") == true and cpuBody:GetAttribute("Partner") and p1:GetAttribute("Fighter") == 3, "a casual match against a CPU, labelled CPU, with your fighter")
 	E.__STEP(0.1)
-	check(not wbox.Visible, "and the box goes")
+	check(not wbox.Visible and not p1.PlayerGui.DuelOver.Found.Visible, "and it goes")
 	Net.OnServerEvent:Fire(p1, "Leave")
 	E.__STEP(0.6)
 	-- online stats: only matches against a real player count

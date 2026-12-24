@@ -1729,3 +1729,73 @@ scene("aurel new moves", function() -- his new art as if it were uploaded, and w
 	V2.New = was
 	env.require(RS.Duels.SpriteSet).Reset()
 end)
+
+-- MATCHMAKING and the match's big moments: shot("84_...")
+scene("queue box", function()
+	E.__VIEWPORT(1920, 1080)
+	go("Main")
+	E.__STEP(DuelConfig.PickCooldown + 1)
+	forgive()
+	Net.OnServerEvent:Fire(p1, "Queue", "Casual1", 9)
+	E.__STEP(2.5)
+	shot("84_queue_panel")
+	E.__STEP(6)
+	shot("84_queue_pill")
+	E.__STEP(24)
+	shot("84_queue_offer")
+	send(p1, "QueueCpu")
+	E.__STEP(0.9)
+	shot("84_queue_found")
+	E.__VIEWPORT(844, 390)
+	E.__STEP(0.3)
+	shot("84_queue_found_phone")
+	E.__VIEWPORT(1920, 1080)
+	E.__STEP(3)
+	p1:SetAttribute("AfkAt", DuelConfig.Now() + 9)
+	E.__STEP(0.1)
+	shot("84_queue_away")
+	p1:SetAttribute("AfkAt", 0)
+	Net.OnServerEvent:Fire(p1, "Leave")
+	E.__STEP(1)
+end)
+scene("moments", function()
+	local Scn, Cut = env.require(cfolder.Scenes), env.require(cfolder.Cutscene)
+	E.__VIEWPORT(1920, 1080)
+	local gui = E.Instance.new("ScreenGui")
+	gui.Name, gui.IgnoreGuiInset, gui.DisplayOrder = "Moments", true, 90
+	gui.Parent = p1.PlayerGui
+	local function who(id, name)
+		local r = DuelConfig.Roster[id]
+		return { Id = id, Name = r.Name, Title = r.Title:upper(), Accent = r.Accent, Dark = r.Accent:Lerp(DuelConfig.Ui.Ink, 0.62), Who = name, Motif = r.Kit.UltFx, C1 = r.Kit.UltColor, C2 = r.Kit.UltColor2, Tier = 4, RankText = "GOLD II  1240 RP" }
+	end
+	local P = { who(9, "Kai"), who(12, "Longest_Name_Player1"), who(5, "CPU"), who(14, "Mina") }
+	local function at(name, ctx, times, pre)
+		local s = Cut.Build(gui, Scn[name], 40)
+		Cut.Bind(s, ctx)
+		for i, t in ipairs(times) do
+			for k = 6, 0, -1 do
+				Cut.At(s, math.max(0, t - k / 30))
+				E.__STEP(1 / 30)
+			end
+			Cut.At(s, t)
+			shot("84_m_" .. (pre or "") .. name:lower() .. "_" .. i)
+		end
+		Cut.Hide(s)
+	end
+	at("Versus", { P = P, Rival = "One glacier. Two claims.", Map = "THE SHATTERED REALM" }, { 0.3, 1.1, 1.4, 2.6 })
+	at("Versus4", { P = P, Map = "MOONLIT SHRINE" }, { 1.1, 2.6 })
+	E.__VIEWPORT(844, 390)
+	at("Versus", { P = P, Rival = "One glacier. Two claims.", Map = "THE SHATTERED REALM" }, { 2.6 }, "phone_")
+	at("Versus4", { P = P, Map = "THE SHATTERED REALM" }, { 2.6 }, "phone_")
+	at("Round", { Text = "ROUND 2" }, { 0.8 }, "phone_")
+	at("Ko", { Text = "K.O.", Sub = "KODI TAKES THE ROUND", Winner = { Id = 9, Side = -1 }, Loser = { Id = 5, Side = 1 } }, { 1.2 }, "phone_")
+	E.__VIEWPORT(1920, 1080)
+	at("Round", { Text = "ROUND 1" }, { 0.3, 0.8 })
+	at("Final", { Text = "FINAL ROUND" }, { 0.5 })
+	at("Fight", {}, { 0.12, 0.3 })
+	at("Ko", { Text = "K.O.", Sub = "KODI TAKES THE ROUND", Winner = { Id = 9, Side = -1 }, Loser = { Id = 5, Side = 1 } }, { 0.7, 1.5 })
+	at("Perfect", { Text = "PERFECT", Sub = "KODI TAKES THE ROUND" }, { 0.7 })
+	at("Time", { Text = "TIME", Sub = "KODI TAKES THE ROUND" }, { 0.5 })
+	at("Draw", { Text = "DRAW", Sub = "NO ONE TAKES IT" }, { 1.5 })
+	gui:Destroy()
+end)

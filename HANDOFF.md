@@ -108,7 +108,8 @@ Order and state (each finished screen is one commit, pictures in `screenshots/`,
 - [x] Design system and kit - [x] Home - [x] Play
 - [x] Character select - [x] battle HUD 1v1 and 2v2 - [x] results - [x] pause - [x] tutorial
 - [x] on the new grid, first pass: settings, shop, battle pass, rank, leaderboards, profile, map select, credits, party, report; toasts and the party invite
-- [ ] matchmaking box, versus and round stamps, loading and title, blank-button scan, phone pass, regression pass, MORNING_REPORT.md
+- [x] matchmaking, versus and round stamps
+- [ ] loading and title, blank-button scan, phone pass, regression pass, MORNING_REPORT.md
 - Open: `CombatHud.Hints` has no switch in SETTINGS yet, though DECISIONS.md names one. Small text to tidy: rank rewards, long player names
 - PAUSED for fighters (the owner asked, December 24). BRAKKA and AUREL are done, ids set (DUELS.md C191). Fighters still on their old art: LIN, GRIMHOLD, TESSHIN.
 - The twelve designs are pictures in `docs/ui/` (principles: `docs/ui/README.md`; drawn by `tools/ui_design.py`). Built.

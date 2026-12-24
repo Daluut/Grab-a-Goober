@@ -20,6 +20,9 @@
 	changes; E ("Out" default, "In", "Linear", "Back" overshoots, "Hold" jumps at the end) is how it got there.
 	  Box      Color, Color2 (a gradient), Shade (0..1, darker to one end), Stroke, StrokeColor
 	  Text     Text, Color, Align ("Left" / "Right"), Stroke
+	  Word     Text, Color: a big word in blocks (PixelWord), as large as its box; Text is also its attribute Text
+	  Seal     Color: a stamped seal, a rough disc with a ring
+	  Cracks   Color: jagged cracks running out from its middle, as if the glass of the screen broke
 	  Art      a fighter: Fighter, Skin, Mirror, Anim, Tint
 	  Face     a fighter's portrait: Fighter, Skin, Side; Eyes = true for the strip round the eyes;
 	           Pic = "Bust" | "Eyes" | "Card" | "Full" | "Hurt": their big picture (nothing if they have none);
@@ -45,6 +48,7 @@ local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local PixelFx = require(script.Parent:WaitForChild("PixelFx"))
 local UltMotifs = require(script.Parent:WaitForChild("UltMotifs"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
+local PixelWord = require(script.Parent:WaitForChild("PixelWord"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local Cutscene = { GridW = 480, GridH = 270 }
@@ -168,6 +172,97 @@ function DRAW.Text(e, d, v, ctx)
 	e.F.MaxVisibleGraphemes = v.T >= 1 and -1 or math.floor(v.T * #e.F.Text + 0.5)
 end
 
+function BUILD.Word(p, d, z)
+	local f = frame(p, d.Id or "Word", z)
+	return { F = f, Word = PixelWord.New(f, z) }
+end
+function BIND.Word(e, d, ctx)
+	local text = string.upper(tostring(value(d.Text, ctx) or ""))
+	e.F:SetAttribute("Text", text)
+	e.Word:Set(text, value(d.Color, ctx) or C.Paper)
+end
+function DRAW.Word(e, _, v)
+	e.Word:Fit()
+	e.Word:Fade(v.A)
+end
+
+-- the seal: 15 x 15 blocks, chipped at the edge like a stamp that did not take everywhere
+local SEAL = { "....###.###....", "..###########..", ".##.........##.", ".#...........#.", "##...........##", "#.............#", "##...........##", "##............#", "#.............#", "##...........##", "##...........#.", ".#...........##", ".##.........##.", "..#########.#..", "....######....." }
+function BUILD.Seal(p, d, z)
+	local f = frame(p, d.Id or "Seal", z)
+	local e = { F = f, In = frame(f, "In", z), L = {} }
+	e.In.AnchorPoint, e.In.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+	for y, row in ipairs(SEAL) do
+		local a, b = string.find(row, "#.*#")
+		table.insert(e.L, { a - 1, y - 1, b - a + 1, false }) -- the disc
+		for s, r in string.gmatch(row, "()(#+)") do
+			table.insert(e.L, { s - 1, y - 1, #r, true }) -- the ring
+		end
+	end
+	for i, r in ipairs(e.L) do
+		r.F = frame(e.In, "Row" .. i, z + (r[4] and 1 or 0))
+	end
+	return e
+end
+function BIND.Seal(e, d, ctx)
+	local c = value(d.Color, ctx) or C.Red
+	for _, r in ipairs(e.L) do
+		r.F.BackgroundColor3 = r[4] and c:Lerp(C.Paper, 0.25) or c
+	end
+end
+function DRAW.Seal(e, _, v)
+	local a = e.F.AbsoluteSize
+	local cell = math.max(1, math.floor(math.min(a.X, a.Y) / #SEAL))
+	e.In.Size = UDim2.fromOffset(cell * #SEAL, cell * #SEAL)
+	for _, r in ipairs(e.L) do
+		r.F.Position, r.F.Size = UDim2.fromOffset(r[1] * cell, r[2] * cell), UDim2.fromOffset(r[3] * cell, cell)
+		r.F.BackgroundTransparency = v.A
+	end
+end
+
+-- cracks: arms of short jagged steps from the edge of the word outwards, on a grid of 240 x 135
+local ARMS, STEPS = 10, 16
+function BUILD.Cracks(p, d, z)
+	local f = frame(p, d.Id or "Cracks", z)
+	local e = { F = f, L = {} }
+	local rng = Random.new(11)
+	local function arm(x, y, turn, n, from)
+		for i = 1, n do
+			local len = rng:NextInteger(3, 7)
+			local a = turn + rng:NextNumber(-0.7, 0.7)
+			local dx, dy = math.cos(a), math.sin(a)
+			local flat = math.abs(dx) > math.abs(dy)
+			local w, h = flat and len or 1, flat and 1 or len
+			local b = frame(f, "Bit", z)
+			b.Size = UDim2.fromScale(w / 240, h / 135)
+			b.AnchorPoint = Vector2.new(dx < 0 and 1 or 0, dy < 0 and 1 or 0)
+			b.Position = UDim2.fromScale(math.floor(x) / 240, math.floor(y) / 135)
+			table.insert(e.L, { F = b, At = (from + i) / STEPS * 0.14 })
+			x += flat and (dx < 0 and -len or len) or 0
+			y += flat and 0 or (dy < 0 and -len or len)
+			if i == 5 and n > 8 then -- (a side crack)
+				arm(x, y, turn + (rng:NextNumber() < 0.5 and 0.9 or -0.9), 6, i)
+			end
+		end
+	end
+	for k = 1, ARMS do
+		local turn = (k - 0.5) / ARMS * math.pi * 2 + rng:NextNumber(-0.15, 0.15)
+		arm(120 + math.cos(turn) * 34, 67.5 + math.sin(turn) * 14, turn, STEPS, 0)
+	end
+	return e
+end
+function BIND.Cracks(e, d, ctx)
+	for _, b in ipairs(e.L) do
+		b.F.BackgroundColor3 = value(d.Color, ctx) or C.Paper
+	end
+end
+function DRAW.Cracks(e, _, v, _, t)
+	for _, b in ipairs(e.L) do
+		b.F.Visible = t >= b.At
+		b.F.BackgroundTransparency = math.floor(v.A * 5 + 0.5) / 5
+	end
+end
+
 function BUILD.Art(p, d, z)
 	return { F = frame(p, d.Id or "Art", z) }
 end
@@ -285,6 +380,10 @@ function BUILD.Px(p, d, z)
 end
 function BIND.Px() end
 function DRAW.Px(e, d, _, ctx, _, fresh)
+	-- (whole screen pixels to a block: no hairlines between them)
+	local n, a = PixelFx.Shapes[value(d.Shape, ctx)].N, e.F.AbsoluteSize
+	local side = math.max(1, math.floor(math.min(a.X, a.Y) / n)) * n
+	e.F.Size = UDim2.fromOffset(side, side)
 	if fresh then
 		PixelFx.Play(e.F, value(d.Shape, ctx), value(d.Color, ctx), { Fps = d.Fps or 14, ZIndex = e.F.ZIndex, Mirror = d.Mirror })
 	end

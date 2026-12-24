@@ -58,3 +58,12 @@ Newest screens at the bottom. Each one can be undone; the last words of an entry
 ## Pause
 - LEAVE MATCH is only the name online; against the CPU it is QUIT TO MENU. The warning still comes from the server's own rules.
 - The move list is not on phones: the buttons need the whole screen there.
+
+## Matchmaking
+- The panel shrinks to a slim pill after 5 seconds, so you can see the practice hall; it opens again when CPUs can fill in.
+- No estimated wait and no "players online": the game does not know them. No ACCEPT / DECLINE: the server starts the match by itself.
+- MATCH FOUND! does not show your rival yet: the server only tells who it is once the match exists. The versus screen follows 2 seconds later.
+
+## Versus and round stamps
+- VS, ROUND, FIGHT!, K.O., PERFECT, TIME and DRAW are drawn in blocks (`PixelWord.lua`), because Roblox stops words at size 100.
+- Ranks stand in the top corners, so the rivals' line never covers them. 2V2 shows only the two names a side, with no title line.

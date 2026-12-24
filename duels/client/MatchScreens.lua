@@ -69,7 +69,7 @@ function MatchScreens.Build(hud, r, remote)
 	-- the scenes (Scenes.lua, played by Cutscene.lua): versus, the rounds, the round's end
 	local over = Cutscene.Gui()
 	ui.Scenes = {}
-	for i, name in ipairs({ "Versus", "Versus4", "Round", "Final", "Fight", "Ko", "Perfect", "Time" }) do
+	for i, name in ipairs({ "Versus", "Versus4", "Round", "Final", "Fight", "Ko", "Perfect", "Time", "Draw" }) do
 		ui.Scenes[name] = Cutscene.Build(over, Scenes[name], 40 + i)
 	end
 	ui.Plates = {}
@@ -319,7 +319,7 @@ local function scenes(phase, at, t, round)
 		return
 	elseif phase == "ko" then
 		local res = wsa("DuelResult", "KO")
-		local name = ({ KO = "Ko", PERFECT = "Perfect" })[res] or "Time"
+		local name = ({ KO = "Ko", PERFECT = "Perfect", DRAW = "Draw" })[res] or "Time"
 		local ctx
 		if bound ~= "ko" .. round .. ":" .. MatchLink.Id() .. ":" .. wsa("DuelMatchId", 0) then
 			bound = "ko" .. round .. ":" .. MatchLink.Id() .. ":" .. wsa("DuelMatchId", 0)

@@ -2370,7 +2370,7 @@ check((function()
 	E.__STEP(0.4)
 	local g = p1.PlayerGui.DuelScenes
 	local k = g.Ko.Visible and g.Ko or g.Perfect
-	return k.Visible and k.Banner.Visible and (k.Banner.Text == "K.O." or k.Banner.Text == "PERFECT") and k.Banner:FindFirstChildOfClass("UIStroke")
+	return k.Visible and k.Banner.Visible and (k.Banner:GetAttribute("Text") == "K.O." or k.Banner:GetAttribute("Text") == "PERFECT") and k.Banner.Word:FindFirstChild("Block")
 end)() and not hud:FindFirstChild("KO"), "one K.O. banner, the one with the thick black outline")
 send(p4, "Attack", -1)
 check(c4:GetAttribute("Action") == "ko", "a KO'd fighter cannot act")
@@ -2715,7 +2715,7 @@ do
 	check(FV.KoLag() > 0.1, "K.O.: the final blow is drawn in slow motion")
 	E.__STEP(0.3)
 	local k = scr.Ko.Visible and scr.Ko or scr.Perfect
-	check(k.Visible and k.Banner.Visible and (k.Banner.Text == "K.O." or k.Banner.Text == "PERFECT"), "K.O. slams in on the client")
+	check(k.Visible and k.Banner.Visible and (k.Banner:GetAttribute("Text") == "K.O." or k.Banner:GetAttribute("Text") == "PERFECT"), "K.O. slams in on the client")
 	E.__STEP(0.6)
 	check(FV.KoLag() < 0.4, "K.O.: the picture catches up")
 	E.__STEP(0.3)
@@ -2852,7 +2852,7 @@ do -- ENTRANCES: after the versus screen each fighter arrives their own way, on 
 	E.__STEP(RD.EntranceTime)
 	check(EntranceM.Clock(b1) == nil and EntranceM.For(b1) == nil, "the entrance is over when ROUND 1 opens")
 end
-check(scr.Round.Visible and scr.Round.Banner.Text == "ROUND 1", "ROUND 1 stamps in")
+check(scr.Round.Visible and scr.Round.Banner:GetAttribute("Text") == "ROUND 1", "ROUND 1 stamps in")
 do
 	local mapNow = env.require(RS.Duels.Maps).Get(wsa("MapId"))
 	check(ms.StageCard.Visible and ms.StageCard.MapName.Text == mapNow.Name and ms.StageCard.Tagline.Text ~= "", "round 1 opens with the arena's name card (" .. ms.StageCard.MapName.Text .. ")")
@@ -5524,6 +5524,34 @@ do
 	check(DuelConfig.Picture(3, "Bust") == withoutWas and withoutWas ~= 0, "GANTO's own pictures are on")
 	gui:Destroy()
 end
+do -- BIG WORDS in blocks (PixelWord): past Roblox's largest text size, whole pixels, nothing drawn outside its box
+	local PW = env.require(cfolder.PixelWord)
+	local list, W, H = PW.Blocks("FINAL ROUND")
+	local inside, body = true, 0
+	for _, b in ipairs(list) do
+		inside = inside and b.X >= 0 and b.Y >= 0 and b.X + b.W <= W and b.Y + b.H <= H
+		body += b.Tone > 0 and b.W * b.H or 0
+	end
+	check(inside and body > 200 and #list < 260 and H == 10, "a big word: its blocks stay in its box, few of them (" .. #list .. ")")
+	local host = E.Instance.new("Frame")
+	host.Size = E.UDim2.fromOffset(500, 203)
+	host.Parent = E.Instance.new("ScreenGui", p1.PlayerGui)
+	local w = PW.New(host, 3)
+	w:Set("VS", DuelConfig.Ui.Gold)
+	check(w.Cell == 20 and w.Box.Size.X.Offset == w.W * 20 and w.Box.Block.Size.X.Offset % 20 == 0, "VS is drawn 140 pixels tall, in whole pixels")
+	w:Set("K.O.", DuelConfig.Ui.Red)
+	host.Size = E.UDim2.fromOffset(40, 30)
+	w:Fit()
+	check(w.Cell == 1, "and small on a small box")
+	host.Parent:Destroy()
+	local Scn, Cut = env.require(cfolder.Scenes), env.require(cfolder.Cutscene)
+	local gui = E.Instance.new("ScreenGui", p1.PlayerGui)
+	local s = Cut.Build(gui, Scn.Round, 40)
+	Cut.Bind(s, { Text = "ROUND 1" })
+	Cut.At(s, DuelConfig.Rounds.IntroTime - 0.2)
+	check(s.By.Banner.Word.Block.BackgroundTransparency == 0 and s.By.Seal.Visible, "ROUND 1 stays solid until it leaves, on its red seal")
+	gui:Destroy()
+end
 -- FEEL (master plan 3.5): hit-stop by kind of hit; COUNTER, PUNISH and FIRST HIT callouts
 do
 	local CombatS = env.require(sfolder.Combat)
@@ -6984,10 +7012,10 @@ do
 		E.__STEP(0.05)
 		check(dir and dir.X > 0, "in line: you can walk while you wait")
 	end
-	check(wbox and wbox.Visible and wbox.Line.Text == "FINDING CASUAL 1V1  0:00" and wbox.Btn_CANCEL.Visible and not wbox.Btn_PLAYWITHCPUS.Visible, "in line: the mode, the time waited, CANCEL")
+	check(wbox and wbox.Visible and wbox.Mode.Text == "CASUAL 1V1" and wbox.Time.Text == "0:00" and wbox.Well.Visible and wbox.Btn_CANCEL.Visible and not wbox.Btn_PLAYWITHCPUS.Visible, "in line: the mode, the time waited, CANCEL")
 	E.__STEP(12)
 	local waited = math.floor(DuelConfig.Now() - p1:GetAttribute("QueueAt"))
-	check(waited >= 12 and waited <= 13 and wbox.Line.Text:find(string.format("0:%02d", waited), 1, true) and not wbox.Btn_PLAYWITHCPUS.Visible, "the time waited counts up")
+	check(waited >= 12 and waited <= 13 and wbox.Time.Text == string.format("0:%02d", waited) and not wbox.Well.Visible and wbox.Btn_CANCEL.Visible and not wbox.Btn_PLAYWITHCPUS.Visible, "the time waited counts up, in a slim pill that leaves the hall free")
 	send(p1, "QueueCpu")
 	E.__STEP(2.5)
 	check(p1:GetAttribute("Queue") == "Casual1", "no CPU before the offer is up")
@@ -6995,13 +7023,13 @@ do
 	check(wbox.Btn_PLAYWITHCPUS.Visible, "after " .. ModesM.CpuAfter .. " s: PLAY WITH CPUS")
 	click(wbox.Btn_PLAYWITHCPUS)
 	E.__STEP(0.3)
-	check(wbox.Line.Text == "MATCH FOUND!" and not wbox.Btn_CANCEL.Visible, "MATCH FOUND!")
+	check(p1.PlayerGui.DuelOver.Found.Visible and p1.PlayerGui.DuelOver.Found.Banner:GetAttribute("Text") == "MATCH FOUND!" and not wbox.Visible, "MATCH FOUND! across the screen")
 	E.__STEP(ModesM.FoundTime)
 	local inst = MM.Of(p1)
 	local cpuBody = MM.Cpu(inst)
 	check(inst and inst.Kind == "online" and cpuBody and cpuBody:GetAttribute("Cpu") == true and cpuBody:GetAttribute("Partner") and p1:GetAttribute("Fighter") == 3, "a casual match against a CPU, labelled CPU, with your fighter")
 	E.__STEP(0.1)
-	check(not wbox.Visible, "and the box goes")
+	check(not wbox.Visible and not p1.PlayerGui.DuelOver.Found.Visible, "and it goes")
 	Net.OnServerEvent:Fire(p1, "Leave")
 	E.__STEP(0.6)
 	-- online stats: only matches against a real player count
