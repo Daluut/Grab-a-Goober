@@ -127,11 +127,14 @@ local function buildSide(top, slot)
 		TextStrokeColor3 = C.Ink,
 	})
 	-- defence callouts (PARRY! / GUARD BREAK! / THROW! / ESCAPED! / BURST!), beside the name
+	s.CallPlate, s.CallSlant = Kit.Theme.Slant(top, { Name = "CallPlate" .. slot, Color = Kit.playerColor(slot), ZIndex = 3 })
+	s.CallPlate.Visible = false
 	s.Call = Kit.text(top, {
+		ZIndex = 4,
 		Name = "Call" .. slot,
 		Text = "",
 		TextColor3 = C.Gold,
-		TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left,
+		TextXAlignment = Enum.TextXAlignment.Center,
 		AnchorPoint = Vector2.new(ax, 0),
 		Position = UDim2.fromScale(right and 1 - barX or barX, 0.78),
 		Size = UDim2.fromScale(0.2, 0.17),
@@ -222,7 +225,9 @@ local function buildSide(top, slot)
 	s.ComboScale = Kit.make("UIScale", { Scale = 1 }, s.Combo)
 	s.ComboHits = Kit.text(s.Combo, { Pixel = true, Name = "Hits", Text = "", TextColor3 = C.Gold, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Size = UDim2.fromScale(1, 0.5), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	s.ComboDmg = Kit.text(s.Combo, { Name = "Damage", Text = "", TextColor3 = C.Paper, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.52), Size = UDim2.fromScale(0.8, 0.22), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
-	s.ComboCall = Kit.text(s.Combo, { Name = "Callout", Text = "", TextColor3 = C.Cyan, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.76), Size = UDim2.fromScale(0.9, 0.22), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
+	s.ComboPlate, s.ComboSlant = Kit.Theme.Slant(s.Combo, { Name = "CalloutPlate", Color = C.Red, ZIndex = 1 })
+	s.ComboPlate.Visible = false
+	s.ComboCall = Kit.text(s.Combo, { ZIndex = 2, Name = "Callout", Text = "", TextColor3 = C.Cyan, TextXAlignment = right and Enum.TextXAlignment.Right or Enum.TextXAlignment.Left, Position = UDim2.fromScale(0, 0.76), Size = UDim2.fromScale(0.9, 0.22), TextStrokeTransparency = 0, TextStrokeColor3 = C.Ink })
 	-- fight text: fixed sizes, worked out from the longest thing each label ever says
 	for t, n in pairs({ [s.CpuTag] = 3, [s.StateTag] = 8, [s.Name] = 6, [s.Call] = 12, [s.KoPct] = 4, [s.ComboHits] = 7, [s.ComboDmg] = 7, [s.ComboCall] = 12 }) do
 		Kit.fixed(t, n)
@@ -268,6 +273,7 @@ function CombatHud.Build(hud)
 	-- centre: timer, round pips, pause
 	local clock = softBox(top, { Name = "Clock", BackgroundTransparency = 0.08, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.02), Size = UDim2.fromScale(0.068, 0.6) })
 	timer = Kit.text(clock, { Pixel = true, Name = "Timer", Text = "--", TextColor3 = PX.White, Position = UDim2.fromScale(0.1, 0.1), Size = UDim2.fromScale(0.8, 0.54) })
+	CombatHud.ClockPad = Kit.make("UIPadding", { Name = "Shake" }, timer)
 	CombatHud.RoundText = Kit.text(clock, { Name = "Round", Text = "", TextColor3 = PX.Grey, Position = UDim2.fromScale(0.08, 0.72), Size = UDim2.fromScale(0.84, 0.17) })
 	Kit.make("UIStroke", { Color = C.Ink }, CombatHud.RoundText)
 	Kit.fixed(timer, 2)
@@ -362,8 +368,9 @@ local function showFace(s, state)
 		s.Face.ImageRectOffset = off
 		s.Face.ImageRectSize = Vector2.new(P.Cell, P.Cell)
 	end
-	-- whole-number scale in the portrait box (art pixels all the same width)
-	Kit.pixelPlace(s.Face, P.Cell, P.Cell, { Box = UDim2.fromScale(1, 1), Pos = UDim2.fromScale(0.5, 0.5), Anchor = Vector2.new(0.5, 0.5) })
+	-- whole-number scale, the nearest that fills the box (its edge is cut by the frame: art pixels all the same width)
+	local raw = s.In.AbsoluteSize.Y / P.Cell
+	Kit.pixelPlace(s.Face, P.Cell, P.Cell, { Scale = raw >= 0.75 and math.floor(raw + 0.5) or 0.5, Pos = UDim2.fromScale(0.5, 0.5), Anchor = Vector2.new(0.5, 0.5) })
 	s.FaceState = state
 end
 
@@ -439,6 +446,49 @@ local function coolSlot(sl, share, left)
 	local n = left > 0 and tostring(math.ceil(left)) or ""
 	if sl.Left.Text ~= n then
 		sl.Left.Text = n
+	end
+end
+
+-- a slanted plate right behind a short word (letters px UI pixels wide), as long as the word; big screens only
+local function plateFor(plate, slant, word, px)
+	local see = word.TextTransparency
+	plate.Visible = word.Text ~= "" and see < 1 and not Kit.Compact()
+	word.TextColor3 = plate.Visible and C.Paper or C.Gold
+	if not plate.Visible then
+		return
+	end
+	local u = Kit.Theme.U
+	local a, b, p = word.AbsolutePosition, word.AbsoluteSize, plate.Parent.AbsolutePosition
+	local w, al = #word.Text * px * u + 24 * u, word.TextXAlignment
+	local x = al == Enum.TextXAlignment.Center and (b.X - w) / 2 or al == Enum.TextXAlignment.Right and b.X - w + 12 * u or -12 * u
+	plate.AnchorPoint = Vector2.zero
+	plate.Position = UDim2.fromOffset(a.X - p.X + x, a.Y - p.Y - 4 * u)
+	plate.Size = UDim2.fromOffset(w, b.Y + 7 * u)
+	slant.Set(nil, see)
+end
+
+-- grabs and perfect blocks of this match, counted from the marks the server puts on the bodies (for the results)
+CombatHud.Tally = { { Grabs = 0, Blocks = 0 }, { Grabs = 0, Blocks = 0 } }
+local tallied, tallySeen
+local function tally(tnow)
+	local id = tostring(MatchLink.Id()) .. ":" .. tostring(MatchLink.Get("DuelMatchId", 0))
+	if tallied ~= id then
+		tallied, tallySeen = id, {}
+		for i = 1, 2 do
+			CombatHud.Tally[i] = { Grabs = 0, Blocks = 0 }
+		end
+	end
+	for slot = 1, 4 do
+		local m = bodyIn(slot)
+		for key, attr in pairs({ Grabs = "ThrowAt", Blocks = "ParryAt" }) do
+			local at = m and m:GetAttribute(attr) or 0
+			if at > (tallySeen[slot .. key] or 0) then
+				tallySeen[slot .. key] = at
+				if tnow - at < 1 then
+					CombatHud.Tally[DuelConfig.TeamOf(slot)][key] += 1
+				end
+			end
+		end
 	end
 end
 
@@ -577,8 +627,11 @@ local function stepSide(s, m, now, dt, tnow)
 	if best then
 		s.Call.Text = best
 		s.CallAt = now
+		s.CallSlant.Set(Kit.Theme.Fill(Kit.playerColor(s.Slot)), 0)
 	end
-	s.Call.TextTransparency = math.clamp((now - s.CallAt - 0.7) / 0.3, 0, 1)
+	-- (a stamp in the middle of their half, gone after 0.6 s; a phone has the words alone, beside the name)
+	s.Call.TextTransparency = math.clamp((now - s.CallAt - 0.45) / 0.15, 0, 1)
+	plateFor(s.CallPlate, s.CallSlant, s.Call, 16)
 	s.Call.TextStrokeTransparency = s.Call.TextTransparency
 	-- abilities: the dark cover shrinks as the cooldown runs out
 	for i = 1, 2 do
@@ -613,7 +666,7 @@ local function stepSide(s, m, now, dt, tnow)
 		local fade = math.clamp((comboAge - 0.9) / 0.5, 0, 1)
 		s.ComboHits.TextTransparency, s.ComboDmg.TextTransparency, s.ComboCall.TextTransparency = fade, fade, fade
 		s.ComboHits.TextStrokeTransparency, s.ComboDmg.TextStrokeTransparency, s.ComboCall.TextStrokeTransparency = fade, fade, fade
-		s.ComboCall.TextColor3 = C.Cyan:Lerp(C.Gold, (math.sin(now * 10) + 1) / 2)
+		plateFor(s.ComboPlate, s.ComboSlant, s.ComboCall, 8)
 	else
 		s.Combo.Visible = false
 		s.ComboShown = 0
@@ -625,6 +678,7 @@ function CombatHud.Step(now, dt)
 	local tnow = DuelConfig.Now()
 	local lp = game:GetService("Players").LocalPlayer
 	local mine = lp and bodyIn(lp:GetAttribute("Slot") or 0)
+	tally(tnow)
 	local mineId = mine and mine:GetAttribute("FighterId") or nil
 	if mineId ~= keysFighter then
 		keysFighter = mineId
@@ -651,6 +705,7 @@ function CombatHud.Step(now, dt)
 			local id, skin = m:GetAttribute("FighterId") or 1, m:GetAttribute("Skin")
 			if not pr.Art then
 				pr.Art = FighterArt.Sprite(pr.Face, id, { Name = "Art", Size = UDim2.fromScale(1, 1) }, "face", false)
+				pr.Art.Fill = true
 			end
 			if pr.Id ~= id or pr.Skin ~= skin then
 				pr.Id, pr.Skin = id, skin
@@ -700,6 +755,9 @@ function CombatHud.Step(now, dt)
 					UISound.Play("Tick")
 				end
 			end
+			-- the last ten seconds: red, and the digits shake one pixel
+			local shake = left <= 10 and left > 0 and not Kit.ReduceMotion and MatchLink.Get("DuelPhase") == "fight" and math.floor(now * 12) % 2 == 0
+			CombatHud.ClockPad.PaddingLeft = UDim.new(0, shake and 2 * Kit.Theme.Px() or 0)
 			timer.TextColor3 = left <= 10 and (math.floor(now * 4) % 2 == 0 and PX.Red or PX.White) or PX.White
 		else
 			timer.Text = "--"
