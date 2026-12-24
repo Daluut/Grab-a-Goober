@@ -421,7 +421,7 @@ end
 local UC = {
 	Ice = Color3.fromRGB(150, 222, 255), Gold = Color3.fromRGB(246, 196, 72), Red = Color3.fromRGB(226, 48, 60),
 	Ink = Color3.fromRGB(96, 62, 150), Silver = Color3.fromRGB(214, 222, 236), Green = Color3.fromRGB(112, 196, 84),
-	Elec = Color3.fromRGB(110, 226, 255), Lamp = Color3.fromRGB(255, 168, 62), Fire = Color3.fromRGB(244, 132, 40), Earth = Color3.fromRGB(176, 120, 70), Leaf = Color3.fromRGB(86, 160, 62), Bark = Color3.fromRGB(128, 82, 50),
+	Elec = Color3.fromRGB(110, 226, 255), Lamp = Color3.fromRGB(255, 168, 62), Fire = Color3.fromRGB(244, 132, 40), Earth = Color3.fromRGB(176, 120, 70), Leaf = Color3.fromRGB(86, 160, 62), Bark = Color3.fromRGB(128, 82, 50), Steel = Color3.fromRGB(126, 118, 124),
 	Steam = Color3.fromRGB(246, 136, 58), Shadow = Color3.fromRGB(132, 72, 196), Pink = Color3.fromRGB(246, 132, 178),
 }
 Fx.UltColors = UC
@@ -462,6 +462,11 @@ Fx.UltLooks = {
 	Hooked = { { "Ring", UC.Green, 0, 0.6, 1, 22 }, { "Puff", UC.Leaf, 0, 0.4, 1, 16 } },
 	Kick = { { "Burst", UC.Green, 0, 0.6, 2, 18 }, { "Puff", UC.Leaf, 0, 0.2, 1, 16 } },
 	Worldroot = { { "Trunk", UC.Bark, 0, 0, 3, 6, true }, { "Crown", UC.Leaf, 0, 0, 3, 6, true }, { "Crack", UC.Earth, 0, 0.6, 2, 14, true } },
+	-- the hot blade, and his grandmother's: grey steel standing in the floor, fire and a crack where it hit
+	HotCut = { { "SlashDown", UC.Fire, 0, 0.6, 2, 18 }, { "Burst", UC.Lamp, 0, 0.6, 1, 22 } },
+	Heirloom = { { "Cleaver", UC.Steel, 0, 0, 3, 7, true }, { "Inferno", UC.Fire, 0, 1.2, 2, 13 }, { "Crack", UC.Earth, 0, 0.6, 2, 14, true } },
+	Carve = { { "Slash", UC.Silver, 0, 0.6, 2, 20 } },
+	CarveBig = { { "SlashBig", UC.Lamp, 0, 0.6, 2, 18 }, { "Burst", UC.Lamp, 0, 0.6, 2, 18 } },
 	-- the abilities'
 	Roar = { { "Ring", UC.Ice, 0, 0.6, 2, 18 }, { "Puff", UC.Silver, 0, 0, 1, 16 } },
 	PalmPink = { { "Hand", UC.Pink, 0, 0.6, 2, 14 }, { "Ring", UC.Pink, 0, 0.6, 1, 18 } },
@@ -517,7 +522,7 @@ end
 -- the abilities' cues: { shape, colour, up, scale, fps }, each drawn once
 Fx.CueLooks = {
 	Roar = { "Roar", UC.Ice, 0.6, 2, 16 }, Volts = { "Bolt", UC.Elec, 0.4, 1, 24 }, Beam = { "Beam", UC.Elec, 1, 2, 20 },
-	Leaves = { "Puff", UC.Green, -1.6, 1, 14 }, VineHook = { "VineHook", UC.Leaf, 0.6, 1, 18 }, Arc = { "SlashUp", UC.Gold, 2.2, 2, 20 }, InkTrail = { "Streak", UC.Ink, 0, 1, 18 },
+	Leaves = { "Puff", UC.Green, -1.6, 1, 14 }, Embers = { "Burst", UC.Lamp, -1.8, 1, 18 }, VineHook = { "VineHook", UC.Leaf, 0.6, 1, 18 }, Arc = { "SlashUp", UC.Gold, 2.2, 2, 20 }, InkTrail = { "Streak", UC.Ink, 0, 1, 18 },
 	Ignite = { "Inferno", UC.Fire, 0.2, 1, 16 }, Blaze = { "Inferno", UC.Fire, 0.9, 3, 13 },
 	Lotus = { "Lotus", UC.Pink, 0.4, 2, 11 }, RedGlint = { "Burst", UC.Red, 0.6, 1, 12 }, Shadows = { "Puff", UC.Shadow, 0.2, 2, 14 },
 }

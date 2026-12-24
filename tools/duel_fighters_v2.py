@@ -168,10 +168,10 @@ ULT = {
         "ult_start": [("J3", 0, .24), ("J3", 1, .24)],
         "ult_loop": [("J1", 1, .06), ("J1", 2, .24, "hit"), ("J2", 3, .22, "hit"), ("J3", 2, .1), ("J3", 3, .38, "hit")],
         "ult_end": [("J3", 4, .3), ("J3", 6, .3)]},
-    "05_brakka": {  # GRANDMOTHER'S FURY: cleaver overhead, one enormous chop
-        "ult_start": [("J2", 0, .25), ("J1", 0, .25)],
-        "ult_loop": [("J2", 2, .1), ("J2", 3, .35, "hit")],
-        "ult_end": [("J2", 4, .3), ("J2", 5, .25)]},
+    "05_brakka": {  # HEIRLOOM: a cut, a second one, then the big chop
+        "ult_start": [("J2", 0, .24), ("J1", 0, .24)],
+        "ult_loop": [("J1", 1, .06), ("J1", 2, .24, "hit"), ("J3", 3, .22, "hit"), ("J2", 2, .1), ("J2", 3, .38, "hit")],
+        "ult_end": [("J2", 4, .3), ("J2", 5, .3)]},
     "06_seiryu": {  # SILVER SUTRA STORM: the scroll opens, three seals
         "ult_start": [("J1", 0, .2), ("J1", 1, .3)],
         "ult_loop": [("J1", 1, .1), ("J3", 3, .15, "hit"), ("J1", 1, .1), ("J3", 3, .15, "hit"), ("J1", 1, .1), ("J3", 3, .3, "hit")],
@@ -751,7 +751,7 @@ def build(src, out, lua, check_only, new=None):
                 parts.append("Timed = true")
             if more.get("flurry"):  # ult_loop: the frame each beat of the ultimate's scene shows
                 parts.append(f"Flurry = {lua_list([str(int(x)) for x in more['flurry']])}")
-            if a in FACES_LEFT.get(f["folder"], ()):
+            if old and a in FACES_LEFT.get(f["folder"], ()):
                 parts.append("Flip = true")
             if u and u["stand"]:
                 st_ = ", ".join(f"[{k}] = {{ {stand_cells[(a, k)][0]}, {stand_cells[(a, k)][1]} }}" for k, _ in u["stand"])

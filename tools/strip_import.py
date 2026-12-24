@@ -359,6 +359,12 @@ def face_only(fr, how):
             if face[m].mean() > 0.5:
                 continue
             ring = ndimage.binary_dilation(m, full) & ~m
+            # ("hot": [colours] = the white heart of a spark, all round it fire: it stays)
+            if "hot" in how and m.sum() <= 60 and solid[ring].mean() > 0.8 and of("hot")[ring].mean() > 0.3:
+                continue
+            if "cloth" in how and of("cloth")[ring].mean() > 0.4:  # ("cloth": [colours] = pale fur or a cape: a highlight on it, not page)
+                p[m, :3] = how["cloth"][0]
+                continue
             if m.sum() <= 2 and solid[ring].all():  # (a glint in the cloth: cloth)
                 around = p[ring][:, :3]
                 p[m, :3] = around[around.astype(int).sum(1).argsort()[len(around) // 3]]

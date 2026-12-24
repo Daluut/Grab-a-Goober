@@ -42,6 +42,7 @@ DuelConfig.Art = {
 		[4] = { Id = 95140915847642 }, -- pictures_04.png
 		[7] = { Id = 93785938435836 }, -- pictures_07.png
 		[17] = { Id = 116419239576426 }, -- pictures_17.png
+		[5] = { Id = 0 }, -- pictures_05.png (0 = not uploaded yet)
 	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
 	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded
@@ -56,7 +57,7 @@ DuelConfig.Art = {
 		[2] = { Sheets = { 105449250556869, 119415549717442 }, New = { 77966121775438, 134093319245815, 79697571493852, 121893376655341 } }, -- fighter_02_1.png + fighter_02_2.png (ultimate frames); New: fighter_02_new_1.png, _2, _3, _4 (his idle)
 		[3] = { Sheets = { 127871274531156 }, New = { 83042537351989, 94590841043653, 140310156128274 } }, -- fighter_03_1.png; New: fighter_03_new_1.png to _3
 		[4] = { Sheets = { 124042136783064 }, New = { 108653631876097, 83613062298782, 101112231354815 } }, -- fighter_04_1.png; New: fighter_04_new_1.png to _3
-		[5] = { Sheets = { 100542242083890 } }, -- fighter_05_1.png
+		[5] = { Sheets = { 100542242083890 }, New = { 0, 0, 0 } }, -- fighter_05_1.png; New: fighter_05_new_1.png to _3 (0 = not uploaded yet)
 		[6] = { Sheets = { 80517354349902 }, New = { 110542149964784, 114271496635825, 108085857360981, 113143839603013 } }, -- fighter_06_1.png; New: fighter_06_new_1.png to _4
 		[7] = { Sheets = { 107212846302209 }, New = { 102800619219403, 80486776009258, 134784275454560 } }, -- fighter_07_1.png; New: fighter_07_new_1.png to _3
 		[8] = { Sheets = { 85091594022058 }, New = { 131116822906916, 138300178477309, 106386154043752, 72042929718304, 97205549335236 } }, -- fighter_08_1.png; New: fighter_08_new_1.png ...
@@ -342,7 +343,7 @@ DuelConfig.Roster = {
 		Kit = { Ult = "WORLDROOT" },
 		Lore = "Keeper of the Verdant Ruins, the temple the forest swallowed behind the shrine. Loggers are coming, and he means to wish the forest out of every map. LIN brings him charms; BRAKKA's family cut his trees for three generations." },
 	{ Name = "BRAKKA", Title = "Fur and Iron", Style = "Great cleaver", Accent = rgb(236, 112, 40),
-		Kit = { Ult = "GRANDMOTHER'S FURY" },
+		Kit = { Ult = "HEIRLOOM" },
 		Lore = "Fights with the cleaver his grandmother carried to the last tournament. She lost in the final to someone in a silver robe. He thinks it was SEIRYU. SEIRYU will not say." },
 	{ Name = "SEIRYU", Title = "Silver Sage", Style = "Scroll arts", Accent = rgb(170, 160, 230),
 		Kit = { Ult = "SILVER SUTRA STORM" },
@@ -468,10 +469,14 @@ DuelConfig.Ultimates = {
 			{ At = 0.78, Hit = { Reach = 4, Height = 4, Damage = 8, Knock = 2, HitStun = 0.55, Look = "Leaf" } },
 			{ At = 1.1, Window = 0.1, Hit = { Reach = 4.4, Height = 5, Damage = 18, Knock = 12, KnockUp = 24, HitStun = 0.8, Final = true, Look = "Worldroot" } },
 		} },
-	BRAKKA = { Startup = 0.5, Active = 0.45, Recovery = 0.55, Drive = { { 0.5, 0.6, 1.5 } },
-		Cues = { { At = 0.6, Fx = "Crack", Time = 0.45, Ahead = 3.4 } },
+	-- the blade glows hot: a cut across, a cut up as he turns, then he leaps and chops, and his grandmother's cleaver,
+	-- the size of a house, comes down where he strikes
+	BRAKKA = { Startup = 0.48, Active = 1, Recovery = 0.6, Drive = { { 0.42, 0.54, 2.4 }, { 0.66, 0.78, 0.8 }, { 0.92, 1.1, 1 } },
+		Cues = { { At = 0.36, Fx = "Embers", Time = 0.1, Ahead = 2.2 }, { At = 1.1, Fx = "Crack", Time = 0.1, Ahead = 2.8 } },
 		Steps = {
-			{ At = 0.6, Window = 0.12, Hit = { Reach = 4.4, Height = 4, Damage = 32, Knock = 12, KnockUp = 6, HitStun = 0.8, Final = true, Look = "Chop" } },
+			{ At = 0.54, Window = 0.1, Hit = { Reach = 4.4, Height = 4, Damage = 8, Knock = 2, HitStun = 0.5, Look = "HotCut" } },
+			{ At = 0.78, Hit = { Reach = 4.2, Height = 5, Damage = 8, Knock = 2, HitStun = 0.55, Look = "HotCut" } },
+			{ At = 1.1, Window = 0.1, Hit = { Reach = 4.5, Height = 5, Damage = 18, Knock = 14, KnockUp = 14, HitStun = 0.8, Final = true, Look = "Heirloom" } },
 		} },
 	SEIRYU = { Startup = 0.5, Active = 0.9, Recovery = 0.6,
 		Steps = {
@@ -586,7 +591,7 @@ DuelConfig.UltCine = {
 		VOLT = { Look = "Shock", Beats = { 0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95 } }, -- a steady discharge
 		GANTO = { Look = "Palm", Beats = { 0.05, 0.17, 0.29, 0.41, 0.53, 0.65, 0.77, 0.89, 1.01, 1.13 } }, -- a wall of palms
 		ODO = { Look = "Leaf", Beats = { 0.05, 0.3, 0.55, 0.72, 0.89, 1.02 } }, -- the staff left and right, quicker as the ground wakes
-		BRAKKA = { Look = "Chop", Beats = { 0.1, 0.55, 1.0 } }, -- three huge swings
+		BRAKKA = { Look = "HotCut", Beats = { 0.1, 0.4, 0.7, 1.0 } }, -- four huge swings of the hot blade
 		SEIRYU = { Look = "Seal", Beats = { 0.05, 0.2, 0.35, 0.7, 0.85, 1.0 } }, -- two volleys of three
 		MARLO = { Look = "Flame", Beats = { 0.05, 0.3, 0.52, 0.71, 0.87, 1.0 } }, -- a fire catching: each blow sooner than the last
 		NYX = { Look = "Blast", Beats = { 0.05, 0.15, 0.25, 0.6, 0.7, 0.8, 1.05 } }, -- stutters like a bad signal
@@ -640,7 +645,7 @@ function DuelConfig.StatMul(fighterId, stat)
 end
 -- BALANCE TRIM: damage dealt, on top of the stats, found with tools/duel_balance.py (CPU against CPU: docs/BALANCE.md)
 -- so nobody wins far more or less than half. Change a number, run the tool again. 1 = untouched
-DuelConfig.Trim = { KODI = 1.01, VOLT = 0.94, GANTO = 0.99, ODO = 1.15, BRAKKA = 0.93, SEIRYU = 0.85, MARLO = 1.06, NYX = 1.15, RIME = 1.15, LIN = 1.02, TINK = 1, AUREL = 0.97, PIP = 1.09, GRIMHOLD = 0.80, TESSHIN = 0.97, KAGE = 1.15, VESPER = 1.04 }
+DuelConfig.Trim = { KODI = 1.01, VOLT = 0.94, GANTO = 0.99, ODO = 1.15, BRAKKA = 1.12, SEIRYU = 0.85, MARLO = 1.06, NYX = 1.15, RIME = 1.15, LIN = 1.02, TINK = 1, AUREL = 0.97, PIP = 1.09, GRIMHOLD = 0.80, TESSHIN = 0.97, KAGE = 1.15, VESPER = 1.04 }
 DuelConfig.RosterSlots = 18 -- the select grid; slots without a fighter show as locked
 DuelConfig.RosterCols = 6
 

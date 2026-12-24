@@ -83,6 +83,18 @@ RIG = {
         ],
         "eyes": [(58, 40, 68, 48), (75, 40, 81, 48)], "skin": (72, 48), "lash": (64, 40),
     },
+    "brakka": {  # (from the guard, fist up, cleaver on his shoulder. Only the breath: head, cloth ties and the cape's hems a little after it)
+        "strip": ("brakka_light_1.png", 1),
+        "parts": [
+            ("near tie", lambda x, y: x > 99 and y > 68, [("y", 1, 0.0, lambda x, y: 1), ("y", 1.3, 0.35, lambda x, y: ramp(y, 69, 78))]),
+            ("far tie", lambda x, y: x < 37 and 48 <= y < 62, [("y", 1, 0.0, lambda x, y: 1), ("y", 1.3, 0.30, lambda x, y: ramp(y, 48, 58))]),
+            ("head", lambda x, y: 47 < x < 85 and y < 57 and not (x > 76 and y > 47), [("y", 1, 0.20, lambda x, y: 1)]),
+            ("cape left", lambda x, y: x < 45 and 82 <= y < 112, [("y", 1.6, 0.36, lambda x, y: ramp(x, 45, 28))]),
+            ("cape right", lambda x, y: x > 82 and 82 <= y < 111, [("y", 1.6, 0.42, lambda x, y: ramp(y, 82, 100))]),
+            ("body", lambda x, y: y < 112, [("y", 1, 0.0, lambda x, y: 1 if y < 82 else 0)]),
+        ],
+        "eyes": [(56, 43, 62, 47), (71, 43, 75, 46)], "skin": (65, 48), "lash": (59, 41),
+    },
     "odo": {  # (from the guard his second blow ends in. Only the breath; the dreadlocks a little after it, the staff stands still)
         "strip": ("odo_light_2.png", 6),
         "parts": [

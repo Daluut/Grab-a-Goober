@@ -402,7 +402,7 @@ function SpriteSet.MoveFrame(set, name, age)
 		return def, #def.Frames
 	end
 	local own = m.Ability and m.Slot and set.Anims["special" .. m.Slot]
-	if own and own.Timed then -- drawn for this very move, blow by blow: its own clock
+	if own and own.Timed and not m.Hold then -- drawn for this very move, blow by blow: its own clock
 		return own, SpriteSet.Index(own, age)
 	end
 	if m.Show then -- an ability drawn from several animations, each over its own stretch of the move

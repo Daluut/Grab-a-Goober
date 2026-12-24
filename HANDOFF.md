@@ -107,8 +107,9 @@ Order and state (each finished screen is one commit, pictures in `screenshots/`,
 - [x] on the new grid, first pass: settings, shop, battle pass, rank, leaderboards, profile, map select, credits, party, report; toasts and the party invite
 - [ ] matchmaking box, versus and round stamps, loading and title, blank-button scan, phone pass, regression pass, MORNING_REPORT.md
 - Open: `CombatHud.Hints` has no switch in SETTINGS yet, though DECISIONS.md names one. Small text to tidy: rank rewards, long player names
-- PAUSED for BRAKKA (the owner asked, December 24): prompts and reference pictures in `docs/prompts/`; his moves go in when the strips are back. All 33 strips are in
-  `assets/duels/source/user/brakka` as sent; when importing: even out his size per strip, keep raised blades inside the cell, and use one GUARD (blade behind him) as the last pose
+- PAUSED for fighters (the owner asked, December 24). BRAKKA is done and waits for ids: `fighter_05_new_1` to `_3` -> `Art.V2[5].New`, `pictures_05` -> `Art.Pictures[5].Id`.
+  AUREL is next: prompts sent (`docs/prompts/aurel_*`), strips come on a green page (#00FF00: key it out before `tools/strip_import.py`). When they are in: his three moves (DUELS.md C188),
+  his intro steps (he flies down), and remove the old separate wings (`Fx.Wings`, `stepWings`, the "Wings" cue, `Art.Fx.AurelWings` and their tests)
 How to build a screen: `Kit.canvas(stage, 640, 360)`, then `Kit.place(object, x, y, w, h)` in UI pixels. `docs/ui/mockups/` = the target.
 Not pushed yet (the owner's rule for this job).
 

@@ -1,0 +1,70 @@
+Generate brand new images. The attached picture is only there to show you the character and the SIZE. Do not edit it.
+
+You are drawing animation strips for a 2D pixel art fighting game. The attached picture is exactly the format I want: one row of SMALL, full-body game sprites on a flat green background.
+
+HOW MANY
+- Make ALL 33 strips below, in order, in one go, as 33 SEPARATE pictures. One strip in each picture. Never put two strips in one picture, never skip one, never repeat one.
+- Do not stop to ask me anything. Go straight on to the next strip.
+- Only if you reach a limit: stop, tell me the number of the last strip you finished, and carry on from the next one when I write "next".
+
+SIZE, the most important rule
+- Every pose is a SMALL FULL BODY sprite, from the hair to the boots, like the attached picture. Both feet are visible.
+- Chibi body: very big head, short body, short legs, about 3 heads tall.
+- NEVER draw a portrait, a close-up or one large character. This is true for strip 33 just as much as for strip 1.
+- Chunky pixels, as if each sprite was drawn on a 128 x 128 grid and enlarged. No blur, no soft glow.
+
+FORMAT
+- One strip = ONE very wide picture with a single row of EXACTLY the number of poses I ask for, evenly spaced, with wide empty space between them. Nothing touches the next pose, not even the sword, a wing or an effect.
+- Same head size, body size, face, clothes and colours in every pose. Feet on the same invisible line, except in the air.
+- Background: ONE flat bright green (#00FF00) everywhere, also in every gap between arms, legs, sword and wings. No green anywhere on him. No text, numbers, borders, shadows or floor. NEVER draw an enemy or a second person.
+
+CHARACTER: AUREL, a calm, noble young knight, champion of the kingdom, who has never lost a duel. Short swept-back golden-brown hair, light skin, dark brown eyes, thick brows. Shining SILVER plate armour, over it a NAVY BLUE tunic with a small GOLD pair of wings on the chest, brown belt with a gold buckle, a NAVY BLUE CAPE with a silver edge down to the knees. ONE silver LONGSWORD, about two thirds as long as he is tall, with a gold cross guard and a dark grip. Solid dark outline, also round the sword and the wings. AUREL always faces RIGHT unless I say otherwise.
+
+HIS WINGS, exactly like the winged knight in the attached picture
+- Two big feathered wings on his back: cream-white feathers with pale blue shade, a GOLD curved bone along the top edge, drawn with the same chunky pixels and the same dark outline as he is. They are part of his body, never a glow.
+- They are ONLY there where a pose below says WINGS. In every other pose he has no wings, only the cape.
+- WINGS OPEN = both raised high behind him, tips above his head. They go UP more than sideways: with the wings he is never wider than he is tall. WINGS BACK = swept back to the left behind him, for flying fast. WINGS CLOSED = folded round the front of him like a shield. HALF = half their size, just growing out or folding away.
+- The wings grow out of his shoulder blades, ABOVE the cape. The blue cape stays on him the whole time and hangs down below the wings.
+
+WORDS I USE
+- GUARD = ready to fight: both hands on the sword in front of the belly, blade pointing up and to the RIGHT, back straight, knees a little bent, one foot in front, NO wings.
+- He has exactly ONE sword. It never gets longer, shorter, broken or doubled. He never lets go of it unless I say so.
+- He fights cleanly, like a trained knight: small, exact movements, straight back, no wasted swing.
+- FEATHERS = a few small solid cream and gold feathers with hard edges, close to him.
+- SMEAR = a solid pale gold crescent with hard edges showing the path the blade just took, close to the body.
+- HIT = the biggest, most stretched pose.
+- The poses are one continuous movement. Feet push first, then hips, then shoulders, then the arms, then the sword. Cape and wings follow last.
+
+1. aurel_ability_1, 8 poses. SUNWING DIVE, he flies up and dives sword first. 1 deep crouch, sword low, WINGS HALF growing out of his back. 2 WINGS OPEN, pushing off the ground, toes just leaving it. 3 in the air, wings beating DOWN, knees pulled up, sword raised. 4 the highest point, WINGS OPEN, body turning over to aim down and right. 5 diving steeply down to the right, sword pointing straight ahead, WINGS BACK. 6 HIT: landing in a very deep lunge, sword thrust low to the right, wings still BACK, SMEAR and FEATHERS. 7 sliding to a stop on one knee, WINGS HALF. 8 GUARD.
+2. aurel_ability_2, 8 poses. FEATHER GUARD, he hides behind his wings, then throws them open. 1 straightens up, sword held close to the chest, WINGS HALF. 2 WINGS CLOSED in front of him, only his eyes and boots visible, knees bent. 3 the same, pushed back a little by a hit, FEATHERS flying off. 4 WINGS CLOSED even tighter, crouched low, head down, gathering strength. 5 HIT: both wings flung wide open to the left AND the right at chest height, arms and sword thrown out too, chest forward, many FEATHERS. 6 WINGS OPEN, a short level cut to the right, SMEAR. 7 WINGS HALF, folding away. 8 GUARD.
+3. aurel_ult_start, 6 poses. DAWNBREAKER. 1 sword upright in front of his face with both hands, eyes closed, like a salute. 2 kneels on one knee, both hands on the sword, tip on the ground. 3 WINGS HALF growing out of his back, eyes opening, shining GOLD. 4 stands up, WINGS OPEN, the sword now shining gold. 5 WINGS OPEN to their full height, chest out, sword pointing at the sky, FEATHERS. 6 crouched to take off, sword back on the left, wings raised.
+4. aurel_ult_loop, 8 poses. Always moving forward, eyes shining gold, sword shining gold, WINGS in ALL of them. 1 flying low over the ground to the right, WINGS BACK, sword behind him. 2 HIT: level cut to the right in flight, body stretched flat, SMEAR. 3 turning in the air, wings beating down. 4 HIT: cut straight up to the right, rising, WINGS OPEN, tall SMEAR. 5 high in the air, body arched far back, sword raised above the head with both hands, WINGS OPEN. 6 diving straight down head first, sword ahead, WINGS BACK. 7 HIT, the biggest: landing in a very wide, low stance, sword driven down into the ground in front of him, WINGS OPEN high above him, pieces of stone and FEATHERS. 8 holding it, wings and hair blown up.
+5. aurel_ult_end, 6 poses. 1 still low, both hands on the sword, WINGS OPEN but hanging. 2 WINGS HALF, eyes dark brown again, sword silver again. 3 stands up, the last FEATHERS falling, wings gone. 4 watches one feather land on his open hand. 5 a small calm smile, one short cut of the sword down to the side. 6 GUARD.
+6. aurel_light_1, 5 poses. 1 GUARD, elbows pulled in. 2 stepping in. 3 HIT: short quick stab right at chest height, small SMEAR. 4 pulling back. 5 GUARD.
+7. aurel_light_2, 6 poses. 1 GUARD, blade turned over. 2 shoulders turning, blade over the back shoulder. 3 HIT: cut from up left down to the right, small lunge, SMEAR. 4 blade low on the right. 5 bringing it back up. 6 GUARD.
+8. aurel_light_3, 7 poses. 1 blade low behind him. 2 turning on the front foot. 3 back half turned, cape swinging. 4 HIT: level cut right at chest height with one arm fully stretched, one long step, big SMEAR. 5 blade past, body twisted. 6 stepping back. 7 GUARD.
+9. aurel_heavy, 8 poses. 1 stepping back. 2 sword raised high above the head with both hands. 3 up on tiptoe, body arched back. 4 stamping forward, blade coming over, SMEAR. 5 HIT: sword cut straight down to the right, deep lunge, blade level with the knee, big SMEAR. 6 holding the end of the cut, perfectly still. 7 raising the blade again. 8 GUARD.
+10. aurel_launcher, 7 poses. 1 dropping low. 2 sword held low behind him. 3 rising, small SMEAR. 4 HIT: cut straight up in front of him, both arms high, on tiptoe, tall SMEAR. 5 blade still up, looking up. 6 sinking back. 7 GUARD.
+11. aurel_low, 5 poses, CROUCHED on bent knees the whole time, never standing. 1 sword held close, front foot pulled in. 2 leaning in. 3 HIT: short stab right at ankle height, small SMEAR. 4 pulling back. 5 crouched GUARD.
+12. aurel_sweep, 7 poses. 1 sinking down. 2 turning low, blade flat behind him. 3 HIT: crouched, sword swept right along the floor, small flat SMEAR. 4 blade past, body pulled round. 5 crouched. 6 rising. 7 GUARD.
+13. aurel_air_light, 5 poses, all in the air, knees bent, NO wings. 1 sword pulled in to the shoulder. 2 starting out. 3 HIT: quick stab down and right, small SMEAR. 4 pulling back. 5 falling, cape floating up.
+14. aurel_air_heavy, 6 poses, all in the air, NO wings. 1 sword raised above the head with both hands. 2 body arched back. 3 starting down. 4 HIT: sword cut down in front, body folded over, SMEAR. 5 blade below the knees. 6 falling, cape floating up.
+15. aurel_dash_attack, 6 poses. 1 low sprint, sword behind him. 2 leaning in, sword drawn back at the hip. 3 HIT: long straight thrust right, body and blade one line, very deep lunge, SMEAR. 4 sliding on. 5 straightening up, dust. 6 GUARD.
+16. aurel_dash, 4 poses. 1 crouched, pushing off. 2 gliding forward very low, sword trailing behind, cape streaming back. 3 one foot landing. 4 almost GUARD.
+17. aurel_walk, 6 poses. A calm, upright walk cycle that loops, sword held as in GUARD in EVERY pose. The legs change in every pose: 1 front foot reaching. 2 weight on it. 3 legs passing. 4 the other foot reaching. 5 weight on it. 6 legs passing.
+18. aurel_run, 8 poses. A sprint cycle that loops, leaning forward, sword low behind him in the BACK hand in EVERY pose, cape streaming back, both feet off the ground in poses 4 and 8.
+19. aurel_block, 3 poses. NO wings. 1 bringing the sword round in front. 2 sword held upright in front of the body, one hand on the grip, the other flat against the blade, knees bent. 3 the same, pushed back a little by a hit, eyes shut, two or three small yellow sparks.
+20. aurel_crouch_block, 2 poses, CROUCHED low on bent knees, NO wings. 1 sword held slanted in front of the face and chest. 2 the same, pushed back, eyes shut.
+21. aurel_turn, 2 poses. 1 whole body turned to the viewer, feet crossing, NOT the guard pose. 2 nearly facing right.
+22. aurel_hurt_low, 3 poses, CROUCHED. 1 hit in the stomach, folded over. 2 head thrown down, eyes shut. 3 recovering, leaning on the sword.
+23. aurel_hurt_air, 4 poses, all in the air, sword in one hand. 1 hit in the chest, bent backwards, eyes shut. 2 spinning back, legs up. 3 nearly upside down. 4 falling on the back, head on the LEFT.
+24. aurel_knockback, 4 poses. 1 hit hard, feet leaving the ground. 2 sliding back to the LEFT on both feet, still facing right, front arm forward. 3 stabbing the sword into the ground to brake, dust. 4 catching balance, bent forward.
+25. aurel_grabbed, 3 poses. Someone you do NOT draw holds AUREL by the collar. 1 lifted onto the toes, shocked. 2 feet off the ground, one hand at the collar, sword hanging from the other. 3 struggling and kicking, eyes shut.
+26. aurel_thrown, 6 poses. 1 pulled off the feet. 2 flying flat, face up, head on the LEFT. 3 tumbling upside down. 4 hitting the ground on the back, head on the LEFT, legs in the air. 5 bouncing slightly, head on the LEFT. 6 lying flat and still on the back, head on the LEFT, eyes shut, sword on the ground beside the hand.
+27. aurel_getup, 4 poses. 1 lying on the back, head on the LEFT. 2 on one elbow. 3 on one knee, pushing himself up on the sword. 4 GUARD.
+28. aurel_grab_miss, 4 poses. 1 grabs at nothing with the front hand. 2 stumbling forward. 3 catching balance, embarrassed. 4 GUARD.
+29. aurel_grab_throw, 8 poses. Draw no victim. 1 stepping in, front hand reaching right at chest height. 2 hand closed round something you do NOT draw. 3 turning, WINGS HALF. 4 lifting it up with that one hand, WINGS OPEN, on tiptoe. 5 hovering just above the ground, arm stretched up, wings beating down. 6 HIT: throwing it down in front of him to the right, WINGS OPEN, dust. 7 landing softly, WINGS HALF. 8 GUARD.
+30. aurel_intro, 8 poses. He flies down from the sky on his wings. 1 gliding down to the right, body leaning forward, legs behind him, WINGS OPEN, sword in one hand. 2 the same glide, wings beating DOWN. 3 slowing down, body upright, legs coming forward, WINGS OPEN high. 4 landing softly on one foot, wings raised. 5 on one knee, head bowed, WINGS CLOSED round him. 6 stands up and throws the wings open to their full height, FEATHERS. 7 WINGS HALF, folding away, sword raised in a salute in front of the face. 8 GUARD, cape settling.
+31. aurel_taunt, 6 poses. NO wings. 1 lowers the sword, tip on the ground. 2 brushes dust off his shoulder plate. 3 raises one eyebrow. 4 gives a short polite bow, one hand on the chest. 5 waves the enemy closer with an open hand. 6 GUARD.
+32. aurel_victory, 6 poses. 1 GUARD, breathing out. 2 WINGS HALF growing out. 3 WINGS OPEN, looking up at the sun. 4 sword raised straight to the sky with one hand, WINGS OPEN to their full height, FEATHERS. 5 lowers the sword, eyes closed. 6 stands tall, both hands on the sword, tip on the ground, WINGS OPEN, small calm smile.
+33. aurel_timeover, 4 poses, standing, NO wings. 1 looks up, surprised. 2 lowers the sword. 3 shoulders drop, eyes on the ground. 4 head down, both hands on the sword, tip on the ground.

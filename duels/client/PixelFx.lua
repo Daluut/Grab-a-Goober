@@ -9,7 +9,7 @@
 	Shapes (PixelFx.Shapes): Slash (a crescent sword arc sweeping down), SlashUp (rising arc), SlashDown
 	(diving arc), Sweep (a flat arc low to the floor), Burst (an 8-point impact star), Ring (a shockwave),
 	Orb (a looping energy ball for projectiles), Streak (dash speed lines), Puff (a dust cloud).
-	For the abilities: Beam, Roar, Vine (a pillar), VineHook (a crook thrown on a vine), Trunk and Crown (a tree), Wall (ice), Puddle, Static (a live wire), Fire, Inferno, Seed, Lantern, Knife, Gauntlet, Lotus,
+	For the abilities: Beam, Roar, Vine (a pillar), VineHook (a crook thrown on a vine), Trunk and Crown (a tree), Cleaver (a giant one, point down in the floor), Wall (ice), Puddle, Static (a live wire), Fire, Inferno, Seed, Lantern, Knife, Gauntlet, Lotus,
 	Gone (the outline a teleport leaves).
 	For the ultimates: Claw (three rakes), XSlash, Seal (a square stamp), Bolt (zigzag lightning), Spikes (rising
 	from the floor: ice or roots), Crack (a floor crack with chips), Hand (an open hand).
@@ -481,6 +481,47 @@ local function crown(u, v, f, x, y)
 end
 
 -- a wall of ice blocks with a crystal top; loops with a glint running over it
+-- HEIRLOOM's cleaver, point first out of the sky into the floor (the bottom row): his grandmother's, wrapped and notched.
+-- Frames: the point comes into view, half way, it hits, it stands (twice), it goes
+local FALL = { 44, 18, 0, 0, 0, 0 }
+local function cleaver(u, v, f, x, y)
+	local up = 28 - v - FALL[f] + 5 -- (5 of its rows are in the ground)
+	if up < 0 or (f == 6 and (x // 2 + y // 2) % 2 == 0) then
+		return 0
+	end
+	if f <= 2 and v < -10 and math.abs(u) > 3 and math.abs(u) < 9 and (x * 5 + 2) % 7 < 2 and up > 38 then
+		return 3 -- (the air torn behind it)
+	end
+	if up >= 52 then -- the pommel
+		return up < 57 and math.abs(u) <= 3 and ((up == 56 or math.abs(u) >= 2.5) and 1 or 2) or 0
+	elseif up >= 41 then -- the grip, wound in cloth, one end of it loose
+		if math.abs(u) <= 2 then
+			return math.floor((up + u) / 2) % 3 == 0 and 3 or 1
+		end
+		return (up > 44 and up < 51 and u > 2 and u < 9 and math.abs(up - 50 + (u - 2) * 0.8) < 1.3) and 3 or 0
+	elseif up >= 37 then -- the guard
+		return math.abs(u) <= 11 and ((up == 37 or up == 40 or math.abs(u) > 10) and 1 or 2) or 0
+	end
+	local back = -7 -- the straight spine on the left, the belly of the blade on the right, both running to the point
+	local edge = 8 + 2.5 * math.sin(math.clamp(up, 0, 30) / 30 * math.pi)
+	if up < 15 then
+		edge = back + 1 + (edge - back - 1) * math.sqrt(up / 15)
+	end
+	if u < back or u > edge then
+		return 0
+	end
+	if u > edge - 2.5 and (up == 24 or up == 25 or up == 13) then
+		return 0 -- (notches)
+	end
+	if u < back + 1 or up == 36 then
+		return 1
+	elseif u > edge - 3 then
+		return u > edge - 1.3 and 4 or 3
+	end
+	local band = (up - u * 0.6) % 12 -- the cloth marks across it
+	return up > 12 and up < 34 and band < 1.6 and 3 or 2
+end
+
 local function wall(u, v, f, x, y)
 	local w = 5.5
 	local top = -13 + math.abs(u) * 0.9 + (x % 3 == 0 and 1.2 or 0)
@@ -776,6 +817,7 @@ PixelFx.Shapes = {
 	VineHook = { N = 76, Frames = 5, Rule = vineHook },
 	Trunk = { N = 56, Frames = 6, Rule = trunk },
 	Crown = { N = 56, Frames = 6, Rule = crown },
+	Cleaver = { N = 56, Frames = 6, Rule = cleaver },
 	Wall = { N = 28, Frames = 4, Rule = wall },
 	Puddle = { N = 28, Zoom = 1.1, Frames = 4, Rule = puddle },
 	Static = { N = 24, Frames = 4, Rule = static },

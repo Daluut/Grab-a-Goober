@@ -18,6 +18,7 @@
 	  Counter = { from, to, Hit }       a strike that lands now is turned into Hit on the one who threw it; shots are
 	                                    cut out of the air. Shots and grabs never trigger Hit
 	  Charge = { Max, Damage, Knock }   hold the button up to Max seconds; full charge multiplies by these
+	            Armour = blows that hurt but do not stop the wind-up; Show = { first, last frame } drawn while held
 	  Steps, in order, each At seconds from the press, one of:
 	    Hit   = { Reach, Height or Rows, Damage, Knock, KnockUp, HitStun, Look }, tested over Window seconds; Both = both sides
 	            Duck = passes over a crouch
@@ -112,16 +113,19 @@ Abilities.List = {
 			}, Cpu = { Near = 1.5, Far = 8 } },
 	},
 	BRAKKA = {
-		Q = { Name = "CLEAVER CHARGE", Kind = "Rush", Text = "A charge that ignores one hit", Sound = "Cleave", Cooldown = 6,
-			Startup = 0.22, Active = 0.2, Recovery = 0.38, Drive = { { 0.1, 0.42, 10 } }, Armour = { 0, 0.42, 1 },
+		Q = { Name = "FULL CARVE", Kind = "Charge", Text = "Hold, then swing right round. Shrugs off one hit", Sound = "Cleave", Cooldown = 6,
+			Startup = 0.1, Active = 0.2, Recovery = 0.4, Drive = { { 0.02, 0.12, 1.2 } }, Charge = { Max = 0.8, Damage = 1.9, Knock = 1.7, Armour = 1, Show = { 2, 3 } },
+			-- (drawn: pulled back while held, then the cut in front of him, the cut behind him, and home again)
+			Show = { { 0, "special1", 4, 4 }, { 0.1, "special1", 5, 5 }, { 0.2, "special1", 6, 6 }, { 0.32, "special1", 7, 8 } },
 			Steps = {
-				{ At = 0.22, Window = 0.2, Hit = { Reach = 3.6, Height = 3.8, Damage = 15, Knock = 17, KnockUp = 8, HitStun = 0.6, Look = "Chop" } },
-			}, Cpu = { Near = 0, Far = 10, Threat = true } },
-		E = { Name = "SKYWARD CHOP", Kind = "Rise", Text = "Launches them: jump after for a combo", Sound = "Cleave", Cooldown = 5,
-			Startup = 0.18, Active = 0.1, Recovery = 0.36, Drive = { { 0.06, 0.2, 1.4 } },
+				{ At = 0.1, Window = 0.2, Hit = { Reach = 4.1, Both = true, Height = 4, Damage = 11, Knock = 14, KnockUp = 8, HitStun = 0.56, Look = "Carve", ChargedLook = "CarveBig" } },
+			}, Cpu = { Near = 0, Far = 4.4, Threat = true } },
+		E = { Name = "SPARK DRAG", Kind = "Rise", Text = "Drags the blade in, then rips them into the air", Sound = "Cleave", Cooldown = 5,
+			Startup = 0.19, Active = 0.22, Recovery = 0.28, Drive = { { 0.03, 0.19, 4.2 } }, Stop = 2, Cues = { { At = 0.19, Fx = "Embers", Time = 0.1, Ahead = 2 } },
 			Steps = {
-				{ At = 0.18, Window = 0.1, Hit = { Reach = 3.9, Rows = { 0.5, 8 }, Damage = 12, Knock = 2, KnockUp = 32, HitStun = 0.78, Launcher = true, Look = "Chop" } },
-			}, Cpu = { Near = 0, Far = 3.8, Air = true } },
+				{ At = 0.19, Window = 0.08, Hit = { Reach = 3.9, Height = 3, Damage = 4, Knock = 0, HitStun = 0.42, Look = "Chop" } },
+				{ At = 0.31, Window = 0.1, Hit = { Reach = 4, Rows = { 0.5, 8 }, Damage = 8, Knock = 2, KnockUp = 32, HitStun = 0.78, Launcher = true, Look = "Chop" } },
+			}, Cpu = { Near = 0, Far = 5.5, Air = true } },
 	},
 	SEIRYU = {
 		Q = { Name = "SCROLL SEAL", Kind = "Trap", Text = "A seal that waits on the floor", Sound = "Seal", Cooldown = 6,
@@ -345,8 +349,8 @@ function Abilities.Build(name, slot, moves)
 	moves[key] = m
 	if a.Charge then
 		moves[key .. "_HOLD"] = { Special = true, Ability = true, Hold = true, Into = key, Slot = m.Slot, Fighter = name, Key = key, Startup = a.Charge.Max, Active = 0.05, Recovery = 0.05,
-			Cooldown = a.Cooldown, Drive = {}, Kicks = {}, Steps = {}, Cues = { { At = 0, Fx = "Spark", Time = a.Charge.Max } }, Sound = "Charge", Show = { { 0, slot == "Q" and "special1" or "special2", 1, 1 } },
-			Damage = 0, HitStun = 0, Knock = 0, Meter = 0, Pre = OLD.Pre, Hit = OLD.Pre, Post = OLD.Pre }
+			Cooldown = a.Cooldown, Drive = {}, Kicks = {}, Steps = {}, Cues = { { At = 0, Fx = "Spark", Time = a.Charge.Max } }, Sound = "Charge", Show = { { 0, slot == "Q" and "special1" or "special2", a.Charge.Show and a.Charge.Show[1] or 1, a.Charge.Show and a.Charge.Show[2] or 1 } },
+			Armour = a.Charge.Armour and { 0, a.Charge.Max + 0.1, a.Charge.Armour }, Damage = 0, HitStun = 0, Knock = 0, Meter = 0, Pre = OLD.Pre, Hit = OLD.Pre, Post = OLD.Pre }
 	end
 	if a.Counter then
 		moves[key .. "_HIT"] = { Special = true, Ability = true, Answer = true, Slot = m.Slot, Fighter = name, Key = key, Startup = 0.06, Active = 0.1, Recovery = 0.26, Cooldown = a.Cooldown,

@@ -3413,9 +3413,9 @@ do
 		DuelConfig.Art.V2[16] = nil
 		SpriteSet.Reset()
 	end
-	-- ODO, MARLO, PIP, VESPER, SEIRYU, RIME, TINK and GANTO: every animation drawn anew, all of it on once the sheets are uploaded
+	-- ODO, BRAKKA, MARLO, PIP, VESPER, SEIRYU, RIME, TINK and GANTO: every animation drawn anew, all of it on once the sheets are uploaded
 	SpriteSet.Sheet2.Fighters[3] = realThree -- (GANTO himself, not the made-up one)
-	for n, sheets in pairs({ [3] = 3, [4] = 3, [6] = 4, [7] = 3, [9] = 4, [11] = 4, [13] = 3, [17] = 4 }) do
+	for n, sheets in pairs({ [3] = 3, [4] = 3, [5] = 3, [6] = 4, [7] = 3, [9] = 4, [11] = 4, [13] = 3, [17] = 4 }) do
 		local who, zero, ids = DuelConfig.Roster[n].Name, table.create(sheets, 0), {}
 		for i = 1, sheets do ids[i] = 570 + i end
 		DuelConfig.Art.V2[n] = { Sheets = REAL_V2[n].Sheets, New = zero }
@@ -3438,6 +3438,7 @@ do
 		check(math.abs(SpriteSet.Length(set.Anims.ult_start) - U.Startup) < 0.002 and math.abs(SpriteSet.Length(set.Anims.ult_loop) - U.Active) < 0.002 and math.abs(SpriteSet.Length(set.Anims.ult_end) - U.Recovery) < 0.002, who .. "'s ultimate lasts as long as the move")
 		local list = env.require(RS.Duels.Abilities).List[who]
 		local blows = {
+			BRAKKA = { { set.Anims.ability_2 or set.Anims.special2, { 5, 6 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 7 }, U.Startup, U.Steps } },
 			ODO = { { set.Anims.ability_1 or set.Anims.special1, { 3 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 5 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 7 }, U.Startup, U.Steps } },
 			MARLO = { { set.Anims.ability_1 or set.Anims.special1, { 3 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 3, 6 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 7 }, U.Startup, U.Steps } },
 			PIP = { { set.Anims.ability_1 or set.Anims.special1, { 4 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 3 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 3 }, U.Startup, U.Steps } },
@@ -4535,7 +4536,7 @@ do
 	SpriteSetS.Reset()
 	check(DuelConfig.Moves.Dash == nil and DuelConfig.Moves.Wave == nil and DuelConfig.Moves.Rise ~= nil, "the shared dash and wave are gone; RISE stays as Knockout's recovery")
 	-- the brief's names, Q then E
-	local BRIEF = { VOLT = "OVERCLOCK|VISOR BEAM", GANTO = "TEMPLE RUSH|RISING PRAYER", ODO = "VINE HOOK|STAFF VAULT", BRAKKA = "CLEAVER CHARGE|SKYWARD CHOP", SEIRYU = "SCROLL SEAL|SAGE ASCENT",
+	local BRIEF = { VOLT = "OVERCLOCK|VISOR BEAM", GANTO = "TEMPLE RUSH|RISING PRAYER", ODO = "VINE HOOK|STAFF VAULT", BRAKKA = "FULL CARVE|SPARK DRAG", SEIRYU = "SCROLL SEAL|SAGE ASCENT",
 		MARLO = "FIRESTARTER|CURB SLIDE", NYX = "SIGNAL PULSE|STATIC HOP", LIN = "CHARM TOSS|LOTUS PALM", TINK = "PISTON PUNCH|ROCKET GAUNTLETS", AUREL = "SUNWING LUNGE|RADIANT ARC", PIP = "INKBLOT|CHAPTER RUSH",
 		GRIMHOLD = "SHOCKWAVE|ANVIL DROP", TESSHIN = "IAI FLASH|THREAD CUT", KAGE = "SHADOW STEP|TWIN RISE", VESPER = "KNIFE FAN|DUSK STEP" }
 	local named = true
@@ -4650,15 +4651,31 @@ do
 	CombatS.Special(me, 2, 1)
 	E.__STEP(0.12)
 	check(me:GetAttribute("Health") == CB.MaxHealth and me:GetAttribute("Action") == "attack", "RISING PRAYER goes through a jab untouched")
-	-- ARMOUR: one jab hurts BRAKKA but does not stop the charge; a second does
+	-- ARMOUR: one jab hurts BRAKKA but does not stop the wind-up of FULL CARVE; a second would
 	fresh("BRAKKA", 2)
 	CombatS.Attack(foe, -1)
 	E.__STEP(0.03)
 	CombatS.Special(me, 1, 1)
-	E.__STEP(0.1)
-	check(me:GetAttribute("Health") < CB.MaxHealth and me:GetAttribute("Action") == "attack" and (me:GetAttribute("ArmourAt") or 0) > 0, "CLEAVER CHARGE shrugs off one hit")
-	E.__STEP(0.3)
-	check(lost() > 0, "and lands")
+	E.__STEP(0.2)
+	check(me:GetAttribute("Health") < CB.MaxHealth and me:GetAttribute("Move") == "Q_BRAKKA_HOLD" and me:GetAttribute("Action") == "attack" and (me:GetAttribute("ArmourAt") or 0) > 0, "FULL CARVE: the wind-up shrugs off one hit")
+	check(not AbilityS.Armoured(me, {}), "...one, not two")
+	CombatS.Release(me)
+	E.__STEP(0.35)
+	check(lost() > 0, "and the swing lands")
+	-- all the way round: it catches a foe behind him too, and sends them away from him
+	fresh("BRAKKA", 2)
+	at(rfoe, -2.6)
+	CombatS.Special(me, 1, 1)
+	E.__STEP(0.85)
+	local behindV = rfoe.AssemblyLinearVelocity.X
+	E.__STEP(0.2)
+	check(lost() > 0 and rfoe.Position.X < me.HumanoidRootPart.Position.X, "FULL CARVE hits behind him, and knocks them away from him (" .. tostring(behindV) .. ")")
+	-- SPARK DRAG: runs in, low cut, then up they go
+	fresh("BRAKKA", 2.8)
+	CombatS.Special(me, 2, 1)
+	E.__STEP(0.5)
+	check(lost() >= 11 and rfoe.AssemblyLinearVelocity.Y ~= 0, "SPARK DRAG: the low cut, then up they go (" .. lost() .. ")")
+	check(DuelConfig.Ultimates.BRAKKA.Steps[3].Hit.Look == "Heirloom" and DuelConfig.Ultimates.BRAKKA.Steps[3].Hit.Final, "HEIRLOOM ends in his grandmother's cleaver")
 	-- a grab goes through armour
 	fresh("KODI", 2)
 	CombatS.Special(me, 2, 1)
@@ -6060,6 +6077,7 @@ do
 	local sheet2 = env.require(RS.Duels.DuelSheet2)
 	local bdef = sheet2.Fighters[5] and sheet2.Fighters[5].Anims.block_hold
 	check(bdef and bdef.Flip == true and sheet2.Fighters[5].Anims.block_hit.Flip == true and not sheet2.Fighters[5].Anims.idleA.Flip, "BRAKKA: only his block frames are marked as drawn facing left")
+	check(not sheet2.Fighters[5].NewAnims.block_hold.Flip and not sheet2.Fighters[5].NewAnims.block_hit.Flip, "...and his new ones face right")
 	local set = { V = 2, FrameW = 128, FrameH = 128, Cols = 8, Sheets = { "a" } }
 	local _, _, right = SS.Rect(set, bdef, 1, false)
 	local _, _, left = SS.Rect(set, bdef, 1, true)

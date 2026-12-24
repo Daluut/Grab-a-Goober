@@ -374,6 +374,9 @@ function Ability.Run(model, face, token, m, name, charge)
 	local s = api.St(model)
 	local now = os.clock()
 	s.Counter, s.Armour, s.Hold = nil, nil, nil
+	if m.Armour then
+		s.Armour = { From = now + m.Armour[1], To = now + m.Armour[2], Hits = m.Armour[3], Token = token }
+	end
 	if m.Hold then -- winding up: released by the player, or by itself when it is full
 		s.Hold = { At = now, Max = m.Startup, Into = m.Into, Token = token }
 		task.delay(m.Startup, function()
@@ -385,9 +388,6 @@ function Ability.Run(model, face, token, m, name, charge)
 	end
 	if m.Counter then
 		s.Counter = { From = now + m.Counter[1], To = now + m.Counter[2], Hit = m.Counter[3], Token = token, Name = name }
-	end
-	if m.Armour then
-		s.Armour = { From = now + m.Armour[1], To = now + m.Armour[2], Hits = m.Armour[3], Token = token }
 	end
 	if m.Invuln then
 		task.delay(m.Invuln[1], function()
@@ -413,7 +413,8 @@ function Ability.Run(model, face, token, m, name, charge)
 			if step.Hit then
 				local info = charged(step.Hit, charge or 0, m.Charge)
 				api.Strike(model, f, nil, info, 0, step.Window or 0.08, function(victim)
-					api.Hit(model, victim, f, info)
+					local ra, rv = api.Root(model), info.Both and api.Root(victim)
+					api.Hit(model, victim, ra and rv and ((rv.Position.X < ra.Position.X) and -1 or 1) or f, info) -- (all round: away from him)
 				end)
 			elseif step.Shot then
 				api.Shot(model, f, token, step.Shot)
