@@ -112,7 +112,7 @@ Order and state (each finished screen is one commit, pictures in `screenshots/`,
 - [x] loading and title (`duels/first`, ReplicatedFirst: restart `rojo serve` after pulling), map select, tidy pass, toasts, phone pass, blank-button scan
 - The report is `MORNING_REPORT.md`: decisions, tests, art list, what to test first. Not seen in Roblox Studio yet.
 - Fighters: BRAKKA and AUREL are done, ids set (DUELS.md C191). Fighters still on their old art: LIN, GRIMHOLD.
-- TESSHIN (15) is in (DUELS.md C197) and waits for ids: `fighter_15_new_1` to `_3` -> `Art.V2[15].New`, `pictures_15` -> `Art.Pictures[15].Id`. Until then he keeps his old drawings.
+- TESSHIN (15) is in (DUELS.md C197) with his new drawings on (C199).
   His late cuts use `Marks` / `Marked` (Abilities.lua): the second blow only lands on the one the first tied. A fighter's own `Wind` in `UltCine.Fighters` makes the pause before the last blow longer.
 - LIN (10) is next: ONE prompt for all 38 pictures (`docs/prompts/lin_all_38.txt`, with `lin_small.png` and `style_lin.png`; the image AI refused `style_big5.png` with her), on a MAGENTA page (she wears green: the import and picture tools must learn to key it).
   Her new kit goes in WITH the art. Q PAPER CRANE (a `Shot` that flies out and comes back, may hit both ways, eats one enemy projectile; the server needs a returning shot), E BELL CORD (a short `Shot` that `Marks`,

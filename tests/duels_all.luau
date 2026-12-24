@@ -2891,7 +2891,7 @@ DuelConfig.Art = {
 		[17] = { Id = 116419239576426 }, -- pictures_17.png
 		[5] = { Id = 96961867586274 }, -- pictures_05.png
 		[12] = { Id = 90272992098934 }, -- pictures_12.png
-		[15] = { Id = 0 }, -- pictures_15.png (0 = not uploaded yet)
+		[15] = { Id = 124220682010876 }, -- pictures_15.png
 	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
 	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded
@@ -2917,7 +2917,7 @@ DuelConfig.Art = {
 		[12] = { Sheets = { 115538975421698 }, New = { 133890838781185, 85614767114245, 92171916543063 } }, -- fighter_12_1.png; New: fighter_12_new_1.png to _3
 		[13] = { Sheets = { 108785176330268 }, New = { 77139972870281, 108399244852472, 76337154151763 } }, -- fighter_13_1.png; New: fighter_13_new_1.png to _3
 		[14] = { Sheets = { 132551208351972 } }, -- fighter_14_1.png
-		[15] = { Sheets = { 137678630625668 }, New = { 0, 0, 0 } }, -- fighter_15_1.png; New: fighter_15_new_1.png to _3 (0 = not uploaded yet)
+		[15] = { Sheets = { 137678630625668 }, New = { 139678109600789, 97053700923209, 130185812223304 } }, -- fighter_15_1.png; New: fighter_15_new_1.png to _3
 		[16] = { Sheets = { 113173769286093 }, New = { 85396092896900, 115968439344831, 95623213700724 } }, -- fighter_16_1.png; New: fighter_16_new_1.png, _2, _3
 		[17] = { Sheets = { 110622931817872 }, New = { 115746151989052, 100159156503558, 105504157754288, 72574121044588 } }, -- fighter_17_1.png; New: fighter_17_new_1.png to _4
 	},
