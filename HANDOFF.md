@@ -115,7 +115,8 @@ Order and state (each finished screen is one commit, pictures in `screenshots/`,
 - TESSHIN (15) is next: prompts in `docs/prompts/tesshin_1_strips.txt` and `tesshin_2_big5.txt`, green background like AUREL. His new kit goes in WITH the art:
   his cuts land late, when the sword clicks home. Q LATE CUT (Rush, no Stop: runs through them with a light cut, then a second `Hit` with `Both` when he sheathes),
   E RED STRING (a `Shot` of short range that ties them, `Then` a delayed hit when he plucks it), ultimate ONE BREATH (three cuts up close, turns his back, sheathes, the last hit lands).
-  Strips 1 to 17 are saved in `assets/duels/source/user/tesshin/`, except 4 (`ult_loop`: a copy of 3 came). Still to come: 4, 18 to 33 and the big 5.
+  All strips are saved in `assets/duels/source/user/tesshin/` except 4 (`ult_loop`: a copy of 3 came). Still to come: 4 and the big 5.
+  When packing: `block` poses 2 and 3 have a second scabbard at the hip, erase that one (the one in his hands stays).
   Files to come: `fighter_15_new_1` to `_3`, `pictures_15`.
 - The twelve designs are pictures in `docs/ui/` (principles: `docs/ui/README.md`; drawn by `tools/ui_design.py`). Built.
 - The same twelve screens as editable layers in Figma: https://www.figma.com/design/ebFb9C1Qu5SoWYpQP6hmyG
