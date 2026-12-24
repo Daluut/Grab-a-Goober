@@ -1,6 +1,6 @@
-Generate brand new images. Two pictures are attached. Do not edit them.
-- PICTURE 1 (small sprites on magenta) shows my character LIN and the exact SIZE and format of the game sprites.
-- PICTURE 2 (four other fighters) shows the art style for the five big pictures in PART B only. Never copy those people.
+Generate brand new images for my own game. LIN is my own original character. She is not from any film, series, book or other game, so do not make her look like anyone else. Two pictures from my game are attached. Do not edit them.
+- PICTURE 1 (small sprites on magenta) shows LIN and the exact SIZE and format of the game sprites.
+- PICTURE 2 (three other characters of my game) shows how detailed the five big pictures in PART B are. It is only for the drawing technique: LIN looks different from them.
 
 HOW MANY
 - Make ALL 38 pictures below in order, in one go: PART A is 33 sprite strips (1 to 33), PART B is 5 big pictures (34 to 38).
@@ -78,11 +78,11 @@ WORDS I USE
 === PART B: pictures 34 to 38, FIVE BIG PICTURES, exactly like picture 2 ===
 
 STOP drawing small sprites now. Part B has a completely different style. From picture 1 take ONLY who she is, not the big head and not the chunky pixels.
-- Draw LIN so that she looks like the fifth fighter in picture 2, made by the same artist: detailed anime pixel art with FINE, small pixels. Normal proportions: a normal-sized head, a visible jaw and a real neck. She is about twenty, a grown woman, slim. NOT chibi, NOT a baby face.
+- The same technique as picture 2: detailed game art in pixels with FINE, small pixels. Normal proportions: a normal-sized head, a visible jaw and a real neck. She is about twenty, a grown woman, slim. NOT chibi, NOT a baby face.
 - Hair in many separate locks with several shades and highlights, folds in the cloth, detailed eyes with an iris, a pupil and a light spot. Clean dark outline all the way round. No blur, no text, no border.
 
 34. lin_portrait_full. Square, magenta background. Head, shoulders and upper chest, turned slightly RIGHT and looking right. Kind and calm, small smile, mouth closed. No hands, no charm. Braid over the back shoulder. The whole head is inside the picture with space above it. The body runs off the bottom edge.
 35. lin_portrait_hurt. Square, magenta background. Same size, position and angle as picture 34, but she has just lost: one eye squeezed shut, teeth gritted, braid half undone, loose hair over the face, dirt smudges, a scratch on the cheek, torn collar. No blood, no hands.
 36. lin_bust_ult. Square, magenta background. From the waist up, in an action pose, turned slightly RIGHT. Leaning forward, eyes shining GOLD, serious, mouth closed. Front hand pushed forward in an open palm strike, a white paper charm with red marks between two fingers of the back hand beside her shoulder, the wooden CHARM on its cord flying in one loop behind her, braid flying. The whole head is in the TOP HALF and nothing covers the face. Hands, charm and braid stay inside the picture.
-37. lin_eyes_closeup. A very wide, thin banner, 4 times as wide as tall, framed like the eye banners at the bottom of picture 2. An extreme close-up of ONLY her eyes, edge to edge: dark green eyes with a gold shine, determined, thin black brows, both eyes fully visible, looking RIGHT. Black bangs along the top, black hair at both sides. No mouth, no full face, NO MAGENTA and NO WHITE anywhere behind her: hair and skin fill the whole banner.
-38. lin_name_card. A very wide banner, 5 times as wide as tall, like the library banner at the bottom of picture 2 but a different place. A mossy forest shrine at dusk: old stone steps, a wooden gate with a huge bronze temple bell under its roof, hundreds of small wooden charms and little bells hanging on cords between the trees, warm lantern light, a few fireflies. LIN stands on the RIGHT, seen from the chest up, looking LEFT, gentle, whole head inside the picture. The left half is empty, softly lit scenery.
+37. lin_eyes_closeup. A very wide, thin banner, 4 times as wide as tall, framed like the eye banners in picture 2. An extreme close-up of ONLY her eyes, edge to edge: dark green eyes with a gold shine, determined, thin black brows, both eyes fully visible, looking RIGHT. Black bangs along the top, black hair at both sides. No mouth, no full face, NO MAGENTA and NO WHITE anywhere behind her: hair and skin fill the whole banner.
+38. lin_name_card. A very wide banner, 5 times as wide as tall, like the landscape banner at the bottom of picture 2 but a different place. A quiet old garden in the woods at dusk: mossy stone steps, a wooden gate with a huge bronze temple bell under its roof, hundreds of small wooden charms and little bells hanging on cords between the trees, warm lantern light, a few fireflies. LIN stands on the RIGHT, seen from the chest up, looking LEFT, gentle, whole head inside the picture. The left half is empty, softly lit scenery.
