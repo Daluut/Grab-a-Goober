@@ -164,10 +164,10 @@ ULT = {
         "ult_loop": [("J1", 0, .05), ("J1", 1, .11, "hit"), ("J2", 1, .05), ("J2", 2, .11, "hit"), ("J1", 0, .05),
                      ("J1", 1, .11, "hit"), ("J3", 2, .06), ("J3", 3, .31, "hit")],
         "ult_end": [("J3", 4, .2), ("J3", 5, .2), ("J3", 6, .2)]},
-    "04_odo": {  # FOREST'S WRATH: the staff swings down into the ground, roots rise under the foe
-        "ult_start": [("J3", 0, .3), ("J3", 1, .3)],
-        "ult_loop": [("J3", 2, .08), ("J3", 3, .08), ("J1", 3, .54, "hit")],
-        "ult_end": [("J1", 3, .35), ("J3", 6, .35)]},
+    "04_odo": {  # WORLDROOT: two swings of the staff, then it goes into the floor and the tree comes up
+        "ult_start": [("J3", 0, .24), ("J3", 1, .24)],
+        "ult_loop": [("J1", 1, .06), ("J1", 2, .24, "hit"), ("J2", 3, .22, "hit"), ("J3", 2, .1), ("J3", 3, .38, "hit")],
+        "ult_end": [("J3", 4, .3), ("J3", 6, .3)]},
     "05_brakka": {  # GRANDMOTHER'S FURY: cleaver overhead, one enormous chop
         "ult_start": [("J2", 0, .25), ("J1", 0, .25)],
         "ult_loop": [("J2", 2, .1), ("J2", 3, .35, "hit")],

@@ -9,7 +9,7 @@
 	Shapes (PixelFx.Shapes): Slash (a crescent sword arc sweeping down), SlashUp (rising arc), SlashDown
 	(diving arc), Sweep (a flat arc low to the floor), Burst (an 8-point impact star), Ring (a shockwave),
 	Orb (a looping energy ball for projectiles), Streak (dash speed lines), Puff (a dust cloud).
-	For the abilities: Beam, Roar, Vine (a pillar), Wall (ice), Puddle, Static (a live wire), Fire, Inferno, Seed, Lantern, Knife, Gauntlet, Lotus,
+	For the abilities: Beam, Roar, Vine (a pillar), VineHook (a crook thrown on a vine), Trunk and Crown (a tree), Wall (ice), Puddle, Static (a live wire), Fire, Inferno, Seed, Lantern, Knife, Gauntlet, Lotus,
 	Gone (the outline a teleport leaves).
 	For the ultimates: Claw (three rakes), XSlash, Seal (a square stamp), Bolt (zigzag lightning), Spikes (rising
 	from the floor: ice or roots), Crack (a floor crack with chips), Hand (an open hand).
@@ -400,6 +400,86 @@ local function vine(u, v, f, x, y)
 	return (f == 5 and (x + y) % 2 == 0) and 0 or best
 end
 
+-- a vine thrown out from the hand on the left, a wooden crook on its end: out in two frames, taut, then wound back in
+local function vineHook(u, v, f, x, y)
+	local tip = ({ -14, 30, 30, 8, -14 })[f]
+	local wave = ({ 3, 2, 0.6, 1.2, 2.4 })[f]
+	local du, dv = u - tip, v + 1
+	local r = math.sqrt(du * du + dv * dv)
+	if r <= 6.5 and r >= 3 and not (du < -1 and dv > 1) then -- (the crook, open at the bottom towards him)
+		return r > 5.7 and 1 or r > 4.4 and 2 or 3
+	end
+	if u > tip - 3 or u < -37 then
+		return 0
+	end
+	local line = math.sin(u * 0.27 + f * 1.7) * wave
+	local d = math.abs(v - line)
+	if d < 1.9 then
+		return v < line and d < 1.1 and 3 or d < 1.2 and 2 or 1
+	end
+	local k = math.floor((u + 40) / 9) -- leaves, one up, one down
+	local lu = (u + 40) % 9 - 4
+	local lv = (v - line) * (k % 2 == 0 and 1 or -1)
+	if lv > 0 and lv < 5.4 and math.abs(lu + lv * 0.4 - 1.4) < 1.9 - math.abs(lv - 3) * 0.55 then
+		return lv < 3 and 2 or 3
+	end
+	return 0
+end
+
+-- WORLDROOT's tree, in two pieces so wood and leaves keep their own colours. The floor is the bottom row.
+-- Frames: the floor lifts, the trunk shoots up, the crown opens, it stands (twice), it goes
+local TREE_TOP = { 6, 30, 38, 38, 38, 38 }
+local function trunk(u, v, f, x, y)
+	local up = 28 - v
+	local top = TREE_TOP[f]
+	if up > top or (f == 6 and (x // 2 + y // 2) % 2 == 0) then
+		return 0
+	end
+	local a = math.abs(u - math.sin(up * 0.12) * 1.5)
+	local w = 4.6 + 13 * math.exp(-up / 3.2) + 1.2 * math.exp(-up / 12)
+	if f <= 2 then
+		w *= math.clamp((top - up) / 8, 0.12, 1)
+	elseif up > 20 then -- two great branches into the crown
+		w = math.max(2.4, w - (up - 20) * 0.2)
+		local b = math.abs(a - (up - 20) * 0.85)
+		if b < 2.2 then
+			return b < 1 and 2 or 1
+		end
+	end
+	if a > w then
+		return 0
+	end
+	if up < 5 and a > 7 and math.floor(a / 3) % 2 == 1 and up > 1.5 then
+		return 0 -- (gaps between the roots)
+	end
+	return a > w - 1.2 and 1 or u < -w * 0.5 and 3 or (math.floor(up / 6) % 2 == 0 and math.abs(u - w * 0.3) < 0.9) and 1 or 2
+end
+local CROWN = { { 0, -14, 12 }, { -15, -8, 9 }, { 15, -8, 9 }, { -9, -19, 8.5 }, { 9, -20, 8.5 } }
+local function crown(u, v, f, x, y)
+	local grow = ({ 0, 0.34, 0.85, 1, 1.03, 1 })[f]
+	if grow == 0 then -- leaves thrown up by the lifting floor
+		return (v > 16 and (math.floor(u / 2) * 5 + math.floor(v / 2) * 3) % 19 == 0) and 3 or 0
+	end
+	if f == 6 and (x // 2 + y // 2) % 2 == 0 then
+		return 0
+	end
+	local best = 0
+	for _, c in ipairs(CROWN) do
+		local cu, cv, r = c[1] * grow, c[2] + (1 - grow) * 14, c[3] * grow
+		local a = math.atan2(v - cv, u - cu)
+		local edge = r + math.sin(a * 7 + c[1]) * 0.9
+		local d = math.sqrt((u - cu) ^ 2 + (v - cv) ^ 2)
+		if d <= edge then
+			local lit = math.sqrt((u - cu + r * 0.3) ^ 2 + (v - cv + r * 0.35) ^ 2)
+			best = math.max(best, lit < r * 0.62 and (u // 3 + v // 2 * 2) % 5 < 2 and 3 or d < edge - 1.3 and 2 or 1)
+		end
+	end
+	if best == 0 and f >= 3 and v > -4 and v < 24 and math.abs(u) < 24 and (math.floor(u / 2) * 7 + math.floor(v / 2 - f) * 5) % 41 == 0 then
+		return 2 -- leaves drifting down
+	end
+	return best
+end
+
 -- a wall of ice blocks with a crystal top; loops with a glint running over it
 local function wall(u, v, f, x, y)
 	local w = 5.5
@@ -693,6 +773,9 @@ PixelFx.Shapes = {
 	Beam = { N = 64, Frames = 5, Rule = beam },
 	Roar = { N = 40, Zoom = 1.5, Frames = 5, Rule = roar },
 	Vine = { N = 32, Zoom = 1.2, Frames = 5, Rule = vine },
+	VineHook = { N = 76, Frames = 5, Rule = vineHook },
+	Trunk = { N = 56, Frames = 6, Rule = trunk },
+	Crown = { N = 56, Frames = 6, Rule = crown },
 	Wall = { N = 28, Frames = 4, Rule = wall },
 	Puddle = { N = 28, Zoom = 1.1, Frames = 4, Rule = puddle },
 	Static = { N = 24, Frames = 4, Rule = static },

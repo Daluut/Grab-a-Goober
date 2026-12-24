@@ -27,6 +27,7 @@
 	    Zone  = { Ahead, Width, Height, Arm, Time, Hit or Slow, Once, Look }   a place on the floor (Width: each side)
 	    Wall  = { Ahead, Width, Height, Time, Hp }   solid: stops bodies and enemy shots
 	    Blink = { To = "Behind" | "Above" | "Back", Range, Dist, Rise }   moves the body in an instant
+	  Pull = studs on a Hit: a clean one drags them to this far in front (never past the attacker, never away)
 	  Slow = { Time, Mul } on a Hit or Zone: they walk and run at Mul of their speed
 	  Cpu = { Near, Far, Air, Threat }  when the CPU uses it: distance in studs; Air = the rival is in the air;
 	          Threat = in answer to an attack
@@ -50,6 +51,7 @@ Abilities.Kinds = {
 	Wall = { Label = "WALL", Icon = "Wall" },
 	Charge = { Label = "CHARGE", Icon = "Fist" },
 	Push = { Label = "PUSH", Icon = "Burst" },
+	Pull = { Label = "PULL", Icon = "Grab" },
 }
 
 Abilities.List = {
@@ -98,17 +100,16 @@ Abilities.List = {
 			}, Cpu = { Near = 0, Far = 3.4, Air = true, Threat = true } },
 	},
 	ODO = {
-		Q = { Name = "SEED SHOT", Kind = "Shot", Text = "A thrown seed. Roots hold whoever it finds", Sound = "Seed", Cooldown = 5,
-			Startup = 0.18, Active = 0.06, Recovery = 0.32,
+		Q = { Name = "VINE HOOK", Kind = "Pull", Text = "Hooks them on a vine and yanks them in. Duck it", Sound = "Seed", Cooldown = 6,
+			Startup = 0.2, Active = 0.14, Recovery = 0.46, Cues = { { At = 0.16, Fx = "VineHook", Time = 0.3, Ahead = 5.4 } },
 			Steps = {
-				{ At = 0.18, Shot = { Speed = 20, Range = 22, Radius = 0.9, Up = 11, Gravity = 34, Look = "Seed",
-					Burst = { Arm = 0.12, Time = 0.35, Width = 1.7, Height = 2.6, Once = true, Look = "Roots", Hit = { Damage = 12, Knock = 0, KnockUp = 0, HitStun = 0.85, Look = "Roots" } } } },
-			}, Cpu = { Near = 5, Far = 13 } },
-		E = { Name = "SPROUT UPPER", Kind = "Rise", Text = "A pillar of vines shoots up in front", Sound = "Seed", Cooldown = 5,
-			Startup = 0.16, Active = 0.18, Recovery = 0.34, Cues = { { At = 0.04, Fx = "Leaves", Time = 0.12, Ahead = 2.8 } },
+				{ At = 0.2, Window = 0.12, Hit = { Reach = 9.4, Rows = { 2.2, 4.8 }, Duck = true, Damage = 8, Knock = 0, KnockUp = 0, HitStun = 0.8, Pull = 2.4, Look = "Hooked" } },
+			}, Cpu = { Near = 3.5, Far = 9 } },
+		E = { Name = "STAFF VAULT", Kind = "Rush", Text = "Swings round the staff, both feet first", Sound = "Palm", Cooldown = 5,
+			Startup = 0.3, Active = 0.14, Recovery = 0.34, Drive = { { 0.02, 0.32, 5.5 } }, Stop = 2.2, Cues = { { At = 0.12, Fx = "Leaves", Time = 0.12, Ahead = 1.4 } },
 			Steps = {
-				{ At = 0.16, Zone = { Ahead = 2.8, Width = 1.3, Height = 7.5, Arm = 0, Time = 0.3, Once = true, Look = "Vine", Hit = { Damage = 11, Knock = 3, KnockUp = 28, HitStun = 0.7, Look = "Roots" } } },
-			}, Cpu = { Near = 0, Far = 4.2, Air = true } },
+				{ At = 0.3, Window = 0.12, Hit = { Reach = 3.9, Rows = { 0.8, 5.6 }, Damage = 14, Knock = 25, KnockUp = 12, HitStun = 0.62, Look = "Kick" } },
+			}, Cpu = { Near = 1.5, Far = 8 } },
 	},
 	BRAKKA = {
 		Q = { Name = "CLEAVER CHARGE", Kind = "Rush", Text = "A charge that ignores one hit", Sound = "Cleave", Cooldown = 6,

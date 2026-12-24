@@ -83,6 +83,17 @@ RIG = {
         ],
         "eyes": [(58, 40, 68, 48), (75, 40, 81, 48)], "skin": (72, 48), "lash": (64, 40),
     },
+    "odo": {  # (from the guard his second blow ends in. Only the breath; the dreadlocks a little after it, the staff stands still)
+        "strip": ("odo_light_2.png", 6),
+        "parts": [
+            ("staff", lambda x, y: x > 88, []),
+            ("locks", lambda x, y: x < 52 and y < 46, [("y", 1, 0.20, lambda x, y: 1), ("y", 1.4, 0.40, lambda x, y: ramp(x, 52, 38))]),
+            ("head", lambda x, y: y < 58, [("y", 1, 0.20, lambda x, y: 1)]),
+            ("fist", lambda x, y: x < 52 and 58 <= y < 90, [("y", 1, 0.10, lambda x, y: 1)]),
+            ("body", lambda x, y: y < 112, [("y", 1, 0.0, lambda x, y: 1 if y < 86 else 0)]),
+        ],
+        "eyes": [(58, 45, 65, 50), (73, 45, 78, 50)], "skin": (69, 47), "lash": (60, 41),
+    },
     "ganto": {  # (from the guard his second palm ends in)
         "strip": ("ganto_light_2.png", 6),
         "parts": [

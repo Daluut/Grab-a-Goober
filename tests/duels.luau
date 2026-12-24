@@ -3363,9 +3363,9 @@ do
 		DuelConfig.Art.V2[16] = nil
 		SpriteSet.Reset()
 	end
-	-- MARLO, PIP, VESPER, SEIRYU, RIME, TINK and GANTO: every animation drawn anew, all of it on once the sheets are uploaded
+	-- ODO, MARLO, PIP, VESPER, SEIRYU, RIME, TINK and GANTO: every animation drawn anew, all of it on once the sheets are uploaded
 	SpriteSet.Sheet2.Fighters[3] = realThree -- (GANTO himself, not the made-up one)
-	for n, sheets in pairs({ [3] = 3, [6] = 4, [7] = 3, [9] = 4, [11] = 4, [13] = 3, [17] = 4 }) do
+	for n, sheets in pairs({ [3] = 3, [4] = 3, [6] = 4, [7] = 3, [9] = 4, [11] = 4, [13] = 3, [17] = 4 }) do
 		local who, zero, ids = DuelConfig.Roster[n].Name, table.create(sheets, 0), {}
 		for i = 1, sheets do ids[i] = 570 + i end
 		DuelConfig.Art.V2[n] = { Sheets = REAL_V2[n].Sheets, New = zero }
@@ -3388,6 +3388,7 @@ do
 		check(math.abs(SpriteSet.Length(set.Anims.ult_start) - U.Startup) < 0.002 and math.abs(SpriteSet.Length(set.Anims.ult_loop) - U.Active) < 0.002 and math.abs(SpriteSet.Length(set.Anims.ult_end) - U.Recovery) < 0.002, who .. "'s ultimate lasts as long as the move")
 		local list = env.require(RS.Duels.Abilities).List[who]
 		local blows = {
+			ODO = { { set.Anims.ability_1 or set.Anims.special1, { 3 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 5 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 7 }, U.Startup, U.Steps } },
 			MARLO = { { set.Anims.ability_1 or set.Anims.special1, { 3 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 3, 6 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 4, 7 }, U.Startup, U.Steps } },
 			PIP = { { set.Anims.ability_1 or set.Anims.special1, { 4 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 3 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 3 }, U.Startup, U.Steps } },
 			VESPER = { { set.Anims.ability_1 or set.Anims.special1, { 4 }, 0, list.Q.Steps }, { set.Anims.ability_2 or set.Anims.special2, { 5 }, 0, list.E.Steps }, { set.Anims.ult_loop, { 2, 3, 4, 7 }, U.Startup, U.Steps } },
@@ -4484,7 +4485,7 @@ do
 	SpriteSetS.Reset()
 	check(DuelConfig.Moves.Dash == nil and DuelConfig.Moves.Wave == nil and DuelConfig.Moves.Rise ~= nil, "the shared dash and wave are gone; RISE stays as Knockout's recovery")
 	-- the brief's names, Q then E
-	local BRIEF = { VOLT = "OVERCLOCK|VISOR BEAM", GANTO = "TEMPLE RUSH|RISING PRAYER", ODO = "SEED SHOT|SPROUT UPPER", BRAKKA = "CLEAVER CHARGE|SKYWARD CHOP", SEIRYU = "SCROLL SEAL|SAGE ASCENT",
+	local BRIEF = { VOLT = "OVERCLOCK|VISOR BEAM", GANTO = "TEMPLE RUSH|RISING PRAYER", ODO = "VINE HOOK|STAFF VAULT", BRAKKA = "CLEAVER CHARGE|SKYWARD CHOP", SEIRYU = "SCROLL SEAL|SAGE ASCENT",
 		MARLO = "FIRESTARTER|CURB SLIDE", NYX = "SIGNAL PULSE|STATIC HOP", LIN = "CHARM TOSS|LOTUS PALM", TINK = "PISTON PUNCH|ROCKET GAUNTLETS", AUREL = "SUNWING LUNGE|RADIANT ARC", PIP = "INKBLOT|CHAPTER RUSH",
 		GRIMHOLD = "SHOCKWAVE|ANVIL DROP", TESSHIN = "IAI FLASH|THREAD CUT", KAGE = "SHADOW STEP|TWIN RISE", VESPER = "KNIFE FAN|DUSK STEP" }
 	local named = true
@@ -4546,7 +4547,7 @@ do
 			for slot = 1, 2 do
 				local m = MV[(MovesS.Special(ID[r.Name], slot))]
 				if not m.Counter then
-					local gap = ({ Q_ODO = 9, Q_PIP = 9, Q_SEIRYU = 4.5, E_SEIRYU = 5, E_GRIMHOLD = 5, Q_VESPER = 7, E_VESPER = 4, Q_NYX = 8, E_VOLT = 8 })[m.Key] or 2.6
+					local gap = ({ Q_ODO = 6, Q_PIP = 9, Q_SEIRYU = 4.5, E_SEIRYU = 5, E_GRIMHOLD = 5, Q_VESPER = 7, E_VESPER = 4, Q_NYX = 8, E_VOLT = 8 })[m.Key] or 2.6
 					fresh(r.Name, gap)
 					if m.Key == "E_AUREL" then
 						at(rfoe, 2.6, 4)
@@ -4768,6 +4769,43 @@ do
 	E.__STEP(0.5)
 	check(lost() > once and once >= 0 and #E.workspace.DuelShots:GetChildren() == 0, "the second hits as well (" .. once .. " -> " .. lost() .. ")")
 	check(MV.Q_TINK.Charge ~= nil and MV.Q_TINK.Drive[1][3] == 4, "PISTON PUNCH keeps its dash")
+	-- VINE HOOK: a clean hit drags them in to arm's length (never past him), a guard or a crouch does not budge
+	local pushed
+	local function hook(from, stance)
+		fresh("ODO", from)
+		if stance == "Crouch" then
+			foe:SetAttribute("Crouch", true)
+		elseif stance == "Block" then
+			CombatS.Block(foe, true, -1)
+		end
+		CombatS.Special(me, 1, 1)
+		pushed = nil
+		for _ = 1, 30 do
+			E.__STEP(1 / 60)
+			pushed = pushed or CombatS.Push(foe)
+		end
+		foe:SetAttribute("Crouch", nil)
+		CombatS.Block(foe, false, -1)
+		return lost()
+	end
+	for _, from in ipairs({ 4, 6, 9 }) do
+		local hurt = hook(from)
+		local to = from + (pushed or 0) * DuelConfig.Combat.PullTime
+		check(hurt > 0 and pushed and pushed < 0 and math.abs(to - MV.Q_ODO.Steps[1].Hit.Pull) < 0.3, "VINE HOOK drags them in from " .. from .. " studs (to " .. math.floor(to * 100) / 100 .. ")")
+	end
+	hook(2)
+	check(not pushed or pushed >= 0, "...and never through him")
+	check(hook(6, "Crouch") == 0, "...ducked, it goes over them")
+	hook(6, "Block")
+	check(not pushed or pushed >= 0, "...guarded, it pulls nobody")
+	check(MV.Q_ODO.HitStun > DuelConfig.MoveTime(MV.Q_ODO) - MV.Q_ODO.Startup, "...and he is free before they are")
+	-- STAFF VAULT: crosses the screen, stops in front of them and sends them far
+	fresh("ODO", 3)
+	CombatS.Special(me, 2, 1)
+	E.__STEP(0.4)
+	check(lost() > 0 and (CombatS.Push(foe) or 0) >= 20, "STAFF VAULT kicks them away (" .. lost() .. ", " .. tostring(CombatS.Push(foe)) .. ")")
+	-- WORLDROOT: the tree is wood and leaves, and stands on the floor whatever height they are hit at
+	check(MV.Ult_ODO.Steps[3].Hit.Look == "Worldroot" and MV.Ult_ODO.Steps[3].Hit.Final, "WORLDROOT ends in the tree")
 	-- FIRESTARTER: the smash hurts, then the floor burns: it stays, and hurts whoever is in it once
 	fresh("MARLO", 2.6)
 	CombatS.Special(me, 1, 1)

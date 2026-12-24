@@ -214,6 +214,9 @@ function Sim:land(att, def, m, dmg, final)
 	end
 	local airborne = not grounded(def)
 	def.Vx = dir * knock * 0.9
+	if m.Pull then -- (hooked: dragged in)
+		def.Vx = -dir * math.max(math.abs(def.X - att.X) - m.Pull, 0) * 4
+	end
 	if up ~= 0 or airborne then
 		def.Vy = up ~= 0 and up or math.max(def.Vy, 6)
 		def.Juggle += airborne and 1 or 0

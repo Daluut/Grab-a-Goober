@@ -1504,3 +1504,48 @@ scene("marlo new moves", function() -- his new art as if it were uploaded, and w
 	V2.New = was
 	env.require(RS.Duels.SpriteSet).Reset()
 end)
+
+scene("odo new moves", function() -- his new art as if it were uploaded, and what his moves leave behind
+	E.__VIEWPORT(1600, 900)
+	E.workspace.CurrentCamera.ViewportSize = E.Vector2.new(1600, 900)
+	local V2 = DuelConfig.Art.V2[4]
+	local was = V2.New
+	V2.New = { 980004, 980104, 980204 }
+	env.require(RS.Duels.SpriteSet).Reset()
+	go("Main")
+	E.__STEP(DuelConfig.PickCooldown)
+	send(p1, "VsCpu", 4, "Normal", 9, "OldWood")
+	for _ = 1, 80 do
+		if mattr("DuelPhase") == "fight" then
+			break
+		end
+		E.__STEP(0.2)
+	end
+	E.__STEP(0.3)
+	local me = p1.Character
+	local cpu = MMs.Cpu(MMs.Of(p1))
+	local r0, rc = me.HumanoidRootPart, cpu.HumanoidRootPart
+	local floor = r0.CFrame
+	for _, m in ipairs({ { "q", "Ability1", 12, 0.06 }, { "e", "Ability2", 8, 0.08 }, { "ult", "Ultimate", 26, 0.12 } }) do
+		for _, c in ipairs({ me, cpu }) do
+			c:SetAttribute("Health", c:GetAttribute("MaxHealth"))
+			c:SetAttribute("Meter", 0)
+		end
+		r0.CFrame = floor
+		cpu:SetAttribute("FrozenUntil", DuelConfig.Now() + 6)
+		rc.CFrame = floor + E.Vector3.new(m[1] == "q" and 8 or 2.8, 0, 0)
+		if m[1] == "ult" then
+			me:SetAttribute("Meter", DuelConfig.Combat.MeterMax)
+		end
+		E.__STEP(0.3)
+		InputS.Press(m[2])
+		InputS.Release(m[2])
+		for k = 1, m[3] do
+			E.__STEP(m[1] == "ult" and k < 8 and 0.28 or m[4])
+			shot(string.format("98o_odo_%s_%02d", m[1], k))
+		end
+		E.__STEP(3)
+	end
+	V2.New = was
+	env.require(RS.Duels.SpriteSet).Reset()
+end)

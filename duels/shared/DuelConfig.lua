@@ -39,6 +39,7 @@ DuelConfig.Art = {
 		[11] = { Id = 101887150096744 }, -- pictures_11.png
 		[16] = { Id = 123190414424538 }, -- pictures_16.png
 		[13] = { Id = 0 }, -- pictures_13.png, not uploaded yet: PIP's small face shows until then
+		[4] = { Id = 0 }, -- pictures_04.png, not uploaded yet: ODO's small face shows until then
 		[7] = { Id = 0 }, -- pictures_07.png, not uploaded yet: MARLO's small face shows until then
 		[17] = { Id = 0 }, -- pictures_17.png, not uploaded yet: VESPER's small face shows until then
 	},
@@ -54,7 +55,7 @@ DuelConfig.Art = {
 		[1] = { Sheets = { 76844485777091, 71761141481388 }, New = { 105307139956007, 86048314337243, 130489589305003, 118202025638961 } }, -- fighter_01_1.png + fighter_01_2.png (ultimate frames); New: fighter_01_new_1.png, _2, _3, _4 (her idle)
 		[2] = { Sheets = { 105449250556869, 119415549717442 }, New = { 77966121775438, 134093319245815, 79697571493852, 121893376655341 } }, -- fighter_02_1.png + fighter_02_2.png (ultimate frames); New: fighter_02_new_1.png, _2, _3, _4 (his idle)
 		[3] = { Sheets = { 127871274531156 }, New = { 83042537351989, 94590841043653, 140310156128274 } }, -- fighter_03_1.png; New: fighter_03_new_1.png to _3
-		[4] = { Sheets = { 124042136783064 } }, -- fighter_04_1.png
+		[4] = { Sheets = { 124042136783064 }, New = { 0, 0, 0 } }, -- fighter_04_1.png; New: fighter_04_new_1.png to _3
 		[5] = { Sheets = { 100542242083890 } }, -- fighter_05_1.png
 		[6] = { Sheets = { 80517354349902 }, New = { 110542149964784, 114271496635825, 108085857360981, 113143839603013 } }, -- fighter_06_1.png; New: fighter_06_new_1.png to _4
 		[7] = { Sheets = { 107212846302209 }, New = { 0, 0, 0 } }, -- fighter_07_1.png; New: fighter_07_new_1.png to _3
@@ -192,6 +193,7 @@ DuelConfig.Combat = {
 	-- FAIR ONLINE: hits are tested against where the victim was on the attacker's screen: up to Rewind seconds
 	-- back, never more. Two attacks landing in the same instant both count (a trade). Bodies closer than Push
 	-- studs ease apart on the ground, so nobody stands inside anybody
+	PullTime = 0.24, -- seconds a hook (a Hit's Pull) takes to drag them in
 	Rewind = 0.25,
 	Push = 1.7, PushSpeed = 7,
 	DashCancel = 0.06, -- a dash can turn into the dash attack after this long
@@ -337,7 +339,7 @@ DuelConfig.Roster = {
 		Kit = { Ult = "HUNDRED PALM SUTRA" },
 		Lore = "The temple sent him to stop the wish being misused. He prays before every match and apologises after. He keeps an eye on GRIMHOLD, who broke the temple gate twenty years ago." },
 	{ Name = "ODO", Title = "Forest Warden", Style = "Hooked-staff tricks", Accent = rgb(120, 170, 70),
-		Kit = { Ult = "FOREST'S WRATH" },
+		Kit = { Ult = "WORLDROOT" },
 		Lore = "Keeper of the Verdant Ruins, the temple the forest swallowed behind the shrine. Loggers are coming, and he means to wish the forest out of every map. LIN brings him charms; BRAKKA's family cut his trees for three generations." },
 	{ Name = "BRAKKA", Title = "Fur and Iron", Style = "Great cleaver", Accent = rgb(236, 112, 40),
 		Kit = { Ult = "GRANDMOTHER'S FURY" },
@@ -458,9 +460,13 @@ DuelConfig.Ultimates = {
 			{ At = 0.92, Hit = { Reach = 3.4, Height = 3.6, Damage = 6, Knock = 2, HitStun = 0.38, Look = "Palm" } },
 			{ At = 1.09, Hit = { Reach = 3.6, Height = 3.6, Damage = 16, Knock = 20, KnockUp = 10, HitStun = 0.75, Final = true, Look = "PalmBig" } },
 		} },
-	ODO = { Startup = 0.6, Active = 0.7, Recovery = 0.7,
+	-- two swings of the hooked staff, then he drives it into the floor and a whole tree comes up under them
+	ODO = { Startup = 0.48, Active = 1, Recovery = 0.6, Drive = { { 0.42, 0.56, 2.4 }, { 0.66, 0.78, 0.8 }, { 0.96, 1.1, 0.8 } },
+		Cues = { { At = 0.2, Fx = "Leaves", Time = 0.1 }, { At = 1.1, Fx = "Crack", Time = 0.1, Ahead = 2.4 } },
 		Steps = {
-			{ At = 0.76, Roots = { Range = 12, Delay = 0.2, Width = 1.8, Damage = 28, Knock = 3, KnockUp = 26, HitStun = 0.8, Final = true, Look = "Roots" } },
+			{ At = 0.54, Window = 0.1, Hit = { Reach = 4.3, Height = 4, Damage = 8, Knock = 2, HitStun = 0.5, Look = "Leaf" } },
+			{ At = 0.78, Hit = { Reach = 4, Height = 4, Damage = 8, Knock = 2, HitStun = 0.55, Look = "Leaf" } },
+			{ At = 1.1, Window = 0.1, Hit = { Reach = 4.4, Height = 5, Damage = 18, Knock = 12, KnockUp = 24, HitStun = 0.8, Final = true, Look = "Worldroot" } },
 		} },
 	BRAKKA = { Startup = 0.5, Active = 0.45, Recovery = 0.55, Drive = { { 0.5, 0.6, 1.5 } },
 		Cues = { { At = 0.6, Fx = "Crack", Time = 0.45, Ahead = 3.4 } },
@@ -579,7 +585,7 @@ DuelConfig.UltCine = {
 		KODI = { Look = "Claw", Beats = { 0.05, 0.25, 0.45, 0.8, 0.95, 1.1 } }, -- three rakes, then three faster
 		VOLT = { Look = "Shock", Beats = { 0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95 } }, -- a steady discharge
 		GANTO = { Look = "Palm", Beats = { 0.05, 0.17, 0.29, 0.41, 0.53, 0.65, 0.77, 0.89, 1.01, 1.13 } }, -- a wall of palms
-		ODO = { Look = "Roots", Beats = { 0.1, 0.4, 0.7, 1.0 } }, -- roots, one after the other
+		ODO = { Look = "Leaf", Beats = { 0.05, 0.3, 0.55, 0.72, 0.89, 1.02 } }, -- the staff left and right, quicker as the ground wakes
 		BRAKKA = { Look = "Chop", Beats = { 0.1, 0.55, 1.0 } }, -- three huge swings
 		SEIRYU = { Look = "Seal", Beats = { 0.05, 0.2, 0.35, 0.7, 0.85, 1.0 } }, -- two volleys of three
 		MARLO = { Look = "Flame", Beats = { 0.05, 0.3, 0.52, 0.71, 0.87, 1.0 } }, -- a fire catching: each blow sooner than the last

@@ -1,7 +1,10 @@
 """ODO: strips 22 on came back from a new chat in paler colours (pale green top, orange staff). match(picture) gives them the
-colours of strips 1 to 21; the pictures as sent stay untouched in assets/duels/source/user/odo. Used when his strips are packed."""
-import numpy as np
+colours of strips 1 to 21. The strips as sent are in assets/duels/source/user/odo/as_sent; run this and the matched ones are
+written beside that folder, where tools/strip_import.py takes them."""
 from PIL import Image
+import numpy as np
+
+
 def match(im):
     a=np.asarray(im.convert('RGB')).astype(float); h,s,v=np.moveaxis(np.asarray(im.convert('RGB').convert('HSV')).astype(float),2,0); h=h*360/255; s/=255; v/=255
     out=a.copy(); fg=~((v>.88)&(s<.12))
@@ -17,3 +20,9 @@ def match(im):
     g=a.mean(2,keepdims=True); d=(g+(a-g)*1.12); f=np.interp(v,[0,.15,.3,.5,.66,.9,1],[.55,.62,.74,.86,.95,1,1])[...,None]
     out=np.where(dark[...,None],np.clip(d*f,0,255),out)
     return Image.fromarray(out.clip(0,255).astype('uint8'))
+
+
+if __name__ == "__main__":
+    import glob, os
+    for f in glob.glob(os.path.join(os.path.dirname(__file__), "..", "assets/duels/source/user/odo/as_sent/odo_*.png")):
+        match(Image.open(f)).save(f.replace("as_sent" + os.sep, ""))

@@ -338,6 +338,54 @@ def pages(fr, how):
     return fr
 
 
+def face_only(fr, how):
+    """a fighter with nothing white on him ("_face": {"white": [colours], "skin": [colours], "pale": [colours]}): white stays inside the face (eyes,
+    teeth), everywhere else it is page: in the hook of a staff, between dreadlocks, round a leaf"""
+    p, full = np.array(fr), np.ones((3, 3))
+
+    def of(key):
+        return (p[..., 3] > 0) & (p[..., None, :3] == np.array(how[key])).all(3).any(2)
+    lab, n = ndimage.label(of("skin"))
+    if n:
+        face = np.pad(lab == np.bincount(lab.ravel())[1:].argmax() + 1, 12)
+        face = ndimage.binary_erosion(ndimage.binary_fill_holes(ndimage.binary_closing(face, full, 5)))[12:-12, 12:-12]
+    else:
+        face = np.zeros(p.shape[:2], bool)
+    for _ in range(2):
+        solid = p[..., 3] > 0
+        lab, n = ndimage.label(of("white"))
+        for i in range(1, n + 1):
+            m = lab == i
+            if face[m].mean() > 0.5:
+                continue
+            ring = ndimage.binary_dilation(m, full) & ~m
+            if m.sum() <= 2 and solid[ring].all():  # (a glint in the cloth: cloth)
+                around = p[ring][:, :3]
+                p[m, :3] = around[around.astype(int).sum(1).argsort()[len(around) // 3]]
+            else:
+                p[m] = 0
+    if "pale" in how:
+        p[face & of("pale"), :3] = how["white"][0]  # (a tooth or an eye in the shade)
+        # (the page mixed with an edge: small bits of these beside the air; a slash or an arc is bigger)
+        for _ in range(2):
+            solid = p[..., 3] > 0
+            lab, n = ndimage.label(of("pale"), full)
+            for i in range(1, n + 1):
+                m = lab == i
+                ring = ndimage.binary_dilation(m, full) & ~m
+                if m.sum() <= 9 and face[m].mean() <= 0.5:
+                    if solid[ring].all():
+                        around = p[ring][:, :3]
+                        p[m, :3] = around[around.astype(int).sum(1).argsort()[len(around) // 3]]
+                    else:
+                        p[m] = 0
+    lab, n = ndimage.label(p[..., 3] > 0, full)
+    for i in range(1, n + 1):  # (crumbs)
+        if (lab == i).sum() <= 3:
+            p[lab == i] = 0
+    return Image.fromarray(p, "RGBA")
+
+
 def crouch(frs, waist, far, carry=()):
     """"crouch": [waist row, how far, [[frame, x0, y0, x1, y1]]] = drawn standing, wanted crouched: the legs under the waist
     are pressed together and the rest comes down on them; what hangs lower than the waist (a lantern, in its box) comes down whole"""
@@ -418,6 +466,8 @@ def main(name, out=None):
                 done[anim] = [whites(fr, fix["_whites"]) for fr in done[anim]]
             if "_pages" in fix:
                 done[anim] = [pages(fr, fix["_pages"]) for fr in done[anim]]
+            if "_face" in fix:
+                done[anim] = [face_only(fr, fix["_face"]) for fr in done[anim]]
             if "crouch" in fix.get(anim, {}):
                 done[anim] = crouch(done[anim], *fix[anim]["crouch"])
     for anim, frs in done.items():

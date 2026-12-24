@@ -230,6 +230,20 @@ local function knock(model, vx, vy, stun)
 	end
 end
 
+-- dragged in: the victim travels to `to` studs in front of the attacker in PullTime. A player's machine fades a push out
+-- over its time (Main.client), a player-less body keeps its speed: twice as fast there covers the same ground
+local function pull(attacker, victim, face, to)
+	local ra, rv = rootOf(attacker), rootOf(victim)
+	local far = ra and rv and (rv.Position.X - ra.Position.X) * face - to or 0
+	if far <= 0 then
+		return false -- (already that close)
+	end
+	local speed = far / C.PullTime * (hooks.PlayerOf(victim) and 2 or 1)
+	knock(victim, -face * speed, 0, C.PullTime)
+	return true
+end
+Combat.Pull = pull
+
 function Combat.Push(model)
 	local p = st(model).Push
 	if p and os.clock() < p[2] then
@@ -470,7 +484,9 @@ local function land(attacker, victim, face, info)
 		if info.Held then
 			return -- (held for the ultimate scene: nothing pushes them)
 		end
-		if ko then -- the higher the damage, the further they fly (the stun itself stays the move's own)
+		if info.Pull and pull(attacker, victim, face, info.Pull) then
+			-- (dragged in instead of knocked away)
+		elseif ko then -- the higher the damage, the further they fly (the stun itself stays the move's own)
 			local vx, vy, fly = Knockout.Launch(info, victim:GetAttribute("Percent") or 0)
 			vs.Busy = now + math.max(info.HitStun, fly * 0.6)
 			knock(victim, face * vx, vy, fly)
