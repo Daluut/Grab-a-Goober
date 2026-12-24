@@ -22,6 +22,7 @@ local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local TitleScreen = { Playing = false, WasSeen = false }
 local C = Kit.C
+local PRESS_AFTER = 0.5 -- seconds before a key is taken
 local ui, conn, after = nil, nil, nil
 
 local function use(name, now)
@@ -109,7 +110,7 @@ function TitleScreen.Press()
 	if not TitleScreen.Playing then
 		return false
 	end
-	if os.clock() - ui.T0 >= DuelConfig.UltCine.SkipAfter then
+	if os.clock() - ui.T0 >= PRESS_AFTER then
 		UISound.Play("Confirm")
 		close()
 	end

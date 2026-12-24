@@ -17,7 +17,7 @@ code. **Nothing has been run in Roblox Studio**: that is your checklist in part 
 | 9 Tutorial | About 90 seconds. The server watches what you do. The ultimate is full the moment its step starts. | server/Lessons; shared/TutorialConfig; client/Tutorial |
 | 10 Mobile | New touch controls with a button editor, a phone layout for every screen, graphics quality, the empty JOIN button fixed. | client/TouchControls, Phone, Quality, UiCheck; shared/TouchConfig |
 | 11 Abilities | 34 different abilities and 17 ultimates, each with its own hitbox, effect and sound. | shared/Abilities; server/AbilityServer |
-| 12 Cutscenes | Title, versus, rounds, K.O. in slow motion, the ultimate scene, rank up, victory quotes. All can be skipped. | client/Cutscene, Scenes; server/UltCine |
+| 12 Cutscenes | Title, versus, rounds, K.O. in slow motion, the ultimate scene, rank up, victory quotes. None can be skipped (changed Dec 24). | client/Cutscene, Scenes; server/UltCine |
 | 13 Effects | Each kind of hit looks different; 17 weapon trails, dust, cracks, pixel damage numbers; stages react. | client/FxPool, HitFx, MoveFx; shared/FxConfig |
 | 14 New UI | **Designed only**: 12 pictures in `docs/ui/`. You asked to see them before they are built. | tools/ui_design.py |
 | 15 Battle pass, shop | Season 1 with 50 tiers and a live preview, CLAIM ALL, weekly missions, four skins, a phone shop. | server/Season, Purchases; shared/Cosmetics; client/SeasonScreen, ShopScreen |

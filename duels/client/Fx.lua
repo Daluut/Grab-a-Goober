@@ -371,7 +371,7 @@ local function stepCut(now)
 	local m = a.Model
 	local at = m.Parent and m:GetAttribute("CineAt") or 0
 	if at > 0 then
-		a.At = at -- (skipping the cut-in moves it back)
+		a.At = at
 	end
 	local t = DuelConfig.Now() - a.At
 	local gone = at == 0 and t < a.FinalAt -- broken off (someone left)

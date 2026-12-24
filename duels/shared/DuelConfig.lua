@@ -38,6 +38,7 @@ DuelConfig.Art = {
 		[9] = { Id = 121998534773551 }, -- pictures_09.png
 		[11] = { Id = 101887150096744 }, -- pictures_11.png
 		[16] = { Id = 123190414424538 }, -- pictures_16.png
+		[17] = { Id = 0 }, -- pictures_17.png, not uploaded yet: VESPER's small face shows until then
 	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
 	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded
@@ -568,7 +569,6 @@ end
 DuelConfig.UltCine = {
 	Refund = 0.5, -- of a full meter, when the opening hit misses
 	Cut = 1.5, Wind = 0.35, Pose = 0.8,
-	SkipAfter = 0.5, -- the cut-in can be skipped after this long (once every player in the match presses)
 	Gap = 2.6, -- studs between the two while it plays
 	Share = { Open = 0.2, Flurry = 0.4 },
 	Fighters = {

@@ -501,11 +501,6 @@ function Handlers.Release(player)
 	end
 end
 
--- skip the scene on screen (it ends once every player in the match has pressed)
-function Handlers.Skip(player)
-	MatchManager.Skip(player)
-end
-
 function Handlers.Ultimate(player, face)
 	local m = myBody(player)
 	if m and V.Dir(face) then

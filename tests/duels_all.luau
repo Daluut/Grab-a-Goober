@@ -2828,6 +2828,7 @@ DuelConfig.Art = {
 		[9] = { Id = 121998534773551 }, -- pictures_09.png
 		[11] = { Id = 101887150096744 }, -- pictures_11.png
 		[16] = { Id = 123190414424538 }, -- pictures_16.png
+		[17] = { Id = 0 }, -- pictures_17.png, not uploaded yet: VESPER's small face shows until then
 	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
 	-- per fighter n. A fighter switches to the new art once DuelSheet2 has them and every id here is uploaded
@@ -3358,7 +3359,6 @@ end
 DuelConfig.UltCine = {
 	Refund = 0.5, -- of a full meter, when the opening hit misses
 	Cut = 1.5, Wind = 0.35, Pose = 0.8,
-	SkipAfter = 0.5, -- the cut-in can be skipped after this long (once every player in the match presses)
 	Gap = 2.6, -- studs between the two while it plays
 	Share = { Open = 0.2, Flurry = 0.4 },
 	Fighters = {
@@ -10937,7 +10937,6 @@ function Combat.Recover(model, face)
 	return false
 end
 
-Combat.SkipCut = UltCine.SkipCut
 
 function Combat.Protect(model, seconds)
 	local s = st(model)
@@ -12799,11 +12798,6 @@ function Handlers.Release(player)
 	end
 end
 
--- skip the scene on screen (it ends once every player in the match has pressed)
-function Handlers.Skip(player)
-	MatchManager.Skip(player)
-end
-
 function Handlers.Ultimate(player, face)
 	local m = myBody(player)
 	if m and V.Dir(face) then
@@ -13544,7 +13538,7 @@ function Match:Replace(slot, model)
 	end
 end
 
--- an ultimate scene: the round clock stands still for this long (less, when its cut-in is skipped)
+-- an ultimate scene: the round clock stands still for this long
 function Match:HoldClock(seconds)
 	local st = self.st
 	if st.Phase == "fight" and st.RoundEnd then
@@ -13552,31 +13546,6 @@ function Match:HoldClock(seconds)
 		st.HeldUntil = math.max(now(), seconds > 0 and now() + seconds or (st.HeldUntil or 0) + seconds)
 		set(self, "DuelHoldUntil", st.HeldUntil)
 		set(self, "DuelRoundEnd", st.RoundEnd)
-	end
-end
-
--- the scene playing now, if it can be skipped: its name, seconds since it began, and the time it ends at
-function Match:Scene()
-	local st = self.st
-	local t = now() - (st.At or 0)
-	if st.PausedAt then
-		return nil
-	end
-	if st.Phase == "intro" and st.Round == 1 and t < R.VersusTime then
-		return "versus" .. st.At, t, R.VersusTime
-	elseif st.Phase == "intro" and st.Round == 1 and t < R.VersusTime + R.EntranceTime then
-		return "entrance" .. st.At, t - R.VersusTime, R.VersusTime + R.EntranceTime
-	elseif st.Phase == "ko" and t < R.KoTime then
-		return "ko" .. st.At, t, R.KoTime
-	end
-	return nil
-end
-
-function Match:SkipScene()
-	local scene, _, ends = self:Scene()
-	if scene then
-		self.st.At -= ends - (now() - self.st.At)
-		set(self, "DuelPhaseAt", self.st.At)
 	end
 end
 
@@ -14351,51 +14320,6 @@ function MM.Return(player)
 end
 
 -- in the middle of a match (leaving now would cost something)
--- SKIP: a scene is cut short once every player in the match has asked for it (the versus screen, the entrances,
--- the end of a round, an ultimate's cut-in), and never in its first SkipAfter seconds
-function MM.Skip(player)
-	local inst = playerInst[player]
-	local slot = inst and slotOf(inst, player)
-	if not slot then
-		return false
-	end
-	local scene, since = inst.Match:Scene()
-	local cine
-	for i = 1, size(inst) do
-		local m = bodyIn(inst, i)
-		local at = m and m:GetAttribute("CineAt") or 0
-		if at > 0 and now() - at < DuelConfig.UltCine.Cut then
-			cine, scene, since = true, "cine" .. at, now() - at
-		end
-	end
-	if not scene or since < DuelConfig.UltCine.SkipAfter then
-		return false
-	end
-	if inst.SkipScene ~= scene then
-		inst.SkipScene, inst.Skips = scene, {}
-	end
-	inst.Skips[player] = true
-	local n = 0
-	for i = 1, size(inst) do
-		local o = inst.Slots[i]
-		if o and not isCpu(o) and inst.Skips[o] then
-			n += 1
-		end
-	end
-	inst.Folder:SetAttribute("DuelSkips", n)
-	inst.Folder:SetAttribute("DuelSkipOf", humans(inst))
-	if n < humans(inst) then
-		return false
-	end
-	inst.Skips = {}
-	inst.Folder:SetAttribute("DuelSkips", 0)
-	if cine then
-		return Combat.SkipCut(inst.Folder)
-	end
-	inst.Match:SkipScene()
-	return true
-end
-
 function MM.Mid(player)
 	local inst = playerInst[player]
 	return inst ~= nil and MID[inst.Match:Phase()] == true and humans(inst) > 1 and inst or nil
@@ -18117,7 +18041,7 @@ local S = DuelConfig.Security
 local GROUPS = {
 	Attack = "Combat", Heavy = "Combat", Special = "Combat", Ultimate = "Combat", Release = "Combat", Block = "Combat", Dodge = "Combat", Throw = "Combat", Burst = "Combat", Recover = "Combat", Crouch = "Combat",
 	Queue = "Menu", QueueCpu = "Menu", PartyQueue = "Menu", Train = "Menu", VsCpu = "Menu", Arcade = "Menu", ArcadeNext = "Menu", Tutorial = "Menu",
-	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu", Skip = "Menu", SeenTitle = "Menu",
+	Leave = "Menu", Buy = "Menu", Equip = "Menu", SaveSettings = "Menu", GetProfile = "Menu", Rematch = "Menu", SeenTitle = "Menu",
 	TutorialSkip = "Menu", SaveLoadout = "Menu", UseLoadout = "Menu", Emote = "Menu", SeasonClaim = "Menu", SeasonClaimAll = "Menu", PartnerMode = "Menu", PartnerLevel = "Menu", Reset = "Menu", TrainingOption = "Menu", TrainSwap = "Menu", Board = "Menu", BoardHide = "Menu", Reroll = "Menu",
 	PartyCreate = "Menu", PartyJoin = "Menu", PartyLeave = "Menu", PartyInvite = "Menu", PartyAnswer = "Menu", PartyTeam = "Menu",
 	PartyMode = "Menu", PartyPlan = "Menu", PartyFighter = "Menu", PartyKick = "Menu", PartyStart = "Menu", PartyMap = "Menu",
@@ -18932,7 +18856,7 @@ return Sparring
 	meter comes back (UltCine.Watch).
 
 	UltCine.Watch(model, m)          an ultimate was thrown: give the refund if its opening hit misses
-	UltCine.Start(attacker, victim, face, m)   UltCine.Step()   UltCine.SkipCut(folder) (everyone pressed)
+	UltCine.Start(attacker, victim, face, m)   UltCine.Step()
 	UltCine.Stop(model)              a body is reset or gone: its scene ends here
 	Attributes the clients read: on the attacker CineAt (server time, 0 = none), CineOf (the move), CineWith (the
 	victim's Slot), CineTotal (damage so far); on both HoldX, HoldY, HoldUntil (their own machine keeps them there);
@@ -19078,28 +19002,6 @@ function UltCine.Stop(model)
 			abort(c)
 		end
 	end
-end
-
--- every player in the match asked to skip: the cut-in ends now and the flurry begins (nothing else changes)
-function UltCine.SkipCut(folder)
-	for _, c in ipairs(running) do
-		local left = c.T0 + U.Cut - os.clock()
-		if not c.Over and left > 0 and U.Cut - left >= U.SkipAfter and c.A:GetAttribute("MatchId") == folder:GetAttribute("MatchId") then
-			c.T0 -= left
-			c.A:SetAttribute("CineAt", c.A:GetAttribute("CineAt") - left)
-			for _, m in ipairs({ c.A, c.V }) do
-				m:SetAttribute("HoldUntil", m:GetAttribute("HoldUntil") - left)
-				api.St(m).Busy -= left
-			end
-			for _, m in ipairs(c.Others) do
-				api.St(m).Frozen -= left
-				m:SetAttribute("FrozenUntil", m:GetAttribute("FrozenUntil") - left)
-			end
-			clock(c, -left)
-			return true
-		end
-	end
-	return false
 end
 
 local function step(c)
@@ -26286,7 +26188,7 @@ local function stepCut(now)
 	local m = a.Model
 	local at = m.Parent and m:GetAttribute("CineAt") or 0
 	if at > 0 then
-		a.At = at -- (skipping the cut-in moves it back)
+		a.At = at
 	end
 	local t = DuelConfig.Now() - a.At
 	local gone = at == 0 and t < a.FinalAt -- broken off (someone left)
@@ -29719,8 +29621,7 @@ return MatchLink
 	All driven by the server's match attributes (see server Match), so both players see the same beats:
 	  VERSUS, ROUND n / FINAL ROUND, FIGHT!, K.O. / PERFECT / TIME / DRAW: the scenes of Scenes.lua, driven by the
 	           phase and its server time, so both players see the same frame of the same scene
-	  SKIP     after half a second: any key on the versus screen, ENTER at a K.O. or an ultimate, or the button.
-	           The server moves on once every player in the match wants it
+	           (no scene can be skipped: not by a key, not by a button, not by asking the server)
 	  STAGE    after the entrances, the arena's name card slides in from the left (name, tagline, a red cut)
 	  RESULTS  the winner's art in their victory pose, "<NAME> WINS", both players' max combo and damage,
 	           what the match paid, line by line (RewardBox), and along the bottom REMATCH / CHANGE FIGHTER / HOME
@@ -29748,7 +29649,7 @@ local Story = require(RS.Duels:WaitForChild("Story"))
 
 local MatchScreens = {}
 local C = DuelConfig.Ui
-local R, U = DuelConfig.Rounds, DuelConfig.UltCine
+local R = DuelConfig.Rounds
 local ui = {}
 local router, net
 
@@ -29792,13 +29693,6 @@ function MatchScreens.Build(hud, r, remote)
 		local right = slot == 2
 		ui.Plates[slot] = Kit.make("Frame", { Name = "Border" .. slot, BackgroundTransparency = 1, AnchorPoint = Vector2.new(right and 1 or 0, 0.5), Position = UDim2.fromScale((right and 470 or 10) / 480, 221 / 270), Size = UDim2.fromScale(196 / 480, 62 / 270), ZIndex = 52 }, ui.Scenes.Versus.Root)
 	end
-	-- how to skip, and who else still has to (every player must want it)
-	ui.Skip = Kit.make("TextButton", { Name = "Skip", Text = "", AutoButtonColor = false, Visible = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.24), Size = UDim2.fromOffset(190, 48), ZIndex = 80 }, over)
-	Kit.make("UIStroke", { Color = C.Dim, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, ui.Skip)
-	ui.SkipText = Kit.fixed(Kit.text(ui.Skip, { Name = "Label", Text = "SKIP", ZIndex = 81, Position = UDim2.fromScale(0.05, 0.35), Size = UDim2.fromScale(0.9, 0.3) }))
-	ui.Skip.Activated:Connect(function()
-		MatchScreens.Skip()
-	end)
 	-- STAGE CARD: the arena's name over the opening of round 1
 	local card = Kit.make("Frame", { Name = "StageCard", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.04, 0.2), Size = UDim2.fromScale(0.42, 0.13), ZIndex = 29 }, root)
 	Kit.make("Frame", { Name = "Back", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 29 }, card)
@@ -29978,37 +29872,6 @@ local function setArt(box, key, n, mirrored, skin)
 	FighterArt.Set(ui[key], n, skin) -- in the skin they wear
 end
 
--- WHAT CAN BE SKIPPED NOW: "versus" (also the entrances), "ko", "cine" (an ultimate's cut-in), or nil; and since when
-local function skippable(phase, t, round)
-	if phase == "intro" and round == 1 and t < R.VersusTime + R.EntranceTime then
-		return "versus", t < R.VersusTime and t or t - R.VersusTime
-	elseif phase == "ko" and t < R.KoTime then
-		return "ko", t
-	end
-	for _, m in ipairs(MatchLink.Fighters()) do
-		local at = m:GetAttribute("CineAt") or 0
-		if at > 0 and DuelConfig.Now() - at < U.Cut then
-			return "cine", DuelConfig.Now() - at
-		end
-	end
-	return nil
-end
-
--- a key was pressed (nil: the SKIP button). Any key skips the versus screen and the entrances; in the middle of a
--- fight the fingers are busy, so there it takes ENTER / BACK (or the button)
-function MatchScreens.Skip(key)
-	local phase = wsa("DuelPhase", "none")
-	local what, since = skippable(phase, DuelConfig.Now() - wsa("DuelPhaseAt", 0), wsa("DuelRound", 1))
-	if not what or since < U.SkipAfter then
-		return false
-	end
-	if key and what ~= "versus" and key ~= Enum.KeyCode.Return and key ~= Enum.KeyCode.ButtonSelect then
-		return false
-	end
-	net:FireServer("Skip") -- (the server moves everyone on together, once every player wants it)
-	return true
-end
-
 -- who stands where, for the versus screen
 local function side(slot)
 	local m = bodyIn(slot)
@@ -30052,7 +29915,6 @@ local lastPhase, lastAt, bound = nil, nil, nil
 
 local function scenes(phase, at, t, round)
 	if phase ~= lastPhase or at ~= lastAt then
-		-- (skipped ahead: the same beat, further along; anything else starts its scene from the top)
 		lastPhase, lastAt = phase, at
 	end
 	local me = Players.LocalPlayer
@@ -30149,16 +30011,6 @@ function MatchScreens.Step(now)
 	local me = Players.LocalPlayer
 	local stage, stages = me:GetAttribute("ArcadeStage") or 0, me:GetAttribute("ArcadeStages") or 0
 	scenes(phase, at, t, round)
-	-- SKIP: shown once a scene may be skipped
-	local what, since = skippable(phase, t, round)
-	local can = what ~= nil and since >= U.SkipAfter
-	ui.Skip.Visible = can
-	if can then
-		local n, of = wsa("DuelSkips", 0) or 0, wsa("DuelSkipOf", 1) or 1
-		local touch = Kit.TouchOnly()
-		ui.Skip.Position = UDim2.fromScale(0.985, what == "versus" and 0.08 or 0.24) -- (the versus screen has no bars on top: clear of the faces)
-		ui.SkipText.Text = n > 0 and (n .. " / " .. of .. " WANT TO SKIP") or (touch and "SKIP" or (what == "versus" and "ANY KEY: SKIP" or "ENTER: SKIP"))
-	end
 	-- the stage card: slides in as round 1 opens, holds, then slides back out before FIGHT!
 	local into1 = t - R.VersusTime - (R.EntranceTime or 0)
 	local cardOn = phase == "intro" and round == 1 and into1 >= 0 and into1 < R.IntroTime
@@ -31268,7 +31120,6 @@ function Menu.Init(remote)
 		end
 		if Menu.Current == "Game" then
 			local k = io.KeyCode
-			MatchScreens.Skip(k) -- any key skips the versus screen (ENTER a K.O. or an ultimate)
 			if k.Name == Input.Key("Pause") or k == Enum.KeyCode.ButtonStart or k == Enum.KeyCode.M then
 				Menu.Pause(not Menu.Paused)
 			elseif Menu.Paused and (k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB) then
@@ -41012,6 +40863,7 @@ local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local TitleScreen = { Playing = false, WasSeen = false }
 local C = Kit.C
+local PRESS_AFTER = 0.5 -- seconds before a key is taken
 local ui, conn, after = nil, nil, nil
 
 local function use(name, now)
@@ -41099,7 +40951,7 @@ function TitleScreen.Press()
 	if not TitleScreen.Playing then
 		return false
 	end
-	if os.clock() - ui.T0 >= DuelConfig.UltCine.SkipAfter then
+	if os.clock() - ui.T0 >= PRESS_AFTER then
 		UISound.Play("Confirm")
 		close()
 	end
@@ -46822,13 +46674,15 @@ E.__STEP(0.6)
 check(scr.Versus.Visible and scr.Versus.Name1.Text == winName and scr.Versus.Name1.Visible and not ms.Results.Visible, "the versus screen plays")
 check(hud.Top.Visible, "the fight HUD comes back after the results")
 check(scr.Versus.Half1.BackgroundColor3 == DuelConfig.Shop.Items[1].Color, "an equipped banner colours your half of the versus screen")
-check(scr.Skip.Visible and scr.Skip.Label.Text:find("SKIP", 1, true) ~= nil, "versus: how to skip it is on the screen")
-MatchScreens.Skip(E.Enum.KeyCode.F)
-E.__STEP(0.1)
-check(scr.Versus.Visible and scr.Skip.Label.Text == "1 / 2 WANT TO SKIP", "one player's key asks; the other still has to (" .. scr.Skip.Label.Text .. ")")
-send(p4, "Skip")
-E.__STEP(0.1)
-check(wsa("DuelPhase") == "intro" and DuelConfig.Now() - wsa("DuelPhaseAt") >= RD.VersusTime, "both players: the versus screen is over for everyone")
+check(scr:FindFirstChild("Skip") == nil and MatchScreens.Skip == nil, "versus: there is no SKIP button")
+do -- nobody can cut a scene short: not with a key, not by asking the server
+	local at0 = wsa("DuelPhaseAt")
+	send(p1, "Skip")
+	send(p4, "Skip")
+	E.__STEP(0.1)
+	check(wsa("DuelPhaseAt") == at0 and scr.Versus.Visible, "both players asking the server changes nothing: the versus screen plays on")
+	E.__STEP(math.max(0, RD.VersusTime - (DuelConfig.Now() - at0)))
+end
 E.__STEP(0.35)
 check(not scr.Versus.Visible, "and the arena is there")
 do -- ENTRANCES: after the versus screen each fighter arrives their own way, on the sprite only, before ROUND 1
@@ -49309,6 +49163,13 @@ do
 	seiryu.Id = 784
 	check(DuelConfig.Picture(6, "Bust") == 784 and DuelConfig.Picture(6, "Hurt") == 784 and DuelConfig.Picture(6, "Eyes") == 784, "...and all five once they are")
 	seiryu.Id = seiryuWas
+	local vesper = DuelConfig.Art.Pictures[17]
+	local vesperWas = vesper.Id
+	vesper.Id = 0
+	check(DuelConfig.Picture(17, "Bust") == nil, "VESPER's pictures not uploaded: the small face stays")
+	vesper.Id = 785
+	check(DuelConfig.Picture(17, "Bust") == 785 and DuelConfig.Picture(17, "Hurt") == 785 and DuelConfig.Picture(17, "Eyes") == 785, "...and all five once they are")
+	vesper.Id = vesperWas
 	local ganto = DuelConfig.Art.Pictures[3]
 	local gantoWas = ganto.Id
 	ganto.Id = 0
@@ -51895,17 +51756,14 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 		local hp3, x3 = b3:GetAttribute("Health"), b2:GetAttribute("Action")
 		Net.OnServerEvent:Fire(pa[2], "Attack", -1)
 		check(b2:GetAttribute("Action") == x3 and b3:GetAttribute("Health") == hp3, "scene: a frozen fighter cannot act")
-		-- skipping the cut-in: not in the first half second, and every player has to want it
-		Net.OnServerEvent:Fire(pa[1], "Skip")
-		check((folder:GetAttribute("DuelSkips") or 0) == 0, "scene: no skipping in the first half second")
-		E.__STEP(U.SkipAfter + 0.05)
+		-- nobody can cut it short, not even everyone together
+		E.__STEP(0.55)
 		local at0 = b1:GetAttribute("CineAt")
-		Net.OnServerEvent:Fire(pa[1], "Skip")
-		Net.OnServerEvent:Fire(pa[1], "Skip")
-		Net.OnServerEvent:Fire(pa[2], "Skip")
-		check(folder:GetAttribute("DuelSkips") == 2 and folder:GetAttribute("DuelSkipOf") == 3 and b1:GetAttribute("CineAt") == at0, "scene: two of three want to skip: it plays on")
-		Net.OnServerEvent:Fire(pa[3], "Skip")
-		check(b1:GetAttribute("CineAt") < at0 and DuelConfig.Now() - b1:GetAttribute("CineAt") >= U.Cut - 0.01 and inst.Match.st.RoundEnd < ends, "scene: all three: straight to the flurry, and the clock gets its time back")
+		for _, who in ipairs(pa) do
+			Net.OnServerEvent:Fire(who, "Skip")
+		end
+		E.__STEP(1 / 60)
+		check(b1:GetAttribute("CineAt") == at0 and inst.Match.st.RoundEnd == ends, "scene: everyone asks to skip: it plays on all the same")
 		-- the flurry cannot K.O.; only the final blow can
 		cpu:SetAttribute("Health", 3)
 		local floorHp, t = 3, 0

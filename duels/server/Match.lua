@@ -249,7 +249,7 @@ function Match:Replace(slot, model)
 	end
 end
 
--- an ultimate scene: the round clock stands still for this long (less, when its cut-in is skipped)
+-- an ultimate scene: the round clock stands still for this long
 function Match:HoldClock(seconds)
 	local st = self.st
 	if st.Phase == "fight" and st.RoundEnd then
@@ -257,31 +257,6 @@ function Match:HoldClock(seconds)
 		st.HeldUntil = math.max(now(), seconds > 0 and now() + seconds or (st.HeldUntil or 0) + seconds)
 		set(self, "DuelHoldUntil", st.HeldUntil)
 		set(self, "DuelRoundEnd", st.RoundEnd)
-	end
-end
-
--- the scene playing now, if it can be skipped: its name, seconds since it began, and the time it ends at
-function Match:Scene()
-	local st = self.st
-	local t = now() - (st.At or 0)
-	if st.PausedAt then
-		return nil
-	end
-	if st.Phase == "intro" and st.Round == 1 and t < R.VersusTime then
-		return "versus" .. st.At, t, R.VersusTime
-	elseif st.Phase == "intro" and st.Round == 1 and t < R.VersusTime + R.EntranceTime then
-		return "entrance" .. st.At, t - R.VersusTime, R.VersusTime + R.EntranceTime
-	elseif st.Phase == "ko" and t < R.KoTime then
-		return "ko" .. st.At, t, R.KoTime
-	end
-	return nil
-end
-
-function Match:SkipScene()
-	local scene, _, ends = self:Scene()
-	if scene then
-		self.st.At -= ends - (now() - self.st.At)
-		set(self, "DuelPhaseAt", self.st.At)
 	end
 end
 

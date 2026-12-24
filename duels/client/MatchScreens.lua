@@ -3,8 +3,7 @@
 	All driven by the server's match attributes (see server Match), so both players see the same beats:
 	  VERSUS, ROUND n / FINAL ROUND, FIGHT!, K.O. / PERFECT / TIME / DRAW: the scenes of Scenes.lua, driven by the
 	           phase and its server time, so both players see the same frame of the same scene
-	  SKIP     after half a second: any key on the versus screen, ENTER at a K.O. or an ultimate, or the button.
-	           The server moves on once every player in the match wants it
+	           (no scene can be skipped: not by a key, not by a button, not by asking the server)
 	  STAGE    after the entrances, the arena's name card slides in from the left (name, tagline, a red cut)
 	  RESULTS  the winner's art in their victory pose, "<NAME> WINS", both players' max combo and damage,
 	           what the match paid, line by line (RewardBox), and along the bottom REMATCH / CHANGE FIGHTER / HOME
@@ -32,7 +31,7 @@ local Story = require(RS.Duels:WaitForChild("Story"))
 
 local MatchScreens = {}
 local C = DuelConfig.Ui
-local R, U = DuelConfig.Rounds, DuelConfig.UltCine
+local R = DuelConfig.Rounds
 local ui = {}
 local router, net
 
@@ -76,13 +75,6 @@ function MatchScreens.Build(hud, r, remote)
 		local right = slot == 2
 		ui.Plates[slot] = Kit.make("Frame", { Name = "Border" .. slot, BackgroundTransparency = 1, AnchorPoint = Vector2.new(right and 1 or 0, 0.5), Position = UDim2.fromScale((right and 470 or 10) / 480, 221 / 270), Size = UDim2.fromScale(196 / 480, 62 / 270), ZIndex = 52 }, ui.Scenes.Versus.Root)
 	end
-	-- how to skip, and who else still has to (every player must want it)
-	ui.Skip = Kit.make("TextButton", { Name = "Skip", Text = "", AutoButtonColor = false, Visible = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(0.985, 0.24), Size = UDim2.fromOffset(190, 48), ZIndex = 80 }, over)
-	Kit.make("UIStroke", { Color = C.Dim, Thickness = 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, ui.Skip)
-	ui.SkipText = Kit.fixed(Kit.text(ui.Skip, { Name = "Label", Text = "SKIP", ZIndex = 81, Position = UDim2.fromScale(0.05, 0.35), Size = UDim2.fromScale(0.9, 0.3) }))
-	ui.Skip.Activated:Connect(function()
-		MatchScreens.Skip()
-	end)
 	-- STAGE CARD: the arena's name over the opening of round 1
 	local card = Kit.make("Frame", { Name = "StageCard", BackgroundTransparency = 1, Visible = false, Position = UDim2.fromScale(0.04, 0.2), Size = UDim2.fromScale(0.42, 0.13), ZIndex = 29 }, root)
 	Kit.make("Frame", { Name = "Back", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 29 }, card)
@@ -262,37 +254,6 @@ local function setArt(box, key, n, mirrored, skin)
 	FighterArt.Set(ui[key], n, skin) -- in the skin they wear
 end
 
--- WHAT CAN BE SKIPPED NOW: "versus" (also the entrances), "ko", "cine" (an ultimate's cut-in), or nil; and since when
-local function skippable(phase, t, round)
-	if phase == "intro" and round == 1 and t < R.VersusTime + R.EntranceTime then
-		return "versus", t < R.VersusTime and t or t - R.VersusTime
-	elseif phase == "ko" and t < R.KoTime then
-		return "ko", t
-	end
-	for _, m in ipairs(MatchLink.Fighters()) do
-		local at = m:GetAttribute("CineAt") or 0
-		if at > 0 and DuelConfig.Now() - at < U.Cut then
-			return "cine", DuelConfig.Now() - at
-		end
-	end
-	return nil
-end
-
--- a key was pressed (nil: the SKIP button). Any key skips the versus screen and the entrances; in the middle of a
--- fight the fingers are busy, so there it takes ENTER / BACK (or the button)
-function MatchScreens.Skip(key)
-	local phase = wsa("DuelPhase", "none")
-	local what, since = skippable(phase, DuelConfig.Now() - wsa("DuelPhaseAt", 0), wsa("DuelRound", 1))
-	if not what or since < U.SkipAfter then
-		return false
-	end
-	if key and what ~= "versus" and key ~= Enum.KeyCode.Return and key ~= Enum.KeyCode.ButtonSelect then
-		return false
-	end
-	net:FireServer("Skip") -- (the server moves everyone on together, once every player wants it)
-	return true
-end
-
 -- who stands where, for the versus screen
 local function side(slot)
 	local m = bodyIn(slot)
@@ -336,7 +297,6 @@ local lastPhase, lastAt, bound = nil, nil, nil
 
 local function scenes(phase, at, t, round)
 	if phase ~= lastPhase or at ~= lastAt then
-		-- (skipped ahead: the same beat, further along; anything else starts its scene from the top)
 		lastPhase, lastAt = phase, at
 	end
 	local me = Players.LocalPlayer
@@ -433,16 +393,6 @@ function MatchScreens.Step(now)
 	local me = Players.LocalPlayer
 	local stage, stages = me:GetAttribute("ArcadeStage") or 0, me:GetAttribute("ArcadeStages") or 0
 	scenes(phase, at, t, round)
-	-- SKIP: shown once a scene may be skipped
-	local what, since = skippable(phase, t, round)
-	local can = what ~= nil and since >= U.SkipAfter
-	ui.Skip.Visible = can
-	if can then
-		local n, of = wsa("DuelSkips", 0) or 0, wsa("DuelSkipOf", 1) or 1
-		local touch = Kit.TouchOnly()
-		ui.Skip.Position = UDim2.fromScale(0.985, what == "versus" and 0.08 or 0.24) -- (the versus screen has no bars on top: clear of the faces)
-		ui.SkipText.Text = n > 0 and (n .. " / " .. of .. " WANT TO SKIP") or (touch and "SKIP" or (what == "versus" and "ANY KEY: SKIP" or "ENTER: SKIP"))
-	end
 	-- the stage card: slides in as round 1 opens, holds, then slides back out before FIGHT!
 	local into1 = t - R.VersusTime - (R.EntranceTime or 0)
 	local cardOn = phase == "intro" and round == 1 and into1 >= 0 and into1 < R.IntroTime

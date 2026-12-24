@@ -1134,7 +1134,6 @@ function Combat.Recover(model, face)
 	return false
 end
 
-Combat.SkipCut = UltCine.SkipCut
 
 function Combat.Protect(model, seconds)
 	local s = st(model)

@@ -519,51 +519,6 @@ function MM.Return(player)
 end
 
 -- in the middle of a match (leaving now would cost something)
--- SKIP: a scene is cut short once every player in the match has asked for it (the versus screen, the entrances,
--- the end of a round, an ultimate's cut-in), and never in its first SkipAfter seconds
-function MM.Skip(player)
-	local inst = playerInst[player]
-	local slot = inst and slotOf(inst, player)
-	if not slot then
-		return false
-	end
-	local scene, since = inst.Match:Scene()
-	local cine
-	for i = 1, size(inst) do
-		local m = bodyIn(inst, i)
-		local at = m and m:GetAttribute("CineAt") or 0
-		if at > 0 and now() - at < DuelConfig.UltCine.Cut then
-			cine, scene, since = true, "cine" .. at, now() - at
-		end
-	end
-	if not scene or since < DuelConfig.UltCine.SkipAfter then
-		return false
-	end
-	if inst.SkipScene ~= scene then
-		inst.SkipScene, inst.Skips = scene, {}
-	end
-	inst.Skips[player] = true
-	local n = 0
-	for i = 1, size(inst) do
-		local o = inst.Slots[i]
-		if o and not isCpu(o) and inst.Skips[o] then
-			n += 1
-		end
-	end
-	inst.Folder:SetAttribute("DuelSkips", n)
-	inst.Folder:SetAttribute("DuelSkipOf", humans(inst))
-	if n < humans(inst) then
-		return false
-	end
-	inst.Skips = {}
-	inst.Folder:SetAttribute("DuelSkips", 0)
-	if cine then
-		return Combat.SkipCut(inst.Folder)
-	end
-	inst.Match:SkipScene()
-	return true
-end
-
 function MM.Mid(player)
 	local inst = playerInst[player]
 	return inst ~= nil and MID[inst.Match:Phase()] == true and humans(inst) > 1 and inst or nil

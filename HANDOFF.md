@@ -75,7 +75,7 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - Title: `TitleScreen.lua` (3.5 s once, then 1 s; `SeenTitle` is saved with the settings).
 - Ultimate: `duels/server/UltCine.lua` owns it (who is held, the blows, the refund); numbers in `DuelConfig.UltCine`. Unblockable, but it can be
   dodged, jumped or outranged; the flurry cannot K.O.; the round clock waits.
-- Skipping needs every human in the match (`Handlers.Skip`): any key on the versus screen, ENTER or the button in a fight.
+- No match scene can be skipped (versus, entrances, K.O., ultimates; the SKIP button and its server message were taken out Dec 24, asked for by the owner). The tutorial, the title and the boot wipe still can.
 - The slow "camera push" of the brief is a camera move onto the two fighters and closing bars, not a zoom: the camera only has whole-pixel zooms,
   and a half zoom would smear the pixel art.
 - Stand-ins: the bust and eyes are the 64 px HUD portraits, enlarged. A drawn 256 px bust per fighter would replace them (see the art report).
@@ -122,6 +122,7 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - `tools/cinematic_trailer.py`: the silent release trailer (JANUARY 1), animated from the game art, not gameplay; how to run it is in `docs/trailer/README.md`.
 
 ## YOU MUST UPLOAD / CREATE (running list)
+- **VESPER's 5 big pictures**: `assets/duels/v2/pictures_17.png` -> `DuelConfig.Art.Pictures[17].Id` (0 for now). His strips: 30 of 33 cut, not packed yet; taunt, victory and timeover still to be drawn.
 - UPLOADED, ids set: **SEIRYU's whole new look**: `assets/duels/v2/fighter_06_new_1.png` to `_new_4.png` -> `DuelConfig.Art.V2[6].New = { id1, id2, id3, id4 }` (in order), and `assets/duels/v2/pictures_06.png` (the 5 big pictures) -> `DuelConfig.Art.Pictures[6].Id`
 - PUT TOGETHER FROM DRAWN POSES (no strip of their own): SEIRYU rise, fall, land, apex, jump_start, crouch_down, crouch_idle, walkback, dash_back, block_hit, hurt_high, hurt_heavy, knockdown, defeat, downed, run_stop, grab_start, grab_connect (from the throw strip), idle (`tools/idle_life.py`). `crouch_block` was drawn nearly standing and is lowered
 - UPLOADED, ids set: **GANTO's whole new look**: `assets/duels/v2/fighter_03_new_1.png`, `_new_2.png`, `_new_3.png` -> `DuelConfig.Art.V2[3].New = { id1, id2, id3 }` (in order), and `assets/duels/v2/pictures_03.png` (his 5 big pictures) -> `DuelConfig.Art.Pictures[3].Id`.

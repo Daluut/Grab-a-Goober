@@ -2717,13 +2717,15 @@ E.__STEP(0.6)
 check(scr.Versus.Visible and scr.Versus.Name1.Text == winName and scr.Versus.Name1.Visible and not ms.Results.Visible, "the versus screen plays")
 check(hud.Top.Visible, "the fight HUD comes back after the results")
 check(scr.Versus.Half1.BackgroundColor3 == DuelConfig.Shop.Items[1].Color, "an equipped banner colours your half of the versus screen")
-check(scr.Skip.Visible and scr.Skip.Label.Text:find("SKIP", 1, true) ~= nil, "versus: how to skip it is on the screen")
-MatchScreens.Skip(E.Enum.KeyCode.F)
-E.__STEP(0.1)
-check(scr.Versus.Visible and scr.Skip.Label.Text == "1 / 2 WANT TO SKIP", "one player's key asks; the other still has to (" .. scr.Skip.Label.Text .. ")")
-send(p4, "Skip")
-E.__STEP(0.1)
-check(wsa("DuelPhase") == "intro" and DuelConfig.Now() - wsa("DuelPhaseAt") >= RD.VersusTime, "both players: the versus screen is over for everyone")
+check(scr:FindFirstChild("Skip") == nil and MatchScreens.Skip == nil, "versus: there is no SKIP button")
+do -- nobody can cut a scene short: not with a key, not by asking the server
+	local at0 = wsa("DuelPhaseAt")
+	send(p1, "Skip")
+	send(p4, "Skip")
+	E.__STEP(0.1)
+	check(wsa("DuelPhaseAt") == at0 and scr.Versus.Visible, "both players asking the server changes nothing: the versus screen plays on")
+	E.__STEP(math.max(0, RD.VersusTime - (DuelConfig.Now() - at0)))
+end
 E.__STEP(0.35)
 check(not scr.Versus.Visible, "and the arena is there")
 do -- ENTRANCES: after the versus screen each fighter arrives their own way, on the sprite only, before ROUND 1
@@ -5204,6 +5206,13 @@ do
 	seiryu.Id = 784
 	check(DuelConfig.Picture(6, "Bust") == 784 and DuelConfig.Picture(6, "Hurt") == 784 and DuelConfig.Picture(6, "Eyes") == 784, "...and all five once they are")
 	seiryu.Id = seiryuWas
+	local vesper = DuelConfig.Art.Pictures[17]
+	local vesperWas = vesper.Id
+	vesper.Id = 0
+	check(DuelConfig.Picture(17, "Bust") == nil, "VESPER's pictures not uploaded: the small face stays")
+	vesper.Id = 785
+	check(DuelConfig.Picture(17, "Bust") == 785 and DuelConfig.Picture(17, "Hurt") == 785 and DuelConfig.Picture(17, "Eyes") == 785, "...and all five once they are")
+	vesper.Id = vesperWas
 	local ganto = DuelConfig.Art.Pictures[3]
 	local gantoWas = ganto.Id
 	ganto.Id = 0
@@ -7790,17 +7799,14 @@ do -- PARTY: friends make a party (code / invite), the host starts 1V1 or 2V2; C
 		local hp3, x3 = b3:GetAttribute("Health"), b2:GetAttribute("Action")
 		Net.OnServerEvent:Fire(pa[2], "Attack", -1)
 		check(b2:GetAttribute("Action") == x3 and b3:GetAttribute("Health") == hp3, "scene: a frozen fighter cannot act")
-		-- skipping the cut-in: not in the first half second, and every player has to want it
-		Net.OnServerEvent:Fire(pa[1], "Skip")
-		check((folder:GetAttribute("DuelSkips") or 0) == 0, "scene: no skipping in the first half second")
-		E.__STEP(U.SkipAfter + 0.05)
+		-- nobody can cut it short, not even everyone together
+		E.__STEP(0.55)
 		local at0 = b1:GetAttribute("CineAt")
-		Net.OnServerEvent:Fire(pa[1], "Skip")
-		Net.OnServerEvent:Fire(pa[1], "Skip")
-		Net.OnServerEvent:Fire(pa[2], "Skip")
-		check(folder:GetAttribute("DuelSkips") == 2 and folder:GetAttribute("DuelSkipOf") == 3 and b1:GetAttribute("CineAt") == at0, "scene: two of three want to skip: it plays on")
-		Net.OnServerEvent:Fire(pa[3], "Skip")
-		check(b1:GetAttribute("CineAt") < at0 and DuelConfig.Now() - b1:GetAttribute("CineAt") >= U.Cut - 0.01 and inst.Match.st.RoundEnd < ends, "scene: all three: straight to the flurry, and the clock gets its time back")
+		for _, who in ipairs(pa) do
+			Net.OnServerEvent:Fire(who, "Skip")
+		end
+		E.__STEP(1 / 60)
+		check(b1:GetAttribute("CineAt") == at0 and inst.Match.st.RoundEnd == ends, "scene: everyone asks to skip: it plays on all the same")
 		-- the flurry cannot K.O.; only the final blow can
 		cpu:SetAttribute("Health", 3)
 		local floorHp, t = 3, 0

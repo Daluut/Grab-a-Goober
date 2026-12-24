@@ -11,7 +11,7 @@
 	meter comes back (UltCine.Watch).
 
 	UltCine.Watch(model, m)          an ultimate was thrown: give the refund if its opening hit misses
-	UltCine.Start(attacker, victim, face, m)   UltCine.Step()   UltCine.SkipCut(folder) (everyone pressed)
+	UltCine.Start(attacker, victim, face, m)   UltCine.Step()
 	UltCine.Stop(model)              a body is reset or gone: its scene ends here
 	Attributes the clients read: on the attacker CineAt (server time, 0 = none), CineOf (the move), CineWith (the
 	victim's Slot), CineTotal (damage so far); on both HoldX, HoldY, HoldUntil (their own machine keeps them there);
@@ -157,28 +157,6 @@ function UltCine.Stop(model)
 			abort(c)
 		end
 	end
-end
-
--- every player in the match asked to skip: the cut-in ends now and the flurry begins (nothing else changes)
-function UltCine.SkipCut(folder)
-	for _, c in ipairs(running) do
-		local left = c.T0 + U.Cut - os.clock()
-		if not c.Over and left > 0 and U.Cut - left >= U.SkipAfter and c.A:GetAttribute("MatchId") == folder:GetAttribute("MatchId") then
-			c.T0 -= left
-			c.A:SetAttribute("CineAt", c.A:GetAttribute("CineAt") - left)
-			for _, m in ipairs({ c.A, c.V }) do
-				m:SetAttribute("HoldUntil", m:GetAttribute("HoldUntil") - left)
-				api.St(m).Busy -= left
-			end
-			for _, m in ipairs(c.Others) do
-				api.St(m).Frozen -= left
-				m:SetAttribute("FrozenUntil", m:GetAttribute("FrozenUntil") - left)
-			end
-			clock(c, -left)
-			return true
-		end
-	end
-	return false
 end
 
 local function step(c)
