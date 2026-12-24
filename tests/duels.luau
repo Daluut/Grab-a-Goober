@@ -668,7 +668,7 @@ do -- the 8-bit wipe into the menu on boot (it replaced the opening cutscene): b
 end
 local topBar = hud:FindFirstChild("Top")
 check(topBar and topBar:FindFirstChild("Btn_PAUSE") and topBar:FindFirstChild("Portrait1") and topBar:FindFirstChild("Portrait2") and topBar:FindFirstChild("Clock"), "fight HUD: two portraits, the clock and a pause button")
-check(topBar.Portrait1.AnchorPoint.X == 0 and topBar.Portrait2.AnchorPoint.X == 1, "portraits on the far left and far right")
+check(topBar.Portrait1.AbsolutePosition.X < topBar.AbsoluteSize.X * 0.05 and topBar.Portrait2.AbsolutePosition.X + topBar.Portrait2.AbsoluteSize.X > topBar.AbsoluteSize.X * 0.95, "portraits on the far left and far right")
 check(hud:FindFirstChild("Touch") ~= nil and hud.Touch:FindFirstChild("Touch_Light"), "touch controls built (shown on touch screens)")
 do
 	local TC = env.require(cfolder.TouchControls)
@@ -699,7 +699,7 @@ do
 	Menu.Current = "Game" -- (a menu would let go of every button)
 	Input.SetEnabled(true)
 	local L = TC.Buttons.Light
-	check(L.B:FindFirstChildOfClass("UICorner") ~= nil and L.Ring and L.Icon and L.Label.Text == "LIGHT", "touch: a round LIGHT button with a ring, an icon and its name")
+	check(L.Ring and L.Icon and L.Label.Text == "LIGHT", "touch: a LIGHT button with a ring, an icon and its name")
 	local io = { UserInputType = E.Enum.UserInputType.Touch, KeyCode = E.Enum.KeyCode.Unknown, Position = E.Vector3.new(0, 0, 0) }
 	L.B.InputBegan:Fire(io)
 	E.__STEP(TouchConfig.SwipeWait + 0.05) -- (a press waits a moment for a swipe)
@@ -878,8 +878,9 @@ local function settle()
 	E.__STEP(0.6)
 end
 check(main.Visible and Menu.Current == "Main", "starts on the main menu")
-local ms = main.Stage
-local msr = main.StageRight
+local ms = main.Stage.Left
+local msr = main.Stage.Right
+local mid = main.Stage
 if DuelConfig.Art.Logo > 0 then
 	check(ms.Logo:FindFirstChild("Art") and ms.Logo.Art.Image == "rbxassetid://" .. DuelConfig.Art.Logo and ms.Logo.Art.ResampleMode == E.Enum.ResamplerMode.Pixelated, "PIXEL CLASH logo: the uploaded pixel image, crisp")
 else
@@ -899,54 +900,91 @@ do -- with no image (ID 0) the same logo is drawn in type, with a sword cut and 
 	DuelConfig.Art.Logo = keep
 end
 E.__STEP(0.3)
-for _, id in ipairs({ "Play", "Select", "Train", "Tutorial", "Shop", "Settings", "Credits" }) do
+for _, id in ipairs({ "Play", "Select", "Season", "Shop", "Boards", "Profile", "Progress", "Settings", "Tutorial", "Credits" }) do
 	check(ms.Nav:FindFirstChild("Opt_" .. id) ~= nil, "main menu option " .. id)
 end
-check(#ms.Nav.Opt_Play.Body.Icon:GetChildren() > 10, "options have pixel icons")
+check(#ms.Nav.Opt_Play.Body.Icon.Art:GetChildren() > 10, "options have pixel icons")
 local mm = Menu.Screens.Main
-check(mm.Cursor == 1 and ms.Nav.Opt_Play.Edge.Visible and ms.Nav.Opt_Play:FindFirstChild("Banner") and ms.Nav.Opt_Play:FindFirstChild("Glow"), "PLAY highlighted first: a big slanted banner with a glow")
-check(ms.Nav.Opt_Play.Size.Y.Scale > ms.Nav.Opt_Select.Size.Y.Scale * 1.5 and ms.Nav.Opt_Select.Size.Y.Scale > ms.Nav.Opt_Tutorial.Size.Y.Scale, "PLAY big, CHARACTERS / TRAINING / SHOP mid, the rest small")
+local UiT = env.require(cfolder.Theme)
+local playSlant = UiT.Slants[ms.Nav.Opt_Play.Body.Banner]
+check(mm.Cursor == 1 and playSlant.Edge == DuelConfig.Ui.Paper, "PLAY highlighted first: a slanted banner with a pale edge")
+check(ms.Nav.Opt_Play.AbsoluteSize.Y >= 2 * ms.Nav.Opt_Select.AbsoluteSize.Y and ms.Nav.Opt_Select.AbsoluteSize.X > 4 * ms.Nav.Opt_Tutorial.AbsoluteSize.X, "PLAY twice as high as the rows, the rest small icon buttons")
 mm:OnKey(E.Enum.KeyCode.S)
 E.__STEP(0.2)
-check(mm.Cursor == 2 and ms.Nav.Opt_Select.Arrow.Visible and not ms.Nav.Opt_Play.Arrow.Visible, "down moves the highlight")
+check(mm.Cursor == 2 and ms.Nav.Opt_Select:GetAttribute("Focus") == true and playSlant.Edge == DuelConfig.Ui.Ink, "down moves the highlight")
 check(UISound.Last == "Hover", "hover blip")
-check(ms.Nav.Opt_Select.Body.Position.X.Offset == 12 and ms.Nav.Opt_Select.Bar.Size.X.Scale > 0.95, "highlighted option slides 12 px right and the colour wipe fills it")
-check(ms.Nav.Opt_Select.Edge.Visible and not ms.Nav.Opt_Play.Edge.Visible and ms.Nav.Opt_Select.Bar.BackgroundTransparency < 0.5, "the highlighted row gets a lit plate with a gold edge")
-check(ms.Nav:FindFirstChild("Sep1") ~= nil and ms.Nav:FindFirstChild("Sep2") ~= nil and ms.Nav.Opt_Tutorial.Position.Y.Scale > ms.Nav.Opt_Shop.Position.Y.Scale, "menu rows come in three groups split by rules")
-check(msr.Card.Main.Text:find(DuelConfig.Roster[Menu.Chosen].Name, 1, true) ~= nil, "the YOUR MAIN card names your fighter")
-check(ms:FindFirstChild("Embers") ~= nil and ms.Hint:FindFirstChild("Key_ENTER") ~= nil, "embers drift behind the menu; the footer shows key chips")
+check(ms.Nav.Opt_Select.Rise.PaddingTop.Offset == -2 * UiT.Px() and ms.Nav.Opt_Play.Body.Position.Y.Scale == 0, "the highlighted row rises 2 UI pixels, the one before settles")
+mm:SetCursor(5)
+check(ms.Nav.Tip_Boards.Visible and ms.Nav.Tip_Boards.Label.Text == "LEADERBOARDS" and msr.Hint.Do.Text == "LEADERBOARDS", "an icon button says its name when it is chosen")
+mm:SetCursor(2)
+do -- every option stands on whole UI pixels, and nothing lies over another
+	local u, seen = UiT.U, {}
+	for _, it in ipairs(mm.Items) do
+		local p, s = it.Row.AbsolutePosition - main.Stage.AbsolutePosition, it.Row.AbsoluteSize
+		check(math.abs(p.X / u - math.floor(p.X / u + 0.5)) < 0.01 and math.abs(p.Y / u - math.floor(p.Y / u + 0.5)) < 0.01, "home: " .. it.Opt.Id .. " sits on the pixel grid")
+		for _, q in ipairs(seen) do
+			check(p.X >= q[1].X + q[2].X or q[1].X >= p.X + s.X or p.Y >= q[1].Y + q[2].Y or q[1].Y >= p.Y + s.Y, "home: no option over another")
+		end
+		table.insert(seen, { p, s })
+	end
+end
+check(mid.Mid.NamePlate.Who.Text == DuelConfig.Roster[Menu.Chosen].Name, "the plate under the big fighter names your fighter")
+check(msr.Hint:FindFirstChild("Key_ENTER") ~= nil, "the key hint is a keycap")
+Input.SetDevice("Pad")
+E.__STEP(0.05)
+check(msr.Hint.Key_ENTER.Label.Text == "A", "with a pad in hand the keycap shows its button")
+Input.SetDevice("Keys")
+E.__STEP(0.05)
 mm:OnShow()
 E.__STEP(0.03)
-local rowIn = ms.Nav.Opt_Credits.Position.X.Scale
-E.__STEP(1.2)
-check(rowIn < -0.05 and math.abs(ms.Nav.Opt_Credits.Position.X.Scale) < 1e-3 and math.abs(ms.Logo.Position.X.Scale - 0.045) < 1e-3 and math.abs(ms.Logo.Size.X.Scale - 0.44) < 1e-3, "entrance: the logo slams in, the rows slide in one after another and settle")
+local rowIn = ms.Nav.Opt_Credits.Visible
+E.__STEP(1.4)
+check(not rowIn and ms.Nav.Opt_Credits.Visible and math.abs(ms.Logo.Position.X.Scale - 16 / 640) < 1e-3 and math.abs(ms.Logo.Size.X.Scale - 220 / 640) < 1e-3, "entrance: the logo slams in, the options come one after another and settle")
 local cam0 = E.workspace.CurrentCamera.CFrame.Position.X
 E.__STEP(1)
 check(E.workspace.CurrentCamera.CFrame.Position.X ~= cam0, "menu camera pans for parallax")
-local fo = msr.Showcase.Bout.Fighter.ImageRectOffset
+local fo = mm.Hero.Label.ImageRectOffset
 local moved = false
-for _ = 1, 180 do -- (a finished bout holds its last pose for a few seconds)
+for _ = 1, 40 do
 	E.__STEP(1 / 31)
-	moved = moved or msr.Showcase.Bout.Fighter.ImageRectOffset ~= fo
+	moved = moved or mm.Hero.Label.ImageRectOffset ~= fo
 end
-check(moved, "menu fighter animates")
-check(msr.Showcase.Bout.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "nearest-neighbour scaling")
-local bout = Menu.Screens.Main.Bout
-check(msr.Showcase.Bout:FindFirstChild("Rival") ~= nil and bout.A ~= bout.B, "home screen bout: two different fighters")
-check(not msr.Showcase:FindFirstChild("Plate") and not msr.Showcase:FindFirstChild("Live") and not msr.Showcase:FindFirstChild("BoutTag") and msr.Showcase.BackgroundTransparency == 1, "menu bout: no card, no LIVE tag, no name plate")
-check(not msr.Showcase.Bout.Odds.Visible and not msr.Showcase.Bout.Hp1.Visible and not msr.Showcase.Bout.Hp2.Visible and msr.Showcase.Bout:FindFirstChild("HpPlate1") == nil, "menu bout: just the fight, no health bars or odds")
-check(ms:FindFirstChild("HeroStage") == nil and msr.Showcase.Position.X.Scale > 0.5, "main menu: no big fighter; the bout plays between the menu and the boards")
+check(moved, "your fighter stands on the home page and breathes")
+do
+	local h, fr = mm.Hero.Label, 128
+	check(h.ResampleMode == E.Enum.ResamplerMode.Pixelated and h.AbsoluteSize.Y % fr == 0 and h.AbsoluteSize.X == h.AbsoluteSize.Y, "the big fighter is drawn at a whole-number scale")
+	mid.Mid.Hero.Activated:Fire()
+	E.__STEP(0.05)
+	check(mm.Hero.Anim ~= "idle", "pressing them: their taunt")
+end
+-- nobody there: the menu slides away and a bout plays; any input brings it back
+check(not mid.Showcase.Visible, "no exhibition while somebody is there")
+mm.Touched = os.clock() - DuelConfig.UiMotion.Away - 60
+mm.Touched = -1e6
+E.__STEP(0.8)
+check(mm.Away and mid.Showcase.Visible and not ms.Visible and not msr.Visible, "after " .. DuelConfig.UiMotion.Away .. " s without a touch: the exhibition bout has the screen")
+mm:OnKey(E.Enum.KeyCode.S)
+E.__STEP(0.6)
+check(not mm.Away and ms.Visible and msr.Visible and not mid.Showcase.Visible and mm.Cursor == 2, "any input brings the menu back (and does nothing else)")
+mm.Touched = -1e6
+E.__STEP(0.8)
+local bout = mm.Bout
+check(mid.Showcase.Bout.Fighter.ResampleMode == E.Enum.ResamplerMode.Pixelated, "nearest-neighbour scaling")
+check(mid.Showcase.Bout:FindFirstChild("Rival") ~= nil and bout.A ~= bout.B, "exhibition: two different fighters")
+check(not mid.Showcase.Bout.Odds.Visible and not mid.Showcase.Bout.Hp1.Visible and mid.Showcase.Bout:FindFirstChild("HpPlate1") == nil, "exhibition: just the fight")
+mm:Wake()
+E.__STEP(0.5)
 do -- the news banner, the profile card, MENU MOTION STILL
-	local before = msr.News.Plate.Line.Text
+	local before = ms.News.Slot.Row.Line.Text
 	mm.NewsAt = (mm.NewsAt or 0) - 9
 	E.__STEP(0.1)
-	check(msr.News.Visible and msr.News.Plate.Line.Text ~= "" and msr.News.Plate.Line.Text ~= before, "the news / daily missions banner moves on to the next line")
-	check(msr.Card.FaceBox and msr.Card.LevelBadge.Level.Text:find("LV", 1, true) and msr.Card:FindFirstChild("Coins") and msr.Card:FindFirstChild("RankIcon"), "the profile card: portrait, level badge, coins, wins")
+	check(ms.News.Visible and ms.News.Slot.Row.Line.Text ~= "" and ms.News.Slot.Row.Line.Text ~= before, "the news / daily missions banner moves on to the next line")
+	check(msr.Card.FaceBox and msr.Card.Level.Text:find("LV", 1, true) and msr.Card:FindFirstChild("Coins") and msr.Card:FindFirstChild("RankIcon"), "the profile card: portrait, level badge, coins, wins")
 	local KitM = env.require(cfolder.UIKit)
 	KitM.StillMenus = true
 	mm:OnShow()
 	E.__STEP(0.05)
-	check(math.abs(ms.Logo.Size.X.Scale - 0.44) < 1e-3 and math.abs(ms.Nav.Opt_Credits.Position.X.Scale) < 1e-3 and KitM.MenuShake == nil, "MENU MOTION STILL: the menu is shown settled at once, no shake")
+	check(math.abs(ms.Logo.Size.X.Scale - 220 / 640) < 1e-3 and ms.Nav.Opt_Credits.Visible and KitM.MenuShake == nil, "MENU MOTION STILL: the menu is shown settled at once, no shake")
 	KitM.StillMenus = false
 	E.__STEP(0.05)
 end
@@ -1032,13 +1070,15 @@ end
 check(#missing == 0, "the bouts use every kind of move: " .. table.concat(missing, ", "))
 -- after the K.O.: the winner is named, then a new pair with new odds
 local a0, b0 = bout.A, bout.B
+mm.Touched = -1e6
+E.__STEP(0.8)
 bout.Sim.Winner, bout.Sim.EndAt = 1, bout.Sim.T - 2
 E.__STEP(0.1)
-check(not msr.Showcase.Bout.Call.Visible, "menu bout: no call-outs over the menu")
+check(not mid.Showcase.Bout.Call.Visible, "menu bout: no call-outs over the menu")
 bout.Sim.EndAt = bout.Sim.T - 5
 E.__STEP(0.1)
 check(bout.Sim.T < 1 and not bout.Sim.Winner, "a new pair steps in after the bout")
-local sp1 = msr.Showcase.Bout.Spark1
+local sp1 = mid.Showcase.Bout.Spark1
 check(not sp1.Visible, "no old hit spark carries over into the new bout")
 bout.Sparks[1].At = 30 -- a spark from late in an old bout (the bug: it grew and spun over the whole screen)
 E.__STEP(0.1)
@@ -1046,23 +1086,25 @@ check(not sp1.Visible, "a spark from the future never shows")
 for _, vp in ipairs({ { 1920, 1080 }, { 1366, 768 }, { 1600, 764 }, { 844, 390 } }) do
 	E.__VIEWPORT(vp[1], vp[2])
 	E.__STEP(0.05)
-	local im = vp[2] < 560 and Menu.Screens.Main.Frame.Mobile.Showcase.Bout.Fighter or msr.Showcase.Bout.Fighter
+	local im = vp[2] < 560 and Menu.Screens.Main.Frame.Mobile.Showcase.Bout.Fighter or mid.Showcase.Bout.Fighter
 	local sz, ap = im.AbsoluteSize, im.AbsolutePosition
 	local sc = sz.Y / Sheet.FrameH
 	check(sc >= 1 and sc == math.floor(sc) and sz.X == Sheet.FrameW * sc and ap.X == math.floor(ap.X) and ap.Y == math.floor(ap.Y), vp[1] .. "x" .. vp[2] .. ": exhibition fighters at a whole-number scale (" .. sc .. ")")
 end
-do -- wide phones: the menu reaches both edges (the left stage on the left edge, the card and bout on the right)
+mm:Wake()
+E.__STEP(0.5)
+do -- a wide window: the two columns move out toward its edges
 	E.__VIEWPORT(2000, 900)
 	E.__STEP(0.05)
-	local l, r = ms.AbsolutePosition.X, msr.AbsolutePosition.X + msr.AbsoluteSize.X
-	check(math.abs(l) <= 1 and math.abs(r - main.AbsoluteSize.X) <= 1 and msr.Card.AbsolutePosition.X > ms.Nav.AbsolutePosition.X + ms.Nav.AbsoluteSize.X, "wide screen: the menu stretches from edge to edge (" .. l .. " to " .. r .. ")")
+	local l = ms.Nav.Opt_Select.AbsolutePosition.X
+	local r = msr.Card.AbsolutePosition.X + msr.Card.AbsoluteSize.X
+	check(l >= 0 and l <= 24 * UiT.U and main.AbsoluteSize.X - r <= 24 * UiT.U and main.AbsoluteSize.X - r >= 0, "wide screen: the menu stretches from edge to edge (" .. l .. " to " .. r .. ")")
 end
 E.__VIEWPORT(1920, 1080)
 E.__STEP(0.05)
-check(math.abs(ms.AbsolutePosition.X - msr.AbsolutePosition.X) <= 1, "16:9: both halves of the menu share one frame")
-check(not msr.Showcase.Bout.Hp1.Visible and not msr.Showcase.Bout.Hp2.Visible, "the menu bout shows no bars")
+check(ms.AbsolutePosition.X == msr.AbsolutePosition.X, "16:9: both halves of the menu share one frame")
 -- training: pick a fighter first
-click(ms.Nav.Opt_Train)
+Menu.Go("Select", "train") -- (PLAY > TRAINING)
 settle()
 check(Menu.Current == "Select" and Menu.Screens.Select.Intent == "train", "TRAINING opens character select to pick a fighter")
 local keepChosen = Menu.Chosen
@@ -1504,7 +1546,7 @@ do
 	local before = cs.Offset
 	cs:OnKey(E.Enum.KeyCode.Down)
 	check(cs.Offset > before, "DOWN scrolls by hand")
-	check(cb:FindFirstChild("EnterScale") ~= nil and math.abs(cb.Position.Y.Scale - 0.5) < 1e-3, "panels rise into place and settle")
+	check(math.abs(cb.Position.Y.Scale - 0.5) < 1e-3 and math.abs(cb.Position.Y.Offset) <= 1, "panels rise into place and settle")
 end
 Menu.Screens.Credits:OnKey(E.Enum.KeyCode.Escape)
 check(Menu.Current == "Credits", "Esc is Roblox's own menu: it does not leave a screen (Backspace does)")
@@ -1910,18 +1952,25 @@ do
 	-- ranked is closed until the tutorial is done and level 5 is reached, and says so
 	click(pb.Btn_RANKED1V1)
 	settle()
-	check(Menu.Current == "Play" and p1.PlayerGui.DuelOver.Toast.Visible and p1.PlayerGui.DuelOver.Toast.Text:find("RANKED", 1, true) and gui:FindFirstChild("Play").Stage.Box.Feature.Info2.Text == Menu.RankedLock(), "a closed ranked mode says why: " .. p1.PlayerGui.DuelOver.Toast.Text)
+	check(Menu.Current == "Play" and p1.PlayerGui.DuelOver.Toast.Visible and p1.PlayerGui.DuelOver.Toast.Text:find("RANKED", 1, true) and gui:FindFirstChild("Play").Stage.Box.Feature.Info2.Text == Menu.RankedLock() and gui:FindFirstChild("Play").Stage.Box.Grid.Btn_RANKED1V1.Lock.Visible, "a closed ranked mode says why: " .. p1.PlayerGui.DuelOver.Toast.Text)
 	click(pb.Btn_TRAINING)
 	settle()
 	Menu.Go("Play")
 	settle()
-	check(pb.Btn_TRAINING.Last.Visible and not pb.Btn_VSCPU.Last.Visible, "the last mode you chose wears LAST PLAYED")
+	check(pb.Btn_TRAINING.Last.Visible and not pb.Btn_VSCPU.Last.Visible, "the last mode you chose wears LAST")
 	do -- the redesigned PLAY: the cursor starts on the last mode, the feature panel follows it, arrows move it
 		local ps = Menu.Screens.Play
 		local box = gui:FindFirstChild("Play").Stage.Box
 		check(Menu.PlayModes[ps.Cursor].Id == "Train" and box.Feature.ModeName.Text == "TRAINING", "PLAY opens on the mode you played last")
-		check(pb.Btn_TRAINING.Plate.EdgeLine.Thickness > pb.Btn_ARCADE.Plate.EdgeLine.Thickness and pb.Btn_TRAINING.Veil.BackgroundTransparency == 1 and pb.Btn_ARCADE.Veil.BackgroundTransparency > 0.3, "the cursor tile has a white edge, the others dim")
-		check(pb.Btn_TRAINING.Position.Y.Offset == -4, "the cursor tile rises 4 px")
+		check(pb.Btn_TRAINING.Plate.PixFrame.Up.BackgroundColor3 == DuelConfig.Ui.Paper and pb.Btn_ARCADE.Plate.PixFrame.Up.BackgroundColor3 == DuelConfig.Ui.Ink and pb.Btn_TRAINING.Plate.BackgroundColor3 ~= pb.Btn_ARCADE.Plate.BackgroundColor3, "the chosen card has a white edge and its colour, the others stay dark")
+		check(math.abs(pb.Btn_TUTORIAL.Position.Y.Scale - pb.Btn_TRAINING.Position.Y.Scale - 4 / 360) < 1e-4, "the chosen card rises 4 UI pixels")
+		do
+			local seen = {}
+			for _, m in ipairs(Menu.PlayModes) do
+				check(not seen[m.Icon], "every mode has its own icon: " .. m.Id)
+				seen[m.Icon] = true
+			end
+		end
 		check(box.Feature.Info1.Text ~= "" and box.Feature.Tags.Chip1.T.Text == "SOLO" and box.Feature.ArtBox.Art_Train.Visible, "the feature panel shows the mode's lines, tags and icon")
 		do -- the snippet window
 			local PlayS = env.require(cfolder.PlayScreen)
@@ -1959,18 +2008,18 @@ do
 			kind("Train")
 			E.__STEP(0.1)
 		end
-		check(box.Btn_LEVEL.Label.TextTransparency == 0, "CPU LEVEL is lit for a mode that uses it")
+		check(box.Feature.Btn_LEVEL.Visible and box.Feature.Btn_LEVEL.Label.Text == string.upper(Menu.CpuLevel), "CPU LEVEL is there for a mode that uses it")
 		ps:OnKey(E.Enum.KeyCode.Up)
-		check(Menu.PlayModes[ps.Cursor].Row == 2, "up moves a row up")
+		check(Menu.PlayModes[ps.Cursor].Row == 3, "up moves a row up")
 		ps:OnKey(E.Enum.KeyCode.Left)
 		ps:OnKey(E.Enum.KeyCode.Right)
 		ps:SetCursor(5)
-		check(box.Feature.ModeName.Text == "ARCADE" and box.Btn_LEVEL.Label.TextTransparency > 0.3, "ARCADE does not use the CPU level: it is dimmed")
+		check(box.Feature.ModeName.Text == "ARCADE" and not box.Feature.Btn_LEVEL.Visible, "ARCADE does not use the CPU level: it is not shown")
 		ps:OnKey(E.Enum.KeyCode.Down)
-		check(Menu.PlayModes[ps.Cursor].Row == 3, "down moves to the bottom row")
+		check(Menu.PlayModes[ps.Cursor].Row == 4, "down moves to the bottom row")
 		ps:OnKey(E.Enum.KeyCode.Right)
 		ps:SetCursor(3)
-		check(box:FindFirstChild("Hint") and box.Hint.Cap1.K.Text == "ARROWS" and box.Btn_BACK.KeyCap.K.Text == "BKSP", "PLAY: keycap hints and a BACK button")
+		check(box:FindFirstChild("Hint") and box.Hint.Cap1.Label.Text == "ARROWS" and box.Hint.Cap3.Label.Text == "BKSP" and box.Btn_BACK.Visible, "PLAY: keycap hints and a BACK button")
 		E.__VIEWPORT(844, 390)
 		E.__STEP(0.1)
 		check(not ps.Frame.Stage.Visible and ps.Frame.Mobile.Visible, "PLAY on a phone: its own page, not the big one made small")
@@ -5552,10 +5601,10 @@ do
 	-- flashes
 	check(KitC.flash(0) == 0.75 and KitC.flash(0.9) == 0.9, "REDUCE FLASHES: a full-screen flash is never more than a quarter strong")
 	-- large text
-	local probe = KitC.text(p1.PlayerGui, { Name = "A11yProbe", Text = "x" })
-	check(probe:FindFirstChild("A11yText") and probe.A11yText.MinTextSize == KitC.MinText, "LARGE TEXT: labels never shrink below " .. KitC.MinText .. " px")
+	local probe = KitC.text(p1.PlayerGui, { Name = "A11yProbe", Text = "A LONG LINE IN A SMALL BOX", Size = E.UDim2.fromOffset(70, 40) })
+	check(probe.TextSize >= KitC.MinText, "LARGE TEXT: labels never shrink below " .. KitC.MinText .. " px")
 	SettingsC.Apply({ LargeText = false })
-	check(probe:FindFirstChild("A11yText") == nil, "and back off again for labels already on screen")
+	check(probe.TextSize < KitC.MinText, "and back off again for labels already on screen")
 	probe:Destroy()
 	-- block toggle
 	InputC.Press("Block")
@@ -6664,7 +6713,7 @@ do
 	E.__STEP(0.2)
 	MenuC.Go("Main")
 	E.__STEP(1)
-	local mmNav = p1.PlayerGui.DuelMenu.Main.Stage.Nav
+	local mmNav = p1.PlayerGui.DuelMenu.Main.Stage.Left.Nav
 	click(mmNav.Opt_Progress)
 	E.__STEP(1)
 	local pbox = p1.PlayerGui.DuelMenu.Progress.Stage.Box
@@ -6804,7 +6853,7 @@ do
 	end
 	Menu.Go("Main")
 	E.__STEP(1)
-	click(p1.PlayerGui.DuelMenu.Main.Stage.Nav.Opt_Profile)
+	click(p1.PlayerGui.DuelMenu.Main.Stage.Left.Nav.Opt_Profile)
 	E.__STEP(1)
 	local pbox = p1.PlayerGui.DuelMenu.Profile.Stage.Box
 	check(p1.PlayerGui.DuelMenu.Profile.Visible and pbox.Card.Rows.Level.Value.Text == "LEVEL " .. PG.LevelOf(g1.Xp), "PROFILE shows your level")
@@ -8119,11 +8168,11 @@ do -- PARTY on screen: PLAY > PARTY, create, a friend joins, 2V2 with a CPU seat
 	Net.OnServerEvent:Fire(friend, "PartyLeave")
 	-- the home screen's party panel, and what a party is for
 	local MainC = Menu.Screens.Main
-	check(MainC.PartyHead.Text == "PLAY WITH FRIENDS", "home: no party, PLAY WITH FRIENDS")
+	check(MainC.PartyHead.Text == "PARTY" and MainC.PartyLine.Text == "INVITE" and MainC.PartyCount.Text == "1/2", "home: no party: you, a free seat and INVITE")
 	send(p1, "PartyCreate", "Nonsense")
 	E.__STEP(0.2)
 	check(PartyC.State.Plan == "Casual2" and pb.In.Btn_START.Label.Text == "FIND MATCH" and not pb.In.Btn_MODE.Visible and pb.In.Side2.Seat1.Who.Text == "RIVAL 1", "a new party is for CASUAL 2V2: one button, FIND MATCH")
-	check(MainC.PartyHead.Text == "PARTY 1/2: CASUAL 2V2", "home: the panel shows the party (" .. MainC.PartyHead.Text .. ")")
+	check(MainC.PartyHead.Text == "CASUAL 2V2" and MainC.PartyCount.Text == "1/2" and MainC.PartySlots[1].Lead.Visible, "home: the panel shows the party (" .. MainC.PartyHead.Text .. ")")
 	click(pb.In.Btn_PLANRANKED2)
 	E.__STEP(0.2)
 	check(PartyC.State.Plan == "Ranked2", "RANKED 2V2 tab")
@@ -8269,7 +8318,7 @@ do
 			E.__STEP(1.2)
 			local cut = {}
 			for _, t in ipairs(Menu.Screens[name].Frame.Mobile:GetDescendants()) do
-				if t:IsA("TextLabel") and not t.TextScaled then
+				if t:IsA("TextLabel") and t.Visible and t:GetAttribute("Pixel") then
 					local room = math.floor(t.AbsoluteSize.X / t.TextSize + 0.01)
 					for word in t.Text:gmatch(t.TextWrapped and "%S+" or "[^\n]+") do
 						if #word > room then
@@ -8293,7 +8342,7 @@ do
 		check(logo.AbsolutePosition.X >= 250 and logo.AbsolutePosition.X + logo.AbsoluteSize.X <= home.Card.AbsolutePosition.X, "phone home: Roblox's buttons grow, the logo moves clear of them and of your card")
 		GSl.TopbarInset = nil
 		E.__STEP(0.3)
-		check(home.Opt_Shop.Chip.Icon.Px.ZIndex >= home.Opt_Shop.Chip.ZIndex, "phone home: the icons are drawn over their chips")
+		check(home.Opt_Shop.Chip.Icon.Art.Px.ZIndex >= home.Opt_Shop.Chip.ZIndex, "phone home: the icons are drawn over their chips")
 		local play = Menu.Screens.Play.Frame.Mobile
 		check(play.Tile_Casual1.Shut.Visible == false and play.Tile_Train.Shut.Visible == false, "phone PLAY: only a closed ranked mode says CLOSED")
 	end
@@ -8504,7 +8553,7 @@ do
 	K.TouchOnly = touchWas
 	view(1920, 1080)
 	E.__STEP(0.3)
-	check(math.abs(pg.DuelHud.Top.Portrait1.Position.X.Scale) < 1e-6 and pg.DuelHud.Top.Ability1_1.Parent == pg.DuelHud.Top and pg.DuelHud.Top:FindFirstChildOfClass("UIAspectRatioConstraint") ~= nil, "back on a big screen the fight HUD has its own layout again")
+	check(math.abs(pg.DuelHud.Top.Portrait1.AbsolutePosition.X - 30) <= 1 and pg.DuelHud.Top.Ability1_1.Parent == pg.DuelHud.Top, "back on a big screen the fight HUD has its own layout again")
 	Menu.Busy = false
 	Menu.Go("Main")
 	E.__STEP(1)

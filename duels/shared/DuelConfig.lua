@@ -888,6 +888,7 @@ DuelConfig.Ui = { -- THE PALETTE of the pixel interface (docs/ui/README.md). Due
 	Dim = Color3.fromRGB(168, 164, 192), -- quiet type
 }
 -- each group of modes has one colour
+DuelConfig.UiPlumLight = Color3.fromRGB(122, 90, 178) -- plum where it must stand out on a dark card
 DuelConfig.UiGroups = { Casual = "Blue", Ranked = "Gold", Solo = "Red", Practice = "Plum", Friends = "Plum" }
 -- item rarities (shop, battle pass)
 DuelConfig.UiRarity = { Common = Color3.fromRGB(168, 164, 192), Rare = Color3.fromRGB(46, 110, 236), Epic = Color3.fromRGB(164, 92, 224), Legendary = Color3.fromRGB(246, 196, 72) }
@@ -900,7 +901,7 @@ DuelConfig.UiType = { Steps = { 48, 32, 24, 16, 8 }, Prose = { 8, 12 } }
 -- pictures for the frames (9-slice, assets/ui/frames): 0 = the frame drawn in code
 DuelConfig.UiArt = { Panel = 0, Raised = 0, Inset = 0, Button = 0 }
 -- how long the interface moves for (seconds): nothing keeps a press waiting longer than Block
-DuelConfig.UiMotion = { Micro = 0.08, Short = 0.15, Medium = 0.25, Long = 0.4, Still = 0.1, Wipe = 0.25, Enter = 0.25, Stagger = 0.03, Slide = 8, Press = 0.08, Block = 0.3 }
+DuelConfig.UiMotion = { Micro = 0.08, Short = 0.15, Medium = 0.25, Long = 0.4, Still = 0.1, Wipe = 0.25, Enter = 0.25, Stagger = 0.03, Slide = 8, Press = 0.08, Block = 0.3, Away = 20 } -- Away: seconds without a touch until the home page shows an exhibition bout
 -- GAME-START INTRO (StarterPlayerScripts.Duels.IntroScene): plays once when you join, before the main menu.
 -- Any key, click or tap skips it. The lines are typed one after the other; Heroes fighters flash past
 -- (picked at random each time); the logo slams in; then the menu.

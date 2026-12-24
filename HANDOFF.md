@@ -100,6 +100,14 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 - Private servers cannot be sold from inside the game: turn them on in the Creator Hub (Experience > Access).
 - Test it in Studio: ADMIN > SEASON > TEST ON, then +10000 XP and PREMIUM ON.
 
+## UI redesign, December 24 (overnight job): where it stands
+Order and state (each finished screen is one commit, pictures in `screenshots/`, choices in `DECISIONS.md`):
+- [x] Design system and kit - [x] Home - [x] Play
+- [ ] Character select (next), battle HUD 1v1, 2v2, results, pause, tutorial, invites and party, matchmaking, versus and stamps, settings,
+  shop, battle pass, rank, leaderboards, profile, report, toasts and modals, loading and title, map select, phone pass, regression pass
+How to build a screen: `Kit.canvas(stage, 640, 360)`, then `Kit.place(object, x, y, w, h)` in UI pixels. `docs/ui/mockups/` = the target.
+Not pushed yet (the owner's rule for this job).
+
 ## UI redesign (Phase 14): built
 `duels/client/Theme.lua` draws the look (slabs, boards, meters, octagons) and `DuelConfig.Ui` / `UiMotion` hold its colours and timings. A new screen gets it by using `Kit.panel` and plain TextButtons. The notes below are from the design stage.
 - The twelve designs are pictures in `docs/ui/` (principles: `docs/ui/README.md`; drawn by `tools/ui_design.py`). Built.

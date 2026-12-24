@@ -245,3 +245,5 @@ progression, extra arenas or menus until this mode is finished.
 | C183 | Five more tall videos for Dec 26 to 30 (tools/shorts/shorts2.py): an eyes quiz, before and after, a win with 1 HP, MARLO, who wins; ODO: first 11 of 33 strips saved as sent |
 | C184 | ODO: all 33 strips and 5 big pictures packed (3 sheets + pictures_04, waiting for ids). New kit: Q VINE HOOK (drags them in: a Hit's Pull), E STAFF VAULT, ultimate WORLDROOT (a tree drawn by the game). Balance: every fighter 45 to 55% |
 | C185 | ODO, MARLO, PIP, VESPER: ids of all 17 images set (new looks and big pictures are on) |
+| C184 | UI redesign: 640 x 360 pixel canvas, palette, frames, type, icons (`Theme`, `UIKit`, `Desk`); HOME rebuilt (hero, nav, news, player card, party) |
+| C185 | UI redesign: PLAY rebuilt (preview with a live bout, modes in coloured groups, cards that tell the truth: rank, clears, why closed) |

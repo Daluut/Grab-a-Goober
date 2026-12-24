@@ -10,7 +10,7 @@
 	Kit.icon(parent, name, color, props)    names: see Kit.Icons (11 x 11, three tones, an Ink outline)
 	Kit.place(o, x, y, w, h)                puts o at UI pixels inside its parent (whose size in UI pixels is its Canvas)
 	Kit.canvas(o, w, h)                     says how many UI pixels wide and high o is
-	Kit.keycap(parent, action or "ENTER", props)   a key; follows the keyboard, the pad or touch
+	Kit.keycap(parent, "ENTER", x, y, props) -> cap, width   a key at UI pixels; shows the pad's button when one is used
 	Kit.anim(duration, fn(t), done)         t eases 0 -> 1 (out-cubic); returns a handle with :Cancel()
 	Kit.step(now)                           the menu router calls this every frame
 ]]
@@ -1305,6 +1305,34 @@ function Kit.slantColor(f, color, transparency)
 	f.BackgroundColor3 = Theme.Fill(color)
 	if transparency then
 		f.BackgroundTransparency = transparency
+	end
+end
+
+-- A KEYCAP: a pale key with a dark foot, as wide as its word. ENTER / BKSP / ARROWS / a letter; with a pad in hand it shows
+-- the button that does the same (Kit.setDevice, from Input), with touch it goes away
+local PAD = { ENTER = "A", BKSP = "B", ARROWS = "D-PAD", ESC = "START", Q = "LB", E = "RB", R = "Y", L = "X", TAB = "Y" }
+local caps, device = setmetatable({}, { __mode = "k" }), "Keys"
+local function capText(cap, key)
+	cap.Label.Text = device == "Pad" and PAD[key] or key
+	cap.Visible = device ~= "Touch"
+end
+function Kit.keycap(parent, key, x, y, props)
+	local w = math.max(14, #key * 8 + 6)
+	local cap = Kit.make("Frame", { Name = "Key_" .. key:gsub("%W", ""), BackgroundColor3 = C.Paper }, parent)
+	for k, v in pairs(props or {}) do
+		cap[k] = v
+	end
+	Kit.place(cap, x, y, w, 12)
+	Theme.Frame(cap, { Kind = "Raised", Thin = true })
+	Kit.place(Kit.text(cap, { Name = "Label", Text = key, TextColor3 = C.Ink, ZIndex = cap.ZIndex + 1 }), 0, 2, w, 9)
+	caps[cap] = key
+	capText(cap, key)
+	return cap, w
+end
+function Kit.setDevice(d)
+	device = d
+	for cap, key in pairs(caps) do
+		capText(cap, key)
 	end
 end
 

@@ -304,6 +304,7 @@ function Theme.Button(b)
 		end
 		local u = px()
 		local off = b:GetAttribute("Off") == true
+		local over = over or b:GetAttribute("Focus") == true -- (the keyboard's or the pad's choice looks like the pointer's)
 		local base = off and T.Off or Theme.Fill(b.BackgroundColor3)
 		local col = down and base:Lerp(C.Ink, 0.25) or (over and base:Lerp(WHITE, 0.08) or base)
 		body.BackgroundColor3, body.BackgroundTransparency = col, see
@@ -335,6 +336,7 @@ function Theme.Button(b)
 	end
 	pcall(function()
 		b:GetAttributeChangedSignal("Off"):Connect(draw)
+		b:GetAttributeChangedSignal("Focus"):Connect(draw)
 	end)
 	if stroke then
 		stroke:GetPropertyChangedSignal("Color"):Connect(draw)

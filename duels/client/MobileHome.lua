@@ -1,7 +1,7 @@
 --[[
 	MOBILE HOME  (StarterPlayerScripts.Duels.MobileHome)   the main menu on a phone (Mobile.lua)
 	  top     the logo in the middle, clear of Roblox's buttons
-	  left    a big PLAY, under it two columns of buttons for everything else
+	  left    a big PLAY, under it three columns of buttons for everything else
 	  right   your card (level, coins, wins; tap: PROFILE), PLAY WITH FRIENDS (or your party), a live CPU bout, and the
 	          news and daily missions in turn
 	What is written there comes from MainMenu, which reads it from your profile.
@@ -41,22 +41,22 @@ local function build(P, screen, router)
 	end
 	for i, o in ipairs(MainMenu.Options) do
 		local big = i == 1
-		local b = P:Button(P.F, "Opt_" .. o.Id, nil, big and C.Red or C.Navy, function(W, H)
+		local b = P:Button(P.F, "Opt_" .. o.Id, nil, big and C.Red or C.Plum, function(W, H)
 			local w = left(W)
 			if big then
 				return 8, 66, w, 75
 			end
 			local n, gap = i - 2, 5
-			local h = (H - 146 - 4 - gap * 3) / 4
-			return 8 + n % 2 * ((w + gap) / 2), 146 + math.floor(n / 2) * (h + gap), (w - gap) / 2, h
+			local h = (H - 146 - 4 - gap * 2) / 3
+			return 8 + n % 3 * ((w + gap) / 3), 146 + math.floor(n / 3) * (h + gap), (w - gap * 2) / 3, h
 		end, press(i))
-		local chip = Kit.make("Frame", { Name = "Chip", BackgroundColor3 = C.Coal, BackgroundTransparency = big and 1 or 0, ZIndex = 2 }, b)
-		P:Put(chip, function(_, H)
-			return big and 22 or 10, big and 14 or 6, big and 48 or 36, big and 48 or H - 12
+		local chip = Kit.make("Frame", { Name = "Chip", BackgroundTransparency = 1, ZIndex = 2 }, b)
+		P:Put(chip, function(W)
+			return big and 22 or W / 2 - 15, big and 14 or 6, big and 48 or 30, big and 48 or 30
 		end)
-		Kit.icon(chip, o.Icon, big and C.Paper or C.Gold, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(big and 1 or 0.75, big and 1 or 0.75), ZIndex = 2 })
-		P:Text(b, { Name = "Label", Text = o.Label, TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2 }, big and 40 or 14, function(W, H)
-			return big and 88 or 50, 0, W - (big and 92 or 50), H
+		Kit.icon(chip, o.Icon, C.Gold, { Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), ZIndex = 2 })
+		P:Text(b, { Name = "Label", Text = o.Label, Face = big and "only" or "clean", TextColor3 = big and C.Gold or C.Paper, TextXAlignment = big and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center, ZIndex = 2 }, big and 40 or 14, function(W, H)
+			return big and 88 or 2, big and 0 or 38, W - (big and 92 or 4), big and H or H - 42
 		end)
 	end
 	local function right(y, h)
@@ -132,9 +132,9 @@ local function build(P, screen, router)
 		if now >= newsAt then
 			newsAt = now + MainMenu.NewsEvery
 			screen:NextNews()
-			says.Text = screen.NewsText.Text:gsub("%s%s+", " ")
+			says.Text = (screen.NewsText.Text .. " " .. screen.NewsPay.Text):gsub("%s%s+", " "):gsub("%s+$", "")
 			news.Visible = says.Text ~= ""
-			tag.BackgroundColor3 = screen.NewsTag.Text == "DAILY" and C.Blue or C.Red
+			tag.BackgroundColor3 = screen.NewsTagPlate.BackgroundColor3
 		end
 		if now >= tick then
 			tick = now + 0.5
@@ -145,7 +145,7 @@ local function build(P, screen, router)
 			who.Text, level.Text = screen.CardName.Text, screen.CardLevel.Text
 			coins.Text, wins.Text = screen.CardCoins.Text, (screen.CardWins.Text:gsub("%s*WINS?", "W"))
 			xp.Size = screen.CardXp.Size
-			head.Text = screen.PartyHead.Text
+			head.Text = screen.Snap and screen.PartyHead.Text .. " " .. screen.PartyCount.Text or "PLAY WITH FRIENDS"
 		end
 		bout:Step(now)
 		if not Kit.StillMenus then

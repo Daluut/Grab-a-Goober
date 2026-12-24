@@ -784,6 +784,10 @@ function Menu.Init(remote)
 		Kit.Whole(hud)
 		Kit.Whole(over)
 	end
+	Kit.setDevice(Input.Device) -- the keycaps follow what is in your hands
+	Input.OnChanged(function()
+		Kit.setDevice(Input.Device)
+	end)
 	TutorialPrompt.Build(gui, Menu, net) -- the first-visit "play the tutorial?" window over the home page
 	Phone.Watch("TutorialPrompt", gui.TutorialPrompt.Box)
 	for _, root in ipairs({ gui, over, Menu.PauseVeil, hud.Match }) do
