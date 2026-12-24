@@ -114,8 +114,8 @@ Order and state (each finished screen is one commit, pictures in `screenshots/`,
 - Fighters: BRAKKA and AUREL are done, ids set (DUELS.md C191). Fighters still on their old art: LIN, GRIMHOLD.
 - TESSHIN (15) is in (DUELS.md C197) with his new drawings on (C199).
   His late cuts use `Marks` / `Marked` (Abilities.lua): the second blow only lands on the one the first tied. A fighter's own `Wind` in `UltCine.Fighters` makes the pause before the last blow longer.
-- SIZE (C200): TESSHIN, BRAKKA, ODO, AUREL and SEIRYU were cut again 5 to 10% bigger. WAITING FOR IDS: `fighter_04_new_1` to `_3`, `fighter_05_new_1` to `_3`, `fighter_06_new_1` to `_4`, `fighter_12_new_1` to `_3`, `fighter_15_new_1` to `_3`
-  (replace the ids in `DuelConfig.Art.V2[n].New`; the old ones still show the smaller drawings, in the right places).
+- SIZE (C200): TESSHIN, BRAKKA, ODO, AUREL and SEIRYU were cut again 5 to 10% bigger. New ids are set for all but ODO.
+  WAITING FOR ONE ID: `fighter_04_new_2`. Then set `DuelConfig.Art.V2[4].New = { 133300255686194, <new_2>, 85552370651608 }`; until then ODO keeps his three old ids, so he does not change size from move to move.
 - LIN (10) is next: ONE prompt for all 38 pictures (`docs/prompts/lin_all_38.txt`, with `lin_small.png` and `style_lin.png`; the image AI refused `style_big5.png` with her), on a MAGENTA page (she wears green: the import and picture tools must learn to key it).
   Her new kit goes in WITH the art. Q PAPER CRANE (a `Shot` that flies out and comes back, may hit both ways, eats one enemy projectile; the server needs a returning shot), E BELL CORD (a short `Shot` that `Marks`,
   then she flies in to them and a palm lands), ultimate RINGING BELLS (slaps a paper charm on them, a giant bronze bell drops over them (drawn by the game, PixelFx), she strikes it, the last double palm bursts it).
