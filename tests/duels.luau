@@ -5236,9 +5236,9 @@ do
 	for _, n in ipairs({ "Btn_CPUMODE", "Btn_INFINITEMETER", "Btn_TRAININGDATA", "Btn_HITBOXES", "Btn_QUITTOMENU" }) do
 		local b = box:FindFirstChild(n)
 		check(b and b.Visible, "TRAINING pause menu: " .. n)
-		last = math.max(last, b and b.Position.Y.Scale or 0)
+		last = math.max(last, b and b.AbsolutePosition.Y + b.AbsoluteSize.Y or 0)
 	end
-	check(last < 0.98, "every row fits in the box (" .. last .. ")")
+	check(last > 0 and last <= box.AbsolutePosition.Y + box.AbsoluteSize.Y, "every row fits in the box (" .. last .. ")")
 	click(box.Btn_INFINITEMETER)
 	check(me:GetAttribute("InfMeter") == true and string.find(box.Btn_INFINITEMETER.Label.Text, "ON"), "INFINITE METER from the pause menu")
 	click(box.Btn_INFINITEMETER)

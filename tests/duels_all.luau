@@ -22247,6 +22247,7 @@ local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local Input = require(script.Parent:WaitForChild("Input"))
 local PixelFx = require(script.Parent:WaitForChild("PixelFx"))
+local RankView = require(script.Parent:WaitForChild("RankView"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local CombatHud = {}
@@ -22346,6 +22347,8 @@ local function buildSide(top, slot)
 		TextStrokeTransparency = 0,
 		TextStrokeColor3 = C.Ink,
 	})
+	-- their rank, beside the name (online, for a player who has one)
+	s.Emblem = RankView.Emblem(top, 0, { Name = "Rank" .. slot, Visible = false, ZIndex = 3 })
 	-- defence callouts (PARRY! / GUARD BREAK! / THROW! / ESCAPED! / BURST!), beside the name
 	s.CallPlate, s.CallSlant = Kit.Theme.Slant(top, { Name = "CallPlate" .. slot, Color = Kit.playerColor(slot), ZIndex = 3 })
 	s.CallPlate.Visible = false
@@ -22488,7 +22491,12 @@ function CombatHud.Build(hud)
 		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, face)
 		Kit.make("UIStroke", { Color = C.Ink, Thickness = 6 }, face)
 		Kit.fixed(name)
-		CombatHud.Partners[slot] = { Frame = f, Who = name, Fill = fill, Slant = slant, Dot = dot, Neon = neon, Face = face, Right = right }
+		-- a skull over the face of a fighter who is out
+		local skull = Kit.make("Frame", { Name = "Skull", BackgroundTransparency = 1, Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.62, 0.62), ZIndex = 9 }, face)
+		for _, q in ipairs({ { 1, 0, 6, 5, C.Paper }, { 0, 1, 8, 3, C.Paper }, { 2, 5, 4, 2, C.Paper }, { 1, 2, 2, 2, C.Ink }, { 5, 2, 2, 2, C.Ink }, { 3, 4, 1, 1, C.Ink }, { 3, 6, 1, 1, C.Ink } }) do
+			Kit.make("Frame", { Name = "Bone", BackgroundColor3 = q[5], Position = UDim2.fromScale(q[1] / 8, q[2] / 8), Size = UDim2.fromScale(q[3] / 8, q[4] / 8), ZIndex = 9 }, skull)
+		end
+		CombatHud.Partners[slot] = { Skull = skull, Frame = f, Who = name, Fill = fill, Slant = slant, Dot = dot, Neon = neon, Face = face, Right = right }
 	end
 	-- centre: timer, round pips, pause
 	local clock = softBox(top, { Name = "Clock", BackgroundTransparency = 0.08, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.02), Size = UDim2.fromScale(0.068, 0.6) })
@@ -22723,6 +22731,19 @@ local function stepSide(s, m, now, dt, tnow)
 	s.Name.Text = r and r.Name or "?"
 	s.CpuTag.Visible = m:GetAttribute("Partner") == true
 	s.Name.TextColor3 = Kit.playerColor(s.Slot) -- (the same colour as the tag and the ring under them)
+	local tier = 0
+	if MatchLink.Get("Kind", "") == "online" and not Kit.Compact() then
+		local owner = game:GetService("Players"):GetPlayerFromCharacter(m)
+		tier = owner and RankView.Decode(owner:GetAttribute((MatchLink.Get("Size", 2) or 2) > 2 and "RankTwo" or "RankOne")) or 0
+	end
+	s.Emblem.Visible = tier > 0
+	if tier > 0 then
+		RankView.Set(s.Emblem, tier)
+		local u = Kit.Theme.U
+		local x = (62 + #s.Name.Text * 8 + 5) * u
+		s.Emblem.AnchorPoint = Vector2.new(s.Right and 1 or 0, 0)
+		s.Emblem.Position, s.Emblem.Size = UDim2.new(s.Right and 1 or 0, s.Right and -x or x, 0, 4 * u), UDim2.fromOffset(14 * u, 14 * u)
+	end
 	local max = m:GetAttribute("MaxHealth") or CB.MaxHealth
 	local k = math.clamp((m:GetAttribute("Health") or max) / max, 0, 1)
 	local isKo = MatchLink.Get("DuelRules") == "Knockout"
@@ -22938,6 +22959,7 @@ function CombatHud.Step(now, dt)
 			pr.Fill.Size = UDim2.fromScale(share, 1)
 			pr.Fill.BackgroundColor3 = share > 0.5 and PX.Full or (share > 0.25 and PX.Yellow or PX.Red)
 			pr.Who.TextColor3 = down and C.Dim or C.Paper
+			pr.Skull.Visible = down
 			pr.Dot.Visible = not down and (m:GetAttribute("Meter") or 0) >= CB.MeterMax
 			pr.Slant:Draw({ { share, pr.Fill.BackgroundColor3 } })
 		end
@@ -29868,21 +29890,8 @@ function MatchScreens.Build(hud, r, remote)
 	-- (the sheets reach over Roblox's own bar at the top)
 	local dark = Kit.make("Frame", { Name = "Dark", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, Position = UDim2.fromOffset(-120, -120), Size = UDim2.new(1, 240, 1, 240), ZIndex = 31 }, res)
 	dark:SetAttribute("Raw", true)
-	local wing = Kit.make("Frame", { Name = "Wing", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -120), Size = UDim2.new(1, 0, 1, 120), ZIndex = 32 }, res)
-	ui.ResWing = {}
-	-- (whole pixels, so no row overlaps the next: seen through, that would be a line)
-	local function rows()
-		local a = wing.AbsoluteSize
-		for i, r in ipairs(ui.ResWing) do
-			local y0, y1 = math.floor((i - 1) * a.Y / 40 + 0.5), math.floor(i * a.Y / 40 + 0.5)
-			r.Position, r.Size = UDim2.fromOffset(0, y0), UDim2.fromOffset(math.floor(a.X * (0.58 - 0.215 * i / 40) + 0.5), y1 - y0)
-		end
-	end
-	wing:GetPropertyChangedSignal("AbsoluteSize"):Connect(rows)
-	for i = 1, 40 do
-		ui.ResWing[i] = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = C.Red, BackgroundTransparency = 0.5, ZIndex = 32 }, wing)
-	end
-	ui.ResRows = rows
+	local _, wing = Kit.Theme.Wing(res, { From = 0.58, To = 0.365, Color = C.Red, Transparency = 0.5, Position = UDim2.fromOffset(0, -120), Size = UDim2.new(1, 0, 1, 120), ZIndex = 32 })
+	ui.ResWing = wing
 	-- petals, falling across the whole screen (moved in Step)
 	ui.Confetti = {}
 	local confetti = Kit.make("Frame", { Name = "Confetti", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 33 }, res)
@@ -30174,9 +30183,7 @@ function MatchScreens.Step(now)
 		ui.ResBand.BackgroundColor3 = banner and banner.Color or rr.Accent
 		CosmeticFx.Banner(ui.ResBand, banner)
 		ui.ResBandS.Set(Kit.Theme.Fill(banner and banner.Color or rr.Accent))
-		for _, b in ipairs(ui.ResWing) do
-			b.BackgroundColor3 = rr.Accent:Lerp(C.Ink, 0.35)
-		end
+		ui.ResWing.Set(rr.Accent:Lerp(C.Ink, 0.35))
 		for _, b in ipairs(ui.ResBeam) do
 			b.BackgroundColor3 = rr.Accent
 		end
@@ -30192,7 +30199,6 @@ function MatchScreens.Step(now)
 			c.F.BackgroundColor3 = ({ rr.Accent, Color3.fromRGB(255, 170, 200), Color3.fromRGB(255, 222, 232) })[i % 3 + 1] -- petals, and the winner's colour
 		end
 		ui.ResAt = os.clock()
-		ui.ResRows()
 		setArt(ui.ResArt, "ResArtRec", n, false, skinOf(wm))
 		-- the winning pose, held on its last drawing (no drop back into the idle, which steps like a walk)
 		ui.ResArtRec.NoSettle = true
@@ -30395,6 +30401,7 @@ local Progression = require(RS.Duels:WaitForChild("Progression"))
 local BoardScreen = require(script.Parent:WaitForChild("BoardScreen"))
 local PartyScreen = require(script.Parent:WaitForChild("PartyScreen"))
 local Confirm = require(script.Parent:WaitForChild("Confirm"))
+local MoveList = require(script.Parent:WaitForChild("MoveList"))
 local RankView = require(script.Parent:WaitForChild("RankView"))
 local RankScreen = require(script.Parent:WaitForChild("RankScreen"))
 local ReportScreen = require(script.Parent:WaitForChild("ReportScreen"))
@@ -30707,13 +30714,15 @@ local function buildGame()
 	-- PAUSE: a dark veil and a column of buttons. The fight itself keeps running for the other player (it is
 	-- online), but your fighter stands still and no key reaches it until you resume.
 	local veil = Kit.make("Frame", { Name = "PauseMenu", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.35, Size = UDim2.fromScale(1, 1), Visible = false, ZIndex = 20 }, hud)
-	local box = Kit.panel(veil, { Name = "Box", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromScale(0.3, 0.62), ZIndex = 21 })
-	Kit.make("UIAspectRatioConstraint", { AspectRatio = 0.8 }, box)
-	box.BackgroundColor3 = Color3.fromRGB(24, 14, 20)
-	Kit.text(box, { Name = "Title", Text = "PAUSED", TextColor3 = C.Paper, ZIndex = 22, Position = UDim2.fromScale(0.1, 0.05), Size = UDim2.fromScale(0.8, 0.09) })
+	local _, wing = Kit.Theme.Wing(veil, { From = 0.5, To = 0.34, Color = C.Coal, Transparency = 0.1, Position = UDim2.fromOffset(0, -120), Size = UDim2.new(1, 0, 1, 120), ZIndex = 20 })
+	wing.Rows[1].Parent.Name = "Sheet"
+	local box = Kit.make("Frame", { Name = "Box", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 21 }, veil)
+	Kit.make("UIStroke", { Color = C.Ink, Thickness = 5 }, Kit.text(box, { Name = "Title", Text = "PAUSED", Pixel = true, TextColor3 = C.Paper, TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 22 }))
+	local moves = MoveList.Build(box)
 	local rows = {}
+	local cursor = 1
 	local function row(label, fn, only)
-		local b = plainButton(box, label, UDim2.fromScale(0.5, 0), UDim2.fromScale(0.84, 0.095), C.Navy)
+		local b = plainButton(box, label, UDim2.new(), UDim2.fromOffset(10, 10), C.Plum)
 		b.ZIndex = 22
 		for _, d in ipairs(b:GetDescendants()) do
 			if d:IsA("GuiObject") then
@@ -30722,16 +30731,13 @@ local function buildGame()
 		end
 		b.MouseEnter:Connect(function()
 			UISound.Play("Hover")
-			b.BackgroundColor3 = C.Red
-		end)
-		b.MouseLeave:Connect(function()
-			b.BackgroundColor3 = C.Navy
+			Menu.PausePoint(b)
 		end)
 		b.Activated:Connect(function()
 			UISound.Play("Select")
 			fn(b)
 		end)
-		table.insert(rows, { B = b, Only = only })
+		table.insert(rows, { B = b, Only = only, Go = fn })
 		return b
 	end
 	local modes, modeI = DuelConfig.Ai.Modes, 1
@@ -30787,6 +30793,11 @@ local function buildGame()
 		Menu.Pause(false, true)
 		Menu.Go("Settings", "controls")
 	end)
+	row("SETTINGS", function()
+		Menu.ReturnTo = "Game"
+		Menu.Pause(false, true)
+		Menu.Go("Settings")
+	end)
 	row("REPORT A PLAYER", function()
 		Menu.Pause(false, true)
 		ReportScreen.Show()
@@ -30795,23 +30806,47 @@ local function buildGame()
 		Menu.Pause(false)
 		Menu.ToHome()
 	end, "tutorial")
-	row("QUIT TO MENU", function()
+	local quit = row("QUIT TO MENU", function()
 		Menu.Pause(false)
-		Menu.ToHome()
+		Menu.ToHome() -- (asks first, with the exact cost, when leaving costs something)
 	end)
 	Menu.PauseVeil = veil
-	function Menu.LayoutPause(training)
-		local tut = Tutorial.Active
-		local shown = {}
-		for _, o in ipairs(veil:GetChildren()) do -- (the lacquer mat and studs belong to the small box, not to a phone's page)
-			if o:IsA("GuiObject") and o ~= box then
-				o.Visible = not Kit.Compact()
+	local shown = {}
+	-- the lit row (mouse, keys or pad)
+	function Menu.PausePoint(b)
+		cursor = table.find(shown, b) or 1
+		for i, o in ipairs(shown) do
+			o:SetAttribute("Focus", i == cursor and not Kit.TouchOnly() or nil)
+		end
+	end
+	function Menu.PauseKey(k)
+		local K = Enum.KeyCode
+		local step = (k == K.S or k == K.Down or k == K.DPadDown) and 1 or ((k == K.W or k == K.Up or k == K.DPadUp) and -1 or 0)
+		if step ~= 0 then
+			UISound.Play("Hover")
+			Menu.PausePoint(shown[(cursor - 1 + step) % #shown + 1])
+		elseif k == K.Return or k == K.KeypadEnter or k == K.ButtonA then
+			for _, r in ipairs(rows) do
+				if r.B == shown[cursor] then
+					UISound.Play("Select")
+					r.Go(r.B)
+					return
+				end
 			end
 		end
+	end
+	local isTraining = false
+	function Menu.LayoutPause(training) -- (nil: as it was)
+		if training ~= nil then
+			isTraining = training
+		end
+		training = isTraining
+		local tut = Tutorial.Active
+		shown = {}
 		for _, r in ipairs(rows) do
 			local show = r.Only == nil or (r.Only == "online" and MatchLink.Get("Kind", "") == "online" and ReportScreen.Any()) or (r.Only == "tutorial" and tut) or (r.Only == "training" and training)
 				or (r.Only == "partner" and training and not tut)
-			if r.B.Name == "Btn_QUITTOMENU" and tut then
+			if r.B == quit and tut then
 				show = false
 			end
 			r.B.Visible = show
@@ -30819,21 +30854,47 @@ local function buildGame()
 				table.insert(shown, r.B)
 			end
 		end
-		-- the column fits the box however many rows show (TRAINING has the most)
-		local step = math.min(0.105, 0.78 / math.max(#shown, 1))
-		for i, b in ipairs(shown) do
-			if Kit.Compact() then -- a phone: two columns of thumb-sized rows
+		quit.BackgroundColor3 = C.Red
+		quit.Label.Text = MatchLink.Get("Kind", "") == "online" and "LEAVE MATCH" or "QUIT TO MENU"
+		local phone = Kit.Compact()
+		moves.Visible = not phone
+		if phone then -- two columns of thumb-sized rows
+			for i, b in ipairs(shown) do
 				local k = Phone.Fit(b.Parent.AbsoluteSize)
 				b.Position = UDim2.new(0.5, (i % 2 == 1 and -147 or 147) * k, 0.5, (74 + math.floor((i - 1) / 2) * 54 - 180) * k)
 				b.Size = UDim2.fromOffset(282 * k, 49 * k)
 				Phone.WholeWords(b.Label, 15 * k) -- (every row's words the same size)
 				b.Label.Position, b.Label.Size = UDim2.fromScale(0.03, 0.3), UDim2.fromScale(0.94, 0.4)
-				continue
 			end
-			b.Label.Position, b.Label.Size = UDim2.fromScale(0.08, 0.25), UDim2.fromScale(0.84, 0.5)
-			b.Position = UDim2.fromScale(0.5, 0.19 + (i - 1) * step)
-			b.Size = UDim2.fromScale(0.84, math.min(0.095, step * 0.9))
+		else
+			-- a leaning column on the left, the move list on the right (UI pixels, from the middle of the screen)
+			local u = Kit.Theme.U
+			local W, H = box.AbsoluteSize.X / u, box.AbsoluteSize.Y / u
+			local function put(o, x, y, w, h)
+				o.AnchorPoint = Vector2.zero
+				o.Position, o.Size = UDim2.fromOffset(math.floor(x * u + 0.5), math.floor(y * u + 0.5)), UDim2.fromOffset(math.floor(w * u + 0.5), math.floor(h * u + 0.5))
+			end
+			put(box.Title, 32, 20, 200, 25)
+			local step = math.min(38, (H - 72) / math.max(#shown, 1))
+			for i, b in ipairs(shown) do
+				put(b, 32 - (i - 1) * step * 0.09, 58 + (i - 1) * step, 196, step - 5)
+				put(b.Label, 6, math.floor((step - 5 - 9) / 2 + 0.5), 184, 9)
+			end
+			local mx, my = W - 340, math.floor((H - 300) / 2)
+			put(moves, mx, my, 316, 300)
+			put(moves.Fighter, 12, 10, 200, 17)
+			put(moves.Well, 164, 34, 140, 140)
+			put(moves.Well.Stage, 2, 4, 136, 132)
+			put(moves.Kind, 164, 182, 140, 9)
+			put(moves.Says, 164, 196, 140, 92)
+			for i = 1, 8 do
+				local b = moves["Move" .. i]
+				put(b, 12, 34 + (i - 1) * 32, 144, 27)
+				put(b.Key, 5, 7, 34, 13)
+				put(b.MoveName, 45, 9, 96, 9)
+			end
 		end
+		Menu.PausePoint(shown[math.min(cursor, #shown)])
 	end
 	return hud
 end
@@ -30964,6 +31025,9 @@ function Menu.Pause(on, quiet)
 			if m:GetAttribute("Partner") and not m:GetAttribute("Cpu") then
 				training = true
 			end
+		end
+		if on then
+			Menu.PausePoint(nil) -- (RESUME is lit first)
 		end
 		Menu.LayoutPause(training)
 		Menu.PauseVeil.Visible = Menu.Paused
@@ -31238,6 +31302,8 @@ function Menu.Init(remote)
 				Menu.Pause(not Menu.Paused)
 			elseif Menu.Paused and (k == Enum.KeyCode.Backspace or k == Enum.KeyCode.ButtonB) then
 				Menu.Pause(false)
+			elseif Menu.Paused then
+				Menu.PauseKey(k)
 			end
 			return
 		end
@@ -31259,6 +31325,13 @@ function Menu.Init(remote)
 		if Menu.Current == "Game" then
 			MatchScreens.Step(now)
 			Tutorial.Step(now)
+			if Menu.Paused and not Kit.Compact() then
+				local mine = MatchLink.Fighter(player:GetAttribute("Slot") or 0)
+				MoveList.Step(now, mine and mine:GetAttribute("FighterId") or Menu.Chosen, mine and mine:GetAttribute("Skin") ~= "" and mine:GetAttribute("Skin") or nil)
+			end
+			-- the key line: your first two matches, then only if you want it (SETTINGS)
+			local d = Menu.Data
+			CombatHud.Keys.Visible = not CombatHud.Touch and (CombatHud.Hints or not d or (d.Wins or 0) + (d.Losses or 0) < 2)
 		end
 		Cutscene.Gui().Enabled = Menu.Current == "Game"
 		QueueBox.Step()
@@ -31287,6 +31360,9 @@ function Menu.Init(remote)
 			Kit.Insets()
 			Menu.NextPhone = now + 0.25
 			Phone.Step()
+			if Menu.Paused then
+				Menu.LayoutPause()
+			end
 			AdminPanel.Seat(Menu.Current, sc and sc.Tab)
 			if sc and sc.Frame then
 				Phone.Apply(Menu.Current, sc.Frame)
@@ -33075,6 +33151,118 @@ function MoveFx.Step(model, s, pos, view, now, shake)
 end
 
 return MoveFx
+]==],
+["MoveList"] = [==[--[[
+	MOVE LIST  (StarterPlayerScripts.Duels.MoveList)   the right half of the pause menu
+	Your fighter's eight moves with their keys, and a picture that plays the lit one over and over. It walks down the list
+	by itself; pointing at a line lights that one. Under it: what the move does and its cooldown (the server's own data).
+	MoveList.Build(parent)   MoveList.Step(now, fighterId, skin)   (once a frame while it shows)
+]]
+local RS = game:GetService("ReplicatedStorage")
+local DuelConfig = require(RS:WaitForChild("Duels"):WaitForChild("DuelConfig"))
+local Moves = require(RS.Duels:WaitForChild("Moves"))
+local Kit = require(script.Parent:WaitForChild("UIKit"))
+local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
+local Input = require(script.Parent:WaitForChild("Input"))
+
+local MoveList = { At = 1 }
+local C = DuelConfig.Ui
+local STAY = 2.4 -- seconds on one move before the next
+local ui
+
+-- the lines: the key's action, the name (nil = the fighter's own), what is said, the animations played
+local ROWS = {
+	{ "Light", "LIGHT ATTACK", "Quick hits. Press again to chain three.", { "move:J1", "move:J2", "move:J3" } },
+	{ "Heavy", "HEAVY ATTACK", "Slow and strong. Hold UP to launch, DOWN to sweep.", { "move:Heavy" } },
+	{ "Grab", "GRAB", "Goes through a block.", { "grab_start", "grab_connect" } },
+	{ "Block", "BLOCK", "Hold it. Press it just in time for a perfect block.", { "block_hold" } },
+	{ "Dodge", "DASH", "Slip past an attack.", { "dodge_forward" } },
+	{ "Ability1", 1 }, { "Ability2", 2 }, { "Ultimate", 3 },
+}
+
+function MoveList.Build(parent)
+	ui = { Rows = {} }
+	local box = Kit.panel(parent, { Name = "Moves", ZIndex = 22 })
+	ui.Box = box
+	ui.Name = Kit.text(box, { Name = "Fighter", Text = "", ZIndex = 24, TextXAlignment = Enum.TextXAlignment.Left })
+	local well = Kit.panel(box, { Name = "Well", Kind = "Inset", ClipsDescendants = true, ZIndex = 23 })
+	ui.Stage = Kit.make("Frame", { Name = "Stage", BackgroundTransparency = 1, ZIndex = 24 }, well)
+	ui.Kind = Kit.text(box, { Name = "Kind", Text = "", TextColor3 = C.Gold, ZIndex = 24, TextXAlignment = Enum.TextXAlignment.Left })
+	ui.Says = Kit.prose(box, { Name = "Says", Text = "", TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 24 })
+	for i, def in ipairs(ROWS) do
+		local b = Kit.make("TextButton", { Name = "Move" .. i, Text = "", AutoButtonColor = false, Selectable = false, BackgroundColor3 = C.Plum, ZIndex = 23 }, box)
+		b:SetAttribute("NoSkin", true)
+		local frame = Kit.Theme.Frame(b, { Kind = "Raised", Thin = true })
+		local cap = Kit.make("Frame", { Name = "Key", BackgroundColor3 = C.Paper, ZIndex = 24 }, b)
+		Kit.Theme.Frame(cap, { Kind = "Raised", Thin = true })
+		ui.Rows[i] = { B = b, Frame = frame, Def = def,
+			Key = Kit.text(cap, { Name = "Label", Text = "", TextColor3 = C.Ink, ZIndex = 25, Position = UDim2.fromScale(0, 0.18), Size = UDim2.fromScale(1, 0.72) }),
+			Name = Kit.text(b, { Name = "MoveName", Text = "", TextColor3 = i == 8 and C.Gold or C.Paper, ZIndex = 24, TextXAlignment = Enum.TextXAlignment.Left }) }
+		local function point()
+			MoveList.At, ui.Until, ui.Drawn = i, os.clock() + STAY * 2, nil
+		end
+		b.MouseEnter:Connect(point)
+		b.Activated:Connect(point)
+	end
+	return box
+end
+
+local function show(i, n)
+	local def = ROWS[i]
+	local list, kind, says = def[4], "", def[3]
+	if type(def[2]) == "number" then
+		local id = Moves.Special(n, def[2])
+		local mv = Moves.Get(id) or {}
+		local _, k = Moves.Icon(id)
+		kind = mv.Cooldown and string.format("%s  %ss", k, tostring(mv.Cooldown)) or k
+		says = mv.Text and mv.Text .. "." or ""
+		list = def[2] == 3 and { "ult_start", "ult_loop", "ult_end" } or { "move:" .. id }
+		if def[2] ~= 3 and Moves.Start(id) ~= id then
+			table.insert(list, 1, "move:" .. Moves.Start(id))
+		end
+	end
+	ui.Kind.Text, ui.Says.Text = kind, says or ""
+	for k, r in ipairs(ui.Rows) do
+		r.Frame.SetEdge(k == i and C.Paper or C.Ink)
+		r.B.BackgroundColor3 = k == i and C.UiPlumLight or C.Plum
+	end
+	if FighterArt.V2(n) then
+		FighterArt.Play(ui.Art, table.unpack(list))
+	end
+end
+
+function MoveList.Step(now, n, skin)
+	if not ui or not n then
+		return
+	end
+	if ui.Id ~= n or ui.Skin ~= skin then
+		ui.Id, ui.Skin, ui.Drawn, ui.Until = n, skin, nil, now + STAY
+		MoveList.At = 1
+		if not ui.Art then
+			ui.Art = FighterArt.Sprite(ui.Stage, n, { Name = "Art", ZIndex = 25, Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromScale(1, 1) }, nil, false)
+		end
+		FighterArt.Set(ui.Art, n, skin)
+		ui.Name.Text = DuelConfig.Roster[n].Name
+	end
+	for _, r in ipairs(ui.Rows) do
+		r.Key.Text = Input.Label(r.Def[1])
+		local own = r.Def[2]
+		if type(own) == "number" then
+			local kit = DuelConfig.Roster[n].Kit
+			own = own == 1 and kit.S1Name or own == 2 and kit.S2Name or kit.Ult
+		end
+		r.Name.Text = string.upper(own)
+	end
+	if now >= (ui.Until or 0) then
+		MoveList.At, ui.Until, ui.Drawn = MoveList.At % #ROWS + 1, now + STAY, nil
+	end
+	if ui.Drawn ~= MoveList.At then
+		ui.Drawn = MoveList.At
+		show(MoveList.At, n)
+	end
+end
+
+return MoveList
 ]==],
 ["PartyScreen"] = [==[--[[
 	PARTY SCREEN  (StarterPlayerScripts.Duels.PartyScreen)   play with friends: 1V1 or 2V2  (PLAY > PARTY)
@@ -40855,6 +41043,31 @@ function Theme.Slant(parent, o)
 	Theme.Slants[f] = s
 	follow(f, draw)
 	draw()
+	return f, s
+end
+-- a big sheet of colour on the left with a slanted edge, in steps (results, pause). From, To = its width at the top and
+-- at the foot (shares of the parent). Whole pixels: rows that overlap would show as lines where it is seen through
+function Theme.Wing(parent, o)
+	local n = o.Rows or 40
+	local f = make("Frame", { Name = o.Name or "Wing", BackgroundTransparency = 1, Position = o.Position or UDim2.new(), Size = o.Size or UDim2.fromScale(1, 1), ZIndex = o.ZIndex }, parent)
+	local s = { Rows = {} }
+	for i = 1, n do
+		s.Rows[i] = make("Frame", { Name = "Row" .. i, BackgroundColor3 = o.Color or C.Ink, BackgroundTransparency = o.Transparency or 0, ZIndex = o.ZIndex }, f)
+	end
+	function s.Draw()
+		local a = f.AbsoluteSize
+		for i, r in ipairs(s.Rows) do
+			local y0, y1 = math.floor((i - 1) * a.Y / n + 0.5), math.floor(i * a.Y / n + 0.5)
+			r.Position, r.Size = UDim2.fromOffset(0, y0), UDim2.fromOffset(math.floor(a.X * (o.From + (o.To - o.From) * i / n) + 0.5), y1 - y0)
+		end
+	end
+	function s.Set(color)
+		for _, r in ipairs(s.Rows) do
+			r.BackgroundColor3 = color
+		end
+	end
+	follow(f, s.Draw)
+	s.Draw()
 	return f, s
 end
 Theme.Slants = setmetatable({}, { __mode = "k" })
@@ -49860,9 +50073,9 @@ do
 	for _, n in ipairs({ "Btn_CPUMODE", "Btn_INFINITEMETER", "Btn_TRAININGDATA", "Btn_HITBOXES", "Btn_QUITTOMENU" }) do
 		local b = box:FindFirstChild(n)
 		check(b and b.Visible, "TRAINING pause menu: " .. n)
-		last = math.max(last, b and b.Position.Y.Scale or 0)
+		last = math.max(last, b and b.AbsolutePosition.Y + b.AbsoluteSize.Y or 0)
 	end
-	check(last < 0.98, "every row fits in the box (" .. last .. ")")
+	check(last > 0 and last <= box.AbsolutePosition.Y + box.AbsoluteSize.Y, "every row fits in the box (" .. last .. ")")
 	click(box.Btn_INFINITEMETER)
 	check(me:GetAttribute("InfMeter") == true and string.find(box.Btn_INFINITEMETER.Label.Text, "ON"), "INFINITE METER from the pause menu")
 	click(box.Btn_INFINITEMETER)

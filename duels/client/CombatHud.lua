@@ -27,6 +27,7 @@ local Kit = require(script.Parent:WaitForChild("UIKit"))
 local FighterArt = require(script.Parent:WaitForChild("FighterArt"))
 local Input = require(script.Parent:WaitForChild("Input"))
 local PixelFx = require(script.Parent:WaitForChild("PixelFx"))
+local RankView = require(script.Parent:WaitForChild("RankView"))
 local UISound = require(script.Parent:WaitForChild("UISound"))
 
 local CombatHud = {}
@@ -126,6 +127,8 @@ local function buildSide(top, slot)
 		TextStrokeTransparency = 0,
 		TextStrokeColor3 = C.Ink,
 	})
+	-- their rank, beside the name (online, for a player who has one)
+	s.Emblem = RankView.Emblem(top, 0, { Name = "Rank" .. slot, Visible = false, ZIndex = 3 })
 	-- defence callouts (PARRY! / GUARD BREAK! / THROW! / ESCAPED! / BURST!), beside the name
 	s.CallPlate, s.CallSlant = Kit.Theme.Slant(top, { Name = "CallPlate" .. slot, Color = Kit.playerColor(slot), ZIndex = 3 })
 	s.CallPlate.Visible = false
@@ -268,7 +271,12 @@ function CombatHud.Build(hud)
 		Kit.make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height }, face)
 		Kit.make("UIStroke", { Color = C.Ink, Thickness = 6 }, face)
 		Kit.fixed(name)
-		CombatHud.Partners[slot] = { Frame = f, Who = name, Fill = fill, Slant = slant, Dot = dot, Neon = neon, Face = face, Right = right }
+		-- a skull over the face of a fighter who is out
+		local skull = Kit.make("Frame", { Name = "Skull", BackgroundTransparency = 1, Visible = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.62, 0.62), ZIndex = 9 }, face)
+		for _, q in ipairs({ { 1, 0, 6, 5, C.Paper }, { 0, 1, 8, 3, C.Paper }, { 2, 5, 4, 2, C.Paper }, { 1, 2, 2, 2, C.Ink }, { 5, 2, 2, 2, C.Ink }, { 3, 4, 1, 1, C.Ink }, { 3, 6, 1, 1, C.Ink } }) do
+			Kit.make("Frame", { Name = "Bone", BackgroundColor3 = q[5], Position = UDim2.fromScale(q[1] / 8, q[2] / 8), Size = UDim2.fromScale(q[3] / 8, q[4] / 8), ZIndex = 9 }, skull)
+		end
+		CombatHud.Partners[slot] = { Skull = skull, Frame = f, Who = name, Fill = fill, Slant = slant, Dot = dot, Neon = neon, Face = face, Right = right }
 	end
 	-- centre: timer, round pips, pause
 	local clock = softBox(top, { Name = "Clock", BackgroundTransparency = 0.08, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.02), Size = UDim2.fromScale(0.068, 0.6) })
@@ -503,6 +511,19 @@ local function stepSide(s, m, now, dt, tnow)
 	s.Name.Text = r and r.Name or "?"
 	s.CpuTag.Visible = m:GetAttribute("Partner") == true
 	s.Name.TextColor3 = Kit.playerColor(s.Slot) -- (the same colour as the tag and the ring under them)
+	local tier = 0
+	if MatchLink.Get("Kind", "") == "online" and not Kit.Compact() then
+		local owner = game:GetService("Players"):GetPlayerFromCharacter(m)
+		tier = owner and RankView.Decode(owner:GetAttribute((MatchLink.Get("Size", 2) or 2) > 2 and "RankTwo" or "RankOne")) or 0
+	end
+	s.Emblem.Visible = tier > 0
+	if tier > 0 then
+		RankView.Set(s.Emblem, tier)
+		local u = Kit.Theme.U
+		local x = (62 + #s.Name.Text * 8 + 5) * u
+		s.Emblem.AnchorPoint = Vector2.new(s.Right and 1 or 0, 0)
+		s.Emblem.Position, s.Emblem.Size = UDim2.new(s.Right and 1 or 0, s.Right and -x or x, 0, 4 * u), UDim2.fromOffset(14 * u, 14 * u)
+	end
 	local max = m:GetAttribute("MaxHealth") or CB.MaxHealth
 	local k = math.clamp((m:GetAttribute("Health") or max) / max, 0, 1)
 	local isKo = MatchLink.Get("DuelRules") == "Knockout"
@@ -718,6 +739,7 @@ function CombatHud.Step(now, dt)
 			pr.Fill.Size = UDim2.fromScale(share, 1)
 			pr.Fill.BackgroundColor3 = share > 0.5 and PX.Full or (share > 0.25 and PX.Yellow or PX.Red)
 			pr.Who.TextColor3 = down and C.Dim or C.Paper
+			pr.Skull.Visible = down
 			pr.Dot.Visible = not down and (m:GetAttribute("Meter") or 0) >= CB.MeterMax
 			pr.Slant:Draw({ { share, pr.Fill.BackgroundColor3 } })
 		end

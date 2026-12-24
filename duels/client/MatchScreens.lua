@@ -95,21 +95,8 @@ function MatchScreens.Build(hud, r, remote)
 	-- (the sheets reach over Roblox's own bar at the top)
 	local dark = Kit.make("Frame", { Name = "Dark", BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, Position = UDim2.fromOffset(-120, -120), Size = UDim2.new(1, 240, 1, 240), ZIndex = 31 }, res)
 	dark:SetAttribute("Raw", true)
-	local wing = Kit.make("Frame", { Name = "Wing", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, -120), Size = UDim2.new(1, 0, 1, 120), ZIndex = 32 }, res)
-	ui.ResWing = {}
-	-- (whole pixels, so no row overlaps the next: seen through, that would be a line)
-	local function rows()
-		local a = wing.AbsoluteSize
-		for i, r in ipairs(ui.ResWing) do
-			local y0, y1 = math.floor((i - 1) * a.Y / 40 + 0.5), math.floor(i * a.Y / 40 + 0.5)
-			r.Position, r.Size = UDim2.fromOffset(0, y0), UDim2.fromOffset(math.floor(a.X * (0.58 - 0.215 * i / 40) + 0.5), y1 - y0)
-		end
-	end
-	wing:GetPropertyChangedSignal("AbsoluteSize"):Connect(rows)
-	for i = 1, 40 do
-		ui.ResWing[i] = Kit.make("Frame", { Name = "Row" .. i, BackgroundColor3 = C.Red, BackgroundTransparency = 0.5, ZIndex = 32 }, wing)
-	end
-	ui.ResRows = rows
+	local _, wing = Kit.Theme.Wing(res, { From = 0.58, To = 0.365, Color = C.Red, Transparency = 0.5, Position = UDim2.fromOffset(0, -120), Size = UDim2.new(1, 0, 1, 120), ZIndex = 32 })
+	ui.ResWing = wing
 	-- petals, falling across the whole screen (moved in Step)
 	ui.Confetti = {}
 	local confetti = Kit.make("Frame", { Name = "Confetti", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 33 }, res)
@@ -401,9 +388,7 @@ function MatchScreens.Step(now)
 		ui.ResBand.BackgroundColor3 = banner and banner.Color or rr.Accent
 		CosmeticFx.Banner(ui.ResBand, banner)
 		ui.ResBandS.Set(Kit.Theme.Fill(banner and banner.Color or rr.Accent))
-		for _, b in ipairs(ui.ResWing) do
-			b.BackgroundColor3 = rr.Accent:Lerp(C.Ink, 0.35)
-		end
+		ui.ResWing.Set(rr.Accent:Lerp(C.Ink, 0.35))
 		for _, b in ipairs(ui.ResBeam) do
 			b.BackgroundColor3 = rr.Accent
 		end
@@ -419,7 +404,6 @@ function MatchScreens.Step(now)
 			c.F.BackgroundColor3 = ({ rr.Accent, Color3.fromRGB(255, 170, 200), Color3.fromRGB(255, 222, 232) })[i % 3 + 1] -- petals, and the winner's colour
 		end
 		ui.ResAt = os.clock()
-		ui.ResRows()
 		setArt(ui.ResArt, "ResArtRec", n, false, skinOf(wm))
 		-- the winning pose, held on its last drawing (no drop back into the idle, which steps like a walk)
 		ui.ResArtRec.NoSettle = true

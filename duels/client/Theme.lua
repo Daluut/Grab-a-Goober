@@ -265,6 +265,31 @@ function Theme.Slant(parent, o)
 	draw()
 	return f, s
 end
+-- a big sheet of colour on the left with a slanted edge, in steps (results, pause). From, To = its width at the top and
+-- at the foot (shares of the parent). Whole pixels: rows that overlap would show as lines where it is seen through
+function Theme.Wing(parent, o)
+	local n = o.Rows or 40
+	local f = make("Frame", { Name = o.Name or "Wing", BackgroundTransparency = 1, Position = o.Position or UDim2.new(), Size = o.Size or UDim2.fromScale(1, 1), ZIndex = o.ZIndex }, parent)
+	local s = { Rows = {} }
+	for i = 1, n do
+		s.Rows[i] = make("Frame", { Name = "Row" .. i, BackgroundColor3 = o.Color or C.Ink, BackgroundTransparency = o.Transparency or 0, ZIndex = o.ZIndex }, f)
+	end
+	function s.Draw()
+		local a = f.AbsoluteSize
+		for i, r in ipairs(s.Rows) do
+			local y0, y1 = math.floor((i - 1) * a.Y / n + 0.5), math.floor(i * a.Y / n + 0.5)
+			r.Position, r.Size = UDim2.fromOffset(0, y0), UDim2.fromOffset(math.floor(a.X * (o.From + (o.To - o.From) * i / n) + 0.5), y1 - y0)
+		end
+	end
+	function s.Set(color)
+		for _, r in ipairs(s.Rows) do
+			r.BackgroundColor3 = color
+		end
+	end
+	follow(f, s.Draw)
+	s.Draw()
+	return f, s
+end
 Theme.Slants = setmetatable({}, { __mode = "k" })
 
 -- A BUTTON ------------------------------------------------------------------------------------------------
