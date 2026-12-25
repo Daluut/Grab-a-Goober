@@ -3168,7 +3168,7 @@ DuelConfig.Art = {
 		[6] = { Id = 111123654756949 }, -- pictures_06.png
 		[8] = { Id = 75588954933303 }, -- pictures_08.png
 		[9] = { Id = 121998534773551 }, -- pictures_09.png
-		[10] = { Id = 0 }, -- pictures_10.png (0 = not uploaded yet)
+		[10] = { Id = 137049175022446 }, -- pictures_10.png
 		[11] = { Id = 101887150096744 }, -- pictures_11.png
 		[16] = { Id = 123190414424538 }, -- pictures_16.png
 		[13] = { Id = 131245076898404 }, -- pictures_13.png
@@ -3177,7 +3177,7 @@ DuelConfig.Art = {
 		[17] = { Id = 116419239576426 }, -- pictures_17.png
 		[5] = { Id = 96961867586274 }, -- pictures_05.png
 		[12] = { Id = 90272992098934 }, -- pictures_12.png
-		[14] = { Id = 0 }, -- pictures_14.png (0 = not uploaded yet)
+		[14] = { Id = 115358035792911 }, -- pictures_14.png
 		[15] = { Id = 124220682010876 }, -- pictures_15.png
 	},
 	-- NEW fighter art (ART_SPEC.md, tools/duel_fighters_v2.py prints these): V2[n] = { Sheets = { id, id, ... } }
@@ -3199,12 +3199,12 @@ DuelConfig.Art = {
 		[8] = { Sheets = { 85091594022058 }, New = { 131116822906916, 138300178477309, 106386154043752, 72042929718304, 97205549335236 } }, -- fighter_08_1.png; New: fighter_08_new_1.png ...
 		-- slot 9 is RIME (C58), uploaded (HAYATE's upload is kept in Reserve).
 		[9] = { Sheets = { 138261259817625 }, New = { 129109050431493, 134600205593070, 81859470304248, 82186424645149 } }, -- fighter_09_1.png; New: fighter_09_new_1.png to _4
-		-- slot 10 is SUMI (C208), not uploaded yet: the oldest art of the slot shows until all four are in (LIN's uploads are kept in Reserve).
-		[10] = { Sheets = { 0, 0, 0, 0 } }, -- fighter_10_1.png to fighter_10_4.png
+		-- slot 10 is SUMI (C208), uploaded (LIN's uploads are kept in Reserve).
+		[10] = { Sheets = { 121183771300283, 135319755963673, 120950081512398, 99752050482778 } }, -- fighter_10_1.png to fighter_10_4.png
 		[11] = { Sheets = { 116809687355873 }, New = { 82800361296552, 131706571218029, 91638518674375, 99078307379646 } }, -- fighter_11_1.png; New: fighter_11_new_1.png to _4
 		[12] = { Sheets = { 115538975421698 }, New = { 79191477339254, 76956605115838, 131457858792304 } }, -- fighter_12_1.png; New: fighter_12_new_1.png to _3
 		[13] = { Sheets = { 108785176330268 }, New = { 77139972870281, 108399244852472, 76337154151763 } }, -- fighter_13_1.png; New: fighter_13_new_1.png to _3
-		[14] = { Sheets = { 132551208351972 }, New = { 0, 0, 0 } }, -- fighter_14_1.png; New: fighter_14_new_1.png to _3 (0 = not uploaded yet)
+		[14] = { Sheets = { 132551208351972 }, New = { 107784655529096, 128446237772641, 126518004463310 } }, -- fighter_14_1.png; New: fighter_14_new_1.png to _3
 		[15] = { Sheets = { 137678630625668 }, New = { 136204159257383, 76698658557337, 105096393390687 } }, -- fighter_15_1.png; New: fighter_15_new_1.png to _3
 		[16] = { Sheets = { 113173769286093 }, New = { 85396092896900, 115968439344831, 95623213700724 } }, -- fighter_16_1.png; New: fighter_16_new_1.png, _2, _3
 		[17] = { Sheets = { 110622931817872 }, New = { 115746151989052, 100159156503558, 105504157754288, 72574121044588 } }, -- fighter_17_1.png; New: fighter_17_new_1.png to _4
@@ -52051,6 +52051,9 @@ Input.Release("Ultimate")
 E.__STEP(0.1)
 check(env.require(RS.Duels.Moves).IsUlt(c1:GetAttribute("Move") or "") and not p1.PlayerGui.DuelScenes.Ultimate.Visible, "the ultimate is thrown: no scene until its opening hit connects")
 do -- ULTIMATE SCENE on the client: eyes, bust and name, the arena in their colour, the damage at the end
+	local pics = DuelConfig.Art.Pictures[c1:GetAttribute("FighterId")] -- (as a fighter with no big pictures yet: the portrait art)
+	local picsId = pics and pics.Id
+	if pics then pics.Id = 0 end
 	local dg = p1.PlayerGui.DuelScenes
 	local Scn, CutM = env.require(cfolder.Scenes), env.require(cfolder.Cutscene)
 	local MvU = env.require(RS.Duels.Moves)
@@ -52124,6 +52127,7 @@ do -- ULTIMATE SCENE on the client: eyes, bust and name, the arena in their colo
 		okRivals = okRivals and names[r[1]] and names[r[2]] and #r == 5
 	end
 	check(okRivals and StoryM.Rivalry("RIME", "KODI") == StoryM.Rivalry("KODI", "RIME") and select(2, StoryM.Quote("KODI", "RIME", 1)) == true and StoryM.Quote("KODI", "RIME", 1) ~= StoryM.Quote("RIME", "KODI", 1), "story: " .. #StoryM.Rivals .. " rivalries, each side with its own line")
+	if pics then pics.Id = picsId end
 end
 -- PIXEL-ART EFFECTS: every shape has every frame drawn inside its grid in the four shades; every swing
 -- smear is a real shape for a real move; the ultimate's pieces are stepped onto the pixel grid

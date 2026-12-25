@@ -2639,6 +2639,9 @@ Input.Release("Ultimate")
 E.__STEP(0.1)
 check(env.require(RS.Duels.Moves).IsUlt(c1:GetAttribute("Move") or "") and not p1.PlayerGui.DuelScenes.Ultimate.Visible, "the ultimate is thrown: no scene until its opening hit connects")
 do -- ULTIMATE SCENE on the client: eyes, bust and name, the arena in their colour, the damage at the end
+	local pics = DuelConfig.Art.Pictures[c1:GetAttribute("FighterId")] -- (as a fighter with no big pictures yet: the portrait art)
+	local picsId = pics and pics.Id
+	if pics then pics.Id = 0 end
 	local dg = p1.PlayerGui.DuelScenes
 	local Scn, CutM = env.require(cfolder.Scenes), env.require(cfolder.Cutscene)
 	local MvU = env.require(RS.Duels.Moves)
@@ -2712,6 +2715,7 @@ do -- ULTIMATE SCENE on the client: eyes, bust and name, the arena in their colo
 		okRivals = okRivals and names[r[1]] and names[r[2]] and #r == 5
 	end
 	check(okRivals and StoryM.Rivalry("RIME", "KODI") == StoryM.Rivalry("KODI", "RIME") and select(2, StoryM.Quote("KODI", "RIME", 1)) == true and StoryM.Quote("KODI", "RIME", 1) ~= StoryM.Quote("RIME", "KODI", 1), "story: " .. #StoryM.Rivals .. " rivalries, each side with its own line")
+	if pics then pics.Id = picsId end
 end
 -- PIXEL-ART EFFECTS: every shape has every frame drawn inside its grid in the four shades; every swing
 -- smear is a real shape for a real move; the ultimate's pieces are stepped onto the pixel grid
