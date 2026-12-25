@@ -96,7 +96,10 @@ Dashboard > the game > Configuration > Places > the place > Videos.
 The clips are drawn from the game's own code in the test engine (`make.sh film jobs_3.txt`), not recorded in Roblox. If the reviewers turn it down
 for that, film the same shots in Studio (F6 = clean picture).
 
-## Thumbnails (`tools/thumbnails.py`)
+## Fight thumbnails (`tools/fight_thumbs.py`): use these
+Eight, 1920 x 1080, under 0.2 MB, no words: `videos/out/thumbnails/fight_01..08_*.png`. Staged pictures from the fighters' own frames, one pixel size in the whole picture.
+
+## The first ten, with words (`tools/thumbnails.py`)
 
 Ten, 1920 x 1080, under 3 MB, in `videos/out/thumbnails/`, from the fighters' full-size pictures (`tools/big_art.py`). Two to five can be active on the
 home page at once; Roblox then shows each player the one that works best. LIN and GRIMHOLD are not on them (old art).

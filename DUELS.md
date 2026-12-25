@@ -273,3 +273,5 @@ progression, extra arenas or menus until this mode is finished.
 | C209 | SUMI (4 sheets, pictures) and GRIMHOLD (3 sheets, pictures): the uploaded ids are set, so both show their new drawings. No fighter is left on old art |
 | C210 | ULTIMATES EXPLAINED: one short line per ultimate (`DuelConfig.Ultimates.X.Text`), shown where the abilities are explained: character select, the phone select and the move list |
 | C211 | SOUNDS UPLOADED: 31 sound ids, the own music of Bloodmoon Throne, Shattered Realm and Sunken Temple, and four stage ambiences are set. Only Bell (LIN, in reserve) is without an id |
+| C212 | CHARACTER EDITS: five beat-cut videos (SUMI, GRIMHOLD, KAGE, RIME, all 17) with own 8-bit tunes: `tools/shorts/edits.py`, `phonk.py`, `SET=5` |
+| C213 | FIGHT THUMBNAILS: eight game page pictures of big blows, no words, real pixels: `tools/fight_thumbs.py` |

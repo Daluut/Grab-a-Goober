@@ -81,6 +81,19 @@ What is in each one, and what to record if you want the same video from Roblox i
 | `GUESS_THE_FIGHTER_*` | VS CPU, standing still | BRAKKA NYX TINK AUREL; RIME MARLO VESPER ODO | the combo and the ultimate; the fighter is painted black afterwards | 3, 2, 1, then the reveal | off | 10 s each |
 | `GRABS_01` | VS CPU, standing still | GANTO TESSHIN AUREL KODI MARLO SEIRYU ODO BRAKKA | grab from right next to them, until they land | closer on the slam | off | 4 s each |
 
+## Character edits (`SET=5`, folder `PIXELCLASH_EDITS`)
+Cut on the beat of own 8-bit tunes (`phonk.py`), 1080 x 1920, 60 fps, no end card, no voice. Best guess for order: SUMI, ALL 17, KAGE, GRIMHOLD, RIME.
+
+| File | Hook | Caption | Hashtags | Pinned comment |
+|---|---|---|---|---|
+| `EDIT_SUMI` | DO NOT TOUCH HER DOLL | the doll was never the weapon | #roblox #pixelart #edit #fightinggame | SUMI or ODETTE, who is scarier? |
+| `EDIT_ALL_17` | 17 FIGHTERS 1 DROP | which one is yours? | #roblox #pixelart #edit #robloxgames | Comment your main |
+| `EDIT_KAGE` | YOU WILL NOT SEE HIM | blink and it is over | #roblox #ninja #pixelart #edit | Who beats KAGE? |
+| `EDIT_GRIMHOLD` | 20 YEARS OF ANGER | he broke one gate and never forgot it | #roblox #pixelart #edit #fightinggame | Hammer or sword? |
+| `EDIT_RIME` | COLDEST ONE IN THE ROOM | says nothing, then it snows | #roblox #pixelart #anime #edit | RIME against KAGE, who wins? |
+
+To use a trending phonk sound: add it in the TikTok app and turn the video's own sound down; the drop is 4.6 s in.
+
 ## Not made
 - **SKIN REVEAL**: no skins are shown before the public release, so there is nothing honest to show. When the first batch is in: the select screen with the skin turning up, then that skin's ultimate.
 - **LIN and GRIMHOLD** still have old art, so "every ultimate" is 15 and says so. A new version comes with their art.

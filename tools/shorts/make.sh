@@ -35,6 +35,16 @@ if [ "$SET" = 4 ]; then
 	done
 	exit
 fi
+# SET=5: the EDIT_* videos (edits.py, phonk.py), filmed with: make.sh film jobs_3.txt to jobs_6.txt
+if [ "$SET" = 5 ]; then
+	O=$O/PIXELCLASH_EDITS; mkdir -p $O; V=${ONLY:-$(python3 $T/edits.py list)}; export OMP_NUM_THREADS=1
+	for v in $V; do for i in 0 1 2 3; do echo "$v $i"; done; echo "$v sound"; done | xargs -P${JOBS:-4} -L1 sh -c 'if [ $1 = sound ]; then python3 tools/shorts/edits.py $0 --sound videos/film/s5_$0.wav; else python3 tools/shorts/edits.py $0 videos/film/s5_$0_$1.mp4 $1/4; fi'
+	for v in $V; do
+		for i in 0 1 2 3; do echo "file 's5_${v}_$i.mp4'"; done > $F/s5_$v.txt
+		ffmpeg -y -v error -f concat -safe 0 -i $F/s5_$v.txt -i $F/s5_$v.wav -c:v copy -c:a aac -b:a 256k -movflags +faststart $O/PIXELCLASH_$v.mp4 && echo "$v done"
+	done
+	exit
+fi
 V=${ONLY:-1 2 3 4 5}
 for v in $V; do for i in 0 1 2 3 4 5; do echo "$v $i"; done; echo "$v sound"; done | OMP_NUM_THREADS=1 xargs -P4 -L1 sh -c 'if [ $1 = sound ]; then python3 tools/shorts/$P.py $0 --sound videos/film/$P$0.wav; else python3 tools/shorts/$P.py $0 videos/film/$P$0_$1.mp4 $1/6; fi'
 for v in $V; do
