@@ -87,9 +87,12 @@ Art that waits for its upload is drawn from the files (`art()` in `film.luau`).
 Again: `bash tools/shorts/make.sh film jobs_2.txt`, then `SET=2 bash tools/shorts/make.sh` (`ONLY="3"` for just one). A new film of a
 match goes another way: `d7` and `d8` are kept (`matches_2.tar.xz`), unpack them over the new ones in `videos/film/`.
 
-## The Roblox game page video (`tools/shorts/roblox_trailer.py`)
+## The trailer and the Roblox game page video (`tools/shorts/roblox_trailer.py`)
 
-`roblox_trailer.mp4`, 1920 x 1080, 60 fps, 29.6 s, effects only; `roblox_trailer_game_music.mp4` is the same with the game's own battle theme.
+Two lengths of one trailer, 1920 x 1080, 60 fps: `roblox_trailer_long.mp4` (38 s, for YouTube and the rest) and `roblox_trailer_page.mp4` (29 s, for the
+game page). Effects only; the `_game_music` files add the game's own battle theme. Three ultimates, logo, character select, SUMI against GRIMHOLD, abilities,
+eight arenas, 2V2, ultimates, then SUMI's K.O. Films: `make.sh film jobs_3.txt` to `jobs_7.txt`, then unpack `matches_3`, `matches_4` and `matches_7.tar.xz` into `videos/film/`.
+`python3 tools/shorts/roblox_trailer.py all page|long`. The first version (LIN, old GRIMHOLD) is `roblox_trailer.mp4`: do not upload it.
 Roblox's rules (creator docs, Thumbnails, and the help centre): at most 30 s; real gameplay; camera work and a logo are fine; little text and only about the game;
 no claims, no offers, no voice, no songs with words; people review it; 3 uploads a month. So it has no date and no "play now". Upload: Creator
 Dashboard > the game > Configuration > Places > the place > Videos.

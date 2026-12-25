@@ -275,3 +275,4 @@ progression, extra arenas or menus until this mode is finished.
 | C211 | SOUNDS UPLOADED: 31 sound ids, the own music of Bloodmoon Throne, Shattered Realm and Sunken Temple, and four stage ambiences are set. Only Bell (LIN, in reserve) is without an id |
 | C212 | CHARACTER EDITS: five beat-cut videos (SUMI, GRIMHOLD, KAGE, RIME, all 17) with own 8-bit tunes: `tools/shorts/edits.py`, `phonk.py`, `SET=5` |
 | C213 | FIGHT THUMBNAILS: eight game page pictures of big blows, no words, real pixels: `tools/fight_thumbs.py` |
+| C214 | TRAILER REDONE: SUMI and GRIMHOLD in, nearer camera, every cut on a blow, 2V2, all eight arenas; 38 s and a 29 s cut for the game page: `tools/shorts/roblox_trailer.py` |
