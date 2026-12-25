@@ -29,7 +29,7 @@ return {
 	},
 	Preview = { Thumb = 90217383841383 },
 	Music = 91333785072456,
-	Ambience = 0,
+	Ambience = 123709598120094, -- amb_PracticeHall.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
 		{ Kind = "Panels", Layer = "Sky", Every = 72, W = 8, Color = { 30, 32, 46 } },

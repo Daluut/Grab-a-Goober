@@ -24,8 +24,8 @@ return {
 		Underfloor = { 20, 16, 20 },
 	},
 	Preview = { Thumb = 117528615662352 }, -- assets/duels/maps/BloodmoonThrone_thumb.png
-	Music = 133545357700305, -- an uploaded track of this game (the retired Crimson Battlefield's theme)
-	Ambience = 0,
+	Music = 124947947476956,
+	Ambience = 77890668130863, -- amb_BloodmoonThrone.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 13, Platforms = { { X = -7, Y = 4.5, W = 6 }, { X = 7, Y = 4.5, W = 6 }, { X = 0, Y = 9, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)

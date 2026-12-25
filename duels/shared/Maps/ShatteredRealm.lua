@@ -24,8 +24,8 @@ return {
 		Underfloor = { 18, 12, 30 },
 	},
 	Preview = { Thumb = 134140042802223 }, -- assets/duels/maps/ShatteredRealm_thumb.png
-	Music = 133545357700305, -- an uploaded track of this game (the retired Crimson Battlefield's theme)
-	Ambience = 0,
+	Music = 128526105535809,
+	Ambience = 104681683763388, -- amb_ShatteredRealm.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 13, Platforms = { { X = -8, Y = 4.5, W = 5 }, { X = 8, Y = 4.5, W = 5 }, { X = 0, Y = 9.5, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)

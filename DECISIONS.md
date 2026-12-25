@@ -77,7 +77,7 @@ Newest screens at the bottom. Each one can be undone; the last words of an entry
 - No voting (the server has none) and no line about hazards (no stage has any).
 
 ## Tidy pass
-- "NOT UPLOADED YET: 32 SOUNDS" in SETTINGS is shown to you only, never to players.
+- "NOT UPLOADED YET: 1 SOUND" in SETTINGS is shown to you only, never to players.
 - The battle pass says "35D 23H LEFT (20 DEC)": the longer line ran into the season's name.
 - Tutorial: six lanterns, one for each of its six steps.
 - Toasts leave after 3 seconds and only one shows at a time: a new one takes the old one's place.

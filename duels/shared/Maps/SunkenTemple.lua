@@ -24,8 +24,8 @@ return {
 		Underfloor = { 10, 24, 36 },
 	},
 	Preview = { Thumb = 123265536918481 }, -- assets/duels/maps/SunkenTemple_thumb.png
-	Music = 135875507885396, -- an uploaded track of this game (the retired Undershrine's theme)
-	Ambience = 0,
+	Music = 80838542923476,
+	Ambience = 75197455566948, -- amb_SunkenTemple.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 12, Platforms = { { X = -7, Y = 4, W = 5 }, { X = 7, Y = 4, W = 5 }, { X = 0, Y = 8.5, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)

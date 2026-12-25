@@ -46,7 +46,7 @@ Branch: `claude/eloquent-edison-j2wzqs`. Game code: `duels/` (project file `duel
 | 7 | Tutorial completion claimed by the client | mostly fixed (time and hits checked) | every step checked in Phase 9 |
 | 8 | Failed load can wipe a save | already fixed (SafeStore: UpdateAsync, session lock, retries, BindToClose) | |
 | 9 | One match per server | already fixed (MatchManager) | |
-| 10 | Sound ids 0 | already fixed; 4 ambience loops still 0 | |
+| 10 | Sound ids 0 | already fixed; all set Dec 25 | |
 | 11 | Blurry, uneven scaling | true (1.06 to 1.13) | fixed: whole pixels |
 | 12 | One global floor | true | fixed: each match's own FloorY and HalfWidth |
 | 13 | Thin cutscenes | true | Phase 12 |
@@ -203,8 +203,8 @@ Order and state (each finished screen is one commit, pictures in `screenshots/`,
   the same pixels until then). `assets/ui/products/<Key>.png` (512 x 512) are icons for the products on the Creator Hub.
 - Ranked seasons: `RankConfig.SeasonStart` (0 = the season never resets).
 - Fighter art: `docs/SPRITE_LIST.md`, one ready prompt per strip in `docs/sprites/`.
-- 22 ability sounds, `assets/duels/audio/sfx/`: claw roar zap beam palm seed cleave seal lantern punch blink ice bell piston charge spring wing ink quake blade shadow knife (.ogg) -> `DuelConfig.Sfx` keys of the same names. Until then an uploaded sound stands in (`DuelConfig.SfxStandIn`).
-- 3 effect sounds, same folder: counter_hit -> `CounterHit`, land_heavy -> `LandHeavy`, combo -> `Combo`.
+- 22 ability sounds, `assets/duels/audio/sfx/`: claw roar zap beam palm seed cleave seal lantern punch blink ice bell piston charge spring wing ink quake blade shadow knife (.ogg) -> `DuelConfig.Sfx` keys of the same names. Until then an uploaded sound stands in (`DuelConfig.SfxStandIn`). **All set Dec 25** (except Bell, LIN only).
+- 3 effect sounds, same folder: counter_hit -> `CounterHit`, land_heavy -> `LandHeavy`, combo -> `Combo`. **Set Dec 25.**
 - 4 season skins, `assets/duels/v2/skins/SkinS1Kage_1.png`, `SkinS1Tesshin_1.png`, `SkinS1Aurel_1.png`, `SkinS1Pip_1.png`: each id into that skin's `Sheets = { 0 }` in `duels/shared/Cosmetics.lua`.
 - Season start: `Cosmetics.Season.StartsAt`. Optional tier skip: a developer product, its id into `Cosmetics.Season.TierSkip.Id`.
 

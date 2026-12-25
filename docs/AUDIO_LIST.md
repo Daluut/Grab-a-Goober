@@ -1,7 +1,7 @@
 # AUDIO LIST
 
 Made by `tools/audio_list.py`: run it again after pasting ids.
-79 sounds and tracks, 39 still need an id. Nothing breaks without one.
+79 sounds and tracks, 1 still need an id. Nothing breaks without one.
 
 ## Sounds: `DuelConfig.Sfx` in `duels/shared/DuelConfig.lua`
 
@@ -27,38 +27,38 @@ Made by `tools/audio_list.py`: run it again after pasting ids.
 | Ko | `assets/duels/audio/sfx/ko.ogg` | set |  |
 | Round | `assets/duels/audio/sfx/round.ogg` | set |  |
 | Fight | `assets/duels/audio/sfx/fight.ogg` | set |  |
-| Claw | `assets/duels/audio/sfx/claw.ogg` | **needs an id** | Swing at pitch 1.15 |
-| Roar | `assets/duels/audio/sfx/roar.ogg` | **needs an id** | Burst at pitch 0.7 |
-| Zap | `assets/duels/audio/sfx/zap.ogg` | **needs an id** | Shot at pitch 1.35 |
-| Beam | `assets/duels/audio/sfx/beam.ogg` | **needs an id** | Shot at pitch 0.8 |
-| Palm | `assets/duels/audio/sfx/palm.ogg` | **needs an id** | Swing at pitch 0.9 |
-| Seed | `assets/duels/audio/sfx/seed.ogg` | **needs an id** | Jump at pitch 0.8 |
-| Cleave | `assets/duels/audio/sfx/cleave.ogg` | **needs an id** | Swing at pitch 0.7 |
-| Seal | `assets/duels/audio/sfx/seal.ogg` | **needs an id** | Tech at pitch 0.8 |
-| Lantern | `assets/duels/audio/sfx/lantern.ogg` | **needs an id** | Throw at pitch 1.1 |
-| Punch | `assets/duels/audio/sfx/punch.ogg` | **needs an id** | Dash at pitch 0.95 |
-| Blink | `assets/duels/audio/sfx/blink.ogg` | **needs an id** | Tech at pitch 1.3 |
-| Ice | `assets/duels/audio/sfx/ice.ogg` | **needs an id** | Parry at pitch 0.75 |
+| Claw | `assets/duels/audio/sfx/claw.ogg` | set |  |
+| Roar | `assets/duels/audio/sfx/roar.ogg` | set |  |
+| Zap | `assets/duels/audio/sfx/zap.ogg` | set |  |
+| Beam | `assets/duels/audio/sfx/beam.ogg` | set |  |
+| Palm | `assets/duels/audio/sfx/palm.ogg` | set |  |
+| Seed | `assets/duels/audio/sfx/seed.ogg` | set |  |
+| Cleave | `assets/duels/audio/sfx/cleave.ogg` | set |  |
+| Seal | `assets/duels/audio/sfx/seal.ogg` | set |  |
+| Lantern | `assets/duels/audio/sfx/lantern.ogg` | set |  |
+| Punch | `assets/duels/audio/sfx/punch.ogg` | set |  |
+| Blink | `assets/duels/audio/sfx/blink.ogg` | set |  |
+| Ice | `assets/duels/audio/sfx/ice.ogg` | set |  |
 | Bell | `assets/duels/audio/sfx/bell.ogg` | **needs an id** | Parry at pitch 0.95 |
-| Piston | `assets/duels/audio/sfx/piston.ogg` | **needs an id** | Dash at pitch 0.8 |
-| Charge | `assets/duels/audio/sfx/charge.ogg` | **needs an id** | Tech at pitch 0.6 |
-| Rocket | `assets/duels/audio/sfx/rocket.ogg` | **needs an id** | Shot at pitch 0.8 |
-| Wing | `assets/duels/audio/sfx/wing.ogg` | **needs an id** | Dash at pitch 1.15 |
-| Ink | `assets/duels/audio/sfx/ink.ogg` | **needs an id** | Land at pitch 0.8 |
-| Quake | `assets/duels/audio/sfx/quake.ogg` | **needs an id** | GuardBreak at pitch 0.7 |
-| Blade | `assets/duels/audio/sfx/blade.ogg` | **needs an id** | Swing at pitch 1.35 |
-| Shadow | `assets/duels/audio/sfx/shadow.ogg` | **needs an id** | Dash at pitch 0.7 |
-| Knife | `assets/duels/audio/sfx/knife.ogg` | **needs an id** | Swing at pitch 1.5 |
-| CounterHit | `assets/duels/audio/sfx/counter_hit.ogg` | **needs an id** | HitHeavy at pitch 1.3 |
-| LandHeavy | `assets/duels/audio/sfx/land_heavy.ogg` | **needs an id** | Land at pitch 0.6 |
-| Combo | `assets/duels/audio/sfx/combo.ogg` | **needs an id** | Confirm at pitch 1.1 |
-| LevelUp | `assets/duels/audio/sfx/level_up.ogg` | **needs an id** | Round at pitch 1.2 |
-| RankUp | `assets/duels/audio/sfx/rank_up.ogg` | **needs an id** | Ko at pitch 1 |
-| Mission | `assets/duels/audio/sfx/mission.ogg` | **needs an id** | Confirm at pitch 1.2 |
-| Buy | `assets/duels/audio/sfx/buy.ogg` | **needs an id** | Confirm at pitch 0.9 |
-| Claim | `assets/duels/audio/sfx/claim.ogg` | **needs an id** | Confirm at pitch 1.3 |
-| Found | `assets/duels/audio/sfx/found.ogg` | **needs an id** | Round at pitch 1 |
-| Tick | `assets/duels/audio/sfx/tick.ogg` | **needs an id** | Move at pitch 0.8 |
+| Piston | `assets/duels/audio/sfx/piston.ogg` | set |  |
+| Charge | `assets/duels/audio/sfx/charge.ogg` | set |  |
+| Rocket | `assets/duels/audio/sfx/rocket.ogg` | set |  |
+| Wing | `assets/duels/audio/sfx/wing.ogg` | set |  |
+| Ink | `assets/duels/audio/sfx/ink.ogg` | set |  |
+| Quake | `assets/duels/audio/sfx/quake.ogg` | set |  |
+| Blade | `assets/duels/audio/sfx/blade.ogg` | set |  |
+| Shadow | `assets/duels/audio/sfx/shadow.ogg` | set |  |
+| Knife | `assets/duels/audio/sfx/knife.ogg` | set |  |
+| CounterHit | `assets/duels/audio/sfx/counter_hit.ogg` | set |  |
+| LandHeavy | `assets/duels/audio/sfx/land_heavy.ogg` | set |  |
+| Combo | `assets/duels/audio/sfx/combo.ogg` | set |  |
+| LevelUp | `assets/duels/audio/sfx/level_up.ogg` | set |  |
+| RankUp | `assets/duels/audio/sfx/rank_up.ogg` | set |  |
+| Mission | `assets/duels/audio/sfx/mission.ogg` | set |  |
+| Buy | `assets/duels/audio/sfx/buy.ogg` | set |  |
+| Claim | `assets/duels/audio/sfx/claim.ogg` | set |  |
+| Found | `assets/duels/audio/sfx/found.ogg` | set |  |
+| Tick | `assets/duels/audio/sfx/tick.ogg` | set |  |
 | Parry | `assets/duels/audio/sfx/parry.ogg` | set |  |
 | GuardBreak | `assets/duels/audio/sfx/guard_break.ogg` | set |  |
 | Throw | `assets/duels/audio/sfx/throw.ogg` | set |  |
@@ -78,12 +78,12 @@ Made by `tools/audio_list.py`: run it again after pasting ids.
 
 | Stage | Track | Status | Ambience loop | Status |
 |---|---|---|---|---|
-| BloodmoonThrone | `assets/duels/audio/music/stage_BloodmoonThrone.ogg` (made; until its id is pasted a retired stage's theme plays) | **needs an id** | `assets/duels/audio/ambience/amb_BloodmoonThrone.ogg` | silent, **needs an id** |
+| BloodmoonThrone | `assets/duels/audio/music/stage_BloodmoonThrone.ogg` | set | `assets/duels/audio/ambience/amb_BloodmoonThrone.ogg` | set |
 | GreatForge | `assets/duels/audio/music/stage_GreatForge.ogg` | set | `assets/duels/audio/ambience/amb_GreatForge.ogg` | set |
 | LanternShrine | `assets/duels/audio/music/stage_LanternShrine.ogg` | set | `assets/duels/audio/ambience/amb_LanternShrine.ogg` | set |
 | NeonRooftops | `assets/duels/audio/music/stage_NeonRooftops.ogg` | set | `assets/duels/audio/ambience/amb_NeonRooftops.ogg` | set |
 | OldWood | `assets/duels/audio/music/stage_OldWood.ogg` | set | `assets/duels/audio/ambience/amb_OldWood.ogg` | set |
-| PracticeHall | `assets/duels/audio/music/stage_PracticeHall.ogg` | set | `assets/duels/audio/ambience/amb_PracticeHall.ogg` | silent, **needs an id** |
-| ShatteredRealm | `assets/duels/audio/music/stage_ShatteredRealm.ogg` (made; until its id is pasted a retired stage's theme plays) | **needs an id** | `assets/duels/audio/ambience/amb_ShatteredRealm.ogg` | silent, **needs an id** |
-| SunkenTemple | `assets/duels/audio/music/stage_SunkenTemple.ogg` (made; until its id is pasted a retired stage's theme plays) | **needs an id** | `assets/duels/audio/ambience/amb_SunkenTemple.ogg` | silent, **needs an id** |
+| PracticeHall | `assets/duels/audio/music/stage_PracticeHall.ogg` | set | `assets/duels/audio/ambience/amb_PracticeHall.ogg` | set |
+| ShatteredRealm | `assets/duels/audio/music/stage_ShatteredRealm.ogg` | set | `assets/duels/audio/ambience/amb_ShatteredRealm.ogg` | set |
+| SunkenTemple | `assets/duels/audio/music/stage_SunkenTemple.ogg` | set | `assets/duels/audio/ambience/amb_SunkenTemple.ogg` | set |
 | SunwingKeep | `assets/duels/audio/music/stage_SunwingKeep.ogg` | set | `assets/duels/audio/ambience/amb_SunwingKeep.ogg` | set |

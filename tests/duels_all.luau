@@ -3824,14 +3824,14 @@ DuelConfig.Sfx = { Hover = 128062630497183, Move = 108561024002096, Select = 136
 	-- fight sounds: assets/duels/audio/sfx/*.ogg from tools/duel_audio.py (hit_light -> HitLight, ...)
 	HitLight = 84137447913392, HitHeavy = 111568886594647, Block = 96342804967027, Swing = 101613155750161, Step = 123016558972341, Dash = 73356776909119, Jump = 89650251440912, Land = 112334633578499, Shot = 105839099227065, Ult = 126757445128545, Ko = 91910027581226, Round = 130286986253135, Fight = 98947599524982,
 	-- the abilities' own sounds (Abilities.lua, Sound): assets/duels/audio/sfx/*.ogg, from tools/duel_audio.py --abilities.
-	-- 0 = not uploaded yet: SfxStandIn plays instead
-	Claw = 0, Roar = 0, Zap = 0, Beam = 0, Palm = 0, Seed = 0, Cleave = 0, Seal = 0, Lantern = 0, Punch = 0, Blink = 0, Ice = 0,
-	Bell = 0, Piston = 0, Charge = 0, Rocket = 0, Wing = 0, Ink = 0, Quake = 0, Blade = 0, Shadow = 0, Knife = 0,
+	-- 0 = not uploaded yet: SfxStandIn plays instead (Bell is only for LIN, who is in reserve)
+	Claw = 114818076166401, Roar = 86615425425155, Zap = 75823010137799, Beam = 76635942035338, Palm = 115990553067135, Seed = 77302817138726, Cleave = 125727927883561, Seal = 88006197769626, Lantern = 82964091691453, Punch = 92659251855966, Blink = 71103316824759, Ice = 77086377710638,
+	Bell = 0, Piston = 108802973531476, Charge = 108188972202812, Rocket = 93743488128291, Wing = 105978609043804, Ink = 130175075593113, Quake = 113701332534309, Blade = 77320795700660, Shadow = 116796712354819, Knife = 107371863411270,
 	-- a counter hit, a heavy fighter landing, the combo callouts at 5 / 10 / 15 / 20 (tools/duel_audio.py --effects)
-	CounterHit = 0, LandHeavy = 0, Combo = 0,
+	CounterHit = 129508510383207, LandHeavy = 122039451974630, Combo = 123658481617006,
 	-- the big moments outside a fight: level up, a new rank, a mission done, something bought, a reward claimed, a match
 	-- found, the last seconds of a round (tools/duel_audio.py --moments)
-	LevelUp = 0, RankUp = 0, Mission = 0, Buy = 0, Claim = 0, Found = 0, Tick = 0,
+	LevelUp = 131351820759006, RankUp = 93496933288258, Mission = 140105903971063, Buy = 74838730701696, Claim = 104902097393351, Found = 136658748870298, Tick = 74262018665744,
 	-- defence: parry.ogg, guard_break.ogg, throw.ogg, tech.ogg, burst.ogg
 	Parry = 100051021613100, GuardBreak = 88364589662137, Throw = 108940262905337, Tech = 98767070257446, Burst = 103323818067255 }
 -- a sound with no id yet plays one of the uploaded ones, at its own pitch: { name, pitch }
@@ -7160,8 +7160,8 @@ return {
 		Underfloor = { 20, 16, 20 },
 	},
 	Preview = { Thumb = 117528615662352 }, -- assets/duels/maps/BloodmoonThrone_thumb.png
-	Music = 133545357700305, -- an uploaded track of this game (the retired Crimson Battlefield's theme)
-	Ambience = 0,
+	Music = 124947947476956,
+	Ambience = 77890668130863, -- amb_BloodmoonThrone.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 13, Platforms = { { X = -7, Y = 4.5, W = 6 }, { X = 7, Y = 4.5, W = 6 }, { X = 0, Y = 9, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
@@ -7494,7 +7494,7 @@ return {
 	},
 	Preview = { Thumb = 90217383841383 },
 	Music = 91333785072456,
-	Ambience = 0,
+	Ambience = 123709598120094, -- amb_PracticeHall.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
 		{ Kind = "Panels", Layer = "Sky", Every = 72, W = 8, Color = { 30, 32, 46 } },
@@ -7535,8 +7535,8 @@ return {
 		Underfloor = { 18, 12, 30 },
 	},
 	Preview = { Thumb = 134140042802223 }, -- assets/duels/maps/ShatteredRealm_thumb.png
-	Music = 133545357700305, -- an uploaded track of this game (the retired Crimson Battlefield's theme)
-	Ambience = 0,
+	Music = 128526105535809,
+	Ambience = 104681683763388, -- amb_ShatteredRealm.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 13, Platforms = { { X = -8, Y = 4.5, W = 5 }, { X = 8, Y = 4.5, W = 5 }, { X = 0, Y = 9.5, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
@@ -7581,8 +7581,8 @@ return {
 		Underfloor = { 10, 24, 36 },
 	},
 	Preview = { Thumb = 123265536918481 }, -- assets/duels/maps/SunkenTemple_thumb.png
-	Music = 135875507885396, -- an uploaded track of this game (the retired Undershrine's theme)
-	Ambience = 0,
+	Music = 80838542923476,
+	Ambience = 75197455566948, -- amb_SunkenTemple.ogg
 	Duel = { HalfWidth = 19, FloorY = 0, Spawns = { -7, 7 }, Platforms = {} },
 	Knockout = { HalfWidth = 12, Platforms = { { X = -7, Y = 4, W = 5 }, { X = 7, Y = 4, W = 5 }, { X = 0, Y = 8.5, W = 6 } } }, -- platforms { X, Y, W } (Duels.Knockout)
 	Scenery = { -- drawn while Atlas = 0 (Duels.Scenery)
