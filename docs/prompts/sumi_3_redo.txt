@@ -1,0 +1,20 @@
+Generate THREE brand new pictures for my own pixel-art fighting game, one after the other, each as its own separate picture. SUMI and her doll ODETTE are my own original characters, not from any film, series, book or other game.
+ONE picture from my game is attached: SUMI's portrait. All three new pictures must look as if the same artist drew them on the same day. Do not edit the attached picture.
+
+THE MOST IMPORTANT RULE: REAL, CHUNKY PIXEL ART
+- Exactly the same big square pixels as in the attached picture: as if each square picture was drawn on a grid only 170 pixels wide and then enlarged about 6 times. You can see every single pixel as a square, also on the face, the hair, the hands and the outlines.
+- Few flat colours: 3 or 4 shades per material, with hard steps between them. A dark stepped outline.
+- WRONG: smooth lines, thin single hairs, soft shading, gradients, glow, blur, tiny details, a painted or anime illustration look.
+- Check before every picture: can you count the pixels as easily as in the attached picture? If not, draw it again.
+
+SUMI, the same as in the attached picture: grown woman, jet-black chin-length bob with a straight fringe, crimson tips, light skin, grey eyes, one long gold earring, a sleeveless midnight-blue coat with silver edges, long white gloves with thin gold rings. The coat is closed all the way up to the collar.
+
+ODETTE, the same as in the attached picture: she is a DOLL, a toy made of porcelain, never a real woman. White porcelain with a few clear gold lines, long straight white hair, calm simple doll face, straight flat doll body like a wooden figure, round gold joints at the elbows and wrists. Her crimson dress is CLOSED AND HIGH: it covers the whole chest, the shoulders and the neck up to a small round collar, with a skirt of flower petals. The round gold clockwork heart sits on the OUTSIDE of the dress, in the middle of the chest, like a brooch. No low neckline, no curves, no bare chest or shoulders, nothing sexy.
+
+GENERAL
+- Pictures 1 and 2: one flat bright GREEN (#00FF00) background everywhere. No green on the characters or effects.
+- No text, numbers or borders. No other person.
+
+1. sumi_portrait_hurt. Square, green background. The attached portrait again, SUMI the same size, in the same place and at the same angle, but she has just lost: one eye squeezed shut, teeth gritted, the fringe messy with a few thick strands over the face, 3 or 4 dirt smudges made of flat brown pixels, a small tear in the collar, nothing else torn. ODETTE has sunk down and leans against her back shoulder on the LEFT, head hanging. No blood.
+2. sumi_bust_ult. Square, green background. From the waist up. SUMI on the RIGHT side, turned slightly RIGHT, sharp fighting look, eyes solid GOLD, her front open palm pushed out to the lower right. On the LEFT, just behind her, ODETTE: the very same toy doll as in the attached picture, only ENLARGED until she is as big as SUMI, with the same simple doll face, the same straight doll body and the high closed dress. Her eyes are open and solid gold, her gold lines are bright, her palm is pushed out the same way. A few solid square gold sparks. Both whole heads are inside the picture with space above, nothing covers either face.
+3. sumi_name_card. A very wide banner, 5 times as wide as tall, as if drawn on a grid only 320 x 64 pixels and then enlarged, so the pixels are just as big and easy to see. The stage of an old empty theatre at night in simple big shapes: crimson curtains, a wooden stage, one pale spotlight made of 2 or 3 flat steps, a few rows of dark seats. No small ornaments. SUMI stands on the RIGHT, seen from the chest up, looking LEFT, ODETTE floats small at her shoulder in her high closed dress, both heads whole inside the picture. The left half is empty stage.
